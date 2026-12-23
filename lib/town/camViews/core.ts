@@ -88,6 +88,8 @@ export const SIDE={out:8,up:2.4,look:1.1,fov:50,fovPortrait:64};
 /** Heading: travel low-pass (s), ease rate (/s), the turn-round cap (a reverse swings round in ~0.8 s), the speed below which it holds. */
 export const TURN={lp:.35,rate:3.2,max:Math.PI/.8,min:.8},SIDE_TURN={lp:1,rate:1.2,max:Math.PI/1.6,min:.8};
 /** Spring arm: margin kept off a box (m), shortest arm (m), let-out speed (m/s), ground clearance (m), pivot height (m). */
+/** GROUND-4: how fast the ground may shorten the arm in the air (m/s): 0.6 m in a frame at 30 a second */
+export const FLY_IN=18;
 export const ARM={margin:.4,min:1.3,out:4,ground:.6,pivot:1.6};
 /** CAM-P0i (Fable audit CAM-AUDIT-1, majors 1-4, 7-8, 13: the camera inside a wall, a hillside, a station, a crown; the walker gone for
  *  seconds): ONE rule for the low views' lens. It is never (a) under the ground + `ground` m, (b) inside a building / wall / roof box up to
@@ -471,7 +473,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  /* FEEL-1: the control scheme (CTL); 'a' = today's code path untouched */
  const ctl:CtlId=opt.ctl&&opt.ctl in CTL?opt.ctl:'a',CB=ctl==='a2'||ctl==='c'?{...CTL[ctl],back:opt.ctlBack??CTL[ctl].back}:null,pull=!!opt.pull&&CB?.back==='turn',CBB=ctl==='b'?CTL.b:null;
  /* FEEL-1 state: yaw rate + its acceleration / back mode (0 none, 1 back-pedal, 2 turning round, 3 held after the turn) + its clock, target, side, start heading / raw stick (x, angle) / drag clocks / B's travel clocks / the travel line used for the axes */
- let fSwept=false,fBackT=0,fPrevOn=false,fPrevAb=0;/* REL-6 */const c6=newC6(),c6H={x:NaN,y:0,z:0,lx:0,ly:0,lz:0,px:0,py:0,pz:0,t:0};/* CAM-6 (1), (3) */const sc=newStCam();/* CAM-STATION */let gvOn=false,gvOff=0,gvW=0,rawM=0,fCtrT=9,dragFace=false;/* REL-7: the yaw governor; the stick's size + time since it was near the centre */
+ let armLast=1/* GROUND-4 */;let fSwept=false,fBackT=0,fPrevOn=false,fPrevAb=0;/* REL-6 */const c6=newC6(),c6H={x:NaN,y:0,z:0,lx:0,ly:0,lz:0,px:0,py:0,pz:0,t:0};/* CAM-6 (1), (3) */const sc=newStCam();/* CAM-STATION */let gvOn=false,gvOff=0,gvW=0,rawM=0,fCtrT=9,dragFace=false;/* REL-7: the yaw governor; the stick's size + time since it was near the centre */
  let fRide=false,fOn=false,fw=0,fwv=0,fbm=0,fbt=0,fbTg=0,fbSg=0,fbH0=0,rawX=0,rawAng=0,dragT=9,fTravT=0,fAwayT=0,fK=1,fDir=0;
  /* PULL-BACK: fbAx = the view's heading at the press (the picture the thumb points on); where the half-turn goes and the player walks; is this stick, in this very frame, the start of one? (step() decides by the same rule, a frame later; pb = the stick of the last stickInput: down in the back cone, swept into it round the rim, on, its angle) */
  let fbAx=0,pbIn=false,pbSw=false,pbOn=false,pbAb=0;const backCone=()=>!!opt.one&&!!CB&&!flyOn?env.phone?BACK_SOFT.phone:BACK_SOFT.keys:BACK_CONE;
@@ -527,7 +529,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  function claimed(){return claims.size>0||frameClaims.size>0||detected;}
  function startBlend(to:ViewId,d:number,from?:Pose){
   const p=from??D;snap.dx=p.x-env.px;snap.dy=p.y-env.py;snap.dz=p.z-env.pz;snap.lx=p.lx-env.px;snap.ly=p.ly-env.py;snap.lz=p.lz-env.pz;snap.fov=p.fov;snap.far=p.far;
-  fromSnap=true;target=to;u=uPrev=0;dur=d;snapArm=true;arcSet=false;
+  fromSnap=true;target=to;u=uPrev=0;dur=d;snapArm=true;arcSet=false;raise=raisePrev=raiseTo=blockT=clearT=0;/* GROUND-4: the pose it leaves is raised already (RAISE): raised once more it jumped 4 m on the press, and what was left dropped 6 m when the swing was over */
  }
  /** CAM-P0j: back to the chosen view after the last claim: from the pose last drawn (the bowl's / the seat's camera), not Town's high one */
  function returnTo(face:number){const off=offTrain;if(offTrain){offTrain=false;face=alongTrack(face);}if(Ld.ok){D.x=env.px+Ld.dx;D.y=env.py+Ld.dy;D.z=env.pz+Ld.dz;D.lx=env.px+Ld.lx;D.ly=env.py+Ld.ly;D.lz=env.pz+Ld.lz;D.fov=Ld.fov;D.far=Ld.far;}else viewPose('classic',env,h,D);
@@ -772,7 +774,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    const oneOn=!!opt.one&&!!CB&&target==='behind'&&!flyOn;let oneCtx:ArmCtx|undefined;
    if(oneOn){oneCtx=ctxOf();if(oneCtx){const bk=fbm===2;oneS.back=f.ride?ONE.backRide:ONE.back;oneS.asp=env.aspect;oneArm(B,oneS,oneCtx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),oneCtx.floor?Math.min(env.py,oneCtx.floor()):env.py,f.dt,fw,fwv,arriveT>0||!(Math.hypot(env.px-oneS.px,env.pz-oneS.pz)<=LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)),bk?backLeft(h,fbTg,fbSg):0,bk?BACK_SOFT.max:0,bk&&pull?fbTg:NaN);}}else oneS.on=false;
    const ue=smoother(uPrev+(u-uPrev)*al);
-   if(fromSnap&&ue<1&&CB&&!arcSet){arcSet=true;const dh=Math.abs(angWrap(Math.atan2(B.x-env.px,B.z-env.pz)-Math.atan2(snap.dx,snap.dz)));dur=Math.max(dur,dh/SWITCH_ARC.rate);/* CAM-5 (5): a wide swing takes longer (<= SWITCH_ARC.rate) */}
+   if(fromSnap&&ue<1&&CB&&!arcSet){arcSet=true;const dh=Math.abs(angWrap(Math.atan2(B.x-env.px,B.z-env.pz)-Math.atan2(snap.dx,snap.dz)));dur=Math.max(dur,1.875*dh/SWITCH_ARC.rate);/* CAM-5 (5): a wide swing takes longer (<= SWITCH_ARC.rate; GROUND-4: at its fastest, 1.875 x the mean: Behind to Close in a turn whipped round 20 deg a frame) */}
    if(fromSnap&&ue<1&&CB&&blendArc(D,snap,B,env.px,env.py,env.pz,ue)){/* CAM-5 (5) */}
    else if(fromSnap&&ue<1){{/* MOBILE-FIX-1 D: round the player (nlerp of the direction, lerp of the length), not a straight line through the head */const ax=snap.dx,ay=snap.dy,az=snap.dz,bx=B.x-env.px,by=B.y-env.py,bz=B.z-env.pz,la=Math.hypot(ax,ay,az),lb=Math.hypot(bx,by,bz);
      if(la>1e-3&&lb>1e-3){const nx=ax/la+(bx/lb-ax/la)*ue,ny=ay/la+(by/lb-ay/la)*ue,nz=az/la+(bz/lb-az/la)*ue,n=Math.hypot(nx,ny,nz),L=la+(lb-la)*ue;if(n>1e-3){D.x=env.px+nx/n*L;D.y=env.py+ny/n*L;D.z=env.pz+nz/n*L;}else{D.x=env.px+ax+(bx-ax)*ue;D.y=env.py+ay+(by-ay)*ue;D.z=env.pz+az+(bz-az)*ue;}}else{D.x=env.px+ax+(bx-ax)*ue;D.y=env.py+ay+(by-ay)*ue;D.z=env.pz+az+(bz-az)*ue;}}
@@ -828,7 +830,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
         the Coaches Centre, 21a): there the lift may go on round the head (RAISE.max), as only a real building does */
      /* CAM-P0l (Coral Cay station, Behind 2 of 8: the arm ended at 0.01-0.04 m against the station house, an OBSTACLE box right behind): huts /
         houses among the obstacles (>= 2 m across both ways: obsTop's 2.4 m class) count as a flush face too */
-     const flush=([[actx.walls,0],[actx.roofs,0],[actx.obs,1]] as const).some(([g,ob])=>!!g&&g.query(ax,az,LEGAL.flush).some(o=>!pole(o)&&!seeThrough(o)&&(ob?Math.min(o.w,o.d)>=2&&(o.floor??-50)<=ay+.5:(o.top??fy+12)>ay+1)&&Math.hypot(Math.max(0,Math.abs(ax-o.x)-o.w/2),Math.max(0,Math.abs(az-o.z)-o.d/2))<LEGAL.flush));
+     const flush=([[actx.walls,0],[actx.roofs,0],[actx.obs,1]] as const).some(([g,ob])=>!!g&&g.query(ax,az,LEGAL.flush).some(o=>!pole(o)&&!seeThrough(o)&&(ob?Math.min(o.w,o.d)>=2&&(o.floor??-50)<=ay+.5&&(!flyOn||(o.top??obsTop(o,fy))>ay)/* GROUND-4: in the air a house far below is no wall behind the flyer (the parachute's lens swung round 200 m up) */:(o.top??fy+12)>ay+1)&&Math.hypot(Math.max(0,Math.abs(ax-o.x)-o.w/2),Math.max(0,Math.abs(az-o.z)-o.d/2))<LEGAL.flush));
      const capT=LEGAL.liftE;liftCap=jumped||f.reduced?capT:liftCap+(capT-liftCap)*(1-Math.exp(-LEGAL.upRate*f.dt));capE=capT;capUp=LEGAL.liftUp;/* CAM-P0k: no 75 deg lift at a flush wall any more: the slide below */
      let want=NaN;if(rideGo){for(const r of order){poseAt(r,ay,ctx,fy);if(armFree(env.px,env.py,env.pz,E,actx)*len>=minL){want=r;break;}}}else want=0;
      shoulder=want!==want;if(shoulder)want=0;
@@ -850,8 +852,8 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      else{shiftE=0;shiftSd=0;}
      /* the eased lift still too short (a wall swung into): take the wanted one at once, as the arm pulls in at once */
      if(free*len<minL&&!shoulder&&liftK!==want){liftK=want;liftDownT=0;poseAt(liftK,ay,ctx,fy);hitRec.src='';hitRec.box=null;free=armFree(env.px,env.py,env.pz,E,rctx,hitRec);}
-     const freeA=old?free:f.ride?freeAr:armFree(env.px,env.py,env.pz,E,actx)/* REL-9 (9): the arm architecture alone leaves (the dolly / crane triggers) */;if(free<arm||jumped)arm=armPrev=free;const k=Math.min(armPrev+(arm-armPrev)*al,free);
-     D.x=ax+(E.x-ax)*k;D.y=ay+(E.y-ay)*k;D.z=az+(E.z-az)*k;
+     const freeA=old?free:f.ride?freeAr:armFree(env.px,env.py,env.pz,E,actx)/* REL-9 (9): the arm architecture alone leaves (the dolly / crane triggers) */;/* GROUND-4: coming down over a slope the ground cut 2.4 m off the arm in one frame: in the air it comes in at FLY_IN m/s, the lens kept over the ground meanwhile */const soft=flyOn&&!jumped&&!f.reduced&&hitRec.src==='ground'&&!!ctx.ground?Math.max(free,Math.min(arm,armLast)-FLY_IN*f.dt/len):free;if(soft<arm||jumped)arm=armPrev=soft;const k=armLast=Math.min(armPrev+(arm-armPrev)*al,soft);
+     D.x=ax+(E.x-ax)*k;D.y=ay+(E.y-ay)*k;D.z=az+(E.z-az)*k;if(k>free+1e-6)D.y=Math.max(D.y,ctx.ground!(D.x,D.z)+LEGAL.ground);
      /* nothing reaches minL (a closet, a narrow stair): over the shoulder, the walker drawn (never the inside of the body) */
      if(shoulder&&k*len<minL){const hh=lerpHeading(hPrev,h,al),sx=Math.sin(hh),sz=Math.cos(hh),S=LEGAL.shoulder;let bf=-1,bs=1;
       for(const sd of [1,-1]){S2.x=ax-sx*S.back+sz*S.side*sd;S2.y=ay+S.up;S2.z=az-sz*S.back-sx*S.side*sd;const fr=armFree(env.px,env.py,env.pz,S2,ctx);if(fr>bf){bf=fr;bs=sd;}}
@@ -986,7 +988,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      {const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az),el=Math.atan2(D.y-ay,Math.hypot(D.x-ax,D.z-az));let want=0;
       if(flush&&!f.ride&&!craneWant&&craneK<.5&&!dollyWant&&dollyK<.5&&(dh<SLIDE.short||el>SLIDE.steep)){/* the nearest flush face: its normal n (away from the wall) and its tangent t; the spot is along t, off the face by
         SLIDE.off: it does not move while the walker turns in place */
-       let nd=Infinity,nx=0,nz=0;for(const [g,ob] of [[ctx.walls,0],[ctx.roofs,0],[ctx.obs,1]] as const)if(g)for(const o of g.query(ax,az,LEGAL.flush)){if(pole(o)||seeThrough(o)||(ob?Math.min(o.w,o.d)<2:(o.top??fy+12)<=ay+1)||(o.floor??-50)>ay+.5)continue;
+       let nd=Infinity,nx=0,nz=0;for(const [g,ob] of [[ctx.walls,0],[ctx.roofs,0],[ctx.obs,1]] as const)if(g)for(const o of g.query(ax,az,LEGAL.flush)){if(pole(o)||seeThrough(o)||(ob?Math.min(o.w,o.d)<2||flyOn&&(o.top??obsTop(o,fy))<=ay:(o.top??fy+12)<=ay+1)||(o.floor??-50)>ay+.5)continue;
         const qx=Math.max(o.x-o.w/2,Math.min(ax,o.x+o.w/2)),qz=Math.max(o.z-o.d/2,Math.min(az,o.z+o.d/2)),dd=Math.hypot(ax-qx,az-qz);if(dd<nd&&dd>1e-4){nd=dd;nx=(ax-qx)/dd;nz=(az-qz)/dd;}else if(dd<=1e-4&&nd>1e-4){/* CAM-FIX-5: the head ON the face (the museum's x = 153): the nearest face's outward normal */const ex=o.w/2-Math.abs(ax-o.x),ez=o.d/2-Math.abs(az-o.z);nd=1e-4;if(ex<=ez){nx=Math.sign(ax-o.x)||1;nz=0;}else{nx=0;nz=Math.sign(az-o.z)||1;}}}
        let best=-1,bp:number[]|null=null,bsd=0;
        if(nd<Infinity)for(const sd of slideSd?[slideSd,-slideSd]:[1,-1]){const tx=-nz*sd,tz=nx*sd;let room=0;for(let q=.5;q<=SLIDE.probe;q+=.5){if(!legalAt(ax+tx*q+nx*(SLIDE.off-nd),ay,az+tz*q+nz*(SLIDE.off-nd),ctx,.1,fy))break;room=q;}

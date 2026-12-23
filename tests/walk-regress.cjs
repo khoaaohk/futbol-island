@@ -40,13 +40,18 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
   const {createRooftopTravel}=L('lib/town/rooftopTravel.ts');
   const t=createRooftopTravel([...world.buildings,...world.walkSurfaces],obstacles,{x:0,z:0},world.roofObstacles,()=>0,world.landingExclusions,world.canopies);
   const RS=sources?null:L('lib/town/rowSlide.ts');if(RS)RS.installRowSlide();
-  return {S:L(SIM),V:L('lib/town/venues.ts'),FC:L('lib/town/fieldCollision.ts'),RS,t,obstacles};};
+  return {L,S:L(SIM),V:L('lib/town/venues.ts'),FC:L('lib/town/fieldCollision.ts'),RS,t,obstacles};};
  const NEW=await make(),OLD=await make({[SIM]:liveSrc});
  assert.equal(NEW.obstacles.length,OLD.obstacles.length,'same colliders both runs');
  let s=SEED>>>0;const rnd=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};
  const steps=o=>o.x===608&&Math.abs(o.z+116.7)<.01;// the pavilion's steps (GROUND-CAM-3, Dec 23 2026): left out of the draws, or every random walk below would be another one
- const S=NEW.S,obs=NEW.obstacles,props=obs.filter(o=>o.w<6&&o.d<6&&!o.pocket&&!steps(o)),B=S.ISLAND_BOUNDS;
- const ground=(x,z)=>{if(S.blocked(x,z,obs,.45))return false;NEW.t.reset(x,z);return NEW.t.state.height<=NEW.V.fieldSurfaceHeight(x,z)+.05;};
+ const S=NEW.S,obs=NEW.obstacles;
+ // GROUND-4 (Dec 23 2026): the walks are drawn at random from the island's boxes, so 14 new ones (the quest boards) would swap all 2,000 walks for others and the
+ // named ones could not be checked. They are drawn from the boxes as they were before; walked on the island as it is.
+ const is=(o,x,z,w)=>Math.abs(o.x-x)<.01&&Math.abs(o.z-z)<.01&&Math.abs(o.w-w)<.01,boards=NEW.L('lib/town/jobs/jobCatalog.ts').JOBS.map(j=>j.board),draw=obs.filter(o=>!is(o,116,-226.2,.24)&&!(Math.max(o.w,o.d)>2.9&&boards.some(b=>is(o,b.x,b.z,o.w))));
+ {const i=draw.findIndex(o=>is(o,114.8,-225.2,.81)),k=draw.findIndex(o=>is(o,573.9,-90.2,.179));assert.ok(i>0&&k>0&&draw.length===obs.length-15,'the boxes changed on Dec 23');draw[k]={x:574.4,z:-90.32,w:1.44,d:.48,noCam:true};draw.splice(i,0,{x:116,z:-226.2,w:.3693171,d:.3693171});}
+ const props=draw.filter(o=>o.w<6&&o.d<6&&!o.pocket&&!steps(o)),B=S.ISLAND_BOUNDS;
+ const ground=(x,z)=>{if(S.blocked(x,z,draw,.45))return false;NEW.t.reset(x,z);return NEW.t.state.height<=NEW.V.fieldSurfaceHeight(x,z)+.05;};
  function run(G,x,z,dx,dz){const p={x,z},v={x:0,z:0},t=G.t;t.reset(x,z);const h0=t.state.height;let hi=h0,osc=0,px=x,pz=z,lx=0,lz=0,off=0;/* off: the highest above the natural ground */
   for(let f=0;f<SECS*FPS;f++){t.update(1/FPS,p,v,{x:dx,z:dz,sprint:false},'walk');const sx=p.x-px,sz=p.z-pz;px=p.x;pz=p.z;
    if(Math.hypot(sx,sz)>.01&&Math.hypot(lx,lz)>.01&&sx*lx+sz*lz<0)osc++;lx=sx;lz=sz;if(!t.state.falling){hi=Math.max(hi,t.state.height);off=Math.max(off,t.state.height-G.V.fieldSurfaceHeight(p.x,p.z));}}
@@ -106,7 +111,7 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
   const r=harness(NEW,fx,zc+off,tx,zc+off,Y,fps),tag=`concourse ${fx<tx?'E':'W'} z${(zc+off).toFixed(2)} yaw ${Y.toFixed(1)} ${fps} fps`;concN++;
   assert.ok(r.arrived,`${tag}: stuck at ${r.end}`);assert.ok(r.maxJ<=.3,`${tag}: jumps ${r.maxJ.toFixed(3)} m`);assert.ok(r.hi<=6.5,`${tag}: climbs to ${r.hi.toFixed(2)}`);}
  console.log(`walk-regress: CONCOURSE pinned ${concN} walks (2 stands x 2 ways x 8 yaws x 3 starts x 30/60 fps): all arrive, no jump > 0.3 m, never above the stair (6.45 m)`);
- const lone=props.filter(o=>!o.cornerRadius&&o.w<=S.SMALL_BOX&&o.d<=S.SMALL_BOX&&!obs.some(q=>q!==o&&!steps(q)&&Math.hypot(Math.max(0,Math.abs(q.x-o.x)-(q.w+o.w)/2),Math.max(0,Math.abs(q.z-o.z)-(q.d+o.d)/2))<2.5));
+ const lone=props.filter(o=>!o.cornerRadius&&o.w<=S.SMALL_BOX&&o.d<=S.SMALL_BOX&&!draw.some(q=>q!==o&&!steps(q)&&Math.hypot(Math.max(0,Math.abs(q.x-o.x)-(q.w+o.w)/2),Math.max(0,Math.abs(q.z-o.z)-(q.d+o.d)/2))<2.5));
  let glance=0;for(let k=0;k<400&&glance<20;k++){const o=lone[Math.floor(rnd()*lone.length)],ax=Math.floor(rnd()*4),nx=[1,-1,0,0][ax],nz=[0,0,1,-1][ax];
   const off=(rnd()*2-1)*.8,half=nx?o.d/2:o.w/2,fx=o.x+nx*((nx?o.w:o.d)/2+.33)+(nx?0:off*half),fz=o.z+nz*((nz?o.d:o.w)/2+.33)+(nz?0:off*half);
   const ang=(30+rnd()*40)*Math.PI/180*(rnd()<.5?-1:1),c=Math.cos(ang),s2=Math.sin(ang),hx=-nx*c- -nz*s2,hz=-nz*c+ -nx*s2;// -normal turned by ang
