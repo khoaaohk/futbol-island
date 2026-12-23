@@ -5,6 +5,11 @@
  *   world.onFrame((dt, time) => { world.autoCamera = false; world.camera.position.set(...) });   // before every drawing
  *   world.start();  ...  world.dispose();
  *
+ * start() first gets ready in small pieces (`ready`): pictures painted one by one, shaders built beside the page, the sky and the island's mountain fetched; the first
+ * picture is drawn when all of it is there, so nothing pops in. step() by hand works at once (without the sky's clouds until they have come).
+ * Inside the island game: hand over its `renderer` and `clouds` (the texture in the comic sky's uAtlas): nothing is fetched or worked out twice.
+ * How heavy the water is follows the phone's heat (surfHeat.ts) unless `tier` is given.
+ *
  * Place of the water: waveAt / waveFoot in waveShape.ts with world.time and world.spec: exactly what is drawn.
  */
 import * as T from 'three';
@@ -16,9 +21,21 @@ import { SurfFoam } from './surfFoam';
 import { SurfMist } from './surfMist';
 import { SurfTrail, type SurfTrailInput } from './surfTrail';
 import { SurfBackdrop, SurfSkyDome } from './surfBackdrop';
+import { loadPicture, SKY_PICTURE, SUMMIT_PICTURE } from './surfPictures';
+import { surfHeat } from './surfHeat';
 
 export type SurfView = 'beach' | 'chase' | 'tunnel';
-export interface SurfOptions { spec?: Partial<WaveSpec>; sky?: SurfSky; view?: SurfView; tier?: SurfTier; phone?: boolean; pixelRatio?: number }
+export interface SurfOptions {
+  spec?: Partial<WaveSpec>; sky?: SurfSky; view?: SurfView; phone?: boolean; pixelRatio?: number;
+  /** Fixed weight of the water: 0 full, 1 fewer triangles and drops, 2 lightest. Left out: the phone's heat decides, also while riding. */
+  tier?: SurfTier;
+  /** The game's own renderer (then `canvas` is its canvas, and it is not thrown away with the surf world). */
+  renderer?: T.WebGLRenderer;
+  /** The island's cloud picture, already on that renderer: createComicSky(...).mesh.material.uniforms.uAtlas.value. */
+  clouds?: T.Texture | null;
+  /** Where the two pictures are. */
+  pictures?: string;
+}
 export type SurfFrame = (dt: number, time: number, world: SurfWorld) => void;
 export interface SurfWorld {
   readonly renderer: T.WebGLRenderer; readonly scene: T.Scene; readonly camera: T.PerspectiveCamera;
@@ -32,6 +49,9 @@ export interface SurfWorld {
   /** The slow camera of the page. Set false when the ride moves `camera` itself. */
   autoCamera: boolean;
   readonly tier: SurfTier;
+  setTier(tier: SurfTier): void;
+  /** All pictures and shaders are there. */
+  readonly ready: Promise<void>;
   /** The board's wake: trail.push(D, t, strength) in an onFrame hook while it is on the water, trail.lift() when it leaves it. */
   readonly trail: SurfTrailInput;
   readonly stats: { ms: number; fps: number; worst: number; draws: number; triangles: number; ratio: number };
@@ -47,15 +67,16 @@ export interface SurfWorld {
 const isPhone = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
 export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions = {}): SurfWorld {
-  const phone = options.phone ?? isPhone(), tier: SurfTier = options.tier ?? 0;
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' });
-  renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = true;
+  const phone = options.phone ?? isPhone(), heat = surfHeat(options.tier === undefined && phone && !options.renderer, () => { if (options.tier === undefined) { world.setTier(heat.tier); world.resize(); } }); let tier: SurfTier = options.tier ?? heat.tier;
+  const renderer = options.renderer ?? new T.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' });
+  const toneMapping = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = true;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(64, 1, .08, 4000), U = surfUniforms(), paint = paintSurf(renderer, tier);
   U.uFlow.value = paint.flow; U.uRipple.value = paint.ripple; U.uReefTop.value = paint.reefTop; U.uReefBed.value = paint.reefBed;
   let spec: WaveSpec = { ...DEFAULT_WAVE, ...options.spec }, sky: SurfSky = options.sky ?? 'day', view: SurfView = options.view ?? 'tunnel';
   setSurfLight(U, sky);
-  const wave = new SurfWave(U, tier, spec, SURF_LIGHT[sky].through), foam = new SurfFoam(U, tier, spec), mist = new SurfMist(U, tier, spec), backdrop = new SurfBackdrop(), trail = new SurfTrail(U, spec), dome = new SurfSkyDome();
-  camera.layers.enable(1); dome.set(sky, camera); backdrop.setDir(spec.dir);
+  const water = (t: SurfTier) => ({ wave: new SurfWave(U, t, spec, SURF_LIGHT[sky].through), foam: new SurfFoam(U, t, spec), mist: new SurfMist(U, t, spec) });
+  let { wave, foam, mist } = water(tier); const backdrop = new SurfBackdrop(), trail = new SurfTrail(U, spec), dome = new SurfSkyDome(U.uPix);
+  dome.set(sky); backdrop.setDir(spec.dir);
   backdrop.setSky(sky); scene.add(wave.mesh, foam.group, mist.mesh, trail.mesh, backdrop.mesh, dome.mesh);
   const hooks = new Set<SurfFrame>(), stats = { ms: 0, fps: 0, worst: 0, draws: 0, triangles: 0, ratio: 1 };
   let raf = 0, last = 0, due = 0, running = false, wanted = false, blend = 1;
@@ -76,14 +97,26 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
   }
 
   const world: SurfWorld = {
-    renderer, scene, camera, time: 0, pace: 1, autoCamera: true, tier, stats, trail,
+    renderer, scene, camera, time: 0, pace: 1, autoCamera: true, stats, trail,
+    get tier() { return tier; }, get ready() { return prepare(); },
     get spec() { return spec; },
     get sky() { return sky; }, set sky(v) { world.setSky(v); },
     get view() { return view; }, set view(v) { if (v !== view) { if (blend < 1) { eye0.copy(camera.position); eye0.z -= peelZ(world.time, spec); } view = v; blend = 0; } },
     setSpec(change) { spec = { ...spec, ...change }; wave.setSpec(spec, SURF_LIGHT[sky].through); foam.setSpec(spec); mist.setSpec(spec); trail.setSpec(spec); backdrop.setDir(spec.dir); },
-    setSky(v) { sky = v; setSurfLight(U, v); dome.set(v, camera); backdrop.setSky(v); wave.setSpec(spec, SURF_LIGHT[sky].through); },
+    setTier(t) {
+      if (t === tier) return; tier = t; paint.need(t); const mine = ++swaps;
+      // the new water is built beside the old one, which stays until its shaders are there
+      const next = water(t), old = { wave, foam, mist }, group = new T.Scene(); group.add(next.wave.mesh, next.foam.group, next.mist.mesh);
+      void Promise.all([paint.softly(), renderer.compileAsync(group, camera)]).catch(() => {}).then(() => {
+        if (gone || mine !== swaps) { next.wave.dispose(); next.foam.dispose(); next.mist.dispose(); return; }
+        U.uReefTop.value = paint.reefTop; next.wave.setSpec(spec, SURF_LIGHT[sky].through); next.foam.setSpec(spec); next.mist.setSpec(spec);
+        scene.remove(old.wave.mesh, old.foam.group, old.mist.mesh); scene.add(next.wave.mesh, next.foam.group, next.mist.mesh); ({ wave, foam, mist } = next); old.wave.dispose(); old.foam.dispose(); old.mist.dispose();
+      });
+    },
+    setSky(v) { sky = v; setSurfLight(U, v); dome.set(v); backdrop.setSky(v); wave.setSpec(spec, SURF_LIGHT[sky].through); },
     onFrame(fn) { hooks.add(fn); return () => hooks.delete(fn); },
     step(dt) {
+      paint.now(); U.uPix.value = 2 * Math.tan(camera.fov * Math.PI / 360) / renderer.domElement.height;
       const d = Math.min(dt, .1) * world.pace; world.time += d;
       const time = world.time, z = peelZ(time, spec), wrap = (v: number) => ((v % WRAP) + WRAP) % WRAP;
       U.uRun.value.set(time % 3600, wrap(time * waveSpeed(spec.H)), wrap(z), spec.hollow);
@@ -91,28 +124,39 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
       if (world.autoCamera) autoCamera(dt, time);
       hooks.forEach(fn => fn(d, time, world));
       backdrop.mesh.position.set(camera.position.x, 0, camera.position.z);
-      trail.update(time); dome.update(camera, d);
+      trail.update(time); camera.updateMatrixWorld(); dome.update(camera, d, renderer.domElement.width, renderer.domElement.height);
       renderer.render(scene, camera);
       stats.draws = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
     },
     resize() {
       const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-      stats.ratio = options.pixelRatio ?? Math.min(devicePixelRatio || 1, phone ? 1.5 : 2);
+      stats.ratio = options.pixelRatio ?? Math.min(devicePixelRatio || 1, phone ? heat.ratio : 2);
       renderer.setPixelRatio(stats.ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     },
-    start() { wanted = true; if (running || document.hidden) return; running = true; last = 0; raf = requestAnimationFrame(tick); },
+    start() { wanted = true; void prepare().then(() => { if (!wanted || gone || running || document.hidden) return; running = true; last = 0; raf = requestAnimationFrame(tick); }); },
     stop() { wanted = false; halt(); },
-    dispose() { world.stop(); document.removeEventListener('visibilitychange', seen); removeEventListener('resize', world.resize); hooks.clear(); wave.dispose(); foam.dispose(); mist.dispose(); trail.dispose(); backdrop.dispose(); dome.dispose(); paint.dispose(); renderer.dispose(); },
+    dispose() { gone = true; world.stop(); heat.dispose(); document.removeEventListener('visibilitychange', seen); removeEventListener('resize', world.resize); hooks.clear(); wave.dispose(); foam.dispose(); mist.dispose(); trail.dispose(); backdrop.dispose(); if (dome.clouds !== options.clouds) dome.clouds?.dispose(); backdrop.summit?.dispose(); dome.dispose(); paint.dispose(); if (options.renderer) renderer.toneMapping = toneMapping; else renderer.dispose(); },
   };
-  const halt = () => { running = false; cancelAnimationFrame(raf); };
+  let gone = false, swaps = 0, made: Promise<void> | null = null;
+  /** Everything the first picture needs, in pieces: see the top of the file. A slow line does not keep the wave waiting: after 2.5 s it starts, and the clouds come when they come. */
+  function prepare() {
+    return made ??= (async () => {
+      const at = options.pictures ?? '/surf/'; dome.clouds = options.clouds ?? null;
+      const come = Promise.all([options.clouds ? null : loadPicture(at + SKY_PICTURE, false).then(t => { if (t && !gone) { renderer.initTexture(t); dome.clouds = t; } }), loadPicture(at + SUMMIT_PICTURE, true).then(t => { if (t && !gone) backdrop.summit = t; })]);
+      await paint.softly().catch(() => {}); if (gone) return;
+      await renderer.compileAsync(scene, camera).catch(() => {});
+      await Promise.race([come, new Promise(go => setTimeout(go, 2500))]);
+    })();
+  }
+  const halt = () => { running = false; heat.pause(); cancelAnimationFrame(raf); };
   const seen = () => { if (document.hidden) halt(); else if (wanted) world.start(); };
   /** 30 pictures a second on phones (the game's own rule), 60 elsewhere. */
-  const gap = phone ? 1000 / 30 : 1000 / 60;
+  const slot = phone ? 1000 / 30 : 1000 / 60;
   function tick(now: number) {
     if (!running) return; raf = requestAnimationFrame(tick);
-    if (last && now < due - 3) return;
+    if (last && now < due - 3) return; const gap = Math.max(slot, heat.gap);
     const dt = last ? (now - last) / 1000 : 1 / 60; due = Math.max(now, due + gap) > now + gap ? now + gap : Math.max(now, due) + gap; last = now; stats.worst = Math.max(stats.worst, dt * 1000);
-    const a = performance.now(); world.step(dt); stats.ms += (performance.now() - a - stats.ms) * .05; stats.fps += (1 / Math.max(dt, .001) - stats.fps) * .05;
+    const a = performance.now(); world.step(dt); stats.ms += (performance.now() - a - stats.ms) * .05; stats.fps += (1 / Math.max(dt, .001) - stats.fps) * .05; heat.sample(now, dt * 1000 * (slot / gap), performance.now() - a, stats.draws);
   }
   document.addEventListener('visibilitychange', seen); addEventListener('resize', world.resize);
   camera.fov = 64; world.resize(); { const v = view; view = v; blend = 0; world.autoCamera = true; autoCamera(9, 0); }

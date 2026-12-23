@@ -1,7 +1,7 @@
 'use client';
 /**
  * /surf-lab (review page, lib/dev/labRoutes.ts): one surf wave, full screen. Tap the water for the next view; ?hud=1 shows the frame time;
- * ?view=beach|chase|tunnel, ?sky=day|sunset, ?size=puddle|wall|green|giant|huge, ?tier=0|1|2 start it in one state. window.__surf is the world.
+ * ?view=beach|chase|tunnel, ?sky=day|sunset, ?size=puddle|wall|green|giant|huge, ?tier=0|1|2 start it in one state (no tier: the phone's heat decides). window.__surf is the world.
  */
 import {useEffect,useRef,useState} from 'react';
 import type {SurfView,SurfWorld} from '@/lib/surf/surfWorld';
@@ -25,11 +25,11 @@ export default function SurfLab(){
  const [view,setView]=useState<SurfView>('tunnel'),[size,setSize]=useState<Size>('green'),[sky,setSky]=useState<SurfSky>('day'),[showHud,setShowHud]=useState(false),[failed,setFailed]=useState(false);
  useEffect(()=>{let gone=false,timer:ReturnType<typeof setInterval>|undefined;const q=new URLSearchParams(location.search);
   void Promise.all([import('@/lib/surf/surfWorld'),import('@/lib/surf/waveShape')]).then(([{createSurfWorld},{WAVE_PRESETS}])=>{if(gone||!canvas.current)return;
-   const v=q.get('view') as SurfView|null,s=q.get('sky') as SurfSky|null,z=q.get('size') as Size|null,tier=Number(q.get('tier')??0);
+   const v=q.get('view') as SurfView|null,s=q.get('sky') as SurfSky|null,z=q.get('size') as Size|null,tier=q.get('tier');
    const start={view:VIEWS.some(x=>x[0]===v)?v!:'tunnel',sky:s==='sunset'?s:'day',size:z&&z in WAVE_PRESETS?z:'green'} as {view:SurfView;sky:SurfSky;size:Size};
-   const w=createSurfWorld(canvas.current,{view:start.view,sky:start.sky,spec:WAVE_PRESETS[start.size],tier:tier===1||tier===2?tier:0});
+   const w=createSurfWorld(canvas.current,{view:start.view,sky:start.sky,spec:WAVE_PRESETS[start.size],tier:tier==='0'||tier==='1'||tier==='2'?Number(tier) as 0|1|2:undefined});
    world.current=w;(window as unknown as {__surf?:SurfWorld}).__surf=w;setView(start.view);setSky(start.sky);setSize(start.size);w.start();
-   if(q.get('hud')==='1'){setShowHud(true);timer=setInterval(()=>{if(hud.current)hud.current.textContent=`${w.stats.fps.toFixed(0)} pictures a second, slowest ${w.stats.worst.toFixed(0)} ms\n${w.stats.ms.toFixed(1)} ms of script, ${w.stats.draws} draws, ${(w.stats.triangles/1000).toFixed(1)}k triangles\n${w.renderer.domElement.width} x ${w.renderer.domElement.height}`;w.stats.worst=0;},1000);}
+   if(q.get('hud')==='1'){setShowHud(true);timer=setInterval(()=>{if(hud.current)hud.current.textContent=`${w.stats.fps.toFixed(0)} pictures a second, slowest ${w.stats.worst.toFixed(0)} ms\n${w.stats.ms.toFixed(1)} ms of script, ${w.stats.draws} draws, ${(w.stats.triangles/1000).toFixed(1)}k triangles\n${w.renderer.domElement.width} x ${w.renderer.domElement.height}, water ${w.tier}`;w.stats.worst=0;},1000);}
   }).catch(e=>{console.error(e);if(!gone)setFailed(true);});
   return()=>{gone=true;clearInterval(timer);world.current?.dispose();world.current=null;};},[]);
  useEffect(()=>requestAnyOrientation(),[]);/* no "turn your phone" card here */
