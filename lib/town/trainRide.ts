@@ -15,7 +15,7 @@
  * seat pose (a few multiply-adds) and the camera per frame. No allocation per frame, no timers, no rAF of its own.
  */
 import * as T from 'three';
-import {TRAIN_STATIONS,STATION_HALF,STATION_PLATFORM_Y,TRACK,TUNNEL,trackAt,trackNearest,wrapS,bedAt,inTunnelS,type TrainStation} from './trainTrack';
+import {onSummitTrackS,TRAIN_STATIONS,STATION_HALF,STATION_PLATFORM_Y,TRACK,TUNNEL,trackAt,trackNearest,wrapS,bedAt,inTunnelS,type TrainStation} from './trainTrack';
 import {boreAxis,boreNear} from './tunnelWalk';
 import {trainLayout} from './trainLayout';
 import {TRAIN_COUNT,TRAIN_STOPS,DOOR_DELAY,DOOR_MOVE,DOOR_HOLD,LAP,TRAIN_LENGTH} from './trainSchedule';
@@ -236,7 +236,7 @@ export function createTrainRide(ports:Ports){
  // the free camera: yaw round the rider (unlimited), added elevation, zoom; yaw inertia; key / stick input; pinch; double tap
  const orb={yaw:0,pitch:0,zoom:1,vy:0};let keyYaw=0,keyPitch=0,recentering=false,pinchId=-1,pinchX=0,pinchY=0,pinchD=0,pinchZ=1,tapT=-1,tapX=0,tapY=0;
  const shakeR:Rattle={dy:0,slope:0,roll:0},shake={dy:0,roll:0},shakeQ=new T.Quaternion(),Z_AXIS=new T.Vector3(0,0,1);
- const pivot={x:0,y:0,z:0};let rcOf='';const ask:RideAsk={seat:true,side:false,snap:true,dt:0,held:false,bore:0,s:0,v:0,u:0,h:pivot,c:pivot,l:pivot,p:{x:0,y:0,z:0},at:trackAt,bed:s=>bedAt(trainLayout().profile,wrapS(s)),free:(a,b,c,d,e,f)=>camClearFraction(a,b,c,d,e,f,ports.ground)};
+ const pivot={x:0,y:0,z:0};let rcOf='';const ask:RideAsk={seat:true,side:false,snap:true,dt:0,held:false,hill:false,bore:0,s:0,v:0,u:0,h:pivot,c:pivot,l:pivot,p:{x:0,y:0,z:0},at:trackAt,bed:s=>bedAt(trainLayout().profile,wrapS(s)),free:(a,b,c,d,e,f)=>camClearFraction(a,b,c,d,e,f,ports.ground)};
  const ceil={w:0,y:0},camPos=new T.Vector3(),camLook=new T.Vector3(),aimer=new T.PerspectiveCamera(),camQ=new T.Quaternion(),normalPos=new T.Vector3(),normalQ=new T.Quaternion(),v=new T.Vector3();
  // Gameplay 3: standing in the aisle. sp = the train-frame spot (trainWalk.ts: x across, u along car 0), moved by the stick / WASD
  // relative to the camera; tw = the stand-up / sit-down ease (twSit: the seat being sat in, -1 standing up); the strap pose fades in
@@ -590,7 +590,7 @@ export function createTrainRide(ports:Ports){
    // the rider's head (trainCamClear.ts): it comes in fast (~0.07 s) when something is in the way and eases back out slowly, so the
    // camera never pops; the station boxes reach 1.5 m past the eaves so it is already in before the roof arrives.
    // RIDE-CLEAR (Dec 23 2026): once the camera views' chunk is here, camViews/rideClear.ts frames clear of every solid thing; before that, as it was.
-   const RC=(globalThis as {__fiRide?:RideClear}).__fiRide,moved=view.moved||dragging;if(viewT===0)rcOf='';ask.dt=h;ask.held=moved;ask.s=s;ask.v=run.states[kk].v??0;ask.p.x=pose.x;ask.p.y=hy0;ask.p.z=pose.z;
+   const RC=(globalThis as {__fiRide?:RideClear}).__fiRide,moved=view.moved||dragging;if(viewT===0)rcOf='';ask.dt=h;ask.held=moved;ask.hill=onSummitTrackS(s);ask.s=s;ask.v=run.states[kk].v??0;ask.p.x=pose.x;ask.p.y=hy0;ask.p.z=pose.z;
    const bore=()=>Math.max(boreNear(bu(wrapS(s+2)),TUBE_NEAR[0],TUBE_NEAR[1]),boreNear(bu(wrapS(s-TRAIN_LENGTH-2)),TUBE_NEAR[0],TUBE_NEAR[1])),clear=(seat:boolean,u:number,H:V3,c:V3,l:V3,bore:number)=>{ask.seat=seat;ask.side=camView!=='front'&&camView!=='back';ask.u=u;ask.h=H;ask.c=c;ask.l=l;ask.bore=bore;ask.snap=rcOf!==camView;rcOf=camView;RC!.step(ask);c.y+=trussLift(c.x,c.y,c.z);};
    if(RC&&camView==='seat'){pivot.x=pose.x;pivot.y=hy0;pivot.z=pose.z;clear(true,(pose.x-t.x)*t.tx+(pose.z-t.z)*t.tz,pivot,camPos,camLook,tk);arm=RC.state.arm;}
    else{camCeiling(camPos.x,camPos.z,ceil);if(ceil.w>0&&camPos.y>ceil.y)camPos.y+=(ceil.y-camPos.y)*ceil.w;// beside a station house: down under the eaves first

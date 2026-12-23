@@ -2,12 +2,16 @@
 // A person hidden by a train (or a pickup's cab) hides their name tag, speech bubble and Talk prompt too, and gets them back after it has gone (owner, Dec 23 2026, photo at
 // Rua Nova: "the text for the npc is showing through the train": Grandpa Ren's tag drawn over the train he sits behind). lib/town/movingCover.ts against the REAL running
 // trains (trainRunning.ts) at every station: from the beach side, the platform side, the island's high camera, over a whole stop and departure.
-const assert=require('node:assert/strict'),T=require('three'),{L,read}=require('./lib/tsLoad.cjs');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),T=require('three'),{base}=require('./lib/s2load.cjs'),read=p=>fs.readFileSync(path.join(base,p),'utf8');
 const c2d=new Proxy({measureText:t=>({width:t.length*20}),createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),getImageData:()=>({data:new Uint8ClampedArray(4)})},{get:(o,k)=>o[k]??(()=>{}),set:()=>true});globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>c2d,style:{}})};
+/* the island with the stadium's land and its two halts (as the live game); the modules' own context gets the document and the game through the loader */
+const src=read('tests/lib/s2load.cjs').replace("path.resolve(__dirname,'../..')",JSON.stringify(base)).replace('console,Math,','console,Math,document:globalThis.document,get __fi2(){return globalThis.__fi2;},');
+const lm={exports:{}};new Function('module','require','__dirname',src)(lm,require,__dirname);const L=lm.exports.makeLoader();
 const RN=L('lib/town/trainRunning.ts'),CM=L('lib/town/trainCarModel.ts'),TS=L('lib/town/trainSchedule.ts'),TL=L('lib/town/trainLayout.ts'),tt=L('lib/town/trainTrack.ts'),M=L('lib/town/movingCover.ts'),O=L('lib/town/tagOcclusion.ts'),F=L('lib/graphics/npcTagFocus.ts');
 let n=0;const ok=(v,m)=>{assert(v,m);n++;};
 /* the box is the drawn car */
 ok(M.COVER.hw===CM.HALF_W&&M.COVER.y1===CM.ROOF_TOP&&M.COVER.hd===TS.CAR_LENGTH/2+TS.CAR_GAP/2,'the box = the drawn car, the gangway closed');
+ok(tt.TRAIN_STATIONS.length===7,'five stations and two halts');
 const scene=new T.Scene(),run=RN.createTrainRunning(scene),cam=new T.PerspectiveCamera();globalThis.__fi2={trains:run};
 let now=0;const at=t=>{run.update({dt:1/30,camera:cam,player:{x:0,y:0,z:0},nowSec:t});now+=1000;};
 F.tagCover.f=(...a)=>M.movingCover(...a,now);
