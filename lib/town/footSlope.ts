@@ -5,7 +5,7 @@
 //  - tilts the sole with the ground (at most 35 degrees) and
 //  - lowers the hips by most of what the lower foot needs (at most 12 cm), so that leg reaches it without going stiff.
 // Lazy (in the camera views' chunk with roofSlope.ts, which installs it as rooftop.hooks.feet), type imports only. It runs while the walk says
-// that the ground is slanted (rooftop.state.tilt: its rise per metre toward +x and +z) and Town.tsx says that nothing else owns the legs;
+// that the ground is slanted (rooftop.state.tilt: its rise per metre toward +x and +z; roofPlanes.ts sets it on roofs and hillsides) and Town.tsx says that nothing else owns the legs;
 // otherwise a comparison a frame. On a slope: two floor lookups and two leg solves a frame, no allocation. Only the local player.
 import type {Object3D,Quaternion,Vector3} from 'three';
 /** Hips down (m, at most; share of what the lower foot needs; how fast they come up again, per second: slowly, or they bob at each step),

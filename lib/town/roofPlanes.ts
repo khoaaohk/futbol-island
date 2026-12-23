@@ -25,7 +25,7 @@ export type RoofBox={x:number;z:number;w:number;d:number;floor?:number;top?:numb
 export type RoofSurf={x:number;z:number;w:number;d:number;height:number;under?:number;overhead?:boolean;hut?:P2;s?:(x:number,z:number,from?:number)=>number;l?:(x:number,z:number,from:number)=>boolean|undefined};
 /** What this module needs of rooftopTravel.ts (typed here: importing it would tie this chunk to a first-load module). */
 export type RoofRider={L:RoofSurf[];
- state:{height:number;falling:boolean;recovery:number;sf?:Fn;bf?:Fn;tilt?:P2;slide?:{age:number;gx:number;gz:number}};
+ state:{height:number;falling:boolean;air:boolean;recovery:number;sf?:Fn;bf?:Fn;tilt?:P2;slide?:{age:number;gx:number;gz:number}};
  jump:{active:boolean};
  surface:(x:number,z:number,from?:number)=>number;canLand:(x:number,z:number,from?:number)=>boolean;
  hooks:{at:(x:number,z:number,h:number,r:number)=>boolean;tick?:(dt:number,p:P2,v:P2,mode:TravelMode)=>RoofJumpPlan|true|null;edge?:(p:P2,v:P2,mode:TravelMode,floor:number)=>RoofJumpPlan|null;feet?:Feet}};
@@ -97,11 +97,18 @@ export function installRoofPlanes(rt:RoofRider,world:{roofObstacles?:RoofBox[];c
    const q=find(x,z,y),floor=(m:number)=>Math.abs(rt.surface(x+ux*m,z+uz*m,y+.3)-y)<.6;if(q&&steep(q.f,x,z,g)||!floor(.2))continue;
    const run=floor(.6);if(!run&&ledge)continue;const plan:RoofJumpPlan={kind:'hop',fromX:p.x,fromZ:p.z,toX:x,toZ:z,h0:h,h1:y,apex:down/4+.06,duration:Math.min(.65,Math.max(.3,Math.sqrt(Math.max(0,down)/6.5))),dirX:ux,dirZ:uz,speed:run?Math.max(sp,1.6):.3,gap:far,drop:down,mode};if(run)return plan;ledge=plan;}
   return ledge;};
- const feet=createFeet(st,sf);rt.hooks.feet=(dt,rig,floor,ok)=>feet(dt,rig,floor,ok&&!rt.jump.active&&!st.falling&&!(st.recovery>0));
+ // the feet (footSlope.ts): only while the walk runs (not in the rail tunnel, on a train or a truck's bed) and the body is drawn at its height
+ const feet=createFeet(st,sf);let since=0;rt.hooks.feet=(dt,rig,floor,ok)=>{since+=dt;feet(dt,rig,floor,ok&&since<.15&&Math.abs(floor-st.height)<.35&&!rt.jump.active&&!st.falling&&!st.air&&!(st.recovery>0));};
+ // FEET-1b, natural ground: hillsides, banks and ramps count as slanted where the floor rises evenly over half a metre, from 5 degrees up; at a
+ // stair, a kerb or an edge it does not, so there the feet stay as the gait sets them. Asked every 0.25 m where the height changes, 1.5 m on the level.
+ let sx=1e9,sz=0,sh=0;const REACH=.25;
+ const hill=(p:P2)=>{const way=Math.abs(p.x-sx)+Math.abs(p.z-sz),h=st.height;if(way<REACH||way<1.5&&h===sh&&!st.tilt)return;sx=p.x;sz=p.z;sh=h;
+  const a=rt.surface(p.x+REACH,p.z,h),b=rt.surface(p.x-REACH,p.z,h),c=rt.surface(p.x,p.z+REACH,h),d=rt.surface(p.x,p.z-REACH,h);lean.x=(a-b)/(2*REACH);lean.z=(c-d)/(2*REACH);const k=Math.hypot(lean.x,lean.z);
+  st.tilt=k<HOLD&&k>(st.tilt?.05:.09)&&Math.abs(a+b-2*h)<.04&&Math.abs(c+d-2*h)<.04?lean:undefined;};
  rt.hooks.tick=(dt,p,v,mode)=>{
   // the chunk arrived while the rider stood on the old box at the ridge's height: down onto the roof
   if(first){first=false;const y=rt.surface(p.x,p.z,st.height);if(st.height-y>.35&&st.height-y<3.6&&find(p.x,p.z,y))st.height=y;}
-  if(st.height<1.5||mode==='jetpack'||!(on=find(p.x,p.z,st.height))){if(st.sf)off();return null;}
+  since=0;if(st.height<1.5||mode==='jetpack'||!(on=find(p.x,p.z,st.height))){if(st.sf)off();if(mode==='walk')hill(p);else if(st.tilt)st.tilt=undefined;return null;}
   lx=p.x;lz=p.z;st.sf=sf;st.bf=bf;
   const k=slopeAt(on.f,p.x,p.z,g);lean.x=g.x;lean.z=g.z;st.tilt=mode==='walk'?lean:undefined;/* footSlope.ts */if(!(k>HOLD||st.slide&&k>HOLD*.6)){st.slide=undefined;return null;}
   // too steep to stand on: down the fall line, whatever the stick says, to the eave (or to where the roof is flatter), then a soft hop
