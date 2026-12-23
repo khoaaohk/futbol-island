@@ -7894,5 +7894,9 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - Props, posts, rocks and bushes are carried down to the drawn ground when the island is BUILT (`footOnDrawn`, `settleThings`): that work is in
   the baked island; a page that takes the baked island does not run it. A page that builds the island itself spends about 1.3 s more on a Mac
   in Node, in slices. New dressing needs nothing: put it at the walk height and the rule does the rest.
+- Only what touches NATURAL ground is carried down. Floors, decks, roofs, courts, beds, slabs, trails and what lies along a slope (`slopeSheets`)
+  stay as built. A rule that runs later and judges a piece by its size must ask for the piece as designed (`designedBox`, `designedShape`,
+  `footAdded` in elevationDrape.ts), or a longer foot changes what it does. `node tests/seat-floors.cjs` (80 s) compares the island with and
+  without the foot rules on both stadium variants: tilt, place, marks and everything the player walks into, on or under.
 - New ground (a path, a plate, a lawn at another height): run `node scripts/gen-ground-drop.cjs s2` and `old`, then `node tests/ground-contact.cjs`.
 - Not measured on a phone.
