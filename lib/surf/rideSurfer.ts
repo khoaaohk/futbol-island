@@ -34,8 +34,8 @@ function boardPicture(c:BoardColours){const k=document.createElement('canvas');k
 const DROPS=260;
 /** Water in the air: one instanced quad per drop, drawn out along its flight and lit from above, or (soft = 1) a puff of fine mist. One draw. */
 const DROP_VERT=`attribute vec3 at,way;attribute vec3 look;varying vec2 q;varying vec2 k;varying float n,long_;uniform float mistTop;
-void main(){vec4 p=viewMatrix*vec4(at,1.);vec3 v=(viewMatrix*vec4(way,0.)).xyz;float soft=look.y,s=look.x*smoothstep(.35,1.5,-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
- float draw=mix(1.+min(l*.26,2.6),1.,soft);s=min(s,mix(.018,.6,soft)*-p.z);p.xy+=ax*position.y*s*draw+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
+void main(){vec4 p=viewMatrix*vec4(at,1.);vec3 v=(viewMatrix*vec4(way,0.)).xyz;float soft=look.y,s=look.x*smoothstep(mix(2.,.35,soft),mix(5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
+ float draw=mix(1.+min(l*.26,2.6),1.,soft);s=min(s,mix(.006,.6,soft)*-p.z);p.xy+=ax*position.y*s*draw+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
  long_=draw;q=position.xy;k=vec2(soft,look.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
 const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_;uniform vec3 foam,shade,sun;
 void main(){// a drop is round at both ends however long its flight draws it

@@ -39,7 +39,7 @@ export function createRideCamera(){
    const close=tube?ease((.6-D)/.7):into,deep=ease((-.15-D)/1.5),r=ease(ride);
    // From the surfer: waiting | chase | tunnel.
    const low=ease(close*1.7);const back=(tall?6.1:5.4)+(tall?5.6:4.6)*big+(tall?3.2:2.4)*fly*(1-into),ex=mix(mix(tall?6.6:6.2,mix((tall?4.9:5.2)+2.1*big-P.x*.4,3.4+1.6*big-P.x,close),r),mix(Math.max(.42*(H/2.6),Math.min(2,P.x*.6+.55)),.42*(H/2.6),deep)-P.x,into),ey=mix(mix(2.05,mix(2.45+.3*s-P.y*.5,1.9-P.y*mix(.5,.78,big),Math.max(big,.8*fly)),r),1.2*(H/2.6)-P.y,low);
-   const gap=mix(clamp((Math.min(D,S.D+(S.D-D)*1.6)+.94)*H,Math.min(2.5,.8*H),back),3.7*(H/2.6),deep),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into),ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(Math.max(gap,2.75*ease(into*1.3-.3)),into>.5?room:gap)):gap+open_+(tall?1.5:.4)*S.watch.k*(1-into),r);
+   const gap=mix(clamp((Math.min(D,S.D+(S.D-D)*1.6)+.94)*H,Math.min(2.5,.8*H),back),3.7*(H/2.6),deep),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into),ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(Math.max(gap,(tall?4:3.4)*ease(into*1.7-.2)),into>.5?room:gap)):gap+open_+(tall?1.5:.4)*S.watch.k*(1-into),r);
    // Looking at: the horizon behind the surfer | the wall ahead | the exit.
    const lz=dir*(EXIT.D-S.D)*H;
    const ax=mix(mix(-13,mix(-.7-P.x*.3,-.05,close),r),mix(mix(.05,-P.x-(tall?.5:.2),deep),EXIT.x*H-P.x,C.first),into),ay=mix(mix(.75,.95,r),mix(.75,EXIT.y*H-P.y,deep),into),az=dir*mix(mix(tall?2.3:.8,mix(tall?4.2:4.6,1.2,close),r),mix(1.2,Math.max(5,Math.abs(lz)+3),deep),into);

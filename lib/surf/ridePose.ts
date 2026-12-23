@@ -99,6 +99,7 @@ export function createSurferPose(root:T.Object3D){
   const k=Math.PI-Math.acos(clamp((l1*l1+l2*l2-n*n)/(2*l1*l2),-1,1));midJ.rotation.set(knee*k,0,0);
   return qj.multiply(q1.setFromAxisAngle(X,knee*k));};// world rotation of the lower part
 
+ let caveS=0;
  return{joints:J,
   /** `upX`, `upZ`: where the sky is, seen from the board (roll and pitch the body gives back, rad). */
   update(s:State,dt:number,dir:number,upRoll:number,upPitch:number,reduced:boolean){
@@ -114,7 +115,7 @@ export function createSurferPose(root:T.Object3D){
    }
    if(!started){h.set(t);started=true;}const k=1-Math.exp(-dt*quick);for(let i=0;i<N;i++)h[i]+=(t[i]-h[i])*k;
    const up=s.phase==='ride'||s.phase==='kickout'||s.phase==='air'?1:s.phase==='popup'?clamp((s.pt/RIDE.popup-.3)*2,0,1):0;
-   const steep=ease((.97-s.normal.y)/.45),over=ease((.45-s.normal.y)/.5),cave=s.phase==='air'?0:Math.max(ease((1-s.D)/1.25),.6*steep);/* on a wall that hangs over you the body stands off it, not up along it */const roll=h[ROLL]+(upRoll*.62*(1-Math.max(.55*over,1*cave))+lean*(1-.5*Math.max(over,cave)))*up,pitch=h[TILT]+upPitch*.55*up;
+   const steep=ease((.97-s.normal.y)/.45),over=ease((.45-s.normal.y)/.5),cave=caveS=s.phase==='air'?caveS*(1-Math.min(1,dt*9)):s.phase==='ride'&&s.airs&&caveS<Math.max(ease((1-s.D)/1.25),.6*steep)?Math.min(caveS+dt*4,Math.max(ease((1-s.D)/1.25),.6*steep)):Math.max(ease((1-s.D)/1.25),.6*steep);/* on a wall that hangs over you the body stands off it, not up along it */const roll=h[ROLL]+(upRoll*.62*(1-Math.max(.55*over,1*cave))+lean*(1-.5*Math.max(over,cave)))*up,pitch=h[TILT]+upPitch*.55*up;
    // Turn the upper body round the feet, never the feet themselves.
    q2.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,upPitch*.55*up));
    pel.set(h[PX],h[PY]-DECK,h[PZ]).applyQuaternion(q2);pel.y+=DECK;

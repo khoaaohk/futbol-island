@@ -34,7 +34,7 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
    if(m>.6&&left>.16){const ax=Math.abs(i.x)>Math.abs(i.y),x=ax?Math.sign(i.x):0,y=ax?0:Math.sign(i.y),other=x*lastX+y*lastY<.5;
     if(home||other){home=false;lastX=x;lastY=y;
      if(x){spinTo-=x*PI;say('spin',.7);}
-     else if(y>0){if(Math.abs(flipTo-A.flip)<1.2&&left>(level<3?.62:.42)){flipTo-=2*PI;say('flip',1);}if(A.mode===1&&!touches)A.mode=2;}
+     else if(y>0){if(Math.abs(flipTo-A.flip)<1.2&&left>(level<3?.62:.33)){flipTo-=2*PI;say('flip',1);}if(A.mode===1&&!touches)A.mode=2;}
      else if(A.mode===0){A.mode=flipTo&&A.flip>-2.2?2:1;A.near=0;beat=0;say('ballUp',.6);}}
     else if(x&&Math.abs(spinTo-A.spin)<.5&&left>.42){spinTo-=x*PI;say('spin',.7);}}// kept there: the next half turn, only while there is time for it
    // Turn: as fast as it takes to be round in time, up to a limit.

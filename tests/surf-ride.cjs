@@ -45,7 +45,7 @@ ok('tricks: finished lands clean, unfinished is a fall, new pays more',()=>{cons
  const at=(a,x,y)=>t=>t>a&&t<a+.13?{x,y}:{},two=(p,q)=>t=>({...p(t),...q(t)}),got={};
  for(const [n,m] of [['180',at(.12,1,0)],['360',two(at(.12,1,0),at(.34,1,0))],['Backflip',at(.14,0,1)],['Overhead kick',two(at(.12,0,1),at(.3,0,-1))],['Grab',(t,l)=>({g:t>.15&&l>.3})]]){const r=fly(m,2);got[n]=r.pts[0];assert(r.name===n,n+' is called '+r.name);assert(r.cause===''||r.cause!=='air',n+' fell');assert(r.pts[0]>60,n+' '+r.pts);}
  {const r=fly(at(.12,0,-1),2);assert(/^Juggle/.test(r.name)&&r.pts[0]>60,'juggle '+r.name+r.pts);}
- assert(fly((t,l)=>l<.55&&l>.42?{y:1}:{},3).cause==='air','a flip begun far too late is a fall');assert(fly((t,l)=>l<.3&&l>.17?{y:1}:{},0).cause!=='air','but never on the first small wave');
+ assert(fly((t,l)=>l<.4&&l>.33?{y:1}:{},3).cause==='air','a flip begun far too late is a fall');assert(fly((t,l)=>l<.3&&l>.17?{y:1}:{},0).cause!=='air','but never on the first small wave');
  {const r=fly(at(.12,1,0),2,true);assert(r.pts[1]<r.pts[0],'the same again pays less '+r.pts);}return got;});
 ok('passing: too early goes in the sea, in time comes back as a one-two',()=>{const go=early=>{const E=[];const sim=createRideSim({seed:5,level:1,onEvent:e=>E.push(e)}),S=sim.state,B=sim.mates.ball;S.stands=1;for(let i=0;i<120*70;i++)sim.step({x:0,y:0,hold:B.place==='yours'?(early?B.open<=0:B.ring>.95):!S.letGo&&S.eta<2.6&&S.eta>.05&&S.phase!=='ride'});return E;};
  const a=go(true),b=go(false);assert(a.includes('giveEarly')&&!a.includes('oneTwo'),'early '+a);assert(b.includes('give')&&b.includes('oneTwo')&&!b.includes('giveEarly'),'in time '+b);});
