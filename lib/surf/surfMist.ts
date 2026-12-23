@@ -24,7 +24,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78);ve
   vec3 wc=(modelMatrix*vec4(c,1.)).xyz,V=cameraPosition-wc;float far=length(V);V/=far;vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=cross(V,X);p=c+(X*position.x+Y*position.y)*s;
   vU=position.xy;vM=vec4(h,smoothstep(0.,.10,u)*(1.-u)*(1.-u)*1.4*smoothstep(1.,2.2,far/H),1.,h2);
   // seen from under the roof a round cloud would stand on the clear floor like a ball, cut off by the wall: there the churning ridge is the spray
-  float cD=(cameraPosition.z-(modelMatrix*vec4(0.,0.,0.,1.)).z)*dir/H;vM.y*=1.-smoothstep(-.1,-.6,cD)*smoothstep(3.,2.4,cameraPosition.x/H)*step(-.3,cameraPosition.x)*smoothstep(1.05,.9,cameraPosition.y/H);}
+  float cD=(cameraPosition.z-(modelMatrix*vec4(0.,0.,0.,1.)).z)*dir/H;vM.y*=1.-smoothstep(1.8,1.,cD)*smoothstep(3.8,3.,cameraPosition.x/H)*step(-.3,cameraPosition.x)*smoothstep(1.05,.9,cameraPosition.y/H);}
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vE=aKind.x<.5?abs(dot(across,normalize(cameraPosition-vP))):1.;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FRAG = `precision highp float;varying vec4 vM;varying vec3 vP;varying vec2 vU;varying float vE;uniform vec4 uRun,uWave;uniform sampler2D uFlow,uRipple;uniform vec3 uFoam,uShade;
 ${SKY_GLSL}

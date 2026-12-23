@@ -53,8 +53,8 @@ vec4 heads(vec2 u,float n,float s,float size,float keep){vec2 p=u*n,i=floor(p),f
   vec2 r=f-g-.2-.6*vec2(h2,h3);float a=atan(r.y,r.x),k=size*(.55+.45*h)*(1.+.13*sin(a*3.+h*40.)+.10*sin(a*5.+h2*40.)+.07*sin(a*9.+h3*40.));float d=length(r)/k;if(d<best.x)best=vec4(d,h,r/k);}
  return best;}
 float fish(vec2 u,out float kind){vec2 n=vec2(7.),p=u*n,i=floor(p),f=p-i;float d=9.;kind=0.;
- for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=mod(i+g,n)+9.;float h=hash(c),h2=hash(c+13.);if(h<.45)continue;float an=h2*6.283;vec2 e=vec2(cos(an),sin(an));
-  for(int k=0;k<6;k++){float q=float(k);vec2 o=(vec2(hash(c+q*3.1),hash(c+q*5.3+2.))-.5)*.62;vec2 r=f-g-.5-o;r=vec2(dot(r,e),dot(r,vec2(-e.y,e.x)))/.05;float body=length(r*vec2(1.,2.5+.8*r.x)),tail=max(abs(r.y)-.16+.62*(r.x+.80),max(-r.x-1.45,r.x+.7));tail=1.+tail*2.;float v=min(body,tail);if(v<d){d=v;kind=h;}}}
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=mod(i+g,n)+9.;float h=hash(c),h2=hash(c+13.);if(h<.72)continue;float an=h2*6.283;vec2 e=vec2(cos(an),sin(an));
+  for(int k=0;k<9;k++){float q=float(k);vec2 o=(vec2(hash(c+q*3.1),hash(c+q*5.3+2.))-.5)*vec2(.62,.40);o=e*o.x+vec2(-e.y,e.x)*o.y;vec2 r=f-g-.5-o;r=vec2(dot(r,e),dot(r,vec2(-e.y,e.x)))/.042;float body=length(r*vec2(1.,2.5+.8*r.x)),tail=max(abs(r.y)-.16+.62*(r.x+.80),max(-r.x-1.45,r.x+.7));tail=1.+tail*2.;float v=min(body,tail);if(v<d){d=v;kind=h;}}}
  return d;}
 void main(){vec2 u=vUv,w=vec2(noise(u,vec2(14.),3.),noise(u,vec2(14.),37.))-.5,w2=vec2(noise(u,vec2(46.),13.),noise(u,vec2(46.),47.))-.5,q=u+w*.011+w2*.004;
  vec4 A=heads(q,7.,5.,.32,.60),B=heads(q,14.,15.,.54,.585),C=heads(q,32.,25.,.54,.565);
@@ -62,12 +62,14 @@ void main(){vec2 u=vUv,w=vec2(noise(u,vec2(14.),3.),noise(u,vec2(14.),37.))-.5,w
  if(uTop>.5){
   vec4 H=A.x<1.?A:B.x<1.?B:C;float edge=min(A.x,min(B.x,C.x)),e1=1.-smoothstep(.72,1.18,edge);
   vec3 c=pal(H.y);float kind=fract(H.y*7.3)*(A.x<1.?.39:1.),lit=dot(H.zw,SUN)*.55+(1.-H.x*H.x)*.55;
+  // the biggest heads are clumps of buds, each with its own light and tone: right under the lens they must not look like one flat stone
+  vec4 S=heads(q,31.,45.,.74,-9.);float bud=A.x<1.?1.:B.x<1.?.45:0.;lit=mix(lit,dot(S.zw,SUN)*.62+(1.-S.x*S.x)*.50+.10*(1.-H.x),bud*.66)-.30*bud*smoothstep(.72,1.05,S.x);
   // three ways to grow: brain (winding lines), table (rays), bush (buds)
   vec2 cb=cells(u+w2*.003,vec2(80.),71.);float wind=abs(noise(u+w2*.007,vec2(70.),61.)-.5)*2.,ray=abs(fract(atan(H.w,H.z)*2.55+.6*length(H.zw)+w.x)-.5)*2.;
   float pat=kind<.40?smoothstep(.10,.32,wind):kind<.62?smoothstep(.18,.5,ray)*.75+.25*smoothstep(.2,.35,H.x):smoothstep(.62,.30,cb.x);
   lit+=.34*(pat-.55);vec3 dark=c*vec3(.60,.60,.76),mid=c*vec3(.88,.86,.93),hi=mix(c,vec3(1.,.97,.88),.32);
-  c=mix(dark,mid,smoothstep(-.05,.36,lit));c=mix(c,hi,smoothstep(.36,.80,lit));
-  float fa=1.-smoothstep(.82,1.12,fi);c=mix(c,kf>.80?vec3(1.,.62,.24):vec3(.10,.30,.46),fa);o=vec4(c,max(e1,fa));
+  c=mix(dark,mid,smoothstep(-.05,.36,lit));c=mix(c,hi,smoothstep(.36,.80,lit));c*=1.+bud*(.26*S.y-.13);
+  float fa=1.-smoothstep(.82,1.12,fi);c=mix(c,kf>.93?vec3(.95,.66,.36):vec3(.20,.44,.56),fa*.85);o=vec4(c,max(e1,fa*.8));
  }else{
   // sand in soft ridges, broad pale and darker places
   float wide=noise(u,vec2(3.,2.),53.)*.66+noise(u,vec2(7.),59.)*.34,rid=sin((u.x*39.+u.y*14.+w.x*5.+w.y*3.)*6.2831853)*.5+.5,gr=noise(u,vec2(130.),7.);
