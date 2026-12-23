@@ -514,8 +514,8 @@ function createRuntime(){
     ~17 m), Town's follow camera keeps the offset to the flyer it had the frame before the dash (Town's ease at 14/s - 20/s + the phone's
     1.2 m bound let it lag 0.7-7 m in Close / Original). Set before Town's ease and again before the director reads it (exact); after it
     Town's own ease takes over from a pose within ~0.2 m of its own. Every view reads this pose; ?lag_camviews=0 has no chunk = as live. */
- const RD={on:false,age:0,s:0,t:0,x:0,y:0,z:0,px:NaN,py:0,pz:0};
  /** ms: this frame's time, the one the game itself moves by (Town hands it over). Not the clock when the camera's turn comes: the work before it takes longer in one frame than in the next, and the view turned as unevenly */let frameT=0;
+ const RD={on:false,age:0,s:0,t:0,x:0,y:0,z:0,px:NaN,py:0,pz:0};
  function rigidDash(cam:Cam,P:V3,dash:boolean){
   const now=frameT,dt=Math.min(.25,(now-RD.t)/1000),sp=dt>0&&RD.px===RD.px?Math.hypot(P.x-RD.px,P.z-RD.pz)/dt:0;RD.t=now;
   if(RD.on){RD.age+=dt;if(!dash&&(sp<=RD.s+3||RD.age>2.5))RD.on=false;}else if(dash&&RD.px===RD.px){RD.on=true;RD.age=0;RD.x=cam.position.x-RD.px;RD.y=cam.position.y-RD.py;RD.z=cam.position.z-RD.pz;}else RD.s=sp;
