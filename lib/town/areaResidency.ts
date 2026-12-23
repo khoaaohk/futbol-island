@@ -339,8 +339,8 @@ function frame(){
  *  is spare: AREA_FILL_MS / AREA_BEAT_BYTES (or less: the pace budget). Otherwise (Town draws in this beat) or a late frame: skip, at
  *  most MAX_SKIPS in a row, then ONE chunk (bytes 1: the first fill of a slice always runs). Pure (tests).
  *  Dec 22 2026 `need`: 1 = a pack of the ring / the view waits in the queue: at most ONE beat is skipped, then a normal slice; 2 = the
- *  "Loading area" pill is up: none, and the whole pace budget. A phone that draws slower than 25 frames a second has no beat that is not "late": it got one chunk in
- *  nine frames, so after a train ride the ring took 50-110 s to fill and every map travel ran into the 6 s cap with holes. */
+ *  "Loading area" pill is up: none, and the whole pace budget. A phone that draws slower than 25 frames a second has no beat that is not
+ *  "late": it got one chunk in nine frames, so after a train ride the ring took 50-110 s to fill and every map travel ran into the 6 s cap. */
 export function beatPlan(since:number,gap:number,dt:number,skips:number,b:{bytes:number;ms:number},need=0):{skip:boolean;bytes:number;ms:number}{
  const spare=since>=250||since<Math.max(4,gap*.6),late=dt>LATE_FRAME_MS;
  if(need>1)return {skip:false,bytes:b.bytes,ms:b.ms};if(spare&&!late||need&&skips)return {skip:false,bytes:Math.min(b.bytes,AREA_BEAT_BYTES),ms:Math.min(b.ms,AREA_FILL_MS)};
