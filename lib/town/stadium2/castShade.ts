@@ -1,5 +1,5 @@
 /** The new stadium's shadow on the ground outside (owner Dec 22 2026, picture of a lone dark rectangle on the lawn: "I don't think this
- *  shadow is accurate"). The bowl's meshes cast nothing (F4: its shading is baked in the vertex colours, and 100k+ triangles would go into
+ *  shadow is accurate"). The bowl's meshes cast nothing (F4: its shading is baked in the vertex colours, and its seven meshes, 27,000 triangles, would go into
  *  the shadow map), only the two screens on its rim did: the big screen's shadow lay alone on the lawn, the 27 m wall beside it had none.
  *  This is the lee half of the outer wall as one thin sheet (~120 triangles, one depth draw, never on screen): what the sun cannot reach
  *  behind the building. The screen's shadow now lies inside it.
