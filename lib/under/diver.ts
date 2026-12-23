@@ -37,7 +37,7 @@ export function createDiver(){
  return{root,rig,/** Where the bubbles come from (world). */mouth,face:show,
   /** A found football: a happy turn. */
   cheer(){joy=1.6;show('happy');},
-  frame(s:SwimState,dt:number,reduced:boolean){
+  frame(s:SwimState,dt:number,reduced:boolean,side=1){
    const top=s.atTop;joy=Math.max(0,joy-dt);
    // Swimming: flat in the water, long kicks from the hip, arms back in the glide, a few strokes when setting off; the head looks where
    // you steer. Resting: the body comes upright, turns half round to you, looks about and waves once.
@@ -47,9 +47,9 @@ export function createDiver(){
    pose.wave=calm>2.2&&calm<4.6&&!reduced?Math.sin(Math.min(1,(calm-2.2)/.4,(4.6-calm)/.4)*1.5708):0;pose.emoteT=calm;
    pose.effort=top?Math.min(1,s.speed/3):.12+.30*s.effort*Math.max(0,1-s.speed/3.6);phase+=dt*(top?4.4:2.4+3.0*s.effort);pose.phase=phase;pose.bob=top?.05*Math.sin(s.time*1.6):0;
    const flat=Math.min(1,s.under*1.4)*(1-rest),spin=joy>0&&!reduced?(1-joy/1.6):0,turn=spin*spin*(3-2*spin)*Math.PI*2;
-   root.position.set(s.x,s.y+rest*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat,s.yaw+rest*2.0,-s.roll*1.3-turn*(1-rest),'YXZ');rig.root.position.y=-1;
+   root.position.set(s.x,s.y+rest*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat,s.yaw-rest*2.7*side,-s.roll*1.3-turn*(1-rest),'YXZ');rig.root.position.y=-1;
    rig.update(0,0,dt,s.time,reduced,motion);rig.root.position.set(0,-1,0);
-   if(s.under>.2&&!reduced){const k=s.under*(.45+.55*s.effort)*(1-.55*rest);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.30*w*k-.06)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
+   if(s.under>.2&&!reduced){const k=s.under*(.45+.55*s.effort)*(1-.55*rest);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.17*w*k-.10)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
    root.updateMatrixWorld();mouth.copy(MOUTH);head.localToWorld(mouth);
   },
   dispose(){rig.dispose();gone.forEach(g=>g.dispose());}};}

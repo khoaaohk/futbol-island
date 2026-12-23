@@ -54,13 +54,13 @@ vec3 inWater(vec3 col,vec3 p){
 float lightNet(vec3 p){
  vec2 q=p.xz-uSlant*p.y;float dp=-p.y,b=dp*.14;vec2 wob=vec2(sin(q.y*.55+uTime*.8),cos(q.x*.5-uTime*.7))*.22;
  float a=texture2D(uTex,(q+wob)*.105+uTime*vec2(.008,.005),b).r,c=texture2D(uTex,(q-wob)*.078+vec2(.37,.11)-uTime*vec2(.006,.008),b).r;
- return (min(a,c)*1.5+max(a,c)*.45)*exp(-dp*.075);}
+ return (min(a,c)*1.5+max(a,c)*.45)*exp(-dp*.075)*(.45+.55*smoothstep(1.,4.5,dp));}
 /** Round, soft light, the net, a lift from the water all round, a little light the diver brings along (colours stay rich near you). */
 vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
  float nl=dot(n,uSunDir),b=smoothstep(-.30,.42,nl)*.55+smoothstep(.15,.95,nl)*.45;vec3 sun=exp(p.y*vec3(.058,.030,.024));
  float L=distance(p,uCam),lamp=exp(-L*.055);
  vec3 amb=mix(uDown*.30+.23,uUp*.26+.36,n.y*.5+.5)*(.50+.50*sun);
- vec3 l=amb*ao+sun*vec3(1.24,1.04,.84)*(b*(.60+lightNet(p)*1.5))*mix(ao,1.,.35)+vec3(.66,.47,.43)*lamp*(1.-sun.r)*exp(p.y*.012)*(.45+.55*max(n.y*.4+.6,0.))*ao;
+ vec3 l=amb*ao+sun*vec3(1.08,.98,.82)*(b*(.60+lightNet(p)*1.5))*mix(ao,1.,.35)+vec3(.66,.47,.43)*lamp*(1.-sun.r)*exp(p.y*.012)*(.45+.55*max(n.y*.4+.6,0.))*ao;
  vec3 g=p-uLampAt.xyz;l+=uLampCol*exp(-dot(g,g)*uLampAt.w)*(.8+.2*sin(uTime*1.3+p.x*.4))*ao;
  vec3 c=alb*l;return max(vec3(0.),mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.22));}
 #include <common>

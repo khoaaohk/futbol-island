@@ -47,7 +47,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
  const btn=$<HTMLButtonElement>('.ud-go');btn.addEventListener('click',go);root.addEventListener('pointerdown',down);root.addEventListener('pointermove',move);root.addEventListener('pointerup',up);root.addEventListener('pointercancel',up);addEventListener('keydown',key);addEventListener('keyup',key);addEventListener('blur',blur);const no=(e:Event)=>e.preventDefault();root.addEventListener('contextmenu',no);root.addEventListener('touchmove',no,{passive:false});
  const tier=q.has('tier')?Math.max(0,Math.min(2,Number(q.get('tier'))||0)) as Tier:undefined;
  void createUnderWorld(canvas,{base:o.base,first:o.first,tier,onEvent:heard,reduced:calm}).then(async world=>{if(gone){world.dispose();return;}w=world;(window as unknown as {__under?:UnderWorld}).__under=world;
-  world.step(0);firstAt=performance.now()-t0;root.setAttribute('data-on','');
+  world.still();firstAt=performance.now()-t0;root.setAttribute('data-on','');
   // The still picture stands while the rest is built; then "Dive in" comes up and nothing has to be made while you swim.
   const more=world.rest();await world.addDiver().catch(e=>console.warn(e));if(gone)return;await world.warm();if(gone)return;readyAt=performance.now()-t0;root.setAttribute('data-ready','');world.start();
   tick=window.setInterval(()=>{const s=world.state,a=Math.round(s.breath*100);if(a!==shownAir){shownAir=a;air.style.strokeDashoffset=String(157.1*(1-s.breath));air.style.stroke=s.breath<.22?'#ffb14a':'#7fe9f2';}sound.tick(Math.max(0,-s.y),world.nearFind,s.under);const d=Math.max(0,Math.round(-s.y))+' m';if(d!==shownDepth){shownDepth=d;depth.textContent=d;}

@@ -55,7 +55,7 @@ export function placeThings(i:number,j:number):Thing[]{
  // 1. The reefs: today's coral heads as rich heaps, today's rocks, then colonies: every few metres one kind and one colour takes over.
  for(const s of DIVE_SPOTS){if(s.x+34<x0||s.x-34>x0+PIECE||s.z+34<z0||s.z-34>z0+PIECE)continue;
   const L=diveLayout(s),k=diveWreckIslandScale(s),X=(q:{x:number})=>s.x+q.x*k,Z=(q:{z:number})=>s.z+q.z*k;
-  L.clusters.forEach((c,n)=>{const x=X(c),z=Z(c),G=GARDENS[(n*3+s.blob)%GARDENS.length],R=c.r*k;if(!clear(x-ORIGIN.x,z-ORIGIN.z,.8))return;put(G.hero,x,z,Math.min(1.9,R*.80),G.ha,G.hb,{lean:.6});
+  L.clusters.forEach((c,n)=>{const x=X(c),z=Z(c),G=GARDENS[(n*3+s.blob)%GARDENS.length],R=c.r*k;if(!clear(x-ORIGIN.x,z-ORIGIN.z,.8))return;put(G.hero,x,z,Math.min(1.9,R*.80),G.ha,G.hb,{lean:.6,sink:.14});
    // one family fills one side, the other a smaller side, buttons at the hem; big ones near the hero, small ones out on the sand
    const a0=r()*6.283;for(const [id,hue,from,wide,count] of [[G.a,G.ca,0,2.1,9],[G.b,G.cb,2.9,1.2,4],['buds',G.ca,1.6,3.6,4]] as const)for(let q=0;q<count;q++){const t=(q+.5)/count,a=a0+from+(r()-.5)*wide,d=R*(.85+t*1.05)+r()*.4,px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(free(px,pz,id==='buds'?.1:.24)&&apart(px,pz,id==='buds'?.4:.85-.3*t))put(id,px,pz,(1.12-.55*t)*(id==='table'?1.05:.92)*(.9+r()*.25),hue,id==='tubes'||id==='stag'?hue:G.hb);}
    for(let q=0;q<4;q++){const a=a0+4.6+(r()-.5)*1.2,d=R*(1.1+r()*.6),px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(free(px,pz,.1))put('grass',px,pz,.8+r()*.5,H.lime,H.kelp);}});
@@ -80,7 +80,7 @@ export function placeThings(i:number,j:number):Thing[]{
   // slopes and floor: small groups with room between them; one colour family a place
   const u=Math.floor(x/15),v=Math.floor(z/15),w0=Math.sin(u*91.7+v*47.3)*9631.7,G=GARDENS[Math.floor((w0-Math.floor(w0))*7.99)],dens=.05+.20*near+.30*sm(.04,.16,steep)+.34*sm(.25,.75,pt);if(a>dens*.62||!free(x,z,.5))continue;const deep=d>13;
   if(b<.22)put('rock',x,z,.7+c*c*2.1,H.teal,H.violet,{sink:.12});
-  else if(b<.36)put(G.hero,x,z,.9+c*.7,deep?of(DEEP):G.ha,deep?H.violet:G.hb,{lean:.8});
+  else if(b<.36)put(G.hero,x,z,.9+c*.7,deep?of(DEEP):G.ha,deep?H.violet:G.hb,{lean:.8,sink:.14});
   else if(b<.62)put(G.a,x,z,.9+c*.6,G.ca,G.hb,{lean:.7});
   else if(b<.84)put(G.b,x,z,.85+c*.6,G.cb,G.hb,{lean:.7});else if(d<9)put('grass',x,z,1.1,H.lime);else put('buds',x,z,1.3,G.ca,G.hb);
  }

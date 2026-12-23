@@ -14,15 +14,15 @@ void main(){
  float grain=c.a,rip=b.b,cloud=a.g;vec3 n=normalize(vN);
  // sand: warm and clean; long ripples in calm places, broad soft swells of tone, nothing that looks like a stain
  float calm=smoothstep(.38,.60,cloud)*(1.-smoothstep(.1,.4,vG.r))*(1.-smoothstep(.02,.16,1.-n.y));
- vec3 sand=mix(${glColor('#efd3a0')},${glColor('#fff1d0')},smoothstep(.2,.8,cloud*.75+grain*.35));sand*=mix(1.,.88+.17*rip,calm);sand*=.96+.08*grain;
+ vec3 sand=mix(${glColor('#dcc497')},${glColor('#f3e4c2')},smoothstep(.2,.8,cloud*.75+grain*.35));sand*=mix(1.,.88+.17*rip,calm);sand*=.96+.08*grain;
  vec3 rock=mix(${glColor('#5f6a94')},${glColor('#8f97b4')},smoothstep(.3,.7,grain*.2+b.g*.5+c.g*.3));
  vec3 alb=mix(sand,rock,smoothstep(.42,.60,vG.r+(b.g-.5)*.34));
  // the living turf at the foot of the gardens: one quiet colour a place, soft edges, no single dots out on the sand
- vec4 k=texture2D(uCarpet,q*.40);float grow=vG.g+(b.g-.5)*.55,on=smoothstep(.34,.62,grow);
+ vec4 k=texture2D(uCarpet,q*.70);float grow=vG.g+(b.g-.5)*.55,on=smoothstep(.46,.72,grow);
  float fam=texture2D(uTex,q*.019+.4).g;
- vec3 co=mix(${glColor('#8a78bd')},${glColor('#4f9f97')},smoothstep(.40,.47,fam));co=mix(co,${glColor('#c98a86')},smoothstep(.55,.62,fam));
- co*=(.50+.62*k.a)*(.94+.12*k.b);alb=mix(alb,co,on*.92);
- n.xz+=(rip-.5)*calm*vec2(-.10,.16)+(k.rg-.5)*on*.6;n=normalize(n);
+ vec3 co=mix(${glColor('#86a98a')},${glColor('#4f9c98')},smoothstep(.40,.47,fam));co=mix(co,${glColor('#c0958c')},smoothstep(.55,.62,fam));
+ co*=(.66+.40*k.a)*(.94+.12*k.b);alb=mix(alb,co,on*.92);
+ n.xz+=(rip-.5)*calm*vec2(-.10,.16)+(k.rg-.5)*on*.4;n=normalize(n);
  vec3 l=lightUp(alb,n,vP,1.-vG.b*.55);
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 

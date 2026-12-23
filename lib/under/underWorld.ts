@@ -27,7 +27,7 @@ export type UnderEvent=SwimEvent|'breath'|{find:FindId;title:string;line:string;
 export interface UnderOptions{/** The first piece, already on its way. */first?:Promise<Response>;base?:string;tier?:Tier;phone?:boolean;pixelRatio?:number;onEvent?:(e:UnderEvent)=>void;/** false: no diver (pictures of the sea alone). */diver?:boolean;reduced?:boolean}
 const SCHOOLS:readonly School[]=[
  // the welcome: a gold school that runs along the first swim and opens round you
- {x:-1,y:-2.0,z:6,rx:10,rz:8,ry:.3,turn:.3,n:78,fill:.55,w:.95,speed:1.7,size:.36,tall:1.1,colours:['#ffb84a','#ffe08a','#ff8a4a'],mark:0,near:true},
+ {x:-1,y:-1.9,z:6,rx:5.5,rz:6,ry:.3,turn:.3,n:92,fill:.9,w:.8,speed:1.6,size:.44,tall:1.1,colours:['#ffb84a','#ffe08a','#ff8a4a'],mark:0,near:true},
  {x:7,y:-2.4,z:-4,rx:6,rz:7,ry:.3,turn:1.2,n:26,fill:.4,w:.6,speed:1.1,size:.42,tall:1.25,colours:['#3d7cf2','#6cc4ff','#ffd84a'],mark:0,near:true},
  // the banded ones shut round the bright coral ("close the space")
  {x:-7.1,y:-2.6,z:4.8,rx:1.9,rz:1.7,ry:.2,turn:0,n:22,fill:1,w:.45,speed:.75,size:.36,tall:1.45,colours:['#fff3d6','#ffffff','#22355c'],mark:1,near:true},
@@ -81,10 +81,10 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  const rest=async()=>{const ps=await Promise.allSettled(STRETCH_PIECES.slice(1).map(async([i,j])=>{const p=await load(i,j);await bite(()=>add(p));}));for(const r of ps)if(r.status==='rejected')console.warn(r.reason);await bite(settle);};
  // ---- The eye: close behind and a little to the side, eased; never in the floor, a wreck, a rock or the water line, never pressed against coral.
  // When you let go for a while it drifts round to show the diver's face; the next touch brings it back behind.
- const eye=new T.Vector3(),look=new T.Vector3(),want=new T.Vector3(),aim=new T.Vector3(),e0={x:0,y:0,z:0};let ready=false,pull=1,calm=0,round=0,lean=.16;
+ const eye=new T.Vector3(),look=new T.Vector3(),want=new T.Vector3(),aim=new T.Vector3(),e0={x:0,y:0,z:0};let ready=false,pull=1,calm=0,round=0,lean=.34;
  const follow=(dt:number)=>{gather(S.x,S.z);const tall=camera.aspect<1,dist=(tall?3.7:4.3)+.25*S.effort-.3*(1-S.under),pt=S.pitch*.62,cp=Math.cos(pt),up=(tall?1.25:1.15)+.95*(1-S.under);
   calm=input.hold||S.atTop?0:calm+dt;const rest=o.reduced?0:Math.max(0,Math.min(1,(calm-1.6)/1.4));round+=(rest-round)*(ready?1-Math.exp(-dt*(rest<round?4.5:.9)):1);
-  lean+=((S.yawV>.25?-.20:S.yawV<-.25?.20:lean<0?-.16:.16)-lean)*(ready?1-Math.exp(-dt*.9):1);
+  lean+=((S.yawV>.25?-.36:S.yawV<-.25?.36:lean<0?-.32:.32)-lean)*(ready?1-Math.exp(-dt*.9):1);
   const ya=S.yaw+lean+round*(lean<0?-.55:.55),bx=Math.sin(ya),bz=Math.cos(ya),fx=Math.sin(S.yaw),fz=Math.cos(S.yaw);
   want.set(S.x-bx*cp*dist,S.y-Math.sin(pt)*dist+up-.35*round,S.z-bz*cp*dist);
   // at the surface the eye floats over the water; under it, under the ceiling: in between it goes straight through
@@ -122,7 +122,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    // the clam opens slowly when you come near and wait
    {const d=Math.hypot(S.x-clam.x,S.y-clam.y,S.z-clam.z),w=d<4.2?1:.16;lastClam+=(w-lastClam)*(1-Math.exp(-dt*(w>lastClam?.55:1.4)));lid.rotation.x=-.95*lastClam-.03*Math.sin(t*.9);lid.visible=reef.visible=Math.hypot(camera.position.x,camera.position.z)<62;}
    {const d=Math.hypot(camera.position.x-STERN.x,camera.position.z-STERN.z);ship.visible=d<U.uSight.value+8;goal.visible=mesh.visible=Math.hypot(camera.position.x-GOAL.x,camera.position.z-GOAL.z)<46;bow.visible=Math.hypot(camera.position.x-2.4,camera.position.z+10.3)<62;}
-   if(diver)diver.frame(S,dt,!!o.reduced);
+   if(diver)diver.frame(S,dt,!!o.reduced,lean<0?-1:1);
    // a breath every few seconds, faster when kicking
    breathe-=dt*(.7+.7*S.effort);if(breathe<0&&S.under>.5){breathe=2.7;const m=diver?.mouth;motes.puff(m?m.x:S.x+Math.sin(S.yaw)*.62,m?m.y:S.y+.12,m?m.z:S.z+Math.cos(S.yaw)*.62,t,7);events('breath');}
    if(dt>0){let close=9;for(const h of REEF_FINDS){if(got.has(h.id))continue;const X=h.id==='relic'?RELIC_AT.x:h.x,Z=h.id==='relic'?RELIC_AT.z:h.z,d=Math.hypot(S.x-X,S.y-floor(X,Z)-h.up,S.z-Z);close=Math.min(close,d);if(S.under>.5&&d<h.near&&(h.id!=='clam'||lastClam>.72)){got.add(h.id);diver?.cheer();motes.puff(X,floor(X,Z)+h.up,Z,t,14);events({find:h.id,title:h.title,line:h.line,credit:h.credit});}}
@@ -135,6 +135,8 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   resize(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;stats.ratio=o.pixelRatio??Math.min(devicePixelRatio||1,phone?[1.5,1.3,1.1][tier]:2);renderer.setPixelRatio(stats.ratio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?70:56;camera.updateProjectionMatrix();motes.size(h*stats.ratio,camera.fov);halos.size(h*stats.ratio,camera.fov);},
   rest,
   async addDiver(){if(o.diver===false)return;const m=await import('./diver');if(gone)return;diver=m.createDiver();scene.add(diver.root);diver.frame(S,0,true);census=true;},
+  /** The first picture, as early as it can be: only what is seen from over the water, so few shaders have to be built for it. */
+  still(){const late=[fish.group,creatures.group,motes.points,balls.group,halos.points,lid,ship,goal,mesh];for(const m of late)m.visible=false;world.step(0);for(const m of late)m.visible=true;halos.points.visible=halos.count>0;stats.firstMs=performance.now()-first;},
   /** Behind the first still picture: every shader is built, every model and picture is handed to the graphics chip, each drawn once. After
    *  this nothing new is ever made while you swim. The canvas shows the same still all the time. */
   async warm(){

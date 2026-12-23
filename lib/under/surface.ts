@@ -18,7 +18,7 @@ void main(){
  // the mirror: deep blue, turquoise where the back of a wave leans to the light, and long bright lines
  float lean=s.x*uSunDir.x+s.y*uSunDir.z;vec3 mir=mix(uAhead*vec3(.45,.66,.80),uAhead*vec3(.6,.86,.92)+uUp*vec3(.10,.17,.20),smoothstep(-.16,.34,lean+v.y*.16));
  float line=smoothstep(.20,.62,net),thin=smoothstep(.30,.85,fine),edge=smoothstep(.010,.0,abs(lean-.10-.03*net));
- mir+=(uUp*.85+vec3(.18,.18,.16))*(line*.62+thin*.18+edge*.42)*(.40+.60*smoothstep(.02,.35,v.y));
+ mir+=(uUp*.85+vec3(.18,.18,.16))*(line*.40+thin*.12+edge*.30)*(.40+.60*smoothstep(.02,.35,v.y));
  vec3 sky=mix(${glColor('#6fdcf2')},${glColor('#c9f8fd')},smoothstep(.70,1.,c));float sun=max(0.,dot(normalize(v+vec3(s.x,0.,s.y)*.8),uSunDir));
  sky=sky*(.92+.25*net)+vec3(1.,.96,.80)*(pow(sun,40.)*.55+pow(sun,420.)*3.);
  float rimw=smoothstep(.09,.0,abs(c-.70));vec3 col=mix(mir,sky,open)+vec3(.5,.7,.7)*rimw*.22;col+=uGlow*pow(sun,10.)*.18;

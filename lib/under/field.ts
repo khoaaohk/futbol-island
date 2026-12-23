@@ -33,19 +33,21 @@ void main(){
  vec3 ev=vP-uCam;float el=length(ev);vP.xz+=ev.xz/max(length(ev.xz),.05)*(1.-smoothstep(.6,2.6,el))*step(.01,k)*1.7;
  vN=n;`}
  float slot=aM.x;vC=slot>.75?iA:slot>.25?iB:color;
- vS=vec4(aM.y,aM.z,aP.z,aM.w);vT=vec3(aP.xy${o.one?'':'*vec2(iP.w,iP.w*abs(iR.w))'},slot);
+ vS=vec4(aM.y,aM.z,aP.z,aM.w);vT=vec3(aP.xy${o.one||o.lace?'':'*vec2(iP.w,iP.w*abs(iR.w))'},slot);
  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
 fragmentShader:WATER_GLSL(rays)+/* glsl */`
 uniform sampler2D uCarpet;varying vec3 vP,vN,vC,vT;varying vec4 vS;
 void main(){
  vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float L=distance(vP,uCam),close=1.-smoothstep(7.,20.,L);
- ${o.lace?`{vec2 q=vT.xy*vec2(1.15,1.);float hole=texture2D(uTex,q*.40).r,vein=texture2D(uTex,q*.21+.3).r;if(vT.y>.12&&hole<.045*close&&vein<.10)discard;}`:''}
+ ${o.lace?`float rib=1.;if(vT.z>.2){vec2 q=vT.xy;q.x+=(texture2D(uTex,q*.9).g-.5)*.10;float v=q.y,lanes=v<.5?14.:28.;float r=abs(fract(q.x*lanes)-.5)*2.,row=v*15.+step(.5,fract(q.x*lanes*.5))*.5,x=abs(fract(row)-.5)*2.;
+  float hole=(1.-smoothstep(.50,.62,r))*(1.-smoothstep(.58,.72,x));rib=1.-hole;if(hole>.5&&v>.10&&v<.965)discard;}`:''}
  vec3 alb=vC;
  if(vS.z>1.){float g=texture2D(uTex,vT.xy*.10).g,m=abs(fract(g*9.)-.5)*2.;alb*=1.-(vS.z-1.)*.52*smoothstep(.62,.22,m)*close;alb+=alb*.16*smoothstep(.6,.95,m)*close;}
  else if(vS.z<-.01){float q=vT.y*3.,f=fract(q),w=fwidth(q),e=min(f,1.-f);alb*=1.+vS.z*.55*(1.-smoothstep(.02,.09+w,e))*close+vS.z*.16*(fract(sin(floor(q)*12.99)*437.)-.5);}
  else if(vS.z>.01){float net=texture2D(uTex,vT.xy*.21).r;alb*=1.-vS.z*.42*smoothstep(.10,.5,net)*(.35+.65*close);}
-${o.one?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:` // old reef: a quiet crust in two soft colours on its upper side, so it belongs to the garden round it
- if(vT.z<.2&&vS.z>.28&&vS.z<.32){float cap=smoothstep(.05,.85,n.y+(texture2D(uTex,vP.xz*.11+vP.y*.07).g-.5)*.9);vec4 k=texture2D(uCarpet,mix(vT.xy*.8,vP.xz*.40,smoothstep(.5,.8,n.y)));vec3 co=mix(vC*vec3(1.12,.98,1.18),mix(${glColor('#8f7fb8')},${glColor('#5f9f9a')},smoothstep(.42,.58,texture2D(uTex,vP.xz*.031+.4).g)),.72);alb=mix(alb,co*(.62+.46*k.a),cap*.85);}`}
+${o.one?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:` // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
+ if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 k=texture2D(uCarpet,u*.52);float m=texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g,cap=smoothstep(.10,.38,n.y*.50+k.a*.30+(m-.5)*1.5);
+  vec3 co=mix(${glColor('#c08aa0')},${glColor('#7d79b8')},smoothstep(.42,.46,m+(k.b-.5)*.10));co=mix(co,${glColor('#5da39a')},smoothstep(.54,.58,m+(k.b-.5)*.10));co*=.46+.70*k.a;alb=mix(alb*1.1,co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*cap*.8*close);}`}
  float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.88),.55),tip*tip*(3.-2.*tip)*.85);
  vec3 l=lightUp(alb,n,vP,vS.y);
  // the light that comes through and round thin things
@@ -92,7 +94,7 @@ export function createField(U:WaterUniforms,rays:number){
    dirty=false;last.x=x;last.y=y;last.z=z;last.fx=fx;last.fy=fy;last.fz=fz;
    M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const m=M.elements;
    for(let i=0;i<4;i++){const a=i>>1,s=i&1?-1:1;let A=m[3]+s*m[a],B=m[7]+s*m[4+a],C=m[11]+s*m[8+a],D=m[15]+s*m[12+a];const l=1/Math.hypot(A,B,C);planes[i*4]=A*l;planes[i*4+1]=B*l;planes[i*4+2]=C*l;planes[i*4+3]=D*l;}
-   let detail=Math.min(1,seen*1.06),reach=1;for(let go=0;go<14;go++){
+   let detail=Math.min(1,seen*1.3),reach=1;for(let go=0;go<14;go++){
    for(const row of batches)for(const b of row)if(b)b.n=0;
    for(const bl of blocks){if(Math.hypot(Math.max(0,Math.abs(bl.x-x)-PIECE/2),Math.max(0,Math.abs(bl.z-z)-PIECE/2))>far)continue;
     for(let q=bl.from*F,end=bl.to*F;q<end;q+=F){const px=all[q],py=all[q+1],pz=all[q+2],R=all[q+8],st=all[q+3]*all[q+7],dx=px-x,dz=pz-z,dy=py-y,d2=dx*dx+dy*dy+dz*dz,see=Math.min(far,all[q+11])*reach;if(d2>(see+R)*(see+R))continue;

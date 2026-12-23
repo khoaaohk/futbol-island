@@ -16,7 +16,7 @@ function branch(s:Shape,at:V3,h:number,n:number,thick:number,seed:number,l:Lod,P
   s.tube(l?[pt(0),pt(1)]:[pt(0),pt(.5),pt(1)],l?[thick*1.25,thick*.8]:[thick*1.25,thick*1.02,thick*.78],seg,{...P,tip:[0,P.tip?.[1]??.75]},{ball:!l});
   for(let k=0;k<(l?Math.min(1,fork):fork);k++){const t0=.34+k*.26,q=pt(t0),a2=a+(k%2?-1:1)*(.8+r()*.6),L=H*(.40+r()*.16);s.tube(l?[q,[q[0]+Math.cos(a2)*L*.5,q[1]+L*.9,q[2]+Math.sin(a2)*L*.5]]:[q,[q[0]+Math.cos(a2)*L*.42,q[1]+L*.45,q[2]+Math.sin(a2)*L*.42],[q[0]+Math.cos(a2)*L*.56,q[1]+L*.92,q[2]+Math.sin(a2)*L*.56]],l?[thick*.8,thick*.7]:[thick*.92,thick*.86,thick*.72],seg,{...P,tip:[.12,P.tip?.[1]??.75]},{ball:!l});}}
  return s.soft(b0,[at[0],at[1]-h*.15,at[2]],.35);}
-function rock(s:Shape,at:V3,r:V3,seed:number,l:Lod,c=seed%2?ROCK:ROCK2){return s.blob(at,r,{c,tip:[0,.10],pat:.30,ps:.5},{seg:pick(l,18,10),rings:pick(l,9,5),rough:.13,freq:1.15,seed,low:.75});}
+function rock(s:Shape,at:V3,r:V3,seed:number,l:Lod,c=seed%2?ROCK:ROCK2,fine=22){return s.blob(at,r,{c,tip:[0,.10],pat:.30,ps:.5,ao:[.7,1]},{seg:pick(l,fine,13),rings:pick(l,10,6),rough:.17,freq:1.35,seed,low:.75});}
 /** Brain coral: a full round cushion with winding grooves. */
 function brain(s:Shape,at:V3,r:number,slot:.5|1,l:Lod){return s.blob(at,[r,r*.78,r],{slot,tip:[0,.22],pat:1.85,ps:1.6/Math.max(.4,r)},{seg:pick(l,18,9),rings:pick(l,9,5),rough:.03,freq:1.2,seed:r*7,low:.85});}
 /** Table coral: one or more round plates with a thick soft rim, on a short foot. */
@@ -34,15 +34,16 @@ function tubes(s:Shape,at:V3,h:number,n:number,slot:.5|1,l:Lod,seed:number){cons
   s.lathe([at[0]+Math.cos(a)*d*.7,at[1],at[2]+Math.sin(a)*d*.7],P,pick(l,10,6),{slot,tip:[-.1,.45],pat:.25,ps:3},{lean});}
  // the throats: darker toward the last point
  return s;}
-/** A sea fan: a round lace on a stem, bent a little; the holes are cut by its own shader (field.ts laceMaterial). */
+/** A sea fan: a round lace on a stem, bent a little; ribs run out from the stem, the holes between them are cut by its own shader
+ *  (field.ts laceMaterial): aP = (across, out). */
 function fan(s:Shape,at:V3,w:number,h:number,slot:.5|1,l:Lod,yaw=0,seed=1){
- const c=Math.cos(yaw),n=Math.sin(yaw);s.tube([[at[0],at[1],at[2]],[at[0],at[1]+h*.16,at[2]]],[.055,.035],5,{slot,ao:[.5,.8]});
- s.sheet(pick(l,18,10),pick(l,7,4),(u,v)=>{const a=(u-.5)*3.5,q=(.08+.92*v)*(1+.05*Math.sin(u*19+seed)*v*v),x=Math.sin(a)*q*w*.5,y=(1+Math.cos(a)*1.0*q)*h*.5*(1-.0*v)-h*.42*(1-v),z=(.30*(u-.5)*(u-.5)*4+.05*Math.sin(u*7+seed))*v*h*.6;return[at[0]+x*c+z*n,at[1]+Math.max(h*.1,y),at[2]-x*n+z*c];},{slot,tip:[.1,.42],pat:.35,ps:1,sway:[0,.5],ao:[.62,1]},w*2.6,h*1.2);
+ const c=Math.cos(yaw),n=Math.sin(yaw);s.tube([[at[0],at[1],at[2]],[at[0],at[1]+h*.18,at[2]]],[.06,.04],6,{slot,ao:[.5,.8]});
+ s.sheet(pick(l,24,12),pick(l,7,4),(u,v)=>{const a=(u-.5)*3.3,q=(.05+.95*v)*(1+(.045*Math.sin(u*13+seed)+.03*Math.sin(u*29+seed*2))*v),x=Math.sin(a)*q*w*.56*(1-.12*Math.cos(a)),y=h*.14+Math.max(-.02,Math.cos(a)*.62+.38*(1-Math.abs(u-.5)*1.1))*q*h*.86,z=(.34*(u-.5)*(u-.5)*4+.06*Math.sin(u*7+seed))*v*h*.6;return[at[0]+x*c+z*n,at[1]+y,at[2]-x*n+z*c];},{slot,tip:[.0,.5],pat:.0,ps:1,sway:[0,.5],ao:[.55,1]},1,1);
  return s;}
 /** A ruffled cup, like a big flower of stone: one flowing rim, a smaller cup inside. */
 function cup(s:Shape,at:V3,r:number,slot:.5|1,l:Lod,seed=2,inner=true){const w=dice(seed)()*6;
- for(let k=0;k<(inner?2:1);k++){const R=r*(k?.56:1),H=r*(k?.72:.62),f=k?4:6,P:[number,number][]=l?[[R*.16,-.04],[R*.55,H*.42],[R*1.0,H*.95]]:[[R*.18,-.05],[R*.30,H*.14],[R*.52,H*.38],[R*.76,H*.66],[R*.94,H*.88],[R*1.03,H*.97]];
-  s.lathe(at,P,pick(l,k?22:32,k?9:15),{slot:k?(slot===1?.5:1):slot,tip:[-.45,.62],pat:.22,ps:1.6,ao:[.42,1],sway:[0,.06]},{wob:(a,v)=>1+v*v*(.10*Math.sin(a*f+w)+.05*Math.sin(a*2+w*2)),lift:(a,v)=>v*v*v*R*(.15*Math.sin(a*f+w+1.2)+.05*Math.sin(a*3+w))});}
+ for(let k=0;k<(inner?2:1);k++){const R=r*(k?.56:1),H=r*(k?.80:.66),f=k?3:5,P:[number,number][]=l?[[R*.18,-.04],[R*.50,H*.40],[R*.94,H*.92],[R*1.08,H*.86]]:[[R*.20,-.05],[R*.28,H*.14],[R*.46,H*.38],[R*.70,H*.68],[R*.90,H*.92],[R*1.02,H*.98],[R*1.10,H*.90]];
+  s.lathe(at,P,pick(l,k?20:32,k?9:18),{slot:k?(slot===1?.5:1):slot,tip:[-.7,.46],pat:.22,ps:1.6,ao:[.40,1],sway:[0,.06]},{wob:(a,v)=>1+v*v*(.075*Math.sin(a*f+w)+.05*Math.sin(a*2+w*2)),lift:(a,v)=>v*v*R*(.11*Math.sin(a*f+w+1.2)+.05*Math.sin(a*2+w))});}
  return s;}
 /** Anemone: a soft foot and a full head of round-tipped arms. */
 function anemone(s:Shape,at:V3,r:number,l:Lod,seed=3){const d=dice(seed),n=pick(l,26,12);s.lathe(at,[[r*.62,-.05],[r*.50,r*.25],[r*.62,r*.52],[r*.55,r*.62],[0,r*.58]],pick(l,14,8),{slot:.5,ao:[.45,.9],pat:.2,ps:2});
@@ -55,8 +56,8 @@ function buttons(s:Shape,at:V3,r:number,n:number,l:Lod,seed:number){const d=dice
 const MAKE:Record<KindId,(l:Lod)=>Shape>={
  rock:l=>{const s=new Shape();rock(s,[0,-.25,0],[1,.92,.9],3,l);if(!l){rock(s,[.78,-.22,.42],[.48,.46,.44],4,1);rock(s,[-.62,-.22,.62],[.40,.34,.38],5,1);}return s.ground(.8,.55);},
  // The two heroes of a garden: a mushroom of old reef with one family on its crown and another at its foot.
- heap:l=>{const s=new Shape();rock(s,[0,.0,0],[.72,.72,.66],3,l,FOOT);rock(s,[.05,.52,0],[1.02,.44,.90],7,l);brain(s,[.42,.74,.30],.40,1,l);branch(s,[-.34,.80,-.14],.66,pick(l,7,4),.062,9,l,{slot:.5,tip:[0,.8]},1.0,pick(l,1,0));if(!l){tubes(s,[.36,.80,-.44],.44,3,1,l,4);cup(s,[-.52,.80,.44],.30,1,l,4,false);}if(!l){buttons(s,[.86,-.02,.52],.26,4,1,3);buttons(s,[-.80,-.02,.40],.22,3,1,6);}return s.ground(.75,.45);},
- bouquet:l=>{const s=new Shape();rock(s,[0,-.12,0],[1.06,.72,.98],4,l);cup(s,[-.10,.48,.10],.60,1,l,6);fan(s,[.52,.36,-.36],.80,.86,.5,l,.5,2);branch(s,[-.62,.24,-.44],.62,pick(l,6,3),.056,21,l,{slot:.5,tip:[0,.85]},.9,pick(l,1,0));if(!l)brain(s,[.66,.18,.46],.32,.5,l);if(!l)buttons(s,[-.72,.10,.62],.24,4,1,8);return s.ground(.6,.5);},
+ heap:l=>{const s=new Shape();rock(s,[0,.02,0],[.60,.70,.56],3,1,FOOT);rock(s,[.05,.50,0],[.92,.36,.82],7,l,ROCK2,30);brain(s,[.42,.74,.30],.40,1,l);branch(s,[-.34,.80,-.14],.66,pick(l,7,4),.062,9,l,{slot:.5,tip:[0,.8]},1.0,pick(l,1,0));if(!l){tubes(s,[.36,.80,-.44],.44,3,1,l,4);cup(s,[-.52,.80,.44],.30,1,l,4,false);}if(!l){buttons(s,[.86,-.02,.52],.26,4,1,3);buttons(s,[-.80,-.02,.40],.22,3,1,6);}return s.ground(.75,.45);},
+ bouquet:l=>{const s=new Shape();rock(s,[0,-.12,0],[1.06,.72,.98],4,l,ROCK2,30);cup(s,[-.10,.48,.10],.60,1,l,6);fan(s,[.52,.36,-.36],.80,.86,.5,l,.5,2);branch(s,[-.62,.24,-.44],.62,pick(l,6,3),.056,21,l,{slot:.5,tip:[0,.85]},.9,pick(l,1,0));if(!l)brain(s,[.66,.18,.46],.32,.5,l);if(!l)buttons(s,[-.72,.10,.62],.24,4,1,8);return s.ground(.6,.5);},
  stag:l=>branch(new Shape(),[0,-.05,0],.84,pick(l,10,8),.070,33,l,{slot:1,tip:[0,.8]},1.2,pick(l,2,1)).ground(.45,.45),
  table:l=>table(new Shape(),[0,-.03,0],1,.52,pick(l,3,2),1,l,12).ground(.4,.55),
  tubes:l=>tubes(new Shape(),[0,-.03,0],1,pick(l,6,5),1,l,17).ground(.55,.5),
@@ -68,16 +69,16 @@ const MAKE:Record<KindId,(l:Lod)=>Shape>={
  // One metre tall: the piece stretches it to its height (8 to 14 m) through the scale of its y.
  kelp:l=>{const s=new Shape(),d=dice(8),n=pick(l,15,11),st=pick(l,8,4);for(const [ox,oz,H] of pick(l,[[0,0,1],[.40,.24,.8]],[[0,0,1]]) as V3[]){
    const path=(t:number):V3=>[ox+.16*Math.sin(t*5+ox*9),t*H,oz+.16*Math.cos(t*4.2+oz*7)];s.tube(Array.from({length:st+1},(_,i)=>path(i/st)),Array.from({length:st+1},(_,i)=>.030*(1-.55*i/st)),4,{slot:.5,sway:[0,H],ao:[.5,1]});
-   for(let i=0;i<n;i++){const t=.08+.90*i/(n-1),q=path(t),a=i*2.4+d()*.6,L=(1.0-.40*t)*(.8+d()*.4),y0=q[1],f=s.n;
+   for(let i=0;i<n;i++){const t=.08+.90*i/(n-1),q=path(t),a=i*2.4+d()*.6,L=(.88-.38*t)*(.8+d()*.4),y0=q[1],f=s.n;
     // a long soft leaf: a round shoulder, a slow curl, a wavy edge, hanging to a point
-    s.sheet(pick(l,2,1),pick(l,5,3),(u,v)=>{const w=(u-.5)*(l?.36:.30)*Math.pow(Math.sin(Math.PI*Math.min(1,.10+v*.90)),.7)*(1-.25*v),o=L*(v-.10*v*v),e=Math.abs(u-.5)*2;return[q[0]+Math.cos(a)*o-Math.sin(a)*w,y0+(.026*Math.sin(v*2.4)-.050*v*v)*1.3+e*.006*Math.sin(v*11+i),q[2]+Math.sin(a)*o+Math.cos(a)*w];},{slot:1,tip:[.05,.40],ao:[.70,1],sway:[t*H,Math.min(1,t*H+.07)]});
+    s.sheet(pick(l,2,1),pick(l,7,5),(u,v)=>{const w=(u-.5)*(l?.30:.25)*Math.pow(Math.max(0,Math.sin(Math.PI*Math.min(1,.07+v*.93))),.6)*(1-.35*v),o=L*(v-.10*v*v),e=Math.abs(u-.5)*2;return[q[0]+Math.cos(a)*o-Math.sin(a)*w,y0+.052*v-.060*v*v*v+(e-.5)*.005*Math.sin(v*9+i),q[2]+Math.sin(a)*o+Math.cos(a)*w];},{slot:1,tip:[.05,.40],ao:[.70,1],sway:[t*H,Math.min(1,t*H+.07)]});
     s.soft(f,[q[0],y0-.6,q[2]],.55);}}
   return s;},
  star:()=>{const s=new Shape();s.lathe([0,.0,0],[[.2,.0],[.13,.045],[.0,.075]],20,{slot:1,tip:[.05,.45],pat:.3,ps:5},{wob:(a,k)=>1-(1-k*.75)*.58*Math.pow(.5-.5*Math.cos(a*5),.8)});return s;},
  glow:l=>{const s=new Shape(),d=dice(14),n=pick(l,6,4);for(let i=0;i<n;i++){const a=i*2.4,h=.55+d()*.7,x=Math.cos(a)*.10,z=Math.sin(a)*.10,bx=Math.cos(a)*h*.36,bz=Math.sin(a)*h*.36;s.tube([[x,-.03,z],[x+bx*.35,h*.6,z+bz*.35],[x+bx,h,z+bz]],[.045,.030,.022],pick(l,5,3),{c:STALK,slot:.5,ao:[.4,1],sway:[0,.5]});
    s.blob([x+bx,h+.06,z+bz],[.11,.13,.11],{slot:1,tip:[1,1],sway:[.5,.5]},{seg:pick(l,9,6),rings:pick(l,6,4)});}return s;},
  buds:()=>buttons(new Shape(),[0,0,0],.34,5,1,4).ground(.14,.6),
- crate:l=>{const s=new Shape();s.box([0,.45,0],[l?.92:.82,.8,l?.92:.82],{c:l?WOOD:WOOD2,ao:[.6,.9]});if(!l){for(const y of [.1,.45,.8])for(const [x,z,w,d] of [[0,.42,.96,.07],[0,-.42,.96,.07],[.42,0,.07,.9],[-.42,0,.07,.9]])s.box([x,y,z],[w,.2,d],{c:WOOD,ao:[.8,1],tip:[0,.12]});for(const [x,z] of [[.44,.44],[-.44,.44],[.44,-.44],[-.44,-.44]])s.box([x,.45,z],[.12,.94,.12],{c:BRASS,ao:[.7,1]});}return s.ground(.4,.7);},
+ crate:l=>{const s=new Shape();s.box([0,.45,0],[.84,.8,.84],{c:WOOD2,ao:[.6,.9]});if(l)for(const y of [.14,.78])s.box([0,y,0],[.95,.24,.95],{c:WOOD,ao:[.8,1],tip:[0,.12]});if(!l){for(const y of [.1,.45,.8])for(const [x,z,w,d] of [[0,.42,.96,.07],[0,-.42,.96,.07],[.42,0,.07,.9],[-.42,0,.07,.9]])s.box([x,y,z],[w,.2,d],{c:WOOD,ao:[.8,1],tip:[0,.12]});for(const [x,z] of [[.44,.44],[-.44,.44],[.44,-.44],[-.44,-.44]])s.box([x,.45,z],[.12,.94,.12],{c:BRASS,ao:[.7,1]});}return s.ground(.4,.7);},
 };
 export function kitShape(id:KindId,lod:Lod){return MAKE[id](lod);}
 export function kitGeometry(id:KindId,lod:Lod,into?:T.BufferGeometry){return kitShape(id,lod).geometry(into);}

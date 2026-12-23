@@ -26,9 +26,11 @@ export function mantaShape(){const s=new Shape(),T0=rgb('#274b78'),W=rgb('#f4fbf
  for(const [c,up] of [[T0,1],[W,-1]] as const)s.sheet(16,8,(u,v)=>{const x=(u-.5)*2,ax=Math.abs(x),z0=.78-.95*Math.pow(ax,1.35)-(ax<.14?.05:0),z1=-.72+.50*ax-.12*ax*ax,z=z0+(z1-z0)*v,th=.19*Math.pow(1-ax,1.4)*Math.sin(Math.PI*Math.min(1,v*.92+.06));return[x*1.75,up*th,z*1.05];},{c,sway:[0,0],tip:[0,0]});
  for(let i=0;i<s.n;i++){const ax=Math.abs(s.pos[i*3])/1.75;s.m[i*4+3]=ax*ax*.9+ax*.1;const x=s.pos[i*3],z=s.pos[i*3+2],y=s.pos[i*3+1];if(y>.0&&Math.abs(Math.abs(x)-.62)<.2&&z>.02&&z<.42){s.col[i*3]=.85;s.col[i*3+1]=.93;s.col[i*3+2]=1;}}
  for(const x of [-1,1])s.sheet(2,3,(u,v)=>[x*(.26+.05*Math.sin(v*3))+(u-.5)*.10,-.02-.05*v,.72+.36*v],{c:T0});s.tube([[0,.0,-.7],[0,.01,-1.3],[0,.0,-2.1]],[.05,.03,.01],4,{c:T0});return s;}
-export function whaleShape(){const s=new Shape(),B=rgb('#2f5f92'),L=rgb('#cfe6ef');
- body(s,[[5.6,.15,.12,-.1],[5.0,.85,.62,-.12],[3.6,1.35,1.10,-.05],[1.4,1.5,1.35,0],[-1.2,1.15,1.10,.08],[-3.6,.55,.60,.2],[-5.4,.17,.22,.28]],10,B,L);
- for(const x of [-1,1]){fin(s,x,[x*1.15,-.55,2.2],2.9,1.0,1.5,B,{drop:.7,k0:0});s.sheet(2,3,(u,v)=>[x*1.75*v,.28,-5.2-(1.15*v*v)+(.5-u)*1.0*(1-.7*v)],{c:B});}s.sheet(1,2,(u,v)=>[0,1.05+.42*v,-1.6-.5*v+(.5-u)*.9*(1-v)],{c:B});return s;}
+export function whaleShape(){const s=new Shape(),B=rgb('#2f5f92'),L=rgb('#d8eef4');
+ // one smooth body, pale under the chin and belly, then long arms, a small back fin and the wide tail
+ const P:V3[]=[],R:number[]=[];for(const [z,r,y] of [[-5.6,.13,.30],[-4.9,.26,.27],[-3.9,.50,.20],[-2.6,.86,.12],[-1.2,1.20,.05],[.3,1.46,0],[1.8,1.58,-.03],[3.2,1.48,-.06],[4.4,1.18,-.10],[5.3,.74,-.14],[5.8,.34,-.16]] as const){P.push([0,y,z]);R.push(r);}
+ s.tube(P,R,18,{c:B},{ball:true});for(let i=0;i<s.n;i++){const y=s.pos[i*3+1],k=Math.max(0,Math.min(1,(-.12-y)/.55)),q=k*k*(3-2*k)*Math.max(0,Math.min(1,(s.pos[i*3+2]+3.6)/2));for(let j=0;j<3;j++)s.col[i*3+j]+=(L[j]-s.col[i*3+j])*q;s.pos[i*3+1]=y*.88;}
+ for(const x of [-1,1]){fin(s,x,[x*1.15,-.55,2.2],3.1,1.05,1.7,B,{drop:.8,k0:0,nu:3,nv:7,taper:.55});s.sheet(3,6,(u,v)=>[x*1.95*v,.26+.10*v*v,-5.35-(1.05*v*v)+(.5-u)*1.05*(1-.75*v*v)],{c:B});}s.sheet(2,4,(u,v)=>[0,1.10+.50*v,-1.7-.6*v+(.5-u)*1.0*(1-v*.9)],{c:B});return s;}
 export function jellyShape(){const s=new Shape(),P:Paint={slot:1,tip:[.1,.7]};s.blob([0,0,0],[.5,.44,.5],{...P,sway:[.5,0]},{seg:10,rings:4,low:.85});
  for(let i=0;i<7;i++){const a=i/7*6.283,x=Math.cos(a)*.33,z=Math.sin(a)*.33;s.sheet(1,4,(u,v)=>[x*(1+.25*v)+(u-.5)*.05*(1-v),-.1-1.35*v*(.7+.3*(i%2)),z*(1+.25*v)+(u-.5)*.05],{slot:.5,sway:[.5,1],tip:[.4,0]});}
  for(let i=0;i<3;i++){const a=i*2.1;s.sheet(1,4,(u,v)=>[Math.cos(a)*.1+(u-.5)*.2*(1-v*.7)+.05*Math.sin(v*9+i),-.05-1.0*v,Math.sin(a)*.1+(u-.5)*.1],{slot:1,sway:[.4,.9],tip:[.8,.2]});}return s;}
@@ -57,8 +59,8 @@ export function createCreatures(U:WaterUniforms,jellies:readonly [number,number,
  /** Moments on the way down, not wallpaper: a manta comes from behind you and glides on ahead; a whale crosses far out in the blue. */
  type Pass={m:T.Mesh;s:number;speed:number;len:number;wait:number;t:number;x:number;y:number;z:number;yaw:number;turn:number;ready(d:Swimmer):boolean;from(d:Swimmer,p:Pass):void};
  const passes:Pass[]=[
-  {m:manta,s:1.35,speed:3.7,len:24,wait:30,t:-1,x:0,y:0,z:0,yaw:0,turn:0,ready:d=>d.y<-5.4&&d.z>20,from(d,p){const c=Math.cos(d.yaw),n=Math.sin(d.yaw),side=d.x>-8?-1:1;p.yaw=d.yaw-side*.16;p.turn=side*.035;p.x=d.x-n*9-c*side*3.4;p.z=d.z-c*9+n*side*3.4;p.y=d.y+2.6;}},
-  {m:whale,s:1.7,speed:5.2,len:36,wait:50,t:-1,x:0,y:0,z:0,yaw:0,turn:0,ready:d=>d.y<-8.5&&Math.cos(d.yaw)>-.2&&d.z>30,from(d,p){const c=Math.cos(d.yaw),n=Math.sin(d.yaw);p.yaw=d.yaw+1.75;p.turn=0;p.x=d.x+n*43-c*84;p.z=d.z+c*43+n*84;p.y=Math.min(-6.5,d.y+4.5);}},
+  {m:manta,s:1.35,speed:6.0,len:20,wait:30,t:-1,x:0,y:0,z:0,yaw:0,turn:0,ready:d=>d.y<-5.4&&d.z>20,from(d,p){const c=Math.cos(d.yaw),n=Math.sin(d.yaw),side=d.x>-8?-1:1;p.yaw=d.yaw-side*.16;p.turn=side*.035;p.x=d.x-n*9-c*side*3.4;p.z=d.z-c*9+n*side*3.4;p.y=d.y+2.6;}},
+  {m:whale,s:1.7,speed:6,len:30,wait:50,t:-1,x:0,y:0,z:0,yaw:0,turn:0,ready:d=>d.y<-8.5&&Math.cos(d.yaw)>-.2&&d.z>30,from(d,p){const c=Math.cos(d.yaw),n=Math.sin(d.yaw);p.yaw=d.yaw+1.75;p.turn=0;p.x=d.x+n*40-c*68;p.z=d.z+c*40+n*68;p.y=Math.min(-6.5,d.y+4.5);}},
  ];for(const p of passes)p.m.visible=false;
  // jellyfish: copies
  const jg=new T.InstancedBufferGeometry();jellyShape().geometry(jg);const n=jellies.length,iJ=new Float32Array(n*4),iC=new Float32Array(n*3);jellies.forEach((j,i)=>{iJ.set(j.slice(0,4) as number[],i*4);const c=new T.Color(j[4]);iC.set([c.r,c.g,c.b],i*3);});jg.setAttribute('iJ',new T.InstancedBufferAttribute(iJ,4));jg.setAttribute('iC',new T.InstancedBufferAttribute(iC,3));jg.instanceCount=n;
