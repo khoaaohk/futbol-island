@@ -34,7 +34,7 @@ void main(){
 void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 n=normalize(vec3(s.x,1.,s.y)),r=reflect(v,n);
  float f=.03+.97*pow(1.-max(0.,-dot(v,n)),5.);float net=texture2D(uTex,vP.xz*.07+s*.3+uTime*.005).r;
  vec3 sea=mix(${glColor('#1cc0cf')},${glColor('#1784c4')},smoothstep(4.,60.,L)),sky=mix(${glColor(ISLAND_SKY.horizon)},${glColor(ISLAND_SKY.mid)},smoothstep(0.,.2,r.y));
- vec3 c=mix(sea,sky,min(1.,f*1.1))+vec3(1.)*smoothstep(.25,.9,net)*.20*exp(-L*.03)+vec3(1.,.96,.85)*pow(max(0.,dot(r,normalize(uSunDir+vec3(0.,-.35,0.)))),240.)*1.6;
+ vec3 c=mix(sea,sky,min(1.,f*1.1))+vec3(1.)*smoothstep(.25,.9,net)*.20*exp(-L*.03)+vec3(1.,.96,.85)*pow(max(0.,dot(r,normalize(uSunDir+vec3(0.,-.35,0.)))),240.)*1.6*exp(-L*.012);
  gl_FragColor=vec4(c,clamp(.34+f*.8+smoothstep(3.,46.,L)*.62,0.,1.));${FINISH}}`});
  const uSky={value:0},back=new T.ShaderMaterial({uniforms:{...U,uSky},side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vD;uniform float uSky;
 void main(){vec3 d=normalize(vD);vec3 c;

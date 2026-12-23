@@ -57,7 +57,7 @@ const MAKE:Record<KindId,(l:Lod)=>Shape>={
  rock:l=>{const s=new Shape();rock(s,[0,-.25,0],[1,.92,.9],3,l);if(!l){rock(s,[.78,-.22,.42],[.48,.46,.44],4,1);rock(s,[-.62,-.22,.62],[.40,.34,.38],5,1);}return s.ground(.8,.55);},
  // The two heroes of a garden: a mushroom of old reef with one family on its crown and another at its foot.
  heap:l=>{const s=new Shape();rock(s,[0,.02,0],[.60,.70,.56],3,1,FOOT);rock(s,[.05,.50,0],[.92,.36,.82],7,l,ROCK2,30);brain(s,[.42,.74,.30],.40,1,l);branch(s,[-.34,.80,-.14],.66,pick(l,7,4),.062,9,l,{slot:.5,tip:[0,.8]},1.0,pick(l,1,0));if(!l){tubes(s,[.36,.80,-.44],.44,3,1,l,4);cup(s,[-.52,.80,.44],.30,1,l,4,false);}if(!l){buttons(s,[.86,-.02,.52],.26,4,1,3);buttons(s,[-.80,-.02,.40],.22,3,1,6);}return s.ground(.75,.45);},
- bouquet:l=>{const s=new Shape();rock(s,[0,-.12,0],[1.06,.72,.98],4,l,ROCK2,30);cup(s,[-.10,.48,.10],.60,1,l,6);fan(s,[.52,.36,-.36],.80,.86,.5,l,.5,2);branch(s,[-.62,.24,-.44],.62,pick(l,6,3),.056,21,l,{slot:.5,tip:[0,.85]},.9,pick(l,1,0));if(!l)brain(s,[.66,.18,.46],.32,.5,l);if(!l)buttons(s,[-.72,.10,.62],.24,4,1,8);return s.ground(.6,.5);},
+ bouquet:l=>{const s=new Shape();rock(s,[0,-.12,0],[1.06,.72,.98],4,l,ROCK2,30);cup(s,[-.10,.48,.10],.60,1,l,6);cup(s,[.50,.34,-.34],.36,.5,l,9);branch(s,[-.62,.24,-.44],.62,pick(l,6,3),.056,21,l,{slot:.5,tip:[0,.85]},.9,pick(l,1,0));if(!l)brain(s,[.66,.18,.46],.32,.5,l);if(!l)buttons(s,[-.72,.10,.62],.24,4,1,8);return s.ground(.6,.5);},
  stag:l=>branch(new Shape(),[0,-.05,0],.84,pick(l,10,8),.070,33,l,{slot:1,tip:[0,.8]},1.2,pick(l,2,1)).ground(.45,.45),
  table:l=>table(new Shape(),[0,-.03,0],1,.52,pick(l,3,2),1,l,12).ground(.4,.55),
  tubes:l=>tubes(new Shape(),[0,-.03,0],1,pick(l,6,5),1,l,17).ground(.55,.5),
