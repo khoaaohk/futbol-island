@@ -24,7 +24,7 @@ export function* settleThings(meshes:readonly T.Mesh[],walk:(x:number,z:number)=
    let bx0=Infinity,bx1=-Infinity,bz0=Infinity,bz1=-Infinity,stands=false;const feet:number[]=[],spots=new Set<number>();
    for(const i of l){if(Y[i]>y0+SETTLE.band)continue;feet.push(i);spots.add(same[i]);if(X[i]<bx0)bx0=X[i];if(X[i]>bx1)bx1=X[i];if(Z[i]<bz0)bz0=Z[i];if(Z[i]>bz1)bz1=Z[i];if(!stands&&Y[i]<=walk(X[i],Z[i])+SETTLE.over)stands=true;}
    if(!stands)continue;things++;
-   if(spots.size>2&&bx1-bx0>=.5*w&&bz1-bz0>=.5*d){let most=0;const D:number[]=[];for(const i of feet){const need=Y[i]-drawn(X[i],Z[i])+SETTLE.sink;D.push(need);if(need>most)most=need;}
+   if(spots.size>2&&bx1-bx0>=.5*w&&bz1-bz0>=.5*d){let most=0;const D:number[]=[];for(const i of feet){const need=y0-drawn(X[i],Z[i])+SETTLE.sink;/* one shift for a foot plate's top and bottom */D.push(need);if(need>most)most=need;}
     if(most<=.012||most>(h>=.5&&size>=.4?SETTLE.solidMost:SETTLE.flatMost))continue;flat++;if(most>max)max=most;feet.forEach((i,k)=>{if(D[k]>0)down.set(i,D[k]);});continue;}
    if(y0>wc+.1)continue;/* a crown over a slope, not a bush */
    if(size<.45){let least=Infinity;for(const i of feet)least=Math.min(least,Y[i]-drawn(X[i],Z[i])+SETTLE.sink);if(least>.012&&least<.4){round++;for(const i of l)down.set(i,least);}continue;}
