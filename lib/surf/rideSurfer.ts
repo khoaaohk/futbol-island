@@ -30,17 +30,17 @@ function boardPicture(c:BoardColours){const k=document.createElement('canvas');k
  g.fillStyle=c.deck;for(let i=0;i<3;i++)patch(192,150+i*110,22,-Math.PI/2);
  const t=new T.CanvasTexture(k);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 
-const WAKE=30,DROPS=170;
+const WAKE=30,DROPS=230;
 /** Water in the air: one instanced quad per drop, drawn out along its flight and lit from above, or (soft = 1) a puff of fine mist. One draw. */
 const DROP_VERT=`attribute vec3 at,way;attribute vec3 look;varying vec2 q;varying vec2 k;varying float n;uniform float mistTop;
 void main(){vec4 p=viewMatrix*vec4(at,1.);vec3 v=(viewMatrix*vec4(way,0.)).xyz;float soft=look.y,s=look.x*smoothstep(.35,1.5,-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
- float draw=mix(1.+min(l*.16,1.5),1.,soft);s=min(s,mix(.075,.6,soft)*-p.z);p.xy+=ax*position.y*s*draw+vec2(ax.y,-ax.x)*position.x*s*mix(.82,1.,soft);
+ float draw=mix(1.+min(l*.16,1.5),1.,soft);s=min(s,mix(.026,.6,soft)*-p.z);p.xy+=ax*position.y*s*draw+vec2(ax.y,-ax.x)*position.x*s*mix(.82,1.,soft);
  q=position.xy;k=vec2(soft,look.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
 const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n;uniform vec3 foam,shade,sun;
 void main(){float r=dot(q,q);if(r>1.)discard;float a;vec3 c;
- if(k.x>.5){float lump=.75+.25*sin(q.x*5.+k.y*40.)*sin(q.y*4.+k.y*70.);a=(1.-r)*(1.-r)*.34*lump*min(1.,k.y*2.2);c=mix(foam,sun,.35);}
+ if(k.x>.5){float lump=.75+.25*sin(q.x*5.+k.y*40.)*sin(q.y*4.+k.y*70.);a=(1.-r)*(1.-r)*.24*lump*min(1.,k.y*2.2);c=mix(foam,sun,.35);}
  else{// a drop is a little lens: bright rim on top, the sea's colour inside
-  float tail=mix(1.,.55,smoothstep(-.2,-1.,q.y));if(abs(q.x)>sqrt(1.-q.y*q.y)*tail)discard;c=mix(shade,foam,smoothstep(-.55,.45,n+.25*r));a=(.95-.35*smoothstep(.55,1.,r))*smoothstep(0.,.22,k.y);}
+  float tail=mix(1.,.62,smoothstep(.1,-1.,q.y));if(abs(q.x)>sqrt(1.-q.y*q.y)*tail)discard;c=mix(shade,foam,smoothstep(-.55,.45,n+.25*r));a=(.95-.35*smoothstep(.55,1.,r))*smoothstep(0.,.22,k.y);}
  gl_FragColor=vec4(c,a);
  #include <colorspace_fragment>
 }`;
@@ -73,10 +73,10 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  const burst=(s:State,count:number,force:number)=>{for(let i=0;i<count;i++)spray(s.pos.x+(rnd()-.5)*.8,s.pos.y+.1,s.pos.z+(rnd()-.5)*1.2,(rnd()-.35)*force,(.5+rnd())*force,(rnd()-.5)*force,.025+rnd()*rnd()*.08);};
  /** The breath of the tunnel as it lets you go: mist and drops shot past you out of the mouth. `k` 0..1 = how long you were in. */
  const spit=(s:State,k:number)=>{const d=s.spec.dir,H=s.spec.H,run=s.v;
-  for(let i=0;i<34+40*k;i++){const a=rnd()*6.28,q=(.35+.65*rnd())*H*.42;spray(H*.5+Math.cos(a)*q,H*.48+Math.sin(a)*q*.85,s.pos.z-d*(.6+rnd()*2.6),Math.cos(a)*(1+2*rnd()),Math.sin(a)*1.6+1.5*rnd(),d*(run+1.5+rnd()*(5+4*k)),.022+rnd()*rnd()*.06);}
-  for(let i=0;i<12+8*k;i++){const a=rnd()*6.28,q=rnd()*H*.36;mist(H*.5+Math.cos(a)*q,H*.5+Math.sin(a)*q*.8,s.pos.z-d*(.8+rnd()*2.4),Math.cos(a)*1.1,Math.sin(a)*.7+.5,d*(run+.6+rnd()*(3+2*k)),.35+rnd()*.5,.9+rnd()*.7);}};
+  for(let i=0;i<70+60*k;i++){const a=rnd()*6.28,q=(.35+.65*rnd())*H*.42;spray(H*.5+Math.cos(a)*q,H*.48+Math.sin(a)*q*.85,s.pos.z-d*(.6+rnd()*2.6),Math.cos(a)*(1+2*rnd()),Math.sin(a)*1.6+1.5*rnd(),d*(run+1.5+rnd()*(5+4*k)),.01+rnd()*rnd()*.034);}
+  for(let i=0;i<12+8*k;i++){const a=rnd()*6.28,q=(.4+.6*rnd())*H*.42;mist(H*.5+Math.cos(a)*q,H*.5+Math.sin(a)*q*.8,s.pos.z-d*(.8+rnd()*2.4),Math.cos(a)*1.1,Math.sin(a)*.7+.5,d*(run+.6+rnd()*(3+2*k)),.35+rnd()*.5,.9+rnd()*.7);}};
  /** A fan of water thrown off the top or up by a landing. */
- const fan=(s:State,count:number,force:number)=>{for(let i=0;i<count;i++){const u=rnd(),a=(u-.5)*2.2;spray(s.pos.x-s.nose.x*.6+(rnd()-.5)*.3,s.pos.y+.08,s.pos.z-s.nose.z*.6+(rnd()-.5)*.5,-Math.cos(a)*force*(.25+.4*rnd())+s.normal.x*force*.35,force*(.55+.6*rnd()),Math.sin(a)*force*.8+s.spec.dir*s.v*.45,.02+rnd()*rnd()*.07);if(i%9===0)mist(s.pos.x,s.pos.y+.2,s.pos.z,(rnd()-.5)*1.5,force*.35,(rnd()-.5)*1.5+s.spec.dir*s.v*.4,.25+rnd()*.3,.7);}};
+ const fan=(s:State,count:number,force:number)=>{for(let i=0;i<count;i++){const u=rnd(),a=(u-.5)*2.6;spray(s.pos.x-s.nose.x*.6+(rnd()-.5)*.3,s.pos.y+.08,s.pos.z-s.nose.z*.6+(rnd()-.5)*.5,-Math.cos(a)*force*(.25+.4*rnd())+s.normal.x*force*.35,force*(.55+.6*rnd()),Math.sin(a)*force*.8+s.spec.dir*s.v*.45,.012+rnd()*rnd()*.05);if(i%6===0)mist(s.pos.x-s.nose.x*.7,s.pos.y+.25,s.pos.z-s.nose.z*.7,-.5-rnd(),force*(.3+.3*rnd()),(rnd()-.5)*force*.9+s.spec.dir*s.v*.45,.22+rnd()*.34,.8);}};
  return{root,pose,board,burst,spit,fan,spray,
   update(s:State,dt:number,reduced:boolean,first:number){
    dt=Math.min(dt,.05);const dir=s.spec.dir,riding=s.phase==='ride'||s.phase==='popup'||s.phase==='kickout'||s.phase==='lift'||s.phase==='air';

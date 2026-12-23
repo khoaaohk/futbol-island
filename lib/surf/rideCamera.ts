@@ -36,10 +36,10 @@ export function createRideCamera(){
    const close=tube?ease((.6-D)/.7):into,deep=ease((-.5-D)/1.6),r=ease(ride);
    // From the surfer: waiting | chase | tunnel.
    const low=ease(close*1.7);const back=tall?6.1:5.4,ex=mix(mix(tall?6.6:6.2,mix((tall?4.9:5.2)-P.x*.4,3.4-P.x,close),r),mix(Math.max(.42*(H/2.6),Math.min(2,P.x*.6+.55)),.42*(H/2.6),deep)-P.x,into),ey=mix(mix(2.05,2.45+.3*s-P.y*.5,r),1.2*(H/2.6)-P.y,low);
-   const gap=mix(clamp((D+.98)*H,2.5,back),3.7*(H/2.6),deep),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into),ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(gap,into>.5?room:gap)):gap+open_,r);
+   const gap=mix(clamp((D+.98)*H,2.5,back),3.7*(H/2.6),deep),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into),ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(gap,into>.5?room:gap)):gap+open_+(tall?1.5:.4)*S.watch.k*(1-into),r);
    // Looking at: the horizon behind the surfer | the wall ahead | the exit.
    const lz=dir*(EXIT.D-S.D)*H;
-   const ax=mix(mix(-13,mix(-.7-P.x*.3,-.05,close),r),mix(mix(.05,-P.x-(tall?.5:.2),deep),EXIT.x*H-P.x,C.first),into),ay=mix(mix(.75,.95,r),mix(.75,EXIT.y*H-P.y,deep),into),az=dir*mix(mix(0,mix(tall?4.2:4.6,1.2,close),r),mix(1.2,Math.max(5,Math.abs(lz)+3),deep),into);
+   const ax=mix(mix(-13,mix(-.7-P.x*.3,-.05,close),r),mix(mix(.05,-P.x-(tall?.5:.2),deep),EXIT.x*H-P.x,C.first),into),ay=mix(mix(.75,.95,r),mix(.75,EXIT.y*H-P.y,deep),into),az=dir*mix(mix(tall?2.3:.8,mix(tall?4.2:4.6,1.2,close),r),mix(1.2,Math.max(5,Math.abs(lz)+3),deep),into);
    // Out in front of the wave, or falling: look at the surfer first.
    stray+=((S.phase==='fall'?1:Math.max(ease((.12-S.s)/.35)*close,.8*S.foamNear*into))-stray)*k(8);let tx0=mix(ax,S.phase==='fall'?0:-P.x*.2,stray);const ty0=mix(ay,S.phase==='fall'?.35:.7,stray);let tz0=mix(az,dir*.5,stray*.9);const w0=S.watch.k*(1-into)*(1-stray)*r;tx0=mix(tx0,(S.watch.x-P.x)*.5+(tall?.5:-.2),w0*.9);tz0=mix(tz0,S.watch.z*.5,w0*.9);
    const q=k(into>0&&into<1?45:14);let nx=ox+(ex-ox)*q,ny=oy+(ey-oy)*q,nz=oz+(ez-oz)*q;
@@ -61,6 +61,8 @@ export function createRideCamera(){
     if(away<CAMERA.clear){x+=vx*(CAMERA.clear-away);y+=vy*(CAMERA.clear-away);}else break;}
    C.x=x;C.y=y;
    let tx=P.x+tx0-C.x,ty=P.y+ty0-C.y,tz=P.z+tz0-C.z;const l=1/(Math.hypot(tx,ty,tz)||1);tx*=l;ty*=l;tz*=l;
+   // Whatever happens, the surfer stays in the picture: the look turns only as far away from them as the picture is wide.
+   {const sx=P.x-C.x,sz=P.z-C.z,a=Math.atan2(tz*sx-tx*sz,tx*sx+tz*sz),most=Math.atan(Math.tan(C.fov*Math.PI/360)*aspect*mix(mix(tall?.5+.12*S.watch.k:.7,.62,close),1-.25*S.foamNear,into)),q=(Math.abs(a)>most?a-Math.sign(a)*most:0)*Math.max(0,1-C.first*8);if(q){const c=Math.cos(q),n=Math.sin(q),nx=tx*c+tz*n;tz=tz*c-tx*n;tx=nx;}}
    if(cut){dx=tx;dy=ty;dz=tz;}else{const g=k(9+9*close);let vx=dx+(tx-dx)*g,vy=dy+(ty-dy)*g,vz=dz+(tz-dz)*g;const m=1/(Math.hypot(vx,vy,vz)||1);vx*=m;vy*=m;vz*=m;
     const turn=Math.acos(clamp(vx*dx+vy*dy+vz*dz,-1,1)),most=CAMERA.swing*dt;if(turn>most){const f=most/turn;vx=dx+(vx-dx)*f;vy=dy+(vy-dy)*f;vz=dz+(vz-dz)*f;const e=1/Math.hypot(vx,vy,vz);vx*=e;vy*=e;vz*=e;}dx=vx;dy=vy;dz=vz;}
    C.lx=C.x+dx;C.ly=C.y+dy;C.lz=C.z+dz;

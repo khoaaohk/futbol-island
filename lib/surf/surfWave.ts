@@ -102,6 +102,7 @@ const FRAG = `precision highp float;
 varying vec3 vP,vN;varying vec4 vFl,vI,vFo;varying vec3 vT;
 uniform vec4 uWave,uRun;uniform float uLean;uniform sampler2D uFlow,uRipple;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold,uReef;
 ${SKY_GLSL}
+float reach_(float b){return smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b));}
 void main(){
  float H=uWave.x,dir=uWave.z,t=vI.x,b=vI.y,D=vT.z,run=uRun.y;vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;
  float face=vFo.w*step(.5,t)*smoothstep(.96,.86,t),in1=vFo.y;
@@ -147,12 +148,13 @@ vec3 mir=mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1);
  // small suns
  float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.22,.62,sp*(.4+1.2*r2.b))*.9*(1.-in1*smoothstep(.2,.4,uSun.y))*step(.02,nl);
  // foam: a torn edge where it is thin, solid where it is thick
- float web=a.g*.62+a2.g*.48,dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face;
+ float tipK=reach_(b)*(1.-smoothstep(.1*H,.5*H,abs(vFl.z))),web=mix(a.g*.62+a2.g*.48,.30+.9*(r.b-.5)+.45*r.a+.3*(r2.b-.5),tipK*.75),dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face;
  // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
- float reach=smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b)),dt=abs(vFl.z),wd=(.05+.05*b)*H*.5;
+ float reach=reach_(b),dt=abs(vFl.z),wd=(.05+.05*b)*H*.5;
  float lipF=reach*(1.-smoothstep(wd*.3,wd*mix(2.4,1.7,step(vFl.z,0.)),dt))*1.12;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));
  float soft=.07+min(far*.4,.3),fo=smoothstep(1.-dens-soft,1.-dens+soft,web)*smoothstep(.02,.12,dens);
- float bump=a.b*.6+a2.b*.5,light=clamp(.35+.5*nl+.5*(bump-.45)+.35*thr+.3*(a.r+a2.r-.62)*lipF,0.,1.);
+ float bump=a.b*.6+a2.b*.5,light=clamp(.35+.5*nl+.5*mix(bump-.45,(r.b-.5)*1.1+(r.a-.5)*.5,clamp(lipF,0.,1.))+.35*thr,0.,1.);// on the lip the leaned lines meet from both sides: there the foam takes its shade from the round lumps
+
  vec3 white=mix(uShade,uFoam,smoothstep(.25,.80,light))*mix(vec3(1.),uSunCol,.25*thr);
  col=mix(col,white,fo*.96);
  col=mix(col,uLow*1.05,exit_*.4*(1.-fo));

@@ -41,8 +41,8 @@ export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assi
    for(let i=0;i<MATES;i++){const m=all[i];m.pt+=dt;m.joy=Math.max(0,m.joy-dt/1.6);m.kick=Math.max(0,m.kick-dt/.34);const old=m.th;
     if(S.phase==='sit'||S.phase==='paddle'||S.phase==='lift'||S.phase==='back'){
      // In the line beside you: they sit, watch you go, or paddle for the wave you share.
-     from[i]+=((i?3.7:2.5)-from[i])*(1-Math.exp(-dt*.75));const share=joining&&S.phase!=='sit'&&S.phase!=='back',ox=share?.25:i?-4.4:-1.9;
-     if(m.seen===0){m.x=S.x+(i?-4.4:-1.9);m.seen=.01;}m.x+=clamp(S.x+ox-m.x,-9*dt,9*dt);m.z=S.z+dir*from[i];m.D=dOfZ(m.z,S.waveTime,S.spec);
+     const share=joining&&S.phase!=='sit'&&S.phase!=='back';from[i]+=((i?(share?3.7:3.1):share?2.5:2)-from[i])*(1-Math.exp(-dt*.75));const ox=share?.25:i?-5.4:-2.6;
+     if(m.seen===0){m.x=S.x+(i?-5.4:-2.6);m.seen=.01;}m.x+=clamp(S.x+ox-m.x,-9*dt,9*dt);m.z=S.z+dir*from[i];m.D=dOfZ(m.z,S.waveTime,S.spec);
      if(share){phase(m,S.phase==='lift'?'lift':'paddle');m.paddling+=(1-m.paddling)*(1-Math.exp(-dt*3));}else if(m.phase!=='sit'){phase(m,'sit');}
      m.th+=((share?-.95:Math.PI/2)-m.th)*(1-Math.exp(-dt*3.4));const t=ground(m.D,m.x);place(m,S,t);
      m.seen=m.D>.75||t<0?Math.min(1,m.seen+dt*2):Math.max(0,m.seen-dt*6);

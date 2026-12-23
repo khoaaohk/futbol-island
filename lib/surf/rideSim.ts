@@ -39,7 +39,7 @@ export const RIDE={
  gift:8,giftFor:5.2,
  lipGrace:.3,foamGrace:.65,
  /** The jump: up the face this fast (m/s) and this much quicker than the wave, thumb still up at the top. Pull of the earth in the air. */
- airRise:3.3,airSpeed:.96,airPull:9.6,
+ airRise:3.3,airSpeed:.96,airPull:10.4,
  /** Thumb down this close to the moment at the top (s) = a clean turn. */
  cleanTurn:.3,
  /** Ride points that bring the next bigger wave, by level. */
@@ -238,7 +238,7 @@ export function createRideSim(o:RideOptions={}){
  /** Off the top and over it: a real throw (straight in the wave's frame, one arc), down to the middle of the face a little further along. */
  function launch(){
   const H=S.spec.H,A=flight,rise=S.v*Math.sin(S.th),y1=()=>{sideView(A.D+A.rate*A.T,tOf(.46,stageOf(A.D+A.rate*A.T,S.spec.tunnelLen)),S.spec,view);A.x1=view[0]*H;A.y1=view[1]*H;};
-  A.x=S.pos.x;A.y=S.pos.y;A.D=S.D;A.vy=clamp(rise*.86,3.1,5.4);A.T=.9;A.rate=0;
+  A.x=S.pos.x;A.y=S.pos.y;A.D=S.D;A.vy=clamp(rise,3.6,6.4);A.T=.9;A.rate=0;
   for(let k=0;k<4;k++){A.rate=clamp((S.v*Math.cos(S.th)-S.spec.peelSpeed)/H,(Math.max(.75,S.D-.3)-S.D)/A.T,(Math.min(3.4,S.D+1.2)-S.D)/A.T);y1();A.T=(A.vy+Math.sqrt(A.vy*A.vy+2*G.airPull*Math.max(0,A.y-A.y1)))/G.airPull;}
   y1();A.nx=S.normal.x;A.ny=S.normal.y;A.nz=S.normal.z;waveAt(S.D,S.t,S.waveTime,S.spec,at);A.tx=at.tangent.x;A.ty=at.tangent.y;A.ax=at.along.x;A.ay=at.along.y;A.az=at.along.z;snap=0;cleanFor=0;S.airU=0;S.airs++;S.carve=.6;go('air');say('air',clamp(A.vy/5,.5,1));
  }
@@ -256,7 +256,7 @@ export function createRideSim(o:RideOptions={}){
   at.along.x=mixed(A.ax,at.along.x);at.along.y=mixed(A.ay,at.along.y);at.along.z=mixed(A.az,at.along.z);orient(land);S.airH=Math.max(0,y-L.y);
   if(u<1)return;
   S.s=.46;S.airH=0;place(land);const clean=S.th<.12;snap=0;downAt=-9;
-  if(clean){S.landed++;S.v=S.spec.peelSpeed*1.45;gain('air',110+90*clamp((A.vy-3.1)/2.3,0,1));say('land',1);S.joy=Math.max(S.joy,.55);go('ride');}
+  if(clean){S.landed++;S.v=S.spec.peelSpeed*1.45;gain('air',110+90*clamp((A.vy-3.6)/2.6,0,1));say('land',1);S.joy=Math.max(S.joy,.55);go('ride');}
   else if(S.level<2){S.v=S.spec.peelSpeed*.9;S.wobble=1;S.th=Math.min(S.th,.25);gain('air',30);say('land',.3);go('ride');}
   else fall('air');
  }

@@ -27,8 +27,8 @@ void main(){float a=position.x,D=position.y;vec3 p=at(a,D),pa=at(a+.02,D)-at(a-.
 const ROLL_FRAG = `precision highp float;varying vec3 vP,vN;varying vec4 vI;uniform vec4 uWave,uRun;uniform sampler2D uFlow;uniform vec3 uFoam,uShade,uBody,uDeep;
 ${SKY_GLSL}
 void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N=normalize(vN);
- vec4 f=texture2D(uFlow,vec2(vI.z/3.,(vI.x+uRun.x*1.5)/3.)),g=texture2D(uFlow,vec2(vI.z/6.,(vI.x+uRun.x*1.1)/6.));
- float b=f.b*.6+g.b*.55;
+ vec4 f=texture2D(uFlow,vec2(vI.z/2.,(vI.x+uRun.x*1.5)/2.)),g=texture2D(uFlow,vec2(vI.z/6.,(vI.x+uRun.x*1.1)/6.));
+ float near=1.-smoothstep(4.,14.,dist),b=f.b*.6+g.b*.55;b+=(texture2D(uFlow,vec2(vI.z,vI.x+uRun.x*1.5)*1.5).b-.5)*.35*near;
  float nl=dot(N,uSun),rim=pow(1.-max(dot(N,V),0.),2.5)*max(dot(-V,uSun),0.);
  float l=.16+.34*nl+.80*(b-.60)+.20*N.y+.14*vI.w+.5*rim;
  vec3 c=mix(mix(uBody,uShade,.72),uShade,smoothstep(-.05,.16,l));c=mix(c,mix(uShade,uFoam,.6),smoothstep(.18,.30,l));c=mix(c,uFoam,smoothstep(.44,.56,l));c*=mix(vec3(1.),uSunCol,.35*smoothstep(.5,.9,l));
@@ -51,7 +51,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78),le
  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
 const PUFF_FRAG = `precision highp float;varying vec3 vN,vP;varying vec4 vI;uniform sampler2D uFlow;uniform vec3 uFoam,uShade,uBody;
 ${SKY_GLSL}
-void main(){vec3 N=normalize(vN);float b=texture2D(uFlow,vI.xy).b,dist=distance(cameraPosition,vP),l=.36+.34*dot(N,uSun)+.24*N.y+.85*(b-.55)+.10*vI.z+.10*vI.w;
+void main(){vec3 N=normalize(vN);vec4 fl=texture2D(uFlow,vI.xy),fine=texture2D(uFlow,vI.xy*2.7+vI.w);float b=fl.b,rim=1.-abs(dot(N,normalize(cameraPosition-vP)));if(fine.g*.6+fl.g*.4<smoothstep(.45,1.,rim)*.72)discard;b=b*.72+fine.b*.3;float dist=distance(cameraPosition,vP),l=.36+.34*dot(N,uSun)+.24*N.y+.85*(b-.55)+.10*vI.z+.10*vI.w;
  vec3 c=mix(mix(uBody,uShade,.7),uShade,smoothstep(.02,.14,l));c=mix(c,mix(uShade,uFoam,.62),smoothstep(.26,.34,l));c=mix(c,uFoam*mix(vec3(1.),uSunCol,.3),smoothstep(.54,.62,l));
  float haze=1.-exp(-dist*.0021);c=mix(c,mix(uLow,uBody,.45),haze*.75);gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
