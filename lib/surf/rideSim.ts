@@ -93,9 +93,9 @@ export function createRideSim(o:RideOptions={}){
   airH:0,airU:0,/** Tricks (rideTricks.ts): turn, flip, grab, ball, the name on the screen. */air:null as unknown as ReturnType<typeof createTricks>['air'],/** 0..1 sliding along the lip, board across. */slide:0,slides:0,/** Metres above the lip at the top of the last jump, and seconds in the air. */airTop:0,airTime:0,/** A friend worth looking at (they want the ball, or it is on its way): how much, and where. */watch:{k:0,x:0,y:0,z:0},/** 1..0 the foot that gives the ball. */kick:0,landing:{x:0,y:0,z:0,nx:0,ny:1,nz:0},
  };
  const tricks=createTricks((e,k)=>{if(e==='ballUp')mates.take(S);else if(e==='ballAway')mates.away(S,false);else if(e==='bicycle')mates.away(S,true);say(e,k);});S.air=tricks.air;
- const landed={q:0,p:0};
+ const landed={q:0,p:0,again:false};
  const mates=createMates(rnd,(e,k)=>{if(e==='give')gain('pass',k>.9?120:80);else if(e==='touch')gain('touch',40);else if(e==='oneTwo'){gain('oneTwo',150);S.v=Math.min(S.spec.peelSpeed*1.7,S.v+1.2);}say(e,k);},assist);
- let wave:RideWave=o.only??pickWave(S.level,0,'',rnd,dir),lastKind:ScoreKind|''='',downAt=-9,cleanFor=0,turnRise=0,flown=0,steered=false,closed=false,used=false,slideT=0;
+ let wave:RideWave=o.only??pickWave(S.level,'',rnd,dir),lastKind:ScoreKind|''='',downAt=-9,cleanFor=0,turnRise=0,flown=0,steered=false,closed=false,used=false,slideT=0,busyThumb=0;
  const flight={x:0,y:0,D:0,rate:0,T:1,x1:0,y1:0,vy:0,nx:0,ny:1,nz:0,tx:1,ty:0,ax:0,ay:0,az:1,s:1};
  let armed=false,was=false,snap=0,upHeld=0,lipT=0,foamT=0,carveOn=false,near=false,foamCue=false,auto=false,passed=false,x0=0,y0=0,covered=false,gift=-1,gave=false;
  const go=(p:RidePhase)=>{S.phase=p;S.pt=0;};
@@ -108,7 +108,7 @@ export function createRideSim(o:RideOptions={}){
  const farOut=()=>{const l=S.level;return l>2?66:l>1?50:l>0?42:36;};
  /** The next wave of the set, far out. z stays, so nothing jumps along the coast; x jumps with the frame. */
  const next=(far:number,letGo:boolean)=>{
-  const was0=S.x;S.seaX+=S.x-far;S.x=far;S.letGo=letGo;if(!letGo){wave=o.only??pickWave(S.level,S.stands,S.stands?wave.kind:'',rnd,dir);S.kind=wave.kind;S.length=wave.length;}mates.jump(far-was0);S.spec=letGo?small:wave.spec;measure(S.spec);S.waveNo++;passed=false;auto=!letGo&&S.missed>0;armed=false;S.grade='';
+  const was0=S.x;S.seaX+=S.x-far;S.x=far;S.letGo=letGo;if(!letGo){wave=o.only??pickWave(S.level,S.stands?wave.kind:'',rnd,dir);S.kind=wave.kind;S.length=wave.length;}mates.jump(far-was0);S.spec=letGo?small:wave.spec;measure(S.spec);S.waveNo++;passed=false;auto=!letGo&&S.missed>0;armed=false;S.grade='';
   approach();
  };
  /** While you wait, the breaking point is wherever it must be to arrive just behind you. */
@@ -160,7 +160,7 @@ export function createRideSim(o:RideOptions={}){
    if(released&&S.eta<G.early&&S.eta>0){S.grade=gradeOf(S.eta) as StandGrade;if(S.grade==='wobbly')say('early',1);}
   }else if(pressed&&S.eta<4)say('early',.5);
   if(!passed&&S.x<-.5*H){passed=true;say(S.letGo?'wavePass':'missed',1);if(!S.letGo){S.missed++;go('sit');}}
-  if(S.x<-6.8-2.6*H)next(farOut(),false);// far enough for the camera to be past it as well
+  if(S.x<-6-4.6*H)next(farOut(),false);// far enough for the camera to be past it as well
  
   place(tAtX(S.x));
  }
@@ -186,33 +186,36 @@ export function createRideSim(o:RideOptions={}){
   if(i.hold&&!was&&up>=1&&mates.press(S)){used=true;S.kick=1;}if(!i.hold)used=false;
   const hold=i.hold&&up>=1&&!used;S.stall+=((hold?1:0)-S.stall)*(1-Math.exp(-dt*8));
   // Heading. The board trims itself; the thumb takes over as far as it is pushed. In the tunnel both keep you off the roof and the floor.
-  const inside=clamp((-.1-S.D)/.7,0,1),mid=.5-.12*inside+(1-inside)*.09*Math.sin(S.rideTime*1.1),pull=Math.abs(climb);
+  const inside=clamp((-.1-S.D)/.7,0,1),mid=.5-.15*inside+(1-inside)*.09*Math.sin(S.rideTime*1.1),pull=Math.abs(climb);
   const self=clamp((mid-S.s)*(1.5+1.6*inside),-.45,.45);
-  const steep=G.steep*(1-.45*inside);
+  const steep=G.steep*(1-.45*inside)*(1-.22*clamp((.6-S.D)/.6,0,1));
   let want=climb*steep+self*(1-pull*(1-.35*assist*inside));
-  want=Math.min(want,.05+(.95-.33*inside-S.s)*5);want=Math.max(want,-.05-(S.s-(climb<-.6?LOWEST+.02:.06+.12*assist*inside))*5);
+  want=Math.min(want,.05+(.95-.45*inside-S.s)*5);want=Math.max(want,-.05-(S.s-(climb<-.6?LOWEST+.02:.06+.12*assist*inside))*5);
   // Off the top: come up fast and the board snaps round by itself. Slow, it glides along the top.
   const rise=S.v*Math.sin(S.th);
   // Thumb down just as you get there = a clean turn: no speed lost, a fan of spray. Thumb still up and really fast = you fly.
   if(snap>0){snap-=dt;want=-.85-.2*(cleanFor<0?1:0);}
-  else if(S.s>.84&&rise>1.5&&inside<.2){const kind=S.level<1?assist:0,fast=climb>.35-.15*kind&&rise>G.airRise-.8*kind&&S.v>Vp*(G.airSpeed-.22*kind)&&S.D>.12&&S.D<3.6&&up>=1&&S.rideTime>.9;
+  else if(S.s>.84&&rise>1.5&&inside<.2){const kind=S.level<1?assist:0,fast=climb>.35-.15*kind&&rise>G.airRise-.8*kind&&S.v>Vp*(G.airSpeed-.22*kind)&&S.D>.02&&S.D<3.6&&up>=1&&S.rideTime>.9;
    if(fast&&S.s<.93)want=Math.max(S.th,.6);// still going up: the lip is next
    else if(fast){launch(i);return;}
    else if(rise>1.9){snap=.42;S.snaps++;turnRise=rise;cleanFor=G.cleanTurn;say('snap',clamp(rise/6,.3,1));}}
   // Up there without the speed to fly: the board goes across and slides along the lip.
   const sliding=up>=1&&snap<=0&&S.s>.8&&climb>.3&&S.th<.5&&inside<.1;if(sliding){slideT+=dt;if(slideT>.22&&slideT-dt<=.22){S.slides++;say('slide',.8);}if(slideT>G.slide)want=Math.min(want,-.5);}else{if(slideT>.55)gain('slide',70*Math.min(slideT,G.slide));slideT=0;}
   S.slide+=((sliding&&slideT>.22&&slideT<G.slide?1:0)-S.slide)*(1-Math.exp(-dt*9));tricks.settle(dt);
-  if(cleanFor>0){cleanFor-=dt;if(downAt>0&&S.time-downAt<G.cleanTurn){cleanFor=-1;S.turns++;S.v=Math.min(Vp*1.7,S.v+.5);gain('turn',(30+75*clamp((turnRise-2.1)/3.6,0,1))*(1+.5*clamp((1.6-S.D)/1.4,0,1)));say('turn',clamp(turnRise/6,.4,1));}else if(cleanFor<=0){cleanFor=0;S.v-=.7;gain('soft',10);}}
+  if(cleanFor>0){cleanFor-=dt;if(downAt>0&&S.time-downAt<G.cleanTurn){cleanFor=-1;S.turns++;S.v=Math.min(Vp*1.7,S.v+.5);gain('turn',(30+75*clamp((turnRise-2.1)/3.6,0,1))*(1+.5*clamp((1.6-S.D)/1.4,0,1)));say('turn',clamp(turnRise/6,.4,1));}else if(cleanFor<=0){cleanFor=0;S.v-=.4;gain('soft',30);}}
   if(snap<=0&&cleanFor<0)cleanFor=0;
   // Far out in front and turning at the top: the cutback, back towards the breaking part.
   const cut=S.D>1.15&&S.s>.55&&climb<-.35&&S.v>Vp*.8;if(cut&&S.time-flown>2.5){flown=S.time;S.cuts++;gain('cutback',50);say('cutback',.8);}
   turnTo(want,snap>0?11:G.answer,dt);S.th=clamp(S.th,-1.25,1.25);
   // Speed: down is faster, up is slower; a hard turn low on the face adds some (the pump).
   const busy=mates.ball.place==='toYou'||mates.ball.place==='yours'||mates.ball.place==='toMate';/* the ball first, but not for ever */
+  busyThumb+=((Math.abs(climb)>.3?1:0)-busyThumb)*(1-Math.exp(-dt*(Math.abs(climb)>.3?4:.7)));const playing=busyThumb>.25&&!hold&&gift<0&&S.tubeTime<=0;
   if(gift<0&&S.rideTime>G.gift+6*hard&&S.tubeTime<=0&&!gave&&(!busy||S.rideTime>G.gift+7)&&S.D<1.3)gift=0;
   if(gift>=0){gift+=dt;if(gift>G.giftFor){gift=-1;gave=true;}}
-  S.gift=gift>=0;const pocket=gift>=0&&assist>0?-2.1:S.rideTime>S.length?1.4:G.pocket,back=Math.max(0,S.D-pocket),trim=S.stall>.5?1+clamp((Math.max(G.stallAt,.6-sp.tunnelLen)-Math.max(0,S.tubeTime-G.creepAfter*(1-.45*hard))*G.creep*(1+.8*hard)-S.D)*.36,-.44,.34):S.D>pocket?1-.34*clamp(back/2,0,1):1+(.42-.17*hard)*clamp((pocket-S.D)/(S.D>-.5&&gift<0?.9:1.6),0,1);
-  let a=-G.gravity*Math.sin(S.th)-G.trim*(S.v-Vp*trim*(1+(S.rush-1)*(1-hard)))-(cut?3.4:0);
+  S.gift=gift>=0;const pocket=gift>=0&&assist>0?-2.1:S.rideTime>S.length?1.4:G.pocket+(playing?.45:.2)*(1+Math.sin(S.rideTime*.8-1.2))*.75+(playing?.25:0),back=Math.max(0,S.D-pocket),trim=S.stall>.5?1+clamp((Math.max(G.stallAt,.6-sp.tunnelLen)-Math.max(0,S.tubeTime-G.creepAfter*(1-.45*hard))*G.creep*(1+.8*hard)-S.D)*.36,-.44,.34):S.D>pocket?1-.34*clamp(back/2,0,1):1+(.42-.17*hard)*clamp((pocket-S.D)/(S.D>-.5&&gift<0?.9:1.6),0,1);
+  // Whoever plays with the wave is carried along: out on the open wall, back to the steep part, out again. Only the button (or the wave's gift) brings the tunnel.
+  const drive=playing?11*clamp((pocket-S.D)/.9,0,1)*busyThumb:0;
+  let a=drive-G.gravity*Math.sin(S.th)-G.trim*(S.v-Vp*trim*(1+(S.rush-1)*(1-hard)))-(cut?3.4:0);
   const pumping=S.thRate>1.2&&S.s<.5&&S.th<.7&&S.v<Vp*1.75?S.thRate*1.15:0;a+=pumping;
   // Nobody has flown yet: the first time a thumb asks for up, the wave gives a push.
   if(assist>0&&S.level<2&&S.airs<2&&climb>.3&&S.s>.25&&inside<.3)a+=(S.airs?3.5:7)*assist*climb;
@@ -253,7 +256,7 @@ export function createRideSim(o:RideOptions={}){
   const H=S.spec.H,A=flight,rise=S.v*Math.sin(S.th),y1=()=>{sideView(A.D+A.rate*A.T,tOf(landS(),stageOf(A.D+A.rate*A.T,S.spec.tunnelLen)),S.spec,view);A.x1=view[0]*H;A.y1=view[1]*H;};
   // The lip throws you: even a slow one is a real jump, a fast one on a big wave goes high.
   A.x=S.pos.x;A.y=S.pos.y;A.D=S.D;A.s=S.s;A.vy=clamp(G.airFrom+(rise-G.airRise)*.62+.22*(H-2.3),G.airFrom,G.airTo);A.T=.9;A.rate=0;
-  for(let k=0;k<4;k++){A.rate=clamp((S.v*Math.cos(S.th)-S.spec.peelSpeed)/H,(Math.max(.75,S.D-.3)-S.D)/A.T,(Math.min(3.4,S.D+1.2)-S.D)/A.T);y1();A.T=(A.vy+Math.sqrt(A.vy*A.vy+2*G.airPull*Math.max(0,A.y-A.y1)))/G.airPull;}
+  for(let k=0;k<4;k++){A.rate=clamp((S.v*Math.cos(S.th)-S.spec.peelSpeed)/H,(Math.max(.75,S.D-.3)-S.D)/A.T,(Math.max(S.D-.2,Math.min(2.7,S.D+1.1))-S.D)/A.T);y1();A.T=(A.vy+Math.sqrt(A.vy*A.vy+2*G.airPull*Math.max(0,A.y-A.y1)))/G.airPull;}
   y1();S.airTop=A.vy*A.vy/2/G.airPull;S.airTime=A.T;A.nx=S.normal.x;A.ny=S.normal.y;A.nz=S.normal.z;waveAt(S.D,S.t,S.waveTime,S.spec,at);A.tx=at.tangent.x;A.ty=at.tangent.y;A.ax=at.along.x;A.ay=at.along.y;A.az=at.along.z;snap=0;cleanFor=0;slideT=0;S.airU=0;S.airs++;S.carve=.6;tricks.start(i);go('air');say('air',clamp((A.vy-3)/4,.4,1));
  }
  function air(i:RideInput,dt:number){
@@ -272,7 +275,7 @@ export function createRideSim(o:RideOptions={}){
   if(u<1)return;
   S.s=ls;S.airH=0;place(land);snap=0;downAt=-9;mates.away(S,false);tricks.land(S.level,landed);
   if(!landed.q){fall('air');return;}
-  const high=50+45*S.airTop;
+  const high=(50+45*S.airTop)*(landed.again?.3:1);
   if(landed.q===2){S.landed++;S.joy=Math.max(S.joy,.55);S.v=S.spec.peelSpeed*1.45;const before=S.score;if(landed.p>0){gain('trick',(landed.p+high)*(1+.2*Math.min(5,S.air.combo-1)));say('trick',S.air.fresh?1:.6);}else gain('air',high);tricks.setPoints(S.score-before);say('land',1);}
   else{S.v=S.spec.peelSpeed*.9;S.wobble=1;S.th=Math.min(S.th,.25);S.flow*=.4;gain('air',landed.p+20);say('land',.3);}
   go('ride');
@@ -289,11 +292,11 @@ export function createRideSim(o:RideOptions={}){
   // The set grows with every ride you bring home; a fall brings a kinder wave. Only somebody who steers gets a bigger one.
   S.lastScore=S.score;S.bestScore=Math.max(S.bestScore,S.score);const fell=S.phase==='fall';
   if(o.level===undefined&&steered){if(S.score>=G.grow[Math.min(2,S.level)]&&S.level<3)S.level++;else if(S.level>0&&fell)S.level--;}
-  tricks.newRide();slideT=0;S.slide=0;S.score=0;S.flow=0;lastKind='';steered=false;closed=false;used=false;downAt=-9;cleanFor=0;snap=0;S.rush=1;S.closing=99;S.airH=0;foamT=lipT=upHeld=0;foamCue=near=false;S.gift=false;gift=-1;gave=false;S.missed=0;auto=false;passed=true;S.lastTube=S.tubeTime||S.lastTube;S.tubeTime=0;S.rideTime=0;S.wobble=0;S.foamNear=0;S.lipNear=0;S.carve=0;S.tube=0;S.stall=0;S.v=0;S.eta=99;};
+  tricks.newRide();slideT=0;busyThumb=0;S.slide=0;S.score=0;S.flow=0;lastKind='';steered=false;closed=false;used=false;downAt=-9;cleanFor=0;snap=0;S.rush=1;S.closing=99;S.airH=0;foamT=lipT=upHeld=0;foamCue=near=false;S.gift=false;gift=-1;gave=false;S.missed=0;auto=false;passed=true;S.lastTube=S.tubeTime||S.lastTube;S.tubeTime=0;S.rideTime=0;S.wobble=0;S.foamNear=0;S.lipNear=0;S.carve=0;S.tube=0;S.stall=0;S.v=0;S.eta=99;};
 
  function fallen(dt:number){
   // Rolled over in the foam for a moment, then the picture fills with foam and you are behind the wave, out again.
-  const H=S.spec.H;S.waveTime+=dt;S.seaX+=waveSpeed(H)*dt;S.foamNear=0;S.lipNear=0;S.carve=0;S.stall=0;
+  tricks.tumble(dt);S.slide*=1-dt*9;const H=S.spec.H;S.waveTime+=dt;S.seaX+=waveSpeed(H)*dt;S.foamNear=0;S.lipNear=0;S.carve=0;S.stall=0;
   S.D+=(Math.max(S.D,.4-S.spec.tunnelLen)-S.D)*(1-Math.exp(-dt*4))-dt*.1;S.z=zOfD(S.D,S.waveTime,S.spec);const u=S.pt;
   S.pos.x=x0+(H*.95-x0)*ease(u/.8);S.pos.y=y0*(1-ease(u/.55))+.35*Math.sin(Math.min(1,u/.9)*PI);S.pos.z=S.z;S.normal.x=0;S.normal.y=1;S.normal.z=0;
   S.cover=clamp((u-.95)/.2,0,1);

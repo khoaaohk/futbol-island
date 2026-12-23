@@ -7,7 +7,7 @@
  *   thumb still / button grab the board
  *
  * THE RULE a child can see: a turn that is finished before the water lands clean, one that is not ends in a splash. A trick you have not
- * done on this ride pays more, the same one again pays less, and every clean landing keeps the combo.
+ * done on this ride pays more, the same one again pays less, and every clean landing of something different lifts the combo.
  */
 import type {RideEvent,RideInput} from './rideSim';
 const PI=Math.PI,clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
@@ -19,14 +19,14 @@ const WORTH=(n:string,half:number,grabbed:number,touches:number)=>n==='Overhead 
 export function createTricks(say:(e:RideEvent,k:number)=>void){
  const A={/** Turn round the board's own up, flip round its side; both on top of the ride's heading (rad). */spin:0,flip:0,/** 0..1 */grab:0,/** 0..1 the foot goes to the ball. */tap:0,/** 0..1 the overhead kick's leg. */bike:0,/** 0..1 tucked for a flip (a little for a turn). */tuck:0,
   mode:0 as BallMode,/** The ball in the board's frame while it is yours, and 0..1 of its way to you. */bx:0,by:0,bz:0,near:0,
-  /** The name, large on the screen: `no` counts up with every new name, `points` once it is landed. */name:'',no:0,points:0,fresh:false,/** Clean tricks in a row, all tricks and different ones of this ride. */combo:0,tricks:0,kinds:0};
- let spinTo=0,flipTo=0,vs=0,vf=0,home=false,lastX=0,lastY=0,rest=0,grabbed=0,touches=0,beat=0,struck=false,way=1,own=false;
+  /** The name, large on the screen: `no` counts up with every new name, `points` once it is landed. */name:'',no:0,points:0,fresh:false,/** Clean tricks in a row, each different from the one before; all tricks and different ones of this ride. */combo:0,tricks:0,kinds:0};
+ let spinTo=0,flipTo=0,vs=0,vf=0,home=false,lastX=0,lastY=0,rest=0,grabbed=0,touches=0,beat=0,struck=false,lastOne='',way=1,own=false;
  const seen=new Map<string,number>();
  const parts=()=>{const h=Math.round(Math.abs(spinTo)/PI)*180,l:string[]=[];if(struck)l.push('Overhead kick');else if(flipTo)l.push(Math.abs(flipTo)>7?'Double backflip':'Backflip');if(touches>0&&!struck)l.push(touches>1?'Juggle x'+touches:'Juggle');if(h)l.push(String(h));if(grabbed>.22)l.push('Grab');return l;};
  let sign=-1;/* the name is only put together again when something in it changed */
  const rename=()=>{const now=Math.round(spinTo/PI)*64+Math.round(flipTo)*4096+touches*4+(grabbed>.22?1:0)+(struck?2:0);if(now===sign)return;sign=now;const n=parts().slice(0,2).join(' + ');if(n!==A.name){A.name=n;if(n){A.no++;A.points=0;}}};
  return{air:A,
-  newRide(){seen.clear();A.combo=0;A.tricks=0;A.kinds=0;A.name='';A.points=0;A.spin=A.flip=A.grab=A.tap=A.bike=A.tuck=0;A.mode=0;},
+  newRide(){seen.clear();lastOne='';A.combo=0;A.tricks=0;A.kinds=0;A.name='';A.points=0;A.spin=A.flip=A.grab=A.tap=A.bike=A.tuck=0;A.mode=0;},
   start(i:RideInput){spinTo=flipTo=vs=vf=0;A.spin=A.flip=0;A.mode=0;A.near=0;home=Math.hypot(i.x,i.y)<.35;lastX=0;lastY=1;rest=0;own=false;grabbed=0;touches=0;beat=0;struck=false;A.name='';A.points=0;sign=-1;},
   /** `left`: seconds until the water. */
   step(i:RideInput,dt:number,left:number,level:number){
@@ -51,12 +51,14 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
    else A.bike*=Math.exp(-dt*8);
    rename();},
   /** On the water: `q` 2 clean, 1 wobbly, 0 a fall; `p` points of the tricks before height and combo. */
-  land(level:number,out:{q:number;p:number}){
+  land(level:number,out:{q:number;p:number;again:boolean}){
    const es=Math.abs(A.spin-Math.round(A.spin/PI)*PI),ef=Math.abs(A.flip-Math.round(A.flip/(2*PI))*2*PI),e=Math.max(es,ef);
-   let q=e<TRICK.clean?2:e<TRICK.wobbly?1:0;if(q===2&&own&&level>0)q=1;if(q===0&&level<1)q=1;A.flip=0;if(A.mode)A.mode=3;
+   let q=e<TRICK.clean?2:e<TRICK.wobbly?1:0;if(q===2&&own&&level>0)q=1;if(q===0&&level<1)q=1;if(q)A.flip=0;if(A.mode)A.mode=3;
    const half=Math.round(Math.abs(A.spin)/PI),l=parts();let p=0;A.fresh=false;
    for(const n of l){const key=n[0]==='J'?'Juggle':n,times=seen.get(key)??0;p+=WORTH(n,half,grabbed,touches)*(times?Math.max(.25,.55-.1*times):1.5);if(q===2){seen.set(key,times+1);if(!times)A.fresh=true;}}
-   A.kinds=seen.size;if(q===2&&l.length){A.combo++;A.tricks++;}else if(q<2)A.combo=0;way=A.spin<0?-1:1;out.q=q;out.p=q===1?p*.3:q?p:0;},
+   A.kinds=seen.size;const all=l.join();if(q===2&&l.length){A.combo=all===lastOne?Math.max(1,A.combo):A.combo+1;A.tricks++;}else if(q<2)A.combo=0;out.again=all===lastOne||!A.fresh;lastOne=all;way=A.spin<0?-1:1;out.q=q;out.p=q===1?p*.3:q?p:0;},
+  /** A fall takes the turn it was in with it, round to the end. */
+  tumble(dt:number){const e=2*PI*Math.round((A.flip-1)/(2*PI))-A.flip;A.flip+=clamp(e*7,-9,9)*dt;A.spin+=(2*PI*Math.round(A.spin/(2*PI))-A.spin)*Math.min(1,dt*5);},
   setPoints(p:number){A.points=p;if(A.name)A.no++;},
   /** Back on the wave: a half turn is brought round to the front again on the water. */
   settle(dt:number){const k=Math.exp(-dt*12);A.grab*=k;A.tap*=k;A.bike*=k;A.tuck*=k;if(A.spin){const full=2*PI*(way<0?Math.floor((A.spin+.6)/(2*PI)):Math.ceil((A.spin-.6)/(2*PI))),e=full-A.spin;A.spin+=clamp(e*9,-7.5,7.5)*dt;if(Math.abs(e)<.01)A.spin=0;}},

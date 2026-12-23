@@ -12,7 +12,7 @@ const LINE={fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round
 const REACH=58;/* px from the middle of the stick to full */
 const clamp=(v:number)=>v<-1?-1:v>1?1:v;
 /** What was just done, next to its points. */
-const GAIN={tunnel:'Tunnel',turn:'Turn',soft:'Turn',air:'Jump',made:'Fast stretch',cutback:'Cutback',slide:'Lip slide',trick:'Trick',pass:'Pass',touch:'Touch',oneTwo:'One-two',carry:'Ball through the tunnel'} as const;
+const GAIN={tunnel:'Tunnel',turn:'Clean turn',soft:'Top turn',air:'Jump',made:'Fast stretch',cutback:'Cutback',slide:'Lip slide',trick:'Trick',pass:'Pass',touch:'Touch',oneTwo:'One-two',carry:'Ball through the tunnel'} as const;
 const LABEL={wait:'Wait',paddle:'Paddle',letgo:'Let go',low:'Slow',hold:'Wait',pass:'Pass',grab:'Grab',none:''} as const;
 
 export default function SurfHud({ride,onDone}:{ride:RideHost;onDone?:()=>void}){
@@ -31,7 +31,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;onDone?:()=>void}){
    if(trick.current){const a=S.air,e=trick.current;if(a.no!==named){named=a.no;if(a.name){e.firstChild!.textContent=a.name;e.lastElementChild!.textContent=a.points?`+${points(a.points)}${a.combo>1?`  combo ${a.combo}`:a.fresh?'  new!':''}`:'';e.style.opacity='1';off=S.time+(a.points?1.7:9);e.animate?.([{transform:'scale(.6)'},{transform:'scale(1.14)',offset:.6},{transform:'scale(1)'}],{duration:200,easing:'ease-out'});}}if(off&&(S.time>off||S.phase==='fall'||S.phase==='sit')){off=0;e.style.opacity='0';}}
    const r=ring.current;if(r){const on=ride.ring(at);r.style.opacity=on?'1':'0';if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;r.style.setProperty('--k',(1+1.9*at.k).toFixed(3));r.dataset.now=at.now?'':'no';}}
    if(score.current){const now=S.score>0?points(S.score):'';if(now!==shown){shown=now;score.current.textContent=now;score.current.style.opacity=now?'1':'0';}}
-   if(gain.current){const g=S.gained;if(g.no!==seen){seen=g.no;if(g.points>=30&&g.kind!=='trick'){const e=gain.current;e.textContent=`+${g.points} ${GAIN[g.kind]}`;e.style.opacity='1';gone=S.time+1.5;e.animate?.([{transform:'scale(.7)'},{transform:'scale(1.12)',offset:.55},{transform:'scale(1)'}],{duration:220,easing:'ease-out'});}}else if(gone&&(S.time>gone||S.phase==='fall')){gone=0;gain.current.style.opacity='0';}}
+   if(gain.current){const g=S.gained;if(g.no!==seen){seen=g.no;if(g.points>=20&&g.kind!=='trick'){const e=gain.current;e.textContent=`+${g.points} ${GAIN[g.kind]}`;e.style.opacity='1';gone=S.time+1.5;e.animate?.([{transform:'scale(.7)'},{transform:'scale(1.12)',offset:.55},{transform:'scale(1)'}],{duration:220,easing:'ease-out'});}}else if(gone&&(S.time>gone||S.phase==='fall')){gone=0;gain.current.style.opacity='0';}}
    if(light.current){const f=ride.flash;light.current.style.visibility=f>.004?'visible':'hidden';light.current.style.opacity=f.toFixed(3);}
    if(clock.current&&S.inTunnel)clock.current.textContent=S.tubeTime.toFixed(1);
    if(foam.current){const c=Math.max(S.cover,S.phase==='ride'?S.foamNear*.16:0);foam.current.style.visibility=c>0?'visible':'hidden';foam.current.style.transform=`translateY(${((1-c)*112).toFixed(1)}%)`;}});},[ride]);// eslint-disable-line react-hooks/exhaustive-deps

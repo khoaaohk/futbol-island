@@ -41,7 +41,7 @@ export function createSurferPose(root:T.Object3D){
   for(let i=0;i<2;i++){const side=i?1:-1,p=clock*6.2+i*Math.PI,cz=Math.cos(p),sy=Math.sin(p);
    hand(i,side*mix(.3,.45,stroke),mix(DECK+.05,.12+(sy>0?.3:.36)*sy,stroke),mix(.28,.38+.48*cz,stroke));}}
  function standing(s:State,dir:number,tall:number,dt:number){
-  const wall=-dir,front=wall<0?1:0,rear=1-front,tube=s.tube,low=clamp(Math.max(tube*.85,s.stall*.7),0,1),v=clamp((s.v-4)/6,0,1);
+  const wall=-dir,front=wall<0?1:0,rear=1-front,tube=s.tube,low=clamp(Math.max(tube*.85,s.stall*.7,s.phase==='ride'?.85*ease((.1-s.D)/.8):0),0,1),v=clamp((s.v-4)/6,0,1);
   const y=tall-.13*low-.06*v-squat*.9;
   body(wall*-.02,DECK+y,-.04-.05*low,0,wall*(1.02-.12*low),.3+.32*low+.1*v,0,.1+.12*low);
   foot(front,wall*.02,DECK+ANKLE,.33+.03*low,wall*.72,0);foot(rear,wall*-.02,DECK+ANKLE,-.4-.05*low,wall*1.42,0);
@@ -114,12 +114,12 @@ export function createSurferPose(root:T.Object3D){
    }
    if(!started){h.set(t);started=true;}const k=1-Math.exp(-dt*quick);for(let i=0;i<N;i++)h[i]+=(t[i]-h[i])*k;
    const up=s.phase==='ride'||s.phase==='kickout'||s.phase==='air'?1:s.phase==='popup'?clamp((s.pt/RIDE.popup-.3)*2,0,1):0;
-   const steep=ease((.97-s.normal.y)/.45),over=ease((.45-s.normal.y)/.5);/* on a wall that hangs over you the body stands off it, not up along it */const roll=h[ROLL]+(upRoll*.62*(1-.55*over)+lean*(1-.5*over))*up,pitch=h[TILT]+upPitch*.55*up;
+   const steep=ease((.97-s.normal.y)/.45),over=ease((.45-s.normal.y)/.5),cave=s.phase==='air'?0:Math.max(ease((1-s.D)/1.25),.6*steep);/* on a wall that hangs over you the body stands off it, not up along it */const roll=h[ROLL]+(upRoll*.62*(1-Math.max(.55*over,1.1*cave))+lean*(1-.5*Math.max(over,cave)))*up,pitch=h[TILT]+upPitch*.55*up;
    // Turn the upper body round the feet, never the feet themselves.
    q2.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,upPitch*.55*up));
    pel.set(h[PX],h[PY]-DECK,h[PZ]).applyQuaternion(q2);pel.y+=DECK;
    if(up>0){const wallward=mix(.34,.13,steep);pel.x=clamp(pel.x,dir>0?-wallward:-.34,dir>0?.34:wallward);}
-   qp.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,pitch)).multiply(q1.setFromAxisAngle(Y,h[YAW])).multiply(q1.setFromAxisAngle(X,h[LEAN]));
+   qp.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,pitch)).multiply(q1.setFromAxisAngle(Y,h[YAW])).multiply(q1.setFromAxisAngle(X,h[LEAN]*(1-.5*cave*up)));
    J.pelvis.position.copy(pel);J.pelvis.quaternion.copy(qp);J.torso.rotation.set(0,0,0);J.torso.position.set(0,0,0);
    J.lumbar.rotation.set(h[BEND]*.5,h[TWIST]*.5,0);J.chest.rotation.set(h[BEND]*.5,h[TWIST]*.5,0);
    che.set(0,LUMBAR_HEIGHT,0).applyQuaternion(qp).add(pel);qc.copy(qp).multiply(J.lumbar.quaternion);a.set(0,CHEST_HEIGHT-LUMBAR_HEIGHT,0).applyQuaternion(qc);che.add(a);qc.multiply(J.chest.quaternion);

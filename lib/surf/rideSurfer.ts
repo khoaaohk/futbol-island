@@ -50,8 +50,10 @@ export type Water={foam:T.Color;shade:T.Color;sun:T.Color};
 /** How the board lies on the water: its own slope, stood up a little so a steep wall still reads as riding. */
 export function boardFrame(s:Pick<State,'normal'|'nose'>,tilt:number,out:T.Quaternion){bn.set(s.normal.x,s.normal.y,s.normal.z);bf.set(s.nose.x,s.nose.y,s.nose.z);bn.lerp(bu.set(0,1,0),tilt).addScaledVector(bf,-bn.dot(bf)).normalize();br.crossVectors(bn,bf);return out.setFromRotationMatrix(bm.makeBasis(br,bn,bf));}
 /** Tricks on top of that: turned round the board's up (a slide along the lip puts it across), flipped round the middle of the body. `up` = where the sky is for the body (it leans with the wave, not with the flip). */
-export function trickFrame(s:Pick<State,'air'|'slide'|'spec'>,q:T.Quaternion,pos:T.Vector3,up:T.Vector3){const a=s.air,yaw=a.spin-s.spec.dir*.95*s.slide;if(yaw)q.multiply(bq.setFromAxisAngle(BY,yaw));up.set(0,1,0).applyQuaternion(bq.copy(q).invert());
+export function trickFrame(s:Pick<State,'air'|'slide'|'spec'|'phase'>,q:T.Quaternion,pos:T.Vector3,up:T.Vector3){const a=s.air,yaw=a.spin-s.spec.dir*.95*s.slide;if(yaw)q.multiply(bq.setFromAxisAngle(BY,yaw));if(a.spin&&s.phase!=='air')pos.add(bu.set(0,.1*Math.abs(Math.sin(a.spin)),0).applyQuaternion(q));up.set(0,1,0).applyQuaternion(bq.copy(q).invert());
  if(a.flip){pos.add(bu.set(0,TRICK.pivot,0).applyQuaternion(q));q.multiply(bq.setFromAxisAngle(BX,a.flip));pos.sub(bu.set(0,TRICK.pivot,0).applyQuaternion(q));}}
+/** Which way the body straightens up; never jumps, also on a wall that hangs over. */
+export const rollOf=(up:T.Vector3)=>clamp(Math.asin(clamp(-up.x,-1,1)),-1.25,1.25);
 const BX=new T.Vector3(1,0,0),BY=new T.Vector3(0,1,0),bq=new T.Quaternion();
 const bn=new T.Vector3(),bf=new T.Vector3(),br=new T.Vector3(),bu=new T.Vector3(),bm=new T.Matrix4();
 export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOARD,water:Water={foam:new T.Color('#ffffff'),shade:new T.Color('#8fcfe6'),sun:new T.Color('#fff3cf')}){
@@ -63,7 +65,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  // the wake: a ribbon that stays with the water, so it climbs the face behind you
  const wz=new Float32Array(WAKE),wt=new Float32Array(WAKE),wa=new Float32Array(WAKE).fill(9),ws=new Float32Array(WAKE),gapped=new Uint8Array(WAKE),wp=new Float32Array(WAKE*6),wc=new Float32Array(WAKE*2),wg=new T.BufferGeometry();
  wg.setAttribute('position',new T.BufferAttribute(wp,3).setUsage(T.DynamicDrawUsage));wg.setAttribute('fade',new T.BufferAttribute(wc,1).setUsage(T.DynamicDrawUsage));{const i:number[]=[];for(let k=0;k<WAKE-1;k++)i.push(k*2,k*2+1,k*2+2,k*2+1,k*2+3,k*2+2);wg.setIndex(i);}
- const wake=new T.Mesh(wg,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,vertexShader:'attribute float fade;varying float f;void main(){vec4 p=modelViewMatrix*vec4(position,1.);f=fade*smoothstep(1.6,4.2,-p.z);gl_Position=projectionMatrix*p;}',fragmentShader:'varying float f;void main(){gl_FragColor=vec4(vec3(.96,.99,1.),f*.5);\n#include <colorspace_fragment>\n}'}));wake.frustumCulled=false;wake.name='surf-wake';wake.renderOrder=3;root.add(wake);
+ const wake=new T.Mesh(wg,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,vertexShader:'attribute float fade;varying float f,c,l;void main(){vec4 p=modelViewMatrix*vec4(position,1.);f=fade*smoothstep(1.6,4.2,-p.z);c=float(gl_VertexID%2)*2.-1.;l=position.z;gl_Position=projectionMatrix*p;}',fragmentShader:'varying float f,c,l;void main(){float w=sin(l*5.1+3.*c)*.5+sin(l*11.7-5.*c)*.3+sin(l*2.3)*.35,core=1.-smoothstep(.25,.95,abs(c)+.18*w),a=smoothstep(.12,.42,f*core*(1.+.45*w));if(a<.02)discard;gl_FragColor=vec4(mix(vec3(.72,.92,.97),vec3(1.),smoothstep(.2,.7,f*core)),a*.88);\n#include <colorspace_fragment>\n}'}));wake.frustumCulled=false;wake.name='surf-wake';wake.renderOrder=3;root.add(wake);
  // drops
  const dp=new Float32Array(DROPS*3),dv=new Float32Array(DROPS*3),dk=new Float32Array(DROPS*3),dl=new Float32Array(DROPS),dt0=new Float32Array(DROPS),ds=new Float32Array(DROPS),dg=new T.InstancedBufferGeometry();
  dg.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));dg.setIndex([0,1,2,0,2,3]);dg.instanceCount=DROPS;
@@ -90,8 +92,8 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
    boardFrame(s,tilt.v,q);n.copy(bn);f.copy(bf);
    mark.visible=s.phase==='air'&&s.airU<.98;if(mark.visible){const L=s.landing;mark.position.set(L.x+L.nx*.05,L.y+L.ny*.05,L.z);mark.quaternion.setFromUnitVectors(AZ,up.set(L.nx,L.ny,L.nz));mark.scale.setScalar(.62);(mark.material as T.ShaderMaterial).uniforms.k.value=s.airU;}
    if(riding)q.multiply(turn.setFromAxisAngle(AZ,pose.lean*.62));
-   mount.position.set(s.pos.x,s.pos.y,s.pos.z);if(riding)trickFrame(s,q,mount.position,up);else up.set(0,1,0).applyQuaternion(turn.copy(q).invert());mount.quaternion.copy(q);
-   pose.update(s,dt,dir,clamp(Math.atan2(-up.x,up.y),-1.25,1.25),clamp(Math.atan2(up.z,Math.max(.2,up.y)),-.9,.9),reduced);
+   mount.position.set(s.pos.x,s.pos.y,s.pos.z);if(riding||s.phase==='fall')trickFrame(s,q,mount.position,up);else up.set(0,1,0).applyQuaternion(turn.copy(q).invert());mount.quaternion.copy(q);
+   pose.update(s,dt,dir,rollOf(up),clamp(Math.atan2(up.z,Math.max(.2,up.y)),-.9,.9),reduced);
    // falls: the bean turns over like a soft toy, the board hops away and comes back by its leash
    if(s.phase==='fall'){const u=s.pt,a=reduced?.6:u*7.4;rigRoot.quaternion.setFromAxisAngle(AX,-dir*a);r.set(0,.75,0).applyQuaternion(rigRoot.quaternion);rigRoot.position.set(-r.x,.55-r.y+.5*Math.sin(Math.min(1,u/.8)*Math.PI),-r.z);
     board.position.set(dir*1.1*Math.min(1,u*2),.15+.9*Math.sin(Math.min(1,u/.9)*Math.PI),-.9*u*dir);board.quaternion.setFromAxisAngle(AZ,reduced?.5:u*4.2);}

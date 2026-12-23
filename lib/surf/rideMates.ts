@@ -60,7 +60,7 @@ export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assi
     }else{
      if(m.phase==='lift'||m.phase==='paddle')phase(m,'popup');if(m.phase==='popup'&&m.pt>.62+.12*i)phase(m,'ride');m.rideTime=m.phase==='popup'?m.pt:m.rideTime+dt;m.paddling=0;
      // Ahead of you on the open wall, never where the lip comes down; after a fall or over the back they ride on.
-     const gap=(i?2.5:1.35)+.2*Math.sin(S.time*.5+i*2),want=riding?clamp(S.D+gap,i?2.1:1.1,i?4.9:3.9):m.D+.4,dD=clamp((Math.max(want,S.D+(i?1.9:.95))-m.D)*1.1,-.9,1.25);m.D+=dD*dt;
+     const near=riding&&(S.phase==='air'||m.D-S.D<(i?1.5:.8)),gap=(i?2.5:1.35)+(S.phase==='air'?.35:0)+.2*Math.sin(S.time*.5+i*2),want=riding?clamp(S.D+gap,i?2.1:1.1,i?5.2:4.2):m.D+.4,dD=clamp((Math.max(want,S.D+(i?1.9:.95))-m.D)*(near?4:1.1),-.9,near?2:1.25);m.D+=dD*dt;
      // They keep to the steep part (a place in x, not a height: far ahead the wave is wide and low), up and down in long easy lines.
      const w=1.15+.2*i,calm=ball.who===i&&(ball.open>0||ball.place==='toMate'||ball.place==='toYou')?.3:1,mid=(.56+.05*i-.24*Math.sin(m.rideTime*w+i*1.7)*calm)*H,dx=clamp((mid-m.x)*3,-2.6,2.6);m.x+=dx*dt;
      m.v=S.spec.peelSpeed*rush+dD*H;m.th+=(Math.atan2(-dx*1.2,Math.max(1,m.v))-m.th)*(1-Math.exp(-dt*12));const t=ground(m.D,m.x),b=stageOf(m.D,S.spec.tunnelLen),lo=tOfHeight(.04,b);place(m,S,t<0?lo:clamp(t,tOfHeight(.96,b),lo));m.x=m.pos.x;m.z=m.pos.z;m.seen=Math.min(1,m.seen+dt*3);

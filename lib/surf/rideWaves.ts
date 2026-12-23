@@ -21,8 +21,8 @@ const MENU:readonly (readonly WaveKind[])[]=[['friendly'],['green'],['wall','bar
 /** How much faster a closing stretch runs, how much slower an opening one, by level. */
 const CLOSE=[1,1.12,1.3,1.5],OPEN=[.92,.82,.78,.76];
 
-export function pickWave(level:number,no:number,last:WaveKind|'',rnd:()=>number,dir:1|-1):RideWave{
- const l=Math.max(0,Math.min(3,Math.round(level))),menu=MENU[l];let kind:WaveKind=no<=0?'friendly':menu[Math.floor(rnd()*menu.length)];
+export function pickWave(level:number,last:WaveKind|'',rnd:()=>number,dir:1|-1):RideWave{
+ const l=Math.max(0,Math.min(3,Math.round(level))),menu=MENU[l];let kind:WaveKind=menu[Math.floor(rnd()*menu.length)];
  if(kind===last&&menu.length>1)kind=menu[(menu.indexOf(kind)+1)%menu.length];
  const {length,...s}=SHAPE[kind],size=1+(rnd()-.5)*(l?.1:.06),sections:Section[]=[];
  // open, close, open, close ...: each one a surprise in time, never in kind (a closing stretch is always announced)
