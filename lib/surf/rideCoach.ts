@@ -2,12 +2,12 @@
 import type {RideEvent,RideSim} from './rideSim';
 type State=RideSim['state'];
 /** Football lines: one short thought between waves, never a promise that surfing makes you a better player. */
-export const FOOTBALL_LINES=['Look first, then go. Like scanning the pitch.','Wait for your wave, like timing your run.','Knees bent, stay low. Good balance for a shot, too.','You fell? Up again. Next ball, next wave.','Stay close to the wave, like the ball at your feet.'] as const;
+export const FOOTBALL_LINES=['Look first, then go. Like scanning the pitch.','Wait for your wave, like timing your run.','Knees bent, stay low. Good balance for a shot, too.','You fell? Up again. Next ball, next wave.','Stay close to the wave, like the ball at your feet.','Look up before you pass. Is your friend ready?','A good pass waits for the right moment.'] as const;
 export function createCoach(){
- let line='',until=0,strength=0,football=0,rides=0,tunnels=0,held=0,moved=false,talked=false;
+ let line='',until=0,strength=0,football=0,rides=0,tunnels=0,held=0,turns=0,soft=0,airs=0,closes=0,balls=0,level=0,moved=false,talked=false;
  const say=(now:number,text:string,seconds:number,power=1)=>{if(now<until&&power<strength)return;if(text===line&&now<until)return;line=text;until=now+seconds;strength=power;};
  return{get line(){return line;},get football(){return football;},
-  event(e:RideEvent,S:State){const t=S.time;
+  event(e:RideEvent,S:State,k=1){const t=S.time;
    if(e==='missed')say(t,S.missed>=1?'That one got away. Watch this one!':'Hold to paddle',3,3);
    else if(e==='early'&&S.letGo)say(t,'Too early! Wait for yours.',2.4,3);
    else if(e==='stand')say(t,S.grade==='perfect'?'Perfect! You are up!':S.grade==='good'?'You are up!':'Whoa! You are up!',1.8,4);
@@ -15,9 +15,22 @@ export function createCoach(){
    else if(e==='tunnelIn'){tunnels++;if(tunnels<3)say(t,'You are in the tunnel!',1.8,5);}
    else if(e==='foamNear')say(t,'Let go! Shoot out!',2,6);
    else if(e==='tunnelOut')say(t,`${S.lastTube.toFixed(1)} seconds in the tunnel!`,2.8,6);
-   else if(e==='fall')say(t,S.cause==='lip'?'The wave landed on you. Stay close to it!':'The foam caught you. Let go a bit sooner!',3.4,8);
-   else if(e==='sit'){rides++;talked=false;until=Math.min(until,t+.4);}
-   else if(e==='kickout')say(t,'Out over the back. Nice ride!',2.4,5);},
+   else if(e==='fall')say(t,S.cause==='air'?'Nose too high. Thumb down before you land!':S.cause==='lip'?'The wave landed on you. Stay close to it!':'The foam caught you. Let go a bit sooner!',3.4,8);
+   else if(e==='sit'){rides++;talked=false;until=Math.min(until,t+.4);if(S.level>level)say(t+.4,'Well surfed! Bigger waves are coming.',2.6,3);level=S.level;}
+   else if(e==='kickout')say(t,'Out over the back. Nice ride!',2.4,5);
+   else if(e==='closing'){if(closes++<4)say(t,'It closes ahead! Go fast, stay low!',1.7,4);}
+   else if(e==='made'){if(closes<6)say(t,'You made it through!',1.5,3);}
+   else if(e==='turn'){soft=0;if(turns++<3)say(t,'Clean turn!',1.2,3);}
+   else if(e==='snap'){if(++soft===3&&turns<2)say(t,'At the top: thumb down for a clean turn',2.4,2);}
+   else if(e==='air')say(t,airs++<4?'Flying! Thumb down to land!':'Flying!',1.1,6);
+   else if(e==='land')say(t,k>.5?'Clean landing!':'Wobbly! Thumb down a bit sooner.',1.7,6);
+   else if(e==='ballComing')say(t,'Ball! Stay level to catch it.',1.6,5);
+   else if(e==='touch')say(t,balls++<3?'Good touch! Wait for a raised arm.':'Good touch!',1.8,5);
+   else if(e==='ready'){if(balls<5)say(t,'Arm up! Pass now!',1.3,5);}
+   else if(e==='give')say(t,k>.9?'Perfect moment!':'Good pass!',1.2,5);
+   else if(e==='giveEarly')say(t,'Too early. Wait for the raised arm.',2.2,5);
+   else if(e==='ballLost')say(t,'It slipped away. Another one is coming.',2,5);
+   else if(e==='oneTwo')say(t,'One-two! You got it back.',1.8,6);},
   /** Once a frame. */
   update(S:State,x:number,y:number,hold:boolean){const t=S.time;
    if(S.phase==='ride'){if(Math.hypot(x,y)>.4)moved=true;if(hold)held++;}

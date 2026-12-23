@@ -6,7 +6,7 @@ import SurfHud from './SurfHud';
 /** The whole ride on one canvas: water (surfWorld), surfer, cameras and controls. */
 export default function SurfRide({onDone,doneHref}:{onDone?:()=>void;/** Where Done goes when there is no island to go back to (the lab page). */doneHref?:string}){
  const canvas=useRef<HTMLCanvasElement>(null),[ride,setRide]=useState<RideHost|null>(null);
- useEffect(()=>{const node=canvas.current;if(!node)return;const q=new URLSearchParams(location.search),assist=q.get('assist'),slow=q.get('slow'),r=createRideHost(node,{assist:assist===null?1:Number(assist)});if(slow)r.setSlow(Number(slow)||1);(window as unknown as {__surfRide?:RideHost}).__surfRide=r;setRide(r);r.start();
+ useEffect(()=>{const node=canvas.current;if(!node)return;const q=new URLSearchParams(location.search),assist=q.get('assist'),slow=q.get('slow'),n=(k:string)=>q.get(k)===null?undefined:Number(q.get(k)),r=createRideHost(node,{assist:assist===null?1:Number(assist),seed:n('seed'),level:n('level'),world:q.get('sky')==='sunset'?{sky:'sunset'}:undefined});if(slow)r.setSlow(Number(slow)||1);(window as unknown as {__surfRide?:RideHost}).__surfRide=r;setRide(r);r.start();
   return()=>{setRide(null);r.dispose();delete (window as unknown as {__surfRide?:RideHost}).__surfRide;};},[]);
  useEffect(()=>requestAnyOrientation(),[]);
  const done=onDone??(doneHref?()=>location.assign(doneHref):undefined);

@@ -11,19 +11,24 @@ import styles from './SurfHud.module.css';
 const LINE={fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'} as const;
 const REACH=58;/* px from the middle of the stick to full */
 const clamp=(v:number)=>v<-1?-1:v>1?1:v;
-const LABEL={wait:'Wait',paddle:'Paddle',letgo:'Let go',low:'Slow',none:''} as const;
+/** What was just done, next to its points. */
+const GAIN={tunnel:'Tunnel',turn:'Turn',soft:'Turn',air:'Jump',made:'Fast stretch',cutback:'Cutback',pass:'Pass',touch:'Touch',oneTwo:'One-two',carry:'Ball through the tunnel'} as const;
+const LABEL={wait:'Wait',paddle:'Paddle',letgo:'Let go',low:'Slow',hold:'Wait',pass:'Pass',none:''} as const;
 
 export default function SurfHud({ride,onDone}:{ride:RideHost;onDone?:()=>void}){
  const v=useSyncExternalStore(ride.subscribe,()=>ride.view,()=>ride.view);
- const ring=useRef<HTMLDivElement>(null),clock=useRef<HTMLParagraphElement>(null),foam=useRef<HTMLDivElement>(null),knob=useRef<HTMLDivElement>(null);
+ const ring=useRef<HTMLDivElement>(null),clock=useRef<HTMLParagraphElement>(null),foam=useRef<HTMLDivElement>(null),light=useRef<HTMLDivElement>(null),score=useRef<HTMLParagraphElement>(null),gain=useRef<HTMLParagraphElement>(null),knob=useRef<HTMLDivElement>(null);
  const state=useRef({thumb:-1,ox:0,oy:0,button:-1,fresh:true,keys:new Set<string>()}).current;
- const before=()=>ride.state.phase!=='ride'&&ride.state.phase!=='popup';
+ const before=()=>ride.state.phase!=='ride'&&ride.state.phase!=='popup'&&ride.state.phase!=='air';
  const hold=()=>{ride.input.hold=state.button>=0||state.keys.has(' ')||state.thumb>=0&&!state.fresh&&before();};
- useEffect(()=>{const at={x:0,y:0};let was='';
+ useEffect(()=>{const at={x:0,y:0,k:1,now:false};let was='',seen=-1,gone=0,shown='';const points=(v:number)=>v.toLocaleString('en-US');
   return ride.onDraw(()=>{const S=ride.state;
    // the thumb that paddled becomes the steering thumb only after it was lifted
    if(S.phase!==was){if(was==='lift'||was==='paddle')ride.input.x=ride.input.y=0;was=S.phase;hold();}
-   const r=ring.current;if(r){const on=!S.letGo&&(S.phase==='paddle'||S.phase==='sit'||S.phase==='lift')&&S.eta<1.6&&ride.surferOnScreen(at);r.style.opacity=on?'1':'0';if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;r.style.setProperty('--k',(1+1.9*Math.max(0,Math.min(1,S.eta/1.6))).toFixed(3));r.dataset.now=S.eta<.65?'':'no';}}
+   const r=ring.current;if(r){const on=ride.ring(at);r.style.opacity=on?'1':'0';if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;r.style.setProperty('--k',(1+1.9*at.k).toFixed(3));r.dataset.now=at.now?'':'no';}}
+   if(score.current){const now=S.score>0?points(S.score):'';if(now!==shown){shown=now;score.current.textContent=now;score.current.style.opacity=now?'1':'0';}}
+   if(gain.current){const g=S.gained;if(g.no!==seen){seen=g.no;if(g.points>=30){const e=gain.current;e.textContent=`+${g.points} ${GAIN[g.kind]}`;e.style.opacity='1';gone=S.time+1.5;e.animate?.([{transform:'scale(.7)'},{transform:'scale(1.12)',offset:.55},{transform:'scale(1)'}],{duration:220,easing:'ease-out'});}}else if(gone&&(S.time>gone||S.phase==='fall')){gone=0;gain.current.style.opacity='0';}}
+   if(light.current){const f=ride.flash;light.current.style.visibility=f>.004?'visible':'hidden';light.current.style.opacity=f.toFixed(3);}
    if(clock.current&&S.inTunnel)clock.current.textContent=S.tubeTime.toFixed(1);
    if(foam.current){const c=Math.max(S.cover,S.phase==='ride'?S.foamNear*.16:0);foam.current.style.visibility=c>0?'visible':'hidden';foam.current.style.transform=`translateY(${((1-c)*112).toFixed(1)}%)`;}});},[ride]);// eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{const K:Record<string,string>={arrowup:'u',w:'u',arrowdown:'d',s:'d',arrowleft:'l',a:'l',arrowright:'r',d:'r',' ':' '},read=()=>{const k=state.keys;ride.input.x=(k.has('r')?1:0)-(k.has('l')?1:0);ride.input.y=(k.has('u')?1:0)-(k.has('d')?1:0);hold();};
@@ -41,17 +46,19 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;onDone?:()=>void}){
   <div ref={ring} className={styles.ring} aria-hidden="true" data-surf-ring=""><i/><b/></div>
   <div ref={knob} className={styles.stick} aria-hidden="true"><i/><b/></div>
   <div ref={foam} className={styles.foam} aria-hidden="true"><svg viewBox="0 0 400 60" preserveAspectRatio="none"><path fill="#eefaff" d="M0 60V34C14 14 38 14 50 32 58 8 94 6 104 30c12-18 40-16 48 4 10-24 48-26 58-2 12-16 36-14 46 4 8-22 44-24 54-2 12-16 38-14 46 2 10-12 32-14 44-4v28z"/></svg></div>
+  <div ref={light} className={styles.light} aria-hidden="true"/>
   <header className={styles.top}>
    <button type="button" className={styles.round} data-surf-view="" aria-label={v.eyes?'Tunnel view: from behind':'Tunnel view: through your eyes'} aria-pressed={v.eyes} onClick={()=>ride.toggleEyes()}>{v.eyes?<svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>:<svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg>}</button>
-   <span/>
+   <p ref={score} className={styles.score} data-surf-score="" aria-hidden="true"/>
    {onDone&&<DoneButton className={styles.done} data-surf-exit="" onDone={onDone}/>}
   </header>
   {v.tunnel&&<p ref={clock} className={styles.clock} data-surf-clock="" aria-hidden="true">0.0</p>}
+  <p ref={gain} className={styles.gain} data-surf-gain="" aria-hidden="true"/>
   <div role="status" className={styles.say}>{v.line&&<p key={v.line} className={styles.line} data-surf-line="">{v.line}</p>}</div>
-  <button type="button" className={styles.big} data-surf-button={v.button} aria-label={v.button==='low'?'Slow down for the tunnel (hold)':v.button==='letgo'?'Let go to stand up':'Paddle (hold)'} aria-hidden={v.button==='none'}
+  <button type="button" className={styles.big} data-surf-button={v.button} aria-label={v.button==='low'?'Slow down for the tunnel (hold)':v.button==='pass'?'Pass the ball now':v.button==='hold'?'Pass the ball: wait for the raised arm':v.button==='letgo'?'Let go to stand up':'Paddle (hold)'} aria-hidden={v.button==='none'}
    onPointerDown={e=>{if(e.button!==0)return;state.button=e.pointerId;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a made-up pointer */}hold();}} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onContextMenu={e=>e.preventDefault()}
    onKeyDown={e=>{if((e.key===' '||e.key==='Enter')){e.preventDefault();state.keys.add(' ');hold();}}} onKeyUp={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();state.keys.delete(' ');hold();}}}>
-   <svg viewBox="0 0 48 40" aria-hidden="true">{v.button==='low'?<path fill="currentColor" d="M2 36c6-1 8-8 10-15C15 10 24 3 33 4c8 1 12 7 12 13-3-5-9-6-12-2-4 6 1 13 12 14v7z"/>:v.button==='letgo'?<g {...LINE} strokeWidth="4"><path d="M24 34V8M12 19 24 7l12 12"/></g>:<g {...LINE} strokeWidth="4"><path d="M4 28c5-5 9-5 14 0s9 5 14 0 9-5 12-1"/><path d="M10 16c6-10 18-12 26-3"/><path d="m37 5 0 9-9 0"/></g>}</svg>
+   <svg viewBox="0 0 48 40" aria-hidden="true">{v.button==='low'?<path fill="currentColor" d="M2 36c6-1 8-8 10-15C15 10 24 3 33 4c8 1 12 7 12 13-3-5-9-6-12-2-4 6 1 13 12 14v7z"/>:v.button==='pass'||v.button==='hold'?<g {...LINE} strokeWidth="3"><circle cx="24" cy="20" r="15"/><path fill="currentColor" d="m24 13 6.6 4.8-2.5 7.8h-8.2l-2.5-7.8z"/><path d="M24 5v8m13.900 2.500-7.300 2.300M32.500 32l-4.400-6.400M15.500 32l4.400-6.400M10.100 15.500l7.300 2.300"/></g>:v.button==='letgo'?<g {...LINE} strokeWidth="4"><path d="M24 34V8M12 19 24 7l12 12"/></g>:<g {...LINE} strokeWidth="4"><path d="M4 28c5-5 9-5 14 0s9 5 14 0 9-5 12-1"/><path d="M10 16c6-10 18-12 26-3"/><path d="m37 5 0 9-9 0"/></g>}</svg>
    <span>{LABEL[v.button]}</span></button>
  </div>;
 }

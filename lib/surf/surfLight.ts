@@ -15,7 +15,7 @@ export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
     deep: 0x07628f, body: 0x12a3c4, gem: 0x08a7a6, leaf: 0x58dba0, gold: 0xf3f39a, reef: 0x2d7f9a, shallow: 0x72e2f6, sand: 0xe9d6a4, foam: 0xffffff, foamShade: 0x9fd0ea,
     cloudTop: 0xffffff, cloudBody: 0xe2e5ff, cloudUnder: 0xa9b1ee, land: 0x3f9a63, landLit: 0x7cc96a, sandLit: 0xf3dfae },
   sunset: { sun: [.13, .115, .985], through: [-.40, .19], sunCol: 0xffc06a, low: 0xffb070, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffc27a,
-    deep: 0x14507f, body: 0x23879f, gem: 0x1f8d98, leaf: 0xa6cd74, gold: 0xffb454, reef: 0x4b6a92, shallow: 0x7fd3d6, sand: 0xe8b98c, foam: 0xfff0dc, foamShade: 0xa08fc6,
+    deep: 0x1a4a8c, body: 0x1c86b0, gem: 0x1795a6, leaf: 0x5fc9ae, gold: 0xffc07a, reef: 0x3f62a6, shallow: 0x55c3dc, sand: 0xf0b49a, foam: 0xfff0dc, foamShade: 0xa08fc6,
     cloudTop: 0xffd391, cloudBody: 0xb497da, cloudUnder: 0x927bcf, land: 0x4a5a7c, landLit: 0x8a6a80, sandLit: 0xe9a884 },
 };
 export const surfUniforms = () => ({

@@ -83,7 +83,8 @@ void main(){
  if(e!=0.){float fall=exp(-abs(e)/(1.2*H));P.x+=e;P.y*=fall;N=normalize(mix(vec3(0.,1.,0.),N,fall));}
  float z=uRun.z+P.z,tip=q.w*H,w6=6.2831853/${WRAP}.;
  // the lip is alive: it swells, thins and tears along the crest (only near the tip, where nobody rides)
- float lip=exp(-tip*tip/(.05*H*H))*smoothstep(1.1,2.,b)*(1.-smoothstep(3.1,3.6,b)),wob=sin(z*w6*13.+2.*sin(z*w6*5.))*.5+sin(z*w6*31.+uRun.x*1.7)*.28+sin(z*w6*57.-uRun.x*2.6)*.16;
+ float lip=exp(-tip*tip/(.05*H*H))*smoothstep(1.1,2.,b)*(1.-smoothstep(3.1,3.6,b)),wob=sin(z*w6*9.+2.*sin(z*w6*4.))*.62+sin(z*w6*19.+uRun.x*1.3)*.24;// never finer than three columns of the mesh (.26 m): shorter ones turned into a running zigzag
+
  P+=vec3(normalize(tt)*(tip>0.?-1.:1.),0.)*lip*wob*.055*H;
  // where the water of this place is on its way: up the face and round the lip to the tip; behind the wave the open sea slides away
  float front=q.x*H+e,sea=P.x,flow=t>.525?front:mix(sea,q.x*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
@@ -140,7 +141,8 @@ void main(){
  // the sky on the water; in the tunnel what it mirrors is the bright way out and the green roof
  vec3 R=reflect(-V,n);float fr=.02+.75*pow(1.-nv,4.6);
  float way=smoothstep(.80,.99,R.z*dir);vec3 tube=mix(mix(glow,uBody,.4),mix(uLow,uShallow,.45)*1.1,way);
- fr*=mix(1.,.62,max(face,in1));vec3 mir=mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1);
+ fr*=mix(1.,.62,max(face,in1));fr*=mix(1.,mix(.12,1.9,smoothstep(.47,.58,r.b*.6+r2.b*.4)),(1.-smoothstep(.15,.35,uSun.y))*(1.-face)*(1.-in1));// a low sun lies on the sea in clear pools of colour, not as one grey film
+vec3 mir=mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1);
  col=col*(1.-.62*fr)+mir*fr*max(1.05-.55*col,0.);
  // small suns
  float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.22,.62,sp*(.4+1.2*r2.b))*.9*(1.-in1*smoothstep(.2,.4,uSun.y))*step(.02,nl);

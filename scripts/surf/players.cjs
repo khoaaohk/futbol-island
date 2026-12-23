@@ -14,24 +14,32 @@ const PLAYERS={
    else hold=false;
    const f=1-Math.exp(-STEP/.22);sx+=(tx-sx)*f;sy+=(ty-sy)*f;seen.push(hold);const late=seen.length>36?seen.shift():false;
    o.x=sx;o.y=sy;o.hold=S.phase==='ride'?late:hold;return o;};},
- good:r=>{let sy=0,mode='pump',flip=1,t=0,hold=false,aim=0,wave=-1,err=0;const o={x:0,y:0,hold:false};
-  return S=>{if(S.waveNo!==wave){wave=S.waveNo;err=(r()-.5)*.35;}
+ // Pumps for speed, turns off the top (thumb down in time) or flies (thumb stays up, down before the water), slows into the tunnel, waits for the raised arm to pass. Human: 0.09 s of thumb, timing off by up to 0.2 s.
+ good:r=>{let sy=0,mode='pump',flip=1,t=0,hold=false,aim=0,wave=-1,err=0,fly=false,wait=0,deep=3,plan=6,press=0,top=.8,greed=.4;const o={x:0,y:0,hold:false};
+  return S=>{const B=S.ball;if(S.waveNo!==wave){wave=S.waveNo;err=(r()-.5)*.35;plan=5+r()*4;}
+   if(S.phase==='air'){t+=STEP;if(S.airU>wait)aim=-1;sy+=(aim-sy)*(1-Math.exp(-STEP/.09));o.y=sy;o.hold=false;if(mode!=='stall')mode='pump';flip=-1;return o;}
    if(S.phase!=='ride'){mode='pump';t=0;hold=!S.letGo&&S.eta<2.6&&S.eta>err&&S.phase!=='back';if(S.phase==='lift')hold=-S.eta<-err;o.hold=hold;o.y=0;return o;}
    t+=STEP;
-   if(mode==='pump'){if(S.s<.3)flip=1;if(S.s>.8)flip=-1;aim=flip*.85;hold=false;if(t>4+r()*3){mode='stall';t=0;}}
-   else if(mode==='stall'){aim=(.48-S.s)*2;hold=true;if(S.tubeTime>4.2+r()*.01||S.foamNear>.35||t>10){mode='out';t=0;}}
-   else{aim=(.5-S.s)*1.5;hold=false;if(!S.inTunnel&&t>1){mode='pump';t=0;}}
+   if(mode==='pump'){hold=false;if(S.s<.24&&flip<0){flip=1;fly=S.D>.4&&S.v>S.spec.peelSpeed*1.34&&r()<.8;wait=.35+r()*.42;top=.74+r()*.12;}
+    const run=S.rush<.97||t<3.5;/* the wave opens, or the ride is young: run ahead with a flat line, then up and off the top */if(fly&&S.s>.8&&S.D<.3)fly=false;if(flip>0&&S.s>(fly?.99:top))flip=-1;aim=flip*(fly&&flip>0?1:.9);if(run&&!fly)aim=flip>0?.4:-.75;
+    if(S.closing<1.2&&S.closing>-2.5&&!fly)aim=flip>0?.5:-.8;// a closing stretch: long and low, for speed
+    if(B&&(B.place==='toYou'||B.place==='yours'))aim=(.45-S.s)*2;
+    if(t>plan&&!(B&&(B.place==='toYou'||B.place==='yours'))&&!(S.closing<2)){mode='stall';t=0;deep=2.2+r()*2.8;greed=.3+r()*.75;}}
+   else if(mode==='stall'){aim=(.48-S.s)*2;hold=true;if(S.tubeTime>deep||S.foamNear>greed||t>9){mode='out';t=0;}}
+   else{aim=(.5-S.s)*1.5;hold=false;if(!S.inTunnel&&t>1){mode='pump';flip=-1;t=0;plan=6+r()*5;}}
+   if(B&&B.place==='yours'&&!S.inTunnel){hold=B.ring>.8+err*.6&&(press=(press+1)%30)<15&&B.open>0;}
    sy+=(aim-sy)*(1-Math.exp(-STEP/.09));o.y=sy;o.hold=hold;return o;};},
 };
-function run(name,want,seed=7){const r=rng(seed),out={player:name,rides:0,waves:0,first:[],len:[],tunnel:0,tube:[],falls:{lip:0,foam:0},kickout:0,grades:{perfect:0,good:0,wobbly:0},snaps:0,cuts:0,back:[]};
- while(out.rides<want){const E=[];const sim=createRideSim({onEvent:e=>E.push(e)}),S=sim.state,p=PLAYERS[name](r);let start=0,tunnel=false,best=0,stood=false,fell=0;
+function run(name,want,seed=7){const r=rng(seed),out={player:name,rides:0,waves:0,first:[],len:[],tunnel:0,tube:[],falls:{lip:0,foam:0,air:0},score:[],turns:0,airs:0,landed:0,made:0,oneTwo:0,passes:0,early:0,kinds:{},levels:[0,0,0,0],kickout:0,grades:{perfect:0,good:0,wobbly:0},snaps:0,cuts:0,back:[]};
+ while(out.rides<want){const E=[];const sim=createRideSim({seed:Math.floor(r()*1e6),onEvent:e=>E.push(e)}),S=Object.assign(sim.state,{ball:sim.mates.ball}),p=PLAYERS[name](r);sim.seed=0;let start=0,tunnel=false,best=0,stood=false,fell=0;
   for(let k=0;k<180/STEP&&out.rides<want;k++){const was=S.phase;sim.step(p(S));
    if(S.phase==='popup'&&was!=='popup'){start=S.time;tunnel=false;best=0;out.grades[S.grade]++;if(!stood){stood=true;out.first.push(S.time);}}
    if(S.inTunnel){tunnel=true;best=Math.max(best,S.tubeTime);}
-   if((was==='ride')&&S.phase!=='ride'){out.rides++;out.len.push(S.time-start);if(tunnel){out.tunnel++;out.tube.push(best);}if(S.phase==='fall'){out.falls[S.cause]++;fell=S.time;}else out.kickout++;}
+   if(was==='popup'&&S.phase==='ride'){out.levels[S.level]++;out.kinds[S.kind]=(out.kinds[S.kind]||0)+1;}
+   if((was==='ride'||was==='air')&&S.phase!=='ride'&&S.phase!=='air'){out.score.push(S.score);out.rides++;out.len.push(S.time-start);if(tunnel){out.tunnel++;out.tube.push(best);}if(S.phase==='fall'){out.falls[S.cause]++;fell=S.time;}else out.kickout++;}
    if(was==='back'&&S.phase==='sit')out.back.push(S.time-fell);
-  }out.waves+=S.waveNo;out.snaps+=S.snaps;out.cuts+=S.cuts;}
+  }out.waves+=S.waveNo;out.turns+=S.turns;out.airs+=S.airs;out.landed+=S.landed;out.made+=S.made;for(const e of E){if(e==='oneTwo')out.oneTwo++;if(e==='give')out.passes++;if(e==='giveEarly')out.early++;}out.snaps+=S.snaps;out.cuts+=S.cuts;}
  const q=(a,p)=>a.length?+[...a].sort((x,y)=>x-y)[Math.min(a.length-1,Math.floor(p*a.length))].toFixed(1):null;
- return{player:name,rides:out.rides,firstStand:{median:q(out.first,.5),worst:q(out.first,1)},grades:out.grades,seconds:{p10:q(out.len,.1),median:q(out.len,.5),p90:q(out.len,.9)},fellBefore5s:out.len.filter(v=>v<5).length,reachedTunnel:out.tunnel,tunnelSeconds:{median:q(out.tube,.5),best:q(out.tube,1)},falls:out.falls,overTheBack:out.kickout,snaps:out.snaps,cutbacks:out.cuts,backOutside:q(out.back,1)};}
+ return{player:name,rides:out.rides,firstStand:{median:q(out.first,.5),worst:q(out.first,1)},grades:out.grades,seconds:{p10:q(out.len,.1),median:q(out.len,.5),p90:q(out.len,.9)},fellBefore5s:out.len.filter(v=>v<5).length,reachedTunnel:out.tunnel,tunnelSeconds:{median:q(out.tube,.5),best:q(out.tube,1)},score:{p10:q(out.score,.1),median:q(out.score,.5),p90:q(out.score,.9)},perRide:Object.fromEntries(['turns','airs','landed','made','passes','early','oneTwo'].map(k=>[k,+(out[k]/out.rides).toFixed(2)])),levels:out.levels,kinds:out.kinds,falls:out.falls,overTheBack:out.kickout,snaps:out.snaps,cutbacks:out.cuts,backOutside:q(out.back,1)};}
 module.exports={PLAYERS,run,rng};
-if(require.main===module)for(const n of Object.keys(PLAYERS))console.log(JSON.stringify(run(n,+(process.argv[2]||200))));
+if(require.main===module)for(const n of Object.keys(PLAYERS)){const q=run(n,+(process.argv[2]||200));for(const k in q)if(Array.isArray(q[k])||typeof q[k]!=='number')q[k]=q[k];console.log(JSON.stringify(q));}

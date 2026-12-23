@@ -1,0 +1,35 @@
+/**
+ * The waves of a visit, and what they do while you ride them. Pure, seeded: the same visit twice gives the same waves.
+ *
+ * LEVEL 0..3 follows the surfer: a good ride brings bigger, faster, hollower waves, falls bring gentler ones. Nobody picks it, nobody is told off.
+ * A SECTION is a stretch where the wave breaks faster (it closes ahead of you: speed up, or be covered) or slower (it opens: room for turns).
+ */
+import type {WaveSpec} from './waveShape';
+export type WaveKind='friendly'|'green'|'wall'|'barrel'|'giant';
+export interface Section{/** Seconds into the ride. */at:number;/** How long. */for:number;/** Times the wave's own speed along the crest. */rush:number}
+export interface RideWave{kind:WaveKind;spec:WaveSpec;/** Seconds until it runs out. */length:number;sections:Section[]}
+
+const SHAPE:Record<WaveKind,Omit<WaveSpec,'dir'>&{length:number}>={
+ friendly:{H:2.3,hollow:1,peelSpeed:5.5,tunnelLen:3.4,length:32},
+ green:{H:2.6,hollow:1,peelSpeed:6,tunnelLen:3.8,length:36},
+ wall:{H:2.4,hollow:.85,peelSpeed:6.5,tunnelLen:2.7,length:36},// long and fast: turns and jumps
+ barrel:{H:2.9,hollow:1,peelSpeed:6.5,tunnelLen:4.8,length:36},// the long tunnel
+ giant:{H:3.4,hollow:.85,peelSpeed:7,tunnelLen:4.4,length:40},
+};
+const MENU:readonly (readonly WaveKind[])[]=[['friendly','green'],['green','wall','friendly'],['wall','barrel','green'],['barrel','giant','wall']];
+/** How much faster a closing stretch runs, how much slower an opening one, by level. */
+const CLOSE=[1,1.12,1.3,1.5],OPEN=[.92,.82,.78,.76];
+
+export function pickWave(level:number,no:number,last:WaveKind|'',rnd:()=>number,dir:1|-1):RideWave{
+ const l=Math.max(0,Math.min(3,Math.round(level))),menu=MENU[l];let kind:WaveKind=no<=0?'friendly':menu[Math.floor(rnd()*menu.length)];
+ if(kind===last)kind=menu[(menu.indexOf(kind)+1)%menu.length];
+ const {length,...s}=SHAPE[kind],size=1+(rnd()-.5)*(l?.14:.06),sections:Section[]=[];
+ // open, close, open, close ...: each one a surprise in time, never in kind (a closing stretch is always announced)
+ let at=6+rnd()*3,close=rnd()<.5&&l>0;while(at<length-5){const f=close?1.9+rnd()*1.1+l*.35:2.6+rnd()*1.6;sections.push({at,for:f,rush:close?CLOSE[l]:OPEN[l]});at+=f+3.2+rnd()*3;close=l>0&&!close;}
+ return{kind,length:length+(rnd()-.5)*6,sections,spec:{...s,H:Math.round(s.H*size*100)/100,peelSpeed:Math.round(s.peelSpeed*Math.sqrt(size)*100)/100,dir}};
+}
+/** Speed of the breaking point at a moment of the ride, times its normal speed. Goes in and out softly. */
+export function rushAt(sections:readonly Section[],time:number):number{for(let i=0;i<sections.length;i++){const s=sections[i],u=time-s.at;if(u>0&&u<s.for){const k=Math.min(1,u/.5,(s.for-u)/.6);return 1+(s.rush-1)*k*k*(3-2*k);}}return 1;}
+/** Seconds until the next closing stretch (negative = inside one, 99 = none). */
+export function closingIn(sections:readonly Section[],time:number):number{for(let i=0;i<sections.length;i++){const s=sections[i];if(s.rush>1&&time<s.at+s.for)return s.at-time;}return 99;}
+export const seeded=(seed:number)=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
