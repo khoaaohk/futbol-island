@@ -103,10 +103,13 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   if(!probe)return {land:-1,word:-1,rim:-1,ok:true};probe.clearRect(0,0,ATLAS_CHECK.sw,ATLAS_CHECK.sh);probe.drawImage(canvas,0,0,A.w,A.h,0,0,ATLAS_CHECK.sw,ATLAS_CHECK.sh);
   return atlasCheck(probe.getImageData(0,0,ATLAS_CHECK.sw,ATLAS_CHECK.sh).data);}
  /** paint the whole atlas, check it (one retry), then (once the texture's colour space is set: step 2) upload it in this same task */
- function repaint(){painted=data;paintAll();let r=checkAtlas();
+ function repaint(){painted=data;paintedFont=fontReady();paintAll();let r=checkAtlas();
   if(!r.ok){retried++;paintAll();const r2=checkAtlas();console.info('globe:atlas retry',JSON.stringify({first:r,then:r2}));r=r2;}
   stats.atlas=r;stats.atlas.retries=retried;stats.uploads++;if(!stats.firstUpload)stats.firstUpload=+(performance.now()-stats.mountedAt).toFixed(0);if(data&&!stats.dataUpload)stats.dataUpload=+(performance.now()-stats.mountedAt).toFixed(0);if(map){map.needsUpdate=true;if(bandMat)renderer.initTexture(map);}}
- let dirty=false,fontRedraws=0;const onRestore=()=>{dirty=true;},onFont=()=>{if(fontRedraws<2){fontRedraws++;dirty=true;}}/* a late web font: at most 2 redraws */,onVisible=()=>{if(document.visibilityState==='visible')dirty=true;};
+ /* perf-dec23: 'loadingdone' comes for ANY font of the page (a HUD weight, a room's face): only a paint made WITHOUT its own font is done
+    again (each whole paint is a 130 ms+ stop on a slow phone, right at the stadium) */
+ let paintedFont=true;const fontReady=()=>{try{const f=(document as Document&{fonts?:FontFaceSet}).fonts;return !f?.check||f.check(font(104),'FUTBOL ISLAND PLAYERS 0123456789');}catch{return false;}},fontOk=()=>paintedFont;
+ let dirty=false,fontRedraws=0;const onRestore=()=>{dirty=true;},onFont=()=>{if(!fontOk()&&fontRedraws<2){fontRedraws++;dirty=true;}}/* a late web font: at most 2 redraws */,onVisible=()=>{if(document.visibilityState==='visible')dirty=true;};
  renderer.domElement.addEventListener('webglcontextrestored',onRestore);document.addEventListener('visibilitychange',onVisible);(document as Document&{fonts?:FontFaceSet}).fonts?.addEventListener?.('loadingdone',onFont);
  // ---- geometry ----------------------------------------------------------------------------------------------------------------------
  function screensGeo(){const K=A.card,parts:T.BufferGeometry[]=[];G.kiosks.forEach((k,i)=>{const q=new T.PlaneGeometry(1.62,1.52),uv=q.getAttribute('uv') as T.BufferAttribute;
