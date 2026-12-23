@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// SEAT-FLOORS (Dec 22 2026). The foot rules (lib/town/elevationDrape.ts slopeSeat, footOnDrawn; lib/town/settleThings.ts) carry what stands on
+// NATURAL ground down to the ground as it is drawn. The first version also pulled café plants, court boards and posts off roofs, decks and the
+// hill, up to 50 m down, because it measured against the ground far below. Here every drawn piece of the built island is compared before and
+// after the rules, point by point, on both stadium variants: a thing may only move if its foot touches natural ground (at most 5 cm over the
+// walk height, 8 for a rigid group on a slope) and no floor, deck, roof, court or stair (the walkers' own floors) lies under that foot.
+// And what went down WHOLE (a crop, a crate, a rock: its top moved too) may not have gone into a bed, slab or path it stood on: the table of the
+// drawn ground (groundDrop*.data.ts) points out the places, the triangles of the built island decide.
+// usage: node tests/seat-floors.cjs [new|old] [--list]     about 25 s and 1.5 GB a variant, one after the other
+const assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');const which=process.argv.slice(2).find(a=>a==='new'||a==='old');
+if(!which){for(const v of ['new','old'])execFileSync(process.execPath,['--max-old-space-size=5500',__filename,v,...process.argv.slice(2)],{stdio:'inherit'});process.exit(0);}
+(async()=>{const {groundWorld,base}=require('./lib/ground-world.cjs'),T=require(base+'/node_modules/three'),v=new T.Vector3();
+ const points=m=>{const P=m.geometry.getAttribute('position'),a=new Float32Array(P.count*3);m.updateWorldMatrix(true,false);for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);a[i*3]=v.x;a[i*3+1]=v.y;a[i*3+2]=v.z;}return a;};
+ // the points of one mesh, as connected things (points at one place are one point)
+ const parts=(m,a)=>{const n=a.length/3,at=new Map(),up=new Int32Array(n);for(let i=0;i<n;i++){const k=Math.round(a[i*3]*400)+','+Math.round(a[i*3+1]*400)+','+Math.round(a[i*3+2]*400),j=at.get(k);up[i]=j??i;if(j==null)at.set(k,i);}
+  const f=i=>{while(up[i]!==i){up[i]=up[up[i]];i=up[i];}return i;},ix=m.geometry.index,c=ix?ix.count:n,q=i=>ix?ix.getX(i):i;for(let t=0;t+2<c;t+=3){const r=f(q(t));up[f(q(t+1))]=r;up[f(q(t+2))]=f(r);}const out=new Map();for(let i=0;i<n;i++){const r=f(i);let l=out.get(r);if(!l)out.set(r,l=[]);l.push(i);}return [...out.values()];};
+ const things=[];let pieces=null,ED,EL;const W=await groundWorld('?look=comic&lag_stadium2='+(which==='new'?1:0),undefined,{before(L){ED=L('lib/town/elevationDrape.ts');EL=L('lib/town/elevation.ts');const ST=L('lib/town/settleThings.ts'),slope=ED.slopeSeat,foot=ED.footOnDrawn,settle=ST.settleThings;
+  const snap=()=>{pieces??=EL.elevBuild.pieces.filter(p=>p.mesh.geometry?.getAttribute('position')&&!p.mesh.isInstancedMesh).map(p=>({m:p.mesh,g:p.group||0,a:points(p.mesh)}));};
+  ED.slopeSeat=(...a)=>{snap();return slope(...a);};ED.footOnDrawn=function*(...a){snap();const r=yield* foot(...a);const by=new Map();for(const p of pieces){const e={m:p.m,a:p.a,b:points(p.m)};if(!p.g){things.push([e]);continue;}let l=by.get(p.g);if(!l){by.set(p.g,l=[]);things.push(l);}l.push(e);}return r;};
+  ST.settleThings=function*(list,...a){const pre=list.map(m=>({m,a:points(m),geo:m.geometry}));const r=yield* settle(list,...a);for(const p of pre){if(p.m.geometry===p.geo){things.push([{m:p.m,a:p.a,b:p.a}]);continue;}const b=points(p.m);for(const l of parts({geometry:p.geo},p.a)){const pick=q=>{const o=new Float32Array(l.length*3);l.forEach((i,k)=>{o[k*3]=q[i*3];o[k*3+1]=q[i*3+1];o[k*3+2]=q[i*3+2];});return o;};things.push([{m:p.m,a:pick(p.a),b:pick(b)}]);}}return r;};}});
+ assert(pieces&&things.length>10000,'the rules ran on the built island ('+things.length+' things)');const bad=[],whole=[];let moved=0;
+ // natural ground: the walk height, on the hill also the height function its dressing was placed with (the drawn hill cuts up to half a metre below it)
+ const walk=W.V.fieldSurfaceHeight,SI=W.L('lib/town/summitIsle.ts'),hill=W.L('lib/town/summitDrawnHill.ts').summitDrawnHeight,natural=(x,z)=>{const g=walk(x,z);if(x<470)return g;SI.setSummitDrawnHeight(null);const h=walk(x,z);SI.setSummitDrawnHeight(hill);return Math.max(g,h);};
+ // floors: what a walker stands on there (roofs, decks, stairs, crates), and the builders' own list of walk surfaces, also where one is level with the ground
+ const floorAt=(x,z,y)=>{const g=natural(x,z),f=W.travel.surface(x,z,y+.3);if(f>g+.02&&y>=f-.03)return f;for(const o of W.world.walkSurfaces)if(o.height<=y+.03&&o.height>=y-.3&&o.height>=g-.02&&W.S.insideObstacle(x,z,o,0))return o.height;return null;};
+ for(const t of things){let far=0,y0=Infinity,y1=-Infinity;for(const {a,b} of t)for(let i=0;i<a.length;i+=3){far=Math.max(far,Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));if(a[i+1]<y0)y0=a[i+1];if(a[i+1]>y1)y1=a[i+1];}
+  if(far<=.001)continue;moved++;const band=t.length>1?.08:.05;let touches=false,floor=null,x=0,z=0,over=Infinity;
+  for(const {a} of t)for(let i=0;i<a.length;i+=3){if(a[i+1]>y0+band)continue;x=a[i];z=a[i+2];const g=natural(x,z);over=Math.min(over,a[i+1]-g);if(a[i+1]<=g+band)touches=true;if(floor===null)floor=floorAt(x,z,a[i+1]);}
+  let n0=Infinity,n1=-Infinity,bx0=Infinity,bx1=-Infinity,bz0=Infinity,bz1=-Infinity;for(const {b} of t)for(let i=0;i<b.length;i+=3){n0=Math.min(n0,b[i+1]);n1=Math.max(n1,b[i+1]);bx0=Math.min(bx0,b[i]);bx1=Math.max(bx1,b[i]);bz0=Math.min(bz0,b[i+2]);bz1=Math.max(bz1,b[i+2]);}
+  if(y1-n1>.03&&y0-n0>.03){const cx=(bx0+bx1)/2,cz=(bz0+bz1)/2,h=[walk(cx,cz),walk(bx0,bz0),walk(bx1,bz0),walk(bx0,bz1),walk(bx1,bz1)];if(Math.max(...h)-Math.min(...h)<.05)whole.push({x:cx,z:cz,y:h[0],n0,y0,far,kind:t[0].m.userData.propTag?.kind||t[0].m.geometry.type});}
+  if(!touches||floor!==null)bad.push({x,z,y0,y1,over,floor,far,kind:t[0].m.userData.propTag?.kind||t[0].m.userData.dressTag?.kind||t[0].m.name||'-'});}
+ // whole things on level ground: is there a drawn plate between the new foot and the old one, where the table says the ground is?
+ const GD=W.L('lib/town/groundDrop.ts'),s2=which==='new'?'.s2':'',full=GD.createGroundDrop(W.world,W.L('lib/town/groundPlaces'+s2+'.data.ts').GROUND_PLACES);full.table(W.L('lib/town/groundDrop'+s2+'.data.ts').GROUND_DROP);
+ const ask=whole.filter(q=>(q.g=q.y-full.raw(q.x,q.z))>q.n0+.04),layers=ask.length?(W.L('lib/town/fields.ts').buildFormatFields(W.scene),require('../scripts/drawn-ground.cjs').drawnLayers(W,ask)):[],into=ask.filter((q,i)=>layers[i].some(l=>Math.abs(l[0]-q.g)<.03));
+ console.log(which+' stadium: '+whole.length+' things on level ground went down whole, '+into.length+' of them into a bed, slab or path');for(const q of into.slice(0,process.argv.includes('--list')?400:12))console.log('  '+q.x.toFixed(1)+','+q.z.toFixed(1)+' '+q.kind+' foot '+q.y0.toFixed(2)+' -> '+q.n0.toFixed(2)+', drawn ground '+q.g.toFixed(2));
+ bad.sort((a,b)=>b.far-a.far);console.log((which==='new'?'new':'old')+' stadium: '+things.length+' things, '+moved+' moved, of these '+bad.length+' stand on a floor or over the ground');
+ if(bad.length||process.argv.includes('--list'))for(const b of bad.slice(0,process.argv.includes('--list')?400:12))console.log('  '+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.kind+' y '+b.y0.toFixed(2)+'..'+b.y1.toFixed(2)+', '+(b.floor!==null?'on a floor at '+b.floor.toFixed(2):b.over.toFixed(2)+' m over the ground')+', moved '+b.far.toFixed(2)+' m');
+ assert.equal(bad.length,0,'things on floors, decks, roofs, courts or stairs were moved');assert.equal(into.length,0,'things were sunk into the bed, slab or path they stand on');process.exit(0);})().catch(e=>{console.error(e.message||e);process.exit(1);});
