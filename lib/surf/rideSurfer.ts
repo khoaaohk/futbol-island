@@ -87,7 +87,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
    dt=Math.min(dt,.05);big=Math.pow(Math.max(1,s.spec.H/2.8),.55);/* seen from further away: bigger drops */const dir=s.spec.dir,riding=s.phase==='ride'||s.phase==='popup'||s.phase==='kickout'||s.phase==='lift'||s.phase==='air';
    tilt.v+=((riding?.3:0)-tilt.v)*(1-Math.exp(-dt*6));
    boardFrame(s,tilt.v,q);n.copy(bn);f.copy(bf);
-   mark.visible=s.phase==='air'&&s.airU<.98;if(mark.visible){const L=s.landing;mark.position.set(L.x+L.nx*.05,L.y+L.ny*.05,L.z);up.set(L.nx,L.ny,L.nz);r.set(0,0,dir).addScaledVector(up,-L.nz*dir).normalize();mark.quaternion.setFromRotationMatrix(bm.makeBasis(bu.crossVectors(r,up),r,up));mark.scale.setScalar(1.3+.25*(big-1));(mark.material as T.ShaderMaterial).uniforms.k.value=s.airU;}
+   mark.visible=s.phase==='air'&&s.airU<.98;if(mark.visible){const L=s.landing;mark.position.set(L.x+L.nx*.05,L.y+L.ny*.05,L.z);up.set(L.nx,L.ny,L.nz);r.set(0,0,dir).addScaledVector(up,-L.nz*dir).normalize();mark.quaternion.setFromRotationMatrix(bm.makeBasis(bu.crossVectors(r,up),r,up));mark.scale.setScalar(.95+.7*(big-1));(mark.material as T.ShaderMaterial).uniforms.k.value=s.airU;}
    if(riding)q.multiply(turn.setFromAxisAngle(AZ,pose.lean*.62));
    mount.position.set(s.pos.x,s.pos.y,s.pos.z);if(riding||s.phase==='fall')trickFrame(s,q,mount.position,up);else up.set(0,1,0).applyQuaternion(turn.copy(q).invert());mount.quaternion.copy(q);
    pose.update(s,dt,dir,rollOf(up),pitchOf(up),reduced);

@@ -9,7 +9,7 @@ const trick=(move,o={})=>({from:'S.phase==="ride"&&S.th>.7&&S.s>.7&&S.rideTime>2
 const T_=(a,b,x,y)=>`t>${a}&&t<${b}?{x:${x},y:${y}}:`;
 const SCENES={
  spin:trick(`t=>${T_(.12,.25,1,0)}${T_(.32,.45,1,0)}{}`),half:trick(`t=>${T_(.12,.25,-1,0)}{}`),flip:trick(`t=>${T_(.15,.3,0,1)}{}`),juggle:trick(`t=>${T_(.12,.25,0,-1)}{}`),bike:trick(`t=>${T_(.12,.25,0,1)}${T_(.3,.42,0,-1)}{}`),grab:trick('(t,l)=>t>.15&&l>.3?{g:1}:{}'),
- miss:trick('(t,l)=>l<.3&&l>.17?{y:1}:{}',{from:'S.phase==="air"&&S.airU>.5||window.L',every:7,before:'if(S.phase==="air")window.L=1;if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}'}),
+ miss:trick('(t,l)=>l<.42&&l>.3?{y:1}:{}',{from:'S.phase==="air"&&S.airU>.5||window.L',every:7,q:'level=3&seed=4',before:'if(S.phase==="air")window.L=1;if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}'}),
  giant:{from:'S.phase==="ride"&&S.rideTime>1',every:14,n:30,q:'level=3&seed=4',p:`({x:0,y:S.phase==="ride"?S.airs?Math.sin(S.rideTime*2.2):S.rideTime<2.2?-1:1:S.phase==="air"&&S.pt>.2&&S.pt<.35?1:0,hold:${UP}})`},
  slide:{from:'S.phase==="ride"&&S.slide>.05',every:6,n:20,q:'level=2&seed=4',before:'if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=.9;S.s=.6;S.v=S.spec.peelSpeed*.62;S.th=.05;S.s=.8;}',p:`({x:0,y:S.phase==="ride"&&window.F?.36:0,hold:${UP}})`},
  air:{from:'S.phase==="ride"&&S.th>.7&&S.s>.6&&S.rideTime>2',every:4,n:30,q:'level=2&seed=4',before:'if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}',p:`({x:0,y:S.phase==="air"?(S.airU>.45?-1:1):S.phase==="ride"&&window.F&&!S.airs?1:0,hold:${UP}})`},

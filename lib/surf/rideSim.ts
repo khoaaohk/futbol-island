@@ -212,7 +212,7 @@ export function createRideSim(o:RideOptions={}){
   busyThumb+=((Math.abs(climb)>.3?1:0)-busyThumb)*(1-Math.exp(-dt*(Math.abs(climb)>.3?4:.7)));const playing=busyThumb>.25&&!hold&&gift<0&&S.tubeTime<=0;
   if(gift<0&&S.rideTime>G.gift+6*hard&&S.tubeTime<=0&&!gave&&(!busy||S.rideTime>G.gift+7)&&S.D<1.3)gift=0;
   if(gift>=0){gift+=dt;if(gift>G.giftFor){gift=-1;gave=true;}}
-  S.gift=gift>=0;const pocket=gift>=0&&assist>0?-2.1:S.rideTime>S.length?1.4:G.pocket+(playing?.45:.2)*(1+Math.sin(S.rideTime*.8-1.2))*.75+(playing?.25:0),back=Math.max(0,S.D-pocket),trim=S.stall>.5?1+clamp((Math.max(G.stallAt,.6-sp.tunnelLen)-Math.max(0,S.tubeTime-G.creepAfter*(1-.45*hard))*G.creep*(1+.8*hard)-S.D)*.36,-.44,.34):S.D>pocket?1-.34*clamp(back/2,0,1):1+(.42-.17*hard)*clamp((pocket-S.D)/(S.D>-.5&&gift<0?.9:1.6),0,1);
+  S.gift=gift>=0;const pocket=gift>=0&&assist>0?-2.1:S.rideTime>S.length?1.4:G.pocket+(playing?.45:.2)*(1+Math.sin(S.rideTime*.8-1.2))*.75+(playing?.25+(S.level?0:.35)/* a small wave: further out, or the lens has no room */:0),back=Math.max(0,S.D-pocket),trim=S.stall>.5?1+clamp((Math.max(G.stallAt,.6-sp.tunnelLen)-Math.max(0,S.tubeTime-G.creepAfter*(1-.45*hard))*G.creep*(1+.8*hard)-S.D)*.36,-.44,.34):S.D>pocket?1-.34*clamp(back/2,0,1):1+(.42-.17*hard)*clamp((pocket-S.D)/(S.D>-.5&&gift<0?.9:1.6),0,1);
   // Whoever plays with the wave is carried along: out on the open wall, back to the steep part, out again. Only the button (or the wave's gift) brings the tunnel.
   const drive=playing?11*clamp((pocket-S.D)/.9,0,1)*busyThumb:0;
   let a=drive-G.gravity*Math.sin(S.th)-G.trim*(S.v-Vp*trim*(1+(S.rush-1)*(1-hard)))-(cut?3.4:0);
