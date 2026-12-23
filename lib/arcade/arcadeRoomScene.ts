@@ -23,7 +23,7 @@ import {getQuizProgress} from '../town/quizProgress';
 import {arcadeHubCabinets,ARCADE_GAME_WORD,ARCADE_TABLE_ID,ARCADE_TABLE_HALF,arcadeStand,arcadeRowPitch,type ArcadeCabinetId} from './arcadeCatalog';
 import {ARCADE_GASHA_Z,GASHAPON_MACHINES} from '../gashapon/machines';
 import {installComicRoomLook,comicRoomTime,comicRoomCanvasAntialias,markRoomHostRenderer} from '../graphics/comicRoomLook';
-import {dressArcade,arcadePrintSpec} from './arcadeComicDress';
+import {dressArcadeSteps,arcadePrintSpec} from './arcadeComicDress';
 import {kitGeometry,printGeometry} from '../town/comicShopInterior';
 import {paintArcadePrint,ARCADE_PRINT_W,ARCADE_PRINT_H} from '../town/comicArcadeInterior';
 /** Nov 17 2026: the walks to the back row pass the centre gashapon pair this far either side of the centre line. */
@@ -68,7 +68,7 @@ function* arcadeSceneBody(canvas:HTMLCanvasElement,onNear:(id:ArcadeCabinetId|nu
  const cabinets=arcadeHubCabinets();
  // The comic room (lib/arcade/arcadeComicDress.ts): the whole static room as one lit mesh, one glow mesh, one pool mesh and one print,
  // in place of the shipped boxes, per-machine sign textures, pool quads and tube signs (box() / sign() below build nothing under the look).
- const comicDress=comic?dressArcade(cabinets,comicTime,GASHAPON_MACHINES.filter(m=>m.zone==='arcade')):null,CL=comicDress?.light,skipped=new T.Mesh();if(CL&&!hosted)renderer.toneMappingExposure=CL.exposure;
+ const comicDress=comic?yield* dressArcadeSteps(cabinets,comicTime,GASHAPON_MACHINES.filter(m=>m.zone==='arcade')):null,CL=comicDress?.light,skipped=new T.Mesh();if(CL&&!hosted)renderer.toneMappingExposure=CL.exposure;
  const sound=createArcadeRoomSound();const scene=new T.Scene();scene.background=new T.Color(CL?.sky??'#090916');const camera=new T.OrthographicCamera(-8,8,8,-8,.1,70);camera.position.set(0,16,19);camera.lookAt(0,0,0);
  scene.add(CL?new T.HemisphereLight(CL.upper,CL.lower,CL.hemi):new T.HemisphereLight('#aca0e5','#111021',.95));const sun=new T.DirectionalLight(CL?.sun??'#e4d9ff',CL?.direct??1.5);sun.position.set(-4,10,8);scene.add(sun);
  // Hosted (rooms R5, the Konbini's rule): the render state this page's own renderer has (no shadow map; exposure 1 / the comic light's;
