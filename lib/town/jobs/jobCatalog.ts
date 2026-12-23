@@ -207,7 +207,7 @@ JOBS.push((()=>{
  const TRAIL=SUMMIT_PATHS[0],SWITCH=SUMMIT_PATHS[1],land=SUMMIT_LANDMARKS.sandbarLanding,north=SUMMIT_LANDMARKS.northBeach;
  const targets=[at(TRAIL,2),at(TRAIL,5),at(TRAIL,9),at(SWITCH,6),at(SWITCH,14)].map(p=>({x:p.x,z:p.z}))
   .concat([{x:land.x-6,z:land.z-5},{x:land.x+2,z:land.z-9},{x:north.x-4,z:north.z-3}]);
- const board={x:TRAIL[0].x-4,z:TRAIL[0].z+3,yaw:0};
+ const board={x:TRAIL[0].x-9.5,z:TRAIL[0].z+3,yaw:0};// Dec 23 2026: was x-4, right on the trail map sign (comicParkDress tmap), which stuck out through the board
  const def:JobDef={id:'trail-cleanup',title:'Trail clean-up',role:'Park ranger',place:'Summit Isle trailhead',board,color:'#5f7a4a',kind:'collect',prop:'bottle',
   targets,deliver:{x:board.x+2,z:board.z,label:'litter bin'},radius:1.5,
   intro:'Hikers leave bottles and wrappers along the trail and the beach. Pick up every piece of litter, then toss the bag in the bin by my sign.',
