@@ -84,7 +84,7 @@ export function createCoinHunt(scene:T.Scene,onCollect:(coin:CoinSpot)=>void,onN
    if(spot.id==='roof'){mesh(box,2,parcel,0,.9,.12,1.5,1.1,.15);for(const x of [-.62,.62])mesh(box,0,parcel,x,.5,.12,.08,1,.1);for(const x of [-.4,0,.4])mesh(box,4,parcel,x,.9,.21,.04,.85,.02);}
    else{mesh(box,spot.id==='museum'?0:2,parcel,0,.35,.2,1.1,.65,.65);mesh(box,1,parcel,0,.69,.2,.12,.035,.68);}
   }else if(!spot.parachute&&!spot.ramp&&spot.truck===undefined&&!spot.manhole){
-   const height=spot.kind==='landing'?.55:.9;const down=spot.kind==='landing'?0:.4;/* its foot goes on into the ground: on a slope the low side hung in the air (Summit, Dec 23 2026) */mesh(box,0,parcel,0,(height-.12-down)/2,0,1.5,height-.12+down,1.2);mesh(box,spot.kind==='landing'?2:1,parcel,0,height-.06,0,1.6,.12,1.3);
+   const height=spot.kind==='landing'?.55:.9;const down=spot.kind==='landing'&&spot.y>2&&!spot.summit?0:.4;/* its foot goes on into the ground: on a slope the low side hung in the air (Summit, Dec 23 2026) */mesh(box,0,parcel,0,(height-.12-down)/2,0,1.5,height-.12+down,1.2);mesh(box,spot.kind==='landing'?2:1,parcel,0,height-.06,0,1.6,.12,1.3);
    for(const x of [-.58,.58])mesh(box,1,parcel,x,.42,.61,.04,.75,.015);
    for(const yaw of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const face=new T.Group();face.rotation.y=yaw;parcel.add(face);mesh(ring,1,face,0,.45,.77,.64,.64,.64);mesh(targetDisc,4,face,0,.45,.785);}
   }
