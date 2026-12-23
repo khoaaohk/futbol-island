@@ -54,7 +54,7 @@ ok('releaseCap: airborne under 1.5 x budget = 0; over 1.5 x = the normal rule bu
 });
 ok('wiring: frame() uses beatPlan only behind lagArea, else the rc-on line; planTick uses releaseCap; areaFrame tracks the island frame',()=>{
  const src=fs.readFileSync(path.join(base,'lib/town/areaResidency.ts'),'utf8');
- assert.ok(src.includes("if(lagArea()){const b=frameBudget(),plan=beatPlan(t-S.townAt,S.townGap,dt,S.skips,b);"));
+ assert.ok(src.includes("if(lagArea()){const b=frameBudget(),plan=beatPlan(t-S.townAt,S.townGap,dt,S.skips,b,S.holds.length?2:S.queue.some(j=>S.urgent.has(j.pack))?1:0);"/* Dec 22 2026: pieces needed now also load on slow frames (tests/area-net.cjs rows 6, 13) */));
  assert.ok(src.includes("else if(dt>LATE_FRAME_MS&&S.skips<MAX_SKIPS){S.skips++;}else{S.skips=0;const b=frameBudget();uploadSlice(b.bytes,b.ms);}"),'off = rc-on frame()');
  assert.ok(src.includes('const cap=releaseCap(S.churn,residentArr(),t-S.lastRel,lagArea(),airborne());'));
  assert.ok(src.includes('S.townAt=t;'));

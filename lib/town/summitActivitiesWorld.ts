@@ -26,7 +26,7 @@ export function buildSummitActivityProps(t:SummitActivityTools){
  // ---- Summit Kick start post: a timber post, a sunset-orange hoop on top and a sign facing the trail (south).
  const k=kickLayout().post,kg=summitGround(k.x,k.z);
  cylinder(.08,2.3,POST,k.x,kg+1.15,k.z);
- sign('SUMMIT KICK',1.7,.5,k.x,kg+1.72,k.z+.1,GREEN,'#ffd27a');
+ box(1.84,.64,.07,'#9d805b',k.x,kg+1.72,k.z+.055);sign('SUMMIT KICK',1.7,.5,k.x,kg+1.72,k.z+.1,GREEN,'#ffd27a');
  {const ring=put(new T.TorusGeometry(.32,.06,6,18),SUNSET,k.x,kg+2.62,k.z);ring.castShadow=false;}
  box(.5,.36,.4,'#b98f62',k.x+.55,kg+.18,k.z+.2);// the ball crate
  for(const [dx,dz] of [[.42,.12],[.66,.3]] as const){const b=put(new T.SphereGeometry(.17,10,8),'#fff3df',k.x+dx,kg+.53,k.z+dz);b.castShadow=false;}

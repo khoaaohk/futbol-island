@@ -62,7 +62,7 @@ export const LAUNCH_WALL_MARGIN = 1.5;
 export const LAUNCH_MIN_TIME = .35, LAUNCH_MAX_TIME = .8;
 /** Heading must point at least this much out of the roof (cosine to the edge normal) for a launch; grazing an edge falls. */
 export const LAUNCH_MIN_COS = .25;
-export type RoofJumpPlan = {kind?:'jump'|'launch';fromX:number;fromZ:number;toX:number;toZ:number;h0:number;h1:number;apex:number;duration:number;dirX:number;dirZ:number;speed:number;gap:number;drop:number;mode:'walk'|'scooter'|'bike'|'moped'};
+export type RoofJumpPlan = {/** hop: a soft step down from a slanted roof (roofPlanes.ts), no take-off sound */kind?:'jump'|'launch'|'hop';fromX:number;fromZ:number;toX:number;toZ:number;h0:number;h1:number;apex:number;duration:number;dirX:number;dirZ:number;speed:number;gap:number;drop:number;mode:'walk'|'scooter'|'bike'|'moped'};
 export type RoofJumpQuery = {
   x:number;z:number;vx:number;vz:number;height:number;mode:TravelMode;
   /** Roof the player is leaving. */
@@ -120,9 +120,13 @@ export function planRoofJump(q:RoofJumpQuery):RoofJumpPlan|null {
   const apexBase = (reduced ? REDUCED_APEX : limits.apex)+Math.max(0,drop)*(reduced ? .1 : .3);
   for (let depth = limits.landingDepth; depth >= .8; depth -= .4) {
     const path = entry+depth, toX = q.x+dirX*path, toZ = q.z+dirZ*path;
-    if (!q.canLand(toX,toZ) || Math.abs(q.surface(toX,toZ)-targetH) > .4) continue;
+    // The landing may lie higher or lower than the target's edge when the roof between is one slope (ROOF-2, Dec 22 2026: a hop onto a
+    // pitched roof was refused, the landing 1.4 m up the slope being 0.8 m over the eave); a step in it is another roof.
+    let h1 = targetH, even = true;
+    for (let s = entry+.2; s < path+.1 && even; s += .2) { const h = q.surface(q.x+dirX*Math.min(s,path),q.z+dirZ*Math.min(s,path)); even = Math.abs(h-h1) <= .3; h1 = h; }
+    if (!even || h1 > q.height+SAME_HEIGHT_TOLERANCE || !q.canLand(toX,toZ)) continue;
     const duration = Math.min(JUMP_MAX_TIME, Math.max(JUMP_MIN_TIME, path/Math.max(speed,4.5)))*(reduced ? REDUCED_TIME_SCALE : 1);
-    const plan:RoofJumpPlan = {kind:'jump',fromX:q.x,fromZ:q.z,toX,toZ,h0:q.height,h1:targetH,apex:apexBase,duration,dirX,dirZ,speed,gap,drop,mode};
+    const plan:RoofJumpPlan = {kind:'jump',fromX:q.x,fromZ:q.z,toX,toZ,h0:q.height,h1,apex:apexBase,duration,dirX,dirZ,speed,gap,drop,mode};
     // The arc must pass over anything standing on the target roof between its edge and the landing spot.
     let clear = true;
     for (let s = entry; s < path-.3 && clear; s += .3) clear = q.surface(q.x+dirX*s,q.z+dirZ*s) <= arcHeight(plan,s/path)-.15;
@@ -186,7 +190,7 @@ export type RoofJumpState = {
 
 export function createRoofJump(){
   const state:RoofJumpState = {active:false,t:0,landAge:-1,plan:null,started:false,landed:false,fall:false};
-  function start(plan:RoofJumpPlan){ Object.assign(state,{active:true,t:0,landAge:-1,plan,started:true,landed:false,fall:false}); }
+  function start(plan:RoofJumpPlan){ Object.assign(state,{active:true,t:0,landAge:-1,plan,started:plan.kind!=='hop',landed:false,fall:false}); }
   function reset(){ Object.assign(state,{active:false,t:0,landAge:-1,plan:null,started:false,landed:false,fall:false}); }
   /** Advances one tick. Returns the new height while this module owns the player, or null when normal movement runs. */
   function step(dt:number,p:{x:number;z:number},v:{x:number;z:number}):number|null {

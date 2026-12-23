@@ -324,7 +324,7 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
  mark('keep0');
  // Dugouts (two, against the west stand's front, behind the boards) and each team's painted technical area on the touchline side.
  for(const d of DUGOUTS){if(paceDue())yield;const y0=STADIUM_PITCH_Y;box(d.w,.45,d.d-.2,'#2c3a52',d.x+.15,y0+.22,d.z);box(.12,1.6,d.d,'#d9d6cc',d.x-d.w/2+.06,y0+.8,d.z);
-  box(d.w+.3,.08,d.d+.2,'#e8e2d2',d.x+.05,y0+2.1,d.z).rotation.z=-.12;for(const e of [-1,1])box(d.w,1.9,.08,'#d9d6cc',d.x,y0+.95,d.z+e*d.d/2);
+  box(d.w+.3,.08,d.d+.2,'#e8e2d2',d.x+.05,y0+2.1,d.z).rotation.z=-.12;for(const e of [-1,1]){const g=new T.BoxGeometry(d.w,2.06,.08),p=g.getAttribute('position');/* its top follows the sloping roof (looks audit, Dec 22 2026: a 5 to 25 cm wedge of light under it) */for(let i=0;i<p.count;i++)if(p.getY(i)>0)p.setY(i,1.05-.12*(p.getX(i)-.05));skip(put(g,'#d9d6cc',d.x,y0+1.03,d.z+e*d.d/2));}
   obstacles.push({x:d.x,z:d.z,w:d.w,d:d.d});}if(paceDue())yield;
  for(const a of TECH_AREAS){if(paceDue())yield;const y=STADIUM_PITCH_Y+.012,lw=.08,zc=(a.z0+a.z1)/2,len=Math.abs(a.z1-a.z0);
   box(lw,.012,len,'#f4f1e6',a.x1,y,zc);box(lw,.012,len,'#f4f1e6',a.x0,y,zc);for(const z of [a.z0,a.z1])box(a.x1-a.x0,.012,lw,'#f4f1e6',(a.x0+a.x1)/2,y,z);}if(paceDue())yield;

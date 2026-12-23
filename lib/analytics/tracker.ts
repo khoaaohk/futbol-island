@@ -114,6 +114,15 @@ export function islandFrame(x:number,z:number,mode:ActivityId,lookup:(x:number,z
  live.sample(x,z,lookup);
 }
 
+/** Dec 22 2026 (sandEvents.ts): one open surface gets the same ACTIVE foreground ms flush() books (hidden and idle time left out), on
+ *  top of the area / place / activity split, which is not changed: nothing is moved or counted twice there. No timer, no request. */
+let activeSink:((ms:number)=>void)|null=null;
+/** Start timing (the time before it is booked first). `settle()` books the time up to now; `stop()` settles and ends it. */
+export function timeActive(fn:(ms:number)=>void):{settle():void;stop():void}{
+ live?.flush();activeSink=fn;
+ return {settle(){if(activeSink===fn)live?.flush();},stop(){if(activeSink!==fn)return;live?.flush();activeSink=null;}};
+}
+
 /** Hooks run at the start of a real pagehide (the tab closing or navigating away), before its final beat, so a last count()
  *  still rides it (lib/analytics/partyEvents.ts: the host's party bands). Not run on a mere hide. Returns the cleanup. */
 const pageHideHooks=new Set<()=>void>();
@@ -248,7 +257,7 @@ export function startTracker(env:TrackerEnv){
   acc+=ms;const area=currentOverride??areaOf(path);areaAcc[area]=(areaAcc[area]||0)+ms;
   // Split the same span into active (→ activity, and place when in the world) and idle (no input/movement for a while).
   const act=activityNow(area),activeMs=Math.max(0,Math.min(end,Math.max(from,lastActive+idleCut(act)))-from);
-  if(activeMs>0){add(activityAcc,act,activeMs);if(place&&inWorld(area))add(placeAcc,place,activeMs);}
+  if(activeMs>0){add(activityAcc,act,activeMs);if(place&&inWorld(area))add(placeAcc,place,activeMs);activeSink?.(activeMs);}
   if(ms-activeMs>0)add(activityAcc,'idle',ms-activeMs);
  }
  /** Input or movement: book any idle stretch before it ends. */

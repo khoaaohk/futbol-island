@@ -3,11 +3,14 @@
 // 1 planResidency: an URGENT resident pack (the player needs it now) is never released: not past releaseR, not over the budget
 // 2 planResidency evict: a pack within fillR that does not fit the budget releases resident packs further away (beyond keepR, more than
 //   EVICT_MARGIN further, never young / urgent); nothing when evict is off (flying) or when only nearer packs could make room
-// 3 the phone planner (areaResidency.ts, low memory) on a fake clock (scripts/dev/area-refill-sim.cjs): 4 and 8 minute boost flights,
-//   landing in the Arcade street: 0 empty chunks in the keep ring / in view at landing, +2, +10, +60 s, and standing still no pack is
-//   released later than 20 s after the landing (default ON since Dec 4 2026; &lag_arearefill=0 = push 9 rules: the 20 s release / refill churn that emptied the 6
-//   chunks of pack s012c4703 171-194 m from the player, the phones' "6 of 414 emptied")
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),{execFileSync}=require('node:child_process');
+// 3 the phone planner (areaResidency.ts, a phone that frees memory) on a fake clock, on the LIVE world's bake with the stadium policy and a
+//   real camera (scripts/dev/area-sim.cjs): 4 and 8 minute boost flights, landing in the Arcade street: 0 empty chunks in the keep ring /
+//   in view at landing, +2, +10, +60 s, and from +35 s on (every pack is past its 20 s minimum stay) nothing is released or loaded
+// Dec 22 2026 (AREA-REFILL-DEC22.md): this test failed on main at its last row, "push 9 rules churn": it asserted that the OLD rules
+// (`&lag_arearefill=0`) release at least 3 packs of whatever bake is current. That is a property of the data (9 packs on the Dec 9 bake, 1 on
+// today's), not of the code: the row was wrong and is gone. It also flew over the OLD world's bake (current.json) without the stadium
+// policy, so it could not see the endless reloading the live world had: now it does (AREA_SIM_REV=a614fa8ca node tests/area-refill.cjs fails).
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json');
 function loadTs(file,map){const code=ts.transpileModule(fs.readFileSync(path.join(base,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const mod={exports:{}};new Function('exports','module','require',code)(mod.exports,mod,id=>map[id]??req(id));return mod.exports;}
@@ -34,12 +37,13 @@ const near=tile('near',-25,40),a=tile('a',160,30),b=tile('b',200,30),far=tile('f
  const a2=tile('a2',245,30);pl=A.planResidency({...base2,packs:[near,a2,b,far],resident:new Set(['near','b','far']),evict:true,fillR:250});
  assert.ok(!pl.fetch.includes('a2')&&!pl.release.length,'margin: far is only 15 m further than a2, b is nearer: nothing evicted');
  console.log('2 evict: a pack in fill range takes the budget from packs %d+ m further (never young / urgent / nearer): ok',A.EVICT_MARGIN);}
-{// 3 the phone planner after a flight
- const sim=path.join(base,'scripts/dev/area-refill-sim.cjs'),run=(args)=>JSON.parse(execFileSync(process.execPath,[sim,'--json',...args],{encoding:'utf8',maxBuffer:1<<26}));
- for(const m of [4,8]){const r=run(['--minutes='+m]);/* ON by default since Dec 4 2026 */
-  for(const k of ['landed','+2','+10','+60'])assert.equal(r[k].ring+r[k].view,0,`${m} min: empty near chunks at ${k}: ${JSON.stringify(r[k].packs)}`);
-  assert.deepEqual(r.churn,[],`${m} min: standing, packs released after +20 s: ${r.churn}`);assert.ok(r['+60'].residentMB<=100.5,'the budget holds');
-  console.log('3 %d min flight (%d m): landed / +2 / +10 / +60 s 0 empty in the keep ring / view; standing: no release after +20 s; %s MB resident: ok',m,r.metres,r['+60'].residentMB);}
- const old=run(['--minutes=4','--query=lag_arearefill=0']);/* =0 = push 9 rules */assert.ok(old.churn.length>=3,'push 9 rules churn (=0 reproduces it): '+old.churn);// TESTS-TRIAGE Dec 9 2026: pack ids are content hashes of the bake (s012c4703 was the Dec 4 bake's); today's bake comic-50ff7de7b3 churns 9 other packs under the old rules: the reproduction holds, the id pin was stale
+(async()=>{// 3 the phone planner after a flight
+ const S=require('../scripts/dev/area-sim.cjs'),B=S.bake('s2')??S.bake('comic');if(!B){console.log('3 SKIPPED (no bake: npm run prebuild)');return;}
+ for(const m of [4,8]){const s=S.createSim({bake:B,whole:false,cacheMs:25,decodeMs:60});s.P.cam=S.behindCam(103,-20,0);s.start();await s.step(30000);await S.flight(s,m,[100,-52.8]);
+  for(const [k,ms] of [['landed',0],['+2',2000],['+10',8000],['+35',25000]]){await s.step(ms);const e=s.empty();assert.equal(e.ring+e.view,0,`${m} min: empty near chunks at ${k}: ${JSON.stringify(e.packs)}`);}
+  const a=s.stats();await s.step(60000);const b=s.stats(),e=s.empty();assert.equal(e.ring+e.view,0,`${m} min: empty near chunks at +95`);
+  assert.deepEqual([b.releases-a.releases,b.fills-a.fills],[0,0],`${m} min: standing, packs released / loaded between +35 and +95 s`);assert.ok(b.residentMB<=100.5,'the budget holds: '+b.residentMB);
+  console.log('3 %d min flight: landed / +2 / +10 / +35 / +95 s 0 empty in the keep ring / view; standing: nothing released or loaded; %s MB resident: ok',m,b.residentMB.toFixed(1));}
  const src=fs.readFileSync(path.join(base,'lib/town/areaResidency.ts'),'utf8');assert.ok(/areaRefill=\(\)=>q\('lag'\)!=='0'&&q\('lag_arearefill'\)!=='0'/.test(src),'pin: default ON, =0 / lag=0 off');assert.ok(!/arearefill-dark-B'/.test(fs.readFileSync(path.join(base,'scripts/dev/release/gate.cjs'),'utf8')),'the gate waiver is gone');
- console.log('3 lag_arearefill=0 / lag=0 (push 9 rules): %d packs released and refilled while standing (Dec 4 bake: s012c4703 = the phones\' 6 emptied): reproduced',old.churn.length);}
+ console.log('area-refill: ok');
+})().catch(e=>{console.error(e);process.exit(1);});

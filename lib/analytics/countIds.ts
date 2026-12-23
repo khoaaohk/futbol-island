@@ -61,6 +61,9 @@
  *                                  Never a URL or anything about the visitor.
  *   fs:<row>:<metric>              the lag field (lib/perf/frameStatIds.ts; Dec 2 2026): frame-time totals per coarse device / screen /
  *                                  place / state / graphics / build / browser row. Never an id, a user agent or an exact size.
+ *   sc:open  sc:<place>_<event>     the sand castle game (SAND_COUNT_IDS, lib/analytics/sandEvents.ts; Dec 22 2026): per beach (one of
+ *                                  eight) times opened, foreground time building, a length band, waves sent, things built.
+ *                                  Totals only, never what was built
  *   mm:<event>                     the investor page /marketing (MARKETING_VISIT_COUNT_IDS, lib/analytics/marketingVisit.ts;
  *                                  Nov 5 2026): views, stay seconds and stay band from the browser; where (mm:g_<geo>) and
  *                                  when (mm:h_<weekday>_<hour>) are added by the ingest only (marketingVisitGeo.ts)
@@ -428,6 +431,18 @@ export const SCAN_COUNT_EVENTS=[['start','Scan Trainer sessions started'],['fini
 export const STAMP_COUNT_EVENTS=[['open','Island stamp book opened'],['stamp','Island stamps collected (any, first time)'],['complete','Island stamp book completed (all 8)'],
  ['stamp_north','Stamp: North station'],['stamp_west','Stamp: West Beach station'],['stamp_south','Stamp: South station'],['stamp_summit','Stamp: Summit Isle station'],['stamp_cay','Stamp: Coral Cay station'],
  ['stamp_konbini','Stamp: Konbini cashier'],['stamp_museum','Stamp: History Museum front desk'],['stamp_shop','Stamp: Kit Shop till']] as const;
+/**
+ * The sand castle game (Dec 22 2026, lib/analytics/sandEvents.ts). Per place (lib/sand/sandSpots.ts SAND_SPOTS ids, '-' → '_'; the
+ * test keeps the two lists equal): `open` (the building view opened), `min` + `sec10` + `sec1` (active foreground time in it: 60, 10
+ * and 1 s each, so none reaches the per-beat cap), a length band at the end, `wave` (Wave button let go), `build` (a wall, tower or
+ * other piece finished). `sc:open` = opened anywhere, so sessions that built at two beaches count once. Totals only.
+ */
+export const SAND_PLACES=['north_west','north_east','palm_coast','south_east','coral_cay','summit','pond_beach','sandbar'] as const;
+export type SandPlace=typeof SAND_PLACES[number];
+export const SAND_LEN_BANDS=[['len_1m','Under 1 min',60],['len_3m','1–3 min',180],['len_5m','3–5 min',300],['len_10m','5–10 min',600],['len_20m','10–20 min',1200],['len_60m','20 min or more',3600]] as const;
+export const SAND_EVENTS:readonly string[]=['open','min','sec10','sec1','wave','build',...SAND_LEN_BANDS.map(b=>b[0])];
+export const sandId=(p:SandPlace,event:string)=>`sc:${p}_${event}`;
+export const SAND_COUNT_IDS:readonly string[]=['sc:open',...SAND_PLACES.flatMap(p=>SAND_EVENTS.map(e=>sandId(p,e)))];
 export const FIXED_COUNT_IDS:readonly string[]=[
  ...ONBOARDING_STEPS.map(([s])=>'ob:seen:'+s),...ONBOARDING_STEPS.map(([s])=>'ob:skip:'+s),'ob:explore','ob:lesson',
  ...LEARN_FORMATS.map(f=>'pf:'+f),...LEARN_FORMATS.map(f=>'gr:'+f),'gr:finale','rv:q','rv:ok','rv:done',
@@ -451,6 +466,7 @@ export const FIXED_COUNT_IDS:readonly string[]=[
  ...SCAN_COUNT_EVENTS.map(([e])=>'sn:'+e),// sn: Scan Trainer (components/scan/ScanApp.tsx, Nov 16 2026)
  ...SITE_FUNNEL_COUNT_IDS,// sf: site pages to Play, per section (siteFunnelIds.ts, Nov 20 2026)
  ...GAME_PLAY_COUNT_IDS,// gp: game pages to Play, per game (gamePlayIds.ts, Nov 22 2026)
+ ...SAND_COUNT_IDS,// sc: the sand castle game (sandEvents.ts, Dec 22 2026)
  ...STAMP_COUNT_EVENTS.map(([e])=>'is:'+e),// is: the Island stamp book (stampEvents.ts, Nov 23 2026)
 ];
 const FIXED=new Set(FIXED_COUNT_IDS);

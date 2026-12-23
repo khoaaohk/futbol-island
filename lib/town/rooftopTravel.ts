@@ -6,7 +6,7 @@ import {distanceToLand} from './landmass';
 import {landableDeckHeight} from './landableDecks';
 import {insideObstacle,blocked,stepPlayer,pushOutOf,landingSpot,FLIGHT_WATER_MARGIN,type Obstacle} from './simulation';
 import {TRAVEL_MODES,type TravelMode} from './travelModes';
-import {createRoofJump,planRoofJump,planRoofLaunch} from './rooftopJump';
+import {createRoofJump,planRoofJump,planRoofLaunch,type RoofJumpPlan} from './rooftopJump';
 import {nearSummit,createHillAssist,climbCoast} from './rideSlope';
 import {LIGHTHOUSE,lighthouseFloor,lighthouseLanding,lighthouseConstrain,nearLighthouse} from './lighthouseGallery';
 import {createLadder} from './lighthouseLadder';
@@ -32,7 +32,7 @@ export const RIDE_RADIUS=.4,RIDE_NOSE:Record<TravelMode,number>={walk:0,scooter:
 export const NARROW_STAIR=2.4;
 /** overhead: a canopy over open ground (canopySurfaces.ts): a floor only from above (CANOPY_STEP), never a wall; steep: a pitched
  *  roof over open ground, never a floor: a landing from above is refused there (moved beside it), walking under is untouched. */
-export type Roof=Obstacle&{height:number;/** a prop's underside: no floor for a rider who stands more than CANOPY_STEP below it (the stadium's screen, a parasol) */under?:number;overhead?:boolean;steep?:boolean;/** ROOF-1 (lazy roofSlope.ts): the roof's height at x, z (a pitched roof's plane) */s?:(x:number,z:number)=>number;/** a Summit Isle hut's roof step: the hut's centre */hut?:{x:number;z:number}};
+export type Roof=Obstacle&{height:number;/** a prop's underside: no floor for a rider who stands more than CANOPY_STEP below it (the stadium's screen, a parasol) */under?:number;overhead?:boolean;steep?:boolean;/** ROOF-1 (lazy roofSlope.ts, roofPlanes.ts): the roof's height at x, z (a slanted roof's plane); `from` as in surface() */s?:(x:number,z:number,from?:number)=>number;/** ROOF-2: its own landing rule (undefined: the rules below) */l?:(x:number,z:number,from:number)=>boolean|undefined;/** a Summit Isle hut's roof step: the hut's centre */hut?:{x:number;z:number}};
 /** Summit Isle's hut roofs (summitBalls.ts hutRoofSteps, Oct 15 2026): stepped discs down each straw cone, built once. The outer
  *  step shares the drum collider's footprint, so the drum is that roof's building. */
 const summitHutRoofs=():Roof[]=>SUMMIT_HUTS.flatMap(h=>hutRoofSteps(h).map(s=>({...s,hut:{x:h.x,z:h.z}})));
@@ -41,12 +41,22 @@ export const CANOPY_STEP=.4;
 /** stadium-stands (lag_stadium2): the new bowl's walkable stands, handed over by its lazy chunk (stadium2Land.ts S2RT.walk). */
 const s2w=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}}).__fiStadium2Land?.S2RT.walk;
 const s2f=()=>(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime}}).__fiStadium2Land?.S2RT.flight;
+/** ROOF-2 (Dec 22 2026): what the lazy roofPlanes.ts adds to a walk on slanted roofs. tick: before a step (true: it moved the rider, down a
+ *  face too steep to stand on; a plan: hop). edge: a step off something more than 0.35 m high (a plan: a soft hop down instead of the fall).
+ *  `at`: is a rider of radius r blocked at x, z with the feet at height h. Until the camera views' chunk is in, tick and edge are unset. */
+type RoofHooks={tick?:(dt:number,p:{x:number;z:number},v:{x:number;z:number},mode:TravelMode)=>RoofJumpPlan|true|null;edge?:(p:{x:number;z:number},v:{x:number;z:number},mode:TravelMode,floor:number)=>RoofJumpPlan|null;feet?:import('./footSlope').Feet;at:(x:number,z:number,h:number,r:number)=>boolean};
 export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:number;z:number},roofProps:(Obstacle&{floor:number;top:number;noLanding?:boolean})[]=[],extraSurface:(x:number,z:number,from?:number)=>number=()=>0,landingExclusions:Obstacle[]=[],canopies:Roof[]=[]){
  roofs=[...roofs,...summitHutRoofs()];
  // air / landImpact: a hop off one of Summit Isle's crests (slopeHop.ts): airborne now; the touchdown's closing speed (m/s, on that
  // tick only); lastAir: how long the last hop lasted (s).
- const state={height:fieldSurfaceHeight(start.x,start.z),verticalSpeed:0,falling:false,hangTime:0,dropStart:0,recovery:0,impact:false,air:false,landImpact:0,lastAir:0};
+ const state={height:fieldSurfaceHeight(start.x,start.z),verticalSpeed:0,falling:false,hangTime:0,dropStart:0,recovery:0,impact:false,air:false,landImpact:0,lastAir:0,
+  // ROOF-2, set only while the rider stands on a slanted roof: the floor under a point near the rider (the drawn body, the foot ring), the
+  // ball's floor, and the slide down a steep face (its age and the roof's rise per metre toward +x and +z).
+  sf:undefined as ((x:number,z:number)=>number)|undefined,bf:undefined as ((x:number,z:number,y?:number)=>number)|undefined,slide:undefined as {age:number;gx:number;gz:number}|undefined,
+  // FEET-1: the slope the walker stands on, its rise per metre toward +x and +z (footSlope.ts sets the feet on it)
+  tilt:undefined as {x:number;z:number}|undefined};
  let driftX=0,driftZ=0,collisionRadius=.32;
+ const hooks:RoofHooks={at:(x,z,h,r)=>blocked(x,z,solidAt(x,z,h,r),r)};
  // Water (Oct 15 2026, lib/town/water): `canSplash` lets a ride launch end over water that is deep enough to splash into
  // (rooftopJump.ts planRoofLaunch); Town installs it with setSplashTest. Walking into the shallows is the `water` argument of update().
  let canSplash:((x:number,z:number)=>boolean)|null=null;
@@ -70,8 +80,8 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
  const onTread=(x:number,z:number)=>{const r=roofAt(x,z,state.height);return !!r?.stepAccess&&Math.min(r.w,r.d)<=TREAD;};
  // Registered floating decks (landableDecks.ts, e.g. a moored boat) are floors too; 0 when none are registered.
  // The East Jetty lighthouse's gallery (lighthouseGallery.ts): a floor only from its own height or the sky (-Infinity elsewhere).
- const surface=(x:number,z:number,from=-Infinity,deckFrom=from,r=roofAt(x,z,from))=>{const ground=fieldSurfaceHeight(x,z),built=Math.max(r?.s?r.s(x,z):r?.height??0/* ROOF-1: a pitched roof's plane (lib/town/roofSlope.ts, lag_camviews) */,extraSurface(x,z,deckFrom)/* deckFrom: the Island Line's hump is overhead from below (trainLayout trainWalkHeight) */,landableDeckHeight(x,z),lighthouseFloor(x,z,from),s2w()?.f(x,z,from)??0);return built>0?Math.max(ground,built):ground;/* the ground may be BELOW the datum (townDepth.ts: the sunk carriageway); 0 = nothing built here */};
- function reset(x:number,z:number,height=surface(x,z)){collisionRadius=.32;jump.reset();hop.reset();ladder.cancel();Object.assign(state,{height,verticalSpeed:0,falling:false,hangTime:0,dropStart:height,recovery:0,impact:false,air:false,landImpact:0});}
+ const surface=(x:number,z:number,from=-Infinity,deckFrom=from,r=roofAt(x,z,from))=>{const ground=fieldSurfaceHeight(x,z),built=Math.max(r?.s?r.s(x,z,from):r?.height??0/* ROOF-1: a pitched roof's plane (lib/town/roofSlope.ts, lag_camviews) */,extraSurface(x,z,deckFrom)/* deckFrom: the Island Line's hump is overhead from below (trainLayout trainWalkHeight) */,landableDeckHeight(x,z),lighthouseFloor(x,z,from),s2w()?.f(x,z,from)??0);return built>0?Math.max(ground,built):ground;/* the ground may be BELOW the datum (townDepth.ts: the sunk carriageway); 0 = nothing built here */};
+ function reset(x:number,z:number,height=surface(x,z)){collisionRadius=.32;jump.reset();hop.reset();ladder.cancel();Object.assign(state,{height,verticalSpeed:0,falling:false,hangTime:0,dropStart:height,recovery:0,impact:false,air:false,landImpact:0,sf:undefined,bf:undefined,slide:undefined,tilt:undefined});}
  function canLand(x:number,z:number,from=-Infinity){
   // Glazed interiors remain walkable through doors, but are never aerial destinations.
   if(landingExclusions.some(area=>insideObstacle(x,z,area,.8)))return false;
@@ -81,7 +91,7 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   const stands=s2w()?.land(x,z,from);if(stands!=null)return stands;
   // A pitched roof over open ground at or below `from` (from the sky: any): the rider would slide off, so not here.
   if(from>-Infinity)for(const r of steepGrid.query(x,z,0))if(r.height<=from+CANOPY_STEP&&insideObstacle(x,z,r,.3))return false;
-  const roof=roofAt(x,z,from);
+  const roof=roofAt(x,z,from),own=roof?.l?.(x,z,from);if(own!==undefined)return own;
   // A hut's straw cone: the apex disc (where its roof ball sits) is the landing; the steps lower down are walked, not landed on.
   if(roof?.hut)return Math.hypot(x-roof.hut.x,z-roof.hut.z)<=HUT_LAND_RADIUS;
   if(blocked(x,z,propGrid.query(x,z,1).filter(p=>p.noLanding&&p.w>0&&p.d>0),1))return false;
@@ -116,6 +126,7 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   // The lighthouse ladder (lighthouseLadder.ts): getting on at its foot or the gallery's gate, climbing, sliding, stepping off.
   // While it owns the player the walk below is skipped (a few comparisons anywhere else).
   if(ladder.step(dt,p,v,input.x,input.z,mode,state.height,state.falling)){state.height=ladder.state.y;state.air=false;return;}
+  const own=hooks.tick?.(dt,p,v,mode);if(own){if(own!==true)jump.start(own);return;}
   // A hop's rider is not up on a roof: the trees and props it flies at still stop it.
   const elevated=!state.air&&state.height>fieldSurfaceHeight(p.x,p.z)+1;
   const radius=Math.max(8,Math.max(Math.hypot(v.x,v.z),TRAVEL_MODES[mode].maxSpeed)*dt+2);
@@ -173,14 +184,15 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   if(mode!=='jetpack'&&(state.air||nearSummit(p.x,p.z))){const h=hop.step(dt,mode,p.x,p.z,v.x,v.z,state.height,floor);state.air=hop.state.air;
    if(state.air){state.height=Math.max(floor,h);return;}
    if(hop.state.landImpact>0){state.landImpact=hop.state.landImpact;state.lastAir=hop.state.lastAir;state.height=floor;return;}}
-  if(state.height-floor>1){
+  const drop=state.height-floor;
+  if(drop>1||drop>.35&&hooks.edge){
    const from=state.height;
    const query={x:p.x,z:p.z,vx:v.x,vz:v.z,height:state.height,mode,source:roofAt(fromX,fromZ,state.height),surface:(x:number,z:number)=>surface(x,z,from),ground:fieldSurfaceHeight,canLand:(x:number,z:number)=>canLand(x,z,from),blockedAt:(x:number,z:number)=>blocked(x,z,groundGrid.query(x,z,1).filter(o=>!buildingFor(o)),.8),canSplash:canSplash??undefined};
-   const plan=planRoofJump(query)??planRoofLaunch(query,TRAVEL_MODES[mode].maxSpeed);
+   const plan=(drop>1?planRoofJump(query):null)??hooks.edge?.(p,v,mode,floor)??(drop>1?planRoofLaunch(query,TRAVEL_MODES[mode].maxSpeed):null);
    if(plan){jump.start(plan);return;}
-   startFall(p,v);
+   if(drop>1){startFall(p,v);return;}
   }
-  else{
+  {
    // A step of more than STEP_EASE is a short climb or hop down (at least 4.5 m/s up, 6 m/s down, more with speed and with what is left).
    // A slope is no step, however steep: its rise is spread over the way, a step's is in one quarter of it. Over a slope the ride follows the
    // ground exactly and only what was left of an earlier step is still eased. Four floor queries, only on such a tick.
@@ -193,14 +205,15 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
    state.height=b>.02?base+Math.sign(left)*Math.min(b,Math.max((left>0?4.5:6)*dt,Math.hypot(v.x,v.z)*dt*.6,b*.25)):floor;
   }
  }
+ /** What is solid within `reach` of x, z for a rider whose feet are at height h (as in update()). */
+ function solidAt(x:number,z:number,h:number,reach:number){const up=h>fieldSurfaceHeight(x,z)+1;return [...groundGrid.query(x,z,reach).filter(o=>{const b=buildingFor(o);return b?b.height>h+.35:!up;}),...propGrid.query(x,z,reach).filter(q=>h>=q.floor-.2&&h<q.top)];}
  /** Any landing (Town.tsx landCheck): a rider who came down inside something solid (a station sign, owner 164) is moved to the nearest clear
   *  spot, at most 3 m away. Solid is what stops a walker at the rider's own height (as in update()): on a roof the building underneath is
   *  not. It used to be, so 46 % of the allowed spots on the island's roofs, everything within about 2.7 m of a wall, threw the player off
   *  the building and into the street (owner, Dec 22 2026: "fix the issue with landing ... on slanted roofs"). And the new spot is on the
   *  same floor. True when moved. */
  function settle(p:{x:number;z:number},radius:number){
-  const h=state.height,up=h>fieldSurfaceHeight(p.x,p.z)+1;
-  return landingSpot(p,[...groundGrid.query(p.x,p.z,3.5).filter(o=>{const b=buildingFor(o);return b?b.height>h+.35:!up;}),...propGrid.query(p.x,p.z,3.5).filter(q=>h>=q.floor-.2&&h<q.top)],radius,3,(x,z)=>Math.abs(surface(x,z,h)-h)<STEP_UP);
+  const h=state.height;return landingSpot(p,solidAt(p.x,p.z,h,3.5),radius,3,(x,z)=>Math.abs(surface(x,z,h)-h)<STEP_UP);
  }
  function startFall(p:{x:number;z:number},v:{x:number;z:number}){
   fallIgnore=new Set(groundGrid.query(p.x,p.z,1.2).filter(o=>buildingFor(o)&&insideObstacle(p.x,p.z,o,1.2)));
@@ -233,5 +246,5 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   for(let r=startRadius;r<=maxRadius;r++){const n=r?Math.min(LANDING_RING_CAP,Math.max(32,Math.ceil(r*2*Math.PI/3))):1;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,nx=x+Math.cos(a)*r,nz=z+Math.sin(a)*r;if(canLand(nx,nz,from))return {x:nx,z:nz};}}
   return null;
  }
- return {state,ladder,jump:jump.state,hop:hop.state,spatialStats:groundGrid.stats,L:landingSurfaces/* ROOF-1: the landing surfaces (lib/town/roofSlope.ts) */,surface,canLand,findLanding,settle,reset,update,setSplashTest(test:((x:number,z:number)=>boolean)|null){canSplash=test;}};
+ return {hooks,state,ladder,jump:jump.state,hop:hop.state,spatialStats:groundGrid.stats,L:landingSurfaces/* ROOF-1: the landing surfaces (lib/town/roofSlope.ts) */,surface,canLand,findLanding,settle,reset,update,setSplashTest(test:((x:number,z:number)=>boolean)|null){canSplash=test;}};
 }

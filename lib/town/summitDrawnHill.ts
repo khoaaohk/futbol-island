@@ -38,3 +38,28 @@ export function summitDrawnHeight(x:number,z:number){let a=Math.atan2(z-PK.z,x-P
    const l1=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/d,l2=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/d,l3=1-l1-l2;
    if(l1>=-1e-6&&l2>=-1e-6&&l3>=-1e-6)return isFine(i0,k)?summitGround(x,z)-DROP:l1*ay+l2*by+l3*cy;}}
  return -Infinity;}
+
+// CONTACT-1 (Dec 22 2026): the same hill with its refined quads as they are really drawn. summitDrawnHeight gives a fine quad the smooth walked
+// height (the walk height keeps that); its mesh is FINE_U x FINE_V[ring] flat cells between points of the smooth ground, up to 20 cm off it
+// beside the trails. Only for what is DRAWN on the hill (groundDrop.ts). tests/ground-contact.cjs checks it against the built meshes.
+const FINE=2.5;
+/** The refined quads' subdivisions, as summitIsleWorld.ts counts them (all 192 x 26 quads: a test's job; the game uses SUMMIT_FINE). */
+export function countSummitFine(){let u=1;const v:number[]=[];for(let k=0;k<R-1;k++){let gap=0;for(let i=0;i<BEARINGS;i++){if(!isFine(i,k))continue;const A=col(i),B=col(i+1),o=k*3,p=o+3;u=Math.max(u,Math.ceil(Math.hypot(B[o]-A[o],B[o+2]-A[o+2])/FINE));gap=Math.max(gap,Math.hypot(A[p]-A[o],A[p+2]-A[o+2]));}v.push(Math.max(1,Math.ceil(gap/FINE)));}return {u,v};}
+export const SUMMIT_FINE={u:3,v:[1,3,3,1,1,8,4,4,4,4,4,4,4,3,4,4,4,4,3,3,3,1,1,1,1,1]};
+const fineY=(i:number,k:number,u:number,v:number,mu:number,mv:number)=>{const A=col(i),B=col(i+1),o=k*3,p=o+3,fu=u/mu,fv=v/mv,a=(1-fu)*(1-fv),b=fu*(1-fv),c=(1-fu)*fv,d=fu*fv;
+ // on an edge shared with an unsplit quad the points lie on that quad's straight edge
+ if((u===0||u===mu)&&(v===0||v===mv)||u===0&&!isFine((i+BEARINGS-1)%BEARINGS,k)||u===mu&&!isFine((i+1)%BEARINGS,k)||v===0&&!(k>0&&isFine(i,k-1))||v===mv&&!(k<R-2&&isFine(i,k+1)))return A[o+1]*a+B[o+1]*b+A[p+1]*c+B[p+1]*d;
+ return summitDrawnGround(A[o]*a+B[o]*b+A[p]*c+B[p]*d,A[o+2]*a+B[o+2]*b+A[p+2]*c+B[p+2]*d)-DROP;};
+/** The drawn hill's height at (x, z), its refined quads cell by cell; -Infinity off the grid. */
+export function summitMeshHeight(x:number,z:number){let a=Math.atan2(z-PK.z,x-PK.x);if(a<0)a+=TAU;const f=a/TAU*BEARINGS,i=Math.floor(f)%BEARINGS,A=col(i),B=col(i+1);
+ const a0=i/BEARINGS*TAU,a1=(i+1)/BEARINGS*TAU,c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1),det=c0*s1-c1*s0,dx=x-PK.x,dz=z-PK.z,p0=(dx*s1-dz*c1)/det,p1=(dz*c0-dx*s0)/det;/* the point as p0 along this bearing + p1 along the next one */
+ const rad=(C:Float64Array,k:number)=>Math.hypot(C[k*3]-PK.x,C[k*3+2]-PK.z);
+ for(let k=0;k<R-1;k++){const ra=rad(A,k),rb=rad(B,k),rc=rad(A,k+1),rd=rad(B,k+1);
+  if(p0/(rc||1e-9)+p1/(rd||1e-9)<1-1e-9&&k<R-2)continue;/* further in than this band's inner ring */if(p0/ra+p1/rb>1+1e-6)return -Infinity;
+  if(!isFine(i,k))return summitDrawnHeight(x,z);
+  let fv=.5;for(let n=0;n<5;n++){const P=ra+(rc-ra)*fv,Q=rb+(rd-rb)*fv,g=p0*Q+p1*P-P*Q,dg=p0*(rd-rb)+p1*(rc-ra)-(rc-ra)*Q-P*(rd-rb);fv-=g/dg;}
+  fv=Math.max(0,Math.min(1,fv));const fu=Math.max(0,Math.min(1,p1/(rb+(rd-rb)*fv))),mu=SUMMIT_FINE.u||1,mv=SUMMIT_FINE.v[k]||1,u=Math.min(mu-1,Math.floor(fu*mu)),v=Math.min(mv-1,Math.floor(fv*mv)),du=fu*mu-u,dv=fv*mv-v;
+  const y0=fineY(i,k,u,v,mu,mv),y1=fineY(i,k,u+1,v,mu,mv),y2=fineY(i,k,u,v+1,mu,mv),y3=fineY(i,k,u+1,v+1,mu,mv);
+  if(Math.abs(y0-y3)+.05<Math.abs(y1-y2))return du<=dv?y0+(y2-y0)*dv+(y3-y2)*du:y0+(y1-y0)*du+(y3-y1)*dv;
+  return du+dv<=1?y0+(y1-y0)*du+(y2-y0)*dv:y3+(y2-y3)*(1-du)+(y1-y3)*(1-dv);}
+ return -Infinity;}

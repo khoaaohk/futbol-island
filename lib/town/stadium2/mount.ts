@@ -9,7 +9,7 @@
 //  - the labels (gate names, MAIN ENTRANCE, STORE 1 / 2, "Store partner"): ONE canvas atlas (512 x 512) on a material built exactly like
 //    world.ts `sign()` (map + emissiveMap, roughness .9): the program the island's signs already use; 1 draw.
 // Region hiding: mount() returns the meshes; world.ts puts them in the list its west-region pass shows / hides (like today's roofs).
-import * as T from 'three';
+import * as T from 'three';import {addShadowOnly} from '../../graphics/shadowOnly';import {s2CastShade} from './castShade';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {releaseAfterUpload} from '../../graphics/releaseAfterUpload';
 import {s2Params,s2Facade,sideTallBox,sideById,s2Gates,s2Decks,inS2Bowl,s2World as s2At,outYaw,sideDepths,deckFrame,type SideId} from './layout';
@@ -685,7 +685,8 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
  /* the meshes: the old s2World's body, in order, with yields between the pieces */
  const heavy=function*():Generator<void,void,unknown>{
   const m=yield* mountStadium2__steps({paintMaterial:paint,platform:false/* stadium-join: the real terrace carries the bowl (&s1_platform removed) */,textures,materials,gateSign:sign});
-  const all=[...m.meshes,...(m.labels?[m.labels]:[]),...(m.fascia?[m.fascia]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);yield;
+  const all=[...m.meshes,...(m.labels?[m.labels]:[]),...(m.fascia?[m.fascia]:[])];for(const x of all)town.add(x);(roofs.roofs as T.Object3D[]).push(...all);
+  {const shade=s2CastShade(paint);town.add(shade);addShadowOnly(shade);}/* the bowl's shadow outside (castShade.ts): the meshes above cast none */yield;
   cc=yield* mountConcourse__steps({town,paint,labels:m.labels,withBand});yield;/* w2b: sliced (concourse.ts) */
  /* round3-merge (a, R2): the centre logo's picture on the pre-built path + both screen backs' MLS GO art (pitchLogo.ts: one mesh, +0 draws).
     Its program (Lambert + map + emissive map, blended) is the image path's own; the pre-built path had none: compiled here in the paced

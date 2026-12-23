@@ -32,6 +32,7 @@ import {applyHighFive} from './highFivePose';import {actorMotion,clearBallMotion
 import {HIGH_FIVES,createHighFiveBag,highFivePlan,highFiveSkill} from '../town/highFive';
 import type {SkillMotion} from './skillMoves';
 import {beanLookFor,playerOutfit} from '../town/customization';
+import {dropOn,drawnFloor,drawnY} from '../town/drawnFloor';import {rideClearance,rideSlopePose} from '../town/rideSurfacePose';
 import {CLASSIC_BALL,createClassicBallGeometry,createClassicBallMaterial} from './ballAppearance';
 import {kitBall,kitBallKey,kitKey,kitOutfit} from '../multiplayer/kit';
 import {wireToLook} from '../multiplayer/look';
@@ -340,13 +341,15 @@ const SEAT_POSE=npcSeatPose('bench');SEAT_POSE.w=1;
 const TRAIN_POSES=[trainRiderPose(-1),trainRiderPose(1)],SURF_POSE=trainSurfPose();
 export const SEATED_LABEL_DROP=.42;
 export const drawnSeated=(pose:{seated?:boolean},shield:boolean)=>!!pose.seated&&!shield;
+/** CONTACT-1 (Dec 22 2026; lib/town/drawnFloor.ts): friends send the walk height; each player draws them, their ride, ring and ball on their own drawn ground (rooms have no `groundAt`: nothing changes there). */
+const SLOPE={height:0,pitch:0,roll:0};
 /** Where a friend's ball is drawn (writes out.x/y/z; false = not drawn): Free at its own spot, Feet in front of their feet, Juggle bobbing over them. Exported for tests. */
 export function friendBallSpot(state:number,b:{x:number;y:number;z:number},pose:{x:number;y:number;z:number;yaw:number;mode:number},clock:number,phase:number,out:{x:number;y:number;z:number}):boolean{
- if(state===BallState.Free){out.x=b.x;out.y=b.y;out.z=b.z;return true;}
+ if(state===BallState.Free){out.x=b.x;out.y=drawnY(b.x,b.z,b.y-BALL_RADIUS)+BALL_RADIUS;out.z=b.z;return true;}
  if(state!==BallState.Feet&&state!==BallState.Juggle||!onFoot(pose.mode))return false;
  const fwd=state===BallState.Feet?.55:.32;
  out.x=pose.x+Math.sin(pose.yaw)*fwd;out.z=pose.z+Math.cos(pose.yaw)*fwd;
- out.y=state===BallState.Feet?pose.y+BALL_RADIUS:pose.y+.45+Math.abs(Math.sin(clock*5.2+phase*6))*.7;
+ const y=drawnY(pose.x,pose.z,pose.y);out.y=state===BallState.Feet?y+BALL_RADIUS:y+.45+Math.abs(Math.sin(clock*5.2+phase*6))*.7;
  return true;
 }
 /** `fieldScale`: the force field size (rooms use ~0.7: an r 0.8 m dome in a small room instead of the island's 1.15 m).
@@ -388,11 +391,13 @@ export function createRemoteAvatars(scene:T.Scene,opts:{phone:boolean;maxFor:(ti
  const candBall:Entry[]=[],candJet:Entry[]=[],ballSpot={x:0,y:0,z:0},ballD2=new Float64Array(MAX_REMOTE+12);
  let ballsShown=0,jetsShown=0;
  let ringN=0;
+ const outdoors=!!opts.groundAt,standY=(x:number,z:number,y:number)=>outdoors?drawnY(x,z,y):y,ringY=(x:number,y:number,z:number)=>standY(x,z,y)-(outdoors&&dropOn()?RING_LIFT-.06:0);/* the ring 6 cm over the ground, like Town's */
+ const friendGround=(x:number,z:number)=>drawnFloor(x,z,opts.groundAt!(x,z));
  function ringAdd(x:number,y:number,z:number,dist:number,c:T.Color,pulse:number,k:number,pitch=0,yaw=0,alpha=1){
   const near=alpha<.985&&ghostRingN<GHOST_RING_CAPACITY;
   if(!near&&ringN>=RING_CAPACITY)return;
   const sc=RING_RADIUS*Math.min(RING_MAX_GROW,Math.max(1,dist/RING_FAR_M))*pulse*k;
-  ringScale.set(sc,1,sc);ringPlacement(x,y,z,pitch,yaw,ringQ,ringPos);ringM.compose(ringPos,ringQ,ringScale);
+  ringScale.set(sc,1,sc);ringPlacement(x,ringY(x,y,z),z,pitch,yaw,ringQ,ringPos);ringM.compose(ringPos,ringQ,ringScale);
   if(near){ghostRings.setMatrixAt(ghostRingN,ringM);ghostRings.setColorAt(ghostRingN,c);ghostRingN++;if(alpha<ghostRingA)ghostRingA=alpha;return;}
   rings.setMatrixAt(ringN,ringM);rings.setColorAt(ringN,c);ringN++;
  }
@@ -703,7 +708,7 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
     }
     // Far friends solve their pose at 10 Hz (> 20 m) / 5 Hz (> 60 m); the root still follows every frame.
     const root3=rig.root,motion=e.motion;unBump(root3,e.bump);
-    root3.position.set(pose.x,pose.y+e.lift,pose.z);root3.scale.setScalar(BODY_SCALE*k*e.out);
+    root3.position.set(pose.x,standY(pose.x,pose.z,pose.y+e.lift),pose.z);root3.scale.setScalar(BODY_SCALE*k*e.out);
     e.acc+=dt;
     // Live feel: the tier goes by the distance from the LOCAL player (ld2), not the camera: on the island the camera sits ~35 m back, so a
     // friend right next to you was posed at 10 Hz (legs stepping in jerks while the body glided). Near friends now pose every frame.
@@ -739,7 +744,7 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
      else if(e.emote>=0&&!reduced&&e.hf<0&&!fs0&&e.emote!==Emote.JuggleWithMe&&e.emote!==Emote.PassBall)applyEmoteArms(rig.root,e.emote,e.emoteAge,emoteSeconds(e.emote));
      else if(fs0&&!reduced&&fs0.arm>=0&&e.emoteAge>=fs0.armFrom)applyRideEmote(rig.root,fs0.arm,e.emoteAge,Math.max(0,Math.min(1,(e.emoteAge-fs0.armFrom)/.2,(fs0.seconds-e.emoteAge)/.2)));
      {const iw=e.iw;if(mode===Mode.Jetpack||iw.kind>=0){if(stepIdleWave(iw,idleStep,mode===Mode.Jetpack&&e.jet&&!shield&&pose.speed<IDLE_SPEED&&e.emote<0&&!(e.du&&e.du.on),reduced)>0)applyIdleGesture(rig.root,iw.kind,iw.age,iw.w);}}/* a hovering friend waves too (lib/town/jetpackIdleWave.ts) */
-     root3.position.set(pose.x,pose.y+e.lift,pose.z);
+     root3.position.set(pose.x,standY(pose.x,pose.z,pose.y+e.lift),pose.z);
      // A friend's high five: an "air five" toward the camera side (their own random variation, shown on every screen alike).
      if(e.hf>=0&&!reduced)applyHighFive(rig.root,e.hf,0,e.emoteAge,1,FACE_CAMERA,BODY_SCALE*k*e.out);
      e.needResume=false;
@@ -748,7 +753,9 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
     if(fs0&&!reduced){flourishAt(fs0.emote,e.emoteAge,fs0.seconds,FL,1);root3.rotation.order='YXZ';root3.rotation.x=FL.pitch;root3.rotation.z=FL.roll;root3.position.y+=FL.lift*k;e.flOn=true;}
     else if(e.flOn){root3.rotation.x=0;root3.rotation.z=0;e.flOn=false;}
     if(e.bump.on&&applyBump(root3,e.bump,reduced,BODY_SCALE*k*e.out))e.flOn=true;/* a friend bump: cosmetic, gone with the reaction */
-    if(tumbles.active){const tb=tumbles.get(e.id);if(tb&&!shield&&applyTumbleRoot(root3,tb,pose.y))e.flOn=true;}/* a ball knock-over (ballTumble.ts): cosmetic, gone with the tumble */
+    if(tumbles.active){const tb=tumbles.get(e.id);if(tb&&!shield&&applyTumbleRoot(root3,tb,standY(pose.x,pose.z,pose.y)))e.flOn=true;}/* a ball knock-over (ballTumble.ts): cosmetic, gone with the tumble */
+    if(d2<MID_POSE*MID_POSE&&!shield&&!e.flOn&&rideKindFor(pose.mode)>=0&&dropOn()&&opts.groundAt&&Math.abs(pose.y-opts.groundAt(pose.x,pose.z))<.12){/* CONTACT-1: both tyres of a friend's ride on the slope, as the local ride (they rode level: a wheel half a metre in the air on the Summit) */
+     const m=travelFor(pose.mode)!;rideSlopePose(m,pose.x,pose.z,pose.yaw,friendGround,0,SLOPE,rideClearance(m));root3.position.y=SLOPE.height;root3.rotation.order='YXZ';root3.rotation.x=SLOPE.pitch;e.flOn=true;}
     if(e.ps<.985&&ghostN<GHOST_CAPACITY){ghost.draw(root3);ghostN++;if(e.ps<ghostA)ghostA=e.ps;}else batch.draw(root3);e.shown=true;shown++;
     // Their ride under them (none inside the force field: the pose drops the ride there too); it follows the root, so flourishes and bump wobbles / skids carry it.
     const rk=shield?-1:rideKindFor(pose.mode);

@@ -101,7 +101,7 @@ export function buildKitShopExterior(k:KitShopExteriorKit){
   k.box(nw,GROUND-.4,.06,C.glass,cx,.35+(GROUND-.4)/2,back+.04);
   k.box(nw,.42,RECESS-.05,C.display,cx,.56,F-RECESS/2);
   k.box(nw,.1,.1,C.frame,cx,GROUND-.08,F-.05);k.box(nw,.12,.12,C.frame,cx,.8,F-.06);
-  for(let i=0;i<=4;i++)k.box(.07,GROUND-.95,.08,C.frame,n.x0+i*nw/4,.82+(GROUND-.95)/2,F-.04);
+  for(let i=0;i<=4;i++)k.box(.07,GROUND-.95,.08,C.frame,n.x0+i*nw/4,.82+(GROUND-.95)/2,F-.03);// 1 cm proud of the wall: flush, the outer two flickered
   k.box(nw-.2,.05,.08,C.accent,cx,GROUND-.2,back+.12);   // LED strip along the top of the back wall
  }
  const [wn,en]=niches,wcx=(wn.x0+wn.x1)/2,ecx=(en.x0+en.x1)/2,dz=F-RECESS*.55;

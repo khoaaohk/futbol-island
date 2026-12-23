@@ -27,6 +27,8 @@ import {SF_SECTIONS,sfId} from './siteFunnelIds';
 import {GP_GAMES,gpId} from './gamePlayIds';
 import {SPONSOR_DEFS} from './sponsor';
 import {LM_FORMAT_LABEL,lmSeconds} from './liveMatchReport';
+import {SAND_NAME,SAND_SINCE,sandSeconds} from './sandReport';
+import {SAND_LEN_BANDS,SAND_PLACES,sandId,type SandPlace} from './countIds';
 import {mmSeconds} from './marketingVisitReport';
 import {WEEKDAYS,hourId,isGeo} from './marketingVisitGeo';
 import {MK_CLICKS} from './marketingIds';
@@ -106,6 +108,9 @@ for(const [st,what] of [['v','page views'],['p','Play taps (once per view)'],['r
  for(const [s,l] of SF_SECTIONS)LABELS.set(sfId(st,s),`${l}: ${what}`);
 for(const [st,what] of [['v','game page views'],['p','Play taps on its game page (once per view)'],['h','Play taps on its /games card']] as const)
  for(const [g,,l] of GP_GAMES)LABELS.set(gpId(st,g),`${l}: ${what}`);
+LABELS.set('sc:open','Sand castles opened (any place)');
+for(const p of SAND_PLACES)for(const [e,l] of [['open','opened'],['min','whole minutes building'],['sec10','tens of seconds building'],['sec1','leftover seconds building'],['wave','waves sent'],['build','pieces built'],...SAND_LEN_BANDS.map(b=>[b[0],'visits of '+b[1]] as const)] as const)
+ LABELS.set(sandId(p,e),`Sand castle ${SAND_NAME[p]}: ${l}`);
 // Nov 25 2026 (title-screen audit M1/M3): the title-screen counters the Overview funnel reads, in words (the Definitions list).
 for(const [id,l] of [['st:view','Title screen seen (every /play title view, returning players too: their card has Play, no Start)'],
  ['st:new','Start shown (the new-player buttons were on screen: the base for Pressed Start, from Nov 14 2026)'],['st:start','Pressed Start'],
@@ -227,6 +232,18 @@ function catalog(rollups:DailyRollup[]):Def[]{
   const id='fi:'+st,since=introducedOn(id)||T;
   defs.push({section:'fishing',metric:'funnel_sessions',part:st,label:`Fishing funnel (sessions): ${label}`,unit:'sessions',agg:'sum',since,need:'counts',source:`sessions with ${id}`,how:`Tab sessions that reached “${label}” at least once (over days: session-days).`,value:x=>add(x.s,id)},
    {section:'fishing',metric:'funnel_events',part:st,label:`Fishing funnel (events): ${label}`,unit:'events',agg:'sum',since,need:'counts',source:id,how:`Times “${label}” happened.`,value:x=>add(x.c,id)});
+ }
+
+ // Sand castles (Dec 22 2026), all places and each one (exact).
+ for(const p of ['all' as const,...SAND_PLACES]){
+  const ps:readonly SandPlace[]=p==='all'?SAND_PLACES:[p],L=p==='all'?'all places':SAND_NAME[p],id=(e:string)=>p==='all'?`sc:<place>_${e}`:sandId(p,e),since=SAND_SINCE;
+  const visits=(x:X)=>ps.reduce((n,q)=>n+add(x.c,sandId(q,'open')),0),secs=(x:X)=>ps.reduce((n,q)=>n+sandSeconds(x.c,q),0);
+  defs.push(
+   {section:'sand',metric:'minutes',part:p,label:`Sand castle minutes: ${L}`,unit:'minutes',agg:'sum',since,need:'counts',source:`${id('min')} + (10·${id('sec10')} + ${id('sec1')}) / 60`,how:'Foreground minutes in the building view (a hidden tab and more than a minute without a touch are left out). Also part of total play time and of the island place minutes.',value:x=>secs(x)/60},
+   {section:'sand',metric:'visits',part:p,label:`Sand castle visits: ${L}`,unit:'visits',agg:'sum',since,need:'counts',source:id('open'),how:'Times the building view was opened.',value:visits},
+   {section:'sand',metric:'people',part:p,label:`Sand castle people: ${L}`,unit:'sessions',agg:'sum',since,need:'counts',source:`sessions with ${p==='all'?'sc:open':sandId(p,'open')}`,how:'Tab sessions that opened it at least once, like Players in Live matches (over days: session-days, so someone who comes back counts again).',value:x=>add(x.s,p==='all'?'sc:open':sandId(p,'open'))},
+   {section:'sand',metric:'avg_seconds',part:p,label:`Time per sand castle visit: ${L}`,unit:'seconds',agg:'ratio',since,need:'counts',source:'building seconds / visits',how:'Seconds building ÷ visits.',num:secs,den:visits},
+  );
  }
 
  // Marketing: the tour page `/` (mk:) and the investor page /marketing (mm:), exact.

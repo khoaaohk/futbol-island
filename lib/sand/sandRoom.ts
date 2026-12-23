@@ -478,9 +478,17 @@ export function createSandRoom(ports:SandRoomPorts){
   eng.dispose();openShore(null);shade?.dispose();froth.dispose();U.uRipple.value.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [lieGeo,sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [lieMat,sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();wallGhost.dispose();held.dispose();toolShadeMat.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
+  sharpenPixels();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */
   delete (window as unknown as {__sand?:unknown}).__sand;ports.onClosed();}
 
+ // Sharpness (Dec 22 2026): only the island's loop steps the pixel ratio down, and it sleeps in here, so a phone that came in cool stayed at up
+ // to 3.0 for the whole visit, at 30-60 frames a second. A phone builds at 2.0 at most (44 % of the pixels of 3.0) and gets its own ratio
+ // back at Done, with one picture drawn at once so no empty canvas shows. `?sandpx=0` = as before.
+ const SAND_PX=2;let ratioWas=0;const viewWas=new T.Vector4();
+ const setRatio=(r:number)=>{renderer.getViewport(viewWas);renderer.setPixelRatio(r);renderer.setViewport(viewWas);};
+ const softenPixels=()=>{const r=renderer.getPixelRatio();if(!coarse||r<=SAND_PX||/[?&]sandpx=0/.test(location.search))return;ratioWas=r;setRatio(SAND_PX);};
+ const sharpenPixels=()=>{if(!ratioWas)return;const r=ratioWas;ratioWas=0;try{setRatio(r);renderer.setRenderTarget(null);renderer.render(island,cam);}catch(e){console.error('sand: ratio',e);}};
  /* SAND-24 */let pairOff=0;
  const api={
   spotId:spot.id,
@@ -488,7 +496,7 @@ export function createSandRoom(ports:SandRoomPorts){
   /** The island pauses and the camera starts its move in. */
   open(){cover=holdIslandCover();try{showPeople=hidePeople(island,ports.people?.()??[]);}catch(e){console.error('sand: people',e);}/* owner: the character never shows here */sound.open();/* SAND-8 */document.querySelector('.town-app')?.classList.add('room-inpage-inside');
    // the rooms' class hides the island HUD by visibility; a few of its children set their own (the minimap's arrow): they go too
-   hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;
+   hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;softenPixels();
    aspect=town.aspect;if(eng.fit&&aspect>=1)try{standing=standingOn(island,root.matrix,A);eng.clearGround?.((standing?.userData.stands as ((x:number,z:number,r:number)=>boolean)|undefined)??(()=>false));}catch(e){console.error('sand: what stands on the beach',e);}sampleIsland();syncTowers(0);
    if(eng.kind==='physics')try{const all=root.children.filter(o=>!o.visible)/* SAND-19: the hand's ring and marks too */,was=all.map(o=>o.visible),n=crumbMesh.count;for(const o of all)o.visible=true;crumbMesh.count=1;placeCamera();plain(view,cam);all.forEach((o,i)=>{o.visible=was[i];});crumbMesh.count=n;}catch{/* not warmed */}/* SAND-9: every program is ready before the first frame */
    window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},

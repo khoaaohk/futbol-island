@@ -75,3 +75,5 @@
 @media(min-width:760px){.top,.group{gap:12px}.top .done.done.done{--navigation-width:92px}.wave{width:76px;height:76px}.wave svg{width:38px;height:32px}}
 @media(max-height:460px){.bottom{gap:10px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.pick{height:62px}.pick svg{height:32px}}
 @media(prefers-reduced-motion:reduce){.line,.hand i,.hand svg,.wave[data-sand-wave=charging]{animation:none}.pick,.bin,.lid{transition:none}.bin,.pair{animation:none}}
+/* the island's notes (coins, "Other kids can be on your island") wait until the player is back: they lay under the football line (Dec 22 2026) */
+body:has(.root) :global(:is([data-hud-slot="toast"],[data-public-hint],[data-welcome-back])){visibility:hidden;pointer-events:none}

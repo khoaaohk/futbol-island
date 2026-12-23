@@ -94,6 +94,18 @@ Owner request: how often players visit and play the 7v7, futsal, 9v9, 11v11 and 
   is the same kind of linkage as the party retention report (Phase C) and waits for the same legal sign-off.
 - Test: `tests/admin-analytics-live-matches.cjs`.
 
+## Sand castles (Dec 22 2026)
+
+Owner request: how much time is spent at the different sand castle places?
+
+- **Events** (`lib/analytics/sandEvents.ts`, ids `sc:` in `countIds.ts` SAND_COUNT_IDS), per place: `open`, `min` + `sec10` + `sec1`
+  (active foreground time in the building view), a length band, `wave`, `build`; `sc:open` for any place. They ride the existing beats.
+- **Time** is the tracker's own active time (`tracker.ts` timeActive): a hidden tab or more than 60 s without a touch is left out. It
+  stays inside total play time, the island place minutes and the Walking activity, as before: `sc:` time is a view of it, never added to it.
+- **Admin**: Island and games, Sand castles (`app/admin/SandSection.tsx`, report `lib/analytics/sandReport.ts`, daily series `sand.*`).
+  People = tab sessions, as in Live matches. Counted since SAND_SINCE: set it to the day the release goes live.
+- **SQL**: none; the counts column takes any id of the known shape. Test: `tests/admin-analytics-sand.cjs`.
+
 ## Fishing funnel (Nov 6 2026)
 
 Owner request (fishing audit item 4): where do players drop out between tapping Fish and landing a catch?

@@ -314,12 +314,12 @@ export const FARM_FENCE_OBSTACLES=(()=>{const out:{x:number;z:number;w:number;d:
 // Hostel neighbourhood (Sep 29 2026): the lawn south of the huts, west of the plaza's south path. Visiting youth teams
 // stay at the hostel for beach-soccer tournaments; a few islander homes make it a little neighbourhood.
 export const HOSTEL={name:'Coral Cay Hostel',x:556,z:-120,w:18,d:11,h:7.5,verandah:{z:-112.2,d:3.4}} as const;
-export type CayHome={x:number;z:number;style:'stilt'|'bungalow'|'hut';color:string;roof:string};
+export type CayHome={x:number;z:number;style:'stilt'|'bungalow'|'hut';color:string;roof:string;/** false: a deck only (the station house stands too close for a canopy) */porch?:false};
 /** Six homes (a seventh, stilted cottage in front of the hostel verandah was removed at the user's request). */
 export const CAY_HOMES:CayHome[]=[
  {x:566,z:-105,style:'bungalow',color:'#b9d7c9',roof:'#bd7657'},{x:579,z:-106,style:'stilt',color:'#f0c9b0',roof:'#477c6a'},
  {x:562,z:-94,style:'bungalow',color:'#f4d98f',roof:'#589aa0'},{x:575,z:-93.5,style:'hut',color:'#d6b58a',roof:'#d7ad62'},{x:580,z:-124.5,style:'bungalow',color:'#e9b8c4',roof:'#678f8d'},
- {x:585,z:-88.5,style:'hut',color:'#e2c69a',roof:'#d69b61'},
+ {x:585,z:-88.5,style:'hut',color:'#e2c69a',roof:'#d69b61',porch:false},
 ];
 /** Footpaths [x, z, w, d]: from the plaza's south path west along the hostel verandah, and lanes between the homes. */
 export const HOSTEL_PATHS:[number,number,number,number][]=[[571.75,-113.3,35.5,2.4],[572,-99.5,35,2.2],[571.5,-106,2.2,13]];
