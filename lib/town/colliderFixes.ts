@@ -25,10 +25,11 @@ export function rowBox(r:readonly number[]):Box{
  if(Math.max(o.w,o.d)<=2.6)o.noCam=true;return o;
 }
 /** The added boxes that belong on this island (comic look only: what they stand for is its dressing). A group counts only where its anchor, the
- *  station's house, stands: not without the railway, nor where a switch moved the station (the old stadium's North and West stops). */
+ *  station's house or a wall of the stadium, stands: not without the railway, nor where a switch moved the station (the old stadium's stops). */
 export function addedColliders(list:readonly Box[]):Box[]{
  if(!comicOn()||!data)return [];const at=(a:readonly number[])=>list.some(o=>Math.abs(o.x-a[0]/100)<.02&&Math.abs(o.z-a[1]/100)<.02);
- return data.adds.filter(g=>at(g.anchor)).flatMap(g=>[...g.rows.map(r=>({...rowBox(r),train:true})),...g.fills.map(r=>({...rowBox(r),train:true,pocket:true}))]);
+ const own=(r:readonly number[],train?:boolean):Box=>train?{...rowBox(r),train}:rowBox(r);
+ return data.adds.filter(g=>!g.anchor||at(g.anchor)).flatMap(g=>[...g.rows.map(r=>own(r,g.train)),...g.fills.map(r=>({...own(r,g.train),pocket:true}))]);
 }
 /** Take the GONE boxes out of `list` in place (order kept). */
 export function fixColliders<T extends Box>(list:T[]):T[]{
@@ -43,12 +44,20 @@ function trunks(list:readonly Box[],assets:readonly {kind?:string;x:number;z:num
  for(const o of list){if(o.trunk||o.cornerRadius===undefined||o.w<.8||o.w>1.5||Math.abs(o.cornerRadius-o.w/2)>1e-6)continue;const f=at.get(key(o.x,o.z));if(f===undefined)continue;
   o.w=o.d=o.w-2*(TRUNK_BUILT-TRUNK_AIR);o.cornerRadius=o.w/2;o.trunk=true;if(f){o.x+=f[2]/100;o.z+=f[3]/100;}}
 }
-/** The last step of the island's boxes, comic look: trees, then the boxes of things drawn without one. `fills`: the pocket fills that belong to the
+/** Boxes far bigger than what is drawn in them (a market stall: 7 x 6 m round four posts and a counter): the old box goes, the boxes of what is
+ *  drawn come. The rows of one island variant find nothing in the other. */
+function swap(list:Box[],swaps:ColliderFixes['swaps']){
+ const at=new Map<number,ColliderFixes['swaps'][number][]>(),come:Box[]=[];for(const s of swaps){const k=s[0][0]*2e5+s[0][1],l=at.get(k);if(l)l.push(s);else at.set(k,[s]);}
+ let n=0;for(const o of list){const s=o.pocket||o.trunk||o.noCam?undefined:at.get(key(o.x,o.z))?.find(([b])=>Math.abs(o.w*100-b[2])<.6&&Math.abs(o.d*100-b[3])<.6);
+  if(!s)list[n++]=o;else for(const r of s[1])come.push(o.train?{...rowBox(r),train:true}:rowBox(r));}
+ list.length=n;for(const b of come)list.push(b);
+}
+/** The last step of the island's boxes, comic look: trees, oversized boxes, then the boxes of things drawn without one. `fills`: the pocket fills that belong to the
  *  corrected boxes; given (the baked pack, whose own were made before), they replace those in the list. In place; a second call changes nothing.
  *  Rows still on their way in the browser: the same step runs when they are here (the obstacle grids index the list again when its length changes). */
 export function fixIsland(list:Box[],assets:readonly {kind?:string;x:number;z:number}[],fills?:()=>readonly (readonly [number,number,number,number])[]|null):void{
  if(!comicOn())return;if(!data){startColliderFixes();void pending?.then(()=>{if(data)fixIsland(list,assets,fills);});return;}
- fixColliders(list);trunks(list,assets,data.feet);
+ fixColliders(list);trunks(list,assets,data.feet);swap(list,data.swaps);
  const F=fills?.();if(F){let n=0;for(const o of list)if(!o.pocket)list[n++]=o;list.length=n;for(const b of F)list.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});}
  const by=new Map<number,Box[]>();for(const o of list){const k=key(o.x,o.z),l=by.get(k);if(l)l.push(o);else by.set(k,[o]);}
  for(const a of addedColliders(list))if(!by.get(key(a.x,a.z))?.some(o=>same(o,a.x,a.z,a.w,a.d)))list.push(a);
