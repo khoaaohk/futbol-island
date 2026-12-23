@@ -43,7 +43,7 @@ export const AREA_REQUESTS=2,PLAN_MS=400,TRAVEL_HOLD_MS=6000,RETRY_MIN_MS=1000,R
  *  A failure = the network is DOWN (S.downAt) until a pack arrives over it. While it is down: a pack never asked for is asked once (it may be
  *  in Cache Storage), and of those that failed ONE at a time is tried, the one that failed least and is needed most, after a quarter of the
  *  time the drop has lasted (RETRY_MIN_MS .. NET_MAX_MS). The first that arrives ends every wait. 'online', the tab coming back and a jump try at
- *  once. HANG_TICKS plan ticks (10 s) with requests in the air and not one byte = they are dropped and asked again (then 15 s). It all runs
+ *  once. HANG_TICKS plan ticks (10 s) with requests in the air and not one byte = they are dropped and asked again. It all runs
  *  on the plan tick there already was: no timer, no polling, nothing at all to do while everything is loaded. */
 export const NET_MAX_MS=8000,HANG_TICKS=25;
 /** Train: the known route is ahead along the track; its velocity predicts it TRAIN_LEAD_S seconds ahead. Walking / riding LEAD 4 s. */
@@ -258,7 +258,7 @@ export function planTick(){
   if(!h.packs.size||t>=h.until){S.holds.splice(S.holds.indexOf(h),1);S.guard={packs:new Set([...(t<S.guard.until?S.guard.packs:[]),...h.all]),until:t+ARRIVAL_GUARD_MS};beacon(`area:travel ${h.name} ${Math.round(t-h.t0)}ms miss${h.packs.size}`);try{h.commit();}catch{/* Town's own */}}}
  if(!S.holds.length&&!extPill)pill(false);
  if(hidden()||islandPaused()){S.stats.stuck=0;if(S.lastWait!=='paused'){S.lastWait='paused';alog('skip',hidden()?'hidden':'paused');}return;}
- S.jump=false;if(!S.air.size)S.quiet=Math.min(S.quiet,0);else if(++S.quiet>HANG_TICKS){S.quiet=-HANG_TICKS/2;for(const a of S.air.values())a.abort();}// area-net: not one byte for 10 s
+ S.jump=false;if(!S.air.size)S.quiet=Math.min(S.quiet,0);else if(++S.quiet>HANG_TICKS){S.quiet=0;for(const a of S.air.values())a.abort();}// area-net: not one byte for 10 s
  const px=Number.isFinite(S.px)?S.px:(S.m?.spawn?.x??103),pz=Number.isFinite(S.pz)?S.pz:(S.m?.spawn?.z??-20);
  const lead=S.train?TRAIN_LEAD_S:WALK_LEAD_S,urgent=urgentPacks();for(const h of S.holds)for(const id of h.packs)urgent.add(id);
  const pol=policy?.plan(S,t,px,pz,urgent);// stadium-land-b R4: inside the new bowl only the keep set is urgent
@@ -280,7 +280,7 @@ export function planTick(){
  // area-ride: missing urgent packs first, up to URGENT_REQUESTS pending (then the plan's AREA_REQUESTS as before); what failed goes last
  if(ride)urgentRefill(urgent);if(S.fails.size)plan.fetch.sort((a,b)=>failsOf(a)-failsOf(b));
  for(const id of plan.fetch){if(S.pending.size>=AREA_REQUESTS)break;if(!S.pending.has(id)&&may(id,t))startFetch(id,urgent.has(id));}
- waitCheck(t,urgent);
+ waitCheck(t,urgent);if(!S.pending.size&&!plan.fetch.length)S.downAt=0;// nothing is missing: the last drop is over
  if(S.phase==='phase2'&&!S.pending.size&&!S.queue.length&&!plan.fetch.length){S.phase='resident';beacon(`area:phase2-done ${S.resident.size}/${S.packs.length}`);}
  if(S.shore&&allResident()){const f=S.shore;S.shore=null;beacon('area:shore-bake');try{f();}catch{/* Town's own */}}
  if(t-S.stats.lastBeacon>5000){S.stats.lastBeacon=t;const st=areaStats();beacon(`area:resident ${st.residentMB.toFixed(1)}MB ${st.chunks} x${st.popin}`);}
@@ -323,7 +323,7 @@ function startFetch(id:string,urg=false){
  fetchAreaPack(m,id,{signal:ac.signal,onBytes:()=>{net=true;S.quiet=0;}}).then((pack:Pack)=>{if(S.m!==m)return;S.air.delete(id);S.stats.bytesIn+=pack.bytes;S.fails.delete(id);if(net)S.downAt=0;/* it came over the network */
   S.queue.push({pack:id,chunks:pack.chunks,k:0,done:pack.done});beacon(`area:fill ${id} ${Math.round(now()-t0)}ms`);alog('got',`${id} ${Math.round(now()-t0)}ms ${pack.chunks.length}c q${S.queue.length}`);if(areaRide()&&S.queue.length>1)urgentFirst();kick();},
  (e:unknown)=>{if(S.m!==m)return;S.air.delete(id);S.pending.delete(id);S.stats.fails++;const t=now(),why=String((e as Error)?.message??e),n=failsOf(id)+1,gone=why.includes('HTTP 404');alog('fail',id+' '+why.slice(-60));
-  S.fails.set(id,{n,at:gone?t+RETRY_MAX_MS:0});if(gone)S.api?.gone?.();else{S.downAt||=t;S.probeAt=t+Math.min(NET_MAX_MS,Math.max(RETRY_MIN_MS,(t-S.downAt)/4));}
+  S.fails.set(id,{n,at:gone?t+RETRY_MAX_MS:0});if(gone)S.api?.gone?.();else{S.downAt||=t;S.probeAt=t0+Math.min(NET_MAX_MS,Math.max(RETRY_MIN_MS,(t-S.downAt)/4));/* from the START of the request that failed: a silent one has waited already */}
   beacon(('area:retry '+id+' '+n+' '+why).slice(0,72));});
 }
 function kick(){if(S.raf||typeof requestAnimationFrame!=='function'){if(typeof requestAnimationFrame!=='function')while(S.queue.length)uploadSlice(Infinity);return;}S.lastRaf=now();S.raf=requestAnimationFrame(frame);}

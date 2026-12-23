@@ -6,7 +6,7 @@
 // Nothing here is loaded by the game.
 const fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
 const base = path.resolve(__dirname, '../..'), req = require('node:module').createRequire(base + '/package.json');
-const srcCache = new Map(), REV = process.env.AREA_SIM_REV || '', OF_REV = /^lib\/town\/(areaResidency|areaPacks|stadium2Area)\.ts$/;
+const srcCache = new Map(), REV = process.env.AREA_SIM_REV || '', OF_REV = /^lib\/town\/(areaResidency|areaPacks|stadium2Area|islandPacks)\.ts$/;
 const text = file => REV && OF_REV.test(file) ? require('node:child_process').execFileSync('git', ['-C', base, 'show', REV + ':' + file], { encoding: 'utf8', maxBuffer: 1 << 26 }) : fs.readFileSync(path.join(base, file), 'utf8');
 function js(file) { let c = srcCache.get(file); if (!c) { c = ts.transpileModule(text(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText; srcCache.set(file, c); } return c; }
 function load(file, map = {}, extra = {}) {
@@ -99,7 +99,15 @@ function createSim(o = {}) {
 /** The default view's camera ("Behind you", lib/town/camViews/core.ts): `back` m behind and `up` m over the walker, looking along `yaw` (0 = +z). */
 function behindCam(x, z, yaw, o = {}) { const s = Math.sin(yaw), c = Math.cos(yaw), back = o.back ?? 6, up = o.up ?? 3, y = o.y ?? 0, d = o.down ?? .08, n = Math.hypot(1, d), eye = [x - s * back, y + up, z - c * back], dir = [s / n, -d / n, c / n], e = new Array(16).fill(0);
   e[8] = -dir[0]; e[9] = -dir[1]; e[10] = -dir[2]; e[12] = eye[0]; e[13] = eye[1]; e[14] = eye[2]; e[15] = 1;/* the parts of a THREE camera the loader reads */ return { eye, dir, fov: o.fov ?? 55, aspect: o.aspect ?? .46, matrixWorld: { elements: e } }; }
-module.exports = { createSim, bake, s2Land, load, behindCam, base };
+/** The presence tour's round over the whole island (every border, past the West station): `minutes` at 60 m/s, 20-70 m up, the camera behind; then a landing at `end`. Returns the most empty chunks round the player on the way. */
+const TOUR = [[170, -177], [15, -204], [-205, -30], [-303, -30], [-264, 60], [-63, 94], [108, 196], [168, 181], [343, 68], [507, 196], [640, 130], [680, -161], [612, -160], [492, -142], [160, -110], [11, -80], [11, 18]];
+async function flight(s, minutes, end) {
+  let i = 0, n = 0, yaw = 0, ring = 0; const t0 = s.T(), put = (x, z, y, o) => { s.move(x, z, y); s.P.cam = behindCam(x, z, yaw, { y, ...o }); };
+  const to = async ([tx, tz]) => { const d = Math.hypot(tx - s.P.x, tz - s.P.z), k = Math.min(1, 3 / d); yaw = Math.atan2(tx - s.P.x, tz - s.P.z); put(s.P.x + (tx - s.P.x) * k, s.P.z + (tz - s.P.z) * k, 20 + 25 * (1 + Math.sin(s.T() / 9000)), { back: 14, up: 9, down: .35 }); await s.step(50); if (++n % 10 === 0) ring = Math.max(ring, s.empty().ring); return d; };
+  while (s.T() - t0 < minutes * 60000) if (await to(TOUR[i]) < 30) i = (i + 1) % TOUR.length;
+  while (Math.hypot(end[0] - s.P.x, end[1] - s.P.z) > 4) await to(end); put(...end, 0, {}); await s.step(50); return ring;
+}
+module.exports = { createSim, bake, s2Land, load, behindCam, flight, base };
 
 if (require.main === module) (async () => {
   const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
