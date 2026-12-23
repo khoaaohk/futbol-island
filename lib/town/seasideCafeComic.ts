@@ -141,6 +141,6 @@ export function cafeComicSignQuads():{r:readonly number[];w:number;h:number;x:nu
  out.push({r:R.hang,w:S.hang.w,h:S.hang.h,x:hx,y:hy,z:hz+.02,yaw:0,tilt:0},{r:R.hang,w:S.hang.w,h:S.hang.h,x:hx,y:hy,z:hz-.02,yaw:Math.PI,tilt:0});
  CAFE_BOARD_LINES.forEach((_,i)=>out.push({r:[R.boards[0],R.boards[1]+i*51,256,51],w:BOARD_SIGN.w,h:BOARD_SIGN.h,x:S.boardsX,y:F+2.32-i*BOARD_SIGN.pitch,z:zf+.05+.017,yaw:0,tilt:0}));
  out.push({r:R.menu,w:S.menu.w,h:S.menu.h,x:S.menu.x,y:F+S.menu.y,z:zf+.03+.022,yaw:0,tilt:0});
- {const P=S.poster,c=Math.cos(P.yaw),s=Math.sin(P.yaw),d=.17+.02;out.push({r:R.poster,w:P.w,h:P.h,x:P.x+s*d,y:.13+P.h/2,z:P.z+c*d,yaw:P.yaw,tilt:-A_FRAME_TILT});}
+ {const P=S.poster,c=Math.cos(P.yaw),s=Math.sin(P.yaw),d=.17+.02;out.push({r:R.poster,w:P.w,h:P.h,x:P.x+s*d,y:.13+P.h/2,z:P.z+c*d,yaw:P.yaw,tilt:-A_FRAME_TILT},{r:R.poster,w:P.w,h:P.h,x:P.x-s*d,y:.13+P.h/2,z:P.z-c*d,yaw:P.yaw+Math.PI,tilt:-A_FRAME_TILT});}
  out.push({r:R.hatch,w:S.hatchSign.w,h:S.hatchSign.h,x:x1+.075,y:F+2.48,z:-99.5,yaw:Math.PI/2,tilt:0});
  return out;}

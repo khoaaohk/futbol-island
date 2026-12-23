@@ -17,7 +17,7 @@
  */
 import * as T from 'three';
 import {KitBuilder,CLOTH_FLAG,rnd,pick,football,type Kit} from './comicProps';
-import {shadeTree} from './comicPlants';
+import {shadeTree,leafMound} from './comicPlants';
 import {buntingKit} from './comicStreetBunting';
 
 const PI=Math.PI,kb=()=>new KitBuilder();
@@ -89,8 +89,8 @@ export function parkTree(seed:number,h=5,kind:TreeKind='round'):ParkProp{
 export type ShrubShape='ball'|'dome'|'cone'|'box';
 /** A clipped shrub: ball, dome (three masses), cone (topiary in three tiers) or box; a seeded few are in flower (hydrangea heads). */
 export function shrub(seed:number,shape:ShrubShape='ball',s=1):ParkProp{const b=kb(),fl=rnd(seed,1)>.5,fc=pick([C.blue,C.pink,C.cream,C.violet],seed,2);
- if(shape==='ball')mass(b,0,.45*s,0,.5*s,.85,1);
- else if(shape==='dome'){mass(b,0,.38*s,0,.55*s,.7,1);mass(b,.45*s,.3*s,.15*s,.38*s,.75,0,C.top,C.mid,C.under,1);mass(b,-.4*s,.28*s,-.2*s,.36*s,.75,0,C.top,C.mid,C.under,2);}
+ if(shape==='ball'){leafMound(b,0,.44*s,0,.54*s,.9,seed);leafMound(b,(rnd(seed,31)-.5)*.5*s,.26*s,.32*s,.32*s,.85,seed+7);}// leafy mounds, not clipped balls (Dec 23 2026)
+ else if(shape==='dome'){leafMound(b,0,.4*s,0,.56*s,.8,seed);leafMound(b,.45*s,.3*s,.15*s,.38*s,.8,seed+5);leafMound(b,-.4*s,.28*s,-.2*s,.36*s,.8,seed+9);}
  else if(shape==='cone'){b.cyl(.05,.06,.3*s,C.bark,0,.15*s,0,5);for(let i=0;i<3;i++){const r=(.42-i*.11)*s,y=(.3+i*.42)*s;b.add(new T.CylinderGeometry(r*.35,r,.4*s,8),(_x,yy)=>yy>.05?C.top:C.mid,0,y+.2*s,0);}
   b.add(new T.IcosahedronGeometry(.1*s,0),C.mid,0,1.6*s,0);}
  else{b.add(new T.BoxGeometry(.9*s,.75*s,.9*s),(_x,yy)=>yy>.3*s?C.top:yy<-.25*s?C.under:C.mid,0,.38*s,0);b.add(new T.BoxGeometry(.7*s,.1*s,.7*s),C.top,0,.8*s,0);}
@@ -280,7 +280,7 @@ export function reboundWall(seed:number,w=3.4):ParkProp{const b=kb(),H=1.5,face=
  const pz=.045;b.box(w*.8,.06,.01,C.white,0,1.25,pz).box(.06,1.15,.01,C.white,-w*.4,.68,pz).box(.06,1.15,.01,C.white,w*.4,.68,pz);
  for(const [x,y] of [[-w*.26,.95],[w*.26,.55]] as const){b.add(new T.RingGeometry(.12,.2,14),C.red,x,y,pz+.005);b.add(new T.CircleGeometry(.07,10),C.yellow,x,y,pz+.006);}
  b.add(new T.PlaneGeometry(w*.8,1.6).rotateX(-PI/2),'#8f9b62',0,.012,1.1);b.kit(football(.11),.6,.11,1.4,seed);
- return prop(b,{solid:[[0,-.1,w+.2,.3],[0,-.55,w+.2,.55]],signs:[{r:'rebound',w:w*.7,h:w*.7/4,x:0,y:H+.24,z:.085}]});}
+ return prop(b,{solid:[[0,-.1,w+.2,.3],[0,-.55,w+.2,.55]],signs:[{r:'rebound',w:w*.7,h:w*.7/4,x:0,y:H+.24,z:.085},{r:'rebound',w:w*.36,h:w*.09,x:w*.25,y:H*.62,z:-.045,yaw:PI}]});}
 /** A cone dribbling lane: n cones in a zig-zag along +z (len m), a start line and a ball at the start, a little flag at the end. */
 export function coneCourse(seed:number,n=6,len=7):ParkProp{const b=kb(),cc=pick([C.orange,C.yellow,C.red],seed,1);
  for(let i=0;i<n;i++){const z=-len/2+.8+i*(len-1.6)/(n-1),x=(i%2?.45:-.45);b.cyl(.04,.15,.32,i%2?cc:C.orange,x,.16,z,6).cyl(.16,.16,.025,i%2?cc:C.orange,x,.012,z,6);}

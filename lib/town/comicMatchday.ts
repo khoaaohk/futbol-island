@@ -16,6 +16,7 @@
  * Club identity: the stadium's own dark teal (#244d49, the gate sign), the gate's gold (#e2c766) and the white drop of the crest.
  */
 import * as T from 'three';
+import {leafMound} from './comicPlants';
 import {KitBuilder,CLOTH_FLAG,CLOTH_HUNG,CLOTH_PENNANT,COMIC_PAINT as K,rnd,pick,football,bulb,awning,crate,planter,streetLamp,turnstile,hangingShirt,wallFrame,type Kit,type P3} from './comicProps';
 
 const PI=Math.PI,kb=()=>new KitBuilder();
@@ -394,7 +395,7 @@ export function wallIvy(seed:number,w=2.6,h=2.4):MatchProp{const b=kb(),n=Math.r
 export function wallBed(seed:number,w=3):MatchProp{const b=kb(),d=.85,n=Math.max(2,Math.round(w/.78));
  b.box(w,.4,.07,K.woodD,0,.08,d).box(.07,.4,d,K.woodD,-w/2,.08,d/2).box(.07,.4,d,K.woodD,w/2,.08,d/2).box(w-.1,.34,d-.06,SOIL,0,.07,d/2);
  for(let i=0;i<n;i++){const x=-w/2+.32+(w-.64)*i/(n-1),kind=Math.floor(rnd(seed,i)*3),z=.34+rnd(seed,i+30)*.22;
-  if(kind===0)b.add(new T.IcosahedronGeometry(.27+.1*rnd(seed,i+60),0).scale(1,.82,1),IVY[i%4],x,.46,z,0,i);
+  if(kind===0)leafMound(b,x,.46,z,.29+.09*rnd(seed,i+60),.95,seed*7+i,.22);
   else if(kind===1)for(let k=0;k<5;k++)b.leaf(.52,.13,IVY[(i+k)%4],x,.22,z,1.0+.3*rnd(seed,i*7+k),k*1.26+i);
   else for(let k=0;k<3;k++){const a=k*2.1+i,px=x+Math.cos(a)*.15,pz=z+Math.sin(a)*.1;b.leaf(.44,.07,IVY[0],px,.24,pz,1.5,a).add(new T.OctahedronGeometry(.1,0),[K.yellow,K.pink,K.white,K.coral][(i+k)%4],px,.68,pz);}}
  return {body:b.done()};}

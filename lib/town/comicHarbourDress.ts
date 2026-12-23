@@ -107,7 +107,7 @@ export const FERRY_DOCK:HarbourDef={id:'ferry-dock',density:.8,floor:0,box:[209,
   // --- the south rail: the mural, a life ring
   ['mural',212.85,214.55,P,5.2],['bench',218.7,213.9,P,3,0],
   // --- lamps (club pennants in turn)
-  ['lamp',210.8,190.8,0,0],['lamp',229.2,190.5,P,1],['lamp',235.2,200.0,P,2],['lamp',226.3,212.7,P,3],['lamp',220.7,214.3,P,4],
+  ['lamp',210.8,190.8,0,0],['lamp',235.2,200.0,P,2],['lamp',226.3,212.7,P,3],['lamp',220.7,214.3,P,4],
  ],
  lines:[['flags',229.2,190.5,235.2,200.0,3.3],['flags',220.7,214.3,226.3,212.7,3.3]]};
 const SR=214.25;// the boardwalk's south edge, inside the rail (rail at z 214.65)

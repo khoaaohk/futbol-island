@@ -135,7 +135,7 @@ export function upturnedDinghy(seed:number):HarbourProp{const b=kb(),c=pick([H.r
 // ---------------------------------------------------------------------------------------------------------------- buildings and boards
 /** The harbour master's hut: plank walls in two blues, a red pitched roof with a chimney and a weathervane, a panelled door, a lit
  *  window, a porch light, the fascia board, and a tide board on its east (+x) side. Front = +z. */
-export function harbourHut(seed:number):HarbourProp{const b=kb(),g=kb(),W=2.8,D=2.2,Hh=2.4,c1=pick(['#5f86a8','#6d9a96'],seed,1),c2=H.white;
+export function harbourHut(seed:number):HarbourProp{const b=kb(),g=kb(),W=2.8,D=2.2,Hh=2.4,k=rnd(seed,1)<.5?0:1,c1=['#5f86a8','#6d9a96'][k],c2=['#7399ba','#81aca8'][k];/* two tones of one paint (Dec 23 2026: with white in turn the door, window and board left only two green scraps on a white front) */
  b.box(W+.1,.12,D+.1,H.stoneD,0,.06,0);
  // upright boards, 40 cm, two paints in turn (looks audit, Dec 22 2026: one box a wall has two triangles, so each wall was painted in two halves along its diagonal)
  for(const [len,out,a] of [[W+.1,D/2+.05,0],[W+.1,D/2+.05,PI],[D+.1,W/2+.05,PI/2],[D+.1,W/2+.05,-PI/2]] as const){const n=Math.round(len/.4),bw=len/n;
@@ -169,7 +169,7 @@ export function matchdayBoard(seed:number,w=2.8):HarbourProp{const b=kb(),g=kb()
  b.box(w+.1,h+.1,.1,H.navyD,0,y0+h/2,0).box(w+.5,.08,.6,H.red,0,y0+h+.3,.05,-.18).box(w+.6,.12,.12,H.white,0,y0+h+.2,.3);
  for(const s of [-1,1]){b.beam([s*w*.3,y0+h+.12,.08],[s*w*.3,y0+h+.12,.4],.04,.04,H.iron).cyl(.05,.14,.1,H.navy,s*w*.3,y0+h+.08,.4,6);g.cyl(.08,.06,.04,H.lit,s*w*.3,y0+h+.02,.4,6);}
  b.kit(football(.12,H.navyD),0,y0+h+.48,.05);
- return {body:b.done(),glow:g.done(),signs:[{r:'board',w,h:w/2,x:0,y:y0+h/2,z:.056}],solid:[[-(w/2+.08),0,.25,.25],[w/2+.08,0,.25,.25]],spots:[{x:0,y:y0+h,z:.6,r:2.8,halo:.35}],noLand:[[0,.1,w+.8,.6,y0,y0+h+.8]]};}
+ return {body:b.done(),glow:g.done(),signs:[{r:'board',w,h:w/2,x:0,y:y0+h/2,z:.056},{r:'board',w,h:w/2,x:0,y:y0+h/2,z:-.056,yaw:PI}],solid:[[-(w/2+.08),0,.25,.25],[w/2+.08,0,.25,.25]],spots:[{x:0,y:y0+h,z:.6,r:2.8,halo:.35}],noLand:[[0,.1,w+.8,.6,y0,y0+h+.8]]};}
 /** A harbour lamp: striped standard on a chained base, a caged ship's lantern on a swan arm, a club pennant on a bracket. */
 export function harbourLamp(seed:number,set=0,halo=.45):HarbourProp{const b=kb(),g=kb(),Hh=3.4,[c1,c2]=KIT_SETS[set%KIT_SETS.length];
  b.cyl(.2,.26,.36,H.navyD,0,.18,0,8).cyl(.07,.09,Hh,(_x,y)=>Math.floor((y+Hh/2)/.42)%2||y<-Hh/2+.8?H.navy:H.white,0,Hh/2,0,8).cyl(.12,.12,.06,H.brass,0,.38,0,8);
@@ -206,7 +206,7 @@ export function bellPost(seed:number):HarbourProp{const b=kb(),c=pick([H.navy,H.
  b.box(.24,.12,.24,H.navyD,0,.06,0);return {body:b.done(),solid:[[0,0,.25,.25]],signs:[{r:'bell',w:.5,h:.4,x:0,y:1.3,z:.085}]};}
 /** "No diving" sign on a short post (atlas `diving`). Front = +z. */
 export function noDiving(_seed:number):HarbourProp{const b=kb();b.box(.1,1.6,.1,H.white,0,.8,0).box(1.02,.52,.05,H.red,0,1.5,0);
- return {body:b.done(),signs:[{r:'diving',w:.94,h:.47,x:0,y:1.5,z:.03}],solid:[[0,0,.2,.2]]};}
+ return {body:b.done(),signs:[{r:'diving',w:.94,h:.47,x:0,y:1.5,z:.03},{r:'diving',w:.94,h:.47,x:0,y:1.5,z:-.055,yaw:PI}],solid:[[0,0,.2,.2]]};}
 /** Signal flags on a line from the origin to `to` (hung like bunting: the dresser lifts it to its height): square flags in two-colour
  *  patterns (halves, quarters, border, cross, diagonal) like the real code flags, not spelling anything. */
 export function signalFlags(seed:number,to:P3,sag=.4):HarbourProp{const b=kb(),L=Math.hypot(to[0],to[2]),n=Math.max(2,Math.floor(L/.62)),yaw=Math.atan2(to[0],to[2])-PI/2;
@@ -231,7 +231,7 @@ export function seaMural(seed:number,w=8,h=1.7):HarbourProp{const b=kb(),z=.012;
  const kits=[KIT_SETS[1],KIT_SETS[3],KIT_SETS[2]],xs=[-w*.3,-w*.02,w*.27];
  xs.forEach((x,i)=>beanSil(b,x,.72,z+.004,1.15,kits[i][0],kits[i][1],i===1?BEAN_POSES.header:i===0?BEAN_POSES.cheer:BEAN_POSES.striker,i===1?H.white:null));
  for(let i=0;i<5;i++){const u=i/4;b.add(new T.CircleGeometry(.035,5),H.white,-w*.22+u*w*.2,1.25+Math.sin(u*PI)*.28,z+.003);}
- return {body:b.done(),signs:[{r:'mural',w:w*.5,h:w*.5*80/512,x:w*.18,y:h-.22,z:.02}],solid:[[0,-.15,w,.34]]};}
+ return {body:b.done(),signs:[{r:'mural',w:w*.5,h:w*.5*80/512,x:w*.18,y:h-.22,z:.02},{r:'mural',w:w*.7,h:w*.7*80/512,x:0,y:h*.55,z:-.31,yaw:PI}],solid:[[0,-.15,w,.34]]};}
 /** The dockside kick-about cage: posts and a top frame, nets on three sides (the front, +z, open), a mini goal against the back net, a
  *  ball and a painted line; the name plate on the front beam (atlas `cage`). Origin = the cage's centre. */
 export function kickCage(seed:number,w=5,d=3.2,h=2.4):HarbourProp{const b=kb(),c=pick([H.navy,H.red],seed,1),net=H.net;
@@ -247,7 +247,7 @@ export function kickCage(seed:number,w=5,d=3.2,h=2.4):HarbourProp{const b=kb(),c
 /** A place-name board on two posts with a rope trim and a life ring (atlas `walk` or `jetty`). Front = +z. */
 export function nameBoard(seed:number,region:'walk'|'jetty'='walk',w=2.4):HarbourProp{const b=kb(),y=1.55;for(const s of [-1,1])b.box(.14,y+.55,.14,H.woodD,s*(w/2+.05),(y+.55)/2,0).add(new T.IcosahedronGeometry(.1,0),H.brass,s*(w/2+.05),y+.62,0);
  b.box(w+.1,.5,.08,H.navy,0,y+.15,0);b.rope([-w/2,y-.16,.05],[w/2,y-.16,.05],.05,.025,H.rope,6);b.kit(lifebuoy(seed,.24),-w/2+.2,y-.5,.1);
- return {body:b.done(),signs:[{r:region,w:w-.1,h:(w-.1)*64/256,x:0,y:y+.15,z:.045}],solid:[[-(w/2+.05),0,.22,.22],[w/2+.05,0,.22,.22]]};}
+ return {body:b.done(),signs:[{r:region,w:w-.1,h:(w-.1)*64/256,x:0,y:y+.15,z:.045},{r:region,w:w-.1,h:(w-.1)*64/256,x:0,y:y+.15,z:-.045,yaw:PI}],solid:[[-(w/2+.05),0,.22,.22],[w/2+.05,0,.22,.22]]};}
 /** A gull standing on a rail post top (static): only the bird, at height h. */
 export function gullOn(seed:number,h=1.08):HarbourProp{const b=kb();gull(b,0,h,0,rnd(seed,1)*6.28);return {body:b.done()};}
 /** A compass rose inlaid in the deck (flat, walk-through): a ring, eight points in two paints, an N, a football at its heart. */

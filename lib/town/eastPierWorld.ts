@@ -6,7 +6,7 @@ import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields insi
 // the same stone skirt, pale foam line, riprap boulders and fading shallows (coralCayWorld.ts). Lamps reuse the street-lamp
 // pieces: the '#ffe8ae' lens is the shared emissive lamp lens and each lamp adds a site to the night light-pool batch.
 import {comicOn} from '../graphics/comicLook';import {facadesOn} from './comicFacadesDress';
-import {groundingOn} from './grounding';
+import {groundingOn} from './grounding';import {bothFaces} from './signPosts';
 import {lampPost} from './lampPost';
 import * as T from 'three';
 import {puffGeo,softOn,softLow} from '../graphics/softBox';
@@ -163,8 +163,8 @@ export function* buildEastPier__steps({box,cylinder,put,sign,obstacles,assets,pr
   const bx=-c.tz*.14,bz=c.tx*.14;
   prop('sign',()=>{for(const d of [-1.3,1.3])cylinder(.07,2.2,POST,c.x+c.tx*d+bx,1.32,c.z+c.tz*d+bz);
   box(3.1,1.05,.12,'#294f43',c.x,1.97,c.z).rotation.y=yaw;
-  sign('JETTY SHOOTING CHALLENGE',2.9,.42,c.x+ix,2.27,c.z+iz,'#294f43','#f4cc7c',yaw);
-  sign('PICK YOUR SPOT · LAND IT IN THE RING',2.9,.34,c.x+ix,1.77,c.z+iz,'#294f43','#fff0cf',yaw);});
+  bothFaces(sign('JETTY SHOOTING CHALLENGE',2.9,.42,c.x+ix,2.27,c.z+iz,'#294f43','#f4cc7c',yaw),.14,.8);
+  bothFaces(sign('PICK YOUR SPOT · LAND IT IN THE RING',2.9,.34,c.x+ix,1.77,c.z+iz,'#294f43','#fff0cf',yaw),.14,.8);});
   for(const d of [-1.3,1.3])obstacles.push({x:c.x+c.tx*d+bx,z:c.z+c.tz*d+bz,w:.2,d:.2});}if(paceDue())yield;
  return {lampSites,destination:{name:'East Jetty',x:P.cx,z:P.cz}};
 }

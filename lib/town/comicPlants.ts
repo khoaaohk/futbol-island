@@ -13,7 +13,13 @@
  */
 import * as T from 'three';
 import {rnd,KitBuilder,COMIC_PAINT,football,type Kit} from './comicProps';
-import {heroTree,type TreeSpecies} from './comicTrees';
+import {heroTree,comicClump,type TreeSpecies} from './comicTrees';
+const _lc=new T.Color();
+/** A leafy bush for a comic kit: the island's mound (comicTrees comicClump: 20 triangles, its own leaf greens) in place of a clipped
+ *  80-triangle ball. y = its centre, `foot` = the ground below it. */
+export function leafMound(b:KitBuilder,x:number,y:number,z:number,r:number,sy:number,seed:number,foot=0){
+ const g=comicClump(r,r*sy,r,seed,foot-y),c=g.userData.leafShade as Float32Array;let i=0;
+ return b.add(g,()=>{const k=9*i++;return '#'+_lc.setRGB(Math.min(1,c[k]),Math.min(1,c[k+1]),Math.min(1,c[k+2])).getHexString();},x,y,z);}
 
 export type FrondData={positions:number[];tint:number[];triangles:number};
 /** Tint multipliers on the frond's base paint (world.ts keeps the shipped greens): top leaflets alternate, the underside is lighter and warmer, the midrib pale. */
