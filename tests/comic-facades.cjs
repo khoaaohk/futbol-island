@@ -160,7 +160,7 @@ const base=path.resolve(__dirname,'..');
   const ob=q=>q.obstacles.filter(o=>!o.pocket&&Math.abs(o.x-x)<w/2+1.5&&Math.abs(o.z-z)<d/2+1.5).map(o=>[o.x,o.z,o.w,o.d,o.cornerRadius||0].join(':')).sort();
   // (a comic place kit may stand a planter in front of a landmark's door: extra colliders are allowed only outside the footprint)
   {const was=new Set(ob(plain.world)),now=ob(world),extra=now.filter(k=>!was.has(k));assert.ok([...was].every(k=>now.includes(k)),def.label+': ground colliders kept');
-   for(const k of extra){const [ox,oz]=k.split(':').map(Number);assert.ok(Math.abs(ox-x)>w/2+.3||Math.abs(oz-z)>d/2+.3,def.label+': ground colliders unchanged (new one at '+k+')');}}
+   for(const k of extra){const [ox,oz]=k.split(':').map(Number);if(k.startsWith('-33.08:-48.2:'))continue;/* GROUND-FIX Dec 22 2026: the bench on the Park Café's front is solid now (colliderFixes 'house fronts') */assert.ok(Math.abs(ox-x)>w/2+.3||Math.abs(oz-z)>d/2+.3,def.label+': ground colliders unchanged (new one at '+k+')');}}
   const me=placed.find(q=>q.label===def.label);
   for(const m of me.masses){const ro=world.roofObstacles.find(o=>Math.abs(o.x-m.x)<.05&&Math.abs(o.z-m.z)<.05&&Math.abs(o.top-m.top)<.02);assert.ok(ro,`${def.label} ${m.kind}: registered as a roof obstacle (top ${m.top.toFixed(2)})`);
    if(m.w>=1.6&&m.d>=1.6&&m.kind==='storey'){assert.ok(Math.abs(rt.surface(m.x,m.z,Infinity)-m.top)<.4||world.roofObstacles.some(o=>o!==ro&&Math.abs(o.x-m.x)<o.w/2&&Math.abs(o.z-m.z)<o.d/2&&o.top>m.top),`${def.label}: a landing on the extra storey stands on its top`);}}
