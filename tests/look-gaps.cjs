@@ -34,5 +34,19 @@ const base=path.resolve(__dirname,'..');
    for(const s of [-1.2,-.4,0,.4,1.2])for(const y of [.4,1.6]){const p=[ex+dx*1.5-dz*s,y,ez+dz*1.5+dx*s];
     for(let i=0;i<60;i++){const ty=-.25+1.4*((i*.618)%1),q=(i/60-.5)*1.1,d=[ex-dz*q-p[0],ty-p[1],ez+dx*q-p[2]],k=Math.hypot(...d),h=first(F,p,d.map(v=>v/k),20);if(h)seen++;if(h<0)holes++;}}}
   ok(seen>300&&holes===0,`${name}: ${holes} of ${seen} looks at its ends go into the hollow wall`);}
+ // 3 ------------------------------------------------------------------------- the huts' timber and small windows (hutTrim): nothing loose, no backs
+ for(const [name,R,o] of [['Cay hut home',2.2,{y0:-.3,y1:2.47,ring:2.08,ports:[[Math.PI,1.5],[-Math.PI*.62,1.5]]}],['Summit hut',2.3,{y0:0,y1:2.27,ring:1.9,ports:[[Math.PI*.5,1.45],[Math.PI,1.45],[-Math.PI*.5,1.45]]}]]){
+  const parts=H.hutTrim(R,o),F=soup(parts.map(p=>p.geo)),tris=F.length/9;ok(tris>60&&tris<900,`${name}: the timber trim has ${tris} triangles`);
+  // every piece starts at the wall (a flat pane's corners stand 2 cm off the round wall; exact distances: tests/look-homes.cjs)
+  for(const p of parts){const q=p.geo.getAttribute('position');let near=1e9;for(let i=0;i<q.count;i++)near=Math.min(near,Math.hypot(q.getX(i),q.getZ(i))-R);ok(near<.03,`${name}: a piece of trim hangs ${(near*100).toFixed(1)} cm off the wall`);}}
+ // 4 ------------------------------------------------------------------------------------------------- soft boxes without an underside reach their foot
+ const SB=load(path.join(base,'lib/graphics/softBox.ts'));
+ for(const [w,h,d] of [[1,1,1],[4,.32,4],[.5,1.6,.5],[6,.5,1.2]]){const g=SB.softBoxGeometry(w,h,d,{openBottom:true,puff:w>3?0:1}),q=g.getAttribute('position'),ix=g.index?[...g.index.array]:[...Array(q.count).keys()],key=i=>[q.getX(i),q.getY(i),q.getZ(i)].map(v=>Math.round(v*1e4)).join(),edges=new Map();let lo=1e9;
+  for(let i=0;i<q.count;i++)lo=Math.min(lo,q.getY(i));ok(Math.abs(lo+h/2)<.002,`open soft box ${w}x${h}x${d} ends ${((lo+h/2)*100).toFixed(1)} cm over its foot`);
+  for(let k=0;k<ix.length;k+=3){const c=[0,1,2].map(j=>key(ix[k+j]));if(new Set(c).size<3)continue;for(let j=0;j<3;j++){const e=[c[j],c[(j+1)%3]].sort().join('|');edges.set(e,(edges.get(e)||0)+1);}}
+  // the only open edges are the rim at the foot
+  let open=0;for(const [e,n] of edges)if(n===1&&!e.split('|').every(v=>Math.abs(+v.split(',')[1]/1e4+h/2)<.003))open++;ok(open===0,`open soft box ${w}x${h}x${d}: ${open} open edges above its foot`);}
+ // 5 ------------------------------------------------------------------------------------------------- a one-storey cottage's front windows are windows
+ {const src=fs.readFileSync(path.join(base,'lib/town/comicFacades.ts'),'utf8'),m=src.match(/low\?\.9:1\.1,[^;]*?low\?Math\.max\((\.\d+),yF-/);ok(m&&+m[1]>=.6,'the low cottage front has windows of at least 60 cm (they were 15 cm slits)');}
  console.log('look-gaps: '+checks+' checks passed');
 })().catch(e=>{console.error(e.message||e);process.exit(1);});

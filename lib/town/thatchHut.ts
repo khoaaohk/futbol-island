@@ -85,5 +85,26 @@ export function hutWindow(y:number,rr=.3):HutPart[]{
  const ring=new T.TorusGeometry(rr,.065,6,16);ring.translate(0,y,0);
  return [{geo:pane,color:'#2f3d3c'},{geo:ring,color:'#8a6a48'}];
 }
+/** What makes the drum a built house from its sides and back (looks audit, Dec 22 2026: "completely bare, like a tin"): timber posts let
+ *  into the clay from the ground to the eave, a ring beam over the door's head and small round windows. The door faces +z, heights are the
+ *  builder's own. Only faces a walker can see, in the two paints the door and window already use: ~42 triangles a window + 100.
+ *  `ports`: [direction from the door (radians), centre height]; `keep`: directions left free of posts and ports (the builder's own hatch). */
+export function hutTrim(R:number,o:{y0:number;y1:number;ring:number;ports:readonly (readonly [number,number])[];keep?:readonly number[]}):HutPart[]{
+ type P3=[number,number,number];const wood={p:[] as number[],i:[] as number[]},pane={p:[] as number[],i:[] as number[]};
+ const quad=(g:{p:number[];i:number[]},...q:P3[])=>{const n=g.p.length/3;for(const v of q)g.p.push(...v);for(let k=1;k<q.length-1;k++)g.i.push(n,n+k,n+k+1);};
+ /** direction a, distance r, height y, `s` m sideways along the wall */
+ const at=(a:number,r:number,y:number,s=0):P3=>[Math.sin(a)*r+Math.cos(a)*s,y,Math.cos(a)*r-Math.sin(a)*s];
+ const clear=(a:number)=>!(o.keep??[]).some(k=>Math.abs(Math.atan2(Math.sin(a-k),Math.cos(a-k)))<.42);
+ for(let k=0;k<6;k++){const a=.47+k*(Math.PI*2-.94)/5,f=R+.055,b=R-.04,w=.065,v=.08,{y0,y1}=o;if(!clear(a))continue;
+  quad(wood,at(a,f,y0,-w),at(a,f,y0,w),at(a,f,y1,w),at(a,f,y1,-w));
+  quad(wood,at(a,f,y0,w),at(a,b,y0,v),at(a,b,y1,v),at(a,f,y1,w));quad(wood,at(a,b,y0,-v),at(a,f,y0,-w),at(a,f,y1,-w),at(a,b,y1,-v));}
+ // the ring beam: 16 hewn lengths, proud of the 32-sided wall at their middles too; the face leans back into the wall, so its top needs no lid
+ for(let k=0;k<16;k++){const a=k/16*Math.PI*2,b=(k+1)/16*Math.PI*2,r=R+.1,y=o.ring;quad(wood,at(a,r,y),at(b,r,y),at(b,R-.012,y+.14),at(a,R-.012,y+.14));quad(wood,at(a,R-.03,y),at(b,R-.03,y),at(b,r,y),at(a,r,y));}
+ for(const [a,y] of o.ports){if(!clear(a))continue;const n=8,F=R+.045,c=(k:number,r:number):[number,number]=>[Math.sin((k+.5)/n*Math.PI*2)*r,y+Math.cos((k+.5)/n*Math.PI*2)*r],V=(k:number,r:number,out:number)=>{const [s,h]=c(k,r);return at(a,out,h,s);};
+  quad(pane,...Array.from({length:n},(_,k)=>V(n-1-k,.365,F-.03)));// as wide as the frame: a look along the wall must not slip past its edge
+  for(let k=0;k<n;k++){quad(wood,V(k+1,.27,F),V(k+1,.37,F),V(k,.37,F),V(k,.27,F));quad(wood,V(k+1,.37,F),V(k+1,.37,R-.06),V(k,.37,R-.06),V(k,.37,F));}
+  quad(wood,at(a,F-.004,y-.29,-.025),at(a,F-.004,y-.29,.025),at(a,F-.004,y+.29,.025),at(a,F-.004,y+.29,-.025));quad(wood,at(a,F-.006,y-.025,-.29),at(a,F-.006,y-.025,.29),at(a,F-.006,y+.025,.29),at(a,F-.006,y+.025,-.29));}
+ return [{geo:finish(wood.p,wood.i),color:'#8a6a48'},...(pane.i.length?[{geo:finish(pane.p,pane.i),color:'#2f3d3c'}]:[])];
+}
 /** Places a door / window part on the drum: turned to face direction `yaw` (atan2(dx, dz)), `out` m from the centre. */
 export function onDrum(parts:HutPart[],yaw:number,out:number,y0=0){for(const p of parts){p.geo.translate(0,y0,out);p.geo.rotateY(yaw);}return parts;}

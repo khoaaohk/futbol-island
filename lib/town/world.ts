@@ -580,7 +580,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const w=square?(quarter?.7:2):Math.abs(c)*2+Math.abs(s)*.7,d=square?(quarter?2:.7):Math.abs(s)*2+Math.abs(c)*.7;
     assets.push(yaw===0?{kind:'bench',x,z,w,d}:{kind:'bench',x,z,w,d,yaw:+yaw.toFixed(4)});
     const part=(bw:number,bh:number,bd:number,lx:number,y:number,lz:number,color:string)=>{const m=box(bw,bh,bd,color,x+lx*c+lz*s,y,z-lx*s+lz*c);if(yaw!==0)m.rotation.y=yaw;return m;};
-    part(2,.12,.65,0,.58,0,'#a67d55');part(2,.45,.09,0,.91,-.25,'#a67d55');
+    part(2,.12,.65,0,.58,0,'#a67d55');part(2,.52,.09,0,.875,-.25,'#a67d55');/* its foot is 2 cm in the seat: 4.5 cm over it and on no brackets, every back hung in the air */
     for(const dx of [-.75,.75])part(.13,.5,.5,dx,.27,0,'#385a4e');
     // the collider turns with the bench: one box when it is square to the axes, else three short boxes along its length
     // (scatter passes: the pre-turn 2 x 0.7 footprint, scatterFootprint.ts)
@@ -617,6 +617,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     // SIGN_POST_SET behind the face (hidden by it from the readable side) and the same mesh and material, turned round (no new
     // texture or program), closes the back twice that far behind: the arch reads both ways, the posts sandwiched between faces.
     const face=sign(text,8,.9,x,2.5,z,'#477c6a'),back=face.clone();back.position.z=z-SIGN_POST_SET*2;back.rotation.y=Math.PI;town.add(back);
+    box(8.2,1.02,SIGN_POST_SET*2-.03,'#9d805b',x,2.5,z-SIGN_POST_SET);// the board between the faces: from the side they were two sheets with air between them
     for(const dx of [-3.3,3.3]){cylinder(.06,2.4,'#9d805b',x+dx,1.2,z-SIGN_POST_SET);obstacles.push({x:x+dx,z:z-SIGN_POST_SET,w:.15,d:.15});}
   }if(paceDue())yield;
   function arcadeWalk(x:number,z:number,w:number){
@@ -1462,7 +1463,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Kick audit (Nov 13 2026): the shelter and its sign shiver as one ('post') when a ball hits a post.
   prop('post',()=>{box(7,.18,3,'#d2bc94',72,3,-27);
   for(const x of [69,75])box(.15,3,.15,'#9d805b',x,1.5,-27);
-  sign('ISLAND SHUTTLE',5,.65,72,2.45,-26.82,'#477c6a');});if(paceDue())yield;
+  // on a board that hangs from the roof slab (it hung in the air 13 cm under it)
+  box(5.2,.85,.12,'#9d805b',72,2.53,-26.89);sign('ISLAND SHUTTLE',5,.65,72,2.48,-26.82,'#477c6a');});if(paceDue())yield;
   for(const x of [69,75]){if(paceDue())yield;obstacles.push({x,z:-27,w:.2,d:.2});}
   for(const [x,z] of [[64,-70],[114,-87],[138,-47],[211,-45]]){if(paceDue())yield;
     treePit(x,z,4,5);tree(x,z);
@@ -1535,7 +1537,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   prop('fence',()=>{for(const x of DOCK_BEACH_GATE){cylinder(.11,1.3,'#9d805b',x,.65,215);put(new T.SphereGeometry(.14,8,6),'#eddfbb',x,1.36,215);}});
   tintGroundMesh(box(DOCK_BEACH_GATE[1]-DOCK_BEACH_GATE[0],.05,1.6,'#d9c08e',(DOCK_BEACH_GATE[0]+DOCK_BEACH_GATE[1])/2,-.02,215.9),'sand');
   // The level paved forecourt meets the dock directly; no bridge or interior rails.
-  sign('FERRY DOCK',12,1.8,222,4.2,190.1,'#294f43','#f4cc7c');if(paceDue())yield;
+  // Looks audit (Dec 22 2026): a plate is drawn from its front only; from behind, a sign without a board was two bare posts.
+  box(12.3,2,.22,'#9d805b',222,4.2,190);sign('FERRY DOCK',12,1.8,222,4.2,190.12,'#294f43','#f4cc7c');if(paceDue())yield;
   for(const x of [216,228]){if(paceDue())yield;cylinder(.1,4.4,'#9d805b',x,2.2,190);}
   for(const z of [196,202]){if(paceDue())yield;bench(213,z===202?200:z,'S',z===202?[213,202]:undefined);planter(216,z);}/* benches3: Seo-yeon's bench 2 m back from the Dockside Kick cage (her knees were 0.5-1 m from its net) */
   // Moored passenger ferry, animated by the existing island frame loop.
@@ -1582,7 +1585,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Full net barrier prevents walking or riding through the mesh.
   obstacles.push({x:72,z:198,w:.12,d:9.2});
   bench(86,198,'auto');palm(88,203,5.5);if(paceDue())yield;
-  sign('BEACH VOLLEYBALL',5.8,.7,84,1.8,191,'#477c6a');
+  box(6,.86,.12,'#9d805b',84,1.8,190.93);sign('BEACH VOLLEYBALL',5.8,.7,84,1.8,191,'#477c6a');
   for(const x of [81.5,86.5]){if(paceDue())yield;cylinder(.055,1.8,'#9d805b',x,.9,191-SIGN_POST_SET);}// behind the face (signs audit, Nov 25 2026)
 
 
@@ -1684,7 +1687,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   path(208,-15,42,38);
   path(181,-15,14,4); // Connect the Coaches walkway directly to the garden gate.
-  prop('sign',()=>{sign('COMMUNITY GARDEN',13,1.1,207,2.5,5.5,'#477c6a');
+  prop('sign',()=>{box(13.3,1.3,.18,'#9d805b',207,2.5,5.4);sign('COMMUNITY GARDEN',13,1.1,207,2.5,5.5,'#477c6a');
   for(const x of [201,213])cylinder(.08,2.4,'#9d805b',x,1.2,5.5);});if(paceDue())yield;
   for(const x of [201,213]){if(paceDue())yield;obstacles.push({x,z:5.5,w:.2,d:.2});}
   const gardenPlantMaterials=new Map<T.Material,T.MeshStandardMaterial>();
@@ -1787,10 +1790,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   // Eight planted benches surround a broad central aisle, visible through glass.
   for(const x of [192,197,207,212]){if(paceDue())yield;for(const z of [14.5,23.5]){if(paceDue())yield;
-    box(3,.62,5.8,'#a67d55',x,.49,z);box(2.7,.09,5.5,'#6e5540',x,.85,z);
+    box(3,.74,5.8,'#a67d55',x,.43,z)/* down to the floor (looks audit, Dec 22 2026: 10 cm of air under it) */;box(2.7,.09,5.5,'#6e5540',x,.85,z);
     obstacles.push({x,z,w:3,d:5.8});
     for(const dz of [-1.8,0,1.8]){if(paceDue())yield;
-      const plant=put(new T.IcosahedronGeometry(.7,0),x<202?'#739568':'#477c6a',x,1.5,z+dz);plant.scale.set(1.3,.85,1);
+      const plant=put(new T.IcosahedronGeometry(.7,0),x<202?'#739568':'#477c6a',x,1.36,z+dz);plant.scale.set(1.3,.85,1);
       if(dz===0){cylinder(.035,1.65,'#9d805b',x,1.65,z);put(new T.IcosahedronGeometry(.2,0),'#bd7657',x+.35,1.6,z);}
     }
   }}if(paceDue())yield;
@@ -1809,6 +1812,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       obstacles.push({x,z:z+side*.85,w:.16,d:1.7});
     }
   }if(paceDue())yield;
+  // boards behind both: from inside, through the glass and the open doors, the plates were not there
+  box(12.2,1,.06,'#9d805b',gh.x,3.88,28.2);box(9.2,.6,.08,'#9d805b',gh.x,3.05,28.22);
   sign('COMMUNITY GREENHOUSE',12,.85,gh.x,3.88,28.25,'#477c6a');
   sign('GROW & SHARE · MATCH-DAY TABLE',9,.48,gh.x,3.05,28.28,'#eddfbb','#365b56');
   path(202,19,3.8,24);destinations.push({name:'Community Greenhouse',x:202,z:29.3});

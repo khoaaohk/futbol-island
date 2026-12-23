@@ -65,7 +65,9 @@ export type SoftOpts = {
   dome?: number;
   /** Inflate pass strength (0..2): per-axis radii (puffRadii), a domed top and the puff shading key. 0 / absent = the sweep's box. */
   puff?: number;
-  /** Leave out the faces looking down (a buried foot, a cap on a post, a coping on a wall): never seen, ~a third of a chamfer's triangles. */
+  /** No underside, and the sides run straight down to it (a piece standing on the ground, a cap on a post, a coping on a wall): never seen,
+   *  ~a third of a chamfer's triangles. (Until Dec 22 2026 the lower roll was dropped with the underside: a puffed counter, planter or gate
+   *  pier then ended 10 to 40 cm above the ground, open, with a few loose corner triangles hanging under it.) */
   openBottom?: boolean;
   /** Per-axis radius caps (m) for the puff radii: e.g. a wall run's long axis kept tight so runs meet without a pinch. */
   maxR?: [number, number, number];
@@ -92,7 +94,7 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
   const dome = (o.dome ?? 0) < 0 ? 0 : Math.max(0, o.dome ?? 0, pf > 0 ? Math.min(.35 * h, .09 * Math.min(w, d)) * Math.min(1.4, pf) : 0);// dome < 0: a flat top (a roof slab)
   const I = H.map((v, k) => v - R[k]);
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [], idx: number[] = [];
-  const groups: [number, number][] = [];
+  const groups: [number, number][] = [], open = !!o.openBottom;
   const p = [0, 0, 0], q = [0, 0, 0];
   const push = (pt: number[], n: number[], u: number, v: number) => { pos.push(pt[0], pt[1], pt[2]); nrm.push(n[0], n[1], n[2]); uv.push(u, v); return pos.length / 3 - 1; };
   // Outward-facing triangle (convex shape around the origin: flip when the face normal points inward).
@@ -117,15 +119,16 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
       const n = [0, 0, 0]; n[a] = s;
       const vs: number[] = [];
       for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        p[a] = s * H[a]; p[ua] = su * I[ua]; p[va] = sv * I[va];
+        const foot = open && va === 1 && sv < 0;// open: a side face stands on the underside's plane
+        p[a] = s * H[a]; p[ua] = su * I[ua]; p[va] = foot ? -H[1] : sv * I[va];
         // inflate pass: the inset corners lean their normals out over the chamfer (pillow shading on a 44-tri piece)
-        const bn = pf > 0 ? [0, 0, 0] : n; if (pf > 0) { bn[a] = s; bn[ua] = su * .55; bn[va] = sv * .55; const l = Math.hypot(bn[0], bn[1], bn[2]); bn[0] /= l; bn[1] /= l; bn[2] /= l; }
+        const bn = pf > 0 ? [0, 0, 0] : n; if (pf > 0) { bn[a] = s; bn[ua] = su * .55; bn[va] = foot ? 0 : sv * .55; const l = Math.hypot(bn[0], bn[1], bn[2]); bn[0] /= l; bn[1] /= l; bn[2] /= l; }
         const vi = push(p, bn, (su + 1) / 2, (sv + 1) / 2); corner.set(`${a}:${s}:${ua}:${su}:${va}:${sv}`, vi); vs.push(vi);
       }
       if (topDome(f)) {
         p[a] = s * H[a] + dome; p[ua] = 0; p[va] = 0; const c = push(p, n, .5, .5);
         for (let k = 0; k < 4; k++) tri(vs[k], vs[(k + 1) % 4], c);
-      } else quad(vs[0], vs[1], vs[2], vs[3]);
+      } else if (!open || f !== 3) quad(vs[0], vs[1], vs[2], vs[3]);
       groups.push([start, idx.length - start]);
     }
     // prebuilt-5 (Dec 1 2026): the corner keys parsed once (they were split and parsed ~1700 times a box); same order, same answer
@@ -140,10 +143,11 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
     const start = idx.length;
     // 12 edges: for each pair of axes (a, b) and signs, the strip between face a and face b along the third axis c.
     for (const [a, b, c] of [[0, 1, 2], [0, 2, 1], [1, 2, 0]]) for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
+      if (open && (a === 1 && sa < 0 || b === 1 && sb < 0)) continue;
       const a0 = key(a, sa, b, sb, c, -1), a1 = key(a, sa, b, sb, c, 1), b0 = key(b, sb, a, sa, c, -1), b1 = key(b, sb, a, sa, c, 1);
       quad(a0, a1, b1, b0);
     }
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) tri(key(0, sx, 1, sy, 2, sz), key(1, sy, 0, sx, 2, sz), key(2, sz, 0, sx, 1, sy));
+    for (const sx of [-1, 1]) for (const sy of open ? [1] : [-1, 1]) for (const sz of [-1, 1]) tri(key(0, sx, 1, sy, 2, sz), key(1, sy, 0, sx, 2, sz), key(2, sz, 0, sx, 1, sy));
     // The strips and corners ride in the last group (multi-material users: they take the -z face's material).
     last[1] += idx.length - start;
   } else {
@@ -157,20 +161,21 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
     for (let f = 0; f < 6; f++) {
       const [a, s, ua, va] = FACES[f];
       const U = samples(ua), V = samples(va), n = U.length;
-      const start = idx.length;
+      const start = idx.length, side = open && va === 1;// open: a side face's lower roll is folded away, its wall goes down to the underside's plane
+      if (open && f === 3) { groups.push([start, 0]); continue; }
       const grid: number[] = [];
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        p[a] = s * H[a]; p[ua] = U[i]; p[va] = V[j];
+        p[a] = s * H[a]; p[ua] = U[i]; p[va] = side && j <= seg ? -I[1] : V[j];
         for (let k = 0; k < 3; k++) q[k] = Math.max(-I[k], Math.min(I[k], p[k]));
         // ellipsoid corner (radii R): unit direction in the corner's scaled frame, point on the ellipsoid, its true normal
         let dx = (p[0] - q[0]) / R[0], dy = (p[1] - q[1]) / R[1], dz = (p[2] - q[2]) / R[2];
         const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
-        const pt = [q[0] + R[0] * dx, q[1] + R[1] * dy, q[2] + R[2] * dz];
+        const pt = [q[0] + R[0] * dx, side && j <= seg ? -H[1] : q[1] + R[1] * dy, q[2] + R[2] * dz];
         let nx = dx / R[0], ny = dy / R[1], nz = dz / R[2]; const ln = Math.hypot(nx, ny, nz) || 1; nx /= ln; ny /= ln; nz /= ln;
         grid.push(push(pt, [nx, ny, nz], (U[i] / H[ua] + 1) / 2, (V[j] / H[va] + 1) / 2));
       }
       const mid = seg; // the centre cell (between -I and I)
-      for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      for (let j = side ? seg : 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
         const v00 = grid[j * n + i], v10 = grid[j * n + i + 1], v11 = grid[(j + 1) * n + i + 1], v01 = grid[(j + 1) * n + i];
         if (i === mid && j === mid && topDome(f)) {
           const nn = [0, 0, 0]; nn[a] = 1; p[a] = H[a] + dome; p[ua] = 0; p[va] = 0;
@@ -186,18 +191,6 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
       }
       groups.push([start, idx.length - start]);
     }
-  }
-  if (o.openBottom) {
-    // drop every triangle whose geometric normal looks down (the -y face, its edge strips and corners); groups shrink to match
-    const out: number[] = [];
-    for (const g of groups) { const st = out.length;
-      for (let t = g[0]; t < g[0] + g[1]; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
-        const e1x = pos[b] - pos[a], e1z = pos[b + 2] - pos[a + 2], e2x = pos[c] - pos[a], e2z = pos[c + 2] - pos[a + 2];
-        const e1y = pos[b + 1] - pos[a + 1], e2y = pos[c + 1] - pos[a + 1];
-        const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-        if (ny < -.3 * Math.hypot(nx, ny, nz)) continue; out.push(idx[t], idx[t + 1], idx[t + 2]); }
-      g[0] = st; g[1] = out.length - st; }
-    idx.length = 0; idx.push(...out);
   }
   // Puff shading key (inflate pass): 1 at the dome's crown, 0 elsewhere; the batching pass turns it + the normal into the baked light.
   let crown: Float32Array | null = null;

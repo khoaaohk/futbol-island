@@ -233,7 +233,7 @@ function plazaWalls(t:Tools){
     else{tris+=blockFace(t,[{x:a,z:z-h,top,foot:fa},{x:b,z:z-h,top,foot:fb}],WALL.stone,0,.3,k+side*5+x0);tris+=blockFace(t,[{x:b,z:z+h,top,foot:fb},{x:a,z:z+h,top,foot:fa}],WALL.stone,0,.3,k+side*7+x0+1);
     t.put(pbox(len,.12,PLAZA_WALL.thick+.14),WALL.coping,(a+b)/2,top+.06,z);tris+=12;}
     // the pier at the segment's lower end (and one at the run's top): the step happens behind it
-    for(const px of k?[b]:[a,b]){const g=westGround(px,z),ph=top+.22-g+.3;t.put(pbox(.66,ph,.66),WALL.pilaster,px,g-.3+ph/2,z);t.put(pbox(.8,.16,.8),WALL.coping,px,top+.3,z);tris+=24;}}
+    for(const px of k?[b]:[a,b]){const g=westGround(px,z),ph=top+.22-g+.3;t.put(pbox(.66,ph,.66),WALL.pilaster,px,g-.3+ph/2,z);t.put(pbox(.8,.16,.8),WALL.coping,px,top+.25/* seated on the pier's rounded head */,z);tris+=24;}}
    t.obstacles.push({x:(x0+x1)/2,z,w:x1-x0+.6,d:.6});}}
  return tris;
 }
