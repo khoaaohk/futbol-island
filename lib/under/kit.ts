@@ -14,19 +14,19 @@ function branch(s:Shape,at:V3,h:number,n:number,thick:number,seed:number,l:Lod,P
   s.tube([pt(0),pt(.5),pt(1)],[thick*1.15,thick*.9,thick*.62],seg,{...P,tip:[0,P.tip?.[1]??.75]});
   if(fork)for(let k=0;k<pick(l,2,1);k++){const t0=.4+k*.22,q=pt(t0),a2=a+(k?-1:1)*(.8+r()*.5),L=H*(.36+r()*.14);s.tube([q,[q[0]+Math.cos(a2)*L*.42,q[1]+L*.55,q[2]+Math.sin(a2)*L*.42],[q[0]+Math.cos(a2)*L*.55,q[1]+L,q[2]+Math.sin(a2)*L*.55]],[thick*.85,thick*.75,thick*.5],seg,{...P,tip:[.15,P.tip?.[1]??.75]});}}
  return s;}
-function rock(s:Shape,at:V3,r:V3,seed:number,l:Lod){return s.blob(at,r,{c:seed%2?ROCK:ROCK2,tip:[0,.12],pat:.35,ps:.5},{seg:pick(l,11,7),rings:pick(l,7,4),rough:.24,freq:1.5,seed,low:.75});}
+function rock(s:Shape,at:V3,r:V3,seed:number,l:Lod){return s.blob(at,r,{c:seed%2?ROCK:ROCK2,tip:[0,.12],pat:.35,ps:.5},{seg:pick(l,14,8),rings:pick(l,8,4),rough:.15,freq:1.25,seed,low:.75});}
 function brain(s:Shape,at:V3,r:number,slot:.5|1,l:Lod){return s.blob(at,[r,r*.8,r],{slot,tip:[0,.28],pat:.75,ps:.36},{seg:pick(l,12,7),rings:pick(l,6,4),rough:.05,freq:1.2,seed:r*7,low:.8});}
 /** Stacked round shelves on a short foot: thin rims, light edges. */
 function table(s:Shape,at:V3,r:number,h:number,tiers:number,slot:.5|1,l:Lod,seed=1){
  const d=dice(seed);s.tube([[at[0],at[1],at[2]],[at[0],at[1]+h*.6,at[2]],[at[0],at[1]+h,at[2]]],[r*.22,r*.13,r*.3],pick(l,6,4),{slot,ao:[.5,.6]});
  for(let k=0;k<tiers;k++){const y=at[1]+h*(1-k*.42),R=r*(1-k*.13)*(k?.72:1),ox=at[0]+(k?(d()-.5)*r*1.1:0),oz=at[2]+(k?(d()-.5)*r*1.1:0),w=d()*9;
-  const rim=(a:number)=>R*(1+.10*Math.sin(a*5+w)+.05*Math.sin(a*9+w*2));
-  s.sheet(pick(l,18,9),pick(l,3,2),(u,v)=>{const a=u*TAU,q=rim(a)*v;return[ox+Math.cos(a)*q,y+.16*R*v*v+.035*R*v*Math.sin(a*5+w),oz+Math.sin(a)*q];},{slot,tip:[.04,.6],pat:.55,ps:1,ao:[.8,1]},R*3.4,R*1.1);
-  s.sheet(pick(l,18,8),1,(u,v)=>{const a=u*TAU,q=rim(a)*(1-v*.8);return[ox+Math.cos(a)*q,y+.16*R*(1-v)-.03*R-.14*R*v,oz+Math.sin(a)*q];},{slot,ao:[.7,.3]});}
+  const rim=(a:number)=>R*(1+.09*Math.sin(a*3+w)+(l?0:.05)*Math.sin(a*7+w*2));
+  s.sheet(pick(l,24,12),pick(l,3,2),(u,v)=>{const a=u*TAU,q=rim(a)*v;return[ox+Math.cos(a)*q,y+.16*R*v*v+.04*R*v*Math.sin(a*4+w),oz+Math.sin(a)*q];},{slot,tip:[.04,.6],pat:.55,ps:1,ao:[.8,1]},R*3.4,R*1.1);
+  s.sheet(pick(l,16,8),1,(u,v)=>{const a=u*TAU,q=rim(a)*(1-v*.8);return[ox+Math.cos(a)*q,y+.16*R*(1-v)-.03*R-.14*R*v,oz+Math.sin(a)*q];},{slot,ao:[.7,.3]});}
  return s;}
 function tubes(s:Shape,at:V3,h:number,n:number,slot:.5|1,l:Lod,seed:number){const r=dice(seed);
  for(let i=0;i<n;i++){const a=i/n*TAU+r(),d=i?.16+r()*.16:0,H=h*(i?.5+r()*.42:1),R=.105+.035*r(),lx=Math.cos(a)*d,lz=Math.sin(a)*d;
-  s.tube([[at[0]+lx*.6,at[1],at[2]+lz*.6],[at[0]+lx*1.1,at[1]+H*.55,at[2]+lz*1.1],[at[0]+lx*1.55,at[1]+H,at[2]+lz*1.55]],[R*.75,R,R*1.22],pick(l,8,5),{slot,tip:[0,.55],pat:.3,ps:3},{open:true});}
+  const A:V3=[at[0]+lx*.6,at[1],at[2]+lz*.6],B:V3=[at[0]+lx*1.1,at[1]+H*.55,at[2]+lz*1.1],C:V3=[at[0]+lx*1.55,at[1]+H,at[2]+lz*1.55];s.tube(l?[A,C]:[A,B,C],l?[R*.8,R*1.2]:[R*.75,R,R*1.22],pick(l,8,6),{slot,tip:[0,.55],pat:.3,ps:3},{open:true});}
  return s;}
 /** A flat fan with holes read from its pattern: ribs bend with the water. */
 function fan(s:Shape,at:V3,w:number,h:number,slot:.5|1,l:Lod,yaw=0,seed=1){
@@ -36,7 +36,7 @@ function fan(s:Shape,at:V3,w:number,h:number,slot:.5|1,l:Lod,yaw=0,seed=1){
 /** Ruffled leaves round a middle, like a big sea lettuce. */
 function lettuce(s:Shape,at:V3,r:number,slot:.5|1,l:Lod,seed=2){const d=dice(seed),rings=2;
  for(let k=0;k<rings;k++){const n=k?3:5;for(let i=0;i<n;i++){const a0=(i+.5*k)/n*TAU+d()*.4,wd=TAU/n*(k?.95:.72),R=r*(k?.62:1),lift=k?1.05:.62,w=d()*6;
-  s.sheet(pick(l,7,4),pick(l,4,2),(u,v)=>{const a=a0+(u-.5)*wd*(1+.25*v),q=R*(.12+.88*v),wave=.13*R*v*v*Math.sin(u*(k?12:14)+w);return[at[0]+Math.cos(a)*q*(1-.12*v*v),at[1]+R*lift*(v*.55+v*v*.35)+wave,at[2]+Math.sin(a)*q*(1-.12*v*v)];},{slot,tip:[-.1,.72],pat:.3,ps:1,ao:[.35,1],sway:[0,.12]},1.2,1.1);}}
+  s.sheet(pick(l,9,5),pick(l,4,3),(u,v)=>{const a=a0+(u-.5)*wd*(1+.25*v),q=R*(.12+.88*v),wave=.13*R*v*v*Math.sin(u*(k?12:14)+w);return[at[0]+Math.cos(a)*q*(1-.12*v*v),at[1]+R*lift*(v*.55+v*v*.35)+wave,at[2]+Math.sin(a)*q*(1-.12*v*v)];},{slot,tip:[-.3,.62],pat:.3,ps:1,ao:[.35,1],sway:[0,.12]},1.2,1.1);}}
  return s;}
 function anemone(s:Shape,at:V3,r:number,l:Lod,seed=3){const d=dice(seed),n=pick(l,18,9);s.tube([[at[0],at[1],at[2]],[at[0],at[1]+r*.55,at[2]]],[r*.42,r*.55],pick(l,8,6),{slot:.5,ao:[.5,.9]});
  for(let i=0;i<n;i++){const a=i*2.4,q=r*.52*Math.sqrt((i+.5)/n),o=.25+.75*q/(r*.52),L=r*(.75+d()*.35),x=at[0]+Math.cos(a)*q,z=at[2]+Math.sin(a)*q,y=at[1]+r*.55;
@@ -64,8 +64,8 @@ const MAKE:Record<KindId,(l:Lod)=>Shape>={
  star:()=>{const s=new Shape();s.sheet(10,1,(u,v)=>{const a=u*TAU,k=Math.round(u*10)%2?.075:.2;return[Math.cos(a)*k*v,.055*(1-v)+.012,Math.sin(a)*k*v];},{slot:1,tip:[.4,0]});return s;},
  glow:l=>{const s=new Shape(),d=dice(14),n=pick(l,6,4);for(let i=0;i<n;i++){const a=i*2.4,h=.55+d()*.7,x=Math.cos(a)*.12,z=Math.sin(a)*.12,bx=Math.cos(a)*h*.34,bz=Math.sin(a)*h*.34;s.tube([[x,-.03,z],[x+bx*.4,h*.6,z+bz*.4],[x+bx,h,z+bz]],[.035,.028,.022],pick(l,4,3),{c:STALK,slot:.5,ao:[.4,1],sway:[0,.5]});
    s.blob([x+bx,h+.06,z+bz],[.105,.125,.105],{slot:1,tip:[1,1],sway:[.5,.5]},{seg:pick(l,7,5),rings:pick(l,5,3)});}return s;},
- buds:()=>{const s=new Shape(),d=dice(4);for(let i=0;i<5;i++){const a=i*2.4,q=.24*Math.sqrt(i/5);s.blob([Math.cos(a)*q,-.01,Math.sin(a)*q],[.10+d()*.07,.12+d()*.10,.10+d()*.07],{slot:i%2?.5:1,tip:[0,.5],pat:.5,ps:2},{seg:6,rings:3,low:.6});}return s.ground(.14,.5);},
- crate:()=>{const s=new Shape();s.box([0,.45,0],[.8,.8,.8],{c:WOOD2,ao:[.55,.9]});for(const y of [.1,.45,.8])for(const [x,z,w,d] of [[0,.42,.96,.07],[0,-.42,.96,.07],[.42,0,.07,.9],[-.42,0,.07,.9]])s.box([x,y,z],[w,.2,d],{c:WOOD,ao:[.75,1],tip:[0,.12]});return s.ground(.4,.6);},
+ buds:()=>{const s=new Shape(),d=dice(4);for(let i=0;i<5;i++){const a=i*2.4,q=.24*Math.sqrt(i/5);s.blob([Math.cos(a)*q,-.01,Math.sin(a)*q],[.10+d()*.07,.12+d()*.10,.10+d()*.07],{slot:i%2?.5:1,tip:[0,.5],pat:.5,ps:2},{seg:5,rings:2,low:.6});}return s.ground(.14,.5);},
+ crate:l=>{const s=new Shape();s.box([0,.45,0],[l?.92:.8,.8,l?.92:.8],{c:l?WOOD:WOOD2,ao:[.55,.9]});if(!l)for(const y of [.1,.45,.8])for(const [x,z,w,d] of [[0,.42,.96,.07],[0,-.42,.96,.07],[.42,0,.07,.9],[-.42,0,.07,.9]])s.box([x,y,z],[w,.2,d],{c:WOOD,ao:[.75,1],tip:[0,.12]});return s.ground(.4,.6);},
 };
 export function kitShape(id:KindId,lod:Lod){return MAKE[id](lod);}
 export function kitGeometry(id:KindId,lod:Lod,into?:T.BufferGeometry){return kitShape(id,lod).geometry(into);}

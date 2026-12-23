@@ -39,18 +39,18 @@ export function placeThings(i:number,j:number):Thing[]{
  // 1. The reefs: today's coral heads as rich heaps, today's rocks, then colonies: every few metres one kind and one colour takes over.
  for(const s of DIVE_SPOTS){if(s.x+34<x0||s.x-34>x0+PIECE||s.z+34<z0||s.z-34>z0+PIECE)continue;
   const L=diveLayout(s),k=diveWreckIslandScale(s),X=(q:{x:number})=>s.x+q.x*k,Z=(q:{z:number})=>s.z+q.z*k;
-  L.clusters.forEach((c,n)=>{const x=X(c),z=Z(c);if(!clear(x-ORIGIN.x,z-ORIGIN.z,.8))return;put(n%2?'heap':'bouquet',x,z,Math.min(1.75,c.r*k*.72),of(WARM),of(COOL),{lean:.6});
+  L.clusters.forEach((c,n)=>{const x=X(c),z=Z(c);if(!clear(x-ORIGIN.x,z-ORIGIN.z,.8))return;put(n%2?'heap':'bouquet',x,z,Math.min(2,c.r*k*.82),of(WARM),of(COOL),{lean:.6});
    for(let q=0;q<8;q++){const a=r()*6.283,d=c.r*k*(.75+r()*.75),px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;if(free(px,pz,.05))put((['lettuce','stag','brain','anemone','tubes','fan','table','buds'] as const)[Math.floor(r()*8)],px,pz,.55+r()*.5,of(r()<.6?WARM:COOL),of(COOL));}});
   for(const q of L.rocks){const x=X(q),z=Z(q);if(free(x,z,.3))put('rock',x,z,q.s*k*1.1,H.teal,H.pink,{sink:.1});}
   for(const g of L.grass)for(let q=0;q<22;q++){const a=r()*6.283,d=g.r*k*Math.sqrt(r());const x=X(g)+Math.cos(a)*d,z=Z(g)+Math.sin(a)*d;if(free(x,z,0))put('grass',x,z,.8+r()*.6,r()<.5?H.lime:H.kelp,H.kelp);}
   for(const q of L.crates){const x=X(q),z=Z(q);if(clear(x-ORIGIN.x,z-ORIGIN.z,.2))put('crate',x,z,.75+r()*.25,0,0,{yaw:q.yaw,sink:.12,lean:.9});}
   const lane=(x:number,z:number)=>{let b=99;for(const l of L.lanes)b=Math.min(b,laneDist(l.pts,(x-s.x)/k,(z-s.z)/k)*k-l.w*k*.42);return b;};
   for(let gz=-32;gz<32;gz+=1.05)for(let gx=-32;gx<32;gx+=1.05){const x=s.x+gx+r()*.95,z=s.z+gz+r()*.95,q=Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)),dice1=r(),dice2=r(),dice3=r();if(!inside(x,z)||q>1.3)continue;
-   const patch=hills(x,z,7,s.blob),pn=hills(x,z,4.6,s.blob+40),dens=(.62-.42*sm(.75,1.3,q))*sm(-.55,.25,patch);
+   const patch=hills(x,z,7,s.blob),pn=hills(x,z,4.6,s.blob+40),dens=(.86-.50*sm(.8,1.3,q))*sm(-.75,.05,patch);
    if(lane(x,z)<.35){if(dice1<.03)put('star',x,z,.7+dice2*.7,of([H.orange,H.rose,H.gold]),0);continue;}
    if(dice1>dens||!free(x,z,.12)){if(dice1<dens+.05&&free(x,z,0))put(dice2<.5?'buds':'grass',x,z,.8+dice3*.7,dice2<.5?of(COOL):H.lime,of(WARM));continue;}
    const f=(pn*.5+.5)*6.99,id=(['stag','lettuce','anemone','table','fan','tubes','brain'] as const)[Math.floor(f)],hue=Math.floor((hills(x,z,5.5,s.blob+80)*.5+.5)*9.99),pal=[H.red,H.lilac,H.gold,H.pink,H.teal,H.orange,H.violet,H.rose,H.sky,H.peach];
-   put(dice2<.22?'buds':id,x,z,(id==='table'?.75:.62)+dice3*.55,pal[hue],pal[(hue+3)%10]);}
+   put(dice2<.22?'buds':id,x,z,(id==='table'?.8:.66)+dice3*dice3*.95,pal[hue],pal[(hue+3)%10]);}
  }
 
  // 2. The slopes and the open floor: rocks in families, plants thinning out with depth, stars on bare sand.

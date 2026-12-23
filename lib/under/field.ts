@@ -6,7 +6,7 @@ import * as T from 'three';
 import {HUES,KINDS,kindOf} from './kinds';
 import {kitGeometry} from './kit';
 import {SCALE_STEP,STRETCH_STEP,THING,type Piece} from './tile';
-import {FINISH,WATER_GLSL,type WaterUniforms} from './water';
+import {FINISH,WATER_GLSL,glColor,type WaterUniforms} from './water';
 import {ORIGIN} from './stretch';
 import {PIECE} from './seaRegions';
 
@@ -31,12 +31,14 @@ void main(){
  vS=vec4(aM.y,aM.z,aP.z,aM.w);vT=vec3(aP.xy,slot);
  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
 fragmentShader:WATER_GLSL(rays)+/* glsl */`
-varying vec3 vP,vN,vC,vT;varying vec4 vS;
+uniform sampler2D uCarpet;varying vec3 vP,vN,vC,vT;varying vec4 vS;
 void main(){
  vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
  float net=vS.z>.01?texture2D(uTex,vT.xy*.21).r:0.;
  vec3 alb=vC;alb*=1.-vS.z*.45*smoothstep(.12,.5,net);
- float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.97,.9),.62),tip*tip);
+${o.one?'':` // rocks wear the same living carpet as the ground on their upper sides
+ if(vT.z<.2&&vS.z>.33&&vS.z<.37){vec4 k=texture2D(uCarpet,vP.xz*.38+vP.y*.13);float g=smoothstep(.15,.55,n.y+k.a*.5-.35),f=k.b*.5+texture2D(uTex,vP.xz*.03).g;vec3 co=mix(${glColor('#c65f86')},${glColor('#3f9e8c')},smoothstep(.62,.66,f));co=mix(co,${glColor('#7d66c4')},smoothstep(.82,.86,f));co*=.36+.8*k.a;alb=mix(alb,co,g*smoothstep(.12,.3,k.a));n=normalize(n+vec3(k.r-.5,0.,k.g-.5)*g);}`}
+ float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.86),.50),tip*tip*.85);
  vec3 l=lightUp(alb,n,vP,vS.y);
  // the light that comes through and round thin things
  vec3 v=normalize(uCam-vP);float rim=pow(1.-abs(dot(n,v)),3.);l+=alb*uUp*rim*.55*vS.y+alb*(max(0.,-dot(n,uSunDir))*.22)*exp(vP.y*.06);

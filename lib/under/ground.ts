@@ -8,20 +8,22 @@ export function groundMaterial(U:WaterUniforms,rays:number){return new T.ShaderM
 attribute vec3 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vN=normal;vG=aG;gl_Position=projectionMatrix*viewMatrix*p;}`,
 fragmentShader:WATER_GLSL(rays)+/* glsl */`
 varying vec3 vP,vN,vG;
+uniform sampler2D uCarpet;
 void main(){
  vec2 q=vP.xz;vec4 a=texture2D(uTex,q*.043),b=texture2D(uTex,mat2(.8,.6,-.6,.8)*q*.13),c=texture2D(uTex,q*.37);
- float grain=c.a,rip=b.b,cloud=a.g;
- vec3 n=normalize(vN);
- // sand: warm, long ripples with a lit and a shaded side, broken up by calm patches
- float calm=smoothstep(.36,.62,cloud)*(1.-vG.r);
- vec3 sand=mix(${glColor('#f3d9a0')},${glColor('#fff0cc')},smoothstep(.25,.8,rip*calm+cloud*.4));sand*=mix(1.,.80+.32*rip,calm*.8);sand*=.93+.14*grain;
- vec3 rock=mix(${glColor('#6a5f86')},${glColor('#a2929f')},smoothstep(.35,.65,grain*.5+b.g*.5));
- // living crust: clear-edged patches of two or three colours
- float e=vG.g+(b.g-.5)*.9+(grain-.5)*.35,g1=smoothstep(.56,.60,e),g2=smoothstep(.74,.78,e+(a.a-.5)*.3);
- vec3 crust=mix(${glColor('#c9688f')},${glColor('#4fae8c')},smoothstep(.47,.53,texture2D(uTex,q*.029+.4).g));crust=mix(crust,crust*1.35+.05,smoothstep(.55,.62,c.g));
- vec3 alb=mix(sand,rock,smoothstep(.42,.60,vG.r+(b.g-.5)*.5+(grain-.5)*.2));
- alb=mix(alb,crust,g1*.9);alb=mix(alb,crust*vec3(.72,.80,1.05),g2*.6);
- n.xz+=(rip-.5)*calm*vec2(-.12,.18);n=normalize(n);
+ float grain=c.a,rip=b.b,cloud=a.g;vec3 n=normalize(vN);
+ // sand: warm; long ripples in calm places only
+ float calm=smoothstep(.40,.60,cloud)*(1.-smoothstep(.1,.4,vG.r))*(1.-smoothstep(.02,.16,1.-n.y));
+ vec3 sand=mix(${glColor('#f7dca6')},${glColor('#fff3d6')},smoothstep(.2,.8,cloud*.7+grain*.4));sand*=mix(1.,.86+.20*rip,calm);sand*=.95+.10*grain;
+ vec3 rock=mix(${glColor('#5f5684')},${glColor('#a08fa6')},smoothstep(.35,.65,grain*.5+b.g*.5));
+ vec3 alb=mix(sand,rock,smoothstep(.44,.60,vG.r+(b.g-.5)*.5+(grain-.5)*.2));
+ // the living carpet: small round corals in families of colour, dark gaps between, thinning out to single dots on the sand
+ vec4 k=texture2D(uCarpet,q*.36);float grow=vG.g*1.12+(b.g-.5)*1.5+(a.g-.5)*.8-.22,on=smoothstep(.0,.10,k.a-(1.-grow)*.95)*smoothstep(.18,.30,grow);
+ float fam=texture2D(uTex,q*.026+.4).g*1.5+(k.b-.5)*.26-.25;
+ vec3 co=mix(${glColor('#c65f86')},${glColor('#d99a5c')},smoothstep(.34,.36,fam));co=mix(co,${glColor('#3f9e8c')},smoothstep(.45,.47,fam));co=mix(co,${glColor('#7d66c4')},smoothstep(.56,.58,fam));co=mix(co,${glColor('#d8c083')},smoothstep(.68,.70,fam));
+ co*=(.34+.80*k.a)*(.84+.32*k.b);
+ alb=mix(alb,co,on);alb*=1.-.45*(1.-on)*smoothstep(.25,.6,grow);
+ n.xz+=(rip-.5)*calm*vec2(-.10,.16)+(k.rg-.5)*on*.95;n=normalize(n);
  vec3 l=lightUp(alb,n,vP,1.-vG.b*.72);
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 

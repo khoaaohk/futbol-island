@@ -39,7 +39,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  const load=(i:number,j:number)=>fetch(`${base}${i}_${j}.bin`).then(r=>{if(!r.ok)throw new Error('sea piece '+i+'_'+j+': '+r.status);return r.arrayBuffer();}).then(b=>decodePiece(i,j,b));
  const firstPiece=load(...STRETCH_PIECES[0]);firstPiece.catch(()=>{});
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,stencil:false,powerPreference:'low-power'});renderer.toneMapping=T.NoToneMapping;
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.12,700),U=waterUniforms(),paint=paintSea(renderer,phone?384:512);U.uTex.value=paint.texture;
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.12,700),U=waterUniforms(),paint=paintSea(renderer,phone?384:512);U.uTex.value=paint.sea;U.uCarpet.value=paint.carpet;U.uSwell.value=paint.swell;
  const rays=tier===0?3:tier===1?2:1,surface=createSurface(U,rays),field=createField(U,Math.min(2,rays)),ground=groundMaterial(U,rays),plain=thingMaterial(U,Math.min(2,rays),{one:true});scene.add(surface.group,field.group);
  const pieces=new Map<string,Piece>(),grounds:T.Mesh[]=[];
  const add=(p:Piece)=>{pieces.set(p.i+'_'+p.j,p);const m=new T.Mesh(groundGeometry(p),ground);m.name='under-ground';m.matrixAutoUpdate=false;m.renderOrder=2;grounds.push(m);scene.add(m);const l=field.lights.length;field.add(p);for(let k=l;k<field.lights.length;k+=4)halos.add(field.lights[k],field.lights[k+1],field.lights[k+2],hue(field.lights[k+3]));};
@@ -69,7 +69,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  };
  // ---- The eye: behind and a little over the diver, eased; never in the floor, a wreck, a rock or the water line.
  const eye=new T.Vector3(),look=new T.Vector3(),want=new T.Vector3(),aim=new T.Vector3(),e0={x:0,y:0,z:0};let ready=false,pull=1;
- const follow=(dt:number)=>{const tall=camera.aspect<1,dist=(tall?4.7:5.2)-.7*(1-S.under),pt=S.pitch*.62,cp=Math.cos(pt),fx=Math.sin(S.yaw),fz=Math.cos(S.yaw),up=(tall?1.05:1.0)+.55*(1-S.under);
+ const follow=(dt:number)=>{const tall=camera.aspect<1,dist=(tall?4.5:5.1)-.7*(1-S.under),pt=S.pitch*.62,cp=Math.cos(pt),fx=Math.sin(S.yaw),fz=Math.cos(S.yaw),up=(tall?1.5:1.35)+.55*(1-S.under);
   want.set(S.x-fx*cp*dist,S.y-Math.sin(pt)*dist+up,S.z-fz*cp*dist);
   // at the surface the eye floats over the water; under it, under the ceiling: in between it goes straight through
   const deep=Math.max(0,Math.min(1,(-S.y-.25)/1.0)),k=deep*deep*(3-2*deep),roof=-.42;want.y=(1-k)*Math.max(want.y,.72)+k*Math.min(want.y,roof);

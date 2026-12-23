@@ -34,11 +34,12 @@ void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
  float e=length(vec2(vL.z-.335,(vL.y-.035)*1.05));a=mix(a,vec3(1.),smoothstep(.052,.044,e));a=mix(a,vec3(.01,.02,.05),smoothstep(.032,.024,e));
  vec3 l=lightUp(a,n,vP,1.);l+=a*uUp*.12;gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});
  const group=new T.Group(),geos:T.BufferGeometry[]=[];group.name='under-fish';
- for(const near of [true,false]){const list=schools.filter(s=>!!s.near===near);let n=0;for(const s of list)n+=Math.max(4,Math.round(s.n*share));if(!n)continue;
-  const g=fishGeometry(near),A=new Float32Array(n*4),B=new Float32Array(n*4),C=new Float32Array(n*4),D=new Float32Array(n*4),E=new Uint8Array(n*3),F=new Uint8Array(n*3),G=new Uint8Array(n*3);let k=0;
-  list.forEach((s,q)=>{const r=dice(q*77+(near?5:900)),c=s.colours.map(h=>new T.Color(h)),N=Math.max(4,Math.round(s.n*share));
+ const base={near:fishGeometry(true),far:fishGeometry(false)};geos.push(base.near,base.far);
+ for(const one of schools){const near=!!one.near,list=[one];let n=0;for(const s of list)n+=Math.max(4,Math.round(s.n*share));if(!n)continue;
+  const g=new T.InstancedBufferGeometry(),src=near?base.near:base.far,A=new Float32Array(n*4),B=new Float32Array(n*4),C=new Float32Array(n*4),D=new Float32Array(n*4),E=new Uint8Array(n*3),F=new Uint8Array(n*3),G=new Uint8Array(n*3);let k=0;g.setIndex(src.index);for(const a of ['position','normal'])g.setAttribute(a,src.getAttribute(a));
+  list.forEach((s)=>{const r=dice(geos.length*77+5),c=s.colours.map(h=>new T.Color(h)),N=Math.max(4,Math.round(s.n*share));
    for(let i=0;i<N;i++,k++){const a=r()*6.283,w=Math.sqrt(r())*s.w,taper=s.fill<.9?Math.sin(Math.PI*(i+.5)/N)*.7+.3:1,z=s.size*(.8+r()*.4);A.set([s.x,s.y,s.z,s.turn],k*4);B.set([s.rx,s.rz,s.ry,s.speed/((s.rx+s.rz)/2)],k*4);C.set([(i+r())/N*6.283*s.fill,Math.cos(a)*w*taper,Math.sin(a)*w*taper*(s.fill>.9?1.6:.75),r()],k*4);D.set([z,s.tall,s.mark,1],k*4);
     [E,F,G].forEach((b,j)=>{b[k*3]=c[j].r*255;b[k*3+1]=c[j].g*255;b[k*3+2]=c[j].b*255;});}});
   ([['fA',A,4],['fB',B,4],['fC',C,4],['fD',D,4],['fE',E,3],['fF',F,3],['fG',G,3]] as [string,Float32Array|Uint8Array,number][]).forEach(([nm,v,z])=>g.setAttribute(nm,new T.InstancedBufferAttribute(v,z,v instanceof Uint8Array)));
-  g.instanceCount=n;const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.name='under-fish-'+(near?'near':'far');group.add(mesh);geos.push(g);}
+  g.instanceCount=n;const mesh=new T.Mesh(g,m);g.boundingSphere=new T.Sphere(new T.Vector3(one.x,one.y,one.z),Math.max(one.rx,one.rz)*1.15+one.w+3);mesh.name='under-fish-'+(near?'near':'far');group.add(mesh);geos.push(g);}
  return{group,dispose(){geos.forEach(g=>g.dispose());m.dispose();}};}
