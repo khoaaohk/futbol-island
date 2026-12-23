@@ -1,5 +1,15 @@
 # Performance reference for future Futbol Island updates
 
+## Dec 23 2026, stutters while walking (branch perf-dec23, not deployed)
+
+Measured on a Mac (headless Chrome, phone page, CPU 4x): long tasks, not a phone's temperature. Report: `_recovery-nov20/PERF-DEC23.md`; tools `_recovery-nov20/perf/`.
+
+- **A room is built while the player walks to its door**, so every piece of a room builder must stay short. `roomHost` steps the builder's generator; the long pieces are now generators too: `dressMuseumSteps`, `museumBootSteps`, `paintKonbiniAtlasSteps`, `dressArcadeSteps`, `createArcadeRoomPropsSteps`. A new room or dressing: put a `yield` at every section. The plain function beside each one runs it in one go (the room's own page, tests).
+- **Camera views' scenery walk** (`camViews/content.ts`): the walk over the whole scene is a generator, `CONTENT.walkMs` 1 ms a frame; the old list stays in use until the new one is whole. The first walk is still done at once.
+- **Beach finds** (`beachFinds.ts`): a zone's spots are checked 2 ms a frame.
+- **Summit height grid** (`summitIsle.ts warmSummitGrid`): made 1.5 ms a frame from 205 m out; asked for earlier it is finished on the spot. **Bug models**: one an update (`createWildBugs(..., pace)`).
+- **Stadium globe**: `loadingdone` comes for every font of the page; the atlas is painted again only when it was painted without its own font. It must stay one whole paint (WebKit drops the canvas).
+
 ## Shadow-only shapes: the new stadium's shadow on the ground (Dec 22 2026, branch `look-fixes`, local, not deployed, no phone test)
 
 The stadium bowl casts nothing (its shading is baked), so its 27 m wall had no shadow, while the big screen on its rim threw a lone one on the
