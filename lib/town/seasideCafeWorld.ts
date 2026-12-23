@@ -136,8 +136,9 @@ export function* buildSeasideCafe__steps(t:CafeTools):Generator<unknown,CafeBuil
   for(let k=0;k<poles.length-1;k++){if(paceDue())yield;const a=poles[k],b=poles[k+1],n=10;let prev=V(a,hy,z);
    for(let i=1;i<=n;i++){if(paceDue())yield;const u=i/n,x=a+(b-a)*u,y=hy-Math.sin(u*Math.PI)*.45,p=V(x,y,z);skip(line(prev,p,.008,'#3b3530'));prev=p;
     if(i<n){if(comic){lit(place(comicBulb(i+k*10),x,y,z),1+DUSK_LIT);if(i%3===2)glowSpot(x,y-.08,z+.02,F+.03,4,.55);}else{const bulb=skip(put(new T.IcosahedronGeometry(.065,0),BULB,x,y-.07,z));lit(bulb,1);}}}}
-  // and a short run from the awning's corner to the first pole
-  for(let i=1;i<6;i++){if(paceDue())yield;const u=i/6,bulb=comic?place(comicBulb(i+30),x0+(700.3-x0)*u,F+2.77-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u):skip(put(new T.IcosahedronGeometry(.06,0),BULB,x0+(700.3-x0)*u,F+2.7-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u));lit(bulb,comic?1+DUSK_LIT:1);if(comic&&i===3)glowSpot(x0+(700.3-x0)*u,F+2.6,zf+1.9+(-88.25-zf-1.9)*u,F+.03,4,.55);}}if(paceDue())yield;
+  // and a short run from the awning's corner to the first pole (its cable: looks audit, Dec 22 2026, the five bulbs hung on nothing)
+  if(comic){let prev=V(x0,F+2.77,zf+1.9);for(let i=1;i<=3;i++){const u=i/3,p=V(x0+(700.3-x0)*u,F+2.77-.22*u-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u);skip(line(prev,p,.008,'#3b3530'));prev=p;}}
+  for(let i=1;i<6;i++){if(paceDue())yield;const u=i/6,bulb=comic?place(comicBulb(i+30),x0+(700.3-x0)*u,F+2.77-.22*u-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u):skip(put(new T.IcosahedronGeometry(.06,0),BULB,x0+(700.3-x0)*u,F+2.7-Math.sin(u*Math.PI)*.3,zf+1.9+(-88.25-zf-1.9)*u));lit(bulb,comic?1+DUSK_LIT:1);if(comic&&i===3)glowSpot(x0+(700.3-x0)*u,F+2.6,zf+1.9+(-88.25-zf-1.9)*u,F+.03,4,.55);}}if(paceDue())yield;
  // ---- Tables and chairs on the deck (colliders: a table and its chairs).
  if(comic){comicCafeFurniture({put,box,lit},place);if(comicDevFlag('cafedress')!=='0')dressCafeComic({put,box,lit,obstacles},place);}if(paceDue())yield;
  CAFE_TABLES.forEach((tb,i)=>{if(comic){if(tb.chairs)obstacles.push({x:tb.x,z:tb.z,w:1.5,d:1.5});return;}skip(cylinder(.46,.05,CREAM,tb.x,F+.74,tb.z));skip(cylinder(.05,.72,'#5a4636',tb.x,F+.37,tb.z));
@@ -177,7 +178,7 @@ export function* buildSeasideCafe__steps(t:CafeTools):Generator<unknown,CafeBuil
   skip(box(w,.1,d,SOIL,x,.05,z));for(const [ex,ez,ew,ed] of [[x,z-d/2,w+.2,.16],[x,z+d/2,w+.2,.16],[x-w/2,z,.16,d],[x+w/2,z,.16,d]])skip(box(ew,.16,ed,'#c4bdb0',ex,.08,ez));
   if(bed.kind==='hibiscus'){for(let i=0;i<6;i++){const px=x-w/2+.6+jit(i,bi)*(w-1.2),pz=z-d/2+.6+jit(i,bi+3)*(d-1.2);
     prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(px,pz,.45,{soft:true,low:depthLowTier()});skip(put(b.leaves,b.paint??i%2?LEAF:LEAF_D,px,.42,pz)).userData.leafShade=b.shade;}else{const s=skip(put(new T.IcosahedronGeometry(.42,0),i%2?LEAF:LEAF_D,px,.42,pz));s.scale.y=.85;}
-     for(let k=0;k<4;k++){const a=k*1.6+i;const f=skip(put(new T.IcosahedronGeometry(.11,0),k%2?RED:'#f07aa0',px+Math.cos(a)*.34,.55+jit(k,i)*.2,pz+Math.sin(a)*.34));f.scale.y=.6;}});}}
+     for(let k=0;k<4;k++){const a=k*1.6+i;const f=skip(put(new T.IcosahedronGeometry(.11,0),k%2?RED:'#f07aa0',px+Math.cos(a)*.27,.55+jit(k,i)*.16,pz+Math.sin(a)*.27));f.scale.y=.6;}});}}
   else if(bed.kind==='daisy'){const n=Math.round(w*d*2.4);for(let i=0;i<n;i++){const px=x-w/2+.2+jit(i,bi+5)*(w-.4),pz=z-d/2+.2+jit(i,bi+9)*(d-.4);
     skip(put(new T.ConeGeometry(.09,.22,4),LEAF,px,.2,pz));const f=skip(put(new T.IcosahedronGeometry(.07,0),i%5===0?YEL:i%7===0?'#b98ae0':WHITE,px,.33,pz));f.scale.y=.5;}}
   else{// pink climbers on a trellis along the steps

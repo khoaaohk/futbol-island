@@ -36,9 +36,9 @@ export function buildBallCannonProps(t:BallCannonTools){
   cylinder(.09,top-.08-L.deck,C.iron,s.x,(top-.08+L.deck)/2,s.z);
   const pan=box(.66,.1,.56,C.seat,s.x,top-.05,s.z);pan.rotation.y=yaw;
   const b=at(s.x,s.z,-.3,0),back=box(.66,.62,.1,C.seat,b.x,top+.26,b.z);back.rotation.set(0,yaw,0);back.rotateX(-.16);
-  for(const side of [-1,1]){const a=at(s.x,s.z,-.02,side*.36),arm=box(.08,.22,.5,C.seat,a.x,top+.08,a.z);arm.rotation.y=yaw;}
+  for(const side of [-1,1]){const a=at(s.x,s.z,-.02,side*.3),arm=box(.1,.3,.5,C.seat,a.x,top+.06,a.z);arm.rotation.y=yaw;}
   const h=at(s.x,s.z,-.36,0),head=box(.44,.1,.12,C.cream,h.x,top+.6,h.z);head.rotation.y=yaw;
-  const f=at(s.x,s.z,.42,0),rest=box(.5,.06,.18,C.iron,f.x,L.deck+.2,f.z);rest.rotation.y=yaw;}
+  const f=at(s.x,s.z,.42,0),rest=box(.5,.06,.18,C.iron,f.x,L.deck+.2,f.z);rest.rotation.y=yaw;const m=at(s.x,s.z,.2,0),bar=box(.06,.05,.4,C.iron,m.x,L.deck+.2,m.z);bar.rotation.y=yaw;}// (its arm: the footrest hung free)
  // ---- The barrel's post and ball joint (the barrel, drawn by the runtime, turns about the joint).
  {const j=L.joint;cylinder(.1,j.y-.12-L.deck,C.iron,j.x,(j.y-.12+L.deck)/2,j.z);
   put(new T.CylinderGeometry(.2,.26,.12,12),C.green,j.x,L.deck+.06,j.z);

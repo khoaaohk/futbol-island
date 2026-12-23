@@ -106,7 +106,9 @@ export function* buildEastPier__steps({box,cylinder,put,sign,obstacles,assets,pr
   // The ladder's foot (its two rails): walkers go round it; you get on by pushing into it (lighthouseLadder.ts).
   obstacles.push({x:x+Math.cos(LIGHTHOUSE.openAt)*LIGHTHOUSE.ladderR,z:z+Math.sin(LIGHTHOUSE.openAt)*LIGHTHOUSE.ladderR,w:.6,d:.6});assets.push({kind:'beacon',x,z,w:(r+.8)*2,d:(r+.8)*2});
   lampSites.push({x,z,ground:.01,region:'east-pier',poolWidth:10,poolDepth:10});
-  sign('EAST JETTY LIGHTHOUSE',3,.42,x-r-.85,1.2,z,'#294f43','#f4cc7c',-Math.PI/2);
+  sign('EAST JETTY LIGHTHOUSE',3,.42,x-r-.97,1.2,z,'#294f43','#f4cc7c',-Math.PI/2);
+  // its board and two posts (looks audit, Dec 22 2026: the plate hung in the air 75 cm before the tower)
+  put(new T.BoxGeometry(.06,.5,3.1),'#9d805b',x-r-.93,1.2,z);for(const s of [-1.3,1.3])put(new T.BoxGeometry(.1,1.5,.1),'#9d805b',x-r-.86,.72,z+s);
   // Keeper's hut: whitewashed walls, a red pitched roof, a green door facing the plaza.
   // (comic look: the facade kit draws the hut instead: comicFacadesDress.ts OUTPOSTS / SMALL_BUILDINGS, placed by world.ts)
   const h=KEEPER_HUT;if(!(comicOn()&&facadesOn())){box(h.w,h.h,h.d,'#efe6d2',h.x,h.h/2,h.z);
