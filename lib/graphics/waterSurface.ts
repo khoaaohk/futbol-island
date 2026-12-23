@@ -713,7 +713,7 @@ export function patchOceanMaterial(material:T.MeshStandardMaterial){
    .replace('#include <fog_fragment>','#include <fog_fragment>'+(sky?'\n#ifdef USE_FOG'+SKY_SEA_FAR+'\n#endif':''));
   if(comic)shader.fragmentShader=comicOcean(shader.fragmentShader,rings,seaMode==='comic2',sky);
   if(same&&!sameSeaDevOff)shader.fragmentShader=sameSeaOcean(shader.fragmentShader,sky,seaCutOn()&&!sameSeaCutDevOff);
-  if(islandSeaOn()&&!comic){shader.uniforms.uSeaT=ISLAND_SEA_UNIFORMS.uSeaT;shader.uniforms.uSeaS=ISLAND_SEA_UNIFORMS.uSeaS;shader.uniforms.uSeaFoam=ISLAND_SEA_UNIFORMS.uSeaFoam;shader.uniforms.uSeaSky=ISLAND_SEA_UNIFORMS.uSeaSky;shader.fragmentShader=islandSeaOcean(shader.fragmentShader,SEA_GLSL.shallow);}
+  if(islandSeaOn()&&!comic){shader.uniforms.uSeaT=ISLAND_SEA_UNIFORMS.uSeaT;shader.uniforms.uSeaS=ISLAND_SEA_UNIFORMS.uSeaS;shader.uniforms.uSeaFoam=ISLAND_SEA_UNIFORMS.uSeaFoam;shader.uniforms.uSeaSky=ISLAND_SEA_UNIFORMS.uSeaSky;shader.uniforms.uSeaBlue=ISLAND_SEA_UNIFORMS.uSeaBlue;shader.fragmentShader=islandSeaOcean(shader.fragmentShader,SEA_GLSL.shallow);}
   if(same&&sameSeaDevTerm&&SEA_TERM_OFF[sameSeaDevTerm]){const [a,b]=SEA_TERM_OFF[sameSeaDevTerm];shader.fragmentShader=shader.fragmentShader.split(a).join(b);}
  };
  material.customProgramCacheKey=()=>'island-ocean-water-v12'+(pbr?'-pbr':'')+(sky?'-sky':'')+(rings?'-rings':'')+(comic?'-comic-'+seaMode:'')+(same&&!sameSeaDevOff?'-same1'+(seaCutOn()&&!sameSeaCutDevOff?'c':''):'')+(same&&sameSeaDevTerm?'-off-'+sameSeaDevTerm:'')+(islandSeaOn()&&!comic?'-isea':'');

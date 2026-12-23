@@ -28,7 +28,7 @@ ok('on: every splice hits; the strip reads one texture a pixel, behind the dista
  for(const s of [p.ocean.f,p.strip.f])assert(/vec3 seaSandW\(float d\)/.test(s)&&!/float seaSandW/.test(s));
  for(const s of [p.ocean.f,p.strip.f,p.strip.v]){let b=0;for(const c of s)b+=c==='{'?1:c==='}'?-1:0;assert.equal(b,0,'braces');}
  assert.notEqual(hash(p.ground),WAS.comic.ground,'the sand: stronger wind lines');
- const strip=I.islandSeaStrip('vec3(1.)');assert.equal((strip.match(/texture(2D|Grad|Lod)?\(/g)||[]).length,1);assert(/if\(uWaterDetail<\.5\)\{\}else\{[\s\S]*if\(vFar<\.999\)\{fo=mix\(textureGrad/.test(strip));
+ const strip=I.islandSeaStrip();assert.equal((strip.match(/texture(2D|Grad|Lod)?\(/g)||[]).length,1);assert(/if\(uWaterDetail<\.5\)\{\}else\{[\s\S]*if\(vFar<\.999\)\{fo=mix\(textureGrad/.test(strip));
  assert(p.ocean.u.uSeaT===I.ISLAND_SEA_UNIFORMS.uSeaT&&p.strip.u.uSeaA===I.ISLAND_SEA_UNIFORMS.uSeaA,'the sea and the strip share the same waves');});
 
 ok('on: no path costs more than the shipped one (static estimate, tests/water-tropical-glslcost.cjs)',()=>{
@@ -36,10 +36,10 @@ ok('on: no path costs more than the shipped one (static estimate, tests/water-tr
  const fall='vec3 seaSandW(float d){return exp(-max(d,0.)*vec3(1.));}\n',cut=(t,a,b,to)=>{const i=t.indexOf(a),j=t.indexOf(b,i+1);assert(i>0&&j>0,a);return t.slice(0,i)+to+t.slice(j);},C=I.islandSeaCuts();
  let o2=o;for(const [k,[a,b,to]] of Object.entries(C))o2=cut(o2,a,k==='crest'?'`)':b,to);
  const o3=o2.replace(/float seaSandW\(float d\)\{[^\n]*/,()=>fall).replace("export const WATER_GLIMMER_GLSL=/* glsl */`",m=>m+I.ISLAND_SEA_OCEAN_HEAD);
- const i=s.indexOf('const STRIP_GLSL=/* glsl */`')+28,s2=s.slice(0,i)+I.islandSeaStrip(W.SEA_GLSL.shallow)+s.slice(s.indexOf('`;',i));
+ const i=s.indexOf('const STRIP_GLSL=/* glsl */`')+28,s2=s.slice(0,i)+I.islandSeaStrip()+s.slice(s.indexOf('`;',i));
  const was=waterPaths(o,s),now=waterPaths(o3,s2),
   // the still path: the second `if(uWaterDetail<.5){A}else{B}` of the strip (the estimator drops only the first one's else)
-  S=I.islandSeaStrip('vec3(1.)'),at=S.lastIndexOf('if(uWaterDetail<.5){foam='),els=S.indexOf('}else{',at);let k=els+5,depth=0;do{depth+=S[k]==='{'?1:S[k]==='}'?-1:0;k++;}while(depth);
+  S=I.islandSeaStrip(),at=S.lastIndexOf('if(uWaterDetail<.5){foam='),els=S.indexOf('}else{',at);let k=els+5,depth=0;do{depth+=S[k]==='{'?1:S[k]==='}'?-1:0;k++;}while(depth);
   now.shore.still=waterPaths(o3,s.slice(0,i)+S.slice(0,els+1)+S.slice(k)+s.slice(s.indexOf('`;',i))).shore.still;const bad=[];for(const part of ['ocean','shore'])for(const k of Object.keys(was[part])){const x=was[part][k],y=now[part][k];console.log(`     ${part}.${k} ${x.alu}/${x.tex} -> ${y.alu}/${y.tex}`);if(y.alu>x.alu||y.tex>x.tex)bad.push(part+'.'+k);}
  assert.deepEqual(bad,[]);});
 
