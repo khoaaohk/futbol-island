@@ -51,6 +51,15 @@ if(typeof window!=='undefined')(window as unknown as {__gameWarm?:unknown}).__ga
 const off=()=>{try{return new URLSearchParams(location.search).get('game_warm')==='0';}catch{return false;}};
 /** True when this game's programs are ready (or it needs no warm / the warm is switched off). */
 export const gameWarmReady=(id:InpageGame)=>!FACTORIES[id]||warmed.has(id)||off();
+/* perf-dec23b: building one game's scene is a stop of 100-240 ms on a slow phone, and nine of them came while the player walked in. Now a scene is built
+ * only while they stand still (or have tapped Play), the game they stand at first; the program slices (<= 8 ms) go on as before. */
+let movedAt=-1e9;export const WARM_STILL_MS=600;
+/** The room, every frame: is the player walking? */
+export function gameWarmWalking(on:boolean,now=performance.now()){if(on)movedAt=now;}
+export const gameWarmStill=(now=performance.now())=>now-movedAt>=WARM_STILL_MS;
+/** The player stands at this game: it is next in line, also before one whose scene is not built yet. */
+export function preferGameWarm(id:string){const k=queue.findIndex(q=>q.id===id);if(k<0)return;const [q]=queue.splice(k,1),j=job;queue.unshift(q);
+ if(j&&!j.hurry&&stats.state==='build'){queue.push({id:j.id,real:q.real,hurry:false});j.cancelled=true;j.stop();job=null;j.resolve();next();}}
 /** A game layer is up: no slices (its own frames come first). */
 export function setGameWarmPaused(p:boolean){paused=p;}
 /** Start (or hurry) the warm of `id` on the island renderer. Idempotent. */
@@ -71,6 +80,7 @@ export function startGameWarm(id:InpageGame,real:T.WebGLRenderer,opts:{hurry?:bo
   if(state==='done')warmed.add(id);beacon(`gw:${state} ${id} ${stats.programs}p ${stats.ms}ms`);stop();job=null;resolve();next();};
  Promise.all([FACTORIES[id]!(),import('./islandGameRenderer'),import('../graphics/progWarm'),import('./gameRendererHost')]).then(([create,isl,pw,host])=>{
   const build=()=>{if(j.cancelled)return;if(paused&&!j.hurry){schedule(build);return;}
+   if(!j.hurry&&!gameWarmStill()){/* a tap (hurry) goes on within one of these waits */timer=window.setTimeout(()=>{timer=null;build();},100);return;}
    const tb=performance.now(),prev=host.gameRendererHost();let scene:T.Scene;
    // the game's own factory, its stage made through a draw-less stand-in (synchronous: the factory point is restored before any other code runs)
    host.setGameRendererHost(p=>{const r=isl.islandGameRenderer(real,p);(r as unknown as {render:()=>void}).render=()=>{};stand=r;return r;});
