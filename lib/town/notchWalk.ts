@@ -1,18 +1,20 @@
 // NOTCH-WALK (Dec 22 2026, `&lag_notch=0` = the walk before it). On foot, between two things that stand closer together than the player is wide
 // (two rocks, a post beside a machine, two boards), the slide round the one led into the other and back again: with the stick held the player shook
 // to and fro by 3 to 6 cm a tick for as long as it was held (379 such notches on the live island, tests/walk-notches.cjs). Now the walker keeps its
-// way round: it looks up to 3 m along the things on either side and goes the way that leads out. Where neither does, or it would turn back a third
-// time, it rests (position and velocity still, so legs, ball and camera too) until the stick turns, the way ahead opens or something moves it.
+// way round: it looks up to 3 m along the things on either side and goes the way that leads out. Where neither does and the old slide does not get on
+// either, or it would turn back a third time, it rests (position and velocity still, so legs, ball and camera too) until the stick turns, the way
+// ahead opens or something moves it.
 // Only blocked steps on foot get here; it lives in rowSlide.ts's chunk (not in the first load).
 import {insideObstacle,turnedGap,turned,SLIDE_KEEP,type Obstacle} from './simulation';
 type P={x:number;z:number};type Hit=(x:number,z:number)=>boolean;type Met={x:number;z:number;wall:boolean};
 /** What a walker does at the things in its way, by its velocity object. k: 0 nothing, 1 it goes round, 2 it rests. (x, z): the stick it began that
  *  under; (px, pz): the spot of its last blocked step; s: the side of the stick it goes round by (+1 = along (stick z, -stick x)); on: against the
  *  stick's lean. (bx, bz): where the way began, t: it chose the other side since, r: how often it turned back since, (mx, mz): its last step.
- *  clear: how much must be free ahead (m) for a rest to end. */
-type Way={k:0|1|2;x:number;z:number;px:number;pz:number;s:number;on:boolean;bx:number;bz:number;t:boolean;r:number;mx:number;mz:number;clear:number};
+ *  clear: how much must be free ahead (m) for a rest to end; free: the stick was just turned out of a rest, the old slide has one step of its own. */
+type Way={k:0|1|2;x:number;z:number;px:number;pz:number;s:number;on:boolean;bx:number;bz:number;t:boolean;r:number;mx:number;mz:number;clear:number;free:boolean};
 const ways=new WeakMap<object,Way>();
-/** A rest ends when the stick turns this far (8 degrees); a way round is kept while it stays within 25. */
+/** A rest ends when the stick turns this far (8 degrees; a thumb trembles by about 4 either way); a way round against the stick's lean is kept while it
+ *  stays within 25 (on the Summit the slope code turns the stick a little from tick to tick), one that follows the stick within 8. */
 const REST=Math.cos(8*Math.PI/180),KEEP=Math.cos(25*Math.PI/180);
 /** A way round: how steeply it may lead back against the stick (sin 58 degrees), how far back in all (m), how far it is looked at (m, in steps of
  *  LOOK), how much further on than here is a way out, the reach ahead that is read; it chooses the other side only within TURN of where it began. */
@@ -20,6 +22,10 @@ const BACK=.85,LOSE=.5,FAR=3,LOOK=.12,GAIN=.06,AHEAD=.15,TURN=1;
 /** The lean along a thing from which the old slide follows the stick (simulation.ts slideAlong). */
 const LEAN=.15;
 const N={x:0,z:0};
+/** A step slower than this (m/s) is no turning back (the hitches between the cells of a row). */
+const SLOW=.45;
+/** No side led out: the old slide has this step, after() keeps it only when it got on. */
+let last=false;
 /** The outward normal of a thing at (x, z) into N; false for a straight box (a wall: the normal of its face). */
 function normal(o:Obstacle,x:number,z:number):boolean{
  if(o.turn){turnedGap(x,z,o);N.x=turned.nx;N.z=turned.nz;return true;}
@@ -47,9 +53,9 @@ function leads(x:number,z:number,s:number,ix:number,iz:number,obstacles:Obstacle
   const a=e.x*ix+e.z*iz;if(a<-BACK||(lost-=Math.min(0,a)*k)>LOSE)return Infinity;way+=k;x=nx;z=nz;if((x-x0)*ix+(z-z0)*iz>GAIN)return way+3*lost;}
  return way<FAR?Infinity:way+3*lost;
 }
-const of=(v:object):Way=>{let w=ways.get(v);if(!w)ways.set(v,w={k:0,x:0,z:0,px:0,pz:0,s:1,on:false,bx:0,bz:0,t:false,r:0,mx:0,mz:0,clear:0});return w;};
+const of=(v:object):Way=>{let w=ways.get(v);if(!w)ways.set(v,w={k:0,x:0,z:0,px:0,pz:0,s:1,on:false,bx:0,bz:0,t:false,r:0,mx:0,mz:0,clear:0,free:false});return w;};
 /** The way it is on at (x, z), while that holds: the same stick, and not walked off from the things. */
-const held=(v:object,ix:number,iz:number,x:number,z:number):Way|null=>{const w=ways.get(v);return w&&w.k===1&&ix*w.x+iz*w.z>KEEP&&Math.hypot(x-w.px,z-w.pz)<.2?w:null;};
+const held=(v:object,ix:number,iz:number,x:number,z:number):Way|null=>{const w=ways.get(v);return w&&w.k===1&&ix*w.x+iz*w.z>(w.on||w.t||w.r?KEEP:REST)&&Math.hypot(x-w.px,z-w.pz)<.2?w:null;};
 /** A blocked step went from (fx, fz) to (x, z) by side s; `had`: on the way it was on. 0.3 m further on than where that began, it begins anew. */
 function keep(v:object,had:boolean,ix:number,iz:number,fx:number,fz:number,x:number,z:number,s:number,on:boolean){
  const w=of(v),anew=!had||(x-w.bx)*ix+(z-w.bz)*iz>.3,other=had&&s!==w.s&&on;if(anew){w.bx=fx;w.bz=fz;w.t=false;w.r=0;if(!had)w.mx=w.mz=0;}
@@ -60,14 +66,14 @@ function stand(v:P,x:number,z:number,ix:number,iz:number,clear:number){const w=o
 export const notch={
  /** At rest and nothing changed: stay (the caller zeroes the velocity). */
  rest(p:P,v:object,ix:number,iz:number,hit:Hit):boolean{const w=ways.get(v);if(!w||w.k!==2)return false;
-  if(ix*w.x+iz*w.z>REST&&Math.hypot(p.x-w.px,p.z-w.pz)<.05)for(let a=AHEAD;a<w.clear+.01;a+=AHEAD)if(hit(p.x+ix*a,p.z+iz*a))return true;w.k=0;return false;},
+  const same=ix*w.x+iz*w.z>REST;if(same&&Math.hypot(p.x-w.px,p.z-w.pz)<.05)for(let a=AHEAD;a<w.clear+.01;a+=AHEAD)if(hit(p.x+ix*a,p.z+iz*a))return true;w.k=0;w.free=!same;return false;},
  /** A blocked step: true when it was taken (or the walker rests); false = the old slide. */
  step(p:P,v:P,tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,top:number,was:number,ix:number,iz:number,hit:Hit):boolean{
   const w=held(v,ix,iz,p.x,p.z),ms=meets(p.x,p.z,[tx,tz],obstacles,radius);if(!ms.length||!w?.on&&ms.some(m=>m.wall))return false;// a straight wall: the old response
   // One thing: the old slide, unless the walker goes round it against the stick's lean (or the old slide would turn it for that lean).
   if(ms.length===1){if(!w)return false;const a=(-ms[0].z*ix+ms[0].x*iz)*w.s;if(a>LEAN){w.on=false;return false;}if(!w.on&&a>-LEAN)return false;}
   const sp=Math.hypot(v.x,v.z),least=Math.min(Math.max(sp,was),SLIDE_KEEP.walk*top);
-  const go=(s:number,on:boolean,tries=2):boolean=>{let m=ms;for(let i=0;i<tries;i++){const e=along(m,s);if(!e)return false;const a=e.x*ix+e.z*iz;if(a<-BACK)return false;const u=Math.max(least,a*sp);
+  const go=(s:number,on:boolean,tries=2):boolean=>{let m=ms;for(let i=0;i<tries;i++){const e=along(m,s);if(!e)return false;const a=e.x*ix+e.z*iz;if(a<-BACK)return false;const u=Math.max(least,e.x*v.x+e.z*v.z);
     for(const k of [1,.5,.25]){const x=p.x+e.x*u*h*k,z=p.z+e.z*u*h*k;if(!hit(x,z)){keep(v,!!w,ix,iz,p.x,p.z,x,z,s,on);v.x=e.x*u;v.z=e.z*u;p.x=x;p.z=z;return true;}}
     if(i<tries-1)m=meets(p.x,p.z,[tx,tz,p.x+e.x*u*h,p.z+e.z*u*h],obstacles,radius);}
    return false;};
@@ -78,15 +84,19 @@ export const notch={
   // The side it goes round by already, else (once) the shorter way.
   const look=(s:number)=>w&&s!==w.s&&!either?Infinity:leads(p.x,p.z,s,ix,iz,obstacles,radius,hit),l=look(1),r=look(-1),ok=(s:number)=>(s>0?l:r)<Infinity,first=w&&ok(w.s)?w.s:ok(1)&&(!ok(-1)||l<=r)?1:-1;
   for(const s of [first,-first])if(ok(s)&&go(s,true))return true;
-  return stand(v,p.x,p.z,ix,iz,AHEAD);},
+  last=true;return false;},
  /** After the tick, from (fx, fz) with the velocity (wx, wz) (was: its length). shut: some of it was blocked, done: step() took it. The side the old
-  *  slide went round by is kept; the third time it would turn back under the same stick, the walker rests where it was. */
+  *  slide went round by is kept. Where no side led out and the old slide did not get on (but for one
+  *  step after the stick was turned), and the third time a walker would turn back under the same
+ *  stick, it rests where it was. */
  after(p:P,v:P,fx:number,fz:number,wx:number,wz:number,was:number,ix:number,iz:number,shut:boolean,done:boolean){
-  const w0=ways.get(v);if(!shut&&w0?.k!==1||w0?.k===2)return;const mx=p.x-fx,mz=p.z-fz,l=Math.hypot(mx,mz);if(l<1e-4)return;
+  const w0=ways.get(v),tried=last,mx=p.x-fx,mz=p.z-fz,l=Math.hypot(mx,mz),free=!!w0?.free&&l>1e-4;last=false;if(tried&&w0)w0.free=false;
+  if(tried&&!free&&mx*ix+mz*iz<=.5*l){p.x=fx;p.z=fz;stand(v,fx,fz,ix,iz,AHEAD);return;}
+  if(!shut&&w0?.k!==1||w0?.k===2||l<1e-4)return;
   const w=done?w0!:held(v,ix,iz,fx,fz);if(!w&&!shut){w0!.k=0;return;}
-  const back=w&&(w.mx||w.mz)?mx*w.mx+mz*w.mz<0:was>.2&&mx*wx+mz*wz<-.2*l*was&&ix*wx+iz*wz>-.3*was;
+  const slow=Math.hypot(v.x,v.z)<SLOW,back=slow?false:w&&(w.mx||w.mz)?mx*w.mx+mz*w.mz<0:was>.2&&mx*wx+mz*wz<-.2*l*was&&ix*wx+iz*wz>-.3*was;
   if(w&&back&&w.r>1){p.x=fx;p.z=fz;stand(v,fx,fz,ix,iz,3*AHEAD);return;}
   if(!done&&shut){const side=mx*iz-mz*ix;keep(v,!!w,ix,iz,fx,fz,p.x,p.z,Math.abs(side)>.15*l?Math.sign(side):w?w.s:1,false);}
-  const n=of(v);n.mx=mx;n.mz=mz;if(back)n.r++;},
+  if(!slow){const n=of(v);n.mx=mx;n.mz=mz;if(back)n.r++;}},
 };
 export type NotchImpl=typeof notch;
