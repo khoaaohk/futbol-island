@@ -24,7 +24,7 @@ ok('off: the programs are byte for byte the ones before the switch; the switch i
 
 ok('on: every splice hits; the strip reads one texture a pixel, behind the distance and heat gates',()=>{
  const p=programs(Q.comic+'&lag_islandsea=1'),I=p.load('lib/graphics/islandSea.ts');
- assert(p.ocean.f.includes(I.ISLAND_SEA_CREST)&&!p.ocean.f.includes('float cyc=')&&p.ocean.key.endsWith('-isea'));assert(p.strip.f.includes('varying vec2 vRide')&&!p.strip.f.includes('markBub')&&!p.strip.v.includes('swashVertex'));
+ assert(p.ocean.f.includes(I.ISLAND_SEA_CREST)&&!p.ocean.f.includes('float cyc=')&&!p.ocean.f.includes('st=k1*waterRibbon')&&p.ocean.key.endsWith('-isea'));assert(p.strip.f.includes('varying vec3 vRide')&&!p.strip.f.includes('markBub')&&!p.strip.v.includes('swashVertex'));
  for(const s of [p.ocean.f,p.strip.f])assert(/vec3 seaSandW\(float d\)/.test(s)&&!/float seaSandW/.test(s));
  for(const s of [p.ocean.f,p.strip.f,p.strip.v]){let b=0;for(const c of s)b+=c==='{'?1:c==='}'?-1:0;assert.equal(b,0,'braces');}
  assert.notEqual(hash(p.ground),WAS.comic.ground,'the sand: stronger wind lines');
@@ -33,8 +33,9 @@ ok('on: every splice hits; the strip reads one texture a pixel, behind the dista
 
 ok('on: no path costs more than the shipped one (static estimate, tests/water-tropical-glslcost.cjs)',()=>{
  const {load}=programs(Q.comic+'&lag_islandsea=1'),I=load('lib/graphics/islandSea.ts'),W=load('lib/graphics/waterSurface.ts'),o=src('lib/graphics/waterSurface.ts'),s=src('lib/graphics/islandShore.ts');
- const a=o.indexOf('float cyc=d/(SWELL_L*(.7+.3*s.a))'),em='smoothstep(.9,1.,ripple.r+.1*s.b)*vec3(.3);',b=o.indexOf(em,a),fall='vec3 seaSandW(float d){return exp(-max(d,0.)*vec3(1.));}\n';
- const o2=o.slice(0,a)+I.ISLAND_SEA_CREST+o.slice(b+em.length),o3=o2.replace(/float seaSandW\(float d\)\{[^\n]*/,()=>fall).replace("export const WATER_GLIMMER_GLSL=/* glsl */`",m=>m+I.ISLAND_SEA_OCEAN_HEAD);
+ const fall='vec3 seaSandW(float d){return exp(-max(d,0.)*vec3(1.));}\n',cut=(t,a,b,to)=>{const i=t.indexOf(a),j=t.indexOf(b,i+1);assert(i>0&&j>0,a);return t.slice(0,i)+to+t.slice(j);},C=I.islandSeaCuts();
+ let o2=o;for(const [k,[a,b,to]] of Object.entries(C))o2=cut(o2,a,k==='crest'?'`)':b,to);
+ const o3=o2.replace(/float seaSandW\(float d\)\{[^\n]*/,()=>fall).replace("export const WATER_GLIMMER_GLSL=/* glsl */`",m=>m+I.ISLAND_SEA_OCEAN_HEAD);
  const i=s.indexOf('const STRIP_GLSL=/* glsl */`')+28,s2=s.slice(0,i)+I.islandSeaStrip(W.SEA_GLSL.shallow)+s.slice(s.indexOf('`;',i));
  const was=waterPaths(o,s),now=waterPaths(o3,s2),
   // the still path: the second `if(uWaterDetail<.5){A}else{B}` of the strip (the estimator drops only the first one's else)

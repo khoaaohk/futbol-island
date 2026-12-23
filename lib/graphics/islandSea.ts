@@ -16,7 +16,7 @@ export const islandSeaOn=():boolean=>lagOn('islandsea');
 export const WAVES=6;
 /** metres offshore at which a wave first shows; how fast every wave rolls in (m/s: in shallow water they all travel alike, what differs is how they run up, stay and drain); seconds the wet sand lasts after the
  *  water has gone; the longest delay a place can have (seaLag); this sea's own share of the gap between waves */
-export const SEA_FROM=16,ROLL=1.45,WET_S=6,LAG_MAX=5.4,GAP_K=1.12;
+export const SEA_FROM=16,ROLL=1.45,WET_S=6,LAG_MAX=6.1,GAP_K=1.12;
 /** The run-up on the open coast for a wave of castle height h (m): a share of the coast's own reach (the strip ends 2.4 m up the sand). */
 export const runUp=(h:number)=>Math.min(1.3,.42+1.75*Math.max(0,h-.15));
 const flat=new T.DataTexture(new Uint8Array([107,128,153,15]),1,1);flat.needsUpdate=true;
@@ -43,25 +43,28 @@ let sea:ReturnType<typeof createIslandSea>|null=null;
 export function stepIslandSea(dt:number){(sea??=createIslandSea()).step(dt);}
 
 /** The sand's share of the water's colour at d metres offshore, per colour. Replaces waterSurface.ts seaSandW (one share for all three) in every program that draws the shore. */
-export const SEA_CLEAR={fall:[.95,.8,1.9]} as const;
+export const SEA_CLEAR={fall:[.62,.4,3.4]} as const;
 const SAND_W_FROM=/float seaSandW\(float d\)\{[^}]*\}[^\n]*/,SAND_W_TO=`vec3 seaSandW(float d){return exp(-max(d,0.)*vec3(${SEA_CLEAR.fall.join(',')}));}`;
 /** A program's source with the shore ramp of the switch (unchanged while it is off, or where there is none). */
 export const seaClear=(src:string):string=>islandSeaOn()?src.replace(SAND_W_FROM,SAND_W_TO):src;
+/** The colour of the shallows over sand (linear): the castle's sea is a lighter, bluer tropical blue than the island's old turquoise. `shallow` = SEA_GLSL.shallow, given back untouched while the switch is off. */
+export const SEA_BLUE='vec3(0.230,0.590,0.740)';
+export const seaBlue=(shallow:string):string=>islandSeaOn()?SEA_BLUE:shallow;
 
 /** gb = the field's two noises (14 m, 5 m) at xz. The delay (s) with which a wave comes to this place: no coast moves as one. */
 const SEA_LAG_GLSL=/* glsl */`
-float seaLag(vec2 xz,vec2 gb){return 1.9*gb.x+.7*gb.y+1.3+1.3*sin(xz.x*.031+xz.y*.023);}
+float seaLag(vec2 xz,vec2 gb){return 1.9*gb.x+1.6*gb.y+1.3+1.3*sin(xz.x*.031+xz.y*.023);}
 `;
 export const ISLAND_SEA_VERT=/* glsl */`${SEA_LAG_GLSL}
-uniform vec4 uSeaA[${WAVES}],uSeaB[${WAVES}];varying vec2 vRide;
+uniform vec4 uSeaA[${WAVES}],uSeaB[${WAVES}];varying vec3 vRide;
 /** vSw = (the water's edge on the shore distance, how fresh its froth is, how fast it climbs, the wet sand's edge); vSw2 = (how wet, thick and thin along the shore, the breaker's place, its strength);
- *  vRide = how far the water here has been carried up the beach (m, world): the froth rides on it. */
+ *  vRide = how far the water here has been carried up the beach (m, world): the froth rides on it; z = how much sky lies on it. */
 void seaVertex(vec2 xz,vec4 sh,float reachB,float beach){
  float lag=seaLag(xz,sh.gb),e=.06+.05*sin(uWaterTime*.9+sh.b*9.),act=.12,climb=0.,wet=-.25,wk=.35,bx=9.,bk=0.;
  if(uWaterDetail>.5)for(int i=0;i<${WAVES};i++){vec4 a=uSeaA[i],b=uSeaB[i];if(a.y<=0.)continue;float u=a.x-lag;
   float near=smoothstep(-2.4,-1.2,u)*(1.-smoothstep(.1,1.1,u));if(near>bk){bk=near;bx=max(-u*${ROLL.toFixed(2)},-.1);}
   if(u<=0.)continue;float v=u-b.x-b.y,end=b.z+${WET_S.toFixed(1)};if(v>end)continue;
-  float R=min(reachB*a.y*(.8+.34*sin(sh.g*8.+sh.b*3.+a.w)),2.),up=clamp(u/b.x,0.,1.),dn=clamp(v/b.z,0.,1.),run=sin(1.5708*up),ei=.06-R*run*(1.-dn*dn*(3.-2.*dn)),
+  float lob=.5+.5*sin(xz.x*.83+1.4*sin(xz.y*.61+a.w)+a.w*3.)*sin(xz.y*.77+1.2*sin(xz.x*.57-a.w)+a.w*5.),R=min(reachB*a.y*(.5+.3*sin(sh.g*8.+sh.b*3.+a.w)+.8*lob),2.2-max(vBand.w-vis,0.)),up=clamp(u/b.x,0.,1.),dn=clamp(v/b.z,0.,1.),run=sin(1.5708*up),ei=.06-R*run*(1.-dn*dn*(3.-2.*dn)),
    fresh=smoothstep(0.,.3,u)*mix(1.,.5,smoothstep(.65,1.,up))*(1.-.86*smoothstep(-b.y,b.z*.8,v))*(.5+.5*min(a.y,1.)),k=smoothstep(-.16,.16,e-ei);
   act=mix(act,fresh,k);climb=mix(climb,1.-up,k);e=min(e,ei);
   float dry=smoothstep(b.z*.3,end,v);wet=min(wet,mix(.06-R*run,-.2,dry*dry));wk=max(wk,1.-.65*dry);}
@@ -69,8 +72,10 @@ void seaVertex(vec2 xz,vec4 sh,float reachB,float beach){
  vSw2=vec4(wk,smoothstep(.25,.75,.5+.5*sin(xz.x*.61+2.1*sh.b+1.7*sin(xz.y*.47-uWaterTime*.05))*sin(xz.y*.53+4.*sh.g+uWaterTime*.07)),bx,bk*min(1.,.4+.6*beach));
  // seaward, from the field itself
  vec2 g=vec2(isleSample(xz+vec2(1.5,0.)).r-isleSample(xz-vec2(1.5,0.)).r,isleSample(xz+vec2(0.,1.5)).r-isleSample(xz-vec2(0.,1.5)).r);
- vRide=g/max(length(g),.6)*(.06-e)*.75;}
+ vec3 ev=cameraPosition-vec3(xz.x,-.43,xz.y);float lo=1.-ev.y/length(ev);vRide=vec3(g/max(length(g),.6)*(.06-e)*.75,(.025+.72*lo*lo*lo*lo)*smoothstep(170.,50.,length(ev)));}
 `;
+/** The sky in the water (linear), as the castle's own sea shows it. */
+const SKY='vec3(.13,.8,1.4)*uWaterNight';
 const f=(v:readonly number[])=>`vec3(${v.join(',')})`;
 /** The froth tile's size on the ground (m): sandFoam.ts FOAM_TILE. */
 export const FOAM_M=4.6;
@@ -79,13 +84,13 @@ export const ISLAND_SEA_TONE={sand:[.78,.66,.42],foam:[.97,.98,.96],under:[.72,.
 /** The strip's fragment (replaces islandShore.ts STRIP_GLSL while the switch is on). Same outputs. `shallow` = SEA_GLSL.shallow. */
 export const islandSeaStrip=(shallow:string)=>{const C=ISLAND_SEA_TONE;return /* glsl */`
  float n1=vSh.x,own=vSh.w,d=vVis,dt=vTrue,high=1.-smoothstep(.38,.42,vLift),outA=vBand.x,bandA=vBand.y,e=vSw.x,act=vSw.y,climb=vSw.z,wide=vSw2.y;
- vec4 fo=vec4(.42,.5,.6,.06);float px=1.,foam=0.,cau=0.;
+ vec4 fo=vec4(.42,.5,.6,.06);float px=1.,foam=0.,cau=0.,lit=1.;
  // One read: froth (R), its lumps (G), fine bubbles (B), the light on the bed (A). It rides on the water (vRide). None past STRIP_FAR, none on the still path.
- if(uWaterDetail<.5){}else{vec2 q=(vWaterXZ+vRide)*${(1/FOAM_M).toFixed(5)},gx=dFdx(q),gy=dFdy(q);px=max(length(gx),length(gy))*${FOAM_M.toFixed(1)};
+ if(uWaterDetail<.5){}else{vec2 q=(vWaterXZ+vRide.xy)*${(1/FOAM_M).toFixed(5)},gx=dFdx(q),gy=dFdy(q);px=max(length(gx),length(gy))*${FOAM_M.toFixed(1)};
   if(vFar<.999){fo=mix(textureGrad(uWaterNoise,q,gx,gy),fo,vFar);}}
  float u=vBand.w+(fo.g-.5)*.42,cover=smoothstep(e-.03,e+.05,u),wd=max(u-e,0.);
  // Clear water, per colour: what the strip lays over the real sand comes out as sand and sea mixed by seaSandW (red goes first, blue is there at once), with the sand's own ripples still in it.
- vec3 sandC=${f(C.sand)},seaC=${shallow}*mix(vec3(1.),uWaterNight,.3)/* the clear sea beside it shows its bed, which no night tint reaches */;float x=mix(wd,max(d,0.),smoothstep(.6,1.8,d));vec3 k3=1.-seaSandW(x);seaC*=1.-.25*k3.r;
+ vec3 sandC=${f(C.sand)},seaC=${shallow}*mix(vec3(1.),uWaterNight,.3)/* the clear sea beside it shows its bed, which no night tint reaches */;float x=mix(wd,max(d,0.),smoothstep(.6,1.8,d));vec3 k3=1.-seaSandW(x+min(wd*2.,.3));seaC*=1.-.25*k3.r;
  float a=max((.06+.86*k3.b)*(1.-.12*clearWinMask(vWaterXZ,1.)),vJoin);
  vec3 waterC=clamp(sandC+(seaC-sandC)*k3/a+vec3(0.,.12,.02)*k3.b*(1.-k3.r),0.,1.);float waterA=a*outA*mix(high,1.,smoothstep(-.2,.3,dt));
  if(uWaterDetail<.5){foam=smoothstep(0.,.05,wd)*(1.-smoothstep(.08,.35,wd))*wide*.6;}else{
@@ -94,8 +99,8 @@ export const islandSeaStrip=(shallow:string)=>{const C=ISLAND_SEA_TONE;return /*
  waterC*=1.+.2*back-.14*face;
  // Froth: thick where it breaks and at the front that climbs, thick here and nothing there; behind that it tears open into patches, threads, nothing.
  float lump=.35+1.3*wide*fo.g+.3*wide,front=act*(1.-smoothstep(0.,.12+1.1*act*lump,wd)),trail=act*.62*(1.-smoothstep(.5,3.2,wd))*(.4+.6*wide),bore=bk*smoothstep(-.12,.08,bx)*(1.-smoothstep(.08,.35+1.3*lump*bk,bx))*(.3+.7*wide),
-  life=max(max(front,trail),bore),fresh=smoothstep(.5,.95,life),open=1.-clamp(mix(.04+.5*life*life+.28*(wide-.45)*life,.94,fresh),0.,.95),soft=.09+.08*(1.-life)+min(px*3.,.25);
- foam=smoothstep(open-.4*soft,open+soft,fo.r)*smoothstep(.05,.3,life)*(.5+.48*smoothstep(.1,.6,life));
+  life=max(max(front,trail),bore),fresh=smoothstep(.75,1.,life)*fo.g,open=1.-clamp(mix(.05+.55*life*life+.3*(wide-.4)*life,.9,fresh),0.,.9),soft=.09+.08*(1.-life)+min(px*3.,.25);
+ foam=smoothstep(open-.4*soft,open+soft,fo.r)*smoothstep(.05,.3,life)*(.5+.48*smoothstep(.1,.6,life));lit=smoothstep(open,open+.4,fo.r);
  // the thin white line where the water ends: a hand wide, swelling and thinning, gone here and there
  foam=max(foam,smoothstep(0.,.04,wd)*(1.-smoothstep(.04+.08*fo.g,.1+.2*fo.g+px,wd))*smoothstep(.18,.5,wide+.4*fo.g-.1+.3*climb)*(.55+.3*climb));
   cau=uSunGlitter*(1.-vFar)*fo.a*max(.5*uWaterNight.b-.2,0.)/* sunlight on the bed: gone at night */*cover*smoothstep(.05,.4,wd)*exp(-.5*wd);}
@@ -103,25 +108,56 @@ export const islandSeaStrip=(shallow:string)=>{const C=ISLAND_SEA_TONE;return /*
  if(uFoamFxOn>.5){vec2 fx=foamFx(vWaterXZ,max(cover,foam));foam=max(foam*(1.-fx.x),fx.y*high*bandA);}
  // Sand a wave has left: a little darker and cooler, a soft edge, no band. Its last film shines.
  float wet=vSw2.x*smoothstep(vSw.w-.3,vSw.w+.22,vBand.w+(n1-.5)*.3)*(1.-cover)*high,film=wet*(1.-smoothstep(0.,.75,e-u));
- vec3 col=mix(${f(C.damp)},waterC,cover);float alpha=max(cover*waterA,wet*.26);
- col=mix(col,mix(${f(C.under)}*mix(vec3(1.),uWaterNight,.5),${f(C.foam)},smoothstep(.28,.62,fo.g+.35*foam)),foam);alpha=max(alpha,foam);
+ waterC=mix(waterC,${SKY},vRide.z*min(wd*2.,1.));vec3 col=mix(${f(C.damp)},waterC,cover);float alpha=max(cover*waterA,wet*.26);
+ col=mix(col,mix(${f(C.under)}*mix(vec3(1.),uWaterNight,.5),${f(C.foam)},lit),foam);alpha=max(alpha,foam);
  diffuseColor=vec4(col,alpha*own);
  float waterLight=(foam*.16+cau*(1.-foam))*own;
  vec3 waterGlow=(film*vec3(.05,.062,.07)*(.5+fo.g)*uWaterNight.b+cover*k3.r*(1.-foam)*vec3(.003,.03,.085)/* the sea's own faint light (SEA_WATER_LOOK) */)*own;`;};
 
-/** The sea's own shore crests (waterSurface.ts, the block from "float cyc=" to the ripple lines): the same waves, further out. */
-export const ISLAND_SEA_CREST=/* glsl */`
-      if(d<${SEA_FROM.toFixed(1)}&&d>.4){vec4 x=uSeaT-seaLag(vWaterXZ,s.gb)+d*${(1/ROLL).toFixed(4)},y=abs(x),k=step(y,vec4(min(min(y.x,y.y),min(y.z,y.w))));// the wave nearest to this place (seconds: + it has passed)
-       float at=dot(x,k),p=max(1.-abs(at)*.9,0.),g=dot(uSeaS,k)*min(1.,${(SEA_FROM/9).toFixed(3)}-d*${(1/9).toFixed(4)})*min(1.,d*.45-.18)*vSeaA.w*clamp(s.b*2.2+seaN-.95,0.,1.);
-       crest=p*p*clamp(at*5.+.4,-.7,1.)*g;
-       diffuseColor.rgb=diffuseColor.rgb*(1.+.2*crest)+max(crest,0.)*vec3(.03,.055,.05)+g*max(1.-abs(at-.08)*(9.-5.*ripple.r)/(1.+2.*pxS),0.)*max(1.-d*.13,0.)*vec3(.34);}`;
-export const ISLAND_SEA_OCEAN_HEAD='uniform vec4 uSeaT,uSeaS;'+SEA_LAG_GLSL;
-/** The ocean's patched fragment source with the island's waves in place of its even crests, and the clear ramp. Throws when the shipped block changed (so they never drift apart silently). */
-export function islandSeaOcean(src:string):string{
- const gate=src.indexOf('if(smoothstep(10.+20.*s.a*vSeaA.w,6.,d)*smoothstep(.8,3.5,d)>0.){float cyc='),a=gate<0?src.indexOf('float cyc=d/(SWELL_L'):gate,endMark='smoothstep(.9,1.,ripple.r+.1*s.b)*vec3(.3);',b=src.indexOf(endMark,a);
- if(a<0||b<0)throw new Error('islandSeaOcean: the shore crest block is gone');
- const tail=gate>=0?b+endMark.length+1/* its closing brace */:b+endMark.length;
- const out=src.slice(0,a)+ISLAND_SEA_CREST+src.slice(tail),at=out.indexOf('float waterRibbon(vec2 q');if(at<0)throw new Error('islandSeaOcean: no waterRibbon');
+/** The open sea near the shore (it replaces waterSurface.ts from "float crest=0.;" to the end of its light net): long low lines between the waves, the waves rolling in (a bright lit back, a shaded face, froth
+ *  where they break), loose lace between them and moving light on the bed. The light net's cells (nine distances a pixel) are gone: the froth tile's fourth channel holds the castle's own light lines.
+ *  gSea = (froth, lit side, shaded side, froth's own light): laid over the finished water (ISLAND_SEA_OVER), so it shows as well where the clear window makes the sea see-through. */
+export const ISLAND_SEA_CREST=/* glsl */`float crest=0.;
+     float reachS=1.6-pxS;if(uWaterDetail>.5)if(reachS>0.){// the footprint of a pixel: nothing of this shows from further off
+      float nearF=1.-smoothstep(.35,1.6,pxS),t=uWaterTime,b=d+4.*seaN+3.*s.b,a1=b*1.5+t*1.25,l=-cos(a1)*(.6+.4*sin(a1))-.4*cos(b*2.7+t*1.7+3.*seaN);
+      l*=smoothstep(.8,3.,d)*(1.-.6*smoothstep(14.,40.,d))*smoothstep(.2,.75,.5*s.g+.5*lc.g)*.8*nearF;
+      float foam=0.,lift=max(l,0.),dark=max(-l,.55*smoothstep(.5,.2,.55*s.b+.45*seaN)*smoothstep(1.5,5.,d))/* darker patches: weed, deeper places */,lump=.4+1.2*lc.g;
+      if(d<${SEA_FROM.toFixed(1)}&&d>-.5){vec4 x=uSeaT-seaLag(vWaterXZ,s.gb)+d*${(1/ROLL).toFixed(4)},y=abs(x),k=step(y,vec4(min(min(y.x,y.y),min(y.z,y.w))));// the wave nearest to this place (seconds: + it has passed)
+       float m=dot(x,k)*${ROLL.toFixed(2)},g=smoothstep(.2,.7,s.b+.45*seaN)*min(1.,.45+.6*dot(uSeaS,k))*step(.01,dot(uSeaS,k))*smoothstep(${SEA_FROM.toFixed(1)},8.,d)*nearF,
+        top=g*smoothstep(-.15,.12,m)*(1.-smoothstep(.15,1.9,m)),br=g*smoothstep(11.,3.,d+3.*s.g);
+       lift=max(lift,top);dark=max(dark*(1.-g*step(-1.5,m)),g*smoothstep(-1.5,-.2,m)*(1.-smoothstep(-.16,.04,m)));
+       foam=br*smoothstep(-.14,.06,m)*(1.-smoothstep(.1,.5+2.6*lump*br,m));}
+      foam=max(foam,.42*smoothstep(.52,.78,.5*s.b+.5*lc.g+.22*sin(vWaterXZ.x*.37-t*.11+4.*seaN)*sin(vWaterXZ.y*.31+t*.09))*smoothstep(13.,5.,d)*nearF);
+      float open=1.-min(.05+.62*foam*foam+.2*foam,.8),soft=.1+.08*(1.-foam)+min(pxS*3.,.3);
+      gSea=vec4(smoothstep(open-.4*soft,open+soft,lc.r)*smoothstep(.05,.3,foam)*(.5+.45*smoothstep(.1,.6,foam)),lift,dark,smoothstep(open,open+.4,lc.r));
+      waterStreak=lc.a*nearF*smoothstep(.3,2.,dd)*smoothstep(34.,6.,dd)*(.45+.55*sin(vWaterXZ.x*.5+t*.6+5.*s.b)*sin(vWaterXZ.y*.43-t*.5+4.*seaN))*max(.5*uWaterNight.b-.2,0.)*2.;
+      diffuseColor.rgb+=waterStreak*vec3(.16,.2,.17);
+      {vec2 q=vWaterXZ*vec2(1.7,4.6),i=floor(q);float h=glimHash(i);if(h>.86){float a=fract(t*.3+h*37.);q=fract(q)-.5-.3*vec2(fract(h*91.)-.5,fract(h*57.)-.5);// small light ticks that come and go on its skin
+       waterGlim=vec3(.3)*uWaterNight*smoothstep(.3,.05,abs(q.x))*smoothstep(.16,.04,abs(q.y+.25*q.x*q.x))*smoothstep(0.,.2,a)*smoothstep(.55,.2,a)*smoothstep(1.,3.,d)*nearF;}}
+      if(uSunGlitter>0.){waterLobe=waterSunLobe(vWaterXZ);waterGlim+=waterGlitter(vWaterXZ,pxS,waterLobe,seaN+s.g-.5+.5*ripple.r)*smoothstep(1.,3.5,dd);}
+     }
+    }`;
+/** The froth tile in place of the ripple tile (the same number of reads): its place sways, it never scrolls. */
+export const ISLAND_SEA_READ=/* glsl */`vec2 lq=(vWaterXZ+.3*vec2(sin(vWaterXZ.y*.9+uWaterTime*.55),sin(vWaterXZ.x*.8-uWaterTime*.47)))*${(1/FOAM_M).toFixed(5)};lc=texture2D(uSeaFoam,lq);
+    if(uWaterDetail>1.5){vec4 l2=texture2D(uSeaFoam,vec2(lq.y,-lq.x)*.71+uWaterTime*vec2(.004,-.006));lc.a=sqrt(lc.a*l2.a)+.3*min(lc.a,l2.a);lc.g=.6*lc.g+.4*l2.g;}
+    ripple=vec4(mix(vec3(.855,.913,1.),vec3(1.),smoothstep(.2,.8,lc.g)),1.);diffuseColor.rgb*=mix(vec3(.95),ripple.rgb,.5*rough);
+    `;
+/** Over the lit water, before its see-through share is written. */
+export const ISLAND_SEA_OVER=/* glsl */`float swimFoam=0.;
+    // the sky lies on the water where the eye skims it (the castle's own rule: seaLook), rippled by the lines and lumps
+    float skyF=0.;
+    {vec3 ev=cameraPosition-vec3(vWaterXZ.x,-.43,vWaterXZ.y);float el=length(ev),lo=clamp(1.-ev.y/el-.2*(gSea.y-gSea.z)-.4*(lc.g-.5),0.,1.);skyF=(.025+.72*lo*lo*lo*lo)*smoothstep(170.,50.,el)*smoothstep(-.4,.6,d);outgoingLight=mix(outgoingLight,${SKY},skyF);}
+    outgoingLight=mix(outgoingLight,vec3(.5,.88,.9)*uWaterNight,.6*gSea.y*(1.-gSea.x));outgoingLight=mix(outgoingLight,vec3(.09,.37,.48)*uWaterNight,.6*gSea.z*(1.-gSea.x));
+    outgoingLight=mix(outgoingLight,mix(vec3(.66,.84,.9),vec3(.97,.98,.96),gSea.w)*uWaterNight,gSea.x);`;
+export const ISLAND_SEA_ALPHA='diffuseColor.a+=(1.-diffuseColor.a)*max(max(gSea.x,skyF),max(gSea.y*.55,gSea.z*.5));diffuseColor.a+=(1.-diffuseColor.a)*swimFoam;}';
+export const ISLAND_SEA_OCEAN_HEAD='uniform vec4 uSeaT,uSeaS;uniform sampler2D uSeaFoam;vec4 gSea=vec4(0.),lc=vec4(.42,.5,.6,.06);'+SEA_LAG_GLSL;
+/** What is taken out of the ocean's patched fragment source, and what comes in: [first words, the words after it (they stay), new text]. */
+export const islandSeaCuts=():Record<string,[string,string,string]>=>({read:['vec2 rUv=vMapUv+','#endif',ISLAND_SEA_READ],crest:['float crest=0.;','\n\t#include <color_fragment>',ISLAND_SEA_CREST],
+ over:['float swimFoam=0.;','\n    if(uSwimFx.z>0.)',ISLAND_SEA_OVER],alpha:['diffuseColor.a+=(1.-diffuseColor.a)*swimFoam;}','\n    #endif',ISLAND_SEA_ALPHA]});
+/** The ocean's patched fragment source with the castle's sea near the shore, and the clear ramp. Throws when a shipped block changed (so they never drift apart silently). */
+export function islandSeaOcean(src:string,shallow:string):string{
+ let out=src.split(shallow).join(SEA_BLUE);for(const [a,b,to] of Object.values(islandSeaCuts())){const i=out.indexOf(a),j=out.indexOf(b,i+1);if(i<0||j<0)throw new Error('islandSeaOcean: '+a);out=out.slice(0,i)+to+out.slice(j);}
+ const at=out.indexOf('float waterRibbon(vec2 q');if(at<0)throw new Error('islandSeaOcean: no waterRibbon');
  return seaClear(out.slice(0,at)+ISLAND_SEA_OCEAN_HEAD+out.slice(at));
 }
 /** The froth, painted once on the graphics chip (lib/sand/sandFoam.ts, the castle's own painter) when the shore is made; until then the strip reads one flat texel. */

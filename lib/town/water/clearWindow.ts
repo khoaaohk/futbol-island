@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {seaClear} from '../../graphics/islandSea';
+import {seaBlue,seaClear} from '../../graphics/islandSea';
 import {CLEAR_WIN,CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SHORE_GLSL,SEA_GLSL,SEA_SHALLOWS,WATER_UNIFORMS,clearWinK,clearWinNoise} from '../../graphics/waterSurface';
 import {createOceanBlend} from '../../graphics/swimClear';
 import type {IsleCpuField} from '../../graphics/islandShore';
@@ -239,7 +239,7 @@ float cwWh=min(max(0.,${UW_SURFACE.toFixed(3)}-vCwPos.y),2.5);if(cwWh>0.&&uWater
     {float cwD=clearWinD(vCwPos.xz,cwBedD);// Nov 25 2026 (swim view = walking view): the floor follows the sea's own shore ramp (waterSurface.ts SEA_SHALLOWS: sand at the edge by
      // seaSandW, the pale turquoise over the first metres), so what shows through the window is the colour the opaque sea draws there
      // and the window's rim does not read (the darkening toward the rim is .2, was .45).
-     diffuseColor.rgb=mix(${SEA_GLSL.shallow}*${CLEAR_BED_TINT.toFixed(2)},diffuseColor.rgb,seaSandW(cwD));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.08,.36,.42),smoothstep(12.,${SEA_SHALLOWS.reach.toFixed(1)},cwD));
+     diffuseColor.rgb=mix(${seaBlue(SEA_GLSL.shallow)}*${CLEAR_BED_TINT.toFixed(2)},diffuseColor.rgb,seaSandW(cwD));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.08,.36,.42),smoothstep(12.,${SEA_SHALLOWS.reach.toFixed(1)},cwD));
      diffuseColor.rgb*=1.-.2*smoothstep(.7,1.,distance(vCwPos.xz,uClearWin.xy)/max(uClearWin.w,1.));}`
     :'#include <color_fragment>')
    .replace('#include <opaque_fragment>',(kind==='bed'||kind==='shoal'?CLEAR_UNDER(.7,1.5,'1.,.7',.25,1):kind==='reef'?(COMIC?CLEAR_UNDER(.3,.8,'1.2,.9',.66,.35)/* comic look: round forms whose silhouette melts into the water (soft .66), a little more colour */:CLEAR_UNDER(.3,.8,'1.15,.85',.4,.35))/* Oct 19 2026 audit: less absorb / desat / surface-over so the coral keeps its colour */:CLEAR_UNDER(.4,.6,'1.,.7',.35,.4)).replace('UW_Y-vCwPos.y',kind==='bed'?'cwBedH':'UW_Y-vCwPos.y')+'\n#include <opaque_fragment>');

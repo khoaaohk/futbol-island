@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {seaClear} from './islandSea';
+import {seaBlue,seaClear} from './islandSea';
 import {SHORE_GLSL,SEA_GLSL,SEA_SHALLOWS,SWIM_CLEAR,SWIM_CLEAR_UNIFORMS,WATER_UNIFORMS} from './waterSurface';
 import {oceanFrameFor,type OceanFrame,type SeeRect} from './oceanFrame';
 import {lagOn} from '../lagSwitches';
@@ -86,7 +86,7 @@ export function createSwimClear(scene:T.Scene,opts:{hole?:boolean}={}){
    .replace('#include <color_fragment>',`#include <color_fragment>
    // Nov 25 2026: the sea's own shore ramp (waterSurface.ts SEA_SHALLOWS), so the disc shows what the opaque sea draws there.
    {float d=isleSample(vBedXZ).r;
-    diffuseColor.rgb=mix(diffuseColor.rgb*.95,${SEA_GLSL.shallow},(1.-smoothstep(${SEA_SHALLOWS.from.toFixed(1)},${SEA_SHALLOWS.reach.toFixed(1)},d))*${SEA_SHALLOWS.mix.toFixed(2)})*${SWIM_BED.deep.toFixed(2)};
+    diffuseColor.rgb=mix(diffuseColor.rgb*.95,${seaBlue(SEA_GLSL.shallow)},(1.-smoothstep(${SEA_SHALLOWS.from.toFixed(1)},${SEA_SHALLOWS.reach.toFixed(1)},d))*${SEA_SHALLOWS.mix.toFixed(2)})*${SWIM_BED.deep.toFixed(2)};
     diffuseColor.rgb=mix(diffuseColor.rgb,${SEA_GLSL.shoreSand},seaSandW(d));
     // Out past the shallows the floor sinks into the dark sea (no pale patch): darker and bluer with the shore distance.
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.1,.4,.46),smoothstep(10.,30.,d)*.6);

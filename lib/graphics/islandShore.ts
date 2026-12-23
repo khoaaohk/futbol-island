@@ -10,7 +10,7 @@ import {trainLayout,trestleDecks} from '../town/trainLayout';
 import {townShore,townBakeCheck,townCheck,townShoreReady,shoreFieldFile} from '../town/townBake';
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
-import {ISLAND_SEA_UNIFORMS,ISLAND_SEA_VERT,islandSeaFoam,islandSeaOn,islandSeaStrip,seaClear} from './islandSea';
+import {ISLAND_SEA_UNIFORMS,ISLAND_SEA_VERT,islandSeaFoam,islandSeaOn,islandSeaStrip,seaBlue,seaClear} from './islandSea';
 import {decodeShoreSteps,shoreFieldSum,type ShoreFileParts} from './shoreFieldCodec';
 
 // Self-contained (the fishing shoreline in lib/town/fishing/shoreWater.ts has its own copies and its own owner).
@@ -583,8 +583,8 @@ export const SHORE_SLICE_MS=5;
 /** lag_islandsea: the strip's program with the castle's sea in place of the even swash (islandSea.ts). Every splice must hit, or the build of the program throws. */
 function iseaStrip(shader:{vertexShader:string;fragmentShader:string}){
  const swap=(s:string,a:string,b:string)=>{if(!s.includes(a))throw new Error('iseaStrip: '+a.slice(0,30));return s.replace(a,()=>b);};
- shader.vertexShader=swap(swap(shader.vertexShader,STRIP_VERT_GLSL,ISLAND_SEA_VERT),'swashVertex(sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);','vBand.w=vis+((sh.b-.5)*1.1+(sh.g-.5)*1.5)*beach;seaVertex(vWaterXZ,sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);');
- shader.fragmentShader=seaClear(swap(swap(shader.fragmentShader,STRIP_GLSL,islandSeaStrip(SEA_GLSL.shallow)),'uniform sampler2D uWaterNoise;','varying vec2 vRide;uniform sampler2D uWaterNoise;'));
+ shader.vertexShader=swap(swap(shader.vertexShader,STRIP_VERT_GLSL,ISLAND_SEA_VERT),'swashVertex(sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);','vBand.w=vis+((sh.b-.5)*2.8+(sh.g-.5)*2.2)*beach;seaVertex(vWaterXZ,sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);');
+ shader.fragmentShader=seaClear(swap(swap(shader.fragmentShader,STRIP_GLSL,islandSeaStrip(seaBlue(SEA_GLSL.shallow))),'uniform sampler2D uWaterNoise;','varying vec3 vRide;uniform sampler2D uWaterNoise;'));
 }
 /** The island shoreline: call `bake` once with the renderer (Town, at mount). `group` is a scenery root (world.setVisible). */
 /** The shore water sheet's material (one per bake; lag_warmmiss builds a stand-in with it so the warm links the same program). */
