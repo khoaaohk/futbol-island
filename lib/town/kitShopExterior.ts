@@ -1,3 +1,4 @@
+import {putClump} from './broadleafTrees';
 import * as T from 'three';import {bakedTexture} from './islandTextures';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {KIT_SHOP,KIT_SHOP_FRONT,SHOP_CANOPY,SHOP_DOOR,SHOP_FIN,SHOP_ROOF_SIGN} from '../shop/shopDoors';
@@ -168,7 +169,7 @@ export function buildKitShopExterior(k:KitShopExteriorKit){
  // Planters keep x 156–162 (the Club Grounds target's approach) and the door's 9 m clear.
  for(const px of [153.6,164,176.2]){
   k.box(3,.5,.9,C.planter,px,.25,-166.1);k.box(2.8,.12,.7,C.green,px,.52,-166.1);
-  for(const dxx of [-.8,.15,.9])k.put(new T.IcosahedronGeometry(.34,0),C.green,px+dxx,.74,-166.1);
+  for(const dxx of [-.8,.15,.9])putClump(k.put,[.44,.38,.4],-.18,px+dxx,.74,-166.1,()=>k.put(new T.IcosahedronGeometry(.34,0),C.green,px+dxx,.74,-166.1));
   k.obstacles.push({x:px,z:-166.1,w:3,d:.9});
  }
  k.box(3.6,.6,1.7,C.plinth,182,.3,-167.3);k.box(3.7,.06,1.8,C.accent,182,.62,-167.3);

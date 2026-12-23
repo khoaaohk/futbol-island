@@ -20,7 +20,7 @@ import {LAWN_TILT} from './westTerrain';
 import {tintGroundMesh,SAND_COLOR} from '../graphics/groundTint';
 import {untaggedProp,type PropTagger} from '../graphics/propReactions';
 import {orchardParts,orchardRig} from './summitOrchard';
-import {broadleafTreesOn,broadleafTree,pineTiers} from './broadleafTrees';
+import {broadleafTreesOn,broadleafTree,pineTiers,putClump} from './broadleafTrees';
 import {depthLowTier} from './townDepth';
 import {softOn,softLow,SoftBoxGeometry,puffLevel,puffBall} from '../graphics/softBox';
 import {stadiumOrchardTrees,orchardPlanOf,ORCHARD_LEGACY,type StadiumOrchardTree} from './stadiumOrchard';
@@ -143,8 +143,8 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
   // Elevation (?elev=1): on the hillside a 12 m bed would stand half a metre proud at one end, so it steps down the grade in four
   // 3 m planters (each on the ground at its own spot, its kerb carried 0.3 m into the ground).
   // Soft sweep (Nov 27 2026, owner shot 160): rounded rims and a pillowed soil bed with rounded corners; round blooms, not gems.
-  const soft=softOn(),low=softLow(),bed=(w:number,d:number,bx:number,y:number,seg=1)=>soft?put(new SoftBoxGeometry(w,.12,d,{radius:.055,seg:low?0:seg,dome:.05,puff:puffLevel()}),'#6b5640',bx,y,z):box(w,.12,d,'#6b5640',bx,y,z);
-  const rim=(w:number,h:number,bx:number,y:number,seg=1)=>soft?put(new SoftBoxGeometry(w,h,3,{radius:Math.min(.2,h*.45),seg:low?0:seg,dome:0,puff:puffLevel(),openBottom:true/* the sides run straight down into the ground: a rim rolled under stood on the slope like a dish on its middle */}),'#d2bc94',bx,y,z):box(w,h,3,'#d2bc94',bx,y,z);
+  const soft=softOn(),low=softLow(),bed=(w:number,d:number,bx:number,y:number,seg=1)=>soft?put(new SoftBoxGeometry(w,.12,d,{radius:.055,seg:0,dome:.05}),'#6b5640',bx,y,z):box(w,.12,d,'#6b5640',bx,y,z);
+  const rim=(w:number,h:number,bx:number,y:number,seg=1)=>soft?put(new SoftBoxGeometry(w,h,3,{radius:Math.min(.12,h*.45),seg:0,openBottom:true/* Dec 23 2026: a kerbed tub; puffed, its corners drew in by 1.2 m and it lay there like a loaf *//* the sides run straight down into the ground: a rim rolled under stood on the slope like a dish on its middle */}),'#d2bc94',bx,y,z):box(w,h,3,'#d2bc94',bx,y,z);
   // Soft sweep 2 (west-stadium triangle budget): a bloom is a smooth-shaded 20-triangle ball (welded icosahedron, vertex normals),
   // not the 80-triangle detail-1 one: the same round read at park distance, 540 triangles less a planter.
   const softBloom=()=>puffLevel()>0?puffBall(.5)/* inflate pass 2: bigger, fuller puffs (same 20 triangles) */:(()=>{const g=mergeVertices(new T.IcosahedronGeometry(.37,0));g.computeVertexNormals();return g;})();
@@ -154,7 +154,8 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
   const stepped=elevationOn()&&Math.abs(groundLift(x-6,z)-groundLift(x+6,z))>.1,own=(k:number)=>stepped?groundLift(x-4.5+k*3,z)-groundLift(x-4.5,z):0;
   prop('planter',()=>{if(stepped)for(let k=0;k<4;k++){const bx=x-4.5+k*3,y=own(k);rim(3,.72,bx,y-.04,0);bed(2.4,2.4,bx,y+.34,0);}
    else{rim(12,.32,x,.16);bed(11.4,2.4,x,.34);}
-   for(let k=0;k<9;k++){const b=put(soft?softBloom():new T.IcosahedronGeometry(.42,0),['#e9a3a0','#f4d35e','#f6f1e7'][k%3],x-5+k*1.25,(soft?.6:.62)+own(Math.min(3,Math.floor((1+k*1.25)/3))),z+(k%2?.45:-.45));if(soft)b.scale.set(1,puffLevel()>0?.68:.78,1);}});
+   for(let k=0;k<9;k++){const c=['#e9a3a0','#f4d35e','#f6f1e7'][k%3],bx=x-5+k*1.25,by=(soft?.6:.62)+own(Math.min(3,Math.floor((1+k*1.25)/3))),bz=z+(k%2?.45:-.45);
+    putClump(put,[.52,.46,.52],-.2,bx,by,bz,()=>{const b=put(soft?softBloom():new T.IcosahedronGeometry(.42,0),c,bx,by,bz);if(soft)b.scale.set(1,puffLevel()>0?.68:.78,1);return b;},c);/* clumps of flowers: the puffs read as boulders beside a player */}});
   obstacles.push({x,z,w:12,d:3});stats.beds++;
  }if(paceDue())yield;
  // The benches keep clear of the two trail mouths at x -106 (Nov 13 2026).

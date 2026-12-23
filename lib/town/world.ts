@@ -89,7 +89,7 @@ import {CAY_KONBINI} from './coralCay';
 import {STADIUM_SHOP_X,STADIUM_SHOP_WALL_Z,STADIUM_SHOP_POOL} from './stadiumShops';
 import { insideObstacle, Obstacle, trunkCollider } from './simulation';
 import {createNeonFlicker,NEON_FLICKER_DISTANCE} from './arcadeNeonFlicker';
-import {broadleafTreesOn,broadleafTree,broadleafBush,spotHash,treeSize,TREE_GREENS,PLANTER_LOBES,RAMP_BUSH_LOBES} from './broadleafTrees';
+import {broadleafTreesOn,broadleafTree,broadleafBush,putClump,spotHash,treeSize,TREE_GREENS,PLANTER_LOBES,RAMP_BUSH_LOBES} from './broadleafTrees';
 
 /** stadium-merge2: the new stadium's lazy chunk (lib/town/stadium2/mount.ts), handed over by stadium2Land.s2Enter BEFORE the game chunk (or by Node tools via stadium2Lazy.setStadium2Mod); undefined with the switch off. Read inline: no runtime import. */
 const S2L=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime;S2_WEST_REGION_MIN_X:number}|null}).__fiStadium2Land,S2RT=S2L&&S2L.S2RT,S2M=()=>S2RT?S2RT.mod:null;
@@ -595,7 +595,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   function planterParts(x:number,z:number){
     assets.push({kind:'planter',x,z,w:1.6,d:1.6,visualW:1.9,visualD:1.9});
     box(1.6,.55,1.6,'#d2bc94',x,.3,z);
-    if(broadleafTreesOn()){const b=broadleafBush(x,z,.95);put(b.leaves,b.paint??'#5b8c5c',x,1,z).userData.leafShade=b.shade;}// broadleafTrees.ts: 3 clumps, not one ball
+    if(broadleafTreesOn()){const b=broadleafBush(x,z,.95,{foot:-.45});put(b.leaves,b.paint??'#5b8c5c',x,1,z).userData.leafShade=b.shade;}// broadleafTrees.ts: 3 clumps, not one ball
     else put(new T.IcosahedronGeometry(.95,0),'#5b8c5c',x,1,z);
     obstacles.push({x,z,w:1.6,d:1.6});
   }if(paceDue())yield;
@@ -950,8 +950,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       box(5.6,.55,2.8,'#bd7657',bedX,roof+.275,z);
       box(5.2,.06,2.4,'#9d805b',bedX,roof+.58,z);
       for(const ox of [-1.8,0,1.8]){if(paceDue())yield;
-        const shrub=put(new T.IcosahedronGeometry(.95,0),ox===0?'#8baa69':'#477c6a',bedX+ox,roof+1.15,z);
-        shrub.scale.set(1,.72,.85);
+        putClump(put,[1,.74,.95],-.56,bedX+ox,roof+1.15,z,()=>{const shrub=put(new T.IcosahedronGeometry(.95,0),ox===0?'#8baa69':'#477c6a',bedX+ox,roof+1.15,z);
+        shrub.scale.set(1,.72,.85);return shrub;});
       }
     }
     // Short masonry piers articulate the terrace ends without rail grids.
@@ -1214,7 +1214,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(let row=0;row<5;row++){if(paceDue())yield;for(let col=0;col<7;col++){if(paceDue())yield;if((row+col)%2===0)box(.9,.008,.9,(row+col)%4===0?'#678f8d':'#bd7657',135.1+col,schoolRoofY+.036,4.3+row);}}
   for(const [x,z] of [[135.4,4.4],[141,4.4]]){if(paceDue())yield;
     cylinder(.45,.65,'#bd7657',x,schoolRoofY+.325,z);
-    put(new T.IcosahedronGeometry(.65,0),'#477c6a',x,schoolRoofY+1,z);
+    putClump(put,[.68,.65,.68],-.37,x,schoolRoofY+1,z,()=>put(new T.IcosahedronGeometry(.65,0),'#477c6a',x,schoolRoofY+1,z));
   }if(paceDue())yield;
   for(const [x,color] of [[141,'#477c6a'],[142.05,'#678f8d']] as [number,string][]){if(paceDue())yield;
     box(.68,.95,.65,color,x,schoolRoofY+.475,8);
@@ -1428,7 +1428,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(const x of [67,75,94,111]){if(paceDue())yield;
     assets.push({kind:'planter',x,z:-46.8,w:2.4,d:1.1,visualW:2.6,visualD:1.3});
     prop('planter',()=>{box(2.4,.52,1.1,'#bd7657',x,.22,-46.8);/* down into the paving (it ended 6 cm over it, rolled under) */box(2.1,.08,.85,'#6b6049',x,.5,-46.8);
-    if(broadleafTreesOn()){const b=broadleafBush(x,-46.8,1,{soft:true,low:depthLowTier(),lobes:PLANTER_LOBES});put(b.leaves,b.paint??'#6a9662',x,.83,-46.8).userData.leafShade=b.shade;}// Leftovers B: one soft 3-clump shrub row
+    if(broadleafTreesOn()){const b=broadleafBush(x,-46.8,1,{soft:true,low:depthLowTier(),lobes:PLANTER_LOBES,foot:-.32});put(b.leaves,b.paint??'#6a9662',x,.83,-46.8).userData.leafShade=b.shade;}// Leftovers B: one soft 3-clump shrub row
     else for(const dx of [-.7,0,.7]){const shrub=put(new T.IcosahedronGeometry(.6,1),dx===0?'#7a9e67':'#5b895e',x+dx,.83,-46.8);shrub.scale.y=.8;}
     for(const dx of [-.5,.45])put(new T.IcosahedronGeometry(.13,0),'#f4cc7c',x+dx,1.2,-46.7);});
     obstacles.push({x,z:-46.8,w:2.4,d:1.1});
@@ -1440,7 +1440,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(const [i,z] of [-21.65,-20.3,-18.95].entries()){if(paceDue())yield;
     const x=55.05;
     assets.push({kind:'ramp-bush',x,z,w:1.2,d:1.25,visualW:1.5,visualD:1.4});
-    prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(x,z,.7,{soft:true,low:depthLowTier(),lobes:RAMP_BUSH_LOBES,stretch:[.85,1.9,.95]});put(b.leaves,b.paint??i%2?'#7a9e67':'#5b895e',x,1.55,z).userData.leafShade=b.shade;return;}// Leftovers B: soft clumps
+    prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(x,z,.7,{soft:true,low:depthLowTier(),lobes:RAMP_BUSH_LOBES,stretch:[.85,1.9,.95],foot:-1.6});put(b.leaves,b.paint??i%2?'#7a9e67':'#5b895e',x,1.55,z).userData.leafShade=b.shade;return;}// Leftovers B: soft clumps
       for(const [dx,dy,r] of [[-.15,1.45,.65],[.15,1.65,.7]]){
       const shrub=put(new T.IcosahedronGeometry(r,1),i%2?'#7a9e67':'#5b895e',x+dx,dy,z);
       shrub.scale.set(.85,1.9,.95);
@@ -1795,7 +1795,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     box(3,.74,5.8,'#a67d55',x,.43,z)/* down to the floor (looks audit, Dec 22 2026: 10 cm of air under it) */;box(2.7,.09,5.5,'#6e5540',x,.85,z);
     obstacles.push({x,z,w:3,d:5.8});
     for(const dz of [-1.8,0,1.8]){if(paceDue())yield;
-      const plant=put(new T.IcosahedronGeometry(.7,0),x<202?'#739568':'#477c6a',x,1.36,z+dz);plant.scale.set(1.3,.85,1);
+      putClump(put,[.95,.62,.74],-.48,x,1.36,z+dz,()=>{const plant=put(new T.IcosahedronGeometry(.7,0),x<202?'#739568':'#477c6a',x,1.36,z+dz);plant.scale.set(1.3,.85,1);return plant;});
       if(dz===0){cylinder(.035,1.65,'#9d805b',x,1.65,z);put(new T.IcosahedronGeometry(.2,0),'#bd7657',x+.35,1.6,z);}
     }
   }}if(paceDue())yield;
