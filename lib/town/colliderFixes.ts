@@ -52,13 +52,19 @@ function swap(list:Box[],swaps:ColliderFixes['swaps']){
   if(!s)list[n++]=o;else for(const r of s[1]){const b=rowBox(r);if(s[2])delete b.noCam;if(o.train)b.train=true;come.push(b);}}
  list.length=n;for(const b of come)list.push(b);
 }
+/** Are the pocket fills in `list` these ones already (with those that come with the added boxes)? */
+function hasFills(list:readonly Box[],fills:readonly (readonly [number,number,number,number])[]):boolean{
+ const row=(...r:number[])=>r.map(v=>Math.round(v*1000)).join(),want=new Set(fills.map(b=>row(...b)));for(const a of addedColliders(list))if(a.pocket)want.add(row(a.x,a.z,a.w,a.d));
+ const has=new Set<string>();for(const o of list)if(o.pocket)has.add(row(o.x,o.z,o.w,o.d));if(has.size!==want.size)return false;for(const k of want)if(!has.has(k))return false;return true;
+}
 /** The last step of the island's boxes, comic look: trees, oversized boxes, then the boxes of things drawn without one. `fills`: the pocket fills that belong to the
- *  corrected boxes; given (the baked pack, whose own were made before), they replace those in the list. In place; a second call changes nothing.
+ *  corrected boxes; given (the baked pack), they replace those in the list unless the pack was baked with them. In place; a second call changes nothing,
+ *  the order included (tests/prebuilt-data.cjs).
  *  Rows still on their way in the browser: the same step runs when they are here (the obstacle grids index the list again when its length changes). */
 export function fixIsland(list:Box[],assets:readonly {kind?:string;x:number;z:number}[],fills?:()=>readonly (readonly [number,number,number,number])[]|null):void{
  if(!comicOn())return;if(!data){startColliderFixes();void pending?.then(()=>{if(data)fixIsland(list,assets,fills);});return;}
  fixColliders(list);trunks(list,assets,data.feet);swap(list,data.swaps);
- const F=fills?.();if(F){let n=0;for(const o of list)if(!o.pocket)list[n++]=o;list.length=n;for(const b of F)list.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});}
+ const F=fills?.();if(F&&!hasFills(list,F)){let n=0;for(const o of list)if(!o.pocket)list[n++]=o;list.length=n;for(const b of F)list.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});}
  const by=new Map<number,Box[]>();for(const o of list){const k=key(o.x,o.z),l=by.get(k);if(l)l.push(o);else by.set(k,[o]);}
  for(const a of addedColliders(list))if(!by.get(key(a.x,a.z))?.some(o=>same(o,a.x,a.z,a.w,a.d)))list.push(a);
 }
