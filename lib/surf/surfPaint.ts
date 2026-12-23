@@ -2,7 +2,9 @@
  * The two small pictures the surf water is made of, painted once on the graphics chip when the page opens (own formulas, nothing downloaded).
  *  flow   512 x 512  R = filaments that run along v (the water's way up the face), G = torn foam web, B = foam billows (round bumps), A = light net
  *  ripple 256 x 256  RG = slope of small ripples, B = soft lumps, A = very soft, big patches
- * Both tile and have smaller copies, so nothing shimmers far away. About 1.7 MB together.
+ *  reef   the sea floor in two heights, REEF_TILE metres a side: `reefTop` 1024 (tier 2: none) = coral heads and fish with a soft edge in A,
+ *         `reefBed` 512 = sand, rocks, the feet of the corals and every shadow. The wave shader reads each where the bent view ray meets its height.
+ * All tile and have smaller copies, so nothing shimmers far away. About 1.7 MB + 7 MB together.
  */
 import * as T from 'three';
 const VS = `in vec3 position;out vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
@@ -40,20 +42,62 @@ void main(){float e=1./256.;vec2 u=vUv;float x=h(u+vec2(e,0.))-h(u-vec2(e,0.)),y
  float wide=noise(u+vec2(soft*.1),vec2(3.),53.)*.65+noise(u,vec2(7.),59.)*.35;
  o=vec4(.5+x*7.,.5+y*7.,soft,wide);}`;
 
-export interface SurfPaint { flow: T.Texture; ripple: T.Texture; dispose(): void }
+/** The reef. Colours of the island's own shallows (lib/graphics/waterSurface.ts COMIC_SEA2): pale sand, slate rock, pink / orange / violet heads. Stored as square roots of light. */
+const REEF = `${HEAD}uniform float uTop;
+const vec2 SUN=vec2(-.52,.85);
+vec3 pal(float h){return h<.30?vec3(.96,.44,.56):h<.52?vec3(.99,.62,.30):h<.70?vec3(.62,.47,.86):h<.86?vec3(.98,.84,.48):vec3(.30,.72,.62);}
+// the nearest head of one size: x = distance over its own radius (1 = its edge), y = its number, zw = place on it
+vec4 heads(vec2 u,float n,float s,float size,float keep){vec2 p=u*n,i=floor(p),f=p-i;vec4 best=vec4(9.);
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=mod(i+g,vec2(n))+s;float h=hash(c),h2=hash(c+31.7),h3=hash(c+77.1);
+  vec2 at=(mod(i+g,vec2(n))+.2+.6*vec2(h2,h3))/n;float grow=noise(at,vec2(3.),53.)*.62+noise(at,vec2(6.),59.)*.38;if(grow<keep+.10*(h-.5))continue;
+  vec2 r=f-g-.2-.6*vec2(h2,h3);float a=atan(r.y,r.x),k=size*(.55+.45*h)*(1.+.13*sin(a*3.+h*40.)+.10*sin(a*5.+h2*40.)+.07*sin(a*9.+h3*40.));float d=length(r)/k;if(d<best.x)best=vec4(d,h,r/k);}
+ return best;}
+float fish(vec2 u,out float kind){vec2 n=vec2(5.),p=u*n,i=floor(p),f=p-i;float d=9.;kind=0.;
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=mod(i+g,n)+9.;float h=hash(c),h2=hash(c+13.);if(h<.45)continue;float an=h2*6.283;vec2 e=vec2(cos(an),sin(an));
+  for(int k=0;k<6;k++){float q=float(k);vec2 o=(vec2(hash(c+q*3.1),hash(c+q*5.3+2.))-.5)*.62;vec2 r=f-g-.5-o;r=vec2(dot(r,e),dot(r,vec2(-e.y,e.x)))/.062;float body=length(r*vec2(1.,2.5+.8*r.x)),tail=max(abs(r.y)-.16+.62*(r.x+.80),max(-r.x-1.45,r.x+.7));tail=1.+tail*2.;float v=min(body,tail);if(v<d){d=v;kind=h;}}}
+ return d;}
+void main(){vec2 u=vUv,w=vec2(noise(u,vec2(9.),3.),noise(u,vec2(9.),37.))-.5,w2=vec2(noise(u,vec2(31.),13.),noise(u,vec2(31.),47.))-.5,q=u+w*.016+w2*.006;
+ vec4 A=heads(q,5.,5.,.52,.55),B=heads(q,9.,15.,.58,.52),C=heads(q,21.,25.,.56,.49);
+ float kf,fi=fish(u,kf);
+ if(uTop>.5){
+  vec4 H=A.x<1.?A:B.x<1.?B:C;float edge=min(A.x,min(B.x,C.x)),e1=1.-smoothstep(.80,1.12,edge);
+  vec3 c=pal(H.y);float kind=fract(H.y*7.3),lit=dot(H.zw,SUN)*.55+(1.-H.x*H.x)*.55;
+  // three ways to grow: brain (winding lines), table (rays), bush (buds)
+  vec2 cb=cells(u+w2*.004,vec2(kind<.5?61.:47.),71.);float wind=abs(noise(u+w2*.010,vec2(46.),61.)-.5)*2.,ray=abs(fract(atan(H.w,H.z)*2.55+.6*length(H.zw)+w.x)-.5)*2.;
+  float pat=kind<.40?smoothstep(.10,.32,wind):kind<.62?smoothstep(.18,.5,ray)*.75+.25*smoothstep(.2,.35,H.x):smoothstep(.62,.30,cb.x);
+  lit+=.34*(pat-.55);vec3 dark=c*vec3(.44,.42,.62),mid=c*vec3(.80,.76,.86),hi=mix(c,vec3(1.,.97,.88),.32);
+  c=mix(dark,mid,smoothstep(.08,.20,lit));c=mix(c,hi,smoothstep(.46,.60,lit));
+  float fa=1.-smoothstep(.82,1.12,fi);c=mix(c,kf>.80?vec3(1.,.62,.24):vec3(.10,.30,.46),fa);o=vec4(c,max(e1,fa));
+ }else{
+  // sand in soft ridges, broad pale and darker places
+  float wide=noise(u,vec2(3.),53.)*.62+noise(u,vec2(6.),59.)*.38,rid=sin((u.x*26.+u.y*9.+w.x*5.+w.y*3.)*6.2831853)*.5+.5,gr=noise(u,vec2(90.),7.);
+  vec3 c=mix(vec3(.90,.82,.62),vec3(.99,.94,.77),smoothstep(.2,.8,rid*.55+.45*noise(u,vec2(12.),5.)));c*=.97+.06*gr;
+  c=mix(c,vec3(.44,.62,.62),smoothstep(.45,.58,wide)*.55);// turf between the corals
+  float ch=smoothstep(.40,.27,noise(u+w*.05,vec2(4.,2.),83.));c=mix(c,vec3(.34,.56,.68),ch*.62);// the darker channels
+  vec4 R=heads(q,13.,35.,.42,.40);float rk=1.-smoothstep(.82,1.05,R.x);c=mix(c,mix(vec3(.30,.36,.50),vec3(.52,.56,.66),smoothstep(.1,.5,dot(R.zw,SUN)*.6+.4*(1.-R.x))),rk);
+  // shadows fall away from the sun; the feet of the heads stand in them
+  vec2 s=SUN*.026;float sh=min(min(heads(q+s*1.2,5.,5.,.52,.55).x,heads(q+s*.8,9.,15.,.58,.52).x),heads(q+s*.45,21.,25.,.56,.49).x),k2;
+  c*=mix(vec3(1.),vec3(.40,.50,.68),1.-smoothstep(.78,1.18,sh));c*=mix(vec3(1.),vec3(.52,.62,.76),1.-smoothstep(.8,1.3,fi));
+  vec4 H=A.x<1.?A:B.x<1.?B:C;float foot=1.-smoothstep(.86,1.04,min(A.x,min(B.x,C.x)));c=mix(c,pal(H.y)*vec3(.40,.40,.60),foot);o=vec4(c,foot);
+ }}`;
+/** Metres one reef picture covers. */
+export const REEF_TILE = 16;
 
-export function paintSurf(renderer: T.WebGLRenderer): SurfPaint {
+export interface SurfPaint { flow: T.Texture; ripple: T.Texture; reefTop: T.Texture | null; reefBed: T.Texture; dispose(): void }
+
+export function paintSurf(renderer: T.WebGLRenderer, tier: 0 | 1 | 2 = 0): SurfPaint {
   const target = (size: number) => {
     const t = new T.WebGLRenderTarget(size, size, { depthBuffer: false, stencilBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping });
     t.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     return t;
   };
-  const flow = target(512), ripple = target(256);
+  const flow = target(512), ripple = target(256), reefBed = target(512), reefTop = tier === 2 ? null : target(1024);
   const paint = () => {
     const was = renderer.getRenderTarget(), geo = new T.BufferGeometry(), scene = new T.Scene(), cam = new T.Camera();
     geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-    for (const [to, fs] of [[flow, FLOW], [ripple, RIPPLE]] as const) {
-      const mat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false });
+    for (const [to, fs, top] of [[flow, FLOW, 0], [ripple, RIPPLE, 0], [reefBed, REEF, 0], [reefTop, REEF, 1]] as const) {
+      if (!to) continue;
+      const mat = new T.RawShaderMaterial({ uniforms: { uTop: { value: top } }, glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false });
       const tri = new T.Mesh(geo, mat); tri.frustumCulled = false; scene.add(tri);
       renderer.setRenderTarget(to); renderer.render(scene, cam); scene.remove(tri); mat.dispose();
     }
@@ -61,5 +105,5 @@ export function paintSurf(renderer: T.WebGLRenderer): SurfPaint {
   };
   const again = () => setTimeout(paint, 60); // the graphics chip lost its memory
   paint(); renderer.domElement.addEventListener('webglcontextrestored', again);
-  return { flow: flow.texture, ripple: ripple.texture, dispose() { renderer.domElement.removeEventListener('webglcontextrestored', again); flow.dispose(); ripple.dispose(); } };
+  return { flow: flow.texture, ripple: ripple.texture, reefTop: reefTop?.texture ?? null, reefBed: reefBed.texture, dispose() { renderer.domElement.removeEventListener('webglcontextrestored', again); flow.dispose(); ripple.dispose(); reefTop?.dispose(); reefBed.dispose(); } };
 }

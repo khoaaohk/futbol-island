@@ -5,10 +5,11 @@
  */
 import * as T from 'three';
 import { TROUGH_T, WAVE_GLSL, WAVE_ROWS, WAVE_STAGES, waveSpeed, waveTable, type WaveSpec } from './waveShape';
+import { REEF_TILE } from './surfPaint';
 import { SKY_GLSL, type SurfUniforms } from './surfLight';
 
 /** Metres after which every pattern repeats: tile sizes divide it, so the running water wraps without a jump and stays exact on phones. */
-export const WRAP = 48;
+export const WRAP = 96;
 
 /** Metres of water (in H) the sunlight crosses before it reaches each point of the five curves: the lip glows because this is short there, for no other reason. */
 export function sunPaths(hollow: number, sun: { x: number; y: number }): Float32Array {
@@ -72,7 +73,7 @@ export function waveGeometry(tier: SurfTier, H: number): T.BufferGeometry {
 }
 
 const VERT = `${WAVE_GLSL}
-uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun;
+uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;
 varying vec3 vP,vN;varying vec4 vFl,vI,vFo;varying vec3 vT;
 void main(){
  float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=position.z,t=position.x/96.;int k=int(position.x+.5);
@@ -83,7 +84,7 @@ void main(){
  if(e!=0.){float fall=exp(-abs(e)/(1.2*H));P.x+=e;P.y*=fall;N=normalize(mix(vec3(0.,1.,0.),N,fall));}
  float z=uRun.z+P.z,tip=q.w*H,w6=6.2831853/${WRAP}.;
  // the lip is alive: it swells, thins and tears along the crest (only near the tip, where nobody rides)
- float lip=exp(-tip*tip/(.05*H*H))*smoothstep(1.1,2.,b)*(1.-smoothstep(3.1,3.6,b)),wob=sin(z*w6*9.+2.*sin(z*w6*4.))*.62+sin(z*w6*19.+uRun.x*1.3)*.24;// never finer than three columns of the mesh (.26 m): shorter ones turned into a running zigzag
+ float lip=exp(-tip*tip/(.05*H*H))*smoothstep(1.1,2.,b)*(1.-smoothstep(3.1,3.6,b)),wob=sin(z*w6*uBig.w+2.*sin(z*w6*floor(uBig.w*.45)))*.62+sin(z*w6*(2.*uBig.w+1.)+uRun.x*1.3)*.24;// never finer than three columns of the mesh (.1 H): shorter ones turned into a running zigzag
 
  P+=vec3(normalize(tt)*(tip>0.?-1.:1.),0.)*lip*wob*.055*H;
  // where the water of this place is on its way: up the face and round the lip to the tip; behind the wave the open sea slides away
@@ -100,37 +101,46 @@ void main(){
 
 const FRAG = `precision highp float;
 varying vec3 vP,vN;varying vec4 vFl,vI,vFo;varying vec3 vT;
-uniform vec4 uWave,uRun;uniform float uLean;uniform sampler2D uFlow,uRipple;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold,uReef;
+uniform vec4 uWave,uRun,uBig;uniform float uLean;uniform sampler2D uFlow,uRipple,uReefTop,uReefBed;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold,uReef;
 ${SKY_GLSL}
 float reach_(float b){return smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b));}
 void main(){
- float H=uWave.x,dir=uWave.z,t=vI.x,b=vI.y,D=vT.z,run=uRun.y;vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;
+ float H=uWave.x,K=1./uBig.z,dir=uWave.z,t=vI.x,b=vI.y,D=vT.z,run=uRun.y;vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;
  float face=vFo.w*step(.5,t)*smoothstep(.96,.86,t),in1=vFo.y;
  // the water's own coordinates: metres along the crest (o.x), metres along the way up (o.y). Seen by someone who rides along, water comes towards them AND climbs: the lines
  // are drawn out along that way (uLean = the two speeds' ratio), so they slide along themselves: they sweep out of the exit and over your head and never flicker, at 30 pictures a second too
- vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y),q1=w*vec2(1./4.,1./12.),q2=w*vec2(1./1.6,1./6.)+.37;
- vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,o.yx*vec2(1./6.,1./8.));
+ vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y),q1=w*vec2(1./4.,1./12.)*K,q2=w*vec2(1./1.6,1./6.)+.37;
+ vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,o.yx*vec2(1./6.,1./8.)*K);
  float calm=smoothstep(.55,.95,vN.y)*(1.-in1);
  vec4 a2=TWO?texture2D(uFlow,q2):a.garb,r2=TWO?texture2D(uRipple,w*vec2(1./2.,1./3.)+uRun.x*.02):r;
  float far=smoothstep(12.,90.,dist);
  // ripples lean the surface: along the crest and along the way up
  vec2 rp=((r.yx-.5)*mix(.7,1.3,calm)+(r2.xy-.5)*mix(.8,.35,calm))*mix(1.,.35,far);vec3 Tn=vec3(vT.xy,0.),N=normalize(vN),n=normalize(N+vec3(0.,0.,rp.x*.55)+Tn*rp.y*.5);
  float nv=max(dot(n,V),0.),nl=dot(N,uSun);
- float line=a.r*.75+a2.r*.55;
+ float line=a.r*.75+a2.r*.55,fil0=smoothstep(.3,.8,line);
  // light through the water: thin water is gold and green, thicker emerald, thick deep blue green (through = the share that comes out)
  float to=.5+.5*dot(-V,uSun),path=(vI.z+in1*1.2*smoothstep(.70,.86,t))*(.6+.8*r.b)*(1.3-.5*to)+.25*(1.-line),thr=exp(-path*.72);
  vec3 glow=mix(uDeep,uGem,smoothstep(.04,.42,thr));glow=mix(glow,uLeaf,smoothstep(.40,.74,thr));glow=mix(glow,uGold,smoothstep(.70,.98,thr));
  float hgt=clamp(vP.y/H,0.,1.2);
  vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.25*(r.a-.5)));
- // the shallow, clear water in front: sand and reef below it, lit
+ // the clear water: the view bends at the surface and goes down to the reef. The long way through the wall draws the reef out and up into it, and hides it by and by
  float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
- vec2 bed=vec2(vFl.x-V.z/(V.y+.35)*.9,vFl.w+run-V.x/(V.y+.35)*.9);vec4 g=texture2D(uRipple,bed/vec2(16.,16.));
- float reef=smoothstep(.50,.66,g.a+.6*(g.b-.5)+.25*(r.b-.5)),near=1.-smoothstep(25.,140.,dist);
- vec3 low=mix(uShallow,uSand,.22*near*(1.-reef)*V.y);low=mix(low,uReef,reef*(.14+.24*near));
- low+=uSunCol*(.05*a.a+.13*smoothstep(.10,.0,abs(r.b-.5+.12*(r2.b-.5)))*r.a)*near*thr;
- body=mix(body,low*shade,flat_*mix(.9,.55,far));
+ vec3 dn=refract(-V,normalize(N+vec3(0.,0.,rp.x*.16)+Tn*rp.y*.15),.752);float down=max(-dn.y,.07),deepTo=vP.y+uBig.x,way0=deepTo/down;
+ vec2 at0=vec2(vP.x+run,vFl.x),bed=at0+dn.xz*way0,gx=dFdx(bed)/${REEF_TILE}.,gy=dFdy(bed)/${REEF_TILE}.;
+ float clear=exp(-max(way0/uBig.x-1.,0.)*.30)*smoothstep(.04,.20,-dn.y)*(1.-smoothstep(30.,110.,dist)*.85);
+ vec3 low=mix(uShallow,uBody,.35+.4*far);
+ if(clear>.02){
+  vec3 g=textureGrad(uReefBed,bed/${REEF_TILE}.,gx,gy).rgb;
+  float net0=texture2D(uFlow,bed/6.+(r.xy-.5)*.10+uRun.x*vec2(.01,.015)).a;
+  if(TWO){vec2 top=at0+dn.xz*max(deepTo-uBig.y,0.)/down;vec4 c=textureGrad(uReefTop,top/${REEF_TILE}.,gx,gy);float px=max(length(gx),length(gy))*600.;g=mix(g,c.rgb,smoothstep(.5-min(px,.4)-.08,.5+min(px,.4)+.08,c.a));}
+  g*=g;g+=g*uSunCol*smoothstep(.12,.85,net0)*.8;
+  // red goes first, then the rest: the water's own colour takes over
+  float d1=way0/uBig.x;g*=exp(-vec3(.34,.035,.02)*d1);low=mix(low,g*vec3(.93,1.04,1.04)+uShallow*.05,clear);
+ }
+ body=mix(body,low*mix(shade,1.,.5),flat_*mix(.96,.55,far));
  float deepIn=in1*smoothstep(-.9,-4.6,D),exit_=in1*pow(max(-V.z*dir,0.),40.);
  vec3 col=mix(body*(.66+.3*max(nl,0.)+.12*N.y),glow*(.82+.3*to),vFo.w*(1.-flat_)*smoothstep(-.02,.30,hgt+.3*in1));
+ col=mix(col,low*mix(.75,1.,thr),clear*(1.-flat_)*(.92-.25*fil0));
  // moving light on the wall inside
  float net=smoothstep(.18,.8,a.a*(.55+.9*r.a))*.8;col+=mix(uGem,uGold,thr*.8)*net*in1*(.35+.5*thr);
  col*=1.-(in1*vec3(.26,.14,.12)+vec3(.42,.34,.27)*deepIn)*(1.-.6*flat_);
@@ -182,7 +192,8 @@ export class SurfWave {
     for (let s = 0; s < WAVE_STAGES; s++) { const o = s * WAVE_ROWS, at = table.arc[o + k0] * (1 - f) + table.arc[o + k0 + 1] * f; for (let k = 0; k < WAVE_ROWS; k++) A.set([table.arc[o + k], sun[o + k], 0, table.arc[o + k] - at], (o + k) * 4); }
     this.tab.needsUpdate = this.arc.needsUpdate = true;
     this.U.uWave.value.set(spec.H, spec.tunnelLen, spec.dir, spec.peelSpeed / waveSpeed(spec.H));
-    this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6; // sixths: every tile still wraps at WRAP
+    this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6;
+    this.U.uBig.value.set(Math.max(1.2, .62 * spec.H), Math.min(1.3, Math.max(.34, .17 * spec.H)), spec.H > 5 ? 2 : 1, Math.max(3, Math.round((18 * 2.6) / spec.H))); // sixths: every tile still wraps at WRAP
     this.mesh.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
     this.mesh.geometry.dispose(); this.mesh.geometry = waveGeometry(this.tier, spec.H);
   }
