@@ -85,16 +85,17 @@ export function buildSurfSound(c:BaseAudioContext){
  };
 }
 
-export function createRideAudio(){
+/** `live` (the island): silent until it says yes; the ride is made while the player still walks about the deck. */
+export function createRideAudio(may:()=>boolean=()=>true){
  let c:AudioContext|null=null,g:ReturnType<typeof buildSurfSound>|null=null,closed=false,since=0,check=0,rest=3,level=0;
  const wanted=()=>isSoundEnabled()?ISLAND_SFX_MASTER*getSoundVolume():0,EVENTS=['pointerdown','pointerup','touchend','keydown'] as const;
- const touch=()=>{if(closed||document.hidden||wanted()<=0)return;
+ const touch=()=>{if(closed||!may()||document.hidden||wanted()<=0)return;
   if(!g){c=konbiniAudioContext();if(!c)return;g=buildSurfSound(c);level=wanted();g.level(level,.5);const mine=g,ctx=c;fetch(SEA_FILE).then(r=>r.ok?r.arrayBuffer():Promise.reject(new Error('no sea'))).then(b=>ctx.decodeAudioData(b)).then(b=>{if(!closed&&g===mine)mine.sea(b);}).catch(()=>{/* the soft noise stays */});}
   else if(c&&c.state!=='running'&&c.state!=='closed')void c.resume().catch(()=>{});};
  const hidden=()=>{if(!c||closed)return;if(document.hidden)void c.suspend().catch(()=>{});else if(level>0)void c.resume().catch(()=>{});};
  for(const e of EVENTS)addEventListener(e,touch,true);document.addEventListener('visibilitychange',hidden);
  const live=()=>g&&c?.state==='running';
- return{
+ return{/** A tap that came before `may` said yes. */wake:touch,
   event(e:RideEvent,k:number,S:State){if(live()&&level>0)g!.event(e,k,S);},
   update(S:State,dt:number){if(!g||!c)return;check+=dt;if(check>1){check=0;const v=wanted();if(v!==level){level=v;g.level(v);if(v<=0){const q=c;setTimeout(()=>{if(level<=0)void q.suspend().catch(()=>{});},400);}else void c.resume().catch(()=>{});}}
    if(!live())return;since+=dt;if(since<.09)return;since=0;g.set(S);if(S.phase==='sit'){rest-=.09;if(rest<0){rest=5+Math.random()*3;g.idle();}}},

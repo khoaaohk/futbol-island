@@ -24,6 +24,7 @@ import {readTimeOfDay} from '../town/fishing/timeOfDay';
 import {requestAnyOrientation} from '../orientationMode';
 
 export type SurfRoomPorts=SandPorts&{deck:T.Object3D;ball:T.Object3D;/** the board's place in the island's sea */start:{x:number;z:number};onClosed:()=>void};
+type RoomApi={readonly inside:boolean};
 export type RoomState={phase:'ready'|'in'|'play'|'out'|'gone';paused:boolean};
 type Hud=typeof import('../../components/surf/SurfIsland');
 let ui:Promise<[Hud,typeof import('react'),typeof import('react-dom/client')]>|null=null;
@@ -40,8 +41,8 @@ export function createSurfRoom(o:SurfRoomPorts){
  const borrow=<R,>(fn:()=>R):R=>{const r=renderer as unknown as {render:unknown;compile:unknown},was={render:r.render,compile:r.compile,tone:renderer.toneMapping,auto:renderer.autoClear,target:renderer.getRenderTarget(),shadow:renderer.shadowMap.autoUpdate};
   r.render=plain;r.compile=plainCompile(renderer);renderer.toneMapping=T.NoToneMapping;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(null);
   try{return fn();}finally{r.render=was.render;r.compile=was.compile;renderer.toneMapping=was.tone;renderer.autoClear=was.auto;renderer.shadowMap.autoUpdate=was.shadow;renderer.setRenderTarget(was.target);}};
- const made=performance.now();
- const ride:RideHost=borrow(()=>createRideHost(renderer.domElement,{world:{renderer,clouds:islandClouds(island),sky:skyFor(time),phone,tier:old?1:0}}));
+ let api:RoomApi|undefined=undefined;const made=performance.now();
+ const ride:RideHost=borrow(()=>createRideHost(renderer.domElement,{live:()=>api?.inside??false,world:{renderer,clouds:islandClouds(island),sky:skyFor(time),phone,tier:old?1:0}}));
  const world=ride.world;dimLamps(world.scene,time);world.stop();
  const stats={make:performance.now()-made,link:0,ratio:0,worstIn:0,frames:0};
  {const t=performance.now();void borrow(()=>renderer.compileAsync(world.scene,world.camera)).then(()=>{stats.link=performance.now()-t;},()=>{});}
@@ -93,12 +94,12 @@ export function createSurfRoom(o:SurfRoomPorts){
 
  const seen=()=>{if(document.hidden&&state.phase==='play'){world.stop();set({paused:true});}};
  const resize=()=>{requestAnimationFrame(()=>{if(state.phase==='gone'||state.phase==='ready')return;world.resize();shot?.dispose();shot=null;if(state.phase==='play')inner(0);});};
- const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&state.phase==='play'){e.preventDefault();api.close();}};
+ const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&state.phase==='play'){e.preventDefault();room.close();}};
  function give(){/* the renderer, the page and the keys are the island's again */restore?.();restore=null;css?.remove();css=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');SAND.i=false;freeTurn?.();freeTurn=null;removeEventListener('resize',resize);removeEventListener('keydown',key);document.removeEventListener('visibilitychange',seen);root?.unmount();root=null;host?.remove();host=null;}
  function drop(){unhook();ride.dispose();shot?.dispose();shot=null;mat.dispose();quad.geometry.dispose();delete (window as unknown as {__surfRide?:unknown}).__surfRide;}
  function finish(){if(state.phase==='gone')return;set({phase:'gone'});world.stop();back();give();/* the last picture is the island's own, from its own camera */try{renderer.setRenderTarget(null);renderer.render(island,town);}catch(e){console.error('surf: last picture',e);}
   const c=cover;cover=null;c?.();drop();o.onClosed();}
- const api={state,stats,ride,get view(){return view;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
+ const room={state,stats,ride,get view(){return view;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
   get inside(){return state.phase==='in'||state.phase==='play'||state.phase==='out';},
   async open(){if(state.phase!=='ready')return;const [H,React,Dom]=await preload();if(state.phase!=='ready')return;
    cover=holdIslandCover();SAND.i=true;(window as unknown as {__surfRide?:unknown}).__surfRide=ride;
@@ -108,9 +109,9 @@ export function createSurfRoom(o:SurfRoomPorts){
    restore=()=>{(renderer as {render:unknown}).render=was;(renderer as {compile:unknown}).compile=compile;renderer.toneMapping=toneWas;renderer.autoClear=autoWas;renderer.shadowMap.autoUpdate=shadowWas;renderer.setRenderTarget(target);setRatio(ratioWas);renderer.setViewport(viewport);};
    town.updateMatrixWorld();town.getWorldPosition(from.p);town.getWorldQuaternion(from.q);from.fov=town.fov;if(body){stood.copy(body.position);faced.copy(body.rotation);shown=body.visible;hops=!vehicle?.visible;}
    world.resize();world.camera.aspect=town.aspect;t=0;turned=false;freeTurn=requestAnyOrientation();addEventListener('resize',resize);addEventListener('keydown',key);document.addEventListener('visibilitychange',seen);
-   host=document.createElement('div');host.setAttribute('data-surf-host','');document.body.appendChild(host);root=Dom.createRoot(host) as unknown as typeof root;set({phase:'in'});root!.render(React.createElement(H.default,{room:api,mute:o.mute}));world.start();},
+   host=document.createElement('div');host.setAttribute('data-surf-host','');document.body.appendChild(host);root=Dom.createRoot(host) as unknown as typeof root;set({phase:'in'});root!.render(React.createElement(H.default,{room,mute:o.mute}));ride.audio.wake();world.start();},
   close(){if(state.phase!=='play')return;if(state.paused)set({paused:false});t=0;turned=false;ride.setSlow(.3);setRatio(ratioWas);set({phase:'out'});inner(0);world.start();},
   resume(){if(!state.paused)return;set({paused:false});lastDraw=0;world.start();},
-  dispose(){if(state.phase==='gone')return;const open=api.inside;set({phase:'gone'});world.stop();if(open){back();give();const c=cover;cover=null;c?.();}drop();}};
- return api;}
+  dispose(){if(state.phase==='gone')return;const open=room.inside;set({phase:'gone'});world.stop();if(open){back();give();const c=cover;cover=null;c?.();}drop();}};
+ api=room;return room;}
 export type SurfRoom=ReturnType<typeof createSurfRoom>;

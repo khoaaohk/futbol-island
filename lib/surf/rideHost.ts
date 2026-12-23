@@ -16,7 +16,7 @@ import {createFriends} from './rideFriends';
 import {createRideAudio} from './rideAudio';
 
 export interface RideView{/** What the big button does now. */button:'wait'|'paddle'|'letgo'|'low'|'hold'|'pass'|'grab'|'none';line:string;tunnel:boolean;eyes:boolean;riding:boolean;air:boolean}
-export interface RideHostOptions{world?:SurfOptions;assist?:number;first?:boolean;seed?:number;level?:number;seedLook?:Partial<CharacterCustomization>;onEvent?:(e:RideEvent,strength:number)=>void}
+export interface RideHostOptions{/** false = no sound yet (made ahead on the island's deck). */live?:()=>boolean;world?:SurfOptions;assist?:number;first?:boolean;seed?:number;level?:number;seedLook?:Partial<CharacterCustomization>;onEvent?:(e:RideEvent,strength:number)=>void}
 /** The look chosen on the island, read only: this page never writes it. */
 function ownLook():CharacterCustomization{try{const raw=localStorage.getItem('futbol-island-customization-v1');if(raw)return{...sanitizeCustomization(JSON.parse(raw)),costume:'none'} as CharacterCustomization;}catch{/* private browsing */}return{...DEFAULT_CUSTOMIZATION,...BEAN_PRESETS.male} as CharacterCustomization;}
 
@@ -26,7 +26,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  const world:SurfWorld=createSurfWorld(canvas,o.world),coach=createCoach(),cam=createRideCamera(),input:RideInput={x:0,y:0,hold:false,touch:false};
  const rig=createPlayer('surfer','home'),look={...ownLook(),...o.seedLook} as CharacterCustomization;rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});
- const surfer=createSurfer(rig.root,undefined,waterColours(world)),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun}),audio=createRideAudio();world.scene.add(surfer.root,friends.mesh,sky,sun,sun.target);
+ const surfer=createSurfer(rig.root,undefined,waterColours(world)),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun}),audio=createRideAudio(o.live);world.scene.add(surfer.root,friends.mesh,sky,sun,sun.target);
  /** A big wave throws its water higher. */const heft=()=>Math.min(1.5,Math.pow(sim.state.spec.H/2.8,.35));
  const events:((e:RideEvent,s:number)=>void)[]=[];if(o.onEvent)events.push(o.onEvent);
  let breath=0,glow=0,flash=0;let face:BeanExpression='neutral',eyes=false;const mood=(e:BeanExpression)=>{if(e!==face){face=e;rig.setExpression(e);}};
