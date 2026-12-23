@@ -7929,7 +7929,7 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - **Free-standing signs** use `bothFaces(sign(...), gap)` (signPosts.ts): the words on the back too, in the sign's own mesh (+2 triangles, 0 draws).
 - **A hood over your head needs an underside** (`PaintSoup.under`): the street lamps were see-through from below, the glass seemed to float.
 - Landing tops follow: 26 roof boxes and seats end at their flat top (6 to 14 cm lower than the puffed crown).
-- Cost: no new draw call, material or texture; whole island 1,706,961 -> 1,694,101 triangles (comic, before merging), shipped look 1,276,097 -> 1,264,303.
+- Cost: no new draw call, material or texture; whole island 1,706,961 -> 1,694,101 triangles (comic, before merging), shipped look 1,276,097 -> 1,264,047.
 
 ### Look fixes 2 (Dec 22 2026, after the photo check of the built island; needs the island bake)
 

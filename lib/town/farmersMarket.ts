@@ -61,7 +61,7 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
   }
   // the name board: it touches the front posts (the plate hung 5 cm before them, and from behind the counter it was not there)
   if(rosa)box(.1,.95,7.2,'#9d805b',x-3.72,2.88,z);else box(.1,.64,4.9,'#9d805b',x-3.06,2.16,z);
-  sign(rosa?'ROSA’S MARKET':labels[i],rosa?7:4.8,rosa?.8:.52,x-(rosa?3.78:3.12),rosa?2.88:2.16,z,canopy,'#fff0cf',-Math.PI/2);
+  bothFaces(sign(rosa?'ROSA’S MARKET':labels[i],rosa?7:4.8,rosa?.8:.52,x-(rosa?3.78:3.12),rosa?2.88:2.16,z,canopy,'#fff0cf',-Math.PI/2),.12);
   if(rosa){
    // Rosa's catch hangs off both ends of the awning (two fish a side, on a string): they jiggle when a ball hits the stall
    // (propReactions 'stall'). Existing palette colours, so they batch into the stall's chunk with no new draw call.
