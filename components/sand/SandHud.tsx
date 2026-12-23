@@ -7,8 +7,8 @@ import {nextLine} from '@/lib/sand/sandLines';
 import styles from './SandHud.module.css';
 /**
  * SANDCASTLE "Hold the Line" (Dec 21 2026, `lag_sand`): the building view's controls, over the island canvas (lib/sand/sandRoom.ts
- * draws; this layer is transparent). SAND-3, owner: "very intuitive for kids and easy to use": it works without reading. Four buttons
- * at the top (Camera left, Done right; between them, centred, Undo, the round Wave button (hold it for a bigger one) and Reset: owner, Dec 22), five separate pictures of what each tool makes at the bottom, nothing else: no
+ * draws; this layer is transparent). SAND-3, owner: "very intuitive for kids and easy to use": it works without reading. One row
+ * at the top, the island's own buttons in the island's own places (SAND-26, owner, Dec 23: Camera left, Done right; in the middle Undo, the Wave bar (hold it for a bigger one) and Reset), five separate pictures of what each tool makes at the bottom, nothing else: no
  * title, no counters, no text over the sand. A first visit shows a hand drawing a wall until the first touch; each session opens with
  * one short football line (sandLines.ts), gone after a few seconds or on any touch (owner, Dec 22: no messages while building). One finger builds, two fingers move the camera (sandRoom.ts).
  */
@@ -27,7 +27,7 @@ const TOOLS:{id:SandKit;label:string;of:readonly [{label:string;icon:JSX.Element
   {label:'Rake',icon:<><path fill={S} d="M3 22h42v21H3z"/><path fill={D} d="M9 27h3v16H9zM16 27h3v16h-3zM23 27h3v16h-3zM30 27h3v16h-3zM37 27h3v16h-3z"/><path fill={I} d="M23 2h3v16h-3z"/><path fill={F} d="M7 16h35v5H7zM9 20h3v7H9zM16 20h3v7h-3zM23 20h3v7h-3zM30 20h3v7h-3zM37 20h3v7h-3z"/></>}]},
 ];
 /** The island's own camera button's icon (TrainRideHud.tsx). */
-const LINE={fill:'none',stroke:'currentColor',strokeWidth:2.4,strokeLinecap:'round',strokeLinejoin:'round'} as const;
+const LINE={fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'} as const;
 const FINGER=28/* = FINGER_AHEAD in sandRoom.ts */;
 
 function Hand({room}:{room:SandRoom}){
