@@ -662,7 +662,7 @@ export function* buildCoralCay__steps(t:CayTools){
    if(stilt)for(const dx of [-1,1])for(const dz of [-1,1])cylinder(.1,floor,'#9d805b',h.x+dx*(w/2-.2),floor/2,h.z+dz*(d/2-.2));
    // (comic look: the facade kit draws body, door, windows and a closed tiled roof: comicFacadesDress.ts CAY_HOMES_DEFS, placed by world.ts)
    const kit=comicOn()&&facadesOn();
-   box(w+.3,.2,d+.3,'#a67d55',h.x,floor,h.z);
+   box(w+.3,.2,d+.3,'#a67d55',h.x,floor,h.z).userData.noDrape=true;// a house floor stays level (elevationDrape.ts slopeSheets)
    // looks audit (Dec 22 2026): the bungalows' decks hung 25 to 45 cm over the lawn on nothing. A stone foot, 0.6 m into the ground, and a step up.
    if(!stilt){put(new T.BoxGeometry(w+.1,floor+.5,d+.1),'#b9a58a',h.x,(floor-.7)/2,h.z);put(new T.BoxGeometry(w-.2,floor+.5,1.36),'#b9a58a',h.x,(floor-.7)/2,porchZ-.43);box(1.5,.36,.42,'#a67d55',h.x-w/2+1.45,.04,porchZ+.54);}
    if(!kit)box(w,wall,d,h.color,h.x,floor+wall/2,h.z);
