@@ -98,5 +98,17 @@ export const notch={
   if(w&&back&&w.r>1){p.x=fx;p.z=fz;stand(v,fx,fz,ix,iz,3*AHEAD);return;}
   if(!done&&shut){const side=mx*iz-mz*ix;keep(v,!!w,ix,iz,fx,fz,p.x,p.z,Math.abs(side)>.15*l?Math.sign(side):w?w.s:1,false);}
   if(!slow){const n=of(v);n.mx=mx;n.mz=mz;if(back)n.r++;}},
+ /** GROUND-CAM-3 (Dec 23 2026), on foot and on every ride, by the player's OWN stick (the Summit's slope code turns the one the step gets): a body
+  *  that was thrown to and fro three times in half a second and got nowhere, with the stick held, rests where it is until the stick turns 8 degrees,
+  *  the way ahead opens or something moves it. (A moped between a rock and a fence on the Summit shook 0.5 m a tick for as long as it was held.) */
+ still(p:P,v:P,fx:number,fz:number,ix:number,iz:number,dt:number,hit:Hit){
+  const l=Math.hypot(ix,iz);let q=shakes.get(v);if(l<.05){if(q)q.t=q.n=q.w=0;return;}ix/=l;iz/=l;if(!q)shakes.set(v,q={x:0,z:0,bx:fx,bz:fz,mx:0,mz:0,t:0,n:0,w:0,rest:false});
+  const same=q.x*ix+q.z*iz>REST;
+  if(q.rest){if(same&&Math.hypot(fx-q.bx,fz-q.bz)<.05&&(hit(fx+ix*.3,fz+iz*.3)||hit(fx+ix*.6,fz+iz*.6)||hit(fx+ix*1.3,fz+iz*1.3))){p.x=fx;p.z=fz;v.x=v.z=0;return;}q.rest=false;q.t=0;}
+  if(!same||q.t<=0){q.x=ix;q.z=iz;q.bx=fx;q.bz=fz;q.t=.5;q.n=q.w=0;}
+  const mx=p.x-fx,mz=p.z-fz,m=Math.hypot(mx,mz);if(m>dt*.3&&mx*q.mx+mz*q.mz<0)q.n++;q.mx=mx;q.mz=mz;q.w+=m;q.t-=dt;
+  if(q.n>2&&Math.hypot(p.x-q.bx,p.z-q.bz)<.35*q.w&&(hit(fx+ix*.3,fz+iz*.3)||hit(fx+ix*.6,fz+iz*.6)||hit(fx+ix*1.3,fz+iz*1.3))){q.rest=true;q.bx=p.x=fx;q.bz=p.z=fz;v.x=v.z=0;}},
 };
+/** What still() saw of a body, by its velocity object: the stick, where the half second began, its last step, turns back, the way it went. */
+const shakes=new WeakMap<object,{x:number;z:number;bx:number;bz:number;mx:number;mz:number;t:number;n:number;w:number;rest:boolean}>();
 export type NotchImpl=typeof notch;
