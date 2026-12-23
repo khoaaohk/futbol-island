@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {comicFx,fxMaterial,fxQuad} from './comicFx';
 import {BALL_COLORS,type CharacterCustomization} from '../town/customization';
+import {drawnY} from '../town/drawnFloor';
 export const BALL_STUN_DURATION=3.6;
 /** Ground keeper for knocked-flat rigs (lane F registers knockdown.ts's `knockdownLift`; no import here). */
 let knockdownGround:((rig:T.Object3D,floor:number)=>number)|undefined;
@@ -8,7 +9,8 @@ export function setKnockdownGround(fn:typeof knockdownGround){knockdownGround=fn
 export type BallHitTarget={id:string;x:number;y:number;z:number};
 export type BallReactions=ReturnType<typeof createBallReactions>;
 type Movement={canMove:(x:number,z:number)=>boolean;move:(x:number,z:number)=>void};
-export function createBallReactions(scene:T.Scene){
+/** `outdoors`: on the island, where the ground is drawn under the walk height (CONTACT-1); rooms have their own floor. */
+export function createBallReactions(scene:T.Scene,outdoors=false){
  const root=new T.Group();root.name='ball-hit-stars';scene.add(root);
  const shape=new T.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5,r=i%2?.07:.16;i?shape.lineTo(Math.cos(a)*r,Math.sin(a)*r):shape.moveTo(Math.cos(a)*r,Math.sin(a)*r);}shape.closePath();
  // Comic look: dizzy stars are inked two-tone stars, the hit pulse a drawn double ring that breaks into dashes, sparks twinkles.
@@ -42,10 +44,10 @@ export function createBallReactions(scene:T.Scene){
    for(let j=1;j<state.pulse.children.length;j++){const spark=state.pulse.children[j],i=j-1;spark.visible=!reduced;const angle=i/(state.pulse.children.length-1)*Math.PI*2+(state.ball==='cosmic'?t*3:0);spark.position.set(Math.cos(angle)*radius,Math.sin(t*Math.PI)*(state.ball==='sunset'?1.5:state.ball==='frost'?.7:state.ball==='cosmic'?1:.3),Math.sin(angle)*radius);spark.scale.setScalar((1-t)*(state.ball==='sunset'||state.ball==='cosmic'?1.4:1));if(state.ball==='frost')spark.scale.y*=2.2;if(fx||state.ball==='cosmic')spark.quaternion.copy(camera.quaternion);}
   }
  }
- function apply(id:string,rig:T.Object3D,reduced:boolean){const state=states.get(id);if(!state)return;state.rig=rig;reduced=reduced||reducedMotion;const down=fall(state.age),pop=popHeight(state.ball,state.age,reduced);rig.position.set(state.x,state.y+down*.12+pop,state.z);rig.rotation.order='YXZ';rig.rotation.y=state.yaw;// A truck sends the round bean into one forward roll while it slides, then a squash as it lands flat (lane F).
+ function apply(id:string,rig:T.Object3D,reduced:boolean){const state=states.get(id);if(!state)return;state.rig=rig;reduced=reduced||reducedMotion;const down=fall(state.age),pop=popHeight(state.ball,state.age,reduced),floor=outdoors?drawnY(state.x,state.z,state.y):state.y;rig.position.set(state.x,floor+down*.12+pop,state.z);rig.rotation.order='YXZ';rig.rotation.y=state.yaw;// A truck sends the round bean into one forward roll while it slides, then a squash as it lands flat (lane F).
   const tumble=state.cause==='truck'&&!reduced,impact=tumble&&state.age>.62&&state.age<.9?Math.sin((state.age-.62)/.28*Math.PI):0;
   rig.rotation.x=down*(reduced?.65:1.48)+(tumble?Math.PI*2*T.MathUtils.smoothstep(state.age,0,.7):0);rig.scale.set(1+impact*.22,1-impact*.3,1+impact*.22);rig.rotation.z=state.ball==='solar'&&state.age<.8&&!reduced?Math.sin(state.age/.8*Math.PI)*Math.PI*2:state.age>1.85&&!reduced?Math.sin(state.age*9)*.11:0;
   // Lane F: the round bean body (and the arms flung forward) must not sink into the ground when knocked flat.
-  if(knockdownGround)rig.position.y+=knockdownGround(rig,state.y);}
+  if(knockdownGround)rig.position.y+=knockdownGround(rig,floor);}
  return{root,states,hit,get:(id:string)=>states.get(id),update,apply,dispose(){for(const state of states.values())state.pulseMaterial.dispose();states.clear();root.removeFromParent();geometry.dispose();material.dispose();ringGeometry.dispose();sparkGeometry.dispose();}};
 }

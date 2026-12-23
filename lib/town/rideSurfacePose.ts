@@ -24,13 +24,16 @@ export const RIDE_SLOPE_ROLL_MAX=8*Math.PI/180;
  *  contacts (and once at the root, see below). The pitch is the chord between them and the root sits on that chord, so on any even slope both tyres touch it
  *  (the wheels are drawn with their contact at the root's level). The roll is half the slope across the ride (`lateralGrade`,
  *  rise per metre to the ride's left, +x), capped at RIDE_SLOPE_ROLL_MAX. On level ground: height + 0.005, no pitch, no roll. */
-export function rideSlopePose(mode:TravelMode,x:number,z:number,yaw:number,sample:(x:number,z:number)=>number,lateralGrade:number,out:{height:number;pitch:number;roll:number}){
+/** How much ground may stand up between the tyres (m): the scooter's deck is 14 cm over their line, the others' pedals 30. */
+export const rideClearance=(mode:TravelMode)=>mode==='scooter'?.1:.24;
+export function rideSlopePose(mode:TravelMode,x:number,z:number,yaw:number,sample:(x:number,z:number)=>number,lateralGrade:number,out:{height:number;pitch:number;roll:number},clear=0){
  const {front,rear}=mode==='scooter'?SCOOTER_BASE:RIDE_BASE,sx=Math.sin(yaw),sz=Math.cos(yaw);
  const hf=sample(x+sx*front,z+sz*front),hr=sample(x-sx*rear,z-sz*rear);
  // Nov 26 2026 (ride-slope, east portal on the line): a crest between the tyres (the drawn hill folds over the tube's cover just
  // inside a portal) stood up through the chord; the root's own spot is read too and the ride lifts by any rise over the chord
- // (0 on any even slope, so both tyres still touch it there).
- const hc=(hf*rear+hr*front)/(front+rear),hm=sample(x,z);
+ // (0 on any even slope, so both tyres still touch it there). CONTACT-1 (Dec 22 2026): only by what the frame does not clear (`clear`,
+ // rideClearance): on every rounded rib of the Summit both tyres hung 3 to 7 cm in the air.
+ const hc=(hf*rear+hr*front)/(front+rear),hm=sample(x,z)-clear;
  out.pitch=Math.atan2(hr-hf,front+rear);out.height=(hm>hc?hm:hc)+.005;
  out.roll=Math.max(-RIDE_SLOPE_ROLL_MAX,Math.min(RIDE_SLOPE_ROLL_MAX,Math.atan(lateralGrade)*.5));return out;
 }
