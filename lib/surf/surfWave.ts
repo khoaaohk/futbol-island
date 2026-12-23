@@ -86,13 +86,13 @@ void main(){
  float lip=exp(-tip*tip/(.05*H*H))*smoothstep(1.1,2.,b)*(1.-smoothstep(3.1,3.6,b)),wob=sin(z*w6*13.+2.*sin(z*w6*5.))*.5+sin(z*w6*31.+uRun.x*1.7)*.28+sin(z*w6*57.-uRun.x*2.6)*.16;
  P+=vec3(normalize(tt)*(tip>0.?-1.:1.),0.)*lip*wob*.055*H;
  // where the water of this place is on its way: up the face and round the lip to the tip; behind the wave the open sea slides away
- float front=q.x*H+e,sea=P.x,flow=t>.525?front:mix(sea,2.*(q.x*H-tip)-q.x*H,smoothstep(.2,.3,t));
+ float front=q.x*H+e,sea=P.x,flow=t>.525?front:mix(sea,q.x*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
  float x=P.x/H,xb=max(-x,0.),back=step(t,.4),rl=smoothstep(L+1.5,L+3.2,-D);
  float Db=D+xb*uWave.w;
  float trail=back*smoothstep(-1.5,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.014)*smoothstep(-90.,-30.,Db*1.);
  float apron=(1.-back)*step(.78,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.7,4.4,x))*.86)*smoothstep(-60.,-14.,D);
- float white=smoothstep(3.08,3.4,b)*step(.22,t)*step(t,.93)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
- vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*step(.5,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(0.,.6,b)*(1.-smoothstep(3.3,4.,b)));
+ float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*step(.22,t)*step(t,.93)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
+ vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*step(.5,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(0.,.6,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.41,.50,t));
  vFl=vec4(z,flow,tip,front);vI=vec4(t,b,q.y*H,q.z*H);vT=vec3(normalize(tt),D);vN=N;
  vec4 wp=modelMatrix*vec4(P,1.);vP=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}
 `;
@@ -123,8 +123,8 @@ void main(){
  // the shallow, clear water in front: sand and reef below it, lit
  float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
  vec2 bed=vec2(vFl.x-V.z/(V.y+.35)*.9,vFl.w+run-V.x/(V.y+.35)*.9);vec4 g=texture2D(uRipple,bed/vec2(16.,16.));
- float reef=smoothstep(.53,.6,g.a+.35*(g.b-.5)),near=1.-smoothstep(25.,140.,dist);
- vec3 low=mix(uShallow,uSand,.22*near*(1.-reef)*V.y);low=mix(low,uReef,reef*(.22+.30*near));
+ float reef=smoothstep(.50,.66,g.a+.6*(g.b-.5)+.25*(r.b-.5)),near=1.-smoothstep(25.,140.,dist);
+ vec3 low=mix(uShallow,uSand,.22*near*(1.-reef)*V.y);low=mix(low,uReef,reef*(.14+.24*near));
  low+=uSunCol*(.05*a.a+.13*smoothstep(.10,.0,abs(r.b-.5+.12*(r2.b-.5)))*r.a)*near*thr;
  body=mix(body,low*shade,flat_*mix(.9,.55,far));
  float deepIn=in1*smoothstep(-.9,-4.6,D),exit_=in1*pow(max(-V.z*dir,0.),40.);
