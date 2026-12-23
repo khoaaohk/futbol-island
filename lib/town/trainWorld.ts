@@ -30,7 +30,7 @@ import {skyOn,tunnelOn} from '../graphics/skySwitch';
 import {comicBoreOn,buildComicBore,BORE_LIGHT,type BoreStats} from './tunnelComic';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
 import {TRACK,TRACK_DS,TrackKind,onSummitTrackS,SOUTH_BRIDGE,bedAt,TRAIN_STATIONS,TRAIN_CROSSINGS,TUNNEL,TUNNEL_BED,TUNNEL_HALF_WIDTH,STATION_HALF,STATION_PLATFORM_Y,trackAt,leftNormal,wrapS,type TrainStation} from './trainTrack';
-import {trainLayout,STAMP_STAND_U,STAMP_STAND_BACK,stationHouseFront,PIER_COLUMN_OFFSET,PIER_COLUMN_HALF,MAIN_COLUMN_HALF,SEA_WALL_HALF,XING_FOOT} from './trainLayout';
+import {trainLayout,STAMP_STAND_U,STAMP_STAND_BACK,stationHouseFront,PIER_COLUMN_OFFSET,PIER_COLUMN_HALF,MAIN_COLUMN_HALF,SEA_WALL_HALF,XING_FOOT,KERB,KERB_W,KERB_H} from './trainLayout';
 import {onWalkPath} from './westParkLayout';
 import {onLand} from './landmass';
 import {effectiveTier,LOWEST_TIER} from '../graphics/heatTier';
@@ -233,6 +233,8 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
   wall.quad(P(front,-vAt(ySeat),ySeat),P(front,vAt(ySeat),ySeat),P(uFoot,vAt(foot),foot),P(uFoot,-vAt(foot),foot),inside);
   for(const sg of [-1,1]){wall.quad(P(back,sg*hw,yTop),P(seat,sg*hw,yTop),P(seat,sg*vAt(foot),foot),P(back,sg*vAt(foot),foot),inside);
    wall.quad(P(seat,sg*vAt(ySeat),ySeat),P(front,sg*vAt(ySeat),ySeat),P(uFoot,sg*vAt(foot),foot),P(seat,sg*vAt(foot),foot),inside);
+   // the deck's kerb round the shoulder (trainLayout.ts kerbHold: it holds whoever stands on the head)
+   {const y=yTop+KERB_H/2,k=KERB_W/2,e=P((back+seat)/2,sg*(hw-k),y),f=P(seat-k,sg*(KERB+hw)/2,y);wallTop.box(e[0],e[1],e[2],land.tx,land.tz,(seat-back)/2,k,KERB_H/2);wallTop.box(f[0],f[1],f[2],land.tx,land.tz,k,(hw-KERB)/2,KERB_H/2);}
    // coping curb on the back wall, outside the ballast
    if(!crossingAt(land.s,4)){const c=P((back+seat)/2,sg*(1.5+hw+.12)/2,yTop+.04);wallTop.box(c[0],c[1],c[2],land.tx,land.tz,(seat-back)/2+.05,(hw+.12-1.5)/2,.04);}}
   wall.quad(P(back,-hw,yTop),P(back,hw,yTop),P(back,hw,foot),P(back,-hw,foot),inside);
@@ -323,6 +325,11 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
     const h=SEA_WALL_HALF,top=-.02,foot=-2.6,inside=off(a,0,-1);
     wallTop.quad(off(a,-h,top),off(b,-h,top),off(b,h,top),off(a,h,top),inside);
     wall.quad(off(a,-h,foot),off(b,-h,foot),off(b,-h,top),off(a,-h,top),inside);wall.quad(off(a,h,foot),off(b,h,foot),off(b,h,top),off(a,h,top),inside);}
+   // GROUND-CAM-3 (Dec 23 2026): the deck's kerb, a beam on the sleepers' ends along both edges (trainLayout.ts kerbHold: what is drawn here is what
+   // holds). In the girders' mesh: no draw call; one 4 m piece where two rows are sea (6 triangles a piece: ~1,900 on the whole line, ~600 in view).
+   {const sea=(j:number)=>pt(j).kind===TrackKind.Sea,two=sea(i)&&sea(i+1),lead=(i-c0)%2===0,long=two&&(lead?i+2<=c1&&sea(i+2):sea(i-1));
+    if((two||a.kind===TrackKind.Sea||b.kind===TrackKind.Sea)&&(lead||!long)){const e=long?pt(i+2):b,y0=SLEEPER_TOP-.1,y1=SLEEPER_TOP+KERB_H;for(const side of [-1,1]){const v0=side*KERB,v1=side*(KERB+KERB_W),mid=off(a,(v0+v1)/2,a.bed+y0);
+     girders.quad(off(a,v0,a.bed+y1),off(e,v0,e.bed+y1),off(e,v1,e.bed+y1),off(a,v1,a.bed+y1),mid);for(const v of [v0,v1])girders.quad(off(a,v,a.bed+y0),off(e,v,e.bed+y0),off(e,v,e.bed+y1),off(a,v,a.bed+y1),mid);}}}
    if(a.kind===TrackKind.Sea&&b.kind===TrackKind.Sea){// Trestle deck: two girders under the rails (a bridge-head row: bridgeHead).
     for(const side of [-1,1]){if(paceDue())yield;const v=side*RAIL_HALF_GAUGE,w=.2,top=a.bed+SLEEPER_TOP-.1,bot=a.bed-.4,topB=b.bed+SLEEPER_TOP-.1,botB=b.bed-.4,inside=off(a,v,a.bed-.15);
      girders.quad(off(a,v-w,bot),off(b,v-w,botB),off(b,v-w,topB),off(a,v-w,top),inside);girders.quad(off(a,v+w,bot),off(b,v+w,botB),off(b,v+w,topB),off(a,v+w,top),inside);girders.quad(off(a,v-w,bot),off(b,v-w,botB),off(b,v+w,botB),off(a,v+w,bot),inside);}}

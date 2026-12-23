@@ -104,5 +104,6 @@
 "world treeParts":[10,"crowns"],
 "ziplineWorld buildZiplineProps":[0],
 "ziplineWorld deckRail":[0],
-"ziplineWorld rail":[0]
+"ziplineWorld rail":[0],
+"broadleafTrees putClump":[87,"flowers, shrubs and the garden crops of Coral Cay and the planters: leaves, walked through on purpose (look-fixes-3, Dec 23: drawn by one shared function, were counted under buildCoralCay and others)"]
 }
