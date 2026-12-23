@@ -81,7 +81,7 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
   put(new T.IcosahedronGeometry(.24,1),i%2?'#b88462':'#d6aa7c',vx,1.74,vz);
   cylinder(.31,.10,'#edcf94',vx,1.97,vz);
   for(const dz of [-.18,.18]){
-   box(.19,.58,.19,'#365b56',vx,.47,vz+dz);
+   box(.19,.58,.19,'#3b5e6b',vx,.47,vz+dz);/* not #365b56: that is the window glass colour, lit at night */
    box(.22,.14,.25,'#6e5540',vx-.08,.12,vz+dz);
    box(.65,.16,.16,i%2?'#b88462':'#d6aa7c',vx-.3,1.12,vz+dz*2);
   }
