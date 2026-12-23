@@ -45,8 +45,7 @@ function fact(o:Ob,ctx:ArmCtx,g:Grid,obs:boolean,fy:number):Fact{let f=facts.get
  f={top,big:L>=ONE.big||row(o,g),hollow};facts.set(o,f);return f;}
 /** the box as the arm sees it (tests, the survey): its top, or null = the arm does not see it (small, thin, an outline) */
 export function oneSees(o:Box,ctx:ArmCtx,g:Grid,obs:boolean,fy:number){if(!obs&&seeThrough(o)||(o as Ob).stepAccess)return null;const f=fact(o,ctx,g,obs,fy);return f.big&&!f.hollow?f.top:null;}
-/** a fence, a rail; the rail of an outside stair is ONE box from the ground to its top end (w .1 to .12 m, up to 11.5 m high: 15 on the island, all stair rails): it is a hand's breadth of rail over the steps (GROUND-CAM-3) */
-const seeThrough=(o:Ob)=>!o.name&&Math.min(o.w,o.d)<=((o.top??99)-(o.floor??0)<=4.5?.15:(o.top??99)-(o.floor??0)<=12?.121:0);
+const seeThrough=(o:Ob)=>!o.name&&Math.min(o.w,o.d)<=.15&&(o.top??99)-(o.floor??0)<=4.5;
 const put=(o:Box,a:number,px:number,pz:number)=>{const i=kn++*KW;K[i]=o.x-o.w/2-px;K[i+1]=o.x+o.w/2-px;K[i+2]=o.z-o.d/2-pz;K[i+3]=o.z+o.d/2-pz;K[i+4]=a;};
 function wall(o:Ob,top:number,px:number,py:number,pz:number,T=0){const i=bn++*BW,u=(o.vx??0)*T,v=(o.vz??0)*T,x0=o.x-o.w/2-px+Math.min(0,u),x1=o.x+o.w/2-px+Math.max(0,u),z0=o.z-o.d/2-pz+Math.min(0,v),z1=o.z+o.d/2-pz+Math.max(0,v),D=Math.hypot(Math.max(x0,0,-x1),Math.max(z0,0,-z1));
  B[i]=x0;B[i+1]=x1;B[i+2]=z0;B[i+3]=z1;B[i+4]=top-py;B[i+5]=Math.min(ONE.gap,D*.45);B[i+6]=Math.min(ONE.thin,D*.45);B[i+7]=T;trainB[bn-1]=!!o.train;if(!T&&(o.vx||o.vz))wall(o,top,px,py,pz,ONE.train);}
