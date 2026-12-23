@@ -14,7 +14,7 @@ const {bakeWorld}=require('../scripts/bake-island-data.cjs');
 const DATA_FIELDS=['buildings','roofObstacles','obstacles','walkSurfaces','canopies','landingExclusions','surfaceAreas','roads','roadJunctions','destinations','assets','signalHeads','walls'];
 const OBJECTS=['squareArrival','arcadeDoor','storeDoor','railAudit'];
 const plain=x=>JSON.parse(JSON.stringify(x));
-function scramble(w){const ids={};for(const k of DATA_FIELDS){const a=w[k];ids[k]=a;const keep=a.filter((_,i)=>i%3===0).reverse();a.length=0;a.push(...keep);if(a[0])a[0]={x:-1,z:-1,w:0,d:0,junk:true};}
+function scramble(w){const ids={};for(const k of DATA_FIELDS){const a=w[k];ids[k]=a;const keep=a.filter((_,i)=>i%3===0).reverse();a.length=0;a.push(...keep);a.unshift({x:-1,z:-1,w:0,d:0,junk:true});/* in front, not in place of a row: replacing the last kept roof obstacle while `walls` still held it broke their shared identity in the test only (Dec 23 2026) */}
  for(const k of OBJECTS){if(k==='railAudit'){w[k].rails.length=0;w[k].posts.length=1;}else{w[k].x=0;w[k].junk=1;}}w.propSpecs.length=0;return ids;}
 function specView(w,PD,PM,keyCtx,scene){const owners=new Map();scene.traverse(o=>{const p=o.geometry&&o.geometry.getAttribute&&o.geometry.getAttribute('position');if(p&&!owners.has(p))owners.set(p,o);});
  const ref=o=>o.name.startsWith('island-chunk-')?'c:'+PM.chunkKeyOf(o,keyCtx):'o:'+PD.objectPath(scene,o).join('/');
