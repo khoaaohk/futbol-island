@@ -7922,7 +7922,7 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 ### Bug round B (Dec 23 2026, branch `update-6`; needs the island bake; not measured on a phone)
 - Boards read from both sides: `bothFaces` / a second atlas quad (+2 triangles a board, no material, texture or draw added). Clipped 80-triangle ball shrubs are leaf mounds (`leafMound`, 20 triangles each). Whole island (stadium world) 1,348,192 -> about 1,347,000 triangles.
 - Sugar cane: three thin leaves a stem instead of one bar (farmDecor's blade instances, +108 instances = 1,296 triangles, same draw; warm phones still thin it).
-- Ride camera (`camViews/rideClear.ts`): it starts a new search 0.1 s after the last (was 0.2 s); still at most `RC.step` 10 candidates a frame, so the worst frame is unchanged. One speed cap for round + up + nearer together.
+- Ride camera (`camViews/rideClear.ts`): it starts a new search 0.1 s after the last (was 0.2 s); still at most `RC.step` 10 candidates a frame, so a single frame does no more than before; a seat ride's camera costs about 0.1 ms a frame more on the Mac (0.44-0.67 -> 0.55-0.64 ms with the lap tool, noisy). `step:7` is the lever if a phone minds. One speed cap for round + up + nearer together.
 
 ### Look fixes 3 (Dec 23 2026, branch `look-fixes-3`; needs the island bake; not measured on a phone)
 
