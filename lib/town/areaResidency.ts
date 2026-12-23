@@ -128,7 +128,7 @@ export function beginAreaResidency(m:IslandManifest,have:Iterable<string>,api:Ar
  stopAreaResidency();const w=wholeManifest(m);
  S.m=w;S.api=api;S.packs=w.packs.map(p=>({...areaPack(p),arr:p.arr}));S.byId=new Map(w.packs.map(p=>[p.id,p]));
  S.resident=new Set(have);S.churn=areaChurnFix();S.filledAt=new Map([...S.resident].map(id=>[id,now()]));S.lastRel=-1e9;S.pending.clear();S.fails.clear();S.queue=[];S.low=areaLowMemory()&&!areaKeep();S.keep=areaKeep();S.phase='phase1';
- S.stats={fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0,stuck:0,stuckMax:0};S.waitSince.clear();S.urgent=new Set();S.air.clear();S.downAt=S.probeAt=S.quiet=0;
+ S.stats={fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0,stuck:0,stuckMax:0};S.waitSince.clear();S.urgent=new Set();S.downAt=S.probeAt=S.quiet=0;
  beacon(`area:phase1 ${S.resident.size}/${w.packs.length} ${m.areaPoint??'rule'}${S.low?' low':''}`);
 }
 export function startAreaPhase2(){
@@ -142,7 +142,8 @@ export function startAreaPhase2(){
 }
 /** area-net: the device is online again / the tab is back: try now; requests still in the air get two more ticks to show a byte. */
 function wake(){if(hidden())return;S.probeAt=0;S.quiet=HANG_TICKS-2;planTick();}
-export function stopAreaResidency(){if(S.timer)clearInterval(S.timer);S.timer=null;S.cam=null;try{removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);}catch{/* no page */}try{S.unsub?.();}catch{/* listener gone */}S.unsub=null;S.paused=false;if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);S.raf=0;S.phase='off';S.queue=[];S.holds=[];S.api=null;S.m=null;}
+export function stopAreaResidency(){if(S.timer)clearInterval(S.timer);S.timer=null;S.cam=null;try{removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);}catch{/* no page */}try{S.unsub?.();}catch{/* listener gone */}S.unsub=null;S.paused=false;if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);S.raf=0;S.phase='off';S.queue=[];S.holds=[];S.api=null;S.m=null;
+ for(const a of S.air.values())a.abort();S.air=new Map();/* its own per session: a late answer to the last one was taken for one of the next */}
 export const areaPhase=()=>S.phase;
 export const areaActive=()=>S.phase!=='off';
 
@@ -195,7 +196,7 @@ const allResident=()=>S.resident.size>=S.packs.length;
 let upMsAcc=0;export function areaUploadMsTake():number{const v=upMsAcc;upMsAcc=0;return v;}
 export function areaFilling():boolean{return S.phase!=='off'&&(S.queue.length>0||S.pending.size>0);}
 export function areaStats(){let arr=0,chunks=0;for(const id of S.resident){const p=S.byId.get(id);if(p){arr+=p.arr??0;chunks+=p.chunks.length;}}
- return {phase:S.phase,resident:S.resident.size,packs:S.packs.length,residentMB:arr/1048576,chunks,pending:S.pending.size,queue:S.queue.length,down:S.downAt>0,...S.stats,popLog:S.popLog.slice(-12)};}
+ return {phase:S.phase,resident:S.resident.size,packs:S.packs.length,residentMB:arr/1048576,chunks,pending:S.pending.size,queue:S.queue.length,...S.stats,popLog:S.popLog.slice(-12)};}
 
 export function areaWhy(keys:readonly string[]){const of=new Map<string,string>();for(const p of S.packs)for(const k of p.chunks)of.set(k,p.id);
  const urg=S.api&&S.phase!=='off'?urgentPacks():new Set<string>(),out:Record<string,{n:number;resident:boolean;pending:boolean;queued:boolean;urgent:boolean;failed:number;ageS:number|null}>={};
@@ -280,7 +281,7 @@ export function planTick(){
  // area-ride: missing urgent packs first, up to URGENT_REQUESTS pending (then the plan's AREA_REQUESTS as before); what failed goes last
  if(ride)urgentRefill(urgent);if(S.fails.size)plan.fetch.sort((a,b)=>failsOf(a)-failsOf(b));
  for(const id of plan.fetch){if(S.pending.size>=AREA_REQUESTS)break;if(!S.pending.has(id)&&may(id,t))startFetch(id,urgent.has(id));}
- waitCheck(t,urgent);if(!S.pending.size&&!plan.fetch.length)S.downAt=0;// nothing is missing: the last drop is over
+ waitCheck(t,urgent);
  if(S.phase==='phase2'&&!S.pending.size&&!S.queue.length&&!plan.fetch.length){S.phase='resident';beacon(`area:phase2-done ${S.resident.size}/${S.packs.length}`);}
  if(S.shore&&allResident()){const f=S.shore;S.shore=null;beacon('area:shore-bake');try{f();}catch{/* Town's own */}}
  if(t-S.stats.lastBeacon>5000){S.stats.lastBeacon=t;const st=areaStats();beacon(`area:resident ${st.residentMB.toFixed(1)}MB ${st.chunks} x${st.popin}`);}
@@ -319,11 +320,11 @@ function urgentFirst(){const head=S.queue.filter(j=>j.k>0),rest=S.queue.filter(j
 function youngPacks(t:number){const y=new Set<string>();for(const [id,at] of S.filledAt)if(t-at<MIN_RES_MS)y.add(id);return y;}
 function residentArr(){let n=0;for(const id of S.resident)n+=S.byId.get(id)?.arr??0;return n;}
 function startFetch(id:string,urg=false){
- const m=S.m;if(!m)return;S.pending.add(id);const t0=now(),ac=new AbortController();let net=false;S.air.set(id,ac);alog('start',`${id}${urg?' !':''} p${S.pending.size} q${S.queue.length}`);
- fetchAreaPack(m,id,{signal:ac.signal,onBytes:()=>{net=true;S.quiet=0;}}).then((pack:Pack)=>{if(S.m!==m)return;S.air.delete(id);S.stats.bytesIn+=pack.bytes;S.fails.delete(id);if(net)S.downAt=0;/* it came over the network */
+ const m=S.m;if(!m)return;S.pending.add(id);const t0=now(),ac=new AbortController(),air=S.air;let net=false;air.set(id,ac);alog('start',`${id}${urg?' !':''} p${S.pending.size} q${S.queue.length}`);
+ fetchAreaPack(m,id,{signal:ac.signal,onBytes:()=>{net=true;S.quiet=0;}}).then((pack:Pack)=>{if(S.air!==air)return;air.delete(id);S.stats.bytesIn+=pack.bytes;S.fails.delete(id);if(net)S.downAt=0;/* it came over the network */
   S.queue.push({pack:id,chunks:pack.chunks,k:0,done:pack.done});beacon(`area:fill ${id} ${Math.round(now()-t0)}ms`);alog('got',`${id} ${Math.round(now()-t0)}ms ${pack.chunks.length}c q${S.queue.length}`);if(areaRide()&&S.queue.length>1)urgentFirst();kick();},
- (e:unknown)=>{if(S.m!==m)return;S.air.delete(id);S.pending.delete(id);S.stats.fails++;const t=now(),why=String((e as Error)?.message??e),n=failsOf(id)+1,gone=why.includes('HTTP 404');alog('fail',id+' '+why.slice(-60));
-  S.fails.set(id,{n,at:gone?t+RETRY_MAX_MS:0});if(gone)S.api?.gone?.();else{S.downAt||=t;S.probeAt=t0+Math.min(NET_MAX_MS,Math.max(RETRY_MIN_MS,(t-S.downAt)/4));/* from the START of the request that failed: a silent one has waited already */}
+ (e:unknown)=>{if(S.air!==air)return;air.delete(id);S.pending.delete(id);S.stats.fails++;const t=now(),why=String((e as Error)?.message??e),n=failsOf(id)+1,gone=why.includes('HTTP 404');alog('fail',id+' '+why.slice(-60));
+  S.fails.set(id,{n,at:gone?t+RETRY_MAX_MS:0});if(gone)S.api?.gone?.();else{if(t0>S.probeAt+2e3)S.downAt=0;/* nothing was tried for a while: a new drop, short waits first */S.downAt||=t;S.probeAt=t0+Math.min(NET_MAX_MS,Math.max(RETRY_MIN_MS,(t-S.downAt)/4));/* from the START of the request that failed: a silent one has waited already */}
   beacon(('area:retry '+id+' '+n+' '+why).slice(0,72));});
 }
 function kick(){if(S.raf||typeof requestAnimationFrame!=='function'){if(typeof requestAnimationFrame!=='function')while(S.queue.length)uploadSlice(Infinity);return;}S.lastRaf=now();S.raf=requestAnimationFrame(frame);}
