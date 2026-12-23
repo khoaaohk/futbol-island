@@ -12,7 +12,7 @@
 // Run: node tests/roof-planes.cjs           a roof changed: node tests/roof-planes.cjs --fit x,z,w,d  prints its row (x, z the middle of a box
 // w by d round the slanted part). The old code: FI_ROOFS=off node tests/roof-planes.cjs fails.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{groundWorld,base}=require('./lib/ground-world.cjs');
-let failed=0;const ok=(name,fn)=>{const t=Date.now();try{const m=fn();console.log('ok   '+name+(m?': '+m:'')+' ('+((Date.now()-t)/1000).toFixed(1)+' s)');}catch(e){failed++;console.log('FAIL '+name+'\n     '+String(e&&e.message||e).split('\n').slice(0,4).join('\n     '));}};
+let failed=0;const ok=(name,fn)=>{const t=Date.now();try{const m=fn();console.log('ok   '+name+(m?': '+m:'')+' ('+((Date.now()-t)/1000).toFixed(1)+' s)');}catch(e){failed++;console.log('FAIL '+name+'\n     '+String(e&&e.message||e).split('\n').slice(0,14).join('\n     '));}};
 const pc=(a,q)=>a.length?[...a].sort((x,y)=>x-y)[Math.min(a.length-1,a.length*q|0)]:0,fit=process.argv.indexOf('--fit');
 /** The drawn triangles over the given boxes: hits(x, z) = [{y, ny}] from the top down (trees, umbrellas and other cloth are not roof). */
 function drawn(scene,T,boxes,minY=1.2){const C=1,heads=new Map(),tris=[],cells=new Set(),key=(i,j)=>(i+4000)*9000+j+4000;
@@ -26,11 +26,13 @@ function drawn(scene,T,boxes,minY=1.2){const C=1,heads=new Map(),tris=[],cells=n
  const hits=(x,z)=>{const out=[];for(const id of heads.get(key(Math.floor(x/C),Math.floor(z/C)))??[]){const [ax,ay,az,bx,by,bz,cx,cy,cz]=tris[id],den=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);if(Math.abs(den)<1e-10)continue;const a=((bz-cz)*(x-cx)+(cx-bx)*(z-cz))/den,b=((cz-az)*(x-cx)+(ax-cx)*(z-cz))/den,c=1-a-b;if(a<-1e-7||b<-1e-7||c<-1e-7)continue;
    const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1,s=ny<0?-1:1;out.push({y:a*ay+b*by+c*cy,ny:Math.abs(ny)/l,gx:-nx/ny,gz:-nz/ny,s});}
   return out.sort((p,q)=>q.y-p.y);};hits.count=tris.length;return hits;}
-(async()=>{const W=await groundWorld('?look=comic'),{L,T,world,scene,travel:t,obstacles}=W,P=L('lib/town/roofPlanes.ts'),S=L('lib/town/roofSlope.ts'),RT=L('lib/town/rooftopTravel.ts');
+// both stadiums, unless one is asked for (--s1 old, --s2 new)
+if(!process.argv.includes('--s1')&&!process.argv.includes('--s2')&&fit<0){let bad=0;for(const s of ['--s2','--s1']){console.log(s==='--s2'?'-- the new stadium, as players have it':'-- the old stadium');bad|=require('node:child_process').spawnSync(process.execPath,[__filename,s,...process.argv.slice(2)],{stdio:'inherit'}).status;}process.exit(bad?1:0);}
+(async()=>{const W=await groundWorld('?look=comic'+(process.argv.includes('--s1')?'':'&lag_stadium2=1')/* the new stadium, as players have it; --s1: the old one */),{L,T,world,scene,travel:t,obstacles}=W,P=L('lib/town/roofPlanes.ts'),S=L('lib/town/roofSlope.ts'),RT=L('lib/town/rooftopTravel.ts');
  if(fit>0){const [x,z,w,d]=process.argv[fit+1].split(',').map(Number),H=drawn(scene,T,[{x,z,w,d}]),bins=[];let n=0;
   for(let i=0;i<120;i++)for(let j=0;j<120;j++){const X=((i+.5)/120-.5)*w,Z=((j+.5)/120-.5)*d,h=H(x+X,z+Z)[0];if(!h||h.ny<.3||h.ny>.998)continue;n++;const c=h.y-h.gx*X-h.gz*Z,b=bins.find(b=>Math.hypot(b.gx-h.gx,b.gz-h.gz)<.04&&Math.abs(b.c-c)<.08);if(b){b.n++;b.lo=Math.min(b.lo,h.y);}else bins.push({gx:h.gx,gz:h.gz,c,n:1,lo:h.y});}
   const f=bins.filter(b=>b.n>n*.03).sort((a,b)=>b.n-a.n),r=(v,k=1e3)=>Math.round(v*k)/k;console.log(f.map(b=>`plane ${r(b.gx)} ${r(b.gz)} ${r(b.c)} lowest ${r(b.lo)} share ${(100*b.n/n).toFixed(0)}%`).join('\n'));console.log('row',JSON.stringify([x,z,w,d,r(Math.min(...f.map(b=>b.lo))-.02),...f.flatMap(b=>[r(b.gx,1e4),r(b.gz,1e4),r(b.c)])]));process.exit(0);}
- const rows=P.ROOF_PLANES.map(r=>({r,p:P.planeOf(r)})),H=drawn(scene,T,rows.map(q=>q.p)),g={x:0,z:0};
+ const rows=P.planesOf(t).map(r=>({r,p:P.planeOf(r)})),H=drawn(scene,T,rows.map(q=>q.p)),g={x:0,z:0};
  const roofAt=(q,x,z)=>{const y=q.p.f(x,z);if(y!==y)return null;for(const h of H(x,z))if(h.y<=y+.35&&h.ny>.25)return h.y;return -99;};
  const grid=(p,n,fn)=>{for(let i=0;i<n;i++)for(let j=0;j<n;j++)fn(p.x+((i+.5)/n-.5)*p.w,p.z+((j+.5)/n-.5)*p.d);};
  const mk=()=>{const RR=W.RR,TL=L('lib/town/trainLayout.ts');return RT.createRooftopTravel([...world.buildings,...world.walkSurfaces],obstacles,{x:95,z:-20},world.roofObstacles,(x,z,from)=>Math.max(RR.rampSurface(W.ramps,x,z),TL.trainWalkHeight(x,z,from)),world.landingExclusions,world.canopies);};
@@ -76,7 +78,7 @@ function drawn(scene,T,boxes,minY=1.2){const C=1,heads=new Map(),tris=[],cells=n
   return `${right} of ${hills} hillsides, ${wrongly} of ${level} level spots, ${onStairs} of ${ticks} ticks on ${stairs} stairs`;});
  ok('10. a real walk with the real player (the bean): the boots are on the floor under them, on roofs and hillsides',()=>{const {load}=require('./lib/ts-load.cjs');load('lib/graphics/characterStyle.ts').setCharacterStyle('bean');const {createPlayer}=load('lib/graphics/player.ts'),u=new T.Vector3(),DT=1/60;
   const soles=rig=>{const o=[];rig.root.updateMatrixWorld(true);for(const s of ['left','right'])for(const q of [-.05,.13]){u.set(0,-.088,q).applyMatrix4(rig.root.getObjectByName(s+'-ankle').matrixWorld);o.push([u.x,u.y,u.z]);}return o;};let line='';const bad=[];
-  for(const [n,x,z] of [['gable',73.35,-149.92],['lean-to',-53.16,81.02],['straw hut',557.46,215.2],['pitched',156.9,217],['Summit hill',618.8,198],['Cay dune',581.8,-117.4],['level to slope',-285.32,-17.07]]){const with_=[],level=[],y0=t.surface(x,z,Infinity);let ticks=0;
+  for(const [n,x,z] of [['gable',73.35,-149.92],['lean-to',-53.16,81.02],['straw hut',557.46,215.2],['pitched',156.9,217],['Summit hill',618.8,198],['Cay dune',581.8,-117.4],...(process.argv.includes('--s1')?[['level to slope',-285.32,-17.07]]:[])/* a bank the new stadium replaced */]){const with_=[],level=[],y0=t.surface(x,z,Infinity);let ticks=0;
    for(let h=0;h<8;h++){const yaw=h*Math.PI/4,p={x,z},v={x:0,z:0},A=createPlayer('me','blue'),B=createPlayer('me','blue');assert.ok(B.root.userData.beanBody);t.reset(x,z,y0);for(let i=0;i<60;i++){const go=i<30;t.update(DT,p,v,{x:go?Math.sin(yaw):0,z:go?Math.cos(yaw):0,sprint:false},'walk');if(t.state.falling||t.jump.active)break;const y=t.state.height;
      for(const r of [A,B])r.update(p.x,p.z,DT,i*DT,false,{travelMode:'walk',facing:yaw,intentHeading:go?yaw:undefined});A.root.position.y=0;B.root.position.y=y;t.hooks?.feet?.(DT,B.root,y,true);ticks++;if(i<10)continue;
      const a=soles(A),b=soles(B);for(let j=0;j<4;j++){const fb=t.surface(b[j][0],b[j][2],y),fa=t.surface(a[j][0],a[j][2],y);if(Math.abs(fb-y)<.6)with_.push(Math.abs(b[j][1]-fb-a[j][1]));if(Math.abs(fa-y)<.6)level.push(Math.abs(y-fa));}}}
