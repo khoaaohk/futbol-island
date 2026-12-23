@@ -24,7 +24,7 @@ ok('cost caps: a 4-slot ring buffer, uniforms only (no mesh, no texture, no draw
  assert(!/new T\.(Mesh|InstancedMesh|Points|BufferGeometry|DataTexture|WebGLRenderTarget|\w*Material)\b/.test(m),'shoreFoamFx creates no mesh, geometry, texture or material');
  assert.equal(Object.keys(F.SHORE_FOAM_UNIFORMS).length,3);assert.equal(F.SHORE_FOAM_UNIFORMS.uFoamRings.value.length,C.rings);
  assert(/for\(int i=0;i<4;i\+\+\)/.test(F.SHORE_FOAM_GLSL),'fixed 4-iteration loop in the shader');
- const shore=src('lib/graphics/islandShore.ts');
+ const shore=require('./shore-src.cjs')();
  assert.equal((shore.match(/new T\.Mesh\(/g)||[]).length,1,'still one strip mesh per 128 m tile (no extra foam mesh)');
  assert.equal((shore.match(/new T\.MeshLambertMaterial\(/g)||[]).length,1,'one shared strip material');
  assert.equal((shore.match(/new T\.DataTexture\(/g)||[]).length,2,'two baked textures (field + lace), unchanged');
@@ -34,7 +34,7 @@ ok('cost caps: a 4-slot ring buffer, uniforms only (no mesh, no texture, no draw
  assert(/disposers\.add\(\(\)=>shoreFoam\.reset\(\)\)/.test(town)&&/return(?: registerIslandTeardown\()?\(\)=>\{disposers\.runAll\(\);/.test(town),'reset on unmount');});
 
 ok('strip shader: same texture reads (field + ONE lace fetch), none of the lace past STRIP_FAR, interaction on a uniform branch',()=>{
- const shore=src('lib/graphics/islandShore.ts'),glsl=shore.slice(shore.indexOf('const STRIP_GLSL='),shore.indexOf('/** The island shoreline: call'));
+ const shore=require('./shore-src.cjs')(),glsl=shore.slice(shore.indexOf('const STRIP_GLSL='),shore.indexOf('/** The island shoreline: call'));
  // Tropical water (Oct 26 2026, docs/TROPICAL_WATER_OCT26.md): the field read moved to the vertex shader (vSh), none per fragment.
  assert.equal((glsl.match(/isleSample\(/g)||[]).length,0,'no field read per fragment');assert(/vSh=vec4\(sh\.gba/.test(shore),'field read once per vertex');
  assert.equal((glsl.match(/texture(2D|Grad)?\(uWaterNoise/g)||[]).length,1,'one lace fetch (four noises in its RGBA)');
