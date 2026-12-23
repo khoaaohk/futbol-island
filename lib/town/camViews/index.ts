@@ -139,7 +139,7 @@ type V3={x:number;y:number;z:number};
 type Fi2={vehicle?:{root:{visible:boolean}};shadowFit?:{areaCap:number;setAreaCap(c:number):void};rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
  liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;x:number;y:number;z:number;yaw:number}};
  emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
- world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;visualW?:number;canopyHeight?:number;/** trees on a hill: their canopyHeight counts from sea level */baseY?:number}[]};
+ world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;w?:number;visualW?:number;canopyHeight?:number;/** trees on a hill: their canopyHeight counts from sea level */baseY?:number}[]};
  trains?:{roofAt(x:number,z:number,out:{k:number;x:number;u:number;y:number},pad?:number):boolean};water?:{swimming?:boolean};waterProbe?:{level?:number};rideSplash?:{mesh?:{visible:boolean}}};
 export type CX={c:number;s:number;/** REL-7 (h): the heading a standing body faces after a drag (Town: motion facing) */y?:number;/** BOOST-2: the heading a dash goes along (flying, Behind you / Eye level) */b?:number;/** BOOST-2: Town's velocity (window.__fi2.velocity is dev-only) */v?:{x:number;z:number};/** RING-2: the party's 'do not draw my colour ring' flag (lib/multiplayer: meRingOff), handed over by Town */m?:{on:boolean};f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt;/** LIGHT-1: the beans' low-view light switch (lib/graphics/beanLow.ts, first-load: handed over by Town, not imported) */l?:(on:boolean,look?:{A:readonly number[];B:readonly number[];C?:readonly number[];D?:readonly number[]})=>boolean};
 type RoofRt={surface(x:number,z:number,from:number):number;L?:{x:number;z:number;w:number;d:number;height:number}[]};
@@ -201,6 +201,10 @@ let groundFrom=0,floorY=0,waterFloor=-50,trainNear=false;
  *  obstacle is a tree) took the plaza's lamp posts for trees: a 3.2 m crown box at the moped / bike spots pulled the arm to the
  *  handlebar (audit 3, 8), while the park's trees (1 m trunks) had none: the lens rose INTO their crowns (audit 7: the dark sheet is the
  *  crown's inked outline seen from inside). Box: 80 % of the reach, from max(2.1, height - 0.55 x reach) to height + 0.9 over its ground. */
+/** ONE-ARM: the crown of a tree that stands on a hill, from its record (measured against all 206 drawn ones, Dec 22 2026): q = trunk over crown width tells the forms apart: a slim column (.104) and a pine (.156) have leaves
+ *  nearly down to the ground, the round and wide ones over the lower third; palms as everywhere. top = the drawn top (on the main island it is the ball's rest, .7 m under it) */
+export function hillCrown(kind:string,x:number,z:number,q:number,vw:number,base:number,top:number):Box&{low?:boolean}{const h=top-base,palm=kind==='palm',slim=!palm&&q<.112,r=vw*(slim?.6:CROWN.reach);
+ return {x,z,w:r,d:r,low:!palm,floor:palm?Math.max(base+Math.min(CROWN.floor,h*.6),top-vw*CROWN.drop):top-h*(slim||q>.151?.79:.65),top:top+(palm?CROWN.top:.2)};}
 export const CROWN_KINDS=new Set(['tree','palm','fruit-tree','small-tree']),CROWN={reach:.8,floor:2.1,drop:.55,top:.9};
 const TRAIN_OUT={k:0,x:0,u:0,y:0};
 /** CAM-FIX-7 (2): the cars of the trains within CAR_REACH m, as camera boxes in the walls grid (props.ts carPieces), refilled every frame
@@ -253,7 +257,7 @@ function armCtx(awn=true/* CTL-2: the awning boxes (not for ?ctl=a: today's sche
      canopy whatever its height (rooftopTravel surface: landableDeckHeight ignores `from`), so a crown under a deck, and the arm's "ground"
      under an awning, read the deck. A surface that IS a slab's top is not ground: the lowest surface just outside the slab is */
   const onSlab=(x:number,z:number,y:number)=>slabG.query(x,z,0).some(b=>Math.abs((b.top??0)-.3-y)<.6&&Math.abs(x-b.x)<=b.w/2&&Math.abs(z-b.z)<=b.d/2);
-  const crowns:Box[]=[],sf=rtop(),hillTrees=oneWanted();for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){if(hillTrees&&a.baseY!==undefined){/* ONE-ARM: their height counted twice (72 trees on Summit, the Cay and the main island stood up to 50 m too high for the camera: one filled half the picture and hid the player) */const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:Math.max(a.baseY+Math.min(CROWN.floor,(a.canopyHeight-a.baseY)*.6),a.canopyHeight-a.visualW*CROWN.drop),top:a.canopyHeight+CROWN.top});continue;}let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
+  const crowns:Box[]=[],sf=rtop(),hillTrees=oneWanted();for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){if(hillTrees&&a.baseY!==undefined){/* ONE-ARM: their height counted twice (72 trees on Summit, the Cay and the main island stood up to 50 m too high for the camera: one filled half the picture and hid the player) */crowns.push(hillCrown(a.kind,a.x,a.z,(a.w??0)/a.visualW,a.visualW,a.baseY,a.canopyHeight));continue;}let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
   const tr=()=>g.__fi2?.trains;
   /* CAM-FIX-6 (C): camera-only boxes for the station / halt name boards, the halts' shelters (wall + lean-to roof) and the beach umbrellas, from the train obstacles + the beach prop list that built them (props.ts) */
   const pc=propCamBoxes((w.obstacles??[]) as never,(w.assets??[]) as never,(x,z)=>Math.max(0,sf?.surface(x,z,-Infinity)??0));
@@ -520,11 +524,11 @@ function createRuntime(){
  const oneOnly=oneWanted(),inkPass=/[?&]lag_ink=1(&|$)/.test(location.search);let hooked=false;
  function hookDraw(cam0:Cam){type Hook=(this:unknown,r:{shadowMap?:{render:(...a:unknown[])=>unknown}},s:unknown,c:unknown,...a:unknown[])=>void;
   const sc=(g.__fi2 as unknown as {scene?:{onBeforeRender:Hook;onAfterRender:(...a:unknown[])=>void;getObjectByName(n:string):{visible:boolean}|undefined}}|undefined)?.scene;if(!sc)return;hooked=true;
-  let cam:unknown=null,sm:unknown=null,pin:{visible:boolean}|undefined,was=false;const before=sc.onBeforeRender,after=sc.onAfterRender;
-  sc.onBeforeRender=function(r,s,c,...a){before.call(this,r,s,c,...a);if(c!==tagState.cam&&c!==cam0||!d.hides)return;
-   if(!pin)pin=sc.getObjectByName('hidden-player-pin');if(pin?.visible){pin.visible=false;was=true;}
-   const m=r.shadowMap;if(!d.cut||inkPass||!m)return;cam=c;if(sm!==m){sm=m;const own=m.render;m.render=function(...x){const v=own.apply(this,x);if(cam){const k=cam as Cam;cam=null;d.lay(k);}return v;};}};
-  sc.onAfterRender=function(...a){cam=null;d.unlay(a[2] as Cam);if(was){was=false;if(pin)pin.visible=true;}after.apply(this,a);};}
+  let cam:unknown=null,sm:unknown=null,pin:{visible:boolean}|undefined,was=false,calm=0,on:unknown=null;const before=sc.onBeforeRender,after=sc.onAfterRender;
+  sc.onBeforeRender=function(r,s,c,...a){before.call(this,r,s,c,...a);if(c!==tagState.cam&&c!==cam0)return;const t=performance.now();if(d.hides)calm=t+1200;/* (it fades out for a moment after) */
+   if(t<calm){if(!pin)pin=sc.getObjectByName('hidden-player-pin');if(pin?.visible){pin.visible=false;was=true;}}
+   const m=r.shadowMap;if(!d.cut||inkPass||!m)return;cam=c;if(sm!==m){sm=m;const own=m.render;m.render=function(...x){const v=own.apply(this,x);if(cam){on=cam;cam=null;d.lay(on as Cam);}return v;};}};
+  sc.onAfterRender=function(...a){if(a[2]===tagState.cam||a[2]===cam0){/* (not after a picture drawn within ours, with another camera) */cam=null;if(on){d.unlay(on as Cam);on=null;}if(was){was=false;if(pin)pin.visible=true;}}after.apply(this,a);};}
  function frame(cam:Cam,p:number){
   const F=g.__fi2,pl=F?.player;
   if(p===0){for(const o of hid)o.visible=true;hid.length=0;d.pre(cam);if(pl)rigidDash(cam,pl.root.position,(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='dash');return;}
