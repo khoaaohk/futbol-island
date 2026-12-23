@@ -266,7 +266,7 @@ import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, fl
 import {ballGround,OUT_OF_PLAY_NOTE} from '@/lib/town/ballSea';
 import {createPierTarget} from '@/lib/town/eastPierChallenge';
 import {CORAL_CAY_ARRIVAL} from '@/lib/town/coralCay';
-import {drawnFloor,drawnY,setGroundDrop,standing} from '@/lib/town/drawnFloor';import {createGroundDrop} from '@/lib/town/groundDrop';import {GROUND_PLACES} from '@/lib/town/groundPlaces.data';import {GROUND_PLACES as GROUND_PLACES_S2} from '@/lib/town/groundPlaces.s2.data';
+import {drawnFloor,drawnY,setGroundDrop,standing} from '@/lib/town/drawnFloor';import {createGroundDrop,s2LandPlaces} from '@/lib/town/groundDrop';
 import {summitGoalCrossed,createSummitCameraPull,createSummitFlightLift,summitCruiseHeight,summitSolid,SUMMIT_LANDMARKS,SUMMIT_VISUAL_DROP,setSummitDrawnHeight} from '@/lib/town/summitIsle';
 import {createRideSuspension,nearSummit,summitGradient} from '@/lib/town/rideSlope';
 import {createSummitActivities} from '@/lib/graphics/summitActivities';// Summit Kick (Oct 12 2026)
@@ -1848,8 +1848,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     yield;seg('drawn');const summitDrawn=createDrawnGround(()=>{const out:T.Mesh[]=[];scene.traverse(o=>{if((o as T.Mesh).isMesh&&/^(summit-isle-ground-|summit-isle-pitch$|summit-sandbar-)/.test(o.name))out.push(o as T.Mesh);});return out;});
     setSummitDrawnHeight(summitDrawnHeight);disposers.add(()=>setSummitDrawnHeight(null));/* REL-14 (AUDIT20-FIX 6): the walk height on the hill follows the DRAWN hill (summitDrawnHill.ts, summitIsle.ts summitWalkGround) */
     /* CONTACT-1 (Dec 22 2026; lib/town/drawnFloor.ts, groundDrop.ts; &lag_contact=0 = as before): whatever is drawn on natural ground stands on the DRAWN ground; physics and the camera keep the walk height. The small places' table comes after the start. */
-    const s2Island=!!(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land,groundDrop=lagOn('contact')?createGroundDrop(world,s2Island?GROUND_PLACES_S2:GROUND_PLACES):null;
-    if(groundDrop){setGroundDrop(groundDrop,(x,z,from)=>rooftop.surface(x,z,from));let gone=false;const t=setTimeout(()=>{void(s2Island?import('@/lib/town/groundDrop.s2.data'):import('@/lib/town/groundDrop.data')).then(m=>{if(!gone)groundDrop.table(m.GROUND_DROP);},()=>{});},4000);disposers.add(()=>{gone=true;clearTimeout(t);setGroundDrop(null);standing.drop=0;});}
+    const s2Island=!!(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land,groundDrop=lagOn('contact')?createGroundDrop(world,s2Island?s2LandPlaces():null):null;
+    if(groundDrop){setGroundDrop(groundDrop,(x,z,from)=>rooftop.surface(x,z,from));let gone=false;const t=setTimeout(()=>{void(s2Island?import('@/lib/town/groundDrop.s2.data').then(m=>[m.GROUND_DROP]):Promise.all([import('@/lib/town/groundDrop.data'),import('@/lib/town/groundPlaces.data')]).then(([m,p])=>[m.GROUND_DROP,p.GROUND_PLACES])).then(([rows,first])=>{if(!gone)groundDrop.table(rows,first);},()=>{});},s2Island?4000:0);disposers.add(()=>{gone=true;clearTimeout(t);setGroundDrop(null);standing.drop=0;});}
     const rideGround=(x:number,z:number)=>{const h=fieldSurfaceHeight(x,z);if(groundDrop){const f=rooftop.surface(x,z,rooftop.state.height);return f>h+.005&&f<h+.3?f:h-groundDrop(x,z);}/* the drawn ground, or the low deck, under each tyre */if(!nearSummit(x,z))return h;const d=summitDrawn.height(x,z)+SUMMIT_VISUAL_DROP;return d>h?d:h;};let rideRoll=0;// Summit Isle: smoothed flight height and camera pull-in
     function liftJetpack(dt:number){// take off to the height cruise holds over this spot (Summit Isle: over the mountain), the same curve everywhere
       const top=flight.takeoffTime<1.05?summitCruiseHeight(location.x,location.z,flight.cruiseHeight):flight.cruiseHeight;

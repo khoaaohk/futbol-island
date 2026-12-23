@@ -18,7 +18,7 @@ export type DropTable=readonly number[];
 export const s2LandPlaces=():DropTable=>(globalThis as {__fiStadium2Land?:{GROUND_PLACES?:DropTable}}).__fiStadium2Land?.GROUND_PLACES??[];
 export type GroundDrop={(x:number,z:number):number;
  /** The table has arrived: it fades in over the next metres the player goes (at once before anybody has asked), never under a standing one. */
- table(rows:DropTable):void;walked(m:number):void;raw(x:number,z:number):number};
+ table(rows:DropTable,first?:DropTable):void;walked(m:number):void;raw(x:number,z:number):number};
 const LAWN=-DRAWN.lawn,PATH=-DRAWN.path,SAND=.105;
 /** What the outlines carry: the bare land inside the sand ribbon, the main lawn's soft edge (this far out, m), the Cay lawn's rolled rim (over the
  *  walk height), the sand the beach court lies on, the causeway's banks, the Cay's roundabout, and the stadium side's paths (laid at 3.75 to 5 cm). */
@@ -72,9 +72,9 @@ function lattice(f:(x:number,z:number)=>number){const rk=new Int32Array(N),rv=ne
  const point=(i:number,j:number)=>{const k=key(i,j),s=slot(i,j);if(ek[s]===k)return ev[s];const v=raw(i,j);const m=Math.min(raw(i-1,j),raw(i+1,j),raw(i,j-1),raw(i,j+1));ek[s]=k;return ev[s]=v-m>EDGE?m:v;};
  return (x:number,z:number)=>{const i=Math.floor(x/S),j=Math.floor(z/S),u=x/S-i,w=z/S-j;return (point(i,j)*(1-u)+point(i+1,j)*u)*(1-w)+(point(i,j+1)*(1-u)+point(i+1,j+1)*u)*w;};}
 
-export function createGroundDrop(world:{surfaceAreas:readonly Area[];roads:readonly Area[]},places:DropTable):GroundDrop{
- const base=plates(places,shapes(world));let raw=base,now=lattice(base),next:typeof now|null=null,w=0,asked=false;
+export function createGroundDrop(world:{surfaceAreas:readonly Area[];roads:readonly Area[]},places:DropTable|null):GroundDrop{
+ const under=shapes(world);let base=places?plates(places,under):()=>0,raw=base,now=lattice(base),next:typeof now|null=null,w=0,asked=false;
  return Object.assign((x:number,z:number)=>{asked=true;const a=now(x,z);return next?a+(next(x,z)-a)*w:a;},{
-  table(rows:DropTable){raw=plates(rows,base);if(asked){next=lattice(raw);w=0;}else now=lattice(raw);},
+  table(rows:DropTable,first?:DropTable){if(first)base=plates(first,under);/* without places from the start (the island with the old stadium): no drop until both are here */raw=plates(rows,base);if(asked){next=lattice(raw);w=0;}else now=lattice(raw);},
   walked(m:number){if(next&&(w+=m/WAY)>=1){now=next;next=null;}},raw:(x:number,z:number)=>raw(x,z)});
 }

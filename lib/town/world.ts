@@ -16,7 +16,7 @@ import {buildEastCoast} from './eastCoast';
 import {buildEastPier,buildEastPier__steps} from './eastPierWorld';
 import {buildCoralCay,CAY_ARCH_LANTERNS,buildCoralCay__steps} from './coralCayWorld';
 import {elevBuild,buildLift,groundLift,regionLift,anchored,unlifted,rigid,elevationOn,insidePolygon,unliftedSteps} from './elevation';
-import {drapePieces,footOnDrawn,seatProps,slopeSeat,DRAWN_SEAT,SLOPE_SEAT} from './elevationDrape';import {createGroundDrop,s2LandPlaces} from './groundDrop';
+import {drapePieces,footOnDrawn,seatProps,slopeSeat,DRAWN_SEAT,SLOPE_SEAT} from './elevationDrape';import {createGroundDrop,s2LandPlaces} from './groundDrop';import {SETTLE,settleThings} from './settleThings';
 import {surfOn,setSurfaceInput,surfaceStats,cayLawnEdges} from './surfaceEdges';
 import {mergeLawnPatch} from './westTerrain';
 import {trackNearest,TRAIN_STATIONS,trackAt,TUNNEL} from './trainTrack';
@@ -2197,7 +2197,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // the origin holds pieces at world coordinates: each is lifted at its own spot. `userData.ownHeight` opts a Group out.
   imgFree('elev-drape');wBeacon('w:elev-drape');if(paceDue())yield;// Rigid props on a grade stand level with their foot carried down to the ground (elevationDrape.ts seatProps; pre-push Nov 26 2026).
   if(elevBuild.active){elevBuild.seated=seatProps();if(SLOPE_SEAT.on)(elevBuild as {slope?:unknown}).slope=slopeSeat();/* FIX-1221 item 2 */
-   if(DRAWN_SEAT.on&&!image){const drop=createGroundDrop({surfaceAreas,roads},s2LandPlaces()).raw;(elevBuild as {drawn?:unknown}).drawn=yield* footOnDrawn(fieldSurfaceHeight,(x,z)=>fieldSurfaceHeight(x,z)-drop(x,z),paceDue);}/* CONTACT-1: baked; with the baked island there is nothing to do here */}
+   if(DRAWN_SEAT.on&&!image){const drop=createGroundDrop({surfaceAreas,roads},s2LandPlaces()).raw;const drawnAt=(x:number,z:number)=>fieldSurfaceHeight(x,z)-drop(x,z);(elevBuild as {drawn?:unknown}).drawn=yield* footOnDrawn(fieldSurfaceHeight,drawnAt,paceDue);
+    if(SETTLE.on){const single=new Set((elevBuild.pieces as {mesh:unknown}[]).map(p=>p.mesh)),merged:T.Mesh[]=[];town.traverse(o=>{const m=o as T.Mesh,u=m.userData,g=m.geometry;if(!m.isMesh||(m as unknown as T.InstancedMesh).isInstancedMesh||single.has(m)||!g?.getAttribute('position')||u.train||u.shuttle||u.ownDraw||u.cloth||u.clothAt||u.umbrellaAnimated||u.gashaponId||/foundation|sand|lawn|ground|terrain|water|sea|tunnel/i.test(m.name))return;merged.push(m);});(elevBuild as {settled?:unknown}).settled=yield* settleThings(merged,fieldSurfaceHeight,drawnAt,paceDue);}}/* CONTACT-1: baked; with the baked island there is nothing to do here */}
   if(elevBuild.active){elevBuild.stats={...drapePieces(['coral-cay-foundation','coral-cay-sand'],['coral-cay-lawn']),westWall:westWalls.triangles,westLawn:westLawnTriangles};for(const b of buildings){if(paceDue())yield;b.height+=regionLift(b.x,b.z);}
    const stand=(o:T.Object3D)=>{const g=regionLift(o.position.x,o.position.z);if(g)o.position.y+=g;};
    for(const o of town.children){if(paceDue())yield;if(o instanceof T.Group&&!o.userData.ownHeight&&!o.userData.train){if(o.position.x===0&&o.position.y===0&&o.position.z===0)o.children.forEach(stand);else stand(o);}}}if(paceDue())yield;
