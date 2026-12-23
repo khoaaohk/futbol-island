@@ -1,6 +1,6 @@
 // ROOF-2 (Dec 22 2026; owner: "fix the issue with landing and walking on slanted roofs"): a floor on every slanted roof that is drawn, the way
 // down from it, and faces too steep to stand on. Lazy, in the camera views' chunk with roofSlope.ts (which installs it, once): no THREE,
-// type imports only, so nothing here or in the table is first-load. Until the chunk is in, the island is as it was.
+// only type imports and footSlope.ts, so nothing here or in the table is first-load. Until the chunk is in, the island is as it was.
 //
 // Before: only the pitched storeys of the building kits had a floor on their slope (ROOF-1, roofSlope.ts). Through every other slanted roof
 // the player fell to the ground (station houses, straw huts, the farm's pavilion, shop awnings, market stalls, welcome arches, dolmens), was
@@ -17,6 +17,7 @@
 // ball and the camera's ground agree.
 import type {RoofJumpPlan} from './rooftopJump';
 import type {TravelMode} from './travelModes';
+import {createFeet,type Feet} from './footSlope';
 
 type P2={x:number;z:number};
 type Fn=(x:number,z:number)=>number;
@@ -24,10 +25,10 @@ export type RoofBox={x:number;z:number;w:number;d:number;floor?:number;top?:numb
 export type RoofSurf={x:number;z:number;w:number;d:number;height:number;under?:number;overhead?:boolean;hut?:P2;s?:(x:number,z:number,from?:number)=>number;l?:(x:number,z:number,from:number)=>boolean|undefined};
 /** What this module needs of rooftopTravel.ts (typed here: importing it would tie this chunk to a first-load module). */
 export type RoofRider={L:RoofSurf[];
- state:{height:number;falling:boolean;sf?:Fn;bf?:Fn;slide?:{age:number;gx:number;gz:number}};
+ state:{height:number;falling:boolean;recovery:number;sf?:Fn;bf?:Fn;tilt?:P2;slide?:{age:number;gx:number;gz:number}};
  jump:{active:boolean};
  surface:(x:number,z:number,from?:number)=>number;canLand:(x:number,z:number,from?:number)=>boolean;
- hooks:{at:(x:number,z:number,h:number,r:number)=>boolean;tick?:(dt:number,p:P2,v:P2,mode:TravelMode)=>RoofJumpPlan|true|null;edge?:(p:P2,v:P2,mode:TravelMode,floor:number)=>RoofJumpPlan|null}};
+ hooks:{at:(x:number,z:number,h:number,r:number)=>boolean;tick?:(dt:number,p:P2,v:P2,mode:TravelMode)=>RoofJumpPlan|true|null;edge?:(p:P2,v:P2,mode:TravelMode,floor:number)=>RoofJumpPlan|null;feet?:Feet}};
 /** A roof the rider can stand on: f = its height at x, z, NaN beside it. */
 export type RoofPiece={x:number;z:number;w:number;d:number;f:Fn};
 
@@ -86,8 +87,8 @@ export function installRoofPlanes(rt:RoofRider,world:{roofObstacles?:RoofBox[];c
  // what a ball on a slope stands clear of the point under it)
  const sf:Fn=(x,z)=>{const y=rt.surface(x,z,st.height);return Math.abs(y-st.height)<.6?y:st.height;};
  const bf=(x:number,z:number,y=st.height)=>{const p=find(x,z,y,.6,99);if(!p)return rt.surface(x,z,y);const k=slopeAt(p.f,x,z,g);return p.f(x,z)-.2*Math.max(Math.abs(g.x),Math.abs(g.z))+.2*(Math.sqrt(1+k*k)-1);};
- let on:RoofPiece|null=null,first=true,speed=0,lx=0,lz=0;
- const off=()=>{on=null;if(st.sf)st.sf=st.bf=st.slide=undefined;};
+ const lean:P2={x:0,z:0};let on:RoofPiece|null=null,first=true,speed=0,lx=0,lz=0;
+ const off=()=>{on=null;if(st.sf)st.sf=st.bf=st.slide=st.tilt=undefined;};
  /** A hop from p, at height h, to the first free floor along one of the ways, at most `most` down. A ledge too narrow to run out on is
   *  taken only when there is nothing better, and the rider lands there standing: the run would carry him over its edge. */
  const hop=(p:P2,h:number,ways:readonly (readonly [number,number])[],sp:number,mode:TravelMode,most:number):RoofJumpPlan|null=>{let ledge:RoofJumpPlan|null=null;if(mode==='jetpack')return null;
@@ -96,14 +97,15 @@ export function installRoofPlanes(rt:RoofRider,world:{roofObstacles?:RoofBox[];c
    const q=find(x,z,y),floor=(m:number)=>Math.abs(rt.surface(x+ux*m,z+uz*m,y+.3)-y)<.6;if(q&&steep(q.f,x,z,g)||!floor(.2))continue;
    const run=floor(.6);if(!run&&ledge)continue;const plan:RoofJumpPlan={kind:'hop',fromX:p.x,fromZ:p.z,toX:x,toZ:z,h0:h,h1:y,apex:down/4+.06,duration:Math.min(.65,Math.max(.3,Math.sqrt(Math.max(0,down)/6.5))),dirX:ux,dirZ:uz,speed:run?Math.max(sp,1.6):.3,gap:far,drop:down,mode};if(run)return plan;ledge=plan;}
   return ledge;};
+ const feet=createFeet(st,sf);rt.hooks.feet=(dt,rig,floor,ok)=>feet(dt,rig,floor,ok&&!rt.jump.active&&!st.falling&&!(st.recovery>0));
  rt.hooks.tick=(dt,p,v,mode)=>{
   // the chunk arrived while the rider stood on the old box at the ridge's height: down onto the roof
   if(first){first=false;const y=rt.surface(p.x,p.z,st.height);if(st.height-y>.35&&st.height-y<3.6&&find(p.x,p.z,y))st.height=y;}
   if(st.height<1.5||mode==='jetpack'||!(on=find(p.x,p.z,st.height))){if(st.sf)off();return null;}
   lx=p.x;lz=p.z;st.sf=sf;st.bf=bf;
-  const k=slopeAt(on.f,p.x,p.z,g);if(!(k>HOLD||st.slide&&k>HOLD*.6)){st.slide=undefined;return null;}
+  const k=slopeAt(on.f,p.x,p.z,g);lean.x=g.x;lean.z=g.z;st.tilt=mode==='walk'?lean:undefined;/* footSlope.ts */if(!(k>HOLD||st.slide&&k>HOLD*.6)){st.slide=undefined;return null;}
   // too steep to stand on: down the fall line, whatever the stick says, to the eave (or to where the roof is flatter), then a soft hop
-  const ux=-g.x/k,uz=-g.z/k;if(!st.slide){st.slide={age:0,gx:0,gz:0};speed=Math.max(SLIDE.start,v.x*ux+v.z*uz);}
+  st.tilt=undefined;/* the slide has its own stance */const ux=-g.x/k,uz=-g.z/k;if(!st.slide){st.slide={age:0,gx:0,gz:0};speed=Math.max(SLIDE.start,v.x*ux+v.z*uz);}
   const s=st.slide;s.age+=dt;s.gx=g.x;s.gz=g.z;speed=Math.min(SLIDE.top,speed+SLIDE.gain*dt);v.x=ux*speed;v.z=uz*speed;
   const x=p.x+v.x*dt,z=p.z+v.z*dt,y=on.f(x,z);if(y<=st.height){p.x=x;p.z=z;st.height=y;return true;}
   const plan=hop(p,st.height,[[ux,uz],[ux*.7-uz*.7,uz*.7+ux*.7],[ux*.7+uz*.7,uz*.7-ux*.7]],speed,mode,SLIDE_DROP);off();return plan;};
