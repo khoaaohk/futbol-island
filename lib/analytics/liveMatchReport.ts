@@ -47,9 +47,9 @@ export type LiveMatchReport={status:'not_yet'|'empty'|'ok';since:string;partial:
  daily:LmDay[]};
 
 /** The middle match's length in seconds, read inside the bands (null under MIN_MATCHES matches). Pure (tests). */
-export function bandMedian(counts:number[]):number|null{
+export function bandMedian(counts:number[],LEN:readonly (readonly [string,string,number])[]=LM_LEN_BANDS):number|null{
  const n=counts.reduce((a,b)=>a+b,0);if(n<MIN_MATCHES)return null;
- let before=0;for(let i=0;i<LM_LEN_BANDS.length;i++){const c=counts[i]||0;if(c>0&&before+c>=n/2){const lo=i?LM_LEN_BANDS[i-1][2]:0,hi=LM_LEN_BANDS[i][2];return Math.round(lo+(hi-lo)*Math.max(0,Math.min(1,(n/2-before)/c)));}before+=c;}
+ let before=0;for(let i=0;i<LEN.length;i++){const c=counts[i]||0;if(c>0&&before+c>=n/2){const lo=i?LEN[i-1][2]:0,hi=LEN[i][2];return Math.round(lo+(hi-lo)*Math.max(0,Math.min(1,(n/2-before)/c)));}before+=c;}
  return null;
 }
 const ratio=(a:Cell|number,b:Cell|number)=>a===null||b===null||!b?null:a/b;
