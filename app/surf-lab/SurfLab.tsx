@@ -1,14 +1,14 @@
 'use client';
 /**
  * /surf-lab (review page, lib/dev/labRoutes.ts): one surf wave, full screen. Tap the water for the next view; ?hud=1 shows the frame time;
- * ?view=beach|chase|tunnel, ?sky=day|sunset, ?size=puddle|wall|green|giant, ?tier=0|1|2 start it in one state. window.__surf is the world.
+ * ?view=beach|chase|tunnel, ?sky=day|sunset, ?size=puddle|wall|green|giant|huge, ?tier=0|1|2 start it in one state. window.__surf is the world.
  */
 import {useEffect,useRef,useState} from 'react';
 import type {SurfView,SurfWorld} from '@/lib/surf/surfWorld';
 import type {SurfSky} from '@/lib/surf/surfLight';
 import {requestAnyOrientation} from '@/lib/orientationMode';
 const VIEWS:[SurfView,string][]=[['beach','Beach'],['chase','Ride'],['tunnel','Tunnel']];
-const SIZES=[['wall','Small'],['green','Big'],['giant','Giant']] as const;
+const SIZES=[['wall','Small'],['green','Big'],['giant','Giant'],['huge','Huge']] as const;
 type Size='puddle'|(typeof SIZES)[number][0];
 const CSS=`.surf-lab{position:fixed;inset:0;overflow:hidden;background:#6cbcf5;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;font-family:var(--btn-font,Arial,Helvetica,sans-serif)}
 .surf-lab canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
