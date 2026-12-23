@@ -40,7 +40,7 @@ export function slopeSheets(skip:string[],terrains:string[]=[]){
  const top=(x:number,z:number)=>{let h=groundLift(x,z);for(const d of drawn){const y=d.ground.height(x,z)-d.y;if(y>h)h=y;}return h;};
  for(const piece of pieces){
   const m=piece.mesh;if(piece.anchored||m.userData.noDrape||terrains.includes(m.name)||skip.includes(m.name)||Math.abs(m.rotation.x)>1e-4||Math.abs(m.rotation.z)>1e-4)continue;
-  const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();g.boundingBox!.getSize(size);if(size.y>.3||Math.max(size.x,size.z)<2.5)continue;
+  const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();g.boundingBox!.getSize(size);if(size.y>.3||Math.max(size.x,size.z)<((m.userData.drapeFrom as number|undefined)??2.5)/* opt-in for shorter ones: the steps of a narrow path stood level across a bank, one end in the air, the other buried */)continue;
   m.updateMatrix();const e=m.matrix.elements,at=(x:number,z:number)=>top(e[0]*x+e[8]*z+e[12],e[2]*x+e[10]*z+e[14]);
   const b=g.boundingBox!;let lo=Infinity,hi=-Infinity;const nx=Math.max(1,Math.ceil(size.x/2)),nz=Math.max(1,Math.ceil(size.z/2));
   for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const h=at(b.min.x+size.x*i/nx,b.min.z+size.z*j/nz);if(h<lo)lo=h;if(h>hi)hi=h;}

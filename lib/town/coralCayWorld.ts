@@ -94,7 +94,7 @@ export function* buildCoralCay__steps(t:CayTools){
  const cayPath=(x:number,z:number,w:number,d:number)=>{path(x,z,w,d);if(!elevationOn())return;
   const alongZ=d>w,len=alongZ?d:w,across=(alongZ?w:d)+.2,h=(t:number)=>alongZ?cayGround(x,z-d/2+t):cayGround(x-w/2+t,z);
   let last=h(0);for(let t=.25;t<len-.2;t+=.25){const y=h(t),slope=Math.abs(h(t+.5)-h(t-.5));if(slope<STEP.minSlope){last=y;continue;}if(Math.abs(y-last)<STEP.rise)continue;last=y;
-   const px=alongZ?x:x-w/2+t,pz=alongZ?z-d/2+t:z;box(alongZ?across:STEP.tread,.11,alongZ?STEP.tread:across,STEP.color,px,-.0375+STEP.proud-.055,pz).castShadow=true;/* a shadow caster joins its chunk's shared paint batch (world.ts batchObject): no new draw */}};if(paceDue())yield;
+   const px=alongZ?x:x-w/2+t,pz=alongZ?z-d/2+t:z;const riser=box(alongZ?across:STEP.tread,.11,alongZ?STEP.tread:across,STEP.color,px,-.0375+STEP.proud-.055,pz);riser.castShadow=true;riser.userData.drapeFrom=1;/* laid along the slope like its path, also the 2.4 m ones (elevationDrape.ts slopeSheets) *//* a shadow caster joins its chunk's shared paint batch (world.ts batchObject): no new draw */}};if(paceDue())yield;
  const farmDecor:DecorPlant[]=[];if(paceDue())yield;
  const z0=CAUSEWAY.z,P=CAUSEWAY_PATH,deck=CAUSEWAY.deckHalf;if(paceDue())yield;
  const flat=(m:Mesh)=>{m.castShadow=false;return m;};if(paceDue())yield;
