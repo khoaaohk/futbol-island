@@ -16,6 +16,7 @@ import type {SandSlot,SandPorts,SandPromptArgs} from '../town/sandLazy';
 import {retryImport} from '../retryImport';
 import {towerSize} from './sandSim';
 import {islandSunOffset} from '../graphics/comicLook';
+import {watchSand} from '../analytics/sandEvents';
 
 /** The same a little at a time, so that a castle that comes near never holds up a frame (coral-cay's moat was 50 ms in one piece). null = not wanted any more. */
 async function previewFieldSoon(spot:SandSpot,wanted:()=>boolean,ms=3):Promise<PreviewField|null>{const g=previewSteps(spot);for(;;){const t=performance.now();do{const r=g.next();if(r.done)return r.value;}while(performance.now()-t<ms);await new Promise<void>(f=>{if(document.hidden)setTimeout(f,16);else requestAnimationFrame(()=>f());});if(!wanted())return null;}}
@@ -58,10 +59,11 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
    if(gone)return;ports.onOpen();
    const host=document.createElement('div');host.setAttribute('data-sand-host','');document.body.appendChild(host);const root=Dom.createRoot(host);
    openId=spot.id;const pv=previews.get(spot.id);if(pv)pv.visible=false;
-   const room=R.createSandRoom({people:ports.people,scene:ports.scene,renderer:ports.renderer,camera:ports.camera,spot,engine:P?.createPhysicsEngine,obstacles:WIDE&&ports.obs?ports.obs.filter(o=>!(pv?.userData.obs as Ob[]|undefined)?.includes(o)):undefined,onClosed:()=>{/* the beach's starting castle stands there again: nothing is made anew */inside=false;openId='';root.unmount();host.remove();const m=previews.get(spot.id);if(m)m.visible=true;next=0;}});
-   inside=true;room.open();root.render(React.createElement(H.default,{room}));
+   const room=R.createSandRoom({people:ports.people,scene:ports.scene,renderer:ports.renderer,camera:ports.camera,spot,engine:P?.createPhysicsEngine,obstacles:WIDE&&ports.obs?ports.obs.filter(o=>!(pv?.userData.obs as Ob[]|undefined)?.includes(o)):undefined,onClosed:()=>{endCount();/* the beach's starting castle stands there again: nothing is made anew */inside=false;openId='';root.unmount();host.remove();const m=previews.get(spot.id);if(m)m.visible=true;next=0;}});
+   inside=true;room.open();endCount=watchSand(room);root.render(React.createElement(H.default,{room}));
   }catch(e){console.error('sand castle failed to open',e);inside=false;openId='';}
   finally{opening=false;if(button)button.textContent='Build';}}
+ /** the visit's time (lib/analytics/sandEvents.ts); ends by itself at Done */let endCount=()=>{};
  forgetCastles();
  slot.u=(c:SandPromptArgs)=>{
   if(inside)return null;const t=performance.now();
@@ -77,5 +79,5 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
   return spot&&key?{key,distance:nearD}:null;};
  // probes / tests: open a spot without walking (the pill does the same)
  (window as unknown as {__sandIsland?:unknown}).__sandIsland={spots:SPOTS,open:(id:string)=>{const s=SPOTS.find(x=>x.id===id);return s?enter(s):Promise.resolve();},get inside(){return inside;},previews};
- return()=>{gone=true;slot.u=null;button?.remove();for(const id of [...previews.keys()])drop(id);mat?.dispose();dressMat?.dispose();groundMat?.dispose();delete (window as unknown as {__sandIsland?:unknown}).__sandIsland;};
+ return()=>{gone=true;endCount();slot.u=null;button?.remove();for(const id of [...previews.keys()])drop(id);mat?.dispose();dressMat?.dispose();groundMat?.dispose();delete (window as unknown as {__sandIsland?:unknown}).__sandIsland;};
 }

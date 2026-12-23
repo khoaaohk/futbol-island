@@ -29,6 +29,7 @@ import {emoteVariantLabels} from './emoteVariantLabels';
 import {buildMarketing} from './marketingReport';
 import {buildLiveMatches} from './liveMatchReport';
 import {buildFishingFunnel} from './fishingFunnel';
+import {buildSand} from './sandReport';
 import {buildWelcome} from './welcomeReport';
 import {buildMarketingVisits} from './marketingVisitReport';
 import {buildSearch} from './searchReport';
@@ -147,6 +148,8 @@ export async function buildReport(store:AnalyticsStore|null,range:{from:string;t
  report.liveMatches=buildLiveMatches(merged,range,rollups);
  // Nov 6 2026: the fishing funnel (lib/analytics/fishingFunnel.ts), exact, same rollups.
  report.fishingFunnel=buildFishingFunnel(merged,range);
+ // Dec 22 2026: the sand castle game per place (lib/analytics/sandReport.ts), exact, same rollups.
+ report.sand=buildSand(merged,range);
  // Nov 5 2026: the investor page /marketing: where (state / country), when (Pacific hour) and how long (marketingVisitReport.ts).
  report.marketingVisits=buildMarketingVisits(merged,rollups);
  // Nov 10 2026: search and AI-assistant arrivals by engine and landing page (searchReport.ts), same rollups. A landing page's

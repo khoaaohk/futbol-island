@@ -12,7 +12,7 @@ import d from './dash.module.css';
 import so from './SponsorOverview.module.css';
 
 const SECTION:Record<string,string>={audience:'Players and sessions',people:'People (raw rows, 14 days)',engagement:'Engagement cards',time:'Where time goes',learning:'Learning',
- live_matches:'Live matches',fishing:'Fishing',marketing:'Marketing',kit:'Kit Shop',counters:'Raw counters'};
+ live_matches:'Live matches',fishing:'Fishing',sand:'Sand castles',marketing:'Marketing',kit:'Kit Shop',counters:'Raw counters'};
 const AGG:Record<string,string>={sum:'added up over days',ratio:'a ratio of the day sums',avg:'the mean of complete days'};
 
 export function DefinitionsPanel({data,open,onToggle,target}:{data:DashboardData|null;open:boolean;onToggle:(v:boolean)=>void;target:string|null}){
