@@ -11,8 +11,8 @@ export type RideAsk={/** the riders' own view (Seat), or one of the train from o
  /** the nose (m along the line), its speed, the pivot's place along the line from the nose, the bed's height there */s:number;v:number;u:number;/** the pivot, the wanted camera and look point (both changed in place) */h:V;c:V;l:V;/** the player */p:V;/** Summit Isle: bare ground stands beside the line (asked with `free`, which is dear: elsewhere only once a frame, by the net) */hill:boolean;
  at(s:number,o:Tp):Tp;bed(s:number):number;/** trainCamClear.ts: how far along pivot -> camera is clear of rock, bank, station roofs */free(px:number,py:number,pz:number,cx:number,cy:number,cz:number):number};
 export type RideClear={step(o:RideAsk):void;readonly state:{a:number;e:number;f:number;arm:number;cost:number;ta:number;te:number;tf:number}};
-export const RC={/** looked at: s from now, and what each moment weighs */ahead:[0,.4,.9,1.4,2,2.7,3.5,4.4],w:[1,1,1,1,.9,.8,.6,.4],/** candidates a frame; rest between two rounds (s) */step:10,rest:.2,/** gain that is worth a move; a change stays this long (s); back only after this long */gain:.35,/** going round costs this much a radian: not to one side and back */swing:.6,hold:1.5,back:4,/** s between two moves round: the second one waits (nearer / higher goes on) */turns:4,/** s after the player's last turn */still:1.2,
- pad:.3,/** boxes narrower than this both ways are posts: seen past */post:.7,/** the seat's lens: at least this far from the line's middle */car:2.15,omega:3.4,turn:1.9,/** m/s round the pivot */round:17,lift:1,zoom:1.1,/** m a frame at 30 fps the net may pull in */pull:.7} as const;
+export const RC={/** looked at: s from now, and what each moment weighs */ahead:[0,.4,.9,1.4,2,2.7,3.5,4.4],w:[1,1,1,1,.9,.8,.6,.4],/** candidates a frame; rest between two rounds (s) */step:10,rest:.1,/** gain that is worth a move; a change stays this long (s); back only after this long */gain:.35,/** going round costs this much a radian: not to one side and back */swing:.6,hold:1.5,back:4,/** s between two moves round: the second one waits (nearer / higher goes on) */turns:4,/** s after the player's last turn */still:1.2,
+ pad:.3,/** boxes narrower than this both ways are posts: seen past; but at a stop, one near the lens in the middle of the picture costs `thin` (East: a pole before the seat view) */post:.7,thin:1.7,/** the seat's lens: at least this far from the line's middle */car:2.15,omega:3.4,turn:1.9,/** m/s round the pivot */round:17,lift:1,zoom:1.1,/** m a frame at 30 fps the net may pull in */pull:.7} as const;
 type Cand={a:number;e:number;f:number;m:boolean;/** down, under a roof */d:boolean;k:number};
 const cands=(F:readonly number[],kf:readonly number[],E:readonly number[],ke:readonly number[],A:readonly number[],ka:readonly number[],flip:number,max:number,down:number)=>{const o:Cand[]=[];
  F.forEach((f,i)=>{const es=E.map((e,j)=>({e,k:ke[j],d:false}));if(down)es.push({e:0,k:down,d:true});for(const q of es){const push=(a:number,m:boolean,k:number)=>{k+=kf[i]+q.k;if(k<=max)o.push({a,e:q.e,f,m,d:q.d,k});};A.forEach((a,j)=>{push(a,false,ka[j]);if(a)push(-a,false,ka[j]+.01);});push(0,true,flip);}});return o.sort((p,q)=>p.k-q.k);};
@@ -20,11 +20,11 @@ const SEAT=cands([1,.8,.65,.54,.46,.39,.32,.27],[0,.12,.25,.4,.6,.9,1.35,1.9],[0
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
 export function createRideClear(ctxOf:()=>ArmCtx|undefined):RideClear{
  const S={a:0,e:0,f:0,arm:1,cost:0,ta:0,te:0,tf:0};let va=0,ve=0,vf=0,cur:Cand=SEAT[0],round=-1,best:Cand=SEAT[0],bestK=1e9,curK=0,rest=0,age=9,ageA=9,az0=0,el0=0,len=0,lp=0,hb=0,rl=0,ru=0,ry=0,snapN=0,v0=0,brakes=false,/** the way round the view stood at when the player took it: it stays, the drag goes on from what is seen */ha=0,held=false,/** s since the player last turned it: then a solid in the way may move the view round, and it comes back after */still=9,pz=0;
- const q:Tp={x:0,z:0,tx:1,tz:0},near:Box[][]=RC.ahead.map(()=>[]);
+ const q:Tp={x:0,z:0,tx:1,tz:0},near:Box[][]=RC.ahead.map(()=>[]),posts:Box[]=[];
  /** m from now: a slow train that brakes stops short of it, one that stands is about to pull away (.8 m/s2) */const way=(o:RideAsk,i:number)=>{const t=RC.ahead[i];if(o.v>=5)return o.v*t;if(!brakes)return o.v*t+.4*t*t;const u=Math.min(t,o.v/.8);return o.v*u-.4*u*u;};
- const gather=(o:RideAsk)=>{const ctx=ctxOf(),r=len/2+3;for(let i=0;i<RC.ahead.length;i++){const B=near[i];B.length=0;if(!ctx)continue;o.at(o.s+way(o,i)+o.u,q);const c=Math.cos(az0)*len/2,x=Math.sin(az0)*len/2;const R=o.seat?len+3:r+len*.7;
+ const gather=(o:RideAsk)=>{const ctx=ctxOf(),r=len/2+3;posts.length=0;for(let i=0;i<RC.ahead.length;i++){const B=near[i];B.length=0;if(!ctx)continue;o.at(o.s+way(o,i)+o.u,q);const c=Math.cos(az0)*len/2,x=Math.sin(az0)*len/2;const R=o.seat?len+3:r+len*.7;
    const cx=q.x+(o.seat?0:q.tx*c-q.tz*x),cz=q.z+(o.seat?0:q.tz*c+q.tx*x);
-   for(const g of [ctx.walls,ctx.roofs,ctx.crowns])if(g)for(const b of g.query(cx,cz,R))if((b as {name?:string}).name!=='train-car'&&(b.w>RC.post||b.d>RC.post))B.push(b);}};
+   for(const g of [ctx.walls,ctx.roofs,ctx.crowns])if(g)for(const b of g.query(cx,cz,R))if((b as {name?:string}).name!=='train-car'){if(b.w>RC.post||b.d>RC.post)B.push(b);else if(!i&&o.v<.05)posts.push(b);}}};
  /** the segment (lens -> a point) through a box; the last .3 m before the point are not asked */
  const cut=(ax:number,ay:number,az:number,bx:number,by:number,bz:number,b:Box)=>{let t0=0,t1=1;const dx=bx-ax,dy=by-ay,dz=bz-az,hw=b.w/2+.08,hd=b.d/2+.08,lo=(b.floor??0)-.08,hi=(b.top??12)+.08;
   if(Math.abs(dx)<1e-6){if(Math.abs(ax-b.x)>hw)return false;}else{const p=(b.x-hw-ax)/dx,r=(b.x+hw-ax)/dx;t0=Math.max(t0,Math.min(p,r));t1=Math.min(t1,Math.max(p,r));if(t0>t1)return false;}
@@ -45,6 +45,8 @@ export function createRideClear(ctxOf:()=>ArmCtx|undefined):RideClear{
    for(const b of B)if(cut(L.x,L.y,L.z,bx,y+dy,bz,b)){if(o.seat&&j>=8)low++;else{hid++;if(!j||own)hard=true;}break;}}
   let k=(hard||hid>=2?5:0)+hid*.5+low*.2;
   if(k<5&&o.hill&&(i===0||i===3)){const hx=q.x-q.tz*lp,hz=q.z+q.tx*lp;if(o.free(hx,y,hz,L.x,L.y,L.z)<1)k+=5;}
+  /* a post: near the lens (the first 60 % of the way) and near the middle of the picture */
+  if(k<5&&i===0&&posts.length){const px=q.x-q.tz*lp-L.x,pz=q.z+q.tx*lp-L.z,d=Math.hypot(px,pz)||1;for(const b of posts){const u=((b.x-L.x)*px+(b.z-L.z)*pz)/d,w=Math.abs((b.x-L.x)*pz-(b.z-L.z)*px)/d;if(u>-.3&&u<d*.6&&w<u*.36+.35&&(b.top??12)>L.y-u*.5){k+=RC.thin*Math.min(1,1.3-u/d);break;}}}
   return k;}
  function costOf(o:RideAsk,c:Cand,limit:number){let k=c.k+RC.swing*(c.m?cur.m?0:Math.PI:Math.abs(c.a+ha-S.ta));for(let i=0;i<RC.ahead.length;i++){k+=costAt(o,c,i)*RC.w[i];if(k>limit)break;}return k;}
  const ease=(x:number,v:number,to:number,cap:number,h:number)=>{const w=RC.omega;let nv=v+(w*w*(to-x)-2*w*v)*h;nv=Math.max(-cap,Math.min(cap,nv));return nv;};
@@ -62,11 +64,12 @@ export function createRideClear(ctxOf:()=>ArmCtx|undefined):RideClear{
    if(round>=list.length){round=-1;rest=RC.rest;const bad=S.cost>=2.5;if(best!==cur&&(snapN||bad||age>(best.k<cur.k?RC.back:RC.hold))){if(best.a!==cur.a||best.m!==cur.m)ageA=0;cur=best;age=0;}snapN=0;}}
   /* the nearest way round from the last target: at a right angle to the train both ways are equal */const raw=azOf(cur),ta=S.ta=cur.m?S.ta+wrap(raw-S.ta):raw;const te=S.te=elOf(cur,o),tf=S.tf=Math.log(cur.f);
   if(o.snap){S.a=ta;S.e=te;S.f=tf;va=ve=vf=0;S.arm=1;}
-  else{va=ease(S.a,va,ta,Math.min(RC.turn,RC.round/(len*Math.exp(S.f))),h);S.a+=va*h;ve=ease(S.e,ve,te,Math.min(RC.lift,RC.round/len),h);S.e+=ve*h;vf=ease(S.f,vf,tf,Math.min(RC.zoom,RC.round/len),h);S.f+=vf*h;}
+  else{const R=len*Math.exp(S.f);va=ease(S.a,va,ta,Math.min(RC.turn,RC.round/R),h);ve=ease(S.e,ve,te,Math.min(RC.lift,RC.round/len),h);vf=ease(S.f,vf,tf,Math.min(RC.zoom,RC.round/len),h);
+   /* round, up and nearer AT ONCE keep to one speed too */const k=Math.min(1,RC.round/(R*Math.hypot(va,ve,vf)+1e-6));va*=k;ve*=k;vf*=k;S.a+=va*h;S.e+=ve*h;S.f+=vf*h;}
   const w=1-o.bore,A=S.a*w,f=Math.exp(S.f*w);place(o,az0+A,Math.max(-.05,Math.min(1.45,el0+S.e*w)),len*f,s);
   /* the net: never IN something on the way (the lens before the first box that holds it), rock and bank as before; a pull of at most RC.pull m a frame */
   let t=o.free(o.h.x,o.h.y,o.h.z,L.x,L.y,L.z);const B=near[0];if(!bore)for(let i=0;i<4;i++){let hit=false;for(const b of B)if(inBox(o.h.x+(L.x-o.h.x)*t,o.h.y+(L.y-o.h.y)*t,o.h.z+(L.z-o.h.z)*t,b,.2)){hit=true;break;}if(!hit)break;t=Math.max(.2,t-.12);}
-  if(o.snap)S.arm=t;else{const m=RC.pull*h*30/(len*f),d=(t-S.arm)*(1-Math.exp(-(t<S.arm?14:2.5)*h));S.arm+=Math.max(-m,Math.min(m,d));}
+  if(o.snap)S.arm=t;else{const m=Math.min(RC.pull*h*30,Math.max(.4*h*30,.93*h*30-len*f*Math.hypot(va,ve,vf)*h))/(len*f),d=(t-S.arm)*(1-Math.exp(-(t<S.arm?14:2.5)*h));S.arm+=Math.max(-m,Math.min(m,d));}
   o.c.x=o.h.x+(L.x-o.h.x)*S.arm;o.c.y=o.h.y+(L.y-o.h.y)*S.arm;o.c.z=o.h.z+(L.z-o.h.z)*S.arm;
   /* nearer or from another side: the look goes to the player / the train's middle */
   const g=Math.max(0,1-Math.abs(A)/1.1)*Math.min(1,Math.max(0,(f*S.arm-.2)/.8));o.l.x=o.h.x+(o.l.x-o.h.x)*g;o.l.y=o.h.y+(o.l.y-o.h.y)*g;o.l.z=o.h.z+(o.l.z-o.h.z)*g;

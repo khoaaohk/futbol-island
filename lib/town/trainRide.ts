@@ -125,6 +125,9 @@ export const OUTSIDE:Record<'front'|'back'|'left'|'right'|'above',{at:number;lh:
 /** Tunnel entry (Nov 28 2026): the ride cameras' "in the bore" framing by distance to a mouth (m in from it, negative = before it):
  *  [starts, complete]. Seat: the rider's spot; the outside views: the train's nose (in) / tail (out). */
 export const SEAT_NEAR=[-24,-9] as const,TUBE_NEAR=[-34,-12] as const;
+/** The way OUT (Dec 23 2026): the tail leaves at 13.5 m/s; handing the view back within 22 m moved the far views (From above 57 m off, the sides
+ *  24 to 38) up to 2.4 m a frame. They take this long a stretch instead (m past the mouth). */
+export const TUBE_OUT={seat:-36,side:-64,above:-104} as const;
 export const TUBE={ahead:7.5,aheadUp:3.4,behind:7.5,behindUp:4.3,lookIn:4,lookUp:2.3,rate:3} as const;
 /** RIDE 3: switching views eases over VIEW_EASE s (smootherstep; reduced motion VIEW_EASE_REDUCED s): round an eased look point
  *  (bearing the shortest way, elevation and log distance), all relative to the moving train (its nose and heading), lifted over
@@ -575,7 +578,7 @@ export function createTrainRide(ports:Ports){
    // wall, the headwall and the hill for ~35 frames, then popped into the bore. It now gathers in by DISTANCE: from SEAT_NEAR[0] m
    // before a mouth, fully in by SEAT_NEAR[1] m before it (the rider, or the camera's spot behind them: whichever is nearer in), and
    // opens out the same way after the far mouth. No timer: the same place always gives the same framing.
-   const bu=(q:number)=>Math.min(q-TUNNEL.west.s,TUNNEL.east.s-q),t=trackAt(s);tight.x=inTunnelS(wrapS(s))&&inTunnelS(wrapS(s-TRAIN_LENGTH))?1/* the whole train is inside: so is the rider (the same value the distance gives) */:Math.max(boreNear(boreAxis(pose.x,pose.z,axisOut).u,SEAT_NEAR[0],SEAT_NEAR[1]),boreNear(boreAxis(pose.x-t.tx*CAM.back,pose.z-t.tz*CAM.back,axisOut).u,SEAT_NEAR[0],SEAT_NEAR[1]));if(bu(s)<-80)tight.x=0;/* far along the line: North's platform, 440 m away, lies between the two mouths' planes too and had the tunnel's framing (Dec 23 2026) */tight.v=0;
+   const bu=(q:number)=>Math.min(q-TUNNEL.west.s,TUNNEL.east.s-q),t=trackAt(s);tight.x=inTunnelS(wrapS(s))&&inTunnelS(wrapS(s-TRAIN_LENGTH))?1/* the whole train is inside: so is the rider (the same value the distance gives) */:Math.max(boreNear(boreAxis(pose.x,pose.z,axisOut).u,SEAT_NEAR[0],SEAT_NEAR[1]),boreNear(boreAxis(pose.x-t.tx*CAM.back,pose.z-t.tz*CAM.back,axisOut).u,SEAT_NEAR[0],SEAT_NEAR[1]));if(s>TUNNEL.east.s)tight.x=Math.max(tight.x,boreNear(boreAxis(pose.x,pose.z,axisOut).u,TUBE_OUT.seat,SEAT_NEAR[1]));/* out: it opens over a longer stretch, as the outside views do */if(bu(s)<-80)tight.x=0;/* far along the line: North's platform, 440 m away, lies between the two mouths' planes too and had the tunnel's framing (Dec 23 2026) */tight.v=0;
    const fx=-Math.sin(pose.yaw),fz=-Math.cos(pose.yaw),portrait=camera.aspect<1,tk=tight.x;// f: toward the aisle (Gameplay 2: the rider faces OUT of the window, so the camera outside it sees their face)
    const out=(CAM.out+(portrait?CAM.portraitOut:0))*(1-tk)+CAM.tunnelOut*tk,back=(portrait?CAM.portraitBack:CAM.back)*(1-tk)+CAM.tunnelBack*tk,up=CAM.up*(1-tk)+CAM.tunnelUp*tk;
    // the default framing (offset from the rider's head), then the free camera on top of it: in the tunnel (tk) it eases back to the
@@ -591,7 +594,7 @@ export function createTrainRide(ports:Ports){
    // camera never pops; the station boxes reach 1.5 m past the eaves so it is already in before the roof arrives.
    // RIDE-CLEAR (Dec 23 2026): once the camera views' chunk is here, camViews/rideClear.ts frames clear of every solid thing; before that, as it was.
    const RC=(globalThis as {__fiRide?:RideClear}).__fiRide,moved=view.moved||dragging;if(viewT===0)rcOf='';ask.dt=h;ask.held=moved;ask.hill=onSummitTrackS(s);ask.s=s;ask.v=run.states[kk].v??0;ask.p.x=pose.x;ask.p.y=hy0;ask.p.z=pose.z;
-   const bore=()=>{const tubeW=Math.max(boreNear(bu(wrapS(s+2)),TUBE_NEAR[0],TUBE_NEAR[1]),boreNear(bu(wrapS(s-TRAIN_LENGTH-2)),TUBE_NEAR[0],TUBE_NEAR[1]));return tubeW;},clear=(seat:boolean,u:number,H:V3,c:V3,l:V3,bore:number)=>{ask.seat=seat;ask.side=camView!=='front'&&camView!=='back';ask.u=u;ask.h=H;ask.c=c;ask.l=l;ask.bore=bore;ask.snap=rcOf!==camView;rcOf=camView;RC!.step(ask);c.y+=trussLift(c.x,c.y,c.z);};
+   const bore=()=>{const tubeW=Math.max(boreNear(bu(wrapS(s+2)),TUBE_NEAR[0],TUBE_NEAR[1]),boreNear(bu(wrapS(s-TRAIN_LENGTH-2)),wrapS(s)<TUNNEL.east.s?TUBE_NEAR[0]:camView==='above'?TUBE_OUT.above:camView==='left'||camView==='right'?TUBE_OUT.side:TUBE_NEAR[0],TUBE_NEAR[1]));return tubeW;},clear=(seat:boolean,u:number,H:V3,c:V3,l:V3,bore:number)=>{ask.seat=seat;ask.side=camView!=='front'&&camView!=='back';ask.u=u;ask.h=H;ask.c=c;ask.l=l;ask.bore=bore;ask.snap=rcOf!==camView;rcOf=camView;RC!.step(ask);c.y+=trussLift(c.x,c.y,c.z);};
    if(RC&&camView==='seat'){pivot.x=pose.x;pivot.y=hy0;pivot.z=pose.z;clear(true,(pose.x-t.x)*t.tx+(pose.z-t.z)*t.tz,pivot,camPos,camLook,tk);arm=RC.state.arm;}
    else{camCeiling(camPos.x,camPos.z,ceil);if(ceil.w>0&&camPos.y>ceil.y)camPos.y+=(ceil.y-camPos.y)*ceil.w;// beside a station house: down under the eaves first
    {const hx=pose.x,hy=pose.y+CAM.eye,hz=pose.z,f=camClearFraction(hx,hy,hz,camPos.x,camPos.y,camPos.z,ports.ground,true);

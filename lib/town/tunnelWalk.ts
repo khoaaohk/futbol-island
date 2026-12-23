@@ -124,9 +124,10 @@ type TrainLike={s:number;v:number};
 type Low=import('./camViews/ownCams').LowCam;
 const lowCam=()=>{const G=(globalThis as {__fiCamLow?:Low}).__fiCamLow;return G?.soft?G:null;};
 export function createTunnelWalk(){
- const state={active:false,k:0,/** ownCams.ts: 1 = this camera has the picture, 2 = it lets go */low:0,camV:0,back:false,ang:9,/** the chase camera's end (+1 looks +s, −1 looks −s, 0 not chosen) and its eased swing 0 … 1 */camDir:0 as 0|1|-1,camA:0,swingSide:1,/** Nov 27 2026 controls: the input frame (±1), the controls' weight (0 … 1), on (hysteresis), walking-back timer, camera end changes (count), the reduced-motion cut's dim (s) */ctlDir:0 as 0|1|-1,ctlW:0,ctlOn:false,revT:0,camFlips:0,cutFade:0,height:TUNNEL_BED+WALKWAY_TOP,mode:'walk',/** the chase camera's lean to one walkway while a train is near (-1 … 1) */camSide:0,/** Town: a train is in / near the bore by the walker; its side (±1), 0 none */trainSide:0,/** Town: the train-coming nudge (look back at it) */scan:false};
+ const state={active:false,k:0,/** ownCams.ts: 1 = this camera has the picture, 2 = it lets go */low:0,camV:0,back:false,ang:9,/** the chase camera's end (+1 looks +s, −1 looks −s, 0 not chosen) and its eased swing 0 … 1 */camDir:0 as 0|1|-1,camA:0,swingSide:1,/** Nov 27 2026 controls: the input frame (±1), the controls' weight (0 … 1), on (hysteresis), walking-back timer, camera end changes (count), the reduced-motion cut's dim (s) */ctlDir:0 as 0|1|-1,ctlW:0,ctlOn:false,revT:0,camFlips:0,cutFade:0,height:TUNNEL_BED+WALKWAY_TOP,mode:'walk',/** the chase camera's lean to one walkway while a train is near (-1 … 1) */camSide:0,/** Town: a train is in / near the bore by the walker; its side (±1), 0 none */trainSide:0,/** a moving train is level with the walker, or about to be (warn): the camera does not start to go round then */beside:false,/** Town: the train-coming nudge (look back at it) */scan:false};
  const bump={active:false,age:0,reduced:false,x0:0,z0:0,x1:0,z1:0,h0:0,h1:0,side:1,tx:1,tz:0,dizzy:false};
  const bumpPose={flat:0,roll:0,wobble:0,hop:0};
+ /** m before a train's nose / past it (its length + the arm). */const BESIDE=[14,32] as const;
  const warnOut={train:-1,gap:Infinity,eta:Infinity};
  /** After the normal step: a walker or ground ride at track level in a mouth (or anywhere in the bore: a restored spot) starts it. */
  function tryEnter(p:{x:number;z:number},height:number,mode:string){
@@ -158,11 +159,13 @@ export function createTunnelWalk(){
   const fs=f.s,fv=f.d*f.side;
   if(!state.camDir){const fx=Math.sin(yaw),fz=Math.cos(yaw);state.camDir=fx*f.tx+fz*f.tz>=0?1:-1;state.camA=state.camDir>0?0:1;}
   // a train near: the camera moves over to the walker's walkway (beside the train, never inside a car: owner Nov 27 bump strip)
-  const ws=state.trainSide;state.camSide+=(ws-state.camSide)*(reduced?1:1-Math.exp(-dt*5));
-  const target=(state.scan?-1:state.camDir)>0?0:1;// scan: the train-coming nudge looks back down the bore at it (trains run +s)
+  const ws=state.trainSide;state.camSide+=(ws-state.camSide)*(reduced?1:1-Math.exp(-dt*3));
+  /* level with a train the way round leads through a car, or past the walker's own face on the walkway (62 to 74 deg a frame): it waits the 2 s the
+     train takes, and goes round after it (Dec 23 2026) */const hold=state.beside&&!state.camV&&(state.camA===0||state.camA===1);
+  const target=hold?state.camA:(state.scan?-1:state.camDir)>0?0:1;// scan: the train-coming nudge looks back down the bore at it (trains run +s)
   const G=lowCam(),L=G?.last,o=L?(x-f.cx)*f.tx+(z-f.cz)*f.tz:0;// o: past the line's end, outside a mouth
   if(L&&(!state.low||state.active&&state.low>1)){state.low=1;G!.tun!.start();}
-  if(G&&!reduced)G.tun!.swing(state,target,dt,fv);
+  if(G&&!reduced)G.tun!.swing(state,target,dt*(1-.35*Math.abs(state.camSide))/* from the walkway it is the longer way round */,fv);
   else if(state.camA!==target){
    if(state.camA===0||state.camA===1)state.swingSide=Math.abs(fv)<.5?1:-Math.sign(fv);// round by the bore's middle (more room)
    if(reduced){state.camA=target;state.cutFade=CUT_FADE_S;}else{const st=dt/SWING_S;state.camA=target>state.camA?Math.min(target,state.camA+st):Math.max(target,state.camA-st);}}
@@ -171,7 +174,7 @@ export function createTunnelWalk(){
    /* the arm at this angle on the oval inside the bore: even turning, the same tilt all the way */R=G?1/Math.hypot(ca/CHASE.back,sa/lim):0,q1=G?R/CHASE.back:1,al=G?R:CHASE.back,ac=G?R:lim;
   // along: behind the walker (−back along the view); across: the walker's own offset pulled toward the axis, the swing's arc, the lean
   trackAt(fs-al*ca,cq);const n=leftNormal(cq.tx,cq.tz);
-  let v=Math.max(-lim,Math.min(lim,fv*.4))+state.swingSide*ac*sa;const cs=Math.abs(state.camSide);v+=(Math.sign(state.camSide)*lim-v)*cs;v=Math.max(-lim,Math.min(lim,v));
+  let v=Math.max(-lim,Math.min(lim,fv*.4))+state.swingSide*ac*sa;/* the lean belongs to the view along the bore: half way round the camera is in the bore's middle, not on the walker's walkway */const cs=Math.abs(state.camSide)*(G?ca*ca:1);v+=(Math.sign(state.camSide)*lim-v)*cs;v=Math.max(-lim,Math.min(lim,v));
   cam.x=cq.x+n.x*v+f.tx*o;cam.z=cq.z+n.z*v+f.tz*o;cam.y=Math.min(y+CHASE.lookUp+(CHASE.up-CHASE.lookUp)*q1,TUNNEL_BED+SPRING+TUNNEL_HALF_WIDTH-.9);
   // the look point: ahead of the walker along the view (across the bore mid-swing), a little up: the view looks down the bore
   trackAt(fs,cq);const m=leftNormal(cq.tx,cq.tz),hx=cq.tx*ca-m.x*state.swingSide*sa,hz=cq.tz*ca-m.z*state.swingSide*sa;
@@ -195,7 +198,7 @@ export function createTunnelWalk(){
   if(!state.camDir){const L=lowCam()?.last;/* the end the view looks to already */state.camDir=(L?(L.lx-L.dx)*f.tx+(L.lz-L.dz)*f.tz:vx*f.tx+vz*f.tz)>=0?1:-1;state.camA=state.camDir>0?0:1;}
   const held=Math.hypot(sx,sy)>STICK_DEAD,soft=on&&lowCam();
   if(!state.ctlDir&&soft&&held&&Math.abs(sy)>.35)state.ctlDir=-sy*(ix*f.tx+iz*f.tz)<0?-1:1;// in with the stick held: on the way they go
-  else if(!held||!state.ctlDir)state.ctlDir=state.camDir;
+  else if(!held||!state.ctlDir)state.ctlDir=state.beside?state.camA<.5?1:-1/* the view that is drawn, while the turn waits */:state.camDir;
   if(soft)soft.tun!.pull(state,held,sx,sy);// pulled back: the camera turns round now, not after REVERSE_HOLD s
   const d=state.ctlDir,fx=f.tx*d,fz=f.tz*d;// forward along the bore (the camera's view); right on screen = (−fz, fx)
   let tx=-fz*sx-fx*sy,tz=fx*sx-fz*sy;
@@ -206,7 +209,7 @@ export function createTunnelWalk(){
   const w=state.ctlW,il=Math.hypot(ix,iz),tl=Math.hypot(tx,tz);if(tl>1e-6){tx*=il/tl;tz*=il/tl;}
   let ox=ix+(tx-ix)*w,oz=iz+(tz-iz)*w;const ol=Math.hypot(ox,oz);if(ol>1e-6){ox*=il/ol;oz*=il/ol;}out.x=ox;out.z=oz;return out;}
  /** Off the chase view (k back to 0, not in the bore): forget the camera's end (the next entry picks it from the walker). */
- function settle(){if(!state.active&&state.k===0&&state.ctlW===0){state.camDir=0;state.ctlDir=0;state.camA=state.camV=0;state.revT=0;}}
+ function settle(){if(!state.active)state.beside=false;if(!state.active&&state.k===0&&state.ctlW===0){state.camDir=0;state.ctlDir=0;state.camA=state.camV=0;state.revT=0;}}
  /** Holds a camera point inside the bore cylinder (lateral ≤ half width − CAM_PAD, between the floor and the arch less CAM_PAD) when it
   *  is inside the bore's length (or within 1 m of a mouth). True when it moved it. A few float ops. */
  function clampCam(c:{x:number;y:number;z:number}){const g=tunnelSpot(c.x,c.z,TUNNEL_HALF_WIDTH+12);if(!g||g.u<CLAMP_FROM)return false;
@@ -220,7 +223,7 @@ export function createTunnelWalk(){
   if(c.y>top){moved=moved||c.y-top>CLAMP_EPS;c.y=top;}else if(c.y<bot){moved=moved||bot-c.y>CLAMP_EPS;c.y=bot;}return moved;}
  /** The nearest train coming toward (s) along the line (trains run +s): its index, the gap from its front (m) and the time (s). */
  function warn(trains:ArrayLike<TrainLike>,s:number){warnOut.train=-1;warnOut.gap=warnOut.eta=Infinity;
-  for(let i=0;i<trains.length;i++){const t=trains[i],gap=wrapS(s-t.s);if(gap>80)continue;const eta=gap/Math.max(t.v,.5);if(eta<warnOut.eta){warnOut.train=i;warnOut.gap=gap;warnOut.eta=eta;}}return warnOut;}
+  state.beside=false;for(let i=0;i<trains.length;i++){const t=trains[i],gap=wrapS(s-t.s);if(t.v>.5&&(gap<BESIDE[0]||wrapS(t.s-s)<BESIDE[1]))state.beside=true;if(gap>80)continue;const eta=gap/Math.max(t.v,.5);if(eta<warnOut.eta){warnOut.train=i;warnOut.gap=gap;warnOut.eta=eta;}}return warnOut;}
  /** The bump test: a walker / ride on the track (d < TRACK_HIT), the train's front at or just past them (it reaches them this frame). */
  function hit(trains:ArrayLike<TrainLike>,s:number,d:number,len:number){if(d>=TRACK_HIT||bump.active)return -1;
   for(let i=0;i<trains.length;i++){const t=trains[i];if(t.v<.5)continue;const pre=Math.max(1,t.v*HIT_LEAD),past=wrapS(t.s-s+pre);if(past<len+pre)return i;}return -1;}
