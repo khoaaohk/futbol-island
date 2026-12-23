@@ -3,6 +3,7 @@
 .root{position:fixed;inset:0;z-index:40;overflow:hidden;color:var(--btn-ink,#244d40);font-family:var(--btn-font,Arial,Helvetica,sans-serif);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .surface{position:absolute;inset:0;touch-action:none}
 .top{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:44px 1fr auto;align-items:center;padding:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px)) calc(var(--island-hud-edge,18px) + env(safe-area-inset-right,0px)) 0 calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));pointer-events:none}
+.top{z-index:2}
 .top button{pointer-events:auto}
 .round,.big{--face:var(--btn-gold,#e9c16b);--edge:var(--btn-gold-edge,#a8863d);--ring:0 0 0 4px #fff2cd40;box-sizing:border-box;padding:0;border:3px solid var(--btn-rim,#fff2cd);background:var(--face) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink,#244d40);box-shadow:0 5px 0 var(--edge),var(--ring);font:inherit;line-height:1;font-weight:800;cursor:pointer;touch-action:none}
 .round{display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
@@ -26,8 +27,7 @@
 .stick{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .15s;pointer-events:none}
 .stick i{position:absolute;left:-58px;top:-58px;box-sizing:border-box;width:116px;height:116px;border:3px solid #fff8e6;border-radius:50%;opacity:.45}
 .stick b{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;background:#fff8e6;opacity:.8;transform:translate(var(--x,0),var(--y,0))}
-.foam{position:absolute;left:0;right:0;top:0;bottom:-4px;visibility:hidden;background:#eefaff;pointer-events:none;will-change:transform}
-.foam svg{position:absolute;left:0;bottom:calc(100% - 1px);width:100%;height:60px}
+.foam{position:absolute;inset:0;visibility:hidden;opacity:0;background:#eefaff;pointer-events:none}
 .clock{position:absolute;left:0;right:0;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 50px);margin:0;text-align:center;color:#fff8e6;font-size:54px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 3px 0 #1f463899;pointer-events:none}
 /* points of this ride between the two buttons; what was just done under them */
 .score,.gain{margin:0 auto;box-sizing:border-box;width:max-content;border-radius:14px;background:var(--btn-green,#244d40);color:var(--btn-ink-on-dark,#fff3d2);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none}

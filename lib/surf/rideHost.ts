@@ -8,7 +8,7 @@ import {BEAN_PRESETS,DEFAULT_CUSTOMIZATION,beanLookFor,playerOutfit,sanitizeCust
 import type {BeanExpression} from '../graphics/beanLook';
 import {createSurfWorld,type SurfOptions,type SurfWorld} from './surfWorld';
 import {WRAP} from './surfWave';
-import {createRideSim,type RideEvent,type RideInput} from './rideSim';
+import {bestRide,createRideSim,type RideEvent,type RideInput} from './rideSim';
 import {createRideCamera} from './rideCamera';
 import {createCoach} from './rideCoach';
 import {createSurfer} from './rideSurfer';
@@ -39,7 +39,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  const target=new T.Vector3(),screen=new T.Vector3();
  // The ride moves first, then the water is drawn at that very moment: no frame of delay between the board and the wave.
  const draw=world.step;world.pace=0;world.autoCamera=false;
- let slow=1,pace=1;
+ let slow=1,pace=1,ringUp=.5;
  world.step=dt=>{
   // Time itself breathes: half a second of slow water as the tunnel lets you go, a little of it at the top of a jump.
   dt=Math.min(dt,.1);if(breath>0){breath+=dt;if(breath>1.1)breath=0;}
@@ -48,11 +48,11 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   if(S.spec!==spec){spec=S.spec;world.setSpec(spec);}
   world.time=S.waveTime;const calm=!!still?.matches;
   cam.setFirstPerson(eyes);cam.update(S,dt*slow,world.camera.aspect,calm);
-  const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
-  surfer.update(S,dt*slow,calm,c.first);
+  ringUp+=((S.phase==='sit'?.5:.2)-ringUp)*(1-Math.exp(-dt*3.2));const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
+  mood(S.phase==='fall'?'surprised':S.phase==='back'||S.joy>.1||S.phase==='kickout'?'happy':S.lipNear>.2||S.foamNear>.2||S.wobble>.5?'surprised':S.inTunnel?'focused':S.phase==='paddle'||S.phase==='lift'?'determined':S.phase==='ride'?'happy':'neutral');
+  surfer.update(S,dt*slow,calm,c.first>.02||Math.hypot(c.x-S.pos.x-S.normal.x*1.1,c.y-S.pos.y-S.normal.y*1.1,c.z-S.pos.z-S.normal.z*1.1)<.9);
   // The long white line you draw on the wave (surf water's own trail): not in the tunnel, there it would lie under the lens.
   if((S.phase==='ride'||S.phase==='popup')&&!S.inTunnel&&S.D>-.5)world.trail.push(S.D-.5/S.spec.H,S.t,.4+.6*S.carve);else world.trail.lift();friends.update(S,sim.mates,dt*slow,calm);audio.update(S,real);
-  mood(S.phase==='fall'?'surprised':S.phase==='back'||S.joy>.1||S.phase==='kickout'?'happy':S.lipNear>.2||S.foamNear>.2||S.wobble>.5?'surprised':S.inTunnel?'focused':S.phase==='paddle'||S.phase==='lift'?'determined':S.phase==='ride'?'happy':'neutral');
   coach.update(S,input.x,input.y,input.hold);
   view.line=coach.line;view.tunnel=S.inTunnel&&S.phase==='ride';view.eyes=eyes;view.air=S.phase==='air';view.riding=S.phase==='ride'||S.phase==='popup'||S.phase==='air';
   view.button=S.phase==='air'?'grab':S.phase==='ride'&&sim.mates.ball.place==='yours'&&!S.inTunnel?sim.mates.ready()>=0?'pass':'hold':view.riding?'low':S.phase==='lift'||S.phase==='paddle'&&S.eta<.32?'letgo':(S.phase==='sit'||S.phase==='paddle')?S.letGo||S.eta>6?'wait':'paddle':'none';
@@ -68,7 +68,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   /** Slow motion for looking closely. */
   setSlow(v:number){slow=v;},
   /** Where the surfer is on the screen, 0..1; z > 1 = behind. */
-  surferOnScreen(out:{x:number;y:number}){screen.set(S.pos.x,S.pos.y+(S.phase==='sit'?.5:.2),S.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;return screen.z<1;},
+  surferOnScreen(out:{x:number;y:number}){screen.set(S.pos.x,S.pos.y+ringUp,S.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;return screen.z<1;},
   audio,mates:sim.mates,friends,
   /** 0..1: the light that meets you at the mouth of the tunnel. */
   get flash(){return flash;},
@@ -76,6 +76,10 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   ring(out:{x:number;y:number;k:number;now:boolean}){const w=sim.mates.ready();if(w>=0){const m=sim.mates.all[w],b=sim.mates.ball;screen.set(m.pos.x,m.pos.y+.75,m.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;out.k=Math.max(0,1-b.ring);out.now=b.ring>.62;return screen.z<1;}
    if(S.letGo||!(S.phase==='paddle'||S.phase==='sit'||S.phase==='lift')||S.eta>=1.6)return false;out.k=Math.max(0,Math.min(1,S.eta/1.6));out.now=S.eta<.65;return this.surferOnScreen(out);},
   start(){world.start();},stop(){world.stop();},
+  /** The best ride of this visit, for the end screen or the island. */
+  best:()=>bestRide(S),
+  /** Done: the picture stands still and the sea falls silent. Nothing starts again after this but a new ride host. */
+  end(){world.stop();audio.dispose();},
   dispose(){unhook();world.stop();watchers.clear();frames.clear();surfer.dispose();friends.dispose();audio.dispose();rig.dispose();sky.dispose();sun.dispose();world.dispose();},
  };
 }

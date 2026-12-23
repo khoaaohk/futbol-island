@@ -10,7 +10,7 @@ import * as T from 'three';
 import {CHEST_HEIGHT,LUMBAR_HEIGHT} from '../graphics/spineSurface';
 import {RIDE,type RideSim} from './rideSim';
 
-export const DECK=.055,BOARD={length:2.05,width:.56,thick:.075} as const;
+export const DECK=.055,BOARD={length:2.05,width:.56,thick:.1} as const;
 const ANKLE=.085,THIGH=.43,SHIN=.4,UPPER=.28,FORE=.28;
 /** Pose slots. */
 const PX=0,PY=1,PZ=2,TILT=3/* pitch along the board */,YAW=4,LEAN=5/* bend over the hips, towards where the chest looks */,ROLL=6,BEND=7,TWIST=8,HX=9,HY=10,HZ=11,F0=12,F1=17,A0=22,A1=25,N=28;
