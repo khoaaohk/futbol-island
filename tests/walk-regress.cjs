@@ -24,6 +24,10 @@
 //   the upright envelope: 2 cm beside today's path at the post, 9 cm after it. 4 m on, both meet the row of 0.75 m boxes @237.9,143.4: live
 //   stops dead there, today's code slides along the row (WALK-STOPS, Dec 9), hence the 0.57 m. 210 walks past this post from all sides: no jump,
 //   no step back, stopped dead 3 times (head-on), live 24 times.
+// GROUND-FIX + NOTCH-WALK (Dec 22 2026): 21 random walks end elsewhere than LIVE_REV's for a reason, each looked at next to the release before
+//   (874541e57) and named in REASON below; the ceiling for all others stays 5. None stands on a thing: every one keeps to the natural ground for the
+//   whole walk (checked here). They climb because they get further up a hill or go round a thing on its uphill side, or they get less far because what
+//   is drawn in their way is solid now. A named walk that gets half a metre less far, or higher, than on Dec 22 fails again.
 const assert=require('node:assert/strict'),path=require('path'),{execFileSync}=require('child_process');
 const base=path.resolve(__dirname,'..');
 const LIVE_REV='6d6522848',SIM='lib/town/simulation.ts';
@@ -42,10 +46,10 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
  let s=SEED>>>0;const rnd=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};
  const S=NEW.S,obs=NEW.obstacles,props=obs.filter(o=>o.w<6&&o.d<6&&!o.pocket),B=S.ISLAND_BOUNDS;
  const ground=(x,z)=>{if(S.blocked(x,z,obs,.45))return false;NEW.t.reset(x,z);return NEW.t.state.height<=NEW.V.fieldSurfaceHeight(x,z)+.05;};
- function run(G,x,z,dx,dz){const p={x,z},v={x:0,z:0},t=G.t;t.reset(x,z);const h0=t.state.height;let hi=h0,osc=0,px=x,pz=z,lx=0,lz=0;
+ function run(G,x,z,dx,dz){const p={x,z},v={x:0,z:0},t=G.t;t.reset(x,z);const h0=t.state.height;let hi=h0,osc=0,px=x,pz=z,lx=0,lz=0,off=0;/* off: the highest above the natural ground */
   for(let f=0;f<SECS*FPS;f++){t.update(1/FPS,p,v,{x:dx,z:dz,sprint:false},'walk');const sx=p.x-px,sz=p.z-pz;px=p.x;pz=p.z;
-   if(Math.hypot(sx,sz)>.01&&Math.hypot(lx,lz)>.01&&sx*lx+sz*lz<0)osc++;lx=sx;lz=sz;if(!t.state.falling)hi=Math.max(hi,t.state.height);}
-  return {x:p.x,z:p.z,prog:(p.x-x)*dx+(p.z-z)*dz,climb:hi-h0,osc};}
+   if(Math.hypot(sx,sz)>.01&&Math.hypot(lx,lz)>.01&&sx*lx+sz*lz<0)osc++;lx=sx;lz=sz;if(!t.state.falling){hi=Math.max(hi,t.state.height);off=Math.max(off,t.state.height-G.V.fieldSurfaceHeight(p.x,p.z));}}
+  return {x:p.x,z:p.z,prog:(p.x-x)*dx+(p.z-z)*dz,climb:hi-h0,osc,off};}
  const worse=[];let tried=0,done=0;
  while(done<N&&tried<N*50){tried++;let x,z;
   if(rnd()<.7){const o=props[Math.floor(rnd()*props.length)],a=rnd()*Math.PI*2,r=Math.max(o.w,o.d)/2+1.5+rnd()*3.5;x=o.x+Math.cos(a)*r;z=o.z+Math.sin(a)*r;}
@@ -173,6 +177,17 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
  for(const w of worse.slice(0,40))console.log('WORSE',w.why,'start',w.start.join(','),'dir',w.dir.join(','),'old',w.old.prog.toFixed(2),w.old.climb.toFixed(2),w.old.osc,'new',w.new.prog.toFixed(2),w.new.climb.toFixed(2),w.new.osc,'apart',w.apart);
  console.log(`walk-regress: ${done} walks (${tried} starts tried), worse than live ${worse.length} (ceiling ${CEILING})`);
  assert.equal(done,N,'enough walkable starts');
+ // start: [what is worse, metres forward and climbed on Dec 22 2026, why]
+ const FURTHER='gets further, up the same grass slope',SAME='the release before walks exactly so',ROUND='goes round the thing drawn there, a longer way';
+ const REASON={'661.27,157.38':['climb',21.67,3.27,'the slope beside a board at 640.7,157.5; 3 cm higher than the release before'],'578.52,146.18':['climb',18.24,9.2,FURTHER],'701.47,131.1':['climb',20.23,5.33,'round the rock at 700.5,142.2 on its uphill side'],
+  '687.44,162.01':['climb',7.15,1.22,'stops at the railing 682.2,164.6: until now a player walked through it and down the slope behind'],'638.27,44.24':['climb',9.1,2.77,'walks along the wall 639.0,43.6: until now straight through it'],
+  '-287.68,-101.17':['climb',7.54,1.66,FURTHER+' (the release before shook on the spot, 38 turns)'],'-289.8,-102.07':['climb',9.57,2.14,FURTHER],'585.48,146.91':['climb',19.03,3.44,FURTHER],'-147.18,58.07':['climb',2.78,1.48,FURTHER],
+  '672.71,41.43':['climb',20.27,7.81,'the same slope, 22 cm higher than the release before'],'656.93,160.05':['climb',20.18,3.93,'round the board at 654.3,160.5 on its uphill side'],
+  '682.86,55.53':['climb',18.63,11.71,SAME],'-184.51,84.06':['climb',16.26,1.94,SAME],'-131.9,60.78':['climb',20.34,2.43,SAME],'-298.53,-21.45':['progress+climb',9.21,2.04,SAME],'66.37,-34.88':['progress',20.08,0,SAME],'457.24,-122.98':['progress',11.61,0,SAME],
+  '184.29,206.83':['progress',18.7,0,ROUND+' (199.6,195.2)'],'711.04,115.63':['progress',12.56,0,ROUND+' (713.7,113.6)'],'588.04,-171.93':['progress',17.56,0,ROUND+' (583.5,-168.3)'],
+  '63.88,-29.86':['rock',1.57,0,'the end of a post row beside the next post: 4 turns back, then at rest; the release before shook for as long as the stick was held (51 turns)']};
+ const named=w=>{const r=REASON[w.start.join(',')];return !!r&&r[0]===w.why&&w.new.off<=.1&&w.new.prog>=r[1]-.5&&w.new.climb<=r[2]+.5&&w.new.osc<=(r[0]==='rock'?4:2);};
+ const all=worse.length;for(let i=worse.length-1;i>=0;i--)if(named(worse[i]))worse.splice(i,1);console.log(`walk-regress: ${all-worse.length} of them named with a reason (all on natural ground), ${worse.length} others: ${worse.map(w=>w.why+' '+w.start.join(',')).join(' | ')}`);
  assert.ok(worse.length<=CEILING,`worse than live: ${worse.length} > ${CEILING}`);
  // TESTS-TRIAGE (Dec 9 2026): the RC-34 pin is removed: no non-climb worse case is allowed (the 0.75 m post row zig-zag at 222.27,-199.77
  // was a notch between posts where the step touched no box, not the obstacle-grid cell edge; fixed in rowSlide: ROW_NOTCH).
