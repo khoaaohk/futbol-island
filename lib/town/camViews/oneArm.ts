@@ -152,10 +152,11 @@ export function oneArm(P:Pose,s:OneS,ctx:ArmCtx,px:number,py:number,pz:number,h:
  const p=pB-s.q;s.pit=p;
  /* where the lowest line of sight comes to the ground: nothing nearer to the player than that may be cut away */
  const th=Math.tan(half),A=Math.max(.2,Math.cos(p)+th*Math.sin(p)),tb=Math.tan(Math.min(1.45,half-p)),md=!open&&!sn&&!(s.near>0)?0:gr?meets(ctx,px,pz,sx,sz,r,eye,tb,th*s.asp/A,lv,py):r-eye/tb,most=Math.max(0,Math.min((r-md)/A-.15,r9(r,y,-p)));
- s.clip=open?Math.max(Math.min(s.back,r-.1),!box?0:Math.min(cut0,room(sz*.4,-sx*.4,h,R,yL,6,true),room(-sz*.4,sx*.4,h,R,yL,6,true))-ONE.face,Math.min(r-.06,md)):0;s.steep=rough?1:Math.max(0,s.steep-d);s.gap=(soil||s.steep>0)&&(open||s.near>0||soil&&f0+.6>eye);s.side=rough&&(land(ctx,x,z,lv,2,py),edge>1.4)&&dirt(ctx);
+ s.clip=open?Math.max(Math.min(s.back,r-.1),!box?0:Math.min(cut0,room(sz*.4,-sx*.4,h,R,yL,6,true),room(-sz*.4,sx*.4,h,R,yL,6,true))-ONE.face,Math.min(r-.06,md)):0;s.steep=rough?1:Math.max(0,s.steep-d);s.side=rough&&(land(ctx,x,z,lv,2,py),edge>1.4)&&dirt(ctx);
  /* a small thing between the lens and the player is not drawn: the near plane goes behind it, up to where the ground at the foot of the picture would be cut */
  {let n=0;if(sn){const c=Math.cos(p),i=Math.sin(p);for(let t=0;t<2;t++){const ty=t?.9:1.55;for(let k=0;k<sn;k++){const b=line(k*SW,sx*r,y,sz*r,ty);if(b<0)continue;const z=b*(r*c+(ty-y)*i)+.08;if(z<=most+.3&&z>n)n=Math.min(z,most);}}}
   if(n>0){s.near=s.nt>0?Math.max(s.near,n):n;s.nt=ONE.keep;}else if(s.nt>0){s.nt-=d;if(s.nt<=0)s.near=0;}if(s.near>most)s.near=most;/* (the arm may have got shorter since) */}
+ s.gap=(soil||s.steep>0)&&(open||s.near>0||s.side||soil&&f0+.6>eye);
  if(r>=R-1e-4&&Math.abs(y+s.e-y0)<1e-4&&s.q===0)return;
  const Y=py+s.e+y,q=r+2.5;
  P.x=x;P.y=Y;P.z=z;P.lx=x-sx*q;P.lz=z-sz*q;P.ly=Y+Math.tan(p)*q;}
