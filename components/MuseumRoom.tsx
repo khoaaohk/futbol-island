@@ -160,7 +160,7 @@ function MuseumHall({counts,open,earned,hosted}:{counts:Counts;open:Record<strin
  const arrival=useRef(0);
  // The gallery ambience (lib/museum/museumSound.ts): starts on entry once audio may play (or on the first tap), idles, stops on leave.
  const ambience=useRef<MuseumAmbience|null>(null);
- useEffect(()=>{if(!active)return;const a=createMuseumAmbience();ambience.current=a;(window as unknown as {__museumAmbience?:unknown}).__museumAmbience=a;a.input();const vis=()=>a.visibility();document.addEventListener('visibilitychange',vis);
+ useEffect(()=>{if(!active)return;const a=createMuseumAmbience({paced:true});ambience.current=a;(window as unknown as {__museumAmbience?:unknown}).__museumAmbience=a;a.input();const vis=()=>a.visibility();document.addEventListener('visibilitychange',vis);
   return()=>{document.removeEventListener('visibilitychange',vis);a.dispose();ambience.current=null;};},[active]);
  // Step inside / out of an exhibit: cross-fade the hall theme to its activity variant (the penalty-1891 cabinet gets the chiptune one).
  useEffect(()=>{ambience.current?.setExhibit(!!experience,experience==='penalty-1891');},[experience]);

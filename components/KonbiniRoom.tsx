@@ -116,7 +116,7 @@ function KonbiniInterior({door,hosted}:{door:KonbiniDoor;hosted?:KonbiniHostedPr
  // In-store music: this store's own original loop (lib/konbini/konbiniMusic.ts); starts on entry / first input, idles, stops on exit.
  useEffect(()=>{
   const readSettings=()=>{let enabled=isSoundEnabled(),volume=.04;try{enabled=enabled&&localStorage.getItem('fi2-music-enabled')!=='false';const raw=localStorage.getItem('fi2-music-volume'),v=raw===null?.04:Number(raw);if(Number.isFinite(v))volume=Math.max(0,Math.min(1,v));}catch{}return {enabled,volume};};
-  const m=createKonbiniMusic(door,{context:()=>konbiniAudioContext() as unknown as MusicContext|null,settings:readSettings,hidden:()=>document.hidden,now:()=>performance.now(),setTimer:(fn,ms)=>setTimeout(fn,ms),clearTimer:id=>clearTimeout(id as ReturnType<typeof setTimeout>)});
+  const m=createKonbiniMusic(door,{context:()=>konbiniAudioContext() as unknown as MusicContext|null,settings:readSettings,hidden:()=>document.hidden,now:()=>performance.now(),paced:true,setTimer:(fn,ms)=>setTimeout(fn,ms),clearTimer:id=>clearTimeout(id as ReturnType<typeof setTimeout>)});
   music.current=m;(window as unknown as {__konbiniMusic?:unknown}).__konbiniMusic=m;m.start();
   // Every trusted input unlocks the page's one AudioContext (Oct 1 2026): iOS only counts touchend / click (not touchstart or
   // pointerdown) as a gesture, so those are listened to as well; the arrival chime waits for the first one (konbiniSound).
