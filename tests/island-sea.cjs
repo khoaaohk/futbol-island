@@ -1,4 +1,4 @@
-// ISLAND-SEA (Dec 22 2026, `lag_islandsea`, default OFF): the castle beaches' sea on the island's shore (lib/graphics/islandSea.ts). Run: node --expose-gc tests/island-sea.cjs [--print]
+// ISLAND-SEA (Dec 22 2026, `lag_islandsea`, default ON since Dec 23 2026): the castle beaches' sea on the island's shore (lib/graphics/islandSea.ts). Run: node --expose-gc tests/island-sea.cjs [--print]
 // 1. OFF: the ocean's and the shore strip's program sources are byte for byte what they were before the switch existed (hashes recorded from commit aeba97fb1), and nothing steps.
 // 2. ON: every splice hits, one texture read a strip pixel (none more than before), and the estimated cost of every path is not above the shipped one.
 // 3. The waves: the castle's rhythm, never two alike in a row, a slot is never taken from a wave that still shows, the run-up stays on the strip, nothing allocated per frame.
@@ -15,11 +15,11 @@ const Q={comic:'?look=comic',classic:'?look=classic'};
 // recorded with this script's own `programs` on commit aeba97fb1 (before the switch): vertex + fragment + cache key
 const WAS=JSON.parse('{"comic":{"ocean":"ac7154bb96ce","strip":"38fe68624c79","ground":"b1a8c5bb3fb0"},"classic":{"ocean":"236ae76c0ef7","strip":"38fe68624c79","ground":"a0583524407b"}}');
 const sums=q=>{const p=programs(q);return {ocean:hash(p.ocean.v+p.ocean.f+p.ocean.key),strip:hash(p.strip.v+p.strip.f+p.strip.key),ground:hash(p.ground)};};
-if(process.argv.includes('--print')){console.log(JSON.stringify(Object.fromEntries(Object.entries(Q).map(([k,q])=>[k,sums(q)]))));process.exit(0);}
+if(process.argv.includes('--print')){console.log(JSON.stringify(Object.fromEntries(Object.entries(Q).map(([k,q])=>[k,sums(q+'&lag_islandsea=0')]))));process.exit(0);}
 
-ok('off: the programs are byte for byte the ones before the switch; the switch is off by default',()=>{
- for(const [k,q] of Object.entries(Q)){assert.deepEqual(sums(q),WAS[k],k);assert.deepEqual(sums(q+'&lag_islandsea=0'),WAS[k]);}
- const {W,load}=programs(Q.comic),I=load('lib/graphics/islandSea.ts'),a=JSON.stringify(I.ISLAND_SEA_UNIFORMS.uSeaA.value);assert.equal(I.islandSeaOn(),false);W.stepWaterTime(.04,false);assert.equal(JSON.stringify(I.ISLAND_SEA_UNIFORMS.uSeaA.value),a,'no waves are made');
+ok('off: the programs are byte for byte the ones before the switch; the switch is on by default',()=>{
+ for(const [k,q] of Object.entries(Q)){assert.deepEqual(sums(q+'&lag_islandsea=0'),WAS[k],k);assert.deepEqual(sums(q),sums(q+'&lag_islandsea=1'),k);assert.notDeepEqual(sums(q),WAS[k]);}
+ const {W,load}=programs(Q.comic+'&lag_islandsea=0'),I=load('lib/graphics/islandSea.ts'),a=JSON.stringify(I.ISLAND_SEA_UNIFORMS.uSeaA.value);assert.equal(I.islandSeaOn(),false);W.stepWaterTime(.04,false);assert.equal(JSON.stringify(I.ISLAND_SEA_UNIFORMS.uSeaA.value),a,'no waves are made');
  assert.equal(I.seaClear(W.SHORE_GLSL),W.SHORE_GLSL);});
 
 ok('on: every splice hits; the strip reads one texture a pixel, behind the distance and heat gates',()=>{

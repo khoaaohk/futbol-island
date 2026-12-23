@@ -3,7 +3,7 @@ import {lagOn} from '../lagSwitches';
 import {createRhythm,seaRandom} from '../sand/seaRhythm';
 
 /**
- * ISLAND-SEA (Dec 22 2026, `lag_islandsea`, DEFAULT OFF; _recovery-nov20/ISLAND-SEA-PLAN.md steps 1 + 2): the sand castle's sea on the island's beaches. Owner: "It needs to feel like one consistent experience."
+ * ISLAND-SEA (Dec 22 2026, `lag_islandsea`, default ON since Dec 23 2026; _recovery-nov20/ISLAND-SEA-PLAN.md steps 1 + 2): the sand castle's sea on the island's beaches. Owner: "It needs to feel like one consistent experience."
  *  - Rhythm: the castle's own (lib/sand/seaRhythm.ts): one wave after another, each with its own size, speed, rise, stay and drain. Here they are DRAWN: at most WAVES of them live in two
  *    small uniform arrays; the shore strip works out per VERTEX (1 m grid) how far each has run up the sand, the pixel only draws the edge, the film, the froth and the wet sand.
  *  - Look: the shallows clear by depth and by colour (red goes first, blue is there at once: never the average of sand and sea, that is olive), the castle's froth (lib/sand/sandFoam.ts, painted

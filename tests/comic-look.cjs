@@ -15,7 +15,10 @@ const ocean=(W,chunks)=>{const m=new T.MeshStandardMaterial({...W.SEA_WATER_LOOK
 const ground=(G,kind,chunks)=>{const m=G.applyGroundTint(new T.MeshStandardMaterial({roughness:.9}),kind),p=P.patched(T,m,'physical','ACESFilmicToneMapping',chunks);return {source:p.source,cost:P.programCost(p.source,p.defines)};};
 
 // ---- OFF ------------------------------------------------------------------------------------------------------------------------
-const off=createLoader();off('lib/graphics/shadowEdgeFade.ts');// the island's shadow-box edge fade lives in three's shared chunk (shipped)
+// Dec 23 2026: lag_islandsea is ON by default. This file pins the OLD sea's programs (what &lag_islandsea=0 and the comic sea modes compile), so every
+// loader here reads that switch as off; the new sea's own pins are in tests/island-sea.cjs, its worst-case cost is held against the old one at the end.
+const oldSea=load=>{const had=global.window;global.window={location:{search:'?lag_islandsea=0'}};try{assert.equal(load('lib/lagSwitches.ts').lagOn('islandsea'),false);}finally{if(had===undefined)delete global.window;else global.window=had;}return load;};
+const off=oldSea(createLoader());off('lib/graphics/shadowEdgeFade.ts');// the island's shadow-box edge fade lives in three's shared chunk (shipped)
 const stock={...T.ShaderChunk};
 const C0=off('lib/graphics/comicLook.ts'),G0=off('lib/graphics/groundTint.ts'),W0=off('lib/graphics/waterSurface.ts'),L0=off('lib/graphics/islandLighting.ts');
 const live={};// the shipped programs' costs, measured before the comic loader exists
@@ -32,7 +35,7 @@ ok('OFF: the ground / ocean sources hold the comic branches only behind defines 
 
 // ---- COMIC ----------------------------------------------------------------------------------------------------------------------
 global.window={location:{search:'?look=comic&sea=comic&grade=2'},matchMedia:()=>({matches:true}),devicePixelRatio:3};
-const on=createLoader();on('lib/graphics/shadowEdgeFade.ts');
+const on=oldSea(createLoader());on('lib/graphics/shadowEdgeFade.ts');
 const C=on('lib/graphics/comicLook.ts'),G=on('lib/graphics/groundTint.ts'),W=on('lib/graphics/waterSurface.ts'),L=on('lib/graphics/islandLighting.ts'),S=on('lib/graphics/comicSky.ts'),SD=on('lib/graphics/skyDome.ts');
 C.comicOn();// read once, cached; the stub window stays (comicOn() is false without one)
 const chunks={...stock,...C.comicChunks(stock)};
@@ -71,7 +74,7 @@ ok('comic ground paint: one small tile per surface bound in place of the detail 
  assert(!/sf=abs\(fract\(sp\)-\.5\)/.test(pre('path')),'paving: no analytic slab joints under the look (they are in the tile)');});
 // The sea redesign (&sea=comic2) and the depth softness in the composite pass (rollout Nov 27 night).
 {global.window={location:{search:'?look=comic&sea=comic2'},matchMedia:()=>({matches:true}),devicePixelRatio:3};
- const two=createLoader();two('lib/graphics/shadowEdgeFade.ts');const C2=two('lib/graphics/comicLook.ts'),W2=two('lib/graphics/waterSurface.ts');
+ const two=oldSea(createLoader());two('lib/graphics/shadowEdgeFade.ts');const C2=two('lib/graphics/comicLook.ts'),W2=two('lib/graphics/waterSurface.ts');
  ok('comic2 sea: replaces the live block, costs less than the shipped water (ALU and texture reads); depth softness adds no pass',()=>{
   assert.equal(C2.comicSeaMode(),'comic2');const o=ocean(W2,{...stock,...C2.comicChunks(stock)});
   assert(/comic2 depth ramp/.test(o.source)&&!/float wp=sin\(vWaterXZ\.x\*\.024/.test(o.source),'the comic2 block replaced the live one');
@@ -122,7 +125,7 @@ ok('budget pass (Nov 28): far fade is vertex-only and only for marked comic dres
 });
 // The same-look sea (comic default, Nov 28 2026, audit/WATER-PERF.md): the shipped water through a cheaper program; `&sea=shipped`
 // compiles the shipped program byte for byte. The pruned cell search is checked against the full 3x3 search in JS (same two distances).
-{const fsrc=(search)=>{global.window={location:{search},matchMedia:()=>({matches:true}),devicePixelRatio:3};const L3=createLoader();L3('lib/graphics/shadowEdgeFade.ts');const C3=L3('lib/graphics/comicLook.ts'),W3=L3('lib/graphics/waterSurface.ts');C3.comicOn();
+{const fsrc=(search,sea=oldSea)=>{global.window={location:{search},matchMedia:()=>({matches:true}),devicePixelRatio:3};const L3=sea(createLoader());L3('lib/graphics/shadowEdgeFade.ts');const C3=L3('lib/graphics/comicLook.ts'),W3=L3('lib/graphics/waterSurface.ts');C3.comicOn();
   const m=new T.MeshStandardMaterial({...W3.SEA_WATER_LOOK});m.map=new T.Texture();W3.patchOceanMaterial(m);const sh={uniforms:{},vertexShader:T.ShaderLib.physical.vertexShader,fragmentShader:T.ShaderLib.physical.fragmentShader};m.onBeforeCompile(sh,null);
   const p=P.patched(T,m,'physical','ACESFilmicToneMapping',{...stock,...C3.comicChunks(stock)});return {C3,W3,m,frag:sh.fragmentShader,vert:sh.vertexShader,cost:P.programCost(p.source,p.defines,[desk,fx])};};
  const same=fsrc('?look=comic&time=sunset'),ship=fsrc('?look=comic&time=sunset&sea=shipped'),off=fsrc(''),nocut=fsrc('?look=comic&time=sunset&seacut=0');
@@ -139,6 +142,7 @@ ok('budget pass (Nov 28): far fade is vertex-only and only for marked comic dres
   for(const g of ['if(diveClr>0.){vec3 ev=','skyPx=pxS;'])assert(same.frag.includes(g)&&!nocut.frag.includes(g),'Nov 30 cut '+g);
   console.log(`     ocean Nov 30 cuts: ${same.cost.alu}/${same.cost.tex} vs &seacut=0 ${nocut.cost.alu}/${nocut.cost.tex}`);assert(same.cost.alu<nocut.cost.alu&&same.cost.tex<=nocut.cost.tex,'the cuts cost less');
   assert(same.cost.tex<=ship.cost.tex,'no added texture read');assert(same.cost.alu<=ship.cost.alu+105,'same-look worst-case ALU '+same.cost.alu+' over its pin (shipped + 105: the skip tests and the 9 bound tests)');});
+ ok('island sea (the default since Dec 23 2026): worst case costs less than the sea it replaces, no added texture read',()=>{const now=fsrc('?look=comic&time=sunset',l=>l);assert.notEqual(now.frag,same.frag);console.log(`     ocean island sea ${now.cost.alu}/${now.cost.tex} vs the old sea ${same.cost.alu}/${same.cost.tex}`);assert(now.cost.alu<=same.cost.alu&&now.cost.tex<=same.cost.tex);});
  ok('same-look sea: the pruned F1 / F2 search returns the very same two distances as the full 3x3 search (200k random cells, worst-case jitter)',()=>{
   let s=7;const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647;};
   for(let n=0;n<200000;n++){const fx=rnd()-.5,fy=rnd()-.5,J={};for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){const k=rnd()<.15;J[x+','+y]=[.38*(k?Math.sign(rnd()-.5):Math.sin(rnd()*7)),.38*(k?Math.sign(rnd()-.5):Math.sin(rnd()*7))];}

@@ -7927,7 +7927,7 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - **Joinery is not puffed:** sign backs use `flatBoard` (softBox.ts), market counters `softly({maxR, dome: -1})`.
 - Cost: no new draw call, material or texture; whole island 1,707,127 -> 1,706,961 triangles. Not measured on a phone.
 
-## ISLAND-SEA: the castle beaches' sea on the island's own shore (Dec 22 2026, `lag_islandsea`, default OFF; branch `island-sea`, not deployed)
+## ISLAND-SEA: the castle beaches' sea on the island's own shore (Dec 22 2026, `lag_islandsea`, default ON since Dec 23 2026, `&lag_islandsea=0` = the old sea; branch `island-sea`, not deployed)
 
 - `lib/graphics/islandSea.ts` holds all of it; `waterSurface.ts`, `islandShore.ts`, `clearWindow.ts`, `swimClear.ts` and `groundTint.ts` splice it in at compile time. Off: the ocean, strip and sand programs are byte for byte the old ones (hashes in `tests/island-sea.cjs`), nothing steps, nothing is loaded.
 - Waves are drawn, not simulated. One rhythm with the castle (`lib/sand/seaRhythm.ts`, moved out of `sandSea.ts` unchanged): 6 waves in two uniform arrays, each with its own size, rise, stay and drain; a place's delay comes from the baked field's noises, so no coast moves as one. The run-up, the wet edge and how far the froth has ridden are worked out per VERTEX of the existing 1 m strip; the pixel draws the edge, the film, the froth and the damp sand.
