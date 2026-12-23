@@ -14,6 +14,6 @@ export default function SurfIsland({room,mute}:{room:SurfRoom;mute?:(m:boolean)=
  return <div className={styles.layer} data-surf-phase={v.phase}>
   <SurfHud ride={room.ride} onDone={()=>room.close()}/>
   <button type="button" className={`${hud.round} ${styles.sound}`} data-surf-sound="" aria-label={on?'Sound on':'Sound off'} aria-pressed={on} onClick={flip}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>{on?<path d="M15.500 9a4.500 4.500 0 010 6M18 6.500a8 8 0 010 11"/>:<path d="m16 9.500 5 5m0-5-5 5"/>}</svg></button>
-  {v.paused&&<div className={styles.rest} data-surf-rest=""><button type="button" className={`button ${styles.go}`} autoFocus onClick={()=>room.resume()}>Keep surfing</button></div>}
+  {v.paused&&<div className={styles.rest} data-surf-rest=""><button type="button" className={styles.go} autoFocus onClick={()=>room.resume()}>Keep surfing</button></div>}
  </div>;
 }

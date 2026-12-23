@@ -1,5 +1,18 @@
 # Performance reference for future Futbol Island updates
 
+## Surf on the island (Dec 23 2026, branch `surf-isle`, `?surf=1`, OFF by default, local, not deployed, no phone test)
+
+The Point (80, -430), the sea to z -560 and the move into the ride. Football purpose: waiting for the right wave = timing a run; a football hangs on a rope on the deck.
+- **First download:** only `lib/surf/islandSwitch.ts` (a few lines). `gameLoader.ts` fetches `islandArea.tsx` with the switch on; `sandLazy.ts` loads `islandPlace.ts` after the
+  island is built; the ride (`islandRoom.ts` and everything in lib/surf) comes when somebody flies north over the sea (`islandTrigger.ts`) or stands near the deck.
+- **On the island:** 3 draws (deck, ball, far waves with the reef water round the deck: moved in the vertex shader). The place looks round 4 times a second.
+- **One renderer, one loop.** The ride draws with the island's renderer through a facade (`face` in islandRoom.ts): it cannot resize it or change its settings. The island sleeps
+  (`holdIslandCover`) and is drawn only during the 1.75 s in and 1.05 s out.
+- **Made ahead on the deck, one piece a frame:** programs, the ride's first drawing (into 48 x 48 points: it took a third of a second at once) and two pictures of the real
+  island (`islandView.ts`, 2 frames each), taken again when a part of the island arrives later. Given back 140 m away. In the ride the island is 2 quads.
+- Trap: a picture of the island taken early has no stadium (it is built when you are near); that is why it is taken again. Trap: the tiny drawing must not cull.
+- Checks: `tests/surf-isle.cjs`. GPU cost, a real phone and heat: NOT measured.
+
 ## Surf ride prototype (Dec 23 2026, branch `surf-ride`, lab page `/surf-lab` only, local, not deployed, no phone test)
 
 Bean, board, wake, spray, cameras and controls on the surf water (lib/surf/ride*.ts, components/surf/). Nothing in Town imports it. Football

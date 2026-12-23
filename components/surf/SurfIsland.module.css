@@ -3,9 +3,10 @@
 .layer[data-surf-phase=play]{opacity:1;pointer-events:auto}
 .layer[data-surf-phase=out]{transition-duration:.12s}
 .layer .sound{position:absolute;z-index:41;left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 54px)}
-.rest{position:absolute;inset:0;z-index:42;display:grid;place-items:center;background:#0d3f5c73}
-.rest .go{min-height:52px;padding:0 28px}
+.rest{position:absolute;inset:0;z-index:42;display:grid;place-items:center;pointer-events:none;/* Done above it stays bright and works in one press */background:linear-gradient(#0d3f5c00 76px,#0d3f5c73 150px)}
+.rest .go{pointer-events:auto;display:grid;place-items:center;box-sizing:border-box;min-height:54px;padding:0 28px;border:3px solid var(--btn-rim,#fff2cd);border-radius:999px;background:var(--btn-gold,#e9c16b) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink,#244d40);box-shadow:0 5px 0 var(--btn-gold-edge,#a8863d),0 0 0 4px #fff2cd40;font:800 17px/1 var(--btn-font,Arial,Helvetica,sans-serif);cursor:pointer}
+.rest .go:active{translate:0 3px;box-shadow:0 2px 0 var(--btn-gold-edge,#a8863d),0 0 0 4px #fff2cd40}
 @media (prefers-reduced-motion:reduce){.layer{transition:none}}
 /* back on The Point: the best ride of this visit */
-.best{position:absolute;z-index:6;left:50%;top:calc(env(safe-area-inset-top) + 84px);transform:translateX(-50%);margin:0;padding:12px 18px;max-width:min(88vw,420px);width:max-content;box-sizing:border-box;border-radius:18px;background:#fff2cd;color:#244d40;font-weight:800;font-size:15px;line-height:1.3;text-align:center;text-wrap:balance;pointer-events:none;box-shadow:0 3px 0 #b98c35,0 10px 24px rgba(20,50,50,.22);animation:best 5.2s ease both}
+.best{font-family:var(--btn-font,Arial,Helvetica,sans-serif);position:absolute;z-index:6;left:50%;top:calc(env(safe-area-inset-top) + 84px);transform:translateX(-50%);margin:0;padding:12px 18px;max-width:min(88vw,420px);width:max-content;box-sizing:border-box;border-radius:18px;background:#fff2cd;color:#244d40;font-weight:800;font-size:15px;line-height:1.3;text-align:center;text-wrap:balance;pointer-events:none;box-shadow:0 3px 0 #b98c35,0 10px 24px rgba(20,50,50,.22);animation:best 5.2s ease both}
 @keyframes best{0%{opacity:0}6%,90%{opacity:1}100%{opacity:0}}
