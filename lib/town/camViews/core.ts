@@ -248,6 +248,10 @@ export const FLY_TURN={tau:.15,leadMax:.9,/** + this x the flight path's angle o
  *  when the thumb is back above `out`; "right and a bit down" keeps turning at the full rate (it made one 400 deg/s half-turn and then walked straight on). acc / max: the
  *  half-turn itself, softer (0.79 s instead of 0.50; at 30 fps its rate changes by 1.5 deg a frame instead of 2). */
 export const BACK_SOFT={phone:145*Math.PI/180,keys:2.3,outPhone:125*Math.PI/180,outKeys:2,acc:24,max:5.8} as const;
+/** PULL-BACK (Dec 23 2026, lag_turnback): while the half-turn runs the player goes where the thumb pulls (on the picture of the press), not along the turning view: from a stand that was 0.5 m (a moped 4 m)
+ *  AWAY from the thumb, then as far to the side. aim: s after the press in which the thumb may still correct where to; side: s in which it may still choose the way round; down: this near to straight down (rad) = straight
+ *  down, a hair to the side the view goes round, so that the body turns that way too. */
+export const BACK_PULL={aim:.15,side:.07,down:.03,other:.3} as const;
 const BACK_EYE_A2={acc:BACK_CTL.eye.acc,max:BACK_CTL.eye.max};
 export type CtlId='a'|'a2'|'b'|'c';export type CtlBack='turn'|'step';
 export const CTL={
@@ -462,13 +466,17 @@ export const ARRIVE_FACE=Math.atan2(16,33),CLASSIC_FWD=Math.atan2(-16,-33);
 export const arrivalHeading=(face:number)=>Math.abs(angWrap(face-ARRIVE_FACE))<.02?CLASSIC_FWD:face;
 /** ONE-ARM: the ease between the arm and the ladder (s); how much of a turn-round is left, signed */
 const REZ_S=.45;const backLeft=(h:number,tg:number,sg:number)=>{let d=angWrap(tg-h);if(sg&&d*sg<0&&Math.abs(d)>.5)d+=sg*2*Math.PI;return d;};
-export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean;fast?:boolean;ctl?:CtlId;ctlBack?:CtlBack;/** ONE-ARM: the single camera arm on the ground (oneArm.ts, lag_onearm) */one?:boolean}={}){
+export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean;fast?:boolean;ctl?:CtlId;ctlBack?:CtlBack;/** ONE-ARM: the single camera arm on the ground (oneArm.ts, lag_onearm) */one?:boolean;/** PULL-BACK: lag_turnback */pull?:boolean}={}){
  const oneS=newOne(),rez={t:9,x:0,y:0,z:0,lx:0,ly:0,lz:0};let oneWas=false,cutAt=0,cutP=0,cutOn=false,laid=false;const L4=[0,0,0,0];/* ONE-ARM: the plane behind the player's back: wanted (end()), in the projection (lay .. unlay) */
  /* FEEL-1: the control scheme (CTL); 'a' = today's code path untouched */
- const ctl:CtlId=opt.ctl&&opt.ctl in CTL?opt.ctl:'a',CB=ctl==='a2'||ctl==='c'?{...CTL[ctl],back:opt.ctlBack??CTL[ctl].back}:null,CBB=ctl==='b'?CTL.b:null;
+ const ctl:CtlId=opt.ctl&&opt.ctl in CTL?opt.ctl:'a',CB=ctl==='a2'||ctl==='c'?{...CTL[ctl],back:opt.ctlBack??CTL[ctl].back}:null,pull=!!opt.pull&&CB?.back==='turn',CBB=ctl==='b'?CTL.b:null;
  /* FEEL-1 state: yaw rate + its acceleration / back mode (0 none, 1 back-pedal, 2 turning round, 3 held after the turn) + its clock, target, side, start heading / raw stick (x, angle) / drag clocks / B's travel clocks / the travel line used for the axes */
  let fSwept=false,fBackT=0,fPrevOn=false,fPrevAb=0;/* REL-6 */const c6=newC6(),c6H={x:NaN,y:0,z:0,lx:0,ly:0,lz:0,px:0,py:0,pz:0,t:0};/* CAM-6 (1), (3) */const sc=newStCam();/* CAM-STATION */let gvOn=false,gvOff=0,gvW=0,rawM=0,fCtrT=9,dragFace=false;/* REL-7: the yaw governor; the stick's size + time since it was near the centre */
  let fRide=false,fOn=false,fw=0,fwv=0,fbm=0,fbt=0,fbTg=0,fbSg=0,fbH0=0,rawX=0,rawAng=0,dragT=9,fTravT=0,fAwayT=0,fK=1,fDir=0;
+ /* PULL-BACK: fbAx = the view's heading at the press (the picture the thumb points on); where the half-turn goes and the player walks; is this stick, in this very frame, the start of one? (step() decides by the same rule, a frame later; pb = the stick of the last stickInput: down in the back cone, swept into it round the rim, on, its angle) */
+ let fbAx=0,pbIn=false,pbSw=false,pbOn=false,pbAb=0;const backCone=()=>!!opt.one&&!!CB&&!flyOn?env.phone?BACK_SOFT.phone:BACK_SOFT.keys:BACK_CONE;
+ const backSide=(a:number)=>Math.abs(Math.abs(a)-Math.PI)>.03?-Math.sign(a):Math.abs(fw)>.05?Math.sign(fw):1,backAim=(ax:number,a:number,sg:number)=>angWrap(ax+(a*sg>0||Math.abs(a)>Math.PI-BACK_PULL.down?sg*(Math.PI-BACK_PULL.down):-a));
+ const swept=(ab:number)=>pbIn?pbSw:pbOn&&ab-pbAb<.6&&fCtrT+STEP>REL7_BACK.recent,pulls=(ab:number,on:boolean)=>pull&&!flyOn&&on&&(fbm===0||fbm===4)&&ab>=backCone()&&!swept(ab);
  const designB=!!opt.b,RT={rate:FLY.turn.rate,max:FLY.turn.max};let backT=0,lockReq=false,lead=0,turnW=0;const fast=!!(opt as {fast?:boolean}).fast;let sideW=0;
  /* FLY-TURN: turn-with-view (the FEEL-1 a2 / c path) in flight in every scheme; the command's lead for the jetpack's velocity lag */
  /* REL-6 (FEEL-1 "a build must check": the body trailed the view by ~21 deg at a full turn on foot): Town's body faces its TRAVEL eased at
@@ -557,9 +565,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    /* REL-6 (phone: a thumb circling the rim flipped the view 180 deg at every pass through the bottom): a stick SWEPT into the back cone
       by a small continuous step from a side push (no let-go, no jump) is not a turn-round unless held there REL6_SWEEP s */
    fCtrT=!fOn||rawM<REL7_BACK.centre?0:fCtrT+STEP;if(!backIn)fSwept=false;else if(fBackT===0)fSwept=fPrevOn&&fPrevAb<cone&&ab-fPrevAb<.6/* entered by a small continuous step round the rim */&&fCtrT>REL7_BACK.recent/* REL-7 (d): and not just pulled back through the centre */;fBackT=backIn?fBackT+STEP:0;fPrevOn=fOn;fPrevAb=ab;
-   if((fbm===0||fbm===4)&&backIn&&!fSwept/* REL-7 (d): a sweep round the rim never turns round (REL-6 let a 0.35 s linger there do it) */){fbH0=fbm===4?fbH0:h;fbt=0;fbSg=Math.abs(ab-Math.PI)>.03?-Math.sign(rawAng):Math.abs(fw)>.05?Math.sign(fw):1;fbm=P.back==='step'?1:2;fbTg=angWrap(h+Math.PI);}
+   if((fbm===0||fbm===4)&&backIn&&!fSwept/* REL-7 (d): a sweep round the rim never turns round (REL-6 let a 0.35 s linger there do it) */){fbH0=fbm===4?fbH0:h;fbt=0;fbSg=backSide(rawAng);fbm=P.back==='step'?1:2;fbTg=angWrap(h+Math.PI);if(pull&&!flyOn){fbAx=h;fbTg=backAim(h,rawAng,fbSg);}}
    if(fbm===1){fbt+=STEP;[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<exit)fbm=0;else if(fbt>=P.stepT){fbm=2;fbt=0;fbH0=h;fbTg=angWrap(h+Math.PI);}}
-   else if(fbm===2){fbt+=STEP;if(fbt-STEP<BACK_BRUSH&&(!fOn||ab<exit))fbm=4;/* FLY-TURN: the time HELD (fbt counts this step too: a 0.1 s tap was read as 0.13 s and turned right round) *//* a brush: the rate carries into the normal turn */
+   else if(fbm===2){fbt+=STEP;if(pull&&!flyOn&&fbt<=BACK_PULL.aim&&fOn&&ab>=exit){if(fbt<BACK_PULL.side&&rawAng*fbSg>0&&ab<Math.PI-BACK_PULL.other)fbSg=-fbSg;fbTg=backAim(fbAx,rawAng,fbSg);}
+    if(fbt-STEP<BACK_BRUSH&&(!fOn||ab<exit))fbm=4;/* FLY-TURN: the time HELD (fbt counts this step too: a 0.1 s tap was read as 0.13 s and turned right round) *//* a brush: the rate carries into the normal turn */
     else if(f.reduced){h=fbTg;fw=fwv=0;fbm=fOn&&ab>=exit?3:0;}else{[h,fw]=backStep(h,fw,fbTg,STEP,target==='eye'?BACK_EYE_A2:bT,fbSg);/* FLY-TURN: Eye level keeps CAM-SH's gentler first-person cap (<= 360 deg/s) */fwv=0;if(Math.abs(angWrap(fbTg-h))<1e-4&&fw===0)fbm=fOn&&ab>=exit?3:0;}}
    else if(fbm===4){/* FLY-TURN: a brush of back eases back to the press's heading (as CAM-SH; was: the rate coasted on ~40 deg) */[h,fw]=backStep(h,fw,fbH0,STEP,bT);fwv=0;if(Math.abs(angWrap(fbH0-h))<1e-4&&fw===0)fbm=0;}
    else if(fbm===3){[fw,fwv]=rateStep(fw,fwv,0,STEP,P.spring,P.acc);h=angWrap(h+fw*STEP);if(!fOn||ab<exit)fbm=0;}
@@ -636,6 +645,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    *  input change (STICK). Returns the axes Town's heading sites use. */
   stickInput(sx:number,sy:number){const m=Math.hypot(sx,sy);inOn=m>=STICK.dead;inAng=inOn?Math.atan2(sx,-sy):0;if(Math.abs(inAng)<STICK.straight)inAng=0;
    {/* FEEL-1: the raw stick (Town's own dead zone, 0.12); FLY-TURN: every scheme (flight) */fOn=m>=.12;rawM=m;rawX=fOn?sx:0;rawAng=m>.01?Math.atan2(sx,-sy):0;}
+   let pb=false;if(pull){const ab=Math.abs(rawAng),into=fOn&&ab>=backCone();pb=pulls(ab,fOn);pbSw=into&&swept(ab);pbIn=into;pbOn=fOn;pbAb=ab;}
    /* CAM-P0i (audit 5: Up from the plaza, the stadium's camera took over and the stick turned into Original's axes: the walker turned
       67 deg and ran along the facade): a stick HELD into a stadium / foreign-camera claim keeps the view's axes until it is let go */
    if(!writing){const keep=inOn&&chosen!=='classic'&&(!!carry||wasWriting)&&api.owners().every(k=>k==='stadium'||k==='override');wasWriting=false;
@@ -643,7 +653,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    wasWriting=true;carry=null;
    if((ctl!=='a'||flyRigid())&&(target==='behind'||target==='eye')){/* FEEL-1: the axes put the stick's own direction onto the travel line fDir, scaled by the speed share fK (Town: move = R(axes) x stick) */lockAx=null;lockReq=false;
     const P=CB??CTL.a2,hd=h/* the stepped heading: it leads the drawn one by ~1 frame on average, which Town's one-frame-late read of the axes cancels (the drawn heading measured worse) */,stepB=P.back==='step',useA2=!!CB||target==='eye'||flyRigid(),kMin=flyOn?P.kMin.fly:fRide?P.kMin.ride:P.kMin.foot;
-    if(!useA2){fDir=angWrap(h-rawAng);fK=1;}else if(fbm===1||fbm===2&&stepB){fDir=fbm===1?angWrap(h-rawAng):angWrap(fbH0-rawAng);fK=1;}else if(fbm===2){fDir=hd+flyLead();fK=P.backSpd;}else if(fbm===3){fDir=hd+flyLead();fK=1;}else{fDir=hd+flyLead()+footLead();fK=ctlSpeed(rawAng,P.full,kMin);}
+    if(!useA2){fDir=angWrap(h-rawAng);fK=1;}else if(fbm===1||fbm===2&&stepB){fDir=fbm===1?angWrap(h-rawAng):angWrap(fbH0-rawAng);fK=1;}else if(fbm===2){if(pull&&!flyOn){fDir=fbTg;fK=fRide?P.backSpd:1;}else{fDir=hd+flyLead();fK=P.backSpd;}}else if(fbm===3){fDir=hd+flyLead();fK=1;}else if(pb){fDir=backAim(hd,rawAng,backSide(rawAng));fK=fRide?P.backSpd:1;}else{fDir=hd+flyLead()+footLead();fK=ctlSpeed(rawAng,P.full,kMin);}
     const a=fDir+rawAng;outAx.c=-Math.cos(a)*fK;outAx.s=-Math.sin(a)*fK;return lastAx=outAx;}
    if(!inOn||!(target==='behind'||target==='eye')){lockAx=null;lockReq=false;backT=0;steerOff=false;}else{if(!designB&&Math.abs(inAng)>=BACK_CONE)lockReq=true;/* CAM-SH: frozen on the press frame */if(lockReq&&!lockAx)lockAx={c:desired.c,s:desired.s};}if(lockAx)return lastAx=lockAx;
    outAx.c=desired.c;outAx.s=desired.s;return lastAx=outAx;},
@@ -651,7 +661,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    *  null = today's scheme or not a low view (nothing to refresh) */
   axesNow(sx:number,sy:number){if(ctl==='a'&&!flyRigid()||!writing||!(target==='behind'||target==='eye'))return null;const m=Math.hypot(sx,sy);if(m<=.01)return null;const ang=Math.atan2(sx,-sy);
    const P=CB??CTL.a2,useA2=!!CB||target==='eye'||flyRigid(),kMin=flyOn?P.kMin.fly:fRide?P.kMin.ride:P.kMin.foot;let a:number,k=1;
-   if(!useA2||fbm===1)a=h;else if(fbm===2&&P.back==='step')a=fbH0;else{a=h+flyLead()+(fbm===0?footLead():0)+ang;k=fbm===2?P.backSpd:fbm===3?1:ctlSpeed(ang,P.full,kMin);}
+   if(!useA2||fbm===1)a=h;else if(fbm===2&&P.back==='step')a=fbH0;else if(pull&&!flyOn&&fbm===2||pulls(Math.abs(ang),m>=.12)){a=(fbm===2?fbTg:backAim(h,ang,backSide(ang)))+ang;k=fRide?P.backSpd:1;}else{a=h+flyLead()+(fbm===0?footLead():0)+ang;k=fbm===2?P.backSpd:fbm===3?1:ctlSpeed(ang,P.full,kMin);}
    outAx.c=-Math.cos(a)*k;outAx.s=-Math.sin(a)*k;return lastAx=outAx;},
   /** Desktop right-drag: dx px this move (0 + held=false on release). */
   /** A drag on the view: rad this move (0 + held=false on release). Original / Close turn round the walker (held); Behind you / Eye
@@ -757,7 +767,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      if(lkF>0){B.x+=(S6.x-B.x)*lkF;B.y+=(S6.y-B.y)*lkF;B.z+=(S6.z-B.z)*lkF;B.lx+=(S6.lx-B.lx)*lkF;B.ly+=(S6.ly-B.ly)*lkF;B.lz+=(S6.lz-B.lz)*lkF;}/* take-off / landing: the foot lens <-> the flight lens with the flight blend */}}}
    /* ONE-ARM (oneArm.ts): Behind you on the ground, on foot and on every ride: one arm, always straight behind the heading; the ladder below stays for flight, Eye level and the switch off */
    const oneOn=!!opt.one&&!!CB&&target==='behind'&&!flyOn;let oneCtx:ArmCtx|undefined;
-   if(oneOn){oneCtx=ctxOf();if(oneCtx){const bk=fbm===2;oneS.back=f.ride?ONE.backRide:ONE.back;oneS.asp=env.aspect;oneArm(B,oneS,oneCtx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),oneCtx.floor?Math.min(env.py,oneCtx.floor()):env.py,f.dt,fw,fwv,arriveT>0||!(Math.hypot(env.px-oneS.px,env.pz-oneS.pz)<=LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)),bk?backLeft(h,fbTg,fbSg):0,bk?BACK_SOFT.max:0);}}else oneS.on=false;
+   if(oneOn){oneCtx=ctxOf();if(oneCtx){const bk=fbm===2;oneS.back=f.ride?ONE.backRide:ONE.back;oneS.asp=env.aspect;oneArm(B,oneS,oneCtx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),oneCtx.floor?Math.min(env.py,oneCtx.floor()):env.py,f.dt,fw,fwv,arriveT>0||!(Math.hypot(env.px-oneS.px,env.pz-oneS.pz)<=LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)),bk?backLeft(h,fbTg,fbSg):0,bk?BACK_SOFT.max:0,bk&&pull?fbTg:NaN);}}else oneS.on=false;
    const ue=smoother(uPrev+(u-uPrev)*al);
    if(fromSnap&&ue<1&&CB&&!arcSet){arcSet=true;const dh=Math.abs(angWrap(Math.atan2(B.x-env.px,B.z-env.pz)-Math.atan2(snap.dx,snap.dz)));dur=Math.max(dur,dh/SWITCH_ARC.rate);/* CAM-5 (5): a wide swing takes longer (<= SWITCH_ARC.rate) */}
    if(fromSnap&&ue<1&&CB&&blendArc(D,snap,B,env.px,env.py,env.pz,ue)){/* CAM-5 (5) */}

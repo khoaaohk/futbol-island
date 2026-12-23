@@ -403,7 +403,7 @@ function hudControls(){const els:HTMLElement[]=[],rs:Rc[]=[],cl:Rc[]=[];const W=
  *  no pointer events are made up, so nothing fires twice). A hold button (data-job-hold) has no click path: it is left alone. */
 function fireControl(el:HTMLElement|undefined){if(!el||el.matches('[data-job-hold]'))return;try{el.click();}catch{/* never break input */}}
 function createRuntime(){
- const cw=ctlWanted();const d=createDirector(armCtx(cw.ctl!=='a'),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search),ctl:cw.ctl,ctlBack:cw.back,one:oneWanted()});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
+ const cw=ctlWanted();const d=createDirector(armCtx(cw.ctl!=='a'),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search),ctl:cw.ctl,ctlBack:cw.back,one:oneWanted(),pull:pullWanted()});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
  const budgetOff=/[?&]cambudget=0(&|$)/.test(location.search);
  const gaitLive=gaitWanted();/* REL-2: WALK-1/2 (boot landing + ball easing) is built, not audited: DARK unless ?lag_gait=1 (lib/lagSwitches.ts 'gait') *//* CAM-P0k: A/B of the far budget */
@@ -724,6 +724,8 @@ export const FAR_DEFAULT=false;
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&(p.get('lag_far')==='1'||FAR_DEFAULT&&p.get('lag_far')!=='0');}catch{return false;}}
 /** ONE-ARM: lag_onehill, default ON: the hill drawn once more, lower, where the lens looks out of a steep bank; =0 = the gap stays open (tests/camviews-ride.cjs) */
 export function hillWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_onehill')!=='0';}catch{return true;}}
+/** PULL-BACK (Dec 23 2026): lag_turnback, default ON: the player walks where the thumb pulls while the view turns round; =0 = the walk follows the turning view (an arc). tests/camviews-pull.cjs */
+export function pullWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_turnback')!=='0';}catch{return true;}}
 /** ONE-ARM (Dec 22 2026): lag_onearm, default ON, ?lag_onearm=0 / ?lag=0 = the camera as it was. tests/camviews-ride.cjs pins it to lagOn('onearm'). */
 export function oneWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_onearm')!=='0';}catch{return true;}}
 /** FAR-4: lag_whole (the whole-island tier on strong devices): default ON, ?lag_whole=0 / ?lag=0 off. */

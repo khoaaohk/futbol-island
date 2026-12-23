@@ -16,7 +16,7 @@ export const ONE={
  /** the lens keeps this far from a wall at rest (m); in the middle of a turn at least `thin`; less when the player touches it */gap:.4,thin:.12,
  /** m/s, m/s2: the arm shortens at most / grows at most this fast, grows only `hold` s after it last shortened; inBack = in a turn-round (180 deg in .8 s) */
  in:6.6,inBack:10.5,/** something that was not foreseen (a step up beside a tree, a cliff): pulled in at this rate, never cut */pull:8.8,inAcc:110,out:2.4,outAcc:6,hold:.7,
- /** the hardest turn (rad/s, rad/s2, 1/s: core.ts CTL.a2) and how it is played ahead: n steps of dt s; lag = s until the arm is at speed (and half a frame) */w:3,acc:10.5,spring:18,n:8,dt:.1,lag:.045,/** 1/s: the way the player moves follows the heading (a ride slides on for a moment) */slide:5,/** m per m on the way: the guessed way is this unsure to the sides */drift:.15,
+ /** the hardest turn (rad/s, rad/s2, 1/s: core.ts CTL.a2) and how it is played ahead: n steps of dt s; lag = s until the arm is at speed (and half a frame) */w:3,acc:10.5,spring:18,n:8,dt:.1,lag:.045,/** 1/s: the way the player moves follows the heading (a ride slides on for a moment) */slide:5,/** m per m on the way: the guessed way is this unsure to the sides */drift:.15,/** m/s: a walk, before it is up to speed */walk:4,
  /** where the sight line starts (m over the feet); a thing lower than `low` over the feet is looked over */head:1.6,low:1.75,
  /** a thing whose underside is higher than this over the feet is a roof (leaves: `leaf`): the lens goes under it, else it is a wall */over:1.8,leaf:1.5,
  /** the longest side of a small thing (m); small things in a row (a curved or turned wall made of pieces) are one big thing */big:2.6,
@@ -113,8 +113,8 @@ const smooth=(u:number)=>u<=0?0:u>=1?1:u*u*(3-2*u);
 /** one step of an offset toward its goal: at most dn / up m/s, starting and stopping softly: [value, speed] */
 function glide(v:number,sp:number,to:number,dn:number,up:number,d:number,acc:number=ONE.hAcc):[number,number]{const e=to-v,m=Math.sqrt(2*acc*Math.abs(e)),want=e<0?-Math.min(dn,m,-e/Math.max(d,1e-3)):Math.min(up,m*.5,e/Math.max(d,1e-3)),a=acc*d;sp+=Math.max(-a,Math.min(a,want-sp));const n=v+sp*d;return (e<0&&n<to||e>=0&&n>to)&&Math.abs(sp)<a*1.6?[to,0]:[n,sp];}
 /** One drawn frame. `P` = Behind you's own pose for this heading (view tilt included), moved in place. w, wa: the turn's rate and acceleration now (rad/s, rad/s2);
- *  `tg`: how much is still to turn in a turn-round (rad, signed) and its top rate. `snap`: a jump (arrival, view change): no easing. */
-export function oneArm(P:Pose,s:OneS,ctx:ArmCtx,px:number,py:number,pz:number,h:number,fy:number,dt:number,w:number,wa:number,snap:boolean,tg=0,tgMax=0){
+ *  `tg`: how much is still to turn in a turn-round (rad, signed) and its top rate; `aim`: where the player walks meanwhile (a heading; NaN = nobody knows: they are taken to stand). `snap`: a jump (arrival, view change): no easing. */
+export function oneArm(P:Pose,s:OneS,ctx:ArmCtx,px:number,py:number,pz:number,h:number,fy:number,dt:number,w:number,wa:number,snap:boolean,tg=0,tgMax=0,aim=NaN){
  const sx=-Math.sin(h),sz=-Math.cos(h),R=Math.hypot(P.x-px,P.z-pz),y0=P.y-py;if(!(R>.5))return;
  snap=snap||!s.on||s.px!==s.px;s.on=true;const d=Math.min(dt,.1);
  /* the player's own speed (production gives none to the camera) and kerbs under the feet */
@@ -127,7 +127,9 @@ export function oneArm(P:Pose,s:OneS,ctx:ArmCtx,px:number,py:number,pz:number,h:
     if(go){if(s.a>1&&v1<sp+4)v1+=s.a*k;ux+=(Math.sin(a)*v1-ux)*ONE.slide*k;uz+=(Math.cos(a)*v1-uz)*ONE.slide*k;const nx=ox+ux*k,nz=oz+uz*k;/* they slide along a wall, as they do in Town */if(solid(nx,oz))ux=0;else ox=nx;if(solid(ox,nz))uz=0;else oz=nz;}}
    const nx=-Math.sin(a),nz=-Math.cos(a);if(bn)g=sweep(o0x,o0z,ox,oz,lx,lz,nx,nz,t-ONE.dt,t,ONE.in,R,yL,g,drift);lx=nx;lz=nz;const add=ONE.in*(t-late);if(add>=R)break;
    if(gr&&i&1){const m=hill(ctx,px+ox,pz+oz,a,R,y0,lv,py,3);if(m+add<g)g=m+add;if(need>-9)rise=Math.max(rise,need-ONE.lift*.7*(t-.05));}}}
- if(tg!==0){/* a turn-round sweeps its whole half circle */const T=Math.abs(tg),n=Math.ceil(T/.4),q=T/n/Math.max(1,tgMax);let lx=sx,lz=sz;for(let i=1;i<=n;i++){const a=h+tg*i/n,nx=-Math.sin(a),nz=-Math.cos(a);g=sweep(0,0,0,0,lx,lz,nx,nz,q*(i-1),q*i,ONE.inBack,R,yL,g,0);lx=nx;lz=nz;if(gr)g=Math.min(g,hill(ctx,px,pz,a,R,y0,lv,py,3)+ONE.inBack*Math.max(0,q*i-late));}}
+ if(tg!==0){/* a turn-round sweeps its whole half circle */const T=Math.abs(tg),n=Math.ceil(T/.4),q=T/n/Math.max(1,tgMax),go=aim===aim&&sp>.3,v1=Math.max(sp,ONE.walk);let lx=sx,lz=sz,ox=0,oz=0,ux=s.vx,uz=s.vz;for(let i=1;i<=n;i++){const a=h+tg*i/n,nx=-Math.sin(a),nz=-Math.cos(a),o0x=ox,o0z=oz;
+   if(go){/* and the player goes where the thumb pulled */const k=Math.min(1,ONE.slide*q);ux+=(Math.sin(aim)*v1-ux)*k;uz+=(Math.cos(aim)*v1-uz)*k;const mx=ox+ux*q,mz=oz+uz*q;if(solid(mx,oz))ux=0;else ox=mx;if(solid(ox,mz))uz=0;else oz=mz;}
+   g=sweep(o0x,o0z,ox,oz,lx,lz,nx,nz,q*(i-1),q*i,ONE.inBack,R,yL,g,go?drift:0);lx=nx;lz=nz;if(gr)g=Math.min(g,hill(ctx,px+ox,pz+oz,a,R,y0,lv,py,3)+ONE.inBack*Math.max(0,q*i-late));}}
   /* a small thing (a narrow tree, a kiosk) hides the player and stands too near them to be left out of the picture: a shorter arm, after a moment (an arrival: at once) */
  let veiled=99;if(sn){const v=veil(sx,sz,R,y0),t=-s.pit,most=foot(yL,s.pit,P.fov*Math.PI/360),far=v+Math.min(most,r9(s.r,yL,t))/(Math.cos(t)+Math.max(0,yL-.9)/Math.max(2,s.r===s.r?Math.min(s.r,4):4)*Math.sin(t))-.2;
   if(far<R&&(snap||s.vt>=ONE.wait||far<s.r-.05)){s.vt=snap?1:Math.min(1,s.vt+d);if(s.vt>=ONE.wait){g=Math.min(g,far);if(far<F)veiled=v;}}else s.vt=Math.max(0,s.vt-d*2);}else s.vt=0;
