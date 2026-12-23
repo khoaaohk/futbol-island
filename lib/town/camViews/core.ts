@@ -529,7 +529,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  function claimed(){return claims.size>0||frameClaims.size>0||detected;}
  function startBlend(to:ViewId,d:number,from?:Pose){
   const p=from??D;snap.dx=p.x-env.px;snap.dy=p.y-env.py;snap.dz=p.z-env.pz;snap.lx=p.lx-env.px;snap.ly=p.ly-env.py;snap.lz=p.lz-env.pz;snap.fov=p.fov;snap.far=p.far;
-  fromSnap=true;target=to;u=uPrev=0;dur=d;snapArm=true;arcSet=false;
+  fromSnap=true;target=to;u=uPrev=0;dur=d;snapArm=true;arcSet=false;raise=raisePrev=raiseTo=blockT=clearT=0;/* GROUND-4: the pose it leaves is raised already (RAISE): raised once more it jumped 4 m on the press, and what was left dropped 6 m when the swing was over */
  }
  /** CAM-P0j: back to the chosen view after the last claim: from the pose last drawn (the bowl's / the seat's camera), not Town's high one */
  function returnTo(face:number){const off=offTrain;if(offTrain){offTrain=false;face=alongTrack(face);}if(Ld.ok){D.x=env.px+Ld.dx;D.y=env.py+Ld.dy;D.z=env.pz+Ld.dz;D.lx=env.px+Ld.lx;D.ly=env.py+Ld.ly;D.lz=env.pz+Ld.lz;D.fov=Ld.fov;D.far=Ld.far;}else viewPose('classic',env,h,D);
