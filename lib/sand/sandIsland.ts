@@ -25,7 +25,10 @@ export const WIDE=(()=>{try{return new URLSearchParams(window.location.search).g
 /** SAND-13: the sandbar (sea on both sides) needs the new engine: on a device or link without it, its castle is not there. */
 export function spotsFor(r:T.WebGLRenderer):readonly SandSpot[]{let ok=WIDE;try{const gl=r.getContext();ok=ok&&typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext&&!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'));}catch{ok=false;}return ok?SAND_SPOTS:SAND_SPOTS.filter(s=>!s.bar);}
 
-type Ob={x:number;z:number;w:number;d:number;cornerRadius?:number};
+/** CAM-STATION: what of all this the camera is told (lib/town/camViews/index.ts armCtx reads it): how many of the island's obstacles are the sand's (they
+ * stop feet, not the camera: under a metre wide or knee high) and the boulders, which it does see, at their real height. */
+export const SAND_CAM:{n:number;rocks:{x:number;z:number;w:number;d:number;floor:number;top:number}[]}={n:0,rocks:[]};
+type Ob={sand?:boolean;x:number;z:number;w:number;d:number;cornerRadius?:number};
 /** The castle's footprint as island obstacles. */
 function previewObstacles(spot:SandSpot,f:PreviewField,bucket:boolean):Ob[]{const out:Ob[]=[];
  for(const t of f.towers){const w=spotToWorld(spot,t.x,t.z);const r=.47*towerSize(t);out.push({x:w.x,z:w.z,w:r*2,d:r*2,cornerRadius:r});}
@@ -38,20 +41,21 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
  let mat:T.MeshLambertMaterial|null=null;const SPOTS=spotsFor(ports.renderer);
  const previews=new Map<string,T.Mesh>();let next=0,near:SandSpot|null=null,nearD=Infinity,button:HTMLButtonElement|null=null,opening=false,inside=false,gone=false;
  const anchor=new T.Vector3(),making=new Map<string,object>()/* SAND-19: a castle being made; its token tells a newer one from an old one */;let ready:Promise<void>|null=null,openId='';let dressMat:T.MeshLambertMaterial|null=null,groundMat:T.MeshLambertMaterial|null=null,dressed:Promise<void>|null=null;
- const unblock=(m:T.Mesh)=>{const obs=ports.obs,mine=m.userData.obs as Ob[]|undefined;if(!obs||!mine)return;for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}};
+ const unblock=(m:T.Mesh)=>{const obs=ports.obs,mine=m.userData.obs as Ob[]|undefined;if(!obs||!mine)return;for(const o of mine){const k=obs.indexOf(o);if(k>=0){obs.splice(k,1);SAND_CAM.n--;}}const rocks=m.userData.rocks as typeof SAND_CAM.rocks|undefined;if(rocks)SAND_CAM.rocks=SAND_CAM.rocks.filter(r=>!rocks.includes(r));};
+ const block=(l:Ob[])=>{if(!ports.obs)return;for(const o of l)o.sand=true;SAND_CAM.n+=l.length;ports.obs.push(...l);};
  const drop=(id:string)=>{making.delete(id);const m=previews.get(id);if(m){unblock(m);m.removeFromParent();for(const c of m.children)(c as T.Mesh).geometry.dispose();m.geometry.dispose();previews.delete(id);}};
  /* SAND-13: what grows and lies round this beach (sandDress.ts, loaded when the first beach comes near). SAND-22: two meshes, the pieces and under them one sheet with their
   * green ground and soft shadows, both as the building view paints them; their programs are made in the background first */const dressUp=(s:SandSpot,m:T.Mesh)=>{void retryImport(()=>import('./sandDress')).then(async D=>{if(gone||previews.get(s.id)!==m)return;const items=D.dressItems(s,ports.camera.aspect<1,true),g=D.dressGeometry(items,()=>0,true);if(!g)return;
   const d=new T.Mesh(g,dressMat??=D.dressMaterial()),o=islandSunOffset(),ix=-s.sx,iz=-s.sz,sheet=D.dressGround(items,new T.Vector3(o[0]*iz-o[2]*ix,o[1],o[0]*ix+o[2]*iz).normalize()),both=new T.Group(),all=[d];d.name='sand-castle-dress-'+s.id;
   if(sheet){const e=new T.Mesh(sheet,groundMat??=D.dressMaterial(true));e.name='sand-castle-ground-'+s.id;all.push(e);}for(const e of all){e.matrixAutoUpdate=false;/* in the castle's own axes */e.receiveShadow=true;both.add(e);}
-  dressed??=compiled(both);await dressed;if(gone||previews.get(s.id)!==m){for(const e of all)e.geometry.dispose();return;}m.add(...all);m.updateMatrixWorld(true);const mine=D.dressObstacles(s,items) as Ob[];(m.userData.obs as Ob[]).push(...mine);ports.obs?.push(...mine);}).catch(()=>{/* no dressing: the beach works without */});};
+  dressed??=compiled(both);await dressed;if(gone||previews.get(s.id)!==m){for(const e of all)e.geometry.dispose();return;}m.add(...all);m.updateMatrixWorld(true);const mine=D.dressObstacles(s,items) as Ob[];(m.userData.obs as Ob[]).push(...mine);block(mine);const rocks=D.dressRocksCam(s,items);m.userData.rocks=rocks;SAND_CAM.rocks=[...SAND_CAM.rocks,...rocks];}).catch(()=>{/* no dressing: the beach works without */});};
  /** SAND-19: the material's program is made in the background, in the island's own render state (its lights, its target), before the first castle is
   * drawn: no hitch on arrival. Never waits longer than 2.5 s. */
  const warm=(m:T.Mesh)=>ready??=compiled(m),compiled=(m:T.Object3D)=>new Promise<void>(done=>{const sc=ports.scene,was=sc.onBeforeRender,end=()=>{clearTimeout(late);if(sc.onBeforeRender===once)sc.onBeforeRender=was;done();},late=setTimeout(()=>end(),2500);
   const once:typeof sc.onBeforeRender=function(this:unknown,...a){was.apply(sc,a);if(a[2]!==ports.camera)return;sc.onBeforeRender=was;try{ports.renderer.compileAsync(m,ports.camera,sc).then(end,end);}catch{end();}};sc.onBeforeRender=once;});
  const ensure=(s:SandSpot)=>{if(previews.has(s.id)||making.has(s.id))return;const token={};making.set(s.id,token);const mine=()=>!gone&&making.get(s.id)===token;
   void retryImport(()=>import('./sandPreview')).then(async V=>{if(!mine())return;const f=await previewFieldSoon(s,mine);if(!f||!mine())return;const phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,g=await V.previewSoon(s,f,islandSunOffset(),phone?V.PREVIEW_PHONE:V.PREVIEW_WIDE,mine);if(!g)return;const m=new T.Mesh(g,mat??=V.previewMaterial());m.name='sand-castle-'+s.id;m.matrixAutoUpdate=false;V.previewMatrix(s,m.matrix);m.receiveShadow=true;V.shadowWithoutNet(m);const obs=previewObstacles(s,f,V.hasBucket(f));if(!s.bar)obs.push(...V.goalObstacles(s));m.userData.obs=obs;
-    await warm(m);if(!mine()){m.geometry.dispose();return;}making.delete(s.id);m.visible=openId!==s.id;ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);ports.obs?.push(...(m.userData.obs as Ob[]));dressUp(s,m);})
+    await warm(m);if(!mine()){m.geometry.dispose();return;}making.delete(s.id);m.visible=openId!==s.id;ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);block(m.userData.obs as Ob[]);dressUp(s,m);})
    .catch(e=>{/* its token stays: not tried again and again */console.error('sand castle preview failed',e);});};
  async function enter(spot:SandSpot){if(opening||inside||gone)return;opening=true;if(button)button.textContent='Opening…';
   try{const [R,H,React,Dom,P]=await Promise.all([retryImport(()=>import('./sandRoom')),retryImport(()=>import('../../components/sand/SandHud')),import('react'),import('react-dom/client'),WIDE?retryImport(()=>import('./sandEnginePhysics')):null]);
@@ -62,7 +66,7 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
    inside=true;room.open();root.render(React.createElement(H.default,{room}));
   }catch(e){console.error('sand castle failed to open',e);inside=false;openId='';}
   finally{opening=false;if(button)button.textContent='Build';}}
- forgetCastles();
+ forgetCastles();(globalThis as {__fiSandCam?:typeof SAND_CAM}).__fiSandCam=SAND_CAM;
  slot.u=(c:SandPromptArgs)=>{
   if(inside)return null;const t=performance.now();
   if(t>=next){next=t+CHECK_MS;near=null;nearD=Infinity;

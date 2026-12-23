@@ -43,7 +43,7 @@ ok('2. a hovered train still wins as before (Board distance -1)',()=>{
 
 ok('5. train roof: the chosen view runs (no roof claim bit), the train under the feet is no camera box',()=>{
  const s=read('lib/town/camViews/index.ts');assert.match(s,/export const ROOF_VIEWS=true;/);assert.match(s,/\(p===2&&!ROOF_VIEWS\?64:0\)/);
- assert.match(s,/for\(let k=0;k<T\.states\.length;k\+\+\)if\(k!==ride\)for/);assert.match(s,/fillCars\(T as never,P\.x,P\.z,CARS,\(F as \{roofRide\?:\{k:number\}\}\)\.roofRide\?\.k\?\?-1\)/);
+ assert.match(s,/for\(let k=0;k<T\.states\.length;k\+\+\)if\(k!==ride\)for/);assert.match(s,/fillCars\(T as never,P\.x,P\.z,CARS,\(F as \{roofRide\?:\{k:number\}\}\)\.roofRide\?\.k\?\?-1,oneOnly\)/)/* Dec 22 2026: oneOnly = the single arm sees the two cars as one closed body */;
  assert.match(read('components/Town.tsx'),/CX\.f\(camera,roofCamOn\?2:1\)/);});
 ok('8. stray Kick Wall bunting: folded at chunk fill inside STRAY_CUT; the source entry is unchanged (bake ids)',()=>{
  const s=read('lib/town/islandPacksThree.ts');assert.match(s,/STRAY_CUT:readonly \(readonly number\[\]\)\[\]=\[\[60\.7,66\.3,1\.7,3\.25,-20\.95,-20\.15\]\]/);assert.ok(s.includes('if(STRAY_CUT.length&&c.box)STRAY.n+=strayCut(g,c.box);return g;'));

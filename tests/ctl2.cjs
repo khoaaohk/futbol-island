@@ -265,9 +265,21 @@ ok('CH CAM-6 phone + desk wall spins (the browser spin: D 1.6 s, A 3.2 s): the w
  for(const core of REF?[CR,C]:[C])for(const pl of WSP)for(const phone of [false,true]){const r=wspin(pl,phone,core);const s=k=>k+' off '+r[k].off+' cut '+r[k].cut+' steep '+r[k].steep.toFixed(0)+' near '+r[k].near.toFixed(1);
   const row=(core===C?'':'REF ')+pl[0]+(phone?'/p ':'/d ')+s('d')+' | '+s('a');rows.push(row);if(core===C&&['d','a'].some(k=>r[k].off||r[k].cut>(pl[0]==='school-front'?2/* CAM-6: the ladder's own pull-in + the slide's take-over (live Node 1): left */:0)||r[k].steep< -55))bad.push(row);}
  console.log('  '+rows.join('\n  '));const pb=bad.filter(r=>r.includes('/p '));assert.equal(pb.length,0,'phone: '+pb.join('; '));/* the desk rows: report only (CAM-6 is phone-only: CAM6.phoneOnly) */});
-ok('CI CAM-6 (2) a train standing at the West Beach halt (2 cars beside the platform, either side, 2.6 / 3.2 m off): phone spins keep the lens >= 2.5 m, pitch >= -55 deg, no cut, the walker on screen (live: 1.3 m, -64 / -67 deg)',()=>{const rows=[],bad=[];
- for(const dx of [-3.2,3.2,-2.6,2.6])for(const mv of [false,true]){const r=wspin(['halt-west',-400.6,-52.8,0],true,C,{co:{cars:haltCars(dx,mv)}});const row=dx+(mv?' moving':' standing')+' '+['d','a'].map(k=>k+' off '+r[k].off+' cut '+r[k].cut+' steep '+r[k].steep.toFixed(0)+' near '+r[k].near.toFixed(1)).join(' | ');rows.push(row);if(['d','a'].some(k=>r[k].off||r[k].cut||r[k].steep< -55||r[k].near<2.5))bad.push(row);}
- console.log('  '+rows.join('; '));assert.equal(bad.length,0,bad.join('; '));});
+/* CI: OLD RULE (CAM-6): phone spins at the halt with a train standing keep the lens >= 2.5 m from the chest, pitch >= -55 deg, no cut, the walker on screen.
+   NEW RULE (CAM-STATION, Dec 22 2026, agreed with the coordinator): the VIEW FOLLOWS THE TURN (it turns at least half as far as the player), no cut, pitch
+   >= -55 deg, the walker on screen, the lens never under 1.8 m from the chest, the player never taller than 75 % of the screen.
+   WHY: the old rule passed because the view was stuck: the player turned ~275 deg and the camera stayed at 128-180 deg (the owner, Dec 22: "The camera was very
+   glitchy", "Happens when turning"). Between a car 2.6 m away and the shelter the free arm is 0.5-2 m on many bearings, so a view that follows the
+   turn cannot keep 2.5 m there: it goes up over the shoulder instead. */
+function haltSpin(dx,mv,core){const st=rig({x:-400.6,z:-52.8,face:0,phone:true,co:{cars:haltCars(dx,mv)},core}).settle(120),out={},T3=new T.Vector3();
+ for(const [k,sx,N] of [['d',1,96],['a',-1,192]]){let off=0,cut=0,steep=90,near=99,tall=0,vt=0,ft=0,at='',py=null,pd=0,pf=st.p.face;for(let i=0;i<N+36;i++){st.step(i<N?sx:0,0);const c=st.cam.position,dist=Math.hypot(c.x-st.p.x,c.y-st.p.y-1,c.z-st.p.z),v=headNdc(st,1);if(Math.abs(v.x)>1.05||Math.abs(v.y)>1.05||v.z>1)off++;
+   st.cam.updateMatrixWorld();const q=h=>T3.set(st.p.x,st.p.y+h,st.p.z).project(st.cam).y,h=Math.abs(q(1.75)-q(0))/2;tall=Math.max(tall,h);
+   if(py!==null){const d=angW(st.yaw-py)*DEG;vt+=d;if(Math.abs(d)>25||Math.abs(dist-pd)>2.5)cut++;}ft+=angW(st.p.face-pf)*DEG;pf=st.p.face;py=st.yaw;pd=dist;steep=Math.min(steep,st.pitch*DEG);if(dist<near){near=dist;at=(Math.atan2(c.x-st.p.x,c.z-st.p.z)*DEG).toFixed(0);}}
+  out[k]={off,cut,steep,near,tall,at,turn:Math.abs(vt)/Math.max(1,Math.abs(ft)),ft};}return out;}
+ok('CI CAM-STATION a train standing at the West Beach halt (2 cars beside the platform, either side, 2.6 / 3.2 m off): on phone spins the view follows the turn (>= half), the lens >= 1.8 m, the player <= 75 % of the screen, pitch >= -55 deg, no cut, the walker on screen',()=>{const rows=[],bad=[];
+ for(const core of REF?[CR,C]:[C])for(const dx of [-3.2,3.2,-2.6,2.6])for(const mv of [false,true]){const r=haltSpin(dx,mv,core),row=(core===C?'':'REF ')+dx+(mv?' moving':' standing')+' '+['d','a'].map(k=>k+' turn '+r[k].ft.toFixed(0)+' followed '+(r[k].turn*100).toFixed(0)+'% off '+r[k].off+' cut '+r[k].cut+' steep '+r[k].steep.toFixed(0)+' near '+r[k].near.toFixed(2)+' @'+r[k].at+' tall '+(r[k].tall*100).toFixed(0)+'%').join(' | ');rows.push(row);
+  if(core===C&&['d','a'].some(k=>r[k].off||r[k].cut||r[k].steep< -55||r[k].near<1.8||r[k].tall>.75||r[k].turn<.5))bad.push(row);}
+ console.log('  '+rows.join('\n  '));assert.equal(bad.length,0,bad.join('; '));});
 /* CAM-6: build 1 drew a NaN camera on the phone at the museum wing (one side with no room: c6Need NaN taken as the offset) */
 ok('CK CAM-6 the phone camera never NaN (8 places + the museum wing off its floor, 30 fps, Town velocity 0)',()=>{for(const pl of [...WSP,['mus0',153.48,176.14,1.5708],['mus1',153.48,176.14,1.5708,{floorY:5.23}]]){const [n,x,z,f,co]=pl;const st=rig({x,z,face:f,phone:true,co:co||{}}).settle(60);
  for(let i=0;i<300;i++){st.p.vx=st.p.vz=0;st.step(i<150?1:-1,0,1/30);const c=st.cam.position,q=st.cam.quaternion;assert.ok(c.x===c.x&&c.y===c.y&&c.z===c.z&&q.x===q.x,n+' NaN at frame '+i);}}});
