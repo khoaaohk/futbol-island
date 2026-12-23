@@ -62,7 +62,7 @@ export function createRideCamera(){
    {const need=Math.max(0,hill(De,x,S,.75+1.9*(1-r))-14*close-y);lift=cut?need:need>lift?Math.min(need,lift+24*dt):Math.max(need,lift-(on&&S.phase!=='paddle'?20:7)*dt);y+=lift;}// waiting: down again softly, also when that wave has gone
 
    // A wave that rolls by between you and the lens: look over it, up in time and down again once it has passed under the camera.
-   over+=(((S.letGo||S.missed>0||S.eta<.9&&S.paddling<.3)&&!on?ease((6.5-S.x)/4.5)*ease((S.x+ex+4)/3.5):0)-over)*k(5);y+=over*(1.5*H+.6)*(1-r);
+   over+=(((S.letGo||S.missed>0||S.eta<.9&&S.paddling<.3)&&!on&&S.phase!=='duck'/* DUCK hook: then the lens goes under it, not over */?ease((6.5-S.x)/4.5)*ease((S.x+ex+4)/3.5):0)-over)*k(5);y+=over*(1.5*H+.6)*(1-r);
    y=Math.max(y,.4);
    const eye=firstPerson&&S.inTunnel&&S.phase==='ride'&&S.s>.14?1:0;C.first+=((eye?1:0)-C.first)*k(5);if(C.first<.002)C.first=0;
    if(C.first>0){// the surfer's own eyes, a little ahead of the face
