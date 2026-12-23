@@ -200,7 +200,7 @@
  *                   the player (lib/town/camViews/oneArm.ts) + the turn-round only for a thumb pointing down; =0 = the camera as it was, bit for bit. Read by the
  *                   camera-views chunk itself (index.ts oneWanted)
  *   lag_onehill=0   (ON by default, Dec 22 2026, CAM-RIDE) where that arm's lens stands in a steep bank of Summit Isle, the hill's own meshes are
- *                   drawn once more 5 m lower, in those frames only, so that the picture is not open to the sky's colour under the player's feet; =0 = it stays
+ *                   drawn once more, about 5 m lower and never under the water, in those frames only, so that the picture is not open to the sky's colour under the player's feet; =0 = it stays
  *                   open. Read by the camera-views chunk itself (index.ts hillWanted)
  */
 import {strongIphonePage,xsClassPage} from './graphics/pxClass';
