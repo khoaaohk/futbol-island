@@ -41,7 +41,13 @@ ok('on: no path costs more than the shipped one (static estimate, tests/water-tr
   // the still path: the second `if(uWaterDetail<.5){A}else{B}` of the strip (the estimator drops only the first one's else)
   S=I.islandSeaStrip(),at=S.lastIndexOf('if(uWaterDetail<.5){foam='),els=S.indexOf('}else{',at);let k=els+5,depth=0;do{depth+=S[k]==='{'?1:S[k]==='}'?-1:0;k++;}while(depth);
   now.shore.still=waterPaths(o3,s.slice(0,i)+S.slice(0,els+1)+S.slice(k)+s.slice(s.indexOf('`;',i))).shore.still;const bad=[];for(const part of ['ocean','shore'])for(const k of Object.keys(was[part])){const x=was[part][k],y=now[part][k];console.log(`     ${part}.${k} ${x.alu}/${x.tex} -> ${y.alu}/${y.tex}`);if(y.alu>x.alu||y.tex>x.tex)bad.push(part+'.'+k);}
- assert.deepEqual(bad,[]);});
+ assert.deepEqual(bad,[]);
+ // round 2 (Dec 23 2026): not above round 1 either (phone heat)
+ const MOST={ocean:{far:644,nearPhone:1035,nearPhoneHot:970},shore:{nearPhone:435,nearPhoneHot:435,far:431}};for(const part in MOST)for(const k in MOST[part])assert(now[part][k].alu<=MOST[part][k],`${part}.${k} ${now[part][k].alu} > ${MOST[part][k]}`);});
+
+ok('the old strip text is a lazy file in the browser: only fetched with the switch off, before the island is built',()=>{
+ assert(src('next.config.mjs').includes("NormalModuleReplacementPlugin(/[\\\\/]oldStrip$/"));assert.match(src('lib/graphics/oldStrip.web.ts'),/=\{make:null\};[\s\S]*import\('\.\/oldStripText'\)/);
+ assert(!/oldStripText/.test(src('lib/graphics/islandShore.ts').replace(/\/\*[\s\S]*?\*\//g,'')),'islandShore.ts never imports the text itself');assert.match(src('components/root/gameLoader.ts'),/lagOn\('islandsea'\)\?math1:[^\n]*loadOldStrip\(\)/);});
 
 ok('the waves: an endless, uneven rhythm; no slot is taken from a wave that still shows; the run-up stays on the strip',()=>{
  const I=createLoader()('lib/graphics/islandSea.ts'),U={uSeaA:{value:Array.from({length:I.WAVES},()=>new T.Vector4())},uSeaB:{value:Array.from({length:I.WAVES},()=>new T.Vector4(1,1,1,0))},uSeaT:{value:new T.Vector4()},uSeaS:{value:new T.Vector4()}},sea=I.createIslandSea(5,U);

@@ -44,9 +44,9 @@ let sea:ReturnType<typeof createIslandSea>|null=null;
 /** Once per rendered frame, on the water's own clock (waterSurface.ts stepWaterTime: held when still). */
 export function stepIslandSea(dt:number){(sea??=createIslandSea()).step(dt);}
 
-/** The sand's share of the water's colour at d metres offshore, per colour. Replaces waterSurface.ts seaSandW (one share for all three) in every program that draws the shore. */
+/** The sand's share of the water's colour at d metres offshore, per colour: at the drawn line itself (d = 0) half the red is gone already, as in the castle (it starts .6 m up the sand). Replaces waterSurface.ts seaSandW (one share for all three) in every program that draws the shore. */
 export const SEA_CLEAR={fall:[1.3,.85,5]} as const;
-const SAND_W_FROM=/float seaSandW\(float d\)\{[^}]*\}[^\n]*/,SAND_W_TO=`vec3 seaSandW(float d){return exp(-max(d,0.)*vec3(${SEA_CLEAR.fall.join(',')}));}`;
+const SAND_W_FROM=/float seaSandW\(float d\)\{[^}]*\}[^\n]*/,SAND_W_TO=`vec3 seaSandW(float d){return exp(-max(d+.6,0.)*vec3(${SEA_CLEAR.fall.join(',')}));}`;
 /** A program's source with the shore ramp of the switch (unchanged while it is off, or where there is none). */
 export const seaClear=(src:string):string=>islandSeaOn()?src.replace(SAND_W_FROM,SAND_W_TO):src;
 /** The colour of the shallows over sand (linear): the castle's sea is a lighter, bluer tropical blue than the island's old turquoise. `shallow` = SEA_GLSL.shallow, given back untouched while the switch is off. */
@@ -100,9 +100,9 @@ vec4 fo=vec4(.42,.5,.6,.06);float px=1.,foam=0.,cau=0.,lit=1.;
 if(uWaterDetail<.5){}else{vec2 q=(vWaterXZ+vRide.xy)*${(1/FOAM_M).toFixed(5)},gx=dFdx(q),gy=dFdy(q);px=max(length(gx),length(gy))*${FOAM_M.toFixed(1)};
 if(vFar<.999){fo=mix(textureGrad(uWaterNoise,q,gx,gy),fo,vFar);}}
 float gl=fo.g-.5,u=vBand.w+gl*.42,cover=smoothstep(e-.02,e+.03,u),wd=max(u-e,0.);
-vec3 sandC=${f(C.sand)},seaC=uSeaBlue.rgb*uWaterNight,k3=1.-seaSandW(mix(wd*1.3+min(wd*3.,.3),max(d,0.),smoothstep(.8,2.,d)));
-float a=max((.05+(.72+.5*uSeaBlue.w)*k3.b)*(1.-.12*clearWinMask(vWaterXZ,1.)),vJoin);
-vec3 waterC=clamp(sandC+(seaC-sandC)*k3/a+vec3(0.,.08,.03)*uWaterNight.b*k3.b*(1.-k3.r),0.,1.);float waterA=a*outA*mix(high,1.,smoothstep(-.2,.3,dt));
+vec3 sandC=${f(C.sand)},seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w),k3=1.-seaSandW(mix(wd*1.3+min(wd*3.,.3)-.6,max(d,0.),smoothstep(.8,2.,d)));
+float a=max((.05+(.8+.2*uSeaBlue.w)*k3.b)*(1.-.12*clearWinMask(vWaterXZ,1.)),vJoin);
+vec3 waterC=max(sandC+(seaC-sandC)*k3/a,0.);float waterA=a*outA*mix(high,1.,smoothstep(-.2,.3,dt));
 if(uWaterDetail<.5){foam=smoothstep(0.,.05,wd)*(1.-smoothstep(.08,.35,wd))*wide*.6;}else{
 float bx=d-vSw2.z+.9*gl,bk=vSw2.w,face=bk*smoothstep(-.9,-.1,bx)*(1.-smoothstep(-.1,.1,bx)),back=bk*smoothstep(-.1,.15,bx)*(1.-smoothstep(.2,1.3,bx));
 waterC*=1.+.2*back-.14*face+.45*gl;
@@ -138,7 +138,7 @@ foam=br*smoothstep(-.14,.06,m)*(1.-smoothstep(.1,.5+2.6*lump*br,m));}
 foam=max(foam,.42*smoothstep(.52,.78,.5*s.b+.5*lc.g+.22*sin(vWaterXZ.x*.37-t*.11+4.*seaN)*sin(vWaterXZ.y*.31+t*.09))*smoothstep(13.,5.,d)*nearF);
 float open=1.-min(.05+.62*foam*foam+.2*foam,.8),soft=.1+.08*(1.-foam)+min(pxS*3.,.3);
 gSea=vec4(smoothstep(open-.4*soft,open+soft,lc.r)*smoothstep(.05,.3,foam)*(.5+.45*smoothstep(.1,.6,foam)),lift,dark,smoothstep(open,open+.4,lc.r));
-waterStreak=lc.a*nearF*smoothstep(.3,2.,dd)*smoothstep(34.,6.,dd)*(.45+.55*sin(vWaterXZ.x*.5+t*.6+5.*s.b)*sin(vWaterXZ.y*.43-t*.5+4.*seaN))*max(.5*uWaterNight.b-.2,0.)*2.;
+waterStreak=lc.a*nearF*smoothstep(.3,2.,dd)*smoothstep(34.,6.,dd)*(.45+.55*sin(vWaterXZ.x*.5+t*.6+5.*s.b)*sin(vWaterXZ.y*.43-t*.5+4.*seaN))*max(uWaterNight.b-.4,0.);
 diffuseColor.rgb+=waterStreak*vec3(.16,.2,.17);
 if(uSunGlitter>0.){vec2 q=vWaterXZ*vec2(1.7,4.6),i=floor(q);float h=glimHash(i);if(h>.86){float a=fract(t*.3+h*37.);q=fract(q)-.5-.3*vec2(fract(h*91.)-.5,fract(h*57.)-.5);
 waterGlim=vec3(.3)*uWaterNight*smoothstep(.3,.05,abs(q.x))*smoothstep(.16,.04,abs(q.y+.25*q.x*q.x))*smoothstep(0.,.2,a)*smoothstep(.55,.2,a)*smoothstep(1.,3.,d)*nearF;}}
@@ -158,7 +158,7 @@ vec3 wl=vec3(1.);
 #if NUM_DIR_LIGHTS>0
 wl=(irradiance+directLight.color*.585)*RECIPROCAL_PI;
 #endif
-outgoingLight=mix(outgoingLight,(vec3(.2,.53,.61)+.2*sign(wv))*wl,.6*abs(wv)*(1.-gSea.x));
+outgoingLight=mix(outgoingLight,(vec3(.2,.53,.61)+.2*sign(wv))*wl,.6*abs(wv));
 outgoingLight=mix(outgoingLight,(vec3(.7,.84,.9)+.2*gSea.w)*wl,gSea.x);`;
 export const ISLAND_SEA_ALPHA='diffuseColor.a+=(1.-diffuseColor.a)*max(max(gSea.x,skyF),max(abs(gSea.y-gSea.z)*.34,uSeaBlue.w));diffuseColor.a+=(1.-diffuseColor.a)*swimFoam;}';
 export const ISLAND_SEA_OCEAN_HEAD='uniform vec4 uSeaT,uSeaS,uSeaBlue;uniform vec3 uSeaSky;uniform sampler2D uSeaFoam;vec4 gSea=vec4(0.),lc=vec4(.42,.5,.6,.06);'+SEA_LAG_GLSL;
