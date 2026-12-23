@@ -42,11 +42,13 @@ export interface WavePoint {
 export const DEFAULT_WAVE: WaveSpec = { H: 2.6, hollow: 1, peelSpeed: 6, tunnelLen: 3.8, dir: 1 };
 
 /** The breaks of the plan (2.5). Tunnel first: it is the one the first page shows. */
-export const WAVE_PRESETS: Record<"puddle" | "wall" | "green" | "giant", WaveSpec> = {
+export const WAVE_PRESETS: Record<"puddle" | "wall" | "green" | "giant" | "huge", WaveSpec> = {
   puddle: { H: 1.2, hollow: 0, peelSpeed: 3.2, tunnelLen: 1, dir: 1 },
   wall: { H: 2, hollow: 0.6, peelSpeed: 4.8, tunnelLen: 1.6, dir: 1 },
   green: { H: 2.6, hollow: 1, peelSpeed: 6, tunnelLen: 3.8, dir: 1 },
   giant: { H: 3.8, hollow: 0.85, peelSpeed: 6.9, tunnelLen: 4.6, dir: 1 },
+  /** Three storeys high: the surfer is a small figure on it. The water's big patterns double from H = 5 on (surfWave.ts uBig). */
+  huge: { H: 9, hollow: 0.9, peelSpeed: 11, tunnelLen: 3.4, dir: 1 },
 };
 
 /** Rows of the table along the side view, and stages. */
