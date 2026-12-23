@@ -58,10 +58,10 @@ const at=(x:number,y:number,z:number)=>new T.Matrix4().makeTranslation(x,y,z);
 
 export const createSandRoom=(ports:SandRoomPorts)=>atOnce(sandRoomSteps(ports));
 /** The room a little at a time while the island plays on (sandSteps.ts); null = `wanted` said no on the way. `?sand_at_once=1` = in one go, as before. */
-export async function sandRoomSoon(ports:SandRoomPorts,wanted:()=>boolean):Promise<SandRoom|null>{
+export async function sandRoomSoon(ports:SandRoomPorts,wanted:()=>boolean,/** makes a program in an island frame (sandIsland.ts) */beside?:(o:T.Object3D)=>Promise<void>):Promise<SandRoom|null>{
  if(/[?&]sand_at_once=1/.test(location.search))return createSandRoom(ports);
  const r=ports.renderer,cam=new T.OrthographicCamera(-1,1,1,-1,0,1),geo=new T.PlaneGeometry(2,2),compile=plainCompile(r);
- return slowly(sandRoomSteps(ports),{wanted,compile:(o,c,s)=>compile(o,c,s),target:t=>r.setRenderTarget(t),
+ return slowly(sandRoomSteps(ports),{wanted,beside,/* asked for as it is drawn (draw(): no tone curve), else a second program is made in the first picture */compile(o,c,s){const tone=r.toneMapping;r.toneMapping=T.NoToneMapping;try{compile(o,c,s);}finally{r.toneMapping=tone;}},target:t=>r.setRenderTarget(t),
   carry(mats){const scene=new T.Scene();for(const m of mats)scene.add(new T.Mesh(geo,m));return {scene,cam};},
   programs(m){const q=r.properties.get(m) as {programs?:Map<string,{isReady():boolean;getUniforms():unknown;getAttributes():unknown}>};return q.programs?.values()??[];}});}
 export function* sandRoomSteps(ports:SandRoomPorts){
@@ -453,6 +453,7 @@ export function* sandRoomSteps(ports:SandRoomPorts){
  const onBuilt=new Set<(what:SandBuilt)=>void>(),onWave=new Set<(r:SandReport)=>void>();
  function judged(r:SandReport){const now=performance.now();
   if(r.strength>.9&&r.touched&&fresh('undo')){hintSeen('undo');undoHintTo=now+7000;set({undoHint:true});}if(!stroke&&!grab.held)sim.settle();onWave.forEach(f=>f(r));}
+ const makeProbe=()=>{const sun=islandSun(island),WHITE:RGB=[.98,.98,.96],TAN:RGB=[.86,.75,.6];return sun?createProbe([{c:WHITE},{c:WHITE,shade:true},{c:TAN},{c:TAN,shade:true},...FLAG_COLOURS.map(f=>({c:new T.Color(f).convertLinearToSRGB().toArray() as RGB}))],cam,sun):null;};
  /** The island's own displayed sand and sea colours at this beach: the plot is drawn in them, so its rim disappears into the island. */
  function sampleIsland(){try{const gl=renderer.getContext(),px=new Uint8Array(4),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
    const save={b:blend};blend=1;placeCamera();renderer.setRenderTarget(null);renderer.autoClear=true;renderer.render(island,cam);
@@ -462,7 +463,7 @@ export function* sandRoomSteps(ports:SandRoomPorts){
    const s=read([[2.5,11.2],[13.5,11.2],[1.2,9.5],[14.8,9.5],[8,11.7],[4,10.6],[12,10.6]]);
    // SAND-6: the sand view looks down past the open sea, so the water is read from where a player stands and looks out
    const far=cam.far;cam.far=140;toWorld(cam.position.set(8,BEACH.sea+5,9));toWorld(tmpV.set(8,BEACH.sea,-14));cam.lookAt(tmpV);cam.updateMatrixWorld();cam.updateProjectionMatrix();
-   /* SAND-20: known colours in the island's own light: white and sand in the sun and in the shade, then the flags */const sunNow=islandSun(island),WHITE:RGB=[.98,.98,.96],TAN:RGB=[.86,.75,.6],probe=sunNow?createProbe([{c:WHITE},{c:WHITE,shade:true},{c:TAN},{c:TAN,shade:true},...FLAG_COLOURS.map(f=>({c:new T.Color(f).convertLinearToSRGB().toArray() as RGB}))],cam,sunNow):null;if(probe)island.add(probe.mesh);
+   /* SAND-20: known colours in the island's own light: white and sand in the sun and in the shade, then the flags */const probe=makeProbe();if(probe)island.add(probe.mesh);
    let seen:(RGB|null)[]=[],skyNow:RGB|null=null;try{renderer.render(island,cam);renderer.setRenderTarget(null);if(probe)seen=probe.read(gl,W,H);
     const q:number[][]=[];for(const [u,v] of [[.2,.9],[.35,.9],[.5,.9],[.65,.9],[.8,.9]]){gl.readPixels(Math.round(u*W),Math.round(v*H),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);if(px[3])q.push([px[0]/255,px[1]/255,px[2]/255]);}q.sort((a,b)=>a[0]+a[1]+a[2]-b[0]-b[1]-b[2]);skyNow=(q[q.length>>1] as RGB|undefined)??null;}finally{if(probe){island.remove(probe.mesh);probe.dispose();}}
    const w=read([[8,-6],[4,-7],[12,-7],[6,-9],[10,-9],[2,-9],[14,-9]]),o=read([[8,-34],[0,-36],[16,-36],[4,-42],[12,-42],[-6,-40],[22,-40]]);cam.far=far;cam.updateProjectionMatrix();placeCamera();
@@ -480,7 +481,7 @@ export function* sandRoomSteps(ports:SandRoomPorts){
    seen2(w,U.uSeaCol.value,.785);seen2(o,U.uDeepCol.value,.765);
    blend=save.b;}catch{/* keep the defaults */}
   const c=U.uSandCol.value;const l=U.uLight.value;sandInst.setRGB(c.x/l.x,c.y/l.y,c.z/l.z);}
- function close(){if(disposed)return;disposed=true;showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
+ function close(){if(disposed)return;disposed=true;freePlates();showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
   el?.removeEventListener('pointerdown',down);el?.removeEventListener('pointermove',moved);el?.removeEventListener('pointerup',up);el?.removeEventListener('pointercancel',up);el?.removeEventListener('pointerleave',left);el?.removeEventListener('wheel',wheel);el?.removeEventListener('contextmenu',menu);
   window.removeEventListener('keydown',key);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',blur);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',vis);
   eng.dispose();openShore(null);shade?.dispose();froth.dispose();U.uRipple.value.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [lieGeo,sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [lieMat,sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();wallGhost.dispose();held.dispose();toolShadeMat.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
@@ -498,16 +499,17 @@ export function* sandRoomSteps(ports:SandRoomPorts){
  const softenPixels=()=>{const r=renderer.getPixelRatio();if(!coarse||r<=SAND_PX||/[?&]sandpx=0/.test(location.search))return;ratioWas=r;setRatio(SAND_PX);};
  const sharpenPixels=()=>{if(!ratioWas)return;const r=ratioWas;ratioWas=0;try{setRatio(r);renderer.setRenderTarget(null);renderer.render(island,cam);}catch(e){console.error('sand: ratio',e);}};
  /* every program is there before the first picture */yield {scene:view,cam};if(shade)yield {scene:shade.scene,cam:shade.cam,target:shade.target};yield {scene:bgScene,cam:bgCam};
+ /* ... also the colour plates' (sampleIsland): this one keeps their program until they were read */let plates=makeProbe();if(plates)yield {beside:plates.mesh};const freePlates=()=>{plates?.dispose();plates=null;};
  /* SAND-24 */let pairOff=0;
  const api={
   spotId:spot.id,/** made, but not wanted any more */close,
   get view(){return state;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
   /** The island pauses and the camera starts its move in. */
-  open(){/* the player may have moved while it was made */from.p.copy(town.position);from.q.copy(town.quaternion);from.fov=town.fov;from.near=town.near;from.far=town.far;cover=holdIslandCover();try{showPeople=hidePeople(island,ports.people?.()??[]);}catch(e){console.error('sand: people',e);}/* owner: the character never shows here */sound.open();/* SAND-8 */document.querySelector('.town-app')?.classList.add('room-inpage-inside');
+  open(){/* the player may have moved while it was made */from.p.copy(town.position);from.q.copy(town.quaternion);from.fov=town.fov;from.near=town.near;from.far=town.far;cover=holdIslandCover();try{showPeople=hidePeople(island,ports.people?.()??[]);}catch(e){console.error('sand: people',e);}/* owner: the character never shows here */setTimeout(()=>{if(!disposed)sound.open();},0);/* SAND-8; on its own: 45 ms on a slow phone */document.querySelector('.town-app')?.classList.add('room-inpage-inside');
    // the rooms' class hides the island HUD by visibility; a few of its children set their own (the minimap's arrow): they go too
    hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;softenPixels();
-   aspect=town.aspect;if(eng.fit&&aspect>=1)try{standing=standingOn(island,root.matrix,A);eng.clearGround?.((standing?.userData.stands as ((x:number,z:number,r:number)=>boolean)|undefined)??(()=>false));}catch(e){console.error('sand: what stands on the beach',e);}sampleIsland();syncTowers(0);
-   if(eng.kind==='physics')try{const all=root.children.filter(o=>!o.visible)/* SAND-19: the hand's ring and marks too */,was=all.map(o=>o.visible),n=crumbMesh.count;for(const o of all)o.visible=true;crumbMesh.count=1;placeCamera();plain(view,cam);all.forEach((o,i)=>{o.visible=was[i];});crumbMesh.count=n;}catch{/* not warmed */}/* SAND-9: every program is ready before the first frame */
+   aspect=town.aspect;if(eng.fit&&aspect>=1)try{standing=standingOn(island,root.matrix,A);eng.clearGround?.((standing?.userData.stands as ((x:number,z:number,r:number)=>boolean)|undefined)??(()=>false));}catch(e){console.error('sand: what stands on the beach',e);}sampleIsland();freePlates();syncTowers(0);
+   if(eng.kind==='physics')try{const all=root.children.filter(o=>!o.visible)/* SAND-19: the hand's ring and marks too */,was=all.map(o=>o.visible),n=crumbMesh.count;for(const o of all)o.visible=true;crumbMesh.count=1;placeCamera();const tone=renderer.toneMapping;renderer.toneMapping=T.NoToneMapping;/* as draw() */try{plain(view,cam);}finally{renderer.toneMapping=tone;}all.forEach((o,i)=>{o.visible=was[i];});crumbMesh.count=n;}catch{/* not warmed */}/* SAND-9: every program is ready before the first frame */
    window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},
   /** The HUD's input surface. */
   attach(node:HTMLElement|null){if(el===node)return;el=node;measure();if(!node)return;node.addEventListener('pointerdown',down);node.addEventListener('pointermove',moved);node.addEventListener('pointerup',up);node.addEventListener('pointercancel',up);node.addEventListener('pointerleave',left);node.addEventListener('wheel',wheel,{passive:false});node.addEventListener('contextmenu',menu);},
