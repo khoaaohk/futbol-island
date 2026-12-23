@@ -1,0 +1,76 @@
+// The surf wave's shape: no self-crossing, normals out of the water, table = curve, CPU = the GLSL formulas.
+const assert = require("assert"), fs = require("fs"), path = require("path"), ts = require("typescript");
+const src = fs.readFileSync(path.join(__dirname, "../lib/surf/waveShape.ts"), "utf8");
+const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+const m = { exports: {} }; new Function("module", "exports", "require", js)(m, m.exports, require);
+const W = m.exports, R = W.WAVE_ROWS;
+assert(!/from ["']three/.test(src), "waveShape stays free of three.js");
+
+// 1. the table is the curve
+for (const h of [1, 0.6, 0]) {
+  const T = W.waveTable(h);
+  for (let s = 0; s < 5; s++) for (let k = 0; k < R; k++) {
+    const p = W.evalCurve(T.controls[s], k / (R - 1));
+    for (let j = 0; j < 4; j++) assert(Math.abs(p[j] - T.data[(s * R + k) * 4 + j]) < 1e-5, `table ${h} ${s} ${k}`);
+    if (k) assert(T.arc[s * R + k] > T.arc[s * R + k - 1], "length grows");
+  }
+}
+
+// 2. no self-crossing up to stage 3.4 (a less hollow tunnel tangles a little earlier while it collapses: the foam covers it from 3.2)
+const side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+const crossings = (spec, D) => {
+  const c = []; for (let k = 0; k < R; k++) c.push(W.sideView(D, k / (R - 1), spec).slice(0, 2));
+  let n = 0;
+  for (let i = 0; i < R - 1; i++) for (let j = i + 2; j < R - 1; j++)
+    if (side(c[i], c[i + 1], c[j]) * side(c[i], c[i + 1], c[j + 1]) < 0 && side(c[j], c[j + 1], c[i]) * side(c[j], c[j + 1], c[i + 1]) < 0) n++;
+  return n;
+};
+for (const hollow of [1, 0.85, 0.6, 0]) for (const tunnelLen of [1.2, 3.8, 6]) {
+  const spec = { ...W.DEFAULT_WAVE, hollow, tunnelLen };
+  for (let b = 0; b <= (hollow === 1 ? 3.401 : hollow === 0.85 ? 3.351 : hollow ? 3.201 : 4); b += 0.05) assert.equal(crossings(spec, W.dOfStage(b, tunnelLen)), 0, `hollow ${hollow} stage ${b.toFixed(2)}`);
+}
+
+// 3. normals and frames, both directions
+for (const dir of [1, -1]) {
+  const spec = { ...W.DEFAULT_WAVE, dir }, time = 12.3;
+  for (let D = -30; D < 30; D += 0.13) for (let t = 0; t <= 1; t += 0.021) {
+    const p = W.waveAt(D, t, time, spec), n = p.normal;
+    assert(Math.abs(Math.hypot(n.x, n.y, n.z) - 1) < 1e-6, "unit normal");
+    assert(Math.abs(n.x * p.tangent.x + n.y * p.tangent.y) < 1e-6, "normal stands on the side view");
+    assert(Math.abs(n.x * p.along.x + n.y * p.along.y + n.z * p.along.z) < 1e-6, "normal stands on the crest line");
+    // against finite differences of the real surface
+    const e = 1e-4, a = W.waveAtZ(p.pos.z + e, t, time, spec).pos, b = W.waveAtZ(p.pos.z - e, t, time, spec).pos;
+    const dx = (a.x - b.x) / (2 * e), dy = (a.y - b.y) / (2 * e), l = Math.hypot(dx, dy, 1);
+    const near = [5, 0.6, -0.5, -1.7, -5.5, -7.5].some(k => Math.abs(D - k) < 0.01);
+    if (!near) assert(Math.abs((n.x * dx + n.y * dy + n.z) / l) < 2e-3, `slope along z at D ${D.toFixed(2)} t ${t.toFixed(2)}`);
+  }
+  const up = (D, t) => W.waveAt(D, t, time, spec).normal.y;
+  assert(up(6, 0.1) > 0.8 && up(-3, 0.92) > 0.8 && up(-3, 0.98) > 0.9, "back and trough face up");
+  let roof = 1; for (let t = 0.6; t < 0.75; t += 0.01) roof = Math.min(roof, up(-3, t));
+  assert(roof < -0.9, "tunnel roof faces down");
+  assert(Math.abs(W.zOfD(W.dOfZ(7, time, spec), time, spec) - 7) < 1e-9, "z and D invert");
+}
+
+// 4. stage: inverse, slope, and the shader's own text run as JavaScript
+const toJs = W.WAVE_GLSL.replace(/float (\w+)\(float (\w+), float (\w+)\)\{/g, "function $1($2,$3){").replace(/float (\w+) =/g, "const $1 =");
+const G = new Function("clamp", `${toJs}; return { waveStage, waveStageSlope, waveCrest, waveCrestSlope };`)((v, a, b) => Math.min(b, Math.max(a, v)));
+for (const L of [1.2, 3.8, 6]) for (let D = -34.003; D < 34; D += 0.037) {
+  assert(Math.abs(G.waveStage(D, L) - W.stageOf(D, L)) < 1e-9);
+  assert(Math.abs(G.waveStageSlope(D, L) - W.stageSlope(D, L)) < 1e-9);
+  assert(Math.abs(G.waveCrest(D, L) - W.crestHeight(D, L)) < 1e-9);
+  assert(Math.abs(G.waveCrestSlope(D, L) - (W.crestHeight(D + 1e-5, L) - W.crestHeight(D - 1e-5, L)) / 2e-5) < 1e-4);
+  const b = W.stageOf(D, L); if (b > 0 && b < 4) assert(Math.abs(W.dOfStage(b, L) - D) < 1e-6);
+}
+
+// 5. the board: on the water, nearest place finds itself, the height dial goes up
+const spec = W.DEFAULT_WAVE;
+for (let D = -5; D < 4; D += 0.5) {
+  let last = -9;
+  for (let s = 0; s <= 1; s += 0.1) {
+    const p = W.waveFoot(D, s, 3, spec);
+    assert(p.pos.y >= last - 0.02, `higher s is higher water, D ${D} s ${s.toFixed(1)}`); last = p.pos.y;
+    const q = W.sideView(D, W.nearestT(D, p.pos.x, p.pos.y, spec), spec);
+    assert(Math.hypot(q[0] * spec.H - p.pos.x, q[1] * spec.H - p.pos.y) < 1e-3, "nearestT");
+  }
+}
+console.log("surf-wave: ok");
