@@ -7919,6 +7919,11 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - New ground (a path, a plate, a lawn at another height): run `node scripts/gen-ground-drop.cjs s2` and `old`, then `node tests/ground-contact.cjs`.
 - Not measured on a phone.
 
+### Bug round B (Dec 23 2026, branch `update-6`; needs the island bake; not measured on a phone)
+- Boards read from both sides: `bothFaces` / a second atlas quad (+2 triangles a board, no material, texture or draw added). Clipped 80-triangle ball shrubs are leaf mounds (`leafMound`, 20 triangles each). Whole island (stadium world) 1,348,192 -> about 1,347,000 triangles.
+- Sugar cane: three thin leaves a stem instead of one bar (farmDecor's blade instances, +108 instances = 1,296 triangles, same draw; warm phones still thin it).
+- Ride camera (`camViews/rideClear.ts`): it starts a new search 0.1 s after the last (was 0.2 s); still at most `RC.step` 10 candidates a frame, so the worst frame is unchanged. One speed cap for round + up + nearer together.
+
 ### Look fixes 3 (Dec 23 2026, branch `look-fixes-3`; needs the island bake; not measured on a phone)
 
 - **Flat boxes are joinery** (`propBox`, softBox.ts): the puff rounds each axis by its own size, so a flat board lost up to 40 % of its width over a few
