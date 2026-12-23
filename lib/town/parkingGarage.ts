@@ -99,7 +99,7 @@ export function buildParkingGarage(o:{doc:Document;textures:T.Texture[];material
  const len=G.maxZ-G.minZ,wid=G.maxX-G.minX;
  parts.push(rounded(.32,1.05,len,.12,CONCRETE,-2.8,.55,(G.minZ+G.maxZ)/2,2),rounded(.32,1.05,len,.12,CONCRETE,24.8,.55,(G.minZ+G.maxZ)/2,2),rounded(wid,1.05,.32,.12,CONCRETE,11,.55,-9.8,2));
  const doorL=GARAGE_ENTRANCE.x-GARAGE_ENTRANCE.w/2,doorR=GARAGE_ENTRANCE.x+GARAGE_ENTRANCE.w/2;
- parts.push(rounded(doorL-G.minX,1.05,.32,.12,CONCRETE,(G.minX+doorL)/2,.55,45.8,2),rounded(G.maxX-doorR,1.05,.32,.12,CONCRETE,(doorR+G.maxX)/2,.55,45.8,2));
+ parts.push(rounded(doorL-.03-G.minX,1.05,.32,.12,CONCRETE,(G.minX+doorL-.03)/2,.55,45.8,2),rounded(G.maxX-doorR-.03,1.05,.32,.12,CONCRETE,(doorR+.03+G.maxX)/2,.55,45.8,2));// they end 3 cm inside the door posts (flush, the jambs flickered)
  // a pier behind the street-side P sign (it used to hang in front of a panel)
  parts.push(rounded(1.9,2.95,.26,.1,CONCRETE_DARK,23,1.47,46.3,2));
  // Columns: concrete, a yellow sleeve and two black bands at the foot (the safety stripes)

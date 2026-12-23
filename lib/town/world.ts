@@ -558,7 +558,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       if(n){const a=(n-1)*(rows+2),b=n*(rows+2);for(let r=0;r<rows+1;r++)idx.push(a+r,a+r+1,b+r,b+r,a+r+1,b+r+1);}
     }
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();
-    const m=new T.Mesh(g,trail);m.position.set(cx,BK_SQUARE.y,cz);m.receiveShadow=true;m.name='beach-kitchen-square';town.add(m);
+    const m=new T.Mesh(g,trail);m.position.set(cx,BK_SQUARE.y+.004,cz);/* 4 mm over the coast promenade's slab, whose west end (x -49.5..-43) lies under the square: at one height the two flickered */m.receiveShadow=true;m.name='beach-kitchen-square';town.add(m);
   }if(paceDue())yield;
   // (?elev=1, west audit Nov 26) a rigid prop on a grade is SEATED: anchored at the lowest ground under its footprint (r m either way), so no leg or post
   // floats at the downhill end (the uphill end stands a few cm into the ground instead). On level ground this is anchored(x, z).
@@ -1057,7 +1057,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(let i=0;i<stairCount;i++){if(paceDue())yield;
     const top=9.23-i*stairRise,z=70+(i+.5)*stairRun;
     shadeStair(stairSurface(441.5,z,3,stairRun,top),0,1,i);
-    const nosing=box(3,.035,.08,'#eddfbb',441.5,top+.012,z+stairRun/2-.04);nosing.userData.skipRoofObstacle=true;
+    const nosing=box(3.02,.035,.09,'#eddfbb',441.5,top+.012,z+stairRun/2-.04);/* 1 cm proud of the step's sides, 5 mm of its riser: flush, they flickered */nosing.userData.skipRoofObstacle=true;
     for(const x of [440,443]){if(paceDue())yield;
       const post=cylinder(.035,1.1,'#477c6a',x,top+.55,z);post.userData.skipRoofObstacle=true;
       museumRails.push({x:x-230,z:z+80,w:.13,d:stairRun+.03,floor:Math.max(0,top-.5),top:top+1.15});
@@ -1077,7 +1077,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(let i=0;i<stairCount;i++){if(paceDue())yield;
     const top=18.23-i*9/stairCount,z=67.5+(i+.5)*stairRun;
     shadeStair(stairSurface(424.3,z,3,stairRun,top),0,1,i);
-    const nosing=box(3,.035,.08,'#eddfbb',424.3,top+.012,z+stairRun/2-.04);nosing.userData.skipRoofObstacle=true;
+    const nosing=box(3.02,.035,.09,'#eddfbb',424.3,top+.012,z+stairRun/2-.04);nosing.userData.skipRoofObstacle=true;
     for(const x of [422.8,425.8]){if(paceDue())yield;
       const post=cylinder(.035,1.1,'#477c6a',x,top+.55,z);post.userData.skipRoofObstacle=true;
       museumRails.push({x:x-230,z:z+80,w:.13,d:stairRun+.03,floor:top-.5,top:top+1.15});
@@ -1800,7 +1800,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const z=gh.z+side*9;
     box(4.2,.15,.22,'#477c6a',gh.x,3.5,z);
     for(const x of [200,204]){if(paceDue())yield;
-      box(.16,3.5,.16,'#477c6a',x,1.75,z);
+      box(.2,3.5,.22,'#477c6a',x,1.75,z);// round the cream steel post (0.16 x 0.18): one size with it, the two flickered through each other
       // Signs audit (Nov 25 2026): the open leaves are 2.6 m tall (were 3.3 m: their outer stiles, 1.7 m out, rose into GROW &
       // SHARE's words above the door); the frame and lintel stay 3.5 m.
       box(.1,2.5,1.6,'#97bcb0',x,1.45,z+side*.85);

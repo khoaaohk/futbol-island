@@ -369,7 +369,7 @@ export function puffRun(pts: readonly RunPt[], o: RunOpts): { geo: T.BufferGeome
       cx += p.x + d[0] * s * h * .75; cy += yy; cz += p.z + d[1] * s * h * .75; }
     const tip = pos.length / 3; pos.push(cx / m, Math.min(cy / m + capH * .3, p.top), cz / m); tint.push(...ct); crown.push(.3);
     for (let j = 0; j < m - 1; j++) { const a = base + j, b = a + 1, c = ring + j, dd = c + 1; if (e) idx.push(a, c, b, b, c, dd); else idx.push(a, b, c, b, dd, c); }
-    for (let j = 0; j < m - 1; j++) if (e) idx.push(ring + j, tip, ring + j + 1); else idx.push(ring + j, ring + j + 1, tip);
+    for (let j = 0; j < m; j++) { const q = (j + 1) % m; if (e) idx.push(ring + j, tip, ring + q); else idx.push(ring + j, ring + q, tip); }// the last one closes it between the two feet
     endRows[e] = [ring, tip];
   });
   // Polish Nov 27 2026 (owner shots 193 / 200: the west terrace wall "has no base", a slab hanging in the air): the quads above are
@@ -392,7 +392,9 @@ export function puffRun(pts: readonly RunPt[], o: RunOpts): { geo: T.BufferGeome
     for (let t = 0; t < idx.length; t += 3) {
       const tri = [idx[t], idx[t + 1], idx[t + 2]], rows = tri.map(g => g < n * m ? Math.floor(g / m) : -1);
       const ext = rows.some(r => r < 0), lo = Math.min(...rows.filter(r => r >= 0)), hi = Math.max(...rows.filter(r => r >= 0));
-      const mine = ext ? (lo === 0 && s === 0 && tri.some(g => g >= n * m && endRows[0] && g <= endRows[0][1])) || (hi === n - 1 && e === n - 1 && tri.some(g => endRows[1] && g >= endRows[1][0])) : lo >= s && hi <= e;
+      // an end's triangles go with the piece at that end. Looks audit (Dec 22 2026): the fan's own (no vertex on a wall row) were in no
+      // piece, so every wall end and gate pier stood open: you looked into the hollow wall
+      const mine = ext ? (endRows[0] && tri.some(g => g >= endRows[0][0] && g <= endRows[0][1]) ? s === 0 : e === n - 1) : lo >= s && hi <= e;
       if (mine) li.push(...tri.map(v));
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(lp, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(ln, 3));

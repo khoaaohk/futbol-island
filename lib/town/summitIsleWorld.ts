@@ -562,7 +562,7 @@ function* buildSummitIsleNow__steps(t:SummitTools){
    if(softOn()){// thatchHut.ts (owner shot 170): textured drum, thatch skirts on the same cone envelope (roof landing unchanged), door, window
     const low=softLow(),seed=h.x*.37+h.z*.11,tin=(t:Float32Array)=>t.map(v=>v*.86);// bakeShaded lifts lit faces ~1.14x
     const w=hutWall(R,top-base,seed,low);bakeShaded(piece,w.geo,wallC,tin(w.tint),at(h.x,base,h.z));
-    const r=thatchRoof(R+.75,HUT_CONE,seed,low);bakeShaded(piece,r.geo,roofC,tin(r.tint),at(h.x,top+HUT_CONE_LIFT-HUT_CONE/2,h.z));
+    const r=thatchRoof(R+.75,HUT_CONE,seed,low,{r:R,y:HUT_CONE/2-HUT_CONE_LIFT});bakeShaded(piece,r.geo,roofC,tin(r.tint),at(h.x,top+HUT_CONE_LIFT-HUT_CONE/2,h.z));
     for(const p of onDrum(hutDoor(1.05,1.9,low),0,R-.03))bake(piece,p.geo,p.color,at(h.x,dg,h.z,0,yaw(h.door),0));
    }else{
    bake(piece,new T.CylinderGeometry(R,R,top-base,16),wallC,at(h.x,(base+top)/2,h.z));
