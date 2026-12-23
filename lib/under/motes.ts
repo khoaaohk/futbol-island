@@ -25,7 +25,10 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;vec3 v=
 #include <colorspace_fragment>
 }`});
  const e=new T.Points(g,m);e.frustumCulled=false;e.renderOrder=30;e.name='under-motes';let next=0;
- return{points:e,size(h:number,fov:number){m.uniforms.uPx.value=h/(2*Math.tan(fov*Math.PI/360));},
+ return{points:e,
+  /** The springs and the strings of bubbles stand on the floor as it is known now. */
+  settle(v:readonly {y:number}[],l:readonly {y:number}[]){let j=specks;for(const b of v)for(let q=0;q<each;q++,j++)p[j*3+1]=b.y;for(const b of l)for(let q=0;q<7;q++,j++)p[j*3+1]=b.y;const a=g.getAttribute('position') as T.BufferAttribute;a.clearUpdateRanges();a.needsUpdate=true;},
+  size(h:number,fov:number){m.uniforms.uPx.value=h/(2*Math.tan(fov*Math.PI/360));},
   /** A breath: a few bubbles from (x, y, z). */
   puff(x:number,y:number,z:number,t:number,count=5){for(let q=0;q<count;q++){const j=b0+next;next=(next+1)%BREATH;p[j*3]=x+(q%3-1)*.05;p[j*3+1]=y;p[j*3+2]=z+(q%2-.5)*.07;k[j*4+1]=t+q*.07;}for(const [n2,s] of [['position',3],['aK',4]] as const){const a=g.getAttribute(n2) as T.BufferAttribute;a.clearUpdateRanges();a.addUpdateRange(b0*s,BREATH*s);a.needsUpdate=true;}},
   dispose(){g.dispose();m.dispose();}};}
@@ -36,4 +39,5 @@ export function createHalos(U:WaterUniforms,max:number){
  fragmentShader:'varying vec3 vC;void main(){float r=length(gl_PointCoord*2.-1.);float a=max(0.,1.-r);gl_FragColor=vec4(vC*a*a*.42,1.);}'});
  const e=new T.Points(g,m);e.frustumCulled=false;e.renderOrder=28;e.visible=false;e.name='under-halos';
  return{points:e,size(h:number,fov:number){m.uniforms.uPx.value=h/(2*Math.tan(fov*Math.PI/360));},
+  get count(){return n;},settle(from:number,l:readonly (readonly [number,number,number,number,string])[]){l.forEach((j,i)=>{p[(from+i)*3+1]=j[1];});g.getAttribute('position').needsUpdate=true;},
   add(x:number,y:number,z:number,col:T.Color){if(n>=max)return;p.set([x,y,z],n*3);c.set([col.r*255,col.g*255,col.b*255],n*3);n++;g.setDrawRange(0,n);e.visible=true;for(const a of ['position','color'])g.getAttribute(a).needsUpdate=true;},dispose(){g.dispose();m.dispose();}};}

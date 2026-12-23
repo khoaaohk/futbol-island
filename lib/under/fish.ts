@@ -13,11 +13,11 @@ function fishGeometry(fine:boolean){
  leaf(0,.0,-.30,0,.21,-.60,0,.07,-.50,0,-.07,-.50,0,-.21,-.60);leaf(0,.17,.20,0,.29,-.06,0,.12,-.22);if(fine){leaf(0,-.16,.06,0,-.25,-.12,0,-.10,-.20);leaf(.08,-.02,.16,.21,-.09,.0,.07,-.07,.04);leaf(-.08,-.02,.16,-.21,-.09,.0,-.07,-.07,.04);}
  const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(p),3));g.setIndex(ix);g.computeVertexNormals();return g;}
 export function createFish(U:WaterUniforms,schools:readonly School[],share=1){
- const m=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:/* glsl */`
+ const m=new T.ShaderMaterial({uniforms:{...U,uShift:{value:0}},side:T.DoubleSide,vertexShader:/* glsl */`
 attribute vec4 fA,fB,fC;attribute vec4 fD;attribute vec3 fE,fF,fG;
-uniform float uTime;uniform vec3 uDiver,uCam;varying vec3 vP,vN,vL,vA,vB,vC;varying float vM;
+uniform float uTime,uShift;uniform vec3 uDiver,uCam;varying vec3 vP,vN,vL,vA,vB,vC;varying float vM;
 // fA loop middle + turn | fB rx rz ry speed | fC phase, across, up, seed | fD size tall mark wobble
-vec3 at(float t){float a=fC.x+t*fB.w;float w=1.+.12*sin(a*3.+fA.w*5.);vec3 q=vec3(cos(a)*fB.x*w,sin(a*2.+fA.w*3.)*fB.z,sin(a)*fB.y*w);
+vec3 at(float t){float a=fC.x+(t-uShift)*fB.w;float w=1.+.12*sin(a*3.+fA.w*5.);vec3 q=vec3(cos(a)*fB.x*w,sin(a*2.+fA.w*3.)*fB.z,sin(a)*fB.y*w);
  vec3 r=normalize(vec3(cos(a)*fB.y,0.,sin(a)*fB.x));q+=r*fC.y+vec3(0.,fC.z,0.);q+=.12*fD.w*sin(t*vec3(.9,1.3,.7)+fC.w*vec3(9.,5.,7.));
  float c=cos(fA.w),s=sin(fA.w);q=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s)+fA.xyz;
  vec3 d=q-uDiver;float l=length(d);q+=d/max(l,.05)*(1.-smoothstep(.6,4.6,l))*2.5;q.y=min(q.y,-.35);return q;}
@@ -42,4 +42,6 @@ void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
     [E,F,G].forEach((b,j)=>{b[k*3]=c[j].r*255;b[k*3+1]=c[j].g*255;b[k*3+2]=c[j].b*255;});}});
   ([['fA',A,4],['fB',B,4],['fC',C,4],['fD',D,4],['fE',E,3],['fF',F,3],['fG',G,3]] as [string,Float32Array|Uint8Array,number][]).forEach(([nm,v,z])=>g.setAttribute(nm,new T.InstancedBufferAttribute(v,z,v instanceof Uint8Array)));
   g.instanceCount=n;const mesh=new T.Mesh(g,m);g.boundingSphere=new T.Sphere(new T.Vector3(one.x,one.y,one.z),Math.max(one.rx,one.rz)*1.15+one.w+3);mesh.name='under-fish-'+(near?'near':'far');group.add(mesh);geos.push(g);}
- return{group,dispose(){geos.forEach(g=>g.dispose());m.dispose();}};}
+ return{group,
+  /** All schools are at the start of their run at time t. */
+  meet(t:number){m.uniforms.uShift.value=t;},dispose(){geos.forEach(g=>g.dispose());m.dispose();}};}

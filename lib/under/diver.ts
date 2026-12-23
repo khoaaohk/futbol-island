@@ -31,18 +31,26 @@ export function createDiver(){
    for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const q=b+j*(nu+1)+i;if(up>0)ix.push(q,q+nu+1,q+nu+2,q,q+nu+2,q+1);else ix.push(q,q+nu+2,q+nu+1,q,q+1,q+nu+2);}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();gone.push(g);for(const n of ['left-ankle','right-ankle'])joint(n).add(new T.Mesh(g,mat));}
  const pose:SwimRigPose={w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'clean',shake:0,under:0,tilt:0,glide:0,bank:0,bob:0},motion={facing:0,swim:pose,turnSmoothing:5};
- const hips=['left-hip','right-hip'].map(joint),knees=['left-knee','right-knee'].map(joint),ankles=['left-ankle','right-ankle'].map(joint),head=joint('player-chest');let phase=0,joy=0;
- return{root,rig,
+ const hips=['left-hip','right-hip'].map(joint),knees=['left-knee','right-knee'].map(joint),ankles=['left-ankle','right-ankle'].map(joint),head=joint('player-chest');let phase=0,joy=0,calm=0,rest=0,gaze=0,face:'happy'|'neutral'='neutral';
+ const mouth=new T.Vector3(),MOUTH=new T.Vector3();{const d=beanBodyDims((look as {build?:'regular'}).build??'regular');MOUTH.set(.05,d.faceY-d.faceRY*.55-(d.attach.headTop.y-d.attach.chest.headTop.y),.36);}
+ const show=(e:'happy'|'neutral')=>{if(e!==face){face=e;rig.setExpression(e);}};
+ return{root,rig,/** Where the bubbles come from (world). */mouth,face:show,
   /** A found football: a happy turn. */
-  cheer(){joy=1.1;rig.setExpression('happy');},
+  cheer(){joy=1.6;show('happy');},
   frame(s:SwimState,dt:number,reduced:boolean){
-   const top=s.atTop;joy=Math.max(0,joy-dt);if(joy===0&&dt>0)rig.setExpression('neutral');
-   pose.kind=s.under>.12||s.speed>1.2?'crawl':'tread';pose.under=Math.min(1,s.under*1.6);
-   // Under water: long kicks from the hip with the fins, the arms resting back along the body; a few arm strokes when setting off.
-   pose.effort=top?Math.min(1,s.speed/3):.12+.22*s.effort*Math.max(0,1-s.speed/3.6);phase+=dt*(top?4.4:2.6+3.2*s.effort);pose.phase=phase;pose.bob=top?.05*Math.sin(s.time*1.6):0;
-   root.position.set(s.x,s.y,s.z);root.rotation.set(-s.pitch*Math.min(1,s.under*1.4),s.yaw,-s.roll-(joy>0&&!reduced?Math.sin((1.1-joy)/1.1*Math.PI)**2*0:0),'YXZ');rig.root.position.y=-1;
+   const top=s.atTop;joy=Math.max(0,joy-dt);
+   // Swimming: flat in the water, long kicks from the hip, arms back in the glide, a few strokes when setting off; the head looks where
+   // you steer. Resting: the body comes upright, turns half round to you, looks about and waves once.
+   calm=s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>.5?1:0;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6?'happy':'neutral');
+   gaze+=((s.yawV*.55+rest*.45*Math.sin(s.time*.7))-gaze)*(1-Math.exp(-dt*3));
+   pose.kind=!top&&rest<.5&&(s.under>.12||s.speed>1.2)?'crawl':'tread';pose.under=Math.min(1,s.under*1.6)*(1-rest);
+   pose.wave=calm>2.2&&calm<4.6&&!reduced?Math.sin(Math.min(1,(calm-2.2)/.4,(4.6-calm)/.4)*1.5708):0;pose.emoteT=calm;
+   pose.effort=top?Math.min(1,s.speed/3):.12+.30*s.effort*Math.max(0,1-s.speed/3.6);phase+=dt*(top?4.4:2.4+3.0*s.effort);pose.phase=phase;pose.bob=top?.05*Math.sin(s.time*1.6):0;
+   const flat=Math.min(1,s.under*1.4)*(1-rest),spin=joy>0&&!reduced?(1-joy/1.6):0,turn=spin*spin*(3-2*spin)*Math.PI*2;
+   root.position.set(s.x,s.y+rest*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat,s.yaw+rest*2.0,-s.roll*1.3-turn*(1-rest),'YXZ');rig.root.position.y=-1;
    rig.update(0,0,dt,s.time,reduced,motion);rig.root.position.set(0,-1,0);
-   if(s.under>.2&&!reduced){const k=s.under*(.25+.75*s.effort);for(let i=0;i<2;i++){const w=Math.sin(phase*1.35+i*Math.PI);hips[i].rotation.x+=.05*w*k-.10*s.under;knees[i].rotation.x+=.18*Math.max(0,-Math.sin(phase*1.35+i*Math.PI-.8))*k;ankles[i].rotation.x=1.0+.5*s.effort+.3*Math.sin(phase*1.35+i*Math.PI-1.3)*k;}head.rotation.x-=.10*s.under;}
+   if(s.under>.2&&!reduced){const k=s.under*(.45+.55*s.effort)*(1-.55*rest);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.30*w*k-.06)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
+   root.updateMatrixWorld();mouth.copy(MOUTH);head.localToWorld(mouth);
   },
   dispose(){rig.dispose();gone.forEach(g=>g.dispose());}};}
 export type Diver=ReturnType<typeof createDiver>;
