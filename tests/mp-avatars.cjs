@@ -436,7 +436,7 @@ assert(/castShadow=false/.test(read('lib/graphics/remoteAvatars.ts')),'batched f
  assert.equal(RA.drawnAs(M.Jetpack,0,false,false,NaN).jet,true,'no ground lookup (a room): unchanged');
  const src=read('lib/graphics/remoteAvatars.ts');
  assert.match(src,/if\(e\.wet\)\{/,'the swim pose follows the guard');assert.match(src,/pose\.mode===Mode\.Jetpack&&e\.jet&&e\.door>=1/,'no plume for a grounded jetpack');
- assert.match(src,/root3\.position\.set\(pose\.x,pose\.y\+e\.lift,pose\.z\)/,'a refused swimmer stands on the ground');
+ assert.match(src,/root3\.position\.set\(pose\.x,standY\(pose\.x,pose\.z,pose\.y\+e\.lift\),pose\.z\)/,'a refused swimmer stands on the ground');
  assert.match(read('components/Town.tsx'),/landAt:onLand/,'the island passes its land test');
  assert.match(read('lib/multiplayer/roomParty.ts'),/landAt: ctx\.landAt(, closeLabels: ctx\.closeLabels)? \}\);/);assert.match(read('lib/multiplayer/townBridge.ts'),/landAt: ctx\.landAt,/);
 }
