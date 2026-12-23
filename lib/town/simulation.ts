@@ -42,7 +42,7 @@ export function districtAt(z: number): District { return z < -24 ? 'lights' : z 
 export const TRUNK_CLEARANCE=.3;
 export function trunkCollider(x:number,z:number,trunkRadius:number):Obstacle{const r=trunkRadius+TRUNK_CLEARANCE;return {x,z,w:2*r,d:2*r,cornerRadius:r};}
 export function bushCollider(x:number,z:number,canopyRadius:number):Obstacle{const r=canopyRadius*.7;return {x,z,w:2*r,d:2*r,cornerRadius:r};}
-const turned={gap:0,nx:0,nz:0};
+export const turned={gap:0,nx:0,nz:0};
 /** Dec 22 2026 (owner: "like there is a hidden object" in the street): a car in a bend blocked with the upright box round it, 3.9 x 3.9 m for a
  *  3.6 x 1.9 m car. Distance from (x, z) to the turned box itself (negative inside it); `turned` keeps the outward unit normal there. */
 export function turnedGap(x:number,z:number,o:Obstacle){
@@ -226,7 +226,7 @@ function slideAlong(position:{x:number;z:number},velocity:{x:number;z:number},tx
 }
 /** WALK-STOPS (Dec 9 2026): the row slide (lib/town/rowSlide.ts: diagonal post fences and turned benches baked into cells, walkers
  *  only) lives in its own chunk, installed by Town after load (first-load JS budget) and by tests; until then the old response. */
-export type RowSlideImpl={slide:(position:{x:number;z:number},velocity:{x:number;z:number},tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,top:number,was:number,ix:number,iz:number,hit:(x:number,z:number)=>boolean)=>boolean;graze:(probes:number[],obstacles:Obstacle[],radius:number)=>boolean};
+export type RowSlideImpl={slide:(position:{x:number;z:number},velocity:{x:number;z:number},tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,top:number,was:number,ix:number,iz:number,hit:(x:number,z:number)=>boolean)=>boolean;graze:(probes:number[],obstacles:Obstacle[],radius:number)=>boolean;/** NOTCH-WALK (Dec 22 2026): on foot between two things (notchWalk.ts) */notch?:import('./notchWalk').NotchImpl};
 let rowImpl:RowSlideImpl|null=null;export function setRowSlide(impl:RowSlideImpl|null){rowImpl=impl;}
 /** Out of a collider the rider already overlaps (one that turned solid under it: the hostel's wall once a ride on the outside
  *  stair is a few treads down; standing still it would never get free, every step "into" it). Moved off the nearest face of the
@@ -265,7 +265,7 @@ export function stepPlayer(position: {x: number; z: number}, velocity: {x: numbe
   dt = Math.max(0, Math.min(dt, .25));
   const settings = TRAVEL_MODES[mode];
   const length = Math.hypot(input.x, input.z), speed = (mode === 'walk' && input.sprint ? 6 : settings.maxSpeed)*speedScale;
-  const blend = 1-Math.exp(-dt*(length ? settings.acceleration*accelScale : settings.braking)), was = Math.hypot(velocity.x,velocity.z), before = coast>0&&length ? was : 0;
+  const blend = 1-Math.exp(-dt*(length ? settings.acceleration*accelScale : settings.braking)), was = Math.hypot(velocity.x,velocity.z), before = coast>0&&length ? was : 0, wx = velocity.x, wz = velocity.z;
   velocity.x += ((length ? input.x/Math.max(1,length)*speed : 0)-velocity.x)*blend;
   velocity.z += ((length ? input.z/Math.max(1,length)*speed : 0)-velocity.z)*blend;
   // The gentler rate only for a real excess (a quarter of the top speed and more), blending back to the acceleration's below that.
@@ -277,6 +277,9 @@ export function stepPlayer(position: {x: number; z: number}, velocity: {x: numbe
   // A ground ride stops at the park pond's deep water (Nov 13 2026: past its wadeable shelf), as at the sea's edge; on foot you wade in.
   const body=(x:number,z:number)=>mode==='jetpack'?flightBlocked(x,z):(groundBlocked(x,z,obstacles,collisionRadius)||mode!=='walk'&&nearPond(x,z)&&pondDepthAt(x,z)>POND_DEPTH.ride)&&!(water&&water(x,z));
   const hit=nose>0?(x:number,z:number)=>{if(body(x,z))return true;const dx=x-position.x,dz=z-position.z,l=Math.hypot(dx,dz);return l>1e-6&&body(x+dx/l*nose,z+dz/l*nose);}:body;
+  // NOTCH-WALK: a walker held between two things rests or goes round, it does not shake (notchWalk.ts; off: undefined)
+  const nw=mode==='walk'&&length?rowImpl?.notch:undefined,sx=nw?input.x/length:0,sz=nw?input.z/length:0,fromX=position.x,fromZ=position.z;let shut=false,done=false;
+  if(nw?.rest(position,velocity,sx,sz,hit)){velocity.x=velocity.z=0;return;}
   for (let i=0; i<steps; i++) {
     const nx = position.x+velocity.x*dt/steps, nz = position.z+velocity.z*dt/steps;
     if (mode==='jetpack') {
@@ -289,12 +292,13 @@ export function stepPlayer(position: {x: number; z: number}, velocity: {x: numbe
     // A clear step is taken whole (checking x then z alone would stop a diagonal step whose x-only half grazes a collider it
     // already clears, the turn straight after a slide); a blocked one slides along the collider first.
     if (mode!=='jetpack') {
-      if (mode==='walk'&&rowImpl&&rowImpl.slide(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,length?speed:0,was,length?input.x/length:0,length?input.z/length:0,hit)) continue;
+      if (mode==='walk'&&rowImpl&&rowImpl.slide(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,length?speed:0,was,length?input.x/length:0,length?input.z/length:0,hit)) {shut=true;continue;}
       if (!hit(nx,nz)) {
         // Clear: the whole step. Where only one axis of it grazes a collider (a diagonal step past a round one, the turn straight
         // after a slide) the step is still taken when what it grazes is round; a box's corner keeps the axis response below.
         if (!body(nx,position.z)&&!body(position.x,nz) || contactNormal(position.x,position.z,[nx,position.z,position.x,nz],obstacles,collisionRadius) || mode==='walk'&&!!rowImpl&&rowImpl.graze([nx,position.z,position.x,nz],obstacles,collisionRadius)) {position.x=nx;position.z=nz;continue;}
       }
+      else if ((shut=true)&&nw?.step(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,speed,was,sx,sz,hit)) {done=true;continue;}
       else if (slideAlong(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,mode,length?speed:0,was,length?input.x/length:0,length?input.z/length:0,hit,nose)) continue;}
     const vx=velocity.x,vz=velocity.z,px=position.x,pz=position.z;
     if (!hit(nx,position.z)) position.x=nx; else velocity.x=0;
@@ -312,6 +316,7 @@ export function stepPlayer(position: {x: number; z: number}, velocity: {x: numbe
     // ahead is land (a coast or a deck edge still stops a ride, as before).
     if (RIDES_SLIDE[mode] && (vx||vz) && Math.hypot(position.x-px,position.z-pz)<Math.hypot(vx,vz)*dt/steps*.35 && !groundBlocked(nx,nz,[],collisionRadius)) slideRound(position,velocity,px,pz,vx,vz,dt/steps,hit);
   }
+  nw?.after(position,velocity,fromX,fromZ,wx,wz,was,sx,sz,shut,done);
 }
 
 const EDGE_SAMPLES=8,EDGE_RADIUS=2,EDGE_REUSE=.75;
