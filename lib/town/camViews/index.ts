@@ -10,7 +10,7 @@ import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,LAND_GUARD,
 import {createFarLayer,farComic,type FarLayer} from './far';
 import {createTierCtl,tierClass,tierInputs,tierQuery,tierMem,MID} from './tier';/* REL-10: pure, no imports of its own */
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
-import {propCamBoxes,carPieces,carAxis,vendingCamBoxes,splitEaves,type CarBox} from './props';/* CAM-FIX-6 (C), CAM-FIX-7 */
+import {propCamBoxes,carPieces,CAR_CAM,carAxis,vendingCamBoxes,splitEaves,type CarBox} from './props';/* CAM-FIX-6 (C), CAM-FIX-7 */
 import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
 import {awningBoxes} from './awnings';/* CTL-2 (1): the comic facades' awnings as camera boxes */
 import {light2Wanted,light2Look} from './light2';/* LIGHT-2: the round-2 character light values (DARK, ?lag_light2=1) */
@@ -139,7 +139,7 @@ type V3={x:number;y:number;z:number};
 type Fi2={vehicle?:{root:{visible:boolean}};shadowFit?:{areaCap:number;setAreaCap(c:number):void};rooftop?:{surface(x:number,z:number,from:number):number};player?:{root:{position:V3;rotation:{y:number};visible:boolean}};velocity?:{x:number;z:number};rideRef?:{current:string};
  liveJoin?:{joined?:boolean};lessonPass?:{phase?:unknown};walkBall?:{state:{mode:string;x:number;y:number;z:number;yaw:number}};
  emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
- world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;visualW?:number;canopyHeight?:number}[]};
+ world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;visualW?:number;canopyHeight?:number;/** trees on a hill: their canopyHeight counts from sea level */baseY?:number}[]};
  trains?:{roofAt(x:number,z:number,out:{k:number;x:number;u:number;y:number},pad?:number):boolean};water?:{swimming?:boolean};waterProbe?:{level?:number};rideSplash?:{mesh?:{visible:boolean}}};
 export type CX={c:number;s:number;/** REL-7 (h): the heading a standing body faces after a drag (Town: motion facing) */y?:number;/** BOOST-2: the heading a dash goes along (flying, Behind you / Eye level) */b?:number;/** BOOST-2: Town's velocity (window.__fi2.velocity is dev-only) */v?:{x:number;z:number};/** RING-2: the party's 'do not draw my colour ring' flag (lib/multiplayer: meRingOff), handed over by Town */m?:{on:boolean};f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt;/** LIGHT-1: the beans' low-view light switch (lib/graphics/beanLow.ts, first-load: handed over by Town, not imported) */l?:(on:boolean,look?:{A:readonly number[];B:readonly number[];C?:readonly number[];D?:readonly number[]})=>boolean};
 type RoofRt={surface(x:number,z:number,from:number):number;L?:{x:number;z:number;w:number;d:number;height:number}[]};
@@ -220,8 +220,9 @@ const carM={elements:new Float64Array(16),makeBasis(x:V3,y:V3,z:V3){const e=this
  *  claim (Original only, the camera button greyed). */
 export const ROOF_VIEWS=true;
 /** AUDIT20-FIX item 5: `ride` = the train whose roof the walker stands on (Town roofRide.k): its cars are part of the walker (no box: no pull-in / crane off the car under the feet) */
-export function fillCars(T:{states?:readonly unknown[];carMatrixOf?(k:number,c:number,out:never):unknown}|undefined,px:number,pz:number,out:CarBox[]=CARS,ride=-1){out.length=0;if(!T?.carMatrixOf||!T.states)return out;
- for(let k=0;k<T.states.length;k++)if(k!==ride)for(let c=0;c<2;c++){T.carMatrixOf(k,c,carM as never);const e=carM.elements;if(Math.abs(e[12]-px)+Math.abs(e[14]-pz)>CAR_REACH)continue;const l=Math.hypot(e[8],e[10])||1,n0=out.length;carPieces(e[12],e[13],e[14],e[8]/l,e[10]/l,out);
+export function fillCars(T:{states?:readonly unknown[];carMatrixOf?(k:number,c:number,out:never):unknown}|undefined,px:number,pz:number,out:CarBox[]=CARS,ride=-1,/** ONE-ARM: the two cars are one closed body: no window between them */join=false){out.length=0;if(!T?.carMatrixOf||!T.states)return out;
+ for(let k=0;k<T.states.length;k++)if(k!==ride)for(let c=0,ex=0,ez=0,eu=0,ev=0,en=0;c<2;c++){T.carMatrixOf(k,c,carM as never);const e=carM.elements;if(Math.abs(e[12]-px)+Math.abs(e[14]-pz)>CAR_REACH)continue;const l=Math.hypot(e[8],e[10])||1,n0=out.length;carPieces(e[12],e[13],e[14],e[8]/l,e[10]/l,out);
+  if(join){const u=e[8]/l,v=e[10]/l;if(en){/* from the end of the first car to the end of this one */const s=(ex-e[12])*u+(ez-e[14])*v>0?1:-1,q=(e[12]-ex)*eu+(e[14]-ez)*ev>0?1:-1,H=CAR_CAM.len/2,ax=ex+eu*q*H,az=ez+ev*q*H,bx=e[12]+u*s*H,bz=e[14]+v*s*H,p=Math.hypot(ax-bx,az-bz)/2+.1;if(p<1.2)out.push({name:'train-car',x:(ax+bx)/2,z:(az+bz)/2,w:2*(Math.abs(u)*p+Math.abs(v)*CAR_CAM.half),d:2*(Math.abs(v)*p+Math.abs(u)*CAR_CAM.half),floor:e[13]+CAR_CAM.floor,top:e[13]+CAR_CAM.top,ux:u,uz:v});}en=1;ex=e[12];ez=e[14];eu=u;ev=v;}
   /* CAM-4 (1): a MOVING car (the train's own speed) is an object for the crane / lift (core.ts isArch), still solid for the lens */const v=Math.abs((T.states[k] as {v?:number}).v??0),q=carAt[k*2+c]??(carAt[k*2+c]={x:e[12],z:e[14],s:1}),go=(e[12]-q.x)*e[8]+(e[14]-q.z)*e[10];if(go)q.s=Math.sign(go);q.x=e[12];q.z=e[14];
   if(v>CAR_MOVING)for(let i=n0;i<out.length;i++){const o=out[i] as CarBox&{vx?:number;vz?:number};o.mv=true;/* ONE-ARM: which way it goes (m/s) */o.vx=e[8]/l*q.s*v;o.vz=e[10]/l*q.s*v;}}
  return out;}
@@ -252,7 +253,7 @@ function armCtx(awn=true/* CTL-2: the awning boxes (not for ?ctl=a: today's sche
      canopy whatever its height (rooftopTravel surface: landableDeckHeight ignores `from`), so a crown under a deck, and the arm's "ground"
      under an awning, read the deck. A surface that IS a slab's top is not ground: the lowest surface just outside the slab is */
   const onSlab=(x:number,z:number,y:number)=>slabG.query(x,z,0).some(b=>Math.abs((b.top??0)-.3-y)<.6&&Math.abs(x-b.x)<=b.w/2&&Math.abs(z-b.z)<=b.d/2);
-  const crowns:Box[]=[],sf=rtop();for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
+  const crowns:Box[]=[],sf=rtop(),hillTrees=oneWanted();for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){if(hillTrees&&a.baseY!==undefined){/* ONE-ARM: their height counted twice (72 trees on Summit, the Cay and the main island stood up to 50 m too high for the camera: one filled half the picture and hid the player) */const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:Math.max(a.baseY+Math.min(CROWN.floor,(a.canopyHeight-a.baseY)*.6),a.canopyHeight-a.visualW*CROWN.drop),top:a.canopyHeight+CROWN.top});continue;}let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
   const tr=()=>g.__fi2?.trains;
   /* CAM-FIX-6 (C): camera-only boxes for the station / halt name boards, the halts' shelters (wall + lean-to roof) and the beach umbrellas, from the train obstacles + the beach prop list that built them (props.ts) */
   const pc=propCamBoxes((w.obstacles??[]) as never,(w.assets??[]) as never,(x,z)=>Math.max(0,sf?.surface(x,z,-Infinity)??0));
@@ -513,10 +514,21 @@ function createRuntime(){
   if(RD.on){RD.age+=dt;if(!dash&&(sp<=RD.s+3||RD.age>2.5))RD.on=false;}else if(dash&&RD.px===RD.px){RD.on=true;RD.age=0;RD.x=cam.position.x-RD.px;RD.y=cam.position.y-RD.py;RD.z=cam.position.z-RD.pz;}else RD.s=sp;
   if(RD.on)cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);
   RD.px=P.x;RD.py=P.y;RD.pz=P.z;}
+ /* ONE-ARM: the plane behind the player's back (core.ts lay) for the draw only: after three's own culling (its shadow pass comes between that and the first draw call),
+    off again when the scene is drawn. While the thing before the player is left out of the picture, the game's orange pin for a hidden player stays away. Hooked in
+    the first time it is needed. Not with the ink pass (&lag_ink=1): it reads the usual depth. */
+ const oneOnly=oneWanted(),inkPass=/[?&]lag_ink=1(&|$)/.test(location.search);let hooked=false;
+ function hookDraw(cam0:Cam){type Hook=(this:unknown,r:{shadowMap?:{render:(...a:unknown[])=>unknown}},s:unknown,c:unknown,...a:unknown[])=>void;
+  const sc=(g.__fi2 as unknown as {scene?:{onBeforeRender:Hook;onAfterRender:(...a:unknown[])=>void;getObjectByName(n:string):{visible:boolean}|undefined}}|undefined)?.scene;if(!sc)return;hooked=true;
+  let cam:unknown=null,sm:unknown=null,pin:{visible:boolean}|undefined,was=false;const before=sc.onBeforeRender,after=sc.onAfterRender;
+  sc.onBeforeRender=function(r,s,c,...a){before.call(this,r,s,c,...a);if(c!==tagState.cam&&c!==cam0||!d.hides)return;
+   if(!pin)pin=sc.getObjectByName('hidden-player-pin');if(pin?.visible){pin.visible=false;was=true;}
+   const m=r.shadowMap;if(!d.cut||inkPass||!m)return;cam=c;if(sm!==m){sm=m;const own=m.render;m.render=function(...x){const v=own.apply(this,x);if(cam){const k=cam as Cam;cam=null;d.lay(k);}return v;};}};
+  sc.onAfterRender=function(...a){cam=null;d.unlay(a[2] as Cam);if(was){was=false;if(pin)pin.visible=true;}after.apply(this,a);};}
  function frame(cam:Cam,p:number){
   const F=g.__fi2,pl=F?.player;
   if(p===0){for(const o of hid)o.visible=true;hid.length=0;d.pre(cam);if(pl)rigidDash(cam,pl.root.position,(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='dash');return;}
-  if(p===3){d.end(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;if(camLightOn&&LS)LS(tagState.on,L2);return;}/* LIGHT-1: the beans' view-relative light while Close / Behind you / Eye level draws (a write only on a change) */
+  if(p===3){d.end(cam);if(d.hides&&!hooked)hookDraw(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;if(camLightOn&&LS)LS(tagState.on,L2);return;}/* LIGHT-1: the beans' view-relative light while Close / Behind you / Eye level draws (a write only on a change) */
   if(!pl){return;}
   const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
   if(gaitLive)gaitFrame(F as never,dt);
@@ -529,7 +541,7 @@ function createRuntime(){
   (g as {__fiCamLow?:{on:boolean;allow:boolean}}).__fiCamLow={on:d.view!=='classic'||!ZH.on&&!!s2Land()&&onPitch(P.x,P.z,PITCH_ZONE.m),allow:ZH.on};/* CAM-P0k: on the pitch Original is the island's own (turnable) camera too *//* CAM-P0j (audit 2, M2 / 16: the north walkway's own camera took Close and held it): Close waits for the hand-over too */
   /* CAM-P0i: swimming: the water surface is the lens's floor (the near plane cut under it: the khaki band), Eye's lens 0.45 m over it */
   const swim=!!F.water?.swimming,lvl=F.waterProbe?.level;waterFloor=swim?(typeof lvl==='number'?lvl:WATER_Y):-50;fr.swimY=swim?waterFloor+.45:undefined;
-  {const T=F.trains;trainNear=!!T&&T.roofAt(P.x,P.z,TRAIN_OUT,30);if(trainNear)fillCars(T as never,P.x,P.z,CARS,(F as {roofRide?:{k:number}}).roofRide?.k??-1);else CARS.length=0;}/* CAM-FIX-7 (2) */fr.ride=!!F.rideRef&&F.rideRef.current!=='walk'&&F.rideRef.current!=='jetpack';
+  {const T=F.trains;trainNear=!!T&&T.roofAt(P.x,P.z,TRAIN_OUT,30);if(trainNear)fillCars(T as never,P.x,P.z,CARS,(F as {roofRide?:{k:number}}).roofRide?.k??-1,oneOnly);else CARS.length=0;}/* CAM-FIX-7 (2) */fr.ride=!!F.rideRef&&F.rideRef.current!=='walk'&&F.rideRef.current!=='jetpack';
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;fr.py=P.y;fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;{const v=cx?.v;fr.jv=v?Math.hypot(v.x,v.z):0;}/* BOOST-2: the teleport test's speed from Town (CX.v): on futbolisland.app __fi2.velocity is not there (lib/dev/debugHooks.ts), the director saw 0 m/s, so a 30 fps dash frame (4.3 m > LEGAL.jump 4) read as a teleport and the view took the SPINNING body's yaw for 0.3 s (the swing and back). Only the teleport test reads it: the speed-driven view terms stay as production has them (0) */fr.reduced=reduced;fr.lift=lift;fr.alt=P.y-floorY;
   fr.chute=(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='parachute';/* CAM-FIX-7 (6) */

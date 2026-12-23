@@ -463,7 +463,7 @@ export const arrivalHeading=(face:number)=>Math.abs(angWrap(face-ARRIVE_FACE))<.
 /** ONE-ARM: the ease between the arm and the ladder (s); how much of a turn-round is left, signed */
 const REZ_S=.45;const backLeft=(h:number,tg:number,sg:number)=>{let d=angWrap(tg-h);if(sg&&d*sg<0&&Math.abs(d)>.5)d+=sg*2*Math.PI;return d;};
 export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean;fast?:boolean;ctl?:CtlId;ctlBack?:CtlBack;/** ONE-ARM: the single camera arm on the ground (oneArm.ts, lag_onearm) */one?:boolean}={}){
- const oneS=newOne(),rez={t:9,x:0,y:0,z:0,lx:0,ly:0,lz:0};let oneWas=false,cutAt=0,cutP=0,cutOn=false;/* ONE-ARM: the plane behind the player's back, laid in end() for the draw, taken off in pre() */
+ const oneS=newOne(),rez={t:9,x:0,y:0,z:0,lx:0,ly:0,lz:0};let oneWas=false,cutAt=0,cutP=0,cutOn=false,laid=false;const L4=[0,0,0,0];/* ONE-ARM: the plane behind the player's back: wanted (end()), in the projection (lay .. unlay) */
  /* FEEL-1: the control scheme (CTL); 'a' = today's code path untouched */
  const ctl:CtlId=opt.ctl&&opt.ctl in CTL?opt.ctl:'a',CB=ctl==='a2'||ctl==='c'?{...CTL[ctl],back:opt.ctlBack??CTL[ctl].back}:null,CBB=ctl==='b'?CTL.b:null;
  /* FEEL-1 state: yaw rate + its acceleration / back mode (0 none, 1 back-pedal, 2 turning round, 3 held after the turn) + its clock, target, side, start heading / raw stick (x, angle) / drag clocks / B's travel clocks / the travel line used for the axes */
@@ -686,7 +686,12 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   get eyeBack(){return target==='eye'&&writing?Math.max(0,eyeShift-EYE.fwd):0;},
   get resamples(){return resamples;},
   /** Town, before its follow ease: put Town's own follow pose back if the view moved the camera last frame. */
-  pre(cam:Cam){if(cutOn){cutOn=false;cam.updateProjectionMatrix();}if(writing)cam.position.set(F.x,F.y,F.z);else if(SH.on){/* CAM-FIX-6: Town's own follow pose back (only if nobody moved the camera since) */if(cam.position.x===SH.wx&&cam.position.z===SH.wz){cam.position.x-=SH.x;cam.position.z-=SH.z;}}SH.on=false;},
+  /** ONE-ARM: the plane behind the player's back stands in the projection only while the picture is drawn (index.ts hookDraw: after three's own culling, off again
+   *  when the draw is over), so taps, labels, prompts and every culling rule always work with the usual one. hides = the thing before the player is not drawn */
+  get cut(){return cutOn;},get hides(){return cutOn||writing&&oneWas&&oneS.near>0;},
+  lay(cam:Cam){if(!cutOn||laid)return;laid=true;const e=(cam as unknown as {projectionMatrix:{elements:number[]}}).projectionMatrix.elements;for(let i=0;i<4;i++)L4[i]=e[i*4+2];backPlane(e,cutP,cutAt);},
+  unlay(cam:Cam){if(!laid)return;laid=false;const e=(cam as unknown as {projectionMatrix:{elements:number[]}}).projectionMatrix.elements;for(let i=0;i<4;i++)e[i*4+2]=L4[i];},
+  pre(cam:Cam){cutOn=false;if(writing)cam.position.set(F.x,F.y,F.z);else if(SH.on){/* CAM-FIX-6: Town's own follow pose back (only if nobody moved the camera since) */if(cam.position.x===SH.wx&&cam.position.z===SH.wz){cam.position.x-=SH.x;cam.position.z-=SH.z;}}SH.on=false;},
   /** Town, right after the follow camera's lookAt. */
   post(cam:Cam,f:Frame){
    F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;lastCam=cam;
@@ -1124,7 +1129,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    lastDetected=detected;
    /* the pose drawn this frame, relative to the walker (forward = -z of the camera's quaternion) */
    {const fx=-2*(q.x*q.z+q.w*q.y),fy=-2*(q.y*q.z-q.w*q.x),fz=-(1-2*(q.x*q.x+q.y*q.y));Ld.ok=inited;Ld.dx=cam.position.x-env.px;Ld.dy=cam.position.y-env.py;Ld.dz=cam.position.z-env.pz;Ld.lx=Ld.dx+fx*10;Ld.ly=Ld.dy+fy*10;Ld.lz=Ld.dz+fz*10;Ld.fov=cam.fov;Ld.far=cam.far;}
-   if(cutAt>.1&&writing&&!moved&&!freeze){cutOn=true;const m=cam as unknown as {projectionMatrix:{elements:number[]};projectionMatrixInverse:{copy(o:unknown):{invert():unknown}}};backPlane(m.projectionMatrix.elements,cutP,cutAt);m.projectionMatrixInverse.copy(m.projectionMatrix).invert();}
+   cutOn=cutAt>.1&&writing&&!moved&&!freeze;
   },
   /** CAM-P0j (M2): the camera button's press: a stale hold (nothing claims, nobody moves the camera) is let go and the chosen view comes
    *  back at once; false = a live owner holds the camera (its chip). */
