@@ -90,7 +90,7 @@ void main(){
  float x=P.x/H,xb=max(-x,0.),back=step(t,.4),rl=smoothstep(L+1.5,L+3.2,-D);
  float Db=D+xb*uWave.w;
  float trail=back*smoothstep(-1.5,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.014)*smoothstep(-90.,-30.,Db*1.);
- float apron=(1.-back)*step(.78,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.6,4.6,x))*.95)*smoothstep(-60.,-14.,D);
+ float apron=(1.-back)*step(.78,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.7,4.4,x))*.86)*smoothstep(-60.,-14.,D);
  float white=smoothstep(3.08,3.4,b)*step(.22,t)*step(t,.93)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
  vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*step(.5,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(0.,.6,b)*(1.-smoothstep(3.3,4.,b)));
  vFl=vec4(z,flow,tip,front);vI=vec4(t,b,q.y*H,q.z*H);vT=vec3(normalize(tt),D);vN=N;
@@ -99,18 +99,19 @@ void main(){
 
 const FRAG = `precision highp float;
 varying vec3 vP,vN;varying vec4 vFl,vI,vFo;varying vec3 vT;
-uniform vec4 uWave,uRun;uniform sampler2D uFlow,uRipple;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold;
+uniform vec4 uWave,uRun;uniform sampler2D uFlow,uRipple;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold,uReef;
 ${SKY_GLSL}
 void main(){
  float H=uWave.x,dir=uWave.z,t=vI.x,b=vI.y,D=vT.z,run=uRun.y;vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;
  float face=vFo.w*step(.5,t)*smoothstep(.96,.86,t),in1=vFo.y;
  // the water's own coordinates: metres along the crest, metres along the way up; the lines lean a little, as they do on a wave that peels
  vec2 w=vec2(vFl.x+dir*.22*vFl.y,vFl.y+run),q1=w*vec2(1./4.,1./12.),q2=vec2(vFl.x+dir*.1*vFl.y,vFl.y+run*.75+7.)*vec2(1./1.6,1./6.)+.37;
- vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,w*vec2(1./6.,1./8.));
+ vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,w.yx*vec2(1./6.,1./8.));
+ float calm=smoothstep(.55,.95,vN.y)*(1.-in1);
  vec4 a2=TWO?texture2D(uFlow,q2):a.garb,r2=TWO?texture2D(uRipple,w*vec2(1./2.,1./3.)+uRun.x*.02):r;
  float far=smoothstep(12.,90.,dist);
  // ripples lean the surface: along the crest and along the way up
- vec2 rp=((r.xy-.5)*1.1+(r2.xy-.5)*.7)*mix(1.,.35,far);vec3 Tn=vec3(vT.xy,0.),N=normalize(vN),n=normalize(N+vec3(0.,0.,rp.x*.55)+Tn*rp.y*.5);
+ vec2 rp=((r.yx-.5)*mix(.7,1.3,calm)+(r2.xy-.5)*mix(.8,.35,calm))*mix(1.,.35,far);vec3 Tn=vec3(vT.xy,0.),N=normalize(vN),n=normalize(N+vec3(0.,0.,rp.x*.55)+Tn*rp.y*.5);
  float nv=max(dot(n,V),0.),nl=dot(N,uSun);
  float line=a.r*.75+a2.r*.55;
  // light through the water: thin water is gold and green, thicker emerald, thick deep blue green (through = the share that comes out)
@@ -122,7 +123,7 @@ void main(){
  float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
  vec2 bed=vec2(vFl.x-V.z/(V.y+.35)*.9,vFl.w+run-V.x/(V.y+.35)*.9);vec4 g=texture2D(uRipple,bed/vec2(16.,16.));
  float reef=smoothstep(.53,.6,g.a+.35*(g.b-.5)),near=1.-smoothstep(25.,140.,dist);
- vec3 low=mix(uShallow,uSand,.26*near*(1.-reef)*V.y);low=mix(low,uDeep*vec3(1.15,.95,1.),reef*(.25+.35*near));
+ vec3 low=mix(uShallow,uSand,.22*near*(1.-reef)*V.y);low=mix(low,uReef,reef*(.22+.30*near));
  low+=uSunCol*a.a*(.4+r.a)*.2*near*thr;
  body=mix(body,low*shade,flat_*mix(.9,.55,far));
  float deepIn=in1*smoothstep(-.9,-4.6,D),exit_=in1*pow(max(-V.z*dir,0.),40.);

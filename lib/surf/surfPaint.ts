@@ -27,8 +27,8 @@ void main(){vec2 u=vUv,w=vec2(noise(u,vec2(4.),3.),noise(u,vec2(4.),37.))-.5,w2=
  float patchy=noise(u+w*.08,vec2(3.),83.)*.6+noise(u,vec2(8.),87.)*.4;
  float web=1.-(big*.52+mid*.34*(.35+.65*big)+fine*.16);web=clamp(web*.92+(patchy-.5)*.75,0.,1.);
  // billows: round bumps on round bumps
- float b1=1.-min(cells(u+w*.05,vec2(6.),7.).x,1.),b2=1.-min(cells(u+w2*.03,vec2(14.),17.).x,1.),b3=1.-min(cells(u,vec2(33.),27.).x,1.);
- float bill=clamp(.12+.62*b1*b1+.34*b2*b2*(.5+b1)+.15*b3*b3,0.,1.);
+ float f1b=cells(u+w*.05,vec2(6.),7.).x,f2b=cells(u+w2*.03,vec2(14.),17.).x,f3b=cells(u,vec2(31.),27.).x;
+ float bill=clamp(.60*(1.-1.5*f1b*f1b)+.27*(1.-1.5*f2b*f2b)+.13*(1.-1.5*f3b*f3b),0.,1.);
  // light net: bright thin lines between bent cells
  vec2 c=u+w*.16+w2*.05;float l1=net(c,7.,91.),l2=net(c+w.yx*.1,12.,95.);float light=pow(1.-min(l1/.55,1.),3.)*.8+pow(1.-min(l2/.6,1.),3.)*.45;
  o=vec4(streak,web,bill,min(light*(.35+.9*patchy),1.));}`;
