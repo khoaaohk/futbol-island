@@ -90,7 +90,7 @@ void main(){
  float x=P.x/H,xb=max(-x,0.),back=step(t,.4),rl=smoothstep(L+1.5,L+3.2,-D);
  float Db=D+xb*uWave.w;
  float trail=back*smoothstep(-1.5,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.014)*smoothstep(-90.,-30.,Db*1.);
- float apron=(1.-back)*step(.78,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.7,4.4,x))*.86)*smoothstep(-60.,-14.,D);
+ float apron=(1.-back)*step(.78,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.8,4.6,x))*.70)*smoothstep(-60.,-14.,D);
  float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*step(.22,t)*step(t,.93)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
  vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*step(.5,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(0.,.6,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.41,.50,t));
  vFl=vec4(z,flow,tip,front);vI=vec4(t,b,q.y*H,q.z*H);vT=vec3(normalize(tt),D);vN=N;
@@ -151,7 +151,7 @@ void main(){
  float lipF=reach*(1.-smoothstep(wd*.3,wd*mix(2.4,1.7,step(vFl.z,0.)),dt))*1.12;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));
  float soft=.07+min(far*.4,.3),fo=smoothstep(1.-dens-soft,1.-dens+soft,web)*smoothstep(.02,.12,dens);
  float bump=a.b*.6+a2.b*.5,light=clamp(.35+.5*nl+.5*(bump-.45)+.35*thr+.3*(a.r+a2.r-.62)*lipF,0.,1.);
- vec3 white=mix(uShade,uFoam,smoothstep(.2,.75,light))*mix(vec3(1.),uSunCol,.25*thr);
+ vec3 white=mix(uShade,uFoam,smoothstep(.25,.80,light))*mix(vec3(1.),uSunCol,.25*thr);
  col=mix(col,white,fo*.96);
  col=mix(col,uLow*1.05,exit_*.4*(1.-fo));
  // far away the sea becomes the sky's edge
