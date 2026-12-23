@@ -4,7 +4,7 @@ type State=RideSim['state'];
 /** Football lines: one short thought between waves, never a promise that surfing makes you a better player. */
 export const FOOTBALL_LINES=['Look first, then go. Like scanning the pitch.','Wait for your wave, like timing your run.','Knees bent, stay low. Good balance for a shot, too.','You fell? Up again. Next ball, next wave.','Stay close to the wave, like the ball at your feet.','Look up before you pass. Is your friend ready?','A good pass waits for the right moment.'] as const;
 export function createCoach(){
- let line='',until=0,strength=0,football=0,rides=0,tunnels=0,held=0,turns=0,soft=0,airs=0,closes=0,balls=0,level=0,moved=false,talked=false;
+ let line='',until=0,strength=0,football=0,rides=0,tunnels=0,held=0,turns=0,soft=0,airs=0,closes=0,balls=0,level=0,best=0,told=0,grown=false,moved=false,talked=false;
  const say=(now:number,text:string,seconds:number,power=1)=>{if(now<until&&power<strength)return;if(text===line&&now<until)return;line=text;until=now+seconds;strength=power;};
  return{get line(){return line;},get football(){return football;},
   event(e:RideEvent,S:State,k=1){const t=S.time;
@@ -16,7 +16,7 @@ export function createCoach(){
    else if(e==='foamNear')say(t,'Let go! Shoot out!',2,6);
    else if(e==='tunnelOut')say(t,`${S.lastTube.toFixed(1)} seconds in the tunnel!`,2.8,6);
    else if(e==='fall')say(t,S.cause==='air'?'Nose too high. Thumb down before you land!':S.cause==='lip'?'The wave landed on you. Stay close to it!':'The foam caught you. Let go a bit sooner!',3.4,8);
-   else if(e==='sit'){rides++;talked=false;until=Math.min(until,t+.4);if(S.level>level)say(t+.4,'Well surfed! Bigger waves are coming.',2.6,3);level=S.level;}
+   else if(e==='sit'){rides++;talked=false;until=Math.min(until,t+.4);const n=S.lastScore,first=n>best;if(n>0&&n!==told){line='';until=0;say(t,`${n.toLocaleString('en-US')} points${first&&best>0?'. Your best ride!':first?' for your first ride!':'.'}`,2.6,3);told=n;}best=Math.max(best,n);grown=S.level>level;level=S.level;}
    else if(e==='kickout')say(t,'Out over the back. Nice ride!',2.4,5);
    else if(e==='closing'){if(closes++<4)say(t,'It closes ahead! Go fast, stay low!',1.7,4);}
    else if(e==='made'){if(closes<6)say(t,'You made it through!',1.5,3);}
@@ -44,7 +44,7 @@ export function createCoach(){
     if(!moved&&S.rideTime>2.4&&S.rideTime<7)say(t,'Slide your thumb: up and down the wave',.3,2);
     else if(held<40&&S.tubeTime<=0&&S.rideTime>7&&S.D>-.2)say(t,'Hold the button: slow down for the tunnel',.3,2);
     else if(S.inTunnel&&S.tubeTime>2&&S.tubeTime<4&&tunnels<4)say(t,'Stay low. Look at the light!',.3,3);}
-   if(t>until){line='';strength=0;}},
+   if(t>until){line='';strength=0;if(grown&&S.phase==='sit'){grown=false;say(t,'Well surfed! Bigger waves are coming.',2.6,3);}}},
  };
 }
 const RING_SOON=.32;

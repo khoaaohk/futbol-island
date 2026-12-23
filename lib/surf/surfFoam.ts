@@ -62,9 +62,9 @@ uniform highp sampler2D uWaveTab;uniform vec4 uWave,uRun;attribute vec4 aSeed;va
 void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,life=mix(.7,1.5,aSeed.y),n=uRun.x/life+aSeed.x*17.,u=fract(n),age=u*life,h=fract(sin(floor(n)*12.98+aSeed.z*78.2)*4375.85),h2=fract(h*57.3),h3=fract(h*913.7);
  float vp=uWave.w*sqrt(9.81*H/.78);vec3 p,v;float D,size;
  if(kind<.5){D=mix(-1.5,.7,h);float b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f);int s=int(i+.5);vec4 c=mix(texelFetch(uWaveTab,ivec2(49,s),0),texelFetch(uWaveTab,ivec2(49,s+1),0),g);
-  p=vec3(c.xy*H,0.);v=vec3(-.5-2.2*h2,1.2+2.6*h3,0.)*sqrt(H/2.6);size=smoothstep(1.1,1.7,b)*mix(.006,.017,h2*h2);}
+  p=vec3(c.xy*H,0.);v=vec3(-.5-2.2*h2,1.2+2.6*h3,0.)*sqrt(H/2.6);size=smoothstep(1.1,1.7,b)*mix(.004,.011,h2*h2);}
  else{D=kind<1.5?mix(-1.4,-L-2.,h):mix(-L-1.8,-L-8.,h);vec4 r=rollAt(D,L,uRun.w);p=vec3((r.x+r.z*(h2-.4)*.8)*H,(r.y+r.w*.7)*H,0.);
-  v=vec3((h2-.45)*3.4,2.2+3.6*h3*(.4+min(r.w,1.)),(h3-.5)*1.6)*sqrt(H/2.6);size=mix(.008,.034,h3*h3*h3)*smoothstep(.05,.3,r.w);}
+  v=vec3((h2-.45)*3.4,2.2+3.6*h3*(.4+min(r.w,1.)),(h3-.5)*1.6)*sqrt(H/2.6);size=mix(.005,.02,h3*h3*h3)*smoothstep(.05,.3,r.w);}
  p+=v*age+vec3(0.,-4.9*age*age,0.);p.z+=dir*(D*H-vp*age);size*=H*smoothstep(0.,.12,u)*(1.-u*u);
  vec4 c=viewMatrix*(modelMatrix*vec4(p,1.));float s=max(size,-c.z*.0011*step(.0001,size))*smoothstep(.2,2.5,-c.z);vec3 vv=(viewMatrix*vec4(v.x,v.y-9.8*age,v.z-dir*vp,0.)).xyz;vec2 ax=normalize(vv.xy+1e-4);
  vec2 q=position.xy*s;c.xy+=ax*q.x*1.5+vec2(-ax.y,ax.x)*q.y;vL=.55+.45*position.y;gl_Position=projectionMatrix*c;}`;

@@ -17,7 +17,7 @@ const SKIN=0,HAIR=1,SHIRT=2,SHORTS=3,SOCK=4,BOOT=5,DECKC=6,STRIPE=7,EYE=8,WHITE=
 export const FRIEND_LOOKS=[['#8a5a3c','#241812','#e8524a','#fff4dc','#e8524a','#25313c','#ffe27a','#3d8fbf'],['#f0b48a','#c8702e','#4a78d0','#22345e','#f4f4ee','#7a3fa0','#d6f3e6','#ec7fa6']] as const;
 
 /** The bean's skeleton: the same places as lib/graphics/player.ts, no meshes. */
-function skeleton(){const g=(n:string,p:T.Object3D|null,x=0,y=0,z=0)=>{const o=new T.Object3D();o.name=n;o.position.set(x,y,z);p?.add(o);return o;};
+export function skeleton(){const g=(n:string,p:T.Object3D|null,x=0,y=0,z=0)=>{const o=new T.Object3D();o.name=n;o.position.set(x,y,z);p?.add(o);return o;};
  const root=g('friend',null),pelvis=g('player-pelvis',root),torso=g('armor-torso',pelvis),lumbar=g('player-lumbar',torso,0,LUMBAR_HEIGHT),chest=g('player-chest',lumbar,0,CHEST_HEIGHT-LUMBAR_HEIGHT);g('player-head',chest,0,.69-CHEST_HEIGHT,.005);
  for(const s of [-1,1]){const n=s<0?'left-':'right-',hip=g(n+'hip',pelvis,s*.108),knee=g(n+'knee',hip,0,-.43);g(n+'ankle',knee,0,-.4);const sh=g(n+'shoulder',chest,s*.235,.385-CHEST_HEIGHT),el=g(n+'elbow',sh,0,-.28);g(n+'hand',el,0,-.265);}
  return root;}
@@ -31,10 +31,10 @@ function body(){
  egg(EGG.slice(0,3),2,SHORTS,0);egg(EGG.slice(2,7),0,SHIRT,CHEST_HEIGHT);egg(EGG.slice(6,8),1,SKIN,.69);egg([[.215,.62],[.232,.68],...EGG.slice(9)],1,HAIR,.69);
  const ball=(part:number,tone:number,x:number,y:number,z:number,sx:number,sy:number,sz:number,w=8,h=6)=>{const g=new T.SphereGeometry(1,w,h);g.scale(sx,sy,sz);g.translate(x,y,z);add(g,part,tone);};
  // the hair comes down at the back, two eyes and a smile in front (+z)
- ball(1,SKIN,0,-.035,.03,.222,.14,.2,10,7);ball(1,HAIR,0,-.02,-.075,.225,.2,.185,10,7);for(const s of [-1,1]){ball(1,WHITE,s*.078,-.05,.214,.037,.047,.02);ball(1,EYE,s*.076,-.052,.231,.021,.03,.012,7,5);}
+ ball(1,SKIN,0,-.035,.03,.222,.14,.2,10,7);ball(1,HAIR,0,-.0,-.085,.205,.18,.165,10,7);for(const s of [-1,1]){ball(1,WHITE,s*.078,-.05,.214,.037,.047,.02);ball(1,EYE,s*.076,-.052,.231,.021,.03,.012,7,5);}
  const smile=new T.TorusGeometry(.045,.0085,4,8,Math.PI*.8);smile.rotateZ(Math.PI*1.1);smile.translate(0,-.108,.222);add(smile,1,EYE);
  const tube=(part:number,tone:number,from:number,to:number,a:number,b:number)=>{const g=new T.CylinderGeometry(a,b,from-to,9,1,true);g.translate(0,(from+to)/2,0);add(g,part,tone);};
- for(let i=0;i<2;i++){tube(3+i,SHORTS,.02,-.2,.112,.098);tube(3+i,SKIN,-.19,-.43,.078,.064);ball(5+i,SKIN,0,0,.004,.066,.068,.066);tube(5+i,SKIN,0,-.14,.066,.06);tube(5+i,SOCK,-.13,-.4,.064,.045);ball(7+i,BOOT,0,-.025,.062,.071,.056,.145,9,6);
+ for(let i=0;i<2;i++){tube(3+i,SHORTS,-.02,-.2,.106,.098);tube(3+i,SKIN,-.19,-.43,.078,.064);ball(5+i,SKIN,0,0,.004,.066,.068,.066);tube(5+i,SKIN,0,-.14,.066,.06);tube(5+i,SOCK,-.13,-.4,.064,.045);ball(7+i,BOOT,0,-.025,.062,.071,.056,.145,9,6);
   ball(9+i,SHIRT,0,-.05,0,.094,.12,.092,9,6);tube(9+i,SKIN,-.1,-.28,.06,.05);ball(11+i,SKIN,0,0,0,.05,.05,.05,7,5);tube(11+i,SKIN,0,-.255,.05,.036);ball(13+i,SKIN,0,0,0,.043,.063,.042,7,5);}
  const b=boardGeometry();add(b,BOARD_PART,(x,_y,z)=>Math.abs(x)<.04||Math.abs(z)>.72?STRIPE:DECKC);
  ball(BALL_PART,BALL,0,0,0,.13,.13,.13,16,12);

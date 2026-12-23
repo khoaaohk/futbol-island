@@ -55,7 +55,7 @@ export function createSurferPose(root:T.Object3D){
    t[p]=mix(t[p],-wall*.12,k);t[p+1]=mix(t[p+1],yy+.18,k);t[p+2]=mix(t[p+2],.7,k);}
   t[HY]=-t[YAW]*.72+look*.4;t[HX]=-.3-.25*low;t[HZ]=0;
   const reach=(s as State&{arm?:number}).arm??0,kick=(s as State&{kick?:number}).kick??0,turned=(s as State&{look?:number}).look??0;
-  if(turned>.01){t[HY]=mix(t[HY],wall*1.15,turned);t[TWIST]=wall*.5*turned;}
+  if(turned>.01){t[HY]=mix(t[HY],wall*1.15,turned);t[TWIST]=wall*.5*turned;const o=rear?A1:A0;t[o]=mix(t[o],-wall*.42,turned);t[o+1]-=.16*turned;t[o+2]=mix(t[o+2],-.5,turned);}
   if(s.phase==='air'){// knees up, one hand on the rail, the other one high: off the lip and over
    const k=ease(Math.min(1,s.pt/.16))*ease((1-s.airU)/.22);t[PY]-=.14*k;t[LEAN]+=.3*k;
    const o=rear?A1:A0,p=front?A1:A0;t[o]=mix(t[o],-wall*.27,k);t[o+1]=mix(t[o+1],DECK+.06,k);t[o+2]=mix(t[o+2],-.02,k);t[p]=mix(t[p],wall*.1,k);t[p+1]=mix(t[p+1],DECK+y+.72,k);t[p+2]=mix(t[p+2],.42,k);}
@@ -113,7 +113,7 @@ export function createSurferPose(root:T.Object3D){
    // Turn the upper body round the feet, never the feet themselves.
    q2.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,upPitch*.55*up));
    pel.set(h[PX],h[PY]-DECK,h[PZ]).applyQuaternion(q2);pel.y+=DECK;
-   if(up>0){pel.x=clamp(pel.x,-.34,.34);}
+   const steep=ease((.97-s.normal.y)/.45);if(up>0){const wallward=mix(.34,.13,steep);pel.x=clamp(pel.x,dir>0?-wallward:-.34,dir>0?.34:wallward);}
    qp.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,pitch)).multiply(q1.setFromAxisAngle(Y,h[YAW])).multiply(q1.setFromAxisAngle(X,h[LEAN]));
    J.pelvis.position.copy(pel);J.pelvis.quaternion.copy(qp);J.torso.rotation.set(0,0,0);J.torso.position.set(0,0,0);
    J.lumbar.rotation.set(h[BEND]*.5,h[TWIST]*.5,0);J.chest.rotation.set(h[BEND]*.5,h[TWIST]*.5,0);
@@ -122,6 +122,8 @@ export function createSurferPose(root:T.Object3D){
    for(let i=0;i<2;i++){const o=i?F1:F0;
     a.set(i?.108:-.108,0,0).applyQuaternion(qp).add(pel);b.set(h[o],h[o+1],h[o+2]);
     pole.set(0,0,1).applyQuaternion(qp);pole.x+=(i?1:-1)*.95*Math.cos(h[YAW]);pole.z+=(i?1:-1)*-.95*Math.sin(h[YAW]);pole.y+=.25;
+    // Riding, the knees open along the board and up: bent forwards they would stick in the wall of the wave.
+    if(up>0)pole.lerp(d.set(dir*mix(.35,.95,steep),.45,(i===(dir>0?1:0)?1:-1)*.95),up*.92);
     const low=limb(J.hip[i],J.knee[i],a,b,THIGH,SHIN,qp,1);
     qi.copy(low).invert();q2.setFromAxisAngle(Y,h[o+3]).multiply(q1.setFromAxisAngle(X,h[o+4]));J.ankle[i].quaternion.copy(qi).multiply(q2);
     const c=i?A1:A0;a.set(i?.235:-.235,.385-CHEST_HEIGHT,0).applyQuaternion(qc).add(che);

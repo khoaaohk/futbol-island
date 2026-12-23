@@ -13,7 +13,7 @@ import {konbiniAudioContext} from '../konbini/konbiniSound';
 import type {RideEvent,RideSim} from './rideSim';
 type State=RideSim['state'];
 /** The mix. Loudness is changed here and nowhere else. */
-export const SURF_MIX={bed:.16,rush:.085,hush:.15,rail:.05,foam:.12,splash:.2,note:.11,burst:.3} as const;
+export const SURF_MIX={bed:.24,rush:.2,hush:.3,rail:.12,foam:.2,splash:.36,note:.17,burst:.6} as const;
 const SEA_FILE='/audio/sand/waves-1.m4a',SEA_FROM=.25,SEA_LONG=16;
 /** Five notes that always sound well together (C D E G A), from middle C. */
 const BAR=[261.6,293.7,329.6,392,440,523.3,587.3,659.3,784,880];

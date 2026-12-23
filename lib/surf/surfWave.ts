@@ -148,7 +148,7 @@ vec3 mir=mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1);
  // small suns
  float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.22,.62,sp*(.4+1.2*r2.b))*.9*(1.-in1*smoothstep(.2,.4,uSun.y))*step(.02,nl);
  // foam: a torn edge where it is thin, solid where it is thick
- float tipK=reach_(b)*(1.-smoothstep(.1*H,.5*H,abs(vFl.z))),web=mix(a.g*.62+a2.g*.48,.30+.9*(r.b-.5)+.45*r.a+.3*(r2.b-.5),tipK*.75),dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face;
+ float tipK=reach_(b)*(1.-smoothstep(.1*H,.5*H,abs(vFl.z))),web=mix(a.g*.62+a2.g*.48,.30+.9*(r.b-.5)+.45*r.a+.3*(r2.b-.5),tipK*.3),dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face;
  // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
  float reach=reach_(b),dt=abs(vFl.z),wd=(.05+.05*b)*H*.5;
  float lipF=reach*(1.-smoothstep(wd*.3,wd*mix(2.4,1.7,step(vFl.z,0.)),dt))*1.12;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));
