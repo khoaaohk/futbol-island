@@ -59,7 +59,7 @@ const WALKER_R=.32,DIAM=2*WALKER_R,MIN_GAP=.2,STUCK=[90,-34],FIX_RADIUS=12;
  assert.ok(onWalk.length<=CEIL_WALK,'pockets on walkable ground '+onWalk.length+' > ceiling '+CEIL_WALK+' (run with --list)');
  assert.ok(pockets.length<=CEIL_ALL,'pockets island-wide '+pockets.length+' > ceiling '+CEIL_ALL+' (run with --list)');
  // 2b. the bridges are current: each one overlaps at least two other colliders (a stale bridge, its neighbours moved, would stand alone)
- {const B=L(process.env.STADIUM2==='1'?'lib/town/pocketBridges.s2.data.ts':'lib/town/pocketBridges.data.ts'/* stadium-join: the switch-on world's own rows */).POCKET_BRIDGES,rows=obstacles.filter(o=>o.pocket);assert.equal(rows.length,B.length,'every pocket bridge is in the comic world ('+rows.length+'/'+B.length+')');
+ {const B=L(process.env.STADIUM2==='1'?'lib/town/pocketBridges.s2.data.ts':'lib/town/pocketBridges.data.ts'/* stadium-join: the switch-on world's own rows */).POCKET_BRIDGES,rows=obstacles.filter(o=>o.pocket);/* GROUND-FIX 2: plus the fills beside the station boxes (colliderFixes.data.ts) */const F=L('lib/town/colliderFixes.ts').addedColliders(obstacles).filter(o=>o.pocket).length;assert.equal(rows.length,B.length+F,'every pocket bridge is in the comic world ('+rows.length+'/'+(B.length+F)+')');
   const ov=(a,b)=>Math.abs(a.x-b.x)<(a.w+b.w)/2&&Math.abs(a.z-b.z)<(a.d+b.d)/2;const lone=rows.filter(r=>obstacles.filter(o=>o!==r&&ov(r,o)).length<2);
   assert.deepEqual(lone.map(r=>[r.x,r.z]),[],'stale pocket bridges (re-run node scripts/gen-pocket-bridges.cjs)');}
  // 3. 8 straight walks across the stuck point
