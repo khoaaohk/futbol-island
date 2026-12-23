@@ -9,9 +9,9 @@ const trick=(move,o={})=>({from:'S.phase==="ride"&&S.th>.7&&S.s>.7&&S.rideTime>2
 const T_=(a,b,x,y)=>`t>${a}&&t<${b}?{x:${x},y:${y}}:`;
 const SCENES={
  spin:trick(`t=>${T_(.12,.25,1,0)}${T_(.32,.45,1,0)}{}`),half:trick(`t=>${T_(.12,.25,-1,0)}{}`),flip:trick(`t=>${T_(.15,.3,0,1)}{}`),juggle:trick(`t=>${T_(.12,.25,0,-1)}{}`),bike:trick(`t=>${T_(.12,.25,0,1)}${T_(.3,.42,0,-1)}{}`),grab:trick('(t,l)=>t>.15&&l>.3?{g:1}:{}'),
- miss:trick(`t=>${T_(1.0,1.15,0,1)}{}`,{from:'S.phase==="air"&&S.airU>.5||window.L',every:7,before:'if(S.phase==="air")window.L=1;if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}'}),
+ miss:trick('(t,l)=>l<.3&&l>.17?{y:1}:{}',{from:'S.phase==="air"&&S.airU>.5||window.L',every:7,before:'if(S.phase==="air")window.L=1;if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}'}),
  giant:{from:'S.phase==="ride"&&S.rideTime>1',every:14,n:30,q:'level=3&seed=4',p:`({x:0,y:S.phase==="ride"?S.airs?Math.sin(S.rideTime*2.2):S.rideTime<2.2?-1:1:S.phase==="air"&&S.pt>.2&&S.pt<.35?1:0,hold:${UP}})`},
- slide:{from:'S.phase==="ride"&&S.slide>.05',every:6,n:20,q:'level=2&seed=4',before:'if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=.9;S.s=.6;S.v=S.spec.peelSpeed*.62;S.th=.05;S.s=.8;}',p:`({x:0,y:S.phase==="ride"&&window.F?1:0,hold:${UP}})`},
+ slide:{from:'S.phase==="ride"&&S.slide>.05',every:6,n:20,q:'level=2&seed=4',before:'if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=.9;S.s=.6;S.v=S.spec.peelSpeed*.62;S.th=.05;S.s=.8;}',p:`({x:0,y:S.phase==="ride"&&window.F?.36:0,hold:${UP}})`},
  air:{from:'S.phase==="ride"&&S.th>.7&&S.s>.6&&S.rideTime>2',every:4,n:30,q:'level=2&seed=4',before:'if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}',p:`({x:0,y:S.phase==="air"?(S.airU>.45?-1:1):S.phase==="ride"&&window.F&&!S.airs?1:0,hold:${UP}})`},
  flop:{from:'S.phase==="air"&&S.airU>.5||window.L',every:5,n:20,q:'level=2&seed=4',before:'if(S.phase==="air")window.L=1;if(S.phase==="ride"&&!window.F&&S.rideTime>1.6){window.F=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}',p:`({x:0,y:S.phase==="air"||S.phase==="ride"&&window.F&&!S.airs?1:0,hold:${UP}})`},
  pass:{from:'R.mates.ball.place==="mate"&&R.mates.all[0].arm>.05&&S.phase==="ride"',every:9,n:40,q:'level=1&seed=5',before:'if(S.stands===0)S.stands=1;',p:`({x:0,y:0,hold:${UP}||R.mates.ball.ring>.85})`},
@@ -30,6 +30,8 @@ const SCENES={
  lip:{from:'S.phase==="ride"&&S.lipNear>.1||S.phase==="fall"',every:9,n:20,p:'({x:0,y:S.phase==="ride"?-1:0,hold:!S.letGo&&S.eta<2.6&&S.eta>0&&S.phase!=="ride"})'},
  over:{from:'S.phase==="kickout"',every:9,n:20,p:'({x:0,y:S.phase==="ride"?1:0,hold:!S.letGo&&S.eta<2.6&&S.eta>0&&S.phase!=="ride"})',before:'if(S.phase==="ride"&&S.rideTime>2){S.D=Math.max(S.D,1.3);}'},
 };
+// Never hold the machine's slot for ever: a page that hangs ends the job.
+setTimeout(()=>{console.error('film: gave up after 150 s');process.kill(process.pid,'SIGTERM');},170000).unref();
 (async()=>{fs.mkdirSync(tmp,{recursive:true});fs.mkdirSync(out,{recursive:true});
  bundle('scripts/surf/film-entry.tsx',path.join(tmp,'a.js'),{format:'iife',platform:'browser',jsx:'automatic',loader:{'.module.css':'local-css'},define:{'process.env.NODE_ENV':'"production"','process.env':'{}','global':'globalThis'}});
  const css=fs.readFileSync(path.join(root,'app/globals.css'),'utf8').split('\n').filter(l=>/^\s*--btn-/.test(l)).join('\n').replace(/\}\s*$/,'');
