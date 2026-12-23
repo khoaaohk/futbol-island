@@ -197,8 +197,8 @@
  *                   the player (lib/town/camViews/oneArm.ts) + the turn-round only for a thumb pointing down; =0 = the camera as it was, bit for bit. Read by the
  *                   camera-views chunk itself (index.ts oneWanted)
  *   lag_onehill=0   (ON by default, Dec 22 2026, CAM-RIDE) where that arm's lens stands in a steep bank of Summit Isle, the hill's own meshes are
- *                   drawn once more 5 m lower, in those frames only, so that the picture is not open to the sky's colour under the player's feet; =0 = it stays
- *                   open. Read by the camera-views chunk itself (index.ts hillWanted)
+ *                   drawn once more 8 m lower, in those frames only, so that the picture is not open to the sky's colour under the player's feet; a fold of
+ *                   the hill that comes between the lens and the player is cut away over it; =0 = both stay as they were. Read by the camera-views chunk itself (index.ts hillWanted)
  */
 import {strongIphonePage,xsClassPage} from './graphics/pxClass';
 export type LagSwitch='sand'|'res'|'compile'|'free'|'players'|'gc'|'npc'|'gov'|'area'|'warm'|'px'|'flyres'|'field'|'seabed'|'bedapron'|'ocean'|'inkfold'|'sharp'|'shallows'|'feed'|'feedfps'|'lights'|'matchidle'|'stadheat'|'stadres'|'npcfar'|'static'|'shvis'|'cull'|'panels'|'lookkeep'|'rigoff'|'rigfar'|'grid'|'audio'|'progs'|'vsync'|'gov2'|'pxmove'|'shore'|'hover'|'roomkeep'|'step'|'music'|'warmlist'|'rt'|'noblock'|'loadwarm'|'swimhole'|'nightwarm'|'texpar'|'eagerpace'|'townslice'|'eagergap'|'packfast'|'mureturn'|'warmmiss'|'trainsmooth'|'load2'|'fps60'|'fishactive'|'swimres'|'essready'|'warmpace'|'calmsplit'|'warmtrim'|'chunkwave'|'fishres'|'stadpre'|'beachpre'|'dlarea'|'tabpx'|'roomslice'|'ink'|'fv2'|'kickwarm'|'stationpre'|'fv3'|'nostepup'|'welcomeprep'|'welcomewarm'|'primeorder'|'stadium2'|'camviews'|'boxcull'|'freeze'|'weld'|'gait'|'light2'|'onearm'|'onehill';
