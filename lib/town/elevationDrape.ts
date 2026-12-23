@@ -156,8 +156,8 @@ export function slopeSeat(){const groups=new Map<number,Piece[]>();
  *  whole, if nothing else of its group stands on a flat foot. Not the railway's and the shuttle's own structures. Baked with the island (a page
  *  that builds the island itself takes it in slices: `due`); runs after seatProps / slopeSeat. */
 export const DRAWN_SEAT={on:true,over:.05,min:.012,band:.03,sink:.01,thin:.06,round:1.6,flat:.012,most:.8} as const;
-export function* footOnDrawn(walk:(x:number,z:number)=>number,drawn:(x:number,z:number)=>number,due:()=>boolean=()=>false):Generator<unknown,{feet:number;sunk:number;max:number},unknown>{
- const v=new T.Vector3(),inv=new T.Matrix4(),round:{p:Piece&{group?:number};s:number}[]=[],flatGroups=new Set<number>();let feet=0,sunk=0,max=0;
+export function* footOnDrawn(walk:(x:number,z:number)=>number,drawn:(x:number,z:number)=>number,due:()=>boolean=()=>false):Generator<unknown,{feet:number;sunk:number;max:number;patched:number},unknown>{
+ const v=new T.Vector3(),inv=new T.Matrix4(),round:{p:Piece&{group?:number};s:number}[]=[],flatGroups=new Set<number>();let feet=0,sunk=0,max=0,patched=0;
  for(const p of elevBuild.pieces as (Piece&{group?:number})[]){const m=p.mesh,g0=m.geometry,pos0=g0&&g0.getAttribute('position') as T.BufferAttribute|undefined;if(!pos0||!pos0.count||(m as unknown as T.InstancedMesh).isInstancedMesh)continue;const u=m.userData;if(u.train||u.shuttle||u.ownDraw||u.gashaponId)continue;
   if(!g0.boundingBox)g0.computeBoundingBox();const b=g0.boundingBox!,w0=walk(m.position.x,m.position.z);/* a level piece well over the ground or planted deep in it: read off its box */
   if(!m.rotation.x&&!m.rotation.z){const y=m.position.y+b.min.y*m.scale.y,wide=Math.max(b.max.x-b.min.x,b.max.z-b.min.z)*Math.max(m.scale.x,m.scale.z);if(y>w0+DRAWN_SEAT.over+wide*.6||y<w0-.3-wide*.6||(b.max.y-b.min.y)*m.scale.y<DRAWN_SEAT.thin)continue;}
@@ -170,11 +170,15 @@ export function* footOnDrawn(walk:(x:number,z:number)=>number,drawn:(x:number,z:
   for(let i=0;i<n;i++){const low=Y[i]<=min+DRAWN_SEAT.band,near=Q&&Q[i]<=q0+DRAWN_SEAT.band;if(!low&&!near)continue;const d=(low?min:q0+Y[i]-Q![i])-drawn(X[i],Z[i])+DRAWN_SEAT.sink;D.set(i,d);if(d<least)least=d;if(d>most)most=d;
    if(Y[i]<=min+.004){if(X[i]<fx0)fx0=X[i];if(X[i]>fx1)fx1=X[i];if(Z[i]<fz0)fz0=Z[i];if(Z[i]>fz1)fz1=Z[i];}if(near){if(X[i]<gx0)gx0=X[i];if(X[i]>gx1)gx1=X[i];if(Z[i]<gz0)gz0=Z[i];if(Z[i]>gz1)gz1=Z[i];}}
   if(most<=DRAWN_SEAT.min||most>DRAWN_SEAT.most)continue;
-  if(!(Math.min(fx1-fx0,fz1-fz0)>=DRAWN_SEAT.flat||Math.min(gx1-gx0,gz1-gz0)>=DRAWN_SEAT.flat)){if(least>DRAWN_SEAT.min&&top-min<DRAWN_SEAT.round&&Math.max(ax1-ax0,az1-az0)<2.5&&!m.name)round.push({p,s:least});continue;}
+  // A painted patch or a thin slab in the same piece (its face looks up, within the foot's height) is ground, not a foot: it stays.
+  const ix=g0.index,tn=((ix?ix.count:n)/3)|0,at=(i:number)=>ix?ix.getX(i):i,key=(i:number)=>Math.round(X[i]*400)+','+Math.round(Y[i]*400)+','+Math.round(Z[i]*400);let kept:Set<string>|null=null;
+  if(n>24)for(let t=0;t<tn;t++){const i=at(t*3),j=at(t*3+1),k=at(t*3+2);if(!D.has(i)||!D.has(j)||!D.has(k))continue;const ux=X[j]-X[i],uy=Y[j]-Y[i],uz=Z[j]-Z[i],wx=X[k]-X[i],wy=Y[k]-Y[i],wz=Z[k]-Z[i],ny=uz*wx-ux*wz;if(ny>1e-6&&ny>.7*Math.hypot(uy*wz-uz*wy,ny,ux*wy-uy*wx))(kept??=new Set()).add(key(i)).add(key(j)).add(key(k));}
+  if(kept){for(const i of [...D.keys()])if(kept.has(key(i)))D.delete(i);if(!D.size)continue;patched++;}
+  if(!(Math.min(fx1-fx0,fz1-fz0)>=DRAWN_SEAT.flat||Math.min(gx1-gx0,gz1-gz0)>=DRAWN_SEAT.flat)){if(!kept&&least>DRAWN_SEAT.min&&top-min<DRAWN_SEAT.round&&Math.max(ax1-ax0,az1-az0)<2.5&&!m.name)round.push({p,s:least});continue;}
   if(p.group)flatGroups.add(p.group);const g=m.geometry=g0.clone(),pos=g.getAttribute('position') as T.BufferAttribute;inv.copy(m.matrixWorld).invert();
   for(const [i,d] of D){if(d<=0)continue;v.set(X[i],Y[i]-d,Z[i]).applyMatrix4(inv);pos.setXYZ(i,v.x,v.y,v.z);}
   pos.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();feet++;if(most>max)max=most;}
  const least=new Map<number,number>();for(const {p,s} of round)if(p.group&&!flatGroups.has(p.group))least.set(p.group,Math.min(least.get(p.group)??Infinity,s));
  for(const {p,s} of round)if(!p.group){p.mesh.position.y-=s;p.mesh.updateMatrixWorld(true);sunk++;}
  if(least.size)for(const p of elevBuild.pieces as (Piece&{group?:number})[]){const s=p.group&&least.get(p.group);if(s){p.mesh.position.y-=s;p.lift-=s;p.mesh.updateMatrixWorld(true);sunk++;}}
- return {feet,sunk,max:+max.toFixed(3)};}
+ return {feet,sunk,max:+max.toFixed(3),patched};}
