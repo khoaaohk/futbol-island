@@ -335,29 +335,29 @@ export function swellAt(x: number, z: number, time: number, spec: WaveSpec, sea:
     const bend = free * (3.2 * Math.sin(a1) + 1.1 * Math.sin(a2)), bendZ = free * W96 * (3.2 * Math.cos(a1) + 2.2 * Math.cos(a2));
     const part = 1 - free * (0.22 - 0.22 * Math.sin(a1 * 2 + 1.3)), partZ = free * 0.44 * W96 * Math.cos(a1 * 2 + 1.3);
     const steep = step3(5, 0.6, D), u = (x + k * sea.gap + bend) / own - 0.05, wide = u < 0 ? 3.9 : 3.2 - 1.1 * steep, v = u / wide, e = Math.max(0, 1 - v * v);
-    const far = 1 - step3(400, 1100, -x), top = 0.94 * own * crestHeight(D, spec.tunnelLen) * far, bell = e * e * e, slope = (-6 * v * e * e) / (wide * own);
+    const far = 1 - step3(400, 1100, -x), low = k > 0 ? 1 : 0.16 /* a broken one runs on as a low roll */, top = 0.94 * own * crestHeight(D, spec.tunnelLen) * far * low, bell = e * e * e, slope = (-6 * v * e * e) / (wide * own);
     out.D = D; out.v = clamp(v, -1, 1); out.y = top * part * bell; out.sx = top * part * slope;
-    out.sz = 0.94 * far * crestHeightSlope(D, spec.tunnelLen) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
+    out.sz = 0.94 * far * low * crestHeightSlope(D, spec.tunnelLen) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
     const s5 = clamp((5 - D) / 4.4, 0, 1); if (u > 0) out.sz += (top * part * 6 * v * v * e * e * 1.1 * 6 * s5 * (1 - s5) * dir) / (4.4 * own * wide); // it steepens along the crest
   }
   // chop: short, low, with the wind, over the ground (not with the wave)
-  const w = step3(6, 9, Math.abs(x) / H) * (1 - step3(120, 260, Math.abs(x))), t = sea.clock % 3600, X = x + sea.run;
-  const c1 = X * W96 * 7 + z * W96 * 3 - t * 1.9, c2 = X * W96 * 4 - z * W96 * 6 - t * 1.4, c3 = X * W96 * 11 + z * W96 * 9 - t * 2.6;
-  const h = 0.07 * Math.sin(c1) + 0.06 * Math.sin(c2) + 0.03 * Math.sin(c3), g = clamp((Math.abs(x) / H - 6) / 3, 0, 1);
+  const w = step3(5.4, 7, Math.abs(x) / H) * (1 - step3(120, 260, Math.abs(x))), t = sea.clock % 3600, X = x + sea.run;
+  const c1 = X * W96 * 7 + z * W96 * 3 - t * 2.2, c2 = X * W96 * 4 - z * W96 * 6 - t * 2.1, c3 = X * W96 * 11 + z * W96 * 9 - t * 3, c4 = X * W96 * 15 - z * W96 * 13 - t * 3.6;
+  const h = 0.06 * Math.sin(c1) + 0.05 * Math.sin(c2) + 0.045 * Math.sin(c3) + 0.03 * Math.sin(c4), g = clamp((Math.abs(x) / H - 5.4) / 1.6, 0, 1);
   out.y += w * h;
-  out.sx += w * W96 * (0.49 * Math.cos(c1) + 0.24 * Math.cos(c2) + 0.33 * Math.cos(c3)) + (h * 2 * g * (1 - g) * Math.sign(x)) / H;
-  out.sz += w * W96 * (0.21 * Math.cos(c1) - 0.36 * Math.cos(c2) + 0.27 * Math.cos(c3));
+  out.sx += w * W96 * (0.42 * Math.cos(c1) + 0.2 * Math.cos(c2) + 0.495 * Math.cos(c3) + 0.45 * Math.cos(c4)) + (h * 3.75 * g * (1 - g) * Math.sign(x)) / H;
+  out.sz += w * W96 * (0.18 * Math.cos(c1) - 0.3 * Math.cos(c2) + 0.405 * Math.cos(c3) - 0.39 * Math.cos(c4));
   return out;
 }
 
 /**
  * swellAt for the vertex shader (after WAVE_GLSL). uSea = gap, no, lag, run; uSeaD = first, each, clock (wrapped at 3600); uSet = heights.
- * `way` = dir z - peelSpeed time. Fills swY, swX, swZ (height, slopes), swD, swV, swK. Written in plain floats: tests/surf-wave.cjs runs this text.
+ * `way` = dir z - peelSpeed time. Fills swY, swX, swZ (height, slopes), swD, swV, swK. `near` = 1 within 25 m of the lens (there it is swellAt to the centimetre), 0 from 45 m on: the shortest chop would fall between the far corners of the mesh. Written in plain floats: tests/surf-wave.cjs runs this text.
  */
 export const SWELL_GLSL = /* glsl */ `
 uniform vec4 uSea; uniform vec3 uSeaD; uniform float uSet[8];
 float swY, swX, swZ, swD, swV, swK;
-void swellAt(float x, float z, float way, float H, float L, float dir){
+void swellAt(float x, float z, float way, float H, float L, float dir, float near){
   float W = 0.06544984694978735, k = floor(-x / uSea.x + 0.5), n = uSea.y + k, q = k + uSea.z;
   swK = k; swY = 0.0; swX = 0.0; swZ = 0.0; swV = 0.0; swD = way / H;
   if (k != 0.0) {
@@ -367,16 +367,16 @@ void swellAt(float x, float z, float way, float H, float L, float dir){
     float bend = free * (3.2 * sin(a1) + 1.1 * sin(a2)), bendZ = free * W * (3.2 * cos(a1) + 2.2 * cos(a2));
     float part = 1.0 - free * (0.22 - 0.22 * sin(a1 * 2.0 + 1.3)), partZ = free * 0.44 * W * cos(a1 * 2.0 + 1.3);
     float steep = 1.0 - smoothstep(0.6, 5.0, D), u = (x + k * uSea.x + bend) / own - 0.05, wide = u < 0.0 ? 3.9 : 3.2 - 1.1 * steep, v = u / wide, e = max(0.0, 1.0 - v * v);
-    float far = 1.0 - smoothstep(400.0, 1100.0, -x), top = 0.94 * own * waveCrest(D, L) * far, bell = e * e * e, slope = -6.0 * v * e * e / (wide * own);
+    float far = 1.0 - smoothstep(400.0, 1100.0, -x), low = k > 0.0 ? 1.0 : 0.16, top = 0.94 * own * waveCrest(D, L) * far * low, bell = e * e * e, slope = -6.0 * v * e * e / (wide * own);
     swD = D; swV = clamp(v, -1.0, 1.0); swY = top * part * bell; swX = top * part * slope;
-    swZ = 0.94 * far * waveCrestSlope(D, L) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
+    swZ = 0.94 * far * low * waveCrestSlope(D, L) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
     float s5 = clamp((5.0 - D) / 4.4, 0.0, 1.0); if (u > 0.0) swZ += top * part * 6.0 * v * v * e * e * 1.1 * 6.0 * s5 * (1.0 - s5) * dir / (4.4 * own * wide);
   }
-  float w = smoothstep(6.0, 9.0, abs(x) / H) * (1.0 - smoothstep(120.0, 260.0, abs(x))), t = uSeaD.z, X = x + uSea.w;
-  float c1 = X * W * 7.0 + z * W * 3.0 - t * 1.9, c2 = X * W * 4.0 - z * W * 6.0 - t * 1.4, c3 = X * W * 11.0 + z * W * 9.0 - t * 2.6;
-  float h = 0.07 * sin(c1) + 0.06 * sin(c2) + 0.03 * sin(c3), g = clamp((abs(x) / H - 6.0) / 3.0, 0.0, 1.0);
+  float w = smoothstep(5.4, 7.0, abs(x) / H) * (1.0 - smoothstep(120.0, 260.0, abs(x))), t = uSeaD.z, X = x + uSea.w;
+  float c1 = X * W * 7.0 + z * W * 3.0 - t * 2.2, c2 = X * W * 4.0 - z * W * 6.0 - t * 2.1, c3 = X * W * 11.0 + z * W * 9.0 - t * 3.0, c4 = X * W * 15.0 - z * W * 13.0 - t * 3.6;
+  float h = 0.06 * sin(c1) + 0.05 * sin(c2) + near * (0.045 * sin(c3) + 0.03 * sin(c4)), g = clamp((abs(x) / H - 5.4) / 1.6, 0.0, 1.0);
   swY += w * h;
-  swX += w * W * (0.49 * cos(c1) + 0.24 * cos(c2) + 0.33 * cos(c3)) + h * 2.0 * g * (1.0 - g) * sign(x) / H;
-  swZ += w * W * (0.21 * cos(c1) - 0.36 * cos(c2) + 0.27 * cos(c3));
+  swX += w * W * (0.42 * cos(c1) + 0.2 * cos(c2) + near * (0.495 * cos(c3) + 0.45 * cos(c4))) + h * 3.75 * g * (1.0 - g) * sign(x) / H;
+  swZ += w * W * (0.18 * cos(c1) - 0.3 * cos(c2) + near * (0.405 * cos(c3) - 0.39 * cos(c4)));
 }
 `;
