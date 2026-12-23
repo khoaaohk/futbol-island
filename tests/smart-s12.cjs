@@ -21,7 +21,7 @@ let seed=12;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;}
 
 ok('1a switches: smartOn / smartWanted = lagOn (default OFF), lag=0 wins',()=>{
  const L=load('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>false}});
- const R=load('lib/town/rowSlide.ts',{'./simulation':{insideObstacle:()=>false,setRowSlide:()=>{},SLIDE_KEEP:0},'./notchWalk':{notch:{}},'../lagSwitches':{lagOn:()=>true}});
+ const R=load('lib/town/rowSlide.ts',{'./simulation':{insideObstacle:()=>false,setRowSlide:()=>{},SLIDE_KEEP:0},'./notchWalk':{notch:{}},'./railKerb':{kerbHold:()=>false,besideDeck:()=>false},'../lagSwitches':{lagOn:()=>true}});
  for(const q of ['','?lag_boxcull=1','?lag_freeze=1','?lag_boxcull=0','?lag_freeze=1&lag=0','?lag_boxcull=2','?lag_boxcull=1&lag_freeze=1','?lag_camviews=1','?lag_boxcull=true'])
   for(const n of ['boxcull','freeze']){assert.equal(S.smartOn(n,q),L.lagOn(n,q),n+' '+q);}
  /* REL-8: boxcull ON by default */for(const q of ['?lag_boxcull=0','?lag=0&lag_freeze=1','?lag=0','?lag_camviews=1&lag_boxcull=0'])assert.equal(R.smartWanted(q),false,q);
@@ -32,7 +32,7 @@ ok('1a switches: smartOn / smartWanted = lagOn (default OFF), lag=0 wins',()=>{
 ok('1b switches off = today: rowSlide fetches the chunk only for camviews / the two switches; bootSmart does nothing without them; one importer',()=>{
  /* REL-2 (LIVE-1: camviews ON for everyone): a plain /play boots the views; ?lag_camviews=0 does not *//* REL-8: boxcull ON by default: the smart boot runs for everyone unless ?lag_boxcull=0 */for(const [q,want] of [['',['boot','smart']],['?lag_camviews=0',['smart']],['?lag_camviews=0&lag_boxcull=0',[]],['?lag_camviews=1',['boot','smart']],['?lag_boxcull=0',['boot']],['?lag_freeze=1',['boot','smart']],['?lag_camviews=0&lag_freeze=1',['smart']],['?lag_boxcull=1&lag_camviews=1',['boot','smart']],['?lag=0&lag_boxcull=1',[]]]){
   const calls=[];const store=new Map();
-  const R=load('lib/town/rowSlide.ts',{'./simulation':{insideObstacle:()=>false,setRowSlide:()=>{},SLIDE_KEEP:0},'./notchWalk':{notch:{}},'../lagSwitches':{lagOn:()=>true},'./camViews/index':{boot:()=>calls.push('boot'),bootSmart:()=>calls.push('smart')}},
+  const R=load('lib/town/rowSlide.ts',{'./simulation':{insideObstacle:()=>false,setRowSlide:()=>{},SLIDE_KEEP:0},'./notchWalk':{notch:{}},'./railKerb':{kerbHold:()=>false,besideDeck:()=>false},'../lagSwitches':{lagOn:()=>true},'./camViews/index':{boot:()=>calls.push('boot'),bootSmart:()=>calls.push('smart')}},
    {location:{search:q},sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}});
   R.installRowSlide({});setTimeout(()=>{try{assert.deepEqual(calls,want,q);}catch(e){failed++;console.log('FAIL 1b '+q+' '+e.message);}},0);}
  // source: the smart module is imported only by the camera chunk; Town / first-load modules never name it
