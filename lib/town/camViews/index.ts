@@ -6,6 +6,7 @@
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
 import {createOwnCams,type LowCam} from './ownCams';
+import {createRideClear} from './rideClear';
 import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,LAND_GUARD,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF,LOOK,lookShare} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,farComic,type FarLayer} from './far';
@@ -404,7 +405,7 @@ function hudControls(){const els:HTMLElement[]=[],rs:Rc[]=[],cl:Rc[]=[];const W=
  *  no pointer events are made up, so nothing fires twice). A hold button (data-job-hold) has no click path: it is left alone. */
 function fireControl(el:HTMLElement|undefined){if(!el||el.matches('[data-job-hold]'))return;try{el.click();}catch{/* never break input */}}
 function createRuntime(){
- const cw=ctlWanted();const d=createDirector(armCtx(cw.ctl!=='a'),{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search),ctl:cw.ctl,ctlBack:cw.back,one:oneWanted(),pull:pullWanted()});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
+ const cw=ctlWanted(),solids=armCtx(cw.ctl!=='a');(g as {__fiRide?:unknown}).__fiRide=createRideClear(solids);/* the ride camera (trainRide.ts) looks at the same solids */const d=createDirector(solids,{b:/[?&]camswing=0(&|$)/.test(location.search),fast:!/[?&]camturn=slow(&|$)/.test(location.search),ctl:cw.ctl,ctlBack:cw.back,one:oneWanted(),pull:pullWanted()});/* CAM-FIX-5 (owner: turning felt slow): CAM-SH's faster side turn (126 deg/s, eased in) is the default for keys + stick; &camturn=slow = the old 62 deg/s *//* CAM-P0f: walking + riding turn the view like flying (default); &camswing=0 = the earlier design B */
  const phone=(()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}})();tagState.phone=phone;
  const budgetOff=/[?&]cambudget=0(&|$)/.test(location.search);
  const gaitLive=gaitWanted();/* REL-2: WALK-1/2 (boot landing + ball easing) is built, not audited: DARK unless ?lag_gait=1 (lib/lagSwitches.ts 'gait') *//* CAM-P0k: A/B of the far budget */
