@@ -1,5 +1,14 @@
 # Performance reference for future Futbol Island updates
 
+## Surf ride prototype (Dec 23 2026, branch `surf-ride`, lab page `/surf-lab` only, local, not deployed, no phone test)
+
+Bean, board, wake, spray, cameras and controls on the surf water (lib/surf/ride*.ts, components/surf/). Nothing in Town imports it. Football
+purpose: waiting for the right wave = timing a run, looking out = scanning; one short line between waves (rideCoach.ts).
+- The ride is a fixed 120 Hz step on the CPU reading `waveShape.waveAt`; no raycasts, no physics engine, no React update per frame (the ring and
+  the clock are written to the page directly). The picture keeps surfWorld's rule: 30 a second on phones, asleep when the tab is hidden.
+- Measured in headless Chrome on a Mac, phone profile 390 x 844 @1: 12 draws and 43,000 triangles in all, about 0.3 ms of script a frame.
+  Chunk size, GPU cost, a real phone and heat: NOT measured. Validation: `tests/surf-ride.cjs`, `scripts/surf/`.
+
 ## Shadow-only shapes: the new stadium's shadow on the ground (Dec 22 2026, branch `look-fixes`, local, not deployed, no phone test)
 
 The stadium bowl casts nothing (its shading is baked), so its 27 m wall had no shadow, while the big screen on its rim threw a lone one on the
