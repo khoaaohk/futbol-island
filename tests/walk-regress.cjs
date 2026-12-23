@@ -19,6 +19,11 @@
 //     walker now goes round the café cells and ends held in the closed inside corner of the 2.5x2.8 box @63.3,-41 and the 0.6 m box
 //     @64.7,-39.1 (0.2 m apart: no way through) at 64.88,-39.73; live was deflected west of that box earlier. No stick, slide or pass-through.
 //   So CEILING 4 -> 5 and these two cases are named below (any OTHER glance off live's path, or any other non-climb worse walk, still fails).
+// GROUND-FIX (Dec 22 2026): a third named glance, the post of a market stall @233.0,144.6 (12 cm, farmersMarket.ts). Until ee50d665b the whole
+//   stall was one 7 x 6 m box; now each post has its own, turned by 5 degrees (22 x 16 cm). LIVE_REV does not know turned boxes and walks along
+//   the upright envelope: 2 cm beside today's path at the post, 9 cm after it. 4 m on, both meet the row of 0.75 m boxes @237.9,143.4: live
+//   stops dead there, today's code slides along the row (WALK-STOPS, Dec 9), hence the 0.57 m. 210 walks past this post from all sides: no jump,
+//   no step back, stopped dead 3 times (head-on), live 24 times.
 const assert=require('node:assert/strict'),path=require('path'),{execFileSync}=require('child_process');
 const base=path.resolve(__dirname,'..');
 const LIVE_REV='6d6522848',SIM='lib/town/simulation.ts';
@@ -61,7 +66,7 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
    assert.ok(pr(lb)>=pr(la)-.05&&Math.max(...b.map(q=>q[2]))<=Math.max(...a.map(q=>q[2]))+.05,`${name}: slid round (known) but made less progress / climbed (new ${pr(lb).toFixed(2)} live ${pr(la).toFixed(2)})`);return {a,b,dev};}
   assert.ok(dev<=PATH_EPS&&dh<=.05,`${name}: new leaves live's path by ${dev.toFixed(3)} m / ${dh.toFixed(2)} m height`);return {a,b,dev};};
  // FIX-1221B: posts whose glancing walk meets the corner and is slid round by PLAY-SNAGS2/4 (header): off live's path only by going further.
- const KNOWN_SLIDE=['326.8,95.3','579.0,-145.5'],knownHit=[];
+ const KNOWN_SLIDE=['326.8,95.3','579.0,-145.5','233.0,144.6'/* GROUND-FIX (header) */],knownHit=[];
  let sameN=0;
  for(const z of [-58.48,-6.48]){
   const east=same('concourse east z'+z,-272.6,z,1,0,90),west=same('concourse west z'+z,-265.6,z,-1,0,90);sameN+=2;

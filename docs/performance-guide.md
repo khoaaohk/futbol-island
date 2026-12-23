@@ -51,6 +51,19 @@ Plan + numbers: `.claude/worktrees/_recovery-nov20/COVE-COST-DEC2.md` (plan) and
 - Phones already drew the comic target without MSAA (`aa=auto` since Nov 30), so B2 needed no change.
 - Tests: `tests/detail-budget.cjs`, `tests/detail-budget-window.cjs`; `clear-window` and `dive-see-through` pin the switches-off behaviour.
 
+## First-load trim (Dec 22 2026, branch `trim-dec22`)
+JS before the first frame 2657 KB gzip / 7597 KB raw (release build `.next-sandall27`) -> **2632 / 7530** (`.next-trim`); the live site has 2641 / 7558.
+The budget is unchanged. Only text and tables that no first frame reads moved; no geometry, ground, collision or camera code did.
+- `lib/multiplayer/invite.ts` read one constant from `lib/site/seo.ts`, which brought the sitemap dates and the es / pt path lists: it now
+  reads `lib/site/siteUrl.ts` (seo.ts re-exports it).
+- `foodStore.ts` read `MAGAZINES.length` from `konbiniContent.ts` (the shops' texts): now `lib/konbini/stampCard.ts`.
+- The review store read each book check's concept and format from `bookChecks.ts` (all questions): now `lib/learning/bookCheckLessons.ts`.
+  A new book needs a row in both files.
+- Fish tales and story chapters: the client build swaps `fishStories` / `fishChapters` for empty `*.web.ts` tables (next.config.mjs), and
+  `lib/town/fishing/fishTales.ts`, imported by `FishingHost` and `FishbookExtras`, fills them before that UI renders. Other client code
+  that wants `fish.story` or a chapter must import `fishTales.ts` too. Node (tests, server pages) keeps the full tables.
+- Pins: `tests/bundle-trim.cjs` ("trim-dec22").
+
 ## First-visit diet (Dec 1 2026, branch `diet-1`, local, not deployed, no phone test)
 Measured with `_recovery-nov20/first-visit-bytes/measure.cjs` (iPhone 13 profile, empty cache) against the same base (305ad513).
 - The /play title no longer blocks on the game's CSS: Next 14.2's `CssChunkingPlugin` merged small CSS modules across chunk groups,
