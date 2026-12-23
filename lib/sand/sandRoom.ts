@@ -498,7 +498,8 @@ export function* sandRoomSteps(ports:SandRoomPorts){
  const setRatio=(r:number)=>{renderer.getViewport(viewWas);renderer.setPixelRatio(r);renderer.setViewport(viewWas);};
  const softenPixels=()=>{const r=renderer.getPixelRatio();if(!coarse||r<=SAND_PX||/[?&]sandpx=0/.test(location.search))return;ratioWas=r;setRatio(SAND_PX);};
  const sharpenPixels=()=>{if(!ratioWas)return;const r=ratioWas;ratioWas=0;try{setRatio(r);renderer.setRenderTarget(null);renderer.render(island,cam);}catch(e){console.error('sand: ratio',e);}};
- /* every program is there before the first picture */yield {scene:view,cam};if(shade)yield {scene:shade.scene,cam:shade.cam,target:shade.target};yield {scene:bgScene,cam:bgCam};
+ /* every program is there before the first picture. A colour per piece is part of a program, and three makes that list at its first use */for(const m of [towersMesh,flagsMesh,crumbMesh])if(!m.instanceColor)m.setColorAt(0,new T.Color(1,1,1));
+ yield {scene:view,cam};if(shade)yield {scene:shade.scene,cam:shade.cam,target:shade.target};yield {scene:bgScene,cam:bgCam};
  /* ... also the colour plates' (sampleIsland): this one keeps their program until they were read */let plates=makeProbe();if(plates)yield {beside:plates.mesh};const freePlates=()=>{plates?.dispose();plates=null;};
  /* SAND-24 */let pairOff=0;
  const api={
