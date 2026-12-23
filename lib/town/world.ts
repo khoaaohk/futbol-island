@@ -27,6 +27,7 @@ import {groundColor,groundAt as depthGroundAt,clipToStreets,pathClips,sheetCross
 import {VENDING_MACHINES,VENDING_SIZE} from './vendingCatalog';
 import {STADIUM_BASE} from './westElevation';
 import {buildWestWalls} from './westTerrain';
+import {fixColliders} from './colliderFixes';
 import {buildParkingGarage,GARAGE_ENTRANCE,GARAGE_BARRIER} from './parkingGarage';
 import {westLawnTriangles} from './fields';
 import {buildSeasideCafe,type CafeBuild,buildSeasideCafe__steps} from './seasideCafeWorld';
@@ -2715,6 +2716,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    for(const o of [...town.children]){if(paceDue())yield;if(o.type==='Group'&&!o.name&&empty(o)){o.removeFromParent();pruned++;}}town.userData.prunedEmptyGroups=pruned;}if(paceDue())yield;
   if(train)scene.add(train.tubeRoot);// Island Line tunnel tube: its own mesh, shown only near the portals (trainWorld.ts)
   // Island Line Phase 2 (trainRunning.ts): the three running trains, the crossings' arms and lamps and the departure boards.
+  fixColliders(obstacles);/* GROUND-FIX: boxes that are not what is drawn (colliderFixes.ts; the pack gets the same in prebuiltData.ts) */
   let trainRun:TrainRunning|null=null;if(train)try{trainRun=createTrainRunning(scene,obstacles);}catch(error){console.error('Island Line trains failed to build',error);}
   // Coral Cay sharks: added after the static batching pass so their instanced meshes stay separate (caySharks.ts).
   const sharks=createCaySharks(scene);if(paceDue())yield;
