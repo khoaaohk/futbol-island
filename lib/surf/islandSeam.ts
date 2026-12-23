@@ -18,3 +18,8 @@ export function toRide(p:V,me:V,start:{x:number;z:number},turn:number,out:V){con
 export const RATIOS=[1.5,1.4,1.25] as const;
 export function firstRatio(phone:boolean,old:boolean,heat:number,dpr:number,now:number){if(!phone)return Math.min(2,dpr);const want=heat>=2?1.25:old||heat===1?1.4:1.5;return Math.min(want,dpr,Math.max(now,1.25));}
 export function lateGuard(gap:number){let late=0,n=0;return(ms:number)=>{if(ms>250){late=n=0;return false;}n++;if(ms>gap*1.45)late++;if(n<150)return false;const bad=late>n*.3;late=n=0;return bad;};}
+/** Done (or Escape): never lost. On the way in it is kept and answered the moment the camera is down; twice is once. */
+export const onLeave=(phase:string):'now'|'later'|'no'=>phase==='play'?'now':phase==='in'?'later':'no';
+export type Visit={rides:number;points:number;/** s, the longest */tunnel:number};
+/** What The Point says when you are back: the best ride of this visit, nothing without one. */
+export const bestLine=(v:Visit|null|undefined)=>!v||v.rides<1||v.points<=0?'':`Best ride: ${Math.round(v.points).toLocaleString('en-US')} points${v.tunnel>=.3?`, ${v.tunnel.toFixed(1)} s in the tunnel`:''}`;

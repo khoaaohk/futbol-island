@@ -7,6 +7,8 @@
  */
 import * as T from 'three';
 import {POINT,POINT_ARRIVAL,BEACH_ARRIVAL,SURF_NORTH} from './islandArea';
+import {bestLine,type Visit} from './islandSeam';
+import styles from '../../components/surf/SurfIsland.module.css';
 import {createSurfTrigger} from './islandTrigger';
 import {SPOTS,SOLID,ballGeometry,pointGeometry,pointMaterial,seaGeometry,seaMaterial} from './islandLook';
 import {registerLandableDeck} from '../town/landableDecks';
@@ -45,8 +47,12 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  type RoomModule=typeof import('./islandRoom');let mod:Promise<RoomModule|null>|null=null,code:RoomModule|null=null;
  const fetchGame=()=>mod??=(load='loading',marks.want??=performance.now(),retryImport(()=>import('./islandRoom')).then(async m=>{await m.preload();code=m;load='ready';marks.ready=performance.now();return m;},e=>{console.error('surf: download',e);load='fail';mod=null;return null;}));
  const slow=()=>{try{const c=(navigator as unknown as {connection?:{saveData?:boolean;effectiveType?:string}}).connection;return !!c&&(!!c.saveData||/2g/.test(c.effectiveType??''));}catch{return false;}};
- const ready=()=>{if(room||!code||gone)return;try{room=code.createSurfRoom({...ports,deck:place,ball,start:deckToWorld(SPOTS.start.x,SPOTS.start.z),onClosed:()=>{room=null;next=0;rested=0;}});}catch(e){console.error('surf: get ready',e);load='fail';mod=null;}};
- async function enter(){if(opening||room?.inside)return;opening=true;since=performance.now();label();const m=await fetchGame();if(gone)return;if(m){ready();try{if(room){ports.onOpen();await room.open();}}catch(e){console.error('surf: open',e);room?.dispose();room=null;load='fail';}}opening=false;label();}
+ const ready=()=>{if(room||!code||gone)return;try{room=code.createSurfRoom({...ports,deck:place,ball,start:deckToWorld(SPOTS.start.x,SPOTS.start.z),onClosed:best=>{room=null;next=0;rested=0;tell(best);}});}catch(e){console.error('surf: get ready',e);load='fail';mod=null;}};
+ async function enter(){if(opening||room?.inside)return;hush();opening=true;since=performance.now();label();const m=await fetchGame();if(gone)return;if(m){ready();try{if(room){ports.onOpen();await room.open();}}catch(e){console.error('surf: open',e);room?.dispose();room=null;load='fail';}}opening=false;label();}
+ // --- back on the deck: the best ride of this visit, for a few seconds
+ let line:HTMLElement|null=null,lineOff:ReturnType<typeof setTimeout>|undefined;
+ const hush=()=>{clearTimeout(lineOff);line?.remove();line=null;};
+ const tell=(best:Visit|null)=>{hush();const text=bestLine(best);if(!text||gone)return;line=document.createElement('p');line.className=styles.best;line.setAttribute('role','status');line.setAttribute('data-surf-best','');line.textContent=text;(document.querySelector('.town-app')??document.body).appendChild(line);lineOff=setTimeout(hush,5200);};
  // --- the pills
  let surf:HTMLButtonElement|null=null,home:HTMLButtonElement|null=null;const at=new T.Vector3();
  const label=()=>{if(surf)surf.textContent=opening&&!room?.inside?performance.now()-since<250&&load==='ready'?'Surf':'Getting your board…':load==='fail'?'Try again':'Surf';};
@@ -66,7 +72,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
   show(c,surf,opening||which==='gate'&&c.focusKey===key,SPOTS.gate,1.6);show(c,home,!opening&&which==='home'&&c.focusKey===key,SPOTS.home,1.9);if(which==='gate'&&!opening)label();
   return key?{key,distance:which==='gate'?dg:dh}:null;};
  const hook={get load(){return load;},get room(){return room;},enter,marks,fetchGame,ready};(window as unknown as {__surfIsle?:unknown}).__surfIsle=hook;
- return()=>{gone=true;slot.s=undefined;room?.dispose();room=null;surf?.remove();home?.remove();offDeck();delete places.surf;delete places['surf-beach'];if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea])m.geometry.dispose();mat.dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};
+ return()=>{gone=true;hush();slot.s=undefined;room?.dispose();room=null;surf?.remove();home?.remove();offDeck();delete places.surf;delete places['surf-beach'];if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea])m.geometry.dispose();mat.dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};
 }
 /** Further away than this the made water and programs are given back (m). */
 const TIDY=140;

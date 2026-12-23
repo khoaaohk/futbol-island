@@ -13,7 +13,7 @@
 import * as T from 'three';
 import type {RideHost} from './rideHost';
 import {createRideHost} from './rideHost';
-import {SEAM,RATIOS,ease,firstRatio,lateGuard,part,toIsland,toRide,turnFor,yawOf} from './islandSeam';
+import {SEAM,RATIOS,onLeave,type Visit,ease,firstRatio,lateGuard,part,toIsland,toRide,turnFor,yawOf} from './islandSeam';
 import {dimLamps,skyFor,horizonShift,RIM,type IslandTime} from './islandNight';
 import {createIslandView} from './islandView';
 import type {SandPorts} from '../town/sandLazy';
@@ -25,7 +25,7 @@ import {xsClassPage} from '../graphics/pxClass';
 import {SET_TIME_EVENT,readTimeOfDay} from '../town/fishing/timeOfDay';
 import {requestAnyOrientation} from '../orientationMode';
 
-export type SurfRoomPorts=SandPorts&{deck:T.Object3D;ball:T.Object3D;/** the board's place in the island's sea */start:{x:number;z:number};onClosed:()=>void};
+export type SurfRoomPorts=SandPorts&{deck:T.Object3D;ball:T.Object3D;/** the board's place in the island's sea */start:{x:number;z:number};onClosed:(best:Visit|null)=>void};
 type RoomApi={readonly inside:boolean};
 export type RoomState={phase:'ready'|'in'|'play'|'out'|'gone';paused:boolean};
 type Hud=typeof import('../../components/surf/SurfIsland');
@@ -94,21 +94,23 @@ export function createSurfRoom(o:SurfRoomPorts){
   lastAt=now;stats.frames++;hold=(state.phase==='in'||state.phase==='out')&&reveal===0&&t<SEAM.in*.28&&state.phase==='in';
   inner(dt);
   if(islandDrawn&&reveal>0)overlay(reveal);islandDrawn=false;
-  if(state.phase==='in'&&t>=SEAM.in){back();if(body)body.visible=false;shot?.dispose();shot=null;/* now nobody sees the island: the ride's own sharpness */level=firstRatio(phone,old,effectiveTier(),devicePixelRatio||1,ratioWas);setRatio(level);stats.ratio=level;inner(0);set({phase:'play'});}
+  if(state.phase==='in'&&t>=SEAM.in){back();if(body)body.visible=false;shot?.dispose();shot=null;/* now nobody sees the island: the ride's own sharpness */level=firstRatio(phone,old,effectiveTier(),devicePixelRatio||1,ratioWas);setRatio(level);stats.ratio=level;inner(0);set({phase:'play'});if(leaving)room.close();}
   else if(state.phase==='out'&&t>=SEAM.out)finish();
   else if(state.phase==='play'&&lastDraw&&guard(now-lastDraw)){const next=RATIOS.find(r=>r<level-.01);if(next){level=next;setRatio(next);stats.ratio=next;inner(0);}}
   lastDraw=state.phase==='play'?now:0;};
- let lastDraw=0;
+ let lastDraw=0,leaving=false;
+ /** The best ride of this visit. The ride may name it itself one day (`ride.visit()`); until then its own counters say it. */
+ const visit=():Visit|null=>{const own=(ride as unknown as {visit?:()=>Visit|null}).visit;if(own)return own();const S=ride.state;return S.rides>0?{rides:S.rides,points:Math.max(S.bestScore,S.score),tunnel:S.tubeBest}:null;};
  /** Another time of day while riding: sky, water, lamps and the island's picture follow at once. */
  const retime=()=>{const next=islandTime();if(next===now||state.phase==='gone')return;now=next;world.setSky(skyFor(next));dimLamps(world.scene,next);(mat.uniforms.f.value as T.Color).set(RIM[next]);isle.tint(horizonShift(time,next));};
  const timeEvent=()=>setTimeout(retime,0);
  const seen=()=>{if(document.hidden&&state.phase==='play'){world.stop();set({paused:true});}};
  const resize=()=>{requestAnimationFrame(()=>{if(state.phase==='gone'||state.phase==='ready')return;world.resize();shot?.dispose();shot=null;if(state.phase==='play')inner(0);});};
- const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&state.phase==='play'){e.preventDefault();room.close();}};
+ const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&room.inside){e.preventDefault();room.close();}};
  function give(){/* the renderer, the page and the keys are the island's again */restore?.();restore=null;css?.remove();css=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');SAND.i=false;freeTurn?.();freeTurn=null;removeEventListener('resize',resize);removeEventListener('keydown',key);removeEventListener(SET_TIME_EVENT,timeEvent);document.removeEventListener('visibilitychange',seen);root?.unmount();root=null;host?.remove();host=null;}
  function drop(){unhook();isle.dispose();ride.dispose();shot?.dispose();shot=null;mat.dispose();quad.geometry.dispose();delete (window as unknown as {__surfRide?:unknown}).__surfRide;}
- function finish(){if(state.phase==='gone')return;set({phase:'gone'});world.stop();back();give();/* the last picture is the island's own, from its own camera */try{renderer.setRenderTarget(null);renderer.render(island,town);}catch(e){console.error('surf: last picture',e);}
-  const c=cover;cover=null;c?.();drop();o.onClosed();}
+ function finish(){if(state.phase==='gone')return;set({phase:'gone'});world.stop();const best=visit();back();/* they stand on the deck, facing the sea they came from */if(body&&hops)body.rotation.y=yawOf(o.start.x-stood.x,o.start.z-stood.z);give();/* the last picture is the island's own, from its own camera */try{renderer.setRenderTarget(null);renderer.render(island,town);}catch(e){console.error('surf: last picture',e);}
+  const c=cover;cover=null;c?.();drop();o.onClosed(best);}
  const room={state,stats,ride,time,/** One piece of the island's picture, inside the island's frame before it draws. */get seenIsland(){return isle.ready;},picture:()=>isle.step(),get view(){return view;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
   get inside(){return state.phase==='in'||state.phase==='play'||state.phase==='out';},
   async open(){if(state.phase!=='ready')return;const [H,React,Dom]=await preload();await world.ready;if(state.phase!=='ready')return;
@@ -120,7 +122,7 @@ export function createSurfRoom(o:SurfRoomPorts){
    town.updateMatrixWorld();town.getWorldPosition(from.p);town.getWorldQuaternion(from.q);from.fov=town.fov;if(body){stood.copy(body.position);faced.copy(body.rotation);shown=body.visible;hops=!vehicle?.visible;}
    world.resize();world.camera.aspect=town.aspect;t=0;freeTurn=requestAnyOrientation();addEventListener('resize',resize);addEventListener('keydown',key);addEventListener(SET_TIME_EVENT,timeEvent);document.addEventListener('visibilitychange',seen);
    host=document.createElement('div');host.setAttribute('data-surf-host','');document.body.appendChild(host);root=Dom.createRoot(host) as unknown as typeof root;set({phase:'in'});root!.render(React.createElement(H.default,{room,mute:o.mute}));ride.audio.wake();world.start();},
-  close(){if(state.phase!=='play')return;if(state.paused)set({paused:false});t=0;ride.setSlow(.3);setRatio(ratioWas);set({phase:'out'});inner(0);world.start();},
+  close(){const w=onLeave(state.phase);if(w==='later')leaving=true;if(w!=='now')return;if(state.paused)set({paused:false});t=0;ride.setSlow(.3);setRatio(ratioWas);set({phase:'out'});inner(0);world.start();},
   resume(){if(!state.paused)return;set({paused:false});lastDraw=0;world.start();},
   dispose(){if(state.phase==='gone')return;const open=room.inside;set({phase:'gone'});world.stop();if(open){back();give();const c=cover;cover=null;c?.();}drop();}};
  api=room;return room;}
