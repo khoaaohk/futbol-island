@@ -165,7 +165,7 @@ export function createTunnelWalk(){
   const target=hold?state.camA:(state.scan?-1:state.camDir)>0?0:1;// scan: the train-coming nudge looks back down the bore at it (trains run +s)
   const G=lowCam(),L=G?.last,o=L?(x-f.cx)*f.tx+(z-f.cz)*f.tz:0;// o: past the line's end, outside a mouth
   if(L&&(!state.low||state.active&&state.low>1)){state.low=1;G!.tun!.start();}
-  if(G&&!reduced)G.tun!.swing(state,target,dt*(1-.35*Math.abs(state.camSide))/* from the walkway it is the longer way round */,fv);
+  if(G&&!reduced)G.tun!.swing(state,target,dt*(1-.55*Math.abs(state.camSide))/* from the walkway it is the longer way round */,fv);
   else if(state.camA!==target){
    if(state.camA===0||state.camA===1)state.swingSide=Math.abs(fv)<.5?1:-Math.sign(fv);// round by the bore's middle (more room)
    if(reduced){state.camA=target;state.cutFade=CUT_FADE_S;}else{const st=dt/SWING_S;state.camA=target>state.camA?Math.min(target,state.camA+st):Math.max(target,state.camA-st);}}

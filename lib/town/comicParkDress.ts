@@ -261,7 +261,7 @@ export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null
  const place=(k:Kit,x:number,y:number,z:number,ry:number,fade:boolean,flat:boolean)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;
   if(fade)m.userData.farFade=true;if(flat){m.castShadow=false;m.userData.paintNoShadow=true;}triangles+=k.triangles;pieces++;return m;};
  const drop=(p:Prop,x:number,y:number,z:number,yaw:number,fade=false,flat=false)=>{const c=Math.cos(yaw),s=Math.sin(yaw),up=lift(x,z),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
-  const body=place(p.body,x,y,z,yaw,fade,flat);if(S2_PARK&&!d.ground)slopeSeat(body,x,z,yaw,lift);if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
+  const body=place(p.body,x,y,z,yaw,fade,flat);if(S2_PARK)slopeSeat(body,x,z,yaw,d.ground??lift);/* Summit too (Dec 23 2026: the alpine cushions showed their pointed undersides on the low side) */if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
   // a narrow strip (< 0.9 m: never a landing surface) turned off the axes has a wide bounding box (the pergola at 100 degrees: 1.8 m,
   // a 4.3 m "roof" over the east entrance's walk in the connectivity audit): cut it along its length so each piece's box stays narrow
   if(p.noLand)body.userData.noLanding=p.noLand.flatMap(([dx,dz,w,dd,f0,f1])=>{const long=w>=dd,L=long?w:dd,n=Math.min(w,dd)<.9?Math.max(1,Math.ceil(L*Math.min(Math.abs(c),Math.abs(s))/Math.max(.05,.85-Math.min(w,dd)))):1;

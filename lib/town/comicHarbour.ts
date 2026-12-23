@@ -223,6 +223,7 @@ export function signalFlags(seed:number,to:P3,sag=.4):HarbourProp{const b=kb(),L
 export function seaMural(seed:number,w=8,h=1.7):HarbourProp{const b=kb(),z=.012;
  b.box(w,h,.3,H.stone,0,h/2,-.15).box(w+.2,.12,.42,H.stoneD,0,h+.06,-.15);
  b.add(new T.PlaneGeometry(w-.16,h-.2,16,6),(x,y)=>{const wave=Math.sin(x*3.1+rnd(seed,1)*6)*.07;return y<-.2+wave?(y<-.45+wave?H.seaD:H.sea):y>h*.32?H.sky:'#d6ecf1';},0,h/2,z);
+ /* the lawn side: two painted bands, the words again (Dec 23 2026: a bare wall) */b.add(new T.PlaneGeometry(w-.16,h*.5),H.seaD,0,h*.73,-.312,0,PI).add(new T.PlaneGeometry(w-.16,h*.42),H.sea,0,h*.26,-.312,0,PI);
  for(let i=0;i<6;i++){const x=-w/2+.6+i*(w-1.2)/5;b.add(new T.CircleGeometry(.09,6),H.white,x+(rnd(seed,i)-.5)*.3,h*.3,z+.002);}
  // sun, clouds, two gulls, a painted goal at the right end
  b.add(new T.CircleGeometry(.34,12),K.yellow,-w/2+.75,h-.5,z+.002);for(const [cx,cy,r] of [[-w*.18,h-.42,.2],[-w*.18+.26,h-.38,.24],[-w*.18+.52,h-.44,.17],[w*.05,h-.5,.15],[w*.05+.2,h-.47,.19]] as const)b.add(new T.CircleGeometry(r,8),H.white,cx,cy,z+.002);
@@ -231,7 +232,7 @@ export function seaMural(seed:number,w=8,h=1.7):HarbourProp{const b=kb(),z=.012;
  const kits=[KIT_SETS[1],KIT_SETS[3],KIT_SETS[2]],xs=[-w*.3,-w*.02,w*.27];
  xs.forEach((x,i)=>beanSil(b,x,.72,z+.004,1.15,kits[i][0],kits[i][1],i===1?BEAN_POSES.header:i===0?BEAN_POSES.cheer:BEAN_POSES.striker,i===1?H.white:null));
  for(let i=0;i<5;i++){const u=i/4;b.add(new T.CircleGeometry(.035,5),H.white,-w*.22+u*w*.2,1.25+Math.sin(u*PI)*.28,z+.003);}
- return {body:b.done(),signs:[{r:'mural',w:w*.5,h:w*.5*80/512,x:w*.18,y:h-.22,z:.02},{r:'mural',w:w*.7,h:w*.7*80/512,x:0,y:h*.55,z:-.31,yaw:PI}],solid:[[0,-.15,w,.34]]};}
+ return {body:b.done(),signs:[{r:'mural',w:w*.5,h:w*.5*80/512,x:w*.18,y:h-.22,z:.02},{r:'mural',w:w*.5,h:w*.5*80/512,x:0,y:h-.36,z:-.325,yaw:PI}],solid:[[0,-.15,w,.34]]};}
 /** The dockside kick-about cage: posts and a top frame, nets on three sides (the front, +z, open), a mini goal against the back net, a
  *  ball and a painted line; the name plate on the front beam (atlas `cage`). Origin = the cage's centre. */
 export function kickCage(seed:number,w=5,d=3.2,h=2.4):HarbourProp{const b=kb(),c=pick([H.navy,H.red],seed,1),net=H.net;
