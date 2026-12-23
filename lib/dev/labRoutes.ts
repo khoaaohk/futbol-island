@@ -12,7 +12,7 @@ import {notFound} from 'next/navigation';
  *  - /shop-lab    the Kit Shop studios on their own pages (/shop-lab/jersey, /boots, /ball; components/shop). A local `next start`
  *                 review can opt in with FI_SHOP_LAB=1 / SHOP_LAB=1 (heat measurements); deployed builds never set them.
  *  - /form-lab   the skill-move viewer's stage with one bean, for the bean-form sheets and readability metric (components/FormLab.tsx)
- *  - /surf-lab   one surf wave, full screen (app/surf-lab, lib/surf). A local `next start` review can opt in with FI_SURF_LAB=1; deployed builds never set it.
+ *  - /surf-lab   one surf wave, full screen (app/surf-lab, lib/surf).
  * Production builds answer 404 (Next's notFound), so a shared futbolisland.app link never reaches them. `next dev` keeps them.
  * Not labs: /controller (the phone-as-gamepad companion, linked by QR from the island) and /coffee (donations, parent-gated).
  */
