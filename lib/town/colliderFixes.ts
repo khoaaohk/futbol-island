@@ -71,5 +71,6 @@ export function fixIsland(list:Box[],assets:readonly {kind?:string;x:number;z:nu
  fixColliders(list);trunks(list,assets,data.feet);swap(list,data.swaps);
  const F=fills?.();if(F&&!hasFills(list,F)){let n=0;for(const o of list)if(!o.pocket)list[n++]=o;list.length=n;for(const b of F)list.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});}
  const by=new Map<number,Box[]>();for(const o of list){const k=key(o.x,o.z),l=by.get(k);if(l)l.push(o);else by.set(k,[o]);}
- for(const a of addedColliders(list))if(!by.get(key(a.x,a.z))?.some(o=>same(o,a.x,a.z,a.w,a.d)))list.push(a);
+ for(const a of addedColliders(list))if(!by.get(key(a.x,a.z))?.some(o=>same(o,a.x,a.z,a.w,a.d))){list.push(a);const k=key(a.x,a.z),l=by.get(k);if(l)l.push(a);else by.set(k,[a]);}
+ for(const [x,z,h] of data.tops)for(const o of by.get(key(x/100,z/100))??[])if(!o.pocket&&!o.trunk&&Math.abs(o.x*100-x)<1&&Math.abs(o.z*100-z)<1){delete o.noCam;o.height=h/100;}/* what the camera must stop at */
 }

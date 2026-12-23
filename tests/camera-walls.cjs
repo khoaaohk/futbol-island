@@ -11,5 +11,9 @@ const assert=require('node:assert/strict'),{groundWorld}=require('./lib/ground-w
   const P=obstacles.filter(o=>o.height===F.WEST_WALL_TOP);assert.ok(P.length>=60,P.length+' pieces with the wall\'s height');
   for(const o of P){assert.ok(!o.noCam,'noCam at '+o.x+','+o.z);assert.equal(top(o),F.WEST_WALL_TOP,'the arm sees '+top(o)+' at '+o.x+','+o.z);}
   assert.ok(P.some(o=>Math.hypot(o.x+361.4,o.z+170.5)<.5),'the piece behind (-362,-174)');});
+ ok('boards, kiosks and plank walls a player can hide behind: the arm sees each with its drawn height',()=>{const D=L('lib/town/colliderFixes.data.ts').COLLIDER_FIXES.tops;assert.ok(D.length>=60);let small=0;
+  for(const [x,z,h] of D){const o=obstacles.filter(b=>Math.abs(b.x*100-x)<1&&Math.abs(b.z*100-z)<1&&!b.pocket);assert.ok(o.length,'no box at '+x/100+','+z/100);for(const b of o){assert.ok(!b.noCam);assert.equal(b.height,h/100);const t=top(b);if(t===null)small++;else assert.equal(t,h/100,'at '+x/100+','+z/100+' the arm sees '+t);}}
+  for(const [x,z] of [[-180.7,-101.99],[457.6,-92.1]])assert.ok(D.some(r=>Math.abs(r[0]/100-x)<.1&&Math.abs(r[1]/100-z)<.1),x+','+z);console.log('     '+D.length+' things, '+small+' of them narrower than the arm\'s 2.6 m (kept off the lens, not walls)');});
+ ok('an outside stair\'s rail is a rail to the camera, not a wall 10 m high',()=>{const R=C.world.walls.filter(o=>!o.name&&Math.min(o.w,o.d)<=.121&&o.top-o.floor>4.5&&o.top-o.floor<=12);assert.ok(R.length>=10,R.length+' rails');const G=K.boxGrid(C.world.walls);for(const o of R)assert.equal(A.oneSees(o,ctx,G,false,0),null,'at '+o.x+','+o.z);});
  ok('the Coral Cay pavilion\'s three steps are solid where they are drawn',()=>{const o=C.near(608,-116.7,0);assert.ok(o.some(b=>b.z+b.d/2>-116&&b.z+b.d/2<-115.8&&b.w<2.6),'no box on the steps');assert.ok(travel.canLand(608,-114));});
  console.log(bad?bad+' FAILED':n+' passed');process.exit(bad?1:0);})();
