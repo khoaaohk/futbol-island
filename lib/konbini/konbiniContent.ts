@@ -1,5 +1,6 @@
 import {FOOD_SOURCES,SHOP_NAMES,type Source,type KonbiniShop} from './food';
 import {LEARN_COINS} from '../town/learnCoins';
+import {STAMP_CARD_SIZE} from './stampCard';
 /**
  * What the Konbini teaches (AGENTS.md: everything teaches football). Every magazine and cashier fact carries its sources.
  * Laws facts follow the IFAB Laws of the Game; history facts are long-settled tournament results. Written Sep 29 2026 from
@@ -43,7 +44,7 @@ export const MAGAZINES:Magazine[]=[
 export const magazine=(id:string)=>MAGAZINES.find(m=>m.id===id);
 export const shopMagazines=(shop:KonbiniShop)=>MAGAZINES.filter(m=>m.shop===shop);
 /** The stamp card spans both stores: every magazine read = a full card. */
-export const STAMP_CARD_SIZE=MAGAZINES.length;
+export {STAMP_CARD_SIZE};
 /** How to earn a stamp, in the stamp card slide-out (components/KonbiniStampCard.tsx, Oct 1 2026). The real rule: KonbiniRoom's
  *  magazine dialog stamps a magazine on its FIRST answer to the check question, right or wrong (foodStore.stampMagazine). */
 export const STAMP_STEPS=(here:KonbiniShop)=>[

@@ -4,7 +4,7 @@ import {spendArcadeCoins,creditOnce} from '../arcade/arcadeWallet';
 import {localPlayDay} from '../town/dailyPlay';
 import {createLearnCoins,LEARN_COINS_EARNED} from '../town/learnCoins';
 import {createKonbiniLedger,emptyKonbini,emptyCollection,pouch,boughtToday,collect,consumable,type KonbiniState,type CollectionState,type KonbiniShop} from './food';
-import {STAMP_CARD_SIZE} from './konbiniContent';
+import {STAMP_CARD_SIZE} from './stampCard';
 import {foodFuel} from '../town/fuel';
 import {eatFuel} from '../town/fuelStore';
 

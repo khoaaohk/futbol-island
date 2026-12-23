@@ -1,7 +1,7 @@
 // Party invitations (design docs/multiplayer-design.md 2.1-2.3, 3). The code is the only capability: no accounts, no names.
 // Relay HTTP calls (POST /party, GET /party/:code), link / share helpers and the pending-link store. No analytics, no saves.
 import { CODE_ALPHABET, CODE_LENGTH, normalizeCode } from '../../multiplayer/protocol';
-import { SITE_URL } from '../site/seo';
+import { SITE_URL } from '../site/siteUrl';
 import { relayHttpUrl } from './config';
 
 export const PENDING_KEY = 'fi-party-pending'; // sessionStorage; deliberately not a fi2-* save key, so it is never synced

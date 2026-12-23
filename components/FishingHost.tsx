@@ -43,6 +43,7 @@ import {readTimeOfDay} from '@/lib/town/fishing/timeOfDay';
 import {FISH,RARITY_LABEL,KEEPER_LESSONS,fishById,spotById} from '@/lib/town/fishing/fishCatalog';
 import {creditConceptTick} from '@/lib/learning/reviewStore';
 import {conceptForFish} from '@/lib/learning/conceptMap';
+import '@/lib/town/fishing/fishTales';/* fills the tales and chapters before the card shows them */
 import styles from './FishingHost.module.css';
 import {BackButton} from './BackButton';
 import {Icon} from './Icon';
