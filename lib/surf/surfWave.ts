@@ -90,8 +90,8 @@ void main(){
  float x=P.x/H,xb=max(-x,0.),back=step(t,.4),rl=smoothstep(L+1.5,L+3.2,-D);
  float Db=D+xb*uWave.w;
  float trail=back*smoothstep(-1.5,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.014)*smoothstep(-90.,-30.,Db*1.);
- float apron=(1.-back)*step(.78,t)*(smoothstep(-1.35,-2.1,D)*.8*exp(-pow((x-1.75)/.42,2.))+rl*(1.-smoothstep(1.6,4.6,x))*.95)*smoothstep(-60.,-14.,D);
- float white=smoothstep(3.06,3.4,b)*step(.22,t)*step(t,.93)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
+ float apron=(1.-back)*step(.78,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.6,4.6,x))*.95)*smoothstep(-60.,-14.,D);
+ float white=smoothstep(3.08,3.4,b)*step(.22,t)*step(t,.93)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
  vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*step(.5,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(0.,.6,b)*(1.-smoothstep(3.3,4.,b)));
  vFl=vec4(z,flow,tip,front);vI=vec4(t,b,q.y*H,q.z*H);vT=vec3(normalize(tt),D);vN=N;
  vec4 wp=modelMatrix*vec4(P,1.);vP=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}
@@ -99,44 +99,45 @@ void main(){
 
 const FRAG = `precision highp float;
 varying vec3 vP,vN;varying vec4 vFl,vI,vFo;varying vec3 vT;
-uniform vec4 uWave,uRun;uniform sampler2D uFlow,uRipple;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade;
+uniform vec4 uWave,uRun;uniform sampler2D uFlow,uRipple;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold;
 ${SKY_GLSL}
 void main(){
  float H=uWave.x,dir=uWave.z,t=vI.x,b=vI.y,D=vT.z,run=uRun.y;vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;
  float face=vFo.w*step(.5,t)*smoothstep(.96,.86,t),in1=vFo.y;
  // the water's own coordinates: metres along the crest, metres along the way up; the lines lean a little, as they do on a wave that peels
- vec2 w=vec2(vFl.x+dir*.22*vFl.y,vFl.y+run),q1=w*vec2(1./4.,1./12.),q2=vec2(vFl.x+dir*.1*vFl.y,vFl.y+run*.75+7.)*vec2(1./8.,1./24.)+.37;
+ vec2 w=vec2(vFl.x+dir*.22*vFl.y,vFl.y+run),q1=w*vec2(1./4.,1./12.),q2=vec2(vFl.x+dir*.1*vFl.y,vFl.y+run*.75+7.)*vec2(1./1.6,1./6.)+.37;
  vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,w*vec2(1./6.,1./8.));
  vec4 a2=TWO?texture2D(uFlow,q2):a.garb,r2=TWO?texture2D(uRipple,w*vec2(1./2.,1./3.)+uRun.x*.02):r;
  float far=smoothstep(12.,90.,dist);
  // ripples lean the surface: along the crest and along the way up
  vec2 rp=((r.xy-.5)*1.1+(r2.xy-.5)*.7)*mix(1.,.35,far);vec3 Tn=vec3(vT.xy,0.),N=normalize(vN),n=normalize(N+vec3(0.,0.,rp.x*.55)+Tn*rp.y*.5);
  float nv=max(dot(n,V),0.),nl=dot(N,uSun);
- // light through the water: red goes first, then blue: thin water is gold and green, thick water deep blue green
- float path=vI.z*(.75+.5*r.b);vec3 through=exp(-path*vec3(.95,.40,.95)),lit=uSunCol*through;
- float to=.5+.5*dot(-V,uSun);
+ float line=a.r*.75+a2.r*.55;
+ // light through the water: thin water is gold and green, thicker emerald, thick deep blue green (through = the share that comes out)
+ float to=.5+.5*dot(-V,uSun),path=(vI.z+in1*1.2*smoothstep(.70,.86,t))*(.6+.8*r.b)*(1.3-.5*to)+.25*(1.-line),thr=exp(-path*.72);
+ vec3 glow=mix(uDeep,uGem,smoothstep(.04,.42,thr));glow=mix(glow,uLeaf,smoothstep(.40,.74,thr));glow=mix(glow,uGold,smoothstep(.70,.98,thr));
  float hgt=clamp(vP.y/H,0.,1.2);
  vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.25*(r.a-.5)));
  // the shallow, clear water in front: sand and reef below it, lit
- float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.62,1.,through.g);
+ float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
  vec2 bed=vec2(vFl.x-V.z/(V.y+.35)*.9,vFl.w+run-V.x/(V.y+.35)*.9);vec4 g=texture2D(uRipple,bed/vec2(16.,16.));
  float reef=smoothstep(.53,.6,g.a+.35*(g.b-.5)),near=1.-smoothstep(25.,140.,dist);
  vec3 low=mix(uShallow,uSand,.26*near*(1.-reef)*V.y);low=mix(low,uDeep*vec3(1.15,.95,1.),reef*(.25+.35*near));
- low+=uSunCol*(TWO?a2.a*.0+a.a:a.a)*.16*near*through.g;
+ low+=uSunCol*a.a*(.4+r.a)*.2*near*thr;
  body=mix(body,low*shade,flat_*mix(.9,.55,far));
- // glow
- vec3 glow=lit*vec3(.60,.80,.42)*(.3+.85*to*to)*vFo.w;
- vec3 col=body*(.62+.3*max(nl,0.)+.16*N.y)+glow*(1.-flat_);
+ float deepIn=in1*smoothstep(-.9,-4.6,D),exit_=in1*pow(max(-V.z*dir,0.),40.);
+ vec3 col=mix(body*(.66+.3*max(nl,0.)+.12*N.y),glow*(.82+.3*to),vFo.w*(1.-flat_)*smoothstep(-.02,.30,hgt+.3*in1));
  // moving light on the wall inside
- float net=a2.a*a.a*2.2+a2.a*.25;col+=lit*vec3(.7,1.,.75)*net*in1*.5+uBody*net*in1*.35;
+ float net=smoothstep(.18,.8,a.a*(.55+.9*r.a))*.8;col+=mix(uGem,uGold,thr*.8)*net*in1*(.35+.5*thr);
+ col*=1.-(in1*vec3(.26,.14,.12)+vec3(.42,.34,.27)*deepIn)*(1.-.6*flat_);
  // filaments up the face
- float line=a.r*.75+a2.r*.55,fil=smoothstep(.34,.95,line)*face*(1.-.6*far);
- col=mix(col,col*1.25+vec3(.10,.2,.19)*(shade*.7+.5*through.g),fil*(.45+.35*in1));
- col*=1.-.16*face*smoothstep(.3,.02,line);
+ float fil=smoothstep(.42,.80,line)*face*(1.-.6*far);
+ col=mix(col,col*1.35+vec3(.06,.15,.14)*(shade*.6+.6*thr),fil*(.55+.35*in1));
+ col*=1.-.24*face*smoothstep(.34,.04,line);
  // the sky on the water; in the tunnel what it mirrors is the bright way out and the green roof
  vec3 R=reflect(-V,n);float fr=.02+.75*pow(1.-nv,4.6);
- float way=smoothstep(.55,.98,R.z*dir);vec3 tube=mix(uBody*.8+glow*.3,uLow*1.05,way);
- col=mix(col,mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1),fr*mix(1.,.8,face));
+ float way=smoothstep(.80,.99,R.z*dir);vec3 tube=mix(mix(glow,uBody,.4),mix(uLow,uShallow,.45)*1.1,way);
+ col=mix(col,mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1),fr*mix(1.,.62,max(face,in1)));
  // small suns
  float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.3,.6,sp*(.4+1.2*r2.b))*.8*(1.-in1)*step(.02,nl);
  // foam: a torn edge where it is thin, solid where it is thick
@@ -145,12 +146,12 @@ void main(){
  float reach=smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b)),dt=abs(vFl.z),wd=(.05+.05*b)*H*.5;
  float lipF=reach*(1.-smoothstep(0.,wd*2.6,dt))*1.25;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));
  float soft=.07+min(far*.4,.3),fo=smoothstep(1.-dens-soft,1.-dens+soft,web)*smoothstep(.02,.12,dens);
- float bump=a.b*.6+a2.b*.5,light=clamp(.35+.5*nl+.5*(bump-.45)+.35*through.g,0.,1.);
- vec3 white=mix(uShade,uFoam,smoothstep(.2,.75,light))*mix(vec3(1.),uSunCol,.25*through.g);
+ float bump=a.b*.6+a2.b*.5,light=clamp(.35+.5*nl+.5*(bump-.45)+.35*thr,0.,1.);
+ vec3 white=mix(uShade,uFoam,smoothstep(.2,.75,light))*mix(vec3(1.),uSunCol,.25*thr);
  col=mix(col,white,fo*.96);
+ col=mix(col,uLow*1.05,exit_*.4*(1.-fo));
  // far away the sea becomes the sky's edge
  float haze=1.-exp(-dist*.0021);col=mix(col,mix(uLow,uBody,.45),haze*.75);
- col=mix(col,1.-exp(-1.25*col),smoothstep(.35,1.,max(col.g,col.r)));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;

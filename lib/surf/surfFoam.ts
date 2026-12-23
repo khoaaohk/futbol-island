@@ -48,7 +48,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,life=mix(.7,1.5,a
  p+=v*age+vec3(0.,-4.9*age*age,0.);p.z+=dir*(D*H-vp*age);size*=H*smoothstep(0.,.12,u)*(1.-u*u);
  vec4 c=viewMatrix*(modelMatrix*vec4(p,1.));float s=max(size,-c.z*.0011*step(.0001,size));vec3 vv=(viewMatrix*vec4(v.x,v.y-9.8*age,v.z-dir*vp,0.)).xyz;vec2 ax=normalize(vv.xy+1e-4);
  vec2 q=position.xy*s;c.xy+=ax*q.x*1.5+vec2(-ax.y,ax.x)*q.y;vL=.55+.45*position.y;gl_Position=projectionMatrix*c;}`;
-const DROP_FRAG = `precision mediump float;varying float vL;uniform vec3 uFoam,uShade;void main(){gl_FragColor=vec4(mix(uShade,uFoam,smoothstep(.2,.6,vL)),1.);
+const DROP_FRAG = `precision mediump float;varying float vL;uniform vec3 uFoam,uShade;void main(){gl_FragColor=vec4(mix(uShade,uFoam,.7+.3*vL),1.);
  #include <colorspace_fragment>
 }`;
 

@@ -62,7 +62,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
     let fov = tall ? 64 : 50; void dir;
     if (view === 'beach') { at(4.6 + .3 * s, .62 + .1 * c, 1.7 + .5 * s, eye); at(.2, .62, -1.5 + .3 * s, look); }
     else if (view === 'chase') { at(2.55 + .12 * s, .8 + .06 * c, -1.7 + .15 * c, eye); at(.35, .62, 1.3, look); }
-    else { at(.62 + .06 * s, .5 + .04 * c, -3.6 + .35 * s, eye); at(.6, .5, -.6, look); fov = tall ? 78 : 58; }
+    else { at(.42 + .05 * s, .44 + .04 * c, -3.2 + .3 * s, eye); at(.84, .54, -.6, look); fov = tall ? 78 : 58; }
     blend = Math.min(1, blend + dt * .9); const k = blend * blend * (3 - 2 * blend);
     camera.fov += (fov - camera.fov) * (blend >= 1 ? 1 : k); camera.updateProjectionMatrix();
     q.set(0, 0, peelZ(time, spec));

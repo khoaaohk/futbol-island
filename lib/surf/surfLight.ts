@@ -5,20 +5,20 @@ export interface SurfLight {
   /** Towards the sun. Behind the wave and ahead of the rider: the light comes through the lip. */
   sun: [number, number, number];
   sunCol: number; low: number; mid: number; zenith: number; glow: number;
-  deep: number; body: number; shallow: number; sand: number; foam: number; foamShade: number;
+  deep: number; body: number; shallow: number; gem: number; leaf: number; gold: number; sand: number; foam: number; foamShade: number;
   cloudTop: number; cloudBody: number; cloudUnder: number; land: number; landLit: number; sandLit: number;
 }
 export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
-  day: { sun: [-.5, .58, .64], sunCol: 0xfff3cf, low: 0xbdeafc, mid: 0x6cbcf5, zenith: 0x1d6fdc, glow: 0xfff6dc,
-    deep: 0x0a6f9e, body: 0x17a5bd, shallow: 0x6fdde2, sand: 0xe9d6a4, foam: 0xffffff, foamShade: 0x9fd0ea,
+  day: { sun: [-.46, .5, .74], sunCol: 0xfff3cf, low: 0xc6eefb, mid: 0x6cbcf5, zenith: 0x1d6fdc, glow: 0xfff6dc,
+    deep: 0x07628f, body: 0x12a0bb, gem: 0x08a7a6, leaf: 0x58dba0, gold: 0xf3f39a, shallow: 0x6fdde2, sand: 0xe9d6a4, foam: 0xffffff, foamShade: 0x9fd0ea,
     cloudTop: 0xffffff, cloudBody: 0xe2e5ff, cloudUnder: 0xa9b1ee, land: 0x3f9a63, landLit: 0x7cc96a, sandLit: 0xf3dfae },
-  sunset: { sun: [-.62, .2, .76], sunCol: 0xffc06a, low: 0xffb070, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffe2a8,
-    deep: 0x145a86, body: 0x2391a4, shallow: 0x7fcfca, sand: 0xe8b98c, foam: 0xfff0dc, foamShade: 0xa08fc6,
+  sunset: { sun: [-.40, .17, .9], sunCol: 0xffc06a, low: 0xffb070, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffe2a8,
+    deep: 0x14507f, body: 0x23879f, gem: 0x1f8d98, leaf: 0x74c79a, gold: 0xffb964, shallow: 0x7fcfca, sand: 0xe8b98c, foam: 0xfff0dc, foamShade: 0xa08fc6,
     cloudTop: 0xffd391, cloudBody: 0xb497da, cloudUnder: 0x927bcf, land: 0x4a5a7c, landLit: 0x8a6a80, sandLit: 0xe9a884 },
 };
 export const surfUniforms = () => ({
   uSun: { value: new T.Vector3() }, uSunCol: { value: new T.Color() }, uLow: { value: new T.Color() }, uMid: { value: new T.Color() }, uZenith: { value: new T.Color() }, uGlow: { value: new T.Color() },
-  uDeep: { value: new T.Color() }, uBody: { value: new T.Color() }, uShallow: { value: new T.Color() }, uSand: { value: new T.Color() }, uFoam: { value: new T.Color() }, uShade: { value: new T.Color() },
+  uDeep: { value: new T.Color() }, uBody: { value: new T.Color() }, uShallow: { value: new T.Color() }, uGem: { value: new T.Color() }, uLeaf: { value: new T.Color() }, uGold: { value: new T.Color() }, uSand: { value: new T.Color() }, uFoam: { value: new T.Color() }, uShade: { value: new T.Color() },
   uFlow: { value: null as T.Texture | null }, uRipple: { value: null as T.Texture | null },
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
   /** H, tunnelLen, dir, peelSpeed / waveSpeed */ uWave: { value: new T.Vector4() },
@@ -27,9 +27,9 @@ export const surfUniforms = () => ({
 export type SurfUniforms = ReturnType<typeof surfUniforms>;
 export function setSurfLight(U: SurfUniforms, sky: SurfSky) {
   const L = SURF_LIGHT[sky]; U.uSun.value.fromArray(L.sun).normalize();
-  for (const [u, c] of [[U.uSunCol, L.sunCol], [U.uLow, L.low], [U.uMid, L.mid], [U.uZenith, L.zenith], [U.uGlow, L.glow], [U.uDeep, L.deep], [U.uBody, L.body], [U.uShallow, L.shallow], [U.uSand, L.sand], [U.uFoam, L.foam], [U.uShade, L.foamShade]] as const) u.value.set(c);
+  for (const [u, c] of [[U.uSunCol, L.sunCol], [U.uLow, L.low], [U.uMid, L.mid], [U.uZenith, L.zenith], [U.uGlow, L.glow], [U.uDeep, L.deep], [U.uBody, L.body], [U.uShallow, L.shallow], [U.uGem, L.gem], [U.uLeaf, L.leaf], [U.uGold, L.gold], [U.uSand, L.sand], [U.uFoam, L.foam], [U.uShade, L.foamShade]] as const) u.value.set(c);
 }
 /** The sky in one direction, shared by the dome, the far sea and the light on the water. */
 export const SKY_GLSL = `uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;
-vec3 skyAt(vec3 d){float e=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(uLow,uMid,smoothstep(0.,.32,e));c=mix(c,uZenith,smoothstep(.22,1.,e)*.8);s*=s;s*=s;return mix(c,uGlow,.55*s*s+.12*s);}
+vec3 skyAt(vec3 d){float e=max(d.y,0.),s=max(dot(d,uSun),0.);vec3 c=mix(uLow,uMid,smoothstep(0.,.32,e));c=mix(c,uZenith,smoothstep(.22,1.,e)*.8);s*=s;s*=s;float az=max(dot(d.xz,normalize(uSun.xz)),0.);az*=az;float k=.5*az*az*exp(-e*5.)+.5*s*s*s+.16*s;return c+uGlow*k*max(1.08-c,0.);}
 `;
