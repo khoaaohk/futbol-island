@@ -23,7 +23,7 @@ import {emoteBody,applyEmoteArms} from '../graphics/emotePose';
 import {emoteSeconds} from '../town/emoteReact';
 import type {EmoteBubbles} from '../graphics/emoteBubbles';
 import {installComicRoomLook,comicRoomTime,comicRoomCanvasAntialias,markRoomHostRenderer} from '../graphics/comicRoomLook';
-import {dressMuseum,museumPrintSpec,museumDressCut,MUSEUM_COMIC_PAINT} from './museumComicDress';
+import {dressMuseumSteps,museumPrintSpec,museumDressCut,MUSEUM_COMIC_PAINT} from './museumComicDress';
 import {kitGeometry} from '../town/comicShopInterior';
 import {printGlowGeometry,roomDressMesh,paintGalleryPrint,GALLERY_PRINT,GALLERY_PRINT_W,GALLERY_PRINT_H} from '../town/comicGalleryInterior';
 import {museumWalls,MUSEUM_LIGHT,WALL_TONES,SKIRT_H,RIM_H,LIP,AO_WIDTH,faceAlbedo,toneFor,addCutaway,cutUniforms,updateCut,type WallSpec} from './museumWalls';
@@ -90,7 +90,7 @@ function* museumSceneBody(track:{look:{dispose():void}|null},canvas:HTMLCanvasEl
  // the shipped gallery is then built exactly as before (every `comic` branch below is skipped).
  const roomLook=installComicRoomLook(renderer),comic=!!roomLook;track.look=roomLook;
  yield;// slice (rooms-all: the look alone, then the dressing)
- const comicDress=comic?dressMuseum(comicRoomTime()):null,CL=comicDress?.light,CP=MUSEUM_COMIC_PAINT;
+ const comicDress=comic?yield* dressMuseumSteps(comicRoomTime()):null,CL=comicDress?.light,CP=MUSEUM_COMIC_PAINT;
  const P=CL?{...P0,ground:CL.sky,floor:CP.tile,joint:CP.slab,plinth:CP.plinth,reveal:CP.plinthFoot,hair:'#d9c9a8'}:P0;if(CL&&!hosted)renderer.toneMappingExposure=CL.exposure;
  yield;// slice (after the comic dressing: dressMuseum)
  const scene=new T.Scene();scene.background=new T.Color(P.ground);
@@ -538,7 +538,7 @@ function* museumSceneBody(track:{look:{dispose():void}|null},canvas:HTMLCanvasEl
 }
 export type MuseumScene=ReturnType<typeof createMuseumScene>;
 /** Rooms R4: the open cases in groups of SCULPTURE_GROUP (EXHIBITS order), each map holding only its own ids (one build slice each). */
-const SCULPTURE_GROUP=5;
+const SCULPTURE_GROUP=1;/* perf-dec23: was 5 (one 110 ms task on a slow phone) */
 function sculptureGroups(open:Readonly<Record<string,boolean>>):Record<string,boolean>[]{
  const ids=EXHIBITS.map(e=>e.id).filter(id=>open[id]),out:Record<string,boolean>[]=[];
  for(let i=0;i<ids.length;i+=SCULPTURE_GROUP)out.push(Object.fromEntries(ids.slice(i,i+SCULPTURE_GROUP).map(id=>[id,true])));

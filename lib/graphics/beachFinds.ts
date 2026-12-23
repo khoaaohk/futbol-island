@@ -101,7 +101,8 @@ export function beachWorld(obstacles:readonly Obstacle[],paved:readonly Rect[]):
   paved:(x,z,pad)=>rects.some(r=>Math.abs(x-r.x)<r.w/2+pad&&Math.abs(z-r.z)<r.d/2+pad)};
 }
 
-type Isle={island:BeachIsland;zones:typeof BEACH_ZONES[number][];box:{minX:number;maxX:number;minZ:number;maxZ:number};valid:Record<string,BeachCandidate[]>;checked:number;
+const CHECK_MS=2,CHECK_BATCH=8;
+type Isle={job?:{list:BeachCandidate[];at:number;ok:BeachCandidate[]};island:BeachIsland;zones:typeof BEACH_ZONES[number][];box:{minX:number;maxX:number;minZ:number;maxZ:number};valid:Record<string,BeachCandidate[]>;checked:number;
  spots:BeachSpot[];mesh:T.Mesh|null;ranges:Map<string,[number,number]>;day:string};
 type Anim={spot:BeachSpot;mesh:T.Mesh;t:number;dur:number;mode:'basket'|'sea'|'look';from:T.Vector3};
 
@@ -128,7 +129,10 @@ export function createBeachFinds(scene:T.Scene,ports:Ports){
 
  /** Build one island: check its candidates (a zone per call) and, when all are checked, draw today's untaken finds. */
  function step(isle:Isle){
-  if(isle.checked<isle.zones.length){const z=isle.zones[isle.checked++],w=getWorld();const list=zoneCandidates(z);stats.checks+=list.length;isle.valid[z.id]=list.filter(c=>spotOk(c,w));return;}
+  if(isle.checked<isle.zones.length){const z=isle.zones[isle.checked],w=getWorld();const j=isle.job??={list:zoneCandidates(z),at:0,ok:[]};
+   // perf-dec23: at most CHECK_MS a frame (a whole zone was one 30 ms frame here, ~120 ms on a slow phone, on coming near a beach)
+   const t0=performance.now();while(j.at<j.list.length){const c=j.list[j.at++];if(spotOk(c,w))j.ok.push(c);if(j.at%CHECK_BATCH===0&&performance.now()-t0>CHECK_MS)return;}
+   stats.checks+=j.list.length;isle.valid[z.id]=j.ok;isle.job=undefined;isle.checked++;return;}
   draw(isle);
  }
  function draw(isle:Isle){
