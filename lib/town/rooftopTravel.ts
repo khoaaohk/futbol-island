@@ -192,10 +192,15 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   }
   {
    // A step of more than STEP_EASE is a short climb or hop down (at least 4.5 m/s up, 6 m/s down, more with speed and with what is left).
-   // A slope is no step: half way there its floor is half way up, a step's is at one end. Two floor queries, only on such a tick.
-   const h=state.height,d=floor-h,a=Math.abs(d);let step=a>STEP_EASE&&mode!=='jetpack'&&!(a<=.4&&onTread(p.x,p.z));
-   if(step){const f=surface(fromX,fromZ,h);step=Math.abs(f-h)>.02||Math.abs(surface((fromX+p.x)/2,(fromZ+p.z)/2,h)-(f+floor)/2)>.25*a;}
-   state.height=step?h+Math.sign(d)*Math.min(a,Math.max((d>0?4.5:6)*dt,Math.hypot(v.x,v.z)*dt*.6,a*.25)):floor;
+   // A slope is no step, however steep: its rise is spread over the way, a step's is in one quarter of it. Over a slope the ride follows the
+   // ground exactly and only what was left of an earlier step is still eased. Four floor queries, only on such a tick.
+   const h=state.height,a=Math.abs(floor-h);let base=floor;
+   if(a>STEP_EASE&&mode!=='jetpack'&&!(a<=.4&&onTread(p.x,p.z))){
+    const from=surface(fromX,fromZ,h),rise=floor-from;let last=from,edge=0;
+    for(let k=1;k<=4;k++){const g=k<4?surface(fromX+(p.x-fromX)*k/4,fromZ+(p.z-fromZ)*k/4,h):floor;edge=Math.max(edge,Math.abs(g-last));last=g;}
+    base=edge>.05&&edge>.6*Math.abs(rise)?h:h+rise;}
+   const left=floor-base,b=Math.abs(left);
+   state.height=b>.02?base+Math.sign(left)*Math.min(b,Math.max((left>0?4.5:6)*dt,Math.hypot(v.x,v.z)*dt*.6,b*.25)):floor;
   }
  }
  /** What is solid within `reach` of x, z for a rider whose feet are at height h (as in update()). */
