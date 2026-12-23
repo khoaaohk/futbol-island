@@ -16,7 +16,7 @@ import {buildEastCoast} from './eastCoast';
 import {buildEastPier,buildEastPier__steps} from './eastPierWorld';
 import {buildCoralCay,CAY_ARCH_LANTERNS,buildCoralCay__steps} from './coralCayWorld';
 import {elevBuild,buildLift,groundLift,regionLift,anchored,unlifted,rigid,elevationOn,insidePolygon,unliftedSteps} from './elevation';
-import {drapePieces,footOnDrawn,seatProps,slopeSeat,DRAWN_SEAT,SLOPE_SEAT} from './elevationDrape';import {createGroundDrop,s2LandPlaces} from './groundDrop';import {SETTLE,settleThings} from './settleThings';
+import {drapePieces,footOnDrawn,plateCheck,seatProps,slopeSeat,slopeSheets,DRAWN_SEAT,SLOPE_SEAT} from './elevationDrape';import {createGroundDrop,s2LandPlaces} from './groundDrop';import {SETTLE,settleThings} from './settleThings';
 import {surfOn,setSurfaceInput,surfaceStats,cayLawnEdges} from './surfaceEdges';
 import {mergeLawnPatch} from './westTerrain';
 import {trackNearest,TRAIN_STATIONS,trackAt,TUNNEL} from './trainTrack';
@@ -70,7 +70,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {memOn as geoMemOn,mergePacked,packStats,packValues,samplesUv} from '../graphics/vertexPack';
 import {PALM_CROWNS,PALM_KNOB_COLOR} from './palmCrown';
 import { propBox, puffGeo, puffLevel, softLow, softOn, softPatchGeometry, sillGeometry, SoftBoxGeometry, pebbleGeometry, puffBall, type SoftOpts } from '../graphics/softBox';
-import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y,fieldSurfaceHeight} from './venues';
+import {COACHES_DOOR,VENUES,FIELD_SURFACE_Y,fieldSurfaceHeight,parkingSurfaceHeight} from './venues';
 import {benchYaw,BENCH_SQUARE,type BenchFace} from './benchFacing';
 import {withScatterFootprint} from './scatterFootprint';
 import {fieldLightLayout} from './fieldLightLayout';
@@ -87,7 +87,7 @@ import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/ma
 import {ISLAND_SQUARE_KONBINI} from './vendingPlaces';
 import {CAY_KONBINI} from './coralCay';
 import {STADIUM_SHOP_X,STADIUM_SHOP_WALL_Z,STADIUM_SHOP_POOL} from './stadiumShops';
-import { Obstacle, trunkCollider } from './simulation';
+import { insideObstacle, Obstacle, trunkCollider } from './simulation';
 import {createNeonFlicker,NEON_FLICKER_DISTANCE} from './arcadeNeonFlicker';
 import {broadleafTreesOn,broadleafTree,broadleafBush,spotHash,treeSize,TREE_GREENS,PLANTER_LOBES,RAMP_BUSH_LOBES} from './broadleafTrees';
 
@@ -2196,10 +2196,14 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Props built as their own Group (a palm: pieces `put` into the group) stand at the group's spot: lifted here, once. A Group left at
   // the origin holds pieces at world coordinates: each is lifted at its own spot. `userData.ownHeight` opts a Group out.
   imgFree('elev-drape');wBeacon('w:elev-drape');if(paceDue())yield;// Rigid props on a grade stand level with their foot carried down to the ground (elevationDrape.ts seatProps; pre-push Nov 26 2026).
-  if(elevBuild.active){elevBuild.seated=seatProps();if(SLOPE_SEAT.on)(elevBuild as {slope?:unknown}).slope=slopeSeat();/* FIX-1221 item 2 */
-   if(DRAWN_SEAT.on&&!image){const drop=createGroundDrop({surfaceAreas,roads},s2LandPlaces()).raw;const drawnAt=(x:number,z:number)=>fieldSurfaceHeight(x,z)-drop(x,z);(elevBuild as {drawn?:unknown}).drawn=yield* footOnDrawn(fieldSurfaceHeight,drawnAt,paceDue);
-    if(SETTLE.on){const single=new Set((elevBuild.pieces as {mesh:unknown}[]).map(p=>p.mesh)),merged:T.Mesh[]=[];town.traverse(o=>{const m=o as T.Mesh,u=m.userData,g=m.geometry;if(!m.isMesh||(m as unknown as T.InstancedMesh).isInstancedMesh||single.has(m)||!g?.getAttribute('position')||u.train||u.shuttle||u.ownDraw||u.cloth||u.clothAt||u.umbrellaAnimated||u.gashaponId||/foundation|sand|lawn|ground|terrain|water|sea|tunnel/i.test(m.name))return;merged.push(m);});(elevBuild as {settled?:unknown}).settled=yield* settleThings(merged,fieldSurfaceHeight,drawnAt,paceDue);}}/* CONTACT-1: baked; with the baked island there is nothing to do here */}
-  if(elevBuild.active){elevBuild.stats={...drapePieces(['coral-cay-foundation','coral-cay-sand'],['coral-cay-lawn']),westWall:westWalls.triangles,westLawn:westLawnTriangles};for(const b of buildings){if(paceDue())yield;b.height+=regionLift(b.x,b.z);}
+  const sheets=elevBuild.active?slopeSheets(['coral-cay-foundation','coral-cay-sand'],['coral-cay-lawn']):undefined;/* decided before any foot rule changes a height */
+  if(elevBuild.active){elevBuild.seated=seatProps();
+   // The floors above natural ground: a thing with its foot on one is never seated on the ground below it.
+   const floors=[...walkSurfaces,...buildings] as (Obstacle&{height:number})[],raised=(x:number,z:number)=>parkingSurfaceHeight(x,z)||(VENUES.some(v=>v.elevation&&Math.abs(x-v.x)<=v.width/2+3&&Math.abs(z-v.z)<=v.length/2+3)?fieldSurfaceHeight(x,z):0)/* garage roof, rooftop court: walk heights that are floors */,onFloor=(x:number,z:number,y:number)=>{const top=raised(x,z);if(top&&y>top-.3&&y<top+.5)return true;for(const o of floors){const h=o.height;if(h>y+.03||h<y-.3)continue;const r=(o.w+o.d)/2;if(Math.abs(x-o.x)>r||Math.abs(z-o.z)>r)continue;if(insideObstacle(x,z,o,0)&&h>=fieldSurfaceHeight(x,z)-.02)return true;}return false;};
+   if(SLOPE_SEAT.on)(elevBuild as {slope?:unknown}).slope=slopeSeat(onFloor);/* FIX-1221 item 2 */
+   if(DRAWN_SEAT.on&&!image){const drop=createGroundDrop({surfaceAreas,roads},s2LandPlaces()).raw;const drawnAt=(x:number,z:number)=>fieldSurfaceHeight(x,z)-drop(x,z);(elevBuild as {drawn?:unknown}).drawn=yield* footOnDrawn(fieldSurfaceHeight,drawnAt,paceDue,onFloor,sheets?.set);
+    if(SETTLE.on){const single=new Set((elevBuild.pieces as {mesh:unknown}[]).map(p=>p.mesh)),merged:T.Mesh[]=[];town.traverse(o=>{const m=o as T.Mesh,u=m.userData,g=m.geometry;if(!m.isMesh||(m as unknown as T.InstancedMesh).isInstancedMesh||single.has(m)||!g?.getAttribute('position')||u.train||u.shuttle||u.ownDraw||u.cloth||u.clothAt||u.umbrellaAnimated||u.gashaponId||/foundation|sand|lawn|ground|terrain|water|sea|tunnel/i.test(m.name))return;merged.push(m);});(elevBuild as {settled?:unknown}).settled=yield* settleThings(merged,fieldSurfaceHeight,drawnAt,paceDue,onFloor,plateCheck(fieldSurfaceHeight,drawnAt));}}/* CONTACT-1: baked; with the baked island there is nothing to do here */}
+  if(elevBuild.active){elevBuild.stats={...drapePieces(['coral-cay-foundation','coral-cay-sand'],['coral-cay-lawn'],sheets),westWall:westWalls.triangles,westLawn:westLawnTriangles};for(const b of buildings){if(paceDue())yield;b.height+=regionLift(b.x,b.z);}
    const stand=(o:T.Object3D)=>{const g=regionLift(o.position.x,o.position.z);if(g)o.position.y+=g;};
    for(const o of town.children){if(paceDue())yield;if(o instanceof T.Group&&!o.userData.ownHeight&&!o.userData.train){if(o.position.x===0&&o.position.y===0&&o.position.z===0)o.children.forEach(stand);else stand(o);}}}if(paceDue())yield;
   elevBuild.active=false;elevBuild.anchor=null;elevBuild.pieces.length=0;

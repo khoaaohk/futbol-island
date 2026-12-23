@@ -18,14 +18,13 @@
 import type {RoofJumpPlan} from './rooftopJump';
 import type {TravelMode} from './travelModes';
 import {createFeet,type Feet} from './footSlope';
-import {drawnFloor,drawnY} from './drawnFloor';
 
 type P2={x:number;z:number};
 type Fn=(x:number,z:number)=>number;
 export type RoofBox={x:number;z:number;w:number;d:number;floor?:number;top?:number;noLanding?:boolean;height?:number;steep?:boolean};
 export type RoofSurf={x:number;z:number;w:number;d:number;height:number;under?:number;overhead?:boolean;hut?:P2;s?:(x:number,z:number,from?:number)=>number;l?:(x:number,z:number,from:number)=>boolean|undefined};
 /** What this module needs of rooftopTravel.ts (typed here: importing it would tie this chunk to a first-load module). */
-export type RoofRider={L:RoofSurf[];
+export type RoofRider={L:RoofSurf[];/** CONTACT-1: the drawn ground (Town: drawnFloor.ts drawnFloor / drawnY; no import here); absent = the walk height */drawn?:{floor:(x:number,z:number,floor:number)=>number;y:(x:number,z:number,y:number)=>number};
  state:{height:number;falling:boolean;air:boolean;recovery:number;sf?:Fn;bf?:Fn;tilt?:P2;slide?:{age:number;gx:number;gz:number}};
  jump:{active:boolean};
  surface:(x:number,z:number,from?:number)=>number;canLand:(x:number,z:number,from?:number)=>boolean;
@@ -99,7 +98,7 @@ export function installRoofPlanes(rt:RoofRider,world:{roofObstacles?:RoofBox[];c
    const run=floor(.6);if(!run&&ledge)continue;const plan:RoofJumpPlan={kind:'hop',fromX:p.x,fromZ:p.z,toX:x,toZ:z,h0:h,h1:y,apex:down/4+.06,duration:Math.min(.65,Math.max(.3,Math.sqrt(Math.max(0,down)/6.5))),dirX:ux,dirZ:uz,speed:run?Math.max(sp,1.6):.3,gap:far,drop:down,mode};if(run)return plan;ledge=plan;}
   return ledge;};
  // the feet (footSlope.ts): only while the walk runs (not in the rail tunnel, on a train or a truck's bed) and the body is drawn at its height
- const feet=createFeet(st,(x,z)=>drawnFloor(x,z,sf(x,z))/* CONTACT-1: the drawn ground */);let since=0;rt.hooks.feet=(dt,rig,floor,ok)=>{since+=dt;feet(dt,rig,floor,ok&&since<.15&&Math.abs(floor-drawnY(rig.position.x,rig.position.z,st.height))<.35&&!rt.jump.active&&!st.falling&&!st.air&&!(st.recovery>0));};
+ const D=rt.drawn,feet=createFeet(st,(x,z)=>D?D.floor(x,z,sf(x,z)):sf(x,z)/* CONTACT-1: the drawn ground */);let since=0;rt.hooks.feet=(dt,rig,floor,ok)=>{since+=dt;feet(dt,rig,floor,ok&&since<.15&&Math.abs(floor-(D?D.y(rig.position.x,rig.position.z,st.height):st.height))<.35&&!rt.jump.active&&!st.falling&&!st.air&&!(st.recovery>0));};
  // FEET-1b, natural ground: hillsides, banks and ramps count as slanted where the floor rises evenly over half a metre, from 5 degrees up; at a
  // stair, a kerb or an edge it does not, so there the feet stay as the gait sets them. Asked every 0.25 m where the height changes, 1.5 m on the level.
  let sx=1e9,sz=0,sh=0;const REACH=.25;

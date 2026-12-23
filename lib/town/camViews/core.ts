@@ -336,7 +336,7 @@ export function turnStep(h:number,target:number,dt:number,t:{rate:number;max:num
 // ---- the spring arm (trainCamClear.ts / walkControl segmentHitsBox ideas): boxes from Town's wall / roof / obstacle grids ----
 export type Box={x:number;z:number;w:number;d:number;floor?:number;top?:number};
 export type Grid={query(x:number,z:number,r:number):Box[]};
-export type ArmCtx={walls?:Grid;roofs?:Grid;obs?:Grid;ground?:(x:number,z:number)=>number;/** CAM-P0c: the ground under the walker (boxes with no top stand on it: a flyer at 28 m was boxed in by walls 'py + 12' tall) */floor?:()=>number;
+export type ArmCtx={walls?:Grid;roofs?:Grid;obs?:Grid;ground?:(x:number,z:number)=>number;/** ONE-ARM: the bare earth there, without decks and roofs (-99: under a building that is part of the ground) */soil?:(x:number,z:number)=>number;/** CAM-P0c: the ground under the walker (boxes with no top stand on it: a flyer at 28 m was boxed in by walls 'py + 12' tall) */floor?:()=>number;
  /** CAM-P0i: tree / palm crowns (world.assets: visualW + canopyHeight; the lamp posts are no longer taken for trees) */crowns?:Grid;/** CAM-P0i: inside a train car (trains.roofAt) */vehicle?:(x:number,y:number,z:number)=>boolean;/** CAM-FIX-7 (2): the long axis of a train car within reach (a platform's axis while a train stands), or null */axis?:(x:number,z:number)=>{x:number;z:number}|null;/** CAM-WALLS: the comic awning slabs (awnings.ts): a roof to go UNDER (cwRoofAt / cwCanopyFree), never a wall */canopy?:Grid;/** CAM-FIX-9 (6): the characters (not the walker) standing within r m of (x, z) */folk?:(x:number,z:number,r:number)=>readonly {x:number;y:number;z:number}[]};
 /** REL-9 (9; owner Dec 19, real phone: "riding near trees or npcs the camera shows the player from above and pans back"; "other objects
  *  too"): only ARCHITECTURE moves the low views' camera (the lift round the head, the crane, the dolly, the wall slide): building walls /
@@ -688,7 +688,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** Town, before its follow ease: put Town's own follow pose back if the view moved the camera last frame. */
   /** ONE-ARM: the plane behind the player's back stands in the projection only while the picture is drawn (index.ts hookDraw: after three's own culling, off again
    *  when the draw is over), so taps, labels, prompts and every culling rule always work with the usual one. hides = the thing before the player is not drawn */
-  get cut(){return cutOn;},get hides(){return cutOn||writing&&oneWas&&oneS.near>0;},
+  get cut(){return cutOn;},get hides(){return cutOn||writing&&oneWas&&oneS.near>0;},/* the lens looks out of a bank: index.ts draws the hill once more, lower, under the open foot of the picture */get gap(){return writing&&oneWas&&oneS.gap;},
   lay(cam:Cam){if(!cutOn||laid)return;laid=true;const e=(cam as unknown as {projectionMatrix:{elements:number[]}}).projectionMatrix.elements;for(let i=0;i<4;i++)L4[i]=e[i*4+2];backPlane(e,cutP,cutAt);},
   unlay(cam:Cam){if(!laid)return;laid=false;const e=(cam as unknown as {projectionMatrix:{elements:number[]}}).projectionMatrix.elements;for(let i=0;i<4;i++)e[i*4+2]=L4[i];},
   pre(cam:Cam){cutOn=false;if(writing)cam.position.set(F.x,F.y,F.z);else if(SH.on){/* CAM-FIX-6: Town's own follow pose back (only if nobody moved the camera since) */if(cam.position.x===SH.wx&&cam.position.z===SH.wz){cam.position.x-=SH.x;cam.position.z-=SH.z;}}SH.on=false;},
@@ -757,7 +757,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
      if(lkF>0){B.x+=(S6.x-B.x)*lkF;B.y+=(S6.y-B.y)*lkF;B.z+=(S6.z-B.z)*lkF;B.lx+=(S6.lx-B.lx)*lkF;B.ly+=(S6.ly-B.ly)*lkF;B.lz+=(S6.lz-B.lz)*lkF;}/* take-off / landing: the foot lens <-> the flight lens with the flight blend */}}}
    /* ONE-ARM (oneArm.ts): Behind you on the ground, on foot and on every ride: one arm, always straight behind the heading; the ladder below stays for flight, Eye level and the switch off */
    const oneOn=!!opt.one&&!!CB&&target==='behind'&&!flyOn;let oneCtx:ArmCtx|undefined;
-   if(oneOn){oneCtx=ctxOf();if(oneCtx){const bk=fbm===2;oneS.back=f.ride?ONE.backRide:ONE.back;oneArm(B,oneS,oneCtx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),oneCtx.floor?Math.min(env.py,oneCtx.floor()):env.py,f.dt,fw,fwv,arriveT>0||!(Math.hypot(env.px-oneS.px,env.pz-oneS.pz)<=LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)),bk?backLeft(h,fbTg,fbSg):0,bk?BACK_SOFT.max:0);}}else oneS.on=false;
+   if(oneOn){oneCtx=ctxOf();if(oneCtx){const bk=fbm===2;oneS.back=f.ride?ONE.backRide:ONE.back;oneS.asp=env.aspect;oneArm(B,oneS,oneCtx,env.px,env.py,env.pz,lerpHeading(hPrev,h,al),oneCtx.floor?Math.min(env.py,oneCtx.floor()):env.py,f.dt,fw,fwv,arriveT>0||!(Math.hypot(env.px-oneS.px,env.pz-oneS.pz)<=LEGAL.jump+Math.max(Math.hypot(f.vx,f.vz),f.jv??0)*Math.min(f.dt,.25)),bk?backLeft(h,fbTg,fbSg):0,bk?BACK_SOFT.max:0);}}else oneS.on=false;
    const ue=smoother(uPrev+(u-uPrev)*al);
    if(fromSnap&&ue<1&&CB&&!arcSet){arcSet=true;const dh=Math.abs(angWrap(Math.atan2(B.x-env.px,B.z-env.pz)-Math.atan2(snap.dx,snap.dz)));dur=Math.max(dur,dh/SWITCH_ARC.rate);/* CAM-5 (5): a wide swing takes longer (<= SWITCH_ARC.rate) */}
    if(fromSnap&&ue<1&&CB&&blendArc(D,snap,B,env.px,env.py,env.pz,ue)){/* CAM-5 (5) */}
@@ -775,7 +775,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
    if(oneOn&&ctx){const fy=ctx.floor?Math.min(env.py,ctx.floor()):env.py,ax=env.px,ay=env.py+ARM.pivot,az=env.pz;
     /* the ladder starts afresh behind it */arm=armPrev=1;liftK=0;liftDownT=0;shoulder=false;snapArm=true;dlOn=dlSwing=false;dlCool=0;dollyK=0;dollyP.x=dollyW.x=NaN;dlLook=0;craneK=0;slideK=0;wideA=0;gvOn=false;gvW=0;cwObj=false;armLen=Math.hypot(D.x-ax,D.y-ay,D.z-az);hitRec.src='';hitRec.box=null;
     if(ue<1){const t=armFree(env.px,env.py,env.pz,D,ctx);if(t<1){D.x=ax+(D.x-ax)*t;D.y=ay+(D.y-ay)*t;D.z=az+(D.z-az)*t;}}
-    nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);{const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}if(ue>=1&&oneS.near>nearW)nearW=oneS.near;}
+    nearW=nearFor(D,{x:D.lx,y:D.ly,z:D.lz},D.fov,env.aspect,ctx,fy);if(oneS.steep>0)nearW=Math.min(nearW,oneS.side?.1:.35);{const dh=Math.hypot(D.x-ax,D.y-ay,D.z-az);if(dh<2.2)nearW=Math.min(nearW,NEARS.reduce((b,n)=>n<=dh-.6?n:b,NEARS[0]));}if(ue>=1&&oneS.near>nearW)nearW=oneS.near;}
    else if(stOn&&ctx){const fy=ctx.floor?Math.min(env.py,ctx.floor()):env.py;stationCam(D,sc,ctx,env.px,env.py,env.pz,fy,f.dt);
     /* the ladder starts afresh behind it */arm=armPrev=1;liftK=0;liftDownT=0;shoulder=false;snapArm=true;dlOn=dlSwing=false;dlCool=0;dollyK=0;dollyP.x=dollyW.x=NaN;dlLook=0;craneK=0;slideK=0;wideA=0;gvOn=false;gvW=0;cwObj=false;armLen=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);hitRec.src='';hitRec.box=null;
     cam6Step(D,c6,ctx,env.px,env.py,env.pz,0,fy,f.dt,true,false);
@@ -1141,7 +1141,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** Distance (m) from the walker's head to the camera this frame (99 = the view is not writing). */
   get near(){return near;},
   /** For scripts and tests. */
-  debug(){if(opt.one&&oneS.on)return {...api.debug0(),one:[+oneS.r.toFixed(3),+oneS.goal.toFixed(3),+oneS.hard.toFixed(3),+oneS.y.toFixed(3),+oneS.cut.toFixed(3),+oneS.v.toFixed(2),+oneS.clip.toFixed(2),+oneS.near.toFixed(2)]};return api.debug0();},
+  debug(){if(opt.one&&oneS.on)return {...api.debug0(),one:[+oneS.r.toFixed(3),+oneS.goal.toFixed(3),+oneS.hard.toFixed(3),+oneS.y.toFixed(3),+oneS.cut.toFixed(3),+oneS.v.toFixed(2),+oneS.clip.toFixed(2),+oneS.near.toFixed(2),oneS.gap?1:0]};return api.debug0();},
   debug0(){const hd=lerpHeading(hPrev,h,acc/STEP),b=hitRec.box as (Box&{name?:string})|null;return {c6:[+(c6.o*180/Math.PI).toFixed(0),c6.sd,c6.rel?1:0,+c6.k.toFixed(2),+c6.r.toFixed(1)],cw:+cwS.k.toFixed(2),gov:[+(gvOff*180/Math.PI).toFixed(1),+(gvW*180/Math.PI).toFixed(0)],ho:hoWhy,crane:+craneK.toFixed(2),slide:+slideK.toFixed(2),dolly:+dollyK.toFixed(2),swing:dlSwing,dside:dlSide,why:dlWhy,tk:dlTk,bad:+dlBadT.toFixed(2),dw:[dollyW.x,dollyW.y,dollyW.z].map(v=>+v.toFixed(1)),db:[dlB,dlR,dlY].map(v=>+v.toFixed(2)),walkT:+walkT.toFixed(2),shift:+shiftE.toFixed(2),folk:+folkE.toFixed(2),slideSd,hd,view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,near:lens.near,lead,turnW,locked:!!lockAx,lift:+liftK.toFixed(2),shoulder,hit:hitRec.src?hitRec.src+(b?':'+(b.name||'')+'@'+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.w.toFixed(1)+'x'+b.d.toFixed(1)+(b.top!==undefined?' top'+(+b.top).toFixed(1):''):''):'',carry:!!carry};},
  };
  return api;

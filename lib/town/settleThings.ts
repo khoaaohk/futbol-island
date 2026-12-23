@@ -6,10 +6,11 @@ import * as T from 'three';
  *  - a flat foot (post, box, leg, wall): each lowest corner goes down to the ground under itself;
  *  - a round thing (rock, bush): its lower half goes down with the slope (all of the fall at its foot, none at its top), so that no underside
  *    shows from any side. Tops, plan and colliders stay as they are; nothing is ever moved up.
+ *  Only natural ground counts: what stands on a floor, a deck, a stair or a court (`onFloor`) is left exactly as it was.
  *  Build time only: with the baked island a page never runs it. */
-export const SETTLE={on:true,over:.05,band:.03,sink:.01,root:.05,rootAt:.8,thin:.06,widest:14,flatMost:.8,solidMost:2.2} as const;
-export function* settleThings(meshes:readonly T.Mesh[],walk:(x:number,z:number)=>number,drawn:(x:number,z:number)=>number,due:()=>boolean=()=>false):Generator<unknown,{things:number;flat:number;round:number;max:number},unknown>{
- const v=new T.Vector3(),inv=new T.Matrix4();let things=0,flat=0,round=0,max=0;
+export const SETTLE={on:true,over:.045,whole:.02,band:.03,sink:.01,root:.05,rootAt:.8,thin:.06,widest:14,flatMost:.8,solidMost:2.2} as const;
+export function* settleThings(meshes:readonly T.Mesh[],walk:(x:number,z:number)=>number,drawn:(x:number,z:number)=>number,due:()=>boolean=()=>false,onFloor:(x:number,z:number,y:number)=>boolean=()=>false,onPlate:(x:number,z:number,y:number)=>boolean=()=>false):Generator<unknown,{things:number;flat:number;round:number;max:number;floors:number},unknown>{
+ const v=new T.Vector3(),inv=new T.Matrix4();let things=0,flat=0,round=0,max=0,floors=0;
  for(const m of meshes){if(due())yield;const g=m.geometry,P=g.getAttribute('position') as T.BufferAttribute,n=P.count;m.updateWorldMatrix(true,false);
   const X=new Float32Array(n),Y=new Float32Array(n),Z=new Float32Array(n);for(let i=0;i<n;i++){v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);X[i]=v.x;Y[i]=v.y;Z[i]=v.z;}
   // Points at one place are one point (2.5 mm); triangles join them into things.
@@ -23,11 +24,11 @@ export function* settleThings(meshes:readonly T.Mesh[],walk:(x:number,z:number)=
    const h=y1-y0,w=x1-x0,d=z1-z0,size=Math.max(w,d);if(h<SETTLE.thin||size>SETTLE.widest||size<.02)continue;const cx=(x0+x1)/2,cz=(z0+z1)/2,wc=walk(cx,cz);if(y0>wc+.1+size||y1<wc-1-size)continue;
    let bx0=Infinity,bx1=-Infinity,bz0=Infinity,bz1=-Infinity,stands=false;const feet:number[]=[],spots=new Set<number>();
    for(const i of l){if(Y[i]>y0+SETTLE.band)continue;feet.push(i);spots.add(same[i]);if(X[i]<bx0)bx0=X[i];if(X[i]>bx1)bx1=X[i];if(Z[i]<bz0)bz0=Z[i];if(Z[i]>bz1)bz1=Z[i];if(!stands&&Y[i]<=walk(X[i],Z[i])+SETTLE.over)stands=true;}
-   if(!stands)continue;things++;
+   if(!stands)continue;/* on a deck, a stair, a court: it stays as it is */if(feet.some(i=>onFloor(X[i],Z[i],Y[i]))){floors++;continue;}things++;
    if(spots.size>2&&bx1-bx0>=.5*w&&bz1-bz0>=.5*d){let most=0;const D:number[]=[];for(const i of feet){const need=y0-drawn(X[i],Z[i])+SETTLE.sink;/* one shift for a foot plate's top and bottom */D.push(need);if(need>most)most=need;}
     if(most<=.012||most>(h>=.5&&size>=.4?SETTLE.solidMost:SETTLE.flatMost))continue;flat++;if(most>max)max=most;feet.forEach((i,k)=>{if(D[k]>0)down.set(i,D[k]);});continue;}
    if(y0>wc+.1)continue;/* a crown over a slope, not a bush */
-   if(size<.45){let least=Infinity;for(const i of feet)least=Math.min(least,Y[i]-drawn(X[i],Z[i])+SETTLE.sink);if(least>.012&&least<.4){round++;for(const i of l)down.set(i,least);}continue;}
+   if(size<.45){let least=Infinity,near=Infinity;for(const i of feet){least=Math.min(least,Y[i]-drawn(X[i],Z[i])+SETTLE.sink);near=Math.min(near,Y[i]-walk(X[i],Z[i]));}if(near<=SETTLE.whole&&least>.012&&least<.4&&!onPlate(cx,cz,y0)){round++;for(const i of l)down.set(i,least);}continue;}
    let most=0;const D:number[]=[];for(const i of l){const f=(Y[i]-y0)/h,gd=drawn(X[i],Z[i]);let k=Math.max(0,wc-gd)*(1-f);if(f<.45&&Y[i]-k>gd-SETTLE.root){k=Y[i]-gd+SETTLE.root;/* far down: the root also stands out to 80 % of the plan there, so the face comes down steeply instead of leaning in */
       if(k>.25&&size>=1){const ax=X[i]-cx,az=Z[i]-cz,e=Math.hypot(ax/w,az/d)*2;if(e>.2&&e<SETTLE.rootAt){const s=SETTLE.rootAt/e,nx=cx+ax*s,nz=cz+az*s,g2=drawn(nx,nz);if(wc-g2<size*1.3+.6){out.set(i,[nx,nz]);k=Math.max(k,Y[i]-g2+SETTLE.root);}}}}D.push(k);if(k>most)most=k;}
    if(most<=.012||most>size*1.3+.6){for(const i of l)out.delete(i);continue;}round++;if(most>max)max=most;l.forEach((i,k)=>{if(D[k]>0)down.set(i,D[k]);});}
@@ -38,4 +39,4 @@ export function* settleThings(meshes:readonly T.Mesh[],walk:(x:number,z:number)=
    if(N.getX(a)!==N.getX(b)||N.getX(a)!==N.getX(c)||N.getZ(a)!==N.getZ(b)||N.getZ(a)!==N.getZ(c)||N.getY(a)!==N.getY(b)||N.getY(a)!==N.getY(c))continue;
    A.fromBufferAttribute(pos,a);B.fromBufferAttribute(pos,b).sub(A);C.fromBufferAttribute(pos,c).sub(A);B.cross(C);const s=B.length();if(s<1e-9)continue;B.multiplyScalar(1/s);nor.setXYZ(a,B.x,B.y,B.z);nor.setXYZ(b,B.x,B.y,B.z);nor.setXYZ(c,B.x,B.y,B.z);}}
   const ng=g.clone();ng.setAttribute('position',pos);if(nor)ng.setAttribute('normal',nor);ng.computeBoundingBox();ng.computeBoundingSphere();m.geometry=ng;}
- return {things,flat,round,max:+max.toFixed(2)};}
+ return {things,flat,round,max:+max.toFixed(2),floors};}

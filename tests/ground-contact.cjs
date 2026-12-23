@@ -4,7 +4,7 @@
 // Limits: 1.5 cm on the level, 3 cm on slopes. FI_CONTACT=0: as it was before (fails). `--list` prints the spots that miss. About 25 s, 1.2 GB.
 const assert=require('node:assert/strict'),{drawnLayers,ground}=require('../scripts/drawn-ground.cjs');
 const LEVEL=.015,SLOPE=.03,STEP=+(process.env.STEP||5),off=process.env.FI_CONTACT==='0',old=process.env.FI_STADIUM==='old';
-(async()=>{const W=await require('./lib/ground-world.cjs').groundWorld(old?'?look=comic&lag_stadium2=0':'?look=comic&lag_stadium2=1'),{L,V,scene,travel,world}=W;L('lib/town/roofSlope.ts').installRoofSlope(travel,world);L('lib/town/fields.ts').buildFormatFields(scene);
+(async()=>{const W=await require('./lib/ground-world.cjs').groundWorld(old?'?look=comic&lag_stadium2=0':'?look=comic&lag_stadium2=1'),{L,V,scene,travel,world}=W;{const D=L('lib/town/drawnFloor.ts');Object.assign(travel,{drawn:{floor:D.drawnFloor,y:D.drawnY}});}/* as Town does */L('lib/town/roofSlope.ts').installRoofSlope(travel,world);L('lib/town/fields.ts').buildFormatFields(scene);
  const land=L('lib/town/landmass.ts').onLand,P=L('lib/town/rideSurfacePose.ts'),D=L('lib/town/drawnFloor.ts'),walk=V.fieldSurfaceHeight,isle=(x,z)=>x<330?'main island':z<-32?'Coral Cay':'Summit Isle',v=old?'':'.s2';
  if(!off){const g=L('lib/town/groundDrop.ts').createGroundDrop(world,L('lib/town/groundPlaces'+v+'.data.ts').GROUND_PLACES);if(process.env.TABLE!=='0')g.table(L('lib/town/groundDrop'+v+'.data.ts').GROUND_DROP);D.setGroundDrop(g,(x,z,from)=>travel.surface(x,z,from));}
  const ride=(x,z)=>{const h=walk(x,z),f=travel.surface(x,z,h);return f>h+.005&&f<h+.3?f:D.drawnFloor(x,z,h);};/* Town.tsx rideGround */
