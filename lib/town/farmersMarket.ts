@@ -12,10 +12,14 @@ type MarketTools={
  path:(x:number,z:number,w:number,d:number)=>void;
  obstacles:Obstacle[];buildings:Footprint[];roads:Footprint[];
  prop?:PropTagger;
+ /** Builds inside with other rounding (world.ts `softly`); absent = as the caller's boxes are. */
+ softly?:<R>(o:{r?:number;dome?:number;maxR?:[number,number,number]},fn:()=>R)=>R;
 };
 
 // Static stalls share the town's material palette and geometry batching.
-export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildings,roads,prop=untaggedProp}:MarketTools){
+export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildings,roads,prop=untaggedProp,softly=(_o,fn)=>fn()}:MarketTools){
+ // Counters and crates are joinery: a small rounded edge and a flat top (fully puffed, a counter read as a loaf; Dec 22 2026).
+ const joined=<R,>(r:number,fn:()=>R)=>softly({r:.2,dome:-1,maxR:[r,r,r]},fn);
  const overlap=(a:Footprint,b:Footprint,pad=0)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+pad&&Math.abs(a.z-b.z)<(a.d+b.d)/2+pad;
  const labels=['GARDEN GREENS','CITRUS & FRUIT','FRESH BREAD','CUT FLOWERS','LOCAL HONEY','HERBS & SEEDS','ISLAND COFFEE','SEASONAL VEG','BERRY BASKETS','HANDMADE GOODS','FARM EGGS','SUNSET JUICE'];
  const colors=['#477c6a','#bd7657','#d6a15d','#739568'];
@@ -36,7 +40,7 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
   for(const dx of [-3,3])for(const dz of [-2.4,2.4])cylinder(rosa?.095:.065,roofY-.05,'#9d805b',x+dx,(roofY-.05)/2,z+dz*depthScale);
   // Striped awning, a solid produce counter facing west toward the promenade.
   for(let stripe=0;stripe<8;stripe++)box(rosa?7.4:6.7,.16,.7*depthScale,stripe%2?'#eddfbb':canopy,x,roofY,z+(-2.45+stripe*.7)*depthScale);
-  box(1.1,1,rosa?7.4:4.6,'#a67d55',x-2,.5,z);
+  joined(.09,()=>box(1.1,1,rosa?7.4:4.6,'#a67d55',x-2,.5,z));
   if(rosa){
    // Taller scalloped-looking striped fascia and warm trim distinguish the sell stand.
    box(.14,.35,8.4,canopy,x-3.7,roofY-.16,z);
@@ -48,7 +52,7 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
   }
   for(let crate=0;crate<3;crate++){
    const cz=z-1.5+crate*1.5;
-   box(.9,.22,1.15,'#d2bc94',x-2,1.1,cz);
+   joined(.04,()=>box(.9,.22,1.15,'#d2bc94',x-2,1.1,cz));
    for(let n=0;n<4;n++){
     const px=x-2+(n%2-.5)*.36,pz=cz+(Math.floor(n/2)-.5)*.42;
     put(new T.IcosahedronGeometry(i%4===2?.22:.18,0),['#739568','#d69b61','#edcf94','#bd7657'][i%4],px,1.34,pz);

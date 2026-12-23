@@ -7915,3 +7915,13 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
   without the foot rules on both stadium variants: tilt, place, marks and everything the player walks into, on or under.
 - New ground (a path, a plate, a lawn at another height): run `node scripts/gen-ground-drop.cjs s2` and `old`, then `node tests/ground-contact.cjs`.
 - Not measured on a phone.
+
+### Look fixes 2 (Dec 22 2026, after the photo check of the built island; needs the island bake)
+
+- **Inside-out solids.** The Island Line's rounded boxes (`Geo.sbox`: house plinths, benches) and the lamp caps (`domeCap`) were wound inwards, so
+  they were culled from outside. A builder that writes into a mirrored frame (along, up, across) must turn its winding too.
+- **A row on a grade inside one `prop()`** gets ONE lift, the ground under its FIRST piece (`rigid`): pieces that step down it add
+  `groundLift(own spot) - groundLift(first spot)` themselves (the stadium approach's flower beds, westPark.ts).
+- **Steps shorter than 2.5 m** are laid along the slope only when they ask (`userData.drapeFrom`, elevationDrape.ts `slopeSheets`).
+- **Joinery is not puffed:** sign backs use `flatBoard` (softBox.ts), market counters `softly({maxR, dome: -1})`.
+- Cost: no new draw call, material or texture; whole island 1,707,127 -> 1,706,961 triangles. Not measured on a phone.

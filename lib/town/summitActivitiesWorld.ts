@@ -10,6 +10,7 @@ import type {Obstacle} from './simulation';
 import {kickLayout} from './summitKick';
 import {summitGround} from './summitIsle';
 import {buildBallCannonProps} from './ballCannonWorld';
+import {flatBoard} from '../graphics/softBox';
 
 type Mesh=T.Mesh;
 export type SummitActivityTools={
@@ -26,10 +27,13 @@ export function buildSummitActivityProps(t:SummitActivityTools){
  // ---- Summit Kick start post: a timber post, a sunset-orange hoop on top and a sign facing the trail (south).
  const k=kickLayout().post,kg=summitGround(k.x,k.z);
  cylinder(.08,2.3,POST,k.x,kg+1.15,k.z);
- box(1.84,.64,.07,'#9d805b',k.x,kg+1.72,k.z+.055);sign('SUMMIT KICK',1.7,.5,k.x,kg+1.72,k.z+.1,GREEN,'#ffd27a');
+ put(flatBoard(1.84,.64,.07),'#9d805b',k.x,kg+1.72,k.z+.055);sign('SUMMIT KICK',1.7,.5,k.x,kg+1.72,k.z+.1,GREEN,'#ffd27a');
  {const ring=put(new T.TorusGeometry(.32,.06,6,18),SUNSET,k.x,kg+2.62,k.z);ring.castShadow=false;}
- box(.5,.36,.4,'#b98f62',k.x+.55,kg+.18,k.z+.2);// the ball crate
- for(const [dx,dz] of [[.42,.12],[.66,.3]] as const){const b=put(new T.SphereGeometry(.17,10,8),'#fff3df',k.x+dx,kg+.53,k.z+dz);b.castShadow=false;}
+ // A flower pot by the post (Dec 22 2026; it was a ball crate, puffed so far that it stood on a point with its two balls like eyes on it):
+ // a tapered clay pot with a rim, its foot in the ground, one low cushion of leaves and four blooms.
+ {const px=k.x+.55,pz=k.z+.2;put(new T.CylinderGeometry(.23,.165,.52,10,1,true),'#bd7657',px,kg+.1,pz);put(new T.CylinderGeometry(.265,.255,.08,10),'#cf8a68',px,kg+.36,pz);
+  put(new T.IcosahedronGeometry(.23,0).scale(1,.62,1),'#5b895e',px,kg+.46,pz);
+  for(const [dx,dy,dz,c] of [[-.13,.6,.06,'#e9a3a0'],[.12,.61,.09,'#f4d35e'],[.02,.66,-.1,'#f6f1e7'],[.01,.54,.2,'#e9a3a0']] as const)put(new T.IcosahedronGeometry(.075,0),c,px+dx,kg+dy,pz+dz).castShadow=false;}
  obstacles.push({x:k.x,z:k.z,w:.3,d:.3},{x:k.x+.55,z:k.z+.2,w:.55,d:.45});
  // ---- The Ball Cannon above the north beach (Oct 14 2026, ballCannonWorld.ts): its deck, seat, barrel post and clay trap.
  const cannon=buildBallCannonProps({box,cylinder,put,obstacles});

@@ -94,7 +94,7 @@ export function* buildCoralCay__steps(t:CayTools){
  const cayPath=(x:number,z:number,w:number,d:number)=>{path(x,z,w,d);if(!elevationOn())return;
   const alongZ=d>w,len=alongZ?d:w,across=(alongZ?w:d)+.2,h=(t:number)=>alongZ?cayGround(x,z-d/2+t):cayGround(x-w/2+t,z);
   let last=h(0);for(let t=.25;t<len-.2;t+=.25){const y=h(t),slope=Math.abs(h(t+.5)-h(t-.5));if(slope<STEP.minSlope){last=y;continue;}if(Math.abs(y-last)<STEP.rise)continue;last=y;
-   const px=alongZ?x:x-w/2+t,pz=alongZ?z-d/2+t:z;box(alongZ?across:STEP.tread,.11,alongZ?STEP.tread:across,STEP.color,px,-.0375+STEP.proud-.055,pz).castShadow=true;/* a shadow caster joins its chunk's shared paint batch (world.ts batchObject): no new draw */}};if(paceDue())yield;
+   const px=alongZ?x:x-w/2+t,pz=alongZ?z-d/2+t:z;const riser=box(alongZ?across:STEP.tread,.11,alongZ?STEP.tread:across,STEP.color,px,-.0375+STEP.proud-.055,pz);riser.castShadow=true;riser.userData.drapeFrom=1;/* laid along the slope like its path, also the 2.4 m ones (elevationDrape.ts slopeSheets) *//* a shadow caster joins its chunk's shared paint batch (world.ts batchObject): no new draw */}};if(paceDue())yield;
  const farmDecor:DecorPlant[]=[];if(paceDue())yield;
  const z0=CAUSEWAY.z,P=CAUSEWAY_PATH,deck=CAUSEWAY.deckHalf;if(paceDue())yield;
  const flat=(m:Mesh)=>{m.castShadow=false;return m;};if(paceDue())yield;
@@ -484,7 +484,10 @@ export function* buildCoralCay__steps(t:CayTools){
  // Court scoreboard (it replaced the Beach Soccer Club building, removed at the user's request): a sturdy stucco wall
  // behind the boards, its dark score panel facing the pitch (a ball-hunt target mounts high on its east half).
  {const S=COURT_SCOREBOARD;box(S.w,S.h,S.d,'#d6b58a',S.x,S.h/2,S.z);box(S.w+.3,.25,S.d+.3,'#eddfbb',S.x,S.h+.1,S.z);
-  box(S.w-1.2,1.9,.08,'#294f43',S.x,2.35,S.front+.02);sign('SHARKS BEACH COURT',S.w-1.6,.55,S.x,5.1,S.front+.05,'#477c6a','#f4cc7c');
+  box(S.w-1.2,1.9,.08,'#294f43',S.x,2.35,S.front+.02);sign('SHARKS BEACH COURT',S.w-1.6,.55,S.x-1.75,5.1,S.front+.05,'#477c6a','#f4cc7c').scale.set(.65,.65,1);/* on the west half: the round ball-hunt target on the east half covered its last words (same picture, drawn smaller) */
+  // its back was a blank wall: the court from above, as on a coach's board (outline, halfway line, the two goals)
+  {const b=S.z-S.d/2,L=(w:number,h:number,x:number,y:number)=>{box(w,h,.05,'#fff0cf',S.x+x,y,b-.09).castShadow=false;};box(6,3.4,.08,'#294f43',S.x,3.1,b-.02);
+   for(const s of [-1,1]){L(5.2,.08,0,3.1+s*1.3);L(.08,2.52,s*2.56,3.1);L(.22,.7,s*2.71,3.1);}L(.08,2.52,0,3.1);}
   sign('HOME  0 – 0  AWAY',S.w-2,.7,S.x,2.7,S.front+.08,'#294f43','#f4cc7c');sign('PERIOD 1 · 12:00',S.w-3.4,.45,S.x,1.85,S.front+.08,'#294f43','#eddfbb');
   obstacles.push({x:S.x,z:S.z,w:S.w,d:S.d});assets.push({kind:'scoreboard',x:S.x,z:S.z,w:S.w,d:S.d,visualW:S.w+.3,visualD:S.d+.3});}if(paceDue())yield;
  umbrella(BEACH_COURT.x+7,COURT_SCOREBOARD.z-8,3);if(paceDue())yield;palm(BEACH_COURT.x-13,COURT_SCOREBOARD.z-9,5.8);if(paceDue())yield;// x-13, not x-6: clear of the Reef Friends gashapon's camera line (Nov 14 2026)
@@ -512,10 +515,17 @@ export function* buildCoralCay__steps(t:CayTools){
    // Elevation (Nov 26 2026): the two tracks are ONE sheet sharing the vertices of their join. As two draped boxes on the bank their
    // edges were cut at different spots, so the side face of one showed as a dark seam where they meet.
    const T0=F.track,B=F.beachTrack,zA=T0.z-T0.w/2,zB=T0.z+T0.w/2,xa=B.x-B.w/2,xb=B.x+B.w/2,cx=(T0.x0+T0.x1)/2,cz=T0.z,pos:number[]=[],idx:number[]=[],at=new Map<string,number>();
-   const vtx=(x:number,z:number)=>{const k=x.toFixed(3)+':'+z.toFixed(3);let v=at.get(k);if(v===undefined){v=pos.length/3;pos.push(x-cx,.06/* 4 cm over the tilled bed under it: the two sheets are cut at different spots, and on a twisted bank a 1 cm gap let the bed's dark soil poke through as a wedge */,z-cz);at.set(k,v);}return v;};
+   /* Dec 22 2026: the two far ends run out rounded, like a trodden path, not as a sawn plank */const END=1.2,narrow=(t:number)=>t<=0?1:Math.sqrt(1-.9*Math.min(1,t/END)**2),runOut=(a:number)=>[a-END*.6,a-END*.3,a-END*.1,a];
+   const vtx=(x0:number,z0:number)=>{const k=x0.toFixed(3)+':'+z0.toFixed(3);let v=at.get(k);if(v===undefined){const x=B.x+(x0-B.x)*(z0>zB?narrow(z0-B.z1+END):1),z=T0.z+(z0-T0.z)*narrow(x0-T0.x1+END);v=pos.length/3;pos.push(x-cx,.06/* 4 cm over the tilled bed under it: the two sheets are cut at different spots, and on a twisted bank a 1 cm gap let the bed's dark soil poke through as a wedge */,z-cz);at.set(k,v);}return v;};
    const cuts=(a:number,b:number)=>{const n=Math.max(1,Math.ceil((b-a)/1.3));return Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);};
    const sheet=(xs:number[],zs:number[])=>{for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){const a=vtx(xs[i],zs[j]),b=vtx(xs[i+1],zs[j]),c=vtx(xs[i],zs[j+1]),d=vtx(xs[i+1],zs[j+1]);idx.push(a,c,b,b,c,d);}};
-   const xs=[...cuts(T0.x0,xa),...cuts(xa,xb).slice(1),...cuts(xb,T0.x1).slice(1)];sheet(xs,cuts(zA,zB));sheet(cuts(xa,xb),cuts(zB,B.z1));
+   const xs=[...cuts(T0.x0,xa),...cuts(xa,xb).slice(1),...cuts(xb,T0.x1-END).slice(1),...runOut(T0.x1)];sheet(xs,cuts(zA,zB));sheet(cuts(xa,xb),[...cuts(zB,B.z1-END),...runOut(B.z1)]);
+   // its edges roll down into the lawn (the sheet lies 13 cm over the drawn grass: along its sides it showed as a board); not where it meets the tan path
+   {const E=new Map<string,[number,number]>();for(let i=0;i<idx.length;i+=3)for(const [a,b] of [[idx[i],idx[i+1]],[idx[i+1],idx[i+2]],[idx[i+2],idx[i]]]){if(E.has(b+'>'+a))E.delete(b+'>'+a);else E.set(a+'>'+b,[a,b]);}
+    const west=T0.x0-cx+.01,out=new Map<number,[number,number]>(),rim=new Map<number,number>(),edges=[...E.values()].filter(([a,b])=>pos[a*3]>west||pos[b*3]>west);
+    for(const [a,b] of edges){const dx=pos[b*3]-pos[a*3],dz=pos[b*3+2]-pos[a*3+2],l=Math.hypot(dx,dz)||1;for(const v of [a,b]){const o=out.get(v)??[0,0];o[0]-=dz/l;o[1]+=dx/l;out.set(v,o);}}
+    for(const [v,o] of out){const l=Math.hypot(o[0],o[1])||1,w=.2+.06*Math.sin(v*2.4);rim.set(v,pos.length/3);pos.push(pos[v*3]+(pos[v*3]<=west?0:o[0]/l*w),-.1,pos[v*3+2]+o[1]/l*w);}
+    for(const [a,b] of edges)idx.push(a,rim.get(a)!,b,b,rim.get(a)!,rim.get(b)!);}
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();flat(put(g,'#c9a878',cx,-.06,cz));
   }else{
    flatBox(F.track.x1-F.track.x0,F.track.w,'#c9a878',(F.track.x0+F.track.x1)/2,-.06,F.track.z);

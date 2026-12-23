@@ -416,7 +416,7 @@ export function roundCyl(rt: number, rb: number, h: number, n = 8, e = Math.min(
 /** A round domed cap (a lathe: eave radius `r` at y 0 rising to a soft crown at `h`), open underneath. 8 * n triangles. */
 export function domeCap(r: number, h: number, n = 8) {
   const pts = [new T.Vector2(r, 0), new T.Vector2(r * .86, h * .42), new T.Vector2(r * .55, h * .82), new T.Vector2(r * .2, h * .98), new T.Vector2(0, h)];
-  const g = new T.LatheGeometry(pts.reverse(), n); g.computeVertexNormals(); return g;
+  const g = new T.LatheGeometry(pts, n)/* from the eave up: reversed (until Dec 22 2026) every lamp's cap was inside out, one looked into it from above */; g.computeVertexNormals(); return g;
 }
 /**
  * Leftovers B (Nov 27 2026, window sills "still boxy"; a full puff costs +23k island-wide): a bullnose sill strip, w (x) x h x d (z),
@@ -446,3 +446,6 @@ export function sillGeometry(w: number, h: number, d: number) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
   return g;
 }
+
+/** The back board of a sign: flat faces and a small eased edge (44 triangles). Puffed like the other props, a long board turned into a roll. */
+export function flatBoard(w:number,h:number,d:number):T.BoxGeometry{return softOn()?new SoftBoxGeometry(w,h,d,{radius:Math.min(.025,d*.35),seg:0}):new T.BoxGeometry(w,h,d);}

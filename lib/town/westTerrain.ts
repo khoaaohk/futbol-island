@@ -99,6 +99,9 @@ function sweep(t:Tools,pts:readonly WallPt[],color:string,profile:readonly (read
   for(let i=0;i<e-s;i++)for(let j=0;j<m-1;j++){const a=i*m+j,b=a+1,c=a+m,d=c+1;idx.push(a,b,c,b,d,c);}
   if(caps&&m>2){for(const [row,flip] of [[0,false],[e-s,true]] as const)for(let j=1;j<m-1;j++){const a=row*m,b=row*m+j,c=row*m+j+1;if(flip)idx.push(a,b,c);else idx.push(a,c,b);}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);const flat=g.toNonIndexed();g.dispose();flat.computeVertexNormals();
+  if(color===WALL.hedge){// a hedge's wavy faces are not plane: each quad showed its two triangles in two tones. One tone along the run, still crisp from face to face (normals only)
+   const N=flat.getAttribute('normal') as T.BufferAttribute,quads=(e-s)*(m-1),n=(i:number,j:number)=>{let x=0,y=0,z=0;for(const q of [i-1,i])if(q>=0&&q<e-s)for(const v of [0,3]){const k=(q*(m-1)+j)*6+v;x+=nf[k*3];y+=nf[k*3+1];z+=nf[k*3+2];}const l=Math.hypot(x,y,z)||1;return [x/l,y/l,z/l] as const;},nf=Float32Array.from(N.array);
+   for(let q=0;q<quads;q++){const i=Math.floor(q/(m-1)),j=q%(m-1),a=n(i,j),b=n(i+1,j);[a,a,b,a,b,b].forEach((v,k)=>N.setXYZ(q*6+k,v[0],v[1],v[2]));}}
   t.put(flat,color,cx,0,cz);tris+=idx.length/3;s=e;}
  return tris;
 }

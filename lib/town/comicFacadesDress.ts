@@ -277,22 +277,22 @@ export const WALL_DRESS:readonly WallDress[]=[
 ];
 export const COMIC_WALLS:ReadonlyMap<string,WallDress>=new Map(WALL_DRESS.map(d=>[d.label,d]));
 /** The wall dress of one landmark as kit layers, in the building's frame (footprint w x d centred on 0, 0; walls from y 0). */
-export function comicWalls(dress:WallDress,o:{w:number;d:number;h:number;seed:number}){const P=facadePaint(dress.wall,dress.accent,'slate'),f=new Fac();let windows=0;
+export function comicWalls(dress:WallDress,o:{w:number;d:number;h:number;seed:number;/** the walls' corner radius */radius?:number}){const P=facadePaint(dress.wall,dress.accent,'slate'),f=new Fac();let windows=0;
  for(const F of dress.faces){const run=F.side==='front'||F.side==='back'?o.w:o.d,ins=F.inset??.9,L=-run/2+ins,R=run/2-ins,OUT=.012;
   for(const [i,row] of F.rows.entries()){f.face(F.side,0,0,o.w,o.d,0,OUT);const n=Math.max(1,Math.round((R-L)/(F.gap??3.4))),xs=row.xs??Array.from({length:n},(_,c)=>L+(c+.5)*(R-L)/n);
    for(const [c,x] of xs.entries()){if(F.door!==undefined&&row.y<2.6&&Math.abs(x-F.door)<1.5)continue;windowPiece(f,row.kind??'sash',x,row.y,row.w??1,row.h,P,o.seed+i*17.3+c*7.7+F.side.length*3.1,true);windows++;}}
   f.face(F.side,0,0,o.w,o.d,0,OUT);for(const y of F.bands??[])f.L('mid').bx(L-ins+.1,R+ins-.1,y,y+.12,0,.07,P.trim,{nb:true});
   if(F.awning)awning(f,F.awning.x0,F.awning.x1,F.awning.y,1.28,.52,F.awning.stripes,P.awn[0],P.awn[1],'slope',true);
   if(F.door!==undefined){const x=F.door;f.L('mid').pl(x-.55,x+.55,.02,2.2,.03,P.door).bx(x-.7,x+.7,0,.14,0,.5,P.trim);f.L('fine').pl(x-.4,x+.4,1.35,2,.036,'#3d5160').pl(x-.025,x+.025,1.35,2,.04,P.trim);awning(f,x-.95,x+.95,2.85,.8,.36,4,P.awn[0],P.awn[1],'slope',true);vent(f,x+1.5,2.5,P.trim);}
-  if(F.rows.length)downpipe(f,R+ins-.35,.1,o.h-.3,P.rail);}
+  if(F.rows.length)/* on the flat of the wall: 35 cm from the corner, or where a round corner has only just begun (2 cm in; it stood 1.5 m free of the café) */downpipe(f,R+ins-Math.max(.35,(o.radius??0)-.4),.1,o.h-.3,P.rail);}
  const banners=dress.front?landmarkFront(f,dress.front,P,o):[];
  standOff([],[{s:f.mid,tol:STANDOFF.far},{s:f.pane,tol:STANDOFF.far},{s:f.paneN,tol:STANDOFF.far},{s:f.fine,tol:STANDOFF.fine}]);
  const mid=f.mid.done(),fine=f.fine.done(),pane=f.pane.done(),paneN=f.paneN.done();
  const cloth=banners.map(b=>({kit:b.f.mid.done(),top:b.top,drop:b.drop})),bt=cloth.reduce((n,c)=>n+(c.kit?.triangles??0),0);
  return {mid,fine,pane,paneN,windows,cloth,far:bt+(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0),near:(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0)+(fine?.triangles??0)+bt};}
 /** Dress a landmark's blank walls (world.ts, comic look only). x, z: the footprint's centre; h: its wall height. */
-export function placeComicWalls(t:FacadeTools,dress:WallDress,o:{x:number;z:number;w:number;d:number;h:number}){
- const B=comicWalls(dress,{w:o.w,d:o.d,h:o.h,seed:seedAt(o.x,o.z)});
+export function placeComicWalls(t:FacadeTools,dress:WallDress,o:{x:number;z:number;w:number;d:number;h:number;radius?:number}){
+ const B=comicWalls(dress,{w:o.w,d:o.d,h:o.h,radius:o.radius,seed:seedAt(o.x,o.z)});
  const place=(k:Kit|null)=>{if(!k)return null;const m=t.put(k.geometry,'#ffffff',o.x,0,o.z);m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;return m;};
  const mid=place(B.mid),fine=place(B.fine);
  if(B.pane){const src=new T.Color(PANE_SOURCE),tint=B.pane.tint.slice();for(let i=0;i<tint.length;i+=3){tint[i]/=src.r;tint[i+1]/=src.g;tint[i+2]/=src.b;}const m=t.put(B.pane.geometry,PANE_SOURCE,o.x,0,o.z);m.userData.vertexTint=tint;m.userData.skipRoofObstacle=true;m.userData.comicFlush=true;}
