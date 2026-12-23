@@ -282,8 +282,8 @@ export function crate(seed:number,fill:'oranges'|'balls'|'none'='none',w=.5,h=.3
  return b.done();}
 const BALL_AXES=(()=>{const t=(1+Math.sqrt(5))/2,out:T.Vector3[]=[];for(const [a,c] of [[1,t],[-1,t],[1,-t],[-1,-t]])out.push(new T.Vector3(0,a,c).normalize(),new T.Vector3(a,c,0).normalize(),new T.Vector3(c,0,a).normalize());return out;})();
 /** A football: white with dark patches where a classic ball has its pentagons. Origin = its centre. 80 triangles. */
-export function football(r=.11,dark:string=K.ink):Kit{const b=kb(),p=new T.Vector3();
- b.add(new T.IcosahedronGeometry(r,1),(x,y,z)=>{p.set(x,y,z).normalize();for(const a of BALL_AXES)if(p.dot(a)>.93)return dark;return K.white;});return b.done();}
+export function football(r=.11,dark:string=K.ink,big=false/* 320 triangles, a statue's: small dark patches on white */):Kit{const b=kb(),p=new T.Vector3();
+ b.add(new T.IcosahedronGeometry(r,big?3:1),(x,y,z)=>{p.set(x,y,z).normalize();for(const a of BALL_AXES)if(p.dot(a)>(big?.97:.93))return dark;return K.white;});return b.done();}
 /** A row of jars, bottles and tins on a shelf of width w (origin = the shelf top's middle). */
 export function shelfRow(seed:number,w:number):Kit{const b=kb(),cols=[K.glass,K.orange,K.cream,K.teal,K.yellow,K.coral,K.white,K.leaf,K.sea];let x=-w/2+.06,i=0;
  while(x<w/2-.05){const t=rnd(seed,i),c=pick(cols,seed,i+40),r=.028+rnd(seed,i+80)*.022;
