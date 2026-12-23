@@ -1,0 +1,20 @@
+/**
+ * SURF-ISLE (Dec 23 2026): the sums of the move between the island and the ride. Pure, no three.js (tests/surf-isle.cjs).
+ * The two worlds are laid over each other: the surfer's place in the ride (it moves all the time) always lies on one fixed place in the
+ * island's sea, turned so that the ride looks the way the island's camera looked. Both are drawn with the SAME camera, so the horizon,
+ * the sea and the surfer agree while one picture opens inside the other.
+ */
+export const SEAM={/** seconds in and out */in:1.75,out:1.05,/** the hop into the water (share of `in`) */hop:[.05,.48],/** the ring of new water opens (share of `in`) */open:[.3,.98],sea:-.43} as const;
+export const ease=(u:number)=>u<=0?0:u>=1?1:u*u*u*(u*(u*6-15)+10);
+export const part=(t:number,[a,b]:readonly [number,number]|readonly number[])=>Math.max(0,Math.min(1,(t-a)/(b-a)));
+export type V={x:number;y:number;z:number};
+/** yaw of a look direction: 0 = +z. */
+export const yawOf=(x:number,z:number)=>Math.atan2(x,z);
+/** The turn that lays the ride's look on the island's. */
+export const turnFor=(ride:number,island:number)=>{let a=island-ride;while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;};
+export function toIsland(p:V,me:V,start:{x:number;z:number},turn:number,out:V){const x=p.x-me.x,z=p.z-me.z,c=Math.cos(turn),s=Math.sin(turn);out.x=start.x+x*c+z*s;out.z=start.z-x*s+z*c;out.y=p.y+SEAM.sea;return out;}
+export function toRide(p:V,me:V,start:{x:number;z:number},turn:number,out:V){const x=p.x-start.x,z=p.z-start.z,c=Math.cos(turn),s=Math.sin(turn);out.x=me.x+x*c-z*s;out.z=me.z+x*s+z*c;out.y=p.y-SEAM.sea;return out;}
+/** How sharp the ride is drawn: phones 2.0 (older ones and warm ones less), and one step down when pictures keep coming late. */
+export const RATIOS=[2,1.5,1.25] as const;
+export function firstRatio(phone:boolean,old:boolean,heat:number,dpr:number,now:number){if(!phone)return Math.min(2,dpr);const want=old||heat>=2?heat>=3?1.25:1.5:2;return Math.min(want,dpr,Math.max(now,1.25));}
+export function lateGuard(gap:number){let late=0,n=0;return(ms:number)=>{if(ms>250){late=n=0;return false;}n++;if(ms>gap*1.45)late++;if(n<150)return false;const bad=late>n*.3;late=n=0;return bad;};}

@@ -1,0 +1,28 @@
+/**
+ * SURF-ISLE (Dec 23 2026): the numbers of the surf sea and its map pin, DARK behind `?surf=1` (OFF by default). The page's loader
+ * (components/root/gameLoader.ts) fetches this file ONLY with the switch and hands it over on `globalThis.__fiSurf` BEFORE the island's
+ * modules are evaluated (the way lag_stadium2 hands over its coast), because FLIGHT_BOUNDS and the maps read it as they load. Switch
+ * off: never requested, `__fiSurf` stays undefined and every reader keeps today's numbers.
+ * No island imports here: anything shared with the game's chunk would move bytes about for everybody.
+ */
+import type {ReactNode,SVGProps} from 'react';
+/** The world's north edge with the surf sea. It was -318; the relay takes up to -600 (multiplayer/protocol/limits.ts), so nothing changes there. */
+export const SURF_MIN_Z=-560;
+/** How much further north that is than Coral Cay's edge, the old one (tests/surf-isle.cjs pins it to coralCay.ts). */
+export const SURF_NORTH=242;
+/** The Point: a deck 20 x 14 m, 187 m off North Beach, its floor as high as the deep-sea boats' (so climbing aboard already fits). */
+export const POINT={x:80,z:-430,w:20,d:14,y:.76} as const;
+/** Where the map trip sets you down, and the way home. */
+export const POINT_ARRIVAL={x:81.5,z:-427.5} as const,BEACH_ARRIVAL={x:80,z:-214} as const;
+/** Everything up here is counted as "sea": the names `surf_platform` / `surf_sea` need a database change first (SURF-ISLE-STATE.md). */
+export const inSurfSea=(z:number)=>z<-322;
+/** The travel map: the frame it opens on is today's; the extra sea is panned to. */
+type PinProps=SVGProps<SVGGElement>;
+/** The pin: a small wave with the place's name. `go` = IslandOverview's own button properties. */
+export function pointPin(go:PinProps,small:boolean,ink:string,k=1):ReactNode{const r=small?5.4:11*k,w=small?34:78*k,h=small?11:22*k,y=r+(small?3:5*k);
+ return <g key="surf-point" data-surf-pin="" {...go} transform={`translate(${POINT.x} ${POINT.z})`}>
+  <rect x={-w/2-2} y={-r-4} width={w+4} height={y+h+r+8} fill="transparent"/>
+  <circle r={r} fill="#2f9fc4" stroke="#fff7db" strokeWidth={small?1:2*k}/>
+  <path d="M-7 4C-3 4-1 0 0-3c1-4 6-5 8-1-3-1-4 1-3 3 1 3 3 4 4 4-2 3-6 4-9 4-4 0-6-1-7-3Z" transform={`scale(${r/11})`} fill="#fff"/>
+  <rect x={-w/2} y={y} width={w} height={h} rx={h/2} fill="#fff7db" stroke={ink} strokeWidth={small?.6:1.4*k}/>
+  <text y={y+h*.7} textAnchor="middle" fontSize={small?7:12*k} fontWeight="800" fill={ink}>{small?'SURF':'THE POINT'}</text></g>;}

@@ -9,9 +9,9 @@ import { SURF_LIGHT, type SurfSky } from './surfLight';
 
 /** The island's sky over the surf. The camera needs layer 1. `drift` puts a tall cloud beside the wave when the page opens. */
 export class SurfSkyDome {
-  private bg = new T.Color(); private sun = new T.Vector3(1, 0, 0); private made = createComicSky(this.bg, this.sun); private mode: SurfSky = 'day';
-  readonly mesh = this.made.mesh;
-  constructor() { this.uniforms.uTime.value = 190; }
+  private bg = new T.Color(); private sun = new T.Vector3(1, 0, 0); private made; private mode: SurfSky = 'day';
+  readonly mesh: T.Mesh;
+  constructor(clouds?: T.Texture | null) { this.made = createComicSky(this.bg, this.sun, clouds); this.mesh = this.made.mesh; this.uniforms.uTime.value = 190; }
   private get uniforms() { return (this.mesh.material as T.ShaderMaterial).uniforms; }
   set(sky: SurfSky, camera: T.Camera) {
     this.mode = sky; this.bg.set(SURF_LIGHT[sky].low); this.sun.fromArray(SURF_LIGHT[sky].sun);

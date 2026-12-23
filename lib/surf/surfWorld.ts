@@ -18,7 +18,8 @@ import { SurfTrail, type SurfTrailInput } from './surfTrail';
 import { SurfBackdrop, SurfSkyDome } from './surfBackdrop';
 
 export type SurfView = 'beach' | 'chase' | 'tunnel';
-export interface SurfOptions { spec?: Partial<WaveSpec>; sky?: SurfSky; view?: SurfView; tier?: SurfTier; phone?: boolean; pixelRatio?: number }
+export interface SurfOptions { spec?: Partial<WaveSpec>; sky?: SurfSky; view?: SurfView; tier?: SurfTier; phone?: boolean; pixelRatio?: number;
+  /** On the island (islandRoom.ts): its renderer (never resized, never thrown away here) and its cloud picture. */ renderer?: T.WebGLRenderer; clouds?: T.Texture | null }
 export type SurfFrame = (dt: number, time: number, world: SurfWorld) => void;
 export interface SurfWorld {
   readonly renderer: T.WebGLRenderer; readonly scene: T.Scene; readonly camera: T.PerspectiveCamera;
@@ -48,13 +49,13 @@ const isPhone = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer:
 
 export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions = {}): SurfWorld {
   const phone = options.phone ?? isPhone(), tier: SurfTier = options.tier ?? 0;
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' });
-  renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = true;
+  const own = !options.renderer, renderer = options.renderer ?? new T.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' });
+  if (own) { renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = true; }
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(64, 1, .08, 4000), U = surfUniforms(), paint = paintSurf(renderer, tier);
   U.uFlow.value = paint.flow; U.uRipple.value = paint.ripple; U.uReefTop.value = paint.reefTop; U.uReefBed.value = paint.reefBed;
   let spec: WaveSpec = { ...DEFAULT_WAVE, ...options.spec }, sky: SurfSky = options.sky ?? 'day', view: SurfView = options.view ?? 'tunnel';
   setSurfLight(U, sky);
-  const wave = new SurfWave(U, tier, spec, SURF_LIGHT[sky].through), foam = new SurfFoam(U, tier, spec), mist = new SurfMist(U, tier, spec), backdrop = new SurfBackdrop(), trail = new SurfTrail(U, spec), dome = new SurfSkyDome();
+  const wave = new SurfWave(U, tier, spec, SURF_LIGHT[sky].through), foam = new SurfFoam(U, tier, spec), mist = new SurfMist(U, tier, spec), backdrop = new SurfBackdrop(), trail = new SurfTrail(U, spec), dome = new SurfSkyDome(options.clouds);
   camera.layers.enable(1); dome.set(sky, camera); backdrop.setDir(spec.dir);
   backdrop.setSky(sky); scene.add(wave.mesh, foam.group, mist.mesh, trail.mesh, backdrop.mesh, dome.mesh);
   const hooks = new Set<SurfFrame>(), stats = { ms: 0, fps: 0, worst: 0, draws: 0, triangles: 0, ratio: 1 };
@@ -98,11 +99,11 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
     resize() {
       const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
       stats.ratio = options.pixelRatio ?? Math.min(devicePixelRatio || 1, phone ? 1.5 : 2);
-      renderer.setPixelRatio(stats.ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      if (own) { renderer.setPixelRatio(stats.ratio); renderer.setSize(w, h, false); } camera.aspect = w / h; camera.updateProjectionMatrix();
     },
     start() { wanted = true; if (running || document.hidden) return; running = true; last = 0; raf = requestAnimationFrame(tick); },
     stop() { wanted = false; halt(); },
-    dispose() { world.stop(); document.removeEventListener('visibilitychange', seen); removeEventListener('resize', world.resize); hooks.clear(); wave.dispose(); foam.dispose(); mist.dispose(); trail.dispose(); backdrop.dispose(); dome.dispose(); paint.dispose(); renderer.dispose(); },
+    dispose() { world.stop(); document.removeEventListener('visibilitychange', seen); removeEventListener('resize', world.resize); hooks.clear(); wave.dispose(); foam.dispose(); mist.dispose(); trail.dispose(); backdrop.dispose(); dome.dispose(); paint.dispose(); if (own) renderer.dispose(); },
   };
   const halt = () => { running = false; cancelAnimationFrame(raf); };
   const seen = () => { if (document.hidden) halt(); else if (wanted) world.start(); };

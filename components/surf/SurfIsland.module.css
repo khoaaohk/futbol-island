@@ -1,0 +1,8 @@
+/* The surf's controls on the island (Dec 23 2026): hidden while the camera moves, then up in a quarter of a second. */
+.layer{position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity .25s ease-out}
+.layer[data-surf-phase=play]{opacity:1;pointer-events:auto}
+.layer[data-surf-phase=out]{transition-duration:.12s}
+.layer .sound{position:absolute;z-index:41;left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 54px)}
+.rest{position:absolute;inset:0;z-index:42;display:grid;place-items:center;background:#0d3f5c73}
+.rest .go{min-height:52px;padding:0 28px}
+@media (prefers-reduced-motion:reduce){.layer{transition:none}}

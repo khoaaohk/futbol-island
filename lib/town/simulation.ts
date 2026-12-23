@@ -17,7 +17,7 @@ export const FLIGHT_WATER_MARGIN=50;
 export const WEST_WATER_MARGIN=80;
 export const MAIN_FLIGHT_BOUNDS={minX:ISLAND_BOUNDS.minX-WEST_WATER_MARGIN,maxX:ISLAND_BOUNDS.maxX+FLIGHT_WATER_MARGIN,minZ:ISLAND_BOUNDS.minZ-FLIGHT_WATER_MARGIN,maxZ:ISLAND_BOUNDS.maxZ+FLIGHT_WATER_MARGIN};
 /** The playable world: the main island's rectangle joined with Coral Cay's and Summit Isle's seas. The maps use it as their extent. */
-export const FLIGHT_BOUNDS={minX:Math.min(MAIN_FLIGHT_BOUNDS.minX,CAY_FLIGHT_BOUNDS.minX),maxX:Math.ceil(Math.max(MAIN_FLIGHT_BOUNDS.maxX,CAY_FLIGHT_BOUNDS.maxX,SUMMIT_FLIGHT_BOX.maxX)),minZ:Math.min(MAIN_FLIGHT_BOUNDS.minZ,CAY_FLIGHT_BOUNDS.minZ),maxZ:Math.ceil(Math.max(MAIN_FLIGHT_BOUNDS.maxZ,CAY_FLIGHT_BOUNDS.maxZ,SUMMIT_FLIGHT_BOX.maxZ))};
+export const FLIGHT_BOUNDS={minX:Math.min(MAIN_FLIGHT_BOUNDS.minX,CAY_FLIGHT_BOUNDS.minX),maxX:Math.ceil(Math.max(MAIN_FLIGHT_BOUNDS.maxX,CAY_FLIGHT_BOUNDS.maxX,SUMMIT_FLIGHT_BOX.maxX)),minZ:Math.min(MAIN_FLIGHT_BOUNDS.minZ,CAY_FLIGHT_BOUNDS.minZ,(globalThis as {__fiSurf?:{SURF_MIN_Z:number}}).__fiSurf?.SURF_MIN_Z??0/* ?surf=1 (Dec 23 2026, DARK): the surf sea, lib/surf/islandArea.tsx */),maxZ:Math.ceil(Math.max(MAIN_FLIGHT_BOUNDS.maxZ,CAY_FLIGHT_BOUNDS.maxZ,SUMMIT_FLIGHT_BOX.maxZ))};
 /** Soft corners of the flyable rectangle (m), so the edge nudge turns smoothly round them. */
 export const FLIGHT_CORNER=60;
 /** The playable world is the map's rectangle (Oct 12 2026, user: "the border is the edge of the map"): everywhere the travel map
