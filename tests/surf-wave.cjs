@@ -73,4 +73,31 @@ for (let D = -5; D < 4; D += 0.5) {
     assert(Math.hypot(q[0] * spec.H - p.pos.x, q[1] * spec.H - p.pos.y) < 1e-3, "nearestT");
   }
 }
+
+// 6. the open sea: the shader's text and swellAt agree within 2 cm, the slopes are the height's own, the wave itself is left alone, and a change of wave moves nothing
+{
+  const js = W.WAVE_GLSL.replace(/float (\w+)\(float (\w+), float (\w+)\)\s*\{/g, "function $1($2,$3){").replace(/float (\w+) =/g, "const $1 =")
+    + W.SWELL_GLSL.replace(/uniform .*\n/, "").replace(/float swY.*\n/, "").replace("void swellAt(float x, float z, float way, float H, float L, float dir)", "function swellAt(x, z, way, H, L, dir)").replace(/\bfloat /g, "let ").replace("int(mod(k - 1.0, 8.0) + 0.5)", "(k - 1) % 8");
+  const S = new Function("uSea", "uSeaD", "uSet", "clamp", "smoothstep", `const {floor,sin,cos,max,abs,sign}=Math;let swY,swX,swZ,swD,swV,swK;${js};return (...a)=>{swellAt(...a);return {y:swY,sx:swX,sz:swZ,D:swD,v:swV,k:swK};}`);
+  const cl = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const q = cl((v - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, wrap = v => ((v % 96) + 96) % 96;
+  let worst = 0, top = 0;
+  for (const name of ["puddle", "green", "huge"]) for (const dir of [1, -1]) {
+    const spec = { ...W.WAVE_PRESETS[name], dir }, time = 41.7, sea = W.seaOf(spec, time, 3); sea.lag = .4;
+    const gpu = S({ x: sea.gap, y: sea.no, z: sea.lag, w: wrap(sea.run) }, { x: sea.first, y: sea.each, z: time % 3600 }, sea.heights, cl, ss);
+    for (let x = -620; x < 140; x += 2.3) for (let z = -190; z < 420; z += 7.1) {
+      const a = W.swellAt(x, z, time, spec, sea), b = gpu(x, wrap(z), dir * z - spec.peelSpeed * time, spec.H, spec.tunnelLen, dir), e = 1e-3;
+      worst = Math.max(worst, Math.abs(a.y - b.y)); top = Math.max(top, a.y);
+      assert(Math.abs(a.y - b.y) < .02 && Math.abs(a.sx - b.sx) < .01 && Math.abs(a.sz - b.sz) < .01, `sea ${name} ${x} ${z}`);
+      const h = (p, q) => W.swellAt(p, q, time, spec, sea).y;
+      if (Math.abs(Math.abs(x / sea.gap % 1) - .5) > .01) assert(Math.abs((h(x + e, z) - h(x - e, z)) / (2 * e) - a.sx) < .015 && Math.abs((h(x, z + e) - h(x, z - e)) / (2 * e) - a.sz) < .02, `sea slope ${name} ${x} ${z}`);
+      if (x > -5 * spec.H && x < 5.4 * spec.H) assert(Math.abs(a.y) < 1e-9, "the wave keeps its own shape");
+    }
+    // the next wave becomes the wave: its neighbours stay where they are, and it is the clean swell the wave draws at D > 5
+    const next = { ...spec, H: sea.heights[0] }, after = { ...sea, no: sea.no + 1, lag: 1, heights: [...sea.heights.slice(1), 1], first: sea.each }; sea.lag = 0;
+    const t2 = (spec.peelSpeed * time - sea.first) / spec.peelSpeed;
+    for (let x = -300; x < -1.6 * sea.gap; x += 3) for (let z = -90; z < 200; z += 11) assert(Math.abs(W.swellAt(x, z, time, spec, sea).y - W.swellAt(x + sea.gap, z, t2, next, { ...after, run: sea.run - sea.gap }).y) < .25, "change of wave: swells behind");
+    for (let D = 6; D < 30; D += 2) for (let t = .05; t < .95; t += .05) { const p = W.waveAt(D, t, t2, next).pos, y = W.swellAt(p.x - sea.gap, p.z, time, spec, sea).y; assert(Math.abs(y - p.y) < .06 * next.H + .12, `change of wave: the wave, D ${D} t ${t.toFixed(2)}: ${y.toFixed(2)} ${p.y.toFixed(2)}`); }
+  }
+  assert(top > .8);
+}
 console.log("surf-wave: ok");
