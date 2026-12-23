@@ -123,3 +123,58 @@ export function seatProps(){
  }
  return {groups:seated,raised,maxRaise:+maxRaise.toFixed(3),feet,maxDrop:+maxDrop.toFixed(3)};
 }
+
+/** FIX-1221 item 2 (owner Dec 21: "objects on slanted surfaces are floating ... not laying properly with the slope"): a prop's float =
+ *  its flat base (the group's lowest point) over the LOWEST ground under its base footprint (3 x 3 samples over the base's box: the
+ *  vertices within BASE_BAND of the lowest one). > SLOPE_SEAT.min = a visible gap on the downhill side. */
+export const SLOPE_SEAT={/** ON since the island bake of Dec 22 2026 (CONTACT-1) */on:true,min:.05,band:.08,/** a sunk whole prop never goes deeper than this share of its height */maxShare:.45} as const as {on:boolean;min:number;band:number;maxShare:number};
+export function groupFloat(list:Piece[]){const v=new T.Vector3();let min=Infinity,top=-Infinity,x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+ for(const p of list){p.mesh.updateMatrixWorld(true);const pos=p.mesh.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!pos)continue;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(p.mesh.matrixWorld);if(v.y<min)min=v.y;if(v.y>top)top=v.y;}}
+ if(!isFinite(min))return null;
+ for(const p of list){const pos=p.mesh.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!pos)continue;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(p.mesh.matrixWorld);if(v.y>min+SLOPE_SEAT.band)continue;if(v.x<x0)x0=v.x;if(v.x>x1)x1=v.x;if(v.z<z0)z0=v.z;if(v.z>z1)z1=v.z;}}
+ let g=Infinity,gMax=-Infinity;for(let i=0;i<3;i++)for(let k=0;k<3;k++){const h=groundLift(x0+(x1-x0)*i/2,z0+(z1-z0)*k/2);if(h<g)g=h;if(h>gMax)gMax=h;}
+ return {float:min-g,min,top,x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,fall:gMax-g};}
+/** FIX-1221 item 2: every rigid / anchored group whose base floats over a slope sits on the ground. Upright and compact (base <= 2.5 m)
+ *  or organic (rocks, bushes) = the whole group sinks to the base's lowest ground (it stays upright; capped at maxShare of its height,
+ *  the rest by its feet); a wide one (a 12 m bed, a fence run) = its lowest pieces' bottom vertices are carried down to the ground under
+ *  each (footToGround: the rim / plinth grows into the slope). Runs after seatProps (world.ts), only with SLOPE_SEAT.on. */
+export function slopeSeat(){const groups=new Map<number,Piece[]>();
+ for(const p of elevBuild.pieces as (Piece&{group?:number})[])if(p.group&&p.anchored){let l=groups.get(p.group);if(!l)groups.set(p.group,l=[]);l.push(p);}
+ let sunk=0,feet=0,left=0;
+ for(const list of groups.values()){const f=groupFloat(list);if(!f||f.float<=SLOPE_SEAT.min)continue;
+  const wide=Math.max(f.w,f.d)>2.5,cap=(f.top-f.min)*SLOPE_SEAT.maxShare,s=wide?0:Math.min(f.float,cap);
+  if(s>0){for(const p of list){p.mesh.position.y-=s;p.lift-=s;p.mesh.updateMatrixWorld(true);}sunk++;}
+  if(f.float-s>SLOPE_SEAT.min){let n=0;for(const p of list){const pos=p.mesh.geometry.getAttribute('position') as T.BufferAttribute|undefined;if(!pos)continue;const v=new T.Vector3();let m=Infinity;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(p.mesh.matrixWorld);if(v.y<m)m=v.y;}
+    if(m>f.min-s+SLOPE_SEAT.band+.3)continue;p.mesh.geometry=p.mesh.geometry.clone();if(footToGround(p.mesh,groundLift,SEAT.sink))n++;}if(n)feet++;else left++;}}
+ return {sunk,feet,left};}
+
+/** CONTACT-1 (Dec 22 2026; owner: "things were floating ... throughout the island"). Props, posts, trunks and walls end at the walk height, and
+ *  the ground there is drawn lower (lawn 11 cm, sand 10.5, a path 4: groundDrop.ts): 2,800 pieces hung more than 6 cm in the air. The foot of
+ *  every piece that touches the walk height goes down to the ground as it is drawn, each of its lowest points to the ground under itself (so
+ *  the far legs of a level bench on a slope reach it too). A flat foot (lowest points with some width both ways: a box, a post, a trunk, four
+ *  legs) grows longer: tops, seats, colliders and whatever rests on it keep their place. A small round one (a rock, a ball, a wheel) goes down
+ *  whole, if nothing else of its group stands on a flat foot. Not the railway's and the shuttle's own structures. Baked with the island (a page
+ *  that builds the island itself takes it in slices: `due`); runs after seatProps / slopeSeat. */
+export const DRAWN_SEAT={on:true,over:.05,min:.012,band:.03,sink:.01,thin:.06,round:1.6,flat:.012,most:.8} as const;
+export function* footOnDrawn(walk:(x:number,z:number)=>number,drawn:(x:number,z:number)=>number,due:()=>boolean=()=>false):Generator<unknown,{feet:number;sunk:number;max:number},unknown>{
+ const v=new T.Vector3(),inv=new T.Matrix4(),round:{p:Piece&{group?:number};s:number}[]=[],flatGroups=new Set<number>();let feet=0,sunk=0,max=0;
+ for(const p of elevBuild.pieces as (Piece&{group?:number})[]){const m=p.mesh,g0=m.geometry,pos0=g0&&g0.getAttribute('position') as T.BufferAttribute|undefined;if(!pos0||!pos0.count||(m as unknown as T.InstancedMesh).isInstancedMesh)continue;const u=m.userData;if(u.train||u.shuttle||u.ownDraw||u.gashaponId)continue;
+  if(!g0.boundingBox)g0.computeBoundingBox();const b=g0.boundingBox!,w0=walk(m.position.x,m.position.z);/* a level piece well over the ground or planted deep in it: read off its box */
+  if(!m.rotation.x&&!m.rotation.z){const y=m.position.y+b.min.y*m.scale.y,wide=Math.max(b.max.x-b.min.x,b.max.z-b.min.z)*Math.max(m.scale.x,m.scale.z);if(y>w0+DRAWN_SEAT.over+wide*.6||y<w0-.3-wide*.6||(b.max.y-b.min.y)*m.scale.y<DRAWN_SEAT.thin)continue;}
+  if(due())yield;m.updateMatrixWorld(true);const n=pos0.count,X=new Float64Array(n),Y=new Float64Array(n),Z=new Float64Array(n);let min=Infinity,top=-Infinity,ax0=Infinity,ax1=-Infinity,az0=Infinity,az1=-Infinity;
+  for(let i=0;i<n;i++){v.fromBufferAttribute(pos0,i).applyMatrix4(m.matrixWorld);X[i]=v.x;Y[i]=v.y;Z[i]=v.z;if(v.y<min)min=v.y;if(v.y>top)top=v.y;if(v.x<ax0)ax0=v.x;if(v.x>ax1)ax1=v.x;if(v.z<az0)az0=v.z;if(v.z>az1)az1=v.z;}
+  if(top-min<DRAWN_SEAT.thin)continue;let lo=Infinity,hi=-Infinity;for(const [x,z] of [[ax0,az0],[ax1,az0],[ax0,az1],[ax1,az1],[(ax0+ax1)/2,(az0+az1)/2]]){const h=walk(x,z);if(h<lo)lo=h;if(h>hi)hi=h;}
+  if(min>hi+DRAWN_SEAT.over)continue;const level=hi-lo<.004;/* on a slope: heights over the ground under each point */
+  let q0=Infinity;const Q=level?null:new Float64Array(n);if(Q)for(let i=0;i<n;i++){Q[i]=Y[i]>hi+DRAWN_SEAT.over?9:Y[i]-walk(X[i],Z[i]);if(Q[i]<q0)q0=Q[i];}else q0=min-lo;
+  if(q0>DRAWN_SEAT.over)continue;let fx0=Infinity,fx1=-Infinity,fz0=Infinity,fz1=-Infinity,gx0=Infinity,gx1=-Infinity,gz0=Infinity,gz1=-Infinity,least=Infinity,most=-Infinity;const D=new Map<number,number>();
+  for(let i=0;i<n;i++){const low=Y[i]<=min+DRAWN_SEAT.band,near=Q&&Q[i]<=q0+DRAWN_SEAT.band;if(!low&&!near)continue;const d=(low?min:q0+Y[i]-Q![i])-drawn(X[i],Z[i])+DRAWN_SEAT.sink;D.set(i,d);if(d<least)least=d;if(d>most)most=d;
+   if(Y[i]<=min+.004){if(X[i]<fx0)fx0=X[i];if(X[i]>fx1)fx1=X[i];if(Z[i]<fz0)fz0=Z[i];if(Z[i]>fz1)fz1=Z[i];}if(near){if(X[i]<gx0)gx0=X[i];if(X[i]>gx1)gx1=X[i];if(Z[i]<gz0)gz0=Z[i];if(Z[i]>gz1)gz1=Z[i];}}
+  if(most<=DRAWN_SEAT.min||most>DRAWN_SEAT.most)continue;
+  if(!(Math.min(fx1-fx0,fz1-fz0)>=DRAWN_SEAT.flat||Math.min(gx1-gx0,gz1-gz0)>=DRAWN_SEAT.flat)){if(least>DRAWN_SEAT.min&&top-min<DRAWN_SEAT.round&&Math.max(ax1-ax0,az1-az0)<2.5&&!m.name)round.push({p,s:least});continue;}
+  if(p.group)flatGroups.add(p.group);const g=m.geometry=g0.clone(),pos=g.getAttribute('position') as T.BufferAttribute;inv.copy(m.matrixWorld).invert();
+  for(const [i,d] of D){if(d<=0)continue;v.set(X[i],Y[i]-d,Z[i]).applyMatrix4(inv);pos.setXYZ(i,v.x,v.y,v.z);}
+  pos.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();feet++;if(most>max)max=most;}
+ const least=new Map<number,number>();for(const {p,s} of round)if(p.group&&!flatGroups.has(p.group))least.set(p.group,Math.min(least.get(p.group)??Infinity,s));
+ for(const {p,s} of round)if(!p.group){p.mesh.position.y-=s;p.mesh.updateMatrixWorld(true);sunk++;}
+ if(least.size)for(const p of elevBuild.pieces as (Piece&{group?:number})[]){const s=p.group&&least.get(p.group);if(s){p.mesh.position.y-=s;p.lift-=s;p.mesh.updateMatrixWorld(true);sunk++;}}
+ return {feet,sunk,max:+max.toFixed(3)};}

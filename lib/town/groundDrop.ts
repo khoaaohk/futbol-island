@@ -14,6 +14,8 @@ import {summitMeshHeight} from './summitDrawnHill';
 
 type P={x:number;z:number};type Area=P&{w:number;d:number;kind?:string};
 export type DropTable=readonly number[];
+/** The biggest places of the island with the new stadium ride in its land chunk (stadium2Land.ts, there before the build); the old one's come with its table. */
+export const s2LandPlaces=():DropTable=>(globalThis as {__fiStadium2Land?:{GROUND_PLACES?:DropTable}}).__fiStadium2Land?.GROUND_PLACES??[];
 export type GroundDrop={(x:number,z:number):number;
  /** The table has arrived: it fades in over the next metres the player goes (at once before anybody has asked), never under a standing one. */
  table(rows:DropTable):void;walked(m:number):void;raw(x:number,z:number):number};
