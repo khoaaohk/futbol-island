@@ -515,8 +515,9 @@ function createRuntime(){
     1.2 m bound let it lag 0.7-7 m in Close / Original). Set before Town's ease and again before the director reads it (exact); after it
     Town's own ease takes over from a pose within ~0.2 m of its own. Every view reads this pose; ?lag_camviews=0 has no chunk = as live. */
  const RD={on:false,age:0,s:0,t:0,x:0,y:0,z:0,px:NaN,py:0,pz:0};
+ /** ms: this frame's time, the one the game itself moves by (Town hands it over). Not the clock when the camera's turn comes: the work before it takes longer in one frame than in the next, and the view turned as unevenly */let frameT=0;
  function rigidDash(cam:Cam,P:V3,dash:boolean){
-  const now=performance.now(),dt=Math.min(.25,(now-RD.t)/1000),sp=dt>0&&RD.px===RD.px?Math.hypot(P.x-RD.px,P.z-RD.pz)/dt:0;RD.t=now;
+  const now=frameT,dt=Math.min(.25,(now-RD.t)/1000),sp=dt>0&&RD.px===RD.px?Math.hypot(P.x-RD.px,P.z-RD.pz)/dt:0;RD.t=now;
   if(RD.on){RD.age+=dt;if(!dash&&(sp<=RD.s+3||RD.age>2.5))RD.on=false;}else if(dash&&RD.px===RD.px){RD.on=true;RD.age=0;RD.x=cam.position.x-RD.px;RD.y=cam.position.y-RD.py;RD.z=cam.position.z-RD.pz;}else RD.s=sp;
   if(RD.on)cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);
   RD.px=P.x;RD.py=P.y;RD.pz=P.z;}
@@ -540,12 +541,12 @@ function createRuntime(){
    if(t<calm){if(!pin)pin=sc.getObjectByName('hidden-player-pin');if(pin?.visible){pin.visible=false;was=true;}}
    const m=r.shadowMap;if(!d.cut||inkPass||!m)return;cam=c;if(sm!==m){sm=m;const own=m.render;m.render=function(...x){const v=own.apply(this,x);if(cam){on=cam;cam=null;d.lay(on as Cam);}return v;};}};
   sc.onAfterRender=function(...a){if(a[2]===tagState.cam||a[2]===cam0){/* (not after a picture drawn within ours, with another camera) */cam=null;if(on){d.unlay(on as Cam);on=null;}if(was){was=false;if(pin)pin.visible=true;}if(hillsOn)bank(sc,false);}after.apply(this,a);};}
- function frame(cam:Cam,p:number){
+ function frame(cam:Cam,p:number,at?:number){
   const F=g.__fi2,pl=F?.player;
-  if(p===0){for(const o of hid)o.visible=true;hid.length=0;d.pre(cam);if(pl)rigidDash(cam,pl.root.position,(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='dash');return;}
+  if(p===0){frameT=at!==undefined&&oneOnly?at:performance.now();for(const o of hid)o.visible=true;hid.length=0;d.pre(cam);if(pl)rigidDash(cam,pl.root.position,(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='dash');return;}
   if(p===3){d.end(cam);if((d.hides||d.gap)&&!hooked)hookDraw(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;if(camLightOn&&LS)LS(tagState.on,L2);return;}/* LIGHT-1: the beans' view-relative light while Close / Behind you / Eye level draws (a write only on a change) */
   if(!pl){return;}
-  const now=performance.now(),dt=last?Math.min(.25,(now-last)/1000):0;last=now;
+  const now=frameT,dt=last?Math.min(.25,(now-last)/1000):0;last=now;
   if(gaitLive)gaitFrame(F as never,dt);
   domT-=dt;if(domT<=0){domT=.2;dom(F);}
   const P=pl.root.position;groundFrom=P.y+1;floorY=rtop()?.surface(P.x,P.z,groundFrom)??P.y;/* ROOF-1: the roof planes (roofSlope.ts) once their install ran */if(!slopeDone)slopeDone=installRoofSlope(RT,F.world as never)!==false;
