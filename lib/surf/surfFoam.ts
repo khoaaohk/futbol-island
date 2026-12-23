@@ -19,7 +19,8 @@ const ROLL_VERT = `${WAVE_GLSL}${ROLL_GLSL}
 uniform vec4 uWave,uRun;uniform highp sampler2D uFlow;varying vec3 vP,vN;varying vec4 vI;
 float puff(vec2 u){float a=textureLod(uFlow,u,2.5).b,b=textureLod(uFlow,u*vec2(.5,.5)+.31,3.).b;return a*.55+b*.6;}
 vec3 at(float a,float D){float H=uWave.x;vec4 r=rollAt(D,uWave.y,uRun.w);float z=uRun.z+uWave.z*D*H,big=min(r.w*1.4,1.),
-  h=puff(vec2(z/6.,(a*3.*H+uRun.x*1.1)/6.));vec2 o=vec2(-cos(a*3.14159),sin(a*3.14159)*1.12-.12);
+  h=puff(vec2(z/6.,(a*3.*H+uRun.x*1.1)/6.)),low=1.-smoothstep(.5,.95,r.w),k=puff(vec2(z/2.+a*.3,uRun.x*.55/2.+a*.8))-.55,j=puff(vec2(z/4.+.3,uRun.x*.35/4.))-.55;
+  r.w*=1.+low*(1.5*k+2.4*j);r.x-=low*(.05+.35*j)*step(.03,r.w);vec2 o=vec2(-cos(a*3.14159),sin(a*3.14159)*1.12-.12);
   float grow=.60+.42*h;return vec3((r.xy+o*r.zw*vec2(mix(1.,grow,.7),grow))*H,uWave.z*D*H);}
 void main(){float a=position.x,D=position.y;vec3 p=at(a,D),pa=at(a+.02,D)-at(a-.02,D),pd=at(a,D+.05)-at(a,D-.05);
  vN=normalize(cross(pd,pa)*uWave.z);vec4 r=rollAt(D,uWave.y,uRun.w);if(r.w<.02||D>-1.36)p=vec3(1.74*uWave.x,-1.,uWave.z*D*uWave.x);
@@ -33,6 +34,8 @@ void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N=normali
  float l=.16+.34*nl+.80*(b-.60)+.20*N.y+.14*vI.w+.5*rim;
  vec3 c=mix(mix(uBody,uShade,.72),uShade,smoothstep(-.05,.16,l));c=mix(c,mix(uShade,uFoam,.6),smoothstep(.18,.30,l));c=mix(c,uFoam,smoothstep(.44,.56,l));c*=mix(vec3(1.),uSunCol,.35*smoothstep(.5,.9,l));
  float hole=smoothstep(.30,.12,f.g*.7+.35*vI.w+.12*b);c=mix(c,uBody*1.05,hole*.55);
+ // its foot is lace on the water, its top flies apart
+ float top=smoothstep(.45,.9,N.y)*(1.-smoothstep(.45,.75,vI.w));if(f.g*.55+g.g*.35+b*.25<.72*smoothstep(.16,.0,vI.w)+.66*top)discard;
  float haze=1.-exp(-dist*.0021);c=mix(c,mix(uLow,uBody,.45),haze*.75);gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }`;
@@ -43,7 +46,7 @@ uniform vec4 uWave,uRun;attribute vec4 aSeed;varying vec3 vN,vP;varying vec4 vI;
 void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78),len=L+11.,life=len*H/vp,n=uRun.x/life+aSeed.x,u=fract(n),h=fract(sin(floor(n)*12.98+aSeed.z*78.2)*4375.85),h2=fract(h*57.3),h3=fract(h*913.7);
  float D=-1.42-u*len;vec4 r=rollAt(D,L,uRun.w);float big=clamp(r.w/.8,0.,1.),turn=uRun.x*(.10+.12*h3)+h,a=3.14159*(fract(turn)*.98+.02),edge=sin(a);
  vec3 c=vec3(r.x-cos(a)*r.z*mix(.55,.93,h2),r.y+sin(a)*r.w*(.80+.28*h2*h2),0.)*H;c.z=dir*D*H;
- float s=H*mix(.035,.19,smoothstep(0.,.9,r.w))*mix(.55,1.35,h3*h3)*smoothstep(0.,.03,u)*smoothstep(1.,.86,u)*smoothstep(0.,.35,edge)*step(.6,uRun.w+.61);
+ float s=H*mix(.055,.19,smoothstep(0.,.9,r.w))*mix(.55,1.35,h3*h3)*smoothstep(0.,.03,u)*smoothstep(1.,.86,u)*smoothstep(0.,.35,edge)*step(.6,uRun.w+.61);
  s*=1.+.10*sin(uRun.x*3.+h*20.);
  vec3 wc=(modelMatrix*vec4(c,1.)).xyz,V=normalize(cameraPosition-wc),X=normalize(vec3(V.z,0.,-V.x)),Y=cross(V,X);
  float th=position.z,q=length(position.xy),lob=1.+q*(.07*sin(th*3.+h*30.)+.05*sin(th*4.+h2*40.+uRun.x*1.5));vec2 p=position.xy*lob;
@@ -95,7 +98,7 @@ export class SurfFoam {
   }
   setSpec(spec: WaveSpec) {
     const { around, along } = SIZE[this.tier], pos: number[] = [], idx: number[] = [], from = -1.36, near = spec.tunnelLen + 9;
-    for (let j = 0; j <= along; j++) { const u = j / along, D = from - near * u - 40 * u ** 5; for (let i = 0; i <= around; i++) pos.push(-.06 + 1.12 * (i / around), D, 0); }
+    for (let j = 0; j <= along; j++) { const u = j / along, D = from - near * (.45 * u + .55 * u * u) - 40 * u ** 5; for (let i = 0; i <= around; i++) pos.push(-.06 + 1.12 * (i / around), D, 0); }
     for (let j = 0; j < along; j++) for (let i = 0; i < around; i++) { const a = j * (around + 1) + i, b = a + 1, c = a + around + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
     this.roll.geometry.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); this.roll.geometry = g;
     this.roll.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;

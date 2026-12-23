@@ -287,3 +287,96 @@ float waveCrestSlope(float D, float L){
   return -0.55 * 6.0 * a * (1.0 - a) / 16.0 + 0.8 * 6.0 * c * (1.0 - c) / 14.0;
 }
 `;
+
+/* ------------------------------------------------------------------------------------------------------------------------------------
+ * THE SEA AROUND THE WAVE: swells behind it (k = 1, 2, ... the next waves of the set) and the low rolls of those already broken in front (k = -1, -2).
+ * They all come at the wave's own speed, so in the wave's frame (x = 0 at the wave) they stand still, one `gap` apart; only the chop moves. Each breaks when it
+ * comes to the place where this one broke, so its own D is the wave's D plus the way the breaking point runs in one gap.
+ *
+ * CHANGE OF WAVE WITHOUT A JUMP. The next wave stands at x = -sea.gap. To make it the wave: x += sea.gap for everything that floats, sea.no += 1, heights.shift() (its
+ * H is the new spec.H), sea.lag = 1 and let lag run down to 0 in about 6 s. Its breaking point is `first` metres behind the present one (against dir).
+ */
+export interface Sea {
+  /** Crest to crest, metres. */
+  gap: number;
+  /** H (as in WaveSpec) of the next waves, nearest first, 8 of them. Far out a swell is a little under half its H. */
+  heights: number[];
+  /** Number of the wave at x = 0; gives each swell its own bend and length. */
+  no: number;
+  /** 1 right after a change of wave, then down to 0. */
+  lag: number;
+  /** How far the breaking point of the next wave is behind this one's, metres along the crest; and of each further one behind the one before. */
+  first: number; each: number;
+  /** Metres the sea has run under the wave (ground x = x + run). */
+  run: number;
+  /** Seconds that never jump (the wave's own time does at a change of wave): moves the chop. */
+  clock: number;
+}
+export interface SwellPoint { /** Height over still water, metres. */ y: number; /** dy/dx, dy/dz. */ sx: number; sz: number; /** Its own D, which swell (0 = none: the wave itself), place on it (-1 back foot, 0 crest, 1 front foot). */ D: number; k: number; v: number }
+/** Three bigger ones, then calm. */
+export const SET_PATTERN = [1, 0.94, 0.8, 0.5, 0.42, 0.5, 0.62] as const;
+export const swellGap = (H: number) => Math.max(38, 9.5 * H);
+/** The sea that belongs to a wave when nobody says otherwise. */
+export function seaOf(spec: WaveSpec, time: number, no = 0): Sea {
+  const gap = swellGap(spec.H), c = waveSpeed(spec.H), each = (gap / c) * spec.peelSpeed;
+  return { gap, no, lag: 0, first: each, each, run: c * time, clock: time, heights: Array.from({ length: 8 }, (_, i) => spec.H * SET_PATTERN[(((no + i + 1) % 7) + 7) % 7]) };
+}
+const step3 = (a: number, b: number, v: number) => { const q = clamp((v - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
+const W96 = (2 * Math.PI) / 96;
+
+/** Height and slope of the open sea at a place of the wave's frame. 0 inside the wave itself (-5 H < x < 5.4 H): there waveAt counts. */
+export function swellAt(x: number, z: number, time: number, spec: WaveSpec, sea: Sea = seaOf(spec, time), out: SwellPoint = { y: 0, sx: 0, sz: 0, D: 0, k: 0, v: 0 }): SwellPoint {
+  const { H, dir } = spec, way = dir * z - spec.peelSpeed * time, k = Math.floor(-x / sea.gap + 0.5), n = sea.no + k, q = k + sea.lag;
+  out.k = k; out.y = out.sx = out.sz = out.v = 0; out.D = way / H;
+  if (k !== 0) {
+    const own = k > 0 ? sea.heights[(k - 1) % 8] : H, D = (way + (k > 0 ? sea.first + (k - 1) * sea.each : k * sea.each)) / own;
+    // far ones are bent and uneven along their crest; they straighten as they come in
+    const free = k > 0 ? step3(1, 3.5, q) : 0, a1 = z * W96 + n * 2.4, a2 = z * W96 * 2 + n * 4.1;
+    const bend = free * (3.2 * Math.sin(a1) + 1.1 * Math.sin(a2)), bendZ = free * W96 * (3.2 * Math.cos(a1) + 2.2 * Math.cos(a2));
+    const part = 1 - free * (0.22 - 0.22 * Math.sin(a1 * 2 + 1.3)), partZ = free * 0.44 * W96 * Math.cos(a1 * 2 + 1.3);
+    const steep = step3(5, 0.6, D), u = (x + k * sea.gap + bend) / own - 0.05, wide = u < 0 ? 3.9 : 3.2 - 1.1 * steep, v = u / wide, e = Math.max(0, 1 - v * v);
+    const far = 1 - step3(400, 1100, -x), top = 0.94 * own * crestHeight(D, spec.tunnelLen) * far, bell = e * e * e, slope = (-6 * v * e * e) / (wide * own);
+    out.D = D; out.v = clamp(v, -1, 1); out.y = top * part * bell; out.sx = top * part * slope;
+    out.sz = 0.94 * far * crestHeightSlope(D, spec.tunnelLen) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
+    const s5 = clamp((5 - D) / 4.4, 0, 1); if (u > 0) out.sz += (top * part * 6 * v * v * e * e * 1.1 * 6 * s5 * (1 - s5) * dir) / (4.4 * own * wide); // it steepens along the crest
+  }
+  // chop: short, low, with the wind, over the ground (not with the wave)
+  const w = step3(6, 9, Math.abs(x) / H) * (1 - step3(120, 260, Math.abs(x))), t = sea.clock % 3600, X = x + sea.run;
+  const c1 = X * W96 * 7 + z * W96 * 3 - t * 1.9, c2 = X * W96 * 4 - z * W96 * 6 - t * 1.4, c3 = X * W96 * 11 + z * W96 * 9 - t * 2.6;
+  const h = 0.07 * Math.sin(c1) + 0.06 * Math.sin(c2) + 0.03 * Math.sin(c3), g = clamp((Math.abs(x) / H - 6) / 3, 0, 1);
+  out.y += w * h;
+  out.sx += w * W96 * (0.49 * Math.cos(c1) + 0.24 * Math.cos(c2) + 0.33 * Math.cos(c3)) + (h * 2 * g * (1 - g) * Math.sign(x)) / H;
+  out.sz += w * W96 * (0.21 * Math.cos(c1) - 0.36 * Math.cos(c2) + 0.27 * Math.cos(c3));
+  return out;
+}
+
+/**
+ * swellAt for the vertex shader (after WAVE_GLSL). uSea = gap, no, lag, run; uSeaD = first, each, clock (wrapped at 3600); uSet = heights.
+ * `way` = dir z - peelSpeed time. Fills swY, swX, swZ (height, slopes), swD, swV, swK. Written in plain floats: tests/surf-wave.cjs runs this text.
+ */
+export const SWELL_GLSL = /* glsl */ `
+uniform vec4 uSea; uniform vec3 uSeaD; uniform float uSet[8];
+float swY, swX, swZ, swD, swV, swK;
+void swellAt(float x, float z, float way, float H, float L, float dir){
+  float W = 0.06544984694978735, k = floor(-x / uSea.x + 0.5), n = uSea.y + k, q = k + uSea.z;
+  swK = k; swY = 0.0; swX = 0.0; swZ = 0.0; swV = 0.0; swD = way / H;
+  if (k != 0.0) {
+    float own = H, lead = k * uSeaD.y;
+    if (k > 0.0) { own = uSet[int(mod(k - 1.0, 8.0) + 0.5)]; lead = uSeaD.x + (k - 1.0) * uSeaD.y; }
+    float D = (way + lead) / own, free = k > 0.0 ? smoothstep(1.0, 3.5, q) : 0.0, a1 = z * W + n * 2.4, a2 = z * W * 2.0 + n * 4.1;
+    float bend = free * (3.2 * sin(a1) + 1.1 * sin(a2)), bendZ = free * W * (3.2 * cos(a1) + 2.2 * cos(a2));
+    float part = 1.0 - free * (0.22 - 0.22 * sin(a1 * 2.0 + 1.3)), partZ = free * 0.44 * W * cos(a1 * 2.0 + 1.3);
+    float steep = 1.0 - smoothstep(0.6, 5.0, D), u = (x + k * uSea.x + bend) / own - 0.05, wide = u < 0.0 ? 3.9 : 3.2 - 1.1 * steep, v = u / wide, e = max(0.0, 1.0 - v * v);
+    float far = 1.0 - smoothstep(400.0, 1100.0, -x), top = 0.94 * own * waveCrest(D, L) * far, bell = e * e * e, slope = -6.0 * v * e * e / (wide * own);
+    swD = D; swV = clamp(v, -1.0, 1.0); swY = top * part * bell; swX = top * part * slope;
+    swZ = 0.94 * far * waveCrestSlope(D, L) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
+    float s5 = clamp((5.0 - D) / 4.4, 0.0, 1.0); if (u > 0.0) swZ += top * part * 6.0 * v * v * e * e * 1.1 * 6.0 * s5 * (1.0 - s5) * dir / (4.4 * own * wide);
+  }
+  float w = smoothstep(6.0, 9.0, abs(x) / H) * (1.0 - smoothstep(120.0, 260.0, abs(x))), t = uSeaD.z, X = x + uSea.w;
+  float c1 = X * W * 7.0 + z * W * 3.0 - t * 1.9, c2 = X * W * 4.0 - z * W * 6.0 - t * 1.4, c3 = X * W * 11.0 + z * W * 9.0 - t * 2.6;
+  float h = 0.07 * sin(c1) + 0.06 * sin(c2) + 0.03 * sin(c3), g = clamp((abs(x) / H - 6.0) / 3.0, 0.0, 1.0);
+  swY += w * h;
+  swX += w * W * (0.49 * cos(c1) + 0.24 * cos(c2) + 0.33 * cos(c3)) + h * 2.0 * g * (1.0 - g) * sign(x) / H;
+  swZ += w * W * (0.21 * cos(c1) - 0.36 * cos(c2) + 0.27 * cos(c3));
+}
+`;
