@@ -4,9 +4,9 @@ const path=require('node:path'),{execFileSync}=require('node:child_process');
 const base=path.resolve(__dirname,'../..');
 const MOVE=['lib/town/simulation.ts','lib/town/rooftopTravel.ts','lib/graphics/streetTraffic.ts','lib/town/summitIsle.ts','lib/town/world.ts'];
 exports.base=base;
-exports.groundWorld=async(search='?look=comic&lag_stadium2=1',old=process.env.FI_OLD)=>{
+exports.groundWorld=async(search='?look=comic&lag_stadium2=1',old=process.env.FI_OLD,hooks={})=>{
  const sources=old?Object.fromEntries(MOVE.map(f=>[f,execFileSync('git',['show',old+':'+f],{cwd:base,encoding:'utf8',maxBuffer:1<<28})])):undefined;
- const {loadIslandWorld}=require(base+'/scripts/island-world-load.cjs'),r=await loadIslandWorld(base,{search,sources}),{T,L,world,scene}=r,obstacles=world.obstacles;obstacles.push(...r.extraObstacles);
+ const {loadIslandWorld}=require(base+'/scripts/island-world-load.cjs'),r=await loadIslandWorld(base,{search,sources,...hooks}),{T,L,world,scene}=r,obstacles=world.obstacles;obstacles.push(...r.extraObstacles);
  const S=L('lib/town/simulation.ts'),V=L('lib/town/venues.ts'),RT=L('lib/town/rooftopTravel.ts'),RR=L('lib/town/rideRamps.ts'),TL=L('lib/town/trainLayout.ts');
  // Town.tsx: the walk height on Summit Isle follows the drawn hill
  L('lib/town/summitIsle.ts').setSummitDrawnHeight(L('lib/town/summitDrawnHill.ts').summitDrawnHeight);
