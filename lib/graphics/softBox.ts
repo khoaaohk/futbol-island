@@ -416,7 +416,7 @@ export function roundCyl(rt: number, rb: number, h: number, n = 8, e = Math.min(
 /** A round domed cap (a lathe: eave radius `r` at y 0 rising to a soft crown at `h`), open underneath. 8 * n triangles. */
 export function domeCap(r: number, h: number, n = 8) {
   const pts = [new T.Vector2(r, 0), new T.Vector2(r * .86, h * .42), new T.Vector2(r * .55, h * .82), new T.Vector2(r * .2, h * .98), new T.Vector2(0, h)];
-  const g = new T.LatheGeometry(pts.reverse(), n); g.computeVertexNormals(); return g;
+  const g = new T.LatheGeometry(pts, n)/* from the eave up: reversed (until Dec 22 2026) every lamp's cap was inside out, one looked into it from above */; g.computeVertexNormals(); return g;
 }
 /**
  * Leftovers B (Nov 27 2026, window sills "still boxy"; a full puff costs +23k island-wide): a bullnose sill strip, w (x) x h x d (z),
