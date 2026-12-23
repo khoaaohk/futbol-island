@@ -35,8 +35,15 @@ const base=path.resolve(__dirname,'..');
  let dressed=null;scene.traverse(o=>{if(o.userData&&o.userData.comicPark)dressed=o.userData.comicPark;});
  assert.ok(dressed&&dressed.length===D.COMIC_PARKS.length,'the comic world dressed the park');
  // TESTS-TRIAGE Dec 9 2026: pocket bridges (added after the scatter, bridging dressed props to neighbours) are not shipped props, a07ca051c
- const mine=new Set(dressed.flatMap(r=>r.solids)),bare=obstacles.filter(o=>!mine.has(o)&&!o.pocket);
- const hit=(o,list,pad=0)=>list.some(b=>Math.abs(o.x-b.x)<(o.w+(b.w||0))/2+pad-.05&&Math.abs(o.z-b.z)<(o.d+(b.d||0))/2+pad-.05);
+ const mine=new Set(dressed.flatMap(r=>r.solids)),all=new Set(obstacles),
+ // GROUND-FIX (Dec 22 2026): colliderFixes.ts takes a prop's one large box out and puts boxes there that fit what is drawn (a bed, a bench, a hedge). Its table says
+ // which old box each belongs to: where the old one was a park prop's, the new ones are that same prop, not a shipped one.
+ CF=L('lib/town/colliderFixes.data.ts').COLLIDER_FIXES,{rowBox}=L('lib/town/colliderFixes.ts'),id=o=>[o.x,o.z,o.w,o.d].map(n=>Math.round(n*1000)).join(),gone=[...mine].filter(o=>!all.has(o)),
+ own=new Set(CF.swaps.filter(([b])=>gone.some(g=>Math.round(g.x*100)===b[0]&&Math.round(g.z*100)===b[1]&&Math.abs(g.w*100-b[2])<.6&&Math.abs(g.d*100-b[3])<.6)).flatMap(([,rows])=>rows.map(r=>id(rowBox(r))))),
+ bare=obstacles.filter(o=>!mine.has(o)&&!o.pocket&&!own.has(id(o)));
+ // A turned box (GROUND-FIX) is measured as it stands, not by the square round it: apart along one of its own two axes = apart.
+ const apart=(o,t,b,pad)=>[[t.x,t.z,t.hl],[t.z,-t.x,t.hw]].some(([x,z,h])=>Math.abs((o.x-b.x)*x+(o.z-b.z)*z)>=h+(o.w*Math.abs(x)+o.d*Math.abs(z))/2+pad-.05);
+ const hit=(o,list,pad=0)=>list.some(b=>Math.abs(o.x-b.x)<(o.w+(b.w||0))/2+pad-.05&&Math.abs(o.z-b.z)<(o.d+(b.d||0))/2+pad-.05&&!(b.turn&&apart(o,b.turn,b,pad)));
  const stall=Lay.pondEdge(Lay.POND_STALL_BEARING,Lay.POND_STALL_OUT),near=(x,z,r)=>{const h=TT.trackNearest(x,z,r+.01);return h&&(h.d??h.distance)<r;};
  const WATER=D.PARK_ON_WATER;
  if(process.env.DEBUG){const tr=Lay.PARK_TRAILS.filter(t=>t.to==='pond');for(const t of tr)console.log(t.id,Lay.trailPoints(t).filter((_,i)=>i%3===0).map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' '));for(const a of [0,20,40,60,90,120,150,180,210,240,270,300,330])console.log('edge',a,['0','2.2','4'].map(o=>{const e=Lay.pondEdge(a*Math.PI/180,+o);return e.x.toFixed(1)+','+e.z.toFixed(1);}).join(' '));}
