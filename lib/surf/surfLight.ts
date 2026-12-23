@@ -9,6 +9,7 @@ export interface SurfLight {
   sunCol: number; /** = the island's horizon / haze (islandLighting.ts comicPresets2 sky) */ low: number; mid: number; zenith: number; glow: number;
   deep: number; body: number; shallow: number; gem: number; leaf: number; gold: number; reef: number; sand: number; foam: number; foamShade: number;
   land: number; landLit: number; sandLit: number;
+  /** Light that reaches the reef (left out = 1; the island's night has less). */ dim?: number;
 }
 export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
   day: { sun: [-.36, .72, .59], through: [-.46, .5], sunCol: 0xfff3cf, low: 0xbfe6fb, mid: 0x6cbcf5, zenith: 0x1d6fdc, glow: 0xfff6dc,
@@ -24,7 +25,7 @@ export const surfUniforms = () => ({
   uFlow: { value: null as T.Texture | null }, uRipple: { value: null as T.Texture | null }, uReefTop: { value: null as T.Texture | null }, uReefBed: { value: null as T.Texture | null },
   /** Depth of the sea floor (m), height of the coral heads (m), size of the big patterns (1, giants 2), lumps of the lip along WRAP. */ uBig: { value: new T.Vector4(1.6, .4, 1, 18) },
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
-  uLean: { value: 1 },
+  uLean: { value: 1 }, /** light on the reef */ uDim: { value: 1 },
   /** size of one picture point as an angle (radians): how fine a copy of a picture can be seen */ uPix: { value: .001 },
   /** towards the sun, level */ uSunH: { value: new T.Vector2(0, 1) },
   /** H, tunnelLen, dir, peelSpeed / waveSpeed */ uWave: { value: new T.Vector4() },
@@ -32,7 +33,7 @@ export const surfUniforms = () => ({
 });
 export type SurfUniforms = ReturnType<typeof surfUniforms>;
 export function setSurfLight(U: SurfUniforms, sky: SurfSky) {
-  const L = SURF_LIGHT[sky]; U.uSun.value.fromArray(L.sun).normalize(); U.uSunH.value.set(L.sun[0], L.sun[2]).normalize();
+  const L = SURF_LIGHT[sky]; U.uDim.value = L.dim ?? 1; U.uSun.value.fromArray(L.sun).normalize(); U.uSunH.value.set(L.sun[0], L.sun[2]).normalize();
   for (const [u, c] of [[U.uSunCol, L.sunCol], [U.uLow, L.low], [U.uMid, L.mid], [U.uZenith, L.zenith], [U.uGlow, L.glow], [U.uDeep, L.deep], [U.uBody, L.body], [U.uShallow, L.shallow], [U.uGem, L.gem], [U.uLeaf, L.leaf], [U.uGold, L.gold], [U.uReef, L.reef], [U.uSand, L.sand], [U.uFoam, L.foam], [U.uShade, L.foamShade]] as const) u.value.set(c);
 }
 /** The sky in one direction, shared by the dome, the far sea and the light on the water. */

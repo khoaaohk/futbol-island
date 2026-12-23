@@ -43,16 +43,17 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
    swing.vx-=(swing.x*5.2+swing.vx*.35)*dt;swing.vz-=(swing.z*5.2+swing.vz*.35)*dt;swing.x+=swing.vx*dt;swing.z+=swing.vz*dt;const m=Math.hypot(swing.x,swing.z);if(m>1){swing.x/=m;swing.z/=m;swing.vx*=.5;swing.vz*=.5;}ball.rotation.set(-swing.z,0,swing.x);}};
  scene.add(place);
  // --- the download: once, shared, tried again after a failure
- let px=1e9,pz=1e9,near=1e9,standing=false,next=0,seen=0,load:'idle'|'loading'|'ready'|'fail'='idle',room:SurfRoom|null=null,gone=false,opening=false,since=0,rested=0,time='',lit=0,started=false;const want=createSurfTrigger(),marks:{want?:number;ready?:number}={};
+ let px=1e9,pz=1e9,near=1e9,standing=false,next=0,seen=0,load:'idle'|'loading'|'ready'|'fail'='idle',room:SurfRoom|null=null,gone=false,opening=false,since=0,rested=0,time='',lit=0,started=false,taken=0,parts=0,retakes=0;const want=createSurfTrigger(),marks:{want?:number;ready?:number}={};
  type RoomModule=typeof import('./islandRoom');let mod:Promise<RoomModule|null>|null=null,code:RoomModule|null=null;
  const fetchGame=()=>mod??=(load='loading',marks.want??=performance.now(),retryImport(()=>import('./islandRoom')).then(async m=>{await m.preload();code=m;load='ready';marks.ready=performance.now();return m;},e=>{console.error('surf: download',e);load='fail';mod=null;return null;}));
  const slow=()=>{try{const c=(navigator as unknown as {connection?:{saveData?:boolean;effectiveType?:string}}).connection;return !!c&&(!!c.saveData||/2g/.test(c.effectiveType??''));}catch{return false;}};
- const ready=()=>{if(room||!code||gone)return;try{room=code.createSurfRoom({...ports,deck:place,ball,start:deckToWorld(SPOTS.start.x,SPOTS.start.z),onClosed:best=>{room=null;next=0;rested=0;tell(best);}});}catch(e){console.error('surf: get ready',e);load='fail';mod=null;}};
+ const ready=()=>{if(room||!code||gone)return;try{retakes=0;room=code.createSurfRoom({...ports,deck:place,ball,start:deckToWorld(SPOTS.start.x,SPOTS.start.z),onClosed:best=>{room=null;next=0;rested=0;tell(best);}});}catch(e){console.error('surf: get ready',e);load='fail';mod=null;}};
  async function enter(){if(opening||room?.inside)return;hush();opening=true;since=performance.now();label();const m=await fetchGame();if(gone)return;if(m){ready();try{if(room){ports.onOpen();await room.open();}}catch(e){console.error('surf: open',e);room?.dispose();room=null;load='fail';}}opening=false;label();}
  // --- back on the deck: the best ride of this visit, for a few seconds
  let line:HTMLElement|null=null,lineOff:ReturnType<typeof setTimeout>|undefined;
  const hush=()=>{clearTimeout(lineOff);line?.remove();line=null;};
  const tell=(best:Visit|null)=>{hush();const text=bestLine(best);if(!text||gone)return;line=document.createElement('p');line.className=styles.best;line.setAttribute('role','status');line.setAttribute('data-surf-best','');line.textContent=text;(document.querySelector('.town-app')??document.body).appendChild(line);lineOff=setTimeout(hush,5200);};
+ const count=()=>{let n=0;for(const c of scene.children)n+=1+c.children.length;return n;};
  // --- the pills
  let surf:HTMLButtonElement|null=null,home:HTMLButtonElement|null=null;const at=new T.Vector3();
  const label=()=>{if(surf)surf.textContent=opening&&!room?.inside?performance.now()-since<250&&load==='ready'?'Surf':'Getting your board…':load==='fail'?'Try again':'Surf';};
@@ -65,7 +66,8 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
    if(code&&code.islandTime()!==time){/* the light goes over in about 3 s: the island's picture waits for it */time=code.islandTime();if(room&&!opening){room.dispose();room=null;}lit=t+(started?3300:0);started=true;}
    rested=standing&&moved<1.5?rested+dt:0;if(rested>.3&&t>=lit&&load==='ready')ready();if(room&&near>TIDY&&!opening){room.dispose();room=null;}if(opening)label();}
   else if(standing){px=c.x;pz=c.z;}
-  if(room&&!room.seenIsland&&!opening&&t>=lit)room.picture();
+  if(room&&!opening&&t>=lit){if(!room.seenIsland){room.picture();if(room.seenIsland){taken=t;parts=count();}}
+   else if(retakes<4&&t-taken>4000){taken=t-3000;/* once a second: did a part of the island come in later (the stadium is built when you are near it)? */if(count()!==parts){retakes++;room.retake();}}}
   if(!standing||!c.canEnter){surf&&c.hide(surf,!opening);home&&c.hide(home,true);return null;}
   surf??=pill(c,'data-surf-go','Surf','Surf at The Point',()=>void enter());home??=pill(c,'data-surf-home','Back to the beach','Back to North Beach',()=>{ports.go?.('surf-beach');});
   const lx=c.x-POINT.x,lz=c.z-POINT.z,dg=Math.hypot(lx-SPOTS.gate.x,lz-SPOTS.gate.z),dh=Math.hypot(lx-SPOTS.home.x,lz-SPOTS.home.z),which=dg<REACH.gate?'gate':dh<REACH.home?'home':null,key=which&&'surf:'+which;

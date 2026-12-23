@@ -49,14 +49,14 @@ export function createSurfRoom(o:SurfRoomPorts){
  let hold=false,surfScene:T.Object3D|null=null;
  const face=Object.create(renderer,{render:{value:(s:T.Object3D,c:T.Camera)=>{if(hold&&s===surfScene)return;const tone=renderer.toneMapping,auto=renderer.autoClear,sh=renderer.shadowMap.autoUpdate;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;try{plain(s,c);}finally{renderer.toneMapping=tone;renderer.autoClear=auto;renderer.shadowMap.autoUpdate=sh;}}},
   compile:{value:(...a:unknown[])=>borrow(()=>(plainCompile(renderer) as unknown as (...a:unknown[])=>unknown).apply(renderer,a))},setPixelRatio:{value:()=>{}},setSize:{value:()=>{}},toneMapping:{value:T.NoToneMapping,writable:true},dispose:{value:()=>{}}}) as T.WebGLRenderer;
- let api:RoomApi|undefined=undefined;const made=performance.now();
+ let api:RoomApi|undefined=undefined,linked=false;const made=performance.now();
  const ride:RideHost=createRideHost(renderer.domElement,{live:()=>api?.inside??false,world:{renderer:face,clouds:islandClouds(island),sky:skyFor(time),phone,...(old?{tier:1 as const}:{})}});
  const world=ride.world;surfScene=world.scene;dimLamps(world.scene,time);world.stop();
  // no invented land: only what is built
  world.scene.traverse(m=>{if(((m as T.Mesh).material as T.ShaderMaterial|undefined)?.uniforms?.uSummit)m.visible=false;});
  const isle=createIslandView({renderer,scene:island,plain,borrow,start:o.start,layers:town.layers.mask,own:()=>[...(o.people?.()??[]),o.deck].filter(Boolean) as T.Object3D[]});world.scene.add(isle.group);
  const stats={make:performance.now()-made,link:0,ratio:0,worstIn:0,frames:0};
- {const t=performance.now();void world.ready.then(()=>{stats.link=performance.now()-t;},()=>{});}
+ {const t=performance.now();void world.ready.then(()=>{stats.link=performance.now()-t;linked=true;},()=>{linked=true;});}
 
  const state:RoomState={phase:'ready',paused:false};let view:RoomState={...state};const listeners=new Set<()=>void>(),set=(c:Partial<RoomState>)=>{Object.assign(state,c);view={...state};listeners.forEach(f=>f());};
  let cover:(()=>void)|null=null,css:HTMLStyleElement|null=null,host:HTMLElement|null=null,root:{render(n:unknown):void;unmount():void}|null=null,freeTurn:(()=>void)|null=null;
@@ -64,17 +64,17 @@ export function createSurfRoom(o:SurfRoomPorts){
  // the island's picture, laid over the surf with a round hole that grows
  const mat=new T.ShaderMaterial({uniforms:{t:{value:null as T.Texture|null},c:{value:new T.Vector2(.5,.4)},a:{value:1},r:{value:0},k:{value:0},f:{value:new T.Color(RIM[time])}},depthTest:false,depthWrite:false,transparent:true,toneMapped:false,
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  /* the edge is a lapping rim of foam, not a fade */fragmentShader:'uniform sampler2D t;uniform vec2 c;uniform float a,r,k;uniform vec3 f;varying vec2 v;void main(){vec2 d=(v-c)*vec2(a,1.45);float n=atan(d.y,d.x),l=length(d)+.035*sin(n*7.+k*3.)+.022*sin(n*13.-k*5.);float o=smoothstep(r-.012,r+.02,l),w=(1.-smoothstep(.0,.075,abs(l-r-.03)))*step(.001,r);gl_FragColor=vec4(mix(texture2D(t,v).rgb,f,w*.9),max(o,w*.8));}'});
+  /* the edge is a lapping rim of foam, not a fade */fragmentShader:'uniform sampler2D t;uniform vec2 c;uniform float a,r,k;uniform vec3 f;varying vec2 v;void main(){vec2 d=(v-c)*vec2(a,1.45);float n=atan(d.y,d.x),y=smoothstep(.02,.5,r),l=length(d)+y*(.035*sin(n*7.+k*3.)+.022*sin(n*13.-k*5.));float o=smoothstep(r-.012,r+.02,l),w=(1.-smoothstep(.0,.02+.055*y,abs(l-r-.03*y)))*step(.001,r);gl_FragColor=vec4(mix(texture2D(t,v).rgb,f,w*.9),max(o,w*.8));}'});
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat),flat=new T.Scene(),flatCam=new T.OrthographicCamera(-1,1,1,-1,0,1);quad.frustumCulled=false;flat.add(quad);
  let shot:T.FramebufferTexture|null=null;const zero=new T.Vector2();
- const from={p:new T.Vector3(),q:new T.Quaternion(),fov:50},p=new T.Vector3(),q=new T.Quaternion(),qy=new T.Quaternion(),up=new T.Vector3(0,1,0),look=new T.Vector3(),cam=new T.PerspectiveCamera();
+ const from={p:new T.Vector3(),q:new T.Quaternion(),fov:50},p=new T.Vector3(),q=new T.Quaternion(),qy=new T.Quaternion(),up=new T.Vector3(0,1,0),look=new T.Vector3(),cam=new T.PerspectiveCamera(),e0=new T.Euler(),e1=new T.Euler();
  const me=ride.state.pos;
  /** Between the two cameras: k 0 = the island's own, 1 = the ride's. Sets both. */
  const place=(k:number)=>{const c=world.camera;
   const turn=SEAM.turn;
   toRide(from.p,me,o.start,turn,p);qy.setFromAxisAngle(up,-turn);q.copy(qy).multiply(from.q);
   // the lens comes down in a soft bow: sideways first, down last
-  const y=p.y+(c.position.y-p.y)*Math.pow(k,1.25);p.lerp(c.position,k);p.y=y;q.slerp(c.quaternion,k);c.position.copy(p);c.quaternion.copy(q);c.fov=from.fov+(c.fov-from.fov)*k;c.updateProjectionMatrix();c.updateMatrixWorld(true);
+  const y=p.y+(c.position.y-p.y)*Math.pow(k,1.25);p.lerp(c.position,k);p.y=y;/* turn, tilt and roll each on their own: the horizon stays level on the way round */e0.setFromQuaternion(q,'YXZ');e1.setFromQuaternion(c.quaternion,'YXZ');e0.set(e0.x+(e1.x-e0.x)*k,e0.y+turnFor(e0.y,e1.y)*k,e0.z+turnFor(e0.z,e1.z)*k,'YXZ');q.setFromEuler(e0);c.position.copy(p);c.quaternion.copy(q);c.fov=from.fov+(c.fov-from.fov)*k;c.updateProjectionMatrix();c.updateMatrixWorld(true);
   toIsland(c.position,me,o.start,turn,p);cam.position.copy(p);cam.quaternion.copy(qy.invert()).multiply(c.quaternion);cam.fov=c.fov;cam.aspect=c.aspect;cam.near=town.near;cam.far=town.far;cam.layers.mask=town.layers.mask;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);};
  const drawIsland=()=>{renderer.setRenderTarget(null);renderer.render(island,cam);};
  const copy=()=>{const gl=renderer.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;if(!shot||shot.image.width!==W||shot.image.height!==H){shot?.dispose();shot=new T.FramebufferTexture(W,H);shot.minFilter=shot.magFilter=T.NearestFilter;mat.uniforms.t.value=shot;}renderer.setRenderTarget(null);renderer.copyFramebufferToTexture(shot,zero);};
@@ -98,6 +98,16 @@ export function createSurfRoom(o:SurfRoomPorts){
   else if(state.phase==='out'&&t>=SEAM.out)finish();
   else if(state.phase==='play'&&lastDraw&&guard(now-lastDraw)){const next=RATIOS.find(r=>r<level-.01);if(next){level=next;setRatio(next);stats.ratio=next;inner(0);}}
   lastDraw=state.phase==='play'?now:0;};
+ /* The first drawing of the ride costs a third of a second (programs, pictures and points go to the graphics chip). It is made ahead, one
+    part a frame, into a tiny picture nobody sees, while the player walks about the deck. */
+ let warm:T.Object3D[]|null=null,tiny:T.WebGLRenderTarget|null=null,small:T.FramebufferTexture|null=null;
+ const piece=()=>{if(!linked)return false;warm??=[...world.scene.children.filter(c=>!(c as T.Light).isLight&&c!==isle.group),quad];const c=warm.shift();if(!c)return isle.step();
+  tiny??=new T.WebGLRenderTarget(48,48,{samples:4});const target=renderer.getRenderTarget();renderer.setRenderTarget(tiny);
+  try{if(c===quad){small=new T.FramebufferTexture(8,8);renderer.setRenderTarget(null);renderer.copyFramebufferToTexture(small,zero);renderer.setRenderTarget(tiny);const was=mat.uniforms.t.value;mat.uniforms.t.value=small;face.render(flat,flatCam);mat.uniforms.t.value=was;}
+   else{const seen=world.scene.children.map(k=>k.visible),culled:T.Object3D[]=[];for(const k of world.scene.children)if(!(k as T.Light).isLight)k.visible=k===c&&seen[world.scene.children.indexOf(k)];c.traverse(k=>{if(k.frustumCulled){k.frustumCulled=false;culled.push(k);}});
+    try{face.render(world.scene,world.camera);}finally{world.scene.children.forEach((k,i)=>{k.visible=seen[i];});for(const k of culled)k.frustumCulled=true;}}}
+  catch(e){console.error('surf: warm',e);}finally{renderer.setRenderTarget(target);}
+  if(!warm.length){tiny.dispose();tiny=null;small?.dispose();small=null;}return false;};
  let lastDraw=0,leaving=false;
  /** The best ride of this visit. The ride may name it itself one day (`ride.visit()`); until then its own counters say it. */
  const visit=():Visit|null=>{const own=(ride as unknown as {visit?:()=>Visit|null}).visit;if(own)return own();const S=ride.state;return S.rides>0?{rides:S.rides,points:Math.max(S.bestScore,S.score),tunnel:S.tubeBest}:null;};
@@ -108,13 +118,13 @@ export function createSurfRoom(o:SurfRoomPorts){
  const resize=()=>{requestAnimationFrame(()=>{if(state.phase==='gone'||state.phase==='ready')return;world.resize();shot?.dispose();shot=null;if(state.phase==='play')inner(0);});};
  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&room.inside){e.preventDefault();room.close();}};
  function give(){/* the renderer, the page and the keys are the island's again */restore?.();restore=null;css?.remove();css=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');SAND.i=false;freeTurn?.();freeTurn=null;removeEventListener('resize',resize);removeEventListener('keydown',key);removeEventListener(SET_TIME_EVENT,timeEvent);document.removeEventListener('visibilitychange',seen);root?.unmount();root=null;host?.remove();host=null;}
- function drop(){unhook();isle.dispose();ride.dispose();shot?.dispose();shot=null;mat.dispose();quad.geometry.dispose();delete (window as unknown as {__surfRide?:unknown}).__surfRide;}
+ function drop(){tiny?.dispose();small?.dispose();unhook();isle.dispose();ride.dispose();shot?.dispose();shot=null;mat.dispose();quad.geometry.dispose();delete (window as unknown as {__surfRide?:unknown}).__surfRide;}
  function finish(){if(state.phase==='gone')return;set({phase:'gone'});world.stop();const best=visit();back();/* they stand on the deck, facing the sea they came from */if(body&&hops)body.rotation.y=yawOf(o.start.x-stood.x,o.start.z-stood.z);give();/* the last picture is the island's own, from its own camera */try{renderer.setRenderTarget(null);renderer.render(island,town);}catch(e){console.error('surf: last picture',e);}
   const c=cover;cover=null;c?.();drop();o.onClosed(best);}
- const room={state,stats,ride,time,/** One piece of the island's picture, inside the island's frame before it draws. */get seenIsland(){return isle.ready;},picture:()=>isle.step(),get view(){return view;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
+ const room={state,stats,ride,time,/** One piece of the island's picture, inside the island's frame before it draws. */get seenIsland(){return isle.ready;},picture:piece,retake(){isle.again();},get view(){return view;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
   get inside(){return state.phase==='in'||state.phase==='play'||state.phase==='out';},
   async open(){if(state.phase!=='ready')return;const [H,React,Dom]=await preload();await world.ready;if(state.phase!=='ready')return;
-   if(!isle.ready){while(!isle.step());renderer.setRenderTarget(null);renderer.render(island,town);}
+   linked=true;if(!isle.ready){while(!piece());renderer.setRenderTarget(null);renderer.render(island,town);}
    cover=holdIslandCover();SAND.i=true;(window as unknown as {__surfRide?:unknown}).__surfRide=ride;
    document.querySelector('.town-app')?.classList.add('room-inpage-inside');css=document.createElement('style');css.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(css);
    shadowWas=renderer.shadowMap.autoUpdate;ratioWas=renderer.getPixelRatio();const target=renderer.getRenderTarget(),viewport=renderer.getViewport(new T.Vector4());renderer.shadowMap.autoUpdate=false;

@@ -13,7 +13,7 @@ const rad=Math.PI/180;
 /** Never part of the picture: sea and sky (the surf has its own), what swims or flies by, the deck you stand on. */
 const SKIP=/^(sky-dome|surrounding-ocean|clear-water-window|swim-seabed|surf-|main-character|player-|flight-trails|jetpack-|landing-|ball-|hidden-player-pin|sea-life|island-boundary)/;
 type Shot={rgb:T.FramebufferTexture;cut:T.WebGLRenderTarget;mesh:T.Mesh;cam:T.PerspectiveCamera;x:number;y:number;w:number;h:number;W:number;H:number;yaw:number};
-export interface IslandView{readonly group:T.Group;readonly ready:boolean;/** One piece of the work; call it inside the island's own frame, before it draws. True = all there. */step():boolean;/** Lays the pictures round `me` (the surfer, ride metres). */place(me:{x:number;z:number},turn:number):void;/** Another time of day after the picture was taken. */tint(c:readonly [number,number,number]):void;dispose():void}
+export interface IslandView{readonly group:T.Group;readonly ready:boolean;/** One piece of the work; call it inside the island's own frame, before it draws. True = all there. */step():boolean;/** Lays the pictures round `me` (the surfer, ride metres). */place(me:{x:number;z:number},turn:number):void;/** Another time of day after the picture was taken. */tint(c:readonly [number,number,number]):void;/** The island has changed (the stadium arrived): take them again. */again():void;dispose():void}
 
 export function createIslandView(o:{renderer:T.WebGLRenderer;scene:T.Scene;plain:(s:T.Object3D,c:T.Camera)=>void;borrow:<R>(f:()=>R)=>R;start:{x:number;z:number};layers:number;own:()=>T.Object3D[]}):IslandView{
  const {renderer,scene}=o,group=new T.Group(),shots:Shot[]=[],white=new T.MeshBasicMaterial({color:'#ffffff',fog:false,side:T.DoubleSide});let n=0;group.name='surf-real-island';
@@ -42,4 +42,7 @@ export function createIslandView(o:{renderer:T.WebGLRenderer;scene:T.Scene;plain
   step(){if(n<4){if(n%2===0)photograph(n/2);else outline(shots[(n-1)/2]);n++;}return n>=4;},
   place(me,turn){const c=Math.cos(turn),s=Math.sin(turn);for(const q of shots){const x=-Math.cos(q.yaw),z=Math.sin(q.yaw),rx=x*c-z*s,rz=x*s+z*c;q.mesh.position.set(me.x+rx*VIEW.far,0,me.z+rz*VIEW.far);q.mesh.rotation.y=Math.atan2(-rx,-rz);}},
   tint(c){for(const q of shots)(q.mesh.material as T.ShaderMaterial).uniforms.c.value.set(...c);},
-  dispose(){for(const q of shots){q.rgb.dispose();q.cut.dispose();q.mesh.geometry.dispose();(q.mesh.material as T.Material).dispose();}shots.length=0;white.dispose();group.removeFromParent();}};}
+  again(){clear();n=0;},
+  dispose(){clear();white.dispose();group.removeFromParent();}};
+ function clear(){for(const q of shots){q.rgb.dispose();q.cut.dispose();q.mesh.geometry.dispose();(q.mesh.material as T.Material).dispose();q.mesh.removeFromParent();}shots.length=0;}
+}

@@ -101,7 +101,7 @@ void main(){
 
 const FRAG = `precision highp float;
 varying vec3 vP,vN,vFl,vI,vT;varying vec4 vFo;
-uniform vec4 uWave,uRun,uBig;uniform float uLean,uPix;uniform sampler2D uFlow,uRipple,uReefTop,uReefBed;uniform mediump vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold,uReef;
+uniform vec4 uWave,uRun,uBig;uniform float uLean,uPix,uDim;uniform sampler2D uFlow,uRipple,uReefTop,uReefBed;uniform mediump vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold,uReef;
 ${SKY_GLSL}
 // the small copy that fits: between the longer and the shorter side of the pixel (x, y = slopes, s = tiles a metre, n = log2 of the picture's size)
 float lodOf(vec2 x,vec2 y,vec2 s,float n){x*=s;y*=s;return .25*log2(max(dot(x,x)*dot(y,y),1e-20))+n;}
@@ -148,7 +148,7 @@ void main(){
   mediump float net0=a.a;
 #endif
   // red goes first, then the rest: the water's own colour takes over
-  g*=g;g*=(mix(vec3(.74,.90,.93),vec3(1.),c.a)+uSunCol*smoothstep(.10,.85,net0)*(.55+.45*c.a))*(vec3(1.04,1.165,1.165)*exp(-vec3(.30,.03,.02)*d1));low=mix(low,g+uShallow*.05,clear);}else clear=0.;
+  g*=g;g*=(mix(vec3(.74,.90,.93),vec3(1.),c.a)+uSunCol*smoothstep(.10,.85,net0)*(.55+.45*c.a))*(uDim*vec3(1.04,1.165,1.165)*exp(-vec3(.30,.03,.02)*d1));low=mix(low,g+uShallow*.05,clear);}else clear=0.;
  }else clear=0.;
  body=mix(body,low*(.5+.5*shade),flat_*mix(.96,.55,far));
  mediump vec3 col=body*(.66+.3*max(nl,0.)+.12*N.y),glow=body;float wall=vFo.w*(1.-flat_)*smoothstep(-.02,.30,hgt+.3*in1);
