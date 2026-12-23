@@ -1823,7 +1823,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   yield;
   imgFree('market');wBeacon('w:market');if(paceDue())yield;
   // Soft sweep 2: every market stall (not only Rosa's tagged one) takes the stall's rounding (counters, crates, fascia, posts).
-  destinations.push(softly(softOn()?SOFT_KINDS.stall??null:null,()=>buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildings,roads,prop})));
+  destinations.push(softly(softOn()?SOFT_KINDS.stall??null:null,()=>buildFarmersMarket({softly,box,cylinder,put,sign,path,obstacles,buildings,roads,prop})));
 
   buildEastCoast({box,put,obstacles,prop});if(paceDue())yield;
   // East Jetty (eastPierWorld.ts): static pieces join the same batches; its lamps join the night pools below.
