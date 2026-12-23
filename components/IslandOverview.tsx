@@ -85,6 +85,8 @@ function ExploreMarks({localMap,layout,comic}:{localMap:boolean;layout?:MapLayou
 const NONE:ReadonlySet<string>=new Set();
 export type MapFootprint={x:number;z:number;w:number;d:number;cornerRadius?:number;/** the world's building label (comic map: its facade's colours) */name?:string};
 export type MapDestination=Format|'square'|'store'|'coaches'|'cay'|'museum'|'shop'|'summit'|'stadium'|`station-${TrainStation['id']}`;
+/** Owner, Dec 22 2026: no view triangle on the small map for now (it did not seem to turn with the view). true = back as it was. */
+export const VIEW_CONE=false;
 /** RADAR-1: a wedge from the apex (0 0) pointing up (-z, north) `len` long, `deg` wide, closed by a soft arc. */
 export function conePathD(len:number,deg:number){const a=deg*Math.PI/360,x=+(len*Math.sin(a)).toFixed(2),y=+(-len*Math.cos(a)).toFixed(2);return `M0 0L${-x} ${y}A${len} ${len} 0 0 1 ${x} ${y}Z`;}
 function IslandOverview({roads,buildings,position,markerPosition,onSelect,active=true,frames,friends,onFriendTip,labelScale=1}:{roads:MapFootprint[];buildings:MapFootprint[];position?:{x:number;z:number};markerPosition?:{x:number;z:number};onSelect?:(destination:MapDestination)=>void;active?:boolean;frames?:(listener:(x:number,z:number,yaw?:number,hfov?:number)=>void)=>()=>void;
@@ -259,7 +261,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
   <div ref={layer} className="minimap-layer" data-frame-driven={frames?'true':undefined} style={frames?{width:`${(w+16)/(radius*2)*100}%`,height:`${(h+16)/(radius*2)*100}%`,transitionDuration:'0ms'}:{width:`${(w+16)/(radius*2)*100}%`,height:`${(h+16)/(radius*2)*100}%`,transform:`translate(${(b.minX-8-position.x)/(w+16)*100}%, ${(b.minZ-8-position.z)/(h+16)*100}%)`,transitionDuration:jumped?'0ms':undefined}}>
    <svg viewBox={`${b.minX-8} ${b.minZ-8} ${w+16} ${h+16}`} width="100%" height="100%" aria-hidden="true"><g className="minimap-terrain">{terrain}</g><FriendMapDots mode="mini" live={active}/></svg>
   </div>
-  {frames&&<svg ref={cone} className="minimap-cone" data-view-cone="" viewBox={view} aria-hidden="true" style={{visibility:'hidden'}}><defs><linearGradient id="minimap-cone-fade" x1="0" y1="0" x2="0" y2={-coneLen} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor={INK} stopOpacity=".34"/><stop offset="1" stopColor={INK} stopOpacity=".12"/></linearGradient></defs>
+  {VIEW_CONE&&frames&&<svg ref={cone} className="minimap-cone" data-view-cone="" viewBox={view} aria-hidden="true" style={{visibility:'hidden'}}><defs><linearGradient id="minimap-cone-fade" x1="0" y1="0" x2="0" y2={-coneLen} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor={INK} stopOpacity=".34"/><stop offset="1" stopColor={INK} stopOpacity=".12"/></linearGradient></defs>
    <path ref={conePath} d={conePathD(coneLen,60)} fill="url(#minimap-cone-fade)" stroke={comic?COMIC_MAP.cream:'#fff0cf'} strokeOpacity=".85" strokeWidth="1.1" strokeLinejoin="round"/></svg>}
   <svg className="minimap-player" viewBox={view} aria-hidden="true"><g aria-label="Your position"><circle cx={0} cy={0} r="4.5" fill="#314f43"/><circle cx={0} cy={0} r="3" fill="#fff0cf" stroke="#fff0cf" strokeWidth="1"/></g></svg>
  </div>;

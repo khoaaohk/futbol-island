@@ -26,6 +26,7 @@ ok('1 apex on the dot: the wedge starts at 0 0; cone + dot svgs share the centre
  assert.match(src,/const view=position\?`\$\{-radius\} \$\{-radius\} \$\{radius\*2\} \$\{radius\*2\}`/);
  assert.match(css,/\.local-overview \.minimap-cone\{position:absolute;inset:0;width:100%;height:100%;[^}]*transform-origin:50% 50%\}/);
  assert.ok(src.indexOf('className="minimap-cone"')<src.indexOf('className="minimap-player"'),'the dot is drawn over the cone');});
+ok('1b owner Dec 22 2026: the triangle is off for now; the maths below stays checked for its return',()=>{assert.match(src,/export const VIEW_CONE=false;/);assert.match(src,/\{VIEW_CONE&&frames&&<svg ref=\{cone\}/);});
 ok('2 heading = the drawn camera: four views x on foot / flying x 24 headings, cone points where the camera looks',()=>{let n=0;
  for(const view of ['behind','close','classic','eye'])for(const fly of [0,1])for(let i=0;i<24;i++){const h=-Math.PI+i*Math.PI/12,cam=camFor(view,h,1440/900,{fly,py:fly?28:0});
   const dir=new T.Vector3();cam.getWorldDirection(dir);const want=Math.atan2(dir.x,dir.z),got=S.camHeading(cam,{yaw:0,hfov:0}).yaw;
