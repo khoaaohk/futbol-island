@@ -46,7 +46,7 @@ export function buildSurfSound(c:BaseAudioContext){
   /** The state of the ride, about ten times a second. */
   set(S:Pick<State,'phase'|'v'|'tube'|'carve'|'foamNear'|'cover'|'paddling'|'spec'|'airH'>){const M=SURF_MIX,on=S.phase==='ride'||S.phase==='popup'||S.phase==='kickout'||S.phase==='lift',fast=on||S.phase==='air'?clamp((S.v/S.spec.peelSpeed-.5)/1.2):0,t=S.tube,under=S.cover>.5?1:0;
    to(curtain.frequency,under?320:14000*Math.pow(.05,t),.12);to(bed.gain,M.bed*(1-.55*t)*(on?.7:1),.4);
-   to(rush.gain,on?M.rush*(.3+.7*fast)*(1-.5*t):S.phase==='air'?M.rush*.35:0,.12);to(air.frequency,520+900*fast,.15);
+   to(rush.gain,(on?M.rush*(.3+.7*fast)*(1-.5*t):S.phase==='air'?M.rush*.55:0)*(1+.09*Math.max(0,S.spec.H-2.3)),.12);to(air.frequency,520+900*fast,.15);
    to(rail.gain,on?M.rail*S.carve*S.carve:0,.05);to(hush.gain,M.hush*t*(1-under),t>.5?.25:.09);to(foam.gain,M.foam*S.foamNear,.18);},
   event(e:RideEvent,k:number,S:Pick<State,'grade'>,at=c.currentTime+.005){const M=SURF_MIX;
    switch(e){
@@ -68,6 +68,12 @@ export function buildSurfSound(c:BaseAudioContext){
     case'surface':wash(at,M.splash*.5,500,1300,.04,.3);bar(at+.12,2,M.note*.6);break;
     case'kickout':wash(at,M.splash*.5,700,360,.1,.7);bar(at,4,M.note*.7);bar(at+.12,7,M.note*.7);break;
     case'ballComing':case'give':thud(at,M.splash*.75,190,95);break;
+    case'spin':wash(at,M.splash*.3,900,2100,.06,.26);break;
+    case'flip':wash(at,M.splash*.38,600,1900,.12,.42);break;
+    case'juggle':thud(at,M.splash*.6,180,105);bar(at+.02,6,M.note*.5,.3);break;
+    case'bicycle':thud(at,M.splash*1.1,210,85);[4,6,8,10].forEach((n,i)=>bar(at+.05+i*.07,n,M.note*.8));break;
+    case'trick':(k>.9?[5,7,9,11]:[5,8]).forEach((n,i)=>bar(at+.12+i*.075,n,M.note*.85));break;
+    case'slide':wash(at,M.splash*.45,1500,2600,.15,.8);break;
     case'touch':thud(at,M.splash*.55,170,100);bar(at+.03,5,M.note*.7,.4);break;
     case'ready':bar(at,7,M.note*.75,.35);bar(at+.13,7,M.note*.75,.35);break;
     case'oneTwo':thud(at,M.splash*.55,170,100);[5,7,8,9].forEach((n,i)=>bar(at+.04+i*.08,n,M.note*.85));break;

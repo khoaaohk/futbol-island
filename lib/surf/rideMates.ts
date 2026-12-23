@@ -7,18 +7,19 @@
  */
 import {dOfZ,stageOf,tOfHeight,waveAt,wavePoint,waveSpeed,type Vec3Like,type WaveSpec} from './waveShape';
 import type {RideEvent,RidePhase} from './rideSim';
+import type {Tricks} from './rideTricks';
 const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
 export const MATES=2,PASS={/** Your friend is ready for this long; the best moment is in the middle. */open:1.7,best:.85,perfect:.3,/** Flight times. */to:1.15,back:.85,/** After this many one-twos the friend keeps the ball. */most:3} as const;
 /** The fields the bean's pose reads (ridePose.ts), so the friends move with the very same animation as you. */
 export interface Mate{phase:RidePhase;pt:number;rideTime:number;paddling:number;joy:number;tube:number;stall:number;wobble:number;v:number;th:number;thRate:number;inTunnel:boolean;carve:number;
  D:number;s:number;x:number;z:number;pos:Vec3Like;normal:Vec3Like;nose:Vec3Like;/** 0..1 the raised arm: ready for the ball. */arm:number;/** 1..0 the foot that gives the ball. */kick:number;/** 0..1 turned round to look at you. */look:number;/** 0 = not there. */seen:number}
-export type BallPlace='none'|'mate'|'toYou'|'yours'|'toMate'|'sea';
+export type BallPlace='none'|'mate'|'toYou'|'yours'|'toMate'|'sea'|'trick'|'struck';
 export interface MateHost{phase:RidePhase;spec:WaveSpec;D:number;s:number;th:number;v:number;x:number;z:number;waveTime:number;time:number;rideTime:number;stands:number;inTunnel:boolean;letGo:boolean;gift:boolean;joy:number;pos:Vec3Like;normal:Vec3Like;nose:Vec3Like}
 
 export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assist:number){
  const at=wavePoint(),mate=():Mate=>({phase:'sit',pt:0,rideTime:0,paddling:0,joy:0,tube:0,stall:0,wobble:0,v:0,th:Math.PI/2,thRate:0,inTunnel:false,carve:0,D:5,s:.5,x:0,z:0,pos:{x:0,y:0,z:0},normal:{x:0,y:1,z:0},nose:{x:-1,y:0,z:0},arm:0,kick:0,look:0,seen:0});
  const all=[mate(),mate()],ball={place:'none' as BallPlace,/** Who has it, or who it is for. */who:0,/** 0..1 of the flight. */u:0,/** Seconds in this place. */t:0,pos:{x:0,y:-9,z:0},spin:0,/** Your friend is ready: seconds left (0 = not ready). */open:0,/** 0..1 how far the ring has closed; 1 = now. */ring:0,given:0,oneTwos:0,rides:0,carried:false};
- let from=[4,8],wait=0,closed=0,next=0,fx=0,fy=0,fz=0,was='',ofYours=false;
+ let from=[4,8],wait=0,closed=0,next=0,fx=0,fy=0,fz=0,was='',ofYours=false,vx=0,vy=0,vz=0;
  const place=(m:Mate,S:MateHost,t:number)=>{
   if(t<0){at.pos.x=m.x;at.pos.y=0;at.pos.z=m.z;at.normal.x=0;at.normal.y=1;at.normal.z=0;at.tangent.x=1;at.tangent.y=0;at.along.x=0;at.along.y=0;at.along.z=S.spec.dir;}else waveAt(m.D,t,S.waveTime,S.spec,at);
   const c=Math.cos(m.th),q=Math.sin(m.th);let x=at.along.x*c-at.tangent.x*q,y=at.along.y*c-at.tangent.y*q,z=at.along.z*c;const n=at.normal,d=x*n.x+y*n.y+z*n.z;x-=n.x*d;y-=n.y*d;z-=n.z*d;const l=1/(Math.hypot(x,y,z)||1);
@@ -35,6 +36,13 @@ export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assi
   press(S:MateHost):boolean{if(ball.place!=='yours'||S.phase!=='ride'||S.inTunnel)return false;
    const m=all[ball.who];ofYours=true;if(ball.open>0){const off=Math.abs(PASS.open-PASS.best-ball.open);ball.given++;go('toMate');ball.carried=false;m.joy=1;say('give',off<PASS.perfect?1:.6);}
    else{go('sea');wait=2.6;say('giveEarly',.5);}return true;},
+  /** A trick with the ball: from your feet, from a friend, or thrown in from ahead. */
+  take(S:MateHost){if(ball.place==='none'||ball.pos.y<-5||ball.place==='sea'||ball.place==='struck'){ball.pos.x=S.pos.x+1.6;ball.pos.y=S.pos.y+1.8;ball.pos.z=S.pos.z+S.spec.dir*4.5;}go('trick');},
+  /** Hold the ball where the trick has it: the board's frame, turned and flipped round the middle of the body. */
+  carry(S:MateHost,a:Tricks['air'],pivot:number){const wall=-S.spec.dir,n=S.normal,f=S.nose,rx=n.y*f.z-n.z*f.y,ry=n.z*f.x-n.x*f.z,rz=n.x*f.y-n.y*f.x,cf=Math.cos(a.flip),sf=Math.sin(a.flip),y0=a.by-pivot,y1=y0*cf-a.bz*sf,z1=y0*sf+a.bz*cf,cs=Math.cos(a.spin),ss=Math.sin(a.spin),x0=a.bx*wall,x2=x0*cs+z1*ss,z2=z1*cs-x0*ss,y2=y1+pivot,k=a.near*a.near*(3-2*a.near),w=ball.pos,tx=S.pos.x+rx*x2+n.x*y2+f.x*z2,ty=S.pos.y+ry*x2+n.y*y2+f.y*z2,tz=S.pos.z+rz*x2+n.z*y2+f.z*z2;
+   w.x=fx+(tx-fx)*k;w.y=fy+(ty-fy)*k;w.z=fz+(tz-fz)*k;ball.spin+=.08;},
+  /** The trick is over: back to a friend, or (`hard`) struck far out over the sea. */
+  away(S:MateHost,hard:boolean){if(ball.place!=='trick')return;const m=all[0];if(!hard&&m.phase==='ride'&&m.seen>.9){ball.who=0;ofYours=false;ball.carried=false;go('toMate');}else{vx=hard?1.5:2.5;vy=hard?5.5:2.5;vz=S.spec.dir*(S.spec.peelSpeed+(hard?15:4));go('struck');}},
   step(S:MateHost,dt:number,ground:(D:number,x:number)=>number,rush:number){
    const H=S.spec.H,dir=S.spec.dir,riding=S.phase==='ride'||S.phase==='popup'||S.phase==='air',joining=S.stands>0&&!S.letGo||S.stands>1;
    if(S.phase!==was){if(S.phase==='sit'&&(was==='kickout'||was==='back'||was==='')){from=was===''?[2,.9]:[17,24];for(let i=0;i<MATES;i++){const m=all[i];m.seen=0;phase(m,'sit');m.D=9;}}if(S.phase==='fall'||S.phase==='kickout')if(ball.place!=='none')go('none');if(S.phase==='popup'){ball.oneTwos=0;ball.given=0;wait=3.4+rnd()*1.5;ball.rides++;}was=S.phase;}
@@ -64,6 +72,8 @@ export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assi
    // The ball.
    ball.t+=dt;const calm=S.phase==='ride'&&!S.inTunnel&&S.D>.1&&!S.gift,m=all[ball.who],can=riding&&m.phase==='ride'&&m.seen>.9;
    switch(ball.place){
+    case'struck':{const w=ball.pos;vy-=9*dt;w.x+=vx*dt;w.y+=vy*dt;w.z+=vz*dt;ball.spin+=dt*16;if(ball.t>1.9||w.y<-.3){wait=2;ofYours=false;go('none');ball.pos.y=-9;}}break;
+    case'trick':break;
     case'none':if(riding&&S.stands>1&&all[0].phase==='ride'){ball.who=0;ball.pos.y=-9;go('mate');onBoard(all[0],1);}break;
     case'mate':onBoard(m,1);if(ball.oneTwos>=PASS.most)break;if(calm&&can)wait-=dt;else if(wait<1.1)wait=1.1;if(wait<=0){m.kick=1;go('toYou');say('ballComing',.6);}break;
     case'toYou':if(fly(S,PASS.to,1.5,dt)){const level=Math.abs(S.th)<.62+.3*assist&&S.s>.04&&S.s<.9&&S.phase==='ride';
