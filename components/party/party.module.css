@@ -203,7 +203,7 @@
 /* Phase 2 (Nov 12 2026): the live count under the people button ("8 on now"); only in a public world with others, never at 0. */
 .peopleCount{position:absolute;top:calc(100% - 7px);left:50%;translate:-50% 0;height:20px;padding:0 8px;border-radius:10px;background:var(--btn-green);color:var(--btn-ink-on-dark);font:800 12px/20px var(--btn-font);white-space:nowrap;pointer-events:none}
 .peopleHint{position:fixed;z-index:37;left:50%;translate:-50% 0;display:grid;gap:2px;justify-items:center;width:max-content;max-width:min(400px,calc(100vw - 32px));box-sizing:border-box;min-height:44px;padding:9px 18px;border:var(--btn-rim-width) solid var(--btn-rim);border-radius:22px;background:var(--btn-cream);color:var(--btn-ink);font:inherit;text-align:center;cursor:pointer;box-shadow:0 5px 0 var(--btn-gold-edge),0 14px 30px #193f3740;animation:partyIn .26s ease-out}
-.peopleHint b{font-family:IslandBrush,sans-serif;font-weight:400;font-size:20px;line-height:1.1}
+.peopleHint b{font-family:IslandBrush,sans-serif;font-weight:400;font-size:20px;line-height:1.1;text-wrap:balance}
 .peopleHint span{font-size:13px;font-weight:700;color:var(--btn-ink);opacity:.86;line-height:1.35;text-wrap:balance}
 .peoplePulse{animation:peoplePulse 1.4s ease-out 3}
 @keyframes peoplePulse{0%{box-shadow:0 0 0 0 #1f8a4c99}70%{box-shadow:0 0 0 14px #1f8a4c00}100%{box-shadow:0 0 0 0 #1f8a4c00}}
