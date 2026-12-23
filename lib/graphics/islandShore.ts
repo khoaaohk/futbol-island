@@ -584,7 +584,7 @@ export const SHORE_SLICE_MS=5;
 function iseaStrip(shader:{vertexShader:string;fragmentShader:string}){
  const swap=(s:string,a:string,b:string)=>{if(!s.includes(a))throw new Error('iseaStrip: '+a.slice(0,30));return s.replace(a,()=>b);};
  shader.vertexShader=swap(swap(shader.vertexShader,STRIP_VERT_GLSL,ISLAND_SEA_VERT),'swashVertex(sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);','vBand.w=vis+((sh.b-.5)*2.8+(sh.g-.5)*2.2)*beach;seaVertex(vWaterXZ,sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);');
- shader.fragmentShader=seaClear(swap(swap(shader.fragmentShader,STRIP_GLSL,islandSeaStrip(seaBlue(SEA_GLSL.shallow))),'uniform sampler2D uWaterNoise;','varying vec3 vRide;uniform sampler2D uWaterNoise;'));
+ shader.fragmentShader=seaClear(swap(swap(shader.fragmentShader,STRIP_GLSL,islandSeaStrip(seaBlue(SEA_GLSL.shallow))),'uniform sampler2D uWaterNoise;','varying vec3 vRide;uniform vec3 uSeaSky;uniform sampler2D uWaterNoise;'));
 }
 /** The island shoreline: call `bake` once with the renderer (Town, at mount). `group` is a scenery root (world.setVisible). */
 /** The shore water sheet's material (one per bake; lag_warmmiss builds a stand-in with it so the warm links the same program). */
@@ -593,7 +593,7 @@ export function shoreWaterMaterial(noise:T.Texture|null):T.MeshLambertMaterial{
   if(comicOn())comicKeepTargetAlpha(material);// keeps the sand's ground marker under the sheet (comicLook.ts)
   const isea=islandSeaOn();const waterNoise=noise;// any texture (or null: a warm stand-in): only a uniform value
   material.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,WATER_UNIFORMS,CLEAR_WIN_UNIFORMS,SHORE_FOAM_UNIFORMS,isea?{uWaterNoise:ISLAND_SEA_UNIFORMS.uSeaFoam,uSeaA:ISLAND_SEA_UNIFORMS.uSeaA,uSeaB:ISLAND_SEA_UNIFORMS.uSeaB}:{uWaterNoise:{value:waterNoise}});
+   Object.assign(shader.uniforms,WATER_UNIFORMS,CLEAR_WIN_UNIFORMS,SHORE_FOAM_UNIFORMS,isea?{uWaterNoise:ISLAND_SEA_UNIFORMS.uSeaFoam,uSeaA:ISLAND_SEA_UNIFORMS.uSeaA,uSeaB:ISLAND_SEA_UNIFORMS.uSeaB,uSeaSky:ISLAND_SEA_UNIFORMS.uSeaSky}:{uWaterNoise:{value:waterNoise}});
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float lift,shore,vis,open,beach;varying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;'+SHORE_GLSL+SHORE_PULL_GLSL+STRIP_VERT_GLSL)
     .replace('#include <project_vertex>','#include <project_vertex>\nvLift=lift;vWaterXZ=(modelMatrix*vec4(transformed,1.)).xz;vOpen=open;vVis=vis;vTrue=shore;vJoin='+STRIP_JOIN.alpha.toFixed(2)+'*smoothstep('+STRIP_JOIN.from.toFixed(1)+',0.,shore);/* per vertex (1 m grid): the cover over the skirt, see STRIP_GLSL */vFar=smoothstep('+STRIP_FAR.near.toFixed(1)+','+STRIP_FAR.far.toFixed(1)+',-mvPosition.z);shorePull(mvPosition,shore,open);{vec4 sh=isleSample(vWaterXZ);vSh=vec4(sh.gba,1.-uShore*shoreEdge(vWaterXZ));vBand=vec4(1.-smoothstep(.2,1.7,shore),1.-smoothstep(1.9,2.5,shore),mix(.3,1.5*(.75+.5*sh.b)*(.55+.6*sh.a),beach),vis+(sh.b-.5)*.32);swashVertex(sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);}');
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;uniform sampler2D uWaterNoise;uniform float uSunGlitter;\n'+SHORE_GLSL+CLEAR_WIN_GLSL+SHORE_FOAM_GLSL)
