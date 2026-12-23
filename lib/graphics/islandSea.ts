@@ -135,9 +135,8 @@ export const ISLAND_SEA_CREST=/* glsl */`float crest=0.;
       gSea=vec4(smoothstep(open-.4*soft,open+soft,lc.r)*smoothstep(.05,.3,foam)*(.5+.45*smoothstep(.1,.6,foam)),lift,dark,smoothstep(open,open+.4,lc.r));
       waterStreak=lc.a*nearF*smoothstep(.3,2.,dd)*smoothstep(34.,6.,dd)*(.45+.55*sin(vWaterXZ.x*.5+t*.6+5.*s.b)*sin(vWaterXZ.y*.43-t*.5+4.*seaN))*max(.5*uWaterNight.b-.2,0.)*2.;
       diffuseColor.rgb+=waterStreak*vec3(.16,.2,.17);
-      {vec2 q=vWaterXZ*vec2(1.7,4.6),i=floor(q);float h=glimHash(i);if(h>.86){float a=fract(t*.3+h*37.);q=fract(q)-.5-.3*vec2(fract(h*91.)-.5,fract(h*57.)-.5);// small light ticks that come and go on its skin
+      if(uSunGlitter>0.){vec2 q=vWaterXZ*vec2(1.7,4.6),i=floor(q);float h=glimHash(i);if(h>.86){float a=fract(t*.3+h*37.);q=fract(q)-.5-.3*vec2(fract(h*91.)-.5,fract(h*57.)-.5);// the castle's small light ticks that come and go on its skin, in place of the old four-point stars
        waterGlim=vec3(.3)*uWaterNight*smoothstep(.3,.05,abs(q.x))*smoothstep(.16,.04,abs(q.y+.25*q.x*q.x))*smoothstep(0.,.2,a)*smoothstep(.55,.2,a)*smoothstep(1.,3.,d)*nearF;}}
-      if(uSunGlitter>0.){waterLobe=waterSunLobe(vWaterXZ);waterGlim+=waterGlitter(vWaterXZ,pxS,waterLobe,seaN+s.g-.5+.5*ripple.r)*smoothstep(1.,3.5,dd);}
      }}
     }`;
 /** The froth tile in place of the ripple tile (the same number of reads): its place sways, it never scrolls. */
