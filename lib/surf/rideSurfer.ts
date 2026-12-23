@@ -99,13 +99,13 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
    mark.visible=s.phase==='air'&&s.airU<.98;if(mark.visible){const L=s.landing;mark.position.set(L.x+L.nx*.05,L.y+L.ny*.05,L.z);up.set(L.nx,L.ny,L.nz);r.set(0,0,dir).addScaledVector(up,-L.nz*dir).normalize();mark.quaternion.setFromRotationMatrix(bm.makeBasis(bu.crossVectors(r,up),r,up));mark.scale.setScalar(.95+.7*(big-1));(mark.material as T.ShaderMaterial).uniforms.k.value=s.airU;}
    if(riding)q.multiply(turn.setFromAxisAngle(AZ,pose.lean*.62));
    mount.position.set(s.pos.x,s.pos.y,s.pos.z);if(riding||s.phase==='fall')trickFrame(s,q,mount.position,up);else up.set(0,1,0).applyQuaternion(turn.copy(q).invert());mount.quaternion.copy(q);
-   pose.update(s,dt,dir,rollOf(up),pitchOf(up),reduced);
+   pose.update(s,dt,dir,rollOf(up),pitchOf(up),reduced,own);
    // falls: the bean turns over like a soft toy, the board hops away and comes back by its leash
    if(s.phase==='fall'){const u=s.pt,a=reduced?.6:u*7.4;rigRoot.quaternion.setFromAxisAngle(AX,-dir*a);r.set(0,.75,0).applyQuaternion(rigRoot.quaternion);rigRoot.position.set(-r.x,.55-r.y+.5*Math.sin(Math.min(1,u/.8)*Math.PI),-r.z);
     board.position.set(dir*1.1*Math.min(1,u*2),.15+.9*Math.sin(Math.min(1,u/.9)*Math.PI),-.9*u*dir);board.quaternion.setFromAxisAngle(AZ,reduced?.5:u*4.2);}
    else{rigRoot.position.set(0,0,0);rigRoot.quaternion.identity();board.position.set(0,0,0);board.quaternion.identity();}
    weed.visible=s.phase==='back'&&s.pt<2.1;
-   if(own!==eyes){eyes=own;for(let i=0;i<parts.length;i++)if(own)shown[i]=parts[i].visible;else parts[i].visible=shown[i];}if(eyes)for(let i=0;i<parts.length;i++)parts[i].visible=false;
+   if(own!==eyes){eyes=own;for(let i=0;i<parts.length;i++)if(own)shown[i]=parts[i].visible;else parts[i].visible=shown[i];}if(eyes)for(let i=0;i<parts.length;i++)parts[i].visible=false;/* a flip turns the board through the lens: not drawn while it is upside down */mount.visible=!eyes||Math.abs(s.air.flip-Math.round(s.air.flip/6.2832)*6.2832)<.35;
    // spray: off the tail, to the outside of the turn, more the harder you turn
    if(riding&&s.phase!=='lift'&&s.phase!=='air'){due+=dt*(4+80*Math.pow(s.carve,1.4)+26*clamp(s.v/s.spec.peelSpeed-.75,0,1)+40*s.slide)*(reduced?.4:1);const side=s.thRate>0?1:-1;
     while(due>1){due--;const p=(1.2+4.6*s.carve*(.4+rnd()*.6))*big;r.crossVectors(n,f);const out=side*dir*(.5+rnd()*.6);

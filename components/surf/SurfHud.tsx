@@ -13,12 +13,16 @@ const REACH=58;/* px from the middle of the stick to full */
 const clamp=(v:number)=>v<-1?-1:v>1?1:v;
 /** What was just done, next to its points. */
 const GAIN={tunnel:'Tunnel',turn:'Clean turn',soft:'Top turn',air:'Jump',made:'Fast stretch',cutback:'Cutback',slide:'Lip slide',trick:'Trick',pass:'Pass',touch:'Touch',oneTwo:'One-two',carry:'Ball through the tunnel'} as const;
+const VIEW_NAME=['Behind','Side','Close','Your eyes'] as const;
 const LABEL={wait:'Wait',paddle:'Paddle',letgo:'Let go',low:'Slow',hold:'Wait',pass:'Pass',grab:'Grab',none:''} as const;
 
 export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false when the host will not let go: Done comes back. */onDone?:()=>boolean|void}){
  const v=useSyncExternalStore(ride.subscribe,()=>ride.view,()=>ride.view);
- const ring=useRef<HTMLDivElement>(null),clock=useRef<HTMLParagraphElement>(null),foam=useRef<HTMLDivElement>(null),light=useRef<HTMLDivElement>(null),score=useRef<HTMLParagraphElement>(null),trick=useRef<HTMLParagraphElement>(null),gain=useRef<HTMLParagraphElement>(null),knob=useRef<HTMLDivElement>(null);
+ const ring=useRef<HTMLDivElement>(null),clock=useRef<HTMLParagraphElement>(null),foam=useRef<HTMLDivElement>(null),light=useRef<HTMLDivElement>(null),score=useRef<HTMLParagraphElement>(null),trick=useRef<HTMLParagraphElement>(null),gain=useRef<HTMLParagraphElement>(null),knob=useRef<HTMLDivElement>(null),say=useRef<HTMLDivElement>(null);
  const exit=useRef<HTMLButtonElement>(null),[turn,setTurn]=useState(0);
+ const [named,setNamed]=useState(0);useEffect(()=>{if(!named)return;const t=setTimeout(()=>setNamed(0),1000);return()=>clearTimeout(t);},[named]);
+ /** The next view, with its name for a second. */
+ const look=()=>{ride.nextView();setNamed(n=>n+1);};
  const leave=()=>{if(onDone?.()===false)setTurn(n=>n+1);};
  const state=useRef({thumb:-1,ox:0,oy:0,px:0,py:0,button:-1,fresh:true,keys:new Set<string>()}).current;
  const before=()=>ride.state.phase!=='ride'&&ride.state.phase!=='popup'&&ride.state.phase!=='air';
@@ -31,6 +35,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
     if(S.phase==='air'||was==='air'){if(state.thumb>=0){state.ox=state.px;state.oy=state.py;ride.input.x=ride.input.y=0;if(knob.current){knob.current.style.setProperty('--x','0px');knob.current.style.setProperty('--y','0px');knob.current.style.transform=`translate(${state.ox}px,${state.oy}px)`;}}}
     was=S.phase;hold();}
    if(trick.current){const a=S.air,e=trick.current;if(a.no!==named){named=a.no;if(a.name){e.firstChild!.textContent=a.name;e.lastElementChild!.textContent=a.points?`+${points(a.points)}${a.combo>1?`  combo ${a.combo}`:a.fresh?'  new!':''}`:'';e.style.opacity='1';if(gain.current){gain.current.style.opacity='0';gone=0;}off=S.time+(a.points?1.7:9);e.animate?.([{transform:'scale(.6)'},{transform:'scale(1.14)',offset:.6},{transform:'scale(1)'}],{duration:200,easing:'ease-out'});}}if(off&&(S.time>off||S.phase==='fall'||S.phase==='sit')){off=0;e.style.opacity='0';}}
+   if(say.current)say.current.style.opacity=off||gone?'0':'1';// one message at a time
    const r=ring.current;if(r){const on=ride.ring(at);r.style.opacity=on?'1':'0';if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;r.style.setProperty('--k',(1+1.9*at.k).toFixed(3));r.dataset.now=at.now?'':'no';}}
    if(score.current){const now=S.score>0?points(S.score):'';if(now!==shown){shown=now;score.current.textContent=now;score.current.style.opacity=now?'1':'0';}}
    if(gain.current){const g=S.gained;if(g.no!==seen){seen=g.no;if(g.points>=20&&g.kind!=='trick'){const e=gain.current;e.textContent=`+${g.points} ${GAIN[g.kind]}`;e.style.opacity='1';gone=S.time+1.5;if(trick.current){trick.current.style.opacity='0';off=0;}/* one message at a time in that place */e.animate?.([{transform:'scale(.7)'},{transform:'scale(1.12)',offset:.55},{transform:'scale(1)'}],{duration:220,easing:'ease-out'});}}else if(gone&&(S.time>gone||S.phase==='fall')){gone=0;gain.current.style.opacity='0';}}
@@ -38,7 +43,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
    if(clock.current&&S.inTunnel)clock.current.textContent=S.tubeTime.toFixed(1);
    /* under water after a fall, while the picture changes: a plain white veil */if(foam.current){const c=Math.min(1,S.cover*1.15);foam.current.style.visibility=c>0?'visible':'hidden';foam.current.style.opacity=c.toFixed(3);}});},[ride]);// eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{const K:Record<string,string>={arrowup:'u',w:'u',arrowdown:'d',s:'d',arrowleft:'l',a:'l',arrowright:'r',d:'r',' ':' '},read=()=>{const k=state.keys;ride.input.x=(k.has('r')?1:0)-(k.has('l')?1:0);ride.input.y=(k.has('u')?1:0)-(k.has('d')?1:0);hold();};
-  const down=(e:KeyboardEvent)=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const key=e.key.toLowerCase();if(key==='escape'){if(!e.repeat&&exit.current&&!document.querySelector('dialog[open]')){e.preventDefault();exit.current.click();}return;}if(key==='c'&&!e.repeat){ride.toggleEyes();return;}const k=K[key];if(!k)return;if(k===' '&&(e.target as HTMLElement)?.closest?.('button,a'))return;e.preventDefault();state.keys.add(k);read();},up=(e:KeyboardEvent)=>{const k=K[e.key.toLowerCase()];if(k){state.keys.delete(k);read();}},off=()=>{state.keys.clear();state.thumb=state.button=-1;read();if(knob.current)knob.current.style.opacity='0';};
+  const down=(e:KeyboardEvent)=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const key=e.key.toLowerCase();if(key==='escape'){if(!e.repeat&&exit.current&&!document.querySelector('dialog[open]')){e.preventDefault();exit.current.click();}return;}if(key==='c'&&!e.repeat){look();return;}const k=K[key];if(!k)return;if(k===' '&&(e.target as HTMLElement)?.closest?.('button,a'))return;e.preventDefault();state.keys.add(k);read();},up=(e:KeyboardEvent)=>{const k=K[e.key.toLowerCase()];if(k){state.keys.delete(k);read();}},off=()=>{state.keys.clear();state.thumb=state.button=-1;read();if(knob.current)knob.current.style.opacity='0';};
   addEventListener('keydown',down);addEventListener('keyup',up);addEventListener('blur',off);document.addEventListener('visibilitychange',off);
   return()=>{removeEventListener('keydown',down);removeEventListener('keyup',up);removeEventListener('blur',off);document.removeEventListener('visibilitychange',off);};},[ride]);// eslint-disable-line react-hooks/exhaustive-deps
  const steer=(e:PointerEvent)=>{state.px=e.clientX;state.py=e.clientY;if(before())return;let dx=e.clientX-state.ox,dy=e.clientY-state.oy;const d=Math.hypot(dx,dy);if(d>REACH*1.35){/* the middle follows a long slide, so turning back answers at once */const k=1-REACH*1.35/d;state.ox+=dx*k;state.oy+=dy*k;dx=e.clientX-state.ox;dy=e.clientY-state.oy;}
@@ -54,14 +59,15 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
   <div ref={foam} className={styles.foam} aria-hidden="true"/>
   <div ref={light} className={styles.light} aria-hidden="true"/>
   <header className={styles.top}>
-   <button type="button" className={styles.round} data-surf-view="" aria-label={v.eyes?'Tunnel view: from behind':'Tunnel view: through your eyes'} aria-pressed={v.eyes} onClick={()=>ride.toggleEyes()}>{v.eyes?<svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>:<svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg>}</button>
+   <button type="button" className={styles.round} data-surf-view={v.camera} aria-label={`Camera: ${VIEW_NAME[v.camera]}. Change the view`} onClick={look}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg></button>
    <p ref={score} className={styles.score} data-surf-score="" aria-hidden="true"/>
    {onDone&&<DoneButton key={turn} ref={exit} className={styles.done} data-surf-exit="" onDone={leave}/>}
   </header>
+  {named>0&&<p key={named} role="status" className={styles.view} data-surf-view-name="">{VIEW_NAME[v.camera]}</p>}
   {v.tunnel&&<p ref={clock} className={styles.clock} data-surf-clock="" aria-hidden="true">0.0</p>}
   <p ref={gain} className={styles.gain} data-surf-gain="" aria-hidden="true"/>
   <p ref={trick} className={styles.trick} data-surf-trick="" aria-hidden="true"><b/><span/></p>
-  <div role="status" className={styles.say}>{v.line&&<p key={v.line} className={styles.line} data-surf-line="">{v.line}</p>}</div>
+  <div ref={say} role="status" className={styles.say} data-low={v.tunnel||undefined}>{v.line&&<p key={v.line} className={styles.line} data-surf-line="">{v.line}</p>}</div>
   <button type="button" className={styles.big} data-surf-button={v.button} aria-label={v.button==='low'?'Slow down for the tunnel (hold)':v.button==='grab'?'Grab the board (hold)':v.button==='pass'?'Pass the ball now':v.button==='hold'?'Pass the ball: wait for the raised arm':v.button==='letgo'?'Let go to stand up':'Paddle (hold)'} aria-hidden={v.button==='none'}
    onPointerDown={e=>{if(e.button!==0)return;state.button=e.pointerId;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a made-up pointer */}hold();}} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onContextMenu={e=>e.preventDefault()}
    onKeyDown={e=>{if((e.key===' '||e.key==='Enter')){e.preventDefault();state.keys.add(' ');hold();}}} onKeyUp={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();state.keys.delete(' ');hold();}}}>

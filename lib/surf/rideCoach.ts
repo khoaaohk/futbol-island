@@ -42,7 +42,7 @@ export function createCoach(){
    else if(S.phase==='lift')say(t,'Let go to stand up!',.3,4);
    else if(S.phase==='ride'){
     if(!moved&&S.rideTime>2.4&&S.rideTime<7)say(t,'Slide your thumb: up and down the wave',.3,2);
-    else if(airs===0&&S.rideTime>4.5&&S.rideTime<12&&S.s<.45)say(t,'Go down for speed, then up and off the top!',.3,2);
+    else if(airs===0&&!S.inTunnel&&S.D>.2&&S.rideTime>4.5&&S.rideTime<12&&S.s<.45)say(t,'Go down for speed, then up and off the top!',.3,2);
     else if(held<40&&S.tubeTime<=0&&S.rideTime>7&&S.D>-.2)say(t,'Hold the button: slow down for the tunnel',.3,2);
     else if(S.inTunnel&&S.tubeTime>2&&S.tubeTime<4&&tunnels<4)say(t,'Stay low. Look at the light!',.3,3);}
    if(t>until){line='';strength=0;if(grown&&S.phase==='sit'){grown=false;say(t,'Well surfed! Bigger waves are coming.',2.6,3);}}},
