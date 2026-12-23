@@ -29,7 +29,7 @@ export const RIDE={
  steep:1.08,answer:9,
  gravity:5.2,trim:.9,
  /** Where the board settles ahead of the breaking point, and where it settles in the tunnel while the button is held (units of H). */
- pocket:.45,stallAt:-2.5,creepAfter:4,creep:.6,
+ pocket:.7,stallAt:-2.5,creepAfter:4,creep:.6,
  /** Every wave has a hollow stretch: when nobody has asked for the tunnel after this many seconds, the wave runs a little ahead and lays it over you. */
  gift:8,giftFor:4.2,
  lipGrace:.3,foamGrace:.65,
@@ -69,7 +69,7 @@ export function createRideSim(o:RideOptions={}){
   inTunnel:false,tube:0,tubeTime:0,tubeBest:0,tubeTotal:0,lastTube:0,
   /** 0..1 warnings: the lip over your head, the foam at your back. */
   lipNear:0,foamNear:0,
-  joy:0,cause:'' as FallCause,/** 0..1 foam over the whole picture (the camera may cut under it). */cover:0,
+  joy:0,/** The wave is laying its tunnel over you by itself. */gift:false,cause:'' as FallCause,/** 0..1 foam over the whole picture (the camera may cut under it). */cover:0,
   rides:0,stands:0,falls:0,missed:0,rideTime:0,snaps:0,cuts:0,
  };
  let armed=false,was=false,snap=0,upHeld=0,lipT=0,foamT=0,carveOn=false,near=false,foamCue=false,auto=false,passed=false,x0=0,y0=0,covered=false,gift=-1,gave=false;
@@ -83,7 +83,7 @@ export function createRideSim(o:RideOptions={}){
   approach();
  };
  /** While you wait, the breaking point is wherever it must be to arrive just behind you. */
- const approach=()=>{const c=waveSpeed(S.spec.H);S.D=Dcatch()+(S.x-best())/c*S.spec.peelSpeed/S.spec.H;clock();};
+ const approach=()=>{const c=waveSpeed(S.spec.H);const u=S.x-best();S.D=Dcatch()+(u>0?u:u*.12)/c*S.spec.peelSpeed/S.spec.H;clock();};
  const clock=()=>{S.waveTime=(S.spec.dir*S.z-S.D*S.spec.H)/S.spec.peelSpeed;};
  /** t of the water at x metres (clean wave, or the back of a broken one); -1 = open flat sea. */
  const tAtX=(x:number)=>{const H=S.spec.H,q=x/H;sideView(S.D,1,S.spec,view);if(q>=view[0])return -1;sideView(S.D,0,S.spec,view);if(q<=view[0])return -1;
@@ -119,7 +119,7 @@ export function createRideSim(o:RideOptions={}){
   if(!S.letGo){
    if(released&&S.eta<G.early&&S.eta>-.3)armed=true;
    if(pressed&&S.eta>.1){armed=false;S.grade='';}
-   if(S.eta<=0&&S.x>-.1*H&&(S.paddling>.2||armed)){// caught: from here the wave carries the board
+   if(S.eta<=0&&S.x>.32*H&&(S.paddling>.2||armed)){// caught: from here the wave carries the board
     const t=tAtX(S.x);const b=stageOf(S.D,S.spec.tunnelLen),lo=tOfHeight(0,b),hi=tOfHeight(1,b);S.s=clamp((t-lo)/(hi-lo),.05,.9);S.v=S.spec.peelSpeed;x0=S.th;
     go('lift');say('catch',1);S.rides++;
     if(armed){const g=S.grade||'wobbly';stand(g==='perfect'||g==='good'?g:'wobbly');}
@@ -128,7 +128,8 @@ export function createRideSim(o:RideOptions={}){
    if(released&&S.eta<G.early&&S.eta>0){S.grade=gradeOf(S.eta) as StandGrade;if(S.grade==='wobbly')say('early',1);}
   }else if(pressed&&S.eta<4)say('early',.5);
   if(!passed&&S.x<-.5*H){passed=true;say(S.letGo?'wavePass':'missed',1);if(!S.letGo){S.missed++;go('sit');}}
-  if(S.x<-4.6*H)next(36,false);
+  if(S.x<-6.8-2.6*H)next(36,false);// far enough for the camera to be past it as well
+ 
   place(tAtX(S.x));
  }
 
@@ -162,7 +163,7 @@ export function createRideSim(o:RideOptions={}){
   // Speed: down is faster, up is slower; a hard turn low on the face adds some (the pump).
   if(gift<0&&S.rideTime>G.gift&&S.tubeTime<=0&&!gave)gift=0;
   if(gift>=0){gift+=dt;if(gift>G.giftFor){gift=-1;gave=true;}}
-  const pocket=gift>=0&&assist>0?-2.1:G.pocket,back=Math.max(0,S.D-pocket),trim=S.stall>.5?1+clamp((G.stallAt-Math.max(0,S.tubeTime-G.creepAfter)*G.creep-S.D)*.36,-.44,.34):S.D>pocket?1-.34*clamp(back/2,0,1):1+.42*clamp((pocket-S.D)/1.6,0,1);
+  S.gift=gift>=0;const pocket=gift>=0&&assist>0?-2.1:S.rideTime>G.longest?1.4:G.pocket,back=Math.max(0,S.D-pocket),trim=S.stall>.5?1+clamp((G.stallAt-Math.max(0,S.tubeTime-G.creepAfter)*G.creep-S.D)*.36,-.44,.34):S.D>pocket?1-.34*clamp(back/2,0,1):1+.42*clamp((pocket-S.D)/(S.D>-.5&&gift<0?.9:1.6),0,1);
   let a=-G.gravity*Math.sin(S.th)-G.trim*(S.v-Vp*trim)-(cut?3.4:0);
   const pumping=S.thRate>1.2&&S.s<.5&&S.th<.7&&S.v<Vp*1.75?S.thRate*1.15:0;a+=pumping;
   // Down on the flat water in front there is no push left: the wave catches up, and the lip with it.
@@ -188,12 +189,12 @@ export function createRideSim(o:RideOptions={}){
   if(S.lipNear>.35&&!near){near=true;say('lipNear',S.lipNear);}else if(S.lipNear<=0)near=false;
   lipT=under&&(ty<hy+.7||b2>2.6)?lipT+dt:0;if(lipT>G.lipGrace*(.4+.6*assist)){fall('lip');return;}
   // 2: the foam at the end of the tunnel reaches your back.
-  S.foamNear=clamp((end+1.6-S.D)/1.6,0,1);if(S.foamNear>.3&&!foamCue){foamCue=true;say('foamNear',1);}else if(S.foamNear<=.05)foamCue=false;
-  foamT=S.D<end+.35?foamT+dt:Math.max(0,foamT-dt*2);if(foamT>G.foamGrace*(.4+.6*assist)){fall('foam');return;}
-  if(S.D<end-.8){fall('foam');return;}
+  S.foamNear=clamp((end+2.2-S.D)/1.3,0,1);if(S.foamNear>.3&&!foamCue){foamCue=true;say('foamNear',1);}else if(S.foamNear<=.05)foamCue=false;
+  foamT=S.D<end+1.05?foamT+dt:Math.max(0,foamT-dt*2);if(foamT>G.foamGrace*(.4+.6*assist)){fall('foam');return;}
+  if(S.D<end+.55){fall('foam');return;}
   // Over the back: out in front, at the top, still asking for up. Or the wave has carried you long enough.
   upHeld=S.D>1.05&&S.s>.8&&climb>.6?upHeld+dt:0;
-  if(upHeld>.55||S.rideTime>G.longest&&!S.inTunnel&&S.D>.2){go('kickout');x0=S.t;say('kickout',1);}
+  if(upHeld>.55||S.rideTime>G.longest&&!S.inTunnel&&S.D>.95){go('kickout');x0=S.t;say('kickout',1);}
  }
 
  function kickout(dt:number){
@@ -203,15 +204,15 @@ export function createRideSim(o:RideOptions={}){
   if(x0<=.1){S.x=at.pos.x;S.v=0;S.joy=.8;go('sit');restart();say('sit',1);return;}
   place(x0);S.x=S.pos.x;
  }
- const restart=()=>{gift=-1;gave=false;S.missed=0;auto=false;passed=true;S.lastTube=S.tubeTime||S.lastTube;S.tubeTime=0;S.rideTime=0;S.wobble=0;S.foamNear=0;S.lipNear=0;S.carve=0;S.tube=0;S.stall=0;S.v=0;S.eta=99;};
+ const restart=()=>{S.gift=false;gift=-1;gave=false;S.missed=0;auto=false;passed=true;S.lastTube=S.tubeTime||S.lastTube;S.tubeTime=0;S.rideTime=0;S.wobble=0;S.foamNear=0;S.lipNear=0;S.carve=0;S.tube=0;S.stall=0;S.v=0;S.eta=99;};
 
  function fallen(dt:number){
   // Rolled over in the foam for a moment, then the picture fills with foam and you are behind the wave, out again.
   const H=S.spec.H;S.waveTime+=dt;S.seaX+=waveSpeed(H)*dt;S.foamNear=0;S.lipNear=0;S.carve=0;S.stall=0;
-  S.D-=dt*.25;S.z=zOfD(S.D,S.waveTime,S.spec);const u=S.pt;
+  S.D+=(Math.max(S.D,.4-S.spec.tunnelLen)-S.D)*(1-Math.exp(-dt*4))-dt*.1;S.z=zOfD(S.D,S.waveTime,S.spec);const u=S.pt;
   S.pos.x=x0+(H*.95-x0)*ease(u/.8);S.pos.y=y0*(1-ease(u/.55))+.35*Math.sin(Math.min(1,u/.9)*PI);S.pos.z=S.z;S.normal.x=0;S.normal.y=1;S.normal.z=0;
   S.cover=clamp((u-.95)/.2,0,1);
-  if(S.cover>=1&&!covered){covered=true;say('cover',1);restart();S.x=-5*H;S.th=PI/2;S.thRate=0;S.seaX-=S.pos.x-S.x;next(47,S.falls===2);passed=true;go('back');place(-1);say('surface',1);}
+  if(S.cover>=1&&!covered){covered=true;say('cover',1);restart();S.x=-5*H;S.th=PI/2;S.thRate=0;S.seaX+=S.pos.x-S.x;next(47,S.falls===2);passed=true;go('back');place(-1);say('surface',1);}
  }
  function out(dt:number){// up with a snort, onto the board, sitting, 2.4 s
   const c=waveSpeed(S.spec.H);S.cover=clamp(1-(S.pt-.12)/.35,0,1);S.x-=c*dt;S.seaX+=c*dt;approach();S.eta=(S.x-best())/c;turnTo(PI/2,3,dt);place(-1);
@@ -223,7 +224,7 @@ export function createRideSim(o:RideOptions={}){
   switch(S.phase){
    case'sit':case'paddle':S.joy=Math.max(0,S.joy-dt/2.2);before(i,dt);break;
    case'lift':lift(i,dt);break;
-   case'popup':S.rideTime+=dt;S.ring=0;if(S.pt<G.popup)S.th+=(-.28-S.th)*(1-Math.exp(-dt*6));ride(i,dt,0);if(S.pt>=G.popup&&S.phase==='popup'){if(S.grade==='perfect')S.v+=1.4;go('ride');auto=false;}break;
+   case'popup':S.rideTime+=dt;S.ring=0;if(S.pt<G.popup)S.th+=(-.28-S.th)*(1-Math.exp(-dt*6));ride(i,dt,0);if(S.pt>=G.popup&&S.phase==='popup'){if(S.grade==='perfect')S.v+=1.2;else S.v=Math.min(S.v,S.spec.peelSpeed);go('ride');auto=false;}break;
    case'ride':S.rideTime+=dt;ride(i,dt,1);break;
    case'kickout':kickout(dt);break;
    case'fall':fallen(dt);break;
@@ -232,7 +233,7 @@ export function createRideSim(o:RideOptions={}){
   was=i.hold;
  }
  let left=0;
- S.x=o.first===false?30:20;S.seaX=0;const far=S.x;next(far,o.first!==false);S.waveNo=1;place(-1);
+ S.x=o.first===false?30:17;S.seaX=0;const far=S.x;next(far,o.first!==false);S.waveNo=1;place(-1);
  return{state:S,step,
   /** Advance by a frame; never more than a tenth of a second, so a hiccup does not throw anybody off. */
   update(dt:number,i:RideInput){left+=Math.min(.1,Math.max(0,dt));let n=0;while(left>=STEP){left-=STEP;step(i);n++;}return n;},

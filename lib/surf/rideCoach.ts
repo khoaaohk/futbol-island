@@ -1,0 +1,37 @@
+/** The one line of help on screen: never two, each at most a few times, always about the thing happening now. Pure. */
+import type {RideEvent,RideSim} from './rideSim';
+type State=RideSim['state'];
+/** Football lines: one short thought between waves, never a promise that surfing makes you a better player. */
+export const FOOTBALL_LINES=['Look first, then go. Like scanning the pitch.','Wait for your wave, like timing your run.','Knees bent, stay low. Good balance for a shot, too.','You fell? Up again. Next ball, next wave.','Stay close to the wave, like the ball at your feet.'] as const;
+export function createCoach(){
+ let line='',until=0,strength=0,football=0,rides=0,tunnels=0,held=0,moved=false,talked=false;
+ const say=(now:number,text:string,seconds:number,power=1)=>{if(now<until&&power<strength)return;if(text===line&&now<until)return;line=text;until=now+seconds;strength=power;};
+ return{get line(){return line;},get football(){return football;},
+  event(e:RideEvent,S:State){const t=S.time;
+   if(e==='missed')say(t,S.missed>=1?'That one got away. Watch this one!':'Hold to paddle',3,3);
+   else if(e==='early'&&S.letGo)say(t,'Too early! Wait for yours.',2.4,3);
+   else if(e==='stand')say(t,S.grade==='perfect'?'Perfect! You are up!':S.grade==='good'?'You are up!':'Whoa! You are up!',1.8,4);
+   else if(e==='lipNear')say(t,'Up! Get close to the wave!',1.6,5);
+   else if(e==='tunnelIn'){tunnels++;if(tunnels<3)say(t,'You are in the tunnel!',1.8,5);}
+   else if(e==='foamNear')say(t,'Let go! Shoot out!',2,6);
+   else if(e==='tunnelOut')say(t,`${S.lastTube.toFixed(1)} seconds in the tunnel!`,2.8,6);
+   else if(e==='fall')say(t,S.cause==='lip'?'The wave landed on you. Stay close to it!':'The foam caught you. Let go a bit sooner!',3.4,8);
+   else if(e==='sit'){rides++;talked=false;until=Math.min(until,t+.4);}
+   else if(e==='kickout')say(t,'Out over the back. Nice ride!',2.4,5);},
+  /** Once a frame. */
+  update(S:State,x:number,y:number,hold:boolean){const t=S.time;
+   if(S.phase==='ride'){if(Math.hypot(x,y)>.4)moved=true;if(hold)held++;}
+   if(S.phase==='sit'||S.phase==='paddle'){
+    if(S.letGo&&S.eta<5&&S.eta>.3)say(t,'Too small. Let this one go.',1,2);
+    else if(!S.letGo&&S.eta<4.4&&S.eta>1.7&&S.stands<3)say(t,S.paddling>.5?'Keep holding ...':'This one is yours. Hold to paddle!',.3,2);
+    else if(!S.letGo&&S.eta<=1.7&&S.eta>-.2&&S.paddling>.3&&S.stands<5)say(t,S.eta<RING_SOON?'Let go!':'Let go when the ring closes',.3,3);
+    else if(S.phase==='sit'&&!talked&&rides>0&&S.eta>4.5&&t>until){talked=true;say(t,FOOTBALL_LINES[football++%FOOTBALL_LINES.length],3.2,1);}}
+   else if(S.phase==='lift')say(t,'Let go to stand up!',.3,4);
+   else if(S.phase==='ride'){
+    if(!moved&&S.rideTime>2.4&&S.rideTime<7)say(t,'Slide your thumb: up and down the wave',.3,2);
+    else if(held<40&&S.tubeTime<=0&&S.rideTime>7&&S.D>-.2)say(t,'Hold the button: slow down for the tunnel',.3,2);
+    else if(S.inTunnel&&S.tubeTime>2&&S.tubeTime<4&&tunnels<4)say(t,'Stay low. Look at the light!',.3,3);}
+   if(t>until){line='';strength=0;}},
+ };
+}
+const RING_SOON=.32;

@@ -1,0 +1,128 @@
+/**
+ * The bean on the surfboard: every shape of a ride (sitting, paddling, the pop-up, the stance, the crouch in the tunnel, joy, funny
+ * falls) as a few numbers in the BOARD's frame, blended, then solved: the feet are targets on the deck, so they stay on it whatever the
+ * body does. Works on the island's own rig (lib/graphics/player.ts) through its joint names; nothing is allocated per frame.
+ *
+ * Board frame: origin on the water under the board's middle, +y out of the deck, +z the nose. Facing the nose, +x is the left hand side.
+ * The wall of the wave is at x = -dir.
+ */
+import * as T from 'three';
+import {CHEST_HEIGHT,LUMBAR_HEIGHT} from '../graphics/spineSurface';
+import {RIDE,type RideSim} from './rideSim';
+
+export const DECK=.055,BOARD={length:2.05,width:.56,thick:.075} as const;
+const ANKLE=.085,THIGH=.43,SHIN=.4,UPPER=.28,FORE=.28;
+/** Pose slots. */
+const PX=0,PY=1,PZ=2,TILT=3/* pitch along the board */,YAW=4,LEAN=5/* bend over the hips, towards where the chest looks */,ROLL=6,BEND=7,TWIST=8,HX=9,HY=10,HZ=11,F0=12,F1=17,A0=22,A1=25,N=28;
+type State=RideSim['state'];
+const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v,mix=(a:number,b:number,k:number)=>a+(b-a)*k,ease=(u:number)=>u<=0?0:u>=1?1:u*u*(3-2*u);
+type Joints={pelvis:T.Object3D;torso:T.Object3D;lumbar:T.Object3D;chest:T.Object3D;head:T.Object3D;hip:T.Object3D[];knee:T.Object3D[];ankle:T.Object3D[];shoulder:T.Object3D[];elbow:T.Object3D[];hand:T.Object3D[]};
+export function surferJoints(root:T.Object3D):Joints{const g=(n:string)=>{const o=root.getObjectByName(n);if(!o)throw new Error('surfer: no joint '+n);return o;},two=(n:string)=>[g('left-'+n),g('right-'+n)];
+ return{pelvis:g('player-pelvis'),torso:g('armor-torso'),lumbar:g('player-lumbar'),chest:g('player-chest'),head:g('player-head'),hip:two('hip'),knee:two('knee'),ankle:two('ankle'),shoulder:two('shoulder'),elbow:two('elbow'),hand:two('hand')};}
+
+const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1);
+const q1=new T.Quaternion(),q2=new T.Quaternion(),qp=new T.Quaternion(),qc=new T.Quaternion(),qi=new T.Quaternion(),qj=new T.Quaternion(),pel=new T.Vector3(),che=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3(),pole=new T.Vector3(),ex=new T.Vector3(),ey=new T.Vector3(),ez=new T.Vector3(),m=new T.Matrix4();
+
+export function createSurferPose(root:T.Object3D){
+ const J=surferJoints(root),h=new Float64Array(N),t=new Float64Array(N);let started=false,clock=0,lean=0,leanV=0,squat=0,squatV=0,lastTh=0,look=0;
+ for(const o of [J.pelvis,J.lumbar,J.chest,J.head,...J.hip,...J.knee,...J.ankle,...J.shoulder,...J.elbow,...J.hand])o.rotation.reorder('XYZ');
+ const foot=(i:number,x:number,y:number,z:number,yaw:number,pitch:number)=>{const o=i?F1:F0;t[o]=x;t[o+1]=y;t[o+2]=z;t[o+3]=yaw;t[o+4]=pitch;};
+ const hand=(i:number,x:number,y:number,z:number)=>{const o=i?A1:A0;t[o]=x;t[o+1]=y;t[o+2]=z;};
+ const body=(x:number,y:number,z:number,tilt:number,yaw:number,l:number,roll:number,bend:number)=>{t[PX]=x;t[PY]=y;t[PZ]=z;t[TILT]=tilt;t[YAW]=yaw;t[LEAN]=l;t[ROLL]=roll;t[BEND]=bend;t[TWIST]=0;t[HX]=0;t[HY]=0;t[HZ]=0;};
+
+ function sitting(s:State,calm:number){const sway=calm*Math.sin(clock*1.3)*.05;
+  body(0,DECK+.2,-.12,-.06+sway*.5,0,.08,sway,.05);foot(0,-.43,-.22+calm*.04*Math.sin(clock*2.1),.2,-.25,.5);foot(1,.43,-.22-calm*.04*Math.sin(clock*2.1),.2,.25,.5);
+  hand(0,-.25,DECK+.2,.32);hand(1,.25,DECK+.2,.32);t[HY]=.28*calm*Math.sin(clock*.55);t[HX]=-.08;
+  if(s.joy>.05)cheer(1);}
+ function cheer(k:number){const up=clock*9;hand(0,-.42,t[PY]+.86+.06*Math.sin(up),t[PZ]+.05);hand(1,.42,t[PY]+.86-.06*Math.sin(up),t[PZ]+.05);t[HX]=-.25*k;t[LEAN]*=.4;}
+ function lying(stroke:number,ready:number){// on the belly, chest up, arms digging one after the other
+  body(0,DECK+.25,-.3,1.36-.16*ready,0,0,.09*Math.sin(clock*6.2)*stroke,-.16);t[HX]=-.95+.1*ready;
+  const kick=.06*Math.sin(clock*9)*(.4+stroke);foot(0,-.12,DECK+.12+kick,-1.08,0,1.25);foot(1,.12,DECK+.12-kick,-1.08,0,1.25);
+  for(let i=0;i<2;i++){const side=i?1:-1,p=clock*6.2+i*Math.PI,cz=Math.cos(p),sy=Math.sin(p);
+   hand(i,side*mix(.3,.45,stroke),mix(DECK+.05,.12+(sy>0?.3:.36)*sy,stroke),mix(.28,.38+.48*cz,stroke));}}
+ function standing(s:State,dir:number,tall:number,dt:number){
+  const wall=-dir,front=wall<0?1:0,rear=1-front,tube=s.tube,low=clamp(Math.max(tube*.85,s.stall*.7),0,1),v=clamp((s.v-4)/6,0,1);
+  const y=tall-.13*low-.06*v-squat*.9;
+  body(wall*-.02,DECK+y,-.04-.05*low,0,wall*(1.02-.12*low),.3+.32*low+.1*v,0,.1+.12*low);
+  foot(front,wall*.02,DECK+ANKLE,.33+.03*low,wall*.72,0);foot(rear,wall*-.02,DECK+ANKLE,-.4-.05*low,wall*1.42,0);
+  // Arms balance: the front hand shows the way, the back hand floats; a turn throws them wide; a wobble windmills them.
+  const w=s.wobble,mill=clock*13,sw=clamp(lean*1.1,-.5,.5);
+  hand(front,wall*(.2+.08*Math.sin(clock*1.7))+sw*.25,DECK+y+.32+.1*v+w*.3*Math.sin(mill),.66);
+  hand(rear,-wall*.1-sw*.35,DECK+y+.42-.1*v+w*.3*Math.cos(mill),-.62);
+  if(low>.05){// the crouch in the tunnel: the front arm ahead and low, the other hand trails in the wall
+   const k=ease(low*1.2),o=rear?A1:A0,p=front?A1:A0,yy=DECK+y;
+   t[o]=mix(t[o],wall*.62,k*tube);t[o+1]=mix(t[o+1],yy+.34+.03*Math.sin(clock*7),k*tube);t[o+2]=mix(t[o+2],-.3,k*tube);
+   t[p]=mix(t[p],-wall*.12,k);t[p+1]=mix(t[p+1],yy+.18,k);t[p+2]=mix(t[p+2],.7,k);}
+  t[HY]=-t[YAW]*.72+look*.4;t[HX]=-.3-.25*low;t[HZ]=0;
+  if(s.joy>.15&&!s.inTunnel&&s.phase==='ride')cheer(1);
+  void dt;}
+ function popping(s:State,dir:number){const u=s.pt/RIDE.popup,wall=-dir,front=wall<0?1:0,rear=1-front;
+  if(u<.3){lying(0,1);t[PY]+=.24*ease(u/.3);t[TILT]=mix(1.2,1.0,u/.3);hand(0,-.27,DECK+.03,.26);hand(1,.27,DECK+.03,.26);t[HX]=-.9;}
+  else{standing(s,dir,mix(.36,.52,ease((u-.45)/.55)),0);const k=ease((u-.3)/.4);
+   t[TILT]=.6*(1-k);t[LEAN]+=.35*(1-k);foot(front,wall*.02,DECK+ANKLE+.16*Math.sin(Math.PI*k),mix(-.7,.33,k),wall*.72,.5*(1-k));foot(rear,-wall*.02,DECK+ANKLE,mix(-1,-.4,k),wall*1.42,.8*(1-k));
+   if(k<.45){hand(0,-.27,DECK+.04,.22);hand(1,.27,DECK+.04,.22);}}}
+ function rolling(s:State){// a soft star, turning over: arms and legs go everywhere, slower and slower
+  const p=clock*10;body(0,.62,0,0,0,.2*Math.sin(p),0,-.1);
+  foot(0,-.46,.02+.12*Math.sin(p),.18*Math.cos(p),-.4,.3);foot(1,.46,.02-.12*Math.sin(p),-.18*Math.cos(p),.4,.3);
+  hand(0,-.66,1.25+.16*Math.cos(p*1.1),.1);hand(1,.66,1.25-.16*Math.cos(p*1.1),.1);t[HX]=-.2;}
+ function surfacing(s:State){const u=s.pt;
+  if(u<1.35){// pops up beside the board, head and one happy arm out of the water
+   const up=ease((u-.2)/.45);body(.62,mix(-1.1,-.1,up)+.04*Math.sin(clock*4),0,0,0,.05,.12*Math.sin(clock*5)*(1-up*.6),0);
+   foot(0,.45,-.85,.05,0,.6);foot(1,.8,-.85,-.1,0,.6);hand(0,.2,DECK+.06,.1);hand(1,.98,mix(-.2,1.0+.05*Math.sin(clock*11),up),.12);t[HX]=-.2;t[HY]=.25*Math.sin(clock*13)*(1-up);}
+  else{sitting(s,0);if(u<1.85){const k=ease((u-1.35)/.5);t[PX]=.5*(1-k);t[TILT]=.9*Math.sin(Math.PI*k)*.7;t[PY]+=.12*Math.sin(Math.PI*k);foot(1,.55,-.3,-.35,.2,.9);}}}
+
+ const springs=(s:State,dt:number)=>{// the body follows the turn a little late, and sinks into it
+  const want=clamp(-(s.thRate*.13+(s.th-lastTh)*0),-.55,.55);lastTh=s.th;leanV+=((want-lean)*150-leanV*17)*dt;lean+=leanV*dt;
+  const press=clamp(Math.abs(s.thRate)*.035,0,.12);squatV+=((press-squat)*190-squatV*15)*dt;squat+=squatV*dt;look+=(clamp(s.th*.5,-.4,.4)-look)*(1-Math.exp(-dt*6));};
+
+ /** Leg or arm: from the joint at `from` to `to`, bending towards `pole`; parent rotation `qPar`. `knee` +1 bends back, -1 forward. */
+ const limb=(top:T.Object3D,midJ:T.Object3D,from:T.Vector3,to:T.Vector3,l1:number,l2:number,qPar:T.Quaternion,knee:number)=>{
+  d.subVectors(to,from);let n=d.length();const most=(l1+l2)*.995;if(n<1e-4){d.set(0,-1,0);n=1e-4;}else d.multiplyScalar(1/n);n=clamp(n,Math.abs(l1-l2)+.08,most);
+  const c=(l1*l1+n*n-l2*l2)/(2*l1*n),ang=Math.acos(clamp(c,-1,1));
+  pole.addScaledVector(d,-pole.dot(d));if(pole.lengthSq()<1e-6)pole.set(d.y,-d.x,0);pole.normalize();
+  ey.copy(d).multiplyScalar(-Math.cos(ang)).addScaledVector(pole,-Math.sin(ang));// joint's +y = away from the thigh
+  ez.copy(pole).multiplyScalar(Math.cos(ang)).addScaledVector(d,-Math.sin(ang)).multiplyScalar(knee);ex.crossVectors(ey,ez);m.makeBasis(ex,ey,ez);
+  qj.setFromRotationMatrix(m);top.quaternion.copy(qi.copy(qPar).invert()).multiply(qj);
+  const k=Math.PI-Math.acos(clamp((l1*l1+l2*l2-n*n)/(2*l1*l2),-1,1));midJ.rotation.set(knee*k,0,0);
+  return qj.multiply(q1.setFromAxisAngle(X,knee*k));};// world rotation of the lower part
+
+ return{joints:J,
+  /** `upX`, `upZ`: where the sky is, seen from the board (roll and pitch the body gives back, rad). */
+  update(s:State,dt:number,dir:number,upRoll:number,upPitch:number,reduced:boolean){
+   dt=Math.min(dt,.05);clock+=dt*(reduced?.5:1);springs(s,dt);let quick=11;
+   switch(s.phase){
+    case'sit':sitting(s,reduced?0:1);quick=6;break;
+    case'paddle':lying(clamp(s.paddling*1.3,.25,1),0);quick=9;break;
+    case'lift':lying(0,1);quick=12;break;
+    case'popup':popping(s,dir);quick=22;break;
+    case'ride':case'kickout':standing(s,dir,.6,dt);quick=s.rideTime<1.2?13:18;break;
+    case'fall':rolling(s);quick=14;break;
+    case'back':surfacing(s);quick=s.pt<.3?60:10;break;
+   }
+   if(!started){h.set(t);started=true;}const k=1-Math.exp(-dt*quick);for(let i=0;i<N;i++)h[i]+=(t[i]-h[i])*k;
+   const up=s.phase==='ride'||s.phase==='kickout'?1:s.phase==='popup'?clamp((s.pt/RIDE.popup-.3)*2,0,1):0;
+   const roll=h[ROLL]+(upRoll*.62+lean)*up,pitch=h[TILT]+upPitch*.55*up;
+   // Turn the upper body round the feet, never the feet themselves.
+   q2.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,upPitch*.55*up));
+   pel.set(h[PX],h[PY]-DECK,h[PZ]).applyQuaternion(q2);pel.y+=DECK;
+   if(up>0){pel.x=clamp(pel.x,-.34,.34);}
+   qp.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,pitch)).multiply(q1.setFromAxisAngle(Y,h[YAW])).multiply(q1.setFromAxisAngle(X,h[LEAN]));
+   J.pelvis.position.copy(pel);J.pelvis.quaternion.copy(qp);J.torso.rotation.set(0,0,0);J.torso.position.set(0,0,0);
+   J.lumbar.rotation.set(h[BEND]*.5,h[TWIST]*.5,0);J.chest.rotation.set(h[BEND]*.5,h[TWIST]*.5,0);
+   che.set(0,LUMBAR_HEIGHT,0).applyQuaternion(qp).add(pel);qc.copy(qp).multiply(J.lumbar.quaternion);a.set(0,CHEST_HEIGHT-LUMBAR_HEIGHT,0).applyQuaternion(qc);che.add(a);qc.multiply(J.chest.quaternion);
+   J.head.rotation.set(h[HX],h[HY],h[HZ]);
+   for(let i=0;i<2;i++){const o=i?F1:F0;
+    a.set(i?.108:-.108,0,0).applyQuaternion(qp).add(pel);b.set(h[o],h[o+1],h[o+2]);
+    pole.set(0,0,1).applyQuaternion(qp);pole.x+=(i?1:-1)*.95*Math.cos(h[YAW]);pole.z+=(i?1:-1)*-.95*Math.sin(h[YAW]);pole.y+=.25;
+    const low=limb(J.hip[i],J.knee[i],a,b,THIGH,SHIN,qp,1);
+    qi.copy(low).invert();q2.setFromAxisAngle(Y,h[o+3]).multiply(q1.setFromAxisAngle(X,h[o+4]));J.ankle[i].quaternion.copy(qi).multiply(q2);
+    const c=i?A1:A0;a.set(i?.235:-.235,.385-CHEST_HEIGHT,0).applyQuaternion(qc).add(che);
+    b.set(h[c],h[c+1]-DECK,h[c+2]);if(up>0)b.applyQuaternion(q1.setFromAxisAngle(Z,roll*.6));b.y+=DECK;
+    pole.set((i?1:-1)*.5,-.8,-.5).applyQuaternion(qc);
+    limb(J.shoulder[i],J.elbow[i],a,b,UPPER,FORE,qc,-1);J.hand[i].rotation.set(0,0,0);}
+  },
+  /** Where a boot's ankle is in the board's frame (tests: on the deck while riding). */
+  ankle(i:number,out:T.Vector3){root.updateWorldMatrix(true,true);return root.worldToLocal(J.ankle[i].getWorldPosition(out));},
+  get lean(){return lean;},
+ };
+}

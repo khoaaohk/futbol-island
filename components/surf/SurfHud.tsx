@@ -1,0 +1,57 @@
+'use client';
+import {useEffect,useRef,useSyncExternalStore,type PointerEvent} from 'react';
+import {DoneButton} from '../DoneButton';
+import type {RideHost} from '@/lib/surf/rideHost';
+import styles from './SurfHud.module.css';
+/**
+ * The surf ride's controls (Dec 23 2026). One thumb: before the ride a finger ANYWHERE paddles (hold) and stands you up (let go); on the
+ * wave the same finger steers, wherever it lands. One button, for slowing down into the tunnel. It answers when it goes DOWN, in the
+ * same frame. Keys: arrows or WASD, space, C. No text is needed to play: the ring closes on the surfer, the button shows what it does.
+ */
+const LINE={fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'} as const;
+const REACH=58;/* px from the middle of the stick to full */
+const clamp=(v:number)=>v<-1?-1:v>1?1:v;
+const LABEL={wait:'Wait',paddle:'Paddle',letgo:'Let go',low:'Slow',none:''} as const;
+
+export default function SurfHud({ride,onDone}:{ride:RideHost;onDone?:()=>void}){
+ const v=useSyncExternalStore(ride.subscribe,()=>ride.view,()=>ride.view);
+ const ring=useRef<HTMLDivElement>(null),clock=useRef<HTMLParagraphElement>(null),foam=useRef<HTMLDivElement>(null),knob=useRef<HTMLDivElement>(null);
+ const state=useRef({thumb:-1,ox:0,oy:0,button:-1,fresh:true,keys:new Set<string>()}).current;
+ const before=()=>ride.state.phase!=='ride'&&ride.state.phase!=='popup';
+ const hold=()=>{ride.input.hold=state.button>=0||state.keys.has(' ')||state.thumb>=0&&!state.fresh&&before();};
+ useEffect(()=>{const at={x:0,y:0};let was='';
+  return ride.onDraw(()=>{const S=ride.state;
+   // the thumb that paddled becomes the steering thumb only after it was lifted
+   if(S.phase!==was){if(was==='lift'||was==='paddle')ride.input.x=ride.input.y=0;was=S.phase;hold();}
+   const r=ring.current;if(r){const on=!S.letGo&&(S.phase==='paddle'||S.phase==='sit'||S.phase==='lift')&&S.eta<1.6&&ride.surferOnScreen(at);r.style.opacity=on?'1':'0';if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;r.style.setProperty('--k',(1+1.9*Math.max(0,Math.min(1,S.eta/1.6))).toFixed(3));r.dataset.now=S.eta<.65?'':'no';}}
+   if(clock.current&&S.inTunnel)clock.current.textContent=S.tubeTime.toFixed(1);
+   if(foam.current){const c=Math.max(S.cover,S.phase==='ride'?S.foamNear*.16:0);foam.current.style.visibility=c>0?'visible':'hidden';foam.current.style.transform=`translateY(${((1-c)*112).toFixed(1)}%)`;}});},[ride]);// eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>{const K:Record<string,string>={arrowup:'u',w:'u',arrowdown:'d',s:'d',arrowleft:'l',a:'l',arrowright:'r',d:'r',' ':' '},read=()=>{const k=state.keys;ride.input.x=(k.has('r')?1:0)-(k.has('l')?1:0);ride.input.y=(k.has('u')?1:0)-(k.has('d')?1:0);hold();};
+  const down=(e:KeyboardEvent)=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const key=e.key.toLowerCase();if(key==='c'&&!e.repeat){ride.toggleEyes();return;}const k=K[key];if(!k)return;if(k===' '&&(e.target as HTMLElement)?.closest?.('button,a'))return;e.preventDefault();state.keys.add(k);read();},up=(e:KeyboardEvent)=>{const k=K[e.key.toLowerCase()];if(k){state.keys.delete(k);read();}},off=()=>{state.keys.clear();state.thumb=state.button=-1;read();if(knob.current)knob.current.style.opacity='0';};
+  addEventListener('keydown',down);addEventListener('keyup',up);addEventListener('blur',off);document.addEventListener('visibilitychange',off);
+  return()=>{removeEventListener('keydown',down);removeEventListener('keyup',up);removeEventListener('blur',off);document.removeEventListener('visibilitychange',off);};},[ride]);// eslint-disable-line react-hooks/exhaustive-deps
+ const steer=(e:PointerEvent)=>{if(before())return;let dx=e.clientX-state.ox,dy=e.clientY-state.oy;const d=Math.hypot(dx,dy);if(d>REACH*1.35){/* the middle follows a long slide, so turning back answers at once */const k=1-REACH*1.35/d;state.ox+=dx*k;state.oy+=dy*k;dx=e.clientX-state.ox;dy=e.clientY-state.oy;}
+  ride.input.x=clamp(dx/REACH);ride.input.y=clamp(-dy/REACH);if(knob.current){knob.current.style.opacity='1';knob.current.style.transform=`translate(${state.ox}px,${state.oy}px)`;knob.current.style.setProperty('--x',`${Math.max(-REACH,Math.min(REACH,dx))}px`);knob.current.style.setProperty('--y',`${Math.max(-REACH,Math.min(REACH,dy))}px`);}};
+ const lift=(e:PointerEvent)=>{if(e.pointerId!==state.thumb)return;state.thumb=-1;ride.input.x=ride.input.y=0;hold();if(knob.current)knob.current.style.opacity='0';};
+ const release=(e:PointerEvent)=>{if(e.pointerId!==state.button)return;state.button=-1;hold();};
+ return <div className={styles.root} data-surf-hud={v.button}>
+  <div className={styles.surface} role="application" aria-label="Surfing. Hold to paddle, let go to stand up, then slide to steer" data-surf-surface=""
+   onPointerDown={e=>{if(e.button!==0||state.thumb>=0)return;state.thumb=e.pointerId;state.ox=e.clientX;state.oy=e.clientY;state.fresh=!before();try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a made-up pointer */}hold();}}
+   onPointerMove={e=>{if(e.pointerId===state.thumb)steer(e);}} onPointerUp={lift} onPointerCancel={lift} onContextMenu={e=>e.preventDefault()}/>
+  <div ref={ring} className={styles.ring} aria-hidden="true" data-surf-ring=""><i/><b/></div>
+  <div ref={knob} className={styles.stick} aria-hidden="true"><i/><b/></div>
+  <div ref={foam} className={styles.foam} aria-hidden="true"><svg viewBox="0 0 400 60" preserveAspectRatio="none"><path fill="#eefaff" d="M0 60V34C14 14 38 14 50 32 58 8 94 6 104 30c12-18 40-16 48 4 10-24 48-26 58-2 12-16 36-14 46 4 8-22 44-24 54-2 12-16 38-14 46 2 10-12 32-14 44-4v28z"/></svg></div>
+  <header className={styles.top}>
+   <button type="button" className={styles.round} data-surf-view="" aria-label={v.eyes?'Tunnel view: from behind':'Tunnel view: through your eyes'} aria-pressed={v.eyes} onClick={()=>ride.toggleEyes()}>{v.eyes?<svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>:<svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg>}</button>
+   <span/>
+   {onDone&&<DoneButton className={styles.done} data-surf-exit="" onDone={onDone}/>}
+  </header>
+  {v.tunnel&&<p ref={clock} className={styles.clock} data-surf-clock="" aria-hidden="true">0.0</p>}
+  <div role="status" className={styles.say}>{v.line&&<p key={v.line} className={styles.line} data-surf-line="">{v.line}</p>}</div>
+  <button type="button" className={styles.big} data-surf-button={v.button} aria-label={v.button==='low'?'Slow down for the tunnel (hold)':v.button==='letgo'?'Let go to stand up':'Paddle (hold)'} aria-hidden={v.button==='none'}
+   onPointerDown={e=>{if(e.button!==0)return;state.button=e.pointerId;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a made-up pointer */}hold();}} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onContextMenu={e=>e.preventDefault()}
+   onKeyDown={e=>{if((e.key===' '||e.key==='Enter')){e.preventDefault();state.keys.add(' ');hold();}}} onKeyUp={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();state.keys.delete(' ');hold();}}}>
+   <svg viewBox="0 0 48 40" aria-hidden="true">{v.button==='low'?<path fill="currentColor" d="M2 36c6-1 8-8 10-15C15 10 24 3 33 4c8 1 12 7 12 13-3-5-9-6-12-2-4 6 1 13 12 14v7z"/>:v.button==='letgo'?<g {...LINE} strokeWidth="4"><path d="M24 34V8M12 19 24 7l12 12"/></g>:<g {...LINE} strokeWidth="4"><path d="M4 28c5-5 9-5 14 0s9 5 14 0 9-5 12-1"/><path d="M10 16c6-10 18-12 26-3"/><path d="m37 5 0 9-9 0"/></g>}</svg>
+   <span>{LABEL[v.button]}</span></button>
+ </div>;
+}

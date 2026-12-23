@@ -1,0 +1,36 @@
+/* The surf ride's controls over the water (Dec 23 2026): the island's own buttons (globals.css --btn-*, as components/sand/SandHud), the view in the
+   island's place at the top left, Done at the top right, one big button for the right thumb. Everything else is the wave. */
+.root{position:fixed;inset:0;z-index:40;overflow:hidden;color:var(--btn-ink,#244d40);font-family:var(--btn-font,Arial,Helvetica,sans-serif);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.surface{position:absolute;inset:0;touch-action:none}
+.top{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:44px 1fr auto;align-items:center;padding:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px)) calc(var(--island-hud-edge,18px) + env(safe-area-inset-right,0px)) 0 calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));pointer-events:none}
+.top button{pointer-events:auto}
+.round,.big{--face:var(--btn-gold,#e9c16b);--edge:var(--btn-gold-edge,#a8863d);--ring:0 0 0 4px #fff2cd40;box-sizing:border-box;padding:0;border:3px solid var(--btn-rim,#fff2cd);background:var(--face) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink,#244d40);box-shadow:0 5px 0 var(--edge),var(--ring);font:inherit;line-height:1;font-weight:800;cursor:pointer;touch-action:none}
+.round{display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
+.round svg{width:24px;height:24px}
+.round:active,.big:active{translate:0 3px;box-shadow:0 2px 0 var(--edge),var(--ring)}
+.top .done.done.done{height:44px!important;min-height:44px!important;font-size:16px;line-height:1;font-weight:800}
+.big{position:absolute;right:max(22px,calc(env(safe-area-inset-right) + 10px));bottom:max(30px,calc(env(safe-area-inset-bottom) + 14px));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:96px;height:96px;border-radius:50%;font-size:15px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.big svg{width:42px;height:34px}
+.big>*{pointer-events:none}
+.big[data-surf-button=wait]{--face:#fff1d3;--edge:#d9bf85}
+.big[data-surf-button=low]{--face:#a9cee1;--edge:#6d98af}
+.big[data-surf-button=letgo]{--face:#b8d9b5;--edge:#75966f}
+.big[data-surf-button=none]{visibility:hidden}
+/* the ring closes on the surfer: the moment to let go */
+.ring{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .12s;pointer-events:none}
+.ring i,.ring b{position:absolute;left:-46px;top:-46px;box-sizing:border-box;width:92px;height:92px;border-radius:50%}
+.ring b{border:5px solid #fff8e6}
+.ring i{border:6px solid var(--btn-gold,#e9c16b);transform:scale(var(--k,1))}
+.ring:not([data-now=no]) i,.ring:not([data-now=no]) b{border-color:#8fe0a0}
+.stick{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .15s;pointer-events:none}
+.stick i{position:absolute;left:-58px;top:-58px;box-sizing:border-box;width:116px;height:116px;border:3px solid #fff8e6;border-radius:50%;opacity:.45}
+.stick b{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;background:#fff8e6;opacity:.8;transform:translate(var(--x,0),var(--y,0))}
+.foam{position:absolute;left:0;right:0;top:0;bottom:-4px;visibility:hidden;background:#eefaff;pointer-events:none;will-change:transform}
+.foam svg{position:absolute;left:0;bottom:calc(100% - 1px);width:100%;height:60px}
+.clock{position:absolute;left:0;right:0;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 50px);margin:0;text-align:center;color:#fff8e6;font-size:54px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 3px 0 #1f463899;pointer-events:none}
+.say{position:absolute;left:16px;right:16px;bottom:max(150px,calc(env(safe-area-inset-bottom) + 134px));display:flex;justify-content:center;pointer-events:none}
+.line{box-sizing:border-box;width:max-content;max-width:min(100%,460px);margin:0;padding:11px 20px;border-radius:18px;background:var(--btn-green,#244d40);color:var(--btn-ink-on-dark,#fff3d2);font-size:18px;line-height:1.25;font-weight:800;text-align:center;text-wrap:balance;animation:in .16s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.root :is(button):focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
+@media(max-height:460px){.big{width:84px;height:84px;bottom:max(18px,env(safe-area-inset-bottom))}.say{bottom:max(20px,env(safe-area-inset-bottom));left:120px;right:120px}.clock{font-size:42px;top:calc(var(--island-hud-row-top,16px) + 2px)}}
+@media(prefers-reduced-motion:reduce){.line{animation:none}}
