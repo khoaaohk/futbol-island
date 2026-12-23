@@ -99,14 +99,15 @@ void main(){
 
 const FRAG = `precision highp float;
 varying vec3 vP,vN;varying vec4 vFl,vI,vFo;varying vec3 vT;
-uniform vec4 uWave,uRun;uniform sampler2D uFlow,uRipple;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold,uReef;
+uniform vec4 uWave,uRun;uniform float uLean;uniform sampler2D uFlow,uRipple;uniform vec3 uDeep,uBody,uShallow,uSand,uFoam,uShade,uGem,uLeaf,uGold,uReef;
 ${SKY_GLSL}
 void main(){
  float H=uWave.x,dir=uWave.z,t=vI.x,b=vI.y,D=vT.z,run=uRun.y;vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;
  float face=vFo.w*step(.5,t)*smoothstep(.96,.86,t),in1=vFo.y;
- // the water's own coordinates: metres along the crest, metres along the way up; the lines lean a little, as they do on a wave that peels
- vec2 w=vec2(vFl.x+dir*.22*vFl.y,vFl.y+run),q1=w*vec2(1./4.,1./12.),q2=vec2(vFl.x+dir*.1*vFl.y,vFl.y+run*.75+7.)*vec2(1./1.6,1./6.)+.37;
- vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,w.yx*vec2(1./6.,1./8.));
+ // the water's own coordinates: metres along the crest (o.x), metres along the way up (o.y). Seen by someone who rides along, water comes towards them AND climbs: the lines
+ // are drawn out along that way (uLean = the two speeds' ratio), so they slide along themselves: they sweep out of the exit and over your head and never flicker, at 30 pictures a second too
+ vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y),q1=w*vec2(1./4.,1./12.),q2=w*vec2(1./1.6,1./6.)+.37;
+ vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,o.yx*vec2(1./6.,1./8.));
  float calm=smoothstep(.55,.95,vN.y)*(1.-in1);
  vec4 a2=TWO?texture2D(uFlow,q2):a.garb,r2=TWO?texture2D(uRipple,w*vec2(1./2.,1./3.)+uRun.x*.02):r;
  float far=smoothstep(12.,90.,dist);
@@ -124,7 +125,7 @@ void main(){
  vec2 bed=vec2(vFl.x-V.z/(V.y+.35)*.9,vFl.w+run-V.x/(V.y+.35)*.9);vec4 g=texture2D(uRipple,bed/vec2(16.,16.));
  float reef=smoothstep(.53,.6,g.a+.35*(g.b-.5)),near=1.-smoothstep(25.,140.,dist);
  vec3 low=mix(uShallow,uSand,.22*near*(1.-reef)*V.y);low=mix(low,uReef,reef*(.22+.30*near));
- low+=uSunCol*a.a*(.4+r.a)*.2*near*thr;
+ low+=uSunCol*(.05*a.a+.13*smoothstep(.10,.0,abs(r.b-.5+.12*(r2.b-.5)))*r.a)*near*thr;
  body=mix(body,low*shade,flat_*mix(.9,.55,far));
  float deepIn=in1*smoothstep(-.9,-4.6,D),exit_=in1*pow(max(-V.z*dir,0.),40.);
  vec3 col=mix(body*(.66+.3*max(nl,0.)+.12*N.y),glow*(.82+.3*to),vFo.w*(1.-flat_)*smoothstep(-.02,.30,hgt+.3*in1));
@@ -176,6 +177,7 @@ export class SurfWave {
     for (let s = 0; s < WAVE_STAGES; s++) { const o = s * WAVE_ROWS, at = table.arc[o + k0] * (1 - f) + table.arc[o + k0 + 1] * f; for (let k = 0; k < WAVE_ROWS; k++) A.set([table.arc[o + k], sun[o + k], 0, table.arc[o + k] - at], (o + k) * 4); }
     this.tab.needsUpdate = this.arc.needsUpdate = true;
     this.U.uWave.value.set(spec.H, spec.tunnelLen, spec.dir, spec.peelSpeed / waveSpeed(spec.H));
+    this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6; // sixths: every tile still wraps at WRAP
     this.mesh.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
     this.mesh.geometry.dispose(); this.mesh.geometry = waveGeometry(this.tier, spec.H);
   }

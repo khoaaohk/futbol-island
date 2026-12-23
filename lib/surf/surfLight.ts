@@ -23,6 +23,7 @@ export const surfUniforms = () => ({
   uDeep: { value: new T.Color() }, uBody: { value: new T.Color() }, uShallow: { value: new T.Color() }, uGem: { value: new T.Color() }, uLeaf: { value: new T.Color() }, uGold: { value: new T.Color() }, uReef: { value: new T.Color() }, uSand: { value: new T.Color() }, uFoam: { value: new T.Color() }, uShade: { value: new T.Color() },
   uFlow: { value: null as T.Texture | null }, uRipple: { value: null as T.Texture | null },
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
+  uLean: { value: 1 },
   /** H, tunnelLen, dir, peelSpeed / waveSpeed */ uWave: { value: new T.Vector4() },
   /** seconds; metres the water has run (wrapped); metres along the crest of the breaking point (wrapped); hollow */ uRun: { value: new T.Vector4() },
 });
