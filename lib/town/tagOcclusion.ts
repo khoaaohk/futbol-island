@@ -3,11 +3,12 @@
 // awning, shots 82 / 87), which also put them through anything solid. Now the ONE shown tag is hidden while the line from its
 // anchor (the tag's centre) to the camera passes through a big solid: a building's block, the stadium's big screen (frame and
 // back), its stands' back and end walls, its roofs (slab, fascia, front frame) and the gate. Small or see-through pieces (rails,
-// umbrellas, lamp posts, awnings, train cars) never hide a tag, and a solid that holds the anchor or the camera is skipped, so a
+// umbrellas, lamp posts, awnings) never hide a tag; a train or a pickup does while the PERSON is behind it (movingCover.ts, Dec 23 2026), and a solid that holds the anchor or the camera is skipped, so a
 // shopkeeper under their own roof or a camera tucked into a wall keeps the tag.
 // Cost: the solid list is built once (buildings + ~70 stadium boxes); one segment test per solid with a cheap bounds reject first,
 // only for the shown tag, at most ~8 times a second (TAG_OCCLUSION.interval). No allocation per check.
 import {stadiumFlightSolids,type FlightSolid,type FlightSolidKind} from './stadiumFlight';
+import {tagCover} from '../graphics/npcTagFocus';
 
 /** An oriented box: centre (x, z), half sizes hw along (c, s) and hd along (−s, c), world heights y0..y1. */
 export type TagSolid={x:number;z:number;hw:number;hd:number;c:number;s:number;y0:number;y1:number;reach:number;kind:string};
@@ -48,13 +49,13 @@ export function tagBlocked(solids:readonly TagSolid[],ax:number,ay:number,az:num
 
 /** Throttled check for the one shown tag: re-tests every TAG_OCCLUSION.interval s, or at once when the tagged townsperson changes. */
 export function createTagOcclusion(solids:readonly TagSolid[],interval:number=TAG_OCCLUSION.interval){
- let wait=0,owner:unknown=null,hidden=false;
+ let wait=0,owner:unknown=null,hidden=false,covered=false;
  return {
   solids,
-  get hidden(){return hidden;},
+  get hidden(){return hidden;},/** a train / a pickup hides the person (movingCover.ts): no Talk prompt either */get covered(){return covered;},
   update(dt:number,who:unknown,ax:number,ay:number,az:number,cx:number,cy:number,cz:number){
    wait-=dt;if(who===owner&&wait>0)return hidden;
-   owner=who;wait=interval;hidden=tagBlocked(solids,ax,ay,az,cx,cy,cz);return hidden;
+   owner=who;wait=interval;covered=!!tagCover.f?.(ax,ay-2.5,az,cx,cy,cz);hidden=covered||tagBlocked(solids,ax,ay,az,cx,cy,cz);return hidden;
   },
  };
 }

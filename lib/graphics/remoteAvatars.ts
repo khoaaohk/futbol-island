@@ -23,7 +23,7 @@
 import * as T from 'three';
 import {comicPlates,drawTag,drawChip,drawSticker,plateFont,solidPlate} from './comicPlates';
 import {createPlayer,releaseRigPart,type PlayerMotion,type PlayerRig} from './player';
-import {playerBatch} from './playerBatch';
+import {playerBatch} from './playerBatch';import {tagCover} from './npcTagFocus';
 import {effectiveTier,batterySaverOn,type HeatTier} from './heatTier';
 import {DEMOTE_FADE,capGate,planNearest,planRigs,rigPriority,stepCapGate,RIG_HYST_M,ROOM_HYST_M} from './rigCap';
 import {devRegisterLayer,publicDraw,strangerLabel} from './remotePublic';
@@ -410,13 +410,13 @@ export function createRemoteAvatars(scene:T.Scene,opts:{phone:boolean;maxFor:(ti
  function placeLabel(e:Entry,pose:RemotePose,k:number,reduced:boolean){
   const label=e.label!,bubble=e.bubble!,d2=e.d2,ld2=e.ld2;
   label.visible=false;bubble.visible=false;
-  const underNpc=nearNpcTag(pose);
+  const cov=!!tagCover.f?.(pose.x,pose.y,pose.z,camPos.x,camPos.y,camPos.z)/* behind a train (movingCover.ts) */,underNpc=cov||nearNpcTag(pose);
   if(ld2<LABEL_RANGE*LABEL_RANGE&&!underNpc){const ly=LABEL_Y-(drawnSeated(pose,e.shield)?SEATED_LABEL_DROP:0);label.position.set(pose.x,pose.y+ly*k,pose.z);/* a far camera (the desktop island view sits higher than the phone's) grows the label up to LABEL_FAR_GROW so it never shrinks below the phone size on screen */const cy=pose.y+LABEL_Y-camPos.y,ls=LABEL_WORLD_W*Math.min(LABEL_FAR_GROW,Math.max(opts.closeLabels?LABEL_CLOSE_MIN:1,Math.sqrt(d2+cy*cy)/LABEL_NEAR_M));label.scale.set(ls,ls*LABEL_H/LABEL_W,1);(label.material as T.SpriteMaterial).opacity=k*e.ps;candL.push(e);}
   // The status line ("Taking a lesson", "Away") is THE information about a busy friend: shown to STATUS_RANGE (only busy friends have one),
   // sitting above the name label at a constant screen size (sizeAttenuation off), so it reads from the usual walking camera (~40 m).
   if(e.status){const show=!!e.statusKey&&d2<STATUS_RANGE*STATUS_RANGE&&!underNpc;e.status.visible=show;
    if(show){e.status.position.set(pose.x,pose.y+(LABEL_Y-(drawnSeated(pose,e.shield)?SEATED_LABEL_DROP:0))*k+.62,pose.z);(e.status.material as T.SpriteMaterial).opacity=k;}}
-  if(e.emote>=0){
+  if(e.emote>=0&&!cov){
    if(bubble.userData.icon!==e.emote){bubble.userData.icon=e.emote;const m=bubble.material as T.SpriteMaterial;m.map=iconTexture(e.emote);m.needsUpdate=true;}
    const fs=e.rig?flourishForWire(e.emote,e.emMode):undefined;
    const dur=e.mv>=0?e.mvDur:fs?fs.seconds:e.hf>=0?HIGH_FIVES[e.hf].duration:emoteSeconds(e.emote),f=cycleFrame(e.emoteAge,dur,reduced,BF);// pops in, floats up with a sway, dissipates; repeats through the emote

@@ -1,7 +1,7 @@
 // WALK-STOPS (Dec 9 2026): the walker's row slide, split from simulation.ts so first-load JS does not grow (bundle-budget). Town installs
 // it after load (installRowSlide); tests call installRowSlide() / setRowSlide(null) to compare.
 import {insideObstacle,setRowSlide,SLIDE_KEEP,type Obstacle} from './simulation';
-import {notch} from './notchWalk';import {kerbHold,besideDeck} from './railKerb';
+import {notch} from './notchWalk';import {kerbHold,besideDeck} from './railKerb';import {movingCover} from './movingCover';import {tagCover} from '../graphics/npcTagFocus';
 import {lagOn} from '../lagSwitches';
 import type {boot as CamViewsBoot} from './camViews/index';
 /** WALK-STOPS (Dec 9 2026): a ROW is three or more equal boxes in a line that is not along an axis: the posts of a diagonal post fence
@@ -99,6 +99,6 @@ const tabStore={get:()=>{try{return sessionStorage.getItem(CV_TAB_KEY);}catch{re
 /** SMART-S12 (Dec 17 2026): the lag_boxcull / lag_freeze slices (camViews/smart.ts) ride in the camera views' chunk. REL-8 (Dec 19):
  *  boxcull is ON by default, so the chunk is fetched for everyone unless ?lag_boxcull=0 (and no ?lag_freeze=1) or ?lag=0. Pure for tests/smart-s12.cjs. */
 export function smartWanted(q:string){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&(p.get('lag_boxcull')!=='0'||p.get('lag_freeze')==='1');}catch{return false;}}
-export function installRowSlide(cx?:Parameters<typeof CamViewsBoot>[0]){setRowSlide({slide:rowSlide,graze:rowGraze,notch:lagOn('notch')?notch:undefined,kerb:kerbHold,beside:besideDeck});
+export function installRowSlide(cx?:Parameters<typeof CamViewsBoot>[0]){setRowSlide({slide:rowSlide,graze:rowGraze,notch:lagOn('notch')?notch:undefined,kerb:kerbHold,beside:besideDeck});tagCover.f=movingCover;
  if(cx&&typeof location!=='undefined'){const cv=camViewsWanted(location.search,tabStore),sm=smartWanted(location.search);
   if(cv||sm)void import('./camViews/index').then(m=>{if(cv)m.boot(cx);if(sm)m.bootSmart();},()=>{/* no chunk: today's camera */});}}

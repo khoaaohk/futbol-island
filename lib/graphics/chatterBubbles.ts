@@ -3,7 +3,7 @@
 // raycast, so they never block taps or the joystick. Reduced motion: the text stays, the pop (small overshoot) is dropped.
 import * as T from 'three';
 import {CHATTER} from '@/lib/town/npcChatter';
-import {tagFit} from './npcTagFocus';
+import {tagFit, tagCover} from './npcTagFocus';
 import {comicPlates, drawBalloon, plateFont, PLATE_INK, type BalloonTone,solidPlate} from './comicPlates';
 
 const W = 512, H = 128, POP = .22;
@@ -50,6 +50,7 @@ export function createChatterBubbles(scene: T.Scene) {
         it.age += dt; it.left -= dt;
         if (it.left <= 0) { it.s.visible = false; continue; }
         const k = reduced ? 1 : it.age < POP ? Math.max(.01, easeOutBack(it.age / POP)) : 1;
+        if (cam) it.s.visible = !tagCover.f?.(it.s.position.x, it.s.position.y - 2.75, it.s.position.z, at.x, at.y, at.z); // behind a train (movingCover.ts)
         const f = cam ? tagFit(at.distanceTo(it.s.position), cam, BASE) : 1;
         it.s.scale.set(BASE * k * f, BASE * H / W * k * f, 1);
         (it.s.material as T.SpriteMaterial).opacity = Math.max(0, Math.min(1, it.left / .3, it.age / .12));
