@@ -148,9 +148,9 @@ void main(){
  float web=a.g*.62+a2.g*.48,dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face;
  // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
  float reach=smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b)),dt=abs(vFl.z),wd=(.05+.05*b)*H*.5;
- float lipF=reach*(1.-smoothstep(0.,wd*2.6,dt))*1.25;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));
+ float lipF=reach*(1.-smoothstep(wd*.3,wd*mix(2.4,1.7,step(vFl.z,0.)),dt))*1.12;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));
  float soft=.07+min(far*.4,.3),fo=smoothstep(1.-dens-soft,1.-dens+soft,web)*smoothstep(.02,.12,dens);
- float bump=a.b*.6+a2.b*.5,light=clamp(.35+.5*nl+.5*(bump-.45)+.35*thr,0.,1.);
+ float bump=a.b*.6+a2.b*.5,light=clamp(.35+.5*nl+.5*(bump-.45)+.35*thr+.3*(a.r+a2.r-.62)*lipF,0.,1.);
  vec3 white=mix(uShade,uFoam,smoothstep(.2,.75,light))*mix(vec3(1.),uSunCol,.25*thr);
  col=mix(col,white,fo*.96);
  col=mix(col,uLow*1.05,exit_*.4*(1.-fo));

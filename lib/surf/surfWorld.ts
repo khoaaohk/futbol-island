@@ -61,7 +61,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
     const { H, dir } = spec, tall = camera.aspect < 1, s = Math.sin(time * .21), c = Math.cos(time * .16), at = (x: number, y: number, D: number, out: T.Vector3) => out.set(x * H, y * H, zOfD(D, time, spec) - peelZ(time, spec));
     let fov = tall ? 64 : 50; void dir;
     if (view === 'beach') { at(4.6 + .3 * s, .62 + .1 * c, 1.7 + .5 * s, eye); at(.2, .62, -1.5 + .3 * s, look); }
-    else if (view === 'chase') { at(2.55 + .12 * s, .8 + .06 * c, -1.7 + .15 * c, eye); at(.35, .62, 1.3, look); }
+    else if (view === 'chase') { at((tall ? 2.55 : 3.1) + .12 * s, .8 + .06 * c, (tall ? -1.7 : -1.2) + .15 * c, eye); at(.35, .62, tall ? 1.3 : 1.6, look); }
     else { at(.42 + .05 * s, .44 + .04 * c, -3.2 + .3 * s, eye); at(.84, .54, -.6, look); fov = tall ? 78 : 58; }
     blend = Math.min(1, blend + dt * .9); const k = blend * blend * (3 - 2 * blend);
     camera.fov += (fov - camera.fov) * (blend >= 1 ? 1 : k); camera.updateProjectionMatrix();

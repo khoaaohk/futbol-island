@@ -6,6 +6,7 @@
 import {useEffect,useRef,useState} from 'react';
 import type {SurfView,SurfWorld} from '@/lib/surf/surfWorld';
 import type {SurfSky} from '@/lib/surf/surfLight';
+import {requestAnyOrientation} from '@/lib/orientationMode';
 const VIEWS:[SurfView,string][]=[['beach','Beach'],['chase','Ride'],['tunnel','Tunnel']];
 const SIZES=[['wall','Small'],['green','Big'],['giant','Giant']] as const;
 type Size='puddle'|(typeof SIZES)[number][0];
@@ -31,6 +32,7 @@ export default function SurfLab(){
    if(q.get('hud')==='1'){setShowHud(true);timer=setInterval(()=>{if(hud.current)hud.current.textContent=`${w.stats.fps.toFixed(0)} pictures a second, slowest ${w.stats.worst.toFixed(0)} ms\n${w.stats.ms.toFixed(1)} ms of script, ${w.stats.draws} draws, ${(w.stats.triangles/1000).toFixed(1)}k triangles\n${w.renderer.domElement.width} x ${w.renderer.domElement.height}`;w.stats.worst=0;},1000);}
   }).catch(e=>{console.error(e);if(!gone)setFailed(true);});
   return()=>{gone=true;clearInterval(timer);world.current?.dispose();world.current=null;};},[]);
+ useEffect(()=>requestAnyOrientation(),[]);/* no "turn your phone" card here */
  const look=(v:SurfView)=>{setView(v);if(world.current)world.current.view=v;};
  const next=()=>look(VIEWS[(VIEWS.findIndex(x=>x[0]===view)+1)%VIEWS.length][0]);
  const big=async(s:Size)=>{setSize(s);const {WAVE_PRESETS}=await import('@/lib/surf/waveShape');world.current?.setSpec(WAVE_PRESETS[s]);};
