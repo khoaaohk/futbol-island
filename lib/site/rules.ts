@@ -295,7 +295,7 @@ export const RULES:readonly Rule[]=([
    {path:rulePath('offside'),name:'The offside rule in soccer',line:'When a player is offside, and why it is a free kick, not a card'},L.cb,L.gk]},
  // ---- back-pass rule -----------------------------------------------------------------------------------------------------
  {slug:'back-pass-rule',name:'Back-pass rule',law:'Law 12',lawPage:'fouls-and-misconduct/',
-  title:'Back Pass Rule in Soccer: When Can the Keeper Pick It Up?',h1:'What is the back pass rule in soccer?',
+  title:'Back Pass Rule in Soccer: What If the Keeper Catches It?',h1:'What is the back pass rule in soccer?',
   desc:'The back pass rule in soccer: the keeper may not pick up a teammate’s deliberate kick or throw-in. Headers are fine. A diagram, the free kick and a quiz.',
   answer:'The back pass rule in soccer, also called the pass back rule, says the goalkeeper may not handle the ball when a teammate deliberately kicks it to them, or throws it to them from a throw-in. The keeper must play it with the feet, and handling it gives the other team an indirect free kick.',
   scenes:[{title:'A pass back to the goalkeeper',who:'G@50,7 4@32,26 5@66,24 6@46,40 !9@40,32 !7@72,34',ball:[33,24],zone:[20.4,0,79.6,15.7],passes:['33,24>48,9','52,8>66,22'],

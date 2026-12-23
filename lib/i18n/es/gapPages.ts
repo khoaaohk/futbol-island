@@ -20,14 +20,14 @@ const ES:Record<string,Words>={
   title:'Abreviaturas de posiciones de fútbol: DFC, MCD, MCO, DC',
   desc:'Abreviaturas de las posiciones del fútbol para niños: qué es POR, DFC, LI, LD, MCD, MC, MCO, EI, ED y DC, en una cancha que puedes tocar, y en inglés.',
   h1:'Abreviaturas de posiciones de fútbol: qué es DFC, MCD y MCO',
-  answer:'Las abreviaturas de las posiciones son las letras cortas que usan entrenadores, alineaciones y videojuegos. DFC es defensa central, LI y LD los laterales izquierdo y derecho, MCD el mediocampista defensivo, MC el mediocampista central, MCO el mediocampista ofensivo, EI y ED los extremos, DC el delantero centro y POR el portero.',
+  answer:'Las abreviaturas (o abreviaciones) de las posiciones son las letras cortas que usan entrenadores, alineaciones y videojuegos. DFC es defensa central, LI y LD los laterales izquierdo y derecho, MCD el mediocampista defensivo, MC el mediocampista central, MCO el mediocampista ofensivo, EI y ED los extremos, DC el delantero centro y POR el portero.',
   facts:[{label:'Cancha',value:'Toca una posición'},{label:'Letras',value:'25 explicadas'},{label:'En inglés',value:'CB, CDM, CAM…'},{label:'Quiz rápido',value:'3 preguntas'}],
   blocks:{
    'pitch':{title:'Toca una posición para ver su trabajo',intro:'La cancha muestra un 4-3-3 con un mediocampista defensivo y uno ofensivo, atacando hacia arriba. Toca cualquier letra para ir a lo que hace ese jugador.',
-    pitchTitle:'Abreviaturas de posiciones en una cancha de fútbol',pitchDesc:'Cancha de 11v11 atacando hacia arriba. POR en la arco; dos DFC y los laterales LI y LD atrás; MCD delante de ellos; MC y MCO en el medio; EI y ED abiertos en ataque; DC arriba.',
+    pitchTitle:'Abreviaturas de posiciones en una cancha de fútbol',pitchDesc:'Cancha de 11v11 atacando hacia arriba. POR en el arco; dos DFC y los laterales LI y LD atrás; MCD delante de ellos; MC y MCO en el medio; EI y ED abiertos en ataque; DC arriba.',
     more:'Cada letra lleva a su fila de abajo. Entre paréntesis, la letra en inglés.',
     spots:{gk:{abbr:'POR',name:'Portero',job:'Para los tiros y empieza los ataques. El único que puede usar las manos, dentro de su área penal.',also:'Dorsal 1. En inglés: GK (goalkeeper).'},
-     cb:{abbr:'DFC',name:'Defensa central',job:'Defiende el centro delante de la arco: despeja de cabeza, bloquea tiros y marca al delantero. Suelen ser dos.',also:'Dorsales 4 y 5. En inglés: CB (center back).'},cb2:{abbr:'DFC',name:'Defensa central',job:''},
+     cb:{abbr:'DFC',name:'Defensa central',job:'Defiende el centro delante del arco: despeja de cabeza, bloquea tiros y marca al delantero. Suelen ser dos.',also:'Dorsales 4 y 5. En inglés: CB (center back).'},cb2:{abbr:'DFC',name:'Defensa central',job:''},
      lb:{abbr:'LI',name:'Lateral izquierdo (LI) y derecho (LD)',job:'Defiende la banda izquierda y sube para ayudar en ataque. LD es el mismo trabajo a la derecha.',also:'Dorsal 3 (LD: 2). En inglés: LB y RB.'},rb:{abbr:'LD',name:'Lateral derecho',job:''},
      cdm:{abbr:'MCD',name:'Mediocampista defensivo',job:'Se coloca delante de los defensas, recupera el balón y lo pasa fácil. También se le llama pivote.',also:'Dorsal 6. En inglés: CDM o DM.'},
      cm:{abbr:'MC',name:'Mediocampista central',job:'Une la defensa y el ataque: pide el balón, pasa y corre de área a área.',also:'Dorsal 8. En inglés: CM.'},
@@ -35,7 +35,7 @@ const ES:Record<string,Words>={
      lw:{abbr:'EI',name:'Extremo izquierdo (EI) y derecho (ED)',job:'Ataca por la izquierda: regatea, centra y se va hacia dentro para tirar. ED es la banda derecha.',also:'Dorsal 11 (ED: 7). En inglés: LW y RW.'},rw:{abbr:'ED',name:'Extremo derecho',job:''},
      st:{abbr:'DC',name:'Delantero centro',job:'El jugador más adelantado: marca goles, aguanta el balón y presiona a los defensas.',also:'Dorsal 9. En inglés: ST o CF.'}}},
    'all-letters':{title:'Todas las letras de las posiciones (en inglés)',head:['Letras','Significa','Dónde juega'],rows:[
-    ['GK','Portero','En la arco'],['CB','Defensa central','El centro de la defensa'],['LCB / RCB','Central izquierdo / derecho','Los dos centrales'],['SW','Líbero','Un defensa libre detrás (poco común hoy)'],
+    ['GK','Portero','En el arco'],['CB','Defensa central','El centro de la defensa'],['LCB / RCB','Central izquierdo / derecho','Los dos centrales'],['SW','Líbero','Un defensa libre detrás (poco común hoy)'],
     ['LB / RB','Lateral izquierdo / derecho','Los lados de una defensa de cuatro'],['LWB / RWB','Carrilero izquierdo / derecho','Los lados, más arriba, con defensa de tres'],['DF','Defensa','Cualquier defensa, en una lista'],
     ['CDM / DM','Mediocampista defensivo','Delante de la defensa'],['CM','Mediocampista central','El centro de la cancha'],['LCM / RCM','Interior izquierdo / derecho','Los dos o tres mediocampistas'],
     ['CAM / AM','Mediocampista ofensivo','Detrás del delantero'],['LM / RM','Medio izquierdo / derecho','Abierto en el medio'],['MF','Mediocampista','Cualquier mediocampista, en una lista'],
@@ -52,6 +52,10 @@ const ES:Record<string,Words>={
   faq:[{q:'¿Qué es DFC en fútbol?',a:'DFC significa defensa central: un defensa que juega en el centro de la defensa, delante del portero. En inglés se escribe CB (center back).'},
    {q:'¿Qué diferencia hay entre MCD y MCO?',a:'Los dos juegan por el centro. El MCD está más atrás, delante de los defensas, y los protege. El MCO juega más arriba, detrás del delantero, y da el último pase.'},
    {q:'¿Qué significa DC en fútbol?',a:'DC es delantero centro, el jugador más adelantado. En inglés es ST (striker) o CF (center forward).'},
+   {q:'¿Qué significa ED y EI en el fútbol?',a:'ED es extremo derecho y EI es extremo izquierdo: los atacantes que juegan pegados a las bandas. En inglés son RW (right wing) y LW (left wing).'},
+   {q:'¿Qué significa MCO en el fútbol?',a:'MCO es mediocampista ofensivo. Juega detrás del delantero y da el último pase. En inglés es CAM (central attacking midfielder).'},
+   {q:'¿Qué es MCD en el fútbol?',a:'MCD es mediocampista defensivo. Juega delante de los defensas y corta los ataques del rival. En inglés es CDM (central defensive midfielder).'},
+   {q:'¿Qué es CM en el fútbol?',a:'CM son las letras en inglés de central midfielder, el mediocampista central. En español se escribe MC.'},
    {q:'¿Qué dorsal lleva un defensa central?',a:'Tradicionalmente el 4 y el 5. Hoy se pueden elegir otros números, pero muchos equipos siguen dando el 4 y el 5 a los centrales.'},
    {q:'¿Son oficiales las abreviaturas de las posiciones?',a:'No. Las Reglas de Juego solo nombran al portero. Las letras son una costumbre de entrenadores, alineaciones, la televisión y los videojuegos.'}],
   quizName:'las abreviaturas de posiciones',quiz:[
@@ -80,7 +84,7 @@ const ES:Record<string,Words>={
     {name:'Toques al aire: golpear y atrapar',meta:['Desde 7 años','5 minutos'],steps:['Deja caer el balón, dale un toque hacia arriba con el empeine y atrápalo.','Luego dos toques antes de atraparlo, luego tres.','Los mayores: un bote entre toques, y después sin bote. Cuenta tu récord.'],tip:'Punta del pie estirada y toque suave: el balón no debe pasar de tu cabeza.',link:'Reto de toques'},
     {name:'Pases a la pared a un toque',meta:['Desde 8 años','3 x 1 minuto'],steps:['Acércate un poco a la pared.','Devuélvelo a la primera, sin pararlo.','Alterna pies: derecha, izquierda, derecha. Cuenta cuántos seguidos.'],tip:'Coloca los pies antes de que llegue el balón, no cuando llega.'},
     {name:'Recibir y girar desde la pared',meta:['Desde 9 años','2 x 2 minutos'],steps:['Pon una marca a cada lado, detrás de ti.','Pasa a la pared. Abre el cuerpo cuando vuelve y da el primer toque cruzado, con el pie más lejano a la pared.','Conduce hasta una marca. La próxima vez, gira hacia el otro lado.'],tip:'Mira por encima del hombro antes de que llegue el balón: eso es perfilarse y escanear.',link:'Recibir con el cuerpo abierto'},
-    {name:'Tiro a un blanco',meta:['Desde 8 años','10 tiros con cada pie'],steps:['Marca dos cuadrados abajo en la pared con tiza o cinta, como las esquinas de una arco.','Tira con el empeine desde unos ocho pasos largos.','Un punto por cada cuadrado. Los tiros con la izquierda valen doble.'],tip:'Cabeza encima del balón y cae sobre el pie que chuta para que el tiro vaya bajo.',link:'Ejercicios de tiro'}]},
+    {name:'Tiro a un blanco',meta:['Desde 8 años','10 tiros con cada pie'],steps:['Marca dos cuadrados abajo en la pared con tiza o cinta, como las esquinas de un arco.','Tira con el empeine desde unos ocho pasos largos.','Un punto por cada cuadrado. Los tiros con la izquierda valen doble.'],tip:'Cabeza encima del balón y cae sobre el pie que chuta para que el tiro vaya bajo.',link:'Ejercicios de tiro'}]},
    'by-age':{title:'Qué ejercicios hacer solo según la edad',head:['Edad','Empieza con','Añade'],rows:[['5 a 6 (U6)','Toques de suela, eslalon','Pases a la pared a dos toques'],['7 a 8 (U8)','Pases a la pared con las dos piernas, conducción y parada','Rodar con la suela, toques al aire'],['9 a 10 (U10)','Pases a un toque, recibir y girar','Tiro a un blanco con las dos piernas'],['11 a 12 (U12)','Recibir y girar hacia los dos lados, un toque con la pierna mala','Toques al aire sin bote, tiros en carrera']]},
    'mistakes':{title:'Errores comunes',items:['Usar solo la pierna buena. Haz cada ejercicio con las dos.','Chutar a la pared lo más fuerte posible: es mejor un pase limpio que vuelve.','Una hora un día a la semana. Un poco cada día mejora el toque más rápido.']}},
   faq:[{q:'¿Cómo puedo entrenar fútbol solo?',a:'Con un balón y una pared: pases a la pared, toques de suela, eslalon, toques al aire y tiros a un blanco. Haz tres o cuatro ejercicios de 10 a 20 minutos, con las dos piernas.'},
@@ -104,7 +108,7 @@ const ES:Record<string,Words>={
   answer:'El futsal y el fútbol son el mismo deporte jugado de dos maneras: el futsal es de cinco contra cinco en una cancha dura, con un balón más pequeño y pesado que bota menos. Comparado con el fútbol, no tiene fuera de juego, tiene cambios ilimitados y volantes, saque de banda con el pie, reloj parado, cuatro segundos para cada reanudación y un conteo de faltas que da un tiro libre desde 10 m a partir de la sexta.',
   facts:[{label:'Jugadores',value:'5 contra 11'},{label:'Balón',value:'Talla 4 contra talla 5'},{label:'Tiempo',value:'2x20 parado contra 2x45'},{label:'Quiz rápido',value:'3 preguntas'}],
   blocks:{
-   'to-scale':{title:'Una cancha de futsal y una cancha de fútbol, a escala',intro:'La cancha cabe unas siete veces en una cancha de fútbol: por eso en futsal se toca tanto el balón.',caption:'A escala: una cancha de futsal de 40 por 20 m dibujada dentro de una cancha de fútbol de 105 por 68 m. Las arcos de futsal miden 3 m de ancho; las de fútbol, 7,32 m.'},
+   'to-scale':{title:'Una cancha de futsal y una cancha de fútbol, a escala',intro:'La cancha cabe unas siete veces en una cancha de fútbol: por eso en futsal se toca tanto el balón.',caption:'A escala: una cancha de futsal de 40 por 20 m dibujada dentro de una cancha de fútbol de 105 por 68 m. Los arcos de futsal miden 3 m de ancho; las de fútbol, 7,32 m.'},
    'differences':{title:'Futsal vs fútbol: todas las diferencias',head:['','Futsal','Fútbol (11v11)','Qué significa para ti'],rows:[
     ['Jugadores','5 por equipo, con el portero','11 por equipo, con el portero','En futsal todos defienden y atacan'],
     ['Terreno','Una cancha de 25-42 m por 16-25 m, con líneas (sin césped)','Una cancha de 90-120 m por 45-90 m','En futsal hay menos tiempo con el balón: decide rápido'],
@@ -116,7 +120,7 @@ const ES:Record<string,Words>={
     ['Reanudaciones','4 segundos para saques de banda, faltas, saques de esquina y saques de meta','Sin tiempo fijo en la mayoría; el árbitro puede contar 5 segundos en un saque de banda o de meta lento','Prepárate antes de que salga el balón'],
     ['Balón fuera por la línea de fondo','Saque de meta: el portero lanza con la mano desde su área','Saque de meta','En futsal el portero empieza el ataque con la mano'],
     ['Portero con el balón','4 segundos en su mitad de la cancha, con manos o pies','8 segundos con el balón en las manos, o saque de esquina para el rival','En futsal el portero tiene que soltarla rápido'],
-    ['Fuera de juego','No hay','Sí (Regla 11)','En futsal un delantero puede esperar cerca de la arco'],
+    ['Fuera de juego','No hay','Sí (Regla 11)','En futsal un delantero puede esperar cerca del arco'],
     ['Faltas del equipo','Se cuentan en cada parte; desde la sexta, tiro libre directo sin barrera, normalmente desde la marca de 10 m','No se cuentan','El futsal castiga muchas faltas pequeñas'],
     ['Punto penal','6 m','11 m','Los penales de futsal están más cerca'],
     ['Expulsión','El equipo juega con uno menos 2 minutos o hasta que le meten gol','El equipo juega con uno menos el resto del partido','En futsal el equipo recupera a su quinto jugador'],
@@ -290,7 +294,7 @@ function block(b:GapBlock,w:BlockWords|undefined):GapBlock{
 }
 function build(en:GapPage):GapPage{
  const w=ES[en.key];if(!w)throw new Error(`gapPages ES: ${en.key} missing`);
- if(w.faq.length!==en.faq.length||w.links.length!==en.links.length||w.tryIt.length!==en.tryIt.length||w.facts.length!==en.facts.length)throw new Error(`gapPages ES: ${en.key} counts differ`);
+ /* Dec 23 2026: the Spanish page may answer more questions than the English one (Spanish searches), never fewer */if(w.faq.length<en.faq.length||w.links.length!==en.links.length||w.tryIt.length!==en.tryIt.length||w.facts.length!==en.facts.length)throw new Error(`gapPages ES: ${en.key} counts differ`);
  return {...en,hub:{...en.hub,name:w.hubName},crumb:w.crumb,rail:w.rail,title:w.title,desc:w.desc,h1:w.h1,answer:w.answer,
   facts:en.facts.map((f,i)=>({...f,...w.facts[i]})),blocks:en.blocks.map(b=>block(b,w.blocks[b.id])),faq:w.faq,quizName:w.quizName,quiz:w.quiz,
   tryIt:en.tryIt.map((t,i)=>({...t,...w.tryIt[i]})),links:en.links.map((l,i)=>({...l,...w.links[i]})),about:w.about,imageAlt:w.imageAlt,sources:w.sources};

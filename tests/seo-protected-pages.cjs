@@ -120,7 +120,9 @@ const OWNER_APPROVED={/* SEO batch 1, Dec 17 2026 (owner authority Dec 17: "you 
   desc:['What are the 11 positions in soccer? All of them by number, 1 to 11, goalkeeper to striker, on one field diagram for kids and parents, plus 7v7 and 9v9.','All 11 soccer positions by number on one field diagram: 1 goalkeeper, 2–5 defenders, 6, 8, 10 midfielders, 7, 9, 11 forwards. For kids and parents.']},
  /* SEO Dec 21 2026 (CTR + football-wording pilot, ~/Desktop/SEO/seo-pass-2026-12-21.md): review Jan 11, revert if "red card" / "own goal" lose > 3 positions */
  '/learn/soccer-terms/red-card':{title:['Red Card in Soccer: What It Means and What Happens Next','Red Card in Soccer (Football): What It Means, Games Missed']},
- '/learn/soccer-terms/own-goal':{title:['What Is an Own Goal (OG) in Soccer? How It Counts','What Is an Own Goal (OG) in Football (Soccer)? How It Counts']}};
+ '/learn/soccer-terms/own-goal':{title:['What Is an Own Goal (OG) in Soccer? How It Counts','What Is an Own Goal (OG) in Football (Soccer)? How It Counts']},
+/* Dec 23 2026: title pilot, searches ask what happens when the keeper catches it (1,803 impressions at 7.9, 0 clicks); review Jan 12, revert if it loses > 3 positions */
+ '/learn/soccer-rules/back-pass-rule':{title:['Back Pass Rule in Soccer: When Can the Keeper Pick It Up?','Back Pass Rule in Soccer: What If the Keeper Catches It?']}};
 // Owner-approved link additions to a protected page (exact set of hrefs added vs live). Inert once live has them; delete after.
 const APPROVED_LINKS={/* SEO batch 1, Dec 17 2026: links appended to related lists (tap-in: the shooting game; the tennis game: the new rules page).
  The Spanish books appended to Sigue leyendo on es central midfielder are links only and need no entry (links are not compared). */
