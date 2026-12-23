@@ -148,13 +148,34 @@ export function comicTree(x:number,z:number,s:number,o:TreeOpt={}):ComicTree{
 }
 type BushLobe=[number,number,number,number,number?,number?];
 const BUSH:BushLobe[]=[[0,0,0,.82],[.48,-.12,.22,.62],[-.38,.1,-.32,.6]];
-/** A comic bush (broadleafBush's data): one cluster per lobe the caller asks for (planter rows, ramp bushes, cay pairs), or three. */
-export function comicBush(x:number,z:number,r:number,o:{soft?:boolean;low?:boolean;lobes?:BushLobe[];stretch?:readonly [number,number,number]}={}):{leaves:T.BufferGeometry;shade:Float32Array;triangles:number;paint:string}{
+/**
+ * One mound of a bush (Dec 23 2026; it was `cluster`, a tree's leaf mass: from a player's height a flat crown on hanging spikes with nothing
+ * under it, an umbrella floating over the grass). Two whorls of leaves hang over a closed dark BODY whose sides run down INTO the ground at
+ * `foot` (they meet in a point below it, never seen, so there is no underside). `foot` null: closed under itself. 4 n triangles, as before.
+ */
+function mound(S:Soup,c:V,rx:number,ry:number,rz:number,foot:number|null,yaw:number,pal:Pal,seed:number,n:number,value:number){
+ const h=(k:number)=>spotHash(seed*1.37+k*.61,seed*.71+3.1,k),top=lin(pal.top),mid=lin(pal.mid),under=lin(pal.under),R:V[]=[],Q:V[]=[],p=6.2832/n,inside:V=[c[0],c[1]+.2*ry,c[2]];
+ const at=(a:number,r:number,y:number):V=>[c[0]+Math.cos(a+yaw)*r*rx,c[1]+y*ry,c[2]+Math.sin(a+yaw)*r*rz],cap=at(h(1)*6.28,.14,1);
+ const fy=foot===null?-.75:(foot-c[1])/ry,low:V=[c[0],foot===null?c[1]-ry:c[1]+ry*(fy-2.4*Math.max(.2,.1-fy)),c[2]];
+ for(let k=0;k<n;k++){const r=.95*(.93+.14*h(10+k)),y=.26+.16*(h(20+k)-.5);R.push(at(k*p,r,y));Q.push(at(k*p,r*.56,1-(1-y)*.44));}
+ for(let k=0;k<n;k++){const q=(k+1)%n,j=value*(.95+.1*h(50+k)),m=(k+.5)*p,t=h(30+k)-.5;
+  S.tri(cap,R[k],R[q],top,inside,j);S.tri(R[k],R[q],low,under,inside,j*(k%2?.88:1));// the body: a lit cap, dark sides into the ground
+  S.tri(Q[k],Q[q],at(m+t*.3,1.12+.16*h(60+k),.1-.24*h(40+k)),k%2?top:mid,inside,j*(k%2?.88:1.06));// upper leaves, tips past the body's outline
+  S.tri(R[k],R[q],at(m-t*.4,1.02+.12*h(70+k),Math.max(fy+.04,-.34-.3*h(80+k))),k%2?mid:under,inside,j*(k%2?.84:1.2));}// lower leaves, never under the ground
+}
+/** A comic bush (broadleafBush's data): one mound per lobe the caller asks for (planter rows, ramp bushes, cay pairs), or three.
+ *  `foot`: the ground's height in the bush's own space; without it the bush is closed underneath (a clipped ball on a stem). */
+export function comicBush(x:number,z:number,r:number,o:{soft?:boolean;low?:boolean;lobes?:BushLobe[];stretch?:readonly [number,number,number];foot?:number}={}):{leaves:T.BufferGeometry;shade:Float32Array;triangles:number;paint:string}{
  const h=(k:number)=>spotHash(x,z,40+k),L=o.lobes??BUSH,st=o.stretch??[1,1,1],yaw=o.lobes?0:h(0)*6.28,S=new Soup(),up=new T.Vector3(0,1,0),hedge=h(31)>.6;
- L.forEach(([lx,ly,lz,lr,sqy=.9,sqxz=1],k)=>{const c=new T.Vector3(lx*r*st[0],ly*r*st[1],lz*r*st[2]).applyAxisAngle(up,yaw),q=1+.12*(h(12+k)-.5),ry=lr*r*sqy*st[1]*q*1.3;c.y-=ry*.2;// the cluster is top-heavy: sit it down
-  cluster(S,new T.Matrix4().compose(c,new T.Quaternion().setFromAxisAngle(up,h(5+k)*6.28),new T.Vector3(lr*r*sqxz*st[0]*q*1.02,ry,lr*r*sqxz*st[2]*q*1.02)),hedge?TREE_PAL.hedge:TREE_PAL.bush,h(20+k)*977+k,o.soft&&!o.low&&k===0?6:5,.96+.1*h(25+k));});
+ L.forEach(([lx,ly,lz,lr,sqy=.9,sqxz=1],k)=>{const c=new T.Vector3(lx*r*st[0],ly*r*st[1],lz*r*st[2]).applyAxisAngle(up,yaw),q=1+.12*(h(12+k)-.5),ry=lr*r*sqy*st[1]*q*1.15;
+  mound(S,[c.x,c.y,c.z],lr*r*sqxz*st[0]*q*1.02,ry,lr*r*sqxz*st[2]*q*1.02,o.foot??null,h(5+k)*6.28,hedge?TREE_PAL.hedge:TREE_PAL.bush,h(20+k)*977+k,o.soft&&!o.low&&k===0?6:5,.96+.1*h(25+k));});
  const leaves=S.geometry();(leaves as unknown as {type:string}).type=FOLIAGE_TYPE;return {leaves,shade:new Float32Array(S.c),triangles:S.triangles,paint:'#ffffff'};
 }
+/** One small mound (a shrub in a tub, a clump of flowers in a bed) in place of a 20-sided ball: 20 triangles too. `flower`: the leaves of the
+ *  cap and the whorls take the bloom's paint over a green body. Its colours ride in userData.leafShade (white paint), as `comicLobe`. */
+export function comicClump(rx:number,ry:number,rz:number,seed:number,foot:number,flower?:string):T.BufferGeometry{
+ const S=new Soup(),P=flower?{top:flower,mid:flower,under:TREE_PAL.bush.mid}:spotHash(seed,2,9)>.5?TREE_PAL.hedge:TREE_PAL.bush;mound(S,[0,0,0],rx,ry,rz,foot,spotHash(seed,1,7)*6.28,P,seed*3.7+1,5,.96+.1*spotHash(seed,3,5));
+ const g=S.geometry();(g as unknown as {type:string}).type=FOLIAGE_TYPE;g.userData.leafShade=new Float32Array(S.c);return g;}
 /** A comic conifer (pineTiers' data and envelope: radius 1.6 s, 4.2 s tall from `base`): three skirts of drooping boughs, scalloped rims. */
 export function comicPine(x:number,z:number,s:number,o:{low?:boolean;base?:number}={}):{leaves:T.BufferGeometry;shade:Float32Array;triangles:number;top:number;paint:string}{
  const h=(k:number)=>spotHash(x,z,60+k),size=treeSize(x,z),S=new Soup(),P=TREE_PAL.conifer,top=lin(P.top),mid=lin(P.mid),under=lin(P.under);s*=size.height;const base=(o.base??1.9)*s;
@@ -192,4 +213,4 @@ export function comicLobe(r:number,seed:number,sides=6):T.BufferGeometry{const S
  const g=S.geometry();(g as unknown as {type:string}).type=FOLIAGE_TYPE;g.userData.leafShade=new Float32Array(S.c);return g;}
 /** Hand the shipped tree builders to this kit (comic look only; safe to call from every world file, runs once). */
 let installed=false;
-export function installComicTrees(){if(installed||!comicOn()||comicDevFlag('ctrees')==='0')return;/* dev: &dev_ctrees=0 = the shipped trees in the comic look (before / after) */installed=true;setComicTreeKit({tree:comicTree,bush:comicBush,pine:comicPine,hedgeClump:comicHedgeClump,lobe:comicLobe});}
+export function installComicTrees(){if(installed||!comicOn()||comicDevFlag('ctrees')==='0')return;/* dev: &dev_ctrees=0 = the shipped trees in the comic look (before / after) */installed=true;setComicTreeKit({tree:comicTree,bush:comicBush,pine:comicPine,hedgeClump:comicHedgeClump,lobe:comicLobe,clump:comicClump});}

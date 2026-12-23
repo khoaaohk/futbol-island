@@ -72,7 +72,7 @@ function roleOf(m,info){const fr=info?info.frames:[],inWorld=fr.length&&fr[0].en
  if(inWorld&&!fr[0].startsWith('mat@')&&m.vertexColors&&em==='ffd294'&&!m.map)return 'windowPaint';
  if(em==='d3ac72')return 'gardenBedPaint';
  return null;}
-const ROLE_COUNT={windowPaint:1,lampLens:1,gardenBedPaint:2,arcadeNeonGlass:1,arcadeNeonGlow:1};
+const ROLE_COUNT={windowPaint:1,lampLens:1,gardenBedPaint:1/* 2 until Dec 23 2026: the comic beds' plants carry their greens in the vertices, one white paint for all */,arcadeNeonGlass:1,arcadeNeonGlow:1};
 /** Leftover classification: LIVE objects keep a small runtime constructor (they change after the build). */
 const LIVE_RULES=[
  [/^train-tunnel$/,'trainTube','buildTrainWorld(...).tubeRoot (group train-tunnel: tube, plug, 20 catenary meshes sharing one 98k-vertex geometry)','tubeRoot is shown near the portals by train.update, boreDepth() reads it, catenary spans by catC/catSpan: P2b splits a tube + catenary constructor out of buildTrainWorld, fed by the track tables (no other builder)'],

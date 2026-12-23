@@ -8,9 +8,9 @@
 //    Pieces go through world.ts `put`, so they merge into the chunk's paint batch and take its baked light (walls darken to the foot).
 import {stairTint} from './stairShade';
 import * as T from 'three';
-import {softOn,puffLevel,SoftBoxGeometry,puffRun,tintFromTo,type RunPt,type RunOpts} from '../graphics/softBox';
+import {softOn,puffLevel,joineryRadius,SoftBoxGeometry,puffRun,tintFromTo,type RunPt,type RunOpts} from '../graphics/softBox';
 /** Inflate pass (Nov 27 2026): wall copings, piers and caps as pillowed chamfer pieces (`?puff=0` = the boxes). */
-const pbox=(w:number,h:number,d:number):T.BufferGeometry=>{const p=puffLevel();return p>0?new SoftBoxGeometry(w,h,d,{seg:0,puff:p,openBottom:true}):new T.BoxGeometry(w,h,d);};
+const pbox=(w:number,h:number,d:number,low=false/* below the knee: nobody sees its underside */):T.BufferGeometry=>{/* cut stone (Dec 23 2026): puffed, a pier's cap was a lens lying on a bolster */const flat=h<.3;return puffLevel()>0?new SoftBoxGeometry(w,h,d,{seg:0,radius:joineryRadius(Math.min(w,h,d),flat),openBottom:low||!flat}):new T.BoxGeometry(w,h,d);};
 import {elevationOn} from './elevation';
 import {comicOn} from '../graphics/comicLook';
 import {broadleafTreesOn,hedgeClump} from './broadleafTrees';
@@ -199,7 +199,7 @@ function wall(t:Tools,pts:readonly WallPt[],o:{hedge:boolean;buttress:boolean},s
  return tris;
 }
 /** A pier (the end of a wall, the sides of a stair's mouth): a square post with a cap, from below the ground at its spot. */
-function pier(t:Tools,x:number,z:number,top:number){const foot=Math.min(westNatural(x,z),top)-.5,h=top-foot;t.put(pbox(1.03,h,1.03),WALL.stone,x,foot+h/2,z);/* 1.5 cm proud: the wall's and the hedge's ends stop in the pier's own face plane at a stair's mouth (flicker) */t.put(pbox(1.2,.16,1.2),WALL.coping,x,top+.08,z);t.obstacles.push({x,z,w:1,d:1});return 24;}
+function pier(t:Tools,x:number,z:number,top:number,low=false){const foot=Math.min(westNatural(x,z),top)-.5,h=top-foot;t.put(pbox(1.03,h,1.03),WALL.stone,x,foot+h/2,z);/* 1.5 cm proud: the wall's and the hedge's ends stop in the pier's own face plane at a stair's mouth (flicker) */t.put(pbox(1.2,.16,1.2,low),WALL.coping,x,top+.08,z);t.obstacles.push({x,z,w:1,d:1});return 24;}
 const stairLength=(s:Stair)=>{for(let d=s.inset+.25;d<s.len;d+=.25)if(WEST.terrace-s.slope*d<=westNatural(s.x+s.dx*d,s.z+s.dz*d)+.02)return d;return s.len;};
 function stairs(t:Tools,s:Stair){
  const L=stairLength(s),rise=.14,run=rise/s.slope,n=Math.ceil(L/run),px=-s.dz,pz=s.dx;let tris=0;
@@ -220,7 +220,7 @@ function stairs(t:Tools,s:Stair){
   else{tris+=sweep(t,out,WALL.stone,[[.25,'foot',-.5],[.25,'top',0],[-.25,'top',0],[-.25,'foot',-.5]]);tris+=sweep(t,out,WALL.coping,[[.31,'top',-.03],[.31,'top',.12],[-.31,'top',.12],[-.31,'top',-.03]],true);}
   const mx=s.x+s.dx*(L+s.inset)/2+px*side*(s.w/2+.25),mz=s.z+s.dz*(L+s.inset)/2+pz*side*(s.w/2+.25);t.obstacles.push({x:mx,z:mz,w:s.dx?L-s.inset:.5,d:s.dx?.5:L-s.inset});
   tris+=pier(t,s.x+s.dx*(s.inset-.5)+px*side*(s.w/2+.5),s.z+s.dz*(s.inset-.5)+pz*side*(s.w/2+.5),WEST.terrace+WALL.copingH+WALL.hedgeH+.12);
-  tris+=pier(t,s.x+s.dx*(L+.3)+px*side*(s.w/2+.25),s.z+s.dz*(L+.3)+pz*side*(s.w/2+.25),westNatural(s.x+s.dx*L,s.z+s.dz*L)+1);}
+  tris+=pier(t,s.x+s.dx*(L+.3)+px*side*(s.w/2+.25),s.z+s.dz*(L+.3)+pz*side*(s.w/2+.25),westNatural(s.x+s.dx*L,s.z+s.dz*L)+1,true);}
  return tris;
 }
 /** Stadium Plaza's garden walls (audit, Nov 26 2026): from the play camera the 7.6% plaza read as flat ground. A low coursed wall
@@ -236,7 +236,7 @@ function plazaWalls(t:Tools){
     else{tris+=blockFace(t,[{x:a,z:z-h,top,foot:fa},{x:b,z:z-h,top,foot:fb}],WALL.stone,0,.3,k+side*5+x0);tris+=blockFace(t,[{x:b,z:z+h,top,foot:fb},{x:a,z:z+h,top,foot:fa}],WALL.stone,0,.3,k+side*7+x0+1);
     t.put(pbox(len,.12,PLAZA_WALL.thick+.14),WALL.coping,(a+b)/2,top+.06,z);tris+=12;}
     // the pier at the segment's lower end (and one at the run's top): the step happens behind it
-    for(const px of k?[b]:[a,b]){const g=westGround(px,z),ph=top+.22-g+.3;t.put(pbox(.66,ph,.66),WALL.pilaster,px,g-.3+ph/2,z);t.put(pbox(.8,.16,.8),WALL.coping,px,top+.25/* seated on the pier's rounded head */,z);tris+=24;}}
+    for(const px of k?[b]:[a,b]){const g=westGround(px,z),ph=top+.22-g+.3;t.put(pbox(.66,ph,.66),WALL.pilaster,px,g-.3+ph/2,z);t.put(pbox(.8,.16,.8,true),WALL.coping,px,top+.25/* seated on the pier's rounded head */,z);tris+=24;}}
    t.obstacles.push({x:(x0+x1)/2,z,w:x1-x0+.6,d:.6});}}
  return tris;
 }

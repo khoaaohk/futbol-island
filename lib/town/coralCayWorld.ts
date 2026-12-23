@@ -1,9 +1,10 @@
+import {bothFaces} from './signPosts';
 import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 // Coral Cay scenery (Sep 29 2026, revision 2): the winding, beach-lined causeway, its two sandbar stops and the
 // irregular tropical cay with its beach-soccer court. Built inside buildTown with the island's own helpers
 // (box/palm/house/sign…), so every mesh joins the existing 50 m spatial paint batches: no new materials beyond palette
 // colours, no animation, no per-frame work. Shapes come from coralCay.ts, which movement, flight and the maps also read.
-import {comicOn} from '../graphics/comicLook';import {fruitTrunk,seedAt,crate as kitCrate,railPost,KitBuilder,COMIC_PAINT} from './comicProps';import {facadesOn,landmarkFrontOn} from './comicFacadesDress';
+import {comicOn} from '../graphics/comicLook';import {fruitTrunk,seedAt,crate as kitCrate,football,railPost,KitBuilder,COMIC_PAINT} from './comicProps';import {facadesOn,landmarkFrontOn} from './comicFacadesDress';
 import {groundingOn,registerUpright,UPRIGHT_SINK} from './grounding';
 import {lampPost} from './lampPost';
 import * as T from 'three';
@@ -22,7 +23,7 @@ import {LOUNGER,SET_LOUNGER,loungerBack,caySetSign,caySetNudge,CAY_SET_SEATS} fr
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
 import {tintGroundMesh} from '../graphics/groundTint';
 import {surfOn} from './surfaceEdges';
-import {broadleafTreesOn,broadleafBush,spotHash,comicTreeKit,CAY_PAIR_LOBES,CAY_TRIO_LOBES} from './broadleafTrees';import {installComicTrees} from './comicTrees';installComicTrees();
+import {broadleafTreesOn,broadleafBush,putClump,spotHash,comicTreeKit,CAY_PAIR_LOBES,CAY_TRIO_LOBES} from './broadleafTrees';import {installComicTrees} from './comicTrees';installComicTrees();
 import {softOn,softLow,pebbleGeometry} from '../graphics/softBox';
 import {hutWall,thatchRoof,hutDoor,hutTrim,hutWindow,onDrum,type HutPart} from './thatchHut';
 import {islandArch,ARCH_LANTERN_COLOR} from './islandArch';
@@ -266,9 +267,9 @@ export function* buildCoralCay__steps(t:CayTools){
   // The kerb fills the asphalt's hole exactly (island = roadInner, circumscribed 40-gon): the old 6.6 m low-poly kerb left a
   // ragged ring of cay lawn/sand showing between it and the asphalt (Oct 15 2026).
   {const kerbR=R.island/Math.cos(Math.PI/40);put(new T.CylinderGeometry(kerbR,kerbR,.3,40),'#d2bc94',R.x,.12,R.z);}const lawn=new T.CircleGeometry(R.island-.35,40);lawn.rotateX(-Math.PI/2);flat(put(lawn,'#739568',R.x,.285,R.z));
-  palm(R.x-2,R.z-1.5,6.2);for(let k=0;k<6;k++){if(paceDue())yield;const a=k*1.05,b=put(new T.IcosahedronGeometry(.4,0),k%2?'#c2458f':'#f4cc7c',R.x+Math.cos(a)*4.6,.55,R.z+Math.sin(a)*4.6);b.scale.y=.7;}
-  box(1.6,.9,1.6,'#eddfbb',R.x+2,.75,R.z+1.2);const ball=put(new T.IcosahedronGeometry(1.1,1),'#f4edd3',R.x+2,2.3,R.z+1.2);ball.userData.skipRoofObstacle=true;
-  for(const [dx,dy,dz] of [[0,1,0],[1,.2,.3],[-.8,.3,.6],[.3,.4,-1],[-.5,-.2,-.8]] as [number,number,number][]){if(paceDue())yield;const l=Math.hypot(dx,dy,dz),patch=put(new T.IcosahedronGeometry(.34,0),'#294f43',R.x+2+dx/l*1.02,2.3+dy/l*1.02,R.z+1.2+dz/l*1.02);patch.scale.set(1,.35,1);}
+  palm(R.x-2,R.z-1.5,6.2);for(let k=0;k<6;k++){if(paceDue())yield;const a=k*1.05,bx=R.x+Math.cos(a)*4.6,bz=R.z+Math.sin(a)*4.6,c=k%2?'#c2458f':'#f4cc7c';putClump(put,[.46,.34,.46],-.28,bx,.55,bz,()=>{const b=put(new T.IcosahedronGeometry(.4,0),c,bx,.55,bz);b.scale.y=.7;return b;},c);}
+  box(1.6,.9,1.6,'#eddfbb',R.x+2,.75,R.z+1.2);const kit=comicOn()?football(1.1,'#294f43',true):null,ball=put(kit?kit.geometry:new T.IcosahedronGeometry(1.1,1),kit?'#ffffff':'#f4edd3',R.x+2,2.3,R.z+1.2);ball.userData.skipRoofObstacle=true;if(kit)ball.userData.vertexTint=kit.tint;/* Dec 23 2026: a real ball's panels; the patches were flat discs that stuck out of it like shelves */
+  else for(const [dx,dy,dz] of [[0,1,0],[1,.2,.3],[-.8,.3,.6],[.3,.4,-1],[-.5,-.2,-.8]] as [number,number,number][]){if(paceDue())yield;const l=Math.hypot(dx,dy,dz),patch=put(new T.IcosahedronGeometry(.34,0),'#294f43',R.x+2+dx/l*1.02,2.3+dy/l*1.02,R.z+1.2+dz/l*1.02);patch.scale.set(1,.35,1);}
   obstacles.push({x:R.x,z:R.z,w:R.island*2,d:R.island*2,cornerRadius:R.island});}if(paceDue())yield;
  // ---- Coral Cay Konbini (Sep 29 2026): Island Square's convenience store, again, facing the roundabout. Same recipe
  // (sign style, glazed front, sliding doors, stripe fascia, flat canopy) but its own beach look (user: "vary slightly"):
@@ -345,12 +346,12 @@ export function* buildCoralCay__steps(t:CayTools){
  }if(paceDue())yield;
  function teachingBoard(text:string,x:number,z:number,w=7.4){
   prop('sign',()=>{box(w+.2,.8,.14,'#9d805b',x,1.8,z);for(const dx of [-w/2+.3,w/2-.3])cylinder(.075,2.15,'#9d805b',x+dx,1.075,z);
-  sign(text,w,.65,x,1.8,z+.08,'#477c6a');});obstacles.push({x,z,w:w+.2,d:.3});
+  bothFaces(sign(text,w,.65,x,1.8,z+.08,'#477c6a'),.16);});obstacles.push({x,z,w:w+.2,d:.3});
  }if(paceDue())yield;
  /** Name board on two posts over a spur entrance, clear of the spur rails. */
  /* rail audit Nov 27 (owner 269 "plain blue box on the shore road"): the board's back was the sign's dark green, a blank slab from
   the trestle; it is timber now, like the posts (same paint batch, 0 draws) */
- function postSign(text:string,x:number,z:number){prop('sign',()=>{box(6.3,.7,.12,'#9d805b',x,2.2,z);for(const dx of [-3.1,3.1])cylinder(.07,2.5,'#9d805b',x+dx,1.25,z);sign(text,6,.55,x,2.2,z+.07,'#294f43','#f4cc7c');});for(const dx of [-3.1,3.1])obstacles.push({x:x+dx,z,w:.2,d:.2});}if(paceDue())yield;
+ function postSign(text:string,x:number,z:number){prop('sign',()=>{box(6.3,.7,.12,'#9d805b',x,2.2,z);for(const dx of [-3.1,3.1])cylinder(.07,2.5,'#9d805b',x+dx,1.25,z);bothFaces(sign(text,6,.55,x,2.2,z+.07,'#294f43','#f4cc7c'),.14);});for(const dx of [-3.1,3.1])obstacles.push({x:x+dx,z,w:.2,d:.2});}if(paceDue())yield;
  /** Flat outline slab (built relative to its centre) — the sandbars' irregular sand and wet rim. */
  function outlineSlab(points:{x:number;z:number}[],cx:number,cz:number,scale:number,top:number,depth:number,color:string){
   const shape=new T.Shape();points.forEach((p,i)=>{const x=(p.x-cx)*scale,z=-(p.z-cz)*scale;i?shape.lineTo(x,z):shape.moveTo(x,z);});shape.closePath();
@@ -428,7 +429,7 @@ export function* buildCoralCay__steps(t:CayTools){
  for(const side of [-1,1])box(CAY_PLAZA.w,.12,.22,'#d2bc94',CAY_PLAZA.x,-.03,CAY_PLAZA.z+side*CAY_PLAZA.d/2);if(paceDue())yield;
  for(let x=CAY_PLAZA.x-CAY_PLAZA.w/2+3;x<CAY_PLAZA.x+CAY_PLAZA.w/2;x+=3)box(.035,.008,CAY_PLAZA.d-.4,'#d2bc94',x,-.03,CAY_PLAZA.z);if(paceDue())yield;
  // A ring of palms around a planted centre; tables and planters at the edges keep the crossing open.
- cylinder(3,.5,'#d2bc94',CAY_PLAZA.x+4,.2,CAY_PLAZA.z-6);if(paceDue())yield;put(new T.IcosahedronGeometry(1.6,0),'#739568',CAY_PLAZA.x+4,1,CAY_PLAZA.z-6);if(paceDue())yield;obstacles.push({x:CAY_PLAZA.x+4,z:CAY_PLAZA.z-6,w:6,d:6,cornerRadius:3});if(paceDue())yield;
+ cylinder(3,.5,'#d2bc94',CAY_PLAZA.x+4,.2,CAY_PLAZA.z-6);if(paceDue())yield;putClump(put,[1.7,1.5,1.7],-.57,CAY_PLAZA.x+4,1,CAY_PLAZA.z-6,()=>put(new T.IcosahedronGeometry(1.6,0),'#739568',CAY_PLAZA.x+4,1,CAY_PLAZA.z-6));if(paceDue())yield;obstacles.push({x:CAY_PLAZA.x+4,z:CAY_PLAZA.z-6,w:6,d:6,cornerRadius:3});if(paceDue())yield;
  palm(CAY_PLAZA.x+4,CAY_PLAZA.z-6,6.4);if(paceDue())yield;
  // The east palm stands at the plaza's east edge (Nov 14 2026: at +9,+10 its canopy hid the player at the Bug Squad gashapon).
  for(const [x,z] of [[CAY_PLAZA.x-9,CAY_PLAZA.z+10],[CAY_PLAZA.x+13,CAY_PLAZA.z+5]])palm(x,z,6);if(paceDue())yield;
@@ -537,10 +538,10 @@ export function* buildCoralCay__steps(t:CayTools){
   const along=(i:number)=>{const out:number[]=[];for(let x=F.crops.x0+.8;x<=F.crops.x1-.8;x+=1.5)if(Math.abs(x-F.beachTrack.x)>F.beachTrack.w/2+.5)out.push(x);void i;return out;};
   let n=0;
   for(const z of rowsIn(-128,-122.5))for(const x of along(0)){if(paceDue())yield;const h=1.3+rnd(n,1)*.4;cylinder(.05,h,'#8baa69',x,h/2,z);for(const s of [-1,1]){if(paceDue())yield;const leaf=box(.5,.04,.12,'#7a9e67',x+s*.2,h*.55,z);leaf.rotation.z=s*.5;}box(.1,.28,.1,'#e8be71',x+.08,h*.7,z);n++;} // Maize
-  for(const z of rowsIn(-122,-117.5))for(const x of along(1)){if(paceDue())yield;const g=put(new T.IcosahedronGeometry(.3+rnd(n,2)*.08,0),n%2?'#8baa69':'#7a9e67',x,.18,z);g.scale.y=.6;n++;} // Leafy greens
-  for(const z of rowsIn(-117,-113))for(const x of along(2)){if(paceDue())yield;box(.04,1.1,.04,'#9d805b',x,.55,z);put(new T.IcosahedronGeometry(.32,0),'#5b895e',x,.7,z);for(let k=0;k<3;k++)put(new T.IcosahedronGeometry(.08,0),'#d9534a',x+(k-1)*.18,.55+k*.12,z+.2);n++;} // Tomatoes on stakes
+  for(const z of rowsIn(-122,-117.5))for(const x of along(1)){if(paceDue())yield;const r=.3+rnd(n,2)*.08,k=n;putClump(put,[r*1.15,r*.8,r*1.15],-.18,x,.18,z,()=>{const g=put(new T.IcosahedronGeometry(r,0),k%2?'#8baa69':'#7a9e67',x,.18,z);g.scale.y=.6;return g;});n++;} // Leafy greens
+  for(const z of rowsIn(-117,-113))for(const x of along(2)){if(paceDue())yield;box(.04,1.1,.04,'#9d805b',x,.55,z);putClump(put,[.32,.4,.32],-.42,x,.62,z,()=>put(new T.IcosahedronGeometry(.32,0),'#5b895e',x,.7,z));for(let k=0;k<3;k++)put(new T.IcosahedronGeometry(.08,0),'#d9534a',x+(k-1)*.18,.55+k*.12,z+.2);n++;} // Tomatoes on stakes
   for(const z of rowsIn(-110,-104.5))for(const x of along(3)){if(paceDue())yield;if(Math.hypot(x-F.scarecrow.x,z-F.scarecrow.z)<1.4)continue;const m=put(new T.IcosahedronGeometry(.34,0),'#8b6a4a',x,.05,z);m.scale.y=.4;put(new T.IcosahedronGeometry(.18,0),'#739568',x,.22,z);n++;} // Sweet potatoes
-  for(const z of rowsIn(-104,-91))for(const x of along(4)){if(paceDue())yield;put(new T.IcosahedronGeometry(.26,0),'#5b895e',x,.18,z);box(.08,.14,.08,n%3?'#e8a33d':'#d9534a',x+.17,.24,z+.14);n++;} // Peppers
+  for(const z of rowsIn(-104,-91))for(const x of along(4)){if(paceDue())yield;putClump(put,[.3,.28,.3],-.18,x,.18,z,()=>put(new T.IcosahedronGeometry(.26,0),'#5b895e',x,.18,z));box(.08,.14,.08,n%3?'#e8a33d':'#d9534a',x+.17,.24,z+.14);n++;} // Peppers
   // Orchard: mango and citrus trees in rows, papayas at the ends, bananas along the east fence.
   const trees=CORAL_ORCHARD;
   trees.forEach(([x,z,kind],i)=>{prop('tree',()=>{
@@ -691,7 +692,7 @@ export function* buildCoralCay__steps(t:CayTools){
    obstacles.push({x:h.x,z:h.z+.8,w:w+.4,d:d+2});}
   // A small garden: flower shrubs and a low side fence on the garden side.
   // (the hut beside the station: 1.7 m further from the platform. The railway moves small things that stand too near it, each on its own: a fence post had left its fence, a flower its bush)
-  const gx=h.x+(i%2?-3.6:3.6),g0=h.z-(h.porch===false?1.7:0);for(let k=0;k<2;k++){const gz=g0+1+k*1.4,b=broadleafBush(gx,gz,.52,{low:true}),lp=b.leaves.getAttribute('position');let m=0,lo=0;for(let q=1;q<lp.count;q++){if(lp.getY(q)>lp.getY(m))m=q;if(lp.getY(q)<lp.getY(lo))lo=q;}const by=Math.min(.36,-lp.getY(lo)-.04),tip=[gx+lp.getX(m),by+lp.getY(m),gz+lp.getZ(m)] as const;put(b.leaves,b.paint??'#5b895e',gx,by,gz).userData.leafShade=b.shade;put(new T.IcosahedronGeometry(.12,0),k?'#c2458f':'#f4cc7c',...tip);}// was a faceted ball with the flower floating 15 cm beside it
+  const gx=h.x+(i%2?-3.6:3.6),g0=h.z-(h.porch===false?1.7:0);for(let k=0;k<2;k++){const gz=g0+1+k*1.4,b=broadleafBush(gx,gz,.52,{low:true,foot:-.4}),lp=b.leaves.getAttribute('position');let m=0,lo=0;for(let q=1;q<lp.count;q++){if(lp.getY(q)>lp.getY(m))m=q;if(lp.getY(q)<lp.getY(lo))lo=q;}const by=Math.min(.36,-lp.getY(lo)-.04),tip=[gx+lp.getX(m),by+lp.getY(m),gz+lp.getZ(m)] as const;put(b.leaves,b.paint??'#5b895e',gx,by,gz).userData.leafShade=b.shade;put(new T.IcosahedronGeometry(.12,0),k?'#c2458f':'#f4cc7c',...tip);}// was a faceted ball with the flower floating 15 cm beside it
   {const fx=gx+(i%2?-.8:.8);for(const dz of [-1.5,-.5,.5,1.5])put(new T.BoxGeometry(.09,1.05,.09),'#eddfbb',fx,.2,g0+1.6+dz);for(const y of [.26,.56])put(new T.BoxGeometry(.05,.12,3.2),'#eddfbb',fx,y,g0+1.6);}// four posts and two rails (was one 3.2 m plank on edge, its ends over the slope)
   obstacles.push({x:gx+(i%2?-.8:.8),z:g0+1.6,w:.12,d:3.2});
  });if(paceDue())yield;
@@ -722,9 +723,9 @@ export function* buildCoralCay__steps(t:CayTools){
  // The farm (FARM fence, plus a metre) keeps its own planting: no lawn palms or shrub clumps inside it.
  const inFarm=(x:number,z:number)=>x>FARM.fence[0].x-1.5&&x<FARM.fence[1].x+1.5&&z>FARM.fence[0].z-1.5&&z<FARM.fence[5].z+1.5;if(paceDue())yield;
  const inland=(x:number,z:number,margin:number)=>onCay(x,z)&&distanceToCayShore(x,z)>margin&&!inFarm(x,z)&&!inHostelArea(x,z)&&!onCourtBeach(x,z);if(paceDue())yield;
- for(const [x,z] of [[523,-170],[541,-168.6],[560,-168.6],[578,-172.5],[617,-186],[659,-186],[604,-140]])if(inland(x,z,14)){prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(x,z,1,{soft:true,low:depthLowTier(),lobes:CAY_PAIR_LOBES});put(b.leaves,b.paint??'#5b895e',x,.45,z).userData.leafShade=b.shade;return;}for(const [dx,r,c] of [[-.6,.7,'#5b895e'],[.5,.6,'#7a9e67']] as [number,number,string][]){const shrub=put(new T.IcosahedronGeometry(r,1),c,x+dx,.45,z);shrub.scale.y=.75;}});obstacles.push({x,z,w:1.8,d:1.2});}if(paceDue())yield;
+ for(const [x,z] of [[523,-170],[541,-168.6],[560,-168.6],[578,-172.5],[617,-186],[659,-186],[604,-140]])if(inland(x,z,14)){prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(x,z,1,{soft:true,low:depthLowTier(),lobes:CAY_PAIR_LOBES,foot:-.48});put(b.leaves,b.paint??'#5b895e',x,.45,z).userData.leafShade=b.shade;return;}for(const [dx,r,c] of [[-.6,.7,'#5b895e'],[.5,.6,'#7a9e67']] as [number,number,string][]){const shrub=put(new T.IcosahedronGeometry(r,1),c,x+dx,.45,z);shrub.scale.y=.75;}});obstacles.push({x,z,w:1.8,d:1.2});}if(paceDue())yield;
  [[525,-205],[543,-216],[559,-199],[585,-222],[604,-209],[619,-233],[667,-222],[686,-181],[696,-150],[673,-101],[648,-112],[620,-101],[568,-110],[548,-112],[610,-127],[531,-118],[640,-240],[700,-130],[626,-173],[646,-146],[621,-146],[636,-193],[560,-80],[620,-78]].forEach(([x,z],i)=>{if(inland(x,z,12)&&!inGashaponView(x,z))palm(x,z,5.4+jitter(i,9)*1.4);});if(paceDue())yield;
- for(const [x,z] of [[537,-200],[577,-205],[612,-218],[681,-160],[660,-104],[577,-120],[540,-124]])if(inland(x,z,12)){prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(x,z,1,{soft:true,low:depthLowTier(),lobes:CAY_TRIO_LOBES});put(b.leaves,b.paint??'#6a9662',x,.4,z).userData.leafShade=b.shade;return;}for(let k=0;k<3;k++){const shrub=put(new T.IcosahedronGeometry(.55+k*.12,1),k%2?'#7a9e67':'#5b895e',x+(k-1)*.9,.4,z+(k%2)*.5);shrub.scale.y=.75;}});obstacles.push({x,z:z+.25,w:3,d:1.4});}if(paceDue())yield;
+ for(const [x,z] of [[537,-200],[577,-205],[612,-218],[681,-160],[660,-104],[577,-120],[540,-124]])if(inland(x,z,12)){prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(x,z,1,{soft:true,low:depthLowTier(),lobes:CAY_TRIO_LOBES,foot:-.43});put(b.leaves,b.paint??'#6a9662',x,.4,z).userData.leafShade=b.shade;return;}for(let k=0;k<3;k++){const shrub=put(new T.IcosahedronGeometry(.55+k*.12,1),k%2?'#7a9e67':'#5b895e',x+(k-1)*.9,.4,z+(k%2)*.5);shrub.scale.y=.75;}});obstacles.push({x,z:z+.25,w:3,d:1.4});}if(paceDue())yield;
  return {lampSites,farmDecor,destinations:[{name:'Coral Cay Plaza',x:CAY_PLAZA.x,z:CAY_PLAZA.z+8},{name:'Beach Soccer Court',x:BEACH_COURT.x,z:BEACH_COURT.z+BEACH_COURT.width/2+2},{name:'Sharks Beach',x:SHARKS_BEACH.x,z:SHARKS_BEACH.z+8},{name:'Coral Cay Farm',x:FARM.crops.x0-1.5,z:FARM.track.z},{name:'Coral Cay Hostel',x:HOSTEL.x,z:HOSTEL_PATHS[0][1]},{name:'Hostel homes',x:HOSTEL_PATHS[2][0],z:-104},{name:'Farm beach gate',x:FARM.beachTrack.x,z:FARM.beachTrack.z1+1},...SANDBARS.map(s=>({name:s.name,x:s.x,z:s.z}))]};
 }
 /** title-smooth: the same build in one call (other callers, tests); the warm uses buildCoralCay__steps. */

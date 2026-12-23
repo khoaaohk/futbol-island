@@ -260,7 +260,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
  /* stadium-fix2 (VERIFY-DEC11 #6): the hedgeClump read as little green pyramids on the grass; the island's own round 3-clump bush
     (broadleafBush, the shared foliage paint: 0 new materials) at half the old rhythm, and none within 16 m of a gate opening */
  function shrub(x:number,z:number,k:number){if(gatesXZ.some(g=>Math.hypot(x-g.x,z-g.z)<16)){reject('gate');return;}
-  prop('bush',()=>{const b=broadleafBush(x,z,.55*k,{low:true,lobes:SHRUB_LOBES});put(b.leaves,b.paint??LAND_C.hedge,x,.42*k,z).userData.leafShade=b.shade;});st.shrubs++;}
+  prop('bush',()=>{const b=broadleafBush(x,z,.55*k,{low:true,lobes:SHRUB_LOBES,foot:-.42*k-.05});put(b.leaves,b.paint??LAND_C.hedge,x,.42*k,z).userData.leafShade=b.shade;});st.shrubs++;}
  for(const p of plan.shrubs)shrub(p.x,p.z,.9);section('paving+kerb+shrubs');
  /* stadium-ground2: THE PERIMETER WALK (perimeterWalk.ts, landscape.ts plan.walk): the paving (the shop walk's colour + level) from the wall
     to the outer line, the edge band on that line (the shop walk's plaza-side edge: +-0.25 m) and the band's outer face (a kerb face from

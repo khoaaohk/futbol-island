@@ -1,3 +1,4 @@
+import {putClump} from './broadleafTrees';
 import * as T from 'three';import {bakedTexture} from './islandTextures';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {MUSEUM_BUILDING,MUSEUM_DOOR,MUSEUM_WING} from '../museum/museumDoors';
@@ -124,7 +125,7 @@ export function buildMuseumExterior(k:MuseumExteriorKit){
  for(const jz of [192,198])k.box(px1-px0,.25,.08,C.joint,pcx,-.14,jz);
  for(const [bx,bz] of [[156,191.2],[157,199.6],[180.2,195],[179.2,200.6]]){
   k.box(3.2,.5,1,C.planter,bx,.25,bz);k.box(3,.12,.8,C.green,bx,.52,bz);
-  for(const dx of [-.8,.7])k.put(new T.IcosahedronGeometry(.36,0),C.green,bx+dx,.72,bz);
+  for(const dx of [-.8,.7])putClump(k.put,[.44,.38,.4],-.18,bx+dx,.72,bz,()=>k.put(new T.IcosahedronGeometry(.36,0),C.green,bx+dx,.72,bz));
   k.obstacles.push({x:bx,z:bz,w:3.2,d:1});
  }
 }

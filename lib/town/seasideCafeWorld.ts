@@ -12,7 +12,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type {Obstacle} from './simulation';
 import {CAFE,CAFE_BALCONY_Y,CAFE_DECKS,CAFE_STEPS,CAFE_LADDER,CAFE_POSTS,CAFE_POST_R,CAFE_BOAT,CAFE_TABLES,CAFE_CHALKBOARD,CAFE_GARDEN_SIGN,CAFE_GARDEN,CAFE_NAME,CAFE_VIEW_SEAT,cafeViewSeatObstacles,cafeWalkSurfaces,type ChalkLine} from './seasideCafe';
 import {untaggedProp,type PropTagger} from '../graphics/propReactions';
-import {broadleafTreesOn,broadleafBush} from './broadleafTrees';
+import {broadleafTreesOn,broadleafBush,putClump} from './broadleafTrees';
 import {depthLowTier} from './townDepth';
 import {softOn,SoftBoxGeometry} from '../graphics/softBox';
 import {comicOn,comicDevFlag} from '../graphics/comicLook';
@@ -103,13 +103,13 @@ export function* buildSeasideCafe__steps(t:CafeTools):Generator<unknown,CafeBuil
   brail(bx0,bz1,bx1,bz1);brail(bx1,bz1,bx1,bz0);brail(bx0,bz0,bx1,bz0);brail(bx0,bz1,bx0,bz0);
   // planters hang on the outside of the front and east rails; flowers and trailing vines
   let i=0;const bloom=(x:number,yy:number,z:number)=>{put(new T.IcosahedronGeometry(.075,0),i%3?PINK:PINK2,x,yy,z);i++;};
-  for(let x=bx0+.4;x<bx1-.2;x+=.9){if(paceDue())yield;box(.8,.28,.3,LEAF_D,x,y-.02,bz1+.16);const g=put(new T.IcosahedronGeometry(.3,0),LEAF,x,y+.18,bz1+.2);g.scale.set(1.4,.7,.8);
+  for(let x=bx0+.4;x<bx1-.2;x+=.9){if(paceDue())yield;box(.8,.28,.3,LEAF_D,x,y-.02,bz1+.16);putClump(put,[.44,.24,.26],-.1,x,y+.18,bz1+.2,()=>{const g=put(new T.IcosahedronGeometry(.3,0),LEAF,x,y+.18,bz1+.2);g.scale.set(1.4,.7,.8);return g;});
    bloom(x-.2,y+.3,bz1+.32);bloom(x+.15,y+.26,bz1+.38);bloom(x+.3,y+.12,bz1+.4);
    if(jit(x)>.35){const h=.5+jit(x,2)*.9;box(.12,h,.08,LEAF,x+.1,y-.15-h/2,bz1+.3);bloom(x+.1,y-.2-h*.6,bz1+.36);}}
-  for(let z=bz0+.5;z<bz1-.3;z+=.95){if(paceDue())yield;box(.3,.28,.8,LEAF_D,bx1+.16,y-.02,z);const g=put(new T.IcosahedronGeometry(.3,0),LEAF,bx1+.2,y+.18,z);g.scale.set(.8,.7,1.4);
+  for(let z=bz0+.5;z<bz1-.3;z+=.95){if(paceDue())yield;box(.3,.28,.8,LEAF_D,bx1+.16,y-.02,z);putClump(put,[.26,.24,.44],-.1,bx1+.2,y+.18,z,()=>{const g=put(new T.IcosahedronGeometry(.3,0),LEAF,bx1+.2,y+.18,z);g.scale.set(.8,.7,1.4);return g;});
    bloom(bx1+.34,y+.3,z-.2);bloom(bx1+.38,y+.16,z+.25);if(jit(z,4)>.4){const h=.6+jit(z,5)*.8;box(.08,h,.12,LEAF,bx1+.3,y-.15-h/2,z);bloom(bx1+.36,y-.2-h*.5,z);}}
   // climbing greenery up the front corner post from the deck
-  for(let k=0;k<7;k++){if(paceDue())yield;const yy=F+.4+k*.48;const g=put(new T.IcosahedronGeometry(.22,0),k%2?LEAF:LEAF_D,x0-.05+jit(k,7)*.15,yy,zf+.05);g.scale.set(.8,1.1,.7);bloom(x0+.1,yy+.1,zf+.2);}}if(paceDue())yield;
+  for(let k=0;k<7;k++){if(paceDue())yield;const yy=F+.4+k*.48;putClump(put,[.2,.28,.18],-.2,x0-.05+jit(k,7)*.15,yy,zf+.05,()=>{const g=put(new T.IcosahedronGeometry(.22,0),k%2?LEAF:LEAF_D,x0-.05+jit(k,7)*.15,yy,zf+.05);g.scale.set(.8,1.1,.7);return g;});bloom(x0+.1,yy+.1,zf+.2);}}if(paceDue())yield;
  // ---- Upper floor (inset: the balcony walkway runs round it), its windows and French door, and the gable roof with the round sign.
  const uy=top+.08,uz=C.z-.3,ufront=uz+C.upperD/2;if(paceDue())yield;
  box(C.upperW,C.upperH,C.upperD,PLASTER,C.x,uy+C.upperH/2,uz);if(paceDue())yield;
@@ -177,13 +177,13 @@ export function* buildSeasideCafe__steps(t:CafeTools):Generator<unknown,CafeBuil
  CAFE_GARDEN.forEach((bed,bi)=>{const {x,z,w,d}=bed;
   skip(box(w,.1,d,SOIL,x,.05,z));for(const [ex,ez,ew,ed] of [[x,z-d/2,w+.2,.16],[x,z+d/2,w+.2,.16],[x-w/2,z,.16,d],[x+w/2,z,.16,d]])skip(box(ew,.16,ed,'#c4bdb0',ex,.08,ez));
   if(bed.kind==='hibiscus'){for(let i=0;i<6;i++){const px=x-w/2+.6+jit(i,bi)*(w-1.2),pz=z-d/2+.6+jit(i,bi+3)*(d-1.2);
-    prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(px,pz,.45,{soft:true,low:depthLowTier()});skip(put(b.leaves,b.paint??i%2?LEAF:LEAF_D,px,.42,pz)).userData.leafShade=b.shade;}else{const s=skip(put(new T.IcosahedronGeometry(.42,0),i%2?LEAF:LEAF_D,px,.42,pz));s.scale.y=.85;}
+    prop('bush',()=>{if(broadleafTreesOn()){const b=broadleafBush(px,pz,.45,{soft:true,low:depthLowTier(),foot:-.45});skip(put(b.leaves,b.paint??i%2?LEAF:LEAF_D,px,.42,pz)).userData.leafShade=b.shade;}else{const s=skip(put(new T.IcosahedronGeometry(.42,0),i%2?LEAF:LEAF_D,px,.42,pz));s.scale.y=.85;}
      for(let k=0;k<4;k++){const a=k*1.6+i;const f=skip(put(new T.IcosahedronGeometry(.11,0),k%2?RED:'#f07aa0',px+Math.cos(a)*.27,.55+jit(k,i)*.16,pz+Math.sin(a)*.27));f.scale.y=.6;}});}}
   else if(bed.kind==='daisy'){const n=Math.round(w*d*2.4);for(let i=0;i<n;i++){const px=x-w/2+.2+jit(i,bi+5)*(w-.4),pz=z-d/2+.2+jit(i,bi+9)*(d-.4);
     skip(put(new T.ConeGeometry(.09,.22,4),LEAF,px,.2,pz));const f=skip(put(new T.IcosahedronGeometry(.07,0),i%5===0?YEL:i%7===0?'#b98ae0':WHITE,px,.33,pz));f.scale.y=.5;}}
   else{// pink climbers on a trellis along the steps
    for(const zz of [z-d/2+.3,z+d/2-.3])skip(box(.07,1.6,.07,WOOD_D,x,.8,zz));for(const yy of [.6,1.1,1.55])skip(box(.05,.05,d-.5,WOOD,x,yy,z));
-   for(let i=0;i<14;i++){const zz=z-d/2+.5+i*(d-1)/13,yy=.35+jit(i,11)*1.2;const g=skip(put(new T.IcosahedronGeometry(.26,0),i%2?LEAF:LEAF_D,x+(jit(i,12)-.5)*.3,yy,zz));g.scale.set(.7,1,.9);
+   for(let i=0;i<14;i++){const zz=z-d/2+.5+i*(d-1)/13,yy=.35+jit(i,11)*1.2;putClump((g,c,px,py,pz)=>skip(put(g,c,px,py,pz)),[.24,.28,.27],-.2,x+(jit(i,12)-.5)*.3,yy,zz,()=>{const g=skip(put(new T.IcosahedronGeometry(.26,0),i%2?LEAF:LEAF_D,x+(jit(i,12)-.5)*.3,yy,zz));g.scale.set(.7,1,.9);return g;});
     for(let k=0;k<2;k++)skip(put(new T.IcosahedronGeometry(.08,0),k?PINK:PINK2,x+(k?.2:-.2),yy+.15,zz+(k?.1:-.1)));}}});if(paceDue())yield;
  // ---- Signs atlas (one texture, one material, one draw): round café sign | chalkboard | garden sign.
  const W=1024,H=comic?CAFE_COMIC_ATLAS_H:512;if(paceDue())yield;
