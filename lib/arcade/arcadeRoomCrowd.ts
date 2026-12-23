@@ -15,20 +15,18 @@ export type ArcadeCrowdOptions={scene:T.Scene;mobile:boolean;reduced?:boolean;ca
 const VISITOR_KEYS=Array.from({length:8},(_,i)=>`arcade-visitor-${i}`);
 const walkerSphere=new T.Sphere(new T.Vector3(),1.1);
 /** Parent owns all scheduling. Room disposal removes every rig and crowd-owned resource. */
-/** perf-dec23: one visitor per piece (each `yield` = a slice of the room's background build); createArcadeRoomCrowd runs it through. */
-export function* createArcadeRoomCrowdSteps({scene,mobile,reduced=false,cabinets,bounds,reactions,aisleGap=0}:ArcadeCrowdOptions){
+export function createArcadeRoomCrowd({scene,mobile,reduced=false,cabinets,bounds,reactions,aisleGap=0}:ArcadeCrowdOptions){
  const clampX=(x:number)=>T.MathUtils.clamp(x,bounds.minX+.35,bounds.maxX-.35),clampZ=(z:number)=>T.MathUtils.clamp(z,bounds.minZ+.35,bounds.maxZ-.35);
  const aisleX=clampX((bounds.minX+bounds.maxX)/2);
  const stations=cabinets.map((c,i)=>{const side=i%2?1:-1,s=Math.sin(c.yaw),k=Math.cos(c.yaw);return{x:clampX(c.x+s*1.8+k*.7*side),z:clampZ(c.z+k*1.8-s*.7*side),ax:clampX(c.x+s*3.05),az:clampZ(c.z+k*3.05),yaw:c.yaw+Math.PI,owner:-1};});
  const shadowGeometry=new T.CircleGeometry(.36,16),shadowMaterial=new T.MeshBasicMaterial({color:'#152e35',transparent:true,opacity:.23,depthWrite:false});
  const count=Math.min(mobile?3:5,stations.length);
- const member=(i:number)=>{const id=`arcade-visitor-${i}`,rig=createPlayer(id,'neutral',true,true),look=defaultBeanLookFor(id),station=stations[i];rig.root.name=id;rig.setProfile(profileFor('npc',37+i));rig.setBeanLook(look,{...DEFAULT_CASUAL_OUTFIT,shirt:look.body,shirt2:'#fff0cf'});scene.add(rig.root);station.owner=i;
+ const members=Array.from({length:count},(_,i)=>{const id=`arcade-visitor-${i}`,rig=createPlayer(id,'neutral',true,true),look=defaultBeanLookFor(id),station=stations[i];rig.root.name=id;rig.setProfile(profileFor('npc',37+i));rig.setBeanLook(look,{...DEFAULT_CASUAL_OUTFIT,shirt:look.body,shirt2:'#fff0cf'});scene.add(rig.root);station.owner=i;
   const shadow=new T.Mesh(shadowGeometry,shadowMaterial);shadow.rotation.x=-Math.PI/2;shadow.position.set(station.x,.083,station.z);scene.add(shadow);
   const motion:PlayerMotion={travelMode:'walk',facing:station.yaw,lookY:1.95};
   const arms=['left','right'].map(side=>({shoulder:rig.root.getObjectByName(`${side}-shoulder`)!,elbow:rig.root.getObjectByName(`${side}-elbow`)!}));
   const entering=i===count-1,entryX=clampX(2),entryZ=clampZ(bounds.maxZ-4);if(entering)shadow.position.set(entryX,.083,entryZ);
-  return{rig,shadow,motion,arms,social:null as SocialRoutine|null,socialAge:-1,socialPose:createSocialPose(),consoleBlend:0,greet:0,greetCooldown:0,playerNearby:false,x:entering?entryX:station.x,z:entering?entryZ:station.z,vx:0,vz:0,yaw:station.yaw,cabinet:i,previous:i,phase:(entering?'entry':'play') as 'entry'|'play'|'leave'|'aisle'|'cross'|'approach'|'arrive'|'exitAisle'|'exit'|'away',age:0,deadline:7+i*3.7,tx:entering?aisleX:station.x,tz:entering?entryZ:station.z,visits:0,yielding:false,laneX:clampX(aisleGap>0?aisleX+(i%2?1:-1)*(aisleGap+Math.floor(i/2)*1.05):aisleX+(i-(count-1)/2)*1.05),detour:null as {x:number;z:number;age:number}|null,detourCooldown:0};};
- const members:ReturnType<typeof member>[]=[];for(let i=0;i<count;i++){members.push(member(i));yield;}
+  return{rig,shadow,motion,arms,social:null as SocialRoutine|null,socialAge:-1,socialPose:createSocialPose(),consoleBlend:0,greet:0,greetCooldown:0,playerNearby:false,x:entering?entryX:station.x,z:entering?entryZ:station.z,vx:0,vz:0,yaw:station.yaw,cabinet:i,previous:i,phase:(entering?'entry':'play') as 'entry'|'play'|'leave'|'aisle'|'cross'|'approach'|'arrive'|'exitAisle'|'exit'|'away',age:0,deadline:7+i*3.7,tx:entering?aisleX:station.x,tz:entering?entryZ:station.z,visits:0,yielding:false,laneX:clampX(aisleGap>0?aisleX+(i%2?1:-1)*(aisleGap+Math.floor(i/2)*1.05):aisleX+(i-(count-1)/2)*1.05),detour:null as {x:number;z:number;age:number}|null,detourCooldown:0};});
  const live=members.map(()=>true);
  /** Calm (the hub's rest, arcadeRest.ts): nobody starts a new walk; a walk under way finishes at a cabinet. */
  let calm=false;
@@ -139,5 +137,3 @@ export function* createArcadeRoomCrowdSteps({scene,mobile,reduced=false,cabinets
  /** Party friends shown in the hub: that many visitors walk out (nearest the door first) and come back when friends leave. */
  setFriendSlots(n:number){friendSlots=Math.max(0,Math.min(members.length,Math.floor(n)||0));},get friendSlots(){return friendSlots;},reserve(id:number,routine:SocialRoutine){const m=members[id];if(!m||disposed)return false;m.social=routine;m.socialAge=-1;m.vx=m.vz=0;return true;},setSocialAge(id:number,age:number){const m=members[id];if(m)m.socialAge=age;},release(id:number){const m=members[id];if(m){m.social=null;m.socialAge=-1;m.greetCooldown=4;m.greet=0;}},dispose(){if(disposed)return;disposed=true;for(const m of members){m.rig.dispose();m.shadow.removeFromParent();}shadowGeometry.dispose();shadowMaterial.dispose();}};
 }
-export type ArcadeRoomCrowd=ReturnType<typeof createArcadeRoomCrowdSteps> extends Generator<unknown,infer R,unknown>?R:never;
-export function createArcadeRoomCrowd(o:ArcadeCrowdOptions):ArcadeRoomCrowd{const it=createArcadeRoomCrowdSteps(o);let r=it.next();while(!r.done)r=it.next();return r.value;}

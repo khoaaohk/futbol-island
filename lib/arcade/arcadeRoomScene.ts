@@ -4,11 +4,11 @@ import {wearBackpack} from '@/lib/graphics/backpack';import {arcadeApproachFront
 import {separateArcadeBody,arcadeFreeSpot,arcadeDetour} from './arcadeBodyCollision';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import {createArcadeRoomCrowdSteps} from './arcadeRoomCrowd';
+import {createArcadeRoomCrowd} from './arcadeRoomCrowd';
 import {createArcadeCabinetAttract} from './arcadeCabinetAttract';
 import {createBuildingGlow} from '../graphics/buildingGlow';
 import {createArcadeRoomSound} from '../audio/arcadeRoomSound';
-import {createArcadeRoomProps} from './arcadeRoomProps';
+import {createArcadeRoomPropsSteps} from './arcadeRoomProps';
 import {createClawRoom} from '../claw/clawRoom';
 import {frameCapSlot} from '../town/frameCap';
 import {createMatchBallTexture} from '../graphics/matchBallTexture';
@@ -171,8 +171,8 @@ function* arcadeSceneBody(canvas:HTMLCanvasElement,onNear:(id:ArcadeCabinetId|nu
  const ballEffects=createBallEffects();scene.add(ballEffects.root);ballEffects.root.visible=false;let ballEffectTail=0;
  const shot=createWalkBall(),reactions=createBallReactions(scene),shotPlayer={x:0,y:0,z:0,yaw:0};let shotHeldAt:number|null=null;
  yield;
- const props=createArcadeRoomProps(scene,comic);yield;/* Nov 21 2026: the playable Claw Club (lib/claw/clawRoom.ts): its zoom owns the camera while open */const claw=createClawRoom({scene,renderer,placement:props.claw.placement,lod:props.claw.lod,mobile,reduced});let clawIdle=0;const clawAt=new T.Vector3();const obstacles=[...props.colliders,{x:-13,z:2.5,halfX:1.2,halfZ:2,yaw:0},/* Dec 4 2026 (rc-lag12): the north lounge's collider {x:-13,z:-6} went too: the sofa was removed on Nov 22 for Flick It and FootGolf Island (line 109), its invisible box stayed and closed the way in to FootGolf's play spot from the north */].map(o=>({...o,cos:Math.cos(o.yaw??0),sin:Math.sin(o.yaw??0)}));
- const crowd=yield* createArcadeRoomCrowdSteps({scene,mobile,reduced,reactions,cabinets:(['pinball','runner','puzzle','kitrush','tennis'] as const).map(id=>cabinets.find(c=>c.id===id)!),bounds:{minX:-14,maxX:14,minZ:-11,maxZ:12},aisleGap:GASHA_AISLE-.4});
+ const props=yield* createArcadeRoomPropsSteps(scene,comic);yield;/* Nov 21 2026: the playable Claw Club (lib/claw/clawRoom.ts): its zoom owns the camera while open */const claw=createClawRoom({scene,renderer,placement:props.claw.placement,lod:props.claw.lod,mobile,reduced});let clawIdle=0;const clawAt=new T.Vector3();const obstacles=[...props.colliders,{x:-13,z:2.5,halfX:1.2,halfZ:2,yaw:0},/* Dec 4 2026 (rc-lag12): the north lounge's collider {x:-13,z:-6} went too: the sofa was removed on Nov 22 for Flick It and FootGolf Island (line 109), its invisible box stayed and closed the way in to FootGolf's play spot from the north */].map(o=>({...o,cos:Math.cos(o.yaw??0),sin:Math.sin(o.yaw??0)}));
+ const crowd=createArcadeRoomCrowd({scene,mobile,reduced,reactions,cabinets:(['pinball','runner','puzzle','kitrush','tennis'] as const).map(id=>cabinets.find(c=>c.id===id)!),bounds:{minX:-14,maxX:14,minZ:-11,maxZ:12},aisleGap:GASHA_AISLE-.4});
  yield;
  const people=[...crowd.debugStates,props.attendantBody],body={x:0,z:0};
  let walkSpot:{x:number;z:number;lx:number;lz:number;dest:{x:number;z:number}}|null=null,walkStall=0,walkDetours=0;let x=start?.x??0,z=start?.z??10.3,vx=0,vz=0,time=0,yaw=Math.PI,target:{x:number;z:number}|null=null,route:{x:number;z:number}[]=[],near:ArcadeCabinetId|null=null,disposed=false,covered=false,leaving=false,frame=0,last=0,slot=0,settle=.7,draws=0,activity=HUB_ENTRY_ACTIVE_S,remoteHold=0,idle=0,rests=0,cameraX=0,cameraZ=z;

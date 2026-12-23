@@ -15,7 +15,7 @@ import {createStuckWatch} from '../konbini/konbiniPath';
 import {BALL_PLINTH,ROOM,WING,FLOOR,CASE,CASE_PLACES,DESK,GUIDE,TIMELINE,KIT_WALL,WING_PARTITION,GALLERY_SIGNS,ZOOM_STOPS,museumPois,museumObstacles,museumBlocked,findMuseumPath,type MuseumPoi} from './museumLayout';
 import {paintMuseumAtlas,ATLAS,SIGN_RECTS,SIGN_ASPECT,PLACARD,placardRect,TIMELINE_RECT,KIT_RECTS,DESK_RECT,GLOW_RECT,accentOf,type Rect} from './museumAtlas';
 import {museumSfx} from './museumSound';
-import {createExhibitSculptures,SCULPTURE_TOP,type ExhibitSculptures} from './museumExhibits';
+import {hallBootSteps,createExhibitSculptures,SCULPTURE_TOP,type ExhibitSculptures} from './museumExhibits';
 import {createBallMaterial} from './wcBalls/ballViewer';
 import {ballDesign} from './wcBalls/designs';
 import {museumRoomHooks,type MuseumHookSource,type MuseumRoomLayer} from '../multiplayer/rooms/museumHooks';
@@ -212,7 +212,8 @@ function* museumSceneBody(track:{look:{dispose():void}|null},canvas:HTMLCanvasEl
  const glowUv=[(GLOW_RECT.x+GLOW_RECT.w/2)/ATLAS,1-(GLOW_RECT.y+GLOW_RECT.h/2)/ATLAS];
  // Rooms R4: built in groups of cases (one slice each; same sculptures, same merged mesh contents), the page runs them in one go.
  const exhibits:ExhibitSculptures={built:new Set<string>(),solo:[]};
- for(const open of sculptureGroups(input.open)){const part=createExhibitSculptures({open,add:(geo,x,y,z,hex,rx,ry,rz,s)=>add(geo,x,y,z,hex,rx,ry,rz,s),shadow:(x,y,z,rx,rz)=>shade(x,y,z,rx,rz),
+ const boot=input.open.boots?yield* hallBootSteps():undefined;yield;// slice
+ for(const open of sculptureGroups(input.open)){const part=createExhibitSculptures({open,boot,add:(geo,x,y,z,hex,rx,ry,rz,s)=>add(geo,x,y,z,hex,rx,ry,rz,s),shadow:(x,y,z,rx,rz)=>shade(x,y,z,rx,rz),
   glow:geo=>{const g=geo.index?geo.toNonIndexed():geo;if(g!==geo)geo.dispose();for(const k of Object.keys(g.attributes))if(k!=='position'&&k!=='normal')g.deleteAttribute(k);
    const n=g.attributes.position.count,uv=new Float32Array(n*2);for(let i=0;i<n;i++){uv[i*2]=glowUv[0];uv[i*2+1]=glowUv[1];}g.setAttribute('uv',new T.BufferAttribute(uv,2));
    g.setAttribute('aCut',new T.BufferAttribute(new Float32Array(n),1));glows.push(g);}});

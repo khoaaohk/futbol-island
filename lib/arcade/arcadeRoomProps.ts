@@ -9,7 +9,10 @@ import {buildClawLod} from '../claw/clawMachine3d';
 
 export type ArcadePropCollider={x:number;z:number;halfX:number;halfZ:number;yaw?:number};
 /** Merged dressing, a few pooled attract parts and one attendant, driven only by the room clock. */
-export function createArcadeRoomProps(scene:T.Scene,/** `?look=comic` (Nov 28 2026): brighter print paints, the static furniture as ONE vertex-coloured mesh, signs on the room's print atlas (lib/arcade/arcadeComicDress.ts) */comic=false){
+/** All in one go. */
+export function createArcadeRoomProps(scene:T.Scene,/** `?look=comic` (Nov 28 2026): brighter print paints, the static furniture as ONE vertex-coloured mesh, signs on the room's print atlas (lib/arcade/arcadeComicDress.ts) */comic=false){const it=createArcadeRoomPropsSteps(scene,comic);for(;;){const r=it.next();if(r.done)return r.value;}}
+/** perf-dec23: the same props in pieces (one 58 ms task on a slow phone while the player walks up to the door). */
+export function* createArcadeRoomPropsSteps(scene:T.Scene,/** `?look=comic` (Nov 28 2026): brighter print paints, the static furniture as ONE vertex-coloured mesh, signs on the room's print atlas (lib/arcade/arcadeComicDress.ts) */comic=false){
  const root=new T.Group();root.name='arcade-room-props';scene.add(root);
  const batches=new Map<string,T.BufferGeometry[]>(),geometries:T.BufferGeometry[]=[],materials:T.Material[]=[],textures:T.Texture[]=[];
  let activeBatch=batches;
@@ -49,6 +52,7 @@ export function createArcadeRoomProps(scene:T.Scene,/** `?look=comic` (Nov 28 20
  // Paper ticket fan and countertop bell; decorative, with no redemption UI.
  for(let i=0;i<7;i++){box(8.25+i*.13,1.22,-7.75,.18,.025,.48,i%2?cream:coral);box(8.25+i*.13,1.238,-7.64,.08,.008,.045,ink);}tube(11.8,1.24,-7.7,.16,.07,ink);ball(11.8,1.3,-7.7,.13,gold);
  placement.identity();
+ yield;
  // Air hockey: raised table, sunk play surface, goals, centre line and two paddles.
  for(const x of [-11,-9])for(const z of [-2.6,.6])box(x,.53,z,.24,1.05,.24,ink);
  box(-10,1.13,-1,2.9,.55,4.6,coral);box(-10,1.44,-1,2.56,.08,4.2,cream);
@@ -58,17 +62,20 @@ export function createArcadeRoomProps(scene:T.Scene,/** `?look=comic` (Nov 28 20
  const ring=new T.TorusGeometry(.52,.024,6,24);ring.rotateX(-Math.PI/2);part(ring,-10,1.5,-1,1,1,1,coral);ring.dispose();
  const paddles=[teal,coral].map((color,i)=>animated(`arcade-hockey-paddle-${i}`,()=>{tube(-10,1.53,-1,.2,.07,color);tube(-10,1.64,-1,.065,.2,color);}));
  const puck=animated('arcade-hockey-puck',()=>tube(-10,1.53,-1,.12,.05,ink));
+ yield;
  // Claw machine (Nov 21 2026, lib/claw): its own placed group. The room shows the cheap LOD (4 draws); the playable machine is built
  // into the same group on the first zoom (lib/claw/clawRoom.ts). The idle carriage still slides while nobody plays.
  const clawPlacement=new T.Group();clawPlacement.name='arcade-claw';clawPlacement.position.set(-12,0,8);clawPlacement.rotation.y=Math.PI/3;root.add(clawPlacement);
  const clawLod=buildClawLod();clawPlacement.add(clawLod.group);const claw=clawLod.carriage;
  place(12,8,12.6,9.6,-Math.PI/3);/* Nov 21 2026: moved 1.7 m toward the south-east corner (was 12,8) so it no longer hides the east wall machines or a player standing at Hold the Line from the room camera */
+ yield;
  // Vending machine: readable bottles, selection buttons, lower collection tray.
  box(12,1.55,8,2,3.1,1.55,teal);box(11.72,1.85,8.81,1.15,1.75,.08,ink);box(12,.47,8.81,1.55,.48,.09,ink);
  for(let row=0;row<3;row++)for(let col=0;col<3;col++){const x=11.32+col*.38,y=1.24+row*.51;box(x,y,8.89,.2,.32,.12,col===1?coral:cream);tube(x,y+.2,8.89,.045,.08,gold);}for(let i=0;i<4;i++)box(12.68,1.48+i*.28,8.82,.19,.13,.1,gold);sign('REFRESH','TAKE A BREATHER',12,2.88,8.83,1.75,.45);
  const stock=animated('arcade-vending-stock-light',()=>box(12.68,2.57,8.83,.19,.08,.055,gold));
  const stockMaterial=(stock.children[0] as T.Mesh).material as T.MeshStandardMaterial;
  placement.identity();
+ yield;
  // Quiet lived-in detail stays on existing furniture, clear of walking lanes.
  for(const z of[2.5]/* Nov 22 2026: the north lounge's side table went with it (west wall machines) */){
   box(-12.85,.75,z+.7,.65,.1,.5,ink);box(-12.85,.81,z+.7,.56,.012,.42,cream);
@@ -85,13 +92,16 @@ export function createArcadeRoomProps(scene:T.Scene,/** `?look=comic` (Nov 28 20
  placement.copy(prizePlacement);tube(10.9,1.28,-7.85,.15,.17,coral);tube(10.9,1.38,-7.85,.065,.015,ink);
  const ticketFeed=animated('arcade-ticket-feed',()=>{for(let i=0;i<5;i++){box(10.88,1.15-i*.09,-7.17,.16,.1,.02,i%2?cream:coral);box(10.88,1.15-i*.09,-7.155,.08,.025,.01,ink);}});
  placement.identity();
+ yield;
  // Gashapon pair (Nov 8 2026; in the middle of the floor since Nov 17, lib/gashapon/machines.ts): the shared machine (lib/graphics/gashaponMesh.ts) merged
  // into one vertex-coloured mesh plus one glass mesh: two draws for both, no lights, static.
  const gashaMachines=GASHAPON_MACHINES.filter(m=>m.zone==='arcade');
  {const g=mergedGashapon(gashaMachines);geometries.push(g.solid,g.glass);const solid=new T.MeshStandardMaterial({vertexColors:true,roughness:.6}),glass=gashaponGlassMaterial();materials.push(solid,glass);
   const a=new T.Mesh(g.solid,solid),b=new T.Mesh(g.glass,glass);a.name='arcade-gashapon';b.name='arcade-gashapon-glass';b.renderOrder=1;root.add(a,b);}
+ yield;
  // Most furniture stays one immutable batch per palette colour.
  merge(batches,root);boxBase.dispose();ballBase.dispose();cylinderBase.dispose();
+ yield;
  const attendant=createPlayer('arcade-prize-attendant','neutral',true,true);attendant.root.name='arcade-prize-attendant';attendant.setProfile(profileFor('npc',82));const look=defaultBeanLookFor('arcade-prize-attendant');attendant.setBeanLook(look,{...DEFAULT_CASUAL_OUTFIT,shirt:cream,shirt2:teal});root.add(attendant.root);
  const motion:PlayerMotion={travelMode:'walk',facing:-Math.PI/3,lookX:10,lookZ:-2,lookY:1.4,ready:.2};attendant.update(attendantPosition.x,attendantPosition.z,0,0,false,motion);
  let attentive=false;let disposed=false,social:SocialRoutine|null=null,socialAge=-1;const socialPose=createSocialPose();
