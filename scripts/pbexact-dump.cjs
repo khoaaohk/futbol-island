@@ -6,6 +6,8 @@
 //   node scripts/pbexact-dump.cjs --compare <baseUrl> [--look=…] [--profiles=phone,desktop] [--webkit]
 //        bakes the Node digest, dumps each profile, prints `mismatches: N` per profile (counts AND bytes; draw ranges set per frame
 //        by the camera are reported, not counted).
+//   --extra='&lag_stadium2=0'   added to the address: the default bake (scripts/bake-island.cjs) is the island WITHOUT the new stadium, which a build since
+//        Dec 2026 shows by default (FI_STADIUM2=1 bakes the other one)
 //   node scripts/pbexact-dump.cjs --fixture <baseUrl>   regenerates tests/fixtures/island-chunks-chrome.json (comic, phone Chrome).
 // Playwright with channel 'chrome' (the bundled Chromium is not installed); WebKit = playwright's bundled webkit + iPhone descriptor.
 'use strict';
@@ -21,7 +23,7 @@ async function dump(url,profile){
    userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'}:{viewport:{width:1440,height:900}};
   const ctx=await b.newContext(ctxOpts);const p=await ctx.newPage();
   await p.addInitScript(()=>{try{localStorage.setItem('fi2-welcome-v1','completed');sessionStorage.setItem('fi2-in-game','1');}catch{}});
-  const u=url.replace(/\/$/,'')+'/play?prebuilt=0&geofree=0'+(look==='classic'?'&look=classic':'');
+  const u=url.replace(/\/$/,'')+'/play?prebuilt=0&geofree=0'+(look==='classic'?'&look=classic':'')+arg('extra','');
   await p.goto(u,{waitUntil:'domcontentloaded',timeout:180000});await p.waitForTimeout(5000);
   for(const [sel,t] of [['[data-title-start]',15000],['button:has-text("Get my code")',4000],['button:has-text("I saved it")',4000],['button:has-text("Play")',8000]]){await p.click(sel,{timeout:t}).catch(()=>{});await p.waitForTimeout(1500);}
   // wait for the merged chunks: count present and stable for 4 s

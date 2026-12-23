@@ -12,7 +12,9 @@ import {fxPlaceholder} from './lazyFx';
 import {characterStyle} from './characterStyle';
 import {createTruckLandingGlowAssets} from './truckLandingGlow';
 import {buildRoadNetwork,type TrafficRoad,type RoadNode} from '../town/roadNetwork';
-import {blocked,type Obstacle} from '../town/simulation';
+import {blocked,turnedGap,type Obstacle} from '../town/simulation';
+/** How close (m) a rider the car's box has just stopped still is to it: one swept sub-step (0.15 m, simulation.ts) and a hair. */
+const CONTACT=.2;
 import {createObstacleGrid} from '../town/obstacleGrid';
 import {findTruckRoadRoute,truckRoadRouteSearch} from '../town/truckNavigation';
 import {extendRoadNetworkWithCay} from '../town/cayTraffic';
@@ -102,7 +104,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   const shape=buildVehicleGeometry(CAR_STYLES[i],color,{bedY:beanBed?.8:.92,coolerSeat:beanBed,variant:i-7}),look=createVehicleMaterial();geometry.push(shape);materials.push(look.material);
   const body=new T.Mesh(shape,look.material);body.name=pickup?'pickup-body':'car-body';body.castShadow=body.receiveShadow=true;body.matrixAutoUpdate=false;group.add(body);look.lamp.set(glow.head,glow.tail,0,0);
   const lazyFx=memOn('lazyfx');let canvas:HTMLCanvasElement|null=null,texture:T.Texture;if(lazyFx){texture=fxPlaceholder();}else{canvas=makeSpeechCanvas();texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;speechTextures.push(texture);}const speechMaterial=new T.SpriteMaterial({map:texture,depthTest:true,depthWrite:false,toneMapped:!comicPlates()});materials.push(speechMaterial);const speech=new T.Sprite(speechMaterial);speech.name='driver-reaction';speech.position.set(0,3.8,0);speech.scale.set(9,2.25,1);speech.visible=false;group.add(speech);
-  const obstacle={dynamic:true,x:0,z:0,w:pickup?2.1:1.9,d:pickup?4.5:3.6};obstacles.push(obstacle);const from=nodes.filter(n=>n.links.length&&!usedStarts.has(n.id)).sort((a,b)=>Math.hypot(a.x-starts[i][0],a.z-starts[i][1])-Math.hypot(b.x-starts[i][0],b.z-starts[i][1]))[0];usedStarts.add(from.id);const startLinks=from.links.filter(id=>!forbidden.has(from.id+':'+id)),to=nodes[(startLinks.length?startLinks:from.links)[i%(startLinks.length||from.links.length)]],first=segment(from,to),path=first.curve;
+  const obstacle={dynamic:true,x:0,z:0,w:pickup?2.1:1.9,d:pickup?4.5:3.6,turn:{hw:pickup?1.05:.95,hl:pickup?2.25:1.8,x:0,z:1}};obstacles.push(obstacle);const from=nodes.filter(n=>n.links.length&&!usedStarts.has(n.id)).sort((a,b)=>Math.hypot(a.x-starts[i][0],a.z-starts[i][1])-Math.hypot(b.x-starts[i][0],b.z-starts[i][1]))[0];usedStarts.add(from.id);const startLinks=from.links.filter(id=>!forbidden.has(from.id+':'+id)),to=nodes[(startLinks.length?startLinks:from.links)[i%(startLinks.length||from.links.length)]],first=segment(from,to),path=first.curve;
   return{rampPose:createTruckRampPose(ramps),pickup,index:i,group,obstacle,speech,canvas,texture,look,halfLength:pickup?2.25:1.8,freeDriven:false,driveSpeed:0,rejoin:null as ReturnType<typeof findTruckRoadRoute>,rejoinAttempted:false,rejoinSearch:null as ReturnType<typeof truckRoadRouteSearch>|null,crashAge:99,crashes:0,from:from.id,to:to.id,next:-1,path,routeSamples:createTrafficRouteSamples(path),decisionAge:0,trafficWaiting:false,length:path.getLength(),distance:0,visits:new Map<string,number>(),speed:pickup?4.2:5.8+i*.25,
    /** Current speed along the route, m/s. */v:0,/** Unit heading on the ground. */dirX:0,dirZ:1,
    /** The join at the start of this route: its length and the speed to take it at; the speed to leave this route at. */turnLength:0,turnSpeed:99,turnAngle:0,outSpeed:99,outAngle:0,
@@ -131,8 +133,10 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   const leave=(route.turnLength>0?route.turnLength:STOP_ZONE)+LEAVE_CLEAR;car.leaveZone=car.length>=leave+STOP_ZONE+.5||!guarded[to.id]||boxOf(from.id)===boxOf(to.id)?leave:Math.max(0,car.length-STOP_ZONE-.5);
   car.gap=car.peopleGap=Infinity;car.leadV=0;
  }
+ /** The vehicle's collider at its pose: its outline turned with it (Obstacle.turn) and the upright box round that for the grids. */
+ const seatBox=(car:Car,x:number,z:number,dx:number,dz:number)=>{const o=car.obstacle,t=o.turn,ax=Math.abs(dx),az=Math.abs(dz);o.x=x;o.z=z;t.x=dx;t.z=dz;o.w=2*(ax*t.hl+az*t.hw);o.d=2*(az*t.hl+ax*t.hw);};
  for(const car of cars){setRoute(car,nodes[car.from],nodes[car.to]);car.routeSamples.sample(0,routePosition);car.routeSamples.tangent(0,routeTangent);car.group.position.copy(routePosition);car.dirX=routeTangent.x;car.dirZ=routeTangent.z;car.yaw=car.group.rotation.y=Math.atan2(routeTangent.x,routeTangent.z);
-  car.obstacle.x=routePosition.x;car.obstacle.z=routePosition.z;car.obstacle.w=Math.abs(car.dirX)*car.halfLength*2+Math.abs(car.dirZ)*(car.pickup?2.1:1.9);car.obstacle.d=Math.abs(car.dirZ)*car.halfLength*2+Math.abs(car.dirX)*(car.pickup?2.1:1.9);}
+  seatBox(car,routePosition.x,routePosition.z,car.dirX,car.dirZ);}
  const landingGlowAssets=createTruckLandingGlowAssets();
  const pickupMarkers=cars.filter(c=>c.pickup).map(car=>{const glow=landingGlowAssets.create();car.group.add(glow.root);return{car,glow};});
  const rider={index:-1,landingAge:99,waitForNeutral:false,boostTime:0,boostCooldown:0};
@@ -174,7 +178,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   const pose=car.rampPose.update(car.group.position.x,car.group.position.z,yaw,dt);
   car.group.rotation.order='YXZ';car.group.rotation.y=yaw;car.group.rotation.x=pose.pitch;car.group.rotation.z=0;car.group.position.y=pose.height;
   if(!reduced&&rider.landingAge<.9){const t=rider.landingAge;car.group.position.y-=Math.sin(t*18)*Math.exp(-t*5)*.09;car.group.rotation.z=Math.sin(t*23)*Math.exp(-t*5)*.045;}
-  car.obstacle.x=car.group.position.x;car.obstacle.z=car.group.position.z;car.obstacle.w=Math.abs(Math.sin(yaw))*4.5+Math.abs(Math.cos(yaw))*2.1;car.obstacle.d=Math.abs(Math.cos(yaw))*4.5+Math.abs(Math.sin(yaw))*2.1;
+  seatBox(car,car.group.position.x,car.group.position.z,Math.sin(yaw),Math.cos(yaw));
   // Wheels turn and steer while driven too; the tail lamps brighten when the truck is held still.
   let turned=yaw-car.yaw;if(turned>Math.PI)turned-=TAU;else if(turned<-Math.PI)turned+=TAU;car.yaw=yaw;car.dirX=Math.sin(yaw);car.dirZ=Math.cos(yaw);car.v=0;car.held=false;
   if(dt>0){car.spin=(car.spin+distance/WHEEL_RADIUS)%TAU;const steer=T.MathUtils.clamp(turned/dt*2.1/Math.max(Math.abs(car.driveSpeed),1.5),-.5,.5);car.steer+=(steer-car.steer)*Math.min(1,dt*10);car.look.wheel.set(Math.cos(car.spin),Math.sin(car.spin),0,car.steer);car.look.lamp.set(glow.head,car.driveSpeed===0?1.7:glow.tail,0,0);}
@@ -201,7 +205,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
  /** Level-crossing barriers on a road (the Island Line's causeway crossing, train Phase 3): while `closed`, a vehicle heading for the
   *  point (within BARRIER_LOOK m ahead, BARRIER_HALF m of its lane) stops BARRIER_GAP m short of it. Town writes `closed` (no per-frame cost when open). */
  const barriers:{x:number;z:number;closed:boolean}[]=[],BARRIER_LOOK=40,BARRIER_HALF=6,BARRIER_GAP=7.5;
- function update(dt:number,player:{x:number;y:number;z:number},interaction?:{vx:number;vz:number;reduced:boolean;onCrash:()=>void;drive?:{x:number;z:number};people?:readonly TrafficPerson[]}){stats.trafficChecks=stats.deferredDecisions=0;
+ function update(dt:number,player:{x:number;y:number;z:number},interaction?:{vx:number;vz:number;reduced:boolean;onCrash:()=>void;/** what the visitor brought into the last step: their speed before anything stopped them, their radius and how far ahead of them their front wheel reaches */hit?:{x:number;z:number;radius:number;nose:number};drive?:{x:number;z:number};people?:readonly TrafficPerson[]}){stats.trafficChecks=stats.deferredDecisions=0;
   const step=Math.min(.05,Math.max(0,dt));if(step>0){clock+=step;const tick=Math.floor(clock*5);if(tick!==lampTick){lampTick=tick;paintLamps(player.x,player.z);}}
   // Each vehicle's box is worked out once per frame (`boxNow`: the box it is in or needs; `junctionNow`: the same unless a light
   // holds it), then used to release, to claim and, below, to decide who waits. A free box goes to whoever has wanted it longest
@@ -218,8 +222,13 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   // Everything below is scalar work on last frame's pose: where the visitor is in this vehicle's frame, then one speed limit per
   // thing ahead. The route is sampled once, for the pose it moves to.
   const position=car.group.position,rotation=car.group.rotation,px=position.x,pz=position.z,dirX=car.dirX,dirZ=car.dirZ,dx=player.x-px,dz=player.z-pz,ahead=dx*dirX+dz*dirZ,sideways=dx*dirZ-dz*dirX,lateral=Math.abs(sideways),near=dx*dx+dz*dz<10000;
-  if(interaction&&dt>0&&playerSpeed>4&&(vx*dirX+vz*dirZ)/playerSpeed<-.5&&player.y-position.y<2.4&&ahead>0&&ahead<3.9&&lateral<1.65&&car.crashAge>6){
-   car.crashAge=0;const text=comments[(car.index*3+car.crashes++)%comments.length];car.group.userData.driverComment=text;car.group.userData.crashes=car.crashes;if(!car.canvas){/* mem_lazyfx: the first crash of THIS car makes its 768x192 picture (the program stays warm on the 1x1 placeholder) */car.canvas=makeSpeechCanvas();const real=new T.CanvasTexture(car.canvas);real.colorSpace=T.SRGBColorSpace;speechTextures.push(real);car.texture=real;(car.speech.material as T.SpriteMaterial).map=real;}const ctx=car.canvas.getContext('2d')!;ctx.clearRect(0,0,768,192);if(comicPlates()){/* comic look: a crashed driver shouts (spiky burst), same words and wrap */ctx.font=plateFont(40);const one=ctx.measureText(text).width<700;drawBalloon(ctx,{x:40,y:26,w:688,h:120},'shout',text,22,4,4);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=PLATE_INK;if(one)ctx.fillText(text,384,86,660);else{const words=text.split(' '),half=Math.ceil(words.length/2);ctx.fillText(words.slice(0,half).join(' '),384,62,660);ctx.fillText(words.slice(half).join(' '),384,110,660);}}else{ctx.fillStyle='#fff8e5';ctx.strokeStyle='#315845';ctx.lineWidth=6;ctx.beginPath();ctx.roundRect(6,6,756,158,28);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(366,162);ctx.lineTo(384,190);ctx.lineTo(402,162);ctx.fill();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 40px sans-serif';ctx.fillStyle='#315845';if(ctx.measureText(text).width<700)ctx.fillText(text,384,84);else{const words=text.split(' '),half=Math.ceil(words.length/2);ctx.fillText(words.slice(0,half).join(' '),384,57);ctx.fillText(words.slice(half).join(' '),384,111);}}car.texture.needsUpdate=true;interaction.onCrash();
+  // A crash is the two drawn bodies meeting head-on (Dec 22 2026, owner: "like there is a hidden object" in the middle of the street; it used to
+  // fire from 3.9 m ahead of the car's centre and 1.65 m to its side: 0.5-1.4 m of empty air). The car's own box has stopped the rider by
+  // then, so the speed is the one they came with. A corner clipped by less than 0.15 m slides past instead.
+  const hit=interaction?.hit,hx=hit?hit.x:vx,hz=hit?hit.z:vz,hs=Math.hypot(hx,hz);
+  if(interaction&&dt>0&&hs>4&&(hx*dirX+hz*dirZ)/hs<-.5&&player.y-position.y<2.4&&ahead>car.halfLength-.3&&ahead<car.halfLength+2&&lateral<car.obstacle.turn.hw+(hit?hit.radius:.4)-.15&&car.crashAge>6
+   &&Math.min(turnedGap(player.x,player.z,car.obstacle),turnedGap(player.x+hx/hs*(hit?hit.nose:0),player.z+hz/hs*(hit?hit.nose:0),car.obstacle))<(hit?hit.radius:.4)+CONTACT){
+   car.crashAge=0;car.v=0;const text=comments[(car.index*3+car.crashes++)%comments.length];car.group.userData.driverComment=text;car.group.userData.crashes=car.crashes;if(!car.canvas){/* mem_lazyfx: the first crash of THIS car makes its 768x192 picture (the program stays warm on the 1x1 placeholder) */car.canvas=makeSpeechCanvas();const real=new T.CanvasTexture(car.canvas);real.colorSpace=T.SRGBColorSpace;speechTextures.push(real);car.texture=real;(car.speech.material as T.SpriteMaterial).map=real;}const ctx=car.canvas.getContext('2d')!;ctx.clearRect(0,0,768,192);if(comicPlates()){/* comic look: a crashed driver shouts (spiky burst), same words and wrap */ctx.font=plateFont(40);const one=ctx.measureText(text).width<700;drawBalloon(ctx,{x:40,y:26,w:688,h:120},'shout',text,22,4,4);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=PLATE_INK;if(one)ctx.fillText(text,384,86,660);else{const words=text.split(' '),half=Math.ceil(words.length/2);ctx.fillText(words.slice(0,half).join(' '),384,62,660);ctx.fillText(words.slice(half).join(' '),384,110,660);}}else{ctx.fillStyle='#fff8e5';ctx.strokeStyle='#315845';ctx.lineWidth=6;ctx.beginPath();ctx.roundRect(6,6,756,158,28);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(366,162);ctx.lineTo(384,190);ctx.lineTo(402,162);ctx.fill();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 40px sans-serif';ctx.fillStyle='#315845';if(ctx.measureText(text).width<700)ctx.fillText(text,384,84);else{const words=text.split(' '),half=Math.ceil(words.length/2);ctx.fillText(words.slice(0,half).join(' '),384,57);ctx.fillText(words.slice(half).join(' '),384,111);}}car.texture.needsUpdate=true;interaction.onCrash();
   }
   const remaining=car.length-car.distance;let limit=car.speed;
   // Bends: the join at the start of this route, and the turn planned at its end.
@@ -265,7 +274,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
    if(car.v>0){const proposed=car.distance+car.v*step,t=Math.min(1,proposed/Math.max(.01,car.length));car.routeSamples.sample(t,routePosition);car.routeSamples.tangent(t,routeTangent);const yaw=Math.atan2(routeTangent.x,routeTangent.z);
     // The footprint check stays the last word: whatever the limits said, no vehicle moves into another.
     if(car.alone||trafficClear(car,routePosition.x,routePosition.z,yaw)){moved=proposed-car.distance;car.distance=proposed;position.x=routePosition.x;position.z=routePosition.z;let turned=yaw-rotation.y;if(turned>Math.PI)turned-=TAU;else if(turned<-Math.PI)turned+=TAU;car.yawRate=turned/step;rotation.y=yaw;car.dirX=routeTangent.x;car.dirZ=routeTangent.z;
-     car.obstacle.x=position.x;car.obstacle.z=position.z;car.obstacle.w=Math.abs(routeTangent.x)*(car.pickup?4.5:3.6)+Math.abs(routeTangent.z)*(car.pickup?2.1:1.9);car.obstacle.d=Math.abs(routeTangent.z)*(car.pickup?4.5:3.6)+Math.abs(routeTangent.x)*(car.pickup?2.1:1.9);
+     seatBox(car,position.x,position.z,routeTangent.x,routeTangent.z);
      car.gap-=moved;car.peopleGap-=moved;if(car.peopleIgnore>0)car.peopleIgnore-=moved;}
     else{car.v=0;car.yawRate=0;}}
    else car.yawRate=0;

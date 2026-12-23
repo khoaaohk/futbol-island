@@ -172,7 +172,7 @@ import {createJobMoves,heldPose,poseForEvent,rideAllowed,RIDE_WAIT_NOTE,KICK_CON
 import MuseumHost from './Museum';
 import FerryPreviewHost from './FerryPreview';
 import {createLiveKnockout} from '@/lib/graphics/liveKnockout';
-import {createRooftopTravel,ROOF_RECOVERY_TIME} from '@/lib/town/rooftopTravel';
+import {createRooftopTravel,ROOF_RECOVERY_TIME,RIDE_RADIUS,RIDE_NOSE} from '@/lib/town/rooftopTravel';
 import {lighthouseFloor,lighthouseSolid,lighthouseHides,isLighthouseTower,nearLighthouse} from '@/lib/town/lighthouseGallery';
 import {LADDER_FACING,nearLadderFoot,atLadderGate,footX as ladderFootX,footZ as ladderFootZ,gateX as ladderGateX,gateZ as ladderGateZ} from '@/lib/town/lighthouseLadder';
 import {fillLadderPose} from '@/lib/graphics/ladderPose';import {createTrickPose} from '@/lib/graphics/trickPose';
@@ -262,7 +262,7 @@ import {SwimRes,ActivityRes,fishResForPage,swimResForPage,swimResWater} from '@/
 import {useRoomExitSettle} from '@/lib/town/roomExitSettle';
 import { graphicsQuality, FrameBudget, MotionResolution, dynamicResolutionEnabled, comicPhoneLadder, forcedRenderRatio, forcedShadowSize, STEP_UP_AFTER_MS, stepUpSharp, stepUpAllowed, noStepUpOn, blockStepUp, phoneRatioState } from '@/lib/graphics/quality';
 import { buildTown } from '@/lib/town/world';
-import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, flightBlocked, ISLAND_BOUNDS, insideObstacle, clearSpotNear, publicArrivalSpot, landingSpot } from '@/lib/town/simulation';
+import { District, DISTRICTS, districtAt, stepPlayer, blocked, groundBlocked, flightBlocked, ISLAND_BOUNDS, insideObstacle, clearSpotNear, publicArrivalSpot } from '@/lib/town/simulation';
 import {ballGround,OUT_OF_PLAY_NOTE} from '@/lib/town/ballSea';
 import {createPierTarget} from '@/lib/town/eastPierChallenge';
 import {CORAL_CAY_ARRIVAL} from '@/lib/town/coralCay';
@@ -1605,6 +1605,9 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     yield;seg('jetpack');const jetpackBreakup=createJetpackBreakup();scene.add(jetpackBreakup.root);
     disposers.add(()=>jetpackBreakup.dispose());
     let spinCrashAge=Infinity;
+    /* what a street car is hit with: the speed the last frame's steps began with (the car's own box has stopped the rider by the time the
+       traffic looks) and the rider's reach */
+    const hitBy={x:0,z:0,get radius(){return rideRef.current==='walk'?.32:RIDE_RADIUS;},get nose(){return RIDE_NOSE[rideRef.current];}};
     const renderStats={rendered:0,skipped:0,sleeps:0,idleRide:0};islandFramesRef.current=()=>renderStats.rendered;/* roomExitSettle: the card offer counts island frames after a room closes */let loopSleeping=false,resizeRevision=0,idleSince=0,idleRevision=-1,idleAppearance:CharacterCustomization|null=null,idleTimeOfDay='',idleGrace=0;
     // A quiz question waiting for its answer (or answered, once its replay has ended or paused) sleeps like a menu once the camera
     // has settled. Canvas gestures bump quizInput and wake it.
@@ -1847,7 +1850,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       const top=flight.takeoffTime<1.05?summitCruiseHeight(location.x,location.z,flight.cruiseHeight):flight.cruiseHeight;
       flight.takeoffTime=Math.min(1.05,flight.takeoffTime+dt);flight.height=jetpackTakeoffHeight(flight.startHeight,top,flight.takeoffTime,reduced);
     }
-    let landCheck=false;// Nov 27 2026 (owner 164): a landing this frame: resolve it out of any prop collider (landingSpot below)
+    let landCheck=false;// Nov 27 2026 (owner 164): a landing this frame: resolve it out of any prop collider (rooftop.settle below)
     function landingImpact(height:number){
       coinHunt.land({x:location.x,y:height,z:location.z},true);landCheck=true;// the landing push-out (owner 164) rides this one landing path
       const nearby:BallHitTarget[]=[...islandNpcs.entries.map(e=>({id:'npc:'+e.id,...e.position})),...volleyballGame.entries.filter(()=>volleyballGame.root.visible).map(e=>({id:'npc:'+e.id,...e.position})),...coachPractice.entries.map(e=>({id:'npc:'+e.id,...e.position})),...games.entries.flatMap(e=>Array.from(e.rigs.entries()).filter(([,rig])=>e.root.visible&&rig.root.visible).map(([id,rig])=>({id:'field:'+e.venue.id+':'+id,x:rig.root.position.x,y:rig.root.position.y,z:rig.root.position.z})))];
@@ -1884,10 +1887,10 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
 
       if(cancelLanding.current){cancelLanding.current=false;if(flight.landing){flight.landing=null;flight.landTime=-1;flight.startHeight=flight.height;flight.takeoffTime=0;}}
       if(Number.isFinite(spinCrashAge)){spinCrashAge+=dt;if(rooftop.state.recovery<=0)spinCrashAge=Infinity;}
-      if(spinRequested.current){spinRequested.current=false;if(coarse&&!liveKnockout.joined&&!fieldMenu.current&&!lessonRef.current&&!rooftop.state.falling&&rooftop.state.recovery<=0&&!water.inWater){
-        const mode=rideRef.current;resetInputs();velocity.x=velocity.z=0;walkBall.reset({...location,y:rooftop.state.height,yaw:player.root.rotation.y});rideTricks.reset();tapHaptic();
-        if(mode==='jetpack'&&jetActions.state.phase!=='fall'){jetpackBreakup.trigger(vehicle.root,reduced,customizationRef.current.jetpack==='classic'?backpack.root:null);sonicBurst.trigger(location.x,flight.height,location.z,0,true,'#ffb65b');rideChange.trigger(1.4);sound.impact();pendingRide.current='walk';flight.landing=null;flight.landTime=-1;jetActions.crash();}
-        else if(mode!=='jetpack'){spinCrashAge=0;rooftop.state.recovery=ROOF_RECOVERY_TIME;sound.fall();}
+      // The dizzy fall is a joke for walkers (4.5 thumb circles). It used to break a scooter, bike, moped or jetpack in the middle of an empty
+      // street, "like there is a hidden object" (owner, Dec 22 2026): on a ride the circles are just circles.
+      if(spinRequested.current){spinRequested.current=false;if(coarse&&rideRef.current==='walk'&&!liveKnockout.joined&&!fieldMenu.current&&!lessonRef.current&&!rooftop.state.falling&&rooftop.state.recovery<=0&&!water.inWater){
+        resetInputs();velocity.x=velocity.z=0;walkBall.reset({...location,y:rooftop.state.height,yaw:player.root.rotation.y});rideTricks.reset();tapHaptic();spinCrashAge=0;rooftop.state.recovery=ROOF_RECOVERY_TIME;sound.fall();
       }}
 
       if(rideRef.current==='jetpack'){
@@ -2100,8 +2103,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       // The ferry deck (live QA Nov 12 2026: stuck beside the cabin after a jetpack landing or a climb from the sea; ferryBoarding.ts): out of a cabin/rail collider at once, and a push that goes nowhere for 1.5 s is freed, like the boats.
       if(rideRef.current==='walk'&&!rooftop.state.falling&&!rooftop.jump.active&&!animalRides.riding&&!water.swimming&&rooftop.state.height>1.2&&nearFerryDeck(location.x,location.z)&&ferryUnstick(dt,location,moveLength>.3&&!holdStill))velocity.x=velocity.z=0;
       // Nov 27 2026 (owner 164: a bike landed inside the station's line board and was stuck): any landing (a fall, a jump, a jetpack
-      // touchdown) that ends inside a prop collider is moved to the nearest free spot (simulation.ts landingSpot; within 3 m).
-      if(landCheck||wasFalling&&!rooftop.state.falling){landCheck=false;if(!tunnelWalk.state.active&&!(rooftop.state.height>fieldSurfaceHeight(location.x,location.z)+1&&S2G()?.flight?.skyOk?.(location.x,location.z)!=null)/* stadium-fix7: up on the new bowl's rim / rows the ground's ball obstacles (the shop boxes under the rim, the stands' colliders) are 20 m below: their push-out threw a rim lander 1 m onto the outer parapet and off the stadium */&&landingSpot(location,ballObstacleGrid.query(location.x,location.z,3.5),rideRef.current==='walk'?.34:.6)){visualLocation.x=location.x;visualLocation.z=location.z;velocity.x=velocity.z=0;}}
+      // touchdown) that ends inside a prop collider is moved to the nearest free spot (rooftopTravel.ts settle; within 3 m, on the same floor).
+      if(landCheck||wasFalling&&!rooftop.state.falling){landCheck=false;if(!tunnelWalk.state.active&&!(rooftop.state.height>fieldSurfaceHeight(location.x,location.z)+1&&S2G()?.flight?.skyOk?.(location.x,location.z)!=null)/* stadium-fix7: up on the new bowl's rim / rows the ground's ball obstacles (the shop boxes under the rim, the stands' colliders) are 20 m below: their push-out threw a rim lander 1 m onto the outer parapet and off the stadium */&&rooftop.settle(location,rideRef.current==='walk'?.34:.6)){visualLocation.x=location.x;visualLocation.z=location.z;velocity.x=velocity.z=0;}}
       // A fall, a rooftop jump or a ride launch that ends over splashable water (decision 4): a water landing, not a knockdown.
       if(rooftop.jump.fall)launchFall=true;
       if(wasFalling&&!rooftop.state.falling&&canSplashDown(location.x,location.z)){const src:SplashSource=launchFall?'launch':'roof';rooftop.state.impact=false;rooftop.state.recovery=0;rooftop.state.landImpact=0;splashInto(src,rooftop.state.dropStart);}
@@ -2486,7 +2489,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       try{fieldWhere(location.x,location.z,recAct,liveJoin.joined||liveKnockout.joined,placeAt);}catch{/* lag field: place + state about once a second (lib/perf/frameStats.ts) */}
       summitTravel.sample(location.x,location.z,rideRef.current==='jetpack'||jetActions.state.phase==='parachute',dt);
       if(causewayBarrier&&world.trainRun)causewayBarrier.closed=world.trainRun.crossingClosed(causewayXing);
-      if(streetTraffic.root.visible&&(!backgroundFrozen||live.traffic))streetTraffic.update(active?heldDt:0,{x:location.x,y:rideRef.current==='jetpack'?flight.height:rooftop.state.height+rampMotion.state.lift,z:location.z},{drive:{x:driveX*CX.c+driveZ*CX.s,z:-driveX*CX.s+driveZ*CX.c},vx:rooftop.state.recovery>0?0:velocity.x,vz:rooftop.state.recovery>0?0:velocity.z,reduced,onCrash:()=>{resetInputs();velocity.x=velocity.z=0;rideTricks.reset();rampMotion.reset();spinCrashAge=0;rooftop.state.recovery=ROOF_RECOVERY_TIME;sound.impact();tapHaptic();},people:islandNpcs.entries});
+      if(streetTraffic.root.visible&&(!backgroundFrozen||live.traffic))streetTraffic.update(active?heldDt:0,{x:location.x,y:rideRef.current==='jetpack'?flight.height:rooftop.state.height+rampMotion.state.lift,z:location.z},{drive:{x:driveX*CX.c+driveZ*CX.s,z:-driveX*CX.s+driveZ*CX.c},vx:rooftop.state.recovery>0?0:velocity.x,vz:rooftop.state.recovery>0?0:velocity.z,hit:rooftop.state.recovery>0?undefined:hitBy,reduced,onCrash:()=>{resetInputs();velocity.x=velocity.z=0;rideTricks.reset();rampMotion.reset();spinCrashAge=0;rooftop.state.recovery=ROOF_RECOVERY_TIME;sound.impact();tapHaptic();},people:islandNpcs.entries});
       const hitTruck=streetTraffic.rider.index>=0?streetTraffic.cars[streetTraffic.rider.index]:null;
       const ride=rideRef.current,lightRide=ride==='scooter'||ride==='bike'||ride==='moped'?ride:null;
       const rideSpeed=Math.hypot(velocity.x,velocity.z),grounded=rampMotion.state.lift<.45&&!rooftop.state.falling;
@@ -2540,7 +2543,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       if(previousRide!==rideRef.current){rampMotion.reset();rideChange.trigger(({walk:1,scooter:1.65,bike:2.15,moped:2.3,jetpack:1.4} as const)[rideRef.current]*.54);jetActions.reset();sound.ride(rideRef.current);if(rideRef.current==='jetpack'){flightMotion.reset();summitFlight.reset();flight.cruiseHeight=INITIAL_FLIGHT_HEIGHT;flight.height=rooftop.state.height;flight.startHeight=flight.height;flight.takeoffTime=0;flight.landTime=-1;flight.landing=null;}velocity.x=velocity.z=0;walkBall.reset({...location,y:rooftop.state.height,yaw:player.root.rotation.y});resetInputs(true);previousRide=rideRef.current;}
       if(Math.hypot(location.x-visualLocation.x,location.z-visualLocation.z)>3){previousLocation.x=location.x;previousLocation.z=location.z;previousFlightHeight=flight.height;accumulator=0;}
       if(fieldMenu.current){if(!wasLearning)resetInputs();velocity.x=velocity.z=0;accumulator=0;previousLocation.x=location.x;previousLocation.z=location.z;previousFlightHeight=flight.height;}
-      if(active){elapsed+=dt;if(!fieldMenu.current){accumulator+=dt;while(accumulator>=1/60){previousLocation.x=location.x;previousLocation.z=location.z;previousFlightHeight=flight.height;tick(1/60);accumulator-=1/60;}}}
+      if(active){elapsed+=dt;if(!fieldMenu.current){accumulator+=dt;hitBy.x=velocity.x;hitBy.z=velocity.z;while(accumulator>=1/60){previousLocation.x=location.x;previousLocation.z=location.z;previousFlightHeight=flight.height;tick(1/60);accumulator-=1/60;}}}
       else{accumulator=0;velocity.x=velocity.z=0;input.current.kick=false;}
       if(wasTruckRiding!==(streetTraffic.rider.index>=0)){wasTruckRiding=streetTraffic.rider.index>=0;setTruckRiding(wasTruckRiding);}
       sound.truck(streetTraffic.rider.index>=0?streetTraffic.cars[streetTraffic.rider.index].driveSpeed:0,active&&!fieldMenu.current&&!lessonRef.current&&streetTraffic.rider.index>=0);

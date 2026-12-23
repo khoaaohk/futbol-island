@@ -93,7 +93,7 @@ for(const s of [...plan1.main.stones,...plan1.main.tufts,...plan1.main.flowers])
 {const {ISLAND_SHORE,shoreSandWidth}=load('lib/town/shoreline.ts'),tt=load('lib/town/trainTrack.ts');const c={free:[0,0],line:[0,0]};
  for(const st of plan1.main.stones){let best=1e9,bw=1,bp=null;for(const p of ISLAND_SHORE){const d=Math.hypot(p.x-st.x,p.z-st.z);if(d<best){best=d;bw=shoreSandWidth(p);bp=p;}}
   const k=tt.trackNearest(bp.x,bp.z,Math.min(32,bw+sites.LINE_CLEAR))?'line':'free';c[k][1]++;if(best>.6*bw)c[k][0]++;}
- assert.ok(c.free[1]>=100&&c.free[0]/c.free[1]>.25,'main stones reach the inner beach band away from the line ('+c.free+')');
+ assert.ok(c.free[1]>=90/* 97 since Dec 22 2026: the eight sand castle plots (groundDecalSites.ts onCastlePlot) carry none of the island's stones */&&c.free[0]/c.free[1]>.25,'main stones reach the inner beach band away from the line ('+c.free+')');
  assert.ok(c.line[0]/Math.max(1,c.line[1])>.05,'beside the line the inner band still has stones ('+c.line+')');}
 const stats=n=>n+' '+plan1[n].stones.length+'/'+plan1[n].tufts.length+'/'+plan1[n].flowers.length;
 // the builder makes at most one InstancedMesh per kind, opaque, with no shadows, and disposes.

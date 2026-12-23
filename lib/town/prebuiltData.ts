@@ -1,4 +1,5 @@
 import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
+import {fixColliders} from './colliderFixes';
 import * as T from 'three';
 import {CHUNK_PREFIX} from './prebuiltMeta';
 import {clothWindState,setClothWindState} from '../graphics/clothWind';
@@ -136,7 +137,7 @@ export function* applyWorldData__steps(target:Record<string,unknown>,data:WorldD
  for(let fi=0;fi<DATA_FIELDS.length;fi++){if(paceDue())yield;const k=DATA_FIELDS[fi];let rows=decodeRows(data.fields[k],resolved);/* title-smooth: a loop (was forEach) so a title slice may stop between fields */
   if(k==='obstacles'&&stage==='pre'&&data.cleanupObstacles)rows=rows.slice(0,rows.length-data.cleanupObstacles);
   const arr=target[k];if(Array.isArray(arr)&&!(stage==='pre'&&k==='walls'))rows=writeInPlace(arr as Row[],rows).slice();
-  resolved[fi]=rows;}if(paceDue())yield;
+  resolved[fi]=rows;if(k==='obstacles'&&Array.isArray(arr))fixColliders(arr as {x:number;z:number;w:number;d:number}[]);/* GROUND-FIX: after `resolved`, whose indexes later fields alias */}if(paceDue())yield;
  for(const k of DATA_OBJECTS){if(paceDue())yield;const o=target[k];if(o&&typeof o==='object')writeObject(o as Record<string,unknown>,data.objects[k] as Record<string,unknown>);}if(paceDue())yield;
  if(stage==='pre')return;if(paceDue())yield;
  if(!ctx)throw new Error('world data: the final stage needs the scene and the chunks');if(paceDue())yield;

@@ -4,7 +4,7 @@ import {fieldSurfaceHeight} from './venues';
 import {goalBarriersAt} from './goalCollisions';
 import {distanceToLand} from './landmass';
 import {landableDeckHeight} from './landableDecks';
-import {insideObstacle,blocked,stepPlayer,pushOutOf,FLIGHT_WATER_MARGIN,type Obstacle} from './simulation';
+import {insideObstacle,blocked,stepPlayer,pushOutOf,landingSpot,FLIGHT_WATER_MARGIN,type Obstacle} from './simulation';
 import {TRAVEL_MODES,type TravelMode} from './travelModes';
 import {createRoofJump,planRoofJump,planRoofLaunch} from './rooftopJump';
 import {nearSummit,createHillAssist,climbCoast} from './rideSlope';
@@ -16,13 +16,23 @@ import {SUMMIT_HUTS,HUT_CONE_RADIUS,HUT_LAND_RADIUS,hutRoofSteps} from './summit
  *  deep; no ring ever does more than LANDING_RING_CAP canLand checks. */
 export const LANDING_ARC=48,LANDING_AIM_DEPTH=40,LANDING_RING_CAP=64;
 export const ROOF_HANG_TIME=1, ROOF_RECOVERY_TIME=4.2;
-/** A ride's collision radius on and next to narrow stairs (stepAccess surfaces ≤ NARROW_STAIR wide); 0.8 m everywhere else. */
+/** Dec 22 2026 (owner: a hidden object breaks the scooter): a floor could lift the player any height in one tick: 2.8 m up the side of the roof
+ *  course's landing ramp (and off its other side: a crash), 2.3 m up the rail bank, 43.7 m onto the stadium's screen from the ground under it.
+ *  A floor more than STEP_UP above the feet is now a wall to slide along (a fast ride's treads, up to TREAD m deep: STEP_UP_STAIR); what is left (a platform's
+ *  0.55 m edge, a ramp's low side) is climbed over a few ticks instead of one (STEP_EASE; stair treads stay exact, slopes and ramps are followed
+ *  exactly at any speed). A drop to under FALL_CRASH is a hop down, without the cartoon hang. */
+export const STEP_UP=.6,STEP_UP_STAIR=1.05,TREAD=.9,STEP_EASE=.2,FALL_CRASH=1.5;
+/** A ride's collision radius on and next to narrow stairs (stepAccess surfaces ≤ NARROW_STAIR wide): there it has no nose either. */
 export const RIDE_STAIR_RADIUS=.4;
-/** Stairs and landings this wide or less (m) narrow a ride (a wider one keeps its full 0.8 m radius). */
+/** Dec 22 2026 (owner: "it's like there is a hidden object"): a ride is drawn 0.58 m wide (scooter -0.52..0.62 m long, bike -0.85..0.94, moped
+ *  -0.77..0.86) and collided as a 1.6 m wide disc, so empty air beside posts, cars and walls stopped it. Now: the rider's circle, elbows and a
+ *  few cm of margin included, and a second one RIDE_NOSE m ahead for the front wheel (simulation.ts stepPlayer `nose`). */
+export const RIDE_RADIUS=.4,RIDE_NOSE:Record<TravelMode,number>={walk:0,scooter:.27,bike:.58,moped:.5,jetpack:0};
+/** Stairs and landings this wide or less (m) take a ride without its nose. */
 export const NARROW_STAIR=2.4;
 /** overhead: a canopy over open ground (canopySurfaces.ts): a floor only from above (CANOPY_STEP), never a wall; steep: a pitched
  *  roof over open ground, never a floor: a landing from above is refused there (moved beside it), walking under is untouched. */
-export type Roof=Obstacle&{height:number;overhead?:boolean;steep?:boolean;/** ROOF-1 (lazy roofSlope.ts): the roof's height at x, z (a pitched roof's plane) */s?:(x:number,z:number)=>number;/** a Summit Isle hut's roof step: the hut's centre */hut?:{x:number;z:number}};
+export type Roof=Obstacle&{height:number;/** a prop's underside: no floor for a rider who stands more than CANOPY_STEP below it (the stadium's screen, a parasol) */under?:number;overhead?:boolean;steep?:boolean;/** ROOF-1 (lazy roofSlope.ts): the roof's height at x, z (a pitched roof's plane) */s?:(x:number,z:number)=>number;/** a Summit Isle hut's roof step: the hut's centre */hut?:{x:number;z:number}};
 /** Summit Isle's hut roofs (summitBalls.ts hutRoofSteps, Oct 15 2026): stepped discs down each straw cone, built once. The outer
  *  step shares the drum collider's footprint, so the drum is that roof's building. */
 const summitHutRoofs=():Roof[]=>SUMMIT_HUTS.flatMap(h=>hutRoofSteps(h).map(s=>({...s,hut:{x:h.x,z:h.z}})));
@@ -48,15 +58,16 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
  let fallIgnore=new Set<Obstacle>();
  // Only dynamic props (ball-hunt boxes that open) need live getters; the obstacle grid scans every getter-backed entry on
  // every query, so static props are copied once and indexed (heat audit pass 2: roofAt was the largest NPC-walkability cost).
- const landingSurfaces:Roof[]=[...roofs,...canopies.filter(c=>!c.steep).map(c=>({...c,overhead:true})),...roofProps.filter(p=>p.w>=.9&&p.d>=.9).map(p=>p.dynamic||['x','z','w','d','top'].some(k=>Object.getOwnPropertyDescriptor(p,k)?.get)?{get x(){return p.x;},get z(){return p.z;},get w(){return p.w;},get d(){return p.d;},get height(){return p.top;}}:{x:p.x,z:p.z,w:p.w,d:p.d,height:p.top})];
+ const landingSurfaces:Roof[]=[...roofs,...canopies.filter(c=>!c.steep).map(c=>({...c,overhead:true})),...roofProps.filter(p=>p.w>=.9&&p.d>=.9).map(p=>p.dynamic||['x','z','w','d','top'].some(k=>Object.getOwnPropertyDescriptor(p,k)?.get)?{get x(){return p.x;},get z(){return p.z;},get w(){return p.w;},get d(){return p.d;},get height(){return p.top;},under:p.floor}:{x:p.x,z:p.z,w:p.w,d:p.d,height:p.top,under:p.floor})];
  const steepGrid=createObstacleGrid(canopies.filter(c=>c.steep)),groundGrid=createObstacleGrid(obstacles),roofGrid=createObstacleGrid(roofs),propGrid=createObstacleGrid(roofProps),surfaceGrid=createObstacleGrid(landingSurfaces);
  const footprint=(o:Obstacle)=>[o.x,o.z,o.w,o.d].join(':');const buildingByFootprint=new Map(roofs.map(r=>[footprint(r),r]));
  const buildingFor=(o:Obstacle)=>buildingByFootprint.get(footprint(o));
  // `from`: the height a rider stands or falls at (Infinity: landing from the sky). Canopies (overhead) count only from at most
  // CANOPY_STEP below them; the default (-Infinity) is the ground's view (NPCs, balls, jobs: the porch under the canopy).
- const roofAt=(x:number,z:number,from=-Infinity)=>{let highest:Roof|undefined;for(const r of surfaceGrid.query(x,z,0))if((!r.overhead||r.height<=from+CANOPY_STEP)&&insideObstacle(x,z,r,r.stepAccess||r.overhead?1e-4:0)&&(!highest||r.height>highest.height))highest=r;return highest;};
+ const roofAt=(x:number,z:number,from=-Infinity)=>{let highest:Roof|undefined;for(const r of surfaceGrid.query(x,z,0))if((!r.overhead||r.height<=from+CANOPY_STEP)&&!(from>-Infinity&&r.under!==undefined&&r.under>from+CANOPY_STEP&&r.under>fieldSurfaceHeight(x,z)+CANOPY_STEP)&&insideObstacle(x,z,r,r.stepAccess||r.overhead?1e-4:0)&&(!highest||r.height>highest.height))highest=r;return highest;};
  // A narrow stair (its treads no wider than NARROW_STAIR m: the hostel's outside stair) within a ride's radius.
  const nearSteps=(x:number,z:number)=>{for(const r of surfaceGrid.query(x,z,.8))if(r.stepAccess&&Math.max(r.w,r.d)<=NARROW_STAIR&&insideObstacle(x,z,r,.8))return true;return false;};
+ const onTread=(x:number,z:number)=>{const r=roofAt(x,z,state.height);return !!r?.stepAccess&&Math.min(r.w,r.d)<=TREAD;};
  // Registered floating decks (landableDecks.ts, e.g. a moored boat) are floors too; 0 when none are registered.
  // The East Jetty lighthouse's gallery (lighthouseGallery.ts): a floor only from its own height or the sky (-Infinity elsewhere).
  const surface=(x:number,z:number,from=-Infinity,deckFrom=from,r=roofAt(x,z,from))=>{const ground=fieldSurfaceHeight(x,z),built=Math.max(r?.s?r.s(x,z):r?.height??0/* ROOF-1: a pitched roof's plane (lib/town/roofSlope.ts, lag_camviews) */,extraSurface(x,z,deckFrom)/* deckFrom: the Island Line's hump is overhead from below (trainLayout trainWalkHeight) */,landableDeckHeight(x,z),lighthouseFloor(x,z,from),s2w()?.f(x,z,from)??0);return built>0?Math.max(ground,built):ground;/* the ground may be BELOW the datum (townDepth.ts: the sunk carriageway); 0 = nothing built here */};
@@ -93,11 +104,12 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   if(state.falling){
    v.x=v.z=0;
    if(state.hangTime>0){state.hangTime=Math.max(0,state.hangTime-dt);return;}
-   stepPlayer(p,{x:driftX,z:driftZ},{x:driftX/3,z:driftZ/3,sprint:false},dt,groundGrid.query(p.x,p.z,Math.hypot(driftX,driftZ)*dt+1).filter(o=>{const b=buildingFor(o);return !b||b.height>state.height&&!fallIgnore.has(o);}).concat(goalBarriersAt(state.height)),mode);
-   const floor=surface(p.x,p.z,state.height);
+   const ax=p.x,az=p.z;
+   stepPlayer(p,{x:driftX,z:driftZ},{x:driftX/3,z:driftZ/3,sprint:false},dt,groundGrid.query(p.x,p.z,Math.hypot(driftX,driftZ)*dt+1).filter(o=>{const b=buildingFor(o);return !b||b.height>state.height&&!fallIgnore.has(o);}).concat(goalBarriersAt(state.height)),mode,mode==='walk'?.32:RIDE_RADIUS);
+   let floor=surface(p.x,p.z,state.height);if(floor-state.height>STEP_UP){p.x=ax;p.z=az;driftX=driftZ=0;floor=surface(ax,az,state.height);}// drifted into a bank or a ramp: straight down beside it, never up onto it
    state.verticalSpeed-=65*dt;state.height+=state.verticalSpeed*dt;
    if(state.height<=floor){if(state.dropStart-floor>2)recordExploreActivity('roofDrop');state.height=floor;state.falling=false;state.verticalSpeed=0;
-    if(state.dropStart-floor>1.5){state.recovery=ROOF_RECOVERY_TIME;state.impact=true;}
+    if(state.dropStart-floor>FALL_CRASH){state.recovery=ROOF_RECOVERY_TIME;state.impact=true;}
    }
    return;
   }
@@ -107,13 +119,13 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   // A hop's rider is not up on a roof: the trees and props it flies at still stop it.
   const elevated=!state.air&&state.height>fieldSurfaceHeight(p.x,p.z)+1;
   const radius=Math.max(8,Math.max(Math.hypot(v.x,v.z),TRAVEL_MODES[mode].maxSpeed)*dt+2);
-  // A rider standing on a wide stair (wider than NARROW_STAIR, so it keeps its 0.8 m radius) reaches the landing slab at the top
+  // A rider standing on a wide stair (wider than NARROW_STAIR, so it keeps its nose) reaches the landing slab at the top
   // with its front before its wheels leave the treads below: on a stair it may step up to 0.8 m onto whatever it touches (owner,
   // Nov 13 2026: a scooter stopped three treads from the top of the stadium's 3 m back stairs, the concourse slab's edge in reach).
   const onStair=mode!=='walk'&&!state.air&&!!roofAt(p.x,p.z,state.height)?.stepAccess;
   const solids=groundGrid.query(p.x,p.z,radius).filter(o=>{
    const building=buildingFor(o);
-   const stepHeight=building?.stepAccess&&mode!=='walk'?1:onStair?.8:mode==='walk'&&building?.stepUp?building.stepUp:.35;// stepUp: the stadium's rows (stadiumSeats.ts)
+   const stepHeight=building?.stepAccess&&mode!=='walk'&&Math.min(building.w,building.d)<=TREAD?1:onStair?.8:mode==='walk'&&building?.stepUp?building.stepUp:.35;// stepUp: the stadium's rows (stadiumSeats.ts)
    // A ride never rolls onto a seat row (noRide, the stadium's stands: QA Nov 14 2026); one already on it (mounted there) can roll off.
    if(building?.noRide&&mode!=='walk'&&mode!=='jetpack'&&!insideObstacle(p.x,p.z,building,0))return true;
    return building?building.height>state.height+stepHeight:!elevated;
@@ -125,10 +137,11 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   // narrows to RIDE_STAIR_RADIUS (Oct 14 2026, user: "riding gets stuck going down here": the hostel's outside stair is 1.6 m
   // wide between the wall and its handrail, exactly a ride's 0.8 m radius each side, so the ride wedged at the top, and its foot
   // beside the wall turned a ride away at the bottom). On the steps or within a ride's radius of them (now or two ticks on).
+  let nose=RIDE_NOSE[mode];
   if(mode==='walk')collisionRadius=.32;
-  else if(state.height>LIGHTHOUSE.top-1&&nearLighthouse(p.x,p.z))collisionRadius=Math.min(collisionRadius,RIDE_STAIR_RADIUS);// the 2 m gallery ring
-  else if(nearSteps(p.x,p.z)||nearSteps(p.x+v.x*dt*2,p.z+v.z*dt*2))collisionRadius=Math.min(collisionRadius,RIDE_STAIR_RADIUS);
-  else if(collisionRadius<.8&&!blocked(p.x,p.z,barriers,.8))collisionRadius=.8;
+  else if(state.height>LIGHTHOUSE.top-1&&nearLighthouse(p.x,p.z))collisionRadius=Math.min(collisionRadius,RIDE_STAIR_RADIUS),nose=0;// the 2 m gallery ring
+  else if(nearSteps(p.x,p.z)||nearSteps(p.x+v.x*dt*2,p.z+v.z*dt*2))collisionRadius=Math.min(collisionRadius,RIDE_STAIR_RADIUS),nose=0;
+  else if(collisionRadius<RIDE_RADIUS&&!blocked(p.x,p.z,barriers,RIDE_RADIUS))collisionRadius=RIDE_RADIUS;
   // A wall that turned solid under the rider (a building beside a stair, once a few treads below its roof) pushes it clear first.
   // A walker is eased out at about walking pace (5 m/s, at most 0.15 m a tick: CONCOURSE Dec 7 2026, no stuck, no 0.34 m pop).
   if(mode!=='jetpack')pushOutOf(p,barriers,collisionRadius,mode==='walk'?Math.min(.15,5*dt):Infinity);
@@ -141,11 +154,21 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   else if(mode!=='jetpack'&&mode!=='walk'&&state.height>LIGHTHOUSE.top-1&&nearLighthouse(p.x,p.z,.5)){slope=LIGHTHOUSE.maxRideSpeed/TRAVEL_MODES[mode].maxSpeed;
    const sp=Math.hypot(v.x,v.z),most=LIGHTHOUSE.maxRideSpeed*1.1;if(sp>most){const k=Math.max(most/sp,Math.exp(-dt*8));v.x*=k;v.z*=k;}}
   // `ground` (Nov 25 2026, rideSand.ts): a ride on sand, its eased top-speed and acceleration scales (1 and 1 off the sand).
-  stepPlayer(p,v,steer,dt,barriers,mode,collisionRadius,(water?slope*water.speed:slope)*(ground&&mode!=='walk'&&mode!=='jetpack'?ground.speed:1),coast,mode==='walk'&&water?water.allow:undefined,ground&&mode!=='walk'&&mode!=='jetpack'?ground.accel:1);
+  stepPlayer(p,v,steer,dt,barriers,mode,collisionRadius,(water?slope*water.speed:slope)*(ground&&mode!=='walk'&&mode!=='jetpack'?ground.speed:1),coast,mode==='walk'&&water?water.allow:undefined,ground&&mode!=='walk'&&mode!=='jetpack'?ground.accel:1,nose);
   // The lighthouse gallery's railing and lantern wall (lighthouseGallery.ts; a height test anywhere else).
   s2w()?.c(fromX,fromZ,p,v,state.height,mode,surface);
   if(mode!=='jetpack')lighthouseConstrain(fromX,fromZ,p,v,state.height,collisionRadius);
-  const floor=surface(p.x,p.z,state.height);
+  let floor=surface(p.x,p.z,state.height);
+  if(mode!=='jetpack'&&!state.air){
+   // A ride's front wheel meets a ramp's side or a rail bank before its rider does.
+   const s=nose?Math.hypot(v.x,v.z):0,reach=s>1e-3?(nose+collisionRadius)/s:0;
+   if(floor-state.height>STEP_UP&&!(floor-state.height<=STEP_UP_STAIR&&onTread(p.x,p.z))||reach&&extraSurface(p.x+v.x*reach,p.z+v.z*reach,state.height)-state.height>STEP_UP){
+    const h=state.height,open=(x:number,z:number)=>{if(blocked(x,z,barriers,collisionRadius)||surface(x,z,h)-h>STEP_UP)return false;const dx=x-fromX,dz=z-fromZ,l=Math.hypot(dx,dz);return !nose||l<1e-6||extraSurface(x+dx/l*(nose+collisionRadius),z+dz/l*(nose+collisionRadius),h)-h<=STEP_UP;};
+    // Along it on the axis that is still free (the longer way first), else stand where this tick began.
+    const alongX=Math.abs(p.x-fromX)>=Math.abs(p.z-fromZ),x=p.x,z=p.z;
+    if(alongX?open(x,fromZ):!open(fromX,z)&&open(x,fromZ)){p.z=fromZ;v.z=0;}else if(open(fromX,z)){p.x=fromX;v.x=0;}else{p.x=fromX;p.z=fromZ;v.x=v.z=0;}
+    floor=surface(p.x,p.z,h);if(floor-h>STEP_UP)floor=h;}
+  }
   // Hops off Summit Isle's crests (slopeHop.ts; a few comparisons anywhere else).
   if(mode!=='jetpack'&&(state.air||nearSummit(p.x,p.z))){const h=hop.step(dt,mode,p.x,p.z,v.x,v.z,state.height,floor);state.air=hop.state.air;
    if(state.air){state.height=Math.max(floor,h);return;}
@@ -157,11 +180,26 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
    if(plan){jump.start(plan);return;}
    startFall(p,v);
   }
-  else state.height=floor;
+  else{
+   // A step of more than STEP_EASE is a short climb or hop down (at least 4.5 m/s up, 6 m/s down, more with speed and with what is left).
+   // A slope is no step: half way there its floor is half way up, a step's is at one end. Two floor queries, only on such a tick.
+   const h=state.height,d=floor-h,a=Math.abs(d);let step=a>STEP_EASE&&mode!=='jetpack'&&!(a<=.4&&onTread(p.x,p.z));
+   if(step){const f=surface(fromX,fromZ,h);step=Math.abs(f-h)>.02||Math.abs(surface((fromX+p.x)/2,(fromZ+p.z)/2,h)-(f+floor)/2)>.25*a;}
+   state.height=step?h+Math.sign(d)*Math.min(a,Math.max((d>0?4.5:6)*dt,Math.hypot(v.x,v.z)*dt*.6,a*.25)):floor;
+  }
+ }
+ /** Any landing (Town.tsx landCheck): a rider who came down inside something solid (a station sign, owner 164) is moved to the nearest clear
+  *  spot, at most 3 m away. Solid is what stops a walker at the rider's own height (as in update()): on a roof the building underneath is
+  *  not. It used to be, so 46 % of the allowed spots on the island's roofs, everything within about 2.7 m of a wall, threw the player off
+  *  the building and into the street (owner, Dec 22 2026: "fix the issue with landing ... on slanted roofs"). And the new spot is on the
+  *  same floor. True when moved. */
+ function settle(p:{x:number;z:number},radius:number){
+  const h=state.height,up=h>fieldSurfaceHeight(p.x,p.z)+1;
+  return landingSpot(p,[...groundGrid.query(p.x,p.z,3.5).filter(o=>{const b=buildingFor(o);return b?b.height>h+.35:!up;}),...propGrid.query(p.x,p.z,3.5).filter(q=>h>=q.floor-.2&&h<q.top)],radius,3,(x,z)=>Math.abs(surface(x,z,h)-h)<STEP_UP);
  }
  function startFall(p:{x:number;z:number},v:{x:number;z:number}){
   fallIgnore=new Set(groundGrid.query(p.x,p.z,1.2).filter(o=>buildingFor(o)&&insideObstacle(p.x,p.z,o,1.2)));
-  state.falling=true;state.hangTime=ROOF_HANG_TIME;state.dropStart=state.height;state.verticalSpeed=0;const speed=Math.hypot(v.x,v.z);driftX=speed?v.x/speed*3:0;driftZ=speed?v.z/speed*3:0;v.x=v.z=0;
+  state.falling=true;state.hangTime=state.height-surface(p.x,p.z,state.height)>FALL_CRASH?ROOF_HANG_TIME:0;state.dropStart=state.height;state.verticalSpeed=0;const speed=Math.hypot(v.x,v.z);driftX=speed?v.x/speed*3:0;driftZ=speed?v.z/speed*3:0;v.x=v.z=0;
  }
  /** Bearing from (x, z) toward the nearest land: minus the gradient of the distance field (4 distanceToLand calls, ~30 µs
   *  each on a desktop: the cay's shore test dominates). null where the gradient is ambiguous (about equally far from two
@@ -190,5 +228,5 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   for(let r=startRadius;r<=maxRadius;r++){const n=r?Math.min(LANDING_RING_CAP,Math.max(32,Math.ceil(r*2*Math.PI/3))):1;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,nx=x+Math.cos(a)*r,nz=z+Math.sin(a)*r;if(canLand(nx,nz,from))return {x:nx,z:nz};}}
   return null;
  }
- return {state,ladder,jump:jump.state,hop:hop.state,spatialStats:groundGrid.stats,L:landingSurfaces/* ROOF-1: the landing surfaces (lib/town/roofSlope.ts) */,surface,canLand,findLanding,reset,update,setSplashTest(test:((x:number,z:number)=>boolean)|null){canSplash=test;}};
+ return {state,ladder,jump:jump.state,hop:hop.state,spatialStats:groundGrid.stats,L:landingSurfaces/* ROOF-1: the landing surfaces (lib/town/roofSlope.ts) */,surface,canLand,findLanding,settle,reset,update,setSplashTest(test:((x:number,z:number)=>boolean)|null){canSplash=test;}};
 }

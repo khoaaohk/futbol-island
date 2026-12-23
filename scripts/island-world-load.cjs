@@ -16,11 +16,14 @@ async function loadIslandWorld(base=process.cwd(),opts={}){
  const sandbox={console:{log(){},warn(){},error:console.error,info(){}},Math,URLSearchParams,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Uint8ClampedArray,Float64Array,Map,Set,WeakMap,Date,JSON,Array,Object,Promise,
   window:{matchMedia:()=>({matches:false}),location:{search:opts.search||''},localStorage:storage,addEventListener(){},devicePixelRatio:1},localStorage:storage,navigator:{userAgent:'node'},
   document:{createElement:()=>{const c={width:0,height:0,style:{},texts:[]};c.getContext=()=>new Proxy(ctx,{get:(o,k)=>k==='fillText'?(t=>{c.texts.push(String(t));}):o[k]});return c;},addEventListener(){},dispatchEvent(){}},setTimeout,clearTimeout,queueMicrotask,process:{env:{}}};
+ const LOCALS='module,exports,require,Math,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Map,Set,Date,JSON,Array,Object';
  function resolve(from,id){const p=id.startsWith('@/')?path.join(base,id.slice(2)):path.resolve(path.dirname(from),id);for(const c of [p+'.ts',p+'.tsx',path.join(p,'index.ts'),p])if(fs.existsSync(c)&&fs.statSync(c).isFile())return c;throw new Error('cannot resolve '+id+' from '+from);}
  function load(file){if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
   if(file.endsWith('.json')){m.exports=JSON.parse(fs.readFileSync(file,'utf8'));return m.exports;}
   const src=opts.sources&&opts.sources[path.relative(base,file)];const out=ts.transpileModule(src!=null?src:fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React}}).outputText;
-  vm.runInNewContext(out,{...sandbox,module:m,exports:m.exports,require:id=>id==='three'?T:id.includes('BufferGeometryUtils')?utils:(id.startsWith('.')||id.startsWith('@/'))?load(resolve(file,id)):require(require.resolve(id,{paths:[base]}))});
+  // The module body runs inside a function that takes the shared globals as locals: a bare `Math` in a vm context is an interceptor call each
+  // time (two thirds of a movement tick's cost here, Dec 22 2026); the results are the same.
+  vm.runInNewContext('(function('+LOCALS+'){'+out+'\n})('+LOCALS+')',{...sandbox,module:m,exports:m.exports,require:id=>id==='three'?T:id.includes('BufferGeometryUtils')?utils:(id.startsWith('.')||id.startsWith('@/'))?load(resolve(file,id)):require(require.resolve(id,{paths:[base]}))},{filename:path.relative(base,file)});
   return m.exports;}
  const L=rel=>load(path.join(base,rel));
  // lag_stadium2 (Dec 10 2026, stadium-land): the west extension's numbers are handed over before any island module loads, as

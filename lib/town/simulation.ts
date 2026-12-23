@@ -29,7 +29,7 @@ export function flightBlocked(x:number,z:number){
  return (x-cx)**2+(z-cz)**2>r*r;
 }
 export type District = 'coast' | 'oldtown' | 'lights';
-export type Obstacle = { x: number; z: number; w: number; d: number; /** a closed door across a building's doorway (the parking garage's barrier arm): blocks like any wall; the island audit counts a path ending at it as a doorstep (Nov 27 2026) */ door?:boolean; cornerRadius?:number; stepAccess?:boolean; /** a walker may step up onto this surface from this far below (default .35; the stadium's 0.5 m rows) */ stepUp?:number; /** rides never roll onto it (the stadium's seat rows, QA Nov 14 2026: bikes rode along a row through the fans) */ noRide?:boolean; dynamic?:boolean; /** an invisible bridge closing a walk pocket (pocketBridges.data.ts) */ pocket?:boolean };
+export type Obstacle = { x: number; z: number; w: number; d: number; /** a closed door across a building's doorway (the parking garage's barrier arm): blocks like any wall; the island audit counts a path ending at it as a doorstep (Nov 27 2026) */ door?:boolean; cornerRadius?:number; stepAccess?:boolean; /** a walker may step up onto this surface from this far below (default .35; the stadium's 0.5 m rows) */ stepUp?:number; /** rides never roll onto it (the stadium's seat rows, QA Nov 14 2026: bikes rode along a row through the fans) */ noRide?:boolean; dynamic?:boolean; /** an invisible bridge closing a walk pocket (pocketBridges.data.ts) */ pocket?:boolean; /** a box turned on the spot (a street car): its drawn outline as half width, half length and unit heading; w / d stay the upright box round it (the grids' and the ball's) */ turn?:{hw:number;hl:number;x:number;z:number} };
 export const DISTRICTS = {
   coast: { name: 'Palm Coast', subtitle: 'SALT IN THE AIR. BALL AT YOUR FEET.', x: -7, z: 14 },
   oldtown: { name: 'Old Town', subtitle: 'EVERY WALL HAS A STORY.', x: -6, z: -10 },
@@ -42,9 +42,18 @@ export function districtAt(z: number): District { return z < -24 ? 'lights' : z 
 export const TRUNK_CLEARANCE=.3;
 export function trunkCollider(x:number,z:number,trunkRadius:number):Obstacle{const r=trunkRadius+TRUNK_CLEARANCE;return {x,z,w:2*r,d:2*r,cornerRadius:r};}
 export function bushCollider(x:number,z:number,canopyRadius:number):Obstacle{const r=canopyRadius*.7;return {x,z,w:2*r,d:2*r,cornerRadius:r};}
+const turned={gap:0,nx:0,nz:0};
+/** Dec 22 2026 (owner: "like there is a hidden object" in the street): a car in a bend blocked with the upright box round it, 3.9 x 3.9 m for a
+ *  3.6 x 1.9 m car. Distance from (x, z) to the turned box itself (negative inside it); `turned` keeps the outward unit normal there. */
+export function turnedGap(x:number,z:number,o:Obstacle){
+  const t=o.turn!,dx=x-o.x,dz=z-o.z,along=dx*t.x+dz*t.z,across=dx*t.z-dz*t.x,a=Math.abs(along)-t.hl,c=Math.abs(across)-t.hw;
+  let na=0,nc=0,gap:number;if(a<=0&&c<=0){gap=Math.max(a,c);if(a>c)na=1;else nc=1;}else{const u=Math.max(0,a),v=Math.max(0,c);gap=Math.hypot(u,v);na=u/gap;nc=v/gap;}
+  if(along<0)na=-na;if(across<0)nc=-nc;turned.gap=gap;turned.nx=na*t.x+nc*t.z;turned.nz=na*t.z-nc*t.x;return gap;
+}
 export function insideObstacle(x:number,z:number,o:Obstacle,padding=0){
   if(o.w<=0||o.d<=0)return false;
   const dx=Math.abs(x-o.x),dz=Math.abs(z-o.z),r=o.cornerRadius??0;
+  if(o.turn)return dx<o.w/2+padding&&dz<o.d/2+padding&&turnedGap(x,z,o)<padding;
   if(!r)return dx<o.w/2+padding&&dz<o.d/2+padding;
   const qx=Math.max(0,dx-(o.w/2-r)),qz=Math.max(0,dz-(o.d/2-r));
   return Math.hypot(qx,qz)<Math.max(0,r+padding);
@@ -77,10 +86,11 @@ export function clearSpotNear(x:number,z:number,obstacles:Obstacle[],radius=.5,m
  *  building). Falls back to (x, z). Called once at boot, only in a public world. */
 /** Nov 27 2026 (owner 164: landed inside a station sign, stuck): a landing spot inside a collider (centre within its outline + radius)
  *  moves to the nearest spot clear of every collider given, on rings 0.25 m apart out to `maxRadius`; true when moved. Obstacles only
- *  (no land / sea test: the landing already chose its ground). Called once per landing, never per frame. */
-export function landingSpot(p:{x:number;z:number},obstacles:Obstacle[],radius=.34,maxRadius=3){
+ *  (no land / sea test: the landing already chose its ground); `level`: a test the new spot must pass (rooftopTravel.ts settle: the same
+ *  floor). Called once per landing, never per frame. */
+export function landingSpot(p:{x:number;z:number},obstacles:Obstacle[],radius=.34,maxRadius=3,level?:(x:number,z:number)=>boolean){
   const hit=(x:number,z:number)=>obstacles.some(o=>insideObstacle(x,z,o,radius));if(!hit(p.x,p.z))return false;
-  for(let r=.25;r<=maxRadius+1e-6;r+=.25){const n=Math.max(8,Math.ceil(r*2*Math.PI/.25));for(let i=0;i<n;i++){const a=i/n*Math.PI*2,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(!hit(x,z)){p.x=x;p.z=z;return true;}}}
+  for(let r=.25;r<=maxRadius+1e-6;r+=.25){const n=Math.max(8,Math.ceil(r*2*Math.PI/.25));for(let i=0;i<n;i++){const a=i/n*Math.PI*2,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;if(!hit(x,z)&&(!level||level(x,z))){p.x=x;p.z=z;return true;}}}
   return false;
 }
 /** lastspot2 (Dec 7 2026): `o.bad` = an extra test every ring point must also pass (Town: dry + off the rails everywhere; a resume
@@ -123,6 +133,7 @@ function contactNormal(x:number,z:number,probes:number[],obstacles:Obstacle[],ra
   let sx=0,sz=0,count=0,A:Obstacle|null=null,B:Obstacle|null=null;
   for(const o of obstacles){let touch=false;for(let i=0;i<probes.length&&!touch;i+=2)touch=insideObstacle(probes[i],probes[i+1],o,radius);if(!touch)continue;
     if(count===0)A=o;else if(count===1)B=o;
+    if(o.turn){turnedGap(x,z,o);sx+=turned.nx;sz+=turned.nz;count++;continue;}// a car: along its side, round its corners
     // A small box (a bin, a post, a lamp: both sides <= `small`, walkers only) counts as convex: its normal is from its nearest point.
     const r=Math.min(o.cornerRadius??0,o.w/2,o.d/2);if(!(r>0)&&!(o.w<=small&&o.d<=small))return null;
     const hx=o.w/2-r,hz=o.d/2-r,dx=x-o.x,dz=z-o.z;let nx=dx-Math.max(-hx,Math.min(hx,dx)),nz=dz-Math.max(-hz,Math.min(hz,dz));const l=Math.hypot(nx,nz);if(l<1e-6){nx=Math.sign(dx)||1;nz=0;}else{nx/=l;nz/=l;}
@@ -169,15 +180,17 @@ function onCap(c:Cap,x:number,z:number):[number,number]{if(!c)return [x,z];const
 /** The blocked step into (tx, tz) taken round the round colliders in the way instead; false (nothing moved) when that is blocked
  *  too, or a box is in the way. (ix, iz): the stick's direction (unit, or 0); top: the top speed the stick asks for; was: the speed
  *  this tick began with. */
-function slideAlong(position:{x:number;z:number},velocity:{x:number;z:number},tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,mode:TravelMode,top:number,was:number,ix:number,iz:number,hit:(x:number,z:number)=>boolean){
+function slideAlong(position:{x:number;z:number},velocity:{x:number;z:number},tx:number,tz:number,h:number,obstacles:Obstacle[],radius:number,mode:TravelMode,top:number,was:number,ix:number,iz:number,hit:(x:number,z:number)=>boolean,nose=0){
   const vx=velocity.x,vz=velocity.z,sp=Math.hypot(vx,vz);if(sp<1e-6)return false;
-  const probes=[tx,tz],keep=SLIDE_KEEP[mode],take=(x:number,z:number,ux:number,uz:number)=>{if(hit(x,z))return false;position.x=x;position.z=z;velocity.x=ux;velocity.z=uz;return true;};
+  // A ride's front wheel met it first (the rider's own circle is still clear there): the way round is read at the wheel.
+  const front=nose>0&&!obstacles.some(o=>insideObstacle(tx,tz,o,radius)),ox=front?vx/sp*nose:0,oz=front?vz/sp*nose:0;
+  const probes=[tx+ox,tz+oz],keep=SLIDE_KEEP[mode],take=(x:number,z:number,ux:number,uz:number)=>{if(hit(x,z))return false;position.x=x;position.z=z;velocity.x=ux;velocity.z=uz;return true;};
   // PLAY-SNAGS4 (Dec 7 2026): a small box is slid round only when met DEAD-ON (the step within SMALL_DEAD_ON of straight into it) and
   // the old axis slide would get nowhere (< SMALL_STUCK of the step). A glancing touch (a bin's corner on the Drip FC concourse, PLAY-SNAGS3:
   // rounded, it slid the walker up the stand's stairs) keeps the old face slide, exactly as live.
   const small=mode==='walk'&&!contactNormal(position.x,position.z,probes,obstacles,radius)&&smallDeadOn(position.x,position.z,tx,tz,vx,vz,sp,ix,iz,obstacles,radius,hit)?SMALL_BOX:0;
   for(let pass=0;pass<2;pass++){
-    const n=contactNormal(position.x,position.z,probes,obstacles,radius,small);if(!n)return false;
+    const n=contactNormal(position.x+ox,position.z+oz,probes,obstacles,radius,small);if(!n)return false;const cap=front?null:n.cap;
     const into=vx*n.x+vz*n.z;if(into>=0)return false;
     let sx=vx-into*n.x,sz=vz-into*n.z,ts=Math.hypot(sx,sz);const square=ts<.35*sp,deadOn=ts<.08*sp;
     // The way round follows the stick where it leans along the surface (else the way already going).
@@ -197,10 +210,10 @@ function slideAlong(position:{x:number;z:number},velocity:{x:number;z:number},tx
       if(!d)least=0;else{way=d;if(Math.sign(sx*-n.z+sz*n.x)!==d){sx=sz=0;ts=0;}}}
     if(least>0&&ts<least){if(ts<1e-3*sp){sx=-n.z*way;sz=n.x*way;ts=1;}const k=least/ts;sx*=k;sz*=k;ts=least;}
     if(ts>=1e-4){
-      const [nx,nz]=onCap(n.cap,position.x+sx*h,position.z+sz*h);if(take(nx,nz,sx,sz))return true;
+      const [nx,nz]=onCap(cap,position.x+sx*h,position.z+sz*h);if(take(nx,nz,sx,sz))return true;
       // Met nearly square on and that side is shut (the sea, another rock): the other way round.
-      if(square&&(mode!=='walk'||deadOn)){const [bx,bz]=onCap(n.cap,position.x-sx*h,position.z-sz*h);if(take(bx,bz,-sx,-sz))return true;}
-      probes.push(nx,nz);}
+      if(square&&(mode!=='walk'||deadOn)){const [bx,bz]=onCap(cap,position.x-sx*h,position.z-sz*h);if(take(bx,bz,-sx,-sz))return true;}
+      probes.push(nx+ox,nz+oz);}
     // Wedged in a notch between two (the stick held into it): back out of it on the way along the wall the two make, so the rider
     // works its way out sideways (and round the end of the wall) instead of standing still.
     if(pass||n.count>1){const m=Math.max(ts,.35*Math.min(top,Math.max(sp,was)));if(m<1e-4)return false;
@@ -227,6 +240,7 @@ let rowImpl:RowSlideImpl|null=null;export function setRowSlide(impl:RowSlideImpl
 export function pushOutOf(position:{x:number;z:number},obstacles:Obstacle[],radius:number,maxStep=Infinity){
   let moved=false,left=maxStep;
   for(const o of obstacles){if(!insideObstacle(position.x,position.z,o,radius)||insideObstacle(position.x,position.z,o,0))continue;
+    if(o.turn){const g=turnedGap(position.x,position.z,o),out=radius+.01-g,tx=position.x+turned.nx*out,tz=position.z+turned.nz*out;if(out>0&&out<=radius&&!groundBlocked(tx,tz,obstacles,radius)){position.x=tx;position.z=tz;moved=true;}continue;}
     const ease=maxStep<Infinity&&!!o.stepAccess,most=ease?radius+.011:radius;
     const r=Math.min(o.cornerRadius??0,o.w/2,o.d/2),dx=position.x-o.x,dz=position.z-o.z;let x=position.x,z=position.z;
     if(r>0){const hx=o.w/2-r,hz=o.d/2-r,qx=dx-Math.max(-hx,Math.min(hx,dx)),qz=dz-Math.max(-hz,Math.min(hz,dz)),l=Math.hypot(qx,qz);if(l<1e-6)continue;x+=qx/l*(r+radius+.01-l);z+=qz/l*(r+radius+.01-l);}
@@ -245,7 +259,9 @@ export function pushOutOf(position:{x:number;z:number},obstacles:Obstacle[],radi
 /** `water` (Oct 15 2026, wading: lib/town/water/waterDepth.ts): a point test for water the walker may step into (the shallows and
  *  the swim zone); without it the coast stops the walker as before. Only ground modes read it. */
 /** `accelScale` (Nov 25 2026, riding on sand: rideSand.ts RIDE_SAND.accel): scales the acceleration, never the braking; 1 elsewhere. */
-export function stepPlayer(position: {x: number; z: number}, velocity: {x: number; z: number}, input: {x: number; z: number; sprint: boolean}, dt: number, obstacles: Obstacle[], mode: TravelMode = 'walk', collisionRadius = mode==='walk'?.32:.8, speedScale = 1, coast = 0, water?: (x:number,z:number)=>boolean, accelScale = 1) {
+/** `nose` (Dec 22 2026, rooftopTravel.ts RIDE_NOSE): a ride is long and narrow, so beside the rider's circle a second one of the same radius
+ *  goes this far ahead, the way the step goes: the front wheel stops at a wall, and the ride fits a gap it is drawn narrower than. */
+export function stepPlayer(position: {x: number; z: number}, velocity: {x: number; z: number}, input: {x: number; z: number; sprint: boolean}, dt: number, obstacles: Obstacle[], mode: TravelMode = 'walk', collisionRadius = mode==='walk'?.32:.8, speedScale = 1, coast = 0, water?: (x:number,z:number)=>boolean, accelScale = 1, nose = 0) {
   dt = Math.max(0, Math.min(dt, .25));
   const settings = TRAVEL_MODES[mode];
   const length = Math.hypot(input.x, input.z), speed = (mode === 'walk' && input.sprint ? 6 : settings.maxSpeed)*speedScale;
@@ -259,7 +275,8 @@ export function stepPlayer(position: {x: number; z: number}, velocity: {x: numbe
   const steps = Math.max(1, Math.ceil(Math.hypot(velocity.x,velocity.z)*dt/.15));
   let normal:{x:number;z:number}|null|undefined;
   // A ground ride stops at the park pond's deep water (Nov 13 2026: past its wadeable shelf), as at the sea's edge; on foot you wade in.
-  const hit=(x:number,z:number)=>mode==='jetpack'?flightBlocked(x,z):(groundBlocked(x,z,obstacles,collisionRadius)||mode!=='walk'&&nearPond(x,z)&&pondDepthAt(x,z)>POND_DEPTH.ride)&&!(water&&water(x,z));
+  const body=(x:number,z:number)=>mode==='jetpack'?flightBlocked(x,z):(groundBlocked(x,z,obstacles,collisionRadius)||mode!=='walk'&&nearPond(x,z)&&pondDepthAt(x,z)>POND_DEPTH.ride)&&!(water&&water(x,z));
+  const hit=nose>0?(x:number,z:number)=>{if(body(x,z))return true;const dx=x-position.x,dz=z-position.z,l=Math.hypot(dx,dz);return l>1e-6&&body(x+dx/l*nose,z+dz/l*nose);}:body;
   for (let i=0; i<steps; i++) {
     const nx = position.x+velocity.x*dt/steps, nz = position.z+velocity.z*dt/steps;
     if (mode==='jetpack') {
@@ -276,9 +293,9 @@ export function stepPlayer(position: {x: number; z: number}, velocity: {x: numbe
       if (!hit(nx,nz)) {
         // Clear: the whole step. Where only one axis of it grazes a collider (a diagonal step past a round one, the turn straight
         // after a slide) the step is still taken when what it grazes is round; a box's corner keeps the axis response below.
-        if (!hit(nx,position.z)&&!hit(position.x,nz) || contactNormal(position.x,position.z,[nx,position.z,position.x,nz],obstacles,collisionRadius) || mode==='walk'&&!!rowImpl&&rowImpl.graze([nx,position.z,position.x,nz],obstacles,collisionRadius)) {position.x=nx;position.z=nz;continue;}
+        if (!body(nx,position.z)&&!body(position.x,nz) || contactNormal(position.x,position.z,[nx,position.z,position.x,nz],obstacles,collisionRadius) || mode==='walk'&&!!rowImpl&&rowImpl.graze([nx,position.z,position.x,nz],obstacles,collisionRadius)) {position.x=nx;position.z=nz;continue;}
       }
-      else if (slideAlong(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,mode,length?speed:0,was,length?input.x/length:0,length?input.z/length:0,hit)) continue;}
+      else if (slideAlong(position,velocity,nx,nz,dt/steps,obstacles,collisionRadius,mode,length?speed:0,was,length?input.x/length:0,length?input.z/length:0,hit,nose)) continue;}
     const vx=velocity.x,vz=velocity.z,px=position.x,pz=position.z;
     if (!hit(nx,position.z)) position.x=nx; else velocity.x=0;
     if (!hit(position.x,nz)) position.z=nz; else velocity.z=0;
