@@ -112,30 +112,33 @@ void main(){
  vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y),q1=w*vec2(1./4.,1./12.)*K,q2=w*vec2(1./1.6,1./6.)+.37;
  vec4 a=texture2D(uFlow,q1),r=texture2D(uRipple,o.yx*vec2(1./6.,1./8.)*K);
  float calm=smoothstep(.55,.95,vN.y)*(1.-in1);
- vec4 a2=TWO?texture2D(uFlow,q2):a.garb,r2=TWO?texture2D(uRipple,w*vec2(1./2.,1./3.)+uRun.x*.02):r;
+ // the fine lines and the fine foam: only where there are any (derivatives outside the branch)
+ vec2 q2x=dFdx(q2),q2y=dFdy(q2);vec4 a2=a.garb;if(TWO&&max(max(face,in1),vFo.x)>.01)a2=textureGrad(uFlow,q2,q2x,q2y);vec4 r2=TWO?texture2D(uRipple,w*vec2(1./2.,1./3.)+uRun.x*.02):r;
  float far=smoothstep(12.,90.,dist);
  // ripples lean the surface: along the crest and along the way up
  vec2 rp=((r.yx-.5)*mix(.7,1.3,calm)+(r2.xy-.5)*mix(.8,.35,calm))*mix(1.,.35,far);vec3 Tn=vec3(vT.xy,0.),N=normalize(vN),n=normalize(N+vec3(0.,0.,rp.x*.55)+Tn*rp.y*.5);
  float nv=max(dot(n,V),0.),nl=dot(N,uSun);
- float line=a.r*.75+a2.r*.55,fil0=smoothstep(.3,.8,line);
+ // round the nose of the lip water runs together from both sides: no lines there, they would meet in chevrons
+ float line=mix(a.r*.75+a2.r*.55,.34+.5*(r.b-.5),reach_(b)*(1.-smoothstep(.08*H,.30*H,abs(vFl.z)))),fil0=smoothstep(.3,.8,line);
  // light through the water: thin water is gold and green, thicker emerald, thick deep blue green (through = the share that comes out)
  float to=.5+.5*dot(-V,uSun),path=(vI.z+in1*1.2*smoothstep(.70,.86,t))*(.6+.8*r.b)*(1.3-.5*to)+.25*(1.-line),thr=exp(-path*.72);
  vec3 glow=mix(uDeep,uGem,smoothstep(.04,.42,thr));glow=mix(glow,uLeaf,smoothstep(.40,.74,thr));glow=mix(glow,uGold,smoothstep(.70,.98,thr));
+ glow=mix(glow,mix(uMid,uLow,.45)*vec3(.62,1.02,.95),smoothstep(.55,.95,thr)*.45*(1.-in1*.5));// where it is thinnest the sky behind shows through
  float hgt=clamp(vP.y/H,0.,1.2);
  vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.25*(r.a-.5)));
  // the clear water: the view bends at the surface and goes down to the reef. The long way through the wall draws the reef out and up into it, and hides it by and by
  float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
- vec3 dn=refract(-V,normalize(N+vec3(0.,0.,rp.x*.16)+Tn*rp.y*.15),.752);float down=max(-dn.y,.07),deepTo=vP.y+uBig.x,way0=deepTo/down;
- vec2 at0=vec2(vP.x+run,vFl.x),bed=at0+dn.xz*way0,gx=dFdx(bed)/${REEF_TILE}.,gy=dFdy(bed)/${REEF_TILE}.;
- float clear=exp(-max(way0/uBig.x-1.,0.)*.30)*smoothstep(.04,.20,-dn.y)*(1.-smoothstep(30.,110.,dist)*.85);
+ vec3 dn=refract(-V,normalize(N+vec3(0.,0.,rp.x*.16)+Tn*rp.y*.15),.752);dn=normalize(dn+vec3(0.,-.30*(1.-flat_)*smoothstep(.9,.1,hgt),0.));/* the wall bends the view down more than real water does: the reef climbs into it */float down=max(-dn.y,.07),deepTo=vP.y+uBig.x,way0=deepTo/down;
+ float tile=(uBig.z>1.5?.66666667:1.)/${REEF_TILE}.;vec2 at0=vec2(vP.x+run,vFl.x),bed=at0+dn.xz*way0,gx=dFdx(bed)*tile,gy=dFdy(bed)*tile;
+ float clear=1.05*exp(-max(way0/uBig.x-1.,0.)*.30)*smoothstep(.04,.20,-dn.y)*(1.-smoothstep(30.,110.,dist)*.85);
  vec3 low=mix(uShallow,uBody,.35+.4*far);
- if(clear>.02){
-  vec3 g=textureGrad(uReefBed,bed/${REEF_TILE}.,gx,gy).rgb;
-  float net0=texture2D(uFlow,bed/6.+(r.xy-.5)*.10+uRun.x*vec2(.01,.015)).a;
-  if(TWO){vec2 top=at0+dn.xz*max(deepTo-uBig.y,0.)/down;vec4 c=textureGrad(uReefTop,top/${REEF_TILE}.,gx,gy);float px=max(length(gx),length(gy))*600.;g=mix(g,c.rgb,smoothstep(.5-min(px,.4)-.08,.5+min(px,.4)+.08,c.a));}
-  g*=g;g+=g*uSunCol*smoothstep(.12,.85,net0)*.8;
+ if(clear>.04){
+  // the coral heads first; the floor under them only where they leave it open
+  vec4 c=vec4(0.);if(TWO){vec2 top=at0+dn.xz*max(deepTo-uBig.y,0.)/down;c=textureGrad(uReefTop,top*tile,gx,gy);float px=min(max(length(gx),length(gy))*600.,.4);c.a=smoothstep(.42-px,.58+px,c.a);}
+  vec3 g=c.rgb;if(c.a<.97)g=mix(textureGrad(uReefBed,bed*tile,gx,gy).rgb,g,c.a);
+  float net0=texture2D(uFlow,bed/6.+(r.xy-.5)*.10+uRun.x*vec2(.01,.015)).a;g*=g;g+=g*uSunCol*smoothstep(.12,.85,net0)*.8;
   // red goes first, then the rest: the water's own colour takes over
-  float d1=way0/uBig.x;g*=exp(-vec3(.34,.035,.02)*d1);low=mix(low,g*vec3(.93,1.04,1.04)+uShallow*.05,clear);
+  float d1=way0/uBig.x;g*=exp(-vec3(.30,.03,.02)*d1)*1.12;low=mix(low,g*vec3(.93,1.04,1.04)+uShallow*.05,clear);
  }
  body=mix(body,low*mix(shade,1.,.5),flat_*mix(.96,.55,far));
  float deepIn=in1*smoothstep(-.9,-4.6,D),exit_=in1*pow(max(-V.z*dir,0.),40.);
@@ -156,7 +159,7 @@ void main(){
 vec3 mir=mix(skyAt(vec3(R.x,abs(R.y),R.z)),tube,in1);
  col=col*(1.-.62*fr)+mir*fr*max(1.05-.55*col,0.);
  // small suns
- float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.22,.62,sp*(.4+1.2*r2.b))*.9*(1.-in1*smoothstep(.2,.4,uSun.y))*step(.02,nl);
+ float sp=pow(max(dot(R,uSun),0.),90.);col+=uSunCol*smoothstep(.34,.72,sp*(.30+1.05*r2.b))*.6*(1.-in1*smoothstep(.2,.4,uSun.y))*step(.02,nl);
  // foam: a torn edge where it is thin, solid where it is thick
  float tipK=reach_(b)*(1.-smoothstep(.1*H,.5*H,abs(vFl.z))),web=mix(a.g*.62+a2.g*.48,.30+.9*(r.b-.5)+.45*r.a+.3*(r2.b-.5),tipK*.3),dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face;
  // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
@@ -193,7 +196,7 @@ export class SurfWave {
     this.tab.needsUpdate = this.arc.needsUpdate = true;
     this.U.uWave.value.set(spec.H, spec.tunnelLen, spec.dir, spec.peelSpeed / waveSpeed(spec.H));
     this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6;
-    this.U.uBig.value.set(Math.max(1.2, .62 * spec.H), Math.min(1.3, Math.max(.34, .17 * spec.H)), spec.H > 5 ? 2 : 1, Math.max(3, Math.round((18 * 2.6) / spec.H))); // sixths: every tile still wraps at WRAP
+    this.U.uBig.value.set(Math.max(1.4, .8 * spec.H), Math.min(1.3, Math.max(.34, .17 * spec.H)), spec.H > 5 ? 2 : 1, Math.max(3, Math.round((18 * 2.6) / spec.H))); // sixths: every tile still wraps at WRAP
     this.mesh.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
     this.mesh.geometry.dispose(); this.mesh.geometry = waveGeometry(this.tier, spec.H);
   }

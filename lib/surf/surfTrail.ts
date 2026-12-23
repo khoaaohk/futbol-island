@@ -18,12 +18,12 @@ export interface SurfTrailInput {
 }
 
 const VERT = `attribute vec4 aWake;varying vec4 vK;varying vec3 vP;void main(){vK=aWake;vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
-const FRAG = `precision highp float;varying vec4 vK;varying vec3 vP;uniform sampler2D uFlow;uniform vec3 uFoam,uShade,uLow,uBody;uniform vec4 uWave;${SKY_GLSL.replace('uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;', 'uniform vec3 uSun,uSunCol,uMid,uZenith,uGlow;')}
-void main(){float s=vK.x,age=vK.y,k=vK.z;vec4 f=texture2D(uFlow,vec2(s*.16+.5,vK.w/3.)),g=texture2D(uFlow,vec2(s*.5+.2,vK.w/1.3)+.3);
- // young: solid with torn sides; older: two edges with holes between; old: threads
- float side=1.-abs(s),web=f.g*.6+g.g*.45,edge=smoothstep(0.,.30,side),mid=1.-.45*smoothstep(.10,.45,age)*smoothstep(.25,.8,side);
- float dens=k*edge*mid*mix(1.05,.18,smoothstep(.0,1.,age));if(web<1.-dens)discard;
- float l=.45+.5*(g.b-.4)+.4*(f.b-.4)+.3*(web-1.+dens);gl_FragColor=vec4(mix(uShade,uFoam,smoothstep(.2,.62,l))*mix(vec3(1.),uSunCol,.2),1.);
+const FRAG = `precision highp float;varying vec4 vK;varying vec3 vP;uniform sampler2D uFlow;uniform vec3 uFoam,uShade,uLow,uBody;uniform vec4 uBig;${SKY_GLSL.replace('uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;', 'uniform vec3 uSun,uSunCol,uMid,uZenith,uGlow;')}
+void main(){float s=vK.x,age=vK.y,k=vK.z,m=vK.w/uBig.z;vec4 f=texture2D(uFlow,vec2(s*.22+.5,m/3.)),g=texture2D(uFlow,vec2(s*.55+.2,m/1.1)+.3);
+ // young: a boiling white line; then two foamy edges with lace between; at last threads that let go one by one
+ float side=1.-abs(s),young=exp(-age*9.),web=f.g*.62+g.g*.46,body=smoothstep(0.,.55,side+.55*(g.b-.5)),rim=smoothstep(.02,.22,side)*smoothstep(.85,.30,side);
+ float dens=k*mix(mix(.30,.62,rim)*(1.-.75*age),.92*body,young),a=smoothstep(1.-dens-.16,1.-dens+.20,web)*smoothstep(0.,.14,side)*smoothstep(1.,.75,age)*min(k*3.,1.);if(a<.02)discard;
+ float l=.30+.75*(g.b-.4)+.55*(f.b-.4)+.35*(web-.5);gl_FragColor=vec4(mix(uShade,uFoam,smoothstep(.10,.52,l))*mix(vec3(1.),uSunCol,.2),a*.94);
  #include <colorspace_fragment>
 }`;
 
@@ -36,8 +36,8 @@ export class SurfTrail implements SurfTrailInput {
     const g = new T.BufferGeometry(), idx: number[] = []; this.pos = new T.BufferAttribute(new Float32Array(POINTS * 6), 3); this.wake = new T.BufferAttribute(new Float32Array(POINTS * 8), 4);
     this.pos.setUsage(T.DynamicDrawUsage); this.wake.setUsage(T.DynamicDrawUsage); g.setAttribute('position', this.pos); g.setAttribute('aWake', this.wake);
     for (let i = 0; i < POINTS - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(idx); g.setDrawRange(0, 0);
-    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
-    this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = 'surf-trail'; this.mesh.renderOrder = 1;
+    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: T.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+    this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = 'surf-trail'; this.mesh.renderOrder = 15;
   }
   setSpec(spec: WaveSpec) { if (spec.H !== this.spec.H || spec.dir !== this.spec.dir) this.clear(); this.spec = spec; }
   clear() { this.count = 0; this.broken = true; this.mesh.visible = false; }
@@ -62,7 +62,7 @@ export class SurfTrail implements SurfTrailInput {
       let a = (((R[o + 1] - run) % WRAP) + WRAP) % WRAP; if (a > 3 * H) a -= WRAP; // metres from the trough, minus = up the face
       let lo = .5 * (WAVE_ROWS - 1), hi = WAVE_ROWS - 1; const top = this.arc(b, lo); for (let q = 0; q < 12; q++) { const m = (lo + hi) / 2; if (this.arc(b, m) < a) lo = m; else hi = m; }
       waveAt(D, hi / (WAVE_ROWS - 1), time, this.spec, P);
-      const j = n * 6, w = H > 5 ? 1.5 : 1, wide = (.10 + .75 * Math.sqrt(Math.max(age, 0)) * .8) * w, lift = .015 * w + .004 * H, x = P.pos.x + P.normal.x * lift, y = P.pos.y + P.normal.y * lift, zz = P.pos.z + P.normal.z * lift;
+      const j = n * 6, w = H > 5 ? 1.5 : 1, wide = (.11 + .62 * Math.sqrt(Math.max(age, 0))) * w, lift = .015 * w + .004 * H, x = P.pos.x + P.normal.x * lift, y = P.pos.y + P.normal.y * lift, zz = P.pos.z + P.normal.z * lift;
       // across the line, on the water: its direction x the water's normal
       let dx = n ? x - px : P.along.x, dy = n ? y - py : P.along.y, dz = n ? zz - pz : P.along.z; if (!n && this.count > 1) { dx = -dx; dy = -dy; dz = -dz; }
       let sx = dy * P.normal.z - dz * P.normal.y, sy = dz * P.normal.x - dx * P.normal.z, sz = dx * P.normal.y - dy * P.normal.x; const l = wide / (Math.hypot(sx, sy, sz) || 1); sx *= l; sy *= l; sz *= l;

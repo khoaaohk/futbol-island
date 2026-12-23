@@ -45,7 +45,7 @@ void main(){float e=1./256.;vec2 u=vUv;float x=h(u+vec2(e,0.))-h(u-vec2(e,0.)),y
 /** The reef. Colours of the island's own shallows (lib/graphics/waterSurface.ts COMIC_SEA2): pale sand, slate rock, pink / orange / violet heads. Stored as square roots of light. */
 const REEF = `${HEAD}uniform float uTop;
 const vec2 SUN=vec2(-.52,.85);
-vec3 pal(float h){return h<.30?vec3(.96,.44,.56):h<.52?vec3(.99,.62,.30):h<.70?vec3(.62,.47,.86):h<.86?vec3(.98,.84,.48):vec3(.30,.72,.62);}
+vec3 pal(float h){return h<.30?vec3(.96,.44,.56):h<.52?vec3(.99,.62,.30):h<.70?vec3(.62,.47,.86):h<.90?vec3(.98,.84,.48):vec3(.40,.68,.50);}
 // the nearest head of one size: x = distance over its own radius (1 = its edge), y = its number, zw = place on it
 vec4 heads(vec2 u,float n,float s,float size,float keep){vec2 p=u*n,i=floor(p),f=p-i;vec4 best=vec4(9.);
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=mod(i+g,vec2(n))+s;float h=hash(c),h2=hash(c+31.7),h3=hash(c+77.1);
@@ -54,16 +54,16 @@ vec4 heads(vec2 u,float n,float s,float size,float keep){vec2 p=u*n,i=floor(p),f
  return best;}
 float fish(vec2 u,out float kind){vec2 n=vec2(5.),p=u*n,i=floor(p),f=p-i;float d=9.;kind=0.;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=mod(i+g,n)+9.;float h=hash(c),h2=hash(c+13.);if(h<.45)continue;float an=h2*6.283;vec2 e=vec2(cos(an),sin(an));
-  for(int k=0;k<6;k++){float q=float(k);vec2 o=(vec2(hash(c+q*3.1),hash(c+q*5.3+2.))-.5)*.62;vec2 r=f-g-.5-o;r=vec2(dot(r,e),dot(r,vec2(-e.y,e.x)))/.062;float body=length(r*vec2(1.,2.5+.8*r.x)),tail=max(abs(r.y)-.16+.62*(r.x+.80),max(-r.x-1.45,r.x+.7));tail=1.+tail*2.;float v=min(body,tail);if(v<d){d=v;kind=h;}}}
+  for(int k=0;k<6;k++){float q=float(k);vec2 o=(vec2(hash(c+q*3.1),hash(c+q*5.3+2.))-.5)*.62;vec2 r=f-g-.5-o;r=vec2(dot(r,e),dot(r,vec2(-e.y,e.x)))/.05;float body=length(r*vec2(1.,2.5+.8*r.x)),tail=max(abs(r.y)-.16+.62*(r.x+.80),max(-r.x-1.45,r.x+.7));tail=1.+tail*2.;float v=min(body,tail);if(v<d){d=v;kind=h;}}}
  return d;}
 void main(){vec2 u=vUv,w=vec2(noise(u,vec2(9.),3.),noise(u,vec2(9.),37.))-.5,w2=vec2(noise(u,vec2(31.),13.),noise(u,vec2(31.),47.))-.5,q=u+w*.016+w2*.006;
- vec4 A=heads(q,5.,5.,.52,.55),B=heads(q,9.,15.,.58,.52),C=heads(q,21.,25.,.56,.49);
+ vec4 A=heads(q,5.,5.,.40,.60),B=heads(q,9.,15.,.52,.59),C=heads(q,21.,25.,.54,.56);
  float kf,fi=fish(u,kf);
  if(uTop>.5){
   vec4 H=A.x<1.?A:B.x<1.?B:C;float edge=min(A.x,min(B.x,C.x)),e1=1.-smoothstep(.80,1.12,edge);
-  vec3 c=pal(H.y);float kind=fract(H.y*7.3),lit=dot(H.zw,SUN)*.55+(1.-H.x*H.x)*.55;
+  vec3 c=pal(H.y);float kind=fract(H.y*7.3)*(A.x<1.?.39:1.),lit=dot(H.zw,SUN)*.55+(1.-H.x*H.x)*.55;
   // three ways to grow: brain (winding lines), table (rays), bush (buds)
-  vec2 cb=cells(u+w2*.004,vec2(kind<.5?61.:47.),71.);float wind=abs(noise(u+w2*.010,vec2(46.),61.)-.5)*2.,ray=abs(fract(atan(H.w,H.z)*2.55+.6*length(H.zw)+w.x)-.5)*2.;
+  vec2 cb=cells(u+w2*.004,vec2(53.),71.);float wind=abs(noise(u+w2*.010,vec2(46.),61.)-.5)*2.,ray=abs(fract(atan(H.w,H.z)*2.55+.6*length(H.zw)+w.x)-.5)*2.;
   float pat=kind<.40?smoothstep(.10,.32,wind):kind<.62?smoothstep(.18,.5,ray)*.75+.25*smoothstep(.2,.35,H.x):smoothstep(.62,.30,cb.x);
   lit+=.34*(pat-.55);vec3 dark=c*vec3(.44,.42,.62),mid=c*vec3(.80,.76,.86),hi=mix(c,vec3(1.,.97,.88),.32);
   c=mix(dark,mid,smoothstep(.08,.20,lit));c=mix(c,hi,smoothstep(.46,.60,lit));
@@ -76,11 +76,11 @@ void main(){vec2 u=vUv,w=vec2(noise(u,vec2(9.),3.),noise(u,vec2(9.),37.))-.5,w2=
   float ch=smoothstep(.40,.27,noise(u+w*.05,vec2(4.,2.),83.));c=mix(c,vec3(.34,.56,.68),ch*.62);// the darker channels
   vec4 R=heads(q,13.,35.,.42,.40);float rk=1.-smoothstep(.82,1.05,R.x);c=mix(c,mix(vec3(.30,.36,.50),vec3(.52,.56,.66),smoothstep(.1,.5,dot(R.zw,SUN)*.6+.4*(1.-R.x))),rk);
   // shadows fall away from the sun; the feet of the heads stand in them
-  vec2 s=SUN*.026;float sh=min(min(heads(q+s*1.2,5.,5.,.52,.55).x,heads(q+s*.8,9.,15.,.58,.52).x),heads(q+s*.45,21.,25.,.56,.49).x),k2;
+  vec2 s=SUN*.026;float sh=min(min(heads(q+s*1.2,5.,5.,.40,.60).x,heads(q+s*.8,9.,15.,.52,.59).x),heads(q+s*.45,21.,25.,.54,.56).x),k2;
   c*=mix(vec3(1.),vec3(.40,.50,.68),1.-smoothstep(.78,1.18,sh));c*=mix(vec3(1.),vec3(.52,.62,.76),1.-smoothstep(.8,1.3,fi));
   vec4 H=A.x<1.?A:B.x<1.?B:C;float foot=1.-smoothstep(.86,1.04,min(A.x,min(B.x,C.x)));c=mix(c,pal(H.y)*vec3(.40,.40,.60),foot);o=vec4(c,foot);
  }}`;
-/** Metres one reef picture covers. */
+/** Metres one reef picture covers (1.5 x on giant waves: uBig.z 2). */
 export const REEF_TILE = 16;
 
 export interface SurfPaint { flow: T.Texture; ripple: T.Texture; reefTop: T.Texture | null; reefBed: T.Texture; dispose(): void }

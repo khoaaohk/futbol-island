@@ -22,7 +22,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78);ve
   float len=L+4.,life=len*H/vp*(.7+.6*aKind.z),n=uRun.x/life+aKind.y,u=fract(n),h=fract(sin(floor(n)*12.98+aKind.z*78.2)*4375.85),h2=fract(h*57.3),D=-1.25-u*u*len*.9-u*.5;vec4 r=rollAt(D,L,uRun.w);
   float s=H*(.16+.34*sqrt(u)*(.6+.8*h2))*mix(.7,1.,uRun.w);vec3 c=vec3((r.x+(h-.35)*.5+.25*u)*H,(r.y+r.w*.8+.10+.25*u)*H,dir*D*H);
   vec3 wc=(modelMatrix*vec4(c,1.)).xyz,V=cameraPosition-wc;float far=length(V);V/=far;vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=cross(V,X);p=c+(X*position.x+Y*position.y)*s;
-  vU=position.xy;vM=vec4(h,smoothstep(0.,.10,u)*(1.-u)*(1.-u)*1.4*smoothstep(.5*H,1.3*H,far),1.,h2);}
+  vU=position.xy;vM=vec4(h,smoothstep(0.,.10,u)*(1.-u)*(1.-u)*1.4*smoothstep(1.,2.2,far/H),1.,h2);}
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FRAG = `precision highp float;varying vec4 vM;varying vec3 vP;varying vec2 vU;uniform vec4 uRun;uniform sampler2D uFlow,uRipple;uniform vec3 uFoam,uShade;
 ${SKY_GLSL}

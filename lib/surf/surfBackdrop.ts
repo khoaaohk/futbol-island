@@ -48,20 +48,20 @@ export class SurfBackdrop {
     };
     const disc = (az: number, el: number, w: number, h: number, r: number, k: number, m: number, haze: number, n = 9) => { for (let i = 0; i < n; i++) { const a = (Math.PI * i) / n, b = (Math.PI * (i + 1)) / n; put(az, el, r, m, m, 0, haze); put(az + Math.cos(a) * w, el + Math.sin(a) * h, r, k, m, .5 - .5 * Math.cos(a), haze); put(az + Math.cos(b) * w, el + Math.sin(b) * h, r, k, m, .5 - .5 * Math.cos(b), haze); } };
     // far shore first (it stands behind), then the island, then its woods, beach and white water
-    mount(OUTLINE, 112, 44, .13, R - 10, .52, 5, 40, 6); mount(SPURS, 26, 21, .11, R - 12, .55, 9, 36, 5);
-    mount(OUTLINE, 62, 46, .262, R - 40, .16, 21, 78, 10); mount(SPURS, 70, 43, .24, R - 60, .04, 33, 60, 8);
-    for (let i = 0; i < 58; i++) { const az = 25 + i * 1.36 + q() * .9; disc(az, .28, .75 + q() * .7, .45 + q() * .55, R - 70 - (i % 3), 0, 1, .02, 7); }
+    mount(OUTLINE, 98, 44, .13, R - 10, .52, 5, 40, 6); mount(SPURS, -2, 17, .10, R - 12, .55, 9, 36, 5);
+    mount(OUTLINE, 40, 42, .25, R - 40, .16, 21, 78, 10); mount(SPURS, 47, 40, .23, R - 60, .04, 33, 60, 8);
+    for (let i = 0; i < 58; i++) { const az = 6 + i * 1.3 + q() * .9; disc(az, .28, .75 + q() * .7, .45 + q() * .55, R - 70 - (i % 3), 0, 1, .02, 7); }
     const strip = (a0: number, a1: number, y: (a: number) => [number, number], r: number, k: number, haze: number, n = 70) => { for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n, [l0, h0] = y(a), [l1, h1] = y(b); put(a, l0, r, k, k, 0, haze); put(b, l1, r, k, k, 0, haze); put(b, h1, r, k, k, 0, haze); put(a, l0, r, k, k, 0, haze); put(b, h1, r, k, k, 0, haze); put(a, h0, r, k, k, 0, haze); } };
     const ends = (a: number, a0: number, a1: number) => Math.min(1, (a - a0) / 5, (a1 - a) / 5);
-    strip(20, 108, a => [-.4, .34 * ends(a, 20, 108) + .05 * Math.sin(a * 1.3)], R - 80, 2, .05);
-    strip(17, 111, a => [-.6, (.13 + .05 * Math.sin(a * 2.1) + .04 * Math.sin(a * 5.3)) * ends(a, 17, 111)], R - 90, 3, 0, 120);
+    strip(2, 86, a => [-.4, .34 * ends(a, 2, 86) + .05 * Math.sin(a * 1.3)], R - 80, 2, .05);
+    strip(-1, 89, a => [-.6, (.13 + .05 * Math.sin(a * 2.1) + .04 * Math.sin(a * 5.3)) * ends(a, -1, 89)], R - 90, 3, 0, 120);
     // palms on the beach
-    for (let i = 0; i < 17; i++) { const az = 29 + i * 4.6 + q() * 3, h = 1.1 + q() * .9, lean = (q() - .5) * .6, r = R - 86; put(az - .06, .1, r, 4); put(az + .06, .1, r, 4); put(az + lean, h, r, 4);
+    for (let i = 0; i < 17; i++) { const az = 9 + i * 4.5 + q() * 3, h = 1.1 + q() * .9, lean = (q() - .5) * .6, r = R - 86; put(az - .06, .1, r, 4); put(az + .06, .1, r, 4); put(az + lean, h, r, 4);
       for (let j = 0; j < 7; j++) { const a = (j / 7) * Math.PI * 2 + .3, x = Math.cos(a) * .7, y = Math.sin(a) * .34 - Math.abs(Math.cos(a)) * .16; put(az + lean, h + .05, r - 1, 1); put(az + lean + x * .55 - y * .22, h + .18 + y * .4, r - 1, 0); put(az + lean + x, h + y, r - 1, 1); } }
     // the lighthouse on the near end
-    for (const [x0, x1, y0, y1, k] of [[-.2, .2, .2, 2.5, 3], [-.25, .25, 2.5, 2.68, 5], [-.15, .15, 2.68, 3.05, 3], [-.19, .19, .8, 1.25, 5], [-.17, .17, 1.65, 2.05, 5]] as const) { const az = 24.5, r = R - 92 - (k === 5 ? 1 : 0), w = 1 - .12 * y0; put(az + x0 * w, y0, r, k); put(az + x1 * w, y0, r, k); put(az + x1 * w, y1, r, k); put(az + x0 * w, y0, r, k); put(az + x1 * w, y1, r, k); put(az + x0 * w, y1, r, k); }
+    for (const [x0, x1, y0, y1, k] of [[-.2, .2, .2, 2.5, 3], [-.25, .25, 2.5, 2.68, 5], [-.15, .15, 2.68, 3.05, 3], [-.19, .19, .8, 1.25, 5], [-.17, .17, 1.65, 2.05, 5]] as const) { const az = 5.5, r = R - 92 - (k === 5 ? 1 : 0), w = 1 - .12 * y0; put(az + x0 * w, y0, r, k); put(az + x1 * w, y0, r, k); put(az + x1 * w, y1, r, k); put(az + x0 * w, y0, r, k); put(az + x1 * w, y1, r, k); put(az + x0 * w, y1, r, k); }
     // islets out at sea
-    for (const [az, w, s, z] of [[-13, 3.4, .030, .42], [-18.5, 1.5, .022, .46], [7.5, 2.2, .024, .45], [-64, 6, .03, .5], [-152, 5, .035, .45], [171, 8, .04, .42]] as const) { mount(OUTLINE, az, w, s, R - 30, z, 40 + Math.round(az), 16, 3); strip(az - w * 1.02, az + w * 1.02, a => [-.3, .05 * Math.min(1, (w - Math.abs(a - az)) * 2)], R - 34, 3, .15, 10); }
+    for (const [az, w, s, z] of [[-13, 3.4, .030, .42], [-18.5, 1.5, .022, .46], [-27, 2.6, .03, .4], [-64, 6, .03, .5], [-152, 5, .035, .45], [171, 8, .04, .42]] as const) { mount(OUTLINE, az, w, s, R - 30, z, 40 + Math.round(az), 16, 3); strip(az - w * 1.02, az + w * 1.02, a => [-.3, .05 * Math.min(1, (w - Math.abs(a - az)) * 2)], R - 34, 3, .15, 10); }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     this.col = new T.Float32BufferAttribute(new Float32Array(tone.length * 3), 3); geo.setAttribute('color', this.col);
     this.mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, toneMapped: false })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.name = 'surf-backdrop';
