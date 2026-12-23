@@ -1,3 +1,4 @@
+import {bothFaces} from './signPosts';
 import {stairTint} from './stairShade';
 import type {SignalHead} from './trafficSignals';
 import {lampPost,lampStyleFor,lampNear2} from './lampPost';
@@ -869,7 +870,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // A framed, freestanding sign at the patio edge, with posts reaching the ground.
   prop('sign',()=>{box(6.2,.8,.14,'#9d805b',218,1.8,-38.3);
   for(const x of [215.3,220.7])cylinder(.075,2.15,'#9d805b',x,1.075,-38.3);
-  sign('POST-MATCH TABLES',6,.65,218,1.8,-38.22,'#477c6a');});if(paceDue())yield;
+  bothFaces(sign('POST-MATCH TABLES',6,.65,218,1.8,-38.22,'#477c6a'),.16);});if(paceDue())yield;
   obstacles.push({x:218,z:-38.3,w:6.2,d:.3});
   const schoolStart=checkpoint();benchFrom=buildings.length;benchShift={dx:-230,dz:80};
   // Eleven Park: a formal high-school campus with bigger club buildings and supporter cafés.
@@ -1466,7 +1467,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   prop('post',()=>{box(7,.18,3,'#d2bc94',72,3,-27);
   for(const x of [69,75])box(.15,3,.15,'#9d805b',x,1.5,-27);
   // on a board that hangs from the roof slab (it hung in the air 13 cm under it)
-  box(5.2,.85,.12,'#9d805b',72,2.53,-26.89);sign('ISLAND SHUTTLE',5,.65,72,2.48,-26.82,'#477c6a');});if(paceDue())yield;
+  box(5.2,.85,.12,'#9d805b',72,2.53,-26.89);bothFaces(sign('ISLAND SHUTTLE',5,.65,72,2.48,-26.82,'#477c6a'),.14);});if(paceDue())yield;
   for(const x of [69,75]){if(paceDue())yield;obstacles.push({x,z:-27,w:.2,d:.2});}
   for(const [x,z] of [[64,-70],[114,-87],[138,-47],[211,-45]]){if(paceDue())yield;
     treePit(x,z,4,5);tree(x,z);
@@ -1587,7 +1588,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Full net barrier prevents walking or riding through the mesh.
   obstacles.push({x:72,z:198,w:.12,d:9.2});
   bench(86,198,'auto');palm(88,203,5.5);if(paceDue())yield;
-  box(6,.86,.12,'#9d805b',84,1.8,190.93);sign('BEACH VOLLEYBALL',5.8,.7,84,1.8,191,'#477c6a');
+  box(6,.86,.18,'#9d805b',84,1.8,191-SIGN_POST_SET);bothFaces(sign('BEACH VOLLEYBALL',5.8,.7,84,1.8,191,'#477c6a'),2*SIGN_POST_SET);
   for(const x of [81.5,86.5]){if(paceDue())yield;cylinder(.055,1.8,'#9d805b',x,.9,191-SIGN_POST_SET);}// behind the face (signs audit, Nov 25 2026)
 
 
@@ -1689,8 +1690,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   path(208,-15,42,38);
   path(181,-15,14,4); // Connect the Coaches walkway directly to the garden gate.
-  prop('sign',()=>{box(13.3,1.3,.18,'#9d805b',207,2.5,5.4);sign('COMMUNITY GARDEN',13,1.1,207,2.5,5.5,'#477c6a');
-  for(const x of [201,213])cylinder(.08,2.4,'#9d805b',x,1.2,5.5);});if(paceDue())yield;
+  prop('sign',()=>{box(13.3,1.3,.18,'#9d805b',207,2.5,5.4);bothFaces(sign('COMMUNITY GARDEN',13,1.1,207,2.5,5.5,'#477c6a'),.2);
+  for(const x of [201,213])cylinder(.08,2.4,'#9d805b',x,1.2,5.4);/* in the board, not over its letters */});if(paceDue())yield;
   for(const x of [201,213]){if(paceDue())yield;obstacles.push({x,z:5.5,w:.2,d:.2});}
   const gardenPlantMaterials=new Map<T.Material,T.MeshStandardMaterial>();
   // Twelve timber beds, with a generous central crossing and paths between rows.
@@ -1702,7 +1703,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     for(let a=0;a<3;a++){if(paceDue())yield;for(let b=0;b<3;b++){if(paceDue())yield;
       const px=x-1.8+a*1.8,pz=z-1.8+b*1.8;
       const crop=(row+col)%3;
-      const plant=put(new T.IcosahedronGeometry(crop===1?.48:.62,0),crop===2?'#739568':'#547b50',px,.95,pz);
+      const r=crop===1?.5:.64,plant=putClump(put,[r,r*.95,r],-.36,px,.95,pz,()=>put(new T.IcosahedronGeometry(crop===1?.48:.62,0),crop===2?'#739568':'#547b50',px,.95,pz));
       const source=plant.material as T.MeshStandardMaterial;let bedPaint=gardenPlantMaterials.get(source);if(!bedPaint){bedPaint=source.clone();bedPaint.emissive.set('#d3ac72');bedPaint.emissiveIntensity=0;gardenPlantMaterials.set(source,bedPaint);materials.push(bedPaint);}plant.material=bedPaint;
       if(crop===1){cylinder(.035,1.35,'#9d805b',px,1.15,pz);put(new T.IcosahedronGeometry(.2,0),'#bd7657',px+.25,1.05,pz);}
       if(crop===2)put(new T.IcosahedronGeometry(.25,0),'#e8be71',px,1.45,pz);

@@ -1,9 +1,10 @@
+import {bothFaces} from './signPosts';
 import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 // Coral Cay scenery (Sep 29 2026, revision 2): the winding, beach-lined causeway, its two sandbar stops and the
 // irregular tropical cay with its beach-soccer court. Built inside buildTown with the island's own helpers
 // (box/palm/house/sign…), so every mesh joins the existing 50 m spatial paint batches: no new materials beyond palette
 // colours, no animation, no per-frame work. Shapes come from coralCay.ts, which movement, flight and the maps also read.
-import {comicOn} from '../graphics/comicLook';import {fruitTrunk,seedAt,crate as kitCrate,railPost,KitBuilder,COMIC_PAINT} from './comicProps';import {facadesOn,landmarkFrontOn} from './comicFacadesDress';
+import {comicOn} from '../graphics/comicLook';import {fruitTrunk,seedAt,crate as kitCrate,football,railPost,KitBuilder,COMIC_PAINT} from './comicProps';import {facadesOn,landmarkFrontOn} from './comicFacadesDress';
 import {groundingOn,registerUpright,UPRIGHT_SINK} from './grounding';
 import {lampPost} from './lampPost';
 import * as T from 'three';
@@ -267,8 +268,8 @@ export function* buildCoralCay__steps(t:CayTools){
   // ragged ring of cay lawn/sand showing between it and the asphalt (Oct 15 2026).
   {const kerbR=R.island/Math.cos(Math.PI/40);put(new T.CylinderGeometry(kerbR,kerbR,.3,40),'#d2bc94',R.x,.12,R.z);}const lawn=new T.CircleGeometry(R.island-.35,40);lawn.rotateX(-Math.PI/2);flat(put(lawn,'#739568',R.x,.285,R.z));
   palm(R.x-2,R.z-1.5,6.2);for(let k=0;k<6;k++){if(paceDue())yield;const a=k*1.05,bx=R.x+Math.cos(a)*4.6,bz=R.z+Math.sin(a)*4.6,c=k%2?'#c2458f':'#f4cc7c';putClump(put,[.46,.34,.46],-.28,bx,.55,bz,()=>{const b=put(new T.IcosahedronGeometry(.4,0),c,bx,.55,bz);b.scale.y=.7;return b;},c);}
-  box(1.6,.9,1.6,'#eddfbb',R.x+2,.75,R.z+1.2);const ball=put(new T.IcosahedronGeometry(1.1,1),'#f4edd3',R.x+2,2.3,R.z+1.2);ball.userData.skipRoofObstacle=true;
-  for(const [dx,dy,dz] of [[0,1,0],[1,.2,.3],[-.8,.3,.6],[.3,.4,-1],[-.5,-.2,-.8]] as [number,number,number][]){if(paceDue())yield;const l=Math.hypot(dx,dy,dz),patch=put(new T.IcosahedronGeometry(.34,0),'#294f43',R.x+2+dx/l*1.02,2.3+dy/l*1.02,R.z+1.2+dz/l*1.02);patch.scale.set(1,.35,1);}
+  box(1.6,.9,1.6,'#eddfbb',R.x+2,.75,R.z+1.2);const kit=comicOn()?football(1.1,'#294f43'):null,ball=put(kit?kit.geometry:new T.IcosahedronGeometry(1.1,1),kit?'#ffffff':'#f4edd3',R.x+2,2.3,R.z+1.2);ball.userData.skipRoofObstacle=true;if(kit)ball.userData.vertexTint=kit.tint;/* Dec 23 2026: a real ball's panels; the patches were flat discs that stuck out of it like shelves */
+  else for(const [dx,dy,dz] of [[0,1,0],[1,.2,.3],[-.8,.3,.6],[.3,.4,-1],[-.5,-.2,-.8]] as [number,number,number][]){if(paceDue())yield;const l=Math.hypot(dx,dy,dz),patch=put(new T.IcosahedronGeometry(.34,0),'#294f43',R.x+2+dx/l*1.02,2.3+dy/l*1.02,R.z+1.2+dz/l*1.02);patch.scale.set(1,.35,1);}
   obstacles.push({x:R.x,z:R.z,w:R.island*2,d:R.island*2,cornerRadius:R.island});}if(paceDue())yield;
  // ---- Coral Cay Konbini (Sep 29 2026): Island Square's convenience store, again, facing the roundabout. Same recipe
  // (sign style, glazed front, sliding doors, stripe fascia, flat canopy) but its own beach look (user: "vary slightly"):
@@ -345,12 +346,12 @@ export function* buildCoralCay__steps(t:CayTools){
  }if(paceDue())yield;
  function teachingBoard(text:string,x:number,z:number,w=7.4){
   prop('sign',()=>{box(w+.2,.8,.14,'#9d805b',x,1.8,z);for(const dx of [-w/2+.3,w/2-.3])cylinder(.075,2.15,'#9d805b',x+dx,1.075,z);
-  sign(text,w,.65,x,1.8,z+.08,'#477c6a');});obstacles.push({x,z,w:w+.2,d:.3});
+  bothFaces(sign(text,w,.65,x,1.8,z+.08,'#477c6a'),.16);});obstacles.push({x,z,w:w+.2,d:.3});
  }if(paceDue())yield;
  /** Name board on two posts over a spur entrance, clear of the spur rails. */
  /* rail audit Nov 27 (owner 269 "plain blue box on the shore road"): the board's back was the sign's dark green, a blank slab from
   the trestle; it is timber now, like the posts (same paint batch, 0 draws) */
- function postSign(text:string,x:number,z:number){prop('sign',()=>{box(6.3,.7,.12,'#9d805b',x,2.2,z);for(const dx of [-3.1,3.1])cylinder(.07,2.5,'#9d805b',x+dx,1.25,z);sign(text,6,.55,x,2.2,z+.07,'#294f43','#f4cc7c');});for(const dx of [-3.1,3.1])obstacles.push({x:x+dx,z,w:.2,d:.2});}if(paceDue())yield;
+ function postSign(text:string,x:number,z:number){prop('sign',()=>{box(6.3,.7,.12,'#9d805b',x,2.2,z);for(const dx of [-3.1,3.1])cylinder(.07,2.5,'#9d805b',x+dx,1.25,z);bothFaces(sign(text,6,.55,x,2.2,z+.07,'#294f43','#f4cc7c'),.14);});for(const dx of [-3.1,3.1])obstacles.push({x:x+dx,z,w:.2,d:.2});}if(paceDue())yield;
  /** Flat outline slab (built relative to its centre) — the sandbars' irregular sand and wet rim. */
  function outlineSlab(points:{x:number;z:number}[],cx:number,cz:number,scale:number,top:number,depth:number,color:string){
   const shape=new T.Shape();points.forEach((p,i)=>{const x=(p.x-cx)*scale,z=-(p.z-cz)*scale;i?shape.lineTo(x,z):shape.moveTo(x,z);});shape.closePath();

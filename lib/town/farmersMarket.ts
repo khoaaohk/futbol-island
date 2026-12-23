@@ -1,3 +1,4 @@
+import {bothFaces} from './signPosts';
 import * as T from 'three';
 import {onIsland} from './shoreline';
 import type {Obstacle} from './simulation';
@@ -25,7 +26,7 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
  const colors=['#477c6a','#bd7657','#d6a15d','#739568'];
  // Promenade joins the garden entrance and the existing southern pier approach.
  path(221,100,5,190);path(217,4,13,4);path(221.25,196,7.5,4);/* starts east of the ferry forecourt's bench + planter row (x 212-216.8; Oct 22 2026 path audit) */
- prop('sign',()=>{box(18.3,1.3,.2,'#9d805b',221,3.2,98);sign('EAST COAST FARMERS MARKET',18,1.1,221,3.2,98.11,'#477c6a');/* its timber board (looks audit, Dec 22 2026: from behind there were two bare posts) */
+ prop('sign',()=>{box(18.3,1.3,.2,'#9d805b',221,3.2,98);bothFaces(sign('EAST COAST FARMERS MARKET',18,1.1,221,3.2,98.11,'#477c6a'),.22);/* its timber board (looks audit, Dec 22 2026: from behind there were two bare posts) */
  for(const x of [212.5,229.5])cylinder(.09,3.2,'#9d805b',x,1.6,98);});
  for(const x of [212.5,229.5])obstacles.push({x,z:98,w:.2,d:.2});
  for(let i=0;i<labels.length;i++){

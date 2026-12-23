@@ -1,3 +1,4 @@
+import * as T from 'three';
 /**
  * Island signs: where a sign's posts go (Nov 25 2026, owner shots 78/79: a post ran up through "ISLAND LINE" and the South
  * name board's posts passed in front of its words; "audit all the signs on the island and make sure the poles don't run up
@@ -17,3 +18,12 @@ export const SIGN_TEXT_MARGIN=.06;
 export function behindSign(x:number,z:number,rotation:number,by=SIGN_POST_SET){return {x:x-Math.sin(rotation)*by,z:z-Math.cos(rotation)*by};}
 /** True when a round post (centre `u` across the face from its middle, `n` along the face normal, radius r) keeps the rule. */
 export function postClearsText(w:number,u:number,n:number,r:number){return n+r<=-SIGN_POST_GAP||Math.abs(u)-r>=w/2-SIGN_TEXT_MARGIN*w;}
+
+/** The same words on the back of a free-standing sign's board, `gap` m behind the face (Dec 23 2026: from the other side of the path a board was
+ *  a blank plank, up to 18 m long). In the sign's own mesh and texture: 2 triangles more, no draw call. */
+export function bothFaces<M extends T.Mesh>(sign:M,gap:number):M{
+ const P=(sign.geometry as T.PlaneGeometry).parameters,x=P.width/2,y=P.height/2,g=new T.PlaneGeometry(P.width,P.height);// still a plane by type and size: the scans and passes that read signs see it
+ g.setAttribute('position',new T.Float32BufferAttribute([-x,y,0,x,y,0,-x,-y,0,x,-y,0, x,y,-gap,-x,y,-gap,x,-y,-gap,-x,-y,-gap],3));
+ g.setAttribute('normal',new T.Float32BufferAttribute([0,0,1,0,0,1,0,0,1,0,0,1,0,0,-1,0,0,-1,0,0,-1,0,0,-1],3));
+ g.setAttribute('uv',new T.Float32BufferAttribute([0,1,1,1,0,0,1,0,0,1,1,1,0,0,1,0],2));g.setIndex([0,2,1,2,3,1,4,6,5,6,7,5]);
+ sign.geometry.dispose();sign.geometry=g;return sign;}
