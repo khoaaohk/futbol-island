@@ -27,10 +27,11 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  const rig=createPlayer('surfer','home'),look={...ownLook(),...o.seedLook} as CharacterCustomization;rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});
  const surfer=createSurfer(rig.root,undefined,waterColours(world)),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun}),audio=createRideAudio();world.scene.add(surfer.root,friends.mesh,sky,sun,sun.target);
+ /** A big wave throws its water higher. */const heft=()=>Math.min(1.5,Math.pow(sim.state.spec.H/2.8,.35));
  const events:((e:RideEvent,s:number)=>void)[]=[];if(o.onEvent)events.push(o.onEvent);
  let breath=0,glow=0,flash=0;let face:BeanExpression='neutral',eyes=false;const mood=(e:BeanExpression)=>{if(e!==face){face=e;rig.setExpression(e);}};
  const sim=createRideSim({spec:world.spec,assist:o.assist,first:o.first,seed:o.seed??Math.floor(Math.random()*1e6),level:o.level,onEvent:(e,s)=>{coach.event(e,sim.state,s);audio.event(e,s,sim.state);
-  if(e==='stand')surfer.burst(sim.state,14,2.6);else if(e==='snap')surfer.burst(sim.state,12,2.6+1.6*s);else if(e==='turn')surfer.fan(sim.state,120,3.8+3.2*s);else if(e==='air')surfer.fan(sim.state,70,3.6+2.6*s);else if(e==='land')surfer.fan(sim.state,80,3+1.4*s);else if(e==='bicycle')surfer.burst(sim.state,16,3);else if(e==='fall')surfer.burst(sim.state,44,4.6);else if(e==='tunnelOut'){surfer.spit(sim.state,s);cam.breathe(.6+.4*s);breath=.0001;glow=s;}else if(e==='surface')surfer.burst(sim.state,16,2.2);
+  if(e==='stand')surfer.burst(sim.state,14,2.6);else if(e==='snap')surfer.fan(sim.state,90,(3.2+2.6*s)*heft());else if(e==='turn')surfer.fan(sim.state,170,(3.8+3.2*s)*heft());else if(e==='cutback')surfer.fan(sim.state,110,3.6*heft());else if(e==='air')surfer.fan(sim.state,90,(3.6+2.6*s)*heft());else if(e==='land')surfer.fan(sim.state,100,(3+1.4*s)*heft());else if(e==='bicycle')surfer.burst(sim.state,16,3);else if(e==='fall')surfer.burst(sim.state,44,4.6);else if(e==='tunnelOut'){surfer.spit(sim.state,s);cam.breathe(.6+.4*s);breath=.0001;glow=s;}else if(e==='surface')surfer.burst(sim.state,16,2.2);
   for(const f of events)f(e,s);}});
  const S=sim.state;const run=(()=>{let u:T.Vector4|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uRun)u=k.uniforms.uRun.value as T.Vector4;});return u;})();
  let spec=S.spec;world.setSpec(spec);/* the first small wave is drawn small too */const still=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):null;
@@ -48,7 +49,9 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   world.time=S.waveTime;const calm=!!still?.matches;
   cam.setFirstPerson(eyes);cam.update(S,dt*slow,world.camera.aspect,calm);
   const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
-  surfer.update(S,dt*slow,calm,c.first);friends.update(S,sim.mates,dt*slow,calm);audio.update(S,real);
+  surfer.update(S,dt*slow,calm,c.first);
+  // The long white line you draw on the wave (surf water's own trail): not in the tunnel, there it would lie under the lens.
+  if((S.phase==='ride'||S.phase==='popup')&&!S.inTunnel&&S.D>-.5)world.trail.push(S.D-.5/S.spec.H,S.t,.4+.6*S.carve);else world.trail.lift();friends.update(S,sim.mates,dt*slow,calm);audio.update(S,real);
   mood(S.phase==='fall'?'surprised':S.phase==='back'||S.joy>.1||S.phase==='kickout'?'happy':S.lipNear>.2||S.foamNear>.2||S.wobble>.5?'surprised':S.inTunnel?'focused':S.phase==='paddle'||S.phase==='lift'?'determined':S.phase==='ride'?'happy':'neutral');
   coach.update(S,input.x,input.y,input.hold);
   view.line=coach.line;view.tunnel=S.inTunnel&&S.phase==='ride';view.eyes=eyes;view.air=S.phase==='air';view.riding=S.phase==='ride'||S.phase==='popup'||S.phase==='air';

@@ -38,11 +38,11 @@ const PLAYERS={
    sy+=(aim-sy)*(1-Math.exp(-STEP/.09));o.y=sy;o.hold=hold;return o;};},
 };
 function run(name,want,seed=7){const r=rng(seed),out={player:name,rides:0,waves:0,first:[],len:[],tunnel:0,tube:[],falls:{lip:0,foam:0,air:0},score:[],turns:0,airs:0,landed:0,tricks:0,kinds:[],slides:0,firstAir:[],standToAir:[],gaps:[],same:0,travel:[],noAir:0,air:[],made:0,oneTwo:0,passes:0,early:0,kinds0:{},levels:[0,0,0,0],kickout:0,grades:{perfect:0,good:0,wobbly:0},snaps:0,cuts:0,back:[]};
- while(out.rides<want){const E=[];const sim=createRideSim({seed:Math.floor(r()*1e6),onEvent:e=>E.push(e)}),S=Object.assign(sim.state,{ball:sim.mates.ball}),p=PLAYERS[name](r);sim.seed=0;let start=0,tunnel=false,best=0,stood=false,fell=0,flew=0,kinds=0,tr=0,named=0,no=0,air1=0,lo=9,hi=-9;
+ while(out.rides<want){const E=[];const sim=createRideSim({seed:Math.floor(r()*1e6),onEvent:e=>E.push(e)}),S=Object.assign(sim.state,{ball:sim.mates.ball}),p=PLAYERS[name](r);sim.seed=0;let big=0,start=0,tunnel=false,best=0,stood=false,fell=0,flew=0,kinds=0,tr=0,named=0,no=0,air1=0,lo=9,hi=-9;
   for(let k=0;k<240/STEP&&out.rides<want;k++){const was=S.phase;sim.step(p(S));
    if(S.phase==='popup'&&was!=='popup'){start=S.time;named=S.time+.6;air1=0;lo=9;hi=-9;tunnel=false;best=0;out.grades[S.grade]++;if(!stood){stood=true;out.first.push(S.time);}}
    if(S.phase==='air'&&was!=='air'){if(!flew)flew=S.time;if(!air1){air1=1;out.standToAir.push(S.time-start);}out.air.push(S.airTime);}if(S.phase==='ride'||S.phase==='air'){kinds=S.air.kinds;tr=S.air.tricks;}
-   if(S.phase==='ride'||S.phase==='air'){lo=Math.min(lo,S.D);hi=Math.max(hi,S.D);if(S.gained.no!==no){no=S.gained.no;if(S.gained.points>=20){out.gaps.push(S.time-named);named=S.time;}}if(S.inTunnel)named=S.time;}
+   if(S.phase==='ride'||S.phase==='air'){lo=Math.min(lo,S.D);hi=Math.max(hi,S.D);if(S.gained.no!==no){no=S.gained.no;if(S.gained.points>=20){out.gaps.push(S.time-named);named=S.time;}}if(S.inTunnel)named=S.time;if(S.phase==='air'&&S.air.name&&S.air.no!==big){big=S.air.no;out.gaps.push(S.time-named);named=S.time;}}
    if(S.inTunnel){tunnel=true;best=Math.max(best,S.tubeTime);}
    if(was==='popup'&&S.phase==='ride'){out.levels[S.level]++;out.kinds0[S.kind]=(out.kinds0[S.kind]||0)+1;}
    if((was==='ride'||was==='air')&&S.phase!=='ride'&&S.phase!=='air'){out.score.push(S.score);out.kinds.push(kinds);out.tricks+=tr;kinds=tr=0;out.travel.push(hi-lo);if(!air1)out.standToAir.push(99);out.rides++;out.len.push(S.time-start);if(tunnel){out.tunnel++;out.tube.push(best);}if(S.phase==='fall'){out.falls[S.cause]++;fell=S.time;}else out.kickout++;}

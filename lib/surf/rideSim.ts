@@ -40,7 +40,7 @@ export const RIDE={
  gift:8,giftFor:5.2,
  lipGrace:.3,foamGrace:.65,
  /** The jump: up the face this fast (m/s) and at least this share of the wave's own speed, thumb still up at the top. Then the pull of the earth, and the slowest and fastest throw. */
- airRise:2.4,airSpeed:.78,airPull:10,airFrom:4.4,airTo:7.4,
+ airRise:2.4,airSpeed:.78,airPull:10,airFrom:4.4,airTo:8,/** Between two jumps: this long on the face first (s), for turns. */airRest:1.5,
  /** Seconds the board may slide along the lip. */
  slide:1.7,
  /** Thumb down this close to the moment at the top (s) = a clean turn. */
@@ -95,7 +95,7 @@ export function createRideSim(o:RideOptions={}){
  const tricks=createTricks((e,k)=>{if(e==='ballUp')mates.take(S);else if(e==='ballAway')mates.away(S,false);else if(e==='bicycle')mates.away(S,true);say(e,k);});S.air=tricks.air;
  const landed={q:0,p:0,again:false};
  const mates=createMates(rnd,(e,k)=>{if(e==='give')gain('pass',k>.9?120:80);else if(e==='touch')gain('touch',40);else if(e==='oneTwo'){gain('oneTwo',150);S.v=Math.min(S.spec.peelSpeed*1.7,S.v+1.2);}say(e,k);},assist);
- let wave:RideWave=o.only??pickWave(S.level,'',rnd,dir),lastKind:ScoreKind|''='',downAt=-9,cleanFor=0,turnRise=0,flown=0,steered=false,closed=false,used=false,slideT=0,busyThumb=0;
+ let wave:RideWave=o.only??pickWave(S.level,'',rnd,dir),lastKind:ScoreKind|''='',downAt=-9,cleanFor=0,turnRise=0,flown=0,steered=false,closed=false,used=false,slideT=0,busyThumb=0,landedAt=-9;
  const flight={x:0,y:0,D:0,rate:0,T:1,x1:0,y1:0,vy:0,nx:0,ny:1,nz:0,tx:1,ty:0,ax:0,ay:0,az:1,s:1};
  let armed=false,was=false,snap=0,upHeld=0,lipT=0,foamT=0,carveOn=false,near=false,foamCue=false,auto=false,passed=false,x0=0,y0=0,covered=false,gift=-1,gave=false;
  const go=(p:RidePhase)=>{S.phase=p;S.pt=0;};
@@ -105,7 +105,7 @@ export function createRideSim(o:RideOptions={}){
  const Dcatch=()=>S.letGo?3.2:1.15;
 
  /** A giant is seen coming for longer. */
- const farOut=()=>{const l=S.level;return l>2?66:l>1?50:l>0?42:36;};
+ const farOut=()=>{const l=S.level;return l>2?74:l>1?62:l>0?58:38;};
  /** The next wave of the set, far out. z stays, so nothing jumps along the coast; x jumps with the frame. */
  const next=(far:number,letGo:boolean)=>{
   const was0=S.x;S.seaX+=S.x-far;S.x=far;S.letGo=letGo;if(!letGo){wave=o.only??pickWave(S.level,S.stands?wave.kind:'',rnd,dir);S.kind=wave.kind;S.length=wave.length;}mates.jump(far-was0);S.spec=letGo?small:wave.spec;measure(S.spec);S.waveNo++;passed=false;auto=!letGo&&S.missed>0;armed=false;S.grade='';
@@ -195,7 +195,7 @@ export function createRideSim(o:RideOptions={}){
   const rise=S.v*Math.sin(S.th);
   // Thumb down just as you get there = a clean turn: no speed lost, a fan of spray. Thumb still up and really fast = you fly.
   if(snap>0){snap-=dt;want=-.85-.2*(cleanFor<0?1:0);}
-  else if(S.s>.84&&rise>1.5&&inside<.2){const kind=S.level<1?assist:0,fast=climb>.35-.15*kind&&rise>G.airRise-.8*kind&&S.v>Vp*(G.airSpeed-.22*kind)&&S.D>.02&&S.D<3.6&&up>=1&&S.rideTime>.9;
+  else if(S.s>.84&&rise>1.5&&inside<.2){const kind=S.level<1?assist:0,fast=climb>.35-.15*kind&&rise>G.airRise-.8*kind&&S.v>Vp*(G.airSpeed-.22*kind)&&S.D>.02&&S.D<3.6&&up>=1&&S.rideTime>.9&&(!S.airs||S.rideTime-landedAt>G.airRest);
    if(fast&&S.s<.93)want=Math.max(S.th,.6);// still going up: the lip is next
    else if(fast){launch(i);return;}
    else if(rise>1.9){snap=.42;S.snaps++;turnRise=rise;cleanFor=G.cleanTurn;say('snap',clamp(rise/6,.3,1));}}
@@ -251,7 +251,7 @@ export function createRideSim(o:RideOptions={}){
  }
 
  /** Off the top and over it: a real throw (straight in the wave's frame, one arc), down to the upper half of the face a little further along. */
- const landS=()=>.44+.16*clamp((S.spec.H-2.3)/4.7,0,1);
+ const landS=()=>.44+.16*clamp((S.spec.H-2.3)/4.7,0,1.45);
  function launch(i:RideInput){
   const H=S.spec.H,A=flight,rise=S.v*Math.sin(S.th),y1=()=>{sideView(A.D+A.rate*A.T,tOf(landS(),stageOf(A.D+A.rate*A.T,S.spec.tunnelLen)),S.spec,view);A.x1=view[0]*H;A.y1=view[1]*H;};
   // The lip throws you: even a slow one is a real jump, a fast one on a big wave goes high.
@@ -273,10 +273,10 @@ export function createRideSim(o:RideOptions={}){
   at.along.x=mixed(A.ax,at.along.x);at.along.y=mixed(A.ay,at.along.y);at.along.z=mixed(A.az,at.along.z);orient(land);S.airH=Math.max(0,y-L.y);
   if(S.air.mode===1||S.air.mode===2)mates.carry(S,S.air,TRICK.pivot);
   if(u<1)return;
-  S.s=ls;S.airH=0;place(land);snap=0;downAt=-9;mates.away(S,false);tricks.land(S.level,landed);
+  S.s=ls;S.airH=0;landedAt=S.rideTime;place(land);snap=0;downAt=-9;mates.away(S,false);tricks.land(S.level,landed);
   if(!landed.q){fall('air');return;}
-  const high=(50+45*S.airTop)*(landed.again?.3:1);
-  if(landed.q===2){S.landed++;S.joy=Math.max(S.joy,.55);S.v=S.spec.peelSpeed*1.45;const before=S.score;if(landed.p>0){gain('trick',(landed.p+high)*(1+.2*Math.min(5,S.air.combo-1)));say('trick',S.air.fresh?1:.6);}else gain('air',high);tricks.setPoints(S.score-before);say('land',1);}
+  const high=(50+45*S.airTop)*(landed.again?.15:1);
+  if(landed.q===2){S.landed++;S.joy=Math.max(S.joy,.55);S.v=S.spec.peelSpeed*1.45;const before=S.score;if(landed.p>0){gain('trick',(landed.p+high)*(1+.35*Math.min(5,Math.max(0,S.air.combo-1))));say('trick',S.air.fresh?1:.6);}else gain('air',high);tricks.setPoints(S.score-before);say('land',1);}
   else{S.v=S.spec.peelSpeed*.9;S.wobble=1;S.th=Math.min(S.th,.25);S.flow*=.4;gain('air',landed.p+20);say('land',.3);}
   go('ride');
  }
@@ -289,10 +289,10 @@ export function createRideSim(o:RideOptions={}){
   place(x0);S.x=S.pos.x;
  }
  const restart=()=>{
-  // The set grows with every ride you bring home; a fall brings a kinder wave. Only somebody who steers gets a bigger one.
+  // The set grows with every ride you bring home; a fall brings a kinder one. The second ride is big for everybody who steers; who only watches stays on the small wave.
   S.lastScore=S.score;S.bestScore=Math.max(S.bestScore,S.score);const fell=S.phase==='fall';
-  if(o.level===undefined&&steered){if(S.score>=G.grow[Math.min(2,S.level)]&&S.level<3)S.level++;else if(S.level>0&&fell)S.level--;}
-  tricks.newRide();slideT=0;busyThumb=0;S.slide=0;S.score=0;S.flow=0;lastKind='';steered=false;closed=false;used=false;downAt=-9;cleanFor=0;snap=0;S.rush=1;S.closing=99;S.airH=0;foamT=lipT=upHeld=0;foamCue=near=false;S.gift=false;gift=-1;gave=false;S.missed=0;auto=false;passed=true;S.lastTube=S.tubeTime||S.lastTube;S.tubeTime=0;S.rideTime=0;S.wobble=0;S.foamNear=0;S.lipNear=0;S.carve=0;S.tube=0;S.stall=0;S.v=0;S.eta=99;};
+  if(o.level===undefined&&steered){if(!S.level)S.level=1;else if(S.score>=G.grow[Math.min(2,S.level)]&&S.level<3&&!fell)S.level++;else if(S.level>1&&fell)S.level--;}
+  tricks.newRide();landedAt=-9;slideT=0;busyThumb=0;S.slide=0;S.score=0;S.flow=0;lastKind='';steered=false;closed=false;used=false;downAt=-9;cleanFor=0;snap=0;S.rush=1;S.closing=99;S.airH=0;foamT=lipT=upHeld=0;foamCue=near=false;S.gift=false;gift=-1;gave=false;S.missed=0;auto=false;passed=true;S.lastTube=S.tubeTime||S.lastTube;S.tubeTime=0;S.rideTime=0;S.wobble=0;S.foamNear=0;S.lipNear=0;S.carve=0;S.tube=0;S.stall=0;S.v=0;S.eta=99;};
 
  function fallen(dt:number){
   // Rolled over in the foam for a moment, then the picture fills with foam and you are behind the wave, out again.
