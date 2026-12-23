@@ -46,7 +46,7 @@ void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;vec3 a=mix(vC,vec3(1.,.
   float hs=1.-smoothstep(.05,.13,abs(fract(atan(q.y+.06,q.x)*3.183)-.5));plate=mix(plate,mix(vec3(.80,.46,.15),vec3(.98,.83,.52),hs),hem);
   a=mix(plate,vec3(1.,.84,.50),max(seam*(1.-hem),smoothstep(.02,.0,abs(vL.y-.105))*.9));}
  else if(vC.g>vC.r*1.25&&vC.g<.62){float w=texture2D(uTex,vL.xz*.55+vL.y*.2).r;a=mix(a*.86,mix(a,vec3(.86,.96,.72),.62),smoothstep(.12,.42,w));}`:''}
- vec3 l=lightUp(a,n,vP,1.)+a*uUp*.10;
+ vec3 l=lightUp(a,n,vP,1.)+a*uUp*.24;
  ${o.fade?`vec3 v=vP-uCam;float w=length(v);vec3 k=exp(-w*vec3(.050,.027,.021)*${o.fade.toFixed(2)});gl_FragColor=vec4(mix(waterTint(v/w),l*.8,k*(1.-smoothstep(62.,92.,w))),1.);`:'gl_FragColor=vec4(inWater(l,vP),1.);'}${FINISH}}`});}
 
 /** Swims round a loop at a given height; writes the mesh's place. */
@@ -59,7 +59,7 @@ export function createCreatures(U:WaterUniforms,jellies:readonly [number,number,
  /** Moments on the way down, not wallpaper: a manta comes from behind you and glides on ahead; a whale crosses far out in the blue. */
  type Pass={m:T.Mesh;s:number;speed:number;len:number;wait:number;t:number;x:number;y:number;z:number;yaw:number;turn:number;ready(d:Swimmer):boolean;from(d:Swimmer,p:Pass):void};
  const passes:Pass[]=[
-  {m:manta,s:1.35,speed:6.0,len:20,wait:30,t:-1,x:0,y:0,z:0,yaw:0,turn:0,ready:d=>d.y<-5.4&&d.z>20,from(d,p){const c=Math.cos(d.yaw),n=Math.sin(d.yaw),side=d.x>-8?-1:1;p.yaw=d.yaw-side*.16;p.turn=side*.035;p.x=d.x-n*9-c*side*3.4;p.z=d.z-c*9+n*side*3.4;p.y=d.y+2.6;}},
+  {m:manta,s:1.35,speed:6.0,len:20,wait:30,t:-1,x:0,y:0,z:0,yaw:0,turn:0,ready:d=>d.y<-5.4&&d.z>20,from(d,p){const c=Math.cos(d.yaw),n=Math.sin(d.yaw),side=d.x>-8?-1:1;p.yaw=d.yaw-side*.16;p.turn=side*.035;p.x=d.x-n*9-c*side*5.2;p.z=d.z-c*9+n*side*5.2;p.y=Math.min(-2.2,d.y+3.1);}},
   {m:whale,s:1.7,speed:6,len:30,wait:50,t:-1,x:0,y:0,z:0,yaw:0,turn:0,ready:d=>d.y<-8.5&&Math.cos(d.yaw)>-.2&&d.z>30,from(d,p){const c=Math.cos(d.yaw),n=Math.sin(d.yaw);p.yaw=d.yaw+1.75;p.turn=0;p.x=d.x+n*40-c*68;p.z=d.z+c*40+n*68;p.y=Math.min(-6.5,d.y+4.5);}},
  ];for(const p of passes)p.m.visible=false;
  // jellyfish: copies

@@ -38,7 +38,7 @@ function tubes(s:Shape,at:V3,h:number,n:number,slot:.5|1,l:Lod,seed:number){cons
  *  (field.ts laceMaterial): aP = (across, out). */
 function fan(s:Shape,at:V3,w:number,h:number,slot:.5|1,l:Lod,yaw=0,seed=1){
  const c=Math.cos(yaw),n=Math.sin(yaw);s.tube([[at[0],at[1],at[2]],[at[0],at[1]+h*.18,at[2]]],[.06,.04],6,{slot,ao:[.5,.8]});
- s.sheet(pick(l,24,12),pick(l,7,4),(u,v)=>{const a=(u-.5)*3.3,q=(.05+.95*v)*(1+(.045*Math.sin(u*13+seed)+.03*Math.sin(u*29+seed*2))*v),x=Math.sin(a)*q*w*.56*(1-.12*Math.cos(a)),y=h*.14+Math.max(-.02,Math.cos(a)*.62+.38*(1-Math.abs(u-.5)*1.1))*q*h*.86,z=(.34*(u-.5)*(u-.5)*4+.06*Math.sin(u*7+seed))*v*h*.6;return[at[0]+x*c+z*n,at[1]+y,at[2]-x*n+z*c];},{slot,tip:[.0,.5],pat:.0,ps:1,sway:[0,.5],ao:[.55,1]},1,1);
+ s.sheet(pick(l,24,12),pick(l,7,4),(u,v)=>{const a=(u-.5)*3.3,q=(.05+.95*v)*(1+(.045*Math.sin(u*13+seed)+(l?0:.03)*Math.sin(u*29+seed*2))*v),x=Math.sin(a)*q*w*.56*(1-.12*Math.cos(a)),y=h*.14+Math.max(-.02,Math.cos(a)*.62+.38*(1-Math.abs(u-.5)*1.1))*q*h*.86,z=(.34*(u-.5)*(u-.5)*4+.06*Math.sin(u*7+seed))*v*h*.6;return[at[0]+x*c+z*n,at[1]+y,at[2]-x*n+z*c];},{slot,tip:[.0,.5],pat:.0,ps:1,sway:[0,.5],ao:[.55,1]},1,1);
  return s;}
 /** A ruffled cup, like a big flower of stone: one flowing rim, a smaller cup inside. */
 function cup(s:Shape,at:V3,r:number,slot:.5|1,l:Lod,seed=2,inner=true){const w=dice(seed)()*6;

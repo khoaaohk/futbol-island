@@ -15,7 +15,7 @@ export function createBalls(U:WaterUniforms,lost:readonly {x:number;y:number;z:n
  float a=0.,b=0.;${V.map(v=>`{float d=abs(dot(l,${v}));if(d>a){b=a;a=d;}else if(d>b)b=d;}`).join('')}
  float w=fwidth(a)*1.2,patchy=smoothstep(.925-w,.925+w,a),seam=(1.-smoothstep(.006,.016,a-b))*(1.-patchy);
  vec3 c=mix(vec3(.96,.95,.90),vec3(.035,.05,.10),patchy);c=mix(c,vec3(.35,.38,.42),seam*.8);
- if(vK<-.75)c=mix(vec3(.42,.20,.085),vec3(.16,.07,.03),(1.-smoothstep(.010,.030,min(fract(l.x*3.+.5),1.-fract(l.x*3.+.5))))+seam*.25);
+ if(vK<-.75)c=mix(vec3(.62,.33,.14),vec3(.22,.10,.04),(1.-smoothstep(.010,.030,min(fract(l.x*3.+.5),1.-fract(l.x*3.+.5))))+seam*.25);
  if(vK==0.){float mo=smoothstep(.42,.55,texture2D(uTex,l.xz*.5+vP.xz*.07).g+.18*n.y);c=mix(c,vec3(.20,.52,.40),mo*.65);}
  vec3 o=lightUp(c,n,vP,.75+.25*n.y);vec3 v=normalize(uCam-vP);o+=max(vK,0.)*(c*.40+vec3(1.,.80,.32)*pow(1.-max(0.,dot(n,v)),2.2)*.95);gl_FragColor=vec4(inWater(o,vP),1.);${FINISH}}`});
  const e=new T.Mesh(g,m);e.frustumCulled=false;e.name='under-balls';const group=new T.Group();group.add(e);const taken=lost.map(()=>-1),at0=lost.map(b=>({...b}));

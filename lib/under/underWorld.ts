@@ -27,7 +27,7 @@ export type UnderEvent=SwimEvent|'breath'|{find:FindId;title:string;line:string;
 export interface UnderOptions{/** The first piece, already on its way. */first?:Promise<Response>;base?:string;tier?:Tier;phone?:boolean;pixelRatio?:number;onEvent?:(e:UnderEvent)=>void;/** false: no diver (pictures of the sea alone). */diver?:boolean;reduced?:boolean}
 const SCHOOLS:readonly School[]=[
  // the welcome: a gold school that runs along the first swim and opens round you
- {x:-1,y:-1.9,z:6,rx:5.5,rz:6,ry:.3,turn:.3,n:92,fill:.9,w:.8,speed:1.6,size:.44,tall:1.1,colours:['#ffb84a','#ffe08a','#ff8a4a'],mark:0,near:true},
+ {x:-2.5,y:-1.45,z:-.5,rx:5.5,rz:5,ry:.2,turn:.3,n:92,fill:.9,w:.62,speed:1.6,size:.44,tall:1.1,colours:['#ffb84a','#ffe08a','#ff8a4a'],mark:0,near:true},
  {x:7,y:-2.4,z:-4,rx:6,rz:7,ry:.3,turn:1.2,n:26,fill:.4,w:.6,speed:1.1,size:.42,tall:1.25,colours:['#3d7cf2','#6cc4ff','#ffd84a'],mark:0,near:true},
  // the banded ones shut round the bright coral ("close the space")
  {x:-7.1,y:-2.6,z:4.8,rx:1.9,rz:1.7,ry:.2,turn:0,n:22,fill:1,w:.45,speed:.75,size:.36,tall:1.45,colours:['#fff3d6','#ffffff','#22355c'],mark:1,near:true},
@@ -118,7 +118,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   step(dt:number){dt=Math.min(dt,.1);U.uTime.value+=dt;const t=U.uTime.value;if(dt>0)swim.step(dt,input);
    if(world.autoCamera)follow(dt);camera.updateMatrixWorld();U.uCam.value.copy(camera.position);U.uDiver.value.set(S.x,S.y,S.z);setMood(U,-camera.position.y);setBeams(U,camera.getWorldDirection(eyeDir));
    {const d=Math.max(0,-S.y),k=Math.exp(-d*.045);hemi.intensity=1.25+1.05*k;hemi.color.copy(fog.color).lerp(WHITE,.55+.25*k);hemi.groundColor.set('#6fa9bd');sun.intensity=.35+1.55*k;fog.color.setRGB(U.uAhead.value.x,U.uAhead.value.y,U.uAhead.value.z);fog.near=6;fog.far=70;}
-   surface.frame(camera.position);creatures.frame(t,S,dt);balls.frame(t,dt,S);
+   surface.frame(camera.position,camera,dt,!o.reduced);creatures.frame(t,S,dt);balls.frame(t,dt,S);
    // the clam opens slowly when you come near and wait
    {const d=Math.hypot(S.x-clam.x,S.y-clam.y,S.z-clam.z),w=d<4.2?1:.16;lastClam+=(w-lastClam)*(1-Math.exp(-dt*(w>lastClam?.55:1.4)));lid.rotation.x=-.95*lastClam-.03*Math.sin(t*.9);lid.visible=reef.visible=Math.hypot(camera.position.x,camera.position.z)<62;}
    {const d=Math.hypot(camera.position.x-STERN.x,camera.position.z-STERN.z);ship.visible=d<U.uSight.value+8;goal.visible=mesh.visible=Math.hypot(camera.position.x-GOAL.x,camera.position.z-GOAL.z)<46;bow.visible=Math.hypot(camera.position.x-2.4,camera.position.z+10.3)<62;}
@@ -131,7 +131,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
     // through the goal, between the posts and under the bar
     if(boxes.length>2){goalInv??=boxes[2].inv;gp.set(S.x,S.y,S.z).applyMatrix4(goalInv);const side=gp.z>0?1:-1;if(!got.has('goal')&&goalSide&&side!==goalSide&&Math.abs(gp.x)<2&&gp.y>-.2&&gp.y<1.95&&Math.abs(gp.z)<1){got.add('goal');diver?.cheer();motes.puff(S.x,S.y,S.z,t,14);events({find:'goal',title:GOAL_FIND.title,line:GOAL_FIND.line});}goalSide=side;}}
    {let n='';for(const p of NAMES)if(Math.hypot(S.x-p.x,S.z-p.z)<p.r){n=p.name;break;}if(n!==where){where=n;if(n)events({place:n});}}
-   weigh();field.look(camera,U.uSight.value,MAX_TRIANGLES-otherTris,MAX_DRAWS-otherDraws);renderer.render(scene,camera);stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.pieces=pieces.size;},
+   weigh();field.look(camera,U.uSight.value,MAX_TRIANGLES-otherTris,MAX_DRAWS-1-otherDraws);renderer.render(scene,camera);stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.pieces=pieces.size;},
   resize(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;stats.ratio=o.pixelRatio??Math.min(devicePixelRatio||1,phone?[1.5,1.3,1.1][tier]:2);renderer.setPixelRatio(stats.ratio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?70:56;camera.updateProjectionMatrix();motes.size(h*stats.ratio,camera.fov);halos.size(h*stats.ratio,camera.fov);},
   rest,
   async addDiver(){if(o.diver===false)return;const m=await import('./diver');if(gone)return;diver=m.createDiver();scene.add(diver.root);diver.frame(S,0,true);census=true;},
@@ -140,6 +140,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   /** Behind the first still picture: every shader is built, every model and picture is handed to the graphics chip, each drawn once. After
    *  this nothing new is ever made while you swim. The canvas shows the same still all the time. */
   async warm(){
+   await import('../graphics/comicSky').then(m=>{if(gone)return;surface.addSky(m.createComicSky);census=true;surface.frame(camera.position,camera,0,false);}).catch(e=>console.warn(e));if(gone)return;
    const all:(T.Mesh|T.Points)[]=[];scene.traverse(m=>{if(m instanceof T.Mesh||m instanceof T.Points)all.push(m);});
    await renderer.compileAsync(scene,camera);if(gone)return;
    const was=all.map(m=>m.visible),cull=all.map(m=>m.frustumCulled),count=all.map(m=>(m.geometry as T.InstancedBufferGeometry).instanceCount),pause=()=>new Promise<void>(ok=>{document.hidden?setTimeout(ok,0):requestAnimationFrame(()=>ok());});

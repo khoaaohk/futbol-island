@@ -2,6 +2,12 @@
  *  sea you see the reef through), the endless water behind everything and the sky over it. */
 import * as T from 'three';
 import {FINISH,WATER_GLSL,glColor,type WaterUniforms} from './water';
+import type {createComicSky} from '../graphics/comicSky';
+/** Over the water the sky is the island's own (lib/graphics/comicSky.ts, by day). These are its three stops (tests/under-dive.cjs keeps them equal):
+ *  the first still picture shows the bare gradient, the clouds join it before "Dive in". */
+export const ISLAND_SKY={horizon:'#8ccdf0',mid:'#6cbcf5',zenith:'#1d6fdc'} as const;
+/** A colour as it is on screen (the island's sky writes screen colours). */
+const raw=(h:string)=>`vec3(${[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(4)).join(',')})`;
 export function createSurface(U:WaterUniforms,rays:number){
  const group=new T.Group(),plane=new T.PlaneGeometry(1,1);plane.rotateX(-Math.PI/2);
  const VERT='varying vec3 vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}';
@@ -27,15 +33,20 @@ void main(){
  const above=new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+waves+/* glsl */`varying vec3 vP;
 void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 n=normalize(vec3(s.x,1.,s.y)),r=reflect(v,n);
  float f=.03+.97*pow(1.-max(0.,-dot(v,n)),5.);float net=texture2D(uTex,vP.xz*.07+s*.3+uTime*.005).r;
- vec3 sea=mix(${glColor('#1cc0cf')},${glColor('#1784c4')},smoothstep(4.,60.,L)),sky=mix(${glColor('#d8f3fb')},${glColor('#58b4ee')},smoothstep(0.,.7,r.y));
+ vec3 sea=mix(${glColor('#1cc0cf')},${glColor('#1784c4')},smoothstep(4.,60.,L)),sky=mix(${glColor(ISLAND_SKY.horizon)},${glColor(ISLAND_SKY.mid)},smoothstep(0.,.2,r.y));
  vec3 c=mix(sea,sky,min(1.,f*1.1))+vec3(1.)*smoothstep(.25,.9,net)*.20*exp(-L*.03)+vec3(1.,.96,.85)*pow(max(0.,dot(r,normalize(uSunDir+vec3(0.,-.35,0.)))),240.)*1.6;
  gl_FragColor=vec4(c,clamp(.34+f*.8+smoothstep(3.,46.,L)*.62,0.,1.));${FINISH}}`});
- const back=new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vD;
+ const uSky={value:0},back=new T.ShaderMaterial({uniforms:{...U,uSky},side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vD;uniform float uSky;
 void main(){vec3 d=normalize(vD);vec3 c;
- if(uCam.y>0.&&d.y>-uCam.y/380.-.004){float h=max(0.,d.y);c=mix(${glColor('#cdf1ff')},${glColor('#1f8fee')},pow(h,.55))*1.12;vec2 q=d.xz/(h+.16);float cl=smoothstep(.52,.66,texture2D(uTex,q*.075+uTime*.0006).g*.7+texture2D(uTex,q*.21).g*.3)*smoothstep(.02,.2,h);c=mix(c,vec3(1.25),cl*.9);c+=vec3(1.,.9,.7)*pow(max(0.,dot(d,uSunDir)),260.)*2.;}
- else{c=waterTint(d)+(uGlow*.75+.08)*sunRays(d,uSight);}
+ // over the water: the island's sky is drawn before this (until it is there: its gradient, mixed as it mixes it)
+ if(uCam.y>0.&&d.y>-uCam.y/380.-.004){if(uSky>.5)discard;float h=max(0.,d.y);gl_FragColor=vec4(mix(mix(${raw(ISLAND_SKY.horizon)},${raw(ISLAND_SKY.mid)},smoothstep(0.,.2,h)),${raw(ISLAND_SKY.zenith)},smoothstep(.1,.8,h)),1.);return;}
+ c=waterTint(d)+(uGlow*.75+.08)*sunRays(d,uSight);
  gl_FragColor=vec4(c,1.);${FINISH}}`});
  const a=new T.Mesh(plane,below),b=new T.Mesh(plane,above),s=new T.Mesh(new T.IcosahedronGeometry(1,2),back);
  for(const m of [a,b,s]){m.frustumCulled=false;group.add(m);}a.name='under-ceiling';b.name='under-top';s.name='under-water';a.renderOrder=5;s.renderOrder=10;b.renderOrder=20;a.scale.set(400,1,400);b.scale.set(900,1,900);
- return{group,frame(cam:T.Vector3){a.position.set(cam.x,0,cam.z);b.position.set(cam.x,0,cam.z);a.visible=cam.y<=.02;b.visible=cam.y>-.02;},
-  dispose(){plane.dispose();s.geometry.dispose();below.dispose();above.dispose();back.dispose();}};}
+ let sky:ReturnType<typeof createComicSky>|null=null;
+ return{group,
+  /** The island's sky joins (its cloud picture is painted here, once: behind the still picture). */
+  addSky(make:typeof createComicSky){sky=make(new T.Color(ISLAND_SKY.horizon),U.uSunDir.value.clone());sky.mesh.layers.set(0);sky.mesh.renderOrder=9;sky.mesh.name='under-sky';sky.mesh.visible=false;group.add(sky.mesh);uSky.value=1;},
+  frame(cam:T.Vector3,camera:T.Camera,dt:number,drift:boolean){if(sky&&(sky.mesh.visible=cam.y>-.02))sky.update(camera,'day',dt,drift);a.position.set(cam.x,0,cam.z);b.position.set(cam.x,0,cam.z);a.visible=cam.y<=.02;b.visible=cam.y>-.02;},
+  dispose(){sky?.dispose();plane.dispose();s.geometry.dispose();below.dispose();above.dispose();back.dispose();}};}

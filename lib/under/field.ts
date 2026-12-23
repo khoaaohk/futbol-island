@@ -22,6 +22,7 @@ void main(){
  float c=cos(iR.x),s=sin(iR.x),st=abs(iR.w);
  // a low plant between the eye and the diver ducks out of the way (iR.w < 0 = it may)
  if(iR.w<0.){vec3 a=(uDiver-uCam)*.72,q=iP.xyz+vec3(0.,.4*iP.w*st,0.)-uCam;p*=mix(.12,1.,smoothstep(.55,1.2,length(q-a*clamp(dot(q,a)/max(dot(a,a),.01),0.,1.))/(.6+.95*iP.w)))*smoothstep(.5,1.3,length(q)/(.5+.8*iP.w));}
+ if(iR.w>3.)p.xz*=smoothstep(.5,2.3,distance(iP.xz,uCam.xz));
  p.y*=st;n.y/=max(st,.2);p=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);n=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s);
  p*=iP.w;p.x+=p.y*iR.y;p.z+=p.y*iR.z;
  // the sea breathes: everything soft leans the same slow way, a little late the higher it is
@@ -65,7 +66,7 @@ export function createField(U:WaterUniforms,rays:number){
  const group=new T.Group(),plain=thingMaterial(U,rays),lace=thingMaterial(U,rays,{lace:true}),glow=glowMaterial(U),kGlow=kindOf('glow'),kFan=kindOf('fan'),batches:(Batch|null)[][]=[];group.name='under-field';
  const hues=HUES.map(h=>{const c=new T.Color(h);return[c.r*255,c.g*255,c.b*255] as const;});
  KINDS.forEach((k,i)=>{const row:(Batch|null)[]=[null,null];for(const lod of [0,1] as const){if(lod===0&&k.near===0)continue;
-  const max=lod?(k.id==='grass'||k.id==='buds'?200:160):k.id==='kelp'?20:32,geo=new T.InstancedBufferGeometry();kitGeometry(k.id,lod,geo);
+  const max=lod?(k.id==='grass'||k.id==='buds'?200:160):k.id==='kelp'?26:32,geo=new T.InstancedBufferGeometry();kitGeometry(k.id,lod,geo);
   const p=new Float32Array(max*4),r=new Float32Array(max*4),a=new Uint8Array(max*3),b=new Uint8Array(max*3),at=(n:string,v:Float32Array|Uint8Array,s:number)=>{const q=new T.InstancedBufferAttribute(v,s,v instanceof Uint8Array);q.setUsage(T.DynamicDrawUsage);geo.setAttribute(n,q);};
   at('iP',p,4);at('iR',r,4);at('iA',a,3);at('iB',b,3);geo.instanceCount=0;const mesh=new T.Mesh(geo,i===kGlow?glow:i===kFan&&!lod?lace:plain);mesh.frustumCulled=false;mesh.visible=false;mesh.name='under-'+k.id+lod;group.add(mesh);
   row[lod]={mesh,geo,p,r,a,b,max,n:0,tris:geo.index!.count/3};}batches.push(row);});
@@ -81,7 +82,7 @@ export function createField(U:WaterUniforms,rays:number){
   add(p:Piece){const from=count,ox=p.x0-ORIGIN.x,oz=p.z0-ORIGIN.z,v=p.things;
    for(let k=0;k<p.count&&count<MAX_THINGS;k++,count++){const o=k*THING,q=count*F,kind=v.getUint8(o),K=KINDS[kind],s=v.getUint8(o+12)*SCALE_STEP,st=v.getUint8(o+13)*STRETCH_STEP;
     all[q]=ox+v.getUint16(o+4,true)/65535*PIECE;all[q+1]=v.getInt16(o+8,true)/100;all[q+2]=oz+v.getUint16(o+6,true)/65535*PIECE;all[q+3]=s;all[q+4]=v.getUint8(o+3)/256*6.283185;all[q+5]=v.getInt8(o+10)/90;all[q+6]=v.getInt8(o+11)/90;all[q+7]=st;
-    all[q+8]=Math.max(K.r,st*.5)*s;all[q+9]=kind;all[q+10]=K.near*(K.id==='rock'?Math.max(1,s*.7):1);all[q+11]=K.see;all[q+12]=v.getUint8(o+1);all[q+13]=v.getUint8(o+2);all[q+14]=st>3||K.id==='rock'||K.id==='heap'||K.id==='bouquet'||K.id==='crate'?1:-1;
+    all[q+8]=Math.max(K.r,st*.5)*s;all[q+9]=kind;all[q+10]=K.near*(K.id==='rock'?Math.max(1,s*.7):1);all[q+11]=K.see;all[q+12]=v.getUint8(o+1);all[q+13]=v.getUint8(o+2);all[q+14]=st>3||K.id==='rock'||K.id==='heap'||K.id==='bouquet'?1:-1;
     const Y=all[q+1],B=(up:number,r:number,soft=0)=>solids.push(all[q],Y+up*s,all[q+2],r*s,soft);
     if(K.id==='rock'){if(s>.5)B(.05,.90);if(st>1.3)solids.push(all[q],Y+.45*s*st,all[q+2],s*.62,0);}else if(K.id==='heap'){B(.15,.82);B(.62,.92);}else if(K.id==='bouquet'){B(.05,1.0);B(.55,.72);}else if(K.id==='crate')B(.42,.62);
     else if(BODY[K.id])B(BODY[K.id]![0],BODY[K.id]![1],1);

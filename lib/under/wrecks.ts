@@ -44,6 +44,8 @@ export function sternShape(){const s=new Shape();
 export function bowShape(){const s=new Shape(),half=(u:number)=>1.98*Math.pow(Math.max(0,1-Math.pow(Math.max(0,(u+1)/6.6),2.1)),.72)+.02,top=(u:number)=>2.75+.85*Math.pow(Math.max(0,u+1)/6.4,1.8);
  hull(s,{u0:-4.6,u1:5.4,steps:22,half,top,rake:1.0,hole:(u,y)=>u<-3.2+.55*Math.sin(y*5.2)+.35*Math.sin(y*11+1)});
  {const a=s.n;s.sheet(4,8,(q,v)=>{const u=-2.9+7.9*v,h=half(u)*.97;return[(q-.5)*2*h,top(u)-.30,u];},{c:DECK,pat:-.6});for(let i=a;i<s.n;i++){s.p[i*3]=s.pos[i*3+2];s.p[i*3+1]=s.pos[i*3];}}
+ // the wall inside, so the broken end shows a hold and not two empty shells
+ s.sheet(8,8,(q,v)=>{const w=v,H=half(-2.3)*Math.pow(Math.max(0,1-Math.pow(w,2.7)),.62)*.97;return[(q-.5)*2*H,(top(-2.3)-.32)*(1-w)+.03,-2.3];},{c:rgb('#9a6a45'),pat:-.7,ao:[.85,.55]},.01,3);s.pad([0,.95,-2.36],[.9,1.35,.10],{c:DARK},12,5);
  for(const u of [-1.8,.3,2.2])for(const side of [-1,1])port(s,[side*(half(u)-.01),top(u)-.75,u],side*(1.5708-(u>1?.25:0)),.24);
  for(const u of [-2.9,-1.6])for(const side of [-1,1]){const x=side*half(u)*.93;s.tube([[x*.3,.18,u],[x*.8,.5,u],[x,1.4,u],[x,top(u)-.1,u]],[.09,.09,.09,.08],5,{c:INSIDE,ao:[.7,.9]});}
  for(const side of [-1,1]){const P=[.8,2.0,3.2,4.2,5.0,5.4].map(u=>[side*half(u)*.96,top(u)+.62,u+(u>4?.5*(u-4)+.2:.1)] as V3);s.tube(P,P.map(()=>.045),5,{c:CREAM});for(const u of [.8,2.6,4.2])s.tube([[side*half(u)*.96,top(u),u+.1],[side*half(u)*.96,top(u)+.62,u+.12]],[.04,.04],5,{c:CREAM});}
