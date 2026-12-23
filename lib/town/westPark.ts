@@ -144,14 +144,17 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
   // 3 m planters (each on the ground at its own spot, its kerb carried 0.3 m into the ground).
   // Soft sweep (Nov 27 2026, owner shot 160): rounded rims and a pillowed soil bed with rounded corners; round blooms, not gems.
   const soft=softOn(),low=softLow(),bed=(w:number,d:number,bx:number,y:number,seg=1)=>soft?put(new SoftBoxGeometry(w,.12,d,{radius:.055,seg:low?0:seg,dome:.05,puff:puffLevel()}),'#6b5640',bx,y,z):box(w,.12,d,'#6b5640',bx,y,z);
-  const rim=(w:number,h:number,bx:number,y:number,seg=1)=>soft?put(new SoftBoxGeometry(w,h,3,{radius:Math.min(.2,h*.45),seg:low?0:seg,dome:0,puff:puffLevel()}),'#d2bc94',bx,y,z):box(w,h,3,'#d2bc94',bx,y,z);
+  const rim=(w:number,h:number,bx:number,y:number,seg=1)=>soft?put(new SoftBoxGeometry(w,h,3,{radius:Math.min(.2,h*.45),seg:low?0:seg,dome:0,puff:puffLevel(),openBottom:true/* the sides run straight down into the ground: a rim rolled under stood on the slope like a dish on its middle */}),'#d2bc94',bx,y,z):box(w,h,3,'#d2bc94',bx,y,z);
   // Soft sweep 2 (west-stadium triangle budget): a bloom is a smooth-shaded 20-triangle ball (welded icosahedron, vertex normals),
   // not the 80-triangle detail-1 one: the same round read at park distance, 540 triangles less a planter.
   const softBloom=()=>puffLevel()>0?puffBall(.5)/* inflate pass 2: bigger, fuller puffs (same 20 triangles) */:(()=>{const g=mergeVertices(new T.IcosahedronGeometry(.37,0));g.computeVertexNormals();return g;})();
   // On the hillside the bed is four short planters (8 soft pieces): those take the smooth-shaded chamfer (seg 0, 44 tris), budget.
-  prop('planter',()=>{if(elevationOn()&&Math.abs(groundLift(x-6,z)-groundLift(x+6,z))>.1)for(let k=0;k<4;k++){const bx=x-4.5+k*3;rim(3,.62,bx,.01,0);bed(2.4,2.4,bx,.34,0);}
+  // Dec 22 2026: the row is one prop, so it was lifted as one by the ground under its first bed, and its four beds hung up to a metre over the
+  // grade: each bed (and its blooms) now takes the height of its own spot, less what the whole row was lifted by.
+  const stepped=elevationOn()&&Math.abs(groundLift(x-6,z)-groundLift(x+6,z))>.1,own=(k:number)=>stepped?groundLift(x-4.5+k*3,z)-groundLift(x-4.5,z):0;
+  prop('planter',()=>{if(stepped)for(let k=0;k<4;k++){const bx=x-4.5+k*3,y=own(k);rim(3,.72,bx,y-.04,0);bed(2.4,2.4,bx,y+.34,0);}
    else{rim(12,.32,x,.16);bed(11.4,2.4,x,.34);}
-   for(let k=0;k<9;k++){const b=put(soft?softBloom():new T.IcosahedronGeometry(.42,0),['#e9a3a0','#f4d35e','#f6f1e7'][k%3],x-5+k*1.25,soft?.6:.62,z+(k%2?.45:-.45));if(soft)b.scale.set(1,puffLevel()>0?.68:.78,1);}});
+   for(let k=0;k<9;k++){const b=put(soft?softBloom():new T.IcosahedronGeometry(.42,0),['#e9a3a0','#f4d35e','#f6f1e7'][k%3],x-5+k*1.25,(soft?.6:.62)+own(Math.min(3,Math.floor((1+k*1.25)/3))),z+(k%2?.45:-.45));if(soft)b.scale.set(1,puffLevel()>0?.68:.78,1);}});
   obstacles.push({x,z,w:12,d:3});stats.beds++;
  }if(paceDue())yield;
  // The benches keep clear of the two trail mouths at x -106 (Nov 13 2026).
@@ -224,7 +227,7 @@ export function* buildWestPark__steps(t:Tools):Generator<unknown,WestParkStats,u
    const pond=flat(g,water,POND_Y,'park-pond');pond.receiveShadow=true;}
   // Swimmable (Nov 13 2026): no collider; the water model (waterDepth.ts PARK_POND_WATER) wades and swims a walker in.
   for(const [bx,bz] of POND_BENCHES)bench(bx,bz,'auto');
-  {const {x:sx,z:sz,rotation}=POND_SIGN;prop('sign',()=>{sign('LILY POND',3.2,.6,sx,1.5,sz,'#477c6a',undefined,rotation);const b=behindSign(sx,sz,rotation);for(const d of [-1.3,1.3])cylinder(.05,1.5,'#9d805b',b.x,.75,b.z+d);});// posts behind the face (signs audit, Nov 25 2026)// kick audit: it wobbles
+  {const {x:sx,z:sz,rotation}=POND_SIGN;prop('sign',()=>{sign('LILY POND',3.2,.6,sx,1.5,sz,'#477c6a',undefined,rotation);const b=behindSign(sx,sz,rotation),bd=behindSign(sx,sz,rotation,.07);box(3.4,.76,.12,'#9d805b',bd.x,1.5,bd.z).rotation.y=rotation;for(const d of [-1.3,1.3])cylinder(.05,1.5,'#9d805b',b.x,.75,b.z+d);});// posts behind the face (signs audit, Nov 25 2026)// kick audit: it wobbles
    obstacles.push({x:sx,z:sz,w:.2,d:3});}
   // Where the edge detail keeps clear: the pond walk's end, the jetty, the fishing stall's cast line, the benches, the sandy shore.
   const busy=(a:number,pad=0)=>{const near=(b:number,w:number)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))<w+pad;

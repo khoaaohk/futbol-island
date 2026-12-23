@@ -12,6 +12,7 @@ import {S2_SCREEN} from './parts';
 import {globePlace,globeFlightBands} from './globe/placement';
 import {s2StandsLandAt,s2SurfaceAt} from './standsWalk';
 import {ringAt} from './interiorView';
+import {S2RT} from '../stadium2Land';
 // stadium-S1b (lag_stadium2; owner Dec 10: "fly higher near the stadium or else we run into it"). stadium-shape (Dec 11, owner: "i don't
 // think we need the roofs"): the roofs are gone, so (1) the jetpack lift (summitIsle.ts addFlightTall) holds the feet S2_FLIGHT.clear m over
 // the RIM (the outer block's top, 0.9 m over the upper deck's back row) above the stands and eases down a cone over the whole open bowl
@@ -49,7 +50,7 @@ const rimSurface:S2SurfaceProvider=(x,z)=>{const P=s2Params(),I=S2_FLIGHT.landIn
  for(const m of masts())if(inBank(m,x,z,.5))return null;/* night-n4: under a floodlight bank (its struts + grid) */
  const L=sideLocal(x,z);if(L){const D=sideDepths(L.s);if(L.d<D.outerStart+I||L.d>L.s.wall-I)return null;
   if((L.s.id==='south'||L.s.id==='north')&&L.d<S2_SCREEN.d+1.6&&Math.abs(L.a)<S2_FLIGHT.screen.hw+.8)return null;// the screens' footprints (night-n4: both ends)
-  const F=deckFrame(L.s);if(F.stairs){const S=F.stair,sg=L.a;if(L.d<S.d1+.2+I&&sg>S.a0-I&&sg<S.a1+I)return null;}/* the E / W stair shaft: capped (fix9) but its cap is not a walk surface (its rails stay): no landing on it */
+  const F=deckFrame(L.s);if(F.stairs&&!S2RT.caps){const S=F.stair,sg=L.a;if(L.d<S.d1+.2+I&&sg>S.a0-I&&sg<S.a1+I)return null;}/* the E / W stair shaft: capped (fix9), but a floor only once roofPlanes.ts has laid it (STAIR_CAPS, S2RT.caps): no landing on it before */
   return {h,kind:'rim'};}
  const q=cornerOf(x,z);if(!q)return null;const r=cornerRing(q,x,z),o=sideDepths(sideById('east')).outerStart-sideById('east').inner;
  return r.u>=o+I&&r.u<=cornerWallU(q)-I?{h,kind:'rim'}:null;};

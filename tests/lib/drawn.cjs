@@ -1,0 +1,33 @@
+// What is drawn, for the walking checks (tests/ground-boxes.cjs, tests/ground-audit.cjs): every visible triangle of the built island in world space with
+// an 8 m index, and the cut of the drawn shapes at a height. Node only, no browser.
+const CELL=8,key=(a,b)=>(a+4096)*8192+(b+4096);
+/** {n, P: 9 floats a triangle, M: mesh id of each, soft: by mesh id, near(x0,x1,z0,z1,fn)} */
+exports.triangles=(T,scene)=>{const list=[];scene.updateMatrixWorld(true);const vis=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};let n=0;
+ scene.traverse(o=>{if(!o.isMesh||!o.geometry||!o.geometry.attributes.position||!vis(o))return;const m=Array.isArray(o.material)?o.material[0]:o.material;if(!m||m.visible===false||m.transparent&&m.opacity<.05)return;
+  const g=o.geometry,c=g.index?g.index.count:g.attributes.position.count,dr=g.drawRange,cnt=Math.min(c,dr&&dr.count!==Infinity?dr.count:c),inst=o.isInstancedMesh?o.count:1;list.push({o,m,g,cnt,inst});n+=Math.floor(cnt/3)*inst;});
+ const P=new Float32Array(n*9),M=new Uint16Array(n),names=[],soft=[];let k=0;const v=new T.Vector3(),mw=new T.Matrix4(),im=new T.Matrix4();
+ for(const {o,m,g,cnt,inst} of list){const id=names.length;let nm=o.name;for(let p=o.parent;!nm&&p;p=p.parent)nm=p.name;names.push(nm||'?');soft.push(!!(m.transparent&&m.opacity<.9||/shadow|grounding|glow|night|light-wash|halo|pool|decal|road-marks/i.test(nm||'')));
+  const pos=g.attributes.position,ix=g.index;for(let q=0;q<inst;q++){if(o.isInstancedMesh){o.getMatrixAt(q,im);mw.multiplyMatrices(o.matrixWorld,im);}else mw.copy(o.matrixWorld);
+   for(let i=0;i+2<cnt;i+=3){for(let j=0;j<3;j++){v.fromBufferAttribute(pos,ix?ix.getX(i+j):i+j).applyMatrix4(mw);P[k*9+j*3]=v.x;P[k*9+j*3+1]=v.y;P[k*9+j*3+2]=v.z;}M[k++]=id;}}}
+ const big=new Set(),count=new Map(),cells=(i,fn)=>{const o=i*9,x0=Math.min(P[o],P[o+3],P[o+6]),x1=Math.max(P[o],P[o+3],P[o+6]),z0=Math.min(P[o+2],P[o+5],P[o+8]),z1=Math.max(P[o+2],P[o+5],P[o+8]);if(!(x1-x0<200)||!(z1-z0<200)){big.add(i);return;}for(let a=Math.floor(x0/CELL);a<=Math.floor(x1/CELL);a++)for(let b=Math.floor(z0/CELL);b<=Math.floor(z1/CELL);b++)fn(key(a,b));};
+ for(let i=0;i<k;i++)cells(i,q=>count.set(q,(count.get(q)||0)+1));const grid=new Map();for(const [q,c] of count)grid.set(q,{a:new Uint32Array(c),n:0});for(let i=0;i<k;i++)cells(i,q=>{const g=grid.get(q);g.a[g.n++]=i;});
+ const stamp=new Uint32Array(k);let st=0;
+ return {n:k,P,M,names,soft,near(x0,x1,z0,z1,fn){st++;for(let a=Math.floor(x0/CELL);a<=Math.floor(x1/CELL);a++)for(let b=Math.floor(z0/CELL);b<=Math.floor(z1/CELL);b++){const g=grid.get(key(a,b));if(g)for(let i=0;i<g.n;i++){const t=g.a[i];if(stamp[t]===st)continue;stamp[t]=st;fn(t);}}for(const t of big)fn(t);}};};
+/** The drawn outline cut at height y within `rad` of (x, z), as closed rings: [{cx, cz, r, n}] (middle, radius of the circle round it, pieces). */
+exports.rings=(D,x,z,y,rad)=>{const {P,M,soft}=D,seg=[];D.near(x-rad,x+rad,z-rad,z+rad,t=>{if(soft[M[t]])return;const i=t*9,ya=P[i+1],yb=P[i+4],yc=P[i+7];if(Math.max(ya,yb,yc)<y||Math.min(ya,yb,yc)>y)return;const h=[];
+  for(let k=0;k<3;k++){const a=i+k*3,b=i+(k+1)%3*3;if((P[a+1]>y)!==(P[b+1]>y)){const u=(y-P[a+1])/(P[b+1]-P[a+1]);h.push([P[a]+(P[b]-P[a])*u,P[a+2]+(P[b+2]-P[a+2])*u]);}}if(h.length===2&&Math.hypot((h[0][0]+h[1][0])/2-x,(h[0][1]+h[1][1])/2-z)<rad)seg.push(h);});
+ const id=p=>Math.round(p[0]*50)+','+Math.round(p[1]*50),par=new Map(),find=k=>{while(par.get(k)!==k){par.set(k,par.get(par.get(k)));k=par.get(k);}return k;};for(const s of seg)for(const p of s)if(!par.has(id(p)))par.set(id(p),id(p));for(const s of seg)par.set(find(id(s[0])),find(id(s[1])));
+ const G=new Map();for(const s of seg){const r=find(id(s[0]));(G.get(r)||G.set(r,[]).get(r)).push(...s);}
+ return [...G.values()].map(g=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of g){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}const cx=(x0+x1)/2,cz=(z0+z1)/2;let r=0;for(const p of g)r=Math.max(r,Math.hypot(p[0]-cx,p[1]-cz));return {cx,cz,r,n:g.length/2};});};
+const Q=.08;
+/** Where something is drawn between `lo` and `hi` over floor(x, z): a grid of 8 cm cells over a window, `at(x, z)` = 1. */
+exports.cells=(D,x0,x1,z0,z1,floor,lo=.18,hi=1.45)=>{const {P,M,soft}=D,nx=Math.ceil((x1-x0)/Q),nz=Math.ceil((z1-z0)/Q),on=new Uint8Array(nx*nz),F=new Float32Array(nx*nz);let f0=1e9,f1=-1e9;for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const f=F[j*nx+i]=floor(x0+(i+.5)*Q,z0+(j+.5)*Q);f0=Math.min(f0,f);f1=Math.max(f1,f);}
+ D.near(x0,x1,z0,z1,t=>{if(soft[M[t]])return;const i=t*9,ax=P[i],ay=P[i+1],az=P[i+2],bx=P[i+3],by=P[i+4],bz=P[i+5],cx=P[i+6],cy=P[i+7],cz=P[i+8];if(Math.max(ax,bx,cx)<x0||Math.min(ax,bx,cx)>x1||Math.max(az,bz,cz)<z0||Math.min(az,bz,cz)>z1||Math.max(ay,by,cy)<f0+lo||Math.min(ay,by,cy)>f1+hi)return;
+  const L=Math.max(Math.hypot(bx-ax,by-ay,bz-az),Math.hypot(cx-ax,cy-ay,cz-az),Math.hypot(cx-bx,cy-by,cz-bz)),m=Math.min(420,Math.max(1,Math.ceil(L/.055)));for(let a=0;a<=m;a++)for(let b=0;b<=m-a;b++){const u=a/m,v=b/m,w=1-u-v,p=Math.floor((u*ax+v*bx+w*cx-x0)/Q),q=Math.floor((u*az+v*bz+w*cz-z0)/Q);if(p<0||q<0||p>=nx||q>=nz)continue;const k=q*nx+p,y=u*ay+v*by+w*cy-F[k];if(y>=lo&&y<=hi)on[k]=1;}});
+ return {nx,nz,x0,z0,on,q:Q,at(x,z){const i=Math.floor((x-x0)/Q),j=Math.floor((z-z0)/Q);return i>=0&&j>=0&&i<nx&&j<nz?on[j*nx+i]:0;}};};
+/** Points round a box (round, straight or turned) with their inward normal, about every 20 cm: [x, z, nx, nz]. */
+exports.outline=o=>{const p=[],T=o.turn;if(T){for(const [a,b,len] of [[1,0,T.hw],[-1,0,T.hw],[0,1,T.hl],[0,-1,T.hl]]){const n=Math.max(2,Math.ceil(len*10));for(let k=0;k<=n;k++){const s=(k/n*2-1)*len,u=a?a*T.hl:s,v=a?s:b*T.hw;p.push([o.x+u*T.x-v*T.z,o.z+u*T.z+v*T.x,-(a*T.x-b*T.z),-(a*T.z+b*T.x)]);}}return p;}
+ if(o.cornerRadius&&Math.abs(o.cornerRadius-o.w/2)<.01&&Math.abs(o.w-o.d)<.02){const n=Math.max(8,Math.ceil(o.w*Math.PI*5));for(let k=0;k<n;k++){const a=k/n*2*Math.PI;p.push([o.x+Math.cos(a)*o.w/2,o.z+Math.sin(a)*o.w/2,-Math.cos(a),-Math.sin(a)]);}return p;}
+ for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const len=a?o.d/2:o.w/2,n=Math.max(2,Math.ceil(len*10));for(let k=0;k<=n;k++){const s=(k/n*2-1)*len;p.push(a?[o.x+a*o.w/2,o.z+s,-a,0]:[o.x+s,o.z+b*o.d/2,0,-b]);}}return p;};
+/** How far a walker would stand from anything drawn, by point of a box's outline (up to 3 m, `pts`: a part of the outline). */
+exports.sideAir=(D,o,floor,pts)=>{const c=exports.cells(D,o.x-o.w/2-.3,o.x+o.w/2+.3,o.z-o.d/2-.3,o.z+o.d/2+.3,floor),deep=Math.min(3,Math.max(o.w,o.d));return (pts||exports.outline(o)).map(([x,z,nx,nz])=>{let d=0;for(;d<deep;d+=.05)if([-.08,0,.08].some(s=>c.at(x+nx*(d-.06)-nz*s,z+nz*(d-.06)+nx*s)))break;return d;});};

@@ -42,7 +42,7 @@ const obstacles=[tower,hut,...benches,ladderFoot];
  ok(/obstacles\.push\(\{x,z,w:TOWER_FOOT_R\*2,d:TOWER_FOOT_R\*2,cornerRadius:TOWER_FOOT_R\}\)/.test(w),'round plinth footprint');
  ok(/obstacles\.push\(\{x:x\+Math\.cos\(LIGHTHOUSE\.openAt\)\*LIGHTHOUSE\.ladderR,z:z\+Math\.sin\(LIGHTHOUSE\.openAt\)\*LIGHTHOUSE\.ladderR,w:\.6,d:\.6\}\)/.test(w),'the ladder foot is a small collider (as in this test)');
  ok(/box\(\.12,1\.9,1\.1,'#2f4f4a',x-radiusAt\(\.95\)\+\.02,1\.95,z\)/.test(w)&&/for\(const y of \[6\.2,10\.6\]\)/.test(w),'door and windows back on the west face');
- ok(/sign\('EAST JETTY LIGHTHOUSE',3,\.42,x-r-\.85,1\.2,z,/.test(w),'name board back at the foot, facing the walkway');
+ ok(/sign\('EAST JETTY LIGHTHOUSE',3,\.42,x-r-\.97,1\.2,z,/.test(w),'name board back at the foot, facing the walkway');
  ok(/buildLighthouseGallery\(put\)/.test(w)&&!/CylinderGeometry\(2\.05,2\.05/.test(w)&&!/TorusGeometry\(1\.95/.test(w),'the widened gallery replaces the old narrow one');
  ok(TOWER_FOOT_R>=L.plinthR&&TOWER_FOOT_R<=JETTY_BEACON.r+.85,'the footprint is the plinth');}
 

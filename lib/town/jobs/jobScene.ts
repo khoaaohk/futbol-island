@@ -41,6 +41,7 @@ import {SUMMIT_PEAK,SUMMIT_CENTER,coastRadius} from '../summitIsle';
 import {GARDEN_SPOTS,GARDEN_CENTRE,GARDEN_RANGE,GARDEN_STORAGE_KEY,sanitizeGarden,isRipe,minutesLeft,pickSpot,markPicked,shiftRipeness,isTreeSpot,type GardenState} from './garden';
 import {goodById} from '../market/goods';
 import {fieldSurfaceHeight} from '../venues';
+import {drawnFloor} from '../drawnFloor';
 import {islandMarket} from './islandWallet';
 import {bakedTex} from '../texSource';
 /** Net hides once the pack has started opening into the jetpack (morph 0 = backpack, 1 = twin jet). */
@@ -100,7 +101,7 @@ const EMPTY_VIEW:JobView={near:null,other:null,active:null,done:null,garden:'',p
 export const FARM_STAND_SELL={x:611,z:-98.6,reach:2.8};
 export const emptyJobView=()=>EMPTY_VIEW;
 
-const floor=(x:number,z:number)=>fieldSurfaceHeight(x,z);
+const floor=(x:number,z:number)=>drawnFloor(x,z,fieldSurfaceHeight(x,z));/* CONTACT-1: the ground as it is drawn */
 const cue=(name:string,detail:string)=>{try{document.dispatchEvent(new CustomEvent(name,{detail}));}catch{}};
 /** Job action sounds (lib/audio/islandSound.ts 'fi2-job-cue': short tone/noise voices from the island kit, rate-limited). */
 const jobCue=(kind:string)=>cue('fi2-job-cue',kind);

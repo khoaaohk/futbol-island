@@ -73,6 +73,8 @@ async function playViewport(browser,name,base){
    await run.step('the catch shows and goes in the Fishbook',async()=>{await waitHud(page,'[data-fish-catch]',5000).catch(()=>page.waitForSelector('[data-fish-catch]',{state:'visible',timeout:3000}));
     const book=await page.evaluate(()=>{try{return JSON.parse(localStorage.getItem('fi2-fishbook-v1')||'null');}catch{return null;}});
     if(!book||!JSON.stringify(book).length||JSON.stringify(book)==='{}')throw Error('the Fishbook save is empty after a catch');});
+   // Dec 22 2026 (trim-dec22): the tales load with the fishing UI, not with the game: the card (or the Fishbook) must still tell one.
+   await run.step('the catch card tells its fish tale',async()=>{const t=await page.evaluate(()=>document.querySelector('[data-fish-story]')?.textContent??'');await screenshot(page,SHOTS,`${name}-${s.id}-catch`);if(t.replace('Fish tale','').trim().length<20)throw Error('no fish tale on the catch card: "'+t+'"');});
    await run.step('stop fishing',async()=>{
     if(await page.locator('[data-fish-tutorial-done]').isVisible().catch(()=>false))await tapHud(page,'[data-fish-tutorial-done]',touch);
     // A first catch can finish a task ("Catch a fish"), and its card offer opens over the HUD: answer it like a player.

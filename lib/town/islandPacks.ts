@@ -337,7 +337,8 @@ export async function fetchAreaPack(m:IslandManifest,id:string,o:LoadOptions&{ca
  const into=poolTake(p.raw);let ok=false;
  try{const buf=await gunzipExact(gz,p.raw,p.id,into);const chunks=await decodePackSliced(buf,p.id,6,p.raw);ok=true;
   let back=false;return {id:p.id,bytes:p.bytes,raw:p.raw,chunks,done:()=>{if(!back){back=true;poolGive(into);}}};}
- finally{if(!ok)poolGive(into);}
+ /* Dec 22 2026: right length but broken inside: it must not stay in Cache Storage (every retry and every later visit read the same bytes) */
+ finally{if(!ok){poolGive(into);try{await cache?.delete(joinUrl(w.base,p.file));}catch{/* cache broken */}}}
 }
 /** area-load decode buffer pool: at most POOL_MAX buffers (2 requests + 2 queued), sized up to a 512 KiB step; `&pb_area_pool=0` = off. */
 const POOL_MAX=4,POOL_STEP=512*1024,pool:ArrayBuffer[]=[];

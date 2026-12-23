@@ -72,7 +72,7 @@ let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
  ok(JSON.stringify(W.STADIUM_GATE)==='{"x":-143,"z":-30,"halfWidth":7}'&&W.STADIUM_ARRIVAL.x===-135&&W.STADIUM_ARRIVAL.z===-30,'OFF: gate + arrival today');
  ok(V.STADIUM_VENUE.x===-205&&V.STADIUM_VENUE.z===-30&&Q.ROWS===10&&Q.ROW_DEPTH===1.3&&Q.SCREEN.y>16&&Q.SCREEN.y<17,'OFF: venue, rows, screen today');
  ok(LG.inBowl(-205,-30)&&B.STADIUM_BALL_SPOTS[0].wall&&SH.STADIUM_SHOP_X===-205,'OFF: heat area, balls, shops today');
- ok(PB.pocketBridgesNow()===null||PB.pocketBridgesNow().length===383,'OFF: every pocket bridge');}
+ ok(PB.pocketBridgesNow()===null||PB.pocketBridgesNow().length===524,'OFF: every pocket bridge');}/* GROUND-FIX (Dec 22 2026): 383 -> 524, generated again for the corrected boxes (gen-pocket-bridges.cjs; checked by obstacle-pockets.cjs) */
 {const {Land,load}=graph(true),W=load('westParkLayout'),V=load('venues'),Q=load('stadiumSeats'),LG=load('stadiumLag'),EZ=load('exploreZones'),B=load('stadiumBalls'),SH=load('stadiumShops'),N=load('stadiumNpcs'),PB=load('pocketBridges'),CA=load('stadium2/cast');CA.parkStadium2Cast();
  ok(W.STADIUM2===true&&W.STADIUM.x===Land.S2_STADIUM.x&&W.STADIUM.z===Land.S2_STADIUM.z&&W.STADIUM.bowlW===165&&W.STADIUM.bowlL===205,'ON: STADIUM = contract centre / bowl');
  ok(W.STADIUM_GATE.x===-205&&W.STADIUM_GATE.z===-53.5&&W.STADIUM_ARRIVAL.x===Land.S2_ARRIVAL.x&&W.STADIUM_ARRIVAL.z===Land.S2_ARRIVAL.z,'ON: gate = Main Entrance, arrival = S2_ARRIVAL');

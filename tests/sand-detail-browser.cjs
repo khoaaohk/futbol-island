@@ -10,7 +10,8 @@
 const fs=require('fs'),path=require('path'),os=require('os'),http=require('http'),assert=require('node:assert/strict');
 const ROOT=path.resolve(__dirname,'..'),ts=require('typescript'),{chromium}=require('playwright');
 const DIR=fs.mkdtempSync(path.join(os.tmpdir(),'sand-detail-'));
-for(const f of ['sandSim','sandSpots','sandDetail','sandShaders']){let js=ts.transpileModule(fs.readFileSync(path.join(ROOT,'lib/sand',f+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText;
+const todo=['sandSim','sandSpots','sandDetail','sandShaders'],made=new Set();while(todo.length){const f=todo.pop();if(made.has(f))continue;made.add(f);let js=ts.transpileModule(fs.readFileSync(path.join(ROOT,'lib/sand',f+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.ES2020,target:ts.ScriptTarget.ES2020}}).outputText;
+ for(const m of js.matchAll(/from '\.\/(\w+)'/g))todo.push(m[1]);/* whatever they import from their own folder comes along */
  fs.writeFileSync(path.join(DIR,f+'.js'),js.replace(/from '\.\/(\w+)'/g,"from './$1.js'").replace(/from 'three'/g,"from './three.module.js'"));}
 for(const f of ['three.module.js','three.core.js']){const s=path.join(ROOT,'node_modules/three/build',f);if(fs.existsSync(s))fs.copyFileSync(s,path.join(DIR,f));}
 fs.writeFileSync(path.join(DIR,'page.html'),'<!doctype html><meta charset="utf-8"><body><script type="module" src="page.js"></script>');

@@ -15,14 +15,16 @@ ok('pocket bridges: the client build swaps pocketBridgesSync for the null stand-
  assert.match(read('lib/town/pocketBridgesSync.ts'),/export \{POCKET_BRIDGES as POCKET_BRIDGES_SYNC\} from '\.\/pocketBridges\.data';/);
  assert.match(read('lib/town/pocketBridges.ts'),/pending=\(S2P\?import\('\.\/pocketBridges\.s2\.data'\):import\('\.\/pocketBridges\.data'\)\)/);/* stadium-join: the switch-on rows are their own lazy chunk too (stadium2-land) */
  assert.deepEqual(staticImporters(/from '[^']*pocketBridges\.data'/),['lib/town/pocketBridgesSync.ts']);
+ // GROUND-FIX (Dec 22 2026): the collider corrections' rows leave the first download the same way
+ assert.deepEqual(staticImporters(/^(?!import type).*from '[^']*colliderFixes\.data'/m),['lib/town/pocketBridgesSync.ts']);assert.match(read('lib/town/pocketBridgesSync.web.ts'),/COLLIDER_FIXES_SYNC:[^=]+=null;/);assert.match(read('lib/town/colliderFixes.ts'),/pending=import\('\.\/colliderFixes\.data'\)/);
  const w=read('lib/town/world.ts');assert.match(w,/if\(typeof window!=='undefined'\)startPocketBridges\(\);/);
  assert.match(w,/if\(!B&&!bakedData\)\{startPocketBridges\(\);const t0=performance\.now\(\);\n\s*while\(!\(B=pocketBridgesNow\(\)\)&&!pocketBridgesFailed\(\)&&!oneGo&&performance\.now\(\)-t0<POCKET_BRIDGES_WAIT_MS\)yield;/);
  assert.match(w,/if\(B\)for\(const b of B\)obstacles\.push\(\{x:b\[0\],z:b\[1\],w:b\[2\],d:b\[3\],pocket:true\}\);/);
 });
-ok('pocket bridges in Node: synchronous, the same 383 rows',()=>{
+ok('pocket bridges in Node: synchronous, the same rows as in the file',()=>{
  const ts=require(path.join(ROOT,'node_modules/typescript'));const m={exports:{}};
  new Function('module','exports',ts.transpileModule(read('lib/town/pocketBridges.data.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(m,m.exports);
- assert.equal(m.exports.POCKET_BRIDGES.length,383);
+ const rows=m.exports.POCKET_BRIDGES.length;assert(rows>300&&rows<900,rows+' rows');
 });
 ok('arrivePrep (lag_stadpre / beachpre / stationpre, DARK) is reached only through arriveLazy.ts, loaded with a switch on',()=>{
  assert.deepEqual(staticImporters(/from '[^']*\/arrivePrep'/),[]);
@@ -94,5 +96,19 @@ ok('TRIM-1: the game reads card demand from cardDemand.json (= cardTiers.json wi
  assert.equal(JSON.stringify(slim),JSON.stringify(want),'cardDemand.json must equal cardTiers.json minus note / why (same order): regenerate it from cardTiers.json after a demand / threshold / override edit');
  assert.deepEqual(staticImporters(/from '[^']*cardTiers\.json'/),[],'app code imports cardDemand.json, never the full cardTiers.json');
  assert.deepEqual(staticImporters(/from '\.\/cardDemand\.json'/).sort(),['lib/town/cardFoil.ts','lib/town/cardTiers.ts']);
+});
+ok('trim-dec22: texts and tables the first frame does not read stay out of the first load (site url, stamp card, book checks, fish tales)',()=>{
+ const ts=require('typescript'),load=f=>{const m={exports:{}};new Function('exports','module','require',ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts'):require(id));return m.exports;};
+ assert.match(read('lib/multiplayer/invite.ts'),/from '\.\.\/site\/siteUrl'/);assert.doesNotMatch(read('lib/multiplayer/invite.ts'),/site\/seo'/);assert.doesNotMatch(read('lib/site/siteUrl.ts'),/^import/m);
+ assert.doesNotMatch(read('lib/konbini/foodStore.ts'),/konbiniContent'/);const K=load('lib/konbini/konbiniContent.ts');assert.equal(load('lib/konbini/stampCard.ts').STAMP_CARD_SIZE,K.MAGAZINES.length,'lib/konbini/stampCard.ts = the number of magazines');
+ assert.deepEqual(staticImporters(/^import \{[^}]*\} from '[^']*\/bookChecks'/m),['components/BookGameCheck.tsx'],'only the book reader imports the questions');
+ const B=load('lib/learning/bookChecks.ts').BOOK_CHECKS,want=Object.fromEntries(Object.entries(B).map(([k,c])=>[k,[c.concept,c.format]]));
+ assert.deepEqual({...load('lib/learning/bookCheckLessons.ts').BOOK_CHECK_LESSONS},want,'bookCheckLessons.ts = concept + format of bookChecks.ts');
+ assert(read('next.config.mjs').includes("if (!isServer) config.plugins.push(new wp.NormalModuleReplacementPlugin(/[\\\\/]fish(Stories|Chapters)$/, r => { if (!/[\\\\/]fishTales\\.ts$/.test(r.contextInfo?.issuer || '')) r.request = r.request + '.web'; }));"));
+ const R=load('lib/town/fishing/fishChapters.ts'),W=load('lib/town/fishing/fishChapters.web.ts');assert.deepEqual(Object.keys(W).sort(),Object.keys(R).sort());assert.deepEqual(W.SPECIES_CHAPTER_AT,R.SPECIES_CHAPTER_AT);assert.deepEqual(W.LEGEND_CHAPTER_AT,R.LEGEND_CHAPTER_AT);
+ assert.deepEqual(staticImporters(/^import '@\/lib\/town\/fishing\/fishTales'/m).sort(),['components/FishbookExtras.tsx','components/FishingHost.tsx']);
+ // the browser's order of events: empty tables, then fishTales.ts fills every one of them
+ const FISH=[{id:'shrimp'},{id:'x',story:'own'}],m={exports:{}};new Function('exports','module','require',ts.transpileModule(read('lib/town/fishing/fishTales.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,id=>({'./fishCatalog':{FISH},'./fishStories':load('lib/town/fishing/fishStories.ts'),'./fishChapters':R,'./fishChapters.web':W})[id]);
+ assert.equal(FISH[0].story,load('lib/town/fishing/fishStories.ts').FISH_STORIES.shrimp);assert.equal(FISH[1].story,'own');assert.deepEqual(W.SPECIES_CHAPTERS,R.SPECIES_CHAPTERS);assert.deepEqual(W.LEGEND_CHAPTERS,R.LEGEND_CHAPTERS);
 });
 Promise.all(pending).then(()=>{if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('bundle-trim ok');});

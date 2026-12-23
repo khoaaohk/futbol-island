@@ -220,7 +220,7 @@ ok('Town, EmoteControl and the title screen are wired',()=>{
  assert(/trackStart\('st:friends'\)/.test(read('components/landing/TitleActions.tsx')));
  const SI=createLoader()('lib/analytics/startIds.ts');assert(SI.START_COUNT_IDS.includes('st:friends'));
  const dash=read('app/admin/AnalyticsDashboard.tsx');// Nov 6 2026 (deliberate): the trend rebuild wraps each section in its metric-index id (data-metric) on "Island and games" (the old Engagement tab's sections).
- assert(/<WaterSection report=\{report\}\/><\/div>\n\s*<div[^>]*data-metric="engagement.friends"><FriendsSection report=\{report\}\/><\/div>\n\s*<div[^>]*data-metric="engagement.emotes"><EmoteSection report=\{report\}\/>/.test(dash),'mounted on the Island and games tab');
+ assert(/<WaterSection report=\{report\}\/><\/div>\n(?:\s*<div[^>]*data-metric="engagement.sand"><SandSection [\s\S]{0,900}?<\/SandSection><\/div>\n)?\s*<div[^>]*data-metric="engagement.friends"><FriendsSection report=\{report\}\/><\/div>\n\s*<div[^>]*data-metric="engagement.emotes"><EmoteSection report=\{report\}\/>/.test(dash),'mounted on the Island and games tab');
  const pkg=JSON.parse(read('package.json'));assert(pkg.scripts.test.includes('node tests/admin-analytics-party.cjs'),'in the test chain');
 });
 

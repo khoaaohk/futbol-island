@@ -65,7 +65,9 @@ export type SoftOpts = {
   dome?: number;
   /** Inflate pass strength (0..2): per-axis radii (puffRadii), a domed top and the puff shading key. 0 / absent = the sweep's box. */
   puff?: number;
-  /** Leave out the faces looking down (a buried foot, a cap on a post, a coping on a wall): never seen, ~a third of a chamfer's triangles. */
+  /** No underside, and the sides run straight down to it (a piece standing on the ground, a cap on a post, a coping on a wall): never seen,
+   *  ~a third of a chamfer's triangles. (Until Dec 22 2026 the lower roll was dropped with the underside: a puffed counter, planter or gate
+   *  pier then ended 10 to 40 cm above the ground, open, with a few loose corner triangles hanging under it.) */
   openBottom?: boolean;
   /** Per-axis radius caps (m) for the puff radii: e.g. a wall run's long axis kept tight so runs meet without a pinch. */
   maxR?: [number, number, number];
@@ -92,7 +94,7 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
   const dome = (o.dome ?? 0) < 0 ? 0 : Math.max(0, o.dome ?? 0, pf > 0 ? Math.min(.35 * h, .09 * Math.min(w, d)) * Math.min(1.4, pf) : 0);// dome < 0: a flat top (a roof slab)
   const I = H.map((v, k) => v - R[k]);
   const pos: number[] = [], nrm: number[] = [], uv: number[] = [], idx: number[] = [];
-  const groups: [number, number][] = [];
+  const groups: [number, number][] = [], open = !!o.openBottom;
   const p = [0, 0, 0], q = [0, 0, 0];
   const push = (pt: number[], n: number[], u: number, v: number) => { pos.push(pt[0], pt[1], pt[2]); nrm.push(n[0], n[1], n[2]); uv.push(u, v); return pos.length / 3 - 1; };
   // Outward-facing triangle (convex shape around the origin: flip when the face normal points inward).
@@ -117,15 +119,16 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
       const n = [0, 0, 0]; n[a] = s;
       const vs: number[] = [];
       for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        p[a] = s * H[a]; p[ua] = su * I[ua]; p[va] = sv * I[va];
+        const foot = open && va === 1 && sv < 0;// open: a side face stands on the underside's plane
+        p[a] = s * H[a]; p[ua] = su * I[ua]; p[va] = foot ? -H[1] : sv * I[va];
         // inflate pass: the inset corners lean their normals out over the chamfer (pillow shading on a 44-tri piece)
-        const bn = pf > 0 ? [0, 0, 0] : n; if (pf > 0) { bn[a] = s; bn[ua] = su * .55; bn[va] = sv * .55; const l = Math.hypot(bn[0], bn[1], bn[2]); bn[0] /= l; bn[1] /= l; bn[2] /= l; }
+        const bn = pf > 0 ? [0, 0, 0] : n; if (pf > 0) { bn[a] = s; bn[ua] = su * .55; bn[va] = foot ? 0 : sv * .55; const l = Math.hypot(bn[0], bn[1], bn[2]); bn[0] /= l; bn[1] /= l; bn[2] /= l; }
         const vi = push(p, bn, (su + 1) / 2, (sv + 1) / 2); corner.set(`${a}:${s}:${ua}:${su}:${va}:${sv}`, vi); vs.push(vi);
       }
       if (topDome(f)) {
         p[a] = s * H[a] + dome; p[ua] = 0; p[va] = 0; const c = push(p, n, .5, .5);
         for (let k = 0; k < 4; k++) tri(vs[k], vs[(k + 1) % 4], c);
-      } else quad(vs[0], vs[1], vs[2], vs[3]);
+      } else if (!open || f !== 3) quad(vs[0], vs[1], vs[2], vs[3]);
       groups.push([start, idx.length - start]);
     }
     // prebuilt-5 (Dec 1 2026): the corner keys parsed once (they were split and parsed ~1700 times a box); same order, same answer
@@ -140,10 +143,11 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
     const start = idx.length;
     // 12 edges: for each pair of axes (a, b) and signs, the strip between face a and face b along the third axis c.
     for (const [a, b, c] of [[0, 1, 2], [0, 2, 1], [1, 2, 0]]) for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
+      if (open && (a === 1 && sa < 0 || b === 1 && sb < 0)) continue;
       const a0 = key(a, sa, b, sb, c, -1), a1 = key(a, sa, b, sb, c, 1), b0 = key(b, sb, a, sa, c, -1), b1 = key(b, sb, a, sa, c, 1);
       quad(a0, a1, b1, b0);
     }
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) tri(key(0, sx, 1, sy, 2, sz), key(1, sy, 0, sx, 2, sz), key(2, sz, 0, sx, 1, sy));
+    for (const sx of [-1, 1]) for (const sy of open ? [1] : [-1, 1]) for (const sz of [-1, 1]) tri(key(0, sx, 1, sy, 2, sz), key(1, sy, 0, sx, 2, sz), key(2, sz, 0, sx, 1, sy));
     // The strips and corners ride in the last group (multi-material users: they take the -z face's material).
     last[1] += idx.length - start;
   } else {
@@ -157,20 +161,21 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
     for (let f = 0; f < 6; f++) {
       const [a, s, ua, va] = FACES[f];
       const U = samples(ua), V = samples(va), n = U.length;
-      const start = idx.length;
+      const start = idx.length, side = open && va === 1;// open: a side face's lower roll is folded away, its wall goes down to the underside's plane
+      if (open && f === 3) { groups.push([start, 0]); continue; }
       const grid: number[] = [];
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        p[a] = s * H[a]; p[ua] = U[i]; p[va] = V[j];
+        p[a] = s * H[a]; p[ua] = U[i]; p[va] = side && j <= seg ? -I[1] : V[j];
         for (let k = 0; k < 3; k++) q[k] = Math.max(-I[k], Math.min(I[k], p[k]));
         // ellipsoid corner (radii R): unit direction in the corner's scaled frame, point on the ellipsoid, its true normal
         let dx = (p[0] - q[0]) / R[0], dy = (p[1] - q[1]) / R[1], dz = (p[2] - q[2]) / R[2];
         const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
-        const pt = [q[0] + R[0] * dx, q[1] + R[1] * dy, q[2] + R[2] * dz];
+        const pt = [q[0] + R[0] * dx, side && j <= seg ? -H[1] : q[1] + R[1] * dy, q[2] + R[2] * dz];
         let nx = dx / R[0], ny = dy / R[1], nz = dz / R[2]; const ln = Math.hypot(nx, ny, nz) || 1; nx /= ln; ny /= ln; nz /= ln;
         grid.push(push(pt, [nx, ny, nz], (U[i] / H[ua] + 1) / 2, (V[j] / H[va] + 1) / 2));
       }
       const mid = seg; // the centre cell (between -I and I)
-      for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      for (let j = side ? seg : 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
         const v00 = grid[j * n + i], v10 = grid[j * n + i + 1], v11 = grid[(j + 1) * n + i + 1], v01 = grid[(j + 1) * n + i];
         if (i === mid && j === mid && topDome(f)) {
           const nn = [0, 0, 0]; nn[a] = 1; p[a] = H[a] + dome; p[ua] = 0; p[va] = 0;
@@ -186,18 +191,6 @@ function build(w: number, h: number, d: number, o: SoftOpts) {
       }
       groups.push([start, idx.length - start]);
     }
-  }
-  if (o.openBottom) {
-    // drop every triangle whose geometric normal looks down (the -y face, its edge strips and corners); groups shrink to match
-    const out: number[] = [];
-    for (const g of groups) { const st = out.length;
-      for (let t = g[0]; t < g[0] + g[1]; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
-        const e1x = pos[b] - pos[a], e1z = pos[b + 2] - pos[a + 2], e2x = pos[c] - pos[a], e2z = pos[c + 2] - pos[a + 2];
-        const e1y = pos[b + 1] - pos[a + 1], e2y = pos[c + 1] - pos[a + 1];
-        const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-        if (ny < -.3 * Math.hypot(nx, ny, nz)) continue; out.push(idx[t], idx[t + 1], idx[t + 2]); }
-      g[0] = st; g[1] = out.length - st; }
-    idx.length = 0; idx.push(...out);
   }
   // Puff shading key (inflate pass): 1 at the dome's crown, 0 elsewhere; the batching pass turns it + the normal into the baked light.
   let crown: Float32Array | null = null;
@@ -369,7 +362,7 @@ export function puffRun(pts: readonly RunPt[], o: RunOpts): { geo: T.BufferGeome
       cx += p.x + d[0] * s * h * .75; cy += yy; cz += p.z + d[1] * s * h * .75; }
     const tip = pos.length / 3; pos.push(cx / m, Math.min(cy / m + capH * .3, p.top), cz / m); tint.push(...ct); crown.push(.3);
     for (let j = 0; j < m - 1; j++) { const a = base + j, b = a + 1, c = ring + j, dd = c + 1; if (e) idx.push(a, c, b, b, c, dd); else idx.push(a, b, c, b, dd, c); }
-    for (let j = 0; j < m - 1; j++) if (e) idx.push(ring + j, tip, ring + j + 1); else idx.push(ring + j, ring + j + 1, tip);
+    for (let j = 0; j < m; j++) { const q = (j + 1) % m; if (e) idx.push(ring + j, tip, ring + q); else idx.push(ring + j, ring + q, tip); }// the last one closes it between the two feet
     endRows[e] = [ring, tip];
   });
   // Polish Nov 27 2026 (owner shots 193 / 200: the west terrace wall "has no base", a slab hanging in the air): the quads above are
@@ -392,7 +385,9 @@ export function puffRun(pts: readonly RunPt[], o: RunOpts): { geo: T.BufferGeome
     for (let t = 0; t < idx.length; t += 3) {
       const tri = [idx[t], idx[t + 1], idx[t + 2]], rows = tri.map(g => g < n * m ? Math.floor(g / m) : -1);
       const ext = rows.some(r => r < 0), lo = Math.min(...rows.filter(r => r >= 0)), hi = Math.max(...rows.filter(r => r >= 0));
-      const mine = ext ? (lo === 0 && s === 0 && tri.some(g => g >= n * m && endRows[0] && g <= endRows[0][1])) || (hi === n - 1 && e === n - 1 && tri.some(g => endRows[1] && g >= endRows[1][0])) : lo >= s && hi <= e;
+      // an end's triangles go with the piece at that end. Looks audit (Dec 22 2026): the fan's own (no vertex on a wall row) were in no
+      // piece, so every wall end and gate pier stood open: you looked into the hollow wall
+      const mine = ext ? (endRows[0] && tri.some(g => g >= endRows[0][0] && g <= endRows[0][1]) ? s === 0 : e === n - 1) : lo >= s && hi <= e;
       if (mine) li.push(...tri.map(v));
     }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(lp, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(ln, 3));
@@ -421,7 +416,7 @@ export function roundCyl(rt: number, rb: number, h: number, n = 8, e = Math.min(
 /** A round domed cap (a lathe: eave radius `r` at y 0 rising to a soft crown at `h`), open underneath. 8 * n triangles. */
 export function domeCap(r: number, h: number, n = 8) {
   const pts = [new T.Vector2(r, 0), new T.Vector2(r * .86, h * .42), new T.Vector2(r * .55, h * .82), new T.Vector2(r * .2, h * .98), new T.Vector2(0, h)];
-  const g = new T.LatheGeometry(pts.reverse(), n); g.computeVertexNormals(); return g;
+  const g = new T.LatheGeometry(pts, n)/* from the eave up: reversed (until Dec 22 2026) every lamp's cap was inside out, one looked into it from above */; g.computeVertexNormals(); return g;
 }
 /**
  * Leftovers B (Nov 27 2026, window sills "still boxy"; a full puff costs +23k island-wide): a bullnose sill strip, w (x) x h x d (z),
@@ -451,3 +446,6 @@ export function sillGeometry(w: number, h: number, d: number) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
   return g;
 }
+
+/** The back board of a sign: flat faces and a small eased edge (44 triangles). Puffed like the other props, a long board turned into a roll. */
+export function flatBoard(w:number,h:number,d:number):T.BoxGeometry{return softOn()?new SoftBoxGeometry(w,h,d,{radius:Math.min(.025,d*.35),seg:0}):new T.BoxGeometry(w,h,d);}

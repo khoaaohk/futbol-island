@@ -99,6 +99,9 @@ function sweep(t:Tools,pts:readonly WallPt[],color:string,profile:readonly (read
   for(let i=0;i<e-s;i++)for(let j=0;j<m-1;j++){const a=i*m+j,b=a+1,c=a+m,d=c+1;idx.push(a,b,c,b,d,c);}
   if(caps&&m>2){for(const [row,flip] of [[0,false],[e-s,true]] as const)for(let j=1;j<m-1;j++){const a=row*m,b=row*m+j,c=row*m+j+1;if(flip)idx.push(a,b,c);else idx.push(a,c,b);}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);const flat=g.toNonIndexed();g.dispose();flat.computeVertexNormals();
+  if(color===WALL.hedge){// a hedge's wavy faces are not plane: each quad showed its two triangles in two tones. One tone along the run, still crisp from face to face (normals only)
+   const N=flat.getAttribute('normal') as T.BufferAttribute,quads=(e-s)*(m-1),n=(i:number,j:number)=>{let x=0,y=0,z=0;for(const q of [i-1,i])if(q>=0&&q<e-s)for(const v of [0,3]){const k=(q*(m-1)+j)*6+v;x+=nf[k*3];y+=nf[k*3+1];z+=nf[k*3+2];}const l=Math.hypot(x,y,z)||1;return [x/l,y/l,z/l] as const;},nf=Float32Array.from(N.array);
+   for(let q=0;q<quads;q++){const i=Math.floor(q/(m-1)),j=q%(m-1),a=n(i,j),b=n(i+1,j);[a,a,b,a,b,b].forEach((v,k)=>N.setXYZ(q*6+k,v[0],v[1],v[2]));}}
   t.put(flat,color,cx,0,cz);tris+=idx.length/3;s=e;}
  return tris;
 }
@@ -196,7 +199,7 @@ function wall(t:Tools,pts:readonly WallPt[],o:{hedge:boolean;buttress:boolean},s
  return tris;
 }
 /** A pier (the end of a wall, the sides of a stair's mouth): a square post with a cap, from below the ground at its spot. */
-function pier(t:Tools,x:number,z:number,top:number){const foot=Math.min(westNatural(x,z),top)-.5,h=top-foot;t.put(pbox(1,h,1),WALL.stone,x,foot+h/2,z);t.put(pbox(1.2,.16,1.2),WALL.coping,x,top+.08,z);t.obstacles.push({x,z,w:1,d:1});return 24;}
+function pier(t:Tools,x:number,z:number,top:number){const foot=Math.min(westNatural(x,z),top)-.5,h=top-foot;t.put(pbox(1.03,h,1.03),WALL.stone,x,foot+h/2,z);/* 1.5 cm proud: the wall's and the hedge's ends stop in the pier's own face plane at a stair's mouth (flicker) */t.put(pbox(1.2,.16,1.2),WALL.coping,x,top+.08,z);t.obstacles.push({x,z,w:1,d:1});return 24;}
 const stairLength=(s:Stair)=>{for(let d=s.inset+.25;d<s.len;d+=.25)if(WEST.terrace-s.slope*d<=westNatural(s.x+s.dx*d,s.z+s.dz*d)+.02)return d;return s.len;};
 function stairs(t:Tools,s:Stair){
  const L=stairLength(s),rise=.14,run=rise/s.slope,n=Math.ceil(L/run),px=-s.dz,pz=s.dx;let tris=0;
@@ -233,7 +236,7 @@ function plazaWalls(t:Tools){
     else{tris+=blockFace(t,[{x:a,z:z-h,top,foot:fa},{x:b,z:z-h,top,foot:fb}],WALL.stone,0,.3,k+side*5+x0);tris+=blockFace(t,[{x:b,z:z+h,top,foot:fb},{x:a,z:z+h,top,foot:fa}],WALL.stone,0,.3,k+side*7+x0+1);
     t.put(pbox(len,.12,PLAZA_WALL.thick+.14),WALL.coping,(a+b)/2,top+.06,z);tris+=12;}
     // the pier at the segment's lower end (and one at the run's top): the step happens behind it
-    for(const px of k?[b]:[a,b]){const g=westGround(px,z),ph=top+.22-g+.3;t.put(pbox(.66,ph,.66),WALL.pilaster,px,g-.3+ph/2,z);t.put(pbox(.8,.16,.8),WALL.coping,px,top+.3,z);tris+=24;}}
+    for(const px of k?[b]:[a,b]){const g=westGround(px,z),ph=top+.22-g+.3;t.put(pbox(.66,ph,.66),WALL.pilaster,px,g-.3+ph/2,z);t.put(pbox(.8,.16,.8),WALL.coping,px,top+.25/* seated on the pier's rounded head */,z);tris+=24;}}
    t.obstacles.push({x:(x0+x1)/2,z,w:x1-x0+.6,d:.6});}}
  return tris;
 }

@@ -14,6 +14,7 @@
  *  through the handed-over global like every other switch-on number (westParkLayout's footpath trails, the map, travel). */
 export {S2_NORTH_STATION_ARGS,S2_NORTH_SUB,S2_HALTS,S2_LAP,S2_TRAINS,S2_NORTH_NPC,S2_RAIL_LINKS,s2RailStations,s2NorthNpc,s2Halt,s2Links,s2HaltSign,S2_LINE_TEXT,S2_STATION_XZ,s2RiderOurs} from './stadium2/railStops';/* rail-stops (Dec 12 2026) */
 export {SHUTTLE_NAME,SHUTTLE_FOOT_N,SHUTTLE_FOOT_S,SHUTTLE_FOOT_BEACH,SHUTTLE_POND_SPUR,SHUTTLE_ARRIVAL,SHUTTLE_MAP} from './stadium2/shuttleFirst';/* stadium-fix7: only the numbers the island reads before the lazy chunk (was export * of the whole line: first-load JS) */
+export {GROUND_PLACES} from './groundPlaces.s2.data';/* CONTACT-1: how far the ground is drawn under the walk height at the 60 biggest places (groundDrop.ts) */
 export {s2SegDist} from './segDistanceTree';/* X3-load N3: the switch-on segDistance (westParkLayout hands over to it; lazy land chunk, not first-load) */
 export {s2Balls} from './stadium2/huntBalls';/* release-ballhunt: the 13 stadium hunt balls' new spots (stadiumBalls.ts maps through it) */
 export {s2RoadExt} from './stadium2/roadLinkTraffic';/* round5-traffic: the AI cars' lanes over the stadium road (lib/graphics/streetTraffic.ts reads it through __fiStadium2Land) */
@@ -33,6 +34,7 @@ export type S2Runtime={mod?:typeof import('./stadium2/mount')|null;/** the bowl 
   *  (stadium2/standsSeats.ts: every seat of both decks, the corners and the rooftop benches) for stadiumSeats.ts nearestSeat / seatView */
  /** stadium-ball: the player's ball at the bowl (stadium2/ballSurface.ts s2BallEnv): Town hands its ball environment over once a frame. */
  ball?:typeof import('./stadium2/ballSurface').s2BallEnv|null;
+ /** the roof over the inner stairs has its floor (roofPlanes.ts STAIR_CAPS): flight.ts takes landings there */caps?:boolean;
  walk?:{f:(x:number,z:number,from?:number)=>number;c:(fx:number,fz:number,p:{x:number;z:number},v:{x:number;z:number},h:number,mode:string,surface:(x:number,z:number,from?:number)=>number)=>void;land:(x:number,z:number,from?:number)=>boolean|null;cost:()=>number}|null;
  seats?:{near:(x:number,z:number,height:number,occupied?:ReadonlySet<string>,reach?:number)=>import('./stadiumSeats').Seat|null;view:(seat:import('./stadiumSeats').Seat,raised:boolean)=>{x:number;y:number;z:number;lx:number;ly:number;lz:number}|null}|null;
  /** stadium-fix13: the switch-on map art (stadium2/mapArt.tsx), fetched by s2Enter; read by IslandMapComic / TrainMapMarks. */

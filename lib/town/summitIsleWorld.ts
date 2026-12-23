@@ -7,7 +7,7 @@ import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields insi
 // No animation, no per-frame work; world.ts hides the island's chunks with one frustum-box test when it is out of view.
 // Shapes: summitIsle.ts.
 import * as T from 'three';import {memOn} from '../memSwitches';
-import {hutWall,thatchRoof,hutDoor,onDrum} from './thatchHut';
+import {hutWall,thatchRoof,hutDoor,hutTrim,onDrum} from './thatchHut';
 import {PALM_CROWNS} from './palmCrown';
 import {softOn,softLow,puffGeo,type SoftOpts} from '../graphics/softBox';
 import {broadleafTreesOn,broadleafTree} from './broadleafTrees';
@@ -320,11 +320,14 @@ function* buildSummitIsleNow__steps(t:SummitTools){
  const drape=(x:number,z:number,tx:number,tz:number)=>{let h=meshHeight(x,z);for(const [ox,oz] of [[tx,tz],[-tx,-tz],[-tz,tx],[tz,-tx]])h=Math.max(h,meshHeight(x+ox*PATH_REACH,z+oz*PATH_REACH));return h;};if(paceDue())yield;
  SUMMIT_PATHS.forEach((path,pathIndex)=>{const half=SUMMIT_PATH_WIDTH/2,line=resamplePath(path,PATH_STEP),n=line.length,lift=PATH_LIFTS[pathIndex]??PATH_LIFTS[2];
   let prev:number[]|null=null,prevPiece:Piece|null=null;
+  // On the beach a trail is trodden sand: no lawn creeps over its edge (hillMat paints one) and its edge rows take the sand's colour
+  // (looks audit, Dec 22 2026: the trails lay on the sand with a green border).
+  const sandy=(x:number,z:number)=>{const a=Math.atan2(z-SUMMIT_PEAK.z,x-SUMMIT_PEAK.x);return HILL&&Math.hypot(x-SUMMIT_PEAK.x,z-SUMMIT_PEAK.z)>peakCoastRadius(a)-beachWidth(a)*.9;};
   // A cross-section at line[i] (its direction from two points either side), as vertices in `piece`.
   const section=(piece:Piece,i:number)=>{const p=line[i],a=line[Math.max(0,i-2)],b=line[Math.min(n-1,i+2)],ex=b.x-a.x,ez=b.z-a.z,el=Math.hypot(ex,ez)||1,tx=ex/el,tz=ez/el;
-   const tone=PATH.clone().multiplyScalar(.95+.07*jitter(Math.floor(i/6),7)),dn=summitGround(p.x-tz*2,p.z+tx*2)<summitGround(p.x+tz*2,p.z-tx*2)?1:-1;
+   const tone=PATH.clone().multiplyScalar(.95+.07*jitter(Math.floor(i/6),7)),dn=summitGround(p.x-tz*2,p.z+tx*2)<summitGround(p.x+tz*2,p.z-tx*2)?1:-1,sand=sandy(p.x,p.z);
    // The two edge rows a shade darker (a worn verge), so the strip reads as a path, not a decal.
-   return PATH_ACROSS.map(f=>{const x=p.x-tz*half*f,z=p.z+tx*half*f;return piece.vertex(x,drape(x,z,tx,tz)+lift,z,tone.clone().multiplyScalar(Math.abs(f)>.99?.9:surfOn()&&f===0?1.05:1),undefined,HILL?[half*f*dn,half]:undefined);});};
+   return PATH_ACROSS.map(f=>{const x=p.x-tz*half*f,z=p.z+tx*half*f;return piece.vertex(x,drape(x,z,tx,tz)+lift,z,sand&&Math.abs(f)>.99?SAND.clone():tone.clone().multiplyScalar(Math.abs(f)>.99?.9:surfOn()&&f===0?1.05:1),undefined,HILL?[sand?0:half*f*dn,half]:undefined);});};
   for(let i=0;i<n;i++){const piece=sectorOf(line[i].x,line[i].z);
    // Rows join within one sector piece; at a sector seam the previous row is made again in the new piece (no gap).
    if(prev&&prevPiece!==piece)prev=section(piece,i-1);
@@ -334,8 +337,8 @@ function* buildSummitIsleNow__steps(t:SummitTools){
   // Round ends (a half disc), so a path never stops in a square edge or a point.
   for(const [i,dir] of [[0,-1],[n-1,1]] as [number,number][]){const p=line[i],q=line[i-dir]??p,ex=(p.x-q.x)*dir,ez=(p.z-q.z)*dir,el=Math.hypot(ex,ez)||1,tx=ex/el*dir,tz=ez/el*dir,piece=sectorOf(p.x,p.z);
    const c=piece.vertex(p.x,drape(p.x,p.z,tx,tz)+lift,p.z,PATH.clone().multiplyScalar(.97),undefined,HILL?[0,half]:undefined),rim:number[]=[];
-   for(let k=0;k<=8;k++){const ang=k/8*Math.PI,ox=Math.cos(ang)*-tz+Math.sin(ang)*tx,oz=Math.cos(ang)*tx+Math.sin(ang)*tz,x=p.x+ox*half,z=p.z+oz*half;rim.push(piece.vertex(x,drape(x,z,tx,tz)+lift,z,PATH.clone().multiplyScalar(.9),undefined,HILL?[-half,half]:undefined));}
-   for(let k=0;k<8;k++)piece.idx.push(c,rim[k+1],rim[k]);}
+   for(let k=0;k<=8;k++){const ang=k/8*Math.PI,ox=Math.cos(ang)*-tz+Math.sin(ang)*tx,oz=Math.cos(ang)*tx+Math.sin(ang)*tz,x=p.x+ox*half,z=p.z+oz*half;rim.push(piece.vertex(x,drape(x,z,tx,tz)+lift,z,sandy(p.x,p.z)?SAND.clone():PATH.clone().multiplyScalar(.9),undefined,HILL?[sandy(p.x,p.z)?0:-half,half]:undefined));}
+   for(let k=0;k<8;k++)piece.idx.push(c,rim[k],rim[k+1]);}// facing up (looks audit, Dec 22 2026: they faced down, so every trail did stop in a square edge)
  });if(paceDue())yield;
  // Comic look (comicSummit.ts): the goat track up the west face, draped like the trails (3 vertices across, no carve, same pieces)
  if(HILL)for(const rb of summitHillRibbons()){if(paceDue())yield;const line=rb.line,n=line.length;let prev:number[]|null=null,pp:Piece|null=null;
@@ -562,8 +565,10 @@ function* buildSummitIsleNow__steps(t:SummitTools){
    if(softOn()){// thatchHut.ts (owner shot 170): textured drum, thatch skirts on the same cone envelope (roof landing unchanged), door, window
     const low=softLow(),seed=h.x*.37+h.z*.11,tin=(t:Float32Array)=>t.map(v=>v*.86);// bakeShaded lifts lit faces ~1.14x
     const w=hutWall(R,top-base,seed,low);bakeShaded(piece,w.geo,wallC,tin(w.tint),at(h.x,base,h.z));
-    const r=thatchRoof(R+.75,HUT_CONE,seed,low);bakeShaded(piece,r.geo,roofC,tin(r.tint),at(h.x,top+HUT_CONE_LIFT-HUT_CONE/2,h.z));
+    const r=thatchRoof(R+.75,HUT_CONE,seed,low,{r:R,y:HUT_CONE/2-HUT_CONE_LIFT});bakeShaded(piece,r.geo,roofC,tin(r.tint),at(h.x,top+HUT_CONE_LIFT-HUT_CONE/2,h.z));
     for(const p of onDrum(hutDoor(1.05,1.9,low),0,R-.03))bake(piece,p.geo,p.color,at(h.x,dg,h.z,0,yaw(h.door),0));
+    {const Y=yaw(h.door),ring=Math.max(dg+2.08,top-.3),port=(a:number)=>[a,Math.min(ring-.45,yAt(h.x+Math.sin(Y+a)*R,h.z+Math.cos(Y+a)*R)+1.5)] as const;
+     for(const p of hutTrim(R,{y0:base,y1:top-.03,ring,ports:[port(Math.PI*.62),port(Math.PI),port(-Math.PI*.62)],keep:h.window?[yaw(h.window)-Y]:[]}))bake(piece,p.geo,p.color,at(h.x,0,h.z,0,Y,0));}
    }else{
    bake(piece,new T.CylinderGeometry(R,R,top-base,16),wallC,at(h.x,(base+top)/2,h.z));
    bake(piece,new T.CylinderGeometry(R+.5,R+.5,.2,16),'#b9955a',at(h.x,top+.05,h.z));

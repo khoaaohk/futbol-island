@@ -29,6 +29,7 @@ import type {SaveMetricsReport} from '../saves/metrics';
 import type {KickAdminMetrics} from '../arcade/kickAdminMetrics';
 import type {FishingAdminMetrics} from './fishingAdminMetrics';
 import type {FishingFunnel} from './fishingFunnel';
+import type {SandReport} from './sandReport';
 import type {SourcesSummary} from './live';
 import type {SearchReport} from './searchReport';
 import type {AiReport} from './aiReport';
@@ -587,6 +588,8 @@ export type Report={
  fishing?:FishingAdminMetrics|null;
  /** Nov 6 2026: the fishing funnel (lib/analytics/fishingFunnel.ts): Fish tapped → cast → bite → hooked → landed, exact counts. */
  fishingFunnel?:FishingFunnel|null;
+ /** Dec 22 2026: time, visits and people at the eight sand castle places (lib/analytics/sandReport.ts), exact counts. */
+ sand?:SandReport|null;
  /** Nov 14 2026: the smart Welcome back suggestion (lib/analytics/welcomeReport.ts), totals only. */
  welcome?:WelcomeReport|null;
  /** Oct 15 2026: "Where players come from" (lib/analytics/liveAdmin.ts loadSources, supabase/migrations/20261018_analytics_live.sql). */

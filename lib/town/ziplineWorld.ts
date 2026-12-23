@@ -85,6 +85,7 @@ export function buildZiplineProps(t:ZiplineTools){
  // The sign, on two short posts at the south-east corner, facing the camera.
  {const sx=P.x+h-.25,sz=P.z+h+.55,g=summitGround(sx,sz),b=behindSign(sx,sz,FACE);// posts behind the face (signs audit, Nov 25 2026)
   for(const dx of [-.62,.62])skip(box(.08,1.75,.08,DARK,b.x+dx*Math.cos(FACE),g+.875,b.z-dx*Math.sin(FACE)));
+  {const bd=behindSign(sx,sz,FACE,.05);skip(box(1.72,.54,.08,DARK,bd.x,g+1.5,bd.z)).rotation.y=FACE;}
   skip(sign('ZIPLINE TO CORAL CAY',1.6,.42,sx,g+1.5,sz,GREEN,'#ffd27a',FACE));obstacles.push({x:sx,z:sz,w:1.2,d:.3});}
 
  // ---------------------------------------------------------------- the cable
@@ -111,6 +112,7 @@ export function buildZiplineProps(t:ZiplineTools){
   const flag=skip(box(.04,.42,.7,ORANGE,A.x,top+.05,A.z+.35));flag.castShadow=false;}
  // The landing sign at the deck's south-west corner (clear of the rider, the landing spot and the mast), facing the camera.
  {const sx=D.x-D.w/2+.45,sz=D.z+D.d/2-.4,b=behindSign(sx,sz,FACE);for(const dx of [-.55,.55])skip(box(.07,1.35,.07,GREEN,b.x+dx*Math.cos(FACE),dy+.675,b.z-dx*Math.sin(FACE)));
+  {const bd=behindSign(sx,sz,FACE,.05);skip(box(1.62,.48,.08,GREEN,bd.x,dy+1.15,bd.z)).rotation.y=FACE;}
   skip(sign('ZIPLINE FROM SUMMIT ISLE',1.5,.36,sx,dy+1.15,sz,GREEN,'#ffd27a',FACE));rails.push({x:sx,z:sz,w:1.1,d:.25,floor:HOSTEL_ROOF-.1,top:dy+1.4});}
 
  // ---------------------------------------------------------------- the outside stair down the east wall

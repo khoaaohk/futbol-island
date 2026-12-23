@@ -7,7 +7,8 @@ import {pageModified,publishedBefore} from './lastmod';
  * and JSON-LD helpers for app/(site)/*, app/sitemap.ts, app/robots.ts and the llms files. Pure data: no env reads, no client
  * code, so the pages build with no secrets set. Nothing here may carry personal data (docs/accounts-design.md).
  */
-export const SITE_URL='https://futbolisland.app';
+import {SITE_URL} from './siteUrl';
+export {SITE_URL};
 export const SITE_NAME='Futbol Island';
 export const abs=(path:string)=>SITE_URL+(path==='/'?'/':path);
 /** The first sentence of a text (for meta descriptions; a very short one takes the next sentence too), trimmed to ~160

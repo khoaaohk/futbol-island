@@ -108,12 +108,20 @@
     return res;
   };
   // the game's OWN next frame: chunks near (x,z) that are live + inside the game camera's frustum but not drawn by it
+  // Dec 22 2026: the low views hide what is past their content distance (camViews/content.ts: 130 m weak, 180 m middle phones) only for the
+  // length of the render and show it again after: looked at here it is "visible, not drawn" and read as lost (14-15 pieces by the north
+  // station from the Arcade). So the hidden ones (userData.viewGated) are noted DURING the render: `far` = that many, `farFrom` = the nearest
+  // one's edge (m from the camera). One hidden nearer than FAR_MIN still counts as lost: the shortest distance in use is 65 m (LAND_GUARD).
+  const FAR_MIN = 60;
   window.__ipGame = function (x, z, r, timeoutMs) {
     const F = window.__fi2; if (!F || !F.renderer) return Promise.resolve(null);
-    const R = F.renderer, gcam = F.camera, orig = R.renderBufferDirect, drawn = new Set(); let frames = 0;
-    R.renderBufferDirect = function (c, s, g, m, o) { if (c === gcam && o) drawn.add(o); return orig.apply(this, arguments); };
+    const R = F.renderer, gcam = F.camera, orig = R.renderBufferDirect, drawn = new Set(), gated = new Set(); let frames = 0, looked = false;
+    R.renderBufferDirect = function (c, s, g, m, o) {
+      if (c === gcam && o) { drawn.add(o); if (!looked) { looked = true; F.scene.traverse(q => { if (!q.visible && q.userData && q.userData.viewGated === true) gated.add(q); }); } }
+      return orig.apply(this, arguments);
+    };
     const origRender = R.render; let wrapped = true;
-    R.render = function (sc, cam) { const out = origRender.apply(this, arguments); if (cam === gcam && sc === F.scene) frames++; return out; };
+    R.render = function (sc, cam) { if (cam === gcam && sc === F.scene) looked = false; const out = origRender.apply(this, arguments); if (cam === gcam && sc === F.scene) frames++; return out; };
     return new Promise(res => {
       const t0 = performance.now();
       const tick = () => {
@@ -123,8 +131,8 @@
           if (!frames) { res({ frames: 0, lost: 0, lostNames: [] }); return; }
           const pl = planes(gcam), all = chunkList(F).filter(c => Math.hypot(c.c.x - x, c.c.z - z) <= r);
           const live = all.filter(c => c.filled && c.chain && c.mat && (c.o.layers.mask & gcam.layers.mask)), inview = live.filter(c => inF(pl, c.c, 0));
-          const lost = inview.filter(c => !drawn.has(c.o));
-          res({ frames, near: all.length, live: live.length, inview: inview.length, drawn: inview.length - lost.length, lost: lost.length, lostNames: lost.slice(0, 4).map(c => c.o.name.slice(13, 37)) });
+          const q = gcam.position, edge = c => Math.hypot(c.c.x - q.x, c.c.y - q.y, c.c.z - q.z) - c.r, undrawn = inview.filter(c => !drawn.has(c.o)), far = undrawn.filter(c => gated.has(c.o) && edge(c) >= FAR_MIN), lost = undrawn.filter(c => !far.includes(c));
+          res({ frames, near: all.length, live: live.length, inview: inview.length, drawn: inview.length - undrawn.length, far: far.length, farFrom: far.length ? Math.round(Math.min(...far.map(edge))) : null, lost: lost.length, lostNames: lost.slice(0, 4).map(c => c.o.name.slice(13, 37)) });
           return;
         }
         requestAnimationFrame(tick);

@@ -2,7 +2,7 @@ import {noBlockFor} from '../graphics/noBlockPrograms';import * as T from 'three
 import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,prebuiltSlowWhy,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
-import {lagOn} from '../lagSwitches';import {machineTris} from './machineTris';
+import {lagOn} from '../lagSwitches';import {updateWatch} from '../buildUpdate';import {machineTris} from './machineTris';
 import {packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,startAreaPhase2,CALM_MS,areaPolicy,areaViewer,areaStats,packDistance,KEEP_R,FILL_R,type AreaSlotApi} from './areaResidency';/* stadium-fix1: not from './areaPacks' (keeps it concatenated into areaResidency) */
 import {chunkToGeometry} from './islandPacksThree';
@@ -340,7 +340,7 @@ function unview(meshes:T.Mesh[]){for(const m of meshes){const g=m.geometry;for(c
 function areaSlotApi(list:Slot[],r:T.WebGLRenderer|null):AreaSlotApi{
  const byKey=new Map(list.map(s=>[s.meta.key,s]));let batch:T.Mesh[]=[];
  const spheres=new Map(list.map(s=>[s.meta.key,s.meta.sphere as unknown as [number,number,number,number]]));
- return {spheres,filled:k=>!!byKey.get(k)?.filled,
+ return {spheres,filled:k=>!!byKey.get(k)?.filled,gone(){void updateWatch()?.check(true);}/* area-net (Dec 22 2026): a 404 = a newer release: "New update ready. Tap to refresh." */,
   fill(c){const s=byKey.get(c.key);if(!s||s.filled)return -1;const n=arrBytesOf(c);fillSlot(s,c,null,null);batch.push(s.mesh);return n;},
   flush(){const meshes=batch;batch=[];if(!meshes.length)return;keepMachineTris(meshes);const prev=renderer;renderer=r;
    try{if(upload(meshes)){freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));freeGpuOnly(meshes);}}catch{/* a lost context: drawn (uploaded) at first use */}finally{renderer=prev;}

@@ -9,7 +9,7 @@ const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+String(e&&e.message||e).split('\n').slice(0,6).join('\n  '));}};
 const ctxV=vm.createContext({console,Math,Set,Map,Float64Array,Float32Array,URLSearchParams,location:{search:''}});
 function load(f){const code=ts.transpileModule(fs.readFileSync(path.join(base,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,mod={exports:{}};
- vm.runInContext('(function(exports,module,require){'+code+'\n})',ctxV)(mod.exports,mod,id=>{if(id==='three')return T;throw new Error('no import '+id);});return mod.exports;}
+ vm.runInContext('(function(exports,module,require){'+code+'\n})',ctxV)(mod.exports,mod,id=>{if(id==='three')return T;if(id==='./oneArm')return load('lib/town/camViews/oneArm.ts');/* Dec 22 2026: core.ts's one import (the single arm) */throw new Error('no import '+id);});return mod.exports;}
 const rd=f=>fs.readFileSync(path.join(base,f),'utf8'),DEG=180/Math.PI,W=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const J=load('lib/town/frame/jetTwist.ts'),C=load('lib/town/camViews/core.ts');
 // the body's heading = its local forward (+z) projected on the ground
@@ -64,12 +64,12 @@ function dashCam(vel,fps=30,view='behind'){const cam=new T.PerspectiveCamera(40,
 ok('B7 a 30 fps dash with the body spinning: the view yaw stays put when the teleport test gets the speed (vx/vz 0 as production) (<= 2 deg); without it (the live production frame) it swings',()=>{
  for(const v of ['behind','eye']){const good=dashCam(true,30,v),bad=dashCam(false,30,v);console.log('     B7 '+v+' view-yaw peak: speed given '+good.toFixed(2)+' deg, speed 0 (live prod) '+bad.toFixed(1)+' deg');assert.ok(good<=2,v+' '+good);assert.ok(bad>20,'the fault reproduces '+bad);}});
 ok('B8 the teleport test gets Town\'s speed on every host (CX.v -> fr.jv); the speed-driven view terms keep production\'s input (__fi2.velocity, 0 there)',()=>{
- const town=rd('components/Town.tsx'),idx=rd('lib/town/camViews/index.ts');assert.ok(/CX\.r=rooftop;CX\.v=velocity;/.test(town));assert.ok(/fr\.vx=F\.velocity\?\.x\?\?0;fr\.vz=F\.velocity\?\.z\?\?0;\{const v=cx\?\.v;fr\.jv=v\?Math\.hypot\(v\.x,v\.z\):0;\}/.test(idx));assert.ok(/LEGAL\.jump\+Math\.max\(Math\.hypot\(f\.vx,f\.vz\),f\.jv\?\?0\)/.test(rd('lib/town/camViews/core.ts')));
+ const town=rd('components/Town.tsx'),idx=rd('lib/town/camViews/index.ts');assert.ok(/CX\.r=rooftop;(?:Object\.assign\(rooftop,[^\n]*?\);)?CX\.v=velocity;/.test(town));assert.ok(/fr\.vx=F\.velocity\?\.x\?\?0;fr\.vz=F\.velocity\?\.z\?\?0;\{const v=cx\?\.v;fr\.jv=v\?Math\.hypot\(v\.x,v\.z\):0;\}/.test(idx));assert.ok(/LEGAL\.jump\+Math\.max\(Math\.hypot\(f\.vx,f\.vz\),f\.jv\?\?0\)/.test(rd('lib/town/camViews/core.ts')));
  assert.ok(/debugMove\?\{location,velocity,rooftop\}:\{\}/.test(town),'velocity on __fi2 stays dev-only');});
 ok('B9 REL-11: a jetpack dash keeps Town\'s follow offset rigid (index.ts rigidDash before Town\'s ease + again before the director reads it, every view) through the dash, its last step (the frame the phase ends) and the coast after it, until the flyer is back to its pre-dash speed; then Town\'s own ease',()=>{
  const idx=rd('lib/town/camViews/index.ts');assert.ok(/d\.pre\(cam\);if\(pl\)rigidDash\(cam,pl\.root\.position,\(F as [^)]*\)\.jetActions\?\.state\?\.phase==='dash'\);return;/.test(idx));
- assert.ok(/if\(RD\.on\)cam\.position\.set\(P\.x\+RD\.x,P\.y\+RD\.y,P\.z\+RD\.z\);[^\n]*\n  d\.post\(cam,fr\);/.test(idx),'post stage: exact');
- const m=idx.match(/ const RD=\{[^\n]*\n function rigidDash[^]*?RD\.pz=P\.z;\}/);assert.ok(m,'rigidDash source');const clock={t:0},[rig,RD]=new Function('performance',m[0].replace(/:Cam|:V3|:boolean/g,'')+';return [rigidDash,RD];')({now:()=>clock.t});
+ assert.ok(/if\(RD\.on\)cam\.position\.set\(P\.x\+RD\.x,P\.y\+RD\.y,P\.z\+RD\.z\);[^\n]*\n(?:  fr\.land=[^\n]*\n)?  d\.post\(cam,fr\);/.test(idx),'post stage: exact');
+ const m=idx.match(/ const RD=\{[^\n]*\n function rigidDash[^]*?RD\.pz=P\.z;\}/);assert.ok(m,'rigidDash source');const clock={t:0},[rig,RD]=new Function('performance',m[0].replace(/:Cam|:V3|:boolean/g,'').replace('const now=frameT,','const now=performance.now(),'/* the frame's time (Town hands it over): the test's clock */)+';return [rigidDash,RD];')({now:()=>clock.t});
  for(const [s0,label] of [[0,'standing'],[1,'cruising 30 m/s']]){RD.on=false;RD.px=NaN;
   const cam={position:{x:0,y:10,z:20,set(x,y,z){this.x=x;this.y=y;this.z=z;}}},P={x:0,y:5,z:0},k=1-Math.exp(-14/30);
   const frame=(dash,move)=>{clock.t+=1000/30;P.z-=move;rig(cam,P,dash);cam.position.z+=(P.z+15-cam.position.z)*k;/* Town's ease */if(RD.on)cam.position.set(P.x+RD.x,P.y+RD.y,P.z+RD.z);/* post */};

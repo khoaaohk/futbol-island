@@ -1,4 +1,5 @@
 import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
+import {fixIsland} from './colliderFixes';import {pocketBridgesNow} from './pocketBridges';
 import * as T from 'three';
 import {CHUNK_PREFIX} from './prebuiltMeta';
 import {clothWindState,setClothWindState} from '../graphics/clothWind';
@@ -139,6 +140,7 @@ export function* applyWorldData__steps(target:Record<string,unknown>,data:WorldD
   resolved[fi]=rows;}if(paceDue())yield;
  for(const k of DATA_OBJECTS){if(paceDue())yield;const o=target[k];if(o&&typeof o==='object')writeObject(o as Record<string,unknown>,data.objects[k] as Record<string,unknown>);}if(paceDue())yield;
  if(stage==='pre')return;if(paceDue())yield;
+ if(Array.isArray(target.obstacles)&&Array.isArray(target.assets))fixIsland(target.obstacles as {x:number;z:number;w:number;d:number}[],target.assets as {x:number;z:number}[],pocketBridgesNow);if(paceDue())yield;/* GROUND-FIX: the boxes as drawn, with today's pocket fills (colliderFixes.ts) */
  if(!ctx)throw new Error('world data: the final stage needs the scene and the chunks');if(paceDue())yield;
  const specs=target.propSpecs as Row[]|undefined;if(paceDue())yield;
  if(specs){const fresh=data.propSpecs.map(s=>{const o:Row={};for(const [k,v] of Object.entries(s)){

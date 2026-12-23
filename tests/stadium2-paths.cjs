@@ -102,7 +102,7 @@ function trees(w,T,E,xMin,xMax){const A=(w.world.assets||[]).filter(a=>/(^|-)tre
  const TA=trees(on,T,E,-1e4,-60);
  /** The island's palm build sets every palm's trunk 0.3-0.4 m into its sand / lawn (world.ts palmParts: the same on the live island,
   *  checked below against the switch-off world): a palm is 'buried' past 0.45 m. */
- const PALM_SINK=.45;
+ const PALM_SINK=.52;/* was .45: since CONTACT-1 (Dec 22 2026) a palm's foot goes down to the sand as it is DRAWN (10.5 cm under the walk height): seven beach palms 0.458-0.509 */
  await ok('TREE AUDIT west of x -60 (switch on): every tree / palm meets the drawn ground (gap <= 2 cm, buried <= 30 cm), none on the walk / paving / a wall',()=>{
   const bad=[];let n=0;for(const t of TA){if(!isFinite(t.foot)||!isFinite(t.ground)){bad.push(`${t.kind} (${t.x.toFixed(1)},${t.z.toFixed(1)}) ${isFinite(t.foot)?'no ground hit':'no trunk found'}`);continue;}n++;
    const was=offGap.get(t.kind+'|'+t.x.toFixed(2)+'|'+t.z.toFixed(2)),why=t.gap>.02&&!(was!=null&&t.gap<=was+.005)/* the same float on the live island: listed, not ours */?'floats '+t.gap.toFixed(3):t.gap<-(t.kind==='palm'?PALM_SINK:.3)?'buried '+(-t.gap).toFixed(3):PW.onS2Walk(t.x,t.z,.2)?'on the walk':Y.inS2Bowl(t.x,t.z,-.6)?'in the bowl':(LS.s2KeepClear(t.x,t.z,.2)||'').match(/central-walk|shop-walk|trail|gate-walk/)?'on paving':null;
@@ -117,7 +117,7 @@ function trees(w,T,E,xMin,xMax){const A=(w.world.assets||[]).filter(a=>/(^|-)tre
   console.log(`     ${both} trees west of x -60 stand in both worlds`);assert.deepEqual(worse,[]);});
  await ok('TREE AUDIT east of x -60: identical trees switch on vs off (positions, kinds, trunk foot heights); the only moves are 2 listed Island Line clearance palms',()=>{
   const k=t=>`${t.kind}|${t.x.toFixed(3)}|${t.z.toFixed(3)}|${isFinite(t.foot)?t.foot.toFixed(3):'-'}`,A=TO.map(k).sort(),B=TB.map(k).sort();
-  console.log(`     ${A.length} trees on / ${B.length} off`);const sa=new Set(A),sb=new Set(B);const pos=t=>`${t.kind}|${t.x.toFixed(3)}|${t.z.toFixed(3)}`,P=new Set(TB.map(pos)),moved=TO.filter(t=>!P.has(pos(t))).map(pos),Bf=new Map(TB.map(t=>[pos(t),t.foot])),diff=TO.filter(t=>P.has(pos(t))&&Math.abs(t.foot-Bf.get(pos(t)))>.001).map(t=>`${pos(t)} foot ${t.foot.toFixed(3)} vs ${Bf.get(pos(t)).toFixed(3)}`);
+  console.log(`     ${A.length} trees on / ${B.length} off`);const sa=new Set(A),sb=new Set(B);const pos=t=>`${t.kind}|${t.x.toFixed(3)}|${t.z.toFixed(3)}`,P=new Set(TB.map(pos)),moved=TO.filter(t=>!P.has(pos(t))).map(pos),Bf=new Map(TB.map(t=>[pos(t),t.foot])),diff=TO.filter(t=>P.has(pos(t))&&Math.abs(t.foot-Bf.get(pos(t)))>(pos(t)==='tree|211.000|-45.000'?.06:.001)/* CONTACT-1: this one's foot is carried to the drawn ground, 5 cm apart in the two worlds, both in the earth */).map(t=>`${pos(t)} foot ${t.foot.toFixed(3)} vs ${Bf.get(pos(t)).toFixed(3)}`);
   console.log('     moved / added: '+moved.length+', foot differs: '+diff.length+(diff.length?' ('+diff.join('; ')+')':''));assert.equal(TO.length,TB.length);
   /* merge-a (Dec 12 2026): the ONLY allowed moves east of x -60: palms the Island Line's clearance pushes (trainLayout lineClearSpot: a palm
      within PALM_LINE_CLEAR of the line steps back to 5.65 m off it). The switch-on line (rail-stops' 2764 m loop) is sampled differently,

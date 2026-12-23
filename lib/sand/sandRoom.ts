@@ -77,7 +77,7 @@ export function createSandRoom(ports:SandRoomPorts){
  // ---- materials (5 programs)
  const froth=createFoamTexture(renderer,plainR);/* SAND-6 */
  const U={...eng.uniforms,uShore:{value:[0,4,8].map(i=>new T.Vector4(shore[i],shore[i+1],shore[i+2],shore[i+3]))},uLace:{value:froth.texture},uEye:{value:new T.Vector3()},uToPlot:{value:inv},uProp:{value:0},uPlot:{value:new T.Vector2(SAND_W,SAND_D)},/* the Wave button is held: the far sea gathers */uSwell:{value:0},/* tall screens: plain sand covers the umbrellas, chairs and rails behind the plot (owner: only the castle) */uAlone:{value:0},uTime:{value:0},uSea:{value:BEACH.sea as number},uWetTo:{value:BEACH.sea+.05},uAppear:{value:0},
-  uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.49,.675,.714)},uDeepCol:{value:new T.Vector3(.384,.64,.745)},uLight:{value:new T.Vector3(1,1,1)},/* SAND-20: see beachLook.ts, sandLight.ts */uPlace:{value:new T.Vector4(spot.x-ax*8-ix*9.5,spot.z-az*8-iz*9.5,ax,az)},uRipple:{value:rippleTile()},uShadeK:{value:new T.Vector3(.69,.68,.78)},uDim:{value:new T.Vector3(.6,.6,.72)},uSky:{value:new T.Vector3(.7,.87,.95)},uDay:{value:1},/* Dec 22: the island's own sun, turned into this plot's axes: light and shadows fall as they do on the island (it was one fixed sun over the sea) */uSun:{value:sunHere(spot)}};
+  uSandCol:{value:new T.Vector3(.93,.85,.66)},uSeaCol:{value:new T.Vector3(.564,.719,.743)},uDeepCol:{value:new T.Vector3(.557,.714,.745)},uLight:{value:new T.Vector3(1,1,1)},/* SAND-20: see beachLook.ts, sandLight.ts */uPlace:{value:new T.Vector4(spot.x-ax*8-ix*9.5,spot.z-az*8-iz*9.5,ax,az)},uRipple:{value:rippleTile()},uShadeK:{value:new T.Vector3(.69,.68,.78)},uDim:{value:new T.Vector3(.6,.6,.72)},uSky:{value:new T.Vector3(.7,.87,.95)},uDay:{value:1},/* Dec 22: the island's own sun, turned into this plot's axes: light and shadows fall as they do on the island (it was one fixed sun over the sea) */uSun:{value:sunHere(spot)}};
  const mk=(vertexShader:string,fragmentShader:string,o:T.ShaderMaterialParameters={})=>new T.ShaderMaterial({uniforms:U,vertexShader,fragmentShader,toneMapped:false,...o});
  /* SAND-4: the shadows' texture; `goalAt` = where the goal stands */const goalAt=new T.Vector2(GOAL.x,goalHome(!!spot.bar).z),shade='SURFACE' in eng.defines?createSandShade({renderer,render:plainR,uniforms:Object.assign(U,{uGoalAt:{value:goalAt},uShade:{value:null as T.Texture|null}}),defines:eng.defines,w:A.w,d:A.d,coarse}):null;let shadeDue=true;
  if(shade)(U as unknown as {uShade:T.IUniform}).uShade.value=shade.texture;
@@ -466,7 +466,10 @@ export function createSandRoom(ports:SandRoomPorts){
     else D.copy(L).multiply(tmpV.set(.62,.61,.72));
     fl.forEach((f,i)=>{if(ok&&f)flagTints[i].setRGB(f[0]/L.x,f[1]/L.y,f[2]/L.z);});}
    /* the sand keeps the island's own colour, untinted (owner, Dec 22) */
-   if(w&&w[2]>w[0]+.08)U.uSeaCol.value.set(w[0],w[1],w[2]);if(o&&o[2]>o[0]+.08)U.uDeepCol.value.set(o[0],o[1],o[2]);
+   /* Dec 22: these are read along the sea from the look-out, where a beach's sky and glare change them (blue here, lilac there); looked down on, as in this view, the island's sea has one hue by day and at
+    * sunset (144,182,190 and 131,165,170 of 255, measured in pairs of both views): that hue, as bright as this beach's own reading. By night the reading stays. */
+   const seen2=(v:readonly number[]|null|undefined,to:T.Vector3,r:number)=>{if(!v||!(v[2]>v[0]+.08))return;const B=Math.min(.765,v[2]),k=Math.max(0,Math.min(1,(v[2]-.58)/.07));to.set(v[0]+(r*B-v[0])*k,v[1]+(.963*B-v[1])*k,v[2]+(B-v[2])*k);};
+   seen2(w,U.uSeaCol.value,.785);seen2(o,U.uDeepCol.value,.765);
    blend=save.b;}catch{/* keep the defaults */}
   const c=U.uSandCol.value;const l=U.uLight.value;sandInst.setRGB(c.x/l.x,c.y/l.y,c.z/l.z);}
  function close(){if(disposed)return;disposed=true;showPeople?.();showPeople=null;sound.close();/* SAND-8 */cancelAnimationFrame(frame);frame=0;
@@ -475,9 +478,17 @@ export function createSandRoom(ports:SandRoomPorts){
   eng.dispose();openShore(null);shade?.dispose();froth.dispose();U.uRipple.value.dispose();(standing?.userData.free as (()=>void)|undefined)?.();for(const g of [lieGeo,sandGeo,innerGeo,outerGeo,towerGeo,flagGeo,crumbMesh.geometry,ring.geometry,lineMesh.geometry,guideMesh.geometry])g.dispose();for(const m of [lieMat,sandMat,waterMat,outerMat,towerMat,propMat,overMat,ghostMat,softMat,bgMat])m.dispose();grab.dispose();wallGhost.dispose();held.dispose();toolShadeMat.dispose();dress.dispose();bg?.dispose();bgQuad.geometry.dispose();
   if(appliedState){renderer.shadowMap.autoUpdate=shadowAuto;renderer.toneMapping=keep.tone;renderer.autoClear=keep.auto;}
   document.querySelector('.town-app')?.classList.remove('room-inpage-inside');hideCss?.remove();
+  sharpenPixels();
   const c=cover;cover=null;c?.();/* the island's loop and sound come back; its camera never moved */
   delete (window as unknown as {__sand?:unknown}).__sand;ports.onClosed();}
 
+ // Sharpness (Dec 22 2026): only the island's loop steps the pixel ratio down, and it sleeps in here, so a phone that came in cool stayed at up
+ // to 3.0 for the whole visit, at 30-60 frames a second. A phone builds at 2.0 at most (44 % of the pixels of 3.0) and gets its own ratio
+ // back at Done, with one picture drawn at once so no empty canvas shows. `?sandpx=0` = as before.
+ const SAND_PX=2;let ratioWas=0;const viewWas=new T.Vector4();
+ const setRatio=(r:number)=>{renderer.getViewport(viewWas);renderer.setPixelRatio(r);renderer.setViewport(viewWas);};
+ const softenPixels=()=>{const r=renderer.getPixelRatio();if(!coarse||r<=SAND_PX||/[?&]sandpx=0/.test(location.search))return;ratioWas=r;setRatio(SAND_PX);};
+ const sharpenPixels=()=>{if(!ratioWas)return;const r=ratioWas;ratioWas=0;try{setRatio(r);renderer.setRenderTarget(null);renderer.render(island,cam);}catch(e){console.error('sand: ratio',e);}};
  /* SAND-24 */let pairOff=0;
  const api={
   spotId:spot.id,
@@ -485,7 +496,7 @@ export function createSandRoom(ports:SandRoomPorts){
   /** The island pauses and the camera starts its move in. */
   open(){cover=holdIslandCover();try{showPeople=hidePeople(island,ports.people?.()??[]);}catch(e){console.error('sand: people',e);}/* owner: the character never shows here */sound.open();/* SAND-8 */document.querySelector('.town-app')?.classList.add('room-inpage-inside');
    // the rooms' class hides the island HUD by visibility; a few of its children set their own (the minimap's arrow): they go too
-   hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;
+   hideCss=document.createElement('style');hideCss.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(hideCss);shadowAuto=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;appliedState=true;softenPixels();
    aspect=town.aspect;if(eng.fit&&aspect>=1)try{standing=standingOn(island,root.matrix,A);eng.clearGround?.((standing?.userData.stands as ((x:number,z:number,r:number)=>boolean)|undefined)??(()=>false));}catch(e){console.error('sand: what stands on the beach',e);}sampleIsland();syncTowers(0);
    if(eng.kind==='physics')try{const all=root.children.filter(o=>!o.visible)/* SAND-19: the hand's ring and marks too */,was=all.map(o=>o.visible),n=crumbMesh.count;for(const o of all)o.visible=true;crumbMesh.count=1;placeCamera();plain(view,cam);all.forEach((o,i)=>{o.visible=was[i];});crumbMesh.count=n;}catch{/* not warmed */}/* SAND-9: every program is ready before the first frame */
    window.addEventListener('keydown',key);window.addEventListener('keyup',keyUp);window.addEventListener('blur',blur);window.addEventListener('resize',resize);document.addEventListener('visibilitychange',vis);wake();},

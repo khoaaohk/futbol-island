@@ -30,7 +30,7 @@ vec3 beachTone(vec2 q,float px,sampler2D tile){
  *  sea on the way. So sand and sea are never averaged (that gave olive). What lies on the bed (c against the plain sand) stays readable: .84 at 5 cm, .80 at 30, .72 at 60 (waterSurface.ts CLEAR_WIN). */
 export const BEACH_WATER_GLSL=/* glsl */`
 vec3 beachWater(vec3 c,float L,float D,float flood,vec3 sand,vec3 sea,vec3 deep){
- float o=min(D,6.),x=max(L*mix(5.,13.,flood),.5*o*smoothstep(0.,.05,L))+.06*o*o,t=1.-exp(-x),tb=1.-exp(-6.*x),keep=.94*exp(-.36*L)*smoothstep(4.5,1.5,L);
+ float o=min(D,6.),x=max(L*mix(3.2,11.,flood),.3*o*smoothstep(0.,.05,L))+.05*o*o/* Dec 22: the island's shore fades from sand to sea over about four metres (it was 5, 13, .5, .06) */,t=1.-exp(-x),tb=1.-exp(-6.*x),keep=.94*exp(-.36*L)*smoothstep(4.5,1.5,L);
  sea=mix(sea,deep,smoothstep(2.,6.,D));
  vec3 w=mix(sand,sea,vec3(t,t,tb))+sea*vec3(0.,.075,.02)*tb*(1.-t);
  return w*mix(vec3(1.),min(c/max(sand,vec3(.02)),1.7),keep);}
@@ -40,5 +40,5 @@ vec3 beachWater(vec3 c,float L,float D,float flood,vec3 sand,vec3 sea,vec3 deep)
 export const BED_TONE_GLSL=/* glsl */`
 vec3 bedTone(vec2 q,vec3 tone,float g,float deep,float px,sampler2D tile){
  float r=textureLod(tile,q*.62+.6*g,log2(max(px*40.,.01))).r-.5;
- return pow(tone,vec3(1.4))*(1.+.045*r*smoothstep(.42,.58,g)*deep/* in some places only, hardly there: never stripes */+.24*(g-.5))*mix(vec3(1.),vec3(.76,.86,.8),.55*deep*smoothstep(.42,.28,g));}
+ return pow(tone,vec3(1.4))*(1.+.045*r*smoothstep(.42,.58,g)*deep/* in some places only, hardly there: never stripes */+.24*(g-.5))*mix(vec3(1.),vec3(.76,.86,.8),.26*deep*smoothstep(.42,.28,g));}
 `;
