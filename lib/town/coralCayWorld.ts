@@ -484,7 +484,10 @@ export function* buildCoralCay__steps(t:CayTools){
  // Court scoreboard (it replaced the Beach Soccer Club building, removed at the user's request): a sturdy stucco wall
  // behind the boards, its dark score panel facing the pitch (a ball-hunt target mounts high on its east half).
  {const S=COURT_SCOREBOARD;box(S.w,S.h,S.d,'#d6b58a',S.x,S.h/2,S.z);box(S.w+.3,.25,S.d+.3,'#eddfbb',S.x,S.h+.1,S.z);
-  box(S.w-1.2,1.9,.08,'#294f43',S.x,2.35,S.front+.02);sign('SHARKS BEACH COURT',S.w-1.6,.55,S.x,5.1,S.front+.05,'#477c6a','#f4cc7c');
+  box(S.w-1.2,1.9,.08,'#294f43',S.x,2.35,S.front+.02);sign('SHARKS BEACH COURT',S.w-1.6,.55,S.x-1.75,5.1,S.front+.05,'#477c6a','#f4cc7c').scale.set(.65,.65,1);/* on the west half: the round ball-hunt target on the east half covered its last words (same picture, drawn smaller) */
+  // its back was a blank wall: the court from above, as on a coach's board (outline, halfway line, the two goals)
+  {const b=S.z-S.d/2,L=(w:number,h:number,x:number,y:number)=>{box(w,h,.05,'#fff0cf',S.x+x,y,b-.09).castShadow=false;};box(6,3.4,.08,'#294f43',S.x,3.1,b-.02);
+   for(const s of [-1,1]){L(5.2,.08,0,3.1+s*1.3);L(.08,2.52,s*2.56,3.1);L(.22,.7,s*2.71,3.1);}L(.08,2.52,0,3.1);}
   sign('HOME  0 – 0  AWAY',S.w-2,.7,S.x,2.7,S.front+.08,'#294f43','#f4cc7c');sign('PERIOD 1 · 12:00',S.w-3.4,.45,S.x,1.85,S.front+.08,'#294f43','#eddfbb');
   obstacles.push({x:S.x,z:S.z,w:S.w,d:S.d});assets.push({kind:'scoreboard',x:S.x,z:S.z,w:S.w,d:S.d,visualW:S.w+.3,visualD:S.d+.3});}if(paceDue())yield;
  umbrella(BEACH_COURT.x+7,COURT_SCOREBOARD.z-8,3);if(paceDue())yield;palm(BEACH_COURT.x-13,COURT_SCOREBOARD.z-9,5.8);if(paceDue())yield;// x-13, not x-6: clear of the Reef Friends gashapon's camera line (Nov 14 2026)
