@@ -1,3 +1,4 @@
+import {bothFaces} from './signPosts';
 import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields inside this builder (idle title slices only) */
 // Summit Isle scenery (Oct 12 2026): the island's ground (one smooth vertex-coloured terrain: beach, grassy foothills and concave
 // slopes, a cliff band with rock strata and three trail ledges, winding paths), its slim sandbar to Coral Cay, and the Summit 5s
@@ -525,9 +526,9 @@ function* buildSummitIsleNow__steps(t:SummitTools){
   // their kick reactions). All face south, toward the trail's arrival.
   // On the shoulder just below the summit's south edge, clear of the walkway.
   const edgeZ=TERRACE.z+TERRACE.b+1.6;
-  {const gx=F.gate.x0-4.2,gz=edgeZ,gy=yAt(gx,gz);prop('sign',()=>{box(5.2,.8,.14,'#294f43',gx,gy+2.1,gz);for(const dx of [-2.4,2.4])cylinder(.07,2.4,'#9d805b',gx+dx,gy+1.2,gz);sign('SUMMIT 5s',5,.62,gx,gy+2.1,gz+.08,'#294f43','#f4cc7c');});
+  {const gx=F.gate.x0-4.2,gz=edgeZ,gy=yAt(gx,gz);prop('sign',()=>{box(5.2,.8,.14,'#294f43',gx,gy+2.1,gz);for(const dx of [-2.4,2.4])cylinder(.07,2.4,'#9d805b',gx+dx,gy+1.2,gz);bothFaces(sign('SUMMIT 5s',5,.62,gx,gy+2.1,gz+.08,'#294f43','#f4cc7c'),.16);});
    for(const dx of [-2.4,2.4])obstacles.push({x:gx+dx,z:gz,w:.2,d:.2});}
-  {const tx=F.gate.x1+5.2,tz=edgeZ,ty=yAt(tx,tz);prop('sign',()=>{box(7,.8,.14,'#9d805b',tx,ty+1.8,tz);for(const dx of [-3.2,3.2])cylinder(.075,2.15,'#9d805b',tx+dx,ty+1.075,tz);sign('SMALL-SIDED = MORE TOUCHES',6.8,.62,tx,ty+1.8,tz+.08,'#477c6a','#fff0cf');});
+  {const tx=F.gate.x1+5.2,tz=edgeZ,ty=yAt(tx,tz);prop('sign',()=>{box(7,.8,.14,'#9d805b',tx,ty+1.8,tz);for(const dx of [-3.2,3.2])cylinder(.075,2.15,'#9d805b',tx+dx,ty+1.075,tz);bothFaces(sign('SMALL-SIDED = MORE TOUCHES',6.8,.62,tx,ty+1.8,tz+.08,'#477c6a','#fff0cf'),.16);});
    for(const dx of [-3.2,3.2])obstacles.push({x:tx+dx,z:tz,w:.2,d:.2});}
   {const bx=PI.x-14,bz=edgeZ,by=yAt(bx,bz);prop('bench',()=>{box(2.2,.1,.55,'#a67d55',bx,by+.48,bz);box(2.2,.45,.08,'#a67d55',bx,by+.78,bz+.25);for(const dx of [-.9,.9])box(.1,.45,.5,'#385a4e',bx+dx,by+.23,bz);});obstacles.push({x:bx,z:bz,w:2.2,d:.7});}
  }if(paceDue())yield;
@@ -622,9 +623,9 @@ function* buildSummitIsleNow__steps(t:SummitTools){
    for(let i=0;i<pos.length/3;i++)piece.idx.push(piece.vertex(pos[i*3],pos[i*3+1],pos[i*3+2],K.setRGB(colr[i*3],colr[i*3+1],colr[i*3+2]),[nr.getX(i),nr.getY(i),nr.getZ(i)]));g.dispose();}});}catch(error){console.error('Summit hillside dressing failed',error);}if(paceDue())yield;
  sectorProps.forEach((p,i)=>props(p,'summit-isle-props-'+i));if(paceDue())yield;props(SP,'summit-isle-summit-props');if(paceDue())yield;
  // ---- A welcome board where the sandbar lands (the path starts here) and one at the Coral Cay end.
- {const s=SUMMIT_LANDMARKS.sandbarLanding,y=yAt(s.x+5,s.z+3);prop('sign',()=>{box(5.6,.7,.12,'#294f43',s.x+5,y+2.1,s.z+3);for(const dx of [-2.6,2.6])cylinder(.07,2.4,'#9d805b',s.x+5+dx,y+1.2,s.z+3);sign('SUMMIT ISLE',5.3,.55,s.x+5,y+2.1,s.z+2.92,'#294f43','#f4cc7c',Math.PI);});
+ {const s=SUMMIT_LANDMARKS.sandbarLanding,y=yAt(s.x+5,s.z+3);prop('sign',()=>{box(5.6,.7,.12,'#294f43',s.x+5,y+2.1,s.z+3);for(const dx of [-2.6,2.6])cylinder(.07,2.4,'#9d805b',s.x+5+dx,y+1.2,s.z+3);bothFaces(sign('SUMMIT ISLE',5.3,.55,s.x+5,y+2.1,s.z+2.92,'#294f43','#f4cc7c',Math.PI),.16);});
   for(const dx of [-2.6,2.6])obstacles.push({x:s.x+5+dx,z:s.z+3,w:.2,d:.2});}if(paceDue())yield;
- {const p=SANDBAR_PATH[3];prop('sign',()=>{box(3.4,.6,.12,'#294f43',p.x+6.5,1.5,p.z);cylinder(.07,1.8,'#9d805b',p.x+6.5,.8,p.z+.1);sign('TO SUMMIT ISLE',3.2,.5,p.x+6.5,1.5,p.z-.07,'#294f43','#f4cc7c',Math.PI);});obstacles.push({x:p.x+6.5,z:p.z,w:.2,d:.2});}if(paceDue())yield;
+ {const p=SANDBAR_PATH[3];prop('sign',()=>{box(3.4,.6,.12,'#294f43',p.x+6.5,1.5,p.z);cylinder(.055,1.8,'#9d805b',p.x+6.5,.8,p.z);bothFaces(sign('TO SUMMIT ISLE',3.2,.5,p.x+6.5,1.5,p.z-.08,'#294f43','#f4cc7c',Math.PI),.16);});obstacles.push({x:p.x+6.5,z:p.z,w:.2,d:.2});}if(paceDue())yield;
  return {lampSites,materials:hillMat===groundMat?[groundMat,propMat]:[groundMat,hillMat,propMat]};
 }
 /** title-smooth: the same build in one call (other callers, tests); the warm uses buildSummitIsleNow__steps. */

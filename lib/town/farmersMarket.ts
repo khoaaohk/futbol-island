@@ -1,3 +1,4 @@
+import {bothFaces} from './signPosts';
 import * as T from 'three';
 import {onIsland} from './shoreline';
 import type {Obstacle} from './simulation';
@@ -25,7 +26,7 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
  const colors=['#477c6a','#bd7657','#d6a15d','#739568'];
  // Promenade joins the garden entrance and the existing southern pier approach.
  path(221,100,5,190);path(217,4,13,4);path(221.25,196,7.5,4);/* starts east of the ferry forecourt's bench + planter row (x 212-216.8; Oct 22 2026 path audit) */
- prop('sign',()=>{box(18.3,1.3,.2,'#9d805b',221,3.2,98);sign('EAST COAST FARMERS MARKET',18,1.1,221,3.2,98.11,'#477c6a');/* its timber board (looks audit, Dec 22 2026: from behind there were two bare posts) */
+ prop('sign',()=>{box(18.3,1.3,.2,'#9d805b',221,3.2,98);bothFaces(sign('EAST COAST FARMERS MARKET',18,1.1,221,3.2,98.11,'#477c6a'),.22);/* its timber board (looks audit, Dec 22 2026: from behind there were two bare posts) */
  for(const x of [212.5,229.5])cylinder(.09,3.2,'#9d805b',x,1.6,98);});
  for(const x of [212.5,229.5])obstacles.push({x,z:98,w:.2,d:.2});
  for(let i=0;i<labels.length;i++){
@@ -60,7 +61,7 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
   }
   // the name board: it touches the front posts (the plate hung 5 cm before them, and from behind the counter it was not there)
   if(rosa)box(.1,.95,7.2,'#9d805b',x-3.72,2.88,z);else box(.1,.64,4.9,'#9d805b',x-3.06,2.16,z);
-  sign(rosa?'ROSA’S MARKET':labels[i],rosa?7:4.8,rosa?.8:.52,x-(rosa?3.78:3.12),rosa?2.88:2.16,z,canopy,'#fff0cf',-Math.PI/2);
+  bothFaces(sign(rosa?'ROSA’S MARKET':labels[i],rosa?7:4.8,rosa?.8:.52,x-(rosa?3.78:3.12),rosa?2.88:2.16,z,canopy,'#fff0cf',-Math.PI/2),.12);
   if(rosa){
    // Rosa's catch hangs off both ends of the awning (two fish a side, on a string): they jiggle when a ball hits the stall
    // (propReactions 'stall'). Existing palette colours, so they batch into the stall's chunk with no new draw call.
@@ -75,6 +76,7 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
   if(rosa)prop('stall',stall);else stall();
   // A seated vendor keeps each stall inhabited without adding animation loops.
   const vx=x+.25,vz=z;
+  softly({r:.4}/* people stay round: the joinery rule of propBox (Dec 23 2026) is for boards */,()=>{
   box(.55,.75,.38,canopy,vx,1.12,vz);
   put(new T.IcosahedronGeometry(.24,1),i%2?'#b88462':'#d6aa7c',vx,1.74,vz);
   cylinder(.31,.10,'#edcf94',vx,1.97,vz);
@@ -83,6 +85,7 @@ export function buildFarmersMarket({box,cylinder,put,sign,path,obstacles,buildin
    box(.22,.14,.25,'#6e5540',vx-.08,.12,vz+dz);
    box(.65,.16,.16,i%2?'#b88462':'#d6aa7c',vx-.3,1.12,vz+dz*2);
   }
+  });
   obstacles.push(footprint);
  }
  return {name:'Farmers Market',x:221,z:20};

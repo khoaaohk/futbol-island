@@ -144,7 +144,7 @@ export const ASK_ES:Record<string,Words>={
   sources:'Fuentes: Reglas de Juego de la IFAB, Regla 11 (posición de fuera de juego; las manos y los brazos no cuentan; no hay infracción directa de saque de meta, saque de banda o córner, ni con un balón jugado a propósito por un rival; el tiro libre indirecto); normas de fútbol reducido de U.S. Soccer (sin fuera de juego en 4 contra 4; en fútbol 7 solo entre la línea de salida y la línea de gol). Los cinco pasos y el juego son consejos de entrenamiento escritos para esta página.'},
 
  'positions-spanish':{hubName:'Posiciones del fútbol',crumb:'Posiciones en inglés',rail:'Posiciones en inglés',
-  title:'Posiciones del fútbol en inglés: goalkeeper, winger, striker',
+  title:'Posiciones del fútbol en inglés: GK, CB, ST y abreviaturas',
   desc:'Las posiciones del fútbol en inglés para niños y entrenadores: goalkeeper, center back, fullback, midfielder, winger y striker, con sus letras.',
   h1:'Las posiciones del fútbol en inglés',
   answer:'En inglés el portero es el goalkeeper (o goalie, o keeper), el defensa central es el center back, el lateral es el fullback, el mediocampista es el midfielder, el extremo es el winger y el delantero centro es el striker. En Estados Unidos se dice soccer y en Inglaterra football, y algunas palabras cambian de un país a otro.',

@@ -17,7 +17,7 @@ const base=path.resolve(__dirname,'..');
  assert.ok(world.buildings.some(b=>b.name==='CAFÉ BY THE SEA'),'seaside café building entry');
  assert.ok(world.buildings.some(b=>b.name==='HALF-TIME CAFÉ')&&world.buildings.some(b=>b.name==='HALF-TIME CAFÉ NORTH WING'),'town café keeps its lookups under the new key');
  assert.ok(!world.buildings.some(b=>/CAFE BY THE SEA/.test(b.name)),'no old town key left');
- const world_ts=read('lib/town/world.ts');assert.ok(!/CAFE BY THE SEA/.test(world_ts),'world.ts: old key gone');assert.equal((world_ts.match(/'HALF-TIME CAFÉ'/g)||[]).length,8,'every town-café lookup renamed together');
+ const world_ts=read('lib/town/world.ts');assert.ok(!/CAFE BY THE SEA/.test(world_ts),'world.ts: old key gone');assert.equal((world_ts.match(/'HALF-TIME CAFÉ'/g)||[]).length,9/* Dec 23 2026: + the downpipes on the round corners */,'every town-café lookup renamed together');
  assert.ok(/'HALF-TIME CAFÉ'/.test(read('lib/town/buildingStyles.ts')),'landmark list renamed with it');
  const cq=read('lib/town/coinQuest.ts');assert.ok(/"id": "high-promenade", "name": "Half-Time Caf\\u00e9/.test(cq)&&!/Cafe By The Sea/.test(cq),'coin quest: label renamed, id kept');
  assert.ok(/registerLandableDeck\(\{id:'half-time-cafe'/.test(read('lib/town/seasideCafe.ts')),'deck id kept (internal)');

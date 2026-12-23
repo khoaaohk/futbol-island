@@ -10,6 +10,7 @@ import {sunHighlightGlsl,ggxA2} from './sunHighlight';
 import {skyOn} from './skySwitch';
 import {comicOn,comicSeaMode,urlSearch} from './comicLook';
 import {isProductionHost} from '../dev/debugHooks';
+import {ISLAND_SEA_UNIFORMS,islandSeaOcean,islandSeaOn,setSeaSky,stepIslandSea} from './islandSea';
 /** The dive patch's blob test (diveSpots.ts diveBlobR, same formula): q < 1 inside; q > 1 past the widest reach skips the atan. */
 // Oct 20 2026 (user: "look more like the shore where it's see through", "blend in more on the edges"): the patch's look reaches past
 // the dive blob (q < 1, where Dive shows) and dissolves over a wide noise-broken band out to q = DIVE_SHOAL.fade, so the quick reject
@@ -141,12 +142,12 @@ export function setDiveSpots(spots:readonly {x:number;z:number;radius:number;blo
  for(let i=0;i<DIVE_SLOTS;i++){const s=spots[i];if(s){WATER_UNIFORMS.uDiveSpots.value[i].set(s.x,s.z,s.radius,1);WATER_UNIFORMS.uDiveTint.value[i].set(s.tint);WATER_UNIFORMS.uDiveBlob.value[i].fromArray(diveBlobParams(s.blob));}else WATER_UNIFORMS.uDiveSpots.value[i].w=0;}
 }
 /** Advance the shared water clock. Call once per rendered frame; `still` (reduced motion, static-ambience heat tiers) holds it. */
-export function stepWaterTime(dt:number,still:boolean){stepGroundTime(dt,still);/* cloud shadows, <= 10 Hz (groundTint.ts) */if(!still&&dt>0){const t=WATER_UNIFORMS.uWaterTime.value=(WATER_UNIFORMS.uWaterTime.value+Math.min(dt,.05))%WATER_WRAP;WATER_UNIFORMS.uSwashClock.value=swashClock(t);}}
+export function stepWaterTime(dt:number,still:boolean){stepGroundTime(dt,still);/* cloud shadows, <= 10 Hz (groundTint.ts) */if(!still&&dt>0){const t=WATER_UNIFORMS.uWaterTime.value=(WATER_UNIFORMS.uWaterTime.value+Math.min(dt,.05))%WATER_WRAP;WATER_UNIFORMS.uSwashClock.value=swashClock(t);if(islandSeaOn())stepIslandSea(Math.min(dt,.05));}}
 // Nov 24 2026 (warmer night): (.38,.5,.72) -> (.9,.55,.4). The day sea has almost no red, so the old blue-heavy multiply left a vivid
 // electric blue at night; weighting red up and blue down gives a calm slate teal (deep sea) and a soft lit teal (shallows) at about the
 // same brightness (deep-sea luminance .096 -> .098), the lamps and the warm sand reading against it. The same one multiply.
 export const WATER_NIGHT_TINT=[.9,.55,.4] as const;
-export function setWaterNight(mode:string){const k=mode==='night'?1:mode==='sunset'?.35:0,[r,g,b]=WATER_NIGHT_TINT;WATER_UNIFORMS.uWaterNight.value.set(1+(r-1)*k,1+(g-1)*k,1+(b-1)*k);}
+export function setWaterNight(mode:string){setSeaSky(mode);const k=mode==='night'?1:mode==='sunset'?.35:0,[r,g,b]=WATER_NIGHT_TINT;WATER_UNIFORMS.uWaterNight.value.set(1+(r-1)*k,1+(g-1)*k,1+(b-1)*k);}
 export function setWaterDetail(level:number){WATER_UNIFORMS.uWaterDetail.value=level;}
 /** Glitter / shallow caustics gate (uSunGlitter): off when hot (tier >= 2), slow, in Battery saver or with reduced motion. */
 export function sunGlitterLevel(tier:number,saver:boolean,slow:boolean,reduced:boolean){return saver||slow||reduced||tier>=2?0:1;}
@@ -712,8 +713,9 @@ export function patchOceanMaterial(material:T.MeshStandardMaterial){
    .replace('#include <fog_fragment>','#include <fog_fragment>'+(sky?'\n#ifdef USE_FOG'+SKY_SEA_FAR+'\n#endif':''));
   if(comic)shader.fragmentShader=comicOcean(shader.fragmentShader,rings,seaMode==='comic2',sky);
   if(same&&!sameSeaDevOff)shader.fragmentShader=sameSeaOcean(shader.fragmentShader,sky,seaCutOn()&&!sameSeaCutDevOff);
+  if(islandSeaOn()&&!comic){shader.uniforms.uSeaT=ISLAND_SEA_UNIFORMS.uSeaT;shader.uniforms.uSeaS=ISLAND_SEA_UNIFORMS.uSeaS;shader.uniforms.uSeaFoam=ISLAND_SEA_UNIFORMS.uSeaFoam;shader.uniforms.uSeaSky=ISLAND_SEA_UNIFORMS.uSeaSky;shader.fragmentShader=islandSeaOcean(shader.fragmentShader,SEA_GLSL.shallow);}
   if(same&&sameSeaDevTerm&&SEA_TERM_OFF[sameSeaDevTerm]){const [a,b]=SEA_TERM_OFF[sameSeaDevTerm];shader.fragmentShader=shader.fragmentShader.split(a).join(b);}
  };
- material.customProgramCacheKey=()=>'island-ocean-water-v12'+(pbr?'-pbr':'')+(sky?'-sky':'')+(rings?'-rings':'')+(comic?'-comic-'+seaMode:'')+(same&&!sameSeaDevOff?'-same1'+(seaCutOn()&&!sameSeaCutDevOff?'c':''):'')+(same&&sameSeaDevTerm?'-off-'+sameSeaDevTerm:'');
+ material.customProgramCacheKey=()=>'island-ocean-water-v12'+(pbr?'-pbr':'')+(sky?'-sky':'')+(rings?'-rings':'')+(comic?'-comic-'+seaMode:'')+(same&&!sameSeaDevOff?'-same1'+(seaCutOn()&&!sameSeaCutDevOff?'c':''):'')+(same&&sameSeaDevTerm?'-off-'+sameSeaDevTerm:'')+(islandSeaOn()&&!comic?'-isea':'');
  material.needsUpdate=true;
 }

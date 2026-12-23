@@ -235,6 +235,11 @@ export function softBoxGeometry(w: number, h: number, d: number, opts: SoftOpts 
 export function propBox(w: number, h: number, d: number, opts: SoftOpts & { maxDim?: number } = {}, low = false): T.BoxGeometry {
   const min = Math.min(w, h, d), max = Math.max(w, h, d);
   if (!softOn() || min < 0.02 || max > (opts.maxDim ?? 8)) return new T.BoxGeometry(w, h, d);
+  const mid = w + h + d - min - max;
+  // Joinery (Dec 23 2026): the puff rounds each axis by its own size, so a FLAT box (a sign's board, a bench seat, a table top, an awning
+  // slat) lost up to 40 % of its width over a few centimetres of thickness and read as a log. A flat piece, and a chunky one of a kind
+  // that is built from boards or cast (`r` < .3: counters, crates, tubs, stalls), keeps its flat faces and gets a small eased edge.
+  if (!opts.maxR && opts.dome === undefined && (min < .5 * mid || (opts.r ?? .25) < .3 && mid >= .3)) return new SoftBoxGeometry(w, h, d, { radius: joineryRadius(min, min < .5 * mid), seg: 0, openBottom: opts.openBottom });
   // thin pieces (legs, slats, rails, boards: under 15 cm) take the smooth-shaded chamfer (44 tris); chunkier ones the 2-step arc
   const seg = Math.max(0, (opts.seg ?? (min < .15 ? 0 : 1)) - (low ? 1 : 0));
   return new SoftBoxGeometry(w, h, d, { puff: puffLevel(), ...opts, seg });
@@ -447,5 +452,7 @@ export function sillGeometry(w: number, h: number, d: number) {
   return g;
 }
 
+/** The eased edge (m) of a joined piece: its smallest size `min`; a flat board less than a block. */
+export const joineryRadius = (min: number, flat = true) => flat ? Math.min(.04, .3 * min) : Math.min(.08, .18 * min);
 /** The back board of a sign: flat faces and a small eased edge (44 triangles). Puffed like the other props, a long board turned into a roll. */
 export function flatBoard(w:number,h:number,d:number):T.BoxGeometry{return softOn()?new SoftBoxGeometry(w,h,d,{radius:Math.min(.025,d*.35),seg:0}):new T.BoxGeometry(w,h,d);}

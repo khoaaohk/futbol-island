@@ -58,16 +58,20 @@ const up=new T.Vector3(0,1,0);
  *  builders below, returning the same data. null (the shipped look, always) = this file as it was. No import: tests load it alone. */
 export type TreeContext='street'|'park'|'summit'|'orchard';
 type TreeOptions={trunkTop?:number;trunkFoot?:number;sides?:number;low?:boolean;context?:TreeContext};
-type BushOptions={soft?:boolean;low?:boolean;lobes?:Lobe[];stretch?:readonly [number,number,number]};
+type BushOptions={soft?:boolean;low?:boolean;lobes?:Lobe[];stretch?:readonly [number,number,number];/** the ground's (or the soil's) height in the bush's own space: a comic bush runs down into it */foot?:number};
 type BushData={leaves:T.BufferGeometry;shade:Float32Array;triangles:number;paint?:string};
 type PineData={leaves:T.BufferGeometry;shade:Float32Array;triangles:number;top:number;paint?:string};
-export type ComicTreeKit={tree:(x:number,z:number,s:number,o:TreeOptions)=>BroadleafTree;bush:(x:number,z:number,r:number,o:BushOptions)=>BushData;pine:(x:number,z:number,s:number,o:{low?:boolean;base?:number})=>PineData;hedgeClump:(seed:number)=>T.BufferGeometry;lobe:(r:number,seed:number,sides?:number)=>T.BufferGeometry};
+export type ComicTreeKit={tree:(x:number,z:number,s:number,o:TreeOptions)=>BroadleafTree;bush:(x:number,z:number,r:number,o:BushOptions)=>BushData;pine:(x:number,z:number,s:number,o:{low?:boolean;base?:number})=>PineData;hedgeClump:(seed:number)=>T.BufferGeometry;lobe:(r:number,seed:number,sides?:number)=>T.BufferGeometry;clump:(rx:number,ry:number,rz:number,seed:number,foot:number,flower?:string)=>T.BufferGeometry};
 let comicKit:ComicTreeKit|null=null;
 /** What the builders in this file have made since load (either look): tests/comic-trees.cjs compares the island's tree triangles. */
 export const TREE_STATS={trees:0,treeTriangles:0,bushes:0,bushTriangles:0,pines:0,pineTriangles:0,hedgeClumps:0,hedgeTriangles:0,species:{} as Record<string,number>};
 const tally=<D extends {triangles:number}>(kind:'trees'|'bushes'|'pines',d:D,shape?:string):D=>{TREE_STATS[kind]++;TREE_STATS[kind==='trees'?'treeTriangles':kind==='bushes'?'bushTriangles':'pineTriangles']+=d.triangles;if(shape)TREE_STATS.species[shape]=(TREE_STATS.species[shape]??0)+1;return d;};
 export function setComicTreeKit(k:ComicTreeKit|null){comicKit=k;}
 export const comicTreeKit=()=>comicKit;
+/** A small shrub or a clump of flowers at (x, y, z), radii r: the comic look's leafy mound standing on `foot` (the soil, from y), else `plain()`
+ *  (the shipped ball). Same 20 triangles, one mesh for the batches. */
+export function putClump(put:(g:T.BufferGeometry,c:string,x:number,y:number,z:number)=>T.Mesh,r:readonly [number,number,number],foot:number,x:number,y:number,z:number,plain:()=>T.Mesh,flower?:string):T.Mesh{
+ const g=comicKit?.clump(r[0],r[1],r[2],x*3.1+z,foot,flower);if(!g)return plain();const m=put(g,'#ffffff',x,y,z);m.userData.leafShade=g.userData.leafShade;return m;}
 /** A low-poly clump: icosahedron corners pushed in / out by up to `jag` (a hash of the corner's direction, so shared corners stay shut). */
 function clump(seed:number,jag:number,round=false){const g=round?new T.DodecahedronGeometry(1,0):new T.IcosahedronGeometry(1,0),p=g.getAttribute('position') as T.BufferAttribute;
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=1+jag*(spotHash(x*7.1+seed,z*5.3+y*3.7,seed)*2-1);p.setXYZ(i,x*k,y*k,z*k);}

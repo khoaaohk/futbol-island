@@ -7917,6 +7917,22 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - New ground (a path, a plate, a lawn at another height): run `node scripts/gen-ground-drop.cjs s2` and `old`, then `node tests/ground-contact.cjs`.
 - Not measured on a phone.
 
+### Look fixes 3 (Dec 23 2026, branch `look-fixes-3`; needs the island bake; not measured on a phone)
+
+- **Flat boxes are joinery** (`propBox`, softBox.ts): the puff rounds each axis by its own size, so a flat board lost up to 40 % of its width over a few
+  centimetres of thickness and read as a log. A piece thinner than half its middle size, and a chunky one of a kind with `r` < .3 (counters, crates,
+  tubs), gets flat faces and an eased edge (`joineryRadius`, 44 triangles). Ask for the old pillow with `dome` or `maxR`. The same for the
+  stadium's pier caps (westTerrain `pbox`) and its flower beds.
+- **Bushes** (`mound`, comicTrees.ts): two whorls of leaves over a closed body that runs down INTO the ground at `foot` (local height of the soil:
+  pass it to `broadleafBush`; without it the bush is closed below, a ball on a stem). 4 n triangles, as before. `putClump` (broadleafTrees.ts) is the
+  20-triangle version for shrubs, crops and bed flowers, in place of an icosahedron.
+- **Free-standing signs** use `bothFaces(sign(...), gap)` (signPosts.ts): the words on the back too, in the sign's own mesh (+2 triangles, 0 draws).
+- **A hood over your head needs an underside** (`PaintSoup.under`): the street lamps were see-through from below, the glass seemed to float.
+- **The dark under a car** (trafficVehicles.ts `fittings`): 2 triangles in the car's own mesh. The wheels stand within 3 cm of the road, but the
+  shadow's 2-texel offset left a bright strip and a car in a shaded street had no contact at all. Not on the pickups, which jump.
+- Landing tops follow: 26 roof boxes and seats end at their flat top (6 to 14 cm lower than the puffed crown).
+- Cost: no new draw call, material or texture; whole island 1,706,961 -> 1,694,101 triangles (comic, before merging), shipped look 1,276,097 -> 1,264,061.
+
 ### Look fixes 2 (Dec 22 2026, after the photo check of the built island; needs the island bake)
 
 - **Inside-out solids.** The Island Line's rounded boxes (`Geo.sbox`: house plinths, benches) and the lamp caps (`domeCap`) were wound inwards, so
@@ -7926,3 +7942,14 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - **Steps shorter than 2.5 m** are laid along the slope only when they ask (`userData.drapeFrom`, elevationDrape.ts `slopeSheets`).
 - **Joinery is not puffed:** sign backs use `flatBoard` (softBox.ts), market counters `softly({maxR, dome: -1})`.
 - Cost: no new draw call, material or texture; whole island 1,707,127 -> 1,706,961 triangles. Not measured on a phone.
+
+## ISLAND-SEA: the castle beaches' sea on the island's own shore (Dec 22 2026, `lag_islandsea`, default ON since Dec 23 2026, `&lag_islandsea=0` = the old sea; branch `island-sea`, not deployed)
+
+- `lib/graphics/islandSea.ts` holds all of it; `waterSurface.ts`, `islandShore.ts`, `clearWindow.ts`, `swimClear.ts` and `groundTint.ts` splice it in at compile time. Off: the ocean, strip and sand programs are byte for byte the old ones (hashes in `tests/island-sea.cjs`), nothing steps, nothing is loaded.
+- Waves are drawn, not simulated. One rhythm with the castle (`lib/sand/seaRhythm.ts`, moved out of `sandSea.ts` unchanged): 6 waves in two uniform arrays, each with its own size, rise, stay and drain; a place's delay comes from the baked field's noises, so no coast moves as one. The run-up, the wet edge and how far the froth has ridden are worked out per VERTEX of the existing 1 m strip; the pixel draws the edge, the film, the froth and the damp sand.
+- Added at run time: scalar work for 6 waves a frame, 14 vec4 uniforms, one 256 x 256 RGBA texture (about 350 kB with its smaller copies, painted once on the graphics chip when the shore is made; the 64 x 64 lace is then not made), 4 more field reads per strip vertex. No mesh, pass, shadow, draw call or per-frame allocation.
+- Look (Dec 23 2026, matched to the castle view at the same cameras): body colour `SEA_BLUE` by depth, the sky laid on by view angle with the castle's own Fresnel numbers and its own colour per time of day (`SEA_SKY`, `setSeaSky(mode)`, called by `setWaterNight`; `fogColor` came out grey), waves with a lit and a shaded side, foam that breaks into lace, light on the bed only by day, the castle's small ticks in place of the four-point stars. Foam and wave sides use the real light, not `uWaterNight` (that one weights red UP and turns foam yellow at night).
+- The froth picture is read in place of the ripple picture (same number of reads); its alpha holds the light lines, so the old two-fold light net (`waterRibbon`) is gone from the ocean. That pays for all the rest.
+- Fragment cost (static estimate, ALU / reads, off -> on): ocean far 789/4 -> 644/4, phone 1255/4 -> 1035/4, hot phone 1142/4 -> 970/4, desktop 1569/5 -> 1050/5, still 987/4 -> 643/4, swimming 1402/4 -> 1182/4; strip phone 472/1 -> 435/1, hot 435/1 -> 435/1, far 431/0 -> 431/0, still 300/0 -> 246/0. The strip has NO room left on the hot and far paths: anything added there must replace something.
+- Waves fade with pixel size and with camera height (14 to 40 m), or they draw closed rings round piles and shoals.
+- Trap: the strip reaches 2.4 m up the sand (baked), so a run-up may not pass 2 m. Shore colour is one function (`seaSandW`, per colour with the switch on): change it there, or strip, sea and seabed part at a visible line. The fishing strip (`shoreWater.ts`) keeps its own look.

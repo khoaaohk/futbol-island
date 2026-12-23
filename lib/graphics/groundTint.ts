@@ -1,3 +1,4 @@
+import {lagOn} from '../lagSwitches';
 import * as T from 'three';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {comicOn,comicDevFlag,COMIC_GROUND_MARK} from './comicLook';
@@ -199,9 +200,11 @@ export const COMIC_GROUND:Partial<Record<GroundKind,readonly [number,number,numb
  *  shipped one (tests/comic-look.cjs prints both). Numbers are multipliers on the surface colour: no palette change. */
 export const COMIC_SAND={dry:[.05,.045,.02],damp:[.07,.075,.06],lee:[.9,.87,.93],leeMix:.8,ripple:.085,rippleLight:.045,wet:[.24,.2,.13],wetFrom:-.03,wetTo:-.16,dampBand:2.6} as const;
 const SAND_KINDS:Partial<Record<GroundKind,boolean>>={sand:true,beach:true,land:true};
-export function comicSandGlsl(){const S=COMIC_SAND;return `{float dry=clamp(n*5.-.5,0.,1.),damp=clamp(-n*4.5-.36,0.,1.);
+/** lag_islandsea: the wind lines as strong as the castle view shows them on the same sand (numbers only: the same program cost). */
+export const ISLAND_SEA_RIPPLE=1.6;
+export function comicSandGlsl(){const S=COMIC_SAND,K=lagOn('islandsea')?ISLAND_SEA_RIPPLE:1;return `{float dry=clamp(n*5.-.5,0.,1.),damp=clamp(-n*4.5-.36,0.,1.);
  diffuseColor.rgb*=1.+vec3(${S.dry.map(f).join(',')})*dry-vec3(${S.damp.map(f).join(',')})*damp-vec3(${S.lee.map(v=>f((1-v)*S.leeMix*4)).join(',')})*(dry*(1.-dry));
- float rr=gt.g*2.-1.;diffuseColor.rgb*=1.-clamp(abs(rr)*4.-2.,0.,1.)*clamp(n*2.+.6,0.,1.)*(rr>0.?${f(S.ripple)}:${f(-S.rippleLight)});}`;}
+ float rr=gt.g*2.-1.;diffuseColor.rgb*=1.-clamp(abs(rr)*4.-2.,0.,1.)*clamp(n*2.+.6,0.,1.)*(rr>0.?${f(S.ripple*K)}:${f(-S.rippleLight*K)});}`;}
 export function applyGroundTint<M extends T.MeshStandardMaterial>(material:M,kind:GroundKind):M{
  ensureSubscribed();
  const {amp,grain,wet}=GROUND_TINT[kind],[mr,mg,mb]=GROUND_DETAIL_MIX[kind];

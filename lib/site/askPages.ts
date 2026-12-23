@@ -309,7 +309,7 @@ const U_MEANING:GapPage={key:'u-meaning',path:ASK_LINK.uMeaning.path,hub:AGE_HUB
 
 /* ---- 6. Starting lineup -------------------------------------------------------------------------------------------- */
 const LINEUP:GapPage={key:'starting-lineup',path:ASK_LINK.lineup.path,hub:TERM_HUB,crumb:'Starting lineup',rail:'Starting lineup',updated:ASK_UPDATED,
- title:'Starting Lineup in Soccer: What a Starting XI Means',
+ title:'What Does Starting XI Mean in Soccer? The First 11 Players',
  desc:'What a starting lineup (starting XI) is in soccer: the 11 players who begin the game, the substitutes on the bench, the rules, and how coaches pick it.',
  h1:'Starting lineup in soccer: what is a starting XI?',
  answer:'The starting lineup, or starting XI, is the eleven players a team puts on the field at kick-off: a goalkeeper and ten outfield players. XI is eleven in Roman numerals. The other players in the squad are substitutes and wait on the bench. In small-sided youth games the lineup is smaller, for example seven players in 7v7.',

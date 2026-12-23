@@ -10,6 +10,7 @@ import {trainLayout,trestleDecks} from '../town/trainLayout';
 import {townShore,townBakeCheck,townCheck,townShoreReady,shoreFieldFile} from '../town/townBake';
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
+import {ISLAND_SEA_UNIFORMS,ISLAND_SEA_VERT,islandSeaFoam,islandSeaOn,islandSeaStrip,seaBlue,seaClear} from './islandSea';
 import {decodeShoreSteps,shoreFieldSum,type ShoreFileParts} from './shoreFieldCodec';
 
 // Self-contained (the fishing shoreline in lib/town/fishing/shoreWater.ts has its own copies and its own owner).
@@ -579,31 +580,38 @@ function nextSlice(fn:()=>void){const S=(globalThis as unknown as {scheduler?:{p
 /** Slice budget (ms): no task from the shore over ~8 ms with the runner's overshoot. */
 export const SHORE_SLICE_MS=5;
 
+/** lag_islandsea: the strip's program with the castle's sea in place of the even swash (islandSea.ts). Every splice must hit, or the build of the program throws. */
+function iseaStrip(shader:{vertexShader:string;fragmentShader:string}){
+ const swap=(s:string,a:string,b:string)=>{if(!s.includes(a))throw new Error('iseaStrip: '+a.slice(0,30));return s.replace(a,()=>b);};
+ shader.vertexShader=swap(swap(shader.vertexShader,STRIP_VERT_GLSL,ISLAND_SEA_VERT),'swashVertex(sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);','vBand.w=vis+((sh.b-.5)*2.8+(sh.g-.5)*2.2)*beach;seaVertex(vWaterXZ,sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);');
+ shader.fragmentShader=seaClear(swap(swap(shader.fragmentShader,STRIP_GLSL,islandSeaStrip(seaBlue(SEA_GLSL.shallow))),'uniform sampler2D uWaterNoise;','varying vec3 vRide;uniform vec3 uSeaSky;uniform sampler2D uWaterNoise;'));
+}
 /** The island shoreline: call `bake` once with the renderer (Town, at mount). `group` is a scenery root (world.setVisible). */
 /** The shore water sheet's material (one per bake; lag_warmmiss builds a stand-in with it so the warm links the same program). */
 export function shoreWaterMaterial(noise:T.Texture|null):T.MeshLambertMaterial{
   const material=new T.MeshLambertMaterial({color:'#ffffff',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
   if(comicOn())comicKeepTargetAlpha(material);// keeps the sand's ground marker under the sheet (comicLook.ts)
-  const waterNoise=noise;// any texture (or null: a warm stand-in): only a uniform value
+  const isea=islandSeaOn();const waterNoise=noise;// any texture (or null: a warm stand-in): only a uniform value
   material.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,WATER_UNIFORMS,CLEAR_WIN_UNIFORMS,SHORE_FOAM_UNIFORMS,{uWaterNoise:{value:waterNoise}});
+   Object.assign(shader.uniforms,WATER_UNIFORMS,CLEAR_WIN_UNIFORMS,SHORE_FOAM_UNIFORMS,isea?{uWaterNoise:ISLAND_SEA_UNIFORMS.uSeaFoam,uSeaA:ISLAND_SEA_UNIFORMS.uSeaA,uSeaB:ISLAND_SEA_UNIFORMS.uSeaB,uSeaSky:ISLAND_SEA_UNIFORMS.uSeaSky}:{uWaterNoise:{value:waterNoise}});
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float lift,shore,vis,open,beach;varying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;'+SHORE_GLSL+SHORE_PULL_GLSL+STRIP_VERT_GLSL)
     .replace('#include <project_vertex>','#include <project_vertex>\nvLift=lift;vWaterXZ=(modelMatrix*vec4(transformed,1.)).xz;vOpen=open;vVis=vis;vTrue=shore;vJoin='+STRIP_JOIN.alpha.toFixed(2)+'*smoothstep('+STRIP_JOIN.from.toFixed(1)+',0.,shore);/* per vertex (1 m grid): the cover over the skirt, see STRIP_GLSL */vFar=smoothstep('+STRIP_FAR.near.toFixed(1)+','+STRIP_FAR.far.toFixed(1)+',-mvPosition.z);shorePull(mvPosition,shore,open);{vec4 sh=isleSample(vWaterXZ);vSh=vec4(sh.gba,1.-uShore*shoreEdge(vWaterXZ));vBand=vec4(1.-smoothstep(.2,1.7,shore),1.-smoothstep(1.9,2.5,shore),mix(.3,1.5*(.75+.5*sh.b)*(.55+.6*sh.a),beach),vis+(sh.b-.5)*.32);swashVertex(sh,vBand.z*(1.-smoothstep(.38,.42,lift)),beach);}');
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;uniform sampler2D uWaterNoise;uniform float uSunGlitter;\n'+SHORE_GLSL+CLEAR_WIN_GLSL+SHORE_FOAM_GLSL)
     .replace('#include <map_fragment>',STRIP_GLSL)
     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=waterLight*vec3(1.,.97,.9)+waterGlow;');
+   if(isea)iseaStrip(shader);// lag_islandsea
   };
-  material.customProgramCacheKey=()=>'island-shore-strip-v7';
+  material.customProgramCacheKey=()=>isea?'island-shore-strip-isea1':'island-shore-strip-v7';
   return material;
 }
 export function createIslandShore(group:T.Group){
  let noise:T.Texture|null=null,texture:T.Texture|null=null,cpu:IsleCpuField|null=null;const geometries:T.BufferGeometry[]=[];let material:T.MeshLambertMaterial|null=null;
  const stats={bakeMs:0,tiles:0,triangles:0,baked:false,path:''};
- let disposed=false;
+ let disposed=false,painter:T.WebGLRenderer|null=null,foam:(()=>void)|null=null;
  /** The GPU objects from the finished arrays (one code path for the sync bake, the sliced bake and the pre-baked file). */
  const apply=(f:ShoreField)=>{
   texture=new T.DataTexture(f.tex,TX,TZ,T.RGBAFormat,T.HalfFloatType);texture.magFilter=texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.needsUpdate=true;releaseAfterUpload(texture);texture.name='island-shore-field';
-  cpu=isleCpuField(f.coarse,f.high2);noise=laceNoise();
+  cpu=isleCpuField(f.coarse,f.high2);noise=islandSeaOn()?null:laceNoise();if(islandSeaOn()&&painter)foam=islandSeaFoam(painter);
   setIsleField(texture,new T.Vector4(MIN_X,MIN_Z,SIZE_X,SIZE_Z));
   material=shoreWaterMaterial(noise);
   for(const tile of f.tiles){
@@ -647,7 +655,7 @@ export function createIslandShore(group:T.Group){
   get field(){return cpu;},
   /** `done` runs when the strip and the field are in (at once for `&lag_shore=0` / a field made ahead; later while it is still being made). */
   bake(renderer:T.WebGLRenderer,scene:T.Scene,done?:(how:string)=>void){
-   if(stats.baked)return;stats.baked=true;const t0=performance.now();
+   if(stats.baked)return;stats.baked=true;painter=renderer;const t0=performance.now();
    const finish=(f:ShoreField,how:string)=>{if(disposed)return;
     // `&shore_sum=1` (verification only): the field's checksum as made, before anything is uploaded / freed (scripts/dev/shore-browser-sum.cjs)
     try{if(typeof window!=='undefined'&&/[?&]shore_sum=1/.test(window.location.search)){const sum=shoreFieldSum(f);(window as unknown as {__fiShoreSum?:unknown}).__fiShoreSum={sum,how};say('shore:sum '+sum);}}catch{/* verification only */}
@@ -665,7 +673,7 @@ export function createIslandShore(group:T.Group){
   },
   /** Debug A/B only (`__fi2.islandWater.enabled=false`): hides the strip and the field. */
   set enabled(on:boolean){group.visible=on;setIsleField(on?texture:null,null);},
-  dispose(){disposed=true;prepCancel?.();prepCancel=null;prepField=null;prepWait=null;setIsleField(null,null);for(const g of geometries)g.dispose();geometries.length=0;material?.dispose();texture?.dispose();noise?.dispose();group.clear();},
+  dispose(){disposed=true;prepCancel?.();prepCancel=null;prepField=null;prepWait=null;setIsleField(null,null);for(const g of geometries)g.dispose();geometries.length=0;material?.dispose();texture?.dispose();noise?.dispose();foam?.();foam=null;painter=null;group.clear();},
  };
 }
 /** What the bake draws (mem_slices, Town): the top-level ground objects (sampleIslandHeights shows exactly these). */

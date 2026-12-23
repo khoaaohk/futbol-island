@@ -21,7 +21,7 @@ const v=new T.Vector3();
 /** Bottom of a mesh: every vertex within 1 cm of its lowest (a flat piece: all) against groundLift. */
 function foot(o,E){const bb=new T.Box3().setFromObject(o),pos=o.geometry.getAttribute('position');if(!pos||bb.isEmpty())return null;const flat=bb.max.y-bb.min.y<.012;let dmin=1e9,dmax=-1e9,sx=0,sz=0,n=0;
  for(let k=0;k<pos.count;k++){v.fromBufferAttribute(pos,k).applyMatrix4(o.matrixWorld);if(!flat&&v.y>bb.min.y+.01)continue;const d=v.y-E.groundLift(v.x,v.z);if(d<dmin)dmin=d;if(d>dmax)dmax=d;sx+=v.x;sz+=v.z;n++;}
- return {fx:sx/n,fz:sz/n,x:(bb.min.x+bb.max.x)/2,z:(bb.min.z+bb.max.z)/2,fw:Math.max(bb.max.x-bb.min.x,bb.max.z-bb.min.z),h:bb.max.y-bb.min.y,minY:bb.min.y,flat,dmin,dmax,c:o.material&&o.material.color?o.material.color.getHexString():'',tag:o.userData.propTag&&o.userData.propTag.kind||'',tint:!!o.userData.vertexTint};}
+ return {fx:sx/n,fz:sz/n,x:(bb.min.x+bb.max.x)/2,z:(bb.min.z+bb.max.z)/2,fw:Math.max(bb.max.x-bb.min.x,bb.max.z-bb.min.z),h:bb.max.y-bb.min.y,minY:bb.min.y,flat,dmin,dmax,c:o.material&&o.material.color?o.material.color.getHexString():'',tag:o.userData.propTag&&o.userData.propTag.kind||'',tint:!!o.userData.vertexTint,leaf:!!(o.userData.leafShade&&!o.userData.propTag?.kind?.startsWith('tree')&&!o.userData.propTag?.kind?.startsWith('palm'))};}
 const f3=n=>n.toFixed(3);
 (async()=>{
  const whole=process.argv.includes('--whole');
@@ -60,7 +60,7 @@ const f3=n=>n.toFixed(3);
   const kind=(x,z)=>PW.onS2Walk(x,z)?'walk':LS.onS2Inlay(x,z)?'inlay':(WP.onApron(x,z,0)&&x>-205)?'apron':'lawn',surf={walk:-.005,inlay:-.018,apron:-.05,lawn:-.112};
   const items=[...plan.lamps.map(p=>({...p,k:'lamp',r:.5})),...plan.benches.map(p=>({...p,k:'bench',r:1.1})),...plan.planters.map(p=>({...p,k:'planter',r:.9})),...plan.hedges.map(h=>({...h,k:'hedge',r:Math.max(h.w,h.d)/2}))];
   const bad=[];let n=0;
-  for(const it of items){const fs=feetOn.filter(f=>Math.hypot(f.fx-it.x,f.fz-it.z)<it.r+.3&&f.minY<E.groundLift(it.x,it.z)+.5&&(f.tag||!f.flat||f.fw<it.r*2.6));if(!fs.length||!fs.some(f=>!f.flat))continue;n++;
+  for(const it of items){const fs=feetOn.filter(f=>!f.leaf/* a bush's closed body runs to a point in the soil (comicTrees mound, Dec 23 2026); its tub is what stands */&&Math.hypot(f.fx-it.x,f.fz-it.z)<it.r+.3&&f.minY<E.groundLift(it.x,it.z)+.5&&(f.tag||!f.flat||f.fw<it.r*2.6));if(!fs.length||!fs.some(f=>!f.flat))continue;n++;
    const k=kind(it.x,it.z),ks=new Set([[1,1],[1,-1],[-1,1],[-1,-1]].map(([a,b])=>kind(it.x+a*(it.r+.3),it.z+b*(it.r+.3))));
    const foot=Math.min(...fs.map(f=>f.dmin)),s=surf[k];
    if(foot>s+.03)bad.push(`${it.k} (${it.x.toFixed(1)},${it.z.toFixed(1)}) on ${k}: its foot ${(foot-s).toFixed(3)} over the surface`);

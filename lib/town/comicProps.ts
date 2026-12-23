@@ -282,8 +282,8 @@ export function crate(seed:number,fill:'oranges'|'balls'|'none'='none',w=.5,h=.3
  return b.done();}
 const BALL_AXES=(()=>{const t=(1+Math.sqrt(5))/2,out:T.Vector3[]=[];for(const [a,c] of [[1,t],[-1,t],[1,-t],[-1,-t]])out.push(new T.Vector3(0,a,c).normalize(),new T.Vector3(a,c,0).normalize(),new T.Vector3(c,0,a).normalize());return out;})();
 /** A football: white with dark patches where a classic ball has its pentagons. Origin = its centre. 80 triangles. */
-export function football(r=.11,dark:string=K.ink):Kit{const b=kb(),p=new T.Vector3();
- b.add(new T.IcosahedronGeometry(r,1),(x,y,z)=>{p.set(x,y,z).normalize();for(const a of BALL_AXES)if(p.dot(a)>.93)return dark;return K.white;});return b.done();}
+export function football(r=.11,dark:string=K.ink,big=false/* 320 triangles, a statue's: small dark patches on white */):Kit{const b=kb(),p=new T.Vector3();
+ b.add(new T.IcosahedronGeometry(r,big?3:1),(x,y,z)=>{p.set(x,y,z).normalize();for(const a of BALL_AXES)if(p.dot(a)>(big?.97:.93))return dark;return K.white;});return b.done();}
 /** A row of jars, bottles and tins on a shelf of width w (origin = the shelf top's middle). */
 export function shelfRow(seed:number,w:number):Kit{const b=kb(),cols=[K.glass,K.orange,K.cream,K.teal,K.yellow,K.coral,K.white,K.leaf,K.sea];let x=-w/2+.06,i=0;
  while(x<w/2-.05){const t=rnd(seed,i),c=pick(cols,seed,i+40),r=.028+rnd(seed,i+80)*.022;
@@ -338,6 +338,8 @@ export class PaintSoup{
  /** An upright frustum (sides, and a top cap when `cap`). */
  cyl(cx:number,cz:number,r0:number,r1:number,y0:number,y1:number,sides:number,col:string,cap?:string){const c=[cx,(y0+y1)/2,cz],P=(k:number,r:number,y:number)=>{const a=k/sides*Math.PI*2;return [cx+Math.cos(a)*r,y,cz+Math.sin(a)*r];};
   for(let k=0;k<sides;k++){this.quad(P(k,r0,y0),P(k+1,r0,y0),P(k+1,r1,y1),P(k,r1,y1),col,c);if(cap)this.tri([cx,y1,cz],P(k,r1,y1),P(k+1,r1,y1),cap,[cx,y1-9,cz]);}}
+ /** A disc facing down (an underside seen from the street: a lamp's hood is over your head). */
+ under(cx:number,cz:number,r:number,y:number,sides:number,col:string){for(let k=0;k<sides;k++){const a=k/sides*Math.PI*2,b=(k+1)/sides*Math.PI*2;this.tri([cx,y,cz],[cx+Math.cos(a)*r,y,cz+Math.sin(a)*r],[cx+Math.cos(b)*r,y,cz+Math.sin(b)*r],col,[cx,y+9,cz]);}}
  /** A two-sided blade (a leaf of grass). */
  blade(a:V3,b:V3,tip:V3,col:string){this.tri(a,b,tip,col);this.tri(a,tip,b,col);}
  /** A Kit placed (yaw about y, then scale; rx tilts about x first). Consumes the kit's geometry. */
@@ -372,12 +374,12 @@ export function streetLamp(kind:LampKind,opt:{accent?:string;dark?:string;h?:num
  const g=ps(),gl=ps(),hh=opt.h??2.62,r=opt.reach??.55,dark=opt.dark??K.navy,accent=opt.accent??K.red,ly=hh-.22,glass='#fff1c4';
  g.cyl(0,0,.07,.045,0,hh,6,FURNITURE_IRON,FURNITURE_INK);g.cyl(0,0,.13,.09,0,.3,6,dark);
  if(kind==='swan'){let p=[0,hh-.05,0];for(let k=1;k<=4;k++){const a=k/4*Math.PI/2,q=[0,hh-.05+Math.sin(a)*.3,r*(1-Math.cos(a))];g.beam(p,q,.03,FURNITURE_IRON);p=q;}
-  g.beam(p,[0,hh+.25,r],.03,FURNITURE_IRON);g.beam([0,hh+.25,r],[0,ly+.2,r],.012,FURNITURE_INK);g.cyl(0,r,.2,.06,ly+.05,ly+.2,8,accent,FURNITURE_IRON);gl.cyl(0,r,.1,.1,ly-.06,ly+.05,8,glass,glass);
+  g.beam(p,[0,hh+.25,r],.03,FURNITURE_IRON);g.beam([0,hh+.25,r],[0,ly+.2,r],.012,FURNITURE_INK);g.cyl(0,r,.2,.06,ly+.05,ly+.2,8,accent,FURNITURE_IRON);gl.cyl(0,r,.1,.1,ly-.06,ly+.05,8,glass);g.under(0,r,.2,ly+.05,8,FURNITURE_IRON);gl.under(0,r,.1,ly-.06,8,glass);/* hood and glass closed below: from the street you looked through both, the glass seemed to hang free of its shade (Dec 23 2026) */
   g.ring(0,.06,1,0,.015,.015,hh-.6,hh-.1,FURNITURE_IRON);}
  else{g.beam([0,hh-.05,0],[0,hh+.12,r],.035,FURNITURE_IRON);
-  if(kind==='lantern'){g.cyl(0,r,.15,.02,ly+.14,ly+.25,6,FURNITURE_IRON);gl.cyl(0,r,.075,.11,ly-.06,ly+.14,6,glass,glass);g.cyl(0,r,.06,.075,ly-.1,ly-.06,6,FURNITURE_IRON);}
-  else if(kind==='box'){g.box(0,r,1,0,.13,.13,ly+.14,ly+.18,FURNITURE_IRON,accent);gl.ring(0,r,1,0,.085,.085,ly-.08,ly+.14,glass);g.box(0,r,1,0,.1,.1,ly-.11,ly-.08,FURNITURE_IRON,FURNITURE_IRON);}
-  else{gl.cyl(0,r,.09,.13,ly-.04,ly+.06,8,glass);gl.cyl(0,r,.13,.07,ly+.06,ly+.16,8,glass,glass);g.cyl(0,r,.05,.08,ly-.1,ly-.04,8,accent);g.cyl(0,r,.03,.03,ly+.16,ly+.22,6,accent,accent);
+  if(kind==='lantern'){g.cyl(0,r,.15,.02,ly+.14,ly+.25,6,FURNITURE_IRON);gl.cyl(0,r,.075,.11,ly-.06,ly+.14,6,glass,glass);g.cyl(0,r,.06,.075,ly-.1,ly-.06,6,FURNITURE_IRON);g.under(0,r,.15,ly+.14,6,FURNITURE_INK);g.under(0,r,.06,ly-.1,6,FURNITURE_IRON);}
+  else if(kind==='box'){g.box(0,r,1,0,.13,.13,ly+.14,ly+.18,FURNITURE_IRON,accent);gl.ring(0,r,1,0,.085,.085,ly-.08,ly+.14,glass);g.box(0,r,1,0,.1,.1,ly-.11,ly-.08,FURNITURE_IRON,FURNITURE_IRON);const sq=(e:number,y:number,c:string)=>g.quad([-e,y,r-e],[e,y,r-e],[e,y,r+e],[-e,y,r+e],c,[0,y+9,r]);sq(.13,ly+.14,FURNITURE_INK);sq(.1,ly-.11,FURNITURE_IRON);}
+  else{gl.cyl(0,r,.09,.13,ly-.04,ly+.06,8,glass);gl.cyl(0,r,.13,.07,ly+.06,ly+.16,8,glass,glass);g.cyl(0,r,.05,.08,ly-.1,ly-.04,8,accent);g.under(0,r,.05,ly-.1,8,accent);g.cyl(0,r,.03,.03,ly+.16,ly+.22,6,accent,accent);
    g.beam([0,hh-.45,0],[0,hh-.05,r*.6],.02,FURNITURE_IRON);}
   g.beam([0,ly+.2,r],[0,hh+.12,r],.012,FURNITURE_INK);}
  return {body:g.done(),glass:gl.done(),lens:[0,ly,r]};}
