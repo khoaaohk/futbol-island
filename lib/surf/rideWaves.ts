@@ -5,24 +5,23 @@
  * A SECTION is a stretch where the wave breaks faster (it closes ahead of you: speed up, or be covered) or slower (it opens: room for turns).
  */
 import type {WaveSpec} from './waveShape';
-export type WaveKind='friendly'|'green'|'wall'|'barrel'|'giant';
+export type WaveKind='friendly'|'wall'|'barrel'|'giant';
 export interface Section{/** Seconds into the ride. */at:number;/** How long. */for:number;/** Times the wave's own speed along the crest. */rush:number}
 export interface RideWave{kind:WaveKind;spec:WaveSpec;/** Seconds until it runs out. */length:number;sections:Section[]}
 
-/** One visit is one growing set: a wave to learn on, then one over your head, then a wall, then the giant (five times the surfer). */
+/** One visit is one growing set: one wave to learn on, then at once a wall four times the surfer, then the long tunnel, then the giant (three storeys, the water's own preset `huge`). */
 const SHAPE:Record<WaveKind,Omit<WaveSpec,'dir'>&{length:number}>={
- friendly:{H:2.3,hollow:1,peelSpeed:5.5,tunnelLen:3.4,length:32},
- green:{H:3.3,hollow:1,peelSpeed:6.5,tunnelLen:3.6,length:36},
- wall:{H:4.6,hollow:.85,peelSpeed:7.7,tunnelLen:3,length:38},// long and fast: turns and jumps
- barrel:{H:4.6,hollow:1,peelSpeed:7.5,tunnelLen:4.4,length:40},// the long tunnel
- giant:{H:7,hollow:.9,peelSpeed:9.3,tunnelLen:3.8,length:46},
+ friendly:{H:2.8,hollow:1,peelSpeed:5.5,tunnelLen:3.4,length:32},
+ wall:{H:5.8,hollow:.9,peelSpeed:8.6,tunnelLen:3.2,length:44},// long and fast: turns and jumps
+ barrel:{H:6.6,hollow:1,peelSpeed:9.1,tunnelLen:4.2,length:48},// the long tunnel
+ giant:{H:9,hollow:.9,peelSpeed:11,tunnelLen:3.4,length:54},
 };
-const MENU:readonly (readonly WaveKind[])[]=[['friendly'],['green'],['wall','barrel'],['giant']];
+const MENU:readonly (readonly WaveKind[])[]=[['friendly'],['wall'],['barrel'],['giant']];
 /** How much faster a closing stretch runs, how much slower an opening one, by level. */
 const CLOSE=[1,1.12,1.3,1.5],OPEN=[.92,.82,.78,.76];
 
 export function pickWave(level:number,last:WaveKind|'',rnd:()=>number,dir:1|-1):RideWave{
- const l=Math.max(0,Math.min(3,Math.round(level))),menu=MENU[l];let kind:WaveKind=menu[Math.floor(rnd()*menu.length)];
+ const l=Math.max(0,Math.min(3,Math.round(level))),menu=MENU[l];let kind:WaveKind=menu[Math.floor(rnd()*menu.length)];if(l===3&&last==='giant')kind='barrel';// after the giant the long tunnel, then the giant again
  if(kind===last&&menu.length>1)kind=menu[(menu.indexOf(kind)+1)%menu.length];
  const {length,...s}=SHAPE[kind],size=1+(rnd()-.5)*(l?.1:.06),sections:Section[]=[];
  // open, close, open, close ...: each one a surprise in time, never in kind (a closing stretch is always announced)
