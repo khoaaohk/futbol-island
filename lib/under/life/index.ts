@@ -1,3 +1,13 @@
 /** Every detailed animal by name (the picture tools and the tests read this; the game should import only the ones it places). */
 import {createTurtle} from './turtle';
-export const LIFE={turtle:createTurtle};
+import {createDolphins} from './dolphin';
+import {createOctopus} from './octopus';
+import {createJellies} from './jelly';
+import {createEagleRays,createStingray} from './rays';
+import {createSeahorses} from './seahorse';
+import {createMoray} from './moray';
+import {createSchool} from './fish';
+import {createCrabs} from './crab';
+import type {LifeOptions} from './kit';
+export const LIFE={turtle:createTurtle,dolphin:createDolphins,octopus:createOctopus,jelly:createJellies,'eagle-ray':createEagleRays,stingray:createStingray,seahorse:createSeahorses,moray:createMoray,crab:createCrabs,
+ angelfish:(o:LifeOptions)=>createSchool({...o,kind:'angel'}),parrotfish:(o:LifeOptions)=>createSchool({...o,kind:'parrot'}),clownfish:(o:LifeOptions)=>createSchool({...o,kind:'clown'}),lanternfish:(o:LifeOptions)=>createSchool({...o,kind:'lantern'})};

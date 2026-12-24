@@ -1,6 +1,6 @@
 /** A green sea turtle, 1.3 m from beak to tail: a few slow wing beats of the front flippers, then a long glide; it looks at you as it passes.
  *  Football idea (AGENTS.md): it saves its strength between strokes, as a midfielder walks when the ball is far and bursts when it counts. */
-import {ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3} from './kit';
+import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3} from './kit';
 // z, half width, height of the dome, depth of the belly plate, squareness, axis
 const SHELL=[[.545,.012,.008,.008,1],[.515,.15,.04,.045,.96],[.42,.30,.115,.085,.94],[.27,.405,.180,.105,.93],[.07,.445,.218,.110,.93],[-.13,.422,.212,.108,.93],[-.31,.352,.170,.098,.94],[-.45,.240,.110,.078,.95],[-.555,.105,.05,.045,.97],[-.60,.012,.008,.008,1]] as const;
 const HEAD=[[.36,.105,.075,.085,1,-.015],[.50,.092,.078,.082,1,.0],[.62,.094,.088,.080,1,.022],[.72,.112,.108,.086,.95,.038],[.81,.112,.106,.086,.93,.040],[.885,.090,.082,.078,.92,.034],[.94,.056,.046,.064,.92,.022],[.968,.022,.016,.036,1,.006],[.972,.002,.002,.004,1,-.004]] as const;
@@ -66,7 +66,7 @@ export function createTurtle(o:LifeOptions&{/** Half size of the round it swims 
    c.a+=dt*.55/R;let tx=at[0]+Math.cos(c.a*2.0+c.s)*R,tz=at[2]+Math.sin(c.a*2.0+c.s)*R*.8,ty=at[1]+Math.sin(t*.11+c.s)*1.1;
    const near=1-ease(1.4,3.4,d);if(near>0){const w=near*5/Math.max(d,.3);tx-=dx*w;tz-=dz*w;ty+=near*1.2;}
    const low=floor(m.x,m.z)+.7;ty=Math.min(-.7,Math.max(ty,low+.2));
-   const push=.42+.42*c.amp*(.6+.4*Math.max(0,-Math.cos(c.q)));steer(m,tx,ty,tz,push*size,.42,.75,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));
+   const push=.42+.42*c.amp*(.6+.4*Math.max(0,-Math.cos(c.q)));steer(m,tx,ty,tz,push*size,.42,.75,dt);aside(m,dx,dy,dz,d,1.2,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));
    const see=(1-ease(3.5,8,d))*TURTLE.look,b=wrap(Math.atan2(dx,dz)-m.yaw),k=1-Math.exp(-dt*2);c.look+=((Math.abs(b)<2.2?clamp(b,-1,1)*see:0)-c.look)*k;c.nod+=(clamp(dy/Math.max(d,.5),-1,1)*see*.8-m.pitch*.3-c.nod)*k;c.up=.03*c.amp*Math.sin(c.q+.6);
    h.put(i,m.x,m.y-c.up,m.z,m.pitch+.05*c.amp*Math.sin(c.q+1.9),m.yaw,m.roll,size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;});
   h.show();}};}
