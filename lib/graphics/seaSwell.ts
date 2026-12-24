@@ -29,7 +29,7 @@ export function createSeaSwell(src:SwellSource){
  const {ocean}=src,m0=ocean.material as T.MeshStandardMaterial,mat=m0.clone(),{cell,n}=src.phone?SWELL.phone:SWELL.desk,half=n*cell/2,geo=new T.PlaneGeometry(n*cell,n*cell,n,n);geo.rotateX(-Math.PI/2);
  const at=new T.Vector4(0,0,half,0),you=new T.Vector4(),calm=Array.from({length:CALM},()=>new T.Vector4()),W=src.water,S=src.surf;
  mat.onBeforeCompile=(s,r)=>{m0.onBeforeCompile(s,r);Object.assign(s.uniforms,{uSwPic:S.uSfSea,uSwIsle:W.uIsleTex,uSwIsleBox:W.uIsleBox,uSwDeck:S.uSfAt,uSwAt:{value:at},uSwCalm:{value:calm},uSwYou:{value:you}});
-  s.vertexShader=s.vertexShader.replace('void main() {',()=>HEAD(src.coords)+'void main() {').replace('#include <project_vertex>',()=>'{vec2 h=swellAt((modelMatrix*vec4(transformed,1.)).xz);transformed.y+=h.y>.0005?h.x+.001:-30.;}\n#include <project_vertex>');};
+  s.vertexShader=s.vertexShader.replace('void main() {',()=>HEAD(src.coords)+'void main() {').replace('#include <project_vertex>',()=>/* where there is none: past the far plane at the same place on the screen, so nothing is painted under the flat sheet */'vec2 swH=swellAt((modelMatrix*vec4(transformed,1.)).xz);transformed.y+=swH.x+.003;\n#include <project_vertex>\nif(swH.y<.0005)gl_Position.z=gl_Position.w*2.;');};
  mat.customProgramCacheKey=()=>m0.customProgramCacheKey()+'-swell';mat.name='sea-swell';
  const mesh=new T.Mesh(geo,mat);mesh.name='surrounding-ocean-swell';mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.receiveShadow=ocean.receiveShadow;mesh.raycast=()=>{};mesh.renderOrder=ocean.renderOrder-.01;
  // the picture's height at a quarter of its size: what textureLod(.., 2.) reads
