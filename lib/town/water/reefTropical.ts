@@ -143,7 +143,7 @@ void main(){DK=dusk();
  vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
  col=under(col,vP,h);
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
- float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));/* a patch further out only blushes here: a flat dark shade lay on the sand like a stain (Dec 24) */sea*=1.-smoothstep(2.30,2.62,f.a)*vec3(.08,.20,.13);
+ float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));/* no shade for a patch further out: it lay on the sand like a grey stain (Dec 24) */
  // at sunset the bare sand lay as a brown bar (at night a grey one) behind the waves: there it takes the sea's own pale colour too, the light net and the corals stay (Dec 24)
  col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.7-.3*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h,1.)));
  gl_FragColor=vec4(col,1.);
