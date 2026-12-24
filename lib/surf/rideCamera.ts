@@ -14,7 +14,7 @@ export const EXIT={x:.62,y:.5,D:-.75} as const;
 /** Inside the tunnel the lens rides close behind the surfer, however big the wave: metres behind, metres from the feet towards the middle of the tube. */
 export const INSIDE={behind:[3.2,4.3],over:1.5} as const;/* [upright, on its side] */
 /** The four views the camera button steps through. */
-export const VIEWS=['behind','side','close','eyes'] as const;export type RideViewName=typeof VIEWS[number];
+export const VIEWS=['behind','side','close','eyes','slow'/* SHOT hook: rideShot.ts, from Behind */] as const;export type RideViewName=typeof VIEWS[number];
 /** Waiting for a wave: height of the lens, metres over a passing swell, fastest climb (m/s, more on a big wave) and how softly it begins (m/s2); look down at the sea by this much (rad). */
 const WAIT={up:2.05,dry:.95,speed:3.2,ease:8,look:-.067} as const;
 /** The surfer's room in the picture, -1..1 from its middle: under the writing at the top, above the buttons. */

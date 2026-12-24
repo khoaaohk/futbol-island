@@ -20,13 +20,13 @@ export const MOOD:Record<string,Mood>={
 };
 const lin=(h:string,v:T.Vector3)=>{const c=new T.Color(h);return v.set(c.r,c.g,c.b);};
 
-export type DuckUniforms=WaterUniforms&Record<string,{value:unknown}>&{uOff:{value:T.Vector3};uLightC:{value:T.Vector3};uFoamC:{value:T.Vector3};uShadeC:{value:T.Vector3};uSkyK:{value:number};uFloor:{value:number};uReefAt:{value:T.Vector3}};
+export type DuckUniforms=WaterUniforms&Record<string,{value:unknown}>&{uOff:{value:T.Vector3};uLightC:{value:T.Vector3};uFoamC:{value:T.Vector3};uShadeC:{value:T.Vector3};uSkyK:{value:number};uFloor:{value:number};uReefAt:{value:T.Vector3};uThru:{value:number}};
 /** The under-water set of numbers, sharing the wave's own (tables, pictures, sky). */
 export function duckUniforms(surf:SurfUniforms):DuckUniforms{
  const U=waterUniforms() as DuckUniforms;
  for(const n of ['uWaveTab','uWaveArc','uWave','uRun','uFlow','uRipple','uReefTop','uReefBed','uSun','uSunCol','uLow','uMid','uZenith','uSunH','uGem','uLeaf','uGold','uLean'] as const)(U as Record<string,unknown>)[n]=surf[n];
  (U as Record<string,unknown>).uSkyGlow=surf.uGlow;
- U.uOff={value:new T.Vector3()};U.uLightC={value:new T.Vector3(1,1,1)};U.uFoamC={value:new T.Vector3(1,1,1)};U.uShadeC={value:new T.Vector3()};U.uSkyK={value:1};U.uFloor={value:-4};U.uReefAt={value:new T.Vector3(0,0,1/24)};U.uSight.value=44;
+ U.uOff={value:new T.Vector3()};U.uLightC={value:new T.Vector3(1,1,1)};U.uFoamC={value:new T.Vector3(1,1,1)};U.uShadeC={value:new T.Vector3()};U.uSkyK={value:1};U.uFloor={value:-4};U.uReefAt={value:new T.Vector3(0,0,1/24)};U.uSight.value=44;U.uThru={value:0};
  return U;}
 const fwd=new T.Vector3();
 export function setDuckMood(U:DuckUniforms,surf:SurfUniforms,sky:string){
@@ -58,7 +58,7 @@ void main(){// the same curve as surfWave.ts, without the small life of the lip
  float flow=t>.525?q.x*H+e:P.x;vK=vec4(uRun.z+P.z,flow+uRun.y,D,q.y*H);
  vP=vec3(P.x-uOff.x,P.y,P.z+uOff.z);vN=N;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
  fragmentShader:`${WATER(rays)}${SKY_GLSL.replace('uZenith,uGlow;','uZenith,uSkyGlow;').replace('+uGlow*k','+uSkyGlow*k')}
-varying vec3 vP,vN;varying vec4 vK,vF;uniform sampler2D uSwell,uFlow,uReefBed;uniform vec4 uWave;uniform vec3 uGem,uLeaf,uGold,uFoamC,uShadeC,uReefAt;uniform float uSkyK,uFloor,uLean;
+varying vec3 vP,vN;varying vec4 vK,vF;uniform sampler2D uSwell,uFlow,uReefBed;uniform vec4 uWave;uniform vec3 uGem,uLeaf,uGold,uFoamC,uShadeC,uReefAt;uniform float uSkyK,uFloor,uLean,uThru;
 void main(){
  vec3 v=vP-uCam;float L=length(v);v/=L;float H=uWave.x,far=smoothstep(8.,34.,L),up=smoothstep(.02,.62,vF.z);
  // small ripples lean the big wave
@@ -84,9 +84,16 @@ void main(){
  vec3 foam=mix(mix(uShadeC,uAhead,.45)*.80,uFoamC,smoothstep(.34,.70,bill+.10*(1.-fo)));col=mix(col,foam,m*.94);
  col=mix(col,uGem*.42*uLightC,vF.y*.45*(1.-m));
  float wd=max(0.,L-1.5);vec3 keep=exp(-wd*vec3(.052,.030,.026));
- gl_FragColor=vec4(mix(waterTint(v),col,keep)+(uGlow*.75+.08)*sunRays(v,L)*.8,1.);${FINISH}}`});
+ gl_FragColor=vec4(mix(waterTint(v),col,keep)+(uGlow*.75+.08)*sunRays(v,L)*.8,1.);
+ // rideShot.ts: from inside the wall you see out through it where the surfer is
+ if(uThru>0.){vec3 to=normalize(uDiver+vec3(0.,.7,0.)-uCam);float see=smoothstep(.10,.99,dot(v,to));
+  // blue water with the light standing in it: the sun's lines run through the skin, warm where they are bright
+  vec3 w=mix(mix(uAhead,uGem*uLightC,.30)*(.80+.35*up),uUp,.10+.30*smoothstep(-.15,.75,v.y));float l=smoothstep(.40,.92,line);w+=(uUp*.35+uGlow*.38+.05)*l*(.35+.65*up)+uUp*.22*smoothstep(.30,.80,net)*(1.-up);
+  w=mix(w,foam,m*.72);w+=(uGlow*.75+.08)*sunRays(v,L)*.7;gl_FragColor=vec4(w,1.-(.66*see*see+.03)*(1.-.55*m)*(1.-.42*l)*(1.-.22*smoothstep(.35,.85,net)));}${FINISH}}`});
  let mesh=new T.Mesh(new T.BufferGeometry(),mat),H=0;mesh.frustumCulled=false;mesh.name='duck-belly';mesh.renderOrder=4;
- return{mesh,/** The mesh follows the size of the wave. */size(h:number,tier:0|1|2){if(Math.abs(h-H)<.01)return;H=h;mesh.geometry.dispose();mesh.geometry=waveGeometry(tier,h);},dispose(){mesh.geometry.dispose();mat.dispose();}};}
+ // the same skin, see-through, for the flight inside the wall: a twin, so nothing is compiled while it flies
+ const clear=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,transparent:true,forceSinglePass:true,vertexShader:mat.vertexShader,fragmentShader:mat.fragmentShader}),skin=new T.Mesh(mesh.geometry,clear);skin.frustumCulled=false;skin.name='duck-skin';skin.renderOrder=4;
+ return{mesh,skin,/** The mesh follows the size of the wave. */size(h:number,tier:0|1|2){if(Math.abs(h-H)<.01)return;H=h;mesh.geometry.dispose();skin.geometry=mesh.geometry=waveGeometry(tier,h);},dispose(){mesh.geometry.dispose();mat.dispose();clear.dispose();}};}
 
 /** Where a parcel of white water is: thrown down where the lip lands, dragged under, up again behind the wave. `a` = four dice. Returns place and (age, strength). */
 const PLUME=`${WAVE_GLSL}uniform vec4 uWave,uRun;uniform vec3 uOff;
@@ -115,12 +122,12 @@ export const TRAIL=44;
 export function createFizz(U:DuckUniforms,n:number,specks:number){
  const all=n+specks+TRAIL,p=new Float32Array(all*3),k=new Float32Array(all*4),kind=new Float32Array(all),r=dice(7);for(let i=0;i<all;i++){for(let j=0;j<4;j++)k[i*4+j]=r();kind[i]=i<n?0:i<n+specks?1:2;if(kind[i]===1)for(let j=0;j<3;j++)p[i*3+j]=r()*18;if(kind[i]===2)k[i*4]=-99;}
  const g=new T.BufferGeometry(),P=new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage),K=new T.BufferAttribute(k,4).setUsage(T.DynamicDrawUsage);g.setAttribute('position',P);g.setAttribute('aA',K);g.setAttribute('aT',new T.BufferAttribute(kind,1));
- const m=new T.ShaderMaterial({uniforms:{...U,uPx:{value:900}},transparent:true,depthWrite:false,vertexShader:`uniform float uTime,uPx;uniform vec3 uCam;attribute vec4 aA;attribute float aT;varying float vA,vB;varying vec3 vP;${PLUME}
+ const m=new T.ShaderMaterial({uniforms:{...U,uPx:{value:900}},transparent:true,depthWrite:false,vertexShader:`uniform float uTime,uPx,uThru;uniform vec3 uCam;attribute vec4 aA;attribute float aT;varying float vA,vB;varying vec3 vP;${PLUME}
 void main(){vec3 p;float a,s;vB=1.;
  if(aT<.5){float age,force;p=plume(aA,1.7+.8*aA.y,age,force);p+=(vec3(aA.y,aA.z,aA.w)-.5)*vec3(.7,.42,.7)*uWave.x*(.3+age);a=force*smoothstep(0.,.06,age)*(1.-age*age)*.95;s=.012+.034*aA.w*aA.w;}
  else if(aT<1.5){p=position+vec3(sin(uTime*.31+aA.y*30.)*.6,-uTime*.05,cos(uTime*.23+aA.w*30.)*.6);p=mod(p-uCam+9.,18.)-9.+uCam;a=.42;s=.008+.012*aA.y;vB=0.;}
- else{float t=uTime-aA.x;p=position;p.y+=t*.75+t*t*.35;p.x+=sin(aA.y*30.+t*7.)*.05;p.z+=cos(aA.z*30.+t*6.)*.05;a=t<0.||t>2.2?0.:.95*(1.-smoothstep(1.3,2.2,t));s=(.014+.040*aA.w*aA.w)*(.6+min(1.,t));}
- float L=distance(p,uCam);a*=smoothstep(.35,1.1,L)*exp(-L*.05);if(p.y>-.03)a=0.;vP=p;vA=a;vec4 q=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position=a<.01?vec4(2.,2.,2.,1.):q;gl_PointSize=clamp(s*uPx/q.w,1.5,uPx*.045);}`,
+ else{float t=uTime-aA.x;p=position;p.y+=t*.75+t*t*.35;p.x+=sin(aA.y*30.+t*7.)*.05;p.z+=cos(aA.z*30.+t*6.)*.05;a=t<0.||t>2.2?0.:.95*(1.-smoothstep(1.3,2.2,t));s=(.014+.040*aA.w*aA.w)*(.6+min(1.,t))*(1.+.35*uThru);}
+ float L=distance(p,uCam);a*=smoothstep(.35,1.1,L)*exp(-L*.05);if(p.y>-.03+uThru*9.)a=0.;/* inside the wall the water stands higher */vP=p;vA=a;vec4 q=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position=a<.01?vec4(2.,2.,2.,1.):q;gl_PointSize=clamp(s*uPx/q.w,1.5,uPx*.045);}`,
  fragmentShader:`${WATER(0)}varying float vA,vB;varying vec3 vP;uniform vec3 uFoamC;
 void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;vec3 t=waterTint(normalize(vP-uCam));float ring=smoothstep(.45,.85,r)*(1.-smoothstep(.92,1.,r)),hi=smoothstep(.42,.12,length(q-vec2(-.30,-.36)));
  gl_FragColor=vec4(vB>.5?mix(t*1.4+.10,uFoamC,clamp(hi+ring*.6,0.,1.)):t*1.15+.22,vB>.5?(ring*.8+hi+.16)*vA:vA*(1.-r*r));${FINISH}}`});

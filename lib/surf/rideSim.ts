@@ -79,7 +79,7 @@ export function createRideSim(o:RideOptions={}){
  const S={
   phase:'sit' as RidePhase,/** Seconds in this phase. */pt:0,time:0,
   /** This wave: its shape and its own clock (waveAt's time). */
-  spec:small as WaveSpec,waveTime:0,seaX:0,waveNo:0,letGo:false,
+  spec:small as WaveSpec,/** SHOT hook: 1 = seen in slow motion, you cannot fall; 2 = the lens is under water as well. */shot:0,waveTime:0,seaX:0,waveNo:0,letGo:false,
   /** Off the wave: metres from the wave (x) and along the crest (z). On it: D, height s, t. */
   x:40,z:0,D:9,s:.5,t:1,
   th:PI/2,thRate:0,v:0,
@@ -146,7 +146,7 @@ export function createRideSim(o:RideOptions={}){
   S.nose.x=x*l;S.nose.y=y*l;S.nose.z=z*l;S.normal.x=n.x;S.normal.y=n.y;S.normal.z=n.z;S.pos.x=at.pos.x;S.pos.y=at.pos.y;S.pos.z=at.pos.z;
  };
  const turnTo=(want:number,rate:number,dt:number)=>{const a=rate*rate*(want-S.th)-2*.92*rate*S.thRate;S.thRate+=a*dt;S.th+=S.thRate*dt;};
- const fall=(cause:FallCause)=>{if(cause==='foam'&&S.tubeTime>.8)gain('tunnel',Math.pow(S.tubeTime,1.15)*25);/* the time in there still counts, a little */S.cause=cause;S.falls++;S.lastTube=S.tubeTime;closeTube();covered=false;x0=S.pos.x;y0=S.pos.y;fellNow=true;go('fall');say('fall',cause==='foam'?1:.8);};
+ const fall=(cause:FallCause)=>{if(S.shot&&S.phase==='ride')return;/* SHOT hook */if(cause==='foam'&&S.tubeTime>.8)gain('tunnel',Math.pow(S.tubeTime,1.15)*25);/* the time in there still counts, a little */S.cause=cause;S.falls++;S.lastTube=S.tubeTime;closeTube();covered=false;x0=S.pos.x;y0=S.pos.y;fellNow=true;go('fall');say('fall',cause==='foam'?1:.8);};
  const closeTube=()=>{tubeRide=Math.max(tubeRide,S.tubeTime);S.tubeBest=Math.max(S.tubeBest,S.tubeTime);S.inTunnel=false;};
  const stand=(g:StandGrade)=>{S.grade=g;S.wobble=g==='wobbly'?1:g==='good'?.35:0;S.s=clamp(S.s,.3,.72);S.v=S.spec.peelSpeed;go('popup');S.stands++;S.missed=0;say('stand',g==='perfect'?1:g==='good'?.7:.4);};
  const gradeOf=(late:number)=>{const a=Math.abs(late);return a<=G.perfect?'perfect':a<=G.good?'good':'wobbly';};
@@ -362,7 +362,7 @@ export function createRideSim(o:RideOptions={}){
    case'lift':lift(i,dt);break;
    case'duck':dive(i,dt);break;// DUCK hook
    case'popup':S.rideTime+=dt;S.ring=0;if(S.pt<G.popup)S.th+=(-.28-S.th)*(1-Math.exp(-dt*6));ride(i,dt,0);if(S.pt>=G.popup&&S.phase==='popup'){if(S.grade==='perfect')S.v+=1.2;else S.v=Math.min(S.v,S.spec.peelSpeed);go('ride');auto=false;}break;
-   case'ride':S.rideTime+=dt;S.flow=Math.max(0,S.flow-dt*.045);ride(i,dt,1);break;
+   case'ride':if(S.shot){lipT=foamT=0;S.danger=0;}/* SHOT hook */S.rideTime+=dt;S.flow=Math.max(0,S.flow-dt*.045);ride(i,dt,1);break;
    case'air':S.rideTime+=dt;S.flow=Math.max(0,S.flow-dt*.03);air(i,dt);break;
    case'kickout':kickout(dt);break;
    case'fall':fallen(dt);break;

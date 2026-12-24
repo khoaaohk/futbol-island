@@ -19,6 +19,7 @@ import {createSurfer} from './rideSurfer';
 import {createFriends} from './rideFriends';
 import {createRideAudio} from './rideAudio';
 import {createDuckHost} from './duckHost';// DUCK hook
+import {createShot} from './rideShot';// SHOT hook
 
 export interface RideView{/** What the big button does now. */button:'wait'|'paddle'|'letgo'|'low'|'hold'|'pass'|'grab'|'dive'/* DUCK hook */|'none';line:string;tunnel:boolean;/** 0 behind, 1 side, 2 close and low, 3 your own eyes. */camera:number;riding:boolean;air:boolean}
 export interface RideHostOptions{world?:SurfOptions;assist?:number;first?:boolean;seed?:number;level?:number;seedLook?:Partial<CharacterCustomization>;onEvent?:(e:RideEvent,strength:number)=>void}
@@ -27,6 +28,7 @@ function ownLook():CharacterCustomization{try{const raw=localStorage.getItem('fu
 
 /** The spray wears the water's own colours, day or sunset. */
 const waterColours=(world:SurfWorld)=>{let u:Record<string,{value:unknown}>|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uFoam)u=k.uniforms;});return u?{foam:u.uFoam.value as T.Color,shade:u.uShade.value as T.Color,sun:u.uSunCol.value as T.Color}:undefined;};
+const NOTHING:RideInput={x:0,y:0,hold:false,touch:false,dive:false};// SHOT hook
 const VIEW_KEY='futbol-island-surf-view';
 /** The light on everybody who surfs, by the time of day: sky, water from below, its strength, sun or moon, its strength, where it stands. */
 const FIGURES:Record<string,readonly [string,string,number,string,number,readonly [number,number,number]]>={day:['#f4fbff','#4fa7ad',2.1,'#fff1d2',2.3,[6,9,5]],sunset:['#ffe4da','#8a86b4',2.05,'#ffc48c',2.3,[8,6.5,2]],night:['#c4d2ff','#4a6aa8',1.8,'#dbe6ff',1.75,[6,9,-3]]};
@@ -37,13 +39,13 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  /* the player's own backpack, as on the island: closed, in the kit's colours */const pack=wearBackpack(rig.root,playerOutfit(look));
  const surfer=createSurfer(rig.root,undefined,waterColours(world),sea),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun}),audio=createRideAudio();world.scene.add(surfer.root,friends.root,sky,sun,sun.target);
  const under=createUnder(world,surfer,rig.root,friends);/* legs and board through the water */
- const duck=createDuckHost(world,surfer);// DUCK hook
+ const duck=createDuckHost(world,surfer),shot=createShot();// DUCK hook, SHOT hook
  /** A big wave throws its water higher. */const heft=()=>Math.min(1.5,Math.pow(sim.state.spec.H/2.8,.35));
  const events:((e:RideEvent,s:number)=>void)[]=[];if(o.onEvent)events.push(o.onEvent);
  let breath=0,glow=0,flash=0;let face:BeanExpression='neutral',camera=0;try{camera=Math.max(0,VIEWS.indexOf(localStorage.getItem(VIEW_KEY) as typeof VIEWS[number]));}catch{/* private browsing */}const feel:RideInput={x:0,y:0,hold:false,touch:false};const mood=(e:BeanExpression)=>{if(e!==face){face=e;rig.setExpression(e);}};
  const sim=createRideSim({spec:world.spec,assist:o.assist,first:o.first,seed:o.seed??Math.floor(Math.random()*1e6),level:o.level,onEvent:(e,s)=>{coach.event(e,sim.state,s);audio.event(e,s,sim.state);
   if(e==='stand')surfer.burst(sim.state,14,2.6);else if(e==='snap')surfer.fan(sim.state,90,(3.2+2.6*s)*heft());else if(e==='turn')surfer.fan(sim.state,170,(3.8+3.2*s)*heft());else if(e==='cutback')surfer.fan(sim.state,110,3.6*heft());else if(e==='air')surfer.fan(sim.state,90,(3.6+2.6*s)*heft());else if(e==='land')surfer.fan(sim.state,100,(3+1.4*s)*heft());else if(e==='bicycle')surfer.burst(sim.state,16,3);else if(e==='fall')surfer.burst(sim.state,44,4.6);else if(e==='tunnelOut'){surfer.spit(sim.state,s);cam.breathe(.6+.4*s);breath=.0001;glow=s;}else if(e==='surface')surfer.burst(sim.state,16,2.2);
-  duck.event(e,s,sim.state,friends.root);/* DUCK hook */for(const f of events)f(e,s);}});
+  shot.event(e);/* SHOT hook */duck.event(e,s,sim.state,friends.root);/* DUCK hook */for(const f of events)f(e,s);}});
  const S=sim.state;const run=(()=>{let u:T.Vector4|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uRun)u=k.uniforms.uRun.value as T.Vector4;});return u;})();
  let spec=S.spec;world.setSpec(spec);/* the first small wave is drawn small too */const still=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):null;
  const view:RideView={button:'wait',line:'',tunnel:false,camera,riding:false,air:false};let shown:RideView={...view};const watchers=new Set<()=>void>(),frames=new Set<()=>void>();
@@ -56,13 +58,14 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  world.step=dt=>{
   // Time itself breathes: half a second of slow water as the tunnel lets you go, a little of it at the top of a jump.
   dt=Math.min(dt,.1);if(breath>0){breath+=dt;if(breath>1.1)breath=0;}
-  const wanted=breath>0&&breath<.42?.4:S.phase==='air'?.92:S.phase==='duck'?duck.pace(S)/* DUCK hook */:1;pace+=(wanted-pace)*(1-Math.exp(-dt*(wanted<pace?16:4.5)));flash=breath>0?Math.min(1,breath/.1)*Math.pow(Math.max(0,1-breath/1.1),2)*(.35+.4*glow):0;
-  const real=dt;dt*=pace;/* seen from the side the wave stands behind you: only up and down steer there */feel.x=camera===1&&S.phase==='ride'?0:input.x;feel.y=input.y;feel.hold=input.hold;feel.touch=input.touch;feel.dive=input.dive;/* DUCK hook */sim.update(dt*slow,feel);
+  const wanted=shot.on?shot.pace/* SHOT hook */:breath>0&&breath<.42?.4:S.phase==='air'?.92:S.phase==='duck'?duck.pace(S)/* DUCK hook */:1;pace+=(wanted-pace)*(1-Math.exp(-dt*(wanted<pace?16:4.5)));flash=breath>0?Math.min(1,breath/.1)*Math.pow(Math.max(0,1-breath/1.1),2)*(.35+.4*glow):0;
+  const real=dt;dt*=pace;const own=shot.on?NOTHING:input;/* SHOT hook: the ride steers itself *//* seen from the side the wave stands behind you: only up and down steer there */feel.x=camera===1&&S.phase==='ride'?0:own.x;feel.y=own.y;feel.hold=own.hold;feel.touch=own.touch;feel.dive=own.dive;/* DUCK hook */sim.update(dt*slow,feel);
   relight();if(S.spec!==spec){spec=S.spec;world.setSpec(spec);}
   world.time=S.waveTime;const calm=!!still?.matches;
   Object.assign(now,world.sea);now.clock=S.time%3600;now.run=((S.seaX%WRAP)+WRAP)%WRAP;if(onOpenSea(S))floatOn(S,S,now);for(const m of sim.mates.all)if(m.seen>0&&m.pos.y===0&&(m.phase==='sit'||m.phase==='paddle'))floatOn(m,S,now);
   cam.setView(camera);cam.update(S,dt*slow,world.camera.aspect,calm);
   duck.move(cam.view,S,dt*slow,world.camera.aspect,calm);// DUCK hook
+  if(shot.look(S,camera===4,cam.view.inside,real,!calm&&duck.canPass))duck.arrive(S);shot.update(cam.view,S,real,dt*slow,world.camera.aspect);duck.pass(shot);// SHOT hook
   ringUp+=((S.phase==='sit'?.5:.2)-ringUp)*(1-Math.exp(-dt*3.2));const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
   mood(S.phase==='duck'?duck.face(S)/* DUCK hook */:S.phase==='fall'?'surprised':S.phase==='back'||S.joy>.1||S.phase==='kickout'?'happy':S.lipNear>.2||S.foamNear>.2||S.wobble>.5?'surprised':S.inTunnel?'focused':S.phase==='paddle'||S.phase==='lift'?'determined':S.phase==='ride'?'happy':'neutral');
   surfer.update(S,dt*slow,calm,/* hidden only while the lens is really in your head: seen from outside you are always whole, also when the view changes on the way */c.first>.9||S.phase==='duck'&&c.first>.5&&Math.hypot(c.x-S.pos.x,c.y-S.pos.y,c.z-S.pos.z)<1.6||Math.hypot(c.x-S.pos.x-S.normal.x*1.1,c.y-S.pos.y-S.normal.y*1.1,c.z-S.pos.z-S.normal.z*1.1)<.9);
@@ -72,8 +75,9 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   view.line=coach.line;view.tunnel=S.inTunnel&&S.phase==='ride';view.camera=camera;view.air=S.phase==='air';view.riding=S.phase==='ride'||S.phase==='popup'||S.phase==='air';
   view.button=S.phase==='air'?'grab':S.phase==='ride'&&sim.mates.ball.place==='yours'&&!S.inTunnel?sim.mates.ready()>=0?'pass':'hold':view.riding?'low':S.phase==='lift'||S.phase==='paddle'&&S.eta<.32?'letgo':(S.phase==='sit'||S.phase==='paddle')?S.letGo||S.eta>6?'wait':'paddle':'none';
   if(duck.offers(S))view.button='dive';// DUCK hook
+  if(shot.on){view.button='none';view.line='';view.tunnel=false;}// SHOT hook
   if(view.line!==shown.line||view.button!==shown.button||view.tunnel!==shown.tunnel||view.camera!==shown.camera||view.riding!==shown.riding){shown={...view};watchers.forEach(f=>f());}
-  frames.forEach(f=>f());if(!duck.draw(S,dt*slow))draw(dt);// DUCK hook
+  frames.forEach(f=>f());if(!duck.draw(S,dt*slow,real))draw(dt);// DUCK hook
  };
  const unhook=world.onFrame(()=>{if(run){run.x=S.time%3600;run.y=((S.seaX%WRAP)+WRAP)%WRAP;}});
  return{world,sim,state:S,input,rig,surfer,camera:cam.view,
@@ -81,7 +85,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   /** Called every frame after the ride moved (the HUD's ring and clock: written straight to the page, no React). */
   onDraw(f:()=>void){frames.add(f);return()=>{frames.delete(f);};},
   /** A tap skips what only needs watching. */
-  skip(){sim.skip();},
+  skip(){sim.skip();shot.skip();/* SHOT hook */},
   /** For films: a fall, now, for this reason. */
   wipe:sim.fall,
   /** The camera button: the next of the four views, kept for the next visit. */
@@ -91,7 +95,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   setSlow(v:number){slow=v;},
   /** Where the surfer is on the screen, 0..1; z > 1 = behind. */
   surferOnScreen(out:{x:number;y:number}){/* through your own eyes you are not in the picture: the ring closes in its middle, round the coming wave */if(cam.view.first>.5){out.x=.5;out.y=.42;return true;}screen.set(S.pos.x,S.pos.y+ringUp,S.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;return screen.z<1;},
-  audio,mates:sim.mates,friends,duck,
+  audio,mates:sim.mates,friends,duck,shot,
   /** 0..1: the light that meets you at the mouth of the tunnel. */
   get flash(){return flash;},
   /** The ring that closes on the right moment: to stand up (on you) or to pass (on your friend). `k` 1 = far, 0 = now. False = no ring. */
