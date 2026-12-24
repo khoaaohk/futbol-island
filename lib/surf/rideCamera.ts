@@ -70,7 +70,7 @@ export function createRideCamera(sea:(x:number,z:number,S:State)=>number=()=>0){
    const gap=mix(clamp((1-.3*wC*(1-close))*(Math.min(D,S.D+(S.D-D)*1.6)+mix(.94,.6,big))*H,Math.min(2.5,.8*H),back),INSIDE.behind[side_]*(1-.3*wC),deeper),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into);let ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(Math.max(gap,mix(tall?4.5:3.8,INSIDE.behind[side_],deeper)*ease(into*1.7-.2)),into>.5?room:gap)):Math.min(gap+open_+(tall?1.5:.4)*S.watch.k*(1-into),Math.max(gap,(S.D+mix(.95,.62+.5*ease((S.D-.45)/.5)*S.watch.k,big))*H)/* never back to where the lip comes down */),r);
    if(wC>0){const o=wC*(1-into);ex=mix(ex,mix(4.1+.8*far_,Math.max(1.2,ex*.62),r),o);ey=mix(ey,mix(.95,.62+.2*big-P.y*.12,r),o);}
    if(wS>0){// from the side: waiting, along the line of surfers with the sea coming in from one side; riding, from the open water, the whole wall behind the surfer; in the tunnel, from the mouth
-    const far=(tall?7.6:6.4)+(tall?5.2:3.6)*big+2.6*fly,front=Math.min(S.D+(tall?5.6:6.2)/H,Math.max(.72,S.D+4.2/H)),in_=ease((.75-S.D)/.55)*(tube||S.phase==='fall'?1:0),mid=ease((.72-front)/.7);
+    const far=(tall?7.2:6.2)+(tall?3.4:2.6)*big+2.6*fly,front=Math.min(S.D+(tall?5.6:6.2)/H,Math.max(.72,S.D+4.2/H)),in_=ease((.75-S.D)/.55)*(tube||S.phase==='fall'?1:0),mid=ease((.72-front)/.7);
     const sx=mix(mix(2.6,far-Math.min(P.x,3)*.45,r),mix(.9*H+1.2,.2*H,mid)-P.x,in_),sy=mix(mix(1.35+.5*after,1+.18*H*big-P.y*.5,r),mix(.42*H,.44*H,mid)-P.y,in_),sz=dir*mix(mix(tall?-6.6:-5.9,1.6+.8*big,r),(front-S.D)*H,in_);
     ex=mix(ex,sx,wS);ey=mix(ey,sy,wS);ez=mix(ez,sz,wS);}
    // Looking at: the horizon behind the surfer | the wall ahead | the exit.

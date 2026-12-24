@@ -28,14 +28,17 @@ vec2 h2(vec2 p){return vec2(h(p),h(p+17.3));}
 /** Foam lace: thin walls between round holes. */
 float lace(vec2 p,float thick){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),o=g+.5+.38*sin(time*1.7+6.28*h2(i+g))-f;float d=dot(o,o);if(d<a){b=a;a=d;}else if(d<b)b=d;}
  float e=sqrt(b)-sqrt(a),w=fwidth(e)+.02;return 1.-smoothstep(thick-w,thick+w,e);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
+/** Torn streaks along the flow: water that was cut, no cells to recognise. */
+float streak(vec2 p){return smoothstep(.42,.72,vn(p)*.6+vn(p*vec2(2.1,2.7)+9.)*.4);}
 void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark=0.,on=show;vec3 c;
  if(u>1.5){// the hand: a white line cut in the wall (q.y across), and the thin sheet that peels off it (u = 3 .. 4)
-  float back=q.x,sheet=step(2.5,u),l=lace(vec2(back*6.+run*1.6,q.y*(sheet>.5?2.4:3.)+(sheet>.5?-time*2.:0.)),.2+.5*(1.-back));on=hand;
+  float back=q.x,sheet=step(2.5,u),l=streak(vec2(back*5.+run*1.4+floor(sheet)*3.,(sheet>.5?(u-3.)*5.-time*3.:q.y*4.)));on=hand;
   white=sheet>.5?l*(1.-smoothstep(.45,1.,u-3.+.2*sin(back*19.+time*9.)))*(1.-smoothstep(.45,1.,back)):mix(l,1.,smoothstep(.3,.0,back)*(1.-abs(q.y)))*(1.-smoothstep(.3,1.,abs(q.y)))*(1.-smoothstep(.4,1.,back));c=mix(foam,sun,.25*sheet);}
  else if(u<.001){// lying on the water
   float behind=smoothstep(.75,-1.,a),tail=smoothstep(-.8,-1.1,a),turn=max(0.,s*side)*carve,wide=(.035+.13*speed)*(.35+behind)+turn*.34*behind+tail*(.05+.1*speed+.1*stall+.05*(-1.-a))*narrow;
-  float far=1.-smoothstep(-2.2,-3.1,a),d=mix(max(0.,sd),max(0.,abs(out_)-.16),tail);vec2 p=vec2(a*2.6+run*1.1,out_*5.2+.25*sin(a*3.+run));
-  float near_=1.-smoothstep(wide*.25,wide,d),l=lace(p,.08+.3*near_*near_)*(.75+.25*lace(p*.47+3.,.3)),f=near_*mix(l,1.,smoothstep(.8,1.,near_)*.45*(1.-tail*.8));
+  float far=1.-smoothstep(-2.2,-3.1,a),d=mix(max(0.,sd),max(0.,abs(out_)-.16),tail);vec2 p=vec2(a*4.4+run*1.9,out_*10.5+.5*sin(a*2.3+run)+.3*sin(a*7.1-run*1.3));
+  float near_=1.-smoothstep(wide*.25,wide*(.7+.6*vn(vec2(a*3.+run*1.9,s*4.))),d),l=lace(p+.6*vec2(sin(p.y*.7+run),sin(p.x*.9)),.05+.3*near_*near_)*(.45+.55*lace(p*vec2(1.9,2.3)+5.,.34)),torn=streak(vec2(a*1.7+run*1.2,out_*13.)),f=near_*mix(mix(l*(.35+.65*vn(p*.31+run*.2)),torn,.62),1.,smoothstep(.8,1.,near_)*.45*(1.-tail*.8));
   f*=smoothstep(.95,.55,a)*far*smoothstep(.04,.3,speed);
   // the bow wave: a thin curl that leaves the front third and runs back along the rails
   float bow=abs(sd-.05-.2*clamp(.62-a,0.,1.)*(.5+speed)),b=(1.-smoothstep(.012,.05+.03*speed,bow))*smoothstep(1.0,.8,a)*smoothstep(-.7,.4,a)*speed*(.45+.55*lace(p*1.3,.3));
@@ -46,7 +49,7 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
   dark=.5*exp(-max(0.,sd)*7.5)*smoothstep(1.25,.8,a)*smoothstep(-1.75,-.95,a);
   c=mix(shade,foam,.55+.45*smoothstep(.2,1.,near_*.6+.5*l));
  }else{// a sheet of water standing on the rail, torn at its top
-  float t=u,l=lace(vec2(a*4.2+run*1.5,t*2.2-time*1.6),.16+.42*(1.-t));white=mix(1.,l,smoothstep(.05,.5,t))*(1.-smoothstep(.55,1.,t+.25*sin(a*17.+run*3.)))*.92;c=mix(foam,mix(shade,sun,.55),.25+.45*t);}
+  float t=u,l=lace(vec2(a*9.+run*2.2,t*3.6-time*2.),.16+.42*(1.-t));white=mix(1.,l,smoothstep(.05,.5,t))*(1.-smoothstep(.55,1.,t+.25*sin(a*17.+run*3.)))*.92;c=mix(foam,mix(shade,sun,.55),.25+.45*t);}
  white*=on;dark*=on;float A=white+dark*(1.-white);if(A<.01)discard;gl_FragColor=vec4((c*white+deep*dark*(1.-white))/A,A);
  #include <colorspace_fragment>
 }`;
@@ -88,7 +91,7 @@ export function createWash(water:Water){
      for(let m=0;m<UP;m++){const u=m/(UP-1),j=(FLOOR+e*SHEET+i*UP+m)*3,out=sg*h*(.95*u+.25*u*u),y=h*(1.15*u-.42*u*u)*.95-.02,back=-h*1.1*u;pos[j]=d.x+r.x*out+n0.x*y+f.x*back;pos[j+1]=d.y+r.y*out+n0.y*y+f.y*back;pos[j+2]=d.z+r.z*out+n0.z*y+f.z*back;}}}
    // the hand's line runs back along the wall and up with its water; the sheet stands on it
    const up_=hand.t<s.t?-1:1;for(let i=0;i<LINE;i++){const m=i/(LINE-1),D=hand.D-m*(1.5+.5*U.stall.value)/H;for(let h=0;h<5;h++){const j=(HAND+i*5+h)*3;if(hand.on<=0){pos[j]=pos[j+1]=pos[j+2]=0;continue;}
-     const sheet=h>2,w=(.008+.05*m)*(1+.6*U.stall.value)/H;waveAt(D,clamp(hand.t+(up_*m*.03+(sheet?0:(h-1)*w*.3)),0,1),W,spec,p);const y=sheet&&h===4?(.16+.2*U.stall.value)*big*Math.sin(Math.PI*Math.min(1,.18+m*.9)):.012;pos[j]=p.pos.x+p.normal.x*y;pos[j+1]=p.pos.y+p.normal.y*y-(h===4?.1*m:0);pos[j+2]=p.pos.z+p.normal.z*y;}}
+     const sheet=h>2,w=(.004+.016*m)*(1+.6*U.stall.value)/H;waveAt(D,clamp(hand.t+(up_*m*.03+(sheet?0:(h-1)*w*.3)),0,1),W,spec,p);const y=sheet&&h===4?(.07+.13*U.stall.value)*big*Math.sin(Math.PI*Math.min(1,.18+m*.9)):.012;pos[j]=p.pos.x+p.normal.x*y;pos[j+1]=p.pos.y+p.normal.y*y-(h===4?.1*m:0);pos[j+2]=p.pos.z+p.normal.z*y;}}
    at.needsUpdate=true;},
   relight(w:Water,deep:string){uniforms.foam.value.copy(w.foam);uniforms.shade.value.copy(w.shade);uniforms.sun.value.copy(w.sun);uniforms.deep.value.set(deep);},
   dispose(){mesh.removeFromParent();g.dispose();mesh.material.dispose();},

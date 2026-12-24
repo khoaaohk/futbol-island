@@ -7,9 +7,10 @@ import {wearBackpack} from '../graphics/backpack';
 import {createPlayer} from '../graphics/player';
 import {BEAN_PRESETS,DEFAULT_CUSTOMIZATION,beanLookFor,playerOutfit,sanitizeCustomization,type CharacterCustomization} from '../town/customization';
 import type {BeanExpression} from '../graphics/beanLook';
+import {swellAt,type Sea,type SwellPoint,type Vec3Like} from './waveShape';
 import {createSurfWorld,type SurfOptions,type SurfWorld} from './surfWorld';
 import {WRAP} from './surfWave';
-import {bestRide,createRideSim,type RideEvent,type RideInput} from './rideSim';
+import {bestRide,createRideSim,type RideSim,type RideEvent,type RideInput} from './rideSim';
 import {VIEWS,createRideCamera} from './rideCamera';
 import {createCoach} from './rideCoach';
 import {createSurfer} from './rideSurfer';
@@ -27,8 +28,11 @@ const waterColours=(world:SurfWorld)=>{let u:Record<string,{value:unknown}>|unde
 const VIEW_KEY='futbol-island-surf-view';
 /** The light on everybody who surfs, by the time of day: sky, water from below, its strength, sun or moon, its strength, where it stands. */
 const FIGURES:Record<string,readonly [string,string,number,string,number,readonly [number,number,number]]>={day:['#f4fbff','#4fa7ad',2.1,'#fff1d2',2.3,[6,9,5]],sunset:['#ffe4da','#8a86b4',2.05,'#ffc48c',2.3,[8,6.5,2]],night:['#c4d2ff','#4a6aa8',1.8,'#dbe6ff',1.75,[6,9,-3]]};
+/** Sitting on the open sea (not on the wave, not under it): everybody floats on the water that is drawn there. */
+const onOpenSea=(S:{phase:string;t:number})=>S.t<0&&(S.phase==='sit'||S.phase==='paddle'||S.phase==='back'||S.phase==='kickout'),swell:SwellPoint={y:0,sx:0,sz:0,D:0,k:0,v:0};
+const floatOn=(o:{pos:Vec3Like;normal:Vec3Like},S:RideSim['state'],sea:Sea)=>{if(o.pos.y!==0)return;/* once per step of the ride */swellAt(o.pos.x,o.pos.z,S.waveTime,S.spec,sea,swell);o.pos.y+=swell.y;const l=1/Math.hypot(swell.sx,1,swell.sz);o.normal.x=-swell.sx*l;o.normal.y=l;o.normal.z=-swell.sz*l;};
 export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
- const world:SurfWorld=createSurfWorld(canvas,o.world),coach=createCoach(),cam=createRideCamera(),input:RideInput={x:0,y:0,hold:false,touch:false};
+ const world:SurfWorld=createSurfWorld(canvas,o.world),coach=createCoach(),cam=createRideCamera((x,z,S)=>onOpenSea(S)?swellAt(x,z,S.waveTime,S.spec,world.sea,swell).y*.7:0),input:RideInput={x:0,y:0,hold:false,touch:false};
  const rig=createPlayer('surfer','home'),look={...ownLook(),...o.seedLook} as CharacterCustomization;rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});
  /* the player's own backpack, as on the island: closed, in the kit's colours */const pack=wearBackpack(rig.root,playerOutfit(look));
@@ -56,6 +60,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   const real=dt;dt*=pace;/* seen from the side the wave stands behind you: only up and down steer there */feel.x=camera===1&&S.phase==='ride'?0:input.x;feel.y=input.y;feel.hold=input.hold;feel.touch=input.touch;feel.dive=input.dive;/* DUCK hook */sim.update(dt*slow,feel);
   relight();if(S.spec!==spec){spec=S.spec;world.setSpec(spec);}
   world.time=S.waveTime;const calm=!!still?.matches;
+  if(onOpenSea(S))floatOn(S,S,world.sea);for(const m of sim.mates.all)if(m.seen>0&&m.pos.y===0&&(m.phase==='sit'||m.phase==='paddle'))floatOn(m,S,world.sea);
   cam.setView(camera);cam.update(S,dt*slow,world.camera.aspect,calm);
   duck.move(cam.view,S,dt*slow,world.camera.aspect,calm);// DUCK hook
   ringUp+=((S.phase==='sit'?.5:.2)-ringUp)*(1-Math.exp(-dt*3.2));const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
@@ -85,7 +90,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   /** Slow motion for looking closely. */
   setSlow(v:number){slow=v;},
   /** Where the surfer is on the screen, 0..1; z > 1 = behind. */
-  surferOnScreen(out:{x:number;y:number}){screen.set(S.pos.x,S.pos.y+ringUp,S.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;return screen.z<1;},
+  surferOnScreen(out:{x:number;y:number}){/* through your own eyes you are not in the picture: the ring closes in its middle, round the coming wave */if(cam.view.first>.5){out.x=.5;out.y=.42;return true;}screen.set(S.pos.x,S.pos.y+ringUp,S.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;return screen.z<1;},
   audio,mates:sim.mates,friends,duck,
   /** 0..1: the light that meets you at the mouth of the tunnel. */
   get flash(){return flash;},
