@@ -16,11 +16,11 @@ import {WATER_UNIFORMS} from './waterSurface';
  *  - Bed: near the surf deck the surf's reef, painted once, seen through the bent surface.
  */
 /** Colours (screen) by time of day: deep, body, shallow, sky low, mid, high, sun, foam, foam in shade, lit sand, what the light does to the reef; the sun's height in degrees; calm (surfLight.ts). */
-const LOOK:Record<string,readonly [readonly number[],number,number,readonly [number,number]]>={
- day:[[0x0b74b8,0x34bccf,0x82dfe6,0xbfe6fb,0x6cbcf5,0x1d6fdc,0xfff3cf,0xffffff,0x9fd0ea,0xf3e2b4,0xffffff],46,0,[0xb6f5ec,0x35a4e4]],
- sunset:[[0x2c6f9a,0x35a9b5,0x6fcac9,0xffc48a,0xf48fa8,0x6858c2,0xffc06a,0xfff0e0,0xa4b6cc,0xe6c192,0xb8c6cc],7.5,.5,[0xb2e2d2,0x3f93bf]],
- night:[[0x12407e,0x2570ac,0x4295c4,0x28306a,0x171e58,0x090d36,0xc4cffa,0xc9d8f8,0x5a70b4,0x55609a,0x6a86c8],21,.75,[0x78bcd4,0x1f62a4]]};
-const N=23,flat=(r:number,g:number,b:number,a:number)=>{const t=new T.DataTexture(new Uint8Array([r,g,b,a]),1,1);t.needsUpdate=true;return t;},half=flat(128,128,128,128),bare=flat(236,225,200,0),calmTile=flat(128,128,110,0);
+const LOOK:Record<string,readonly [readonly number[],number,number,number]>={
+ day:[[0x0a62a6,0x12b4cc,0x74dbdf,0xbfe6fb,0x6cbcf5,0x1d6fdc,0xfff3cf,0xffffff,0x9fd0ea,0xf3e2b4,0xffffff],46,0,0xc6efe0],
+ sunset:[[0x1f679c,0x22adba,0x78d2cb,0xffc48a,0xf48fa8,0x6858c2,0xffc06a,0xfff0e0,0xa4b6cc,0xe6c192,0xb8c6cc],7.5,.5,0xcfecd8],
+ night:[[0x103a78,0x1f7cb0,0x4aa3c8,0x28306a,0x171e58,0x090d36,0xc4cffa,0xc9d8f8,0x5a70b4,0x55609a,0x6a86c8],21,.75,0x86c6d6]};
+const N=22,flat=(r:number,g:number,b:number,a:number)=>{const t=new T.DataTexture(new Uint8Array([r,g,b,a]),1,1);t.needsUpdate=true;return t;},half=flat(128,128,128,128),bare=flat(236,225,200,0),calmTile=flat(128,128,110,0);
 export const SEA_SURF_UNIFORMS={/** LOOK, then 11 = towards the sun, 12 = calm, strength of the relief, how narrow the light's path is, 13 = air far out, 14 = the sky a low sun leaves on the water, 15 = towards the sun, level (x, z), 16 = the hollows, 17 = a lit crest, 18 = froth in the shade, 19 = the sky a wave's back shows, 20 = the sand under the water (only the two programs that show it read this one) */uSf:{value:Array.from({length:N},()=>new T.Vector3())},
  /** the surf deck: middle, half sizes (0 = there is none) */uSfAt:{value:new T.Vector4()},uSfRip:{value:half as T.Texture},uSfBed:{value:bare as T.Texture},/** the open sea's picture (seaSurfPaint.ts) */uSfSea:{value:calmTile as T.Texture}};
 const goal=Array.from({length:N},()=>new T.Vector3());let left=0,first=true;
@@ -30,9 +30,9 @@ let veil:HTMLStyleElement|null=null;
 function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode==='night'?mode:'day';if(typeof document==='undefined'||!document.head)return;if(!veil){veil=document.createElement('style');document.head.append(veil);}veil.textContent=`.water-under{background-color:${U.ahead[U.mode]}!important}`;}
 /** Day / sunset / night: eased over about three seconds, as the island's lamps are. */
 export function setSeaSurf(mode:string){setUnder(mode);
- const [hex,elev,calm,[aqua,azure]]=LOOK[mode]??LOOK.day,c=hex.map(h=>new T.Color(h)),e=elev*Math.PI/180,l=Math.hypot(288,198);c.forEach((x,i)=>goal[i].set(x.r,x.g,x.b));[aqua,azure].forEach((h,i)=>{const x=new T.Color(h);goal[21+i].set(x.r,x.g,x.b);});
+ const [hex,elev,calm,aqua]=LOOK[mode]??LOOK.day,c=hex.map(h=>new T.Color(h)),e=elev*Math.PI/180,l=Math.hypot(288,198);c.forEach((x,i)=>goal[i].set(x.r,x.g,x.b));{const x=new T.Color(aqua);goal[21].set(x.r,x.g,x.b);}
  goal[11].set(-288/l*Math.cos(e),Math.sin(e),198/l*Math.cos(e));goal[15].set(-288/l,198/l,/* the path's strength */calm>.6?.6:calm>0?1:.55);goal[12].set(calm,calm>.6?1.6:1,calm>.6?30:14);const [deep,body,,low,mid,high]=goal,teal=calm>0&&calm<.6?new T.Vector3().copy(body).multiplyScalar(.42):null;
- goal[13].copy(low).lerp(body,.45).lerp(new T.Vector3().copy(low).lerp(mid,.55).lerp(deep,.58),Math.min(calm*2,1));goal[14].copy(mid).lerp(high,.35);goal[16].copy(deep).lerp(body,.35);if(teal){goal[16].copy(teal);goal[13].lerp(body,.35);}goal[17].copy(body).lerp(goal[2],.6);goal[18].copy(goal[8]).lerp(goal[7],.22);/* the beach's own honey lay as a brown bar behind the waves at sunset, seen from the air: paler under the water */{const s=mode==='sunset'?new T.Color(0xffe4da):c[9];goal[20].set(s.r,s.g,s.b);}goal[19].copy(mid).lerp(high,.2).lerp(goal[14],.5*Math.min(calm*2,1));
+ goal[13].copy(low).lerp(body,.45).lerp(new T.Vector3().copy(low).lerp(mid,.55).lerp(deep,.58),Math.min(calm*2,1));goal[14].copy(mid).lerp(high,.35);goal[16].copy(deep).lerp(body,.35);if(teal){goal[16].copy(teal);goal[13].lerp(body,.35);}goal[17].copy(body).lerp(goal[2],.6);/* the owner's pictures of tropical water (Dec 24): the air far out stays aqua, no grey violet */{const s=new T.Color(calm>.6?0x24508c:calm>0?0x6fb9cc:0x4fbfe2);goal[13].set(s.r,s.g,s.b);}goal[18].copy(goal[8]).lerp(goal[7],.22);/* the beach's own honey lay as a brown bar behind the waves at sunset, seen from the air: paler under the water */{const s=mode==='sunset'?new T.Color(0xffe4da):c[9];goal[20].set(s.r,s.g,s.b);}goal[19].copy(mid).lerp(high,.2).lerp(goal[14],.5*Math.min(calm*2,1)).lerp(goal[2],calm>.6?0:calm>0?.45:.25);
  left=3;if(first){first=false;left=.001;}}
 export function stepSeaSurf(dt:number){if(left<=0||!(dt>0))return;left-=dt;const k=left<=0?1:1-Math.exp(-dt*4),u=SEA_SURF_UNIFORMS.uSf.value;for(let i=0;i<N;i++)u[i].lerp(goal[i],k);}
 
@@ -47,7 +47,7 @@ export const swellVert=()=>`vSeaA=vec4(${SEA_LAYERS.map((l,k)=>`${turn(k)}*p-vec
 const turn=(k:number)=>{const [m,a]=SEA_LAYERS[k],[x,z]=dir(a);return `mat2(${n5(z/m)},${n5(x/m)},${n5(-x/m)},${n5(z/m)})`;},back=(k:number)=>{const [x,z]=dir(SEA_LAYERS[k][1]);return `mat2(${n5(z)},${n5(-x)},${n5(x)},${n5(z)})`;};
 /** islandSea.ts SEA_CLEAR with clearer shallows: the sand shows through the first metres, pale aqua first, then turquoise. Read by every program that draws the shore (seaClear). */
 export const SURF_SAND_W='vec3 seaSandW(float d){return exp(-max(d+.35,0.)*vec3(1.1,.42,1.7));}';
-export const SURF_HEAD='uniform vec3 uSf[23];uniform vec4 uSfAt;uniform sampler2D uSfRip,uSfBed,uSfSea;\n';
+export const SURF_HEAD='uniform vec3 uSf[22];uniform vec4 uSfAt;uniform sampler2D uSfRip,uSfBed,uSfSea;\n';
 export const seaSurfVert=(src:string)=>{const a=src.indexOf('vSeaA=vec4('),b=src.indexOf('vSeaCam=',a);if(a<0||b<0)throw new Error('seaSurf: vertex');return src.slice(0,a)+swellVert()+'\n '+src.slice(b);};
 /** The froth tile, only near a shore or the surf deck. */
 const SURF_READ=`vec2 gx=dFdx(vWaterXZ),gy=dFdy(vWaterXZ),lq=(vWaterXZ+.3*sin(vWaterXZ.yx*.85+uWaterTime*.5))*${(1/LACE_M).toFixed(5)},dq=vWaterXZ-uSfAt.xy;
@@ -60,18 +60,19 @@ if(uWaterDetail>1.5&&pxS<.2){float l2=textureGrad(uSeaFoam,vec2(lq.y,-lq.x)*.71+
 export const SURF_BASE=`vec3 sfV=cameraPosition-vec3(vWaterXZ.x,-.43,vWaterXZ.y);float sfL=length(sfV);sfV/=sfL;
 float calm=uSf[12].x,sfB=clamp(1.3-pxS*.9,0.,1.)*clamp(d*.125-1.6,0.,1.);
 float cap=0.;const mat2 MA=${turn(0)},MB=${turn(1)};
-vec4 a=textureGrad(uSfSea,vSeaA.xy+vec2(seaN*.10+wp*.05,seaN*.06),MA*gx,MA*gy),b2=vec4(.5,.5,.4,0.),r1=vec4(.5);
-if(sfB>0.){b2=mix(b2,textureGrad(uSfSea,vSeaA.zw+vec2(.37+wp*.04,seaN*.09),MB*gx,MB*gy),sfB);cap=b2.a*smoothstep(.55,.82,a.b)*clamp(d*.03-.6,0.,1.);}
+vec4 a=textureGrad(uSfSea,vSeaA.xy+vec2(.05+wp*.05,.03),MA*gx,MA*gy),b2=vec4(.5,.5,.4,0.),r1=vec4(.5);
+if(sfB>0.){b2=mix(b2,textureGrad(uSfSea,vSeaA.zw+vec2(.37+wp*.04,.045),MB*gx,MB*gy),sfB);cap=b2.a*smoothstep(.55,.82,a.b)*clamp(d*.03-.6,0.,1.);}
 if(byDeck)r1.xyz=lc.bgg;else if(cap>.12&&pxS<.12){vec4 k=textureGrad(uSeaFoam,lq*.8,gx*.25,gy*.25);r1.yz=mix(vec2(k.b,k.r*1.3-.25),r1.yz,smoothstep(.04,.12,pxS));}else if(pxS<.12&&d>2.5&&uWaterDetail>.5){const mat2 B=mat2(.09375,-.04167,.04167,.09375);r1=mix(textureGrad(uSfRip,B*vWaterXZ+uWaterTime*vec2(${w(.055)},${w(.07)}),B*gx,B*gy),r1,smoothstep(.04,.12,pxS));}
 float keep=rough*min(.45+.024*d,1.),sfH=((a.b-.42)*.85+(b2.b-.4)*.5)*keep;
 vec2 sfW=(${back(0)}*(a.xy-.5)*${SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${SEA_LAYERS[1][3]})*keep,sfR=(r1.xy-.5)*.42;
 float D=max(dd,0.),deck=99.;if(uSfAt.z>0.){deck=length(max(abs(dq)-uSfAt.zw,0.));D=min(D,11.+2.*max(deck-14.,0.));}
-D*=1.-min(D*.025,1.)*(1.1*s.b-.55);
-vec4 k=smoothstep(vec4(5.,24.,64.,122.),vec4(18.,46.,102.,190.),vec4(D));
-vec3 low=mix(mix(mix(mix(uSf[21],uSf[2],k.x),uSf[1],k.y),uSf[22],k.z),uSf[0],k.w);
-if(s.a>2.15&&k.z<1.){vec2 fq=vWaterXZ+3.*(sfW+sfR);fq+=1.2*sin(fq.yx*vec2(.5,.6));float grain=sin(fq.x*.9)*sin(fq.y*1.1);fq+=.5*sin(fq.yx*1.5);fq+=.24*sin(fq.yx*3.1);float speck=max(1.-pxS*2.6,0.)*sin(fq.x*2.3)*sin(fq.y*2.1);
-low=mix(low,low*mix(vec3(.74,.60,.52),vec3(.44,.68,.66),s.g+.6*speck)+uSf[10]*vec3(.13,.07,.03)*((1.-k.y)*(.6+1.2*speck)),(.66-.66*k.z)*smoothstep(2.32,2.60,s.a+.20*grain));}
-low+=(uSf[9]-low)*(s.b*(.32-.32*k.y));
+D*=1.-min(D*.025,1.)*(1.1*s.b-.55-.14*wp);
+vec3 k=smoothstep(vec3(5.,30.,300.),vec3(26.,120.,352.),vec3(D));
+vec3 low=mix(mix(mix(uSf[21],uSf[2],k.x),uSf[1],k.y),uSf[0],k.z);
+float R=s.a;if(D>50.)R=max(R,2.+min(D*.012-.6,.62)*(sin(vWaterXZ.x*.047+2.*sin(vWaterXZ.y*.029))+sin(vWaterXZ.y*.061+vWaterXZ.x*.021)));
+if(R>2.1&&k.z<1.){vec2 fq=vWaterXZ+2.*(sfW+sfR);fq+=1.6*sin(fq.yx*vec2(.43,.57));fq+=.6*sin(fq.yx*1.5);float grain=sin(fq.x*.8)*sin(fq.y*.95);
+low*=1.-mix(vec3(.28,.50,.66),vec3(.80,.44,.40),s.g+.35*grain)*((.92-.92*k.z)*smoothstep(2.36,2.56,R+.34*grain));}
+low+=(uSf[21]-low)*(s.b*(.42-.42*k.z));
 low*=1.+clamp(sfH,-.24,.30)*vec3(1.2,.50,.25);
 float see=byDeck?1.:0.;if(see>.12&&byDeck){see=(1.-smoothstep(12.,40.,sfL))*smoothstep(28.,18.,deck)*exp(-.11*max(D-6.5,0.))*smoothstep(.03,.2,sfV.y);
 if(see>.12){vec2 dn=-.8*sfV.xz-.25*(sfW+sfR);
@@ -151,14 +152,14 @@ waterC*=1.-.22*smoothstep(.0,.25,wd)*(1.-smoothstep(.25,.9,wd))*act*(1.-foam);
 `;
 export function seaSurfStrip(src:string):string{let out=src;for(const [a,b] of STRIP){if(!out.includes(a))throw new Error('seaSurf strip: '+a);out=out.replace(a,()=>b);}
  for(const [a,b,to] of [['float lump=.35+wide','cau=uSunGlitter',STRIP_FOAM],['#include <specularmap_fragment>','#include <aomap_fragment>',''],['vec3 outgoingLight =','#include <envmap_fragment>','vec3 outgoingLight=diffuseColor.rgb;'],['#include <tonemapping_fragment>','#include <colorspace_fragment>','']]){const i=out.indexOf(a),j=out.indexOf(b,i+1);if(i<0||j<0)throw new Error('seaSurf strip: '+a);out=out.slice(0,i)+to+'\n'+out.slice(j);}
- return out.replace('void main() {',()=>'uniform vec3 uSf[23];\nvoid main() {');}
+ return out.replace('void main() {',()=>'uniform vec3 uSf[22];\nvoid main() {');}
 /** The pictures, made once, softly, after the island stands: the surf's ripples and reef (surfPaint.ts), the open sea and the froth (seaSurfPaint.ts; the froth takes the place of the castle's tile in every shore program). */
-export function paintSeaSurf(renderer:T.WebGLRenderer,shore?:Pick<CrestSource,'field'|'tiles'>&{group:T.Group}):()=>void{
+export function paintSeaSurf(renderer:T.WebGLRenderer,shore?:Pick<CrestSource,'field'|'tiles'>&{group:T.Group;/** the field's own numbers */cells?:Uint16Array}):()=>void{
  let gone=false,crest:ReturnType<typeof createSeaCrest>|null=null,swell:ReturnType<typeof createSeaSwell>|null=null,floor:(()=>void)|null=null;const made:{dispose():void}[]=[],U=SEA_SURF_UNIFORMS;
- // the field's array, before its first upload lets it go (the caller puts the texture into the uniform right after this call)
- let map:T.Texture|null=null,cells:unknown=null;if(shore)void Promise.resolve().then(()=>{map=WATER_UNIFORMS.uIsleTex.value as T.Texture;cells=(map.image as {data?:unknown}|null)?.data;});
+ // the field's array comes from the caller: on a fast start its texture is uploaded, and its source let go, before anything here could read it (Dec 24: no floor was painted, and the raw noise at the map's rim ran out to sea as stripes)
+ let map:T.Texture|null=null,cells=shore?.cells??null;if(shore)void Promise.resolve().then(()=>{map=WATER_UNIFORMS.uIsleTex.value as T.Texture;});
  void Promise.all([import('../surf/surfPaint'),import('./seaSurfPaint')]).then(async([a,b])=>{if(gone)return;const p=a.paintSea(renderer),q=b.paintSeaPictures(renderer);made.push(p,q);await q.softly();if(gone)return;U.uSfSea.value=q.swell;FROTH.value=q.foam;
-  if(shore&&map&&cells instanceof Uint16Array){const m=await import('./seaFloorPaint');if(gone)return;floor=m.paintSeaFloor(shore.field,map,cells);cells=null;}
+  if(shore&&map&&cells){const m=await import('./seaFloorPaint');if(gone)return;floor=m.paintSeaFloor(shore.field,map,cells);cells=null;}
   if(shore){crest=createSeaCrest({field:shore.field,tiles:shore.tiles,water:WATER_UNIFORMS,sea:ISLAND_SEA_UNIFORMS,surf:SEA_SURF_UNIFORMS,foam:FROTH});shore.group.add(crest.mesh);}
   await p.softly();if(gone)return;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;
   if(shore&&typeof location!=='undefined'&&!/[?&]sea_wave=0(&|$)/.test(location.search)){let top:T.Object3D=shore.group;while(top.parent)top=top.parent;const ocean=top.getObjectByName('surrounding-ocean') as T.Mesh|undefined;if(ocean){const pixels=await q.read();if(gone)return;
