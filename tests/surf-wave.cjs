@@ -100,4 +100,17 @@ for (let D = -5; D < 4; D += 0.5) {
   }
   assert(top > .8);
 }
+
+// 7. one skin from the wall over the crest to the back: no switch at a row, and the place the water is painted from runs on across the tip
+{
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../lib/surf/surfWave.ts'), 'utf8'), vert = src.slice(src.indexOf('const VERT'), src.indexOf('const FRAG')), frag = src.slice(src.indexOf('const FRAG'), src.indexOf('export class SurfWave'));
+  for (const text of [vert, frag]) assert(!/step\((?:t,\.\d+|\.\d+,t)\)/.test(text.replace(/smoothstep/g, 'soft')), 'a hard switch along the way up the wave');
+  const line = vert.split('\n').find(l => l.includes('float front=')).replace(/\/\*.*?\*\//g, '').replace('float front=', 'const front=').replace(/q\.x/g, 'qx').replace(/P\.x/g, 'Px').replace(/(\d)\.(?!\d)/g, '$1');
+  const flow = new Function('qx', 'Px', 'H', 'e', 't', 'tip', 'b', 'exp', 'max', 'mix', 'smoothstep', line + ';return flow'), mix = (a, b, k) => a + (b - a) * k, soft = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
+  for (const H of [2.8, 5.8, 9]) for (const hollow of [.9, 1]) for (const s of [0, 1]) {
+    const T = W.waveTable(hollow), N = W.WAVE_ROWS, o = s * N, tipAt = .525 * (N - 1), k0 = Math.floor(tipAt), at = mix(T.arc[o + k0], T.arc[o + k0 + 1], tipAt - k0);
+    let was = null; for (let k = Math.ceil(.36 * N); k < .9 * N; k++) { const q = o + k, f = flow(T.arc[q], T.data[q * 4] * H, H, 0, k / (N - 1), (T.arc[q] - at) * H, s, Math.exp, Math.max, mix, soft);
+      if (was) { const way = Math.hypot(T.data[q * 4] - T.data[q * 4 - 4], T.data[q * 4 + 1] - T.data[q * 4 - 3]) * H; assert(Math.abs(f - was.f) < 3.2 * way + .02, `painting jumps at row ${k}, H ${H}, stage ${s}: ${(f - was.f).toFixed(2)} m on ${way.toFixed(2)} m`); } was = { f }; }
+  }
+}
 console.log("surf-wave: ok");
