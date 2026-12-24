@@ -13,7 +13,7 @@ import {createMates} from './rideMates';
 import {createTricks,TRICK} from './rideTricks';
 import {closingIn,createSets,pickWave,rushAt,seeded,type RideWave,type WaveKind} from './rideWaves';
 import {DUCK,GUEST_D,createDuck,goneOf,guestWave} from './duckSim';// DUCK hook
-import {TIP_T,TROUGH_T,WAVE_PRESETS,dOfStage,sideView,stageOf,tOfHeight,waveAt,wavePoint,waveSpeed,zOfD,type WavePoint,type WaveSpec} from './waveShape';
+import {TIP_T,TROUGH_T,WAVE_PRESETS,dOfStage,sideView,stageOf,tOfHeight,waveAt,wavePoint,waveSpeed,dOfZ,zOfD,type WavePoint,type WaveSpec} from './waveShape';
 
 export const STEP=1/120;
 export type RidePhase='sit'|'paddle'|'lift'|'popup'|'ride'|'air'|'kickout'|'fall'|'back'|/* DUCK hook */'duck';
@@ -79,7 +79,7 @@ export function createRideSim(o:RideOptions={}){
  const S={
   phase:'sit' as RidePhase,/** Seconds in this phase. */pt:0,time:0,
   /** This wave: its shape and its own clock (waveAt's time). */
-  spec:small as WaveSpec,/** SHOT hook: 1 = seen in slow motion, you cannot fall; 2 = the lens is under water as well. */shot:0,waveTime:0,seaX:0,waveNo:0,letGo:false,
+  spec:small as WaveSpec,/** SHOT hook: 1 = seen in slow motion, you cannot fall; 2 = the lens is under water as well. */shot:0,/** The camera button would start it now. */film:false,waveTime:0,seaX:0,waveNo:0,letGo:false,
   /** Off the wave: metres from the wave (x) and along the crest (z). On it: D, height s, t. */
   x:40,z:0,D:9,s:.5,t:1,
   th:PI/2,thRate:0,v:0,
@@ -102,7 +102,7 @@ export function createRideSim(o:RideOptions={}){
   /** The ride that just ended, for the card on the screen: `no` counts up. */result:{no:0,points:0,best:'',kind:'' as ScoreKind|'',bestPoints:0,tube:0,mix:0,cause:'' as FallCause,airs:0,record:false,giant:false},
   score:0,bestScore:0,lastScore:0,flow:0,gained:{kind:'soft' as ScoreKind,points:0,no:0},turns:0,airs:0,landed:0,made:0,
   /** In the air: height over the water (m), 0..1 of the flight, and where the board comes down. */
-  airH:0,airU:0,/** Tricks (rideTricks.ts): turn, flip, grab, ball, the name on the screen. */air:null as unknown as ReturnType<typeof createTricks>['air'],/** 0..1 sliding along the lip, board across. */slide:0,slides:0,/** Metres above the lip at the top of the last jump, and seconds in the air. */airTop:0,airTime:0,/** A friend worth looking at (they want the ball, or it is on its way): how much, and where. */watch:{k:0,x:0,y:0,z:0},/** 1..0 the foot that gives the ball. */kick:0,landing:{x:0,y:0,z:0,nx:0,ny:1,nz:0},
+  airH:0,airU:0,/** Metres the white water of a broken wave lifts you while it rolls through under you (you sat instead of diving): the board stays on top of it. */foamUp:0,/** Tricks (rideTricks.ts): turn, flip, grab, ball, the name on the screen. */air:null as unknown as ReturnType<typeof createTricks>['air'],/** 0..1 sliding along the lip, board across. */slide:0,slides:0,/** Metres above the lip at the top of the last jump, and seconds in the air. */airTop:0,airTime:0,/** A friend worth looking at (they want the ball, or it is on its way): how much, and where. */watch:{k:0,x:0,y:0,z:0},/** 1..0 the foot that gives the ball. */kick:0,landing:{x:0,y:0,z:0,nx:0,ny:1,nz:0},
   /** The dive under a wave (duckSim.ts). */duck:null as unknown as ReturnType<typeof createDuck>['state'],// DUCK hook
  };
  const duck=createDuck();S.duck=duck.state;let guestFor=0;// DUCK hook
@@ -127,7 +127,7 @@ export function createRideSim(o:RideOptions={}){
  /** The next wave of the set, far out. z stays, so nothing jumps along the coast; x jumps with the frame. */
  const next=(far:number,letGo:boolean)=>{
   const was0=S.x;S.seaX+=S.x-far;S.x=far;S.letGo=letGo;if(!letGo){wave=o.only??pickWave(S.level,S.stands&&o.level===undefined?wave.kind:'',rnd,dir,sets.now.size);sets.next(S.level);S.kind=wave.kind;S.length=wave.length;}mates.jump(far-was0);const guest=S.duck.guest=letGo&&S.stands+S.falls>0;/* DUCK hook: a broken wave to dive under */S.spec=guest?guestWave(dir):letGo?small:wave.spec;measure(S.spec);catchD=guest?GUEST_D:letGo?3.2:1.15;S.waveNo++;passed=false;auto=!letGo&&S.missed>0;armed=false;S.grade='';
-  approach();
+  S.foamUp=0;approach();
  };
  /** While you wait, the breaking point is wherever it must be to arrive just behind you. */
  const approach=()=>{const c=waveSpeed(S.spec.H);const u=S.x-best();S.D=Dcatch()+(u>0?u:u*.12)/c*S.spec.peelSpeed/S.spec.H;clock();};
@@ -170,8 +170,8 @@ export function createRideSim(o:RideOptions={}){
   // On the board you look out to sea; paddling, you turn round and go with the wave.
   turnTo(S.phase==='paddle'&&!outward?-.95:PI/2,S.phase==='paddle'&&!outward?5.5:3,dt);
   outV+=((outward&&S.phase==='paddle'?-2.2*S.paddling:0)-outV)*(1-Math.exp(-dt*3));
-  const own=outV+(S.phase==='paddle'&&!outward?2.1*S.paddling*ease(1-Math.abs(S.th+.95)/1.6):0)+(S.duck.guest&&S.x<1.7*H&&S.x>-.6*H?c*.4:0)/* DUCK hook: white water takes you along */,dx=(own-c)*dt;
-  S.x+=dx;S.seaX+=c*dt;approach();
+  const own=outV+(S.phase==='paddle'&&!outward?2.1*S.paddling*ease(1-Math.abs(S.th+.95)/1.6):0)+(S.duck.guest&&S.x<1.7*H&&S.x>.35*H?c*.4:0)/* DUCK hook: white water takes you along */,dx=(own-c)*dt;
+  S.x+=dx;S.seaX+=c*dt;approach();S.foamUp=S.duck.guest?1.25*ease((2.35-S.x/H)/.75)*ease((S.x/H+1.6)/1.3):0;
   S.eta=(S.x-best())/Math.max(1,c-own);
   S.ring=S.letGo?0:clamp(1-S.eta/1.6,0,1);
   if(!S.letGo){
@@ -306,12 +306,14 @@ export function createRideSim(o:RideOptions={}){
   for(let k=0;k<4;k++){A.rate=clamp((S.v*Math.cos(S.th)-S.spec.peelSpeed)/H,(Math.max(.75,S.D-.3)-S.D)/A.T,(Math.max(S.D-.2,Math.min(2.7,S.D+1.1))-S.D)/A.T);y1();A.T=(A.vy+Math.sqrt(A.vy*A.vy+2*G.airPull*Math.max(0,A.y-A.y1)))/G.airPull;}
   y1();S.airTop=A.vy*A.vy/2/G.airPull;S.airTime=A.T;A.nx=S.normal.x;A.ny=S.normal.y;A.nz=S.normal.z;waveAt(S.D,S.t,S.waveTime,S.spec,at);A.tx=at.tangent.x;A.ty=at.tangent.y;A.ax=at.along.x;A.ay=at.along.y;A.az=at.along.z;snap=0;cleanFor=0;slideT=0;S.airU=0;S.airs++;S.carve=.6;tricks.start(i);go('air');say('air',clamp((A.vy-3)/4,.4,1));
  }
+ const below_={x:0,y:0,z:0,nx:0,ny:1,nz:0};/* the water under you */
  function air(i:RideInput,dt:number){
   const A=flight,H=S.spec.H,ls=landS();S.climb=0;S.rush=rushAt(wave.sections,S.rideTime);S.slide*=1-dt*9;
   const u=S.airU=Math.min(1,S.pt/A.T),D=A.D+A.rate*S.pt;S.D=D;S.s=A.s+(ls-A.s)*ease(u);S.waveTime+=dt*S.rush;S.seaX+=waveSpeed(H)*dt;S.z=zOfD(D,S.waveTime,S.spec);S.carve*=1-dt*3;S.lipNear=S.foamNear=S.danger=0;S.tube*=1-dt*5;S.stall=0;
   // The nose goes up with you and comes down with you by itself: the thumb is free for tricks.
   turnTo(u<.4?.8:-.5,u<.4?5:6.5,dt);steered=true;tricks.step(i,dt,A.T-S.pt,S.level);
-  const land=tOf(ls,stageOf(D,S.spec.tunnelLen));waveAt(D,land,S.waveTime,S.spec,at);const L=S.landing;L.x=at.pos.x;L.y=at.pos.y;L.z=at.pos.z;L.nx=at.normal.x;L.ny=at.normal.y;L.nz=at.normal.z;
+  const land=tOf(ls,stageOf(D,S.spec.tunnelLen));{/* the ring lies where you will come down: that place comes towards you as you fly to it, a little slower than the sea itself, so it fits into a narrow picture */const left=Math.max(0,A.T-S.pt),De=left>0?dOfZ(zOfD(D+A.rate*left,S.waveTime+left*.8*S.rush,S.spec),S.waveTime,S.spec):D,M=S.landing;waveAt(De,tOf(ls,stageOf(De,S.spec.tunnelLen)),S.waveTime,S.spec,at);M.x=at.pos.x;M.y=at.pos.y;M.z=at.pos.z;M.nx=at.normal.x;M.ny=at.normal.y;M.nz=at.normal.z;}
+  waveAt(D,land,S.waveTime,S.spec,at);const L=below_;L.x=at.pos.x;L.y=at.pos.y;L.z=at.pos.z;L.nx=at.normal.x;L.ny=at.normal.y;L.nz=at.normal.z;
   // The board turns from the steep top through nearly level to the slope it comes down on.
   const k=ease(u),up=.7*Math.sin(Math.PI*u);let nx=A.nx+(L.nx-A.nx)*k,ny=A.ny+(L.ny-A.ny)*k,nz=A.nz+(L.nz-A.nz)*k;ny+=up*(1-ny);nx*=1-up;nz*=1-up;const q=1/Math.hypot(nx,ny,nz);
   const x=A.x+(L.x-A.x)*u+.38*H/2.6*4*u*(1-u),y=A.y+A.vy*S.pt-.5*G.airPull*S.pt*S.pt+(L.y-A.y1)*u;
@@ -324,7 +326,7 @@ export function createRideSim(o:RideOptions={}){
   if(!landed.q){fall('air');return;}
   const high=(65+45*S.airTop)*(landed.again?.3:1);
   if(landed.q===2){S.landed++;S.joy=Math.max(S.joy,.55);S.v=S.spec.peelSpeed*1.45;const before=S.score;if(landed.p>0){for(const n of tricks.names)fresh(n);gain('trick',(landed.p+high)*(1+.35*Math.min(5,Math.max(0,S.air.combo-1))));say('trick',S.air.fresh?1:.6);}else gain('air',high);{const got=S.score-before;if(got>topPoints&&S.air.name){topPoints=got;topTrick=S.air.name;}tricks.setPoints(got);}say('land',1);}
-  else{S.v=S.spec.peelSpeed*.9;S.wobble=1;S.th=Math.min(S.th,.25);S.flow*=.4;gain('air',landed.p+20);say('land',.3);}
+  else{S.v=S.spec.peelSpeed*.9;S.wobble=1;S.th=Math.min(S.th,.25);S.flow*=.4;const before=S.score;gain('air',landed.p+20);if(S.air.name)tricks.setPoints(S.score-before);say('land',.3);}
   go('ride');
  }
 
