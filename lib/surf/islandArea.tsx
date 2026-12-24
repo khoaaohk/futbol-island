@@ -1,5 +1,5 @@
 /**
- * SURF-ISLE (Dec 23 2026): the numbers of the surf sea and its map pin, DARK behind `?surf=1` (OFF by default). The page's loader
+ * SURF-ISLE (Dec 23 2026): the numbers of the surf sea and its map pin, on unless `?surf_sea=0`. The page's loader
  * (components/root/gameLoader.ts) fetches this file ONLY with the switch and hands it over on `globalThis.__fiSurf` BEFORE the island's
  * modules are evaluated (the way lag_stadium2 hands over its coast), because FLIGHT_BOUNDS and the maps read it as they load. Switch
  * off: never requested, `__fiSurf` stays undefined and every reader keeps today's numbers.

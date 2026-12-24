@@ -1,5 +1,5 @@
 /**
- * SURF-ISLE (Dec 23 2026, `?surf=1`, DARK): how The Point and the waves behind it look from the island. Three draws in all: the deck with
+ * SURF-ISLE (Dec 23 2026, on; `?surf_sea=0` = off): how The Point and the waves behind it look from the island. Three draws in all: the deck with
  * everything on it (one mesh), the football on its rope, and one see-through sheet that holds the foam round the deck and the far rows of
  * waves (moved in the vertex shader). No picture files. Comic style like the castle beaches: flat colours per part, the island's light.
  */

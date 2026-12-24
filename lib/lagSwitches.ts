@@ -37,7 +37,7 @@
  *   lag_shallows=0  phones use the tier-0 clear window (100 m, 200 coral); on = the tier-1 one (70 m, 70 coral)
  *   lag_islandsea=0 (ON since Dec 23 2026) off = the old sea; on = the sand castle beaches' sea on the island's own shore: waves of different sizes that run up and slide back, their froth, wet sand,
  *                   shallows that clear by depth and colour, the sand's wind lines as strong as in the castle view (lib/graphics/islandSea.ts)
- *   sea_surf=1      (its own name, not lag_; OFF by default, DARK, Dec 23 2026) the whole ocean and the shore strip in the surf game's water: swell with a lit and a shaded side, its colours by time of day,
+ *   sea_surf=0      (its own name, not lag_; ON since Dec 24 2026) off = the sea before it; on = the whole ocean and the shore strip in the surf game's water: swell with a lit and a shaded side, its colours by time of day,
  *                   the reef under the surf deck (lib/graphics/seaSurf.ts seaSurfWanted; the text is a lazy piece, seaSurfText.ts); needs lag_islandsea
  *   lag_notch=0     (Dec 22 2026) on foot, held between two things, the slide shakes the player to and fro as before; on = they go round where a
  *                   side leads out, else they rest (lib/town/notchWalk.ts, tests/walk-notches.cjs)

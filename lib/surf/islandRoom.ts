@@ -1,5 +1,5 @@
 /**
- * SURF-ISLE (Dec 23 2026, `?surf=1`, DARK): the surf ride opened from The Point, on the island's own renderer. The island sleeps (its
+ * SURF-ISLE (Dec 23 2026, on; `?surf_sea=0` = off): the surf ride opened from The Point, on the island's own renderer. The island sleeps (its
  * loop, people, traffic, trains, matches, music) and is not drawn while you ride; ONE loop runs, surfWorld's. The ride itself, its rules
  * and its water are untouched: this file only hands it the island's renderer, clouds, time of day and character, and moves the camera.
  *
