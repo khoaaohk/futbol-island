@@ -81,7 +81,7 @@ low*=1.+clamp(sfH,-.24,.30)*vec3(1.2,.50,.25);
 float see=byDeck?1.:0.;if(see>.12&&byDeck){see=(1.-smoothstep(12.,40.,sfL))*max(smoothstep(28.,18.,deck)*exp(-.11*max(D-6.5,0.)),.85*smoothstep(10.,22.,d)*smoothstep(28.,46.,deck)*smoothstep(.05,.02,pxS)*(1.-k.z))*smoothstep(.03,.2,sfV.y);D=min(D,15.);
 if(see>.12){vec2 dn=-.8*sfV.xz-.25*(sfW+sfR);
 /* round a swimmer the same reef at twice the detail, its sand opened up, its blues calmer */float own=smoothstep(28.,46.,deck),z=own>0.?.061:.026;vec3 g=textureGrad(uSfBed,(vWaterXZ+dn*(.3+.2*D))*z,gx*z,gy*z).rgb;g=mix(g,vec3(dot(g,vec3(.3,.55,.15))),.25*calm);g*=g;g=mix(g,vec3(.78,.77,.63),own*(.88-.88*smoothstep(2.,2.26,R)));/* corals only where the reef is from the air, bare sand between */{/* the corals as rosy as from the air (they stood grey green round a swimmer, Dec 24) */float q=smoothstep(.10,.42,dot(g,vec3(.33)));g=mix(g*mix(vec3(1.),vec3(2.1,.92,1.12),own-own*q),uSf[20]*uSf[20],own*q*.6);}
-g*=uSf[10]*(vec3(.8,.92,.95)+uSf[6]*smoothstep(.1,.8,lc.a)*(.7+.7*own))*(1.+own*calm*calm*calm*3.06)*vec3(1.04+.36*calm,1.165-.14*calm,1.165)/(1.+vec3(.3,.045,.025)*(.3+.2*D));low=mix(low,g+uSf[2]*(.05+.12*calm),see);}}
+g*=uSf[10]*(vec3(.8,.92,.95)+uSf[6]*smoothstep(.1,.8,lc.a)*(.7+.7*own))*(1.+own*(calm*calm*calm*3.06+max(calm-.5,0.)*vec3(-.8,3.6,-1.9)))*vec3(1.04+.36*calm,1.165-.14*calm,1.165)/(1.+vec3(.3,.045,.025)*(.3+.2*D));low=mix(low,g+uSf[2]*(.05+.12*calm),see);}}
 diffuseColor.rgb=low;
 {`;
 /** The shore's waves (in place of islandSea.ts ISLAND_SEA_CREST; the same waves, clock and places as the strip's, so a front that breaks out here is the one that runs up the sand).
@@ -139,7 +139,7 @@ export function seaSurfOcean(src:string):string{
  *  a wave breaks and at the front that climbs, then round holes, a net, flecks, all from one falling number (`life`); the edge itself is a thin torn thread that comes and goes. The sand a wave has left stays dark and slowly dries. */
 const STRIP:readonly [string,string][]=[
  [/* a finer lace than the castle's tile */`(vWaterXZ+vRide.xy)*${(1/FOAM_M).toFixed(5)}`,`(vWaterXZ+vRide.xy)*${(1/LACE_M).toFixed(5)}`],[`max(length(gx),length(gy))*${FOAM_M.toFixed(1)}`,`max(length(gx),length(gy))*${LACE_M.toFixed(1)}`],
- [/* the sand it lies on, as it is on the screen */`vec3 sandC=vec3(${ISLAND_SEA_TONE.sand.join(',')}),seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w)`,'vec3 sandC=uSf[9]*(1.-max(uSf[12].x-.6,0.)*vec3(1.5,1.,.9)),seaC=uSf[21]*vec3(1.04,1.05,1.03)'],
+ [/* the sand it lies on, as it is on the screen */`vec3 sandC=vec3(${ISLAND_SEA_TONE.sand.join(',')}),seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w)`,'vec3 sandC=uSf[9]*(1.-max(uSf[12].x-.6,0.)*vec3(4.8,.6,1.8)),seaC=uSf[21]*vec3(1.04,1.05,1.03)'],
  [/* never purer than the water itself: without red it stood as a bright band before the paler sea; the first metre and a half stays the sand's (a cyan band stood there) */'vec3 waterC=max(sandC+(seaC-sandC)*k3/a,0.)','vec3 waterC=max(sandC+(seaC-sandC)*k3/a,uSf[21]*.8*smoothstep(0.,1.5,d))'],
  [`mix(vec3(${ISLAND_SEA_TONE.damp.join(',')}),waterC,cover)`,'mix(uSf[9]*vec3(.50,.43,.40),waterC,cover)'],
  ['alpha=max(cover*waterA,wet*.4)','alpha=max(cover*waterA,wet*.62)'],
