@@ -23,7 +23,8 @@ const T=require('node:module').createRequire(base+'/package.json')('three');
 /* GROUND-FIX (Dec 22 2026): npcs pin refreshed f469c183603c419b -> 120b313e99d28818: things that were walked through are solid now, so 8 of the 205
    stand up to 1 m aside or walk another way round (runner-amara, video-keiko, sandbar-nia, summit-esperanza, summit-desta, folk-hamza, folk-abebe,
    folk-eleni); the other 197 are identical to 874541e57, compared one by one */
-const PIN={npcs:'120b313e99d28818',ramps:'474ee59b12395941'};
+/* RELEASE surf (Dec 24 2026): 120b313e99d28818 -> 1afe019ba3e28ba4: a lamp was moved out of a tree (5c0279bd5), so enzo's way has one waypoint more; the other 204 are identical, compared one by one */
+const PIN={npcs:'1afe019ba3e28ba4',ramps:'474ee59b12395941'};
 const sha=x=>crypto.createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0,16);
 const view=entries=>entries.map(e=>({id:e.id,home:e.home,route:e.route}));
 (async()=>{
