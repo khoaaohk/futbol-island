@@ -318,15 +318,15 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
     L.found+=per;}
   }
  };
- /** reef-tropical: schools over the patches (one colour a school, tight loops round the corals), then the turtles as ever. */
+ /** reef-tropical: schools over the patches (one colour a school, tight loops round the corals). */
  const reefLife=(f:IsleCpuField)=>{
-  reef!.schools(f,life.fish,CLEAR_LIFE.fish.per,FISH_COLOURS);
-  lifeScatter(f);lifeDone();
+  reef!.schools(f,life.fish,CLEAR_LIFE.fish.per,FISH_COLOURS);lifeDone();
  };
  /** The seeded scatter round (cx, cz), nearest rings first, capped. Runs on a snap or a tier change only. */
  const scatter=(f:IsleCpuField)=>{
   formations=0;for(const kind of LIFE_KINDS)life[kind].found=0;
-  if(reef){reef.scatter(f,cx,cz,radius,reefRow,cx+(reefX-cx)*.55,cz+(reefZ-cz)*.55);formations=reef.pieces;reefLife(f);return;}
+  if(reef){/* the turtles first, as ever: they pay from the corals' triangles */lifeScatter(f);const tg=life.turtle.mesh.geometry;
+   reef.scatter(f,cx,cz,radius,reefRow,cx+(reefX-cx)*.55,cz+(reefZ-cz)*.55,life.turtle.found*(tg.index?tg.index.count:tg.getAttribute('position').count)/3);formations=reef.pieces;reefLife(f);return;}
   for(const kind of ALL)meshes[kind].count=0;
   const c=CLEAR_REEF.cell,ci=Math.round(cx/c),cj=Math.round(cz/c),rings=Math.ceil(radius/c);
   for(let ring=0;ring<=rings;ring++)for(let dj=-ring;dj<=ring;dj++)for(let di=-ring;di<=ring;di++){

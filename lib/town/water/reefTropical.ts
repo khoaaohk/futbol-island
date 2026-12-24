@@ -16,7 +16,7 @@ import {UW_SURFACE,uwDepthAt} from '../fishing/underwater';
 import {distanceToLandableDeck} from '../landableDecks';
 import {Shape,dice,rgb,type Paint,type V3} from '../../under/shapes';
 
-export const REEF={cell:9.2,map:256,floor:4.2,/** triangles of coral and grass: [desktop tier 0, phones and tier 1] */budget:[22000,7800] as const,/** west of the new stadium coast */west:800,maxPieces:260,/** from here on a patch is one piece (m from the look point) */off:[62,34] as const,top:.42} as const;
+export const REEF={cell:9.2,map:256,floor:4.2,/** triangles of coral and grass: [desktop tier 0, phones and tier 1] */budget:[22000,7800] as const,/** west of the new stadium coast */west:800,/** see scatter: less coral west of x (phones); under `few` patches `each` triangles a patch and no fish */sparse:{x:-360,less:850,few:8,each:148},maxPieces:260,/** from here on a patch is one piece (m from the look point) */off:[62,34] as const,top:.42} as const;
 /** The middle-sized bays of the lagoon's edge (JS and GLSL the same). */
 const bay=(x:number,z:number)=>.5+.5*Math.sin(x*.24+1.7*Math.sin(z*.2))*Math.sin(z*.29+1.7*Math.sin(x*.17));
 /** The uneven outer edge of the lagoon: bays, tongues, broken pieces (JS and GLSL the same). Never under .85: seeRect.ts counts on it. */
@@ -173,11 +173,13 @@ export function createTropicalReef(H:ReefHost){
   const m=meshes.mass;if(used+tris.mass>budget||m.count>=REEF.maxPieces)return;const near=Math.min(d,f.distance(p.x-p.c*p.a*.7,p.z-p.s*p.a*.7),f.distance(p.x+p.s*p.b,p.z-p.c*p.b),f.distance(p.x-p.s*p.b,p.z+p.c*p.b)),depth=uwDepthAt(near,REEF.floor),y=Math.min(1.1+p.b*.42,(depth-REEF.top)/tall.mass);if(y<.4)return;
   P.set(p.x,UW_SURFACE-uwDepthAt(d,REEF.floor)-.05,p.z);Q.setFromAxisAngle(UP,Math.atan2(-p.s,p.c));V.set(p.a*.86,y,p.b*.9);m.setMatrixAt(m.count,M.compose(P,Q,V));const F=FAMILIES[p.fam],B=F[hash(p.i,p.j,11)<.6?1:2];m.setColorAt(m.count,C.copy(F[0]));(m.geometry.getAttribute('aB') as T.InstancedBufferAttribute).setXYZW(m.count,B.r,B.g,B.b,born(p,31));m.count++;used+=tris.mass;pieces++;if(H.west!==null&&p.x<H.west)westUsed+=tris.mass;}
  return {bed,meshes,tris,patches:list,get pieces(){return pieces;},get used(){return used;},/** Every frame: the clock of what grows. */tick(dt:number){grown.value+=dt;},/** The window is shut: the next set stands at once. */rest(){fresh=true;had.clear();},
-  /** (cx, cz) = the window's middle; (ex, ez) = where the detail goes first: a little ahead of the player. */
-  scatter(f:Field,cx:number,cz:number,radius:number,row:number,ex=cx,ez=cz){
-   const c=REEF.cell,n=Math.ceil(radius/c)+1,ci=Math.round(cx/c),cj=Math.round(cz/c),budget=REEF.budget[row<1?0:1];list.length=0;used=westUsed=pieces=0;has.clear();for(const k of REEF_KINDS)meshes[k].count=0;px.fill(0);
+  /** (cx, cz) = the window's middle; (ex, ez) = where the detail goes first: a little ahead of the player; spent = triangles others (turtles) already took. */
+  scatter(f:Field,cx:number,cz:number,radius:number,row:number,ex=cx,ez=cz,spent=0){
+   const c=REEF.cell,n=Math.ceil(radius/c)+1,ci=Math.round(cx/c),cj=Math.round(cz/c);list.length=0;used=westUsed=pieces=0;has.clear();for(const k of REEF_KINDS)meshes[k].count=0;px.fill(0);
    for(let j=cj-n;j<=cj+n;j++)for(let i=ci-n;i<=ci+n;i++){const p=get();if(!patchAt(f,i,j,p))continue;if(Math.hypot(p.x-cx,p.z-cz)>radius+6)continue;p.far=Math.hypot(p.x-ex,p.z-ez);list.push(p);}
    list.sort((a,b)=>a.far-b.far);const x0=cx-N/2,z0=cz-N/2;for(const p of list)splat(p,x0,z0);uReefAt.value.set(x0,z0);map.needsUpdate=true;
+   // the open west coast had less than the others, and a window with a few patches at its rim nearly nothing: not more now
+   const budget=Math.min(REEF.budget[row<1?0:1]-(row>0&&cx<REEF.sparse.x?REEF.sparse.less:0)-spent,list.length<REEF.sparse.few?list.length*REEF.sparse.each:1e9);
    // near the player whole gardens (their hearts first), then one piece for each patch further off, then what is left fills up
    const size=(p:Patch)=>Math.max(3,Math.round(p.a*p.b*(p.sort===0?1.6:p.sort===3?.6:.8))),off=row<1?REEF.off[0]:REEF.off[1],one=(p:Patch)=>p.sort!==3&&(p.far>off&&p.sort!==0||H.west!==null&&p.x<H.west),bare=(p:Patch)=>p.sort===3&&H.west!==null&&p.x<H.west;
    const fill=(p:Patch,to:number,cap:number)=>{while(p.done<to&&used+300<=cap)grow(f,p,p.done++,size(p),budget);};
@@ -190,6 +192,7 @@ export function createTropicalReef(H:ReefHost){
   },
   /** Schools over the patches: one colour a school, tight loops round the corals (the loop itself runs in clearWindow.ts LIFE_GLSL). */
   schools(f:Field,L:{mesh:T.InstancedMesh;a:T.InstancedBufferAttribute;b:T.InstancedBufferAttribute;want:number;found:number},per:number,colours:readonly T.Color[]){
+   if(list.length<REEF.sparse.few)return;
    for(const p of list){if(L.found+per>L.want)break;if(H.west!==null&&p.x<H.west||p.sort===3||p.d<7||hash(p.i,p.j,61)>.6)continue;if(uwDepthAt(p.d,REEF.floor)<2.6||f.lift(p.x,p.z)>-.45||!(f.distance(p.x+4,p.z)>5&&f.distance(p.x-4,p.z)>5&&f.distance(p.x,p.z+4)>5&&f.distance(p.x,p.z-4)>5))continue;
     const h=hash(p.i,p.j,62),R=Math.min(5.5,p.a*.85),dir=h<.5?-1:1,T0=[50,70][h*17%2|0],rot=Math.atan2(p.s,p.c),ph=hash(p.i,p.j,63)*6.283,col=colours[Math.floor(hash(p.i,p.j,64)*colours.length)];M.makeTranslation(p.x,UW_SURFACE,p.z);
     for(let m=0;m<per;m++){const q=L.found+m,a=hash(p.i,p.j,70+m*3),b=hash(p.i,p.j,71+m*3);L.mesh.setMatrixAt(q,M);L.a.setXYZW(q,ph+(a-.5)*1.1,dir*6.2832/T0,.62+b*.3,R*(.86+a*.28));L.b.setXYZW(q,.55+hash(p.i,p.j,72+m*3)*.7,.7,rot,.12+b*.3);L.mesh.setColorAt(q,col);}
