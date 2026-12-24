@@ -85,7 +85,10 @@ export function waveParts(tier: SurfTier, L: number): WaveParts {
   const parts: number[][] = [[], [], [], [], []], cols = columns(tier, 6)/* the limits lie among the near columns, which are the same at every height */, C = cols.length, rows = waveRows(tier), net = seaNet(tier), N = net.z.length, first = rows.length * C;
   // beach side first: what is near hides what is behind before that is drawn
   for (let r = rows.length - 2; r >= 0; r--) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1, k0 = rows[r][0], k1 = rows[r + 1][0], D0 = cols[c], D1 = cols[c + 1];
-    const part = k0 >= 70 && D0 > AHEAD ? 4 : k1 <= 38 || D0 > 1 || D1 < -L - 4.2 ? 2 : L > 2.5 /* a short tunnel is nowhere full: its inside fades */ && k0 >= 70 && k1 <= 92 && D1 < -1.55 && D0 > -L - 1.35 ? 0 : k0 >= 70 ? 3 : 1; parts[part].push(a, b, d, b, e, d); }
+    const part = k0 >= 70 && D0 > AHEAD ? 4 : k1 <= 38 || D0 > 1 || D1 < -L - 4.2 ? 2 : L > 2.5 /* a short tunnel is nowhere full: its inside fades */ && k0 >= 70 && k1 <= 92 && D1 < -1.55 && D0 > -L - 1.35 ? 0 : k0 >= 70 ? 3 : 1;
+    if (part === 4 && tier < 2 && k0 < 86) {// ahead of the break nothing runs over the wall that would show it: two rows in one, and at the edge to the full rows the point between them is kept, so no slit opens
+      if (k0 % 2) continue; const m = d, f = a + 2 * C, g = f + 1; if (cols[c - 1] > AHEAD) parts[4].push(a, b, f, b, g, f); else parts[4].push(a, b, m, b, g, m, m, g, f); continue; }
+    parts[part].push(a, b, d, b, e, d); }
   for (let i = net.x.length - 2; i >= 0; i--) for (let c = 0; c < N - 1; c++) { const a = first + i * N + c, b = a + 1, d = a + N, e = d + 1; parts[2].push(a, b, d, b, e, d); }
   const index = new Uint16Array(parts.reduce((n, p) => n + p.length, 0)), groups: WaveParts['groups'] = []; let at = 0;
   for (const p of [0, 1, 3, 4, 2]) { groups.push({ start: at, count: parts[p].length, materialIndex: p }); index.set(parts[p], at); at += parts[p].length; }
@@ -95,7 +98,7 @@ function waveRows(tier: SurfTier): [number, number][] {
   const rows: [number, number][] = [], step = GRID[tier].step;
   for (let k = 0; k < WAVE_ROWS; k++) {
     // the long flat ends and the gentle back need fewer rows than the lip and the wall
-    const t = k / (WAVE_ROWS - 1), skip = t < 0.3 ? 8 : t < 0.42 || t > 0.67 && t < 0.9 || t > 0.945 ? 2 : 1; // a triangle costs along its edges: twice the rows on the smooth wall were a tenth of the picture and moved it by less than a centimetre
+    const t = k / (WAVE_ROWS - 1), skip = t < 0.3 ? 8 : t < 0.42 || t > 0.945 ? 2 : 1; // the smooth wall (t .67 to .9) needs them all, not for its shape but for the long lines of light: with half of them they had corners in the tunnel
     if (k % (skip * step) === 0 || k === WAVE_ROWS - 1) rows.push([k, 0]);
     // half rows where the curve is tight: roof, nose of the lip and the foot of the wall (the shader rounds them)
     if (tier < 2 && t > (tier ? 0.88 : 0.5) && t < (tier ? 0.93 : 0.62)) rows.push([k + 0.5, 0]);
