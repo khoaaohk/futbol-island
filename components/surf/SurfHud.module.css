@@ -56,3 +56,7 @@
 @media(min-aspect-ratio:6/5){.trick{left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));right:auto;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 60px);max-width:31%;align-items:flex-start;text-align:left}.say[data-air=yes]{left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));right:auto;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 60px);max-width:31%}.say[data-air=yes] .line{text-align:left}}
 /* phone on its side: messages stand at the left, under the camera button, never over the surfer */
 @media(max-height:460px) and (orientation:landscape){.say:not([data-under=yes]),.say[data-low]:not([data-under=yes]){left:max(16px,env(safe-area-inset-left));right:auto;margin:0;transform:none;max-width:min(300px,36vw);top:calc(var(--island-hud-row-top,16px) + 62px)}.clock{top:calc(var(--island-hud-row-top,16px) + 50px)}}
+/* in the tunnel the camera button starts the slow motion: it beats softly until you press it */
+.round[data-film]{--face:#ffc83a;animation:film .8s ease-in-out infinite alternate}
+@keyframes film{to{transform:scale(1.2);box-shadow:0 5px 0 var(--edge),0 0 0 9px #fff2cd66}}
+@media(prefers-reduced-motion:reduce){.round[data-film]{animation:none}}

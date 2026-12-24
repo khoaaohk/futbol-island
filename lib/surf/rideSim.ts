@@ -79,7 +79,7 @@ export function createRideSim(o:RideOptions={}){
  const S={
   phase:'sit' as RidePhase,/** Seconds in this phase. */pt:0,time:0,
   /** This wave: its shape and its own clock (waveAt's time). */
-  spec:small as WaveSpec,/** SHOT hook: 1 = seen in slow motion, you cannot fall; 2 = the lens is under water as well. */shot:0,waveTime:0,seaX:0,waveNo:0,letGo:false,
+  spec:small as WaveSpec,/** SHOT hook: 1 = seen in slow motion, you cannot fall; 2 = the lens is under water as well. */shot:0,/** The camera button would start it now. */film:false,waveTime:0,seaX:0,waveNo:0,letGo:false,
   /** Off the wave: metres from the wave (x) and along the crest (z). On it: D, height s, t. */
   x:40,z:0,D:9,s:.5,t:1,
   th:PI/2,thRate:0,v:0,
