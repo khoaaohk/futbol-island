@@ -48,8 +48,14 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
  const S=NEW.S,obs=NEW.obstacles;
  // GROUND-4 (Dec 23 2026): the walks are drawn at random from the island's boxes, so 14 new ones (the quest boards) would swap all 2,000 walks for others and the
  // named ones could not be checked. They are drawn from the boxes as they were before; walked on the island as it is.
- const is=(o,x,z,w)=>Math.abs(o.x-x)<.01&&Math.abs(o.z-z)<.01&&Math.abs(o.w-w)<.01,boards=NEW.L('lib/town/jobs/jobCatalog.ts').JOBS.map(j=>j.board),draw=obs.filter(o=>!is(o,116,-226.2,.24)&&!(Math.max(o.w,o.d)>2.9&&boards.some(b=>is(o,b.x,b.z,o.w))));
- {const i=draw.findIndex(o=>is(o,114.8,-225.2,.81)),k=draw.findIndex(o=>is(o,573.9,-90.2,.179));assert.ok(i>0&&k>0&&draw.length===obs.length-15,'the boxes changed on Dec 23');draw[k]={x:574.4,z:-90.32,w:1.44,d:.48,noCam:true};draw.splice(i,0,{x:116,z:-226.2,w:.3693171,d:.3693171});}
+ const is=(o,x,z,w)=>Math.abs(o.x-x)<.01&&Math.abs(o.z-z)<.01&&Math.abs(o.w-w)<.01;
+ // SURF-ISLE (Dec 23 2026): bug round B took away a tree, three posts and two pocket bridges and moved a lamp and a post by 2 m, which again swapped all 2,000 walks. The walks are
+ // drawn from the list as it was in 21cfbfa0d (same boxes, same order). The 22 walks flagged before this end on that release at the same spot and height to 1 cm.
+ const was=obs.filter(o=>!is(o,-24.1,-215.3,.6)&&!is(o,131,-105.875,.38));assert.equal(was.length,obs.length-2,'the two moved boxes');
+ for(const [i,o] of [[51,{x:-8,z:-48,w:.56,d:.56,cornerRadius:.28,trunk:true}],[1665,{x:-22.5,z:-215.2,w:.6,d:.6}],[1865,{x:229.2,z:190.5,w:.4000000000000001,d:.4000000000000001}],[2214,{x:-131.6,z:49.2,w:.5,d:.5}],
+  [3828,{x:131,z:-103.875,w:.38,d:.38}],[4003,{x:131.496,z:-103.934,w:.672,d:.263,pocket:true}],[4106,{x:229.2,z:190.962,w:.4,d:.584,pocket:true}]])was.splice(i,0,o);
+ const boards=NEW.L('lib/town/jobs/jobCatalog.ts').JOBS.map(j=>j.board),draw=was.filter(o=>!is(o,116,-226.2,.24)&&!(Math.max(o.w,o.d)>2.9&&boards.some(b=>is(o,b.x,b.z,o.w))));
+ {const i=draw.findIndex(o=>is(o,114.8,-225.2,.81)),k=draw.findIndex(o=>is(o,573.9,-90.2,.179));assert.ok(i>0&&k>0&&draw.length===was.length-15,'the boxes changed on Dec 23');draw[k]={x:574.4,z:-90.32,w:1.44,d:.48,noCam:true};draw.splice(i,0,{x:116,z:-226.2,w:.3693171,d:.3693171});}
  const props=draw.filter(o=>o.w<6&&o.d<6&&!o.pocket&&!steps(o)),B=S.ISLAND_BOUNDS;
  const ground=(x,z)=>{if(S.blocked(x,z,draw,.45))return false;NEW.t.reset(x,z);return NEW.t.state.height<=NEW.V.fieldSurfaceHeight(x,z)+.05;};
  function run(G,x,z,dx,dz){const p={x,z},v={x:0,z:0},t=G.t;t.reset(x,z);const h0=t.state.height;let hi=h0,osc=0,px=x,pz=z,lx=0,lz=0,off=0;/* off: the highest above the natural ground */
