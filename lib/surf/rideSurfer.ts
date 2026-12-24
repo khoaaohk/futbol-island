@@ -33,14 +33,15 @@ export function boardGeometry(rows=20,cols=8){
  seen.forEach(same=>{if(same.length>1){let x=0,y=0,z=0;for(const i of same){x+=N.getX(i);y+=N.getY(i);z+=N.getZ(i);}const l=Math.hypot(x,y,z);if(l<.2){x=y=0;z=-1;}const m=1/Math.hypot(x,y,z);for(const i of same)N.setXYZ(i,x*m,y*m,z*m);}});
  return g;}
 /** Deck (left half) and underside (right half): cream, one stripe, a football's patches round the middle. */
-function boardPicture(c:BoardColours){const k=document.createElement('canvas');k.width=256;k.height=512;const g=k.getContext('2d')!;
+/** One picture for one or more boards, side by side: everybody rides the same kind of board (rideFriends.ts). */
+export function boardPicture(...boards:BoardColours[]){const k=document.createElement('canvas');k.width=256*boards.length;k.height=512;const g=k.getContext('2d')!;boards.forEach((c,at)=>{g.save();g.translate(256*at,0);
  const patch=(x:number,y:number,r:number,turn:number)=>{g.beginPath();for(let i=0;i<5;i++){const a=turn+i*Math.PI*.4;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r*.98);}g.closePath();g.fill();};
  g.fillStyle=c.deck;g.fillRect(0,0,128,512);g.fillStyle=c.stripe;g.fillRect(128,0,128,512);
  g.fillStyle=c.stripe;g.fillRect(0,0,128,92);g.fillRect(0,440,128,72);g.fillRect(58,92,12,348);
  g.fillStyle=c.deck;g.beginPath();g.arc(64,176,47,0,7);g.fill();g.fillStyle=c.patch;patch(64,176,17,-Math.PI/2);g.strokeStyle=c.patch;g.lineWidth=5;g.save();g.beginPath();g.arc(64,176,47,0,7);g.clip();
  for(let i=0;i<5;i++){const a=-Math.PI/2+i*Math.PI*.4;g.beginPath();g.moveTo(64+Math.cos(a)*16,176+Math.sin(a)*16);g.lineTo(64+Math.cos(a)*36,176+Math.sin(a)*36);g.stroke();patch(64+Math.cos(a)*45,176+Math.sin(a)*45,15,a+Math.PI);}
  g.restore();g.beginPath();g.arc(64,176,47,0,7);g.stroke();
- g.fillStyle=c.deck;for(let i=0;i<3;i++)patch(192,150+i*110,22,-Math.PI/2);
+ g.fillStyle=c.deck;for(let i=0;i<3;i++)patch(192,150+i*110,22,-Math.PI/2);g.restore();});
  const t=new T.CanvasTexture(k);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 
 const DROPS=260,CAVE=520,mix=(a:number,b:number,k:number)=>a+(b-a)*k,ease=(v:number)=>{v=clamp(v,0,1);return v*v*(3-2*v);};
@@ -130,7 +131,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  const tear=(s:State,k:number)=>{const run=s.spec.dir*s.v,c=Math.sqrt(big);for(let i=0;i<22+8*k;i++){const u=i/(22+8*k),e=i%2?-1:1;/* a curtain: the later a drop left the lip, the higher it still flies */ball(s.pos.x-s.nose.x*(1.1-.9*u)+e*.16,s.pos.y-.05-s.nose.y*(1.1-.9*u),s.pos.z-s.nose.z*(1.1-.9*u),e*(.3+.5*rnd())-.3,(1.2+(3.4+2*k)*u)*(.85+.3*rnd()),run*(.5+.45*u),(.09+.11*rnd())*c,.44+.36*u);torn();}for(let i=0;i<40;i++)spray(s.pos.x-s.nose.x*rnd(),s.pos.y,s.pos.z-s.nose.z*rnd(),(rnd()-.6)*2.4,2+(2+2*k)*rnd(),run*(.4+.5*rnd()),.012+rnd()*rnd()*.04);};
  /** The landing: a wing of white water to each side of the board. */
  const wings=(s:State,k:number)=>{const run=s.spec.dir*s.v,c=Math.sqrt(big);r.crossVectors(n.set(s.normal.x,s.normal.y,s.normal.z),f.set(s.nose.x,s.nose.y,s.nose.z));for(let i=0;i<84;i++){const e=i%4<2?1:-1,u=rnd()*1.5-.9,p=1.2+(1.6+k)*rnd(),x=s.pos.x+f.x*u+r.x*e*.26,y=s.pos.y+f.y*u+r.y*e*.26,z=s.pos.z+f.z*u+r.z*e*.26,vx=r.x*e*p+n.x*.8,vy=r.y*e*p+1.3+(1.4+1.3*k)*rnd(),vz=r.z*e*p+run*(.55+.3*rnd());if(i%2===0){ball(x,y,z,vx,vy*.8,vz,(.12+.17*rnd())*c,.6+.35*rnd());torn();}else spray(x,y,z,vx*1.2,vy*1.2,vz,.012+rnd()*rnd()*.04);}};
- return{root,pose,board,wash,burst,spit,fan,tear,wings,spray,
+ return{root,pose,board,wash,/** the foam's picture, for the friends' wash too */lather:lather.texture,burst,spit,fan,tear,wings,spray,
   update(s:State,dt:number,reduced:boolean,own:boolean/** the lens is at the surfer's own head */){
    dt=Math.min(dt,.05);big=Math.pow(Math.max(1,s.spec.H/2.8),.55);/* seen from further away: bigger drops */const dir=s.spec.dir,riding=s.phase==='ride'||s.phase==='popup'||s.phase==='kickout'||s.phase==='lift'||s.phase==='air';
    tilt.v+=((riding?.3:0)-tilt.v)*(1-Math.exp(-dt*6));

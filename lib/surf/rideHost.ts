@@ -37,7 +37,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  const rig=createPlayer('surfer','home'),look={...ownLook(),...o.seedLook} as CharacterCustomization;rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});
  /* the player's own backpack, as on the island: closed, in the kit's colours */const pack=wearBackpack(rig.root,playerOutfit(look));
- const surfer=createSurfer(rig.root,undefined,waterColours(world),sea),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun}),audio=createRideAudio();world.scene.add(surfer.root,friends.root,sky,sun,sun.target);
+ const surfer=createSurfer(rig.root,undefined,waterColours(world),sea),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun},{foam:surfer.lather,colours:waterColours(world),sea,spray:surfer.spray}),audio=createRideAudio();world.scene.add(surfer.root,friends.root,sky,sun,sun.target);
  const under=createUnder(world,surfer,rig.root,friends);/* legs and board through the water */
  const duck=createDuckHost(world,surfer),shot=createShot();// DUCK hook, SHOT hook
  /** A big wave throws its water higher. */const heft=()=>Math.min(1.5,Math.pow(sim.state.spec.H/2.8,.35));
@@ -50,7 +50,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  let spec=S.spec;world.setSpec(spec);/* the first small wave is drawn small too */const still=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):null;
  const view:RideView={button:'wait',line:'',tunnel:false,camera,film:false,riding:false,air:false};let shown:RideView={...view};const watchers=new Set<()=>void>(),frames=new Set<()=>void>();
  let lit='';/** The sky's time changed: everybody is lit by the new sky, spray and foam take its colours. */
- const relight=()=>{const t=world.sky as string;if(t===lit)return;lit=t;const f=FIGURES[t]??FIGURES.sunset;sky.color.set(f[0]);sky.groundColor.set(f[1]);sky.intensity=f[2];sun.color.set(f[3]);sun.intensity=f[4];sun.position.set(...f[5]);{const w=waterColours(world);if(w)surfer.relight(w,t==='day'?1:t==='night'?.5:.8);}friends.relight();};relight();
+ const relight=()=>{const t=world.sky as string;if(t===lit)return;lit=t;const f=FIGURES[t]??FIGURES.sunset;sky.color.set(f[0]);sky.groundColor.set(f[1]);sky.intensity=f[2];sun.color.set(f[3]);sun.intensity=f[4];sun.position.set(...f[5]);{const w=waterColours(world);const glow=t==='day'?1:t==='night'?.5:.8;if(w)surfer.relight(w,glow);friends.relight(w,glow);}};relight();
  const target=new T.Vector3(),screen=new T.Vector3();
  // The ride moves first, then the water is drawn at that very moment: no frame of delay between the board and the wave.
  const draw=world.step;world.pace=0;world.autoCamera=false;
