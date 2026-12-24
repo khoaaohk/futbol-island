@@ -93,6 +93,7 @@ c*=1.-.24*shade-.30*gSea.z;c=mix(c,uSf[17],.55*gSea.y);
 float fr=fl*fl*fl;fr=.03+.55*fr*fl*(1.-.45*calm);c=mix(c,mix(uSf[19],uSf[5],.5*el),min(fr*(.45+.9*gleam-.3*shade),.75));c+=uSf[17]*(gleam*(.26+.2*el));
 float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001),sp=0.;if(uSunGlitter>0.&&az>.55){float wide=mix(.010,.075,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
 float gr=.50*b2.b+.10*a.b+.95*r1.b-.24-1.2*face;sp=min(lane*1.25,1.)*mix(smoothstep(.80-.19*lane,.84-.17*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see);c+=uSf[6]*(sp*.75+lane*.12);}
+if(cap>.12&&pxS<.12){vec4 k=textureGrad(uSeaFoam,lq*.8,gx*.25,gy*.25);r1.bg=mix(vec2(k.r*1.3-.25,k.b),r1.bg,smoothstep(.04,.12,pxS));}
 cap=smoothstep(.34,.50+min(pxS*.3,.3),cap*(.62+.76*r1.b));fo=max(fo,cap*.85);
 if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaN*9.));fo=max(fo,smoothstep(1.-l,1.12-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
 c=mix(c,mix(uSf[18],uSf[7],smoothstep(.10,.75,max(gSea.w,cap*(.15+1.2*r1.g)))),fo*.95);

@@ -36,9 +36,11 @@ export function createSeaSwell(src:SwellSource){
  const P=128,H=new Float32Array(P*P);for(let y=0;y<P;y++)for(let x=0;x<P;x++){let s=0;for(let b=0;b<4;b++)for(let a=0;a<4;a++)s+=src.pixels[((y*4+b)*512+x*4+a)*4+2];H[y*P+x]=s/16/255;}
  const pic=(u:number,v:number)=>{const x=(u-Math.floor(u))*P-.5,y=(v-Math.floor(v))*P-.5,i=Math.floor(x),k=Math.floor(y),s=x-i,t=y-k,g=(a:number,b:number)=>H[(b+P)%P*P+(a+P)%P];return (g(i,k)*(1-s)+g(i+1,k)*s)*(1-t)+(g(i,k+1)*(1-s)+g(i+1,k+1)*s)*t;};
  const nums=[...src.coords.matchAll(/mat2\(([^)]*)\)\*p-vec2\(0\.,fract\(t\*([\d.]+)\)\)/g)].map(m=>[...m[1].split(',').map(Number),+m[2]]);
+ /** metres offshore as the program reads them: 60 off the island's map, blended in over its edge */
+ const off=(x:number,z:number)=>{const B=W.uIsleBox.value as T.Vector4,u=(x-B.x)/B.z,v=(z-B.y)/B.w,k=step(0,.03,Math.min(u,v,1-u,1-v));return k<=0?60:60*(1-k)+src.distance(x,z)*k;};
  let youX=1e9,youZ=1e9,youAt=-1e9;
  /** The height of the drawn water over the flat sea (m) at xz; 0 where there is no swell. */
- const height=(x:number,z:number)=>{if(at.w<=0)return 0;let e=step(half,half*.62,Math.max(Math.abs(x-at.x),Math.abs(z-at.y)))*step(SWELL.shore[0],SWELL.shore[1],src.distance(x,z))*at.w;if(e<=0)return 0;
+ const height=(x:number,z:number)=>{if(at.w<=0)return 0;let e=step(half,half*.62,Math.max(Math.abs(x-at.x),Math.abs(z-at.y)))*step(SWELL.shore[0],SWELL.shore[1],off(x,z))*at.w;if(e<=0)return 0;
   const D=S.uSfAt.value as T.Vector4;if(D.z>0)e*=step(4,22,Math.hypot(Math.max(Math.abs(x-D.x)-D.z,0),Math.max(Math.abs(z-D.y)-D.w,0)));for(const c of calm)if(c.z>0)e*=c.w+(1-c.w)*step(c.z*.35,c.z,Math.hypot(x-c.x,z-c.y));if(e<=0)return 0;
   const t=W.uWaterTime.value as number,wp=Math.sin(x*.024+1.6*Math.sin(z*.019-x*.008)+t*.015),qx=x*.11,qz=z*.11,k=.5+.5*Math.sin(qx+1.7*Math.sin(qz*.8))*Math.sin(qz*1.2+1.7*Math.sin(qx*.7)),r=t*nums[0][4],q=t*nums[1][4],[A,B]=nums;
   const a=pic(A[0]*x+A[2]*z+k*.10+wp*.05,A[1]*x+A[3]*z-(r-Math.floor(r))+k*.06),b=pic(B[0]*x+B[2]*z+.37+wp*.04,B[1]*x+B[3]*z-(q-Math.floor(q))+k*.09);
