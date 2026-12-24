@@ -10,7 +10,7 @@ import type {Obstacle} from './simulation';
 import {kickLayout} from './summitKick';
 import {summitGround} from './summitIsle';
 import {buildBallCannonProps} from './ballCannonWorld';
-import {flatBoard} from '../graphics/softBox';
+import {flatBoard} from '../graphics/softBox';import {bothFaces} from './signPosts';
 
 type Mesh=T.Mesh;
 export type SummitActivityTools={
@@ -27,7 +27,7 @@ export function buildSummitActivityProps(t:SummitActivityTools){
  // ---- Summit Kick start post: a timber post, a sunset-orange hoop on top and a sign facing the trail (south).
  const k=kickLayout().post,kg=summitGround(k.x,k.z);
  cylinder(.08,2.3,POST,k.x,kg+1.15,k.z);
- put(flatBoard(1.84,.64,.07),'#9d805b',k.x,kg+1.72,k.z+.055);sign('SUMMIT KICK',1.7,.5,k.x,kg+1.72,k.z+.1,GREEN,'#ffd27a');
+ for(const s of [1,-1])put(flatBoard(1.84,.64,.07),'#9d805b',k.x,kg+1.72,k.z+s*.055);bothFaces(sign('SUMMIT KICK',1.7,.5,k.x,kg+1.72,k.z+.1,GREEN,'#ffd27a'),.2);/* one plank on each side of the post */
  {const ring=put(new T.TorusGeometry(.32,.06,6,18),SUNSET,k.x,kg+2.62,k.z);ring.castShadow=false;}
  // A flower pot by the post (Dec 22 2026; it was a ball crate, puffed so far that it stood on a point with its two balls like eyes on it):
  // a tapered clay pot with a rim, its foot in the ground, one low cushion of leaves and four blooms.

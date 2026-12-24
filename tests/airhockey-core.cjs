@@ -274,4 +274,5 @@ ok('heat and layout: the loop lives only while something moves; DPR cap; four ph
  for(const l of [V.airLayout(390,664,62,8),side])for(const [x,y] of [[0,0],[W,H],[37,121]]){const px=V.toScreenX(l,x,y),py=V.toScreenY(l,x,y);assert(Math.abs(V.toTableX(l,px,py)-x)<1e-9&&Math.abs(V.toTableY(l,px,py)-y)<1e-9);}
  assert(V.toScreenY(V.airLayout(390,664,62,8),W/2,H)>V.toScreenY(V.airLayout(390,664,62,8),W/2,0));assert(V.toScreenX(side,W/2,H)>V.toScreenX(side,W/2,0));
 });
+ok('fingers numbered below zero (iPhones) drive the striker and let go',()=>{for(const [A,B] of [[4,5],[-1,-2],[-1234567,3]]){let free=0;const t=TT.createStrikerTouches(()=>free++);assert(t.down(A,10,10));assert(t.owner()>=0);assert(t.move(A,20,20),A+' moves');assert(!t.down(B,90,90));assert(!t.move(B,95,95));t.up(B);assert.equal(free,0);t.up(A);assert.equal(free,1);assert(t.owner()<0);}});
 console.log(`airhockey-core: ${n} groups passed`);

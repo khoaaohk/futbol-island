@@ -1,5 +1,46 @@
 # Performance reference for future Futbol Island updates
 
+## Surf on the island (Dec 23 2026, branch `surf-isle`, `?surf=1`, OFF by default, local, not deployed, no phone test)
+
+The Point (80, -430), the sea to z -560 and the move into the ride. Football purpose: waiting for the right wave = timing a run; a football hangs on a rope on the deck.
+- **First download:** only `lib/surf/islandSwitch.ts` (a few lines). `gameLoader.ts` fetches `islandArea.tsx` with the switch on; `sandLazy.ts` loads `islandPlace.ts` after the
+  island is built; the ride (`islandRoom.ts` and everything in lib/surf) comes when somebody flies north over the sea (`islandTrigger.ts`) or stands near the deck.
+- **On the island:** 3 draws (deck, ball, far waves with the reef water round the deck: moved in the vertex shader). The place looks round 4 times a second.
+- **One renderer, one loop.** The ride draws with the island's renderer through a facade (`face` in islandRoom.ts): it cannot resize it or change its settings. The island sleeps
+  (`holdIslandCover`) and is drawn only during the 1.75 s in and 1.05 s out.
+- **Made ahead on the deck, one piece a frame:** programs, the ride's first drawing (a part a frame into 2 x 2 points of the real picture, under the island's frame; another target format would build everything again) and two pictures of the real
+  island (`islandView.ts`, 2 frames each), taken again when a part of the island arrives later. Given back 140 m away. In the ride the island is 2 quads.
+- Trap: a picture of the island taken early has no stadium (it is built when you are near); that is why it is taken again. Trap: the tiny drawing must not cull.
+- Done from the dive, the wave, a fall or slow motion closes over a still copy of the last surf picture; the ride does not run on the way back.
+- Checks: `tests/surf-isle.cjs`. GPU cost, a real phone and heat: NOT measured.
+
+## Surf: single slow pictures (Dec 23 2026, branch `surf-deep`, local, not deployed)
+
+Measured with `scripts/surf/stutter.cjs` (headless Chrome, 390 x 760, CPU slowed 6 times, script time only). A slowed Mac is not an iPhone: shader
+finishing, uploads and garbage collection cost other amounts there. Rules that came out of it:
+- A new wave makes no mesh, table or texture anew: `stretchWave`, foam, mist and the wave seen from below move the columns they have (`tests/surf-stretch.cjs`).
+  Index lists per tunnel length and sun paths per hollow are worked out at load. A new tunnel length or hollow must be added to `TUNNELS` / `HOLLOWS`.
+- Everything that can appear in a ride is drawn once into 2 x 2 pixels before the first picture (`everything()`); a hidden thing counts too.
+- The under-water world is built in pieces while you wait, one shader asked at a time, each drawn once before it is needed, and it pauses as a wave arrives.
+- No `toLocaleString` or `Intl` in a ride: the first call loads language tables (45 to 60 ms slowed). Use `points()` from rideCoach.ts.
+- Noise for the sound is worked out at load (48 kHz), not at the first touch or the first dive.
+
+## Surf ride prototype (Dec 23 2026, branch `surf-ride`, lab page `/surf-lab` only, local, not deployed, no phone test)
+
+Bean, board, wake, spray, cameras and controls on the surf water (lib/surf/ride*.ts, components/surf/). Nothing in Town imports it. Football
+purpose: waiting for the right wave = timing a run, looking out = scanning; one short line between waves (rideCoach.ts).
+- The ride is a fixed 120 Hz step on the CPU reading `waveShape.waveAt`; no raycasts, no physics engine, no React update per frame (the ring and
+  the clock are written to the page directly). The picture keeps surfWorld's rule: 30 a second on phones, asleep when the tab is hidden.
+- Measured in headless Chrome on a Mac, phone profile 390 x 844 @1: 12 draws and 43,000 triangles in all, about 0.3 ms of script a frame.
+  Chunk size, GPU cost, a real phone and heat: NOT measured. Validation: `tests/surf-ride.cjs`, `scripts/surf/`.
+- Round 2 (waves up to 9 m, jumps and tricks, two friends, a ball, sound, the clear water with reef merged in): headless Chrome on a Mac, 390 px: 13 to 14 draws and
+  47,000 triangles, 15 draws and 52,900 with the friends (they and the ball are ONE instanced draw; the landing mark is one while you fly). Spray: one draw of 260
+  instanced quads. The ride's own wake is gone, the water's trail replaces it. Tricks (`rideTricks.ts`) build a name only when it changes. Sound is WebAudio noise and one
+  sea file, built on the first touch, suspended when hidden. Static page 1,529 kB, 497 kB gzip (three.js and React included). Still NOT measured: GPU cost, a real phone, heat.
+
+### Surf water round 2 (Dec 23 2026, branch `surf-water`, local, not deployed, no phone test)
+Clear water with a reef, the island's comic sky, mist, wake ribbon (lib/surf/surf*.ts; nothing in Town imports it). Still one pass, no screen or depth copy; the reef reads sit in branches with a computed mip level. Added: about 7 MB of painted textures, 1 to 2 draws, about 3.4k triangles. GPU at 4x phone pixels on the Mac: +38 to +65 % (tier 2 +17 to +43 %), about .2 ms of it the island sky. The sky atlas is computed at start on this page (430 ms on the Mac): bake before release. Phone heat: NOT measured.
+
 ## Shadow-only shapes: the new stadium's shadow on the ground (Dec 22 2026, branch `look-fixes`, local, not deployed, no phone test)
 
 The stadium bowl casts nothing (its shading is baked), so its 27 m wall had no shadow, while the big screen on its rim threw a lone one on the
@@ -7919,6 +7960,11 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - New ground (a path, a plate, a lawn at another height): run `node scripts/gen-ground-drop.cjs s2` and `old`, then `node tests/ground-contact.cjs`.
 - Not measured on a phone.
 
+### Bug round B (Dec 23 2026, branch `update-6`; needs the island bake; not measured on a phone)
+- Boards read from both sides: `bothFaces` / a second atlas quad (+2 triangles a board, no material, texture or draw added). Clipped 80-triangle ball shrubs are leaf mounds (`leafMound`, 20 triangles each). Whole island (stadium world) 1,348,192 -> about 1,347,000 triangles.
+- Sugar cane: three thin leaves a stem instead of one bar (farmDecor's blade instances, +108 instances = 1,296 triangles, same draw; warm phones still thin it).
+- Ride camera (`camViews/rideClear.ts`): it starts a new search 0.1 s after the last (was 0.2 s); still at most `RC.step` 10 candidates a frame, so a single frame does no more than before; a seat ride's camera costs about 0.1 ms a frame more on the Mac (0.44-0.67 -> 0.55-0.64 ms with the lap tool, noisy). `step:7` is the lever if a phone minds. One speed cap for round + up + nearer together.
+
 ### Look fixes 3 (Dec 23 2026, branch `look-fixes-3`; needs the island bake; not measured on a phone)
 
 - **Flat boxes are joinery** (`propBox`, softBox.ts): the puff rounds each axis by its own size, so a flat board lost up to 40 % of its width over a few
@@ -7944,6 +7990,22 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - **Steps shorter than 2.5 m** are laid along the slope only when they ask (`userData.drapeFrom`, elevationDrape.ts `slopeSheets`).
 - **Joinery is not puffed:** sign backs use `flatBoard` (softBox.ts), market counters `softly({maxR, dome: -1})`.
 - Cost: no new draw call, material or texture; whole island 1,707,127 -> 1,706,961 triangles. Not measured on a phone.
+
+## SEA-SURF: the surf game's water on the whole ocean (Dec 23 2026, `?sea_surf=1`, OFF by default, DARK; branch `island-surf-water`, not deployed)
+
+**WATER2 (Dec 23 2026, branch `island-water-2`, dark, not deployed) replaces parts of the list below:** the four swell trains are now ONE painted 512 picture (`seaSurfPaint.ts`: slope, height, torn crests) read at two sizes, and foam is one painted 512 picture whose single rising threshold gives closed froth, round holes, net, flecks. About + 2.8 MB of pictures, painted once; no new pass, draw or first-download text (lazy, with the switch). Static steps went down on every path but "still" (equal), reads unchanged; `tests/sea-surf.cjs` holds the old numbers as limits. Timed on a Mac's graphics chip in turns in one page, new / old: deck .93-.95, beach .88, open .95-.97, air .90-.93 (busy machine, about +-5 %). Not measured on a phone: no claim about heat. Trap: give the old program its own 256 foam picture when timing, or it looks dearer than it was.
+
+- `lib/graphics/seaSurfText.ts` holds all of it, a lazy piece: `components/root/gameLoader.ts` fetches it with the switch only, before the island is built (hand-over: `seaSurf.ts`). It is spliced over the finished source of `islandSea.ts` (which must be on). Off: ocean and strip byte for byte as before (hashes in `tests/sea-surf.cjs`).
+- The sheet stays flat (2 triangles, no height): boats, swimmers, posts, shore and dive spots do not move. What was missing was a SLOPE: four swell trains (72, 34, 19, 9 m; phases per vertex, they are linear) running with the surf's waves, each faded before a pixel gets as wide as half of it, plus the surf's ripple picture.
+- The ocean takes no shadow, so its lamp block, sun highlight and tone mapping are gone: colours are `surfLight.ts` colours as they stand on the screen (the test pins them to that file). That pays for the new part. The same for the shore strip.
+- Bed: only round the surf deck (`uSfAt`, set by `islandPlace.ts`) one painted 512 picture of the surf's reef, read where the bent view ray meets the floor, within about 58 m. Elsewhere the clear window's real bed shows as before.
+- The surf deck's own sheet (far waves, foam and light rings, coral fans: `islandLook.ts seaGeometry`) is not made: the ocean draws all of it, one draw less.
+- Memory: 256 + 512 pictures, about 1.8 MB, painted after the island's shore is made (three draws, once).
+- Traps: every term must fade with `pxS` (pixel width in metres) or it shimmers; ripple speeds must be whole tiles in `WATER_WRAP` seconds; `uSf[9]` is the lit sand as it is on the screen, not a paint colour.
+- Not touched: the fishing strip (`shoreWater.ts`), the pond, the sand castle view.
+- Cost, whole fragment program, maths / reads, static (`tests/sea-surf.cjs`, pinned: maths not above the sea without the switch, + 15 % at the most over the deck's reef): see the test's printout; far 2 reads as before, near 4 instead of 2, over the reef 5. The heat of the extra reads is not measured on a phone. Static counts hid real cost: timed on a Mac's graphics chip (old and new program in turns in one page, 390 x 844 @3) the first version was + 30 % at the deck and + 18 % at a beach. What brought it down: the swell's sines as parabolas, ripples only to a 1.8 m pixel and not under the shore strip, a simpler look at the reef (to 30 m of the deck), and the shore's waves worked out only within 34 m of a shore.
+- Shore colour: `SURF_SAND_W` replaces `SEA_CLEAR` in every program that draws the shore (`seaClear`), so strip, sea, bed window and swim disc stay one.
+- Looking without a build: `node scripts/surf/sea-lab.cjs OUT.jpg sunset,day,night deck,out,sun,ride,air [both] [phone]`.
 
 ## ISLAND-SEA: the castle beaches' sea on the island's own shore (Dec 22 2026, `lag_islandsea`, default ON since Dec 23 2026, `&lag_islandsea=0` = the old sea; branch `island-sea`, not deployed)
 
@@ -7972,3 +8034,39 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - A hole is never shown: the haze closes in front of the nearest missing piece or landmark and opens again slowly.
 - Caps in the frame: 79k triangles / 42 draws at tier 0, 80 % / 62 % of the triangles at tiers 1 / 2 (measured worst on this Mac: 75.5k/41, 59.7k/39, 45.5k/36).
 - `tests/under-sea.cjs` drives the worst path at 18 m/s with 300 ms a file. The same in the real page on this Mac: 90 s, 75 pieces, no frame over 17 ms. This says nothing about iPhone heat.
+## Surf: duck dive (Dec 23 2026, branch surf-duck, not deployed)
+
+The picture under the wave (lib/surf/duckWorld.ts) is a scene of its own that is drawn INSTEAD of the surf scene while the lens is under water: no second pass, no copies of the screen. It is built only when somebody first waits for a wave, one piece a picture; shaders compile beside the page and each mesh is drawn once into a 2 x 2 px corner before it is needed. Until it is ready a dive is seen from above. Measured on the shared Mac (desktop emulation, not a phone, says nothing about heat): at most 20 draws and 59k triangles, 1.2 ms a picture against 2.4 ms while waiting above water; no picture over 18 ms during the dive, 47 ms the slowest while building. Tests: `node tests/surf-duck.cjs`.
+
+## Surf: slow-motion flight (Dec 23 2026, branch surf-duck, not deployed)
+
+The fifth camera choice (lib/surf/rideShot.ts) reuses the duck dive's scene while the lens is inside the wave, so there is again one scene a picture and no second pass. Only additions: a see-through twin of the wave's skin (compiled with the rest while waiting) and one draw of 22 drops for about 2 s. Measured on the shared, busy Mac (not a phone, says nothing about heat): 19 draws and 60k triangles inside the wall, 65k on the small wave, against 15 draws and 58k in the tunnel view just before; 8.4 to 10.3 ms against 7.3 to 9.9 ms; slowest picture of a whole flight in real time 18.5 ms. Tests: `node tests/surf-shot.cjs`.
+
+## Surf water, lip edge and spray (Dec 23 2026, branch surf-water, not deployed)
+
+The see-through ribbon under the lip (surf-mist) is replaced by an uneven edge in the wave's own mesh and by spray inside the existing `surf-drops` draw; no draw was added. Mist and tufts at the lip use one texture look-up and no lighting. Bare water on the Mac GPU at 390x760, ratio 2, phone tier, against 374c94b99, one run: tunnel +44 %, beach +43 % (before this change +39 % and +38 %). The +35 % goal is not reached, and nothing was measured on an iPhone.
+
+## Detailed sea creatures (Dec 23 2026, `?sea_surf=1`, OFF by default, branch `creatures-1`, not deployed, no phone test)
+
+Owner: "the whale looks flat and doesn't look right", "make sure these sea creatures look detailed". Whale shark, humpback, manta (and the eagle / sting rays that share its shape) and the reef sharks get new shapes, paint, light and movement;
+turtles, fish and jellies keep their shapes and get the same water over them. The texts, finds, rides and loops are the ones they were: the rays' coaching ideas still come from `seaLifeAreas.ts`.
+- **Files:** `lib/graphics/seaCreatures.ts` (the holder, in the game's code), `seaCreaturesKit.ts` (everything else: a lazy piece, about 13 KB gzip, asked for by the island's code only with the switch on; nothing in the first download). If the download fails the old animals stay.
+- **Switch off:** old geometry, programs and movement (`tests/sea-creatures.cjs` pins them; the kit is never asked for).
+- **Draws:** never more than before; the reef sharks lose one per region (fins and body are one mesh). No textures (the sea's own two pictures are read again). No skinning: the spine bends in the vertex shader; per animal the processor writes one matrix and 8 numbers.
+- **Triangles, near / far (before):** whale shark 2616 / 208 (340), humpback 3292 / 264 (296), manta 1284 / 70 (92), reef shark 648 / 100 (266 with fins). Whales melt into the far shape between 48 and 70 m, mantas and sharks between 24 and 36 m, each by its own distance;
+  a school further than 64 m from the player sends only the far half. **Heat tiers 2-4: far shapes only, no more triangles than before.** Tiers 0-1: at most about +5.5k in a view with a whale and two mantas, +2.9k for the causeway's six sharks (counted in the game on a phone screen: 7 196 with two mantas also near, by the old shapes 1 872).
+- **Fragment cost:** more maths per pixel than the old paint and three texture reads under water, on the few pixels an animal covers. A whale beside a swimmer can fill half a phone: that is the case to measure.
+- **Round 2 (branch `creatures-2`):** the humpback's blow is one see-through card (2 triangles, no texture) that hangs on the whale and is a draw of its own only while there is breath in the air (2.3 s, three times in 62 s); the 11 puffs it replaces were 396 triangles of every near humpback, so the whale is now 2896 / 184.
+  Mantas come up to about .7 m and lean over to a swimmer nearer than 11-22 m (a few sums per manta, `GREET`). A whale and the causeway's six sharks in one view: + 5 168 (whale shark) or + 5 498 (humpback) triangles against the old models, pinned under 6 000.
+  Mantas and sharks get no shadow on the bed: it would need a draw of its own, or see-through blending for the whole school plus the bed's depth under each animal.
+- **Not known:** heat on an iPhone. All numbers are from a Mac.
+- **Tools:** `scripts/surf/creature-lab.cjs` (close-ups, no Next build), `scripts/surf/creature-game.cjs` (these animals laid into a running game).
+
+## Detailed animals for the underwater world (Dec 24 2026, branch `creatures-2`, not placed anywhere yet, not deployed, no phone test)
+
+- **Files:** `lib/under/life/`: `kit.ts` (shapes, one program frame, one draw per kind) and one small module per animal. They import only three.js and `../water`; nothing loads them until a page imports one (4.9 kB gzip for the kit, 1.5 to 4 kB more per animal, 29 kB for all).
+- **Cost, one animal near / far (triangles), all of a kind in one draw:** turtle 1904 / 244, dolphin 1280 / 154, octopus 2144 / 192, jelly 1372 / 64 (two draws: the nearest three fine, the rest plain), eagle ray 1400 / 96, stingray 1136 / 60, seahorse 1104 / 94, moray with its rocks 1362 / 176, crab 1496 / 248, angelfish and parrotfish 268 / 30, clownfish 228 / 30, lantern fish 188 / 30. 10 to 99 kB of corners each, no textures.
+- Near melts into far by distance (3.5 to 18 m, by size); tier 2 always gets the far shapes and fewer animals. Past its sight a kind is neither drawn nor uploaded.
+- The processor writes one matrix and 8 numbers per animal; all 13 kinds awake at once take about .05 ms on this Mac and about 3 kB of short-lived boxed numbers a picture (no arrays or objects are made).
+- **Fragment cost:** more maths than the simple animals (irregular cells: 9 look-ups worked out, not read), on the pixels an animal covers. An animal that fills a phone's screen is the case to measure. Jellies look like glass without blending: the water behind is worked out in their own program.
+- **Not known:** heat on an iPhone; every number is from a Mac. Tests: `node tests/under-life.cjs`. Looking: `scripts/under/life-lab.cjs`.

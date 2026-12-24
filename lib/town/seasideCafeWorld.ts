@@ -226,7 +226,7 @@ export function* buildSeasideCafe__steps(t:CafeTools):Generator<unknown,CafeBuil
   for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/W,1-(r[1]+(1-uv.getY(i))*r[3])/H);return g.applyMatrix4(m);};if(paceDue())yield;
  const M=(x:number,y:number,z:number,yaw=0,tilt=0)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(tilt,yaw,0,'YXZ')),V(1,1,1));if(paceDue())yield;
  const K=CAFE_CHALKBOARD,S=CAFE_GARDEN_SIGN,ry=uy+C.upperH,fz=uz+C.upperD/2+.1,kc=Math.cos(K.yaw),ks=Math.sin(K.yaw);if(paceDue())yield;
- const parts=[quad(1.5,1.5,R.sign,M(C.x,ry+.78,fz)),quad(K.w,K.h,R.board,M(K.x+ks*.12,.45+K.h/2,K.z+kc*.12,K.yaw,-.08)),quad(S.w,S.h,R.garden,M(S.x+Math.sin(S.yaw)*.01,.95,S.z+Math.cos(S.yaw)*.01-.0,S.yaw))];if(paceDue())yield;
+ const parts=[quad(1.5,1.5,R.sign,M(C.x,ry+.78,fz)),quad(K.w,K.h,R.board,M(K.x+ks*.12,.45+K.h/2,K.z+kc*.12,K.yaw,-.08)),quad(S.w,S.h,R.garden,M(S.x+Math.sin(S.yaw)*.01,.95,S.z+Math.cos(S.yaw)*.01-.0,S.yaw)),/* the backs (Dec 23 2026: blank planks from the beach) */quad(S.w,S.h,R.garden,M(S.x-Math.sin(S.yaw)*.065,.95,S.z-Math.cos(S.yaw)*.065,S.yaw+Math.PI)),quad(K.w,K.w/2,R.garden,M(K.x+ks*.05,.45+K.h/2,K.z+kc*.05,K.yaw+Math.PI))];if(paceDue())yield;
  if(comic)for(const q of cafeComicSignQuads())parts.push(quad(q.w,q.h,q.r,M(q.x,q.y,q.z,q.yaw,q.tilt)));if(paceDue())yield;
  const geo=mergeGeometries(parts)!;if(paceDue())yield;parts.forEach(p=>p.dispose());if(paceDue())yield;
  const signs=new T.Mesh(geo,material);if(paceDue())yield;signs.name='half-time-cafe-signs';if(paceDue())yield;signs.userData.skipRoofObstacle=true;if(paceDue())yield;signs.castShadow=false;if(paceDue())yield;town.add(signs);if(paceDue())yield;

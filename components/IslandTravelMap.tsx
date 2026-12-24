@@ -6,6 +6,7 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties
 import {Icon} from './Icon';
 import IslandOverview,{JETPACK_GLYPH,type MapDestination,type MapFootprint} from './IslandOverview';
 import {FLIGHT_BOUNDS} from '@/lib/town/simulation';
+import {surfArea} from '@/lib/surf/islandSwitch';
 import {CAY_SHORE} from '@/lib/town/coralCay';
 import {SUMMIT_SHORE} from '@/lib/town/summitIsle';
 import {LEGEND_TIPS,legendTipText,mapLegend,capsuleGlyph,type MapMarkKind} from '@/lib/town/mapMarkers';
@@ -26,7 +27,7 @@ import {comicOn} from '@/lib/graphics/comicLook';
 type Props={position:{x:number;z:number};open:boolean;onOpenChange:(open:boolean)=>void;onSelect:(destination:MapDestination)=>void;roads:MapFootprint[];buildings:MapFootprint[]};
 type Direction='up'|'right'|'down'|'left';
 // The overview's viewBox (flight bounds plus its 8-unit rim). The map is drawn to cover the frame, so it overflows on one axis and pans.
-const MAP_X=FLIGHT_BOUNDS.minX-8,MAP_Z=FLIGHT_BOUNDS.minZ-8,MAP_W=FLIGHT_BOUNDS.maxX-FLIGHT_BOUNDS.minX+16,MAP_H=FLIGHT_BOUNDS.maxZ-FLIGHT_BOUNDS.minZ+16;
+const MAP_X=FLIGHT_BOUNDS.minX-8,MAP_Z=FLIGHT_BOUNDS.minZ-8,MAP_W=FLIGHT_BOUNDS.maxX-FLIGHT_BOUNDS.minX+16,MAP_H=FLIGHT_BOUNDS.maxZ-FLIGHT_BOUNDS.minZ+16,/* surf: the island is drawn as large as before; the extra sea in the north is panned to */SEEN_H=MAP_H-(surfArea()?.SURF_NORTH??0);
 const STEP=.6,DRAG_SLOP=8;
 /** The right pan stops at the easternmost land (Coral Cay's or Summit Isle's shore plus room for its beach and labels), not at the far edge of
  *  the flight area's empty south-east lobe: on a phone the last taps used to push CORAL CAY and HOSTEL off the left edge. */
@@ -69,7 +70,7 @@ export default function IslandTravelMap({position,open,onOpenChange,onSelect,roa
  const legend=mapLegend(usePartyHasFriends(open),usePlayersOnMap(open));// "Players": public world, other players on the map (Nov 13 2026)
  const needsCenter=useRef(true),drag=useRef<{id:number;sx:number;sy:number;x:number;y:number;last:{x:number;y:number};moved:boolean}|null>(null),swallowClick=useRef(false);
  useEffect(()=>{if(open)return;const d=drag.current;drag.current=null;swallowClick.current=false;stage.current?.removeAttribute('data-dragging');if(d&&view.current?.hasPointerCapture(d.id))view.current.releasePointerCapture(d.id);},[open]);
- const scale=size.w&&size.h?size.fit?Math.min(size.w/Math.min(MAP_W,CONTENT_W),size.h/MAP_H):Math.max(size.w/MAP_W,size.h/MAP_H):0,stageW=MAP_W*scale,stageH=MAP_H*scale;
+ const scale=size.w&&size.h?size.fit?Math.min(size.w/Math.min(MAP_W,CONTENT_W),size.h/MAP_H):Math.max(size.w/MAP_W,size.h/SEEN_H):0,stageW=MAP_W*scale,stageH=MAP_H*scale;
  // Contained map: centre the island's drawn width (to CONTENT_EAST) and height in the frame; cover mode never offsets.
  const offX=size.fit?Math.max(0,Math.round((size.w-Math.min(stageW,CONTENT_W*scale))/2)):0,offY=size.fit?Math.max(0,Math.round((size.h-stageH)/2)):0;
  const maxX=Math.max(0,Math.floor(Math.min(stageW,(CONTENT_EAST-MAP_X)*scale)-size.w)),maxY=Math.max(0,Math.floor(stageH-size.h));

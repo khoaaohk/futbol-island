@@ -230,6 +230,8 @@ export function buildRailComic(ctx:RailComicContext){
  /** A textured quad facing (fx, fz), centred at c: w wide, h tall, showing the canvas rect. */
  const art=(c:V,fx:number,fz:number,w:number,h:number,r:{x:number;y:number;w:number;h:number},row:number)=>{const rx=fz,rz=-fx,u0=r.x/1024,u1=(r.x+r.w)/1024,vt=1-(row*ART_ROW+r.y)/ART_H,vb=1-(row*ART_ROW+r.y+r.h)/ART_H;
   const q=[[-1,-1,u0,vb],[1,-1,u1,vb],[1,1,u1,vt],[-1,1,u0,vt]];for(const k of [0,1,2,0,2,3]){const [a,b,uu,vv]=q[k];artPos.push(c[0]+rx*a*w/2,c[1]+b*h/2,c[2]+rz*a*w/2);artNor.push(fx,0,fz);artUv.push(uu,vv);}};
+ /** a free-standing board (noticeBoard: 6 cm thick): the same sheet on its back, for whoever comes from the path side */
+ const art2:typeof art=(c,fx,fz,w,h,r,row)=>{art(c,fx,fz,w,h,r,row);art([c[0]-fx*.068,c[1],c[2]-fz*.068],-fx,-fz,w,h,r,row);};
  let glassTris=0;
  for(const st of dressed){const glass=new Soup();const I=IDENTITY[st.id],row=ARTS.indexOf(st),c=trackAt(st.s),i0=Math.round(st.s/DS)%n,bed=BED[i0],south=st.id==='south',top=bed+STATION_PLATFORM_Y,sg=st.side,nrm=leftNormal(c.tx,c.tz);
   const P=(u:number,v:number,y:number)=>[c.x+c.tx*u+nrm.x*sg*v,y,c.z+c.tz*u+nrm.z*sg*v],fx=-nrm.x*sg,fz=-nrm.z*sg,yaw=Math.atan2(fx,fz),ox=Math.round(c.x),oz=Math.round(c.z);
@@ -268,8 +270,8 @@ export function buildRailComic(ctx:RailComicContext){
   const freeU=(prefer:number,w:number)=>{for(let d=0;d<15;d+=.25)for(const u of [prefer+d,prefer-d]){const a=u-w/2,b=u+w/2;if(a<-STATION_HALF+.4||b>STATION_HALF-.4)continue;if(taken.some(([t0,t1,pad])=>a-pad<t1&&b+pad>t0))continue;taken.push([a,b,.1]);return u;}return prefer;};
   // the posters take the clear stretch past the name sign; the printed timetable hangs (no roof) under the live departure board
   // (trainRunning.ts: post at u -6.2, board 2.3 m wide from 2.06 m up), where the islander reading the board stands
-  {const pu=freeU(12.9,1.36),pc=noticeBoard(pu,1.36,.86,1.45);for(const k of [0,1])art([pc[0]+c.tx*(k?.345:-.345),pc[1],pc[2]+c.tz*(k?.345:-.345)],fx,fz,.66,.845,POSTER[sg>0?k:1-k],row);}
-  {const tc=noticeBoard(-7.4,1.5,.38,1.3,false);for(const k of [0,1])art([tc[0]+c.tx*(k?.376:-.376),tc[1],tc[2]+c.tz*(k?.376:-.376)],fx,fz,.74,.375,(sg>0?k:1-k)?ROUTE:TIME,row);}
+  {const pu=freeU(12.9,1.36),pc=noticeBoard(pu,1.36,.86,1.45);for(const k of [0,1])art2([pc[0]+c.tx*(k?.345:-.345),pc[1],pc[2]+c.tz*(k?.345:-.345)],fx,fz,.66,.845,POSTER[sg>0?k:1-k],row);}
+  {const tc=noticeBoard(-7.4,1.5,.38,1.3,false);for(const k of [0,1])art2([tc[0]+c.tx*(k?.376:-.376),tc[1],tc[2]+c.tz*(k?.376:-.376)],fx,fz,.74,.375,(sg>0?k:1-k)?ROUTE:TIME,row);}
   // two lamps at the platform's ends (the station's pair of kinds), its bin, its bench, its pots
   for(const u of [-13.7,14]){const m=P(u,v1-.3,0),L=streetLamp(I.lamps[u<0?0:1],{accent:I.accent,dark:I.dark}),lens=P(u,v1-.3-L.lens[2],top+L.lens[1]);
    kit.kit(L.body,m[0],top,m[2],yaw);glass.kit(L.glass,m[0],top,m[2],yaw);ctx.lanterns.push({x:lens[0],y:lens[1],z:lens[2],floor:top,wx:-fx,wz:-fz});}

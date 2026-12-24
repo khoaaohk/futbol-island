@@ -1,0 +1,140 @@
+/**
+ * What the detailed animals of the underwater world share (Dec 23 2026): one way to build a smooth body, one program frame, one mesh per kind.
+ *
+ * SHAPE. Every part is a smooth surface S(u, v) worked out here from a few measurements (no model files). It is read twice: a fine mesh for near,
+ * a coarse one for far whose corners lie on the same surface; each near corner also knows the point of the coarse mesh under it (aFar), so near
+ * melts into far before they are exchanged and nothing pops.
+ * MOVEMENT. A kind writes `vec3 pose(vec3 p, vec4 s)`: where a point of the still body is now. The light's direction is found by posing two more
+ * points beside it, so a bent fin is always lit as it lies. The processor writes one matrix and 8 numbers per animal, nothing per corner.
+ * PAINT. All marks are worked out per pixel from the still body's own metres: sharp beside you, faded before they flicker. No textures.
+ * WATER. water.ts: the same light, light net, haze and rays as every coral. Frame: +z ahead, +y up, metres.
+ */
+import * as T from 'three';
+import {FINISH,WATER_GLSL,type WaterUniforms} from '../water';
+export type V3=[number,number,number];
+export type Tier=0|1|2;
+export type Who={x:number;y:number;z:number;yaw:number};
+/** U: the sea's own uniforms. floor: how high the sand lies at a place (y, metres). at: where it lives. */
+export type LifeOptions={U:WaterUniforms;tier?:Tier;at?:V3;floor?:(x:number,z:number)=>number;seed?:number;n?:number;scale?:number};
+export type Life={group:T.Object3D;update(t:number,dt:number,player:Who):void;dispose():void;/** Triangles of one animal near and far, draws, bytes on the graphics chip. */cost:{near:number;far:number;draws:number;kB:number}};
+
+export const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
+export const ease=(a:number,b:number,v:number)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+export const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
+export const spread=(a:number,b:number,n:number)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
+export const hash=(i:number)=>{const s=Math.sin(i*12.9898+4.1414)*43758.5453;return s-Math.floor(s);};
+/** A smooth curve through the rows of a table, read at row number u. */
+export function through(rows:readonly (readonly number[])[],u:number):number[]{
+ const n=rows.length-1,i=Math.min(n-1,Math.max(0,Math.floor(u))),t=clamp(u-i,0,1),p1=rows[i],p2=rows[i+1],p0=i>0?rows[i-1]:p1.map((v,k)=>2*v-p2[k]),p3=i<n-1?rows[i+2]:p2.map((v,k)=>2*v-p1[k]);
+ return p1.map((_,k)=>.5*(2*p1[k]+(p2[k]-p0[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t*t+(3*p1[k]-p0[k]-3*p2[k]+p3[k])*t*t*t));}
+export type Surface=(u:number,v:number)=>V3;
+/** a, b: the paint's two measures; flex: what `pose` makes of it. */
+export type Skin=(u:number,v:number,p:V3)=>[a:number,b:number,flex:number];
+export type Patch={part:number;S:Surface;us:number[];vs:number[];/** The coarse mesh's rows and columns (none = gone from afar, drawn into `to`). */fu?:number[];fv?:number[];to?:V3;skin:Skin;/** Which way is out, for a surface that is not closed. */out?:1|-1};
+const sgnPow=(v:number,e:number)=>Math.sign(v)*Math.abs(v)**e;
+/** A body along z: rows [z, half width, height over the axis, depth under it, squareness, height of the axis]. a = metres down from the spine, b = the same from the belly. */
+export function loft(part:number,rows:readonly (readonly number[])[],us:number[],nv:number,fu:number[]|undefined,fnv:number,o:{flex?:(z:number)=>number;shape?:(p:V3,co:number,u:number)=>void;skin?:Skin;to?:V3}={}):Patch{
+ const S:Surface=(u,v)=>{const [z,w,ht,hb,e,y=0]=through(rows,u),a=v*Math.PI*2,co=Math.cos(a),s=Math.sin(a),p:V3=[sgnPow(s,e)*w,y+sgnPow(co,e)*(co>=0?ht:hb),z];o.shape?.(p,co,u);return p;};
+ const girth=new Map<number,number[]>(),N=32,down=(u:number,v:number)=>{let g=girth.get(u);if(!g){g=[0];for(let i=1;i<=N;i++)g.push(g[i-1]+dist(S(u,(i-1)/N/2),S(u,i/N/2)));girth.set(u,g);}const k=Math.min(v,1-v)*2*N,i=Math.min(N-1,Math.floor(k));return g[i]+(g[i+1]-g[i])*(k-i);};
+ return {part,S,us,vs:spread(0,1,nv),...(fu?{fu,fv:spread(0,1,fnv)}:{to:o.to??S(us[0],0)}),skin:o.skin??((u,v,p)=>{const d=down(u,v);return [d,down(u,.5)-d,o.flex?o.flex(p[2]):0];})};}
+/** A wing-shaped part: front and back edge from root to tip, thickness there, the way its flat side faces. a = metres out, b = 0 front .. 1 back edge, flex = 0 root .. 1 tip. */
+export function fin(part:number,front:V3[],back:V3[],thick:number[],face:V3,nu:number,nv:number,o:{far?:number|false;fnv?:number;shape?:(u:number,c:number,p:V3)=>void;flex?:number}={}):Patch{
+ const n=front.length-1,t=thick.map(v=>[v]),reach=dist(front[0],front[n]);
+ const S:Surface=(u,v)=>{const s=u*n,f=through(front,s),b=through(back,s),w=v*Math.PI*2,c=.5-.5*Math.cos(w),side=Math.sin(w)>=0?1:-1,h=side*through(t,s)[0]*2.6*Math.sqrt(c)*(1-c)*Math.sqrt(Math.max(0,1-u**6)),p=[0,1,2].map(k=>f[k]+(b[k]-f[k])*c+face[k]*h) as V3;o.shape?.(u,c,p);return p;};
+ return {part,S,us:spread(0,1,nu),vs:spread(0,1,nv),...(o.far===false?{to:front[0].map((v,i)=>(v+back[0][i])/2) as V3}:{fu:spread(0,1,o.far??2),fv:spread(0,1,o.fnv??4)}),skin:(u,v)=>[u*reach,.5-.5*Math.cos(v*Math.PI*2),(o.flex??1)*u]};}
+/** A bent tube in the plane x = 0: rows [y, z, half width, half depth]; v = 0 lies to the left of the way it runs (its back, when it runs down). a = row share 0..1, b = share round (0 back .. 1 front). */
+export function tube(part:number,rows:readonly (readonly number[])[],us:number[],nv:number,fu?:number[],fnv=4,o:{skin?:Skin;to?:V3;wob?:(u:number,a:number)=>number}={}):Patch{
+ const n=rows.length-1,S:Surface=(u,v)=>{const r=through(rows,u),e=.02,a=through(rows,Math.max(0,u-e)),b=through(rows,Math.min(n,u+e)),y=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(y,z)||1,w=v*Math.PI*2,k=o.wob?o.wob(u,w):1,c=Math.cos(w)*k,s=Math.sin(w)*k;return [s*r[2],r[0]-z/l*c*r[3],r[1]+y/l*c*r[3]];};
+ return {part,S,us,vs:spread(0,1,nv),...(fu?{fu,fv:spread(0,1,fnv)}:{to:o.to??S(us[0],0)}),skin:o.skin??((u,v)=>[u/n,Math.min(v,1-v)*2,0])};}
+/** A thin leaf between two edges (seen from both sides). a = along, b = 0 at the first edge .. 1 at the second. */
+export const leaf=(part:number,A:V3[],B:V3[],nu:number,nv:number,flex=1,far=false):Patch=>({part,S:(u,v)=>{const p=through(A,u*(A.length-1)),q=through(B,u*(B.length-1));return [0,1,2].map(k=>p[k]+(q[k]-p[k])*v) as V3;},us:spread(0,1,nu),vs:spread(0,1,nv),...(far?{fu:[0,1],fv:[0,1]}:{to:[0,1,2].map(k=>(A[0][k]+A[A.length-1][k])/2) as V3}),skin:(u,v)=>[u,v,v*flex],out:1});
+/** An eye, a knob. a = metres ahead of its middle, b = metres over it. */
+export const ball=(part:number,at:V3,r:V3,nu=5,nv=8,flex=0,to?:V3):Patch=>({part,S:(u,v)=>{const a=u*Math.PI,b=v*Math.PI*2;return [at[0]+r[0]*Math.sin(a)*Math.cos(b),at[1]+r[1]*Math.cos(a),at[2]+r[2]*Math.sin(a)*Math.sin(b)];},us:spread(0,1,nu),vs:spread(0,1,nv),to:to??[at[0]*.8,at[1],at[2]],skin:(_u,_v,p)=>[p[2]-at[2],p[1]-at[1],flex]});
+export const mirror=(p:V3):V3=>[-p[0],p[1],p[2]];
+export const both=(f:(side:1|-1,m:(p:V3)=>V3)=>Patch):Patch[]=>[f(1,p=>p),f(-1,mirror)];
+const dist=(a:V3,b:V3)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+
+type Sink={pos:number[];nor:number[];far:number[];skin:number[];idx:number[]};
+const sink=():Sink=>({pos:[],nor:[],far:[],skin:[],idx:[]});
+function put(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean){
+ const base=out.pos.length/3,U0=us[0],U1=us[us.length-1],e=(U1-U0)*2e-3,ev=2e-3,S=p.S,P=us.map(u=>vs.map(v=>S(u,v)));
+ let vol=0;const m=S((U0+U1)/2,0),q0=S((U0+U1)/2,.5),mid=[0,1,2].map(k=>(m[k]+q0[k])/2);
+ if(!p.out)for(let i=0;i+1<us.length;i++)for(let j=0;j+1<vs.length;j++){const c=[P[i][j],P[i+1][j],P[i+1][j+1],P[i][j+1]].map(q=>q.map((v,k)=>v-mid[k]));for(const [x,y,z] of [[c[0],c[1],c[2]],[c[0],c[2],c[3]]])vol+=x[0]*(y[1]*z[2]-y[2]*z[1])-x[1]*(y[0]*z[2]-y[2]*z[0])+x[2]*(y[0]*z[1]-y[1]*z[0]);}
+ const o=p.out??(vol>=0?1:-1);
+ us.forEach((u0,i)=>vs.forEach((v,j)=>{
+  const q=P[i][j],u=clamp(u0,U0+e*2,U1-e*2),a=S(u-e,v),b=S(u+e,v),c=S(u,v-ev),d=S(u,v+ev),x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],X=d[0]-c[0],Y=d[1]-c[1],Z=d[2]-c[2];let nx=(y*Z-z*Y)*o,ny=(z*X-x*Z)*o,nz=(x*Y-y*X)*o;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
+  out.pos.push(...q);out.nor.push(nx,ny,nz);
+  if(toFar&&p.fu&&p.fv){const at=(L:number[],w:number)=>{let k=0;while(k<L.length-2&&L[k+1]<w-1e-9)k++;return [k,clamp((w-L[k])/(L[k+1]-L[k]),0,1)] as const;},[ku,f]=at(p.fu,u0),[kv,g]=at(p.fv,v),A=S(p.fu[ku],p.fv[kv]),B=S(p.fu[ku+1],p.fv[kv]),C=S(p.fu[ku+1],p.fv[kv+1]),D=S(p.fu[ku],p.fv[kv+1]);
+   for(let k=0;k<3;k++)out.far.push((A[k]*(1-f)+B[k]*f)*(1-g)+(D[k]*(1-f)+C[k]*f)*g);}
+  else out.far.push(...(toFar&&p.to?p.to:q));
+  const s=p.skin(u0,v,q);out.skin.push(p.part,s[0],s[1],s[2]);}));
+ const w=vs.length,near=(m:number,n:number)=>Math.hypot(out.pos[m*3]-out.pos[n*3],out.pos[m*3+1]-out.pos[n*3+1],out.pos[m*3+2]-out.pos[n*3+2])<1e-6;
+ for(let i=0;i+1<us.length;i++)for(let j=0;j+1<w;j++){const a=base+i*w+j,b=a+w,c=b+1,d=a+1,t=(x:number,y:number,z:number)=>{if(!(near(x,y)||near(y,z)||near(z,x)))out.idx.push(...(o>0?[x,y,z]:[x,z,y]));};t(a,b,c);t(a,c,d);}}
+function geometry(o:Sink):T.BufferGeometry{
+ const g=new T.BufferGeometry(),n=o.pos.length/3,N=new Int8Array(n*4);for(let i=0;i<n;i++)for(let k=0;k<3;k++)N[i*4+k]=Math.round(o.nor[i*3+k]*127);
+ g.setAttribute('position',new T.Float32BufferAttribute(o.pos,3));g.setAttribute('normal',new T.BufferAttribute(N,4,true));g.setAttribute('aFar',new T.Float32BufferAttribute(o.far,3));g.setAttribute('aSkin',new T.Float32BufferAttribute(o.skin,4));g.setIndex(new T.BufferAttribute(new Uint16Array(o.idx),1));return g;}
+export type Built={near:T.BufferGeometry;far:T.BufferGeometry};
+export function build(patches:Patch[]):Built{const n=sink(),f=sink();for(const p of patches){put(n,p,p.us,p.vs,true);if(p.fu&&p.fv)put(f,p,p.fu,p.fv,false);}return {near:geometry(n),far:geometry(f)};}
+export const triangles=(g:T.BufferGeometry)=>(g.index?g.index.count:0)/3;
+export const bytes=(g:T.BufferGeometry)=>Object.values(g.attributes).reduce((s,a)=>s+(a as T.BufferAttribute).array.byteLength,g.index?.array.byteLength??0);
+
+export const col=(h:string)=>{const c=new T.Color(h);return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`;};
+/** Small helpers for the paint. lfW-faded: nothing flickers far off. */
+const HELP=/* glsl */`
+float lfH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float lfN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lfH(i),lfH(i+vec2(1.,0.)),f.x),mix(lfH(i+vec2(0.,1.)),lfH(i+1.),f.x),f.y);}
+/** Irregular cells: x = how far from the seam, y = the cell's own number, z = how far from its middle. */
+vec3 lfCell(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.,h=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=i+g,o=vec2(lfH(c),lfH(c+17.3))*.7+.15;float d=length(g+o-f);if(d<a){b=a;a=d;h=lfH(c+5.1);}else if(d<b)b=d;}return vec3(b-a,h,a);}
+float lfDot(vec2 q,float r,float jit){vec2 i=floor(q),f=fract(q)-.5-(vec2(lfH(i),lfH(i+7.3))-.5)*jit;float w=fwidth(q.x)+fwidth(q.y);r*=.7+.5*lfH(i+3.1);return mix(smoothstep(r+.05+w*.5,r-.05-w*.5,length(f)),r*r*2.6,smoothstep(.5,1.1,w));}
+float lfLine(float v,float at,float r){float w=fwidth(v);return smoothstep(r+w,r-w*.2,abs(v-at));}
+/** A round living eye: pupil, iris, lid, spark. d = metres from its middle (ahead, up). */
+vec3 lfEye(vec2 d,float r,vec3 iris,vec3 lid){float l=length(d)/r;vec3 c=mix(vec3(.004,.007,.014),iris*(.75+.5*smoothstep(-.6,.6,-d.y/r)),smoothstep(.56,.64,l));c=mix(c,vec3(.01),smoothstep(.80,.86,l));c=mix(c,lid,smoothstep(.93,1.,l));return mix(c,vec3(1.6),smoothstep(.25,.17,length(d/r-vec2(.24,.34)))+.6*smoothstep(.13,.07,length(d/r+vec2(.26,.30))));}`;
+export type Look={/** GLSL: vec3 pose(vec3 p,vec4 s); may read iA, iB, uTime, uMelt. */pose:string;/** GLSL: writes `a` (its colour) from S (part, a, b, flex), P, M (place and light direction on the still body), n, V, vA, vB; may write wet, rim, ao, add. */paint:string;head?:string;/** Size of a step for the light's direction (m). */step?:number;rays?:number;side?:T.Side;uniforms?:Record<string,T.IUniform>;name:string};
+export function lifeMaterial(U:WaterUniforms,o:Look){
+ const uMelt={value:0},m=new T.ShaderMaterial({name:'life-'+o.name,uniforms:{...U,...o.uniforms,uMelt},side:o.side??T.FrontSide,vertexShader:/* glsl */`
+attribute vec3 aFar;attribute vec4 aSkin,iA,iB;uniform float uTime,uMelt;uniform vec3 uDiver;${o.head??''}
+varying vec3 vP,vN,vQ,vM;varying vec4 vS,vA,vB;
+${o.pose}
+void main(){vec3 p=mix(position,aFar,uMelt<0.?iB.w:uMelt),n=normal,t=normalize(abs(n.y)<.8?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),b=cross(n,t);float e=${(o.step??.01).toFixed(4)};
+ vec3 q=pose(p,aSkin),N=cross(pose(p+t*e,aSkin)-q,pose(p+b*e,aSkin)-q);
+ #ifdef USE_INSTANCING
+ mat4 W=modelMatrix*instanceMatrix;
+ #else
+ mat4 W=modelMatrix;
+ #endif
+ vec4 w=W*vec4(q,1.);vP=w.xyz;vN=mat3(W)*N;vQ=p;vM=n;vS=aSkin;vA=iA;vB=iB;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:WATER_GLSL(o.rays??0)+HELP+/* glsl */`
+varying vec3 vP,vN,vQ,vM;varying vec4 vS,vA,vB;${o.head??''}
+void main(){vec3 n=normalize(vN),P=vQ,M=normalize(vM),V=normalize(uCam-vP);if(!gl_FrontFacing)n=-n;vec4 S=vS;float part=S.x,wet=.25,rim=.35,ao=1.,far=distance(uCam,vP);vec3 a=vec3(.5),add=vec3(0.);
+${o.paint}
+ vec3 l=lightUp(a,n,vP,ao)+a*uUp*.20*ao;float nv=max(dot(n,V),0.),sun=exp(vP.y*.03);
+ // skin that shines a little, and the bright water behind it round the edge
+ vec3 h=normalize(uSunDir+V);float g=max(dot(n,h),0.);l+=vec3(.9,1.,.95)*wet*(smoothstep(.93,.985,g)*.32+pow(g,14.)*.16)*sun;l+=(uUp*.8+uAhead*.4)*rim*pow(1.-nv,3.)*(.35+.65*max(n.y,0.));
+ l+=add;gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});
+ return Object.assign(m,{uMelt});}
+/** uMelt below 0: each animal melts by its own iB.w (jellies). */
+export type LifeMaterial=ReturnType<typeof lifeMaterial>;
+
+/** All animals of a kind: one draw. `put` one, then `show` once a frame: near or far shape by the nearest one's distance, hidden past `see`. */
+export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U:WaterUniforms;tier:Tier;/** How big one is (m, half). */r:number;/** Melting distance (m). */from?:number;to?:number;see?:number}){
+ const iA=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4),iB=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4);for(const a of [iA,iB])a.setUsage(T.DynamicDrawUsage);for(const g of [o.built.near,o.built.far]){g.setAttribute('iA',iA);g.setAttribute('iB',iB);}
+ const mesh=new T.InstancedMesh(o.built.near,o.material,o.n);mesh.name='life-'+o.name;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.boundingSphere=new T.Sphere(new T.Vector3(),1);mesh.castShadow=mesh.receiveShadow=false;
+ const M=mesh.instanceMatrix.array as Float32Array,m=new T.Matrix4(),e=new T.Euler(0,0,0,'YXZ'),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),from=o.from??9,to=o.to??14,see=o.see??62;
+ return {mesh,material:o.material,iA:iA.array as Float32Array,iB:iB.array as Float32Array,
+  put(i:number,x:number,y:number,z:number,pitch:number,yaw:number,roll:number,size:number){m.compose(p.set(x,y,z),q.setFromEuler(e.set(-pitch,yaw,roll)),s.setScalar(size)).toArray(M,i*16);},
+  /** Upload and choose the shape; false = too far to be seen (nothing is uploaded or drawn). */
+  show():boolean{const c=o.U.uCam.value;let d=1e9,x=0,y=0,z=0,k=0;for(let i=0;i<mesh.count;i++){const j=i*16;d=Math.min(d,Math.hypot(M[j+12]-c.x,M[j+13]-c.y,M[j+14]-c.z)-o.r);x+=M[j+12];y+=M[j+13];z+=M[j+14];}x/=mesh.count;y/=mesh.count;z/=mesh.count;
+   mesh.visible=d<see;if(!mesh.visible)return false;for(let i=0;i<mesh.count;i++){const j=i*16;k=Math.max(k,Math.hypot(M[j+12]-x,M[j+13]-y,M[j+14]-z));}mesh.boundingSphere!.center.set(x,y,z);mesh.boundingSphere!.radius=k+o.r*1.6;
+   const weak=o.tier>1;o.material.uMelt.value=weak?1:clamp((d-from)/(to-from),0,1);mesh.geometry=weak||d>=to?o.built.far:o.built.near;mesh.instanceMatrix.needsUpdate=iA.needsUpdate=iB.needsUpdate=true;return true;},
+  cost:{near:triangles(o.built.near),far:triangles(o.built.far),draws:1,kB:Math.round((bytes(o.built.near)+bytes(o.built.far))/1024)},
+  dispose(){mesh.dispose();o.built.near.dispose();o.built.far.dispose();o.material.dispose();}};}
+
+/** A swimmer that turns towards a place no faster than its body allows, leans into the turn and keeps off sand and surface. */
+export type Mover={x:number;y:number;z:number;yaw:number;pitch:number;roll:number;turn:number;speed:number};
+export const mover=(x:number,y:number,z:number,yaw=0):Mover=>({x,y,z,yaw,pitch:0,roll:0,turn:0,speed:0});
+export function steer(s:Mover,tx:number,ty:number,tz:number,speed:number,rate:number,lean:number,dt:number){
+ const dx=tx-s.x,dz=tz-s.z,l=Math.hypot(dx,dz),want=clamp(wrap(Math.atan2(dx,dz)-s.yaw)*1.4,-rate,rate);s.turn+=(want-s.turn)*(1-Math.exp(-dt*1.8));s.yaw=wrap(s.yaw+s.turn*dt);
+ s.pitch+=(clamp(Math.atan2(ty-s.y,Math.max(l,1.5)),-.65,.65)-s.pitch)*(1-Math.exp(-dt*1.1));s.roll+=(-s.turn*lean-s.roll)*(1-Math.exp(-dt*2));s.speed+=(speed-s.speed)*(1-Math.exp(-dt*1.2));
+ const c=Math.cos(s.pitch);s.x+=Math.sin(s.yaw)*c*s.speed*dt;s.z+=Math.cos(s.yaw)*c*s.speed*dt;s.y+=Math.sin(s.pitch)*s.speed*dt;}
+/** Never through the swimmer: closer than r it is eased aside. dx, dy, dz = from it to them, d = how far. */
+export function aside(s:Mover,dx:number,dy:number,dz:number,d:number,r:number,dt:number){if(d<r&&d>.01){const k=(r-d)*Math.min(1,dt*5)/d;s.x-=dx*k;s.y-=dy*k*.6;s.z-=dz*k;}}

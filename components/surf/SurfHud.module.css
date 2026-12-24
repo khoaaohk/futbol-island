@@ -1,0 +1,65 @@
+/* The surf ride's controls over the water (Dec 23 2026): the island's own buttons (globals.css --btn-*, as components/sand/SandHud), the view in the
+   island's place at the top left, Done at the top right, one big button for the right thumb. Everything else is the wave. */
+.root{position:fixed;inset:0;z-index:40;overflow:hidden;color:var(--btn-ink,#244d40);font-family:var(--btn-font,Arial,Helvetica,sans-serif);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.surface{position:absolute;inset:0;touch-action:none}
+.top{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:1fr auto 1fr/* the score stands in the middle of the screen, however wide the buttons are */;align-items:center;padding:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px)) calc(var(--island-hud-edge,18px) + env(safe-area-inset-right,0px)) 0 calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));pointer-events:none}
+.top{z-index:2}
+.top button{pointer-events:auto}
+.top>:first-child{justify-self:start}.top>:last-child{justify-self:end}
+.round,.big{--face:var(--btn-gold,#e9c16b);--edge:var(--btn-gold-edge,#a8863d);--ring:0 0 0 4px #fff2cd40;box-sizing:border-box;padding:0;border:3px solid var(--btn-rim,#fff2cd);background:var(--face) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink,#244d40);box-shadow:0 5px 0 var(--edge),var(--ring);font:inherit;line-height:1;font-weight:800;cursor:pointer;touch-action:none}
+.round{display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
+.view{position:absolute;left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 56px);margin:0;padding:8px 12px;border-radius:12px;background:#fff1d3;color:#244d40;font-size:16px;line-height:1;font-weight:800;white-space:nowrap;pointer-events:none;animation:in .16s ease-out}
+.round svg{width:24px;height:24px}
+.round:active,.big:active{translate:0 3px;box-shadow:0 2px 0 var(--edge),var(--ring)}
+.top .done.done.done{height:44px!important;min-height:44px!important;font-size:16px;line-height:1;font-weight:800}
+.big{position:absolute;right:max(22px,calc(env(safe-area-inset-right) + 10px));bottom:max(30px,calc(env(safe-area-inset-bottom) + 14px));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:96px;height:96px;border-radius:50%;font-size:15px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.big svg{width:42px;height:34px}
+.big>*{pointer-events:none}
+.big[data-surf-button=wait]{--face:#fff1d3;--edge:#d9bf85}
+.big[data-surf-button=low],.big[data-surf-button=grab]{--face:#a9cee1;--edge:#6d98af}
+.big[data-surf-button=hold]{--face:#fff1d3;--edge:#d9bf85}
+.big[data-surf-button=letgo],.big[data-surf-button=pass]{--face:#b8d9b5;--edge:#75966f}
+.big[data-surf-button=none]{visibility:hidden}
+/* the ring closes on the surfer: the moment to let go */
+.ring{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .12s;pointer-events:none}
+.ring i,.ring b{position:absolute;left:-46px;top:-46px;box-sizing:border-box;width:92px;height:92px;border-radius:50%}
+/* thin, see-through lines of light: the surfer stays in sight behind them */
+.ring{--c:255 248 230}
+.ring b,.ring i{border:2px solid rgb(var(--c)/.62);box-shadow:0 0 12px 2px rgb(var(--c)/.55),inset 0 0 12px 1px rgb(var(--c)/.4)}
+.ring i{--c:255 214 120;border-width:1.5px;transform:scale(var(--k,1))}
+.ring:not([data-now=no]) i,.ring:not([data-now=no]) b{--c:140 255 170;border-color:rgb(var(--c)/.8);box-shadow:0 0 18px 3px rgb(var(--c)/.75),inset 0 0 16px 2px rgb(var(--c)/.5)}
+.stick{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .15s;pointer-events:none}
+.stick i{position:absolute;left:-58px;top:-58px;box-sizing:border-box;width:116px;height:116px;border:3px solid #fff8e6;border-radius:50%;opacity:.45}
+.stick b{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;background:#fff8e6;opacity:.8;transform:translate(var(--x,0),var(--y,0))}
+.foam{position:absolute;inset:0;visibility:hidden;opacity:0;background:linear-gradient(#8fd6ea,#2f8fb8);pointer-events:none}
+.clock{position:absolute;left:0;right:0;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 56px);margin:0;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none;color:#fff8e6;font:400 50px/1 IslandBrush,"Arial Black",sans-serif;font-variant-numeric:tabular-nums;white-space:pre;transform:rotate(-3deg);paint-order:stroke fill;-webkit-text-stroke:7px #231a2e;text-shadow:3px 4px 0 #231a2e}/* time in the tunnel: the same comic lettering as the points, cream so the two are told apart */
+/* points of this ride between the two buttons; what was just done under them */
+/* Points in the arcade's comic lettering (KeepyUppyGame .pts): sun yellow, thick ink line, hard ink shadow, a little crooked. */
+.score,.gain,.trick b,.trick i,.trick em,.fly{--cm-ink:#231a2e;--cm-sun:#ffc83a;margin:0;width:max-content;line-height:1;white-space:pre;transform:rotate(-3deg);paint-order:stroke fill;-webkit-text-stroke:6px var(--cm-ink);pointer-events:none}
+.score,.trick i,.gain i,.fly{font:400 40px/1 IslandBrush,"Arial Black",sans-serif;color:var(--cm-sun);text-shadow:3px 4px 0 var(--cm-ink)}
+.score{margin:0 auto;opacity:0;transition:opacity .2s}
+.gain{position:absolute;left:0;right:0;margin:0 auto;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 108px);max-width:calc(100% - 32px);opacity:0;color:#fff8e6;font:italic 900 22px/1 "Arial Black",Impact,system-ui,sans-serif;text-shadow:2px 3px 0 var(--cm-ink);transition:opacity .2s}
+.gain i{font-size:30px}
+.fly{position:absolute;z-index:2}
+.trick{position:absolute;left:12px;right:12px;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 62px);margin:0;display:flex;flex-direction:column;align-items:center;gap:11px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.trick b{max-width:100%;white-space:normal;font:italic 900 clamp(26px,9.4vw,42px)/1 "Arial Black",Impact,system-ui,sans-serif;letter-spacing:-.01em;color:#fff8e6;-webkit-text-stroke-width:8px;text-shadow:4px 5px 0 var(--cm-ink);text-wrap:balance}
+.trick span{display:flex;align-items:center;gap:12px;min-height:40px}
+.trick em{font:italic 900 20px/1 "Arial Black",Impact,system-ui,sans-serif;color:#ff8a6b;text-shadow:2px 3px 0 var(--cm-ink)}
+.trick span:empty{visibility:hidden}
+.say{position:absolute;left:16px;right:16px;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 62px);transition:opacity .15s;display:flex;justify-content:center;pointer-events:none}
+.say[data-low]{top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 112px)}
+.say[data-under=yes]{top:auto;bottom:max(84px,calc(env(safe-area-inset-bottom) + 70px))}
+/* The island's own notice (CostumeMilestoneToast .toast). */
+.line{box-sizing:border-box;width:max-content;max-width:min(100%,380px);margin:0;padding:9px 20px 10px;border:3px solid #fff2cd;border-radius:22px 30px 22px 22px;background:#fff1d3;color:#244d40;box-shadow:0 5px 0 #a8863d,0 0 0 4px #fff2cd40,0 14px 30px #0f2a2f55;font:400 22px/1.1 IslandBrush,sans-serif;text-align:center;text-wrap:balance;animation:in .3s ease both}
+@keyframes in{from{opacity:0;transform:translateY(-10px) scale(.96)}}
+.root :is(button):focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
+@media(max-height:460px){.big{width:84px;height:84px;bottom:max(18px,env(safe-area-inset-bottom))}.say{top:calc(var(--island-hud-row-top,16px) + 44px)}.say[data-low]{top:calc(var(--island-hud-row-top,16px) + 92px)}.say[data-under=yes]{top:auto;bottom:max(20px,env(safe-area-inset-bottom))}.clock{font-size:42px;top:calc(var(--island-hud-row-top,16px) + 46px)}.gain{top:calc(var(--island-hud-row-top,16px) + 94px)}.trick{top:calc(var(--island-hud-row-top,16px) + 44px)}.trick b{font-size:32px}}
+@media(prefers-reduced-motion:reduce){.line,.view{animation:none}}
+/* a wide picture: the middle belongs to the surfer in the air, the words stand to the left */
+@media(min-aspect-ratio:6/5){.trick{left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));right:auto;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 60px);max-width:31%;align-items:flex-start;text-align:left}.say[data-air=yes]{left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));right:auto;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 60px);max-width:31%}.say[data-air=yes] .line{text-align:left}}
+/* phone on its side: messages stand at the left, under the camera button, never over the surfer */
+@media(max-height:460px) and (orientation:landscape){.say:not([data-under=yes]),.say[data-low]:not([data-under=yes]){left:max(16px,env(safe-area-inset-left));right:auto;margin:0;transform:none;max-width:min(300px,36vw);top:calc(var(--island-hud-row-top,16px) + 62px)}.clock{top:calc(var(--island-hud-row-top,16px) + 50px)}}
+/* in the tunnel the camera button starts the slow motion: it beats softly until you press it */
+.round[data-film]{--face:#ffc83a;animation:film .8s ease-in-out infinite alternate}
+@keyframes film{to{transform:scale(1.2);box-shadow:0 5px 0 var(--edge),0 0 0 9px #fff2cd66}}
+@media(prefers-reduced-motion:reduce){.round[data-film]{animation:none}}

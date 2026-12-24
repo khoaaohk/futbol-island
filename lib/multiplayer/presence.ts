@@ -68,11 +68,15 @@ export function presenceText(p: Presence, activity: number): string {
  *  and the wire has no separate code, so the receiver decides from where the friend stands). */
 const STAND_R2 = 7 * 7;
 export const atRosaStand = (x: number, z: number): boolean => (x - MARKET_STAND.x) ** 2 + (z - MARKET_STAND.z) ** 2 <= STAND_R2;
+/** SURF-ISLE: busy on The Point's deck (lib/surf/islandArea.tsx POINT) = out surfing. Nothing new on the wire. */
+const onThePoint = (p: Presence, a: number, x: number, z: number): boolean => p === 'busy' && a === Activity.None && Math.abs(x - 80) <= 11 && Math.abs(z + 430) <= 8;
 export function presenceTextAt(p: Presence, activity: number, x: number, z: number): string {
+  if (onThePoint(p, activity, x, z)) return 'Surfing';
   if (p === 'busy' && activity === Activity.Fishing && atRosaStand(x, z)) return `Selling to ${MARKET_STAND.seller}`;
   return presenceText(p, activity);
 }
 export function presenceIconAt(p: Presence, activity: number, x: number, z: number): string {
+  if (onThePoint(p, activity, x, z)) return '\u{1F3C4}';
   if (p === 'busy' && activity === Activity.Fishing && atRosaStand(x, z)) return '\u{1F41F}';
   return presenceIcon(p, activity);
 }

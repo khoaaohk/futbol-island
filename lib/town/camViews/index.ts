@@ -5,7 +5,7 @@
 // "Get off" width for Friends' place, the director's frame (read from window.__fi2: the walker, velocity, ride, ball, lessons, match),
 // the spring arm's boxes (built from __fi2.world) and the remembered view. No loop of its own: it runs inside Town's frame; the DOM
 // checks run at most 5 times a second.
-import {createOwnCams,type LowCam} from './ownCams';
+import {fingerId} from '../../fingerId';import {createOwnCams,type LowCam} from './ownCams';
 import {createRideClear} from './rideClear';
 import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,LAND_GUARD,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF,LOOK,lookShare} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
@@ -379,20 +379,20 @@ export function createViewGesture(o:{orbit(dx:number,live:boolean):void;/** LOOK
  const stop=()=>{blocked=nz=true;if(drag>=0){drag=-1;o.orbit(0,false);}};
  return {
   get down(){return down;},
-  press(id:number,t:number){pressId=id;pressT=t;},
-  start(id:number,x:number,y:number,t:number,isTouch:boolean){if(down>=0&&down!==id){if(isTouch&&touch)second=id;return;}down=id;x0=dragX=x;y0=y;t0=t;touch=isTouch;nz=o.zone(x,y);blocked=nz||isTouch&&(x<EDGE_PX||x>o.W()-EDGE_PX);second=-1;},
-  move(id:number,x:number,y:number,t:number){if(id!==down)return;
+  press(id:number,t:number){pressId=fingerId(id);pressT=t;},
+  start(id:number,x:number,y:number,t:number,isTouch:boolean){id=fingerId(id);if(down>=0&&down!==id){if(isTouch&&touch)second=id;return;}down=id;x0=dragX=x;y0=y;t0=t;touch=isTouch;nz=o.zone(x,y);blocked=nz||isTouch&&(x<EDGE_PX||x>o.W()-EDGE_PX);second=-1;},
+  move(id:number,x:number,y:number,t:number){id=fingerId(id);if(id!==down)return;
    if(second>=0||o.hold?.()){if(!blocked||drag>=0)stop();return;}
    if(drag!==down){if(blocked||Math.hypot(x-x0,y-y0)<=(touch?NODRAG.touch:NODRAG.mouse))return;if(id===pressId&&t-pressT<NODRAG.afterPress){blocked=true;return;}drag=down;dragX=x0;dragY=y0;ex=ey=0;}
    o.orbit((x-dragX)*Math.PI/Math.max(320,o.W()),true);
    if(o.pitch){/* LOOK-UP: same deg per px as the turn; the recent travel's direction (~LOOK.mem px) within the cone of level = no tilt */const mx=x-dragX,my=y-dragY,k=Math.exp(-Math.hypot(mx,my)/LOOK.mem);ex=ex*k+mx;ey=ey*k+my;const g=lookShare(ex,ey);if(g>0&&my)o.pitch(-my*g*Math.PI/Math.max(320,o.W()));}
    dragX=x;dragY=y;},
-  end(id:number,x:number,y:number,t:number):'drag'|'near'|'zone'|'tap'|'none'{if(id===second){second=-1;blocked=true;return 'none';}if(id!==down)return 'none';down=-1;
+  end(id:number,x:number,y:number,t:number):'drag'|'near'|'zone'|'tap'|'none'{id=fingerId(id);if(id===second){second=-1;blocked=true;return 'none';}if(id!==down)return 'none';down=-1;
    if(drag===id){drag=-1;o.orbit(0,false);return 'drag';}
    if(!nz)return 'tap';
    if(touch&&t-t0<=NODRAG.tapMs&&Math.hypot(x-x0,y-y0)<NODRAG.tapPx){const i=o.near(x0,y0);if(i>=0){o.fire(i);return 'near';}}
    return 'zone';},
-  cancel(id:number){if(id===second){second=-1;return;}if(id!==down)return;if(drag===id){drag=-1;o.orbit(0,false);}down=-1;},
+  cancel(id:number){id=fingerId(id);if(id===second){second=-1;return;}if(id!==down)return;if(drag===id){drag=-1;o.orbit(0,false);}down=-1;},
  };}
 /** BOOST-1: the HUD controls a view drag keeps clear of (rects read on each press on the view: a handful, never per frame) */
 const HUD_SEL='button,a[href],[role="button"],[data-job-wallet]',HUD_CLUSTERS='.travel-actions,.town-top-actions,nav[data-hud-triggers],.town-minimap';

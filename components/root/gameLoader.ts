@@ -7,6 +7,8 @@ import {logChunkWaves} from './chunkWave';
 import {pinGameChunks} from '@/lib/gameDeployPin';
 import {beacon} from '@/lib/loadBeacon';
 import {lagOn} from '@/lib/lagSwitches';
+import {surfEnter} from '@/lib/surf/islandSwitch';
+import {seaSurfEnter,seaSurfWanted} from '@/lib/graphics/seaSurf';
 
 // Dec 5 2026: the game's lazy chunks stay on the deployment that served this page (Vercel Skew Protection, lib/gameDeployPin.ts).
 pinGameChunks();
@@ -45,8 +47,10 @@ export function loadGameModule(idle=false):Promise<GameModule|null>{
   const math1=!/[?&](lag_stadium2|lag)=0(&|$)/.test(location.search)?(math0??Promise.resolve()).then(()=>import('@/lib/town/stadium2Land')).then(m=>m.s2Enter(m,beacon,prebuiltWanted)):math0;
   /* island-sea-2 (Dec 23 2026): the old sea's shore text is fetched only with lag_islandsea off, BEFORE the island is built (lib/graphics/oldStrip.web.ts) */
   const math=lagOn('islandsea')?math1:(math1??Promise.resolve()).then(()=>import('@/lib/graphics/oldStrip.web')).then(m=>m.loadOldStrip());
-  const staged=idle&&stagesOn()?(math??Promise.resolve()).then(()=>import('./gameStages')).then(S=>S.runGameStages(p=>{promote=p;})).catch(()=>{/* './Game' below loads it all */}).finally(()=>{promote=null;}):null;
-  promise=(staged?staged.then(()=>import('./Game')):math?math.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');logChunkWaves();loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
+  /* surf (Dec 23 2026, DARK): with ?surf=1 the surf sea's numbers, before the island's modules read them; without it nothing is fetched */const mathS=/[?&]surf=1(&|$)/.test(location.search)&&!/[?&]lag=0(&|$)/.test(location.search)?(math??Promise.resolve()).then(surfEnter):math;
+  /* sea_surf (Dec 23 2026, DARK): the surf's water on the whole ocean, its shader text before the island is built; without it nothing is fetched */const mathW=seaSurfWanted(location.search)?(mathS??Promise.resolve()).then(seaSurfEnter):mathS;
+  const staged=idle&&stagesOn()?(mathW??Promise.resolve()).then(()=>import('./gameStages')).then(S=>S.runGameStages(p=>{promote=p;})).catch(()=>{/* './Game' below loads it all */}).finally(()=>{promote=null;}):null;
+  promise=(staged?staged.then(()=>import('./Game')):mathW?mathW.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');logChunkWaves();loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
  return promise;
 }
 export function loadGame():Promise<Game|null>{return loadGameModule().then(m=>m?.default??null);}

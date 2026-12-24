@@ -685,7 +685,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(const [x,z] of [[5,-7],[17,-7],[3,43]]){if(paceDue())yield;const n=town.children.length;bench(x,z,'auto',x===3?[1,43]:undefined);/* benches3: (1, 43) -> (3, 43): a floodlight mast stood 4 m in front */for(const child of town.children.slice(n)){if(paceDue())yield;child.position.y+=6;}}
   // Venue lettering belongs on the garage front, never across the roadside.
   box(20.4,1.65,.25,'#244d49',11,6.7,46.5);if(paceDue())yield;
-  sign('PALM STREET FUTSAL',20,1.4,11,6.7,46.65,'#477c6a');
+  bothFaces(sign('PALM STREET FUTSAL',20,1.4,11,6.7,46.65,'#477c6a'),.3);
 
   const checkpoint=()=>({child:town.children.length,obstacle:obstacles.length,building:buildings.length,road:roads.length,asset:assets.length,surface:surfaceAreas.length});
   const shift=(start:ReturnType<typeof checkpoint>,dx:number,dz:number)=>{
@@ -716,7 +716,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   districtSign('COMMUNITY PARK',21,-202);
 
   // Trees and footways sit directly on the shared island lawn.
-  for(const [x,z] of [[14.4,-214],[14.4,-230],[14.4,-250],[56,-246],[56,-222],[16,-203],[42,-202]]){if(paceDue())yield;tree(x,z);}if(paceDue())yield;
+  for(const [x,z] of [[14.4,-214],[14.4,-230],[14.4,-250],[56,-246],[56,-222],[42,-202]]){if(paceDue())yield;tree(x,z);}if(paceDue())yield;
   for(const [x,z] of [[18,-200],[24,-197],[32,-196]]){if(paceDue())yield;path(x,z,8,3);}
 
   shift(oldStart,-24,155);
@@ -1541,7 +1541,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   tintGroundMesh(box(DOCK_BEACH_GATE[1]-DOCK_BEACH_GATE[0],.05,1.6,'#d9c08e',(DOCK_BEACH_GATE[0]+DOCK_BEACH_GATE[1])/2,-.02,215.9),'sand');
   // The level paved forecourt meets the dock directly; no bridge or interior rails.
   // Looks audit (Dec 22 2026): a plate is drawn from its front only; from behind, a sign without a board was two bare posts.
-  box(12.3,2,.22,'#9d805b',222,4.2,190);sign('FERRY DOCK',12,1.8,222,4.2,190.12,'#294f43','#f4cc7c');if(paceDue())yield;
+  box(12.3,2,.22,'#9d805b',222,4.2,190);bothFaces(sign('FERRY DOCK',12,1.8,222,4.2,190.12,'#294f43','#f4cc7c'),.24);if(paceDue())yield;
   for(const x of [216,228]){if(paceDue())yield;cylinder(.1,4.4,'#9d805b',x,2.2,190);}
   for(const z of [196,202]){if(paceDue())yield;bench(213,z===202?200:z,'S',z===202?[213,202]:undefined);planter(216,z);}/* benches3: Seo-yeon's bench 2 m back from the Dockside Kick cage (her knees were 0.5-1 m from its net) */
   // Moored passenger ferry, animated by the existing island frame loop.
@@ -2117,7 +2117,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   });if(paceDue())yield;
   for(let i=0;i<Math.max(0,...streetRows.map(row=>row.length));i++){if(paceDue())yield;for(const row of streetRows){if(paceDue())yield;if(row[i])lampCandidates.push(row[i]);}}
   const pavedLampExclusions=[...roads,...roadJunctions,...surfaceAreas.filter(a=>a.kind==='path'||a.kind==='sand')];
-  const blocksLamp=(site:{x:number;z:number})=>pavedLampExclusions.some(r=>Math.abs(site.x-r.x)<r.w/2+.65&&Math.abs(site.z-r.z)<r.d/2+.65);
+  /* nor up through a street tree's crown (Dec 23 2026: (131, -103.9) stood 1 m from the trunk) */
+  const lampTrees=assets.filter(a=>a.kind==='tree');
+  const blocksLamp=(site:{x:number;z:number})=>lampTrees.some(t=>Math.hypot(t.x-site.x,t.z-site.z)<1.7)||pavedLampExclusions.some(r=>Math.abs(site.x-r.x)<r.w/2+.65&&Math.abs(site.z-r.z)<r.d/2+.65);
   for(const candidate of lampCandidates){if(paceDue())yield;
     if(candidate.x>188&&candidate.x<216&&candidate.z>10&&candidate.z<28)continue; // No street poles inside the greenhouse.
     // One-time placement search moves entrance lights off paving too. No frame work.

@@ -13,6 +13,9 @@
 //  - Moves only inside the island's frame update (world.updateSharks → updateCoralCay), only within 140 m of the player with its
 //    loop on screen; beyond 260 m it is hidden entirely (no draw). Frozen frames (dt 0) and reduced motion / static ambience
 //    (heat tiers 3–4) upload nothing. No per-frame allocations, no loop, timer or audio of its own.
+import {SEA_SURF} from './seaSurf';
+import {withCreatures} from './seaCreatures';
+import type {WhaleActor} from './seaCreaturesKit';
 import * as T from 'three';
 import {RIDE_BACK,RIDE_BANK,RIDE_RISE,type RideFriend} from '../town/water/animalRides';
 import {WHALE_SHARK_LOOP} from '../town/summitSeaLife';
@@ -100,7 +103,7 @@ function addShaders(material:T.Material,uniform:{value:number},kind:WhaleKind='w
   // The sweep + pattern are the whale's own; the depth trick, veil, light bands, rim fade and wobble are the shared seaVeil.ts.
   patchSeaVeil(shader,uniform,{fade:false/* Oct 20 2026: no rim alpha (it made the body and fins glassy) */,vertexHead:'uniform float uWhaleTime;varying vec3 vWhaleLocal;',vertexAnim:hump?HUMP_SWIM:TAIL_SWEEP,
    fragmentHead:'varying vec3 vWhaleLocal;\nfloat wsHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+(comic?CS_FRAG_HEAD:''),
-   colorBody:comic?(hump?COMIC_HUMPBACK:COMIC_WHALE_SHARK):hump?HUMP_PATTERN:PATTERN_FRAGMENT});};
+   colorBody:comic?(hump?COMIC_HUMPBACK:COMIC_WHALE_SHARK):hump?HUMP_PATTERN:PATTERN_FRAGMENT});SEA_SURF.m?.surfVeil(shader);/* only until the detailed animal is here */};
  material.customProgramCacheKey=()=>(hump?'humpback-3d':'whale-shark-3d')+(comic?'-comic':'');
 }
 
@@ -143,7 +146,9 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
  // Starts in the stretch the summit lookout's camera frames (on desktop and phones).
  const state={u:(options.start??.45)*total,enabled:true,k:1,clock:0,placed:false,placedReduced:false,ridden:false,free:false,fx:0,fz:0,fyaw:0,dx:0,dz:0,dyaw:0,bank:0,rise:0,/* the dart after a ride (animalRides.ts DART_*) */boost:1,bend:0,bendYaw:0,bubbleT:1.2,finT:0,finUp:false};
  const stats={awake:false,updated:0,visible:false};
- const up=new T.Vector3(0,1,0),ax=new T.Vector3(1,0,0),qBank=new T.Quaternion(),pivot=new T.Vector3();
+ const up=new T.Vector3(0,1,0),ax=new T.Vector3(1,0,0),side=new T.Vector3(0,0,1),qBank=new T.Quaternion(),pivot=new T.Vector3();
+ /* sea_surf (Dec 23 2026): the detailed animal with a movement of its own (seaCreaturesKit.ts); null = everything below as it was */let actor:WhaleActor|null=null,gone=false;
+ withCreatures(k=>{if(!k||gone)return;let seed=0;for(const c of mesh.name)seed=(seed*31+c.charCodeAt(0))%997;actor=k.whaleActor(res.kind,seed/10,mesh,DEP.mean,DEP.bob);const s=actor.model.sil;shadow.geometry=s.geometry;shadowMat.map=s.texture;shadowMat.needsUpdate=true;sphere.radius=11;state.placed=false;});
  function place(dt:number){
   if(!state.ridden&&!state.free){const before=state.u;state.u=(state.u+dt*loop.speed*state.boost)%total;if(state.u<before)state.k=1;}else if(state.u<lengths[state.k-1])state.k=1;// ridden (water P1b): the ride moved u
   while(state.k<n&&lengths[state.k]<state.u)state.k++;
@@ -152,11 +157,12 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
   // Ridden (Oct 20 2026, user: "when riding the whale, they are not together"): it rises (rise 0 → 1 at RIDE_RISE) until its back
   // is RIDE_BACK.whale under the water line, right under the rider's seat (animalRides.ts RIDE_GRIP), and sinks back after.
   if(dt>0)state.rise+=((state.ridden?1:0)-state.rise)*(1-Math.exp(-dt*RIDE_RISE));
-  const swimDepth=DEP.mean+DEP.bob*Math.sin(state.clock*DEP.rate),rise=state.rise;
+  const held=state.ridden||state.free,rise=state.rise,pose=actor?actor.step(dt,held&&state.free?state.dyaw-Math.PI/2:Math.atan2(-dz,dx)+state.bendYaw,loop.speed,state.boost,rise,held):null,swimDepth=pose?pose.depth:DEP.mean+DEP.bob*Math.sin(state.clock*DEP.rate);
   mesh.position.set(a.x+dx*f,WATER-DEP.backTop-(swimDepth+(RIDE_BACK.whale-swimDepth)*rise),a.z+dz*f);
   if(state.free){mesh.position.x=state.dx;mesh.position.z=state.dz;}// steered (animalRides.ts): the drawn (tick-interpolated) pose
   else if(state.bend!==0){const l=Math.hypot(dx,dz)||1;mesh.position.x+=dz/l*state.bend;mesh.position.z-=dx/l*state.bend;}// the dart's sideways bend
-  mesh.quaternion.setFromAxisAngle(up,(state.free?state.dyaw-Math.PI/2:Math.atan2(-dz,dx)+state.bendYaw)+.05*(1-rise)*Math.sin(state.clock*.37));// no yaw wobble under a rider
+  if(pose){mesh.quaternion.setFromAxisAngle(up,pose.yaw);if(pose.pitch!==0)mesh.quaternion.multiply(qBank.setFromAxisAngle(side,pose.pitch));if(pose.roll!==0)mesh.quaternion.multiply(qBank.setFromAxisAngle(ax,pose.roll));}
+  else mesh.quaternion.setFromAxisAngle(up,(state.free?state.dyaw-Math.PI/2:Math.atan2(-dz,dx)+state.bendYaw)+.05*(1-rise)*Math.sin(state.clock*.37));// no yaw wobble under a rider
   // The bank into a steered turn: a roll about the long axis through the BACK (the rider's seat stays put).
   const bank=state.bank*RIDE_BANK.whale;
   if(bank!==0){qBank.setFromAxisAngle(ax,bank);mesh.quaternion.multiply(qBank);pivot.set(0,-DEP.backTop,0).applyQuaternion(qBank);pivot.y+=DEP.backTop;pivot.applyAxisAngle(up,state.free?state.dyaw-Math.PI/2:0);mesh.position.add(pivot);}
@@ -179,20 +185,21 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
    if((state.bubbleT-=step)<=0){state.bubbleT=1.1;wakeAt.set(2.6,0,(Math.sin(state.clock*2.3))*.6).applyMatrix4(mesh.matrix);fx.ripple(wakeAt.x,WATER,wakeAt.z,.07,.5);}
    state.finUp=mesh.position.y+DEP.finTop>WATER-.04;
    if(state.finUp&&(state.finT-=step)<=0){state.finT=.45;finAt.set(DEP.finX,DEP.finTop,0).applyMatrix4(mesh.matrix);fx.ripple(finAt.x,WATER,finAt.z,.12,.8);}
-   if(comicSplash&&fx.splash){const c=time.value%HUMP_LIFT.cycle,up=c>1.6&&c<12.5?1:0;if(liftWas>=0&&up!==liftWas){finAt.set(-6.7,0,0).applyMatrix4(mesh.matrix);fx.splash(finAt.x,WATER,finAt.z);}liftWas=up;}
+   if(actor){const p=actor.pose;if(p.splash&&fx.splash){finAt.set(-6.7,0,0).applyMatrix4(mesh.matrix);fx.splash(finAt.x,WATER,finAt.z);}if(p.blow){finAt.set(4.2,0,0).applyMatrix4(mesh.matrix);fx.ripple(finAt.x,WATER,finAt.z,.14,1);}}
+   else if(comicSplash&&fx.splash){const c=time.value%HUMP_LIFT.cycle,up=c>1.6&&c<12.5?1:0;if(liftWas>=0&&up!==liftWas){finAt.set(-6.7,0,0).applyMatrix4(mesh.matrix);fx.splash(finAt.x,WATER,finAt.z);}liftWas=up;}
   }
  }
  /** Water P1b (lib/town/water/animalRides.ts): the whale shark as a ridable "island friend" (the same one mesh). */
  const friend:RideFriend={kind:'whale',id:options.id??(loop===WHALE_SHARK_LOOP?WHALE_SHARK_LOOP.id:'whale-shark'),points:pts,lengths,total,
-  get u(){return state.u;},set u(v:number){state.u=v;},get available(){return root.visible;},
+  get u(){return state.u;},set u(v:number){state.u=v;},get available(){return root.visible&&!(actor&&!state.ridden&&!state.free&&actor.pose.depth>2.6);/* a humpback in its dive is out of reach */},
   get free(){return state.free;},set free(v:boolean){state.free=v;},get fx(){return state.fx;},set fx(v:number){state.fx=v;},get fz(){return state.fz;},set fz(v:number){state.fz=v;},get fyaw(){return state.fyaw;},set fyaw(v:number){state.fyaw=v;},get dx(){return state.dx;},set dx(v:number){state.dx=v;},get dz(){return state.dz;},set dz(v:number){state.dz=v;},get dyaw(){return state.dyaw;},set dyaw(v:number){state.dyaw=v;},get bank(){return state.bank;},set bank(v:number){state.bank=v;},get ridden(){return state.ridden;},set ridden(v:boolean){state.ridden=v;},speed:loop.speed,
   get boost(){return state.boost;},set boost(v:number){state.boost=v;},get bend(){return state.bend;},set bend(v:number){state.bend=v;},get bendYaw(){return state.bendYaw;},set bendYaw(v:number){state.bendYaw=v;}};
- return {root,mesh,shadow,stats,update,time,box,friend,state,
+ return {get actor(){return actor;},root,mesh,shadow,stats,update,time,box,friend,state,
   /** Open-sea cap (openSeaLife.ts): a whale over the drawn cap is hidden (never one being ridden or swimming back). */
   setEnabled(v:boolean){state.enabled=v;},
   /** Town.tsx: the clear window's strength and the bed's depth under a point (m, -1 off the bed), for the seabed shadow. */
   setClearBed(b:typeof clearBed){clearBed=b;if(!b)shadow.visible=false;},
   /** Town.tsx: the island's pooled ring FX (ballEffects), for the trail ripples and the fin's V wake. */
   setFx(f:typeof fx){fx=f;},
-  dispose(){root.removeFromParent();shadowMat.dispose();if(own)res.dispose();}};
+  dispose(){gone=true;actor?.dispose();root.removeFromParent();shadowMat.dispose();if(own)res.dispose();}};
 }

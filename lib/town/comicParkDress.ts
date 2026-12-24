@@ -124,7 +124,7 @@ export const LILY_POND:ParkDef={id:'lily-pond',density:.8,box:[-210,-103,44,122]
   ['jumpers',-113.6,61.6,0],['jumpers',-113.6,76.4,P],['rebound',-108.4,68.8,-P/2],['cones',-119.2,69.4,0,6,6.4],['drill',-119.2,64.6,0],['ssg',-109.2,75.6,-.5],
   ['bench',-110.6,58.6,0,0,1],['lamp',-121.4,61.4],['birdbox',-117.4,58.2,0,2.4],['shrub',-107.8,61.4,0,1],['blanket',-110.6,63.4,.3],
   // --- the bandstand under the terrace wall
-  ['band',-137.4,54.4,.2],['tree',-131.6,49.2,0,2,6.5],['bench',-142.6,57.6,2.2,2,0],['bench',-132,59.4,-2.5,2,0],['lamp',-129.6,58.6],
+  ['band',-137.4,54.4,.2],['bench',-142.6,57.6,2.2,2,0],['bench',-132,59.4,-2.5,2,0],['lamp',-129.6,58.6],
   // --- the picnic lawn by the pond stair
   ['stumps',-195.6,68.6],['keepy',-195.6,65,0],['ptable',-201.2,73,.3],['ptable',-189.8,66.4,-.2],['kite',-200.4,67.4],['bugs',-200.2,77.4,P/2],
   ['sundial',-189.6,72],['birdbox',-193.6,75.6,0,2.6],['tree',-199.8,64.9,0,1,5.2],['bed',-191.6,64.9,0,2,2],
@@ -261,7 +261,7 @@ export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null
  const place=(k:Kit,x:number,y:number,z:number,ry:number,fade:boolean,flat:boolean)=>{const m=t.put(k.geometry,'#ffffff',x,y,z);m.rotation.set(0,ry,0,'YXZ');m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;
   if(fade)m.userData.farFade=true;if(flat){m.castShadow=false;m.userData.paintNoShadow=true;}triangles+=k.triangles;pieces++;return m;};
  const drop=(p:Prop,x:number,y:number,z:number,yaw:number,fade=false,flat=false)=>{const c=Math.cos(yaw),s=Math.sin(yaw),up=lift(x,z),at=(lx:number,lz:number):[number,number]=>[x+lx*c+lz*s,z-lx*s+lz*c];
-  const body=place(p.body,x,y,z,yaw,fade,flat);if(S2_PARK&&!d.ground)slopeSeat(body,x,z,yaw,lift);if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
+  const body=place(p.body,x,y,z,yaw,fade,flat);if(S2_PARK)slopeSeat(body,x,z,yaw,d.ground??lift);/* Summit too (Dec 23 2026: the alpine cushions showed their pointed undersides on the low side) */if(p.glow)t.lit(place(p.glow,x,y,z,yaw,false,false),1+DUSK_LIT,false);
   // a narrow strip (< 0.9 m: never a landing surface) turned off the axes has a wide bounding box (the pergola at 100 degrees: 1.8 m,
   // a 4.3 m "roof" over the east entrance's walk in the connectivity audit): cut it along its length so each piece's box stays narrow
   if(p.noLand)body.userData.noLanding=p.noLand.flatMap(([dx,dz,w,dd,f0,f1])=>{const long=w>=dd,L=long?w:dd,n=Math.min(w,dd)<.9?Math.max(1,Math.ceil(L*Math.min(Math.abs(c),Math.abs(s))/Math.max(.05,.85-Math.min(w,dd)))):1;

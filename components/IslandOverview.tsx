@@ -7,6 +7,7 @@ const MUSEUM_MAP_POINT={x:MUSEUM_DOOR.x,z:MUSEUM_DOOR.front} as const;
 /** The Kit Shop's door (Oct 12 2026); its label hangs above it, over the shop's own roof (the 9v9 pitch is below). */
 const SHOP_MAP_POINT={x:SHOP_DOOR.x,z:SHOP_DOOR.front} as const;
 import {ISLAND_SHORE,SHORE_SAND,INTERIOR_GRASS,INTERIOR_GRASS_COLOR,NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,onIsland} from '@/lib/town/shoreline';
+import {surfArea} from '@/lib/surf/islandSwitch';
 import {FLIGHT_BOUNDS,FLIGHT_WATER_MARGIN} from '@/lib/town/simulation';
 import {onLand} from '@/lib/town/landmass';
 import {CAFE,CAFE_DECKS,CAFE_GARDEN,CAFE_MAP,CAFE_NAME} from '@/lib/town/seasideCafe';
@@ -84,7 +85,7 @@ function ExploreMarks({localMap,layout,comic}:{localMap:boolean;layout?:MapLayou
 }
 const NONE:ReadonlySet<string>=new Set();
 export type MapFootprint={x:number;z:number;w:number;d:number;cornerRadius?:number;/** the world's building label (comic map: its facade's colours) */name?:string};
-export type MapDestination=Format|'square'|'store'|'coaches'|'cay'|'museum'|'shop'|'summit'|'stadium'|`station-${TrainStation['id']}`;
+export type MapDestination=Format|'surf'|'square'|'store'|'coaches'|'cay'|'museum'|'shop'|'summit'|'stadium'|`station-${TrainStation['id']}`;
 /** Owner, Dec 22 2026: no view triangle on the small map for now (it did not seem to turn with the view). true = back as it was. */
 export const VIEW_CONE=false;
 /** RADAR-1: a wedge from the apex (0 0) pointing up (-z, north) `len` long, `deg` wide, closed by a soft arc. */
@@ -197,6 +198,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
    <text x={(STADIUM_PLAZA.minX+STADIUM_PLAZA.maxX)/2} y={STADIUM.z+4} textAnchor="middle" fontSize={localMap?7:10} fill="#76583a" fontWeight="700">{PLAZA_LABEL}</text>
    <text x={WEST_BEACH_LABEL_X} y={STADIUM.z} textAnchor="middle" fontSize={localMap?9:11} fill="#76583a" fontWeight="700" transform={`rotate(-90 ${WEST_BEACH_LABEL_X} ${STADIUM.z})`}>WEST BEACH</text>
   </g>}
+  {surfArea()?.pointPin(destination('surf','The Point, the surf platform'),localMap,INK,labelScale)}
   {placeLabels.map(({id,label,point,dx,dy,width})=>{const lab=L?.byId[id],lx=lab?lab.x:point.x+dx,lz=lab?lab.z:point.z+dy,lw=lab?lab.w:width,lh=lab?lab.h:14;
    return <g key={id} {...destination(id,id==='coaches'?'Coaches Centre':id==='cay'?'Coral Cay':id==='museum'?'History Museum':id==='shop'?'Kit Shop':id==='stadium'?STADIUM_NAME:'Arcade')}>
     {!plain&&<path d={`M${point.x} ${point.z} L${lx} ${lz}`} fill="none" stroke={INK} strokeWidth="1.2"/>}

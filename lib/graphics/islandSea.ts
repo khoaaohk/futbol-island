@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {lagOn} from '../lagSwitches';
+import {SEA_SURF} from './seaSurf';
 import {createRhythm,seaRandom} from '../sand/seaRhythm';
 
 /**
@@ -48,7 +49,7 @@ export function stepIslandSea(dt:number){(sea??=createIslandSea()).step(dt);}
 export const SEA_CLEAR={fall:[1.3,.85,5]} as const;
 const SAND_W_FROM=/float seaSandW\(float d\)\{[^}]*\}[^\n]*/,SAND_W_TO=`vec3 seaSandW(float d){return exp(-max(d+.6,0.)*vec3(${SEA_CLEAR.fall.join(',')}));}`;
 /** A program's source with the shore ramp of the switch (unchanged while it is off, or where there is none). */
-export const seaClear=(src:string):string=>islandSeaOn()?src.replace(SAND_W_FROM,SAND_W_TO):src;
+export const seaClear=(src:string):string=>islandSeaOn()?src.replace(SAND_W_FROM,SEA_SURF.m?SEA_SURF.m.SURF_SAND_W:SAND_W_TO):src;
 /** The colour of the shallows over sand (linear): the castle's sea is a lighter, bluer tropical blue than the island's old turquoise. `shallow` = SEA_GLSL.shallow, given back untouched while the switch is off. */
 export const SEA_BLUE='vec3(0.260,0.760,1.050)';
 export const seaBlue=(shallow:string):string=>islandSeaOn()?SEA_BLUE:shallow;

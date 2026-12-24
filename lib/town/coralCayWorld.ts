@@ -577,7 +577,7 @@ export function* buildCoralCay__steps(t:CayTools){
   // Produce stand at the path gate: a counter under a striped awning, crates of the harvest in front.
   {const S=F.stand;box(S.w,.9,S.d,'#a67d55',S.x,.45,S.z);for(const dx of [-1,1])for(const dz of [-1,1])cylinder(.05,2.3,'#9d805b',S.x+dx*(S.w/2-.1),1.15,S.z+dz*(S.d/2-.1));
    const thatch=new T.ConeGeometry(Math.SQRT1_2,1,4);thatch.rotateY(Math.PI/4);put(thatch,'#d7ad62',S.x,2.75,S.z).scale.set(S.w+1.4,1,S.d+1.8);
-   sign('FRESH FROM THE FARM',S.w-.2,.42,S.x,1.62,S.z+S.d/2+.06,'#e8a33d','#294f43');box(S.w-.1,.5,.06,'#294f43',S.x,1.62,S.z+S.d/2+.02);
+   bothFaces(sign('FRESH FROM THE FARM',S.w-.2,.42,S.x,1.62,S.z+S.d/2+.06,'#e8a33d','#294f43'),.08);box(S.w-.1,.5,.06,'#294f43',S.x,1.62,S.z+S.d/2+.02);
    obstacles.push({x:S.x,z:S.z,w:S.w,d:S.d});}
   // Comic look (Nov 28 night): the farm's box props come from the comic prop kit (comicProps.ts: slatted two-tone crates, turned fence
   // posts, a built scarecrow); same spots, sizes and colliders.
@@ -611,7 +611,7 @@ export function* buildCoralCay__steps(t:CayTools){
   const blob=(x:number,y:number,z:number,sx:number,sy:number,sz:number,color:string,ry=0,rz=0):DecorPart=>({kind:'blob',x,y,z,sx,sy,sz,ry,rz,color});
   const broadLeaf=(x:number,z:number,size:number,yaw:number,color='#4f8a4f',y=size*.45+.15)=>blob(x,y,z,size,size*.16,size*.62,color,yaw,.35);
   // Sugar cane clumps along the west fence (clear of the path gate).
-  for(let z=-128;z<=-90.5;z+=1.7){if(paceDue())yield;if(z>-116&&z<-107)continue;const parts:DecorPart[]=[];for(let k=0;k<3;k++){if(paceDue())yield;const h=2.1+rnd(z*3+k,5)*.9,x=599.2+(k-1)*.3,zz=z+(k%2)*.3;parts.push({kind:'stem',x,y:h/2-.16/* rooted, also where the bank falls away */,z:zz,sx:.04,sy:h,sz:.04,rz:(k-1)*.06,color:k%2?'#8baa69':'#a1ac6d'},{kind:'blade',x,y:h*.8,z,sx:.9,sy:.03,sz:.1,ry:k,color:'#7a9e67'});}plant(...parts);}
+  for(let z=-128;z<=-90.5;z+=1.7){if(paceDue())yield;if(z>-116&&z<-107)continue;const parts:DecorPart[]=[];for(let k=0;k<3;k++){if(paceDue())yield;const h=2.1+rnd(z*3+k,5)*.9,x=599.2+(k-1)*.3,zz=z+(k%2)*.3;parts.push({kind:'stem',x,y:h/2-.16/* rooted, also where the bank falls away */,z:zz,sx:.04,sy:h,sz:.04,rz:(k-1)*.06,color:k%2?'#8baa69':'#a1ac6d'},/* long leaves that arch away from the top of the cane, in turn (Dec 23 2026: one level bar through each stem read as a cross) */...[0,1,2].map((j):DecorPart=>{const a=k*1.1+j*2.1+z,l=.85-.1*j,dr=.3+.32*j;return {kind:'blade',x:x-(k-1)*.03*h+Math.cos(a)*l*.42*Math.cos(dr),y:h*(1.02-.13*j)-.16-l*.42*Math.sin(dr)+.12,z:zz-Math.sin(a)*l*.42*Math.cos(dr),sx:l,sy:.02,sz:.065,ry:a,rz:-dr,color:j===1?'#9cc274':'#7fae63'};}));}plant(...parts);}
   // Taro (elephant ears) by the stand and the south fence.
   for(const [x,z] of [[614,-91.2],[616.5,-92],[618.6,-91],[606.5,-98.4],[616,-96]] as [number,number][])plant(...[0,1,2].map(k=>broadLeaf(x+Math.cos(k*2.1)*.5,z+Math.sin(k*2.1)*.5,.75,k*2.1,'#5b895e')),{kind:'stem',x,y:.25,z,sx:.05,sy:.5,sz:.05,color:'#739568'});
   // Hibiscus shrubs with red flowers.

@@ -14,7 +14,7 @@
  * Heat: off a platform the whole thing is one nearest-track test per HUD tick (trackNearest, bounded), nothing per frame; riding, one
  * seat pose (a few multiply-adds) and the camera per frame. No allocation per frame, no timers, no rAF of its own.
  */
-import * as T from 'three';
+import * as T from 'three';import {fingerId} from '../fingerId';
 import {onSummitTrackS,TRAIN_STATIONS,STATION_HALF,STATION_PLATFORM_Y,TRACK,TUNNEL,trackAt,trackNearest,wrapS,bedAt,inTunnelS,type TrainStation} from './trainTrack';
 import {boreAxis,boreNear} from './tunnelWalk';
 import {trainLayout} from './trainLayout';
@@ -125,6 +125,9 @@ export const OUTSIDE:Record<'front'|'back'|'left'|'right'|'above',{at:number;lh:
 /** Tunnel entry (Nov 28 2026): the ride cameras' "in the bore" framing by distance to a mouth (m in from it, negative = before it):
  *  [starts, complete]. Seat: the rider's spot; the outside views: the train's nose (in) / tail (out). */
 export const SEAT_NEAR=[-24,-9] as const,TUBE_NEAR=[-34,-12] as const;
+/** The way OUT (Dec 23 2026): the tail leaves at 13.5 m/s; handing the view back within 22 m moved the far views (From above 57 m off, the sides
+ *  24 to 38) up to 2.4 m a frame. They take this long a stretch instead (m past the mouth). */
+export const TUBE_OUT={seat:-36,side:-64,above:-104} as const;
 export const TUBE={ahead:7.5,aheadUp:3.4,behind:7.5,behindUp:4.3,lookIn:4,lookUp:2.3,rate:3} as const;
 /** RIDE 3: switching views eases over VIEW_EASE s (smootherstep; reduced motion VIEW_EASE_REDUCED s): round an eased look point
  *  (bearing the shortest way, elevation and log distance), all relative to the moving train (its nose and heading), lifted over
@@ -448,18 +451,18 @@ export function createTrainRide(ports:Ports){
  function onDown(e:PointerEvent){const el=e.target as Element|null;if(!riding()||e.button>0||!el||el.tagName!=='CANVAS')return;
   // AAA 2 (owner shot 51): first person on a phone, a touch on the left half is the floating stick's (it walks), the right half looks
   if(standing&&e.pointerType==='touch'&&e.clientX<window.innerWidth*.5&&window.matchMedia?.(PHONE_STICK_QUERY).matches)return;
-  if(dragging&&e.pointerId!==dragId&&pinchId<0){pinchId=e.pointerId;pinchX=e.clientX;pinchY=e.clientY;pinchD=Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY));pinchZ=orb.zoom;orb.vy=0;return;}
+  if(dragging&&fingerId(e.pointerId)!==dragId&&pinchId<0){pinchId=fingerId(e.pointerId);pinchX=e.clientX;pinchY=e.clientY;pinchD=Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY));pinchZ=orb.zoom;orb.vy=0;return;}
   if(dragging)return;const now=e.timeStamp/1000;
   if(tapT>=0&&now-tapT<ORBIT.tap2&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<ORBIT.tapPx){tapT=-1;recenter();return;}
-  tapT=now;tapX=e.clientX;tapY=e.clientY;dragging=true;dragId=e.pointerId;dragX=e.clientX;dragY=e.clientY;dragT=now;orb.vy=0;recentering=false;}
+  tapT=now;tapX=e.clientX;tapY=e.clientY;dragging=true;dragId=fingerId(e.pointerId);dragX=e.clientX;dragY=e.clientY;dragT=now;orb.vy=0;recentering=false;}
  function onMove(e:PointerEvent){
-  if(e.pointerId===pinchId){pinchX=e.clientX;pinchY=e.clientY;setZoom(pinchZ*pinchD/Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY)));return;}
-  if(!dragging||e.pointerId!==dragId)return;if(pinchId>=0){dragX=e.clientX;dragY=e.clientY;setZoom(pinchZ*pinchD/Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY)));return;}
+  if(fingerId(e.pointerId)===pinchId){pinchX=e.clientX;pinchY=e.clientY;setZoom(pinchZ*pinchD/Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY)));return;}
+  if(!dragging||fingerId(e.pointerId)!==dragId)return;if(pinchId>=0){dragX=e.clientX;dragY=e.clientY;setZoom(pinchZ*pinchD/Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY)));return;}
   const w=span(),dx=(e.clientX-dragX)/w,dy=(e.clientY-dragY)/w,now=e.timeStamp/1000,dts=Math.max(.008,now-dragT);
   if(Math.abs(e.clientX-tapX)+Math.abs(e.clientY-tapY)>ORBIT.tapPx)tapT=-1;// a drag is not a tap
   orb.yaw=wrapPi(orb.yaw-dx*ORBIT.drag);clampYaw();setPitch(orb.pitch+dy*ORBIT.drag*.6);
   orb.vy=orb.vy*.5+(-dx*ORBIT.drag/dts)*.5;dragX=e.clientX;dragY=e.clientY;dragT=now;}
- function onUp(e:PointerEvent){if(e.pointerId===pinchId){pinchId=-1;return;}if(dragging&&e.pointerId===dragId){
+ function onUp(e:PointerEvent){if(fingerId(e.pointerId)===pinchId){pinchId=-1;return;}if(dragging&&fingerId(e.pointerId)===dragId){
    // Gameplay 3: standing, a quick tap (no drag) on a free seat in reach sits there
    if(standing&&tapT>=0&&e.timeStamp/1000-tapT<.4&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<ORBIT.tapPx&&e.target instanceof Element&&tapSeat(e.clientX,e.clientY,e.target))tapT=-1;
    // POLISH 3 (owner, phone first person: a 90° drag turned 134°): first person (Inside, Driver's view) stops on release, no flick
@@ -575,7 +578,7 @@ export function createTrainRide(ports:Ports){
    // wall, the headwall and the hill for ~35 frames, then popped into the bore. It now gathers in by DISTANCE: from SEAT_NEAR[0] m
    // before a mouth, fully in by SEAT_NEAR[1] m before it (the rider, or the camera's spot behind them: whichever is nearer in), and
    // opens out the same way after the far mouth. No timer: the same place always gives the same framing.
-   const bu=(q:number)=>Math.min(q-TUNNEL.west.s,TUNNEL.east.s-q),t=trackAt(s);tight.x=inTunnelS(wrapS(s))&&inTunnelS(wrapS(s-TRAIN_LENGTH))?1/* the whole train is inside: so is the rider (the same value the distance gives) */:Math.max(boreNear(boreAxis(pose.x,pose.z,axisOut).u,SEAT_NEAR[0],SEAT_NEAR[1]),boreNear(boreAxis(pose.x-t.tx*CAM.back,pose.z-t.tz*CAM.back,axisOut).u,SEAT_NEAR[0],SEAT_NEAR[1]));if(bu(s)<-80)tight.x=0;/* far along the line: North's platform, 440 m away, lies between the two mouths' planes too and had the tunnel's framing (Dec 23 2026) */tight.v=0;
+   const bu=(q:number)=>Math.min(q-TUNNEL.west.s,TUNNEL.east.s-q),t=trackAt(s);tight.x=inTunnelS(wrapS(s))&&inTunnelS(wrapS(s-TRAIN_LENGTH))?1/* the whole train is inside: so is the rider (the same value the distance gives) */:Math.max(boreNear(boreAxis(pose.x,pose.z,axisOut).u,SEAT_NEAR[0],SEAT_NEAR[1]),boreNear(boreAxis(pose.x-t.tx*CAM.back,pose.z-t.tz*CAM.back,axisOut).u,SEAT_NEAR[0],SEAT_NEAR[1]));if(s>TUNNEL.east.s)tight.x=Math.max(tight.x,boreNear(boreAxis(pose.x,pose.z,axisOut).u,TUBE_OUT.seat,SEAT_NEAR[1]));/* out: it opens over a longer stretch, as the outside views do */if(bu(s)<-80)tight.x=0;/* far along the line: North's platform, 440 m away, lies between the two mouths' planes too and had the tunnel's framing (Dec 23 2026) */tight.v=0;
    const fx=-Math.sin(pose.yaw),fz=-Math.cos(pose.yaw),portrait=camera.aspect<1,tk=tight.x;// f: toward the aisle (Gameplay 2: the rider faces OUT of the window, so the camera outside it sees their face)
    const out=(CAM.out+(portrait?CAM.portraitOut:0))*(1-tk)+CAM.tunnelOut*tk,back=(portrait?CAM.portraitBack:CAM.back)*(1-tk)+CAM.tunnelBack*tk,up=CAM.up*(1-tk)+CAM.tunnelUp*tk;
    // the default framing (offset from the rider's head), then the free camera on top of it: in the tunnel (tk) it eases back to the
@@ -591,7 +594,7 @@ export function createTrainRide(ports:Ports){
    // camera never pops; the station boxes reach 1.5 m past the eaves so it is already in before the roof arrives.
    // RIDE-CLEAR (Dec 23 2026): once the camera views' chunk is here, camViews/rideClear.ts frames clear of every solid thing; before that, as it was.
    const RC=(globalThis as {__fiRide?:RideClear}).__fiRide,moved=view.moved||dragging;if(viewT===0)rcOf='';ask.dt=h;ask.held=moved;ask.hill=onSummitTrackS(s);ask.s=s;ask.v=run.states[kk].v??0;ask.p.x=pose.x;ask.p.y=hy0;ask.p.z=pose.z;
-   const bore=()=>{const tubeW=Math.max(boreNear(bu(wrapS(s+2)),TUBE_NEAR[0],TUBE_NEAR[1]),boreNear(bu(wrapS(s-TRAIN_LENGTH-2)),TUBE_NEAR[0],TUBE_NEAR[1]));return tubeW;},clear=(seat:boolean,u:number,H:V3,c:V3,l:V3,bore:number)=>{ask.seat=seat;ask.side=camView!=='front'&&camView!=='back';ask.u=u;ask.h=H;ask.c=c;ask.l=l;ask.bore=bore;ask.snap=rcOf!==camView;rcOf=camView;RC!.step(ask);c.y+=trussLift(c.x,c.y,c.z);};
+   const bore=()=>{const tubeW=Math.max(boreNear(bu(wrapS(s+2)),TUBE_NEAR[0],TUBE_NEAR[1]),boreNear(bu(wrapS(s-TRAIN_LENGTH-2)),wrapS(s)<TUNNEL.east.s?TUBE_NEAR[0]:camView==='above'?TUBE_OUT.above:camView==='left'||camView==='right'?TUBE_OUT.side:TUBE_NEAR[0],TUBE_NEAR[1]));return tubeW;},clear=(seat:boolean,u:number,H:V3,c:V3,l:V3,bore:number)=>{ask.seat=seat;ask.side=camView!=='front'&&camView!=='back';ask.u=u;ask.h=H;ask.c=c;ask.l=l;ask.bore=bore;ask.snap=rcOf!==camView;rcOf=camView;RC!.step(ask);c.y+=trussLift(c.x,c.y,c.z);};
    if(RC&&camView==='seat'){pivot.x=pose.x;pivot.y=hy0;pivot.z=pose.z;clear(true,(pose.x-t.x)*t.tx+(pose.z-t.z)*t.tz,pivot,camPos,camLook,tk);arm=RC.state.arm;}
    else{camCeiling(camPos.x,camPos.z,ceil);if(ceil.w>0&&camPos.y>ceil.y)camPos.y+=(ceil.y-camPos.y)*ceil.w;// beside a station house: down under the eaves first
    {const hx=pose.x,hy=pose.y+CAM.eye,hz=pose.z,f=camClearFraction(hx,hy,hz,camPos.x,camPos.y,camPos.z,ports.ground,true);

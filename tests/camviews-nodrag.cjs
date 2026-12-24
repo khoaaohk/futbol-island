@@ -82,4 +82,8 @@ ok('N7 the boost keeps Behind you\'s pitch: speed 0 -> 40 m/s in flight changes 
  const src=fs.readFileSync(path.join(base,'lib/town/camViews/index.ts'),'utf8');
  assert.ok(/vg\.start\(e\.pointerId,e\.clientX,e\.clientY,performance\.now\(\),isTouch\(e\)\)/.test(src)&&/vg\.cancel\(e\.pointerId\);\};/.test(src),'index.ts routes the view drag through createViewGesture');});
 
+ok('fingers numbered below zero (iPhones) turn the view, a second one stops it, two never mix',()=>{for(const [A,B] of [[5,6],[-1,-2],[-1234567,3]]){let yaw=0,live=null;const g=I.createViewGesture({orbit:(dx,l)=>{yaw+=dx;live=l;},W:()=>390,zone:()=>false,near:()=>-1,fire(){}});
+ g.start(A,200,300,0,true);g.move(A,240,300,20);g.move(A,290,300,40);assert.ok(yaw>.2,A+' turns '+yaw);const was=yaw;g.start(B,100,500,50,true);g.move(A,340,300,60);assert.equal(yaw,was,B+' stops the turn');assert.equal(live,false);g.end(B,100,500,70);g.end(A,340,300,80);
+ g.start(A,200,300,900,true);g.move(A,290,300,920);assert.equal(g.end(A,290,300,940),'drag');}});
+
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('camviews-nodrag: all ok');
