@@ -50,7 +50,7 @@ const DROP_VERT=`attribute vec3 at,way;attribute vec3 look;varying vec2 q;varyin
 // The tunnel's own drops (look.z = 2): cave = how much, wave height, the surfer's z and D; run = time, metres gone by, direction.
 void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;
  if(roof){float H=cave.y,kind=way.x,g=5.5,span=H*3.6,T0=sqrt(2.*.85*H/g)*mix(.95,1.25,way.y),c=run.x/T0+way.z*7.,turn=floor(c),p=fract(c),r=fract(at.x+turn*.618),r2=fract(at.y+turn*.7549);
-  float dz=mod(at.z*span-run.y+turn*.37*span,span)-span*.42,D=cave.w+dz/H,d=clamp(-D,0.,2.),t=p*T0;vec2 tip=vec2(.55+.5*d,1.03-.1*d-.36*max(0.,d-.55))*H;float z=cave.z+run.z*dz,s=(.006+.02*pow(way.y,5.))*sqrt(H/2.8),y,x,life=smoothstep(0.,.08,p);
+  float dz=mod(at.z*span-run.y+turn*.37*span,span)-span*.42,D=cave.w+dz/H,d=clamp(-D,0.,2.),t=p*T0;vec2 tip=vec2(.55+.5*d,1.03-.1*d-.36*max(0.,d-.55))*H;float z=cave.z+run.z*dz,s=(.006+.008*pow(way.y,5.))*sqrt(H/2.8),y,x,life=smoothstep(0.,.08,p);
   if(kind<.5){// the torn curtain at the lip: strings, then beads
    x=tip.x+(r-.5)*.09*H+.25*t;y=tip.y-.03*H-.5*g*t*t-.3*t;w=vec3(.25,-g*t-1.6,-.6*run.z);s*=1.25;life*=step(-1.75,D)*smoothstep(.12,-.15,D)*(.35+.65*smoothstep(-1.7,-.6,D));}
   else if(kind<1.5){float u=mix(.12,.9,r);x=mix(.06*H,tip.x*.92,u);y=(.60+.24*(1.-pow(abs(2.*u-1.),2.)))*H-.5*g*t*t;w=vec3(0.,-g*t-.4,-1.2*run.z);life*=smoothstep(-.1,-.5,D)*step(r2,.86);}
@@ -59,7 +59,7 @@ void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;
   else{x=mix(.25*H,tip.x*.8,r);y=mix(.25,.72,r2)*H+.1*t;w=vec3(0.);s=.42*H*(.35+.4*way.y);life=sin(3.14159*p)*smoothstep(.1,-.5,D)*.55*(.4+.6*smoothstep(-1.8,-.5,D));}
   a=vec3(x,y,z);if(kind<2.5&&y<0.)life=0.;L=vec3(s*step(.01,life)*step(.02,cave.x),look.y,life*cave.x);if(distance(a,cameraPosition)<.4)L.x=0.;}
  vec4 p=viewMatrix*vec4(a,1.);/* the tunnel's breath hangs behind you, never over you */clear_=L.y>.95?smoothstep(.4,2.2,-p.z+(viewMatrix*vec4(me,1.)).z):1.;bool sheet=abs(L.y-.5)<.1;vec3 v=(viewMatrix*vec4(w,0.)).xyz;float soft=L.y,s=L.x*smoothstep(mix(roof?.9:2.,.35,soft),mix(roof?2.4:5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
- float draw=mix(1.+min(l*.26,2.6),1.,soft);s=min(s,(sheet?.13:mix(roof?.0042:.006,.6,soft))*-p.z);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw)*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
+ float draw=mix(1.+min(l*.26,roof?1.1:2.6),1.,soft);s=min(s,(sheet?.13:mix(roof?.0026:.006,.6,soft))*-p.z);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw)*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
  long_=draw;at0=float(gl_InstanceID%13);q=position.xy;k=vec2(soft,L.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
 const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_,at0,clear_;uniform vec3 foam,shade,sun;uniform sampler2D tex;
 void main(){

@@ -21,7 +21,7 @@ const FLOOR=ROWS.length*COLS,SHEET=RAIL.length*UP,HAND=FLOOR+2*SHEET,SHADES=3,RI
 const L=BOARD.length,outline=(a:number)=>{const u=clamp(a/L+.5,.02,1);return Math.pow(clamp(Math.sin(Math.PI*Math.pow(u*.93+.07,.86)),0,1),.52)*BOARD.width/2;};
 const rocker=(a:number)=>{const u=a/L+.5;return .17*Math.pow(clamp((u-.55)/.45,0,1),2.2)+.05*Math.pow(clamp((.25-u)/.25,0,1),2);};
 
-const VERT=`attribute vec3 k;attribute float up;varying vec3 q;varying float u;void main(){q=k;u=up;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;/* the wake lies on the true surface, the drawn water is a coarser net: behind the tail its depth comes a little nearer, or the net cuts holes into it */if(abs(up)<.001&&k.x<-1.1){v.z+=min(.45*smoothstep(-1.1,-1.7,k.x),-v.z*.15);vec4 n=projectionMatrix*v;gl_Position.z=n.z/n.w*gl_Position.w;}}`;
+const VERT=`attribute vec3 k;attribute float up;varying vec3 q;varying float u;void main(){q=k;u=up;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;/* the wake lies on the true surface, the drawn water is a coarser net: behind the tail its depth comes a little nearer, or the net cuts holes into it */if(abs(up)<.001&&k.x<-.9){v.z+=min(.45*smoothstep(-.9,-1.3,k.x),-v.z*.15);vec4 n=projectionMatrix*v;gl_Position.z=n.z/n.w*gl_Position.w;}}`;
 const FRAG=`varying vec3 q;varying float u;uniform vec3 foam,shade,sun,deep;uniform sampler2D tex;uniform float narrow,run,time,speed,carve,still,side,stall,show,hand,afloat;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 h2(vec2 p){return vec2(h(p),h(p+17.3));}
@@ -37,7 +37,7 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
    vec4 A=texture2D(tex,q.xy*.21+time*.004),B=texture2D(tex,vec2(q.x*.52-q.y*.22,q.y*.52+q.x*.22)+(A.xy-.5)*.10-time*.007),C=texture2D(tex,vec2(q.y*1.3,-q.x*1.3)+(B.xy-.5)*.12);
    float hh=A.b*.42+B.b*.36+C.b*.22,web=A.a*.30+B.a*.42+C.a*.28,d=(1.-r*r)*.80*(.35+.65*q.z)+(hh-.5)*1.5+(web-.45)*.95-.50;white=smoothstep(-.02,.12,d)*min(1.,q.z*2.)*(1.-smoothstep(.75,1.,r));
    c=mix(mix(shade,foam,.25),foam,smoothstep(.30,.62,hh+(B.y-.5)*.5+.12*d));on=1.;}
-  else{float age=fract(q.z),k=floor(q.z)*.01,w=.05+.06*age,a0=atan(q.y,q.x),e=r+.03*sin(a0*3.+time)+.02*sin(a0*5.-time*1.7);white=k*(.75*(1.-smoothstep(0.,w,abs(e-.26)))+.6*(1.-age)*smoothstep(0.,.2,age)*(1.-smoothstep(0.,w,abs(e-.3-.6*age))));}
+  else{float age=fract(q.z),k=floor(q.z)*.01,w=.07+.07*age,a0=atan(q.y,q.x),e=r+.03*sin(a0*3.+time)+.02*sin(a0*5.-time*1.7);white=k*(.75*(1.-smoothstep(0.,w,abs(e-.26)))+.6*(1.-age)*smoothstep(0.,.2,age)*(1.-smoothstep(0.,w,abs(e-.3-.6*age))));}
  }else if(u>1.5){// the hand: a white line cut in the wall (q.y across), and the thin sheet that peels off it (u = 3 .. 4)
   float back=q.x,sheet=step(2.5,u),l=streak(vec2(back*5.+run*1.4+floor(sheet)*3.,(sheet>.5?(u-3.)*5.-time*3.:q.y*4.)));on=hand;
   white=sheet>.5?l*smoothstep(0.,.22,u-3.)*(1.-smoothstep(.25,.95,u-3.+.35*(l-.5)))*(1.-smoothstep(.15,.75,back))*smoothstep(0.,.10,back)*.85:mix(l,1.,smoothstep(.3,.0,back)*(1.-abs(q.y)))*(1.-smoothstep(.3,1.,abs(q.y)))*(1.-smoothstep(.2,.8,back));c=mix(foam,sun,.25*sheet);}
@@ -47,12 +47,12 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
   float near_=1.-smoothstep(wide*.25,wide*(.7+.6*vn(vec2(a*3.+run*1.9,s*4.))),d),l=lace(p+.6*vec2(sin(p.y*.7+run),sin(p.x*.9)),.05+.3*near_*near_)*(.45+.55*lace(p*vec2(1.9,2.3)+5.,.34)),torn=streak(vec2(a*1.7+run*1.2,out_*13.)),f=near_*mix(mix(l*(.35+.65*vn(p*.31+run*.2)),torn,.62),1.,smoothstep(.8,1.,near_)*.45*(1.-tail*.8));
   f*=smoothstep(.95,.55,a)*far*smoothstep(.04,.3,speed);
   // the bow wave: a thin curl that leaves the front third and runs back along the rails
-  float bow=abs(sd-.05-.2*clamp(.62-a,0.,1.)*(.5+speed)),b=(1.-smoothstep(.012,.05+.03*speed,bow))*smoothstep(1.0,.8,a)*smoothstep(-.7,.4,a)*speed*(.45+.55*lace(p*1.3,.3));
+  float bow=abs(sd-.05-.2*clamp(.62-a,0.,1.)*(.5+speed)),b=(1.-smoothstep(.012,.05+.03*speed,bow))*smoothstep(.98,.55,a+.25*(vn(vec2(a*7.+run*1.9,s*5.))-.5))*smoothstep(-.7,.4,a)*speed*(.45+.55*lace(p*1.3,.3));
   // sitting: quiet rings
   float ring=smoothstep(.75,1.,sin(max(0.,sd)*24.-time*3.2))*exp(-max(0.,sd)*3.4)*still*.3*smoothstep(-1.2,-.7,a)*smoothstep(1.2,.6,a);
-  float edge=(1.-smoothstep(.0,.035,abs(sd-.012)))*(.35+.5*speed)*step(-1.03,a)*step(a,.95);
+  float edge=(1.-smoothstep(.0,.035,abs(sd-.012)))*(.35+.5*speed)*smoothstep(-1.06,-.80,a)*smoothstep(.95,.45,a+.30*(vn(vec2(a*9.+run*1.9,s*3.))-.5));
   white=clamp(max(max(f,b),max(ring,edge)),0.,1.);
-  dark=.5*exp(-max(0.,sd)*7.5)*smoothstep(1.25,.8,a)*smoothstep(-1.75,-.95,a);{/* waiting and paddling the deck is dry: nothing is drawn where the board lies */float in_=1.-afloat*(1.-smoothstep(-.03,.015,sd))*step(-1.06,a)*step(a,1.06);dark*=in_;white*=in_;}
+  dark=.5*exp(-length(vec2(max(0.,sd),max(0.,-.96-a)*.8+max(0.,a-.9)))*mix(7.5,5.5,afloat))*smoothstep(1.35,.8,a)*smoothstep(-1.75,-1.1,a);/* round behind the tail too: a strip as wide as the tail had two straight sides */{/* waiting and paddling the deck is dry: nothing is drawn where the board lies */float in_=1.-afloat*(1.-smoothstep(-.03,.015,sd))*smoothstep(-1.10,-1.02,a)*smoothstep(1.10,1.02,a);dark*=in_;white*=in_;}
   c=mix(shade,foam,.55+.45*smoothstep(.2,1.,near_*.6+.5*l));
  }else{// a sheet of water standing on the rail, torn at its top
   float t=u;vec4 A=texture2D(tex,vec2(a*.42+run*.12,t*.16-time*.05)),B=texture2D(tex,vec2(a*1.15+run*.33,t*.42-time*.12)+(A.xy-.5)*.1);float hh=A.b*.5+B.b*.5,web=A.a*.45+B.a*.55;

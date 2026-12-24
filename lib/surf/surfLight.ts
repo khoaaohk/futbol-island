@@ -6,9 +6,9 @@ import type { TimeOfDay } from '../town/fishing/timeOfDay';
 /** The player's own Day / Sunset / Night setting. */
 export type SurfSky = TimeOfDay;
 /** Where the break is on the island and how it lies. Bearings here: 0 = south, + = towards the east, seen from the break. `ahead` = the way the rider goes.
- *  With -100 the waves roll nearly straight at the island (10 degrees off; owner, Dec 23: riding along the shore you look at open sea, not at the island). The island
+ *  With -108 the waves roll nearly straight at the island (18 degrees off; owner, Dec 23: riding along the shore you look at open sea, not at the island). The island
  *  lies on the beach side, behind the lens; the low sun (bearing -55) stands on the beach side of the tunnel's exit. */
-export const SURF_PLACE = { x: 80, z: -430, ahead: -100 } as const;
+export const SURF_PLACE = { x: 80, z: -430, ahead: -108 } as const;
 /** The island's sun and moon stand in one place all day (islandLighting.ts ISLAND_SUN_POSITION -288, 252, 198), only their height differs (comicSky.ts elev). */
 export const SUN_BEARING = (Math.atan2(-288, 198) * 180) / Math.PI;
 /** Degrees to add to an island bearing to get one of the surf world (0 = +z, + = towards +x = the beach). A wave that breaks the other way still runs to the island. */

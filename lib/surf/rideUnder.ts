@@ -25,15 +25,15 @@ vec4 pl=wetPlane[0];vWetK=wetK[0];
 #endif
 wp=modelMatrix*wp;float d=dot(pl.xyz,wp.xyz)-pl.w,c=dot(pl.xyz,cameraPosition)-pl.w;vWet=-d;vWetP=wp.xyz;
 if(d<0.){// water bends the light: what is below looks nearer to the surface, and it sways
- float k=min(-d*4.,1.)*.018;wp.xyz+=pl.xyz*(-d)*.2+vec3(sin(wp.y*13.+wetTime*2.7+wp.z*3.),0.,sin(wp.y*11.-wetTime*2.3+wp.x*3.))*k;d*=.8;}
+ float k=min(-d*4.,1.)*.018;wp.xyz+=pl.xyz*(-d)*.2+vec3(sin(wp.y*13.+wetTime*2.7+wp.z*3.),0.,sin(wp.y*11.-wetTime*2.3+wp.x*3.))*k*1.7;d*=.8;}
 if(d<.03&&c>.1){float s0=(c-.03)/(c-d),far=max(1.-s0,0.)*distance(cameraPosition,wp.xyz),h=.018+.03*exp(-1.5*far);wp.xyz=cameraPosition+(wp.xyz-cameraPosition)*((c-h)/(c-d));}
 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;}`;
 const PIXEL=`{if(vWet<-.004||vWetK<.01)discard;float d=max(vWet,0.);
  float net=sin(vWetP.x*9.+1.7*sin(vWetP.z*7.+wetTime*1.3)+wetTime)*sin(vWetP.z*10.+1.5*sin(vWetP.x*8.-wetTime*1.1)-wetTime*.8);
  outgoingLight*=mix(vec3(1.),vec3(.62,.93,.96),min(1.,.35+d*2.));outgoingLight+=wetSun*smoothstep(.45,.95,abs(net))*.10*exp(-d*2.);
- outgoingLight=mix(outgoingLight,wetTone,1.-exp(-.10-d*1.5));
- outgoingLight=mix(outgoingLight,wetFoam,(1.-smoothstep(.0,.022,d))*.55);
- diffuseColor.a*=vWetK*(1.-smoothstep(.25,1.15,d))*.95;}`;
+ outgoingLight=mix(outgoingLight,wetTone,1.-exp(-.20-d*2.6));
+ outgoingLight=mix(outgoingLight,wetFoam,(1.-smoothstep(.0,.05,d))*.42);
+ diffuseColor.a*=vWetK*(1.-smoothstep(.12,1.0,d))*.92;}`;
 type Uniforms={wetPlane:{value:T.Vector4[]};wetK:{value:number[]};wetTime:{value:number};wetTone:{value:T.Color};wetSun:{value:T.Color};wetFoam:{value:T.Color}};
 /** Any of three's lit materials, or the bean's: the same look, seen through the water. */
 function wetSkin<M extends T.MeshStandardMaterial>(from:M,U:Uniforms,count:number):M{
