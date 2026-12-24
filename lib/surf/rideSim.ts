@@ -152,6 +152,7 @@ export function createRideSim(o:RideOptions={}){
  const stand=(g:StandGrade)=>{S.grade=g;S.wobble=g==='wobbly'?1:g==='good'?.35:0;S.s=clamp(S.s,.3,.72);S.v=S.spec.peelSpeed;go('popup');S.stands++;S.missed=0;say('stand',g==='perfect'?1:g==='good'?.7:.4);};
  const gradeOf=(late:number)=>{const a=Math.abs(late);return a<=G.perfect?'perfect':a<=G.good?'good':'wobbly';};
 
+ let slipT=0;/* caught late, high on a giant: the board glides down into the part you ride in, it does not snap there */
  function before(i:RideInput,dt:number){
   if(!S.duck.guest/* DUCK hook */)catchD+=clamp((S.letGo||S.eta<1&&S.paddling<.06&&!armed?3.2/* not yours after all: it lifts you gently, further along */:1.15)-catchD,(S.paddling>.06&&!passed?-5:-1.4)*dt,1.4*dt);const H=S.spec.H,c=waveSpeed(H);
   // DUCK hook: a swipe down at any time; the button (or any thumb) when the wave coming is one you let go
@@ -176,7 +177,7 @@ export function createRideSim(o:RideOptions={}){
     const t=tAtX(S.x);const b=stageOf(S.D,S.spec.tunnelLen),lo=tOfHeight(0,b),hi=tOfHeight(1,b);S.s=clamp((t-lo)/(hi-lo),.05,.9);S.v=S.spec.peelSpeed;x0=S.th;
     go('lift');say('catch',1);S.rides++;
     if(armed){const g=S.grade||'wobbly';stand(g==='perfect'||g==='good'?g:'wobbly');}
-    place(tOf(S.s,b));return;
+    slipT=S.phase==='lift'?t-tOf(S.s,b):0;place(tOf(S.s,b)+slipT);return;
    }
    if(released&&S.eta<G.early&&S.eta>0){S.grade=gradeOf(S.eta) as StandGrade;if(S.grade==='wobbly')say('early',1);}
   }else if(pressed&&S.eta<4)say('early',.5);
@@ -208,7 +209,7 @@ export function createRideSim(o:RideOptions={}){
   // Lying on the face, carried. Let go = stand up; hold too long and the wave stands you up anyway, a bit wobbly.
   S.eta=-S.pt;S.ring=1;S.paddling=Math.max(0,S.paddling-dt);
   S.seaX+=waveSpeed(S.spec.H)*dt;S.D+=(.95-S.D)*(1-Math.exp(-dt*1.2));S.s+=(.5-S.s)*(1-Math.exp(-dt*2.2));turnTo(-.6,4,dt);
-  S.z=zOfD(S.D,S.waveTime+=dt,S.spec);place(tOf(S.s,stageOf(S.D,S.spec.tunnelLen)));
+  S.z=zOfD(S.D,S.waveTime+=dt,S.spec);slipT*=Math.exp(-dt*6);place(tOf(S.s,stageOf(S.D,S.spec.tunnelLen))+slipT);
   if(!i.hold&&(was||auto))stand(auto?'good':gradeOf(S.pt) as StandGrade);
   else if(S.pt>G.autoStand)stand('wobbly');
   else if(!i.hold&&S.pt>.2)stand('wobbly');
