@@ -1,6 +1,8 @@
 /**
  * The dive as numbers: one thumb in, a diver out. Pure (no three.js, no DOM, no clock, nothing allocated in `step`).
- *   hold            swim where you look; a small push of the thumb left / right turns, up / down climbs and sinks
+ *   the stick       ahead where the eye looks, sideways turns, back = slow, then backwards (the island's jetpack, the dive spots)
+ *   rise            two held buttons: up and down. With the stick a smooth slope, the body tilts; alone straight up and down
+ *   tilt, aim       where the look-round finger points: going ahead follows it, gently
  *   let go          glide, level out, hover
  *   breath          one breath is long; gliding makes it longer; bubble springs and the surface fill it. Empty = the water lifts you up
  *                   gently, you keep steering, nothing is lost.
@@ -13,38 +15,45 @@ export const JET={top:6,rush:7.5,go:2.6,drag:.85,turn:2.3,turnEase:7,pitch:1.2,p
 export const MANTA={top:13,rush:18,go:1.15,drag:.42,turn:1.02,turnEase:3.4,pitch:.82,pitchEase:2.6,breath:240,body:1.0,floorGap:1.0,deep:16,leap:8.5,up:7.6,fall:9.8,/** Seconds from half shut to wide open. */open:.9,shut:.55} as const;
 /** Seconds a trick takes. */
 export const TRICK={roll:.8,loop:1.15,/** the racer's barrel roll */barrel:1.05} as const;
-export type SwimInput={/** Thumb: right and UP are plus, each -1..1. */x:number;y:number;hold:boolean;/** Jetpack and submarine: go faster now. */boost?:boolean;/** Jetpack: stop and hover. */brake?:boolean};
+export type SwimInput={/** Thumb: right and AHEAD are plus, each -1..1. */x:number;y:number;hold:boolean;/** The held buttons: 1 = up, -1 = down. */rise?:number;/** The look-round finger: how far the eye is turned (rad, as yaw) and tilted (up is plus). */aim?:number;tilt?:number;/** Jetpack and submarine: go faster now. */boost?:boolean;/** Jetpack: stop and hover. */brake?:boolean};
+/** What the held up / down buttons do: `slope` = part of the steepest climb while going ahead, metres a second alone. `back` = backwards, `plunge` = how deep "Dive in" takes you. */
+export const LIFT={slope:.66,swim:2,jet:3,manta:2.4,back:1.5,plunge:3.1} as const;
+/** The stick as speed: -1 = backwards .. 0 .. 1 = all you have (a thumb near the rim is enough). Sideways is ahead too: you turn as you go. */
+export function onward(i:SwimInput){const m=i.hold?Math.min(1,Math.hypot(i.x,i.y)):0;if(m<.02)return 0;const c=i.y/m,k=Math.min(1,m*1.35);return c>=-.4?k:c<=-.8?-k:k*((c+.8)/.4*2-1);}
+/** Sideways, and round to where the look finger points while you go ahead. */
+export const turning=(i:SwimInput,go:number)=>{const x=i.hold?Math.max(-1,Math.min(1,i.x)):0;return go>0&&i.aim?Math.max(-1,Math.min(1,x-i.aim*1.3)):x;};
 export type SwimState={x:number;y:number;z:number;yaw:number;/** Nose up is plus (rad). */pitch:number;roll:number;speed:number;yawV:number;breath:number;/** 0 = at the surface, 1 = well under. */under:number;lifting:boolean;effort:number;time:number;vx:number;vy:number;vz:number;atTop:boolean;edge:number;/** 0 = swimming .. 1 = the water jetpack is out. */jet:number;/** 0 = swimming .. 1 = you lie on the manta racer. */wing:number;/** In the air after a leap. */air:boolean;/** 0..1, eased. */boost:number;brake:number;/** A trick under way: turned so far (rad, only what you see). */spin:number;loop:number};
 export type SwimPlace={/** y of the floor. */floor(x:number,z:number):number;/** Push the point out of solid things (writes p). */push(p:{x:number;y:number;z:number},r:number):void;vents:readonly {x:number;z:number}[];limit:{x:number;z:number;rx:number;rz:number}};
 export type SwimEvent='down'|'up'|'low'|'empty'|'full'|'leap'|'splash'|/** The racer goes no deeper. */'deep-end';
 export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},on:(e:SwimEvent)=>void=()=>{}){
- const s:SwimState={x:start.x,y:SWIM.rest,z:start.z,yaw:start.yaw,pitch:0,roll:0,speed:0,yawV:0,breath:1,under:0,lifting:false,effort:0,time:0,vx:0,vy:0,vz:0,atTop:true,edge:0,jet:0,wing:0,air:false,boost:0,brake:0,spin:0,loop:0},p={x:0,y:0,z:0};let low=false,trick:'roll'|'loop'|null=null,trickT=0,side=1,rising=0,way=0,held=0,told=0;
+ const s:SwimState={x:start.x,y:SWIM.rest,z:start.z,yaw:start.yaw,pitch:0,roll:0,speed:0,yawV:0,breath:1,under:0,lifting:false,effort:0,time:0,vx:0,vy:0,vz:0,atTop:true,edge:0,jet:0,wing:0,air:false,boost:0,brake:0,spin:0,loop:0},p={x:0,y:0,z:0};let heave=0,back=0,plunge=0,low=false,trick:'roll'|'loop'|null=null,trickT=0,side=1,rising=0,way=0,held=0,told=0;
  const ease=(a:number,b:number,k:number,dt:number)=>a+(b-a)*(1-Math.exp(-dt*k));
  return{state:s,
   /** Straight down through the surface (the Dive button). */
-  dive(){if(s.atTop){s.pitch=-.95;s.speed=3;s.y=Math.min(s.y,-.3);s.atTop=false;}},
+  dive(){if(s.atTop){s.pitch=-.7;s.speed=2.2;s.y=Math.min(s.y,-.3);s.atTop=false;plunge=2.6;}},
   /** A roll to one side (it also carries you half a body that way) or a loop. false = one is still going. */
   trick(kind:'roll'|'loop',to:number):boolean{if(trick)return false;trick=kind;trickT=0;side=to<0?-1:1;return true;},
   /** The racer: nose up and out of the water. false = too slow, or too deep for it. */
   leap():boolean{if(s.wing<.9||s.air||s.speed<MANTA.leap||s.y<-9)return false;rising=1.6;return true;},
   /** While something else carries you. */
-  still(){trick=null;rising=0;s.air=false;s.spin=s.loop=0;s.boost=s.brake=0;},
+  still(){trick=null;rising=0;plunge=0;heave=back=0;s.air=false;s.spin=s.loop=0;s.boost=s.brake=0;},
   /** Fast = small steps, so nothing is jumped over. */
   step(dt:number,i:SwimInput){dt=Math.min(dt,.1);const n=Math.max(1,Math.ceil(dt*s.speed/.2));for(let k=0;k<n;k++)this.one(dt/n,i);return s;},
-  one(dt:number,i:SwimInput){s.time+=dt;const J=JET,M=MANTA,g=s.jet,G=s.wing,m=(a:number,b:number,c:number)=>a+(b-a)*g+(c-a)*G,rush=!!i.boost&&(g>.5||G>.5),stop=!!i.brake&&g>.5,go=(i.hold||rush)&&!stop;s.boost=ease(s.boost,rush&&!stop?1:0,rush?6:1.7,dt);s.brake=ease(s.brake,stop?1:0,stop?9:4,dt);if(s.boost<.001)s.boost=0;if(s.brake<.001)s.brake=0;
+  one(dt:number,i:SwimInput){s.time+=dt;const J=JET,M=MANTA,g=s.jet,G=s.wing,m=(a:number,b:number,c:number)=>a+(b-a)*g+(c-a)*G,rush=!!i.boost&&(g>.5||G>.5),stop=!!i.brake&&g>.5,up=Math.max(-1,Math.min(1,i.rise??0));let th=stop?0:rush||rising>0?1:onward(i);if(plunge>0){plunge-=dt;if(up>0||G>.5||s.lifting||s.y<-LIFT.plunge||s.y-place.floor(s.x,s.z)<1.15)plunge=0;}const sink=plunge>0,go=th>.02;s.boost=ease(s.boost,rush&&!stop?1:0,rush?6:1.7,dt);s.brake=ease(s.brake,stop?1:0,stop?9:4,dt);if(s.boost<.001)s.boost=0;if(s.brake<.001)s.brake=0;
    if(trick){trickT+=dt;const u=Math.min(1,trickT/(G>.5?TRICK.barrel:TRICK[trick])),e=u*u*(3-2*u)*Math.PI*2;if(trick==='roll')s.spin=-side*e;else s.loop=e;if(u>=1){trick=null;s.spin=s.loop=0;}}
-   const S=SWIM,ix=Math.max(-1,Math.min(1,i.x)),iy=rising>0?1:Math.max(-1,Math.min(1,i.y)),hold=i.hold||rising>0;rising=Math.max(0,rising-dt);if(s.air){this.fly(dt,ix);return s;}
-   s.yawV=ease(s.yawV,i.hold?-ix*Math.abs(ix)**.35*m(S.turn,J.turn,M.turn)*(1-(.3-.12*G)*s.boost):0,m(S.turnEase,J.turnEase,M.turnEase),dt);s.yaw+=s.yawV*dt;
-   const want=hold&&!stop?iy*(rising>0?1.02:m(S.pitch,J.pitch,M.pitch)):0;s.pitch=ease(s.pitch,want,rising>0?4.5:i.hold?m(S.pitchEase,J.pitchEase,M.pitchEase):1.1,dt);s.roll=ease(s.roll,-s.yawV*(.34+.22*G)*Math.min(1,s.speed/2.5),4,dt);
-   const top=(m(S.top,J.top,M.top)+((J.rush-J.top)*g+(M.rush-M.top)*G)*s.boost)*(1-.12*Math.abs(ix));s.speed=stop?s.speed*Math.exp(-dt*6.5):go?ease(s.speed,top,s.speed>top?1.6:m(S.go,J.go,M.go)+(4.5-1.5*G)*s.boost,dt):s.speed*Math.exp(-dt*m(S.drag,J.drag,M.drag));s.effort=ease(s.effort,go?1:0,3.5,dt);
-   const c=Math.cos(s.pitch);let vx=Math.sin(s.yaw)*c*s.speed,vy=Math.sin(s.pitch)*s.speed,vz=Math.cos(s.yaw)*c*s.speed;
+   const S=SWIM,steep=m(S.pitch,J.pitch,M.pitch),ix=turning(i,th),iy=rising>0?1:sink?-.8:Math.max(-1,Math.min(1,up*LIFT.slope+(go&&i.tilt?i.tilt/steep:0)));rising=Math.max(0,rising-dt);if(s.air){this.fly(dt,ix);return s;}
+   s.yawV=ease(s.yawV,i.hold||go?-ix*Math.abs(ix)**.35*m(S.turn,J.turn,M.turn)*(1-(.3-.12*G)*s.boost):0,m(S.turnEase,J.turnEase,M.turnEase),dt);s.yaw+=s.yawV*dt;
+   const flow=go?1:.45,want=stop&&!up?0:iy*(rising>0?1.02:steep*flow);s.pitch=ease(s.pitch,want,rising>0?4.5:i.hold||up?m(S.pitchEase,J.pitchEase,M.pitchEase):1.1,dt);s.roll=ease(s.roll,-s.yawV*(.34+.22*G)*Math.min(1,s.speed/2.5),4,dt);
+   const top=(m(S.top,J.top,M.top)+((J.rush-J.top)*g+(M.rush-M.top)*G)*s.boost)*(1-.12*Math.abs(ix));s.speed=stop?s.speed*Math.exp(-dt*6.5):go?ease(s.speed,top*th,s.speed>top*th?1.6:m(S.go,J.go,M.go)+(4.5-1.5*G)*s.boost,dt):s.speed*Math.exp(-dt*(m(S.drag,J.drag,M.drag)+(th<0?2.2:0)));s.effort=ease(s.effort,go?1:up||th<0||sink?.6:0,3.5,dt);
+   const slow=1-Math.min(1,s.speed/Math.max(1,top));heave=ease(heave,(stop?0:up)*m(LIFT.swim,LIFT.jet,LIFT.manta)*slow-(sink?1.6:0),4.5,dt);back=ease(back,th<0&&!stop?-th*LIFT.back*slow:0,3,dt);
+   const c=Math.cos(s.pitch);let vx=Math.sin(s.yaw)*c*s.speed,vy=Math.sin(s.pitch)*s.speed,vz=Math.cos(s.yaw)*c*s.speed;vy+=heave;vx-=Math.sin(s.yaw)*back;vz-=Math.cos(s.yaw)*back;
    if(trick==='roll'){const k=side*1.5*Math.sin(Math.PI*Math.min(1,trickT/TRICK.roll));vx-=Math.cos(s.yaw)*k;vz+=Math.sin(s.yaw)*k;}
-   if(s.lifting)vy=Math.max(vy,0)+S.lift;else if(!go&&!s.atTop)vy+=.05*Math.sin(s.time*1.4);
+   if(s.lifting)vy=Math.max(vy,0)+S.lift;else if(!go&&!up&&!s.atTop)vy+=.05*Math.sin(s.time*1.4);
    // the edge of this stretch: the water turns you round, softly
    const L=place.limit,ex=(s.x-L.x)/L.rx,ez=(s.z-L.z)/L.rz,q=Math.hypot(ex,ez);s.edge=Math.max(0,Math.min(1,(q-.88)/.12));
    if(s.edge>0){const nx=-ex/q,nz=-ez/q,k=s.edge*s.edge*(3-2*s.edge)*4.6;vx+=nx*k;vz+=nz*k;const to=Math.atan2(nx,nz);let d=to-s.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));s.yaw+=d*Math.min(1,dt*s.edge*1.1);}
    // the racer is made for the light: it levels off before the deepest places, and is lifted back to there
-   if(G>.5){told-=dt;const over=-M.deep-s.y;if(over>-2.5&&vy<0){const k=Math.max(0,-over/2.5);vy*=k;if(s.pitch<0)s.pitch=ease(s.pitch,0,4*(1-k),dt);if(over>-.5&&iy<-.3&&told<=0){told=20;on('deep-end');}}if(over>0)vy=Math.max(vy,Math.min(3,over*1.2));}
+   if(G>.5){told-=dt;const over=-M.deep-s.y;if(over>-2.5&&vy<0){const k=Math.max(0,-over/2.5);vy*=k;if(s.pitch<0)s.pitch=ease(s.pitch,0,4*(1-k),dt);if(over>-.5&&up<0&&told<=0){told=20;on('deep-end');}}if(over>0)vy=Math.max(vy,Math.min(3,over*1.2));}
    const x0=s.x,y0=s.y,z0=s.z,big=S.body+(M.body-S.body)*G;p.x=s.x+vx*dt;p.y=s.y+vy*dt;p.z=s.z+vz*dt;const wx=p.x,wz=p.z;place.push(p,big);
    // wide and fast: what is in the way takes its speed, and the nose slides off along it (after a while always to the same side)
    if(G>.05){const px=p.x-wx,pz=p.z-wz,go_=Math.hypot(vx,vz)*dt,got=Math.hypot(p.x-x0,p.z-z0),stop=go_>.004?Math.max(0,Math.min(1,1-got/go_)):0,a=Math.cos(s.yaw)*px-Math.sin(s.yaw)*pz;held=stop>.2?held+dt:Math.max(0,held-dt*2);if(Math.abs(a)>1e-4){if(held<.7||!way)way=a>=0?1:-1;}else if(held===0)way=0;else if(!way)way=ix<0?1:-1;if(stop>.03&&way){s.speed*=Math.exp(-dt*5*stop*G);s.yaw+=way*(.5+stop)*1.5*dt*G;}}

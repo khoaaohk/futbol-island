@@ -78,7 +78,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   for(const s of boxes){q.set(p.x,p.y,p.z).applyMatrix4(s.inv);if(Math.abs(q.x)>8||Math.abs(q.z)>14)continue;if(wreckPush(s,q,r)){q.applyMatrix4(s.mat);p.x=q.x;p.y=q.y;p.z=q.z;}}};
  /** How far you see from a toward b (0..1) before a rock, a wreck or anything else hard is in the way. */
  const sight=(a:T.Vector3,b:T.Vector3,r:number,wide:number)=>{let m=1;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,L=dx*dx+dy*dy+dz*dz;if(L<1e-6)return 1;for(let i=0,e=nearN*5;i<e;i+=5){if(near[i+4])continue;const x=near[i]-a.x,y=near[i+1]-a.y,z=near[i+2]-a.z,t=(x*dx+y*dy+z*dz)/L,R=near[i+3]+r+wide*Math.max(0,1-Math.max(0,t))+bulge(near[i+3])*Math.min(1,Math.max(0,t));if(t<=0)continue;const d2=x*x+y*y+z*z-t*t*L;if(d2>=R*R)continue;const k=t-Math.sqrt((R*R-d2)/L);if(k<m)m=Math.max(0,k);}for(const s of boxes)m=Math.min(m,wreckSight(s,a,b,r,wide));return m;};
- const input:SwimInput={x:0,y:0,hold:false,boost:false,brake:false},swim=createSwim({floor,push:(p,r)=>push(p,r),vents:VENTS,limit:LIMIT},START,e=>{if(e==='leap'||e==='splash'){foam=1;foamX=S.x;foamZ=S.z;motes.puff(S.x,-.35,S.z,U.uTime.value,e==='leap'?22:36,3.4);}events(e);}),S=swim.state;let foam=0,foamX=0,foamZ=0;
+ const input:SwimInput={x:0,y:0,hold:false,rise:0,aim:0,tilt:0,boost:false,brake:false},swim=createSwim({floor,push:(p,r)=>push(p,r),vents:VENTS,limit:LIMIT},START,e=>{if(e==='leap'||e==='splash'){foam=1;foamX=S.x;foamZ=S.z;motes.puff(S.x,-.35,S.z,U.uTime.value,e==='leap'?22:36,3.4);}events(e);}),S=swim.state;let foam=0,foamX=0,foamZ=0;
  // ---- The submarine: its numbers (drive.ts) are always here, what you see of it (sub.ts) comes with the diver.
  const craft:Submarine=createSubmarine({floor,push:(p,r)=>push(p,r,false,true),limit:LIMIT},S,e=>{if(e==='sub-tight')travel.refused();events(e);},!!o.reduced),H=craft.state;let sub:Sub|null=null,manta:Manta|null=null,rayWake=0,inSub=0,wake=0,held=0,heavy=0,poolD=9;const aboard=DEEP.map(()=>-1),pt=new T.Vector3(),ray=new T.Vector3(),wheel={v:0},puppet={...S};
  // ---- How you travel (travel.ts), what you can do in it (actions.ts), your own ball and balls on their way (ballPlay.ts).
@@ -155,7 +155,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   press(id:ActId):boolean{if(!world.actions().some(a=>a.id===id))return false;const t=U.uTime.value;
    if(id==='boost'){rush.press();events({did:id});}else if(id==='brake'){brake=true;rush.off();events({did:id});}
    else if(id==='kick')charge=0;
-   else if(id==='roll'){const loop=travel.now==='jet'&&input.y>.45&&S.y<-2.4&&S.y-floor(S.x,S.z)>1.2;if(!swim.trick(loop?'loop':'roll',input.x))return false;motes.puff(S.x,S.y,S.z,t,12,3);events({did:id});}
+   else if(id==='roll'){const loop=travel.now==='jet'&&(input.rise??0)>0&&S.y<-2.4&&S.y-floor(S.x,S.z)>1.2;if(!swim.trick(loop?'loop':'roll',input.x))return false;motes.puff(S.x,S.y,S.z,t,12,3);events({did:id});}
    else if(id==='leap'){if(!swim.leap())return false;}
    else if(id==='take'){const c=catches[reach];if(!c)return false;c.take();}
    else if(id==='ping'){if(!ping.fire(S.x,S.y,S.z))return false;events({did:id});}
@@ -181,7 +181,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   sit(){travel.cut('sub');H.here=true;H.mode='sub';world.put(S.x,S.y,S.z,S.yaw,S.pitch);inSub=1;},
   floor,
   step(dt:number){dt=Math.min(dt,.1);U.uTime.value+=dt;const t=U.uTime.value;if(dt>0){gather(S.x,S.z);if(travel.goal!==wayWas){wayWas=travel.goal;rush.off();brake=false;charge=-1;lamp=null;eyes.view=viewIn(seen,travel.goal);}if(charge>=0)charge+=dt;ping.step(dt);
-    input.boost=rush.step(dt)&&travel.goal!=='swim';input.brake=brake&&travel.goal==='jet';travel.step(dt);const was=craft.busy;craft.step(dt,input);if(!was&&!craft.busy)swim.step(dt,input);else{swim.still();S.boost=H.boost;}
+    input.boost=rush.step(dt)&&travel.goal!=='swim';input.brake=brake&&travel.goal==='jet';input.aim=eyes.turned;input.tilt=eyes.tilted;travel.step(dt);const was=craft.busy;craft.step(dt,input);if(!was&&!craft.busy)swim.step(dt,input);else{swim.still();S.boost=H.boost;}
     own.step(dt,travel.now==='swim'&&S.under>.3,eyes.within>.5?2.3:1.12);const b=own.state;balls.own(b.x,b.y,b.z,b.r*b.k,S.yaw,b.turn);if(b.at==='free'){if(through(1,b.x,b.y,b.z))scored(b.x,b.y,b.z);const v=Math.hypot(b.vx,b.vy,b.vz);if(v>2.5){wash-=dt*7;if(wash<0){wash=1;motes.puff(b.x,b.y,b.z,t,1);}}}
     {const g=ping.glow;U.uPing.value.set(ping.x,ping.y,ping.z,ping.r);U.uPingCol.value.set(1.1,2.7,2.6).multiplyScalar(ping.live?Math.min(1,g*1.6):0);}}
    inSub+=((H.mode==='in'||H.mode==='sub'?1:0)-inSub)*(1-Math.exp(-dt*(H.mode==='in'||H.mode==='out'?2.2:3.2)));if(dt>0)craftLook(dt,t);
