@@ -14,7 +14,7 @@ export const MATES=2,PASS={/** Your friend is ready for this long; the best mome
 export interface Mate{phase:RidePhase;pt:number;rideTime:number;paddling:number;joy:number;tube:number;stall:number;wobble:number;v:number;th:number;thRate:number;inTunnel:boolean;carve:number;
  D:number;s:number;x:number;z:number;pos:Vec3Like;normal:Vec3Like;nose:Vec3Like;/** 0..1 the raised arm: ready for the ball. */arm:number;/** 1..0 the foot that gives the ball. */kick:number;/** 0..1 turned round to look at you. */look:number;/** 0 = not there. */seen:number;/** Where on the wave (-1 = open sea), and how far they still slide to it: their wash lies there. */t:number;off:number;/** Metres under the surface: diving under white water. */under:number}
 export type BallPlace='none'|'mate'|'toYou'|'yours'|'toMate'|'sea'|'trick'|'struck';
-export interface MateHost{phase:RidePhase;spec:WaveSpec;D:number;s:number;th:number;v:number;x:number;z:number;waveTime:number;time:number;rideTime:number;stands:number;inTunnel:boolean;letGo:boolean;gift:boolean;joy:number;pos:Vec3Like;normal:Vec3Like;nose:Vec3Like}
+export interface MateHost{phase:RidePhase;pt:number;spec:WaveSpec;D:number;s:number;th:number;v:number;x:number;z:number;waveTime:number;time:number;rideTime:number;stands:number;inTunnel:boolean;letGo:boolean;gift:boolean;joy:number;pos:Vec3Like;normal:Vec3Like;nose:Vec3Like}
 
 export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assist:number){
  const at=wavePoint(),mate=():Mate=>({phase:'sit',pt:0,rideTime:0,paddling:0,joy:0,tube:0,stall:0,wobble:0,v:0,th:Math.PI/2,thRate:0,inTunnel:false,carve:0,D:5,s:.5,x:0,z:0,pos:{x:0,y:0,z:0},normal:{x:0,y:1,z:0},nose:{x:-1,y:0,z:0},arm:0,kick:0,look:0,seen:0,t:-1,off:0,under:0});
