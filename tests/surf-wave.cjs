@@ -78,13 +78,13 @@ for (let D = -5; D < 4; D += 0.5) {
 // 6. the open sea: the shader's text and swellAt agree within 2 cm, the slopes are the height's own, the wave itself is left alone, and a change of wave moves nothing
 {
   const js = plain(W.WAVE_GLSL)
-    + W.SWELL_GLSL.replace(/uniform .*\n/, "").replace(/float swY.*\n/, "").replace("void swellAt(float x, float z, float way, float H, float L, float dir, float near)", "function swellAt(x, z, way, H, L, dir, near)").replace(/\bfloat /g, "let ").replace("int(mod(k - 1.0, 8.0) + 0.5)", "(k - 1) % 8");
+    + W.SWELL_GLSL.replace(/uniform .*\n/, "").replace(/#define swellPlace\(free\) (.*)\n/, "const swellPlace = free => $1;\n").replace(/float swY.*\n/, "").replace("void swellAt(float x, float z, float way, float H, float L, float dir, float near)", "function swellAt(x, z, way, H, L, dir, near)").replace(/\bfloat /g, "let ").replace("int(mod(k - 1.0, 8.0) + 0.5)", "(k - 1) % 8");
   const S = new Function("uSea", "uSeaD", "uSet", "clamp", "smoothstep", "uForm", `const {floor,sin,cos,max,abs,sign}=Math;let swY,swX,swZ,swD,swV,swK;${js};return (...a)=>{swellAt(...a);return {y:swY,sx:swX,sz:swZ,D:swD,v:swV,k:swK};}`);
   const cl = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const q = cl((v - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, wrap = v => ((v % 96) + 96) % 96;
   let worst = 0, top = 0;
   for (const name of ["puddle", "green", "huge"]) for (const dir of [1, -1]) {
     const spec = { ...W.WAVE_PRESETS[name], dir }, time = 41.7, sea = W.seaOf(spec, time, 3); sea.lag = .4;
-    const gpu = S({ x: sea.gap, y: sea.no, z: sea.lag, w: wrap(sea.run) }, { x: sea.first, y: sea.each, z: time % 3600 }, sea.heights, cl, ss, uForm);
+    const gpu = S({ x: sea.gap, y: sea.no, z: sea.lag, w: wrap(sea.run) }, { x: sea.first, y: sea.each, z: time % 3600, w: spec.H }, sea.heights, cl, ss, uForm);
     for (let x = -620; x < 140; x += 2.3) for (let z = -190; z < 420; z += 7.1) {
       const a = W.swellAt(x, z, time, spec, sea), b = gpu(x, wrap(z), dir * z - spec.peelSpeed * time, spec.H, spec.tunnelLen, dir, 1), e = 1e-3;
       worst = Math.max(worst, Math.abs(a.y - b.y)); top = Math.max(top, a.y);

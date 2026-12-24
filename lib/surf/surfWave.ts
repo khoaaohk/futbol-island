@@ -117,11 +117,12 @@ const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}${EDGE_GLSL}
 uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm;uniform vec3 uLow,uMid;uniform mediump vec3 uDeep,uBody;varying mediump vec4 vAir;
 varying vec3 vP,vN,vFl,vI,vT,vBd;varying vec4 vFo;uniform sampler2D uRipple;
 void main(){
- float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=0.,t=position.x/96.,sink=0.,tuck=0.;int k=int(position.x+.01);bool net=position.z>0.;
+ float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=0.,t=position.x/96.,sink=0.,tuck=0.,out_=0./* metres of open sea behind the wave */;int k=int(position.x+.01);bool net=position.z>0.;
  if(net){// a corner of the sea net: on the seaward or on the beach side of the wave, else under it
   D=(uLens.y*dir+position.y)/H;/* mirrored with the wave: else its triangles turn their backs and the sea is gone */float b0=waveStage(D,L),i0=min(floor(b0),3.),f0=b0-i0;int s0=int(i0+.5);f0=f0*f0*(3.-2.*f0);
-  float x=uLens.x+position.x,back=mix(texelFetch(uWaveTab,ivec2(0,s0),0).x,texelFetch(uWaveTab,ivec2(0,s0+1),0).x,f0)*H,front=mix(texelFetch(uWaveTab,ivec2(96,s0),0).x,texelFetch(uWaveTab,ivec2(96,s0+1),0).x,f0)*H;
-  if(x<=back){k=0;e=x-back;}else if(x>=front){k=96;e=x-front;}else if(x-back<position.z){k=0;e=.04*H;sink=.001*H;}else if(front-x<position.z+${T3(TUCK.wide)}*H){k=96;e=-min(${T3(TUCK.reach)}+${T3(TUCK.per)}*abs(position.y),${T3(TUCK.most)})*H;sink=-${T3(TUCK.slope)}*e+${T3(TUCK.under)}*H;tuck=1.;}/* the edge of the wave bends along the crest and the net has straight pieces: tucked under by a hand's width only, slits opened between them and showed the bare reef, a reddish band with a dark edge. It reaches far under now, down the slope of the wave's own floor; and more than one row of the net is tucked: next to a corner that was dropped deep the cell fell away and left a wedge *//* the two meet almost edge to edge: deeper under it one looked into the step from low over the water, a dark line right across the sea */else{k=x-back<front-x?0:96;e=x-(k==0?back:front);sink=1.4*H;}
+  float ox=uLens.x+position.x,back=mix(texelFetch(uWaveTab,ivec2(0,s0),0).x,texelFetch(uWaveTab,ivec2(0,s0+1),0).x,f0)*H,front=mix(texelFetch(uWaveTab,ivec2(96,s0),0).x,texelFetch(uWaveTab,ivec2(96,s0+1),0).x,f0)*H;
+  if(ox<=back){k=0;e=ox-back;}else if(ox>=front){k=96;e=ox-front;}else if(ox-back<position.z){k=0;e=.04*H;sink=.001*H;}else if(front-ox<position.z+${T3(TUCK.wide)}*H){k=96;e=-min(${T3(TUCK.reach)}+${T3(TUCK.per)}*abs(position.y),${T3(TUCK.most)})*H;sink=-${T3(TUCK.slope)}*e+${T3(TUCK.under)}*H;tuck=1.;}/* the edge of the wave bends along the crest and the net has straight pieces: tucked under by a hand's width only, slits opened between them and showed the bare reef, a reddish band with a dark edge. It reaches far under now, down the slope of the wave's own floor; and more than one row of the net is tucked: next to a corner that was dropped deep the cell fell away and left a wedge *//* the two meet almost edge to edge: deeper under it one looked into the step from low over the water, a dark line right across the sea */else{k=ox-back<front-ox?0:96;e=ox-(k==0?back:front);sink=1.4*H;}
+  out_=back-ox;
   t=float(k)/96.;}
  float b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f),hi=waveCrest(D,L);int s=int(i+.5);
  vec4 A=texelFetch(uWaveTab,ivec2(k,s),0),B=texelFetch(uWaveTab,ivec2(k,s+1),0),c=mix(A,B,g),q=mix(texelFetch(uWaveArc,ivec2(k,s),0),texelFetch(uWaveArc,ivec2(k,s+1),0),g);
@@ -130,7 +131,10 @@ void main(){
  vec2 zz=(B.xy-A.xy)*6.*f*(1.-f)*waveStageSlope(D,L)*dir;if(!net){vec2 bent=waveBend(D,t,L,c.x,c.z);zz.x=zz.x*bent.y+bent.x*dir;}zz.y=zz.y*hi+c.y*waveCrestSlope(D,L)*dir;
  vec2 tt=vec2(c.z,c.w*hi);vec3 N=normalize(vec3(-tt.y,tt.x,zz.x*tt.y-zz.y*tt.x)),P=vec3(c.x*H,c.y*hi*H,dir*D*H);
  vec4 swell=vec4(0.);
- if(net){P.x+=e;float away=length(vec2(P.x-uLens.x,P.z-uLens.y)),fall=max(tuck,exp(-abs(e)/(1.2*H)));swellAt(P.x,uRun.z+P.z,D*H,H,L,dir,1.-smoothstep(25.,45.,away));
+ if(net){P.x+=e;
+  {// one row of the net stands exactly on the crest of each coming swell: the rows are metres apart far out and step with the lens, and the crest cut between them rose and sank by some points of the picture at every step, and once more where the swell became the wave
+   float n0=floor(-P.x/uSea.x+.5);if(n0>0.&&out_>.5*position.z){float n=uSea.y+n0,free=smoothstep(1.,3.5,n0+uSea.z),z0=(uRun.z+P.z)*.06544985,top=-n0*uSea.x-free*(3.2*sin(z0+n*2.4)+1.1*sin(z0*2.+n*4.1))+swellPlace(free)*uSet[int(mod(n0-1.,8.)+.5)];if(abs(P.x-top)<.5*position.z)P.x=top;}}
+  float away=length(vec2(P.x-uLens.x,P.z-uLens.y)),fall=max(tuck,exp(-abs(e)/(1.2*H)));swellAt(P.x,uRun.z+P.z,D*H,H,L,dir,1.-smoothstep(25.,45.,away));
   P.y=P.y*fall+swY-sink;N=normalize(mix(vec3(0.,1.,0.),N,fall)+vec3(-swX,0.,-swZ));float cap=1.-smoothstep(.15,1.,abs(swV));if(swK==0.)cap=0.;swell=vec4(cap,swD,swV,swK);}
  float z=uRun.z+P.z,tip=q.w*H,w6=6.2831853/${WRAP}.;
  // the lip is alive: it swells, thins and tears along the crest (only near the tip, where nobody rides)
