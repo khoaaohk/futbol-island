@@ -105,7 +105,7 @@ export function createRideSim(o:RideOptions={}){
   airH:0,airU:0,/** 0..1: how hard the last landing was (fall speed against the slope, nose down softens it); the highest jump of the visit and of this ride (m over the lip). */slam:0,airBest:0,airRide:0,/** Metres the white water of a broken wave lifts you while it rolls through under you (you sat instead of diving): the board stays on top of it. */foamUp:0,/** Tricks (rideTricks.ts): turn, flip, grab, ball, the name on the screen. */air:null as unknown as ReturnType<typeof createTricks>['air'],/** 0..1 sliding along the lip, board across. */slide:0,slides:0,/** Metres above the lip at the top of the last jump, and seconds in the air. */airTop:0,airTime:0,/** A friend worth looking at (they want the ball, or it is on its way): how much, and where. */watch:{k:0,x:0,y:0,z:0},/** 1..0 the foot that gives the ball. */kick:0,landing:{x:0,y:0,z:0,nx:0,ny:1,nz:0},
   /** The dive under a wave (duckSim.ts). */duck:null as unknown as ReturnType<typeof createDuck>['state'],// DUCK hook
   /** The sea behind this wave, as it is drawn (waveShape.ts Sea): the next wave stands `gap` metres further out, `heights[0]` high; `no` counts the changes nobody can see, `gone` 0..1 = this wave has run out towards the beach. */
-  sea:{gap:77,heights:[2.8,2.6,2.2,1.6,1.4,1.6,1.8,2.8],first:70,each:70,no:0,gone:0},
+  sea:{gap:77,heights:[2.8,2.6,2.2,1.6,1.4,1.6,1.8,2.8],first:70,each:70,no:0,was:2.8,gone:0},
  };
  const duck=createDuck();S.duck=duck.state;let guestFor=0;// DUCK hook
  const tricks=createTricks((e,k)=>{if(e==='ballUp')mates.take(S);else if(e==='ballAway')mates.away(S,false);else if(e==='bicycle')mates.away(S,true);say(e,k);});S.air=tricks.air;
@@ -133,7 +133,7 @@ export function createRideSim(o:RideOptions={}){
   S.foamUp=0;approach();
  };
  let pace=1,seen=0;
- const next=(far:number,letGo:boolean)=>{pace=1;take(pick(letGo),far);const Q=S.sea,H=S.spec.H;Q.gap=lull();Q.each=Q.first=Q.gap/waveSpeed(H)*S.spec.peelSpeed;Q.heights=SET_PATTERN.map(k=>k*H).concat(H);};
+ const next=(far:number,letGo:boolean)=>{pace=1;take(pick(letGo),far);const Q=S.sea,H=S.spec.H;Q.was=H;Q.gap=lull();Q.each=Q.first=Q.gap/waveSpeed(H)*S.spec.peelSpeed;Q.heights=SET_PATTERN.map(k=>k*H).concat(H);};
  /**
   * THE CHANGE OF WAVE NOBODY SEES. The next wave is chosen as soon as this one is behind you. It stands in the drawn sea already (S.sea), one gap further out: gap, height and
   * breaking point glide to what it needs, while this wave runs on to the beach and sinks (`gone`). When you lie CLEAR times its height behind it the frame moves over by exactly that gap.
@@ -149,7 +149,7 @@ export function createRideSim(o:RideOptions={}){
   else{Q.gap=to(Q.gap,lull(),2.5);Q.first=to(Q.first,Q.each,6);}
   seen=c0-(Q.gap-gap0)/dt;Q.each=to(Q.each,Q.gap/waveSpeed(H)*S.spec.peelSpeed,6);
   const g=ease((-S.x-4.6*H)/((CLEAR-4.6)*H+LENS-2))/* not before the lens is down from it */;Q.gone=waveForm.u[7]=S.phase==='sit'||S.phase==='paddle'||S.phase==='duck'?Math.max(Q.gone,.94*g):Q.gone;};
- const shift=()=>{const Q=S.sea,n=ahead!,D=(S.D*S.spec.H+Q.first)/n.spec.H,u=S.x+Q.gap-.72*n.spec.H;n.D=D-u/waveSpeed(n.spec.H)*n.spec.peelSpeed/n.spec.H;/* it breaks where it was seen to break; the rest it makes up on its way in */Q.first=Q.each;Q.heights.shift();Q.heights.push(n.spec.H*SET_PATTERN[(Q.no+=1)%7]);take(n,S.x+Q.gap);pace=clamp(seen/waveSpeed(S.spec.H),.05,1);young=waveForm.u[11]=1;/* a swell so far: its wall and its foam grow in while it is still far out */};
+ const shift=()=>{const Q=S.sea,n=ahead!,D=(S.D*S.spec.H+Q.first)/n.spec.H,u=S.x+Q.gap-.72*n.spec.H;n.D=D-u/waveSpeed(n.spec.H)*n.spec.peelSpeed/n.spec.H;/* it breaks where it was seen to break; the rest it makes up on its way in */Q.was=S.spec.H;Q.first=Q.each;Q.heights.shift();Q.heights.push(n.spec.H*SET_PATTERN[(Q.no+=1)%7]);take(n,S.x+Q.gap);pace=clamp(seen/waveSpeed(S.spec.H),.05,1);young=waveForm.u[11]=1;/* a swell so far: its wall and its foam grow in while it is still far out */};
  /** While you wait, the breaking point is wherever it must be to arrive just behind you. */
  const approach=()=>{const c=waveSpeed(S.spec.H);const u=S.x-best();S.D=Dcatch()+(u>0?u:u*.12)/c*S.spec.peelSpeed/S.spec.H;clock();};
  const clock=()=>{S.waveTime=(S.spec.dir*S.z-S.D*S.spec.H)/S.spec.peelSpeed;};

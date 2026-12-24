@@ -11,30 +11,37 @@ const DOME_VERT = `attribute vec3 aSky;uniform vec2 uSunXZ;varying vec3 vD,vA;
 void main(){vD=position;vA=aSky;gl_Position=(projectionMatrix*vec4((viewMatrix*vec4(position,0.)).xyz*100.,1.)).xyww;}`;
 /** comicSky.ts's picture for day and sunset, tone for tone, with what stands still taken out of the pixel: bearing and light side come from the corners, the sun's
  *  place from the page, stars only at night, and a pixel without a cloud stops after the read. */
-const DOME_FRAG = `precision highp float;uniform vec3 uHorizon,uMidSky,uZenith,uGlow,uTop,uLit,uBodyC,uUnder,uDiscCol;uniform vec4 uSunPl,uFrame;uniform float uTime,uLowGlow,uPix,uNight,uTurn;uniform sampler2D uAtlas;varying vec3 vD,vA;
+const DOME_FRAG = `precision highp float;uniform vec3 uHorizon,uMidSky,uZenith,uGlow,uTop,uLit,uBodyC,uUnder,uDiscCol;uniform vec4 uSunPl,uFrame;uniform float uTime,uLowGlow,uPix,uTurn;uniform sampler2D uAtlas;varying vec3 vD,vA;
 vec3 cloud(vec3 col,vec2 uv,float haze,float side,float w,float show){
- vec4 t=texture2D(uAtlas,uv);float l=mix(t.r,t.b,side),wp=clamp(1.-abs(t.g-.25)*16.,0.,1.)*step(t.a-.02,l),ws=w+wp*.4;if(t.a<=.5-ws)return col;
+ vec4 t=texture2D(uAtlas,uv);if(t.a<=.1-w)return col;/* most of the sky: not even a thin wisp */float l=mix(t.r,t.b,side),wp=clamp(1.-abs(t.g-.25)*16.,0.,1.)*step(t.a-.02,l),ws=w+wp*.4;if(t.a<=.5-ws)return col;
  float a=smoothstep(.5-ws,.5+ws,t.a)*(1.-.4*wp)*show;vec3 c=mix(uBodyC,uLit,smoothstep(.5-w,.5+w,l));c=mix(c,uUnder,smoothstep(.5-w,.5+w,t.g));
  c=mix(c,uTop,clamp(l*16.-5.8,0.,1.)*clamp((.69-t.a)/w,0.,1.)*(1.-wp));return mix(col,mix(c,uHorizon,haze),a);}
 void main(){float e=vD.y*inversesqrt(dot(vD,vD)),eu=max(e,0.);vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,eu)),uZenith,smoothstep(.1,.8,eu));
+#if NIGHT
  vec4 moon=vec4(0.);vec3 shine=vec3(0.);
- if(uSunPl.w>.5){vec2 q=gl_FragCoord.xy*uFrame.xy+uFrame.zw;float d2=dot(q,q);if(uNight>.5){float dm=sqrt(d2);vec2 qa=(q-vec2(-.14,.34))*vec2(1.5,2.5),qb=q-vec2(.36,-.3);shine=uGlow*.26/(1.+d2*.12);
-   if(dm<1.1){float ma=clamp(max(1.-dot(qa,qa),1.-dot(qb,qb)*9.)*1.6,0.,1.);moon=vec4(mix(uDiscCol*(1.-ma*vec3(.1,.09,.04)),vec3(1.),clamp(dm*7.-5.9,0.,1.)*.55),clamp((1.-dm)/max(uFrame.y,1e-4)+.5,0.,1.));}}else{col+=uGlow*(.46/(1.+d2*.3)+.13/(1.+d2*.022));col=mix(col,uDiscCol,clamp((1.12-sqrt(d2))*3.2,0.,1.));}}
- if(uNight>.5&&e>.02){// the game's own stars, in its own directions
+ if(uSunPl.w>.5){vec2 q=gl_FragCoord.xy*uFrame.xy+uFrame.zw;float d2=dot(q,q),dm=sqrt(d2);vec2 qa=(q-vec2(-.14,.34))*vec2(1.5,2.5),qb=q-vec2(.36,-.3);shine=uGlow*.26/(1.+d2*.12);
+   if(dm<1.1){float ma=clamp(max(1.-dot(qa,qa),1.-dot(qb,qb)*9.)*1.6,0.,1.);moon=vec4(mix(uDiscCol*(1.-ma*vec3(.1,.09,.04)),vec3(1.),clamp(dm*7.-5.9,0.,1.)*.55),clamp((1.-dm)/max(uFrame.y,1e-4)+.5,0.,1.));}}
+ if(e>.02){// the game's own stars, in its own directions
   vec3 d=normalize(vD);float c0=cos(uTurn),s0=sin(uTurn);d.xz=vec2(d.x*c0-d.z*s0,d.x*s0+d.z*c0);vec3 p=d*150.,c=floor(p),f=fract(p)-.5;float h=fract(sin(dot(c,vec3(12.99,78.23,37.72)))*43758.55),band=exp(-abs(dot(d,vec3(.52,.3,.8)))*7.);
   col+=vec3(.9,.93,1.)*step(.9955-.004*band,h)*(1.-smoothstep(.05,.2,length(f)))*smoothstep(.02,.16,e)+vec3(.1,.11,.2)*band*.5;}
+#else
+ if(uSunPl.w>.5){vec2 q=gl_FragCoord.xy*uFrame.xy+uFrame.zw;float d2=dot(q,q);col+=uGlow*dot(1./(1.+d2*vec2(.3,.022)),vec2(.46,.13));if(d2<1.26)col=mix(col,uDiscCol,clamp((1.12-sqrt(d2))*3.2,0.,1.));}
+#endif
  if(e>.002&&e<.62){float fw=uPix*(1.-.5*e*e),low=1./(1.+e*(9.+e*40.5));col+=uGlow*(vA.z*low*min(e*20.,1.)*uLowGlow);
   if(e<.298)col=cloud(col,vec2(vA.x*2.+uTime*.00035,e*1.6667),.5*exp(-e*7.),vA.y,max(fw*136.,.012),smoothstep(.002,.02,e));
   if(e>.004)col=cloud(col,vec2(vA.x+uTime*.0007,.5+e*.8065),.2*exp(-e*5.),vA.y,max(fw*55.,.012),smoothstep(.01,.05,e));}
- col=mix(col+shine,moon.rgb,moon.a);gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
+#if NIGHT
+ col=mix(col+shine,moon.rgb,moon.a);
+#endif
+ gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
 
 /** The island's sky over the surf, drawn last and only where nothing covers it. `clouds` = the cloud picture (the island's own texture, or the page's download). */
 export class SurfSkyDome {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private sun = new T.Vector3(1, 0, 0); private u; private view = new T.Vector3();
   constructor(pix: { value: number }) {
     const V = () => ({ value: new T.Vector3() });
-    this.u = { uHorizon: V(), uMidSky: V(), uZenith: V(), uGlow: V(), uTop: V(), uLit: V(), uBodyC: V(), uUnder: V(), uDiscCol: V(), uSunPl: { value: new T.Vector4() }, uFrame: { value: new T.Vector4() }, uSunXZ: { value: new T.Vector2() }, uTime: { value: 0 }, uNight: { value: 0 }, uTurn: { value: 0 }, uLowGlow: { value: 0 }, uPix: pix, uAtlas: { value: null as T.Texture | null } };
-    this.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ uniforms: this.u, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, depthWrite: false, side: T.DoubleSide }));
+    this.u = { uHorizon: V(), uMidSky: V(), uZenith: V(), uGlow: V(), uTop: V(), uLit: V(), uBodyC: V(), uUnder: V(), uDiscCol: V(), uSunPl: { value: new T.Vector4() }, uFrame: { value: new T.Vector4() }, uSunXZ: { value: new T.Vector2() }, uTime: { value: 0 }, uTurn: { value: 0 }, uLowGlow: { value: 0 }, uPix: pix, uAtlas: { value: null as T.Texture | null } };
+    this.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ uniforms: this.u, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, defines: { NIGHT: 0 }, depthWrite: false, side: T.DoubleSide }));
     this.mesh.name = 'sky-dome'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 1e6;
     // a drum up to 45 degrees (the bearing runs evenly along its flat sides), a cone above it
     const N = 72, pos: number[] = [], idx: number[] = []; for (const y of [-.12, .0, 1]) for (let i = 0; i <= N; i++) { const a = -Math.PI + ((i % N) / N) * Math.PI * 2; /* the last corner IS the first: else a hair of light shows between them */ pos.push(Math.cos(a), y, Math.sin(a)); }
@@ -46,7 +53,7 @@ export class SurfSkyDome {
   set(sky: SurfSky, dir: 1 | -1) {
     const L = COMIC_SKY[sky], c = new T.Color(), put = (u: { value: T.Vector3 }, hex: string | number) => { c.set(hex as string).getRGB(c, T.SRGBColorSpace); u.value.set(c.r, c.g, c.b); }, u = this.u;
     put(u.uHorizon, SURF_LIGHT[sky].low); put(u.uMidSky, L.mid); put(u.uZenith, L.zenith); put(u.uGlow, L.glow); put(u.uTop, L.top); put(u.uLit, L.lit); put(u.uBodyC, L.body); put(u.uUnder, L.under); put(u.uDiscCol, L.disc);
-    const [x, y, z] = sunAt(sky, dir), h = Math.hypot(x, z), sx = x / h, sz = z / h, turn = surfTurn(dir) / 360; this.sun.set(x, y, z); u.uNight.value = L.stars; u.uTurn.value = turn * Math.PI * 2; u.uLowGlow.value = L.low; u.uSunPl.value.z = 1 / L.discSize;
+    const [x, y, z] = sunAt(sky, dir), h = Math.hypot(x, z), sx = x / h, sz = z / h, turn = surfTurn(dir) / 360; this.sun.set(x, y, z); { const m = this.mesh.material, night = L.stars > .5 ? 1 : 0; if (m.defines.NIGHT !== night) { m.defines.NIGHT = night; m.needsUpdate = true; } } u.uTurn.value = turn * Math.PI * 2; u.uLowGlow.value = L.low; u.uSunPl.value.z = 1 / L.discSize;
     const p = this.mesh.geometry.attributes.position, a = this.mesh.geometry.attributes.aSky as T.BufferAttribute, N = 73;
     for (let i = 0; i < p.count; i++) { const az = -Math.PI + ((i % N) / (N - 1)) * Math.PI * 2, dx = Math.cos(az), dz = Math.sin(az), s = Math.min(1, Math.max(0, (dx * sz - dz * sx + .3) / .6)), f = Math.max(0, dx * sx + dz * sz); a.setXYZ(i, (i % N) / (N - 1) + turn + 1, s * s * (3 - 2 * s), f * f * f); } a.needsUpdate = true;
   }

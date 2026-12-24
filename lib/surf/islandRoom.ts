@@ -16,6 +16,7 @@ import {createRideHost} from './rideHost';
 import {SEAM,RATIOS,onLeave,visitOf,type Visit,ease,firstRatio,lateGuard,part,toIsland,toRide,turnFor,yawOf} from './islandSeam';
 import {horizonShift,RIM,type IslandTime} from './islandNight';
 import {surfTurn} from './surfLight';
+import {hideRide,showRide} from './testHook';
 import {createIslandView} from './islandView';
 import type {SandPorts} from '../town/sandLazy';
 import {SAND} from '../town/sandLazy';
@@ -121,14 +122,14 @@ export function createSurfRoom(o:SurfRoomPorts){
  const seen=()=>{if(document.hidden&&state.phase==='play'){world.stop();set({paused:true});}};
  const resize=()=>{requestAnimationFrame(()=>{if(state.phase==='gone'||state.phase==='ready')return;world.resize();shot?.dispose();shot=null;if(state.phase==='play')inner(0);});};
  function give(){/* the renderer, the page and the keys are the island's again */restore?.();restore=null;css?.remove();css=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');SAND.i=false;freeTurn?.();freeTurn=null;removeEventListener('resize',resize);removeEventListener(SET_TIME_EVENT,timeEvent);document.removeEventListener('visibilitychange',seen);root?.unmount();root=null;host?.remove();host=null;}
- function drop(){still?.dispose();still=null;small?.dispose();unhook();isle.dispose();ride.dispose();shot?.dispose();shot=null;mat.dispose();quad.geometry.dispose();delete (window as unknown as {__surfRide?:unknown}).__surfRide;}
+ function drop(){still?.dispose();still=null;small?.dispose();unhook();isle.dispose();ride.dispose();shot?.dispose();shot=null;mat.dispose();quad.geometry.dispose();hideRide();}
  function finish(){if(state.phase==='gone')return;set({phase:'gone'});world.stop();const best=visit();back();/* they stand on the deck, facing the sea they came from */if(body&&hops)body.rotation.y=yawOf(o.start.x-stood.x,o.start.z-stood.z);give();/* the last picture is the island's own, from its own camera */try{renderer.setRenderTarget(null);renderer.render(island,town);}catch(e){console.error('surf: last picture',e);}
   const c=cover;cover=null;c?.();drop();o.onClosed(best);}
  const room={state,stats,ride,time,/** One piece of the island's picture, inside the island's frame before it draws. */get seenIsland(){return isle.fresh;},picture:piece,retake(){isle.again();},get view(){return view;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
   get inside(){return state.phase==='in'||state.phase==='play'||state.phase==='out';},
   async open(){if(state.phase!=='ready')return;const [H,React,Dom]=await preload();await world.ready;if(state.phase!=='ready')return;
    linked=true;if(!isle.ready){while(!piece());renderer.setRenderTarget(null);renderer.render(island,town);}
-   cover=holdIslandCover();SAND.i=true;(window as unknown as {__surfRide?:unknown}).__surfRide=ride;
+   cover=holdIslandCover();SAND.i=true;showRide(ride);
    document.querySelector('.town-app')?.classList.add('room-inpage-inside');css=document.createElement('style');css.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(css);
    shadowWas=renderer.shadowMap.autoUpdate;ratioWas=renderer.getPixelRatio();const target=renderer.getRenderTarget(),viewport=renderer.getViewport(new T.Vector4());renderer.shadowMap.autoUpdate=false;
    restore=()=>{renderer.shadowMap.autoUpdate=shadowWas;renderer.setRenderTarget(target);setRatio(ratioWas);renderer.setViewport(viewport);};

@@ -2,7 +2,7 @@
 // graphics calls (time, bytes), React messages, and the functions of a CPU profile. A slowed Mac is not an iPhone: compare before with after, never with a phone.
 //   node scripts/surf/static.cjs DIR && [NAMES=1] node scripts/surf/stutter.cjs DIR [seconds=180] [slowdown=4] [limit ms=30] [query]
 const http=require('http'),fs=require('fs'),path=require('path');const [dir,secs=180,rate=4,limit=30,query='seed=7']=process.argv.slice(2);
-if(process.env.NAMES)require('./bundle.cjs').bundle('scripts/surf/film-entry.tsx',path.join(dir,'surf.js'),{format:'iife',platform:'browser',jsx:'automatic',keepNames:false,loader:{'.module.css':'empty'},define:{'process.env.NODE_ENV':'"production"','process.env':'{}','global':'globalThis'}});
+if(process.env.NAMES)require('./bundle.cjs').bundle('scripts/surf/film-entry.tsx',path.join(dir,'surf.js'),{format:'iife',platform:'browser',jsx:'automatic',keepNames:false,loader:{'.module.css':'empty'},define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_SURF_TEST':'"1"','process.env':'{}','global':'globalThis'}});
 const types={html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp',png:'image/png',m4a:'audio/mp4',ttf:'font/ttf'};
 const server=http.createServer((q,r)=>{const u=decodeURIComponent(q.url.split('?')[0]).replace(/\.\./g,''),f=path.join(dir,u==='/'?'index.html':u);if(!fs.existsSync(f)||!fs.statSync(f).isFile()){r.statusCode=204;r.end();return;}r.setHeader('content-type',types[f.split('.').pop()]||'application/octet-stream');fs.createReadStream(f).pipe(r);}).listen(10356,'127.0.0.1');
 const inside=()=>{const P=window.__pics=[],now=performance.now.bind(performance);let cur=null;const N=(k,ms,b)=>{const o=cur||(window.__between||={}),e=o[k]||=[0,0,0];e[0]++;e[1]+=ms;e[2]+=b||0;};

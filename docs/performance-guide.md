@@ -14,6 +14,15 @@ The Point (80, -430), the sea to z -560 and the move into the ride. Football pur
 - Done from the dive, the wave, a fall or slow motion closes over a still copy of the last surf picture; the ride does not run on the way back.
 - Checks: `tests/surf-isle.cjs`. GPU cost, a real phone and heat: NOT measured.
 
+## Surf water, a fifth less extra work (Dec 23 2026, branch `surf-final`, local, not deployed, no phone test)
+
+GPU timer queries on a Mac, 390 x 760, ratio 1.5, against 374c94b99: chase +35 to +21..24 %, beach +34..44 to +26..30 %, tunnel +27 to +16 %. This is no statement about iPhone heat.
+- The wave has five groups with shaders of different length (`PART`); the wall ahead of the break (`AHEAD` in surfWave.ts) has no lip, tunnel or foam text. `tests/surf-wave.cjs` checks that no wave throws its lip there.
+- Cards and beads of the spray are two programs (`BEADS`); cards that show almost nothing are not drawn. Moon and stars are only in the night sky's program (`NIGHT`).
+- Wall rows: two in one only ahead of the break. In the tunnel fewer rows save 4 % and put visible corners into the lines of light.
+- Use `EXT_disjoint_timer_query_webgl2` (Chrome flag `--enable-webgl-developer-extensions`), pages in turn, several moments of the wave. One frozen moment misled by 30 points.
+- Test hooks go through `lib/surf/testHook.ts`; `NEXT_PUBLIC_SURF_TEST=1` is for test pages only, never for a deployed build.
+
 ## Surf: single slow pictures (Dec 23 2026, branch `surf-deep`, local, not deployed)
 
 Measured with `scripts/surf/stutter.cjs` (headless Chrome, 390 x 760, CPU slowed 6 times, script time only). A slowed Mac is not an iPhone: shader
@@ -8038,3 +8047,11 @@ The fifth camera choice (lib/surf/rideShot.ts) reuses the duck dive's scene whil
 ## Surf water, lip edge and spray (Dec 23 2026, branch surf-water, not deployed)
 
 The see-through ribbon under the lip (surf-mist) is replaced by an uneven edge in the wave's own mesh and by spray inside the existing `surf-drops` draw; no draw was added. Mist and tufts at the lip use one texture look-up and no lighting. Bare water on the Mac GPU at 390x760, ratio 2, phone tier, against 374c94b99, one run: tunnel +44 %, beach +43 % (before this change +39 % and +38 %). The +35 % goal is not reached, and nothing was measured on an iPhone.
+
+## Surf water: one wave, four shader lengths (Dec 23 2026)
+
+- **What:** `surf-wave` is one mesh with four groups, each with the shader cut to what can show there (`PART` in `lib/surf/surfWave.ts`: 1 inside of the tunnel, 0 lip, 3 wall and floor, 2 open sea and back). Fewer columns (64 near instead of 104 on tier 0), texture reads only where they are seen, the lip's beads as an own draw with 4 corners each, hidden mist clouds moved out of the picture.
+- **Measured (Mac GPU, 390x760, pixel ratio 1.5, tier 0, sunset, against 374c94b99, three interleaved series), commit 9516a9db0:** tunnel +15 % (16, 14, 17), beach +34 % (31, 36, 43), splash heap filling the screen +18 % (20, 14, 21), chase view beside the wave +47 % (40, 54, 37). Before the split (db7e04df6): tunnel +61 %, beach +52 %. Limit +35 %, aim +20 %: beach is at the limit, the chase view is over it.
+- **Cost:** water draws 7 to 11, triangles 37,416 to 31,776. Four programs to compile instead of one; the compile time was not measured.
+- **Keep:** the group limits in `waveGeometry` stay .45 H away from where the left out terms begin, and a tunnel shorter than 2.5 H gets no tunnel part, else a border shows. `TUCK` (how the sea net goes under the wave's edge) is shared by the shader and `tests/surf-edge.cjs`: smaller values open triangles in flat water.
+- **Status:** branch surf-water, not live. Less work on a Mac GPU, no measurement on an iPhone, no claim about heat.
