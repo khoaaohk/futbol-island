@@ -56,7 +56,7 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
   if(d<SUB.far){A.x=h.x;A.y=h.y;A.z=h.z;C.x=(A.x+to.x)/2;C.z=(A.z+to.z)/2;C.y=Math.min(SUB.rest,Math.max(A.y,to.y)+d*.12);if(d>4){C.x-=fx*2;C.z-=fz*2;}T1=SUB.come+Math.min(.9,d*.028);}
   else{ // from behind you, on the side with more room, a little deeper than you
    let best=1e9;for(const side of [prefer,-prefer]){let bad=0;const at=(k:number,o:P3)=>{const b=9.5*(1-k)-1.5*k*(1-k)*4,l=side*(5*(1-k)+2.6*k*(1-k));o.x=to.x-fx*b+fz*l;o.z=to.z-fz*b-fx*l;o.y=Math.min(SUB.rest,Math.max(to.y-1.2*(1-k),place.floor(o.x,o.z)+SUB.gap));};
-    for(const k of [0,.25,.5,.75]){at(k,p);q.x=p.x;q.y=p.y;q.z=p.z;place.push(q,SUB.body);bad+=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)+Math.max(0,p.y-to.y-1);}
+    for(const k of [0,.25,.5,.75]){at(k,p);q.x=p.x;q.y=p.y;q.z=p.z;place.push(q,SUB.body);bad+=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)+Math.max(0,p.y-to.y-1)+Math.max(0,place.floor(p.x,p.z)+SUB.hard-SUB.rest)*9;}
     if(bad<best-.8){best=bad;at(0,A);C.x=to.x-fx*3.2+fz*side*2.3;C.z=to.z-fz*3.2-fx*side*2.3;C.y=to.y-.9;}}T1=SUB.come;h.yaw=yawIn;}
   h.body.x=s.x;h.body.y=s.y;h.body.z=s.z;h.body.seat=h.body.up=0;h.here=true;h.mode='in';h.speed=0;h.power=1;t=0;s.lifting=false;s.pitch*=.5;on('sub-come');};
  const leave=()=>{h.mode='out';t=0;h.body.seat=1;h.body.up=1;
@@ -78,7 +78,7 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
    s.time+=dt;s.lifting=false;const B=h.body;
    if(h.mode==='sub'){const n=dt>.034?Math.ceil(dt/.034):1;for(let k=0;k<n;k++)s.edge=move(dt/n,i,SUB.coast);h.hatch=ease(h.hatch,0,6,dt);B.x=s.x=h.x;B.y=s.y=h.y;B.z=s.z=h.z;B.seat=B.up=1;s.yaw=h.yaw;s.pitch=h.pitch;s.yawV=h.yawV;s.roll=0;s.speed=h.speed;s.effort=h.power;}
    else if(h.mode==='in'){t+=dt;const x0=s.x,y0=s.y,z0=s.z,u=Math.min(1,t/T1),e=1-Math.pow(1-u,2.3),a=(1-e)*(1-e),b=2*e*(1-e),c=e*e,hx=h.x,hy=h.y,hz=h.z;
-    p.x=a*A.x+b*C.x+c*to.x;p.y=a*A.y+b*C.y+c*to.y;p.z=a*A.z+b*C.z+c*to.z;if(u<1){for(let k=0;k<5;k++)place.push(p,SUB.body);p.y=Math.min(SUB.rest,Math.max(p.y,place.floor(p.x,p.z)+SUB.hard));}h.x=p.x;h.y=p.y;h.z=p.z;
+    p.x=a*A.x+b*C.x+c*to.x;p.y=a*A.y+b*C.y+c*to.y;p.z=a*A.z+b*C.z+c*to.z;if(u<1)for(let k=0;k<8;k++){place.push(p,SUB.body);p.y=Math.min(SUB.rest,Math.max(p.y,place.floor(p.x,p.z)+SUB.hard));}h.x=p.x;h.y=p.y;h.z=p.z;
     if(t>dt*1.5){const dx=h.x-hx,dz=h.z-hz,l=Math.hypot(dx,dz),k=smooth((u-.35)/.65);if(l>dt*.8){h.yaw+=turnTo(h.yaw,Math.atan2(dx,dz))*(1-Math.exp(-dt*12))*(1-k);h.pitch=ease(h.pitch,Math.max(-.5,Math.min(.5,Math.atan2(h.y-hy,l)))*(1-k),8,dt);}const w=turnTo(h.yaw,yawIn)*(1-Math.exp(-dt*(3+11*k)))*k;h.yaw+=w;h.roll=ease(h.roll,-w/dt*.10*(1-k),6,dt);h.speed=l/dt;}
     else{h.yaw=Math.atan2(C.x-A.x,C.z-A.z);}
     h.power=1-smooth((u-.4)/.6);const w=(t-T1)/SUB.board,k=smooth(w/.8),top=to.y+SEAT+1.5;h.hatch=smooth((u-.45)/.5)*(1-smooth((w-.72)/.28));

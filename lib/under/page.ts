@@ -62,7 +62,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
  /** Swim <-> submarine. */
  const subBtn=$<HTMLButtonElement>('.ud-sub'),subWord=$<HTMLElement>('.ud-sub span'),dial=$<HTMLElement>('.ud-depth'),/** Points to the next training ball while it is out of the picture. */
  way=$<HTMLElement>('.ud-way'),arrow=$<SVGElement>('.ud-way svg'),label=()=>{const inn=w?.craft.goal==='sub';if(root.hasAttribute('data-in')===inn)return;root.toggleAttribute('data-in',inn);subWord.textContent=inn?'Swim':'Submarine';dial.setAttribute('aria-label',inn?'Depth. Your air never runs out in the submarine.':'Depth and breath');shownAir=-1;};
- const change=()=>{if(!w||!root.hasAttribute('data-dive'))return;sound.wake();w.toggle();label();};subBtn.addEventListener('click',change);
+ const change=()=>{if(!w||!root.hasAttribute('data-dive'))return;w.toggle();label();};subBtn.addEventListener('click',change);
  const btn=$<HTMLButtonElement>('.ud-go');btn.addEventListener('click',go);root.addEventListener('pointerdown',down);root.addEventListener('pointermove',move);root.addEventListener('pointerup',up);root.addEventListener('pointercancel',up);addEventListener('keydown',key);addEventListener('keyup',key);addEventListener('blur',blur);const no=(e:Event)=>e.preventDefault();root.addEventListener('contextmenu',no);root.addEventListener('touchmove',no,{passive:false});
  const tier=q.has('tier')?Math.max(0,Math.min(2,Number(q.get('tier'))||0)) as Tier:undefined;
  void createUnderWorld(canvas,{base:o.base,first:o.first,tier,onEvent:heard,reduced:calm}).then(async world=>{if(gone){world.dispose();return;}w=world;(window as unknown as {__under?:UnderWorld}).__under=world;

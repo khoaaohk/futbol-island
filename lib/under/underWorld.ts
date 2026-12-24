@@ -109,7 +109,9 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   pull+=(free-pull)*(ready?1-Math.exp(-dt*(free<pull?9:1.4)):1);want.set(S.x+(want.x-S.x)*pull,S.y+.35*(1-pull)+(want.y-S.y)*pull,S.z+(want.z-S.z)*pull);
   eye.lerp(want,ready?1-Math.exp(-dt*4.6):1);
   // the hull glides past or lies there: the eye makes room for it
-  if(H.here&&H.mode!=='sub'){const dx=eye.x-H.x,dy=eye.y-H.y-.3,dz=eye.z-H.z,d=Math.hypot(dx,dy,dz),R=2.3;if(d<R&&d>.01){const k=1+(R/d-1)*.28,y=eye.y;eye.set(H.x+dx*k,H.y+.3+dy*k,H.z+dz*k);if(y<=roof&&eye.y>roof)eye.y=roof;if(y<=roof){e0.x=eye.x;e0.y=eye.y;e0.z=eye.z;for(let i=0;i<4;i++)push(e0,.16,true);eye.set(e0.x,Math.min(roof,e0.y),e0.z);}}}look.lerp(aim,ready?1-Math.exp(-dt*6.5):1);ready=true;
+  if(H.here&&H.mode!=='sub'){const dx=eye.x-H.x,dy=eye.y-H.y-.3,dz=eye.z-H.z,d=Math.hypot(dx,dy,dz),R=2.3;if(d<R&&d>.01){const k=1+(R/d-1)*.28,y=eye.y;eye.set(H.x+dx*k,H.y+.3+dy*k,H.z+dz*k);if(y<=roof&&eye.y>roof)eye.y=roof;}}
+  // and on its way it never cuts through a rock
+  if(eye.y<=roof){e0.x=eye.x;e0.y=eye.y;e0.z=eye.z;for(let i=0;i<2;i++)push(e0,.09,true);eye.set(e0.x,Math.min(roof,e0.y),e0.z);}look.lerp(aim,ready?1-Math.exp(-dt*6.5):1);ready=true;
   const g=floor(eye.x,eye.z)+.45;if(eye.y<g)eye.y=g;camera.position.copy(eye);camera.lookAt(look);};
  const hemi=new T.HemisphereLight('#ffffff','#7fb6c4',2.2),sun=new T.DirectionalLight('#fff3d8',1.7);sun.position.copy(U.uSunDir.value).multiplyScalar(10);scene.add(hemi,sun);const fog=new T.Fog('#139fc6',4,60);scene.fog=fog;
  const got=new Set<FindId>();let where='',breathe=0,goalSide=0;const gp=new T.Vector3();let goalInv:T.Matrix4|null=null;
