@@ -23,7 +23,7 @@ export interface SurfLight {
 }
 export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
   day: { through: [-.46, .5], sunCol: 0xfff3cf, low: 0xbfe6fb, mid: 0x6cbcf5, zenith: 0x1d6fdc, glow: 0xfff6dc,
-    deep: 0x0b74b8, body: 0x22c3d8, gem: 0x0aa9b6, leaf: 0x3fdcc4, gold: 0x92f2d2, rose: 0xc2f8ee, shallow: 0x72e2f6, foam: 0xffffff, foamShade: 0x9fd0ea, reef: 0xffffff, calm: 0 },
+    deep: 0x0b74b8, body: 0x34bccf, gem: 0x0aa9b6, leaf: 0x3fdcc4, gold: 0x92f2d2, rose: 0xc2f8ee, shallow: 0x82dfe6, foam: 0xffffff, foamShade: 0x9fd0ea, reef: 0xffffff, calm: 0 },
   // the main look (the island's own default): a warm path of sun on deep teal and plum, the wall lit through amber and turquoise
   sunset: { through: [-.40, .19], sunCol: 0xffc06a, low: 0xffc48a, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffe2a8,
     deep: 0x2c6f9a, body: 0x35a9b5, gem: 0x12919c, leaf: 0x5fd0b4, gold: 0xffbe6a, rose: 0xff8f86, shallow: 0x6fcac9, foam: 0xfff0e0, foamShade: 0xa4b6cc, reef: 0xb8c6cc, calm: .5 },

@@ -17,7 +17,7 @@ import {WATER_UNIFORMS} from './waterSurface';
  */
 /** Colours (screen) by time of day: deep, body, shallow, sky low, mid, high, sun, foam, foam in shade, lit sand, what the light does to the reef; the sun's height in degrees; calm (surfLight.ts). */
 const LOOK:Record<string,readonly [readonly number[],number,number,readonly [number,number]]>={
- day:[[0x0b74b8,0x22c3d8,0x72e2f6,0xbfe6fb,0x6cbcf5,0x1d6fdc,0xfff3cf,0xffffff,0x9fd0ea,0xf3e2b4,0xffffff],46,0,[0xb6f5ec,0x35a4e4]],
+ day:[[0x0b74b8,0x34bccf,0x82dfe6,0xbfe6fb,0x6cbcf5,0x1d6fdc,0xfff3cf,0xffffff,0x9fd0ea,0xf3e2b4,0xffffff],46,0,[0xb6f5ec,0x35a4e4]],
  sunset:[[0x2c6f9a,0x35a9b5,0x6fcac9,0xffc48a,0xf48fa8,0x6858c2,0xffc06a,0xfff0e0,0xa4b6cc,0xe6c192,0xb8c6cc],7.5,.5,[0xb2e2d2,0x3f93bf]],
  night:[[0x12407e,0x2570ac,0x4295c4,0x28306a,0x171e58,0x090d36,0xc4cffa,0xc9d8f8,0x5a70b4,0x55609a,0x6a86c8],21,.75,[0x78bcd4,0x1f62a4]]};
 const N=23,flat=(r:number,g:number,b:number,a:number)=>{const t=new T.DataTexture(new Uint8Array([r,g,b,a]),1,1);t.needsUpdate=true;return t;},half=flat(128,128,128,128),bare=flat(236,225,200,0),calmTile=flat(128,128,110,0);
@@ -70,7 +70,8 @@ D*=1.-min(D*.025,1.)*(1.1*s.b+.22*seaN-.66);
 vec4 k=smoothstep(vec4(5.,24.,64.,122.),vec4(18.,46.,102.,190.),vec4(D));
 vec3 low=mix(mix(mix(mix(uSf[21],uSf[2],k.x),uSf[1],k.y),uSf[22],k.z),uSf[0],k.w);
 if(s.a>2.15&&k.z<1.){vec2 fq=vWaterXZ+3.*(sfW+sfR);fq+=1.2*sin(fq.yx*vec2(.5,.6));float grain=sin(fq.x*.9)*sin(fq.y*1.1);fq+=.5*sin(fq.yx*1.5);fq+=.24*sin(fq.yx*3.1);float speck=max(1.-pxS*2.6,0.)*sin(fq.x*2.3)*sin(fq.y*2.1);
-low=mix(low,low*mix(vec3(.66,.46,.58),vec3(.40,.50,.86),s.g+.6*speck)+uSf[10]*vec3(.17,.05,.08)*((1.-k.y)*(.6+1.2*speck)),(.85-.85*k.z)*smoothstep(2.38,2.54,s.a+.20*grain));}
+low=mix(low,low*mix(vec3(.74,.60,.52),vec3(.44,.68,.66),s.g+.6*speck)+uSf[10]*vec3(.13,.07,.03)*((1.-k.y)*(.6+1.2*speck)),(.66-.66*k.z)*smoothstep(2.32,2.60,s.a+.20*grain));}
+low=mix(low,uSf[9]*vec3(.80,.90,.98),(1.-k.y)*clamp(.07+.28*s.b+.5*sfH,.04,.32));
 low*=1.+clamp(sfH,-.24,.30)*vec3(1.2,.50,.25);
 float see=byDeck?1.:0.;if(see>.12&&byDeck){see=(1.-smoothstep(12.,40.,sfL))*smoothstep(28.,18.,deck)*exp(-.11*max(D-6.5,0.))*smoothstep(.03,.2,sfV.y);
 if(see>.12){vec2 dn=-.8*sfV.xz-.25*(sfW+sfR);
