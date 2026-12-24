@@ -44,8 +44,9 @@ ${SHADE}float haze(float d){return (1.-exp(-d*.0021))*.75;}
 export const FOAM_FIELD = `uniform sampler2D uFoamTex;
 ${FROTH}vec3 foamField(vec3 water,vec2 p,float dens,vec3 N,vec3 V,float dist,float t,float k){
  vec2 q=p/96./k;const vec2 a1=vec2(8.,3.),a2=vec2(-3.,8.),b1=vec2(20.,-13.),b2=vec2(13.,20.),c1=vec2(41.,58.),c2=vec2(-58.,41.);
- vec4 A=texture2D(uFoamTex,vec2(dot(q,a1),dot(q,a2))+t*.0031),B=texture2D(uFoamTex,vec2(dot(q,b1),dot(q,b2))+(A.xy-.5)*.10-t*.005),C=texture2D(uFoamTex,vec2(dot(q,c1),dot(q,c2))+(B.xy-.5)*.12);
- float near=1.-smoothstep(12.,45.,dist),by=1.-smoothstep(2.5,7.,dist),thick=smoothstep(.22,.75,dens),h=A.b*.42+B.b*.36+C.b*.22,web=A.a*.30+B.a*.42+C.a*.28;
+ vec4 A=texture2D(uFoamTex,vec2(dot(q,a1),dot(q,a2))+t*.0031),B=texture2D(uFoamTex,vec2(dot(q,b1),dot(q,b2))+(A.xy-.5)*.10-t*.005),C=vec4(.5);
+ if(A.b*.42+B.b*.36+dens*.8<.42)return water;/* it cannot show here, whatever the finest layer says */
+ float near=1.-smoothstep(12.,38.,dist);if(near>.01)C=mix(C,texture2D(uFoamTex,vec2(dot(q,c1),dot(q,c2))+(B.xy-.5)*.12),near);float by=1.-smoothstep(2.5,7.,dist),thick=smoothstep(.22,.75,dens),h=A.b*.42+B.b*.36+C.b*.22,web=A.a*.30+B.a*.42+C.a*.28;
  // where it is thick it is closed: height rules, the torn picture only where it thins out
  float d=dens*1.02+(h-.50)*mix(1.35,.80,thick)+(web-.45)*mix(.85,.30,thick)-.60-.55*(1.-smoothstep(.05,.26,dens));/* nothing yet where the callers begin (.05): a cut there showed the points of the picture as stairs */
  float film=smoothstep(-.12,.10,d)*(.10+.40*web),al=max(film,smoothstep(-.03,.16+.10*(1.-near)+.16*(1.-smoothstep(.1,.5,dens)),d));if(al<.01)return water;
