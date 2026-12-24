@@ -6,13 +6,13 @@ import type { TimeOfDay } from '../town/fishing/timeOfDay';
 /** The player's own Day / Sunset / Night setting. */
 export type SurfSky = TimeOfDay;
 /** Where the break is on the island and how it lies. Bearings here: 0 = south, + = towards the east, seen from the break. `ahead` = the way the rider goes.
- *  With -20 (south, a little west) the town stands in the tunnel's exit and ahead of the board, the stadium at the edge of the ride camera, the sun of the
- *  island (bearing -55) behind the wave, and the beach camera looks out to the open sea in the north-west. */
-export const SURF_PLACE = { x: 80, z: -430, ahead: -20 } as const;
+ *  With -62 the waves run towards the island (south, 28 degrees to the east of it; owner, Dec 23), so whoever waits looks out over open sea only. The rider has the
+ *  shore on the beach side, the stadium at the edge of the ride camera and in the tunnel's exit, the low sun (bearing -55) straight ahead. */
+export const SURF_PLACE = { x: 80, z: -430, ahead: -62 } as const;
 /** The island's sun and moon stand in one place all day (islandLighting.ts ISLAND_SUN_POSITION -288, 252, 198), only their height differs (comicSky.ts elev). */
 export const SUN_BEARING = (Math.atan2(-288, 198) * 180) / Math.PI;
-/** Degrees to add to an island bearing to get one of the surf world (0 = +z, + = towards +x). */
-export const surfTurn = (dir: 1 | -1) => -SURF_PLACE.ahead + (dir > 0 ? 0 : 180);
+/** Degrees to add to an island bearing to get one of the surf world (0 = +z, + = towards +x = the beach). A wave that breaks the other way still runs to the island. */
+export const surfTurn = (dir: 1 | -1) => dir > 0 ? -SURF_PLACE.ahead : 180 + SURF_PLACE.ahead;
 export function sunAt(sky: SurfSky, dir: 1 | -1): [number, number, number] { const a = ((SUN_BEARING + surfTurn(dir)) * Math.PI) / 180, e = (COMIC_SKY[sky].elev * Math.PI) / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)]; }
 export interface SurfLight {
   /** The way the light goes through the side view of the wave (it may differ from the sun you see: a low sun ahead still lights the lip). */
