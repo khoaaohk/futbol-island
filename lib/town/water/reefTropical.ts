@@ -88,7 +88,7 @@ float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
 vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.27,.075,.020),vec3(.13,.085,.035),dusk())*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.6,.92,1.5),vec3(1.5,.80,1.25),dusk());}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
- vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=dusk();return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.5,1.35,1.75),w));}
+ vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=dusk();return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.72,1.36,1.38),w));}
 `;
 const BED_V=(floor:number)=>/* glsl */`
 uniform sampler2D uIsleTex;uniform vec4 uIsleBox;uniform float uIsle;varying vec3 vP;

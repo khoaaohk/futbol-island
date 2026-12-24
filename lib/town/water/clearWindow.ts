@@ -374,7 +374,9 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
  const bedRange=()=>bedGeo.setDrawRange(0,bedCount+(apronShown?apronN:0));
  /** reef-tropical: the cells that lie under land are never seen (the sheet comes up to the water line there): not drawn. */
  const sea=new Uint8Array(reef?n*n:0),seaCells=(f:IsleCpuField)=>{const s=CLEAR_BED.cell,h=CLEAR_BED.half;for(let j=0;j<n;j++)for(let i=0;i<n;i++)sea[j*n+i]=f.distance((i+.5)*s-h+cx,(j+.5)*s-h+cz)>-7?1:0;bi0=NaN;};
- const bedCells=(i0:number,i1:number,j0:number,j1:number,all=false)=>{
+ /** others see through the whole sea (swimming / fishing): the reef's bed draws its land cells too. */
+ let all=false;
+ const bedCells=(i0:number,i1:number,j0:number,j1:number)=>{
   if(i0===bi0&&i1===bi1&&j0===bj0&&j1===bj1&&all===bAll)return;bAll=all;bi0=i0;bi1=i1;bj0=j0;bj1=j1;
   const arr=bedIdx.array as Uint16Array;let c=0;if(i1>=i0)for(let j=j0;j<=j1;j++){const a=(j*n+i0)*6,b=(j*n+i1+1)*6;if(!reef||all){arr.set(sheetIdx.subarray(a,b),c);c+=b-a;}else for(let i=i0,o=a;i<=i1;i++,o+=6)if(sea[j*n+i]){arr.set(sheetIdx.subarray(o,o+6),c);c+=6;}}
   bedCount=c;apronN=0;
@@ -425,13 +427,13 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
     {const sw=(scene.userData as {oceanFrame?:OceanFrame}).oceanFrame?.part('swim');if(sw){rect.x0=Math.min(rect.x0,sw.x0);rect.x1=Math.max(rect.x1,sw.x1);rect.z0=Math.min(rect.z0,sw.z0);rect.z1=Math.max(rect.z1,sw.z1);ok=true;}}
     if(framed){if(blend.held)blend.release();}else blend.hold();
     if(bedOn){const others=((oceanObj()?.userData.oceanBlend as number|undefined)??0)-(blend.held?1:0),c=CLEAR_BED.cell,h=CLEAR_BED.half;
-     if(others>0)bedCells(0,n-1,0,n-1,true);else if(!ok)bedCells(0,-1,0,-1);
+     all=others>0;if(others>0)bedCells(0,n-1,0,n-1);else if(!ok)bedCells(0,-1,0,-1);
      else{const cl=(v:number)=>Math.max(0,Math.min(n-1,v));bedCells(cl(Math.floor((rect.x0-BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.x1+BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.z0-BED_MARGIN-cz+h)/c)),cl(Math.floor((rect.z1+BED_MARGIN-cz+h)/c)));}
      // Drawn right after the opaque ocean frame and before its hole: what the frame hides is rejected by depth. Under a blended sea, or one
      // that writes no depth (fishing, underwater.ts createOceanClear): before it, as ever.
      const oc=oceanObj() as T.Mesh|undefined;bed.renderOrder=apronOn&&framed&&!others&&!oc?.userData.oceanLate&&(oc?.material as T.Material|undefined)?.depthWrite?frame!.hole!.renderOrder-.005:0;
-    }else bedCells(0,n-1,0,n-1);
-   }else{blend.hold();bedCells(0,n-1,0,n-1);}
+    }else{all=false;bedCells(0,n-1,0,n-1);}
+   }else{blend.hold();all=false;bedCells(0,n-1,0,n-1);}
    // Under water (diving) the view stays as it was: no dish round the diver.
    if(apronShown!==(camH>=0)){apronShown=camH>=0;bedRange();}
    for(const kind of LIFE_KINDS){const L=life[kind];L.mesh.visible=L.found>0&&served<.999;}
