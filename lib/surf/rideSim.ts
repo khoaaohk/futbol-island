@@ -137,15 +137,15 @@ export function createRideSim(o:RideOptions={}){
   * THE CHANGE OF WAVE NOBODY SEES. The next wave is chosen as soon as this one is behind you. It stands in the drawn sea already (S.sea), one gap further out: gap, height and
   * breaking point glide to what it needs, while this wave runs on to the beach and sinks (`gone`). When you lie CLEAR times its height behind it the frame moves over by exactly that gap.
   */
- let ahead:ReturnType<typeof pick>|null=null,restAt=-9;const CLEAR=7.2,/** and the lens has settled (s after the ride) */SETTLE=5.4;
- const plan=()=>{const H=S.spec.H,all=6+4.6*H+farOut(),n=pick(guestNow()),q=n.spec,deep=Math.max(CLEAR*H,(restAt+SETTLE-S.time)*waveSpeed(H)-S.x),far=Math.max(all-deep,CLEAR*q.H,.72*q.H+(6.6-n.D)*q.H/q.peelSpeed*waveSpeed(q.H));n.gap=far+deep;n.at=deep;ahead=n;};
+ let ahead:ReturnType<typeof pick>|null=null,restAt=-9;const CLEAR=7.2,/** the lens stands so far on the beach side of you: it must be clear as well */LENS=9,/** and the lens has settled (s after the ride) */SETTLE=5.4;
+ const plan=()=>{const H=S.spec.H,all=6+4.6*H+farOut(),n=pick(guestNow()),q=n.spec,deep=Math.max(CLEAR*H+LENS,(restAt+SETTLE-S.time)*waveSpeed(H)-S.x),far=Math.max(all-deep,CLEAR*q.H,.72*q.H+(6.6-n.D)*q.H/q.peelSpeed*waveSpeed(q.H));n.gap=far+deep;n.at=deep;ahead=n;};
  /** The usual way to the next wave while nobody has chosen it. */
  const lull=()=>6+4.6*S.spec.H+(S.stands?[58,72,72,70][Math.min(3,S.level)]:38);
  let young=0;const seaOn=(dt:number,v:number/* how fast this wave leaves you, m/s */)=>{const Q=S.sea,H=S.spec.H,A=ahead,to=(a:number,b:number,m:number)=>a+clamp(b-a,-m*dt,m*dt);
   if(A){const q=A.spec,k=Math.min(1,dt/Math.max(dt,(S.x+A.at)/Math.max(1,v))),u=S.x+Q.gap-.72*q.H;Q.gap=to(Q.gap,Q.gap+(A.gap-Q.gap)*k,6);Q.heights[0]+=(q.H-Q.heights[0])*k;Q.first=to(Q.first,Q.first+((A.D+(u>0?u:u*.12)/waveSpeed(q.H)*q.peelSpeed/q.H)*q.H-S.D*H-Q.first)*k,24);}
   else{Q.gap=to(Q.gap,lull(),2.5);Q.first=to(Q.first,Q.each,6);}
   Q.each=to(Q.each,Q.gap/waveSpeed(H)*S.spec.peelSpeed,6);
-  const g=ease((-S.x/H-3)/3.9);Q.gone=waveForm.u[7]=S.phase==='sit'||S.phase==='paddle'||S.phase==='duck'?Math.max(Q.gone,.94*g):Q.gone;};
+  const g=ease((-S.x-4.6*H)/((CLEAR-4.6)*H+LENS-2))/* not before the lens is down from it */;Q.gone=waveForm.u[7]=S.phase==='sit'||S.phase==='paddle'||S.phase==='duck'?Math.max(Q.gone,.94*g):Q.gone;};
  const shift=()=>{const Q=S.sea,n=ahead!,D=(S.D*S.spec.H+Q.first)/n.spec.H,u=S.x+Q.gap-.72*n.spec.H;n.D=D-u/waveSpeed(n.spec.H)*n.spec.peelSpeed/n.spec.H;/* it breaks where it was seen to break; the rest it makes up on its way in */Q.first=Q.each;Q.heights.shift();Q.heights.push(n.spec.H*SET_PATTERN[(Q.no+=1)%7]);take(n,S.x+Q.gap);young=waveForm.u[11]=1;/* a swell so far: its wall and its foam grow in while it is still far out */};
  /** While you wait, the breaking point is wherever it must be to arrive just behind you. */
  const approach=()=>{const c=waveSpeed(S.spec.H);const u=S.x-best();S.D=Dcatch()+(u>0?u:u*.12)/c*S.spec.peelSpeed/S.spec.H;clock();};
@@ -164,7 +164,7 @@ export function createRideSim(o:RideOptions={}){
   const n=at.normal,d=x*n.x+y*n.y+z*n.z;x-=n.x*d;y-=n.y*d;z-=n.z*d;const l=1/(Math.hypot(x,y,z)||1);
   S.nose.x=x*l;S.nose.y=y*l;S.nose.z=z*l;S.normal.x=n.x;S.normal.y=n.y;S.normal.z=n.z;S.pos.x=at.pos.x;S.pos.y=at.pos.y;S.pos.z=at.pos.z;
  };
- const turnTo=(want:number,rate:number,dt:number)=>{const a=rate*rate*(want-S.th)-2*.92*rate*S.thRate;S.thRate+=a*dt;S.th+=S.thRate*dt;};
+ const turnTo=(want:number,rate:number,dt:number,most=99/* rad/s */)=>{const a=rate*rate*(want-S.th)-2*.92*rate*S.thRate;S.thRate=clamp(S.thRate+a*dt,-most,most);S.th+=S.thRate*dt;};
  const fall=(cause:FallCause)=>{if(S.shot&&S.phase==='ride')return;/* SHOT hook */if(cause==='foam'&&S.tubeTime>.8)gain('tunnel',Math.pow(S.tubeTime,1.15)*25);/* the time in there still counts, a little */S.cause=cause;S.falls++;S.lastTube=S.tubeTime;closeTube();covered=false;x0=S.pos.x;y0=S.pos.y;fellNow=true;go('fall');say('fall',cause==='foam'?1:.8);};
  const closeTube=()=>{tubeRide=Math.max(tubeRide,S.tubeTime);S.tubeBest=Math.max(S.tubeBest,S.tubeTime);S.inTunnel=false;};
  const stand=(g:StandGrade)=>{S.grade=g;S.wobble=g==='wobbly'?1:g==='good'?.35:0;S.s=clamp(S.s,.3,.72);S.v=S.spec.peelSpeed;go('popup');S.stands++;S.missed=0;say('stand',g==='perfect'?1:g==='good'?.7:.4);};
@@ -186,7 +186,7 @@ export function createRideSim(o:RideOptions={}){
   const free=(!S.duck.guest||passed)&&(S.x<-3*H||S.eta>(S.letGo?2.5:outward?3.3:4));outward=S.phase==='paddle'&&free;
   if(S.phase==='paddle'&&!hold&&S.paddling<.12)go('sit');
   // On the board you look out to sea; paddling, you turn round and go with the wave.
-  const round=S.phase==='paddle'&&!outward&&!S.letGo;/* a wave you let go, or one to dive under, you keep looking at */turnTo(round?-.95:PI/2,round?(S.eta<1.5?2.6:2)/* round for the wave together with the lens, quicker when you are late */:2,dt);S.z+=drift*dt;drift*=Math.exp(-dt*1.6);
+  const round=S.phase==='paddle'&&!outward&&!S.letGo;/* a wave you let go, or one to dive under, you keep looking at */turnTo(round?-.95:PI/2,round?(S.eta<1.5?2.6:2)/* round for the wave together with the lens, quicker when you are late */:2,dt,1.3/* no faster than a head turns with it */);S.z+=drift*dt;drift*=Math.exp(-dt*1.6);
   outV+=((outward&&S.phase==='paddle'?-2.2*S.paddling:0)-outV)*(1-Math.exp(-dt*3));
   const own=outV+(S.phase==='paddle'&&!outward?2.1*S.paddling*ease(1-Math.abs(S.th+.95)/1.6):0)+(S.duck.guest&&S.x<1.7*H&&S.x>.35*H?c*.4:0)/* DUCK hook: white water takes you along */,dx=(own-c)*dt;
   S.x+=dx;S.seaX+=c*dt;approach();S.foamUp=S.duck.guest?1.25*ease((2.35-S.x/H)/.75)*ease((S.x/H+1.6)/1.3):0;
@@ -204,7 +204,7 @@ export function createRideSim(o:RideOptions={}){
    if(released&&S.eta<G.early&&S.eta>0){S.grade=gradeOf(S.eta) as StandGrade;if(S.grade==='wobbly')say('early',1);}
   }
   if(!passed&&S.x<-.5*H){passed=true;say(S.letGo?'wavePass':'missed',1);if(!S.letGo){S.missed++;restAt=S.time;go('sit');}}
-  if(passed&&!ahead)plan();seaOn(dt,c-own);if(ahead&&S.x<-ahead.at&&S.time>restAt+SETTLE-.4)shift();
+  if((passed||S.letGo)&&!ahead)plan();/* nobody rides a wave you let go: the one behind it comes in from the horizon meanwhile */seaOn(dt,c-own);if(ahead&&S.x<-ahead.at&&S.time>restAt+SETTLE-.4)shift();
  
   place(tAtX(S.x));
  }
@@ -402,7 +402,7 @@ export function createRideSim(o:RideOptions={}){
  const tAtX2=(D:number,x:number)=>tAtX(x,D);
  let left=0;
  /** "Big waves": the next one is the giant (or the set starts small again). One that is already near rolls by first. */
- const big=(on:boolean)=>{if(o.level!==undefined||S.phase!=='sit'&&S.phase!=='paddle'&&S.phase!=='back')return false;steeredRides=on?9:0;S.level=on?3:0;if(on?S.kind==='giant':S.kind==='friendly')return true;if(S.phase==='back')next(farOut()+9,false),passed=true;else if(!S.letGo&&!passed&&S.eta>3.2){S.letGo=true;S.grade='';}return true;};
+ const big=(on:boolean)=>{if(o.level!==undefined||S.phase!=='sit'&&S.phase!=='paddle'&&S.phase!=='back')return false;ahead=null;/* chosen again below */steeredRides=on?9:0;S.level=on?3:0;if(on?S.kind==='giant':S.kind==='friendly')return true;if(S.phase==='back')next(farOut()+9,false),passed=true;else if(!S.letGo&&!passed&&S.eta>3.2){S.letGo=true;S.grade='';}return true;};
  S.x=o.first===false?30:17;S.seaX=0;const far=S.x;next(far,o.first!==false);S.waveNo=1;place(-1);
  return{state:S,step,mates,big,
   /** Advance by a frame; never more than a tenth of a second, so a hiccup does not throw anybody off. */

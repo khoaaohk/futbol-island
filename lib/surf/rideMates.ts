@@ -25,6 +25,8 @@ export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assi
   if(t<0){at.pos.x=m.x;at.pos.y=0;at.pos.z=m.z;at.normal.x=0;at.normal.y=1;at.normal.z=0;at.tangent.x=1;at.tangent.y=0;at.along.x=0;at.along.y=0;at.along.z=S.spec.dir;}else waveAt(m.D,t,S.waveTime,S.spec,at);
   const c=Math.cos(m.th),q=Math.sin(m.th);let x=at.along.x*c-at.tangent.x*q,y=at.along.y*c-at.tangent.y*q,z=at.along.z*c;const n=at.normal,d=x*n.x+y*n.y+z*n.z;x-=n.x*d;y-=n.y*d;z-=n.z*d;const l=1/(Math.hypot(x,y,z)||1);
   m.nose.x=x*l;m.nose.y=y*l;m.nose.z=z*l;m.normal.x=n.x;m.normal.y=n.y;m.normal.z=n.z;m.pos.x=at.pos.x;m.pos.y=at.pos.y;m.pos.z=at.pos.z;};
+ /** Going under and coming up: nobody grows or shrinks in sight. `seen` runs out only when the head is well below the water of this place. */
+ const sink=(m:Mate,i:number,dt:number)=>{m.under=2.5*(1-m.seen*m.seen*(3-2*m.seen));const top=m.pos.y;if(m.seen<1){m.pos.x=m.x;m.pos.y=clamp(top-m.under,deep[i]-7*dt,deep[i]+3.5*dt);if(m.seen<.13&&m.pos.y>top-2.1)m.seen=.13;}deep[i]=m.pos.y;};
  const phase=(m:Mate,p:RidePhase)=>{if(m.phase!==p){m.phase=p;m.pt=0;}};
  /** Where a ball lies on somebody's board. */
  const onBoard=(o:{pos:Vec3Like;normal:Vec3Like;nose:Vec3Like},k:number)=>{const n=o.normal,f=o.nose,w=ball.pos,tx=o.pos.x+f.x*.66+n.x*.235,ty=o.pos.y+f.y*.66+n.y*.235,tz=o.pos.z+f.z*.66+n.z*.235;w.x+=(tx-w.x)*k;w.y+=(ty-w.y)*k;w.z+=(tz-w.z)*k;if(k>=1){w.x=tx;w.y=ty;w.z=tz;}};
@@ -59,14 +61,14 @@ export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assi
      v.x+=(gx*want-v.x)*q;v.z+=(gz*want-v.z)*q;const r=Math.hypot(rx,rz),close=clamp((3-r)/.8,0,1)*2/Math.max(.1,r);rx+=(v.x+rx*close)*dt;rz+=(v.z+Math.max(rz,.3)*close)*dt;m.x=S.x+rx;m.z=S.z+dir*rz;m.D=dOfZ(m.z,S.waveTime,S.spec);const pace=Math.hypot(v.x,v.z);
      if(share){phase(m,S.phase==='lift'?'lift':'paddle');m.paddling+=(1-m.paddling)*(1-Math.exp(-dt*3));}else{if(m.phase!=='paddle'&&m.phase!=='sit')phase(m,'sit');if(pace>.9)phase(m,'paddle');else if(pace<.35)phase(m,'sit');m.paddling+=((m.phase==='paddle'?1:0)-m.paddling)*(1-Math.exp(-dt*3));}
      m.th+=clamp((share?-.95:pace>.5?Math.atan2(-v.x,v.z):Math.PI/2)-m.th,-1.1,1.1)*(1-Math.exp(-dt*1.9));const t=ground(m.D,m.x);place(m,S,t);
-     /* white water over them: they dive under it as you do, and come up behind it */m.seen=m.D>.75||t<0||m.x>2.1*S.spec.H||m.x<-1.1*S.spec.H?Math.min(1,m.seen+dt*1.4):Math.max(0,m.seen-dt*2);m.under=2.5*(1-m.seen*m.seen*(3-2*m.seen));if(m.seen<1){const y=m.pos.y-m.under;m.pos.x=m.x;m.pos.y=clamp(y,deep[i]-7*dt,deep[i]+3.5*dt);}deep[i]=m.pos.y;
+     /* white water over them: they dive under it as you do, and come up behind it */m.seen=m.D>.75||t<0||m.x>2.1*S.spec.H||m.x<-1.1*S.spec.H?Math.min(1,m.seen+dt*1.4):Math.max(0,m.seen-dt*2);sink(m,i,dt);
      const b=stageOf(m.D,S.spec.tunnelLen),lo=tOfHeight(0,b),hi=tOfHeight(1,b);m.s=t<0?.1:clamp((t-lo)/(hi-lo),.05,.85);m.v=S.spec.peelSpeed;m.look+=((S.phase==='sit'?.4:0)-m.look)*(1-Math.exp(-dt*2));
     }else if(S.phase==='kickout'&&m.phase!=='sit'){// they come over the back with you, a breath later, and slow down as you do
      const v=glide[i];if(m.phase!=='kickout'){phase(m,'kickout');v.x=-.6;v.z=Math.max(0,m.v-S.spec.peelSpeed)*.5;}m.pt=Math.min(m.pt,Math.max(.01,S.pt-.2-.2*i));
      const rx=m.x-S.pos.x,q=1-Math.exp(-dt*1.6),up=clamp(S.pt/1.2,0,1);v.x+=(clamp((LINE[i][0]*.5-rx)*.8,-2.2,2.2)*up-v.x)*q;v.z+=(0-v.z)*q;m.x+=S.pos.x-sx+v.x*dt;m.z+=S.z-sz+dir*v.z*dt;m.D=dOfZ(m.z,S.waveTime,S.spec);
      m.th+=(1.4-m.th)*(1-Math.exp(-dt*2.2));m.joy=Math.max(m.joy,S.pt>.5?.6:0);place(m,S,ground(m.D,m.x));const e=slip[i],k=Math.exp(-dt*3);e.x*=k;e.y*=k;m.pos.x+=e.x;m.pos.y+=e.y;m.look+=(.6-m.look)*(1-Math.exp(-dt*3));
     }else if(m.phase==='sit'){// not on this wave: they watch you go by and the wave leaves them behind
-     m.D=dOfZ(m.z,S.waveTime,S.spec);m.x-=waveSpeed(H)*dt;const t=ground(m.D,m.x);place(m,S,t);m.look+=(1-m.look)*(1-Math.exp(-dt*3));m.joy=riding&&S.rideTime<2.4?.5:m.joy;if(m.D<.8&&t>=0||m.D<-1)m.seen=Math.max(0,m.seen-dt*6);
+     m.D=dOfZ(m.z,S.waveTime,S.spec);m.x-=waveSpeed(H)*dt;const t=ground(m.D,m.x);place(m,S,t);m.look+=(1-m.look)*(1-Math.exp(-dt*3));m.joy=riding&&S.rideTime<2.4?.5:m.joy;if(m.D<.58&&t>=0||m.D<-1)m.seen=Math.max(0,m.seen-dt*3);sink(m,i,dt);
     }else{
      const start=m.phase==='lift'||m.phase==='paddle',ox_=m.pos.x,oy_=m.pos.y,e=slip[i];if(start)phase(m,'popup');if(m.phase==='popup'&&m.pt>.62+.12*i)phase(m,'ride');m.rideTime=m.phase==='popup'?m.pt:m.rideTime+dt;m.paddling=0;
      // Ahead of you on the open wall, never where the lip comes down; after a fall or over the back they ride on.
