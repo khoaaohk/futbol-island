@@ -18,8 +18,8 @@ ok('off: byte for byte the shipped programs; nothing of it in the first download
 ok('on: every splice hits; no lamp, no tone mapping, no shadow in the ocean any more',()=>{const {f,v,key,u}=on.ocean;for(const s of [f,v]){let b=0;for(const c of s)b+=c==='{'?1:c==='}'?-1:0;assert.equal(b,0,'braces');}
  assert(!/lights_fragment|tonemapping_fragment|directLight|irradiance|uSkyGlow\*/.test(f.slice(f.indexOf('void main'))));assert(key.endsWith('-isea-surf'));for(const k of ['uSf','uSfAt','uSfRip','uSfBed'])assert(u[k],k);assert(/vSeaA=vec4\(dot\(p,vec2/.test(v));});
 ok('cost, whole program: maths a / texture reads, shipped -> surf',()=>{
- const fx=/if\(uSwimFx\.z>0\.\)/g,desk=/if\(uWaterDetail>1\.5\)/g,fish=/if\(uShore>/g,reach=/if\(reachS>0\.\)/g,det=/if\(uWaterDetail>\.5\)/g,glit=/if\(uSunGlitter>0\.\)/g,
-  near=/if\(pxS<1\.2&&uWaterDetail>\.5\)/g,mid=/if\(pxS<4\.\)/g,reef=/if\(see>\.03&&deck<60\.\)/g,lace=/if\(deck<9\.\)/g,crest=/if\(d<16\.0&&d>-\.5\)/g;
+ const fx=/if\(uSwimFx\.z>0\.\)/g,desk=/if\(uWaterDetail>1\.5\)/g,fish=/if\(uShore>/g,reach=/if\(reachS>0\.(&&dd<34\.)?\)/g,det=/if\(uWaterDetail>\.5\)/g,glit=/if\(uSunGlitter>0\.\)/g,
+  near=/if\(pxS<\.3&&uWaterDetail>\.5\)/g,mid=/if\(pxS<1\.8&&d>2\.5\)/g,reef=/if\(see>\.12&&deck<30\.\)/g,lace=/if\(deck<4\.\)/g,crest=/if\(d<16\.0&&d>-\.5\)/g;
  const P={open:[desk,reef,lace,crest],shore:[desk,reef,lace],hot:[desk,reef,lace,glit],still:[desk,reef,lace,glit,det,near],far:[desk,reef,lace,reach,mid,near],deck:[desk,crest],desktop:[reef,lace]};
  const cost=(s,cuts)=>G.programCost(G.assemble(s,T.ShaderChunk),{HIGH_PRECISION:'',USE_FOG:'',USE_MAP:'',MAP_UV:'uv',TONE_MAPPING:'',OPAQUE:''},[fx,fish,...cuts]);
  const READS={open:4,shore:4,hot:4,still:3,far:2,deck:5,desktop:5},bad=[];
