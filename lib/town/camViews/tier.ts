@@ -6,11 +6,10 @@
  *  STRONG  every baked batch drawn to the camera's far plane (FAR-4's whole-island tier, content.ts hides()). Desktop (fine pointer) as
  *          before; phones / tablets only when the device CLASS allows it AND a short MEASURED PROBE passes; a runtime GUARD steps a
  *          strong phone down to MID once (sticky for the session, never back up).
- *  MID     REL-10 look check (build 1, WebKit phone profile: the stand-ins read as dark / black blocks by day and at sunset): NOT the
- *          stand-ins (only with ?lag_far=1), but today's rule with a LONGER content distance (MID.far m base, phone 130) and a TIME
+ *  MID     the stand-ins (far.ts; since Dec 24 2026, when their black was repaired; ?lag_far=0 = without) + today's rule with a LONGER content distance (MID.far m base, phone 130) and a TIME
  *          hysteresis: a baked batch once within the content distance stays drawn MID.hold s after it was last inside it (on top of
  *          the seen rule's 1.6 x D), so a just-passed area is still there on the way back.
- *  WEAK    live, bit for bit: the XS / 4 GB class and every phone not in the candidate class (lag_far only with ?lag_far=1, as live).
+ *  WEAK    the XS / 4 GB class and every phone not in the candidate class: the stand-ins + the shorter content distance.
  *
  * CLASS (what iOS Safari can tell us: no deviceMemory, hardwareConcurrency not trusted there, the GPU string is "Apple GPU"):
  *  - fine pointer = desktop ('desk': whole as live, no probe, no guard);
@@ -27,7 +26,7 @@
  *  gated render's median CPU over GUARD.renderMs for GUARD.n windows of GUARD.win s in a row: step down to MID (the stand-ins are
  *  requested at once; whole stays on until they are ready or GUARD.wait s passed, so nothing vanishes before its stand-in is there).
  * URL: ?tier=strong|mid|weak forces the tier (the guard still runs on touch devices); ?lag_whole=1 = strong, ?lag_whole=0 = never
- *  strong; ?lag_far=0 = no stand-ins (MID = live's phone rule), ?lag_far=1 = stand-ins also on weak (as live); ?lag=0 = all off.
+ *  strong; ?lag_far=0 = no stand-ins; ?lag=0 = all off.
  * Pure (tests/whole-tiers.cjs): no imports (this chunk imports nothing first-load).
  */
 export type Tier='strong'|'mid'|'weak';
@@ -73,10 +72,10 @@ export function probeVerdict(r:readonly (readonly [number,number])[],gaps:readon
 export function createTierCtl(cls0:TierClass,q:ReturnType<typeof tierQuery>,auto=PHONE_TIERS_AUTO){
  /* REL-10 hold: without the automatic path (or ?tier=auto) a non-desktop device is weak = live */
  const cls:TierClass=cls0!=='desk'&&!auto&&!q.auto&&!q.force&&q.whole!=='1'?'weak':cls0;
- const farOk=!q.off&&q.far==='1'/* REL-10: MID's stand-ins only on request (look check) */,wholeOk=!q.off&&q.whole!=='0';
+ const farOk=!q.off&&q.far!=='0'/* FAR-LAND (Dec 24 2026): the stand-ins are ON for every phone that is not strong. REL-10 had them only on request: they drew black (far.ts glowOf) */,wholeOk=!q.off&&q.whole!=='0';
  const S={cls,tier:'weak' as Tier,whole:false,far:false,stage:'set' as 'probe'|'set'|'down',why:'',probe:null as null|ReturnType<typeof probeVerdict>,
   guard:cls!=='desk',trips:0,downAt:-1,t:0,bad:0,win:[] as number[],winT:0,pr:[] as [number,number][],pg:[] as number[],pT:0};
- const set=(t:Tier,why:string)=>{S.tier=t;S.why=why;if(t==='strong'){S.whole=wholeOk;S.far=!S.whole&&!q.off&&q.far==='1';}else if(t==='mid'){S.whole=false;S.far=farOk;}/* MID's longer distance + hold: index.ts / content.ts read tier==='mid' */else{S.whole=false;S.far=!q.off&&q.far==='1';}};
+ const set=(t:Tier,why:string)=>{S.tier=t;S.why=why;if(t==='strong'){S.whole=wholeOk;S.far=!S.whole&&farOk;}else if(t==='mid'){S.whole=false;S.far=farOk;}/* MID's longer distance + hold: index.ts / content.ts read tier==='mid' */else{S.whole=false;S.far=farOk;}};
  if(cls==='desk'){/* desktop: as live (wholeOn / farOn) unless forced */set(q.force??'strong',q.force?'forced':'desk');S.guard=false;}
  else if(q.force)set(q.force,'forced');
  else if(q.whole==='1'&&wholeOk)set('strong','lag_whole=1');

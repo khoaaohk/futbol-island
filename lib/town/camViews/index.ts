@@ -464,6 +464,8 @@ function createRuntime(){
  const cg=createContentGate({get whole(){return tc.whole;},get hold(){return tc.tier==='mid'?MID.hold:0;},inStadium:(x,z)=>inBowl(x,z,STADIUM_PAD),bowl:bowlShown,phone,/* FAR-2: the local player's own ride (__fi2.vehicle) is never content */own:()=>{const v=(g.__fi2 as unknown as {vehicle?:{root?:unknown}}|undefined)?.vehicle?.root;return v?[v]:[];}});
  /* FAR-1 (lag_far, default OFF; only with the camera views): the island's far layer (far.ts, inside this lazy chunk), loaded after the first
     low-view frames, kept resident, drawn past farNear inside the gate's render */
+ /** FAR-LAND: the real pieces go first: the far file waits while area packs are fetched / uploaded (areaResidency.ts read-out) */
+ const areaBusy=()=>{const a=(g as unknown as {__fiArea?:()=>{phase:string;pending:number;queue:number}}).__fiArea?.();return !!a&&(a.phase==='phase1'||a.pending>0||a.queue>0);};
  let farL:FarLayer|null=null,farAsked=false;/* REL-10: stand-ins wanted = tc.far (live: farOn()&&!whole); drawn only while not whole */let farOnGate=false;let wrapped:unknown=null,seen=-1,miss=0,capSet:number|null=null,capTown=Infinity;
  /* CAM-P0h (the cost after P0g): the island's load diagnostics (lib/graphics/loadDiag.ts) put renderer.render back to what it was when
     they started, 31 s after load: a wrap made before that was dropped and never made again (wrapped===r), so the low views drew the
@@ -586,7 +588,7 @@ function createRuntime(){
   {const low=d.writing&&(d.target==='behind'||d.target==='eye');if(low){wrap((F as unknown as {renderer?:{render:(s:unknown,c:unknown)=>unknown}}).renderer);let sc=pl.root as unknown as CNode;while(sc.parent)sc=sc.parent;
     const h=cam.position.y-Math.min(floorY,WATER_Y);{const q=cam.quaternion;cg.S.fx=-2*(q.x*q.z+q.w*q.y);cg.S.fy=-2*(q.y*q.z-q.w*q.x);cg.S.fz=-(1-2*(q.x*q.x+q.y*q.y));cg.S.half=Math.atan(Math.tan(cam.fov*Math.PI/360)*Math.max(1,cam.aspect));cg.S.budget=budgetOff?Infinity:phone?BUDGET.phone:BUDGET.desktop;}
     if(tc.far&&!farAsked){farAsked=true;farL=createFarLayer({phone,comic:farComic()});}
-    if(farL)farL.tick(sc as never,s2Land()?'s2':'comic',dt);
+    if(farL)farL.tick(sc as never,s2Land()?'s2':'comic',farL.S.state==='wait'&&areaBusy()?0:dt);
     /* REL-10: the tier step (probe / guard: __fi2.heat = lib/graphics/islandHeat.ts) and the far layer plugged in only while not whole */
     {const ht=(F as unknown as {heat?:{tier?:number;saver?:boolean}}).heat;const wasW=tc.whole;tc.frame(dt,ht?.tier??0,!!ht?.saver,!!farL?.ready());if(wasW&&!tc.whole)cg.soften();/* REL-10 (D): no pop storm on a step-down */tagState.whole=tc.whole;/* REL-10: the full globe on the strong tier (globeView.ts globeFull) */(g as unknown as {__fiWhole?:boolean}).__fiWhole=tc.whole;const fo=!!farL&&tc.far&&!tc.whole;if(fo!==farOnGate){farOnGate=fo;if(!fo)farL?.off();cg.setFar(fo?farL:null);}}
     cg.frame(sc,cam,true,contentDist(fr.land?LAND_GUARD.far/* LANDREL heat guard */:tc.tier==='mid'&&!xs?MID.far:lowFar/* REL-10: MID's longer content distance */,h,cam.far,xs?XS_CAP:Infinity,phone?CONTENT_K.phone:CONTENT_K.desktop),cam.far,dt);
@@ -724,7 +726,7 @@ export function gaitWanted(q=typeof location==='undefined'?'':location.search){t
  *  lag_far on by default there (?lag_far=0 off); flip only after the build + audit + a real phone (FAR-4.md).
  *  REL-10: the runtime now takes the tier controller (tier.ts: MID draws the stand-ins by default); farOn / wholeOn are kept as the
  *  live rule for the WEAK / desktop tiers (tier.ts reproduces them; tests/whole-tiers.cjs checks the two agree). */
-export const FAR_DEFAULT=false;
+export const FAR_DEFAULT=true;
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&(p.get('lag_far')==='1'||FAR_DEFAULT&&p.get('lag_far')!=='0');}catch{return false;}}
 /** ONE-ARM: lag_onehill, default ON: the hill drawn once more, lower, where the lens looks out of a steep bank; =0 = the gap stays open (tests/camviews-ride.cjs) */
 export function hillWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_onehill')!=='0';}catch{return true;}}
