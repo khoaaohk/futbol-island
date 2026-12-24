@@ -382,8 +382,8 @@ export function createRideSim(o:RideOptions={}){
  }
 
 
- function step(i:RideInput){
-  const dt=STEP;S.time+=dt;if(young>0){young=Math.max(0,young-dt/2.6);waveForm.u[11]=ease(young);}S.pt+=dt;
+ function step(i:RideInput,dt=STEP){
+  S.time+=dt;if(young>0){young=Math.max(0,young-dt/2.6);waveForm.u[11]=ease(young);}S.pt+=dt;
   switch(S.phase){
    case'sit':case'paddle':S.joy=Math.max(0,S.joy-dt/2.2);before(i,dt);break;
    case'lift':lift(i,dt);break;
@@ -400,13 +400,13 @@ export function createRideSim(o:RideOptions={}){
   was=i.hold;
  }
  const tAtX2=(D:number,x:number)=>tAtX(x,D);
- let left=0;
  /** "Big waves": the next one is the giant (or the set starts small again). One that is already near rolls by first. */
  const big=(on:boolean)=>{if(o.level!==undefined||S.phase!=='sit'&&S.phase!=='paddle'&&S.phase!=='back')return false;ahead=null;/* chosen again below */steeredRides=on?9:0;S.level=on?3:0;if(on?S.kind==='giant':S.kind==='friendly')return true;if(S.phase==='back')next(farOut()+9,false),passed=true;else if(!S.letGo&&!passed&&S.eta>3.2){S.letGo=true;S.grade='';}return true;};
  S.x=o.first===false?30:17;S.seaX=0;const far=S.x;next(far,o.first!==false);S.waveNo=1;place(-1);
  return{state:S,step,mates,big,
   /** Advance by a frame; never more than a tenth of a second, so a hiccup does not throw anybody off. */
-  update(dt:number,i:RideInput){left+=Math.min(.1,Math.max(0,dt));let n=0;while(left>=STEP){left-=STEP;step(i);n++;}return n;},
+  /** One picture: the time since the last one, all of it, in equal steps of at most STEP. Whole steps with a rest kept for later moved everything 1, 2 or 3 steps from picture to picture: on a phone, and in slow water, the sea and the lens shook. */
+  update(dt:number,i:RideInput){const all=Math.min(.1,Math.max(0,dt)),n=Math.ceil(all/STEP-1e-6);for(let k=0;k<n;k++)step(i,all/n);return Math.max(0,n);},
   /** For films and tests: fall now, for this reason. */
   fall,
   /** A tap while you come up: on the board at once. */
