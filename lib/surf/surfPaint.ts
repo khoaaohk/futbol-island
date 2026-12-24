@@ -63,9 +63,11 @@ const REEF = `${HEAD}uniform float uTop;
 const vec2 SUN=vec2(-.52,.85);
 vec3 pal(float h){return h<.30?vec3(.96,.44,.56):h<.52?vec3(.99,.62,.30):h<.72?vec3(.62,.47,.86):h<.94?vec3(.98,.84,.48):vec3(.42,.70,.56);}
 // the nearest head of one size: x = distance over its own radius (1 = its edge), y = its number, zw = place on it
+// where corals grow; the place is bent first, else a patch has straight sides along the coarse lattice (10 m on the reef)
+float meadow(vec2 u){u+=.10*(vec2(noise(u,vec2(5.),61.),noise(u,vec2(5.),67.))-.5)+.05*(vec2(noise(u,vec2(11.),71.),noise(u,vec2(11.),73.))-.5);return noise(u,vec2(3.,2.),53.)*.66+noise(u,vec2(7.),59.)*.34;}
 vec4 heads(vec2 u,float n,float s,float size,float keep){vec2 p=u*n,i=floor(p),f=p-i;vec4 best=vec4(9.);
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=mod(i+g,vec2(n))+s;float h=hash(c),h2=hash(c+31.7),h3=hash(c+77.1);
-  vec2 at=(mod(i+g,vec2(n))+.2+.6*vec2(h2,h3))/n;float grow=noise(at,vec2(3.,2.),53.)*.66+noise(at,vec2(7.),59.)*.34;if(grow<keep+.10*(h-.5))continue;
+  vec2 at=(mod(i+g,vec2(n))+.2+.6*vec2(h2,h3))/n;float grow=meadow(at);if(grow<keep+.10*(h-.5))continue;
   vec2 r=f-g-.2-.6*vec2(h2,h3);float a=atan(r.y,r.x),k=size*(.55+.45*h)*(1.+.13*sin(a*3.+h*40.)+.10*sin(a*5.+h2*40.)+.07*sin(a*9.+h3*40.));float d=length(r)/k;if(d<best.x)best=vec4(d,h,r/k);}
  return best;}
 float fish(vec2 u,out float kind){vec2 n=vec2(7.),p=u*n,i=floor(p),f=p-i;float d=9.;kind=0.;
@@ -88,7 +90,7 @@ void main(){vec2 u=vUv,w=vec2(noise(u,vec2(14.),3.),noise(u,vec2(14.),37.))-.5,w
   float fa=1.-smoothstep(.82,1.12,fi);c=mix(c,kf>.93?vec3(.95,.66,.36):vec3(.20,.44,.56),fa*.85);o=vec4(c,max(e1,fa*.8));
  }else{
   // sand in soft ridges, broad pale and darker places
-  float wide=noise(u,vec2(3.,2.),53.)*.66+noise(u,vec2(7.),59.)*.34,rid=sin((u.x*39.+u.y*14.+w.x*5.+w.y*3.)*6.2831853)*.5+.5,gr=noise(u,vec2(130.),7.);
+  float wide=meadow(u),rid=sin((u.x*39.+u.y*14.+w.x*5.+w.y*3.)*6.2831853)*.5+.5,gr=noise(u,vec2(130.),7.);
   vec3 c=mix(vec3(.93,.87,.70),vec3(1.,.97,.84),smoothstep(.2,.8,rid*.55+.45*noise(u,vec2(12.),5.)));c*=.97+.06*gr;
   c=mix(c,vec3(.44,.62,.62),smoothstep(.54,.66,wide)*.38);// turf between the corals
   float ch=smoothstep(.34,.20,noise(u+w*.05,vec2(3.,2.),83.));c=mix(c,vec3(.34,.56,.68),ch*.40);// the darker channels
