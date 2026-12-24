@@ -144,11 +144,11 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
  if(kind<4.5){// off the edge of the lip: single drops all along it and, now here, now there, a burst from one place; the wind takes them back over the wave
   float j=floor(aSeed.x*8.),sd=fract(aSeed.x*8.),steady=step(.66,aSeed.y),T=mix(1.5+.19*j,mix(.9,1.7,sd),steady),n=t/T+mix(j*.37,aSeed.y*31.,steady),u=fract(n),f0=floor(n),h=fract(sin(f0*12.98+aSeed.z*78.2+sd*31.)*4375.85),h2=fract(h*57.31),h3=fract(h*913.7),h4=fract(h*317.9),hb=fract(sin(f0*7.13+j*3.7)*917.3);
   float late=mix(.45*h4*h4,0.,steady),age=u*T-late,on=mix(step(.25,fract(hb*71.)),1.,steady),D=mix(mix(-L*.35,1.7,hb)+(h+h2-1.)*.42,mix(-L*.3,1.7,h),steady)-vp*max(age+late,0.)/H;/* the drop falls WITH the water of the lip it came off, so its way is counted from the edge as it is now; fixed to the sea it was overtaken and hung inside the tunnel */
-  float b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f),hi=waveCrest(D,L);int s=int(i+.5);float nose=mix(s==2?57.:58.,s==1?57.:58.,s==0?0.:g),kf=fract(nose);int k=int(nose);if(aSeed.z<.70||h4>.42)k+=int((aSeed.z<.70?9.:5.)*fract(h2*7.7));/* also from the underside, up to row 66: that is the edge one sees from the tunnel */float at_=(float(k)-59.)/10.;
+  float b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f),hi=waveCrest(D,L);int s=int(i+.5);float nose=mix(s==2?57.:58.,s==1?57.:58.,s==0?0.:g),kf=fract(nose);int k=int(nose);if(aSeed.z<.70||h4>.30)k+=int((aSeed.z<.70?9.:5.)*fract(h2*7.7));/* also from the underside, up to row 66: that is the edge one sees from the tunnel */float at_=(float(k)-59.)/10.;
   #define ROW(T_,K_) mix(texelFetch(T_,ivec2(K_,s),0),texelFetch(T_,ivec2(K_,s+1),0),g)
   vec2 c=mix(ROW(uWaveTab,k),ROW(uWaveTab,k+1),kf).xy,out_=lipOut(b);float zs=uRun.z+dir*D*H;
   vec3 p=vec3((c*vec2(1.,hi)-out_*exp(-at_*at_)*lipBack(zs,uBig.w,t,b)+vec2(1.25,-1.)*ROW(uWaveArc,k).z)*H,dir*D*H);
-  float puff=step(.70,aSeed.z),tuft=puff*step(.42,h4)/* small torn white water that sits on the edge */,thread=step(.65,aSeed.z)*(1.-puff),burst=1.-steady,small=1.-h3;
+  float puff=step(.70,aSeed.z),tuft=puff*step(.30,h4)/* small torn white water that sits on the edge */,thread=step(.65,aSeed.z)*(1.-puff),burst=1.-steady,small=1.-h3;
   vec3 v=(vec3(out_*mix(.15,1.5,h2)*(.5+burst),0.)+vec3(0.,mix(-.5+.5*h4,.3+1.7*h4,burst*step(.4,h2)),(h-.5)*1.8*(.4+burst)))*q*(1.-.7*steady*step(.5,h4));
   if(puff>.5)v=(vec3(out_*.5,0.)*q+vec3(0.,.5+.5*h4,h-.5))*(1.-.45*tuft)-vec3(0.,.75*tuft,0.);p+=v*age;p.x-=puff>.5?0.:mix(.2,.9,small)*age*age;p.y-=mix(mix(1.2,2.6,burst),0.,puff)*age*age;
   float end=smoothstep(1.02,1.35,b)*smoothstep(3.05,2.75,b)*on*step(0.,age),span=T-.45,w=clamp(age/span,0.,1.);
@@ -174,6 +174,11 @@ void main(){
  if(vK.x>1.5){float y=vU.y*2.-1.,x=vU.x,wide=mix(.30,1.,smoothstep(-1.,.55,x))/* round in front, thin behind: a drop, no pill */,q=x*x+y*y/(wide*wide);if(q>1.)discard;gl_FragColor=vec4(mix(mix(uShade,uBody,.35),uFoam,smoothstep(.75,.05,length(vec2(x-.25,y+.2)))),smoothstep(1.,.15,q)*mix(.45,.95,smoothstep(-1.,.4,x)));
  #include <colorspace_fragment>
  return;}
+ if(vK.w>0.){// mist and tufts at the lip: one look into the picture, no lighting of their own, they carry the light
+  vec2 p_=vec2(vU.x,vU.y*2.-1.);float r_=length(p_);if(r_>=1.)discard;vec4 f=texture2D(uFoamTex,vK.yz-vec2(0.,vI.z*.35)+vI.xy);float h_=f.b*.75+f.a*.25,a_=smoothstep(0.,.55,1.-r_-.55*(1.-h_)-.1*vI.z)*vI.w;if(a_<.012)discard;
+  gl_FragColor=vec4(mix(mix(uShade,uFoam,smoothstep(.2,.7,h_)),uFoam*.72+uSunCol*.42*vK.w,.70),a_);
+  #include <colorspace_fragment>
+  return;}
  float u=vI.z,round_=vK.x,x=vU.x,v=vU.y;vec2 at=vK.yz-vec2(0.,u*.35)+vI.xy;vec4 f=texture2D(uFoamTex,at),g=texture2D(uFoamTex,mat2(1.9,-2.3,2.3,1.9)*at+vI.yx);float h=f.b*.6+g.b*.4,d;
  if(round_>.5){float y=v*2.-1.;d=1.-length(vec2(x,y))-.55*(1.-h)-.1*u;}
  else{// every burst has its own fingers: how high the water stands at this place of it
@@ -181,6 +186,6 @@ void main(){
   float top=(.42+1.05*fing)*(1.-x*x*x*x)*(1.-.35*x*x);d=(top-v)*.9-.34*(1.-h)*(.25+v)-(.34*(1.-g.a)+.22)*u*(.4+v)-.17*(.6-g.a)*(.3+v)+.05;d*=smoothstep(1.,.7,abs(x));}
  float al=smoothstep(0.,mix(.34,.55,round_),d)*vI.w*(round_>.5?1.:smoothstep(.02,.40,v+.30*(1.-x*x)-.16)*.96);if(al<.012)discard;
  vec3 V=normalize(vZ),Y=normalize(cross(V,vX));vec2 b=vec2(x*.75,(round_>.5?v*2.-1.:v*1.1-.35)*.8)+(f.xy-.5)*.8+(g.xy-.5)*.4;vec3 N=normalize(vX*b.x+Y*b.y+V*.75);
- vec3 c=foamLight(N,V,h,(1.-smoothstep(0.,.35,d))*.35,0.);if(vK.w>0.)c=mix(c,uFoam*.72+uSunCol*.42*vK.w,.70);/* the fine mist at the lip has the light in it */gl_FragColor=vec4(mix(c,mix(uLow,uBody,.45),haze(distance(cameraPosition,vP))),al);
+ vec3 c=foamLight(N,V,h,(1.-smoothstep(0.,.35,d))*.35,0.);gl_FragColor=vec4(mix(c,mix(uLow,uBody,.45),haze(distance(cameraPosition,vP))),al);
  #include <colorspace_fragment>
 }`;
