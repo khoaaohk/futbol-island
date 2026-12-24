@@ -23,9 +23,11 @@
 /* the ring closes on the surfer: the moment to let go */
 .ring{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .12s;pointer-events:none}
 .ring i,.ring b{position:absolute;left:-46px;top:-46px;box-sizing:border-box;width:92px;height:92px;border-radius:50%}
-.ring b{border:5px solid #fff8e6}
-.ring i{border:6px solid var(--btn-gold,#e9c16b);transform:scale(var(--k,1))}
-.ring:not([data-now=no]) i,.ring:not([data-now=no]) b{border-color:#8fe0a0}
+/* thin, see-through lines of light: the surfer stays in sight behind them */
+.ring{--c:255 248 230}
+.ring b,.ring i{border:2px solid rgb(var(--c)/.62);box-shadow:0 0 12px 2px rgb(var(--c)/.55),inset 0 0 12px 1px rgb(var(--c)/.4)}
+.ring i{--c:255 214 120;border-width:1.5px;transform:scale(var(--k,1))}
+.ring:not([data-now=no]) i,.ring:not([data-now=no]) b{--c:140 255 170;border-color:rgb(var(--c)/.8);box-shadow:0 0 18px 3px rgb(var(--c)/.75),inset 0 0 16px 2px rgb(var(--c)/.5)}
 .stick{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .15s;pointer-events:none}
 .stick i{position:absolute;left:-58px;top:-58px;box-sizing:border-box;width:116px;height:116px;border:3px solid #fff8e6;border-radius:50%;opacity:.45}
 .stick b{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;background:#fff8e6;opacity:.8;transform:translate(var(--x,0),var(--y,0))}
