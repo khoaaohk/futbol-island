@@ -131,9 +131,56 @@ export function waveTable(hollow: number): WaveTable {
   return table;
 }
 
+/* ------------------------------------------------------------------------------------------------------------------------------------
+ * THE FORM: no wave is even. On top of the five curves lie travelling lumps: the crest is higher here and lower there, the lip falls earlier or later, the tunnel breathes
+ * wider and narrower, the wall has bumps. One wave stands in the world, so its form is ONE thing shared by everybody (drawing, board, hand, lens): the world sets it once a
+ * frame with setWaveForm, everything else only asks waveAt, sideView, stageOf, crestHeight and their GLSL twins. Without a world it rests as at time 0.
+ */
+export interface WaveForm {
+  /** six times four numbers, the shader's uForm: [0] crest, long lumps (per D, phase, share, how much is missing far ahead) [1] crest, short lumps [2] lip earlier / later [3] tunnel width; w = height of the bumps in H [4], [5] two bumps (along D, along t, phase) */
+  u: Float32Array;
+}
+const shared = globalThis as unknown as { __surfForm?: WaveForm };
+/** Shared by every copy of this file on the page (tests load several). */
+export const waveForm: WaveForm = (shared.__surfForm ??= { u: new Float32Array(24) });
+/** Four characters: share of the long and short lumps, how unevenly the lip falls (D), breath of the tunnel, bumps on the wall (m), length of the long lumps (m). */
+const CHARACTERS = [
+  { long: 0.04, short: 0.03, lip: 0.17, breath: 0.05, bump: 0.12, span: 25 }, // the usual one
+  { long: 0.03, short: 0.022, lip: 0.1, breath: 0.03, bump: 0.08, span: 30 }, // a long clean wall
+  { long: 0.055, short: 0.025, lip: 0.2, breath: 0.06, bump: 0.12, span: 24 }, // two peaks
+  { long: 0.042, short: 0.03, lip: 0.2, breath: 0.075, bump: 0.16, span: 24 }, // steep, restless
+] as const;
+/** `no` = number of the wave (its own look), clock = seconds that never jump, lag = 1 right after a change of wave: far ahead its lumps then only grow in (0 = all there). */
+export function setWaveForm(H: number, no = 0, clock = 0, lag = 0): void {
+  const r = (n: number) => { const v = Math.sin(no * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); }, T = 2 * Math.PI, u = waveForm.u, c = CHARACTERS[((no % 4) + 4) % 4];
+  const per = (m: number) => (T * H) / m, turn = (n: number, speed: number) => (((r(n) + clock * speed) % 1) + 1) % 1 * T;
+  const k3 = per(13 + 5 * r(9)), big = Math.max(1, Math.sqrt(H / 5.8)); // on a giant they are longer and lower: who waits in front of it is thrown about enough
+  // the lumps come towards the rider at about a third of the speed of the breaking point: high and low places are ridden through
+  u.set([per(c.span * big), turn(1, 0.105), c.long / big, Math.max(0.35, lag), per((11 + 3 * r(8)) * big), turn(2, 0.2), c.short / big, 0, k3, turn(3, 0.16), Math.min(c.lip, 0.4 / k3), 0, per(19), turn(4, 0.09), c.breath, c.bump / H,
+    per(7.3), 9, turn(5, 0.35), 0, per(4.4), -17, turn(6, 0.52), 0]);
+}
+if (!waveForm.u[0]) setWaveForm(9); // at rest: the form of the biggest wave, where the lens has least room
+const wave3 = [0, 0];
+/** Smooth 0..1 and its slope. */
+const soft = (a: number, b: number, v: number, o: number[]) => { const q = clamp((v - a) / (b - a), 0, 1); o[0] = q * q * (3 - 2 * q); o[1] = (6 * q * (1 - q)) / (b - a); return o; };
+/** The D the stage is read at: a little ahead or behind. Only where the lip is about to fall or has fallen: who waits in front of the wall is lifted calmly. */
+const lipD = (D: number) => { const u = waveForm.u; if (D >= 2.4) return D; soft(0.9, 2.4, D, wave3); return D + (1 - wave3[0]) * u[10] * Math.sin(u[8] * D + u[9]); };
+const lipSlope = (D: number) => { const u = waveForm.u, a = u[8] * D + u[9]; if (D >= 2.4) return 1; soft(0.9, 2.4, D, wave3); return 1 + u[10] * ((1 - wave3[0]) * u[8] * Math.cos(a) - wave3[1] * Math.sin(a)); };
+/** Sideways: the breath of the tunnel and the bumps. Adds to P = [x, y, dx/dt, dy/dt] and gives dx/dD (over what the stage does). */
+function bendSide(D: number, t: number, L: number, P: number[]): number {
+  const u = waveForm.u, x = P[0], ax = Math.abs(x), o = wave3;
+  soft(-0.8, 0.6, -D, o); const i0 = o[0], i1 = -o[1]; soft(L + 1, L + 3, -D, o); const in_ = i0 * (1 - o[0]), inD = i1 * (1 - o[0]) + i0 * o[1];
+  soft(2, 4.5, ax, o); const f = x * (1 - o[0]), fx = 1 - o[0] - ax * o[1], sn = Math.sin(u[12] * D + u[13]), cs = Math.cos(u[12] * D + u[13]), q = u[14] * in_ * sn, qD = u[14] * (inD * sn + in_ * u[12] * cs);
+  soft(4, 9, D, o); const v0 = 1 - o[0], v1 = -o[1]; soft(L + 0.7, L + 2.2, -D, o); const v = v0 * (1 - o[0]), vD = v1 * (1 - o[0]) + v0 * o[1];
+  soft(0.58, 0.68, t, o); const w0 = o[0], w1 = o[1]; soft(0.84, 0.92, t, o); const w = w0 * (1 - o[0]), wt = w1 * (1 - o[0]) - w0 * o[1];
+  const a = u[16] * D + u[17] * t + u[18], b = u[20] * D + u[21] * t + u[22], B = u[15] * (0.62 * Math.sin(a) + 0.38 * Math.sin(b)), BD = u[15] * (0.62 * u[16] * Math.cos(a) + 0.38 * u[20] * Math.cos(b)), Bt = u[15] * (0.62 * u[17] * Math.cos(a) + 0.38 * u[21] * Math.cos(b));
+  P[0] = x + q * f + v * w * B; P[2] = P[2] * (1 + q * fx) + v * (wt * B + w * Bt); P[4] = 1 + q * fx;
+  return qD * f + w * (vD * B + v * BD);
+}
+
 /** Stage from D (2.4): straight lines between fixed places; the open tunnel is `tunnelLen` long. */
 export function stageOf(D: number, tunnelLen: number): number {
-  const e = 1.7 + tunnelLen;
+  const e = 1.7 + tunnelLen; D = lipD(D);
   if (D >= 5) return 0;
   if (D >= 0.6) return (5 - D) / 4.4;
   if (D >= -0.5) return 1 + (0.6 - D) / 1.1;
@@ -145,37 +192,36 @@ export function stageOf(D: number, tunnelLen: number): number {
 
 /** d stage / d D (never positive). */
 export function stageSlope(D: number, tunnelLen: number): number {
-  const e = 1.7 + tunnelLen;
+  const e = 1.7 + tunnelLen, k = lipSlope(D); D = lipD(D);
   if (D >= 5) return 0;
-  if (D >= 0.6) return -1 / 4.4;
-  if (D >= -0.5) return -1 / 1.1;
-  if (D >= -1.7) return -1 / 1.2;
-  if (D >= -e) return -0.05 / tunnelLen;
-  if (D >= -e - 2) return -0.475;
+  if (D >= 0.6) return -k / 4.4;
+  if (D >= -0.5) return -k / 1.1;
+  if (D >= -1.7) return -k / 1.2;
+  if (D >= -e) return (-0.05 * k) / tunnelLen;
+  if (D >= -e - 2) return -0.475 * k;
   return 0;
 }
 
 /** The D at which a stage is reached (inverse of stageOf). */
 export function dOfStage(b: number, tunnelLen: number): number {
-  const e = 1.7 + tunnelLen;
-  if (b <= 0) return 5;
-  if (b <= 1) return 5 - 4.4 * b;
-  if (b <= 2) return 0.6 - 1.1 * (b - 1);
-  if (b <= 3) return -0.5 - 1.2 * (b - 2);
-  if (b <= 3.05) return -1.7 - (tunnelLen * (b - 3)) / 0.05;
-  return -e - (2 * (Math.min(b, 4) - 3.05)) / 0.95;
+  const e = 1.7 + tunnelLen, E = b <= 0 ? 5 : b <= 1 ? 5 - 4.4 * b : b <= 2 ? 0.6 - 1.1 * (b - 1) : b <= 3 ? -0.5 - 1.2 * (b - 2) : b <= 3.05 ? -1.7 - (tunnelLen * (b - 3)) / 0.05 : -e - (2 * (Math.min(b, 4) - 3.05)) / 0.95;
+  let D = E; for (let i = 0; i < 6; i++) D -= (lipD(D) - E) / lipSlope(D); return D;
 }
 
 /**
- * Height along the crest, 1 wherever anyone rides (from the end of the foam roll to D = 6).
+ * Height along the crest: about 1 wherever anyone rides, a few percent higher and lower in the lumps of the form.
  * Far ahead the swell gets lower, far behind the foam roll sinks away: the wave has two ends you can see.
  */
-export function crestHeight(D: number, tunnelLen: number): number {
+export function crestHeight(D: number, tunnelLen: number): number { return crestEnds(D, tunnelLen) * lumps(D); }
+const crestHeightSlope = (D: number, tunnelLen: number) => crestEndsSlope(D, tunnelLen) * lumps(D) + crestEnds(D, tunnelLen) * lumpsSlope(D);
+const lumps = (D: number) => { const u = waveForm.u; soft(4, 9, D, wave3); return 1 + (1 - u[3] * wave3[0]) * (u[2] * Math.sin(u[0] * D + u[1]) + u[6] * Math.sin(u[4] * D + u[5])); };
+const lumpsSlope = (D: number) => { const u = waveForm.u, a = u[0] * D + u[1], b = u[4] * D + u[5]; soft(4, 9, D, wave3); return (1 - u[3] * wave3[0]) * (u[2] * u[0] * Math.cos(a) + u[6] * u[4] * Math.cos(b)) - u[3] * wave3[1] * (u[2] * Math.sin(a) + u[6] * Math.sin(b)); };
+/** The two ends of the wave, without lumps: also the height of every other swell of the sea. */
+function crestEnds(D: number, tunnelLen: number): number {
   const a = clamp((D - 6) / 16, 0, 1), c = clamp((-4.7 - tunnelLen - D) / 14, 0, 1);
   return 1 - 0.55 * a * a * (3 - 2 * a) - 0.8 * c * c * (3 - 2 * c);
 }
-
-function crestHeightSlope(D: number, tunnelLen: number): number {
+function crestEndsSlope(D: number, tunnelLen: number): number {
   const a = clamp((D - 6) / 16, 0, 1), c = clamp((-4.7 - tunnelLen - D) / 14, 0, 1);
   return (-0.55 * 6 * a * (1 - a)) / 16 + (0.8 * 6 * c * (1 - c)) / 14;
 }
@@ -185,7 +231,7 @@ export const peelZ = (time: number, spec: WaveSpec) => spec.dir * spec.peelSpeed
 export const dOfZ = (z: number, time: number, spec: WaveSpec) => (spec.dir * z - spec.peelSpeed * time) / spec.H;
 export const zOfD = (D: number, time: number, spec: WaveSpec) => spec.dir * (D * spec.H + spec.peelSpeed * time);
 
-const A = [0, 0, 0, 0], B = [0, 0, 0, 0];
+const A = [0, 0, 0, 0], B = [0, 0, 0, 0], BENT = [0, 0, 0, 0, 1];
 
 /** Side view at D, in units of H: x, y, dx/dt, dy/dt. Exact curve, no table steps. */
 export function sideView(D: number, t: number, spec: WaveSpec, out: number[] = [0, 0, 0, 0]): number[] {
@@ -194,6 +240,7 @@ export function sideView(D: number, t: number, spec: WaveSpec, out: number[] = [
   evalCurve(C[i], t, A); evalCurve(C[i + 1], t, B);
   out[0] = mix(A[0], B[0], g); out[1] = mix(A[1], B[1], g) * high;
   out[2] = mix(A[2], B[2], g); out[3] = mix(A[3], B[3], g) * high;
+  BENT[0] = out[0]; BENT[2] = out[2]; bendSide(D, t, spec.tunnelLen, BENT); out[0] = BENT[0]; out[2] = BENT[2];
   return out;
 }
 
@@ -205,10 +252,11 @@ export function waveAt(D: number, t: number, time: number, spec: WaveSpec, out: 
   const { H, tunnelLen, dir } = spec, C = waveTable(spec.hollow).controls;
   const b = stageOf(D, tunnelLen), i = Math.min(3, Math.floor(b)), f = b - i, g = f * f * (3 - 2 * f);
   evalCurve(C[i], t, A); evalCurve(C[i + 1], t, B);
-  const high = crestHeight(D, tunnelLen), x = mix(A[0], B[0], g), y = mix(A[1], B[1], g);
-  const tx = mix(A[2], B[2], g), ty = mix(A[3], B[3], g) * high;
+  const high = crestHeight(D, tunnelLen), y = mix(A[1], B[1], g);
+  BENT[0] = mix(A[0], B[0], g); BENT[2] = mix(A[2], B[2], g); const xD = bendSide(D, t, tunnelLen, BENT), x = BENT[0];
+  const tx = BENT[2], ty = mix(A[3], B[3], g) * high;
   const dg = 6 * f * (1 - f) * stageSlope(D, tunnelLen) * dir; // d blend / d(z / H)
-  const zx = (B[0] - A[0]) * dg, zy = (B[1] - A[1]) * dg * high + y * crestHeightSlope(D, tunnelLen) * dir;
+  const zx = (B[0] - A[0]) * dg * BENT[4] + xD * dir, zy = (B[1] - A[1]) * dg * high + y * crestHeightSlope(D, tunnelLen) * dir;
   out.D = D; out.t = t; out.stage = b;
   out.pos.x = x * H; out.pos.y = y * high * H; out.pos.z = zOfD(D, time, spec);
   const tl = 1 / (Math.hypot(tx, ty) || 1);
@@ -253,11 +301,14 @@ export const waterSpeedAt = (y: number, H: number) => Math.sqrt(Math.max(0, wave
 
 /**
  * The same formulas for the vertex shader. Needs `uniform sampler2D uWaveTab` (97 x 5, RGBA float, nearest),
- * `uniform sampler2D uWaveArc` (97 x 5, R float, nearest), uWave = (H, tunnelLen, dir, peel z times dir).
+ * `uniform sampler2D uWaveArc` (97 x 5, R float, nearest), uWave = (H, tunnelLen, dir, peel z times dir), uForm = waveForm.u (6 vec4; left at 0 the wave is even).
  */
 export const WAVE_GLSL = /* glsl */ `
+uniform vec4 uForm[6];
+float waveSoft(float q){ return q * q * (3.0 - 2.0 * q); }
+float waveLipD(float D){ return D + (1.0 - waveSoft(clamp((D - 0.9) / 1.5, 0.0, 1.0))) * uForm[2].z * sin(uForm[2].x * D + uForm[2].y); }
 float waveStage(float D, float L){
-  float e = 1.7 + L;
+  float e = 1.7 + L; D = waveLipD(D);
   if (D >= 5.0) return 0.0;
   if (D >= 0.6) return (5.0 - D) / 4.4;
   if (D >= -0.5) return 1.0 + (0.6 - D) / 1.1;
@@ -267,24 +318,46 @@ float waveStage(float D, float L){
   return 4.0;
 }
 float waveStageSlope(float D, float L){
-  float e = 1.7 + L;
+  float e = 1.7 + L, q = clamp((D - 0.9) / 1.5, 0.0, 1.0), a = uForm[2].x * D + uForm[2].y, k = 1.0 + uForm[2].z * ((1.0 - waveSoft(q)) * uForm[2].x * cos(a) - 4.0 * q * (1.0 - q) * sin(a)); D = waveLipD(D);
   if (D >= 5.0) return 0.0;
-  if (D >= 0.6) return -1.0 / 4.4;
-  if (D >= -0.5) return -1.0 / 1.1;
-  if (D >= -1.7) return -1.0 / 1.2;
-  if (D >= -e) return -0.05 / L;
-  if (D >= -e - 2.0) return -0.475;
+  if (D >= 0.6) return -k / 4.4;
+  if (D >= -0.5) return -k / 1.1;
+  if (D >= -1.7) return -k / 1.2;
+  if (D >= -e) return -0.05 * k / L;
+  if (D >= -e - 2.0) return -0.475 * k;
   return 0.0;
 }
-float waveCrest(float D, float L){
+float waveEnds(float D, float L){
   float a = clamp((D - 6.0) / 16.0, 0.0, 1.0);
   float c = clamp((-4.7 - L - D) / 14.0, 0.0, 1.0);
   return 1.0 - 0.55 * a * a * (3.0 - 2.0 * a) - 0.8 * c * c * (3.0 - 2.0 * c);
 }
-float waveCrestSlope(float D, float L){
+float waveEndsSlope(float D, float L){
   float a = clamp((D - 6.0) / 16.0, 0.0, 1.0);
   float c = clamp((-4.7 - L - D) / 14.0, 0.0, 1.0);
   return -0.55 * 6.0 * a * (1.0 - a) / 16.0 + 0.8 * 6.0 * c * (1.0 - c) / 14.0;
+}
+float waveCrest(float D, float L){
+  float q = waveSoft(clamp((D - 4.0) / 5.0, 0.0, 1.0));
+  return waveEnds(D, L) * (1.0 + (1.0 - uForm[0].w * q) * (uForm[0].z * sin(uForm[0].x * D + uForm[0].y) + uForm[1].z * sin(uForm[1].x * D + uForm[1].y)));
+}
+float waveCrestSlope(float D, float L){
+  float r = clamp((D - 4.0) / 5.0, 0.0, 1.0), a = uForm[0].x * D + uForm[0].y, b = uForm[1].x * D + uForm[1].y, h = uForm[0].z * sin(a) + uForm[1].z * sin(b), m = 1.0 - uForm[0].w * waveSoft(r);
+  return waveEndsSlope(D, L) * (1.0 + m * h) + waveEnds(D, L) * (m * (uForm[0].z * uForm[0].x * cos(a) + uForm[1].z * uForm[1].x * cos(b)) - uForm[0].w * 1.2 * r * (1.0 - r) * h);
+}
+`;
+/** bendSide for the vertex shader (after WAVE_GLSL): x and dx/dt are changed, the answer is (dx/dD to add, factor for the stage's own dx/dD). */
+export const WAVE_BEND_GLSL = /* glsl */ `
+vec2 waveSmooth(float a, float b, float v){ float q = clamp((v - a) / (b - a), 0.0, 1.0); return vec2(q * q * (3.0 - 2.0 * q), 6.0 * q * (1.0 - q) / (b - a)); }
+vec2 waveBend(float D, float t, float L, inout float x, inout float xt){
+  vec2 i = waveSmooth(-0.8, 0.6, -D), o = waveSmooth(L + 1.0, L + 3.0, -D), k = waveSmooth(2.0, 4.5, abs(x));
+  float in_ = i.x * (1.0 - o.x), inD = -i.y * (1.0 - o.x) + i.x * o.y, f = x * (1.0 - k.x), fx = 1.0 - k.x - abs(x) * k.y;
+  float sn = sin(uForm[3].x * D + uForm[3].y), cs = cos(uForm[3].x * D + uForm[3].y), q = uForm[3].z * in_ * sn, qD = uForm[3].z * (inD * sn + in_ * uForm[3].x * cs);
+  i = waveSmooth(4.0, 9.0, D); o = waveSmooth(L + 0.7, L + 2.2, -D); float v = (1.0 - i.x) * (1.0 - o.x), vD = -i.y * (1.0 - o.x) + (1.0 - i.x) * o.y;
+  i = waveSmooth(0.58, 0.68, t); o = waveSmooth(0.84, 0.92, t); float w = i.x * (1.0 - o.x), wt = i.y * (1.0 - o.x) - i.x * o.y;
+  float a = uForm[4].x * D + uForm[4].y * t + uForm[4].z, b = uForm[5].x * D + uForm[5].y * t + uForm[5].z, A = uForm[3].w, B = A * (0.62 * sin(a) + 0.38 * sin(b)), BD = A * (0.62 * uForm[4].x * cos(a) + 0.38 * uForm[5].x * cos(b)), Bt = A * (0.62 * uForm[4].y * cos(a) + 0.38 * uForm[5].y * cos(b));
+  x += q * f + v * w * B; xt = xt * (1.0 + q * fx) + v * (wt * B + w * Bt);
+  return vec2(qD * f + w * (vD * B + v * BD), 1.0 + q * fx);
 }
 `;
 
@@ -335,9 +408,9 @@ export function swellAt(x: number, z: number, time: number, spec: WaveSpec, sea:
     const bend = free * (3.2 * Math.sin(a1) + 1.1 * Math.sin(a2)), bendZ = free * W96 * (3.2 * Math.cos(a1) + 2.2 * Math.cos(a2));
     const part = 1 - free * (0.22 - 0.22 * Math.sin(a1 * 2 + 1.3)), partZ = free * 0.44 * W96 * Math.cos(a1 * 2 + 1.3);
     const steep = step3(5, 0.6, D), u = (x + k * sea.gap + bend) / own - 0.05, wide = u < 0 ? 3.9 : 3.2 - 1.1 * steep, v = u / wide, e = Math.max(0, 1 - v * v);
-    const far = 1 - step3(400, 1100, -x), low = k > 0 ? 1 : 0.03 /* a broken one runs on as a low roll */, top = 0.94 * own * crestHeight(D, spec.tunnelLen) * far * low, bell = e * e * e, slope = (-6 * v * e * e) / (wide * own);
+    const far = 1 - step3(400, 1100, -x), low = k > 0 ? 1 : 0.03 /* a broken one runs on as a low roll */, top = 0.94 * own * crestEnds(D, spec.tunnelLen) * far * low, bell = e * e * e, slope = (-6 * v * e * e) / (wide * own);
     out.D = D; out.v = clamp(v, -1, 1); out.y = top * part * bell; out.sx = top * part * slope;
-    out.sz = 0.94 * far * low * crestHeightSlope(D, spec.tunnelLen) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
+    out.sz = 0.94 * far * low * crestEndsSlope(D, spec.tunnelLen) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
     const s5 = clamp((5 - D) / 4.4, 0, 1); if (u > 0) out.sz += (top * part * 6 * v * v * e * e * 1.1 * 6 * s5 * (1 - s5) * dir) / (4.4 * own * wide); // it steepens along the crest
   }
   // chop: short, low, with the wind, over the ground (not with the wave)
@@ -367,9 +440,9 @@ void swellAt(float x, float z, float way, float H, float L, float dir, float nea
     float bend = free * (3.2 * sin(a1) + 1.1 * sin(a2)), bendZ = free * W * (3.2 * cos(a1) + 2.2 * cos(a2));
     float part = 1.0 - free * (0.22 - 0.22 * sin(a1 * 2.0 + 1.3)), partZ = free * 0.44 * W * cos(a1 * 2.0 + 1.3);
     float steep = 1.0 - smoothstep(0.6, 5.0, D), u = (x + k * uSea.x + bend) / own - 0.05, wide = u < 0.0 ? 3.9 : 3.2 - 1.1 * steep, v = u / wide, e = max(0.0, 1.0 - v * v);
-    float far = 1.0 - smoothstep(400.0, 1100.0, -x), low = k > 0.0 ? 1.0 : 0.03, top = 0.94 * own * waveCrest(D, L) * far * low, bell = e * e * e, slope = -6.0 * v * e * e / (wide * own);
+    float far = 1.0 - smoothstep(400.0, 1100.0, -x), low = k > 0.0 ? 1.0 : 0.03, top = 0.94 * own * waveEnds(D, L) * far * low, bell = e * e * e, slope = -6.0 * v * e * e / (wide * own);
     swD = D; swV = clamp(v, -1.0, 1.0); swY = top * part * bell; swX = top * part * slope;
-    swZ = 0.94 * far * low * waveCrestSlope(D, L) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
+    swZ = 0.94 * far * low * waveEndsSlope(D, L) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
     float s5 = clamp((5.0 - D) / 4.4, 0.0, 1.0); if (u > 0.0) swZ += top * part * 6.0 * v * v * e * e * 1.1 * 6.0 * s5 * (1.0 - s5) * dir / (4.4 * own * wide);
   }
   float w = smoothstep(5.4, 7.0, abs(x) / H) * (1.0 - smoothstep(120.0, 260.0, abs(x))), t = uSeaD.z, X = x + uSea.w;

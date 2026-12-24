@@ -4,7 +4,7 @@
  * up the face and round the lip at the speed of the sea. No reflections, no copies of the screen, no second pass, nothing see-through.
  */
 import * as T from 'three';
-import { TROUGH_T, SWELL_GLSL, WAVE_GLSL, WAVE_ROWS, WAVE_STAGES, waveSpeed, waveTable, type WaveSpec } from './waveShape';
+import { TROUGH_T, SWELL_GLSL, WAVE_BEND_GLSL, WAVE_GLSL, WAVE_ROWS, WAVE_STAGES, waveSpeed, waveTable, type WaveSpec } from './waveShape';
 import { REEF_TILE } from './surfPaint';
 import { SKY_GLSL, type SurfUniforms } from './surfLight';
 
@@ -83,7 +83,7 @@ export function waveGeometry(tier: SurfTier, H: number): T.BufferGeometry {
   return geo;
 }
 
-const VERT = `${WAVE_GLSL}${SWELL_GLSL}
+const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}
 uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;
 varying vec3 vP,vN,vFl,vI,vT;varying vec4 vFo;
 void main(){
@@ -97,7 +97,7 @@ void main(){
  vec4 A=texelFetch(uWaveTab,ivec2(k,s),0),B=texelFetch(uWaveTab,ivec2(k,s+1),0),c=mix(A,B,g),q=mix(texelFetch(uWaveArc,ivec2(k,s),0),texelFetch(uWaveArc,ivec2(k,s+1),0),g);
  if(fract(position.x)>.3&&!net){vec4 A1=texelFetch(uWaveTab,ivec2(k+1,s),0),B1=texelFetch(uWaveTab,ivec2(k+1,s+1),0),c1=mix(A1,B1,g);vec2 m=.5*(c.xy+c1.xy)+(c.zw-c1.zw)/768.;
   q=.5*(q+mix(texelFetch(uWaveArc,ivec2(k+1,s),0),texelFetch(uWaveArc,ivec2(k+1,s+1),0),g));A.xy=.5*(A.xy+A1.xy);B.xy=.5*(B.xy+B1.xy);c=vec4(m,.5*(c.zw+c1.zw));}
- vec2 zz=(B.xy-A.xy)*6.*f*(1.-f)*waveStageSlope(D,L)*dir;zz.y=zz.y*hi+c.y*waveCrestSlope(D,L)*dir;
+ vec2 zz=(B.xy-A.xy)*6.*f*(1.-f)*waveStageSlope(D,L)*dir;if(!net){vec2 bent=waveBend(D,t,L,c.x,c.z);zz.x=zz.x*bent.y+bent.x*dir;}zz.y=zz.y*hi+c.y*waveCrestSlope(D,L)*dir;
  vec2 tt=vec2(c.z,c.w*hi);vec3 N=normalize(vec3(-tt.y,tt.x,zz.x*tt.y-zz.y*tt.x)),P=vec3(c.x*H,c.y*hi*H,dir*D*H);
  vec4 swell=vec4(0.);
  if(net){P.x+=e;float away=length(vec2(P.x-uLens.x,P.z-uLens.y)),fall=exp(-abs(e)/(1.2*H));swellAt(P.x,uRun.z+P.z,D*H,H,L,dir,1.-smoothstep(25.,45.,away));

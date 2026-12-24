@@ -1,5 +1,6 @@
 /** Sun, sky and water colours of the surf page by time of day (linear light). Sky colours = the island's own (comicSky.ts COMIC_SKY, islandLighting.ts): the water mirrors what the dome shows. */
 import * as T from 'three';
+import { waveForm } from './waveShape';
 import { COMIC_SKY } from '../graphics/comicSky';
 import type { TimeOfDay } from '../town/fishing/timeOfDay';
 /** The player's own Day / Sunset / Night setting. */
@@ -42,6 +43,7 @@ export const surfUniforms = () => ({
   uCalm: { value: 0 },
   /** size of one picture point as an angle (radians): how fine a copy of a picture can be seen */ uPix: { value: .001 },
   /** towards the sun, level */ uSunH: { value: new T.Vector2(0, 1) },
+  /** the lumps of the wave (waveShape.ts waveForm): six vec4, one shared list */ uForm: { value: waveForm.u },
   /** H, tunnelLen, dir, peelSpeed / waveSpeed */ uWave: { value: new T.Vector4() },
   /** seconds; metres the water has run (wrapped); metres along the crest of the breaking point (wrapped); hollow */ uRun: { value: new T.Vector4() },
 });
