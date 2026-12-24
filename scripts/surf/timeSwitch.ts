@@ -11,7 +11,8 @@ const world = () => (window as unknown as { __surfRide?: { world: SurfWorld } })
 const style = document.createElement('style');
 style.textContent = `.surf-time{position:fixed;z-index:41;right:max(18px,env(safe-area-inset-right));top:calc(76px + env(safe-area-inset-top,0px));display:flex;gap:8px}
 .surf-time button{--face:#fff1d3;--edge:#d9bf85;box-sizing:border-box;min-width:44px;height:44px;padding:0 12px;border:3px solid var(--btn-rim,#fff2cd);border-radius:999px;background:var(--face);color:var(--btn-ink,#244d40);box-shadow:0 4px 0 var(--edge);font:800 14px/1 var(--btn-font,ui-rounded,-apple-system,Arial,sans-serif);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.surf-time button[aria-pressed=true]{--face:var(--btn-gold,#e9c16b);--edge:var(--btn-gold-edge,#a8863d)}.surf-time button:active{translate:0 3px;box-shadow:0 1px 0 var(--edge)}.surf-time button:focus-visible{outline:3px solid #244d40;outline-offset:2px}`;
+.surf-time button[aria-pressed=true]{--face:var(--btn-gold,#e9c16b);--edge:var(--btn-gold-edge,#a8863d)}.surf-time button:active{translate:0 3px;box-shadow:0 1px 0 var(--edge)}.surf-time button:focus-visible{outline:3px solid #244d40;outline-offset:2px}
+@media (max-width:700px){.surf-time{right:auto;top:auto;left:max(14px,env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom,0px));gap:6px}.surf-time button{padding:0 10px}}`;
 const row = document.createElement('div'); row.className = 'surf-time'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Time of day');
 // the water takes every touch as steering: this row keeps its own
 for (const e of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click', 'keydown']) row.addEventListener(e, v => v.stopPropagation());
