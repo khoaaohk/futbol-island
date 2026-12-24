@@ -8029,3 +8029,7 @@ The fifth camera choice (lib/surf/rideShot.ts) reuses the duck dive's scene whil
 ## Surf water, lip edge and spray (Dec 23 2026, branch surf-water, not deployed)
 
 The see-through ribbon under the lip (surf-mist) is replaced by an uneven edge in the wave's own mesh and by spray inside the existing `surf-drops` draw; no draw was added. Mist and tufts at the lip use one texture look-up and no lighting. Bare water on the Mac GPU at 390x760, ratio 2, phone tier, against 374c94b99, one run: tunnel +44 %, beach +43 % (before this change +39 % and +38 %). The +35 % goal is not reached, and nothing was measured on an iPhone.
+
+## REEF-TROPICAL: the shore reef as patches (Dec 23 2026, only with `?sea_surf=1`, branch reef-tropical, not deployed)
+
+`lib/town/water/reefTropical.ts` (lazy, about 11 KB gzip with its shapes) replaces the four scattered plants of the clear window with five merged cluster shapes; the first download only gets `reefSwitch.ts` and small hooks. Phone budget 7,800 coral triangles, near patches whole, far patches one piece. Straight beach on the phone tier: 9,230 -> 7,666 coral triangles, draws in the window not above before. Maths / texture reads a pixel (static count, tests/reef-tropical.cjs): bed 558/4 -> sand 316/4 or reef ground 363/6; coral 387/3 -> 218/1; see-through sea 1850/9 -> 1909/9 (the uneven edge, + 3 %), sea plus bed together lower. The patch map (256 x 256) is redrawn only when the window steps on (20 m). Static counts and Mac pictures say nothing about iPhone heat: not measured on a phone.
