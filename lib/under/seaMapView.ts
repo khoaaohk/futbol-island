@@ -27,7 +27,7 @@ export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};pi
  for(const m of SEA_PLACES_MARKED)at(put(m).e,m.x,m.z);
  return{
   /** Paint one piece (call it once a piece, between two pictures). */
-  piece(p:Piece){const m=paintPiece(p,o.piece),c=document.createElement('canvas');c.width=m.w;c.height=m.h;c.getContext('2d')!.putImageData(new ImageData(m.data as Uint8ClampedArray<ArrayBuffer>,m.w,m.h),0,0);c.style.cssText=`left:${p.x0-o.origin.x}px;top:${p.z0-o.origin.z}px;width:${o.piece+.3}px;height:${o.piece+.3}px`;layer.prepend(c);done++;},
+  piece(p:Piece){const m=paintPiece(p,o.piece),c=document.createElement('canvas');c.width=m.w;c.height=m.h;c.getContext('2d')!.putImageData(new ImageData(m.data,m.w,m.h),0,0);c.style.cssText=`left:${p.x0-o.origin.x}px;top:${p.z0-o.origin.z}px;width:${o.piece+.3}px;height:${o.piece+.3}px`;layer.prepend(c);done++;},
   get painted(){return done;},
   ping(x:number,z:number){ring.style.left=x+'px';ring.style.top=z+'px';ring.removeAttribute('data-go');void ring.offsetWidth;ring.setAttribute('data-go','');},
   /** A few times a second. `k` = screen points a metre. */

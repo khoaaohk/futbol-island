@@ -102,7 +102,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  /** The other pieces: each is unpacked, then its floor, then its plants, a picture apart. */
  const rest=async()=>{const ps=await Promise.allSettled(STRETCH_PIECES.slice(1).map(async([i,j])=>{const p=await load(i,j);await bite(()=>add(p));}));for(const r of ps)if(r.status==='rejected')console.warn(r.reason);await bite(settle);};
  // ---- The eye: all of it is in eye.ts.
- const eyes=createEye(camera,S,{floor,push:(p,r)=>push(p,r,true),sight}),follow=(dt:number)=>{gather(S.x,S.z);eyes.frame(dt,{hold:input.hold,changing:craft.busy&&H.mode!=='sub',craft:inSub,reduced:!!o.reduced,seat:sub&&H.here?seat.set(0,SEAT+.47,.30).applyMatrix4(sub.root.matrixWorld):null});};
+ const eyes=createEye(camera,S,{floor,push:(p,r)=>push(p,r,true),sight}),follow=(dt:number)=>{gather(S.x,S.z);eyes.frame(dt,{hold:input.hold,changing:craft.busy&&H.mode!=='sub',craft:inSub,reduced:!!o.reduced,seat:sub&&H.here?seat.set(0,SEAT+.32,-.02).applyMatrix4(sub.root.matrixWorld):null});};
  const hemi=new T.HemisphereLight('#ffffff','#7fb6c4',2.2),sun=new T.DirectionalLight('#fff3d8',1.7);sun.position.copy(U.uSunDir.value).multiplyScalar(10);scene.add(hemi,sun);const fog=new T.Fog('#139fc6',4,60);scene.fog=fog;
  const got=new Set<FindId>();let where='',breathe=0,goalSide=0;const gp=new T.Vector3();let goalInv:T.Matrix4|null=null;
  /** What is in view besides the plants, so that they can be kept under the limits before anything is drawn. */
@@ -179,7 +179,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   floor,
   step(dt:number){dt=Math.min(dt,.1);U.uTime.value+=dt;const t=U.uTime.value;if(dt>0){gather(S.x,S.z);if(travel.goal!==wayWas){wayWas=travel.goal;rush.off();brake=false;charge=-1;lamp=null;eyes.view=viewIn(seen,travel.goal);}if(charge>=0)charge+=dt;ping.step(dt);
     input.boost=rush.step(dt)&&travel.goal!=='swim';input.brake=brake&&travel.goal==='jet';travel.step(dt);const was=craft.busy;craft.step(dt,input);if(!was&&!craft.busy)swim.step(dt,input);else{swim.still();S.boost=H.boost;}
-    own.step(dt,travel.now==='swim'&&S.under>.3,eyes.within>.5?1.75:1.12);const b=own.state;balls.own(b.x,b.y,b.z,b.r*b.k,S.yaw,b.turn);if(b.at==='free'){if(through(1,b.x,b.y,b.z))scored(b.x,b.y,b.z);const v=Math.hypot(b.vx,b.vy,b.vz);if(v>2.5){wash-=dt*7;if(wash<0){wash=1;motes.puff(b.x,b.y,b.z,t,1);}}}
+    own.step(dt,travel.now==='swim'&&S.under>.3,eyes.within>.5?2.3:1.12);const b=own.state;balls.own(b.x,b.y,b.z,b.r*b.k,S.yaw,b.turn);if(b.at==='free'){if(through(1,b.x,b.y,b.z))scored(b.x,b.y,b.z);const v=Math.hypot(b.vx,b.vy,b.vz);if(v>2.5){wash-=dt*7;if(wash<0){wash=1;motes.puff(b.x,b.y,b.z,t,1);}}}
     {const g=ping.glow;U.uPing.value.set(ping.x,ping.y,ping.z,ping.r);U.uPingCol.value.set(1.1,2.7,2.6).multiplyScalar(ping.live?Math.min(1,g*1.6):0);}}
    inSub+=((H.mode==='in'||H.mode==='sub'?1:0)-inSub)*(1-Math.exp(-dt*(H.mode==='in'||H.mode==='out'?2.2:3.2)));if(dt>0)craftLook(dt,t);
    if(world.autoCamera)follow(dt);{const n=eyes.within;if(sub)sub.uniforms.uIn.value=n>.35?1:0;}camera.updateMatrixWorld();U.uCam.value.copy(camera.position);U.uDiver.value.set(S.x,S.y,S.z);setMood(U,-camera.position.y);setBeams(U,camera.getWorldDirection(eyeDir));

@@ -30,6 +30,6 @@ export function createOwnBall(place:BallPlace,s:SwimState,on:(e:OwnEvent)=>void=
    age+=dt;const v=flyBall(b,dt,place),d=Math.hypot(b.x-s.x,b.y-s.y,b.z-s.z);
    if(!told&&(v<.9||age>5)){told=true;on({pass:Math.hypot(b.x-x0,b.z-z0),firm:power});}
    // you swim up to it: it is yours again; left behind, it waits a while and comes back out of the pack
-   if(age>.55&&d<1.35&&out){b.at='feet';on('received');}else if(!out||d>22||age>14){b.at='pack';wait=.6;}},
+   if(age>.55&&d<1.35&&out){b.at='feet';on('received');}else if(!out||d>15||age>7){b.at='pack';wait=.6;}},
  };}
 export type OwnBall=ReturnType<typeof createOwnBall>;
