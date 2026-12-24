@@ -5,7 +5,7 @@
  */
 import {getSoundVolume,isSoundEnabled} from '../games/sound';
 export function createUnderSound(){
- let ctx:AudioContext|null=null,out:GainNode,low:BiquadFilterNode,hush:GainNode,hum:GainNode,motor:GainNode|null=null,folds:GainNode|null=null,tone:OscillatorNode[]=[],gone=false,checked=0;
+ let ctx:AudioContext|null=null,out:GainNode,low:BiquadFilterNode,hush:GainNode,hum:GainNode,motor:GainNode|null=null,folds:GainNode|null=null,tone:OscillatorNode[]=[],gone=false,checked=0,touched=false;
  const volume=()=>isSoundEnabled()?getSoundVolume():0;
  const build=()=>{const c=ctx=new AudioContext();out=c.createGain();out.gain.value=0;const soft=c.createDynamicsCompressor();out.connect(soft).connect(c.destination);
   // brown noise, four seconds, its ends eased into each other
@@ -17,10 +17,12 @@ export function createUnderSound(){
  /** One round bubble: a short tone that slides up. */
  const blip=(at:number,f:number,g:number)=>{const c=ctx!,o=c.createOscillator(),a=c.createGain();o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(f*1.9,at+.09);a.gain.setValueAtTime(0,at);a.gain.linearRampToValueAtTime(g,at+.012);a.gain.exponentialRampToValueAtTime(.0004,at+.13);o.connect(a).connect(out);o.start(at);o.stop(at+.15);};
  const on=()=>!!ctx&&ctx.state==='running'&&!document.hidden&&volume()>0;
- const vis=()=>{if(!ctx)return;if(document.hidden)void ctx.suspend();else if(volume()>0)void ctx.resume();};document.addEventListener('visibilitychange',vis);
+ const vis=()=>{if(!ctx)return;if(document.hidden)void ctx.suspend();else if(touched&&volume()>0)void ctx.resume();};document.addEventListener('visibilitychange',vis);
  return{
+  /** Behind the load: opening the sound card takes 60 to 80 ms, which would be a hitch on the first tap. It stays silent (suspended) until a touch wakes it. */
+  prepare(){if(gone||ctx||volume()===0)return;try{build();if(ctx!.state==='running')void ctx!.suspend();}catch{ctx=null;}},
   /** Call from a touch. */
-  wake(){if(gone||volume()===0)return;try{if(!ctx)build();if(ctx!.state!=='running')void ctx!.resume();}catch{ctx=null;}},
+  wake(){if(gone||volume()===0)return;touched=true;try{if(!ctx)build();if(ctx!.state!=='running')void ctx!.resume();}catch{ctx=null;}},
   bubbles(n=6){if(!on())return;const t=ctx!.currentTime;for(let i=0;i<n;i++)blip(t+i*.075+Math.random()*.05,260+Math.random()*420,.05);},
   splash(){if(!on())return;const t=ctx!.currentTime;low.frequency.cancelScheduledValues(t);low.frequency.setValueAtTime(3200,t);low.frequency.exponentialRampToValueAtTime(360,t+1.3);this.bubbles(14);},
   /** Something comes out of the backpack (or goes back in): the pack pops, a row of soft panel clicks upward (or down), a round knock as it shuts. */
