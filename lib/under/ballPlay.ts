@@ -4,14 +4,14 @@
  */
 import {PASS} from './actions';
 import type {SwimState} from './swim';
-export type BallPlace={floor(x:number,z:number):number;/** Push the point out of everything solid (writes p). */push(p:{x:number;y:number;z:number},r:number):void};
+export type BallPlace={floor(x:number,z:number):number;/** Push the point out of everything solid (writes p). */push(p:{x:number;y:number;z:number},r:number):void;/** A ball flies on without you: what is solid round HERE counts now. */near?(x:number,z:number):void};
 export type Flying={x:number;y:number;z:number;vx:number;vy:number;vz:number;r:number;/** Turned (rad): round the way it goes. */turn:number};
 /** One step of a ball through the water: it slows, bounces softly off the floor and off solid things, stays under the water line. Its speed. */
-export function flyBall(b:Flying,dt:number,place:BallPlace,sink=.35){const n=Math.max(1,Math.ceil(Math.hypot(b.vx,b.vy,b.vz)*dt/.25)),u=dt/n,k=Math.exp(-u*PASS.drag);
- for(let i=0;i<n;i++){b.vx*=k;b.vy=b.vy*k-sink*u;b.vz*=k;b.x+=b.vx*u;b.y+=b.vy*u;b.z+=b.vz*u;const x=b.x,y=b.y,z=b.z;place.push(b,b.r);const dx=b.x-x,dy=b.y-y,dz=b.z-z,l=Math.hypot(dx,dy,dz);
+export function flyBall(b:Flying,dt:number,place:BallPlace,sink=.35){const n=Math.max(1,Math.ceil(Math.hypot(b.vx,b.vy,b.vz)*dt/.25)),u=dt/n;place.near?.(b.x,b.z);
+ for(let i=0;i<n;i++){const k=Math.exp(-u*(PASS.drag+PASS.quad*Math.hypot(b.vx,b.vy,b.vz)));b.vx*=k;b.vy=b.vy*k-sink*u;b.vz*=k;b.x+=b.vx*u;b.y+=b.vy*u;b.z+=b.vz*u;const x=b.x,y=b.y,z=b.z;place.push(b,b.r);const dx=b.x-x,dy=b.y-y,dz=b.z-z,l=Math.hypot(dx,dy,dz);
   if(l>1e-4){const nx=dx/l,ny=dy/l,nz=dz/l,v=b.vx*nx+b.vy*ny+b.vz*nz;if(v<0){b.vx-=1.55*v*nx;b.vy-=1.55*v*ny;b.vz-=1.55*v*nz;}}
   const f=place.floor(b.x,b.z)+b.r*.8;if(b.y<f){b.y=f;if(b.vy<0)b.vy*=-.45;b.vx*=1-Math.min(1,u*2);b.vz*=1-Math.min(1,u*2);}if(b.y>-.05){b.y=-.05;if(b.vy>0)b.vy=0;}}
- b.turn+=Math.hypot(b.vx,b.vz)*dt/b.r;return Math.hypot(b.vx,b.vy,b.vz);}
+ /* faster than this the eye sees it stand still */b.turn+=Math.min(24,Math.hypot(b.vx,b.vz)/b.r)*dt;return Math.hypot(b.vx,b.vy,b.vz);}
 export type OwnEvent={pass:number;firm:number}|'received';
 export const OWN_R=.24;
 /** Your ball. `k` = its size (0 = in the pack). */
@@ -30,6 +30,6 @@ export function createOwnBall(place:BallPlace,s:SwimState,on:(e:OwnEvent)=>void=
    age+=dt;const v=flyBall(b,dt,place),d=Math.hypot(b.x-s.x,b.y-s.y,b.z-s.z);
    if(!told&&(v<.9||age>5)){told=true;on({pass:Math.hypot(b.x-x0,b.z-z0),firm:power});}
    // you swim up to it: it is yours again; left behind, it waits a while and comes back out of the pack
-   if(age>.55&&d<1.35&&out){b.at='feet';on('received');}else if(!out||d>15||age>7){b.at='pack';wait=.6;}},
+   if(age>.55&&d<1.35&&out){b.at='feet';on('received');}else if(!out||d>30||age>7){b.at='pack';wait=.6;}},
  };}
 export type OwnBall=ReturnType<typeof createOwnBall>;

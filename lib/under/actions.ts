@@ -36,5 +36,5 @@ export function createPing(){let t=99,x=0,y=0,z=0;return{
  /** Does the map show something at this place now? */
  shows(a:number,c:number){const d=Math.hypot(a-x,c-z);return d<PING.reach&&t*PING.speed>=d&&t<d/PING.speed+PING.show;}};}
 /** One long press fills a pass from soft to firm. */
-export const PASS={fill:.8,soft:4.6,firm:12.5,drag:.95} as const;
+export const PASS={fill:.8,soft:9.2,firm:25,/** The water takes this share of its speed a second ... */drag:.75,/** ... and this much more the faster it is: a hard shot flashes away and then hangs in the water. */quad:.035} as const;
 export const passPower=(held:number)=>Math.max(0,Math.min(1,(held-.12)/PASS.fill));
