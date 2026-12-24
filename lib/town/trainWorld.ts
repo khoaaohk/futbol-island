@@ -806,13 +806,9 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vTubeW;').replace('#include <project_vertex>','#include <project_vertex>\nvTubeW=(modelMatrix*vec4(transformed,1.)).xyz;');
    sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
 uniform float uTubeIn;uniform float uTubeNight;varying vec3 vTubeW;float tubeNear=0.;uniform vec4 uLamp[${NL}];uniform vec4 uTrainLamp;
-// Rail fixes (Nov 26 2026): no depth pull any more (it was 1.2 m toward the camera so a hill triangle crossing the bore by the off-centre
-// west portal never covered it; the portals now stand on the line, so none does). With the pull the bore drew OVER whatever was in it
-// (a walker, a train) seen from the cutting; and without gl_FragDepth the tube keeps early depth testing.
-bool tubeThru(vec3 P,vec2 n){float dc=dot((cameraPosition-P).xz,n),df=dot((vTubeW-P).xz,n);if(df<.4)return true;if(dc>0.)return false;tubeNear=max(tubeNear,step(df,2.9));
+${''/* Rail fixes (Nov 26 2026): no depth pull any more (it was 1.2 m toward the camera so a hill triangle crossing the bore by the off-centre west portal never covered it; the portals now stand on the line, so none does). With the pull the bore drew OVER whatever was in it (a walker, a train) seen from the cutting; and without gl_FragDepth the tube keeps early depth testing. */}bool tubeThru(vec3 P,vec2 n){float dc=dot((cameraPosition-P).xz,n),df=dot((vTubeW-P).xz,n);if(df<.4)return true;if(dc>0.)return false;tubeNear=max(tubeNear,step(df,2.9));
  vec3 X=cameraPosition+(vTubeW-cameraPosition)*(-dc/(df-dc));float lat=abs(dot((X-P).xz,vec2(n.y,-n.x)));
-// the arch and a 0.6 m band round it (the headwall hides the band where it stands: it only closes any sliver at the ring)
-float R2=${HW.toFixed(2)}+.6;return lat<R2&&X.y-P.y<${SPR.toFixed(2)}+sqrt(max(R2*R2-lat*lat,0.));}`)
+${''/* the arch and a 0.6 m band round it (the headwall hides the band where it stands: it only closes any sliver at the ring) */}float R2=${HW.toFixed(2)}+.6;return lat<R2&&X.y-P.y<${SPR.toFixed(2)}+sqrt(max(R2*R2-lat*lat,0.));}`)
     .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>\nfloat tubeOut=0.;if(uTubeIn<.5&&!tubeThru(${mouthGl(W,1)})&&!tubeThru(${mouthGl(E,-1)})){if(tubeNear<.5)discard;tubeOut=1.;}`)
     // Rail fixes (owner 150): the hill is cut out of the first ~2.6 m behind each portal (summitIsleWorld), so from above that hole
     // showed the sky (the vault there was discarded: not seen through the arch). The vault's first 2.9 m now draws there, in shade.
@@ -822,13 +818,7 @@ float R2=${HW.toFixed(2)}+.6;return lat<R2&&X.y-P.y<${SPR.toFixed(2)}+sqrt(max(R
  for(int j=-2;j<=2;j++){vec3 d=vTubeW-uLamp[clamp(k+j,0,${NL-1})].xyz;float d2=dot(d,d);L+=${LAMP_CORE.k.toFixed(2)}*exp(-d2/${LAMP_CORE.r2.toFixed(2)})+${LAMP_POOL.k.toFixed(2)}*exp(-d2/${LAMP_POOL.r2.toFixed(1)});}
  L=L/(1.+.45*L);
  float m=clamp(min(a,${chordL.toFixed(2)}-a)/8.,0.,1.);
- // Nov 27 2026 (owner 202: "this beginning light is way brighter than the others"): the lining's daylight near each mouth (baked: endK
- // in the vertex colours, and the undimmed first 8 m) is by day only; at night it is taken back out, so the first lamp at each end
- // lights the same deep stone as every other lamp.
- // Leftovers A2 (owner 208, by day: "this first light is way stronger than the others"): a lamp's pool is now ADDED light on the deep
- // stone (lk: the lining's colour with the mouth's daylight taken out), never a multiple of the daylit lining near a mouth, so every
- // pool (the first at each end included) is equally strong at any time of day; the daylight stays a plain fade from the opening.
- float lk;{float e=max(exp(-a/5.),exp(-(${chordL.toFixed(2)}-a)/5.)),dk=.36/(.36+.64*e);gl_FragColor.rgb*=mix(1.,dk,uTubeNight);m=max(m,uTubeNight);lk=mix(dk,1.,uTubeNight);}
+${''/* Nov 27 2026 (owner 202: "this beginning light is way brighter than the others"): the lining's daylight near each mouth (baked: endK in the vertex colours, and the undimmed first 8 m) is by day only; at night it is taken back out, so the first lamp at each end lights the same deep stone as every other lamp. Leftovers A2 (owner 208, by day: "this first light is way stronger than the others"): a lamp's pool is now ADDED light on the deep stone (lk: the lining's colour with the mouth's daylight taken out), never a multiple of the daylit lining near a mouth, so every pool (the first at each end included) is equally strong at any time of day; the daylight stays a plain fade from the opening. */} float lk;{float e=max(exp(-a/5.),exp(-(${chordL.toFixed(2)}-a)/5.)),dk=.36/(.36+.64*e);gl_FragColor.rgb*=mix(1.,dk,uTubeNight);m=max(m,uTubeNight);lk=mix(dk,1.,uTubeNight);}
  vec2 td=vTubeW.xz-uTrainLamp.xy;float tl=uTrainLamp.w*exp(-dot(td,td)/45.);
  gl_FragColor.rgb=gl_FragColor.rgb*(mix(1.,.62,m)+lk*L*1.45*vec3(1.,.8,.55))+vec3(1.,.93,.74)*tl*.55;}
 gl_FragColor.rgb*=1.-.45*tubeOut;`);
@@ -845,8 +835,7 @@ gl_FragColor.rgb*=1.-.45*tubeOut;`);
  vec3 day=mix(vec3(1.,.95,.86),vec3(.15,.2,.3),uTubeNight);float amb=mix(${BORE_LIGHT.amb.toFixed(2)},${BORE_LIGHT.ambNight.toFixed(2)},uTubeNight);
  vec2 td=vTubeW.xz-uTrainLamp.xy;float al=dot(td,D),hy=(vTubeW.y-${(B+1.9).toFixed(2)})/2.8;
  float beam=uTrainLamp.w*smoothstep(-2.,3.,al)*exp(-max(al,0.)/${BORE_LIGHT.beamReach.toFixed(1)})*exp(-hy*hy);
- // one soft knee over all the light (a lamp by a mouth at noon never clips the stone to white: the pools stay pools)
- vec3 lt=vec3(amb)+day*e*${BORE_LIGHT.mouthGain.toFixed(2)}+L*${BORE_LIGHT.poolGain.toFixed(2)}*vec3(1.,.74,.42)+beam*${BORE_LIGHT.beamGain.toFixed(2)}*vec3(1.,.95,.8);lt=lt*${BORE_LIGHT.knee[1].toFixed(2)}/(1.+${BORE_LIGHT.knee[0].toFixed(2)}*lt);
+${''/* one soft knee over all the light (a lamp by a mouth at noon never clips the stone to white: the pools stay pools) */} vec3 lt=vec3(amb)+day*e*${BORE_LIGHT.mouthGain.toFixed(2)}+L*${BORE_LIGHT.poolGain.toFixed(2)}*vec3(1.,.74,.42)+beam*${BORE_LIGHT.beamGain.toFixed(2)}*vec3(1.,.95,.8);lt=lt*${BORE_LIGHT.knee[1].toFixed(2)}/(1.+${BORE_LIGHT.knee[0].toFixed(2)}*lt);
  gl_FragColor.rgb=gl_FragColor.rgb*lt+day*e*e*.03+vec3(1.,.93,.74)*beam*.04;}
 gl_FragColor.rgb*=1.-.45*tubeOut;`);};
   mat.customProgramCacheKey=()=>'train-tunnel-lit'+(CB?'-comic':'');

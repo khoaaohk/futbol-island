@@ -176,8 +176,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.),comicFill=vec3(0.)
 		 cSh=smoothstep(${f(.5-B.shadowEdge)},${f(.5+B.shadowEdge)},cSh);
 		 float cB=(${f(B.halfTone)}*smoothstep(${f(B.shade-.03)},${f(B.shade+.03)},cNL)+${f(1-B.halfTone)}*smoothstep(${f(B.half-B.soft)},${f(B.half+B.soft)},cNL))*cSh;
 		 comicLit=min(comicLit,cB);
-		 // warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour
-		 float cUp=dot(geometryNormal,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));// world up in view space (no matrix multiply)
+${''/* warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour */}		 float cUp=dot(geometryNormal,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));// world up in view space (no matrix multiply)
 		 comicBounce+=comicSun*vec3(1.,.7,.42)*(${f(B.bounce)}*(1.-cB)*saturate(1.-abs(cUp)*1.4));
 		 directLight.color=comicSun*cB/max(cNL,.05);}
 		#endif
@@ -298,34 +297,19 @@ varying vec2 vUv;varying float vUwRow;
 float lin(float d){return uLin.x-d*uLin.y;}// 1 / view depth = (far - d (far - near)) / (near far), its two constants worked out on the CPU (15 ALU less over the five reads: pays for the under-water test)
 float iz(vec2 uv){return lin(texture2D(tDepth,uv).r);}
 void main(){
- // Depth softness (owner Nov 27: "further away things should be a little blur for depth"), tier 1, in this same pass (no extra
- // read): far rises from COMIC_DEPTH.from to .to metres; far ink is thinner and fades sooner, far colour eases toward the
- // horizon colour and loses a little saturation. uSoft 0 (lessons) = the look as before.
- float d0=texture2D(tDepth,vUv).r,c=lin(d0),far=smoothstep(uRange.x,uRange.y,1./c)*uSoft;
+${''/* Depth softness (owner Nov 27: "further away things should be a little blur for depth"), tier 1, in this same pass (no extra read): far rises from COMIC_DEPTH.from to .to metres; far ink is thinner and fades sooner, far colour eases toward the horizon colour and loses a little saturation. uSoft 0 (lessons) = the look as before. */} float d0=texture2D(tDepth,vUv).r,c=lin(d0),far=smoothstep(uRange.x,uRange.y,1./c)*uSoft;
  vec2 o=uTexel*uW*(1.-.4*far);
  float l=iz(vUv-vec2(o.x,0.)),r=iz(vUv+vec2(o.x,0.)),u=iz(vUv+vec2(0.,o.y)),d=iz(vUv-vec2(0.,o.y));
  float lap=(abs(l+r-2.*c)+abs(u+d-2.*c))/c,z=1./c;
- // Ground pixels (alpha 0: groundTint.ts COMIC_GROUND_MARK) are inked only where the jump is many pixels' worth of the ground's own
- // depth slope: an object or a ridge in front, not the fold between two big triangles or the 3 cm step between two ground layers.
- float grad=(min(abs(l-c),abs(r-c))+min(abs(u-c),abs(d-c)))/c;
- // creases (a change of slope on one surface) light, silhouettes (a jump) full; thinner with distance, none on the sky
- float e=max(smoothstep(.0025,.006,lap)*.55,smoothstep(.03,.09,lap));
+${''/* Ground pixels (alpha 0: groundTint.ts COMIC_GROUND_MARK) are inked only where the jump is many pixels' worth of the ground's own depth slope: an object or a ridge in front, not the fold between two big triangles or the 3 cm step between two ground layers. */} float grad=(min(abs(l-c),abs(r-c))+min(abs(u-c),abs(d-c)))/c;
+${''/* creases (a change of slope on one surface) light, silhouettes (a jump) full; thinner with distance, none on the sky */} float e=max(smoothstep(.0025,.006,lap)*.55,smoothstep(.03,.09,lap));
  e*=(1.-smoothstep(uRange.z,uRange.w,z)*uUw.z)*(1.-.6*far);
- // under water (COMIC_UNDERWATER): from above, a pixel whose world height lies below the sea surface carries almost no ink (it is seen
- // THROUGH the water): depth along the view ray x the ray's rise per metre (vUwRow, linear across the screen: worked out per vertex)
- // against the sea level under the camera (uUw.x). In the dive room the ranges above come from the room (near, soft, tinted lines only).
- e*=1.-.93*step(z*vUwRow,uUw.x);
- // the target already holds the finished picture (tone mapped, sRGB): see the target set-up below
- vec4 px=texture2D(tColor,vUv);gl_FragColor=vec4(px.rgb,1.);
- // hill ground (alpha 0.25: Summit Isle's slopes, summitIsleWorld.ts hillMat) adds 0.02 to its own slope here, so a fold in front of a
- // fold (a jump of a few tenths) carries no ink: thin dark lines crossed the hill from the train. Objects (alpha 1) are not ground: unchanged.
- e*=mix(1.,smoothstep(30.,60.,lap/(grad+1e-6+px.a*.08)),step(px.a,.5)*(1.-uOld));
- // ground whose far neighbour lies under the sea (the beach ribbon's / land base's rim over the seabed seen through the water; owner
- // Nov 29, fishing: straight dark lines across the screen at the water's edge): no ink. Objects (alpha 1) and the sky keep theirs.
- {float zf=1./max(min(min(l,r),min(u,d)),1e-6);e*=1.-step(px.a,.5)*(1.-uOld)*step(zf*vUwRow,uUw.x)*step(zf*(uLin.x-uLin.y),.95);}
+${''/* under water (COMIC_UNDERWATER): from above, a pixel whose world height lies below the sea surface carries almost no ink (it is seen THROUGH the water): depth along the view ray x the ray's rise per metre (vUwRow, linear across the screen: worked out per vertex) against the sea level under the camera (uUw.x). In the dive room the ranges above come from the room (near, soft, tinted lines only). */} e*=1.-.93*step(z*vUwRow,uUw.x);
+${''/* the target already holds the finished picture (tone mapped, sRGB): see the target set-up below */} vec4 px=texture2D(tColor,vUv);gl_FragColor=vec4(px.rgb,1.);
+${''/* hill ground (alpha 0.25: Summit Isle's slopes, summitIsleWorld.ts hillMat) adds 0.02 to its own slope here, so a fold in front of a fold (a jump of a few tenths) carries no ink: thin dark lines crossed the hill from the train. Objects (alpha 1) are not ground: unchanged. */} e*=mix(1.,smoothstep(30.,60.,lap/(grad+1e-6+px.a*.08)),step(px.a,.5)*(1.-uOld));
+${''/* ground whose far neighbour lies under the sea (the beach ribbon's / land base's rim over the seabed seen through the water; owner Nov 29, fishing: straight dark lines across the screen at the water's edge): no ink. Objects (alpha 1) and the sky keep theirs. */} {float zf=1./max(min(min(l,r),min(u,d)),1e-6);e*=1.-step(px.a,.5)*(1.-uOld)*step(zf*vUwRow,uUw.x)*step(zf*(uLin.x-uLin.y),.95);}
  float sky=step(.99999,d0),fw=far*(1.-sky);
- // tier 2 (dof=1, default on desktops): a small far-only blur, eight more reads of the same picture, only where far > 0
- if(uDof>0.&&fw>.02){vec2 r=uTexel*uW*uDof*fw;vec3 b=gl_FragColor.rgb*2.;
+${''/* tier 2 (dof=1, default on desktops): a small far-only blur, eight more reads of the same picture, only where far > 0 */} if(uDof>0.&&fw>.02){vec2 r=uTexel*uW*uDof*fw;vec3 b=gl_FragColor.rgb*2.;
   b+=(texture2D(tColor,vUv+r*vec2(1.,1.)).rgb+texture2D(tColor,vUv+r*vec2(-1.,1.)).rgb+texture2D(tColor,vUv+r*vec2(1.,-1.)).rgb+texture2D(tColor,vUv+r*vec2(-1.,-1.)).rgb)*1.5;
   b+=texture2D(tColor,vUv+r*vec2(2.,0.)).rgb+texture2D(tColor,vUv+r*vec2(-2.,0.)).rgb+texture2D(tColor,vUv+r*vec2(0.,2.)).rgb+texture2D(tColor,vUv+r*vec2(0.,-2.)).rgb;
   gl_FragColor.rgb=b/12.;}
