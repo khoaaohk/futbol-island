@@ -11,7 +11,7 @@
  */
 import {createMates} from './rideMates';
 import {createTricks,TRICK} from './rideTricks';
-import {closingIn,pickWave,rushAt,seeded,type RideWave,type WaveKind} from './rideWaves';
+import {closingIn,createSets,pickWave,rushAt,seeded,type RideWave,type WaveKind} from './rideWaves';
 import {DUCK,GUEST_D,createDuck,goneOf,guestWave} from './duckSim';// DUCK hook
 import {TIP_T,TROUGH_T,WAVE_PRESETS,dOfStage,sideView,stageOf,tOfHeight,waveAt,wavePoint,waveSpeed,zOfD,type WavePoint,type WaveSpec} from './waveShape';
 
@@ -122,10 +122,11 @@ export function createRideSim(o:RideOptions={}){
  let catchD=o.first===false?1.15:3.2;const Dcatch=()=>catchD;
 
  /** A giant is seen coming for longer. */
- const farOut=()=>{const l=S.level;return l>2?74:l>1?62:l>0?58:38;};
+ const sets=createSets(seeded((o.seed??1)+977));
+ const farOut=()=>{const l=S.level;return(l>2?74:l>1?62:l>0?58:38)*sets.now.gap;};
  /** The next wave of the set, far out. z stays, so nothing jumps along the coast; x jumps with the frame. */
  const next=(far:number,letGo:boolean)=>{
-  const was0=S.x;S.seaX+=S.x-far;S.x=far;S.letGo=letGo;if(!letGo){wave=o.only??pickWave(S.level,S.stands&&o.level===undefined?wave.kind:'',rnd,dir);S.kind=wave.kind;S.length=wave.length;}mates.jump(far-was0);const guest=S.duck.guest=letGo&&S.stands+S.falls>0;/* DUCK hook: a broken wave to dive under */S.spec=guest?guestWave(dir):letGo?small:wave.spec;measure(S.spec);catchD=guest?GUEST_D:letGo?3.2:1.15;S.waveNo++;passed=false;auto=!letGo&&S.missed>0;armed=false;S.grade='';
+  const was0=S.x;S.seaX+=S.x-far;S.x=far;S.letGo=letGo;if(!letGo){wave=o.only??pickWave(S.level,S.stands&&o.level===undefined?wave.kind:'',rnd,dir,sets.now.size);sets.next(S.level);S.kind=wave.kind;S.length=wave.length;}mates.jump(far-was0);const guest=S.duck.guest=letGo&&S.stands+S.falls>0;/* DUCK hook: a broken wave to dive under */S.spec=guest?guestWave(dir):letGo?small:wave.spec;measure(S.spec);catchD=guest?GUEST_D:letGo?3.2:1.15;S.waveNo++;passed=false;auto=!letGo&&S.missed>0;armed=false;S.grade='';
   approach();
  };
  /** While you wait, the breaking point is wherever it must be to arrive just behind you. */
