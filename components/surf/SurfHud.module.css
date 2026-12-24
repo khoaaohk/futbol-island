@@ -31,18 +31,24 @@
 .foam{position:absolute;inset:0;visibility:hidden;opacity:0;background:linear-gradient(#8fd6ea,#2f8fb8);pointer-events:none}
 .clock{position:absolute;left:0;right:0;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 50px);margin:0;text-align:center;color:#fff8e6;font-size:54px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 3px 0 #1f463899;pointer-events:none}
 /* points of this ride between the two buttons; what was just done under them */
-.score,.gain{margin:0 auto;box-sizing:border-box;width:max-content;border-radius:14px;background:var(--btn-green,#244d40);color:var(--btn-ink-on-dark,#fff3d2);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none}
-.score{padding:9px 14px;font-size:20px;transition:opacity .2s}
-.gain{position:absolute;left:0;right:0;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 112px);max-width:calc(100% - 32px);padding:8px 14px;font-size:17px;background:#fff1d3;color:#244d40;transition:opacity .25s}
+/* Points in the arcade's comic lettering (KeepyUppyGame .pts): sun yellow, thick ink line, hard ink shadow, a little crooked. */
+.score,.gain,.trick b,.trick i,.trick em,.fly{--cm-ink:#231a2e;--cm-sun:#ffc83a;margin:0;width:max-content;line-height:1;white-space:pre;transform:rotate(-3deg);paint-order:stroke fill;-webkit-text-stroke:6px var(--cm-ink);pointer-events:none}
+.score,.trick i,.gain i,.fly{font:400 40px/1 IslandBrush,"Arial Black",sans-serif;color:var(--cm-sun);text-shadow:3px 4px 0 var(--cm-ink)}
+.score{margin:0 auto;opacity:0;transition:opacity .2s}
+.gain{position:absolute;left:0;right:0;margin:0 auto;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 108px);max-width:calc(100% - 32px);opacity:0;color:#fff8e6;font:italic 900 22px/1 "Arial Black",Impact,system-ui,sans-serif;text-shadow:2px 3px 0 var(--cm-ink);transition:opacity .2s}
+.gain i{font-size:30px}
+.fly{position:absolute;z-index:2}
 .trick{position:absolute;left:12px;right:12px;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 62px);margin:0;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
-.trick b{font-size:clamp(28px,10.5vw,44px);line-height:1;font-weight:900;color:#fff8e6;-webkit-text-stroke:7px #1f4638;paint-order:stroke fill;text-wrap:balance}
-.trick span{padding:7px 13px;border-radius:12px;background:#fff1d3;color:#244d40;font-size:18px;line-height:1;font-weight:800;white-space:pre;font-variant-numeric:tabular-nums}
+.trick b{max-width:100%;white-space:normal;font:italic 900 clamp(26px,9.4vw,42px)/1 "Arial Black",Impact,system-ui,sans-serif;letter-spacing:-.01em;color:#fff8e6;-webkit-text-stroke-width:8px;text-shadow:4px 5px 0 var(--cm-ink);text-wrap:balance}
+.trick span{display:flex;align-items:center;gap:12px;min-height:40px}
+.trick em{font:italic 900 20px/1 "Arial Black",Impact,system-ui,sans-serif;color:#ff8a6b;text-shadow:2px 3px 0 var(--cm-ink)}
 .trick span:empty{visibility:hidden}
 .say{position:absolute;left:16px;right:16px;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 62px);transition:opacity .15s;display:flex;justify-content:center;pointer-events:none}
 .say[data-low]{top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 112px)}
 .say[data-under=yes]{top:auto;bottom:max(84px,calc(env(safe-area-inset-bottom) + 70px))}
-.line{box-sizing:border-box;width:max-content;max-width:min(100%,460px);margin:0;padding:9px 15px;border-radius:14px;background:var(--btn-green,#244d40);color:var(--btn-ink-on-dark,#fff3d2);font-size:18px;line-height:1.25;font-weight:800;text-align:center;text-wrap:balance;animation:in .16s ease-out}
-@keyframes in{from{opacity:0;transform:translateY(6px)}}
+/* The island's own notice (CostumeMilestoneToast .toast). */
+.line{box-sizing:border-box;width:max-content;max-width:min(100%,380px);margin:0;padding:9px 20px 10px;border:3px solid #fff2cd;border-radius:22px 30px 22px 22px;background:#fff1d3;color:#244d40;box-shadow:0 5px 0 #a8863d,0 0 0 4px #fff2cd40,0 14px 30px #0f2a2f55;font:400 22px/1.1 IslandBrush,sans-serif;text-align:center;text-wrap:balance;animation:in .3s ease both}
+@keyframes in{from{opacity:0;transform:translateY(-10px) scale(.96)}}
 .root :is(button):focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
 @media(max-height:460px){.big{width:84px;height:84px;bottom:max(18px,env(safe-area-inset-bottom))}.say{top:calc(var(--island-hud-row-top,16px) + 44px)}.say[data-low]{top:calc(var(--island-hud-row-top,16px) + 92px)}.say[data-under=yes]{top:auto;bottom:max(20px,env(safe-area-inset-bottom))}.clock{font-size:42px;top:calc(var(--island-hud-row-top,16px) + 46px)}.gain{top:calc(var(--island-hud-row-top,16px) + 94px)}.trick{top:calc(var(--island-hud-row-top,16px) + 44px)}.trick b{font-size:32px}}
 @media(prefers-reduced-motion:reduce){.line,.view{animation:none}}

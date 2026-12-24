@@ -11,14 +11,16 @@ import type {RideEvent,RideSim} from './rideSim';
 type State=RideSim['state'];type View={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;roll:number;inside:number};
 const mix=(a:number,b:number,k:number)=>a+(b-a)*k,ease=(u:number)=>u<=0?0:u>=1?1:u*u*u*(u*(6*u-15)+10),part=(t:number,a:number,b:number)=>ease((t-a)/(b-a)),
  /** Starts and ends softly, even in between: for turning round somebody. */glide=(u:number)=>{const s=.24,p=1/(1-s);return u<=0?0:u>=1?1:u<s?p*u*u/2/s:u>1-s?1-p*(1-u)*(1-u)/2/s:p*(u-s/2);};
-export const SHOT={/** Seconds of real time. */length:6,/** Speed of the ride meanwhile. */pace:.2,/** A tap: seconds until the glass is covered, and until it is clear again. */cover:.12,clear:.26,/** The water line crosses the glass. */line:.17,
+export const SHOT={/** Seconds of the flight; it is flown at `easy` of that, and at `wet` going through the water, which you want to see (owner, Dec 23): about 8.5 s in all. */length:6,easy:.85,wet:.5,/** Speed of the ride meanwhile. */pace:.2,/** A tap: seconds until the glass is covered, and until it is clear again. */cover:.12,clear:.26,/** The water line crosses the glass. */line:.6,
  /** The lens keeps this far from the surfer's middle, and from water it does not mean to go through. */body:1.35,dry:.45,/** Seconds of the ride's own time in which you still cannot fall afterwards. */grace:.6} as const;
 /** When (s): towards the wall, through it, out again, round, home. */
 const T={lead:1.2,wall:[0,1],in:[.7,1.75],out:[2.0,3.0],leave:[2.75,3.6],round:[2.25,5.75],home:[4.6,6]} as const;
 export function createShot(){
  const w=wavePoint(),q=[0,0,0,0];let t=-1,dive=false,used=-1,turned=9,grace=0,skip=-1,d=1,veil=0,clearing=false,way=1,wet=0,under=false,line=1,kept=0,seen=0,last=0;const side={x:0,y:-1};
+ /** How fast the flight runs now; the ride slows down with it, so the wave goes no further than before. */
+ const flow=()=>dive?mix(SHOT.easy,SHOT.wet,part(t,T.in[0]-.25,T.in[0]+.25)*(1-part(t,T.out[1]-.35,T.out[1]+.2))):SHOT.easy;
  const L={/** The water line after the lens changed sides, 0..1, and the side of the picture it comes from. */get line(){return line;},side,/** Running. */get on(){return t>=0;},get t(){return t;},get under(){return under;},/** The wash over the glass, as duckCamera's. */get veil(){return veil;},get clearing(){return clearing;},get way(){return way;},/** 1 just out of the water .. 0 dry: drops run off the glass. */get wet(){return wet;},
-  get pace(){return skip>=0?1:t>SHOT.length-.7?mix(SHOT.pace,1,(t-SHOT.length+.7)/.7):SHOT.pace;},
+  get pace(){return skip>=0?1:t>SHOT.length-.7?mix(SHOT.pace*SHOT.easy,1,(t-SHOT.length+.7)/.7):SHOT.pace*flow();},
   event(e:RideEvent){if(e==='turn'||e==='cutback')turned=0;},
   skip(){if(t>=0&&skip<0)skip=0;},
   /** The view for rideCamera.ts: until the shot is over it flies from Behind; then you are back in the view you really played in (the button only passes the others on its way here). */
@@ -31,7 +33,7 @@ export function createShot(){
   /** Moves `C` in place. `dt` = real time, `ride` = the ride's own. */
   update(C:View,S:State,dt:number,ride:number,aspect:number){line=Math.min(1,line+dt/SHOT.line);
    if(t<0){veil=skip>=0?Math.max(0,1-(skip+=dt)/SHOT.clear):0;if(veil<=0)skip=-1;clearing=true;under=false;wet=Math.max(0,wet-dt/1.9);grace=Math.max(0,grace-ride);S.shot=grace>0?1:0;return L;}
-   t+=dt;if(S.phase!=='ride'&&S.phase!=='air'&&S.phase!=='popup')L.skip();
+   t+=dt*(dive&&skip<0?flow():1);if(S.phase!=='ride'&&S.phase!=='air'&&S.phase!=='popup')L.skip();
    if(skip>=0){skip+=dt;const k=skip/SHOT.cover;veil=Math.max(veil,Math.min(1,k));clearing=false;if(k>=1){t=-1;line=0;side.x=0;side.y=-1;skip=0;veil=1;wet=0;under=false;grace=SHOT.grace;clearing=true;way=-1;S.shot=1;return L;}}
    if(t>=SHOT.length){t=-1;grace=SHOT.grace;S.shot=1;veil=0;under=false;return L;}
    const P=S.pos,n=S.normal,H=S.spec.H,dir=S.spec.dir,tall=aspect<.8,mx=P.x+n.x*.7,my=P.y+n.y*.7,mz=P.z+n.z*.7,tube=C.inside;
