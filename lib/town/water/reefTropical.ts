@@ -29,11 +29,11 @@ let swimmer:Record<string,T.IUniform>|null=null;const NOBODY=new T.Vector2();
 export const reefOcean=(s:{fragmentShader:string;uniforms?:Record<string,T.IUniform>})=>{if(s.uniforms?.uSwimXZ)swimmer=s.uniforms;s.fragmentShader=s.fragmentShader.replace(WIN_D,WIN_D_TO).replace('mix(0.08,0.26,','mix(0.03,0.12,').replace('max(max(fo,sfA),uSeaBlue.w)','max(max(fo,sfA),uSeaBlue.w*.32)');};
 
 const lin=(h:string)=>new T.Color(h);
-/** Colour families: [lead, second, accent, the living rock under them]. */
-export const FAMILIES=[['#ff6a9e','#ffa43c','#a874f2','#c8707c'],['#ff7a30','#ffb945','#ee4a80','#c97a50'],['#9060ee','#ff74b8','#45cfc4','#b87a94'],['#ffa830','#ff6a4c','#8068ee','#c0904e'],['#18bfac','#ffbe52','#ff6a9a','#bc8468'],['#f04068','#ff9050','#ffd070','#c46a60']].map(f=>f.map(lin));
+/** Colour families: [lead, second, accent, the living rock under them]. The rock is rosy, never brown: the water takes the red out of a brown and leaves olive (Dec 24). */
+export const FAMILIES=[['#ff6a9e','#ffa43c','#a874f2','#f27a92'],['#ff7a30','#ffb945','#ee4a80','#ff8470'],['#9060ee','#ff74b8','#45cfc4','#cf86d8'],['#ffa830','#ff6a4c','#8068ee','#ff8c7e'],['#18bfac','#ffbe52','#ff6a9a','#f58aa8'],['#f04068','#ff9050','#ffd070','#ff7874']].map(f=>f.map(lin));
 /** The grooved round heads: earthy colours, the plates and branches beside them carry the loud ones. */
-const HEADS=[['#f78fa0','#eab04a'],['#f59c36','#f08a62'],['#e08cc0','#e8b85a'],['#f8ae3e','#ff8088'],['#b4c456','#f2b053'],['#f58578','#dcb848']].map(f=>f.map(lin));
-const GRASS=['#5fbf6a','#8ccf4e','#3fae7c'].map(lin),MEADOW=lin('#4f9a62');
+const HEADS=[['#f78fa0','#eab04a'],['#f59c36','#f08a62'],['#e08cc0','#e8b85a'],['#f8ae3e','#ff8088'],['#f39ab4','#f2b053'],['#f58578','#dcb848']].map(f=>f.map(lin));
+const GRASS=['#5fbf6a','#8ccf4e','#3fae7c'].map(lin),MEADOW=lin('#5fb494');
 const hash=(i:number,j:number,k:number)=>{let h=Math.imul(i|0,73856093)^Math.imul(j|0,19349663)^Math.imul(k,83492791);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
 
@@ -147,13 +147,13 @@ void main(){DK=dusk();
  vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
  vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)});vec2 gx=dFdx(q),gy=dFdy(q);vec3 alb=sand;float on=0.;
  // the living rock of a patch (two reads, only there): crusts in two colours, small cups, an edge that breaks up into crumbs on the sand
- if(m.a>.02){vec4 w=textureGrad(uSkin,q*.13,gx*.13,gy*.13),w2=textureGrad(uSkin,q.yx*.36+.3,gx.yx*.36,gy.yx*.36);float a=m.a+(w.b-.5)*.62+(w2.a-.5)*.42;on=smoothstep(.36,.62,a);
-  vec3 turf=m.rgb/m.a*(.55+.95*w.a);turf=mix(turf,turf.brg*.45+turf*vec3(1.27,.98,1.03),smoothstep(.40,.72,w2.b));turf*=.72+.42*w2.g*w2.a+.36*w.b;alb=mix(sand,turf,on*.94);}
+ if(m.a>.02){vec4 w=textureGrad(uSkin,q*.13,gx*.13,gy*.13),w2=textureGrad(uSkin,q.yx*.36+.3,gx.yx*.36,gy.yx*.36);float a=m.a+(w.b-.5)*.62+(w2.a-.5)*.42;on=smoothstep(.32,.74,a);
+  vec3 turf=m.rgb/m.a*(.55+.95*w.a);turf=mix(turf,turf.gbr*.42+turf*vec3(1.05,.90,1.10),smoothstep(.40,.72,w2.b));turf*=.90+.42*w2.g*w2.a+.36*w.b;alb=mix(sand,turf,on*.94);}
  alb=mix(alb,uSf[2],.30*(1.-on)*smoothstep(2.4,.4,h));
  vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
  col=under(col,vP,h);
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
- float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));sea*=1.-smoothstep(2.36,2.56,f.a)*vec3(.62,.42,.40);
+ float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));/* no shade for a patch further out: it lay on the sand like a grey stain (Dec 24) */
  // at sunset the bare sand lay as a brown bar (at night a grey one) behind the waves: there it takes the sea's own pale colour too, the light net and the corals stay (Dec 24)
  col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.7-.3*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h,1.)));
  gl_FragColor=vec4(col,1.);
