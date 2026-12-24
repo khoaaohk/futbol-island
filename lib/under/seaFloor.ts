@@ -17,7 +17,7 @@ import {distanceToShelfLand,onLand} from '../town/landmass';
 import {SEA_LEVEL,SEA_PLACES,SURF_DEPTH,SURF_Z,type SeaPlace} from './seaRegions';
 
 export {SEA_LEVEL,SEA_PLACES,SURF_DEPTH,SURF_Z} from './seaRegions';
-export const FLOOR_MAX_DEPTH=30.5;
+export const FLOOR_MAX_DEPTH=38.8;
 /** Dive anywhere: this much water is enough to go under. */
 export const DIVE_MIN_DEPTH=1.7;
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -45,8 +45,10 @@ export function shelfDepth(d:number){return Math.min(1.6,.45*d)+1.3*sm(4,26,d)+3
 export function placeMask(p:SeaPlace,x:number,z:number){
  const c=Math.cos(p.yaw),s=Math.sin(p.yaw),dx=x-p.x,dz=z-p.z,u=dx*s+dz*c,v=dx*c-dz*s-(p.kind==='canyon'?9*Math.sin(u*.045+p.x):0);
  const q=Math.hypot(u/p.rx,v/p.rz)*(1+.09*hills(x,z,15,71));
- return p.kind==='canyon'?sm(1.35,.5,q):sm(1.5,.45,q);
+ return p.kind==='canyon'?sm(1.22,.62,q):p.kind==='flat'?sm(1.6,1.02,q):sm(1.5,.45,q);
 }
+/** Long dunes: a gentle back, a steeper face, bent and broken like real ones. */
+function dune(x:number,z:number){const q=(x*.35+z*.94)/15.5+1.1*hills(x,z,38,17),f=q-Math.floor(q),up=f<.72?f/.72:(1-f)/.28;return 1.6-3.4*up*up*(3-2*up)*(.62+.38*hills(x,z,27,19));}
 /** How much a point belongs to a reef (1 = exactly today's reef) and the reef's own depth there. */
 function reefAt(s:DiveSpot,x:number,z:number,out:{w:number;d:number}){
  const k=diveWreckIslandScale(s),dx=x-s.x,dz=z-s.z,r=Math.hypot(dx,dz),R=diveBlobR(s,Math.atan2(dz,dx));
@@ -61,7 +63,7 @@ export function seaDepthAt(x:number,z:number){
  const d=shoreDistance(x,z);if(d<=0)return 0;
  const open=sm(26,90,d);
  let y=shelfDepth(d)+open*(1.7*hills(x,z,46,3)+.6*hills(x,z,17,9))+sm(8,40,d)*.22*hills(x,z,6.5,21);
- for(const p of SEA_PLACES){const m=placeMask(p,x,z)*sm(24,60,d);if(m>0)y+=(p.depth+.7*hills(x,z,13,33)-y)*m;}
+ for(const p of SEA_PLACES){const m=placeMask(p,x,z)*sm(24,60,d);if(m>0)y+=(p.depth+(p.kind==='flat'?.10*hills(x,z,9,33):p.kind==='dunes'?dune(x,z):.7*hills(x,z,13,33))-y)*m;}
  for(const s of DIVE_SPOTS){if(Math.abs(x-s.x)>60||Math.abs(z-s.z)>60)continue;reefAt(s,x,z,R0);if(R0.w>0)y+=(R0.d-y)*R0.w;}
  y+=(SURF_DEPTH-y)*surf;
  return Math.max(Math.min(1,d*.45),Math.min(FLOOR_MAX_DEPTH,y));

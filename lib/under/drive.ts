@@ -7,14 +7,14 @@
  *   air             never runs out in here, and your own breath is full again after a few seconds
  * It writes where "you" are into the swim's own state, so the eye, the fish and the finds need not know what you travel in.
  */
-import {SWIM,onward,turning,type SwimInput,type SwimState} from './swim';
+import {SWIM,edgeAt,onward,turning,type Limit,type SwimInput,type SwimState} from './swim';
 export const SUB={top:8,/** Boosting. */rush:10.5,go:1.15,coast:.8,turn:1.3,turnEase:3.6,pitch:.8,pitchEase:2.5,lift:2.2,/** Part of the steepest climb the held buttons ask for while it drives. */slope:.72,back:1.6,/** Its middle when it floats: the dome is out. */rest:-.62,/** Middle over the floor. */gap:1.14,hard:.98,body:1.1,fill:5,/** Seconds to unfold, to fold; with less motion. */open:1.2,shut:1.0,calm:.45,/** Water let in at the surface: how fast it goes under, how quickly that answers, down to which depth it helps. */sink:2.7,sinkEase:8,sinkTo:-2.8} as const;
 /** How you travel under water. The jetpack and the manta racer are the swimmer with other numbers (swim.ts), the submarine is here. */
 export type Travel='swim'|'jet'|'sub'|'manta';
 /** What the submarine is doing: 'in' = it unfolds, 'out' = it folds. */
 export type SubMode='swim'|'in'|'sub'|'out';
 export type SubState={mode:SubMode;/** There is something of it to see. */here:boolean;/** 0 in the pack .. 1 whole. */k:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;yawV:number;speed:number;power:number;/** 0..1, eased: it builds up in half a second and lets go softly. */boost:number;/** How your body sits: 0 swimming .. 1 seated; 0 flat .. 1 upright; how far it is on its way to the seat. */body:{seat:number;up:number;on:number};/** 0..1 how much something is in the way. */blocked:number};
-export type SubPlace={floor(x:number,z:number):number;/** Push the point out of everything solid (writes p). */push(p:{x:number;y:number;z:number},r:number):void;limit:{x:number;z:number;rx:number;rz:number}};
+export type SubPlace={floor(x:number,z:number):number;/** Push the point out of everything solid (writes p). */push(p:{x:number;y:number;z:number},r:number):void;limit:Limit};
 export type SubEvent='sub-come'|'sub-in'|'sub-out'|'sub-tight'|'sub-bump';
 /** Where the diver sits, over the middle of the hull. */
 export const SEAT=.80;
@@ -33,7 +33,7 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
  const settle=(o:P3)=>{for(let k=0;k<6;k++){place.push(o,room);o.y=Math.min(rest,Math.max(o.y,place.floor(o.x,o.z)+hard));}
   if(place.floor(o.x,o.z)+hard>rest+.001)return false;q.x=o.x;q.y=o.y;q.z=o.z;place.push(q,room-.04);return Math.hypot(q.x-o.x,q.y-o.y,q.z-o.z)<.02;};
  /** One step of the body through the water. `i` null = nobody steers. false = it could not grow here. */
- let edge=0;const move=(dt:number,i:SwimInput|null)=>{const S=SUB,rush=!!i?.boost&&h.mode==='sub',th=!i?0:rush?1:onward(i),go=th>.02,up=i?Math.max(-1,Math.min(1,i.rise??0)):0,ix=i?turning(i,th):0,iy=Math.max(-1,Math.min(1,up*S.slope+(go&&i!.tilt?i!.tilt/S.pitch:0))),hold=go||up!==0,slow=mix(SWIM.top,S.top,e),b=h.boost=ease(h.boost,rush?1-.8*h.blocked:0,rush?6:1.5,dt),top=slow+(S.rush-S.top)*b;
+ let edge=0;const rim={q:0,nx:0,nz:0},move=(dt:number,i:SwimInput|null)=>{const S=SUB,rush=!!i?.boost&&h.mode==='sub',th=!i?0:rush?1:onward(i),go=th>.02,up=i?Math.max(-1,Math.min(1,i.rise??0)):0,ix=i?turning(i,th):0,iy=Math.max(-1,Math.min(1,up*S.slope+(go&&i!.tilt?i!.tilt/S.pitch:0))),hold=go||up!==0,slow=mix(SWIM.top,S.top,e),b=h.boost=ease(h.boost,rush?1-.8*h.blocked:0,rush?6:1.5,dt),top=slow+(S.rush-S.top)*b;
   h.yawV=ease(h.yawV,-ix*Math.abs(ix)**.35*mix(SWIM.turn,S.turn,e)*(1-.3*b),mix(SWIM.turnEase,S.turnEase,e),dt);h.yaw+=h.yawV*dt;h.power=ease(h.power,go?e:hold||th<0?e*.45:0,3,dt);
   // near the surface "down" lets water in: the nose tips and it sinks at once
   const high=smooth((h.y-S.sinkTo)/1.3),down=up<0?high*smooth((h.y-place.floor(h.x,h.z)-gap)/.9)*(1-h.blocked):0;ballast=ease(ballast,down*S.sink,down>0?S.sinkEase:4,dt);
@@ -41,8 +41,8 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
   const wish=top*(1-(.24-.10*b)*Math.abs(ix));h.speed=go?ease(h.speed,wish*th,h.speed>wish*th?1:mix(SWIM.go,S.go,e)+4.6*b,dt):h.speed*Math.exp(-dt*(mix(SWIM.drag,S.coast,e)+(th<0?1.6:0)));back=ease(back,th<0?-th*S.back*(1-Math.min(1,h.speed/2)):0,2.2,dt);
   const c=Math.cos(h.pitch);let vx=Math.sin(h.yaw)*(c*h.speed-back)+dx*de,vz=Math.cos(h.yaw)*(c*h.speed-back)+dz*de;rise=ease(rise,Math.sin(h.pitch)*h.speed+up*S.lift*(1-Math.min(1,h.speed/top))-ballast+/* close under the surface it floats up the last bit */(up>=0&&iy>-.12&&h.y>rest-.45?(rest-h.y)*2.2*e:0),20,dt);const vy=rise-SEAT*de;
   // the edge of this stretch: the way out closes softly and the nose comes round
-  const L=place.limit,ex=(h.x-L.x)/L.rx,ez=(h.z-L.z)/L.rz,r=Math.hypot(ex,ez);edge=smooth((r-.86)/.13);
-  if(edge>0){let nx=ex/L.rx,nz=ez/L.rz;const l=Math.hypot(nx,nz);nx/=l;nz/=l;const out=Math.max(0,vx*nx+vz*nz)*edge+1.6*edge*edge;vx-=nx*out;vz-=nz*out;if(h.speed>.5)h.yaw+=turnTo(h.yaw,Math.atan2(-nx,-nz))*Math.min(1,dt*edge*1.3);}
+  const L=place.limit,r=edgeAt(L,h.x,h.z,rim).q;edge=smooth(L.box?(r-.97)/.028:(r-.86)/.13);
+  if(edge>0){const nx=rim.nx,nz=rim.nz;const out=Math.max(0,vx*nx+vz*nz)*edge+1.6*edge*edge;vx-=nx*out;vz-=nz*out;if(h.speed>.5)h.yaw+=turnTo(h.yaw,Math.atan2(-nx,-nz))*Math.min(1,dt*edge*1.3);}
   const x0=h.x,y0=h.y,z0=h.z;p.x=x0+vx*dt;p.y=y0+vy*dt;p.z=z0+vz*dt;let fits=true;
   // too shallow ahead: along the shore, not onto it
   if(place.floor(p.x,p.z)+hard>rest){if(place.floor(x0,p.z)+hard<=rest)p.x=x0;else if(place.floor(p.x,z0)+hard<=rest)p.z=z0;else{p.x=x0;p.z=z0;}}
@@ -58,7 +58,7 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
   if(stop>.45&&h.speed>3&&h.mode==='sub'&&!hit){hit=true;on('sub-bump');}else if(stop<.1)hit=false;
   h.x=p.x;h.y=p.y;h.z=p.z;s.vx=(h.x-x0)/dt;s.vy=(h.y-y0)/dt;s.vz=(h.z-z0)/dt;return fits;};
  /** Free water for the whole hull: right where you are, else a step to a side (dx, dz: you are eased there while it opens). */
- const spot=()=>{size(1);const f=Math.sin(s.yaw),g=Math.cos(s.yaw),L=place.limit;let ok=false;for(const [a,b] of [[0,0],[1.6,0],[0,1.6],[0,-1.6],[-1.6,0],[2,2],[2,-2],[-2,2],[-2,-2],[3.2,0],[-3.2,0]]){const x=s.x+f*a+g*b,z=s.z+g*a-f*b;if(Math.hypot((x-L.x)/L.rx,(z-L.z)/L.rz)>1)continue;
+ const spot=()=>{size(1);const f=Math.sin(s.yaw),g=Math.cos(s.yaw),L=place.limit;let ok=false;for(const [a,b] of [[0,0],[1.6,0],[0,1.6],[0,-1.6],[-1.6,0],[2,2],[2,-2],[-2,2],[-2,-2],[3.2,0],[-3.2,0]]){const x=s.x+f*a+g*b,z=s.z+g*a-f*b;if(edgeAt(L,x,z,rim).q>1)continue;
    to.x=x;to.z=z;to.y=Math.min(SUB.rest,Math.max(s.y-SEAT,low(x,z,s.yaw)));if(settle(to)&&Math.hypot(to.x-x,to.z-z)<1.2&&Math.abs(to.y-s.y)<2.4){dx=to.x-s.x;dz=to.z-s.z;ok=true;break;}}size(h.k);return ok;};
  return{state:h,
   /** Travel this way from now on. false = not possible (no room here, or not built). */

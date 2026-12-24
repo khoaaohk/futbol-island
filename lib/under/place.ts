@@ -13,6 +13,7 @@ import {encodePiece,type Thing} from './tile';
 import {Vector3} from 'three';
 import {dice} from './shapes';
 import {wreckFrames} from './wrecks';
+import {BIG_PLACES,caveAt,MARKS,onPitch,PITCH} from './seaPlaces';
 import {BOW,GLOW,GOAL,LOST,ORIGIN,REEF_FINDS,START,STERN,VENTS} from './stretch';
 
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -30,8 +31,11 @@ const GARDENS:readonly Garden[]=[
  {hero:'bouquet',ha:H.red,hb:H.peach,a:'fan',ca:H.red,b:'lettuce',cb:H.peach},
 ];
 type P2={x:number;z:number;r:number};
+const KELP=SEA_PLACES.find(p=>p.id==='kelp-forest')!,CANYONS=SEA_PLACES.filter(p=>p.kind==='canyon'),DUNES=SEA_PLACES.find(p=>p.kind==='dunes')!,CLEARING=BIG_PLACES.find(p=>p.id==='kelp-forest')!.ball;
 /** Free of the paths, the wrecks, the goal: `gap` metres round a thing. Local metres. */
 function clear(lx:number,lz:number,gap:number){
+ for(const m of MARKS){const X=lx+ORIGIN.x-m.x,Z=lz+ORIGIN.z-m.z,c=Math.cos(m.yaw),s=Math.sin(m.yaw);if(m.kind==='ship'&&Math.abs(X*s+Z*c)<9.4+gap&&Math.abs(X*c-Z*s)<4.2+gap)return false;if(m.kind==='columns'&&Math.hypot(X,Z)<10.5+gap)return false;if((m.kind==='arch'||m.kind==='gate')&&Math.abs(X*s+Z*c)<3*m.s+gap&&Math.abs(X*c-Z*s)<(m.kind==='arch'?18:10)*m.s+gap)return false;}
+ for(const p of BIG_PLACES)if(Math.hypot(lx+ORIGIN.x-p.ball.x,lz+ORIGIN.z-p.ball.z)<1.2+gap)return false;
  const box=(o:{x:number;z:number;yaw:number},hu:number,hv:number)=>{const c=Math.cos(o.yaw),s=Math.sin(o.yaw),dx=lx-o.x,dz=lz-o.z;return Math.abs(dx*s+dz*c)<hu+gap&&Math.abs(dx*c-dz*s)<hv+gap;};
  if(box(BOW,6.2,1.9)||box(STERN,9.4,4.2)||box(GOAL,2.4,3))return false;
  if(Math.hypot(lx-START.x,lz-START.z)<1.6+gap)return false;
@@ -74,7 +78,13 @@ export function placeThings(i:number,j:number):Thing[]{
  // 2. The slopes and the open floor: rocks in families, plants thinning out with depth, stars on bare sand.
  const cell=2.4;for(let gz=0;gz<PIECE;gz+=cell)for(let gx=0;gx<PIECE;gx+=cell){const x=x0+gx+r()*cell*.9,z=z0+gz+r()*cell*.9,a=r(),b=r(),c=r();if(z<SURF_Z+16)continue;const d=seaDepthAt(x,z);if(d<2.2)continue;
   const lx=x-ORIGIN.x,lz=z-ORIGIN.z;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.24)continue;
-  floorNormalAt(x,z,nor);const steep=1-nor[1],pt=hills(x,z,12,5),kelp=placeMask(SEA_PLACES[2],x,z)+sm(24,12,Math.hypot(lx-44,(lz-9)*.8)),glow=sm(19,9,Math.hypot(lx-GLOW.x,lz-GLOW.z)),near=sm(2.3,1.2,q);
+  floorNormalAt(x,z,nor);const steep=1-nor[1],pt=hills(x,z,12,5),wood=placeMask(KELP,x,z),lane=hills(x,z,11,61),kelp=(Math.hypot(x-CLEARING.x,z-CLEARING.z)<11?0:wood*sm(-.42,-.12,lane)*1.25)+sm(24,12,Math.hypot(lx-44,(lz-9)*.8)),glow=Math.max(sm(19,9,Math.hypot(lx-GLOW.x,lz-GLOW.z)),.62*sm(25,33,d)*sm(-.1,.35,hills(x,z,14,44))),near=sm(2.3,1.2,q);
+  {const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+3&&Math.abs(P.v)<PITCH.w+15){if(Math.abs(P.v)<PITCH.w+1.5){if(a<.02)put('star',x,z,1+b,H.orange,0);else if(a>.955&&Math.abs(P.v)>PITCH.w-2)put('grass',x,z,.8+b*.6,H.lime,H.kelp);}continue;}}
+  {const C=caveAt(x,z);if(C.k<1.02){if(C.k>.70&&C.k<.93&&a<.42&&apart(x,z,1.1)){if(b<.50)put('glow',x,z,.75+c*.8,c<.5?H.glow:H.glowViolet,H.lilac,{lean:.2});else if(b<.72)put('anemone',x,z,.9+c*.5,of([H.pink,H.lilac,H.teal]),H.sky);else if(b<.86)put('tubes',x,z,.9+c*.5,of([H.violet,H.sky]),H.pink);else put('rock',x,z,.5+c*.5,H.teal,H.violet,{sink:.1});}else if(C.hole>.3&&a<.30&&apart(x,z,.9))put(b<.4?'grass':b<.7?'lettuce':'stag',x,z,.8+c*.5,b<.4?H.lime:of([H.teal,H.pink,H.peach]),H.kelp);continue;}
+   if(C.k<1.55){if(a<.46&&free(x,z,.1)){if(b<.5)put('rock',x,z,1.2+c*1.5,H.teal,H.violet,{sink:.1});else if(b<.7)put(b<.6?'heap':'bouquet',x,z,1+c*.7,of(COOL),of(DEEP),{lean:.5,sink:.14});else put(b<.85?'fan':'stag',x,z,1+c*.5,of(DEEP),H.lilac);}continue;}}
+  if(placeMask(DUNES,x,z)>.55){if(a<.012)put('star',x,z,1+b*.6,of([H.orange,H.rose]),0);else if(a>.9965)put('crate',x,z,.8+b*.3,0,0,{sink:.5,lean:.9});continue;}
+  // canyon walls: a hanging garden, fans across the current, colour in bands
+  if(steep>.10&&d>12&&CANYONS.some(p=>placeMask(p,x,z)>.06)){if(a<.52&&apart(x,z,1.35)){const band=hills(x,z,18,77);put(b<.34?'fan':b<.52?'tubes':b<.68?'table':b<.80?'stag':b<.90?'rock':'heap',x,z,b<.34?1.2+c*.9:.95+c*.7,band>.15?of([H.rose,H.pink,H.red]):band>-.2?of([H.violet,H.lilac]):of([H.gold,H.orange]),H.lilac,{lean:.85});}continue;}
   if(kelp>.25&&a<.62*Math.min(1,kelp)&&free(x,z,.5)){const h=Math.min(d-.9,8.5+c*5.5);put('kelp',x,z,1.25+b*.5,b<.6?H.kelp:H.olive,H.olive,{st:h/(1.25+b*.5),lean:0});continue;}
   if(glow>.2){if(a<.60*glow&&free(x,z,.15)){put(b<.62?'glow':b<.8?'lettuce':'fan',x,z,.9+c*.95,b<.62?(c<.55?H.glow:H.glowViolet):of([H.pink,H.lilac,H.sky,H.teal]),H.lilac);}continue;}
   // slopes and floor: small groups with room between them; one colour family a place
@@ -101,10 +111,10 @@ export type Baked={bytes:ArrayBuffer;things:number};
 /** `n` = steps along a side (64 near a reef, 32 on the open floor). */
 export function bakePiece(i:number,j:number,n:number):Baked{
  const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),T0=placeThings(i,j),nor:[number,number,number]=[0,1,0];
- for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(31.9,seaDepthAt(x0+a*st,z0+b*st))*2048);
+ for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
  const shade=new Float32Array((n+1)*(n+1));for(const t of T0){const k=KINDS[t.kind],R=k.r*t.s*1.2+st*.5,w=k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:.30;
   for(let b=Math.max(0,Math.floor((t.z-R)/st));b<=Math.min(n,Math.ceil((t.z+R)/st));b++)for(let a=Math.max(0,Math.floor((t.x-R)/st));a<=Math.min(n,Math.ceil((t.x+R)/st));a++){const q=Math.hypot(a*st-t.x,b*st-t.z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+w*(1-q*q));}}
  for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const x=x0+a*st,z=z0+b*st,k=b*(n+1)+a;floorNormalAt(x,z,nor);let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));
   const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8)),grow=Math.min(1,shade[k]*1.25);
-  g[k*3]=rock*255;g[k*3+1]=Math.max(0,grow)*255;g[k*3+2]=shade[k]*255;}
+  g[k*3]=rock*255;g[k*3+1]=Math.max(0,grow)*255;g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<1.1){const in_=sm(1.08,.86,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.55,.95,C.k)*(1-sm(1,1.3,C.k)))*255;}}
  return{bytes:encodePiece(n,h,g,T0),things:T0.length};}

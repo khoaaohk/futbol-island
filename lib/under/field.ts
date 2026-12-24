@@ -11,25 +11,25 @@ import {ORIGIN} from './stretch';
 import {PIECE} from './seaRegions';
 
 /** The one shader of plants, rocks, wood and wrecks. `one` = a single model with a matrix (wrecks), not copies. */
-export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** Sea fans: a round lace with holes. Its own shader, so that everything else stays solid (cheap on a phone). */lace?:boolean}={}){
+export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** A single model of grown stone: it wears the reef's living crust. */crust?:boolean;/** Sea fans: a round lace with holes. Its own shader, so that everything else stays solid (cheap on a phone). */lace?:boolean}={}){
  const m=new T.ShaderMaterial({uniforms:o.one?{...U,uA:{value:new T.Color('#fff')},uB:{value:new T.Color('#fff')}}:U,side:T.DoubleSide,vertexShader:/* glsl */`
 attribute vec3 color,aP;attribute vec4 aM;
 ${o.one?'uniform vec3 uA,uB;':'attribute vec4 iP,iR;attribute vec3 iA,iB;'}
-uniform float uTime;uniform vec3 uCam,uDiver;varying vec3 vP,vN,vC,vT;varying vec4 vS;
+uniform float uTime,uPush;uniform vec3 uCam,uDiver;varying vec3 vP,vN,vC,vT;varying vec4 vS;
 void main(){
  vec3 p=position,n=normal;
  ${o.one?'vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;vec3 iA=uA,iB=uB;':`
  float c=cos(iR.x),s=sin(iR.x),st=abs(iR.w);
  // a low plant between the eye and the diver ducks out of the way (iR.w < 0 = it may)
  if(iR.w<0.){vec3 a=(uDiver-uCam)*.72,q=iP.xyz+vec3(0.,.4*iP.w*st,0.)-uCam;p*=mix(.12,1.,smoothstep(.55,1.2,length(q-a*clamp(dot(q,a)/max(dot(a,a),.01),0.,1.))/(.6+.95*iP.w)))*smoothstep(.5,1.3,length(q)/(.5+.8*iP.w));}
- if(iR.w>3.)p.xz*=smoothstep(.5,2.3,distance(iP.xz,uCam.xz));
+ if(iR.w>3.)p.xz*=smoothstep(.8,3.4,distance(iP.xz,uCam.xz));
  p.y*=st;n.y/=max(st,.2);p=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);n=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s);
  p*=iP.w;p.x+=p.y*iR.y;p.z+=p.y*iR.z;
  // the sea breathes: everything soft leans the same slow way, a little late the higher it is
  float k=aM.w,tall=max(1.,st*.12);float f=k*k*(3.-2.*k);
  vec2 sway=vec2(sin(uTime*.85+iP.x*.16+iP.z*.11-k*1.4),cos(uTime*.62+iP.x*.09-iP.z*.17-k*1.2))*vec2(.16,.10)*(1.+tall)+vec2(sin(uTime*2.1+k*7.+iP.x),0.)*.03*tall;
  p.xz+=sway*f*iP.w;vP=p+iP.xyz;
- vec3 dv=vP-uDiver;float dl=length(dv);vP.xz+=dv.xz/max(dl,.05)*(1.-smoothstep(.3,1.7,dl))*f*.7;
+ vec3 dv=vP-uDiver;float dl=length(dv);vP.xz+=dv.xz/max(dl,.05)*(1.-smoothstep(.3*uPush,1.7*uPush,dl))*f*.7*uPush*uPush;
  // leaves move out of the eye's way
  vec3 ev=vP-uCam;float el=length(ev);vP.xz+=ev.xz/max(length(ev.xz),.05)*(1.-smoothstep(.6,2.6,el))*step(.01,k)*1.7;
  vN=n;`}
@@ -46,7 +46,7 @@ void main(){
  if(vS.z>1.){float g=texture2D(uTex,vT.xy*.10).g,m=abs(fract(g*9.)-.5)*2.;alb*=1.-(vS.z-1.)*.52*smoothstep(.62,.22,m)*close;alb+=alb*.16*smoothstep(.6,.95,m)*close;}
  else if(vS.z<-.01){float q=vT.y*3.,f=fract(q),w=fwidth(q),e=min(f,1.-f);alb*=1.+vS.z*.55*(1.-smoothstep(.02,.09+w,e))*close+vS.z*.16*(fract(sin(floor(q)*12.99)*437.)-.5);}
  else if(vS.z>.01){float net=texture2D(uTex,vT.xy*.21).r;alb*=1.-vS.z*.42*smoothstep(.10,.5,net)*(.35+.65*close);}
-${o.one?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:` // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
+${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:` // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 k=texture2D(uCarpet,u*.52);float m=texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g,cap=smoothstep(.10,.38,n.y*.50+k.a*.30+(m-.5)*1.5);
   vec3 co=mix(${glColor('#c08aa0')},${glColor('#7d79b8')},smoothstep(.42,.46,m+(k.b-.5)*.10));co=mix(co,${glColor('#5da39a')},smoothstep(.54,.58,m+(k.b-.5)*.10));co*=.46+.70*k.a;alb=mix(alb*1.1,co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*cap*.8*close);}`}
  float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.88),.55),tip*tip*(3.-2.*tip)*.85);
@@ -61,7 +61,7 @@ function glowMaterial(U:WaterUniforms){const m=thingMaterial(U,0);m.fragmentShad
 /** The bodies of the corals: height of the middle, radius (at scale 1). */
 const BODY:Partial<Record<string,readonly [number,number]>>={stag:[.42,.72],table:[.30,.82],tubes:[.45,.42],fan:[.62,.50],brain:[.12,.74],lettuce:[.28,.66],anemone:[.30,.42],glow:[.55,.34]};
 type Batch={mesh:T.Mesh;geo:T.InstancedBufferGeometry;p:Float32Array;r:Float32Array;a:Uint8Array;b:Uint8Array;max:number;n:number;tris:number};
-const MAX_THINGS=4096,F=16;/* x y z scale | yaw tx tz stretch | radius kind lod-far see | hueA hueB ducks - */
+const F=16;/* x y z scale | yaw tx tz stretch | radius kind lod-far see | hueA hueB ducks - */
 export function createField(U:WaterUniforms,rays:number){
  const group=new T.Group(),plain=thingMaterial(U,rays),lace=thingMaterial(U,rays,{lace:true}),glow=glowMaterial(U),kGlow=kindOf('glow'),kFan=kindOf('fan'),batches:(Batch|null)[][]=[];group.name='under-field';
  const hues=HUES.map(h=>{const c=new T.Color(h);return[c.r*255,c.g*255,c.b*255] as const;});
@@ -70,24 +70,28 @@ export function createField(U:WaterUniforms,rays:number){
   const p=new Float32Array(max*4),r=new Float32Array(max*4),a=new Uint8Array(max*3),b=new Uint8Array(max*3),at=(n:string,v:Float32Array|Uint8Array,s:number)=>{const q=new T.InstancedBufferAttribute(v,s,v instanceof Uint8Array);q.setUsage(T.DynamicDrawUsage);geo.setAttribute(n,q);};
   at('iP',p,4);at('iR',r,4);at('iA',a,3);at('iB',b,3);geo.instanceCount=0;const mesh=new T.Mesh(geo,i===kGlow?glow:i===kFan&&!lod?lace:plain);mesh.frustumCulled=false;mesh.visible=false;mesh.name='under-'+k.id+lod;group.add(mesh);
   row[lod]={mesh,geo,p,r,a,b,max,n:0,tris:geo.index!.count/3};}batches.push(row);});
- const all=new Float32Array(MAX_THINGS*F),blocks:{x:number;z:number;from:number;to:number;t0:number}[]=[];let count=0;
+ type Block={key:string;x:number;z:number;all:Float32Array;to:number;solids:number[];lights:number[]};const blocks:Block[]=[],extras=new Map<string,number[]>();let count=0,version=0;
  const M=new T.Matrix4(),planes=new Float32Array(20),last={x:1e9,y:0,z:0,fx:0,fy:0,fz:0};let seen=1,dirty=true,tris=0,draws=0;
  /** Hands the far copies of a kind to its full model (one draw less). */
  const join=(far:Batch,near:Batch)=>{for(let i=0;i<far.n;i++){const k=near.n++;for(let j=0;j<4;j++){near.p[k*4+j]=far.p[i*4+j];near.r[k*4+j]=far.r[i*4+j];}for(let j=0;j<3;j++){near.a[k*3+j]=far.a[i*3+j];near.b[k*3+j]=far.b[i*3+j];}}far.n=0;},
  /** The end of what `count` counted: triangles and draws of the copies as they stand. */
  tally=()=>{tris=draws=0;for(const row of batches)for(const b of row)if(b&&b.n){tris+=b.n*b.tris;draws++;}};
  /** Round things you bump into: x, y, z, radius, 1 = soft (it leans you away, you never stop dead at it). */
- const solids:number[]=[];const lights:number[]=[];
+ const solids:number[]=[];const lights:number[]=[],again=()=>{solids.length=lights.length=0;count=0;for(const b of blocks){for(const v of b.solids)solids.push(v);for(const v of b.lights)lights.push(v);count+=b.to;}for(const e of extras.values())for(const v of e)solids.push(v);version++;dirty=true;};
  return{group,solids,lights,
-  add(p:Piece){const from=count,ox=p.x0-ORIGIN.x,oz=p.z0-ORIGIN.z,v=p.things;
-   for(let k=0;k<p.count&&count<MAX_THINGS;k++,count++){const o=k*THING,q=count*F,kind=v.getUint8(o),K=KINDS[kind],s=v.getUint8(o+12)*SCALE_STEP,st=v.getUint8(o+13)*STRETCH_STEP;
+  /** Changes whenever `solids` or `lights` do. */get version(){return version;},
+  /** Round solid things that are not plants (landmarks, finds); null takes them away. */
+  extra(key:string,l:number[]|null){if(l)extras.set(key,l);else extras.delete(key);again();},
+  remove(key:string){const i=blocks.findIndex(b=>b.key===key);if(i>=0){blocks.splice(i,1);again();}},
+  add(p:Piece){const all=new Float32Array(p.count*F),solids:number[]=[],lights:number[]=[],ox=p.x0-ORIGIN.x,oz=p.z0-ORIGIN.z,v=p.things;
+   for(let k=0;k<p.count;k++){const o=k*THING,q=k*F,kind=v.getUint8(o),K=KINDS[kind],s=v.getUint8(o+12)*SCALE_STEP,st=v.getUint8(o+13)*STRETCH_STEP;
     all[q]=ox+v.getUint16(o+4,true)/65535*PIECE;all[q+1]=v.getInt16(o+8,true)/100;all[q+2]=oz+v.getUint16(o+6,true)/65535*PIECE;all[q+3]=s;all[q+4]=v.getUint8(o+3)/256*6.283185;all[q+5]=v.getInt8(o+10)/90;all[q+6]=v.getInt8(o+11)/90;all[q+7]=st;
     all[q+8]=Math.max(K.r,st*.5)*s;all[q+9]=kind;all[q+10]=K.near*(K.id==='rock'?Math.max(1,s*.7):1);all[q+11]=K.see;all[q+12]=v.getUint8(o+1);all[q+13]=v.getUint8(o+2);all[q+14]=st>3||K.id==='rock'||K.id==='heap'||K.id==='bouquet'?1:-1;
     const Y=all[q+1],B=(up:number,r:number,soft=0)=>solids.push(all[q],Y+up*s,all[q+2],r*s,soft);
     if(K.id==='rock'){if(s>.5)B(.05,.90);if(st>1.3)solids.push(all[q],Y+.45*s*st,all[q+2],s*.62,0);}else if(K.id==='heap'){B(.15,.82);B(.62,.92);}else if(K.id==='bouquet'){B(.05,1.0);B(.55,.72);}else if(K.id==='crate')B(.42,.62);
     else if(BODY[K.id])B(BODY[K.id]![0],BODY[K.id]![1],1);
     if(kind===kGlow)lights.push(all[q],all[q+1]+.8*s,all[q+2],v.getUint8(o+1));}
-   blocks.push({x:ox+PIECE/2,z:oz+PIECE/2,from,to:count,t0:U.uTime.value});dirty=true;},
+   blocks.push({key:p.i+'_'+p.j,x:ox+PIECE/2,z:oz+PIECE/2,all,to:p.count,solids,lights});again();},
   /** Never more than `maxTris` triangles in `maxDraws` draws: a heavy view gives up full models from the far end, then the furthest plants. */
   look(cam:T.PerspectiveCamera,far:number,maxTris=1e9,maxDraws=99){if(tris>maxTris||draws>maxDraws)dirty=true;
    const e=cam.matrixWorld.elements,x=e[12],y=e[13],z=e[14],fx=-e[8],fy=-e[9],fz=-e[10];
@@ -98,7 +102,7 @@ export function createField(U:WaterUniforms,rays:number){
    let detail=Math.min(1,seen*1.3),reach=1;for(let go=0;go<14;go++){
    for(const row of batches)for(const b of row)if(b)b.n=0;
    for(const bl of blocks){if(Math.hypot(Math.max(0,Math.abs(bl.x-x)-PIECE/2),Math.max(0,Math.abs(bl.z-z)-PIECE/2))>far)continue;
-    for(let q=bl.from*F,end=bl.to*F;q<end;q+=F){const px=all[q],py=all[q+1],pz=all[q+2],R=all[q+8],st=all[q+3]*all[q+7],dx=px-x,dz=pz-z,dy=py-y,d2=dx*dx+dy*dy+dz*dz,see=Math.min(far,all[q+11])*reach;if(d2>(see+R)*(see+R))continue;
+    const all=bl.all;for(let q=0,end=bl.to*F;q<end;q+=F){const px=all[q],py=all[q+1],pz=all[q+2],R=all[q+8],st=all[q+3]*all[q+7],dx=px-x,dz=pz-z,dy=py-y,d2=dx*dx+dy*dy+dz*dz,see=Math.min(far,all[q+11])*reach;if(d2>(see+R)*(see+R))continue;
      // tall things: test the middle of their height
      const cy=py+st*.45,rr=R+1.1+Math.sqrt(d2)*.05;let out=false;for(let i=0;i<16;i+=4)if(planes[i]*px+planes[i+1]*cy+planes[i+2]*pz+planes[i+3]<-rr){out=true;break;}if(out)continue;
      const row=batches[all[q+9]],nr=all[q+10]*detail,hx=Math.sqrt(dx*dx+dz*dz+Math.max(0,Math.abs(py+st*.4-y)-st*.4)**2);let b=nr>0&&hx<nr?row[0]:row[1];if(b&&b===row[0]&&b.n>=b.max)b=row[1];if(!b||b.n>=b.max)continue;

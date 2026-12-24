@@ -23,10 +23,14 @@ export function onward(i:SwimInput){const m=i.hold?Math.min(1,Math.hypot(i.x,i.y
 /** Sideways, and round to where the look finger points while you go ahead. */
 export const turning=(i:SwimInput,go:number)=>{const x=i.hold?Math.max(-1,Math.min(1,i.x)):0;return go>0&&i.aim?Math.max(-1,Math.min(1,x-i.aim*1.3)):x;};
 export type SwimState={x:number;y:number;z:number;yaw:number;/** Nose up is plus (rad). */pitch:number;roll:number;speed:number;yawV:number;breath:number;/** 0 = at the surface, 1 = well under. */under:number;lifting:boolean;effort:number;time:number;vx:number;vy:number;vz:number;atTop:boolean;edge:number;/** 0 = swimming .. 1 = the water jetpack is out. */jet:number;/** 0 = swimming .. 1 = you lie on the manta racer. */wing:number;/** In the air after a leap. */air:boolean;/** 0..1, eased. */boost:number;brake:number;/** A trick under way: turned so far (rad, only what you see). */spin:number;loop:number};
-export type SwimPlace={/** y of the floor. */floor(x:number,z:number):number;/** Push the point out of solid things (writes p). */push(p:{x:number;y:number;z:number},r:number):void;vents:readonly {x:number;z:number}[];limit:{x:number;z:number;rx:number;rz:number}};
+/** Where the sea ends: an ellipse, or (`box`) a box with round corners. */
+export type Limit={x:number;z:number;rx:number;rz:number;box?:boolean};
+/** `q` = 1 at the edge; (nx, nz) points out. */
+export function edgeAt(L:Limit,x:number,z:number,o:{q:number;nx:number;nz:number}){const a=(x-L.x)/L.rx,b=(z-L.z)/L.rz;let u=a/L.rx,v=b/L.rz;if(L.box){const m=a*a,n=b*b;o.q=Math.sqrt(Math.sqrt(m*m+n*n));u*=m;v*=n;}else o.q=Math.hypot(a,b);const l=Math.hypot(u,v)||1;o.nx=u/l;o.nz=v/l;return o;}
+export type SwimPlace={/** y of the floor. */floor(x:number,z:number):number;/** Push the point out of solid things (writes p). */push(p:{x:number;y:number;z:number},r:number):void;vents:readonly {x:number;z:number}[];limit:Limit};
 export type SwimEvent='down'|'up'|'low'|'empty'|'full'|'leap'|'splash'|/** The racer goes no deeper. */'deep-end';
 export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},on:(e:SwimEvent)=>void=()=>{}){
- const s:SwimState={x:start.x,y:SWIM.rest,z:start.z,yaw:start.yaw,pitch:0,roll:0,speed:0,yawV:0,breath:1,under:0,lifting:false,effort:0,time:0,vx:0,vy:0,vz:0,atTop:true,edge:0,jet:0,wing:0,air:false,boost:0,brake:0,spin:0,loop:0},p={x:0,y:0,z:0};let heave=0,back=0,plunge=0,low=false,trick:'roll'|'loop'|null=null,trickT=0,side=1,rising=0,way=0,held=0,told=0;
+ const s:SwimState={x:start.x,y:SWIM.rest,z:start.z,yaw:start.yaw,pitch:0,roll:0,speed:0,yawV:0,breath:1,under:0,lifting:false,effort:0,time:0,vx:0,vy:0,vz:0,atTop:true,edge:0,jet:0,wing:0,air:false,boost:0,brake:0,spin:0,loop:0},p={x:0,y:0,z:0},tip={x:0,y:0,z:0},rim={q:0,nx:0,nz:0};let heave=0,back=0,plunge=0,low=false,trick:'roll'|'loop'|null=null,trickT=0,side=1,rising=0,way=0,held=0,told=0;
  const ease=(a:number,b:number,k:number,dt:number)=>a+(b-a)*(1-Math.exp(-dt*k));
  return{state:s,
   /** Straight down through the surface (the Dive button). */
@@ -50,11 +54,15 @@ export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},
    if(trick==='roll'){const k=side*1.5*Math.sin(Math.PI*Math.min(1,trickT/TRICK.roll));vx-=Math.cos(s.yaw)*k;vz+=Math.sin(s.yaw)*k;}
    if(s.lifting)vy=Math.max(vy,0)+S.lift;else if(!go&&!up&&!s.atTop)vy+=.05*Math.sin(s.time*1.4);
    // the edge of this stretch: the water turns you round, softly
-   const L=place.limit,ex=(s.x-L.x)/L.rx,ez=(s.z-L.z)/L.rz,q=Math.hypot(ex,ez);s.edge=Math.max(0,Math.min(1,(q-.88)/.12));
-   if(s.edge>0){const nx=-ex/q,nz=-ez/q,k=s.edge*s.edge*(3-2*s.edge)*4.6;vx+=nx*k;vz+=nz*k;const to=Math.atan2(nx,nz);let d=to-s.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));s.yaw+=d*Math.min(1,dt*s.edge*1.1);}
+   const L=place.limit,q=edgeAt(L,s.x,s.z,rim).q,wide=L.box?.03:.12;s.edge=Math.max(0,Math.min(1,(q-1+wide)/wide));
+   if(s.edge>0){const nx=-rim.nx,nz=-rim.nz,k=s.edge*s.edge*(3-2*s.edge)*Math.max(4.6,s.speed*1.05);vx+=nx*k;vz+=nz*k;const to=Math.atan2(nx,nz);let d=to-s.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));s.yaw+=d*Math.min(1,dt*s.edge*1.1);}
    // the racer is made for the light: it levels off before the deepest places, and is lifted back to there
    if(G>.5){told-=dt;const over=-M.deep-s.y;if(over>-2.5&&vy<0){const k=Math.max(0,-over/2.5);vy*=k;if(s.pitch<0)s.pitch=ease(s.pitch,0,4*(1-k),dt);if(over>-.5&&up<0&&told<=0){told=20;on('deep-end');}}if(over>0)vy=Math.max(vy,Math.min(3,over*1.2));}
    const x0=s.x,y0=s.y,z0=s.z,big=S.body+(M.body-S.body)*G;p.x=s.x+vx*dt;p.y=s.y+vy*dt;p.z=s.z+vz*dt;const wx=p.x,wz=p.z;place.push(p,big);
+   // the racer's wing tips keep out of rocks and wrecks too: what moves a tip moves the whole ray, and turns it a little away
+   if(G>.05&&!s.air)for(const e of [-1,1]){const w=1.45*G,ax=-Math.cos(s.yaw)*e*w,az=Math.sin(s.yaw)*e*w,ay=-Math.sin(s.roll)*e*w*-1;tip.x=p.x+ax;tip.y=p.y+ay;tip.z=p.z+az;const tx=tip.x,ty=tip.y,tz=tip.z;place.push(tip,.42);const mx=tip.x-tx,my=tip.y-ty,mz=tip.z-tz;if(mx||my||mz){p.x+=mx;p.y+=my*.6;p.z+=mz;s.yaw+=e*Math.min(.03,Math.hypot(mx,mz)*.25);}}
+   // too shallow: along the shore, not onto it
+   {const need=(G>.5?1.05:.70)-S.rest*0,bar=(x:number,z:number)=>{const f=-place.floor(x,z);return f<need&&f<-place.floor(s.x,s.z)+1e-4;};if(bar(p.x,p.z)){if(!bar(s.x,p.z))p.x=s.x;else if(!bar(p.x,s.z))p.z=s.z;else{p.x=s.x;p.z=s.z;s.speed*=Math.exp(-dt*4);}}}
    // wide and fast: what is in the way takes its speed, and the nose slides off along it (after a while always to the same side)
    if(G>.05){const px=p.x-wx,pz=p.z-wz,go_=Math.hypot(vx,vz)*dt,got=Math.hypot(p.x-x0,p.z-z0),stop=go_>.004?Math.max(0,Math.min(1,1-got/go_)):0,a=Math.cos(s.yaw)*px-Math.sin(s.yaw)*pz;held=stop>.2?held+dt:Math.max(0,held-dt*2);if(Math.abs(a)>1e-4){if(held<.7||!way)way=a>=0?1:-1;}else if(held===0)way=0;else if(!way)way=ix<0?1:-1;if(stop>.03&&way){s.speed*=Math.exp(-dt*5*stop*G);s.yaw+=way*(.5+stop)*1.5*dt*G;}}
    const ahead=1.3*G,f=Math.max(place.floor(p.x,p.z),G>.05?Math.max(place.floor(p.x+Math.sin(s.yaw)*ahead,p.z+Math.cos(s.yaw)*ahead),place.floor(p.x+Math.cos(s.yaw)*ahead,p.z-Math.sin(s.yaw)*ahead)-.35,place.floor(p.x-Math.cos(s.yaw)*ahead,p.z+Math.sin(s.yaw)*ahead)-.35):-99)+S.floorGap+(M.floorGap-S.floorGap)*G;
@@ -74,7 +82,7 @@ export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},
    if(!low&&s.breath<S.low&&!s.atTop){low=true;on('low');}else if(low&&s.breath>.6){low=false;on('full');}
    return s;},
   /** In the air: only its weight pulls; the nose follows the way it flies; in it goes again. */
-  fly(dt:number,ix:number){const M=MANTA;s.vy-=M.fall*dt;s.yawV=ease(s.yawV,-ix*.5,2,dt);s.yaw+=s.yawV*dt;const flat=Math.hypot(s.vx,s.vz),L=place.limit;p.x=s.x+Math.sin(s.yaw)*flat*dt;p.z=s.z+Math.cos(s.yaw)*flat*dt;p.y=s.y+s.vy*dt;if(Math.hypot((p.x-L.x)/L.rx,(p.z-L.z)/L.rz)>.99||place.floor(p.x,p.z)>-1.6){p.x=s.x;p.z=s.z;}place.push(p,M.body);const f=place.floor(p.x,p.z)+M.floorGap;if(p.y<f)p.y=f;
+  fly(dt:number,ix:number){const M=MANTA;s.vy-=M.fall*dt;s.yawV=ease(s.yawV,-ix*.5,2,dt);s.yaw+=s.yawV*dt;const flat=Math.hypot(s.vx,s.vz),L=place.limit;p.x=s.x+Math.sin(s.yaw)*flat*dt;p.z=s.z+Math.cos(s.yaw)*flat*dt;p.y=s.y+s.vy*dt;if(edgeAt(L,p.x,p.z,rim).q>.99||place.floor(p.x,p.z)>-1.6){p.x=s.x;p.z=s.z;}place.push(p,M.body);const f=place.floor(p.x,p.z)+M.floorGap;if(p.y<f)p.y=f;
    s.vx=Math.sin(s.yaw)*flat;s.vz=Math.cos(s.yaw)*flat;s.x=p.x;s.y=p.y;s.z=p.z;s.pitch=ease(s.pitch,Math.atan2(s.vy,Math.max(4,flat)),7,dt);s.under=0;s.breath=Math.min(1,s.breath+dt/SWIM.fillTop);s.lifting=false;s.boost=ease(s.boost,0,1.5,dt);
    if(s.y<-.15&&s.vy<0){s.air=false;s.atTop=false;s.speed=Math.min(M.rush,Math.hypot(flat,s.vy));s.y=Math.min(s.y,-.3);s.pitch=Math.min(s.pitch,-.3);on('splash');on('down');}},};}
 export type Swim=ReturnType<typeof createSwim>;

@@ -39,5 +39,5 @@ export function createHalos(U:WaterUniforms,max:number){
  fragmentShader:'varying vec3 vC;void main(){float r=length(gl_PointCoord*2.-1.);float a=max(0.,1.-r);gl_FragColor=vec4(vC*a*a*.42,1.);}'});
  const e=new T.Points(g,m);e.frustumCulled=false;e.renderOrder=28;e.visible=false;e.name='under-halos';
  return{points:e,size(h:number,fov:number){m.uniforms.uPx.value=h/(2*Math.tan(fov*Math.PI/360));},
-  get count(){return n;},settle(from:number,l:readonly (readonly [number,number,number,number,string])[]){l.forEach((j,i)=>{p[(from+i)*3+1]=j[1];});g.getAttribute('position').needsUpdate=true;},
+  get count(){return n;},/** Start again from none. */clear(){n=0;g.setDrawRange(0,0);e.visible=false;},
   add(x:number,y:number,z:number,col:T.Color){if(n>=max)return;p.set([x,y,z],n*3);c.set([col.r*255,col.g*255,col.b*255],n*3);n++;g.setDrawRange(0,n);e.visible=true;for(const a of ['position','color'])g.getAttribute(a).needsUpdate=true;},dispose(){g.dispose();m.dispose();}};}

@@ -22,12 +22,14 @@ const SIGN:Record<SeaMark['kind'],string>={
  ball:disc('#fff8e6',five),deep:disc('#ff9a3a',five),find:disc('#ffd96a',`<path d="M0-4.8 1.4-1.5 4.9-1.3 2.2 1 3.1 4.4 0 2.5-3.1 4.4-2.2 1-4.9-1.3-1.4-1.5z" fill="${INK}"/>`)};
 export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};piece:number}){
  el.innerHTML=`<div><div class="ud-sea"><i class="ud-ping"></i></div></div><svg class="ud-me" viewBox="-13 -13 26 26" aria-hidden="true"><path d="M0-11.5 5-3h-10z" fill="#fff0cf" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><circle r="5.5" fill="#fff0cf" stroke="${INK}" stroke-width="2"/></svg>`;
- const layer=el.querySelector('.ud-sea') as HTMLElement,me=el.querySelector('.ud-me') as SVGElement,ring=el.querySelector('.ud-ping') as HTMLElement,marks=new Map<string,{e:HTMLElement;m:SeaMark}>();let turned=0,last='',k0=0,done=0;
+ const layer=el.querySelector('.ud-sea') as HTMLElement,me=el.querySelector('.ud-me') as SVGElement,ring=el.querySelector('.ud-ping') as HTMLElement,marks=new Map<string,{e:HTMLElement;m:SeaMark}>();const sheets=new Map<string,HTMLCanvasElement>();let turned=0,last='',k0=0,done=0;
  const put=(m:SeaMark)=>{let q=marks.get(m.id);if(q&&q.m.kind!==m.kind){q.e.remove();q=undefined;}if(!q){const e=document.createElement('span');e.className='ud-mk';e.innerHTML=SIGN[m.kind];if(m.found)e.dataset.found='';layer.append(e);marks.set(m.id,q={e,m});}q.m=m;return q;},at=(e:HTMLElement,x:number,z:number)=>{const t=`translate(${x.toFixed(1)}px,${z.toFixed(1)}px)`;if(e.style.transform!==t)e.style.transform=t;};
  for(const m of SEA_PLACES_MARKED)at(put(m).e,m.x,m.z);
  return{
   /** Paint one piece (call it once a piece, between two pictures). */
-  piece(p:Piece){const m=paintPiece(p,o.piece),c=document.createElement('canvas');c.width=m.w;c.height=m.h;c.getContext('2d')!.putImageData(new ImageData(m.data,m.w,m.h),0,0);c.style.cssText=`left:${p.x0-o.origin.x}px;top:${p.z0-o.origin.z}px;width:${o.piece+.3}px;height:${o.piece+.3}px`;layer.prepend(c);done++;},
+  piece(p:Piece){const m=paintPiece(p,o.piece,1.25),c=document.createElement('canvas');c.width=m.w;c.height=m.h;c.getContext('2d')!.putImageData(new ImageData(m.data,m.w,m.h),0,0);c.style.cssText=`left:${p.x0-o.origin.x}px;top:${p.z0-o.origin.z}px;width:${o.piece+.3}px;height:${o.piece+.3}px`;layer.prepend(c);sheets.get(p.i+'_'+p.j)?.remove();sheets.set(p.i+'_'+p.j,c);done++;},
+  /** Far away now: forgotten. */
+  drop(key:string){const c=sheets.get(key);if(c){c.width=c.height=0;c.remove();sheets.delete(key);}},
   get painted(){return done;},
   ping(x:number,z:number){ring.style.left=x+'px';ring.style.top=z+'px';ring.removeAttribute('data-go');void ring.offsetWidth;ring.setAttribute('data-go','');},
   /** A few times a second. `k` = screen points a metre. */

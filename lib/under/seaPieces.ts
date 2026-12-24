@@ -1,0 +1,19 @@
+/** Which pieces of the sea hold water (written by scripts/bake-under.cjs list): a row per j, from GRID.j0, a sign per i, from GRID.i0. */
+import {GRID} from './seaRegions';
+export const SEA_ROWS=[
+ '000001111111111110000',
+ '001111111111111111110',
+ '011111111111111111111',
+ '111111111111111111111',
+ '111110000111110111111',
+ '111100000011111111111',
+ '111100000011111111111',
+ '111100000011111011111',
+ '111111110011110001111',
+ '111111111111111111111',
+ '111111111111111111111',
+ '111111111111111111111',
+ '011111111111111111110',
+ '000111111111111111100',
+] as const;
+export const hasPiece=(i:number,j:number)=>SEA_ROWS[j-GRID.j0]?.[i-GRID.i0]==='1';
