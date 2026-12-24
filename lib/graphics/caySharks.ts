@@ -15,6 +15,7 @@ import {dynamicResolutionEnabled} from './quality';
 import type {SharkCircle,SharkSchools} from '../town/water/sharks';
 import {patchSeaVeil} from './seaVeil';
 import {comicSea,COMIC_SEA_PALETTE,COMIC_SHARK,COMIC_SHARK_SWIM,CS_FRAG_HEAD,markBody} from './comicSeaLife';
+import {withCreatures,type CreatureKit} from './seaCreatures';
 import {smoothNormals} from '../town/comicReef';
 const WATER=-.43;
 /**
@@ -68,10 +69,10 @@ function mergeAll(parts:T.BufferGeometry[]){
  for(const p of parts){pos.set(p.getAttribute('position').array as Float32Array,o*3);col.set(p.getAttribute('color').array as Float32Array,o*3);o+=p.getAttribute('position').count;}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.BufferAttribute(col,3));g.computeVertexNormals();return g;
 }
-type Track={loop:SharkLoop;lengths:number[];total:number;u:number;phase:number};
+type Track={loop:SharkLoop;lengths:number[];total:number;u:number;phase:number;/** sea_surf: the eased heading and lean */yawS:number;lean:number};
 function track(loop:SharkLoop,phase:number):Track{
  const lengths=[0];for(let i=1;i<=loop.points.length;i++){const a=loop.points[i-1],b=loop.points[i%loop.points.length];lengths.push(lengths[i-1]+Math.hypot(b.x-a.x,b.z-a.z));}
- return {loop,lengths,total:lengths[lengths.length-1],u:phase*lengths[lengths.length-1],phase};
+ return {loop,lengths,total:lengths[lengths.length-1],u:phase*lengths[lengths.length-1],phase,yawS:NaN,lean:0};
 }
 type Region=SharkLoop['region'];
 /** Every patrol by default (Coral Cay's causeway and Summit Isle); `loops` narrows it (tests). */
@@ -103,6 +104,9 @@ export function createCaySharks(scene:T.Scene,options:{loops?:SharkLoop[];phone?
  // Heat tiers: Summit Isle's sharks thin out on a hot phone (the causeway's six stay, as before). Only on a tier change.
  const applyTier=()=>{const tier=effectiveTier();for(const r of regions){r.active=r.region==='summit'?Math.min(r.tracks.length,summitSeaLifeCounts(tier,phone).sharks):r.tracks.length;r.fins.count=r.bodies.count=r.active;r.placed=false;}};
  applyTier();const offTier=subscribeHeatTier(applyTier);
+ /* sea_surf (Dec 23 2026): the detailed blacktip (seaCreaturesKit.ts schoolOf): body and fins in one mesh, so the fins' own draw is saved */
+ let gone=false,school:ReturnType<CreatureKit['schoolOf']>|null=null;
+ withCreatures(k=>{if(!k||gone)return;school=k.schoolOf('reef-shark');for(const r of regions){r.bodies.geometry=school.dress(new T.InstancedBufferAttribute(new Float32Array(r.tracks.map((t,i)=>t.phase*6.28+i)),1));r.bodies.material=school.material;r.fins.visible=false;r.placed=false;}});
  const m=new T.Matrix4(),q=new T.Quaternion(),qr=new T.Quaternion(),fwd=new T.Vector3(1,0,0),pos=new T.Vector3(),scale=new T.Vector3(1.7,1.7,1.7)/* kid-readable from the follow camera */,up=new T.Vector3(0,1,0),frustum=new T.Frustum(),view=new T.Matrix4();
  const stats={awake:0,updated:0};
  // Water P1a (lib/town/water/sharks.ts): the circle a swimmer can attract. It moves the same instances inside this same pass.
@@ -116,8 +120,8 @@ export function createCaySharks(scene:T.Scene,options:{loops?:SharkLoop[];phone?
    const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,sway=Math.sin(r.time*.9+t.phase*6)*.5;
    let depth=SHARK_DEPTH.mean+SHARK_DEPTH.bob*Math.sin(r.time*.4+t.phase*5);
    pos.set(a.x+dx*f-dz/l*sway,0,a.z+dz*f+dx/l*sway);
-   let yaw=Math.atan2(-dz,dx)+Math.cos(r.time*.9+t.phase*6)*.12,roll=0;
-   if(circle?.busy){at.x=pos.x;at.z=pos.z;at.yaw=yaw;at.roll=0;at.cap=Infinity;if(circle.place(r.index,i,at)){pos.x=at.x;pos.z=at.z;yaw=at.yaw;roll=at.roll;depth=Math.min(depth,Math.max(.75,at.cap));}}
+   let yaw=Math.atan2(-dz,dx)+Math.cos(r.time*.9+t.phase*6)*.12,roll=0;if(school){school.turn(t,yaw,reduced?0:dt);yaw=t.yawS;roll=t.lean;/* swaying along its own heading: at the ends of a patrol the way turns at once, the shark does not */pos.set(a.x+dx*f+Math.sin(yaw)*sway,0,a.z+dz*f+Math.cos(yaw)*sway);}
+   if(circle?.busy){at.x=pos.x;at.z=pos.z;at.yaw=yaw;at.roll=0;at.cap=Infinity;if(circle.place(r.index,i,at)){pos.x=at.x;pos.z=at.z;yaw=at.yaw;roll=at.roll+(school?t.lean:0);depth=Math.min(depth,Math.max(.75,at.cap));}}
    // One matrix for the body and its fins (attached), the whole shark under the line (a slow swell), banking into a turn.
    pos.y=WATER-depth;q.setFromAxisAngle(up,yaw);if(roll!==0)q.multiply(qr.setFromAxisAngle(fwd,roll));
    m.compose(pos,q,scale);r.fins.setMatrixAt(i,m);r.bodies.setMatrixAt(i,m);
@@ -130,15 +134,16 @@ export function createCaySharks(scene:T.Scene,options:{loops?:SharkLoop[];phone?
   for(const r of regions){
    const dx=Math.max(r.box.min.x-player.x,0,player.x-r.box.max.x),dz=Math.max(r.box.min.z-player.z,0,player.z-r.box.max.z),distance=Math.hypot(dx,dz);
    r.group.visible=distance<220&&r.active>0;if(!r.group.visible)continue;
+   if(school)school.away(r.bodies.geometry,distance);
    if(!r.placed||r.placedReduced!==reduced){place(r,0,reduced);r.placed=true;r.placedReduced=reduced;}
    if(distance>140||!frustum.intersectsSphere(r.sphere))continue;
    // Frozen (map open, a lesson: dt 0) or static ambience: already placed, so no matrix upload (code review finding 12).
    // A circling region still moves with reduced motion (the loops hold still; only the ring turns), ≤ SHARK_HOLD + the peel-off.
-   stats.awake++;if(dt===0||(reduced&&!(circle?.busy&&circle.state.region===r.index)))continue;time.value=(time.value+Math.min(dt,.1))%3600;place(r,Math.min(dt,.1),reduced);stats.updated+=r.active;
+   stats.awake++;if(dt===0||(reduced&&!(circle?.busy&&circle.state.region===r.index)))continue;time.value=(time.value+Math.min(dt,.1))%3600;if(stats.awake===1&&!reduced)school?.tick(Math.min(dt,.1));place(r,Math.min(dt,.1),reduced);stats.updated+=r.active;
   }
  }
  /** The fin positions the circle's proximity test reads (straight from the instance matrices: no copy, no allocation). */
  const view1={active:0,awake:false},schools:SharkSchools={count:regions.length,region:(r)=>{const g=regions[r];view1.active=g.active;view1.awake=g.group.visible&&g.placed;return view1;},
   at:(r,i,out)=>{const a=regions[r].fins.instanceMatrix.array;out.x=a[i*16+12];out.z=a[i*16+14];}};
- return {root,stats,update,regions,frustum,applyTier,schools,attend(c:SharkCircle|null){circle=c;},dispose(){offTier();root.removeFromParent();for(const r of regions){r.fins.dispose();r.bodies.dispose();}finGeo.dispose();bodyGeo.dispose();bodyMat.dispose();}};
+ return {root,stats,update,regions,frustum,applyTier,schools,attend(c:SharkCircle|null){circle=c;},dispose(){gone=true;offTier();school?.dispose();root.removeFromParent();for(const r of regions){r.fins.dispose();r.bodies.dispose();}finGeo.dispose();bodyGeo.dispose();bodyMat.dispose();}};
 }

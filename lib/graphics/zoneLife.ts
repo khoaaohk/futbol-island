@@ -7,6 +7,7 @@
 // on frozen frames or static ambience. Matrices are composed into preallocated objects: no per-frame allocation.
 // Updated from openSeaLife.update (Town.tsx needs no hook of its own).
 import * as T from 'three';
+import {withCreatures,type CreatureKit} from './seaCreatures';
 import {creatureGeometry} from '../town/water/clearCreatures';
 import {patchSeaTurtle,seaTurtleControls} from './seaTurtle';
 import {patchSeaVeil,SEA_LEVEL} from './seaVeil';
@@ -42,10 +43,11 @@ export function createZoneLife(scene:T.Scene,options:{phone?:boolean}={}){
  const turtleCtl={value:new T.Vector2(1,0)};
  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.FrontSide});
  const comic=comicSea();
+ /* sea_surf: the detailed animals' water over them (seaCreaturesKit.ts waterFor) */let kit:CreatureKit|null=null;withCreatures(k=>{if(k){kit=k;material.needsUpdate=true;}});
  material.onBeforeCompile=shader=>{patchSeaVeil(shader,time,comic?{vertexHead:'attribute float aCsWag;varying float vCsWag;',fragmentHead:'varying float vCsWag;',colorBody:COMIC_ZONE_FRAG}:{});patchSeaTurtle(shader,time,turtleCtl);
   // Comic look (comicSeaLife.ts): the fish wag their tails, the jellies pulse, each out of phase; after the turtle's pose.
-  if(comic)shader.vertexShader=shader.vertexShader.replace('transformed=stP;','transformed=stP;\n'+COMIC_ZONE_VERTEX);};
- material.customProgramCacheKey=()=>comic?'zone-life-sea-turtle-comic':'zone-life-sea-turtle';
+  if(comic)shader.vertexShader=shader.vertexShader.replace('transformed=stP;','transformed=stP;\n'+COMIC_ZONE_VERTEX);kit?.waterFor(shader);};
+ material.customProgramCacheKey=()=>(comic?'zone-life-sea-turtle-comic':'zone-life-sea-turtle')+(kit?'-water':'');
  const tracks=ZONE_LIFE_LOOPS.map((loop,i)=>{const n=loop.points.length,lengths=new Float64Array(n+1);
   for(let k=1;k<=n;k++){const a=loop.points[k-1],b=loop.points[k%n];lengths[k]=lengths[k-1]+Math.hypot(b.x-a.x,b.z-a.z);}
   let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;for(const p of loop.points){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);}
