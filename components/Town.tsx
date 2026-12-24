@@ -2980,7 +2980,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       // The eyepiece sits at the player's head: hide the player (and their ride, which hangs off player.root) while looking
       // through it, so the view never shows the character (Oct 14 2026, user). Restored exactly as it was on the way out.
       // A7: hidden behind a building: the foot ring draws through it so the player is never lost (~6 Hz probe, no new draw).
-      {const sea=water.inWater?Math.max(waterY,WATER_LEVEL+(SEA_SURF.lift?.(camera.position.x,camera.position.z,true)??0))+.25:-9;if(camera.position.y<sea)camera.position.y=sea;}// never under the opaque ocean plane
+      if(water.inWater&&camera.position.y<waterY+.25)camera.position.y=waterY+.25;if(water.inWater&&SEA_SURF.lift)camera.position.y=Math.max(camera.position.y,WATER_LEVEL+.25+SEA_SURF.lift(camera.position.x,camera.position.z,true));/* nor inside a swell */// never under the opaque ocean plane
       if(!liveJoin.joined)hiddenMarker.update((rideRef.current==='walk'||rideRef.current!=='jetpack'&&nearLighthouse(visualLocation.x,visualLocation.z))&&!learningFormat.current&&!fieldMenu.current&&ring.visible&&(playerOcclusion.update(dt,visualLocation.x,groundY,visualLocation.z,camera.position.x,camera.position.y,camera.position.z)||lighthouseHides(visualLocation.x,groundY,visualLocation.z,camera.position.x,camera.position.y,camera.position.z)),visualLocation.x,groundY,visualLocation.z,dt,elapsed,reduced);
       const learning=learningFormat.current;
       const fullWidth=viewportW,fullHeight=viewportH;
