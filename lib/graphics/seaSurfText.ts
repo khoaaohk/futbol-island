@@ -164,3 +164,12 @@ export function surfStrip(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{
 export function surfVeil(s:Shader){s.uniforms.uSf=SEA_SURF_UNIFORMS.uSf;s.fragmentShader='uniform vec3 uSf[20];\n'+s.fragmentShader.replace('#include <colorspace_fragment>',()=>`{float dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition);
 vec3 sea=mix(uSf[1],uSf[16],min(.25+l*.004,.8));float own=dot(gl_FragColor.rgb,vec3(.3,.55,.15)),rim=1.-abs(dot(normalize(cameraPosition-vVeilW),normalize(vVeilN)));
 gl_FragColor.rgb=mix(gl_FragColor.rgb*1.15,sea*(.45+2.6*own),smoothstep(0.,.5,dw)*(.42+.4*(1.-exp(-l*.006))));gl_FragColor.rgb=mix(gl_FragColor.rgb,sea,smoothstep(.62,1.,rim)*min(.25+dw*.15,.7));}\n#include <colorspace_fragment>`);}
+/** The rings and drops of rideSplash.ts on this sea: torn froth that thins and goes, bright drops with a shaded side; no ink lines. Sand grains stay as they are. vFx = (kind, how much of its life is left). */
+export function surfSplash(m:T.ShaderMaterial){m.uniforms.uSf=SEA_SURF_UNIFORMS.uSf;m.fragmentShader=/* glsl */`uniform vec3 uDrop,uFoam,uSand,uSf[20];varying vec2 vUv,vFx;
+void main(){float r=length(vUv)*2.,a;vec3 col;
+ if(vFx.x<.5){a=1.-smoothstep(.62,.86,r);col=vFx.x>.12?uSand:mix(uSf[18],uSf[7],smoothstep(-.5,.35,vUv.y-vUv.x*.6));a*=smoothstep(.05,.3,vFx.y);}
+ else{float g=atan(vUv.y,vUv.x),n=.5+.28*sin(g*5.+2.*sin(g*2.+1.))+.22*sin(g*17.+3.*sin(g*3.)),w=(.03+.16*n)*(.35+.65*vFx.y);
+  a=(1.-smoothstep(w*.55,w,abs(r-.78+.07*n)))*smoothstep(.02,.55,vFx.y+.55*(n-.35));a=max(a,.35*vFx.y*(1.-smoothstep(.03,.09,abs(r-.45-.05*n)))*n);col=mix(uSf[18],uSf[7],.35+.65*n);}
+ if(a<.01)discard;gl_FragColor=vec4(col,a);
+ #include <colorspace_fragment>
+}`;}
