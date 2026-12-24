@@ -70,10 +70,11 @@ uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uDiver;uniform float uTime,uRay
 vec3 waterTint(vec3 d){
  vec3 c=mix(uAhead,uUp,smoothstep(.02,.95,d.y));c=mix(c,uDown,smoothstep(.0,-.8,d.y));
  float s=max(dot(d,uSunDir),0.);return c+uGlow*(s*s*.10+pow(s,9.)*.42);}
-float shaft(vec3 p){vec2 q=p.xz-uSlant*p.y;float m=texture2D(uTex,q*.047+vec2(uTime*.0030,-uTime*.0021)).g;return smoothstep(.52,.66,m)*exp(p.y*.050);}
+// one beam of the shafts: soft on both sides, uneven along the row, swaying a little with the swell above
+float shaft(vec3 p,float s){vec2 q=p.xz-uSlant*p.y;vec4 t=texture2D(uTex,q*s+vec2(uTime*.0034,-uTime*.0024));float m=smoothstep(.40,.76,t.g+.06*sin(q.x*.21+q.y*.17+uTime*.55));return m*m*1.7*exp(p.y*.058);}
 // Each layer is a sheet that holds the sun's own direction, so a beam stays one long straight beam (uBeam: the sheet's normal, setBeams).
 float sunRays(vec3 d,float w){float r=0.,k=uBeam.w/max(dot(d,uBeam.xyz),.12);
-${[[6,.24],[14,.38],[29,.46]].slice(0,rays).map(([t,k])=>` {float t=k*${t}.;vec3 p=uCam+d*t;if(p.y<0.)r+=${k}*smoothstep(t*.7,t*1.15,w)*shaft(p)*smoothstep(0.,6.5,-p.y);}`).join('\n')}
+${[[6,.22,.125],[14,.38,.075],[29,.46,.047]].slice(0,rays).map(([t,k,s])=>` {float t=k*${t}.;vec3 p=uCam+d*t;if(p.y<0.)r+=${k}*smoothstep(t*.7,t*1.15,w)*shaft(p,${s})*smoothstep(0.,6.5,-p.y);}`).join('\n')}
  return r*uRay;}
 vec3 inWater(vec3 col,vec3 p){
  vec3 v=p-uCam;float L=length(v);vec3 d=v/L;

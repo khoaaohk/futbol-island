@@ -15,27 +15,54 @@ export const SKY_BY:Record<Hour,{horizon:string;mid:string;zenith:string;near:st
 /** A colour as it is on screen (the island's sky writes screen colours). */
 const raw=(h:string)=>new T.Vector3(...[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255) as [number,number,number]),lin=(h:string)=>{const c=new T.Color(h);return new T.Vector3(c.r,c.g,c.b);};
 const TOPS=Object.fromEntries(HOURS.map(h=>{const s=SKY_BY[h];return[h,[raw(s.horizon),raw(s.mid),raw(s.zenith),lin(s.near),lin(s.far),lin(s.rim),lin(s.high),new T.Vector3(...s.disc),lin(s.horizon),lin(s.mid)]];})) as Record<Hour,T.Vector3[]>;
+/** The swell seen from below: [metres from crest to crest, half its height, the way it runs (degrees from south towards east, as SEA_LAYERS of lib/graphics/seaSurfText.ts: 28 and -14, so it is the same sea from above), metres a second].
+ *  It only rises: the hollows lie on the water line (y = 0) and the crests stand over it, so nothing that keeps under y = 0 (you, the lens, animals) can ever stick through. */
+export const SWELL=[[37,.58,28,3.2],[21,.34,-14,2.5],[12,.17,51,2.0]] as const;
+/** How much swell there is for a lens `depth` m down: none while the water line runs over the glass (it is drawn there at y = 0), all of it from `full` on. */
+export const swellAt=(depth:number)=>{const x=Math.max(0,Math.min(1,(depth-.2)/.55));return x*x*(3-2*x);};
+/** The height of the visible ceiling over the water line at a place (m), `t` = its own clock. The shader's own sum. */
+export const swellHeight=(x:number,z:number,t:number)=>SWELL.reduce((h,[m,a,d,v])=>{const k=2*Math.PI/m,r=d*Math.PI/180,w=.5+.5*Math.sin((x*Math.sin(r)+z*Math.cos(r)-v*t)*k);return h+2*a*w*w;},0);
+/** A round net that goes with the lens: fine close by, wide far off, out to where the water has swallowed everything. */
+export const NET={rings:34,round:44,near:.7,far:76} as const;
+function ceiling(){const {rings,round,near,far}=NET,P=new Float32Array((rings*round+1)*3),I:number[]=[];
+ for(let i=0;i<rings;i++){const r=near*Math.pow(far/near,i/(rings-1));for(let j=0;j<round;j++){const a=(j+(i%2)*.5)/round*Math.PI*2,o=(i*round+j+1)*3;P[o]=Math.sin(a)*r;P[o+2]=Math.cos(a)*r;}}
+ const at=(i:number,j:number)=>i*round+(j%round)+1;for(let j=0;j<round;j++)I.push(0,at(0,j),at(0,j+1));
+ for(let i=0;i+1<rings;i++)for(let j=0;j<round;j++){const a=at(i,j),b=at(i,j+1),c=at(i+1,j),d=at(i+1,j+1);if(i%2)I.push(a,d,b,a,c,d);else I.push(a,c,b,b,c,d);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setIndex(I);return g;}
+const f4=(v:number)=>v.toFixed(5);
+/** xz -> height (z) and slope (xy). */
+const SWELL_GLSL=`vec3 swell(vec2 p,float t){vec3 o=vec3(0.);float s,w;${SWELL.map(([m,a,d,v])=>{const k=2*Math.PI/m,r=d*Math.PI/180,x=Math.sin(r)*k,z=Math.cos(r)*k;return`s=p.x*${f4(x)}+p.y*${f4(z)}-t*${f4(v*k)};w=.5+.5*sin(s);o+=vec3(vec2(${f4(x)},${f4(z)})*cos(s)*w,w*w)*${f4(2*a)};`;}).join('')}return o;}`;
 export function createSurface(U:WaterUniforms,rays:number){
- const group=new T.Group(),plane=new T.PlaneGeometry(1,1);plane.rotateX(-Math.PI/2);
+ const group=new T.Group(),net=ceiling(),plane=new T.PlaneGeometry(1,1);plane.rotateX(-Math.PI/2);
  const VERT='varying vec3 vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}';
  const waves=/* glsl */`
 uniform sampler2D uSwell;uniform vec4 uFloat;uniform vec3 uTop[10];
 vec2 slope(vec2 q,float d){vec2 a=texture2D(uSwell,q*.021+uTime*vec2(.0052,.0031)).rg-.5,b=texture2D(uSwell,q*.063-uTime*vec2(.010,-.007)).rg-.5;return(a+b*.7)*(.30+1.0/(1.+d*.05));}`;
- const uTop={value:TOPS.day.map(v=>v.clone())},V={...U,uTop},below=new T.ShaderMaterial({uniforms:V,side:T.BackSide,vertexShader:VERT,fragmentShader:WATER_GLSL(rays)+waves+/* glsl */`varying vec3 vP;
+ const uTop={value:TOPS.day.map(v=>v.clone())},/* how much swell, its clock, how light the floor below is, how rough the small waves */uWave={value:new T.Vector4(0,0,0,1)},V={...U,uTop,uWave},below=new T.ShaderMaterial({uniforms:V,side:T.BackSide,
+  vertexShader:`uniform vec4 uWave;varying vec3 vP,vW;${SWELL_GLSL}void main(){vec4 p=modelMatrix*vec4(position,1.);vW=swell(p.xz,uWave.y)*uWave.x;p.y+=vW.z;vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+  fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vP,vW;uniform sampler2D uSwell;uniform vec4 uWave;uniform vec3 uTop[10];
 void main(){
- vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L);
- // which way the light came from, through this bit of wave: past the edge of the window the water mirrors the deep
- vec3 n=normalize(vec3(s.x,1.,s.y));float c=dot(v,n);
- float open=smoothstep(.66,.735,c);
- float net=texture2D(uTex,vP.xz*.066+s*.16+uTime*vec2(.004,.006)).r,fine=texture2D(uTex,vP.xz*.17-s*.2-uTime*vec2(.008,.003)).r;
- // the mirror: deep blue, turquoise where the back of a wave leans to the light, and long bright lines
- float lean=s.x*uSunDir.x+s.y*uSunDir.z;vec3 mir=mix(uAhead*vec3(.45,.66,.80),uAhead*vec3(.6,.86,.92)+uUp*vec3(.10,.17,.20),smoothstep(-.16,.34,lean+v.y*.16));
- float line=smoothstep(.20,.62,net),thin=smoothstep(.30,.85,fine),edge=smoothstep(.010,.0,abs(lean-.10-.03*net));
- mir+=(uUp*.85+vec3(.18,.18,.16)*uKey)*(line*.40+thin*.12+edge*.30)*(.40+.60*smoothstep(.02,.35,v.y));
- vec3 sky=mix(uTop[5],uTop[6],smoothstep(.70,1.,c));float sun=max(0.,dot(normalize(v+vec3(s.x,0.,s.y)*.8),uSunDir));
- sky=sky*(.92+.25*net)+uTop[7]*(pow(sun,40.)*.55+pow(sun,420.)*3.);
- float rimw=smoothstep(.09,.0,abs(c-.70));vec3 col=mix(mir,sky,open)+uTop[6]*rimw*.17;col+=uGlow*pow(sun,10.)*.18;
- float w=max(0.,L-2.);vec3 keep=exp(-w*vec3(.040,.024,.021));
+ vec3 v=vP-uCam;float L=length(v);v/=L;vec2 q=vP.xz;
+ // small waves run over the swell (two readings of one picture: which way they lean, how high they stand)
+ vec3 a=texture2D(uSwell,q*.041+uWave.y*vec2(-.010,-.021)).rgb-vec3(.5,.5,.48),b=texture2D(uSwell,mat2(.8,.6,-.6,.8)*q*.137+uWave.y*vec2(.031,-.024)).rgb-vec3(.5,.5,.48);
+ vec2 s=vW.xy*1.3+(a.xy*.80+b.xy*.42)*uWave.w,big=vW.xy*2.6+a.xy*.8;float high=vW.z*.50+a.z*.9;
+ // the net of light, always about as fine to the eye: two sizes at a time, one twice the other; each changes its size only while it cannot be seen
+ float o=log2(max(L*(.35+.65/(.25+v.y)),1.5)*.36),e=floor(o*.5)*2.,g=floor(o*.5+.5)*2.-1.,k=abs(fract(o*.5)*2.-1.);vec2 w=q+s*.9;
+ float n1=texture2D(uTex,w*.36*exp2(-e)+uWave.y*vec2(.004,.006)).r,n2=texture2D(uTex,w.yx*.36*exp2(-g)-uWave.y*vec2(.006,.003)).r,nt=mix(n1,n2,k);
+ // which way the light came from through this bit of wave: steep enough and you look out (Snell's window, its edge torn by the waves), else it mirrors what lies below
+ vec3 n=normalize(vec3(-s.x,1.,-s.y));float c=dot(v,n),open=smoothstep(.635,.70,c+(nt-.2)*.03);
+ vec3 r=v-2.*c*n;float down=clamp(-r.y,0.,1.),lit=dot(big+b.xy*.35,normalize(uSunDir.xz));
+ vec3 mir=mix(uAhead*vec3(.74,.90,.96),uDown*vec3(.62,.74,.84),smoothstep(.0,.62,down));mir=mix(mir,uUp*vec3(.26,.52,.50),uWave.z*.8*smoothstep(.15,.8,down));
+ // a wave's side to the light glows through, its other side is dark; crests let the most light in
+ mir*=.70+.45*smoothstep(-.45,.25,lit);mir+=uUp*(smoothstep(.0,.55,lit)*.34+smoothstep(.40,1.1,high)*.26);
+ float line=smoothstep(.22,.60,nt);mir+=(uUp*.8+vec3(.16,.16,.14)*uKey)*line*(.05+.55*smoothstep(-.05,.60,lit+high*.2));
+ float sun=max(0.,dot(normalize(v-vec3(s.x-b.x*.2,0.,s.y-b.y*.2)*.7),uSunDir)),s4=sun*sun;s4*=s4;float s16=s4*s4;s16*=s16;
+ // out through the window: the sky pressed into it, deeper on the sides that lean away, and the sun broken up by the small waves
+ float face=smoothstep(-.36,.42,lit*.8+b.z*2.1+a.z*.5);vec3 sky=mix(uTop[5]*vec3(.52,.80,.96),uTop[5],face);sky=mix(sky,uTop[6],smoothstep(.70,1.05,c+high*.10)*(.25+.75*face)*.85)+uTop[6]*line*.07;
+ sky+=uTop[7]*(s16*.13+s16*s16*s16*.35+smoothstep(.9955,.9990,sun)*1.7);
+ vec3 col=mix(mir,sky,open)+uTop[6]*(open*(1.-open))*.7+uGlow*s4*s4*sun*sun*.18;
+ // the far end melts: by distance, and sooner where you look along the water
+ float keep=exp(-max(0.,L-2.)*.027)*(1.-smoothstep(uSight*.55,uSight*.98,L))*smoothstep(-.01,.10,v.y+.9/(L+1.));
  gl_FragColor=vec4(mix(waterTint(v),col,keep)+(uGlow*.75+.08)*sunRays(v,L),1.);${FINISH}}`});
  const above=new T.ShaderMaterial({uniforms:V,transparent:true,depthWrite:false,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+waves+/* glsl */`varying vec3 vP;
 void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 n=normalize(vec3(s.x,1.,s.y)),r=reflect(v,n);
@@ -51,11 +78,12 @@ void main(){vec3 d=normalize(vD);vec3 c;
  if(uCam.y>0.&&d.y>-uCam.y/380.-.004){if(uSky>.5)discard;float h=max(0.,d.y);gl_FragColor=vec4(mix(mix(uTop[0],uTop[1],smoothstep(0.,.2,h)),uTop[2],smoothstep(.1,.8,h)),1.);return;}
  c=waterTint(d)+(uGlow*.75+.08)*sunRays(d,uSight);
  gl_FragColor=vec4(c,1.);${FINISH}}`});
- const a=new T.Mesh(plane,below),b=new T.Mesh(plane,above),s=new T.Mesh(new T.IcosahedronGeometry(1,2),back);
- for(const m of [a,b,s]){m.frustumCulled=false;group.add(m);}a.name='under-ceiling';b.name='under-top';s.name='under-water';a.renderOrder=5;s.renderOrder=10;b.renderOrder=20;a.scale.set(400,1,400);b.scale.set(900,1,900);
+ const a=new T.Mesh(net,below),b=new T.Mesh(plane,above),s=new T.Mesh(new T.IcosahedronGeometry(1,2),back);
+ for(const m of [a,b,s]){m.frustumCulled=false;group.add(m);}a.name='under-ceiling';b.name='under-top';s.name='under-water';a.renderOrder=5;s.renderOrder=10;b.renderOrder=20;b.scale.set(900,1,900);
  let sky:ReturnType<typeof createComicSky>|null=null;const rim=new T.Color(ISLAND_SKY.horizon);
  return{group,
   /** The island's sky joins (its cloud picture is painted here, once: behind the still picture). */
   addSky(make:typeof createComicSky){sky=make(rim,U.uSunDir.value.clone());sky.mesh.layers.set(0);sky.mesh.renderOrder=9;sky.mesh.name='under-sky';sky.mesh.visible=false;group.add(sky.mesh);uSky.value=1;},
-  frame(cam:T.Vector3,camera:T.Camera,dt:number,drift:boolean,h:HourMix){for(let i=0;i<10;i++)uTop.value[i].lerpVectors(TOPS[h.from][i],TOPS[h.to][i],h.k);rim.setRGB(uTop.value[8].x,uTop.value[8].y,uTop.value[8].z);if(sky&&(sky.mesh.visible=cam.y>-.02))sky.update(camera,h.k>.5?h.to:h.from,dt,drift);a.position.set(cam.x,0,cam.z);b.position.set(cam.x,0,cam.z);a.visible=cam.y<=.02;b.visible=cam.y>-.02;},
-  dispose(){sky?.dispose();plane.dispose();s.geometry.dispose();below.dispose();above.dispose();back.dispose();}};}
+  /** `floor` = depth of the floor under the lens (m). `drift` false = less motion. */
+  frame(cam:T.Vector3,camera:T.Camera,dt:number,drift:boolean,h:HourMix,floor=30){const w=uWave.value;w.x=swellAt(-cam.y)*(drift?1:.5);w.y+=dt*(drift?1:.4);w.w=drift?1:.7;{const to=Math.exp(-floor*.11);w.z=dt>0?w.z+(to-w.z)*(1-Math.exp(-dt*1.5)):to;}for(let i=0;i<10;i++)uTop.value[i].lerpVectors(TOPS[h.from][i],TOPS[h.to][i],h.k);rim.setRGB(uTop.value[8].x,uTop.value[8].y,uTop.value[8].z);if(sky&&(sky.mesh.visible=cam.y>-.02))sky.update(camera,h.k>.5?h.to:h.from,dt,drift);a.position.set(cam.x,0,cam.z);b.position.set(cam.x,0,cam.z);a.visible=cam.y<=.02;b.visible=cam.y>-.02;},
+  dispose(){sky?.dispose();plane.dispose();net.dispose();s.geometry.dispose();below.dispose();above.dispose();back.dispose();}};}
