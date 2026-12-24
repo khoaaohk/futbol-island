@@ -112,7 +112,7 @@ export type DiveRuntimePorts={
 };
 
 export function createDiveRuntime(ports:DiveRuntimePorts){
- let save=readDiveFinds();
+ let save=readDiveFinds();const keep=(s:DiveSpot,f:DiveFind,coins:number)=>{save=addDiveFind(save,s.id,f.id);writeDiveFinds(save);if(coins>0)ports.credit(diveRunId(s.id,f.id),coins,f.kind==='ball'?`Explore ball · ${s.name}`:`Dive treasure · ${s.name}`);};
  const session=createDiveSession(DIVE_SPOTS,id=>save.spots[id]??[],()=>ports.entrySeed?.()??null);
  const near:DiveSpot[]=[];let slotKey='';
  let room:DiveRoom|null=null,clock=0,promptShown=false,promptLabel='',findPrompt='',lastBreath=-1,breathShown=false;
@@ -163,7 +163,7 @@ export function createDiveRuntime(ports:DiveRuntimePorts){
  function use(){
   const ev=session.use(),s=session.state.spot;if(!ev.find||!s||!room)return false;const f=s.finds.find(q=>q.id===ev.find)!;
   room.use(f,clock*(ports.reduced()?.4:1));holdCardOffers(DIVE_CARD_HOLD,true);
-  if(ev.firstFind){save=addDiveFind(save,s.id,f.id);writeDiveFinds(save);if(ev.coins>0)ports.credit(diveRunId(s.id,f.id),ev.coins,f.kind==='ball'?`Explore ball · ${s.name}`:`Dive treasure · ${s.name}`);}
+  if(ev.firstFind)keep(s,f,ev.coins);
   diveStore.set({card:{id:f.id,title:f.title,text:f.text,label:f.label,credit:f.credit,story:f.kind==='ball'?`${f.story} ${diveBallNote(diveBallsFound(save.spots))}.`:f.story,
    /* a first reef ball also pays an island ball's learning coins (earnForDiveBall, Oct 25 2026): the card shows both */
    coins:ev.coins+(ev.firstFind&&f.kind==='ball'?LEARN_COINS.ball:0),lesson:f.kind==='ball',zone:f.kind==='ball'?s.id:undefined}});
@@ -171,9 +171,8 @@ export function createDiveRuntime(ports:DiveRuntimePorts){
  }
  const toRoom={x:0,z:0,yaw:0},exitPt:DiveEdgeExit={x:0,z:0,yaw:0,under:true},anyWater=():DiveEdgeWater=>'dive';
  return {session,
-  /** The big sea (?under=1): a find of a spot taken there is the same find: one save, its coins once, its card. The coins (0 = had it). */
-  give(spot:string,find:string){const s=DIVE_SPOTS.find(q=>q.id===spot),f=s?.finds.find(q=>q.id===find);if(!s||!f||save.spots[spot]?.includes(find))return 0;save=addDiveFind(save,spot,find);writeDiveFinds(save);const coins=f.coins??0;if(coins>0)ports.credit(diveRunId(spot,find),coins,f.kind==='ball'?`Explore ball · ${s.name}`:`Dive treasure · ${s.name}`);ports.found(f,true,s);return coins;},
-  had:()=>Object.entries(save.spots).flatMap(([s,l])=>l.map(f=>s+':'+f)),
+  /** For the big sea (?under=1, lib/under/isle.ts): a find of a spot taken there is the same find, one save. */
+  keep,ports,saved:()=>save,
   get diving(){return session.diving;},get room(){return room;},
   /** The rig's stroke clock this frame (rad): the reef's muffled stroke whooshes ride it (islandSound.ts, one per π), like the island swim's. */
   get strokePhase(){return pose.phase;},
