@@ -25,6 +25,7 @@ export class SurfFoam {
   readonly group = new T.Group(); private body: Drawn<T.BufferGeometry>; private lumps: Drawn<T.InstancedBufferGeometry>; private spray: Drawn<T.InstancedBufferGeometry>; private picture = foamTexture();
   constructor(U: SurfUniforms, private tier: SurfTier, spec: WaveSpec) {
     const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, size = SIZE[tier], uniforms = { ...U, uFoamTex: { value: this.picture.texture }, uPace: { value: calm ? .5 : 1 } };
+    Object.assign(U, { uFoamTex: uniforms.uFoamTex }); // the wave draws the lying foam with the same picture (FOAM_FIELD)
     let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     const many = (pos: number[], idx: number[], seeds: number[][]) => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.setAttribute('aSeed', new T.InstancedBufferAttribute(new Float32Array(seeds.flat()), 4)); g.instanceCount = seeds.length; return g; };
     const put = <G extends T.BufferGeometry>(g: G, name: string, order: number, m: T.ShaderMaterialParameters) => { const mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms, ...m })); mesh.frustumCulled = false; mesh.name = name; mesh.renderOrder = order; this.group.add(mesh); return mesh; };

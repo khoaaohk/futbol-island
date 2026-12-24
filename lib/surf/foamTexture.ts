@@ -32,7 +32,7 @@ async function build(pause = true): Promise<Uint8Array> {
   }
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     const o = y * SIZE + x, sx = high[y * SIZE + ((x + 1) % SIZE)] - high[y * SIZE + ((x + SIZE - 1) % SIZE)], sy = high[((y + 1) % SIZE) * SIZE + x] - high[((y + SIZE - 1) % SIZE) * SIZE + x];
-    out[o * 4] = 255 * clamp(.5 - sx * 7); out[o * 4 + 1] = 255 * clamp(.5 - sy * 7); out[o * 4 + 2] = 255 * clamp((high[o] - .25) / .7);
+    out[o * 4] = 255 * clamp(.5 - sx * 10); out[o * 4 + 1] = 255 * clamp(.5 - sy * 10); out[o * 4 + 2] = 255 * clamp((high[o] - .45) / .43);
   }
   return out;
 }
