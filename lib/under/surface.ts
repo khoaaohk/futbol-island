@@ -63,7 +63,7 @@ void main(){
  // the window: the whole sky pressed into one bright round. No cut: it opens as fast as the light gets through, red a little before blue
  float e=c+(dot(v,n)-.70)*1.25;vec3 open=smoothstep(vec3(.598,.606,.614),vec3(.785,.790,.795),vec3(e))*smoothstep(.44,.64,dot(v,n));
  if(open.r>.004){
-  float up=clamp((e-.60)*1.5,0.,1.),ss=max(0.,dot(v,uSunDir)-dot(s,uSunDir.xz)*.34);vec3 sky=mix(mix(uTop[8],uTop[9],smoothstep(-.3,.08,up)),uTop[2]*uTop[2],smoothstep(-.12,.35,up)*.74);sky=mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.30)*uSkyK;
+  float up=clamp((e-.60)*1.5,0.,1.),ss=max(0.,dot(v,uSunDir)-dot(s,uSunDir.xz)*.34);vec3 sky=mix(mix(uTop[8],uTop[9],smoothstep(-.3,.08,up)),mix(uTop[2]*uTop[2],uTop[2],.45),smoothstep(-.12,.35,up)*.58);sky=mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.12)*uSkyK;
   float cl=textureLod(uSwell,w*.021+s*.10+t*.002,0.).b;sky=mix(sky,sky*.42+foam*.45,smoothstep(.52,.64,cl)*.45);ss*=ss;float s8=ss*ss;s8*=s8;
   sky+=uTop[7]*(s8*.30+smoothstep(.985,1.045,ss)*1.2);sky*=.86+.28*lit;col=mix(col+(pale*.55+uGlow*(.10+.45*k))*open.g*(1.-open.g)*2.8,sky,open);}
  // the far end melts: by distance, and sooner where you look along the water

@@ -15,7 +15,7 @@ void main(){
  float grain=c.a,rip=b.b,cloud=a.g,deep=-vP.y;vec3 n=normalize(vN);
  // the duck dive's floor (lib/surf/duckWorld.ts): pale warm sand in soft ridges, the painted reef lying on it in patches with soft edges, open lanes of sand between them
  float calm=smoothstep(.38,.60,cloud)*(1.-smoothstep(.1,.4,max(vG.r,vG.g)))*(1.-smoothstep(.02,.16,1.-n.y));
- /* golden near the beach, as in the duck dive; paler further down, where gold would turn olive in the blue light */float pale=smoothstep(3.,11.,deep);vec3 g=mix(mix(vec3(.88,.75,.49),vec3(.84,.77,.62),pale),mix(vec3(1.,.90,.66),vec3(.99,.93,.81),pale),smoothstep(.2,.8,cloud*.6+rip*.25+grain*.25))*(.92+.14*grain)*mix(1.,.90+.14*rip,calm);
+ /* golden near the beach, as in the duck dive; paler further down, where gold would turn olive in the blue light */float pale=smoothstep(3.,11.,deep);vec3 g=mix(mix(vec3(.87,.695,.50),vec3(.84,.77,.62),pale),mix(vec3(.97,.82,.66),vec3(.99,.93,.81),pale),smoothstep(.2,.8,cloud*.6+rip*.25+grain*.25))*(.92+.14*grain)*mix(1.,.90+.14*rip,calm);
  vec3 sh=vP-uShade.xyz;float ao=1.-uShade.w*exp(-dot(sh,sh)*.42);n.xz+=(rip-.5)*calm*vec2(-.10,.18);
  // open sand is done here (three looks into a picture); all that follows is for reef and rock, and each part reads only what it shows
  if(vG.r>.05||vG.g>.05||vG.b>.10){
