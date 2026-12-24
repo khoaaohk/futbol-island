@@ -1,4 +1,5 @@
 // Island jobs, Community Garden and farmers-market economy (docs/island-jobs.md).
+const SOURCES=(()=>{const m={exports:{}};new Function('exports','module',require('typescript').transpileModule(require('node:fs').readFileSync(require('node:path').join(__dirname,'../lib/town/lessonSources.ts'),'utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m.exports,m);return m.exports;})();/* docs and tests only */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const base=path.resolve(__dirname,'..');
 /** Values from the vm realm compare structurally. */
@@ -101,13 +102,13 @@ function environment(shared){
  // The Coral Cay Farm job (Sep 29 2026): 10 jobs in the catalog, a nutrition lesson with its source, pay in the 7–10 band.
  // Summit Isle's ranger job (12 Oct 2026) makes 13; the Bug squad (20 Oct 2026, one job whose set follows Day / Night) makes 14.
  assert.equal(C.JOBS.length,14,'nine island jobs + Harvest day + Match-day snacks on Coral Cay + the Garden shift + Summit Isle\'s Trail clean-up and Bug squad');
- {const snacks=C.jobById('match-day-snacks');assert(snacks&&snacks.kind==='sort'&&snacks.task.style==='crates'&&snacks.targets.length===3&&snacks.place==='The Farm, Coral Cay','Match-day snacks: sort six snacks into three crates');assert.match(snacks.lessonSource,/sportsdietitians/);assert.equal(JOB_BASE_PAY['match-day-snacks'],5);}
+ {const snacks=C.jobById('match-day-snacks');assert(snacks&&snacks.kind==='sort'&&snacks.task.style==='crates'&&snacks.targets.length===3&&snacks.place==='The Farm, Coral Cay','Match-day snacks: sort six snacks into three crates');assert.match(SOURCES.JOB_LESSON_SOURCES[snacks.id],/sportsdietitians/);assert.equal(JOB_BASE_PAY['match-day-snacks'],5);}
  {const farm=C.jobById('farm-harvest');assert(farm&&farm.kind==='harvest'&&farm.prop==='produce'&&farm.task.type==='harvest'&&farm.task.fruitGoal===5&&farm.task.vegGoal===5&&farm.deliver&&farm.deliver.label==='farm stand','Harvest day: shake 5 fruit and pull/pick/snip 5 veg, then unload at the farm stand');
   const goodsReg=env.load('lib/town/market/goods.ts');assert(farm.task.spots.every(sp=>goodsReg.goodById(sp.good)?.kind==='produce'),'every harvest crop is a sellable produce good');
   same([...new Set(farm.task.spots.map(sp=>sp.action))].sort(),['cut','pull','shake','twist'],'four physical actions: shake, pull, twist, snip');
   assert.equal(farm.task.spots.filter(sp=>sp.action==='shake').reduce((n,sp)=>n+sp.fruit,0),15,'15 ripe fruit hang on 5 trees (5 needed)');
   assert.equal(farm.task.spots.filter(sp=>sp.action!=='shake'&&sp.ripe!==false).length,farm.task.vegGoal,'exactly 5 ready veg; the green ones are decoys');
-  assert.equal(farm.place,'The Farm, Coral Cay');assert.match(farm.lessonSource,/fifa\.com/);assert.match(farm.lesson,/carbohydrate/i);assert.match(farm.lesson,/water/i);assert.equal(JOB_BASE_PAY['farm-harvest'],6);
+  assert.equal(farm.place,'The Farm, Coral Cay');assert.match(SOURCES.JOB_LESSON_SOURCES[farm.id],/fifa\.com/);assert.match(farm.lesson,/carbohydrate/i);assert.match(farm.lesson,/water/i);assert.equal(JOB_BASE_PAY['farm-harvest'],6);
   assert.match(E.payMessage('farm-harvest',E.recordCompletion(E.recordCompletion(E.emptyJobLedger(day),'farm-harvest',8,30),'farm-harvest',8,30)),/The harvest is in/);}
  // Trail clean-up (Summit Isle, 12 Oct 2026): 8 litter marks along the trail and the beach, placed from summitIsle.ts's own
  // exported points (never fixed coordinates), a ranger's sign at the trailhead, pay in the 7–10 band.
@@ -277,7 +278,7 @@ function environment(shared){
   assert(done,`${job.id} completes`);assert(events.some(e=>e.type==='done'));assert.equal(R.runProgress(run).value,R.runProgress(run).total);
   if(job.deliver&&job.kind==='collect')assert(events.some(e=>e.type==='deliver'),`${job.id} ends at the ${job.deliver.label}`);
   if(job.kind!=="rebound")assert(run.seconds>0);
-  if(['offside-flag','ball-pump','goal-anchor'].includes(job.id))assert(/^https:\/\//.test(job.lessonSource),`${job.id} records its lesson source (docs only, not shown as a link)`);
+  if(['offside-flag','ball-pump','goal-anchor'].includes(job.id))assert(/^https:\/\//.test(SOURCES.JOB_LESSON_SOURCES[job.id]),`${job.id} records its lesson source (docs only, not shown as a link)`);
  }
 
  // ---- Community Garden ----

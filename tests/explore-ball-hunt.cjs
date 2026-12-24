@@ -15,7 +15,7 @@ function loader(stubs={}){const loaded=new Map();function load(file){file=path.r
   require:id=>stubs[id]??(id==='three'?T:id.startsWith('@/')?load(resolveTs(path.resolve(base,id.slice(2)))):id.startsWith('.')?load(resolveTs(path.resolve(path.dirname(file),id))):require(id))});loaded.set(file,mod.exports);return mod.exports;}return load;}
 const load=loader(),read=f=>fs.readFileSync(path.join(base,f),'utf8');
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
-const D=load('lib/town/water/diveSpots.ts'),B=load('lib/town/water/diveBalls.ts');
+const D=load('lib/town/water/diveSpots.ts'),B=(b=>{const all=b.DIVE_BALLS.map(q=>({...q,...load('lib/town/water/diveBallDocs.ts').DIVE_BALL_DOCS[q.spot]}));return{...b,DIVE_BALLS:all,diveBallFor:z=>all.find(q=>q.spot===z)};})(load('lib/town/water/diveBalls.ts'));
 
 ok('reef zones: the treasure chest holds the zone’s ball (no coin find left), drawn at the ball find, ball mesh in the chest',()=>{
  for(const s of D.DIVE_SPOTS){assert(!s.finds.some(f=>f.kind==='treasure'||f.id==='treasure'),'no coin find '+s.id);const b=s.finds.filter(f=>f.kind==='ball');assert.equal(b.length,1,s.id);

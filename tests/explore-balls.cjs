@@ -17,7 +17,7 @@ const resolveTs=p=>fs.existsSync(p+'.ts')?p+'.ts':fs.existsSync(p+'.tsx')?p+'.ts
 const read=f=>fs.readFileSync(path.join(base,f),'utf8');
 let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 
-const D=load('lib/town/water/diveSpots.ts'),B=load('lib/town/water/diveBalls.ts'),LY=load('lib/town/water/diveLayout.ts'),J=load('lib/town/water/diveJourney.ts');
+const D=load('lib/town/water/diveSpots.ts'),B=(b=>({...b,DIVE_BALLS:b.DIVE_BALLS.map(q=>({...q,...load('lib/town/water/diveBallDocs.ts').DIVE_BALL_DOCS[q.spot]}))}))(load('lib/town/water/diveBalls.ts')),LY=load('lib/town/water/diveLayout.ts'),J=load('lib/town/water/diveJourney.ts');
 const SP=load('lib/town/water/diveSparkle.ts'),DL=load('lib/town/water/diveDelight.ts'),S=load('lib/town/water/diveSession.ts');
 const balls=s=>s.finds.filter(f=>f.kind==='ball');
 
@@ -65,7 +65,7 @@ ok('found state: saved in the dive finds store, kept on reload, credited once, t
 
 // Every other content file a kid can meet text from: the game's code, data and docs, minus this feature's own files.
 // diveBallLessons.ts (Oct 25 2026) is the seven balls' animated lessons: their own text, checked below so each topic stays in its own lesson.
-const OWN=new Set(['lib/town/water/diveBalls.ts','lib/town/water/diveBallLessons.ts','lib/graphics/diveBall.ts','docs/explore-ball-lessons.md','tests/explore-balls.cjs']);
+const OWN=new Set(['lib/town/water/diveBalls.ts','lib/town/water/diveBallDocs.ts','lib/town/water/diveBallLessons.ts','lib/graphics/diveBall.ts','docs/explore-ball-lessons.md','tests/explore-balls.cjs']);
 function walk(dir,out){for(const e of fs.readdirSync(path.join(base,dir),{withFileTypes:true})){const rel=path.join(dir,e.name);
  if(e.isDirectory()){if(!['node_modules','.next','designs'].includes(e.name)&&!e.name.startsWith('.next'))walk(rel,out);}
  else if(/\.(ts|tsx|json|md)$/.test(e.name)&&!OWN.has(rel)&&fs.statSync(path.join(base,rel)).size<3e6)out.push(rel);}return out;}

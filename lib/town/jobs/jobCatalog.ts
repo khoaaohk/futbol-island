@@ -52,7 +52,7 @@ export type JobDef={
  intro:string;howTo:string;
  /** HUD goal, e.g. "Leaves raked". */
  unit:string;
- lesson:string;lessonSource?:string;
+ lesson:string;
  task?:JobTask;
  /** Collect jobs: target spots turn into a placed prop (cones, goal pegs) instead of vanishing. */
  placed?:boolean;
@@ -96,7 +96,7 @@ export const JOBS:JobDef[]=[
   targets:[{x:169.5,z:124},{x:169.5,z:76},{x:169.5,z:146},{x:150,z:154},{x:144,z:46.5}],deliver:{x:169.5,z:103.5,label:'ball box'},radius:1.5,
   intro:'Balls keep going out of play, over the touchline and behind the goals. Run to each loose ball, pick it up and put it in the ball box beside the halfway line, so a spare ball is always ready for a quick restart.',howTo:'Pick up the loose ball, then put it in the ball box.',unit:'Balls returned',
   work:{target:[{id:'pickup',label:'Pick up the ball',mode:'tap',hint:'Pick the ball up with both hands.'}],deliver:{id:'box',label:'Put it in the ball box',mode:'tap',hint:'Put the ball in the ball box, ready for the next restart.'}},
-  lesson:'Quick ball kids change matches. At Anfield on 7 May 2019, 14-year-old ball boy Oakley Cannonier returned a ball fast, Trent Alexander-Arnold took a quick corner and Divock Origi scored as Liverpool beat Barcelona 4–0.',lessonSource:'https://en.wikipedia.org/wiki/Oakley_Cannonier'},
+  lesson:'Quick ball kids change matches. At Anfield on 7 May 2019, 14-year-old ball boy Oakley Cannonier returned a ball fast, Trent Alexander-Arnold took a quick corner and Divock Origi scored as Liverpool beat Barcelona 4–0.'},
  // Oct 1 2026 (user): the marks used to sit inside the 9v9 pitch while a match was on it. The session is now laid out on the grass
  // band east of the touchline (pitch x ≤ 181.2; the east road's sidewalk starts at x 190), between the touchline trees at
  // (188, −82 / −104 / −125) and the lamp at (189, −85.5): a 10 × 5 m passing channel and two 2 m dribbling gates, every mark
@@ -110,11 +110,11 @@ export const JOBS:JobDef[]=[
  {id:'line-painter',title:'Paint the centre circle',role:'Groundskeeper',place:'Eleven Park centre circle (11v11)',board:{x:100.5,z:106,yaw:Math.PI/2},color:'#e9e2c8',kind:'trail',prop:'chalk',targets:CIRCLE,radius:1.5,
   intro:'The centre circle has faded. Push the line-marker around the circle: hold Paint and walk over each faded dash in order to repaint it.',howTo:'Hold Paint and walk along the faded dashes in order.',unit:'Dashes painted',
   work:{target:[{id:'paint',label:'Hold to paint',busy:'Painting… keep walking',mode:'hold',hint:'Hold Paint and walk over the next faded dash.'}]},
-  lesson:'The centre circle is 9.15 m (10 yards) from the centre mark. At kick-off every opponent must stay outside it, which gives the kicking team room to start. Lines count as part of the area they mark.',lessonSource:'https://www.theifab.com/laws/latest/the-field-of-play/'},
+  lesson:'The centre circle is 9.15 m (10 yards) from the centre mark. At kick-off every opponent must stay outside it, which gives the kicking team room to start. Lines count as part of the area they mark.'},
  {id:'court-cleanup',title:'Court clean-up',role:'Club volunteer',place:'Palm Coast Rooftop futsal court',board:{x:23.5,z:-7.5,yaw:0},color:'#4f8f63',kind:'collect',prop:'bottle',targets:[[5,3],[17,6],[10,11],[3,19],[19,21],[12,26],[6,33],[17,35],[22,14],[1,9]].map(([x,z])=>({x,z})),deliver:{x:21.5,z:-7.5,label:'recycling bin'},radius:1.4,
   intro:'After tonight\'s futsal match, bottles are left on the rooftop court. Pick up every bottle, then toss the bag in the recycling bin by this sign.',howTo:'Pick up every bottle, then toss the bag in the recycling bin.',unit:'Bottles picked up',
   work:{target:[{id:'pick',label:'Pick up',mode:'tap',hint:'Pick the bottle up and pop it in your bag.'}],deliver:{id:'toss',label:'Toss in the bin',mode:'tap',hint:'Toss the full bag into the recycling bin.'}},
-  lesson:'Respect is part of football. After beating Germany at the 2022 World Cup, Japan\'s players left their dressing room spotless with a thank-you note, and Japan fans stayed to tidy the stands.',lessonSource:'https://www.cbsnews.com/news/japan-upset-win-over-germany-japanese-players-leave-dressing-room-spotless/'},
+  lesson:'Respect is part of football. After beating Germany at the 2022 World Cup, Japan\'s players left their dressing room spotless with a thank-you note, and Japan fans stayed to tidy the stands.'},
 
  // ---- Added 27 Sep 2026 (docs/island-jobs.md §3b): assistant referee, ball pump, goal anchors. ----
  // Sign and flag spot moved 30 Sep 2026: both used to sit inside the High School east wing (x 147–159, z 3–23, roof 13.2 m), so on
@@ -123,12 +123,12 @@ export const JOBS:JobDef[]=[
  {id:'offside-flag',title:'Flag the offside',role:'Assistant referee',place:'Referee practice strip, Coaches Centre',board:{x:138,z:-12.5,yaw:0},color:'#e0b422',kind:'offside',prop:'flag',
   targets:[{x:150,z:2.2}],radius:1.6,
   intro:'Be the assistant referee! Stand on your touchline spot and watch five short replays. When each pass is played, decide: raise the flag for offside, or keep it down.',howTo:'Stand on the touchline spot, watch the pass, then make your call.',unit:'Right calls',
-  lesson:'Offside (Law 11): when a team-mate passes, you are offside if you are in the other team\'s half and nearer their goal line than both the ball and the second-last defender. Level is onside, you can\'t be offside in your own half, and there is no offside from a throw-in, goal kick or corner.',lessonSource:'https://www.theifab.com/laws/latest/offside/',
+  lesson:'Offside (Law 11): when a team-mate passes, you are offside if you are in the other team\'s half and nearer their goal line than both the ball and the second-last defender. Level is onside, you can\'t be offside in your own half, and there is no offside from a throw-in, goal kick or corner.',
   task:{type:'offside',clips:5}},
  {id:'ball-pump',title:'Pump the balls',role:'Kit assistant',place:'Eleven Park, behind the north goal',board:{x:158,z:43.5,yaw:0},color:'#2f7fb4',kind:'pump',prop:'ball',
   targets:[{x:150,z:44.5}],radius:1.8,
   intro:'The match balls have gone soft. Stand at the pump station and keep tapping Pump: every stroke pushes in a little air, and if you stop, a little seeps back out. Get each ball into the green zone, then press Ball ready. Every ball needs more strokes and a more exact pressure than the last.',howTo:'Keep tapping Pump until the needle is in the green zone, then press Ball ready.',unit:'Balls ready',
-  lesson:'Law 2 says a match ball must be pumped to 0.6–1.1 atmospheres at sea level. Too soft and it dies on your foot and won\'t travel; too hard and it bounces away and is hard to control. Checking the pressure is part of getting ready.',lessonSource:'https://www.theifab.com/laws/latest/the-ball/',
+  lesson:'Law 2 says a match ball must be pumped to 0.6–1.1 atmospheres at sea level. Too soft and it dies on your foot and won\'t travel; too hard and it bounces away and is hard to control. Checking the pressure is part of getting ready.',
   // Oct 1 2026 (user): lots of taps, harder ball by ball. Strokes to reach the green (no leak): 8, 11, 16, 19, 24. The green zones
   // stay inside the Law 2 range and narrow toward its middle (game rule: a careful kit assistant aims for the middle). No fail state.
   task:{type:'pump',release:.15,leakDelay:.6,min:.6,max:1.1,balls:[
@@ -141,7 +141,7 @@ export const JOBS:JobDef[]=[
   targets:[{x:8.55,z:-107.4},{x:11,z:-107.7},{x:13.45,z:-107.4},{x:13.45,z:-52.6},{x:11,z:-52.3},{x:8.55,z:-52.6}],radius:1.5,/* 1.2 → 1.5 (Oct 25 2026): the goal frame stands right beside the pegs */
   intro:'Before anyone plays, both goals must be pegged down. Stand at each glowing spot behind the goals and hammer a ground peg in with three hits.',howTo:'Stand at each peg and hammer it down: 3 hits.',unit:'Pegs hammered',
   work:{target:[{id:'hammer',label:'Hammer',mode:'tap',count:3,hint:'Hammer the peg down: three good hits.'}]},
-  lesson:'Safety first: Law 1 says goals must be anchored securely to the ground, and portable goals can only be used if they are. A goal that isn\'t pegged down can tip over, so never swing or climb on the crossbar.',lessonSource:'https://www.theifab.com/laws/latest/the-field-of-play/'},
+  lesson:'Safety first: Law 1 says goals must be anchored securely to the ground, and portable goals can only be used if they are. A goal that isn\'t pegged down can tip over, so never swing or climb on the crossbar.'},
 ];
 
 // ---- Added 29 Sep 2026 (docs/island-jobs.md §6): the Coral Cay Farm's harvest job (lib/town/coralCay.ts FARM). ----
@@ -166,7 +166,6 @@ JOBS.push((()=>{
   intro:'Harvest day on Coral Cay! Pass your ball firmly into an orchard tree trunk to shake ripe mangoes, oranges and bananas loose, control the rebound, then pick the fruit up. In the fields, set the ball down to pull up sweet potatoes, twist off a ripe tomato and pepper, and snip the greens. Then unload your basket at the farm stand.',
   howTo:'Kick the trees for 5 fruit, then pull, pick and snip 5 veg.',unit:'Crops picked',
   lesson:'Food is fuel for football. Carbohydrate foods like maize, sweet potatoes, rice and bananas are your main energy for running, and fruit and vegetables bring vitamins that help you recover. Eat a proper meal a few hours before you play, and drink water, especially on a hot beach.',
-  lessonSource:'https://digitalhub.fifa.com/m/16e433eb11621446/original/ukbqfkkxw2o8s1gyjria-pdf.pdf',
   task:{type:'harvest',spots,fruitGoal:5,vegGoal:5},
   work:{deliver:{id:'unload',label:'Unload the basket',mode:'tap',hint:'Unload the harvest at the farm stand.'}}};
  return def;})());
@@ -178,7 +177,6 @@ JOBS.push({id:'match-day-snacks',title:'Match-day snacks',role:'Farm hand',place
  howTo:'Take a snack from the basket, then drop it in the crate its clue points to.',unit:'Snacks packed',
  work:{target:[{id:'drop',label:'Drop it in',mode:'tap',hint:'Drop the snack into this crate.'}],deliver:{id:'take',label:'Take a snack',mode:'tap',hint:'Take the next snack from the harvest basket.'}},
  lesson:'Match-day fuel has a plan: a proper carbohydrate meal a few hours before kick-off, a small familiar snack closer to the game, sips of water at every break, and carbohydrate plus some protein afterwards to recover.',
- lessonSource:'https://sportsdietitians.com.au/Article?Action=View&Article_id=6',
  task:{type:'sort',style:'crates',source:'harvest basket',itemNoun:'snack',slotNoun:'crate',slots:['PRE-MATCH MEAL','HALF-TIME','RECOVERY'],items:[
   {number:1,label:'Rice bowl',color:'#f2e2b8',slot:0,clue:'Rice bowl: a proper meal 3 to 4 hours before kick-off. Rice, pasta and potatoes are carbohydrates, your main fuel for running.'},
   {number:2,label:'Orange slices',color:'#f28b2e',slot:1,clue:'Orange slices: youth teams have shared them at half-time for generations. Juicy, quick and mostly water.'},
@@ -197,7 +195,6 @@ JOBS.push({id:'garden-shift',title:'Garden shift',role:'Gardener',place:'Communi
  work:{deliver:{id:'crate',label:'Drop in crate',mode:'tap',hint:'Tip your basket into the garden crate.'}},
  // Lesson text only from the garden's own produce lessons (lib/town/market/goods.ts: strawberry, tomato, carrot, orange).
  lesson:"Fruit is carbohydrate, your muscles' main sprint fuel, and colourful veg gives vitamins and minerals that help you recover between matches. Recover after training with a real meal: veg, carbs, protein and water. Half-time oranges are mostly water, so they rehydrate you.",
- lessonSource:'https://digitalhub.fifa.com/m/16e433eb11621446/original/ukbqfkkxw2o8s1gyjria-pdf.pdf',
  task:{type:'garden',goal:GARDEN_SHIFT.goal,fruitGoal:GARDEN_SHIFT.fruitGoal,vegGoal:GARDEN_SHIFT.vegGoal}});
 // ---- Added 12 Oct 2026 (user: "a park ranger ... offers a 'trail clean-up' job"): Summit Isle's ranger job. Targets are
 // runtime points along SUMMIT_PATHS and SUMMIT_LANDMARKS (never fixed coordinates), so they follow the terrain agent's
@@ -221,11 +218,11 @@ JOBS.push((()=>{
 // catalog entry is the bugs set; `bugJobFor(set)` gives each set's definition (targets, drop-off, buttons, copy), built from the
 // roster getter so a longer species table plugs straight in. Old id `firefly-floodlights` resolves here (BUG_JOB_ALIASES).
 const BUG_NIGHT_NOTE='At night you catch fireflies instead.';
-const BUG_SET_COPY:Record<BugSetId,Pick<JobDef,'intro'|'howTo'|'work'|'lesson'|'lessonSource'>>={
+const BUG_SET_COPY:Record<BugSetId,Pick<JobDef,'intro'|'howTo'|'work'|'lesson'>>={
  bugs:{intro:'Help the island club build a squad of 20 bugs! Sneak up, tap Swing, then let them go at the bug hotel.',
   howTo:'Follow the arrow, sneak close, then Swing. Release them at the bug hotel.',
   work:{target:[{id:'net',label:'Swing net',mode:'tap',hint:'Sneak up, face the bug and Swing net: a clean sweep, like a well-timed tackle.'}],deliver:{id:'letfree',label:'Release the squad',mode:'tap',hint:'Open the jar at the bug hotel and let the squad fly home.'}},
-  lesson:BUG_JOB_LESSON,lessonSource:'https://www.theifab.com/laws/latest/the-players/'},
+  lesson:BUG_JOB_LESSON},
  fireflies:{intro:'The fireflies are out! Cup a few in your jar, then light up the lantern goal.',
   howTo:'Follow the glow, Cup a few, then light up the lantern goal.',
   work:{target:[{id:'jar',label:'Cup the jar',mode:'tap',hint:'Walk up calmly and Cup: scoop the jar up over the firefly, like cushioning a high ball. Fireflies glow brighter when you are close.'}],deliver:{id:'glow',label:'Light up the goal',mode:'tap',hint:'Open the jar over the lantern goal: the fireflies light it up, then fly free.'}},

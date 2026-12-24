@@ -6,6 +6,7 @@
 // fruit down (a soft one doesn't, a bare tree drops none, the daily cap holds); pickups go into the basket; every kind sells; nothing
 // runs at rest; dispose. Rules: lib/town/summitForage.ts, lib/town/summitOrchard.ts; runtime: lib/graphics/fruitTrees.ts.
 // usage: node tests/summit-forage.cjs
+const SOURCES=(()=>{const m={exports:{}};new Function('exports','module',require('typescript').transpileModule(require('node:fs').readFileSync(require('node:path').join(__dirname,'../lib/town/lessonSources.ts'),'utf8'),{compilerOptions:{module:1,target:9}}).outputText)(m.exports,m);return m.exports;})();/* docs and tests only */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
 const ROOT=path.resolve(__dirname,'..');
 const timers={raf:0,timeout:0,interval:0},winListeners=new Map();
@@ -310,7 +311,7 @@ const run=(r,x,z,frames,extra)=>{for(let i=0;i<frames;i++){r.tick(1000/60);r.f.u
  assert(town.includes('jobFrame.free?')&&town.includes('jobFrame.lean'),'the grip spot and the lean');
  assert(read('lib/graphics/jobPoses.ts').includes('treeshake:[')&&read('lib/town/jobs/jobMoves.ts').includes("'treeshake'"),'push-and-shake pose');
  assert(load('lib/saves/snapshot.ts').SYNC_KEYS.includes(F.FORAGE_SAVE_KEY),'the forage save syncs with the island');
- for(const k of F.FRUIT_KINDS){const g=goods.goodById(k);assert(g&&g.kind==='produce'&&g.price>=1&&g.price<=5&&g.lesson.length>40&&/^https:\/\//.test(g.source),`${k}: a fairly priced basket good that teaches`);if(['papaya','lime','guava','avocado'].includes(k))assert(g.lesson.length<=85,`${k}: a short lesson`);
+ for(const k of F.FRUIT_KINDS){const g=goods.goodById(k);assert(g&&g.kind==='produce'&&g.price>=1&&g.price<=5&&g.lesson.length>40&&/^https:\/\//.test(SOURCES.GOOD_LESSON_SOURCES[g.id]),`${k}: a fairly priced basket good that teaches`);if(['papaya','lime','guava','avocado'].includes(k))assert(g.lesson.length<=85,`${k}: a short lesson`);
   assert(new RegExp(`\\n ${k}:c=>`).test(art),`${k} has its own pocket icon`);assert(F.FRUIT_LOOK[k].tree.length>3,`${k}: prompt words`);
   assert(load('lib/town/fuel.ts').produceFuel(k,'produce','fruit')>0,`${k} can be eaten from the pocket`);}
  // Rosa's stand sells every kind (the market quotes any basket good from the registry).
