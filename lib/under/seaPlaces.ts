@@ -31,13 +31,15 @@ export function wayAt(c:Cave,t:number){const n=c.way.length-1,q=Math.max(0,Math.
 const spines=CAVES.map(c=>Array.from({length:49},(_,i)=>wayAt(c,i/48)));
 /** Inside a cave? `k` = 0 in its middle, 1 at its wall; `hole` = 1 under open roof; `t` along it. */
 export function caveAt(x:number,z:number){let k=9,hole=0,t=0,w=0;spines.forEach((s,n)=>{s.forEach((p,i)=>{const d=Math.hypot(x-p.x,z-p.z)/p.w;if(d<k){k=d;t=i/48;w=p.w;}});for(const [a,,r] of CAVES[n].holes){const p=wayAt(CAVES[n],a),d=Math.hypot(x-p.x,z-p.z);hole=Math.max(hole,1-Math.max(0,Math.min(1,(d-r*.6)/(r*.8))));}});return{k,hole,t,w};}
+/** How high the open water goes over the floor here (m): under a cave's roof a little less than the roof, else no end. */
+export function headroom(x:number,z:number){if(x<190||x>276||z<306||z>390)return 99;const C=caveAt(x,z);if(C.k>=1||C.hole>.55)return 99;let h=0;for(const c of CAVES)for(let i=0;i<=24;i++){const p=wayAt(c,i/24),q=Math.hypot(x-p.x,z-p.z)/p.w;if(q<1)h=Math.max(h,p.h*Math.pow(1-Math.pow(q,2.5),.42));}return Math.max(1.6,h-1.5)+C.hole*6;}
 const mouths=CAVES.flatMap((c,n)=>n===0?[c.way[0],c.way[c.way.length-1]]:[c.way[c.way.length-1]]);
 /** The hill of rock and sand the caves lie in: 0..1, open at every mouth. */
 export function caveHill(x:number,z:number){if(Math.abs(x-233)>65||Math.abs(z-348)>65)return 0;const C=caveAt(x,z),s=(a:number,b:number,v:number)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};let m=s(1.04,1.55,C.k)*(1-s(1.6,3.5,C.k));if(m>0)for(const [a,b] of mouths)m*=s(5.5,13,Math.hypot(x-a,z-b));return m;}
 /** The cut in the slope that leads from the deep bay to the main mouth, so you see it from far: 0..1. */
 export function caveCut(x:number,z:number){const ax=264,az=317.6,bx=290,bz=296,q=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2))),d=Math.hypot(x-ax-(bx-ax)*q,z-az-(bz-az)*q),v=Math.max(0,Math.min(1,(9.5-d)/4.5));return v*v*(3-2*v);}
 /** What stands in the big sea besides plants: built as you come near, taken away behind you (landmarks.ts). */
-export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number};
+export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number};
 export const MARKS:readonly Mark[]=[
  ...[0,1,2,3,4].map(n=>({id:'ground-'+n,kind:'ground' as const,x:446,z:372,yaw:.42,s:1,r:40,n})),
  {id:'cave-main',kind:'cave',x:233,z:348,yaw:0,s:1,r:44,n:0},{id:'cave-side',kind:'cave',x:246,z:368,yaw:0,s:1,r:26,n:1},
@@ -47,4 +49,8 @@ export const MARKS:readonly Mark[]=[
  {id:'kelp-stones',kind:'columns',x:858,z:-228,yaw:.3,s:1,r:20},
  {id:'dune-cup',kind:'cup',x:556,z:430,yaw:.6,s:1,r:16,up:-2.2,roll:.30,pitch:.16},
  {id:'quiet-gate',kind:'gate',x:913,z:119,yaw:-.26,s:1.3,r:26},{id:'moon-arch',kind:'arch',x:835,z:-14,yaw:.9,s:.42,r:14},
+ // on the ways between the places: something tall in the blue that calls you on
+ {id:'stack-1',kind:'stack',x:404,z:318,yaw:.4,s:1,r:9,n:1},{id:'stack-2',kind:'stack',x:505,z:340,yaw:1.6,s:1.1,r:10,n:2},{id:'stack-3',kind:'stack',x:736,z:356,yaw:2.8,s:1.25,r:11,n:3},{id:'stack-4',kind:'stack',x:640,z:432,yaw:.9,s:1,r:9,n:4},{id:'stack-5',kind:'stack',x:872,z:300,yaw:2.1,s:1.1,r:10,n:5},{id:'stack-6',kind:'stack',x:912,z:-96,yaw:.2,s:1,r:9,n:6},{id:'stack-7',kind:'stack',x:330,z:404,yaw:1.2,s:1,r:9,n:7},{id:'stack-8',kind:'stack',x:894,z:182,yaw:3,s:1,r:9,n:8},
+ {id:'ribs-1',kind:'ribs',x:390,z:276,yaw:.75,s:1,r:14,n:1},{id:'ribs-2',kind:'ribs',x:706,z:404,yaw:2.2,s:1,r:14,n:2},{id:'ribs-3',kind:'ribs',x:900,z:-170,yaw:.3,s:1,r:14,n:3},
+ {id:'anchor-1',kind:'anchor',x:372,z:328,yaw:.8,s:1,r:7},{id:'anchor-2',kind:'anchor',x:600,z:392,yaw:2.4,s:1,r:7},{id:'anchor-3',kind:'anchor',x:868,z:248,yaw:1.1,s:1,r:7},
 ];

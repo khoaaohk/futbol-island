@@ -24,17 +24,18 @@ const GARDENS:readonly Garden[]=[
  {hero:'heap',ha:H.violet,hb:H.lilac,a:'stag',ca:H.lilac,b:'lettuce',cb:H.teal},
  {hero:'bouquet',ha:H.peach,hb:H.rose,a:'anemone',ca:H.rose,b:'table',cb:H.peach},
  {hero:'bouquet',ha:H.teal,hb:H.violet,a:'lettuce',ca:H.teal,b:'tubes',cb:H.violet},
- {hero:'heap',ha:H.orange,hb:H.gold,a:'tubes',ca:H.orange,b:'brain',cb:H.gold},
+ {hero:'heap',ha:H.orange,hb:H.gold,a:'tubes',ca:H.orange,b:'brain',cb:H.clay},
  {hero:'heap',ha:H.sky,hb:H.violet,a:'stag',ca:H.sky,b:'fan',cb:H.violet},
  {hero:'bouquet',ha:H.pink,hb:H.lilac,a:'table',ca:H.lilac,b:'anemone',cb:H.pink},
- {hero:'heap',ha:H.teal,hb:H.lime,a:'brain',ca:H.lime,b:'stag',cb:H.teal},
+ {hero:'heap',ha:H.teal,hb:H.moss,a:'brain',ca:H.moss,b:'stag',cb:H.teal},
  {hero:'bouquet',ha:H.red,hb:H.peach,a:'fan',ca:H.red,b:'lettuce',cb:H.peach},
 ];
+const deep_=(d:number,G:Garden)=>d>13?H.violet:G.ca;
 type P2={x:number;z:number;r:number};
 const KELP=SEA_PLACES.find(p=>p.id==='kelp-forest')!,CANYONS=SEA_PLACES.filter(p=>p.kind==='canyon'),DUNES=SEA_PLACES.find(p=>p.kind==='dunes')!,CLEARING=BIG_PLACES.find(p=>p.id==='kelp-forest')!.ball;
 /** Free of the paths, the wrecks, the goal: `gap` metres round a thing. Local metres. */
 function clear(lx:number,lz:number,gap:number){
- for(const m of MARKS){const X=lx+ORIGIN.x-m.x,Z=lz+ORIGIN.z-m.z,c=Math.cos(m.yaw),s=Math.sin(m.yaw);if(m.kind==='ship'&&Math.abs(X*s+Z*c)<9.4+gap&&Math.abs(X*c-Z*s)<4.2+gap)return false;if(m.kind==='columns'&&Math.hypot(X,Z)<10.5+gap)return false;if(m.kind==='cup'&&Math.hypot(X,Z)<7+gap)return false;if((m.kind==='arch'||m.kind==='gate')&&Math.abs(X*s+Z*c)<3*m.s+gap&&Math.abs(X*c-Z*s)<(m.kind==='arch'?18:10)*m.s+gap)return false;}
+ for(const m of MARKS){const X=lx+ORIGIN.x-m.x,Z=lz+ORIGIN.z-m.z,c=Math.cos(m.yaw),s=Math.sin(m.yaw);if(m.kind==='ship'&&Math.abs(X*s+Z*c)<9.4+gap&&Math.abs(X*c-Z*s)<4.2+gap)return false;if(m.kind==='columns'&&Math.hypot(X,Z)<10.5+gap)return false;if(m.kind==='cup'&&Math.hypot(X,Z)<7+gap)return false;if(m.kind==='stack'&&Math.hypot(X,Z)<4.6*m.s+gap)return false;if(m.kind==='anchor'&&Math.hypot(X,Z)<3.4+gap)return false;if(m.kind==='ribs'&&Math.abs(X*s+Z*c)<12+gap&&Math.abs(X*c-Z*s)<4.6+gap)return false;if((m.kind==='arch'||m.kind==='gate')&&Math.abs(X*s+Z*c)<3*m.s+gap&&Math.abs(X*c-Z*s)<(m.kind==='arch'?18:10)*m.s+gap)return false;}
  for(const p of BIG_PLACES)if(Math.hypot(lx+ORIGIN.x-p.ball.x,lz+ORIGIN.z-p.ball.z)<1.2+gap)return false;
  const box=(o:{x:number;z:number;yaw:number},hu:number,hv:number)=>{const c=Math.cos(o.yaw),s=Math.sin(o.yaw),dx=lx-o.x,dz=lz-o.z;return Math.abs(dx*s+dz*c)<hu+gap&&Math.abs(dx*c-dz*s)<hv+gap;};
  if(box(BOW,6.2,1.9)||box(STERN,9.4,4.2)||box(GOAL,2.4,3))return false;
@@ -83,13 +84,18 @@ export function placeThings(i:number,j:number):Thing[]{
   {const m=caveHill(x,z);if(m>.25&&a<.50&&apart(x,z,1.3)){const G=GARDENS[Math.floor((x+z)/16)&7];if(b<.26)put('rock',x,z,1.1+c*1.6,G.ha,G.hb,{sink:.25});else if(b<.46)put('fan',x,z,1+c*.8,of(WARM),G.hb);else if(b<.80)put(b<.63?G.a:G.b,x,z,.9+c*.8,b<.63?G.ca:G.cb,G.hb);else put('grass',x,z,1+c*.6,H.lime,H.kelp);continue;}}
   {const C=caveAt(x,z);if(C.k<1.02){if(C.k>.70&&C.k<.93&&a<.42&&apart(x,z,1.1)){if(b<.50)put('glow',x,z,.75+c*.8,c<.5?H.glow:H.glowViolet,H.lilac,{lean:.2});else if(b<.72)put('anemone',x,z,.9+c*.5,of([H.pink,H.lilac,H.teal]),H.sky);else if(b<.86)put('tubes',x,z,.9+c*.5,of([H.violet,H.sky]),H.pink);else put('rock',x,z,.5+c*.5,H.teal,H.violet,{sink:.1});}else if(C.hole>.3&&a<.30&&apart(x,z,.9))put(b<.4?'grass':b<.7?'lettuce':'stag',x,z,.8+c*.5,b<.4?H.lime:of([H.teal,H.pink,H.peach]),H.kelp);continue;}
    if(C.k<1.55){if(a<.46&&free(x,z,.1)){if(b<.5)put('rock',x,z,1.2+c*1.5,H.teal,H.violet,{sink:.1});else if(b<.7)put(b<.6?'heap':'bouquet',x,z,1+c*.7,of(COOL),of(DEEP),{lean:.5,sink:.14});else put(b<.85?'fan':'stag',x,z,1+c*.5,of(DEEP),H.lilac);}continue;}}
-  if(placeMask(DUNES,x,z)>.55){if(a<.012)put('star',x,z,1+b*.6,of([H.orange,H.rose]),0);else if(a>.9965)put('crate',x,z,.8+b*.3,0,0,{sink:.5,lean:.9});continue;}
+  if(placeMask(DUNES,x,z)>.55){if(a<.012)put('star',x,z,1+b*.6,of([H.orange,H.rose]),0);else if(a<.05)put('shell',x,z,1+b*.7,of([H.bone,H.peach]),H.clay);else if(a>.991&&a<.994)put('spar',x,z,1+b*.5,0,0,{sink:.12});else if(a>.9965)put('crate',x,z,.8+b*.3,0,0,{sink:.5,lean:.9});continue;}
   // canyon walls: a hanging garden, fans across the current, colour in bands
   if(steep>.10&&d>12&&CANYONS.some(p=>placeMask(p,x,z)>.06)){if(a<.52&&apart(x,z,1.35)){const band=hills(x,z,18,77);put(b<.34?'fan':b<.52?'tubes':b<.68?'table':b<.80?'stag':b<.90?'rock':'heap',x,z,b<.34?1.2+c*.9:.95+c*.7,band>.15?of([H.rose,H.pink,H.red]):band>-.2?of([H.violet,H.lilac]):of([H.gold,H.orange]),H.lilac,{lean:.85});}continue;}
   if(kelp>.25&&a<(wood>.3?.86:.62)*Math.min(1,kelp)&&free(x,z,.5)){const h=Math.min(d-.9,8.5+c*5.5);put('kelp',x,z,1.25+b*.5,b<.6?H.kelp:H.olive,H.olive,{st:h/(1.25+b*.5),lean:0});continue;}
   if(glow>.2){if(a<.60*glow&&free(x,z,.15)){put(b<.62?'glow':b<.8?'lettuce':'fan',x,z,.9+c*.95,b<.62?(c<.55?H.glow:H.glowViolet):of([H.pink,H.lilac,H.sky,H.teal]),H.lilac);}continue;}
   // slopes and floor: small groups with room between them; one colour family a place
-  const u=Math.floor(x/15),v=Math.floor(z/15),w0=Math.sin(u*91.7+v*47.3)*9631.7,G=GARDENS[Math.floor((w0-Math.floor(w0))*7.99)],dens=.05+.24*sm(19,24,d)+.20*near+.30*sm(.04,.16,steep)+.34*sm(.25,.75,pt);if(a>dens*.62||!free(x,z,.5)){if(wood>.4&&b<.5)put(b<.3?'grass':'lettuce',x,z,.9+c*.6,b<.3?H.lime:of([H.teal,H.lime,H.gold]),H.kelp);continue;}const deep=d>13;
+  const u=Math.floor(x/15),v=Math.floor(z/15),w0=Math.sin(u*91.7+v*47.3)*9631.7,G=GARDENS[Math.floor((w0-Math.floor(w0))*7.99)],dens=.06+.24*sm(19,24,d)+.20*near+.30*sm(.04,.16,steep)+.34*sm(.25,.75,pt);if(a>dens*.62||!free(x,z,.5)){if(wood>.4&&b<.5)put(b<.3?'grass':'lettuce',x,z,.9+c*.6,b<.3?H.lime:of([H.teal,H.moss,H.gold]),H.kelp);
+   // the open sand: ribbons of sea grass, families of stones, shells and stars, now and then a piece of an old boat
+   else if(steep<.10&&clear(lx,lz,.4)){const band=Math.abs(hills(x,z,34,91)),fam=hills(x,z,19,133);if(d<19&&band<.075&&hills(x,z,60,17)>-.25){if(b<.54)put('grass',x,z,1.5+c*.9,r()<.6?H.kelp:H.lime,H.kelp);}
+    else if(fam>.55&&b<.22&&free(x,z,.1)){if(b<.13)put('rock',x,z,.45+c*c*1.5,H.teal,H.violet,{sink:.16});else put(b<.17?G.b:'fan',x,z,.8+c*.6,b<.17?G.cb:deep_(d,G),G.hb);}
+    else if(b<.027)put('shell',x,z,.9+c*.8,c<.5?H.bone:H.peach,c<.3?H.rose:H.clay);else if(b<.038)put('star',x,z,1+c*.6,of([H.orange,H.rose]),0);else if(b>.9955)put('spar',x,z,.9+c*.6,0,0,{sink:.12});else if(b>.993)put('crate',x,z,.8+c*.3,0,0,{sink:.4,lean:.9});}
+   continue;}const deep=d>13;
   if(b<.22)put('rock',x,z,.7+c*c*2.1,H.teal,H.violet,{sink:.12});
   else if(b<.36)put(G.hero,x,z,.9+c*.7,deep?of(DEEP):G.ha,deep?H.violet:G.hb,{lean:.8,sink:.14});
   else if(b<.62)put(G.a,x,z,.9+c*.6,G.ca,G.hb,{lean:.7});

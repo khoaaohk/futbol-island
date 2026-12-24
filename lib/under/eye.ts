@@ -8,7 +8,7 @@
 import * as T from 'three';
 import type {Travel} from './drive';
 import type {SwimState} from './swim';
-export type EyePlace={floor(x:number,z:number):number;/** Out of rocks and wrecks (writes p); soft plants do not count. */push(p:{x:number;y:number;z:number},r:number):void;/** 0..1: how far you see from a toward b. */sight(a:T.Vector3,b:T.Vector3,r:number,/** More room at a's end: all of you must show, not a tip. */wide:number):number};
+export type EyePlace={floor(x:number,z:number):number;/** Out of rocks and wrecks (writes p); soft plants do not count. */push(p:{x:number;y:number;z:number},r:number):void;/** 0..1: how far you see from a toward b. *//** The highest the lens may be here (under a cave's roof). */roof?(x:number,z:number):number;sight(a:T.Vector3,b:T.Vector3,r:number,/** More room at a's end: all of you must show, not a tip. */wide:number):number};
 export type EyeNow={/** Steered now. */hold:boolean;/** Neither swimming freely nor driving. */changing:boolean;/** 0 swimming .. 1 in the submarine. */craft:number;reduced:boolean;/** In the submarine: where your eyes are (world). */seat?:T.Vector3|null};
 export type EyeView='behind'|'close'|'eyes'|'wide';
 /** In the order of the button. `far`, `up` stretch the usual place; `in` = from inside. */
@@ -26,7 +26,7 @@ export function createEye(camera:T.PerspectiveCamera,S:SwimState,place:EyePlace)
  let ready=false,tight=0,pull=1,calm=0,round=0,lean=.34,turn=0,rise=0,pick=0,next=1,since=9,view:EyeView='behind',far=1,high=1,within=0,ox=0,oy=0,idle=9,lens=70,wasFov=0,yaw0=S.yaw,seated=false,/** Less motion: a leap does not lift the eye. */less=false;const free=ROUND.map(()=>1);
  /** Where the eye would like to be, turned by `yaw` and raised by `up`. */
  const at=(o:T.Vector3,yaw:number,dist:number,pt:number,up:number)=>{const cp=Math.cos(pt);o.set(S.x-Math.sin(yaw)*cp*dist,(less?Math.min(0,S.y):S.y)-Math.sin(pt)*dist+up,S.z-Math.cos(yaw)*cp*dist);};
- const bound=(o:T.Vector3,k:number,over:number)=>{o.y=(1-k)*Math.max(o.y,over)+k*Math.min(o.y,roof);const f=Math.max(place.floor(o.x,o.z)+.75,place.floor((o.x+S.x)/2,(o.z+S.z)/2)+.55);if(o.y<f)o.y=Math.min(f,k>.5?roof:9);if(k>.5){place.push(o,.55);if(o.y>roof)o.y=roof;}};
+ const bound=(o:T.Vector3,k:number,over:number)=>{o.y=(1-k)*Math.max(o.y,over)+k*Math.min(o.y,roof);if(k>.9&&place.roof)o.y=Math.min(o.y,Math.max(S.y+.25,Math.min(place.roof(o.x,o.z),place.roof((o.x+S.x)/2,(o.z+S.z)/2))));const f=Math.max(place.floor(o.x,o.z)+.75,place.floor((o.x+S.x)/2,(o.z+S.z)/2)+.55);if(o.y<f)o.y=Math.min(f,k>.5?roof:9);if(k>.5){place.push(o,.55);if(o.y>roof)o.y=roof;}};
  return{/** On which side of you it is. */get side(){return lean<0?-1:1;},/** At once, without a way there. */cut(){ready=false;pull=1;turn=rise=0;pick=0;},
   get view(){return view;},set view(v:EyeView){view=v;},/** 0 outside .. 1 you look out of your own eyes. */get within(){return within;},/** Where the look-round finger points: turned (as yaw), tilted (up is plus). */get turned(){return ox;},get tilted(){return within>.5?-oy:oy;},
   /** The lens for this screen (degrees up and down). */set lens(v:number){lens=v;wasFov=0;},

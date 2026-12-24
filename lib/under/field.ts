@@ -33,7 +33,7 @@ void main(){
  // leaves move out of the eye's way
  vec3 ev=vP-uCam;float el=length(ev);vP.xz+=ev.xz/max(length(ev.xz),.05)*(1.-smoothstep(.6,2.6,el))*step(.01,k)*1.7;
  vN=n;`}
- float slot=aM.x;vC=slot>.75?iA:slot>.25?iB:color;
+ float slot=aM.x;vC=slot>.75?iA:slot>.25?iB:color;${o.one?'':'if(slot>.25){float v=fract(sin(dot(iP.xz,vec2(12.99,78.23)))*4375.85);vC*=mix(vec3(1.12,.93,.88),vec3(.88,1.02,1.10),v)*(.86+.24*fract(v*7.));}'}
  vS=vec4(aM.y,aM.z,aP.z,aM.w);vT=vec3(aP.xy${o.one||o.lace?'':'*vec2(iP.w,iP.w*abs(iR.w))'},slot);
  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
 fragmentShader:WATER_GLSL(rays)+/* glsl */`
@@ -43,7 +43,7 @@ void main(){
  ${o.lace?`float rib=1.;if(vT.z>.2){vec2 q=vT.xy;q.x+=(texture2D(uTex,q*.9).g-.5)*.10;float v=q.y,lanes=v<.5?14.:28.;float r=abs(fract(q.x*lanes)-.5)*2.,row=v*15.+step(.5,fract(q.x*lanes*.5))*.5,x=abs(fract(row)-.5)*2.;
   float hole=(1.-smoothstep(.50,.62,r))*(1.-smoothstep(.58,.72,x));rib=1.-hole;if(hole>.5&&v>.10&&v<.965)discard;}`:''}
  vec3 alb=vC;
- if(vS.z>1.){float g=texture2D(uTex,vT.xy*.10).g,m=abs(fract(g*9.)-.5)*2.;alb*=1.-(vS.z-1.)*.52*smoothstep(.62,.22,m)*close;alb+=alb*.16*smoothstep(.6,.95,m)*close;}
+ if(vS.z>1.){/* brain coral: ridges that wind and fork like a maze (a gyroid cut by the surface: even width, no seam, no pole), narrow grooves between them, broad worn patches of tone */vec4 q=texture2D(uTex,vT.xy*.06+.4);float near=1.-smoothstep(3.5,9.,L);vec3 h=vP*mix(54.,70.,fract(vS.z*7.))+1.6*sin(vP.yzx*7.3);float m=abs(dot(sin(h),cos(h.yzx)));alb*=mix(vec3(1.10,1.,.86),vec3(.84,.90,.98),smoothstep(.36,.62,q.g));alb*=mix(.86,mix(.50,1.08,smoothstep(.10,.62,m)),near);}
  else if(vS.z<-.01){float q=vT.y*3.,f=fract(q),w=fwidth(q),e=min(f,1.-f);alb*=1.+vS.z*.55*(1.-smoothstep(.02,.09+w,e))*close+vS.z*.16*(fract(sin(floor(q)*12.99)*437.)-.5);}
  else if(vS.z>.01){float net=texture2D(uTex,vT.xy*.21).r;alb*=1.-vS.z*.42*smoothstep(.10,.5,net)*(.35+.65*close);}
 ${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:`${o.crust?` // grown stone: broad patches of tone, layers that run round it, small hollows; not one flat colour

@@ -18,7 +18,7 @@ function branch(s:Shape,at:V3,h:number,n:number,thick:number,seed:number,l:Lod,P
  return s.soft(b0,[at[0],at[1]-h*.15,at[2]],.35);}
 function rock(s:Shape,at:V3,r:V3,seed:number,l:Lod,c=seed%2?ROCK:ROCK2,fine=22){return s.blob(at,r,{c,tip:[0,.10],pat:.30,ps:.5,ao:[.7,1]},{seg:pick(l,fine,13),rings:pick(l,10,6),rough:.17,freq:1.35,seed,low:.75});}
 /** Brain coral: a full round cushion with winding grooves. */
-function brain(s:Shape,at:V3,r:number,slot:.5|1,l:Lod){return s.blob(at,[r,r*.78,r],{slot,tip:[0,.22],pat:1.85,ps:1.6/Math.max(.4,r)},{seg:pick(l,18,9),rings:pick(l,9,5),rough:.03,freq:1.2,seed:r*7,low:.85});}
+function brain(s:Shape,at:V3,r:number,slot:.5|1,l:Lod){return s.blob(at,[r,r*.78,r],{slot,tip:[0,.16],pat:1.72,ps:1.6/Math.max(.4,r)},{seg:pick(l,18,9),rings:pick(l,9,5),rough:.03,freq:1.2,seed:r*7,low:.85});}
 /** Table coral: one or more round plates with a thick soft rim, on a short foot. */
 function table(s:Shape,at:V3,r:number,h:number,tiers:number,slot:.5|1,l:Lod,seed=1){
  const d=dice(seed);
@@ -78,6 +78,13 @@ const MAKE:Record<KindId,(l:Lod)=>Shape>={
  glow:l=>{const s=new Shape(),d=dice(14),n=pick(l,6,4);for(let i=0;i<n;i++){const a=i*2.4,h=.55+d()*.7,x=Math.cos(a)*.10,z=Math.sin(a)*.10,bx=Math.cos(a)*h*.36,bz=Math.sin(a)*h*.36;s.tube([[x,-.03,z],[x+bx*.35,h*.6,z+bz*.35],[x+bx,h,z+bz]],[.045,.030,.022],pick(l,5,3),{c:STALK,slot:.5,ao:[.4,1],sway:[0,.5]});
    s.blob([x+bx,h+.06,z+bz],[.11,.13,.11],{slot:1,tip:[1,1],sway:[.5,.5]},{seg:pick(l,9,6),rings:pick(l,6,4)});}return s;},
  buds:()=>buttons(new Shape(),[0,0,0],.34,5,1,4).ground(.14,.6),
+ /** What the tide has left: two fans, a turret, a few round stones. */
+ shell:()=>{const s=new Shape(),d=dice(41);for(const [x,z,a,R,t] of [[0,0,.4,.19,.5],[.24,.16,2.3,.13,.25]] as const){const c=Math.cos(a),n=Math.sin(a);s.sheet(10,3,(u,v)=>{const w=(u-.5)*2.5,q=(.10+.90*v)*R*(1+.05*Math.cos(u*62)*v),X=Math.sin(w)*q,Z=Math.cos(w)*q,y=.02+t*R*Math.sin(v*2.6)*.62+.012*Math.cos(u*62)*v;return[x+X*c+Z*n,y,z-X*n+Z*c];},{slot:1,tip:[.1,.5],ao:[.8,1]});}
+  s.lathe([-.22,.05,.14],[[.085,-.05],[.10,.02],[.07,.05],[.075,.08],[.045,.11],[.05,.135],[0,.20]],9,{slot:.5,tip:[0,.5],pat:-.4});for(let i=0;i<4;i++){const a=i*1.7+.6,q=.16+.22*d(),z=.035+.03*d();s.blob([Math.cos(a)*q,.01,Math.sin(a)*q],[z,z*.7,z],{c:i%2?rgb('#b9b2a4'):ROCK2},{seg:6,rings:3,low:.4});}return s;},
+ /** A piece of an old boat: a bent rib, planks half under the sand, a barrel hoop. */
+ spar:l=>{const s=new Shape(),P={c:WOOD2,pat:-.6,ps:1,ao:[.6,1] as [number,number]},Q={...P,c:WOOD};s.tube(l?[[-.9,-.1,0],[-.5,.75,.05],[.25,1.15,.05]]:[[-.95,-.15,0],[-.78,.42,.03],[-.35,.88,.05],[.28,1.15,.05]],l?[.12,.10,.06]:[.13,.12,.10,.055],pick(l,7,4),P);
+  for(const [x,z,a,L,y,t] of [[.1,.42,.25,1.9,.10,.06],[.35,-.35,-.5,1.5,.07,-.09],[-.35,-.62,.1,1.0,.12,.14]] as const){const c=Math.cos(a),n=Math.sin(a);s.tube([[x-c*L/2,y-t*2,z+n*L/2],[x,y,z],[x+c*L/2,y+t*2,z-n*L/2]],[.10,.12,.09],4,Q);}
+  if(!l)s.tube(Array.from({length:13},(_,i)=>{const a=i/12*TAU;return[.75+Math.cos(a)*.34,.20+Math.sin(a)*.30,.55+Math.cos(a)*.12] as V3;}),Array.from({length:13},()=>.030),5,{c:FOOT});return s.ground(.4,.6);},
  crate:l=>{const s=new Shape();s.box([0,.45,0],[.84,.8,.84],{c:WOOD2,ao:[.6,.9]});if(l)for(const y of [.14,.78])s.box([0,y,0],[.95,.24,.95],{c:WOOD,ao:[.8,1],tip:[0,.12]});if(!l){for(const y of [.1,.45,.8])for(const [x,z,w,d] of [[0,.42,.96,.07],[0,-.42,.96,.07],[.42,0,.07,.9],[-.42,0,.07,.9]])s.box([x,y,z],[w,.2,d],{c:WOOD,ao:[.8,1],tip:[0,.12]});for(const [x,z] of [[.44,.44],[-.44,.44],[.44,-.44],[-.44,-.44]])s.box([x,.45,z],[.12,.94,.12],{c:BRASS,ao:[.7,1]});}return s.ground(.4,.7);},
 };
 export function kitShape(id:KindId,lod:Lod){return MAKE[id](lod);}

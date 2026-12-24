@@ -29,7 +29,7 @@ import {type SeaMark} from './seaMap';
 import type {Sub} from './sub';
 import type {Manta} from './manta';
 import {MANTA} from './swim';
-import type {Mood} from './seaPlaces';
+import {headroom,type Mood} from './seaPlaces';
 import {DEEP,DEEP_NEAR,GLOW,GOAL_FIND,SEA_LIMIT as LIMIT,LOST,NAMES,ORIGIN,REEF_FINDS,START,STERN,GOAL,STRETCH_PIECES,VENTS,type FindId} from './stretch';
 import {HUES,kindOf} from './kinds';
 import {PIECE,PIECE_X0,PIECE_Z0} from './seaRegions';
@@ -121,7 +121,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  /** The other pieces: each is unpacked, then its floor, then its plants, a picture apart. */
  const rest=async()=>{const ps=await Promise.allSettled(STRETCH_PIECES.slice(1).map(async([i,j])=>{const p=await load(i,j);await bite(()=>add(p));}));for(const r of ps)if(r.status==='rejected')console.warn(r.reason);await bite(settle);};
  // ---- The eye: all of it is in eye.ts.
- const eyes=createEye(camera,S,{floor,push:(p,r)=>{push(p,r,true);cast.keepOff(p);},sight}),follow=(dt:number)=>{gather(S.x,S.z);eyes.frame(dt,{hold:input.hold,changing:craft.busy&&H.mode!=='sub',craft:inSub,reduced:!!o.reduced,seat:sub&&H.here?seat.set(0,SEAT+.32,-.02).applyMatrix4(sub.root.matrixWorld):null});};
+ const eyes=createEye(camera,S,{floor,push:(p,r)=>{push(p,r,true);cast.keepOff(p);},sight,roof:(x,z)=>{const h=headroom(x+ORIGIN.x,z+ORIGIN.z);return h>50?99:floor(x,z)+h;}}),follow=(dt:number)=>{gather(S.x,S.z);eyes.frame(dt,{hold:input.hold,changing:craft.busy&&H.mode!=='sub',craft:inSub,reduced:!!o.reduced,seat:sub&&H.here?seat.set(0,SEAT+.32,-.02).applyMatrix4(sub.root.matrixWorld):null});};
  const hemi=new T.HemisphereLight('#ffffff','#7fb6c4',2.2),sun=new T.DirectionalLight('#fff3d8',1.7);sun.position.copy(U.uSunDir.value).multiplyScalar(10);scene.add(hemi,sun);const fog=new T.Fog('#139fc6',4,60);scene.fog=fog;
  const got=new Set<string>(),tint:[number,number,number]=[1,1,1];let where='',mood:Mood|undefined,breathe=0,goalSide=0;const gp=new T.Vector3();let goalInv:T.Matrix4|null=null;
  /** What is in view besides the plants, so that they can be kept under the limits before anything is drawn. */

@@ -3,7 +3,7 @@
  * built when you come near (one model, one draw; nets are a second one) and taken away behind you. Local metres.
  */
 import * as T from 'three';
-import {Shape,rgb,type V3} from './shapes';
+import {dice,Shape,rgb,type V3} from './shapes';
 import {boxSolid,frame,goalShape,shipShape,shipSolid,type Solid} from './wrecks';
 import {CAVES,MARKS,PITCH,wayAt,type Mark} from './seaPlaces';
 import {REEFS,type ReefSpot} from './seaFinds';
@@ -12,7 +12,7 @@ import {ORIGIN} from './stretch';
 type Floor=(x:number,z:number)=>number;
 export type Built={shape:Shape;solids:Solid[];/** Round solid things: x, y, z, r, 0. */round:number[];/** Lamps: x, y, z, colour. */lights:[number,number,number,string][];/** Goals with a net. */nets:T.Matrix4[]};
 export type Landmark={id:string;x:number;z:number;r:number;build(floor:Floor):Built};
-const ROCK=rgb('#7b7fa8'),ROCK2=rgb('#8f8bb0'),STONE=rgb('#d8cdb4'),SEAT=[rgb('#e8604c'),rgb('#f4e6c4'),rgb('#2f86a8')],STEEL=rgb('#5b7f92'),WHITE=rgb('#fffaf0'),GOLD=rgb('#f0b64a'),DARK=rgb('#1d2f45'),RED=rgb('#d4543c'),WOOD=rgb('#b57a45');
+const ROCK=rgb('#7b7fa8'),ROCK2=rgb('#8f8bb0'),STONE=rgb('#d8cdb4'),SEAT=[rgb('#e8604c'),rgb('#f4e6c4'),rgb('#2f86a8')],STEEL=rgb('#5b7f92'),WHITE=rgb('#fffaf0'),WOOD2=rgb('#7d5230'),GOLD=rgb('#f0b64a'),DARK=rgb('#1d2f45'),RED=rgb('#d4543c'),WOOD=rgb('#b57a45');
 const wave=(x:number,y:number,z:number)=>Math.sin(x*.9+z*.4)*.45+Math.sin(y*1.1+x*.5+1.3)*.35+Math.sin(z*1.3-y*.7+2.1)*.35+Math.sin(x*2.7+y*2.1-z*1.9)*.16;
 /** Uneven like grown stone: every corner moves by where it stands, so seams stay shut. */
 const rough=(s:Shape,from:number,a:number)=>{for(let i=from*3;i<s.pos.length;i+=3){const x=s.pos[i],y=s.pos[i+1],z=s.pos[i+2];s.pos[i]+=a*wave(x,y,z);s.pos[i+1]+=a*.6*wave(z+5,x,y);s.pos[i+2]+=a*wave(y+9,z,x);}};
@@ -21,13 +21,35 @@ const stone={c:ROCK,tip:[0,.10] as [number,number],pat:.30,ps:.5,ao:[.85,1] as [
 /** Twice as many points, on a soft curve. */
 const fine=(p:V3[]):V3[]=>p.flatMap((q,i)=>{if(i===p.length-1)return[q];const a=p[Math.max(0,i-1)],c=p[i+1],d=p[Math.min(p.length-1,i+2)];return[q,[0,1,2].map(k=>(-a[k]+9*q[k]+9*c[k]-d[k])/16) as V3];}),fineR=(r:number[])=>r.flatMap((v,i)=>i===r.length-1?[v]:[v,(v+r[i+1])/2]);
 /** A tube of rock in the world, and the round things that keep you out of it. */
-function bone(b:Built,M:T.Matrix4,pts:V3[],r:number[],seg=16,c=ROCK){const s=new Shape();s.tube(fine(pts),fineR(r),seg,{...stone,c},{ball:true});rough(s,0,.55);const v=new T.Vector3();for(let i=0;i<s.pos.length;i+=3){v.set(s.pos[i],s.pos[i+1],s.pos[i+2]).applyMatrix4(M);s.pos[i]=v.x;s.pos[i+1]=v.y;s.pos[i+2]=v.z;}b.shape.add(s);
+function bone(b:Built,M:T.Matrix4,pts:V3[],r:number[],seg=16,c=ROCK,wild=.55){const s=new Shape();s.tube(fine(pts),fineR(r),seg,{...stone,c},{ball:true});rough(s,0,wild);const v=new T.Vector3();for(let i=0;i<s.pos.length;i+=3){v.set(s.pos[i],s.pos[i+1],s.pos[i+2]).applyMatrix4(M);s.pos[i]=v.x;s.pos[i+1]=v.y;s.pos[i+2]=v.z;}b.shape.add(s);
  for(let i=0;i<pts.length-1;i++){const L=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1],pts[i+1][2]-pts[i][2]),n=Math.max(1,Math.ceil(L/1.6));for(let k=0;k<n;k++){const t=k/n;v.set(pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t,pts[i][2]+(pts[i+1][2]-pts[i][2])*t).applyMatrix4(M);b.round.push(v.x,v.y,v.z,r[i]+(r[i+1]-r[i])*t+.15,0);}}}
 const standing=(m:Mark,floor:Floor)=>{const x=m.x-ORIGIN.x,z=m.z-ORIGIN.z;return frame(x,floor(x,z)+(m.up??0),z,m.yaw,m.pitch??0,m.roll??0);};
-function arch(m:Mark,floor:Floor){const b=none(),s=m.s,M=standing(m,floor),P:V3[]=[],R:number[]=[];for(let i=0;i<=14;i++){const t=i/14*Math.PI;P.push([-15.5*s*Math.cos(t),(-3.5+13.5*Math.sin(t)+.9*Math.sin(t*3+m.x))*s,1.6*s*Math.sin(t*2+m.z)]);R.push((3.5-1.5*Math.sin(t)+.35*Math.sin(t*5))*Math.max(.55,s));}
- bone(b,M,P,R,18,ROCK2);bone(b,M,[[-12*s,-2,3*s],[-9.5*s,4*s,2.2*s],[-6*s,8.6*s,1*s]],[2.2*s,1.7*s,1.1*s],10);bone(b,M,[[13*s,-2,-3*s],[11*s,3.4*s,-2.2*s],[8.4*s,7*s,-1*s]],[2.0*s,1.5*s,.9*s],10);return b;}
-function gate(m:Mark,floor:Floor){const b=none(),s=m.s,M=standing(m,floor);for(const e of [-1,1])bone(b,M,[[e*9.5*s,-3,e*.6],[e*8.4*s,2*s,0],[e*7.4*s,6.5*s,e*.5],[e*7.0*s,10.5*s,0]],[3.3*s,2.6*s,2.2*s,2.3*s],14,e>0?ROCK:ROCK2);
- bone(b,M,[[-10.5*s,10.6*s,.3],[-5*s,11.5*s,0],[0,11.2*s,-.3],[5*s,11.6*s,.2],[10.6*s,10.4*s,0]],[1.3*s,1.9*s,1.6*s,1.95*s,1.2*s],14);return b;}
+function arch(m:Mark,floor:Floor){const b=none(),s=m.s,M=standing(m,floor),P:V3[]=[],R:number[]=[],slim=s<.6;/* the Moon Arch: a slim round bow with a clear gate, the same from both sides */
+ for(let i=0;i<=14;i++){const t=i/14*Math.PI;P.push(slim?[-12.5*s*Math.cos(t),-1.6+(1.6/s+12.2)*s*Math.pow(Math.sin(t),.8),.7*s*Math.sin(t*2)]:[-15.5*s*Math.cos(t),(-3.5+13.5*Math.sin(t)+.9*Math.sin(t*3+m.x))*s,1.6*s*Math.sin(t*2+m.z)]);R.push(slim?.66+1.0*Math.pow(1-Math.sin(t),1.4)+.10*Math.sin(t*6):(3.5-1.5*Math.sin(t)+.35*Math.sin(t*5))*s);}
+ bone(b,M,P,R,18,ROCK2,slim?.22:.55);if(slim)return b;bone(b,M,[[-12*s,-2,3*s],[-9.5*s,4*s,2.2*s],[-6*s,8.6*s,1*s]],[2.2*s,1.7*s,1.1*s],10);bone(b,M,[[13*s,-2,-3*s],[11*s,3.4*s,-2.2*s],[8.4*s,7*s,-1*s]],[2.0*s,1.5*s,.9*s],10);return b;}
+/** A gate the sea has cut: one leaning span on a broad foot, a hump off the middle, a second thinner rib in front, fallen blocks at its feet. */
+function gate(m:Mark,floor:Floor){const b=none(),s=m.s,M=standing(m,floor),d=dice(Math.round(m.x+m.z)),side=d()<.5?-1:1,P:V3[]=[],R:number[]=[];
+ for(let i=0;i<=16;i++){const t=i/16*Math.PI,u=-Math.cos(t),v=Math.sin(t),q=u*side;P.push([(u*9.6+.9*Math.sin(t*2)*side)*s,(-3.2+14.6*Math.pow(v,.62)+1.3*Math.sin(t*2)*side*v)*s,(1.5*Math.sin(t*2.3+m.x)+.9*u)*s]);R.push((1.55+2.3*Math.pow(1-v,1.3)*(q>0?1.35:.95)+.42*Math.sin(t*5+m.z)*v+.35*Math.sin(t*9))*s);}
+ bone(b,M,P,R,18,ROCK2);const e=side;bone(b,M,[[e*13.4*s,-3,2.4*s],[e*11.8*s,2.6*s,2.0*s],[e*9.6*s,6.4*s,1.2*s],[e*7.6*s,8.8*s,.6*s]],[2.7*s,1.9*s,1.3*s,.8*s],12);bone(b,M,[[-e*12.4*s,-3,-2.0*s],[-e*11.0*s,1.4*s,-1.6*s],[-e*9.4*s,4.2*s,-.6*s]],[2.5*s,1.7*s,.9*s],12);
+ const v=new T.Vector3();for(let i=0;i<6;i++){const k=(i%2?1:-1),r=(.7+d()*1.2)*s;v.set(k*(6.2+d()*5)*s,0,(i<3?1:-1)*(3.2+d()*2.4)*s).applyMatrix4(M);const y=floor(v.x,v.z),n=b.shape.n;b.shape.blob([v.x,y+r*.25,v.z],[r*1.15,r*.8,r],{...stone,c:i%3?ROCK:ROCK2},{seg:13,rings:7,rough:.2,freq:1.3,seed:i*3+m.x,low:.7});rough(b.shape,n,.2);b.round.push(v.x,y+r*.2,v.z,r*.95,0);}return b;}
+/** Tall stones in the open sea: a few old spires on one foot, ledges round them, their tops under the surface. */
+function stack(m:Mark,floor:Floor){const b=none(),s=m.s,M=standing(m,floor),d=dice((m.n??1)*7717),x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,H=Math.min(15*s,-floor(x,z)-2.6),n=3+Math.floor(d()*2);
+ for(let i=0;i<n;i++){const a=i*2.3+d(),q=i?(2.2+d()*1.4)*s:0,h=H*(i?.35+.40*d():1),r=(i?1.5+d()*.6:2.5)*s,lx=(d()-.5)*.16*h,lz=(d()-.5)*.16*h,X=Math.cos(a)*q,Z=Math.sin(a)*q,at=(t:number):V3=>[X+lx*t+.5*Math.sin(t*4+i),-1.6+(h+1.6)*t,Z+lz*t+.4*Math.cos(t*5+i)];
+  bone(b,M,[at(0),at(.22),at(.45),at(.66),at(.85),at(1)],[r*1.35,r*.95,r*1.02,r*.70,r*.74,r*.34],i?12:16,i%2?ROCK:ROCK2);}
+ return b;}
+/** The bones of an old ship: a keel and its ribs, wide enough to swim through from end to end. */
+function ribs(m:Mark,floor:Floor){const b=none(),x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,c=Math.cos(m.yaw),n=Math.sin(m.yaw),o=new Shape(),d=dice((m.n??1)*991),y0=floor(x,z),Y=(u:number,v:number)=>floor(x+u*c+v*n,z-u*n+v*c)-y0,P={c:rgb('#6f4c38'),pat:-.5,ps:1,ao:[.6,1] as [number,number],tip:[0,.10] as [number,number]};
+ o.tube(Array.from({length:9},(_,i)=>{const v=-11.5+i*2.9;return[0,Y(0,v)+(i>6?(i-6)*1.5:.10),v] as V3;}),Array.from({length:9},(_,i)=>i>7?.22:.34),7,P);
+ for(let i=0;i<9;i++){const v=-9.6+i*2.2,w=3.9*Math.sqrt(Math.max(.12,1-Math.pow((v+1)/12.5,2))),h=4.9+.10*i;for(const e of [-1,1]){const cut=d()<.24?.45+.2*d():1,p=(t:number):V3=>{const a=t*cut*1.9;return[e*(w*Math.sin(Math.min(1.571,a))*1.0-(a>1.571?(a-1.571)*1.6:0)),Y(e*w*.5,v)-.1+h*(1-Math.cos(Math.min(a,1.9)))*.78,v+.25*t*e*(d()<2?.4:0)];};o.tube([0,.2,.4,.6,.8,1].map(p),[.25,.25,.23,.20,.17,.12],6,P,{ball:true});const q=p(.55);b.round.push(x+q[0]*c+q[2]*n,y0+q[1],z-q[0]*n+q[2]*c,.42,0);}}
+ for(const [e,h,a,l] of [[1,.62,-7,4],[-1,.62,-2,7],[1,.62,1,6]] as const)o.tube([0,.5,1].map(t=>{const v=a+l*t,w=3.9*Math.sqrt(Math.max(.12,1-Math.pow((v+1)/12.5,2)));return[e*w*.92,Y(e*w*.5,v)+2.2+h,v] as V3;}),[.10,.13,.10],4,{...P,c:WOOD});
+ b.shape.add(o,[x,y0,z],m.yaw);return b;}
+/** An anchor as tall as a house, one arm in the sand, its chain running off. */
+function anchor(m:Mark,floor:Floor){const b=none(),x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,y=floor(x,z),o=new Shape(),P={c:rgb('#a8664a'),pat:.30,ps:.5,ao:[.7,1] as [number,number],tip:[0,.12] as [number,number]},M=frame(x,y-1.1,z,m.yaw,.30,.42);
+ o.tube([[0,.2,0],[0,3.6,0],[0,7.0,0]],[.46,.36,.30],12,P,{ball:true});o.tube([[-1.9,5.9,0],[0,6.1,0],[1.9,5.9,0]],[.20,.26,.20],10,{...P,c:WOOD2},{ball:true});o.tube(Array.from({length:11},(_,i)=>{const a=-1.15+i*.23;return[Math.sin(a)*3.1,3.2-Math.cos(a)*3.0,0] as V3;}),Array.from({length:11},(_,i)=>.44-.03*Math.abs(i-5)),10,P,{ball:true});
+ for(const e of [-1,1])o.blob([e*2.75,2.15,0],[.62,.80,.30],P,{seg:12,rings:7});o.tube(Array.from({length:15},(_,i)=>{const a=i/14*6.2832;return[Math.cos(a)*.62,7.55+Math.sin(a)*.62,0] as V3;}),Array.from({length:15},()=>.13),7,P);
+ b.shape.add(o,[x,y-1.1,z],m.yaw,1,.30,.42);const v=new T.Vector3();for(const [X,Y,r] of [[0,1,.7],[0,2.4,.6],[0,3.8,.6],[0,5.2,.6],[0,6.6,.7],[2.4,1.6,.7],[-2.4,1.6,.7],[1.3,.6,.7],[-1.3,.6,.7],[1.2,6,.5],[-1.2,6,.5]] as const){v.set(X,Y,0).applyMatrix4(M);b.round.push(v.x,v.y,v.z,r,0);}
+ v.set(0,7.6,0).applyMatrix4(M);const top=v.clone();for(let i=0;i<13;i++){const t=i/12,X=top.x+Math.sin(m.yaw+1.2)*t*8.5+Math.sin(t*9)*.5,Z=top.z+Math.cos(m.yaw+1.2)*t*8.5,g=floor(X,Z)+.14,Y=Math.max(g,top.y+(g-top.y)*Math.min(1,t*2.6)-Math.sin(Math.min(1,t*2.6)*3.14)*.5),w=new Shape();w.tube(Array.from({length:9},(_,k)=>{const a=k/8*6.2832;return[Math.cos(a)*.20,0,Math.sin(a)*.42] as V3;}),Array.from({length:9},()=>.075),5,P);b.shape.add(w,[X,Y,Z],m.yaw+1.2,1,t<.38?.9:0,i%2?1.2:.1);}
+ return b;}
 /** A cave: one shell over the sand, open at both ends, with holes in its roof; a thick lip round every opening. */
 function cave(m:Mark,floor:Floor){const b=none(),C=CAVES[m.n??0],D=CAVES[1-(m.n??0)],s=b.shape,NU=46,NV=16,other=Array.from({length:41},(_,i)=>wayAt(D,i/40)),from=s.n;
  const at=(u:number,a:number,out=0):V3=>{const p=wayAt(C,u),q=wayAt(C,Math.min(1,u+.01)),o=wayAt(C,Math.max(0,u-.01)),dx=q.x-o.x,dz=q.z-o.z,l=Math.hypot(dx,dz)||1,W=p.w+out,H=p.h+out,X=p.x-ORIGIN.x,Z=p.z-ORIGIN.z,flat=Math.sign(Math.cos(a))*Math.pow(Math.abs(Math.cos(a)),.8),y=Math.sin(a);return[X+dz/l*flat*W,floor(X,Z)+(y>0?Math.pow(y,.85):y)*H,Z-dx/l*flat*W];};
@@ -82,5 +104,5 @@ function cup(m:Mark,floor:Floor){const b=none(),x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,y=
  for(let i=0;i<12;i++){const a=i/12*6.2832;s.tube([[Math.sin(a)*1.35,5.6,Math.cos(a)*1.35],[Math.sin(a)*2.42,6.7,Math.cos(a)*2.42],[Math.sin(a)*2.98,8.1,Math.cos(a)*2.98]],[.10,.16,.05],6,{c:GOLD,tip:[.2,.5]});}
  for(const e of [-1,1])s.tube([[e*3.1,9.6,0],[e*4.4,10.0,0],[e*5.2,9.2,0],[e*5.0,7.8,0],[e*3.9,6.7,0],[e*2.4,6.4,0]],[.24,.30,.34,.34,.30,.22],10,{c:GOLD,tip:[.1,.4]},{ball:true});
  s.add(new Shape().blob([0,0,0],[.62,.62,.62],{c:WHITE},{seg:14,rings:10}),[0,1.25,2.45]);b.shape.add(s,[x,y,z],m.yaw,1,m.pitch??0,m.roll??0);const v=new T.Vector3();for(const [h,r] of [[.8,2.4],[2.6,.9],[4.2,1],[6.4,1.9],[8,2.6],[9.6,2.9]]){v.set(0,h,0).applyMatrix4(M);b.round.push(v.x,v.y,v.z,r,0);}for(const e of [-1,1]){v.set(e*4.7,8.4,0).applyMatrix4(M);b.round.push(v.x,v.y,v.z,.9,0);}v.set(0,10.4,0).applyMatrix4(M);b.lights.push([v.x,v.y,v.z,'#ffcf6a']);return b;}
-const KIND={cup,arch,gate,cave,ground,ship,columns};
+const KIND={stack,ribs,anchor,cup,arch,gate,cave,ground,ship,columns};
 export const LANDMARKS:readonly Landmark[]=[...MARKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:m.r,build:(f:Floor)=>KIND[m.kind](m,f)})),...REEFS.map(r=>({id:'reef-'+r.id,x:r.x,z:r.z,r:22,build:(f:Floor)=>reef(r,f)}))];
