@@ -23,8 +23,8 @@ const goal=Array.from({length:N},()=>new T.Vector3());let left=0,first=true;
 /** Day / sunset / night: eased over about three seconds, as the island's lamps are. */
 export function setSeaSurf(mode:string){
  const [hex,elev,calm]=LOOK[mode]??LOOK.day,c=hex.map(h=>new T.Color(h)),e=elev*Math.PI/180,l=Math.hypot(288,198);c.forEach((x,i)=>goal[i].set(x.r,x.g,x.b));
- goal[11].set(-288/l*Math.cos(e),Math.sin(e),198/l*Math.cos(e));goal[15].set(-288/l,198/l,/* the path's strength */calm>.6?.6:calm>0?1:.55);goal[12].set(calm,calm>.6?1.6:1,calm>.6?30:14);const [deep,body,,low,mid,high]=goal;
- goal[13].copy(low).lerp(body,.45).lerp(new T.Vector3().copy(low).lerp(mid,.55).lerp(deep,.58),Math.min(calm*2,1));goal[14].copy(mid).lerp(high,.35);goal[16].copy(deep).lerp(body,.35);goal[17].copy(body).lerp(goal[2],.6);goal[18].copy(goal[8]).lerp(goal[7],.22);goal[19].copy(mid).lerp(high,.2).lerp(goal[14],.5*Math.min(calm*2,1));
+ goal[11].set(-288/l*Math.cos(e),Math.sin(e),198/l*Math.cos(e));goal[15].set(-288/l,198/l,/* the path's strength */calm>.6?.6:calm>0?1:.55);goal[12].set(calm,calm>.6?1.6:1,calm>.6?30:14);const [deep,body,,low,mid,high]=goal,teal=calm>0&&calm<.6?new T.Vector3().copy(body).multiplyScalar(.42):null;
+ goal[13].copy(low).lerp(body,.45).lerp(new T.Vector3().copy(low).lerp(mid,.55).lerp(deep,.58),Math.min(calm*2,1));goal[14].copy(mid).lerp(high,.35);goal[16].copy(deep).lerp(body,.35);if(teal){goal[16].copy(teal);goal[13].lerp(body,.35);}goal[17].copy(body).lerp(goal[2],.6);goal[18].copy(goal[8]).lerp(goal[7],.22);goal[19].copy(mid).lerp(high,.2).lerp(goal[14],.5*Math.min(calm*2,1));
  left=3;if(first){first=false;left=.001;}}
 export function stepSeaSurf(dt:number){if(left<=0||!(dt>0))return;left-=dt;const k=left<=0?1:1-Math.exp(-dt*4),u=SEA_SURF_UNIFORMS.uSf.value;for(let i=0;i<N;i++)u[i].lerp(goal[i],k);}
 
@@ -38,7 +38,7 @@ export const swellVert=()=>`vSeaA=vec4(${SEA_LAYERS.map((l,k)=>`${turn(k)}*p-vec
 /** xz -> the tile (u along the crest, v the way the waves run), and a slope in the tile back to the ground */
 const turn=(k:number)=>{const [m,a]=SEA_LAYERS[k],[x,z]=dir(a);return `mat2(${n5(z/m)},${n5(x/m)},${n5(-x/m)},${n5(z/m)})`;},back=(k:number)=>{const [x,z]=dir(SEA_LAYERS[k][1]);return `mat2(${n5(z)},${n5(-x)},${n5(x)},${n5(z)})`;};
 /** islandSea.ts SEA_CLEAR with clearer shallows: the sand shows through the first metres, pale aqua first, then turquoise. Read by every program that draws the shore (seaClear). */
-export const SURF_SAND_W='vec3 seaSandW(float d){return exp(-max(d+.35,0.)*vec3(.62,.42,1.7));}';
+export const SURF_SAND_W='vec3 seaSandW(float d){return exp(-max(d+.35,0.)*vec3(1.1,.42,1.7));}';
 export const SURF_HEAD='uniform vec3 uSf[20];uniform vec4 uSfAt;uniform sampler2D uSfRip,uSfBed,uSfSea;\n';
 export const seaSurfVert=(src:string)=>{const a=src.indexOf('vSeaA=vec4('),b=src.indexOf('vSeaCam=',a);if(a<0||b<0)throw new Error('seaSurf: vertex');return src.slice(0,a)+swellVert()+'\n '+src.slice(b);};
 /** The froth tile, only near a shore or the surf deck. */
@@ -59,7 +59,7 @@ vec2 sfW=(${back(0)}*(a.xy-.5)*${SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${SEA_L
 vec3 sfN=vec3(-sfW-sfR,1.).xzy;sfN*=1.5-.5*dot(sfN,sfN);
 float dep=.3+.2*max(dd,0.),deck=99.;if(uSfAt.z>0.){deck=length(max(abs(dq)-uSfAt.zw,0.));dep=min(dep,1.7+1.6*seaN+9.*smoothstep(12.,60.,deck));}
 float dk=smoothstep(.8,7.,dep),up=smoothstep(.50,.80,sfH),hollow=smoothstep(.50,.26,sfH);
-vec3 low=mix(uSf[2],uSf[1],.1+.75*dk);low=mix(low,uSf[0],dk*(.10+.16*calm+.22*sfFar));
+vec3 low=mix(uSf[2],uSf[1],.1+.75*dk);low=mix(low,uSf[16],dk*(.10+.16*calm+.22*sfFar));
 low=mix(low,uSf[16],hollow*(.12+.3*dk));low=mix(low,uSf[17],up*.6);
 float see=(1.-smoothstep(12.,40.,sfL))*smoothstep(28.,18.,deck)*exp(-.55*max(dep-1.6,0.))*smoothstep(.03,.2,sfV.y);
 if(see>.12&&byDeck){vec2 dn=-.8*sfV.xz-.25*(sfW+sfR);
@@ -87,8 +87,8 @@ export const SURF_OVER=`float swimFoam=0.,sfA=0.,fo=gSea.x;
 vec3 c=outgoingLight;float shade=smoothstep(.03,.16,face),gleam=smoothstep(.02,.15,.7*sunny-.5*face+.10*(sfH-.5));
 c*=1.-.24*shade-.30*gSea.z;c=mix(c,uSf[17],.55*gSea.y);
 float fr=fl*fl*fl;fr=.03+.55*fr*fl*(1.-.45*calm);c=mix(c,mix(uSf[19],uSf[5],.5*el),min(fr*(.45+.9*gleam-.3*shade),.75));c+=uSf[17]*(gleam*(.26+.2*el));
-float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001),sp=0.;if(uSunGlitter>0.&&az>.55){float wide=mix(.028,.12,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
-float gr=.62*b2.b+.12*a.b+.62*r1.b-.13-1.6*face;sp=min(lane*1.25,1.)*mix(smoothstep(.74-.19*lane,.80-.17*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see);c+=uSf[6]*(sp*.75+lane*.12);}
+float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001),sp=0.;if(uSunGlitter>0.&&az>.55){float wide=mix(.010,.075,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
+float gr=.50*b2.b+.10*a.b+.95*r1.b-.24-1.2*face;sp=min(lane*1.25,1.)*mix(smoothstep(.80-.19*lane,.84-.17*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see);c+=uSf[6]*(sp*.75+lane*.12);}
 cap=smoothstep(.34,.50+min(pxS*.3,.3),cap*(.62+.76*r1.b));fo=max(fo,cap*.85);
 if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaN*9.));fo=max(fo,smoothstep(1.-l,1.12-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
 c=mix(c,mix(uSf[18],uSf[7],smoothstep(.10,.75,max(gSea.w,cap*(.15+1.2*r1.g)))),fo*.95);
@@ -96,7 +96,7 @@ sfA=max(max(fr,sp),max(min(abs(wv)*.5,.4),min(1.6-sfV.y*9.,1.)));
 c=mix(c,uSf[13],(1.-exp(-sfL*(.0016+.0012*calm)))*(.12+.65*fl));
 outgoingLight=c;}`;
 /** Far out the sea goes over into the sky's own horizon colour (the scene background, as the fog has it on the screen), before the sheet or the far plane ends. By depth, not distance: a straight horizon. */
-const SURF_FAR='#ifdef USE_FOG\n{float z=vViewPosition.z/min(fogFar,820.);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(.30,.97,z)*smoothstep(.2,.97,z));}\n#endif';
+const SURF_FAR='#ifdef USE_FOG\n{float z=vViewPosition.z/min(fogFar,820.);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(.60,1.,z)*smoothstep(.5,1.,z));}\n#endif';
 const SURF_ALPHA='diffuseColor.a+=(1.-diffuseColor.a)*max(max(fo,sfA),uSeaBlue.w);diffuseColor.a+=(1.-diffuseColor.a)*swimFoam;}';
 /** [first words, the words after it (they stay), new text]: what goes out of the finished ocean source (islandSea.ts on) and what comes in. */
 const CUTS:readonly [string,string,string][]=[
@@ -152,6 +152,7 @@ const FROTH={value:half as T.Texture};
 type Shader={uniforms:Record<string,unknown>;vertexShader:string;fragmentShader:string};
 export function surfOcean(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uSeaFoam:FROTH});s.vertexShader=seaSurfVert(s.vertexShader);s.fragmentShader=seaSurfOcean(s.fragmentShader);}
 export function surfStrip(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uWaterNoise:FROTH});s.fragmentShader=seaSurfStrip(s.fragmentShader);}
-/** A whale under this sea: after its own colours the water over it: the deeper a part lies and the further off it is, the more it is the sea. */
+/** A whale under this sea: after its own colours the water over it: the deeper a part lies and the further off it is, the more it is the sea; its own light and dark stay in it, only its outline goes soft. */
 export function surfVeil(s:Shader){s.uniforms.uSf=SEA_SURF_UNIFORMS.uSf;s.fragmentShader='uniform vec3 uSf[20];\n'+s.fragmentShader.replace('#include <colorspace_fragment>',()=>`{float dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition);
-gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uSf[1],uSf[16],min(.25+l*.004,.8)),smoothstep(0.,.5,dw)*(1.-.52*exp(-dw*.16-l*.009)));}\n#include <colorspace_fragment>`);}
+vec3 sea=mix(uSf[1],uSf[16],min(.25+l*.004,.8));float own=dot(gl_FragColor.rgb,vec3(.3,.55,.15)),rim=1.-abs(dot(normalize(cameraPosition-vVeilW),normalize(vVeilN)));
+gl_FragColor.rgb=mix(gl_FragColor.rgb*1.15,sea*(.45+2.6*own),smoothstep(0.,.5,dw)*(.42+.4*(1.-exp(-l*.006))));gl_FragColor.rgb=mix(gl_FragColor.rgb,sea,smoothstep(.62,1.,rim)*min(.25+dw*.15,.7));}\n#include <colorspace_fragment>`);}
