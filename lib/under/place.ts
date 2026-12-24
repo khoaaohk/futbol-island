@@ -13,6 +13,7 @@ import {encodePiece,type Thing} from './tile';
 import {Vector3} from 'three';
 import {dice} from './shapes';
 import {wreckFrames} from './wrecks';
+import {BEACH_KINDS,BEACH_REEF} from './beachReef';
 import {BIG_PLACES,caveAt,caveHill,MARKS,onPitch,PITCH,pitchPoint} from './seaPlaces';
 import {BOW,GLOW,GOAL,LOST,ORIGIN,REEF_FINDS,START,STERN,VENTS} from './stretch';
 
@@ -76,8 +77,12 @@ export function placeThings(i:number,j:number):Thing[]{
    else if(d1>.985&&free(x,z,.3))put(d2<.5?'star':'grass',x,z,.8+d2*.5,d2<.5?H.orange:H.lime,H.kelp);}
  }
 
+ // 1b. The beaches: the corals a swimmer sees through the water from above, at the same places, in the same colours. In the shallows they grow wide instead of tall.
+ const beach:P2[]=[];for(let q=0;q<BEACH_REEF.length;q+=7){const x=BEACH_REEF[q+1]/10,z=BEACH_REEF[q+2]/10;if(x<x0-6||x>x0+PIECE+6||z<z0-6||z>z0+PIECE+6)continue;beach.push({x,z,r:0});if(!inside(x,z))continue;const id=BEACH_KINDS[BEACH_REEF[q]],s=BEACH_REEF[q+3]/20,d=seaDepthAt(x,z),tall=id==='heap'?1.3:1.15;if(d<1.05)continue;put(id,x,z,s,BEACH_REEF[q+5],BEACH_REEF[q+6],{yaw:BEACH_REEF[q+4]/10,st:Math.max(.42,Math.min(1,(d-.56)/(tall*s))),sink:.1,lean:.6});}
+ const nearBeach=(x:number,z:number)=>beach.some(b=>Math.abs(b.x-x)<4&&Math.abs(b.z-z)<4);
+
  // 2. The slopes and the open floor: rocks in families, plants thinning out with depth, stars on bare sand.
- const cell=2.4;for(let gz=0;gz<PIECE;gz+=cell)for(let gx=0;gx<PIECE;gx+=cell){const x=x0+gx+r()*cell*.9,z=z0+gz+r()*cell*.9,a=r(),b=r(),c=r();if(z<SURF_Z+16)continue;const d=seaDepthAt(x,z);if(d<2.2)continue;
+ const cell=2.4;for(let gz=0;gz<PIECE;gz+=cell)for(let gx=0;gx<PIECE;gx+=cell){const x=x0+gx+r()*cell*.9,z=z0+gz+r()*cell*.9,a=r(),b=r(),c=r();if(z<SURF_Z+16)continue;const d=seaDepthAt(x,z);if(d<2.2||beach.length&&nearBeach(x,z))continue;
   const lx=x-ORIGIN.x,lz=z-ORIGIN.z;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.24)continue;
   floorNormalAt(x,z,nor);const steep=1-nor[1],pt=hills(x,z,12,5),wood=placeMask(KELP,x,z),lane=hills(x,z,11,61),kelp=(Math.hypot(x-CLEARING.x,z-CLEARING.z)<11?0:wood*sm(-.62,-.36,lane)*1.5)+sm(24,12,Math.hypot(lx-44,(lz-9)*.8)),glow=Math.max(sm(19,9,Math.hypot(lx-GLOW.x,lz-GLOW.z)),.62*sm(25,33,d)*sm(-.1,.35,hills(x,z,14,44))),near=sm(2.3,1.2,q);
   {const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+3&&Math.abs(P.v)<PITCH.w+15){if(Math.abs(P.v)<PITCH.w+1.5){if(a<.02)put('star',x,z,1+b,H.orange,0);else if(a>.955&&Math.abs(P.v)>PITCH.w-2)put('grass',x,z,.8+b*.6,H.lime,H.kelp);}continue;}}
@@ -113,6 +118,17 @@ export function placeThings(i:number,j:number):Thing[]{
   for(let n=0;n<54;n++){const q=R(),u=-24+R()*47,row=Math.floor(R()*7),grp=Math.sin(u*.45+row*.5)>-.1,p=on(u,W+4.4+row*1.15),G=GARDENS[Math.floor((u+26)/8)%8];if(!grp)continue;const d=seaDepthAt(p.x,p.z);put(q<.35?G.a:q<.7?G.b:q<.85?'fan':'anemone',p.x,p.z,.7+R()*.7,q<.35?G.ca:q<.7?G.cb:of(WARM),G.hb,{y:-d+.55+row*.62+(u>8?-.7+(u-15.5)*-.05:0),lean:0});}
   for(let n=0;n<34;n++){const u=-29+R()*56,p=on(u,W+15+R()*5),d=seaDepthAt(p.x,p.z);put('kelp',p.x,p.z,1.2+R()*.5,H.kelp,H.olive,{st:(7+R()*5)/1.4,lean:0});}
   for(const [u,v,s] of [[-31,8,1.7],[-33,-3,2.2],[-30,-12,1.4],[33,6,1.9],[35,-6,2.3],[31,-14,1.5],[-12,-24,1.8],[2,-26,2.2],[16,-24,1.6]] as const){const p=on(u,v),G=GARDENS[Math.floor(R()*7.99)];put(G.hero,p.x,p.z,s,G.ha,G.hb,{lean:.5,sink:.14});for(let m=0;m<7;m++){const a=m*.9+R(),k=on(u+Math.cos(a)*s*1.5,v+Math.sin(a)*s*1.5);put(m<4?G.a:G.b,k.x,k.z,.9+R()*.4,m<4?G.ca:G.cb,G.hb);}}}
+ // 4c. The pitch itself: small pale corals have grown along the old lines, a red fan is a corner flag, and two teams of coral stand in their places, wide and with room between them.
+ if(Math.abs(x0+40-PITCH.x)<90&&Math.abs(z0+40-PITCH.z)<90){const R=dice(4433),l=PITCH.l,w=PITCH.w,dot=(u:number,v:number)=>{const p=pitchPoint(u+(R()-.5)*.16,v+(R()-.5)*.16);if(R()>.22)put('buds',p.x,p.z,.80+R()*.45,R()<.8?H.cream:H.lemon,H.lemon);},row=(u0:number,v0:number,u1:number,v1:number)=>{const n=Math.round(Math.hypot(u1-u0,v1-v0)/.95);for(let q=0;q<=n;q++)dot(u0+(u1-u0)*q/n,v0+(v1-v0)*q/n);};
+  row(-l,-w,l,-w);row(-l,w,l,w);row(0,-w,0,w);for(const e of [-1,1]){row(e*l,-w,e*l,w);row(e*(l-7.5),-8,e*(l-7.5),8);row(e*l,-8,e*(l-7.5),-8);row(e*l,8,e*(l-7.5),8);}for(let q=0;q<30;q++)dot(Math.cos(q/30*6.283)*4.6,Math.sin(q/30*6.283)*4.6);
+  for(const a of [-1,1])for(const b of [-1,1]){const p=pitchPoint(a*(l+1.2),b*(w+1.2));put('fan',p.x,p.z,1.7,H.red,H.gold,{lean:0});for(let q=0;q<4;q++){const k=pitchPoint(a*l+(R()-.5)*1.6,b*w+(R()-.5)*1.6);put('grass',k.x,k.z,.8+R()*.5,H.lime,H.kelp);}}
+  for(const [e,kind,a,b] of [[-1,'tubes',H.orange,H.gold],[1,'stag',H.sky,H.violet]] as const)for(const [u,v] of [[22,0],[15.5,-11],[17,-3.8],[17,3.8],[15.5,11],[9.5,-6.5],[11,0],[9.5,6.5],[3.6,-12],[7,-2.4],[3.6,12]] as const){const p=pitchPoint(e*u,v*e);put(kind,p.x,p.z,1.5+R()*.3,a,b,{lean:.1,st:1.25});put('buds',p.x+.7,p.z+.3,1.2,a,b);put('grass',p.x-.5,p.z+.6,.9,H.lime,H.kelp);}}
+ // 4d. Golden Dunes: green ribbons in the hollows and a few gardens on old rocks, far apart, so there is always one to swim to.
+ if(Math.abs(x0+40-DUNES.x)<110&&Math.abs(z0+40-DUNES.z)<110){const R=dice(7177),cup=BIG_PLACES.find(p=>p.id==='dunes')!;
+  for(const [dx,dz,s,g] of [[-15,-13,2.5,3],[13,-17,1.9,7],[31,-8,2.7,1],[-34,4,2.2,5],[-19,15,1.8,3],[4,17,2.1,0],[25,22,2.6,7],[-41,-17,1.7,1],[44,14,2.0,3],[-4,-31,2.4,2],[-30,29,2.3,7]] as const){const x=cup.x+dx,z=cup.z+dz,G=GARDENS[g],a0=R()*6.283;if(!clear(x-ORIGIN.x,z-ORIGIN.z,s*1.6))continue;put('rock',x,z,s,H.gold,H.orange,{sink:.16,st:1.25+R()*.4,lean:.2});put('rock',x+Math.cos(a0+2)*s*1.3,z+Math.sin(a0+2)*s*1.3,s*.5,H.gold,H.orange,{sink:.16,lean:.2});
+   put(G.hero,x+Math.cos(a0)*s*1.35,z+Math.sin(a0)*s*1.35,.9+R()*.4,G.ha,G.hb,{lean:.6,sink:.14});for(let q=0;q<13;q++){const a=a0+.8+q*.42+R()*.2,d=s*(1.15+R()*.7);if(q%4===3)put('fan',x+Math.cos(a)*d,z+Math.sin(a)*d,1.1+R()*.5,of(WARM),G.hb);else put(q<8?G.a:G.b,x+Math.cos(a)*d,z+Math.sin(a)*d,.75+R()*.6,q<8?G.ca:G.cb,G.hb);}
+   for(let q=0;q<9;q++){const a=R()*6.283,d=s*(2.0+R()*1.4);put('grass',x+Math.cos(a)*d,z+Math.sin(a)*d,1+R()*.9,R()<.6?H.lime:H.moss,H.kelp);}for(let q=0;q<5;q++){const a=R()*6.283,d=s*(2.2+R()*2);put(q<3?'shell':'star',x+Math.cos(a)*d,z+Math.sin(a)*d,1.2+R()*.7,of([H.bone,H.peach,H.orange]),H.clay);}}
+  for(let q=0;q<950;q++){const x=DUNES.x+(R()-.5)*2*(DUNES.rx+6),z=DUNES.z+(R()-.5)*2*(DUNES.rz+6),h=R(),e=R();if(!inside(x,z)||placeMask(DUNES,x,z)<.5)continue;if(Math.abs(hills(x,z,23,57))<.085&&hills(x,z,48,19)>-.3&&clear(x-ORIGIN.x,z-ORIGIN.z,.5))put('grass',x,z,1.2+h*1.0,e<.55?H.lime:e<.8?H.moss:H.gold,H.kelp);}}
  // 5. What the sea has planted on the wreck in the bay (in the ship's own frame: across, height, along).
  {const c=Math.cos(STERN.yaw),n=Math.sin(STERN.yaw),f=wreckFrames((x,z)=>-seaDepthAt(ORIGIN.x+x,ORIGIN.z+z)).stern,at=new Vector3();for(const [u,v,y,id,s] of [[4.6,1.0,4.05,'fan',.8],[5.5,-.7,4.25,'lettuce',.7],[-6.6,1.5,3.75,'stag',.8],[-6.9,-1.0,3.8,'anemone',.8],[1.2,-2.0,3.45,'anemone',.6],[-.6,2.05,3.45,'tubes',.55]] as const){at.set(v,y,u).applyMatrix4(f);
   put(id,ORIGIN.x+at.x,ORIGIN.z+at.z,s,of(WARM),of(COOL),{y:at.y,lean:0});}

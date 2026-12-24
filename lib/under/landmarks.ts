@@ -51,15 +51,18 @@ function anchor(m:Mark,floor:Floor){const b=none(),x=m.x-ORIGIN.x,z=m.z-ORIGIN.z
  v.set(0,7.6,0).applyMatrix4(M);const top=v.clone();for(let i=0;i<13;i++){const t=i/12,X=top.x+Math.sin(m.yaw+1.2)*t*8.5+Math.sin(t*9)*.5,Z=top.z+Math.cos(m.yaw+1.2)*t*8.5,g=floor(X,Z)+.14,Y=Math.max(g,top.y+(g-top.y)*Math.min(1,t*2.6)-Math.sin(Math.min(1,t*2.6)*3.14)*.5),w=new Shape();w.tube(Array.from({length:9},(_,k)=>{const a=k/8*6.2832;return[Math.cos(a)*.20,0,Math.sin(a)*.42] as V3;}),Array.from({length:9},()=>.075),5,P);b.shape.add(w,[X,Y,Z],m.yaw+1.2,1,t<.38?.9:0,i%2?1.2:.1);}
  return b;}
 /** A cave: one shell over the sand, open at both ends, with holes in its roof; a thick lip round every opening. */
-function cave(m:Mark,floor:Floor){const b=none(),C=CAVES[m.n??0],D=CAVES[1-(m.n??0)],s=b.shape,NU=46,NV=16,other=Array.from({length:41},(_,i)=>wayAt(D,i/40)),from=s.n;
+function cave(m:Mark,floor:Floor){const b=none(),C=CAVES[m.n??0],D=CAVES[1-(m.n??0)],s=b.shape,NU=54,NV=20,other=Array.from({length:41},(_,i)=>wayAt(D,i/40)),from=s.n;
  const at=(u:number,a:number,out=0):V3=>{const p=wayAt(C,u),q=wayAt(C,Math.min(1,u+.01)),o=wayAt(C,Math.max(0,u-.01)),dx=q.x-o.x,dz=q.z-o.z,l=Math.hypot(dx,dz)||1,W=p.w+out,H=p.h+out,X=p.x-ORIGIN.x,Z=p.z-ORIGIN.z,flat=Math.sign(Math.cos(a))*Math.pow(Math.abs(Math.cos(a)),.8),y=Math.sin(a);return[X+dz/l*flat*W,floor(X,Z)+(y>0?Math.pow(y,.85):y)*H,Z-dx/l*flat*W];};
  const open=(p:V3)=>{const x=p[0]+ORIGIN.x,z=p[2]+ORIGIN.z;for(const [t,,r] of C.holes){const c=wayAt(C,t),X=c.x-ORIGIN.x,Z=c.z-ORIGIN.z;if(p[1]>floor(X,Z)+c.h*.55&&Math.hypot(x-c.x,z-c.z)<r*(1+.14*Math.sin(Math.atan2(z-c.z,x-c.x)*5+t*20)))return true;}
-  for(const o of other)if(Math.hypot(x-o.x,z-o.z)<o.w*.9&&p[1]<floor(o.x-ORIGIN.x,o.z-ORIGIN.z)+o.h*.88)return true;return false;};
- s.sheet(NU,NV,(u,v)=>at(u,-.42+v*(Math.PI+.84)),{...stone,ao:[.8,.8]},60,14);
+  return meets(p);},meets=(p:V3)=>{const x=p[0]+ORIGIN.x,z=p[2]+ORIGIN.z;for(const o of other)if(Math.hypot(x-o.x,z-o.z)<o.w*.9&&p[1]<floor(o.x-ORIGIN.x,o.z-ORIGIN.z)+o.h*.88)return true;return false;};
+ /** Where the two ways meet the shell is finer (its cut edge would show teeth), and a round lip of rock lies along the seam. */
+ const mid=m.n?.08:.56,fine=(u:number)=>{const g=(q:number)=>q+.30*Math.tanh((q-mid)*9)/9*4,a=g(0),b=g(1);let lo=0,hi=1;for(let k=0;k<18;k++){const q=(lo+hi)/2;if((g(q)-a)/(b-a)<u)lo=q;else hi=q;}return(lo+hi)/2;};
+ s.sheet(NU,NV,(u,v)=>at(u<=0?0:u>=1?1:fine(u),-.42+v*(Math.PI+.84)),{...stone,ao:[.8,.8]},60,14);
  const keep:number[]=[];for(let i=0;i<s.idx.length;i+=3){let x=0,y=0,z=0;for(let k=0;k<3;k++){const q=s.idx[i+k]*3;x+=s.pos[q]/3;y+=s.pos[q+1]/3;z+=s.pos[q+2]/3;}if(!open([x,y,z]))keep.push(s.idx[i],s.idx[i+1],s.idx[i+2]);}s.idx.length=0;for(const i of keep)s.idx.push(i);rough(s,from,.7);
  const lip=(pts:V3[],r:number,seg:number)=>{const n=s.n;s.tube(pts,pts.map((_,i)=>r*(1+.28*Math.sin(i*2.3))),seg,{...stone,c:ROCK2});rough(s,n,.45);};
  for(const u of m.n?[1]:[0,1])lip(Array.from({length:13},(_,i)=>at(u,-.35+i/12*(Math.PI+.7),.25)),1.0,9);
  for(const [t,,r] of C.holes){const c=wayAt(C,t),X=c.x-ORIGIN.x,Z=c.z-ORIGIN.z,y=floor(X,Z)+c.h;lip(Array.from({length:19},(_,i)=>{const a=i/18*Math.PI*2,R=r*(1.04+.14*Math.sin(a*5+t*20)),q=Math.min(.97,R/c.w);return[X+Math.cos(a)*R,y-c.h*(1-Math.pow(1-Math.pow(q,2.5),.42))-.1,Z+Math.sin(a)*R] as V3;}),.62,8);}
+ if(m.n){const seam:V3[]=[];for(let i=0;i<=20;i++){const a=-.3+i/20*(Math.PI+.6);let u=.5;while(u>0&&!meets(at(u,a)))u-=.004;if(u>0)seam.push(at(u,a,.1));}if(seam.length>4)lip(seam,.95,9);}
  let len=0;for(let i=1;i<C.way.length;i++)len+=Math.hypot(C.way[i][0]-C.way[i-1][0],C.way[i][1]-C.way[i-1][1]);const n=Math.ceil(len/2);for(let i=0;i<=n;i++)for(let k=0;k<=10;k++){const a=-.1+k/10*(Math.PI+.2),p=at(i/n,a);if(open(p))continue;const q=at(i/n,a,1.25);b.round.push(q[0],q[1],q[2],1.5,0);}
  return b;}
 const DIGIT:Record<number,string>={2:'abged',1:'bc'};

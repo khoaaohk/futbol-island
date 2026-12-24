@@ -1,5 +1,5 @@
 /**
- * UNDER-ISLE (Dec 24 2026, OFF; `?under=1` = on): the big sea on the island's own renderer. isle.ts loads this file when you start to swim.
+ * UNDER-ISLE (Dec 24 2026, on; `?under=0` or lag=0 = off): the big sea on the island's own renderer. isle.ts loads this file when you wade in.
  *
  *  getting ready  the sea, the diver, the vehicles and their programs are made a bite a picture inside the island's own frames (never more than a few ms),
  *                 the floor under the swimmer follows them
@@ -23,12 +23,12 @@ import {createRise,DIP,ease,freeSpot,glass,ORIGIN,SEA_LEVEL,seaHere,shown} from 
 
 type Phase='making'|'ready'|'in'|'play'|'rise'|'out'|'gone';
 /** ms of work a picture while getting ready. */
-const BUDGET=5,HIDE='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *:not([data-job-wallet]):not([data-job-wallet] *){visibility:hidden!important}.town-app.town-app.room-inpage-inside.room-inpage-inside [data-job-wallet]{visibility:visible!important;pointer-events:none}';
+const BUDGET=5,/** ... and while Dive is pressed and you wait for it. */HURRY=11,HIDE='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *:not([data-job-wallet]):not([data-job-wallet] *){visibility:hidden!important}.town-app.town-app.room-inpage-inside.room-inpage-inside [data-job-wallet]{visibility:visible!important;pointer-events:none}';
 /** The finds of the first reef have short names in the sea, long ones on the island. */
 const HOME_FINDS=['relic','coral','clam','hidden-ball'];
 export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  const {renderer,scene:island,camera:town}=o,sea=o.sea!,plain=plainRender(renderer),calm=matchMedia('(prefers-reduced-motion: reduce)').matches,body=o.people?.()[0];
- let phase:Phase='making',hold=false,inIsland=false,t=0,last=0,waiting=false;const stats={make:0,worstMake:0,worst:0,both:0,born:performance.now()};/** Bites that took longer than they should [number, ms]: for the checks. */const slow:[number,number][]=[];let jobs=0;
+ let phase:Phase='making',hold=false,inIsland=false,t=0,last=0,waiting=false;const stats={make:0,down:0,/** ms until the last animal was ready too */all:0,worstMake:0,worst:0,both:0,born:performance.now()};/** Bites that took longer than they should [number, ms]: for the checks. */const slow:[number,number][]=[];let jobs=0;
  // ---- The renderer as the sea sees it: it draws plainly, and may neither resize it nor change the island's settings.
  const calmly=<R,>(f:()=>R):R=>{const tone=renderer.toneMapping,auto=renderer.autoClear,sh=renderer.shadowMap.autoUpdate;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;try{return f();}finally{renderer.toneMapping=tone;renderer.autoClear=auto;renderer.shadowMap.autoUpdate=sh;}};
  const face=Object.create(renderer,{render:{value:(s:T.Object3D,c:T.Camera)=>{if(!hold)calmly(()=>plain(s,c));}},compile:{value:(...a:unknown[])=>calmly(()=>(plainCompile(renderer) as unknown as (...a:unknown[])=>unknown).apply(renderer,a))},
@@ -62,7 +62,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  const hour=comicTimeOverride()??readTimeOfDay(),heat=sea.heat.tier,start={x:sea.at.x-ORIGIN.x,z:sea.at.z-ORIGIN.z,yaw:body?.rotation.y??0};
  const on:OnIsle={reefs:h=>createReefLife(h,sea,calm),renderer:face,start,bite,small,lens,ratio(want){if(phase==='play'||phase==='rise')setRatio(want);return renderer.getPixelRatio();}};
  let world:UnderWorld|null=null;const page=mountPage(host,{isle:{on,canvas:renderer.domElement,hour,tier:heat>=3?2:heat>=2?1:undefined,had:had(sea).map(id=>id.replace(/^ball-crate:/,'')),up:()=>up(),found(id){const [a,b]=HOME_FINDS.includes(id)?['ball-crate',id]:id.split(':');return b?give(sea,a,b):0;}}});
- void page.world.then(async w=>{if(phase==='gone')return;if(!w){dispose();return;}/* the overlay's own program */await bite(()=>calmly(()=>{(plainCompile(renderer) as unknown as (...a:unknown[])=>unknown).call(renderer,flat,flatCam);}));for(let i=0;i<4;i++)await bite(()=>{});if(phase as Phase==='gone')return;await bite(()=>small(()=>{const s=new T.FramebufferTexture(4,4);renderer.copyFramebufferToTexture(s,zero);mat.uniforms.s.value=s;calmly(()=>{renderer.autoClear=false;plain(flat,flatCam);});mat.uniforms.s.value=null;s.dispose();}));if(phase as Phase==='gone')return;world=w;phase='ready';stats.make=performance.now()-stats.born;if(waiting)dive();});
+ void page.world.then(async w=>{if(phase==='gone')return;if(!w){dispose();return;}/* the overlay's own program */await bite(()=>calmly(()=>{(plainCompile(renderer) as unknown as (...a:unknown[])=>unknown).call(renderer,flat,flatCam);}));for(let i=0;i<4;i++)await bite(()=>{});if(phase as Phase==='gone')return;await bite(()=>small(()=>{const s=new T.FramebufferTexture(4,4);renderer.copyFramebufferToTexture(s,zero);mat.uniforms.s.value=s;calmly(()=>{renderer.autoClear=false;plain(flat,flatCam);});mat.uniforms.s.value=null;s.dispose();}));if(phase as Phase==='gone')return;world=w;phase='ready';stats.make=performance.now()-stats.born;if(waiting)dive();void w.later().then(()=>{stats.all=performance.now()-stats.born;});});
  // ---- Down.
  let cover:(()=>void)|null=null,css:HTMLStyleElement|null=null,ratioWas=1,freeTurn:(()=>void)|null=null,dived=false,begun=0,sx=0,sz=0;
  function dive(){if(phase!=='ready'||!world||!seaHere(sea.at.x,sea.at.z))return false;if(!world.ready&&!waiting&&world.hole<20)return false;
@@ -70,10 +70,10 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
   if(sea.water.diveActive){/* already under, on the island's own short dive */W.state.y=-Math.max(.9,sea.water.state.dive);W.state.atTop=false;dived=true;}else{dived=false;duck(sea);}
   t=0;k=0;clock=0;begun=performance.now();stats.worst=0;stats.both=0;moved=0;phase='in';sea.wake();watch();return true;}
  /** The lens is under water: the island goes to sleep, the sea's own loop and buttons take over. */
- function under(){phase='play';hands(true);hold=false;world!.input.rise=0;const S=world!.state,v=Math.hypot(sea.v.x,sea.v.z);S.speed=Math.max(S.speed,Math.min(4,v));o.onOpen();cover=holdIslandCover();slot.i=1;document.querySelector('.town-app')?.classList.add('room-inpage-inside');css=document.createElement('style');css.textContent=HIDE;document.head.appendChild(css);freeTurn=requestAnyOrientation();deepest=0;played=0;sent=0;shot?.dispose();shot=null;page.enter();world!.resize();give2(world!);world!.start();addEventListener('resize',turned);stats.make=performance.now()-begun;}
+ function under(){phase='play';hands(true);hold=false;world!.input.rise=0;const S=world!.state,v=Math.hypot(sea.v.x,sea.v.z);S.speed=Math.max(S.speed,Math.min(4,v));o.onOpen();cover=holdIslandCover();slot.i=1;document.querySelector('.town-app')?.classList.add('room-inpage-inside');css=document.createElement('style');css.textContent=HIDE;document.head.appendChild(css);freeTurn=requestAnyOrientation();deepest=0;played=0;sent=0;shot?.dispose();shot=null;page.enter();world!.resize();give2(world!);world!.start();addEventListener('resize',turned);stats.down=performance.now()-begun;}
  const give2=(w:UnderWorld)=>{/* a new size is an empty picture: drawn again at once (not step(0): that is a cut for the lens) */w.step(1e-4);},turned=()=>requestAnimationFrame(()=>{if(phase==='play'||phase==='rise'){world!.resize();world!.step(1e-4);}});
  /** Once a picture while you are below: where you are, for the island and for friends; and whether you want up. */
- function below(dt:number){if(!world||dt<=0)return;const W=world,S=W.state;played+=dt;sent-=dt;if(sent<=0){sent=.25;const x=S.x+ORIGIN.x,z=S.z+ORIGIN.z;place(x,z);if(body){body.position.set(x,SEA_LEVEL-1,z);body.rotation.y=S.yaw;body.updateMatrixWorld(true);}}
+ function below(dt:number){if(!world||dt<=0)return;if(phase==='play'&&played>.3){const j=queue.shift();if(j){const b=performance.now();j();const ms=performance.now()-b;jobs++;if(ms>14)slow.push([jobs,Math.round(ms)]);}}const W=world,S=W.state;played+=dt;sent-=dt;if(sent<=0){sent=.25;const x=S.x+ORIGIN.x,z=S.z+ORIGIN.z;place(x,z);if(body){body.position.set(x,SEA_LEVEL-1,z);body.rotation.y=S.yaw;body.updateMatrixWorld(true);}}
   const d=-W.floor(S.x,S.z);deepest=Math.max(deepest,d);
   if(phase==='rise'){W.input.rise=S.atTop?0:1;if(W.travel.goal!=='swim')W.travel.go('swim');/* a little before the top: the water line comes down over the glass with the island behind it */if((S.atTop||S.y>-DIP.meet)&&W.travel.settled&&!S.air||performance.now()-begun>9000)surface();return;}
   if(rise(dt,{top:S.atTop&&!S.air,up:W.input.rise??0,fast:S.speed>3.4&&W.travel.goal!=='swim',steers:W.input.hold||W.travel.goal!=='swim',shallow:W.travel.goal==='swim'&&d<DIP.stand&&(deepest>1.9||played>4)}))up();}
@@ -97,7 +97,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  const hook=()=>{const was=r.render,mine=(s:T.Object3D,c:T.Camera)=>{if(probing){probing=false;return;}calls++;if(phase==='gone'||inIsland||s!==island||c!==town||renderer.getRenderTarget()){was.call(renderer,s,c);return;}
   const now=performance.now(),dt=last?Math.min(.1,(now-last)/1000):1/30;if(phase!=='making'&&phase!=='ready'&&last)stats.worst=Math.max(stats.worst,now-last);last=now;const own=()=>{inIsland=true;try{was.call(renderer,s,c);}finally{inIsland=false;}};
   if(guardOn&&phase==='ready'&&!down.size&&!keysDown.size&&now>quiet)hands(false);
-  if(phase==='making'||phase==='ready'){const a=now;do{const j=queue.shift(),b=performance.now();if(j){jobs++;j();const ms=performance.now()-b;if(ms>14)slow.push([jobs,Math.round(ms)]);}else if(!world?.work())break;}while(performance.now()-a<BUDGET);stats.worstMake=Math.max(stats.worstMake,performance.now()-a);
+  if(phase==='making'||phase==='ready'){const a=now;do{const j=queue.shift(),b=performance.now();if(j){jobs++;j();const ms=performance.now()-b;if(ms>14)slow.push([jobs,Math.round(ms)]);}else if(!world?.work())break;}while(performance.now()-a<(waiting?HURRY:BUDGET));stats.worstMake=Math.max(stats.worstMake,performance.now()-a);
    if(world&&now>moving){moving=now+400;if(waiting&&phase==='ready'&&world.hole>=20&&dive())return mine(s,c);if(seaHere(sea.at.x,sea.at.z)&&sea.water.inWater)world.near(sea.seen.x-ORIGIN.x,sea.seen.z-ORIGIN.z,body?.rotation.y??0);}own();return;}
   if(phase!=='in'&&phase!=='out'||!world){own();return;}
   const W=world,S=W.state,settling=phase==='out'&&t<DIP.settle;

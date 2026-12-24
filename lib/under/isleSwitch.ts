@@ -1,2 +1,2 @@
-/** UNDER-ISLE (Dec 24 2026, OFF; `?under=1` = on): the switch, all that the first download carries of the under world. isle.ts tells the rest. */
-export const underWanted=(q:string)=>/[?&]under=1(&|$)/.test(q);
+/** UNDER-ISLE (ON since Dec 24 2026; `?under=0` or lag=0 = the old dive rooms): the switch, all that the first download carries of the under world. isle.ts tells the rest. */
+export const underWanted=(q:string)=>!/[?&](under|lag)=0(&|$)/.test(q);

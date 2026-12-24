@@ -1,0 +1,6 @@
+// The island's own shore field, out of the running game, for the beach reefs of the big sea (scripts/bake-under.cjs reef <file>):
+//   node scripts/dev/under-reef-dump.cjs http://127.0.0.1:10355 out.json      again after the coast or lib/town/water/reefTropical.ts has changed
+const L=require('./release/lib.cjs'),fs=require('fs');
+L.run('reef-dump',async()=>{const b=await L.launch('chrome');try{const p=await(await b.newContext({viewport:{width:900,height:600}})).newPage();await p.addInitScript(()=>{localStorage.setItem('fi-staff','1');localStorage.setItem('fi2-welcome-v1','completed');});await L.openTitle(p,process.argv[2],'time=day');await L.play(p);await p.waitForFunction(()=>!!window.__fi2.world.islandShore.field,null,{timeout:60000});
+ const r=await p.evaluate(()=>{const f=window.__fi2.world.islandShore.field,o={x0:-421,z0:-321,step:2,nx:651,nz:313,d:[],l:[],west:!!globalThis.__fiStadium2Land};for(let j=0;j<o.nz;j++)for(let i=0;i<o.nx;i++){const x=o.x0+i*2,z=o.z0+j*2;o.d.push(+f.distance(x,z).toFixed(3));o.l.push(+f.lift(x,z).toFixed(2));}return o;});
+ fs.writeFileSync(process.argv[3],JSON.stringify(r));return{ok:true,line:r.nx*r.nz+' points, west '+r.west};}finally{await b.close();}});

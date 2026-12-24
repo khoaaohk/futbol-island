@@ -164,6 +164,13 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  /** What your hands can take: the lost balls, and the stitched one in the chest. */
  const catches:{id:string;x:number;z:number;y:()=>number;take:()=>void}[]=[...LOST.map((l,i)=>({id:l.id,x:l.x,z:l.z,y:()=>balls.at(i).y,take(){got.add(l.id);balls.take(i);const p=balls.at(i);diver?.cheer();motes.puff(p.x,p.y,p.z,U.uTime.value,14);events({find:l.id,title:l.title,line:l.line,ball:true});}})),...SEABALLS.map((h,i)=>({id:h.id,x:h.x,z:h.z,y:()=>floor(h.x,h.z)+h.up,take(){got.add(h.id);lost.take(i);diver?.cheer();motes.puff(h.x,floor(h.x,h.z)+h.up,h.z,U.uTime.value,14);events({find:h.id,title:h.title,line:h.line,credit:h.credit,ball:true});}})),...REEF_FINDS.filter(h=>PICKED.has(h.id)).map(h=>({id:h.id as string,x:h.x,z:h.z,y:()=>floor(h.x,h.z)+h.up,take(){got.add(h.id);diver?.cheer();motes.puff(h.x,floor(h.x,h.z)+h.up,h.z,U.uTime.value,14);events({find:h.id,title:h.title,line:h.line,credit:h.credit,ball:true});}}))];
  for(const id of o.had??[]){const a=LOST.findIndex(l=>l.id===id),b=SEABALLS.findIndex(h=>h.id===id);if(a>=0)balls.had(a);if(b>=0)lost.had(b);if(a>=0||b>=0||PICKED.has(id as FindId))got.add(id);}
+ const sky=()=>import('../graphics/comicSky').then(m=>{if(gone)return;surface.addSky(m.createComicSky);census=true;surface.frame(camera.position,camera,0,false,hour);}).catch(e=>console.warn(e));
+ /** On the island: a program at a time, then each thing drawn once into two points of the real picture; only what is new since the last time. */
+ const met=new Set<string>(),drawn=new WeakSet<T.Object3D>(),part=async()=>{const all:(T.Mesh|T.Points)[]=[];scene.traverse(m=>{if(m instanceof T.Mesh||m instanceof T.Points)all.push(m);});const fresh=all.filter(m=>!drawn.has(m));
+  for(const m of fresh){const k=(Array.isArray(m.material)?m.material:[m.material]).map(x=>x.uuid).join()+((m as T.InstancedMesh).isInstancedMesh?'i':'')+(m.geometry.getAttribute('color')?'c':'');if(met.has(k))continue;met.add(k);await isle!.bite(()=>{if(!gone)renderer.compile(m,camera,scene);});}
+  if(gone)return;await renderer.compileAsync(scene,camera);
+  for(const m of fresh){if(gone)return;await isle!.bite(()=>isle!.small(()=>{if(gone)return;drawn.add(m);const now:(T.Mesh|T.Points)[]=[];scene.traverse(x=>{if(x instanceof T.Mesh||x instanceof T.Points)now.push(x);});const was=now.map(x=>x.visible),up:[T.Object3D,boolean][]=[],cull=m.frustumCulled,g=m.geometry as T.InstancedBufferGeometry,n=g.instanceCount;for(const x of now)x.visible=false;for(let p:T.Object3D|null=m;p&&p!==scene;p=p.parent){if(!(p instanceof T.Mesh||p instanceof T.Points))up.push([p,p.visible]);p.visible=true;}m.frustumCulled=false;if(g.isInstancedBufferGeometry)g.instanceCount=Math.max(1,n);
+   try{renderer.render(scene,camera);}finally{now.forEach((x,i)=>{x.visible=was[i];});for(const [p,v] of up)p.visible=v;m.frustumCulled=cull;if(g.isInstancedBufferGeometry)g.instanceCount=n;}}));}};
  const stats={fps:0,worst:0,ms:0,draws:0,triangles:0,ratio:1,tier:tier as number,firstMs:performance.now()-first,pieces:1};
  const world={renderer,scene,camera,uniforms:U,input,swim,state:S,got,stats,field,surface,
   /** Set false to place the camera yourself (pictures). */
@@ -248,21 +255,18 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    weigh();field.look(camera,U.uSight.value,MAX_TRIANGLES*[1,.80,.62][tier]-otherTris,MAX_DRAWS-[1,3,6][tier]-otherDraws);renderer.render(scene,camera);stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.pieces=pieces.size;},
   resize(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;stats.ratio=o.pixelRatio??Math.min(devicePixelRatio||1,phone?[1.5,1.3,1.1][tier]:2);if(isle)stats.ratio=isle.ratio(stats.ratio);else{renderer.setPixelRatio(stats.ratio);renderer.setSize(w,h,false);}camera.aspect=w/h;camera.fov=w<h?70:56;camera.updateProjectionMatrix();eyes.lens=camera.fov;motes.size(h*stats.ratio,camera.fov);halos.size(h*stats.ratio,camera.fov);},
   rest,
-  async addDiver(){if(o.diver===false)return;const m=await import('./diver');if(gone)return;await pause();if(gone)return;diver=m.createDiver();scene.add(diver.root);await pause();const c=await import('./sub').catch(e=>{console.warn(e);return null;});if(gone)return;if(c){await pause();if(gone)return;sub=c.createSub(U,{...diver.colours,pack:diver.pack});WAKE.copy(c.WAKE);NOSE.copy(c.NOSE);rests=c.RESTS;restR=c.REST_R;scene.add(sub.root);const r=await import('./manta').catch(e=>{console.warn(e);return null;});if(gone)return;if(r){await pause();if(gone)return;manta=r.createManta(U,diver.colours);scene.add(manta.root);}}diver.frame(S,0,true);census=true;},
+  async addDiver(){if(o.diver===false)return;const m=await import('./diver');if(gone)return;await pause();if(gone)return;diver=m.createDiver();scene.add(diver.root);await pause();diver.frame(S,0,true);census=true;if(!isle)await world.addCraft();},
+  /** What comes out of the backpack: on the island it is made after the way down is open. */
+  async addCraft(){if(!diver||gone)return;const c=await import('./sub').catch(e=>{console.warn(e);return null;});if(gone)return;if(c){await pause();if(gone)return;sub=c.createSub(U,{...diver.colours,pack:diver.pack});WAKE.copy(c.WAKE);NOSE.copy(c.NOSE);rests=c.RESTS;restR=c.REST_R;scene.add(sub.root);const r=await import('./manta').catch(e=>{console.warn(e);return null;});if(gone)return;if(r){await pause();if(gone)return;manta=r.createManta(U,diver.colours);scene.add(manta.root);}}census=true;},
   /** The first picture, as early as it can be: only what is seen from over the water, so few shaders have to be built for it. */
   still(){const late=[cast.group,motes.points,balls.group,halos.points,lid,ship,goal,mesh];for(const m of late)m.visible=false;world.step(0);for(const m of late)m.visible=true;halos.points.visible=halos.count>0;stats.firstMs=performance.now()-first;},
   /** Behind the first still picture: every shader is built, every model and picture is handed to the graphics chip, each drawn once. After
    *  this nothing new is ever made while you swim. The canvas shows the same still all the time. */
   async warm(){
-   await import('../graphics/comicSky').then(m=>{if(gone)return;surface.addSky(m.createComicSky);census=true;surface.frame(camera.position,camera,0,false,hour);}).catch(e=>console.warn(e));if(gone)return;
-   await cast.load().catch(e=>console.warn(e));if(gone)return;if(isle)await isle.bite(()=>{});const life=cast.warm();for(const m of life)scene.add(m);census=true;const shy=reefs?.warm??[];for(const m of shy)m.visible=true;
+   if(isle){await sky();if(gone)return;await part();return;}
+   await sky();if(gone)return;
+   await cast.load().catch(e=>console.warn(e));if(gone)return;const life=cast.warm();for(const m of life)scene.add(m);census=true;
    const all:(T.Mesh|T.Points)[]=[];scene.traverse(m=>{if(m instanceof T.Mesh||m instanceof T.Points)all.push(m);});
-   if(isle){/* a program at a time, then each thing drawn once into two points of the real picture */
-    const met=new Set<string>();for(const m of all){const k=(Array.isArray(m.material)?m.material:[m.material]).map(x=>x.uuid).join()+((m as T.InstancedMesh).isInstancedMesh?'i':'')+(m.geometry.getAttribute('color')?'c':'');if(met.has(k))continue;met.add(k);await isle.bite(()=>{if(!gone)renderer.compile(m,camera,scene);});}
-    if(gone)return;await renderer.compileAsync(scene,camera);
-    for(const m of all){if(gone)return;await isle.bite(()=>isle.small(()=>{const was=all.map(x=>x.visible),cull=m.frustumCulled,g=m.geometry as T.InstancedBufferGeometry,n=g.instanceCount;for(const x of all)x.visible=false;for(let p:T.Object3D|null=m;p&&p!==scene;p=p.parent)p.visible=true;m.frustumCulled=false;if(g.isInstancedBufferGeometry)g.instanceCount=Math.max(1,n);
-     try{renderer.render(scene,camera);}finally{all.forEach((x,i)=>{x.visible=was[i];});m.frustumCulled=cull;if(g.isInstancedBufferGeometry)g.instanceCount=n;}}));}
-    cast.warmed();for(const m of shy)m.visible=false;return;}
    await renderer.compileAsync(scene,camera);if(gone)return;
    const was=all.map(m=>m.visible),cull=all.map(m=>m.frustumCulled),count=all.map(m=>(m.geometry as T.InstancedBufferGeometry).instanceCount),pause=()=>new Promise<void>(ok=>{document.hidden?setTimeout(ok,0):requestAnimationFrame(()=>ok());});
    const one=(i:number)=>{const m=all[i],g=m.geometry as T.InstancedBufferGeometry;for(const x of all)x.visible=false;m.visible=true;m.frustumCulled=false;if(g.isInstancedBufferGeometry)g.instanceCount=Math.max(1,count[i]);renderer.render(scene,camera);},back=()=>{all.forEach((m,i)=>{m.visible=was[i];m.frustumCulled=cull[i];const g=m.geometry as T.InstancedBufferGeometry;if(g.isInstancedBufferGeometry)g.instanceCount=count[i];});renderer.render(scene,camera);};
@@ -271,6 +275,8 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    cast.warmed();
    if(diver&&!gone){diver.face('happy');renderer.render(scene,camera);diver.face('neutral');renderer.render(scene,camera);}
   },
+  /** On the island, once the way down is open: what is not needed for the first metres (submarine, racer, the animals, the great ones), still a bite a picture, above or below. */
+  async later(){await world.addCraft();if(gone)return;await cast.load().catch(e=>console.warn(e));if(gone)return;let life:T.Object3D[]=[];await isle!.bite(()=>{life=cast.warm();for(const m of life){m.visible=false;scene.add(m);}census=true;});if(gone)return;await part();if(gone)return;await isle!.bite(()=>cast.warmed());},
   /** On the island, before the dive: the sea under the swimmer is brought and kept near (`yaw` = the way they look). */
   near(x:number,z:number,yaw:number){S.x=x;S.z=z;S.yaw=yaw;S.y=SWIM.rest;S.pitch=S.roll=S.yawV=S.speed=0;S.vx=S.vy=S.vz=0;S.atTop=true;S.breath=1;eyes.cut();ask=0;stream(.25);},
   /** One waiting bite of work; false = there was none. */

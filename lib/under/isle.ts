@@ -1,6 +1,6 @@
 /**
- * UNDER-ISLE (Dec 24 2026, OFF; `?under=1` = on): the big sea (lib/under) joined to the island. This file is the island's side and light: it listens to
- * the island's own swimming, and fetches the sea (isleRoom.ts) the moment you start to swim, never before. Then it is made ready a bite a picture, so
+ * UNDER-ISLE (Dec 24 2026, on; `?under=0` or lag=0 = off): the big sea (lib/under) joined to the island. This file is the island's side and light: it listens to
+ * the island's own swimming, and fetches the sea (isleRoom.ts) the moment you wade in, never before. Then it is made ready a bite a picture, so
  * the Dive button takes you under at once. Pressed too early the island's own short dive carries you until the sea is there. Back on land for a
  * while = everything is given back. Data saving, a 2G line and the Battery saver switch: nothing is fetched until you press Dive.
  */
@@ -25,13 +25,13 @@ export function mountUnder(ports:SandPorts,slot:SandSlot):()=>void{
  const sea=ports.sea!;let room:UnderRoom|null=null,making=false,gone=false,want=false,off:ReturnType<typeof setTimeout>|undefined,fail=0;
  const saving=()=>{try{const c=(navigator as unknown as {connection?:{saveData?:boolean;effectiveType?:string}}).connection;return batterySaverOn()||!!c&&(!!c.saveData||/2g/.test(c.effectiveType??''));}catch{return false;}};
  const swims=()=>{const w=sea.water;return w.inWater&&w.state.phase==='swim'&&!waterStore.get().riding&&!sea.probe.pond;};
- const make=async()=>{if(room||making||gone||performance.now()<fail)return;making=true;try{const m=await retryImport(()=>import('./isleRoom'));if(!gone&&waterStore.get().inWater)room=m.createUnderRoom(ports,slot,()=>{room=null;want=false;});}catch(e){console.error('under: download',e);fail=performance.now()+AGAIN*1000;}making=false;if(room&&want){want=false;room.dive();}};
+ const make=async()=>{if(room||making||gone||performance.now()<fail)return;making=true;try{const m=await retryImport(()=>import('./isleRoom'));if(!gone&&waterStore.get().inWater)room=m.createUnderRoom(ports,slot,()=>{room=null;want=false;});}catch(e){console.error('under: download',e);fail=performance.now()+AGAIN*1000;}making=false;/* Dive was pressed before this file had arrived: it waits for the sea now */if(room&&want){if((room as UnderRoom).dive())want=false;else (room as UnderRoom).wait(true);}};
  const drop=()=>{if(room&&!room.inside){room.dispose();room=null;}want=false;};
- const water=()=>{const v=waterStore.get();if(v.inWater){clearTimeout(off);off=undefined;if(v.swimming&&!sea.probe.pond&&!saving())void make();}else if(!off&&!room?.inside)off=setTimeout(()=>{off=undefined;drop();},TIDY*1000);};
+ const water=()=>{const v=waterStore.get();if(v.inWater){clearTimeout(off);off=undefined;if(!sea.probe.pond&&!saving()&&seaHere(sea.at.x,sea.at.z))void make();}else if(!off&&!room?.inside)off=setTimeout(()=>{off=undefined;drop();},TIDY*1000);};
  /** The Dive button and the dive spots' own button. true = taken care of. */
  slot.d=()=>{if(room?.inside)return true;if(!swims()||!seaHere(sea.at.x,sea.at.z))return false;
   if(sea.water.diveActive&&want){want=false;room?.wait(false);return false;/* pressed again while waiting: up, as always */}
-  tapHaptic();if(room?.dive())return true;/* not ready yet: the island's own dive meanwhile */want=true;room?.wait(true);void make();if(!sea.water.diveActive)duck(sea);return true;};
+  tapHaptic();if(room?.dive()){want=false;return true;}/* not ready yet: the island's own dive meanwhile */want=true;room?.wait(true);void make();if(!sea.water.diveActive)duck(sea);return true;};
  const end=waterStore.subscribe(water);water();if(typeof window!=='undefined')Object.defineProperty(window,'__underIsle',{configurable:true,get:()=>({room,making})});
  return()=>{gone=true;end();clearTimeout(off);slot.d=()=>false;room?.dispose();room=null;delete (window as unknown as {__underIsle?:unknown}).__underIsle;};
 }

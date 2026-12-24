@@ -46,7 +46,7 @@ export function createCast(o:CastHost){
  // the shoals: one shader a kind, a mesh each, all there from the start (a few kB), asleep when far
  const paints=new Map<string,ReturnType<typeof shoalMaterial>>(),share=[1,.7,.45][tier],shoals:ShoalMesh[]=SHOALS.map(s=>{let m=paints.get(s.kind);if(!m)paints.set(s.kind,m=shoalMaterial(U,s.kind));const e=createShoal(m,s,share,tier);group.add(e.mesh);return e;});
  // the great ones, one at a time
- const giants=new Map<GiantKind,Giant>();let rest=16,turn=0,ask=0,side=1;
+ const giants=new Map<GiantKind,Giant>();let rest=16,turn=0,ask=0,side=1,awake=false;
  const wants=(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number})=>{const lead=1.6,X=who.x+ORIGIN.x,Z=who.z+ORIGIN.z,sight=U.uSight.value,l=around(X,Z,112).map(e=>{const reach=(e.kind==='jelly'?(e.wide??9)*.5:e.range??3)*.8,see=Math.min(sight,SEE[e.kind])+reach,d=Math.min(Math.hypot(e.x-X,e.z-Z),Math.hypot(e.x-X-who.vx*lead,e.z-Z-who.vz*lead))-see;return {e,d};});return l;};
  return{group,live,shoals,giants,
   /** The great ones come as a file of their own, with the last things. */
@@ -55,12 +55,12 @@ export function createCast(o:CastHost){
   warm():T.Object3D[]{for(const k of Object.keys(SEE) as CastKind[]){const a=make({id:'proto-'+k,kind:k,x:ORIGIN.x+6,z:ORIGIN.z+20,up:4,...(k==='jelly'?{n:4}:{})});if(k==='jelly')o.shine('proto-jelly',null);a.group.traverse(m=>{m.visible=true;if((m as T.InstancedMesh).isInstancedMesh)proto.push(m);});kept.push(a);}
    for(const g of giants.values())proto.push(g.mesh);return proto;},
   /** The moment they have been drawn once. */
-  warmed(){for(const m of proto){if(!(m.name.startsWith('life-')&&[...giants.values()].some(g=>g.mesh===m)))m.removeFromParent();m.visible=false;}for(const g of giants.values())group.add(g.mesh);o.changed();},
+  warmed(){awake=true;for(const m of proto){if(!(m.name.startsWith('life-')&&[...giants.values()].some(g=>g.mesh===m)))m.removeFromParent();m.visible=false;}for(const g of giants.values())group.add(g.mesh);o.changed();},
   meet(t:number){for(const m of paints.values())m.uniforms.uShift.value=t;},
   /** Pictures: let this one pass now. */
   call(k:GiantKind,who:{x:number;y:number;z:number;yaw:number},s=1){for(const g of giants.values())g.stop();giants.get(k)?.start(who,s);rest=60;},
   /** What to make now, or null (one at a time; the world does it between two pictures). */
-  next(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number},dt:number):(()=>void)|null{ask-=dt;if(ask>0)return null;ask=.12;const l=wants(who);for(const id of [...live.keys()]){const k=l.find(q=>q.e.id===id);if(!k||k.d>26)drop(id);}
+  next(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number},dt:number):(()=>void)|null{ask-=dt;if(ask>0||!awake)return null;ask=.12;const l=wants(who);for(const id of [...live.keys()]){const k=l.find(q=>q.e.id===id);if(!k||k.d>26)drop(id);}
    const near=l.filter(q=>q.d<8).sort((a,b)=>a.d-b.d||a.e.id.localeCompare(b.e.id)).slice(0,AWAKE[tier]);for(const q of near){if(live.has(q.e.id)||!o.here(q.e.x-ORIGIN.x,q.e.z-ORIGIN.z))continue;if(live.size>=AWAKE[tier]){let far='',d=-1e9;for(const id of live.keys())if(!near.some(n=>n.e.id===id)){const v=l.find(n=>n.e.id===id)?.d??1e9;if(v>d){d=v;far=id;}}if(!far)return null;drop(far);}
     const e=q.e;return()=>{if(live.has(e.id))return;const a=make(e);live.set(e.id,{e,a,at:lastAt,x:e.x-ORIGIN.x,z:e.z-ORIGIN.z,y:o.floor(e.x-ORIGIN.x,e.z-ORIGIN.z)});group.add(a.group);a.update(U.uTime.value,0,who);o.changed();};}return null;},
   frame(dt:number,t:number,who:{x:number;y:number;z:number;yaw:number}){const c=U.uCam.value;const fx=Math.sin(who.yaw),fz=Math.cos(who.yaw);for(const k of live.values()){
@@ -69,7 +69,7 @@ export function createCast(o:CastHost){
      const f=o.floor(A[0],A[2]),y=Math.min(-1.1,Math.max(f+Math.min(1.4,-f*.4),Math.min(f+(k.e.up??2)+3.5,who.y+.3+1.6*(hash(k.e.z)-.3))));A[1]+=Math.max(-.7*dt,Math.min(.7*dt,y-A[1]));}
     k.a.update(t,dt,who);}for(const s of shoals)s.look(c,Math.min(U.uSight.value,60));
    let on=false;for(const g of giants.values()){if(g.on)on=true;g.frame(dt,t,who,(x,z)=>o.here(x,z)?o.floor(x,z):null);}
-   if(!on&&dt>0){rest-=dt;if(rest<0&&giants.size){const f=o.floor(who.x,who.z);if(f<-10.5&&who.y<-4.2&&who.y-f>1){const deep=f<-17,order:readonly GiantKind[]=deep?['whale-shark','manta','humpback']:['manta','whale-shark'];side=-side;giants.get(order[turn++%order.length])!.start(who,side);rest=26+18*hash(t);}else rest=3;}}},
+   if(!on&&dt>0&&awake){rest-=dt;if(rest<0&&giants.size){const f=o.floor(who.x,who.z);if(f<-10.5&&who.y<-4.2&&who.y-f>1){const deep=f<-17,order:readonly GiantKind[]=deep?['whale-shark','manta','humpback']:['manta','whale-shark'];side=-side;giants.get(order[turn++%order.length])!.start(who,side);rest=26+18*hash(t);}else rest=3;}}},
   /** The lens goes round those that live on the floor. */
   keepOff(p:{x:number;y:number;z:number}){for(const k of live.values()){const r=FIRM[k.e.kind];if(!r)continue;const m=(k.a.group as T.InstancedMesh).isInstancedMesh?k.a.group as T.InstancedMesh:k.a.group.children.find(c=>(c as T.InstancedMesh).isInstancedMesh) as T.InstancedMesh|undefined;if(!m?.visible)continue;const a=m.instanceMatrix.array;for(let i=0;i<m.count;i++){const dx=p.x-a[i*16+12],dy=p.y-a[i*16+13]-r*.4,dz=p.z-a[i*16+14],d=Math.hypot(dx,dy,dz),R=1.45+r*.5;if(d<R&&d>.01){const w=(R/d-1)*.6;p.x+=dx*w;p.y+=Math.max(0,dy*w)+(R-d)*.3;p.z+=dz*w;}}}},
   /** The nearest animal of a kind within 30 m (the reef's friend, reefLife.ts), and how it answers: it leans and grows a little round its own middle. */

@@ -90,6 +90,16 @@ const MAKE:Record<ReefKind,()=>Shape>={
  mass:()=>{const s=new Shape(),d=dice(23);for(let i=0;i<9;i++){const a=i*2.4,q=i?.30+.60*Math.sqrt(i/9):.05,r=(i?.30:.40)*(.85+.4*d()),slot=i%3?1:.5;if(i%4===3)plate(s,[Math.cos(a)*q,-.03,Math.sin(a)*q],r*1.1,.34+.2*d(),{slot},8,i);else dome(s,[Math.cos(a)*q,-.10,Math.sin(a)*q],r,{slot},7,2,1.25-.5*q);}return s.ground(.4,.45);},
  grass:()=>{const s=new Shape(),d=dice(5);for(let i=0;i<9;i++){const g=Math.floor(i/3)*2.1,a=i*2.4+d(),q=.30,h=(.42+d()*.42)*(i%3?1:1.25),x=Math.cos(g)*q+Math.cos(a)*.10,z=Math.sin(g)*q+Math.sin(a)*.10,b=a+1.57+(d()-.5),f=s.n;s.sheet(1,2,(u,v)=>{const w=(u-.5)*.13*(1-v*v*.85);return[x+Math.cos(b)*w+Math.cos(a)*v*v*.34,h*(v-.18*v*v)-.03,z+Math.sin(b)*w+Math.sin(a)*v*v*.34];},{slot:1,tip:[0,.42],ao:[.5,1],sway:[0,1]});s.soft(f,[0,-.6,0],.85);}return s;},
 };
+/** What piece k of a patch is (`first` = the landmark in its middle). */
+const pick=(p:Patch,k:number,first:boolean)=>{let r=hash(p.i,p.j,k+3)*(first?p.sort===2?.68:.5:1);const G=GROW[p.sort as 0|1|2];for(const c of G)if((r-=c[1])<0)return c;return G[2];};
+/** Its two colours. */
+const tone=(p:Patch,kind:ReefKind,k:number)=>{const F=FAMILIES[p.fam],r=hash(p.i,p.j,k+6),q=hash(p.i,p.j,k+7);return kind==='head'?[HEADS[p.fam][r<.52?0:1],F[q<.5?0:2]]:r<.62?[F[0],q<.6?F[1]:F[2]]:[r<.88?F[1]:F[2],F[0]];};
+/** How many pieces a patch grows at most. */
+const size=(p:Patch)=>Math.max(3,Math.round(p.a*p.b*(p.sort===0?1.6:p.sort===3?.6:.8)));
+/** Where piece n of a patch stands and what it is: 0 = the big one in the middle, then outward on a sunflower. The one rule for the reef seen through the water (below) and the one you swim in (scripts/bake-under.cjs reef). */
+export function reefPiece(p:Patch,n:number,west=false){const total=size(p),i=p.i,j=p.j,k=20+n*9,a=n*2.4+hash(i,j,9)*6.28,q=n?Math.sqrt(n/total)*.92:0,u=Math.cos(a)*q*p.a,v=Math.sin(a)*q*p.b,x=p.x+u*p.c-v*p.s+(hash(i,j,k)-.5)*.7,z=p.z+u*p.s+v*p.c+(hash(i,j,k+1)-.5)*.7;
+ let kind:ReefKind='grass',s=.95+hash(i,j,k+2)*.7;if(p.sort!==3){const e=west?GROW[p.sort].find(c=>c[0]==='head')!:pick(p,k,!n);kind=e[0];s=n?e[2]*(1-.25*q)+(e[3]-e[2])*hash(i,j,k+2)*(1-q)*1.15:e[3]*(1+.12*hash(i,j,k+2));}
+ return{x,z,kind,s,total,k,turn:hash(i,j,k+5)*6.283,tones:kind==='grass'?[GRASS[Math.floor(hash(i,j,k+6)*3)],GRASS[0]]:tone(p,kind,k)};}
 /** Which clusters a sort of patch grows, and how big: [kind, share, smallest, biggest]. */
 const GROW:Record<0|1|2,readonly (readonly [ReefKind,number,number,number])[]>={
  0:[['stag',.34,.75,1.15],['head',.24,.6,1.0],['table',.42,.6,1.0]],
@@ -198,18 +208,13 @@ export function createTropicalReef(H:ReefHost){
    px[o]=(t.r*a+px[o]/255*(1-a))*255;px[o+1]=(t.g*a+px[o+1]/255*(1-a))*255;px[o+2]=(t.b*a+px[o+2]/255*(1-a))*255;px[o+3]=all*255;}}
  /** On the new stadium's coast (kept bare: REEF.west) a patch is one round head, near and far: one draw, nothing to swap. */
  const wild=(p:Patch)=>H.west!==null&&p.x<H.west;
- /** What piece k of a patch is (`first` = the landmark in its middle), and its two colours. */
- const pick=(p:Patch,k:number,first:boolean)=>{let r=hash(p.i,p.j,k+3)*(first?p.sort===2?.68:.5:1);const G=GROW[p.sort as 0|1|2];for(const c of G)if((r-=c[1])<0)return c;return G[2];};
- const tone=(p:Patch,kind:ReefKind,k:number)=>{const F=FAMILIES[p.fam],r=hash(p.i,p.j,k+6),q=hash(p.i,p.j,k+7);return kind==='head'?[HEADS[p.fam][r<.52?0:1],F[q<.5?0:2]]:r<.62?[F[0],q<.6?F[1]:F[2]]:[r<.88?F[1]:F[2],F[0]];};
- /** Piece n of a patch: 0 = the big one in the middle, then outward on a sunflower. Returns false when nothing may stand there. */
- function grow(f:Field,p:Patch,n:number,total:number,budget:number):boolean{
-  const i=p.i,j=p.j,k=20+n*9,a=n*2.4+hash(i,j,9)*6.28,q=n?Math.sqrt(n/total)*.92:0,u=Math.cos(a)*q*p.a,v=Math.sin(a)*q*p.b,x=p.x+u*p.c-v*p.s+(hash(i,j,k)-.5)*.7,z=p.z+u*p.s+v*p.c+(hash(i,j,k+1)-.5)*.7;
-  const west=wild(p);if(west&&westUsed+tris.head>REEF.west)return false;const b=H.boostAt(x,z);if(b.clear||b.lane)return false;
+ /** Piece n of a patch (reefPiece). Returns false when nothing may stand there. */
+ function grow(f:Field,p:Patch,n:number,budget:number):boolean{
+  const west=wild(p),e=reefPiece(p,n,west),{x,z,kind,k}=e,i=p.i,j=p.j;let s=e.s;if(west&&westUsed+tris.head>REEF.west)return false;const b=H.boostAt(x,z);if(b.clear||b.lane)return false;
   const d=f.distance(x,z);if(d<2||d*reefK(x,z)>19.5||f.lift(x,z)>-.45||distanceToLandableDeck(x,z)<2.5)return false;const depth=uwDepthAt(d,REEF.floor);if(depth<(p.sort===3?.6:.9))return false;
-  let kind:ReefKind='grass',s=.95+hash(i,j,k+2)*.7;if(p.sort!==3){const e=west?GROW[p.sort].find(c=>c[0]==='head')!:pick(p,k,!n);kind=e[0];s=n?e[2]*(1-.25*q)+(e[3]-e[2])*hash(i,j,k+2)*(1-q)*1.15:e[3]*(1+.12*hash(i,j,k+2));}
   const m=meshes[kind];if(used+tris[kind]>budget||m.count>=REEF.maxPieces)return false;const sy=Math.min(s*(n?.8+.3*hash(i,j,k+4):1.3),(depth-REEF.top)/tall[kind]);if(sy<.32)return false;if(sy<s*.5)s=sy*2;
-  P.set(x,UW_SURFACE-depth-.05,z);Q.setFromAxisAngle(UP,hash(i,j,k+5)*6.283);V.set(s,sy,s);m.setMatrixAt(m.count,M.compose(P,Q,V));
-  const [A,B]=kind==='grass'?[GRASS[Math.floor(hash(i,j,k+6)*3)],GRASS[0]]:tone(p,kind,k),l=.90+.2*hash(i,j,k+8);
+  P.set(x,UW_SURFACE-depth-.05,z);Q.setFromAxisAngle(UP,e.turn);V.set(s,sy,s);m.setMatrixAt(m.count,M.compose(P,Q,V));
+  const [A,B]=e.tones,l=.90+.2*hash(i,j,k+8);
   m.setColorAt(m.count,C.copy(A).multiplyScalar(l));(m.geometry.getAttribute('aB') as T.InstancedBufferAttribute).setXYZW(m.count,B.r,B.g,B.b,born(p,n));m.count++;used+=tris[kind];if(west)westUsed+=tris[kind];pieces++;return true;}
  /** A patch further off: one piece for all of it. */
  function lump(f:Field,p:Patch,budget:number):void{
@@ -226,11 +231,11 @@ export function createTropicalReef(H:ReefHost){
   // the open west coast had less than the others, and a window with a few patches at its rim nearly nothing: not more now
   const budget=Math.min(REEF.budget[row0<1?0:1]-(row0>0&&mid<REEF.sparse.x?REEF.sparse.less:0)-paid,list.length<REEF.sparse.few?list.length*REEF.sparse.each:1e9);
   // near the player whole gardens (their hearts first), then one piece for each patch further off, then what is left fills up
-  const size=(p:Patch)=>Math.max(3,Math.round(p.a*p.b*(p.sort===0?1.6:p.sort===3?.6:.8))),off=row0<1?REEF.off[0]:REEF.off[1],one=(p:Patch)=>p.sort>0&&p.sort<3&&p.far>off,near=list.filter(p=>!wild(p)&&!one(p));
-  const fill=(p:Patch,to:number,cap:number)=>{while(p.done<to&&used+300<=cap)grow(F0!,p,p.done++,size(p),budget);};
+  const off=row0<1?REEF.off[0]:REEF.off[1],one=(p:Patch)=>p.sort>0&&p.sort<3&&p.far>off,near=list.filter(p=>!wild(p)&&!one(p));
+  const fill=(p:Patch,to:number,cap:number)=>{while(p.done<to&&used+300<=cap)grow(F0!,p,p.done++,budget);};
   for(const p of near)fill(p,2,budget*.5);
   for(const p of near)fill(p,size(p),budget*.72);
-  for(const p of list)if(wild(p)){if(p.sort!==3)while(p.done<3&&!grow(F0!,p,p.done++,size(p),budget));}else if(one(p))lump(F0!,p,budget);
+  for(const p of list)if(wild(p)){if(p.sort!==3)while(p.done<3&&!grow(F0!,p,p.done++,budget));}else if(one(p))lump(F0!,p,budget);
   for(const p of near)fill(p,size(p),budget);
   for(const k of REEF_KINDS){const m=meshes[k];m.instanceMatrix.needsUpdate=true;m.instanceColor!.needsUpdate=true;m.geometry.getAttribute('aB').needsUpdate=true;m.visible=m.count>(k==='grass'?2:0);/* no draw for two tufts */if(m.count)m.computeBoundingSphere();}
   const t=had;had=has;has=t;fresh=false;}
