@@ -21,21 +21,31 @@ const UP=new Set(['kelp-trawler','ball-crate','ray-meadow','captains-cup']);
 /** The map file, fetched once for everybody who reads it (this map, the round map, the coast on the horizon); a failed try may be repeated. */
 const files=new Map<string,Promise<ArrayBuffer>>();
 export function seaFile(url:string){let p=files.get(url);if(!p){p=fetch(url).then(r=>{if(!r.ok)throw new Error('sea map '+r.status);return r.arrayBuffer();});files.set(url,p);p.catch(()=>files.delete(url));}return p;}
+/** The coast as a line instead of the stairs of 8 m cells. The file knows how deep each cell is, only not how high the land stands: land gets a height of its own, the whole is
+ *  softened once, and no cell changes sides (a bridge one cell wide stays). Under 0 = land; it crosses 0 at the water's edge. Worked out once a file (1 ms). */
+const SHORES=new WeakMap<ArrayBufferLike,Float32Array>();
+export function shoreOf(b:Uint8Array,w:number,h:number):Float32Array{const had=SHORES.get(b.buffer);if(had)return had;const f=new Float32Array(w*h),t=new Float32Array(w*h),o=new Float32Array(w*h),dry=(k:number)=>b[k]===255;for(let k=0;k<f.length;k++)f[k]=dry(k)?-10:Math.min(14,b[k]);
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;t[k]=(f[i?k-1:k]+2*f[k]+f[i<w-1?k+1:k])/4;}
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i,v=(t[j?k-w:k]+2*t[k]+t[j<h-1?k+w:k])/4;/* thin: water on both sides of it */o[k]=dry(k)?Math.min(v,i&&i<w-1&&!dry(k-1)&&!dry(k+1)||j&&j<h-1&&!dry(k-w)&&!dry(k+w)?-4.5:-1.2):Math.max(v,1.2);}
+ SHORES.set(b.buffer,o);return o;}
+/** How much of a point is land and not sand, and sand (or land) and not water: soft over one point, so the line stays smooth when it is drawn larger. `px` = points a cell. */
+const SANDY=3.6,share=(f:number,px:number)=>Math.max(0,Math.min(1,.5-f*px*.1));
 /** Only the land, from row `y0` to `y1` of the picture (a bite at a time); the water stays clear. */
-export function paintLand(b:Uint8Array,w:number,h:number,px:number,y0:number,y1:number){const W=w*px,H=y1-y0,o=new Uint8ClampedArray(W*H*4),land=hex(LAND),coast=hex(COAST);
- for(let y=0;y<H;y++){const v=(y+y0+.5)/px-.5,j=Math.floor(v),c=v-j,p=Math.max(0,Math.min(h-1,j))*w,q=Math.max(0,Math.min(h-1,j+1))*w;for(let x=0;x<W;x++){const u=(x+.5)/px-.5,i=Math.floor(u),a=u-i,e=i<0?0:i,f=i+1<w?i+1:w-1,A=b[p+e]===255?1:0,B=b[p+f]===255?1:0,C=b[q+e]===255?1:0,D=b[q+f]===255?1:0;if(!(A|B|C|D))continue;const l=(A*(1-a)+B*a)*(1-c)+(C*(1-a)+D*a)*c;if(l<=.42)continue;const t=l>.62?land:coast,k=(y*W+x)*4;o[k]=t[0];o[k+1]=t[1];o[k+2]=t[2];o[k+3]=255;}}
- return{w:W,h:H,data:o};}
+export function paintLand(b:Uint8Array,w:number,h:number,px:number,y0:number,y1:number){const W=w*px,H=y1-y0,o=new Uint8ClampedArray(W*H*4),land=hex(LAND),coast=hex(COAST),F=shoreOf(b,w,h),far=5/px;
+  for(let y=0;y<H;y++){const v=(y+y0+.5)/px-.5,j=Math.floor(v),c=v-j,p=Math.max(0,Math.min(h-1,j))*w,q=Math.max(0,Math.min(h-1,j+1))*w;for(let x=0;x<W;x++){const u=(x+.5)/px-.5,i=Math.floor(u),a=u-i,e=i<0?0:i,f=i+1<w?i+1:w-1,A=F[p+e],B=F[p+f],C=F[q+e],D=F[q+f];if(A>far&&B>far&&C>far&&D>far)continue;const s=(A*(1-a)+B*a)*(1-c)+(C*(1-a)+D*a)*c,m=share(s,px);if(m<=0)continue;const g=share(s+SANDY,px),k=(y*W+x)*4;for(let n=0;n<3;n++)o[k+n]=coast[n]+(land[n]-coast[n])*g;o[k+3]=255*m;}}
+  return{w:W,h:H,data:o};}
 /** Where the map lies: island metres of its corner, metres of its sides. */
 export const CHART_AT={x:X0,z:Z0,w:(GRID.i1-GRID.i0+1)*PIECE,h:(GRID.j1-GRID.j0+1)*PIECE} as const;
 /** The whole sea as a picture, or some rows of it (`y0` to `y1`): `px` points a cell. A million points: nothing is made new for one of them. */
-export function paintChart(b:Uint8Array,w:number,h:number,px=4,y0=0,y1=h*px){const W=w*px,H=y1-y0,o=new Uint8ClampedArray(W*H*4),land=hex(LAND),coast=hex(COAST);let last=new Int8Array(W),row=new Int8Array(W);
- // the row over the first one is worked out too: a step's edge knows its neighbour
- for(let y=Math.max(0,y0-1);y<y1;y++){const v=(y+.5)/px-.5,j=Math.floor(v),c=v-j,p=Math.max(0,Math.min(h-1,j))*w,q=Math.max(0,Math.min(h-1,j+1))*w;
-  for(let x=0;x<W;x++){const u=(x+.5)/px-.5,i=Math.floor(u),a=u-i,e=i<0?0:i,f=i+1<w?i+1:w-1,A=b[p+e],B=b[p+f],C=b[q+e],D=b[q+f],ka=(1-a)*(1-c),kb=a*(1-c),kc=(1-a)*c,kd=a*c;let d=0,l=0;
-   if(A===255)l+=ka;else d+=A*ka;if(B===255)l+=kb;else d+=B*kb;if(C===255)l+=kc;else d+=C*kc;if(D===255)l+=kd;else d+=D*kd;
-   const s=l>.62?-2:l>.42?-1:stepOf(d/6/Math.max(.2,1-l)+.4);row[x]=s;if(y<y0)continue;const t=s===-2?land:s===-1?coast:STEPS[s],m=s>0&&(x>0&&row[x-1]!==s||y>0&&last[x]!==s)?.84:1,k=((y-y0)*W+x)*4;o[k]=t[0]*m;o[k+1]=t[1]*m;o[k+2]=t[2]*m;o[k+3]=255;}
-  const t=last;last=row;row=t;}
- return{w:W,h:H,data:o};}
+export function paintChart(b:Uint8Array,w:number,h:number,px=4,y0=0,y1=h*px){const W=w*px,H=y1-y0,o=new Uint8ClampedArray(W*H*4),land=hex(LAND),coast=hex(COAST),F=shoreOf(b,w,h);let last=new Int8Array(W),row=new Int8Array(W);
+  // the row over the first one is worked out too: a step's edge knows its neighbour
+  for(let y=Math.max(0,y0-1);y<y1;y++){const v=(y+.5)/px-.5,j=Math.floor(v),c=v-j,p=Math.max(0,Math.min(h-1,j))*w,q=Math.max(0,Math.min(h-1,j+1))*w;
+   for(let x=0;x<W;x++){const u=(x+.5)/px-.5,i=Math.floor(u),a=u-i,e=i<0?0:i,f=i+1<w?i+1:w-1,A=b[p+e],B=b[p+f],C=b[q+e],D=b[q+f],ka=(1-a)*(1-c),kb=a*(1-c),kc=(1-a)*c,kd=a*c;let d=0,l=0;
+    if(A===255)l+=ka;else d+=A*ka;if(B===255)l+=kb;else d+=B*kb;if(C===255)l+=kc;else d+=C*kc;if(D===255)l+=kd;else d+=D*kd;
+    const z=l>0||F[p+e]<9||F[q+f]<9||F[p+f]<9||F[q+e]<9?F[p+e]*ka+F[p+f]*kb+F[q+e]*kc+F[q+f]*kd:9,m=share(z,px),s=m>=1?-1:stepOf(d/6/Math.max(.2,1-l)+.4);row[x]=s;if(y<y0)continue;
+    const k=((y-y0)*W+x)*4,t=s<0?coast:STEPS[s],r=s>0&&(x>0&&row[x-1]>0&&row[x-1]!==s||y>0&&last[x]>0&&last[x]!==s)?.84:1,g=m>0?share(z+SANDY,px):0;for(let n=0;n<3;n++){const wet=t[n]*r;o[k+n]=m>0?wet+(coast[n]+(land[n]-coast[n])*g-wet)*m:wet;}o[k+3]=255;}
+   const t=last;last=row;row=t;}
+  return{w:W,h:H,data:o};}
 
 export function createChart(root:HTMLElement,o:{file:string;places():ChartPlace[];/** What is found so far. */tally():string;/** Island metres. */you():{x:number;z:number;yaw:number};go(id:string|null):void;open(on:boolean):void}){
  const el=document.createElement('div');el.className='ud-chart';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Map of the whole sea');el.innerHTML=`<section><header><h2>The sea round the island</h2><button type="button" aria-label="Close the map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header><div class="ud-chart-view"><div class="ud-chart-sea"><canvas></canvas></div></div><footer></footer></section>`;root.append(el);
