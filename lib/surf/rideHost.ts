@@ -54,7 +54,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   duck.move(cam.view,S,dt*slow,world.camera.aspect,calm);// DUCK hook
   ringUp+=((S.phase==='sit'?.5:.2)-ringUp)*(1-Math.exp(-dt*3.2));const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
   mood(S.phase==='duck'?duck.face(S)/* DUCK hook */:S.phase==='fall'?'surprised':S.phase==='back'||S.joy>.1||S.phase==='kickout'?'happy':S.lipNear>.2||S.foamNear>.2||S.wobble>.5?'surprised':S.inTunnel?'focused':S.phase==='paddle'||S.phase==='lift'?'determined':S.phase==='ride'?'happy':'neutral');
-  surfer.update(S,dt*slow,calm,c.first>.02||Math.hypot(c.x-S.pos.x-S.normal.x*1.1,c.y-S.pos.y-S.normal.y*1.1,c.z-S.pos.z-S.normal.z*1.1)<.9);
+  surfer.update(S,dt*slow,calm,/* hidden only while the lens is really in your head: seen from outside you are always whole, also when the view changes on the way */c.first>.9||S.phase==='duck'&&c.first>.5&&Math.hypot(c.x-S.pos.x,c.y-S.pos.y,c.z-S.pos.z)<1.6||Math.hypot(c.x-S.pos.x-S.normal.x*1.1,c.y-S.pos.y-S.normal.y*1.1,c.z-S.pos.z-S.normal.z*1.1)<.9);
   // The long white line you draw on the wave (surf water's own trail): not in the tunnel, there it would lie under the lens.
   if((S.phase==='ride'||S.phase==='popup')&&!S.inTunnel&&S.D>-.5)world.trail.push(S.D-.5/S.spec.H,S.t,.4+.6*S.carve);else world.trail.lift();friends.update(S,sim.mates,dt*slow,calm);audio.update(S,real);duck.sound(S,audio.running,real);/* DUCK hook */
   coach.update(S,input.x,input.y,input.hold);
