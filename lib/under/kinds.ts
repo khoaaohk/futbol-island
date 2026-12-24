@@ -10,5 +10,5 @@ export const KINDS=[
 export type KindId=(typeof KINDS)[number]['id'];
 export const kindOf=(id:KindId)=>KINDS.findIndex(k=>k.id===id);
 /** Strong clear colours; a piece stores two of them per plant. */
-export const HUES=['#f0566b','#f58a45','#f2b844','#f08cc4','#b283ec','#6f62dd','#2fbfae','#45a6ea','#e24a8c','#f5dc85','#8ccf62','#ff9478','#f6ead6','#4f9a48','#93a844','#5fffe0','#a97bff','#a39d62','#c08b68','#e6d3b0'] as const;
+export const HUES=['#f0566b','#f58a45','#f2b844','#f08cc4','#b283ec','#6f62dd','#2fbfae','#45a6ea','#e24a8c','#f5dc85','#8ccf62','#ff9478','#f6ead6','#4f9a48','#3f9f78','#5fffe0','#a97bff','#8f7fd0','#f0906e','#e6d3b0'] as const;
 export const H={red:0,orange:1,gold:2,pink:3,lilac:4,violet:5,teal:6,sky:7,rose:8,lemon:9,lime:10,peach:11,cream:12,kelp:13,olive:14,glow:15,glowViolet:16,moss:17,clay:18,bone:19} as const;

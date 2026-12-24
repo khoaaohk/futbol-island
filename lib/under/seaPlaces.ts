@@ -56,3 +56,20 @@ export const MARKS:readonly Mark[]=[
  {id:'ribs-1',kind:'ribs',x:390,z:276,yaw:.75,s:1,r:14,n:1},{id:'ribs-2',kind:'ribs',x:706,z:404,yaw:2.2,s:1,r:14,n:2},{id:'ribs-3',kind:'ribs',x:900,z:-170,yaw:.3,s:1,r:14,n:3},
  {id:'anchor-1',kind:'anchor',x:372,z:328,yaw:.8,s:1,r:7},{id:'anchor-2',kind:'anchor',x:600,z:392,yaw:2.4,s:1,r:7},{id:'anchor-3',kind:'anchor',x:868,z:248,yaw:1.1,s:1,r:7},
 ];
+/** Hidden places, on no map: a window in a fin of rock across a canyon, a roof of stone under a wall, a crown of leaning stones the light falls into. In each a lost football. */
+export type Nook={id:string;kind:'window'|'shelf'|'crown';x:number;z:number;/** window: along the canyon; shelf: out from the wall. */yaw:number;s:number;up:number;title:string;line:string};
+export const NOOKS:readonly Nook[]=[
+ {id:'nook1',kind:'window',x:-221,z:378,yaw:-2.36,s:1.1,up:3.2,title:'Look for the gap',line:'Two defenders side by side? The pass goes between them, into the space behind.'},
+ {id:'nook2',kind:'window',x:-223,z:218,yaw:-2.36,s:1,up:2.9,title:'Give and go',line:'Pass, run past your marker, get it back. Two players beat one.'},
+ {id:'nook3',kind:'window',x:319,z:-27,yaw:-1.96,s:1,up:2.9,title:'Head up first',line:'Look round before the ball reaches you. Then you know your next pass.'},
+ {id:'nook4',kind:'window',x:962.7,z:91.7,yaw:-.79,s:1.05,up:3,title:'Bend it round',line:'Hit the ball a little off its middle and follow through. It curls round the wall.'},
+ {id:'nook5',kind:'shelf',x:406.4,z:182.6,yaw:-.79,s:1,up:.9,title:'Shield the ball',line:'Side on, arm out, knees bent. Your body stands between them and the ball.'},
+ {id:'nook6',kind:'shelf',x:-149.3,z:432.6,yaw:2.75,s:1.15,up:.9,title:'Do not dive in',line:'Stay on your feet and slow them down. Win it when it leaves their foot.'},
+ {id:'nook7',kind:'shelf',x:775,z:450,yaw:-.79,s:1,up:.9,title:'Near post, far post',line:'One runs to the near post, one waits at the far post. They cannot mark both.'},
+ {id:'nook8',kind:'crown',x:-334,z:262,yaw:2.2,s:1.05,up:1.2,title:'Start with the keeper',line:'A quick throw to a free player at the side turns defending into an attack.'},
+ {id:'nook9',kind:'crown',x:98,z:352,yaw:-.5,s:1,up:1.2,title:'Make a triangle',line:'Always two teammates to pass to. Move until you can see both of them.'},
+ {id:'nook10',kind:'crown',x:338,z:-62,yaw:.6,s:1,up:1.2,title:'First touch away',line:'Let your first touch take the ball away from the defender, into free space.'},
+];
+/** How deep a point lies in the shade of a hidden place's stone (0..1), and how far it is from the middle of a crown (m). */
+export function nookAt(x:number,z:number){let shade=0,crown=99;const sm=(a:number,b:number,v:number)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};for(const n of NOOKS){const dx=x-n.x,dz=z-n.z,d=Math.hypot(dx,dz)/n.s;if(d>9)continue;
+  if(n.kind==='shelf'){const u=(dx*Math.cos(n.yaw)-dz*Math.sin(n.yaw))/n.s,v=(dx*Math.sin(n.yaw)+dz*Math.cos(n.yaw))/n.s;shade=Math.max(shade,.96*sm(5.6,3.8,Math.abs(u))*sm(3.6,1.6,Math.abs(v-.7)));}else if(n.kind==='crown'){crown=Math.min(crown,d);shade=Math.max(shade,.80*sm(6.6,4.6,d)*sm(1.2,2.8,d));}}return{shade,crown};}

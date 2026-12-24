@@ -8,7 +8,8 @@ import {reefTop} from '../surf/reefPaint';
 import {createDeepSkin} from './deepLight';
 import {seaPainter} from './paint';
 import {SIGHT,setBeams,setMood,shadeOf,waterUniforms,type Hour,type HourMix,type Offing} from './water';
-import {decodePiece,depthIn,type Piece} from './tile';
+import {createShafts,type Shaft} from './shafts';
+import {depthIn,readPiece,type Piece} from './tile';
 import {groundGeometry,groundMaterial} from './ground';
 import {createField,thingMaterial} from './field';
 import {createSurface} from './surface';
@@ -53,7 +54,7 @@ export const MAX_TRIANGLES=79000,MAX_DRAWS=42;
 export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={}){
  const isle=o.isle,home0=isle?pieceOf(isle.start.x+ORIGIN.x,isle.start.z+ORIGIN.z):null,phone=o.phone??(typeof matchMedia!=='undefined'&&matchMedia('(pointer: coarse)').matches),base=o.base??'/under/',events=o.onEvent??(()=>{});
  let tier:Tier=o.tier??0;const first=performance.now();
- const load=(i:number,j:number,early?:Promise<Response>)=>(early??fetch(`${base}${i}_${j}.bin`)).then(r=>{if(!r.ok)throw new Error('sea piece '+i+'_'+j+': '+r.status);return r.arrayBuffer();}).then(b=>new Promise<Piece>((ok,no)=>{void bite(()=>{try{ok(decodePiece(i,j,b));}catch(e){no(e as Error);}},'read');}));
+ const load=(i:number,j:number,early?:Promise<Response>)=>(early??fetch(`${base}${i}_${j}.bin`)).then(r=>{if(!r.ok)throw new Error('sea piece '+i+'_'+j+': '+r.status);return r.arrayBuffer();}).then(b=>chew(readPiece(i,j,b),'read'));
  const firstPiece=home0?load(home0.i,home0.j):load(...STRETCH_PIECES[0],o.first);firstPiece.catch(()=>{});
  const renderer=isle?.renderer??new T.WebGLRenderer({canvas,antialias:true,alpha:false,stencil:false,powerPreference:'low-power'});renderer.toneMapping=T.NoToneMapping;/** On the island: the next part waits for its next picture. */const pause=()=>isle?isle.bite(()=>{}):null;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.12,700),U=waterUniforms(),painter=seaPainter(renderer,phone?384:512),paint=painter.paint;if(isle){await painter.ready();while(await isle.bite(()=>painter.next()));}else while(painter.next());U.uTex.value=paint.sea;U.uCarpet.value=paint.carpet;U.uSwell.value=paint.swell;const reefPaint=reefTop(renderer,phone?512:1024);if(isle)await reefPaint.ready();await(isle?isle.bite(()=>reefPaint.draw()):reefPaint.draw());U.uReefTop.value=reefPaint.texture;U.uLampAt.value.set(GLOW.x,-24.5,GLOW.z,.0075);
@@ -65,7 +66,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  /** Work that arrives while you swim is done in small bites, one a picture. */
  const bite=(f:()=>void,tag='small')=>new Promise<void>(ok=>{const g=()=>{if(!gone)timed(tag,f);ok();};if(running||isle)jobs.push(g);else g();}),
  /** Work too large for one picture: a step at a time (a ship, a cave). Whoever swims past never feels it. */
- chew=<R,>(w:Generator<void,R>,tag:string)=>new Promise<R>(ok=>{const g=()=>{if(gone)return;const r=timed(tag,()=>w.next());if(!r.done)return true;ok(r.value);};if(running||isle)jobs.push(g);else while(g());}),
+ chew=<R,>(w:Generator<void,R>,tag:string)=>new Promise<R>((ok,no)=>{const g=()=>{if(gone)return;try{const r=timed(tag,()=>w.next());if(!r.done)return true;ok(r.value);}catch(e){no(e as Error);}};if(running||isle)jobs.push(g);else while(g());}),
  one=()=>{const j=jobs.shift();if(j?.())jobs.unshift(j);return !!j;},
  /** One picture's share: a step, and more of them only while they are small. */
  share=()=>{const a=performance.now();while(one()&&performance.now()-a<LOT);};
@@ -94,10 +95,14 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
 /** A big rock's skin stands out past the round thing you bump into: the eye must stay clear of what is drawn. */
  const bulge=(R:number)=>R*.24*Math.max(0,Math.min(1,R-1.5));
  /** `eye`: soft things give way to it. `firm`: the submarine goes round everything. */
- const push=(p:{x:number;y:number;z:number},r:number,eye=false,firm=false)=>{for(let i=0,e=nearN*5;i<e;i+=5){const soft=firm?0:near[i+4];if(eye&&soft)continue;const dx=p.x-near[i],dy=p.y-near[i+1],dz=p.z-near[i+2],R=near[i+3]+(eye?r*1.7+bulge(near[i+3]):r),d2=dx*dx+dy*dy+dz*dz;if(d2<R*R&&d2>1e-6){const d=Math.sqrt(d2),k=1+(R/d-1)*(soft?.30:.65);p.x=near[i]+dx*k;p.y=near[i+1]+dy*k;p.z=near[i+2]+dz*k;}}
+ /** A steep wall of the reef pushes you out sideways, as a rock does: nobody is lifted up along it. */
+ const bank=(p:{x:number;y:number;z:number},r:number)=>{if(!here(p.x,p.z))return;const f=floor(p.x,p.z);if(p.y-f>r*2.4)return;const nx=floor(p.x-.6,p.z)-floor(p.x+.6,p.z),nz=floor(p.x,p.z-.6)-floor(p.x,p.z+.6),g=Math.hypot(nx,nz)/1.2;if(g<.75)return;const l=Math.sqrt(1+g*g),lack=r+.12-(p.y-f)/l;if(lack<=0)return;const k=lack/l;p.x+=nx/1.2*k;p.z+=nz/1.2*k;p.y+=k;};
+ const push=(p:{x:number;y:number;z:number},r:number,eye=false,firm=false)=>{if(!eye)bank(p,r);for(let i=0,e=nearN*5;i<e;i+=5){const soft=firm?0:near[i+4];if(eye&&soft)continue;const dx=p.x-near[i],dy=p.y-near[i+1],dz=p.z-near[i+2],R=near[i+3]+(eye?r*1.7+bulge(near[i+3]):r),d2=dx*dx+dy*dy+dz*dz;if(d2<R*R&&d2>1e-6){const d=Math.sqrt(d2),k=1+(R/d-1)*(soft?.30:.65);p.x=near[i]+dx*k;p.y=near[i+1]+dy*k;p.z=near[i+2]+dz*k;}}
   for(const s of boxes){q.set(p.x,p.y,p.z).applyMatrix4(s.inv);if(Math.abs(q.x)>(s.reach?.[0]??8)||Math.abs(q.z)>(s.reach?.[1]??14))continue;if(wreckPush(s,q,r)){q.applyMatrix4(s.mat);p.x=q.x;p.y=q.y;p.z=q.z;}}};
  /** How far you see from a toward b (0..1) before a rock, a wreck or anything else hard is in the way. */
- const sight=(a:T.Vector3,b:T.Vector3,r:number,wide:number)=>{let m=1;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,L=dx*dx+dy*dy+dz*dz;if(L<1e-6)return 1;for(let i=0,e=nearN*5;i<e;i+=5){if(near[i+4])continue;const x=near[i]-a.x,y=near[i+1]-a.y,z=near[i+2]-a.z,t=(x*dx+y*dy+z*dz)/L,R=near[i+3]+r+wide*Math.max(0,1-Math.max(0,t))+bulge(near[i+3])*Math.min(1,Math.max(0,t));if(t<=0)continue;const d2=x*x+y*y+z*z-t*t*L;if(d2>=R*R)continue;const k=t-Math.sqrt((R*R-d2)/L);if(k<m)m=Math.max(0,k);}for(const s of boxes)m=Math.min(m,wreckSight(s,a,b,r,wide));return m;};
+ /** The floor between two points counts too: a canyon's wall comes before the lens, not into it. */
+ const hill=(a:T.Vector3,b:T.Vector3,r:number)=>{let was=0;for(let k=1;k<=5;k++){const t=k/5,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,z=a.z+(b.z-a.z)*t;if(here(x,z)&&floor(x,z)+r>y)return was;was=t;}return 1;};
+ const sight=(a:T.Vector3,b:T.Vector3,r:number,wide:number)=>{let m=hill(a,b,r+.12);const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,L=dx*dx+dy*dy+dz*dz;if(L<1e-6)return 1;for(let i=0,e=nearN*5;i<e;i+=5){if(near[i+4])continue;const x=near[i]-a.x,y=near[i+1]-a.y,z=near[i+2]-a.z,t=(x*dx+y*dy+z*dz)/L,R=near[i+3]+r+wide*Math.max(0,1-Math.max(0,t))+bulge(near[i+3])*Math.min(1,Math.max(0,t));if(t<=0)continue;const d2=x*x+y*y+z*z-t*t*L;if(d2>=R*R)continue;const k=t-Math.sqrt((R*R-d2)/L);if(k<m)m=Math.max(0,k);}for(const s of boxes)m=Math.min(m,wreckSight(s,a,b,r,wide));return m;};
  /** In the caves you stay under the roof (the round stones it is made of let you wedge between them); over the caves nothing holds you. */
  let caved=false,ceiling=99;const beneath=(p:{x:number;y:number;z:number})=>{const h=headroom(p.x+ORIGIN.x,p.z+ORIGIN.z);if(h>50){caved=false;ceiling=99;return;}const y=floor(p.x,p.z)+h+.55;if(!caved){if(p.y>y+1.2)return;caved=true;}ceiling=y;if(p.y>y)p.y+=(y-p.y)*.35;};
  /** Joined to the island: vehicles run under the bright ceiling, with their lens in the water; over a shallow floor as high as they must. */
@@ -132,9 +137,9 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  const lost=createLost(balls.material,balls.shape,SEA_FINDS.filter(q=>q.ball),i=>{const b=SEABALLS[i];return here(b.x,b.z)?floor(b.x,b.z)+b.up:null;}),SEABALLS=SEA_FINDS.filter(q=>q.ball),SEASPEAK=SEA_FINDS.filter(q=>!q.ball);scene.add(lost.mesh);
  if(isle)await pause();
  // ---- The big things (landmarks.ts): one is built as you come near, one bite a picture, and taken away behind you.
- const stone=thingMaterial(U,Math.min(2,rays),{one:true,crust:true}),marks=new Map<string,{m:T.Object3D[];l:Landmark}>(),building=new Set<string>(),STILL=new T.Matrix4(),proto=single(clamLid().geometry(),STILL,stone,'proto'),netShape=goalNet().geometry();proto.position.y=-500;proto.matrix.makeTranslation(0,-500,0);
- const raise=function*(l:Landmark):Generator<void,void>{const b=yield* l.steps(home);yield;const g=yield* b.shape.steps();yield;const m=new T.Mesh(g,stone),all:T.Object3D[]=[m];g.computeBoundingSphere();m.name='under-mark-'+l.id;for(const n of b.nets){const e=new T.Mesh(netShape,net);e.matrix.copy(n);e.name='under-marknet';all.push(e);}for(const e of all){e.matrixAutoUpdate=false;e.matrixWorldNeedsUpdate=true;scene.add(e);}marks.set(l.id,{m:all,l});census=true;if(b.solids.length){stands.set(l.id,b.solids);box();}if(b.round.length)field.extra(l.id,b.round);if(b.lights.length){glows.set(l.id,b.lights.map(q=>[q[0],q[1],q[2],new T.Color(q[3])]));relight();}};
- const lower=(id:string)=>{const k=marks.get(id);if(!k)return;marks.delete(id);for(const e of k.m){scene.remove(e);if((e as T.Mesh).geometry!==netShape)(e as T.Mesh).geometry.dispose();}census=true;if(stands.delete(id))box();field.extra(id,null);if(glows.delete(id))relight();};
+ const stone=thingMaterial(U,Math.min(2,rays),{one:true,crust:true}),marks=new Map<string,{m:T.Object3D[];l:Landmark}>(),building=new Set<string>(),STILL=new T.Matrix4(),beams=new Map<string,Shaft[]>(),shafts=createShafts(U),proto=single(clamLid().geometry(),STILL,stone,'proto'),netShape=goalNet().geometry();proto.position.y=-500;scene.add(shafts.mesh);proto.matrix.makeTranslation(0,-500,0);
+ const raise=function*(l:Landmark):Generator<void,void>{const b=yield* l.steps(home);yield;const g=yield* b.shape.steps();yield;const m=new T.Mesh(g,stone),all:T.Object3D[]=[m];g.computeBoundingSphere();m.name='under-mark-'+l.id;for(const n of b.nets){const e=new T.Mesh(netShape,net);e.matrix.copy(n);e.name='under-marknet';all.push(e);}for(const e of all){e.matrixAutoUpdate=false;e.matrixWorldNeedsUpdate=true;scene.add(e);}marks.set(l.id,{m:all,l});census=true;if(b.solids.length){stands.set(l.id,b.solids);box();}if(b.round.length)field.extra(l.id,b.round);if(b.beams.length){beams.set(l.id,b.beams);shafts.set([...beams.values()].flat());}if(b.lights.length){glows.set(l.id,b.lights.map(q=>[q[0],q[1],q[2],new T.Color(q[3])]));relight();}};
+ const lower=(id:string)=>{const k=marks.get(id);if(!k)return;marks.delete(id);for(const e of k.m){scene.remove(e);if((e as T.Mesh).geometry!==netShape)(e as T.Mesh).geometry.dispose();}census=true;if(stands.delete(id))box();field.extra(id,null);if(beams.delete(id))shafts.set([...beams.values()].flat());if(glows.delete(id))relight();};
  // ---- The floor comes and goes (stream.ts decides). A hole in it is never seen: the haze closes in front of it and opens again slowly.
  const coming=new Set<string>(),REACH=[SIGHT,58,50];let ask=0,sightNow=SIGHT,hole=999,streamed=0;
  const stream=(dt:number)=>{ask-=dt;const x=S.x+ORIGIN.x,z=S.z+ORIGIN.z,base=REACH[tier];if(ask<=0){ask=.1;const w=wantedPieces(x,z,S.vx,S.vz,base,hasPiece,pieces,coming);hole=w.hole;for(const a of w.ask){coming.add(a.key);load(a.i,a.j).then(async p=>{await bite(()=>addFloor(p),'floor');await bite(()=>{addPlants(p);coming.delete(a.key);streamed++;},'plants');if(HOME.has(a.key))await bite(settle,'settle');}).catch(()=>setTimeout(()=>coming.delete(a.key),STREAM.again*1000));}

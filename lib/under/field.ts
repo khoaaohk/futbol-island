@@ -41,15 +41,15 @@ uniform sampler2D uCarpet;varying vec3 vP,vN,vC,vT;varying vec4 vS;
 void main(){
  vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float L=distance(vP,uCam),close=1.-smoothstep(7.,20.,L);
  ${o.lace?`float rib=1.;if(vT.z>.2){vec2 q=vT.xy;q.x+=(texture2D(uTex,q*.9).g-.5)*.10;float v=q.y,lanes=v<.5?14.:28.;float r=abs(fract(q.x*lanes)-.5)*2.,row=v*15.+step(.5,fract(q.x*lanes*.5))*.5,x=abs(fract(row)-.5)*2.;
-  float hole=(1.-smoothstep(.50,.62,r))*(1.-smoothstep(.58,.72,x));rib=1.-hole;if(hole>.5&&v>.10&&v<.965)discard;}`:''}
- vec3 alb=vC;
+  float hole=(1.-smoothstep(.50,.62,r))*(1.-smoothstep(.58,.72,x));rib=1.-hole;if(hole>.5&&v>.10&&v<.965&&L<15.)discard;rib=mix(rib,1.,smoothstep(15.,30.,L));}`:''}
+ vec3 alb=vC${o.lace?'*(.42+.58*rib)':''};
  if(vS.z>1.){/* brain coral: ridges that wind and fork like a maze (a gyroid cut by the surface: even width, no seam, no pole), narrow grooves between them, broad worn patches of tone */vec4 q=texture2D(uTex,vT.xy*.06+.4);float near=1.-smoothstep(3.5,9.,L);vec3 h=vP*mix(54.,70.,fract(vS.z*7.))+1.6*sin(vP.yzx*7.3);float m=abs(dot(sin(h),cos(h.yzx)));alb*=mix(vec3(1.10,1.,.86),vec3(.84,.90,.98),smoothstep(.36,.62,q.g));alb*=mix(.86,mix(.50,1.08,smoothstep(.10,.62,m)),near);}
  else if(vS.z<-.01){float q=vT.y*3.,f=fract(q),w=fwidth(q),e=min(f,1.-f);alb*=1.+vS.z*.55*(1.-smoothstep(.02,.09+w,e))*close+vS.z*.16*(fract(sin(floor(q)*12.99)*437.)-.5);}
  else if(vS.z>.01){float net=texture2D(uTex,vT.xy*.21).r;alb*=1.-vS.z*.42*smoothstep(.10,.5,net)*(.35+.65*close);}
 ${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:`${o.crust?` // grown stone: broad patches of tone, layers that run round it, small hollows; not one flat colour
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 g=texture2D(uTex,u*.045),h=texture2D(uTex,u*.17+.3);float lay=texture2D(uTex,vec2(vP.y*.075+g.g*.16,.37+vP.x*.004)).g;alb*=.66+.62*g.g+.24*smoothstep(.25,.75,lay);alb=mix(alb,alb*vec3(1.24,1.,.88),smoothstep(.3,.7,lay));alb*=.78+.44*h.g;n=normalize(n+vec3(h.g-.5,(g.g-.5)*.6,h.b-.5)*.8);}`:''} // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 k=texture2D(uCarpet,u*.52);float m=texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g,cap=smoothstep(.10,.38,n.y*.50+k.a*.30+(m-.5)*1.5);
-  vec3 co=mix(${glColor('#c08aa0')},${glColor('#7d79b8')},smoothstep(.42,.46,m+(k.b-.5)*.10));co=mix(co,${glColor('#5da39a')},smoothstep(.54,.58,m+(k.b-.5)*.10));co*=.46+.70*k.a;alb=mix(alb*1.1,co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*cap*.8*close);}`}
+  vec3 co=mix(vec3(.62,.19,.36),vec3(.74,.33,.20),smoothstep(.42,.47,m+(k.b-.5)*.12));co=mix(co,vec3(.36,.25,.64),smoothstep(.53,.58,m+(k.b-.5)*.12));co=mix(co,vec3(.16,.46,.50),smoothstep(.66,.71,m+(k.b-.5)*.12));co*=.40+.80*k.a;alb=mix(alb*1.1,co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*cap*.8*close);}`}
  float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.88),.55),tip*tip*(3.-2.*tip)*.85);
  vec3 l=lightUp(alb,n,vP,vS.y);
  // the light that comes through and round thin things
@@ -71,7 +71,7 @@ export function createField(U:WaterUniforms,rays:number){
  KINDS.forEach((k,i)=>{const row:(Batch|null)[]=[null,null];for(const lod of [0,1] as const){if(lod===0&&k.near===0)continue;
   const max=lod?(k.id==='grass'||k.id==='buds'||k.id==='kelp'?230:160):k.id==='kelp'?26:32,geo=new T.InstancedBufferGeometry();kitGeometry(k.id,lod,geo);
   const p=new Float32Array(max*4),r=new Float32Array(max*4),a=new Uint8Array(max*3),b=new Uint8Array(max*3),at=(n:string,v:Float32Array|Uint8Array,s:number)=>{const q=new T.InstancedBufferAttribute(v,s,v instanceof Uint8Array);q.setUsage(T.DynamicDrawUsage);geo.setAttribute(n,q);};
-  at('iP',p,4);at('iR',r,4);at('iA',a,3);at('iB',b,3);geo.instanceCount=0;const mesh=new T.Mesh(geo,i===kGlow?glow:i===kFan&&!lod?lace:plain);mesh.frustumCulled=false;mesh.visible=false;mesh.name='under-'+k.id+lod;group.add(mesh);
+  at('iP',p,4);at('iR',r,4);at('iA',a,3);at('iB',b,3);geo.instanceCount=0;const mesh=new T.Mesh(geo,i===kGlow?glow:i===kFan?lace:plain);mesh.frustumCulled=false;mesh.visible=false;mesh.name='under-'+k.id+lod;group.add(mesh);
   row[lod]={mesh,geo,p,r,a,b,max,n:0,tris:geo.index!.count/3};}batches.push(row);});
  type Block={key:string;x:number;z:number;all:Float32Array;to:number;solids:number[];lights:number[]};const blocks:Block[]=[],extras=new Map<string,number[]>();let count=0,version=0;
  const M=new T.Matrix4(),planes=new Float32Array(20),last={x:1e9,y:0,z:0,fx:0,fy:0,fz:0};let seen=1,dirty=true,tris=0,draws=0;

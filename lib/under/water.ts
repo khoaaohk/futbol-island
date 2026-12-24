@@ -20,9 +20,9 @@ const MOOD:Record<Hour,[number,string,string,string,string][]>={day:[
  [0,'#2cc6d2','#8af2ea','#1597b8','#dcf4dc'],
  [2.4,'#1ab0c8','#72e8e4','#0e80a8','#d8f0d8'],
  five('day'),
- [12,'#0f86bb','#45bfdd','#085a92','#b4e2dc'],
- [21,'#0b67a6','#2c90c8','#06427c','#7cbcd6'],
- [29,'#083c7c','#1a68a8','#05265e','#3c84b8'],
+ [12,'#1797c8','#5ccfe8','#0d6ea8','#c8f0ec'],
+ [21,'#1580bf','#46abdb','#0b589a','#9cd4e6'],
+ [29,'#1159a2','#2f88c8','#093b7e','#5fa6d0'],
 ],sunset:[
  [0,'#1593a6','#86d6c6','#23608e','#ffcf8c'],
  [2.4,'#0f7f9b','#6accbe','#1f5588','#ffc77a'],
@@ -42,7 +42,7 @@ const MOOD:Record<Hour,[number,string,string,string,string][]>={day:[
 export const SIDES=[.90,.80] as const,LIT:Record<Hour,[number,number,number]>={day:[1.22,1.22,1.22],sunset:[1.22,1.22,1.22],night:[.335,.465,.838]};
 /** The light on things. key: the sun or the moon; fill: the water all round, times what it is by day; ray: the shafts; bio: how much more the living lamps shine; lean: where the light stands. */
 export const LIGHT:Record<Hour,{key:[number,number,number];fill:[number,number,number];ray:number;bio:number;lean:[number,number,number]}>={
- day:{key:[1.78,1.60,1.11],fill:[1,1,1],ray:.75,bio:0,lean:[.40,1,-.52]},
+ day:{key:[1.86,1.70,1.24],fill:[1.05,1.05,1.05],ray:.95,bio:0,lean:[.40,1,-.52]},
  sunset:{key:[1.50,.95,.53],fill:[.96,.88,.90],ray:.85,bio:.25,lean:[.66,1,-.86]},
  night:{key:[.67,.77,1.18],fill:[.16,.25,.49],ray:.50,bio:.95,lean:[.30,1,-.40]},
 };
@@ -93,7 +93,7 @@ ${[[6,.15,.21],[14,.32,.10],[29,.46,.047]].slice(skip,rays).map(([t,k,s])=>` {fl
 vec3 inWater(vec3 col,vec3 p){
  vec3 v=p-uCam;float L=length(v);vec3 d=v/L;
  float w=uCam.y>0.?L*clamp(-p.y/max(uCam.y-p.y,.001),0.,1.):L;
- vec3 keep=exp(-max(0.,w-2.)*vec3(.085,.036,.029))*(1.-smoothstep(uSight*.56,uSight*.97,w));
+ vec3 keep=exp(-max(0.,w-2.)*vec3(.058,.031,.027))*(1.-smoothstep(uSight*.56,uSight*.97,w));
  col=col*keep+waterTint(d)*(1.-keep);
  ${rays?'col+=(uGlow*.42+uUp*.42)*sunRays(d,w);':''}
  return col;}
@@ -101,7 +101,7 @@ ${NET_GLSL}
 /** The duck dive's key, fill, bounce and net; and what only the deep has: the lamp, the submarine's pool of light, the sonar, a little light the diver brings along. */
 float gNet=0.;
 vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
- float nl=dot(n,uSunDir),b=smoothstep(-.40,.95,nl),up=n.y*.5+.5;vec3 fade=exp(p.y*vec3(.048,.026,.024)),sun=uKey*fade*field(p);gNet=lightNet(p);
+ float nl=dot(n,uSunDir),b=smoothstep(-.40,.95,nl),up=n.y*.5+.5;/* the sun's warm light turns white, then sky blue on its way down: never green */vec3 fade=exp(p.y*vec3(.037,.027,.015)),sun=uKey*fade*field(p);gNet=lightNet(p);
  vec3 l=mix(uDown*.55+uAhead*.25+.02,uUp*.24+uAhead*.46+.13,up*sqrt(up))*ao;
  l+=sun*b*(.62+1.55*gNet*smoothstep(-.25,.35,nl))*mix(ao,1.,.35);
  l+=uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-n.y)*exp(-max(0.,p.y-uFloor)*.30))*(.35+.65*ao);

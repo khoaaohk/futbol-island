@@ -5,19 +5,19 @@
 import * as T from 'three';
 import {dice,Shape,rgb,whole,type V3} from './shapes';
 import {boxSolid,frame,goalShape,shipSteps,shipSolid,type Solid} from './wrecks';
-import {CAVES,MARKS,PITCH,wayAt,type Mark} from './seaPlaces';
+import {NOOKS,type Nook,CAVES,MARKS,PITCH,wayAt,type Mark} from './seaPlaces';
 import {REEFS,type ReefSpot} from './seaFinds';
 import {chestAndClam} from './finds';
 import {ORIGIN} from './stretch';
 type Floor=(x:number,z:number)=>number;
-export type Built={shape:Shape;solids:Solid[];/** Round solid things: x, y, z, r, 0. */round:number[];/** Lamps: x, y, z, colour. */lights:[number,number,number,string][];/** Goals with a net. */nets:T.Matrix4[]};
+export type Built={shape:Shape;solids:Solid[];/** Round solid things: x, y, z, r, 0. */round:number[];/** Lamps: x, y, z, colour. */lights:[number,number,number,string][];/** Goals with a net. */nets:T.Matrix4[];/** Sunlight through a hole (shafts.ts): x, y of the sand, z, radius, height. */beams:[number,number,number,number,number][]};
 type Steps=Generator<void,Built>;
 export type Landmark={id:string;x:number;z:number;r:number;/** One part after the other, so that no picture waits for a whole ship or cave. */steps(floor:Floor):Steps;/** All of it at once (tests, the bake). */build(floor:Floor):Built};
 const ROCK=rgb('#7b7fa8'),ROCK2=rgb('#8f8bb0'),STONE=rgb('#d8cdb4'),SEAT=[rgb('#e8604c'),rgb('#f4e6c4'),rgb('#2f86a8')],STEEL=rgb('#5b7f92'),WHITE=rgb('#fffaf0'),WOOD2=rgb('#7d5230'),GOLD=rgb('#f0b64a'),DARK=rgb('#1d2f45'),RED=rgb('#d4543c'),WOOD=rgb('#b57a45');
 const wave=(x:number,y:number,z:number)=>Math.sin(x*.9+z*.4)*.45+Math.sin(y*1.1+x*.5+1.3)*.35+Math.sin(z*1.3-y*.7+2.1)*.35+Math.sin(x*2.7+y*2.1-z*1.9)*.16;
 /** Uneven like grown stone: every corner moves by where it stands, so seams stay shut. */
 const rough=(s:Shape,from:number,a:number)=>{for(let i=from*3;i<s.pos.length;i+=3){const x=s.pos[i],y=s.pos[i+1],z=s.pos[i+2];s.pos[i]+=a*wave(x,y,z);s.pos[i+1]+=a*.6*wave(z+5,x,y);s.pos[i+2]+=a*wave(y+9,z,x);}};
-const none=():Built=>({shape:new Shape(),solids:[],round:[],lights:[],nets:[]});
+const none=():Built=>({shape:new Shape(),solids:[],round:[],lights:[],nets:[],beams:[]});
 const stone={c:ROCK,tip:[0,.10] as [number,number],pat:.30,ps:.5,ao:[.85,1] as [number,number]};
 /** Twice as many points, on a soft curve. */
 const fine=(p:V3[]):V3[]=>p.flatMap((q,i)=>{if(i===p.length-1)return[q];const a=p[Math.max(0,i-1)],c=p[i+1],d=p[Math.min(p.length-1,i+2)];return[q,[0,1,2].map(k=>(-a[k]+9*q[k]+9*c[k]-d[k])/16) as V3];}),fineR=(r:number[])=>r.flatMap((v,i)=>i===r.length-1?[v]:[v,(v+r[i+1])/2]);
@@ -69,7 +69,7 @@ function* cave(m:Mark,floor:Floor):Steps{const b=none(),C=CAVES[m.n??0],D=CAVES[
  for(const {t,r,X,Z,w,h,y:y0} of holes){const y=y0+h;lip(Array.from({length:19},(_,i)=>{const a=i/18*Math.PI*2,R=r*(1.04+.14*Math.sin(a*5+t*20)),q=Math.min(.97,R/w);return[X+Math.cos(a)*R,y-h*(1-Math.pow(1-Math.pow(q,2.5),.42))-.1,Z+Math.sin(a)*R] as V3;}),.62,8);}yield;
  if(m.n){const seam:V3[]=[];for(let i=0;i<=20;i++){const a=-.3+i/20*(Math.PI+.6);let u=.5;while(u>0&&!meets(at(u,a)))u-=.004;if(u>0)seam.push(at(u,a,.1));if(i%7===6)yield;}if(seam.length>4)lip(seam,.95,9);yield;}
  let len=0;for(let i=1;i<C.way.length;i++)len+=Math.hypot(C.way[i][0]-C.way[i-1][0],C.way[i][1]-C.way[i-1][1]);const n=Math.ceil(len/2);for(let i=0;i<=n;i++)for(let k=0;k<=10;k++){const a=-.1+k/10*(Math.PI+.2),p=at(i/n,a);if(open(p))continue;const q=at(i/n,a,1.25);b.round.push(q[0],q[1],q[2],1.5,0);}
- return b;}
+ for(const c of holes)b.beams.push([c.X,c.y,c.Z,c.r*.72,c.h+7]);return b;}
 const DIGIT:Record<number,string>={2:'abged',1:'bc'};
 /** The sunken ground: worn lines on the sand, goals, a stand with its seats and half a roof, dugouts, leaning floodlights that still glow. */
 function* ground(m:Mark,floor:Floor):Steps{const b=none(),part=m.n??0,s=b.shape,L=PITCH.l,W=PITCH.w,M=standing(m,floor),cx=m.x-ORIGIN.x,cz=m.z-ORIGIN.z,y0=floor(cx,cz),c=Math.cos(m.yaw),n=Math.sin(m.yaw),Y=(x:number,z:number)=>floor(cx+x*c+z*n,cz-x*n+z*c)-y0;const o=new Shape();
@@ -112,5 +112,19 @@ function* cup(m:Mark,floor:Floor):Steps{const b=none(),x=m.x-ORIGIN.x,z=m.z-ORIG
  for(let i=0;i<12;i++){const a=i/12*6.2832;s.tube([[Math.sin(a)*1.35,5.6,Math.cos(a)*1.35],[Math.sin(a)*2.42,6.7,Math.cos(a)*2.42],[Math.sin(a)*2.98,8.1,Math.cos(a)*2.98]],[.10,.16,.05],6,{c:GOLD,tip:[.2,.5]});}
  for(const e of [-1,1])s.tube([[e*3.1,9.6,0],[e*4.4,10.0,0],[e*5.2,9.2,0],[e*5.0,7.8,0],[e*3.9,6.7,0],[e*2.4,6.4,0]],[.24,.30,.34,.34,.30,.22],10,{c:GOLD,tip:[.1,.4]},{ball:true});yield;
  s.add(new Shape().blob([0,0,0],[.62,.62,.62],{c:WHITE},{seg:14,rings:10}),[0,1.25,2.45]);b.shape.add(s,[x,y,z],m.yaw,1,m.pitch??0,m.roll??0);const v=new T.Vector3();for(const [h,r] of [[.8,2.4],[2.6,.9],[4.2,1],[6.4,1.9],[8,2.6],[9.6,2.9]]){v.set(0,h,0).applyMatrix4(M);b.round.push(v.x,v.y,v.z,r,0);}for(const e of [-1,1]){v.set(e*4.7,8.4,0).applyMatrix4(M);b.round.push(v.x,v.y,v.z,.9,0);}v.set(0,10.4,0).applyMatrix4(M);b.lights.push([v.x,v.y,v.z,'#ffcf6a']);return b;}
+/** Hidden (seaPlaces.ts NOOKS). A window: a ring of old stone across a canyon, tied to its wall; you swim through it. */
+function* pane(m:Nook,floor:Floor):Steps{const b=none(),s=m.s,x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,M=frame(x,floor(x,z),z,m.yaw,0,0),P:V3[]=[],R:number[]=[];
+ for(let i=0;i<=15;i++){const a=i/15*6.2832-1.571;P.push([Math.cos(a)*3.5*s*(1+.09*Math.sin(a*2+m.x)),(2.9+Math.sin(a)*3.3*(1+.07*Math.cos(a*3+m.z)))*s,.6*Math.sin(a*2+m.z)*s]);R.push((.86+.28*Math.sin(a*3+m.x)+.55*Math.max(0,-Math.sin(a)))*s);}
+ bone(b,M,P,R,14,ROCK2,.42);yield;for(const e of [-1,1]){bone(b,M,[[e*3.4*s,-1.6,e*.3],[e*5.0*s,1.5*s,e*.4],[e*6.6*s,4.4*s,.2],[e*8.6*s,5.8*s,0]],[1.7*s,1.75*s,1.6*s,1.3*s],12,e>0?ROCK:ROCK2,.5);yield;}return b;}
+/** A roof of stone that leans out from a wall: room for you and a ball under it. */
+function* shelf(m:Nook,floor:Floor):Steps{const b=none(),s=m.s,x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,M=frame(x,floor(x,z),z,m.yaw,0,0);
+ for(const [v,y,r,w] of [[-1.7,3.5,1.35,5.6],[.3,3.75,1.10,5.0],[1.9,3.95,.78,3.9]] as const){bone(b,M,[-1,-.5,0,.5,1].map(t=>[t*w*s,(y-.5*t*t+.22*Math.sin(t*4+v+m.x))*s,(v+.35*Math.sin(t*3+m.z))*s] as V3),[.62,.95,1.06,.9,.58].map(k=>k*r*s),12,v>0?ROCK2:ROCK,.36);yield;}
+ for(const e of [-1,1]){bone(b,M,[[e*5.5*s,-1.4,-.5*s],[e*5.3*s,1.4*s,-.3*s],[e*4.6*s,3.3*s,-.4*s]],[1.35*s,.95*s,1.1*s],10,ROCK,.4);yield;}return b;}
+/** A crown of tall stones that lean together, one gap to slip in by, open at the top: the sun stands in it like a pillar. */
+function* crown(m:Nook,floor:Floor):Steps{const b=none(),s=m.s,x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,y=floor(x,z),M=frame(x,y,z,m.yaw,0,0),d=dice(Math.round(m.x*3+m.z));
+ for(let i=1;i<9;i++){const a=i/9*6.2832+(d()-.5)*.16,h=(i%3===1?5.2+d()*1.6:7.4+d()*1.4)*s,w=(1.15+d()*.35)*s,e=i%3===1?.62:.42,q=(k:number,up:number):V3=>[Math.sin(a)*k*s,up,Math.cos(a)*k*s];
+  bone(b,M,[q(6.0,-1.6),q(5.7,h*.22),q(4.9,h*.52),q(3.7,h*.80),q(6*e,h)],[w*1.35,w*1.1,w*.95,w*.72,w*.36],12,i%2?ROCK:ROCK2,.42);yield;}
+ b.beams.push([x,y,z,1.9*s,13]);return b;}
+const HIDDEN={window:pane,shelf,crown};
 const KIND={stack,ribs,anchor,cup,arch,gate,cave,ground,ship,columns};
-export const LANDMARKS:readonly Landmark[]=[...MARKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:m.r,steps:(f:Floor)=>KIND[m.kind](m,f),build:(f:Floor)=>whole(KIND[m.kind](m,f))})),...REEFS.map(r=>({id:'reef-'+r.id,x:r.x,z:r.z,r:22,steps:(f:Floor)=>reef(r,f),build:(f:Floor)=>whole(reef(r,f))}))];
+export const LANDMARKS:readonly Landmark[]=[...MARKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:m.r,steps:(f:Floor)=>KIND[m.kind](m,f),build:(f:Floor)=>whole(KIND[m.kind](m,f))})),...NOOKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:9,steps:(f:Floor)=>HIDDEN[m.kind](m,f),build:(f:Floor)=>whole(HIDDEN[m.kind](m,f))})),...REEFS.map(r=>({id:'reef-'+r.id,x:r.x,z:r.z,r:22,steps:(f:Floor)=>reef(r,f),build:(f:Floor)=>whole(reef(r,f))}))];

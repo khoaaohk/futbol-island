@@ -6,16 +6,16 @@
 import {DIVE_SPOTS,diveBlobR,diveWreckIslandScale} from '../town/water/diveSpots';
 import {diveLayout,laneDist} from '../town/water/diveLayout';
 import {onLand} from '../town/landmass';
-import {floorNormalAt,hills,seaDepthAt,placeMask} from './seaFloor';
+import {floorNormalAt,hills,patchList,placeMask,reefShare,seaDepthAt} from './seaFloor';
 import {PIECE,PIECE_X0,PIECE_Z0,SEA_PLACES,SURF_Z} from './seaRegions';
 import {H,kindOf,KINDS,type KindId} from './kinds';
-import {encodePiece,type Thing} from './tile';
-import {GARDEN,growGarden,LOOKS_N} from './gardens';
+import {encodePiece,type Piece,type Thing} from './tile';
+import {GARDEN,growAll,LOOKS_N,REACH,type Garden as Line} from './gardens';
 import {Vector3} from 'three';
-import {dice} from './shapes';
+import {dice,whole} from './shapes';
 import {wreckFrames} from './wrecks';
 import {BEACH_KINDS,BEACH_REEF} from './beachReef';
-import {BIG_PLACES,caveAt,caveHill,MARKS,onPitch,PITCH,pitchPoint} from './seaPlaces';
+import {BIG_PLACES,caveAt,caveHill,MARKS,nookAt,onPitch,PITCH,pitchPoint} from './seaPlaces';
 import {BOW,GLOW,GOAL,LOST,ORIGIN,REEF_FINDS,START,STERN,VENTS} from './stretch';
 
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -26,10 +26,10 @@ const GARDENS:readonly Garden[]=[
  {hero:'heap',ha:H.violet,hb:H.lilac,a:'stag',ca:H.lilac,b:'lettuce',cb:H.teal},
  {hero:'bouquet',ha:H.peach,hb:H.rose,a:'anemone',ca:H.rose,b:'table',cb:H.peach},
  {hero:'bouquet',ha:H.teal,hb:H.violet,a:'lettuce',ca:H.teal,b:'tubes',cb:H.violet},
- {hero:'heap',ha:H.orange,hb:H.gold,a:'tubes',ca:H.orange,b:'brain',cb:H.clay},
+ {hero:'heap',ha:H.orange,hb:H.gold,a:'tubes',ca:H.orange,b:'brain',cb:H.peach},
  {hero:'heap',ha:H.sky,hb:H.violet,a:'stag',ca:H.sky,b:'fan',cb:H.violet},
  {hero:'bouquet',ha:H.pink,hb:H.lilac,a:'table',ca:H.lilac,b:'anemone',cb:H.pink},
- {hero:'heap',ha:H.teal,hb:H.moss,a:'brain',ca:H.moss,b:'stag',cb:H.teal},
+ {hero:'heap',ha:H.teal,hb:H.violet,a:'brain',ca:H.violet,b:'stag',cb:H.teal},
  {hero:'bouquet',ha:H.red,hb:H.peach,a:'fan',ca:H.red,b:'lettuce',cb:H.peach},
 ];
 const deep_=(d:number,G:Garden)=>d>13?H.violet:G.ca;
@@ -82,32 +82,32 @@ export function placeThings(i:number,j:number):Thing[]{
  const beach:P2[]=[];for(let q=0;q<BEACH_REEF.length;q+=7){const x=BEACH_REEF[q+1]/10,z=BEACH_REEF[q+2]/10;if(x<x0-6||x>x0+PIECE+6||z<z0-6||z>z0+PIECE+6)continue;beach.push({x,z,r:0});if(!inside(x,z))continue;const id=BEACH_KINDS[BEACH_REEF[q]],s=BEACH_REEF[q+3]/20,d=seaDepthAt(x,z),tall=id==='heap'?1.3:1.15;if(d<1.05)continue;put(id,x,z,s,BEACH_REEF[q+5],BEACH_REEF[q+6],{yaw:BEACH_REEF[q+4]/10,st:Math.max(.42,Math.min(1,(d-.56)/(tall*s))),sink:.1,lean:.6});}
  const nearBeach=(x:number,z:number)=>beach.some(b=>Math.abs(b.x-x)<4&&Math.abs(b.z-z)<4);
 
- // 1c. The shallows: a coral garden every thirteen metres or so, sand between them (gardens.ts grows them).
- const plots:P2[]=[];{const R=dice(((i+50)*104729+(j+50)*7919)>>>0);for(let b=0;b<5;b++)for(let a=0;a<5;a++){const px=7+(a+.5)*13.2+(R()-.5)*3.2,pz=7+(b+.5)*13.2+(R()-.5)*3.2,look=Math.floor(R()*LOOKS_N),turn=R(),x=x0+px,z=z0+pz,d=onLand(x,z)?0:seaDepthAt(x,z);if(d<1.7||d>12.5||z<SURF_Z+16||onLand(x+4,z)||onLand(x-4,z)||onLand(x,z+4)||onLand(x,z-4))continue;
-  /* a level place: on a steep bank they would hang in the water */if([[0,0],[4,0],[-4,0],[0,4],[0,-4]].some(q=>{floorNormalAt(x+q[0],z+q[1],nor);return nor[1]<.93;}))continue;
-  if(!clear(x-ORIGIN.x,z-ORIGIN.z,4.6)||DIVE_SPOTS.some(s=>Math.hypot(x-s.x,z-s.z)<diveBlobR(s,Math.atan2(z-s.z,x-s.x))*1.24+5)||placeMask(KELP,x,z)>.2||placeMask(DUNES,x,z)>.4||caveAt(x,z).k<1.7||big.some(q=>Math.hypot(q.x-x,q.z-z)<q.r+3.4))continue;
-  const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+8&&Math.abs(P.v)<PITCH.w+20)continue;plots.push({x,z,r:0});out.push({kind:GARDEN,a:look,b:0,x:Math.round(px/PIECE*65535/16)*16/65535*PIECE,z:Math.round(pz/PIECE*65535/16)*16/65535*PIECE,y:-d,yaw:Math.floor(turn*64)/64*6.283185,tx:0,tz:0,s:1,st:1});}}
+ // 1c. The patch reefs off the shores (reefShape.ts: at random places): in the middle of each a garden (gardens.ts); one line of the file.
+ const plots:P2[]=[];for(const q of patchList()){if(q.x<x0-9||q.x>x0+PIECE+9||q.z<z0-9||q.z>z0+PIECE+9)continue;const px=q.x-x0,pz=q.z-z0;if(px<REACH+.2||pz<REACH+.2||px>PIECE-REACH-.2||pz>PIECE-REACH-.2)continue;plots.push({x:q.x,z:q.z,r:0});
+  out.push({kind:GARDEN,a:q.seed%LOOKS_N,b:0,x:px,z:pz,y:-seaDepthAt(q.x,q.z),yaw:(q.seed%64)/64*6.283185,tx:0,tz:0,s:1,st:1});}
  const inPlot=(x:number,z:number,m:number)=>plots.some(q=>Math.abs(q.x-x)<m&&Math.abs(q.z-z)<m&&Math.hypot(q.x-x,q.z-z)<m);
 
  // 2. The slopes and the open floor: rocks in families, plants thinning out with depth, stars on bare sand.
  const cell=2.4;for(let gz=0;gz<PIECE;gz+=cell)for(let gx=0;gx<PIECE;gx+=cell){const x=x0+gx+r()*cell*.9,z=z0+gz+r()*cell*.9,a=r(),b=r(),c=r();if(z<SURF_Z+16)continue;const d=seaDepthAt(x,z);if(d<2.2||beach.length&&nearBeach(x,z)||plots.length&&inPlot(x,z,6.4))continue;
-  const lx=x-ORIGIN.x,lz=z-ORIGIN.z;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.24)continue;
+  const lx=x-ORIGIN.x,lz=z-ORIGIN.z;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.24)continue;const share=reefShare(x,z);if(share>.30)continue;/* the reefs grow by themselves (gardens.ts) */
   floorNormalAt(x,z,nor);const steep=1-nor[1],pt=hills(x,z,12,5),wood=placeMask(KELP,x,z),lane=hills(x,z,11,61),kelp=(Math.hypot(x-CLEARING.x,z-CLEARING.z)<11?0:wood*sm(-.62,-.36,lane)*1.5)+sm(24,12,Math.hypot(lx-44,(lz-9)*.8)),glow=Math.max(sm(19,9,Math.hypot(lx-GLOW.x,lz-GLOW.z)),.62*sm(25,33,d)*sm(-.1,.35,hills(x,z,14,44))),near=sm(2.3,1.2,q);
   {const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+3&&Math.abs(P.v)<PITCH.w+15){if(Math.abs(P.v)<PITCH.w+1.5){if(a<.02)put('star',x,z,1+b,H.orange,0);else if(a>.955&&Math.abs(P.v)>PITCH.w-2)put('grass',x,z,.8+b*.6,H.lime,H.kelp);}continue;}}
   {const m=caveHill(x,z);if(m>.25&&a<.50&&apart(x,z,1.3)){const G=GARDENS[Math.floor((x+z)/16)&7];if(b<.26)put('rock',x,z,1.1+c*1.6,G.ha,G.hb,{sink:.25});else if(b<.46)put('fan',x,z,1+c*.8,of(WARM),G.hb);else if(b<.80)put(b<.63?G.a:G.b,x,z,.9+c*.8,b<.63?G.ca:G.cb,G.hb);else put('grass',x,z,1+c*.6,H.lime,H.kelp);continue;}}
+  {const N=nookAt(x,z);if(N.crown<7){if(N.crown>2.7&&N.crown<4.5&&a<.55&&apart(x,z,1.1))put(b<.42?'glow':b<.66?'anemone':b<.82?'tubes':'fan',x,z,.8+c*.7,b<.42?(c<.5?H.glow:H.glowViolet):of([H.pink,H.rose,H.violet]),of([H.lilac,H.orange]),{lean:.2});continue;}if(N.shade>.25){if(a<.4&&apart(x,z,1))put(b<.5?'glow':'anemone',x,z,.6+c*.5,b<.5?H.glow:H.pink,H.lilac,{lean:.2});continue;}}
   {const C=caveAt(x,z);if(C.k<1.02){if(C.k>.70&&C.k<.93&&a<.42&&apart(x,z,1.1)){if(b<.50)put('glow',x,z,.75+c*.8,c<.5?H.glow:H.glowViolet,H.lilac,{lean:.2});else if(b<.72)put('anemone',x,z,.9+c*.5,of([H.pink,H.lilac,H.teal]),H.sky);else if(b<.86)put('tubes',x,z,.9+c*.5,of([H.violet,H.sky]),H.pink);else put('rock',x,z,.5+c*.5,H.teal,H.violet,{sink:.1});}else if(C.hole>.3&&a<.30&&apart(x,z,.9))put(b<.4?'grass':b<.7?'lettuce':'stag',x,z,.8+c*.5,b<.4?H.lime:of([H.teal,H.pink,H.peach]),H.kelp);continue;}
    if(C.k<1.55){if(a<.46&&free(x,z,.1)){if(b<.5)put('rock',x,z,1.2+c*1.5,H.teal,H.violet,{sink:.1});else if(b<.7)put(b<.6?'heap':'bouquet',x,z,1+c*.7,of(COOL),of(DEEP),{lean:.5,sink:.14});else put(b<.85?'fan':'stag',x,z,1+c*.5,of(DEEP),H.lilac);}continue;}}
-  if(placeMask(DUNES,x,z)>.55){if(a<.012)put('star',x,z,1+b*.6,of([H.orange,H.rose]),0);else if(a<.05)put('shell',x,z,1+b*.7,of([H.bone,H.peach]),H.clay);else if(a>.991&&a<.994)put('spar',x,z,1+b*.5,0,0,{sink:.12});else if(a>.9965)put('crate',x,z,.8+b*.3,0,0,{sink:.5,lean:.9});continue;}
+  if(placeMask(DUNES,x,z)>.55){if(a<.012)put('star',x,z,1+b*.6,of([H.orange,H.rose]),0);else if(a<.05)put('shell',x,z,1+b*.7,of([H.bone,H.peach]),H.peach);else if(a>.991&&a<.994)put('spar',x,z,1+b*.5,0,0,{sink:.12});else if(a>.9965)put('crate',x,z,.8+b*.3,0,0,{sink:.5,lean:.9});continue;}
   // canyon walls: a hanging garden, fans across the current, colour in bands
   if(steep>.10&&d>12&&CANYONS.some(p=>placeMask(p,x,z)>.06)){if(a<.52&&apart(x,z,1.35)){const band=hills(x,z,18,77);put(b<.34?'fan':b<.52?'tubes':b<.68?'table':b<.80?'stag':b<.90?'rock':'heap',x,z,b<.34?1.2+c*.9:.95+c*.7,band>.15?of([H.rose,H.pink,H.red]):band>-.2?of([H.violet,H.lilac]):of([H.gold,H.orange]),H.lilac,{lean:.85});}continue;}
-  if(kelp>.25&&a<(wood>.3?.86:.62)*Math.min(1,kelp)&&free(x,z,.5)){const h=Math.min(d-.9,8.5+c*5.5);put('kelp',x,z,1.25+b*.5,b<.6?H.kelp:H.olive,H.olive,{st:h/(1.25+b*.5),lean:0});continue;}
+  if(kelp>.25&&a<(wood>.3?.86:.62)*Math.min(1,kelp)&&free(x,z,.5)){const h=Math.min(d-.9,8.5+c*5.5);put('kelp',x,z,1.25+b*.5,b<.6?H.kelp:H.kelp,H.kelp,{st:h/(1.25+b*.5),lean:0});continue;}
   if(glow>.2){if(a<.60*glow&&free(x,z,.15)){put(b<.62?'glow':b<.8?'lettuce':'fan',x,z,.9+c*.95,b<.62?(c<.55?H.glow:H.glowViolet):of([H.pink,H.lilac,H.sky,H.teal]),H.lilac);}continue;}
   // slopes and floor: small groups with room between them; one colour family a place
-  const u=Math.floor(x/15),v=Math.floor(z/15),w0=Math.sin(u*91.7+v*47.3)*9631.7,G=GARDENS[Math.floor((w0-Math.floor(w0))*7.99)],dens=.06+.24*sm(19,24,d)+.20*near+.30*sm(.04,.16,steep)+.34*sm(.25,.75,pt);if(a>dens*.62||!free(x,z,.5)){if(wood>.4&&b<.5)put(b<.3?'grass':'lettuce',x,z,.9+c*.6,b<.3?H.lime:of([H.teal,H.moss,H.gold]),H.kelp);
+  /* the plains: flat sand, bare as the owner asked; a shell, a star, now and then a ribbon of sea grass */if(near<.05&&steep<.10&&wood<.1){if(a<.012)put(b<.62?'shell':'star',x,z,1+c*.7,b<.62?(c<.5?H.bone:H.peach):of([H.orange,H.rose]),H.rose);else if(d<17&&Math.abs(hills(x,z,34,91))<.045&&hills(x,z,60,17)>.12&&a<.5&&share<.02)put('grass',x,z,1.4+c*.8,r()<.6?H.kelp:H.lime,H.kelp);else if(a>.9988)put('spar',x,z,.9+c*.6,0,0,{sink:.12});continue;}
+  const u=Math.floor(x/15),v=Math.floor(z/15),w0=Math.sin(u*91.7+v*47.3)*9631.7,G=GARDENS[Math.floor((w0-Math.floor(w0))*7.99)],dens=.06+.24*sm(19,24,d)+.20*near+.30*sm(.04,.16,steep)+.34*sm(.25,.75,pt);if(a>dens*.62||!free(x,z,.5)){if(wood>.4&&b<.5)put(b<.3?'grass':'lettuce',x,z,.9+c*.6,b<.3?H.lime:of([H.teal,H.violet,H.gold]),H.kelp);
    // the open sand: ribbons of sea grass, families of stones, shells and stars, now and then a piece of an old boat
    else if(steep<.10&&clear(lx,lz,.4)){const band=Math.abs(hills(x,z,34,91)),fam=hills(x,z,19,133);if(d<19&&band<.075&&hills(x,z,60,17)>-.25){if(b<.54)put('grass',x,z,1.5+c*.9,r()<.6?H.kelp:H.lime,H.kelp);}
     else if(fam>.55&&b<.22&&free(x,z,.1)){if(b<.13)put('rock',x,z,.45+c*c*1.5,H.teal,H.violet,{sink:.16});else put(b<.17?G.b:'fan',x,z,.8+c*.6,b<.17?G.cb:deep_(d,G),G.hb);}
-    else if(b<.027)put('shell',x,z,.9+c*.8,c<.5?H.bone:H.peach,c<.3?H.rose:H.clay);else if(b<.038)put('star',x,z,1+c*.6,of([H.orange,H.rose]),0);else if(b>.9955)put('spar',x,z,.9+c*.6,0,0,{sink:.12});else if(b>.993)put('crate',x,z,.8+c*.3,0,0,{sink:.4,lean:.9});}
+    else if(b<.027)put('shell',x,z,.9+c*.8,c<.5?H.bone:H.peach,c<.3?H.rose:H.peach);else if(b<.038)put('star',x,z,1+c*.6,of([H.orange,H.rose]),0);else if(b>.9955)put('spar',x,z,.9+c*.6,0,0,{sink:.12});else if(b>.993)put('crate',x,z,.8+c*.3,0,0,{sink:.4,lean:.9});}
    continue;}const deep=d>13;
   if(b<.22&&d<12.5)put('brain',x,z,.7+c*.6,G.hb,G.ha,{lean:.6});else if(b<.22)put('rock',x,z,.7+c*c*2.1,H.teal,H.violet,{sink:.12});
   else if(b<.36)put(G.hero,x,z,.9+c*.7,deep?of(DEEP):G.ha,deep?H.violet:G.hb,{lean:.8,sink:.14});
@@ -124,19 +124,19 @@ export function placeThings(i:number,j:number):Thing[]{
  // 4b. The Old Ground: gardens have taken over parts of the stand, soft corals sit in the seats, kelp grows behind it.
  if(Math.abs(x0+40-PITCH.x)<130&&Math.abs(z0+40-PITCH.z)<130){const R=dice(90210),W=PITCH.w,on=(u:number,v:number)=>{const p=pitchPoint(u,v);return p;};
   for(let n=0;n<54;n++){const q=R(),u=-24+R()*47,row=Math.floor(R()*7),grp=Math.sin(u*.45+row*.5)>-.1,p=on(u,W+4.4+row*1.15),G=GARDENS[Math.floor((u+26)/8)%8];if(!grp)continue;const d=seaDepthAt(p.x,p.z);put(q<.35?G.a:q<.7?G.b:q<.85?'fan':'anemone',p.x,p.z,.7+R()*.7,q<.35?G.ca:q<.7?G.cb:of(WARM),G.hb,{y:-d+.55+row*.62+(u>8?-.7+(u-15.5)*-.05:0),lean:0});}
-  for(let n=0;n<34;n++){const u=-29+R()*56,p=on(u,W+15+R()*5),d=seaDepthAt(p.x,p.z);put('kelp',p.x,p.z,1.2+R()*.5,H.kelp,H.olive,{st:(7+R()*5)/1.4,lean:0});}
+  for(let n=0;n<34;n++){const u=-29+R()*56,p=on(u,W+15+R()*5),d=seaDepthAt(p.x,p.z);put('kelp',p.x,p.z,1.2+R()*.5,H.kelp,H.kelp,{st:(7+R()*5)/1.4,lean:0});}
   for(const [u,v,s] of [[-31,8,1.7],[-33,-3,2.2],[-30,-12,1.4],[33,6,1.9],[35,-6,2.3],[31,-14,1.5],[-12,-24,1.8],[2,-26,2.2],[16,-24,1.6]] as const){const p=on(u,v),G=GARDENS[Math.floor(R()*7.99)];put(G.hero,p.x,p.z,s,G.ha,G.hb,{lean:.5,sink:.14});for(let m=0;m<7;m++){const a=m*.9+R(),k=on(u+Math.cos(a)*s*1.5,v+Math.sin(a)*s*1.5);put(m<4?G.a:G.b,k.x,k.z,.9+R()*.4,m<4?G.ca:G.cb,G.hb);}}}
  // 4c. The pitch itself: small pale corals have grown along the old lines, a red fan is a corner flag, and two teams of coral stand in their places, wide and with room between them.
  if(Math.abs(x0+40-PITCH.x)<90&&Math.abs(z0+40-PITCH.z)<90){const R=dice(4433),l=PITCH.l,w=PITCH.w,dot=(u:number,v:number)=>{const p=pitchPoint(u+(R()-.5)*.16,v+(R()-.5)*.16);if(R()>.22)put('buds',p.x,p.z,.80+R()*.45,R()<.8?H.cream:H.lemon,H.lemon);},row=(u0:number,v0:number,u1:number,v1:number)=>{const n=Math.round(Math.hypot(u1-u0,v1-v0)/.95);for(let q=0;q<=n;q++)dot(u0+(u1-u0)*q/n,v0+(v1-v0)*q/n);};
   row(-l,-w,l,-w);row(-l,w,l,w);row(0,-w,0,w);for(const e of [-1,1]){row(e*l,-w,e*l,w);row(e*(l-7.5),-8,e*(l-7.5),8);row(e*l,-8,e*(l-7.5),-8);row(e*l,8,e*(l-7.5),8);}for(let q=0;q<30;q++)dot(Math.cos(q/30*6.283)*4.6,Math.sin(q/30*6.283)*4.6);
   for(const a of [-1,1])for(const b of [-1,1]){const p=pitchPoint(a*(l+1.2),b*(w+1.2));put('fan',p.x,p.z,1.7,H.red,H.gold,{lean:0});for(let q=0;q<4;q++){const k=pitchPoint(a*l+(R()-.5)*1.6,b*w+(R()-.5)*1.6);put('grass',k.x,k.z,.8+R()*.5,H.lime,H.kelp);}}
-  for(const [e,kind,a,b] of [[-1,'tubes',H.orange,H.gold],[1,'stag',H.sky,H.violet]] as const)for(const [u,v] of [[22,0],[15.5,-11],[17,-3.8],[17,3.8],[15.5,11],[9.5,-6.5],[11,0],[9.5,6.5],[3.6,-12],[7,-2.4],[3.6,12]] as const){const p=pitchPoint(e*u,v*e);put(kind,p.x,p.z,1.5+R()*.3,a,b,{lean:.1,st:1.25});put('buds',p.x+.7,p.z+.3,1.2,a,b);put('grass',p.x-.5,p.z+.6,.9,H.lime,H.kelp);}}
+  for(const [e,kind,a,b] of [[-1,'tubes',H.rose,H.pink],[1,'stag',H.sky,H.violet]] as const)for(const [u,v] of [[22,0],[15.5,-11],[17,-3.8],[17,3.8],[15.5,11],[9.5,-6.5],[11,0],[9.5,6.5],[3.6,-12],[7,-2.4],[3.6,12]] as const){const p=pitchPoint(e*u,v*e);put(kind,p.x,p.z,1.5+R()*.3,a,b,{lean:.1,st:1.25});put('buds',p.x+.7,p.z+.3,1.2,a,b);put('grass',p.x-.5,p.z+.6,.9,H.lime,H.kelp);}}
  // 4d. Golden Dunes: green ribbons in the hollows and a few gardens on old rocks, far apart, so there is always one to swim to.
  if(Math.abs(x0+40-DUNES.x)<110&&Math.abs(z0+40-DUNES.z)<110){const R=dice(7177),cup=BIG_PLACES.find(p=>p.id==='dunes')!;
   for(const [dx,dz,s,g] of [[-15,-13,2.5,3],[13,-17,1.9,7],[31,-8,2.7,1],[-34,4,2.2,5],[-19,15,1.8,3],[4,17,2.1,0],[25,22,2.6,7],[-41,-17,1.7,1],[44,14,2.0,3],[-4,-31,2.4,2],[-30,29,2.3,7]] as const){const x=cup.x+dx,z=cup.z+dz,G=GARDENS[g],a0=R()*6.283;if(!clear(x-ORIGIN.x,z-ORIGIN.z,s*1.6))continue;put('rock',x,z,s,H.gold,H.orange,{sink:.16,st:1.25+R()*.4,lean:.2});put('rock',x+Math.cos(a0+2)*s*1.3,z+Math.sin(a0+2)*s*1.3,s*.5,H.gold,H.orange,{sink:.16,lean:.2});
    put(G.hero,x+Math.cos(a0)*s*1.35,z+Math.sin(a0)*s*1.35,.9+R()*.4,G.ha,G.hb,{lean:.6,sink:.14});for(let q=0;q<13;q++){const a=a0+.8+q*.42+R()*.2,d=s*(1.15+R()*.7);if(q%4===3)put('fan',x+Math.cos(a)*d,z+Math.sin(a)*d,1.1+R()*.5,of(WARM),G.hb);else put(q<8?G.a:G.b,x+Math.cos(a)*d,z+Math.sin(a)*d,.75+R()*.6,q<8?G.ca:G.cb,G.hb);}
-   for(let q=0;q<9;q++){const a=R()*6.283,d=s*(2.0+R()*1.4);put('grass',x+Math.cos(a)*d,z+Math.sin(a)*d,1+R()*.9,R()<.6?H.lime:H.moss,H.kelp);}for(let q=0;q<5;q++){const a=R()*6.283,d=s*(2.2+R()*2);put(q<3?'shell':'star',x+Math.cos(a)*d,z+Math.sin(a)*d,1.2+R()*.7,of([H.bone,H.peach,H.orange]),H.clay);}}
-  for(let q=0;q<950;q++){const x=DUNES.x+(R()-.5)*2*(DUNES.rx+6),z=DUNES.z+(R()-.5)*2*(DUNES.rz+6),h=R(),e=R();if(!inside(x,z)||placeMask(DUNES,x,z)<.5)continue;if(Math.abs(hills(x,z,23,57))<.085&&hills(x,z,48,19)>-.3&&clear(x-ORIGIN.x,z-ORIGIN.z,.5))put('grass',x,z,1.2+h*1.0,e<.55?H.lime:e<.8?H.moss:H.gold,H.kelp);}}
+   for(let q=0;q<9;q++){const a=R()*6.283,d=s*(2.0+R()*1.4);put('grass',x+Math.cos(a)*d,z+Math.sin(a)*d,1+R()*.9,R()<.6?H.lime:H.violet,H.kelp);}for(let q=0;q<5;q++){const a=R()*6.283,d=s*(2.2+R()*2);put(q<3?'shell':'star',x+Math.cos(a)*d,z+Math.sin(a)*d,1.2+R()*.7,of([H.bone,H.peach,H.orange]),H.peach);}}
+  for(let q=0;q<950;q++){const x=DUNES.x+(R()-.5)*2*(DUNES.rx+6),z=DUNES.z+(R()-.5)*2*(DUNES.rz+6),h=R(),e=R();if(!inside(x,z)||placeMask(DUNES,x,z)<.5)continue;if(Math.abs(hills(x,z,23,57))<.085&&hills(x,z,48,19)>-.3&&clear(x-ORIGIN.x,z-ORIGIN.z,.5))put('grass',x,z,1.2+h*1.0,e<.55?H.lime:e<.8?H.violet:H.gold,H.kelp);}}
  // 5. What the sea has planted on the wreck in the bay (in the ship's own frame: across, height, along).
  {const c=Math.cos(STERN.yaw),n=Math.sin(STERN.yaw),f=wreckFrames((x,z)=>-seaDepthAt(ORIGIN.x+x,ORIGIN.z+z)).stern,at=new Vector3();for(const [u,v,y,id,s] of [[4.6,1.0,4.05,'fan',.8],[5.5,-.7,4.25,'lettuce',.7],[-6.6,1.5,3.75,'stag',.8],[-6.9,-1.0,3.8,'anemone',.8],[1.2,-2.0,3.45,'anemone',.6],[-.6,2.05,3.45,'tubes',.55]] as const){at.set(v,y,u).applyMatrix4(f);
   put(id,ORIGIN.x+at.x,ORIGIN.z+at.z,s,of(WARM),of(COOL),{y:at.y,lean:0});}
@@ -148,10 +148,12 @@ export type Baked={bytes:ArrayBuffer;things:number};
 export function bakePiece(i:number,j:number,n:number):Baked{
  const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),T0=placeThings(i,j),nor:[number,number,number]=[0,1,0];
  for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
- const shade=new Float32Array((n+1)*(n+1)),grown=T0.flatMap(t=>t.kind===GARDEN?growGarden({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255},(x,z)=>seaDepthAt(x0+x,z0+z)).map(q=>({...q,soft:1})):[t]);for(const t of grown){const k=KINDS[t.kind],R=k.r*t.s*1.2+st*.5,w=(k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:.30)*('soft' in t?.62:1);
+ const shade=new Float32Array((n+1)*(n+1)),share=new Float32Array((n+1)*(n+1));for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const k=b*(n+1)+a;share[k]=reefShare(x0+a*st,z0+b*st);g[k*3+1]=Math.round(share[k]*31)/31*255;}
+ // what will grow when the piece is read, so that it has its shade here
+ const lines:Line[]=T0.filter(t=>t.kind===GARDEN).map(t=>({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255})),P:Piece={i,j,n,x0,z0,step:st,h,ground:g,things:new DataView(new ArrayBuffer(0)),count:0,bytes:0},grown=[...T0.filter(t=>t.kind!==GARDEN),...whole(growAll(P,lines)).map(q=>({...q,soft:1}))];for(const t of grown){const k=KINDS[t.kind],R=k.r*t.s*1.2+st*.5,w=(k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:.30)*('soft' in t?.62:1);
   for(let b=Math.max(0,Math.floor((t.z-R)/st));b<=Math.min(n,Math.ceil((t.z+R)/st));b++)for(let a=Math.max(0,Math.floor((t.x-R)/st));a<=Math.min(n,Math.ceil((t.x+R)/st));a++){const q=Math.hypot(a*st-t.x,b*st-t.z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+w*(1-q*q));}}
  /* 64 steps of shade are enough for the eye and pack smaller */for(let k=0;k<shade.length;k++)shade[k]=Math.round(shade[k]*63)/63;
  for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const x=x0+a*st,z=z0+b*st,k=b*(n+1)+a;floorNormalAt(x,z,nor);let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));
-  const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8)),grow=Math.min(1,shade[k]*1.25);
-  g[k*3]=rock*255;g[k*3+1]=Math.max(0,grow)*255;g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<3){const in_=sm(1.25,.62,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.34,1.12,C.k)*(1-sm(1.3,2.9,C.k)))*255;}}
+  const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8))*(1-share[k]);
+  g[k*3]=Math.round(rock*63)/63*255;shade[k]=Math.max(shade[k],nookAt(x,z).shade);g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<3){const in_=sm(1.25,.62,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.34,1.12,C.k)*(1-sm(1.3,2.9,C.k)))*255;}}
  return{bytes:encodePiece(n,h,g,T0),things:T0.length};}
