@@ -1,5 +1,14 @@
 # Performance reference for future Futbol Island updates
 
+## Surf water, a fifth less extra work (Dec 23 2026, branch `surf-final`, local, not deployed, no phone test)
+
+GPU timer queries on a Mac, 390 x 760, ratio 1.5, against 374c94b99: chase +35 to +21..24 %, beach +34..44 to +26..30 %, tunnel +27 to +16 %. This is no statement about iPhone heat.
+- The wave has five groups with shaders of different length (`PART`); the wall ahead of the break (`AHEAD` in surfWave.ts) has no lip, tunnel or foam text. `tests/surf-wave.cjs` checks that no wave throws its lip there.
+- Cards and beads of the spray are two programs (`BEADS`); cards that show almost nothing are not drawn. Moon and stars are only in the night sky's program (`NIGHT`).
+- Wall rows: two in one only ahead of the break. In the tunnel fewer rows save 4 % and put visible corners into the lines of light.
+- Use `EXT_disjoint_timer_query_webgl2` (Chrome flag `--enable-webgl-developer-extensions`), pages in turn, several moments of the wave. One frozen moment misled by 30 points.
+- Test hooks go through `lib/surf/testHook.ts`; `NEXT_PUBLIC_SURF_TEST=1` is for test pages only, never for a deployed build.
+
 ## Surf: single slow pictures (Dec 23 2026, branch `surf-deep`, local, not deployed)
 
 Measured with `scripts/surf/stutter.cjs` (headless Chrome, 390 x 760, CPU slowed 6 times, script time only). A slowed Mac is not an iPhone: shader
