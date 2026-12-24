@@ -25,7 +25,7 @@ type Surface=(u:number,v:number)=>V3;
 /** part: what the paint makes of it. a, b: the paint's two measures. flex: how loosely it follows (0 stiff .. 1 a fin's tip). */
 type Skin=(u:number,v:number,p:V3)=>[a:number,b:number,flex:number];
 type Patch={part:number;S:Surface;us:number[];vs:number[];/** the coarse mesh's rows and columns (none = gone from afar, drawn into `to`) */fu?:number[];fv?:number[];to?:V3;skin:Skin;ring?:boolean};
-export const PART={body:0,fin:1,eye:2,mouth:3,knob:4,mist:5,flipper:6,fluke:7} as const;
+export const PART={body:0,fin:1,eye:2,mouth:3,knob:4,flipper:6,fluke:7} as const;
 
 const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
 const spread=(a:number,b:number,n:number)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
@@ -115,9 +115,8 @@ export function whaleSharkModel():Built{
 /** 14 m. A flat, narrow upper jaw on a deep, wide lower one; a slender tail stock. */
 const HB_BODY=[[6.9,.02,.02,.03,1],[6.78,.3,.13,.26,.85],[6.4,.6,.24,.5,.82],[5.7,.9,.36,.84,.82],[4.7,1.16,.52,1.12,.86],[3.5,1.36,.72,1.32,.9],[2.2,1.46,.84,1.38,.94],[.8,1.42,.88,1.24,.96],[-.6,1.25,.86,1.02,.98],[-2,.98,.8,.8,1],[-3.2,.68,.64,.62,1],[-4.3,.42,.47,.46,1],[-5.2,.25,.33,.32,1],[-5.9,.16,.18,.18,1],[-6.3,.02,.04,.04,1]] as const;
 const knobs:readonly (readonly [number,number,number])[]=[[6.3,.3,0],[5.75,.4,0],[5.2,.48,0],[6.1,.2,.4],[5.55,.27,.58],[5,.36,.72],[4.45,.46,.8],[5.9,-.12,.78],[5.3,-.18,.98],[4.75,-.2,1.12]];
-/** The blow: where it leaves the head, and its puffs. */
+/** The blow: where it leaves the head. The mist itself is one card in the air (blowMist below), not a part of the whale. */
 export const BLOWHOLE:V3=[4.25,.72,0];
-const mist=(n:number,nu:number,nv:number):Patch[]=>Array.from({length:n},(_,i)=>({part:PART.mist,S:(u:number,v:number):V3=>{const a=u*Math.PI,b=v*Math.PI*2,w=1+.1*Math.sin(b*3+i*2)*Math.sin(a);return [BLOWHOLE[0]+w*Math.sin(a)*Math.cos(b),BLOWHOLE[1]+Math.cos(a),w*Math.sin(a)*Math.sin(b)];},us:spread(0,1,nu),vs:spread(0,1,nv),skin:():[number,number,number]=>[(i+.5)/n,(i*.618+.3)%1,0]}));
 export function humpbackModel():Built{
  const jaw=(p:V3,co:number)=>{if(p[0]>3.9&&co<.12){const k=clamp((p[0]-3.9)/1.2,0,1)*clamp((.12-co)/.2,0,1);p[2]*=1+.09*k;}};
  const p:Patch[]=[body(HB_BODY,[0,.5,1,1.5,2,2.5,3,3.5,4,4.6,5.3,6,6.7,7.3,8,8.7,9.3,10,10.7,11.3,12,13,14],24,[0,2,4,6,8,10,12,14],8,jaw)];
@@ -130,10 +129,7 @@ export function humpbackModel():Built{
  for(const [x,y,z] of knobs)for(const s of z?[1,-1]:[1])p.push(ball(PART.knob,[x,y,z*s],[.12,.075,.1],3,5));
  for(let i=0;i<5;i++)p.push(ball(PART.knob,[-3-i*.5,.68-i*.085,0],[.17,.07,.07],3,5,1));// the knuckles behind the fin
  p.push(...both(s=>ball(PART.eye,[4.02,-.3,1.37*s],[.13,.12,.09],6,10,s)));
- p.push(...mist(11,4,6));
- const b=build(p,new T.Sphere(new T.Vector3(-.3,.6,0),9.5));
- // from afar the blow is what tells of a whale: a few plain puffs stay
- const f=sink();for(const q of p)if(q.fu&&q.fv)put(f,q,q.fu,q.fv,false,0);for(const q of mist(4,3,5))put(f,q,q.us,q.vs,false,0);b.far.dispose();b.far=geometry(f,b.near.boundingSphere!);return b;
+ return build(p,new T.Sphere(new T.Vector3(-.3,.6,0),9.5));
 }
 
 // ------------------------------------------------------------------ manta
@@ -190,7 +186,7 @@ cN=mat3(instanceMatrix)*cN;
 vCrN=mat3(modelMatrix)*cN;`;
 /** Bend the spine into an arc of curvature K (1/m) round the point x0: \`h\` = the axis across it (y or z). */
 const ARC=(h:'y'|'z',K:string,x0:string)=>`{float k=${K};k=abs(k)<1e-4?1e-4:k;float f=k*(transformed.x-${x0}),s=sin(f),c=cos(f),h=transformed.${h};transformed.x=${x0}+s/k+h*s;transformed.${h}=(c-1.)/k+h*c;cN=vec3(cN.x*c+cN.${h}*s,${h==='y'?'cN.y*c-cN.x*s,cN.z':'cN.y,cN.z*c-cN.x*s'});}`;
-/** uBeat: x phase, y strength, z turn (1/m, + = to the right), w dive arch (1/m). uCr: x time, y age of the blow (s), z flipper stroke, w melt 0..1. */
+/** uBeat: x phase, y strength, z turn (1/m, + = to the right), w dive arch (1/m). uCr: x time, y (free), z flipper stroke, w melt 0..1. */
 const SHARK_VERT=`${VERT_BEGIN}
 {float t=max(0.,2.6-transformed.x)/9.6,a=uBeat.y*(.06+1.02*t*t),q=uBeat.x+transformed.x*.62,o=a*sin(q)+.05*uBeat.y*sin(uBeat.x+1.4),sl=a*.62*cos(q)-uBeat.y*step(transformed.x,2.6)*.2125*t*sin(q);
  float fl=aSkin.w*step(.5,aSkin.x);transformed.y+=fl*step(1.,abs(position.z))*(.24*sin(uBeat.x*.5-1.1)-.04);
@@ -198,10 +194,7 @@ const SHARK_VERT=`${VERT_BEGIN}
  transformed.x-=transformed.z*sl;transformed.z+=o;cN=normalize(vec3(cN.x-cN.z*sl,cN.y,cN.z+cN.x*sl));}
 ${ARC('z','uBeat.z','1.8')}${VERT_END}`;
 const HUMP_VERT=`${VERT_BEGIN}
-if(aSkin.x>4.5&&aSkin.x<5.5){// the blow: puffs shoot up, open out, hang and thin
- float hi=1.-aSkin.y,age=uCr.y-aSkin.y*.3,l=clamp(age/2.3,0.,1.),r=age<=0.?0.:(.12+.72*sqrt(l)*(.30+.70*hi)*(.8+.4*aSkin.z))*smoothstep(1.,.55,l),h=(4.1*(1.-exp(-3.6*max(age,0.)))*(.10+.90*hi)+.25*sin(aSkin.z*19.))*step(.001,r)-1.1*l*l;
- float w=aSkin.z*6.283*3.;vec3 b=vec3(${BLOWHOLE.map(v=>v.toFixed(3)).join(',')});transformed=b+(position-b)*r*vec3(1.,1.75-.5*l,1.)+vec3(cos(w)*(.05+.13*h)*(.7+.6*l)-1.2*l*l,h+.1,sin(w)*(.05+.17*h)*(.7+.6*l))*step(.001,r);vCrM=l;
-}else{
+{
  float t=max(0.,2.2-transformed.x)/9.6,a=uBeat.y*(.03+.92*t*t),q=uBeat.x+transformed.x*.5,o=a*sin(q)+.05*uBeat.y*sin(uBeat.x+1.5),sl=a*.5*cos(q)-uBeat.y*step(transformed.x,2.2)*.1917*t*sin(q);
  if(aSkin.x>5.5&&aSkin.x<6.5){transformed.y+=aSkin.w*(.95*sin(uCr.z)+.1);transformed.x-=aSkin.w*.7*(.5+.5*cos(uCr.z));}
  if(aSkin.x>6.5)o-=aSkin.w*.34*uBeat.y*cos(q);
@@ -298,7 +291,7 @@ col*=vCrT;`;
 function surfaceLight():string{
  const m=SEA_SURF.m;if(!m?.SEA_LAYERS||!m.swellVert||!m.SEA_SURF_UNIFORMS.uSfSea)return '';
  const back=(k:number)=>{const a=m.SEA_LAYERS[k][1]*Math.PI/180,x=Math.sin(a).toFixed(5),z=Math.cos(a).toFixed(5);return `mat2(${z},-(${x}),${x},${z})`;};
- return `if(under<.5&&inw>0.&&part!=5.){vec2 p=cameraPosition.xz+(vVeilW.xz-cameraPosition.xz)*((cameraPosition.y-VEIL_SEA)/max(cameraPosition.y-vVeilY,.01));float t=uVeilTime;vec4 vSeaA;${m.swellVert()}
+ return `if(under<.5&&inw>0.){vec2 p=cameraPosition.xz+(vVeilW.xz-cameraPosition.xz)*((cameraPosition.y-VEIL_SEA)/max(cameraPosition.y-vVeilY,.01));float t=uVeilTime;vec4 vSeaA;${m.swellVert()}
 float wp=sin(p.x*.024+1.6*sin(p.y*.019-p.x*.008)+t*.015);vec2 wq=p*.11;float sN=.5+.5*sin(wq.x+1.7*sin(wq.y*.8))*sin(wq.y*1.2+1.7*sin(wq.x*.7));
 vec4 a=texture2D(uSfSea,vSeaA.xy+vec2(sN*.10+wp*.05,sN*.06)),b2=texture2D(uSfSea,vSeaA.zw+vec2(.37+wp*.04,sN*.09)),r1=texture2D(uSfRip,mat2(.09375,-.04167,.04167,.09375)*p+t*vec2(.055143,.07));
 vec2 w2=(${back(0)}*(a.xy-.5)*${m.SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${m.SEA_LAYERS[1][3]})*.85+(r1.xy-.5)*.42*smoothstep(70.,20.,l);
@@ -338,7 +331,7 @@ const finish=(paint:string,lid:string,gloss='.20')=>`{
 vec4 S=vCrS;vec3 P=vCrP,n=normalize(vCrN),V=normalize(cameraPosition-vVeilW),col=vec3(.5);float part=S.x,dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition),under=step(cameraPosition.y,VEIL_SEA);
 ${paint}
 if(part>1.5&&part<2.5)col=crEye(S.yz,${lid});
-float inw=smoothstep(0.,.25,dw),skin=(part>4.5&&part<5.5)||(part<.5&&S.w>.3)?0.:1.;vec3 L=normalize(mix(uSf[11],vec3(0.,1.,0.),.35+.4*inw));
+float inw=smoothstep(0.,.25,dw),skin=part<.5&&S.w>.3?0.:1.;vec3 L=normalize(mix(uSf[11],vec3(0.,1.,0.),.35+.4*inw));
 float w=dot(n,L)*.5+.5,lit=.42+.5*smoothstep(.12,.8,w)+.1*smoothstep(.72,.8,w);
 vec3 c=col*mix(vec3(.72,.86,1.1)*lit,vec3(lit),smoothstep(.5,1.,lit))*1.12;
 c+=col*uSf[1]*.35*smoothstep(.3,-.8,n.y);// light thrown back up on the belly
@@ -347,9 +340,8 @@ if(part>1.5&&part<2.5&&length(S.yz)<.2)c=mix(c,col,.6);
 c*=mix(uSf[10],vec3(1.),.12);
 ${waterOver()}
 // a frill of foam where it breaks the surface
-if(under<.5&&part!=5.){float y=(vVeilY-VEIL_SEA)/max(length(n.xz),.06),k=sin(vVeilW.x*3.1+uCr.x*1.1)*sin(vVeilW.z*2.7-uCr.x*.8)+.6*sin(vVeilW.x*7.3-vVeilW.z*6.1+uCr.x*1.9),k2=sin(vVeilW.x*13.+k*2.)*sin(vVeilW.z*12.-k);
+if(under<.5){float y=(vVeilY-VEIL_SEA)/max(length(n.xz),.06),k=sin(vVeilW.x*3.1+uCr.x*1.1)*sin(vVeilW.z*2.7-uCr.x*.8)+.6*sin(vVeilW.x*7.3-vVeilW.z*6.1+uCr.x*1.9),k2=sin(vVeilW.x*13.+k*2.)*sin(vVeilW.z*12.-k);
 float f=smoothstep(.055+.05*k,.02+.03*k,abs(y-.03*k))*(part>6.5?.4:1.)*smoothstep(-1.1,-.3,k)+.8*smoothstep(.05,.02,abs(y+.16+.07*k))*smoothstep(-.15,.35,k2+.4*k);c=mix(c,mix(uSf[8],uSf[7],.7),min(f,1.)*.9);}
-if(part>4.5&&part<5.5){if(under>.5)discard;float h=crH(floor(gl_FragCoord.xy*.5)),e=abs(dot(n,V));if(h>e*3.2-2.6*smoothstep(.35,1.,vCrM))discard;c=mix(mix(uSf[8],uSf[7],.35),uSf[7],smoothstep(.25,.7,w));}
 gl_FragColor=vec4(c,1.);}
 #include <colorspace_fragment>`;
 export type CreatureUniforms={uCr:{value:T.Vector4};uBeat:{value:T.Vector4}};
@@ -365,6 +357,38 @@ export function creatureMaterial(kind:CreatureKind,u:CreatureUniforms):T.MeshBas
  };
  m.customProgramCacheKey=()=>'sea-creature-1-'+kind;return m;
 }
+/** How long a blow hangs in the air (s) and the way the wind takes it (m/s, world x and z). */
+export const BLOW={length:2.3,wind:[.62,.34]} as const;
+/** The humpback's breath: warm air that shoots up as a bushy cone some 3 m high, opens, leans with the wind and is gone in two seconds. ONE upright card
+ *  turned to the eye (2 triangles, see-through), drawn only while there is a breath in the air; the cloud, its light and the few drops that fall back are
+ *  worked out per pixel. Hangs on the whale, so it starts where the blowhole is. uBlow: x age (s), y which breath. */
+function blowMist(){
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);g.boundingSphere=new T.Sphere(new T.Vector3(BLOWHOLE[0],BLOWHOLE[1]+1.7,0),3.4);
+ const uBlow={value:new T.Vector2(99,0)},uSf=SEA_SURF.m!.SEA_SURF_UNIFORMS.uSf;
+ const m=new T.ShaderMaterial({uniforms:{uBlow,uSf},transparent:true,depthWrite:false,toneMapped:false,vertexShader:`uniform vec2 uBlow;varying vec2 q;varying vec3 vW,vR;
+void main(){vec3 o=(modelMatrix*vec4(${BLOWHOLE.map(v=>v.toFixed(2)).join(',')},1.)).xyz,e=cameraPosition-o;e.y=0.;e/=max(length(e),.01);vR=vec3(e.z,0.,-e.x);q=vec2(position.x*2.5,position.y*4.9-.25);
+ vec3 w=o+vR*q.x+vec3(0.,q.y,0.)+vec3(${BLOW.wind[0]},0.,${BLOW.wind[1]})*uBlow.x*uBlow.x*(.12+.11*max(q.y,0.));vW=w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);if(cameraPosition.y<-.43)gl_Position=vec4(2.,2.,2.,1.);}`,
+ fragmentShader:`uniform vec2 uBlow;uniform vec3 uSf[20];varying vec2 q;varying vec3 vW,vR;
+float h1(vec2 p){p=fract(p*vec2(.1031,.1130)+uBlow.y);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),f.x),f.y);}
+void main(){float t=uBlow.x,l=clamp(t/${BLOW.length.toFixed(1)},0.,1.),y=q.y,top=3.9*(1.-exp(-4.6*t))-.35*l*l;
+ // two breaths side by side at the root (a whale has two nostrils), one cloud above
+ float w=.14+(.25+.26*l)*max(y,0.)+.34*sqrt(l)*smoothstep(0.,1.2,y),fork=.10+.16*y;vec2 p=vec2(q.x,y);
+ float up=3.4*(1.-exp(-2.6*t));vec2 c=vec2(p.x*1.15,(p.y-up)*.95);float a=ns(c*1.9+vec2(0.,3.)),b=ns(c*4.3+a*1.3),d=ns(c*9.5+b*1.7);float n=a*.52+b*.31+d*.17;
+ float x=(q.x+(a-.5)*.55*smoothstep(.2,2.,y))/w,core=exp(-x*x*1.5)*.62+.38*(exp(-pow((q.x-fork)/(w*.55),2.))+exp(-pow((q.x+fork)/(w*.55),2.)));
+ float head=smoothstep(top+.15,top-1.05,y+(n-.5)*1.1),foot=smoothstep(-.12,.10,y)*smoothstep(-.7,1.1,y-(t-.55)*1.7);
+ float k=core*head*foot,thin=mix(.08,.50,l*l*(3.-2.*l));float mist=smoothstep(thin,thin+.75,k+(n-.5)*.75)*mix(.80,.36,l)*(1.-smoothstep(.66,1.,l))*smoothstep(0.,.07,t);
+ // light: the sun's side of the cloud, brighter against the sun, the sea's own shade below
+ vec3 V=normalize(cameraPosition-vW),N=normalize(vR*clamp(x,-1.3,1.3)*.8+V*.55+vec3(0.,.45+(b-.5)*1.4,0.)),L=normalize(uSf[11]);
+ float lit=smoothstep(-.35,.85,dot(N,L)),glow=pow(max(dot(-V,L),0.),6.);vec3 col=mix(mix(uSf[8],uSf[7],.45),uSf[7],lit)*(1.+.35*glow);
+ // drops: thrown out of the crown, falling back
+ float dr=0.;for(int i=0;i<9;i++){float s=float(i)+uBlow.y*7.,r=fract(s*.618),r2=fract(s*.367+.21),u=max(0.,t-.12-.2*r2);vec2 o=vec2((r-.5)*2.3*u,(3.9+2.2*r2)*u-3.6*u*u+.1);vec2 e=(q-o)*vec2(1.,.62);dr=max(dr,smoothstep(.034,.014,length(e))*step(.001,u)*step(.05,o.y));}
+ float al=max(mist,dr*.75);if(al<.008)discard;gl_FragColor=vec4(mix(col,uSf[7]*1.05,dr),al);
+#include <colorspace_fragment>
+}`});
+ const mesh=new T.Mesh(g,m);mesh.name='humpback-blow';mesh.renderOrder=3;mesh.visible=false;
+ return {mesh,/** age of the breath (s), and the whale's clock */set(age:number,clock:number){uBlow.value.set(age,Math.round((clock-age)*2)%64/64);mesh.visible=age<BLOW.length;},dispose(){g.dispose();m.dispose();mesh.removeFromParent();}};
+}
 export const creatureUniforms=():CreatureUniforms=>({uCr:{value:new T.Vector4(0,99,0,0)},uBeat:{value:new T.Vector4(0,1,0,0)}});
 
 // ------------------------------------------------------------------ the whales' own behaviour
@@ -372,8 +396,7 @@ const models=new Map<string,Built&{sil:Silhouette}>();
 /** One shape per kind for the whole game (uploaded again by itself if somebody let go of it). */
 export function whaleModel(kind:'whale-shark'|'humpback'){
  let m=models.get(kind);if(!m){const b=kind==='humpback'?humpbackModel():whaleSharkModel();
-  if(kind==='humpback'){/* the shadow is the whale's, not the blow's */const a=b.near.getAttribute('aSkin'),p=b.near.getAttribute('position').array as Float32Array,i=b.near.index!.array,keep:number[]=[];for(let k=0;k<i.length;k+=3)if(a.getX(i[k])!==PART.mist)keep.push(i[k],i[k+1],i[k+2]);const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setIndex(keep);m={...b,sil:silhouetteOf(g,'top')};}
-  else m={...b,sil:silhouetteOf(b.near,'top')};models.set(kind,m);}
+  m={...b,sil:silhouetteOf(b.near,'top')};models.set(kind,m);}
  return m;
 }
 const ease=(a:number,b:number,v:number)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -389,7 +412,7 @@ export function whaleActor(kind:'whale-shark'|'humpback',seed:number,mesh:T.Mesh
  const u=creatureUniforms(),material=creatureMaterial(kind,u),model=whaleModel(kind),hump=kind==='humpback',day=hump?HUMP_DAY.length:SHARK_DAY.length;
  const pose:WhalePose={depth:mean,yaw:0,pitch:0,roll:0,splash:false,blow:false};
  let t=(seed*.618%1)*day,clock=seed*7.3,age=99,first=true,wasUp=false,turn=0,depth=mean;
- mesh.geometry=model.near;mesh.material=material;
+ mesh.geometry=model.near;mesh.material=material;const mist=hump?blowMist():null;if(mist)mesh.add(mist.mesh);
  // the camera's distance is known when it is drawn: the melt follows it at once, the exchange a frame later (they look the same then)
  mesh.onBeforeRender=(_r,_s,camera)=>{const e=camera.matrixWorld.elements,m=mesh.matrixWorld.elements,d=Math.hypot(e[12]-m[12],e[13]-m[13],e[14]-m[14]),weak=effectiveTier()>1;u.uCr.value.w=weak?1:clamp((d-MELT.from)/(MELT.to-MELT.from),0,1);const g=weak||d>MELT.to+1?model.far:model.near;if(mesh.geometry!==g)mesh.geometry=g;};
  return {pose,uniforms:u,material,model,
@@ -404,7 +427,7 @@ export function whaleActor(kind:'whale-shark'|'humpback',seed:number,mesh:T.Mesh
 
     u.uCr.value.x=clock;u.uBeat.value.x+=dt*pace*(hump?.95:1.3)*(1+.28*Math.sin(clock*.21+seed)+.1*Math.sin(clock*.53));if(u.uBeat.value.x>628.3185)u.uBeat.value.x-=628.3185;
     u.uCr.value.z=clock*.42+.5*Math.sin(clock*.19);
-    if(hump){age+=dt;for(const b of HUMP_DAY.blows)if(before<b&&t>=b&&rise<.5){age=0;pose.blow=true;}u.uCr.value.y=age;}
+    if(hump){age+=dt;for(const b of HUMP_DAY.blows)if(before<b&&t>=b&&rise<.5){age=0;pose.blow=true;}mist!.set(age,clock);}
    }
    const swell=bob*Math.sin(clock*.33+seed);let want=mean+swell,pitch=0,arch=0,strength=hump?.62:.78;
    if(!hump){const k=ease(SHARK_DAY.rise[0],SHARK_DAY.rise[1],t)*(1-ease(SHARK_DAY.sink[0],SHARK_DAY.sink[1],t));want+=(SHARK_DAY.back+.05*Math.sin(clock*.9)-want)*k;}
@@ -417,12 +440,14 @@ export function whaleActor(kind:'whale-shark'|'humpback',seed:number,mesh:T.Mesh
    depth=want;pose.depth=want;pose.pitch=hump?pitch*calm:first?0:pitch;
    pose.roll=(clamp(-turn*1.5,-.3,.3)+.045*Math.sin(clock*.29+seed)+(hump?0:.05*Math.sin(u.uBeat.value.x)*strength))*calm;
    u.uBeat.value.y=strength*(1-.5*rise)*Math.min(1.5,.7+.3*pace);u.uBeat.value.z=clamp(turn/Math.max(speed,.3),-.05,.05)*calm;u.uBeat.value.w=arch*calm;first=false;return pose;},
-  dispose(){material.dispose();}};
+  dispose(){material.dispose();mist?.dispose();}};
 }
 export type WhaleActor=ReturnType<typeof whaleActor>;
 
 // ------------------------------------------------------------------ mantas
 export const NEAR_SCHOOL=64;
+/** Mantas and swimmers: they come up for one nearer than `from`..`to` m, and lean over to them for some 4 s every `every` s. */
+export const GREET={from:11,to:22,every:12,lean:.62} as const;
 const shapes:{manta:TwoInOne|null;'reef-shark':TwoInOne|null}={manta:null,'reef-shark':null};
 /** The shared dress of mantas or reef sharks: one shape (coarse and fine in one index: `dress` keeps each group's phases), one program. */
 export function schoolOf(kind:'manta'|'reef-shark'){
@@ -432,6 +457,10 @@ export function schoolOf(kind:'manta'|'reef-shark'){
  return {material,uniforms:u,model:m,
   dress(phases:T.BufferAttribute|T.InterleavedBufferAttribute){const g=new T.BufferGeometry();for(const n of ['position','normal','aFar','aSkin'])g.setAttribute(n,m.geometry.getAttribute(n));g.setAttribute('aPhase',phases);g.setIndex(m.geometry.index);g.boundingSphere=m.geometry.boundingSphere;made.push(g);tier();return g;},
   turn(t:{yawS:number;lean:number;loop:{speed:number}},yaw:number,dt:number){if(!(t.yawS===t.yawS)){t.yawS=yaw;return;}if(dt<=0)return;const d=clamp(wrap(yaw-t.yawS)*(1-Math.exp(-dt*1.6)),-dt*1.2,dt*1.2);t.yawS=wrap(t.yawS+d);t.lean+=(clamp(-d/dt*1.7,-.6,.6)-t.lean)*(1-Math.exp(-dt*1.1));},
+  /** A swimmer near a manta (dx, dz from it): how far it has come up for them (0 .. 1); every GREET.every s it dips the wing on their side (t.tilt, radians). */
+  greet(t:{near:number;tilt:number;phase:number},dx:number,dz:number,yaw:number,time:number,on:number,dt:number){
+   const d=Math.hypot(dx,dz),k=1-Math.exp(-dt*.8);t.near+=(on*(1-ease(GREET.from,GREET.to,d))-t.near)*k;
+   const s=(time+t.phase*3.7)%GREET.every,side=dx*Math.sin(yaw)+dz*Math.cos(yaw);t.tilt+=(GREET.lean*clamp(side/2.5,-1,1)*t.near*ease(0,1.6,s)*(1-ease(3.4,5.4,s))-t.tilt)*(1-Math.exp(-dt*1.8));return t.near;},
   /** A school this far from the player (NEAR_SCHOOL m; the camera is never more than some 20 m from them) draws only its coarse mantas. */
   away(g:T.BufferGeometry,d:number){const a=d>NEAR_SCHOOL;if(a!==!!g.userData.away){g.userData.away=a;g.setDrawRange(0,a||effectiveTier()>1?m.far:m.all);}},
   blend:(s:number)=>ease(0,.28,s)*(1-ease(.72,1,s)),
