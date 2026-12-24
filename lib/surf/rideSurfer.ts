@@ -85,7 +85,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  const board=new T.Mesh(boardGeometry(),new T.MeshStandardMaterial({map:boardPicture(colours),roughness:.38,emissive:'#ffffff',emissiveIntensity:.24}));board.material.emissiveMap=board.material.map;/* the underside keeps its colours in a jump, against the sky */board.name='surfboard';mount.add(board);
  const weed=new T.Mesh(new T.TorusGeometry(.17,.035,5,12,4.2),new T.MeshStandardMaterial({color:'#4d8f5b',roughness:.8}));weed.name='seaweed';weed.rotation.set(1.35,0,.6);weed.position.set(0,.16,0);weed.visible=false;pose.joints.head.add(weed);
  /** With the lens at your own eyes nothing of your head may be in the picture, whatever you wear: everything but arms and legs goes. */
- const parts:T.Object3D[]=[];rigRoot.traverse(m=>{if((m as T.Mesh).isMesh&&m.name!=='bean-limbs')parts.push(m);});const shown=parts.map(()=>true);let eyes=false;
+ const parts:T.Object3D[]=[];rigRoot.traverse(m=>{if((m as T.Mesh).isMesh&&m.name!=='bean-limbs')parts.push(m);});const limbs=rigRoot.getObjectByName('bean-limbs');const shown=parts.map(()=>true);let eyes=false;
  const wash=createWash(water),touch=handTouch(),seat=boardSeat(),up2=new T.Vector3(),shoulder=new T.Vector3(),local=new T.Vector3();root.add(wash.mesh);
  // drops
  const dp=new Float32Array((DROPS+CAVE)*3),dv=new Float32Array((DROPS+CAVE)*3),dk=new Float32Array((DROPS+CAVE)*3),dl=new Float32Array(DROPS),dt0=new Float32Array(DROPS),ds=new Float32Array(DROPS),dg=new T.InstancedBufferGeometry();
@@ -141,7 +141,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
     for(let i=0;i<=LEASH;i++){const m=i/LEASH,x=a.x+(b.x-a.x)*m,y=a.y+(b.y-a.y)*m-sag*4*m*(1-m)+.05*Math.sin(m*9+s.pt*7)*(1-Math.abs(2*m-1)),z=a.z+(b.z-a.z)*m;for(let e=0;e<4;e++){const g=e*Math.PI/2;P.setXYZ(at++,x+.016*Math.cos(g),y+.016*Math.sin(g),z+.012*Math.sin(g+.8));}}P.needsUpdate=true;}
    wash.update(s,dt,mount,touch);
    weed.visible=s.phase==='back'&&s.pt<.9;
-   if(own!==eyes){eyes=own;for(let i=0;i<parts.length;i++)if(own)shown[i]=parts[i].visible;else parts[i].visible=shown[i];}if(eyes)for(let i=0;i<parts.length;i++)parts[i].visible=false;/* a flip turns the board through the lens: not drawn while it is upside down */mount.visible=!eyes||Math.abs(s.air.flip-Math.round(s.air.flip/6.2832)*6.2832)<.35;
+   if(own!==eyes){eyes=own;for(let i=0;i<parts.length;i++)if(own)shown[i]=parts[i].visible;else parts[i].visible=shown[i];}if(eyes)for(let i=0;i<parts.length;i++)parts[i].visible=false;/* standing up, arms and knees would fill the picture from so near: only the board is drawn; sitting and paddling your hands and legs are there */if(limbs)limbs.visible=!eyes||s.phase==='sit'||s.phase==='paddle'||s.phase==='back'||s.phase==='duck'||s.phase==='kickout'&&s.pt>1;/* a flip turns the board through the lens: not drawn while it is upside down */mount.visible=!eyes||Math.abs(s.air.flip-Math.round(s.air.flip/6.2832)*6.2832)<.35;
    // spray: off the tail, to the outside of the turn, more the harder you turn
    if(riding&&s.phase!=='lift'&&s.phase!=='air'){due+=dt*(4+80*Math.pow(s.carve,1.4)+26*clamp(s.v/s.spec.peelSpeed-.75,0,1)+40*s.slide)*(reduced?.4:1);const side=s.thRate>0?1:-1;
     while(due>1){due--;const p=(1.2+4.6*s.carve*(.4+rnd()*.6))*big;r.crossVectors(n,f);const out=side*dir*(.5+rnd()*.6);
