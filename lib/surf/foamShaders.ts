@@ -33,8 +33,8 @@ ${SHADE}
 vec3 foamField(vec3 water,vec2 p,float dens,vec3 N,vec3 V,float dist,float t,float k){
  vec2 q=p/96./k;const vec2 a1=vec2(8.,3.),a2=vec2(-3.,8.),b1=vec2(20.,-13.),b2=vec2(13.,20.),c1=vec2(41.,58.),c2=vec2(-58.,41.);
  vec4 A=texture2D(uFoamTex,vec2(dot(q,a1),dot(q,a2))+t*.0031),B=texture2D(uFoamTex,vec2(dot(q,b1),dot(q,b2))+(A.xy-.5)*.10-t*.005),C=texture2D(uFoamTex,vec2(dot(q,c1),dot(q,c2))+(B.xy-.5)*.12);
- float near=1.-smoothstep(12.,45.,dist),h=A.b*.42+B.b*.36+C.b*.22,web=A.a*.30+B.a*.42+C.a*.28,d=dens*.95+(h-.50)*1.35+(web-.45)*mix(1.,.7,dens)-.62;
- float al=smoothstep(-.03,.10+.10*(1.-near),d);if(al<.01)return water;
+ float near=1.-smoothstep(12.,45.,dist),h=A.b*.42+B.b*.36+C.b*.22,web=A.a*.30+B.a*.42+C.a*.28,d=dens*.95+(h-.50)*1.35+(web-.45)*mix(1.,.7,dens)-.62-.55*(1.-smoothstep(.05,.26,dens));/* nothing yet where the callers begin (.05): a cut there showed the points of the picture as stairs */
+ float al=smoothstep(-.03,.10+.10*(1.-near)+.16*(1.-smoothstep(.1,.5,dens)),d);if(al<.01)return water;
  vec2 s=normalize(a1)*(A.x-.5)+normalize(a2)*(A.y-.5);s=s*1.3+(normalize(b1)*(B.x-.5)+normalize(b2)*(B.y-.5))*1.2+(normalize(c1)*(C.x-.5)+normalize(c2)*(C.y-.5))*.8*near;
  vec3 n=normalize(N+vec3(s.y,0.,s.x)*1.9);vec3 c=foamLight(n,V,.36+(h-.5)*2.6,(1.-smoothstep(0.,.18,d))*.3,0.);
  return mix(water*(1.-.18*al),mix(mix(uBody,uShade,.55),c,smoothstep(0.,.16,d)*.75+.25),al*.97);}
