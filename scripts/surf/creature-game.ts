@@ -17,5 +17,5 @@ type Any=any;// eslint-disable-line @typescript-eslint/no-explicit-any
  const f=new T.Frustum(),m=new T.Matrix4();let last=performance.now(),on=true;
  const tick=()=>{const now=performance.now(),dt=Math.min((now-last)/1000,.1);last=now;for(const o of old)o.traverse((c:Any)=>on?c.layers.disableAll():c.layers.enable(0));scene.visible=on;
   m.multiplyMatrices(F.camera.projectionMatrix,F.camera.matrixWorldInverse);f.setFromProjectionMatrix(m);const p=F.player.root.position;life.update(dt,false,f,p);bay.update(dt,false,f,p);sharks.update(dt,false,F.camera,p);requestAnimationFrame(tick);};tick();
- return {before,life,bay,kit,frustum:f,set on(v:boolean){on=v;}};
+ return {before,life,bay,sharks,kit,frustum:f,set on(v:boolean){on=v;}};
 };

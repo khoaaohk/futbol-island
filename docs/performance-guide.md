@@ -8040,7 +8040,7 @@ turtles, fish and jellies keep their shapes and get the same water over them. Th
 - **Switch off:** old geometry, programs and movement (`tests/sea-creatures.cjs` pins them; the kit is never asked for).
 - **Draws:** never more than before; the reef sharks lose one per region (fins and body are one mesh). No textures (the sea's own two pictures are read again). No skinning: the spine bends in the vertex shader; per animal the processor writes one matrix and 8 numbers.
 - **Triangles, near / far (before):** whale shark 2616 / 208 (340), humpback 3292 / 264 (296), manta 1284 / 70 (92), reef shark 648 / 100 (266 with fins). Whales melt into the far shape between 48 and 70 m, mantas and sharks between 24 and 36 m, each by its own distance;
-  a school further than 64 m from the player sends only the far half. **Heat tiers 2-4: far shapes only, no more triangles than before.** Tiers 0-1: at most about +5.5k in a view with a whale and two mantas, +2.9k beside the causeway's six sharks.
+  a school further than 64 m from the player sends only the far half. **Heat tiers 2-4: far shapes only, no more triangles than before.** Tiers 0-1: at most about +5.5k in a view with a whale and two mantas, +2.9k for the causeway's six sharks (counted in the game on a phone screen: 7 196 with two mantas also near, by the old shapes 1 872).
 - **Fragment cost:** more maths per pixel than the old paint and three texture reads under water, on the few pixels an animal covers. A whale beside a swimmer can fill half a phone: that is the case to measure.
 - **Not known:** heat on an iPhone. All numbers are from a Mac.
 - **Tools:** `scripts/surf/creature-lab.cjs` (close-ups, no Next build), `scripts/surf/creature-game.cjs` (these animals laid into a running game).
