@@ -2,7 +2,7 @@
  * shadows that lie on the sand. Two draws a frame, no work of its own but a sway in the vertex shader. */
 import * as T from 'three';
 import type {SandSpot} from './sandSpots';
-import {dressItems,dressGeometry,dressShadows,dressRocks,dressObstacles,dressKind,type DressItem} from './sandDress';
+import {dressItems,dressSteps,dressShadows,dressRocks,dressObstacles,dressKind,type DressItem} from './sandDress';
 
 /** what the engine needs to know of it; the summit cove's two island boulders are solid for the water too (where the island shows: not on phones) */
 /** SAND-20 (owner: the water as see-through as the island's): what lies on the sea bed before the castle, so one sees that one looks through: a few stones, shells, blades of weed; coral bits on the reef's
@@ -13,7 +13,7 @@ export function bedItems(spot:SandSpot,tall:boolean):DressItem[]{let s=spot.id.s
  return o;}
 export function dressFor(spot:SandSpot,tall:boolean){const items=dressItems(spot,tall),rocks=dressRocks(items);if(!tall&&dressKind(spot)==='rock')rocks.push({x:-.5,z:6.5,r:1.25},{x:-6.1,z:6.1,r:1.05});return {items:[...items,...bedItems(spot,tall)],dress:dressObstacles(spot,items),rocks};}
 type Opts={spot:SandSpot;items:readonly DressItem[];uniforms:Record<string,T.IUniform>;defines:Record<string,unknown>;vert:string;frag:string;ground:(x:number,z:number)=>number;sun:T.Vector3};
-export function createDress(o:Opts){const g=dressGeometry(o.items,o.ground,false),s=g?dressShadows(o.items,o.sun):null,meshes:T.Mesh[]=[],mats:T.Material[]=[];
+export function* createDress(o:Opts){const g=yield* dressSteps(o.items,o.ground,false);yield;const s=g?dressShadows(o.items,o.sun):null;yield;const meshes:T.Mesh[]=[],mats:T.Material[]=[];
  if(g){const m=new T.ShaderMaterial({uniforms:{...o.uniforms,uProp:{value:1}},defines:{...o.defines},vertexColors:true,side:T.DoubleSide,toneMapped:false,
    vertexShader:'attribute float bend;\n'+o.vert.replace('vec4 w=m*vec4(position,1.);','vec4 w=m*vec4(position,1.);w.xz+=bend*(.10*sin(uTime*1.35+position.x*.55+position.z*.4)+.04*sin(uTime*3.1+position.x*2.1))*vec2(.8,.6);'),fragmentShader:o.frag}),k=new T.Mesh(g,m);k.userData.order=2;meshes.push(k);mats.push(m);}
  if(s){const m=new T.ShaderMaterial({uniforms:o.uniforms,defines:{...o.defines},transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,

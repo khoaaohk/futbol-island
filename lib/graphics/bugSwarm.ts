@@ -69,7 +69,7 @@ export function fireflyHomes(n:number):{id:string;call:string;x:number;z:number;
  *  plus its garden company), drawn only while it is among the NEAR_DETAIL_MAX nearest species. */
 type Kind={mesh:T.InstancedMesh;flap:T.InstancedBufferAttribute;pose:T.InstancedBufferAttribute;n:number;minD:number;on:boolean};
 
-export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>number;seed?:number}={}){
+export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>number;seed?:number;/** build one bug model per update, then the set (perf-dec23: all of them in one frame was 85 ms on a slow phone) */pace?:boolean}={}){
  const floor=opts.floor??fieldSurfaceHeight;
  const U={uTime:{value:0},uFade:{value:1}};
  const root=new T.Group();root.name='bug-swarm';
@@ -84,6 +84,11 @@ export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>n
  const ctx:StepCtx={px:0,pz:0,pspeed:0,floor};
  const hits:SwarmHit[]=[];const hitPool:SwarmHit[]=[];const ask={tier:0,reduced:false,night:false,phone:false};
 
+ const made=new Map<string,T.BufferGeometry>();/* models built ahead (pace), handed over by build() */
+ const clearMade=()=>{for(const g of made.values())g.dispose();made.clear();};
+ /** One more model of the coming set; true = all there. */
+ const ahead=(n:number,tier:number)=>{const seed=seedOverride??opts.seed??bugRotationSeed(Math.floor(Date.now()/864e5));for(const sp of pickBugsOnMap(seed,tier,time).slice(0,n))if(!made.has(sp.id)){made.set(sp.id,createBugModel(sp));return false;}return true;};
+ const model=(sp:BugSpecies|null)=>{const g=sp&&made.get(sp.id);if(g){made.delete(sp!.id);return g;}return createBugModel(sp);};
  function drop(){
   pinned=null;if(!built)return;root.removeFromParent();for(const c of [...root.children]){root.remove(c);(c as T.InstancedMesh).dispose?.();}for(const o of owned)o.dispose();owned.length=0;
   slots=[];decor=[];kinds=[];far=null;farFlap=farPose=null;glow=null;glowSeed=null;fx=null;material=null;glowMat=null;built=null;cap=0;
@@ -111,7 +116,7 @@ export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>n
    far.instanceColor!.setUsage(T.DynamicDrawUsage);far.boundingSphere=new T.Sphere(new T.Vector3(SUMMIT_CENTER.x,30,SUMMIT_CENTER.z),220);far.count=0;root.add(far);
    fx=own(createBugSpotFx());root.add(fx.halo);fx.hide();
    for(const sl of slots){// one full-model mesh per species out today (drawn only while near; its garden company shares the draw)
-    const cap=1+copies[sl.kind],g=own(createBugModel(sl.sp));tris+=triangleCount(g);const flap=attr(cap),pose=attr(cap);g.setAttribute('iFlap',flap);g.setAttribute('iPose',pose);
+    const cap=1+copies[sl.kind],g=own(model(sl.sp));tris+=triangleCount(g);const flap=attr(cap),pose=attr(cap);g.setAttribute('iFlap',flap);g.setAttribute('iPose',pose);
     const mm=bugInst(new T.InstancedMesh(g,material,cap));mm.name='bug-'+sl.bug.id;mm.instanceMatrix.setUsage(T.DynamicDrawUsage);mm.visible=false;mm.count=0;
     mm.boundingSphere=new T.Sphere(new T.Vector3(sl.bug.hx,floor(sl.bug.hx,sl.bug.hz)+2,sl.bug.hz),sl.bug.wander+8);kinds.push({mesh:mm,flap,pose,n:0,minD:Infinity,on:false});root.add(mm);}
   }else{
@@ -159,7 +164,8 @@ export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>n
   if(built&&(!n||(n!==cap&&!fading&&built===want)))drop();
   if(!n){havePlayer=false;return;}
   if(built&&built!==want)fading=true;// fade out, then swap sets
-  if(!built)build(want,n,Math.min(2,Math.max(0,Math.floor(f.tier)||0)),f.job?0:gardenCompanyCount(ask));
+  if(!built){const tier=Math.min(2,Math.max(0,Math.floor(f.tier)||0));if(opts.pace&&want==='bugs'&&!ahead(n,tier)){havePlayer=false;return;}
+   build(want,n,tier,f.job?0:gardenCompanyCount(ask));clearMade();}
   root.visible=!f.busy;
   if(f.dt<=0)return;
   const dt=Math.min(f.dt,.25);
@@ -292,7 +298,7 @@ export function createBugSwarm(scene:T.Scene,opts:{floor?:(x:number,z:number)=>n
   position(id:string,out:{x:number;y:number;z:number}){const sl=find(id);if(!sl||sl.bug.mode===Mode.Hidden)return null;out.x=sl.bug.x;out.y=sl.bug.y;out.z=sl.bug.z;return out;},
   /** Heading (rad, 0 = +z) of a bug, for framing a close-up. */
   heading(id:string){return find(id)?.bug.yaw??0;},
-  dispose(){drop();},
+  dispose(){clearMade();drop();},
   get set(){return built;},get count(){return slots.length;},get ids(){return slots.map(sl=>sl.bug.id);},
   get bugs(){return slots.map(sl=>sl.bug) as readonly FlightBug[];},
   /** Garden company out now (decoration; tests and probes). */get company(){return decor.map(sl=>sl.bug) as readonly FlightBug[];},

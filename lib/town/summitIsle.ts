@@ -434,12 +434,21 @@ function filterAxis(src:Float32Array,nx:number,nz:number,r:number,alongX:boolean
  return out;
 }
 export function summitHeightGrid():SummitHeightGrid{
- if(HEIGHT_GRID)return HEIGHT_GRID;
+ if(!HEIGHT_GRID)warmSummitGrid(Infinity);return HEIGHT_GRID!;
+}
+/** perf-dec23: the same grid a few rows a frame while the player is still on the way (summitCameraFrame calls it; the whole grid in one
+ *  frame was an 84 ms stop on a slow phone, just as the island came near). Asked for early, it is finished on the spot. */
+let gridJob:Generator<undefined,SummitHeightGrid,void>|null=null;
+export function warmSummitGrid(ms:number){
+ if(HEIGHT_GRID)return;gridJob??=gridSteps();const clock=ms===Infinity||typeof performance==='undefined'?null:performance,t0=clock?clock.now():0;
+ do{const r=gridJob.next();if(r.done){HEIGHT_GRID=r.value;gridJob=null;return;}}while(!clock||clock.now()-t0<ms);
+}
+function* gridSteps():Generator<undefined,SummitHeightGrid,void>{
  const B=SUMMIT_BOX,x0=B.minX-HG_PAD,z0=B.minZ-HG_PAD,nx=Math.ceil((B.maxX-B.minX+2*HG_PAD)/HG_STEP)+1,nz=Math.ceil((B.maxZ-B.minZ+2*HG_PAD)/HG_STEP)+1;
- const raw=new Float32Array(nx*nz);for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)raw[j*nx+i]=summitGround(x0+i*HG_STEP,z0+j*HG_STEP);
- let env=filterAxis(filterAxis(raw,nx,nz,HG_MAX,true,true),nx,nz,HG_MAX,false,true);
- for(let pass=0;pass<2;pass++)env=filterAxis(filterAxis(env,nx,nz,HG_BLUR,true,false),nx,nz,HG_BLUR,false,false);
- return HEIGHT_GRID={x0,z0,nx,nz,step:HG_STEP,raw,env};
+ const raw=new Float32Array(nx*nz);for(let j=0;j<nz;j++){for(let i=0;i<nx;i++)raw[j*nx+i]=summitGround(x0+i*HG_STEP,z0+j*HG_STEP);yield;}
+ let env=filterAxis(raw,nx,nz,HG_MAX,true,true);yield;env=filterAxis(env,nx,nz,HG_MAX,false,true);yield;
+ for(let pass=0;pass<2;pass++){env=filterAxis(env,nx,nz,HG_BLUR,true,false);yield;env=filterAxis(env,nx,nz,HG_BLUR,false,false);yield;}
+ return {x0,z0,nx,nz,step:HG_STEP,raw,env};
 }
 function gridSample(g:SummitHeightGrid,a:Float32Array,x:number,z:number){
  const fx=(x-g.x0)/g.step,fz=(z-g.z0)/g.step;if(!(fx>=0&&fz>=0&&fx<g.nx-1&&fz<g.nz-1))return 0;
@@ -460,11 +469,12 @@ export const summitEnvelope=(x:number,z:number)=>gridSample(summitHeightGrid(),s
  * to the camera's height}; {1, 0} after four comparisons away from the island. Continuous (bisections on the 2 m grid, each
  * stage starting where the last one ended), so it changes gradually as the ground does; createSummitCameraPull eases it.
  */
+const GRID_WARM_M=160;
 export const CAMERA_MIN_PULL=.35,CAMERA_LIFT_FREE=8,CAMERA_LIFT_MAX=30;
 const FRAME={pull:1,lift:0};
 export function summitCameraFrame(px:number,pz:number,py:number,cx:number,cy:number,cz:number){
  FRAME.pull=1;FRAME.lift=0;
- const B=SUMMIT_BOX,m=45;if(px<B.minX-m||px>B.maxX+m||pz<B.minZ-m||pz>B.maxZ+m)return FRAME;
+ const B=SUMMIT_BOX,m=45;if(px<B.minX-m||px>B.maxX+m||pz<B.minZ-m||pz>B.maxZ+m){const w=m+GRID_WARM_M;if(!HEIGHT_GRID&&px>B.minX-w&&px<B.maxX+w&&pz>B.minZ-w&&pz<B.maxZ+w)warmSummitGrid(1.5);return FRAME;}
  const ground=summitGridGround,eye=py+1.2,clear=(f:number,lift:number)=>{const fx=px+(cx-px)*f,fz=pz+(cz-pz)*f,fy=py+(cy-py)*f+lift;if(ground(fx,fz)+2.5>fy)return false;
   for(let i=1;i<=8;i++){const u=i/9,x=px+(fx-px)*u,z=pz+(fz-pz)*u,y=eye+(fy-eye)*u;if(ground(x,z)+1.5>y)return false;}return true;};
  const bisect=(ok:(v:number)=>boolean,lo:number,hi:number)=>{for(let i=0;i<7;i++){const mid=(lo+hi)/2;if(ok(mid))hi=mid;else lo=mid;}return hi;};

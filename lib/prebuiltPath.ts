@@ -175,7 +175,7 @@ export const prebuiltFailedThisBuild=():boolean=>{prebuiltDecision();return pbDi
 export const prebuiltLighterPath=():boolean=>{const on=prebuiltDecision().on;return on&&!pbDiedBuild;};
 if(typeof window!=='undefined')registerLighterPath(prebuiltLighterPath);
 /** The load is stable (lib/playSession.ts markStable) on the pre-built island taken because of rescue: remember it for this build. */
-export function notePrebuiltStable(l:Store|null=local()){try{if(path==='packs'&&decided&&(decided.why==='rescue'||decided.why==='rescued')&&BUILD)l?.setItem(PB_RESCUED_KEY,BUILD);}catch{}}
+export function notePrebuiltStable(l:Store|null=local()){try{if(path==='packs'&&decided&&(decided.why==='rescue'||decided.why==='rescued')&&BUILD)l?.setItem(PB_RESCUED_KEY,BUILD);}catch{}/* a phone on a slow line: the packs for its next visit */if(decided?.why==='slow')void import('./town/packsLater').then(m=>m.packsLater(),()=>{});}
 if(typeof window!=='undefined')registerStableHook(()=>notePrebuiltStable());
 
 export type PbPath='undecided'|'packs'|'device';
@@ -250,8 +250,9 @@ export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8,PB_ALL_BYTES_
 /** set once this browser has had every arrival pack in its cache (title prefetch done, or a pre-built load ready): the early "device"
  *  answer below is never given then (a warm cache wins on any line: the manifest is asked). Value = when. */
 export const PB_WARM_KEY='fi2-pb-warm-v1';
-export const notePacksWarm=()=>{try{local()?.setItem(PB_WARM_KEY,String(Date.now()));}catch{/* private mode: the manifest decides */}};
-export const packsWarmSeen=()=>{try{return !!local()?.getItem(PB_WARM_KEY);}catch{return false;}};
+/** `later` (lib/town/packsLater.ts, a phone on a slow line): 'b<build>', good for this build only, and it stays of that kind. */
+export const notePacksWarm=(later?:boolean)=>{try{const l=local();l?.setItem(PB_WARM_KEY,later||l.getItem(PB_WARM_KEY)?.[0]==='b'?'b'+BUILD:String(Date.now()));}catch{/* private mode: the manifest decides */}};
+export const packsWarmSeen=()=>{try{const v=local()?.getItem(PB_WARM_KEY);return !!v&&(v[0]!=='b'||v==='b'+BUILD);}catch{return false;}};
 export const pbAllAfford=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
 /** Chrome's answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps, rtt 100, '4g'). */
 export const noSampleEstimate=(c:{effectiveType?:string;downlink?:number;rtt?:number}|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1&&c.downlink<=2.5;

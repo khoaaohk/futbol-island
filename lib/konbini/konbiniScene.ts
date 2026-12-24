@@ -11,7 +11,7 @@ import {createBallAppearance} from '../graphics/ballAppearance';
 import {frameCapSlot} from '../town/frameCap';
 import {tierSettings} from '../graphics/heatTier';
 import {KONBINI_VARIANTS,type Fixture,type KonbiniVariant} from './konbiniVariants';
-import {paintKonbiniAtlas,cellRect,DECOR,magazineCell,SIGN_RECT,CAY_SIGN_RECT,POSTER_RECTS,SURFBOARD_RECT,ATLAS_W,ATLAS_H} from './konbiniAtlas';
+import {paintKonbiniAtlasSteps,cellRect,DECOR,magazineCell,SIGN_RECT,CAY_SIGN_RECT,POSTER_RECTS,SURFBOARD_RECT,ATLAS_W,ATLAS_H} from './konbiniAtlas';
 import {shopMenu,type KonbiniShop} from './food';
 import {CASHIERS,MAGAZINES,type ShelfId} from './konbiniContent';
 import {emoteCandidate,EMOTE_CHECK_HZ,type EmoteSubject} from './emoteRule';
@@ -103,7 +103,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
 
  yield;// slice (rooms-all)
  // ---- Atlas + shared materials ----------------------------------------------------------------------------------------------
- const atlasCanvas=paintKonbiniAtlas(document.createElement('canvas'));const atlas=new T.CanvasTexture(atlasCanvas);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=2;
+ const atlasCanvas=yield* paintKonbiniAtlasSteps(document.createElement('canvas'));const atlas=new T.CanvasTexture(atlasCanvas);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=2;
  const printMat=new T.MeshBasicMaterial({map:atlas,alphaTest:.45,side:T.DoubleSide});
  const staticMat=new T.MeshLambertMaterial({vertexColors:true});
  const glassMat=new T.MeshBasicMaterial({color:'#cfeef5',transparent:true,opacity:.22,depthWrite:false});

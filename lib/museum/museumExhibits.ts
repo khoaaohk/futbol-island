@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {CASE_PLACES,CASE} from './museumLayout';
-import {buildMuseumBoot} from './museumBoot';
+import {buildMuseumBoot,museumBootSteps,type MuseumBootLook} from './museumBoot';
 
 /**
  * The hall's sculptures: one object per open case, on its white plinth, in the gallery palette (ink, white and the primaries).
@@ -39,6 +39,7 @@ export const SCULPTURE_TOP:Readonly<Record<string,number>>={'laws-1863':.32,'pen
 const {ink:K,white:W,red:R,blue:B,green:G,gold:AU,hair:H}=ART;
 /** The boot on the boots plinth: the Kit Shop's 1960s–80s "Retro Leather" silhouette (lib/shop/boots.ts MODELS). */
 const BOOT_MODEL='retro';
+const BOOT_LOOK:MuseumBootLook={model:BOOT_MODEL,collar:'low',laces:'visible',studs:'fg',upper:'#242321',lining:'#5a544c',sole:'#f1ede4',studColor:'#2a2926',lace:'#f4f1ea'};
 
 // ---- Geometry helpers: every piece is coloured, placed and flattened to position + normal + colour --------------------------
 const m4=new T.Matrix4(),q=new T.Quaternion(),eu=new T.Euler(),pv=new T.Vector3(),sv=new T.Vector3(),cc=new T.Color(),nv=new T.Vector3();
@@ -86,11 +87,15 @@ function digit(ch:string,x:number,y:number,z:number,w:number,h:number,t:number,h
  return out;
 }
 
+/** The boots case's boot, a piece at a time. */
+export const hallBootSteps=()=>museumBootSteps(BOOT_LOOK);
 export function createExhibitSculptures(opts:{open:Readonly<Record<string,boolean>>;add:Add;
  /** A soft contact shadow on a plinth top (world x, y, z, radius x/z). */
  shadow?:(x:number,y:number,z:number,rx:number,rz:number)=>void;
  /** A piece that reads as lit (world coordinates): the hall draws it unlit, in its one print mesh (no extra draw). */
- glow?:(geo:T.BufferGeometry)=>void}){
+ glow?:(geo:T.BufferGeometry)=>void;
+ /** The boots case's boot, already built (hallBootSteps); left out = built here. */
+ boot?:T.BufferGeometry}){
  const built=new Set<string>();
  /** Pieces with their own mesh (world placement): the Telstar, which spins, and the boot. */
  const solo:{name:string;geometry:T.BufferGeometry;x:number;y:number;z:number;rx:number;ry:number;s:number}[]=[];
@@ -157,7 +162,7 @@ export function createExhibitSculptures(opts:{open:Readonly<Record<string,boolea
  // ---- 1900s · Boots through time: an old black leather boot and a modern speed boot (the Kit Shop's geometry) ---------------
  sculpture('boots',(shadow,p)=>{shadow(0,.02,.4,.2);const out:T.BufferGeometry[]=[];
   // the old boot on a low ink riser at the back, the modern boot in front, both turned three-quarters to the camera
-  solo.push({name:'museum-boot',geometry:buildMuseumBoot({model:BOOT_MODEL,collar:'low',laces:'visible',studs:'fg',upper:'#242321',lining:'#5a544c',sole:'#f1ede4',studColor:'#2a2926',lace:'#f4f1ea'}),
+  solo.push({name:'museum-boot',geometry:opts.boot??buildMuseumBoot(BOOT_LOOK),
    x:p.x,y:TOP,z:p.z+.02,rx:0,ry:-.12,s:.24});
   return out;});
 

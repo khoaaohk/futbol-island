@@ -50,19 +50,26 @@ function poster(c:C,r:{x:number;y:number;w:number;h:number},bg:string,title:stri
  fill(c,bg,()=>c.rect(r.x+4,r.y+4,r.w-8,r.h-8));c.fillStyle=PALETTE.cream;c.textAlign='center';c.textBaseline='alphabetic';c.font='bold 17px sans-serif';c.fillText(title,r.x+r.w/2,r.y+30);
  draw?.(r.x+r.w/2,r.y+86);c.font='bold 11px sans-serif';lines.forEach((l,i)=>c.fillText(l,r.x+r.w/2,r.y+140+i*15));
 }
-export function paintKonbiniAtlas(canvas:HTMLCanvasElement){
+/** perf-dec23: painted in pieces (each `yield` = a slice of the room's background build): one 85 ms task on a slow phone before. */
+export function* paintKonbiniAtlasSteps(canvas:HTMLCanvasElement):Generator<undefined,HTMLCanvasElement,void>{
  canvas.width=ATLAS_W;canvas.height=ATLAS_H;const c=canvas.getContext('2d')!;c.clearRect(0,0,ATLAS_W,ATLAS_H);
- for(const f of FOOD_MENU){const r=cellRect(f.cell);drawFood(c,f.id,r.x+32,r.y+34);}
+ {let n=0;for(const f of FOOD_MENU){const r=cellRect(f.cell);drawFood(c,f.id,r.x+32,r.y+34);if(++n%8===0)yield;}}
+ yield;
  for(const cell of Object.values(DECOR)){const r=cellRect(cell);drawDecor(c,cell,r.x+32,r.y+34);}
+ yield;
  MAGAZINES.forEach((m,i)=>{const r=cellRect(magazineCell(i));fill(c,m.cover,()=>c.rect(r.x+8,r.y+2,48,60));c.fillStyle=m.ink;c.textAlign='center';c.font='bold 8px sans-serif';c.fillText(m.title.slice(0,12),r.x+32,r.y+13);
   fill(c,'#fbfaf5',()=>{c.beginPath();c.arc(r.x+32,r.y+34,10,0,Math.PI*2);});c.fillStyle=m.cover;c.beginPath();c.arc(r.x+32,r.y+34,3.5,0,Math.PI*2);c.fill();c.fillStyle=m.ink;c.font='bold 6px sans-serif';c.fillText(m.headline.slice(0,18),r.x+32,r.y+56);});
+ yield;
  sign(c,SIGN_RECT,'ISLAND SQUARE · OPEN 24H');sign(c,CAY_SIGN_RECT,'CORAL CAY · OPEN 24H');
+ yield;
  poster(c,POSTER_RECTS[0],'#2f8f8a','WATER FIRST',['Drink before, during','and after you play'],(x,y)=>drawFood(c,'drink-water',x,y));
  poster(c,POSTER_RECTS[1],'#f07a5f','FUEL UP',['Rice = energy','for training'],(x,y)=>drawFood(c,'musubi-classic',x,y));
  poster(c,POSTER_RECTS[2],'#5b6fb8','MATCH DAY',['Meal 3–4 h before','snack 1–2 h before'],(x,y)=>drawDecor(c,DECOR.ball,x,y));
+ yield;
  poster(c,POSTER_RECTS[3],'#d8a52a','STAMP CARD',['Read every magazine','fill your card!'],(x,y)=>logo(c,x,y,22));
  poster(c,POSTER_RECTS[4],'#3aa0c8','SAND SPRINTS',['Short sprints,','then rest'],(x,y)=>{fill(c,'#f2d59a',()=>c.rect(x-40,y+8,80,14));drawDecor(c,DECOR.beachball,x,y-6);});
  poster(c,POSTER_RECTS[5],'#e0a33a','BEACH SOCCER',['5 a side','barefoot on sand'],(x,y)=>drawDecor(c,DECOR.flipflops,x,y));
  {const r=SURFBOARD_RECT;fill(c,'#fbfaf5',()=>{c.beginPath();c.ellipse(r.x+32,r.y+64,20,60,0,0,Math.PI*2);});fill(c,'#3aa0c8',()=>c.rect(r.x+29,r.y+6,6,116));fill(c,'#f07a5f',()=>c.rect(r.x+13,r.y+60,38,6));}
  return canvas;
 }
+export function paintKonbiniAtlas(canvas:HTMLCanvasElement){const it=paintKonbiniAtlasSteps(canvas);let r=it.next();while(!r.done)r=it.next();return r.value;}

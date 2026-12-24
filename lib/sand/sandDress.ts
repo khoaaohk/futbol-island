@@ -4,7 +4,7 @@
  * and in the building view (one draw, plus one for the soft contact shadows). Edges only: never where a castle goes, a hint on phones.
  * Plants thin out from a dense back into single tufts and runners; stones sit in the sand with a dark damp foot.
  */
-import * as T from 'three';
+import * as T from 'three';import {atOnce,type SandSteps} from './sandSteps';
 import type {SandSpot} from './sandSpots';
 import {spotToWorld} from './sandSpots';
 
@@ -96,7 +96,9 @@ const C={root:hex('#a59a5c'),green:hex('#5f9a45'),tip:hex('#a9c763'),straw:hex('
 /** SAND-22: a building-view colour as the island's material must have it to come out the same on the screen (its light and tone curve make mid tones paler): measured on both pictures. */
 const inSun=(col:T.Color,c:readonly number[]):RGB=>{col.setRGB(c[0],c[1],c[2],T.SRGBColorSpace);const r=col.r**1.38,g=col.g**1.38,b=col.b**1.38,k=g>r?1:0;return [r*(1-.1*k),g,b+.09*k*(g-b)];};
 /** Builds the pieces. Plot metres, y from the sand under each piece. `bend` = how far a vertex sways (0 at the root). */
-export function dressGeometry(items:readonly DressItem[],ground:(x:number,z:number)=>number,linear:boolean):T.BufferGeometry|null{if(!items.length)return null;
+export const dressGeometry=(items:readonly DressItem[],ground:(x:number,z:number)=>number,linear:boolean)=>atOnce(dressSteps(items,ground,linear));
+/** The same in steps (sandSteps.ts): a boulder is thousands of points. */
+export function* dressSteps(items:readonly DressItem[],ground:(x:number,z:number)=>number,linear:boolean):SandSteps<T.BufferGeometry|null>{if(!items.length)return null;
  const P:number[]=[],N:number[]=[],K:number[]=[],B:number[]=[],col=new T.Color();
  const v=(x:number,y:number,z:number,nx:number,ny:number,nz:number,c:RGB,b=0)=>{P.push(x,y,z);N.push(nx,ny,nz);if(linear)K.push(...inSun(col,c));else K.push(c[0],c[1],c[2]);B.push(b);};
  /** a flat face */const face=(a:number[],b:number[],c:number[],k:RGB,up=false)=>{let nx=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]),ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]),nz=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);const L=Math.hypot(nx,ny,nz)||1;if(up&&ny<0){nx=-nx;ny=-ny;nz=-nz;}for(const p of [a,b,c])v(p[0],p[1],p[2],nx/L,ny/L,nz/L,k);};
@@ -109,7 +111,7 @@ export function dressGeometry(items:readonly DressItem[],ground:(x:number,z:numb
   for(let i=0;i<m-1;i++)for(let j=0;j<sides;j++){const A=ring[i][j],D=ring[i+1][j],E=ring[i+1][j+1],F=ring[i][j+1],q=(n:number[],k:number,l:number)=>v(n[0],n[1],n[2],n[3],n[4],n[5],c(k,l%sides),b(k));q(A,i,j);q(D,i+1,j);q(F,i,j+1);q(D,i+1,j);q(E,i+1,j+1);q(F,i,j+1);}
   for(const i of [0,m-1]){const o=ring[i];if(rad(i)>.012)for(let j=0;j<sides;j++)face(p[i],o[j],o[j+1],ends);}};
  const ico=new T.IcosahedronGeometry(1,2),low=new T.IcosahedronGeometry(1,0),stones=items.some(i=>i.k==='rock'||i.k==='brain'),big5=stones?new T.IcosahedronGeometry(1,5):low,big4=stones?new T.IcosahedronGeometry(1,4):low,big3=stones?new T.IcosahedronGeometry(1,3):low,LP=low.attributes.position;
- for(const it of items){const {x,z,s,a,q}=it,y=ground(x,z),ca=Math.cos(a),sa=Math.sin(a),turn=(u:number,w:number):[number,number]=>[x+u*ca-w*sa,z+u*sa+w*ca],R=rng(Math.floor(q*1e6)+17);
+ for(const it of items){yield;const {x,z,s,a,q}=it,y=ground(x,z),ca=Math.cos(a),sa=Math.sin(a),turn=(u:number,w:number):[number,number]=>[x+u*ca-w*sa,z+u*sa+w*ca],R=rng(Math.floor(q*1e6)+17);
   switch(it.k){
    case 'reed':{const n=9+Math.floor(q*5);for(let i=0;i<n;i++){const b=a+i*2.4,h=s*(.62+.5*R());blade(x+Math.cos(b)*.05*(1+R()),y,z+Math.sin(b)*.05*(1+R()),b,h,h*(.25+.55*R()),.017+.008*s,C.root,mix(R()<.3?C.straw:C.tip,C.green,R()*.7));}break;}
    case 'tuft':{const n=5+Math.floor(q*3);for(let i=0;i<n;i++){const b=a+i*2.4,h=s*(.7+.5*R());blade(x+Math.cos(b)*.05,y,z+Math.sin(b)*.05,b,h,h*(.3+.45*R()),.02,C.lawn,mix(C.lawnTip,C.lawn,R()*.6));}break;}
@@ -126,7 +128,7 @@ export function dressGeometry(items:readonly DressItem[],ground:(x:number,z:numb
      let c=mix(C.stone,C.stoneTop,Math.max(0,ny)*.62+.22*band);c=mix(c,C.stoneFoot,.3*pl[p[3]][4]+.34*crack+.22*(1-p[4]));if(ny>.55&&n>.7)c=mix(c,C.lichen,.38*(n-.5));c=mix(c,C.stoneFoot,.55*(1-Math.min(1,Math.max(0,top/.16))));
      /* absolute heights: the sea stands at -.2, the swash reaches about .1 */const w=p[1]+.09*(n-.5);if(low1){const wet=1-Math.min(1,Math.max(0,(w-.16)/.12));c=mix(c,C.wet,.8*wet);const belt=Math.max(0,1-Math.abs(w-.05)/.15);c=mix(c,n>.35?C.algae:C.algaeB,belt*.75);const shell=Math.max(0,1-Math.abs(w-.26)/.07);if(n>.55)c=mix(c,C.barn,shell*.5);}
      const out1=[p[0],p[1],p[2],nx,ny,nz,c[0],c[1],c[2]];memo.set(key,out1);return out1;};
-    for(let i=0;i<m.count;i+=3){const t=[one(i),one(i+1),one(i+2)];if(Math.max(t[0][1],t[1][1],t[2][1])<y-.1)continue;for(const g of t)v(g[0],g[1],g[2],g[3],g[4],g[5],[g[6],g[7],g[8]]);}break;}
+    for(let i=0;i<m.count;i+=3){if(i%150===0)yield;const t=[one(i),one(i+1),one(i+2)];if(Math.max(t[0][1],t[1][1],t[2][1])<y-.1)continue;for(const g of t)v(g[0],g[1],g[2],g[3],g[4],g[5],[g[6],g[7],g[8]]);}break;}
    case 'pebble':case 'nut':{const flat=it.k==='nut'?1:.6,put=(i:number)=>{const X=LP.getX(i),Y=LP.getY(i),Z=LP.getZ(i),k=1+.2*Math.sin(X*4+q*30),t=turn(X*k*s*(.86+.26*q),Z*k*s*(1.05-.2*q));return [t[0],y+(Y*k*flat+.15)*s,t[1]];};
     for(let i=0;i<LP.count;i+=3){const p=[put(i),put(i+1),put(i+2)],top=(p[0][1]+p[1][1]+p[2][1])/3-y;if(top<-.12-.1*s)continue;const c=it.k==='nut'?C.nut:mix(C.stoneFoot,mix(mix(C.stone,C.stoneTop,Math.min(1,Math.max(0,top/(s*.8)))),q>.6?C.root:C.stone,.18),.55+.4*q),e=.03*(R()-.5);face(p[0],p[1],p[2],[c[0]+e,c[1]+e,c[2]+e]);}break;}
    case 'shell':{/* a fan */const c=mix(C.shell,C.shellB,q);for(let i=0;i<5;i++){const g=-1+i*.4,p=turn(Math.cos(g)*s,Math.sin(g)*s),w=turn(Math.cos(g+.4)*s,Math.sin(g+.4)*s);const m=turn(s*.1,0),hy=(k:number)=>y+.012+s*.3*(1-Math.abs(k)*.8);face([m[0],y+.01,m[1]],[p[0],hy(g),p[1]],[w[0],hy(g+.4),w[1]],i%2?c:mix(c,C.shellIn,.35),true);}break;}
@@ -156,7 +158,7 @@ export function dressGeometry(items:readonly DressItem[],ground:(x:number,z:numb
    case 'frond':{/* dry: a bent rib with leaflets that lie on the sand */const n=13,rib=(u:number)=>{const t=turn((u-.5)*s,.16*s*Math.sin(u*2.4));return [t[0],y+.03+.1*s*Math.sin(u*3.1)*.6,t[1]];};
     for(let i=0;i<n;i++){const u=i/n,p=rib(u),m=rib(u+1/n),L=s*.27*Math.sin(.35+u*2.5),c=mix(C.frond,C.frondB,Math.min(1,q*.7+.5*R()));for(const g of [-1,1]){const t=turn((u-.5)*s+L*.55,.16*s*Math.sin(u*2.4)+g*L);face(p,m,[t[0],y+.012+.02*R(),t[1]],c,true);}face([p[0],p[1]+.012,p[2]],[m[0],m[1]+.012,m[2]],[p[0],p[1]-.01,p[2]+.03],C.wood,true);}break;}
   }}
- for(const g of new Set([ico,low,big5,big4,big3]))g.dispose();if(!P.length)return null;
+ for(const g of new Set([ico,low,big5,big4,big3]))g.dispose();if(!P.length)return null;yield;
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('color',new T.Float32BufferAttribute(K,3));g.setAttribute('bend',new T.Float32BufferAttribute(B,1));g.computeBoundingSphere();return g;}
 
 /** The soft dark round a piece where it meets the sand, a little away from the sun; and the shade of a palm's head that leans in from outside. */

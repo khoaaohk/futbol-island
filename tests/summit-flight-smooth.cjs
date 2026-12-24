@@ -11,6 +11,11 @@ const loaded=new Map();function load(file){file=path.resolve(file);if(loaded.has
 const S=load('lib/town/summitIsle.ts'),{createRooftopTravel}=load('lib/town/rooftopTravel.ts'),{stepPlayer}=load('lib/town/simulation.ts');
 const PK=S.SUMMIT_PEAK,D=Math.PI/180;
 
+// ---- perf-dec23: the grid made a slice a frame on the way there = the grid made in one go.
+{loaded.clear();const P=load('lib/town/summitIsle.ts');let t=0,calls=0;globalThis.__clock={now:()=>(t+=9)};const src=ts.transpileModule(fs.readFileSync('lib/town/summitIsle.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,m={exports:{}};
+ vm.runInNewContext(src,{exports:m.exports,module:m,Math,Map,Set,Float32Array,Float64Array,Uint8Array,performance:globalThis.__clock,require:id=>id.startsWith('.')?load(path.resolve('lib/town',id+'.ts')):require(id)});delete globalThis.__clock;
+ const a=P.summitHeightGrid();for(;calls<400&&m.exports.warmSummitGrid(1.5)===undefined;calls++);const b=m.exports.summitHeightGrid();assert.equal(b.nx*b.nz,a.nx*a.nz);
+ for(const k of ['raw','env'])for(let i=0;i<a[k].length;i++)if(a[k][i]!==b[k][i])assert.fail(k+' '+i+' differs');}
 // ---- The envelope: smooth, and never under the ground it was built from.
 {const g=S.summitHeightGrid();assert(g.nx*g.nz<60000,'a small grid (built once)');
  let under=0;for(let x=S.SUMMIT_BOX.minX;x<S.SUMMIT_BOX.maxX;x+=1.3)for(let z=S.SUMMIT_BOX.minZ;z<S.SUMMIT_BOX.maxZ;z+=1.3)under=Math.max(under,S.summitGround(x,z)-S.summitEnvelope(x,z));

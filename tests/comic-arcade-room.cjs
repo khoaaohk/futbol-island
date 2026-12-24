@@ -70,7 +70,7 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
  const scene=read('lib/arcade/arcadeRoomScene.ts'),props=read('lib/arcade/arcadeRoomProps.ts'),kit=read('lib/town/comicArcadeInterior.ts'),dress=read('lib/arcade/arcadeComicDress.ts'),count=(s,re)=>(s.match(re)||[]).length;
  assert.match(scene,/new T\.WebGLRenderer\(\{canvas,antialias:comicRoomCanvasAntialias\(\),powerPreference:'low-power'\}\)/,'renderer antialias from comicRoomCanvasAntialias()');
  assert.equal(count(scene,/installComicRoomLook\(renderer\)/g),1,'the room look installed once');assert.match(scene,/roomLook\?\.dispose\(\)/,'and disposed');
- assert.match(scene,/const comicDress=comic\?dressArcade\(/,'the dressing only under the look');
+ assert.match(scene,/const comicDress=comic\?yield\* dressArcadeSteps\(/,'the dressing only under the look');
  assert.match(scene,/function box\([^)]*\)\{if\(comic\)return skipped as never;/,'under the look the shipped boxes are not built');
  assert.match(scene,/=>\{if\(comic\)return skipped as never;const c=document\.createElement\('canvas'\);c\.width=768;/,'nor the per-machine sign textures');
  assert.match(scene,/if\(!comic\)scene\.add\(pool\)/,'nor the per-machine pool quads');assert.match(scene,/if\(!comic\)\{marqueeTube\(/,'nor the tube sign');

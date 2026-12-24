@@ -769,7 +769,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>bugTapOff());
     yield;const jobs=createJobScene(scene,{timeOfDay:()=>timeRef.current,bugs:()=>wildBugs,tier:()=>heat.tier});// the Bug squad catches from the swarm (catching lane)// island jobs + Community Garden (docs/island-jobs.md)
     disposers.add(()=>jobs.dispose());
-    const wildBugs=createWildBugs(scene);// Summit Isle bug swarm (Oct 20 2026, lib/graphics/bugSwarm.ts): the 20 species at their homes, fireflies at night
+    const wildBugs=createWildBugs(scene,undefined,undefined,true);// Summit Isle bug swarm (Oct 20 2026, lib/graphics/bugSwarm.ts): the 20 species at their homes, fireflies at night
     disposers.add(()=>wildBugs.dispose());
     let suppressInitialArrival=returningFromArcade;const characterArrival=createCharacterArrival(scene);arrivalRestartRef.current=()=>{suppressInitialArrival=false;characterArrival.restart();wakeLoopRef.current();};
     disposers.add(()=>characterArrival.dispose());

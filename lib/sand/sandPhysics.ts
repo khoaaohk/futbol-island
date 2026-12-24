@@ -14,6 +14,7 @@
  */
 import * as T from 'three';
 import {PHYS_SEA,FLOOR,TILE,MAX_WAVES,sandGround as openGround,barGround,createTiles,resample,waveOf,lumpAt,rillAt,hollowAt,waveOver,waveSpan,encodeSaveSlow,decodeSave,bilinear,rayHit,type SandArea,type SandWave,type SandPt,type SandSave1,type SandSave2,type SandField} from './sandPhysicsCore';
+import {atOnce} from './sandSteps';
 import {TILE_VS,FLOW_FS,DEPTH_FS,SAND_FS,STAMP_FS,REFIT_FS,SHOW_FS,COPY_FS,FILL_FS,SNAP_FS,PLAN_FS,ADOPT_FS,RESHOT_FS,MAX_SEGS} from './sandPhysicsGlsl';
 
 export const PHYS_STEP=1/30;
@@ -31,7 +32,9 @@ type Job={mode:number;segs:number[][];arcs:number[];P:number[];Q:number[];/** wa
 type Box=[number,number,number,number];/* cells: x0, z0, x1, z1 */
 type Geo={g:T.InstancedBufferGeometry;at:T.InstancedBufferAttribute};
 
-export function createSandPhysics(o:SandPhysicsOpts){
+export const createSandPhysics=(o:SandPhysicsOpts)=>atOnce(physicsSteps(o));
+/** The same in steps (sandSteps.ts): the castle's opening never holds up a frame. */
+export function* physicsSteps(o:SandPhysicsOpts){
  const sandGround=o.bar?barGround:openGround;/* SAND-13 */
  const {renderer,area,cell}=o,gl=renderer.getContext() as WebGL2RenderingContext,render=o.render??((s:T.Scene,c:T.Camera)=>renderer.render(s,c));
  const fmt=o.format??pickPhysFormat(gl);if(!fmt)throw new Error('sand: no WebGL2 render targets');
@@ -44,7 +47,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
  const sand=pair(()=>state(cols,rows)),water=pair(()=>state(cols,rows)),show=pair(()=>half(cols,rows,2)),small=state(cc*3,cr),plan=o.plan?pair(()=>state(cols,rows)):null;
  /** SAND-13: how high a stone stands over the sand (m) */const stoneAt=(x:number,z:number)=>{let h=0;for(const q of o.rocks!){const a=x-q.x,b=z-q.z,r=q.r*(1+.09*Math.sin(3*Math.atan2(b,a)+q.x)),t=Math.max(0,Math.min(1,(Math.hypot(a,b)-r*.86)/(r*.14)));h=Math.max(h,3*(1-t*t*(3-2*t)));}return h;};
  /* SAND-18: where the beach comes out of the sea, on the average (a sandbar has a second shore) */const shore=[0,0];for(let k=0;k<8;k++){const X=area.x0+area.w*(k+.5)/8;let a=area.z0,b=a+area.d;while(a<b&&sandGround(X,a)<PHYS_SEA)a+=.1;if(sandGround(X,b)>PHYS_SEA)b+=99;else while(b>a&&sandGround(X,b)<PHYS_SEA)b-=.1;shore[0]+=a/8;shore[1]+=b/8;}
- const baseData=new Float32Array(cols*rows),rk=4,baseLump=new Float32Array(cols*rows*rk);for(let z=0,i=0;z<rows;z++)for(let x=0;x<cols;x++,i++){const X=area.x0+(x+.5)*cell,Z=area.z0+(z+.5)*cell;baseLump[i*rk]=baseData[i]=sandGround(X,Z);baseLump[i*rk+1]=lumpAt(X,Z);if(o.rocks?.length)baseLump[i*4+2]=stoneAt(X,Z);{/* rills over 0, hollows under */const h=!o.bar/* SAND-21: a sandbar is one low crest: it runs dry */&&baseData[i]>PHYS_SEA+.12?hollowAt(X,Z):0;baseLump[i*4+3]=h>.02?-h:rillAt(X,Math.min(Z-shore[0],shore[1]-Z));}}
+ const baseData=new Float32Array(cols*rows),rk=4,baseLump=new Float32Array(cols*rows*rk);for(let z=0,i=0;z<rows;z++){yield;for(let x=0;x<cols;x++,i++){const X=area.x0+(x+.5)*cell,Z=area.z0+(z+.5)*cell;baseLump[i*rk]=baseData[i]=sandGround(X,Z);baseLump[i*rk+1]=lumpAt(X,Z);if(o.rocks?.length)baseLump[i*4+2]=stoneAt(X,Z);{/* rills over 0, hollows under */const h=!o.bar/* SAND-21: a sandbar is one low crest: it runs dry */&&baseData[i]>PHYS_SEA+.12?hollowAt(X,Z):0;baseLump[i*4+3]=h>.02?-h:rillAt(X,Math.min(Z-shore[0],shore[1]-Z));}}}
  const base=new T.DataTexture(baseLump,cols,rows,T.RGBAFormat,T.FloatType);base.internalFormat='RGBA32F';base.minFilter=base.magFilter=T.NearestFilter;base.needsUpdate=true;
  /* SAND-21: where bucket towers were built (1 = tower, 0 = anything else), 10 cm a texel, smooth at its edge */
  const tw=Math.max(8,Math.ceil(area.w/.1)),th=Math.max(8,Math.ceil(area.d/.1)),firmAt=new Uint8Array(tw*th),firmTex=new T.DataTexture(firmAt,tw,th,T.RedFormat,T.UnsignedByteType);firmTex.internalFormat='R8';firmTex.minFilter=firmTex.magFilter=T.LinearFilter;firmTex.needsUpdate=true;
@@ -285,7 +288,7 @@ export function createSandPhysics(o:SandPhysicsOpts){
    const r=mat(RESHOT_FS,{uF:nul(),uM:{value:[t.cols,t.rows]}});serial=t.serial;t.pool.forEach((p,i)=>{serials[i]=t.serials[i];if(!p||!t.serials[i])return;pool[i]=half(cols,rows);r.uniforms.uF.value=p.texture;draw(r,pool[i],gAll.g);});r.dispose();
    redraw();takeCopy(true);askCopy();takeCopy(true);});clear();built.fill(1);swell=time+15;m.dispose();}
 
- let acc=0,mixV=1,awake=false;setUp();reset();if(o.from)adopt(o.from);
+ let acc=0,mixV=1,awake=false;yield {mats:Object.values(M)};setUp();yield;reset();yield;if(o.from)adopt(o.from);
  return {area,cell,cols,rows,towers,waves,stats,format:fmt,
   /** Move on by a frame. At most 3 steps (a slow frame slows the sea, it never piles up work). false = nothing moves: the view may stop drawing. */
   advance(dt:number):boolean{if(lost)return false;takeCopy();acc+=Math.min(dt,PHYS_STEP*2);if(acc>PHYS_STEP*2.2)acc=PHYS_STEP*2.2/* late frames make the sea a little slower, never more work a frame */;
