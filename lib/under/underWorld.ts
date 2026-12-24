@@ -53,15 +53,22 @@ export const MAX_TRIANGLES=79000,MAX_DRAWS=42;
 export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={}){
  const isle=o.isle,home0=isle?pieceOf(isle.start.x+ORIGIN.x,isle.start.z+ORIGIN.z):null,phone=o.phone??(typeof matchMedia!=='undefined'&&matchMedia('(pointer: coarse)').matches),base=o.base??'/under/',events=o.onEvent??(()=>{});
  let tier:Tier=o.tier??0;const first=performance.now();
- const load=(i:number,j:number,early?:Promise<Response>)=>(early??fetch(`${base}${i}_${j}.bin`)).then(r=>{if(!r.ok)throw new Error('sea piece '+i+'_'+j+': '+r.status);return r.arrayBuffer();}).then(b=>decodePiece(i,j,b));
+ const load=(i:number,j:number,early?:Promise<Response>)=>(early??fetch(`${base}${i}_${j}.bin`)).then(r=>{if(!r.ok)throw new Error('sea piece '+i+'_'+j+': '+r.status);return r.arrayBuffer();}).then(b=>new Promise<Piece>((ok,no)=>{void bite(()=>{try{ok(decodePiece(i,j,b));}catch(e){no(e as Error);}},'read');}));
  const firstPiece=home0?load(home0.i,home0.j):load(...STRETCH_PIECES[0],o.first);firstPiece.catch(()=>{});
  const renderer=isle?.renderer??new T.WebGLRenderer({canvas,antialias:true,alpha:false,stencil:false,powerPreference:'low-power'});renderer.toneMapping=T.NoToneMapping;/** On the island: the next part waits for its next picture. */const pause=()=>isle?isle.bite(()=>{}):null;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.12,700),U=waterUniforms(),painter=seaPainter(renderer,phone?384:512),paint=painter.paint;if(isle){await painter.ready();while(await isle.bite(()=>painter.next()));}else while(painter.next());U.uTex.value=paint.sea;U.uCarpet.value=paint.carpet;U.uSwell.value=paint.swell;const reefPaint=reefTop(renderer,phone?512:1024);if(isle)await reefPaint.ready();await(isle?isle.bite(()=>reefPaint.draw()):reefPaint.draw());U.uReefTop.value=reefPaint.texture;U.uLampAt.value.set(GLOW.x,-24.5,GLOW.z,.0075);
  const rays=tier===0?3:tier===1?2:1,surface=createSurface(U,rays,!!isle),field=createField(U,Math.min(2,rays)),ground=groundMaterial(U,rays),plain=thingMaterial(U,Math.min(2,rays),{one:true});scene.add(surface.group,field.group);
  const pieces=new Map<string,Piece>(),grounds:T.Mesh[]=[],floors:{m:T.Mesh;x:number;z:number;key:string;n:number}[]=[],spare:{m:T.Mesh;n:number}[]=[],watchers:((p:Piece|null,key:string)=>void)[]=[],HOME=new Set(STRETCH_PIECES.map(([i,j])=>keyOf(i,j))),known=new Map<string,number>();
- const jobs:(()=>void)[]=[];let running=false;
+ /** A job says true when it has more steps to do: it stays at the head. */
+ const jobs:(()=>boolean|void)[]=[];let running=false;/** The longest single step of each sort of work [ms, how many]: for the checks. */const took=new Map<string,[number,number]>(),LOT=2.4;
+ const timed=<R,>(tag:string,f:()=>R):R=>{const a=performance.now(),r=f(),ms=performance.now()-a,t=took.get(tag);if(t){t[0]=Math.max(t[0],ms);t[1]++;}else took.set(tag,[ms,1]);return r;};
  /** Work that arrives while you swim is done in small bites, one a picture. */
- const bite=(f:()=>void)=>new Promise<void>(ok=>{const g=()=>{if(!gone)f();ok();};if(running||isle)jobs.push(g);else g();});
+ const bite=(f:()=>void,tag='small')=>new Promise<void>(ok=>{const g=()=>{if(!gone)timed(tag,f);ok();};if(running||isle)jobs.push(g);else g();}),
+ /** Work too large for one picture: a step at a time (a ship, a cave). Whoever swims past never feels it. */
+ chew=<R,>(w:Generator<void,R>,tag:string)=>new Promise<R>(ok=>{const g=()=>{if(gone)return;const r=timed(tag,()=>w.next());if(!r.done)return true;ok(r.value);};if(running||isle)jobs.push(g);else while(g());}),
+ one=()=>{const j=jobs.shift();if(j?.())jobs.unshift(j);return !!j;},
+ /** One picture's share: a step, and more of them only while they are small. */
+ share=()=>{const a=performance.now();while(one()&&performance.now()-a<LOT);};
  const settle=()=>{for(const f of settlers)f();},settlers:(()=>void)[]=[];
  const addFloor=(p:Piece)=>{const key=keyOf(p.i,p.j),at=spare.findIndex(s=>s.n===p.n);let m:T.Mesh;if(at>=0){m=spare.splice(at,1)[0].m;groundGeometry(p,m.geometry);}else{m=new T.Mesh(groundGeometry(p),ground);m.name='under-ground';m.matrixAutoUpdate=false;m.renderOrder=2;grounds.push(m);scene.add(m);census=true;}m.visible=false;floors.push({m,x:p.x0-ORIGIN.x+PIECE/2,z:p.z0-ORIGIN.z+PIECE/2,key,n:p.n});pieces.set(key,p);lastPiece=null;};
  const addPlants=(p:Piece)=>{field.add(p);relight();for(const w of watchers)w(p,keyOf(p.i,p.j));},add=(p:Piece)=>{addFloor(p);addPlants(p);};
@@ -76,6 +83,8 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  /** The floor under something that never moves: remembered while its piece is away. */
  /** The floor for whoever swims, steers or looks: while its piece is still on the way, the last floor THEY had. (floor() then gives the last one anybody asked for: a beach at 0 m sent swimmers up.) */
  let mine=-20;const mineAt=(x:number,z:number)=>here(x,z)?mine=floor(x,z):mine;
+ /** The same for whoever moves about: nothing is written down (an animal asks thirty times a second). */
+ const bed=(x:number,z:number)=>here(x,z)?floor(x,z):known.get(x.toFixed(2)+','+z.toFixed(2))??floor(x,z);
  const home=(x:number,z:number)=>{const k=x.toFixed(2)+','+z.toFixed(2);if(here(x,z)){const y=floor(x,z);known.set(k,y);return y;}return known.get(k)??floor(x,z);};
  {const p=await firstPiece;await pause();addFloor(p);await pause();addPlants(p);await pause();}
  // ---- What you bump into: round things from the pieces (soft ones give way a little), boxes of the wrecks, the goal, the finds.
@@ -102,7 +111,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  let lamp:boolean|null=null,charge=-1,reach=-1,reachDeep=-1,wayWas='swim';const seat=new T.Vector3();
  // ---- The rest of the scene: small parts first, the far ones when their floor is there.
  if(isle)await pause();
- const cast=createCast({U,tier,floor:home,here,find:(k,x,z,m)=>field.nearest(kindOf(k),x,z,m),free:(x,z,r)=>roomAt(x,z,r),changed(){census=true;},shine(id,l){if(l)glows.set('life-'+id,l);else if(!glows.delete('life-'+id))return;relight();}});const roomAt=(x:number,z:number,r:number)=>{const V=field.solids,ok=(X:number,Z:number)=>{for(let i=0;i<V.length;i+=5){const R=V[i+3]+r;if(!V[i+4]&&Math.abs(V[i]-X)<R&&Math.hypot(V[i]-X,V[i+2]-Z)<R)return false;}return true;};for(let k=0;k<40;k++){const a=k*2.4,q=.75*Math.sqrt(k),X=x+Math.cos(a)*q,Z=z+Math.sin(a)*q;if(ok(X,Z))return{x:X,z:Z};}return{x,z};};scene.add(cast.group);
+ const cast=createCast({U,tier,floor:bed,here,find:(k,x,z,m)=>field.nearest(kindOf(k),x,z,m),free:(x,z,r)=>roomAt(x,z,r),changed(){census=true;},shine(id,l){if(l)glows.set('life-'+id,l);else if(!glows.delete('life-'+id))return;relight();}});const roomAt=(x:number,z:number,r:number)=>{const V=field.solids,ok=(X:number,Z:number)=>{for(let i=0;i<V.length;i+=5){const R=V[i+3]+r;if(!V[i+4]&&Math.abs(V[i]-X)<R&&Math.hypot(V[i]-X,V[i+2]-Z)<R)return false;}return true;};for(let k=0;k<40;k++){const a=k*2.4,q=.75*Math.sqrt(k),X=x+Math.cos(a)*q,Z=z+Math.sin(a)*q;if(ok(X,Z))return{x:X,z:Z};}return{x,z};};scene.add(cast.group);
  // ---- The time of day: it glides from one to the next.
  const hour:HourMix={from:o.hour??'day',to:o.hour??'day',k:1};
  let skin:ReturnType<typeof createDeepSkin>|null=null,diver:Diver|null=null,reefs:ReefLife|null=null;
@@ -124,14 +133,14 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  if(isle)await pause();
  // ---- The big things (landmarks.ts): one is built as you come near, one bite a picture, and taken away behind you.
  const stone=thingMaterial(U,Math.min(2,rays),{one:true,crust:true}),marks=new Map<string,{m:T.Object3D[];l:Landmark}>(),building=new Set<string>(),STILL=new T.Matrix4(),proto=single(clamLid().geometry(),STILL,stone,'proto'),netShape=goalNet().geometry();proto.position.y=-500;proto.matrix.makeTranslation(0,-500,0);
- const raise=(l:Landmark)=>{const b=l.build(home),g=b.shape.geometry(),m=new T.Mesh(g,stone),all:T.Object3D[]=[m];g.computeBoundingSphere();m.name='under-mark-'+l.id;for(const n of b.nets){const e=new T.Mesh(netShape,net);e.matrix.copy(n);e.name='under-marknet';all.push(e);}for(const e of all){e.matrixAutoUpdate=false;e.matrixWorldNeedsUpdate=true;scene.add(e);}marks.set(l.id,{m:all,l});census=true;if(b.solids.length){stands.set(l.id,b.solids);box();}if(b.round.length)field.extra(l.id,b.round);if(b.lights.length){glows.set(l.id,b.lights.map(q=>[q[0],q[1],q[2],new T.Color(q[3])]));relight();}};
+ const raise=function*(l:Landmark):Generator<void,void>{const b=yield* l.steps(home);yield;const g=yield* b.shape.steps();yield;const m=new T.Mesh(g,stone),all:T.Object3D[]=[m];g.computeBoundingSphere();m.name='under-mark-'+l.id;for(const n of b.nets){const e=new T.Mesh(netShape,net);e.matrix.copy(n);e.name='under-marknet';all.push(e);}for(const e of all){e.matrixAutoUpdate=false;e.matrixWorldNeedsUpdate=true;scene.add(e);}marks.set(l.id,{m:all,l});census=true;if(b.solids.length){stands.set(l.id,b.solids);box();}if(b.round.length)field.extra(l.id,b.round);if(b.lights.length){glows.set(l.id,b.lights.map(q=>[q[0],q[1],q[2],new T.Color(q[3])]));relight();}};
  const lower=(id:string)=>{const k=marks.get(id);if(!k)return;marks.delete(id);for(const e of k.m){scene.remove(e);if((e as T.Mesh).geometry!==netShape)(e as T.Mesh).geometry.dispose();}census=true;if(stands.delete(id))box();field.extra(id,null);if(glows.delete(id))relight();};
  // ---- The floor comes and goes (stream.ts decides). A hole in it is never seen: the haze closes in front of it and opens again slowly.
  const coming=new Set<string>(),REACH=[SIGHT,58,50];let ask=0,sightNow=SIGHT,hole=999,streamed=0;
- const stream=(dt:number)=>{ask-=dt;const x=S.x+ORIGIN.x,z=S.z+ORIGIN.z,base=REACH[tier];if(ask<=0){ask=.1;const w=wantedPieces(x,z,S.vx,S.vz,base,hasPiece,pieces,coming);hole=w.hole;for(const a of w.ask){coming.add(a.key);load(a.i,a.j).then(async p=>{await bite(()=>addFloor(p));await bite(()=>{addPlants(p);coming.delete(a.key);streamed++;if(HOME.has(a.key))settle();});}).catch(()=>setTimeout(()=>coming.delete(a.key),STREAM.again*1000));}
+ const stream=(dt:number)=>{ask-=dt;const x=S.x+ORIGIN.x,z=S.z+ORIGIN.z,base=REACH[tier];if(ask<=0){ask=.1;const w=wantedPieces(x,z,S.vx,S.vz,base,hasPiece,pieces,coming);hole=w.hole;for(const a of w.ask){coming.add(a.key);load(a.i,a.j).then(async p=>{await bite(()=>addFloor(p),'floor');await bite(()=>{addPlants(p);coming.delete(a.key);streamed++;},'plants');if(HOME.has(a.key))await bite(settle,'settle');}).catch(()=>setTimeout(()=>coming.delete(a.key),STREAM.again*1000));}
     for(const k of w.drop)forget(k);
     const v=Math.hypot(S.vx,S.vz);let best:Landmark|null=null,m=1e9;for(const l of LANDMARKS){const d=Math.hypot(l.x-S.x,l.z-S.z)-l.r;if(marks.has(l.id)){if(d>base+70)lower(l.id);continue;}if(d<hole)hole=Math.max(12,d);if(building.has(l.id)||d>base+24+v*2)continue;const q=l.r*.7;if(d<m&&here(l.x,l.z)&&here(l.x+q,l.z)&&here(l.x-q,l.z)&&here(l.x,l.z+q)&&here(l.x,l.z-q)){m=d;best=l;}}
-    if(best&&!building.size){const l=best;building.add(l.id);void bite(()=>raise(l)).then(()=>building.delete(l.id));}}
+    if(best&&!building.size){const l=best;building.add(l.id);void chew(raise(l),l.id).then(()=>building.delete(l.id));}}
   const want=Math.max(13,Math.min(base,hole-4));sightNow+=(want-sightNow)*(1-Math.exp(-dt*(want<sightNow?7:1.1)));U.uSight.value=sightNow;
   // nothing there at all (no net): it holds you gently until the floor is here
   if(hole<9){const k=Math.exp(-dt*4);S.speed*=k;H.speed*=k;}};
@@ -243,7 +252,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    inSub+=((H.mode==='in'||H.mode==='sub'?1:0)-inSub)*(1-Math.exp(-dt*(H.mode==='in'||H.mode==='out'?2.2:3.2)));if(dt>0)craftLook(dt,t);
    if(world.autoCamera)follow(dt);isle?.lens(camera,dt);{const n=eyes.within;if(sub)sub.uniforms.uIn.value=n>.35?1:0;}camera.updateMatrixWorld();U.uCam.value.copy(camera.position);U.uDiver.value.set(S.x,S.y,S.z);U.uFloor.value=floor(S.x,S.z);hour.k=Math.min(1,hour.k+dt/6);offing(camera.position.x,camera.position.z,dt);setMood(U,-camera.position.y,hour,out_);{const k=1-Math.exp(-dt*.9);for(let i=0;i<3;i++)tint[i]+=((mood?mood[i]:1)-tint[i])*k;for(const u of [U.uAhead,U.uUp,U.uDown,U.uGlow]){u.value.x*=tint[0];u.value.y*=tint[1];u.value.z*=tint[2];}}setBeams(U,camera.getWorldDirection(eyeDir));
    {const d=Math.max(0,-S.y),k=Math.exp(-d*.045);hemi.intensity=1.25+1.05*k+(sub?sub.lit*inSub*.9:0);const F=U.uFill.value,K=U.uKey.value,dim=.42+.58*(F.x+F.y+F.z)/3;hemi.intensity*=dim;hemi.color.copy(fog.color).lerp(WHITE,.55+.25*k);hemi.groundColor.set('#6fa9bd').multiplyScalar(dim);sun.position.copy(U.uSunDir.value).multiplyScalar(10);sun.color.setRGB(K.x/1.78,K.y/1.66,K.z/1.21);sun.intensity=.35+1.55*k;fog.color.setRGB(U.uAhead.value.x,U.uAhead.value.y,U.uAhead.value.z);fog.near=6;fog.far=70;}
-   surface.frame(camera.position,camera,dt,!o.reduced,hour,-floor(camera.position.x,camera.position.z));if(dt>0&&running&&!jobs.length){const job=cast.next(S,dt);if(job)jobs.push(job);}else if(dt>0&&!running)cast.next(S,dt)?.();cast.frame(dt,t,S);balls.frame(t,dt,S);lost.frame(dt,S);reefs?.frame(dt,S,travel.now==='swim');U.uPush.value=1+.75*H.k+1.15*S.wing;nearHome=Math.hypot(camera.position.x-STERN.x*.5,camera.position.z-STERN.z*.5)<118;
+   surface.frame(camera.position,camera,dt,!o.reduced,hour,-floor(camera.position.x,camera.position.z));if(dt>0&&running&&!jobs.length){const job=cast.next(S,dt);if(job)jobs.push(()=>timed('animal',job));}else if(dt>0&&!running)cast.next(S,dt)?.();cast.frame(dt,t,S);balls.frame(t,dt,S);lost.frame(dt,S);reefs?.frame(dt,S,travel.now==='swim');U.uPush.value=1+.75*H.k+1.15*S.wing;nearHome=Math.hypot(camera.position.x-STERN.x*.5,camera.position.z-STERN.z*.5)<118;
    // the clam opens slowly when you come near and wait
    {const d=Math.hypot(S.x-clam.x,S.y-clam.y,S.z-clam.z),w=d<4.2?1:.16;lastClam+=(w-lastClam)*(1-Math.exp(-dt*(w>lastClam?.55:1.4)));lid.rotation.x=-.95*lastClam-.03*Math.sin(t*.9);lid.visible=reef.visible=Math.hypot(camera.position.x,camera.position.z)<62;}
    {const d=Math.hypot(camera.position.x-STERN.x,camera.position.z-STERN.z);ship.visible=d<U.uSight.value+8;goal.visible=mesh.visible=Math.hypot(camera.position.x-GOAL.x,camera.position.z-GOAL.z)<46;bow.visible=Math.hypot(camera.position.x-2.4,camera.position.z+10.3)<62;}
@@ -298,7 +307,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   /** On the island, before the dive: the sea under the swimmer is brought and kept near (`yaw` = the way they look). */
   near(x:number,z:number,yaw:number){S.x=x;S.z=z;S.yaw=yaw;S.y=SWIM.rest;S.pitch=S.roll=S.yawV=S.speed=0;S.vx=S.vy=S.vz=0;S.atTop=true;S.breath=1;eyes.cut();ask=0;stream(.25);},
   /** One waiting bite of work; false = there was none. */
-  work(){const j=jobs.shift();j?.();return !!j;},
+  work:one,took,
   /** "Dive in": the welcome school starts its run now. */
   dive(){cast.meet(U.uTime.value,S);swim.dive();stats.worst=0;},
   get diver(){return diver;},get sub(){return sub;},get aboard(){return held;},
@@ -310,7 +319,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  const halt=()=>{running=false;cancelAnimationFrame(raf);},vis=()=>{if(document.hidden)halt();else if(wanted)world.start();},gap=phone?1000/30:1000/60;
  /** 30 pictures a second on phones. Too slow for two seconds: fewer pixels first, then less far. */
  const tick=(now:number)=>{if(!running)return;raf=requestAnimationFrame(tick);if(last&&now<due-3)return;const dt=last?(now-last)/1000:gap/1000;due=Math.max(now,due)+gap>now+gap*1.5?now+gap:Math.max(now-gap,due)+gap;last=now;
-  const a=performance.now();jobs.shift()?.();world.step(dt);stats.ms+=(performance.now()-a-stats.ms)*.05;stats.fps+=(1/Math.max(dt,.001)-stats.fps)*.05;stats.worst=Math.max(stats.worst*.995,dt*1000);
+  const a=performance.now();share();world.step(dt);stats.ms+=(performance.now()-a-stats.ms)*.05;stats.fps+=(1/Math.max(dt,.001)-stats.fps)*.05;stats.worst=Math.max(stats.worst*.995,dt*1000);
   slow=dt*1000>gap*1.35?slow+dt:Math.max(0,slow-dt*.5);if(slow>2&&o.tier===undefined&&tier<2){slow=0;tier=(tier+1) as Tier;stats.tier=tier;world.resize();}};
  document.addEventListener('visibilitychange',vis);addEventListener('resize',world.resize);world.resize();U.uSight.value=sightNow=REACH[tier];follow(0);
  return world;}

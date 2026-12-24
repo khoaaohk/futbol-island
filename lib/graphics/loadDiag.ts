@@ -96,16 +96,18 @@ export function startPlayBeacons(renderer:T.WebGLRenderer,scene:T.Object3D,isFre
   wrap('texStorage2D',a=>Number(a[3])*Number(a[4])*4*1.33);
   wrap('texImage2D',a=>{if(a.length>=9)return Number(a[3])*Number(a[4])*4;const s=a[5] as {width?:number;height?:number}|undefined;return (s?.width??0)*(s?.height??0)*4;});
  }catch{/* counts stay 0 */}
- const cpu=()=>{let b=0;const seen=new Set<object>();
-  scene.traverse(o=>{const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;if(!g?.isBufferGeometry||seen.has(g))return;seen.add(g);
+ const weigh=(g:T.BufferGeometry,seen:Set<object>)=>{if(seen.has(g))return 0;seen.add(g);let b=0;
    const take=(a:unknown)=>{if(!a||seen.has(a as object)||isFreed(a))return;seen.add(a as object);const x=a as {array?:ArrayBufferView;data?:{array?:ArrayBufferView}};
     const arr=x.data?x.data.array:x.array;if(arr&&!seen.has(arr)){seen.add(arr);b+=arr.byteLength;}};
-   for(const k in g.attributes)take(g.attributes[k]);take(g.index);});
-  return b;};
- let prevT=performance.now(),cpuLast=0;// cpu: every frame for 10, then every 5th (a scene traversal)
- const tick=()=>{if(stop)return;frame++;const now=performance.now(),ms=now-prevT;prevT=now;
-  if(frame<=PLAY_EVERY_FRAMES){try{const rt=renderTargetStats();beacon(`f${frame} ${Math.round(ms)} up${(up/1048576).toFixed(1)} l${renderer.info.programs?.length??0} t${renderer.info.memory.textures} rt${rt.n}/${Math.round(rt.bytes/1048576)} cpu${Math.round((cpuLast=frame<=10||frame%5===0?cpu():cpuLast)/1048576)}`);}catch{}lastBeacon=now;}
-  else if(frame<=180?frame%10===0:now-lastBeacon>=500){lastBeacon=now;try{const c=cpu(),key=`${Math.round(up/1048576)} ${renderer.info.programs?.length??0} ${renderer.info.memory.textures} ${Math.round(c/1048576)}`;
+   for(const k in g.attributes)take(g.attributes[k]);take(g.index);return b;};
+ const cpu=()=>{let b=0;const seen=new Set<object>();scene.traverse(o=>{const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;if(g?.isBufferGeometry)b+=weigh(g,seen);});return b;};
+ /** The same count, a few things a picture: the whole walk is 10 ms on a Mac and 50 or more on a phone, and it came twice a second for the first half minute (a hitch you feel, on the island and under water). */
+ let walk:{todo:T.Object3D[];seen:Set<object>;b:number}|null=null;
+ const stroll=(n:number)=>{const w=walk??={todo:[scene],seen:new Set(),b:0};while(n-->0){const o=w.todo.pop();if(!o){cpuLast=w.b;walk=null;return;}for(const c of o.children)w.todo.push(c);const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;if(g?.isBufferGeometry)w.b+=weigh(g,w.seen);}};
+ let prevT=performance.now(),cpuLast=0;// cpu: whole for the first 10 frames, then as the stroll finds it
+ const tick=()=>{if(stop)return;frame++;const now=performance.now(),ms=now-prevT;prevT=now;if(frame>10)try{stroll(140);}catch{walk=null;}
+  if(frame<=PLAY_EVERY_FRAMES){try{const rt=renderTargetStats();beacon(`f${frame} ${Math.round(ms)} up${(up/1048576).toFixed(1)} l${renderer.info.programs?.length??0} t${renderer.info.memory.textures} rt${rt.n}/${Math.round(rt.bytes/1048576)} cpu${Math.round((cpuLast=frame<=10?cpu():cpuLast)/1048576)}`);}catch{}lastBeacon=now;}
+  else if(frame<=180?frame%10===0:now-lastBeacon>=500){lastBeacon=now;try{const c=cpuLast,key=`${Math.round(up/1048576)} ${renderer.info.programs?.length??0} ${renderer.info.memory.textures} ${Math.round(c/1048576)}`;
    if(key!==lastKey||now-lastSent>=3000){lastKey=key;lastSent=now;beacon(playLabel(frame,up,renderer.info.programs?.length??0,renderer.info.memory.textures,c));}}catch{}}// unchanged readings: one per 3 s (keeps the record's cap for named steps)
   if(now-t0>31_000){end();return;}raf=requestAnimationFrame(tick);};
  // Pass markers in the frames after frame 0: each renderer.render call writes `p:<target WxH|screen> <scene name|type>`.

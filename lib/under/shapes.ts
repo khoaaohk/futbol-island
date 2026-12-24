@@ -76,15 +76,19 @@ export class Shape{
   for(const x of o.col)this.col.push(x);for(const x of o.m)this.m.push(x);for(const x of o.p)this.p.push(x);for(const i of o.idx)this.idx.push(i+b);for(const i of o.twin)this.twin.push(i+b);for(const q of o.round){v.set(q[2],q[3],q[4]).applyMatrix4(M);this.round.push([q[0]+b,q[1]+b,v.x,v.y,v.z,q[5]]);}return this;}
  /** Darker toward the ground (0 .. h metres), for things that stand on it. */
  ground(h:number,dark=.42){for(let i=0;i<this.n;i++){const k=Math.max(0,Math.min(1,this.pos[i*3+1]/h));this.m[i*4+2]*=dark+(1-dark)*k*(2-k);}return this;}
- geometry(g:T.BufferGeometry=new T.BufferGeometry()){
+ geometry(g:T.BufferGeometry=new T.BufferGeometry()){return whole(this.steps(g));}
+ /** The same a little at a time, a step a picture: corners, light, colours. */
+ *steps(g:T.BufferGeometry=new T.BufferGeometry()):Generator<void,T.BufferGeometry>{
   const u8=(a:number[])=>Uint8Array.from(a,x=>Math.max(0,Math.min(255,Math.round(x*255))));
-  g.setAttribute('position',new T.BufferAttribute(new Float32Array(this.pos),3));g.setIndex(new T.BufferAttribute(new Uint16Array(this.idx),1));g.computeVertexNormals();
+  g.setAttribute('position',new T.BufferAttribute(new Float32Array(this.pos),3));g.setIndex(new T.BufferAttribute(new Uint16Array(this.idx),1));g.computeVertexNormals();yield;
   const n=g.getAttribute('normal').array as Float32Array,q=new Int8Array(this.n*4),t=this.twin;
   // seams: the corners of a chain take one normal (twice along the chain, there and back)
   const meet=(a:number,b:number)=>{let x=n[a*3]+n[b*3],y=n[a*3+1]+n[b*3+1],z=n[a*3+2]+n[b*3+2];const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;n[a*3]=n[b*3]=x;n[a*3+1]=n[b*3+1]=y;n[a*3+2]=n[b*3+2]=z;};
   for(let i=0;i<t.length;i+=2)meet(t[i],t[i+1]);for(let i=t.length-2;i>=0;i-=2)meet(t[i],t[i+1]);
   for(const [a,b,cx,cy,cz,k] of this.round)for(let i=a;i<b;i++){let x=this.pos[i*3]-cx,y=this.pos[i*3+1]-cy,z=this.pos[i*3+2]-cz;const l=Math.hypot(x,y,z)||1;x=n[i*3]*(1-k)+x/l*k;y=n[i*3+1]*(1-k)+y/l*k;z=n[i*3+2]*(1-k)+z/l*k;const m=Math.hypot(x,y,z)||1;n[i*3]=x/m;n[i*3+1]=y/m;n[i*3+2]=z/m;}
   for(let i=0;i<this.n;i++)for(let k=0;k<3;k++)q[i*4+k]=Math.round(n[i*3+k]*127);
-  g.setAttribute('normal',new T.BufferAttribute(q,4,true));g.setAttribute('color',new T.BufferAttribute(u8(this.col),3,true));g.setAttribute('aM',new T.BufferAttribute(u8(this.m),4,true));g.setAttribute('aP',new T.BufferAttribute(new Float32Array(this.p),3));
+  yield;g.setAttribute('normal',new T.BufferAttribute(q,4,true));g.setAttribute('color',new T.BufferAttribute(u8(this.col),3,true));g.setAttribute('aM',new T.BufferAttribute(u8(this.m),4,true));g.setAttribute('aP',new T.BufferAttribute(new Float32Array(this.p),3));
   return g;}
 }
+/** Every step of a work at once: tests, the bake, what is made before the dive. */
+export function whole<R>(w:Generator<void,R>):R{let r=w.next();while(!r.done)r=w.next();return r.value;}

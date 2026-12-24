@@ -71,9 +71,10 @@ export function createHud(root:HTMLElement,api:HudApi,names:(w:Travel)=>string){
  const move=(e:PointerEvent)=>{if(id!==null&&e.pointerId===id)put(e);else if(eye!==null&&e.pointerId===eye){{const k=perPx(root.clientWidth);api.look(-(e.clientX-ex)*k,-(e.clientY-ey)*k);}went+=Math.hypot(e.clientX-ex,e.clientY-ey);ex=e.clientX;ey=e.clientY;}};
  const lift=(e:PointerEvent)=>{if(id!==null&&e.pointerId===id){id=null;stick.removeAttribute('data-on');stick.style.cssText='';knob.style.transform='';api.steer(0,0,false);}else if(eye!==null&&e.pointerId===eye){eye=null;if(e.type==='pointerup'&&went<12&&e.timeStamp-eyeT<300){if(e.timeStamp-tapped<340){api.reset();tapped=0;}else tapped=e.timeStamp;}}};
  root.addEventListener('pointerdown',press);root.addEventListener('pointermove',move);root.addEventListener('pointerup',lift);root.addEventListener('pointercancel',lift);
+ let more=0;
  return{map,chip,/** The thumb is on the stick. */get steering(){return id!==null;},
   /** Shows the way you travel and the buttons that do something now; touches the page only where something changed. */
-  show(w:Travel,acts:readonly Act[]){paintMode(w);for(const s of SLOTS){const c=slots[s],a=acts.find(x=>x.slot===s)??null,sig=a?[a.id,a.on,a.call,a.rest,a.label].join():'';if(sig===c.sig)continue;const e=c.e;
+  show(w:Travel,acts:readonly Act[]){paintMode(w);let done=false;for(const s of SLOTS){const c=slots[s],a=acts.find(x=>x.slot===s)??null,sig=a?[a.id,a.on,a.call,a.rest,a.label].join():'';if(sig===c.sig)continue;/* one button a picture: three new ones at once are a hitch */if(done){const me=this;cancelAnimationFrame(more);more=requestAnimationFrame(()=>me.show(w,acts));return;}done=true;const e=c.e;
     if(a){if(c.act?.id!==a.id||!c.sig)e.innerHTML=svg(HUD_ICON[a.icon])+(a.id==='kick'?'<svg class="ud-fill" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="34" pathLength="100"/></svg>':'');e.setAttribute('aria-label',a.label);e.title=a.label+' · '+a.key;e.setAttribute('aria-keyshortcuts',a.key);e.toggleAttribute('data-fills',a.id==='kick');e.toggleAttribute('data-lit',!!a.on);e.toggleAttribute('data-call',!!a.call);e.toggleAttribute('data-rest',!!a.rest);if(a.rest)e.setAttribute('aria-disabled','true');else e.removeAttribute('aria-disabled');if(a.on!==undefined&&!a.hold)e.setAttribute('aria-pressed',String(a.on));else e.removeAttribute('aria-pressed');}
     if((!a||c.act&&a.id!==c.act.id)&&e.hasAttribute('data-down'))for(const [who,h] of [...held])if(h.s===s)up(who);
     e.toggleAttribute('data-off',!a);c.act=a;c.sig=sig;}},
@@ -81,5 +82,5 @@ export function createHud(root:HTMLElement,api:HudApi,names:(w:Travel)=>string){
   key(k:string,on:boolean,again:boolean):boolean{const s=({' ':'main',j:'second',k:'third',f:'hand'} as Record<string,Slot>)[k];if(s){if(on){if(!again)down(k,s);}else up(k);return true;}if(k==='q'||k==='z'){raise(k,on?(k==='q'?1:-1):0);return true;}if(k==='escape'&&menu){if(on)shut(true);return true;}if(k==='r'||k==='e'||k==='c'||k==='m'){if(on&&!again)(k==='c'?nextView:k==='m'?flip:changeMode)();return true;}return false;},
   /** All fingers and keys off (the window lost its focus). */
   drop(){for(const who of [...held.keys()])up(who);for(const who of [...lifts.keys()])raise(who,0);},
-  dispose(){clearTimeout(chipT);root.removeEventListener('pointerdown',press);root.removeEventListener('pointermove',move);root.removeEventListener('pointerup',lift);root.removeEventListener('pointercancel',lift);}};}
+  dispose(){cancelAnimationFrame(more);clearTimeout(chipT);root.removeEventListener('pointerdown',press);root.removeEventListener('pointermove',move);root.removeEventListener('pointerup',lift);root.removeEventListener('pointercancel',lift);}};}
 export type Hud=ReturnType<typeof createHud>;
