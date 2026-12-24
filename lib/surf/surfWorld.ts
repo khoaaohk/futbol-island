@@ -14,7 +14,7 @@
  */
 import * as T from 'three';
 import { readTimeOfDay, SET_TIME_EVENT } from '../town/fishing/timeOfDay';
-import { DEFAULT_WAVE, SET_PATTERN, peelZ, seaOf, type Sea, waveSpeed, zOfD, type WaveSpec } from './waveShape';
+import { DEFAULT_WAVE, SET_PATTERN, peelZ, seaOf, setWaveForm, type Sea, waveSpeed, zOfD, type WaveSpec } from './waveShape';
 import { SURF_LIGHT, setSurfLight, surfUniforms, tintLamps, type SurfSky } from './surfLight';
 import { paintSurf } from './surfPaint';
 import { SurfWave, WRAP, type SurfTier } from './surfWave';
@@ -113,9 +113,9 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
     get sky() { return sky; }, set sky(v) { world.setSky(v); },
     get view() { return view; }, set view(v) { if (v !== view) { if (blend < 1) { eye0.copy(camera.position); eye0.z -= peelZ(world.time, spec); } view = v; blend = 0; } },
     get sea() { return sea; },
-    nextWave(more) { const g = sea.gap; sea.no++; sea.heights.shift(); sea.heights.push(more ?? spec.H * SET_PATTERN[(sea.no + 8) % 7]); sea.lag = 1; return g; },
+    nextWave(more) { const g = sea.gap; sea.no++; sea.heights.shift(); sea.heights.push(more ?? spec.H * SET_PATTERN[(sea.no + 8) % 7]); sea.lag = 1; setWaveForm(spec.H, sea.no, clock, 1); return g; },
     ripple(x, z, strength = .5) { U.uRip.value[ripAt].set(x, z, 0, strength); ripAt = (ripAt + 1) % 8; U.uRipN.value = 8; },
-    setSpec(change) { const was = spec; spec = { ...spec, ...change }; if (spec.H !== was.H || spec.peelSpeed !== was.peelSpeed) { const n = seaOf(spec, 0, sea.no); if (sea.lag > .98) n.heights = sea.heights; n.lag = sea.lag; sea = n; } if (spec.dir !== was.dir) { setSurfLight(U, sky, spec.dir); dome.set(sky, spec.dir); } wave.setSpec(spec, SURF_LIGHT[sky].through); foam.setSpec(spec); mist.setSpec(spec); trail.setSpec(spec); backdrop.setDir(spec.dir); },
+    setSpec(change) { const was = spec; spec = { ...spec, ...change }; if (spec.H !== was.H || spec.peelSpeed !== was.peelSpeed) { const n = seaOf(spec, 0, sea.no); if (sea.lag > .98) n.heights = sea.heights; n.lag = sea.lag; sea = n; } if (spec.dir !== was.dir) { setSurfLight(U, sky, spec.dir); dome.set(sky, spec.dir); } wave.setSpec(spec, SURF_LIGHT[sky].through); foam.setSpec(spec); mist.setSpec(spec); trail.setSpec(spec); setWaveForm(spec.H, sea.no, clock, sea.lag); backdrop.setDir(spec.dir); },
     setTier(t) {
       if (t === tier) return; tier = t; paint.need(t); const mine = ++swaps;
       // the new water is built beside the old one, which stays until its shaders are there
@@ -135,6 +135,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
       U.uRun.value.set(time % 3600, wrap(time * waveSpeed(spec.H)), wrap(z), spec.hollow);
       wave.mesh.position.z = foam.group.position.z = mist.mesh.position.z = z;
       if (world.autoCamera) autoCamera(dt, time);
+      setWaveForm(spec.H, sea.no, clock + d, sea.lag); // before the ride asks: board, hand and lens stand on what is drawn
       hooks.forEach(fn => fn(d, time, world));
       { // the sea round the wave: the clock and the way over the ground may be the ride's own (it writes uRun)
         const t = U.uRun.value.x, dt = Math.min(.1, Math.max(0, t - clock)); clock = t; if (sea.lag > 0) sea.lag = Math.max(0, sea.lag - dt / 6); sea.clock = t; const ran = ((U.uRun.value.y - sea.run + WRAP * 2.5) % WRAP) - WRAP / 2; sea.run = U.uRun.value.y;
