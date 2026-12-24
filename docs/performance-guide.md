@@ -686,6 +686,13 @@ rendered frames, CDP TaskDuration and a heap *sampling* profile that counts coll
   4x MSAA target), the blur within noise. Reduced work, not a measured iPhone result: no real device was used.
 - Tradeoff: the 0.82 target is not shown for the dive on a phone in every run (0.69 to 0.91), so the far blur stays off there by default.
 
+## Dive spots in the water of the new sea (`sea_surf`, Dec 23 2026, branch `dive-match`, not deployed)
+
+`lib/graphics/diveSea.ts` (in the dive room's own lazy chunk), only with `sea_surf`; without it every shader text, number and shape is the old one (`BASE=a31d627c6 node tests/dive-sea.cjs`).
+- Out: three's lamps, the tone curve and the fog per pixel, 8 sines of the old light net. In: the reef's light baked once into its vertex colours, fish and plants lit per vertex, one read of one 128 x 128 picture (64 KB + mips, painted at the dive, freed with the room).
+- Lesson: `texture2D` / `texture` with an automatic mip level doubled the reef's and the ceiling's cost here (Mac GPU, ANGLE Metal); `textureLod` with a level worked out from the distance cost next to nothing.
+- Measured (Mac GPU, both rooms interleaved on one page, 1755 x 3420, quarter / median ms a frame, busy machine): Captain's Cup 0.39 / 0.53 -> 0.31 / 0.42, Paul's Grotto 0.21 / 0.24 -> 0.19 / 0.21, Moon Arch 0.33 / 0.49 -> 0.27 / 0.36, Ray Meadow lite 0.26 / 0.34 -> 0.26 / 0.30. Same draws and triangles. It proves nothing about iPhone heat: no phone run.
+
 ## Underwater visual pass: the reef room (Nov 18 2026, local, not deployed)
 
 Owner: "improve the visuals of the under water scene. make it more dynamic and more visually appealing"; heat must not increase.
