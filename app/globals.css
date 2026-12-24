@@ -142,7 +142,7 @@
 .local-overview .minimap-terrain>rect:first-child{fill:#314f43;opacity:.07;}
 .local-overview .minimap-terrain>polygon{fill:#e5dcc3;fill-opacity:.28;stroke:#526659;stroke-opacity:.35;}
 .local-overview .minimap-terrain>rect:not(:first-child){fill:#526659;opacity:.5;}
-.local-overview .minimap-terrain>g>rect{fill:#526659;fill-opacity:.3;stroke:#314f43;}
+.local-overview .minimap-terrain>g:not([data-comic-map=sea])>rect{fill:#526659;fill-opacity:.3;stroke:#314f43;}
 .local-overview .minimap-terrain text{fill:#314f43;stroke:#e5dcc3;stroke-width:2px;}
 .local-overview .minimap-terrain>circle{fill:#526659;stroke:#314f43;}
 .local-overview>g[aria-label="Your position"] circle:first-child{fill:#314f43;}
