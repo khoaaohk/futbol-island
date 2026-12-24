@@ -726,7 +726,7 @@ export function gaitWanted(q=typeof location==='undefined'?'':location.search){t
  *  lag_far on by default there (?lag_far=0 off); flip only after the build + audit + a real phone (FAR-4.md).
  *  REL-10: the runtime now takes the tier controller (tier.ts: MID draws the stand-ins by default); farOn / wholeOn are kept as the
  *  live rule for the WEAK / desktop tiers (tier.ts reproduces them; tests/whole-tiers.cjs checks the two agree). */
-export const FAR_DEFAULT=true;
+export const FAR_DEFAULT=false;
 export function farOn(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&(p.get('lag_far')==='1'||FAR_DEFAULT&&p.get('lag_far')!=='0');}catch{return false;}}
 /** ONE-ARM: lag_onehill, default ON: the hill drawn once more, lower, where the lens looks out of a steep bank; =0 = the gap stays open (tests/camviews-ride.cjs) */
 export function hillWanted(q=typeof location==='undefined'?'':location.search){try{const p=new URLSearchParams(q);return p.get('lag')!=='0'&&p.get('lag_onehill')!=='0';}catch{return true;}}
