@@ -19,6 +19,8 @@ import {retryImport} from '../retryImport';
 import type {SandPorts,SandPromptArgs,SandSlot} from '../town/sandLazy';
 import type {SurfRoom} from './islandRoom';
 
+/** The Surf button stands beside you, not on your head. */
+const PILL={x:SPOTS.gate.x+2.1,z:SPOTS.gate.z} as const;
 const CHECK_MS=250,SEE=370,/** m round a pill's spot */REACH={gate:4.2,home:2.6},SEA_Y=-.43;
 /** Where a deck point is in the world. */
 export const deckToWorld=(x:number,z:number)=>({x:POINT.x+x,z:POINT.z+z});
@@ -72,7 +74,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
   if(!standing||!c.canEnter){surf&&c.hide(surf,!opening);home&&c.hide(home,true);return null;}
   surf??=pill(c,'data-surf-go','Surf','Surf at The Point',()=>void enter());home??=pill(c,'data-surf-home','Back to the beach','Back to North Beach',()=>{ports.go?.('surf-beach');});
   const lx=c.x-POINT.x,lz=c.z-POINT.z,dg=Math.hypot(lx-SPOTS.gate.x,lz-SPOTS.gate.z),dh=Math.hypot(lx-SPOTS.home.x,lz-SPOTS.home.z),which=dg<REACH.gate?'gate':dh<REACH.home?'home':null,key=which&&'surf:'+which;
-  show(c,surf,opening||which==='gate'&&c.focusKey===key,SPOTS.gate,1.6);show(c,home,!opening&&which==='home'&&c.focusKey===key,SPOTS.home,1.9);if(which==='gate'&&!opening)label();
+  show(c,surf,opening||which==='gate'&&c.focusKey===key,PILL,1.25);show(c,home,!opening&&which==='home'&&c.focusKey===key,SPOTS.home,1.9);if(which==='gate'&&!opening)label();
   return key?{key,distance:which==='gate'?dg:dh}:null;};
  const hook={get load(){return load;},get room(){return room;},enter,marks,fetchGame,ready};(window as unknown as {__surfIsle?:unknown}).__surfIsle=hook;
  return()=>{gone=true;hush();slot.s=undefined;room?.dispose();room=null;surf?.remove();home?.remove();offDeck();delete places.surf;delete places['surf-beach'];if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea])m.geometry.dispose();mat.dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};

@@ -74,7 +74,11 @@ export function pointGeometry(){const p=new Parts();
  return p.done();}
 /** The ball on its rope, hanging from y 0. */
 export function ballGeometry(){const p=new Parts(),{g,dark}=football(.27);p.rod(0,-1.05,0,.022,2.1,'#b98f62',undefined,.022,5);p.add(g,0,-2.35,0,i=>dark[i]?'#25304a':'#ffffff');return p.done();}
-export const pointMaterial=()=>new T.MeshLambertMaterial({vertexColors:true});
+/** What stands up on the deck (gate, shade, flag) dissolves close to the lens: turn round at the gate and the board's back would fill the screen. */
+export function pointMaterial(){const m=new T.MeshLambertMaterial({vertexColors:true});
+ m.onBeforeCompile=s=>{s.vertexShader='varying vec2 vNear;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vNear=vec2(position.y,-mvPosition.z);');
+  s.fragmentShader='varying vec2 vNear;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(vNear.x>.6&&vNear.y<6.4){vec2 c=mod(floor(gl_FragCoord.xy),4.);float d=fract(dot(c,vec2(.25,.0625))*1.+mod(c.x*2.+c.y*3.,4.)*.25);if(smoothstep(4.8,6.4,vNear.y)<=d+.03)discard;}');};
+ m.customProgramCacheKey=()=>'surf-point-near';return m;}
 
 export const FAR={rows:18,/** the waves live north of anyone who swims from the deck (60 m) and of the edge of the world */from:-790,to:-512,speed:2.1} as const;
 /** Foam round the deck and the far waves. `aWave` = phase, height (0 = foam), along -1..1, how far in front of the crest. World metres, y above the sea. */
