@@ -96,6 +96,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  const r=renderer as unknown as {render:(s:T.Object3D,c:T.Camera)=>void};let probing=false,moving=0,calls=0,seenCalls=-1,mineNow:unknown=null,unhook=()=>{};
  const hook=()=>{const was=r.render,mine=(s:T.Object3D,c:T.Camera)=>{if(probing){probing=false;return;}calls++;if(phase==='gone'||inIsland||s!==island||c!==town||renderer.getRenderTarget()){was.call(renderer,s,c);return;}
   const now=performance.now(),dt=last?Math.min(.1,(now-last)/1000):1/30;if(phase!=='making'&&phase!=='ready'&&last)stats.worst=Math.max(stats.worst,now-last);last=now;const own=()=>{inIsland=true;try{was.call(renderer,s,c);}finally{inIsland=false;}};
+  if((phase!=='ready'&&phase!=='making')!==crossing)cross(!crossing);
   if(guardOn&&phase==='ready'&&!down.size&&!keysDown.size&&now>quiet)hands(false);
   if(phase==='making'||phase==='ready'){const a=now;do{const j=queue.shift(),b=performance.now();if(j){jobs++;j();const ms=performance.now()-b;if(ms>14)slow.push([jobs,Math.round(ms)]);}else if(!world?.work())break;}while(performance.now()-a<(waiting?HURRY:BUDGET));stats.worstMake=Math.max(stats.worstMake,performance.now()-a);
    if(world&&now>moving){moving=now+400;if(waiting&&phase==='ready'&&world.hole>=20&&dive())return mine(s,c);if(seaHere(sea.at.x,sea.at.z)&&sea.water.inWater)world.near(sea.seen.x-ORIGIN.x,sea.seen.z-ORIGIN.z,body?.rotation.y??0);}own();return;}
@@ -118,7 +119,9 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  /** While both worlds take turns nothing may come between: looked at every picture, not five times a second. */
  const watch=()=>{let n=calls,still=0;const f=()=>{if(phase!=='in'&&phase!=='out')return;still=calls===n?still+1:0;n=calls;if(still>1&&r.render!==mineNow){hook();still=0;}requestAnimationFrame(f);};requestAnimationFrame(f);};
  function finish(){if(world)world.input.rise=0;home();phase='ready';hold=false;shot?.dispose();shot=null;moving=0;}
- function dispose(){if(phase==='gone')return;const inside=phase==='play'||phase==='rise';phase='gone';removeEventListener('resize',turned);if(inside||css){setRatio(ratioWas);home();const c=cover;cover=null;c?.();}slot.i=false;clearInterval(guard);hands(false);unhook();page.dispose();host.remove();shot?.dispose();dot.dispose();mat.dispose();quad.geometry.dispose();queue.length=0;onGone();}
+ /** The island's Explore button hangs over the dive spot: not on the glass while you go down and come up. */
+ let crossing=false;function cross(on:boolean){crossing=on;const b=document.querySelector<HTMLElement>('[data-dive-go]');if(b)b.style.visibility=on?'hidden':'';}
+ function dispose(){if(phase==='gone')return;cross(false);const inside=phase==='play'||phase==='rise';phase='gone';removeEventListener('resize',turned);if(inside||css){setRatio(ratioWas);home();const c=cover;cover=null;c?.();}slot.i=false;clearInterval(guard);hands(false);unhook();page.dispose();host.remove();shot?.dispose();dot.dispose();mat.dispose();quad.geometry.dispose();queue.length=0;onGone();}
  return{dive,/** Dive as soon as the sea is there. */wait(on_:boolean){waiting=on_;},dispose,stats,slow,up,get world(){return world;},get phase(){return phase;},get glass(){return glassNow;},get k(){return k;},get inside(){return phase!=='making'&&phase!=='ready'&&phase!=='gone';}};
 }
 export type UnderRoom=ReturnType<typeof createUnderRoom>;
