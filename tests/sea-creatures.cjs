@@ -55,11 +55,20 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
   const walk=S=>{const out={x:0,z:0},was={x:0,z:0};let worst=0,turn=0,yaw=null;for(let i=0;i<3000;i++){S.update(1/30,false,cam,p);S.schools.at(0,0,out);const e=S.regions[0].bodies.instanceMatrix.array,y=Math.atan2(-e[2],e[0]);if(i){worst=Math.max(worst,Math.hypot(out.x-was.x,out.z-was.z));turn=Math.max(turn,Math.abs(Math.atan2(Math.sin(y-yaw),Math.cos(y-yaw))));}yaw=y;Object.assign(was,out);}assert.ok(S.stats.updated>0);return {worst,turn};};
   const n=walk(on),o=walk(off);assert.ok(n.worst<.12,'moves '+n.worst+' m a step, before '+o.worst);assert.ok(n.turn<.05&&n.turn<=o.turn,'turns '+n.turn+' rad a step, before '+o.turn);console.log('     a shark: '+n.worst.toFixed(3)+' m, '+n.turn.toFixed(3)+' rad a step at most (before '+o.worst.toFixed(3)+' m, '+o.turn.toFixed(3)+')');});
 
+ ok('a whale and the six sharks of the causeway in one view: under + 6 000 triangles; the blow is one see-through card, drawn only while it hangs in the air',()=>{
+  const old={shark:tris(OFF('lib/graphics/whaleShark.ts').whaleSharkGeometry()),hump:tris(OFF('lib/graphics/humpback.ts').humpbackGeometry())},r=K.schoolOf('reef-shark').model.all/3-(()=>{const b=OFF('lib/graphics/caySharks.ts').createCaySharks(new T.Scene(),{phone:true}).regions[0];return tris(b.fins.geometry)+tris(b.bodies.geometry);})();
+  const a=tris(K.whaleModel('whale-shark').near)-old.shark+6*r,b=tris(K.whaleModel('humpback').near)+2-old.hump+6*r;console.log('     + '+a+' with a whale shark, + '+b+' with a humpback');assert.ok(Math.max(a,b)<6000);
+  const w=ON('lib/graphics/whaleShark.ts').createWhaleShark(new T.Scene(),{loop,id:'t',kind:'humpback'}),mist=w.mesh.getObjectByName('humpback-blow');w.actor.t=0;let on=0;for(let i=0;i<30*62;i++){w.update(1/30,false,every,{x:0,z:0});if(mist.visible)on++;}assert.ok(on/30>6&&on/30<7.2,'in the air '+on/30+' s of 62');assert.ok(!mist.material.depthWrite&&mist.material.transparent);w.dispose();});
+
+ ok('mantas: near a swimmer they go higher and lean over to them, now and then; far from one they do as before',()=>{
+  const c=ON('lib/graphics/cayMantas.ts').createCayMantas(new T.Scene(),{phone:true}),r=c.islands[0],m=new T.Matrix4(),go=near=>{let up=0,lean=0,n=0;const tr=r.tracks[0],p={x:0,z:0};for(let i=0;i<30*60;i++){const a=tr.loop.points[tr.k-1];p.x=a.x+(near?3:60);p.z=a.z;c.update(1/30,false,every,p);if(i>300){r.under.getMatrixAt(0,m);if(m.determinant()<1e-6)continue;up+=m.elements[13];n++;lean=Math.max(lean,Math.abs(tr.tilt));}}return {up:up/n,lean};};
+  const far=go(false),near=go(true);assert.ok(near.up-far.up>.25,'higher by '+(near.up-far.up).toFixed(2));assert.ok(near.lean>.3&&near.lean<.7,'leans '+near.lean);assert.ok(far.lean<.02);});
+
  ok('the exchange: every melted near point lies on the far mesh',()=>{
   for(const k of ['whale-shark','humpback']){const m=K.whaleModel(k),a=m.near.getAttribute('aFar'),s=m.near.getAttribute('aSkin'),b=new T.Box3().setFromBufferAttribute(m.far.getAttribute('position')).expandByScalar(.02),f=m.far.getAttribute('position');const q=new T.Vector3(),e=new T.Vector3();let worst=0;
-   for(let i=0;i<a.count;i++){if(s.getX(i)===K.PART.mist)continue;q.fromBufferAttribute(a,i);assert.ok(b.containsPoint(q));}
+   for(let i=0;i<a.count;i++){q.fromBufferAttribute(a,i);assert.ok(b.containsPoint(q));}
    // and each far corner is some near vertex's target
-   for(let i=0;i<f.count;i++){if(m.far.getAttribute('aSkin').getX(i)===K.PART.mist)continue;q.fromBufferAttribute(f,i);let d=1e9;for(let j=0;j<a.count;j++)d=Math.min(d,e.fromBufferAttribute(a,j).distanceTo(q));worst=Math.max(worst,d);}assert.ok(worst<.06,k+' '+worst);}});
+   for(let i=0;i<f.count;i++){q.fromBufferAttribute(f,i);let d=1e9;for(let j=0;j<a.count;j++)d=Math.min(d,e.fromBufferAttribute(a,j).distanceTo(q));worst=Math.max(worst,d);}assert.ok(worst<.06,k+' '+worst);}});
 
  ok('no jumps: six minutes of each whale and of a school, 30 steps a second',()=>{
   for(const kind of ['whale-shark','humpback']){const w=ON('lib/graphics/whaleShark.ts').createWhaleShark(new T.Scene(),{loop,id:'t',kind});w.update(.03,false,every,{x:0,z:0});const p=w.mesh.position.clone(),q=w.mesh.quaternion.clone();let step=0,turn=0,top=-9,low=9,splash=0,blow=0,bend=w.actor.uniforms.uBeat.value.clone(),jerk=0;

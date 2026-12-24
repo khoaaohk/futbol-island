@@ -79,12 +79,12 @@ function addWingWave(material:T.Material,uniform:{value:number}){
  material.onBeforeCompile=shader=>{shader.uniforms.uMantaTime=uniform;patchSeaVeil(shader,uniform,comic?{vertexHead:'attribute float aPhase;uniform float uMantaTime;'+vary,vertexAnim:COMIC_RAY_VERTEX+WING_WAVE,fragmentHead:vary+CS_FRAG_HEAD,colorBody:comicRay(lit)}:{vertexHead:'attribute float aPhase;uniform float uMantaTime;',vertexAnim:WING_WAVE});};
  material.customProgramCacheKey=()=>'manta-wing-wave-sea'+(comic?lit?'-comic-lit':'-comic':'');
 }
-type Track={loop:RayLoop;/** The drawn size (SCALE × the loop's own scale: open-sea eagle / sting rays are smaller). */scaleV:T.Vector3;lengths:number[];total:number;u:number;k:number;phase:number;/** Held by a rider (water P1b, lib/town/water/animalRides.ts): the ride owns `u`. */ridden:boolean;/** Free (steered ride / swim back, animalRides.ts): the ride owns the pose (fx, fz, fyaw) instead of the loop. */free:boolean;fx:number;fz:number;fyaw:number;/** The drawn (tick-interpolated) pose while free, the ride's bank, and how far it has risen to the rider's seat (0..1, animalRides.ts RIDE_RISE). */dx:number;dz:number;dyaw:number;bank:number;rise:number;/** The dart after a ride (animalRides.ts DART_*): speed multiplier, sideways offset (m, + = right), extra heading. */boost:number;bend:number;bendYaw:number;/** sea_surf: the eased heading and lean of the detailed manta */yawS:number;lean:number;box:{minX:number;maxX:number;minZ:number;maxZ:number};sphere:T.Sphere};
+type Track={loop:RayLoop;/** The drawn size (SCALE × the loop's own scale: open-sea eagle / sting rays are smaller). */scaleV:T.Vector3;lengths:number[];total:number;u:number;k:number;phase:number;/** sea_surf: how far it has come up for a swimmer, and the wing it dips to them. */near:number;tilt:number;/** Held by a rider (water P1b, lib/town/water/animalRides.ts): the ride owns `u`. */ridden:boolean;/** Free (steered ride / swim back, animalRides.ts): the ride owns the pose (fx, fz, fyaw) instead of the loop. */free:boolean;fx:number;fz:number;fyaw:number;/** The drawn (tick-interpolated) pose while free, the ride's bank, and how far it has risen to the rider's seat (0..1, animalRides.ts RIDE_RISE). */dx:number;dz:number;dyaw:number;bank:number;rise:number;/** The dart after a ride (animalRides.ts DART_*): speed multiplier, sideways offset (m, + = right), extra heading. */boost:number;bend:number;bendYaw:number;/** sea_surf: the eased heading and lean of the detailed manta */yawS:number;lean:number;box:{minX:number;maxX:number;minZ:number;maxZ:number};sphere:T.Sphere};
 function track(loop:RayLoop,start:number,phase:number):Track{
  const lengths=[0],n=loop.points.length;for(let i=1;i<=n;i++){const a=loop.points[i-1],b=loop.points[i%n];lengths.push(lengths[i-1]+Math.hypot(b.x-a.x,b.z-a.z));}
  const xs=loop.points.map(p=>p.x),zs=loop.points.map(p=>p.z),box={minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
  const b3=new T.Box3(new T.Vector3(box.minX-4,WATER-3,box.minZ-4),new T.Vector3(box.maxX+4,WATER+3,box.maxZ+4));
- const total=lengths[n],s=SCALE*(loop.scale??1);return {loop,scaleV:new T.Vector3(s,s,s),lengths,total,u:start*total,k:1,phase,ridden:false,free:false,fx:0,fz:0,fyaw:0,dx:0,dz:0,dyaw:0,bank:0,rise:0,boost:1,bend:0,bendYaw:0,yawS:NaN,lean:0,box,sphere:b3.getBoundingSphere(new T.Sphere())};
+ const total=lengths[n],s=SCALE*(loop.scale??1);return {loop,scaleV:new T.Vector3(s,s,s),lengths,total,u:start*total,k:1,phase,ridden:false,free:false,fx:0,fz:0,fyaw:0,dx:0,dz:0,dyaw:0,bank:0,rise:0,boost:1,bend:0,bendYaw:0,yawS:NaN,lean:0,near:0,tilt:0,box,sphere:b3.getBoundingSphere(new T.Sphere())};
 }
 const boxDistance=(b:{minX:number;maxX:number;minZ:number;maxZ:number},x:number,z:number)=>Math.hypot(Math.max(b.minX-x,0,x-b.maxX),Math.max(b.minZ-z,0,z-b.maxZ));
 
@@ -135,6 +135,8 @@ export function createCayMantas(scene:T.Scene,options:RayGroupsOptions={}){
  function endEvent(r:Island){r.event.active=false;r.surface.visible=false;r.next=MANTA_EVENT.minGap+hash(r.events*5.7+r.tracks[0].phase)*MANTA_EVENT.spread;}
  /** The breach splash's ring FX (comic look only, setFx). */
  let fx:{splash:(x:number,y:number,z:number)=>void}|null=null;
+ /** Where the player is (update), and how much the manta being placed has come up for them. */
+ const who={x:0,z:0};let swim=0;
  function place(r:Island,dt:number,reduced:boolean){
   r.time+=dt;
   if(reduced){if(r.event.active)endEvent(r);}
@@ -150,7 +152,9 @@ export function createCayMantas(scene:T.Scene,options:RayGroupsOptions={}){
    // Ridden (Oct 20 2026, user: "same with ray"): it rises (rise 0 → 1 at RIDE_RISE) until its back is RIDE_BACK.manta under the
    // water line, right under the rider's seat (animalRides.ts RIDE_GRIP), banks with the steered turns, and sinks back after.
    if(dt>0)t.rise+=((t.ridden?1:0)-t.rise)*(1-Math.exp(-dt*RIDE_RISE));
-   const swimDepth=MANTA_DEPTH.mean+MANTA_DEPTH.bob*Math.sin(r.time*.5+t.phase),deep=WATER-MANTA_DEPTH.top-(swimDepth+(RIDE_BACK.manta-swimDepth)*t.rise);
+   // the detailed manta (sea_surf) goes a little higher near a swimmer, and now and then dips the wing on that side: its back and marks turn to them
+   let tilt=0;if(school&&!t.free){const g=school.greet(t,who.x-a.x-dx*f,who.z-a.z-dz*f,yaw,r.time,t.ridden?0:1,dt);tilt=t.tilt*(1-t.rise);swim=g;}else swim=0;
+   const plain=MANTA_DEPTH.mean+MANTA_DEPTH.bob*Math.sin(r.time*.5+t.phase),swimDepth=plain+(.72+(plain-MANTA_DEPTH.mean)*.35-plain)*swim,deep=WATER-MANTA_DEPTH.top-(swimDepth+(RIDE_BACK.manta-swimDepth)*t.rise);
    pos.set(a.x+dx*f,deep,a.z+dz*f);
    if(t.free){pos.x=t.dx;pos.z=t.dz;yaw=t.dyaw-Math.PI/2;}// steered (animalRides.ts): the drawn (tick-interpolated) pose
    else if(t.bend!==0){const l=Math.hypot(dx,dz)||1;pos.x+=dz/l*t.bend;pos.z-=dx/l*t.bend;}// the dart's sideways bend (right of the heading)
@@ -161,7 +165,7 @@ export function createCayMantas(scene:T.Scene,options:RayGroupsOptions={}){
     const s=Math.min(1,ev.t/ev.duration),arc=Math.sin(Math.PI*s);let pitch=0,roll=0;const own=pos.y;
     if(ev.kind==='breach'){const h=-.9+3.3*arc;airborne=h>.1;pos.y=WATER+h;pitch=Math.atan2(3.3*Math.PI/ev.duration*Math.cos(Math.PI*s),t.loop.speed*2)*.75;roll=.25*arc*ev.side;}
     else{pos.y=WATER-.32;roll=.38*arc*ev.side;}
-    if(school){/* it leaves its own depth and goes back to it: no jump at either end */const k=school.blend(s);pos.y=own+(pos.y-own)*k;roll=roll*k+lean*(1-k);pitch*=ev.kind==='breach'?1:k;}
+    if(school){/* it leaves its own depth and goes back to it: no jump at either end */const k=school.blend(s);pos.y=own+(pos.y-own)*k;roll=roll*k+(lean+tilt)*(1-k);pitch*=ev.kind==='breach'?1:k;}
     e.set(roll,yaw,pitch,'YZX');q.setFromEuler(e);m.compose(pos,q,t.scaleV);r.surface.setMatrixAt(0,m);r.surface.instanceMatrix.needsUpdate=true;
     // Comic look: a breach leaves and re-enters the sea with a splash (the island's pooled rings, ballEffects.splash; set by Town.tsx).
     if(fx&&dt>0&&ev.kind==='breach'&&airborne!==r.airWas){r.airWas=airborne;fx.splash(pos.x,WATER,pos.z);}
@@ -169,14 +173,14 @@ export function createCayMantas(scene:T.Scene,options:RayGroupsOptions={}){
    }
    // The ride's bank: a roll about the long axis through the BACK (MANTA_DEPTH.top above the centre), so the rider's seat stays put.
    const bank=t.free?t.bank*RIDE_BANK.manta:0;if(bank!==0){const h=MANTA_DEPTH.top,zl=-h*Math.sin(bank);pos.y+=h*(1-Math.cos(bank));pos.x+=zl*Math.sin(yaw);pos.z+=zl*Math.cos(yaw);}
-   e.set(bank+(surfacing?0:lean),yaw,0,'YZX');q.setFromEuler(e);m.compose(pos,q,airborne||surfacing?zero:t.scaleV);r.under.setMatrixAt(i,m);
+   e.set(bank+(surfacing?0:lean+tilt),yaw,0,'YZX');q.setFromEuler(e);m.compose(pos,q,airborne||surfacing?zero:t.scaleV);r.under.setMatrixAt(i,m);
   }
   r.under.instanceMatrix.needsUpdate=true;
  }
  let clock=0;
  /** Called from the island's frame update with the frustum the sharks just built. */
  function update(dt:number,reduced:boolean,frustum:T.Frustum,player:{x:number;z:number}){
-  stats.awake=stats.updated=stats.surfacing=stats.visibleIslands=0;let moved=false;
+  stats.awake=stats.updated=stats.surfacing=stats.visibleIslands=0;let moved=false;who.x=player.x;who.z=player.z;
   for(const r of islands){
    // Ridden or steered (animalRides.ts) a manta can leave its loop's fixed bound: never hidden or culled while held.
    r.group.visible=r.active>0&&(r.ridden||boxDistance(r.box,player.x,player.z)<DRAW);r.under.frustumCulled=!r.ridden;if(!r.group.visible)continue;stats.visibleIslands++;
