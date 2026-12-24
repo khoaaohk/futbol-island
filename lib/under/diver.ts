@@ -6,7 +6,7 @@ import {beanBodyDims} from '../graphics/beanSkin';
 import {BEAN_PRESETS,DEFAULT_CUSTOMIZATION,beanLookFor,playerOutfit,sanitizeCustomization,type CharacterCustomization} from '../town/customization';
 import type {SwimRigPose} from '../graphics/swimPose';
 import type {SwimState} from './swim';
-import {foldedPack} from './pack';
+import {foldedPack,NOZZLES} from './pack';
 /** While the submarine opens round you, carries you or folds up: 0..1 whole, 0..1 upright, 0..1 seated, how the hull is turned, the wheel (-1..1). */
 export type Ride={k:number;up:number;seat:number;turn:T.Quaternion;wheel:number};
 /** The look chosen on the island, read only. */
@@ -36,33 +36,43 @@ export function createDiver(){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();gone.push(g);for(const n of ['left-ankle','right-ankle'])joint(n).add(new T.Mesh(g,mat));}
  // The backpack you wear on the island. When something comes out of it, the pack itself goes along (sub.ts) and the straps slip off.
  const pack=foldedPack(rig.root,playerOutfit(look)),packMesh=pack?new T.Mesh(pack.geometry,mat):null;if(pack&&packMesh){packMesh.name='diver-pack';packMesh.frustumCulled=false;packMesh.position.copy(pack.at);joint('armor-torso').add(packMesh);gone.push(pack.geometry);}
+ // The same pack with its tanks: shown instead of the other while the water jetpack is out.
+ const jetMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),jets=pack?new T.Mesh(pack.jets,jetMat):null;if(pack&&jets){jets.name='diver-jets';jets.frustumCulled=false;jets.visible=false;jets.position.copy(pack.at);jets.morphTargetInfluences=[0,0];joint('armor-torso').add(jets);gone.push(pack.jets,jetMat);}
+ const nozzles=NOZZLES.map(()=>new T.Vector3());let kicked=9;
  const wear=(k:number)=>{if(!pack||!packMesh)return;const all=pack.geometry.getAttribute('position').count,off=Math.min(1,k/.16);packMesh.visible=off<1;if(k>0)pack.geometry.setDrawRange(pack.body,all-pack.body);else pack.geometry.setDrawRange(0,all);packMesh.scale.setScalar(1-.45*off*off);};
  const arms=['left','right'].map(n=>({shoulder:joint(n+'-shoulder'),elbow:joint(n+'-elbow')})),own=new T.Quaternion();
  const pose:SwimRigPose={w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'clean',shake:0,under:0,tilt:0,glide:0,bank:0,bob:0},motion={facing:0,swim:pose,turnSmoothing:5};
  const hips=['left-hip','right-hip'].map(joint),knees=['left-knee','right-knee'].map(joint),ankles=['left-ankle','right-ankle'].map(joint),head=joint('player-chest');let phase=0,joy=0,calm=0,rest=0,gaze=0,face:'happy'|'neutral'='neutral';
  const mouth=new T.Vector3(),MOUTH=new T.Vector3();{const d=beanBodyDims((look as {build?:'regular'}).build??'regular');MOUTH.set(.05,d.faceY-d.faceRY*.55-(d.attach.headTop.y-d.attach.chest.headTop.y),.36);}
  const show=(e:'happy'|'neutral')=>{if(e!==face){face=e;rig.setExpression(e);}};
- return{root,rig,/** Shirt and shorts: the submarine wears them too. */colours:{colour:playerOutfit(look).shirt,second:playerOutfit(look).shorts},/** The backpack: its model and where it is. */pack,packMesh,/** Where the bubbles come from (world). */mouth,face:show,
+ return{root,rig,/** Shirt and shorts: the submarine wears them too. */colours:{colour:playerOutfit(look).shirt,second:playerOutfit(look).shorts},/** The backpack: its model and where it is. */pack,packMesh,/** Where the bubbles come from (world). */mouth,face:show,/** Where the water leaves the tanks (world). */nozzles,jets,
+  /** A pass: one leg swings through. */
+  kick(){kicked=0;},
   /** A found football: a happy turn. */
   cheer(){joy=1.6;show('happy');},
   frame(s:SwimState,dt:number,reduced:boolean,side=1,ride:Ride|null=null){const up=ride?.up??0,seat=ride?.seat??0;
-   const top=s.atTop;joy=Math.max(0,joy-dt);
+   const top=s.atTop,J=ride?0:s.jet,B=s.brake*J;joy=Math.max(0,joy-dt);kicked+=dt;
    // Swimming: flat in the water, long kicks from the hip, arms back in the glide, a few strokes when setting off; the head looks where
    // you steer. Resting: the body comes upright, turns half round to you, looks about and waves once.
-   calm=ride||s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>.5?1:0;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6||seat>.5&&s.speed>5?'happy':'neutral');
+   calm=ride||J>.1||s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>.5?1:0;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6||seat>.5&&s.speed>5?'happy':'neutral');
    gaze+=((s.yawV*.55+rest*.45*Math.sin(s.time*.7))-gaze)*(1-Math.exp(-dt*3));
-   pose.kind=!top&&rest<.5&&(s.under>.12||s.speed>1.2)?'crawl':'tread';pose.under=Math.min(1,s.under*1.6)*(1-rest)*(1-up);if(up>.3)pose.kind='tread';
+   pose.kind=!top&&rest<.5&&(s.under>.12||s.speed>1.2)?'crawl':'tread';pose.under=Math.min(1,s.under*1.6)*(1-rest)*(1-up)*(1-.75*B);if(up>.3||B>.5)pose.kind='tread';
    pose.wave=calm>2.2&&calm<4.6&&!reduced?Math.sin(Math.min(1,(calm-2.2)/.4,(4.6-calm)/.4)*1.5708):0;pose.emoteT=calm;
    pose.effort=top?Math.min(1,s.speed/3):.12+.30*s.effort*Math.max(0,1-s.speed/3.6);phase+=dt*(top?4.4:2.4+3.0*s.effort);pose.phase=phase;pose.bob=top?.05*Math.sin(s.time*1.6):0;
-   const flat=Math.min(1,s.under*1.4)*(1-rest)*(1-up),spin=joy>0&&!reduced?(1-joy/1.6):0,turn=spin*spin*(3-2*spin)*Math.PI*2;
-   root.position.set(s.x,s.y+rest*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat,s.yaw-rest*2.7*side,s.roll*1.3-turn*(1-rest),'YXZ');rig.root.position.y=-1;
+   const flat=Math.min(1,s.under*1.4)*(1-rest)*(1-up)*(1-.7*B),spin=joy>0&&!reduced?(1-joy/1.6):0,turn=spin*spin*(3-2*spin)*Math.PI*2;
+   root.position.set(s.x,s.y+rest*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat,s.yaw-rest*2.7*side,s.roll*1.3-turn*(1-rest)+s.spin,'YXZ');rig.root.position.y=-1;
+   if(s.loop){const R=.8,f=R*Math.sin(s.loop);root.rotation.x-=s.loop;root.position.x+=Math.sin(s.yaw)*f;root.position.z+=Math.cos(s.yaw)*f;root.position.y+=R*(1-Math.cos(s.loop));}
    rig.update(0,0,dt,s.time,reduced,motion);rig.root.position.set(0,-1,0);
    if(ride){own.copy(root.quaternion);root.quaternion.slerpQuaternions(own,ride.turn,seat);root.scale.setScalar(1-.06*seat);/* dry in the dome: the mask comes off, your own face shows */const off=Math.max(.001,1-Math.max(0,seat-.35)/.5);mask.visible=off>.01;mask.scale.setScalar(off);
     // seated: knees up, both hands on the wheel, the head leads into the turn
     const m=(o:T.Object3D,x:number,y:number,z:number)=>{o.rotation.x+=(x-o.rotation.x)*seat;o.rotation.y+=(y-o.rotation.y)*seat;o.rotation.z+=(z-o.rotation.z)*seat;};for(let i=0;i<2;i++){const e=i?1:-1;m(hips[i],-1.35,0,e*.16);m(knees[i],1.75,0,0);m(ankles[i],.2,0,0);m(arms[i].shoulder,-1.02+e*ride.wheel*.22,0,e*.20);m(arms[i].elbow,-.62,0,0);}
     m(head,-.04-s.pitch*.25,-ride.wheel*.42+.06*Math.sin(s.time*.8),0);}else{root.scale.setScalar(1);mask.visible=true;mask.scale.setScalar(1);}
-   if(s.under>.2&&!reduced&&up<.5){const k=s.under*(.45+.55*s.effort)*(1-.55*rest);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.17*w*k-.10)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
-   wear(ride?.k??0);root.updateMatrixWorld();mouth.copy(MOUTH);head.localToWorld(mouth);
+   if(s.under>.2&&!reduced&&up<.5){const k=s.under*(.45+.55*s.effort)*(1-.55*rest)*(1-.82*J);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.17*w*k-.10)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
+   // the jetpack does the work: legs long and still, arms swept back like wings that lean into the turn; braking, you sit up and hold the water
+   if(J>0){const w=s.boost,m=(o:T.Object3D,x:number,y:number,z:number,k:number)=>{o.rotation.x+=(x-o.rotation.x)*k;o.rotation.y+=(y-o.rotation.y)*k;o.rotation.z+=(z-o.rotation.z)*k;},lean=Math.max(-1,Math.min(1,s.yawV*.5));
+    for(let i=0;i<2;i++){const e=i?1:-1,Q=1-B;m(arms[i].shoulder,.30*Q-1.25*B,0,e*((.62-.42*w+e*lean*.30)*Q+.55*B),J);m(arms[i].elbow,-.12*Q-.55*B,0,0,J);if(B>.01){m(hips[i],-.95,0,e*.14,B);m(knees[i],.75,0,0,B);}}}
+   if(kicked<.5){const u=kicked/.5,a=u<.35?.55*Math.sin(u/.35*1.571):.55-1.95*Math.sin(Math.min(1,(u-.35)/.3)*1.571)*(u<.65?1:Math.max(0,1-(u-.65)/.35)),q=Math.sin(Math.min(1,u*5)*1.571);hips[1].rotation.x+=(a-hips[1].rotation.x)*q;knees[1].rotation.x+=((u<.4?1.1:.1)-knees[1].rotation.x)*q;}
+   wear(ride?.k??0);if(jets&&packMesh){jets.visible=J>0;if(J>0){packMesh.visible=false;const u=J-1,I=jets.morphTargetInfluences!;I[0]=reduced?J:1+2.4*u*u*u+1.4*u*u;/* it goes a little too far and settles */I[1]=J>.8?s.effort*(.55+.12*Math.sin(s.time*31))+.75*s.boost:0;}}root.updateMatrixWorld();if(jets&&J>0)nozzles.forEach((v,i)=>jets.localToWorld(v.set(NOZZLES[i][0],NOZZLES[i][1],NOZZLES[i][2])));mouth.copy(MOUTH);head.localToWorld(mouth);
   },
   dispose(){rig.dispose();gone.forEach(g=>g.dispose());}};}
 export type Diver=ReturnType<typeof createDiver>;

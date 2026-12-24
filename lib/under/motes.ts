@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {WATER_GLSL,type WaterUniforms} from './water';
 import {dice} from './shapes';
-export const BREATH=96;
+export const BREATH=140;
 export function createMotes(U:WaterUniforms,vents:readonly {x:number;y:number;z:number}[],lost:readonly {x:number;y:number;z:number}[],specks:number){
  const each=34,n=specks+vents.length*each+lost.length*7+BREATH,p=new Float32Array(n*3),k=new Float32Array(n*4),r=dice(3);let i=0;
  for(let q=0;q<specks;q++,i++){p.set([r()*30,r()*30,r()*30],i*3);k.set([0,r(),r(),r()],i*4);}

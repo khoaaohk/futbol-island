@@ -8,12 +8,12 @@
  * It writes where "you" are into the swim's own state, so the eye, the fish and the finds need not know what you travel in.
  */
 import {SWIM,type SwimInput,type SwimState} from './swim';
-export const SUB={top:8.4,go:1.15,coast:.8,turn:1.3,turnEase:3.6,pitch:.8,pitchEase:2.5,lift:1.3,/** Its middle when it floats: the dome is out. */rest:-.62,/** Middle over the floor. */gap:1.14,hard:.98,body:1.1,fill:5,/** Seconds to unfold, to fold; with less motion. */open:1.2,shut:1.0,calm:.45,/** Water let in at the surface: how fast it goes under, how quickly that answers, down to which depth it helps. */sink:2.7,sinkEase:8,sinkTo:-2.8} as const;
+export const SUB={top:8,/** Boosting. */rush:10.5,go:1.15,coast:.8,turn:1.3,turnEase:3.6,pitch:.8,pitchEase:2.5,lift:1.3,/** Its middle when it floats: the dome is out. */rest:-.62,/** Middle over the floor. */gap:1.14,hard:.98,body:1.1,fill:5,/** Seconds to unfold, to fold; with less motion. */open:1.2,shut:1.0,calm:.45,/** Water let in at the surface: how fast it goes under, how quickly that answers, down to which depth it helps. */sink:2.7,sinkEase:8,sinkTo:-2.8} as const;
 /** How you travel under water. One value for the button; 'jet' (the water jetpack, out of the same backpack) has no body yet. */
 export type Travel='swim'|'jet'|'sub';
 /** What the submarine is doing: 'in' = it unfolds, 'out' = it folds. */
 export type SubMode='swim'|'in'|'sub'|'out';
-export type SubState={mode:SubMode;/** There is something of it to see. */here:boolean;/** 0 in the pack .. 1 whole. */k:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;yawV:number;speed:number;power:number;/** How your body sits: 0 swimming .. 1 seated; 0 flat .. 1 upright; how far it is on its way to the seat. */body:{seat:number;up:number;on:number};/** 0..1 how much something is in the way. */blocked:number};
+export type SubState={mode:SubMode;/** There is something of it to see. */here:boolean;/** 0 in the pack .. 1 whole. */k:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;yawV:number;speed:number;power:number;/** 0..1, eased: it builds up in half a second and lets go softly. */boost:number;/** How your body sits: 0 swimming .. 1 seated; 0 flat .. 1 upright; how far it is on its way to the seat. */body:{seat:number;up:number;on:number};/** 0..1 how much something is in the way. */blocked:number};
 export type SubPlace={floor(x:number,z:number):number;/** Push the point out of everything solid (writes p). */push(p:{x:number;y:number;z:number},r:number):void;limit:{x:number;z:number;rx:number;rz:number}};
 export type SubEvent='sub-come'|'sub-in'|'sub-out'|'sub-tight'|'sub-bump';
 /** Where the diver sits, over the middle of the hull. */
@@ -23,7 +23,7 @@ const smooth=(k:number)=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k);},ease=
 /** The room it needs when it is open by k: the panels are out before the glass shuts. */
 export const roomAt=(k:number)=>mix(SWIM.body,SUB.body,smooth(k/.6));
 export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void=()=>{},calm=false){
- const h:SubState={mode:'swim',here:false,k:0,x:0,y:-99,z:0,yaw:0,pitch:0,roll:0,yawV:0,speed:0,power:0,body:{seat:0,up:0,on:0},blocked:0};
+ const h:SubState={mode:'swim',here:false,k:0,x:0,y:-99,z:0,yaw:0,pitch:0,roll:0,yawV:0,speed:0,power:0,boost:0,body:{seat:0,up:0,on:0},blocked:0};
  const p:P3={x:0,y:0,z:0},q:P3={x:0,y:0,z:0},to:P3={x:0,y:0,z:0};
  let hit=false,way=0,held=0,ballast=0,rise=0,e=0,de=0,room:number=SUB.body,hard:number=SUB.hard,gap:number=SUB.gap,rest:number=SUB.rest,dx=0,dz=0,crammed=0;
  const size=(k:number)=>{const w=smooth(k/.6);e=smooth(k);room=roomAt(k);hard=mix(SWIM.floorGap,SUB.hard,w);gap=mix(SWIM.floorGap,SUB.gap,w);rest=mix(SWIM.rest,SUB.rest,e);};
@@ -33,12 +33,12 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
  const settle=(o:P3)=>{for(let k=0;k<6;k++){place.push(o,room);o.y=Math.min(rest,Math.max(o.y,place.floor(o.x,o.z)+hard));}
   if(place.floor(o.x,o.z)+hard>rest+.001)return false;q.x=o.x;q.y=o.y;q.z=o.z;place.push(q,room-.04);return Math.hypot(q.x-o.x,q.y-o.y,q.z-o.z)<.02;};
  /** One step of the body through the water. `i` null = nobody steers. false = it could not grow here. */
- let edge=0;const move=(dt:number,i:SwimInput|null)=>{const S=SUB,hold=!!i&&i.hold,ix=hold?Math.max(-1,Math.min(1,i!.x)):0,iy=hold?Math.max(-1,Math.min(1,i!.y)):0,top=mix(SWIM.top,S.top,e);
-  h.yawV=ease(h.yawV,-ix*Math.abs(ix)**.35*mix(SWIM.turn,S.turn,e),mix(SWIM.turnEase,S.turnEase,e),dt);h.yaw+=h.yawV*dt;h.power=ease(h.power,hold?e:0,3,dt);
+ let edge=0;const move=(dt:number,i:SwimInput|null)=>{const S=SUB,rush=!!i?.boost&&h.mode==='sub',hold=!!i&&(i.hold||rush),ix=hold?Math.max(-1,Math.min(1,i!.x)):0,iy=hold?Math.max(-1,Math.min(1,i!.y)):0,slow=mix(SWIM.top,S.top,e),b=h.boost=ease(h.boost,rush?1-.8*h.blocked:0,rush?6:1.5,dt),top=slow+(S.rush-S.top)*b;
+  h.yawV=ease(h.yawV,-ix*Math.abs(ix)**.35*mix(SWIM.turn,S.turn,e)*(1-.3*b),mix(SWIM.turnEase,S.turnEase,e),dt);h.yaw+=h.yawV*dt;h.power=ease(h.power,hold?e:0,3,dt);
   // near the surface "down" lets water in: the nose tips and it sinks at once
   const high=smooth((h.y-S.sinkTo)/1.3),down=iy<-.12?Math.min(1,-iy*1.5)*high*smooth((h.y-place.floor(h.x,h.z)-gap)/.9)*(1-h.blocked):0;ballast=ease(ballast,down*S.sink,down>0?S.sinkEase:4,dt);
-  h.pitch=ease(h.pitch,iy*S.pitch,hold?S.pitchEase+4.5*down*(1-.75*Math.min(1,h.speed/top)):1.3,dt);h.roll=ease(h.roll,-h.yawV*.36*Math.min(1,.25+h.speed/5),3.4,dt);
-  h.speed=hold?ease(h.speed,top*(1-.24*Math.abs(ix)),mix(SWIM.go,S.go,e),dt):h.speed*Math.exp(-dt*mix(SWIM.drag,S.coast,e));
+  h.pitch=ease(h.pitch,iy*S.pitch,hold?S.pitchEase+4.5*down*(1-.75*Math.min(1,h.speed/top)):1.3,dt);h.roll=ease(h.roll,-h.yawV*(.36+.2*b)*Math.min(1,.25+h.speed/5),3.4,dt);
+  const wish=top*(1-(.24-.10*b)*Math.abs(ix));h.speed=hold?ease(h.speed,wish,h.speed>wish?1:mix(SWIM.go,S.go,e)+4.6*b,dt):h.speed*Math.exp(-dt*mix(SWIM.drag,S.coast,e));
   const c=Math.cos(h.pitch);let vx=Math.sin(h.yaw)*c*h.speed+dx*de,vz=Math.cos(h.yaw)*c*h.speed+dz*de;rise=ease(rise,Math.sin(h.pitch)*h.speed+iy*S.lift*(1-Math.min(1,h.speed/top))-ballast+/* close under the surface it floats up the last bit */(iy>-.12&&h.y>rest-.45?(rest-h.y)*2.2*e:0),20,dt);const vy=rise-SEAT*de;
   // the edge of this stretch: the way out closes softly and the nose comes round
   const L=place.limit,ex=(h.x-L.x)/L.rx,ez=(h.z-L.z)/L.rz,r=Math.hypot(ex,ez);edge=smooth((r-.86)/.13);
@@ -65,12 +65,12 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
   go(way:Travel):boolean{if(way==='jet')return false;if(way===this.goal)return true;this.toggle();return this.goal===way;},
   /** Swim <-> submarine. */
   toggle(){if(h.mode==='swim'){if(!spot()){on('sub-tight');return;}h.x=s.x;h.y=s.y;h.z=s.z;h.yaw=s.yaw;h.pitch=s.pitch;h.roll=s.roll;h.yawV=s.yawV;h.speed=s.speed;rise=s.vy;h.power=0;h.k=0;h.here=true;h.mode='in';crammed=0;ballast=0;s.lifting=false;on('sub-come');}
-   else if(h.mode==='in'||h.mode==='sub'){h.mode='out';dx=dz=0;on('sub-out');}else{h.mode='in';crammed=0;dx=dz=0;on('sub-come');}},
+   else if(h.mode==='in'||h.mode==='sub'){h.mode='out';dx=dz=0;on('sub-out');}else{h.mode='in';crammed=0;dx=dz=0;on('sub-come');}h.boost=0;},
   /** Where the last press is taking you. */
   get goal():Travel{return h.mode==='in'||h.mode==='sub'?'sub':'swim';},
   /** true = it has something to do with where you are; the swim rests. */
   get busy(){return h.mode!=='swim';},
-  step(dt:number,i:SwimInput){if(dt<=0||h.mode==='swim')return;dt=Math.min(dt,.1);s.time+=dt;s.lifting=false;const B=h.body,n=dt>.034?Math.ceil(dt/.034):1,u=dt/n;
+  step(dt:number,i:SwimInput){if(dt<=0||h.mode==='swim')return;dt=Math.min(dt,.1);s.time+=dt;s.lifting=false;const B=h.body,n=Math.max(1,Math.ceil(dt/.034-.01),Math.ceil(dt*h.speed/.3)),u=dt/n;
    for(let j=0;j<n&&(h.mode as SubMode)!=='swim';j++){const k0=h.k,e0=smooth(k0);if(h.mode==='in')h.k=Math.min(1,k0+u/(calm?SUB.calm:SUB.open));else if(h.mode==='out')h.k=Math.max(0,k0-u/(calm?SUB.calm:SUB.shut));
     size(h.k);de=(e-e0)/u;
     if(!move(u,i)&&h.mode==='in'){/* no room to grow: it waits, then folds back */h.k=k0;size(k0);crammed+=u;if(crammed>.6){h.mode='out';dx=dz=0;on('sub-tight');}}

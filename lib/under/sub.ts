@@ -94,7 +94,7 @@ export function unfold(k:number,at:T.Vector3,turn:T.Quaternion,size:number,out:T
 /** Gold next to a gold shirt reads as one: then the metal is pale steel. */
 const metal=(club:string):V3=>{const a={h:0,s:0,l:0};new T.Color(club).getHSL(a);return a.s>.35&&a.l>.3&&a.h>.06&&a.h<.19?rgb('#d5e4e8'):BRASS;};
 export function createSub(U:WaterUniforms,o:{colour:string;second:string;pack?:Pack|null}){
- const parts=Array.from({length:PART.n},()=>new T.Matrix4()),uni={...U,uSpin:{value:0},uPart:{value:parts},uLit:{value:0},uClub:{value:new T.Color(o.colour)}};
+ const parts=Array.from({length:PART.n},()=>new T.Matrix4()),uni={...U,uSpin:{value:0},uPart:{value:parts},uLit:{value:0},/** 1 = you look out from inside: no glass before the lens. */uIn:{value:0},uClub:{value:new T.Color(o.colour)}};
  const V=ICO.map(v=>{const l=Math.hypot(...v);return`vec3(${v.map(x=>(x/l).toFixed(4)).join(',')})`;});
  const VERT=/* glsl */`attribute vec3 color,aP;attribute vec4 aM;uniform float uSpin;uniform mat4 uPart[${PART.n}];varying vec3 vP,vN,vC,vL;varying vec4 vS;
 void main(){vec3 p=position,n=normal;vL=p;float k=aP.z;
@@ -113,23 +113,23 @@ void main(){float k=vS.w;bool inside=!gl_FrontFacing;vec3 n=normalize(vN);if(ins
  o+=gloss*(vec3(1.,.97,.9)*pow(max(0.,dot(n,normalize(v+uSunDir))),46.)*.9*sun+uUp*pow(1.-max(0.,dot(n,v)),3.)*.55*(.5+.5*n.y))+c*.10*uLit;
  if(k>4.5&&k<5.5)o=mix(o*1.15,vec3(1.35,1.18,.78),uLit)+vec3(.05);
  gl_FragColor=vec4(inWater(o,vP),1.);${FINISH}}`});
- const clear=new T.ShaderMaterial({uniforms:uni,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+/* glsl */`uniform float uLit;varying vec3 vP,vN,vC,vL;varying vec4 vS;
+ const clear=new T.ShaderMaterial({uniforms:uni,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+/* glsl */`uniform float uLit,uIn;varying vec3 vP,vN,vC,vL;varying vec4 vS;
 void main(){vec3 n=normalize(vN),v=uCam-vP;float L=length(v);v/=L;float f=abs(dot(n,v)),keep=exp(-max(0.,L-3.)*.034);
  if(vS.w>4.){float k=vS.y,a=(1.-k)*(1.-k)*smoothstep(.0,.04,k)*pow(f,1.6)*smoothstep(.6,2.2,L);gl_FragColor=vec4(vec3(1.,.86,.55)*a*uLit*.85*keep,0.);return;}
  // the dome: nearly nothing in the middle, a bright edge, two bold glints
  vec3 l=normalize(vL-vec3(0.,${GY},${HZ}));float e=pow(1.-f,2.4),g=gl_FrontFacing?1.:.35;vec3 t=mix(uAhead,uUp*1.15+.08,n.y*.5+.5);t=sqrt(max(t,0.));
  float h1=dot(l,normalize(vec3(.58,.80,-.08))),h2=dot(l,normalize(vec3(.46,.87,-.03))),b1=dot(l,normalize(vec3(-.46,.80,-.38))),b2=dot(l,normalize(vec3(-.34,.87,-.36)));
  float hl=smoothstep(.885,.905,h1)*(1.-smoothstep(.900,.925,h2))+smoothstep(.900,.920,b1)*(1.-smoothstep(.915,.940,b2))+smoothstep(.9925,.9955,dot(l,normalize(vec3(.30,.93,.20))));
- float a=.05+.50*e;vec3 c=t*a*1.25+vec3(.95,1.,1.)*min(1.,hl)*.50*exp(vP.y*.030);gl_FragColor=vec4(c*g*keep,a*g*keep);}`});
+ if(uIn>.5)discard;float a=.05+.50*e;vec3 c=t*a*1.25+vec3(.95,1.,1.)*min(1.,hl)*.50*exp(vP.y*.030);gl_FragColor=vec4(c*g*keep,a*g*keep);}`});
  const root=new T.Group(),a=new T.Mesh(withPack(solidShape(metal(o.colour)).geometry(),o.pack??null),solid),b=new T.Mesh(clearShape().geometry(),clear);root.name='submarine';root.rotation.order='YXZ';a.name='under-sub';b.name='under-sub-glass';b.renderOrder=13;
- a.geometry.computeBoundingSphere();b.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,0,4),8.5);root.add(a,b);a.visible=b.visible=false;let lit=0,spin=0,lastY=0,heave=0,since=9,whole=false;const at=new T.Vector3(),size=new T.Vector3(),turn=new T.Quaternion(),mw=new T.Matrix4();
- return{root,solid:a,clear:b,uniforms:uni,get lit(){return lit;},
+ a.geometry.computeBoundingSphere();b.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,0,4),8.5);root.add(a,b);a.visible=b.visible=false;let lit=0,lampOn=false,spin=0,lastY=0,heave=0,since=9,whole=false;const at=new T.Vector3(),size=new T.Vector3(),turn=new T.Quaternion(),mw=new T.Matrix4();
+ return{root,solid:a,clear:b,uniforms:uni,get lit(){return lit;},get lampOn(){return lampOn;},
   /** `depth` of the eye: under about 11 m the lamp comes on by itself. */
-  frame(h:SubState,dt:number,t:number,reduced:boolean){a.visible=b.visible=h.here;if(!h.here){lit=0;return;}const still=1-Math.min(1,h.speed/2.5),calm=reduced?0:h.k;
+  frame(h:SubState,dt:number,t:number,reduced:boolean,/** Your own choice; null = by itself. */lamp:boolean|null=null){a.visible=b.visible=h.here;if(!h.here){lit=0;return;}const still=1-Math.min(1,h.speed/2.5),calm=reduced?0:h.k;
    // coming up fast it bobs like a cork before it lies still (only its picture: the numbers stay under the line)
    if(dt>0){const v=(h.y-lastY)/dt;if(h.y>=SUB.rest-.02){if(v>1.2&&since>1&&h.k>=1){heave=Math.min(.34,v*.055);since=0;}}lastY=h.y;since+=dt;}const cork=calm*heave*Math.exp(-since*1.9)*Math.sin(since*5.4)*(since<4?1:0);
-   root.position.set(h.x,h.y+cork+calm*still*.05*Math.sin(t*1.25),h.z);root.rotation.set(cork*.35-h.pitch-.07*(h.power-Math.min(1,h.speed/8.4))+calm*still*.015*Math.sin(t*.9),h.yaw,h.roll+calm*still*.03*Math.sin(t*1.05+.6));root.updateMatrixWorld();
-   b.visible=h.k>.7;const on=h.k>.9&&-h.y>(lit>.5?9.5:11.5)?1:0;lit+=(on-lit)*(1-Math.exp(-dt*(on?4:3)));if(dt===0&&on)lit=1;uni.uLit.value=lit;spin=(spin+dt*(1.2+3.2*h.speed+10*h.power))%6.283185;uni.uSpin.value=spin;},
+   root.position.set(h.x,h.y+cork+calm*still*.05*Math.sin(t*1.25),h.z);root.rotation.set(cork*.35-h.pitch-.07*(h.power-Math.min(1,h.speed/8.4))+(reduced?0:.09*h.boost)+calm*still*.015*Math.sin(t*.9),h.yaw,h.roll+calm*still*.03*Math.sin(t*1.05+.6));root.updateMatrixWorld();
+   b.visible=h.k>.7;const on=h.k>.9&&(lamp??-h.y>(lit>.5?9.5:11.5))?1:0;lampOn=!!on;/* boosting, the fins lie flat against the hull */if(whole)for(const [n,s] of [[PART.finL,-1],[PART.finR,1]] as const){if(h.boost>.004)parts[n].makeTranslation(s*.80,-.22,-.1).multiply(mt.makeRotationY(s*.75*h.boost)).multiply(mt.makeTranslation(-s*.80,.22,.1));else parts[n].identity();}lit+=(on-lit)*(1-Math.exp(-dt*(on?4:3)));if(dt===0&&on)lit=1;uni.uLit.value=lit;spin=(spin+dt*(1.2+3.2*h.speed+10*h.power+14*h.boost))%6.283185;uni.uSpin.value=spin;},
   /** After the diver has moved: every part on its way out of the pack or back. `worn` = the pack on your back (world). */
   open(h:SubState,worn:T.Matrix4|null,reduced:boolean){if(!h.here||h.k>=1&&whole)return;if(worn)mw.copy(root.matrixWorld).invert().multiply(worn).decompose(at,turn,size);else{at.set(0,.3,-.4);turn.identity();size.setScalar(1);}unfold(h.k,at,turn,size.x,parts,reduced);whole=h.k>=1;},
   dispose(){a.geometry.dispose();b.geometry.dispose();solid.dispose();clear.dispose();}};}

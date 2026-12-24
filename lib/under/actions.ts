@@ -1,0 +1,37 @@
+/**
+ * What you can do under water, as the island's round buttons: which button stands where, its key, its picture and its words, for each way to
+ * travel. Pure (no three.js, no DOM, no clock); the test page and later the island's own HUD read the same list.
+ * A button is only in the list while it does something.
+ */
+import type {Travel} from './drive';
+/** The island's places: `main` = red, bottom right (Space); `second` = blue, left of it (J); `third` = where Emote stands (K); `hand` = over
+ *  it (F). The mode button and the map button keep theirs. */
+export type Slot='main'|'second'|'third'|'hand';
+export type ActId='kick'|'roll'|'take'|'boost'|'brake'|'lamp'|'ping'|'grab'|'fire';
+export type Act={id:ActId;slot:Slot;icon:string;label:string;key:string;/** Works for as long as it is held (kick: fills up while held). */hold?:boolean;/** On now. */on?:boolean;/** Wants to be seen: something is in reach. */call?:boolean;/** Rests for a moment. */rest?:boolean};
+export const SLOT_KEY:Record<Slot,string>={main:'Space',second:'J',third:'K',hand:'F'};
+export type ActScene={/** null = changing right now. */way:Travel|null;/** Your ball is at your feet. */ball:boolean;/** A lost football is in reach. */find:boolean;/** A training ball is in reach of the submarine. */deep:boolean;/** Training balls on board. */held:number;lamp:boolean;/** It is dark enough for a lamp to show. */dark:boolean;boosting:boolean;braking:boolean;pingRest:boolean;/** 0..1: at the surface nothing rolls. */under:number};
+const act=(id:ActId,slot:Slot,icon:string,label:string,more:Partial<Act>={}):Act=>({id,slot,icon,label,key:SLOT_KEY[slot],...more});
+export function actionsFor(s:ActScene):Act[]{const o:Act[]=[];if(!s.way)return o;const boost=()=>act('boost','main','boost','Boost',{hold:true,on:s.boosting});
+ if(s.way==='swim'){if(s.ball)o.push(act('kick','main','shoot','Pass the ball. Hold for a longer pass',{hold:true}));if(s.under>.6)o.push(act('roll','second','spin','Roll to the side'));}
+ else if(s.way==='jet'){o.push(boost());if(s.under>.6)o.push(act('roll','second','spin','Barrel roll. Thumb up: a loop'));o.push(act('brake','third','stop','Stop and hover',{hold:true,on:s.braking}));}
+ else{o.push(boost(),act('ping','second','ping','Sonar: show what is near',{rest:s.pingRest}));if(s.dark||s.lamp)o.push(act('lamp','third','lamp',s.lamp?'Lamp off':'Lamp on',{on:s.lamp}));}
+ if(s.find)o.push(act('take','hand','hand','Pick up the football',{call:true}));
+ else if(s.way==='sub'&&s.deep)o.push(act('grab','hand','hand','Take the training ball on board',{call:true}));
+ else if(s.way==='sub'&&s.held>0)o.push(act('fire','hand','fire','Fire a training ball'));
+ return o;}
+/** Boost as when flying on the island: one press runs for a while and ends by itself, a press meanwhile carries it on; held, it stays on. It
+ *  costs nothing extra, as there. */
+export const RUSH={press:1.9} as const;
+export function createRush(){let left=0,held=false;return{press(){left=RUSH.press;held=true;},release(){held=false;},off(){left=0;held=false;},step(dt:number){left=Math.max(0,left-dt);return held||left>0;},get on(){return held||left>0;}};}
+/** The sonar: a ring of light that runs out from you; what it has passed shows on the map for a while. */
+export const PING={speed:20,reach:58,show:28,rest:4} as const;
+export function createPing(){let t=99,x=0,y=0,z=0;return{
+ fire(a:number,b:number,c:number){if(t<PING.rest)return false;t=0;x=a;y=b;z=c;return true;},step(dt:number){t=Math.min(99,t+dt);},
+ get x(){return x;},get y(){return y;},get z(){return z;},/** Metres; past the reach there is no ring. */get r(){return t*PING.speed;},get live(){return t*PING.speed<PING.reach;},/** 1 = strong .. 0 = gone. */get glow(){return Math.max(0,1-t*PING.speed/PING.reach);},
+ get rests(){return t<PING.rest;},
+ /** Does the map show something at this place now? */
+ shows(a:number,c:number){const d=Math.hypot(a-x,c-z);return d<PING.reach&&t*PING.speed>=d&&t<d/PING.speed+PING.show;}};}
+/** One long press fills a pass from soft to firm. */
+export const PASS={fill:.8,soft:4.6,firm:12.5,drag:.95} as const;
+export const passPower=(held:number)=>Math.max(0,Math.min(1,(held-.12)/PASS.fill));
