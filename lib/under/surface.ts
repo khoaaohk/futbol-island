@@ -46,8 +46,8 @@ void main(){
  vec3 v=vP-uCam;float L=length(v);v/=L;vec2 q=vP.xz;float t=uWave.y,far=smoothstep(3.,30.,L),d0=v.y-dot(v.xz,vW.xy);
  // the picture of heights is read stretched along the crests (p: x = the way the swell runs), then a shorter set across; which copy to read by hand, so no reading many times over at a flat angle
  const vec2 D=vec2(.4695,.8829);vec2 p=vec2(dot(q,D),D.x*q.y-D.y*q.x),o=vec2(p.x*.91+p.y*.41,p.y*.91-p.x*.41);float lod=log2(1.+.035*L*L/max(vP.y-uCam.y,.25));
- vec3 a=textureLod(uSwell,p*vec2(.082,.030)-t*vec2(.050,.006),max(0.,lod-1.4)).rgb-.5,b=textureLod(uSwell,o*vec2(.250,.115)-t*vec2(.082,-.022),lod).rgb-.5,e=L<7.?textureLod(uSwell,o*vec2(.66,.36)-t*vec2(.09,-.03),max(0.,lod-.4)).rgb-.5:vec3(0.);
- vec2 s=b.xy*vec2(.95,.60)*(1.-.60*far)+e.xy*vec2(.62,.46)*smoothstep(7.,2.,L);s=(a.xy*vec2(1.15,.50)+vec2(s.x*.91-s.y*.41,s.y*.91+s.x*.41))*(1.-.40*far)*uWave.w;s=vec2(s.x*D.x-s.y*D.y,s.x*D.y+s.y*D.x);
+ vec3 a=textureLod(uSwell,p*vec2(.082,.030)-t*vec2(.050,.006),max(0.,lod-1.4)).rgb-.5,b=textureLod(uSwell,o*vec2(.250,.115)-t*vec2(.082,-.022),lod).rgb-.5,e=L<4.5?textureLod(uSwell,o*vec2(.66,.36)-t*vec2(.09,-.03),max(0.,lod-.4)).rgb-.5:vec3(0.);
+ vec2 s=b.xy*vec2(.95,.60)*(1.-.60*far)+e.xy*vec2(.62,.46)*smoothstep(4.5,1.6,L);s=(a.xy*vec2(1.15,.50)+vec2(s.x*.91-s.y*.41,s.y*.91+s.x*.41))*(1.-.40*far)*uWave.w;s=vec2(s.x*D.x-s.y*D.y,s.x*D.y+s.y*D.x);
  vec3 n=normalize(vec3(-vW.x-s.x,1.,-vW.y-s.y)),col=vec3(0.);float c=dot(v,n),k=dot(v,uSunDir)*.5+.5,ry=2.*c*n.y-v.y;k*=k*k;
  // how a ripple leans: dark where it shows the deep, light where it lets the day in; soft at both ends
  float lit=(v.y-ry-2.*dot(v.xz,vW.xy))*1.15+dot(n.xz,uSunDir.xz)*.75+vW.z*.10-.12;lit=mix(.5+.5*lit/(.17+abs(lit)),.42,.22*far);
@@ -56,11 +56,11 @@ void main(){
  if(open<.99){float down=clamp(ry,0.,1.),hi=clamp(lit*3.4-2.1,0.,1.);vec3 deep=mix(uAhead,uDown,min(1.,down*1.5))*vec3(.32,.74,.86);deep=mix(deep,uUp*vec3(.14,.54,.58),uWave.z*.7*down);
   col=mix(deep,mix(uAhead,uUp,.62)*vec3(.80,1.,1.)*(.62+.60*k)+uGlow*k*.18,lit)+(uTop[6]*.07+uUp*.14+uGlow*(.03+.45*k))*hi+(uUp*.4+uGlow*(.08+.35*k))*open*(1.-open)*2.4;}
  if(open>.01){float g=min(1.,c+by*.8),up=1.-1.77*(1.-g*g),sun=max(0.,dot(v,uSunDir)-dot(s,uSunDir.xz)*.34);vec3 sky=mix(mix(uTop[8],uTop[9],clamp(up*4.,0.,1.)),uTop[2]*uTop[2],clamp(up*1.1-.2,0.,.75));
-  sky=mix(sky,sky*.40+uTop[6]*.60,smoothstep(.02,.16,a.z+b.z*.4));sun*=sun;sun*=sun;float s16=sun*sun;s16*=s16;sky+=uTop[7]*(s16*.14+smoothstep(.985,1.045,sun)*1.2);
+  sky=mix(sky,sky*.40+uTop[6]*.60,smoothstep(-.02,.24,a.z+b.z*.6));sun*=sun;sun*=sun;float s16=sun*sun;s16*=s16;sky+=uTop[7]*(s16*.14+smoothstep(.985,1.045,sun)*1.2);
   col=mix(col,sky*(.80+.40*lit),open);}
  // the far end melts: by distance, and sooner where you look along the water
  float keep=exp(-max(0.,L-2.)*.027)*(1.-smoothstep(uSight*.55,uSight*.98,L))*smoothstep(-.01,.10,v.y+.9/(L+1.));
- col=mix(waterTint(v),col,keep);if(L>9.8)col+=(uGlow*.75+.08)*sunRays(v,L);/* no layer of beams stands nearer */
+ col=mix(waterTint(v),col,keep);/* the beams stand before the far end of the ceiling only: near by they cannot be told from its own light */float fr=1.-keep*1.7;if(fr>0.)col+=(uGlow*.75+.08)*fr*sunRays(v,L);
  gl_FragColor=vec4(col,1.);${FINISH}}`});
  const above=new T.ShaderMaterial({uniforms:V,transparent:true,depthWrite:false,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+waves+/* glsl */`varying vec3 vP;
 void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 n=normalize(vec3(s.x,1.,s.y)),r=reflect(v,n);
