@@ -13,6 +13,7 @@ import {PITCH_TURF,ROOM_CAUSTIC,ROOM_CAUSTIC_BOOST,ROOM_CAUSTIC_K,ROOM_DEEP,ROOM
 import type {DivePickup} from '../town/water/diveJourney';
 import type {DiveFriendKind} from '../town/water/diveDelight';
 import {SPARKLE} from '../town/water/diveSparkle';
+import {diveSea} from './diveSea';
 import {seaTurtleFriendParts,seaTurtleModel} from './seaTurtle';
 import {easeFov,fovKick} from '../town/water/swimMotion';
 import {diveClearFrac,diveSolidBar,diveSolidBox,diveSolidRound,diveSolidWorld,type DiveSolid} from '../town/water/diveSolids';
@@ -176,12 +177,14 @@ export function createDiveRoom(spot:DiveSpot,opt:DiveRoomOptions){
  // Explore v2: the water colour follows the camera's place in the water column (waterTokens ROOM_SHALLOW): the background IS the fog colour
  // (one Color, rewritten each frame), so far water, the rim and the surface's edge all meet in the same tint.
  scene.background=fog.color;const deepC=new T.Color(th.water).lerp(new T.Color(ROOM_DEEP),ROOM_DEEP_MIX)/* underwater pass: far water reads deep blue */,shallowC=new T.Color(ROOM_SHALLOW);fog.color.copy(deepC).lerp(shallowC,ROOM_SHALLOW_MIX[0]*ROOM_SHALLOW_K);
- const hemi=new T.HemisphereLight(th.light[0],th.light[1],th.light[2]*.78);/* shallow reef: softer, so the sand is not washed out (water audit #5) */scene.add(hemi);
+ const uTime={value:0};
+ // DIVE-SEA (Dec 23 2026, diveSea.ts): with the new sea (`sea_surf`) the room stands in its water, by the time of day. Null without it: every `sea` below then leaves the room as it was.
+ const sea=diveSea({water:th.water,far:th.fog[1],time:uTime,lite:!!opt.lite,still:opt.reduced});if(sea)fog.color.copy(sea.ahead);
+ const lamp=sea?.lamp??[th.light[0],th.light[1],th.light[2]*.78],hemi=new T.HemisphereLight(lamp[0],lamp[1],lamp[2]);/* shallow reef: softer, so the sand is not washed out (water audit #5) */scene.add(hemi);
  const camera=new T.PerspectiveCamera(58,1,.1,th.fog[1]+6);camera.name='dive-camera';
  // Natural swimming (Oct 27 2026, swimMotion.ts): a burst (a full kick, a held ▲ rise) eases the FOV open ≤ 3° and back. Off when lite
  // (heat tier 2+ / Battery saver), calm or reduced motion; no projection update while it holds still.
  const FOV0=58,fovOn=!(opt.reduced||opt.lite||opt.calm);let fovOff=0;
- const uTime={value:0};
  const fp={x:0,y:0,z:0};const findPt=(id:string)=>{const f=spot.finds.find(q=>q.id===id);return f?diveFindPoint(f,{x:0,y:0,z:0},fl):null;};
  const wk=th.wreck,wreckHalf=wk?(wk.style==='galleon'?7:wk.style==='cargo'?8.5:4.8):0;
  const offWreck=(x:number,z:number,gap:number)=>{if(!wk)return true;const c=Math.cos(wk.yaw),s=Math.sin(wk.yaw),dx=x-wk.x,dz=z-wk.z,u=dx*s+dz*c,v=dx*c-dz*s;return Math.abs(u)>wreckHalf+gap||Math.abs(v)>2.6+gap;};
@@ -205,9 +208,9 @@ export function createDiveRoom(spot:DiveSpot,opt:DiveRoomOptions){
    let halo=0;for(const h of lay.clusters){const q=Math.hypot(v.x-h.x,v.z-h.z)/(h.r+1.6);if(q<1)halo=Math.max(halo,1-q*q);}
    let gr=0;for(const g of lay.grass){const q=Math.hypot(v.x-g.x,v.z-g.z)/(g.r+.8);if(q<1)gr=Math.max(gr,1-q*q);}
    const glow=wk?Math.max(0,1-Math.hypot(v.x-wk.x,v.z-wk.z)/10):0;
-   let c=scl(mix(sandA,sandB,.22+.6*rip*rip),.9*(.8+.2*patch)*(.75+.25*n.y)*(1+.1*net*t)*(1+.16*glow*glow));
+   let c=scl(mix(sandA,sandB,.22+.6*rip*rip),(sea?.98:.9)*(.8+.2*patch)*(.75+.25*n.y)*(1+.1*net*t)*(1+.16*glow*glow));
    c=mix(mix(c,reefFloor,.6*halo),grassFloor,.4*gr*(1-halo));
-   return mix(mix(c,turfC,.32*turf),deepTint,Math.min(.65,.12+Math.max(0,dp-1.6)*.13));});}
+   return mix(mix(c,turfC,.32*turf),deepTint,Math.min(.65,.12+Math.max(0,dp-1.6)*.13)*(sea?.18:1)/* sea: the water in between does it */);});}
  const sandVerts=S.pos.length/3;
  // Underwater pass: the sun side and the shade side baked into every reef piece's vertex colour (rocks, coral, the wreck read as
  // solid forms, not flat cut-outs), the shade leaning toward the water's colour; while the wreck is added (`growth`), its timber is
@@ -216,6 +219,7 @@ export function createDiveRoom(spot:DiveSpot,opt:DiveRoomOptions){
  S.tone=(c,v,n)=>{const d=n.x*sunL.x+n.y*sunL.y+n.z*sunL.z,k=Math.max(0,d);
   if(growth){const lo=Math.sin(v.x*1.7+v.z*2.3)*Math.sin(v.y*2.9+v.x*.8+v.z*.6),hi=Math.sin(v.x*12.9898+v.y*78.233+v.z*37.719)*43758.5453,g=Math.min(.72,Math.max(0,n.y)*.5+Math.max(0,lo)*.55+((hi-Math.floor(hi))>.7?.2:0));
    c=mix(scl(c,1.5),lo>.35?growB:lo<-.3?growC:growA,g);}
+  if(sea)return c;/* its light comes in sea.bake */
   const o=scl(c,ROOM_SUN[1]+(ROOM_SUN[0]-ROOM_SUN[1])*(comic?.5*cSm(.04,.2,d)+.5*cSm(.5,.68,d)/* two soft painted bands */:k));return d<.3?mix(o,shadeC,ROOM_SHADE_TINT*(1-k/.3)):o;};
  const rockA=comic?crC(CR.comicRock(new T.Color(th.rock[0]))):col(th.rock[0]),rockB=comic?crC(CR.comicRock(new T.Color(th.rock[1])).multiplyScalar(1.12)):col(th.rock[1]);
  // Underwater pass: living rock: algae and pink coralline crust in soft patches on what faces up (vertex colour only).
@@ -402,6 +406,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
    const m=.78+.3*Math.sin(x*.137+2.6)*Math.sin(z*.119+.8)+.18*Math.sin((x*.7-z)*.061+1.1);
    c[i*3]=(x*cr-z*sr)*1.05+wx;c[i*3+1]=(x*sr+z*cr)*1.05+wz;c[i*3+2]=m;}
   reefGeo.setAttribute('aDvC',new T.BufferAttribute(c,3));}
+ if(sea){sea.bake(reefGeo,sandVerts);sea.reef(reefMat,uReef);}
  const reef=new T.Mesh(reefGeo,reefMat);reef.name='dive-reef';reef.matrixAutoUpdate=false;scene.add(reef);
 
  // ---- The swaying life: sea fans, anemones, kelp, seagrass. ONE draw, bent in the vertex shader.
@@ -467,7 +472,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
     // Explore v2: fans, kelp and grass bend away as the diver swims through (one distance per vertex, the model matrix is identity)
     {vec2 dd=transformed.xz-uDiver.xz;float dl=length(dd);transformed.xz+=dd/max(dl,.01)*(1.-smoothstep(.3,1.9,dl))*(1.-smoothstep(1.,2.6,abs(transformed.y-uDiver.y)))*aSway*.7;}`+(seeThrough?'vDvFade=aSway>0.?dvProxFade(transformed,uDiver.xyz,uCam):1.;':'')+'vDvAbs=dvAbsorb('+DIVE_SURFACE_Y.toFixed(2)+'-transformed.y);');
   if(seeThrough)sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\n'+PROXIMITY_DITHER_GLSL).replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\ndvDitherDiscard(vDvFade);');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uReef;varying vec3 vDvAbs;').replace('#include <fog_fragment>','{vec3 g=vec3(dot(gl_FragColor.rgb,vec3(.299,.587,.114)));gl_FragColor.rgb=mix(g,gl_FragColor.rgb,uReef)*vDvAbs;}\n#include <fog_fragment>');};
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uReef;varying vec3 vDvAbs;').replace('#include <fog_fragment>',sea?'':'{vec3 g=vec3(dot(gl_FragColor.rgb,vec3(.299,.587,.114)));gl_FragColor.rgb=mix(g,gl_FragColor.rgb,uReef)*vDvAbs;}\n#include <fog_fragment>');};if(sea)swayMat.defines={DS_REEF:''};
  swayMat.customProgramCacheKey=()=>'dive-sway-v3'+(seeThrough?'-fade':'');
  const sway=new T.Mesh(W.geometry(true),swayMat);sway.name='dive-sway';sway.frustumCulled=false;sway.matrixAutoUpdate=false;scene.add(sway);
 
@@ -548,9 +553,9 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
    const onWk=wk&&i<2,x=onWk?wk.x+(i?2.4:-2.6)-DIVE_SUN.x*len*.7:x0,z=onWk?wk.z+(i?-1.2:1.4)-DIVE_SUN.z*len*.7:z0;
    const at=(k:number,bot:boolean)=>bot?[x+w*1.5*k+DIVE_SUN.x*len,DIVE_SURFACE_Y-len,z+DIVE_SUN.z*len+k*.2]:[x+w*k,DIVE_SURFACE_Y,z];
    for(let q=0;q<3;q++){const k0=K[q],k1=K[q+1],a0=q===0?0:a,a1=q===2?0:a;
-    pos.push(...at(k0,false),...at(k1,false),...at(k1,true),...at(k0,false),...at(k1,true),...at(k0,true));for(const k of [a0,a1,0,a0,0,0])cl.push(.8,.97,1,k);}}
+    pos.push(...at(k0,false),...at(k1,false),...at(k1,true),...at(k0,false),...at(k1,true),...at(k0,true));for(const k of [a0,a1,0,a0,0,0])if(sea)cl.push(...sea.ray,k*sea.rayK);else cl.push(.8,.97,1,k);}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(cl,4));
-  const m=new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false});m.name='dive-rays';
+  const m=new T.MeshBasicMaterial({vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:false});m.name='dive-rays';if(sea)m.toneMapped=false;
   if(!opt.reduced){m.onBeforeCompile=sh=>{sh.uniforms.uDiveTime=uTime;sh.uniforms.uRayK=uRayK;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uDiveTime,uRayK;'+DIVE_CURRENT_GLSL)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
     float dvDn=(${DIVE_SURFACE_Y.toFixed(2)}-position.y)/5.;transformed.xz+=DV_CUR*dvSwell(position.xz*.5)*.45*dvDn;`)
@@ -575,7 +580,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
       c*=1.-.7*uWhale.w*(1.-smoothstep(.7,1.2,min(b,min(fl,fn))));}
      gl_FragColor=vec4(c,1.);
      #include <colorspace_fragment>
-    }`});m.name='dive-surface';
+    }`});m.name='dive-surface';if(sea){const at=m.fragmentShader.indexOf('if(uWhale.w>0.)'),to=m.fragmentShader.indexOf('gl_FragColor=');m.fragmentShader=sea.ceiling(m.uniforms,m.fragmentShader.slice(at,to));}
   const surf=new T.Mesh(g,m);surf.name='dive-surface';surf.matrixAutoUpdate=false;scene.add(surf);}
  // ---- Bubbles: the vent's stream and the diver's breath, drifting plankton motes round the camera and a
  // sand puff. ONE Points draw; everything moves in the vertex shader (Explore v2 added the motes and the puff to the same draw).
@@ -618,6 +623,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
     if(vK>1.5){float s=1.-smoothstep(0.,.5,r);gl_FragColor=vec4(vK>2.5?vec3(.86,.82,.68):vec3(.9,1.,.95),s*vA);return;}
     float ring=smoothstep(.32,.45,r)*(1.-smoothstep(.45,.5,r));
     float hi=smoothstep(.16,0.,length(d-vec2(-.15,-.15)));gl_FragColor=vec4(.88,.97,1.,(ring*.85+hi*.9+.12)*vA);}`});
+  if(sea){m.uniforms.uFizz={value:sea.fizz};m.fragmentShader=('uniform vec3 uFizz;'+m.fragmentShader).replace('vec4(.88,.97,1.,(ring','vec4(uFizz,(ring').replace('vec3(.9,1.,.95)','uFizz');}
   m.name='dive-bubbles';const pts=new T.Points(g,m);pts.name='dive-bubbles';pts.frustumCulled=false;pts.renderOrder=3;scene.add(pts);}
  // ---- The clam's lid and pearl (tiny meshes; they move only while they animate).
  const lidGeo=new T.SphereGeometry(.7,phone?10:14,6,0,Math.PI*2,0,Math.PI/2);{const p=lidGeo.getAttribute('position'),v=new T.Vector3();
@@ -684,7 +690,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
   camera.position.copy(camPos);camera.lookAt(camLook);
  }
  const triangles=()=>{let t=0;scene.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh||!o.name.startsWith('dive-'))return;const g=m.geometry as T.BufferGeometry&{instanceCount?:number};const n=(g.index?g.index.count:g.getAttribute('position').count)/3;t+=n*(g.instanceCount&&Number.isFinite(g.instanceCount)?g.instanceCount:1);});return Math.round(t);};
- let disposed=false;
+ let disposed=false;if(sea)sea.wet(scene,reefMat);
  const world=diveSolidWorld(solids);
  return {scene,camera,uTime,
   /** Explore (Oct 22 2026): the room's solid things (diveSolids.ts), for the session's collision and the follow camera. */
@@ -699,7 +705,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
    // Explore v2: the fish and plants feel the diver, the water's colour. (The Dart's trail and FOV kick went with the Dart, Oct 21/22 2026.)
    uDiver.value.set(diver.x,diver.y+.3,diver.z,.5);uCam.value.copy(camera.position);
    {const cr=Math.max(.5,DIVE_SURFACE_Y-F(camera.position.x,camera.position.z)),ct=Math.max(0,Math.min(1,(DIVE_SURFACE_Y-camera.position.y)/cr));
-    fog.color.copy(deepC).lerp(shallowC,(ROOM_SHALLOW_MIX[0]+(ROOM_SHALLOW_MIX[1]-ROOM_SHALLOW_MIX[0])*ct)*ROOM_SHALLOW_K);}
+    if(!sea)fog.color.copy(deepC).lerp(shallowC,(ROOM_SHALLOW_MIX[0]+(ROOM_SHALLOW_MIX[1]-ROOM_SHALLOW_MIX[0])*ct)*ROOM_SHALLOW_K);}
    // Explore life: the scene's slow breath (the swell lifting the water column) on the camera (after the colour: it never flickers)
    if(!opt.reduced)camera.position.y+=DIVE_BREATH_M*Math.sin(t*Math.PI*2/DIVE_CURRENT.period);
    for(let k=pickAnim.length-1;k>=0;k--){const a=pickAnim[k],p=picks[a.i];a.t+=dt;const u=Math.min(1,a.t/.7);
@@ -744,7 +750,7 @@ float dvNet(vec2 p,float t){float a=sin(p.x+sin(p.y*1.3+t)*1.1+t*.7),b=sin(p.y*1
   /** Free everything the room made (the diver's rig must be taken out first: it belongs to the island). */
   dispose(){if(disposed)return;disposed=true;
    scene.traverse(o=>{const m=o as T.Mesh;if(m.isMesh||(o as T.Points).isPoints){m.geometry.dispose();const mats=Array.isArray(m.material)?m.material:[m.material];mats.forEach(x=>x.dispose());}});
-   scene.clear();scene.background=null;scene.fog=null;},
+   sea?.dispose();scene.clear();scene.background=null;scene.fog=null;},
  };
 }
 export type DiveRoom=ReturnType<typeof createDiveRoom>;
