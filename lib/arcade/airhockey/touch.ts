@@ -7,6 +7,7 @@
  * the shell also listens on the window; every touchstart / touchend / touchcancel reconciles the owner against the touches that
  * are really on the glass (`reconcile`); and a finger that was turned away because the owner was a ghost takes over.
  */
+import {fingerId} from '../../fingerId';
 export type StrikerTouches=ReturnType<typeof createStrikerTouches>;
 export function createStrikerTouches(onRelease:()=>void,onTake?:(x:number,y:number)=>void){
  let id=-1,x=0,y=0;const wait={id:-1,x:0,y:0};
@@ -15,10 +16,10 @@ export function createStrikerTouches(onRelease:()=>void,onTake?:(x:number,y:numb
   /** The pointer that drives the striker, or -1. */
   owner:()=>id,
   /** A finger went down. True when it now drives the striker. */
-  down(pointer:number,px:number,py:number){if(id>=0&&id!==pointer){wait.id=pointer;wait.x=px;wait.y=py;return false;}id=pointer;x=px;y=py;wait.id=-1;return true;},
+  down(pointer:number,px:number,py:number){pointer=fingerId(pointer);if(id>=0&&id!==pointer){wait.id=pointer;wait.x=px;wait.y=py;return false;}id=pointer;x=px;y=py;wait.id=-1;return true;},
   /** A pointer moved. True when it is the one driving the striker. */
-  move(pointer:number,px:number,py:number){if(id===pointer&&pointer>=0){x=px;y=py;return true;}if(wait.id===pointer){wait.x=px;wait.y=py;}return false;},
-  up(pointer:number){if(wait.id===pointer)wait.id=-1;if(id===pointer&&pointer>=0)free();},
+  move(pointer:number,px:number,py:number){pointer=fingerId(pointer);if(id===pointer){x=px;y=py;return true;}if(wait.id===pointer){wait.x=px;wait.y=py;}return false;},
+  up(pointer:number){pointer=fingerId(pointer);if(wait.id===pointer)wait.id=-1;if(id===pointer)free();},
   /** The touches really on the glass (client px, flat [x0,y0,x1,y1,...]). An owner with no touch within `slack` px is a ghost:
    *  it is released, and a finger that was waiting takes over. */
   reconcile(points:ArrayLike<number>,slack=48){

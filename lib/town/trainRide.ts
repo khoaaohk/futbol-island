@@ -14,7 +14,7 @@
  * Heat: off a platform the whole thing is one nearest-track test per HUD tick (trackNearest, bounded), nothing per frame; riding, one
  * seat pose (a few multiply-adds) and the camera per frame. No allocation per frame, no timers, no rAF of its own.
  */
-import * as T from 'three';
+import * as T from 'three';import {fingerId} from '../fingerId';
 import {onSummitTrackS,TRAIN_STATIONS,STATION_HALF,STATION_PLATFORM_Y,TRACK,TUNNEL,trackAt,trackNearest,wrapS,bedAt,inTunnelS,type TrainStation} from './trainTrack';
 import {boreAxis,boreNear} from './tunnelWalk';
 import {trainLayout} from './trainLayout';
@@ -451,18 +451,18 @@ export function createTrainRide(ports:Ports){
  function onDown(e:PointerEvent){const el=e.target as Element|null;if(!riding()||e.button>0||!el||el.tagName!=='CANVAS')return;
   // AAA 2 (owner shot 51): first person on a phone, a touch on the left half is the floating stick's (it walks), the right half looks
   if(standing&&e.pointerType==='touch'&&e.clientX<window.innerWidth*.5&&window.matchMedia?.(PHONE_STICK_QUERY).matches)return;
-  if(dragging&&e.pointerId!==dragId&&pinchId<0){pinchId=e.pointerId;pinchX=e.clientX;pinchY=e.clientY;pinchD=Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY));pinchZ=orb.zoom;orb.vy=0;return;}
+  if(dragging&&fingerId(e.pointerId)!==dragId&&pinchId<0){pinchId=fingerId(e.pointerId);pinchX=e.clientX;pinchY=e.clientY;pinchD=Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY));pinchZ=orb.zoom;orb.vy=0;return;}
   if(dragging)return;const now=e.timeStamp/1000;
   if(tapT>=0&&now-tapT<ORBIT.tap2&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<ORBIT.tapPx){tapT=-1;recenter();return;}
-  tapT=now;tapX=e.clientX;tapY=e.clientY;dragging=true;dragId=e.pointerId;dragX=e.clientX;dragY=e.clientY;dragT=now;orb.vy=0;recentering=false;}
+  tapT=now;tapX=e.clientX;tapY=e.clientY;dragging=true;dragId=fingerId(e.pointerId);dragX=e.clientX;dragY=e.clientY;dragT=now;orb.vy=0;recentering=false;}
  function onMove(e:PointerEvent){
-  if(e.pointerId===pinchId){pinchX=e.clientX;pinchY=e.clientY;setZoom(pinchZ*pinchD/Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY)));return;}
-  if(!dragging||e.pointerId!==dragId)return;if(pinchId>=0){dragX=e.clientX;dragY=e.clientY;setZoom(pinchZ*pinchD/Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY)));return;}
+  if(fingerId(e.pointerId)===pinchId){pinchX=e.clientX;pinchY=e.clientY;setZoom(pinchZ*pinchD/Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY)));return;}
+  if(!dragging||fingerId(e.pointerId)!==dragId)return;if(pinchId>=0){dragX=e.clientX;dragY=e.clientY;setZoom(pinchZ*pinchD/Math.max(10,Math.hypot(pinchX-dragX,pinchY-dragY)));return;}
   const w=span(),dx=(e.clientX-dragX)/w,dy=(e.clientY-dragY)/w,now=e.timeStamp/1000,dts=Math.max(.008,now-dragT);
   if(Math.abs(e.clientX-tapX)+Math.abs(e.clientY-tapY)>ORBIT.tapPx)tapT=-1;// a drag is not a tap
   orb.yaw=wrapPi(orb.yaw-dx*ORBIT.drag);clampYaw();setPitch(orb.pitch+dy*ORBIT.drag*.6);
   orb.vy=orb.vy*.5+(-dx*ORBIT.drag/dts)*.5;dragX=e.clientX;dragY=e.clientY;dragT=now;}
- function onUp(e:PointerEvent){if(e.pointerId===pinchId){pinchId=-1;return;}if(dragging&&e.pointerId===dragId){
+ function onUp(e:PointerEvent){if(fingerId(e.pointerId)===pinchId){pinchId=-1;return;}if(dragging&&fingerId(e.pointerId)===dragId){
    // Gameplay 3: standing, a quick tap (no drag) on a free seat in reach sits there
    if(standing&&tapT>=0&&e.timeStamp/1000-tapT<.4&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<ORBIT.tapPx&&e.target instanceof Element&&tapSeat(e.clientX,e.clientY,e.target))tapT=-1;
    // POLISH 3 (owner, phone first person: a 90° drag turned 134°): first person (Inside, Driver's view) stops on release, no flick
