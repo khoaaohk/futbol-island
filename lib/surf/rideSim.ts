@@ -328,7 +328,7 @@ export function createRideSim(o:RideOptions={}){
   S.s=ls;S.airH=0;landedAt=S.rideTime;place(land);snap=0;downAt=-9;mates.away(S,false);tricks.land(S.level,landed,S.airTop>2.5?S.slam:0);
   if(!landed.q){fall('air');return;}
   if(landed.q){S.airRide=Math.max(S.airRide,S.airTop);if(S.airTop>S.airBest)S.airBest=S.airTop;}
-  const high=(65+45*S.airTop)*(landed.again?.3:1);
+  const high=(75+51*S.airTop)*(landed.again?.3:1);
   if(landed.q===2){S.landed++;S.joy=Math.max(S.joy,.55);S.v=S.spec.peelSpeed*(1.55-.45*S.slam);S.wobble=Math.max(S.wobble,.45*S.slam);const before=S.score;if(landed.p>0){for(const n of tricks.names)fresh(n);gain('trick',(landed.p+high)*(1+.35*Math.min(5,Math.max(0,S.air.combo-1))));say('trick',S.air.fresh?1:.6);}else gain('air',high);{const got=S.score-before;if(got>topPoints&&S.air.name){topPoints=got;topTrick=S.air.name;}tricks.setPoints(got);}say('land',1+S.slam);}
   else{S.v=S.spec.peelSpeed*.9;S.wobble=1;S.th=Math.min(S.th,.25);S.flow*=.4;const before=S.score;gain('air',landed.p+20);if(S.air.name)tricks.setPoints(S.score-before);say('land',.3);}
   go('ride');
