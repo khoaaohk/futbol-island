@@ -82,7 +82,7 @@ void main(){a0=mix(p0,q0,aRow.x);a1=mix(p1,q1,aRow.x);a2=mix(p2,q2,aRow.x);vec4 
  vec3 pos=vec3(xz.x,ground(dv)+.012+o.y*k.y,xz.y);vec4 mv=viewMatrix*vec4(pos,1.);/* in depth only: as far forward as the strip is (waterSurface.ts shorePull) and a little more far away, or the two, 1 cm apart, flicker through each other where a phone's depth is coarse (the owner's iPhone, Dec 24) */float far=length(mv.xyz);gl_Position=projectionMatrix*vec4(mv.xyz*(1.-min((.34+.010*far)/max(far,1.),.3)),1.);
  vW=pos;vN=N;vA=vec4(o.y,x,br,hgt);vB=vec4(lip,bank,live*smoothstep(uReach,uReach*.72,distance(cameraPosition,pos)),smoothstep(-.9,1.2,D));vC=vec2(s,-dv);}`;
 const FRAG=/* glsl */`
-uniform vec3 uSf[22];uniform sampler2D uSeaFoam;uniform float uWaterTime;varying vec4 vA,vB;varying vec3 vN,vW;varying vec2 vC;
+uniform vec3 uSf[23];uniform sampler2D uSeaFoam;uniform float uWaterTime;varying vec4 vA,vB;varying vec3 vN,vW;varying vec2 vC;
 void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004||h<.004)discard;
  vec3 V=normalize(cameraPosition-vW),N=normalize(vN);float front=smoothstep(-.12,.12,x);
  vec4 fo=texture2D(uSeaFoam,vC*${(1/LACE_M).toFixed(5)}),f2=texture2D(uSeaFoam,vec2(vC.y,-vC.x)*.73+.37),st=texture2D(uSeaFoam,vec2(vC.x*.13+vC.y*.06,vC.y*.03+.3));
