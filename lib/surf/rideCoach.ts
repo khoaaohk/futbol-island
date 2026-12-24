@@ -45,7 +45,7 @@ export function createCoach(){
    if(S.phase==='ride'){if(Math.hypot(x,y)>.4)moved=true;if(hold)held++;}
    {const d=duck.line(S);if(d)say(t,d[0],d[1],d[2]);}// DUCK hook
    if(S.phase==='sit'||S.phase==='paddle'){
-    if(S.letGo&&S.eta<5&&S.eta>.3)say(t,'Too small. Let this one go.',1,2);
+    if(S.letGo&&!S.duck.guest/* the white water has its own words: dive */&&S.eta<5&&S.eta>.3)say(t,'Too small. Let this one go.',1,2);
     else if(!S.letGo&&S.eta<4.4&&S.eta>1.7&&S.stands<3)say(t,S.paddling>.5?'Keep holding ...':'This one is yours. Hold to paddle!',.3,2);
     else if(!S.letGo&&S.eta<=1.7&&S.eta>-.2&&S.paddling>.3&&S.stands<5)say(t,S.eta<RING_SOON?'Let go!':'Let go when the ring closes',.3,3);
     else if(S.phase==='sit'&&!talked&&rides>0&&S.eta>4.5&&t>until){talked=true;say(t,FOOTBALL_LINES[football++%FOOTBALL_LINES.length],3.2,1);}}
