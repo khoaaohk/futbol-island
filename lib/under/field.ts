@@ -62,6 +62,8 @@ function glowMaterial(U:WaterUniforms){const m=thingMaterial(U,0);m.fragmentShad
 /** The bodies of the corals: height of the middle, radius (at scale 1). */
 const BODY:Partial<Record<string,readonly [number,number]>>={stag:[.42,.72],table:[.30,.82],tubes:[.45,.42],fan:[.62,.50],brain:[.12,.74],lettuce:[.28,.66],anemone:[.30,.42],glow:[.55,.34]};
 type Batch={mesh:T.Mesh;geo:T.InstancedBufferGeometry;p:Float32Array;r:Float32Array;a:Uint8Array;b:Uint8Array;max:number;n:number;tris:number};
+/** The water is clear (water.ts): small things are drawn this much further than their kind says, and grow slowly over the last third of it, so none is seen to arrive. */
+const CLEAR=1.3;
 const F=16;/* x y z scale | yaw tx tz stretch | radius kind lod-far see | hueA hueB ducks - */
 export function createField(U:WaterUniforms,rays:number){
  const group=new T.Group(),plain=thingMaterial(U,rays),lace=thingMaterial(U,rays,{lace:true}),glow=glowMaterial(U),kGlow=kindOf('glow'),kFan=kindOf('fan'),batches:(Batch|null)[][]=[];group.name='under-field';
@@ -105,13 +107,13 @@ export function createField(U:WaterUniforms,rays:number){
    let detail=Math.min(1,seen*1.3),reach=1;for(let go=0;go<14;go++){
    for(const row of batches)for(const b of row)if(b)b.n=0;
    for(const bl of blocks){if(Math.hypot(Math.max(0,Math.abs(bl.x-x)-PIECE/2),Math.max(0,Math.abs(bl.z-z)-PIECE/2))>far)continue;
-    const all=bl.all;for(let q=0,end=bl.to*F;q<end;q+=F){const px=all[q],py=all[q+1],pz=all[q+2],R=all[q+8],st=all[q+3]*all[q+7],dx=px-x,dz=pz-z,dy=py-y,d2=dx*dx+dy*dy+dz*dz,see=Math.min(far,all[q+11])*reach;if(d2>(see+R)*(see+R))continue;
+    const all=bl.all;for(let q=0,end=bl.to*F;q<end;q+=F){const px=all[q],py=all[q+1],pz=all[q+2],R=all[q+8],st=all[q+3]*all[q+7],dx=px-x,dz=pz-z,dy=py-y,d2=dx*dx+dy*dy+dz*dz,see=Math.min(far,all[q+11]*CLEAR)*reach;if(d2>(see+R)*(see+R))continue;
      // tall things: test the middle of their height
      const cy=py+st*.45,rr=R+1.1+Math.sqrt(d2)*.05;let out=false;for(let i=0;i<16;i+=4)if(planes[i]*px+planes[i+1]*cy+planes[i+2]*pz+planes[i+3]<-rr){out=true;break;}if(out)continue;
      const row=batches[all[q+9]],nr=all[q+10]*detail,hx=Math.sqrt(dx*dx+dz*dz+Math.max(0,Math.abs(py+st*.4-y)-st*.4)**2);let b=nr>0&&hx<nr?row[0]:row[1];if(b&&b===row[0]&&b.n>=b.max)b=row[1];if(!b||b.n>=b.max)continue;
      const k=b.n++,o=k*4,c=k*3,A=hues[all[q+12]]??hues[0],B=hues[all[q+13]]??hues[0];b.p[o]=px;b.p[o+1]=py;b.p[o+2]=pz;
      // no popping: a thing grows out of the haze over the last part of its range
-     const d=Math.sqrt(d2),t=Math.max(0,Math.min(1,(see+R-d)/(see*.16)));b.p[o+3]=all[q+3]*(see>50?1:t*t*(3-2*t));
+     const d=Math.sqrt(d2),t=Math.max(0,Math.min(1,(see+R-d)/(see*.34)));b.p[o+3]=all[q+3]*(see>far-4?1:t*t*(3-2*t));
      b.r[o]=all[q+4];b.r[o+1]=all[q+5];b.r[o+2]=all[q+6];b.r[o+3]=all[q+7]*all[q+14];b.a[c]=A[0];b.a[c+1]=A[1];b.a[c+2]=A[2];b.b[c]=B[0];b.b[c+1]=B[1];b.b[c+2]=B[2];}}
     tally();
     while(draws>maxDraws){let best=-1,cost=1e9;for(let i=0;i<batches.length;i++){const [n,f]=batches[i];if(!n||!f||!n.n||!f.n||n.n+f.n>n.max)continue;const c=f.n*(n.tris-f.tris);if(c<cost){cost=c;best=i;}}if(best<0||tris+cost>maxTris)break;join(batches[best][1]!,batches[best][0]!);tally();}

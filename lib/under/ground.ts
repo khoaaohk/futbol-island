@@ -14,7 +14,7 @@ void main(){
  float grain=c.a,rip=b.b,cloud=a.g;vec3 n=normalize(vN);
  // sand: warm and clean; long ripples in calm places, broad soft swells of tone, nothing that looks like a stain
  float calm=smoothstep(.38,.60,cloud)*(1.-smoothstep(.1,.4,vG.r))*(1.-smoothstep(.02,.16,1.-n.y));
- vec3 sand=mix(${glColor('#dcc497')},${glColor('#f3e4c2')},smoothstep(.2,.8,cloud*.75+grain*.35));sand*=mix(1.,.88+.17*rip,calm);sand*=.96+.08*grain;
+ vec3 sand=mix(${glColor('#eadec8')},${glColor('#f9f0df')},smoothstep(.2,.8,cloud*.75+grain*.35));sand*=mix(1.,.88+.17*rip,calm);sand*=.96+.08*grain;
  vec3 rock=mix(${glColor('#5f6a94')},${glColor('#8f97b4')},smoothstep(.3,.7,grain*.2+b.g*.5+c.g*.3));
  vec3 alb=mix(sand,rock,smoothstep(.40,.62,vG.r+(b.g-.5)*.46+(c.g-.5)*.16));
  // the living turf at the foot of the gardens: one quiet colour a place, soft edges, no single dots out on the sand
@@ -23,7 +23,8 @@ void main(){
  vec3 co=mix(${glColor('#86a98a')},${glColor('#4f9c98')},smoothstep(.40,.47,fam));co=mix(co,${glColor('#c0958c')},smoothstep(.55,.62,fam));
  co*=(.66+.40*k.a)*(.94+.12*k.b);alb=mix(alb,co,on*.92);
  n.xz+=(rip-.5)*calm*vec2(-.10,.16)+(k.rg-.5)*on*.4;n=normalize(n);
- float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(alb,n,vP,1.-vG.b*.55)*(1.-.52*roof),sh=vP-uShade.xyz;l*=1.-uShade.w*exp(-dot(sh,sh)*.42);
+ /* the waves let the sun through in some places and not in others: wide fields of light and shade */float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(alb,n,vP,1.-vG.b*.55)*(1.-.52*roof)*(.80+.26*smoothstep(.34,.60,cloud)),sh=vP-uShade.xyz;l*=1.-uShade.w*exp(-dot(sh,sh)*.42);
+ /* white sand close to the lens keeps its ripples and its net of light: a shoulder, no burnt white (a view of nothing but sand stays at 200 of 255 or less) */float br=dot(l,vec3(.3,.55,.15)),hi=max(0.,br-.44);l*=(min(br,.44)+hi/(1.+hi*max(3.4,3.4+(uKey.x-1.08)*17.)))/max(br,.001);
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 
 const grids=new Map<number,T.BufferAttribute>();
