@@ -32,9 +32,9 @@ export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};pi
   /** Paint one piece (call it once a piece, between two pictures). */
   piece(p:Piece){const m=paintPiece(p,o.piece,1.25),c=document.createElement('canvas');c.width=m.w;c.height=m.h;c.getContext('2d')!.putImageData(new ImageData(m.data,m.w,m.h),0,0);sheets.set(p.i+'_'+p.j,{c,x:p.x0-o.origin.x,z:p.z0-o.origin.z,w:o.piece+.3,h:o.piece+.3});dirty=true;done++;},
   /** The whole sea under the pieces and the land over them, from the big map's file: a piece that is not there (all land, or still on its way) is never a dark hole.
-   *  A list of small jobs, one a picture. */
+   *  A list of small jobs, a few a picture. */
   base(file:ArrayBuffer):(()=>void)[]{const v=new DataView(file),w=v.getUint16(0,true),h=v.getUint16(2,true),b=new Uint8Array(file,4),PX=4,sheet=(px:number)=>{const c=document.createElement('canvas');c.width=w*px;c.height=h*px;return{c,x:CHART_AT.x-o.origin.x,z:CHART_AT.z-o.origin.z,w:CHART_AT.w,h:CHART_AT.h};},put_=(c:HTMLCanvasElement,m:{w:number;h:number;data:Uint8ClampedArray},y:number)=>c.getContext('2d')!.putImageData(new ImageData(m.data as unknown as ImageData["data"],m.w,m.h),0,y);
-   const over=sheet(PX),n=h*PX,step=40,jobs:(()=>void)[]=[()=>{const c=sheet(1);put_(c.c,paintChart(b,w,h,1),0);deep=c;dirty=true;}];for(let y=0;y<n;y+=step)jobs.push(()=>put_(over.c,paintLand(b,w,h,PX,y,Math.min(n,y+step)),y));jobs.push(()=>{land=over;dirty=true;});return jobs;},
+   const over=sheet(PX),n=h*PX,step=16,jobs:(()=>void)[]=[()=>{const c=sheet(1);put_(c.c,paintChart(b,w,h,1),0);deep=c;dirty=true;}];for(let y=0;y<n;y+=step)jobs.push(()=>put_(over.c,paintLand(b,w,h,PX,y,Math.min(n,y+step)),y));jobs.push(()=>{land=over;dirty=true;});return jobs;},
   /** Far away now: forgotten. */
   drop(key:string){const q=sheets.get(key);if(q){q.c.width=q.c.height=0;sheets.delete(key);dirty=true;}},
   get painted(){return done;},

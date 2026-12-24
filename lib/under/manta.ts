@@ -4,7 +4,7 @@
  * open it beats slowly, fast it lies flat. Its numbers are the swimmer's own (swim.ts, `wing`). Nose = +z, your body = the middle.
  */
 import * as T from 'three';
-import {Shape,rgb,type V3} from './shapes';
+import {Shape,rgb,whole,type V3} from './shapes';
 import {FINISH,WATER_GLSL,glColor,type WaterUniforms} from './water';
 import {ICO} from './sub';
 import type {SwimState} from './swim';
@@ -29,7 +29,9 @@ function glass(){const s=new Shape();s.sheet(12,6,(u,v)=>{const a=(u-.5)*2.3,l=.
 /** Where the water leaves (local). */
 export const MANTA_JETS:readonly V3[]=[[-.30,.02,-1.15],[.30,.02,-1.15]];
 const DROP=-.40,soft=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
-export function createManta(U:WaterUniforms,o:{colour:string}){
+export const createManta=(U:WaterUniforms,o:{colour:string})=>whole(mantaSteps(U,o));
+/** In steps, as everything that is made while you are on the island. */
+export function* mantaSteps(U:WaterUniforms,o:{colour:string}){
  const uni={...U,uCurl:{value:5},uBeat:{value:0},uPh:{value:0},uTurn:{value:0},uBack:{value:0},uLit:{value:0},uIn:{value:0},uClub:{value:new T.Color(o.colour)}},V=ICO.map(v=>{const l=Math.hypot(...v);return`vec3(${v.map(x=>(x/l).toFixed(4)).join(',')})`;});
  const VERT=/* glsl */`attribute vec3 color,aP;attribute vec4 aM;uniform float uCurl,uBeat,uPh,uTurn,uBack;varying vec3 vP,vN,vC,vL;varying vec4 vS;
 void main(){vec3 p=position,n=normal;vL=p;float e=sign(p.x),t=abs(p.x)-${W0.toFixed(2)};
@@ -46,7 +48,8 @@ void main(){vec3 n=normalize(vN),v=normalize(uCam-vP);if(dot(n,v)<0.)n=-n;vec3 c
  const clear=new T.ShaderMaterial({uniforms:uni,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+/* glsl */`uniform float uIn;varying vec3 vP,vN,vC,vL;varying vec4 vS;
 void main(){if(uIn>.5)discard;vec3 n=normalize(vN),v=normalize(uCam-vP);float f=abs(dot(n,v)),e=pow(1.-f,2.2),rim=smoothstep(.90,.95,vS.y),hl=smoothstep(.03,.0,abs(vL.x+.22-vL.y*.25))*smoothstep(.2,.35,vS.y)*smoothstep(.85,.7,vS.y);
  vec3 t=sqrt(max(uUp*1.1+.08,0.));float a=.08+.46*e;a=mix(a,.85,rim);gl_FragColor=vec4(t*a*1.2+vec3(.95,1.,1.)*(hl*.35+rim*.2),a);}`});
- const root=new T.Group(),a=new T.Mesh(body().geometry(),solid),b=new T.Mesh(glass().geometry(),clear);root.name='manta';root.rotation.order='YXZ';a.name='under-manta';b.name='under-manta-glass';b.renderOrder=13;for(const m of [a,b])m.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,0,-.3),2.3);root.add(a,b);a.visible=b.visible=false;let ph=0,beat=.3,turn=0,back=0,stroke=9,was=0;const jets=MANTA_JETS.map(()=>new T.Vector3()),tips=[-1,1].map(()=>new T.Vector3()),down=new T.Vector3();
+ yield;const skin=body();yield;const skinG=yield* skin.steps();yield;const paneG=yield* glass().steps();yield;
+ const root=new T.Group(),a=new T.Mesh(skinG,solid),b=new T.Mesh(paneG,clear);root.name='manta';root.rotation.order='YXZ';a.name='under-manta';b.name='under-manta-glass';b.renderOrder=13;for(const m of [a,b])m.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,0,-.3),2.3);root.add(a,b);a.visible=b.visible=false;let ph=0,beat=.3,turn=0,back=0,stroke=9,was=0;const jets=MANTA_JETS.map(()=>new T.Vector3()),tips=[-1,1].map(()=>new T.Vector3()),down=new T.Vector3();
  return{root,uniforms:uni,/** Where the water leaves (world). */jets,/** The wing tips (world): two thin strings in a boost. */tips,
   /** `lie` = the diver on it: his place and turn. It comes out of the pack on his back, slips under him, and the wings roll out. */
   frame(s:SwimState,lie:T.Object3D,dt:number,reduced:boolean){const k=s.wing;a.visible=k>.02;b.visible=k>.6;if(!a.visible)return;const grow=soft(k/.5),out=soft((k-.30)/.70);

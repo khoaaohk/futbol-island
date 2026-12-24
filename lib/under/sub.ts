@@ -4,7 +4,7 @@
  * Nose = +z. Local metres round the middle of the hull.
  */
 import * as T from 'three';
-import {Shape,rgb,type Paint,type V3} from './shapes';
+import {Shape,rgb,whole,type Paint,type V3} from './shapes';
 import {FINISH,WATER_GLSL,glColor,type WaterUniforms} from './water';
 import {SUB,type SubState} from './drive';
 import type {Pack} from './pack';
@@ -93,7 +93,10 @@ export function unfold(k:number,at:T.Vector3,turn:T.Quaternion,size:number,out:T
 }
 /** Gold next to a gold shirt reads as one: then the metal is pale steel. */
 const metal=(club:string):V3=>{const a={h:0,s:0,l:0};new T.Color(club).getHSL(a);return a.s>.35&&a.l>.3&&a.h>.06&&a.h<.19?rgb('#d5e4e8'):BRASS;};
-export function createSub(U:WaterUniforms,o:{colour:string;second:string;pack?:Pack|null}){
+type SubLook={colour:string;second:string;pack?:Pack|null};
+export const createSub=(U:WaterUniforms,o:SubLook)=>whole(subSteps(U,o));
+/** In steps, as everything that is made while you are on the island. */
+export function* subSteps(U:WaterUniforms,o:SubLook){
  const parts=Array.from({length:PART.n},()=>new T.Matrix4()),uni={...U,uSpin:{value:0},uPart:{value:parts},uLit:{value:0},/** 1 = you look out from inside: no glass before the lens. */uIn:{value:0},uClub:{value:new T.Color(o.colour)}};
  const V=ICO.map(v=>{const l=Math.hypot(...v);return`vec3(${v.map(x=>(x/l).toFixed(4)).join(',')})`;});
  const VERT=/* glsl */`attribute vec3 color,aP;attribute vec4 aM;uniform float uSpin;uniform mat4 uPart[${PART.n}];varying vec3 vP,vN,vC,vL;varying vec4 vS;
@@ -121,7 +124,8 @@ void main(){vec3 n=normalize(vN),v=uCam-vP;float L=length(v);v/=L;float f=abs(do
  float h1=dot(l,normalize(vec3(.58,.80,-.08))),h2=dot(l,normalize(vec3(.46,.87,-.03))),b1=dot(l,normalize(vec3(-.46,.80,-.38))),b2=dot(l,normalize(vec3(-.34,.87,-.36)));
  float hl=smoothstep(.885,.905,h1)*(1.-smoothstep(.900,.925,h2))+smoothstep(.900,.920,b1)*(1.-smoothstep(.915,.940,b2))+smoothstep(.9925,.9955,dot(l,normalize(vec3(.30,.93,.20))));
  if(uIn>.5)discard;float a=.05+.50*e;vec3 c=t*a*1.25+vec3(.95,1.,1.)*min(1.,hl)*.50*exp(vP.y*.030);gl_FragColor=vec4(c*g*keep,a*g*keep);}`});
- const root=new T.Group(),a=new T.Mesh(withPack(solidShape(metal(o.colour)).geometry(),o.pack??null),solid),b=new T.Mesh(clearShape().geometry(),clear);root.name='submarine';root.rotation.order='YXZ';a.name='under-sub';b.name='under-sub-glass';b.renderOrder=13;
+ yield;const hull=solidShape(metal(o.colour));yield;const hullG=yield* hull.steps();yield;const packed=withPack(hullG,o.pack??null);yield;const glassG=yield* clearShape().steps();yield;
+ const root=new T.Group(),a=new T.Mesh(packed,solid),b=new T.Mesh(glassG,clear);root.name='submarine';root.rotation.order='YXZ';a.name='under-sub';b.name='under-sub-glass';b.renderOrder=13;
  a.geometry.computeBoundingSphere();b.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,0,4),8.5);root.add(a,b);a.visible=b.visible=false;let lit=0,lampOn=false,spin=0,lastY=0,heave=0,since=9,whole=false;const at=new T.Vector3(),size=new T.Vector3(),turn=new T.Quaternion(),mw=new T.Matrix4();
  return{root,solid:a,clear:b,uniforms:uni,get lit(){return lit;},get lampOn(){return lampOn;},
   /** `depth` of the eye: under about 11 m the lamp comes on by itself. */

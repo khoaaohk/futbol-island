@@ -1,11 +1,10 @@
 /** The models behind kinds.ts, built once in a few milliseconds from shapes.ts: `lod` 0 = near you, 1 = further off.
  *  One rule for all of them: round outlines and one flowing light, so nothing looks cut out of paper. */
-import type * as T from 'three';
 import {Shape,dice,rgb,type Paint,type V3} from './shapes';
 import type {KindId} from './kinds';
 const ROCK=rgb('#6f7592'),ROCK2=rgb('#7f86a0'),WOOD=rgb('#b57a45'),WOOD2=rgb('#7d5230'),STALK=rgb('#cdbfa6'),BRASS=rgb('#e0a63c'),FOOT=rgb('#5c6285');
 const TAU=Math.PI*2;
-type Lod=0|1;
+export type Lod=0|1;
 const pick=<X,>(l:Lod,a:X,b:X)=>l?b:a;
 
 /** Staghorn: thick round fingers, each forking once or twice, light at the tips. */
@@ -88,4 +87,3 @@ const MAKE:Record<KindId,(l:Lod)=>Shape>={
  crate:l=>{const s=new Shape();s.box([0,.45,0],[.84,.8,.84],{c:WOOD2,ao:[.6,.9]});if(l)for(const y of [.14,.78])s.box([0,y,0],[.95,.24,.95],{c:WOOD,ao:[.8,1],tip:[0,.12]});if(!l){for(const y of [.1,.45,.8])for(const [x,z,w,d] of [[0,.42,.96,.07],[0,-.42,.96,.07],[.42,0,.07,.9],[-.42,0,.07,.9]])s.box([x,y,z],[w,.2,d],{c:WOOD,ao:[.8,1],tip:[0,.12]});for(const [x,z] of [[.44,.44],[-.44,.44],[.44,-.44],[-.44,-.44]])s.box([x,.45,z],[.12,.94,.12],{c:BRASS,ao:[.7,1]});}return s.ground(.4,.7);},
 };
 export function kitShape(id:KindId,lod:Lod){return MAKE[id](lod);}
-export function kitGeometry(id:KindId,lod:Lod,into?:T.BufferGeometry){return kitShape(id,lod).geometry(into);}

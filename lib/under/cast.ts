@@ -4,16 +4,17 @@
  */
 import * as T from 'three';
 import type {WaterUniforms} from './water';
-import {hash,type Life,type Tier,type V3} from './life/kit';
-import {createTurtle} from './life/turtle';
-import {createDolphins} from './life/dolphin';
-import {createOctopus} from './life/octopus';
-import {createJellies,type JellySpot} from './life/jelly';
-import {createEagleRays,createStingray} from './life/rays';
-import {createSeahorses} from './life/seahorse';
-import {createMoray} from './life/moray';
-import {createCrabs} from './life/crab';
-import {createSchool} from './life/fish';
+import {ahead,hash,type Built,type Life,type Tier,type V3} from './life/kit';
+import {createTurtle,turtleModel} from './life/turtle';
+import {createDolphins,dolphinModel} from './life/dolphin';
+import {createOctopus,octopusModel} from './life/octopus';
+import {createJellies,jellyModel,type JellySpot} from './life/jelly';
+import {createEagleRays,createStingray,eagleRayModel,stingrayModel} from './life/rays';
+import {createSeahorses,seahorseModel} from './life/seahorse';
+import {createMoray,morayModel} from './life/moray';
+import {crabModel,createCrabs} from './life/crab';
+import {createSchool,fishModel,shoalModel} from './life/fish';
+import {whole} from './shapes';
 import {createShoal,shoalMaterial,type ShoalMesh} from './life/shoal';
 import type {Giant,GiantKind} from './life/giants';
 import {around,type CastEntry,type CastKind} from './castList';
@@ -30,6 +31,10 @@ export const AWAKE=[12,9,6] as const;
 const FISH={angel:{scale:.78,n:9},parrot:{scale:.98,n:11},clown:{scale:.36,n:6},lantern:{scale:.31,n:38}} as const;
 /** The colour of the sand a stingray hides in (linear). */
 const SAND:V3=[.70,.57,.37];
+/** The shapes by the names their makers ask for (`once`): made ahead, a patch a step, so that no picture on the island waits for a whole animal. */
+const MODELS:readonly (readonly [string,()=>Built])[]=[['turtle',turtleModel],['dolphin',dolphinModel],['octopus',octopusModel],['jelly',jellyModel],['eagle-ray',eagleRayModel],['stingray',stingrayModel],['seahorse',seahorseModel],['moraytrue',()=>morayModel(true)],['morayfalse',()=>morayModel(false)],['crab',crabModel],...(['angel','parrot','clown','lantern'] as const).map(k=>['fish-'+k,()=>fishModel(k)] as const)];
+/** The shoals' own shapes: they are there from the first picture. */
+export function* shoalShapes():Generator<void,void>{for(const k of new Set([...SHOALS,BESIDE,COMPANY].map(s=>s.kind)))yield* ahead('shoal-'+k,()=>shoalModel(k));}
 export type CastHost={U:WaterUniforms;tier:Tier;/** y of the floor (local metres), remembered for what stands still. */floor(x:number,z:number):number;here(x:number,z:number):boolean;/** The nearest plant of a kind within some metres. */find(kind:'anemone'|'rock'|'grass',x:number,z:number,within:number):{x:number;y:number;z:number;s:number}|null;/** The nearest bare floor: nothing hard within r metres. */free(x:number,z:number,r:number):{x:number;z:number};/** Something came or went. */changed():void;/** Soft shine of living lamps here (null = gone). */shine(id:string,l:[number,number,number,T.Color][]|null):void};
 const ACT=new T.Vector3(),JELLY_SHINE=['#ffc27a','#bfe4ff','#ff9be4','#7dffd8'].map(h=>new T.Color(h));
 export function createCast(o:CastHost){
@@ -54,9 +59,11 @@ export function createCast(o:CastHost){
  const wants=(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number})=>{const lead=1.6,X=who.x+ORIGIN.x,Z=who.z+ORIGIN.z,sight=U.uSight.value,l=around(X,Z,112).map(e=>{const reach=(e.kind==='jelly'?(e.wide??9)*.5:e.range??3)*.8,see=Math.min(sight,SEE[e.kind])+reach,d=Math.min(Math.hypot(e.x-X,e.z-Z),Math.hypot(e.x-X-who.vx*lead,e.z-Z-who.vz*lead))-see;return {e,d};});return l;};
  return{group,live,shoals,giants,
   /** The great ones come as a file of their own, with the last things. */
-  async load(){const m=await import('./life/giants');for(const k of m.GIANTS)giants.set(k,m.createGiant(U,k,tier));},
+  async load(bite:(f:()=>void)=>void|Promise<void>=f=>f()){const m=await import('./life/giants');for(const k of m.GIANTS)await bite(()=>{giants.set(k,m.createGiant(U,k,tier));});},
   /** Every animal's shader and shape once, before the dive: they stay for good. What comes back is to be drawn once, then hidden. */
-  warm():T.Object3D[]{for(const k of Object.keys(SEE) as CastKind[]){const a=make({id:'proto-'+k,kind:k,x:ORIGIN.x+6,z:ORIGIN.z+20,up:4,...(k==='jelly'?{n:4}:{})});if(k==='jelly')o.shine('proto-jelly',null);a.group.traverse(m=>{m.visible=true;if((m as T.InstancedMesh).isInstancedMesh)proto.push(m);});kept.push(a);}
+  warm():T.Object3D[]{return whole(this.warming());},
+  /** The same in steps: a patch of a shape, then an animal. */
+  *warming():Generator<void,T.Object3D[]>{for(const [n,make_] of MODELS)yield* ahead(n,make_);for(const k of Object.keys(SEE) as CastKind[]){yield;const a=make({id:'proto-'+k,kind:k,x:ORIGIN.x+6,z:ORIGIN.z+20,up:4,...(k==='jelly'?{n:4}:{})});if(k==='jelly')o.shine('proto-jelly',null);a.group.traverse(m=>{m.visible=true;if((m as T.InstancedMesh).isInstancedMesh)proto.push(m);});kept.push(a);}
    for(const g of giants.values())proto.push(g.mesh);return proto;},
   /** The moment they have been drawn once. */
   warmed(){awake=true;for(const m of proto){if(!(m.name.startsWith('life-')&&[...giants.values()].some(g=>g.mesh===m)))m.removeFromParent();m.visible=false;}for(const g of giants.values())group.add(g.mesh);o.changed();},

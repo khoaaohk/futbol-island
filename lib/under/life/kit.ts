@@ -10,6 +10,7 @@
  * WATER. water.ts: the same light, light net, haze and rays as every coral. Frame: +z ahead, +y up, metres.
  */
 import * as T from 'three';
+import {whole} from '../shapes';
 import {FINISH,WATER_GLSL,type WaterUniforms} from '../water';
 export type V3=[number,number,number];
 export type Tier=0|1|2;
@@ -70,8 +71,8 @@ function put(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean){
   const s=p.skin(u0,v,q);out.skin.push(p.part,s[0],s[1],s[2]);}));
  const w=vs.length,near=(m:number,n:number)=>Math.hypot(out.pos[m*3]-out.pos[n*3],out.pos[m*3+1]-out.pos[n*3+1],out.pos[m*3+2]-out.pos[n*3+2])<1e-6;
  for(let i=0;i+1<us.length;i++)for(let j=0;j+1<w;j++){const a=base+i*w+j,b=a+w,c=b+1,d=a+1,t=(x:number,y:number,z:number)=>{if(!(near(x,y)||near(y,z)||near(z,x)))out.idx.push(...(o>0?[x,y,z]:[x,z,y]));};t(a,b,c);t(a,c,d);}}
-function geometry(o:Sink):T.BufferGeometry{
- const g=new T.BufferGeometry(),n=o.pos.length/3,N=new Int8Array(n*4);for(let i=0;i<n;i++)for(let k=0;k<3;k++)N[i*4+k]=Math.round(o.nor[i*3+k]*127);
+function geometry(o:Sink,g:T.BufferGeometry):T.BufferGeometry{
+ const n=o.pos.length/3,N=new Int8Array(n*4);for(let i=0;i<n;i++)for(let k=0;k<3;k++)N[i*4+k]=Math.round(o.nor[i*3+k]*127);
  g.setAttribute('position',new T.Float32BufferAttribute(o.pos,3));g.setAttribute('normal',new T.BufferAttribute(N,4,true));g.setAttribute('aFar',new T.Float32BufferAttribute(o.far,3));g.setAttribute('aSkin',new T.Float32BufferAttribute(o.skin,4));g.setIndex(new T.BufferAttribute(new Uint16Array(o.idx),1));return g;}
 export type Built={near:T.BufferGeometry;far:T.BufferGeometry};
 const kept=new Map<string,Built>();
@@ -81,7 +82,12 @@ export const once=(name:string,make:()=>Built):Built=>{let b=kept.get(name);if(!
 export const twin=(g:T.BufferGeometry)=>{const t=new T.BufferGeometry();for(const k in g.attributes)t.setAttribute(k,g.attributes[k]);t.setIndex(g.index);return t;};
 /** Let go of a twin: the shared corners stay. */
 export const untwin=(t:T.BufferGeometry,own:readonly string[])=>{for(const k in t.attributes)if(!own.includes(k))t.deleteAttribute(k);t.setIndex(null);t.dispose();};
-export function build(patches:Patch[]):Built{const n=sink(),f=sink();for(const p of patches){put(n,p,p.us,p.vs,true);if(p.fu&&p.fv)put(f,p,p.fu,p.fv,false);}return {near:geometry(n),far:geometry(f)};}
+/** While set, `build` gives back empty shapes and leaves the work here, a patch a step (`ahead`). */
+let later:Generator<void,void>[]|null=null;
+function* grow(patches:Patch[],b:Built):Generator<void,void>{const n=sink(),f=sink();for(const p of patches){put(n,p,p.us,p.vs,true);yield;if(p.fu&&p.fv){put(f,p,p.fu,p.fv,false);yield;}}geometry(n,b.near);yield;geometry(f,b.far);}
+export function build(patches:Patch[]):Built{const b={near:new T.BufferGeometry(),far:new T.BufferGeometry()},w=grow(patches,b);if(later)later.push(w);else whole(w);return b;}
+/** A shape before anybody asks for it, a patch a step: `once` finds it ready. */
+export function* ahead(name:string,make:()=>Built):Generator<void,void>{if(kept.has(name))return;later=[];let b:Built,l:Generator<void,void>[];try{b=make();}finally{l=later;later=null;}yield;for(const w of l){yield* w;yield;}if(!kept.has(name))kept.set(name,b);}
 export const triangles=(g:T.BufferGeometry)=>(g.index?g.index.count:0)/3;
 export const bytes=(g:T.BufferGeometry)=>Object.values(g.attributes).reduce((s,a)=>s+(a as T.BufferAttribute).array.byteLength,g.index?.array.byteLength??0);
 

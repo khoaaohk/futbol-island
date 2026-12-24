@@ -7,19 +7,22 @@ import {BEAN_PRESETS,DEFAULT_CUSTOMIZATION,beanLookFor,playerOutfit,sanitizeCust
 import type {SwimRigPose} from '../graphics/swimPose';
 import type {SwimState} from './swim';
 import {foldedPack,NOZZLES} from './pack';
+import {whole} from './shapes';
 /** While the submarine opens round you, carries you or folds up: 0..1 whole, 0..1 upright, 0..1 seated, how the hull is turned, the wheel (-1..1). */
 export type Ride={k:number;up:number;seat:number;turn:T.Quaternion;wheel:number};
 /** The look chosen on the island, read only. */
 function ownLook():CharacterCustomization{try{const raw=localStorage.getItem('futbol-island-customization-v1');if(raw)return{...sanitizeCustomization(JSON.parse(raw)),costume:'none'} as CharacterCustomization;}catch{/* private browsing */}return{...DEFAULT_CUSTOMIZATION,...BEAN_PRESETS.male} as CharacterCustomization;}
 function merged(parts:{g:T.BufferGeometry;c:string}[]){const pos:number[]=[],nor:number[]=[],col:number[]=[],ix:number[]=[];for(const {g,c} of parts){const b=pos.length/3,k=new T.Color(c),p=g.getAttribute('position'),n=g.getAttribute('normal');for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));col.push(k.r,k.g,k.b);}for(const i of Array.from(g.index!.array))ix.push(i+b);g.dispose();}
  const o=new T.BufferGeometry();o.setAttribute('position',new T.Float32BufferAttribute(pos,3));o.setAttribute('normal',new T.Float32BufferAttribute(nor,3));o.setAttribute('color',new T.Float32BufferAttribute(col,3));o.setIndex(ix);return o;}
-export function createDiver(){
- const rig=createPlayer('diver','home'),look=ownLook(),root=new T.Group();rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
+export const createDiver=()=>whole(diverSteps());
+/** The same a step a picture: on the island it is made while you walk about. */
+export function* diverSteps(){
+ const rig=createPlayer('diver','home'),look=ownLook(),root=new T.Group();yield;rig.setAppearance(look);yield;rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});root.add(rig.root);root.name='diver';
  const joint=(n:string)=>{const o=rig.root.getObjectByName(n);if(!o)throw new Error('diver: no joint '+n);return o;};
  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),glass=new T.MeshLambertMaterial({color:'#a8f0ff',transparent:true,opacity:.30,depthWrite:false,emissive:'#2a9ec0',emissiveIntensity:.35}),gone:{dispose():void}[]=[mat,glass];
  const mask=new T.Group();
- // The mask follows the bean's own face: a rounded frame round both eyes, the glass, a strap round the back, the snorkel at the side.
+ yield;// The mask follows the bean's own face: a rounded frame round both eyes, the glass, a strap round the back, the snorkel at the side.
  {const d=beanBodyDims((look as {build?:'regular'}).build??'regular'),chest=joint('player-chest'),yc=d.attach.headTop.y-d.attach.chest.headTop.y,span=d.H-d.y0,v=new T.Vector3();
   const on=(a:number,y:number,out:number)=>{const u=Math.max(.05,Math.min(.98,(y-d.y0)/span));d.point(u,a,v);const l=Math.hypot(v.x,v.z)||1;return new T.Vector3(v.x*(1+out/l),v.y-yc,v.z*(1+out/l));};
   const yF=d.faceY+d.faceRY*.10,ha=.92,hh=Math.max(.085,d.faceRY*.62),oval=(t:number,k:number,out:number)=>{const c=Math.cos(t),s=Math.sin(t),q=2/3.4;return on(Math.sign(c)*Math.abs(c)**q*ha*k,yF+Math.sign(s)*Math.abs(s)**q*hh*k,out);};
@@ -30,13 +33,13 @@ export function createDiver(){
   mask.add(new T.Mesh(frame,mat));gone.push(frame);
   const p:number[]=[],ix:number[]=[];const mid=on(0,yF,.045);p.push(mid.x,mid.y,mid.z);for(const k of [.55,.97])for(let i=0;i<=28;i++){const q=oval(i/28*Math.PI*2,k,.036);p.push(q.x,q.y,q.z);}for(let i=0;i<28;i++){ix.push(0,1+i,2+i,1+i,30+i,31+i,1+i,31+i,2+i);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();const pane=new T.Mesh(g,glass);pane.renderOrder=12;mask.add(pane);chest.add(mask);gone.push(g);}
- // Fins: long soft blades with ribs, one on each foot.
+ yield;// Fins: long soft blades with ribs, one on each foot.
  {const p:number[]=[],c:number[]=[],ix:number[]=[],A=new T.Color('#ffc531'),B=new T.Color('#ff8a2a');const nu=6,nv=6;for(const up of [1,-1]){const b=p.length/3;for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const v=j/nv,u=i/nu*2-1,w=.065+.085*Math.sin(Math.min(1,v*1.05)*1.75)-.02*v*v,rib=(i===0||i===3||i===nu)?.014:0;p.push(u*w,-.035+up*(.010+rib+.022*(1-v))-.03*v*v,-.06+.60*v-.045*u*u*v+.02*Math.cos(u*6)*v);const k=rib?A:B;c.push(k.r,k.g,k.b);}
    for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const q=b+j*(nu+1)+i;if(up>0)ix.push(q,q+nu+1,q+nu+2,q,q+nu+2,q+1);else ix.push(q,q+nu+2,q+nu+1,q,q+1,q+nu+2);}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();gone.push(g);for(const n of ['left-ankle','right-ankle'])joint(n).add(new T.Mesh(g,mat));}
- // The backpack you wear on the island. When something comes out of it, the pack itself goes along (sub.ts) and the straps slip off.
+ yield;// The backpack you wear on the island. When something comes out of it, the pack itself goes along (sub.ts) and the straps slip off.
  const pack=foldedPack(rig.root,playerOutfit(look)),packMesh=pack?new T.Mesh(pack.geometry,mat):null;if(pack&&packMesh){packMesh.name='diver-pack';packMesh.frustumCulled=false;packMesh.position.copy(pack.at);joint('armor-torso').add(packMesh);gone.push(pack.geometry);}
- // The same pack with its tanks: shown instead of the other while the water jetpack is out.
+ yield;// The same pack with its tanks: shown instead of the other while the water jetpack is out.
  const jetMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),jets=pack?new T.Mesh(pack.jets,jetMat):null;if(pack&&jets){jets.name='diver-jets';jets.frustumCulled=false;jets.visible=false;jets.position.copy(pack.at);jets.morphTargetInfluences=[0,0];joint('armor-torso').add(jets);gone.push(pack.jets,jetMat);}
  const nozzles=NOZZLES.map(()=>new T.Vector3());let kicked=9,hello='',helloT=0;
  const wear=(k:number)=>{if(!pack||!packMesh)return;const all=pack.geometry.getAttribute('position').count,off=Math.min(1,k/.16);packMesh.visible=off<1;if(k>0)pack.geometry.setDrawRange(pack.body,all-pack.body);else pack.geometry.setDrawRange(0,all);packMesh.scale.setScalar(1-.45*off*off);};

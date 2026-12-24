@@ -2,7 +2,7 @@
  *  sea you see the reef through), the endless water behind everything and the sky over it. */
 import * as T from 'three';
 import {FINISH,HOURS,WATER_GLSL,type Hour,type HourMix,type WaterUniforms} from './water';
-import {createCoast,type Land} from './coast';
+import {createCoast} from './coast';
 import type {createComicSky} from '../graphics/comicSky';
 /** Over the water the sky is the island's own (lib/graphics/comicSky.ts, by day). These are its three stops (tests/under-dive.cjs keeps them equal):
  *  the first still picture shows the bare gradient, the clouds join it before "Dive in". */
@@ -92,7 +92,7 @@ void main(){vec3 d=normalize(vD);vec3 c;
   /** The island's sky joins (its cloud picture is painted here, once: behind the still picture). */
   addSky(make:typeof createComicSky){sky=make(rim,U.uSunDir.value.clone());sky.mesh.layers.set(0);sky.mesh.renderOrder=9;sky.mesh.name='under-sky';sky.mesh.visible=false;group.add(sky.mesh);uSky.value=1;},
   /** The island on the horizon (coast.ts): the leap waits for it. */
-  addCoast(l:Land){coast=createCoast(U,uTop,l);group.add(coast.mesh);},
+  addCoast(s:Parameters<typeof createCoast>[2]){coast=createCoast(U,uTop,s);group.add(coast.mesh);},
   /** `floor` = depth of the floor under the lens (m). `drift` false = less motion. */
   frame(cam:T.Vector3,camera:T.Camera,dt:number,drift:boolean,h:HourMix,floor=30){const w=uWave.value;w.x=swellAt(-cam.y)*(drift?1:.5);w.y+=dt*(drift?1:.4);w.w=drift?1:.65;uSkyK.value=SKY_K[h.from]+(SKY_K[h.to]-SKY_K[h.from])*h.k;{const to=Math.exp(-floor*.11);w.z=dt>0?w.z+(to-w.z)*(1-Math.exp(-dt*1.5)):to;}for(let i=0;i<10;i++)uTop.value[i].lerpVectors(tops[h.from][i],tops[h.to][i],h.k);rim.setRGB(uTop.value[8].x,uTop.value[8].y,uTop.value[8].z);if(sky&&(sky.mesh.visible=cam.y>-.02))sky.update(camera,h.k>.5?h.to:h.from,dt,drift);a.position.set(cam.x,0,cam.z);b.position.set(cam.x,0,cam.z);{/* not drawn while the whole picture looks below the level: nothing of it can be seen */const m=camera.matrixWorld.elements,p=(camera as T.PerspectiveCamera).projectionMatrix.elements;a.visible=cam.y<=.02&&-m[9]+Math.abs(m[5])/p[5]+Math.abs(m[1])/p[0]>0;}b.visible=cam.y>-.02;if(coast)coast.mesh.visible=b.visible;},
   dispose(){sky?.dispose();coast?.dispose();plane.dispose();net.dispose();s.geometry.dispose();below.dispose();above.dispose();back.dispose();}};}

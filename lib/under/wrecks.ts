@@ -18,7 +18,7 @@ function port(s:Shape,at:V3,yaw:number,r=.26){const o=new Shape(),k=14;o.lathe([
 const ring=(s:Shape,at:V3,R:number,r:number,yaw:number,a:V3,b:V3)=>{for(let k=0;k<4;k++){const P:V3[]=[];for(let i=0;i<=4;i++){const t=(k+i/4)*1.5708+.4;P.push([at[0]+Math.cos(t)*R*Math.cos(yaw),at[1]+Math.sin(t)*R,at[2]-Math.cos(t)*R*Math.sin(yaw)]);}s.tube(P,P.map(()=>r),7,{c:k%2?a:b,tip:[.15,.15]});}};
 const HALF=(u:number)=>u<-4.6?2.5*Math.pow(Math.max(0,1-Math.pow((-4.6-u)/4.0,2.4)),.5)+.02:u<1?2.5:2.5*Math.pow(Math.max(0,1-Math.pow((u-1)/7.2,2.1)),.80)+.02,TOP=(u:number)=>3.0+1.35*Math.pow(Math.max(0,u)/8,1.9)+.55*Math.pow(Math.max(0,-u-2)/6,2);
 /** The ship, a part a step. */
-function* sternSteps():Generator<void,Shape>{const s=new Shape();
+export function* sternSteps():Generator<void,Shape>{const s=new Shape();
  // the hole in her side (toward the reef), where the footballs rolled out
  hull(s,{u0:-8.4,u1:8.1,steps:30,half:HALF,top:TOP,rake:1.0,hole:(u,y,side)=>side>0&&Math.hypot((u-1.6)/1.75,(y-1.55)/.95)<1+.16*Math.sin(u*9)+.12*Math.sin(y*11)});
  yield;
