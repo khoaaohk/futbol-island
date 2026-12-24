@@ -4,7 +4,7 @@ const assert=require('assert'),{load}=require('../scripts/surf/bundle.cjs'),{rng
 const {createRideSim}=load('lib/surf/rideSim.ts'),{createRideCamera}=load('lib/surf/rideCamera.ts'),{createDuckCamera}=load('lib/surf/duckCamera.ts'),{floorOf}=load('lib/surf/duckSim.ts');
 const VIEW=['behind','side','close','eyes'],MOST=[60,60,60,90],v=process.argv.includes('-v'),worst={};
 // NOT calm yet, still to do: deg/s they may not get worse than. Take a line out when it is under MOST.
-const OPEN={'ride>fall side':375,'ride>fall behind':96,'ride>fall close':96,'ride>fall eyes':156,'popup>ride eyes':160,'sit>duck side':91,'ride>kickout close':83};
+const OPEN={'ride>fall side':115,'ride>fall behind':96,'ride>fall close':96,'ride>fall eyes':112,'popup>ride eyes':145,'sit>duck side':75};
 for(const [shape,asp] of [['phone',390/760],['desk',1190/660]])for(const view of [0,1,2,3])for(const who of ['good','wiggle','clumsy'])for(const seed of [3,8]){
  const sim=createRideSim({seed}),S=sim.state,cam=createRideCamera(),duck=createDuckCamera(),C={...cam.view},p=(PLAYERS[who]||PLAYERS.good)(rng(seed));S.ball=sim.mates.ball;cam.setView(view);
  let was=S.phase,from='',since=99;const ring=[];
