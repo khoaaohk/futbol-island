@@ -49,7 +49,7 @@ if(uWaterDetail>1.5&&pxS<.2){float l2=textureGrad(uSeaFoam,vec2(lq.y,-lq.x)*.71+
 /** Before the shore's waves: the sea's picture (a = large, b = small), slope, depth, the water's own colour and the bed under it. sfW = swell slope, sfH = how high a place stands (0..1), sfB = the small layer's share:
  *  it is not read where a pixel is wide, nor near a shore (there the shore's own waves and the froth tile are). */
 export const SURF_BASE=`vec3 sfV=cameraPosition-vec3(vWaterXZ.x,-.43,vWaterXZ.y);float sfL=length(sfV);sfV/=sfL;
-float calm=uSf[12].x,sfFar=clamp(sfL*.0045-.1,0.,1.),sfB=clamp(1.3-pxS*.9,0.,1.)*smoothstep(13.,21.,d);
+float calm=uSf[12].x,sfFar=clamp(sfL*.0045-.1,0.,1.),sfB=clamp(1.3-pxS*.9,0.,1.)*clamp(d*.125-1.6,0.,1.);
 float cap=0.;const mat2 MA=${turn(0)},MB=${turn(1)};
 vec4 a=textureGrad(uSfSea,vSeaA.xy+vec2(seaN*.10+wp*.05,seaN*.06),MA*gx,MA*gy),b2=vec4(.5,.5,.4,0.),r1=vec4(.5);
 if(sfB>0.){b2=mix(b2,textureGrad(uSfSea,vSeaA.zw+vec2(.37+wp*.04,seaN*.09),MB*gx,MB*gy),sfB);cap=b2.a*smoothstep(.55,.82,a.b)*clamp(d*.03-.6,0.,1.);}
@@ -85,7 +85,7 @@ diffuseColor.rgb+=lc.a*(1.-smoothstep(.04,.22,pxS))*smoothstep(.2,1.4,d)*smooths
 export const SURF_OVER=`float swimFoam=0.,sfA=0.,fo=gSea.x;
 {float el=max(sfV.y,0.),fl=1.-el,face=dot(sfW+sfR*.6,sfV.xz),sunny=-dot(sfW+sfR,uSf[15].xy),wv=gSea.y-gSea.z;
 vec3 c=outgoingLight;float shade=smoothstep(.03,.16,face),gleam=smoothstep(.02,.15,.7*sunny-.5*face+.10*(sfH-.5));
-c*=1.-.24*shade-.30*gSea.z;c=mix(c,uSf[17]*1.08,.5*gSea.y);
+c*=1.-.24*shade-.30*gSea.z;c=mix(c,uSf[17],.55*gSea.y);
 float fr=fl*fl*fl;fr=.03+.55*fr*fl*(1.-.45*calm);c=mix(c,mix(uSf[19],uSf[5],.5*el),min(fr*(.45+.9*gleam-.3*shade),.75));c+=uSf[17]*(gleam*(.26+.2*el));
 float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001),sp=0.;if(uSunGlitter>0.&&az>.55){float wide=mix(.028,.12,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
 float gr=.62*b2.b+.12*a.b+.62*r1.b-.13-1.6*face;sp=min(lane*1.25,1.)*mix(smoothstep(.74-.19*lane,.80-.17*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see);c+=uSf[6]*(sp*.75+lane*.12);}
