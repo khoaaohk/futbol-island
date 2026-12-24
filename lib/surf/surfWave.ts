@@ -150,7 +150,7 @@ void main(){
  vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*smoothstep(.49,.53,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(-.62,.75,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.34,.54,t));
  vFl=vec3(z,flow,tip);vBd=vec3(0.);
  if(!net){// the slow large noise that bends the relief of the wall: so slow that a place every column is enough
-  vec2 o=vec2(z,flow+uRun.y)/96.;vec4 g=textureLod(uRipple,o*vec2(3.,2.)+uRun.x*vec2(.004,-.013),1.)-.5,g2=textureLod(uRipple,o+uRun.x*vec2(-.003,.006)+.4,0.)-.5;vBd=vec3(vec2(g.a+g2.a*1.6,g.b)*(.8+.2*uBig.z),g2.b*.8+g.a*.45);}
+  vec2 o=vec2(z,flow+uRun.y)/96.;vec4 g=textureLod(uRipple,o*vec2(3.,2.)+uRun.x*vec2(.004,-.013),3.)-.5,g2=textureLod(uRipple,o+uRun.x*vec2(-.003,.006)+.4,2.)-.5;/* only what is wider than the mesh: anything finer bent the long lines of light at every corner */vBd=vec3(vec2(g.a+g2.a*1.6,g.b)*(.8+.2*uBig.z),g2.b*.8+g.a*.45);}
 vI=vec3(t,b,q.y*H);if(!net){vFo.w*=1.-.2*uForm[2].w;vI.z=mix(vI.z,.7*H,uForm[2].w);}// a swell a moment ago: it keeps a swell's light at first
  if(swell.w!=0.){// a swell: light comes through its crest as it steepens; it tears white where it breaks (off to the side) and leaves a line of foam
   float steep=1.-smoothstep(1.5,7.,swell.y),brk=(1.-smoothstep(-.6,1.1,swell.y))*smoothstep(-16.,-5.,swell.y),v=swell.z;vFo.w=swell.x*(.35+.6*steep);vI.z=mix(vI.z,.7*(swell.w>0.?uSet[int(mod(swell.w-1.,8.)+.5)]:H)/* as thick as ITS wave, not as the one in the middle */,swell.x);
@@ -237,11 +237,11 @@ void main(){
  mediump vec3 low=mix(uShallow,uBody,.30+.55*far);low=mix(low,uDeep,(.25+.35*uCalm)*smoothstep(12.,60.,dist));float clear=1.-smoothstep(10.,40.,dist/(.6+.4*uBig.z)),foot=smoothstep(.28,.0,hgt);clear*=smoothstep(.03,.40,max(flat_,foot*(1.-.5*in1)));/* up on the wall there is no reef to see: a third of the picture saves its three reads */
  clear=max(0.,clear*1.17-.17);/* what would hardly show is not drawn: it ends softly here, not with an edge */
  if(clear>.01&&V.y>-.3){
-  vec3 dn=refract(-V,N+lean*mix(.15,.08,in1),.752);dn.y-=.42*(1.-flat_)*smoothstep(1.,.1,hgt);/* the wall bends the view down more than real water does: the reef climbs into it */
+  vec3 dn=refract(-V,normalize(mix(vec3(0.,1.,0.),N,.35))/* a third of the lean of the wall: the normal changes its course from one piece of the mesh to the next, and with all of it every coral at the foot of the wave was cut along those pieces */+lean*mix(.15,.08,in1)*(1.-.85*wet)/* the streaks of the wall do not bend the reef: they cut the corals under its foot into blocks */,.752);dn.y-=.42*(1.-flat_)*smoothstep(1.,.1,hgt);/* the wall bends the view down more than real water does: the reef climbs into it */
   float down=max(-dn.y,.07),off=max(cameraPosition.x-vP.x-7.*uBig.z,0.)*.13,deepTo=vP.y+uBig.x+off,way0=deepTo/down,d1=way0/uBig.x;clear*=1.05*exp(-max(d1-1.,0.)*(.30+.22*uCalm))*smoothstep(.04,.20,-dn.y);
   if(clear>.03){
   // which copy to read comes from how far the light goes, not from the ripples: the reef keeps still
-  float tile=(uBig.z>1.5?.75:1.)/${REEF_TILE}.,lod=log2((dist+way0)*uPix*tile*512.*inversesqrt(down))+.1;vec2 at0=vec2(vP.x+run,vFl.x),bed=at0+dn.xz*way0,swim=vec2(rp.y,rp.x)*calm*.42*min(deepTo,2.)*smoothstep(26.,8.,dist);/* the picture down there sways with the slope of the water over it */
+  float tile=(uBig.z>1.5?.75:1.)/${REEF_TILE}.,lod=log2((dist+way0)*uPix*tile*512.*inversesqrt(down))+.1;vec2 at0=vec2(vP.x+run,vFl.x),bed=at0+dn.xz*way0,swim=(rp.yx-sl*2.6)/* the ripples, not the streaks of the wall */*calm*.42*min(deepTo,2.)*smoothstep(26.,8.,dist);/* the picture down there sways with the slope of the water over it */
   // the coral heads first; the floor under them only where they leave it open
   mediump vec4 c=vec4(0.);
 #if TWO
