@@ -34,13 +34,15 @@ export class Shape{
   const w=seg+1;for(let j=0;j<rings;j++)for(let i=0;i<seg;i++){const q=b+j*w+i;if(j>0)this.idx.push(q,q+1,q+w+1);if(j<rings-1||low>0)this.idx.push(q,q+w+1,q+w);}
   for(let j=0;j<=rings;j++)this.twin.push(b+j*w,b+j*w+seg);for(let i=0;i<seg;i++)this.twin.push(b+i,b+i+1);
   return this;}
- /** A turned thing: `prof` = (radius, height) from the first point to the last; `wob(angle, k)` stretches the radius, `lift` the height. */
- lathe(at:V3,prof:readonly (readonly [number,number])[],seg:number,P:Paint,o:{wob?:(a:number,k:number)=>number;lift?:(a:number,k:number)=>number;lean?:[number,number]}={}){
-  const b=this.n,n=prof.length-1,w=seg+1;let len=0;
-  for(let j=0;j<=n;j++){const k=j/n,[r,y]=prof[j];if(j)len+=Math.hypot(r-prof[j-1][0],y-prof[j-1][1]);
-   for(let i=0;i<=seg;i++){const a=(i%seg)/seg*Math.PI*2,R=r*(o.wob?o.wob(a,k):1),h=y+(o.lift?o.lift(a,k):0);this.v(at[0]+Math.cos(a)*R+(o.lean?.[0]??0)*h,at[1]+h,at[2]+Math.sin(a)*R+(o.lean?.[1]??0)*h,k,P,i/seg*3,len);}}
-  for(let j=0;j<n;j++)for(let i=0;i<seg;i++){const q=b+j*w+i;if(prof[j][0]>1e-4)this.idx.push(q,q+w+1,q+1);if(prof[j+1][0]>1e-4)this.idx.push(q,q+w,q+w+1);}
-  for(let j=0;j<=n;j++){this.twin.push(b+j*w,b+j*w+seg);if(prof[j][0]<=1e-4)for(let i=0;i<seg;i++)this.twin.push(b+j*w+i,b+j*w+i+1);}
+ /** A turned thing: `prof` = (radius, height) from the first point to the last; `wob(angle, k)` stretches the radius, `lift` the height.
+  * `seg` = corners round it, or one number for each ring: many on a rim, whose outline the eye follows, few on the stem and in the middle. */
+ lathe(at:V3,prof:readonly (readonly [number,number])[],seg:number|readonly number[],P:Paint,o:{wob?:(a:number,k:number)=>number;lift?:(a:number,k:number)=>number;lean?:[number,number]}={}){
+  const n=prof.length-1,S=prof.map((_,j)=>typeof seg==='number'?seg:seg[j]),B:number[]=[];let len=0;
+  for(let j=0;j<=n;j++){const k=j/n,[r,y]=prof[j],m=S[j];B[j]=this.n;if(j)len+=Math.hypot(r-prof[j-1][0],y-prof[j-1][1]);
+   for(let i=0;i<=m;i++){const a=(i%m)/m*Math.PI*2,R=r*(o.wob?o.wob(a,k):1),h=y+(o.lift?o.lift(a,k):0);this.v(at[0]+Math.cos(a)*R+(o.lean?.[0]??0)*h,at[1]+h,at[2]+Math.sin(a)*R+(o.lean?.[1]??0)*h,k,P,i/m*3,len);}}
+  for(let j=0;j<n;j++){const q=B[j],w=B[j+1],m=S[j],l=S[j+1];if(m===l)for(let i=0;i<m;i++){if(prof[j][0]>1e-4)this.idx.push(q+i,w+i+1,q+i+1);if(prof[j+1][0]>1e-4)this.idx.push(q+i,w+i,w+i+1);}
+   else for(let i=0,k=0;i<m||k<l;)if(k>=l||(i<m&&(i+.5)/m<(k+.5)/l)){if(prof[j][0]>1e-4)this.idx.push(q+i,w+k,q+i+1);i++;}else{if(prof[j+1][0]>1e-4)this.idx.push(q+i,w+k,w+k+1);k++;}}
+  for(let j=0;j<=n;j++){this.twin.push(B[j],B[j]+S[j]);if(prof[j][0]<=1e-4)for(let i=0;i<S[j];i++)this.twin.push(B[j]+i,B[j]+i+1);}
   return this;}
  /** Everything since corner `from` takes the light of a ball round `c` by `k`: bushy things look full, not folded. */
  soft(from:number,c:V3,k:number){this.round.push([from,this.n,c[0],c[1],c[2],k]);return this;}

@@ -186,9 +186,9 @@ void main(){
  col+=bG*n*hs;col=mix(col,bD.rgb,bD.a*n);// the moon and its glow: in front of the clouds
  gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
 export const COMIC_SKY_FRAG=FRAG;
-export function createComicSky(background:T.Color,sun:T.Vector3){
+export function createComicSky(background:T.Color,sun:T.Vector3,/** The clouds of another sky on this renderer (the sea's: lib/under): not painted and sent twice. */clouds?:T.Texture|null){
  const V3=()=>new T.Vector3(),{w,h}=COMIC_SKY_ATLAS,moon=new T.Vector3();
- const atlas=new T.DataTexture(bakedPx('tex:sky:atlas')??comicSkyAtlas(),w,h,T.RGBAFormat);/* tex-more (pb_tex): the exact bytes, downloaded (lossless), else computed */atlas.wrapS=T.RepeatWrapping;atlas.wrapT=T.ClampToEdgeWrapping;atlas.magFilter=T.LinearFilter;atlas.minFilter=T.LinearFilter;atlas.generateMipmaps=false;atlas.needsUpdate=true;releaseAfterUpload(atlas);
+ const atlas=clouds??new T.DataTexture(bakedPx('tex:sky:atlas')??comicSkyAtlas(),w,h,T.RGBAFormat);if(!clouds){/* tex-more (pb_tex): the exact bytes, downloaded (lossless), else computed */atlas.wrapS=T.RepeatWrapping;atlas.wrapT=T.ClampToEdgeWrapping;atlas.magFilter=T.LinearFilter;atlas.minFilter=T.LinearFilter;atlas.generateMipmaps=false;atlas.needsUpdate=true;releaseAfterUpload(atlas);}
  const u={uHorizon:{value:V3()},uMidSky:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uTop:{value:V3()},uLit:{value:V3()},uBody:{value:V3()},uUnder:{value:V3()},uDiscCol:{value:V3()},uMoonDir:{value:moon},uSunXZ:{value:new T.Vector2(sun.x,sun.z).normalize()},
   uTime:{value:0},uDisc:{value:1},uDiscSize:{value:1},uStars:{value:0},uLow:{value:0},/** CAM-P0h: 1 = the low views' soft horizon (camViews/content.ts sets it for their renders only; 0 = bit-identical) */uSoft:{value:0},uAtlas:{value:atlas}};
  const mat=new T.ShaderMaterial({uniforms:u,vertexShader:VERT,fragmentShader:SEA_SURF.m?.surfSky(FRAG)??FRAG,depthWrite:false,fog:false,side:T.BackSide});
@@ -206,6 +206,6 @@ export function createComicSky(background:T.Color,sun:T.Vector3){
    cur.size+=(t.size-cur.size)*k;cur.elev+=(t.elev-cur.elev)*k;{const me=cur.elev*Math.PI/180,sh=Math.hypot(sun.x,sun.z)||1,c=Math.cos(me)/sh;moon.set(sun.x*c,Math.sin(me),sun.z*c);}/* the body: on the light's bearing, at the time of day's height */cur.stars+=(t.stars-cur.stars)*k;cur.low+=(t.low-cur.low)*k;
    srgb(background,u.uHorizon.value);glowOut.copy(u.uGlow.value);u.uDiscSize.value=1/cur.size;u.uStars.value=cur.stars;u.uLow.value=cur.low;
    if(animate&&dt>0)u.uTime.value=(u.uTime.value+Math.min(dt,.1))%100000;},
-  dispose(){mesh.geometry.dispose();mat.dispose();atlas.dispose();mesh.removeFromParent();},
+  dispose(){mesh.geometry.dispose();mat.dispose();if(!clouds)atlas.dispose();mesh.removeFromParent();},
  };
 }

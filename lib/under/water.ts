@@ -81,19 +81,22 @@ export function setMood(U:WaterUniforms,lens:number,h:HourMix=NOON,off?:Offing){
 const R1=new T.Vector3(),N1=new T.Vector3();
 export function setBeams(U:WaterUniforms,f:T.Vector3){R1.set(-f.z,0,f.x).normalize();N1.crossVectors(R1,U.uSunDir.value).normalize();let k=N1.dot(f);if(k<0){N1.negate();k=-k;}U.uBeam.value.set(N1.x,N1.y,N1.z,Math.max(.25,k));}
 /** `rays` = how many layers of sun rays a pixel looks up (3, 2 or 0); `skip` = leave out the nearest ones (the ceiling: the nearest layer ends where you look up). */
-/** What changes slowly over a surface is worked out at its corners and not in every pixel: how far down the light has come, the wide fields of light and shade, where the net of light lies.
- *  For the floor and all that stands on it (most of every picture): `LIGHT_CORNER` goes into the vertex shader and `corner(p)` is called there; WATER_GLSL(rays, skip, true) reads it. */
-const LIGHT_VARY='varying vec4 vFade,vNetQ;varying vec2 vDim;';
-const FADE='exp(p.y*vec3(.037,.027,.015))',NET_AT='(.80+.20/(fade.x*fade.y*fade.z))',BOUNCE='exp(-max(0.,p.y-uFloor)*.30)';
-export const LIGHT_CORNER=/* glsl */`${LIGHT_VARY}uniform vec2 uSlant;uniform float uFloor;
+/** What changes slowly over a surface is worked out at its corners and not in every pixel: how far down the light has come, the wide fields of light and shade, where the net of light lies, how much of it the water swallows on the way to the eye and the blue it puts there instead.
+ *  For the floor and all that stands on it (most of every picture): `LIGHT_CORNER` goes into the vertex shader and `corner(p, dark)` is called there (dark = 1: close to the glass it goes dark and frames the picture); WATER_GLSL(rays, skip, true) reads it. */
+const LIGHT_VARY='varying vec4 vFade,vNetQ;varying vec3 vDim,vKeep,vBlue;',AHEAD='uAhead+uOutCol*dot(d.xz,uOutDir)';
+const WET='float w=uCam.y>0.?L*clamp(-p.y/max(uCam.y-p.y,.001),0.,1.):L;',KEEP='exp(-max(0.,w-2.)*vec3(.058,.031,.027))*(1.-smoothstep(uSight*.56,uSight*.97,w))';
+const FADE='exp(p.y*vec3(.037,.027,.015))',NET_AT='(.86+.14/(fade.x*fade.y*fade.z))',BOUNCE='exp(-max(0.,p.y-uFloor)*.30)';
+export const LIGHT_CORNER=/* glsl */`${LIGHT_VARY}uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uOutCol;uniform vec2 uSlant,uOutDir,uSides;uniform float uFloor,uThru,uSight;
+${TINT_GLSL(AHEAD)}
 ${NET_GLSL.slice(NET_GLSL.indexOf('float field('))}
-void corner(vec3 p){vec3 fade=${FADE};vec2 q=p.xz-uSlant*p.y;vFade=vec4(fade,field(p));vNetQ=vec4(q,vec2(sin(q.y*.9+uTime*.9),cos(q.x*.8-uTime*.8))*.10);vDim=vec2(exp(p.y*.085)*${NET_AT},${BOUNCE});}
+void corner(vec3 p,float dark){vec3 fade=${FADE},v=p-uCam;float L=max(length(v),.01);${WET}
+ vKeep=${KEEP};vBlue=waterTint(v/L)*(1.-vKeep);vKeep*=mix(1.,mix(.50,1.,smoothstep(1.2,4.6,L)),dark);vec2 q=p.xz-uSlant*p.y;vFade=vec4(fade,field(p));vNetQ=vec4(q,vec2(sin(q.y*.9+uTime*.9),cos(q.x*.8-uTime*.8))*.10);vDim=vec3(exp(p.y*.085)*${NET_AT},${BOUNCE},exp(-L*.055)*(1.-fade.r));}
 `;
 const SOFT_NET=/* glsl */`float lightNet(vec3 p){vec2 q=vNetQ.xy,wob=vNetQ.zw;${NET_GLSL.slice(NET_GLSL.indexOf(' float a=texture2D(uTex,(q+wob)'),NET_GLSL.indexOf('*exp(p.y*.085);}'))};}
 ${NET_GLSL.slice(NET_GLSL.indexOf('/** Things close to the glass'),NET_GLSL.indexOf('/** The waves let the sun through'))}`;
 export const WATER_GLSL=(rays=3,skip=0,soft=false)=>/* glsl */`${soft?LIGHT_VARY:''}
 uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uDiver;uniform float uTime,uRay,uSight;uniform vec4 uLampAt,uPool,uPing;uniform vec3 uLampCol,uPoolCol,uPingCol,uKey,uFill,uLightC;uniform float uThru,uFloor;uniform vec2 uSides;uniform vec2 uSlant,uOutDir;uniform vec3 uOutCol;uniform vec4 uBeam;uniform sampler2D uTex;
-${TINT_GLSL('uAhead+uOutCol*dot(d.xz,uOutDir)')}
+${TINT_GLSL(AHEAD)}
 // one beam of the shafts: soft on both sides, uneven along the row, swaying a little with the swell above
 float shaft(vec3 p,float s){vec2 q=p.xz-uSlant*p.y;vec2 t=texture2D(uTex,q*s+vec2(uTime*.0034,-uTime*.0024)).rg;float m=clamp((t.g+t.r*.07-.42)*3.,0.,1.);float f=max(0.,1.+p.y*.014);/* they still reach the floor of the canyons */return m*m*1.7*f*f;}
 // Each layer is a sheet that holds the sun's own direction, so a beam stays one long straight beam (uBeam: the sheet's normal, setBeams).
@@ -101,10 +104,8 @@ float sunRays(vec3 d,float w){float r=0.,k=uBeam.w/max(dot(d,uBeam.xyz),.12);
 ${[[6,.15,.21],[14,.32,.10],[29,.46,.047]].slice(skip,rays).map(([t,k,s])=>` {float t=k*${t}.;vec3 p=uCam+d*t;if(p.y<0.&&w>${t*.7})r+=${k}*smoothstep(t*.7,t*1.15,w)*shaft(p,${s})*smoothstep(0.,9.,-p.y)${t===6?'*clamp(1.-d.y*8.,0.,1.)':''};}`).join('\n')}
  return r*uRay;}
 vec3 inWater(vec3 col,vec3 p){
- vec3 v=p-uCam;float L=length(v);vec3 d=v/L;
- float w=uCam.y>0.?L*clamp(-p.y/max(uCam.y-p.y,.001),0.,1.):L;
- vec3 keep=exp(-max(0.,w-2.)*vec3(.058,.031,.027))*(1.-smoothstep(uSight*.56,uSight*.97,w));
- col=col*keep+waterTint(d)*(1.-keep);
+ ${soft?'col=col*vKeep+vBlue;':''}${!soft||rays?`vec3 v=p-uCam;float L=length(v);vec3 d=v/L;${WET}`:''}
+ ${soft?'':`vec3 keep=${KEEP};col=col*keep+waterTint(d)*(1.-keep);`}
  ${rays?'col+=(uGlow*.42+uUp*.42)*sunRays(d,w);':''}
  return col;}
 ${soft?SOFT_NET:NET_GLSL}
@@ -116,7 +117,7 @@ vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
  l+=sun*b*(.62+1.55*gNet*smoothstep(-.25,.35,nl))*mix(ao,1.,.35);
  l+=uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-n.y)*${soft?'vDim.y':BOUNCE})*(.35+.65*ao);
  l*=uLightC;
- float L=distance(p,uCam);l+=vec3(.66,.47,.43)*(.38+.62*uFill)*exp(-L*.055)*(1.-fade.r)*(.45+.55*max(n.y*.4+.6,0.))*ao;
+ l+=vec3(.66,.47,.43)*(.38+.62*uFill)*(${soft?'vDim.z':'exp(-distance(p,uCam)*.055)*(1.-fade.r)'})*(.45+.55*max(n.y*.4+.6,0.))*ao;
  // the lamp, the submarine's light, the sonar: only while there is one
  if(uLampCol.b>.004){vec3 g=p-uLampAt.xyz;l+=uLampCol*exp(-dot(g,g)*uLampAt.w)*(.8+.2*sin(uTime*1.3+p.x*.4))*ao;}
  if(uPoolCol.g>.004){vec3 g=p-uPool.xyz;l+=uPoolCol*exp(-dot(g,g)*uPool.w)*ao;}

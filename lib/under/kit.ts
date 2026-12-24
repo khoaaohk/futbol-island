@@ -27,13 +27,13 @@ function table(s:Shape,at:V3,r:number,h:number,tiers:number,slot:.5|1,l:Lod,seed
  for(let k=0;k<tiers;k++){const R=r*(k?.72-.08*k:1),y=h*(1-k*.36),ox=k?Math.cos(seed+k*2.2)*r*.62:0,oz=k?Math.sin(seed+k*2.2)*r*.62:0,w=d()*9,e=R*.11,P:[number,number][]=l
    ?[[R*.16,-.1],[R*.16,y*.55],[R*.92,y-e*.5],[R,y+e*.5],[R*.5,y-e*.4],[0,y-e*.7]]
    :[[R*.24,-.1],[R*.13,y*.40],[R*.24,y*.78],[R*.66,y-e*1.05],[R*.97,y-e*.40],[R*1.0,y+e*.28],[R*.90,y+e*.60],[R*.48,y-e*.10],[0,y-e*.4]];
-  s.lathe([at[0]+ox,at[1],at[2]+oz],P,pick(l,k?24:30,12),{slot,tip:[-.35,.42],pat:.42,ps:1.4,ao:[.42,1]},{wob:(a,v)=>1+(.07*Math.sin(a*2+w)+.04*Math.sin(a*4+w*2))*Math.min(1,v*2.2),/* the wave of the rim dies out towards the middle: no star of creases there */lift:(a,v)=>v>.3?.06*R*Math.sin(a*3+w)*Math.min(1,(1-v)*2.6):0});}
+  s.lathe([at[0]+ox,at[1],at[2]+oz],P,l?[6,6,16,16,8,6]:k?[6,6,6,12,44,44,22,10,6]:[8,8,8,16,64,64,32,12,8],{slot,tip:[-.35,.42],pat:.42,ps:1.4,ao:[.42,1]},{wob:(a,v)=>1+(.07*Math.sin(a*2+w)+.04*Math.sin(a*4+w*2))*Math.min(1,v*2.2),/* the wave of the rim dies out towards the middle: no star of creases there */lift:(a,v)=>v>.3?.06*R*Math.sin(a*3+w)*Math.min(1,(1-v)*2.6):0});}
  return s;}
 /** Tube sponges: fat pipes with a rolled lip and a dark throat. */
 function tubes(s:Shape,at:V3,h:number,n:number,slot:.5|1,l:Lod,seed:number){const r=dice(seed);
  for(let i=0;i<n;i++){const a=i*2.4+r()*.5,d=i?.15+.055*i:0,H=h*(i?.92-.10*i+r()*.12:1),R=.115+.03*r(),lean:[number,number]=[Math.cos(a)*d*.55/h,Math.sin(a)*d*.55/h];
   const P:[number,number][]=l?[[R*.8,-.05],[R*1.12,H],[R*.62,H*.97],[0,H*.7]]:[[R*.82,-.05],[R*.92,H*.45],[R*1.12,H*.86],[R*1.30,H*.97],[R*1.22,H*1.02],[R*.92,H*1.0],[R*.70,H*.90],[0,H*.62]];
-  s.lathe([at[0]+Math.cos(a)*d*.7,at[1],at[2]+Math.sin(a)*d*.7],P,pick(l,10,6),{slot,tip:[-.1,.45],pat:.25,ps:3},{lean});}
+  s.lathe([at[0]+Math.cos(a)*d*.7,at[1],at[2]+Math.sin(a)*d*.7],P,l?6:[6,8,12,12,12,12,8,6],{slot,tip:[-.1,.45],pat:.25,ps:3},{lean});}
  // the throats: darker toward the last point
  return s;}
 /** A sea fan: a round lace on a stem, bent a little; ribs run out from the stem, the holes between them are cut by its own shader

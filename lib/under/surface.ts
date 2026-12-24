@@ -51,6 +51,8 @@ vec2 slope(vec2 q,float d){vec2 a=texture2D(uSwell,q*.021+uTime*vec2(.0052,.0031
 // you and lets the sky in; here the skin itself leans a little towards the eye (lean), more on the backs of the swell, so the sky breaks through ahead of you too.
 void main(){
  vec3 v=vP-uCam;float L=length(v);v/=L;float t=uWave.y,far=smoothstep(3.,20.,L);
+ // the far end melts: by distance, and sooner where you look along the water; where it has gone, nothing of it is worked out
+ float keep=exp(-max(0.,L-2.)*.036)*(1.-smoothstep(uSight*.55,uSight*.98,L))*smoothstep(-.01,.08,v.y+.9/(L+1.));vec3 col=waterTint(v);if(keep>.008){
  const vec2 D=vec2(.4695,.8829);vec2 w=vP.xz,p=vec2(dot(w,D),D.x*w.y-D.y*w.x),q=vec2(p.x*.91+p.y*.41,p.y*.91-p.x*.41);float lod=log2(1.+.066*L*L/max(vP.y-uCam.y,.25));
  vec3 a=textureLod(uSwell,p*vec2(.082,.036)-t*vec2(.038,.006),max(0.,lod-1.6)).rgb,b=textureLod(uSwell,q*vec2(.260,.150)-t*vec2(.066,-.022),lod).rgb;
  vec2 s=(a.xy-.5)*vec2(.86,.44),z=(b.xy-.5)*vec2(.80,.62)*(1.-.75*far);s=(s+vec2(z.x*.91-z.y*.41,z.y*.91+z.x*.41))*2.5*(1.-.55*far)*uWave.w;if(L<5.)s+=(textureLod(uSwell,q*vec2(.71,.45)-t*vec2(.07,-.03),.8).xy-.5)*vec2(1.5,1.2)*smoothstep(5.,1.4,L)*uWave.w;s=vec2(s.x*D.x-s.y*D.y,s.x*D.y+s.y*D.x);
@@ -59,16 +61,15 @@ void main(){
  // the mirror: the deep, and light where a ripple leans
  vec3 r=reflect(v,-N);float tilt=r.y-reflect(v,-n).y,lit=tilt*1.15+dot(N.xz-n.xz,uSunDir.xz)*.6-.09;lit=mix(.5+.5*lit/(.21+.14*smoothstep(3.5,1.,L)+abs(lit)),.44,.34*far);r.y=min(r.y,-.06);
  float reef=.42*smoothstep(-.15,-.65,r.y)*smoothstep(.80,.70,c)*uWave.z;vec3 dark=mix(waterTint(r)*.80,vec3(.62,.58,.40)*(uUp*.55+uAhead*.6),reef),pale=mix(uAhead,uUp,.72)*(.42+.22*sun+.80*k)+uGlow*k*.25;
- vec3 col=mix(dark,pale,lit),foam=mix(uTop[6],vec3(1.),.5)*uLightC;col=max(mix(vec3(dot(col,vec3(.3,.55,.15))),col,1.28),0.);float hi=smoothstep(.62,.92,lit);col+=(foam*.16+uGlow*(.06+.70*k))*hi*(.4+.7*sun);
+ vec3 skin=mix(dark,pale,lit),foam=mix(uTop[6],vec3(1.),.5)*uLightC;skin=max(mix(vec3(dot(skin,vec3(.3,.55,.15))),skin,1.28),0.);float hi=smoothstep(.62,.92,lit);skin+=(foam*.16+uGlow*(.06+.70*k))*hi*(.4+.7*sun);
  // the window: the whole sky pressed into one bright round. No cut: it opens as fast as the light gets through, red a little before blue
  float e=c+(dot(v,n)-.70)*1.25;vec3 open=smoothstep(vec3(.598,.606,.614),vec3(.785,.790,.795),vec3(e))*smoothstep(.44,.64,dot(v,n));
  if(open.r>.004){
   float up=clamp((e-.60)*1.5,0.,1.),ss=max(0.,dot(v,uSunDir)-dot(s,uSunDir.xz)*.34);vec3 sky=mix(mix(uTop[8],uTop[9],smoothstep(-.3,.08,up)),mix(uTop[2]*uTop[2],uTop[2],.45),smoothstep(-.12,.35,up)*.58);sky=mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.12)*uSkyK;
   float cl=textureLod(uSwell,w*.021+s*.10+t*.002,0.).b;sky=mix(sky,sky*.42+foam*.45,smoothstep(.52,.64,cl)*.45);ss*=ss;float s8=ss*ss;s8*=s8;
-  sky+=uTop[7]*(s8*.30+smoothstep(.985,1.045,ss)*1.2);sky*=.86+.28*lit;col=mix(col+(pale*.55+uGlow*(.10+.45*k))*open.g*(1.-open.g)*2.8,sky,open);}
- // the far end melts: by distance, and sooner where you look along the water
- float keep=exp(-max(0.,L-2.)*.036)*(1.-smoothstep(uSight*.55,uSight*.98,L))*smoothstep(-.01,.08,v.y+.9/(L+1.));
- col=mix(waterTint(v),col,keep);float fr=1.-keep*2.6;if(fr>0.)col+=(uGlow*.42+uUp*.42)*fr*sunRays(v,L);
+  sky+=uTop[7]*(s8*.30+smoothstep(.985,1.045,ss)*1.2);sky*=.86+.28*lit;skin=mix(skin+(pale*.55+uGlow*(.10+.45*k))*open.g*(1.-open.g)*2.8,sky,open);}
+ col=mix(col,skin,keep);}
+ float fr=1.-keep*2.6;if(fr>0.)col+=(uGlow*.42+uUp*.42)*fr*sunRays(v,L);
  gl_FragColor=vec4(col,1.);${FINISH}}`});
  const above=new T.ShaderMaterial({uniforms:V,transparent:true,depthWrite:false,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+waves+/* glsl */`varying vec3 vP;
 void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 n=normalize(vec3(s.x,1.,s.y)),r=reflect(v,n);
@@ -90,7 +91,7 @@ void main(){vec3 d=normalize(vD);vec3 c;
  let sky:ReturnType<typeof createComicSky>|null=null,coast:ReturnType<typeof createCoast>|null=null;const rim=new T.Color(ISLAND_SKY.horizon);
  return{group,
   /** The island's sky joins (its cloud picture is painted here, once: behind the still picture). */
-  addSky(make:typeof createComicSky){sky=make(rim,U.uSunDir.value.clone());sky.mesh.layers.set(0);sky.mesh.renderOrder=9;sky.mesh.name='under-sky';sky.mesh.visible=false;group.add(sky.mesh);uSky.value=1;},
+  addSky(make:typeof createComicSky,clouds?:T.Texture|null){sky=make(rim,U.uSunDir.value.clone(),clouds);sky.mesh.layers.set(0);sky.mesh.renderOrder=9;sky.mesh.name='under-sky';sky.mesh.visible=false;group.add(sky.mesh);uSky.value=1;},
   /** The island on the horizon (coast.ts): the leap waits for it. */
   addCoast(s:Parameters<typeof createCoast>[2]){coast=createCoast(U,uTop,s);group.add(coast.mesh);},
   /** `floor` = depth of the floor under the lens (m). `drift` false = less motion. */

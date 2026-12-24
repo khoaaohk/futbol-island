@@ -5,13 +5,13 @@ import {FINISH,LIGHT_CORNER,WATER_GLSL,glColor,type WaterUniforms} from './water
 import {ORIGIN} from './stretch';
 
 export function groundMaterial(U:WaterUniforms,rays:number){return new T.ShaderMaterial({uniforms:U,vertexShader:'uniform float uTime;'+LIGHT_CORNER+/* glsl */`
-attribute vec3 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;corner(vP);vN=normal;vG=aG;gl_Position=projectionMatrix*viewMatrix*p;}`,
+attribute vec3 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;corner(vP,1.);vN=normal;vG=aG;gl_Position=projectionMatrix*viewMatrix*p;}`,
 fragmentShader:WATER_GLSL(rays,0,true)+/* glsl */`
 varying vec3 vP,vN,vG;
 uniform sampler2D uCarpet;uniform vec4 uShade;
 uniform sampler2D uReefTop;
 void main(){
- vec2 q=vP.xz;vec4 a=texture2D(uTex,q*.043),b=texture2D(uTex,mat2(.8,.6,-.6,.8)*q*.13),c=texture2D(uTex,q*.37);
+ vec2 q=vP.xz;vec4 a=texture2D(uTex,q*.043),b=texture2D(uTex,mat2(.8,.6,-.6,.8)*q*.13),c=vec4(.5);/* the grain of the sand and of its torn edges: not in the middle of a reef, where nothing of it shows */if(vG.g<.86)c=texture2D(uTex,q*.37);
  float grain=c.a,rip=b.b,cloud=a.g,deep=-vP.y;vec3 n=normalize(vN);
  // the duck dive's floor (lib/surf/duckWorld.ts): pale warm sand in soft ridges, the painted reef lying on it in patches with soft edges, open lanes of sand between them
  float calm=smoothstep(.38,.60,cloud)*(1.-smoothstep(.1,.4,max(vG.r,vG.g)))*(1.-smoothstep(.02,.16,1.-n.y));
@@ -22,8 +22,8 @@ void main(){
  if(vG.r>.05||vG.g>.05||vG.b>.10){
   float rock=smoothstep(.40,.62,vG.r+(b.g-.5)*.46+(c.g-.5)*.16),low=1.-n.y;
   // the reef (the plan's own shape, a byte a corner): a torn edge on the sand; on its tops the painted reef one sees from the air, in between living crust; its walls in layers
-  float reef=smoothstep(.34,.64,vG.g+(b.g-.5)*.42+(c.g-.5)*.16),wall=smoothstep(.10,.30,low)*reef;
-  vec2 up=q*.70,side=(abs(n.x)>abs(n.z)?vP.zy:vP.xy)*.62;vec4 k=vec4(0.);if(wall<.98)k=texture2D(uCarpet,up)*(1.-wall);if(wall>.02)k+=texture2D(uCarpet,side)*wall;
+  float reef=smoothstep(.34,.64,vG.g+(b.g-.5)*.42+(c.g-.5)*.16),wall=smoothstep(.10,.30,low)*reef,/* the crust is laid on from above, on what is really steep from the side: at half height the side view shears it into arrows */steep=smoothstep(.34,.50,low)*reef;
+  vec2 up=q*.70;float ax=abs(n.x),az=abs(n.z);/* along the wall: the nearest of four ways, so the crust is hardly sheared */vec2 side=vec2(ax>2.4*az?vP.z:az>2.4*ax?vP.x:(n.x*n.z>0.?vP.x-vP.z:vP.x+vP.z)*.7071,vP.y)*.62;vec4 k=vec4(0.);if(steep<.98)k=texture2D(uCarpet,up)*(1.-steep);if(steep>.02)k+=texture2D(uCarpet,side)*steep;
   float flat_=reef*(1.-smoothstep(.015,.075,low))*(1.-rock),on=0.;vec4 t=vec4(0.);if(flat_>.01){t=texture2D(uReefTop,q*.0417);on=smoothstep(.35,.75,t.a+(b.g-.5)*.5)*flat_;}
   float turf=max(reef,smoothstep(.46,.72,vG.b*1.25+(b.g-.5)*.55)*.62)*(1.-on),fam=a.g*.75+b.g*.25;
   vec3 co=mix(vec3(.62,.17,.33),vec3(.80,.33,.17),smoothstep(.44,.50,fam));co=mix(co,vec3(.33,.22,.62),smoothstep(.55,.61,fam));
@@ -33,11 +33,11 @@ void main(){
   if(on>.01){float ol=clamp((min(t.r,t.g)-t.b)*3.2,0.,1.)*smoothstep(.72,.95,t.g/max(t.r,.05));vec3 top=mix(t.rgb,t.g*mix(vec3(1.22,.66,.52),vec3(1.12,.52,.74),smoothstep(.42,.56,fam)),ol);g=mix(g,top*top*(.62+.5*k.a),on*.90);}
   g=mix(g,mix(vec3(.30,.19,.36),vec3(.22,.24,.42),smoothstep(.40,.58,b.g))*(.55+1.*k.a)*(.8+.5*k.b),rock);
   ao*=1.-.34*smoothstep(.04,.30,t.a)*(1.-smoothstep(.45,.8,t.a))*flat_;
-  n.xz+=(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*wall*.5;bare=1.-max(max(on,turf),rock);}
+  n.xz+=(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*steep*.5;bare=1.-max(max(on,turf),rock);}
  // far down the sand wears the water's own blue (its warm tone turns grey in blue light): clear aqua on the backs of the ripples, deeper between them, and wide fields of light
- float blue=smoothstep(13.,24.,deep)*bare,back=mix(.5,smoothstep(.22,.78,rip*.62+a.b*.38),1.-smoothstep(.03,.20,1.-n.y));
+ float blue=smoothstep(10.,23.,deep)*bare,back=mix(.5,smoothstep(.22,.78,rip*.62+a.b*.38),1.-smoothstep(.03,.20,1.-n.y));
  n=normalize(n);
- float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao);tone=mix(tone,mix(vec3(.46,.88,1.02),vec3(.74,1.18,1.16),back)*(.74+.40*gSun),blue);l*=tone*(1.-.52*roof)*near(vP);
+ float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao);tone=mix(tone,mix(vec3(.46,.88,1.02),vec3(.74,1.18,1.16),back)*(.74+.40*gSun),blue);l*=tone*(1.-.52*roof);
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 
 const grids=new Map<number,T.BufferAttribute>();

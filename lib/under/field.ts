@@ -16,16 +16,18 @@ export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** A 
  const m=new T.ShaderMaterial({uniforms:o.one?{...U,uA:{value:new T.Color('#fff')},uB:{value:new T.Color('#fff')}}:U,side:T.DoubleSide,vertexShader:/* glsl */`
 attribute vec3 color,aP;attribute vec4 aM;
 ${o.one?'uniform vec3 uA,uB;':'attribute vec4 iP,iR;attribute vec3 iA,iB;'}
-uniform float uTime,uPush;uniform vec3 uCam,uDiver;varying vec3 vP,vN,vC,vT;varying vec4 vS;
+uniform float uTime,uPush;uniform vec3 uDiver;varying vec3 vP,vN,vC,vT;varying vec4 vS;
 ${LIGHT_CORNER}void main(){
  vec3 p=position,n=normal;
  ${o.one?'vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;vec3 iA=uA,iB=uB;':`
- float c=cos(iR.x),s=sin(iR.x),st=abs(iR.w);
+ float grown=step(50.,iR.x)/* it stands on the reef, not on sand (add) */,turn=iR.x-100.*grown,c=cos(turn),s=sin(turn),st=abs(iR.w);
+ // which way the ground falls here (place.ts writes the tilt as turns round x and z): what grows on a slope leans out from it; fall = how steeply
+ vec2 off=vec2(-iR.z,iR.y),fall=2.*off/sqrt(max(.10,1.-4.*dot(off,off)));
  // a low plant between the eye and the diver ducks out of the way (iR.w < 0 = it may)
  if(iR.w<0.){vec3 a=(uDiver-uCam)*.72,q=iP.xyz+vec3(0.,.4*iP.w*st,0.)-uCam;p*=mix(.12,1.,smoothstep(.55,1.2,length(q-a*clamp(dot(q,a)/max(dot(a,a),.01),0.,1.))/(.6+.95*iP.w)))*smoothstep(.5,1.3,length(q)/(.5+.8*iP.w));}
  if(iR.w>3.)p.xz*=smoothstep(.8,3.4,distance(iP.xz,uCam.xz));
  p.y*=st;n.y/=max(st,.2);p=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);n=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s);
- p*=iP.w;p.x+=p.y*iR.y;p.z+=p.y*iR.z;
+ p*=iP.w;/* a stone on a slope: its lower half follows the slope, or its flat underside shows */if(iR.w>0.&&iR.w<=3.)p.y-=clamp(dot(fall,p.xz),-2.*iP.w,2.*iP.w)*(1.-smoothstep(.10,.80,position.y));p.xz+=p.y*off;
  // the sea breathes: everything soft leans the same slow way, a little late the higher it is
  float k=aM.w,tall=max(1.,st*.12);float f=k*k*(3.-2.*k);
  vec2 sway=vec2(sin(uTime*.85+iP.x*.16+iP.z*.11-k*1.4),cos(uTime*.62+iP.x*.09-iP.z*.17-k*1.2))*vec2(.16,.10)*(1.+tall)+vec2(sin(uTime*2.1+k*7.+iP.x),0.)*.03*tall;
@@ -35,8 +37,8 @@ ${LIGHT_CORNER}void main(){
  vec3 ev=vP-uCam;float el=length(ev);vP.xz+=ev.xz/max(length(ev.xz),.05)*(1.-smoothstep(.6,2.6,el))*step(.01,k)*1.7;
  vN=n;`}
  float slot=aM.x;vC=slot>.75?iA:slot>.25?iB:color;${o.one?'':'if(slot>.25){float v=fract(sin(dot(iP.xz,vec2(12.99,78.23)))*4375.85);vC*=mix(vec3(1.12,.93,.88),vec3(.88,1.02,1.10),v)*(.86+.24*fract(v*7.));}'}
- /* the last: metres over the sand it stands on (stones; the floor leans as the plant does) */vS=vec4(aM.y,aM.z,aP.z,${o.one?`aM.w>0.?(1.-aM.w)*${FOOT.toFixed(1)}:9.`:'vP.y-iP.y-.12*iP.w+2.*dot(iR.yz,vP.xz-iP.xz)'});vT=vec3(aP.xy${o.one||o.lace?'':'*vec2(iP.w,iP.w*abs(iR.w))'},slot);
- corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+ /* the last: metres over the sand it stands on (stones; the floor leans as the plant does; none on the reef or on a steep wall) */vS=vec4(aM.y,aM.z,aP.z,${o.one?`aM.w>0.?(1.-aM.w)*${FOOT.toFixed(1)}:9.`:'vP.y-iP.y-.12*iP.w+dot(fall,vP.xz-iP.xz)+9.*max(grown,smoothstep(.12,.26,length(off)))'});vT=vec3(aP.xy${o.one||o.lace?'':'*vec2(iP.w,iP.w*abs(iR.w))'},slot);
+ corner(vP,${o.one?'0.':'1.'}/* what stands close to the lens frames the picture (the duck dive) */);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
 fragmentShader:WATER_GLSL(rays,0,true)+/* glsl */`
 uniform sampler2D uCarpet;varying vec3 vP,vN,vC,vT;varying vec4 vS;
 void main(){
@@ -51,18 +53,18 @@ void main(){
 ${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:`${o.crust?` // grown stone: broad patches of tone, layers that run round it, small hollows; not one flat colour
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 g=texture2D(uTex,u*.045);patch_=g.g;float lay=.5+.5*sin(vP.y*1.9+g.g*7.+g.b*3.);alb*=.70+.62*g.g+.20*lay;alb=mix(alb,alb*vec3(1.20,1.,.90),lay);}`:''} // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 k=texture2D(uCarpet,u*.52);float m=${o.crust?'patch_':'texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g'},cap=smoothstep(.10,.38,n.y*.50+k.a*.30+(m-.5)*1.5);
-  vec3 co=mix(vec3(.62,.19,.36),vec3(.74,.33,.20),smoothstep(.42,.47,m+(k.b-.5)*.12));co=mix(co,vec3(.36,.25,.64),smoothstep(.53,.58,m+(k.b-.5)*.12));co=mix(co,vec3(.16,.46,.50),smoothstep(.66,.71,m+(k.b-.5)*.12));co*=.40+.80*k.a;alb=mix(alb*1.1${o.crust?'*(.72+.50*k.a)':''},co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*${o.crust?'(.35+.65*cap)':'cap'}*.8*close);
+  vec3 co=mix(vec3(.62,.19,.36),vec3(.74,.33,.20),smoothstep(.42,.47,m+(k.b-.5)*.12));co=mix(co,vec3(.36,.25,.64),smoothstep(.53,.58,m+(k.b-.5)*.12));co=mix(co,vec3(.16,.46,.50),smoothstep(.66,.71,m+(k.b-.5)*.12));co*=.40+.80*k.a;alb=mix(alb*${o.crust?'(.79+.55*k.a)':'(.62+.85*k.a)'},co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*${o.crust?'(.35+.65*cap)':'cap'}*.8*close);
   // sand has drifted against its foot: a torn soft edge instead of a line
-  if(vS.w<.75){float f=1.-smoothstep(.02,.30,vS.w+(k.a-.42)*.36+(m-.5)*.45);if(f>.01){alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.b)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(13.,24.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}}}${o.crust?`
- else if(vS.w<.55){vec4 k=texture2D(uTex,(vP.xz+vP.y*.7)*.21);float f=1.-smoothstep(.02,.26,vS.w+(k.a-.5)*.16+(k.g-.5)*.8);alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.a)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(13.,24.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}`:''}`}
+  if(vS.w<.75){float f=(1.-smoothstep(.0,.42,vS.w+(k.a-.42)*.16+(m-.5)*.60))*smoothstep(-.35,.05,n.y);if(f>.01){alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.b)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(10.,23.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}}}${o.crust?`
+ else if(vS.w<.55){vec4 k=texture2D(uTex,(vP.xz+vP.y*.7)*.21);float f=(1.-smoothstep(.0,.20,vS.w+(k.a-.5)*.12+(k.g-.5)*.6))*smoothstep(-.35,.05,n.y);alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.a)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(10.,23.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}`:''}`}
  float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.88),.55),tip*tip*(3.-2.*tip)*.85);
  vec3 l=lightUp(alb,n,vP,vS.y);
  // the light that comes through and round thin things
  vec3 v=normalize(uCam-vP);float rim=pow(1.-abs(dot(n,v)),3.);l+=alb*uUp*rim*.55*vS.y+alb*(max(0.,-dot(n,uSunDir))*.22)*exp(vP.y*.06);
- gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});if(!o.one)m.fragmentShader=m.fragmentShader.replace('vec4(inWater(l,vP),1.)','vec4(inWater(l*near(vP),vP),1.)');/* what stands close to the lens frames the picture (the duck dive) */
+ ${o.crust?'if(vS.x>.985)l=vec3(2.1,1.8,1.2);/* a lamp that still burns */':''}gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});
  return m;}
 /** The lamps of the deep: the same model, but its first colour shines by itself and breathes slowly. */
-export function glowMaterial(U:WaterUniforms){const m=thingMaterial(U,0);m.fragmentShader=m.fragmentShader.replace('uniform sampler2D uCarpet;','uniform float uBio;uniform sampler2D uCarpet;');m.fragmentShader=m.fragmentShader.replace('gl_FragColor=vec4(inWater(l*near(vP),vP),1.)','float beat=.72+.28*sin(uTime*1.3+vP.x*.7+vP.z*.5);if(vT.z>.75)l=vC*(1.15+.9*beat)*(1.+uBio*.55)+vec3(.20)*beat*smoothstep(.4,1.,n.y);gl_FragColor=vec4(inWater(l*near(vP),vP),1.)');return m;}
+export function glowMaterial(U:WaterUniforms){const m=thingMaterial(U,0);m.fragmentShader=m.fragmentShader.replace('uniform sampler2D uCarpet;','uniform float uBio;uniform sampler2D uCarpet;');m.fragmentShader=m.fragmentShader.replace('gl_FragColor=vec4(inWater(l,vP),1.)','float beat=.72+.28*sin(uTime*1.3+vP.x*.7+vP.z*.5);if(vT.z>.75)l=vC*(1.15+.9*beat)*(1.+uBio*.55)+vec3(.20)*beat*smoothstep(.4,1.,n.y);gl_FragColor=vec4(inWater(l,vP),1.)');return m;}
 
 /** The bodies of the corals: height of the middle, radius (at scale 1). */
 const BODY:Partial<Record<string,readonly [number,number]>>={stag:[.42,.72],table:[.30,.82],tubes:[.45,.42],fan:[.62,.50],brain:[.12,.74],lettuce:[.28,.66],anemone:[.30,.42],glow:[.55,.34]};
@@ -95,8 +97,9 @@ export function createField(U:WaterUniforms,rays:number,shapes=whole(fieldShapes
   remove(key:string){const i=blocks.findIndex(b=>b.key===key);if(i>=0){blocks.splice(i,1);again();}},
   add(p:Piece){const all=new Float32Array(p.count*F),solids:number[]=[],lights:number[]=[],ox=p.x0-ORIGIN.x,oz=p.z0-ORIGIN.z,v=p.things;
    for(let k=0;k<p.count;k++){const o=k*THING,q=k*F,kind=v.getUint8(o),K=KINDS[kind],s=v.getUint8(o+12)*SCALE_STEP,st=v.getUint8(o+13)*STRETCH_STEP;
-    all[q]=ox+v.getUint16(o+4,true)/65535*PIECE;all[q+1]=v.getInt16(o+8,true)/100;all[q+2]=oz+v.getUint16(o+6,true)/65535*PIECE;all[q+3]=s;all[q+4]=v.getUint8(o+3)/256*6.283185;all[q+5]=v.getInt8(o+10)/90;all[q+6]=v.getInt8(o+11)/90;all[q+7]=st;
+    all[q]=ox+v.getUint16(o+4,true)/65535*PIECE;all[q+1]=v.getInt16(o+8,true)/100;all[q+2]=oz+v.getUint16(o+6,true)/65535*PIECE;all[q+3]=s;{const a=Math.round(v.getUint16(o+4,true)/65535*p.n),b=Math.round(v.getUint16(o+6,true)/65535*p.n),g=(b*(p.n+1)+a)*3;all[q+4]=v.getUint8(o+3)/256*6.283185+(Math.max(p.ground[g],p.ground[g+1])>70?100:0);}all[q+5]=v.getInt8(o+10)/90;all[q+6]=v.getInt8(o+11)/90;all[q+7]=st;
     all[q+8]=Math.max(K.r,st*.5)*s;all[q+9]=kind;all[q+10]=K.near*(K.id==='rock'?Math.max(1,s*.7):1);all[q+11]=K.see;all[q+12]=v.getUint8(o+1);all[q+13]=v.getUint8(o+2);all[q+14]=st>3||K.id==='rock'||K.id==='heap'||K.id==='bouquet'?1:-1;
+    /* a stone on a wall sits in it, not on it */if((K.id==='rock'||K.id==='heap'||K.id==='bouquet')&&st<1.1){const nx=-2*all[q+6],nz=2*all[q+5],h=Math.min(.98,Math.hypot(nx,nz)),k=s*.42*Math.max(0,Math.min(1,(h-.5)/.35));all[q]-=nx*k;all[q+1]-=Math.sqrt(1-h*h)*k;all[q+2]-=nz*k;}
     const Y=all[q+1],B=(up:number,r:number,soft=0)=>solids.push(all[q],Y+up*s,all[q+2],r*s,soft);
     if(K.id==='rock'){if(s>.5)B(.05,.90);if(st>1.3)solids.push(all[q],Y+.45*s*st,all[q+2],s*.62,0);}else if(K.id==='heap'){B(.15,.82);B(.62,.92);}else if(K.id==='bouquet'){B(.05,1.0);B(.55,.72);}else if(K.id==='crate')B(.42,.62);
     else if(BODY[K.id])B(BODY[K.id]![0],BODY[K.id]![1],1);
