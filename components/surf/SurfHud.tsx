@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,useSyncExternalStore,type PointerEvent} from 'react';
 import {DoneButton} from '../DoneButton';
 import type {RideHost} from '@/lib/surf/rideHost';
+import {points} from '@/lib/surf/rideCoach';
 import styles from './SurfHud.module.css';
 /**
  * The surf ride's controls (Dec 23 2026). One thumb: before the ride a finger ANYWHERE paddles (hold) and stands you up (let go); on the
@@ -34,7 +35,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
    if(t.closest('[data-surf-button]')){state.finger=e.changedTouches[0].identifier;hold();}};
   const gone=(e:TouchEvent)=>{if(state.finger===null)return;for(const f of Array.from(e.touches))if(f.identifier===state.finger)return;state.finger=null;hold();};
   el.addEventListener('touchstart',keep,{passive:false});addEventListener('touchend',gone,true);addEventListener('touchcancel',gone,true);return()=>{el.removeEventListener('touchstart',keep);removeEventListener('touchend',gone,true);removeEventListener('touchcancel',gone,true);};},[]);// eslint-disable-line react-hooks/exhaustive-deps
- useEffect(()=>{const at={x:0,y:0,k:1,now:false};let was='',seen=-1,named=-1,off=0,gone=0,shown='',held=0,count=0,drawn=-1,beat=0;const points=(v:number)=>String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g,',')/* never toLocaleString in a picture: its first call loads the phone's language tables, 45 ms in the first turn of a ride */,still=matchMedia('(prefers-reduced-motion: reduce)');
+ useEffect(()=>{const at={x:0,y:0,k:1,now:false};let was='',seen=-1,named=-1,off=0,gone=0,shown='',held=0,count=0,drawn=-1,beat=0;const still=matchMedia('(prefers-reduced-motion: reduce)');
   const slam=(e:Element,wait:number)=>{if(!still.matches)e.animate?.([{transform:'scale(.3) rotate(-14deg)',opacity:0},{transform:'scale(1.28) rotate(-1deg)',opacity:1,offset:.5},{transform:'scale(.94) rotate(-5deg)',offset:.75},{transform:'rotate(-3deg)',opacity:1}],{duration:300,delay:wait,easing:'ease-out',fill:'backwards'});};
   const pop=()=>{held=0;if(!still.matches)score.current?.animate?.([{transform:'rotate(-3deg)'},{transform:'scale(1.42) rotate(2deg)',offset:.35},{transform:'scale(.94) rotate(-5deg)',offset:.7},{transform:'rotate(-3deg)'}],{duration:340,easing:'ease-out'});};
   /** A copy of the points flies up into the total, which then pops. */

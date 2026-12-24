@@ -12,7 +12,7 @@ import {sunkBy} from './rideFloat';
 import type {SurfWorld} from './surfWorld';
 type State=RideSim['state'];
 export function createDuckHost(world:SurfWorld,surfer:ReturnType<typeof createSurfer>){
- const lens=createDuckCamera(),audio=createDuckAudio(),ringOut={k:0,now:false};let under:DuckWorld|null=null,failed=false,was=false,fell=false;let shot:Shot|null=null,glass:ReturnType<typeof createDrops>|null=null;
+ const lens=createDuckCamera(),audio=createDuckAudio(),ringOut={k:0,now:false};let under:DuckWorld|null=null,failed=false,was=false,fell=false;let shot:Shot|null=null,glass:ReturnType<typeof createDrops>|null=createDrops(world.scene)/* made now: at its first use it stopped the slow motion */;
  /** After a fall: the same water runs over the glass, and for half a second you are seen under it. */
  const below=(S:State)=>S.phase==='back'&&S.below>0&&!!under?.ready,after=(S:State)=>!!under?.ready&&(S.phase==='fall'&&S.cover>0||S.phase==='back'&&(S.below>0||S.pt<.32));
  return{/** rideShot.ts: may the lens go through the wall (the picture under water is there)? */get canPass(){return !!under?.ready;},/** Its flight begins here. */arrive(S:State){under?.dive(S,true);},pass(s:Shot){shot=s;},lens,get world(){return under;},

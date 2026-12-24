@@ -26,7 +26,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78);ve
   vU=position.xy;vM=vec4(h,smoothstep(.02,.34,u)*smoothstep(-2.,-3.4,D)/* where the lip lands the heaps of surfFoam stand: a cloud there was cut by the water in one level line */*(1.-u)*(1.-u)*1.5*smoothstep(1.,2.2,far/H),1.,h2);
   // seen from under the roof a round cloud would stand on the clear floor like a ball, cut off by the wall: there the churning ridge is the spray
   float cD=(cameraPosition.z-(modelMatrix*vec4(0.,0.,0.,1.)).z)*dir/H;vM.y*=1.-smoothstep(1.8,1.,cD)*smoothstep(3.8,3.,cameraPosition.x/H)*step(-.3,cameraPosition.x)*smoothstep(1.05,.9,cameraPosition.y/H);}
- vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vE=aKind.x<.5?abs(dot(across,normalize(cameraPosition-vP))):1.;gl_Position=projectionMatrix*viewMatrix*w;}`;
+ vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vE=aKind.x<.5?abs(dot(across,normalize(cameraPosition-vP))):1.;gl_Position=aKind.x>.5&&vM.y<.012?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*w;}`;
 const FRAG = `precision highp float;varying vec4 vM;varying vec3 vP;varying vec2 vU;varying float vE;uniform vec4 uRun,uWave;uniform sampler2D uFlow,uRipple;uniform vec3 uFoam,uShade;
 ${SKY_GLSL}
 void main(){float a,n;if(vM.y<.01)discard;
@@ -51,7 +51,7 @@ export class SurfMist {
       for (let i = 0; i <= cols; i++) for (let j = 0; j <= 4; j++, o += 3) a[o] = 2.2 + ((to - 2.2) * i) / cols;
       at.needsUpdate = true; return;
     }
-    const pos: number[] = [], kind: number[] = [], idx: number[] = [], cols = [54, 40, 24][this.tier], rows = 4, clouds = [16, 11, 6][this.tier], from = 2.2, to = -spec.tunnelLen - 9;
+    const pos: number[] = [], kind: number[] = [], idx: number[] = [], cols = [54, 40, 24][this.tier], rows = 4, clouds = [12, 9, 6][this.tier], from = 2.2, to = -spec.tunnelLen - 9;
     for (let i = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) { pos.push(j / rows, from + ((to - from) * i) / cols, 0); kind.push(0, 0, 0, 0); }
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { const a = i * (rows + 1) + j, b = a + rows + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
     let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;

@@ -11,9 +11,9 @@ import type {Sea} from './waveShape';
 import {floatOn,onOpenSea,seaHeight} from './rideFloat';
 import {createUnder} from './rideUnder';
 import {createSurfWorld,type SurfOptions,type SurfWorld} from './surfWorld';
-import {WRAP,sunPaths} from './surfWave';
+import {WRAP,sunPaths,waveParts} from './surfWave';
 import {SURF_LIGHT} from './surfLight';
-import {HOLLOWS} from './rideWaves';
+import {HOLLOWS,TUNNELS} from './rideWaves';
 import {bestRide,createRideSim,type RideSim,type RideEvent,type RideInput} from './rideSim';
 import {VIEWS,createRideCamera} from './rideCamera';
 import {createCoach} from './rideCoach';
@@ -85,7 +85,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   frames.forEach(f=>f());if(!duck.draw(S,dt*slow,real))draw(dt);// DUCK hook
  };
  {// Friends and legs once, near and far, before the shaders are asked for: their first drawing finishes their materials and meshes, and that was in the first picture and in later ones.
-  sim.step(NOTHING);Object.assign(now,world.sea);now.clock=now.run=0;const M=sim.mates,here=S.pos as unknown as T.Vector3,away=new T.Vector3(0,99,0);
+  for(const L of TUNNELS)waveParts(world.tier,L);sim.step(NOTHING);Object.assign(now,world.sea);now.clock=now.run=0;const M=sim.mates,here=S.pos as unknown as T.Vector3,away=new T.Vector3(0,99,0);
   friends.update(S,M,0,false,here,null);friends.update(S,M,0,false,away,null);friends.update(S,M,0,false,away,under.together(S,M,false));under.update(S,M,0,here);under.together(S,M,true);}
  const unhook=world.onFrame(()=>{if(run){run.x=S.time%3600;run.y=((S.seaX%WRAP)+WRAP)%WRAP;}});
  return{world,sim,state:S,input,rig,surfer,camera:cam.view,

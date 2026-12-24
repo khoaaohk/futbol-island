@@ -113,17 +113,19 @@ void main(){vec2 u=(vP.xz+uReefAt.xy)*uReefAt.z;vec3 g=texture2D(uReefBed,u).rgb
  let home:T.Object3D|null=null,outward=false;const drops=surfer.getObjectByName('surf-spray');
  let skin:ReturnType<typeof createDeepSkin>|null=null;const enter=()=>{if(home)return;home=surfer.parent;box.add(surfer);skin?.put();if(drops)drops.visible=false;},leave=()=>{if(!home)return;skin?.off();home.add(surfer);home=null;if(drops)drops.visible=true;};
  const place=(S:State)=>{box.position.set(S.seaX-ax,0,-az);U.uOff.value.set(ax-S.seaX,0,peelZ(S.waveTime,S.spec)-az);};
+ /** What belongs to this scene, also what is hidden now; of the surfer only what is seen down here (drops, leash and landing mark asked for in this light would be new ones up there). */
+ const inHere=(f:(o:T.Object3D)=>void)=>{for(const c of scene.children)if(c===box)c.traverseVisible(f);else c.traverse(f);};
  /** Everything is on the graphics chip before it is needed: one piece a picture, drawn into one corner point of the canvas before the real picture goes over it. */
  let queue:T.Mesh[]|null=null;const warm=()=>{enter();veil!.mesh.visible=true;
-  if(!queue){queue=[];scene.traverseVisible(m=>{if((m as T.Mesh).isMesh||(m as unknown as T.Points).isPoints)queue!.push(m as T.Mesh);});}
+  if(!queue){queue=[];inHere(m=>{if((m as T.Mesh).isMesh||(m as unknown as T.Points).isPoints)queue!.push(m as T.Mesh);});}
   const one=queue.pop();if(!one)veil!.copy(renderer,true);/* its picture has its place before it is needed */if(one){
    // layers, not visibility: a hidden body would hide its own arms
-   one.layers.set(9);const cull=one.frustumCulled;one.frustumCulled=false;const c=world.camera.layers.mask;world.camera.layers.set(9);hemi.layers.enable(9);key.layers.enable(9);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);
-   try{renderer.render(scene,world.camera);}finally{renderer.setScissorTest(false);world.camera.layers.mask=c;one.layers.set(0);one.frustumCulled=cull;}}
+   one.layers.set(9);const cull=one.frustumCulled,seen=one.visible;one.frustumCulled=false;one.visible=true;const c=world.camera.layers.mask;world.camera.layers.set(9);hemi.layers.enable(9);key.layers.enable(9);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);
+   try{renderer.render(scene,world.camera);}finally{renderer.setScissorTest(false);world.camera.layers.mask=c;one.layers.set(0);one.frustumCulled=cull;one.visible=seen;}}
   veil!.mesh.visible=false;leave();return !queue.length;};
  /** Things whose shader nobody has asked for yet: one at a time, all at once they stopped the picture. */
  const asked=new Set<T.Material>(),alone=new T.Object3D();let built=false,only:T.Object3D|null=null;alone.traverse=f=>{if(only)f(only);};alone.traverseVisible=()=>{};
- const fresh=(from:T.Object3D)=>{let m:T.Mesh|null=null;from.traverse(o=>{const k=(o as T.Mesh).material as T.Material|undefined;if(!m&&k&&!asked.has(k))m=o as T.Mesh;});return m as T.Mesh|null;},ask=(m:T.Mesh,into:T.Scene)=>{asked.add(m.material as T.Material);only=m;try{renderer.compile(alone,world.camera,into);}finally{only=null;}};
+ const fresh=()=>{let m:T.Mesh|null=null;inHere(o=>{const k=(o as T.Mesh).material as T.Material|undefined;if(!m&&k&&!asked.has(k))m=o as T.Mesh;});return m as T.Mesh|null;},ask=(m:T.Mesh,into:T.Scene)=>{asked.add(m.material as T.Material);only=m;try{renderer.compile(alone,world.camera,into);}finally{only=null;}};
  const cam=new T.PerspectiveCamera(),ahead=new T.Vector3();
  return{scene,uniforms:U,get ready(){return ready;},get floor(){return floor;},get building(){return step;},
   /** Makes the next thing (no shader yet). False = all of them are there. Also used before the first picture, while its shaders are built. */
@@ -134,11 +136,11 @@ void main(){vec2 u=(vP.xz+uReefAt.xy)*uReefAt.z;vec3 g=texture2D(uReefBed,u).rgb
    * the first time (there a phone finishes its shader). Nothing at all while a wave is about to reach you.
    */
   prepare(S:State){if(ready||busy||dead)return;if(!S.letGo&&S.eta<1.6&&S.eta>-.4)return;
-   const one=fresh(scene);if(one){ask(one,scene);return;}
+   const one=fresh();if(one){ask(one,scene);return;}
    if(this.make())return;
    if(step===STEPS.length){step++;want();this.dive(S);return;}
    if(step===STEPS.length+1){step++;skin=createDeepSkin(surfer,U);gone.push(skin);return;}
-   if(step===STEPS.length+2){enter();const m=fresh(scene);if(m)ask(m,scene);leave();if(!m){step++;ask(overVeil!,world.scene);}return;}
+   if(step===STEPS.length+2){enter();const m=fresh();if(m)ask(m,scene);leave();if(!m){step++;ask(overVeil!,world.scene);}return;}
    if(!built)built=(renderer.info.programs as unknown as {isReady():boolean}[]).every(p=>p.isReady());if(!built)return;
    if(warm()){step++;ready=true;this.through(false);}},
   /** A dive begins here. */
