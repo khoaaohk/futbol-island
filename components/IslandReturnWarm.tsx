@@ -1,5 +1,6 @@
 'use client';
 import './root/s2Return';// CAM-P0g: FIRST: the new stadium's numbers handed over before Town's modules evaluate (s2Return.ts)
+import './root/seaReturn';// SECOND: the new sea, the surf deck and the reef, before Town's modules evaluate (seaReturn.ts)
 import {prebuiltWanted,prebuiltWaitCap,PB_WAIT_CAP_MS} from '@/lib/prebuiltPath';
 import {useEffect,useState} from 'react';
 import Town from './Town';

@@ -90,7 +90,7 @@ export const SURF_CREST=`if(uWaterDetail>.5&&d<18.&&pxS<1.6){
 float nearF=1.-smoothstep(.5,1.6,pxS),t=uWaterTime,soft=.07+min(pxS*2.2,.5),life=0.;
 if(d>-.5){vec4 x=uSeaT-seaLag(vWaterXZ,s.gb)+d*${(1/ROLL).toFixed(4)},y=abs(x),k=step(y,vec4(min(min(y.x,y.y),min(y.z,y.w)))),z=x+step(x,vec4(0.))*99.;
 float sz=min(1.,.45+.6*dot(uSeaS,k))*step(.01,dot(uSeaS,k)),along=smoothstep(.12,.62,.62*s.b+.38*seaN),m=dot(x,k)*${ROLL.toFixed(2)}+.8*(lc.g-.5)*smoothstep(13.,10.,d),br=smoothstep(11.5,5.,d+3.*s.g)*(.35+.65*along),
-age=min(min(z.x,z.y),min(z.z,z.w)),g=sz*smoothstep(16.,9.,d)*nearF*(.4+.6*along);
+age=min(min(z.x,z.y),min(z.z,z.w)),g=sz*smoothstep(16.,9.,d)*nearF*along;/* pieces of a wave, never a line right round the bay */
 gSea.y=g*smoothstep(-.25,.10,m)*(1.-smoothstep(.1,2.2,m));gSea.z=g*smoothstep(-1.7,-.25,m)*(1.-smoothstep(-.25,.02,m));
 life=min(br*1.35,1.)*max(sz*smoothstep(-.10,.10,m)*(1.-smoothstep(.15,.6+.5*lc.g,m)),.94*exp(-age*.27)*smoothstep(-.1,.2,age));}
 life*=nearF;gSea.x=smoothstep(1.-life,1.-life+soft,lc.r*.94+.06*lc.g)*smoothstep(.02,.18,life);gSea.w=clamp(lc.b*1.25-.25+.35*smoothstep(.75,.95,life),0.,1.);

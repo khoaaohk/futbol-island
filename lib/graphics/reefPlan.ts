@@ -5,7 +5,7 @@
  * Long winding double walls with a sandy lane between them (a canyon to swim through), wide torn reefs with small lagoons inside, and between all that open plains of bare sand (owner: "some areas where it's just flat sand").
  * Eight bent waves whose lengths share no common step: nothing repeats within the sea. CHANGE A NUMBER HERE ONLY: both worlds follow (tests/reef-plan.cjs).
  */
-const A=[.013,.017,.031,.036],B=[.009,-.007,.022,-.025],C=[.014,.019,.088,.097],Q=[.013,-.010,.051,-.037],E=[1.5,1.6,2.6,2.7],WALL=.36,STEEP=3,WIDE=1.6,TEAR=[.5,.45],MORE=.38;
+const A=[.013,.017,.031,.036],B=[.009,-.007,.022,-.025],C=[.014,.019,.052,.083],Q=[.013,-.010,.021,-.047],E=[1.5,1.6,6.5,7.7],WALL=.36,STEEP=3,WIDE=1.6,TEAR=[.45,.4],MORE=.38;
 const f=(n:number)=>{const s=String(n);return s.includes('.')?s:s+'.';},v=(a:readonly number[])=>`vec4(${a.map(f).join(',')})`;
 /** In: vWaterXZ. Out: float reef (over 0 = coral; up to about 2.5 in the heart of a big one), vec4 w. */
 export const REEF_PLAN_GLSL=`vec4 w=sin(vWaterXZ.xyxy*${v(A)}+vWaterXZ.yxyx*${v(B)});float reef=w.x*w.y*${f(WIDE)};w=sin(vWaterXZ.xyxy*${v(C)}+vWaterXZ.yxyx*${v(Q)}+w.wzyx*${v(E)});reef+=dot(w.zw,vec2(${TEAR}))-abs(abs(w.x+.8*w.y)-${f(WALL)})*${f(STEEP)}+${f(MORE)};`;
