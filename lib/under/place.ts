@@ -10,6 +10,7 @@ import {floorNormalAt,hills,seaDepthAt,placeMask} from './seaFloor';
 import {PIECE,PIECE_X0,PIECE_Z0,SEA_PLACES,SURF_Z} from './seaRegions';
 import {H,kindOf,KINDS,type KindId} from './kinds';
 import {encodePiece,type Thing} from './tile';
+import {GARDEN,growGarden,LOOKS_N} from './gardens';
 import {Vector3} from 'three';
 import {dice} from './shapes';
 import {wreckFrames} from './wrecks';
@@ -81,8 +82,15 @@ export function placeThings(i:number,j:number):Thing[]{
  const beach:P2[]=[];for(let q=0;q<BEACH_REEF.length;q+=7){const x=BEACH_REEF[q+1]/10,z=BEACH_REEF[q+2]/10;if(x<x0-6||x>x0+PIECE+6||z<z0-6||z>z0+PIECE+6)continue;beach.push({x,z,r:0});if(!inside(x,z))continue;const id=BEACH_KINDS[BEACH_REEF[q]],s=BEACH_REEF[q+3]/20,d=seaDepthAt(x,z),tall=id==='heap'?1.3:1.15;if(d<1.05)continue;put(id,x,z,s,BEACH_REEF[q+5],BEACH_REEF[q+6],{yaw:BEACH_REEF[q+4]/10,st:Math.max(.42,Math.min(1,(d-.56)/(tall*s))),sink:.1,lean:.6});}
  const nearBeach=(x:number,z:number)=>beach.some(b=>Math.abs(b.x-x)<4&&Math.abs(b.z-z)<4);
 
+ // 1c. The shallows: a coral garden every thirteen metres or so, sand between them (gardens.ts grows them).
+ const plots:P2[]=[];{const R=dice(((i+50)*104729+(j+50)*7919)>>>0);for(let b=0;b<5;b++)for(let a=0;a<5;a++){const px=7+(a+.5)*13.2+(R()-.5)*3.2,pz=7+(b+.5)*13.2+(R()-.5)*3.2,look=Math.floor(R()*LOOKS_N),turn=R(),x=x0+px,z=z0+pz,d=onLand(x,z)?0:seaDepthAt(x,z);if(d<1.7||d>12.5||z<SURF_Z+16||onLand(x+4,z)||onLand(x-4,z)||onLand(x,z+4)||onLand(x,z-4))continue;
+  /* a level place: on a steep bank they would hang in the water */if([[0,0],[4,0],[-4,0],[0,4],[0,-4]].some(q=>{floorNormalAt(x+q[0],z+q[1],nor);return nor[1]<.93;}))continue;
+  if(!clear(x-ORIGIN.x,z-ORIGIN.z,4.6)||DIVE_SPOTS.some(s=>Math.hypot(x-s.x,z-s.z)<diveBlobR(s,Math.atan2(z-s.z,x-s.x))*1.24+5)||placeMask(KELP,x,z)>.2||placeMask(DUNES,x,z)>.4||caveAt(x,z).k<1.7||big.some(q=>Math.hypot(q.x-x,q.z-z)<q.r+3.4))continue;
+  const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+8&&Math.abs(P.v)<PITCH.w+20)continue;plots.push({x,z,r:0});out.push({kind:GARDEN,a:look,b:0,x:Math.round(px/PIECE*65535/16)*16/65535*PIECE,z:Math.round(pz/PIECE*65535/16)*16/65535*PIECE,y:-d,yaw:Math.floor(turn*64)/64*6.283185,tx:0,tz:0,s:1,st:1});}}
+ const inPlot=(x:number,z:number,m:number)=>plots.some(q=>Math.abs(q.x-x)<m&&Math.abs(q.z-z)<m&&Math.hypot(q.x-x,q.z-z)<m);
+
  // 2. The slopes and the open floor: rocks in families, plants thinning out with depth, stars on bare sand.
- const cell=2.4;for(let gz=0;gz<PIECE;gz+=cell)for(let gx=0;gx<PIECE;gx+=cell){const x=x0+gx+r()*cell*.9,z=z0+gz+r()*cell*.9,a=r(),b=r(),c=r();if(z<SURF_Z+16)continue;const d=seaDepthAt(x,z);if(d<2.2||beach.length&&nearBeach(x,z))continue;
+ const cell=2.4;for(let gz=0;gz<PIECE;gz+=cell)for(let gx=0;gx<PIECE;gx+=cell){const x=x0+gx+r()*cell*.9,z=z0+gz+r()*cell*.9,a=r(),b=r(),c=r();if(z<SURF_Z+16)continue;const d=seaDepthAt(x,z);if(d<2.2||beach.length&&nearBeach(x,z)||plots.length&&inPlot(x,z,6.4))continue;
   const lx=x-ORIGIN.x,lz=z-ORIGIN.z;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.24)continue;
   floorNormalAt(x,z,nor);const steep=1-nor[1],pt=hills(x,z,12,5),wood=placeMask(KELP,x,z),lane=hills(x,z,11,61),kelp=(Math.hypot(x-CLEARING.x,z-CLEARING.z)<11?0:wood*sm(-.62,-.36,lane)*1.5)+sm(24,12,Math.hypot(lx-44,(lz-9)*.8)),glow=Math.max(sm(19,9,Math.hypot(lx-GLOW.x,lz-GLOW.z)),.62*sm(25,33,d)*sm(-.1,.35,hills(x,z,14,44))),near=sm(2.3,1.2,q);
   {const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+3&&Math.abs(P.v)<PITCH.w+15){if(Math.abs(P.v)<PITCH.w+1.5){if(a<.02)put('star',x,z,1+b,H.orange,0);else if(a>.955&&Math.abs(P.v)>PITCH.w-2)put('grass',x,z,.8+b*.6,H.lime,H.kelp);}continue;}}
@@ -101,7 +109,7 @@ export function placeThings(i:number,j:number):Thing[]{
     else if(fam>.55&&b<.22&&free(x,z,.1)){if(b<.13)put('rock',x,z,.45+c*c*1.5,H.teal,H.violet,{sink:.16});else put(b<.17?G.b:'fan',x,z,.8+c*.6,b<.17?G.cb:deep_(d,G),G.hb);}
     else if(b<.027)put('shell',x,z,.9+c*.8,c<.5?H.bone:H.peach,c<.3?H.rose:H.clay);else if(b<.038)put('star',x,z,1+c*.6,of([H.orange,H.rose]),0);else if(b>.9955)put('spar',x,z,.9+c*.6,0,0,{sink:.12});else if(b>.993)put('crate',x,z,.8+c*.3,0,0,{sink:.4,lean:.9});}
    continue;}const deep=d>13;
-  if(b<.22)put('rock',x,z,.7+c*c*2.1,H.teal,H.violet,{sink:.12});
+  if(b<.22&&d<12.5)put('brain',x,z,.7+c*.6,G.hb,G.ha,{lean:.6});else if(b<.22)put('rock',x,z,.7+c*c*2.1,H.teal,H.violet,{sink:.12});
   else if(b<.36)put(G.hero,x,z,.9+c*.7,deep?of(DEEP):G.ha,deep?H.violet:G.hb,{lean:.8,sink:.14});
   else if(b<.62)put(G.a,x,z,.9+c*.6,G.ca,G.hb,{lean:.7});
   else if(b<.84)put(G.b,x,z,.85+c*.6,G.cb,G.hb,{lean:.7});else if(d<9)put('grass',x,z,1.1,H.lime);else put('buds',x,z,1.3,G.ca,G.hb);
@@ -140,7 +148,7 @@ export type Baked={bytes:ArrayBuffer;things:number};
 export function bakePiece(i:number,j:number,n:number):Baked{
  const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),T0=placeThings(i,j),nor:[number,number,number]=[0,1,0];
  for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
- const shade=new Float32Array((n+1)*(n+1));for(const t of T0){const k=KINDS[t.kind],R=k.r*t.s*1.2+st*.5,w=k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:.30;
+ const shade=new Float32Array((n+1)*(n+1)),grown=T0.flatMap(t=>t.kind===GARDEN?growGarden({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255},(x,z)=>seaDepthAt(x0+x,z0+z)):[t]);for(const t of grown){const k=KINDS[t.kind],R=k.r*t.s*1.2+st*.5,w=k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:.30;
   for(let b=Math.max(0,Math.floor((t.z-R)/st));b<=Math.min(n,Math.ceil((t.z+R)/st));b++)for(let a=Math.max(0,Math.floor((t.x-R)/st));a<=Math.min(n,Math.ceil((t.x+R)/st));a++){const q=Math.hypot(a*st-t.x,b*st-t.z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+w*(1-q*q));}}
  for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const x=x0+a*st,z=z0+b*st,k=b*(n+1)+a;floorNormalAt(x,z,nor);let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));
   const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8)),grow=Math.min(1,shade[k]*1.25);
