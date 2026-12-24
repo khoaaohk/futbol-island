@@ -13,7 +13,7 @@ const VERT = `${WAVE_GLSL}${ROLL_GLSL}
 uniform highp sampler2D uWaveTab;uniform vec4 uWave,uRun,uBig;attribute vec4 aKind;varying vec4 vM;varying vec3 vP;varying vec2 vU;varying float vE;
 void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78);vec3 p,across=vec3(0.);
  if(aKind.x<.5){// the veil: v = position.x 0 at the crest, 1 at its upper end
-  float v=position.x,D=position.y,b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f);int s=int(i+.5),k=int(mix(43.,49.,smoothstep(.8,1.8,b))+.5);vec4 c=mix(texelFetch(uWaveTab,ivec2(k,s),0),texelFetch(uWaveTab,ivec2(k,s+1),0),g);
+  float v=position.x,D=position.y,b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f);int s=int(i+.5),k=int(mix(43.,46.,smoothstep(.8,1.4,b)*(1.-smoothstep(1.7,2.4,b)))+.5)/* the highest row of each stage: from the nose of the lip its lower edge ran across the water as a pale ribbon */;vec4 c=mix(texelFetch(uWaveTab,ivec2(k,s),0),texelFetch(uWaveTab,ivec2(k,s+1),0),g);
   vec4 r=rollAt(D,L,uRun.w);float roll=smoothstep(3.02,3.4,b),z=uRun.z+dir*D*H,w6=6.2831853/96.;
   float gust=.62+.24*sin(z*w6*floor(uBig.w*.5+.5)+uRun.x*.9)+.18*sin(z*w6*(uBig.w+1.)-uRun.x*1.7),env=(.35*smoothstep(.1,.8,b)+.65*smoothstep(.7,1.5,b))*(1.-.55*roll)*smoothstep(-L-9.,-L-4.,D)*smoothstep(2.2,.9,D);/* no straight end at either side */
   vec2 at=mix(c.xy*vec2(1.,waveCrest(D,L)),r.xy+vec2(0.,r.w*.75),roll),lift=vec2(-.55*v-.15*v*v,.12*v+.56*v*(1.-.3*v))*gust*(.85+.2*uBig.z)*env;
@@ -23,7 +23,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78);ve
   float len=L+4.,life=len*H/vp*(.7+.6*aKind.z),n=uRun.x/life+aKind.y,u=fract(n),h=fract(sin(floor(n)*12.98+aKind.z*78.2)*4375.85),h2=fract(h*57.3),D=-1.25-u*u*len*.9-u*.5;vec4 r=rollAt(D,L,uRun.w);
   float s=H*(.16+.34*sqrt(u)*(.6+.8*h2))*mix(.7,1.,uRun.w);vec3 c=vec3((r.x+(h-.35)*.5+.25*u)*H,(r.y+r.w*.8+.10+.25*u)*H,dir*D*H);
   vec3 wc=(modelMatrix*vec4(c,1.)).xyz,V=cameraPosition-wc;float far=length(V);V/=far;vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=cross(V,X);p=c+(X*position.x+Y*position.y)*s;
-  vU=position.xy;vM=vec4(h,smoothstep(.02,.34,u)*(1.-u)*(1.-u)*1.5*smoothstep(1.,2.2,far/H),1.,h2);
+  vU=position.xy;vM=vec4(h,smoothstep(.02,.34,u)*smoothstep(-2.,-3.4,D)/* where the lip lands the heaps of surfFoam stand: a cloud there was cut by the water in one level line */*(1.-u)*(1.-u)*1.5*smoothstep(1.,2.2,far/H),1.,h2);
   // seen from under the roof a round cloud would stand on the clear floor like a ball, cut off by the wall: there the churning ridge is the spray
   float cD=(cameraPosition.z-(modelMatrix*vec4(0.,0.,0.,1.)).z)*dir/H;vM.y*=1.-smoothstep(1.8,1.,cD)*smoothstep(3.8,3.,cameraPosition.x/H)*step(-.3,cameraPosition.x)*smoothstep(1.05,.9,cameraPosition.y/H);}
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vE=aKind.x<.5?abs(dot(across,normalize(cameraPosition-vP))):1.;gl_Position=projectionMatrix*viewMatrix*w;}`;

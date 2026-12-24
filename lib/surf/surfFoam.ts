@@ -15,9 +15,9 @@ import { BODY_FRAG, BODY_VERT, LUMP_FRAG, LUMP_VERT, SPRAY_FRAG, SPRAY_VERT } fr
 
 /** Rings round and along the body; lumps; bursts (inside, beach side, crown, blown puffs); beads (lip, bursts, broken wave). */
 const SIZE = [
-  { around: 28, along: 150, lumps: 260, spray: [16, 30, 38, 6], beads: [1200, 130, 60] },
-  { around: 24, along: 120, lumps: 200, spray: [12, 22, 28, 5], beads: [480, 70, 30] },
-  { around: 20, along: 88, lumps: 100, spray: [8, 14, 16, 3], beads: [160, 30, 12] },
+  { around: 28, along: 150, skirt: 72, lumps: 260, spray: [16, 30, 38, 6], beads: [1200, 130, 60] },
+  { around: 24, along: 120, skirt: 56, lumps: 200, spray: [12, 22, 28, 5], beads: [480, 70, 30] },
+  { around: 20, along: 88, skirt: 36, lumps: 100, spray: [8, 14, 16, 3], beads: [160, 30, 12] },
 ];
 /** The soft edge goes into the coverage only; the picture's own alpha stays 1. Otherwise the page behind the canvas (light blue) is added along every edge on iPhones: bright cyan hairlines. */
 const COVER = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor } as const;
@@ -40,9 +40,11 @@ export class SurfFoam {
     this.setSpec(spec);
   }
   setSpec(spec: WaveSpec) {
-    const { around, along } = SIZE[this.tier], pos: number[] = [], idx: number[] = [], from = -1.36, near = spec.tunnelLen + 9;
+    const { around, along, skirt } = SIZE[this.tier], pos: number[] = [], idx: number[] = [], from = -1.36, near = spec.tunnelLen + 9;
     for (let j = 0; j <= along; j++) { const u = j / along, D = from - near * (.6 * u + .4 * u * u) - 40 * u ** 5; for (let i = 0; i <= around; i++) pos.push(-.06 + 1.12 * (i / around), D, 0); }
     for (let j = 0; j < along; j++) for (let i = 0; i < around; i++) { const a = j * (around + 1) + i, b = a + 1, c = a + around + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+    // the splash outside the lip (z = 1): the same sheet, narrower
+    { const base = pos.length / 3, n = 12; for (let j = 0; j <= skirt; j++) for (let i = 0; i <= n; i++) pos.push(-.04 + 1.1 * (i / n), -.8 - (spec.tunnelLen + 4.4) * (j / skirt), 1); for (let j = 0; j < skirt; j++) for (let i = 0; i < n; i++) { const a = base + j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; idx.push(a, b, c, b, d, c); } }
     this.body.geometry.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); this.body.geometry = g;
     this.body.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
   }
