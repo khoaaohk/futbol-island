@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {FOAM_M,ISLAND_SEA_TONE,ROLL} from './islandSea';
+import {CREST_LAG,createSeaCrest,type CrestSource} from './seaCrest';
 /**
  * SEA-SURF (Dec 23 2026, `?sea_surf=1`, DARK; _recovery-nov20/ISLAND-SURF-WATER.md): the island's ocean drawn like the water of the surf game. Owner: "fix the entire island water to make it more like the surf, the look is
  * really nice". A lazy piece: components/root/gameLoader.ts fetches it only with the switch, before the island is built, and hands it over through seaSurf.ts. It is laid over islandSea.ts (the shore's waves stay).
@@ -148,10 +149,12 @@ export function paintSeaSurf(renderer:T.WebGLRenderer):()=>void{
 export const surfSky=(f:string)=>f.replace('vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,eu))',()=>'float er=e+clamp(cameraPosition.y*.0006,0.,.2)*(1.-smoothstep(0.,.55,eu));vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,er))').replace('e<0.?uHorizon:col','col');
 /** The froth tile of the surf's sea (its own holder: the castle's tile may be painted later than this one). */
 const FROTH={value:half as T.Texture};
+/** The waves come to each place with the delay the shore wave's sheet uses (seaCrest.ts). */
+const lag=(src:string)=>{const r=/float seaLag\(vec2 xz,vec2 gb\)\{[^}]*\}/;if(!r.test(src))throw new Error('seaSurf: lag');return src.replace(r,CREST_LAG);};
 /** One call for each program (the callers are in the first download: they stay short). */
 type Shader={uniforms:Record<string,unknown>;vertexShader:string;fragmentShader:string};
-export function surfOcean(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uSeaFoam:FROTH});s.vertexShader=seaSurfVert(s.vertexShader);s.fragmentShader=seaSurfOcean(s.fragmentShader);}
-export function surfStrip(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uWaterNoise:FROTH});s.fragmentShader=seaSurfStrip(s.fragmentShader);}
+export function surfOcean(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uSeaFoam:FROTH});s.vertexShader=seaSurfVert(s.vertexShader);s.fragmentShader=lag(seaSurfOcean(s.fragmentShader));}
+export function surfStrip(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uWaterNoise:FROTH});s.vertexShader=lag(s.vertexShader);s.fragmentShader=seaSurfStrip(s.fragmentShader);}
 /** A whale under this sea: after its own colours the water over it: the deeper a part lies and the further off it is, the more it is the sea; its own light and dark stay in it, only its outline goes soft. */
 export function surfVeil(s:Shader){s.uniforms.uSf=SEA_SURF_UNIFORMS.uSf;s.fragmentShader='uniform vec3 uSf[20];\n'+s.fragmentShader.replace('#include <colorspace_fragment>',()=>`{float dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition);
 vec3 sea=mix(uSf[1],uSf[16],min(.25+l*.004,.8));float own=dot(gl_FragColor.rgb,vec3(.3,.55,.15)),rim=1.-abs(dot(normalize(cameraPosition-vVeilW),normalize(vVeilN)));

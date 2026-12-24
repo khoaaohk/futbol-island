@@ -1,0 +1,124 @@
+/**
+ * SEA-CREST (Dec 24 2026, with sea_surf only; _recovery-nov20/ISLAND-SURF-WATER.md WATER3): the shore wave with real height. A sheet laid ALONG the wave: every piece of coast near the camera has a column that runs from the
+ * beach out to sea, and the sheet's rows are the wave's own outline (back, crest, lip, face, foot) set down where the wave is on that column just now. So the crest is always a line of the mesh, never a zigzag through a grid, and
+ * the lip can really hang over. The sea and the strip stay flat and as they are: the sheet's back and foot run out into them.
+ *  - One draw call. Instances = 1 m pieces of coast within REACH of the camera, chosen again only after it has moved; each holds the waves now under way (FRONTS).
+ *  - Clock, places and sizes are the shore's own (islandSea.ts uSeaA, seaLag): the front that breaks here is the one that then climbs the sand in the strip.
+ *  - Nothing to walk or swim on: a picture only.
+ */
+import * as T from 'three';
+import {ROLL} from './islandSea';
+import {comicKeepTargetAlpha} from './comicLook';
+type U=Record<string,{value:unknown}>;
+export type CrestField={distance(x:number,z:number):number;lift(x:number,z:number):number};
+export type CrestSource={/** the island's distance field on the CPU */field:CrestField;/** the shore strip's tiles (its height over the sand and `vis`) */tiles:readonly {positions:ArrayLike<number>}[];water:U;sea:U;surf:U;foam:{value:T.Texture}};
+/** Distances offshore (m) at which a column is known: the drawn waterline, where most waves break, where they first show. */
+const NEAR=0,MID=5,FAR=15,BOX=[-484,-322,882,306] as const,STRIDE=12;
+export const FRONTS=4;
+/** The wave's outline: [x (m, + = towards the beach), y (share of its height)], from the back to the foot. Coming in: a round hill; standing up: hollow in front, the lip thrown over; broken: a rolling bank of froth. */
+const HILL=[[-2.7,0],[-1.9,.10],[-1.25,.34],[-.75,.68],[-.35,.93],[-.05,1],[.2,.93],[.42,.72],[.66,.44],[.95,.17],[1.35,0]],
+ LIP=[[-2.3,0],[-1.5,.16],[-.95,.42],[-.5,.74],[-.17,.96],[.08,1.03],[.30,.97],[.44,.78],[.30,.46],[.36,.16],[.78,0]],
+ BANK=[[-2.5,0],[-1.7,.20],[-1.1,.46],[-.62,.72],[-.25,.90],[.06,.97],[.32,.88],[.54,.66],[.68,.42],[.78,.18],[.90,0]];
+export const CREST_ROWS=HILL.length;
+
+/** The columns of the whole coast: loops of points MID m offshore, 1 m apart, each traced in to the beach and out to sea. Pure; about 3000 columns. In steps (a generator), so no frame waits for it. */
+export function* crestColumns(f:CrestField,strip:(x:number,z:number)=>number):Generator<void,{data:Float32Array;join:Uint8Array;n:number}>{
+ const [x0,z0,x1,z1]=BOX,W=Math.ceil((x1-x0)/2),H=Math.ceil((z1-z0)/2),seen=new Uint8Array(W*H),d=f.distance,out:number[]=[],join:number[]=[],g=[0,0];
+ const grad=(x:number,z:number)=>{g[0]=(d(x+1.5,z)-d(x-1.5,z))/3;g[1]=(d(x,z+1.5)-d(x,z-1.5))/3;const l=Math.hypot(g[0],g[1]);if(l>1e-4){g[0]/=l;g[1]/=l;}return l;};
+ const mark=(x:number,z:number)=>{const i=Math.floor((x-x0)/2),k=Math.floor((z-z0)/2);for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const q=i+a,w=k+b;if(q>=0&&w>=0&&q<W&&w<H)seen[w*W+q]=1;}};
+ const settle=(p:number[],to:number)=>{for(let k=0;k<3;k++){const l=grad(p[0],p[1]);if(l<.25)return false;const e=(to-d(p[0],p[1]))/l;if(Math.abs(e)>4)return false;p[0]+=g[0]*e;p[1]+=g[1]*e;}return true;};
+ const walk=(sx:number,sz:number,dir:number)=>{const line:number[][]=[],p=[sx,sz];for(let k=0;k<6000;k++){line.push([p[0],p[1]]);if(grad(p[0],p[1])<.25)break;p[0]+=-g[1]*dir;p[1]+=g[0]*dir;if(!settle(p,MID))break;if(p[0]<x0+4||p[1]<z0+4||p[0]>x1-4||p[1]>z1-4)break;if(k>8&&Math.hypot(p[0]-sx,p[1]-sz)<.8)return {line,ring:true};}return {line,ring:false};};
+ for(let k=2;k<H-2;k++){if(k%24===0)yield;for(let i=2;i<W-2;i++){if(seen[k*W+i])continue;const x=x0+i*2+1,z=z0+k*2+1;if(Math.abs(d(x,z)-MID)>1.2)continue;const p=[x,z];if(!settle(p,MID)||Math.abs(d(p[0],p[1])-MID)>.3||seen[Math.floor((p[1]-z0)/2)*W+Math.floor((p[0]-x0)/2)]){seen[k*W+i]=1;continue;}
+  const a=walk(p[0],p[1],1);let L=a.line;if(!a.ring){const b=walk(p[0],p[1],-1).line;b.reverse();b.pop();L=b.concat(L);}
+  seen[k*W+i]=1;for(const q of L)mark(q[0],q[1]);
+  if(L.length<46)continue;/* a ring round a rock or a post: no wave */
+  yield;const n=L.length,ring=a.ring,A=L.map(q=>q.slice()),B=L.map(q=>q.slice()),far=new Float32Array(n).fill(1),hard=new Float32Array(n);
+  const trace=(q:number[],to:number,s:number)=>{let left=0;for(let m=0;m<40&&(d(q[0],q[1])-to)*s<0;m++){const l=grad(q[0],q[1]);if(l<.45){left=Math.abs(to-d(q[0],q[1]));break;}const w=Math.min(.6,Math.abs(to-d(q[0],q[1])));q[0]+=g[0]*w*s;q[1]+=g[1]*w*s;}return left;};
+  for(let m=0;m<n;m++){const l=trace(A[m],NEAR,-1),o=trace(B[m],FAR,1);far[m]=Math.max(0,1-Math.max(l,o)/5);grad(A[m][0],A[m][1]);hard[m]=Math.max(f.lift(A[m][0]-g[0]*1.2,A[m][1]-g[1]*1.2),f.lift(A[m][0],A[m][1]))>.45?1:0;}
+  const at=(m:number)=>ring?(m+n)%n:Math.max(0,Math.min(n-1,m)),soft=(P:number[][],times:number)=>{for(let t=0;t<times;t++){const O=P.map(q=>q.slice());for(let m=0;m<n;m++)for(let c=0;c<2;c++)P[m][c]=(O[at(m-2)][c]+2*O[at(m-1)][c]+3*O[m][c]+2*O[at(m+1)][c]+O[at(m+2)][c])/9;}};
+  soft(A,3);soft(L,1);soft(B,6);
+  // where the columns run together (a cove's corner) or the far shore is near, the wave dies away
+  const q0=new Float32Array(n);for(let m=0;m<n;m++){const i0=at(m-1),i1=at(m+1),tx=L[i1][0]-L[i0][0],tz=L[i1][1]-L[i0][1],tl=Math.hypot(tx,tz)||1,s=(P:number[][])=>((P[i1][0]-P[i0][0])*tx+(P[i1][1]-P[i0][1])*tz)/tl/2;
+   q0[m]=Math.min(far[m],Math.max(0,Math.min(1,(Math.min(s(A),s(B))-.12)/.4)))*(1-.55*hard[m]);if(!ring)q0[m]*=Math.min(1,Math.min(m,n-1-m)/8);}
+  let q=q0;for(let t=0;t<3;t++){const o=q;q=new Float32Array(n);for(let m=0;m<n;m++){let s=0;for(let c=-3;c<=3;c++)s+=o[at(m+c)];q[m]=Math.min(o[m]*.5+s/14,o[m]*1.6+.02);}}
+  const last=ring?n:n-1;for(let m=0;m<=last;m++){const i2=m%n,a2=A[i2],l2=L[i2],b2=B[i2];
+   const p2=(D:number)=>{const k0=(D-MID)*(D-FAR)/(MID*FAR),k1=D*(D-FAR)/(MID*(MID-FAR)),k2=D*(D-MID)/(FAR*(FAR-MID));return strip(a2[0]*k0+l2[0]*k1+b2[0]*k2,a2[1]*k0+l2[1]*k1+b2[1]*k2);};
+   out.push(a2[0],a2[1],l2[0],l2[1],b2[0],b2[1],q[i2],/* metres along the coast: the painted froth must meet itself where the ring closes */ring?m*Math.round(n/4.6)*4.6/n:m,p2(-1.2),p2(0),p2(1.5),p2(3));join.push(m<last?1:0);}
+ }}
+ return {data:Float32Array.from(out),join:Uint8Array.from(join),n:join.length};
+}
+/** Height of the shore strip's own surface at xz (it lies on the sand), from its tiles' corners. */
+export function stripHeight(tiles:CrestSource['tiles']):(x:number,z:number)=>number{
+ const [x0,z0,x1,z1]=BOX,W=x1-x0,H=z1-z0,y=new Float32Array(W*H).fill(-.403);
+ for(const t of tiles){const p=t.positions;for(let i=0;i<p.length;i+=3){const a=Math.floor(p[i]-x0),b=Math.floor(p[i+2]-z0);if(a>=0&&b>=0&&a<W&&b<H)y[b*W+a]=p[i+1];}}
+ return (x,z)=>{const u=Math.max(0,Math.min(W-1.01,x-x0-.5)),v=Math.max(0,Math.min(H-1.01,z-z0-.5)),a=Math.floor(u),b=Math.floor(v),s=u-a,r=v-b,k=b*W+a;return (y[k]*(1-s)+y[k+1]*s)*(1-r)+(y[k+W]*(1-s)+y[k+W+1]*s)*r;};
+}
+/** The delay (s) with which a wave comes to this place, for the sea of sea_surf: smooth enough that a front never folds over itself (its slope along the way in stays under one). Same reach as islandSea.ts seaLag. */
+export const CREST_LAG='float seaLag(vec2 xz,vec2 gb){return 2.7*gb.x+.35*gb.y+1.4+1.4*sin(xz.x*.031+xz.y*.023);}';
+const VERT=/* glsl */`
+attribute vec3 aRow;attribute vec4 aHill,aLip,aBank,p0,p1,p2,q0,q1,q2;
+uniform vec4 uFront[${FRONTS}],uIsleBox;uniform sampler2D uIsleTex;uniform float uWaterTime,uReach;
+varying vec4 vA,vB;varying vec3 vN,vW;varying vec2 vC;
+${CREST_LAG}
+vec4 a0,a1,a2;
+vec2 at(float D){return a0.xy*((D-5.)*(D-15.)/75.)-a0.zw*(D*(D-15.)/50.)+a1.xy*(D*(D-5.)/150.);}
+vec4 isle(vec2 xz){return texture2D(uIsleTex,clamp((xz-uIsleBox.xy)/uIsleBox.zw,0.,1.));}
+float ground(float D){return D<0.?mix(a2.y,a2.x,min(-D/1.2,1.3)):D<1.5?mix(a2.y,a2.z,D/1.5):mix(a2.z,a2.w,min(D/1.5-1.,1.));}
+void main(){a0=mix(p0,q0,aRow.x);a1=mix(p1,q1,aRow.x);a2=mix(p2,q2,aRow.x);vec4 F=uFront[int(aRow.z+.5)];
+ gl_Position=vec4(2.,2.,2.,1.);vA=vB=vec4(0.);vN=vec3(0.,1.,0.);vW=vec3(0.);vC=vec2(0.);if(F.y<=0.||a1.z<.02)return;
+ float D=6.,s=a1.w,w=F.z;vec4 n=vec4(0.);for(int i=0;i<4;i++){vec2 x=at(clamp(D,-1.,15.));n=isle(x);D=mix(D,${ROLL.toFixed(2)}*(seaLag(x,n.gb)-F.x),i==0?1.:.8);}
+ if(D>15.2||D<-1.1)return;
+ // each wave has its own peaks along the coast: there it is higher and breaks further out, between them it stays a low swell and only spills at the beach
+ float pk=.5+.5*sin(s*.105+w*4.1+1.7*sin(s*.043+w*2.3)),pf=.5+.5*sin(s*.37+w*7.3+1.3*sin(s*.19-w)),big=(.42+.62*F.y)*(.40+.72*pk+.16*pf)*(.62+.5*n.a),db=1.3+4.4*pk*min(big,1.1)+.7*pf,
+ br=db-D,lip=smoothstep(-2.4,-.1,br),bank=smoothstep(.35,1.5,br),live=smoothstep(15.,11.,D)*smoothstep(-.95,.35,D)*smoothstep(0.,.35,a1.z);
+ float hgt=.56*big*mix(1.,a1.z,.6)*mix(.16,1.,smoothstep(12.5,0.,D-db))*mix(1.,.66,bank)*mix(.34,1.,smoothstep(-.4,2.6,D))*live;
+ vec4 o=mix(mix(aHill,aLip,lip),aBank,bank);
+ float lump=sin(s*1.9+w*3.+uWaterTime*2.1)*.5+sin(s*3.3-uWaterTime*2.9+w)*.5,wide=mix(1.75,1.,smoothstep(-5.,-.5,br))*mix(.75,1.15,min(hgt*2.2,1.));
+ vec2 k=vec2(wide*(o.x>0.?mix(.55+hgt,1.,.4):1.),hgt*(1.+.14*bank*lump*o.y));
+ float x=o.x*k.x+bank*.16*lump*smoothstep(-.2,.5,o.x),dv=D-x;vec2 xz=at(dv),f=normalize(at(dv-.6)-at(dv+.6));
+ vec2 t=o.zw*k;vec3 N=normalize(vec3(f*-t.y,t.x).xzy);
+ vec3 pos=vec3(xz.x,ground(dv)+.012+o.y*k.y,xz.y);vec4 mv=viewMatrix*vec4(pos,1.);gl_Position=projectionMatrix*mv;
+ vW=pos;vN=N;vA=vec4(o.y,x,br,hgt);vB=vec4(lip,bank,live*smoothstep(uReach,uReach*.72,length(cameraPosition.xz-xz)),max(D,0.));vC=vec2(s,-dv);}`;
+const FRAG=/* glsl */`
+uniform vec3 uSf[20];uniform sampler2D uSeaFoam;uniform float uWaterTime;varying vec4 vA,vB;varying vec3 vN,vW;varying vec2 vC;
+void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004||h<.004)discard;
+ vec3 V=normalize(cameraPosition-vW),N=normalize(vN);float front=smoothstep(-.12,.12,x);
+ vec4 fo=texture2D(uSeaFoam,vC*.2174),st=texture2D(uSeaFoam,vec2(vC.x*.16+vC.y*.05,vC.y*.035+.3));
+ N=normalize(N+vec3(st.g-.5,0.,fo.g-.5)*.35);if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
+ float el=max(V.y,0.),fl=1.-max(dot(N,V),0.),sun=max(dot(N,uSf[11]),0.);
+ // clear water: deep and dark in the hollow, body colour up the face, light through the thin top; long strokes drawn up the face
+ vec3 c=mix(uSf[16],uSf[1],smoothstep(.0,.55,y+.35*(st.r-.5)));c=mix(c,uSf[17],smoothstep(.42,1.,y+.5*(st.g-.5))*(.35+.6*front));c=mix(c,uSf[2],smoothstep(.78,1.05,y)*front*lip*.7);
+ c*=1.-.30*front*lip*smoothstep(.55,.1,y);
+ c=mix(c,mix(uSf[19],uSf[5],.5*N.y),fl*fl*fl*.55*(1.-.6*front));c+=uSf[6]*sun*sun*(.10+.25*smoothstep(.62,.85,st.r))*(1.-.4*front);
+ // froth: a torn thread on the lip as it goes over, pours down the face, then the whole bank is closed froth; behind it stays on the water and opens
+ float pour=smoothstep(1.02-1.25*clamp(br+.45,0.,1.),1.16-1.25*clamp(br+.45,0.,1.),y+.22*(fo.g-.5))*lip,back=(1.-front)*bank*exp(min(x,0.)*.62),life=clamp(max(max(front*max(pour,bank),back*.98),.8*lip*smoothstep(.86,1.,y)*step(-.6,br)),0.,1.);
+ float foam=smoothstep(1.-life,1.06-life+.05,fo.r*.90+.10*fo.g)*smoothstep(.02,.2,life);
+ // light on the froth: its own heaps, the sun's side of the bank, and the shade under its brow
+ float lit=clamp(.62*(fo.b-.5)*1.5+.34+.55*sun+.30*(y-.55)+.2*N.y-.15,0.,1.);vec3 w=mix(uSf[18],uSf[7],smoothstep(.12,.78,lit));w=mix(w*mix(vec3(1.),uSf[16]/max(max(uSf[16].r,uSf[16].g),uSf[16].b),.25),w,smoothstep(-.05,.42,y+.3*(fo.g-.5)));
+ c=mix(c,w,foam);
+ float body=smoothstep(.0,.34,y)*mix(.72,.94,lip)*mix(1.,.55,(1.-front)*(1.-y)),a=max(body*mix(1.,.8,bank),foam*smoothstep(.0,.10,y+.12*(fo.r-.35)));
+ // the shade the bank throws on the water at its foot
+ float sh=front*max(lip,bank)*smoothstep(.30,.0,y)*.35;a=max(a,sh);c=mix(uSf[16]*.7,c,clamp(max(foam,smoothstep(0.,.3,y)),0.,1.));
+ c=mix(c,uSf[13],(1.-exp(-length(cameraPosition-vW)*(.0016+.0012*uSf[12].x)))*.5);
+ gl_FragColor=vec4(c,a*vB.z);
+ #include <colorspace_fragment>
+}`;
+/** The mesh. `step` runs by itself before it is drawn. */
+export function createSeaCrest(src:CrestSource,opt:{reach?:number;most?:number}={}){
+ const reach=opt.reach??95,most=opt.most??420,R=CREST_ROWS,geo=new T.InstancedBufferGeometry(),n=2*R*FRONTS,row=new Float32Array(n*3),shape=[new Float32Array(n*4),new Float32Array(n*4),new Float32Array(n*4)],index:number[]=[];
+ for(let f=0;f<FRONTS;f++)for(let r=0;r<R;r++)for(let s=0;s<2;s++){const i=(f*R+r)*2+s;row.set([s,r,f],i*3);[HILL,LIP,BANK].forEach((o,k)=>{const a=o[Math.max(0,r-1)],b=o[Math.min(R-1,r+1)];shape[k].set([o[r][0],o[r][1],b[0]-a[0],b[1]-a[1]],i*4);});if(r<R-1&&!s)index.push(i,i+1,i+2,i+2,i+1,i+3);}
+ geo.setAttribute('position',new T.BufferAttribute(row,3));geo.setAttribute('aRow',geo.attributes.position);['aHill','aLip','aBank'].forEach((k,i)=>geo.setAttribute(k,new T.BufferAttribute(shape[i],4)));geo.setIndex(index);
+ const pack=new T.InstancedInterleavedBuffer(new Float32Array(most*STRIDE*2),STRIDE*2,1);pack.setUsage(T.DynamicDrawUsage);['p0','p1','p2','q0','q1','q2'].forEach((k,i)=>geo.setAttribute(k,new T.InterleavedBufferAttribute(pack,4,i*4)));geo.instanceCount=0;
+ const front={value:Array.from({length:FRONTS},()=>new T.Vector4())},reachU={value:reach},mat=new T.ShaderMaterial({vertexShader:VERT,fragmentShader:FRAG,transparent:true,side:T.DoubleSide,uniforms:{uFront:front,uReach:reachU,uSf:src.surf.uSf,uSeaFoam:src.foam,uIsleTex:src.water.uIsleTex,uIsleBox:src.water.uIsleBox,uWaterTime:src.water.uWaterTime} as Record<string,T.IUniform>});
+ comicKeepTargetAlpha(mat);mat.name='sea-crest';const mesh=new T.Mesh(geo,mat);mesh.name='island-sea-crest';mesh.renderOrder=.75;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.raycast=()=>{};mesh.visible=false;
+ let cols:{data:Float32Array;join:Uint8Array;n:number}|null=null,gone=false,ready=0,ax=1e9,az=1e9;
+ const choose=(x:number,z:number)=>{const C=cols!,D=C.data,a=pack.array as Float32Array,r2=(reach+8)**2;let k=0;ax=x;az=z;
+  // the nearest first when there are too many: two rounds, first within 60 % of the reach
+  const take=(lo:number,hi:number)=>{for(let i=0;i<C.n&&k<most;i++){if(!C.join[i])continue;const o=i*STRIDE,dx=D[o+2]-x,dz=D[o+3]-z,l=dx*dx+dz*dz;if(l<lo||l>=hi||D[o+6]+D[o+6+STRIDE]<.04)continue;a.set(D.subarray(o,o+STRIDE*2),k*STRIDE*2);k++;}};take(0,r2*.36);take(r2*.36,r2);
+  pack.needsUpdate=true;ready=k;};
+ mesh.onBeforeRender=(_r,_s,cam)=>{if(!cols)return;if(ready>=0){geo.instanceCount=ready;ready=-1;}
+  const e=cam.matrixWorld.elements;if(Math.hypot(e[12]-ax,e[14]-az)>6)choose(e[12],e[14]);
+  const A=src.sea.uSeaA.value as T.Vector4[];let k=0;for(const w of A)if(w.y>0&&w.x>-11.5&&w.x<7&&k<FRONTS)front.value[k++].set(w.x,w.y,w.w,0);while(k<FRONTS)front.value[k++].set(0,0,0,0);mat.uniformsNeedUpdate=true;};
+ const make=crestColumns(src.field,stripHeight(src.tiles)),run=()=>{if(gone)return;const t=performance.now();for(;;){const r=make.next();if(r.done){cols=r.value;mesh.visible=true;return;}if(performance.now()-t>4)break;}setTimeout(run,0);};setTimeout(run,0);
+ return {mesh,get columns(){return cols;},dispose(){gone=true;mesh.removeFromParent();geo.dispose();mat.dispose();}};
+}
