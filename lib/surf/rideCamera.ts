@@ -12,9 +12,9 @@ export const CAMERA={/** Nearest the lens may come to water (m). */clear:.42,/**
 /** x of the middle of the way out, y, and the place along the crest where the mouth stands open. */
 export const EXIT={x:.62,y:.5,D:-.75} as const;
 /** Inside the tunnel the lens rides close behind the surfer, however big the wave: metres behind, metres from the feet towards the middle of the tube. */
-export const INSIDE={behind:[3.2,4.3],over:1.5} as const;/* [upright, on its side] */
+export const INSIDE={behind:[4.9,4.3],over:1.5} as const;/* [upright, on its side] */
 /** The four views the camera button steps through. */
-export const VIEWS=['behind','side','close','eyes','slow'/* SHOT hook: rideShot.ts, from Behind */] as const;export type RideViewName=typeof VIEWS[number];
+export const VIEWS=['behind','side','close','eyes'] as const;export type RideViewName=typeof VIEWS[number];
 /** Waiting for a wave: height of the lens, metres over a passing swell, fastest climb (m/s, more on a big wave) and how softly it begins (m/s2); look down at the sea by this much (rad). */
 const WAIT={up:2.05,dry:.95,speed:3.2,ease:8,look:-.067} as const;
 /** The surfer's room in the picture, -1..1 from its middle: under the writing at the top, above the buttons. */
@@ -79,7 +79,7 @@ export function createRideCamera(sea:(x:number,z:number,S:State)=>number=()=>0){
    const close=tube?ease((.6-D)/.7):into,deep=ease((-.15-D)/1.5),r=ease(ride);
    // From the surfer: waiting | chase | tunnel.
    const deeper=ease((-.75-D)/1.05),low=ease(close*1.7);const back=(1-.42*wC)*((tall?6.1:5.4)+(tall?5.6:4.6)*big+(tall?3.2:2.4)*fly*(1-into));let ex=mix(mix((tall?6.6:6.2)+3*far_,mix((tall?4.9:5.2)+2.1*big-P.x*.4,3.4+1.6*big-P.x,close),r),mix(Math.max(.42*(H/2.6),Math.min(2,P.x*.6+.55))-P.x,qx*qk,deep),into),ey=mix(mix(2.45+.3*s-P.y*.5,1.9-P.y*mix(.5,.78,big),Math.max(big,.8*fly)),mix(qy,qy*qk,deep),low);
-   const gap=mix(clamp((1-.3*wC*(1-close))*(Math.min(D,S.D+(S.D-D)*1.6)+mix(.94,.6,big))*H,Math.min(2.5,.8*H),back),INSIDE.behind[side_]*(1-.3*wC),deeper),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into);let ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(Math.max(gap,mix(tall?4.5:3.8,INSIDE.behind[side_],deeper)*ease(into*1.7-.2)),into>.5?room:gap)):Math.min(gap+open_+(tall?1.5:.4)*S.watch.k*(1-into),Math.max(gap,(S.D+mix(.95,.62+.5*ease((S.D-.45)/.5)*S.watch.k,big))*H)/* never back to where the lip comes down */),r);
+   const gap=mix(clamp((1-.3*wC*(1-close))*(Math.min(D,S.D+(S.D-D)*1.6)+mix(.94,.6,big))*H,Math.min(2.5,.8*H),back),INSIDE.behind[side_]*(1-.3*wC),deeper),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into);let ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(Math.max(gap,mix(tall?6.4:3.8,INSIDE.behind[side_],deeper)*ease(into*1.7-.2)),into>.5?room:gap)):Math.min(gap+open_+(tall?1.5:.4)*S.watch.k*(1-into),Math.max(gap,(S.D+mix(.95,.62+.5*ease((S.D-.45)/.5)*S.watch.k,big))*H)/* never back to where the lip comes down */),r);
    if(wC>0){const o=wC*(1-into);ex=mix(ex,mix(4.1+.8*far_,Math.max(1.2,ex*.62),r),o);ey=mix(ey,mix(.95,.62+.2*big-P.y*.12,r),o);}
    let inTube=0;if(wS>0){// from the side: waiting, along the line of surfers with the sea coming in from one side; riding, from the open water, the whole wall behind the surfer; in the tunnel, from the mouth
     const far=(tall?7.2:6.2)+(tall?3.4:2.6)*big+2.6*fly,tube_=inTube=tube?ease((.5-S.D)/.95):0/* in there: from the middle of the tube a few steps ahead, so no wall stands between lens and board */,front=mix(Math.min(S.D+(tall?5.6:6.2)/H,Math.max(.72,S.D+4.2/H)),S.D+(tall?3.9:3.3)/H,tube_),in_=ease((.75-S.D)/.55)*(tube||S.phase==='fall'?1:0),mid=ease((.72-front)/.7);
