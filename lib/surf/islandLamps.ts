@@ -3,7 +3,7 @@
  *  - bulbs on posts that stand there anyway (the gate, the rails of the three stairs, the corners, the shade, the ball's post, the flag's top) and on two sagging strings: part of the deck's one mesh (islandLook.ts);
  *  - their light on the deck: a short sum in the deck's own shader (LAMP_LIGHT);
  *  - one additive sheet of soft discs: a halo round every bulb (never smaller than a few pixels: from the beach the deck is a row of lights) and warm pools on the water at the stairs. One draw, and none by day.
- * How dark it is comes from the water's own night tint (WATER_UNIFORMS.uWaterNight): 0 by day, about a third at sunset, 1 at night.
+ * How dark it is comes from the water's own night tint (WATER_UNIFORMS.uWaterNight): 0 by day; the lamps wait until it is half way from sunset to night (the owner, Dec 24 2026: "only at night").
  */
 import * as T from 'three';
 import {POINT} from './islandArea';
@@ -17,8 +17,8 @@ export const STRINGS:readonly {a:P3;b:P3;n:number;sag:number}[]=[{a:[-1.6,3.62,-
 export const onString=(s:(typeof STRINGS)[number],t:number):P3=>[s.a[0]+(s.b[0]-s.a[0])*t,s.a[1]+(s.b[1]-s.a[1])*t-s.sag*4*t*(1-t),s.a[2]+(s.b[2]-s.a[2])*t];
 /** Lamps that light the deck: place, strength. The shader sums these. */
 export const LAMPS:readonly {at:P3;k:number}[]=[{at:[-1.6,3.4,-HZ+.7],k:1.5},{at:[3.6,3.4,-HZ+.7],k:1.5},{at:[6,1.05,HZ-.25],k:1},{at:[-HX+.25,1.05,2],k:1},{at:[HX-.25,1.05,1],k:1},{at:[-HX+.3,.62,HZ-.35],k:.7},{at:[HX-.3,.62,HZ-.35],k:.7},{at:[-6.4,2.4,-HZ+1.4],k:1.1},{at:[HX-1.6,3.5,-HZ+.7],k:1.1}];
-/** 0 by day .. 1 at night, from the water's tint. */
-export const NIGHT_GLSL='clamp((1.-uWaterNight.y)/.45,0.,1.)';
+/** 0 by day and at sunset .. 1 at night, from the water's tint. */
+export const NIGHT_GLSL='clamp((1.-uWaterNight.y)/.225-1.,0.,1.)';
 const n=(v:number)=>v.toFixed(2);
 export const LAMP_LIGHT=`{float nk=${NIGHT_GLSL};if(nk>.02){vec3 sum=vec3(0.),q;${LAMPS.map(l=>`q=vDeck-vec3(${l.at.map(n).join(',')});sum.x+=${n(l.k)}/(1.+.55*dot(q,q));`).join('')}
  float up=vDeck.y>1.9&&vDeck.z<${n(-HZ+.8)}?.55:0.;outgoingLight+=diffuseColor.rgb*vec3(1.,.70,.38)*(min(sum.x,1.5)+up)*nk*.95;}}`;
@@ -40,5 +40,5 @@ void main(){float nk=${NIGHT_GLSL};vQ=aQuad.xy;vFlat=aQuad.w;vec4 mv=modelViewMa
 #include <colorspace_fragment>
 }`}));m.blendSrc=T.OneFactor;m.blendDst=T.OneFactor;m.name='surf-lamp-glow';
  const o=new T.Mesh(g,m);o.name='surf-point-lamps';o.renderOrder=3;o.raycast=()=>{};return o;}
-/** No draw by day. */
-export const lampsLit=()=>(WATER_UNIFORMS.uWaterNight.value as T.Vector3).y<.99;
+/** No draw by day or at sunset. */
+export const lampsLit=()=>(WATER_UNIFORMS.uWaterNight.value as T.Vector3).y<.775;

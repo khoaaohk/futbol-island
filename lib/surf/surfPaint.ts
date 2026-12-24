@@ -75,7 +75,7 @@ float fish(vec2 u,out float kind){vec2 n=vec2(7.),p=u*n,i=floor(p),f=p-i;float d
   for(int k=0;k<9;k++){float q=float(k);vec2 o=(vec2(hash(c+q*3.1),hash(c+q*5.3+2.))-.5)*vec2(.62,.40);o=e*o.x+vec2(-e.y,e.x)*o.y;vec2 r=f-g-.5-o;r=vec2(dot(r,e),dot(r,vec2(-e.y,e.x)))/.042;float body=length(r*vec2(1.,2.5+.8*r.x)),tail=max(abs(r.y)-.16+.62*(r.x+.80),max(-r.x-1.45,r.x+.7));tail=1.+tail*2.;float v=min(body,tail);if(v<d){d=v;kind=h;}}}
  return d;}
 void main(){vec2 u=vUv,w=vec2(noise(u,vec2(14.),3.),noise(u,vec2(14.),37.))-.5,w2=vec2(noise(u,vec2(46.),13.),noise(u,vec2(46.),47.))-.5,q=u+w*.011+w2*.004;
- vec4 A=heads(q,7.,5.,.32,.635),B=heads(q,14.,15.,.54,.62),C=heads(q,32.,25.,.50,.61);
+ vec4 A=heads(q,7.,5.,.28,.70),B=heads(q,14.,15.,.50,.69),C=heads(q,32.,25.,.48,.66);
  float kf,fi=fish(u,kf);
  if(uTop>.5){
   vec4 H=A.x<1.?A:B.x<1.?B:C;float edge=min(A.x,min(B.x,C.x)),e1=1.-smoothstep(.72,1.18,edge);
@@ -92,11 +92,11 @@ void main(){vec2 u=vUv,w=vec2(noise(u,vec2(14.),3.),noise(u,vec2(14.),37.))-.5,w
   // sand in soft ridges, broad pale and darker places
   float wide=meadow(u),rid=sin((u.x*39.+u.y*14.+w.x*5.+w.y*3.)*6.2831853)*.5+.5,gr=noise(u,vec2(130.),7.);
   vec3 c=mix(vec3(.93,.87,.70),vec3(1.,.97,.84),smoothstep(.2,.8,rid*.55+.45*noise(u,vec2(12.),5.)));c*=.97+.06*gr;
-  c=mix(c,vec3(.44,.62,.62),smoothstep(.54,.66,wide)*.38);// turf between the corals
-  float ch=smoothstep(.34,.20,noise(u+w*.05,vec2(3.,2.),83.));c=mix(c,vec3(.34,.56,.68),ch*.40);// the darker channels
-  vec4 R=heads(q,19.,35.,.36,.60);float rk=1.-smoothstep(.82,1.05,R.x);c=mix(c,mix(vec3(.30,.36,.50),vec3(.52,.56,.66),smoothstep(.1,.5,dot(R.zw,SUN)*.6+.4*(1.-R.x))),rk);
+  c=mix(c,vec3(.80,.80,.62),smoothstep(.54,.66,wide)*.30);// turf between the corals
+  float ch=smoothstep(.34,.20,noise(u+w*.05,vec2(3.,2.),83.));c=mix(c,vec3(.55,.74,.76),ch*.30);// the darker channels
+  vec4 R=heads(q,19.,35.,.36,.60);float rk=1.-smoothstep(.82,1.05,R.x);c=mix(c,mix(vec3(.62,.52,.46),vec3(.90,.80,.66),smoothstep(.1,.5,dot(R.zw,SUN)*.6+.4*(1.-R.x))),rk);
   // shadows fall away from the sun; the feet of the heads stand in them
-  vec2 s=SUN*.018;float sh=min(min(heads(q+s*1.2,7.,5.,.32,.635).x,heads(q+s*.8,14.,15.,.54,.62).x),heads(q+s*.45,32.,25.,.50,.61).x),k2;
+  vec2 s=SUN*.018;float sh=min(min(heads(q+s*1.2,7.,5.,.28,.70).x,heads(q+s*.8,14.,15.,.50,.69).x),heads(q+s*.45,32.,25.,.48,.66).x),k2;
   c*=mix(vec3(1.),vec3(.55,.66,.80),1.-smoothstep(.62,1.42,sh));c*=mix(vec3(1.),vec3(.52,.62,.76),1.-smoothstep(.8,1.3,fi));
   vec4 H=A.x<1.?A:B.x<1.?B:C;float foot=1.-smoothstep(.74,1.10,min(A.x,min(B.x,C.x)));c=mix(c,mix(c*vec3(.50,.60,.72),pal(H.y)*vec3(.56,.58,.74),.35),foot);o=vec4(c,foot);
  }}`;
