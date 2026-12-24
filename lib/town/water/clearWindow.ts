@@ -17,6 +17,7 @@ import {oceanFrameFor,type OceanFrame} from '../../graphics/oceanFrame';
 import {seeRect,rectAdd,diveSeeR} from './seeRect';
 import {DIVE_SLOTS} from './diveSpots';
 import {APRON,APRON_INDEX,writeApron} from './bedApron';
+import {REEF_ON} from './reefSwitch';
 
 /**
  * The clear water window (Oct 19 2026, user: the turquoise bay water near the beaches should be see-through with a sea floor and
@@ -207,6 +208,8 @@ const lifeBody=(kind:CreatureKind)=>LIFE_GLSL[kind].body+`transformed=vec3(-fq.x
 const lifeNormal=(kind:CreatureKind)=>LIFE_GLSL[kind].normal+`\n objectNormal=vec3(-objectNormal.x*fv.x+objectNormal.z*fv.y,objectNormal.y,-objectNormal.x*fv.y-objectNormal.z*fv.x);\n`;
 /** 'shoal' (Oct 20 2026): the dive shoal's seabed preview (lib/graphics/divePreview.ts): a plain mesh with vertex colours and the bed's
  *  look (caustics, depth absorption, soft silhouettes, the surface over it, the refraction shimmer), so it reads under the water. */
+/** reef-tropical: the animals of the shallows in the surf water's light (reefTropical.ts reefLife). */
+const LIFE_HOOK=(kind:string)=>!!REEF_ON.m&&(kind==='fish'||kind==='turtle');
 export function underMaterial(kind:'bed'|'reef'|'shoal'|CreatureKind,uniforms:Record<string,T.IUniform>){
  const m=new T.MeshLambertMaterial({color:'#ffffff',vertexColors:kind!=='bed'});
  m.onBeforeCompile=sh=>{
@@ -243,8 +246,9 @@ float cwWh=min(max(0.,${UW_SURFACE.toFixed(3)}-vCwPos.y),2.5);if(cwWh>0.&&uWater
      diffuseColor.rgb*=1.-.2*smoothstep(.7,1.,distance(vCwPos.xz,uClearWin.xy)/max(uClearWin.w,1.));}`
     :'#include <color_fragment>')
    .replace('#include <opaque_fragment>',(kind==='bed'||kind==='shoal'?CLEAR_UNDER(.7,1.5,'1.,.7',.25,1):kind==='reef'?(COMIC?CLEAR_UNDER(.3,.8,'1.2,.9',.66,.35)/* comic look: round forms whose silhouette melts into the water (soft .66), a little more colour */:CLEAR_UNDER(.3,.8,'1.15,.85',.4,.35))/* Oct 19 2026 audit: less absorb / desat / surface-over so the coral keeps its colour */:CLEAR_UNDER(.4,.6,'1.,.7',.35,.4)).replace('UW_Y-vCwPos.y',kind==='bed'?'cwBedH':'UW_Y-vCwPos.y')+'\n#include <opaque_fragment>');
+  if(LIFE_HOOK(kind))REEF_ON.m!.reefLife(sh);
  };
- m.customProgramCacheKey=()=>'clear-window-'+kind+(kind==='bed'?'-v5':'-v4')+(COMIC&&kind==='reef'?'-comic':'');
+ m.customProgramCacheKey=()=>'clear-window-'+(LIFE_HOOK(kind)?'reef-':'')+kind+(kind==='bed'?'-v5':'-v4')+(COMIC&&kind==='reef'?'-comic':'');
  return m;
 }
 
@@ -258,23 +262,24 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
  {// room for the apron (bedApron.ts) in the sheet's own buffers: 12 vertices, 16 triangles
   const p=new Float32Array((sheetV+APRON.verts)*3),q=new Float32Array(p.length),ix=new Uint16Array(sheetIdx.length+APRON_INDEX.length);p.set(bedGeo.getAttribute('position').array);for(let i=1;i<q.length;i+=3)q[i]=1;ix.set(sheetIdx);
   bedGeo.setAttribute('position',new T.BufferAttribute(p,3));bedGeo.setAttribute('normal',new T.BufferAttribute(q,3));bedGeo.setIndex(new T.BufferAttribute(ix,1));bedGeo.setDrawRange(0,sheetIdx.length);}
- const bedMat=underMaterial('bed',uniforms),bed=new T.Mesh(bedGeo,bedMat);bed.name='clear-window-seabed';
+ const reef=REEF_ON.m?.createTropicalReef({group,boostAt:reefBoostAt,west:(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land?S2_CLEAR_WEST:null})??null;// reef-tropical (sea_surf): its own bed, corals and scatter
+ const bedMat:T.Material=reef?.bed??underMaterial('bed',uniforms),bed=new T.Mesh(bedGeo,bedMat);bed.name='clear-window-seabed';
  bed.frustumCulled=false;bed.castShadow=bed.receiveShadow=false;bed.matrixAutoUpdate=false;bed.raycast=()=>{};group.add(bed);
  let shoalMat:T.Material|null=null;
- const kit=clearReefKit(),reefMat=underMaterial('reef',uniforms),meshes={} as Record<ClearReefKind,T.InstancedMesh>,kitTop={} as Record<ClearReefKind,number>;
- for(const kind of ALL){
+ const kit=(reef?{}:clearReefKit()) as Record<ClearReefKind,T.BufferGeometry>,reefMat=underMaterial('reef',uniforms),meshes={} as Record<ClearReefKind,T.InstancedMesh>,kitTop={} as Record<ClearReefKind,number>;
+ if(!reef)for(const kind of ALL){
   const g=kit[kind];g.computeBoundingBox();kitTop[kind]=g.boundingBox!.max.y;
   const mesh=new T.InstancedMesh(g,reefMat,kind==='grass'?CLEAR_REEF.grassCap:CLEAR_REEF.cap);mesh.name='clear-window-'+kind;mesh.count=0;
   mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count*3),3);
   mesh.castShadow=mesh.receiveShadow=false;mesh.raycast=()=>{};mesh.matrixAutoUpdate=false;meshes[kind]=mesh;group.add(mesh);
  }
  // Ambient sea life: one InstancedMesh per kind, static instance data (home + loop parameters), looped in the vertex shader.
- const LIFE_KINDS:CreatureKind[]=['fish','turtle','jelly','crab'],life={} as Record<CreatureKind,{mesh:T.InstancedMesh;a:T.InstancedBufferAttribute;b:T.InstancedBufferAttribute;want:number;found:number}>;
+ const LIFE_KINDS:CreatureKind[]=reef?['fish','turtle']:['fish','turtle','jelly','crab'],life={} as Record<CreatureKind,{mesh:T.InstancedMesh;a:T.InstancedBufferAttribute;b:T.InstancedBufferAttribute;want:number;found:number}>;
  for(const kind of LIFE_KINDS){const g=creatureGeometry(kind),n=CLEAR_LIFE[kind].max,a=new T.InstancedBufferAttribute(new Float32Array(n*4),4),b=new T.InstancedBufferAttribute(new Float32Array(n*4),4);g.setAttribute('aFish',a);g.setAttribute('aFish2',b);
   const mesh=new T.InstancedMesh(g,underMaterial(kind,uniforms),n);mesh.name='clear-window-'+kind+'-life';mesh.count=0;mesh.visible=false;mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3);
   mesh.castShadow=mesh.receiveShadow=false;mesh.raycast=()=>{};mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;group.add(mesh);life[kind]={mesh,a,b,want:0,found:0};}
  const reducedMotion=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- let k=0,cx=NaN,cz=NaN,radius=0,formations=0,capF=0,capG=0,lx=0,lz=0,look=false,winR=0;
+ let reefRow=0,k=0,cx=NaN,cz=NaN,radius=0,formations=0,capF=0,capG=0,lx=0,lz=0,look=false,winR=0;
  const M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),S=new T.Vector3(),UP=new T.Vector3(0,1,0),COL=new T.Color();
  /* merge-a (lag_stadium2 only; shore cost): stadium-ground widened the shore field 60 m west so the new west coast (x -421..-440) has
     its swash and shallows; that also opened this window's full coral / sea grass / creature scatter along it (iPhone, west beach:
@@ -289,7 +294,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
   * minD m off the sand all the way round. Nearest rings first; the set only changes at the window's outer fringe.
   */
  const lifeScatter=(f:IsleCpuField)=>{
-  for(const kind of LIFE_KINDS){const L=life[kind],lc=CLEAR_LIFE[kind];
+  for(const kind of LIFE_KINDS){if(reef&&kind==='fish')continue;const L=life[kind],lc=CLEAR_LIFE[kind];
    const cs=lc.cell,ci=Math.round(cx/cs),cj=Math.round(cz/cs),rings=Math.ceil(radius/cs);
    ring:for(let r=0;r<=rings;r++)for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++){
     if(L.found>=L.want)break ring;if(Math.max(Math.abs(di),Math.abs(dj))!==r)continue;const i=ci+di,j=cj+dj;
@@ -313,9 +318,19 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
     L.found+=per;}
   }
  };
+ /** reef-tropical: schools over the patches (one colour a school, tight loops round the corals), then the turtles as ever. */
+ const reefLife=(f:IsleCpuField)=>{
+  const L=life.fish,per=CLEAR_LIFE.fish.per;for(const p of reef!.patches){if(L.found+per>L.want)break;if(p.sort===3||p.d<7||hash(p.i,p.j,61)>.6)continue;const depth=uwDepthAt(p.d,CLEAR_BED.floor);if(depth<2.6||f.lift(p.x,p.z)>-.45||!(f.distance(p.x+4,p.z)>5&&f.distance(p.x-4,p.z)>5&&f.distance(p.x,p.z+4)>5&&f.distance(p.x,p.z-4)>5))continue;
+   const h=hash(p.i,p.j,62),R=Math.min(5.5,p.a*.85),dir=h<.5?-1:1,T0=[50,70][h*17%2|0],rot=Math.atan2(p.s,p.c),ph=hash(p.i,p.j,63)*6.283,col=FISH_COLOURS[Math.floor(hash(p.i,p.j,64)*FISH_COLOURS.length)];M.makeTranslation(p.x,UW_SURFACE,p.z);
+   for(let m=0;m<per;m++){const q=L.found+m,a=hash(p.i,p.j,70+m*3),b=hash(p.i,p.j,71+m*3);L.mesh.setMatrixAt(q,M);L.a.setXYZW(q,ph+(a-.5)*1.1,dir*6.2832/T0,.62+b*.3,R*(.86+a*.28));L.b.setXYZW(q,.55+hash(p.i,p.j,72+m*3)*.7,.7,rot,.12+b*.3);L.mesh.setColorAt(q,COL.copy(col));}
+   L.found+=per;}
+  lifeScatter(f);lifeDone();
+ };
  /** The seeded scatter round (cx, cz), nearest rings first, capped. Runs on a snap or a tier change only. */
  const scatter=(f:IsleCpuField)=>{
-  for(const kind of ALL)meshes[kind].count=0;formations=0;for(const kind of LIFE_KINDS)life[kind].found=0;
+  formations=0;for(const kind of LIFE_KINDS)life[kind].found=0;
+  if(reef){const t0=reefRow;reef.scatter(f,cx,cz,radius,t0);formations=reef.pieces;reefLife(f);return;}
+  for(const kind of ALL)meshes[kind].count=0;
   const c=CLEAR_REEF.cell,ci=Math.round(cx/c),cj=Math.round(cz/c),rings=Math.ceil(radius/c);
   for(let ring=0;ring<=rings;ring++)for(let dj=-ring;dj<=ring;dj++)for(let di=-ring;di<=ring;di++){
    if(Math.max(Math.abs(di),Math.abs(dj))!==ring)continue;const i=ci+di,j=cj+dj;
@@ -347,7 +362,9 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
        grass.setColorAt(grass.count,GRASS_COLOURS[Math.floor(hash(i,j,16)*GRASS_COLOURS.length)]);grass.count++;}}}}
   }
   for(const kind of ALL){const mesh=meshes[kind];mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.visible=mesh.count>0;if(mesh.count)mesh.computeBoundingSphere();}
-  lifeScatter(f);
+  lifeScatter(f);lifeDone();
+ };
+ const lifeDone=()=>{
   for(const kind of LIFE_KINDS){const L=life[kind];L.mesh.instanceMatrix.needsUpdate=true;L.mesh.instanceColor!.needsUpdate=true;L.a.needsUpdate=L.b.needsUpdate=true;L.mesh.count=L.found;L.mesh.visible=L.found>0;}
  };
  const U=CLEAR_WIN_UNIFORMS.uClearWin.value;
@@ -356,11 +373,13 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
  // + BED_MARGIN for the slant view through the water; all of it while swimming / fishing, which thin the whole sea).
  const phoneB=budgetPhone(),seaOn=lagOn('ocean'),bedOn=lagOn('seabed'),frame=seaOn?oceanFrameFor(scene):null;
  const SEE_TOL=2,BED_MARGIN=12,rect={x0:0,x1:0,z0:0,z1:0},base={x0:0,x1:0,z0:0,z1:0},EMPTY={x0:0,x1:-1,z0:0,z1:-1};let baseOk=false,rcx=NaN,rcz=NaN,rcr=NaN;
- const bedIdx=bedGeo.index!,bedPos=bedGeo.getAttribute('position') as T.BufferAttribute,apronOn=lagOn('bedapron');let bi0=NaN,bi1=NaN,bj0=NaN,bj1=NaN,bedCount=sheetIdx.length,apronN=0,apronShown=true;
+ const bedIdx=bedGeo.index!,bedPos=bedGeo.getAttribute('position') as T.BufferAttribute,apronOn=lagOn('bedapron');let bAll=false,bi0=NaN,bi1=NaN,bj0=NaN,bj1=NaN,bedCount=sheetIdx.length,apronN=0,apronShown=true;
  const bedRange=()=>bedGeo.setDrawRange(0,bedCount+(apronShown?apronN:0));
- const bedCells=(i0:number,i1:number,j0:number,j1:number)=>{
-  if(i0===bi0&&i1===bi1&&j0===bj0&&j1===bj1)return;bi0=i0;bi1=i1;bj0=j0;bj1=j1;
-  const arr=bedIdx.array as Uint16Array;let c=0;if(i1>=i0)for(let j=j0;j<=j1;j++){const a=(j*n+i0)*6,b=(j*n+i1+1)*6;arr.set(sheetIdx.subarray(a,b),c);c+=b-a;}
+ /** reef-tropical: the cells that lie under land are never seen (the sheet comes up to the water line there): not drawn. */
+ const sea=new Uint8Array(reef?n*n:0),seaCells=(f:IsleCpuField)=>{const s=CLEAR_BED.cell,h=CLEAR_BED.half;for(let j=0;j<n;j++)for(let i=0;i<n;i++)sea[j*n+i]=f.distance((i+.5)*s-h+cx,(j+.5)*s-h+cz)>-7?1:0;bi0=NaN;};
+ const bedCells=(i0:number,i1:number,j0:number,j1:number,all=false)=>{
+  if(i0===bi0&&i1===bi1&&j0===bj0&&j1===bj1&&all===bAll)return;bAll=all;bi0=i0;bi1=i1;bj0=j0;bj1=j1;
+  const arr=bedIdx.array as Uint16Array;let c=0;if(i1>=i0)for(let j=j0;j<=j1;j++){const a=(j*n+i0)*6,b=(j*n+i1+1)*6;if(!reef||all){arr.set(sheetIdx.subarray(a,b),c);c+=b-a;}else for(let i=i0,o=a;i<=i1;i++,o+=6)if(sea[j*n+i]){arr.set(sheetIdx.subarray(o,o+6),c);c+=6;}}
   bedCount=c;apronN=0;
   // the apron round the drawn cells: whatever is seen past their border still ends on a seabed (bedApron.ts)
   if(apronOn&&c){const s=CLEAR_BED.cell,h=CLEAR_BED.half;writeApron(bedPos.array,sheetV,i0*s-h,(i1+1)*s-h,j0*s-h,(j1+1)*s-h,.05+CLEAR_BED.floor);
@@ -396,7 +415,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
    const sx=Math.round(lx/CLEAR_BED.snap)*CLEAR_BED.snap,sz=Math.round(lz/CLEAR_BED.snap)*CLEAR_BED.snap,want=tc.win+16;
    const lifeOn=!reducedMotion&&tier<2&&WATER_UNIFORMS.uWaterDetail.value>=.5;let lifeChanged=false;
    for(const kind of LIFE_KINDS){const w=lifeOn?CLEAR_LIFE[kind].tier[tier<1?0:1]:0;if(w!==life[kind].want){life[kind].want=w;lifeChanged=true;}}
-   if(sx!==cx||sz!==cz||want!==radius||lifeChanged){cx=sx;cz=sz;radius=want;capF=tc.cap;capG=tc.grass;bed.position.set(cx,UW_SURFACE,cz);bed.updateMatrix();scatter(f);}
+   if(sx!==cx||sz!==cz||want!==radius||lifeChanged){cx=sx;cz=sz;radius=want;capF=tc.cap;capG=tc.grass;reefRow=tc===CLEAR_TIERS[0]?0:1;bed.position.set(cx,UW_SURFACE,cz);bed.updateMatrix();scatter(f);if(reef)seaCells(f);}
    // Serving a fishing session: its own fish schools take over, the ambient sea life fades out (and stops drawing once gone).
    const ke=k*k*(3-2*k),served=CLEAR_SHARE.served;U.set(lx,lz,ke,winR);uniforms.uFishK.value=ke*(1-served);
    if(seaOn||bedOn){// A1 / A2: the see-through rectangle (window x shallows band, + the dive shoals the blended sea also clears)
@@ -409,11 +428,11 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
     {const sw=(scene.userData as {oceanFrame?:OceanFrame}).oceanFrame?.part('swim');if(sw){rect.x0=Math.min(rect.x0,sw.x0);rect.x1=Math.max(rect.x1,sw.x1);rect.z0=Math.min(rect.z0,sw.z0);rect.z1=Math.max(rect.z1,sw.z1);ok=true;}}
     if(framed){if(blend.held)blend.release();}else blend.hold();
     if(bedOn){const others=((oceanObj()?.userData.oceanBlend as number|undefined)??0)-(blend.held?1:0),c=CLEAR_BED.cell,h=CLEAR_BED.half;
-     if(others>0)bedCells(0,n-1,0,n-1);else if(!ok)bedCells(0,-1,0,-1);
+     if(others>0)bedCells(0,n-1,0,n-1,true);else if(!ok)bedCells(0,-1,0,-1);
      else{const cl=(v:number)=>Math.max(0,Math.min(n-1,v));bedCells(cl(Math.floor((rect.x0-BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.x1+BED_MARGIN-cx+h)/c)),cl(Math.floor((rect.z0-BED_MARGIN-cz+h)/c)),cl(Math.floor((rect.z1+BED_MARGIN-cz+h)/c)));}
      // Drawn right after the opaque ocean frame and before its hole: what the frame hides is rejected by depth. Under a blended sea, or one
      // that writes no depth (fishing, underwater.ts createOceanClear): before it, as ever.
-     const sea=oceanObj() as T.Mesh|undefined;bed.renderOrder=apronOn&&framed&&!others&&!sea?.userData.oceanLate&&(sea?.material as T.Material|undefined)?.depthWrite?frame!.hole!.renderOrder-.005:0;
+     const oc=oceanObj() as T.Mesh|undefined;bed.renderOrder=apronOn&&framed&&!others&&!oc?.userData.oceanLate&&(oc?.material as T.Material|undefined)?.depthWrite?frame!.hole!.renderOrder-.005:0;
     }else bedCells(0,n-1,0,n-1);
    }else{blend.hold();bedCells(0,n-1,0,n-1);}
    // Under water (diving) the view stays as it was: no dish round the diver.
@@ -422,11 +441,11 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
   },
   get strength(){return k;},
   get open(){return blend.held||!!frame?.active;},
-  get stats(){return {fish:life.fish.found,turtles:life.turtle.found,jellies:life.jelly.found,crabs:life.crab.found,formations,grass:meshes.grass.count,bedTriangles:n*n*2,bedDrawn:bedCount/3,apron:apronShown?apronN/3:0,framed:!!frame?.active,center:[cx,cz] as const,radius,look:[lx,lz] as const,winRadius:winR};},
-  meshes,bed,life,
+  get stats(){return {fish:life.fish.found,turtles:life.turtle.found,jellies:life.jelly?.found??0,crabs:life.crab?.found??0,formations,grass:(reef?reef.meshes:meshes).grass.count,reefTriangles:reef?.used??0,bedTriangles:n*n*2,bedDrawn:bedCount/3,apron:apronShown?apronN/3:0,framed:!!frame?.active,center:[cx,cz] as const,radius,look:[lx,lz] as const,winRadius:winR};},
+  meshes,bed,life,reef,
   /** The dive shoal preview's material (shares this window's noise texture and look; built on first use, disposed with the window). */
   shoalMaterial(){return shoalMat??=underMaterial('shoal',uniforms);},
-  dispose(){off();frame?.dispose();group.removeFromParent();bedGeo.dispose();bedMat.dispose();reefMat.dispose();shoalMat?.dispose();for(const kind of LIFE_KINDS){life[kind].mesh.geometry.dispose();(life[kind].mesh.material as T.Material).dispose();}for(const g of Object.values(kit))g.dispose();noise.dispose();},
+  dispose(){off();frame?.dispose();group.removeFromParent();bedGeo.dispose();reef?.dispose();bedMat.dispose();reefMat.dispose();shoalMat?.dispose();for(const kind of LIFE_KINDS){life[kind].mesh.geometry.dispose();(life[kind].mesh.material as T.Material).dispose();}for(const g of Object.values(kit))g.dispose();noise.dispose();},
  };
 }
 export type ClearWindow=ReturnType<typeof createClearWindow>;
