@@ -1,3 +1,4 @@
+import './timeSwitch';
 import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import SurfRide from '@/components/surf/SurfRide';

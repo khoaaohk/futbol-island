@@ -17,22 +17,22 @@ export interface SurfLight {
   /** The way the light goes through the side view of the wave (it may differ from the sun you see: a low sun ahead still lights the lip). */
   through: [number, number];
   sunCol: number; /** = the island's horizon / haze (islandLighting.ts comicPresets2 sky) */ low: number; mid: number; zenith: number; glow: number;
-  deep: number; body: number; shallow: number; gem: number; leaf: number; gold: number; foam: number; foamShade: number;
+  deep: number; body: number; shallow: number; gem: number; leaf: number; gold: number; /** the very thinnest water, and the light from the way out high up */ rose: number; foam: number; foamShade: number;
   /** What the light does to the reef's own colours. */ reef: number; /** 0..1: how much of the reef's own colour is lost and how soon the depth takes it. */ calm: number;
 }
 export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
   day: { through: [-.46, .5], sunCol: 0xfff3cf, low: 0xbfe6fb, mid: 0x6cbcf5, zenith: 0x1d6fdc, glow: 0xfff6dc,
-    deep: 0x07628f, body: 0x12a3c4, gem: 0x0aa9b6, leaf: 0x3fdcc4, gold: 0xc8f7cf, shallow: 0x72e2f6, foam: 0xffffff, foamShade: 0x9fd0ea, reef: 0xffffff, calm: 0 },
+    deep: 0x07628f, body: 0x12a3c4, gem: 0x0aa9b6, leaf: 0x3fdcc4, gold: 0xb6f7d6, rose: 0xe6fbf4, shallow: 0x72e2f6, foam: 0xffffff, foamShade: 0x9fd0ea, reef: 0xffffff, calm: 0 },
   // the main look (the island's own default): a warm path of sun on deep teal and plum, the wall lit through amber and turquoise
   sunset: { through: [-.40, .19], sunCol: 0xffc06a, low: 0xffc48a, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffe2a8,
-    deep: 0x2a3a74, body: 0x1d7f98, gem: 0x12919c, leaf: 0x5fd0b4, gold: 0xffc27a, shallow: 0x5fb0b4, foam: 0xfff0e0, foamShade: 0xa4b6cc, reef: 0xb4c0cc, calm: .5 },
+    deep: 0x2a3a74, body: 0x1d7f98, gem: 0x12919c, leaf: 0x5fd0b4, gold: 0xffbe6a, rose: 0xff8f86, shallow: 0x52b8bd, foam: 0xfff0e0, foamShade: 0xa4b6cc, reef: 0xb8c6cc, calm: .5 },
   night: { through: [-.40, .30], sunCol: 0xc4cffa, low: 0x28306a, mid: 0x171e58, zenith: 0x090d36, glow: 0xaab8f2,
-    deep: 0x0b2458, body: 0x175590, gem: 0x14638f, leaf: 0x3a93b4, gold: 0x9fc6e6, shallow: 0x2f7cac, foam: 0xc9d8f8, foamShade: 0x5a70b4, reef: 0x6a86c8, calm: .75 },
+    deep: 0x0b2458, body: 0x175590, gem: 0x14638f, leaf: 0x3a93b4, gold: 0x9fc6e6, rose: 0xb9c4f4, shallow: 0x2f7cac, foam: 0xc9d8f8, foamShade: 0x5a70b4, reef: 0x6a86c8, calm: .75 },
 };
 export const surfUniforms = () => ({
   uSun: { value: new T.Vector3() }, uSunCol: { value: new T.Color() }, uLow: { value: new T.Color() }, uMid: { value: new T.Color() }, uZenith: { value: new T.Color() }, uGlow: { value: new T.Color() },
-  uDeep: { value: new T.Color() }, uBody: { value: new T.Color() }, uShallow: { value: new T.Color() }, uGem: { value: new T.Color() }, uLeaf: { value: new T.Color() }, uGold: { value: new T.Color() }, uReef: { value: new T.Color() }, uSand: { value: new T.Color() }, uFoam: { value: new T.Color() }, uShade: { value: new T.Color() },
-  uFlow: { value: null as T.Texture | null }, uRipple: { value: null as T.Texture | null }, uReefTop: { value: null as T.Texture | null }, uReefBed: { value: null as T.Texture | null },
+  uDeep: { value: new T.Color() }, uBody: { value: new T.Color() }, uShallow: { value: new T.Color() }, uGem: { value: new T.Color() }, uLeaf: { value: new T.Color() }, uGold: { value: new T.Color() }, uRose: { value: new T.Color() }, uReef: { value: new T.Color() }, uSand: { value: new T.Color() }, uFoam: { value: new T.Color() }, uShade: { value: new T.Color() },
+  uFlow: { value: null as T.Texture | null }, uSkin: { value: null as T.Texture | null }, uRipple: { value: null as T.Texture | null }, uReefTop: { value: null as T.Texture | null }, uReefBed: { value: null as T.Texture | null },
   /** Depth of the sea floor (m), height of the coral heads (m), size of the big patterns (1, giants 2), lumps of the lip along WRAP. */ uBig: { value: new T.Vector4(1.6, .4, 1, 18) },
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
   uLean: { value: 1 },
@@ -48,7 +48,7 @@ export const surfUniforms = () => ({
 export type SurfUniforms = ReturnType<typeof surfUniforms>;
 export function setSurfLight(U: SurfUniforms, sky: SurfSky, dir: 1 | -1) {
   const L = SURF_LIGHT[sky], sun = sunAt(sky, dir); U.uSun.value.fromArray(sun); U.uCalm.value = L.calm; U.uSunH.value.set(sun[0], sun[2]).normalize();
-  for (const [u, c] of [[U.uSunCol, L.sunCol], [U.uLow, L.low], [U.uMid, L.mid], [U.uZenith, L.zenith], [U.uGlow, L.glow], [U.uDeep, L.deep], [U.uBody, L.body], [U.uShallow, L.shallow], [U.uGem, L.gem], [U.uLeaf, L.leaf], [U.uGold, L.gold], [U.uReef, L.reef], [U.uFoam, L.foam], [U.uShade, L.foamShade]] as const) u.value.set(c);
+  for (const [u, c] of [[U.uSunCol, L.sunCol], [U.uLow, L.low], [U.uMid, L.mid], [U.uZenith, L.zenith], [U.uGlow, L.glow], [U.uDeep, L.deep], [U.uBody, L.body], [U.uShallow, L.shallow], [U.uGem, L.gem], [U.uLeaf, L.leaf], [U.uGold, L.gold], [U.uRose, L.rose], [U.uReef, L.reef], [U.uFoam, L.foam], [U.uShade, L.foamShade]] as const) u.value.set(c);
 }
 /** The sky in one direction, shared by the dome, the far sea and the light on the water. */
 export const SKY_GLSL = `uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;uniform vec2 uSunH;
