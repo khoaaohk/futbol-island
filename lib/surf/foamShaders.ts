@@ -4,7 +4,7 @@ import { WAVE_GLSL } from './waveShape';
 /** Middle (xy) and half sizes (zw) of the roll at D, in H; w = 0 where there is none. */
 export const ROLL_GLSL = `vec4 rollAt(float D,float L,float hollow){
  float m=clamp((-1.35-D)/(L+.35),0.,1.),q=smoothstep(mix(.5,L+1.35,hollow),mix(2.2,L+2.9,hollow),-D),hi=waveCrest(D,L),pop=exp(-pow((D+L+2.9)/1.1,2.));
- m*=mix(.55,1.,hollow);vec4 ridge=vec4(1.70+.14*m,.0,.40*sqrt(m),.02+.34*m*m+.20*m)*step(D,-1.35);
+ m*=mix(.55,1.,hollow);vec4 ridge=vec4((1.66+.16*m)*(1.+uForm[3].z*sin(uForm[3].x*D+uForm[3].y))/* it stays under the lip when the tunnel breathes */,.0,.10*min(m*9.,1.)+.34*sqrt(m),.02+.08*min(m*9.,1.)+.28*m*m+.18*m)*step(D,-1.35);
  vec4 roll=vec4(.62,.26*hi,1.42,(.74*hi+.42*pop)*mix(.8,1.,hollow));
  return mix(ridge,roll,q);}
 `;
