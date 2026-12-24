@@ -63,6 +63,27 @@ purpose: waiting for the right wave = timing a run, looking out = scanning; one 
 
 ### Surf water round 2 (Dec 23 2026, branch `surf-water`, local, not deployed, no phone test)
 Clear water with a reef, the island's comic sky, mist, wake ribbon (lib/surf/surf*.ts; nothing in Town imports it). Still one pass, no screen or depth copy; the reef reads sit in branches with a computed mip level. Added: about 7 MB of painted textures, 1 to 2 draws, about 3.4k triangles. GPU at 4x phone pixels on the Mac: +38 to +65 % (tier 2 +17 to +43 %), about .2 ms of it the island sky. The sky atlas is computed at start on this page (430 ms on the Mac): bake before release. Phone heat: NOT measured.
+## Dec 23 2026, stutters while walking (branch perf-dec23, not deployed)
+
+Rooms: the museum and konbini music is synthesised with `lib/audio/renderPaced.ts` a few ms at a time (it froze the entry 1.2 s / 0.3 s). New synthesised music: a generator, never one go.
+
+Measured on a Mac (headless Chrome, phone page, CPU 4x): long tasks, not a phone's temperature. Report: `_recovery-nov20/PERF-DEC23.md`; tools `_recovery-nov20/perf/`.
+
+- **A room is built while the player walks to its door**, so every piece of a room builder must stay short. `roomHost` steps the builder's generator; the long pieces are now generators too: `dressMuseumSteps`, `museumBootSteps`, `paintKonbiniAtlasSteps`, `dressArcadeSteps`, `createArcadeRoomPropsSteps`. A new room or dressing: put a `yield` at every section. The plain function beside each one runs it in one go (the room's own page, tests).
+- **Camera views' scenery walk** (`camViews/content.ts`): the walk over the whole scene is a generator, `CONTENT.walkMs` 1 ms a frame; the old list stays in use until the new one is whole. The first walk is still done at once.
+- **Beach finds** (`beachFinds.ts`): a zone's spots are checked 2 ms a frame.
+- **Summit height grid** (`summitIsle.ts warmSummitGrid`): made 1.5 ms a frame from 205 m out; asked for earlier it is finished on the spot. **Bug models**: one an update (`createWildBugs(..., pace)`).
+- **Stadium globe**: `loadingdone` comes for every font of the page; the atlas is painted again only when it was painted without its own font. It must stay one whole paint (WebKit drops the canvas).
+
+## Dec 23 2026, freezes on entering and arriving (branch perf-dec23, not deployed)
+
+Mac numbers (headless Chrome, phone page, CPU 4x), no iPhone, no temperature. Report: `_recovery-nov20/PERF-DEC23B.md`; tools `_recovery-nov20/perf2/` (`castle.cjs`, `enter.cjs`, `ab.cjs`; `who.cjs` / `deep.cjs` read a saved profile).
+
+- **Sand castle opening** (`lib/sand/sandSteps.ts`): everything that makes the building view is a generator. `yield` = the page may draw; `yield {mats}` / `yield {scene, cam}` = these programs are asked for together and first used when the driver has them; `yield {beside}` = a program made in an island frame. `slowly()` runs it 12 ms at a time while the island plays on, `atOnce()` in one go (tests, `?sand_at_once=1`). New work in the castle's build: yield before anything over about 10 ms.
+- **Traps when a program is made ahead**: it must be asked for exactly as it is drawn, or a second one is made (and waited for) in the first picture. Two such cases here: the renderer's tone curve (`draw()` has none), and `InstancedMesh.instanceColor`, which does not exist until the first `setColorAt`.
+- **Arcade** (`lib/arcade/gameWarm.ts`): a game's scene is built ahead only while the player stands still (0.6 s), the game they stand at first. A tap on Play never waits for that.
+- **Stadium**: the globe's letters are met one size a frame before its whole paint (the paint stays whole, WebKit); the shop and globe panels' code is asked for 150 and 300 ms after the first frame.
+- **Android on a slow line** (`lib/town/packsLater.ts`, lazy): after a minute of standing island the arrival packs, data files and pictures are fetched one at a time for the next visit; never with Save-Data, stops while hidden. The mark (`b<build>`) counts for this build only. Added runtime cost: about 11.5 MB of radio once per release on those phones; nobody else runs it.
 
 ## Shadow-only shapes: the new stadium's shadow on the ground (Dec 22 2026, branch `look-fixes`, local, not deployed, no phone test)
 

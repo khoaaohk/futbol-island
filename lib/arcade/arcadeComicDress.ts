@@ -60,7 +60,10 @@ export type ArcadeDress={dress:ShopDress;light:ArcadeRoomLight;placed:Record<str
 const H=Math.PI/2;
 /** The walked lines: door to the capsule pair, round it both sides, up to the row, along the row, across to the counter and the table. */
 export const ARCADE_LANES:readonly CarpetLane[]=[[[0,12],[0,7.6]],[[0,7.6],[-2.3,4.6],[-2.3,-2.6],[0,-5.4],[0,-7.9]],[[0,7.6],[2.3,4.6],[2.3,-2.6],[0,-5.4]],[[-11.6,-7.9],[11.6,-7.9]],[[2.3,1.2],[9.4,1.6]],[[-2.3,.2],[-7.2,-1]]];
-export function dressArcade(cabinets:readonly ArcadeDressCabinet[],time:TimeOfDay,gasha:readonly {x:number;z:number;color:string}[]=[]):ArcadeDress{
+/** All in one go. */
+export function dressArcade(cabinets:readonly ArcadeDressCabinet[],time:TimeOfDay,gasha:readonly {x:number;z:number;color:string}[]=[]):ArcadeDress{const it=dressArcadeSteps(cabinets,time,gasha);for(;;){const r=it.next();if(r.done)return r.value;}}
+/** perf-dec23: the same dressing in pieces (81 ms in one go on a slow phone, while the player walks up to the door). */
+export function* dressArcadeSteps(cabinets:readonly ArcadeDressCabinet[],time:TimeOfDay,gasha:readonly {x:number;z:number;color:string}[]=[]):Generator<undefined,ArcadeDress,void>{
  const D=new ShopDresser(),L=ARCADE_COMIC_LIGHT[time],placed:Record<string,number>={},standing:ArcadeDress['standing']=[],seed=23;
  const count=(k:string)=>{placed[k]=(placed[k]??0)+1;};
  const at=(f:{x:number;z:number;yaw:number},lx:number,lz:number)=>({x:f.x+lx*Math.cos(f.yaw)+lz*Math.sin(f.yaw),z:f.z-lx*Math.sin(f.yaw)+lz*Math.cos(f.yaw)});
@@ -76,40 +79,49 @@ export function dressArcade(cabinets:readonly ArcadeDressCabinet[],time:TimeOfDa
   body.box(12.5,.5,.24,A.dado,s*9.3,.25,12.2).box(12.6,.06,.3,A.ink,s*9.3,.53,12.2).box(.3,1.3,.3,A.wallD,s*3,.65,12.2);glow.box(.24,.2,.24,A.sun,s*3,1.4,12.2);}
  body.box(31.4,.012,.34,'#1d1a4c',0,.018,11.86).box(31.4,.014,.07,A.sun,0,.02,11.64);// the carpet's edge course along the sill
  {const t=wallTrim(31.4,seed);D.put(t.body,0,0,-11.9);D.lit(t.glow,0,0,-11.9);count('trim');}
+ yield;
  // ---- the room's own sign: painted board, comic bursts either side, a tube frame, lettering on the atlas
  body.box(18.2,3.4,.1,'#1a1436',0,6,-11.86);D.put(wallBurst(2.5,mixPaint(A.wall,A.pink,.45),12,seed),-12.4,6.1,-11.89);D.put(wallBurst(2.5,mixPaint(A.wall,A.cyan,.4),12,seed+1),12.4,6.1,-11.89);
  D.lit(tubeFrame(18.9,3.9,A.cyan,A.pink),0,6,-11.76);D.print(PR.sign,0,6.02,-11.79,14.4,3.3);count('sign');
  for(const s of [-1,1]){D.put(wallBall(.95),s*12.4,6.1,-11.875);count('wall ball');}
+ yield;
  // ---- the high-score board (west end of the back wall) and the poster wall (east end)
  body.box(2.76,3.72,.08,A.sun,-13.85,3.75,-11.86).box(2.9,.14,.3,A.ink,-13.85,1.82,-11.78);D.print(PR.board,-13.85,3.75,-11.81,2.56,3.52);count('score board');
  [[12.55,3.3],[14.2,3.45],[12.7,5.25],[14.3,5.3]].forEach(([x,y],i)=>{body.box(1.44,1.7,.05,i%2?A.paper:A.ink,x,y,-11.87,0,0,(i%2?-1:1)*.03);D.print(PR.poster[i],x,y,-11.84,1.36,1.61,0,0);count('poster');});
+ yield;
  // ---- machines: one identity each (ARCADE_MACHINES), a pool of its own colour on the carpet
- cabinets.forEach((c,i)=>{const id=ARCADE_MACHINES[c.id]??ARCADE_MACHINES.runner,pc=dimPaint(c.color,L.pool*.42);
+ const machine=(c:ArcadeDressCabinet,i:number)=>{const id=ARCADE_MACHINES[c.id]??ARCADE_MACHINES.runner,pc=dimPaint(c.color,L.pool*.42);
   if(c.id===TABLE){D.print(PR.marquee[i],c.x,1.13,c.z+2.33,2.2,.55);machinePool(pool,c.x,c.z,2.5,3.3,dimPaint(c.color,L.pool*.26));count('table sign');return;}
   const k=arcadeCabinet({style:id.style,body:id.body,side:id.side,trim:c.color,deck:id.deck,controls:id.controls,topper:id.topper,crest:id.crest,seed:i});D.put(k.body,c.x,0,c.z,c.yaw);D.lit(k.glow,c.x,0,c.z,c.yaw);count('cabinet');
   const t=cabinetTopper(id.topper,c.color,i),tp=at(c,0,id.crest==='flat'?.2:-.28);if(t.body)D.put(t.body,tp.x,CABINET.h+(id.crest==='flat'?.03:0),tp.z,c.yaw+(i%3-1)*.3,1.3);if(t.glow)D.lit(t.glow,tp.x,CABINET.h,tp.z,c.yaw,1.3);
   const m=at(c,0,CABINET.marqueeZ),a=at(c,0,CABINET.kickZ+.006);D.print(PR.marquee[i],m.x,CABINET.marqueeY,m.z,CABINET.marqueeW,CABINET.marqueeH,c.yaw);D.print(PR.art[i],a.x,CABINET.kickY,a.z,CABINET.kickS,CABINET.kickS,c.yaw);
   if(c.yaw!==0){const sd=c.yaw>0?-1:1,p=at(c,sd*.958,.05);D.print(PR.art[i],p.x,1.95,p.z,1.15,1.15,c.yaw+sd*H);}// a wall machine shows one flank: its side art
   const f=at(c,0,2),mt=at(c,0,1.45);machinePool(pool,f.x,f.z,1.15,1.7,pc,c.yaw);
-  body.box(2,.012,1.5,'#1d1a4c',mt.x,.02,mt.z,0,c.yaw).box(1.7,.014,.09,mixPaint(c.color,A.carpet,.35),mt.x+Math.sin(c.yaw)*.62,.022,mt.z+Math.cos(c.yaw)*.62,0,c.yaw);});// a rubber mat with a toe line in the machine's colour
+  body.box(2,.012,1.5,'#1d1a4c',mt.x,.02,mt.z,0,c.yaw).box(1.7,.014,.09,mixPaint(c.color,A.carpet,.35),mt.x+Math.sin(c.yaw)*.62,.022,mt.z+Math.cos(c.yaw)*.62,0,c.yaw);};// a rubber mat with a toe line in the machine's colour
+ for(let i=0;i<cabinets.length;i++){machine(cabinets[i],i);yield;}
+ yield;
  // ---- change machine and ticket eater (north-east corner, against the back wall), bin + stools + plant under the board
  {const ch=tokenMachine('change','#2f8fd8'),tk=tokenMachine('tickets',A.red);D.put(ch.body,12.75,0,-11.55);D.lit(ch.glow,12.75,0,-11.55);D.put(tk.body,14.15,0,-11.55);D.lit(tk.glow,14.15,0,-11.55);stand('change machine',12.75,-11.55,.5);stand('ticket eater',14.15,-11.55,.5);
   D.print(PR.label[0],12.75,1.62,-11.285,.78,.31);D.print(PR.label[1],14.15,1.62,-11.285,.78,.31);
   machinePool(pool,12.75,-10.6,.8,.7,dimPaint(A.cyan,L.pool*.3));machinePool(pool,14.15,-10.6,.8,.7,dimPaint(A.sun,L.pool*.3));}
  D.put(arcadeBin(A.teal),-12.75,0,-11.5);stand('bin',-12.75,-11.5,.22);D.put(arcadePlant(seed,A.pink),-15,0,-11.3);stand('plant',-15,-11.3,.3);
  D.put(arcadeStool(A.red),-13.6,0,-11.45);stand('stool',-13.6,-11.45,.24);D.put(arcadeStool(A.sun),-14.3,0,-11.4);stand('stool',-14.3,-11.4,.24);
+ yield;
  // ---- lounge (the room's own sofa spot and collider), door: mat, arrows, plants, the day's light
  D.put(arcadeSofa('#6a3f9a',A.pink),-13,0,2.5);count('sofa');
  D.put(arcadePlant(seed+4,A.sun),-15,0,11.2);stand('plant',-15,11.2,.3);D.put(arcadePlant(seed+9,A.teal),15,0,11.2);stand('plant',15,11.2,.3);D.put(arcadeStool(A.teal),14.85,0,7.3);stand('stool',14.85,7.3,.24);D.put(arcadeBin(A.pink),14.95,0,-6.6);stand('bin',14.95,-6.6,.22);
  body.box(4.2,.03,1.5,A.red,0,.025,11.15).box(3.9,.034,1.2,'#2b2356',0,.027,11.15);D.print(PR.mat,0,.05,11.15,3.5,.875,0,-H);count('mat');
  for(const z of [9.5,8.5])D.put(floorChevron(A.sun,1.5),0,.01,z);for(const x of [5.2,6.4])D.put(floorChevron(A.pink,1.3),x,.01,1.4,-H);for(const x of [-4.6,-5.7])D.put(floorChevron(A.cyan,1.3),x,.01,-.4,H+.22);count('arrows');
  if(!night)windowPatch(pool,-2.6,2.6,12.05,day?4.4:8.2,day?.9:3.2,day?'#261e10':'#3a2210');
+ yield;
  // ---- prize counter (props: at 13,-2 turned -60 degrees): its sign, a counter board, bunting over the shelf, warm light
  {const P={x:13,z:-2,yaw:-Math.PI/3},pz=(lx:number,lz:number)=>at(P,lx-10,lz+9.6),s=pz(10,-10.52),f=pz(10,-7.2),bn=pz(7.3,-10.2),w=pz(10,-6.2);
   D.print(PR.wide,s.x,4.08,s.z,3.4,1.06,P.yaw);D.print(PR.wide2,f.x,.56,f.z,2.5,.62,P.yaw);D.put(bunting(5.4,seed,[A.sun,A.pink,A.teal,A.paper,A.red]),bn.x,3.62,bn.z,P.yaw);count('prize sign');
   machinePool(pool,w.x,w.z,2.9,1.5,dimPaint('#ffcf8a',L.pool*.32),P.yaw);}
+ yield;
  // ---- vending (12.6,9.6 turned -60), claw (-12,8 turned +60), capsule pair: labels and pools
  {const V={x:12.6,z:9.6,yaw:-Math.PI/3},p=at(V,0,.84),f=at(V,0,1.9);D.print(PR.label[2],p.x,2.88,p.z,1.12,.45,V.yaw);machinePool(pool,f.x,f.z,1.3,1.2,dimPaint(A.teal,L.pool*.34),V.yaw);}
  {const C={x:-12,z:8,yaw:Math.PI/3},f=at(C,0,1.8);machinePool(pool,f.x,f.z,1.5,1.3,dimPaint(A.pink,L.pool*.34),C.yaw);}
  for(const g of gasha)machinePool(pool,g.x,g.z+.9,.8,.9,dimPaint(g.color,L.pool*.36));
+ yield;
  return {dress:D.done(),light:L,placed,standing};}

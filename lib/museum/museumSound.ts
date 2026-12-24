@@ -1,4 +1,5 @@
 import {getSoundVolume,isSoundEnabled} from '../games/sound';
+import {renderNow,renderPaced} from '../audio/renderPaced';
 import {konbiniAudioContext,konbiniSfx,unlockKonbiniAudio,KONBINI_UNLOCK_EVENTS} from '../konbini/konbiniSound';
 
 /**
@@ -129,9 +130,9 @@ function shaker(out:Float32Array,rate:number,at:number,level:number){let seed=(M
  for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;out[(s0+i)%out.length]+=(seed/2147483648-1)*Math.exp(-i/rate*180)*level;}}
 function softKick(out:Float32Array,rate:number,at:number,level:number){const n=Math.round(rate*.11),s0=Math.round(at*rate);
  for(let i=0;i<n;i++){const t=i/rate;out[(s0+i)%out.length]+=Math.sin(2*Math.PI*56*t)*Math.exp(-t*24)*level;}}
-function normalise(out:Float32Array,rate:number,peakTarget:number,declickSec=.01){
- let peak=0;for(let i=0;i<out.length;i++)peak=Math.max(peak,Math.abs(out[i]));const scale=peak>1e-6?peakTarget/peak:1,fade=Math.round(rate*declickSec);
- for(let i=0;i<out.length;i++)out[i]*=scale*Math.min(1,i/fade,(out.length-1-i)/fade);
+function* normalise(out:Float32Array,rate:number,peakTarget:number,declickSec=.01):Generator<undefined,void,void>{
+ let peak=0;for(let i=0;i<out.length;i++){peak=Math.max(peak,Math.abs(out[i]));if(i%2e5===199999)yield;}const scale=peak>1e-6?peakTarget/peak:1,fade=Math.round(rate*declickSec);
+ for(let i=0;i<out.length;i++){out[i]*=scale*Math.min(1,i/fade,(out.length-1-i)/fade);if(i%2e5===199999)yield;}
 }
 
 export const HALL_BPM=78,HALL_RATE=AMBIENCE_RATE;
@@ -141,20 +142,21 @@ export const HALL_SECONDS=HALL_BEAT*8*16;
 /** The gallery hall theme: a soft mallet motif (varied every 8-bar phrase) over a warm pad and a soft bass root, with a
  *  faint football-heritage hint — a couple of distant crowd swells and a two-spot soft brass motif — placed at distinct,
  *  non-repeating moments so the loop never feels like it tiles. Kid-friendly and gently in motion, never sleepy. */
-export function renderMuseumHallTheme(context:{createBuffer:(ch:number,len:number,rate:number)=>ABuf}):ABuf{
+export const renderMuseumHallTheme=(context:{createBuffer:(ch:number,len:number,rate:number)=>ABuf}):ABuf=>renderNow(hallThemeSteps(context));
+function* hallThemeSteps(context:{createBuffer:(ch:number,len:number,rate:number)=>ABuf}):Generator<undefined,ABuf,void>{
  const rate=HALL_RATE,total=Math.round(rate*HALL_SECONDS),buffer=context.createBuffer(1,total,rate),out=buffer.getChannelData(0);
  const SEG=HALL_BEAT*8,MOTIFS:number[][]=[[7,9,11,14,11,9,7,4],[9,11,14,16,14,11,9,7],[11,14,16,18,16,14,11,9],[7,11,9,14,11,16,14,18]];
  for(let seg=0;seg<16;seg++){
   const phrase=Math.floor(seg/4)%4,chord=CHORDS[seg%CHORDS.length],root=ROOT+chord.semi,third=chord.minor?3:4,b0=seg*SEG;
-  for(const m of [root+12,root+12+third,root+19])voice(out,rate,b0,SEG*.98,m,.03,'pad');
-  voice(out,rate,b0,SEG*.95,root-12,.045,'bass');
+  for(const m of [root+12,root+12+third,root+19]){voice(out,rate,b0,SEG*.98,m,.03,'pad');yield;}
+  voice(out,rate,b0,SEG*.95,root-12,.045,'bass');yield;
   const pat=MOTIFS[phrase],times=[0,1.3,2.7,4,5.3,6.7];
-  for(let i=0;i<times.length;i++)voice(out,rate,b0+times[i]*HALL_BEAT,HALL_BEAT*.9,ROOT+degree(pat[i]),phrase%2===0?.052:.045,'mallet');
+  for(let i=0;i<times.length;i++)voice(out,rate,b0+times[i]*HALL_BEAT,HALL_BEAT*.9,ROOT+degree(pat[i]),phrase%2===0?.052:.045,'mallet');yield;
  }
- for(const at of [16.4,52.1,83.6])crowdSwell(out,rate,at,3.2,.03);
+ for(const at of [16.4,52.1,83.6]){crowdSwell(out,rate,at,3.2,.03);yield;}
  for(const [at,n0,n1,n2] of [[37.5,19,23,26],[90.2,14,19,21]] as [number,number,number,number][])
   [n0,n1,n2].forEach((iv,i)=>voice(out,rate,at+i*.5,1.4,ROOT+iv,.022,'brass'));
- normalise(out,rate,.6);
+ yield* normalise(out,rate,.6);
  return buffer;
 }
 
@@ -164,35 +166,37 @@ const EXHIBIT_BEAT=60/EXHIBIT_BPM;
 export const EXHIBIT_SECONDS=EXHIBIT_BEAT*4*16;
 /** The activity variant: same key and chords as the hall theme, a touch faster and lightly rhythmic (a soft shaker and a
  *  gentle kick), thinner pad and a quicker mallet figure — playful under an exhibit's own SFX, never driving. */
-export function renderMuseumExhibitTheme(context:{createBuffer:(ch:number,len:number,rate:number)=>ABuf}):ABuf{
+export const renderMuseumExhibitTheme=(context:{createBuffer:(ch:number,len:number,rate:number)=>ABuf}):ABuf=>renderNow(exhibitThemeSteps(context));
+function* exhibitThemeSteps(context:{createBuffer:(ch:number,len:number,rate:number)=>ABuf}):Generator<undefined,ABuf,void>{
  const rate=EXHIBIT_RATE,total=Math.round(rate*EXHIBIT_SECONDS),buffer=context.createBuffer(1,total,rate),out=buffer.getChannelData(0);
  const SEG=EXHIBIT_BEAT*4,MOTIFS:number[][]=[[7,9,11,9],[9,11,14,11],[11,14,16,14],[14,16,18,16]];
  for(let seg=0;seg<16;seg++){
   const phrase=Math.floor(seg/4)%4,chord=CHORDS[seg%CHORDS.length],root=ROOT+chord.semi,third=chord.minor?3:4,b0=seg*SEG,pat=MOTIFS[phrase];
-  for(const m of [root+12,root+12+third])voice(out,rate,b0,SEG*.95,m,.02,'pad');
-  voice(out,rate,b0,SEG*.9,root-12,.04,'bass');
-  for(let i=0;i<4;i++)voice(out,rate,b0+i*EXHIBIT_BEAT,EXHIBIT_BEAT*.55,ROOT+degree(pat[i]),.05,'mallet');
+  for(const m of [root+12,root+12+third]){voice(out,rate,b0,SEG*.95,m,.02,'pad');yield;}
+  voice(out,rate,b0,SEG*.9,root-12,.04,'bass');yield;
+  for(let i=0;i<4;i++)voice(out,rate,b0+i*EXHIBIT_BEAT,EXHIBIT_BEAT*.55,ROOT+degree(pat[i]),.05,'mallet');yield;
   shaker(out,rate,b0+EXHIBIT_BEAT*.5,.016);shaker(out,rate,b0+EXHIBIT_BEAT*2.5,.016);
   if(seg%2===0)softKick(out,rate,b0,.05);
  }
- normalise(out,rate,.6);
+ yield* normalise(out,rate,.6);
  return buffer;
 }
 
 export const PIXEL_RATE=AMBIENCE_RATE,PIXEL_SECONDS=EXHIBIT_SECONDS;
 /** penalty-1891's arcade cabinet: the same ≈37 s chord grid in chiptune voices (a triangle bass, a square-wave lead) —
  *  subtle under its own gameplay SFX, but recognisably the same piece as the hall and activity themes. */
-export function renderMuseumPixelTheme(context:{createBuffer:(ch:number,len:number,rate:number)=>ABuf}):ABuf{
+export const renderMuseumPixelTheme=(context:{createBuffer:(ch:number,len:number,rate:number)=>ABuf}):ABuf=>renderNow(pixelThemeSteps(context));
+function* pixelThemeSteps(context:{createBuffer:(ch:number,len:number,rate:number)=>ABuf}):Generator<undefined,ABuf,void>{
  const rate=PIXEL_RATE,total=Math.round(rate*PIXEL_SECONDS),buffer=context.createBuffer(1,total,rate),out=buffer.getChannelData(0);
  const SEG=EXHIBIT_BEAT*4,MOTIFS:number[][]=[[7,11,14,11],[9,14,16,14],[11,16,18,16],[14,18,21,18]];
  for(let seg=0;seg<16;seg++){
   const phrase=Math.floor(seg/4)%4,chord=CHORDS[seg%CHORDS.length],root=ROOT+chord.semi,b0=seg*SEG,pat=MOTIFS[phrase];
-  voice(out,rate,b0,SEG*.92,root-12,.045,'tri');
-  for(let i=0;i<8;i++)voice(out,rate,b0+i*EXHIBIT_BEAT*.5,EXHIBIT_BEAT*.28,ROOT+degree(pat[i%pat.length]),i%2===0?.04:.028,'square');
+  voice(out,rate,b0,SEG*.92,root-12,.045,'tri');yield;
+  for(let i=0;i<8;i++)voice(out,rate,b0+i*EXHIBIT_BEAT*.5,EXHIBIT_BEAT*.28,ROOT+degree(pat[i%pat.length]),i%2===0?.04:.028,'square');yield;
   shaker(out,rate,b0+EXHIBIT_BEAT*.5,.014);shaker(out,rate,b0+EXHIBIT_BEAT*2.5,.014);
   if(seg%2===0)softKick(out,rate,b0,.045);
  }
- normalise(out,rate,.55);
+ yield* normalise(out,rate,.55);
  return buffer;
 }
 
@@ -214,7 +218,9 @@ function themeBuffer(c:AudioContext,theme:MuseumMusicTheme):AudioBuffer{
  if(theme==='exhibit')return exhibitBuffer??=renderMuseumExhibitTheme(c) as AudioBuffer;
  return hallBuffer??=renderMuseumHallTheme(c) as AudioBuffer;
 }
-export function createMuseumAmbience(){
+const themeReady=(c:AudioContext,theme:MuseumMusicTheme)=>bufferCtx===c&&!!(theme==='pixel'?pixelBuffer:theme==='exhibit'?exhibitBuffer:hallBuffer);
+/** `paced` (the hall's page, perf-dec23): a theme not rendered yet is made a few ms at a time and starts when it is there. */
+export function createMuseumAmbience({paced=false}:{paced?:boolean}={}){
  liveAmbience?.dispose();// one loop only (StrictMode double-mounts in dev)
  let disposed=false,idle=false,ducked=false,idleTimer:ReturnType<typeof setTimeout>|null=null;
  let slot:{source:AudioBufferSourceNode;gain:GainNode;theme:MuseumMusicTheme}|null=null;
@@ -223,6 +229,12 @@ export function createMuseumAmbience(){
  // resumes a suspended context as a side effect of merely being called, so every PASSIVE read (idle fade-out, the hidden
  // branch of visibility(), fadeOut(), duck()) uses this cached reference instead of calling ctx() again and waking it back up.
  let held:AudioContext|null=null;
+ let job:{theme:MuseumMusicTheme;then:()=>void;stop:()=>void}|null=null;const dropJob=()=>{job?.stop();job=null;};
+ function renderLater(c:AudioContext,theme:MuseumMusicTheme,then:()=>void){
+  if(job?.theme===theme){job.then=then;return;}dropJob();
+  const steps=(theme==='pixel'?pixelThemeSteps:theme==='exhibit'?exhibitThemeSteps:hallThemeSteps)(c);
+  const mine={theme,then,stop:renderPaced(steps,b=>{if(job!==mine)return;job=null;if(bufferCtx!==c){bufferCtx=c;hallBuffer=exhibitBuffer=pixelBuffer=null;}
+   if(theme==='pixel')pixelBuffer=b as AudioBuffer;else if(theme==='exhibit')exhibitBuffer=b as AudioBuffer;else hallBuffer=b as AudioBuffer;if(!disposed)mine.then();})};job=mine;}
  const debug={playing:false,level:0,starts:0,idle:false,disposed:false,ducked:false,theme:'hall' as MuseumMusicTheme,contextState:'locked'};
  function ramp(gain:GainNode,c:AudioContext,to:number,sec:number){const t=c.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setValueAtTime(gain.gain.value,t);gain.gain.linearRampToValueAtTime(to,t+sec);}
  // resume() is genuinely asynchronous in real browsers: debug.contextState is set here optimistically (so a synchronous
@@ -246,8 +258,12 @@ export function createMuseumAmbience(){
  }
  /** Cross-fade to a different theme (hall ↔ exhibit ↔ pixel); a no-op if it is already playing. */
  function switchTheme(theme:MuseumMusicTheme,sec=1.1){
-  if(disposed||slot?.theme===theme)return;debug.theme=theme;idle=false;debug.idle=false;const prev=slot;
+  if(disposed)return;if(slot?.theme===theme){dropJob();debug.theme=theme;return;}debug.theme=theme;idle=false;debug.idle=false;
   const c=ctx();if(c){held=c;if(c.state==='suspended')wake(c);}
+  if(paced&&c&&!themeReady(c,theme)){armIdle();renderLater(c,theme,()=>crossTo(theme,sec,c));return;}
+  dropJob();crossTo(theme,sec,c);
+ }
+ function crossTo(theme:MuseumMusicTheme,sec:number,c:AudioContext|null){const prev=slot;
   startSlot(theme);if(c&&slot)ramp(slot.gain,c,level(),sec);
   if(prev)retire(prev,sec);
   armIdle();
@@ -257,7 +273,7 @@ export function createMuseumAmbience(){
   if(lv<=0){if(slot&&held)ramp(slot.gain,held,0,.3);debug.contextState=held?.state??'locked';return;}
   const c=ctx();if(!c){debug.contextState='locked';return;}
   held=c;if(c.state==='suspended')wake(c);else debug.contextState=c.state;
-  if(!slot)startSlot(debug.theme);
+  if(!slot){if(paced&&!themeReady(c,debug.theme)){debug.playing=true;armIdle();renderLater(c,debug.theme,()=>{if(!idle&&!document.hidden)start();});return;}startSlot(debug.theme);}
   if(slot)ramp(slot.gain,c,lv,AMBIENCE_FADE_IN);
   debug.playing=true;armIdle();
  }
@@ -276,7 +292,7 @@ export function createMuseumAmbience(){
    *  penalty-1891 cabinet's chiptune-flavoured variant. */
   setExhibit(active:boolean,pixel=false){if(disposed)return;switchTheme(active?(pixel?'pixel':'exhibit'):'hall');},
   dispose(){
-   if(disposed)return;disposed=true;debug.disposed=true;debug.playing=false;if(liveAmbience===api)liveAmbience=null;
+   if(disposed)return;disposed=true;dropJob();debug.disposed=true;debug.playing=false;if(liveAmbience===api)liveAmbience=null;
    if(idleTimer)clearTimeout(idleTimer);
    const kill=(s:{source:AudioBufferSourceNode;gain:GainNode})=>{try{s.source.stop();}catch{/* already stopped */}s.source.disconnect();s.gain.disconnect();};
    if(slot)kill(slot);for(const f of fading)kill(f);slot=null;fading=[];

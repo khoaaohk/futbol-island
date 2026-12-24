@@ -7,11 +7,13 @@
 //     after EVERY render each unit's scale equals its base (the owner's value) exactly; fades did happen (not vacuous)
 //  b. a jump mid-fade: from the jump on no unit is drawn scaled (it is simply there / gone) for JUMP.snap s
 //  c. the same random run against release 3's content.ts (origin c1b6ca26a) leaks (proof the test catches the live bug)
+//  d. perf-dec23: the same runs with the scene walk cut at every step (a clock that is always over budget): same rules, and a still
+//     camera ends with exactly the units drawn that a whole walk draws
 // Run: node tests/camviews-fade.cjs
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path'),cp=require('child_process');const base=path.resolve(__dirname,'..');
 const ts=require('typescript');
-function loadSrc(src,file){const m={exports:{}};const out=ts.transpileModule(src,{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,require:id=>{if(id.startsWith('.')||id.startsWith('@/')){const f=id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id);for(const c of [f+'.ts',f])if(fs.existsSync(c)&&fs.statSync(c).isFile())return loadSrc(fs.readFileSync(c,'utf8'),c);}return require(id);}});return m.exports;}
+function loadSrc(src,file,extra={}){const m={exports:{}};const out=ts.transpileModule(src,{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ vm.runInNewContext(out,{...extra,module:m,exports:m.exports,console,Math,require:id=>{if(id.startsWith('.')||id.startsWith('@/')){const f=id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id);for(const c of [f+'.ts',f])if(fs.existsSync(c)&&fs.statSync(c).isFile())return loadSrc(fs.readFileSync(c,'utf8'),c);}return require(id);}});return m.exports;}
 const FILE=path.join(base,'lib/town/camViews/content.ts'),K=loadSrc(fs.readFileSync(FILE,'utf8'),FILE);
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.message||e));}};
 const I=()=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
@@ -47,4 +49,8 @@ ok('b2. a walk during fades (the live path): one Item per node in the fade, scal
   cg.frame(sc,cam,true,150,1400,1/60);const u=cg.before(sc,cam);u&&u();for(const x of units)assert.deepEqual([x.scale.x,x.scale.y,x.scale.z],[x.base.x,x.base.y,x.base.z],'frame '+f+' '+x.name);}});
 ok('c. release 3 content.ts (c1b6ca26a) leaks in the same runs (the test catches the live bug)',()=>{let src;try{src=cp.execFileSync('git',['show','c1b6ca26a:lib/town/camViews/content.ts'],{cwd:base,encoding:'utf8',stdio:['ignore','pipe','ignore']});}catch{console.log('     (c1b6ca26a not reachable: skipped)');return;}
  const old=loadSrc(src,FILE);let n=0;for(const seed of [3,11,29])n+=run(old,seed).bad.length;assert.ok(n>0,'old code leaked '+n);console.log('     release 3 leaks: '+n+' wrong scales');});
+ok('d. the walk cut into slices: every scale exact, fades happen, the same units hidden as after a whole walk',()=>{let t=0;const S=loadSrc(fs.readFileSync(FILE,'utf8'),FILE,{performance:{now:()=>(t+=5)}});let fades=0;
+ for(const seed of [3,11,29]){const r=run(S,seed);assert.equal(r.bad.length,0,'seed '+seed+': '+r.bad[0]);fades+=r.scaledRenders;}assert.ok(fades>0,'fades happened');
+ const hid=G=>{const {sc,units}=world(77,400),cam={position:{x:20,y:2,z:-30}},cg=G.createContentGate({inStadium:()=>false,bowl:()=>true});for(let f=0;f<600;f++){if(f===200)for(let k=0;k<40;k++){const [u]=sc.children.splice(k*3,1);sc.children.push(u);}cg.frame(sc,cam,true,150,1400,1/30);const u=cg.before(sc,cam);if(f===599){const h=units.filter(u=>!u.visible).map(u=>u.name).join();u&&u();return h;}u&&u();}};
+ const a=hid(K),b=hid(S);assert.ok(a.length>0,'some units are hidden');assert.equal(b,a);});
 console.log(failed?failed+' FAILED':'all ok');process.exit(failed?1:0);

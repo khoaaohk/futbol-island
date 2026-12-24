@@ -11,7 +11,8 @@
  *    `foam` (today's white water, carried by the flow). They stop when nothing moves.
  */
 import * as T from 'three';
-import {createSandPhysics,pickPhysFormat,PHYS_STEP,type SandPhysics,type SandShot} from './sandPhysics';
+import {atOnce,type SandSteps} from './sandSteps';
+import {createSandPhysics,physicsSteps,pickPhysFormat,PHYS_STEP,type SandPhysics,type SandShot} from './sandPhysics';
 import {PHYS_SEA,waveOf,sandGround as openGround,barGround,type SandWave as PhysWave} from './sandPhysicsCore';
 import {GOAL,goalHome,TOWER,TOWER_EDGE,TOWER_SIDE,TOWER_IN,TOWER_FOOT,TOWER_GAP,towerGoal,towerSize,towerLift,WALLS,WALL_SIDE,WALL_FOOT,WALL_FRONT,CREN,CREN_P,DIG_RING,CRUMBS,wallEdge,wallPhase,layFlags,simplify,towerDrum,towerFoot,digRim,type SandReport,type SandTower,type SandWallSeg,type WallSize,BALL_OUT} from './sandSim';
 import {createSea,DRAW_BACK,type SandSea,type SandWave} from './sandSea';
@@ -68,7 +69,9 @@ void main(){vec4 s=texture(uV,vUv);vec2 w=mix(texture(uPB,vUv).rg,texture(uNB,vU
  float r=max(q.r*exp(-uDt/.34),born),g=max(q.g*exp(-uDt/mix(.35+.45*n/* on bare sand it sinks in */,mix(.55+.5*n,.4+5.*n*n*smoothstep(.35,.75,lie)/* SAND-15: out there a few long drifts last, most are gone in a second or two */,smoothstep(.1,.3,s.g)),smoothstep(.01,.05,s.g))),min(1.,r*1.05));/* the front's own thin line of bubbles: it stays on the sand when the water slides back */if(s.g>.003)g=max(g,.42*smoothstep(.12,.4,v)*smoothstep(.07,.02,s.g)*smoothstep(.4,.7,n)*smoothstep(.3,.6,noise(p*.8+7.)));vec2 d=(q.ba+st)*exp(-uDt*(g<.03?5.:.5+4.*smoothstep(.3,1.3,v)));o=vec4(r,g,d);}`;
 
 /** null = this device cannot run it (no WebGL2 targets): the room keeps the classic engine. */
-export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
+export const createPhysicsEngine=(ctx:SandEngineCtx):SandEngine|null=>atOnce(physicsEngineSteps(ctx));
+/** The same in steps (sandSteps.ts). */
+export function* physicsEngineSteps(ctx:SandEngineCtx):SandSteps<SandEngine|null>{
  const bar=!!ctx.spot.bar,sandGround=bar?barGround:openGround;/* SAND-13: a sandbar has sea on both sides */
  const {renderer,render,spot}=ctx,gl=renderer.getContext() as WebGL2RenderingContext;const q=(k:string)=>{try{return new URLSearchParams(window.location.search).get(k);}catch{return null;}};
  const format=pickPhysFormat(gl,q('sand_gpu'));if(!format)return null;
@@ -78,8 +81,8 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  // ---- grains that fly where packed sand breaks
  const crumbs=new Float32Array(CRUMBS*3);let crumbCount=0;const onCrumb=(x:number,y:number,z:number)=>{const k=(crumbCount++%CRUMBS)*3;crumbs[k]=x;crumbs[k+1]=y;crumbs[k+2]=z;};
  /** SAND-10: where the goal and the ball stand now (sandProps.ts moves them) */const goal=goalHome(!!bar),ball={x:goal.x,z:goal.z-BALL_OUT};
- const make=(from?:SandPhysics)=>createSandPhysics({renderer,render,area,bar,rocks:ctx.rocks?.filter(r=>r.x>area.x0-r.r&&r.x<area.x0+area.w+r.r),cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[goal.x,goal.z,GOAL.r+.2],onCrumb,from});
- let phys=make();
+ const opts=(from?:SandPhysics)=>({renderer,render,area,bar,rocks:ctx.rocks?.filter(r=>r.x>area.x0-r.r&&r.x<area.x0+area.w+r.r),cell:tierCell(area.w,area.d,tier),format,shots:UNDO_MAX+1,plan:true,keep:[goal.x,goal.z,GOAL.r+.2] as [number,number,number],onCrumb,from}),make=(from?:SandPhysics)=>createSandPhysics(opts(from));
+ let phys:SandPhysics=yield* physicsSteps(opts());
 
  // ---- the two passes a drawn frame
  const rt=(w:number,h:number)=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,format:T.RGBAFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false,stencilBuffer:false,generateMipmaps:false});
@@ -91,7 +94,7 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  function targets(){view=rt(phys.cols,phys.rows);const f=TIERS[tier].foam;fa=rt(Math.round(area.w/f),Math.round(area.d/f));fb=rt(fa.width,fa.height);for(const t of [view,fa,fb]){renderer.initRenderTarget(t);}
   M.view.uniforms.uBase.value=phys.baseTexture;M.view.uniforms.uN.value=[phys.cols,phys.rows];M.foam.uniforms.uV.value=view.texture;M.foam.uniforms.uBase.value=phys.baseTexture;uniforms.uField.value=uniforms.uRaw.value=uniforms.uDetail.value=view.texture;uniforms.uFoam.value=fa.texture;uniforms.uDCell.value=phys.cell;/* the water's slopes are read over a hand's width */uniforms.uCellM.value=Math.max(.075,phys.cell);foamFor=0;stale=true;}
  function pass(m:T.RawShaderMaterial,to:T.WebGLRenderTarget){quad.material=m;const was=renderer.getRenderTarget(),ac=renderer.autoClear;renderer.autoClear=false;renderer.setRenderTarget(to);render(scene,cam);renderer.setRenderTarget(was);renderer.autoClear=ac;}
- let foamFor=0,stale=true;targets();
+ let foamFor=0,stale=true;targets();yield {mats:[M.view,M.foam]};
 
  // ---- places
  const inside=(x:number,z:number,m:number)=>x>=X0+m&&x<=X1-m&&z>=Z0+1.9&&z<=Z1-(bar?1.9:m),goalD=(x:number,z:number)=>Math.hypot(x-goal.x,z-goal.z);
@@ -187,10 +190,10 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
  const undo:Entry[]=[];let mine=false,open:Entry|null=null;
  function push(wave=false,whole=wave){settle();flush();const e:Entry={props:plan.props?.take(whole),wave,shot:phys.snapshot(),towers:copyT(towers),walls:walls.slice(),planTowers:copyT(planTowers),planWalls:planWalls.slice(),mine};undo.push(e);if(undo.length>UNDO_MAX)phys.release(undo.shift()!.shot);return e;}
  const put=(t:readonly SandTower[],w:readonly SandWallSeg[])=>{homes.length=0;held=false;known=new WeakSet();towers.length=0;towers.push(...copyT(t));walls.length=0;walls.push(...w);rising.length=0;};
- function preset(p:SandPreset){phys.reset();put([],[]);planTowers=[];planWalls=[];
-  for(const [x0,z0,x1,z1,r,depth] of p.digs??[]){const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(L/(r*.5)));for(let k=0;k<3;k++)for(let i=0;i<=n;i++)dig(x0+(x1-x0)*i/n,z0+(z1-z0)*i/n,r,depth/2.2);flush();}
-  for(const [x,z,h] of digBank(p.digs))pile(x,z,BANK_R,h);flush();
-  for(const w of p.walls)wallPath([[w[0],w[1]],[w[2],w[3]]],w[4]);for(const t of p.towers)tower(t[0],t[1],t[2]);planWalls=walls.slice();mine=false;}
+ const preset=(p:SandPreset)=>atOnce(presetSteps(p));function* presetSteps(p:SandPreset):SandSteps<void>{phys.reset();put([],[]);planTowers=[];planWalls=[];
+  for(const [x0,z0,x1,z1,r,depth] of p.digs??[]){const L=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(L/(r*.5)));for(let k=0;k<3;k++)for(let i=0;i<=n;i++)dig(x0+(x1-x0)*i/n,z0+(z1-z0)*i/n,r,depth/2.2);flush();yield;}
+  for(const [x,z,h] of digBank(p.digs))pile(x,z,BANK_R,h);flush();yield;
+  for(const w of p.walls){wallPath([[w[0],w[1]],[w[2],w[3]]],w[4]);yield;}for(const t of p.towers){tower(t[0],t[1],t[2]);yield;}planWalls=walls.slice();mine=false;}
  const plan:SandPlanApi={props:null,get canUndo(){return undo.length>0;},get mine(){return mine;},get castle(){return {towers:planTowers,walls:planWalls};},
   mark(){const k=undo.length;if(k>1&&undo[k-1].wave&&undo[k-2].wave)phys.release(undo.pop()!.shot);push(true);},begin(){open=push();},
   end(did){const e=open;open=null;if(!e)return;if(!did){const k=undo.indexOf(e);if(k>=0)undo.splice(k,1);phys.release(e.shot);return;}mine=true;planWalls=walls.slice();for(const p of planTowers){const t=towers.find(v=>Math.hypot(v.x-p.x,v.z-p.z)<.01);if(t)p.flag=t.flag;}},
@@ -198,8 +201,8 @@ export function createPhysicsEngine(ctx:SandEngineCtx):SandEngine|null{
   reset(p){settle();flush();open=null;const mend=phys.missing()>MEND_FROM||towers.filter(t=>t.alive).length<planTowers.length;push(false,true);if(mend){plan.props?.mend();phys.mend();put(planTowers.map(t=>({...t,alive:true})),planWalls);return 'mended';}
    const w=phys.waves.slice();plan.props?.home();preset(p);flush();phys.setWaves(w);return 'fresh';}};
  // every program once before the view opens: a tool's first use never waits for the graphics card (then the castle is loaded over it)
- try{const x=(X0+X1)/2,z=Z0+6;phys.reset();phys.stampTower(x,z,{...drum(1),top:1},1);phys.stampWall([[x,z,x+1,z]],[[0,1]],{edge:.2,h:.4,run:WALL_FRONT,side:WALL_SIDE,footH:WALL_FOOT,cren:CREN,gap:CREN_P},9);phys.dabs([[x,z+1,.1,9,0]],{r:.4,limit:DIG_FLOOR,rim:.6,mid:DIG_RING.mid,half:DIG_RING.half,keep:true},false);phys.dabs([[x,z+1,.1,9,0]],{r:.4,limit:MAX_UP,rim:.4,mid:DIG_RING.mid,half:DIG_RING.half},true);phys.even([[x,z],[x+.5,z]],.5,1,1);const shot=phys.snapshot();phys.addWave({t0:phys.time+.2,height:.1,length:1,speed:1,angle:0,phase:0});for(let i=0;i<4;i++)phys.advance(1/30);phys.restore(shot);phys.release(shot);phys.setWaves([]);pass(M.view,view);pass(M.foam,fb);}catch(e){console.error('sand warm-up',e);}
- preset(spot.preset);
+ try{const x=(X0+X1)/2,z=Z0+6;phys.reset();yield;phys.stampTower(x,z,{...drum(1),top:1},1);phys.stampWall([[x,z,x+1,z]],[[0,1]],{edge:.2,h:.4,run:WALL_FRONT,side:WALL_SIDE,footH:WALL_FOOT,cren:CREN,gap:CREN_P},9);phys.dabs([[x,z+1,.1,9,0]],{r:.4,limit:DIG_FLOOR,rim:.6,mid:DIG_RING.mid,half:DIG_RING.half,keep:true},false);phys.dabs([[x,z+1,.1,9,0]],{r:.4,limit:MAX_UP,rim:.4,mid:DIG_RING.mid,half:DIG_RING.half},true);phys.even([[x,z],[x+.5,z]],.5,1,1);yield;const shot=phys.snapshot();yield;phys.addWave({t0:phys.time+.2,height:.1,length:1,speed:1,angle:0,phase:0});for(let i=0;i<4;i++){phys.advance(1/30);yield;}phys.restore(shot);phys.release(shot);phys.setWaves([]);yield;pass(M.view,view);pass(M.foam,fb);yield;}catch(e){console.error('sand warm-up',e);}
+ yield* presetSteps(spot.preset);
  /** a lost picture context: the simulation brings its field back by itself (sandPhysics.ts); the undo copies are gone, the view is drawn again */
  const back=()=>{setTimeout(()=>{for(const e of undo)phys.release(e.shot);undo.length=0;open=null;foamFor=0;stale=true;},60);};renderer.domElement.addEventListener('webglcontextrestored',back);
  let gone=false;

@@ -11,7 +11,7 @@ import {fieldSurfaceHeight} from '../town/venues';
 import {createBugSwarm,type SwarmFrame} from './bugSwarm';
 
 export type WildBugFrame=SwarmFrame;
-export function createWildBugs(scene:T.Scene,floor:(x:number,z:number)=>number=fieldSurfaceHeight,seed?:number){
- return createBugSwarm(scene,{floor,seed});
+export function createWildBugs(scene:T.Scene,floor:(x:number,z:number)=>number=fieldSurfaceHeight,seed?:number,/** one model a frame (the island) */pace=false){
+ return createBugSwarm(scene,{floor,seed,pace});
 }
 export type WildBugs=ReturnType<typeof createWildBugs>;

@@ -58,6 +58,8 @@ const BB=load('lib/town/jobs/bugBook.ts'),B=load('lib/town/jobs/bugScout.ts'),SN
  const C=SI.SUMMIT_CENTER;
  step({x:0,z:0},5);assert.equal(wb.set,null,'nothing built far away (main island)');assert.equal(scene.children.length,0);
  const off={x:C.x+200,z:C.z};step(off);assert.equal(wb.count,12,'12 bugs out when nearing Summit Isle');assert.equal(scene.children.length,1);
+ {/* perf-dec23: the island's own swarm builds one model an update, then the same set */const sc=new T.Scene(),pw=createWildBugs(sc,()=>0,99,true);let k=0;for(;k<30&&!pw.set;k++)pw.update({dt:1/60,night:false,tier:0,reduced:false,busy:false,...off});
+  assert.equal(k,13,'12 models, one an update, then the set');assert.equal(pw.count,12);const names=r=>r.children[0].children.map(m=>m.name+':'+(m.geometry?.getAttribute('position')?.count??0)).join();assert.equal(names(sc),names(scene),'the same meshes as in one go');pw.dispose();assert.equal(sc.children.length,0);}
  const far=wb.far;assert(far.isInstancedMesh&&far.boundingSphere,'one far-silhouette draw with a fixed bound');
  assert(far.geometry.getAttribute('color'),'vertex colours, no textures');assert(!far.material.map);
  const f0=wb.farSteps;step(off,60);assert(wb.farSteps-f0>=13&&wb.farSteps-f0<=17,'15 Hz for bugs not close: '+(wb.farSteps-f0));

@@ -1,0 +1,19 @@
+// Android on a slow line (lib/town/packsLater.ts, Dec 23 2026): the new stadium from the second visit on. Quiet: one group at a time, never with Save-Data, stops
+// when hidden, marked only when all of it is there and only for this build.
+const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),ts=require('typescript'),R=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(R,f),'utf8');
+const js=(f,env='')=>env+ts.transpileModule(read(f),{compilerOptions:{module:1,target:9}}).outputText;
+const m={exports:{}};new Function('exports','require','module',js('lib/town/packsLater.ts'))(m.exports,()=>({}),m);const {fetchLater}=m.exports;
+(async()=>{const world=(o={})=>{const w={hidden:false,save:false,log:[],marked:0,notes:[],waits:[],ctrl:null,wake:null,running:0,...o};w.ports=steps=>({phone:()=>w.phone!==false,saveData:()=>w.save,hidden:()=>w.hidden,seen:()=>new Promise(r=>{w.wake=()=>{w.hidden=false;r();};}),watch(){const c=w.ctrl=new AbortController();return {signal:c.signal,off(){}};},
+   steps:steps.map((f,i)=>async s=>{assert.equal(++w.running,1,'one at a time');w.log.push(i);try{return await f(s,w);}finally{w.running--;}}),mark(){w.marked++;},note:s=>w.notes.push(s),pause:async ms=>{w.waits.push(ms);}});return w;},yes=async()=>true;
+ let w=world();assert.equal(await fetchLater(w.ports([yes,yes,yes])),true);assert.deepEqual(w.log,[0,1,2]);assert.equal(w.marked,1);
+ w=world({save:true});assert.equal(await fetchLater(w.ports([yes])),false);assert.deepEqual([w.log.length,w.marked],[0,0],'Save-Data: nothing at all');
+ w=world({phone:false});assert.equal(await fetchLater(w.ports([yes])),false);assert.equal(w.log.length,0,'not a touch screen: nothing');
+ w=world();assert.equal(await fetchLater(w.ports([async()=>{w.save=true;return true;},yes])),false);assert.deepEqual([w.log.length,w.marked],[1,0],'Save-Data switched on half way: stops');
+ w=world();let n=0;const p=fetchLater(w.ports([yes,async()=>{if(n++)return true;w.hidden=true;w.ctrl.abort();throw new Error('aborted');},yes]));await new Promise(r=>setTimeout(r,5));assert.deepEqual([w.log.join(),w.marked],['0,1',0],'hidden: it waits');w.wake();assert.equal(await p,true);assert.deepEqual([w.log.join(),w.marked,w.waits.length],['0,1,1,2',1,0],'back: the same group again, no failure counted');
+ w=world();assert.equal(await fetchLater(w.ports([yes,async()=>false,yes])),false);assert.deepEqual([w.log.join(),w.marked,w.waits.join()],['0,1,1,1',0,'15000,30000'],'a line that fails: three tries, no mark');
+ // the mark: this build only, and it stays of that kind; the ordinary one is as before
+ const store={},page=build=>{const x={exports:{}};new Function('exports','require','module','window','process',js('lib/prebuiltPath.ts'))(x.exports,()=>new Proxy({},{get:()=>()=>null}),x,{localStorage:{getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v;},removeItem:k=>{delete store[k];}},location:{search:''}},{env:{NEXT_PUBLIC_BUILD_ID:build}});return x.exports;};
+ const A=page('one'),B=page('two');assert.equal(A.packsWarmSeen(),false);A.notePacksWarm(true);assert.equal(A.packsWarmSeen(),true);assert.equal(B.packsWarmSeen(),false,'a new release: the speed rule asks again, no half-way device build of the new stadium');
+ A.notePacksWarm();assert.equal(B.packsWarmSeen(),false,'a pre-built visit does not turn it into the lasting kind');for(const k in store)delete store[k];A.notePacksWarm();assert.equal(B.packsWarmSeen(),true,'the ordinary mark is as before');
+ const src=read('lib/prebuiltPath.ts');assert.match(src,/registerStableHook\(\(\)=>notePrebuiltStable\(\)\)/);assert.match(src,/export function notePrebuiltStable\([^\n]*if\(decided\?\.why==='slow'\)void import\('\.\/town\/packsLater'\)/,'only on the slow path, after a minute of standing island (markStable, STABLE_MS)');assert.match(read('lib/playSession.ts'),/export const STABLE_MS=60_000/);
+ console.log('packs later: ok');})().catch(e=>{console.error(e);process.exit(1);});

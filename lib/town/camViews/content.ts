@@ -29,7 +29,7 @@ export const CONTENT={/** m of content distance per m of camera height above `fr
   *  ground distance): past it the haze is ~60 % and the sea frame + haze carry the horizon */landPhone:600,landDesk:900,
  /** CAM-P0h: the stadium's BAKED dress over its footprint drawn to this x the content distance (was: never hidden); the bowl's own shell
   *  (stadium2-*) stays to the far plane */stadium:1.5,/** bounding radius (m) above which a group is not "content" (land, sea, the bowl) */big:60,
- /** s between list rebuilds */scan:.25,/** s between scene walks (new objects) */walk:4} as const;
+ /** s between list rebuilds */scan:.25,/** s between scene walks (new objects) */walk:4,/** ms of a frame a walk may take */walkMs:1} as const;
 export const STADIUM_PAD=24;
 /** The content distance (m) for a camera `h` m over the ground. `base` = LOW_FAR for the device, `cap` = XS_CAP on the XS class. */
 export function contentDist(base:number,h:number,far:number,cap=Infinity,k:number=CONTENT.k){return Math.max(1,Math.min(far,cap,base+k*Math.max(0,h-CONTENT.from)));}
@@ -203,28 +203,33 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
   const bb=g0.boundingBox,w=g0.parameters?.width??(bb?bb.max.x-bb.min.x:0),h=g0.parameters?.height??(bb?bb.max.y-bb.min.y:0);if(!(w>0)||!(h>0))return;const A=g0.attributes.position.constructor,r=oceanRing(w/2,h/2,OCEAN_RING,OCEAN_RING,1400);
   const g=new g0.constructor();g.setAttribute('position',new A(new Float32Array(r.pos),3));g.setAttribute('normal',new A(new Float32Array(r.nr),3));g.setAttribute('uv',new A(new Float32Array(r.uv),2));for(const [k,a] of Object.entries(g0.attributes))if(!(k in g.attributes))g.setAttribute(k,new A(new Float32Array(8*a.itemSize),a.itemSize));/* any extra attribute the sea's program reads: zeros */g.setIndex(r.idx);g.computeBoundingSphere();
   const m=(ocean as unknown as {clone(rec:boolean):Node}).clone(false);(m as unknown as {geometry:unknown}).geometry=g;m.name='surrounding-ocean-far';m.visible=false;(sc as unknown as {add(o:Node):void}).add(m);ring=m;}
- function walk(sc:Node){const prev=new Map<Node,Item>();for(const it of items)prev.set(it.o,it);items=[];if(!ring)makeRing(sc);
+ /* perf-dec23: the walk over the whole scene (every CONTENT.walk s and whenever a streamed piece is added) runs at most CONTENT.walkMs a
+    frame: it was one frame's work (15 to 90 ms on a slow phone). Until it ends the list before stays in use; the very first is whole. */
+ let job:Generator<void,void,void>|null=null;
+ function runWalk(whole:boolean):boolean{const clock=whole||typeof performance==='undefined'?null:performance,t0=clock?clock.now():0;for(;;){if(job!.next().done){job=null;return true;}if(clock&&clock.now()-t0>CONTENT.walkMs)return false;}}
+ function* walk(sc:Node):Generator<void,void,void>{const list:Item[]=[];if(!ring)makeRing(sc);const n0=sc.children.length;
   /* fixed: a static batch (its stadium test once); a baked content / ground chunk over the bowl's footprint is the stadium's dress (kind 4) */
-  const put=(n:Node,kind:Kind,fixed:boolean)=>{const s=sphereOf(n);if(!s)return;const e=n.matrixWorld.elements;if(!fixed&&Math.hypot(s.x-e[12],s.z-e[14])>MOVER_OFF)return;const st=fixed&&kind!==3&&o.inStadium(s.x,s.z);const was=prev.get(n);items.push({o:n,kind:st?4:kind,r:s.r,ox:s.x-e[12],oy:s.y-e[13],oz:s.z-e[14],fixed,stadium:fixed?false:null,on:was?was.on:false,a:was?was.a:-1,fades:!fixed&&!!n.scale&&n.matrixAutoUpdate!==false});};
+  const put=(n:Node,kind:Kind,fixed:boolean)=>{const s=sphereOf(n);if(!s)return;const e=n.matrixWorld.elements;if(!fixed&&Math.hypot(s.x-e[12],s.z-e[14])>MOVER_OFF)return;const st=fixed&&kind!==3&&o.inStadium(s.x,s.z);list.push({o:n,kind:st?4:kind,r:s.r,ox:s.x-e[12],oy:s.y-e[13],oz:s.z-e[14],fixed,stadium:fixed?false:null,on:false,a:-1,fades:!fixed&&!!n.scale&&n.matrixAutoUpdate!==false});};
   const own=new Set(o.own?.()??[]);
   /* LIVE-1 (owner Dec 18, "the train is missing": in Behind you the carriages were not drawn, only their boards + passengers): the train
      cars are InstancedMeshes (frustumCulled off) under the wide root 'island-line-trains' (trainRunning.ts); their cars live in the
      instance matrices, so the sphere taken at the walk was where the train WAS, and the car was cut as "past the content distance".
      Never content: the train system's own root, and any unit that is or holds a dynamic instanced mesh (its owner places it each frame). */
   const dyn=(n:Node,d=0):boolean=>n.isInstancedMesh&&(n as unknown as {frustumCulled?:boolean}).frustumCulled===false||d<4&&n.children.some(c=>dyn(c,d+1));
-  for(const c of sc.children){if(c.isLight||c.isCamera||own.has(c)||c.name===TRAIN_ROOT)continue;/* CAM-P0k (owner 207: the exhibition's pitch was empty from the rim): the players' batches (playerBatch: frustumCulled off, refilled each frame wherever the players are; their sphere is stale) are never content */if(c.isInstancedMesh&&(c as unknown as {frustumCulled?:boolean}).frustumCulled===false)continue;if(c.name==='sky-dome'){const u=(c.material as {uniforms?:{uSoft?:{value:number}}}|undefined)?.uniforms?.uSoft;sky=u??null;continue;}
+  let steps=0;for(const c of sc.children.slice()){if(++steps%16===0)yield;if(c.isLight||c.isCamera||own.has(c)||c.name===TRAIN_ROOT)continue;/* CAM-P0k (owner 207: the exhibition's pitch was empty from the rim): the players' batches (playerBatch: frustumCulled off, refilled each frame wherever the players are; their sphere is stale) are never content */if(c.isInstancedMesh&&(c as unknown as {frustumCulled?:boolean}).frustumCulled===false)continue;if(c.name==='sky-dome'){const u=(c.material as {uniforms?:{uSoft?:{value:number}}}|undefined)?.uniforms?.uSoft;sky=u??null;continue;}
    if(FAR_LAND.test(c.name)){for(const u of c.children)put(u,3,true);continue;}if(KEEP.test(c.name)||isLandmark(c))continue;/* REL-10: the whole tier draws the full globe from anywhere */if(o.whole&&GLOBE_ROOT.test(c.name))continue;
    if(c.name.startsWith('island-chunk')){if(c.isMesh){const k=keyOf(c.material);put(c,LAND.test(k)?3:GROUND.test(k)?2:1,true);}continue;}
    const s=sphereOf(c);if(!s)continue;
    if(s.r<=CONTENT.big){if(!dyn(c))put(c,1,false);continue;}
    /* a wide root (the cars, the townsfolk, the boats): its direct children are the units */
-   for(const u of c.children){if(u.isLight||KEEP.test(u.name)||isLandmark(u))continue;const by=BY_NAME[u.name];if(by){put(u,by,true);continue;}if(dyn(u))continue;const su=sphereOf(u);if(su&&su.r<=CONTENT.big)put(u,1,false);}}
+   for(const u of c.children.slice()){if(++steps%16===0)yield;if(u.isLight||KEEP.test(u.name)||isLandmark(u))continue;const by=BY_NAME[u.name];if(by){put(u,by,true);continue;}if(dyn(u))continue;const su=sphereOf(u);if(su&&su.r<=CONTENT.big)put(u,1,false);}}
   /* HOT-3 (live Dec 18: the rooftop ramp's scale 3.1e-10, umbrella canopies gone after a jump): `fading` held the PREVIOUS walk's
      Item objects; the new walk's Item for the same node was added too, so one node was scaled twice in a render and the second
      restore put back the first's faded scale: it compounded every frame and stuck. A walk now carries each fade over to the new
      Item of its node (one Item per node) and drops the fades of nodes that left the tracked set. */
+  /* the units' state now (scans ran while this walk was under way) */const prev=new Map<Node,Item>();for(const it of items)prev.set(it.o,it);items=list;for(const it of items){const was=prev.get(it.o);if(was){it.on=was.on;it.a=was.a;}}
   {const by=new Map<Node,Item>();for(const it of items)if(!by.has(it.o))by.set(it.o,it);const was=[...fading];fading.clear();for(const it of was){const n=by.get(it.o);if(n)fading.add(n);}}
-  S.stats.items=items.length;}
+  S.stats.items=items.length;kids=n0;}
  const seen=new Set<Node>();
  /* REL-10: MID's time hold: the gate's clock (s) and when each baked batch was last within the content distance */
  let clk=0;const lastIn=new Map<Node,number>();
@@ -281,9 +286,10 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
   shown=now;primed=true;}
  return {S,
   /** Per frame (camViews post): `on` = a low view is drawn; `D` its content distance; `far0` the camera's far plane. */
-  frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){if(!on&&S.on){primed=false;lx=NaN;px=NaN;snapT=0;seen.clear();farL?.off();/* HOT-3: a view that starts again takes every unit as it stands (no fades) */for(const it of items)it.a=-1;fading.clear();}S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0,o.phone);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;
+  frame(sc:Node,cam:{position:V3},on:boolean,D:number,far0:number,dt:number){if(!on&&S.on){job=null;primed=false;lx=NaN;px=NaN;snapT=0;seen.clear();farL?.off();/* HOT-3: a view that starts again takes every unit as it stands (no fades) */for(const it of items)it.a=-1;fading.clear();}S.on=on;S.cam=cam;if(!on)return;scene=sc;S.D=D;const f=contentFog(D,far0,o.phone);S.fogNear=f.near;S.fogFar=f.far;S.ground=f.ground;
    walkT-=dt;/* CAM-P0h: new top-level objects (a streamed area's chunks after a take-off / a teleport: 70+ batches drawn to the horizon until the next walk) start a walk at once (at most one each 0.5 s) */
-   if(walkT<=0||!items.length||sc.children.length!==kids&&walkT<CONTENT.walk-.5){walkT=CONTENT.walk;walk(sc);kids=sc.children.length;scanT=0;lx=NaN;{const live=new Set(items.map(i=>i.o));for(const n of [...seen])if(!live.has(n))seen.delete(n);}}
+   if(!job&&(walkT<=0||!items.length||sc.children.length!==kids&&walkT<CONTENT.walk-.5)){walkT=CONTENT.walk;job=walk(sc);}
+   if(job&&runWalk(!items.length)){scanT=0;lx=NaN;{const live=new Set(items.map(i=>i.o));for(const n of [...seen])if(!live.has(n))seen.delete(n);}}
    {const c=cam.position,j=!Number.isNaN(px)&&Math.hypot(c.x-px,c.y-py,c.z-pz)>JUMP.dist;px=c.x;py=c.y;pz=c.z;if(j){snapT=JUMP.snap;for(const it of fading)it.a=it.on?1:0;fading.clear();scanT=0;}else if(snapT>0)snapT-=dt;}
    clk+=dt;scanT-=dt;if(scanT<=0){const el=CONTENT.scan-scanT;scanT=CONTENT.scan;scan(cam.position.x,cam.position.y,cam.position.z,el);}
    /* POP-1: the fading units' alphas (only those: a handful at a time) */for(const it of fading){it.a=fadeStep(it.a,it.on,dt);if(it.a>=1&&it.on||it.a<=0&&!it.on)fading.delete(it);}S.stats.fading=fading.size;},

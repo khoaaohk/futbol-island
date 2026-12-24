@@ -103,10 +103,13 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
   if(!probe)return {land:-1,word:-1,rim:-1,ok:true};probe.clearRect(0,0,ATLAS_CHECK.sw,ATLAS_CHECK.sh);probe.drawImage(canvas,0,0,A.w,A.h,0,0,ATLAS_CHECK.sw,ATLAS_CHECK.sh);
   return atlasCheck(probe.getImageData(0,0,ATLAS_CHECK.sw,ATLAS_CHECK.sh).data);}
  /** paint the whole atlas, check it (one retry), then (once the texture's colour space is set: step 2) upload it in this same task */
- function repaint(){painted=data;paintAll();let r=checkAtlas();
+ function repaint(){painted=data;paintedFont=fontReady();paintAll();let r=checkAtlas();
   if(!r.ok){retried++;paintAll();const r2=checkAtlas();console.info('globe:atlas retry',JSON.stringify({first:r,then:r2}));r=r2;}
   stats.atlas=r;stats.atlas.retries=retried;stats.uploads++;if(!stats.firstUpload)stats.firstUpload=+(performance.now()-stats.mountedAt).toFixed(0);if(data&&!stats.dataUpload)stats.dataUpload=+(performance.now()-stats.mountedAt).toFixed(0);if(map){map.needsUpdate=true;if(bandMat)renderer.initTexture(map);}}
- let dirty=false,fontRedraws=0;const onRestore=()=>{dirty=true;},onFont=()=>{if(fontRedraws<2){fontRedraws++;dirty=true;}}/* a late web font: at most 2 redraws */,onVisible=()=>{if(document.visibilityState==='visible')dirty=true;};
+ /* perf-dec23: 'loadingdone' comes for ANY font of the page (a HUD weight, a room's face): only a paint made WITHOUT its own font is done
+    again (each whole paint is a 130 ms+ stop on a slow phone, right at the stadium) */
+ let paintedFont=true;const fontReady=()=>{try{const f=(document as Document&{fonts?:FontFaceSet}).fonts;return !f?.check||f.check(font(104),'FUTBOL ISLAND PLAYERS 0123456789');}catch{return false;}},fontOk=()=>paintedFont;
+ let dirty=false,fontRedraws=0;const onRestore=()=>{dirty=true;},onFont=()=>{if(!fontOk()&&fontRedraws<2){fontRedraws++;dirty=true;}}/* a late web font: at most 2 redraws */,onVisible=()=>{if(document.visibilityState==='visible')dirty=true;};
  renderer.domElement.addEventListener('webglcontextrestored',onRestore);document.addEventListener('visibilitychange',onVisible);(document as Document&{fonts?:FontFaceSet}).fonts?.addEventListener?.('loadingdone',onFont);
  // ---- geometry ----------------------------------------------------------------------------------------------------------------------
  function screensGeo(){const K=A.card,parts:T.BufferGeometry[]=[];G.kiosks.forEach((k,i)=>{const q=new T.PlaneGeometry(1.62,1.52),uv=q.getAttribute('uv') as T.BufferAttribute;
@@ -163,11 +166,15 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
    uCream:{value:col(C.cream)},uGold:{value:col(C.gold)},uInk:{value:col(C.ink)},uRim:{value:col(C.rim)},uGrid:{value:col(C.grid)}}]),vertexShader:SPHERE_VS,fragmentShader:SPHERE_FS});}
  function makeGlowMat(){return new T.ShaderMaterial({name:'s2-globe-glow',transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
    uniforms:{uPoint:{value:col(C.point)},uArc:{value:col(C.arc)},uLoop:{value:col(C.loop)},uBeam:{value:col(C.beam)},uLandC:{value:col(C.land)},uSea:{value:col(C.ocean)}},vertexShader:GLOW_VS,fragmentShader:GLOW_FS});}
+ /* perf-dec23b: the paint itself stays whole (above), but its letters are met one size a frame before it: the face's first use at each size was
+    most of the 142 ms stop at the stadium. Drawn on the map half, which the paint fills black first */
+ const LETTERS:readonly (readonly [number,string])[]=[[104,'FUTBOL ISLAND'],[34,'PLAYERS FROM ALL OVER THE WORLD ★ FUTBOL ISLAND'],[30,'COUNTRIES PLAYER VISITS GAMES PLAYED MINUTES CARDS COLLECTED: 0123456789,…'],[64,'0123456789,…'],[22,'COUNTRIES PLAYER VISITS GAMES PLAYED MINUTES CARDS COLLECTED:'],[16,'Tap to see more']];let letters=0;
  // ---- paced preparation: one step per animation frame (uploads, builds and links spread over calm frames, never at first sight) ----
  const tick=()=>{raf=0;if(gone)return;const t0=performance.now();let wait=false;
   if(step===0){/* globe-ios: the atlas's font ready first (fillText with a font still loading draws a fallback / nothing on iOS); <= 300 ms, then the UI sans; a font that lands later redraws (fonts 'loadingdone') */
    if(fontWait===0){fontWait=1;const fs=(document as Document&{fonts?:FontFaceSet}).fonts;const go=()=>{fontWait=2;};if(!fs)go();else{Promise.race([fs.load(font(104),'FUTBOL ISLAND').then(()=>fs.ready),new Promise(r=>setTimeout(r,300))]).then(go,go);}}
-   if(fontWait<2){raf=requestAnimationFrame(tick);return;}}
+   if(fontWait<2){raf=requestAnimationFrame(tick);return;}
+   if(letters<LETTERS.length){const [px,s]=LETTERS[letters++];g.font=font(px);g.fillStyle='#000';g.textBaseline='middle';g.textAlign='left';g.fillText(s,0,66);raf=requestAnimationFrame(tick);return;}}
   else if(step===1){map=new T.CanvasTexture(canvas);map.name='s2-globe-atlas';map.wrapS=T.RepeatWrapping;map.wrapT=T.ClampToEdgeWrapping;
    map.anisotropy=1;map.generateMipmaps=false;map.minFilter=T.LinearFilter;/* 1024 x 512 RGBA8 = 2 MB on the GPU, no mip chain (the owner's memory limit) */uni.uMap.value=map;}
   else if(step===2){if(!pond&&pondTries<10&&!seekPond(2)){raf=requestAnimationFrame(tick);return;}/* round4-Q6: the pond's material, a slice a frame */

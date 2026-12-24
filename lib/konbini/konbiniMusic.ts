@@ -1,3 +1,4 @@
+import {renderNow,renderPaced} from '../audio/renderPaced';
 import type {KonbiniShop} from './food';
 /**
  * In-store music (user, Sep 29 2026: "for the store, it needs to have its own music playing"). ORIGINAL loops composed for this
@@ -25,7 +26,8 @@ export const KONBINI_TRACKS:Record<KonbiniShop,{bpm:number;swing:number;roots:nu
           77,null,81,79,77,null,76,74, 74,72,69,72,74,null,77,null, 79,77,74,70,74,77,79,null, 81,79,76,72,null,76,77,null]},
 };
 /** Render one loop into a buffer (mono, 22.05 kHz, ~19–22 s). Deterministic. */
-export function renderKonbiniLoop(context:Ctx,shop:KonbiniShop):Buf{
+export const renderKonbiniLoop=(context:Ctx,shop:KonbiniShop):Buf=>renderNow(konbiniLoopSteps(context,shop));
+function* konbiniLoopSteps(context:Ctx,shop:KonbiniShop):Generator<undefined,Buf,void>{
  const T=KONBINI_TRACKS[shop],rate=22050,beat=60/T.bpm,bars=T.roots.length,length=beat*4*bars,buffer=context.createBuffer(1,Math.round(rate*length),rate),out=buffer.getChannelData(0);
  const at=(eighth:number)=>(eighth*.5+(eighth%2?T.swing*.5:0))*beat;
  function tone(start:number,dur:number,midi:number,level:number,kind:'epiano'|'marimba'|'bass'|'steel'|'pluck'){
@@ -47,11 +49,13 @@ export function renderKonbiniLoop(context:Ctx,shop:KonbiniShop):Buf{
   const chord=[r+12,r+12+third,r+19];
   if(shop==='main'){for(const k of [0,2])chord.forEach((m,i)=>tone(b0+k*beat+i*.012,beat*1.6,m,.055,'epiano'));for(let e=1;e<8;e+=2)tone(b0+e*beat*.5,beat*.3,chord[e%3]+12,.035,'marimba');}
   else{for(const k of [0,1.5,2.5,3])chord.forEach((m,i)=>tone(b0+k*beat+i*.018,beat*.9,m,.05,'pluck'));}
+  yield;
   // shaker: soft deterministic noise on the off-beats
   for(let e=0;e<8;e++){if(e%2===0&&shop==='main')continue;const s=Math.round((b0+at(e))*rate);for(let n=0;n<rate*.03;n++)out[(s+n)%out.length]+=noise()*Math.exp(-n/rate*120)*.018;}
  }
- T.melody.forEach((m,i)=>{if(m===null)return;tone(at(i),beat*.45,m,i%8===0?.1:.075,shop==='cay'?'steel':'marimba');});
- let peak=0;for(let n=0;n<out.length;n++)peak=Math.max(peak,Math.abs(out[n]));const scale=.7/Math.max(.7,peak);
+ for(let i=0;i<T.melody.length;i++){const m=T.melody[i];if(i%6===0)yield;if(m===null)continue;tone(at(i),beat*.45,m,i%8===0?.1:.075,shop==='cay'?'steel':'marimba');}
+ yield;
+ let peak=0;for(let n=0;n<out.length;n++)peak=Math.max(peak,Math.abs(out[n]));const scale=.7/Math.max(.7,peak);yield;
  for(let n=0;n<out.length;n++)out[n]*=scale*Math.min(1,n/(rate*.004),(out.length-1-n)/(rate*.004));
  return buffer;
 }
@@ -60,13 +64,13 @@ export function renderKonbiniLoop(context:Ctx,shop:KonbiniShop):Buf{
 type Gain={gain:{value:number;cancelScheduledValues:(t:number)=>void;setValueAtTime:(v:number,t:number)=>void;linearRampToValueAtTime:(v:number,t:number)=>void};connect:(n:unknown)=>void;disconnect:()=>void};
 type Source={buffer:unknown;loop:boolean;connect:(n:unknown)=>void;disconnect:()=>void;start:()=>void;stop:()=>void};
 export type MusicContext=Ctx&{state:string;currentTime:number;destination:unknown;createGain:()=>Gain;createBufferSource:()=>Source;resume:()=>Promise<void>;suspend:()=>Promise<void>;close?:()=>Promise<void>};
-export type MusicPorts={context:()=>MusicContext|null;settings:()=>{enabled:boolean;volume:number};hidden:()=>boolean;now:()=>number;
+export type MusicPorts={context:()=>MusicContext|null;settings:()=>{enabled:boolean;volume:number};hidden:()=>boolean;now:()=>number;/** make the loop a few ms at a time, start when it is there (the store's page) */paced?:boolean;
  setTimer:(fn:()=>void,ms:number)=>unknown;clearTimer:(id:unknown)=>void};
 /** Only one store loop may ever exist (React StrictMode double-mounts in dev): a new controller disposes the previous one. */
 let live:{dispose:()=>void}|null=null;
 export function createKonbiniMusic(shop:KonbiniShop,ports:MusicPorts){
  live?.dispose();
- let ctx:MusicContext|null=null,gain:Gain|null=null,source:Source|null=null,buffer:Buf|null=null,disposed=false,idle=false,ducked=false,idleTimer:unknown=null;
+ let ctx:MusicContext|null=null,gain:Gain|null=null,source:Source|null=null,buffer:Buf|null=null,disposed=false,idle=false,ducked=false,idleTimer:unknown=null,stopRender:(()=>void)|null=null;
  const debug={track:KONBINI_TRACKS[shop].name,shop,playing:false,idle:false,hidden:false,muted:false,ducked:false,contextState:'none',starts:0,disposed:false};
  const level=()=>{const s=ports.settings();return s.enabled?s.volume*(ducked?.3:1):0;};
  function ramp(to:number,seconds:number){if(!ctx||!gain)return;const t=ctx.currentTime;gain.gain.cancelScheduledValues(t);gain.gain.setValueAtTime(gain.gain.value,t);gain.gain.linearRampToValueAtTime(to,t+seconds);}
@@ -74,6 +78,7 @@ export function createKonbiniMusic(shop:KonbiniShop,ports:MusicPorts){
  function start(){
   if(disposed)return;const s=ports.settings();debug.muted=!s.enabled;if(!s.enabled||s.volume<=0){sync();return;}
   ctx??=ports.context();if(!ctx)return;if(ctx.state==='suspended')void ctx.resume().catch(()=>{});
+  if(!source&&!buffer&&ports.paced){debug.playing=true;armIdle();sync();stopRender??=renderPaced(konbiniLoopSteps(ctx,shop),b=>{buffer=b;stopRender=null;if(!disposed&&!idle&&!ports.hidden())start();});return;}
   if(!source){buffer??=renderKonbiniLoop(ctx,shop);gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(gain);source.start();debug.starts++;}
   debug.playing=true;ramp(level(),KONBINI_MUSIC_FADE_IN);armIdle();sync();
  }
@@ -83,10 +88,10 @@ export function createKonbiniMusic(shop:KonbiniShop,ports:MusicPorts){
   input(){if(disposed)return;if(idle||!debug.playing){idle=false;start();}else armIdle();},
   start,
   /** Tab hidden: fade out and suspend; visible again: resume. */
-  visibility(){if(!ctx||disposed)return;if(ports.hidden()){ramp(0,.15);void ctx.suspend().catch(()=>{}).then(sync);}else if(!idle){void ctx.resume().catch(()=>{});ramp(level(),.4);armIdle();}sync();},// already idle: stay suspended until the next input (code review finding 8)
+  visibility(){if(!ctx||disposed)return;if(ports.hidden()){ramp(0,.15);void ctx.suspend().catch(()=>{}).then(sync);}else if(!idle){void ctx.resume().catch(()=>{});if(buffer&&!source)start();ramp(level(),.4);armIdle();}sync();},// already idle: stay suspended until the next input (code review finding 8)
   /** Duck under the layered reveal and the cashier's chat. */
   duck(on:boolean){if(ducked===on)return;ducked=on;if(!idle)ramp(level(),.25);sync();},
-  dispose(){if(disposed)return;disposed=true;if(live===controller)live=null;debug.disposed=true;debug.playing=false;if(idleTimer!==null)ports.clearTimer(idleTimer);try{source?.stop();}catch{/* already stopped */}source?.disconnect();gain?.disconnect();source=null;gain=null;
+  dispose(){if(disposed)return;disposed=true;stopRender?.();stopRender=null;if(live===controller)live=null;debug.disposed=true;debug.playing=false;if(idleTimer!==null)ports.clearTimer(idleTimer);try{source?.stop();}catch{/* already stopped */}source?.disconnect();gain?.disconnect();source=null;gain=null;
    const c=ctx;ctx=null;if(c){debug.contextState='closing';void (c.close?c.close():c.suspend()).catch(()=>{}).then(()=>{debug.contextState=c.state;});}},
   get debug(){if(ctx)debug.contextState=ctx.state;return {...debug};},
  };
