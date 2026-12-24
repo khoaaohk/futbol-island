@@ -33,14 +33,15 @@ export function boardGeometry(rows=20,cols=8){
  seen.forEach(same=>{if(same.length>1){let x=0,y=0,z=0;for(const i of same){x+=N.getX(i);y+=N.getY(i);z+=N.getZ(i);}const l=Math.hypot(x,y,z);if(l<.2){x=y=0;z=-1;}const m=1/Math.hypot(x,y,z);for(const i of same)N.setXYZ(i,x*m,y*m,z*m);}});
  return g;}
 /** Deck (left half) and underside (right half): cream, one stripe, a football's patches round the middle. */
-function boardPicture(c:BoardColours){const k=document.createElement('canvas');k.width=256;k.height=512;const g=k.getContext('2d')!;
+/** One picture for one or more boards, side by side: everybody rides the same kind of board (rideFriends.ts). */
+export function boardPicture(...boards:BoardColours[]){const k=document.createElement('canvas');k.width=256*boards.length;k.height=512;const g=k.getContext('2d')!;boards.forEach((c,at)=>{g.save();g.translate(256*at,0);
  const patch=(x:number,y:number,r:number,turn:number)=>{g.beginPath();for(let i=0;i<5;i++){const a=turn+i*Math.PI*.4;g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r*.98);}g.closePath();g.fill();};
  g.fillStyle=c.deck;g.fillRect(0,0,128,512);g.fillStyle=c.stripe;g.fillRect(128,0,128,512);
  g.fillStyle=c.stripe;g.fillRect(0,0,128,92);g.fillRect(0,440,128,72);g.fillRect(58,92,12,348);
  g.fillStyle=c.deck;g.beginPath();g.arc(64,176,47,0,7);g.fill();g.fillStyle=c.patch;patch(64,176,17,-Math.PI/2);g.strokeStyle=c.patch;g.lineWidth=5;g.save();g.beginPath();g.arc(64,176,47,0,7);g.clip();
  for(let i=0;i<5;i++){const a=-Math.PI/2+i*Math.PI*.4;g.beginPath();g.moveTo(64+Math.cos(a)*16,176+Math.sin(a)*16);g.lineTo(64+Math.cos(a)*36,176+Math.sin(a)*36);g.stroke();patch(64+Math.cos(a)*45,176+Math.sin(a)*45,15,a+Math.PI);}
  g.restore();g.beginPath();g.arc(64,176,47,0,7);g.stroke();
- g.fillStyle=c.deck;for(let i=0;i<3;i++)patch(192,150+i*110,22,-Math.PI/2);
+ g.fillStyle=c.deck;for(let i=0;i<3;i++)patch(192,150+i*110,22,-Math.PI/2);g.restore();});
  const t=new T.CanvasTexture(k);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 
 const DROPS=260,CAVE=520,mix=(a:number,b:number,k:number)=>a+(b-a)*k,ease=(v:number)=>{v=clamp(v,0,1);return v*v*(3-2*v);};
@@ -49,7 +50,7 @@ const DROP_VERT=`attribute vec3 at,way;attribute vec3 look;varying vec2 q;varyin
 // The tunnel's own drops (look.z = 2): cave = how much, wave height, the surfer's z and D; run = time, metres gone by, direction.
 void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;
  if(roof){float H=cave.y,kind=way.x,g=5.5,span=H*3.6,T0=sqrt(2.*.85*H/g)*mix(.95,1.25,way.y),c=run.x/T0+way.z*7.,turn=floor(c),p=fract(c),r=fract(at.x+turn*.618),r2=fract(at.y+turn*.7549);
-  float dz=mod(at.z*span-run.y+turn*.37*span,span)-span*.42,D=cave.w+dz/H,d=clamp(-D,0.,2.),t=p*T0;vec2 tip=vec2(.55+.5*d,1.03-.1*d-.36*max(0.,d-.55))*H;float z=cave.z+run.z*dz,s=(.006+.02*pow(way.y,5.))*sqrt(H/2.8),y,x,life=smoothstep(0.,.08,p);
+  float dz=mod(at.z*span-run.y+turn*.37*span,span)-span*.42,D=cave.w+dz/H,d=clamp(-D,0.,2.),t=p*T0;vec2 tip=vec2(.55+.5*d,1.03-.1*d-.36*max(0.,d-.55))*H;float z=cave.z+run.z*dz,s=(.006+.008*pow(way.y,5.))*sqrt(H/2.8),y,x,life=smoothstep(0.,.08,p);
   if(kind<.5){// the torn curtain at the lip: strings, then beads
    x=tip.x+(r-.5)*.09*H+.25*t;y=tip.y-.03*H-.5*g*t*t-.3*t;w=vec3(.25,-g*t-1.6,-.6*run.z);s*=1.25;life*=step(-1.75,D)*smoothstep(.12,-.15,D)*(.35+.65*smoothstep(-1.7,-.6,D));}
   else if(kind<1.5){float u=mix(.12,.9,r);x=mix(.06*H,tip.x*.92,u);y=(.60+.24*(1.-pow(abs(2.*u-1.),2.)))*H-.5*g*t*t;w=vec3(0.,-g*t-.4,-1.2*run.z);life*=smoothstep(-.1,-.5,D)*step(r2,.86);}
@@ -58,7 +59,7 @@ void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;
   else{x=mix(.25*H,tip.x*.8,r);y=mix(.25,.72,r2)*H+.1*t;w=vec3(0.);s=.42*H*(.35+.4*way.y);life=sin(3.14159*p)*smoothstep(.1,-.5,D)*.55*(.4+.6*smoothstep(-1.8,-.5,D));}
   a=vec3(x,y,z);if(kind<2.5&&y<0.)life=0.;L=vec3(s*step(.01,life)*step(.02,cave.x),look.y,life*cave.x);if(distance(a,cameraPosition)<.4)L.x=0.;}
  vec4 p=viewMatrix*vec4(a,1.);/* the tunnel's breath hangs behind you, never over you */clear_=L.y>.95?smoothstep(.4,2.2,-p.z+(viewMatrix*vec4(me,1.)).z):1.;bool sheet=abs(L.y-.5)<.1;vec3 v=(viewMatrix*vec4(w,0.)).xyz;float soft=L.y,s=L.x*smoothstep(mix(roof?.9:2.,.35,soft),mix(roof?2.4:5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
- float draw=mix(1.+min(l*.26,2.6),1.,soft);s=min(s,(sheet?.13:mix(roof?.0042:.006,.6,soft))*-p.z);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw)*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
+ float draw=mix(1.+min(l*.26,roof?1.1:2.6),1.,soft);s=min(s,(sheet?.13:mix(roof?.0026:.006,.6,soft))*-p.z);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw)*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
  long_=draw;at0=float(gl_InstanceID%13);q=position.xy;k=vec2(soft,L.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
 const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_,at0,clear_;uniform vec3 foam,shade,sun;uniform sampler2D tex;
 void main(){
@@ -130,7 +131,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  const tear=(s:State,k:number)=>{const run=s.spec.dir*s.v,c=Math.sqrt(big);for(let i=0;i<22+8*k;i++){const u=i/(22+8*k),e=i%2?-1:1;/* a curtain: the later a drop left the lip, the higher it still flies */ball(s.pos.x-s.nose.x*(1.1-.9*u)+e*.16,s.pos.y-.05-s.nose.y*(1.1-.9*u),s.pos.z-s.nose.z*(1.1-.9*u),e*(.3+.5*rnd())-.3,(1.2+(3.4+2*k)*u)*(.85+.3*rnd()),run*(.5+.45*u),(.09+.11*rnd())*c,.44+.36*u);torn();}for(let i=0;i<40;i++)spray(s.pos.x-s.nose.x*rnd(),s.pos.y,s.pos.z-s.nose.z*rnd(),(rnd()-.6)*2.4,2+(2+2*k)*rnd(),run*(.4+.5*rnd()),.012+rnd()*rnd()*.04);};
  /** The landing: a wing of white water to each side of the board. */
  const wings=(s:State,k:number)=>{const run=s.spec.dir*s.v,c=Math.sqrt(big);r.crossVectors(n.set(s.normal.x,s.normal.y,s.normal.z),f.set(s.nose.x,s.nose.y,s.nose.z));for(let i=0;i<84;i++){const e=i%4<2?1:-1,u=rnd()*1.5-.9,p=1.2+(1.6+k)*rnd(),x=s.pos.x+f.x*u+r.x*e*.26,y=s.pos.y+f.y*u+r.y*e*.26,z=s.pos.z+f.z*u+r.z*e*.26,vx=r.x*e*p+n.x*.8,vy=r.y*e*p+1.3+(1.4+1.3*k)*rnd(),vz=r.z*e*p+run*(.55+.3*rnd());if(i%2===0){ball(x,y,z,vx,vy*.8,vz,(.12+.17*rnd())*c,.6+.35*rnd());torn();}else spray(x,y,z,vx*1.2,vy*1.2,vz,.012+rnd()*rnd()*.04);}};
- return{root,pose,board,wash,burst,spit,fan,tear,wings,spray,
+ return{root,pose,board,wash,/** the foam's picture, for the friends' wash too */lather:lather.texture,burst,spit,fan,tear,wings,spray,
   update(s:State,dt:number,reduced:boolean,own:boolean/** the lens is at the surfer's own head */){
    dt=Math.min(dt,.05);big=Math.pow(Math.max(1,s.spec.H/2.8),.55);/* seen from further away: bigger drops */const dir=s.spec.dir,riding=s.phase==='ride'||s.phase==='popup'||s.phase==='kickout'||s.phase==='lift'||s.phase==='air';
    tilt.v+=((riding?.3:0)-tilt.v)*(1-Math.exp(-dt*6));

@@ -7981,3 +7981,7 @@ The picture under the wave (lib/surf/duckWorld.ts) is a scene of its own that is
 ## Surf: slow-motion flight (Dec 23 2026, branch surf-duck, not deployed)
 
 The fifth camera choice (lib/surf/rideShot.ts) reuses the duck dive's scene while the lens is inside the wave, so there is again one scene a picture and no second pass. Only additions: a see-through twin of the wave's skin (compiled with the rest while waiting) and one draw of 22 drops for about 2 s. Measured on the shared, busy Mac (not a phone, says nothing about heat): 19 draws and 60k triangles inside the wall, 65k on the small wave, against 15 draws and 58k in the tunnel view just before; 8.4 to 10.3 ms against 7.3 to 9.9 ms; slowest picture of a whole flight in real time 18.5 ms. Tests: `node tests/surf-shot.cjs`.
+
+## Surf water, lip edge and spray (Dec 23 2026, branch surf-water, not deployed)
+
+The see-through ribbon under the lip (surf-mist) is replaced by an uneven edge in the wave's own mesh and by spray inside the existing `surf-drops` draw; no draw was added. Mist and tufts at the lip use one texture look-up and no lighting. Bare water on the Mac GPU at 390x760, ratio 2, phone tier, against 374c94b99, one run: tunnel +44 %, beach +43 % (before this change +39 % and +38 %). The +35 % goal is not reached, and nothing was measured on an iPhone.

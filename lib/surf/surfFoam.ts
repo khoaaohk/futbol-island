@@ -15,9 +15,9 @@ import { BODY_FRAG, BODY_VERT, LUMP_FRAG, LUMP_VERT, SPRAY_FRAG, SPRAY_VERT } fr
 
 /** Rings round and along the body; lumps; bursts (inside, beach side, crown, blown puffs); beads (lip, bursts, broken wave). */
 const SIZE = [
-  { around: 28, along: 150, lumps: 260, spray: [16, 30, 38, 6], beads: [50, 130, 60] },
-  { around: 24, along: 120, lumps: 200, spray: [12, 22, 28, 5], beads: [24, 70, 30] },
-  { around: 20, along: 88, lumps: 100, spray: [8, 14, 16, 3], beads: [8, 30, 12] },
+  { around: 28, along: 150, lumps: 260, spray: [16, 30, 38, 6], beads: [1200, 130, 60] },
+  { around: 24, along: 120, lumps: 200, spray: [12, 22, 28, 5], beads: [480, 70, 30] },
+  { around: 20, along: 88, lumps: 100, spray: [8, 14, 16, 3], beads: [160, 30, 12] },
 ];
 /** The soft edge goes into the coverage only; the picture's own alpha stays 1. Otherwise the page behind the canvas (light blue) is added along every edge on iPhones: bright cyan hairlines. */
 const COVER = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor } as const;

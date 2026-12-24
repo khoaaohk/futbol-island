@@ -77,7 +77,7 @@ export function createDuck(){
 }
 export type Duck=ReturnType<typeof createDuck>;
 /** The broken wave that rolls in for you to dive under: after a fall and between rides, one now and then. */
-export const guestWave=(dir:1|-1):WaveSpec=>({H:2.4,hollow:1,peelSpeed:4.4,tunnelLen:2.6,dir});
+export const guestWave=(dir:1|-1):WaveSpec=>({H:2.4,hollow:1,peelSpeed:5.1/* the patterns of the water lean by peel / wave speed in sixths: the same as on every other wave */,tunnelLen:2.6,dir});
 /** Where along that wave you sit: in the white water, well behind its tunnel. */
 export const GUEST_D=-1.7-2.6-4.6;
 /** One calm line about football, after a dive (rotates). */
