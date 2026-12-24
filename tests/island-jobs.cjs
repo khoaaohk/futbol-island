@@ -372,7 +372,7 @@ function environment(shared){
   const snacks=await w3.payJob('match-day-snacks','Match-day snacks',60);assert.equal(snacks.coins-snacks.bonus,JOB_BASE_PAY['match-day-snacks']);assert(snacks.credited>0,'Match-day snacks pays');same(snacks.goods,[]);assert.equal(M.basketCount(mkt.read()),3);}
 
  // ---- Selling farm produce (Rosa's stand and the farm stand share ONE market state, allowance and Training meter) ----
- {for(const id of ['banana','mango','pepper','greens','sweet-potato']){const g=goods.goodById(id);assert(g&&g.kind==='produce'&&g.price>=1&&g.price<=2,`${id} is fairly priced produce (1–2 coins since 14 Oct 2026)`);assert(g.lesson.length<=85,`${id} lesson ≤ 85 chars (${g.lesson.length})`);assert.match(g.source,/^https:\/\//);}
+ {for(const id of ['banana','mango','pepper','greens','sweet-potato']){const g=goods.goodById(id);assert(g&&g.kind==='produce'&&g.price>=1&&g.price<=2,`${id} is fairly priced produce (1–2 coins since 14 Oct 2026)`);assert(g.lesson.length<=85,`${id} lesson ≤ 85 chars (${g.lesson.length})`);assert.match(SOURCES.GOOD_LESSON_SOURCES[g.id],/^https:\/\//);}
   let st=null;const mk=M.createMarket({read:()=>st,write:v=>{st=JSON.parse(JSON.stringify(v));},credit:async(i,a)=>a,now:()=>t0});
   mk.grant('k',[{id:'mango',count:2},{id:'banana',count:1}]);assert.equal(mk.quote('produce').coins,2*2+1);assert.equal((await mk.sell('produce')).coins,5);
   mk.gather('strawberry',16);await mk.sell('produce');assert.equal(mk.read().soldToday,5+8,'16 strawberries: 4 + 4 × ½ + 8 × ¼');

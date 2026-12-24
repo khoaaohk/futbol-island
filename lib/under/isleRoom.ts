@@ -40,7 +40,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  const from={p:new T.Vector3(),q:new T.Quaternion(),fov:40},p=new T.Vector3(),e0=new T.Euler(),e1=new T.Euler(),off=new T.Vector3(),F=new T.Vector3(),R=new T.Vector3(),V=new T.Vector3(),one=new T.Vector3(1,1,1),rise=createRise();
  let keep=false,k=0,glassNow:0|.5|1=0,clock=0,sent=0,deepest=0,played=0;
  const near=(a:number,b:number)=>{let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d;};
- const lens=(c:T.PerspectiveCamera,dt:number)=>{clock+=dt;
+ const lens=(c:T.PerspectiveCamera,dt:number)=>{clock+=dt;if(moved){c.fov=moved;moved=0;c.updateProjectionMatrix();}
   if(phase==='in'||phase==='out'||phase==='play'&&k<1){t+=Math.min(dt,.05);
    if(phase!=='play'){town.updateMatrixWorld();town.matrixWorld.decompose(from.p,from.q,one);from.p.x-=ORIGIN.x;from.p.y-=SEA_LEVEL;from.p.z-=ORIGIN.z;from.fov=town.fov;}
    k=phase==='out'?1-ease((t-DIP.settle)/DIP.out):ease(t/DIP.in);if(calm)k=phase==='out'?(t<DIP.settle?1:0):t<DIP.dive+.5?0:1;
@@ -70,7 +70,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
   t=0;k=0;clock=0;begun=performance.now();stats.worst=0;stats.both=0;moved=0;phase='in';sea.wake();return true;}
  /** The lens is under water: the island goes to sleep, the sea's own loop and buttons take over. */
  function under(){phase='play';hold=false;world!.input.rise=0;const S=world!.state,v=Math.hypot(sea.v.x,sea.v.z);S.speed=Math.max(S.speed,Math.min(4,v));o.onOpen();cover=holdIslandCover();slot.i=1;document.querySelector('.town-app')?.classList.add('room-inpage-inside');css=document.createElement('style');css.textContent=HIDE;document.head.appendChild(css);freeTurn=requestAnyOrientation();deepest=0;played=0;sent=0;shot?.dispose();shot=null;page.enter();world!.resize();give2(world!);world!.start();addEventListener('resize',turned);stats.make=performance.now()-begun;}
- const give2=(w:UnderWorld)=>{/* a new size is an empty picture: drawn again at once (not step(0): that is a cut for the lens) */const m=moved;w.step(1e-4);moved=m;},turned=()=>requestAnimationFrame(()=>{if(phase==='play'||phase==='rise'){world!.resize();world!.step(1e-4);}});
+ const give2=(w:UnderWorld)=>{/* a new size is an empty picture: drawn again at once (not step(0): that is a cut for the lens) */w.step(1e-4);},turned=()=>requestAnimationFrame(()=>{if(phase==='play'||phase==='rise'){world!.resize();world!.step(1e-4);}});
  /** Once a picture while you are below: where you are, for the island and for friends; and whether you want up. */
  function below(dt:number){if(!world||dt<=0)return;const W=world,S=W.state;played+=dt;sent-=dt;if(sent<=0){sent=.25;const x=S.x+ORIGIN.x,z=S.z+ORIGIN.z;place(x,z);if(body){body.position.set(x,SEA_LEVEL-1,z);body.rotation.y=S.yaw;body.updateMatrixWorld(true);}}
   const d=-W.floor(S.x,S.z);deepest=Math.max(deepest,d);
@@ -81,7 +81,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  function up(){if(phase!=='play')return;phase='rise';begun=performance.now();}
  const free=(x:number,z:number)=>{if(distanceToLandableDeck(x,z)<1.6)return false;sea.probe.sample(x,z,0,true);return !sea.probe.land&&sea.probe.depth>=DIP.stand&&sea.allow(x,z);};
  function surface(){const W=world!,S=W.state;W.stop();removeEventListener('resize',turned);phase='out';const at=freeSpot(S.x+ORIGIN.x,S.z+ORIGIN.z,free)??{x:sea.at.x,z:sea.at.z};sea.probe.sample(at.x,at.z,0,true);sx=S.x;sz=S.z;
-  setRatio(ratioWas);W.resize();/* the same view again at once, whatever the glass says */keep=true;try{W.step(1e-4);}finally{keep=false;}W.input.rise=0;W.input.x=W.input.y=0;W.input.hold=false;page.leave();place(at.x,at.z);if(body){body.rotation.y=S.yaw;}town.position.set(at.x,0,at.z).add(off);t=0;k=1;begun=performance.now();stats.worst=0;last=0;
+  t=0;k=1;setRatio(ratioWas);W.resize();/* the same view again at once, whatever the glass says */keep=true;try{W.step(1e-4);}finally{keep=false;}W.input.rise=0;W.input.x=W.input.y=0;W.input.hold=false;page.leave();place(at.x,at.z);if(body){body.rotation.y=S.yaw;}town.position.set(at.x,0,at.z).add(off);t=0;k=1;begun=performance.now();stats.worst=0;last=0;
   {/* you float already: the island's swimmer too, no second way up */const w=sea.water;w.surfaceDive();w.state.rootY+=w.state.dive;w.state.dive=0;w.state.under=Math.min(w.state.under,.01);}const c=cover;cover=null;c?.();sea.wake();}
  /** The water line is off the glass: the island's own buttons and keys again. */
  function home(){if(!css)return;css.remove();css=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');slot.i=false;freeTurn?.();freeTurn=null;}
