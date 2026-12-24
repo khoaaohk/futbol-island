@@ -37,7 +37,7 @@ const slide=(k:string,focus?:string)=>fromAsset(learnSlideAsset(k),k,focus);
 /** Each feature's one picture, chosen by eye so no picture repeats in the deck (null = the description on a tint field). */
 const FEATURE_PIC:Record<string,()=>Pic|null>={
  'lesson-quiz':()=>slide('stories'),'path-stories':()=>still('stories_chapter','50% 40%'),
- 'reef-balls':()=>wide('diving'),'ball-hunt':()=>still('ball_hunt','50% 30%'),'swim-dive':()=>still('animal_ride','50% 55%'),'fishing':()=>wide('fishing'),
+ 'reef-balls':()=>wide('diving'),'ball-hunt':()=>still('ball_hunt','50% 30%'),'swim-dive':()=>still('diving_reef','50% 55%'),'fishing':()=>wide('fishing'),
  'bug-squad':()=>wide('bugs'),'history-museum':()=>wide('museum'),'konbini':()=>still('fuel_konbini'),'islanders':()=>wide('npc'),
  'quick-challenges':()=>still('npc_chat','50% 52%'),'bubbles-banter':()=>still('npc_bubble','50% 45%'),
  'arcade':()=>wide('arcade'),'pass-puzzles':()=>still('pass_puzzles','50% 45%'),'beach-match':()=>slide('beachmatch'),'keep-ups':()=>still('emotes','50% 50%'),'island-jobs':()=>wide('jobs'),

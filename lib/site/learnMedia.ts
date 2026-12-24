@@ -97,7 +97,7 @@ function readManifest():Map<string,RawEntry>{
  */
 export const LEARN_SHOT:Readonly<Record<string,string>>={
  learning_paths:'paths_screen',lesson_quiz:'lesson_field',path_stories:'stories_chapter',daily_warm_up:'quiz_question',
- reef_balls:'diving_reef',swim_dive:'animal_ride',fishing_fishbook:'fishing',history_museum:'museum',islanders_talk:'npc_chat',
+ reef_balls:'diving_reef',swim_dive:'diving_reef',fishing_fishbook:'fishing',history_museum:'museum',islanders_talk:'npc_chat',
  bubbles_banter:'npc_bubble',arcade:'arcade_room',keep_ups:'emotes',
  friends_party:'mp_party',friends_step_join:'mp_join',friends_kits:'mp_meet',friends_high_five:'mp_emotes',friends_ball_duet:'mp_ball',
  friends_ride:'mp_ride',card_binder:'player_cards',friends_step_start:'friend_step1',friends_step_code:'friend_step2',pop_up_books:'books',vending_machine:'vending',rides:'scooter_bike',
