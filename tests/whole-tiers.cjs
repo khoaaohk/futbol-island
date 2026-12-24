@@ -37,7 +37,7 @@ ok('2 live equivalence (desktop + weak, every override mix)',()=>{for(const q of
  for(let i=0;i<600;i++){w.frame(1/30,0,false,true);w.render(30,900);}assert.equal(w.whole,false);assert.equal(w.tier,'weak');}});
 const run=(c,n,ms,draws,gap=1/30,heat=0,saver=false,ready=true)=>{for(let i=0;i<n;i++){c.render(ms,draws);c.frame(gap,heat,saver,ready);}};
 ok('3 probe',()=>{
- let c=K.createTierCtl('cand',K.tierQuery(''),true);assert.equal(c.tier,'mid');assert.equal(c.far,false,'MID: no stand-ins by default (REL-10 look check)');assert.equal(c.whole,false);
+ let c=K.createTierCtl('cand',K.tierQuery(''),true);assert.equal(c.tier,'mid');assert.equal(c.far,true,'FAR-LAND: MID draws the stand-ins (REL-10 held them only because they drew black)');assert.equal(c.whole,false);
  run(c,30*(K.PROBE.settle+K.PROBE.win)+2,1.5,150);assert.equal(c.tier,'strong');assert.equal(c.whole,true);assert.equal(c.far,false);assert(c.S.probe.pass&&c.S.probe.us<=10);
  c=K.createTierCtl('cand',K.tierQuery(''),true);run(c,30*(K.PROBE.settle+K.PROBE.win)+2,6,150);assert.equal(c.tier,'mid','40 us per draw fails');assert.equal(c.S.why,'probe-fail');
  c=K.createTierCtl('cand',K.tierQuery(''),true);run(c,30*(K.PROBE.settle+K.PROBE.win)+2,1,150,.07);assert.equal(c.tier,'mid','70 ms frames fail');
@@ -73,7 +73,7 @@ ok('5 wiring',()=>{
  assert.match(src,/fi2-crash-v1/);assert.match(fs.readFileSync(path.join(base,'lib/playSession.ts'),'utf8'),/CRASH_KEY='fi2-crash-v1'/,'crash key copy pinned');});
 ok('7 phone tiers ON (owner Dec 19 after his phone test: "switch it on"); with auto=false: default phone = weak = live; tier=auto / strong / mid remembered; desktop unchanged',()=>{
  assert.equal(K.PHONE_TIERS_AUTO,true);
- for(const cls of ['cand','mid','weak']){const c=K.createTierCtl(cls,K.tierQuery(''),false);assert.equal(c.tier,'weak',cls);assert.equal(c.whole,false);assert.equal(c.far,false);assert.equal(c.S.stage,'set');run(c,900,1,150);assert.equal(c.tier,'weak','no probe');}
+ for(const cls of ['cand','mid','weak']){const c=K.createTierCtl(cls,K.tierQuery(''),false);assert.equal(c.tier,'weak',cls);assert.equal(c.whole,false);assert.equal(c.far,true);assert.equal(c.S.stage,'set');run(c,900,1,150);assert.equal(c.tier,'weak','no probe');}
  for(const q of QS){if(/lag_whole=1/.test(q)&&!/lag=0/.test(q))continue;const c=K.createTierCtl('cand',K.tierQuery(q),false);assert.equal(c.whole,false,q);assert.equal(c.far,farOn(q),'live far rule '+q);}
  const d=K.createTierCtl('desk',K.tierQuery(''));assert.equal(d.whole,true,'desktop: whole');
  let st=null;const mem={get:()=>st,set:v=>{st=v;}};

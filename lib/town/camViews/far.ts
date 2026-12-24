@@ -50,6 +50,9 @@ export const FAR={/** m: tiles nearer than this never draw their far mesh (close
  *  material is a MeshStandardMaterial in the island renderer, so it is lit by the SAME patched chunk. Mirrored here (this chunk may not
  *  import comicLook: first-load module); tests/camviews-core.cjs 26b pins these to comicLook's own exports / source. */
 export const COMIC_FAR={shade:[.74,.77,1.32] as [number,number,number],fill:1.18,flat:.45,band:[.06,.26],bandW:[.45,.55],bounce:[1,.72,.45] as [number,number,number],bounceK:.075,sat:1.12,minNL:.25};
+/** FAR-LAND (Dec 24 2026, the black blocks): how strongly a material really glows. three's default is emissiveIntensity 1 with a BLACK
+ *  emissive (every plain island material): read by intensity alone it was "night" at noon. */
+export const glowOf=(m:{emissiveIntensity:number;emissive:{r:number;g:number;b:number}})=>m.emissiveIntensity*Math.max(m.emissive.r,m.emissive.g,m.emissive.b);
 /** Is the comic look on (comicLook.ts comicOn, read the same way: the build's default + ?look=)? */
 export function farComic(q=typeof location==='undefined'?'':location.search){let d=false;try{d=process.env.NEXT_PUBLIC_LOOK_DEFAULT==='comic';}catch{/* no process */}try{const l=new URLSearchParams(q).get('look');return l==='comic'||(d&&l!=='classic');}catch{return false;}}
 const NIGHT_ONE=2048;
@@ -135,23 +138,25 @@ export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch;/** FAR-
     else if(l.type==='DirectionalLight'&&l.target){const t=l.target.matrixWorld.elements,dx=e[12]-t[12],dy=e[13]-t[13],dz=e[14]-t[14],q=Math.hypot(dx,dy,dz)||1;S.dir.push({c,d:[dx/q,dy/q,dz/q]});n++;}}
    };for(const c of sc.children)w(c);return n?S:null;}
  /** FAR-2: night on / off (the window material's own glow), each scan; the 16-bit night colours are made on the first night only */
- function night(dt=0){let e:EM|null=null;for(const m of emis)if(!e||m.emissiveIntensity>e.emissiveIntensity)e=m;let on=!!e&&e.emissiveIntensity>=FAR.nightOn;
-  if(!on&&sc0&&(rewalkT-=dt)<=0){rewalkT=FAR.rewalk;findEmis(sc0);for(const m of emis)if(!e||m.emissiveIntensity>e.emissiveIntensity)e=m;on=!!e&&e.emissiveIntensity>=FAR.nightOn;}
+ function night(dt=0){let e:EM|null=null;for(const m of emis)if(!e||glowOf(m)>glowOf(e))e=m;let on=!!e&&glowOf(e)>=FAR.nightOn;
+  if(!on&&sc0&&(rewalkT-=dt)<=0){rewalkT=FAR.rewalk;findEmis(sc0);for(const m of emis)if(!e||glowOf(m)>glowOf(e))e=m;on=!!e&&glowOf(e)>=FAR.nightOn;}
   if(on&&e)glowNow=[e.emissive.r*e.emissiveIntensity,e.emissive.g*e.emissiveIntensity,e.emissive.b*e.emissiveIntensity];
   if(on===S.night){/* FAR-4: re-made once the night light has settled away from the light they were made against */
    if(on&&usedL&&sc0){const ls=lightSum(sc0);if(ls){const settled=!!prevL&&lightDiff(ls,prevL)<FAR.nightSettle;prevL=ls;if(settled&&lightDiff(ls,usedL)>FAR.nightRe)make(ls);}}return;}
-  S.night=on;const ls=on&&sc0?lightSum(sc0):null;S.nightLit=!!ls;prevL=ls;if(on)make(ls);
-  for(const t of tiles)for(const g of t.geos)g.setAttribute('color',on?t.cn:t.ca);
-  mat?.color?.setScalar(on?1/NIGHT_ONE:1);}
+  S.night=on;const ls=on&&sc0?lightSum(sc0):null;S.nightLit=!!ls;prevL=ls;if(on)make(ls);else{jobs=[];show(false);}}
+ /** FAR-LAND: the colours drawn: the night's only once every tile has its own (they share one material: day bytes x 1/2048 = black) */
+ let lit=false;function show(on:boolean){lit=on;for(const t of tiles)for(const g of t.geos)g.setAttribute('color',on?t.cn:t.ca);mat?.color?.setScalar(on?1/NIGHT_ONE:1);}
+ /** FAR-LAND: ONE super tile's night colours a scan (all 150,000 vertices in one frame were a freeze at nightfall on a slow phone) */
+ let jobs:T[]=[],paint:(t:T)=>void=()=>{};function step(){const t=jobs.shift();if(!t)return;paint(t);if(!jobs.length&&S.night&&!lit)show(true);}
  /** the night colours of every tile against `ls` (in place after the first: one GPU re-upload, no new buffers) */
  function make(ls:LightSum|null){usedL=ls;S.nightMade++;const sat=o.comic?COMIC_FAR.sat:1,lf=ls?(x:number,y:number,z:number)=>(o.comic?lightAtComic:lightAt)(ls,x,y,z):null;
-  for(const t of tiles){if(!AttrK)break;const arr=nightColours(t.col,t.gw,glowNow,ls?FAR.nightK:gain,t.cn?t.cn.array:undefined,t.nrm,lf,sat);
-   if(!t.cn){t.cn=new AttrK(arr,3,false) as T['cn'];S.nightGpu+=t.col.length*2;}else (t.cn as unknown as {needsUpdate:boolean}).needsUpdate=true;}}
+  const K=AttrK;if(!K)return;jobs=[...tiles];paint=t=>{const arr=nightColours(t.col,t.gw,glowNow,ls?FAR.nightK:gain,t.cn&&t.cn.array.length===t.col.length?t.cn.array:undefined/* freed after its upload (geometryCopies.ts): a new one */,t.nrm,lf,sat);if(t.cn)t.cn.array=arr;
+   if(!t.cn){t.cn=new K(arr,3,false) as T['cn'];S.nightGpu+=t.col.length*2;}else (t.cn as unknown as {needsUpdate:boolean}).needsUpdate=true;};}
  async function load(sc:Obj,world:string){S.state='loading';S.world=world;const t0=performance.now();
   try{const f=o.fetchImpl??fetch;const pr=await f('/island/far/current.json',{cache:'no-cache'});if(!pr.ok)throw new Error('no pointer');const ptr=await pr.json() as Ptr;
    const e=(ptr[world]??ptr.comic) as {file:string;bytes:number;raw:number;gpu:number;tris:number}|undefined;if(!e||typeof e.file!=='string')throw new Error('no far for '+world);
    const r=await f(e.file);if(!r.ok||!r.body)throw new Error('fetch '+r.status);const ds=new (globalThis as unknown as {DecompressionStream:new(f:string)=>TransformStream})['DecompressionStream']('gzip');
-   const buf=await new Response(r.body.pipeThrough(ds)).arrayBuffer();const list=parseFar(buf);
+   const buf=await new Response(r.body.pipeThrough(ds)).arrayBuffer();const list=parseFar(buf);/* FAR-LAND: own copies: the file's buffer goes, and the positions' CPU copy with the first upload (geometryCopies.ts) */for(const t of list){t.pos=t.pos.slice();t.nrm=t.nrm.slice();t.col=t.col.slice();t.gw=t.gw&&t.gw.slice();}
    // constructors from the scene's own objects (this chunk imports no three)
    let proto:Obj|null=null,pmat:{constructor:new(p?:Record<string,unknown>)=>unknown;type?:string}|null=null,grpC:(new()=>Obj)|null=null;
    const walk=(n:Obj)=>{if((n as unknown as {type?:string}).type==='Group'&&!grpC)grpC=(n as unknown as {constructor:new()=>Obj}).constructor;if(proto&&pmat&&grpC)return;if(n.isMesh&&n.name.startsWith('island-chunk')&&n.geometry?.attributes?.position){if(!proto)proto=n;const m=n.material as {type?:string}|undefined;if(!pmat&&m&&!Array.isArray(m)&&m.type==='MeshStandardMaterial')pmat=m as never;}for(const c of n.children)walk(c);};walk(sc);
@@ -164,23 +169,23 @@ export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch;/** FAR-
    m.name='island-far';mat=m as {dispose?():void};
    const root=new (grpC as new()=>Obj)();root.name='island-far';root.visible=false;root.userData.far=1;
    type Geo={setAttribute(n:string,a:unknown):unknown;setDrawRange(s:number,n:number):void;boundingSphere:{center:V3&{set(x:number,y:number,z:number):unknown};radius:number}|null;computeBoundingSphere():void};
-   for(const t of list){const pa=new AttrC(t.pos,3,true),na=new AttrC(t.nrm,3,true),ca=new AttrC(t.col,3,true),geos:Geo0[]=[],mk=(name:string,s:number,n:number,b:[number,number,number,number]|null)=>{
+   for(const t of list){const pa=new AttrC(t.pos,3,true),na=new AttrC(t.nrm,3,true),ca=new AttrC(t.col,3,true),geos:Geo0[]=[];let self:T|null=null;const mk=(name:string,s:number,n:number,b:[number,number,number,number]|null)=>{
      /* every mesh of a super tile shares its three attributes (one GPU buffer each); a member draws its own vertex range */
-     const g=new GeoC() as unknown as Geo;g.setAttribute('position',pa);g.setAttribute('normal',na);g.setAttribute('color',ca);g.setDrawRange(s,n);g.computeBoundingSphere();geos.push(g);
+     const g=new GeoC() as unknown as Geo;g.setAttribute('position',pa);g.setAttribute('normal',na);g.setAttribute('color',lit&&self?.cn||ca/* FAR-LAND: a run made at night takes the night colours (day bytes x 1/2048 = black) */);g.setDrawRange(s,n);const g0=geos[0] as unknown as {boundingSphere:{clone():Geo['boundingSphere']}}|undefined;if(g0?.boundingSphere)g.boundingSphere=g0.boundingSphere.clone();/* the positions may be freed by now */else g.computeBoundingSphere();geos.push(g);
      if(b&&g.boundingSphere){/* the member's own sphere, in the super tile's unit space (the mesh scale maps it; three scales the radius by the largest axis) */const hm=Math.max(t.h[0],t.h[1],t.h[2]);
       g.boundingSphere.center.set(((b[0]+b[2])/2-t.c[0])/t.h[0],0,((b[1]+b[3])/2-t.c[2])/t.h[2]);g.boundingSphere.radius=Math.hypot((b[2]-b[0])/2,t.h[1],(b[3]-b[1])/2)/hm;}
      const ms=new MeshC(g,m);ms.name=name;/* never hit by the game's ray casts (three's Raycaster ignores `visible`) */(ms as unknown as {raycast:()=>void}).raycast=()=>{};ms.castShadow=false;ms.receiveShadow=false;ms.position.set(t.c[0],t.c[1],t.c[2]);ms.scale.set(t.h[0],t.h[1],t.h[2]);ms.matrixAutoUpdate=false;ms.updateMatrix?.();ms.visible=false;root.add!(ms);return ms;};
     /* FAR-4 (C): run meshes made on demand (usually ONE per super tile: its far members as one contiguous vertex range) */
     const mem:M[]=t.m.map(q=>({k:q.k,m:null as unknown as Obj,x0:q.b[0],z0:q.b[1],x1:q.b[2],z1:q.b[3],t:q.n/3})),runs:Obj[]=[],tk=t.k,tm=t.m;
     const mkRun=(i:number)=>{while(runs.length<=i){const r=mk('island-far-'+tk+'-r'+runs.length,0,t.n,null);r.userData.run=1;runs.push(r);}return runs[i];};void tm;
-    tdata.set(t.k,t);tiles.push({k:t.k,runs,mk:mkRun,mem,geos,ca,cn:null,col:t.col,gw:t.gw,nrm:t.nrm});S.tris+=t.n/3;S.gpu+=t.n*12;S.tiles+=mem.length;}
+    tdata.set(t.k,t);self={k:t.k,runs,mk:mkRun,mem,geos,ca,cn:null,col:t.col,gw:t.gw,nrm:t.nrm};tiles.push(self);S.tris+=t.n/3;S.gpu+=t.n*12;S.tiles+=mem.length;}
    sc.add!(root);root.updateMatrixWorld?.(true);group=root;S.supers=tiles.length;S.bytes=e.bytes;S.raw=buf.byteLength;S.state='ready';S.loadMs=Math.round(performance.now()-t0);
   }catch(err){S.state='failed';S.why=String((err as Error)?.message??err).slice(0,120);}}
  return {S,
   /** Per low-view frame: starts the load once (after FAR.delay s of low views). `world` = 's2' on the new-stadium island. */
   tick(sc:Obj,world:string,dt:number){if(S.state==='idle'){S.state='wait';S.wait=FAR.delay;}if(S.state==='wait'){S.wait-=dt;if(S.wait<=0){S.state='loading';const go=()=>{void load(sc,world);};const ric=(globalThis as {requestIdleCallback?:(f:()=>void,o?:{timeout:number})=>void}).requestIdleCallback;if(ric)ric(go,{timeout:1500});else setTimeout(go,0);}}},
   /** Each content rebuild (0.25 s): which tiles draw. */
-  scan(cx:number,cz:number,D:number,dt=.25){if(S.state!=='ready')return;night(dt);const near=farNear(D);let n=0,tr=0;const on:boolean[]=[],br:boolean[]=[];
+  scan(cx:number,cz:number,D:number,dt=.25){if(S.state!=='ready')return;night(dt);step();const near=farNear(D);let n=0,tr=0;const on:boolean[]=[],br:boolean[]=[];
    for(const t of tiles){on.length=0;br.length=0;for(const q of t.mem){const dx=Math.max(q.x0-cx,0,cx-q.x1),dz=Math.max(q.z0-cz,0,cz-q.z1),ox=Math.max(cx-q.x0,q.x1-cx),oz=Math.max(cz-q.z0,q.z1-cz),ed=Math.hypot(dx,dz),v=farTileOn(S.shown.has(q.k),ed,near,Math.hypot(ox,oz),D*FAR.cover);on.push(v);br.push(FAR.bridge&&!v&&ed>near+FAR.hyst);if(v){S.shown.add(q.k);tr+=q.t;}else S.shown.delete(q.k);}
     const rs=superRuns(on,br),td=tdata.get(t.k)!;rs.forEach(([a,b],i)=>{const m=t.mk(i),g=(m as unknown as {geometry:{setDrawRange(s:number,n:number):void;boundingSphere:{center:{set(x:number,y:number,z:number):unknown};radius:number}|null}}).geometry,A=td.m[a],B=td.m[b];
       g.setDrawRange(A.s,B.s+B.n-A.s);let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;for(let j=a;j<=b;j++){const q=td.m[j].b;x0=Math.min(x0,q[0]);z0=Math.min(z0,q[1]);x1=Math.max(x1,q[2]);z1=Math.max(z1,q[3]);}
@@ -190,7 +195,7 @@ export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch;/** FAR-
   /** Is the far layer drawing at (x, z)? (pop counter: a batch shown over a drawn tile is a refinement, not a pop from empty) */
   covers(x:number,z:number){if(S.state!=='ready'||!S.on)return false;/* FAR-2: the 100 m tile under (x, z) drawn = the batch replaces its tile's stand-in (a mixed batch's centre can sit outside its tile's far box) */if(S.shown.has('t'+Math.floor(x/100)+'_'+Math.floor(z/100)))return true;for(const t of tiles)for(const q of t.mem)if(x>=q.x0-1&&x<=q.x1+1&&z>=q.z0-1&&z<=q.z1+1&&S.shown.has(q.k))return true;return false;},
   ready:()=>S.state==='ready',
-  /** test seam (picture runs): the night gain; drops the made night colours */tune(q:{gain?:number}){if(q.gain!==undefined){gain=q.gain;for(const t of tiles)t.cn=null;S.nightGpu=0;if(S.night){S.night=false;night();}}},
+  /** test seam (picture runs): the night gain; drops the made night colours */tune(q:{gain?:number}){if(q.gain!==undefined){gain=q.gain;for(const t of tiles)t.cn=null;S.nightGpu=0;if(S.night){show(false);S.night=false;night();}}},
   /** Around the gated render only. */
   before(){if(group&&S.state==='ready'){group.visible=true;S.on=true;}},after(){if(group)group.visible=false;},
   /** the low views stopped drawing */off(){S.on=false;},

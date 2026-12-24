@@ -14,7 +14,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),pat
 const ts=require('typescript'),T=require('three');const cache=new Map();
 function load(file,patch){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
  const out=ts.transpileModule(patch?patch(fs.readFileSync(file,'utf8')):fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,TextDecoder,require:id=>id==='three'?T:id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(id)});return m.exports;}
+ vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,TextDecoder,setTimeout,performance,Response,DecompressionStream,Int16Array,Int8Array,Uint8Array,Uint16Array,require:id=>id==='three'?T:id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(id)});return m.exports;}
 const C=load(path.join(base,'lib/town/camViews/core.ts'));
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.message||e));}};
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
@@ -594,4 +594,25 @@ ok('25e POP-1 far night rows: the lit-window boost is per unit of light received
    let cyc=0,hid=0;for(const [k,n] of flips)if(n>=2)cyc++;for(const k of kids)if(!st.get(k))hid++;return {cyc,hid,moverSeen};};
   const w=run(true),b=run(false);console.log(`     whole: ${w.cyc} batches hidden -> shown again, ${w.hid} hidden at the end; the far tier: ${b.cyc} cycle (covered by the far layer there)`);
   assert.equal(w.cyc,0);assert.equal(w.hid,0);assert.ok(b.cyc>0,'the far tier does cycle (the stand-ins cover it)');});}
-console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
+{const F=load(path.join(base,'lib/town/camViews/far.ts')),B=require(path.join(base,'scripts/bake-island-far.cjs')),zlib=require('zlib');
+ const tri=(x,z)=>({pos:new Float32Array([x,0,z,x+10,0,z,x,10,z]),nrm:new Float32Array([0,0,1,0,0,1,0,0,1]),col:[.5,.4,.3,.5,.4,.3,.5,.4,.3],tris:1,grid:3});
+ const file=zlib.gzipSync(B.encodeFar([{tile:'t3_0',r:tri(310,10)},{tile:'t4_0',r:tri(410,10)},{tile:'t5_0',r:tri(510,10)}]).buf);
+ const std=(em,k)=>{const m=new T.MeshStandardMaterial({vertexColors:true});m.emissive.set(em);m.emissiveIntensity=k;return m;};
+ const isle=m=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));const q=new T.Mesh(g,m);q.name='island-chunk-0:0:x';return q;};
+ const rig=async()=>{const sc=new T.Scene(),plain=isle(std('#000000',1)),win=std('#ffa34d',0);sc.add(plain,isle(win),new T.Group(),new T.AmbientLight('#334466',1));
+  const L=F.createFarLayer({phone:true,comic:true,fetchImpl:async u=>u.endsWith('current.json')?new Response(JSON.stringify({comic:{file:'/f.bin',bytes:1,raw:1,gpu:1,tris:3}})):new Response(file)});
+  L.tick(sc,'comic',99);L.tick(sc,'comic',99);for(let i=0;i<400&&!/ready|failed/.test(L.S.state);i++)await new Promise(r=>setTimeout(r,10));assert.equal(L.S.state,'ready',L.S.why);return {sc,win,L,root:sc.getObjectByName('island-far')};};
+ const runs=root=>root.children.map(m=>({m,c:m.geometry.attributes.color,k:m.material.color.r}));
+ /** what the shader multiplies: the vertex colour (a normalized byte or a plain 16-bit number) x the material's colour */
+ const albedo=q=>q.c.array[0]/(q.c.normalized?255:1)*q.k;
+ module.exports.farLand=(async()=>{
+  const day=await rig();for(let i=0;i<30;i++)day.L.scan(0,0,130,.25);
+  await okA('27a FAR-LAND the far town is not black by day: three\'s default (intensity 1, BLACK emissive: every plain island material) is not a glowing window',()=>{assert.equal(day.L.S.night,false);const r=runs(day.root);assert.ok(r.length>0);for(const q of r)assert.ok(albedo(q)>.4,'albedo '+albedo(q));});
+  const nt=await rig();nt.win.emissiveIntensity=1.3;nt.L.scan(0,0,130,.25);let least=1;for(let i=0;i<30;i++){nt.L.scan(0,0,130,.25);for(const q of runs(nt.root))least=Math.min(least,albedo(q));}
+  await okA('27b FAR-LAND night: never black on the way to its night colours, nor in a run made after nightfall',()=>{assert.equal(nt.L.S.night,true);assert.ok(least>.4,'least '+least);const n0=nt.root.children.length;
+   nt.L.scan(415,10,130,.25);/* over the middle tile: its neighbours are two runs now */for(const q of runs(nt.root))assert.ok(albedo(q)>.4,'run albedo '+albedo(q));
+   assert.ok(nt.root.children.length>n0,'a run was made at night');});
+  await okA('27c FAR-LAND the night colours are made again after the CPU copy was freed (geometryCopies.ts): a full array, one super tile a scan',()=>{const c=runs(nt.root).find(q=>!q.c.normalized).c,len=nt.L.S.nightMade;for(const q of runs(nt.root))if(!q.c.normalized)q.c.array=new Uint16Array(0);
+   nt.sc.children.find(o=>o.isAmbientLight).intensity=3;for(let i=0;i<20;i++)nt.L.scan(0,0,130,.25);assert.ok(nt.L.S.nightMade>len,'made again');assert.ok(c.array.length>0&&c.array.length%9===0);});})();}
+async function okA(n,f){try{await f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+e.message);}}
+module.exports.farLand.catch(e=>{failed++;console.log('FAIL 27 '+e.stack);}).then(()=>{console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);});

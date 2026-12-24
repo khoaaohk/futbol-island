@@ -7890,7 +7890,15 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
   saving is blended overdraw (the expensive part on phone GPUs), not a claimed temperature change.
 - Tests: `tests/sunset-lights.cjs` (Sunset = Day for every light effect, Night on, escape restores), `night-atmosphere` pin updated.
 
-## FAR-1: the island's far layer for the camera views (Dec 17 2026, `lag_far`, default OFF)
+## FAR-LAND (Dec 24 2026): far land and far town on phones (not pushed yet)
+- `camViews/content.ts`: the land's shape (Summit's hill + sand, Coral Cay's land + shore) is never hidden by distance; it was cut tile by tile
+  at 600 m on phones (the owner's half mountain). Tests 20 / 20b in tests/camviews-core.cjs.
+- `camViews/far.ts`: the stand-ins were black because "night" was read from `emissiveIntensity` alone (three's default is 1 with a black
+  emissive) and a run made after the switch kept its day bytes under the night scale. Night colours: one super tile a scan. Tests 27a-c.
+- `lag_far` is ON for mid and weak (`?lag_far=0` = off); its file waits while area packs load. Headless, same views, weak, day: town and
+  look-back views draw less (Summit 247 -> 190 draws), open sea more (40 -> 57). No real phone and no heat measurement yet.
+
+## FAR-1: the island's far layer for the camera views (Dec 17 2026, `lag_far`, ON for mid / weak since Dec 24)
 
 - What: past the camera views' content distance the low views (Behind you / Eye level) used to show bare ground (owner 209 / 210:
   flying off the coast and looking back, the town between the waterfront and the stadium was gone). Now a baked low-detail stand-in
