@@ -4,6 +4,7 @@
  * glass in the air) and the light nets on whatever the sun reaches. Local metres: y = 0 is the water line, depth = -y.
  */
 import * as T from 'three';
+import {SEA_HOURS} from '../graphics/seaHours';
 
 export const SUN=new T.Vector3(.40,1,-.52).normalize();
 /** How far you see (m): past it everything is the colour of the water, so pieces arrive out of the blue. */
@@ -12,22 +13,23 @@ const lin=(h:string)=>{const c=new T.Color(h);return new T.Vector3(c.r,c.g,c.b);
 export type Hour='day'|'sunset'|'night';
 export const HOURS:readonly Hour[]=['day','sunset','night'];
 /** The water by depth of the eye (m): straight ahead, up, down, the glow round the sun. The one place to change its mood. Row 5 of sunset and night
- *  is the dive spots' and the surf's own table (lib/graphics/diveSea.ts MOOD on branch dive-match, seaSurfText.ts SEA_UNDER): the same evening everywhere. */
+ *  is the dive spots' and the surf's own table (lib/graphics/seaHours.ts): the same evening everywhere. */
+const five=(h:Hour):[number,string,string,string,string]=>{const c=SEA_HOURS[h];return[5,c.ahead,c.up,c.down,c.glow];};
 const MOOD:Record<Hour,[number,string,string,string,string][]>={day:[
  [0,'#23b7cf','#9df3f0','#0f8fb4','#8feedd'],
- [5,'#139fc6','#6fe6ee','#0a6fa6','#7fe6dc'],
+ five('day'),
  [12,'#0b78b4','#3fc3e2','#074c8c','#58c9d6'],
  [21,'#08458a','#1d86c4','#062a62','#2b86ba'],
  [29,'#071f58','#0f559a','#06153f','#1a5c98'],
 ],sunset:[
  [0,'#45979a','#f0d29a','#1f6488','#ffc46a'],
- [5,'#17728c','#b4c79c','#1a4a80','#ffb04c'],
+ five('sunset'),
  [12,'#114f80','#4796a4','#1b3a70','#ffa838'],
  [21,'#122f66','#2f6690','#121f50','#b0683c'],
  [29,'#0d1848','#1d3f74','#0a1036','#5c4048'],
 ],night:[
  [0,'#16538c','#4a9cc6','#0e3668','#b4d2f0'],
- [5,'#113d74','#3485af','#0a1d4c','#9bc0e8'],
+ five('night'),
  [12,'#0c2b5e','#236096','#081540','#6f98cc'],
  [21,'#081a48','#153e72','#050e30','#3f6498'],
  [29,'#060f34','#0c2856','#040a24','#234274'],

@@ -1,6 +1,6 @@
 /** A small page to look at the detailed animals of the underwater world (dev only, no Next build): the real programs in the real water (water.ts, surface.ts) over a plain sand floor. node scripts/under/life-lab.cjs */
 import * as T from 'three';
-import {waterUniforms,setMood,setBeams,WATER_GLSL,FINISH} from '../../lib/under/water';
+import {NOON,waterUniforms,setMood,setBeams,WATER_GLSL,FINISH} from '../../lib/under/water';
 import {paintSea} from '../../lib/under/paint';
 import {createSurface} from '../../lib/under/surface';
 import {LIFE} from '../../lib/under/life';
@@ -20,6 +20,6 @@ const M=new T.Matrix4(),lab={T,R,U,scene,cam,who,get cur(){return cur;},
  /** Eye and target in animal 0's own frame (metres; its yaw only) or, with `world`, in the sea's. */
  look(eye:number[],to:number[],fov=40,world=false){const g=cur!.group as T.InstancedMesh,im=g.isInstancedMesh?g:(g.children.find(c=>(c as T.InstancedMesh).isInstancedMesh&&(c as T.InstancedMesh).count>0&&c.name!=='life-jelly-far')??g.children.find(c=>(c as T.InstancedMesh).count>0)) as T.InstancedMesh;if(!world&&im)im.getMatrixAt(0,M);else M.identity();
   const p=new T.Vector3().setFromMatrixPosition(M),f=new T.Vector3(0,0,1).transformDirection(M),q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.abs(f.y)>.95?0:Math.atan2(f.x,f.z)),W=(v:number[])=>new T.Vector3(...(v as [number,number,number])).applyQuaternion(q).add(p);
-  cam.fov=fov;cam.updateProjectionMatrix();cam.position.copy(W(eye));cam.position.y=Math.max(cam.position.y,sand.position.y+.12);cam.lookAt(W(to));cam.updateMatrixWorld();U.uCam.value.copy(cam.position);setMood(U,-cam.position.y);const d=new T.Vector3();cam.getWorldDirection(d);setBeams(U,d);U.uTime.value=t;cur!.update(t,0,who);surface.frame(cam.position,cam,0,false);
+  cam.fov=fov;cam.updateProjectionMatrix();cam.position.copy(W(eye));cam.position.y=Math.max(cam.position.y,sand.position.y+.12);cam.lookAt(W(to));cam.updateMatrixWorld();U.uCam.value.copy(cam.position);setMood(U,-cam.position.y);const d=new T.Vector3();cam.getWorldDirection(d);setBeams(U,d);U.uTime.value=t;cur!.update(t,0,who);surface.frame(cam.position,cam,0,false,NOON);
   R.info.autoReset=false;R.info.reset();R.render(scene,cam);const all={tris:R.info.render.triangles,draws:R.info.render.calls};cur!.group.visible=false;R.info.reset();R.render(scene,cam);const out={tris:all.tris-R.info.render.triangles,draws:all.draws-R.info.render.calls};cur!.group.visible=true;R.info.reset();R.render(scene,cam);return out;}};
 (window as unknown as {lab:unknown}).lab=lab;

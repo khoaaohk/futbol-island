@@ -10,6 +10,7 @@
 import * as T from 'three';
 import type {DiveRoom} from '../../graphics/diveRoom';
 import {retryGate} from '../../retryGate';
+import {SAND} from '../sandLazy';
 // Load-time pass (Nov 10 2026, docs/performance-guide.md): the sealed room (diveRoom.ts, ~90 KB of source plus the caught-animal
 // models it shares with fishing) is not in the island boot chunk. Its chunk is fetched once the player is within
 // DIVE_ROOM_PREFETCH m of a dive zone (slots(), the HUD tick); until it lands the Dive prompt stays hidden and the edge entry is
@@ -90,7 +91,7 @@ export type DiveRuntimePorts={
  /** Seamless Explore (diveEdge.ts): what the island offers at a point for the way out across the edge (deep enough to stay under,
   *  swim only, or no). Without it every exit point counts as diveable. */
  water?:(x:number,z:number)=>DiveEdgeWater;
- found:(find:DiveFind,first:boolean)=>void;credit:(runId:string,coins:number,reason:string)=>void;
+ found:(find:DiveFind,first:boolean,/** in the big sea (?under=1) */at?:DiveSpot)=>void;credit:(runId:string,coins:number,reason:string)=>void;
  low:()=>void;out:()=>void;
  /** First time over the reef crest this dive (analytics wa:dive_crest), and R / the switcher's jetpack take-off from under the water. */
  crest?:(spot:DiveSpot)=>void;fly:()=>boolean;
@@ -170,6 +171,9 @@ export function createDiveRuntime(ports:DiveRuntimePorts){
  }
  const toRoom={x:0,z:0,yaw:0},exitPt:DiveEdgeExit={x:0,z:0,yaw:0,under:true},anyWater=():DiveEdgeWater=>'dive';
  return {session,
+  /** The big sea (?under=1): a find of a spot taken there is the same find: one save, its coins once, its card. The coins (0 = had it). */
+  give(spot:string,find:string){const s=DIVE_SPOTS.find(q=>q.id===spot),f=s?.finds.find(q=>q.id===find);if(!s||!f||save.spots[spot]?.includes(find))return 0;save=addDiveFind(save,spot,find);writeDiveFinds(save);const coins=f.coins??0;if(coins>0)ports.credit(diveRunId(spot,find),coins,f.kind==='ball'?`Explore ball · ${s.name}`:`Dive treasure · ${s.name}`);ports.found(f,true,s);return coins;},
+  had:()=>Object.entries(save.spots).flatMap(([s,l])=>l.map(f=>s+':'+f)),
   get diving(){return session.diving;},get room(){return room;},
   /** The rig's stroke clock this frame (rad): the reef's muffled stroke whooshes ride it (islandSound.ts, one per π), like the island swim's. */
   get strokePhase(){return pose.phase;},
@@ -183,13 +187,13 @@ export function createDiveRuntime(ports:DiveRuntimePorts){
   whaleNow(){if(session.diving){whale.at=clock;whale.done=false;whale.stamped=false;}},
   /** The patch test at the surface (the island step, at the probe's 10 Hz), plus the breath refill there. */
   /** The ocean's patch slots: the DIVE_SLOTS nearest zones (Town's HUD tick; a write only when the set changes). */
-  slots(x:number,z:number){nearestDiveSpots(x,z,near);if(!roomModule&&near[0]&&(near[0].x-x)**2+(near[0].z-z)**2<(DIVE_ROOM_PREFETCH+near[0].radius)**2)void loadDiveRoom();let k='';for(const s of near)k+=s.id+'|';if(k!==slotKey){slotKey=k;setDiveSpots(near);}},
+  slots(x:number,z:number){nearestDiveSpots(x,z,near);if(!roomModule&&!SAND.d&&near[0]&&(near[0].x-x)**2+(near[0].z-z)**2<(DIVE_ROOM_PREFETCH+near[0].radius)**2)void loadDiveRoom();let k='';for(const s of near)k+=s.id+'|';if(k!==slotKey){slotKey=k;setDiveSpots(near);}},
   scan(dt:number,x:number,z:number,swimming:boolean){const s=session.scan(dt,x,z,swimming);if(swimming!==swimmingNow){swimmingNow=swimming;drawBreath(true);}else if(session.events.breathUi)drawBreath();return s;},
   /** The arbiter candidate (Town's HUD tick): the Dive prompt wants the focus slot while in a patch. */
-  want(){const s=session.state.near;return s&&!session.diving&&roomModule?{key:'dive',distance:0}:null;},
+  want(){const s=session.state.near;return s&&!session.diving&&(roomModule||SAND.d)?{key:'dive',distance:0}:null;},
   /** The floating Dive prompt over the buoy (each island frame while in a patch; `allowed` = the arbiter gave it the slot). */
   prompt(camera:T.Camera,width:number,height:number,allowed:boolean){
-   const el=ports.ui<HTMLButtonElement>('[data-dive-go]');if(!el)return;const s=session.state.near;let hidden=!(s&&allowed&&!session.diving&&roomModule);
+   const el=ports.ui<HTMLButtonElement>('[data-dive-go]');if(!el)return;const s=session.state.near;let hidden=!(s&&allowed&&!session.diving&&(roomModule||SAND.d));
    if(!hidden&&s){v.set(s.x,WATER_LEVEL+3.2,s.z).project(camera);hidden=v.z< -1||v.z>1;
     if(!hidden){ports.place(el,Math.max(90,Math.min(width-90,(v.x+1)*width/2)),Math.max(90,Math.min(height-160,(1-v.y)*height/2)));
      const inv=session.ready&&ports.invite?ports.invite(s):null;/* shared reefs: others down there */

@@ -21,6 +21,8 @@ export function createUnderSound(){
  return{
   /** Behind the load: opening the sound card takes 60 to 80 ms, which would be a hitch on the first tap. It stays silent (suspended) until a touch wakes it. */
   prepare(){if(gone||ctx||volume()===0)return;try{build();if(ctx!.state==='running')void ctx!.suspend();}catch{ctx=null;}},
+  /** Back on the island: silent until the next dive wakes it. */
+  rest(){touched=false;void ctx?.suspend().catch(()=>{});},
   /** Call from a touch. */
   wake(){if(gone||volume()===0)return;touched=true;try{if(!ctx)build();if(ctx!.state!=='running')void ctx!.resume();}catch{ctx=null;}},
   bubbles(n=6){if(!on())return;const t=ctx!.currentTime;for(let i=0;i<n;i++)blip(t+i*.075+Math.random()*.05,260+Math.random()*420,.05);},

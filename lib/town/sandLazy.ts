@@ -7,9 +7,14 @@
 import type * as T from 'three';
 import {lagOn} from '../lagSwitches';
 import {surfArea} from '../surf/islandSwitch';
+import {underWanted} from '../under/isleSwitch';
+import type {createWaterState} from './water/waterState';
+import type {WaterProbe} from './water/waterDepth';
 export type SandPromptArgs={x:number;z:number;onFoot:boolean;/** SAND-14: walking or swimming in the sea */wading?:boolean;canEnter:boolean;focusKey:string|null;camera:T.Camera;width:number;height:number;
  ui:<E extends HTMLElement>(selector:string)=>E|null|undefined;place:(el:HTMLElement,x:number,y:number)=>void;hide:(el:HTMLElement,hidden:boolean)=>void};
-export type SandPorts={scene:T.Scene;renderer:T.WebGLRenderer;camera:T.PerspectiveCamera;onOpen:()=>void;/** SAND-9: the player, what they ride and the people near them: never seen while building */people?:()=>T.Object3D[];/** SAND-2: the island's ground obstacles (castle previews are solid) */obs?:{x:number;z:number;w:number;d:number;cornerRadius?:number}[];/** surf: a free trip to a place of simulation.ts DISTRICTS */go?:(to:string)=>void;/** surf: its sound switch is the island's own */mute?:(m:boolean)=>void};
-export type SandSlot={u:((c:SandPromptArgs)=>{key:string;distance:number}|null)|null;/** surf (?surf=1): The Point's prompts, asked first; 170 m from any castle */s?:SandSlot['u'];/** inside the surf: the island's keys rest */i?:boolean};
-export const SAND:SandSlot={u:null};
-export function sandBoot(p:SandPorts,onDispose:(f:()=>void)=>void){if(surfArea())void import('../surf/islandPlace').then(m=>onDispose(m.mountSurf(p,SAND))).catch(()=>{});if(lagOn('sand'))void import('../sand/sandIsland').then(m=>onDispose(m.mountSand(p,SAND))).catch(()=>{});}
+export type SandPorts={scene:T.Scene;renderer:T.WebGLRenderer;camera:T.PerspectiveCamera;onOpen:()=>void;/** SAND-9: the player, what they ride and the people near them: never seen while building */people?:()=>T.Object3D[];/** SAND-2: the island's ground obstacles (castle previews are solid) */obs?:{x:number;z:number;w:number;d:number;cornerRadius?:number}[];/** surf: a free trip to a place of simulation.ts DISTRICTS */go?:(to:string)=>void;/** surf: its sound switch is the island's own */mute?:(m:boolean)=>void;/** under (?under=1): the swimmer, as Town knows them */sea?:SeaPorts};
+export type SeaPorts={at:{x:number;z:number};prev:{x:number;z:number};seen:{x:number;z:number};v:{x:number;z:number};water:ReturnType<typeof createWaterState>;probe:WaterProbe;/** free water */allow(x:number,z:number):boolean;/** heat */tier():number;/** the island's own short dive */duck():void;wake():void;/** a find of a dive spot: its save, coins and card; the coins */give(spot:string,find:string):number;/** footballs found on the island's dives, `spot:find` */had():string[]};
+export type SandSlot={u:((c:SandPromptArgs)=>{key:string;distance:number}|null)|null;/** surf (?surf=1): The Point's prompts, asked first; 170 m from any castle */s?:SandSlot['u'];/** inside the surf (true) or the big sea (1): the island's keys rest */i?:boolean|1;/** under (?under=1): the Dive button goes there first; true = taken care of. There from the start, so the old dive room is never fetched */d?:()=>boolean};
+const UNDER=typeof location!=='undefined'&&underWanted(location.search);
+export const SAND:SandSlot={u:null,...(UNDER?{d:()=>false}:{})};
+export function sandBoot(p:SandPorts,onDispose:(f:()=>void)=>void){if(UNDER)void import('../under/isle').then(m=>onDispose(m.mountUnder(p,SAND))).catch(()=>{});if(surfArea())void import('../surf/islandPlace').then(m=>onDispose(m.mountSurf(p,SAND))).catch(()=>{});if(lagOn('sand'))void import('../sand/sandIsland').then(m=>onDispose(m.mountSand(p,SAND))).catch(()=>{});}

@@ -6,8 +6,9 @@ export const STRETCH_PIECES:readonly [number,number][]=[[3,2],[2,3],[3,3],[4,2],
 /** Where the first dive begins (on the reef's south side, looking over the garden) and how far this stretch goes: past it the water carries you back. */
 export const START={x:3.5,z:15,yaw:Math.PI*1.13} as const;
 export const LIMIT={x:-6,z:22,rx:72,rz:76} as const;
-/** The whole sea (seaRegions.ts SEA_EDGE), in local metres. */
-export const SEA_LIMIT={x:SEA_EDGE.x-349,z:SEA_EDGE.z-222,rx:SEA_EDGE.rx,rz:SEA_EDGE.rz,box:true} as const;
+/** The whole sea (seaRegions.ts SEA_EDGE), in local metres; 80 m further north than that, so that you can dive beside the surf deck too (The Point, z -430: the pieces reach z -538). */
+const NORTH=40;
+export const SEA_LIMIT={x:SEA_EDGE.x-349,z:SEA_EDGE.z-NORTH-222,rx:SEA_EDGE.rx,rz:SEA_EDGE.rz+NORTH,box:true} as const;
 /** The bow of the cargo ship, stranded on the reef (diveSpots.ts: room 3, -13), and the little ball boat that came to help, whole, down in the bay. */
 export const BOW={x:2.4,z:-10.3,yaw:-1.79,pitch:-.14,roll:.18} as const;
 export const STERN={x:-21,z:61,yaw:1.42,roll:-.20,pitch:-.05} as const;

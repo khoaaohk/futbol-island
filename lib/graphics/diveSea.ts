@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {SEA_SURF} from './seaSurf';
+import {SEA_HOURS} from './seaHours';
 import {DIVE_SUN} from '../town/water/diveCurrent';
 import {DIVE_SURFACE_Y} from '../town/water/diveSpots';
 /**
@@ -14,9 +15,9 @@ import {DIVE_SURFACE_Y} from '../town/water/diveSpots';
 type V3=[number,number,number];
 /** (Straight ahead: seaSurfText.ts SEA_UNDER.) up, down, glow, key (screen colours); key strength, strength of the shafts, sky in the window (two colours); the lamp on the diver: from above, from below, strength; bubbles */
 const MOOD={
- day:{up:'#5de0e2',down:'#0a6a99',glow:'#d3efdb',key:'#fff0cc',sun:2.,ray:.62,sky:['#a9dcf9','#6cbcf5'],lamp:['#e4fbff','#ecdcb0',2.75],fizz:'#e0f7ff'},
- sunset:{up:'#58c2ba',down:'#1a4a80',glow:'#ffbf6a',key:'#f8c08a',sun:1.6,ray:.8,sky:['#ffc48a','#f08fa6'],lamp:['#ffdcc0','#8fb0ba',2.3],fizz:'#ffeedd'},
- night:{up:'#3485af',down:'#0a1d4c',glow:'#9bc0e8',key:'#7f98f0',sun:.85,ray:.4,sky:['#28306a','#171e58'],lamp:['#8fabe8','#3a5590',1.7],fizz:'#a9c4ee'},
+ day:{...SEA_HOURS.day,key:'#fff0cc',sun:2.,ray:.62,sky:['#a9dcf9','#6cbcf5'],lamp:['#e4fbff','#ecdcb0',2.75],fizz:'#e0f7ff'},
+ sunset:{...SEA_HOURS.sunset,key:'#f8c08a',sun:1.6,ray:.8,sky:['#ffc48a','#f08fa6'],lamp:['#ffdcc0','#8fb0ba',2.3],fizz:'#ffeedd'},
+ night:{...SEA_HOURS.night,key:'#7f98f0',sun:.85,ray:.4,sky:['#28306a','#171e58'],lamp:['#8fabe8','#3a5590',1.7],fizz:'#a9c4ee'},
 } as const;
 const lin=(h:string)=>new T.Color(h),v3=(c:T.Color):V3=>[c.r,c.g,c.b],SUN=new T.Vector3(-DIVE_SUN.x-.12,1,-DIVE_SUN.z-.05).normalize(),f=(v:number)=>v.toFixed(4),g3=(v:V3|T.Vector3)=>`vec3(${(Array.isArray(v)?v:v.toArray()).map(f).join(',')})`;
 /** Red goes first, then green (a metre of water between you and it); nothing on the first metres. */
