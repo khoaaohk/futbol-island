@@ -16,13 +16,15 @@ import {UW_SURFACE,uwDepthAt} from '../fishing/underwater';
 import {distanceToLandableDeck} from '../landableDecks';
 import {Shape,dice,rgb,type Paint,type V3} from '../../under/shapes';
 
-export const REEF={cell:9.2,map:256,floor:4.2,/** triangles of coral and grass: [desktop tier 0, phones and tier 1] */budget:[22000,8200] as const,/** west of the new stadium coast */west:900,maxPieces:260,/** from here on a patch is one piece (m from the look point) */off:[62,34] as const,top:.42} as const;
+export const REEF={cell:9.2,map:256,floor:4.2,/** triangles of coral and grass: [desktop tier 0, phones and tier 1] */budget:[22000,7800] as const,/** west of the new stadium coast */west:800,maxPieces:260,/** from here on a patch is one piece (m from the look point) */off:[62,34] as const,top:.42} as const;
+/** The middle-sized bays of the lagoon's edge (JS and GLSL the same). */
+const bay=(x:number,z:number)=>.5+.5*Math.sin(x*.24+1.7*Math.sin(z*.2))*Math.sin(z*.29+1.7*Math.sin(x*.17));
 /** The uneven outer edge of the lagoon: bays, tongues, broken pieces (JS and GLSL the same). Never under .85: seeRect.ts counts on it. */
-export const reefK=(x:number,z:number)=>.85+.15*clearWinNoise(x,z)+.34*clearWinNoise(x,z,.24,.31,9);
-const WIN_D='float n=clearWinW(xz,.07,.045,31.);return d>0.?d*(.85+.35*n):d;',WIN_D_TO='float n=clearWinW(xz,.07,.045,31.),m=clearWinW(xz,.24,.31,9.);return d>0.?d*(.85+.15*n+.34*m):d;';
+export const reefK=(x:number,z:number)=>.85+.15*clearWinNoise(x,z)+.34*bay(x,z);
+const WIN_D='float n=clearWinW(xz,.07,.045,31.);return d>0.?d*(.85+.35*n):d;',WIN_D_TO='float n=clearWinW(xz,.07,.045,31.),m=.5+.5*sin(xz.x*.24+1.7*sin(xz.y*.2))*sin(xz.y*.29+1.7*sin(xz.x*.17));return d>0.?d*(.85+.15*n+.34*m):d;';
 export const REEF_WIN_GLSL=CLEAR_WIN_GLSL.replace(WIN_D,WIN_D_TO);
 /** The ocean's finished source: the uneven edge, and less of the sea's own colour over the bed (the depth colours it). */
-export const reefOcean=(s:{fragmentShader:string})=>{s.fragmentShader=s.fragmentShader.replace(WIN_D,WIN_D_TO).replace('mix(0.08,0.26,','mix(0.03,0.12,');};
+export const reefOcean=(s:{fragmentShader:string})=>{s.fragmentShader=s.fragmentShader.replace(WIN_D,WIN_D_TO).replace('mix(0.08,0.26,','mix(0.03,0.12,').replace('max(max(fo,sfA),uSeaBlue.w)','max(max(fo,sfA),uSeaBlue.w*.32)');};
 
 const lin=(h:string)=>new T.Color(h);
 /** Colour families: [lead, second, accent, turf]. */
@@ -79,12 +81,14 @@ function froth():T.IUniform{const s={uniforms:{} as Record<string,T.IUniform>,ve
 const LIGHT=/* glsl */`
 uniform vec3 uSf[20];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFroth;
 const float RY=${UW_SURFACE.toFixed(3)};
+/** 1 at sunset (uSf[12].x = calm: 0 day, .5 sunset, .75 night). */
+float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));}
 /** The light net the waves throw on the bed: two slow copies of one picture, bright where both have a line. */
 float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,a=texture2D(uFroth,q+t*vec2(.012,.008)).a,b=texture2D(uFroth,vec2(q.y,-q.x)*.83+t*vec2(-.010,.012)).a;return min(a,b)*1.7+min(max(a,b),.4)*.34;}
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
-vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-vec3(.27,.075,.020)*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*vec3(.6,.92,1.5);}
+vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.27,.075,.020),vec3(.13,.085,.035),dusk())*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.6,.92,1.5),vec3(1.5,.80,1.25),dusk());}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
- vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);return alb*(amb*ao+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4));}
+ vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=dusk();return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.5,1.35,1.75),w));}
 `;
 const BED_V=(floor:number)=>/* glsl */`
 uniform sampler2D uIsleTex;uniform vec4 uIsleBox;uniform float uIsle;varying vec3 vP;
@@ -96,10 +100,11 @@ void main(){
  vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,1.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
  float d=f.r,h=min(RY-vP.y,.05+${floor.toFixed(2)}*(1.-exp(-max(d,0.)/3.4))),c=net(q)*smoothstep(.1,1.,h);
  vec3 sand=mix(uSf[9],vec3(dot(uSf[9],vec3(.35,.45,.2)))*vec3(1.02,1.,.98),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
- vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)}),w=texture2D(uFroth,q*.21);
- float a=m.a+(w.g-.5)*.55*step(.02,m.a),on=smoothstep(.34,.56,a),edge=smoothstep(.04,.40,a);
- vec3 turf=m.rgb/max(m.a,.02);vec4 w2=texture2D(uFroth,q.yx*.093+.3);turf=turf*(.55+.6*w.g);turf=mix(turf,(turf.gbr*.5+turf*1.3)*(.55+.9*w2.b),smoothstep(.40,.52,w2.r)*.85);
- vec3 alb=mix(sand*(1.-.26*edge),turf,on*.94);alb=mix(alb,uSf[2],.42*(1.-on)*smoothstep(3.2,.6,h));
+ vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)});vec2 gx=dFdx(q),gy=dFdy(q);vec3 alb=sand;float on=0.;
+ // the living turf of a patch (two reads, only there): a dark crowded ground with small bright heads on it
+ if(m.a>.02){vec4 w=textureGrad(uFroth,q*.21,gx*.21,gy*.21),w2=textureGrad(uFroth,q.yx*.093+.3,gx.yx*.093,gy.yx*.093);float a=m.a+(w.g-.5)*.55;on=smoothstep(.34,.56,a);
+  vec3 turf=m.rgb/m.a*(.55+.6*w.g);turf=mix(turf,(turf.gbr*.5+turf*1.3)*(.55+.9*w2.b),smoothstep(.40,.52,w2.r)*.85);alb=mix(sand*(1.-.26*smoothstep(.04,.40,a)),turf,on*.94);}
+ alb=mix(alb,uSf[2],.42*(1.-on)*smoothstep(3.2,.6,h));
  vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
  col=under(col,vP,h);
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
@@ -123,7 +128,7 @@ void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float h=max(RY-vP.y,0.)
  vec3 l=vL;float gv=vT.z>1.?smoothstep(.15,.6,abs(sin(l.x*8.+1.9*sin(l.z*6.5+l.y*3.)+l.y*5.))):vT.z>.35?.62+.2*sin(length(l.xz)*21.+1.5*sin(l.x*5.+l.z*4.))+.28*sin(l.x*17.)*sin(l.z*17.):1.;alb*=.70+.30*gv;
  alb=mix(vec3(dot(alb,vec3(.3,.55,.15))),alb,1.30);alb=max(alb,0.);
  vec3 col=lamp(alb,n,uWaterDetail<.5?.12:texture2D(uFroth,vP.xz*.118+uWaterTime*vec2(.012,.008)).a*max(n.y,0.)*.8,vT.y);
- col+=alb*alb*vT.x*max(uSf[12].x-.55,0.)*.35;// at night the tips keep a little light of their own
+ col+=alb*alb*vT.x*max(uSf[12].x-.55,0.)*.9;// at night the tips keep a little light of their own
  gl_FragColor=vec4(under(col,vP,h*.45),1.);
  #include <colorspace_fragment>
 }`;

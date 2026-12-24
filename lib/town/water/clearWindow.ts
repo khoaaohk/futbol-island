@@ -320,7 +320,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
  };
  /** reef-tropical: schools over the patches (one colour a school, tight loops round the corals), then the turtles as ever. */
  const reefLife=(f:IsleCpuField)=>{
-  const L=life.fish,per=CLEAR_LIFE.fish.per;for(const p of reef!.patches){if(L.found+per>L.want)break;if(p.sort===3||p.d<7||hash(p.i,p.j,61)>.6)continue;const depth=uwDepthAt(p.d,CLEAR_BED.floor);if(depth<2.6||f.lift(p.x,p.z)>-.45||!(f.distance(p.x+4,p.z)>5&&f.distance(p.x-4,p.z)>5&&f.distance(p.x,p.z+4)>5&&f.distance(p.x,p.z-4)>5))continue;
+  const L=life.fish,per=CLEAR_LIFE.fish.per;let west=0;for(const p of reef!.patches){if(L.found+per>L.want)break;if(s2West&&p.x<S2_CLEAR_WEST&&west++)continue;if(p.sort===3||p.d<7||hash(p.i,p.j,61)>.6)continue;const depth=uwDepthAt(p.d,CLEAR_BED.floor);if(depth<2.6||f.lift(p.x,p.z)>-.45||!(f.distance(p.x+4,p.z)>5&&f.distance(p.x-4,p.z)>5&&f.distance(p.x,p.z+4)>5&&f.distance(p.x,p.z-4)>5))continue;
    const h=hash(p.i,p.j,62),R=Math.min(5.5,p.a*.85),dir=h<.5?-1:1,T0=[50,70][h*17%2|0],rot=Math.atan2(p.s,p.c),ph=hash(p.i,p.j,63)*6.283,col=FISH_COLOURS[Math.floor(hash(p.i,p.j,64)*FISH_COLOURS.length)];M.makeTranslation(p.x,UW_SURFACE,p.z);
    for(let m=0;m<per;m++){const q=L.found+m,a=hash(p.i,p.j,70+m*3),b=hash(p.i,p.j,71+m*3);L.mesh.setMatrixAt(q,M);L.a.setXYZW(q,ph+(a-.5)*1.1,dir*6.2832/T0,.62+b*.3,R*(.86+a*.28));L.b.setXYZW(q,.55+hash(p.i,p.j,72+m*3)*.7,.7,rot,.12+b*.3);L.mesh.setColorAt(q,COL.copy(col));}
    L.found+=per;}
