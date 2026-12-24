@@ -12,10 +12,11 @@
 import {createMates} from './rideMates';
 import {createTricks,TRICK} from './rideTricks';
 import {closingIn,pickWave,rushAt,seeded,type RideWave,type WaveKind} from './rideWaves';
+import {DUCK,GUEST_D,createDuck,goneOf,guestWave} from './duckSim';// DUCK hook
 import {TIP_T,TROUGH_T,WAVE_PRESETS,dOfStage,sideView,stageOf,tOfHeight,waveAt,wavePoint,waveSpeed,zOfD,type WavePoint,type WaveSpec} from './waveShape';
 
 export const STEP=1/120;
-export type RidePhase='sit'|'paddle'|'lift'|'popup'|'ride'|'air'|'kickout'|'fall'|'back';
+export type RidePhase='sit'|'paddle'|'lift'|'popup'|'ride'|'air'|'kickout'|'fall'|'back'|/* DUCK hook */'duck';
 export type StandGrade=''|'perfect'|'good'|'wobbly';
 /** A wipeout, s: the tumble until the picture fills with foam, then coming up and climbing on. */
 export const WIPE={tumble:1.2,back:1.45} as const;
@@ -25,11 +26,11 @@ export type FallCause=''|'lip'|'foam'|'air';
 export interface BestRide{rides:number;points:number;tunnel:number}
 export const bestRide=(S:{score:number;bestScore:number;tubeBest:number;tubeTime:number;stands:number}):BestRide=>({rides:S.stands,points:Math.max(S.bestScore,S.score),tunnel:Math.max(S.tubeBest,S.tubeTime)});
 export type RideEvent='wavePass'|'paddle'|'early'|'missed'|'catch'|'stand'|'carve'|'snap'|'pump'|'lipNear'|'tunnelIn'|'foamNear'|'tunnelOut'|'fall'|'cover'|'surface'|'sit'|'kickout'
- |'turn'|'air'|'land'|'closing'|'made'|'cutback'|'ready'|'give'|'giveEarly'|'spin'|'flip'|'juggle'|'bicycle'|'ballUp'|'ballAway'|'trick'|'slide'|'ballComing'|'touch'|'ballLost'|'oneTwo'|'danger'|'mult';
+ |'turn'|'air'|'land'|'closing'|'made'|'cutback'|'ready'|'give'|'giveEarly'|'spin'|'flip'|'juggle'|'bicycle'|'ballUp'|'ballAway'|'trick'|'slide'|'ballComing'|'touch'|'ballLost'|'oneTwo'|'danger'|'mult'|/* DUCK hook */'duckDown'|'duckOver'|'duckUp'|'duckRolled';
 /** What the ride counts. `points` = this one thing. */
-export type ScoreKind='tunnel'|'turn'|'soft'|'air'|'made'|'cutback'|'slide'|'trick'|'pass'|'touch'|'oneTwo'|'carry';
+export type ScoreKind='tunnel'|'turn'|'soft'|'air'|'made'|'cutback'|'slide'|'trick'|'pass'|'touch'|'oneTwo'|'carry'|/* DUCK hook */'dive';
 /** The stick as the thumb gives it: x right, y up, each -1..1; `hold` = the one button, `touch` = a thumb is on the screen (in the air: at rest = grab). */
-export interface RideInput{x:number;y:number;hold:boolean;touch?:boolean}
+export interface RideInput{x:number;y:number;hold:boolean;touch?:boolean;/** DUCK hook: a swipe down (or the down key) while you wait. */dive?:boolean}
 
 /** The kindness dials. Tuned with the three simulated players (scripts/surf/players). */
 export const RIDE={
@@ -102,7 +103,9 @@ export function createRideSim(o:RideOptions={}){
   score:0,bestScore:0,lastScore:0,flow:0,gained:{kind:'soft' as ScoreKind,points:0,no:0},turns:0,airs:0,landed:0,made:0,
   /** In the air: height over the water (m), 0..1 of the flight, and where the board comes down. */
   airH:0,airU:0,/** Tricks (rideTricks.ts): turn, flip, grab, ball, the name on the screen. */air:null as unknown as ReturnType<typeof createTricks>['air'],/** 0..1 sliding along the lip, board across. */slide:0,slides:0,/** Metres above the lip at the top of the last jump, and seconds in the air. */airTop:0,airTime:0,/** A friend worth looking at (they want the ball, or it is on its way): how much, and where. */watch:{k:0,x:0,y:0,z:0},/** 1..0 the foot that gives the ball. */kick:0,landing:{x:0,y:0,z:0,nx:0,ny:1,nz:0},
+  /** The dive under a wave (duckSim.ts). */duck:null as unknown as ReturnType<typeof createDuck>['state'],// DUCK hook
  };
+ const duck=createDuck();S.duck=duck.state;let guestFor=0;// DUCK hook
  const tricks=createTricks((e,k)=>{if(e==='ballUp')mates.take(S);else if(e==='ballAway')mates.away(S,false);else if(e==='bicycle')mates.away(S,true);say(e,k);});S.air=tricks.air;
  const landed={q:0,p:0,again:false};
  const mates=createMates(rnd,(e,k)=>{if(e==='oneTwo')fresh('One-two');if(e==='give')gain('pass',k>.9?120:80);else if(e==='touch')gain('touch',40);else if(e==='oneTwo'){gain('oneTwo',150);S.v=Math.min(S.spec.peelSpeed*1.7,S.v+1.2);}say(e,k);},assist);
@@ -122,7 +125,7 @@ export function createRideSim(o:RideOptions={}){
  const farOut=()=>{const l=S.level;return l>2?74:l>1?62:l>0?58:38;};
  /** The next wave of the set, far out. z stays, so nothing jumps along the coast; x jumps with the frame. */
  const next=(far:number,letGo:boolean)=>{
-  const was0=S.x;S.seaX+=S.x-far;S.x=far;S.letGo=letGo;if(!letGo){wave=o.only??pickWave(S.level,S.stands&&o.level===undefined?wave.kind:'',rnd,dir);S.kind=wave.kind;S.length=wave.length;}mates.jump(far-was0);S.spec=letGo?small:wave.spec;measure(S.spec);catchD=letGo?3.2:1.15;S.waveNo++;passed=false;auto=!letGo&&S.missed>0;armed=false;S.grade='';
+  const was0=S.x;S.seaX+=S.x-far;S.x=far;S.letGo=letGo;if(!letGo){wave=o.only??pickWave(S.level,S.stands&&o.level===undefined?wave.kind:'',rnd,dir);S.kind=wave.kind;S.length=wave.length;}mates.jump(far-was0);const guest=S.duck.guest=letGo&&S.stands+S.falls>0;/* DUCK hook: a broken wave to dive under */S.spec=guest?guestWave(dir):letGo?small:wave.spec;measure(S.spec);catchD=guest?GUEST_D:letGo?3.2:1.15;S.waveNo++;passed=false;auto=!letGo&&S.missed>0;armed=false;S.grade='';
   approach();
  };
  /** While you wait, the breaking point is wherever it must be to arrive just behind you. */
@@ -130,7 +133,7 @@ export function createRideSim(o:RideOptions={}){
  const clock=()=>{S.waveTime=(S.spec.dir*S.z-S.D*S.spec.H)/S.spec.peelSpeed;};
  /** t of the water at x metres (clean wave, or the back of a broken one); -1 = open flat sea. */
  const tAtX=(x:number,D=S.D)=>{const H=S.spec.H,q=x/H;sideView(D,1,S.spec,view);if(q>=view[0])return -1;sideView(D,0,S.spec,view);if(q<=view[0])return -1;
-  const front=D>.6;let a=0,b=front?1:.45;for(let i=0;i<22;i++){const m=(a+b)/2;sideView(D,m,S.spec,view);if(view[0]<q)a=m;else b=m;}return(a+b)/2;};
+  let front=D>.6,a=0,b=1;if(!front&&stageOf(D,S.spec.tunnelLen)<3.95){/* DUCK hook: in front of a thrown wave you float on the flat water, not on its back */sideView(D,.86,S.spec,view);if(q>view[0]){a=.86;front=true;}else b=.45;}for(let i=0;i<22;i++){const m=(a+b)/2;sideView(D,m,S.spec,view);if(view[0]<q)a=m;else b=m;}return(a+b)/2;};
  const place=(t:number)=>{
   if(t<0){at.pos.x=S.x;at.pos.y=0;at.pos.z=S.z;at.normal.x=0;at.normal.y=1;at.normal.z=0;at.tangent.x=1;at.tangent.y=0;at.along.x=0;at.along.y=0;at.along.z=S.spec.dir;at.stage=stageOf(S.D,S.spec.tunnelLen);}
   else waveAt(S.D,t,S.waveTime,S.spec,at);
@@ -149,7 +152,10 @@ export function createRideSim(o:RideOptions={}){
  const gradeOf=(late:number)=>{const a=Math.abs(late);return a<=G.perfect?'perfect':a<=G.good?'good':'wobbly';};
 
  function before(i:RideInput,dt:number){
-  catchD+=clamp((S.letGo||S.eta<1&&S.paddling<.06&&!armed?3.2/* not yours after all: it lifts you gently, further along */:1.15)-catchD,(S.paddling>.06&&!passed?-5:-1.4)*dt,1.4*dt);const H=S.spec.H,c=waveSpeed(H),pressed=i.hold&&!was,released=!i.hold&&was;
+  if(!S.duck.guest/* DUCK hook */)catchD+=clamp((S.letGo||S.eta<1&&S.paddling<.06&&!armed?3.2/* not yours after all: it lifts you gently, further along */:1.15)-catchD,(S.paddling>.06&&!passed?-5:-1.4)*dt,1.4*dt);const H=S.spec.H,c=waveSpeed(H);
+  // DUCK hook: a swipe down at any time; the button (or any thumb) when the wave coming is one you let go
+  duck.watch(S.x,S.D,H,c);if(!i.dive)swiped=false;if(i.dive&&!swiped||i.hold&&S.letGo&&S.duck.lead<DUCK.offer){swiped=!!i.dive;duck.begin(H);S.paddling=0;S.ring=0;S.grade='';armed=false;go('duck');say('duckDown',1);dive(i,dt);return;}
+  const pressed=i.hold&&!was,released=!i.hold&&was;
   // The surfer who never touches anything is shown how: the second good wave is paddled and stood up by itself.
   const hold=i.hold||auto&&S.eta<1.7&&S.eta>-.1;
   S.paddling+=((hold?1:0)-S.paddling)*(1-Math.exp(-dt*(hold?7:1.5)));
@@ -158,7 +164,7 @@ export function createRideSim(o:RideOptions={}){
   if(S.phase==='paddle'&&!hold&&S.paddling<.12)go('sit');
   // On the board you look out to sea; paddling, you turn round and go with the wave.
   turnTo(S.phase==='paddle'?-.95:PI/2,S.phase==='paddle'?5.5:3,dt);
-  const own=S.phase==='paddle'?2.1*S.paddling*ease(1-Math.abs(S.th+.95)/1.6):0,dx=(own-c)*dt;
+  const own=(S.phase==='paddle'?2.1*S.paddling*ease(1-Math.abs(S.th+.95)/1.6):0)+(S.duck.guest&&S.x<1.7*H&&S.x>-.6*H?c*.4:0)/* DUCK hook: white water takes you along */,dx=(own-c)*dt;
   S.x+=dx;S.seaX+=c*dt;approach();
   S.eta=(S.x-best())/Math.max(1,c-own);
   S.ring=S.letGo?0:clamp(1-S.eta/1.6,0,1);
@@ -174,11 +180,29 @@ export function createRideSim(o:RideOptions={}){
    if(released&&S.eta<G.early&&S.eta>0){S.grade=gradeOf(S.eta) as StandGrade;if(S.grade==='wobbly')say('early',1);}
   }else if(pressed&&S.eta<4)say('early',.5);
   if(!passed&&S.x<-.5*H){passed=true;say(S.letGo?'wavePass':'missed',1);if(!S.letGo){S.missed++;go('sit');}}
-  if(S.x<-6-4.6*H)next(farOut(),false);// far enough for the camera to be past it as well
+  if(S.x<-6-4.6*H)next(farOut(),guestNow()/* DUCK hook, was: false */);// far enough for the camera to be past it as well
  
   place(tAtX(S.x));
  }
 
+ /** DUCK hook: after every second ride one broken wave rolls in first, to dive under. */
+ const guestNow=()=>{if(S.letGo||S.stands<1||S.stands%2||guestFor===S.stands||o.level!==undefined)return false;guestFor=S.stands;return true;};
+ /** DUCK hook: under the wave. The sea moves on as while you wait; duckSim.ts says how deep, where the nose points and what it was worth. */
+ function dive(i:RideInput,dt:number){
+  const H=S.spec.H,c=waveSpeed(H),K=S.duck,own=duck.step(S.x,S.D,H,c,!!i.dive||i.hold,dt);S.paddling=0;S.ring=0;
+  // the breaking part comes over you while you are down: that is the picture you dive for
+  if(!K.guest)catchD+=clamp((K.passed?1.6:K.rise>=0?3.2:K.lead<1.05?(K.grade?-1.95:-1.05)/* not before the moment is judged */:catchD)-catchD,-3.1*dt,(K.passed?1.2:5)*dt);
+  S.x+=(own-c)*dt;S.seaX+=c*dt;approach();S.eta=(S.x-best())/c;turnTo(PI/2,7,dt);
+  if(K.over>.35&&!diveOver){diveOver=true;say('duckOver',K.rolled>.1?1:.7);}if(K.rolled>.3&&!diveRolled){diveRolled=true;say('duckRolled',1);}
+  const sunk=ease(Math.min(1,K.k*1.5));place(tAtX(S.x));const flat=S.pos.y,N=S.normal,V=S.nose;
+  S.pos.x=S.x;S.pos.y=flat*(1-sunk)-K.deep*K.k*(.6+.4*sunk)+.10*H*K.over*K.k;
+  // the board: from the slope of the water you lie on to level, then nose down or up, then turned about by a wave that has you
+  {const p=K.pitch,cp=Math.cos(p),sp=Math.sin(p),r=K.rolled*.7*Math.sin(K.t*5.3),ny=N.y+(1-N.y)*sunk,nx=N.x*(1-sunk),nl=Math.hypot(nx,ny),ax=nx/nl,ay=ny/nl,vx=-ay,vy=ax;
+   V.x=vx*cp-ax*sp;V.y=vy*cp-ay*sp;V.z=0;const qx=vx*sp+ax*cp,qy=vy*sp+ay*cp;N.x=qx*Math.cos(r);N.y=qy*Math.cos(r);N.z=Math.sin(r);}
+  if(duck.end){const g=K.grade;if(S.x<goneOf(H))passed=true;if(g==='clean'||g==='good'){gain('dive',DUCK.points[g]);S.joy=g==='clean'?.7:.35;}else if(g==='early'||g==='late')S.joy=.8;
+   duck.finish();diveOver=diveRolled=false;S.eta=99;go('sit');say('duckUp',g==='clean'?1:g==='good'?.7:g==='free'?.4:.2);K.grade=g;}
+ }
+ let diveOver=false,diveRolled=false,swiped=false;
  function lift(i:RideInput,dt:number){
   // Lying on the face, carried. Let go = stand up; hold too long and the wave stands you up anyway, a bit wobbly.
   S.eta=-S.pt;S.ring=1;S.paddling=Math.max(0,S.paddling-dt);
@@ -336,6 +360,7 @@ export function createRideSim(o:RideOptions={}){
   switch(S.phase){
    case'sit':case'paddle':S.joy=Math.max(0,S.joy-dt/2.2);before(i,dt);break;
    case'lift':lift(i,dt);break;
+   case'duck':dive(i,dt);break;// DUCK hook
    case'popup':S.rideTime+=dt;S.ring=0;if(S.pt<G.popup)S.th+=(-.28-S.th)*(1-Math.exp(-dt*6));ride(i,dt,0);if(S.pt>=G.popup&&S.phase==='popup'){if(S.grade==='perfect')S.v+=1.2;else S.v=Math.min(S.v,S.spec.peelSpeed);go('ride');auto=false;}break;
    case'ride':S.rideTime+=dt;S.flow=Math.max(0,S.flow-dt*.045);ride(i,dt,1);break;
    case'air':S.rideTime+=dt;S.flow=Math.max(0,S.flow-dt*.03);air(i,dt);break;
@@ -360,6 +385,6 @@ export function createRideSim(o:RideOptions={}){
   /** A tap while you come up: on the board at once. */
   skip(){if(S.phase==='back'&&S.pt>.3)S.pt=Math.max(S.pt,WIPE.back);},
   /** The water right under the board now (for the tests: the board may never leave it by more than 5 cm). */
-  onWater:()=>S.phase!=='fall'&&S.phase!=='air',
+  onWater:()=>S.phase!=='duck'/* DUCK hook */&&S.phase!=='fall'&&S.phase!=='air',
  };
 }

@@ -47,9 +47,9 @@ export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assi
    const H=S.spec.H,dir=S.spec.dir,riding=S.phase==='ride'||S.phase==='popup'||S.phase==='air',joining=S.stands>0&&!S.letGo||S.stands>1;
    if(S.phase!==was){if(S.phase==='sit'&&(was==='kickout'||was==='back'||was==='')){from=was===''?[2.7,1.2]:[17,24];for(let i=0;i<MATES;i++){const m=all[i];m.seen=0;phase(m,'sit');m.D=9;}}if(S.phase==='fall'||S.phase==='kickout')if(ball.place!=='none')go('none');if(S.phase==='popup'){ball.oneTwos=0;ball.given=0;wait=3.4+rnd()*1.5;ball.rides++;}was=S.phase;}
    for(let i=0;i<MATES;i++){const m=all[i];m.pt+=dt;m.joy=Math.max(0,m.joy-dt/1.6);m.kick=Math.max(0,m.kick-dt/.34);const old=m.th;
-    if(S.phase==='sit'||S.phase==='paddle'||S.phase==='lift'||S.phase==='back'){
+    if(S.phase==='sit'||S.phase==='duck'/* DUCK hook */||S.phase==='paddle'||S.phase==='lift'||S.phase==='back'){
      // In the line beside you: they sit, watch you go, or paddle for the wave you share.
-     const share=joining&&S.phase!=='sit'&&S.phase!=='back';from[i]+=((i?(share?5.2:1.2):share?2.6:2.7)-from[i])*(1-Math.exp(-dt*.75));const ox=share?.25:i?-5.8:-2.4;
+     const share=joining&&S.phase!=='sit'&&S.phase!=='duck'&&S.phase!=='back';from[i]+=((i?(share?5.2:1.2):share?2.6:2.7)-from[i])*(1-Math.exp(-dt*.75));const ox=share?.25:i?-5.8:-2.4;
      if(m.seen===0){m.x=S.x+(i?-5.8:-2.4);m.seen=.01;}m.x+=clamp(S.x+ox-m.x,-9*dt,9*dt);m.z=S.z+dir*from[i];{/* never nearer than 2.6 m to you while you wait */const dx=m.x-S.x,dz=Math.sqrt(Math.max(0,6.76-dx*dx));if(from[i]<dz){from[i]=Math.min(dz,from[i]+7*dt);m.z=S.z+dir*from[i];}}m.D=dOfZ(m.z,S.waveTime,S.spec);
      if(share){phase(m,S.phase==='lift'?'lift':'paddle');m.paddling+=(1-m.paddling)*(1-Math.exp(-dt*3));}else if(m.phase!=='sit'){phase(m,'sit');}
      m.th+=((share?-.95:Math.PI/2)-m.th)*(1-Math.exp(-dt*3.4));const t=ground(m.D,m.x);place(m,S,t);

@@ -1,0 +1,33 @@
+/**
+ * The sound under water, made on the spot (nothing to download): a low calm hush that opens near the surface, bubbles with each breath, a
+ * soft two-note hum that grows near something to find, a small rising chime for a find. It follows the island's own sound switch
+ * (`fi2-sound-muted`, `fi2-sound-volume`), begins only from a touch, and rests while the page is hidden.
+ */
+import {getSoundVolume,isSoundEnabled} from '../games/sound';
+export function createUnderSound(){
+ let ctx:AudioContext|null=null,out:GainNode,low:BiquadFilterNode,hush:GainNode,hum:GainNode,gone=false,checked=0;
+ const volume=()=>isSoundEnabled()?getSoundVolume():0;
+ const build=()=>{const c=ctx=new AudioContext();out=c.createGain();out.gain.value=0;const soft=c.createDynamicsCompressor();out.connect(soft).connect(c.destination);
+  // brown noise, four seconds, its ends eased into each other
+  const n=c.sampleRate*4,b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<n;i++){v=(v+(Math.random()*2-1)*.02)/1.02;d[i]=v*3.2;}for(let i=0,e=c.sampleRate>>1;i<e;i++){const k=i/e;d[i]=d[i]*Math.sqrt(k)+d[n-e+i]*Math.sqrt(1-k);}
+  const s=c.createBufferSource();s.buffer=b;s.loop=true;s.loopEnd=3.5;low=c.createBiquadFilter();low.type='lowpass';low.frequency.value=320;low.Q.value=.4;hush=c.createGain();hush.gain.value=.5;s.connect(low).connect(hush).connect(out);s.start();
+  // the slow breathing of the sea
+  const l=c.createOscillator(),lg=c.createGain();l.frequency.value=.09;lg.gain.value=.16;l.connect(lg).connect(hush.gain);l.start();
+  hum=c.createGain();hum.gain.value=0;for(const [f,g] of [[392,.5],[587.3,.28],[393.5,.4]] as const){const o=c.createOscillator(),q=c.createGain();o.type='sine';o.frequency.value=f;q.gain.value=g;o.connect(q).connect(hum);o.start();}hum.connect(out);};
+ /** One round bubble: a short tone that slides up. */
+ const blip=(at:number,f:number,g:number)=>{const c=ctx!,o=c.createOscillator(),a=c.createGain();o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(f*1.9,at+.09);a.gain.setValueAtTime(0,at);a.gain.linearRampToValueAtTime(g,at+.012);a.gain.exponentialRampToValueAtTime(.0004,at+.13);o.connect(a).connect(out);o.start(at);o.stop(at+.15);};
+ const on=()=>!!ctx&&ctx.state==='running'&&!document.hidden&&volume()>0;
+ const vis=()=>{if(!ctx)return;if(document.hidden)void ctx.suspend();else if(volume()>0)void ctx.resume();};document.addEventListener('visibilitychange',vis);
+ return{
+  /** Call from a touch. */
+  wake(){if(gone||volume()===0)return;try{if(!ctx)build();if(ctx!.state!=='running')void ctx!.resume();}catch{ctx=null;}},
+  bubbles(n=6){if(!on())return;const t=ctx!.currentTime;for(let i=0;i<n;i++)blip(t+i*.075+Math.random()*.05,260+Math.random()*420,.05);},
+  splash(){if(!on())return;const t=ctx!.currentTime;low.frequency.cancelScheduledValues(t);low.frequency.setValueAtTime(3200,t);low.frequency.exponentialRampToValueAtTime(360,t+1.3);this.bubbles(14);},
+  find(){if(!on())return;const c=ctx!,t=c.currentTime;[523.3,659.3,784,1046.5].forEach((f,i)=>{const o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.value=f;a.gain.setValueAtTime(0,t+i*.11);a.gain.linearRampToValueAtTime(.12,t+i*.11+.02);a.gain.exponentialRampToValueAtTime(.0005,t+i*.11+.9);o.connect(a).connect(out);o.start(t+i*.11);o.stop(t+i*.11+1);});},
+  /** A few times a second: how deep (m), how near a find is (0..1), whether under water. */
+  tick(depth:number,near:number,under:number){if(!ctx||document.hidden)return;const v=volume(),t=ctx.currentTime;if(v===0){if(ctx.state==='running'&&++checked>6){checked=0;void ctx.suspend();}out.gain.setTargetAtTime(0,t,.05);return;}checked=0;if(ctx.state!=='running')return;
+   out.gain.setTargetAtTime(v*.9,t,.3);hush.gain.setTargetAtTime(.28+.34*under,t,.4);low.frequency.setTargetAtTime(Math.max(150,460-depth*13)+(1-under)*900,t,.7);hum.gain.setTargetAtTime(near*near*.085*(.75+.25*Math.sin(t*2.2)),t,.25);},
+  get state(){return ctx?ctx.state:'none';},
+  dispose(){gone=true;document.removeEventListener('visibilitychange',vis);void ctx?.close().catch(()=>{});ctx=null;},
+ };}
+export type UnderSound=ReturnType<typeof createUnderSound>;

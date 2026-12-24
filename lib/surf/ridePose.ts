@@ -9,6 +9,7 @@
 import * as T from 'three';
 import {CHEST_HEIGHT,LUMBAR_HEIGHT} from '../graphics/spineSurface';
 import {RIDE,type RideSim} from './rideSim';
+import {duckPose,duckShake} from './duckPose';// DUCK hook
 
 export const DECK=.055,BOARD={length:2.05,width:.56,thick:.1} as const;
 const ANKLE=.085,THIGH=.43,SHIN=.4,UPPER=.28,FORE=.28;
@@ -30,6 +31,7 @@ export function createSurferPose(root:T.Object3D){
  const hand=(i:number,x:number,y:number,z:number)=>{const o=i?A1:A0;t[o]=x;t[o+1]=y;t[o+2]=z;};
  const body=(x:number,y:number,z:number,tilt:number,yaw:number,l:number,roll:number,bend:number)=>{t[PX]=x;t[PY]=y;t[PZ]=z;t[TILT]=tilt;t[YAW]=yaw;t[LEAN]=l;t[ROLL]=roll;t[BEND]=bend;t[TWIST]=0;t[HX]=0;t[HY]=0;t[HZ]=0;};
 
+ /** DUCK hook. */const hands={body,foot,hand,head:(x:number,y:number,z:number)=>{t[HX]=x;t[HY]=y;t[HZ]=z;}},turned=(q:0|1|2)=>t[HX+q];
  function sitting(s:State,calm:number){const sway=calm*Math.sin(clock*1.3)*.05;
   body(0,DECK+.2,-.12,-.06+sway*.5,0,.08,sway,.05);foot(0,-.43,-.22+calm*.04*Math.sin(clock*2.1),.2,-.25,.5);foot(1,.43,-.22-calm*.04*Math.sin(clock*2.1),.2,.25,.5);
   hand(0,-.25,DECK+.2,.32);hand(1,.25,DECK+.2,.32);t[HY]=.28*calm*Math.sin(clock*.55);t[HX]=-.08;
@@ -110,7 +112,8 @@ export function createSurferPose(root:T.Object3D){
   update(s:State,dt:number,dir:number,upRoll:number,upPitch:number,reduced:boolean,own=false/** seen through the surfer's own eyes: the hands low and ahead, never an arm across the lens */,touch=0/** 0..1: the back hand is in the wall, at `at` (this body's own frame); `leaning` = metres the hips go towards it */,at?:T.Vector3,leaning=0){
    dt=Math.min(dt,.05);clock+=dt*(reduced?.5:1);springs(s,dt);let quick=11;
    switch(s.phase){
-    case'sit':sitting(s,reduced?0:1);quick=6;break;
+    case'sit':sitting(s,reduced?0:1);quick=6;if(s.duck?.t){duckShake(s,hands,turned);if(s.pt<1.1)quick=s.pt<.35?9:26;}/* DUCK hook */break;
+    case'duck':duckPose(s,DECK,clock,reduced?.4:1,hands);quick=s.duck.t<.3?17:20;break;// DUCK hook
     case'paddle':lying(clamp(s.paddling*1.3,.25,1),0);quick=9;break;
     case'lift':lying(0,1);quick=12;break;
     case'popup':popping(s,dir);quick=22;break;
