@@ -8,7 +8,7 @@ export function groundMaterial(U:WaterUniforms,rays:number){return new T.ShaderM
 attribute vec3 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vN=normal;vG=aG;gl_Position=projectionMatrix*viewMatrix*p;}`,
 fragmentShader:WATER_GLSL(rays)+/* glsl */`
 varying vec3 vP,vN,vG;
-uniform sampler2D uCarpet;
+uniform sampler2D uCarpet;uniform vec4 uShade;
 void main(){
  vec2 q=vP.xz;vec4 a=texture2D(uTex,q*.043),b=texture2D(uTex,mat2(.8,.6,-.6,.8)*q*.13),c=texture2D(uTex,q*.37);
  float grain=c.a,rip=b.b,cloud=a.g;vec3 n=normalize(vN);
@@ -23,7 +23,7 @@ void main(){
  vec3 co=mix(${glColor('#86a98a')},${glColor('#4f9c98')},smoothstep(.40,.47,fam));co=mix(co,${glColor('#c0958c')},smoothstep(.55,.62,fam));
  co*=(.66+.40*k.a)*(.94+.12*k.b);alb=mix(alb,co,on*.92);
  n.xz+=(rip-.5)*calm*vec2(-.10,.16)+(k.rg-.5)*on*.4;n=normalize(n);
- vec3 l=lightUp(alb,n,vP,1.-vG.b*.55);
+ vec3 l=lightUp(alb,n,vP,1.-vG.b*.55),sh=vP-uShade.xyz;l*=1.-uShade.w*exp(-dot(sh,sh)*.42);
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 
 const grids=new Map<number,T.BufferAttribute>();

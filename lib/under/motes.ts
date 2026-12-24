@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {WATER_GLSL,type WaterUniforms} from './water';
 import {dice} from './shapes';
-export const BREATH=26;
+export const BREATH=96;
 export function createMotes(U:WaterUniforms,vents:readonly {x:number;y:number;z:number}[],lost:readonly {x:number;y:number;z:number}[],specks:number){
  const each=34,n=specks+vents.length*each+lost.length*7+BREATH,p=new Float32Array(n*3),k=new Float32Array(n*4),r=dice(3);let i=0;
  for(let q=0;q<specks;q++,i++){p.set([r()*30,r()*30,r()*30],i*3);k.set([0,r(),r(),r()],i*4);}
@@ -15,7 +15,7 @@ attribute vec4 aK;uniform float uTime,uPx;uniform vec3 uCam;varying float vA,vB;
 void main(){vec3 p=position;float s,a;vB=1.;
  if(aK.x<.5){p+=vec3(sin(uTime*.21+aK.y*30.),uTime*-.05+sin(uTime*.3+aK.z*20.)*.4,cos(uTime*.17+aK.w*30.))*.9;p=mod(p-uCam+15.,30.)-15.+uCam;float d=distance(p,uCam);s=.018+.022*aK.y;a=.55*(1.-smoothstep(9.,14.5,d))*smoothstep(.6,2.2,d);vB=0.;}
  else if(aK.x<1.7){float L=aK.x<1.2?1.:.45,top=-p.y,T=top/(1.15+.3*aK.z)/(aK.x<1.2?1.:1.),u=fract(aK.y+uTime/T);float h=u*top;p.y+=h;float sp=(.10+h*.045)*L;p.x+=sin(aK.z*40.+uTime*2.3+h*1.4)*sp+(aK.w-.5)*sp*2.;p.z+=cos(aK.w*40.+uTime*2.+h*1.2)*sp+(aK.z-.5)*sp*2.;s=(.05+.11*aK.w*aK.w)*(1.+h*.05)*L*1.15;a=.85*smoothstep(0.,.03,u);}
- else{float t=uTime-aK.y;p.y+=t*1.25+t*t*.12;p.x+=sin(aK.z*30.+t*4.)*.10*min(1.,t);p.z+=cos(aK.w*30.+t*3.4)*.10*min(1.,t);s=(.035+.075*aK.z)*(.6+min(1.,t));a=t<0.||t>5.?0.:.9*(1.-smoothstep(3.6,5.,t));}
+ else{float t=uTime-aK.y;p.y+=t*1.25+t*t*.12;p.x+=sin(aK.z*30.+t*4.)*.10*min(1.,t);p.z+=cos(aK.w*30.+t*3.4)*.10*min(1.,t);s=(.035+.075*aK.z)*(.6+min(1.,t));a=t<0.||t>5.?0.:.9*(1.-smoothstep(3.6,5.,t))*smoothstep(.5,1.7,distance(p,uCam));}
  if(p.y>-.03)a=0.;vP=p;vA=a;vec4 q=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position=a<=0.?vec4(2.,2.,2.,1.):q;gl_PointSize=max(1.5,s*uPx/q.w);}`,
  fragmentShader:WATER_GLSL(0)+/* glsl */`varying float vA,vB;varying vec3 vP;
 void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;vec3 v=vP-uCam;float L=length(v);vec3 t=waterTint(v/L);
@@ -30,7 +30,7 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;vec3 v=
   settle(v:readonly {y:number}[],l:readonly {y:number}[]){let j=specks;for(const b of v)for(let q=0;q<each;q++,j++)p[j*3+1]=b.y;for(const b of l)for(let q=0;q<7;q++,j++)p[j*3+1]=b.y;const a=g.getAttribute('position') as T.BufferAttribute;a.clearUpdateRanges();a.needsUpdate=true;},
   size(h:number,fov:number){m.uniforms.uPx.value=h/(2*Math.tan(fov*Math.PI/360));},
   /** A breath: a few bubbles from (x, y, z). */
-  puff(x:number,y:number,z:number,t:number,count=5){for(let q=0;q<count;q++){const j=b0+next;next=(next+1)%BREATH;p[j*3]=x+(q%3-1)*.05;p[j*3+1]=y;p[j*3+2]=z+(q%2-.5)*.07;k[j*4+1]=t+q*.07;}for(const [n2,s] of [['position',3],['aK',4]] as const){const a=g.getAttribute(n2) as T.BufferAttribute;a.clearUpdateRanges();a.addUpdateRange(b0*s,BREATH*s);a.needsUpdate=true;}},
+  puff(x:number,y:number,z:number,t:number,count=5,wide=1){for(let q=0;q<count;q++){const j=b0+next,a=next*2.4;next=(next+1)%BREATH;p[j*3]=x+(wide>1?Math.cos(a)*.07*wide:(q%3-1)*.05);p[j*3+1]=y+(wide>1?Math.sin(a*1.7)*.07*wide:0);p[j*3+2]=z+(wide>1?Math.sin(a)*.07*wide:(q%2-.5)*.07);k[j*4+1]=t+q*.07;}for(const [n2,s] of [['position',3],['aK',4]] as const){const a=g.getAttribute(n2) as T.BufferAttribute;a.clearUpdateRanges();a.addUpdateRange(b0*s,BREATH*s);a.needsUpdate=true;}},
   dispose(){g.dispose();m.dispose();}};}
 /** Soft light round every lamp (added to what is behind it). */
 export function createHalos(U:WaterUniforms,max:number){

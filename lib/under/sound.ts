@@ -5,7 +5,7 @@
  */
 import {getSoundVolume,isSoundEnabled} from '../games/sound';
 export function createUnderSound(){
- let ctx:AudioContext|null=null,out:GainNode,low:BiquadFilterNode,hush:GainNode,hum:GainNode,gone=false,checked=0;
+ let ctx:AudioContext|null=null,out:GainNode,low:BiquadFilterNode,hush:GainNode,hum:GainNode,motor:GainNode|null=null,tone:OscillatorNode[]=[],gone=false,checked=0;
  const volume=()=>isSoundEnabled()?getSoundVolume():0;
  const build=()=>{const c=ctx=new AudioContext();out=c.createGain();out.gain.value=0;const soft=c.createDynamicsCompressor();out.connect(soft).connect(c.destination);
   // brown noise, four seconds, its ends eased into each other
@@ -23,6 +23,12 @@ export function createUnderSound(){
   wake(){if(gone||volume()===0)return;try{if(!ctx)build();if(ctx!.state!=='running')void ctx!.resume();}catch{ctx=null;}},
   bubbles(n=6){if(!on())return;const t=ctx!.currentTime;for(let i=0;i<n;i++)blip(t+i*.075+Math.random()*.05,260+Math.random()*420,.05);},
   splash(){if(!on())return;const t=ctx!.currentTime;low.frequency.cancelScheduledValues(t);low.frequency.setValueAtTime(3200,t);low.frequency.exponentialRampToValueAtTime(360,t+1.3);this.bubbles(14);},
+  /** The hatch: a round soft knock, two notes up (in) or down (out). */
+  hatch(inn:boolean){if(!on())return;const c=ctx!,t=c.currentTime;(inn?[196,293.7]:[293.7,196]).forEach((f,i)=>{const o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.setValueAtTime(f*1.25,t+i*.12);o.frequency.exponentialRampToValueAtTime(f,t+i*.12+.05);a.gain.setValueAtTime(0,t+i*.12);a.gain.linearRampToValueAtTime(.13,t+i*.12+.008);a.gain.exponentialRampToValueAtTime(.0005,t+i*.12+.28);o.connect(a).connect(out);o.start(t+i*.12);o.stop(t+i*.12+.3);});this.bubbles(inn?5:9);},
+  bump(){if(!on())return;const c=ctx!,t=c.currentTime,o=c.createOscillator(),a=c.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(58,t+.14);a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(.22,t+.01);a.gain.exponentialRampToValueAtTime(.0005,t+.24);o.connect(a).connect(out);o.start(t);o.stop(t+.26);},
+  /** The little motor: 0 = off, up to 1 at full speed. Made when it is first needed. */
+  drive(k:number){if(!on())return;const c=ctx!,t=c.currentTime;if(!motor){if(k<=0)return;motor=c.createGain();motor.gain.value=0;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=420;for(const [q,g] of [[62,.6],[93.5,.3],[124.6,.16]] as const){const o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.value=q;a.gain.value=g;o.connect(a).connect(f);o.start();tone.push(o);}f.connect(motor).connect(out);}
+   motor.gain.setTargetAtTime(k>0?.05+.10*k:0,t,.25);tone.forEach((o,i)=>o.frequency.setTargetAtTime([62,93.5,124.6][i]*(.8+.55*k),t,.3));},
   find(){if(!on())return;const c=ctx!,t=c.currentTime;[523.3,659.3,784,1046.5].forEach((f,i)=>{const o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.value=f;a.gain.setValueAtTime(0,t+i*.11);a.gain.linearRampToValueAtTime(.12,t+i*.11+.02);a.gain.exponentialRampToValueAtTime(.0005,t+i*.11+.9);o.connect(a).connect(out);o.start(t+i*.11);o.stop(t+i*.11+1);});},
   /** A few times a second: how deep (m), how near a find is (0..1), whether under water. */
   tick(depth:number,near:number,under:number){if(!ctx||document.hidden)return;const v=volume(),t=ctx.currentTime;if(v===0){if(ctx.state==='running'&&++checked>6){checked=0;void ctx.suspend();}out.gain.setTargetAtTime(0,t,.05);return;}checked=0;if(ctx.state!=='running')return;

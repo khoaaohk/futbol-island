@@ -6,6 +6,8 @@ import {beanBodyDims} from '../graphics/beanSkin';
 import {BEAN_PRESETS,DEFAULT_CUSTOMIZATION,beanLookFor,playerOutfit,sanitizeCustomization,type CharacterCustomization} from '../town/customization';
 import type {SwimRigPose} from '../graphics/swimPose';
 import type {SwimState} from './swim';
+/** While the submarine takes you in, carries you or lets you out: 0..1 upright, 0..1 seated, how the hull is turned, the wheel (-1..1). */
+export type Ride={up:number;seat:number;turn:T.Quaternion;wheel:number};
 /** The look chosen on the island, read only. */
 function ownLook():CharacterCustomization{try{const raw=localStorage.getItem('futbol-island-customization-v1');if(raw)return{...sanitizeCustomization(JSON.parse(raw)),costume:'none'} as CharacterCustomization;}catch{/* private browsing */}return{...DEFAULT_CUSTOMIZATION,...BEAN_PRESETS.male} as CharacterCustomization;}
 function merged(parts:{g:T.BufferGeometry;c:string}[]){const pos:number[]=[],nor:number[]=[],col:number[]=[],ix:number[]=[];for(const {g,c} of parts){const b=pos.length/3,k=new T.Color(c),p=g.getAttribute('position'),n=g.getAttribute('normal');for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));col.push(k.r,k.g,k.b);}for(const i of Array.from(g.index!.array))ix.push(i+b);g.dispose();}
@@ -15,6 +17,7 @@ export function createDiver(){
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});root.add(rig.root);root.name='diver';
  const joint=(n:string)=>{const o=rig.root.getObjectByName(n);if(!o)throw new Error('diver: no joint '+n);return o;};
  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),glass=new T.MeshLambertMaterial({color:'#a8f0ff',transparent:true,opacity:.30,depthWrite:false,emissive:'#2a9ec0',emissiveIntensity:.35}),gone:{dispose():void}[]=[mat,glass];
+ const mask=new T.Group();
  // The mask follows the bean's own face: a rounded frame round both eyes, the glass, a strap round the back, the snorkel at the side.
  {const d=beanBodyDims((look as {build?:'regular'}).build??'regular'),chest=joint('player-chest'),yc=d.attach.headTop.y-d.attach.chest.headTop.y,span=d.H-d.y0,v=new T.Vector3();
   const on=(a:number,y:number,out:number)=>{const u=Math.max(.05,Math.min(.98,(y-d.y0)/span));d.point(u,a,v);const l=Math.hypot(v.x,v.z)||1;return new T.Vector3(v.x*(1+out/l),v.y-yc,v.z*(1+out/l));};
@@ -23,33 +26,38 @@ export function createDiver(){
   const strap:T.Vector3[]=[];for(let i=0;i<=16;i++)strap.push(on(ha+(Math.PI*2-2*ha)*i/16,yF+.012,.012));
   const sn=[on(1.18,yF-.10,.05),on(1.22,yF+.02,.07),on(1.25,yF+.16,.07),on(1.28,yF+.30,.09)],top=sn[3].clone();top.y+=.12;sn.push(top);
   const frame=merged([{g:new T.TubeGeometry(new T.CatmullRomCurve3(ring,true),40,.022,6,true),c:'#ffc531'},{g:new T.TubeGeometry(new T.CatmullRomCurve3(strap),24,.017,5),c:'#1f3a5f'},{g:new T.TubeGeometry(new T.CatmullRomCurve3(sn),14,.027,7),c:'#ff6b4a'},{g:new T.TubeGeometry(new T.LineCurve3(top.clone().setY(top.y-.07),top.clone().setY(top.y+.005)),1,.033,7),c:'#fff4d8'}]);
-  chest.add(new T.Mesh(frame,mat));gone.push(frame);
+  mask.add(new T.Mesh(frame,mat));gone.push(frame);
   const p:number[]=[],ix:number[]=[];const mid=on(0,yF,.045);p.push(mid.x,mid.y,mid.z);for(const k of [.55,.97])for(let i=0;i<=28;i++){const q=oval(i/28*Math.PI*2,k,.036);p.push(q.x,q.y,q.z);}for(let i=0;i<28;i++){ix.push(0,1+i,2+i,1+i,30+i,31+i,1+i,31+i,2+i);}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();const pane=new T.Mesh(g,glass);pane.renderOrder=12;chest.add(pane);gone.push(g);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();const pane=new T.Mesh(g,glass);pane.renderOrder=12;mask.add(pane);chest.add(mask);gone.push(g);}
  // Fins: long soft blades with ribs, one on each foot.
  {const p:number[]=[],c:number[]=[],ix:number[]=[],A=new T.Color('#ffc531'),B=new T.Color('#ff8a2a');const nu=6,nv=6;for(const up of [1,-1]){const b=p.length/3;for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const v=j/nv,u=i/nu*2-1,w=.065+.085*Math.sin(Math.min(1,v*1.05)*1.75)-.02*v*v,rib=(i===0||i===3||i===nu)?.014:0;p.push(u*w,-.035+up*(.010+rib+.022*(1-v))-.03*v*v,-.06+.60*v-.045*u*u*v+.02*Math.cos(u*6)*v);const k=rib?A:B;c.push(k.r,k.g,k.b);}
    for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const q=b+j*(nu+1)+i;if(up>0)ix.push(q,q+nu+1,q+nu+2,q,q+nu+2,q+1);else ix.push(q,q+nu+2,q+nu+1,q,q+1,q+nu+2);}}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();gone.push(g);for(const n of ['left-ankle','right-ankle'])joint(n).add(new T.Mesh(g,mat));}
+ const arms=['left','right'].map(n=>({shoulder:joint(n+'-shoulder'),elbow:joint(n+'-elbow')})),own=new T.Quaternion();
  const pose:SwimRigPose={w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'clean',shake:0,under:0,tilt:0,glide:0,bank:0,bob:0},motion={facing:0,swim:pose,turnSmoothing:5};
  const hips=['left-hip','right-hip'].map(joint),knees=['left-knee','right-knee'].map(joint),ankles=['left-ankle','right-ankle'].map(joint),head=joint('player-chest');let phase=0,joy=0,calm=0,rest=0,gaze=0,face:'happy'|'neutral'='neutral';
  const mouth=new T.Vector3(),MOUTH=new T.Vector3();{const d=beanBodyDims((look as {build?:'regular'}).build??'regular');MOUTH.set(.05,d.faceY-d.faceRY*.55-(d.attach.headTop.y-d.attach.chest.headTop.y),.36);}
  const show=(e:'happy'|'neutral')=>{if(e!==face){face=e;rig.setExpression(e);}};
- return{root,rig,/** Where the bubbles come from (world). */mouth,face:show,
+ return{root,rig,/** Shirt and shorts: the submarine wears them too. */colours:{colour:playerOutfit(look).shirt,second:playerOutfit(look).shorts},/** Where the bubbles come from (world). */mouth,face:show,
   /** A found football: a happy turn. */
   cheer(){joy=1.6;show('happy');},
-  frame(s:SwimState,dt:number,reduced:boolean,side=1){
+  frame(s:SwimState,dt:number,reduced:boolean,side=1,ride:Ride|null=null){const up=ride?.up??0,seat=ride?.seat??0;
    const top=s.atTop;joy=Math.max(0,joy-dt);
    // Swimming: flat in the water, long kicks from the hip, arms back in the glide, a few strokes when setting off; the head looks where
    // you steer. Resting: the body comes upright, turns half round to you, looks about and waves once.
-   calm=s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>.5?1:0;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6?'happy':'neutral');
+   calm=ride||s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>.5?1:0;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6||seat>.5&&s.speed>5?'happy':'neutral');
    gaze+=((s.yawV*.55+rest*.45*Math.sin(s.time*.7))-gaze)*(1-Math.exp(-dt*3));
-   pose.kind=!top&&rest<.5&&(s.under>.12||s.speed>1.2)?'crawl':'tread';pose.under=Math.min(1,s.under*1.6)*(1-rest);
+   pose.kind=!top&&rest<.5&&(s.under>.12||s.speed>1.2)?'crawl':'tread';pose.under=Math.min(1,s.under*1.6)*(1-rest)*(1-up);if(up>.3)pose.kind='tread';
    pose.wave=calm>2.2&&calm<4.6&&!reduced?Math.sin(Math.min(1,(calm-2.2)/.4,(4.6-calm)/.4)*1.5708):0;pose.emoteT=calm;
    pose.effort=top?Math.min(1,s.speed/3):.12+.30*s.effort*Math.max(0,1-s.speed/3.6);phase+=dt*(top?4.4:2.4+3.0*s.effort);pose.phase=phase;pose.bob=top?.05*Math.sin(s.time*1.6):0;
-   const flat=Math.min(1,s.under*1.4)*(1-rest),spin=joy>0&&!reduced?(1-joy/1.6):0,turn=spin*spin*(3-2*spin)*Math.PI*2;
+   const flat=Math.min(1,s.under*1.4)*(1-rest)*(1-up),spin=joy>0&&!reduced?(1-joy/1.6):0,turn=spin*spin*(3-2*spin)*Math.PI*2;
    root.position.set(s.x,s.y+rest*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat,s.yaw-rest*2.7*side,-s.roll*1.3-turn*(1-rest),'YXZ');rig.root.position.y=-1;
    rig.update(0,0,dt,s.time,reduced,motion);rig.root.position.set(0,-1,0);
-   if(s.under>.2&&!reduced){const k=s.under*(.45+.55*s.effort)*(1-.55*rest);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.17*w*k-.10)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
+   if(ride){own.copy(root.quaternion);root.quaternion.slerpQuaternions(own,ride.turn,seat);root.scale.setScalar(1-.06*seat);/* dry in the dome: the mask comes off, your own face shows */const off=Math.max(.001,1-Math.max(0,seat-.35)/.5);mask.visible=off>.01;mask.scale.setScalar(off);
+    // seated: knees up, both hands on the wheel, the head leads into the turn
+    const m=(o:T.Object3D,x:number,y:number,z:number)=>{o.rotation.x+=(x-o.rotation.x)*seat;o.rotation.y+=(y-o.rotation.y)*seat;o.rotation.z+=(z-o.rotation.z)*seat;};for(let i=0;i<2;i++){const e=i?1:-1;m(hips[i],-1.35,0,e*.16);m(knees[i],1.75,0,0);m(ankles[i],.2,0,0);m(arms[i].shoulder,-1.02+e*ride.wheel*.22,0,e*.20);m(arms[i].elbow,-.62,0,0);}
+    m(head,-.04-s.pitch*.25,-ride.wheel*.42+.06*Math.sin(s.time*.8),0);}else{root.scale.setScalar(1);mask.visible=true;mask.scale.setScalar(1);}
+   if(s.under>.2&&!reduced&&up<.5){const k=s.under*(.45+.55*s.effort)*(1-.55*rest);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.17*w*k-.10)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
    root.updateMatrixWorld();mouth.copy(MOUTH);head.localToWorld(mouth);
   },
   dispose(){rig.dispose();gone.forEach(g=>g.dispose());}};}

@@ -12,7 +12,7 @@ export function createSurface(U:WaterUniforms,rays:number){
  const group=new T.Group(),plane=new T.PlaneGeometry(1,1);plane.rotateX(-Math.PI/2);
  const VERT='varying vec3 vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}';
  const waves=/* glsl */`
-uniform sampler2D uSwell;
+uniform sampler2D uSwell;uniform vec4 uFloat;
 vec2 slope(vec2 q,float d){vec2 a=texture2D(uSwell,q*.021+uTime*vec2(.0052,.0031)).rg-.5,b=texture2D(uSwell,q*.063-uTime*vec2(.010,-.007)).rg-.5;return(a+b*.7)*(.30+1.0/(1.+d*.05));}`;
  const below=new T.ShaderMaterial({uniforms:U,side:T.BackSide,vertexShader:VERT,fragmentShader:WATER_GLSL(rays)+waves+/* glsl */`varying vec3 vP;
 void main(){
@@ -35,7 +35,9 @@ void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 
  float f=.03+.97*pow(1.-max(0.,-dot(v,n)),5.);float net=texture2D(uTex,vP.xz*.07+s*.3+uTime*.005).r;
  vec3 sea=mix(${glColor('#1cc0cf')},${glColor('#1784c4')},smoothstep(4.,60.,L)),sky=mix(${glColor(ISLAND_SKY.horizon)},${glColor(ISLAND_SKY.mid)},smoothstep(0.,.2,r.y));
  vec3 c=mix(sea,sky,min(1.,f*1.1))+vec3(1.)*smoothstep(.25,.9,net)*.20*exp(-L*.03)+vec3(1.,.96,.85)*pow(max(0.,dot(r,normalize(uSunDir+vec3(0.,-.35,0.)))),240.)*1.6*exp(-L*.012);
- gl_FragColor=vec4(c,clamp(.34+f*.8+smoothstep(3.,46.,L)*.62,0.,1.));${FINISH}}`});
+ float al=clamp(.34+f*.8+smoothstep(3.,46.,L)*.62,0.,1.);
+ if(uFloat.w>.01){vec2 q=vP.xz-uFloat.xy;float cs=cos(uFloat.z),sn=sin(uFloat.z);q=vec2(q.x*cs-q.y*sn,(q.x*sn+q.y*cs)*.84);float r=length(q)+(net-.4)*.16+s.x*.5,w=(smoothstep(.62,.70,r)*(1.-smoothstep(.74,.98,r))+.45*smoothstep(1.16,1.22,r)*(1.-smoothstep(1.24,1.42,r)))*uFloat.w;c=mix(c,vec3(.93,1.,1.),w);al=mix(al,1.,w*.9);}
+ gl_FragColor=vec4(c,al);${FINISH}}`});
  const uSky={value:0},back=new T.ShaderMaterial({uniforms:{...U,uSky},side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vD;uniform float uSky;
 void main(){vec3 d=normalize(vD);vec3 c;
  // over the water: the island's sky is drawn before this (until it is there: its gradient, mixed as it mixes it)
