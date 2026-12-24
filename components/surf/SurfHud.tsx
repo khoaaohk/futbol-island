@@ -50,7 +50,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
      // slams in like a comic panel: the name first, its points a beat later
      slam(e.firstElementChild!,0);slam(e.lastElementChild!,110);}}
     if(off&&(S.time>off||S.phase==='fall'||S.phase==='sit')){off=0;if(held)fly(e.lastElementChild!.firstElementChild);e.style.opacity='0';}}
-   if(say.current)say.current.dataset.under=S.phase==='fall'||S.phase==='back'?'yes':'';if(say.current)say.current.dataset.air=S.phase==='air'?'yes':'';if(say.current)say.current.style.opacity=off||gone?'0':'1';// one message at a time
+   if(say.current)say.current.dataset.under=S.phase==='fall'||S.phase==='back'?'yes':'';if(say.current)say.current.dataset.air=S.phase==='air'?'yes':'';if(say.current)say.current.style.opacity=off||gone||held?'0':'1';// one message at a time
    const r=ring.current;if(r){const on=ride.ring(at);r.style.opacity=on?'1':'0';if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;r.style.setProperty('--k',(1+1.9*at.k).toFixed(3));r.dataset.now=at.now?'':'no';}}
    // the total counts up; what a trick won joins it when its points have flown up there
    if(score.current){const e=score.current,want=Math.max(0,S.score-held);if(S.score<=0){count=0;held=0;}else if(want<count)count=want;else count+=Math.max(0,want-count)*Math.min(1,.16);if(want-count<1)count=want;

@@ -38,7 +38,7 @@
 .gain{position:absolute;left:0;right:0;margin:0 auto;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 108px);max-width:calc(100% - 32px);opacity:0;color:#fff8e6;font:italic 900 22px/1 "Arial Black",Impact,system-ui,sans-serif;text-shadow:2px 3px 0 var(--cm-ink);transition:opacity .2s}
 .gain i{font-size:30px}
 .fly{position:absolute;z-index:2}
-.trick{position:absolute;left:12px;right:12px;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 62px);margin:0;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+.trick{position:absolute;left:12px;right:12px;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 62px);margin:0;display:flex;flex-direction:column;align-items:center;gap:11px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
 .trick b{max-width:100%;white-space:normal;font:italic 900 clamp(26px,9.4vw,42px)/1 "Arial Black",Impact,system-ui,sans-serif;letter-spacing:-.01em;color:#fff8e6;-webkit-text-stroke-width:8px;text-shadow:4px 5px 0 var(--cm-ink);text-wrap:balance}
 .trick span{display:flex;align-items:center;gap:12px;min-height:40px}
 .trick em{font:italic 900 20px/1 "Arial Black",Impact,system-ui,sans-serif;color:#ff8a6b;text-shadow:2px 3px 0 var(--cm-ink)}
