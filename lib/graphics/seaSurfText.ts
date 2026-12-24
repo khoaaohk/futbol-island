@@ -25,7 +25,7 @@ export const SEA_SURF_UNIFORMS={/** LOOK, then 11 = towards the sun, 12 = calm, 
  /** the surf deck: middle, half sizes (0 = there is none) */uSfAt:{value:new T.Vector4()},uSfRip:{value:half as T.Texture},uSfBed:{value:bare as T.Texture},/** the open sea's picture (seaSurfPaint.ts) */uSfSea:{value:calmTile as T.Texture}};
 const goal=Array.from({length:N},()=>new T.Vector3());let left=0,first=true;
 /** Under water, straight ahead: the dive spots' water (diveSea.ts) and the short veil over the picture as you cross the water line (app/globals.css .water-under; the page's own rule stays, this one lies over it). */
-export const SEA_UNDER={mode:'day' as 'day'|'sunset'|'night',ahead:{day:'#2fcbe4',sunset:'#3cbac8',night:'#195a9a'}};
+export const SEA_UNDER={mode:'day' as 'day'|'sunset'|'night',ahead:{day:'#119cbe',sunset:'#0b6c90',night:'#114075'}};
 let veil:HTMLStyleElement|null=null;
 function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode==='night'?mode:'day';if(typeof document==='undefined'||!document.head)return;if(!veil){veil=document.createElement('style');document.head.append(veil);}veil.textContent=`.water-under{background-color:${U.ahead[U.mode]}!important}`;}
 /** Day / sunset / night: eased over about three seconds, as the island's lamps are. */

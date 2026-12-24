@@ -67,6 +67,7 @@ export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},
    if(G>.05){const px=p.x-wx,pz=p.z-wz,go_=Math.hypot(vx,vz)*dt,got=Math.hypot(p.x-x0,p.z-z0),stop=go_>.004?Math.max(0,Math.min(1,1-got/go_)):0,a=Math.cos(s.yaw)*px-Math.sin(s.yaw)*pz;held=stop>.2?held+dt:Math.max(0,held-dt*2);if(Math.abs(a)>1e-4){if(held<.7||!way)way=a>=0?1:-1;}else if(held===0)way=0;else if(!way)way=ix<0?1:-1;if(stop>.03&&way){s.speed*=Math.exp(-dt*5*stop*G);s.yaw+=way*(.5+stop)*1.5*dt*G;}}
    const ahead=1.3*G,f=Math.max(place.floor(p.x,p.z),G>.05?Math.max(place.floor(p.x+Math.sin(s.yaw)*ahead,p.z+Math.cos(s.yaw)*ahead),place.floor(p.x+Math.cos(s.yaw)*ahead,p.z-Math.sin(s.yaw)*ahead)-.35,place.floor(p.x-Math.cos(s.yaw)*ahead,p.z+Math.sin(s.yaw)*ahead)-.35):-99)+S.floorGap+(M.floorGap-S.floorGap)*G;
    // a wall of sand ahead: it climbs in time, and slower
+   /* hanging still you stand upright: your fins need room over the sand, so you come up a little (softly; never above the surface) */{const still=(1-Math.min(1,s.effort*1.8))*(1-G)*(1-s.jet),up=Math.min(f+.72*still,rest-.02)-p.y;if(still>.05&&up>0&&!sink)p.y+=up*(1-Math.exp(-dt*2.2*still));}
    if(G>.5&&s.speed>3){const r=s.speed*.32,g2=place.floor(p.x+Math.sin(s.yaw)*r,p.z+Math.cos(s.yaw)*r)+M.floorGap,up=Math.min(g2,rest)-p.y;if(up>0){p.y+=up*(1-Math.exp(-dt*3.2));s.speed*=Math.exp(-dt*Math.min(3,up*1.1));}}
    if(p.y<f){p.y=ease(p.y,f,14,dt);if(p.y<f-.25)p.y=f-.25;if(s.pitch<0)s.pitch=ease(s.pitch,0,5,dt);}
    // fast enough and nose up: out it flies

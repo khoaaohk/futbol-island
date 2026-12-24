@@ -54,7 +54,7 @@ ${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y
  vec3 l=lightUp(alb,n,vP,vS.y);
  // the light that comes through and round thin things
  vec3 v=normalize(uCam-vP);float rim=pow(1.-abs(dot(n,v)),3.);l+=alb*uUp*rim*.55*vS.y+alb*(max(0.,-dot(n,uSunDir))*.22)*exp(vP.y*.06);
- gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});
+ gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});if(!o.one)m.fragmentShader=m.fragmentShader.replace('vec4(inWater(l,vP),1.)','vec4(inWater(l*near(vP),vP),1.)');/* what stands close to the lens frames the picture (the duck dive) */
  return m;}
 /** The lamps of the deep: the same model, but its first colour shines by itself and breathes slowly. */
 function glowMaterial(U:WaterUniforms){const m=thingMaterial(U,0);m.fragmentShader=m.fragmentShader.replace('uniform sampler2D uCarpet;','uniform float uBio;uniform sampler2D uCarpet;');m.fragmentShader=m.fragmentShader.replace('gl_FragColor=vec4(inWater(l,vP),1.)','float beat=.72+.28*sin(uTime*1.3+vP.x*.7+vP.z*.5);if(vT.z>.75)l=vC*(1.15+.9*beat)*(1.+uBio*.55)+vec3(.20)*beat*smoothstep(.4,1.,n.y);gl_FragColor=vec4(inWater(l,vP),1.)');return m;}

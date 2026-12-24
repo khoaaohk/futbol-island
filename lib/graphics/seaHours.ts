@@ -5,7 +5,7 @@
  * Screen colours: straight ahead, up, down, the glow round the light.
  */
 export const SEA_HOURS={
- day:{ahead:'#2fcbe4',up:'#90f0f4',down:'#189cca',glow:'#d3f4e2'},
- sunset:{ahead:'#3cbac8',up:'#9ae4de',down:'#2782ae',glow:'#ffd096'},
- night:{ahead:'#195a9a',up:'#4c9ecc',down:'#0f3270',glow:'#a8caee'},
+ day:{ahead:'#119cbe',up:'#5fdfe1',down:'#0a709b',glow:'#d5edd4'},
+ sunset:{ahead:'#0b6c90',up:'#57c2b9',down:'#1c4b81',glow:'#ffbf6a'},
+ night:{ahead:'#114075',up:'#3486af',down:'#0a1e4e',glow:'#9bbaea'},
 } as const;

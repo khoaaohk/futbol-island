@@ -28,7 +28,7 @@ float hh(vec2 p){return vn(p*4.,4.)+vn(p*8.+1.3,8.)*.55+vn(p*16.+3.1,16.)*.22;}
 void main(){float e=1./128.;float h=hh(u);gl_FragColor=vec4((hh(u+vec2(e,0.))-h)*3.2+.5,(hh(u+vec2(0.,e))-h)*3.2+.5,h*.55,1.);}`;
 
  const s=new T.Scene(),c=new T.Camera(),q=new T.Mesh(new T.PlaneGeometry(2,2));q.frustumCulled=false;s.add(q);const was=renderer.getRenderTarget();
- const todo=([[SEA,size],[CARPET,size],[SWELL,128]] as const).map(([main,z])=>({to:target(z),m:material(main)})),[a,b,d]=todo.map(j=>j.to);let at=0;
+ const todo=([[SEA,size],[CARPET,size],[SWELL,256]] as const).map(([main,z])=>({to:target(z),m:material(main)})),[a,b,d]=todo.map(j=>j.to);let at=0;
  return{paint:{sea:a.texture,carpet:b.texture,swell:d.texture,dispose(){a.dispose();b.dispose();d.dispose();for(const j of todo)j.m.dispose();q.geometry.dispose();}},
   async ready(){renderer.setRenderTarget(a);const all=todo.map(j=>{q.material=j.m;return renderer.compileAsync(s,c);});renderer.setRenderTarget(was);await Promise.all(all);},
   next(){const j=todo[at];if(!j)return false;const now=renderer.getRenderTarget();q.material=j.m;renderer.setRenderTarget(j.to);renderer.render(s,c);renderer.setRenderTarget(now);j.m.dispose();if(++at<todo.length)return true;q.geometry.dispose();return false;}};
