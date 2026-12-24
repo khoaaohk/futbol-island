@@ -87,7 +87,7 @@ export function createSurferPose(root:T.Object3D){
  function surfacing(s:State){const u=s.pt;
   if(u<.88){// a cork beside the board: out to the waist, down again, a shake of the head, one thumb up
    const up=ease((u-.06)/.2),bob=.3*Math.exp(-Math.max(0,u-.2)*5)*Math.sin(Math.max(0,u-.12)*13),shake=ease((u-.3)/.08)*(1-ease((u-.62)/.12));body(.68,mix(-1.3,-.12,up)+bob,0,.05*shake*Math.sin(clock*24),0,.05,0,0);
-   foot(0,.5,-.92+bob,.05,0,.6);foot(1,.86,-.92+bob,-.1,0,.6);hand(0,.24,DECK+.06,.1);hand(1,1.0,mix(-.2,.98+.04*Math.sin(clock*8),up),.2);t[HX]=-.2;t[HY]=.55*shake*Math.sin(clock*24);}
+   const kick=(1-up)*.22*Math.sin(clock*13),low=mix(-2.05,-.92,up)+bob;/* still under: the legs hang and kick */foot(0,.5,low,.05+kick,0,.6);foot(1,.86,low,-.1-kick,0,.6);hand(0,.24,DECK+.06,.1);hand(1,1.0,mix(-.2,.98+.04*Math.sin(clock*8),up),.2);t[HX]=-.2;t[HY]=.55*shake*Math.sin(clock*24);}
   else{sitting(s,0);const k=ease((u-.88)/.42);if(k<1){t[PX]=.6*(1-k);t[TILT]=.65*Math.sin(Math.PI*k);t[PY]=mix(-.1,t[PY],k)+.2*Math.sin(Math.PI*k);foot(1,mix(.8,.43,k),-.3+.2*Math.sin(Math.PI*k),-.35*(1-k),.2,.9);}else cheer(.6);}}
 
  const springs=(s:State,dt:number)=>{// the body follows the turn a little late, and sinks into it

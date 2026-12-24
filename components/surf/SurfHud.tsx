@@ -18,7 +18,7 @@ const LABEL={wait:'Wait',paddle:'Paddle',letgo:'Let go',low:'Slow',hold:'Wait',p
 
 export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false when the host will not let go: Done comes back. */onDone?:()=>boolean|void}){
  const v=useSyncExternalStore(ride.subscribe,()=>ride.view,()=>ride.view);
- const ring=useRef<HTMLDivElement>(null),clock=useRef<HTMLParagraphElement>(null),foam=useRef<HTMLDivElement>(null),light=useRef<HTMLDivElement>(null),score=useRef<HTMLParagraphElement>(null),trick=useRef<HTMLParagraphElement>(null),gain=useRef<HTMLParagraphElement>(null),knob=useRef<HTMLDivElement>(null),say=useRef<HTMLDivElement>(null);
+ const ring=useRef<HTMLDivElement>(null),clock=useRef<HTMLParagraphElement>(null),foam=useRef<HTMLDivElement>(null),score=useRef<HTMLParagraphElement>(null),trick=useRef<HTMLParagraphElement>(null),gain=useRef<HTMLParagraphElement>(null),knob=useRef<HTMLDivElement>(null),say=useRef<HTMLDivElement>(null);
  const exit=useRef<HTMLButtonElement>(null),[turn,setTurn]=useState(0);
  const [named,setNamed]=useState(0);useEffect(()=>{if(!named)return;const t=setTimeout(()=>setNamed(0),1000);return()=>clearTimeout(t);},[named]);
  /** The next view, with its name for a second. */
@@ -39,9 +39,8 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
    const r=ring.current;if(r){const on=ride.ring(at);r.style.opacity=on?'1':'0';if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;r.style.setProperty('--k',(1+1.9*at.k).toFixed(3));r.dataset.now=at.now?'':'no';}}
    if(score.current){const now=S.score>0?points(S.score):'';if(now!==shown){shown=now;score.current.textContent=now;score.current.style.opacity=now?'1':'0';}}
    if(gain.current){const g=S.gained;if(g.no!==seen){seen=g.no;if(g.points>=20&&g.kind!=='trick'){const e=gain.current;e.textContent=`+${g.points} ${GAIN[g.kind]}`;e.style.opacity='1';gone=S.time+1.5;if(trick.current){trick.current.style.opacity='0';off=0;}/* one message at a time in that place */e.animate?.([{transform:'scale(.7)'},{transform:'scale(1.12)',offset:.55},{transform:'scale(1)'}],{duration:220,easing:'ease-out'});}}else if(gone&&(S.time>gone||S.phase==='fall')){gone=0;gain.current.style.opacity='0';}}
-   if(light.current){const f=ride.flash;light.current.style.visibility=f>.004?'visible':'hidden';light.current.style.opacity=f.toFixed(3);}
    if(clock.current&&S.inTunnel)clock.current.textContent=S.tubeTime.toFixed(1);
-   /* under water after a fall, while the picture changes: a plain white veil */if(foam.current){const c=Math.min(1,S.cover*1.15);foam.current.style.visibility=c>0?'visible':'hidden';foam.current.style.opacity=c.toFixed(3);}});},[ride]);// eslint-disable-line react-hooks/exhaustive-deps
+   /* under water after a fall, while the picture changes: a plain veil, only where the under-water picture is missing */if(foam.current){const c=Math.min(1,ride.veil*1.15);foam.current.style.visibility=c>0?'visible':'hidden';foam.current.style.opacity=c.toFixed(3);}});},[ride]);// eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{const K:Record<string,string>={arrowup:'u',w:'u',arrowdown:'d',s:'d',arrowleft:'l',a:'l',arrowright:'r',d:'r',' ':' '},read=()=>{const k=state.keys;ride.input.x=(k.has('r')?1:0)-(k.has('l')?1:0);ride.input.y=(k.has('u')?1:0)-(k.has('d')?1:0);ride.input.dive=k.has('d')&&before();/* DUCK hook */hold();};
   const down=(e:KeyboardEvent)=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const key=e.key.toLowerCase();if(key==='escape'){if(!e.repeat&&exit.current&&!document.querySelector('dialog[open]')){e.preventDefault();exit.current.click();}return;}if(key==='c'&&!e.repeat){look();return;}const k=K[key];if(!k)return;if(k===' '&&(e.target as HTMLElement)?.closest?.('button,a'))return;e.preventDefault();state.keys.add(k);read();},up=(e:KeyboardEvent)=>{const k=K[e.key.toLowerCase()];if(k){state.keys.delete(k);read();}},off=()=>{state.keys.clear();state.thumb=state.button=-1;read();if(knob.current)knob.current.style.opacity='0';};
   addEventListener('keydown',down);addEventListener('keyup',up);addEventListener('blur',off);document.addEventListener('visibilitychange',off);
@@ -57,7 +56,6 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
   <div ref={ring} className={styles.ring} aria-hidden="true" data-surf-ring=""><i/><b/></div>
   <div ref={knob} className={styles.stick} aria-hidden="true"><i/><b/></div>
   <div ref={foam} className={styles.foam} aria-hidden="true"/>
-  <div ref={light} className={styles.light} aria-hidden="true"/>
   <header className={styles.top}>
    <button type="button" className={styles.round} data-surf-view={v.camera} aria-label={`Camera: ${VIEW_NAME[v.camera]}. Change the view`} onClick={look}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg></button>
    <p ref={score} className={styles.score} data-surf-score="" aria-hidden="true"/>

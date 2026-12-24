@@ -6,6 +6,8 @@ import {swellAt,type Sea,type SwellPoint,type Vec3Like} from './waveShape';
 import type {RideSim} from './rideSim';
 type State=RideSim['state'];
 /** Sitting on the open sea (not on the wave, not under it). */
+/** After a fall: how much deeper you still are than in the pose that comes up (its middle is 1.3 m down) while S.below runs out. */
+export const sunkBy=(S:Pick<State,'below'>)=>S.below<=0?0:.75*Math.min(1,S.below/.48);
 export const onOpenSea=(S:{phase:string;t:number})=>S.t<0&&(S.phase==='sit'||S.phase==='paddle'||S.phase==='back'||S.phase==='kickout');
 const o:SwellPoint={y:0,sx:0,sz:0,D:0,k:0,v:0},L=.8,W=.22;
 export const seaHeight=(x:number,z:number,S:Pick<State,'waveTime'|'spec'>,sea:Sea)=>swellAt(x,z,S.waveTime,S.spec,sea,o).y;
