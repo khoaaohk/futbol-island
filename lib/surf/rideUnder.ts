@@ -7,6 +7,7 @@
  */
 import * as T from 'three';
 import {beanFarGeometry,type BeanMaterial} from '../graphics/beanSkin';
+import {updateRigMatrices} from '../graphics/playerBatch';
 import type {Friends} from './rideFriends';
 import type {Mates} from './rideMates';
 import type {RideSim} from './rideSim';
@@ -40,7 +41,7 @@ function wetSkin<M extends T.MeshStandardMaterial>(from:M,U:Uniforms,count:numbe
   s.fragmentShader=pars.replace(/uniform vec4.*?;uniform float wetK\[\d+\],wetTime;/,'uniform float wetTime;uniform vec3 wetTone,wetSun,wetFoam;')+s.fragmentShader.replace('#include <opaque_fragment>',PIXEL+'\n#include <opaque_fragment>');};
  m.customProgramCacheKey=()=>key+'-wet'+count;return m;}
 
-const PLANES=2;
+const PLANES=3;/* two friends and you */
 /** Where the light from the reef leaves the water for this lens: straight down `deep` metres under (x, y, z). Out: the place on the surface. */
 export function throughWater(x:number,y:number,z:number,deep:number,lens:{x:number;y:number;z:number},out:{x:number;z:number}){
  const up=Math.max(.2,lens.y-y),dx=lens.x-x,dz=lens.z-z,l=Math.hypot(dx,dz)||1e-6;let q=deep*.7;/* metres towards the lens: the angle in the water follows the one in the air (n = 1.33) */
@@ -63,20 +64,25 @@ export function createUnder(world:SurfWorld,surfer:ReturnType<typeof createSurfe
  type Joints=typeof surfer.pose.joints;
  /** Where a leg goes into the water: a small ring that comes and goes. */
  const legs=(J:Joints,at:{x:number;y:number;z:number},n:{x:number;y:number;z:number},on:number,slot:number,dt:number)=>{for(let i=0;i<2;i++){J.knee[i].getWorldPosition(knee);J.ankle[i].getWorldPosition(ankle);const h=(p:T.Vector3)=>(p.x-at.x)*n.x+(p.y-at.y)*n.y+(p.z-at.z)*n.z,a=h(knee),b=h(ankle);
-   if(on<.05||a<=0||b>=0){surfer.wash.ring(slot+i,0,0,0,0,0);continue;}knee.lerp(ankle,a/(a-b));surfer.wash.ring(slot+i,knee.x,knee.y,knee.z,on,clock+i*.6+slot*.37);
+   if(on<.05||a<=0||b>=0){surfer.wash.ring(slot+i,0,0,0,0,0);continue;}knee.lerp(ankle,a/(a-b));surfer.wash.ring(slot+i,knee.x,knee.y,knee.z,on,clock+i*.6+slot*.37,n);
    ripe[slot+i]-=dt;if(ripe[slot+i]<0){ripe[slot+i]=1.5+.3*i+.2*slot;world.ripple(knee.x,knee.z,.16*on);}}};
+ /* Waiting, you are drawn in the friends' own draws: body and legs of all three in two, the legs under water in one. `with_` stands in for the rig there: its body and limbs, nothing else. */
+ const with_=new T.Group(),source=[rigRoot.getObjectByName('bean-body') as T.Mesh,rigRoot.getObjectByName('bean-limbs') as T.Mesh],stand=source.map(m=>{const c=new T.Mesh(m.geometry,m.material);c.matrixAutoUpdate=false;c.userData.beanData=m.userData.beanData;with_.add(c);return c;}),back=new T.Matrix4();with_.matrixAutoUpdate=false;with_.userData.beanSync=()=>(rigRoot.userData.beanSync as()=>void)();let joined=false;
  return{
+  /** Call before the friends are drawn. The stand-in, or null: then you are drawn by yourself. */
+  together(S:State,M:Mates,eyes:boolean){joined=(S.phase==='sit'||S.phase==='paddle')&&!eyes&&world.tier<2&&M.all.some(m=>m.seen>0);for(const m of source)m.layers.mask=joined?0:1;if(!joined)return null;updateRigMatrices(rigRoot);with_.matrix.copy(rigRoot.matrixWorld);back.copy(rigRoot.matrixWorld).invert();stand.forEach((c,i)=>{c.geometry=source[i].geometry;c.material=source[i].material;c.visible=source[i].visible;c.matrix.multiplyMatrices(back,source[i].matrixWorld);});return with_;},
   update(S:State,M:Mates,dt:number,lens:T.Vector3){
    clock=(clock+dt)%600;shared.wetTime.value=clock;const c=sea.uShallow?.value as T.Color|undefined,b=sea.uBody?.value as T.Color|undefined;if(c&&b)tone.copy(c).lerp(b,.35).multiplyScalar(.8);
    // down in the water: while you wait and paddle, after a fall up to the waist; on a slope that is the slope's own plane
    const N=S.normal,P=S.pos,want=(S.phase==='sit'||S.phase==='paddle'||S.phase==='back'||S.phase==='kickout'&&S.pt>.6)&&N.y>.8?1:0;k=S.phase==='duck'?0:Math.max(0,Math.min(1,k+(want?dt*4:-dt*7)));
    const p=mine.wetPlane.value[0];p.set(N.x,N.y,N.z,N.x*P.x+N.y*P.y+N.z*P.z);mine.wetK.value[0]=k;const on=k>.01;
-   if(limbs)limbs.visible=on;if(body)body.visible=on&&S.phase==='back'&&S.pt<1.3;
-   const deep=DEEP(),shade=(slot:number,x:number,y:number,z:number,fx:number,fz:number,on_:number)=>{if(on_<.02){surfer.wash.shade(slot,0,0,0,1,0,0);return;}throughWater(x,y,z,deep,lens,spot);surfer.wash.shade(slot,spot.x,y,spot.z,fx,fz,on_);};
-   shade(0,P.x,P.y,P.z,S.nose.x,S.nose.z,k);legs(surfer.pose.joints,P,N,S.phase==='sit'||S.phase==='kickout'?k:0,0,dt);
-   let any=false;const full=world.tier<2;let row=0;for(let i=0;i<PLANES;i++){const m=M.all[i],w=m.seen>0&&(m.phase==='sit'||m.phase==='paddle')&&m.normal.y>.8&&S.phase!=='duck'?m.seen:0;
+   if(limbs)limbs.visible=on&&!joined;if(body)body.visible=on&&S.phase==='back'&&S.pt<1.3;
+   const deep=DEEP(),shade=(slot:number,x:number,y:number,z:number,fx:number,fz:number,on_:number,n:{x:number;y:number;z:number})=>{if(on_<.02){surfer.wash.shade(slot,0,0,0,1,0,0);return;}throughWater(x,y,z,deep,lens,spot);surfer.wash.shade(slot,spot.x,y-(n.x*(spot.x-x)+n.z*(spot.z-z))/n.y,spot.z,fx,fz,on_,n);};
+   shade(0,P.x,P.y,P.z,S.nose.x,S.nose.z,k,N);legs(surfer.pose.joints,P,N,S.phase==='sit'||S.phase==='kickout'?k:0,0,dt);
+   let any=false;const full=world.tier<2;let row=0;for(let i=0;i<PLANES-1;i++){const m=M.all[i],w=m.seen>0&&(m.phase==='sit'||m.phase==='paddle')&&m.normal.y>.8&&S.phase!=='duck'?m.seen:0;
     if(m.seen>0){theirs.wetPlane.value[row].set(m.normal.x,m.normal.y,m.normal.z,m.normal.x*m.pos.x+m.normal.y*m.pos.y+m.normal.z*m.pos.z);theirs.wetK.value[row]=w;row++;}
-    const near=w>0&&Math.hypot(m.pos.x-lens.x,m.pos.z-lens.z)<22;if(near)any=true;shade(1+i,m.pos.x,m.pos.y,m.pos.z,m.nose.x,m.nose.z,near?w:0);legs(friends.crew[i].pose.joints,m.pos,m.normal,full&&near&&m.phase==='sit'?w:0,2+i*2,dt);}
+    const near=w>0&&Math.hypot(m.pos.x-lens.x,m.pos.z-lens.z)<22;if(near)any=true;shade(1+i,m.pos.x,m.pos.y,m.pos.z,m.nose.x,m.nose.z,near?w:0,m.normal);legs(friends.crew[i].pose.joints,m.pos,m.normal,full&&near&&m.phase==='sit'?w:0,2+i*2,dt);}
+   if(joined){theirs.wetPlane.value[row].copy(p);theirs.wetK.value[row]=k;any=any||on;}
    if(full&&any)friendsLegs();for(const q of crew){q.mesh.count=q.from.count;q.mesh.visible=full&&any&&q.from.visible&&q.from.count>0;}
    surfer.wash.flush();},
   dispose(){for(const m of made)m.removeFromParent();for(const q of crew)q.mesh.removeFromParent();crew=[];for(const m of own)m.dispose();}};

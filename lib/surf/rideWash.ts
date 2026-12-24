@@ -17,12 +17,12 @@ const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
 /** Metres forward of the middle, nose to far behind the tail; and out from the rail (negative = under the board). */
 const ROWS=[1.5,1.2,1.02,.86,.66,.42,.16,-.1,-.36,-.62,-.84,-1.02,-1.24,-1.55,-1.95,-2.45,-3.1],OUT=[-.2,-.05,.05,.17,.4,.85],COLS=OUT.length*2;
 const RAIL=[.62,.44,.24,.02,-.2,-.42,-.64,-.84,-1.02,-1.2],UP=4,LINE=9;
-const FLOOR=ROWS.length*COLS,SHEET=RAIL.length*UP,HAND=FLOOR+2*SHEET,SHADES=3,RINGS=6,FLAT=HAND+LINE*5,COUNT=FLAT+(SHADES+RINGS)*4;
+const FLOOR=ROWS.length*COLS,SHEET=RAIL.length*UP,HAND=FLOOR+2*SHEET,SHADES=3,RINGS=6,BLOBS=SHADES+RINGS+1,FLAT=HAND+LINE*5,COUNT=FLAT+BLOBS*4;
 const L=BOARD.length,outline=(a:number)=>{const u=clamp(a/L+.5,.02,1);return Math.pow(clamp(Math.sin(Math.PI*Math.pow(u*.93+.07,.86)),0,1),.52)*BOARD.width/2;};
 const rocker=(a:number)=>{const u=a/L+.5;return .17*Math.pow(clamp((u-.55)/.45,0,1),2.2)+.05*Math.pow(clamp((.25-u)/.25,0,1),2);};
 
 const VERT=`attribute vec3 k;attribute float up;varying vec3 q;varying float u;void main(){q=k;u=up;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
-const FRAG=`varying vec3 q;varying float u;uniform vec3 foam,shade,sun,deep;uniform float narrow,run,time,speed,carve,still,side,stall,show,hand;
+const FRAG=`varying vec3 q;varying float u;uniform vec3 foam,shade,sun,deep;uniform float narrow,run,time,speed,carve,still,side,stall,show,hand,afloat;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 h2(vec2 p){return vec2(h(p),h(p+17.3));}
 /** Foam lace: thin walls between round holes. */
@@ -31,9 +31,11 @@ float lace(vec2 p,float thick){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(in
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
 /** Torn streaks along the flow: water that was cut, no cells to recognise. */
 float streak(vec2 p){return smoothstep(.42,.72,vn(p)*.6+vn(p*vec2(2.1,2.7)+9.)*.4);}
-void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark=0.,on=show;vec3 c;
+void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark=0.,on=u<-.5?1.:show;vec3 c;
  if(u<-.5){// lying by itself on the water: the soft shadow on the reef (u -1; x, y across it, z strength), a small ring round a leg (u -2; z strength + whole seconds of its age)
   float r=length(q.xy);c=foam;if(u>-1.5)dark=.46*q.z*(1.-smoothstep(.1,1.,r+.10*sin(q.x*7.+time*1.4)*sin(q.y*6.-time*1.1)));
+  else if(u<-2.5){// foam where somebody fell in: torn, opening, thin at its edge
+   vec2 p=q.xy*4.2+vec2(time*.12,-time*.09);float f=vn(p)*.5+vn(p*2.2+4.)*.3+vn(p*4.9+9.)*.2,body=(1.-r*r)*.95+f*1.25-1.32+.45*q.z;white=smoothstep(.0,.22,body)*min(1.,q.z*1.6)*(1.-smoothstep(.8,1.,r));white*=.35+.65*smoothstep(.05,.5,body);c=mix(mix(shade,foam,.4),foam,smoothstep(.3,.62,f));on=1.;}
   else{float age=fract(q.z),k=floor(q.z)*.01,w=.05+.06*age,a0=atan(q.y,q.x),e=r+.03*sin(a0*3.+time)+.02*sin(a0*5.-time*1.7);white=k*(.75*(1.-smoothstep(0.,w,abs(e-.26)))+.6*(1.-age)*smoothstep(0.,.2,age)*(1.-smoothstep(0.,w,abs(e-.3-.6*age))));}
  }else if(u>1.5){// the hand: a white line cut in the wall (q.y across), and the thin sheet that peels off it (u = 3 .. 4)
   float back=q.x,sheet=step(2.5,u),l=streak(vec2(back*5.+run*1.4+floor(sheet)*3.,(sheet>.5?(u-3.)*5.-time*3.:q.y*4.)));on=hand;
@@ -49,7 +51,7 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
   float ring=smoothstep(.75,1.,sin(max(0.,sd)*24.-time*3.2))*exp(-max(0.,sd)*3.4)*still*.3*smoothstep(-1.2,-.7,a)*smoothstep(1.2,.6,a);
   float edge=(1.-smoothstep(.0,.035,abs(sd-.012)))*(.35+.5*speed)*step(-1.03,a)*step(a,.95);
   white=clamp(max(max(f,b),max(ring,edge)),0.,1.);
-  dark=.5*exp(-max(0.,sd)*7.5)*smoothstep(1.25,.8,a)*smoothstep(-1.75,-.95,a);
+  dark=.5*exp(-max(0.,sd)*7.5)*smoothstep(1.25,.8,a)*smoothstep(-1.75,-.95,a);{/* waiting and paddling the deck is dry: nothing is drawn where the board lies */float in_=1.-afloat*(1.-smoothstep(-.03,.015,sd))*step(-1.06,a)*step(a,1.06);dark*=in_;white*=in_;}
   c=mix(shade,foam,.55+.45*smoothstep(.2,1.,near_*.6+.5*l));
  }else{// a sheet of water standing on the rail, torn at its top
   float t=u,l=lace(vec2(a*9.+run*2.2,t*3.6-time*2.),.16+.42*(1.-t));white=mix(1.,l,smoothstep(.05,.5,t))*(1.-smoothstep(.55,1.,t+.25*sin(a*17.+run*3.)))*.92;c=mix(foam,mix(shade,sun,.55),.25+.45*t);}
@@ -64,26 +66,27 @@ export function createWash(water:Water){
  for(let r=0;r<ROWS.length;r++)for(let c=0;c<COLS;c++){const i=(r*COLS+c)*3;k[i]=ROWS[r];k[i+1]=colOut(r,c);k[i+2]=outline(clamp(ROWS[r],-L/2,L/2-.02));if(r&&c){const a=r*COLS+c;index.push(a-COLS-1,a-1,a-COLS,a-COLS,a-1,a);}}
  for(let s=0;s<2;s++)for(let r=0;r<RAIL.length;r++)for(let h=0;h<UP;h++){const v=FLOOR+s*SHEET+r*UP+h,i=v*3;k[i]=RAIL[r];k[i+1]=(s?1:-1)*outline(Math.max(RAIL[r],-L/2+.02));k[i+2]=k[i+1];up[v]=.002+.998*h/(UP-1);if(r&&h)index.push(v-UP-1,v-1,v-UP,v-UP,v-1,v);}
  for(let r=0;r<LINE;r++)for(let h=0;h<5;h++){const v=HAND+r*5+h,i=v*3;k[i]=r/(LINE-1);k[i+1]=h<3?h-1:h-3;up[v]=h<3?2:h;if(r&&h&&h!==3)index.push(v-6,v-1,v-5,v-5,v-1,v);}
- for(let b=0;b<SHADES+RINGS;b++){const v=FLAT+b*4;for(let c=0;c<4;c++){const i=(v+c)*3;k[i]=c===1||c===2?1:-1;k[i+1]=c>1?1:-1;up[v+c]=b<SHADES?-1:-2;}index.push(v,v+1,v+2,v,v+2,v+3);}
+ for(let b=0;b<BLOBS;b++){const v=FLAT+b*4;for(let c=0;c<4;c++){const i=(v+c)*3;k[i]=c===1||c===2?1:-1;k[i+1]=c>1?1:-1;up[v+c]=b<SHADES?-1:b<SHADES+RINGS?-2:-3;}index.push(v,v+1,v+2,v,v+2,v+3);}
  const g=new T.BufferGeometry(),at=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);g.setAttribute('position',at);const kA=new T.BufferAttribute(k,3).setUsage(T.DynamicDrawUsage);g.setAttribute('k',kA);g.setAttribute('up',new T.BufferAttribute(up,1));g.setIndex(index);
- const n=(value:number)=>({value}),uniforms={foam:{value:water.foam.clone()},shade:{value:water.shade.clone()},sun:{value:water.sun.clone()},deep:{value:new T.Color('#0b3a4c')},run:n(0),time:n(0),speed:n(0),carve:n(0),still:n(0),side:n(0),stall:n(0),show:n(0),hand:n(0),narrow:n(1)};
+ const n=(value:number)=>({value}),uniforms={foam:{value:water.foam.clone()},shade:{value:water.shade.clone()},sun:{value:water.sun.clone()},deep:{value:new T.Color('#0b3a4c')},run:n(0),time:n(0),speed:n(0),carve:n(0),still:n(0),side:n(0),stall:n(0),show:n(0),hand:n(0),afloat:n(0),narrow:n(1)};
  const mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));mesh.name='surf-wash';mesh.frustumCulled=false;mesh.renderOrder=16;mesh.visible=false;
  const o=wavePoint(),p=wavePoint(),f=new T.Vector3(),r=new T.Vector3(),n0=new T.Vector3(),b=new T.Vector3(),q=new T.Vector3(),d=new T.Vector3(),eT=new T.Vector3(),eD=new T.Vector3();
- let show=0,calm=0,turn=0,lean=0;
+ let spread=0,show=0,calm=0,turn=0,lean=0;
  /** A flat piece on the water: middle, half length along (fx, fz), half width, what the shader gets as z. */
- const flat_=(b:number,x:number,y:number,z:number,fx:number,fz:number,long:number,wide:number,v:number)=>{for(let c=0;c<4;c++){const j=(FLAT+b*4+c)*3,s=v>0?1:0,a=k[j+1]*long*s,o=k[j]*wide*s;pos[j]=x+fx*a+fz*o;pos[j+1]=y+.012;pos[j+2]=z+fz*a-fx*o;k[j+2]=v;}};
+ const flat_=(b:number,x:number,y:number,z:number,fx:number,fz:number,long:number,wide:number,v:number,n:{x:number;y:number;z:number})=>{for(let c=0;c<4;c++){const j=(FLAT+b*4+c)*3,s=v>0?1:0,a=k[j+1]*long*s,o=k[j]*wide*s;const dx=fx*a+fz*o,dz=fz*a-fx*o;pos[j]=x+dx;pos[j+1]=y+.012-(n.x*dx+n.z*dz)/n.y;pos[j+2]=z+dz;k[j+2]=v;}};
  return{mesh,
   /** Somebody's shadow on the reef, at the place of the surface where it is seen. */
-  shade(i:number,x:number,y:number,z:number,fx:number,fz:number,on:number){const l=Math.hypot(fx,fz)||1;flat_(i,x,y,z,fx/l,fz/l,1.45,.72,on);},
+  shade(i:number,x:number,y:number,z:number,fx:number,fz:number,on:number,n={x:0,y:1,z:0}/** the slope of the water there */){const l=Math.hypot(fx,fz)||1;flat_(i,x,y,z,fx/l,fz/l,1.45,.72,on,n);},
+  patch(x:number,y:number,z:number,wide:number,on:number,n={x:0,y:1,z:0}){spread=on;flat_(BLOBS-1,x,y+.02,z,1,0,wide,wide,on,n.y>.5?n:{x:0,y:1,z:0});},
   /** A ring round a leg; `age` in seconds. */
-  ring(i:number,x:number,y:number,z:number,on:number,age:number){flat_(SHADES+i,x,y,z,1,0,.34,.34,on>0?Math.round(on*100)+(age*.55)%1*.99:0);},
-  flush(){kA.clearUpdateRanges();kA.addUpdateRange(FLAT*3,(SHADES+RINGS)*12);kA.needsUpdate=true;},
+  ring(i:number,x:number,y:number,z:number,on:number,age:number,n={x:0,y:1,z:0}){flat_(SHADES+i,x,y,z,1,0,.34,.34,on>0?Math.round(on*100)+(age*.55)%1*.99:0,n);},
+  flush(){kA.clearUpdateRanges();kA.addUpdateRange(FLAT*3,BLOBS*12);kA.needsUpdate=true;},
   /** `mount` = the board as it is drawn (its underside is what the water comes up to). */
   update(s:RideSim['state'],dt:number,mount:T.Object3D,hand:HandTouch){
-   const wet=s.phase!=='air'&&s.phase!=='fall'&&s.phase!=='back',U=uniforms;show=clamp(show+(wet?dt*7:-dt*14),0,1);mesh.visible=show>0;if(!mesh.visible)return;
+   const wet=s.phase!=='air'&&s.phase!=='fall'&&s.phase!=='back',U=uniforms;show=clamp(show+(wet?dt*7:-dt*14),0,1);mesh.visible=show>0||spread>0;at.needsUpdate=true;U.show.value=show;U.time.value=(U.time.value+dt)%600;if(!(show>0))return;
    const quiet=s.phase==='sit'||s.phase==='kickout'&&s.pt>.6,afloat=quiet||s.phase==='paddle',v=quiet?0:s.phase==='paddle'?.3*s.paddling:s.phase==='lift'?.5:clamp(.3+.7*(s.v-3)/8,.3,1);
    /* seen flat over the water, a large offset would draw the shade on the deck */mesh.material.polygonOffsetFactor=mesh.material.polygonOffsetUnits=afloat?-.4:-2;calm+=((quiet?1:s.phase==='paddle'?.5:0)-calm)*(1-Math.exp(-dt*3));turn+=(clamp(s.carve*1.25,0,1)-turn)*(1-Math.exp(-dt*10));
-   U.time.value=(U.time.value+dt)%600;U.run.value=(U.run.value+dt*(quiet?.15:s.phase==='paddle'?1.6*s.paddling+.2:s.v*.62))%600;U.speed.value+=(v-U.speed.value)*(1-Math.exp(-dt*6));U.carve.value=turn;U.still.value=calm;U.stall.value+=(s.stall-U.stall.value)*(1-Math.exp(-dt*8));U.show.value=show;U.hand.value=hand.on*show;U.narrow.value=1-.45*s.tube;
+   U.run.value=(U.run.value+dt*(quiet?.15:s.phase==='paddle'?1.6*s.paddling+.2:s.v*.62))%600;U.speed.value+=(v-U.speed.value)*(1-Math.exp(-dt*6));U.carve.value=turn;U.still.value=calm;U.stall.value+=(s.stall-U.stall.value)*(1-Math.exp(-dt*8));U.show.value=show;U.afloat.value=afloat?1:0;U.hand.value=hand.on*show;U.narrow.value=1-.45*s.tube;
    f.set(s.nose.x,s.nose.y,s.nose.z);n0.set(s.normal.x,s.normal.y,s.normal.z);r.crossVectors(n0,f).normalize();// r = +x of the board
    lean+=(clamp(s.thRate*1.2,-1,1)*-s.spec.dir-lean)*(1-Math.exp(-dt*9));U.side.value=Math.abs(lean)>.05?Math.sign(lean):0;
    const spec:WaveSpec=s.spec,flat=s.t<0,H=spec.H,W=s.waveTime;

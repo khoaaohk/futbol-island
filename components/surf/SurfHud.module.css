@@ -41,7 +41,7 @@
 .light{position:absolute;inset:0;visibility:hidden;opacity:0;pointer-events:none;background:radial-gradient(circle at 46% 44%,#fffdf0 0,#fff4cdd9 26%,#fff0c266 55%,#fff0c200 82%)}
 .say{position:absolute;left:16px;right:16px;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 62px);transition:opacity .15s;display:flex;justify-content:center;pointer-events:none}
 .say[data-low]{top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 112px)}
-.say[data-under=yes]{top:auto;bottom:max(150px,calc(env(safe-area-inset-bottom) + 134px))}
+.say[data-under=yes]{top:auto;bottom:max(44px,calc(env(safe-area-inset-bottom) + 30px))}
 .line{box-sizing:border-box;width:max-content;max-width:min(100%,460px);margin:0;padding:9px 15px;border-radius:14px;background:var(--btn-green,#244d40);color:var(--btn-ink-on-dark,#fff3d2);font-size:18px;line-height:1.25;font-weight:800;text-align:center;text-wrap:balance;animation:in .16s ease-out}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 .root :is(button):focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
