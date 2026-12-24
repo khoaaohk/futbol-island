@@ -1,3 +1,4 @@
+import {REEF_PLAN_GLSL} from './reefPlan';
 import * as T from 'three';
 import {FOAM_M,ISLAND_SEA_UNIFORMS,ISLAND_SEA_TONE,ROLL} from './islandSea';
 import {SEA_SURF} from './seaSurf';
@@ -29,7 +30,7 @@ export const SEA_UNDER={mode:'day' as 'day'|'sunset'|'night',ahead:{day:'#119bbf
 let veil:HTMLStyleElement|null=null;
 function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode==='night'?mode:'day';if(typeof document==='undefined'||!document.head)return;if(!veil){veil=document.createElement('style');document.head.append(veil);}veil.textContent=`.water-under{background-color:${U.ahead[U.mode]}!important}`;}
 /** Sunset on the island's wide shelf: the surf's own colours, taken down to what its pictures measure close by (owner, Dec 24 2026: "too bright on sunset"; the surf's water is darkened by its waves' own shade, a flat shelf is not). [colour, r, g, b] */
-export const DUSK_TONE:readonly (readonly [number,number,number,number])[]=[[1,.62,.90,.82],[2,.86,.76,.70],[20,.85,.68,.66],[21,.86,.66,.64]];
+export const DUSK_TONE:readonly (readonly [number,number,number,number])[]=[[1,.60,.98,.93],[2,.93,.86,.82],[20,.85,.68,.66],[21,.86,.66,.64]];
 /** Day / sunset / night: eased over about three seconds, as the island's lamps are. */
 export function setSeaSurf(mode:string){setUnder(mode);
  const [hex,elev,calm,aqua]=LOOK[mode]??LOOK.day,c=hex.map(h=>new T.Color(h)),e=elev*Math.PI/180,l=Math.hypot(288,198);c.forEach((x,i)=>goal[i].set(x.r,x.g,x.b));{const x=new T.Color(aqua);goal[21].set(x.r,x.g,x.b);}
@@ -64,16 +65,16 @@ float calm=uSf[12].x,sfB=clamp(1.3-pxS*.9,0.,1.)*clamp(d*.125-1.6,0.,1.);
 float cap=0.;const mat2 MA=${turn(0)},MB=${turn(1)};
 vec4 a=textureGrad(uSfSea,vSeaA.xy+vec2(.05+wp*.05,.03),MA*gx,MA*gy),b2=vec4(.5,.5,.4,0.),r1=vec4(.5);
 if(sfB>0.){b2=mix(b2,textureGrad(uSfSea,vSeaA.zw+vec2(.37+wp*.04,.045),MB*gx,MB*gy),sfB);cap=b2.a*smoothstep(.55,.82,a.b)*clamp(dd*.009-2.07,0.,1.);}
-float D=max(dd,0.),deck=99.;if(uSfAt.z>0.){deck=length(max(abs(dq)-uSfAt.zw,0.));D=min(D,11.+2.*max(deck-14.,0.));}
+float D=max(dd,0.),deck=99.;if(uSfAt.z>0.){deck=length(max(abs(dq)-uSfAt.zw,0.));/* a lopsided bank, not a ring (Dec 24) */D=min(D,11.+max(deck-14.,0.)*(1.3+.02*deck+.8*sin(vWaterXZ.x*.06+vWaterXZ.y*.045)));}
 D*=1.-min(D*.025,1.)*(1.1*s.b-.55-.14*wp);
-float R=s.a;if(D>50.)R=max(R,2.+min(D*.012-.6,.62)*(sin(vWaterXZ.x*.083+2.*sin(vWaterXZ.y*.041))+sin(vWaterXZ.y*.107+vWaterXZ.x*.037)));
-/* a patch of reef: the painted coral (surfPaint.ts) in place of the small ripples, never both */vec3 rf=vec3(.5);
-if(byDeck)r1.xyz=lc.bgg;else if(R>2.1&&pxS<.7){rf=textureGrad(uSfBed,(vWaterXZ+.7*(a.xy-.5))*.04,gx*.04,gy*.04).rgb;rf=mix(rf*rf,vec3(.25),smoothstep(.35,.7,pxS));}else if(cap>.12&&pxS<.12){vec4 k=textureGrad(uSeaFoam,lq*.8,gx*.25,gy*.25);r1.yz=mix(vec2(k.b,k.r*1.3-.25),r1.yz,smoothstep(.04,.12,pxS));}else if(pxS<.12&&d>2.5&&uWaterDetail>.5){const mat2 B=mat2(.09375,-.04167,.04167,.09375);r1=mix(textureGrad(uSfRip,B*vWaterXZ+uWaterTime*vec2(${w(.055)},${w(.07)}),B*gx,B*gy),r1,smoothstep(.04,.12,pxS));}
+/* the outer reef: torn bands of all sizes, never a row of ovals (the owner's 8:54 pictures); reefPlan.ts */float R=s.a;if(D>50.){${REEF_PLAN_GLSL}R=max(R,2.+min(D*.012-.6,.62)*(reef+.7));}
+/* a patch of reef: the painted coral (surfPaint.ts) in place of the small ripples, never both */vec3 rf=vec3(.3);float cor=.55;
+if(byDeck)r1.xyz=lc.bgg;else if(R>2.1&&pxS<.7){rf=textureGrad(uSfBed,(vWaterXZ+.7*(a.xy-.5))*.04,gx*.04,gy*.04).rgb;rf*=rf;float lum=dot(rf,vec3(.33)),far=smoothstep(.3,.7,pxS);/* only the coral darkens (the ripples of the sand between read as rings from the air); its colour goes over from rose and gold to violet, garden by garden */cor=mix(smoothstep(.5,.36,lum),.55,far);R+=.55*(.3-lum)*(1.-far);rf=mix(mix(vec3(lum),rf,1.35)*mix(vec3(2.6,.95,.55),vec3(2.1,.70,1.25),.5+.5*sin(vWaterXZ.x*.043+2.*sin(vWaterXZ.y*.037))),rf*0.+.3,far);}else if(cap>.12&&pxS<.12){vec4 k=textureGrad(uSeaFoam,lq*.8,gx*.25,gy*.25);r1.yz=mix(vec2(k.b,k.r*1.3-.25),r1.yz,smoothstep(.04,.12,pxS));}else if(pxS<.12&&d>2.5&&uWaterDetail>.5){const mat2 B=mat2(.09375,-.04167,.04167,.09375);r1=mix(textureGrad(uSfRip,B*vWaterXZ+uWaterTime*vec2(${w(.055)},${w(.07)}),B*gx,B*gy),r1,smoothstep(.04,.12,pxS));}
 /* over the shelf the water lies glassy (Dec 24, the owner's flight pictures: strokes hid the floor); the open sea keeps its swell */float out0=clamp(dd*.009-2.07,0.,1.),keep=rough*min(.45+.024*d,1.)*(.42+.58*out0),sfH=((a.b-.42)*.85+(b2.b-.4)*.5)*keep;
 vec2 sfW=(${back(0)}*(a.xy-.5)*${SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${SEA_LAYERS[1][3]})*keep,sfR=(r1.xy-.5)*.42;
-vec3 k=smoothstep(vec3(5.,30.,262.),vec3(26.,120.,312.),vec3(D));
+vec3 k=smoothstep(vec3(5.,30.,225.),vec3(26.,120.,320.),vec3(D));
 vec3 low=mix(mix(mix(uSf[21],uSf[2],k.x),uSf[1],k.y),uSf[0],k.z);
-if(R>2.1&&k.z<1.){float lum=dot(rf,vec3(.33));low*=1.-(vec3(.95,.74,.66)-rf*vec3(1.1,.85,.8))*((.92-.92*k.z)*smoothstep(2.28,2.56,R+.55*(.3-lum)));}
+if(R>2.1&&k.z<1.)low*=1.-(vec3(.84,.76,.68)-rf*vec3(1.7,1.,1.))*((.92-.92*k.z)*smoothstep(2.28,2.56,R)*cor);
 low+=(uSf[21]-low)*(s.b*s.b*(.75-.75*k.z));
 low*=1.+clamp(sfH,-.24,.30)*vec3(1.2,.50,.25);
 float see=byDeck?1.:0.;if(see>.12&&byDeck){see=(1.-smoothstep(12.,40.,sfL))*max(smoothstep(28.,18.,deck)*exp(-.11*max(D-6.5,0.)),.85*smoothstep(10.,22.,d)*smoothstep(28.,46.,deck)*smoothstep(.05,.02,pxS)*(1.-k.z))*smoothstep(.03,.2,sfV.y);D=min(D,15.);
@@ -103,7 +104,7 @@ vec3 c=outgoingLight;float shade=smoothstep(.03,.16,face),gleam=smoothstep(.02,.
 c*=1.-.24*shade-.30*gSea.z;c=mix(c,uSf[17],.28*gSea.y);
 float fr=fl*fl*fl;fr=.03+.55*fr*fl*(1.-.45*calm);c=mix(c,mix(uSf[19],uSf[5],.5*el),min(fr*(.45+.9*gleam-.3*shade),.75));c+=uSf[17]*(gleam*(.26+.2*el));
 float sp=0.;if(uSunGlitter>0.){float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001);if(az>.55){float wide=mix(.010,.075,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
-float gr=.50*b2.b+.10*a.b+.95*r1.b-.24-1.2*face;sp=min(lane*1.25,1.)*mix(smoothstep(.80-.19*lane,.84-.17*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see);c+=uSf[6]*(sp*.75+lane*.12);}}
+float gr=.50*b2.b+.10*a.b+.95*r1.b-.24-1.2*face;sp=min(lane*1.25,1.)*mix(smoothstep(.80-.19*lane,.84-.17*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see)*max(out0,.22);c+=uSf[6]*(sp*.75+lane*.12);}}
 cap=smoothstep(.34,.50+min(pxS*.3,.3),cap*(.62+.76*r1.b));fo=max(fo,cap*.85);
 if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaN*9.));fo=max(fo,smoothstep(1.-l,1.12-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
 c=mix(c,mix(uSf[18],uSf[7],smoothstep(.10,.75,max(gSea.w,cap*(.15+1.2*r1.g)))),fo*.95);

@@ -8,16 +8,12 @@
 import * as T from 'three';
 import {releaseAfterUpload} from './releaseAfterUpload';
 import {WATER_UNIFORMS,clearWinNoise} from './waterSurface';
+import {reefPlanAt} from './reefPlan';
 import {patchAt,type Patch} from '../town/water/reefTropical';
 type Field={distance(x:number,z:number):number;lift(x:number,z:number):number};
 const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
 const hash=(i:number,j:number,k:number)=>{let h=Math.imul(i|0,73856093)^Math.imul(j|0,19349663)^Math.imul(k,83492791);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
-export const FLOOR={/** from here on the two noises of the shore's waves are free (m offshore) */free:[18,27] as const,/** the open coast's flag ends */lee:[4,7] as const,cell:15,/** the outer patches (m offshore) */out:[19,150] as const,/** texels at the map's rim that go calm: what lies past it repeats them */rim:12} as const;
-/** One patch of the outer reef, or nothing. */
-export function outerAt(f:Field,i:number,j:number,o:Patch):boolean{const C=FLOOR.cell,x=(i+.12+.76*hash(i,j,31))*C,z=(j+.12+.76*hash(i,j,32))*C,d=f.distance(x,z);if(!(d>FLOOR.out[0])||d>FLOOR.out[1])return false;
- const g=sm(.22,.60,clearWinNoise(x,z,.027,.041,17));if(hash(i,j,33)>.10+.72*g)return false;
- const gx=f.distance(x+4,z)-f.distance(x-4,z),gz=f.distance(x,z+4)-f.distance(x,z-4),l=Math.hypot(gx,gz)||1,q=hash(i,j,34)<.45?1:0,t=(hash(i,j,35)-.5)*1.3,c=Math.cos(t),s=Math.sin(t),r=hash(i,j,36);
- let a=gx/l*c-gz/l*s,b=gx/l*s+gz/l*c;if(q)[a,b]=[-b,a];o.x=x;o.z=z;o.d=d;o.i=i;o.j=j;o.c=a;o.s=b;o.a=4.5+r*r*11;o.b=2.8+r*4.4;o.fam=Math.floor(hash(i,j,37)*6);return true;}
+export const FLOOR={/** from here on the two noises of the shore's waves are free (m offshore) */free:[18,27] as const,/** the open coast's flag ends */lee:[4,7] as const,/** the big reefs of reefPlan.ts, the same as further out and under water, come in (m offshore) */out:[20,44] as const,/** texels at the map's rim that go calm: what lies past it repeats them */rim:12} as const;
 /** Paints `data` (half floats, RGBA, w x h texels of `step` m from x0, z0) in small steps: call the result until it says true. */
 export function floorSteps(data:Uint16Array,w:number,h:number,x0:number,z0:number,step:number,f:Field):()=>boolean{
  const to=T.DataUtils.toHalfFloat,from=T.DataUtils.fromHalfFloat,R=new Float32Array(w*h),H=new Float32Array(w*h).fill(.5),p={} as Patch;
@@ -28,9 +24,10 @@ export function floorSteps(data:Uint16Array,w:number,h:number,x0:number,z0:numbe
  const L=4,W=Math.ceil(w/L)+2,B=Math.ceil(h/L)+2,wide=new Float32Array(W*B),fine=new Float32Array(W*B);
  const jobs:[number,(k:number)=>void][]=[
   [B,j=>{for(let i=0;i<W;i++){const x=x0+i*L*step,z=z0+j*L*step;wide[j*W+i]=clearWinNoise(x,z,.021,.034,5);fine[j*W+i]=clearWinNoise(x,z,.060,.097,71);}}],
-  rowsOf(9.2,(i,j)=>{if(patchAt(f,i,j,p)&&p.sort!==3)splat(1);}),rowsOf(FLOOR.cell,(i,j)=>{if(outerAt(f,i,j,p))splat(1);}),
+  rowsOf(9.2,(i,j)=>{if(patchAt(f,i,j,p)&&p.sort!==3)splat(1);}),
   [h,v=>{const V=v/L,j=Math.floor(V),t=V-j;for(let u=0;u<w;u++){const n=v*w+u,o=n*4,d=from(data[o]);if(d<FLOOR.lee[0])continue;
    const U=u/L,i=Math.floor(U),s=U-i,mix=(a:Float32Array)=>(a[j*W+i]*(1-s)+a[j*W+i+1]*s)*(1-t)+(a[(j+1)*W+i]*(1-s)+a[(j+1)*W+i+1]*s)*t,rim=sm(1,FLOOR.rim,Math.min(u,v,w-1-u,h-1-v)),lee=sm(FLOOR.lee[0],FLOOR.lee[1],d),k=sm(FLOOR.free[0],FLOOR.free[1],d);
+   if(d>FLOOR.out[0]){const x=x0+(u+.5)*step,z=z0+(v+.5)*step,e=Math.min(1,.62*sm(FLOOR.out[0],FLOOR.out[1],d)*(reefPlanAt(x,z)+.7));if(e>R[n]){R[n]=e;H[n]=clearWinNoise(x,z,.03,.05,29);}}
    data[o+3]=to(from(data[o+3])*(1-lee)+(2+R[n]*rim)*lee);if(k<=0)continue;
    // bars run along the coast and break up; between them the sea reaches in
    const a=mix(wide),b=mix(fine),bar=sm(.35,1,Math.sin(d*.17+a*9+b*2.2))*sm(.25,.6,b),c=Math.min(1,Math.max(0,.5+rim*((a-.5)*.75+(b-.5)*.35+bar*.42-.06)));
