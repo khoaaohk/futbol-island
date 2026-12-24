@@ -16,6 +16,8 @@ const SHAPE:Record<WaveKind,Omit<WaveSpec,'dir'>&{length:number}>={
  barrel:{H:6.6,hollow:1,peelSpeed:9.1,tunnelLen:4.2,length:48},// the long tunnel
  giant:{H:9,hollow:.9,peelSpeed:11,tunnelLen:3.4,length:54},
 };
+/** The curves a visit can need. */
+export const HOLLOWS=[...new Set(Object.values(SHAPE).map(s=>s.hollow))];
 const MENU:readonly (readonly WaveKind[])[]=[['friendly'],['wall'],['barrel'],['giant']];
 /** How much faster a closing stretch runs, how much slower an opening one, by level. */
 const CLOSE=[1,1.12,1.3,1.5],OPEN=[.92,.82,.78,.76];

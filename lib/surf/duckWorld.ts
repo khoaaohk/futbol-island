@@ -17,12 +17,12 @@ import {createBelly,createClouds,createDeep,createFizz,createVeil,duckUniforms,s
 import {DEEP_GLSL,MOOD,SHOT_MOOD,createDeepSkin,tinted} from './duckLight';
 import {REEF_TILE} from './surfPaint';
 import {peelZ} from './waveShape';
-import {paintSea,type SeaPaint} from '../under/paint';
+import {seaPainter,type SeaPaint} from '../under/paint';
 import {FINISH} from '../under/water';
 import {thingMaterial} from '../under/field';
 import {kitGeometry,kitShape} from '../under/kit';
 import {createFish} from '../under/fish';
-import {createCreatures} from '../under/creatures';
+import {creatureMaterial,turtleShape} from '../under/creatures';
 import {Shape,dice} from '../under/shapes';
 type State=RideSim['state'];
 /** The colours of the painted heads (surfPaint.ts pal), for phones that have no coral picture. */
@@ -44,7 +44,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
  if(!surf)throw new Error('duck: no wave');const SU=surf,U=duckUniforms(SU);
  const hemi=new T.HemisphereLight('#c9f6ff','#1f7f92',1.9),key=new T.DirectionalLight('#eafff6',1.7),fog=new T.Fog('#1590b8',2.5,34),box=new T.Group();scene.fog=fog;scene.add(hemi,key,key.target,box);
  const gone:{dispose():void}[]=[],field=new T.Group();scene.add(field);
- let paint:SeaPaint|null=null,heads:Head[]|null=null,ready=false,busy=false,dead=false,step=0,sky='',ax=0,az=0,clock=0,puff=0,floor=-4,turtle:T.Object3D|null=null,meet:((t:number)=>void)|null=null;
+ let paint:SeaPaint|null=null,painter:ReturnType<typeof seaPainter>|null=null,heads:Head[]|null=null,ready=false,busy=false,dead=false,step=0,sky='',ax=0,az=0,clock=0,puff=0,floor=-4,turtle:T.Object3D|null=null,meet:((t:number)=>void)|null=null;
  let belly:ReturnType<typeof createBelly>|null=null,fizz:ReturnType<typeof createFizz>|null=null,veil:ReturnType<typeof createVeil>|null=null,overVeil:T.Mesh|null=null,ground:T.Mesh|null=null,small:T.Object3D|null=null;
  const dark=new Uint8Array(TEXELS*TEXELS),shade=new T.DataTexture(dark,TEXELS,TEXELS,T.RedFormat);shade.minFilter=shade.magFilter=T.LinearFilter;U.uShadeMap.value=shade;gone.push(shade);const shadeAt=new T.Vector2();(U as Record<string,unknown>).uShadeAt={value:shadeAt};
  const plants:Record<string,Batch>={};let plain:T.ShaderMaterial|null=null,lace:T.ShaderMaterial|null=null;
@@ -56,17 +56,16 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
   await renderer.compileAsync(s,world.camera);if(dead){to.dispose();m.dispose();g.dispose();return null;}
   const was=renderer.getRenderTarget();renderer.setRenderTarget(to);renderer.render(s,world.camera);renderer.setRenderTarget(was);const px=new Uint8Array(MAP*MAP*4);
   try{await renderer.readRenderTargetPixelsAsync(to,0,0,MAP,MAP,px);}catch{return null;}finally{to.dispose();m.dispose();g.dispose();}
-  const at=(i:number,j:number)=>(((j%MAP)+MAP)%MAP*MAP+((i%MAP)+MAP)%MAP)*4,A=(i:number,j:number)=>px[at(i,j)+3]/255,soft=(i:number,j:number)=>{let v=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)v+=A(i+a,j+b);return v/9;},out:Head[]=[];
+  const at=(i:number,j:number)=>(((j%MAP)+MAP)%MAP*MAP+((i%MAP)+MAP)%MAP)*4,A=(i:number,j:number)=>px[at(i,j)+3]/255,even=new Float64Array(MAP*MAP),soft=(i:number,j:number)=>even[at(i,j)/4],out:Head[]=[];for(let j=0;j<MAP;j++)for(let i=0;i<MAP;i++){let v=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)v+=A(i+a,j+b);even[j*MAP+i]=v/9;}
   for(let j=0;j<MAP;j++)for(let i=0;i<MAP;i++){const v=soft(i,j);if(v<.30||A(i,j)<.42)continue;let top=true;for(let b=-1;b<=1&&top;b++)for(let a=-1;a<=1;a++)if((a||b)&&soft(i+a,j+b)>v+(a+b*2>0?0:1e-6)){top=false;break;}if(!top)continue;const k=at(i,j),l=(n:number)=>Math.min(1,Math.pow(px[k+n]/255,2)*1.25);out.push({x:(i+.5)/MAP,z:(j+.5)/MAP,r:.35+.75*v,c:[l(0),l(1),l(2)]});}
   return out.length>12?out:null;};
  const madeUp=()=>{const r=dice(31),out:Head[]=[];for(let i=0;i<90;i++)out.push({x:r(),z:r(),r:.4+.6*r(),c:[...PAL[Math.floor(r()*5)]] as [number,number,number]});return out;};
 
- /** One bite each, in this order. */
+ /** One bite each, in this order; each at most a few milliseconds on a phone: it is built while you look at the sea. */
  const STEPS:(()=>void|Promise<void>)[]=[
-  ()=>{paint=paintSea(renderer,tier===2?256:512);U.uTex.value=paint.sea;U.uCarpet.value=paint.carpet;U.uSwell.value=paint.swell;},
-  async()=>{heads=await readReef()??madeUp();},
   ()=>{belly=createBelly(U);belly.size(world.spec.H);scene.add(belly.mesh,belly.skin);gone.push(belly);},
-  ()=>{const c=createClouds(U,tier===2?54:96,tier===2?12:16),d=createDeep(U);fizz=createFizz(U,tier===2?170:360,tier===2?60:120);veil=createVeil(U);overVeil=new T.Mesh(veil.mesh.geometry,veil.mesh.material);overVeil.frustumCulled=false;overVeil.renderOrder=99;overVeil.visible=false;overVeil.name='duck-veil-over';const copy=()=>veil!.copy(renderer);veil.mesh.onAfterRender=overVeil.onAfterRender=copy;scene.add(c.mesh,d.mesh,fizz.points,veil.mesh);world.scene.add(overVeil);gone.push(c,d,fizz,veil);},
+  ()=>{const c=createClouds(U,tier===2?54:96,tier===2?12:16);scene.add(c.mesh);gone.push(c);},()=>{const d=createDeep(U);scene.add(d.mesh);gone.push(d);},
+  ()=>{fizz=createFizz(U,tier===2?170:360,tier===2?60:120);veil=createVeil(U);overVeil=new T.Mesh(veil.mesh.geometry,veil.mesh.material);overVeil.frustumCulled=false;overVeil.renderOrder=99;overVeil.visible=false;overVeil.name='duck-veil-over';const copy=()=>veil!.copy(renderer);veil.mesh.onAfterRender=overVeil.onAfterRender=copy;scene.add(fizz.points,veil.mesh);world.scene.add(overVeil);gone.push(fizz,veil);},
   ()=>{// the ground: the sand and the small growth of the painted reef, with the light of the deep on it
    const g=new T.PlaneGeometry(62,48,31,24);g.rotateX(-Math.PI/2);const p=g.getAttribute('position');/* finer where you are */const bend=(v:number,a:number,b:number)=>{const k=Math.abs(v);return Math.sign(v)*(v<0?a:b)*(.42*k+.58*Math.pow(k,2.2));};for(let i=0;i<p.count;i++){p.setX(i,-4+bend(p.getX(i)/31,44,18));p.setZ(i,bend(p.getZ(i)/24,24,24));p.setY(i,hill(p.getX(i),p.getZ(i)));}g.computeVertexNormals();
    const m=new T.ShaderMaterial({uniforms:U,vertexShader:'varying vec3 vP,vN;varying float vH;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vH=position.y;vN=normal;gl_Position=projectionMatrix*viewMatrix*p;}',fragmentShader:`${DEEP_GLSL}varying vec3 vP,vN;varying float vH;uniform sampler2D uReefBed,uReefTop,uCarpet;uniform sampler2D uShadeMap;uniform vec2 uShadeAt;uniform vec3 uReefAt,uNose;
@@ -78,12 +77,16 @@ void main(){vec2 u=(vP.xz+uReefAt.xy)*uReefAt.z;vec3 g=texture2D(uReefBed,u).rgb
  // soft shade where a coral meets the sand, and the surfer's own, thrown down along the light
  vec2 q=(vP.xz-uShadeAt)/${SHADE}.+.5,w=vP.xz-uSlant*(vP.y-uDiver.y)-uDiver.xz,o=normalize(uNose.xz+1e-4),e=vec2(dot(w,o)/1.25,dot(w,vec2(-o.y,o.x))/.55);float ao=(1.-texture2D(uShadeMap,q).r)*mix(.62,1.,smoothstep(-.22,.12,vH+rock)),me=exp(-dot(e,e));
  vec3 n=normalize(vN+vec3((a.b-.5)*.16,0.,(rip-.5)*.20)*sand);gl_FragColor=vec4(inWater(lightUp(g*.68,n,vP,ao)*vec3(1.10,1.,.94)*(1.-.42*me)*near(vP),vP),1.);${FINISH}}`});ground=new T.Mesh(g,m);ground.frustumCulled=false;ground.name='duck-ground';ground.renderOrder=3;scene.add(ground);gone.push(g,m);},
-  ()=>{plain=thingMaterial(U,0);lace=thingMaterial(U,0,{lace:true});for(const m of [plain,lace]){m.fragmentShader=tinted(m.fragmentShader).replace('vT.xy*.10','vT.xy*.19')/* finer grooves: here they stand close */.replace('vec4(inWater(l,vP),1.)','vec4(inWater(l*near(vP),vP),1.)').replace('(max(0.,-dot(n,uSunDir))*.22)*exp(vP.y*.06)','uKey*(max(0.,-dot(n,uSunDir))*(.10+.75*vS.w)+rim*.20)*vS.y');/* thin plates and fans let the light through */m.vertexShader=m.vertexShader.replace('vS=vec4(aM.y,aM.z,','vS=vec4(aM.y,aM.z*mix(.34,1.,smoothstep(-.02,.40,position.y)),');/* darker where they come out of the sand */gone.push(m);}kit('table',5);kit('brain',14);},
-  ()=>{kit('stag',5);},()=>{kit('lettuce',tier===2?6:5);kit('fan',6);},()=>{kit('bouquet',2);},
+  ()=>{plain=thingMaterial(U,0);lace=thingMaterial(U,0,{lace:true});for(const m of [plain,lace]){m.fragmentShader=tinted(m.fragmentShader).replace('vT.xy*.10','vT.xy*.19')/* finer grooves: here they stand close */.replace('vec4(inWater(l,vP),1.)','vec4(inWater(l*near(vP),vP),1.)').replace('(max(0.,-dot(n,uSunDir))*.22)*exp(vP.y*.06)','uKey*(max(0.,-dot(n,uSunDir))*(.10+.75*vS.w)+rim*.20)*vS.y');/* thin plates and fans let the light through */m.vertexShader=m.vertexShader.replace('vS=vec4(aM.y,aM.z,','vS=vec4(aM.y,aM.z*mix(.34,1.,smoothstep(-.02,.40,position.y)),');/* darker where they come out of the sand */gone.push(m);}},()=>{kit('table',5);},()=>{kit('brain',14);},
+  ()=>{kit('stag',5);},()=>{kit('lettuce',tier===2?6:5);},()=>{kit('fan',6);},()=>{kit('bouquet',2);},
   ()=>{// further off: a small garden in one piece
    const s=new Shape();s.add(kitShape('brain',1),[.45,0,-.25],1,.9).add(kitShape('lettuce',1),[-.35,0,.3],0,.8);const g=new T.InstancedBufferGeometry();s.geometry(g);batch('garden',26,g,plain!);},
   ()=>{const f=createFish(U,[{x:-7.5,y:-2.0,z:-.6,rx:5.2,rz:2.6,ry:.3,turn:.5,n:46,fill:.40,w:.85,speed:1.5,size:.30,tall:1.05,colours:['#ffb43c','#ffe9a8','#ff7a3c'],mark:1,near:true},{x:-12,y:-2.7,z:3,rx:7,rz:4,ry:.35,turn:-.4,n:54,fill:.5,w:1.1,speed:1.2,size:.24,tall:.9,colours:['#4f8fe8','#bfe6ff','#2b4fb0'],mark:0}],tier===2?.6:1);f.group.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.fragmentShader&&!k.fragmentShader.includes('uLightC')){k.uniforms.uLightC=U.uLightC;k.uniforms.uThru=U.uThru;k.fragmentShader=tinted(k.fragmentShader);}});scene.add(f.group);gone.push(f);small=f.group.children.find(m=>m.name==='under-fish-far')??null;meet=t=>f.meet(t);},
-  ()=>{const c=createCreatures(U,[]);c.manta.visible=c.whale.visible=false;c.manta.removeFromParent();c.whale.removeFromParent();const k=c.turtle.material as T.ShaderMaterial;k.fragmentShader=tinted(k.fragmentShader);turtle=c.turtle;scene.add(c.turtle);gone.push(c);},
+  ()=>{const g=turtleShape().geometry(),k=creatureMaterial(U,1.35,.42,0,{shell:true}),m=new T.Mesh(g,k);m.name='under-turtle';g.computeBoundingSphere();g.boundingSphere!.radius*=1.3;k.fragmentShader=tinted(k.fragmentShader);turtle=m;scene.add(m);gone.push(g,k);},/* only the turtle: the big swimmers of the deep sea are never here */
+  // last, for they wait for the graphics chip: its two small pictures, and the reef read back
+  async()=>{painter=seaPainter(renderer,tier===2?256:512);paint=painter.paint;await painter.ready();},()=>{painter!.next();},()=>{painter!.next();},
+  ()=>{painter!.next();if(!paint)return;U.uTex.value=paint.sea;U.uCarpet.value=paint.carpet;U.uSwell.value=paint.swell;},
+  async()=>{heads=await readReef()??madeUp();},
  ];
  const want=()=>{// sky and wave of this moment
   const now=world.sky as string+(outward?'/shot':'');if(now!==sky){sky=now;const time=world.sky as string;setDuckMood(U,SU,time,outward);const m=outward?SHOT_MOOD[time]??SHOT_MOOD.day:MOOD[time]??MOOD.day,v=U.uAhead.value;fog.color.setRGB(v.x,v.y,v.z);const l=new T.Color(m.light);hemi.color.setRGB(.62,.92,1).multiply(l);if(outward)hemi.groundColor.setRGB(.95,1.12,1.02).multiply(l);else hemi.groundColor.setRGB(.42,.66,.66)/* light the pale sand throws back up: the underside of the board */.multiply(l);key.color.setRGB(.95,1,.93).multiply(l);key.position.copy(outward?U.uShaft.value:U.uSunDir.value).multiplyScalar(9);}};
@@ -118,12 +121,25 @@ void main(){vec2 u=(vP.xz+uReefAt.xy)*uReefAt.z;vec3 g=texture2D(uReefBed,u).rgb
    one.layers.set(9);const cull=one.frustumCulled;one.frustumCulled=false;const c=world.camera.layers.mask;world.camera.layers.set(9);hemi.layers.enable(9);key.layers.enable(9);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);
    try{renderer.render(scene,world.camera);}finally{renderer.setScissorTest(false);world.camera.layers.mask=c;one.layers.set(0);one.frustumCulled=cull;}}
   veil!.mesh.visible=false;leave();return !queue.length;};
+ /** Things whose shader nobody has asked for yet: one at a time, all at once they stopped the picture. */
+ const asked=new Set<T.Material>(),alone=new T.Object3D();let built=false,only:T.Object3D|null=null;alone.traverse=f=>{if(only)f(only);};alone.traverseVisible=()=>{};
+ const fresh=(from:T.Object3D)=>{let m:T.Mesh|null=null;from.traverse(o=>{const k=(o as T.Mesh).material as T.Material|undefined;if(!m&&k&&!asked.has(k))m=o as T.Mesh;});return m as T.Mesh|null;},ask=(m:T.Mesh,into:T.Scene)=>{asked.add(m.material as T.Material);only=m;try{renderer.compile(alone,world.camera,into);}finally{only=null;}};
  const cam=new T.PerspectiveCamera(),ahead=new T.Vector3();
  return{scene,uniforms:U,get ready(){return ready;},get floor(){return floor;},get building(){return step;},
-  /** Call once a picture while somebody waits for a wave: builds the next piece. */
-  prepare(S:State){if(ready||busy||dead)return;
-   if(step<STEPS.length){busy=true;void Promise.resolve(STEPS[step++]()).catch(e=>{console.warn('duck: a piece is missing',e);dead=true;}).then(()=>{busy=false;if(!dead&&step>2)renderer.compileAsync(scene,world.camera).catch(()=>{});/* its shaders start now, beside the page */});return;}
-   if(step===STEPS.length){step++;busy=true;want();this.dive(S);skin=createDeepSkin(surfer,U);gone.push(skin);enter();const c=renderer.compileAsync(scene,world.camera);leave();const v=renderer.compileAsync(overVeil!,world.camera,world.scene);void Promise.all([c,v]).catch(()=>{}).then(()=>{busy=false;});return;}
+  /** Makes the next thing (no shader yet). False = all of them are there. Also used before the first picture, while its shaders are built. */
+  make(){if(step>=STEPS.length||dead)return false;if(busy)return true;
+   const r=STEPS[step++]();if(r){busy=true;void r.catch(e=>{console.warn('duck: a piece is missing',e);dead=true;}).then(()=>{busy=false;});}return true;},
+  /**
+   * Call once a picture while somebody waits for a wave: does the next piece. Never two in one picture: make a thing | ask for ONE shader (built beside the page) | draw ONE thing for
+   * the first time (there a phone finishes its shader). Nothing at all while a wave is about to reach you.
+   */
+  prepare(S:State){if(ready||busy||dead)return;if(!S.letGo&&S.eta<1.6&&S.eta>-.4)return;
+   const one=fresh(scene);if(one){ask(one,scene);return;}
+   if(this.make())return;
+   if(step===STEPS.length){step++;want();this.dive(S);return;}
+   if(step===STEPS.length+1){step++;skin=createDeepSkin(surfer,U);gone.push(skin);return;}
+   if(step===STEPS.length+2){enter();const m=fresh(scene);if(m)ask(m,scene);leave();if(!m){step++;ask(overVeil!,world.scene);}return;}
+   if(!built)built=(renderer.info.programs as unknown as {isReady():boolean}[]).every(p=>p.isReady());if(!built)return;
    if(warm()){step++;ready=true;this.through(false);}},
   /** A dive begins here. */
   dive(S:State,out=false){const H=S.spec.H;ax=(out?S.pos.x+4/* the flight looks out towards the beach: the garden lies there */:S.x)+S.seaX;az=out?S.pos.z+S.spec.dir*3:S.z;outward=out;sky='';/* the wave may break the other way now: the sun is asked again */U.uSight.value=out?15.5:44;/* the ground ends at 18 m on the beach side */if(out)U.uShaft.value.set(.62,.86,-.10*S.spec.dir).normalize();floor=-floorOf(H);U.uFloor.value=floor;if(ground)ground.position.y=floor;belly?.size(H);if(heads)plantReef(H,S.spec.dir,out?15:5);puff=0;want();meet?.(clock-1.2);},

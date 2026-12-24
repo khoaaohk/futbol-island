@@ -13,7 +13,11 @@ import { SKY_GLSL, type SurfUniforms } from './surfLight';
 export const WRAP = 96;
 
 /** Metres of water (in H) the sunlight crosses before it reaches each point of the five curves: the lip glows because this is short there, for no other reason. */
+const paths = new Map<string, Float32Array>(); // worked out once for each curve and light: it is too long for the picture in which a new wave comes
 export function sunPaths(hollow: number, sun: { x: number; y: number }): Float32Array {
+  const key = hollow + '/' + sun.x + '/' + sun.y; let known = paths.get(key); if (!known) paths.set(key, known = sunPathsOf(hollow, sun)); return known;
+}
+function sunPathsOf(hollow: number, sun: { x: number; y: number }): Float32Array {
   const { data } = waveTable(hollow), out = new Float32Array(WAVE_ROWS * WAVE_STAGES), l = Math.hypot(sun.x, sun.y), dx = sun.x / l, dy = sun.y / l;
   const hits: number[] = [];
   for (let s = 0; s < WAVE_STAGES; s++) for (let k = 0; k < WAVE_ROWS; k++) {
@@ -80,7 +84,7 @@ export function waveGeometry(tier: SurfTier, H: number): T.BufferGeometry {
   // the open sea: a net that goes with the lens (close by it is fine, far off wide); where the wave stands it dives under it
   net.x.forEach((o, i) => net.z.forEach((z, c) => pos.set([o, z, net.step[i]], (first + i * N + c) * 3)));
   for (let i = net.x.length - 2; i >= 0; i--) for (let c = 0; c < N - 1; c++) { const a = first + i * N + c, b = a + 1, d = a + N, e = d + 1; idx.push(a, b, d, b, e, d); }
-  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setIndex(idx);
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setIndex(idx); geo.userData.wall = first;
   return geo;
 }
 
@@ -258,18 +262,35 @@ void main(){
  mediump vec3 rt=sqrt(max(col,0.));gl_FragColor=vec4(rt*(1.138-.138*rt),1.);
 }`;
 
+/** The same mesh for a wave of another height: only the places of its columns are written, so nothing is made or thrown away while a wave comes. */
+export function stretchWave(geo: T.BufferGeometry, tier: SurfTier, H: number): void {
+  const at = geo.getAttribute('position') as T.BufferAttribute, a = at.array, cols = columns(tier, H), C = cols.length, n = geo.userData.wall as number;
+  for (let i = 0; i < n; i++) a[i * 3 + 1] = cols[i % C];
+  at.clearUpdateRanges(); at.addUpdateRange(0, n * 3); at.needsUpdate = true;
+}
+
 export class SurfWave {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
-  private tab: T.DataTexture; private arc: T.DataTexture;
+  private tab: T.DataTexture; private arc: T.DataTexture; private drawn = ''; private high: number;
   constructor(private U: SurfUniforms, private tier: SurfTier, spec: WaveSpec, light: readonly [number, number]) {
     const mat = new T.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, defines: { TWO: tier === 2 ? 0 : 1 } });
     const data = (n: number) => { const t = new T.DataTexture(new Float32Array(WAVE_ROWS * WAVE_STAGES * n), WAVE_ROWS, WAVE_STAGES, T.RGBAFormat, T.FloatType); return t; };
-    this.tab = data(4); this.arc = data(4); U.uWaveTab.value = this.tab; U.uWaveArc.value = this.arc;
+    this.high = spec.H; this.tab = data(4); this.arc = data(4); U.uWaveTab.value = this.tab; U.uWaveArc.value = this.arc;
     this.mesh = new T.Mesh(waveGeometry(tier, spec.H), mat); this.mesh.frustumCulled = false; this.mesh.name = 'surf-wave';
     this.setSpec(spec, light);
   }
   get triangles() { return this.mesh.geometry.index!.count / 3; }
   setSpec(spec: WaveSpec, light: readonly [number, number]) {
+    const form = spec.hollow + '/' + light; if (form !== this.drawn) { this.drawn = form; this.curves(spec, light); }
+    this.U.uWaveTab.value = this.tab; this.U.uWaveArc.value = this.arc;
+    this.U.uWave.value.set(spec.H, spec.tunnelLen, spec.dir, spec.peelSpeed / waveSpeed(spec.H));
+    this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6;
+    this.U.uBig.value.set(Math.max(1.4, .8 * spec.H), Math.min(1.8, Math.max(.5, .25 * spec.H)), spec.H > 5 ? 2 : 1, Math.max(3, Math.round((18 * 2.6) / spec.H))); // sixths: every tile still wraps at WRAP
+    this.mesh.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
+    if (spec.H !== this.high) { this.high = spec.H; stretchWave(this.mesh.geometry, this.tier, spec.H); }
+  }
+  /** The five curves and the light in them, as pictures: only when the curve or the light is another one. */
+  private curves(spec: WaveSpec, light: readonly [number, number]) {
     const table = waveTable(spec.hollow), A = this.arc.image.data as unknown as Float32Array, sun = sunPaths(spec.hollow, { x: light[0], y: light[1] });
     (this.tab.image.data as unknown as Float32Array).set(table.data);
     const tip = 0.525 * (WAVE_ROWS - 1), k0 = Math.floor(tip), f = tip - k0;
@@ -278,12 +299,7 @@ export class SurfWave {
       const away = table.arc[o + k] - at, w = Math.max(0, 1 - Math.abs(away) / .62), low = s === 3 ? table.data[(o + k0) * 4 + 1] + .10 : 0;
       A.set([table.arc[o + k], sun[o + k], low * w * w * (3 - 2 * w), away], (o + k) * 4);
     } }
-    this.tab.needsUpdate = this.arc.needsUpdate = true; this.U.uWaveTab.value = this.tab; this.U.uWaveArc.value = this.arc;
-    this.U.uWave.value.set(spec.H, spec.tunnelLen, spec.dir, spec.peelSpeed / waveSpeed(spec.H));
-    this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6;
-    this.U.uBig.value.set(Math.max(1.4, .8 * spec.H), Math.min(1.8, Math.max(.5, .25 * spec.H)), spec.H > 5 ? 2 : 1, Math.max(3, Math.round((18 * 2.6) / spec.H))); // sixths: every tile still wraps at WRAP
-    this.mesh.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
-    this.mesh.geometry.dispose(); this.mesh.geometry = waveGeometry(this.tier, spec.H);
+    this.tab.needsUpdate = this.arc.needsUpdate = true;
   }
   dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.tab.dispose(); this.arc.dispose(); }
 

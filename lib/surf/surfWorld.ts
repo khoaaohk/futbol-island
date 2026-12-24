@@ -38,6 +38,8 @@ export interface SurfOptions {
   backdrop?: 'card' | 'none';
   /** Where the pictures are. */
   pictures?: string;
+  /** Small pieces of work for later, done while the first picture waits for its shaders (time nobody sees). False = nothing left. */
+  spare?: () => boolean;
 }
 export type SurfFrame = (dt: number, time: number, world: SurfWorld) => void;
 export interface SurfWorld {
@@ -79,7 +81,7 @@ const isPhone = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer:
 export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions = {}): SurfWorld {
   const phone = options.phone ?? isPhone(), heat = surfHeat(options.tier === undefined && phone && !options.renderer, () => { if (options.tier === undefined) { world.setTier(heat.tier); world.resize(); } }); let tier: SurfTier = options.tier ?? heat.tier;
   const renderer = options.renderer ?? new T.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' });
-  const toneMapping = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = true;
+  const toneMapping = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = true; if (!options.renderer && process.env.NODE_ENV === 'production') renderer.debug.checkShaderErrors = false; // asking for the messages makes the page wait for the graphics chip at each shader's first use
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(64, 1, .08, 4000), U = surfUniforms(), paint = paintSurf(renderer, tier);
   U.uFlow.value = paint.flow; U.uSkin.value = paint.skin; U.uRipple.value = paint.ripple; U.uReefTop.value = paint.reefTop; U.uReefBed.value = paint.reefBed;
   let spec: WaveSpec = { ...DEFAULT_WAVE, ...options.spec }, sky: SurfSky = options.sky ?? readTimeOfDay(), view: SurfView = options.view ?? 'tunnel';
@@ -169,9 +171,22 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
       const at = options.pictures ?? '/surf/'; dome.clouds = options.clouds ?? null;
       const come = Promise.all([options.clouds ? null : loadPicture(at + SKY_PICTURE, false).then(t => { if (t && !gone) { renderer.initTexture(t); dome.clouds = t; } }), island()]);
       await paint.softly().catch(() => {}); if (gone) return;
-      await renderer.compileAsync(scene, camera).catch(() => {});
-      await Promise.race([come, new Promise(go => setTimeout(go, 2500))]);
+      await meanwhile(renderer.compileAsync(scene, camera).catch(() => {}));
+      if (gone) return; everything();
+      await meanwhile(Promise.race([come, new Promise(go => setTimeout(go, 2500))]));
     })();
+  }
+  /** Waits, and uses the wait for the page's own small work. */
+  async function meanwhile(what: Promise<unknown>) {
+    let on = true; void what.then(() => { on = false; });
+    while (on && !gone && options.spare?.()) await new Promise(go => setTimeout(go, 0));
+    await what;
+  }
+  /** Every shader is used once before the first picture, also of what is hidden now (spray, trail, legs): a phone finishes a shader at its first drawing, and that was in the middle of a ride. One corner point. */
+  function everything() {
+    const shy: T.Object3D[] = [], cut: T.Object3D[] = []; scene.traverse(o => { if (!o.visible) { shy.push(o); o.visible = true; } if (o.frustumCulled) { cut.push(o); o.frustumCulled = false; } });
+    renderer.setScissor(0, 0, 2, 2); renderer.setScissorTest(true);
+    try { renderer.render(scene, camera); } finally { renderer.setScissorTest(false); for (const o of shy) o.visible = false; for (const o of cut) o.frustumCulled = true; }
   }
   const halt = () => { running = false; heat.pause(); cancelAnimationFrame(raf); };
   const seen = () => { if (document.hidden) halt(); else if (wanted) world.start(); };

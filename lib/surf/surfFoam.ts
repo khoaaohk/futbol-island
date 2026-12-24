@@ -24,7 +24,7 @@ const COVER = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.Z
 type Drawn<G extends T.BufferGeometry> = T.Mesh<G, T.ShaderMaterial>;
 
 export class SurfFoam {
-  readonly group = new T.Group(); private body: Drawn<T.BufferGeometry>; private lumps: Drawn<T.InstancedBufferGeometry>; private spray: Drawn<T.InstancedBufferGeometry>; private picture = foamTexture();
+  readonly group = new T.Group(); private long = 0; private body: Drawn<T.BufferGeometry>; private lumps: Drawn<T.InstancedBufferGeometry>; private spray: Drawn<T.InstancedBufferGeometry>; private picture = foamTexture();
   constructor(U: SurfUniforms, private tier: SurfTier, spec: WaveSpec) {
     const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, size = SIZE[tier], uniforms = { ...U, uFoamTex: { value: this.picture.texture }, uPace: { value: calm ? .5 : 1 } };
     Object.assign(U, { uFoamTex: uniforms.uFoamTex }); // the wave draws the lying foam with the same picture (FOAM_FIELD)
@@ -40,13 +40,19 @@ export class SurfFoam {
     this.setSpec(spec);
   }
   setSpec(spec: WaveSpec) {
+    this.body.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide; if (this.long === spec.tunnelLen) return; const first = !this.long; this.long = spec.tunnelLen;
+    if (!first) { // a longer or shorter tunnel: the same sheets, only their rows are moved (nothing made anew while a wave comes)
+      const { around, along, skirt } = SIZE[this.tier], at = this.body.geometry.getAttribute('position') as T.BufferAttribute, a = at.array, near = spec.tunnelLen + 9; let o = 1;
+      for (let j = 0; j <= along; j++) { const u = j / along, D = -1.36 - near * (.6 * u + .4 * u * u) - 40 * u ** 5; for (let i = 0; i <= around; i++, o += 3) a[o] = D; }
+      for (let j = 0; j <= skirt; j++) for (let i = 0; i <= 12; i++, o += 3) a[o] = -.8 - (spec.tunnelLen + 4.4) * (j / skirt);
+      at.needsUpdate = true; return;
+    }
     const { around, along, skirt } = SIZE[this.tier], pos: number[] = [], idx: number[] = [], from = -1.36, near = spec.tunnelLen + 9;
     for (let j = 0; j <= along; j++) { const u = j / along, D = from - near * (.6 * u + .4 * u * u) - 40 * u ** 5; for (let i = 0; i <= around; i++) pos.push(-.06 + 1.12 * (i / around), D, 0); }
     for (let j = 0; j < along; j++) for (let i = 0; i < around; i++) { const a = j * (around + 1) + i, b = a + 1, c = a + around + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
     // the splash outside the lip (z = 1): the same sheet, narrower
     { const base = pos.length / 3, n = 12; for (let j = 0; j <= skirt; j++) for (let i = 0; i <= n; i++) pos.push(-.04 + 1.1 * (i / n), -.8 - (spec.tunnelLen + 4.4) * (j / skirt), 1); for (let j = 0; j < skirt; j++) for (let i = 0; i < n; i++) { const a = base + j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; idx.push(a, b, c, b, d, c); } }
     this.body.geometry.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); this.body.geometry = g;
-    this.body.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
   }
   dispose() { for (const m of [this.body, this.lumps, this.spray]) { m.geometry.dispose(); m.material.dispose(); } this.picture.dispose(); }
 }

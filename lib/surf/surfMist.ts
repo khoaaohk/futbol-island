@@ -39,12 +39,18 @@ void main(){float a,n;if(vM.y<.01)discard;
 }`;
 
 export class SurfMist {
-  readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private long = 0;
   constructor(U: SurfUniforms, private tier: SurfTier, spec: WaveSpec) {
     this.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: T.DoubleSide }));
     this.mesh.frustumCulled = false; this.mesh.name = 'surf-mist'; this.mesh.renderOrder = 20; this.setSpec(spec);
   }
   setSpec(spec: WaveSpec) {
+    if (this.long === spec.tunnelLen) return; const first = !this.long; this.long = spec.tunnelLen;
+    if (!first) { // only its columns move: nothing is made anew while a wave comes
+      const cols = [54, 40, 24][this.tier], at = this.mesh.geometry.getAttribute('position') as T.BufferAttribute, a = at.array, to = -spec.tunnelLen - 9; let o = 1;
+      for (let i = 0; i <= cols; i++) for (let j = 0; j <= 4; j++, o += 3) a[o] = 2.2 + ((to - 2.2) * i) / cols;
+      at.needsUpdate = true; return;
+    }
     const pos: number[] = [], kind: number[] = [], idx: number[] = [], cols = [54, 40, 24][this.tier], rows = 4, clouds = [16, 11, 6][this.tier], from = 2.2, to = -spec.tunnelLen - 9;
     for (let i = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) { pos.push(j / rows, from + ((to - from) * i) / cols, 0); kind.push(0, 0, 0, 0); }
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { const a = i * (rows + 1) + j, b = a + rows + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }

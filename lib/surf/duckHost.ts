@@ -19,6 +19,8 @@ export function createDuckHost(world:SurfWorld,surfer:ReturnType<typeof createSu
   event(e:RideEvent,k:number,S:State,_friends:T.Object3D){if(e==='duckDown'){if(under?.ready)under.dive(S);surfer.burst(S,18,2.4);}else if(e==='duckUp'){surfer.burst(S,k>.5?46:26,3.4);}},
   /** Slow water while the wave rolls over: the moment you dive for. */
   pace:(S:State)=>1-.54*Math.min(1,Math.max(S.duck.over*1.3,S.duck.passed||S.duck.k<.5?0:(.7-S.duck.lead)*2))*(S.duck.rolled>.3?.4:1),
+  /** Things of the under-water picture made before the first picture, while the page waits anyway. False = all made. */
+  spare(){if(failed)return false;try{return(under??=createDuckWorld(world,surfer.root)).make();}catch(e){failed=true;console.warn('duck: no under-water picture',e);return false;}},
   move(C:Parameters<typeof lens.update>[0],S:State,dt:number,aspect:number,calm:boolean){
    if(!failed&&(S.phase==='sit'||S.phase==='paddle')&&S.time>.15&&!under?.ready)try{(under??=createDuckWorld(world,surfer.root)).prepare(S);}catch(e){failed=true;console.warn('duck: no under-water picture',e);}
    lens.update(C,S,dt,aspect,calm,-floorOf(S.spec.H),!!under?.ready);},

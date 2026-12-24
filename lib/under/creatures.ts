@@ -35,7 +35,7 @@ export function jellyShape(){const s=new Shape(),P:Paint={slot:1,tip:[.1,.7]};s.
  for(let i=0;i<7;i++){const a=i/7*6.283,x=Math.cos(a)*.33,z=Math.sin(a)*.33;s.sheet(1,4,(u,v)=>[x*(1+.25*v)+(u-.5)*.05*(1-v),-.1-1.35*v*(.7+.3*(i%2)),z*(1+.25*v)+(u-.5)*.05],{slot:.5,sway:[.5,1],tip:[.4,0]});}
  for(let i=0;i<3;i++){const a=i*2.1;s.sheet(1,4,(u,v)=>[Math.cos(a)*.1+(u-.5)*.2*(1-v*.7)+.05*Math.sin(v*9+i),-.05-1.0*v,Math.sin(a)*.1+(u-.5)*.1],{slot:1,sway:[.4,.9],tip:[.8,.2]});}return s;}
 
-function creatureMaterial(U:WaterUniforms,beat:number,amp:number,wave:number,o:{fade?:number;shell?:boolean}={}){return new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:/* glsl */`
+export function creatureMaterial(U:WaterUniforms,beat:number,amp:number,wave:number,o:{fade?:number;shell?:boolean}={}){return new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:/* glsl */`
 attribute vec3 color;attribute vec4 aM;uniform float uTime;varying vec3 vP,vN,vC,vL;varying vec3 vS;
 void main(){vec3 p=position;vL=p;float k=aM.w;p.y+=sin(uTime*${beat.toFixed(2)}-k*1.5)*k*${amp.toFixed(2)};p.${wave>=0?'y':'x'}+=sin(uTime*${beat.toFixed(2)}+p.z*.45)*${Math.abs(wave).toFixed(3)}*smoothstep(1.,-5.,p.z);
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vC=color;vS=aM.yzx;gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:WATER_GLSL(o.fade?0:2)+/* glsl */`varying vec3 vP,vN,vC,vL;varying vec3 vS;
