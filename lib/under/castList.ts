@@ -8,7 +8,7 @@ import {PIECE,PIECE_X0,PIECE_Z0,SEA_EDGE} from './seaRegions';
 import {BIG_PLACES} from './seaPlaces';
 import {REEFS} from './seaFinds';
 import {ORIGIN} from './stretch';
-import {BEACHES} from './beachCast';
+import {BEACHES,OFFING} from './beachCast';
 export type CastKind='turtle'|'dolphin'|'octopus'|'jelly'|'eagle'|'stingray'|'seahorse'|'moray'|'crab'|'angel'|'parrot'|'clown'|'lantern';
 export type CastEntry={id:string;kind:CastKind;x:number;z:number;up?:number;/** How many, how far they roam (m), how big (times usual). */n?:number;range?:number;big?:number;yaw?:number;/** Its home is the nearest of these. */by?:'anemone'|'rock'|'grass';/** Jellies: over how wide a place, how high. */wide?:number;tall?:number;/** A moray that looks out of the wood or stone that is there. */den?:false};
 const at=(place:string,l:readonly (Omit<CastEntry,'id'>)[]):CastEntry[]=>l.map((e,i)=>({...e,id:place+'-'+i}));
@@ -31,7 +31,7 @@ export const CAST:readonly CastEntry[]=[
  ...at('way',[{kind:'dolphin',x:398,z:304,up:7,range:17},{kind:'turtle',x:398,z:262,up:4,range:10},{kind:'eagle',x:505,z:408,up:6,range:14},{kind:'dolphin',x:724,z:360,up:10,range:18},{kind:'turtle',x:596,z:376,up:6,range:10},{kind:'octopus',x:408,z:330,by:'rock'}]),
 ];
 /** Off every beach: somebody to swim with and somebody on the floor, never the same pair twice in a row. */
-export const SHORE:readonly CastEntry[]=Array.from({length:BEACHES.length/2},(_,n)=>{const x=BEACHES[n*2],z=BEACHES[n*2+1],id='beach'+n,SWIM_:readonly Omit<CastEntry,'id'|'x'|'z'>[]=[{kind:'turtle',up:1.8,range:7},{kind:'eagle',up:1.9,range:9,n:2},{kind:'parrot',up:1.7,range:6},{kind:'turtle',up:2,range:8,n:2},{kind:'angel',up:1.6,range:5}];return[{...SWIM_[n%5],id,x,z},{id:id+'l',kind:(['crab','stingray','octopus','stingray'] as const)[n%4],x:x+7-(n%3)*7,z:z+(n%2?6:-6)}];}).flat();
+export const SHORE:readonly CastEntry[]=Array.from({length:BEACHES.length/2},(_,n)=>{const x=BEACHES[n*2],z=BEACHES[n*2+1],id='beach'+n,SWIM_:readonly Omit<CastEntry,'id'|'x'|'z'>[]=[{kind:'turtle',up:1.8,range:5},{kind:'eagle',up:1.9,range:7,n:2},{kind:'turtle',up:2,range:6,n:2}];return[{...SWIM_[n%3],id,x,z},{id:id+'l',kind:(['crab','stingray','octopus','stingray'] as const)[n%4],x:x+7-(n%3)*7,z:z+(n%2?6:-6)}];}).flat().concat(Array.from({length:OFFING.length/2},(_,n)=>({id:'offing'+n,x:OFFING[n*2],z:OFFING[n*2+1],...([{kind:'parrot',up:2.2,range:7},{kind:'eagle',up:3,range:11,n:3},{kind:'angel',up:2,range:5},{kind:'turtle',up:3,range:8}] as const)[n%4]})));
 const hash=(i:number,j:number,s:number)=>{const v=Math.sin(i*127.1+j*311.7+s*74.7)*43758.5453;return v-Math.floor(v);};
 /** Open sea: squares of 62 m, one or two animals in each, far from every named place. */
 const CELL=62,HOMES=[...BIG_PLACES.map(p=>({x:p.x,z:p.z,r:p.r+16})),...REEFS.map(p=>({x:p.x+ORIGIN.x,z:p.z+ORIGIN.z,r:p.r+18})),{x:349,z:222,r:44},{x:326,z:287,r:44}];
