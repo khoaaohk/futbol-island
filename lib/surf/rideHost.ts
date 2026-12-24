@@ -5,6 +5,7 @@
 import * as T from 'three';
 import {wearBackpack} from '../graphics/backpack';
 import {createPlayer} from '../graphics/player';
+import {gearOutfit,readIslandGear} from '../shop/islandGear';
 import {BEAN_PRESETS,DEFAULT_CUSTOMIZATION,beanLookFor,playerOutfit,sanitizeCustomization,type CharacterCustomization} from '../town/customization';
 import type {BeanExpression} from '../graphics/beanLook';
 import type {Sea} from './waveShape';
@@ -36,9 +37,9 @@ const VIEW_KEY='futbol-island-surf-view';
 const FIGURES:Record<string,readonly [string,string,number,string,number,readonly [number,number,number]]>={day:['#f4fbff','#4fa7ad',2.1,'#fff1d2',2.3,[6,9,5]],sunset:['#ffe4da','#8a86b4',2.05,'#ffc48c',2.3,[8,6.5,2]],night:['#c4d2ff','#4a6aa8',1.8,'#dbe6ff',1.75,[6,9,-3]]};
 export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  const world:SurfWorld=createSurfWorld(canvas,{...o.world,spare:()=>duck.spare()/* DUCK hook */}),coach=createCoach(),now={} as Sea,/** The sea as it is about to be drawn: the ride has moved on, world.sea is still the last picture's. */sea=()=>now,cam=createRideCamera((x,z,S)=>onOpenSea(S)?seaHeight(x,z,S,now)*.7:0),input:RideInput={x:0,y:0,hold:false,touch:false};
- const rig=createPlayer('surfer','home'),look={...ownLook(),...o.seedLook} as CharacterCustomization;rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
+ const rig=createPlayer('surfer','home'),look={...ownLook(),...o.seedLook} as CharacterCustomization;rig.setAppearance(look);/* out of The Point: the shirt and boots worn on the island, and no number, as the island draws your back */const outfit=o.live?{...gearOutfit(playerOutfit(look),readIslandGear()),number:null}:{...playerOutfit(look),number:10};rig.setBeanLook(beanLookFor(look),outfit);
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});
- /* the player's own backpack, as on the island: closed, in the kit's colours */const pack=wearBackpack(rig.root,playerOutfit(look));
+ /* the player's own backpack, as on the island: closed, in the kit's colours */const pack=wearBackpack(rig.root,outfit);
  const surfer=createSurfer(rig.root,undefined,waterColours(world),sea),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun},{foam:surfer.lather,colours:waterColours(world),sea,spray:surfer.spray}),audio=createRideAudio(o.live);world.scene.add(surfer.root,friends.root,sky,sun,sun.target);
  const under=createUnder(world,surfer,rig.root,friends,sea);/* legs and board through the water */
  const duck=createDuckHost(world,surfer),shot=createShot();// DUCK hook, SHOT hook
