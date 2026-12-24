@@ -16,6 +16,7 @@ import {registerLandableDeck} from '../town/landableDecks';
 import {onLand} from '../town/landmass';
 import {DISTRICTS} from '../town/simulation';
 import {retryImport} from '../retryImport';
+import {SEA_SURF} from '../graphics/seaSurf';
 import type {SandPorts,SandPromptArgs,SandSlot} from '../town/sandLazy';
 import type {SurfRoom} from './islandRoom';
 
@@ -35,13 +36,13 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const edge=createEdge(),{scene,obs}=ports,offDeck=registerLandableDeck({id:'surf-point',x:POINT.x,z:POINT.z,w:POINT.w,d:POINT.d,yaw:0,height:POINT.y,heightAt:edge.height,floating:true}),places=DISTRICTS as unknown as Record<string,{name:string;subtitle:string;x:number;z:number}>;
  places.surf={name:'The Point',subtitle:'',...POINT_ARRIVAL};places['surf-beach']={name:'North Beach',subtitle:'',...BEACH_ARRIVAL};
  const mine=SOLID.map(s=>({...deckToWorld(s.x,s.z),w:s.w,d:s.d,...(s.r?{cornerRadius:s.r}:{})}));obs?.push(...mine);
- stretchOcean(scene);
+ stretchOcean(scene);const newSea=SEA_SURF.m?.SEA_SURF_UNIFORMS.uSfAt.value;newSea?.set(POINT.x,POINT.z,POINT.w/2,POINT.d/2);/* sea_surf: the reef, the lace round the deck and the swell are drawn by the ocean itself: no sheet of its own, one draw less */
  // --- what is seen
- const clock={value:0},mat=pointMaterial(),deck=new T.Mesh(pointGeometry(),mat),ball=new T.Mesh(ballGeometry(),mat),sea=new T.Mesh(seaGeometry(),seaMaterial(clock)),still=matchMedia('(prefers-reduced-motion: reduce)'),place=new T.Group();
+ const clock={value:0},mat=pointMaterial(),deck=new T.Mesh(pointGeometry(),mat),ball=new T.Mesh(ballGeometry(),mat),sea=new T.Mesh(newSea?new T.BufferGeometry():seaGeometry(),seaMaterial(clock)),still=matchMedia('(prefers-reduced-motion: reduce)'),place=new T.Group();
  place.name='surf-point';deck.position.set(POINT.x,POINT.y,POINT.z);const bw=deckToWorld(SPOTS.ball.x,SPOTS.ball.z);ball.position.set(bw.x,POINT.y+3.05,bw.z);sea.position.y=SEA_Y;sea.name='surf-far-waves';sea.renderOrder=2;deck.name='surf-point-deck';ball.name='surf-point-ball';
- deck.matrixAutoUpdate=false;deck.updateMatrix();sea.matrixAutoUpdate=false;sea.updateMatrix();deck.castShadow=ball.castShadow=true;deck.receiveShadow=true;place.add(deck,ball,sea);place.visible=false;
+ deck.matrixAutoUpdate=false;deck.updateMatrix();sea.matrixAutoUpdate=false;sea.updateMatrix();deck.castShadow=ball.castShadow=true;deck.receiveShadow=true;place.add(deck,ball);if(!newSea)place.add(sea);place.visible=false;
  let last=0;const swing={x:0,z:0,vx:.5,vz:.2};
- sea.onBeforeRender=()=>{const t=performance.now(),dt=Math.min(.1,(t-last)/1000);last=t;if(!still.matches)clock.value+=dt;
+ (newSea?deck:sea).onBeforeRender=()=>{const t=performance.now(),dt=Math.min(.1,(t-last)/1000);last=t;if(!still.matches)clock.value+=dt;
   if(near<40){/* the ball hangs still until somebody walks into it: then it swings, as any ball on a rope */const dx=ball.position.x-px,dz=ball.position.z-pz,d=Math.hypot(dx+swing.x*2.3,dz+swing.z*2.3);if(d<.75&&d>.01&&standing){const f=(.75-d)*26*dt*3;swing.vx+=dx/d*f;swing.vz+=dz/d*f;}
    swing.vx-=(swing.x*5.2+swing.vx*.35)*dt;swing.vz-=(swing.z*5.2+swing.vz*.35)*dt;swing.x+=swing.vx*dt;swing.z+=swing.vz*dt;const m=Math.hypot(swing.x,swing.z);if(m>1){swing.x/=m;swing.z/=m;swing.vx*=.5;swing.vz*=.5;}ball.rotation.set(-swing.z,0,swing.x);}};
  scene.add(place);
@@ -77,7 +78,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
   show(c,surf,opening||which==='gate'&&c.focusKey===key,PILL,1.25);show(c,home,!opening&&which==='home'&&c.focusKey===key,SPOTS.home,1.9);if(which==='gate'&&!opening)label();
   return key?{key,distance:which==='gate'?dg:dh}:null;};
  const hook={get load(){return load;},get room(){return room;},enter,marks,fetchGame,ready};(window as unknown as {__surfIsle?:unknown}).__surfIsle=hook;
- return()=>{gone=true;hush();slot.s=undefined;room?.dispose();room=null;surf?.remove();home?.remove();offDeck();delete places.surf;delete places['surf-beach'];if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea])m.geometry.dispose();mat.dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};
+ return()=>{gone=true;hush();newSea?.set(0,0,0,0);slot.s=undefined;room?.dispose();room=null;surf?.remove();home?.remove();offDeck();delete places.surf;delete places['surf-beach'];if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea])m.geometry.dispose();mat.dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};
 }
 /** Further away than this the made water and programs are given back (m). */
 const TIDY=140;

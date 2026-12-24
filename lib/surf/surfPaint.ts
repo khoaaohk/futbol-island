@@ -137,3 +137,18 @@ export function paintSurf(renderer: T.WebGLRenderer, tier: 0 | 1 | 2 = 0): SurfP
   return { flow: flow.texture, skin: skin.texture, ripple: ripple.texture, get reefTop() { return reefTop?.texture ?? null; }, reefBed: reefBed.texture, now, softly, need,
     dispose() { gone = true; renderer.domElement.removeEventListener('webglcontextrestored', again); geo.dispose(); flow.dispose(); skin.dispose(); ripple.dispose(); reefTop?.dispose(); reefBed.dispose(); } };
 }
+/** For the island's own sea (lib/graphics/seaSurfText.ts): the ripples and one small picture of the reef from above (coral heads over the floor), 0.35 MB + 1.4 MB. */
+export function paintSea(renderer: T.WebGLRenderer) {
+  const target = (size: number) => { const t = new T.WebGLRenderTarget(size, size, { depthBuffer: false, stencilBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping }); t.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t; };
+  const ripple = target(256), bed = target(512), cam = new T.Camera(), geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); let gone = false;
+  const softly = async () => {
+    const step = (fs: string, top: number) => { const mat = new T.RawShaderMaterial({ uniforms: { uTop: { value: top } }, glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, transparent: top > 0 }), scene = new T.Scene(), tri = new T.Mesh(geo, mat); tri.frustumCulled = false; scene.add(tri); return { mat, scene }; };
+    const jobs = [[ripple, step(RIPPLE, 0)], [bed, step(REEF, 0)], [bed, step(REEF, 1)]] as const, was = renderer.getRenderTarget(), auto = renderer.autoClear;
+    renderer.setRenderTarget(bed); const built = jobs.map(([, j]) => renderer.compileAsync(j.scene, cam)); renderer.setRenderTarget(was); await Promise.all(built);
+    for (const [to, j] of jobs) { if (gone) break; const now = renderer.getRenderTarget(); renderer.autoClear = false; renderer.setRenderTarget(to); renderer.render(j.scene, cam); renderer.setRenderTarget(now); renderer.autoClear = auto; await new Promise(go => setTimeout(go, 0)); }
+    for (const [, j] of jobs) j.mat.dispose();
+  };
+  const again = () => setTimeout(() => { if (!gone) void softly(); }, 60);
+  renderer.domElement.addEventListener('webglcontextrestored', again);
+  return { ripple: ripple.texture, bed: bed.texture, softly, dispose() { gone = true; renderer.domElement.removeEventListener('webglcontextrestored', again); geo.dispose(); ripple.dispose(); bed.dispose(); } };
+}
