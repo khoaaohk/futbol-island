@@ -126,7 +126,7 @@ export function seaSurfOcean(src:string):string{
 const STRIP:readonly [string,string][]=[
  [/* a finer lace than the castle's tile */`(vWaterXZ+vRide.xy)*${(1/FOAM_M).toFixed(5)}`,`(vWaterXZ+vRide.xy)*${(1/LACE_M).toFixed(5)}`],[`max(length(gx),length(gy))*${FOAM_M.toFixed(1)}`,`max(length(gx),length(gy))*${LACE_M.toFixed(1)}`],
  [/* the sand it lies on, as it is on the screen */`vec3 sandC=vec3(${ISLAND_SEA_TONE.sand.join(',')}),seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w)`,'vec3 sandC=uSf[9],seaC=uSf[2]*vec3(.95,.92,.82)'],
- [/* never purer than the water itself: without red it stood as a bright band before the paler sea */'vec3 waterC=max(sandC+(seaC-sandC)*k3/a,0.)','vec3 waterC=max(sandC+(seaC-sandC)*k3/a,uSf[2]*.8)'],
+ [/* never purer than the water itself: without red it stood as a bright band before the paler sea; the first metre and a half stays the sand's (a cyan band stood there) */'vec3 waterC=max(sandC+(seaC-sandC)*k3/a,0.)','vec3 waterC=max(sandC+(seaC-sandC)*k3/a,uSf[2]*.8*smoothstep(0.,1.5,d))'],
  [`mix(vec3(${ISLAND_SEA_TONE.damp.join(',')}),waterC,cover)`,'mix(uSf[9]*vec3(.50,.43,.40),waterC,cover)'],
  ['alpha=max(cover*waterA,wet*.4)','alpha=max(cover*waterA,wet*.62)'],
  ['float wet=vSw2.x*smoothstep(vSw.w-.2,vSw.w+.15,vBand.w+gl*.3)','float wet=max(vSw2.x*smoothstep(vSw.w-.25,vSw.w+.15,vBand.w+gl*.3),.75*smoothstep(-1.15,-.35,vBand.w+gl*.7))'],
@@ -156,7 +156,7 @@ export function paintSeaSurf(renderer:T.WebGLRenderer,shore?:Pick<CrestSource,'f
 /** The sky dome (comicSky.ts): its gradient begins where the sea ends (the far plane, lower the higher the eye), not at the true horizon: a flat pale band stood between them. The sun and the clouds stay. */
 export const surfSky=(f:string)=>f.replace('vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,eu))',()=>'float er=e+clamp(cameraPosition.y*.0006,0.,.2)*(1.-smoothstep(0.,.55,eu));vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,er))').replace('e<0.?uHorizon:col','col');
 /** The froth tile of the surf's sea (its own holder: the castle's tile may be painted later than this one). */
-const FROTH={value:half as T.Texture};
+export const FROTH={value:half as T.Texture};
 /** The waves come to each place with the delay the shore wave's sheet uses (seaCrest.ts). */
 const lag=(src:string)=>{const r=/float seaLag\(vec2 xz,vec2 gb\)\{[^}]*\}/;if(!r.test(src))throw new Error('seaSurf: lag');return src.replace(r,CREST_LAG);};
 /** On the sand the froth stays longer than the castle's: it is still a sheet of lace when the water turns and slips back with it; the run is a third longer. A picture only: walking and swimming begin where they did. */
