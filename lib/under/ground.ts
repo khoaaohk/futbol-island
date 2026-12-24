@@ -15,20 +15,25 @@ void main(){
  float grain=c.a,rip=b.b,cloud=a.g,deep=-vP.y;vec3 n=normalize(vN);
  // the duck dive's floor (lib/surf/duckWorld.ts): pale warm sand in soft ridges, the painted reef lying on it in patches with soft edges, open lanes of sand between them
  float calm=smoothstep(.38,.60,cloud)*(1.-smoothstep(.1,.4,max(vG.r,vG.g)))*(1.-smoothstep(.02,.16,1.-n.y));
- vec3 g=mix(vec3(.84,.77,.60),vec3(.98,.93,.80),smoothstep(.2,.8,cloud*.6+rip*.25+grain*.25))*(.92+.14*grain)*mix(1.,.90+.14*rip,calm);
- float rock=smoothstep(.40,.62,vG.r+(b.g-.5)*.46+(c.g-.5)*.16);
- vec4 k=texture2D(uCarpet,q*.70),t=texture2D(uReefTop,q*.0417);
- // the reef (the plan's own shape, a byte a corner): a torn edge on the sand; on its tops the painted reef one sees from the air, in between living crust; its walls in layers
- float reef=smoothstep(.34,.64,vG.g+(b.g-.5)*.42+(c.g-.5)*.16),wall=smoothstep(.10,.30,1.-n.y)*reef;
- vec3 an=abs(n);vec4 w=texture2D(uCarpet,(an.x>an.z?vP.zy:vP.xy)*.62);k=mix(k,w,wall);
- float on=smoothstep(.35,.75,t.a+(b.g-.5)*.5)*reef*(1.-smoothstep(.015,.075,1.-n.y))*(1.-rock),turf=max(reef,smoothstep(.46,.72,vG.b*1.25+(b.g-.5)*.55)*.62)*(1.-on);
- float fam=a.g*.75+b.g*.25;vec3 co=mix(vec3(.62,.17,.33),vec3(.80,.33,.17),smoothstep(.44,.50,fam));co=mix(co,vec3(.33,.22,.62),smoothstep(.55,.61,fam));
- float lay=.5+.5*sin(vP.y*2.7+b.g*5.+a.g*6.);co=mix(co,vec3(.40,.25,.46),wall*.45)*mix(1.,.62+.52*lay,wall);
- g=mix(g,co*(.42+.85*k.a)*(.8+.5*k.b),turf);/* what is lime or olive in the painting turns peach and rose: nothing down here is olive */float ol=clamp((min(t.r,t.g)-t.b)*3.2,0.,1.)*smoothstep(.72,.95,t.g/max(t.r,.05));vec3 top=mix(t.rgb,t.g*mix(vec3(1.22,.66,.52),vec3(1.12,.52,.74),smoothstep(.42,.56,fam)),ol);g=mix(g,top*top*(.62+.5*k.a),on*.90);
- g=mix(g,mix(vec3(.30,.19,.36),vec3(.22,.24,.42),smoothstep(.40,.58,b.g))*(.55+1.*k.a)*(.8+.5*k.b),rock);
- // soft shade at the edge of what grows, and under you
- float ao=1.-.34*smoothstep(.04,.30,t.a)*(1.-smoothstep(.45,.8,t.a))*reef*(1.-wall);vec3 sh=vP-uShade.xyz;ao*=1.-uShade.w*exp(-dot(sh,sh)*.42);
- n.xz+=(rip-.5)*calm*(1.-reef)*vec2(-.10,.18)+(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*wall*.5;n=normalize(n);
+ /* golden near the beach, as in the duck dive; paler further down, where gold would turn olive in the blue light */float pale=smoothstep(3.,11.,deep);vec3 g=mix(mix(vec3(.88,.75,.49),vec3(.84,.77,.62),pale),mix(vec3(1.,.90,.66),vec3(.99,.93,.81),pale),smoothstep(.2,.8,cloud*.6+rip*.25+grain*.25))*(.92+.14*grain)*mix(1.,.90+.14*rip,calm);
+ vec3 sh=vP-uShade.xyz;float ao=1.-uShade.w*exp(-dot(sh,sh)*.42);n.xz+=(rip-.5)*calm*vec2(-.10,.18);
+ // open sand is done here (three looks into a picture); all that follows is for reef and rock, and each part reads only what it shows
+ if(vG.r>.05||vG.g>.05||vG.b>.10){
+  float rock=smoothstep(.40,.62,vG.r+(b.g-.5)*.46+(c.g-.5)*.16),low=1.-n.y;
+  // the reef (the plan's own shape, a byte a corner): a torn edge on the sand; on its tops the painted reef one sees from the air, in between living crust; its walls in layers
+  float reef=smoothstep(.34,.64,vG.g+(b.g-.5)*.42+(c.g-.5)*.16),wall=smoothstep(.10,.30,low)*reef;
+  vec2 up=q*.70,side=(abs(n.x)>abs(n.z)?vP.zy:vP.xy)*.62;vec4 k=vec4(0.);if(wall<.98)k=texture2D(uCarpet,up)*(1.-wall);if(wall>.02)k+=texture2D(uCarpet,side)*wall;
+  float flat_=reef*(1.-smoothstep(.015,.075,low))*(1.-rock),on=0.;vec4 t=vec4(0.);if(flat_>.01){t=texture2D(uReefTop,q*.0417);on=smoothstep(.35,.75,t.a+(b.g-.5)*.5)*flat_;}
+  float turf=max(reef,smoothstep(.46,.72,vG.b*1.25+(b.g-.5)*.55)*.62)*(1.-on),fam=a.g*.75+b.g*.25;
+  vec3 co=mix(vec3(.62,.17,.33),vec3(.80,.33,.17),smoothstep(.44,.50,fam));co=mix(co,vec3(.33,.22,.62),smoothstep(.55,.61,fam));
+  float lay=.5+.5*sin(vP.y*2.7+b.g*5.+a.g*6.);co=mix(co,vec3(.40,.25,.46),wall*.45)*mix(1.,.62+.52*lay,wall);
+  g=mix(g,co*(.42+.85*k.a)*(.8+.5*k.b),turf);
+  /* what is lime or olive in the painting turns peach and rose: nothing down here is olive */
+  if(on>.01){float ol=clamp((min(t.r,t.g)-t.b)*3.2,0.,1.)*smoothstep(.72,.95,t.g/max(t.r,.05));vec3 top=mix(t.rgb,t.g*mix(vec3(1.22,.66,.52),vec3(1.12,.52,.74),smoothstep(.42,.56,fam)),ol);g=mix(g,top*top*(.62+.5*k.a),on*.90);}
+  g=mix(g,mix(vec3(.30,.19,.36),vec3(.22,.24,.42),smoothstep(.40,.58,b.g))*(.55+1.*k.a)*(.8+.5*k.b),rock);
+  ao*=1.-.34*smoothstep(.04,.30,t.a)*(1.-smoothstep(.45,.8,t.a))*flat_;
+  n.xz+=(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*wall*.5;}
+ n=normalize(n);
  float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao)*vec3(1.10,1.,.94)*(1.-.52*roof)*near(vP);
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 

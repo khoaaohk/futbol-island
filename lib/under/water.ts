@@ -107,9 +107,10 @@ vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
  l+=uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-n.y)*exp(-max(0.,p.y-uFloor)*.30))*(.35+.65*ao);
  l*=uLightC;
  float L=distance(p,uCam);l+=vec3(.66,.47,.43)*(.38+.62*uFill)*exp(-L*.055)*(1.-fade.r)*(.45+.55*max(n.y*.4+.6,0.))*ao;
- vec3 g=p-uLampAt.xyz;l+=uLampCol*exp(-dot(g,g)*uLampAt.w)*(.8+.2*sin(uTime*1.3+p.x*.4))*ao;
- g=p-uPool.xyz;l+=uPoolCol*exp(-dot(g,g)*uPool.w)*ao;
- float e=distance(p,uPing.xyz)-uPing.w;l+=uPingCol*(exp(-e*e*2.2)+.30*step(e,0.)*exp(e*.45));
+ // the lamp, the submarine's light, the sonar: only while there is one
+ if(uLampCol.b>.004){vec3 g=p-uLampAt.xyz;l+=uLampCol*exp(-dot(g,g)*uLampAt.w)*(.8+.2*sin(uTime*1.3+p.x*.4))*ao;}
+ if(uPoolCol.g>.004){vec3 g=p-uPool.xyz;l+=uPoolCol*exp(-dot(g,g)*uPool.w)*ao;}
+ if(uPingCol.g>.004){float e=distance(p,uPing.xyz)-uPing.w;l+=uPingCol*(exp(-e*e*2.2)+.30*step(e,0.)*exp(e*.45));}
  vec3 c=alb*l;return max(vec3(0.),mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.18));}
 #include <common>
 `.replace('#include <common>','');
