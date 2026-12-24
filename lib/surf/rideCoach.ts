@@ -7,7 +7,7 @@ export const FOOTBALL_LINES=['Look first, then go. Like scanning the pitch.','Wa
 /** What the thumb can do up there, easiest first. */
 const TIPS=[['spin','Flying! Swipe left or right to spin!'],['flip','Swipe up for a backflip!'],['juggle','Swipe down: juggle the ball!'],['grab','Hold still to grab the board!'],['bicycle','Up, then down: overhead kick!']] as const;
 /** The real move behind a trick on the wave. */
-export const MOVES=[['Overhead kick: eyes on the ball, then hit it.','On grass it is the bicycle kick. Try it on sand first!','Hips up first, then the kick. That is the bicycle kick.'],['Juggling: small, soft touches. Same on the pitch.','Lock your ankle and the ball stays close.'],['Head first, then the body. That is how you turn with the ball.','Look over your shoulder before you turn. On the pitch, too.']] as const;
+export const MOVES:readonly(readonly string[])[]=[['Overhead kick: eyes on the ball, then hit it.','On grass it is the bicycle kick. Try it on sand first!','Hips up first, then the kick. That is the bicycle kick.'],['Juggling: small, soft touches. Same on the pitch.','Lock your ankle and the ball stays close.'],['Head first, then the body. That is how you turn with the ball.','Look over your shoulder before you turn. On the pitch, too.']];
 export function createCoach(){
  const did=new Set<string>(),shownTips=new Map<string,number>(),real=[0,0,0];let later='',laterAt=0;
  let line='',falls=0,until=0,strength=0,football=0,rides=0,tunnels=0,held=0,turns=0,soft=0,airs=0,closes=0,balls=0,level=0,best=0,told=0,grown=false,moved=false,talked=false;const duck=createDuckCoach();// DUCK hook
@@ -31,7 +31,7 @@ export function createCoach(){
    else if(e==='air'){airs++;/* one lesson a jump, only for what you have not done yet; then the trick's own name is all there is to read */const next=TIPS.find(q=>!did.has(q[0])&&(shownTips.get(q[0])??0)<2);if(next&&airs<=8){shownTips.set(next[0],(shownTips.get(next[0])??0)+1);say(t,next[1],1.3,6);}}
    else if(e==='spin'||e==='flip'||e==='juggle')did.add(e);
    else if(e==='bicycle'){did.add('juggle');did.add('bicycle');}
-   else if(e==='trick'){const n=S.air.name;if(n.includes('Grab'))did.add('grab');/* the same move on the pitch, now and then, once the points have been read */const m=n.includes('Overhead')?0:n.includes('Juggle')?1:/^\d/.test(n)?2:-1;if(m>=0&&real[m]++%3===0){later=MOVES[m][(real[m]-1)/3%MOVES[m].length];laterAt=t+1.8;}}
+   else if(e==='trick'){const n=S.air.name;if(n.includes('Grab'))did.add('grab');/* the same move on the pitch, now and then, once the points have been read */const m=n.includes('Overhead')?0:n.includes('Juggle')?1:/^\d/.test(n)?2:-1;if(m>=0&&real[m]++%3===0){const l=MOVES[m];later=l[(real[m]-1)/3%l.length];laterAt=t+1.8;}}
    else if(e==='land')if(k>.5){if(S.air.combo<2)say(t,'Clean landing!',1.2,6);}else{later=S.air.held?'Wobbly! Let go of the board before the water.':'Wobbly! Finish the trick a bit sooner.';laterAt=t+(S.air.name?1.5:0);}
    else if(e==='ballComing')say(t,'Ball! Stay level to catch it.',1.6,5);
    else if(e==='touch')say(t,balls++<3?'Good touch! Wait for a raised arm.':'Good touch!',1.8,5);
