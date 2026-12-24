@@ -8,7 +8,7 @@ import {hasPiece} from './seaPieces';
 import {pieceOf,SEA_LEVEL} from './seaRegions';
 import {SEA_LIMIT} from './stretch';
 import {edgeAt} from './swim';
-export const DIP={/** s: the lens comes down to you */in:1.5,/** s: you leave the surface */dive:.42,/** s, coming up: you float while the island wakes behind the picture */settle:.5,out:1.3,/** m before the lens: where the water line is on the glass */glass:.55,/** m: how far off the line only one of the two worlds is drawn */clear:.06,
+export const DIP={/** s: the lens comes down to you */in:1.5,/** s: you leave the surface */dive:.42,/** s, coming up: you float while the island wakes behind the picture */settle:.5,/** m under the top: the island comes back behind the picture */meet:.8,out:1.3,/** m before the lens: where the water line is on the glass */glass:.55,/** m: how far off the line only one of the two worlds is drawn */clear:.06,
  /** Coming up by itself: at the surface for so long (s), or a fresh press on up, or up held for so long at the top. */idle:2.4,hold:.35,/** m of water: less than this and you stand up */stand:1.25} as const;
 export const ease=(u:number)=>u<=0?0:u>=1?1:u*u*u*(u*(u*6-15)+10);
 export const toLocal=(x:number,z:number)=>({x:x-ORIGIN.x,z:z-ORIGIN.z});
