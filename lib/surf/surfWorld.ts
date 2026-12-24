@@ -81,7 +81,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
   const renderer = options.renderer ?? new T.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' });
   const toneMapping = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = true;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(64, 1, .08, 4000), U = surfUniforms(), paint = paintSurf(renderer, tier);
-  U.uFlow.value = paint.flow; U.uRipple.value = paint.ripple; U.uReefTop.value = paint.reefTop; U.uReefBed.value = paint.reefBed;
+  U.uFlow.value = paint.flow; U.uSkin.value = paint.skin; U.uRipple.value = paint.ripple; U.uReefTop.value = paint.reefTop; U.uReefBed.value = paint.reefBed;
   let spec: WaveSpec = { ...DEFAULT_WAVE, ...options.spec }, sky: SurfSky = options.sky ?? readTimeOfDay(), view: SurfView = options.view ?? 'tunnel';
   setSurfLight(U, sky, spec.dir); let sea = seaOf(spec, 0), ripAt = 0, clock = 0, lamps = '';
   const water = (t: SurfTier) => ({ wave: new SurfWave(U, t, spec, SURF_LIGHT[sky].through), foam: new SurfFoam(U, t, spec), mist: new SurfMist(U, t, spec) });
