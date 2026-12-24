@@ -61,7 +61,7 @@ export function createDiver(){
    pose.effort=top?Math.min(1,s.speed/3):.12+.30*s.effort*Math.max(0,1-s.speed/3.6);phase+=dt*(top?4.4:2.4+3.0*s.effort);pose.phase=phase;pose.bob=top?.05*Math.sin(s.time*1.6):0;
    const flat=Math.min(1,s.under*1.4)*(1-rest)*(1-up)*(1-.7*B),spin=joy>0&&!reduced?(1-joy/1.6):0,turn=spin*spin*(3-2*spin)*Math.PI*2;
    root.position.set(s.x,s.y+rest*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat,s.yaw-rest*2.7*side,s.roll*1.3-turn*(1-rest)+s.spin,'YXZ');rig.root.position.y=-1;
-   if(s.loop){const R=.8,f=R*Math.sin(s.loop);root.rotation.x-=s.loop;root.position.x+=Math.sin(s.yaw)*f;root.position.z+=Math.cos(s.yaw)*f;root.position.y+=R*(1-Math.cos(s.loop));}
+   if(s.loop){const R=.8*Math.max(0,Math.min(1,(-s.y-.4)/2)),f=R*Math.sin(s.loop);root.rotation.x-=s.loop;root.position.x+=Math.sin(s.yaw)*f;root.position.z+=Math.cos(s.yaw)*f;root.position.y+=R*(1-Math.cos(s.loop));}
    rig.update(0,0,dt,s.time,reduced,motion);rig.root.position.set(0,-1,0);
    if(ride){own.copy(root.quaternion);root.quaternion.slerpQuaternions(own,ride.turn,seat);root.scale.setScalar(1-.06*seat);/* dry in the dome: the mask comes off, your own face shows */const off=Math.max(.001,1-Math.max(0,seat-.35)/.5);mask.visible=off>.01;mask.scale.setScalar(off);
     // seated: knees up, both hands on the wheel, the head leads into the turn
