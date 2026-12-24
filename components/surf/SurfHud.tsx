@@ -35,7 +35,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
     if(S.phase==='air'||was==='air'){if(state.thumb>=0){state.ox=state.px;state.oy=state.py;ride.input.x=ride.input.y=0;if(knob.current){knob.current.style.setProperty('--x','0px');knob.current.style.setProperty('--y','0px');knob.current.style.transform=`translate(${state.ox}px,${state.oy}px)`;}}}
     was=S.phase;hold();}
    if(trick.current){const a=S.air,e=trick.current;if(a.no!==named){named=a.no;if(a.name){e.firstChild!.textContent=a.name;e.lastElementChild!.textContent=a.points?`+${points(a.points)}${a.combo>1?`  combo ${a.combo}`:a.fresh?'  new!':''}`:'';e.style.opacity='1';if(gain.current){gain.current.style.opacity='0';gone=0;}off=S.time+(a.points?1.7:9);e.animate?.([{transform:'scale(.6)'},{transform:'scale(1.14)',offset:.6},{transform:'scale(1)'}],{duration:200,easing:'ease-out'});}}if(off&&(S.time>off||S.phase==='fall'||S.phase==='sit')){off=0;e.style.opacity='0';}}
-   if(say.current)say.current.style.opacity=off||gone?'0':'1';// one message at a time
+   if(say.current)say.current.dataset.under=S.phase==='fall'||S.phase==='back'?'yes':'';if(say.current)say.current.style.opacity=off||gone?'0':'1';// one message at a time
    const r=ring.current;if(r){const on=ride.ring(at);r.style.opacity=on?'1':'0';if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;r.style.setProperty('--k',(1+1.9*at.k).toFixed(3));r.dataset.now=at.now?'':'no';}}
    if(score.current){const now=S.score>0?points(S.score):'';if(now!==shown){shown=now;score.current.textContent=now;score.current.style.opacity=now?'1':'0';}}
    if(gain.current){const g=S.gained;if(g.no!==seen){seen=g.no;if(g.points>=20&&g.kind!=='trick'){const e=gain.current;e.textContent=`+${g.points} ${GAIN[g.kind]}`;e.style.opacity='1';gone=S.time+1.5;if(trick.current){trick.current.style.opacity='0';off=0;}/* one message at a time in that place */e.animate?.([{transform:'scale(.7)'},{transform:'scale(1.12)',offset:.55},{transform:'scale(1)'}],{duration:220,easing:'ease-out'});}}else if(gone&&(S.time>gone||S.phase==='fall')){gone=0;gain.current.style.opacity='0';}}
@@ -52,7 +52,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
  const release=(e:PointerEvent)=>{if(e.pointerId!==state.button)return;state.button=-1;hold();};
  return <div className={styles.root} data-surf-hud={v.button}>
   <div className={styles.surface} role="application" aria-label="Surfing. Hold to paddle, let go to stand up, then slide to steer" data-surf-surface=""
-   onPointerDown={e=>{if(e.button!==0||state.thumb>=0)return;state.thumb=e.pointerId;state.ox=state.px=e.clientX;state.oy=state.py=e.clientY;state.fresh=!before();try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a made-up pointer */}hold();}}
+   onPointerDown={e=>{if(e.button!==0||state.thumb>=0)return;ride.skip();state.thumb=e.pointerId;state.ox=state.px=e.clientX;state.oy=state.py=e.clientY;state.fresh=!before();try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a made-up pointer */}hold();}}
    onPointerMove={e=>{if(e.pointerId===state.thumb)steer(e);}} onPointerUp={lift} onPointerCancel={lift} onContextMenu={e=>e.preventDefault()}/>
   <div ref={ring} className={styles.ring} aria-hidden="true" data-surf-ring=""><i/><b/></div>
   <div ref={knob} className={styles.stick} aria-hidden="true"><i/><b/></div>
@@ -67,7 +67,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
   {v.tunnel&&<p ref={clock} className={styles.clock} data-surf-clock="" aria-hidden="true">0.0</p>}
   <p ref={gain} className={styles.gain} data-surf-gain="" aria-hidden="true"/>
   <p ref={trick} className={styles.trick} data-surf-trick="" aria-hidden="true"><b/><span/></p>
-  <div ref={say} role="status" className={styles.say} data-low={v.tunnel||undefined}>{v.line&&<p key={v.line} className={styles.line} data-surf-line="">{v.line}</p>}</div>
+  <div ref={say} role="status" className={styles.say} data-low={v.tunnel||undefined} hidden={named>0/* the view's name first */}>{v.line&&<p key={v.line} className={styles.line} data-surf-line="">{v.line}</p>}</div>
   <button type="button" className={styles.big} data-surf-button={v.button} aria-label={v.button==='low'?'Slow down for the tunnel (hold)':v.button==='grab'?'Grab the board (hold)':v.button==='pass'?'Pass the ball now':v.button==='hold'?'Pass the ball: wait for the raised arm':v.button==='letgo'?'Let go to stand up':'Paddle (hold)'} aria-hidden={v.button==='none'}
    onPointerDown={e=>{if(e.button!==0)return;state.button=e.pointerId;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a made-up pointer */}hold();}} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onContextMenu={e=>e.preventDefault()}
    onKeyDown={e=>{if((e.key===' '||e.key==='Enter')){e.preventDefault();state.keys.add(' ');hold();}}} onKeyUp={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();state.keys.delete(' ');hold();}}}>
