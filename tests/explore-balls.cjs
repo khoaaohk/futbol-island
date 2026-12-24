@@ -75,7 +75,9 @@ const corpusFiles=['lib','components','app','docs'].filter(d=>fs.existsSync(path
  .filter(f=>!f.startsWith('lib/analytics/')&&(!f.startsWith('docs/')||/lesson|fact|ball-hunt|stor(y|ies)|audit/i.test(f)));
 const SHARED_WITH_STADIUM=new Set(['fourth official']);
 const norm=t=>t.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ');
-const corpus=norm(corpusFiles.map(f=>fs.readFileSync(path.join(base,f),'utf8')).join(' \n '));
+// Dec 23 2026: the underwater world shows the same Ball Crate Reef, so its find there says the very same words: that one copy is left out, all else in the file counts.
+const SAME='lib/under/stretch.ts',same=t=>B.DIVE_BALLS.reduce((q,b)=>q.replace(b.text,'').replace(b.credit,''),t);
+const corpus=norm(corpusFiles.map(f=>{const t=fs.readFileSync(path.join(base,f),'utf8');return f===SAME?same(t):t;}).join(' \n '));
 
 ok('the lessons: ≤ 280 characters, kid-short, a plain-text credit (no link) and a checked source URL',()=>{
  for(const b of B.DIVE_BALLS){assert(b.text.length<=280,b.spot+' '+b.text.length);assert(b.text.length>=120,b.spot);assert(b.title.length<=40);

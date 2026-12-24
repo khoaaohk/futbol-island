@@ -26,6 +26,6 @@ export function paintPiece(p:Piece,size:number,px=2):MapPicture{const n=Math.rou
   const t=here;here=below;below=t;}
  return{w:n,h:n,data};}
 /** Everything with a place on the map: what always stands there, and what changes (`next` = where to go now, `found` = shown by the sonar). */
-export type SeaMark={id:string;kind:'wreck'|'glow'|'goal'|'vent'|'ball'|'deep'|'find';x:number;z:number;/** Stays at the rim when it is further away. */edge?:boolean;found?:boolean};
+export type SeaMark={id:string;kind:'wreck'|'glow'|'goal'|'vent'|'ball'|'deep'|'find'|'flag';x:number;z:number;/** Stays at the rim when it is further away. */edge?:boolean;found?:boolean};
 /** Local metres, as everything in stretch.ts. */
 export const SEA_PLACES_MARKED:readonly SeaMark[]=[{id:'bow',kind:'wreck',x:BOW.x,z:BOW.z},{id:'stern',kind:'wreck',x:STERN.x,z:STERN.z},{id:'glow',kind:'glow',x:GLOW.x,z:GLOW.z},{id:'goal',kind:'goal',x:GOAL.x,z:GOAL.z},...VENTS.map((v,i)=>({id:'vent'+i,kind:'vent' as const,x:v.x,z:v.z}))];

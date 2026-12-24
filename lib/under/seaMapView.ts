@@ -3,7 +3,7 @@
 import {paintPiece,SEA_PLACES_MARKED,type SeaMark} from './seaMap';
 import {PING} from './actions';
 import type {Piece} from './tile';
-export const MAP_CSS=`.ud-map{position:absolute;z-index:3;width:var(--m);height:var(--m);box-sizing:border-box;border:4px solid #fdfaf0;border-radius:50%;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;pointer-events:none;transform-origin:calc(100% - 29px) 100%;transition:opacity .2s,scale .2s,translate .2s,visibility 0s}
+export const MAP_CSS=`.ud-map{position:absolute;z-index:3;width:var(--m);height:var(--m);box-sizing:border-box;border:4px solid #fdfaf0;border-radius:50%;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;cursor:pointer;-webkit-tap-highlight-color:transparent;transform-origin:calc(100% - 29px) 100%;transition:opacity .2s,scale .2s,translate .2s,visibility 0s}
 .ud-map[data-shut]{opacity:0;scale:.4;translate:0 28px;visibility:hidden;transition:opacity .2s,scale .2s,translate .2s,visibility 0s .2s}
 .ud-map>div{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#26629d;opacity:.92}
 .ud-sea{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0;transition:transform .16s linear;will-change:transform}
@@ -19,7 +19,7 @@ const SIGN:Record<SeaMark['kind'],string>={
  glow:disc('#8d6bf2','<path d="M0-5.6 1.5-1.5 5.6 0 1.5 1.5 0 5.6-1.5 1.5-5.6 0-1.5-1.5z" fill="#d9fff7"/>'),
  goal:disc('#fff2cd',`<path d="M-4.6 3.8v-7h9.2v7M-1.6-3v6.5M1.6-3v6.5M-4.5.2h9" fill="none" stroke="${INK}" stroke-width="1.5"/>`),
  vent:'<svg viewBox="-10 -10 20 20" aria-hidden="true"><circle cx="-2" cy="2.5" r="3" fill="#eafffb" stroke="#2c2433" stroke-width="1.2"/><circle cx="3" cy="-2" r="2.2" fill="#eafffb" stroke="#2c2433" stroke-width="1.2"/></svg>',
- ball:disc('#fff8e6',five),deep:disc('#ff9a3a',five),find:disc('#ffd96a',`<path d="M0-4.8 1.4-1.5 4.9-1.3 2.2 1 3.1 4.4 0 2.5-3.1 4.4-2.2 1-4.9-1.3-1.4-1.5z" fill="${INK}"/>`)};
+ flag:disc('#ff9a3a',`<path d="M-3.2 5v-9.500l7 2.600-7 2.700" fill="#fff8e6" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round"/>`,9),ball:disc('#fff8e6',five),deep:disc('#ff9a3a',five),find:disc('#ffd96a',`<path d="M0-4.8 1.4-1.5 4.9-1.3 2.2 1 3.1 4.4 0 2.5-3.1 4.4-2.2 1-4.9-1.3-1.4-1.5z" fill="${INK}"/>`)};
 export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};piece:number}){
  el.innerHTML=`<div><div class="ud-sea"><i class="ud-ping"></i></div></div><svg class="ud-me" viewBox="-13 -13 26 26" aria-hidden="true"><path d="M0-11.5 5-3h-10z" fill="#fff0cf" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><circle r="5.5" fill="#fff0cf" stroke="${INK}" stroke-width="2"/></svg>`;
  const layer=el.querySelector('.ud-sea') as HTMLElement,me=el.querySelector('.ud-me') as SVGElement,ring=el.querySelector('.ud-ping') as HTMLElement,marks=new Map<string,{e:HTMLElement;m:SeaMark}>();const sheets=new Map<string,HTMLCanvasElement>();let turned=0,last='',k0=0,done=0;

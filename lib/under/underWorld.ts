@@ -209,8 +209,9 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   get charge(){return charge<0?-1:passPower(charge);},
   /** The camera button. The choice holds for the whole dive. */
   nextView(){seen=nextView(viewIn(seen,travel.goal),travel.goal);eyes.view=seen;return seen;},setView(v:EyeView){seen=v;eyes.view=viewIn(v,travel.goal);},get view(){return eyes.view;},get within(){return eyes.within;},orbit:eyes.orbit,
+  /** The way to a place picked on the large map (null = none). */guide(p:{x:number;z:number}|null){aim_=p?{x:p.x,z:p.z}:null;},
   /** What the map shows besides its places: the next ball to look for, and what the sonar has passed. */
-  marks():SeaMark[]{const l:SeaMark[]=[];const inSub_=travel.goal==='sub';let m=1e9,n=-1;if(inSub_)DEEP.forEach((b,i)=>{const d=Math.hypot(b.x-S.x,b.z-S.z);if(!won[i]&&d<m){m=d;n=i;}});else catches.forEach((c,i)=>{const d=Math.hypot(c.x-S.x,c.z-S.z);if(!got.has(c.id)&&d<m){m=d;n=i;}});
+  marks():SeaMark[]{const l:SeaMark[]=[];if(aim_){if(Math.hypot(aim_.x-S.x,aim_.z-S.z)<16)aim_=null;else l.push({id:'flag',kind:'flag',x:aim_.x,z:aim_.z,edge:true});}const inSub_=travel.goal==='sub';let m=1e9,n=-1;if(inSub_)DEEP.forEach((b,i)=>{const d=Math.hypot(b.x-S.x,b.z-S.z);if(!won[i]&&d<m){m=d;n=i;}});else catches.forEach((c,i)=>{const d=Math.hypot(c.x-S.x,c.z-S.z);if(!got.has(c.id)&&d<m){m=d;n=i;}});
    if(n>=0){const c=inSub_?DEEP[n]:catches[n];l.push({id:'next',kind:inSub_?'deep':'ball',x:c.x,z:c.z,edge:true});}
    if(ping.r<200){for(const c of catches)if(!got.has(c.id)&&ping.shows(c.x,c.z)&&!(n>=0&&!inSub_&&catches[n]===c))l.push({id:c.id,kind:'ball',x:c.x,z:c.z,found:true});for(const h of SEASPEAK)if(!got.has(h.id)&&ping.shows(h.x,h.z))l.push({id:h.id,kind:'find',x:h.x,z:h.z,found:true});for(const h of REEF_FINDS)if(!PICKED.has(h.id)&&!got.has(h.id)&&ping.shows(h.x,h.z))l.push({id:h.id,kind:'find',x:h.x,z:h.z,found:true});DEEP.forEach((_,i)=>{const p=lies(i);if(aboard[i]<0&&!(n===i&&inSub_)&&ping.shows(p.x,p.z))l.push({id:'deep'+i,kind:'deep',x:p.x,z:p.z,found:true});});}return l;},
   /** The pieces that are here (the map is painted from them). */
@@ -279,7 +280,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   stop(){wanted=false;halt();},
   dispose(){gone=true;world.stop();document.removeEventListener('visibilitychange',vis);removeEventListener('resize',world.resize);surface.dispose();field.dispose();fish.dispose();creatures.dispose();motes.dispose();balls.dispose();lid.geometry.dispose();halos.dispose();diver?.dispose();sub?.dispose();manta?.dispose();grounds.forEach(m=>m.geometry.dispose());ground.dispose();plain.dispose();stone.dispose();lost.dispose();netShape.dispose();for(const k of marks.values())for(const e of k.m)(e as T.Mesh).geometry.dispose();net.dispose();paint.dispose();renderer.dispose();},
  };
- let jetWake=0,raf=0,last=0,due=0,wanted=false,slow=0;
+ let aim_:{x:number;z:number}|null=null,jetWake=0,raf=0,last=0,due=0,wanted=false,slow=0;
  const halt=()=>{running=false;cancelAnimationFrame(raf);},vis=()=>{if(document.hidden)halt();else if(wanted)world.start();},gap=phone?1000/30:1000/60;
  /** 30 pictures a second on phones. Too slow for two seconds: fewer pixels first, then less far. */
  const tick=(now:number)=>{if(!running)return;raf=requestAnimationFrame(tick);if(last&&now<due-3)return;const dt=last?(now-last)/1000:gap/1000;due=Math.max(now,due)+gap>now+gap*1.5?now+gap:Math.max(now-gap,due)+gap;last=now;

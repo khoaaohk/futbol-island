@@ -46,7 +46,8 @@ void main(){
  if(vS.z>1.){float g=texture2D(uTex,vT.xy*.10).g,m=abs(fract(g*9.)-.5)*2.;alb*=1.-(vS.z-1.)*.52*smoothstep(.62,.22,m)*close;alb+=alb*.16*smoothstep(.6,.95,m)*close;}
  else if(vS.z<-.01){float q=vT.y*3.,f=fract(q),w=fwidth(q),e=min(f,1.-f);alb*=1.+vS.z*.55*(1.-smoothstep(.02,.09+w,e))*close+vS.z*.16*(fract(sin(floor(q)*12.99)*437.)-.5);}
  else if(vS.z>.01){float net=texture2D(uTex,vT.xy*.21).r;alb*=1.-vS.z*.42*smoothstep(.10,.5,net)*(.35+.65*close);}
-${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:` // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
+${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:`${o.crust?` // grown stone: broad patches of tone, layers that run round it, small hollows; not one flat colour
+ if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 g=texture2D(uTex,u*.045),h=texture2D(uTex,u*.17+.3);float lay=texture2D(uTex,vec2(vP.y*.115+g.g*.35,.37+vP.x*.004)).g;alb*=.66+.62*g.g+.30*smoothstep(.35,.65,lay);alb=mix(alb,alb*vec3(1.30,1.,.84),smoothstep(.45,.62,lay));alb*=.78+.44*h.g;n=normalize(n+vec3(h.g-.5,(g.g-.5)*.6,h.b-.5)*.8);}`:''} // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 k=texture2D(uCarpet,u*.52);float m=texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g,cap=smoothstep(.10,.38,n.y*.50+k.a*.30+(m-.5)*1.5);
   vec3 co=mix(${glColor('#c08aa0')},${glColor('#7d79b8')},smoothstep(.42,.46,m+(k.b-.5)*.10));co=mix(co,${glColor('#5da39a')},smoothstep(.54,.58,m+(k.b-.5)*.10));co*=.46+.70*k.a;alb=mix(alb*1.1,co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*cap*.8*close);}`}
  float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.88),.55),tip*tip*(3.-2.*tip)*.85);
@@ -66,7 +67,7 @@ export function createField(U:WaterUniforms,rays:number){
  const group=new T.Group(),plain=thingMaterial(U,rays),lace=thingMaterial(U,rays,{lace:true}),glow=glowMaterial(U),kGlow=kindOf('glow'),kFan=kindOf('fan'),batches:(Batch|null)[][]=[];group.name='under-field';
  const hues=HUES.map(h=>{const c=new T.Color(h);return[c.r*255,c.g*255,c.b*255] as const;});
  KINDS.forEach((k,i)=>{const row:(Batch|null)[]=[null,null];for(const lod of [0,1] as const){if(lod===0&&k.near===0)continue;
-  const max=lod?(k.id==='grass'||k.id==='buds'?200:160):k.id==='kelp'?26:32,geo=new T.InstancedBufferGeometry();kitGeometry(k.id,lod,geo);
+  const max=lod?(k.id==='grass'||k.id==='buds'||k.id==='kelp'?230:160):k.id==='kelp'?26:32,geo=new T.InstancedBufferGeometry();kitGeometry(k.id,lod,geo);
   const p=new Float32Array(max*4),r=new Float32Array(max*4),a=new Uint8Array(max*3),b=new Uint8Array(max*3),at=(n:string,v:Float32Array|Uint8Array,s:number)=>{const q=new T.InstancedBufferAttribute(v,s,v instanceof Uint8Array);q.setUsage(T.DynamicDrawUsage);geo.setAttribute(n,q);};
   at('iP',p,4);at('iR',r,4);at('iA',a,3);at('iB',b,3);geo.instanceCount=0;const mesh=new T.Mesh(geo,i===kGlow?glow:i===kFan&&!lod?lace:plain);mesh.frustumCulled=false;mesh.visible=false;mesh.name='under-'+k.id+lod;group.add(mesh);
   row[lod]={mesh,geo,p,r,a,b,max,n:0,tris:geo.index!.count/3};}batches.push(row);});

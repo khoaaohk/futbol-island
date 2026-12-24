@@ -7,11 +7,11 @@ export type Mood=readonly [number,number,number];
 export type BigPlace={id:string;name:string;x:number;z:number;/** From this far you are there. */r:number;/** The water's light here, times the usual one. */mood?:Mood;/** Said once, as you arrive. */line:string;/** The lost ball and its lesson. */ball:{x:number;z:number;up:number;title:string;line:string}};
 export const BIG_PLACES:readonly BigPlace[]=[
  {id:'old-ground',name:'The Old Ground',x:446,z:372,r:40,mood:[1.06,1.02,.94],line:'Two teams of fish still play here every day.',ball:{x:446,z:372,up:1.1,title:'Use the whole pitch',line:'Spread out to both side lines. Now there is room in the middle.'}},
- {id:'lantern-caves',name:'Lantern Caves',x:231,z:352,r:34,mood:[.86,.92,1.16],line:'Follow the light from hole to hole.',ball:{x:203,z:372,up:1.2,title:'Call it out',line:'Your teammate cannot see behind. Say “man on” or “time” and you are their eyes.'}},
+ {id:'lantern-caves',name:'Lantern Caves',x:231,z:352,r:40,mood:[.86,.92,1.16],line:'Follow the light from hole to hole.',ball:{x:203,z:372,up:1.2,title:'Call it out',line:'Your teammate cannot see behind. Say “man on” or “time” and you are their eyes.'}},
  {id:'long-canyon',name:'Long Canyon',x:640,z:332,r:58,mood:[.82,.98,1.08],line:'Four stone bridges. Under, over, or through.',ball:{x:671,z:334,up:1.4,title:'Between the lines',line:'Find the gap between two rows of players, and turn there.'}},
  {id:'trench',name:'The Trench',x:806,z:404,r:58,mood:[.74,.86,1.24],line:'The deepest place. Bring the submarine’s lamp.',ball:{x:838,z:415,up:1.6,title:'They defend deep',line:'Eleven behind the ball? Move it from side to side and wait for one to step out.'}},
  {id:'kelp-forest',name:'Kelp Forest',x:846,z:-232,r:56,mood:[.98,1.10,.80],line:'Weave through the stalks to the clearing.',ball:{x:858,z:-228,up:2.2,title:'Weave with small touches',line:'Between the stalks, many little touches keep the ball near your feet.'}},
- {id:'dunes',name:'Golden Dunes',x:556,z:438,r:52,mood:[1.10,1.06,.90],line:'Nothing here but sand, and room to run.',ball:{x:571,z:446,up:.9,title:'Room to run',line:'Nobody near you? Push the ball far ahead and sprint after it.'}},
+ {id:'dunes',name:'Golden Dunes',x:556,z:438,r:52,mood:[1.10,1.06,.90],line:'Something golden sticks out of the sand.',ball:{x:571,z:446,up:.9,title:'Room to run',line:'Nobody near you? Push the ball far ahead and sprint after it.'}},
  {id:'quiet-canyon',name:'Quiet Canyon',x:906,z:86,r:46,mood:[.88,.94,1.12],line:'A stone gate, then a long, calm drop.',ball:{x:908,z:60,up:1.4,title:'Breathe before you shoot',line:'One slow breath before a penalty. Then pick your corner and keep to it.'}},
 ];
 /** The pitch of the Old Ground: middle, half length along `yaw`, half width. */
@@ -32,7 +32,7 @@ const spines=CAVES.map(c=>Array.from({length:49},(_,i)=>wayAt(c,i/48)));
 /** Inside a cave? `k` = 0 in its middle, 1 at its wall; `hole` = 1 under open roof; `t` along it. */
 export function caveAt(x:number,z:number){let k=9,hole=0,t=0,w=0;spines.forEach((s,n)=>{s.forEach((p,i)=>{const d=Math.hypot(x-p.x,z-p.z)/p.w;if(d<k){k=d;t=i/48;w=p.w;}});for(const [a,,r] of CAVES[n].holes){const p=wayAt(CAVES[n],a),d=Math.hypot(x-p.x,z-p.z);hole=Math.max(hole,1-Math.max(0,Math.min(1,(d-r*.6)/(r*.8))));}});return{k,hole,t,w};}
 /** What stands in the big sea besides plants: built as you come near, taken away behind you (landmarks.ts). */
-export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number};
+export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number};
 export const MARKS:readonly Mark[]=[
  ...[0,1,2,3,4].map(n=>({id:'ground-'+n,kind:'ground' as const,x:446,z:372,yaw:.42,s:1,r:40,n})),
  {id:'cave-main',kind:'cave',x:233,z:348,yaw:0,s:1,r:44,n:0},{id:'cave-side',kind:'cave',x:246,z:368,yaw:0,s:1,r:26,n:1},
@@ -40,5 +40,6 @@ export const MARKS:readonly Mark[]=[
  {id:'trench-ship',kind:'ship',x:824,z:403,yaw:1.1,s:1,r:16,roll:.34,pitch:.10,n:1},{id:'trench-gate',kind:'gate',x:767,z:396,yaw:1.73,s:1.5,r:26},
  {id:'cup-ship',kind:'ship',x:306,z:-303,yaw:1.81,s:1,r:16,roll:-.22,pitch:-.10,n:2},{id:'trawler',kind:'ship',x:814,z:-266,yaw:1.39,s:1,r:16,roll:.20,pitch:-.12,n:3},
  {id:'kelp-stones',kind:'columns',x:858,z:-228,yaw:.3,s:1,r:20},
+ {id:'dune-cup',kind:'cup',x:556,z:430,yaw:.6,s:1,r:16,up:-2.2,roll:.30,pitch:.16},
  {id:'quiet-gate',kind:'gate',x:913,z:119,yaw:-.26,s:1.3,r:26},{id:'moon-arch',kind:'arch',x:835,z:-14,yaw:.9,s:.42,r:14},
 ];

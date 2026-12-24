@@ -8,9 +8,10 @@ import {createUnderWorld,type Tier,type UnderEvent,type UnderWorld} from './unde
 import {createUnderSound} from './sound';
 import type {ActId} from './actions';
 import {ORIGIN,REEF_STORY} from './stretch';
-import {BALLS_IN_ALL} from './seaFinds';
+import {BALLS_IN_ALL,SEA_NAMES} from './seaFinds';
 import {createHud,HUD_BODY,HUD_CSS,HUD_HTML} from './hud';
 import {createSeaMapView} from './seaMapView';
+import {CHART_CSS,createChart} from './seaChart';
 import {EYE_VIEWS,viewIn,type EyeView} from './eye';
 import {wayOf} from './travel';
 import {PIECE} from './seaRegions';
@@ -38,7 +39,7 @@ const CSS=`.ud{position:fixed;inset:0;overflow:hidden;background:#1aa9c9;color:#
 @media(max-height:460px){.ud-place{top:calc(18px + env(safe-area-inset-top,0px))}/* short screens: between the dial and the balls */.ud-say{top:calc(12px + env(safe-area-inset-top,0px));left:190px;right:190px}.ud-go{bottom:24px}}
 @media(min-width:900px){.ud-say{top:16px;left:220px;right:220px}.ud-place{top:20px}}
 @media(prefers-reduced-motion:reduce){.ud *{transition:none!important}}
-`+HUD_CSS;
+`+HUD_CSS+CHART_CSS;
 const BALL='<svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#fff8e6"/><path d="M13 8.2l4.6 3.3-1.8 5.4h-5.6l-1.8-5.4zM13 1v3.4l-4.2 2.4-3.6-1.3M13 4.4l4.2 2.4 3.6-1.3M1.3 14.6l3.2-2 .2-4.4M24.700 14.6l-3.200-2-.2-4.400M8.300 23.900l.1-3.400 1.800-3.600M17.700 23.900l-.1-3.400-1.800-3.600" fill="#0b2b45" stroke="#0b2b45" stroke-width="1.300" stroke-linejoin="round" fill-rule="nonzero"/></svg>'.replace(/(\d\.\d)00/g,'$1');
 const ENDLESS='<span class="ud-endless"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#ffd96a"/><path d="M15 15c-2-2.8-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.2 5.5-4s3.6-4 5.5-4a4 4 0 0 1 0 8c-1.9 0-3.5-1.2-5.5-4z" fill="none" stroke="#0b3f5c" stroke-width="2.6" stroke-linejoin="round"/></svg></span>';
 export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Response>}={}){
@@ -62,7 +63,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
   else if('did' in e)did(e.did,e.power??0);
   else if('own' in e){if(e.own==='received')sound.kick(.15);else{const m=Math.round(e.own.pass),firm=e.own.firm>.55,k=firm?'firm':'soft';if(m>1)speak(`${firm?'Firm':'Soft'} pass, ${m} m`,once(k)?(firm?'It goes far, but it is harder to control.':'Easy to receive. Hold the button to pass further.'):'',once(k+'2')?3000:1500,true);}}
   else if('deep' in e){sound.find();const [a,b]=KIT[e.deep-1];speak(a,b,reading(a,b));}
-  else if('place' in e){if(e.line)lines.set(e.place,e.line);if(root.hasAttribute('data-dive'))name(e.place);}
+  else if('place' in e){visited.add(e.place);if(e.line)lines.set(e.place,e.line);if(root.hasAttribute('data-dive'))name(e.place);}
   else{sound.find();if(e.ball){found++;balls.setAttribute('data-got','');balls.nextElementSibling!.textContent=found+' of '+BALLS_IN_ALL;balls.parentElement!.setAttribute('aria-label','Lost footballs found: '+found+' of '+BALLS_IN_ALL);}const l=brief(e.line);speak(e.title,l,reading(e.title,l),false,e.credit?'Real football fact. Source: '+e.credit.split(',')[0]:'');}};
  /** What a button did: its sound, and once what it is good for on the pitch. */
  const did=(id:ActId,power:number)=>{const tell=(a:string,b:string)=>{if(once('did-'+id))speak(a,b,3000,true);};
@@ -71,9 +72,10 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
   else if(id==='ping'){sound.ping();const s=w!.state;map.ping(s.x,s.z);tell('Scan first','What is near now shows on your map.');}else if(id==='lamp')sound.tap();};
  // ---- Buttons, stick, look-round finger, map, camera button (hud.ts).
  const keys=new Set<string>(),touch=root.querySelector('.ud-map') as HTMLElement,map=createSeaMapView(touch,{origin:ORIGIN,piece:PIECE}),hud_=createHud(root,{mode(){const m=w!.nextWay();label();return m;},view(){w?.nextView();},views:()=>{const way=w?.travel.goal??'swim',v=w?.view??'behind';return EYE_VIEWS.filter(e=>viewIn(e.id,way)===e.id).map(e=>({id:e.id,name:e.name,on:e.id===v}));},pick(id){w?.setView(id as EyeView);},
-  press:id=>!!w&&w.press(id),release(id){w?.release(id);},steer(x,y,hold){if(!w)return;if(hold&&(x||y))taught=true;w.input.x=x;w.input.y=y;w.input.hold=hold;if(!hold)read();},rise(v){if(w)w.input.rise=v;},look(a,b){w?.orbit(a,b);},wake(){if(!w)return false;sound.wake();if(!root.hasAttribute('data-dive'))go();return root.hasAttribute('data-dive');},map(){}},m=>wayOf(m).name);
+  press:id=>!!w&&w.press(id),release(id){w?.release(id);},steer(x,y,hold){if(!w)return;if(hold&&(x||y))taught=true;w.input.x=x;w.input.y=y;w.input.hold=hold;if(!hold)read();},rise(v){if(w)w.input.rise=v;},look(a,b){w?.orbit(a,b);},wake(){if(!w)return false;sound.wake();if(!root.hasAttribute('data-dive'))go();return root.hasAttribute('data-dive');},map(){},chart(){if(w&&root.hasAttribute('data-dive'))void chart.open();}},m=>wayOf(m).name);
+ const visited=new Set<string>(),chart=createChart(root,{file:(o.base??'/under/')+'sea.bin',places:()=>[{id:'ball-crate',name:'Ball Crate Reef',x:ORIGIN.x,z:ORIGIN.z,seen:true,ball:!!w?.got.has('hidden-ball')},{id:'stern',name:'Stern Bay',x:ORIGIN.x-22,z:ORIGIN.z+63,seen:visited.has('Stern Bay'),ball:!!w?.got.has('team')},...SEA_NAMES.map(p=>({id:p.id,name:p.name,x:p.x+ORIGIN.x,z:p.z+ORIGIN.z,seen:visited.has(p.name),ball:!!(w?.got.has(p.id+':ball')||w?.got.has(p.id+':hidden-ball'))}))],you:()=>{const s=w!.state;return{x:s.x+ORIGIN.x,z:s.z+ORIGIN.z,yaw:s.yaw};},go(id){w?.guide(id===null?null:id==='ball-crate'?{x:0,z:0}:id==='stern'?{x:-22,z:63}:SEA_NAMES.find(p=>p.id===id)!);},open(on){hud_.drop();keys.clear();if(on)w?.stop();else w?.start();}});
  const read=()=>{if(!w||hud_.steering)return;const k=(...n:string[])=>n.some(x=>keys.has(x))?1:0,x=k('arrowright','d')-k('arrowleft','a'),y=k('arrowup','w')-k('arrowdown','s');w.input.x=x;w.input.y=y;w.input.hold=!!(x||y);};
- const key=(e:KeyboardEvent)=>{const n=e.key.toLowerCase(),on=e.type==='keydown';if(e.ctrlKey||e.metaKey||e.altKey||!w)return;if(!/^(arrow(up|down|left|right)|[wasdqz jkfrecm]|escape)$/.test(n))return;const b=(e.target as Element)?.closest?.('button');if(b&&n===' ')return;if(!root.hasAttribute('data-dive')){if(on&&!e.repeat&&n!=='escape'){e.preventDefault();sound.wake();go();}return;}
+ const key=(e:KeyboardEvent)=>{const n=e.key.toLowerCase(),on=e.type==='keydown';if(e.ctrlKey||e.metaKey||e.altKey||!w)return;if(chart.on){if(n==='escape'&&on){e.preventDefault();chart.close();}return;}if(!/^(arrow(up|down|left|right)|[wasdqz jkfrecm]|escape)$/.test(n))return;const b=(e.target as Element)?.closest?.('button');if(b&&n===' ')return;if(!root.hasAttribute('data-dive')){if(on&&!e.repeat&&n!=='escape'){e.preventDefault();sound.wake();go();}return;}
   if(hud_.key(n,on,e.repeat)){e.preventDefault();return;}if(!/^(arrow|[wasd]$)/.test(n))return;e.preventDefault();if(on)keys.add(n);else keys.delete(n);read();},blur=()=>{keys.clear();hud_.drop();read();};
  const go=()=>{if(!w||!root.hasAttribute('data-ready')||root.hasAttribute('data-dive'))return;tapAt=performance.now();root.setAttribute('data-dive','');(document.activeElement as HTMLElement|null)?.blur?.();/* or Space would press the hidden button */w.dive();sound.wake();sound.splash();window.setTimeout(()=>{if(!gone&&!taught)speak('','Slide your left thumb to swim. Hold the arrows to go up and down.',3400,true);},1500);const was=w;const wait=()=>{if(gone)return;if(was.camera.position.y<-.1)swimAt=performance.now()-tapAt;else requestAnimationFrame(wait);};wait();};
  const dial=$<HTMLElement>('.ud-depth'),/** Points to the next training ball while it is out of the picture. */way=$<HTMLElement>('.ud-way'),arrow=$<SVGElement>('.ud-way svg'),label=()=>{const g=w?.travel.goal??'swim';if(root.dataset.way===g)return;root.dataset.way=g;dial.setAttribute('aria-label',g==='sub'?'Depth. Your air never runs out in the submarine.':'Depth and breath');shownAir=-1;};
@@ -89,4 +91,4 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
   // the map: a piece at a time, between two pictures
   await more;const paint=(p:Piece)=>void world.bite(()=>{if(!gone&&world.pieces.has(p.i+'_'+p.j))map.piece(p);});for(const p of world.pieces.values())paint(p);world.watch((p,key)=>{if(p)paint(p);else map.drop(key);});
  }).catch(e=>{console.error(e);if(!gone&&!w){const p=document.createElement('p');p.className='ud-sorry';p.textContent='The sea could not open in this browser.';root.append(p);}});
- return()=>{gone=true;clearInterval(tick);clearTimeout(sayTimer);clearTimeout(placeTimer);removeEventListener('keydown',key);removeEventListener('keyup',key);removeEventListener('blur',blur);hud_.dispose();w?.dispose();sound.dispose();root.replaceChildren();};}
+ return()=>{gone=true;clearInterval(tick);clearTimeout(sayTimer);clearTimeout(placeTimer);removeEventListener('keydown',key);removeEventListener('keyup',key);removeEventListener('blur',blur);hud_.dispose();chart.dispose();w?.dispose();sound.dispose();root.replaceChildren();};}
