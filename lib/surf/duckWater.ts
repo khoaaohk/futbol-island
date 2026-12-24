@@ -101,7 +101,7 @@ export function createClouds(U:DuckUniforms,n:number){
  const m=new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,vertexShader:`uniform float uTime;uniform vec3 uCam;attribute vec4 aA;varying vec2 q;varying vec4 vI;varying vec3 vP;${PLUME}
 void main(){float age,force;vec3 p=plume(aA,2.1,age,force);float H=uWave.x,s=(.17+.30*aA.y)*H*(.45+1.0*sqrt(age))*mix(1.,.8,step(4.,H)),L=distance(p,uCam);
  float a=smoothstep(0.,.05,age)*pow(1.-age,1.25)*force*smoothstep(.9*s+1.6,1.5*s+3.4,L);q=position.xy;float tw=(aA.z-.5)*2.4*age+aA.w*6.28;vI=vec4(a,aA.y,age,tw);vP=p;
- vec4 v=viewMatrix*vec4(p,1.);v.xy+=q*s*1.25;gl_Position=a<.01?vec4(2.,2.,2.,1.):projectionMatrix*v;}`,
+ vec4 v=viewMatrix*vec4(p,1.);v.xy+=q*s*1.25;/* its depth lies one radius nearer, so the surface does not slice the puff with a straight edge */vec4 c=projectionMatrix*v,d=projectionMatrix*(v+vec4(0.,0.,min(s*1.3,L*.5),0.));c.z=d.z/d.w*c.w;gl_Position=a<.01?vec4(2.,2.,2.,1.):c;}`,
  fragmentShader:`${WATER(0)}varying vec2 q;varying vec4 vI;varying vec3 vP;uniform sampler2D uFlow;uniform vec3 uFoamC,uShadeC;
 void main(){float r=length(q);if(r>1.)discard;float c=cos(vI.w),s=sin(vI.w);vec2 u=vec2(q.x*c-q.y*s,q.x*s+q.y*c)*.115+vI.yz*vec2(3.7,.05);
  float b=texture2D(uFlow,u,1.).b,b2=texture2D(uFlow,u*2.6+.3,1.).b,lump=b*.62+b2*.38,edge=1.-r+(lump-.52)*.95;
