@@ -122,7 +122,7 @@ void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 o=vK.xy;
  vec3 water=mix(mix(uDown,uAhead,.55+.45*up),uUp,clamp(.10+.42*up+.28*v.y,0.,.8)),silver=mix(uAhead,uUp,.55)*1.05+.06;
  vec3 w=mix(water,silver,clamp(mirror*.75+(s.x+s.y)*.55,0.,.85));
  vec3 q=refract(v,-N*sign(dot(v,N)),1.33);q=dot(q,q)<.01?v:q;vec3 sky=skyAt(normalize(vec3(q.x,abs(q.y)*.55+.02,q.z)));sky=max(mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.45),0.);
- float in_=smoothstep(.55,1.0,c+(s.x-s.y)*1.3)*smoothstep(.20,.36,roll);w=mix(w,sky*vec3(1.18,.98,.88),in_*(.24+.34*up)*(.45+.55*smoothstep(.22,.40,e.b))*(1.-.6*far));float net=texture2D(uTex,o*vec2(.17,.13)+s*.30+uTime*vec2(.010,.014)).r*.6+texture2D(uTex,o*vec2(.33,.27)-s*.35-uTime*vec2(.013,-.02)).r*.4;w+=(uUp*.55+uGlow*.12)*smoothstep(.16,.75,net)*(.25+.55*up);/* the light net of the ripples */
+ float in_=smoothstep(.55,1.0,c+(s.x-s.y)*1.3)*smoothstep(.20,.36,roll);w=mix(w,sky*vec3(1.18,.98,.88),in_*(.14+.58*up)*(.45+.55*smoothstep(.22,.40,e.b))*(1.-.6*far));float net=texture2D(uTex,o*vec2(.23,.17)+s*.42+uTime*vec2(.010,.014)).r*.6+texture2D(uTex,o*vec2(.44,.36)-s*.40-uTime*vec2(.013,-.02)).r*.4;w+=(uUp*.55+uGlow*.12)*smoothstep(.16,.80,net)*(.16+.36*up)*smoothstep(.6,2.6,L);/* the light net of the ripples */
  float lit=smoothstep(.04,.40,s.x*.8+s.y*.6);w+=(uUp*.42+uGlow*.20)*lit*lit*(.35+.65*up);w*=1.-.30*smoothstep(.04,.40,-s.x*.8-s.y*.6);
  // torn white at the foot of the lip and on the back
  float web=texture2D(uFlow,o*vec2(1./4.,1./9.)).g*.6+texture2D(uFlow,o*vec2(1./1.9,1./4.)+.37).g*.45,m=smoothstep(1.-vF.x-.22,1.-vF.x+.22,web)*smoothstep(.02,.3,vF.x);w=mix(w,mix(uShadeC,uFoamC,smoothstep(.3,.8,web)),m*.62);
