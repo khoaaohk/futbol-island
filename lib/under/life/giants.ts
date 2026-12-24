@@ -4,7 +4,7 @@
  * Football idea: watch the big striker's run early, then you know where it ends.
  */
 import * as T from 'three';
-import {CREATURE_TEXT as K,humpbackModel,mantaModel,whaleSharkModel} from '../../graphics/seaCreaturesKit';
+import {CREATURE_TEXT as K,geometry,humpbackModel,mantaModel,putting,sink,whaleSharkModel,type Patch} from '../../graphics/seaCreaturesKit';
 import {FINISH,WATER_GLSL,type WaterUniforms} from '../water';
 import type {Tier} from './kit';
 export type GiantKind='whale-shark'|'humpback'|'manta';
@@ -29,10 +29,16 @@ ${k==='shark'?K.sharkPaint:k==='hump'?K.humpPaint:K.mantaPaint}
  // so big that you make it out further than a coral: first a shape in the blue, then its marks
  vec3 v=vP-uCam;float w=length(v);vec3 keep=exp(-max(0.,w-4.)*vec3(.050,.027,.023)*.72)*(1.-smoothstep(50.,82.,w));vec3 c=mix(waterTint(v/w),l,keep)+(uGlow*.75+.08)*sunRays(v/w,w);
  gl_FragColor=vec4(c,1.);${FINISH}}`});}
+type Shapes={near:T.BufferGeometry;far:T.BufferGeometry};
+/** Its shape, a few rows a step: a whole whale in one picture was a hitch of 6 ms. */
+function* shapes(kind:GiantKind):Generator<void,Shapes>{let P:Patch[]=[],S=new T.Sphere();const hold=(p:Patch[],s:T.Sphere)=>{P=p;S=s;return null as never;};
+ if(kind==='manta'){mantaModel(hold);yield;const o=sink();for(const q of P)if(q.fu&&q.fv)yield* putting(o,q,q.fu,q.fv,false,10);for(const q of P)yield* putting(o,q,q.us,q.vs,true,0);yield;const g=geometry(o,S);return{near:g,far:g};}
+ if(kind==='humpback')humpbackModel(hold);else whaleSharkModel(hold);yield;const n=sink(),f=sink();for(const q of P){yield* putting(n,q,q.us,q.vs,true,0);if(q.fu&&q.fv)yield* putting(f,q,q.fu,q.fv,false,0);}yield;const near=geometry(n,S);yield;return{near,far:geometry(f,S)};}
+export function* giantSteps(U:WaterUniforms,kind:GiantKind,tier:Tier):Generator<void,Giant>{const s=yield* shapes(kind);yield;return createGiant(U,kind,tier,s);}
 /** One pass: where it swims in from and what it does. */
-export function createGiant(U:WaterUniforms,kind:GiantKind,tier:Tier){
- const m=giantMaterial(U,kind),many=kind==='manta',kill:{dispose():void}[]=[m];let near:T.BufferGeometry,far:T.BufferGeometry,mesh:T.Mesh;
- if(many){const g=mantaModel().geometry;g.setAttribute('aPhase',new T.InstancedBufferAttribute(new Float32Array([0,2.1]),1));near=far=g;const i=new T.InstancedMesh(g,m,tier>1?1:2);i.boundingSphere=new T.Sphere(new T.Vector3(),9);mesh=i;kill.push(i);}else{const b=kind==='humpback'?humpbackModel():whaleSharkModel();near=b.near;far=b.far;mesh=new T.Mesh(near,m);}
+function createGiant(U:WaterUniforms,kind:GiantKind,tier:Tier,{near,far}:Shapes){
+ const m=giantMaterial(U,kind),many=kind==='manta',kill:{dispose():void}[]=[m];let mesh:T.Mesh;
+ if(many){near.setAttribute('aPhase',new T.InstancedBufferAttribute(new Float32Array([0,2.1]),1));const i=new T.InstancedMesh(near,m,tier>1?1:2);i.boundingSphere=new T.Sphere(new T.Vector3(),9);mesh=i;kill.push(i);}else mesh=new T.Mesh(near,m);
  for(const g of new Set([near,far])){if(!many)g.boundingSphere=new T.Sphere(new T.Vector3(),9);kill.push(g);}mesh.name='life-'+kind;mesh.visible=false;mesh.matrixAutoUpdate=false;
  const M=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(0,0,0,'YXZ'),at=new T.Vector3(),one=new T.Vector3(1,1,1),speed=many?3.4:kind==='humpback'?3.3:2.9,size=many?1.35:1,gap=many?3.4:8.5;
  let x=0,y=0,z=0,yaw=0,turn=0,left=0,seed=0,beat=0,lift=0,pitch=0,side=1;const cr=m.uniforms.uCr.value as T.Vector4,be=m.uniforms.uBeat.value as T.Vector4;

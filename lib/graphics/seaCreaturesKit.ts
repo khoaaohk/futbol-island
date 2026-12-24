@@ -24,7 +24,7 @@ type V3=[number,number,number];
 type Surface=(u:number,v:number)=>V3;
 /** part: what the paint makes of it. a, b: the paint's two measures. flex: how loosely it follows (0 stiff .. 1 a fin's tip). */
 type Skin=(u:number,v:number,p:V3)=>[a:number,b:number,flex:number];
-type Patch={part:number;S:Surface;us:number[];vs:number[];/** the coarse mesh's rows and columns (none = gone from afar, drawn into `to`) */fu?:number[];fv?:number[];to?:V3;skin:Skin;ring?:boolean};
+export type Patch={part:number;S:Surface;us:number[];vs:number[];/** the coarse mesh's rows and columns (none = gone from afar, drawn into `to`) */fu?:number[];fv?:number[];to?:V3;skin:Skin;ring?:boolean};
 export const PART={body:0,fin:1,eye:2,mouth:3,knob:4,flipper:6,fluke:7} as const;
 
 const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
@@ -47,15 +47,17 @@ export function finSurface(front:V3[],back:V3[],thick:number[],face:V3,shape?:(s
 const length=(a:V3,b:V3)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 
 type Built={near:T.BufferGeometry;far:T.BufferGeometry};
-type Sink={pos:number[];nor:number[];far:number[];skin:number[];idx:number[]};
-const sink=():Sink=>({pos:[],nor:[],far:[],skin:[],idx:[]});
-function put(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean,band:number){
+export type Sink={pos:number[];nor:number[];far:number[];skin:number[];idx:number[]};
+export const sink=():Sink=>({pos:[],nor:[],far:[],skin:[],idx:[]});
+const put=(...a:Parameters<typeof putting>)=>{for(const _ of putting(...a));};
+/** The same a few rows at a time (lib/under/life/giants.ts: never a whole whale in one picture). */
+export function* putting(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean,band:number):Generator<void,void>{
  const base=out.pos.length/3,U0=us[0],U1=us[us.length-1],e=(U1-U0)*2e-3,ev=2e-3;
  const S=p.S,P:V3[][]=us.map(u=>vs.map(v=>S(u,v)));
  // which way is out: the sign of the closed surface's volume
  let vol=0;for(let i=0;i+1<us.length;i++)for(let j=0;j+1<vs.length;j++){const a=P[i][j],b=P[i+1][j],c=P[i+1][j+1],d=P[i][j+1];for(const [x,y,z] of [[a,b,c],[a,c,d]])vol+=x[0]*(y[1]*z[2]-y[2]*z[1])-x[1]*(y[0]*z[2]-y[2]*z[0])+x[2]*(y[0]*z[1]-y[1]*z[0]);}
  const o=vol>=0?1:-1;
- us.forEach((u0,i)=>vs.forEach((v,j)=>{
+ for(let i=0;i<us.length;i++){if(i%4===0)yield;const u0=us[i];vs.forEach((v,j)=>{
   const q=P[i][j],u=clamp(u0,U0+e*2,U1-e*2),a=S(u-e,v),b=S(u+e,v),c=S(u,v-ev),d=S(u,v+ev);
   const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],X=d[0]-c[0],Y=d[1]-c[1],Z=d[2]-c[2];let nx=(y*Z-z*Y)*o,ny=(z*X-x*Z)*o,nz=(x*Y-y*X)*o;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
   out.pos.push(...q);out.nor.push(nx,ny,nz);
@@ -64,11 +66,11 @@ function put(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean,band:number)
    for(let k=0;k<3;k++)out.far.push((A[k]*(1-fu)+B[k]*fu)*(1-fv)+(D[k]*(1-fu)+C[k]*fu)*fv);
   }else if(toFar&&p.to)out.far.push(...p.to);else out.far.push(...q);
   const s=p.skin(u0,v,q);out.skin.push(p.part+band,s[0],s[1],s[2]);
- }));
+ });}yield;
  const w=vs.length;for(let i=0;i+1<us.length;i++)for(let j=0;j+1<w;j++){const a=base+i*w+j,b=a+w,c=b+1,d=a+1,flat=(m:number,n:number)=>length([out.pos[m*3],out.pos[m*3+1],out.pos[m*3+2]],[out.pos[n*3],out.pos[n*3+1],out.pos[n*3+2]])<1e-5;
   const t=(x:number,y:number,z:number)=>{if(!(flat(x,y)||flat(y,z)||flat(z,x)))out.idx.push(...(o>0?[x,y,z]:[x,z,y]));};t(a,b,c);t(a,c,d);}
 }
-function geometry(o:Sink,sphere:T.Sphere):T.BufferGeometry{
+export function geometry(o:Sink,sphere:T.Sphere):T.BufferGeometry{
  const g=new T.BufferGeometry(),A=(n:string,a:number[],k:number)=>g.setAttribute(n,new T.Float32BufferAttribute(a,k));A('position',o.pos,3);A('normal',o.nor,3);A('aFar',o.far,3);A('aSkin',o.skin,4);g.setIndex(o.idx);g.boundingSphere=sphere;return g;
 }
 function build(patches:Patch[],sphere:T.Sphere):Built{
@@ -98,7 +100,7 @@ const mirror=(p:V3):V3=>[p[0],p[1],-p[2]],both=(f:(side:1|-1,m:(p:V3)=>V3)=>Patc
 const WS_BODY=[[5.1,.02,.01,.01,1],[5.5,.95,.1,.2,.95],[6.12,1.04,.11,.22,.9],[6.34,1.11,.18,.3,.76],[6.3,1.22,.31,.42,.64],[6.02,1.4,.43,.54,.62],[5.4,1.53,.58,.68,.66],[4.5,1.6,.77,.83,.74],[3.4,1.6,.93,.94,.82],[2.2,1.5,1.02,1,.88],[.9,1.33,1,.97,.92],[-.5,1.08,.87,.87,.95],[-1.9,.8,.69,.7,.97],[-3.1,.56,.51,.52,1],[-4.1,.4,.37,.38,1],[-4.8,.33,.27,.28,1],[-5.35,.2,.22,.22,1],[-5.7,.02,.05,.05,1]] as const;
 /** The first rows are the inside of the mouth: flex 1 there. */
 const inside=(p:Patch):Patch=>{const k=p.skin;return {...p,skin:(u,v,q)=>{const s=k(u,v,q);return [s[0],s[1],clamp(3.4-u,0,1)];}};};
-export function whaleSharkModel():Built{
+export function whaleSharkModel(make=build):Built{
  const p:Patch[]=[inside(body(WS_BODY,[0,1,2,2.6,3,3.5,4,4.5,5,5.6,6.3,7,7.6,8.3,9,10,11,12,13,14,15,16,17],24,[0,3,5,7,9,11,13,15,17],8))];
  p.push(...both((s,m)=>fin(([[3.2,-.4,1.05],[2.95,-.6,2.05],[2.2,-.92,3.1],[.65,-1.45,4.05]] as V3[]).map(m),([[1.7,-.5,1],[1.62,-.66,1.85],[1.3,-.95,2.8],[.6,-1.47,4.05]] as V3[]).map(m),[.17,.12,.075,.03],[.06,.94,.33*s],10,12,{flex:1})));
  p.push(...both((s,m)=>fin(([[-1.35,-.42,.42],[-1.75,-.68,.85],[-2.25,-.95,1.15]] as V3[]).map(m),([[-2.05,-.4,.38],[-2.15,-.66,.75],[-2.32,-.96,1.14]] as V3[]).map(m),[.06,.045,.02],[0,.8,.6*s],4,8,{far:false,flex:.3})));
@@ -108,7 +110,7 @@ export function whaleSharkModel():Built{
  p.push(fin([[-4.55,.02,0],[-5.3,.78,0],[-6.1,1.66,0],[-6.95,2.35,0]],[[-5.75,-.1,0],[-5.92,.52,0],[-6.35,1.3,0],[-7,2.33,0]],[.15,.1,.065,.03],[0,0,1],10,12,{flex:.8}));
  p.push(fin([[-4.55,-.02,0],[-5.2,-.55,0],[-5.8,-1.1,0],[-6.4,-1.5,0]],[[-5.75,.1,0],[-5.82,-.32,0],[-6.08,-.85,0],[-6.45,-1.48,0]],[.14,.09,.055,.03],[0,0,1],8,12,{flex:.6}));
  p.push(...both(s=>ball(PART.eye,[5.28,-.02,1.5*s],[.15,.15,.1],6,10,s)));
- return build(p,new T.Sphere(new T.Vector3(-.2,0,0),9));
+ return make(p,new T.Sphere(new T.Vector3(-.2,0,0),9));
 }
 
 // ------------------------------------------------------------------ humpback
@@ -117,7 +119,7 @@ const HB_BODY=[[6.9,.02,.02,.03,1],[6.78,.3,.13,.26,.85],[6.4,.6,.24,.5,.82],[5.
 const knobs:readonly (readonly [number,number,number])[]=[[6.3,.3,0],[5.75,.4,0],[5.2,.48,0],[6.1,.2,.4],[5.55,.27,.58],[5,.36,.72],[4.45,.46,.8],[5.9,-.12,.78],[5.3,-.18,.98],[4.75,-.2,1.12]];
 /** The blow: where it leaves the head. The mist itself is one card in the air (blowMist below), not a part of the whale. */
 export const BLOWHOLE:V3=[4.25,.72,0];
-export function humpbackModel():Built{
+export function humpbackModel(make=build):Built{
  const jaw=(p:V3,co:number)=>{if(p[0]>3.9&&co<.12){const k=clamp((p[0]-3.9)/1.2,0,1)*clamp((.12-co)/.2,0,1);p[2]*=1+.09*k;}};
  const p:Patch[]=[body(HB_BODY,[0,.5,1,1.5,2,2.5,3,3.5,4,4.6,5.3,6,6.7,7.3,8,8.7,9.3,10,10.7,11.3,12,13,14],24,[0,2,4,6,8,10,12,14],8,jaw)];
  // the flippers: a third of the whale, with a row of knuckles along the front edge
@@ -129,7 +131,7 @@ export function humpbackModel():Built{
  for(const [x,y,z] of knobs)for(const s of z?[1,-1]:[1])p.push(ball(PART.knob,[x,y,z*s],[.12,.075,.1],3,5));
  for(let i=0;i<5;i++)p.push(ball(PART.knob,[-3-i*.5,.68-i*.085,0],[.17,.07,.07],3,5,1));// the knuckles behind the fin
  p.push(...both(s=>ball(PART.eye,[4.02,-.3,1.37*s],[.13,.12,.09],6,10,s)));
- return build(p,new T.Sphere(new T.Vector3(-.3,.6,0),9.5));
+ return make(p,new T.Sphere(new T.Vector3(-.3,.6,0),9.5));
 }
 
 // ------------------------------------------------------------------ manta
@@ -137,7 +139,7 @@ export function humpbackModel():Built{
 const MANTA=[[0,.98,-1.02,.26,.15],[.32,1.02,-.95,.24,.14],[.62,.84,-.7,.17,.09],[1,.6,-.5,.105,.05],[1.45,.3,-.4,.065,.03],[1.9,-.08,-.43,.035,.018],[2.15,-.36,-.53,.018,.01],[2.3,-.66,-.7,.004,.004]] as const;
 const MZ=MANTA.map(r=>r[0]),mantaRow=(z:number)=>{let i=0;while(i<MZ.length-2&&MZ[i+1]<z)i++;return through(MANTA,i+(z-MZ[i])/(MZ[i+1]-MZ[i]));};
 /** Both meshes in ONE geometry: the coarse one first (index 0 .. far), then the fine one, so a school of near and far mantas is one draw. */
-export function mantaModel():TwoInOne{
+export function mantaModel(make=twoInOne):TwoInOne{
  const wing:Patch={part:PART.body,S:(u,v)=>{const r=mantaRow(Math.min(2.3,Math.abs(u))),w=v*Math.PI*2,c=.5-.5*Math.cos(w),up=Math.sin(w)>=0,h=2.1*Math.sqrt(c)*(1-c)**.85;return [r[1]+(r[2]-r[1])*c,up?h*r[3]:-h*r[4],u];},
   us:[-2.3,-2.21,-2.07,-1.88,-1.66,-1.45,-1.23,-1.02,-.81,-.62,-.46,-.3,-.15,0,.15,.3,.46,.62,.81,1.02,1.23,1.45,1.66,1.88,2.07,2.21,2.3],vs:spread(0,1,16),fu:[-2.3,-1.45,-.62,0,.62,1.45,2.3],fv:spread(0,1,4),skin:(u,_v,p)=>[p[0],Math.abs(u),0]};
  const p:Patch[]=[wing];
@@ -146,7 +148,7 @@ export function mantaModel():TwoInOne{
  p.push({part:PART.fin,S:(u,v)=>{const a=v*Math.PI*2,r=.055*(1-u*.88);return [-.86-u*2,.035+.02*Math.sin(u*3),0].map((q,k)=>q+(k===1?Math.cos(a)*r:k===2?Math.sin(a)*r:0)) as V3;},us:spread(0,1,8),vs:spread(0,1,6),fu:[0,1],fv:[0,1/3,2/3,1],skin:u=>[u*2,.5,u]});
  p.push(fin([[-.66,.08,0],[-.84,.18,0],[-.98,.21,0]],[[-.98,.03,0],[-1,.12,0],[-1.05,.2,0]],[.03,.02,.01],[0,0,1],3,6,{far:false}));
  p.push(...both(s=>ball(PART.eye,[.8,.035,.655*s],[.06,.05,.05],5,8,s)));
- return twoInOne(p,new T.Sphere(new T.Vector3(-.4,0,0),3.2));
+ return make(p,new T.Sphere(new T.Vector3(-.4,0,0),3.2));
 }
 export type TwoInOne={geometry:T.BufferGeometry;far:number;all:number};
 function twoInOne(p:Patch[],sphere:T.Sphere):TwoInOne{const o=sink();for(const q of p)if(q.fu&&q.fv)put(o,q,q.fu,q.fv,false,10);const far=o.idx.length;for(const q of p)put(o,q,q.us,q.vs,true,0);return {geometry:geometry(o,sphere),far,all:o.idx.length};}

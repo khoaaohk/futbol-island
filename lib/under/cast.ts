@@ -59,7 +59,7 @@ export function createCast(o:CastHost){
  const wants=(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number})=>{const lead=1.6,X=who.x+ORIGIN.x,Z=who.z+ORIGIN.z,sight=U.uSight.value,l=around(X,Z,112).map(e=>{const reach=(e.kind==='jelly'?(e.wide??9)*.5:e.range??3)*.8,see=Math.min(sight,SEE[e.kind])+reach,d=Math.min(Math.hypot(e.x-X,e.z-Z),Math.hypot(e.x-X-who.vx*lead,e.z-Z-who.vz*lead))-see;return {e,d};});return l;};
  return{group,live,shoals,giants,
   /** The great ones come as a file of their own, with the last things. */
-  async load(bite:(f:()=>void)=>void|Promise<void>=f=>f()){const m=await import('./life/giants');for(const k of m.GIANTS)await bite(()=>{giants.set(k,m.createGiant(U,k,tier));});},
+  async load(chew:<R>(w:Generator<void,R>)=>R|Promise<R>=w=>whole(w)){const m=await import('./life/giants');for(const k of m.GIANTS)giants.set(k,await chew(m.giantSteps(U,k,tier)));},
   /** Every animal's shader and shape once, before the dive: they stay for good. What comes back is to be drawn once, then hidden. */
   warm():T.Object3D[]{return whole(this.warming());},
   /** The same in steps: a patch of a shape, then an animal. */

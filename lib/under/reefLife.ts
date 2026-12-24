@@ -68,13 +68,16 @@ export function createReefLife(h:ReefHost,sea:SeaPorts,calm:boolean){
   today=ports.date?.()??localDate();if(!sparkleDone(save.spark,s.id,today)){const q=sparkleSpot(s,today),at=cost(s,q,.8);spark={...at,fact:q.fact,treasure:q.treasure};}
   if(!FRIEND_KIND[s.id]){home=cost(s,{x:5.5,z:7.5},1);home.y+=1.5;puffMesh.visible=true;}friendKnown=false;
   const rnd=ports.rand??Math.random;whale.at=calm||ports.calm?.()?-1:whalePlan(rnd(),rnd(),!!save.whale?.includes(s.id));whale.t=-1;whale.stamped=false;time=0;first=true;lights();h.changed();};
- const left=()=>{const c=count(spot!);return c.n>=c.total?'All '+c.total+' found here.':`Reef ${c.n} of ${c.total}.`;};
+ /** The spot whose reef may wake here. */const woken=(x:number,z:number)=>{let best:DiveSpot|null=null,m=1e9;for(const s of DIVE_SPOTS){const d=Math.hypot(s.x-ORIGIN.x-x,s.z-ORIGIN.z-z);if(d<m){m=d;best=s;}}return best&&m<REEF_AT.wake&&h.here(best.x-ORIGIN.x,best.z-ORIGIN.z)&&picksHere(best)?best:null;};
+  const left=()=>{const c=count(spot!);return c.n>=c.total?'All '+c.total+' found here.':`Reef ${c.n} of ${c.total}.`;};
  /** Everything found: the reef is itself again, once. */
  const whole=()=>{const s=spot!,c=count(s);if(c.n<c.total||save.restored.includes(s.id))return;save=markRestored(save,s.id);write(save);ports.credit(reefRunId(s.id),REEF_RESTORE_COINS,`Reef restored · ${s.name}`);h.say(`${REEF_RESTORE_CARD.title}  +${REEF_RESTORE_COINS}`,REEF_RESTORE_CARD.text,REEF_RESTORE_CARD.credit);h.cheer();ports.restored?.(s);};
  const take=(i:number)=>{const q=picks[i],s=spot!;q.got=true;save=addPickup(readReef(),s.id,q.p.i);write(save);if(things){const g=things.geometry.index!;(g.array as Uint16Array|Uint32Array).fill(0,from[i],from[i+1]);g.needsUpdate=true;}h.puff(q.x,q.y+.3,q.z,12,2);h.cheer();lights();
   h.say(q.p.kind==='litter'?`You cleared ${q.p.name}`:`You found ${q.p.name}!`,q.p.kind==='litter'?`The reef says thank you! ${left()}`:left());ports.picked?.(q.p.kind,first);first=false;};
  const F=()=>DIVE_FRIENDS[spot!.id];
- return{get spot(){return spot;},get picks(){return picks;},get spark(){return spark;},whale,/** Tests and pictures: the friend's place. */get friendAt(){return animal??home;},
+ return{/** Before a dive, a bite each: the shapes of what lies at this reef, then the reef itself (all of it was in the first picture below). */
+   *prepare(at:{x:number;z:number}):Generator<void,void>{const s=woken(at.x,at.z);if(!s||s===spot)return;for(const p of journeyPickups(s))if(!shapes.has(p.name)){shapes.set(p.name,pickupShape(p));yield;}arrive(s);yield;},
+   get spot(){return spot;},get picks(){return picks;},get spark(){return spark;},whale,/** Tests and pictures: the friend's place. */get friendAt(){return animal??home;},
   /** The Say hi button may show. */get near(){return near;},get friend(){return spot?F().name:'';},
   /** A tap waves, a second one within two seconds is the high five. */
   hi(){if(!spot||!near||rest>0&&performance.now()-lastHi>REEF_AT.again)return false;const again=performance.now()-lastHi<REEF_AT.again,kind:DiveEmote=again?'five':'wave';lastHi=again?-1e9:performance.now();if(!again&&hi)return false;hi=kind;hiT=0;met=false;rest=EMOTE.cooldown;h.greet(kind);
@@ -83,7 +86,7 @@ export function createReefLife(h:ReefHost,sea:SeaPorts,calm:boolean){
   /** What there still is to do at a place, by its name ('' = nothing to tell). */
   told(name:string){const s=DIVE_SPOTS.find(q=>q.name===name);if(!s)return'';const c=count(s);return c.n>=c.total?'Clean and complete':`Reef ${c.n} of ${c.total}`;},
   /** Once a picture. `slow` = you swim (arms free). */
-  frame(dt:number,who:Who,slow:boolean){if(dt<=0)return;look-=dt;if(look<=0){look=.4;let best:DiveSpot|null=null,m=1e9;for(const s of DIVE_SPOTS){const d=Math.hypot(s.x-ORIGIN.x-who.x,s.z-ORIGIN.z-who.z);if(d<m){m=d;best=s;}}if(spot&&(spot!==best||m>REEF_AT.sleep))away();if(!spot&&best&&m<REEF_AT.wake&&h.here(best.x-ORIGIN.x,best.z-ORIGIN.z)&&picksHere(best))arrive(best);else if(spot)whole();
+  frame(dt:number,who:Who,slow:boolean){if(dt<=0)return;look-=dt;if(look<=0){look=.4;if(time===0&&spot){/* got ready a while ago: something found since, on the island's own dive? */const have=readReef().zones[spot.id]??[];if(picks.some(p=>p.got!==have.includes(p.p.i)))away();}let best:DiveSpot|null=null,m=1e9;for(const s of DIVE_SPOTS){const d=Math.hypot(s.x-ORIGIN.x-who.x,s.z-ORIGIN.z-who.z);if(d<m){m=d;best=s;}}if(spot&&(spot!==best||m>REEF_AT.sleep))away();if(!spot&&best&&m<REEF_AT.wake&&h.here(best.x-ORIGIN.x,best.z-ORIGIN.z)&&picksHere(best))arrive(best);else if(spot)whole();
     if(spot){const k=FRIEND_KIND[spot.id];animal=k?h.animal(k,who.x,who.z):{x:home.x,y:home.y,z:home.z,act(){}};}}
    if(!spot)return;mine.x=who.x;mine.z=who.z;time+=dt;rest=Math.max(0,rest-dt);
    for(let i=0;i<picks.length;i++){const p=picks[i];if(!p.got&&who.under>.4&&Math.hypot(p.x-who.x,p.y+.28-who.y+.2,p.z-who.z)<(slow?REEF_AT.pick:REEF_AT.pick+.9)){take(i);whole();break;}}
