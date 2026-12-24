@@ -139,14 +139,14 @@ export function seaSurfOcean(src:string):string{
  *  a wave breaks and at the front that climbs, then round holes, a net, flecks, all from one falling number (`life`); the edge itself is a thin torn thread that comes and goes. The sand a wave has left stays dark and slowly dries. */
 const STRIP:readonly [string,string][]=[
  [/* a finer lace than the castle's tile */`(vWaterXZ+vRide.xy)*${(1/FOAM_M).toFixed(5)}`,`(vWaterXZ+vRide.xy)*${(1/LACE_M).toFixed(5)}`],[`max(length(gx),length(gy))*${FOAM_M.toFixed(1)}`,`max(length(gx),length(gy))*${LACE_M.toFixed(1)}`],
- [/* the sand it lies on, as it is on the screen */`vec3 sandC=vec3(${ISLAND_SEA_TONE.sand.join(',')}),seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w)`,'vec3 sandC=uSf[9],seaC=uSf[21]*vec3(.95,.94,.90)'],
+ [/* the sand it lies on, as it is on the screen */`vec3 sandC=vec3(${ISLAND_SEA_TONE.sand.join(',')}),seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w)`,'vec3 sandC=uSf[9],seaC=uSf[21]*vec3(1.04,1.05,1.03)'],
  [/* never purer than the water itself: without red it stood as a bright band before the paler sea; the first metre and a half stays the sand's (a cyan band stood there) */'vec3 waterC=max(sandC+(seaC-sandC)*k3/a,0.)','vec3 waterC=max(sandC+(seaC-sandC)*k3/a,uSf[21]*.8*smoothstep(0.,1.5,d))'],
  [`mix(vec3(${ISLAND_SEA_TONE.damp.join(',')}),waterC,cover)`,'mix(uSf[9]*vec3(.50,.43,.40),waterC,cover)'],
  ['alpha=max(cover*waterA,wet*.4)','alpha=max(cover*waterA,wet*.62)'],
  ['float wet=vSw2.x*smoothstep(vSw.w-.2,vSw.w+.15,vBand.w+gl*.3)','float wet=max(vSw2.x*smoothstep(vSw.w-.25,vSw.w+.15,vBand.w+gl*.3),.75*smoothstep(-1.15,-.35,vBand.w+gl*.7))'],
  [`mix(vec3(${ISLAND_SEA_TONE.under.join(',')})*mix(vec3(1.),uWaterNight,.5),vec3(${ISLAND_SEA_TONE.foam.join(',')}),lit)`,'mix(uSf[18],uSf[7],smoothstep(.10,.75,lit))'],
  ['waterC=mix(waterC,uSeaSky,vRide.z*cover)','waterC=mix(waterC,uSf[19],vRide.z*cover*.28)'],
- ['vec3 waterGlow=(film*vec3(.05,.062,.07)*1.5*fo.g+cover*k3.r*(1.-foam)*vec3(.003,.03,.085)*uWaterNight.b)*uWaterNight.b*own;','diffuseColor.rgb+=(cau*(1.-foam)*own*uSf[6]*.45+film*fo.g*.14*uSf[4]);{float l=length(vViewPosition);diffuseColor.rgb=mix(diffuseColor.rgb,uSf[13],(1.-exp(-l*.0022))*.6);}']];
+ ['vec3 waterGlow=(film*vec3(.05,.062,.07)*1.5*fo.g+cover*k3.r*(1.-foam)*vec3(.003,.03,.085)*uWaterNight.b)*uWaterNight.b*own;','diffuseColor.rgb+=(cau*(1.-foam)*own*uSf[6]*.45+film*fo.g*.14*uSf[4]);{/* the same air as the sea beside it: the strip ended in a straight grey line (Dec 24) */float l=length(vViewPosition),fl=1.-clamp((cameraPosition.y+.43)/max(l,.01),0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,uSf[13],(1.-exp(-l*uSf[12].y))*(.12+.65*fl));}']];
 /** The strip's froth: [first words, the words after it, new text]. act = how fresh the wave on the sand is, wd = metres behind the water's edge. */
 const STRIP_FOAM=`float lump=.35+wide*(1.2*fo.g+.3),front=act*(1.-smoothstep(.05,.18+.75*act*lump,wd)),trail=min(act*1.15,1.)*.88*exp(-.5*wd)*(.6+.4*wide),bore=bk*smoothstep(-.12,.08,bx)*(1.-smoothstep(.1,.35+.9*lump*bk,bx))*(.35+.65*wide),
 life=max(max(front,trail),max(bore,.55*bk*exp(-.6*max(bx,0.))*step(0.,bx))),soft=.07+min(px*2.2,.5);
