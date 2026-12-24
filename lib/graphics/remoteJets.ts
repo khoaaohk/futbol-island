@@ -32,7 +32,7 @@ export function createRemoteJets(): RemoteJets {
   const p = { x: new Float32Array(REMOTE_JET_POOL), y: new Float32Array(REMOTE_JET_POOL), z: new Float32Array(REMOTE_JET_POOL), vx: new Float32Array(REMOTE_JET_POOL),
     vz: new Float32Array(REMOTE_JET_POOL), age: new Float32Array(REMOTE_JET_POOL).fill(1), life: new Float32Array(REMOTE_JET_POOL), size: new Float32Array(REMOTE_JET_POOL),
     drop: new Float32Array(REMOTE_JET_POOL), floor: new Float32Array(REMOTE_JET_POOL) };
-  const colors = COLORS.map((c) => new T.Color(c)), dummy = new T.Object3D(); if (fx) for (const c of colors) c.lerp(new T.Color('#ffffff'), .38);
+  const colors = COLORS.map((c) => new T.Color(c)), dummy = new T.Object3D(); if (fx) for (const c of colors) c.lerp(new T.Color('#ffffff'), .66);
   const em = Array.from({ length: REMOTE_JET_MAX }, () => ({ on: false, x: 0, y: 0, z: 0, yaw: 0, floor: 0, boost: false }));
   const credit = new Float32Array(32);
   const slotOf = new Int32Array(REMOTE_JET_MAX);
@@ -55,7 +55,7 @@ export function createRemoteJets(): RemoteJets {
         for (let i = 0; i < count; i++) {
           const j = cursor++ % REMOTE_JET_POOL, side = cursor % 2 ? 1 : -1, angle = cursor * 2.399, spread = e.boost ? 1.8 : 1.1;
           p.x[j] = e.x + Math.cos(e.yaw) * side * .3 - Math.sin(e.yaw) * back; p.z[j] = e.z - Math.sin(e.yaw) * side * .3 - Math.cos(e.yaw) * back; p.y[j] = e.y + .82;
-          p.vx[j] = Math.cos(angle) * spread; p.vz[j] = Math.sin(angle) * spread; p.age[j] = 0; p.life[j] = e.boost ? .53 : .43; p.size[j] = e.boost ? .26 : .2;
+          p.vx[j] = Math.cos(angle) * spread; p.vz[j] = Math.sin(angle) * spread; p.age[j] = 0; p.life[j] = fx ? e.boost ? .36 : .27 : e.boost ? .53 : .43;/* as jetExhaust.ts */ p.size[j] = e.boost ? .2 : .15;
           p.drop[j] = e.boost ? 14 : 10; p.floor[j] = e.floor + .06;
         }
       }

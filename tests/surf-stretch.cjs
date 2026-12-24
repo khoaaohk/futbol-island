@@ -16,5 +16,7 @@ for(const tier of [0,1,2]){const U=L.surfUniforms(),V=L.surfUniforms(),w=new W.S
 const rnd=R.seeded(3);for(let i=0;i<200;i++){const q=R.pickWave(i%4,'',rnd,1,1).spec;assert.ok(R.TUNNELS.includes(q.tunnelLen)&&R.HOLLOWS.includes(q.hollow));}
 // the words of a picture: toLocaleString and Intl load language tables at their first use, 45 to 60 ms in the middle of a ride (SurfEnd is outside the ride)
 const fs=require('fs'),path=require('path'),root=path.resolve(__dirname,'..');for(const f of [...fs.readdirSync(path.join(root,'lib/surf')).map(f=>'lib/surf/'+f),'components/surf/SurfHud.tsx'])assert.ok(!/\.toLocale\w*\(|\bIntl\./.test(fs.readFileSync(path.join(root,f),'utf8')),f+' asks for the language tables during a ride');
+// the ride on the window is for tests only: every file goes through testHook.ts, which a production build leaves empty
+for(const d of ['lib/surf','components/surf'])for(const f of fs.readdirSync(path.join(root,d)))if(f!=='testHook.ts')assert.ok(!/__surfRide?\b/.test(fs.readFileSync(path.join(root,d,f),'utf8')),d+'/'+f+' puts the ride on the window: use showRide / hideRide of testHook.ts');
 const {points}=load('lib/surf/rideCoach.ts');for(const v of [0,7,999,1000,12345,1234567])assert.strictEqual(points(v),v.toLocaleString('en-US'));
 console.log('ok a new wave moves the meshes it finds: 3 weights, 12 changes each');process.exit(0);

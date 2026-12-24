@@ -24,8 +24,12 @@ const N=20,flat=(r:number,g:number,b:number,a:number)=>{const t=new T.DataTextur
 export const SEA_SURF_UNIFORMS={/** LOOK, then 11 = towards the sun, 12 = calm, strength of the relief, how narrow the light's path is, 13 = air far out, 14 = the sky a low sun leaves on the water, 15 = towards the sun, level (x, z), 16 = the hollows, 17 = a lit crest, 18 = froth in the shade, 19 = the sky a wave's back shows */uSf:{value:Array.from({length:N},()=>new T.Vector3())},
  /** the surf deck: middle, half sizes (0 = there is none) */uSfAt:{value:new T.Vector4()},uSfRip:{value:half as T.Texture},uSfBed:{value:bare as T.Texture},/** the open sea's picture (seaSurfPaint.ts) */uSfSea:{value:calmTile as T.Texture}};
 const goal=Array.from({length:N},()=>new T.Vector3());let left=0,first=true;
+/** Under water, straight ahead: the dive spots' water (diveSea.ts) and the short veil over the picture as you cross the water line (app/globals.css .water-under; the page's own rule stays, this one lies over it). */
+export const SEA_UNDER={mode:'day' as 'day'|'sunset'|'night',ahead:{day:'#119bbf',sunset:'#0c6a90',night:'#113d74'}};
+let veil:HTMLStyleElement|null=null;
+function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode==='night'?mode:'day';if(typeof document==='undefined'||!document.head)return;if(!veil){veil=document.createElement('style');document.head.append(veil);}veil.textContent=`.water-under{background-color:${U.ahead[U.mode]}!important}`;}
 /** Day / sunset / night: eased over about three seconds, as the island's lamps are. */
-export function setSeaSurf(mode:string){
+export function setSeaSurf(mode:string){setUnder(mode);
  const [hex,elev,calm]=LOOK[mode]??LOOK.day,c=hex.map(h=>new T.Color(h)),e=elev*Math.PI/180,l=Math.hypot(288,198);c.forEach((x,i)=>goal[i].set(x.r,x.g,x.b));
  goal[11].set(-288/l*Math.cos(e),Math.sin(e),198/l*Math.cos(e));goal[15].set(-288/l,198/l,/* the path's strength */calm>.6?.6:calm>0?1:.55);goal[12].set(calm,calm>.6?1.6:1,calm>.6?30:14);const [deep,body,,low,mid,high]=goal,teal=calm>0&&calm<.6?new T.Vector3().copy(body).multiplyScalar(.42):null;
  goal[13].copy(low).lerp(body,.45).lerp(new T.Vector3().copy(low).lerp(mid,.55).lerp(deep,.58),Math.min(calm*2,1));goal[14].copy(mid).lerp(high,.35);goal[16].copy(deep).lerp(body,.35);if(teal){goal[16].copy(teal);goal[13].lerp(body,.35);}goal[17].copy(body).lerp(goal[2],.6);goal[18].copy(goal[8]).lerp(goal[7],.22);goal[19].copy(mid).lerp(high,.2).lerp(goal[14],.5*Math.min(calm*2,1));

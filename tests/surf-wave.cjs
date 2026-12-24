@@ -78,13 +78,13 @@ for (let D = -5; D < 4; D += 0.5) {
 // 6. the open sea: the shader's text and swellAt agree within 2 cm, the slopes are the height's own, the wave itself is left alone, and a change of wave moves nothing
 {
   const js = plain(W.WAVE_GLSL)
-    + W.SWELL_GLSL.replace(/uniform .*\n/, "").replace(/float swY.*\n/, "").replace("void swellAt(float x, float z, float way, float H, float L, float dir, float near)", "function swellAt(x, z, way, H, L, dir, near)").replace(/\bfloat /g, "let ").replace("int(mod(k - 1.0, 8.0) + 0.5)", "(k - 1) % 8");
+    + W.SWELL_GLSL.replace(/uniform .*\n/, "").replace(/#define swellPlace\(free\) (.*)\n/, "const swellPlace = free => $1;\n").replace(/float swY.*\n/, "").replace("void swellAt(float x, float z, float way, float H, float L, float dir, float near)", "function swellAt(x, z, way, H, L, dir, near)").replace(/\bfloat /g, "let ").replace("int(mod(k - 1.0, 8.0) + 0.5)", "(k - 1) % 8");
   const S = new Function("uSea", "uSeaD", "uSet", "clamp", "smoothstep", "uForm", `const {floor,sin,cos,max,abs,sign}=Math;let swY,swX,swZ,swD,swV,swK;${js};return (...a)=>{swellAt(...a);return {y:swY,sx:swX,sz:swZ,D:swD,v:swV,k:swK};}`);
   const cl = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const q = cl((v - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, wrap = v => ((v % 96) + 96) % 96;
   let worst = 0, top = 0;
   for (const name of ["puddle", "green", "huge"]) for (const dir of [1, -1]) {
     const spec = { ...W.WAVE_PRESETS[name], dir }, time = 41.7, sea = W.seaOf(spec, time, 3); sea.lag = .4;
-    const gpu = S({ x: sea.gap, y: sea.no, z: sea.lag, w: wrap(sea.run) }, { x: sea.first, y: sea.each, z: time % 3600 }, sea.heights, cl, ss, uForm);
+    const gpu = S({ x: sea.gap, y: sea.no, z: sea.lag, w: wrap(sea.run) }, { x: sea.first, y: sea.each, z: time % 3600, w: spec.H }, sea.heights, cl, ss, uForm);
     for (let x = -620; x < 140; x += 2.3) for (let z = -190; z < 420; z += 7.1) {
       const a = W.swellAt(x, z, time, spec, sea), b = gpu(x, wrap(z), dir * z - spec.peelSpeed * time, spec.H, spec.tunnelLen, dir, 1), e = 1e-3;
       worst = Math.max(worst, Math.abs(a.y - b.y)); top = Math.max(top, a.y);
@@ -120,11 +120,13 @@ for (let D = -5; D < 4; D += 0.5) {
 // 8. the lumps: every wave has its own, 10 to 18 % in the height of the crest, no fold in the wall, normals still right, the bend is the shader's own, no jump in time
 {
   const bend = new Function("clamp", "uForm", `const {sin,cos,abs}=Math;const S=(a,b,v)=>{const q=clamp((v-a)/(b-a),0,1);return {x:q*q*(3-2*q),y:6*q*(1-q)/(b-a)};};return (D,t,L,x,xt)=>{${W.WAVE_BEND_GLSL.slice(W.WAVE_BEND_GLSL.indexOf("vec2 i =")).replace(/waveSmooth/g, "S").replace(/vec2 i =/, "let i =").replace(/\bfloat /g, "let ").replace(/return vec2\((.*)\);\s*\}\s*$/, "return [x,xt,$1];")}};`)((v, a, b) => Math.min(b, Math.max(a, v)), uForm);
+  const AHEAD = +/export const AHEAD = ([\d.]+)/.exec(require('fs').readFileSync(require('path').join(__dirname, '../lib/surf/surfWave.ts'), 'utf8'))[1];
   const seen = [];
   for (const [H, hollow, tunnelLen] of [[2.8, 1, 3.4], [5.8, .9, 3.2], [9, .9, 3.4]]) for (let no = 0; no < 8; no++) for (const clock of [0, 3.3, 71.9]) {
     W.setWaveForm(H, no, clock); const spec = { ...W.DEFAULT_WAVE, H, hollow, tunnelLen }; let lo = 9, hi = 0;
     for (let D = -5; D < 6; D += .05) { const h = W.crestHeight(D, tunnelLen); lo = Math.min(lo, h); hi = Math.max(hi, h); }
     if (H > 5) { assert(hi - lo > .05 && hi - lo < .2, `lumps ${H} ${no} ${hi - lo}`); if (!clock) seen.push(+(hi - lo).toFixed(3)); }
+    for (let D = AHEAD; D < 6; D += .05) assert(W.stageOf(D, tunnelLen) < 1.55, `H ${H} wave ${no}: a lip at D ${D.toFixed(2)}, but the part of the mesh ahead of AHEAD (surfWave.ts) draws none`);
     for (let b = 0; b <= 3.2; b += .1) assert.equal(crossings(spec, W.dOfStage(b, tunnelLen)), 0, `H ${H} wave ${no} stage ${b.toFixed(1)} crosses itself`);
     for (let D = -6.01; D < 9; D += .37) for (let t = .02; t < 1; t += .047) {
       const p = W.waveAt(D, t, 5, spec), e = 1e-4, a = W.waveAtZ(p.pos.z + e, t, 5, spec).pos, c = W.waveAtZ(p.pos.z - e, t, 5, spec).pos, dx = (a.x - c.x) / (2 * e), dy = (a.y - c.y) / (2 * e), l = Math.hypot(dx, dy, 1), n = p.normal;

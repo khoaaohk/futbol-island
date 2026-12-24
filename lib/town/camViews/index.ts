@@ -83,6 +83,7 @@ button[data-cam-ready]{touch-action:manipulation}
    left of the train's Get off pill (--train-exit-w, measured in dom()). */
 nav[data-hud-triggers][data-camviews] [data-party-open]{margin-left:auto}
 nav[data-hud-triggers][data-camviews] [data-party-open]~button:last-child{margin-left:0}
+.town-app[data-fishing] nav[data-hud-triggers][data-camviews] [data-party-open]~button:last-child{margin-left:auto}
 nav[data-hud-triggers] [data-cam-view]{position:relative}
 nav[data-hud-triggers] [data-cam-view][data-cam-forced]{opacity:.55}
 .town-app:is([data-fishing],[data-train-riding]) nav[data-hud-triggers] [data-cam-view]{display:none}

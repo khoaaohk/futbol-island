@@ -1,4 +1,4 @@
-// SEA-SURF (Dec 23 2026, `?sea_surf=1`, off): the surf's water on the island's ocean (lib/graphics/seaSurfText.ts). Run: node tests/sea-surf.cjs
+// SEA-SURF (Dec 23 2026, on; `?sea_surf=0` = off): the surf's water on the island's ocean (lib/graphics/seaSurfText.ts). Run: node tests/sea-surf.cjs
 // 1. Off: the ocean's and the strip's programs are byte for byte those of the switch-less build; the text is never imported statically. 2. On: every splice hits, braces balance, no lamp, no tone mapping.
 // 3. Cost of the WHOLE fragment program (tests/glsl-program-cost.cjs), path by path: maths not above the shipped sea, + 15 % at the most over the deck's reef; texture reads pinned. 4. The clocks wrap, the colours are the surf's.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),T=require('three');
@@ -14,7 +14,7 @@ if(process.argv.includes('--print')){console.log(sum(off.ocean),sum(off.strip));
 ok('off: byte for byte the shipped programs; nothing of it in the first download but the hand-over',()=>{
  assert.equal(sum(off.ocean),'da38a2e1e971');assert.equal(sum(off.strip),'d959f706191d');
  const h=src('lib/graphics/seaSurf.ts');assert(h.length<1200&&/import\('\.\/seaSurfText'\)/.test(h));for(const f of ['waterSurface','islandShore','islandSea'])assert(!/seaSurfText/.test(src(`lib/graphics/${f}.ts`)),f);
- const {seaSurfWanted:w}=off.load('lib/graphics/seaSurf.ts');assert(!w('')&&!w('?surf=1')&&w('?surf=1&sea_surf=1')&&!w('?sea_surf=1&lag=0')&&!w('?sea_surf=1&lag_islandsea=0'));});
+ const {seaSurfWanted:w}=off.load('lib/graphics/seaSurf.ts');assert(w('')&&w('?surf=1&sea_surf=1')&&!w('?sea_surf=0')&&!w('?lag=0')&&!w('?a=1&lag_islandsea=0'));});
 ok('on: every splice hits; no lamp, no tone mapping, no shadow in the ocean any more',()=>{const {f,v,key,u}=on.ocean;for(const s of [f,v]){let b=0;for(const c of s)b+=c==='{'?1:c==='}'?-1:0;assert.equal(b,0,'braces');}
  assert(!/lights_fragment|tonemapping_fragment|directLight|irradiance|uSkyGlow\*/.test(f.slice(f.indexOf('void main'))));assert(key.endsWith('-isea-surf'));for(const k of ['uSf','uSfAt','uSfRip','uSfBed'])assert(u[k],k);assert(/vSeaA=vec4\(mat2\(/.test(v));});
 ok('cost, whole program: maths a / texture reads, shipped -> surf',()=>{

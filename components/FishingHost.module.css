@@ -28,7 +28,7 @@
 .reel[aria-disabled=true]{opacity:.6;cursor:default}
 /* Nov 6 2026 (Wait… is honest): a disabled reel is quiet: no press effect, a softer label. */
 .controls .reel[aria-disabled=true]:active{translate:none;scale:none}
-.reel[aria-disabled=true] .reelLabel{background:#fff2cdb8;box-shadow:none;font-weight:800}
+.reel[aria-disabled=true] .reelLabel{background:#fff2cd;box-shadow:none;font-weight:800;translate:0 calc(var(--fish-reel-size) * .27)}/* Dec 23 2026: below the hub, not across it */
 @keyframes pulse{to{box-shadow:0 5px 0 var(--btn-gold-bright-edge),0 0 0 10px #ffd45166}}
 /* The drawn reel: spool, line, hub and the crank (its group turns with --spin, set by the pointer handler; Space holds a CSS spin). */
 .reelArt{position:absolute;inset:7%;width:86%;height:86%;pointer-events:none;overflow:visible}
