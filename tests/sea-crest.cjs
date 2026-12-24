@@ -1,0 +1,5 @@
+// The shore wave's sheet (lib/graphics/seaCrest.ts): see-through and in the shallows' colour, in pieces, and never in the strip's own depth. Run: node tests/sea-crest.cjs
+const fs=require('fs'),path=require('path'),assert=require('assert/strict'),s=fs.readFileSync(path.join(__dirname,'../lib/graphics/seaCrest.ts'),'utf8'),w=fs.readFileSync(path.join(__dirname,'../lib/graphics/waterSurface.ts'),'utf8');
+const strip=+w.match(/float k=open\*mix\(\.15,(\.\d+),/)[1],m=s.match(/min\(\((\.\d+)\+(\.\d+)\*far\)\/max\(far,1\.\),\.3\)/);assert(m,'the pull');const pull=d=>+m[1]+m[2]*d;
+/* a 16-bit depth, near 1 m: one step at d metres is d*d/65536 */for(const d of [4,12,30,50,70])assert(pull(d)-strip-.012>1.5*d*d/65536,'flickers at '+d+' m');
+const body=s.match(/smoothstep\(\.0,\.55,y\)\*mix\((\.\d+),(\.\d+),lip\)/);assert(body&&+body[1]<=.25&&+body[2]<=.7,'see-through');assert(/uSf\[21\],uSf\[2\]/.test(s));assert(/uniform vec3 uSf\[22\]/.test(s));assert(/smoothstep\(\.12,\.62,pk/.test(s),'pieces');console.log('sea-crest: all ok');
