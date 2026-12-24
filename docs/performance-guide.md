@@ -8163,3 +8163,10 @@ New work on the CPU: while the eye travels, the pieces are dealt anew every 7 m 
 - **Boost and ball trails** use the existing 140 bubble pool and the existing specks (`motes.ts`, one uniform `uRush`): no new draw and no new shader program.
 - **Ceiling** (`surface.ts`): two ripple readings. A third one, even behind `L < 4.5`, cost about a tenth of a picture that looks straight up: the graphics chip did not skip it, and a test on the lens position did not help.
 - **Mac GPU, new against the old sea:** straight up 1.07x and 1.12x (two runs), 35 degrees up 1.03 to 1.06x, beach and trench views 1.18x. No real phone has run it: this says nothing about iPhone heat.
+
+## Big sea: the duck dive's light, and what made it lag (Dec 24 2026, branch under-final-2, not deployed)
+
+- **Likely cause of the lag the owner saw on his iPhone (not measured on a phone):** the round map kept two sheets of 1680 x 1120 CSS px as moving layers, about 34 Mpx at 3x, on top of the canvas. Now one small canvas is painted (`seaMapView.ts`): all layers together went from about 50 to 15.5 Mpx. Never give `will-change` or a transition to something larger than the screen.
+- **One light text** (`deepLight.ts`) for the surf duck dive and the big sea; the reef painting (`lib/surf/reefPaint.ts`) is a texture drawn once.
+- **Tried and dropped: four samples a point.** The island's canvas has no edge smoothing under the comic look. Drawing the sea into a multisampled target added 0.25 to 0.36 ms on a Mac (two samples: about 0.2 ms), which put it over the duck dive.
+- **A floor that is not here yet** must be the asker's own last floor (`mineAt` in `underWorld.ts`), never the last answer given to anybody.
