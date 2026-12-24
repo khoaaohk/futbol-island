@@ -30,8 +30,8 @@ export function buildSurfSound(c:BaseAudioContext){
  const loop=(to:AudioNode,rate:number,from:number)=>{const s=c.createBufferSource();s.buffer=noise;s.loop=true;s.loopEnd=len/c.sampleRate-.15;s.playbackRate.value=rate;s.connect(to);s.start(0,from);return s;};
  const bed=gain(0,curtain),bedNoise=gain(1,bed),soft=filter('lowpass',620,.2,bedNoise);
  const rush=gain(0,curtain),air=filter('bandpass',700,.45,rush),rail=gain(0,curtain),edge=filter('bandpass',2600,.7,rail);
- const hush=gain(0,out),low=filter('bandpass',330,1.6,hush),mid=filter('bandpass',690,2.4,hush),foam=gain(0,out),growl=filter('lowpass',210,.5,foam);
- const sources=[loop(soft,.7,.2),loop(air,1,.9),loop(edge,1.5,1.4),loop(low,.55,.5),loop(mid,.62,1.8),loop(growl,.45,2.1)];
+ const hush=gain(0,out),low=filter('bandpass',330,1.6,hush),mid=filter('bandpass',690,2.4,hush),drag=gain(0,out),palm=filter('bandpass',3600,.8,drag),/* your hand in the wall of the tunnel: a fine hiss, near you, so not behind the curtain */foam=gain(0,out),growl=filter('lowpass',210,.5,foam);
+ const sources=[loop(soft,.7,.2),loop(air,1,.9),loop(edge,1.5,1.4),loop(low,.55,.5),loop(mid,.62,1.8),loop(growl,.45,2.1),loop(palm,1.9,.7)];
  // the tunnel breathes slowly
  const slow=c.createOscillator(),sway=c.createGain();slow.frequency.value=.23;sway.gain.value=70;slow.connect(sway);sway.connect(low.frequency);slow.start();
  const to=(p:AudioParam,v:number,s:number)=>p.setTargetAtTime(v,c.currentTime,s);
@@ -44,10 +44,10 @@ export function buildSurfSound(c:BaseAudioContext){
   sea(b:AudioBuffer){const s=c.createBufferSource(),g=gain(0,bed);s.buffer=b;s.loop=true;s.loopStart=SEA_FROM;s.loopEnd=SEA_FROM+SEA_LONG;s.connect(g);s.start(0,SEA_FROM);to(g.gain,2.2,1.2);to(bedNoise.gain,.25,1.2);sources.push(s);},
   level(v:number,s=.08){to(out.gain,v,s);},
   /** The state of the ride, about ten times a second. */
-  set(S:Pick<State,'phase'|'v'|'tube'|'carve'|'foamNear'|'cover'|'paddling'|'spec'|'airH'>){const M=SURF_MIX,on=S.phase==='ride'||S.phase==='popup'||S.phase==='kickout'||S.phase==='lift',fast=on||S.phase==='air'?clamp((S.v/S.spec.peelSpeed-.5)/1.2):0,t=S.tube,under=S.cover>.5||(S as Partial<State>).duck?.k!>.35/* DUCK hook */||(S as Partial<State>).shot===2/* SHOT hook */?1:0;
+  set(S:Pick<State,'phase'|'v'|'tube'|'carve'|'foamNear'|'cover'|'paddling'|'spec'|'airH'|'inTunnel'|'stall'>){const M=SURF_MIX,on=S.phase==='ride'||S.phase==='popup'||S.phase==='kickout'||S.phase==='lift',fast=on||S.phase==='air'?clamp((S.v/S.spec.peelSpeed-.5)/1.2):0,t=S.tube,under=S.cover>.5||(S as Partial<State>).duck?.k!>.35/* DUCK hook */||(S as Partial<State>).shot===2/* SHOT hook */?1:0;
    to(curtain.frequency,under?320:14000*Math.pow(.05,t),.12);to(bed.gain,M.bed*(1-.55*t)*(on?.7:1),.4);
    to(rush.gain,(on?M.rush*(.3+.7*fast)*(1-.5*t):S.phase==='air'?M.rush*.55:0)*(1+.09*Math.max(0,S.spec.H-2.3)),.12);to(air.frequency,520+900*fast,.15);
-   to(rail.gain,on?M.rail*S.carve*S.carve:0,.05);to(hush.gain,M.hush*t*(1-under),t>.5?.25:.09);to(foam.gain,M.foam*S.foamNear,.18);},
+   to(rail.gain,on?M.rail*S.carve*S.carve:0,.05);to(hush.gain,M.hush*t*(1-under),t>.5?.25:.09);to(foam.gain,M.foam*S.foamNear,.18);{const hand=S.phase==='ride'&&S.inTunnel&&S.tube>.2?1:0;to(drag.gain,hand*M.rail*(.16+.12*fast+.1*S.stall)*(1-under)*(.8+.4*Math.random()),hand?.12:.06);to(palm.frequency,3000+1500*fast,.15);}},
   event(e:RideEvent,k:number,S:Pick<State,'grade'>,at=c.currentTime+.005){const M=SURF_MIX;
    switch(e){
     case'paddle':wash(at,M.splash*.35,900,420,.03,.3);break;

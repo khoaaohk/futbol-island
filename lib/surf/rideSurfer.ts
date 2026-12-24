@@ -58,7 +58,7 @@ void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;
   else{x=mix(.25*H,tip.x*.8,r);y=mix(.25,.72,r2)*H+.1*t;w=vec3(0.);s=.42*H*(.35+.4*way.y);life=sin(3.14159*p)*smoothstep(.1,-.5,D)*.55*(.4+.6*smoothstep(-1.8,-.5,D));}
   a=vec3(x,y,z);if(kind<2.5&&y<0.)life=0.;L=vec3(s*step(.01,life)*step(.02,cave.x),look.y,life*cave.x);if(distance(a,cameraPosition)<.4)L.x=0.;}
  vec4 p=viewMatrix*vec4(a,1.);/* the tunnel's breath hangs behind you, never over you */clear_=L.y>.95?smoothstep(.4,2.2,-p.z+(viewMatrix*vec4(me,1.)).z):1.;bool sheet=abs(L.y-.5)<.1;vec3 v=(viewMatrix*vec4(w,0.)).xyz;float soft=L.y,s=L.x*smoothstep(mix(roof?.9:2.,.35,soft),mix(roof?2.4:5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
- float draw=mix(1.+min(l*.26,2.6),1.,soft);s=min(s,(sheet?.13:mix(.006,.6,soft))*-p.z);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw)*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
+ float draw=mix(1.+min(l*.26,2.6),1.,soft);s=min(s,(sheet?.13:mix(roof?.0042:.006,.6,soft))*-p.z);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw)*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
  long_=draw;at0=float(gl_InstanceID%13);q=position.xy;k=vec2(soft,L.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
 const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_,at0,clear_;uniform vec3 foam,shade,sun;uniform sampler2D tex;
 void main(){
@@ -69,11 +69,11 @@ void main(){
   float a=smoothstep(0.,.26,d)*smoothstep(0.,.30,v+.16*(g.b-.5))*(1.-smoothstep(.5,1.,u));if(a<.015)discard;gl_FragColor=vec4(mix(mix(shade,foam,.30),foam,smoothstep(.28,.66,h+.18*v+(g.y-.5)*.5)),a);
   #include <colorspace_fragment>
   return;}
- // a drop is round at both ends however long its flight draws it
- vec2 e=vec2(q.x,max(0.,abs(q.y)*long_-(long_-1.)));float r=dot(e,e);if(r>1.)discard;float a;vec3 c;
+ // a drop is round in front and runs out thin behind, as long as its flight draws it (round at both ends and hard-edged it was a pill)
+ float y_=q.y*long_-(long_-1.),back_=clamp(-y_/(2.*long_-1.),0.,1.);vec2 e=k.x>.5?q:vec2(q.x/max(.03,1.-pow(back_,.8)),max(0.,y_));float r=dot(e,e);if(r>1.)discard;float a;vec3 c;
  if(k.x>.5){float lump=.75+.25*sin(q.x*5.+k.y*40.)*sin(q.y*4.+k.y*70.);a=clear_*(1.-r)*(1.-r)*.24*lump*min(1.,k.y*2.2);c=mix(foam,sun,.35);}
  else{// a drop is a little lens: bright rim on top, the sea's colour inside
-  c=mix(shade,foam,smoothstep(-.55,.45,n+.25*r));c=mix(c,sun*1.15,.55*smoothstep(.25,.85,n));a=(.95-.35*smoothstep(.55,1.,r))*smoothstep(0.,.22,k.y);}
+  c=mix(shade,foam,smoothstep(-.55,.45,n+.25*r));c=mix(c,sun*1.15,.55*smoothstep(.25,.85,n));a=.92*smoothstep(1.,.30,r)*(1.-.80*back_)*smoothstep(0.,.22,k.y);}
  gl_FragColor=vec4(c,a);
  #include <colorspace_fragment>
 }`;
@@ -124,14 +124,20 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  const breathOut=(s:State)=>{const d=s.spec.dir,H=s.spec.H;for(let i=0;i<34;i++){const a=rnd()*6.28,q=(.4+.6*rnd())*H*.36;spray(H*.5+Math.cos(a)*q,H*.48+Math.sin(a)*q*.8,s.pos.z-d*(1.5+rnd()*2.5),Math.cos(a),Math.sin(a)+1.2*rnd(),d*(s.v+3+rnd()*4),.03);}for(let i=0;i<5;i++){const a=rnd()*6.28,q=(.6+.4*rnd())*H*.4;mist(H*.5+Math.cos(a)*q,H*.5+Math.sin(a)*q*.8,s.pos.z-d*(1+rnd()*2),0,.3,d*(s.v+2+rnd()*2),.35+rnd()*.3,1.1);}};
  /** A fan of water thrown off the top or up by a landing. */
  const fan=(s:State,count:number,force:number)=>{for(let i=0;i<count*.6;i++){const u=rnd(),a=(u-.5)*2.6;spray(s.pos.x-s.nose.x*.6+(rnd()-.5)*.3,s.pos.y+.08,s.pos.z-s.nose.z*.6+(rnd()-.5)*.5,-Math.cos(a)*force*(.25+.4*rnd())+s.normal.x*force*.35,force*(.55+.6*rnd()),Math.sin(a)*force*.8+s.spec.dir*s.v*.45,.01+rnd()*rnd()*.045);if(i%3===0)mist(s.pos.x-s.nose.x*.7,s.pos.y+.25,s.pos.z-s.nose.z*.7,-.5-rnd(),force*(.3+.3*rnd()),(rnd()-.5)*force*.9+s.spec.dir*s.v*.45,.22+rnd()*.34,.8);}};
- return{root,pose,board,wash,burst,spit,fan,spray,
+ /** The newest sheet is already open, full of holes: small ones near the lens must not look like cards. */
+ const torn=()=>{dl[(next+DROPS-1)%DROPS]*=.66+.12*rnd();};
+ /** Water torn off the board as it leaves the lip: sheets that hang off the tail and drops behind them. */
+ const tear=(s:State,k:number)=>{const run=s.spec.dir*s.v,c=Math.sqrt(big);for(let i=0;i<22+8*k;i++){const u=i/(22+8*k),e=i%2?-1:1;/* a curtain: the later a drop left the lip, the higher it still flies */ball(s.pos.x-s.nose.x*(1.1-.9*u)+e*.16,s.pos.y-.05-s.nose.y*(1.1-.9*u),s.pos.z-s.nose.z*(1.1-.9*u),e*(.3+.5*rnd())-.3,(1.2+(3.4+2*k)*u)*(.85+.3*rnd()),run*(.5+.45*u),(.09+.11*rnd())*c,.44+.36*u);torn();}for(let i=0;i<40;i++)spray(s.pos.x-s.nose.x*rnd(),s.pos.y,s.pos.z-s.nose.z*rnd(),(rnd()-.6)*2.4,2+(2+2*k)*rnd(),run*(.4+.5*rnd()),.012+rnd()*rnd()*.04);};
+ /** The landing: a wing of white water to each side of the board. */
+ const wings=(s:State,k:number)=>{const run=s.spec.dir*s.v,c=Math.sqrt(big);r.crossVectors(n.set(s.normal.x,s.normal.y,s.normal.z),f.set(s.nose.x,s.nose.y,s.nose.z));for(let i=0;i<84;i++){const e=i%4<2?1:-1,u=rnd()*1.5-.9,p=1.2+(1.6+k)*rnd(),x=s.pos.x+f.x*u+r.x*e*.26,y=s.pos.y+f.y*u+r.y*e*.26,z=s.pos.z+f.z*u+r.z*e*.26,vx=r.x*e*p+n.x*.8,vy=r.y*e*p+1.3+(1.4+1.3*k)*rnd(),vz=r.z*e*p+run*(.55+.3*rnd());if(i%2===0){ball(x,y,z,vx,vy*.8,vz,(.12+.17*rnd())*c,.6+.35*rnd());torn();}else spray(x,y,z,vx*1.2,vy*1.2,vz,.012+rnd()*rnd()*.04);}};
+ return{root,pose,board,wash,burst,spit,fan,tear,wings,spray,
   update(s:State,dt:number,reduced:boolean,own:boolean/** the lens is at the surfer's own head */){
    dt=Math.min(dt,.05);big=Math.pow(Math.max(1,s.spec.H/2.8),.55);/* seen from further away: bigger drops */const dir=s.spec.dir,riding=s.phase==='ride'||s.phase==='popup'||s.phase==='kickout'||s.phase==='lift'||s.phase==='air';
    tilt.v+=((riding?.3:0)-tilt.v)*(1-Math.exp(-dt*6));
    boardFrame(s,tilt.v,q);n.copy(bn);f.copy(bf);
    mark.visible=s.phase==='air'&&s.airU<.98;if(mark.visible){const L=s.landing;mark.position.set(L.x+L.nx*.05,L.y+L.ny*.05,L.z);up.set(L.nx,L.ny,L.nz);r.set(0,0,dir).addScaledVector(up,-L.nz*dir).normalize();mark.quaternion.setFromRotationMatrix(bm.makeBasis(bu.crossVectors(r,up),r,up));mark.scale.setScalar(.95+.7*(big-1));(mark.material as T.ShaderMaterial).uniforms.k.value=s.airU;}
    if(riding)q.multiply(turn.setFromAxisAngle(AZ,pose.lean*.62));
-   mount.position.set(s.pos.x,s.pos.y,s.pos.z);if(riding||s.phase==='fall')trickFrame(s,q,mount.position,up);else up.set(0,1,0).applyQuaternion(turn.copy(q).invert());mount.quaternion.copy(q);
+   mount.position.set(s.pos.x,s.pos.y+(s.phase==='sit'||s.phase==='paddle'?s.foamUp:0),s.pos.z);if(riding||s.phase==='fall')trickFrame(s,q,mount.position,up);else up.set(0,1,0).applyQuaternion(turn.copy(q).invert());mount.quaternion.copy(q);
    // In the water, not on it: a hand's width deeper, the tail deeper than the nose; more when you sit still or lean hard. In the air it lets go.
    {const deep=draught(s);sunk+=(deep-sunk)*(1-Math.exp(-dt*(deep?7:16)));rise+=(noseUp(s,sunk)-rise)*(1-Math.exp(-dt*7));const nose=rise+.05*s.stall*sunk;mount.quaternion.multiply(turn.setFromAxisAngle(AR,-nose));mount.position.addScaledVector(n,-.052*sunk-.02*s.carve*sunk);r.set(0,0,1).applyQuaternion(mount.quaternion);up2.set(0,1,0).applyQuaternion(mount.quaternion);mount.position.addScaledVector(up2,seatBoard(s,mount.position,r,up2,DECK,dt,seat,sea&&deep&&s.t<0&&s.phase!=='duck'?floatSeat(mount.position,r,up2,DECK,s,sea()):0));}
    // In the tunnel the back hand drags in the wall: from where the shoulder is to the real surface.

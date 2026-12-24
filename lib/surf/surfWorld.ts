@@ -155,7 +155,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
     },
     start() { wanted = true; void prepare().then(() => { if (!wanted || gone || running || document.hidden) return; running = true; last = 0; raf = requestAnimationFrame(tick); }); },
     stop() { wanted = false; halt(); },
-    dispose() { gone = true; world.stop(); heat.dispose(); document.removeEventListener('visibilitychange', seen); removeEventListener('resize', world.resize); if (!options.sky) removeEventListener(SET_TIME_EVENT, retime); hooks.clear(); wave.dispose(); foam.dispose(); mist.dispose(); trail.dispose(); backdrop.dispose(); if (dome.clouds !== options.clouds) dome.clouds?.dispose(); dome.dispose(); paint.dispose(); if (options.renderer) renderer.toneMapping = toneMapping; else renderer.dispose(); },
+    dispose() { gone = true; world.stop(); heat.dispose(); document.removeEventListener('visibilitychange', seen); removeEventListener('resize', world.resize); if (!options.sky) removeEventListener(SET_TIME_EVENT, retime); hooks.clear(); wave.dispose(); foam.dispose(); mist.dispose(); trail.dispose(); backdrop.dispose(); if (dome.clouds !== options.clouds) dome.clouds?.dispose(); dome.dispose(); paint.dispose(); U.uGlowTab.value.dispose(); if (options.renderer) renderer.toneMapping = toneMapping; else renderer.dispose(); },
   };
   let gone = false, swaps = 0, made: Promise<void> | null = null;
   /** The picture of the island for the time of day in use. */

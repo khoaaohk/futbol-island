@@ -25,12 +25,11 @@ const VERT=`attribute vec3 k;attribute float up;varying vec3 q;varying float u;v
 const FRAG=`varying vec3 q;varying float u;uniform vec3 foam,shade,sun,deep;uniform sampler2D tex;uniform float narrow,run,time,speed,carve,still,side,stall,show,hand,afloat;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 h2(vec2 p){return vec2(h(p),h(p+17.3));}
-/** Foam lace: thin walls between round holes. */
-float lace(vec2 p,float thick){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),o=g+.5+.38*sin(time*1.7+6.28*h2(i+g))-f;float d=dot(o,o);if(d<a){b=a;a=d;}else if(d<b)b=d;}
- float e=sqrt(b)-sqrt(a),w=fwidth(e)+.02;return 1.-smoothstep(thick-w,thick+w,e);}
+/** Froth: round holes of three sizes, from the foam's own picture (cells worked out here had straight sides: paving stones close by). The thicker, the fewer holes. */
+float lace(vec2 p,float thick){vec2 u=p/5.;vec4 A=texture2D(tex,u+time*.006),B=texture2D(tex,vec2(u.x*1.7-u.y*1.9,u.x*1.9+u.y*1.7)+.4-time*.009);float hole=A.b*.55+B.b*.45,T_=.40+.85*thick;return 1.-smoothstep(T_-.16,T_+.14,hole);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
 /** Torn streaks along the flow: water that was cut, no cells to recognise. */
-float streak(vec2 p){return smoothstep(.42,.72,vn(p)*.6+vn(p*vec2(2.1,2.7)+9.)*.4);}
+float streak(vec2 p){return smoothstep(.34,.80,vn(p)*.6+vn(p*vec2(2.1,2.7)+9.)*.4);}
 void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark=0.,on=u<-.5?1.:show;vec3 c;
  if(u<-.5){// lying by itself on the water: the soft shadow on the reef (u -1; x, y across it, z strength), a small ring round a leg (u -2; z strength + whole seconds of its age)
   float r=length(q.xy);c=foam;if(u>-1.5)dark=.46*q.z*(1.-smoothstep(.1,1.,r+.10*sin(q.x*7.+time*1.4)*sin(q.y*6.-time*1.1)));
@@ -41,7 +40,7 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
   else{float age=fract(q.z),k=floor(q.z)*.01,w=.05+.06*age,a0=atan(q.y,q.x),e=r+.03*sin(a0*3.+time)+.02*sin(a0*5.-time*1.7);white=k*(.75*(1.-smoothstep(0.,w,abs(e-.26)))+.6*(1.-age)*smoothstep(0.,.2,age)*(1.-smoothstep(0.,w,abs(e-.3-.6*age))));}
  }else if(u>1.5){// the hand: a white line cut in the wall (q.y across), and the thin sheet that peels off it (u = 3 .. 4)
   float back=q.x,sheet=step(2.5,u),l=streak(vec2(back*5.+run*1.4+floor(sheet)*3.,(sheet>.5?(u-3.)*5.-time*3.:q.y*4.)));on=hand;
-  white=sheet>.5?l*(1.-smoothstep(.35,.9,u-3.+.2*sin(back*19.+time*9.)))*(1.-smoothstep(.25,.75,back)):mix(l,1.,smoothstep(.3,.0,back)*(1.-abs(q.y)))*(1.-smoothstep(.3,1.,abs(q.y)))*(1.-smoothstep(.2,.8,back));c=mix(foam,sun,.25*sheet);}
+  white=sheet>.5?l*smoothstep(0.,.22,u-3.)*(1.-smoothstep(.25,.95,u-3.+.35*(l-.5)))*(1.-smoothstep(.15,.75,back))*smoothstep(0.,.10,back)*.85:mix(l,1.,smoothstep(.3,.0,back)*(1.-abs(q.y)))*(1.-smoothstep(.3,1.,abs(q.y)))*(1.-smoothstep(.2,.8,back));c=mix(foam,sun,.25*sheet);}
  else if(u<.001){// lying on the water
   float behind=smoothstep(.75,-1.,a),tail=smoothstep(-.8,-1.1,a),turn=max(0.,s*side)*carve,wide=(.035+.13*speed)*(.35+behind)+turn*.34*behind+tail*(.05+.1*speed+.1*stall+.05*(-1.-a))*narrow;
   float far=1.-smoothstep(-2.2,-3.1,a),d=mix(max(0.,sd),max(0.,abs(out_)-.16),tail);vec2 p=vec2(a*4.4+run*1.9,out_*10.5+.5*sin(a*2.3+run)+.3*sin(a*7.1-run*1.3));
@@ -58,7 +57,7 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
  }else{// a sheet of water standing on the rail, torn at its top
   float t=u;vec4 A=texture2D(tex,vec2(a*.42+run*.12,t*.16-time*.05)),B=texture2D(tex,vec2(a*1.15+run*.33,t*.42-time*.12)+(A.xy-.5)*.1);float hh=A.b*.5+B.b*.5,web=A.a*.45+B.a*.55;
   // whole at the rail, torn into fingers above it, and gone before the tail: there the sheet would end in one flat corner
-  float end_=smoothstep(-1.0,-.35,a+.35*(hh-.5))*smoothstep(.62,.30,a);white=smoothstep(0.,.16,(hh-.5)*1.5+(web-.45)*.9+.52*end_-.62*t+.02)*end_*(1.-smoothstep(.6,1.,t))*.92;c=mix(foam,mix(shade,sun,.55),.25+.45*t);}
+  float end_=smoothstep(-1.0,-.30,a+.30*(hh-.5))*smoothstep(.60,.05,a+.30*(web-.5));white=smoothstep(-.04,.38,(hh-.5)*1.3+(web-.45)*.7+.52*end_-.62*t+.06)*end_*end_*(1.-smoothstep(.45,.95,t+.25*(hh-.5)))*smoothstep(-.02,.10,t)*.88;c=mix(foam,mix(shade,sun,.55),.25+.45*t);}
  white*=on;dark*=on;float A=white+dark*(1.-white);if(A<.01)discard;gl_FragColor=vec4((c*white+deep*dark*(1.-white))/A,A);
  #include <colorspace_fragment>
 }`;

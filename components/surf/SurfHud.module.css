@@ -29,7 +29,7 @@
 .stick i{position:absolute;left:-58px;top:-58px;box-sizing:border-box;width:116px;height:116px;border:3px solid #fff8e6;border-radius:50%;opacity:.45}
 .stick b{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;background:#fff8e6;opacity:.8;transform:translate(var(--x,0),var(--y,0))}
 .foam{position:absolute;inset:0;visibility:hidden;opacity:0;background:linear-gradient(#8fd6ea,#2f8fb8);pointer-events:none}
-.clock{position:absolute;left:0;right:0;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 50px);margin:0;text-align:center;color:#fff8e6;font-size:54px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 3px 0 #1f463899;pointer-events:none}
+.clock{position:absolute;left:0;right:0;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 56px);margin:0;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none;color:#fff8e6;font:400 50px/1 IslandBrush,"Arial Black",sans-serif;font-variant-numeric:tabular-nums;white-space:pre;transform:rotate(-3deg);paint-order:stroke fill;-webkit-text-stroke:7px #231a2e;text-shadow:3px 4px 0 #231a2e}/* time in the tunnel: the same comic lettering as the points, cream so the two are told apart */
 /* points of this ride between the two buttons; what was just done under them */
 /* Points in the arcade's comic lettering (KeepyUppyGame .pts): sun yellow, thick ink line, hard ink shadow, a little crooked. */
 .score,.gain,.trick b,.trick i,.trick em,.fly{--cm-ink:#231a2e;--cm-sun:#ffc83a;margin:0;width:max-content;line-height:1;white-space:pre;transform:rotate(-3deg);paint-order:stroke fill;-webkit-text-stroke:6px var(--cm-ink);pointer-events:none}
@@ -52,3 +52,11 @@
 .root :is(button):focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
 @media(max-height:460px){.big{width:84px;height:84px;bottom:max(18px,env(safe-area-inset-bottom))}.say{top:calc(var(--island-hud-row-top,16px) + 44px)}.say[data-low]{top:calc(var(--island-hud-row-top,16px) + 92px)}.say[data-under=yes]{top:auto;bottom:max(20px,env(safe-area-inset-bottom))}.clock{font-size:42px;top:calc(var(--island-hud-row-top,16px) + 46px)}.gain{top:calc(var(--island-hud-row-top,16px) + 94px)}.trick{top:calc(var(--island-hud-row-top,16px) + 44px)}.trick b{font-size:32px}}
 @media(prefers-reduced-motion:reduce){.line,.view{animation:none}}
+/* a wide picture: the middle belongs to the surfer in the air, the words stand to the left */
+@media(min-aspect-ratio:6/5){.trick{left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));right:auto;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 60px);max-width:31%;align-items:flex-start;text-align:left}.say[data-air=yes]{left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));right:auto;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 60px);max-width:31%}.say[data-air=yes] .line{text-align:left}}
+/* phone on its side: messages stand at the left, under the camera button, never over the surfer */
+@media(max-height:460px) and (orientation:landscape){.say:not([data-under=yes]),.say[data-low]:not([data-under=yes]){left:max(16px,env(safe-area-inset-left));right:auto;margin:0;transform:none;max-width:min(300px,36vw);top:calc(var(--island-hud-row-top,16px) + 62px)}.clock{top:calc(var(--island-hud-row-top,16px) + 50px)}}
+/* in the tunnel the camera button starts the slow motion: it beats softly until you press it */
+.round[data-film]{--face:#ffc83a;animation:film .8s ease-in-out infinite alternate}
+@keyframes film{to{transform:scale(1.2);box-shadow:0 5px 0 var(--edge),0 0 0 9px #fff2cd66}}
+@media(prefers-reduced-motion:reduce){.round[data-film]{animation:none}}

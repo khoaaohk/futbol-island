@@ -8,6 +8,8 @@
 import * as T from 'three';
 import {beanFarGeometry,type BeanMaterial} from '../graphics/beanSkin';
 import {updateRigMatrices} from '../graphics/playerBatch';
+import {floatOn} from './rideFloat';
+import type {Sea} from './waveShape';
 import type {Friends} from './rideFriends';
 import type {Mates} from './rideMates';
 import type {RideSim} from './rideSim';
@@ -48,7 +50,7 @@ export function throughWater(x:number,y:number,z:number,deep:number,lens:{x:numb
  for(let i=0;i<4;i++){const a=(l-q)/up,s=.752*a/Math.hypot(1,a);q+=(Math.min(l,deep*s/Math.sqrt(1-s*s))-q)*.7;}
  out.x=x+dx/l*q;out.z=z+dz/l*q;return out;}
 
-export function createUnder(world:SurfWorld,surfer:ReturnType<typeof createSurfer>,rigRoot:T.Object3D,friends:Friends){
+export function createUnder(world:SurfWorld,surfer:ReturnType<typeof createSurfer>,rigRoot:T.Object3D,friends:Friends,seaNow?:()=>Sea){
  let sea:Record<string,{value:unknown}>={};world.scene.traverse(m=>{const u=((m as T.Mesh).material as T.ShaderMaterial|undefined)?.uniforms;if(u?.uShallow&&u.uBig)sea=u;});
  const tone=new T.Color(),shared={wetTime:{value:0},wetTone:{value:tone},wetSun:{value:(sea.uSunCol?.value as T.Color)??new T.Color()},wetFoam:{value:(sea.uFoam?.value as T.Color)??new T.Color()}};
  const uniforms=(n:number):Uniforms=>({...shared,wetPlane:{value:Array.from({length:n},()=>new T.Vector4(0,1,0,0))},wetK:{value:new Array(n).fill(0)}});
@@ -59,7 +61,7 @@ export function createUnder(world:SurfWorld,surfer:ReturnType<typeof createSurfe
  const friendsLegs=()=>{for(const o of friends.root.children){const from=o as T.InstancedMesh;if(!from.isInstancedMesh||(from.material as BeanMaterial).beanKind!=='limbs'||crew.some(c=>c.from===from))continue;
    const mat=wetSkin(from.material as BeanMaterial,theirs,PLANES);mat.setBeanData((from.material as BeanMaterial).beanUniforms.beanData.value!,(from.material as BeanMaterial).beanUniforms.beanDyn.value!);const mesh=new T.InstancedMesh(beanFarGeometry((friends.crew[0].rig.root.getObjectByName('bean-limbs') as T.Mesh).geometry)??from.geometry,mat,1);mesh.instanceMatrix=from.instanceMatrix;mesh.name='surf-friends-wet';mesh.frustumCulled=false;mesh.renderOrder=14;mesh.visible=false;crew.push({from,mesh});own.push(mat);}
   for(const c of crew)if(!c.mesh.parent)world.scene.add(c.mesh);};
- const knee=new T.Vector3(),ankle=new T.Vector3(),spot={x:0,z:0},ripe=[0,.5,.2,.8,.4,.9];let k=0,clock=0;
+ const knee=new T.Vector3(),ankle=new T.Vector3(),spot={x:0,z:0},flat={pos:{x:0,y:0,z:0},normal:{x:0,y:1,z:0},nose:{x:1,y:0,z:0}},ripe=[0,.5,.2,.8,.4,.9];let k=0,clock=0;
  const DEEP=()=>(sea.uBig?.value as T.Vector4|undefined)?.x??1.5;
  type Joints=typeof surfer.pose.joints;
  /** Where a leg goes into the water: a small ring that comes and goes. */
@@ -77,7 +79,10 @@ export function createUnder(world:SurfWorld,surfer:ReturnType<typeof createSurfe
    const N=S.normal,P=S.pos,want=(S.phase==='sit'||S.phase==='paddle'||S.phase==='back'||S.phase==='kickout'&&S.pt>.6)&&N.y>.8?1:0;k=S.phase==='duck'?0:Math.max(0,Math.min(1,k+(want?dt*4:-dt*7)));
    const p=mine.wetPlane.value[0];p.set(N.x,N.y,N.z,N.x*P.x+N.y*P.y+N.z*P.z);mine.wetK.value[0]=k;const on=k>.01;
    if(limbs)limbs.visible=on&&!joined;if(body)body.visible=on&&S.phase==='back'&&S.pt<1.3;
-   const deep=DEEP(),shade=(slot:number,x:number,y:number,z:number,fx:number,fz:number,on_:number,n:{x:number;y:number;z:number})=>{if(on_<.02){surfer.wash.shade(slot,0,0,0,1,0,0);return;}throughWater(x,y,z,deep,lens,spot);surfer.wash.shade(slot,spot.x,y-(n.x*(spot.x-x)+n.z*(spot.z-z))/n.y,spot.z,fx,fz,on_,n);};
+   const deep=DEEP(),shade=(slot:number,x:number,y:number,z:number,fx:number,fz:number,on_:number,n:{x:number;y:number;z:number})=>{if(on_<.02){surfer.wash.shade(slot,0,0,0,1,0,0);return;}throughWater(x,y,z,deep,lens,spot);
+    // it lies metres nearer to you than the board: on the water that is THERE (on the board's own slope, drawn out that far, it cut through the sea as a hard grey plate or stood in the sky behind the crest)
+    const H=S.spec.H;if(seaNow&&(spot.x>5.4*H||spot.x<-5*H)){flat.pos.x=spot.x;flat.pos.y=0;flat.pos.z=spot.z;flat.nose.x=fx;flat.nose.z=fz;floatOn(flat,S,seaNow());on_*=T.MathUtils.smoothstep(Math.abs(spot.x)/H,5,7)*Math.min(1,2.2/deep)/* deep water keeps it faint */;surfer.wash.shade(slot,spot.x,flat.pos.y+.02,spot.z,fx,fz,on_,flat.normal);return;}
+    on_*=T.MathUtils.smoothstep(n.y,.955,.995);if(on_<.02){surfer.wash.shade(slot,0,0,0,1,0,0);return;}surfer.wash.shade(slot,spot.x,y-(n.x*(spot.x-x)+n.z*(spot.z-z))/n.y,spot.z,fx,fz,on_,n);};
    shade(0,P.x,P.y,P.z,S.nose.x,S.nose.z,k,N);legs(surfer.pose.joints,P,N,S.phase==='sit'||S.phase==='kickout'?k:0,0,dt);
    let any=false;const full=world.tier<2;let row=0;for(let i=0;i<PLANES-1;i++){const m=M.all[i],w=m.seen>0&&(m.phase==='sit'||m.phase==='paddle')&&m.normal.y>.8&&S.phase!=='duck'?m.seen:0;
     if(m.seen>0){theirs.wetPlane.value[row].set(m.normal.x,m.normal.y,m.normal.z,m.normal.x*m.pos.x+m.normal.y*m.pos.y+m.normal.z*m.pos.z);theirs.wetK.value[row]=w;row++;}

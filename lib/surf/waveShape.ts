@@ -137,7 +137,7 @@ export function waveTable(hollow: number): WaveTable {
  * frame with setWaveForm, everything else only asks waveAt, sideView, stageOf, crestHeight and their GLSL twins. Without a world it rests as at time 0.
  */
 export interface WaveForm {
-  /** six times four numbers, the shader's uForm: [0] crest, long lumps (per D, phase, share, how much is missing far ahead) [1] crest, short lumps, w = how far this wave has run out and sunk (0..0.94, written by whoever rides: rideSim.ts) [2] lip earlier / later [3] tunnel width; w = height of the bumps in H [4], [5] two bumps (along D, along t, phase) */
+  /** six times four numbers, the shader's uForm: [0] crest, long lumps (per D, phase, share, how much is missing far ahead) [1] crest, short lumps, w = how far this wave has run out and sunk (0..0.94, written by whoever rides: rideSim.ts) [2] lip earlier / later, w = how much of its steepness and foam a wave that was a swell a moment ago still has to grow (1 to 0, rideSim.ts) [3] tunnel width; w = height of the bumps in H [4], [5] two bumps (along D, along t, phase) */
   u: Float32Array;
 }
 const shared = globalThis as unknown as { __surfForm?: WaveForm };
@@ -156,7 +156,7 @@ export function setWaveForm(H: number, no = 0, clock = 0, lag = 0): void {
   const per = (m: number) => (T * H) / m, turn = (n: number, speed: number) => (((r(n) + clock * speed) % 1) + 1) % 1 * T;
   const k3 = per(13 + 5 * r(9)), big = Math.max(1, Math.sqrt(H / 5.8)); // on a giant they are longer and lower: who waits in front of it is thrown about enough
   // the lumps come towards the rider at about a third of the speed of the breaking point: high and low places are ridden through
-  u.set([per(c.span * big), turn(1, 0.105), c.long / big, Math.max(0.35, lag), per((11 + 3 * r(8)) * big), turn(2, 0.2), c.short / big, u[7], k3, turn(3, 0.16), Math.min(c.lip, 0.4 / k3), 0, per(19), turn(4, 0.09), c.breath, c.bump / H,
+  u.set([per(c.span * big), turn(1, 0.105), c.long / big, Math.max(0.35, lag), per((11 + 3 * r(8)) * big), turn(2, 0.2), c.short / big, u[7], k3, turn(3, 0.16), Math.min(c.lip, 0.4 / k3), u[11], per(19), turn(4, 0.09), c.breath, c.bump / H,
     per(7.3), 9, turn(5, 0.35), 0, per(4.4), -17, turn(6, 0.52), 0]);
 }
 if (!waveForm.u[0]) setWaveForm(9); // at rest: the form of the biggest wave, where the lens has least room
@@ -179,7 +179,8 @@ function bendSide(D: number, t: number, L: number, P: number[]): number {
 }
 
 /** Stage from D (2.4): straight lines between fixed places; the open tunnel is `tunnelLen` long. */
-export function stageOf(D: number, tunnelLen: number): number {
+export function stageOf(D: number, tunnelLen: number): number { return (1 - waveForm.u[11]) * grownStage(D, tunnelLen); }
+function grownStage(D: number, tunnelLen: number): number {
   const e = 1.7 + tunnelLen; D = lipD(D);
   if (D >= 5) return 0;
   if (D >= 0.6) return (5 - D) / 4.4;
@@ -192,7 +193,7 @@ export function stageOf(D: number, tunnelLen: number): number {
 
 /** d stage / d D (never positive). */
 export function stageSlope(D: number, tunnelLen: number): number {
-  const e = 1.7 + tunnelLen, k = lipSlope(D); D = lipD(D);
+  const e = 1.7 + tunnelLen, k = lipSlope(D) * (1 - waveForm.u[11]); D = lipD(D);
   if (D >= 5) return 0;
   if (D >= 0.6) return -k / 4.4;
   if (D >= -0.5) return -k / 1.1;
@@ -307,7 +308,7 @@ export const WAVE_GLSL = /* glsl */ `
 uniform vec4 uForm[6];
 float waveSoft(float q){ return q * q * (3.0 - 2.0 * q); }
 float waveLipD(float D){ return D + (1.0 - waveSoft(clamp((D - 0.9) / 1.5, 0.0, 1.0))) * uForm[2].z * sin(uForm[2].x * D + uForm[2].y); }
-float waveStage(float D, float L){
+float waveGrown(float D, float L){
   float e = 1.7 + L; D = waveLipD(D);
   if (D >= 5.0) return 0.0;
   if (D >= 0.6) return (5.0 - D) / 4.4;
@@ -317,8 +318,9 @@ float waveStage(float D, float L){
   if (D >= -e - 2.0) return 3.05 + 0.95 * (-e - D) / 2.0;
   return 4.0;
 }
+float waveStage(float D, float L){ return (1.0 - uForm[2].w) * waveGrown(D, L); }
 float waveStageSlope(float D, float L){
-  float e = 1.7 + L, q = clamp((D - 0.9) / 1.5, 0.0, 1.0), a = uForm[2].x * D + uForm[2].y, k = 1.0 + uForm[2].z * ((1.0 - waveSoft(q)) * uForm[2].x * cos(a) - 4.0 * q * (1.0 - q) * sin(a)); D = waveLipD(D);
+  float e = 1.7 + L, q = clamp((D - 0.9) / 1.5, 0.0, 1.0), a = uForm[2].x * D + uForm[2].y, k = 1.0 + uForm[2].z * ((1.0 - waveSoft(q)) * uForm[2].x * cos(a) - 4.0 * q * (1.0 - q) * sin(a)); D = waveLipD(D); k *= 1.0 - uForm[2].w;
   if (D >= 5.0) return 0.0;
   if (D >= 0.6) return -k / 4.4;
   if (D >= -0.5) return -k / 1.1;
