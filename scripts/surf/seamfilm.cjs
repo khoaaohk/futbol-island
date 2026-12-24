@@ -14,6 +14,8 @@ srv.listen(10358,'127.0.0.1',async()=>{const b=await chromium.launch({channel:'c
     W.step(1/60);T+=1/60;const hit={kickout:S.phase==='kickout'&&was!=='kickout',fall:S.phase==='fall'&&was!=='fall',wave:S.waveNo!==no,pass:S.x<0&&eta>=0&&(S.phase==='sit'||S.phase==='paddle'),abs:T>=(j.T||0)&&at<0,in:S.phase==='paddle'&&!S.letGo&&S.stands>0&&S.eta<3.3&&eta>=3.3}[j.from];if(hit&&++seen===(j.nth||1))at=T;was=S.phase;no=S.waveNo;eta=S.x;if(j.from==='in')eta=S.eta;};
    window.__to=(n,off,wave)=>{for(let i=0;i<60*200;i++){if(at>=0&&T>=at+off-1e-4){skip=false;W.step(1/6000);skip=true;const C=R.camera;L.textContent=`${j.tag} ${off.toFixed(2)}s ${S.phase} H${S.spec.H} x${S.x.toFixed(0)} D${S.D.toFixed(1)}`;return L.textContent+' '+W.stats.draws+' '+W.stats.triangles+' T'+T.toFixed(3);}tick();}return'never '+S.phase;};
   },j);
+  // a person waits seconds for the first wave, a film does not: let the picture under water be built first (cold: 1 = film without it)
+  if(!j.cold)console.log(j.tag,'under water ready:',await p.evaluate(async()=>{const R=window.__surfRide,W=R.world;for(let i=0;i<12;i++)W.step(1/60);for(let i=0;i<250;i++){if(R.duck?.world?.ready)return i;W.step(1/6000);await new Promise(r=>setTimeout(r,60));}return 'no';}));
   for(let i=0;i<(j.n||16);i++){const r=await p.evaluate(a=>window.__to(...a),[i,(j.start||0)+i*(j.every||.4)]);if(i===0||r.startsWith('never'))console.log(r);await p.waitForTimeout(j.bare?30:120);await p.screenshot({path:path.join(tmp,'z'+String(k++).padStart(3,'0')+'.jpg'),type:'jpeg',quality:86});if(r.startsWith('never'))break;}
   await c.close();}}catch(e){console.error(e.message);}
  await b.close();srv.close();clearTimeout(dead);
