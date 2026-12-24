@@ -141,7 +141,7 @@ export function humpbackModel():Built{
 const MANTA=[[0,.98,-1.02,.26,.15],[.32,1.02,-.95,.24,.14],[.62,.84,-.7,.17,.09],[1,.6,-.5,.105,.05],[1.45,.3,-.4,.065,.03],[1.9,-.08,-.43,.035,.018],[2.15,-.36,-.53,.018,.01],[2.3,-.66,-.7,.004,.004]] as const;
 const MZ=MANTA.map(r=>r[0]),mantaRow=(z:number)=>{let i=0;while(i<MZ.length-2&&MZ[i+1]<z)i++;return through(MANTA,i+(z-MZ[i])/(MZ[i+1]-MZ[i]));};
 /** Both meshes in ONE geometry: the coarse one first (index 0 .. far), then the fine one, so a school of near and far mantas is one draw. */
-export function mantaModel():{geometry:T.BufferGeometry;far:number;all:number}{
+export function mantaModel():TwoInOne{
  const wing:Patch={part:PART.body,S:(u,v)=>{const r=mantaRow(Math.min(2.3,Math.abs(u))),w=v*Math.PI*2,c=.5-.5*Math.cos(w),up=Math.sin(w)>=0,h=2.1*Math.sqrt(c)*(1-c)**.85;return [r[1]+(r[2]-r[1])*c,up?h*r[3]:-h*r[4],u];},
   us:[-2.3,-2.21,-2.07,-1.88,-1.66,-1.45,-1.23,-1.02,-.81,-.62,-.46,-.3,-.15,0,.15,.3,.46,.62,.81,1.02,1.23,1.45,1.66,1.88,2.07,2.21,2.3],vs:spread(0,1,16),fu:[-2.3,-1.45,-.62,0,.62,1.45,2.3],fv:spread(0,1,4),skin:(u,_v,p)=>[p[0],Math.abs(u),0]};
  const p:Patch[]=[wing];
@@ -150,8 +150,25 @@ export function mantaModel():{geometry:T.BufferGeometry;far:number;all:number}{
  p.push({part:PART.fin,S:(u,v)=>{const a=v*Math.PI*2,r=.055*(1-u*.88);return [-.86-u*2,.035+.02*Math.sin(u*3),0].map((q,k)=>q+(k===1?Math.cos(a)*r:k===2?Math.sin(a)*r:0)) as V3;},us:spread(0,1,8),vs:spread(0,1,6),fu:[0,1],fv:[0,1/3,2/3,1],skin:u=>[u*2,.5,u]});
  p.push(fin([[-.66,.08,0],[-.84,.18,0],[-.98,.21,0]],[[-.98,.03,0],[-1,.12,0],[-1.05,.2,0]],[.03,.02,.01],[0,0,1],3,6,{far:false}));
  p.push(...both(s=>ball(PART.eye,[.8,.035,.655*s],[.06,.05,.05],5,8,s)));
- const o=sink();for(const q of p)if(q.fu&&q.fv)put(o,q,q.fu,q.fv,false,10);const far=o.idx.length;for(const q of p)put(o,q,q.us,q.vs,true,0);
- return {geometry:geometry(o,new T.Sphere(new T.Vector3(-.4,0,0),3.2)),far,all:o.idx.length};
+ return twoInOne(p,new T.Sphere(new T.Vector3(-.4,0,0),3.2));
+}
+export type TwoInOne={geometry:T.BufferGeometry;far:number;all:number};
+function twoInOne(p:Patch[],sphere:T.Sphere):TwoInOne{const o=sink();for(const q of p)if(q.fu&&q.fv)put(o,q,q.fu,q.fv,false,10);const far=o.idx.length;for(const q of p)put(o,q,q.us,q.vs,true,0);return {geometry:geometry(o,sphere),far,all:o.idx.length};}
+
+// ------------------------------------------------------------------ reef shark
+/** A blacktip reef shark in the old shark's measures (3.5 long before its size of 1.7): blunt flat snout, high first back fin, long upper tail lobe. */
+const RS_BODY=[[1.42,.015,.012,.015,1],[1.36,.085,.04,.06,.9],[1.2,.165,.095,.115,.9],[1,.22,.155,.165,.92],[.7,.272,.23,.225,.95],[.3,.3,.285,.262,1],[-.15,.28,.275,.245,1],[-.6,.215,.215,.195,1],[-1.05,.135,.14,.135,1],[-1.4,.085,.085,.085,1],[-1.62,.06,.06,.06,1],[-1.78,.01,.015,.015,1]] as const;
+export function reefSharkModel():TwoInOne{
+ const p:Patch[]=[body(RS_BODY,[0,.5,1,2,3,4,5,6,7,8,9,11],12,[0,2,4,6,8,11],6)];
+ p.push(...both((s,m)=>fin(([[.6,-.12,.19],[.35,-.17,.5],[-.14,-.27,.9]] as V3[]).map(m),([[.22,-.14,.19],[.08,-.18,.44],[-.19,-.275,.89]] as V3[]).map(m),[.04,.026,.008],[.05,.95,.25*s],3,8,{flex:1,fu:1})));
+ p.push(fin([[.36,.2,0],[.12,.44,0],[-.16,.66,0]],[[-.14,.18,0],[-.11,.38,0],[-.2,.655,0]],[.045,.03,.01],[0,0,1],3,8,{flex:.2,fu:1}));
+ p.push(fin([[-.9,.13,0],[-1.02,.22,0],[-1.12,.26,0]],[[-1.1,.11,0],[-1.1,.18,0],[-1.17,.255,0]],[.02,.012,.005],[0,0,1],2,6,{far:false}));
+ p.push(fin([[-.92,-.12,0],[-1.04,-.21,0],[-1.16,-.26,0]],[[-1.12,-.1,0],[-1.13,-.18,0],[-1.2,-.255,0]],[.02,.012,.005],[0,0,1],2,6,{far:false}));
+ p.push(...both((s,m)=>fin(([[-.42,-.14,.12],[-.55,-.21,.24],[-.7,-.25,.31]] as V3[]).map(m),([[-.64,-.14,.1],[-.67,-.2,.2],[-.74,-.255,.3]] as V3[]).map(m),[.018,.012,.005],[0,.9,.4*s],2,6,{far:false,flex:.3})));
+ p.push(fin([[-1.5,.02,0],[-1.8,.29,0],[-2.14,.64,0]],[[-1.82,-.03,0],[-1.92,.2,0],[-2.17,.63,0]],[.045,.028,.01],[0,0,1],3,8,{flex:.8,fu:1}));
+ p.push(fin([[-1.5,-.01,0],[-1.74,-.2,0],[-1.98,-.4,0]],[[-1.82,.03,0],[-1.83,-.12,0],[-2,-.395,0]],[.04,.024,.01],[0,0,1],3,8,{flex:.6,fu:1}));
+ p.push(...both(s=>ball(PART.eye,[1.03,.035,.205*s],[.036,.036,.022],3,6,s)));
+ return twoInOne(p,new T.Sphere(new T.Vector3(-.35,0,0),2.2));
 }
 
 // ------------------------------------------------------------------ programs
@@ -160,6 +177,7 @@ export const PAINT={
  wsBack:'#23506f',wsFlank:'#3f84a3',wsBelly:'#f0f3ea',wsMark:'#e9f4ec',wsMouth:'#101b2c',
  hbBack:'#27364d',hbFlank:'#41597a',hbBelly:'#eef1ec',hbGroove:'#5f7890',hbKnob:'#4a6282',
  mtTop:'#17263b',mtTip:'#2f4f70',mtMark:'#eef3f0',mtBelly:'#f3f4ef',mtRim:'#5d7285',
+ rsBack:'#5e7078',rsFlank:'#8d9d9b',rsBelly:'#f2f3ea',rsTip:'#1a2027',
 } as const;
 const C=(k:keyof typeof PAINT)=>lin(PAINT[k]);
 const VERT_HEAD=`attribute vec3 aFar;attribute vec4 aSkin;varying vec4 vCrS;varying vec3 vCrP;varying vec3 vCrN;varying float vCrM;`;
@@ -191,13 +209,19 @@ if(aSkin.x>4.5&&aSkin.x<5.5){// the blow: puffs shoot up, open out, hang and thi
  ${ARC('y','uBeat.w','(-1.)')}
  ${ARC('z','uBeat.z','1.8')}
 }${VERT_END}`;
-const MANTA_VERT=`vCrS=aSkin;vCrP=position;vCrM=0.;vec3 cN=normal;
+/** Many on one draw: each keeps its coarse or its fine half by its own distance, melting between 24 and 36 m. */
+const MANY=`vCrS=aSkin;vCrP=position;vCrM=0.;vec3 cN=normal;float crD=distance(cameraPosition,(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz),crK=max(uCr.w,smoothstep(24.,36.,crD));bool crFar=aSkin.x>9.5,crGone=crFar?crK<1.:crK>=1.;vCrS.x-=crFar?10.:0.;transformed=mix(position,aFar,crK);`;
+const REEF_VERT=`${MANY}
+{float ph=uCr.x*2.7+aPhase+.5*sin(uCr.x*.37+aPhase*2.),A=.75+.35*sin(uCr.x*.23+aPhase*3.),t=max(0.,.75-transformed.x)/2.9,a=A*(.012+.34*t*t),q=ph+transformed.x*2.1,o=a*sin(q)+.018*A*sin(ph+2.2),sl=a*2.1*cos(q)-A*step(transformed.x,.75)*.2345*t*sin(q);
+ float fl=vCrS.w*step(.5,vCrS.x);if(abs(position.z)>.15)transformed.y+=fl*.07*sin(ph*.31);if(position.x<-1.45)o-=fl*.06*A*cos(q);
+ transformed.x-=transformed.z*sl;transformed.z+=o;cN=normalize(vec3(cN.x-cN.z*sl,cN.y,cN.z+cN.x*sl));}
+${VERT_END}`;
+const MANTA_VERT=`${MANY}
 #ifdef USE_INSTANCING_COLOR
 vCrT=instanceColor;
 #else
 vCrT=vec3(1.);
 #endif
-float crD=distance(cameraPosition,(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz),crK=max(uCr.w,smoothstep(24.,36.,crD));bool crFar=aSkin.x>9.5,crGone=crFar?crK<1.:crK>=1.;vCrS.x-=crFar?10.:0.;transformed=mix(position,aFar,crK);
 {float s=abs(transformed.z),w=smoothstep(.25,2.3,s),e=1.+.3*sin(uCr.x*.31+aPhase*1.7),q=uCr.x*1.55+aPhase+.35*sin(uCr.x*.47+aPhase)-s*.75+transformed.x*.45,a=.7*e*w*w,y=a*sin(q)+.1*w;
  float h=clamp((s-.25)/2.05,0.,1.),da=1.4*e*w*2.93*h*(1.-h),sl=clamp(da*sin(q)-a*.75*cos(q),-1.4,1.4)*sign(transformed.z);
  transformed.y+=y-.05*sin(uCr.x*1.55+aPhase-.6);transformed.z*=1.-.13*w*abs(sin(q));cN=normalize(vec3(cN.x-cN.y*a*.45*cos(q),cN.y,cN.z-cN.y*sl));
@@ -280,6 +304,18 @@ vec4 a=texture2D(uSfSea,vSeaA.xy+vec2(sN*.10+wp*.05,sN*.06)),b2=texture2D(uSfSea
 vec2 w2=(${back(0)}*(a.xy-.5)*${m.SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${m.SEA_LAYERS[1][3]})*.85+(r1.xy-.5)*.42*smoothstep(70.,20.,l);
 float face=dot(w2,V.xz),gleam=smoothstep(.02,.15,-.7*dot(w2,uSf[15].xy)-.5*face);c*=1.-.24*inw*smoothstep(.03,.16,face);c=mix(c,c+uSf[17]*.42,gleam*inw*(.55+.45*smoothstep(.2,2.,dw)));}`;
 }
+const REEF_PAINT=`
+if(part<.5){
+ float x=S.y,g=S.z,line=(.40+.035*sin(x*4.+.6)+.012*sin(x*13.))*mix(1.,.36,smoothstep(.2,-1.6,x));line=mix(line,.27,smoothstep(.9,1.35,x));float belly=smoothstep(line-.018,line+.022,g);
+ col=mix(${C('rsBack')},${C('rsFlank')},smoothstep(.02,.9,g/line));
+ col=mix(col,${C('rsBelly')},belly);
+ for(int i=0;i<5;i++){float at=.80-float(i)*.062;col=mix(col,${C('rsTip')},crLine(x+.03*cos(P.y*9.),at,.007)*smoothstep(-.13,-.09,P.y)*smoothstep(.11,.07,P.y)*step(.12,abs(P.z))*.85);}
+ // the mouth under the snout
+ float my=1.17-3.6*P.z*P.z;col=mix(col,${C('rsTip')},crLine(x,my,.012)*step(P.y,-.03)*smoothstep(.17,.14,abs(P.z))*.8);
+}else{
+ float reach=S.y,tip=0.,edge=0.;if(P.y>.2&&P.x>-.5){tip=smoothstep(.36,.40,reach);edge=smoothstep(.29,.33,reach);}else if(P.x<-1.4){tip=max(smoothstep(P.y>0.?.74:.44,P.y>0.?.80:.5,reach),smoothstep(.90,.95,S.z)*step(P.y,.1));edge=0.;}else{tip=P.x>-.35?smoothstep(.62,.68,reach):smoothstep(.14,.18,reach);}
+ col=mix(${C('rsBack')},${C('rsFlank')},S.z*.7);if(abs(P.z)>.1&&P.x>-.9)col=mix(${C('rsBelly')},col,smoothstep(-.1,.25,n.y));col=mix(col,${C('rsBelly')},edge*.85);col=mix(col,${C('rsTip')},tip);
+}`;
 /** Light, water, foam; the picture's own colours, after the tone mapping (as the sea's). */
 const finish=(paint:string,lid:string,gloss='.20')=>`{
 vec4 S=vCrS;vec3 P=vCrP,n=normalize(vCrN),V=normalize(cameraPosition-vVeilW),col=vec3(.5);float part=S.x,dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition),under=step(cameraPosition.y,VEIL_SEA);
@@ -306,15 +342,15 @@ if(part>4.5&&part<5.5){if(under>.5)discard;float h=crH(floor(gl_FragCoord.xy*.5)
 gl_FragColor=vec4(c,1.);}
 #include <colorspace_fragment>`;
 export type CreatureUniforms={uCr:{value:T.Vector4};uBeat:{value:T.Vector4}};
-export type CreatureKind='whale-shark'|'humpback'|'manta';
+export type CreatureKind='whale-shark'|'humpback'|'manta'|'reef-shark';
 /** One program per kind; the numbers of one animal (or of all mantas) in `u`. */
 export function creatureMaterial(kind:CreatureKind,u:CreatureUniforms):T.MeshBasicMaterial{
- const m=new T.MeshBasicMaterial({side:T.FrontSide,toneMapped:false,fog:false}),manta=kind==='manta',shark=kind==='whale-shark',extra=manta?'varying vec3 vCrT;varying float vCrUp;':shark?'':'varying float vCrUnder;';
- const own=manta?'attribute float aPhase;':'',more=manta?'vCrUp=normal.y;':shark?'':'vCrUnder=normal.y<0.?1.:0.;';
+ const m=new T.MeshBasicMaterial({side:T.FrontSide,toneMapped:false,fog:false}),manta=kind==='manta',shark=kind==='whale-shark',reef=kind==='reef-shark',many=manta||reef,extra=manta?'varying vec3 vCrT;varying float vCrUp;':shark||reef?'':'varying float vCrUnder;';
+ const own=many?'attribute float aPhase;':'',more=manta?'vCrUp=normal.y;':shark||reef?'':'vCrUnder=normal.y<0.?1.:0.;';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u,{uVeilTime:WATER_UNIFORMS.uWaterTime,uSf:SEA_SURF.m!.SEA_SURF_UNIFORMS.uSf,uSfSea:SEA_SURF.m!.SEA_SURF_UNIFORMS.uSfSea,uSfRip:SEA_SURF.m!.SEA_SURF_UNIFORMS.uSfRip});
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;'+SEA_VEIL_VERTEX_HEAD+VERT_HEAD+extra+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+SEA_VEIL_VERTEX+(manta?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':''));
-  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;uniform vec3 uSf[20];uniform sampler2D uSfSea,uSfRip;uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}\n${spotFn}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,manta?'.05':'.20'));
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;'+SEA_VEIL_VERTEX_HEAD+VERT_HEAD+extra+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:reef?REEF_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+SEA_VEIL_VERTEX+(many?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':''));
+  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;uniform vec3 uSf[20];uniform sampler2D uSfSea,uSfRip;uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}\n${spotFn}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:reef?REEF_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:reef?`.034,${C('rsFlank')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,many?'.06':'.20'));
  };
  m.customProgramCacheKey=()=>'sea-creature-1-'+kind;return m;
 }
@@ -376,15 +412,15 @@ export type WhaleActor=ReturnType<typeof whaleActor>;
 
 // ------------------------------------------------------------------ mantas
 export const NEAR_SCHOOL=64;
-let manta:ReturnType<typeof mantaModel>|null=null;
-/** The mantas' shared dress: one shape (coarse and fine in one index: `dress` keeps each group's phases), one program. */
-export function mantaSchool(){
- const m=manta??=mantaModel(),u=creatureUniforms(),material=creatureMaterial('manta',u),made:T.BufferGeometry[]=[];
+const shapes:{manta:TwoInOne|null;'reef-shark':TwoInOne|null}={manta:null,'reef-shark':null};
+/** The shared dress of mantas or reef sharks: one shape (coarse and fine in one index: `dress` keeps each group's phases), one program. */
+export function schoolOf(kind:'manta'|'reef-shark'){
+ const m=shapes[kind]??=kind==='manta'?mantaModel():reefSharkModel(),u=creatureUniforms(),material=creatureMaterial(kind,u),made:T.BufferGeometry[]=[];
  const tier=()=>{const weak=effectiveTier()>1;u.uCr.value.w=weak?1:0;for(const g of made)g.setDrawRange(0,weak||g.userData.away?m.far:m.all);};
  const off=subscribeHeatTier(tier);
  return {material,uniforms:u,model:m,
-  dress(old:T.BufferGeometry){const g=new T.BufferGeometry();for(const n of ['position','normal','aFar','aSkin'])g.setAttribute(n,m.geometry.getAttribute(n));g.setAttribute('aPhase',old.getAttribute('aPhase'));g.setIndex(m.geometry.index);g.boundingSphere=m.geometry.boundingSphere;made.push(g);tier();return g;},
-  turn(t:{yawS:number;lean:number;loop:{speed:number}},yaw:number,dt:number){if(!(t.yawS===t.yawS)){t.yawS=yaw;return;}if(dt<=0)return;const d=wrap(yaw-t.yawS)*(1-Math.exp(-dt*1.6));t.yawS=wrap(t.yawS+d);t.lean+=(clamp(-d/dt*1.7,-.6,.6)-t.lean)*(1-Math.exp(-dt*1.1));},
+  dress(phases:T.BufferAttribute|T.InterleavedBufferAttribute){const g=new T.BufferGeometry();for(const n of ['position','normal','aFar','aSkin'])g.setAttribute(n,m.geometry.getAttribute(n));g.setAttribute('aPhase',phases);g.setIndex(m.geometry.index);g.boundingSphere=m.geometry.boundingSphere;made.push(g);tier();return g;},
+  turn(t:{yawS:number;lean:number;loop:{speed:number}},yaw:number,dt:number){if(!(t.yawS===t.yawS)){t.yawS=yaw;return;}if(dt<=0)return;const d=clamp(wrap(yaw-t.yawS)*(1-Math.exp(-dt*1.6)),-dt*1.2,dt*1.2);t.yawS=wrap(t.yawS+d);t.lean+=(clamp(-d/dt*1.7,-.6,.6)-t.lean)*(1-Math.exp(-dt*1.1));},
   /** A school this far from the player (NEAR_SCHOOL m; the camera is never more than some 20 m from them) draws only its coarse mantas. */
   away(g:T.BufferGeometry,d:number){const a=d>NEAR_SCHOOL;if(a!==!!g.userData.away){g.userData.away=a;g.setDrawRange(0,a||effectiveTier()>1?m.far:m.all);}},
   blend:(s:number)=>ease(0,.28,s)*(1-ease(.72,1,s)),

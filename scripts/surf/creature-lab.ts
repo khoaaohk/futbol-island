@@ -12,6 +12,7 @@ import {islandSeaFoam} from '../../lib/graphics/islandSea';
 import * as kit from '../../lib/graphics/seaCreaturesKit';
 import {CREATURES} from '../../lib/graphics/seaCreatures';
 import {createWhaleShark} from '../../lib/graphics/whaleShark';
+import {createCaySharks} from '../../lib/graphics/caySharks';
 import {createCayMantas} from '../../lib/graphics/cayMantas';
 const old=/[?&]old=1/.test(location.search);SEA_SURF.m=text;if(old)CREATURES.wait=Promise.resolve();else CREATURES.kit=kit;
 const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.debug.onShaderError=(gl,p,v,f)=>{const bad=(s:WebGLShader)=>{const log=gl.getShaderInfoLog(s)||'';const src=(gl.getShaderSource(s)||'').split('\n');const n=+(/ERROR: \d+:(\d+)/.exec(log)?.[1]??0);return log.slice(0,300)+' >> '+(src[n-1]??'').slice(0,300);};console.error('SHADER',bad(v),bad(f));};
@@ -25,10 +26,11 @@ const loop=(rx:number,rz:number)=>({id:'lab',speed:.8,points:Array.from({length:
 type Lab={mesh:T.Object3D;step:(dt:number)=>void;at:()=>T.Matrix4;tris:()=>number;raw?:unknown;dispose:()=>void};
 const frustum=new T.Frustum(),all=()=>{const m=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);return frustum.setFromProjectionMatrix(m);};
 let cur:Lab|null=null,mode='day';
-function make(kind:'whale-shark'|'humpback'|'manta'):Lab{
+function make(kind:'whale-shark'|'humpback'|'manta'|'reef-shark'):Lab{
  cur?.dispose();const at=new T.Matrix4();
  if(kind==='manta'){const L={...loop(14,8),speed:1.35,island:'lab'},m=createCayMantas(scene,{phone:false,groups:[{island:'lab',loops:[L]}],name:'lab'}),r=m.islands[0];r.under.frustumCulled=false;r.next=1e9;
   return cur={mesh:m.root,raw:m,step:dt=>{{const f=all();f.intersectsSphere=()=>true;m.update(dt,false,f,{x:0,z:-400});};r.under.updateMatrixWorld();},at:()=>{r.under.getMatrixAt(0,at);return at;},tris:()=>0,dispose:()=>m.dispose()};}
+ if(kind==='reef-shark'){const c=createCaySharks(scene,{loops:[{...loop(16,9),speed:1.5,region:'causeway'}] as never}),r=c.regions[0];r.bodies.frustumCulled=false;return cur={mesh:c.root,raw:c,step:dt=>{const cm=cam.clone();cm.position.set(0,60,-399);cm.lookAt(0,0,-400);cm.updateMatrixWorld();c.update(dt,false,cm,{x:0,z:-400});},at:()=>{r.bodies.getMatrixAt(0,at);return at;},tris:()=>0,dispose:()=>c.dispose()};}
  const w=createWhaleShark(scene,{loop:loop(40,14),id:'lab',kind,start:.1});w.mesh.frustumCulled=false;return cur={mesh:w.mesh,raw:w,step:dt=>{const f=all();f.intersectsSphere=()=>true;w.update(dt,false,f,{x:0,z:-400});},at:()=>w.mesh.matrix,tris:()=>(w.mesh.geometry.index?.count??w.mesh.geometry.getAttribute('position').count)/3,dispose:()=>w.dispose()};
 }
 /** eye and target in the animal's own frame (metres); how: dry | swim | sea; lift moves the animal up out of the water for the dry view */
