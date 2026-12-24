@@ -89,9 +89,10 @@ void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004|
  N=normalize(N+vec3(st.g-.5,0.,fo.g-.5)*.35);if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  float fl=1.-max(dot(N,V),0.),sun=max(dot(N,uSf[11]),0.),steep=max(lip,.35*smoothstep(-5.,-1.,br)),up=y+.45*(st.r-.5);
  // clear water: the body's colour, deep only in the hollow of a wave that stands, the light through its thin top; long strokes drawn up the face
- /* the water it stands in, not the open sea's teal: only the hollow under a lip goes a shade deeper */vec3 c=mix(mix(uSf[21],uSf[2],.55+.25*lip),uSf[1],front*steep*smoothstep(.62,.05,up)*.50);c=mix(c,mix(uSf[17],uSf[2],.55*lip),smoothstep(.35,1.,up)*(.30+.55*front));
- c+=uSf[17]*front*smoothstep(.55,.72,st.r)*smoothstep(.1,.6,y)*.22;
- c=mix(c,mix(uSf[19],uSf[5],.5*N.y),fl*fl*fl*.5*(1.-.75*front));c+=uSf[6]*sun*sun*(.05+.30*smoothstep(.60,.80,st.r))*(1.-.5*front);
+ /* at sunset and at night the light on it stays near the water's own colour: pure gold beside the dark hollow stood as an orange bar (Dec 24) */float dk=min(uSf[12].x*2.,1.);vec3 G=mix(uSf[17],uSf[21],.68*dk);
+ /* the water it stands in, not the open sea's teal: only the hollow under a lip goes a shade deeper */vec3 c=mix(mix(uSf[21],uSf[2],.55+.25*lip),uSf[1],front*steep*smoothstep(.62,.05,up)*(.50-.28*dk));c=mix(c,mix(G,uSf[2],.55*lip),smoothstep(.35,1.,up)*(.30+.55*front));
+ c+=G*front*smoothstep(.55,.72,st.r)*smoothstep(.1,.6,y)*.22;
+ c=mix(c,mix(uSf[19],uSf[5],.5*N.y),fl*fl*fl*(.5-.32*dk)*(1.-.75*front));c+=uSf[6]*sun*sun*(.05+.30*smoothstep(.60,.80,st.r))*(1.-.5*front)*(1.-.6*dk);
  // froth: a torn thread on the lip as it goes over, pours down the face in tongues, then the whole bank is closed froth; behind it stays on the water, opens and thins
  float reachd=clamp((br+.55+1.1*(st.g-.5))*.85,0.,1.),pour=smoothstep(1.04-1.3*reachd,1.14-1.3*reachd,y+.30*(fo.g-.5))*lip,old=smoothstep(2.,7.,br),
  back=(1.-front)*bank*exp(min(x,0.)*mix(.45,.8,old)),life=clamp(max(max(front*max(pour,bank*(1.-.30*old)),back*(.98-.25*old))*(.35+.65*vB.w),.86*lip*smoothstep(.84,1.,y)*step(-.7,br)),0.,1.);

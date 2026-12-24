@@ -23,7 +23,7 @@ export function floorSteps(data:Uint16Array,w:number,h:number,x0:number,z0:numbe
  const rowsOf=(C:number,at:(i:number,j:number)=>void):[number,(k:number)=>void]=>{const i0=Math.floor(x0/C),i1=Math.ceil((x0+w*step)/C),j0=Math.floor(z0/C),n=Math.ceil((z0+h*step)/C)-j0+1;return[n,k=>{for(let i=i0;i<=i1;i++)at(i,j0+k);}];};
  // broad shapes on an 8 m lattice
  const L=4,W=Math.ceil(w/L)+2,B=Math.ceil(h/L)+2,wide=new Float32Array(W*B),fine=new Float32Array(W*B);
- /* R, three soft passes each way */const S=[new Float32Array(w*h),new Float32Array(w*h)] as const,r=4;
+ /* R, three soft passes each way */const S=[new Float32Array(w*h),new Float32Array(w*h)] as const,r=9;
  const blur=(n:number,row:(v:number)=>void):[number,(k:number)=>void]=>[n,row],pass=(a:Float32Array,b:Float32Array,o:number,d:number,n:number)=>{let t=0;const q=(i:number)=>a[o+d*Math.min(n-1,Math.max(0,i))];for(let i=-r;i<=r;i++)t+=q(i);for(let i=0;i<n;i++){b[o+d*i]=t/(2*r+1);t+=q(i+r+1)-q(i-r);}};
  const jobs:[number,(k:number)=>void][]=[
   blur(h,v=>{for(let u=0,n=v*w;u<w;u++,n++)S[0][n]=from(data[n*4]);}),...[0,1,2].flatMap(()=>[blur(h,v=>pass(S[0],S[1],v*w,1,w)),blur(w,u=>pass(S[1],S[0],u,w,h))]),
@@ -31,7 +31,7 @@ export function floorSteps(data:Uint16Array,w:number,h:number,x0:number,z0:numbe
   rowsOf(9.2,(i,j)=>{if(patchAt(f,i,j,p)&&p.sort!==3)splat(1);}),
   [h,v=>{const V=v/L,j=Math.floor(V),t=V-j;for(let u=0;u<w;u++){const n=v*w+u,o=n*4,d=from(data[o]);if(d<FLOOR.lee[0])continue;
    const U=u/L,i=Math.floor(U),s=U-i,mix=(a:Float32Array)=>(a[j*W+i]*(1-s)+a[j*W+i+1]*s)*(1-t)+(a[(j+1)*W+i]*(1-s)+a[(j+1)*W+i+1]*s)*t,rim=sm(1,FLOOR.rim,Math.min(u,v,w-1-u,h-1-v)),lee=sm(FLOOR.lee[0],FLOOR.lee[1],d),k=sm(FLOOR.free[0],FLOOR.free[1],d);
-   {const K=sm(FLOOR.round[0],FLOOR.round[1],d)*rim;if(K>0){const a=mix(wide),b=mix(fine),e=Math.max(FLOOR.round[0],d+(S[0][n]-d)*K);data[o]=to(e+Math.min(e,24)*K*sm(3,11,d)*Math.max(-.45,Math.min(.7,(a-.5)*1.3+(b-.5)*1.1)));}}
+   {const K=sm(FLOOR.round[0],FLOOR.round[1],d)*rim;if(K>0){const a=mix(wide),b=mix(fine),e=Math.max(FLOOR.round[0],d+(S[0][n]-d)*K);data[o]=to(e+Math.min(e,24)*K*sm(3,9,d)*Math.max(-.5,Math.min(.8,(a-.5)*1.6+(b-.5)*1.0)));}}
    if(d>FLOOR.out[0]){const x=x0+(u+.5)*step,z=z0+(v+.5)*step,e=Math.min(1,.62*sm(FLOOR.out[0],FLOOR.out[1],d)*(reefPlanAt(x,z)+.7));if(e>R[n]){R[n]=e;H[n]=clearWinNoise(x,z,.03,.05,29);}}
    data[o+3]=to(from(data[o+3])*(1-lee)+(2+R[n]*rim)*lee);if(k<=0)continue;
    // bars run along the coast and break up; between them the sea reaches in

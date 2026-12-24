@@ -27,7 +27,7 @@ const CHECK_MS=250,SEE=370,/** m round a pill's spot */REACH=4.2,SEA_Y=-.43,/** 
 /** Where a deck point is in the world. */
 export const deckToWorld=(x:number,z:number)=>({x:POINT.x+x,z:POINT.z+z});
 /** How far (m) the sheet goes past the place one may fly to, on every side: more than the camera sees (about 1020 m), and what a camera hangs back. Dec 24: from the far west, looking down, the sky showed past its corner. */
-export const SEA_PAST=1160;
+export const SEA_PAST=1400;
 /** The ocean's sheet reaches past every view from everywhere one may fly; its ripples keep their size and their place. */
 export function stretchOcean(scene:T.Object3D):boolean{const o=scene.getObjectByName('surrounding-ocean') as T.Mesh|undefined,g=o?.geometry;if(!o||!g||o.userData.surfNorth)return false;
  const p=g.getAttribute('position'),uv=g.getAttribute('uv');if(!p||!uv||p.count!==4)return false;g.computeBoundingBox();const b=g.boundingBox!,w=b.max.x-b.min.x,h=b.max.y-b.min.y,F=FLIGHT_BOUNDS,cx=o.position.x,cz=o.position.z;
