@@ -25,7 +25,7 @@
 export const CONTENT={/** m of content distance per m of camera height above `from` */k:4,from:8,/** haze starts at this x the content distance */fogNear:.55,
  /** ground overlays drawn to this x the content distance (CAM-P0h: 1.6, was 2.2: paths / sand / asphalt end at ~15 % haze; desktop
   *  flying over the west park drew 70 ground batches 400-700 m out) */ground:1.6,groundPhone:1.6,
- /** CAM-P0h: the far land (Summit Isle's hill / sand, the base grass tiles, the shore water's strips) drawn to this many m (never under the
+ /** CAM-P0h: the base grass tiles and the shore water's strips (the land itself: never cut, LAND below) drawn to this many m (never under the
   *  ground distance): past it the haze is ~60 % and the sea frame + haze carry the horizon */landPhone:600,landDesk:900,
  /** CAM-P0h: the stadium's BAKED dress over its footprint drawn to this x the content distance (was: never hidden); the bowl's own shell
   *  (stadium2-*) stays to the far plane */stadium:1.5,/** bounding radius (m) above which a group is not "content" (land, sea, the bowl) */big:60,
@@ -169,6 +169,10 @@ export const LANDMARKS:ReadonlySet<string>=new Set(['s2-globe-far','east-pier-li
 export const GLOBE_ROOT=/^s2-globe(-rim|-screens|-water)?$/;
 export const isLandmark=(n:{name:string;userData?:Record<string,unknown>})=>LANDMARKS.has(n.name)||n.userData?.landmark===true;
 const keyOf=(m:unknown)=>{const k=m as {customProgramCacheKey?:()=>string;name?:string}|undefined;if(!k||Array.isArray(m))return '';try{return (k.name||'')+'|'+(k.customProgramCacheKey?k.customProgramCacheKey():'');}catch{return '';}};
+/** FAR-LAND (owner Dec 24 2026, his iPhone on the live site, flying in from the surf deck: "island is not loading fully", "when you get
+ *  close it does"): the shape of the land (LAND: Summit Isle's hill / sand, Coral Cay's land and shore: ~12 draws, always in memory) was
+ *  cut at landPhone (600 m) tile by tile, so 600-780 m out one hill tile of eight stood alone with a straight cut, or none, while the
+ *  small things on it floated. It is KEEP now: drawn to the camera's far plane, where the haze has taken it, on every tier. */
 const GROUND=/ground-tint|park-pond/,LAND=/summit-isle-(hill|sand|ground)|ground-tint-(land|grass-edge)\b/;
 /** CAM-P0h (the draw lists at the west park, the street, the field, Coral Cay; camp0h/logs): drawn to the horizon before, not content:
  *  the shore water's ~30 strips and the base grass tiles (far land: kind 3); the catenary spans (~13 long thin meshes: content by name,
@@ -218,7 +222,7 @@ export function createContentGate(o:{/** FAR-4: the whole-island tier (baked bat
   const dyn=(n:Node,d=0):boolean=>n.isInstancedMesh&&(n as unknown as {frustumCulled?:boolean}).frustumCulled===false||d<4&&n.children.some(c=>dyn(c,d+1));
   let steps=0;for(const c of sc.children.slice()){if(++steps%16===0)yield;if(c.isLight||c.isCamera||own.has(c)||c.name===TRAIN_ROOT)continue;/* CAM-P0k (owner 207: the exhibition's pitch was empty from the rim): the players' batches (playerBatch: frustumCulled off, refilled each frame wherever the players are; their sphere is stale) are never content */if(c.isInstancedMesh&&(c as unknown as {frustumCulled?:boolean}).frustumCulled===false)continue;if(c.name==='sky-dome'){const u=(c.material as {uniforms?:{uSoft?:{value:number}}}|undefined)?.uniforms?.uSoft;sky=u??null;continue;}
    if(FAR_LAND.test(c.name)){for(const u of c.children)put(u,3,true);continue;}if(KEEP.test(c.name)||isLandmark(c))continue;/* REL-10: the whole tier draws the full globe from anywhere */if(o.whole&&GLOBE_ROOT.test(c.name))continue;
-   if(c.name.startsWith('island-chunk')){if(c.isMesh){const k=keyOf(c.material);put(c,LAND.test(k)?3:GROUND.test(k)?2:1,true);}continue;}
+   if(c.name.startsWith('island-chunk')){if(c.isMesh){const k=keyOf(c.material);/* FAR-LAND (owner Dec 24): a hill is never content */if(LAND.test(k))continue;put(c,GROUND.test(k)?2:1,true);}continue;}
    const s=sphereOf(c);if(!s)continue;
    if(s.r<=CONTENT.big){if(!dyn(c))put(c,1,false);continue;}
    /* a wide root (the cars, the townsfolk, the boats): its direct children are the units */
