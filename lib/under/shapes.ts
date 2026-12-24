@@ -16,6 +16,7 @@ export const FOOT=1.6;
 const W:V3=[1,1,1];
 export class Shape{
  pos:number[]=[];col:number[]=[];m:number[]=[];p:number[]=[];idx:number[]=[];
+ /** What is added now is only in the full model: it grows out of the body as you come nearer (field.ts knows it by its slot, a little beside 0, .5 and 1). */more=false;
  /** Corners that lie on one another (a seam): they share one normal. */
  private twin:number[]=[];
  /** Corners whose light is that of a round thing: from, to, middle, how much. */
@@ -23,7 +24,7 @@ export class Shape{
  get n(){return this.pos.length/3;}
  v(x:number,y:number,z:number,k:number,P:Paint,u=0,v=0){
   const c=P.c??W,f=(r:[number,number]|undefined,d:number)=>r?r[0]+(r[1]-r[0])*k:d;
-  this.pos.push(x,y,z);this.col.push(c[0],c[1],c[2]);this.m.push(P.slot??0,f(P.tip,0),f(P.ao,1),f(P.sway,0));this.p.push(u*(P.ps??1),v*(P.ps??1),P.pat??0);return this.n-1;}
+  this.pos.push(x,y,z);this.col.push(c[0],c[1],c[2]);const s=P.slot??0;this.m.push(this.more?s>.9?.88:s+.12:s,f(P.tip,0),f(P.ao,1),f(P.sway,0));this.p.push(u*(P.ps??1),v*(P.ps??1),P.pat??0);return this.n-1;}
  quad(a:number,b:number,c:number,d:number){this.idx.push(a,b,c,a,c,d);}
  /** A soft lump. `low` cuts it flat under that height (0..1 of the ball, 0 = whole). */
  blob(at:V3,r:V3,P:Paint,o:{seg?:number;rings?:number;rough?:number;freq?:number;seed?:number;low?:number;ridge?:number}={}){
