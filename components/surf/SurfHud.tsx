@@ -27,6 +27,9 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
  const state=useRef({thumb:-1,ox:0,oy:0,px:0,py:0,button:-1,fresh:true,keys:new Set<string>()}).current;
  const before=()=>ride.state.phase!=='ride'&&ride.state.phase!=='popup'&&ride.state.phase!=='air';
  const hold=()=>{ride.input.touch=state.thumb>=0;ride.input.hold=state.button>=0||state.keys.has(' ')||state.thumb>=0&&!state.fresh&&before();};
+ /** iPhones answer a long press with their own magnifier and take the finger away from the game. Only a stopped touchstart prevents that (React's own is passive). The buttons that are tapped (camera, Done) keep theirs. */
+ const root=useRef<HTMLDivElement>(null);
+ useEffect(()=>{const el=root.current;if(!el)return;const keep=(e:TouchEvent)=>{const t=e.target as Element|null;if(e.cancelable&&t?.closest('[data-surf-hold]'))e.preventDefault();};el.addEventListener('touchstart',keep,{passive:false});return()=>el.removeEventListener('touchstart',keep);},[]);
  useEffect(()=>{const at={x:0,y:0,k:1,now:false};let was='',seen=-1,named=-1,off=0,gone=0,shown='';const points=(v:number)=>v.toLocaleString('en-US');
   return ride.onDraw(()=>{const S=ride.state;
    // the thumb that paddled becomes the steering thumb only after it was lifted
@@ -49,8 +52,8 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
   ride.input.x=clamp(dx/REACH);ride.input.y=clamp(-dy/REACH);if(knob.current){knob.current.style.opacity='1';knob.current.style.transform=`translate(${state.ox}px,${state.oy}px)`;knob.current.style.setProperty('--x',`${Math.max(-REACH,Math.min(REACH,dx))}px`);knob.current.style.setProperty('--y',`${Math.max(-REACH,Math.min(REACH,dy))}px`);}};
  const lift=(e:PointerEvent)=>{if(e.pointerId!==state.thumb)return;state.thumb=-1;ride.input.dive=false;/* DUCK hook */ride.input.x=ride.input.y=0;hold();if(knob.current)knob.current.style.opacity='0';};
  const release=(e:PointerEvent)=>{if(e.pointerId!==state.button)return;state.button=-1;hold();};
- return <div className={styles.root} data-surf-hud={v.button}>
-  <div className={styles.surface} role="application" aria-label="Surfing. Hold to paddle, let go to stand up, then slide to steer" data-surf-surface=""
+ return <div ref={root} className={styles.root} data-surf-hud={v.button}>
+  <div data-surf-hold="" className={styles.surface} role="application" aria-label="Surfing. Hold to paddle, let go to stand up, then slide to steer" data-surf-surface=""
    onPointerDown={e=>{if(e.button!==0||state.thumb>=0)return;ride.skip();state.thumb=e.pointerId;state.ox=state.px=e.clientX;state.oy=state.py=e.clientY;state.fresh=!before();try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a made-up pointer */}hold();}}
    onPointerMove={e=>{if(e.pointerId===state.thumb)steer(e);}} onPointerUp={lift} onPointerCancel={lift} onContextMenu={e=>e.preventDefault()}/>
   <div ref={ring} className={styles.ring} aria-hidden="true" data-surf-ring=""><i/><b/></div>
@@ -66,7 +69,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
   <p ref={gain} className={styles.gain} data-surf-gain="" aria-hidden="true"/>
   <p ref={trick} className={styles.trick} data-surf-trick="" aria-hidden="true"><b/><span/></p>
   <div ref={say} role="status" className={styles.say} data-low={v.tunnel||undefined} hidden={named>0/* the view's name first */}>{v.line&&<p key={v.line} className={styles.line} data-surf-line="">{v.line}</p>}</div>
-  <button type="button" className={styles.big} data-surf-button={v.button} aria-label={v.button==='low'?'Slow down for the tunnel (hold)':v.button==='grab'?'Grab the board (hold)':v.button==='pass'?'Pass the ball now':v.button==='hold'?'Pass the ball: wait for the raised arm':v.button==='letgo'?'Let go to stand up':v.button==='dive'?'Dive under the wave (hold)'/* DUCK hook */:'Paddle (hold)'} aria-hidden={v.button==='none'}
+  <button type="button" data-surf-hold="" className={styles.big} data-surf-button={v.button} aria-label={v.button==='low'?'Slow down for the tunnel (hold)':v.button==='grab'?'Grab the board (hold)':v.button==='pass'?'Pass the ball now':v.button==='hold'?'Pass the ball: wait for the raised arm':v.button==='letgo'?'Let go to stand up':v.button==='dive'?'Dive under the wave (hold)'/* DUCK hook */:'Paddle (hold)'} aria-hidden={v.button==='none'}
    onPointerDown={e=>{if(e.button!==0)return;state.button=e.pointerId;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a made-up pointer */}hold();}} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onContextMenu={e=>e.preventDefault()}
    onKeyDown={e=>{if((e.key===' '||e.key==='Enter')){e.preventDefault();state.keys.add(' ');hold();}}} onKeyUp={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();state.keys.delete(' ');hold();}}}>
    <svg viewBox="0 0 48 40" aria-hidden="true">{v.button==='low'?<path fill="currentColor" d="M2 36c6-1 8-8 10-15C15 10 24 3 33 4c8 1 12 7 12 13-3-5-9-6-12-2-4 6 1 13 12 14v7z"/>:v.button==='pass'||v.button==='hold'?<g {...LINE} strokeWidth="3"><circle cx="24" cy="20" r="15"/><path fill="currentColor" d="m24 13 6.6 4.8-2.5 7.8h-8.2l-2.5-7.8z"/><path d="M24 5v8m13.900 2.500-7.300 2.300M32.500 32l-4.400-6.400M15.500 32l4.400-6.400M10.100 15.500l7.300 2.300"/></g>:v.button==='grab'?<g {...LINE} strokeWidth="4"><path d="M5 31C14 37 34 37 43 31"/><path d="M24 4v21m-8-8 8 8 8-8"/></g>:v.button==='dive'?<g {...LINE} strokeWidth="4"><path d="M3 12c5-5 9-5 14 0s9 5 14 0 9-5 14 0"/><path d="M24 17v18m-8-8 8 8 8-8"/></g>/* DUCK hook */:v.button==='letgo'?<g {...LINE} strokeWidth="4"><path d="M24 34V8M12 19 24 7l12 12"/></g>:<g {...LINE} strokeWidth="4"><path d="M4 28c5-5 9-5 14 0s9 5 14 0 9-5 12-1"/><path d="M10 16c6-10 18-12 26-3"/><path d="m37 5 0 9-9 0"/></g>}</svg>
