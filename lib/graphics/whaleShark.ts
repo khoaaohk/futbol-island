@@ -13,6 +13,7 @@
 //  - Moves only inside the island's frame update (world.updateSharks → updateCoralCay), only within 140 m of the player with its
 //    loop on screen; beyond 260 m it is hidden entirely (no draw). Frozen frames (dt 0) and reduced motion / static ambience
 //    (heat tiers 3–4) upload nothing. No per-frame allocations, no loop, timer or audio of its own.
+import {SEA_SURF} from './seaSurf';
 import * as T from 'three';
 import {RIDE_BACK,RIDE_BANK,RIDE_RISE,type RideFriend} from '../town/water/animalRides';
 import {WHALE_SHARK_LOOP} from '../town/summitSeaLife';
@@ -100,7 +101,7 @@ function addShaders(material:T.Material,uniform:{value:number},kind:WhaleKind='w
   // The sweep + pattern are the whale's own; the depth trick, veil, light bands, rim fade and wobble are the shared seaVeil.ts.
   patchSeaVeil(shader,uniform,{fade:false/* Oct 20 2026: no rim alpha (it made the body and fins glassy) */,vertexHead:'uniform float uWhaleTime;varying vec3 vWhaleLocal;',vertexAnim:hump?HUMP_SWIM:TAIL_SWEEP,
    fragmentHead:'varying vec3 vWhaleLocal;\nfloat wsHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+(comic?CS_FRAG_HEAD:''),
-   colorBody:comic?(hump?COMIC_HUMPBACK:COMIC_WHALE_SHARK):hump?HUMP_PATTERN:PATTERN_FRAGMENT});};
+   colorBody:comic?(hump?COMIC_HUMPBACK:COMIC_WHALE_SHARK):hump?HUMP_PATTERN:PATTERN_FRAGMENT});SEA_SURF.m?.surfVeil(shader);};
  material.customProgramCacheKey=()=>(hump?'humpback-3d':'whale-shark-3d')+(comic?'-comic':'');
 }
 

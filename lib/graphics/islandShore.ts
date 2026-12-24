@@ -516,7 +516,7 @@ export function shoreWaterMaterial(noise:T.Texture|null):T.MeshLambertMaterial{
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;'+SRC.vary+'uniform sampler2D uWaterNoise;uniform float uSunGlitter;\n'+seaClear(SHORE_GLSL)+CLEAR_WIN_GLSL+SHORE_FOAM_GLSL)
     .replace('#include <map_fragment>',()=>SRC.frag)
     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=waterLight*vec3(1.,.97,.9)+waterGlow;');
-   if(isea&&SEA_SURF.m){Object.assign(shader.uniforms,SEA_SURF.m.SEA_SURF_UNIFORMS);shader.fragmentShader=SEA_SURF.m.seaSurfStrip(shader.fragmentShader);}
+   if(isea)SEA_SURF.m?.surfStrip(shader);
   };
   material.customProgramCacheKey=()=>isea?'island-shore-strip-isea1'+(SEA_SURF.m?'-surf':''):'island-shore-strip-v7';
   return material;

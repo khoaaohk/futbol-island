@@ -20,6 +20,10 @@ export const inSurfSea=(z:number)=>z<-322;
 type PinProps=SVGProps<SVGGElement>;
 /** The pin: a small wave with the place's name. `go` = IslandOverview's own button properties. */
 export function pointPin(go:PinProps,small:boolean,ink:string,k=1):ReactNode{const r=small?5.4:11*k,w=small?34:78*k,h=small?11:22*k,y=r+(small?3:5*k);
+ // on the small map: the deck is a small deck in its pale water, not a sign
+ if(small)return <g key="surf-point" data-surf-pin="" {...go} transform={`translate(${POINT.x} ${POINT.z})`}>
+  <ellipse rx="30" ry="24" fill="#7fb2bd"/><ellipse rx="19" ry="15" fill="#b5d6cc"/><rect x={-POINT.w/2} y={-POINT.d/2} width={POINT.w} height={POINT.d} rx="1.5" fill="#dba76c" stroke="#fff7db" strokeWidth="1.6"/>
+  <path d="M-5-7V7M0-7V7M5-7V7" stroke="#a9744a" strokeWidth=".6"/><path d="M-5.5-7H7.5" stroke="#ee7b52" strokeWidth="2.4"/></g>;
  return <g key="surf-point" data-surf-pin="" {...go} transform={`translate(${POINT.x} ${POINT.z})`}>
   <rect x={-w/2-2} y={-r-4} width={w+4} height={y+h+r+8} fill="transparent"/>
   <circle r={r} fill="#2f9fc4" stroke="#fff7db" strokeWidth={small?1:2*k}/>

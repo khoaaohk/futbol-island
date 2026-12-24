@@ -1,3 +1,4 @@
+import {SEA_SURF} from './seaSurf';
 import * as T from 'three';
 import {releaseAfterUpload} from './releaseAfterUpload';
 import {bakedPx} from '../town/texSource';
@@ -190,7 +191,7 @@ export function createComicSky(background:T.Color,sun:T.Vector3){
  const atlas=new T.DataTexture(bakedPx('tex:sky:atlas')??comicSkyAtlas(),w,h,T.RGBAFormat);/* tex-more (pb_tex): the exact bytes, downloaded (lossless), else computed */atlas.wrapS=T.RepeatWrapping;atlas.wrapT=T.ClampToEdgeWrapping;atlas.magFilter=T.LinearFilter;atlas.minFilter=T.LinearFilter;atlas.generateMipmaps=false;atlas.needsUpdate=true;releaseAfterUpload(atlas);
  const u={uHorizon:{value:V3()},uMidSky:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uTop:{value:V3()},uLit:{value:V3()},uBody:{value:V3()},uUnder:{value:V3()},uDiscCol:{value:V3()},uMoonDir:{value:moon},uSunXZ:{value:new T.Vector2(sun.x,sun.z).normalize()},
   uTime:{value:0},uDisc:{value:1},uDiscSize:{value:1},uStars:{value:0},uLow:{value:0},/** CAM-P0h: 1 = the low views' soft horizon (camViews/content.ts sets it for their renders only; 0 = bit-identical) */uSoft:{value:0},uAtlas:{value:atlas}};
- const mat=new T.ShaderMaterial({uniforms:u,vertexShader:VERT,fragmentShader:FRAG,depthWrite:false,fog:false,side:T.BackSide});
+ const mat=new T.ShaderMaterial({uniforms:u,vertexShader:VERT,fragmentShader:SEA_SURF.m?.surfSky(FRAG)??FRAG,depthWrite:false,fog:false,side:T.BackSide});
  const mesh=new T.Mesh(new T.SphereGeometry(100,32,16),mat);mesh.name='sky-dome';mesh.frustumCulled=false;mesh.renderOrder=1e6;mesh.matrixAutoUpdate=false;
  mesh.layers.set(1);mesh.castShadow=mesh.receiveShadow=false;
  const keys=['mid','zenith','glow','top','lit','body','under','disc'] as const;
