@@ -33,16 +33,20 @@ vec3 waterTint(vec3 d){
  float s=dot(d,uSunDir),side=.5+.5*s,g=max(s,0.);g*=g;return c*(uSides.x+uSides.y*side*side)+mix(uUp,uGlow,g)*(g*.09+g*g*g*g*.42);}
 vec3 inWater(vec3 col,vec3 p){
  vec3 v=p-uCam;float w=length(v);vec3 d=v/w;
- vec3 keep=exp(-max(0.,w-2.)*vec3(.115,.050,.036)-uThru*w*vec3(.060,.045,.034))*(1.-smoothstep(uSight*.66,uSight*.97,w));
+ vec3 keep=exp(-max(0.,w-2.)*vec3(.150,.068,.050)-uThru*w*vec3(.060,.045,.034))*(1.-smoothstep(uSight*.66,uSight*.97,w));
  return col*keep+waterTint(d)*(1.-keep);}
 /** The net of light: two nets that slide over each other, so its cells open and close. Fine and sharp near the surface, wide and faint below. */
 float lightNet(vec3 p){
  vec2 q=p.xz-uSlant*p.y,wob=vec2(sin(q.y*.9+uTime*.9),cos(q.x*.8-uTime*.8))*.10;
  float a=texture2D(uTex,(q+wob)*.158+uTime*vec2(.0105,.0065)).r,c=texture2D(uTex,(q.yx-wob)*.127+vec2(.37,.11)-uTime*vec2(.0075,.0095)).r,m=min(a,c);
  return (m*1.9+(a+c)*.30+a*c*1.6)*exp(p.y*.085);}
+/** Things close to the glass stay a little dark: they frame the picture. */
+float near(vec3 p){return mix(.50,1.,smoothstep(1.2,4.6,distance(p,uCam)));}
+/** The waves let the sun through in some places and not in others: wide fields of light and shade that wander. */
+float field(vec3 p){vec2 q=p.xz-uSlant*p.y;return .30+.80*smoothstep(-.45,.50,sin(q.x*.71+.8*sin(q.y*.47)+uTime*.16)*cos(q.y*.63-uTime*.11)+.12);}
 /** Key, fill, bounce, net. */
 vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
- float nl=dot(n,uSunDir),b=smoothstep(-.40,.95,nl),up=n.y*.5+.5;vec3 sun=uKey*exp(p.y*vec3(.048,.026,.024));
+ float nl=dot(n,uSunDir),b=smoothstep(-.40,.95,nl),up=n.y*.5+.5;vec3 sun=uKey*exp(p.y*vec3(.048,.026,.024))*field(p);
  vec3 l=mix(uDown*.55+uAhead*.25+.02,uUp*.24+uAhead*.46+.13,up*sqrt(up))*ao;// the water all round
  l+=sun*b*(.62+1.55*lightNet(p)*smoothstep(-.25,.35,nl))*mix(ao,1.,.35);
  l+=uKey*vec3(.52,.40,.24)*(max(0.,.35-n.y)*exp(-max(0.,p.y-uFloor)*.30))*(.35+.65*ao);// the sand throws it back
@@ -63,8 +67,9 @@ export function createDeepSkin(root:T.Object3D,U:Set){
  root.traverse(o=>{const mesh=o as T.Mesh,dry=mesh.material as T.MeshStandardMaterial;if(!mesh.isMesh||Array.isArray(dry)||!dry.isMeshStandardMaterial)return;let wet=twins.get(dry);
   if(!wet){const w=wet=new T.MeshStandardMaterial().copy(dry);w.color=dry.color;w.emissive=dry.emissive;w.fog=false;w.onBeforeCompile=(s,r)=>{dry.onBeforeCompile.call(dry,s,r);for(const n of names)s.uniforms[own(n)]=U[n];
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+on).replace('#include <lights_fragment_begin>','').replace('#include <lights_fragment_maps>','').replace('#include <lights_fragment_end>','')/* the lamps of the ride do not shine down here */.replace('#include <opaque_fragment>',`{mat3 dkV=mat3(viewMatrix);vec3 dkN=normalize(normal*dkV),dkP=cameraPosition-vViewPosition*dkV,dkE=normalize(cameraPosition-dkP);
- float dkR=1.-max(dot(dkN,dkE),0.);dkR*=dkR*dkR;vec3 dkC=lightUp(diffuseColor.rgb,dkN,dkP,1.)+diffuseColor.rgb*(.05+dkKey*.11)*dkLightC;/* you stay readable from every side */
- dkC+=(dkUp*(.20+.45*max(dkN.y,0.))+dkKey*.55*smoothstep(-.1,.8,dot(dkN,dkSunDir)))*dkR*.34*dkLightC;// a thin rim: the bright water behind
+ float dkR=1.-max(dot(dkN,dkE),0.);dkR*=dkR*dkR;vec3 dkC=lightUp(diffuseColor.rgb,dkN,dkP,.80);float dkL=dot(dkN,dkSunDir);vec2 dkQ=dkP.xz-dkSlant*dkP.y;
+ dkC+=diffuseColor.rgb*(.05+dkKey*(.08+smoothstep(.05,.95,dkL)*(.35+1.3*texture2D(dkTex,dkQ*.36+dkTime*vec2(.021,-.016)).r)))*dkLightC;// you stay readable from every side; a finer net than on the reef
+ dkC+=(dkUp*(.20+.45*max(dkN.y,0.))+dkKey*.55*smoothstep(-.1,.8,dot(dkN,dkSunDir)))*dkR*.60*mix(diffuseColor.rgb,vec3(1.),.30)*dkLightC;// a thin rim: the bright water behind
  vec3 dkH=normalize(dkE+dkSunDir);dkC+=dkKey*pow(max(dot(dkN,dkH),0.),38.)*.05*dkLightC;
  outgoingLight=inWater(dkC,dkP);outgoingLight=outgoingLight*(1.+outgoingLight*.12)/(1.+outgoingLight*.30);}
 #include <opaque_fragment>`);};

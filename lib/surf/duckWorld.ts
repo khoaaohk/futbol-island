@@ -32,8 +32,11 @@ const SHADE=34,TEXELS=136;
 const MAP=48;// texels a side of the small copy: half a metre each
 type Head={x:number;z:number;r:number;c:[number,number,number]};
 type Batch={mesh:T.Mesh;geo:T.InstancedBufferGeometry;max:number;n:number};
-/** Gentle ground, metres over the floor. */
-const hill=(x:number,z:number)=>.24*Math.sin(x*.23+1.1)*Math.sin(z*.19+.4)+.10*Math.sin(x*.61+z*.47)+.9*Math.pow(Math.min(1,Math.max(0,Math.abs(z)-9)/12),2);
+const soft=(a:number,b:number,v:number)=>{const k=Math.min(1,Math.max(0,(v-a)/(b-a)));return k*k*(3-2*k);};
+/** The ground, metres over the floor: a sandy channel under the surfer's way (the lens stays free there), reef ridges with gaps on both sides of it, and out
+ *  at sea an edge where it drops into the blue. */
+export const hill=(x:number,z:number)=>{const w=z+.9*Math.sin(x*.21+.6),a=Math.abs(w),side=w>0?0:2.1;
+ return .13*Math.sin(x*.41+1.1)*Math.sin(z*.37+.4)+.05*Math.sin(x*.9+z*.7)+soft(2.3,5.2,a)*(.55+.75*Math.sin(x*.47+side)+.30*Math.sin(x*1.05+z*.6+side*2))*(1-.35*soft(8,14,a))-3.4*soft(-13,-24,x+2.2*Math.sin(z*.27));};
 
 export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2}={}){
  const scene=new T.Scene(),renderer=world.renderer,tier=o.tier??world.tier;scene.name='duck';
@@ -63,20 +66,22 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
   ()=>{paint=paintSea(renderer,tier===2?256:512);U.uTex.value=paint.sea;U.uCarpet.value=paint.carpet;U.uSwell.value=paint.swell;},
   async()=>{heads=await readReef()??madeUp();},
   ()=>{belly=createBelly(U);belly.size(world.spec.H);scene.add(belly.mesh,belly.skin);gone.push(belly);},
-  ()=>{const c=createClouds(U,tier===2?54:96,tier===2?10:12),d=createDeep(U);fizz=createFizz(U,tier===2?170:360,tier===2?60:120);veil=createVeil(U);overVeil=new T.Mesh(veil.mesh.geometry,veil.mesh.material);overVeil.frustumCulled=false;overVeil.renderOrder=99;overVeil.visible=false;overVeil.name='duck-veil-over';const copy=()=>veil!.copy(renderer);veil.mesh.onAfterRender=overVeil.onAfterRender=copy;scene.add(c.mesh,d.mesh,fizz.points,veil.mesh);world.scene.add(overVeil);gone.push(c,d,fizz,veil);},
+  ()=>{const c=createClouds(U,tier===2?54:96,tier===2?12:16),d=createDeep(U);fizz=createFizz(U,tier===2?170:360,tier===2?60:120);veil=createVeil(U);overVeil=new T.Mesh(veil.mesh.geometry,veil.mesh.material);overVeil.frustumCulled=false;overVeil.renderOrder=99;overVeil.visible=false;overVeil.name='duck-veil-over';const copy=()=>veil!.copy(renderer);veil.mesh.onAfterRender=overVeil.onAfterRender=copy;scene.add(c.mesh,d.mesh,fizz.points,veil.mesh);world.scene.add(overVeil);gone.push(c,d,fizz,veil);},
   ()=>{// the ground: the sand and the small growth of the painted reef, with the light of the deep on it
-   const g=new T.PlaneGeometry(62,48,31,24);g.rotateX(-Math.PI/2);const p=g.getAttribute('position');for(let i=0;i<p.count;i++){p.setX(i,p.getX(i)-17);p.setY(i,hill(p.getX(i),p.getZ(i)));}g.computeVertexNormals();
-   const m=new T.ShaderMaterial({uniforms:U,vertexShader:'varying vec3 vP,vN;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vN=normal;gl_Position=projectionMatrix*viewMatrix*p;}',fragmentShader:`${DEEP_GLSL}varying vec3 vP,vN;uniform sampler2D uReefBed,uReefTop,uCarpet;uniform sampler2D uShadeMap;uniform vec2 uShadeAt;uniform vec3 uReefAt,uNose;
+   const g=new T.PlaneGeometry(62,48,31,24);g.rotateX(-Math.PI/2);const p=g.getAttribute('position');/* finer where you are */const bend=(v:number,a:number,b:number)=>{const k=Math.abs(v);return Math.sign(v)*(v<0?a:b)*(.42*k+.58*Math.pow(k,2.2));};for(let i=0;i<p.count;i++){p.setX(i,-4+bend(p.getX(i)/31,44,18));p.setZ(i,bend(p.getZ(i)/24,24,24));p.setY(i,hill(p.getX(i),p.getZ(i)));}g.computeVertexNormals();
+   const m=new T.ShaderMaterial({uniforms:U,vertexShader:'varying vec3 vP,vN;varying float vH;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vH=position.y;vN=normal;gl_Position=projectionMatrix*viewMatrix*p;}',fragmentShader:`${DEEP_GLSL}varying vec3 vP,vN;varying float vH;uniform sampler2D uReefBed,uReefTop,uCarpet;uniform sampler2D uShadeMap;uniform vec2 uShadeAt;uniform vec3 uReefAt,uNose;
 void main(){vec2 u=(vP.xz+uReefAt.xy)*uReefAt.z;vec3 g=texture2D(uReefBed,u).rgb;g*=g;vec4 a=texture2D(uTex,vP.xz*.13),b=texture2D(uTex,vP.xz*.41+.2);
  ${tier===2?'g=mix(vec3(.60,.50,.35)*(.9+.2*a.a),g,.14+.86*smoothstep(.16,.42,g.r));/* the painted reef is not grown here: no shade of corals that do not stand there */':'vec4 t=texture2D(uReefTop,u);float on=smoothstep(.35,.75,t.a+(b.g-.5)*.5);g=mix(g,t.rgb*t.rgb*(.62+.5*texture2D(uCarpet,vP.xz*1.1).a),on*.88);'}
  float sand=smoothstep(.30,.55,g.r)*smoothstep(.9,1.25,g.r/max(g.b,.05)),rip=texture2D(uTex,vP.zx*.21).b;g*=mix(1.,.90+.14*rip,sand)*(.90+.20*b.a);
+ // the ridges are old reef: a crust in quiet colours, deep between its lumps; the hollows at their feet lie in the shade
+ vec4 k=texture2D(uCarpet,vP.xz*.62);float rock=smoothstep(.22,.62,vH+(a.g-.5)*1.3+(k.a-.4)*.25)+smoothstep(-.9,-1.6,vH)*.8;rock=min(rock,1.);g=mix(g,mix(vec3(.23,.17,.30),vec3(.12,.30,.29),smoothstep(.40,.58,b.g))*(.45+1.1*k.a)*(.8+.5*k.b),rock);
  // soft shade where a coral meets the sand, and the surfer's own, thrown down along the light
- vec2 q=(vP.xz-uShadeAt)/${SHADE}.+.5,w=vP.xz-uSlant*(vP.y-uDiver.y)-uDiver.xz,o=normalize(uNose.xz+1e-4),e=vec2(dot(w,o)/1.25,dot(w,vec2(-o.y,o.x))/.55);float ao=1.-texture2D(uShadeMap,q).r,me=exp(-dot(e,e));
- vec3 n=normalize(vN+vec3((a.b-.5)*.16,0.,(rip-.5)*.20)*sand);gl_FragColor=vec4(inWater(lightUp(g*.68,n,vP,ao)*(1.-.42*me),vP),1.);${FINISH}}`});ground=new T.Mesh(g,m);ground.frustumCulled=false;ground.name='duck-ground';ground.renderOrder=3;scene.add(ground);gone.push(g,m);},
-  ()=>{plain=thingMaterial(U,0);lace=thingMaterial(U,0,{lace:true});for(const m of [plain,lace]){m.fragmentShader=tinted(m.fragmentShader).replace('vT.xy*.10','vT.xy*.19')/* finer grooves: here they stand close */.replace('(max(0.,-dot(n,uSunDir))*.22)*exp(vP.y*.06)','uKey*(max(0.,-dot(n,uSunDir))*(.10+.75*vS.w)+rim*.20)*vS.y');/* thin plates and fans let the light through */m.vertexShader=m.vertexShader.replace('vS=vec4(aM.y,aM.z,','vS=vec4(aM.y,aM.z*mix(.34,1.,smoothstep(-.02,.40,position.y)),');/* darker where they come out of the sand */gone.push(m);}kit('table',5);kit('brain',14);},
-  ()=>{kit('stag',5);},()=>{kit('lettuce',tier===2?6:9);kit('fan',tier===2?6:7);},()=>{kit('bouquet',2);},
+ vec2 q=(vP.xz-uShadeAt)/${SHADE}.+.5,w=vP.xz-uSlant*(vP.y-uDiver.y)-uDiver.xz,o=normalize(uNose.xz+1e-4),e=vec2(dot(w,o)/1.25,dot(w,vec2(-o.y,o.x))/.55);float ao=(1.-texture2D(uShadeMap,q).r)*mix(.62,1.,smoothstep(-.22,.12,vH+rock)),me=exp(-dot(e,e));
+ vec3 n=normalize(vN+vec3((a.b-.5)*.16,0.,(rip-.5)*.20)*sand);gl_FragColor=vec4(inWater(lightUp(g*.68,n,vP,ao)*vec3(1.10,1.,.94)*(1.-.42*me)*near(vP),vP),1.);${FINISH}}`});ground=new T.Mesh(g,m);ground.frustumCulled=false;ground.name='duck-ground';ground.renderOrder=3;scene.add(ground);gone.push(g,m);},
+  ()=>{plain=thingMaterial(U,0);lace=thingMaterial(U,0,{lace:true});for(const m of [plain,lace]){m.fragmentShader=tinted(m.fragmentShader).replace('vT.xy*.10','vT.xy*.19')/* finer grooves: here they stand close */.replace('vec4(inWater(l,vP),1.)','vec4(inWater(l*near(vP),vP),1.)').replace('(max(0.,-dot(n,uSunDir))*.22)*exp(vP.y*.06)','uKey*(max(0.,-dot(n,uSunDir))*(.10+.75*vS.w)+rim*.20)*vS.y');/* thin plates and fans let the light through */m.vertexShader=m.vertexShader.replace('vS=vec4(aM.y,aM.z,','vS=vec4(aM.y,aM.z*mix(.34,1.,smoothstep(-.02,.40,position.y)),');/* darker where they come out of the sand */gone.push(m);}kit('table',5);kit('brain',14);},
+  ()=>{kit('stag',5);},()=>{kit('lettuce',tier===2?6:5);kit('fan',6);},()=>{kit('bouquet',2);},
   ()=>{// further off: a small garden in one piece
-   const s=new Shape();s.add(kitShape('brain',1),[.45,0,-.25],1,.9).add(kitShape('lettuce',1),[-.35,0,.3],0,.8);const g=new T.InstancedBufferGeometry();s.geometry(g);batch('garden',28,g,plain!);},
+   const s=new Shape();s.add(kitShape('brain',1),[.45,0,-.25],1,.9).add(kitShape('lettuce',1),[-.35,0,.3],0,.8);const g=new T.InstancedBufferGeometry();s.geometry(g);batch('garden',26,g,plain!);},
   ()=>{const f=createFish(U,[{x:-7.5,y:-2.0,z:-.6,rx:5.2,rz:2.6,ry:.3,turn:.5,n:46,fill:.40,w:.85,speed:1.5,size:.30,tall:1.05,colours:['#ffb43c','#ffe9a8','#ff7a3c'],mark:1,near:true},{x:-12,y:-2.7,z:3,rx:7,rz:4,ry:.35,turn:-.4,n:54,fill:.5,w:1.1,speed:1.2,size:.24,tall:.9,colours:['#4f8fe8','#bfe6ff','#2b4fb0'],mark:0}],tier===2?.6:1);f.group.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.fragmentShader&&!k.fragmentShader.includes('uLightC')){k.uniforms.uLightC=U.uLightC;k.uniforms.uThru=U.uThru;k.fragmentShader=tinted(k.fragmentShader);}});scene.add(f.group);gone.push(f);small=f.group.children.find(m=>m.name==='under-fish-far')??null;meet=t=>f.meet(t);},
   ()=>{const c=createCreatures(U,[]);c.manta.visible=c.whale.visible=false;c.manta.removeFromParent();c.whale.removeFromParent();const k=c.turtle.material as T.ShaderMaterial;k.fragmentShader=tinted(k.fragmentShader);turtle=c.turtle;scene.add(c.turtle);gone.push(c);},
  ];
@@ -88,14 +93,18 @@ void main(){vec2 u=(vP.xz+uReefAt.xy)*uReefAt.z;vec3 g=texture2D(uReefBed,u).rgb
  /** Sets the corals round the place of this dive. */
  const plantReef=(H:number,dir:number,reach=5)=>{for(const k in plants)plants[k].n=0;dark.fill(0);shadeAt.set(reach>5?-1:-9,0);const tile=H>5?REEF_TILE/.75:REEF_TILE,r=dice(5),near:(Head&{d:number})[]=[];U.uReefAt.value.set(ax,az,1/tile);
   for(let gx=-2;gx<=2;gx++)for(let gz=-2;gz<=2;gz++)for(const h of heads!){const x=(Math.floor(ax/tile)+gx+h.x)*tile-ax,z=(Math.floor(az/tile)+gz+h.z)*tile-az;if(x>reach||x<-40||Math.abs(z)>19)continue;near.push({...h,x,z,d:Math.hypot(x+2,z*1.15)});}
-  // where the painted reef leaves wide sand, a few more stand along the way, clear of the surfer's own path
-  for(let q=0;q<34;q++){const x=2-15*r(),z=(r()<.5?-1:1)*(1.5+7*r()*r());near.push({x,z,r:.42+.5*r(),c:[...PAL[Math.floor(r()*5)]] as [number,number,number],d:Math.hypot(x+2,z*1.15)+3});}
+  // they stand in groups, a big one with small ones at its feet, mostly on the ridges; between the groups the sand is bare
+  for(let i=near.length-1;i>=0;i--){const h=near[i],m=Math.sin(h.x*.62+1)*Math.sin(h.z*.8+.5)+.5*Math.sin(h.x*.27-h.z*.33);if(m<-.05&&hill(h.x,h.z)<.45)near.splice(i,1);else{h.r*=.62+.75*Math.max(0,m)+.35*r();}}
+  for(let c=0;c<11;c++){const X=2.5-1.55*c-1.2*r(),side=c%2?1:-1,Z=side*(2.5+(c%3)*1.35+1.1*r()),big=1.0+.65*r(),q=[...PAL[Math.floor(r()*5)]] as [number,number,number];near.push({x:X,z:Z,r:big,c:q,d:Math.hypot(X+2,Z*1.15)-1.5});
+   for(let i=0;i<5;i++){const a=r()*6.283,l=big*(.75+.55*r())+.15;near.push({x:X+Math.cos(a)*l,z:Z+Math.sin(a)*l,r:.24+.34*r(),c:r()<.4?q:[...PAL[Math.floor(r()*5)]] as [number,number,number],d:Math.hypot(X+2,Z*1.15)-.6});}}
+  // and a few small ones close by on the open sand
+  for(let i=0;i<7;i++)near.push({x:1.2-1.1*i+.6*r(),z:(i%2?1:-1)*(.55+1.5*r()),r:.20+.22*r(),c:[...PAL[Math.floor(r()*5)]] as [number,number,number],d:0});
   near.sort((a,b)=>a.d-b.d);const kept:Head[]=[];let i=0;
   // two big old heads frame the way, left and right, where the painted reef is thick
-  for(const side of [1,-1]){let best:Head|null=null,score=9;for(const h of near){const s=Math.abs(h.x+5.5+side)*.35+Math.abs(h.z-side*dir*2.9);if(s<score){score=s;best=h;}}if(best&&score<3){put(plants.bouquet,best.x,floor+hill(best.x,best.z)-.05,best.z,1.05+.2*r(),r()*6.3,1,best.c,PAL[(i+=2)%5]);kept.push({...best,r:1.6});}}
-  for(const h of near){if(kept.some(k=>Math.hypot(k.x-h.x,k.z-h.z)<.55*(k.r+h.r)+.25))continue;const y=floor+hill(h.x,h.z)-.04,q=r(),yaw=r()*6.283,b=PAL[Math.floor(r()*5)],lane=Math.abs(h.z)<1.3&&h.x>-7;let ok=false;
-   if(h.d<13){const s=h.r*(.85+.5*r());// under the surfer's own way only low ones
-    const order=lane?['brain','lettuce','brain']:q<.24?['table','brain','lettuce']:q<.44?['stag','table','brain']:q<.60?['fan','lettuce','stag']:q<.80?['lettuce','brain','table']:['brain','stag','lettuce'];for(const k of order)if(put(plants[k],h.x,y,h.z,s*(k==='brain'?1.15:k==='stag'?1.15:1),k==='fan'?yaw*.12:yaw,1,h.c,b)){ok=true;break;}}
+  for(const side of [1,-1]){let best:Head|null=null,score=9;for(const h of near){const s=Math.abs(h.x+5.5+side)*.35+Math.abs(h.z-side*dir*2.9);if(s<score){score=s;best=h;}}if(best&&score<3){put(plants.bouquet,best.x,floor+hill(best.x,best.z)-.05,best.z,side>0?1.5:1.05,r()*6.3,1,best.c,PAL[(i+=2)%5]);kept.push({...best,r:1.6});}}
+  for(const h of near){if(kept.some(k=>Math.hypot(k.x-h.x,k.z-h.z)<.46*(k.r+h.r)+.08))continue;const y=floor+hill(h.x,h.z)-.09,q=r(),yaw=r()*6.283,b=PAL[Math.floor(r()*5)],close=h.x>-2.6&&Math.abs(h.z)<4.2,lane=Math.abs(h.z)<1.3&&h.x>-7||close,tall=lane?1:h.r>.8?1.25+.65*r():.85+.5*r();let ok=false;
+   if(h.d<13){const s=(close?Math.min(.62,h.r):h.r)*(.85+.5*r());// under the surfer's own way only low ones
+    const order=lane?['brain','lettuce','brain']:q<.24?['table','brain','lettuce']:q<.44?['stag','table','brain']:q<.60?['fan','lettuce','stag']:q<.80?['lettuce','brain','table']:['brain','stag','lettuce'];for(const k of order)if(put(plants[k],h.x,y,h.z,s*(k==='brain'?1.15:k==='stag'?1.15:1),k==='fan'?yaw*.12:yaw,k==='brain'||k==='lettuce'?Math.min(1.15,tall):Math.min(tall,(k==='fan'?1.35:1.9)/s)/* never up to the surface */,h.c,b)){ok=true;break;}}
    if(!ok&&h.d>7)ok=put(plants.garden,h.x,y,h.z,h.r*(1.0+.7*r()),yaw,1,h.c,b);if(ok)kept.push(h);}
   shade.needsUpdate=true;for(const k in plants){const b=plants[k];b.geo.instanceCount=b.n;b.mesh.visible=b.n>0;for(const n of ['iP','iR','iA','iB'])b.geo.attributes[n].needsUpdate=true;}};
  let home:T.Object3D|null=null,outward=false;const drops=surfer.getObjectByName('surf-spray');
