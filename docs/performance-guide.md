@@ -8,9 +8,10 @@ The Point (80, -430), the sea to z -560 and the move into the ride. Football pur
 - **On the island:** 3 draws (deck, ball, far waves with the reef water round the deck: moved in the vertex shader). The place looks round 4 times a second.
 - **One renderer, one loop.** The ride draws with the island's renderer through a facade (`face` in islandRoom.ts): it cannot resize it or change its settings. The island sleeps
   (`holdIslandCover`) and is drawn only during the 1.75 s in and 1.05 s out.
-- **Made ahead on the deck, one piece a frame:** programs, the ride's first drawing (into 48 x 48 points: it took a third of a second at once) and two pictures of the real
+- **Made ahead on the deck, one piece a frame:** programs, the ride's first drawing (a part a frame into 2 x 2 points of the real picture, under the island's frame; another target format would build everything again) and two pictures of the real
   island (`islandView.ts`, 2 frames each), taken again when a part of the island arrives later. Given back 140 m away. In the ride the island is 2 quads.
 - Trap: a picture of the island taken early has no stadium (it is built when you are near); that is why it is taken again. Trap: the tiny drawing must not cull.
+- Done from the dive, the wave, a fall or slow motion closes over a still copy of the last surf picture; the ride does not run on the way back.
 - Checks: `tests/surf-isle.cjs`. GPU cost, a real phone and heat: NOT measured.
 
 ## Surf ride prototype (Dec 23 2026, branch `surf-ride`, lab page `/surf-lab` only, local, not deployed, no phone test)
