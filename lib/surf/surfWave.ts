@@ -44,7 +44,7 @@ function sunPathsOf(hollow: number, sun: { x: number; y: number }): Float32Array
 }
 
 export type SurfTier = 0 | 1 | 2;
-const GRID = [{ step: 1, near: 64, far: 9 }, { step: 1, near: 58, far: 8 }, { step: 2, near: 50, far: 7 }];
+const GRID = [{ step: 1, near: 56, far: 9 }, { step: 1, near: 52, far: 8 }, { step: 2, near: 50, far: 7 }];
 
 /** Columns in D: close where the wave breaks, wide apart far away. */
 export function columns(tier: SurfTier, H: number): number[] {
@@ -72,28 +72,30 @@ export function seaNet(tier: SurfTier) {
 }
 
 /**
- * Four groups, one shader in four lengths (PART): 1 inside of the tunnel, 0 the lip (everything), 3 wall and floor before the tunnel, without the lip, 2 open sea, back of the wave, and the wave where it is still or again only a swell.
+ * Five groups, one shader in five lengths (PART): 4 wall and floor ahead of the break, where there is neither lip nor tunnel nor any foam yet (the largest piece of the picture from beside the wave), 1 inside of the tunnel, 0 the lip (everything), 3 wall and floor before the tunnel, without the lip, 2 open sea, back of the wave, and the wave where it is still or again only a swell.
  * A phone's chip pays for code a point walks past (a fifth of the whole picture), so a point gets the short text wherever the left out parts would add nothing AT ALL: the limits
  * below keep .45 H from the places where they begin (stages of waveShape.ts, the lip comes earlier or later by at most .4), and the parts meet without a line.
  */
+/** From here on (D) no wave has thrown its lip (stage under 1.55, tests/surf-wave.cjs) and no foam lies before it. */
+export const AHEAD = .23;
 export interface WaveParts { index: Uint16Array; groups: { start: number; count: number; materialIndex: number }[] }
 const cuts = new Map<string, WaveParts>(); // only the tunnel's length moves the limits: each cut is worked out once (rideHost.ts asks for all of them before the first picture)
 export function waveParts(tier: SurfTier, L: number): WaveParts {
   const key = tier + '/' + L, known = cuts.get(key); if (known) return known;
-  const parts: number[][] = [[], [], [], []], cols = columns(tier, 6)/* the limits lie among the near columns, which are the same at every height */, C = cols.length, rows = waveRows(tier), net = seaNet(tier), N = net.z.length, first = rows.length * C;
+  const parts: number[][] = [[], [], [], [], []], cols = columns(tier, 6)/* the limits lie among the near columns, which are the same at every height */, C = cols.length, rows = waveRows(tier), net = seaNet(tier), N = net.z.length, first = rows.length * C;
   // beach side first: what is near hides what is behind before that is drawn
   for (let r = rows.length - 2; r >= 0; r--) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1, k0 = rows[r][0], k1 = rows[r + 1][0], D0 = cols[c], D1 = cols[c + 1];
-    const part = k1 <= 38 || D0 > 1 || D1 < -L - 4.2 ? 2 : L > 2.5 /* a short tunnel is nowhere full: its inside fades */ && k0 >= 70 && k1 <= 92 && D1 < -1.55 && D0 > -L - 1.35 ? 0 : k0 >= 70 ? 3 : 1; parts[part].push(a, b, d, b, e, d); }
+    const part = k0 >= 70 && D0 > AHEAD ? 4 : k1 <= 38 || D0 > 1 || D1 < -L - 4.2 ? 2 : L > 2.5 /* a short tunnel is nowhere full: its inside fades */ && k0 >= 70 && k1 <= 92 && D1 < -1.55 && D0 > -L - 1.35 ? 0 : k0 >= 70 ? 3 : 1; parts[part].push(a, b, d, b, e, d); }
   for (let i = net.x.length - 2; i >= 0; i--) for (let c = 0; c < N - 1; c++) { const a = first + i * N + c, b = a + 1, d = a + N, e = d + 1; parts[2].push(a, b, d, b, e, d); }
-  const index = new Uint16Array(parts[0].length + parts[1].length + parts[2].length + parts[3].length), groups: WaveParts['groups'] = []; let at = 0;
-  for (const p of [0, 1, 3, 2]) { groups.push({ start: at, count: parts[p].length, materialIndex: p }); index.set(parts[p], at); at += parts[p].length; }
+  const index = new Uint16Array(parts.reduce((n, p) => n + p.length, 0)), groups: WaveParts['groups'] = []; let at = 0;
+  for (const p of [0, 1, 3, 4, 2]) { groups.push({ start: at, count: parts[p].length, materialIndex: p }); index.set(parts[p], at); at += parts[p].length; }
   const made = { index, groups }; cuts.set(key, made); return made;
 }
 function waveRows(tier: SurfTier): [number, number][] {
   const rows: [number, number][] = [], step = GRID[tier].step;
   for (let k = 0; k < WAVE_ROWS; k++) {
     // the long flat ends and the gentle back need fewer rows than the lip and the wall
-    const t = k / (WAVE_ROWS - 1), skip = t < 0.3 ? 8 : t < 0.42 || t > 0.67 && t < 0.8 || t > 0.945 ? 2 : 1;
+    const t = k / (WAVE_ROWS - 1), skip = t < 0.3 ? 8 : t < 0.42 || t > 0.67 && t < 0.9 || t > 0.945 ? 2 : 1; // a triangle costs along its edges: twice the rows on the smooth wall were a tenth of the picture and moved it by less than a centimetre
     if (k % (skip * step) === 0 || k === WAVE_ROWS - 1) rows.push([k, 0]);
     // half rows where the curve is tight: roof, nose of the lip and the foot of the wall (the shader rounds them)
     if (tier < 2 && t > (tier ? 0.88 : 0.5) && t < (tier ? 0.93 : 0.62)) rows.push([k + 0.5, 0]);
@@ -175,10 +177,10 @@ void main(){
  // are drawn out along that way (uLean = the two speeds' ratio), so they slide along themselves: they sweep out of the exit and over your head and never flicker, at 30 pictures a second too
  vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y);
  float calm0=smoothstep(.30,.55,vN.y);mediump vec4 a=vec4(.4),r=texture2D(uRipple,o.yx*vec2(1./6.,1./8.)*K),r2=r.grab;
- if(PART==0||vFo.x>.012||(PART==1||calm0>.01)&&dist<62.)a=texture2D(uFlow,w*vec2(1./4.,1./12.)*K);/* only foam and the bright streaks on the water use it */mediump vec4 a2=a.garb;
+ if(PART==0||PART!=4&&vFo.x>.012||(PART==1||calm0>.01)&&dist<62.)a=texture2D(uFlow,w*vec2(1./4.,1./12.)*K);/* only foam and the bright streaks on the water use it */mediump vec4 a2=a.garb;
  // the relief of the wall: three sizes with no common tile, each bent by the same slow large noise in another way and each at its own speed up the wall.
  // calm glassy places lie beside busy ones; all of it is a height and a slope: what you see is the light on it, there are no painted lines
- mediump float wet=max(face,in1),h=.5,busy=0.;mediump vec2 sl=vec2(0.);
+ mediump float wet=max(max(face,in1)*1.06-.06,0.)/* the last hint of it shows nothing and cost its reads */,h=.5,busy=0.;mediump vec2 sl=vec2(0.);
  if(wet>.01){
   vec2 bend=vBd.xy;busy=smoothstep(-.10,.13,vBd.z);
   vec3 nx=floor(vec3(13.,29.,67.)*K+.5),ny=floor(vec3(5.,11.,29.)*K+.5),m=dir*(floor(uLean*nx+.5)+vec3(-1.,2.,-3.));
@@ -186,7 +188,7 @@ void main(){
   mediump vec4 s1=LAYER(x,vec2(0.),3.6),s2=LAYER(y,vec2(.37,-.11*uRun.x),1.9);
   mediump float k2=.25+.75*busy,k3=0.;sl=(s1.rg-.5)+(s2.rg-.5)*.85*k2;h=.5+(s1.b-.5)*.95+(s2.b-.5)*.6*k2;
 #if TWO
-  k3=(.35+.65*busy)*smoothstep(6.5,3.,dist);if(k3>.01){mediump vec4 s3=LAYER(z,vec2(.71,-.33*uRun.x),.9);sl+=(s3.rg-.5)*.6*k3;h+=(s3.b-.5)*.28*k3;}
+  k3=(.35+.65*busy)*smoothstep(5.5,2.5,dist);if(k3>.03){mediump vec4 s3=LAYER(z,vec2(.71,-.33*uRun.x),.9);sl+=(s3.rg-.5)*.6*k3;h+=(s3.b-.5)*.28*k3;}
 #endif
   mediump float line=wet*(1.-.7*smoothstep(2.0,2.4,b)*(1.-smoothstep(2.95,3.05,b))*smoothstep(.40,.46,t)*(1.-smoothstep(.50,.53,t)));/* on the outside of the falling lip the way up is measured anew at every stage: its lines stood there in arches */sl*=line;h=mix(.5,h,line);sl.y=sl.y*.4-dir*uLean*sl.x*.5;
  }
@@ -203,7 +205,7 @@ void main(){
 #endif
 
 #if TWO
- float rough=calm*smoothstep(48.,28.,dist);if(rough>.06){vec2 q=o/96.;vec4 k=texture2D(uRipple,vec2(dot(q,vec2(9.,4.)),dot(q,vec2(-4.,9.)))+uRun.x*vec2(.055,.07));r=mix(r,k,.5*rough);}
+ float rough=calm*smoothstep(36.,20.,dist);if(rough>.06){vec2 q=o/96.;vec4 k=texture2D(uRipple,vec2(dot(q,vec2(9.,4.)),dot(q,vec2(-4.,9.)))+uRun.x*vec2(.055,.07));r=mix(r,k,.5*rough);}
 #endif
  mediump float hush=1.-smoothstep(25.,170.,dist);
  mediump vec2 rp=((r.yx-.5)*(.7+.6*calm)+(r2.xy-.5)*(.8-.45*calm))*(1.-.65*far)*(.12+.88*hush)*(1.-.8*wet)+sl.yx*2.6;
@@ -228,8 +230,8 @@ void main(){
  mediump float hgt=clamp(vP.y/H,0.,1.2);mediump vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.35*(h-.5)));
  // the clear water: the view bends at the surface and goes down to the reef. The long way through the wall draws the reef out and up into it, and hides it by and by
  mediump float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
- mediump vec3 low=mix(uShallow,uBody,.30+.55*far);low=mix(low,uDeep,(.25+.35*uCalm)*smoothstep(12.,60.,dist));float clear=1.-smoothstep(10.,40.,dist/(.6+.4*uBig.z)),foot=smoothstep(.36,.0,hgt);clear*=smoothstep(.03,.40,max(flat_,foot*(1.-.5*in1)));/* up on the wall there is no reef to see: a third of the picture saves its three reads */
- clear=max(0.,clear*1.12-.12);/* what would hardly show is not drawn: it ends softly here, not with an edge */
+ mediump vec3 low=mix(uShallow,uBody,.30+.55*far);low=mix(low,uDeep,(.25+.35*uCalm)*smoothstep(12.,60.,dist));float clear=1.-smoothstep(10.,40.,dist/(.6+.4*uBig.z)),foot=smoothstep(.28,.0,hgt);clear*=smoothstep(.03,.40,max(flat_,foot*(1.-.5*in1)));/* up on the wall there is no reef to see: a third of the picture saves its three reads */
+ clear=max(0.,clear*1.17-.17);/* what would hardly show is not drawn: it ends softly here, not with an edge */
  if(clear>.01&&V.y>-.3){
   vec3 dn=refract(-V,N+lean*mix(.15,.08,in1),.752);dn.y-=.42*(1.-flat_)*smoothstep(1.,.1,hgt);/* the wall bends the view down more than real water does: the reef climbs into it */
   float down=max(-dn.y,.07),off=max(cameraPosition.x-vP.x-7.*uBig.z,0.)*.13,deepTo=vP.y+uBig.x+off,way0=deepTo/down,d1=way0/uBig.x;clear*=1.05*exp(-max(d1-1.,0.)*(.30+.22*uCalm))*smoothstep(.04,.20,-dn.y);
@@ -243,7 +245,7 @@ void main(){
 #endif
   mediump vec3 g=c.rgb;if(c.a<.97)g=mix(textureLod(uReefBed,(bed+swim*.6)*tile,max(lod,.8)).rgb,g,c.a);
 #if TWO
-  mediump float net0=.3;if(lod<1.6)net0=mix(textureLod(uFlow,bed/6.+(r.xy-.5)*.10+uRun.x*vec2(.01,.015),lod+2.).a,.3,smoothstep(.8,1.6,lod));// far off the net is one even grey
+  mediump float net0=.3;if(lod<1.2)net0=mix(textureLod(uFlow,bed/6.+(r.xy-.5)*.10+uRun.x*vec2(.01,.015),lod+2.).a,.3,smoothstep(.5,1.2,lod));// far off the net is one even grey
 #else
   mediump float net0=a.a;
 #endif
@@ -265,10 +267,10 @@ void main(){
  if(calm>.02){vec2 tip2=mix(N.xz,n.xz,.45);col*=clamp(1.+calm*(1.75*dot(tip2,uSunH)-1.25*dot(tip2,normalize(V.xz+1e-4))),.55,1.6);}
  // the sky on the water; in the tunnel what it mirrors is the bright way out and the green roof
  vec3 R=reflect(-V,n);float gz=1.-nv,g4=gz*gz;g4*=g4;mediump float fr=(.02+.75*g4*(.42+.58*gz))*(1.-.38*max(face,in1));
- float skin=max(calm,.8*in1*flat_)*(1.-smoothstep(14.,60.,dist));if(skin>.01){// the skin of the water near the lens: soft patches of sky and thin bright streaks run over the reef with it
+ float skin=max(calm,.8*in1*flat_)*(1.-smoothstep(12.,42.,dist));if(skin>.02){// the skin of the water near the lens: soft patches of sky and thin bright streaks run over the reef with it
   float pat=smoothstep(.25,.85,r.b*.5+r.a*.4+(n.x*V.x+n.z*V.z)*.9),streak=smoothstep(.44,.92,a.r*.62+r.a*.5)*smoothstep(.30,.75,r.b);fr=max(fr,skin*(.03+mix(.14,.06,uCalm)*pat+mix(.12,.05,uCalm)*streak+.5*ring));}
  fr*=1.-uCalm*1.1*(1.-.45*face)*(1.-in1)*(1.-.5*smoothstep(60.,300.,dist));/* a low sun paints its own path (below); the rest of the sea keeps its teal */
- mediump vec3 mir=mix(uMid,uZenith,.5);if(fr>.045&&in1<.99)mir=mix(mir,skyAt(vec3(R.x,abs(R.y),R.z)),smoothstep(.045,.08,fr));
+ mediump vec3 mir=mix(uMid,uZenith,.5);if(fr>.07&&in1<.99)mir=mix(mir,skyAt(vec3(R.x,abs(R.y),R.z)),smoothstep(.07,.12,fr));
  if(in1>.004)mir=mix(mir,mix(mix(glow,uBody,.4),mix(uLow,uShallow,.45)*1.1,smoothstep(.80,.99,R.z*dir)),in1);
  mir=mix(mir,mix(uMid,uZenith,.35),.6*min(uCalm*2.,1.)*(1.-face)*(1.-in1));
  col=col*(1.-.62*fr)+mir*fr*max(1.05-.55*col,0.);
@@ -281,6 +283,7 @@ void main(){
   float sp=exp(60.*(rs-1.));col+=uSunCol*smoothstep(.57,.82,r2.b*.62+r.b*.38+.26*(sp-.62))*smoothstep(.12,.5,sp)*.70*(1.-.85*wet)*(1.-smoothstep(0.,.3,in1)*mix(.6,1.,smoothstep(.2,.4,uSun.y)))*smoothstep(.02,.30,nl);}}
  // foam: a torn edge where it is thin, solid where it is thick
  // most of the wall and the roof carry none: they stop here
+#if PART!=4
  if(vFo.x>.012||lip||PART==0&&t<.72&&vFl.z>0.&&b>2.45&&hgt<.6){
  mediump float fo=0.,dens=vFo.x*mix(.55,1.,smoothstep(.45,.85,vFo.x))+.05*in1*smoothstep(.6,.9,r.a)+.02*face,web=a.g*.62+a2.g*.48,soft=.07+.09*(1.-smoothstep(.4,.9,vFo.x))+min(far*.4,.3);if(!lip)web=mix(web,a2.g*.80+a.g*.30,in1*clamp(uBig.z-1.,0.,1.));web=mix(web,.12+r.a*.50+r.b*.38,calm);/* on flat water foam lies in round flecks, not in lines */
  // foam hook 2 and 3: foam that lies on the sea (behind the crest, in front of the broken wave) comes from foamShaders.ts; on the wall and the lip it is painted here; the two fade into each other
@@ -311,6 +314,7 @@ void main(){
  }
  // far away the sea becomes the sky's edge
  }
+#endif
  col=mix(col,vAir.rgb,vAir.a);
  // to the screen's own scale: three roots instead of three powers, never more than .007 off
  mediump vec3 rt=sqrt(max(col,0.));gl_FragColor=vec4(rt*(1.138-.138*rt),1.);
@@ -331,7 +335,7 @@ export class SurfWave {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial[]>;
   private tab: T.DataTexture; private arc: T.DataTexture; private drawn = ''; private high: number; private long: number;
   constructor(private U: SurfUniforms, private tier: SurfTier, spec: WaveSpec, light: readonly [number, number]) {
-    const mat = [1, 0, 2, 3].map(PART => new T.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, defines: { TWO: tier === 2 ? 0 : 1, PART } }));
+    const mat = [1, 0, 2, 3, 4].map(PART => new T.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, defines: { TWO: tier === 2 ? 0 : 1, PART } }));
     const data = (n: number) => { const t = new T.DataTexture(new Float32Array(WAVE_ROWS * WAVE_STAGES * n), WAVE_ROWS, WAVE_STAGES, T.RGBAFormat, T.FloatType); return t; };
     this.high = spec.H; this.long = spec.tunnelLen; this.tab = data(4); this.arc = data(4); U.uWaveTab.value = this.tab; U.uWaveArc.value = this.arc;
     this.mesh = new T.Mesh(waveGeometry(tier, spec), mat); this.mesh.frustumCulled = false; this.mesh.name = 'surf-wave';

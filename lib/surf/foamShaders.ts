@@ -146,7 +146,8 @@ void main(){float q=length(vU);vec4 f=texture2D(uFoamTex,vU*vI.w+vI.xy+vec2(0.,u
 export const SPRAY_VERT = `${WAVE_GLSL}${ROLL_GLSL}${EDGE_GLSL}
 uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec3 uSun;uniform float uPace;attribute vec4 aSeed;varying vec2 vU;varying vec4 vI,vK;varying vec3 vX,vZ,vP;
 void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9.81*H/.78),q=sqrt(H/2.6),t=uRun.x;vU=position.xy;vX=vec3(1.,0.,0.);vZ=vec3(0.,0.,1.);vI=vK=vec4(0.);
- if(kind<3.5){
+#if BEADS==0 /* cards and beads are two draws: each gets only its own half of the text */
+ {
   float life=(kind<1.5?mix(.75,1.15,aSeed.y):kind<2.5?mix(1.1,1.8,aSeed.y):mix(1.2,1.9,aSeed.y))*q/uPace,n=t/life+aSeed.x*17.,u=fract(n),age=u*life,h=fract(sin(floor(n)*12.98+aSeed.z*78.2)*4375.85),h2=fract(h*57.3),h3=fract(h*913.7);
   float ht,wd,lean,D,al=1.;vec2 b;float up=1.-pow(1.-2.1*u,2.);up=max(up,.0);
   if(kind<1.5){float side=kind<.5?-1.:1.;D=-1.45-h*h*(L+1.);float power=mix(.35,1.,smoothstep(-L-2.,-2.2,D))*mix(.5,1.,uRun.w)*smoothstep(-1.4,-1.85,D-age*vp/H);D-=age*vp/H;
@@ -156,7 +157,8 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
   vec3 c=vec3(b*H,dir*D*H),wc=(modelMatrix*vec4(c,1.)).xyz,V=cameraPosition-wc;float far=length(V);V/=far;vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=kind>2.5?cross(V,X):vec3(0.,1.,0.);
   float v=position.y;if(kind>2.5)v=v*2.-1.;float top=ht*max(up,.12);vP=wc+X*position.x*wd*(kind>2.5?1.:.55+.6*v)+Y*v*(kind>2.5?ht:top)+vec3(lean*v*v,-lean*sign(lean)*v*v*.25*u,0.);
   al*=smoothstep(.35,1.5,far)*step(.02,top);vI=vec4(h,h2,u,al);float mx=position.x*wd*(kind>2.5?1.:.55+.6*v)+lean*v*v*X.x,my=kind>2.5?v*ht:v*top-abs(lean)*v*v*.25*u;vK=vec4(kind>2.5?1.:0.,vec2(mx,my)/(2.2*max(1.,q)),0.);/* the picture lies on the card in true metres: any other measure bent it into fur */vX=X;vZ=V;
-  gl_Position=al<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);return;}
+  gl_Position=al<.03?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}
+#else
  if(kind<4.5){// off the edge of the lip: single drops all along it and, now here, now there, a burst from one place; the wind takes them back over the wave
   float j=floor(aSeed.x*8.),sd=fract(aSeed.x*8.),steady=step(.66,aSeed.y),T=mix(1.5+.19*j,mix(.9,1.7,sd),steady),n=t/T+mix(j*.37,aSeed.y*31.,steady),u=fract(n),f0=floor(n),h=fract(sin(f0*12.98+aSeed.z*78.2+sd*31.)*4375.85),h2=fract(h*57.31),h3=fract(h*913.7),h4=fract(h*317.9),hb=fract(sin(f0*7.13+j*3.7)*917.3);
   float late=mix(.45*h4*h4,0.,steady),age=u*T-late,on=mix(step(.25,fract(hb*71.)),1.,steady),D=mix(mix(-L*.35,1.7,hb)+(h+h2-1.)*.42,mix(-L*.3,1.7,h),steady)-vp*max(age+late,0.)/H;/* the drop falls WITH the water of the lip it came off, so its way is counted from the edge as it is now; fixed to the sea it was overtaken and hung inside the tunnel */
@@ -169,7 +171,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
   if(puff>.5)v=(vec3(out_*.5,0.)*q+vec3(0.,.5+.5*h4,h-.5))*(1.-.45*tuft)-vec3(0.,.75*tuft,0.);p+=v*age;p.x-=puff>.5?0.:mix(.2,.9,small)*age*age;p.y-=mix(mix(1.2,2.6,burst),0.,puff)*age*age;
   float end=smoothstep(1.02,1.35,b)*smoothstep(3.05,2.75,b)*on*step(0.,age),span=T-.45,w=clamp(age/span,0.,1.);
   vec3 wc=(modelMatrix*vec4(p,1.)).xyz,V=cameraPosition-wc;float far=length(V);V/=far;float sunny=pow(max(dot(-V,uSun),0.),5.);
-  if(puff>.5){vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=cross(V,X);float R=mix(.07+.26*sqrt(w),.030+.055*sqrt(w),tuft)*(.6+.8*h2)*H;vec2 m=vec2(position.x,position.y*2.-1.)*R;vP=wc+X*m.x+Y*m.y+V*min(R*.9,far*.3)*tuft/* before the water it sits on, which would cut it off straight */;vI=vec4(h,h2,w,.95*(1.+.35*tuft)*end*smoothstep(0.,.1,w)*(1.-w)*(1.-.4*w)*smoothstep(.5,1.6,far));vK=vec4(1.,m/mix(2.2,1.1,tuft),.35+.65*sunny);vX=X;vZ=V;gl_Position=vI.w<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);return;}
+  if(puff>.5){vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=cross(V,X);float R=mix(.07+.26*sqrt(w),.030+.055*sqrt(w),tuft)*(.6+.8*h2)*H;vec2 m=vec2(position.x,position.y*2.-1.)*R;vP=wc+X*m.x+Y*m.y+V*min(R*.9,far*.3)*tuft/* before the water it sits on, which would cut it off straight */;vI=vec4(h,h2,w,max(1.06*(.95*(1.+.35*tuft)*end*smoothstep(0.,.1,w)*(1.-w)*(1.-.4*w)*smoothstep(.5,1.6,far))-.06,0.)/* the last breath of a big soft card shows nothing and covered as many points as the whole */);vK=vec4(1.,m/mix(2.2,1.1,tuft),.35+.65*sunny);vX=X;vZ=V;gl_Position=vI.w<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);return;}
   vec4 e=viewMatrix*vec4(wc,1.);vec3 vv=(viewMatrix*vec4(v.x-age,v.y-1.-4.*age,v.z,0.)).xyz;vec2 ax=normalize(mix(vv.xy,vec2(.12*(h-.5),-1.),thread*.8)+1e-4);float blur=smoothstep(3.2,.9,-e.z),r=mix(.010,.062,pow(h3,4.))*q*(1.+.5*burst*h4);
   r=min(max(r,-e.z*.0014),-e.z*mix(.0058,.013,blur))*(1.+.9*blur);float len_=thread>.5?min(r*mix(8.,16.,h2),-e.z*.028)*(.35+.65*smoothstep(0.,.25,w)):r*clamp(length(vv.xy)*.28,1.,2.2),wide=thread>.5?r*.55:r;
   e.xy+=ax*position.x*len_+vec2(-ax.y,ax.x)*(position.y*2.-1.)*wide;vI=vec4(h*9.,sunny,w,end*smoothstep(0.,.04,w)*(1.-w*w)*mix(1.,.42,blur)*mix(1.,.6,h4)*mix(1.,.6,thread)*smoothstep(.3,.8,-e.z));vK=vec4(3.,blur,thread,0.);vP=e.xyz;gl_Position=vI.w<.01?vec4(2.,2.,2.,1.):projectionMatrix*e;return;}
@@ -178,10 +180,13 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
   v=(kind<5.5?vec3(mix(1.6,-1.3,in_)*fract(h2*7.3),2.4+(2.4+1.8*(1.-in_))*h3,(fract(h2*31.)-.5)*1.6):vec3((h2-.45)*3.,2.2+3.*h3*(.4+min(r.w,1.)),(h3-.5)*1.6))*q;size=mix(.0025,.0085,h3*h3*h3);
  p+=v*age+vec3(0.,-4.9*age*age,0.);p.z+=dir*(D*H-vp*age);size*=H*smoothstep(0.,.12,u)*(1.-u*u);
  vec4 c=viewMatrix*(modelMatrix*vec4(p,1.));float s=max(size,-c.z*.0011*step(.0001,size))*smoothstep(.2,2.5,-c.z);vec3 vv=(viewMatrix*vec4(v.x,v.y-9.8*age,v.z-dir*vp*.4,0.)).xyz;vec2 ax=normalize(vv.xy+1e-4),pq=vec2(position.x,position.y*2.-1.)*s;
- float fast=clamp(length(vv.xy)*.35,1.,3.2);s=min(s,-c.z*.0045);pq=vec2(position.x,position.y*2.-1.)*s;c.xy+=ax*pq.x*fast+vec2(-ax.y,ax.x)*pq.y;/* drawn out along its way as far as it is fast, never a big one before the lens */vI=vec4(0.,0.,0.,1.);vK=vec4(2.,0.,0.,0.);vP=c.xyz;gl_Position=projectionMatrix*c;}`;
+ float fast=clamp(length(vv.xy)*.35,1.,3.2);s=min(s,-c.z*.0045);pq=vec2(position.x,position.y*2.-1.)*s;c.xy+=ax*pq.x*fast+vec2(-ax.y,ax.x)*pq.y;/* drawn out along its way as far as it is fast, never a big one before the lens */vI=vec4(0.,0.,0.,1.);vK=vec4(2.,0.,0.,0.);vP=c.xyz;gl_Position=projectionMatrix*c;
+#endif
+}`;
 export const SPRAY_FRAG = `precision highp float;uniform highp vec4 uForm[6];varying vec2 vU;varying vec4 vI,vK;varying vec3 vX,vZ,vP;uniform vec4 uRun;uniform sampler2D uFoamTex;
 ${LIGHT}
 void main(){
+#if BEADS
  if(vK.x>2.5){// a drop off the lip: soft all round, a bright heart; near the lens a pale disc out of focus. A thread is beaded from the start and parts as it flies
   float y=vU.y*2.-1.,x=vU.x,q=x*x+y*y;if(vK.z>.5){float bead=.5+.5*sin(x*9.+vI.x*3.+sin(x*4.+vI.x)*1.4),w_=mix(.25+.75*bead,bead*1.25-.45,smoothstep(.0,.35,vI.z))*sqrt(max(1.-x*x,0.));q=w_<.05?1.:y*y/(w_*w_);}if(q>=1.)discard;
   vec3 c=mix(mix(uShade,uBody,.22),uFoam,smoothstep(.85,.10,q)*.85+.15*vK.y);c+=uSunCol*(vI.y*.55+.10)*(1.-.5*q);gl_FragColor=vec4(c,vI.w*mix((1.-q)*(1.+q)*.95,(1.-q*q)*.8,vK.y)*smoothstep(.65,.1,uForm[2].w));
@@ -190,11 +195,12 @@ void main(){
  if(vK.x>1.5){float y=vU.y*2.-1.,x=vU.x,wide=mix(.30,1.,smoothstep(-1.,.55,x))/* round in front, thin behind: a drop, no pill */,q=x*x+y*y/(wide*wide);if(q>1.)discard;gl_FragColor=vec4(mix(mix(uShade,uBody,.35),uFoam,smoothstep(.75,.05,length(vec2(x-.25,y+.2)))),smoothstep(1.,.15,q)*mix(.45,.95,smoothstep(-1.,.4,x))*smoothstep(.65,.1,uForm[2].w));
  #include <colorspace_fragment>
  return;}
- if(vK.w>0.){// mist and tufts at the lip: one look into the picture, no lighting of their own, they carry the light
+ {// mist and tufts at the lip: one look into the picture, no lighting of their own, they carry the light
   vec2 p_=vec2(vU.x,vU.y*2.-1.);float r_=length(p_);if(r_>=1.)discard;vec4 f=texture2D(uFoamTex,vK.yz-vec2(0.,vI.z*.35)+vI.xy);float h_=f.b*.75+f.a*.25,a_=smoothstep(0.,.55,1.-r_-.55*(1.-h_)-.1*vI.z)*vI.w;if(a_<.012)discard;
   gl_FragColor=vec4(mix(mix(uShade,uFoam,smoothstep(.2,.7,h_)),uFoam*.72+uSunCol*.42*vK.w,.70),a_*smoothstep(.65,.1,uForm[2].w));
   #include <colorspace_fragment>
-  return;}
+ }
+#else
  float u=vI.z,round_=vK.x,x=vU.x,v=vU.y;vec2 at=vK.yz-vec2(0.,u*.35)+vI.xy;vec4 f=texture2D(uFoamTex,at),g=texture2D(uFoamTex,mat2(1.9,-2.3,2.3,1.9)*at+vI.yx);float h=f.b*.6+g.b*.4,d;
  if(round_>.5){float y=v*2.-1.;d=1.-length(vec2(x,y))-.55*(1.-h)-.1*u;}
  else{// every burst has its own fingers: how high the water stands at this place of it
@@ -204,4 +210,5 @@ void main(){
  vec3 V=normalize(vZ),Y=normalize(cross(V,vX));vec2 b=vec2(x*.75,(round_>.5?v*2.-1.:v*1.1-.35)*.8)+(f.xy-.5)*.8+(g.xy-.5)*.4;vec3 N=normalize(vX*b.x+Y*b.y+V*.75);
  vec3 c=foamLight(N,V,h,(1.-smoothstep(0.,.35,d))*.35,0.);gl_FragColor=vec4(mix(c,mix(uLow,uBody,.45),haze(distance(cameraPosition,vP))),al*smoothstep(.65,.1,uForm[2].w));
  #include <colorspace_fragment>
+#endif
 }`;
