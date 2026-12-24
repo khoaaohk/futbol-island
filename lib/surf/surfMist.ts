@@ -40,10 +40,11 @@ const FRAG = `precision highp float;varying vec4 vM;varying vec3 vP;varying vec2
 ${SKY_GLSL}
 void main(){float a,n;if(vM.y<.01)discard;
  if(vM.z>1.5){// how far the water reaches at this place of the crest: fingers of every length that slowly change; strings between them run out and part into drops
-  float t=uRun.x,v=vM.x;vec2 u=vU;
-  float sc=textureLod(uFoamTex,vec2(u.x/6.1+.3,t*.010),2.).b,fing=textureLod(uFoamTex,vec2(u.x/2.7+.1,t*.016),1.).b*.55+textureLod(uFoamTex,vec2(u.x/.95+.6,t*.03+.3),1.).b*.45;
+  float t=uRun.x,v=vM.x;vec2 u=vU;u.x+=uWave.z*(u.y*.42+.4*u.y*u.y);/* they lean back along the crest, the more the longer they are */
+  // three sizes that share no measure: long bare places, a few tongues, thin strings only on some of them
+  float sc=textureLod(uFoamTex,vec2(u.x/13.7+.3,t*.010),1.5).b,sd=textureLod(uFoamTex,vec2(u.x/4.3+.7,.4-t*.014),1.5).b,fing=textureLod(uFoamTex,vec2(u.x/1.9+.1,t*.022),1.).b;
   vec4 f=texture2D(uFoamTex,vec2(u.x/.95,u.y/3.2-t*.21)),g=texture2D(uFoamTex,vec2(u.x/.42+.3,u.y/1.1-t*.62));n=f.b*.55+g.b*.45;
-  float top=.30+.72*smoothstep(.22,.78,sc)+.42*fing*fing,d=top-v+(n-.50)*(.16+1.1*v*v)-.22*v*v;a=smoothstep(0.,.20,d)*smoothstep(.0,.16,v)*mix(1.,.60,smoothstep(.25,.9,v))*vM.y;if(a<.02)discard;
+  float big=smoothstep(.30,.80,sc),top=.43+.16*big+.26*smoothstep(.25,.80,sd)*(.4+.6*fing)+.60*big*smoothstep(.50,.88,sd)+.30*(fing-.42),d=top-v+(n-.50)*(.16+1.1*v*v)-.22*v*v;a=smoothstep(0.,.20,d)*smoothstep(.0,.16,v)*mix(1.,.60,smoothstep(.25,.9,v))*vM.y;if(a<.02)discard;
   float torn=smoothstep(.34,.04,d)*smoothstep(.16,.42,v),l=.5+.9*(f.y-.5)+.8*(g.y-.5);vec3 w=mix(uBody,uGem,.35+.35*v)*(.75+.5*n);
   gl_FragColor=vec4(mix(w,mix(uShade,uFoam,smoothstep(.25,.75,l)),clamp(torn*.85+.30*smoothstep(.55,.8,n),0.,1.)),a);
   #include <colorspace_fragment>
