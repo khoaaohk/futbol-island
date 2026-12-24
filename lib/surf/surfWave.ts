@@ -217,7 +217,7 @@ void main(){
  // foam hook 2 and 3: foam that lies on the sea (behind the crest, in front of the broken wave) comes from foamShaders.ts; on the wall and the lip it is painted here; the two fade into each other
  float lies=max(1.-smoothstep(.40,.47,t),smoothstep(.76,.84,t)*(1.-in1)),lay=vFo.x*lies+.16*calm*lies*(1.-smoothstep(12.,34.,dist))*smoothstep(.55,.80,r.a);if(lay>.03)col=foamField(col,vec2(vFl.x,vP.x+run),lay,N,V,dist,uRun.x,K>.75?1.:2.);dens*=1.-lies;
  // the outside of the falling lip, seen from the air: the same foam, running down with the water
- float fall=Rb*smoothstep(.40,.47,t)*(1.-smoothstep(.05*H,.17*H,vFl.z))*step(t,.62);if(fall>.02){col=foamField(col,vec2(vFl.x,vFl.z-run),max(vFo.x*.8,.86*(1.-smoothstep(.10*H,.62*H,dt)))*fall,N,V,dist,uRun.x,K>.75?1.:2.);dens*=1.-fall;}
+ float fall=Rb*smoothstep(.40,.47,t)*(1.-smoothstep(.05*H,.17*H,vFl.z))*(1.-smoothstep(.57,.62,t));if(fall>.02){col=foamField(col,vec2(vFl.x,vFl.z-run),max(vFo.x*.8,.86*(1.-smoothstep(.10*H,.62*H,dt)))*fall,N,V,dist,uRun.x,K>.75?1.:2.);dens*=1.-fall;}
  if(lip||dens>.02&&web>1.-dens-soft){// most of the wall has none: it stops here
   // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
   mediump float tipK=0.,lipF=0.;
