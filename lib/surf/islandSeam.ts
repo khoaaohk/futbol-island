@@ -4,7 +4,7 @@
  * island's sea, turned so that the ride looks the way the island's camera looked. Both are drawn with the SAME camera, so the horizon,
  * the sea and the surfer agree while one picture opens inside the other.
  */
-export const SEAM={/** seconds in and out */in:1.75,out:1.05,/** the hop into the water (share of `in`) */hop:[.05,.48],/** the ring of new water opens (share of `in`) */open:[.3,.98],sea:-.43,/** the ride's +z (along the crest) is west, its waves roll south to North Beach: the island on the shore side, open sea to the north */turn:-Math.PI/2} as const;
+export const SEAM={/** seconds in and out */in:1.75,out:1.05,/** the hop into the water (share of `in`) */hop:[.05,.48],/** the ring of new water opens (share of `in`) */open:[.3,.98],sea:-.43} as const;
 export const ease=(u:number)=>u<=0?0:u>=1?1:u*u*u*(u*(u*6-15)+10);
 export const part=(t:number,[a,b]:readonly [number,number]|readonly number[])=>Math.max(0,Math.min(1,(t-a)/(b-a)));
 export type V={x:number;y:number;z:number};
@@ -23,3 +23,5 @@ export const onLeave=(phase:string):'now'|'later'|'no'=>phase==='play'?'now':pha
 export type Visit={rides:number;points:number;/** s, the longest */tunnel:number};
 /** What The Point says when you are back: the best ride of this visit, nothing without one. */
 export const bestLine=(v:Visit|null|undefined)=>!v||v.rides<1||v.points<=0?'':`Best ride: ${Math.round(v.points).toLocaleString('en-US')} points${v.tunnel>=.3?`, ${v.tunnel.toFixed(1)} s in the tunnel`:''}`;
+/** The ride's own count as the island says it. */
+export const visitOf=(b:{rides:number;points:number;tunnel:number}|null|undefined):Visit|null=>b&&b.rides>0?{rides:b.rides,points:b.points,tunnel:b.tunnel}:null;

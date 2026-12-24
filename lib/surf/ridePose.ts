@@ -9,6 +9,7 @@
 import * as T from 'three';
 import {CHEST_HEIGHT,LUMBAR_HEIGHT} from '../graphics/spineSurface';
 import {RIDE,type RideSim} from './rideSim';
+import {duckPose,duckShake} from './duckPose';// DUCK hook
 
 export const DECK=.055,BOARD={length:2.05,width:.56,thick:.1} as const;
 const ANKLE=.085,THIGH=.43,SHIN=.4,UPPER=.28,FORE=.28;
@@ -30,8 +31,9 @@ export function createSurferPose(root:T.Object3D){
  const hand=(i:number,x:number,y:number,z:number)=>{const o=i?A1:A0;t[o]=x;t[o+1]=y;t[o+2]=z;};
  const body=(x:number,y:number,z:number,tilt:number,yaw:number,l:number,roll:number,bend:number)=>{t[PX]=x;t[PY]=y;t[PZ]=z;t[TILT]=tilt;t[YAW]=yaw;t[LEAN]=l;t[ROLL]=roll;t[BEND]=bend;t[TWIST]=0;t[HX]=0;t[HY]=0;t[HZ]=0;};
 
+ /** DUCK hook. */const hands={body,foot,hand,head:(x:number,y:number,z:number)=>{t[HX]=x;t[HY]=y;t[HZ]=z;}},turned=(q:0|1|2)=>t[HX+q];
  function sitting(s:State,calm:number){const sway=calm*Math.sin(clock*1.3)*.05;
-  body(0,DECK+.2,-.12,-.06+sway*.5,0,.08,sway,.05);foot(0,-.43,-.22+calm*.04*Math.sin(clock*2.1),.2,-.25,.5);foot(1,.43,-.22-calm*.04*Math.sin(clock*2.1),.2,.25,.5);
+  body(0,DECK+.2,-.12,-.06+sway*.5,0,.08,sway,.05);foot(0,-.45,-.25+calm*.025*Math.sin(clock*2.1),.17+calm*.13*Math.sin(clock*1.7),-.25,.4+calm*.25*Math.sin(clock*1.7+.6));foot(1,.45,-.25-calm*.025*Math.sin(clock*2.1),.17-calm*.13*Math.sin(clock*1.7+.5),.25,.4-calm*.25*Math.sin(clock*1.7+1.1));/* the legs swing gently in the water */
   hand(0,-.25,DECK+.2,.32);hand(1,.25,DECK+.2,.32);t[HY]=.28*calm*Math.sin(clock*.55);t[HX]=-.08;
   if(s.joy>.05)cheer(1);}
  function cheer(k:number){const up=clock*9;hand(0,-.42,t[PY]+.86+.06*Math.sin(up),t[PZ]+.05);hand(1,.42,t[PY]+.86-.06*Math.sin(up),t[PZ]+.05);t[HX]=-.25*k;t[LEAN]*=.4;}
@@ -73,15 +75,20 @@ export function createSurferPose(root:T.Object3D){
   else{standing(s,dir,mix(.36,.52,ease((u-.45)/.55)),0);const k=ease((u-.3)/.4);
    t[TILT]=.6*(1-k);t[LEAN]+=.35*(1-k);foot(front,wall*.02,DECK+ANKLE+.16*Math.sin(Math.PI*k),mix(-.7,.33,k),wall*.72,.5*(1-k));foot(rear,-wall*.02,DECK+ANKLE,mix(-1,-.4,k),wall*1.42,.8*(1-k));
    if(k<.45){hand(0,-.27,DECK+.04,.22);hand(1,.27,DECK+.04,.22);}}}
- function rolling(s:State){// a soft star, turning over: arms and legs go everywhere, slower and slower
-  const p=clock*10;body(0,.62,0,0,0,.2*Math.sin(p),0,-.1);
-  foot(0,-.46,.02+.12*Math.sin(p),.18*Math.cos(p),-.4,.3);foot(1,.46,.02-.12*Math.sin(p),-.18*Math.cos(p),.4,.3);
-  hand(0,-.66,1.25+.16*Math.cos(p*1.1),.1);hand(1,.66,1.25-.16*Math.cos(p*1.1),.1);t[HX]=-.2;}
+ function rolling(s:State,dir:number,dt:number){const u=s.pt,m=clock*17;
+  if(u<.4){// still on the board: arms like a windmill, knees giving way
+   standing(s,dir,s.cause==='lip'?.6-.34*ease(u/.25):.56,dt);const k=ease(u/.12),up=s.cause==='lip'?.95:.5;
+   for(let i=0;i<2;i++){const o=i?A1:A0,g=i?1:-1;t[o]=mix(t[o],g*.42+.12*Math.cos(m+i*2),k);t[o+1]=mix(t[o+1],t[PY]+up+.34*Math.sin(m+i*2.4),k);t[o+2]=mix(t[o+2],.3*Math.cos(m+i*2.4),k);}
+   if(s.cause==='air')t[LEAN]-=.5*k;t[HX]=-.3;return;}
+  // curled up in the foam, soft arms and legs that come after the body; one hand comes out to say hello
+  const v=u-.4,loose=.34*(1-ease(v/.8)),p=clock*11;body(0,.62,0,0,0,.55-.3*loose,.15*Math.sin(p),.25);
+  foot(0,-.2-loose,.3+loose*Math.sin(p),.3+loose*Math.cos(p),-.3,.5);foot(1,.2+loose,.26-loose*Math.sin(p*1.1),.24-loose*Math.cos(p),.3,.5);
+  hand(0,-.28-loose,.72+.5*loose*Math.cos(p*1.2),.34);hand(1,.34+loose,1.02+.25*Math.sin(p*.9),.12);t[HX]=.25;}
  function surfacing(s:State){const u=s.pt;
-  if(u<1.35){// pops up beside the board, head and one happy arm out of the water
-   const up=ease((u-.2)/.45);body(.62,mix(-1.1,-.1,up)+.04*Math.sin(clock*4),0,0,0,.05,.12*Math.sin(clock*5)*(1-up*.6),0);
-   foot(0,.45,-.85,.05,0,.6);foot(1,.8,-.85,-.1,0,.6);hand(0,.2,DECK+.06,.1);hand(1,.98,mix(-.2,1.0+.05*Math.sin(clock*11),up),.12);t[HX]=-.2;t[HY]=.25*Math.sin(clock*13)*(1-up);}
-  else{sitting(s,0);if(u<1.85){const k=ease((u-1.35)/.5);t[PX]=.5*(1-k);t[TILT]=.9*Math.sin(Math.PI*k)*.7;t[PY]+=.12*Math.sin(Math.PI*k);foot(1,.55,-.3,-.35,.2,.9);}}}
+  if(u<.88){// a cork beside the board: out to the waist, down again, a shake of the head, one thumb up
+   const up=ease((u-.06)/.2),bob=.3*Math.exp(-Math.max(0,u-.2)*5)*Math.sin(Math.max(0,u-.12)*13),shake=ease((u-.3)/.08)*(1-ease((u-.62)/.12));body(.68,mix(-1.3,-.12,up)+bob,0,.05*shake*Math.sin(clock*24),0,.05,0,0);
+   const kick=(1-up)*.22*Math.sin(clock*13),low=mix(-2.05,-.92,up)+bob;/* still under: the legs hang and kick */foot(0,.5,low,.05+kick,0,.6);foot(1,.86,low,-.1-kick,0,.6);hand(0,.24,DECK+.06,.1);hand(1,1.0,mix(-.2,.98+.04*Math.sin(clock*8),up),.2);t[HX]=-.2;t[HY]=.55*shake*Math.sin(clock*24);}
+  else{sitting(s,0);const k=ease((u-.88)/.42);if(k<1){t[PX]=.6*(1-k);t[TILT]=.65*Math.sin(Math.PI*k);t[PY]=mix(-.1,t[PY],k)+.2*Math.sin(Math.PI*k);foot(1,mix(.8,.43,k),-.3+.2*Math.sin(Math.PI*k),-.35*(1-k),.2,.9);}else cheer(.6);}}
 
  const springs=(s:State,dt:number)=>{// the body follows the turn a little late, and sinks into it
   const want=clamp(-(s.thRate*.13+(s.th-lastTh)*0),-.8,.8);lastTh=s.th;if(s.phase==='air')flew=1;else if(flew){flew=0;if(s.phase==='ride')squatV+=2.6;}/* a landing goes through the knees */
@@ -102,21 +109,22 @@ export function createSurferPose(root:T.Object3D){
  let caveS=0;
  return{joints:J,
   /** `upX`, `upZ`: where the sky is, seen from the board (roll and pitch the body gives back, rad). */
-  update(s:State,dt:number,dir:number,upRoll:number,upPitch:number,reduced:boolean,own=false/** seen through the surfer's own eyes: the hands low and ahead, never an arm across the lens */){
+  update(s:State,dt:number,dir:number,upRoll:number,upPitch:number,reduced:boolean,own=false/** seen through the surfer's own eyes: the hands low and ahead, never an arm across the lens */,touch=0/** 0..1: the back hand is in the wall, at `at` (this body's own frame); `leaning` = metres the hips go towards it */,at?:T.Vector3,leaning=0){
    dt=Math.min(dt,.05);clock+=dt*(reduced?.5:1);springs(s,dt);let quick=11;
    switch(s.phase){
-    case'sit':sitting(s,reduced?0:1);quick=6;break;
+    case'sit':sitting(s,reduced?0:1);quick=6;if(s.duck?.t){duckShake(s,hands,turned);if(s.pt<1.1)quick=s.pt<.35?9:26;}/* DUCK hook */break;
+    case'duck':duckPose(s,DECK,clock,reduced?.4:1,hands);quick=s.duck.t<.3?17:20;break;// DUCK hook
     case'paddle':lying(clamp(s.paddling*1.3,.25,1),0);quick=9;break;
     case'lift':lying(0,1);quick=12;break;
     case'popup':popping(s,dir);quick=22;break;
     case'kickout':if(s.pt>.6){/* over the back of the wave: sit down, look for the next one */sitting(s,reduced?0:1);quick=5;break;}standing(s,dir,.6,dt);quick=12;break;
     case'ride':case'air':standing(s,dir,.6,dt);quick=s.phase==='air'?26:s.rideTime<1.2?13:18;break;
-    case'fall':rolling(s);quick=14;break;
-    case'back':surfacing(s);quick=s.pt<.3?60:10;break;
+    case'fall':rolling(s,dir,dt);quick=s.pt<.4?24:13;break;
+    case'back':surfacing(s);quick=s.pt<.15?60:16;break;
    }
    if(own&&s.phase!=='paddle'&&s.phase!=='lift'&&s.phase!=='back'){const front=dir>0?0:1,sit=s.phase==='sit'||s.phase==='kickout'&&s.pt>.6,sw=.03*Math.sin(clock*2.3);
     if(sit){hand(0,-.27,DECK+.16+sw,.66);hand(1,.27,DECK+.16-sw,.66);}
-    else{hand(front,dir*.2+clamp(lean*.3,-.12,.12),DECK+.46+sw,.86);hand(1-front,-dir*.3,DECK+.42,-.5);}}
+    else{hand(front,dir*.16+clamp(lean*.3,-.1,.1),DECK+.5+sw,.72);hand(1-front,-dir*.3,DECK+.42,-.5);}}
    if(!started){h.set(t);started=true;}const k=1-Math.exp(-dt*quick);for(let i=0;i<N;i++)h[i]+=(t[i]-h[i])*k;
    const up=s.phase==='ride'||s.phase==='air'?1:s.phase==='kickout'?1-ease((s.pt-.55)/.5):s.phase==='popup'?clamp((s.pt/RIDE.popup-.3)*2,0,1):0;
    const steep=ease((.97-s.normal.y)/.45),over=ease((.45-s.normal.y)/.5),cave=caveS=s.phase==='air'?caveS*(1-Math.min(1,dt*9)):s.phase==='ride'&&s.airs&&caveS<Math.max(ease((1-s.D)/1.25),.6*steep)?Math.min(caveS+dt*4,Math.max(ease((1-s.D)/1.25),.6*steep)):Math.max(ease((1-s.D)/1.25),.6*steep);/* on a wall that hangs over you the body stands off it, not up along it */const roll=h[ROLL]+(upRoll*.62*(1-Math.max(.55*over,1*cave))+lean*(1-.5*Math.max(over,cave)))*up,pitch=h[TILT]+upPitch*.55*up;
@@ -124,6 +132,7 @@ export function createSurferPose(root:T.Object3D){
    q2.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,upPitch*.55*up));
    pel.set(h[PX],h[PY]-DECK,h[PZ]).applyQuaternion(q2);pel.y+=DECK;
    if(up>0){const wallward=mix(.34,.13,steep);pel.x=clamp(pel.x,dir>0?-wallward:-.34,dir>0?.34:wallward);}
+   if(touch>0)pel.x-=dir*leaning*touch;
    qp.setFromAxisAngle(Z,roll).multiply(q1.setFromAxisAngle(X,pitch)).multiply(q1.setFromAxisAngle(Y,h[YAW])).multiply(q1.setFromAxisAngle(X,h[LEAN]*(1-.5*cave*up)));
    J.pelvis.position.copy(pel);J.pelvis.quaternion.copy(qp);J.torso.rotation.set(0,0,0);J.torso.position.set(0,0,0);
    J.lumbar.rotation.set(h[BEND]*.5,h[TWIST]*.5,0);J.chest.rotation.set(h[BEND]*.5,h[TWIST]*.5,0);
@@ -137,7 +146,7 @@ export function createSurferPose(root:T.Object3D){
     const low=limb(J.hip[i],J.knee[i],a,b,THIGH,SHIN,qp,1);
     qi.copy(low).invert();q2.setFromAxisAngle(Y,h[o+3]).multiply(q1.setFromAxisAngle(X,h[o+4]));J.ankle[i].quaternion.copy(qi).multiply(q2);
     const c=i?A1:A0;a.set(i?.235:-.235,.385-CHEST_HEIGHT,0).applyQuaternion(qc).add(che);
-    b.set(h[c],h[c+1]-DECK,h[c+2]);if(up>0)b.applyQuaternion(q1.setFromAxisAngle(Z,roll*.6));b.y+=DECK;
+    b.set(h[c],h[c+1]-DECK,h[c+2]);if(up>0)b.applyQuaternion(q1.setFromAxisAngle(Z,roll*.6));b.y+=DECK;if(touch>0&&at&&i===(dir>0?0:1))b.lerp(at,touch);
     pole.set((i?1:-1)*.5,-.8,-.5).applyQuaternion(qc);
     limb(J.shoulder[i],J.elbow[i],a,b,UPPER,FORE,qc,-1);J.hand[i].rotation.set(0,0,0);}
   },

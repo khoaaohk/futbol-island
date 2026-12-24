@@ -14,12 +14,13 @@ export const EXIT={x:.62,y:.5,D:-.75} as const;
 /** Inside the tunnel the lens rides close behind the surfer, however big the wave: metres behind, metres from the feet towards the middle of the tube. */
 export const INSIDE={behind:[3.2,4.3],over:1.5} as const;/* [upright, on its side] */
 /** The four views the camera button steps through. */
-export const VIEWS=['behind','side','close','eyes'] as const;export type RideViewName=typeof VIEWS[number];
+export const VIEWS=['behind','side','close','eyes','slow'/* SHOT hook: rideShot.ts, from Behind */] as const;export type RideViewName=typeof VIEWS[number];
 /** Waiting for a wave: height of the lens, metres over a passing swell, fastest climb (m/s, more on a big wave) and how softly it begins (m/s2); look down at the sea by this much (rad). */
 const WAIT={up:2.05,dry:.95,speed:3.2,ease:8,look:-.067} as const;
 /** The surfer's room in the picture, -1..1 from its middle: under the writing at the top, above the buttons. */
 const ROOM={top:[.6,.7],foot:[.74,.78]} as const;
 
+const EYE=.45,EDGE=.8;
 const k0=(dt:number,r:number)=>1-Math.exp(-dt*r);
 /** `sea`: height of the open sea's own swells at a place now (0 = a calm sea); the waiting lens rides on it. */
 export function createRideCamera(sea:(x:number,z:number,S:State)=>number=()=>0){
@@ -69,14 +70,14 @@ export function createRideCamera(sea:(x:number,z:number,S:State)=>number=()=>0){
    const deeper=ease((-.75-D)/1.05),low=ease(close*1.7);const back=(1-.42*wC)*((tall?6.1:5.4)+(tall?5.6:4.6)*big+(tall?3.2:2.4)*fly*(1-into));let ex=mix(mix((tall?6.6:6.2)+3*far_,mix((tall?4.9:5.2)+2.1*big-P.x*.4,3.4+1.6*big-P.x,close),r),mix(Math.max(.42*(H/2.6),Math.min(2,P.x*.6+.55))-P.x,qx*qk,deep),into),ey=mix(mix(2.45+.3*s-P.y*.5,1.9-P.y*mix(.5,.78,big),Math.max(big,.8*fly)),mix(qy,qy*qk,deep),low);
    const gap=mix(clamp((1-.3*wC*(1-close))*(Math.min(D,S.D+(S.D-D)*1.6)+mix(.94,.6,big))*H,Math.min(2.5,.8*H),back),INSIDE.behind[side_]*(1-.3*wC),deeper),room=(S.D+1.62+S.spec.tunnelLen)*H,open_=.9*wide1*(1-into);let ez=-dir*mix(1.3,into>0?Math.max(.9,Math.min(Math.max(gap,mix(tall?4.5:3.8,INSIDE.behind[side_],deeper)*ease(into*1.7-.2)),into>.5?room:gap)):Math.min(gap+open_+(tall?1.5:.4)*S.watch.k*(1-into),Math.max(gap,(S.D+mix(.95,.62+.5*ease((S.D-.45)/.5)*S.watch.k,big))*H)/* never back to where the lip comes down */),r);
    if(wC>0){const o=wC*(1-into);ex=mix(ex,mix(4.1+.8*far_,Math.max(1.2,ex*.62),r),o);ey=mix(ey,mix(.95,.62+.2*big-P.y*.12,r),o);}
-   if(wS>0){// from the side: waiting, along the line of surfers with the sea coming in from one side; riding, from the open water, the whole wall behind the surfer; in the tunnel, from the mouth
-    const far=(tall?7.6:6.4)+(tall?5.2:3.6)*big+2.6*fly,front=Math.min(S.D+(tall?5.6:6.2)/H,Math.max(.72,S.D+4.2/H)),in_=ease((.75-S.D)/.55)*(tube||S.phase==='fall'?1:0),mid=ease((.72-front)/.7);
-    const sx=mix(mix(2.6,far-Math.min(P.x,3)*.45,r),mix(.9*H+1.2,.2*H,mid)-P.x,in_),sy=mix(mix(1.35+.5*after,1+.18*H*big-P.y*.5,r),mix(.42*H,.44*H,mid)-P.y,in_),sz=dir*mix(mix(tall?-6.6:-5.9,1.6+.8*big,r),(front-S.D)*H,in_);
+   let inTube=0;if(wS>0){// from the side: waiting, along the line of surfers with the sea coming in from one side; riding, from the open water, the whole wall behind the surfer; in the tunnel, from the mouth
+    const far=(tall?7.2:6.2)+(tall?3.4:2.6)*big+2.6*fly,tube_=inTube=tube?ease((.5-S.D)/.95):0/* in there: from the middle of the tube a few steps ahead, so no wall stands between lens and board */,front=mix(Math.min(S.D+(tall?5.6:6.2)/H,Math.max(.72,S.D+4.2/H)),S.D+(tall?3.9:3.3)/H,tube_),in_=ease((.75-S.D)/.55)*(tube||S.phase==='fall'?1:0),mid=ease((.72-front)/.7);
+    const sx=mix(mix(2.6,far-Math.min(P.x,3)*.45,r),mix(mix(.9*H+1.2,.2*H,mid)-P.x,Math.min(.56*H-P.x,tall?3.9:3.4),tube_),in_),sy=mix(mix(1.35+.5*after,1+.18*H*big-P.y*.5,r),mix(mix(.42*H,.44*H,mid)-P.y,clamp(.43*H-P.y,-.2,.9),tube_),in_),sz=dir*mix(mix(tall?-6.6:-5.9,1.6+.8*big,r),(front-S.D)*H,in_);
     ex=mix(ex,sx,wS);ey=mix(ey,sy,wS);ez=mix(ez,sz,wS);}
    // Looking at: the horizon behind the surfer | the wall ahead | the exit.
    const lz=dir*(EXIT.D-S.D)*H;
    let ax=mix(mix(-13,mix(-.7-P.x*.3,-.05,close),r),mix(mix(.05,-P.x-(tall?.5:.2),deep),EXIT.x*H-P.x,C.first),into),ay=mix(mix(.75,.95,r),mix(.75,EXIT.y*H-P.y,deep),into),az=dir*mix(mix(tall?2.3:.8,mix(tall?4.2:4.6,1.2,close),r),mix(1.2,Math.max(5,Math.abs(lz)+3),deep),into);
-   if(wS>0){ax=mix(ax,mix(-.4,-P.x*.12,r),wS);ay=mix(ay,mix(.75,.55+.1*H*big*(1-into),r),wS);az=mix(az,dir*mix(tall?1.2:2.4,tall?.3:1.1,r)*(1-.8*into),wS);}
+   if(wS>0){ax=mix(ax,mix(-.4,-P.x*.12,r),wS);ay=mix(ay,mix(.75,.55+.1*H*big*(1-into),r),wS);az=mix(az,dir*(mix(tall?1.2:2.4,tall?.3:1.1,r)*(1-.8*into)-(tall?1.15:.7)*inTube)/* in there it looks a little past you, into the round of the tunnel */,wS);}
    // Out in front of the wave, or falling: look at the surfer first.
    stray+=((S.phase==='fall'?1:Math.max(ease((.12-S.s)/.35)*close,.8*S.foamNear*into))-stray)*k(8);let tx0=mix(ax,S.phase==='fall'?0:-P.x*.2,stray);const ty0=mix(ay,S.phase==='fall'?.35:.7,stray);let tz0=mix(az,dir*.5,stray*.9);const w0=S.watch.k*(1-into)*(1-stray)*r*(1-.7*wS);tx0=mix(tx0,(S.watch.x-P.x)*.5+(tall?.5:-.2),w0*.9);tz0=mix(tz0,S.watch.z*.5,w0*.9);
    const q=snap_?1:k(into>0&&into<1?45:14);let nx=ox+(ex-ox)*q,ny=oy+(ey-oy)*q,nz=oz+(ez-oz)*q;
@@ -87,14 +88,15 @@ export function createRideCamera(sea:(x:number,z:number,S:State)=>number=()=>0){
    {const need=Math.max(0,hill(De,x,S,.75)-14*close-y);lift=cut?need:need>lift?Math.min(need,lift+24*dt):Math.max(need,lift-(on&&S.phase!=='paddle'?20:7)*dt);y+=lift;}// waiting: down again softly, also when that wave has gone
 
    // Paddling into a wave the lens still floats up with it; only once you stand it sinks to its place behind you.
-   up=cut?0:S.phase==='sit'||S.phase==='paddle'||S.phase==='kickout'?Math.max(0,up-dt/1.5):Math.min(1,up+dt/1.15);const u=ease(up);
+   up=cut?0:S.phase==='sit'||S.phase==='duck'/* DUCK hook */||S.phase==='paddle'||S.phase==='kickout'?Math.max(0,up-dt/1.5):Math.min(1,up+dt/1.15);const u=ease(up);
    if(u<1){const h=swell(x,De,S)+sea(x,z,S);if(S.waveNo!==waveNo||cut){carry=cut?0:float_-h;waveNo=S.waveNo;}/* the next wave takes over without a step */carry*=Math.exp(-dt*.9);float_=cut?h:float_+(h+carry-float_)*k(30);y=mix(float_,y,u);}
    y=Math.max(y,.4);
    if(wE>0){// the surfer's own eyes: over the front foot, the nose of the board and the hand in the lower part of the picture. A flip turns the board, never the world.
-    const want=S.phase==='sit'?1.02:S.phase==='paddle'||S.phase==='lift'?.72:S.phase==='popup'?mix(.75,1,ease(S.pt/.6)):1-.16*S.tube;eh+=(want-eh)*k(6);
-    const a=mix(.6,.4,into);let ux=S.normal.x*a,uy=S.normal.y*a+1-a;const m=eh/(Math.hypot(ux,uy)||1);ux*=m;uy*=m;x=mix(x,P.x+ux-S.nose.x*.12,wE);y=mix(y,P.y+uy-S.nose.y*.12+.5*fly*(Math.abs(S.air.flip)>.05?1:0),wE);z=mix(z,P.z-S.nose.z*.12,wE);De=S.D+dir*(z-P.z)/H;}
-   // A fall: the lens stays where it was and lets you roll by.
-   if(S.phase==='fall'&&!cut){x=C.x;y=C.y;const g=(pz-C.z)*dir,want=Math.max(g,Math.min(3.2,room));z=P.z-dir*(g+(want-g)*k(5));De=S.D+dir*(z-P.z)/H;}
+    const want=S.phase==='sit'?1.02:S.phase==='paddle'||S.phase==='lift'?.72:S.phase==='popup'?mix(.75,1.27,ease(S.pt/.3)):1.27-.46*S.tube;eh+=(want-eh)*k(S.phase==='popup'?18:6);
+    const a=mix(.6,.4,into);let ux=S.normal.x*a,uy=S.normal.y*a+1-a;const m=eh/(Math.hypot(ux,uy)||1);ux*=m;uy*=m;x=mix(x,P.x+ux+S.nose.x*.1*r,wE);y=mix(y,P.y+uy+S.nose.y*.1*r+.5*fly*(Math.abs(S.air.flip)>.05?1:0),wE);z=mix(z,P.z+S.nose.z*.1*r-dir*(tall?EYE:.2)*into,wE);/* in the tunnel a step back from the way out: board and exit fit into a narrow picture together */De=S.D+dir*(z-P.z)/H;}
+   // A fall: the lens eases back and up over the open sea and shows all of it from outside; from inside the tunnel it only gives way towards the mouth.
+   if(S.phase==='fall'&&!cut){const g=(pz-C.z)*dir,calm_=ease(S.pt/.5);if(C.inside>.12){x=C.x;y=C.y;const want=Math.max(g,Math.min(4,room));z=P.z-dir*(g+(want-g)*k(5));}
+    else{const far=(tall?5.6:5)+.35*H,fx=C.x-P.x,fy=C.y-P.y,fz=-g*dir;x=P.x+fx+(far*.8-fx)*k(5*calm_);y=P.y+fy+(1.3+far*.2-fy)*k(5*calm_);z=P.z+fz+(dir*far*.45-fz)*k(5*calm_);}De=S.D+dir*(z-P.z)/H;}
    C.z=z;pz=P.z;
    for(let i=0;i<3;i++){const t=nearestT(De,x,y,S.spec,.02,1);waveAt(De,t,S.waveTime,S.spec,w);const n=1/(Math.hypot(w.normal.x,w.normal.y)||1),vx=w.normal.x*n,vy=w.normal.y*n,away=(x-w.pos.x)*vx+(y-w.pos.y)*vy;
     if(away<CAMERA.clear){x+=vx*(CAMERA.clear-away);y+=vy*(CAMERA.clear-away);}else break;}
@@ -102,9 +104,9 @@ export function createRideCamera(sea:(x:number,z:number,S:State)=>number=()=>0){
    {const a=x-P.x,b=y-P.y,c=C.z-P.z;if(!cut&&!snap_&&S.phase!=='fall'&&Math.hypot(a-rx,b-ry,c-rz)>.9)snap_=true;/* no dry way there: a clean cut */rx=a;ry=b;rz=c;}
    let tx=P.x+tx0-C.x,ty=P.y+ty0-C.y,tz=P.z+tz0-C.z;const l=1/(Math.hypot(tx,ty,tz)||1);tx*=l;ty*=l;tz*=l;
    if(wE>0){const n=S.nose,a=.72*(1-into)+.45*into,ride_=S.phase==='sit'||S.phase==='paddle'?0:1;let vx=n.x*mix(1,a,ride_),vz=n.z*mix(1,a,ride_)+dir*(1-a)*ride_;if(into>0){const gx=EXIT.x*H-C.x,gz=dir*Math.max(4,(EXIT.D-S.D)*H),g=1/Math.hypot(gx,gz);vx=mix(vx,gx*g,into);vz=mix(vz,gz*g,into);}// the nose of the board stays in the lower part of the picture, wherever it points
-    const h=Math.tan(C.fov*Math.PI/360),bx=P.x+n.x*.95-C.x,by=P.y+n.y*.95+.06-C.y,bz=P.z+n.z*.95-C.z,yn=Math.atan2(bx,bz),pn=Math.atan2(by,Math.hypot(bx,bz)),wide_=Math.atan(mix(.5,.86,into)*h*aspect);let d=Math.atan2(vx,vz)-yn;d-=Math.round(d/6.2832)*6.2832;const off=clamp(d,-wide_,wide_),yaw=yn+off,pe=Math.atan(Math.tan(pn)/Math.cos(off)),p=clamp(clamp(n.y*.3,-.22,.2)-(tall?.24:.2),pe+Math.atan(.36*h),pe+Math.atan(.74*h)),c=Math.cos(p);tx=mix(tx,Math.sin(yaw)*c,wE);ty=mix(ty,Math.sin(p),wE);tz=mix(tz,Math.cos(yaw)*c,wE);const e=1/(Math.hypot(tx,ty,tz)||1);tx*=e;ty*=e;tz*=e;}
+    const h=Math.tan(C.fov*Math.PI/360),bx=P.x+n.x*.95-C.x,by=P.y+n.y*.95+.06-C.y,bz=P.z+n.z*.95-C.z,yn=Math.atan2(bx,bz),pn=Math.atan2(by,Math.hypot(bx,bz)),wide_=Math.atan(mix(.5,EDGE,into)*h*aspect);let d=Math.atan2(vx,vz)-yn;d-=Math.round(d/6.2832)*6.2832;const off=clamp(d,-wide_,wide_),yaw=yn+off,pe=Math.atan(Math.tan(pn)/Math.cos(off)),p=clamp(clamp(n.y*.3,-.22,.2)-(tall?.24:.2),pe+Math.atan(.36*h),pe+Math.atan(mix(.78,1,into)*h)),c=Math.cos(p);tx=mix(tx,Math.sin(yaw)*c,wE);ty=mix(ty,Math.sin(p),wE);tz=mix(tz,Math.cos(yaw)*c,wE);const e=1/(Math.hypot(tx,ty,tz)||1);tx*=e;ty*=e;tz*=e;}
    // Waiting: the horizon keeps almost still, it only gives way as far as the surfer needs to stay in the lower half of the picture.
-   if(r<1&&wE<1){const keep=ty,f=Math.hypot(tx,tz)||1,h=Math.tan(C.fov*Math.PI/360),a=Math.atan2(P.y+.45-C.y,Math.hypot(P.x-C.x,P.z-C.z)),low=a-Math.atan(.02*h),high=Math.atan2(P.y-C.y,Math.hypot(P.x-C.x,P.z-C.z))+Math.atan((tall?.62:.74)*h);pitch+=(clamp(WAIT.look,Math.min(low,high),high)-pitch)*k(7);const c=mix(mix(pitch,Math.atan2(ty,f),r),Math.atan2(keep,f),wE),m=Math.cos(c)/f;tx*=m;tz*=m;ty=Math.sin(c);}else pitch=Math.asin(clamp(ty,-1,1));
+   if(r<1&&wE<1){const keep=ty,f=Math.hypot(tx,tz)||1,h=Math.tan(C.fov*Math.PI/360),a=Math.atan2(P.y+.45-C.y,Math.hypot(P.x-C.x,P.z-C.z)),low=a-Math.atan(.02*h),high=Math.atan2(P.y-C.y,Math.hypot(P.x-C.x,P.z-C.z))+Math.atan((tall?.62:.74)*h);{const go=(clamp(WAIT.look,Math.min(low,high),high)-pitch)*k(7),most=S.phase==='sit'?.345*Math.cbrt(Math.max(1,S.spec.H/2.8))*dt:9;pitch+=clamp(go,-most,most);}/* a giant that lifts you: the look follows, never faster than this */const c=mix(mix(pitch,Math.atan2(ty,f),r),Math.atan2(keep,f),wE),m=Math.cos(c)/f;tx*=m;tz*=m;ty=Math.sin(c);}else pitch=Math.asin(clamp(ty,-1,1));
    // Whatever happens, the surfer stays in the picture: the look turns only as far away from them as the picture is wide.
    {const i_=into*(1-wS),sx=P.x-C.x,sz=P.z-C.z,a=Math.atan2(tz*sx-tx*sz,tx*sx+tz*sz),most=Math.atan(Math.tan(C.fov*Math.PI/360)*aspect*mix(mix(tall?.5+.12*S.watch.k:.7,.62,close)*(1-.4*fly),1,i_))-i_*Math.atan(mix(tall?1:1.05,.4+.8*Math.abs(S.nose.x*sz-S.nose.z*sx)/(Math.hypot(sx,sz)||1)/* as much room as the board needs, lengthwise or across */,deep)/Math.hypot(sx,sz)),q=(Math.abs(a)>most?a-Math.sign(a)*most:0)*Math.max(0,1-C.first);if(q){const c=Math.cos(q),n=Math.sin(q),nx=tx*c+tz*n;tz=tz*c-tx*n;tx=nx;}}
    // While you fly, the place where you come down stays in the picture, above the help line and the button.
@@ -112,8 +114,8 @@ export function createRideCamera(sea:(x:number,z:number,S:State)=>number=()=>0){
    // And up and down: the head stays under the writing, the board above the buttons, wherever a jump goes.
    {const f=Math.hypot(tx,tz)||1,have=Math.atan2(ty,f),a=inRoom(have,S);if(a!==have){const c=Math.cos(a)/f;tx*=c;tz*=c;ty=Math.sin(a);}}
    fit+=(tight-fit)*k(tight>fit?9:3);
-   if(cut||snap_){dx=tx;dy=ty;dz=tz;}else{const g=k(wE>.5?16:mix(9+9*close,20,wS));let vx=dx+(tx-dx)*g,vy=dy+(ty-dy)*g,vz=dz+(tz-dz)*g;const m=1/(Math.hypot(vx,vy,vz)||1);vx*=m;vy*=m;vz*=m;
-    const turn=Math.acos(clamp(vx*dx+vy*dy+vz*dz,-1,1)),most=(CAMERA.swing+1.5*wE+.8*wS)*dt;if(turn>most){const f=most/turn;vx=dx+(vx-dx)*f;vy=dy+(vy-dy)*f;vz=dz+(vz-dz)*f;const e=1/Math.hypot(vx,vy,vz);vx*=e;vy*=e;vz*=e;}dx=vx;dy=vy;dz=vz;}
+   if(cut||snap_){dx=tx;dy=ty;dz=tz;}else{const g=k(wE>.5?16:S.phase==='fall'?18:mix(9+9*close,20,wS));let vx=dx+(tx-dx)*g,vy=dy+(ty-dy)*g,vz=dz+(tz-dz)*g;const m=1/(Math.hypot(vx,vy,vz)||1);vx*=m;vy*=m;vz*=m;
+    const turn=Math.acos(clamp(vx*dx+vy*dy+vz*dz,-1,1)),most=(CAMERA.swing+1.5*wE+.8*wS+(S.phase==='fall'?2.6:0))*dt;if(turn>most){const f=most/turn;vx=dx+(vx-dx)*f;vy=dy+(vy-dy)*f;vz=dz+(vz-dz)*f;const e=1/Math.hypot(vx,vy,vz);vx*=e;vy*=e;vz*=e;}dx=vx;dy=vy;dz=vz;}
    {const f=Math.hypot(dx,dz)||1,have=Math.atan2(dy,f),a=inRoom(have,S,.07);if(a!==have&&!cut){const m=CAMERA.swing*dt,c0=have+clamp(a-have,-m,m),c=Math.cos(c0)/f;dx*=c;dz*=c;dy=Math.sin(c0);}}
    C.lx=C.x+dx;C.ly=C.y+dy;C.lz=C.z+dz;
    wide+=((reduced?0:clamp((S.v/S.spec.peelSpeed-1)*7,0,5)+into*5)-wide)*k(2.4);

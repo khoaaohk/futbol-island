@@ -7991,3 +7991,11 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - First download: the OLD strip's text (`oldStripText.ts`) is a lazy file that `gameLoader.ts` fetches only with the switch off, before the island is built (`oldStrip.web.ts`; next.config.mjs swaps it in). Shader text ships as written: keep notes out of it. Checks that read `islandShore.ts` as text go through `tests/shore-src.cjs`.
 - Waves fade with pixel size and with camera height (14 to 40 m), or they draw closed rings round piles and shoals.
 - Trap: the strip reaches 2.4 m up the sand (baked), so a run-up may not pass 2 m. Shore colour is one function (`seaSandW`, per colour with the switch on): change it there, or strip, sea and seabed part at a visible line. The fishing strip (`shoreWater.ts`) keeps its own look.
+
+## Surf: duck dive (Dec 23 2026, branch surf-duck, not deployed)
+
+The picture under the wave (lib/surf/duckWorld.ts) is a scene of its own that is drawn INSTEAD of the surf scene while the lens is under water: no second pass, no copies of the screen. It is built only when somebody first waits for a wave, one piece a picture; shaders compile beside the page and each mesh is drawn once into a 2 x 2 px corner before it is needed. Until it is ready a dive is seen from above. Measured on the shared Mac (desktop emulation, not a phone, says nothing about heat): at most 20 draws and 59k triangles, 1.2 ms a picture against 2.4 ms while waiting above water; no picture over 18 ms during the dive, 47 ms the slowest while building. Tests: `node tests/surf-duck.cjs`.
+
+## Surf: slow-motion flight (Dec 23 2026, branch surf-duck, not deployed)
+
+The fifth camera choice (lib/surf/rideShot.ts) reuses the duck dive's scene while the lens is inside the wave, so there is again one scene a picture and no second pass. Only additions: a see-through twin of the wave's skin (compiled with the rest while waiting) and one draw of 22 drops for about 2 s. Measured on the shared, busy Mac (not a phone, says nothing about heat): 19 draws and 60k triangles inside the wall, 65k on the small wave, against 15 draws and 58k in the tunnel view just before; 8.4 to 10.3 ms against 7.3 to 9.9 ms; slowest picture of a whole flight in real time 18.5 ms. Tests: `node tests/surf-shot.cjs`.

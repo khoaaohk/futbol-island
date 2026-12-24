@@ -28,7 +28,7 @@
 .stick{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .15s;pointer-events:none}
 .stick i{position:absolute;left:-58px;top:-58px;box-sizing:border-box;width:116px;height:116px;border:3px solid #fff8e6;border-radius:50%;opacity:.45}
 .stick b{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;background:#fff8e6;opacity:.8;transform:translate(var(--x,0),var(--y,0))}
-.foam{position:absolute;inset:0;visibility:hidden;opacity:0;background:#eefaff;pointer-events:none}
+.foam{position:absolute;inset:0;visibility:hidden;opacity:0;background:linear-gradient(#8fd6ea,#2f8fb8);pointer-events:none}
 .clock{position:absolute;left:0;right:0;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 50px);margin:0;text-align:center;color:#fff8e6;font-size:54px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 3px 0 #1f463899;pointer-events:none}
 /* points of this ride between the two buttons; what was just done under them */
 .score,.gain{margin:0 auto;box-sizing:border-box;width:max-content;border-radius:14px;background:var(--btn-green,#244d40);color:var(--btn-ink-on-dark,#fff3d2);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;opacity:0;pointer-events:none}
@@ -38,11 +38,11 @@
 .trick b{font-size:clamp(28px,10.5vw,44px);line-height:1;font-weight:900;color:#fff8e6;-webkit-text-stroke:7px #1f4638;paint-order:stroke fill;text-wrap:balance}
 .trick span{padding:7px 13px;border-radius:12px;background:#fff1d3;color:#244d40;font-size:18px;line-height:1;font-weight:800;white-space:pre;font-variant-numeric:tabular-nums}
 .trick span:empty{visibility:hidden}
-.light{position:absolute;inset:0;visibility:hidden;opacity:0;pointer-events:none;background:radial-gradient(circle at 46% 44%,#fffdf0 0,#fff4cdd9 26%,#fff0c266 55%,#fff0c200 82%)}
 .say{position:absolute;left:16px;right:16px;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 62px);transition:opacity .15s;display:flex;justify-content:center;pointer-events:none}
 .say[data-low]{top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 112px)}
+.say[data-under=yes]{top:auto;bottom:max(84px,calc(env(safe-area-inset-bottom) + 70px))}
 .line{box-sizing:border-box;width:max-content;max-width:min(100%,460px);margin:0;padding:9px 15px;border-radius:14px;background:var(--btn-green,#244d40);color:var(--btn-ink-on-dark,#fff3d2);font-size:18px;line-height:1.25;font-weight:800;text-align:center;text-wrap:balance;animation:in .16s ease-out}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 .root :is(button):focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}
-@media(max-height:460px){.big{width:84px;height:84px;bottom:max(18px,env(safe-area-inset-bottom))}.say{top:calc(var(--island-hud-row-top,16px) + 44px)}.say[data-low]{top:calc(var(--island-hud-row-top,16px) + 92px)}.clock{font-size:42px;top:calc(var(--island-hud-row-top,16px) + 46px)}.gain{top:calc(var(--island-hud-row-top,16px) + 94px)}.trick{top:calc(var(--island-hud-row-top,16px) + 44px)}.trick b{font-size:32px}}
+@media(max-height:460px){.big{width:84px;height:84px;bottom:max(18px,env(safe-area-inset-bottom))}.say{top:calc(var(--island-hud-row-top,16px) + 44px)}.say[data-low]{top:calc(var(--island-hud-row-top,16px) + 92px)}.say[data-under=yes]{top:auto;bottom:max(20px,env(safe-area-inset-bottom))}.clock{font-size:42px;top:calc(var(--island-hud-row-top,16px) + 46px)}.gain{top:calc(var(--island-hud-row-top,16px) + 94px)}.trick{top:calc(var(--island-hud-row-top,16px) + 44px)}.trick b{font-size:32px}}
 @media(prefers-reduced-motion:reduce){.line,.view{animation:none}}
