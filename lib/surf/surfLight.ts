@@ -1,5 +1,6 @@
 /** Sun, sky and water colours of the surf page by time of day (linear light). Sky colours = the island's own (comicSky.ts COMIC_SKY, islandLighting.ts): the water mirrors what the dome shows. */
 import * as T from 'three';
+import { waveForm } from './waveShape';
 import { COMIC_SKY } from '../graphics/comicSky';
 import type { TimeOfDay } from '../town/fishing/timeOfDay';
 /** The player's own Day / Sunset / Night setting. */
@@ -22,12 +23,12 @@ export interface SurfLight {
 }
 export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
   day: { through: [-.46, .5], sunCol: 0xfff3cf, low: 0xbfe6fb, mid: 0x6cbcf5, zenith: 0x1d6fdc, glow: 0xfff6dc,
-    deep: 0x07628f, body: 0x12a3c4, gem: 0x0aa9b6, leaf: 0x3fdcc4, gold: 0xb6f7d6, rose: 0xe6fbf4, shallow: 0x72e2f6, foam: 0xffffff, foamShade: 0x9fd0ea, reef: 0xffffff, calm: 0 },
+    deep: 0x07568a, body: 0x12a3c4, gem: 0x0aa9b6, leaf: 0x3fdcc4, gold: 0x92f2d2, rose: 0xc2f8ee, shallow: 0x72e2f6, foam: 0xffffff, foamShade: 0x9fd0ea, reef: 0xffffff, calm: 0 },
   // the main look (the island's own default): a warm path of sun on deep teal and plum, the wall lit through amber and turquoise
   sunset: { through: [-.40, .19], sunCol: 0xffc06a, low: 0xffc48a, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffe2a8,
     deep: 0x2a3a74, body: 0x1d7f98, gem: 0x12919c, leaf: 0x5fd0b4, gold: 0xffbe6a, rose: 0xff8f86, shallow: 0x52b8bd, foam: 0xfff0e0, foamShade: 0xa4b6cc, reef: 0xb8c6cc, calm: .5 },
   night: { through: [-.40, .30], sunCol: 0xc4cffa, low: 0x28306a, mid: 0x171e58, zenith: 0x090d36, glow: 0xaab8f2,
-    deep: 0x0b2458, body: 0x175590, gem: 0x14638f, leaf: 0x3a93b4, gold: 0x9fc6e6, rose: 0xb9c4f4, shallow: 0x2f7cac, foam: 0xc9d8f8, foamShade: 0x5a70b4, reef: 0x6a86c8, calm: .75 },
+    deep: 0x0b2458, body: 0x175590, gem: 0x14638f, leaf: 0x3a93b4, gold: 0x7fbede, rose: 0x8fb4ea, shallow: 0x2f7cac, foam: 0xc9d8f8, foamShade: 0x5a70b4, reef: 0x6a86c8, calm: .75 },
 };
 export const surfUniforms = () => ({
   uSun: { value: new T.Vector3() }, uSunCol: { value: new T.Color() }, uLow: { value: new T.Color() }, uMid: { value: new T.Color() }, uZenith: { value: new T.Color() }, uGlow: { value: new T.Color() },
@@ -42,6 +43,7 @@ export const surfUniforms = () => ({
   uCalm: { value: 0 },
   /** size of one picture point as an angle (radians): how fine a copy of a picture can be seen */ uPix: { value: .001 },
   /** towards the sun, level */ uSunH: { value: new T.Vector2(0, 1) },
+  /** the lumps of the wave (waveShape.ts waveForm): six vec4, one shared list */ uForm: { value: waveForm.u },
   /** H, tunnelLen, dir, peelSpeed / waveSpeed */ uWave: { value: new T.Vector4() },
   /** seconds; metres the water has run (wrapped); metres along the crest of the breaking point (wrapped); hollow */ uRun: { value: new T.Vector4() },
 });

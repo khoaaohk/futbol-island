@@ -15,8 +15,8 @@ import { BODY_FRAG, BODY_VERT, LUMP_FRAG, LUMP_VERT, SPRAY_FRAG, SPRAY_VERT } fr
 
 /** Rings round and along the body; lumps; bursts (inside, beach side, crown, blown puffs); beads (lip, bursts, broken wave). */
 const SIZE = [
-  { around: 24, along: 120, lumps: 300, spray: [16, 30, 26, 6], beads: [50, 130, 60] },
-  { around: 20, along: 90, lumps: 200, spray: [12, 22, 18, 5], beads: [24, 70, 30] },
+  { around: 20, along: 96, lumps: 260, spray: [16, 30, 26, 6], beads: [50, 130, 60] },
+  { around: 18, along: 80, lumps: 200, spray: [12, 22, 18, 5], beads: [24, 70, 30] },
   { around: 16, along: 66, lumps: 100, spray: [8, 14, 12, 3], beads: [8, 30, 12] },
 ];
 type Drawn<G extends T.BufferGeometry> = T.Mesh<G, T.ShaderMaterial>;
