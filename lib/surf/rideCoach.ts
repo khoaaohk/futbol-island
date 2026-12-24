@@ -4,7 +4,12 @@ import {createDuckCoach} from './duckCoach';// DUCK hook
 type State=RideSim['state'];
 /** Football lines: one short thought between waves, never a promise that surfing makes you a better player. */
 export const FOOTBALL_LINES=['Look first, then go. Like scanning the pitch.','Wait for your wave, like timing your run.','Knees bent, stay low. Good balance for a shot, too.','You fell? Up again. Next ball, next wave.','Stay close to the wave, like the ball at your feet.','Look up before you pass. Is your friend ready?','A good pass waits for the right moment.'] as const;
+/** What the thumb can do up there, easiest first. */
+const TIPS=[['spin','Flying! Swipe left or right to spin!'],['flip','Swipe up for a backflip!'],['juggle','Swipe down: juggle the ball!'],['grab','Hold still to grab the board!'],['bicycle','Up, then down: overhead kick!']] as const;
+/** The real move behind a trick on the wave. */
+export const MOVES=[['Overhead kick: eyes on the ball, then hit it.','On grass it is the bicycle kick. Try it on sand first!','Hips up first, then the kick. That is the bicycle kick.'],['Juggling: small, soft touches. Same on the pitch.','Lock your ankle and the ball stays close.'],['Head first, then the body. That is how you turn with the ball.','Look over your shoulder before you turn. On the pitch, too.']] as const;
 export function createCoach(){
+ const did=new Set<string>(),shownTips=new Map<string,number>(),real=[0,0,0];let later='',laterAt=0;
  let line='',falls=0,until=0,strength=0,football=0,rides=0,tunnels=0,held=0,turns=0,soft=0,airs=0,closes=0,balls=0,level=0,best=0,told=0,grown=false,moved=false,talked=false;const duck=createDuckCoach();// DUCK hook
  const say=(now:number,text:string,seconds:number,power=1)=>{if(now<until&&power<strength)return;if(text===line&&now<until)return;line=text;until=now+seconds;strength=power;};
  return{get line(){return line;},get football(){return football;},
@@ -23,8 +28,11 @@ export function createCoach(){
    else if(e==='made'){if(closes<6)say(t,'You made it through!',1.5,3);}
    else if(e==='turn'){soft=0;if(turns++<3)say(t,'Clean turn!',1.2,3);}
    else if(e==='snap'){if(++soft===3&&turns<2)say(t,'At the top: thumb down for a clean turn',2.4,2);}
-   else if(e==='air'){const n=airs++;const tip=n<2?'Flying! Swipe left or right to spin!':n<4?'Swipe up for a backflip!':n<6?'Swipe down: juggle the ball!':n<8?'Hold still to grab the board!':n<10?'Up, then down: overhead kick!':'';if(tip)say(t,tip,1.2,6);}
-   else if(e==='land')if(k>.5){if(S.air.combo<2)say(t,'Clean landing!',1.2,6);}else say(t,'Wobbly! Finish the trick a bit sooner.',1.7,6);
+   else if(e==='air'){airs++;/* one lesson a jump, only for what you have not done yet; then the trick's own name is all there is to read */const next=TIPS.find(q=>!did.has(q[0])&&(shownTips.get(q[0])??0)<2);if(next&&airs<=8){shownTips.set(next[0],(shownTips.get(next[0])??0)+1);say(t,next[1],1.3,6);}}
+   else if(e==='spin'||e==='flip'||e==='juggle')did.add(e);
+   else if(e==='bicycle'){did.add('juggle');did.add('bicycle');}
+   else if(e==='trick'){const n=S.air.name;if(n.includes('Grab'))did.add('grab');/* the same move on the pitch, now and then, once the points have been read */const m=n.includes('Overhead')?0:n.includes('Juggle')?1:/^\d/.test(n)?2:-1;if(m>=0&&real[m]++%3===0){later=MOVES[m][(real[m]-1)/3%MOVES[m].length];laterAt=t+1.8;}}
+   else if(e==='land')if(k>.5){if(S.air.combo<2)say(t,'Clean landing!',1.2,6);}else{later=S.air.held?'Wobbly! Let go of the board before the water.':'Wobbly! Finish the trick a bit sooner.';laterAt=t+(S.air.name?1.5:0);}
    else if(e==='ballComing')say(t,'Ball! Stay level to catch it.',1.6,5);
    else if(e==='touch')say(t,balls++<3?'Good touch! Wait for a raised arm.':'Good touch!',1.8,5);
    else if(e==='ready'){if(balls<5)say(t,'Arm up! Pass now!',1.3,5);}
@@ -47,6 +55,7 @@ export function createCoach(){
     else if(airs===0&&!S.inTunnel&&S.D>.2&&S.rideTime>4.5&&S.rideTime<12&&S.s<.45)say(t,'Go down for speed, then up and off the top!',.3,2);
     else if(held<40&&S.tubeTime<=0&&S.rideTime>7&&S.D>-.2)say(t,'Hold the button: slow down for the tunnel',.3,2);
     else if(S.inTunnel&&S.tubeTime>2&&S.tubeTime<4&&tunnels<4)say(t,'Stay low. Look at the light!',.3,3);}
+   if(later&&t>laterAt){if(S.phase==='ride'&&!S.inTunnel&&S.lipNear<.1)say(t,later,2.6,2);if(S.phase!=='air'||t>laterAt+4)later='';}
    if(t>until){line='';strength=0;if(grown&&S.phase==='sit'){grown=false;say(t,'Well surfed! Bigger waves are coming.',2.6,3);}}},
  };
 }

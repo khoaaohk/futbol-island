@@ -44,7 +44,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  const events:((e:RideEvent,s:number)=>void)[]=[];if(o.onEvent)events.push(o.onEvent);
  let breath=0;let face:BeanExpression='neutral',camera=0;try{camera=Math.max(0,VIEWS.indexOf(localStorage.getItem(VIEW_KEY) as typeof VIEWS[number]));}catch{/* private browsing */}const feel:RideInput={x:0,y:0,hold:false,touch:false};const mood=(e:BeanExpression)=>{if(e!==face){face=e;rig.setExpression(e);}};
  const sim=createRideSim({spec:world.spec,assist:o.assist,first:o.first,seed:o.seed??Math.floor(Math.random()*1e6),level:o.level,onEvent:(e,s)=>{coach.event(e,sim.state,s);audio.event(e,s,sim.state);
-  if(e==='stand')surfer.burst(sim.state,14,2.6);else if(e==='snap')surfer.fan(sim.state,90,(3.2+2.6*s)*heft());else if(e==='turn')surfer.fan(sim.state,170,(3.8+3.2*s)*heft());else if(e==='cutback')surfer.fan(sim.state,110,3.6*heft());else if(e==='air')surfer.fan(sim.state,90,(3.6+2.6*s)*heft());else if(e==='land')surfer.fan(sim.state,100,(3+1.4*s)*heft());else if(e==='bicycle')surfer.burst(sim.state,16,3);else if(e==='fall')surfer.burst(sim.state,44,4.6);else if(e==='tunnelOut'){surfer.spit(sim.state,s);cam.breathe(.6+.4*s);breath=.0001;}else if(e==='surface')surfer.burst(sim.state,16,2.2);
+  if(e==='stand')surfer.burst(sim.state,14,2.6);else if(e==='snap')surfer.fan(sim.state,90,(3.2+2.6*s)*heft());else if(e==='turn')surfer.fan(sim.state,170,(3.8+3.2*s)*heft());else if(e==='cutback')surfer.fan(sim.state,110,3.6*heft());else if(e==='air'){surfer.fan(sim.state,60,(3.6+2.6*s)*heft());if(!still?.matches)surfer.tear(sim.state,s);}else if(e==='land'){surfer.fan(sim.state,60,(3+1.4*s)*heft());surfer.wings(sim.state,still?.matches?.2:s);}else if(e==='bicycle')surfer.burst(sim.state,16,3);else if(e==='fall')surfer.burst(sim.state,44,4.6);else if(e==='tunnelOut'){surfer.spit(sim.state,s);cam.breathe(.6+.4*s);breath=.0001;}else if(e==='surface')surfer.burst(sim.state,16,2.2);
   shot.event(e);/* SHOT hook */duck.event(e,s,sim.state,friends.root);/* DUCK hook */for(const f of events)f(e,s);}});
  const S=sim.state;const run=(()=>{let u:T.Vector4|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uRun)u=k.uniforms.uRun.value as T.Vector4;});return u;})();
  let spec=S.spec;world.setSpec(spec);/* the first small wave is drawn small too */const still=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):null;
@@ -54,11 +54,11 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  const target=new T.Vector3(),screen=new T.Vector3();
  // The ride moves first, then the water is drawn at that very moment: no frame of delay between the board and the wave.
  const draw=world.step;world.pace=0;world.autoCamera=false;
- let slow=1,pace=1,ringUp=.5;
+ let slow=1,pace=1,ringUp=.5;/** 0..1: the top of a jump hangs in the air. */const topOf=(u:number)=>{const k=Math.max(0,Math.min(1,(u-.14)/.2,(.8-u)/.26));return k*k*(3-2*k);};
  world.step=dt=>{
   // Time itself breathes: half a second of slow water as the tunnel lets you go, a little of it at the top of a jump.
   dt=Math.min(dt,.1);if(breath>0){breath+=dt;if(breath>1.1)breath=0;}
-  const wanted=shot.on?shot.pace/* SHOT hook */:breath>0&&breath<.42?.4:S.phase==='air'?.92:S.phase==='duck'?duck.pace(S)/* DUCK hook */:1;pace+=(wanted-pace)*(1-Math.exp(-dt*(wanted<pace?16:4.5)));
+  const wanted=shot.on?shot.pace/* SHOT hook */:breath>0&&breath<.42?.4:S.phase==='air'?.94-(still?.matches?0:.4)*topOf(S.airU):S.phase==='duck'?duck.pace(S)/* DUCK hook */:1;pace+=(wanted-pace)*(1-Math.exp(-dt*(wanted<pace?16:4.5)));
   const real=dt;dt*=pace;const own=shot.on?NOTHING:input;/* SHOT hook: the ride steers itself *//* seen from the side the wave stands behind you: only up and down steer there */feel.x=camera===1&&S.phase==='ride'?0:own.x;feel.y=own.y;feel.hold=own.hold;feel.touch=own.touch;feel.dive=own.dive;/* DUCK hook */sim.update(dt*slow,feel);
   relight();if(S.spec!==spec){spec=S.spec;world.setSpec(spec);}
   world.time=S.waveTime;const calm=!!still?.matches;

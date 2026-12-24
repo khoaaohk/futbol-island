@@ -13,7 +13,7 @@ import {createMates} from './rideMates';
 import {createTricks,TRICK} from './rideTricks';
 import {closingIn,createSets,pickWave,rushAt,seeded,type RideWave,type WaveKind} from './rideWaves';
 import {DUCK,GUEST_D,createDuck,goneOf,guestWave} from './duckSim';// DUCK hook
-import {TIP_T,TROUGH_T,WAVE_PRESETS,dOfStage,sideView,stageOf,tOfHeight,waveAt,wavePoint,waveSpeed,zOfD,type WavePoint,type WaveSpec} from './waveShape';
+import {TIP_T,TROUGH_T,WAVE_PRESETS,dOfStage,sideView,stageOf,tOfHeight,waveAt,wavePoint,waveSpeed,dOfZ,zOfD,type WavePoint,type WaveSpec} from './waveShape';
 
 export const STEP=1/120;
 export type RidePhase='sit'|'paddle'|'lift'|'popup'|'ride'|'air'|'kickout'|'fall'|'back'|/* DUCK hook */'duck';
@@ -302,12 +302,14 @@ export function createRideSim(o:RideOptions={}){
   for(let k=0;k<4;k++){A.rate=clamp((S.v*Math.cos(S.th)-S.spec.peelSpeed)/H,(Math.max(.75,S.D-.3)-S.D)/A.T,(Math.max(S.D-.2,Math.min(2.7,S.D+1.1))-S.D)/A.T);y1();A.T=(A.vy+Math.sqrt(A.vy*A.vy+2*G.airPull*Math.max(0,A.y-A.y1)))/G.airPull;}
   y1();S.airTop=A.vy*A.vy/2/G.airPull;S.airTime=A.T;A.nx=S.normal.x;A.ny=S.normal.y;A.nz=S.normal.z;waveAt(S.D,S.t,S.waveTime,S.spec,at);A.tx=at.tangent.x;A.ty=at.tangent.y;A.ax=at.along.x;A.ay=at.along.y;A.az=at.along.z;snap=0;cleanFor=0;slideT=0;S.airU=0;S.airs++;S.carve=.6;tricks.start(i);go('air');say('air',clamp((A.vy-3)/4,.4,1));
  }
+ const below_={x:0,y:0,z:0,nx:0,ny:1,nz:0};/* the water under you */
  function air(i:RideInput,dt:number){
   const A=flight,H=S.spec.H,ls=landS();S.climb=0;S.rush=rushAt(wave.sections,S.rideTime);S.slide*=1-dt*9;
   const u=S.airU=Math.min(1,S.pt/A.T),D=A.D+A.rate*S.pt;S.D=D;S.s=A.s+(ls-A.s)*ease(u);S.waveTime+=dt*S.rush;S.seaX+=waveSpeed(H)*dt;S.z=zOfD(D,S.waveTime,S.spec);S.carve*=1-dt*3;S.lipNear=S.foamNear=S.danger=0;S.tube*=1-dt*5;S.stall=0;
   // The nose goes up with you and comes down with you by itself: the thumb is free for tricks.
   turnTo(u<.4?.8:-.5,u<.4?5:6.5,dt);steered=true;tricks.step(i,dt,A.T-S.pt,S.level);
-  const land=tOf(ls,stageOf(D,S.spec.tunnelLen));waveAt(D,land,S.waveTime,S.spec,at);const L=S.landing;L.x=at.pos.x;L.y=at.pos.y;L.z=at.pos.z;L.nx=at.normal.x;L.ny=at.normal.y;L.nz=at.normal.z;
+  const land=tOf(ls,stageOf(D,S.spec.tunnelLen));{/* the ring lies where you will come down: that place comes towards you as you fly to it, a little slower than the sea itself, so it fits into a narrow picture */const left=Math.max(0,A.T-S.pt),De=left>0?dOfZ(zOfD(D+A.rate*left,S.waveTime+left*.8*S.rush,S.spec),S.waveTime,S.spec):D,M=S.landing;waveAt(De,tOf(ls,stageOf(De,S.spec.tunnelLen)),S.waveTime,S.spec,at);M.x=at.pos.x;M.y=at.pos.y;M.z=at.pos.z;M.nx=at.normal.x;M.ny=at.normal.y;M.nz=at.normal.z;}
+  waveAt(D,land,S.waveTime,S.spec,at);const L=below_;L.x=at.pos.x;L.y=at.pos.y;L.z=at.pos.z;L.nx=at.normal.x;L.ny=at.normal.y;L.nz=at.normal.z;
   // The board turns from the steep top through nearly level to the slope it comes down on.
   const k=ease(u),up=.7*Math.sin(Math.PI*u);let nx=A.nx+(L.nx-A.nx)*k,ny=A.ny+(L.ny-A.ny)*k,nz=A.nz+(L.nz-A.nz)*k;ny+=up*(1-ny);nx*=1-up;nz*=1-up;const q=1/Math.hypot(nx,ny,nz);
   const x=A.x+(L.x-A.x)*u+.38*H/2.6*4*u*(1-u),y=A.y+A.vy*S.pt-.5*G.airPull*S.pt*S.pt+(L.y-A.y1)*u;
@@ -320,7 +322,7 @@ export function createRideSim(o:RideOptions={}){
   if(!landed.q){fall('air');return;}
   const high=(65+45*S.airTop)*(landed.again?.3:1);
   if(landed.q===2){S.landed++;S.joy=Math.max(S.joy,.55);S.v=S.spec.peelSpeed*1.45;const before=S.score;if(landed.p>0){for(const n of tricks.names)fresh(n);gain('trick',(landed.p+high)*(1+.35*Math.min(5,Math.max(0,S.air.combo-1))));say('trick',S.air.fresh?1:.6);}else gain('air',high);{const got=S.score-before;if(got>topPoints&&S.air.name){topPoints=got;topTrick=S.air.name;}tricks.setPoints(got);}say('land',1);}
-  else{S.v=S.spec.peelSpeed*.9;S.wobble=1;S.th=Math.min(S.th,.25);S.flow*=.4;gain('air',landed.p+20);say('land',.3);}
+  else{S.v=S.spec.peelSpeed*.9;S.wobble=1;S.th=Math.min(S.th,.25);S.flow*=.4;const before=S.score;gain('air',landed.p+20);if(S.air.name)tricks.setPoints(S.score-before);say('land',.3);}
   go('ride');
  }
 
