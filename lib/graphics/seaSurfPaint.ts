@@ -17,8 +17,8 @@ float h0(vec2 u){vec2 w=vec2(wavy(u,vec2(3.),1.),wavy(u,vec2(3.),31.))-.5,w2=vec
  return peak(wavy(a,vec2(3.,9.),5.))*.60+peak(wavy(a+w*.02,vec2(7.,20.),9.))*.29+peak(wavy(a+w2*.02,vec2(19.,43.),19.))*.11+.02*wavy(u,vec2(61.,97.),29.);}
 float h(vec2 u){return h0(u-vec2(0.,.022*h0(u)));}/* the front stands steeper than the back */
 void main(){float e=1.5/512.;vec2 u=vUv;float m=h(u),x=h(u+vec2(e,0.))-h(u-vec2(e,0.)),y=h(u+vec2(0.,e))-h(u-vec2(0.,e));
- float tear=wavy(u,vec2(37.,61.),71.)*.6+wavy(u,vec2(83.,101.),73.)*.4;
- o=vec4(.5+x*4.5,.5+y*4.5,clamp((m-.12)*1.75,0.,1.),clamp((m-.42)*3.2+(tear-.5)*.9,0.,1.));}`;
+ float tear=wavy(u,vec2(47.,29.),71.)*.5+wavy(u,vec2(97.,61.),73.)*.5;
+ o=vec4(.5+x*4.5,.5+y*4.5,clamp((m-.12)*1.75,0.,1.),clamp((m-.42)*2.6+(tear-.5)*2.3,0.,1.));}`;
 const FOAM=`${HEAD}
 float soft(vec2 u,float n,float s){vec2 p=u*n,i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hash(mod(i,n)+s),hash(mod(i+vec2(1.,0.),n)+s),f.x),mix(hash(mod(i+vec2(0.,1.),n)+s),hash(mod(i+1.,n)+s),f.x),f.y);}
 // distance to the nearest hole's middle over that hole's own size: round holes of many sizes, highest at the knots between three of them
