@@ -124,7 +124,7 @@ const flat=new T.DataTexture(new Uint8Array([128,128,128,30]),1,1);flat.needsUpd
 /** The froth picture of the surf sea (its A = the light net). seaSurfText.ts keeps it to itself: its strip patch hands it over in the uniforms. */
 function froth():T.IUniform{const s={uniforms:{} as Record<string,T.IUniform>,vertexShader:'',fragmentShader:''};try{SEA_SURF.m?.surfStrip(s as never);}catch{/* only its uniforms are wanted */}return s.uniforms.uWaterNoise??{value:flat};}
 const LIGHT=/* glsl */`
-uniform vec3 uSf[20];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFroth;
+uniform vec3 uSf[21];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFroth;
 const float RY=${UW_SURFACE.toFixed(3)};
 /** 1 at sunset (uSf[12].x = calm: 0 day, .5 sunset, .75 night). */
 float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));}
@@ -144,7 +144,7 @@ uniform sampler2D uIsleTex,uReefMap,uSkin;uniform vec4 uIsleBox;uniform vec2 uRe
 void main(){
  vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,1.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
  float d=f.r,h=min(RY-vP.y,.05+${floor.toFixed(2)}*(1.-exp(-max(d,0.)/3.4))),c=net(q)*smoothstep(.1,1.,h);
- vec3 sand=mix(uSf[9],vec3(dot(uSf[9],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
+ vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
  vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)});vec2 gx=dFdx(q),gy=dFdy(q);vec3 alb=sand;float on=0.;
  // the living rock of a patch (two reads, only there): crusts in two colours, small cups, an edge that breaks up into crumbs on the sand
  if(m.a>.02){vec4 w=textureGrad(uSkin,q*.13,gx*.13,gy*.13),w2=textureGrad(uSkin,q.yx*.36+.3,gx.yx*.36,gy.yx*.36);float a=m.a+(w.b-.5)*.62+(w2.a-.5)*.42;on=smoothstep(.36,.62,a);

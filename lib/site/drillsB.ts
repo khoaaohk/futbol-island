@@ -14,7 +14,7 @@ export const DRILLS_B:RawDrill[]=[
   answer:'Wall passing is a solo drill in which a player passes the ball against a wall and controls the rebound, again and again. It trains a firm, accurate pass and a clean first touch with both feet, because the wall always gives the ball back.',
   players:'1, or 2 taking turns',equipment:'One ball; a solid wall with no windows; chalk or tape for a target',time:'10 minutes',
   spaceNote:'Stand 3 to 6 yards from the wall',
-  scene:{w:8,l:8,title:'Wall passing setup',caption:'One player stands a few yards from a wall at the top of the picture, passes the ball against it and moves to meet the rebound.',
+  scene:{w:8,l:8,title:'Wall passing setup',caption:'One player stands a few yards from a wall, passes the ball against it and moves to meet the rebound.',
    who:'7@50,25',balls:'50,33',goals:'50,100,h,70',passes:['50,36>40,96','40,96>30,34'],runs:['46,25>30,25'],cones:'30,45 70,45'},
   steps:['Stand 3 yards from the wall. Pass with the inside of the foot and stop the rebound with the inside of the other foot. Twenty passes.','Two touches: control with one foot, pass with the other. Then swap which foot does which job.',
    'One touch: pass the rebound straight back. Count the longest run without a mistake.','Step back to 5 or 6 yards and hit a chalk target the size of a ball.','First touch to the side: let the rebound come across your body, take it sideways past a cone with your first touch, and pass with the second.'],
