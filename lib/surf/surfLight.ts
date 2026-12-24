@@ -30,9 +30,18 @@ export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
   night: { through: [-.40, .30], sunCol: 0xc4cffa, low: 0x28306a, mid: 0x171e58, zenith: 0x090d36, glow: 0xaab8f2,
     deep: 0x0b2458, body: 0x175590, gem: 0x14638f, leaf: 0x3a93b4, gold: 0x7fbede, rose: 0x8fb4ea, shallow: 0x2f7cac, foam: 0xc9d8f8, foamShade: 0x5a70b4, reef: 0x6a86c8, calm: .75 },
 };
+const TAB = 256;
+const glowTab = () => { const h = new T.DataTexture(new Uint16Array(TAB * 4), TAB, 1, T.RGBAFormat, T.HalfFloatType); h.minFilter = h.magFilter = T.LinearFilter; return h; };
+/** Five steps the shader had to take for every point of the wall, taken once: deep, emerald, green, amber, and the sky behind the thinnest water. */
+function fillGlow(t: T.DataTexture, L: SurfLight) {
+  const c = [L.deep, L.gem, L.leaf, L.gold, L.rose].map(v => new T.Color(v)), d = t.image.data as unknown as Uint16Array, o = new T.Color(), step = [[.03, .34], [.36, .66], [.70, .90], [.86, .97]];
+  for (let i = 0; i < TAB; i++) { const thr = Math.exp(-(((i + .5) / TAB) * 6) * .72); o.copy(c[0]); step.forEach(([a, b], k) => o.lerp(c[k + 1], T.MathUtils.smoothstep(thr, a, b) * (k === 3 ? .8 : 1))); [o.r, o.g, o.b, thr].forEach((v, k) => { d[i * 4 + k] = T.DataUtils.toHalfFloat(v); }); }
+  t.needsUpdate = true;
+}
 export const surfUniforms = () => ({
   uSun: { value: new T.Vector3() }, uSunCol: { value: new T.Color() }, uLow: { value: new T.Color() }, uMid: { value: new T.Color() }, uZenith: { value: new T.Color() }, uGlow: { value: new T.Color() },
   uDeep: { value: new T.Color() }, uBody: { value: new T.Color() }, uShallow: { value: new T.Color() }, uGem: { value: new T.Color() }, uLeaf: { value: new T.Color() }, uGold: { value: new T.Color() }, uRose: { value: new T.Color() }, uReef: { value: new T.Color() }, uSand: { value: new T.Color() }, uFoam: { value: new T.Color() }, uShade: { value: new T.Color() },
+  /** colour of the light that comes through 0 .. 6 metres of water; A = its share */ uGlowTab: { value: glowTab() },
   uFlow: { value: null as T.Texture | null }, uSkin: { value: null as T.Texture | null }, uRipple: { value: null as T.Texture | null }, uReefTop: { value: null as T.Texture | null }, uReefBed: { value: null as T.Texture | null },
   /** Depth of the sea floor (m), height of the coral heads (m), size of the big patterns (1, giants 2), lumps of the lip along WRAP. */ uBig: { value: new T.Vector4(1.6, .4, 1, 18) },
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
@@ -49,7 +58,7 @@ export const surfUniforms = () => ({
 });
 export type SurfUniforms = ReturnType<typeof surfUniforms>;
 export function setSurfLight(U: SurfUniforms, sky: SurfSky, dir: 1 | -1) {
-  const L = SURF_LIGHT[sky], sun = sunAt(sky, dir); U.uSun.value.fromArray(sun); U.uCalm.value = L.calm; U.uSunH.value.set(sun[0], sun[2]).normalize();
+  const L = SURF_LIGHT[sky], sun = sunAt(sky, dir); U.uSun.value.fromArray(sun); U.uCalm.value = L.calm; U.uSunH.value.set(sun[0], sun[2]).normalize(); fillGlow(U.uGlowTab.value, L);
   for (const [u, c] of [[U.uSunCol, L.sunCol], [U.uLow, L.low], [U.uMid, L.mid], [U.uZenith, L.zenith], [U.uGlow, L.glow], [U.uDeep, L.deep], [U.uBody, L.body], [U.uShallow, L.shallow], [U.uGem, L.gem], [U.uLeaf, L.leaf], [U.uGold, L.gold], [U.uRose, L.rose], [U.uReef, L.reef], [U.uFoam, L.foam], [U.uShade, L.foamShade]] as const) u.value.set(c);
 }
 /** The sky in one direction, shared by the dome, the far sea and the light on the water. */
