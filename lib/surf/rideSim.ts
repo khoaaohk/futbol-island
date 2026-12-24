@@ -46,7 +46,7 @@ export const RIDE={
  gift:8,giftFor:5.2,
  lipGrace:.3,foamGrace:.65,
  /** The jump: up the face this fast (m/s) and at least this share of the wave's own speed, thumb still up at the top. Then the pull of the earth, and the slowest and fastest throw. */
- airRise:2.6,airSpeed:.68,airPull:9.81,/** Leaving the lip costs more the faster you are: no throw comes closer to this than about nine tenths (m/s, and more for every metre of wave). */airMost:8.2,airMostH:.76,/** How much of the wave's own rise the lip gives you on top. */airLift:.06,/** Between two jumps: this long on the face first (s), for turns. */airRest:1.5,
+ airRise:2.6,airSpeed:.68,airPull:9.81,/** Leaving the lip costs more the faster you are: no throw comes closer to this than about nine tenths (m/s, and more for every metre of wave). */airMost:6.3,airMostH:.66,/** How much of the wave's own rise the lip gives you on top. */airLift:.06,/** Between two jumps: this long on the face first (s), for turns. */airRest:1.5,
  /** Seconds the board may slide along the lip. */
  slide:1.7,
  /** Thumb down this close to the moment at the top (s) = a clean turn. */
@@ -302,7 +302,7 @@ export function createRideSim(o:RideOptions={}){
  const landS=()=>.44+.16*clamp((S.spec.H-2.3)/4.7,0,1.45);
  function launch(i:RideInput){
   // What the board does at the lip is what you get: its speed along the face, split by its angle into up and along; the climb has already cost its share (see gravity). Steep and fast = high, flat and fast = long and low.
-  waveAt(S.D,S.t,S.waveTime,S.spec,at);const H=S.spec.H,A=flight,rise=(S.v-Math.min(lent*.8,S.v*.4))*Math.sin(S.th)+G.airLift*waveSpeed(H),most=G.airMost+G.airMostH*H,out=most*Math.tanh(rise/most),y1=()=>{sideView(A.D+A.rate*A.T,tOf(landS(),stageOf(A.D+A.rate*A.T,S.spec.tunnelLen)),S.spec,view);A.x1=view[0]*H;A.y1=view[1]*H;};
+  waveAt(S.D,S.t,S.waveTime,S.spec,at);const H=S.spec.H,A=flight,rise=(S.v-Math.min(lent*.8,S.v*.4))*Math.sin(S.th)+G.airLift*waveSpeed(H),most=G.airMost+G.airMostH*H,out=rise/Math.pow(1+Math.pow(rise/most,4),.25),y1=()=>{sideView(A.D+A.rate*A.T,tOf(landS(),stageOf(A.D+A.rate*A.T,S.spec.tunnelLen)),S.spec,view);A.x1=view[0]*H;A.y1=view[1]*H;};
   A.x=S.pos.x;A.y=S.pos.y;A.D=S.D;A.s=S.s;A.vy=Math.max(1.8,-out*at.tangent.y/* the lip stands nearly upright close to the breaking part, further out it lies flatter */);A.vx=clamp(-out*at.tangent.x,-2,1);A.off=0;A.th=Math.max(.12,S.th);A.T=.9;A.rate=0;
   for(let k=0;k<4;k++){A.rate=clamp((S.v*Math.cos(S.th)-S.spec.peelSpeed)/H,(Math.max(.75,S.D-.3)-S.D)/A.T,(Math.max(S.D-.2,Math.min(2.7,S.D+1.1))-S.D)/A.T);y1();A.T=(A.vy+Math.sqrt(A.vy*A.vy+2*G.airPull*Math.max(0,A.y-A.y1)))/G.airPull;}
   y1();S.airTop=A.vy*A.vy/2/G.airPull;S.airTime=A.T;S.slam=0;A.nx=S.normal.x;A.ny=S.normal.y;A.nz=S.normal.z;waveAt(S.D,S.t,S.waveTime,S.spec,at);A.tx=at.tangent.x;A.ty=at.tangent.y;A.ax=at.along.x;A.ay=at.along.y;A.az=at.along.z;snap=0;cleanFor=0;slideT=0;S.airU=0;S.airs++;S.carve=.6;tricks.start(i,S.thRate,A.vy);go('air');say('air',clamp(A.vy/9,.3,1.3));
