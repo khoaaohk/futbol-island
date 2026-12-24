@@ -22,7 +22,7 @@ const ROOM={top:[.6,.7],foot:[.74,.78]} as const;
 
 const EYE=.55,EDGE=.86,OPEN=.938;
 /** In a jump. [upright, on its side]: the surfer's height as a part of the picture's; opening of the lens; how far round to the open side it stands (0 = behind you), per view; the highest place of your middle and the lowest of the ring (1 = edge), per view; least and most look down (rad). */
-const JUMP={size:[.255,.27],side:[.25,.27],near:[.31,.34],fov:[76,60],fovNear:[80,66],turn:[[-.06,.5],[.5,1.1],[-.1,.28]],/* [behind, side, close] */head:[.24,.16,.13],ring:[.4,.6,.56],low:.1,high:1.05} as const;
+const JUMP={size:[.255,.27],side:[.25,.27],near:[.31,.34],fov:[76,60],fovNear:[80,66],turn:[[-.06,.5],[.5,1],[-.1,.28]],/* [behind, side, close] */head:[.24,.16,.13],ring:[.4,.6,.56],low:.1,high:1.05} as const;
 const k0=(dt:number,r:number)=>1-Math.exp(-dt*r);
 /** `sea`: height of the open sea's own swells at a place now (0 = a calm sea); the waiting lens rides on it. */
 export function createRideCamera(sea:(x:number,z:number,S:State)=>number=()=>0){

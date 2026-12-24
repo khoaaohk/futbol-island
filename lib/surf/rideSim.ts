@@ -110,7 +110,7 @@ export function createRideSim(o:RideOptions={}){
  const landed={q:0,p:0,again:false};
  const mates=createMates(rnd,(e,k)=>{if(e==='oneTwo')fresh('One-two');if(e==='give')gain('pass',k>.9?120:80);else if(e==='touch')gain('touch',40);else if(e==='oneTwo'){gain('oneTwo',150);S.v=Math.min(S.spec.peelSpeed*1.7,S.v+1.2);}say(e,k);},assist);
  let wave:RideWave=o.only??pickWave(S.level,'',rnd,dir),lastKind:ScoreKind|''='',downAt=-9,cleanFor=0,turnRise=0,flown=0,steered=false,closed=false,used=false,slideT=0,dropped=0,lent=0,busyThumb=0,landedAt=-9,fellNow=false,tubeRide=0,airs0=0;
- const flight={vx:0,off:0,x:0,y:0,D:0,rate:0,T:1,x1:0,y1:0,vy:0,nx:0,ny:1,nz:0,tx:1,ty:0,ax:0,ay:0,az:1,s:1};
+ const flight={th:0,vx:0,off:0,x:0,y:0,D:0,rate:0,T:1,x1:0,y1:0,vy:0,nx:0,ny:1,nz:0,tx:1,ty:0,ax:0,ay:0,az:1,s:1};
  let armed=false,was=false,snap=0,upHeld=0,lipT=0,foamT=0,carveOn=false,near=false,foamCue=false,warned=false,auto=false,passed=false,x0=0,y0=0,covered=false,gift=-1,gave=false;
  const go=(p:RidePhase)=>{S.phase=p;S.pt=0;};
  /** Points: more for something different from the last thing, more while it flows. */
@@ -303,28 +303,28 @@ export function createRideSim(o:RideOptions={}){
  function launch(i:RideInput){
   // What the board does at the lip is what you get: its speed along the face, split by its angle into up and along; the climb has already cost its share (see gravity). Steep and fast = high, flat and fast = long and low.
   waveAt(S.D,S.t,S.waveTime,S.spec,at);const H=S.spec.H,A=flight,rise=(S.v-Math.min(lent*.8,S.v*.4))*Math.sin(S.th)+G.airLift*waveSpeed(H),most=G.airMost+G.airMostH*H,out=most*Math.tanh(rise/most),y1=()=>{sideView(A.D+A.rate*A.T,tOf(landS(),stageOf(A.D+A.rate*A.T,S.spec.tunnelLen)),S.spec,view);A.x1=view[0]*H;A.y1=view[1]*H;};
-  A.x=S.pos.x;A.y=S.pos.y;A.D=S.D;A.s=S.s;A.vy=Math.max(1.8,-out*at.tangent.y/* the lip stands nearly upright close to the breaking part, further out it lies flatter */);A.vx=clamp(-out*at.tangent.x,-2,1);A.off=0;A.T=.9;A.rate=0;
+  A.x=S.pos.x;A.y=S.pos.y;A.D=S.D;A.s=S.s;A.vy=Math.max(1.8,-out*at.tangent.y/* the lip stands nearly upright close to the breaking part, further out it lies flatter */);A.vx=clamp(-out*at.tangent.x,-2,1);A.off=0;A.th=Math.max(.12,S.th);A.T=.9;A.rate=0;
   for(let k=0;k<4;k++){A.rate=clamp((S.v*Math.cos(S.th)-S.spec.peelSpeed)/H,(Math.max(.75,S.D-.3)-S.D)/A.T,(Math.max(S.D-.2,Math.min(2.7,S.D+1.1))-S.D)/A.T);y1();A.T=(A.vy+Math.sqrt(A.vy*A.vy+2*G.airPull*Math.max(0,A.y-A.y1)))/G.airPull;}
-  y1();S.airTop=A.vy*A.vy/2/G.airPull;S.airTime=A.T;S.slam=0;A.nx=S.normal.x;A.ny=S.normal.y;A.nz=S.normal.z;waveAt(S.D,S.t,S.waveTime,S.spec,at);A.tx=at.tangent.x;A.ty=at.tangent.y;A.ax=at.along.x;A.ay=at.along.y;A.az=at.along.z;snap=0;cleanFor=0;slideT=0;S.airU=0;S.airs++;S.carve=.6;tricks.start(i,S.thRate);go('air');say('air',clamp(A.vy/9,.3,1.3));
+  y1();S.airTop=A.vy*A.vy/2/G.airPull;S.airTime=A.T;S.slam=0;A.nx=S.normal.x;A.ny=S.normal.y;A.nz=S.normal.z;waveAt(S.D,S.t,S.waveTime,S.spec,at);A.tx=at.tangent.x;A.ty=at.tangent.y;A.ax=at.along.x;A.ay=at.along.y;A.az=at.along.z;snap=0;cleanFor=0;slideT=0;S.airU=0;S.airs++;S.carve=.6;tricks.start(i,S.thRate,A.vy);go('air');say('air',clamp(A.vy/9,.3,1.3));
  }
  const below_={x:0,y:0,z:0,nx:0,ny:1,nz:0};/* the water under you */
  function air(i:RideInput,dt:number){
   const A=flight,H=S.spec.H,ls=landS();S.climb=0;S.rush=rushAt(wave.sections,S.rideTime);S.slide*=1-dt*9;
   const u=S.airU=Math.min(1,S.pt/A.T),D=clamp(A.D+A.rate*S.pt+(A.off+=/* a thumb pushed only a little steers, a full swipe is a trick */(Math.hypot(i.x,i.y)<.6?i.x*S.spec.dir*.5*dt*Math.min(1,(1-u)*4):0)),Math.min(A.D,.7),Math.max(A.D,3));S.D=D;S.s=A.s+(ls-A.s)*ease(u);S.waveTime+=dt*S.rush;S.seaX+=waveSpeed(H)*dt;S.z=zOfD(D,S.waveTime,S.spec);S.carve*=1-dt*3;S.lipNear=S.foamNear=S.danger=0;S.tube*=1-dt*5;S.stall=0;
   // The nose goes up with you and comes down with you by itself: the thumb is free for tricks.
-  // It points where you fly: up with you, over the top, down with you. A hand on the rail or a turn not finished yet keeps it flat.
-  {const vy=A.vy-G.airPull*S.pt,busy=S.air.grab>.5||Math.abs(S.air.turn)>.25||Math.abs(S.air.over)>.25;turnTo(vy>0?clamp(Math.atan2(vy,Math.max(5,S.spec.peelSpeed)),.1,1):busy?-.12:-.55*clamp(-vy/4,0,1),vy>0?5:6.5,dt);}steered=true;tricks.step(i,dt,A.T-S.pt,S.level);
+  // The nose follows the way you fly, from the very heading you had on the face: steep and fast = up, over, down again; flat = a long low line. A faster throw answers quicker. A hand on the rail or a turn not finished yet keeps it flatter.
+  {const busy=S.air.grab>.5||Math.abs(S.air.turn)>.25||Math.abs(S.air.over)>.25,vy=(A.vy-G.airPull*S.pt)/A.vy,path=Math.atan(Math.tan(A.th)*vy);turnTo(vy>0?path:Math.max(-.85,path)*(busy?.25:1),5+4*clamp(A.vy/10,0,1),dt);steered=true;tricks.step(i,dt,A.T-S.pt,S.level);}
   const land=tOf(ls,stageOf(D,S.spec.tunnelLen));{/* the ring lies where you will come down: that place comes towards you as you fly to it, a little slower than the sea itself, so it fits into a narrow picture */const left=Math.max(0,A.T-S.pt),De=left>0?dOfZ(zOfD(D+A.rate*left,S.waveTime+left*.8*S.rush,S.spec),S.waveTime,S.spec):D,M=S.landing;waveAt(De,tOf(ls,stageOf(De,S.spec.tunnelLen)),S.waveTime,S.spec,at);M.x=at.pos.x;M.y=at.pos.y;M.z=at.pos.z;M.nx=at.normal.x;M.ny=at.normal.y;M.nz=at.normal.z;}
   waveAt(D,land,S.waveTime,S.spec,at);const L=below_;L.x=at.pos.x;L.y=at.pos.y;L.z=at.pos.z;L.nx=at.normal.x;L.ny=at.normal.y;L.nz=at.normal.z;
-  // The board turns from the steep top through nearly level to the slope it comes down on.
-  const k=ease(u),up=.7*Math.sin(Math.PI*u);let nx=A.nx+(L.nx-A.nx)*k,ny=A.ny+(L.ny-A.ny)*k,nz=A.nz+(L.nz-A.nz)*k;ny+=up*(1-ny);nx*=1-up;nz*=1-up;const q=1/Math.hypot(nx,ny,nz);
-  const x=A.x+(L.x-A.x)*u+A.vx*S.pt*(1-u)*(1-u)+.38*H/2.6*4*u*(1-u),y=A.y+A.vy*S.pt-.5*G.airPull*S.pt*S.pt+(L.y-A.y1)*u;
-  at.pos.x=x;at.pos.y=y;at.normal.x=nx*q;at.normal.y=ny*q;at.normal.z=nz*q;// `up` leans the frame level in mid-air; at both ends it is exactly the water's
-  const mixed=(a:number,b:number)=>a+(b-a)*k;let tx=mixed(A.tx,at.tangent.x),ty=mixed(A.ty,at.tangent.y);tx+=up*(1-tx);ty*=1-up;const tl=1/(Math.hypot(tx,ty)||1);at.tangent.x=tx*tl;at.tangent.y=ty*tl;
+  const k=ease(u),mixed=(a:number,b:number)=>a+(b-a)*k,x=A.x+(L.x-A.x)*u+A.vx*S.pt*(1-u)*(1-u)+.38*H/2.6*4*u*(1-u),y=A.y+A.vy*S.pt-.5*G.airPull*S.pt*S.pt+(L.y-A.y1)*u;
+  at.pos.x=x;at.pos.y=y;at.normal.x=mixed(A.nx,L.nx);at.normal.y=mixed(A.ny,L.ny);at.normal.z=mixed(A.nz,L.nz);{const q=1/Math.hypot(at.normal.x,at.normal.y,at.normal.z);at.normal.x*=q;at.normal.y*=q;at.normal.z*=q;}
+  {const tx=mixed(A.tx,at.tangent.x),ty=mixed(A.ty,at.tangent.y),tl=1/(Math.hypot(tx,ty)||1);at.tangent.x=tx*tl;at.tangent.y=ty*tl;}
   at.along.x=mixed(A.ax,at.along.x);at.along.y=mixed(A.ay,at.along.y);at.along.z=mixed(A.az,at.along.z);orient(land);S.airH=Math.max(0,y-L.y);
+  // Pitch and heading are done; the roll: from the rail it left the wall on, over towards level at the top (a flat jump stays on its rail), and onto the slope again.
+  {const N=S.normal,V=S.nose,s=Math.sin(PI*u),up=s*s*(.35+.5*clamp(A.th/1,0,1)),d=V.y,wl=1/(Math.hypot(d*V.x,1-d*d,d*V.z)||1),wx=-d*V.x*wl,wy=(1-d*d)*wl,wz=-d*V.z*wl,nx=N.x+(wx-N.x)*up,ny=N.y+(wy-N.y)*up,nz=N.z+(wz-N.z)*up,q=1/(Math.hypot(nx,ny,nz)||1);N.x=nx*q;N.y=ny*q;N.z=nz*q;}
   if(S.air.mode===1||S.air.mode===2)mates.carry(S,S.air,TRICK.pivot);
   if(u<1)return;
-  {/* how fast you meet the slope; the board nose down along it takes the edge off */const vn=(G.airPull*A.T-A.vy)*L.ny,flat=1-clamp(-S.th/.5,0,1);S.slam=clamp((vn*(.85+.55*flat)-3.2)/4.5,0,1);}
+  {/* how fast you meet the slope; the board nose down along it takes the edge off */const vn=(G.airPull*A.T-A.vy)*L.ny,flat=1-clamp(-S.th/.5,0,1);S.slam=clamp((vn*(.85+.55*flat)-3.2)/4.5+clamp((S.airTop-2.6)*.08,-.22,.3),0,1);}
   S.s=ls;S.airH=0;landedAt=S.rideTime;place(land);snap=0;downAt=-9;mates.away(S,false);tricks.land(S.level,landed,S.airTop>2.5?S.slam:0);
   if(!landed.q){fall('air');return;}
   if(landed.q){S.airRide=Math.max(S.airRide,S.airTop);if(S.airTop>S.airBest)S.airBest=S.airTop;}

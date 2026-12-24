@@ -20,7 +20,7 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
  const A={/** Turn round the board's own up, flip round its side; both on top of the ride's heading (rad). */spin:0,flip:0,/** 0..1 */grab:0,/** 0..1 the foot goes to the ball. */tap:0,/** 0..1 the overhead kick's leg. */bike:0,/** 0..1 tucked for a flip (a little for a turn). */tuck:0,/** -1..1 how fast it turns now, and the flip: the body goes ahead of the board with it. */turn:0,over:0,
   mode:0 as BallMode,/** The ball in the board's frame while it is yours, and 0..1 of its way to you. */bx:0,by:0,bz:0,near:0,
   /** The name, large on the screen: `no` counts up with every new name, `points` once it is landed. */name:'',no:0,points:0,fresh:false,/** The last landing: 2 clean, 1 wobbly, 0 a fall; and whether the hand was still on the board. */q:2,held:false,/** Clean landings with something new in them, one after the other; all tricks and different ones of this ride. */combo:0,tricks:0,kinds:0};
- let spinTo=0,flipTo=0,vs=0,vf=0,home=false,lastX=0,lastY=0,rest=0,grabbed=0,touches=0,beat=0,struck=false,lastOne='',way=1,own=false;
+ let power=1,spinTo=0,flipTo=0,vs=0,vf=0,home=false,lastX=0,lastY=0,rest=0,grabbed=0,touches=0,beat=0,struck=false,lastOne='',way=1,own=false;
  const seen=new Map<string,number>();
  const parts=()=>{const h=Math.round(Math.abs(spinTo)/PI)*180,l:string[]=[];if(struck)l.push('Overhead kick');else if(flipTo)l.push(Math.abs(flipTo)>7?'Double backflip':'Backflip');if(touches>0&&!struck)l.push(touches>1?'Juggle x'+touches:'Juggle');if(h)l.push(String(h));if(grabbed>.22)l.push('Grab');return l;};
  let sign=-1;/* the name is only put together again when something in it changed */
@@ -29,7 +29,7 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
  return{air:A,/** What the last clean landing was made of. */names,
   newRide(){seen.clear();lastOne='';A.combo=0;A.tricks=0;A.kinds=0;A.name='';A.points=0;A.spin=A.flip=A.grab=A.tap=A.bike=A.tuck=A.turn=A.over=0;A.mode=0;},
   /** `carve`: how fast the board was turning as it left the lip; it goes on turning a little. */
-  start(i:RideInput,carve=0){spinTo=flipTo=vf=0;vs=clamp(carve*.5,-2.5,2.5);A.spin=A.flip=0;A.mode=0;A.near=0;home=Math.hypot(i.x,i.y)<.35;lastX=0;lastY=1;rest=0;own=false;grabbed=0;touches=0;beat=0;struck=false;A.name='';A.points=0;sign=-1;},
+  start(i:RideInput,carve=0,up=6/* m/s off the lip: a faster throw turns faster */){power=.86+.3*clamp(up/10,0,1);spinTo=flipTo=vf=0;vs=clamp(carve*.5,-2.5,2.5);A.spin=A.flip=0;A.mode=0;A.near=0;home=Math.hypot(i.x,i.y)<.35;lastX=0;lastY=1;rest=0;own=false;grabbed=0;touches=0;beat=0;struck=false;A.name='';A.points=0;sign=-1;},
   /** `left`: seconds until the water. */
   step(i:RideInput,dt:number,left:number,level:number){
    const m=Math.hypot(i.x,i.y);if(m<.35)home=true;
@@ -41,7 +41,7 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
     else if(x&&Math.abs(spinTo-A.spin)<.5&&left>.42){spinTo-=x*PI;say('spin',.7);}}// kept there: the next half turn, only while there is time for it
    // Turn: as fast as it takes to be round in time, up to a limit.
    const late=TRICK.hurry+(level<1?.7:0),run=(to:number,at:number,v:number,top:number)=>{const e=to-at,most=clamp(Math.abs(e)/Math.max(.06,left-.1),top,top*late),want=clamp(e*11,-most,most);return v+(want-v)*(1-Math.exp(-dt*18));};
-   vs=run(spinTo,A.spin,vs,TRICK.spin*(.88+.4*Math.min(1,A.grab+.6*A.tuck))/* pulled in you turn faster, open slower */);vf=run(flipTo,A.flip,vf,TRICK.flip);A.spin+=vs*dt;A.flip+=vf*dt;A.turn=clamp(vs/TRICK.spin,-1,1);A.over=clamp(-vf/TRICK.flip,-1,1);
+   vs=run(spinTo,A.spin,vs,TRICK.spin*power*(.88+.4*Math.min(1,A.grab+.6*A.tuck))/* pulled in you turn faster, open slower */);vf=run(flipTo,A.flip,vf,TRICK.flip*power);A.spin+=vs*dt;A.flip+=vf*dt;A.turn=clamp(vs/TRICK.spin,-1,1);A.over=clamp(-vf/TRICK.flip,-1,1);
    // Grab: the button, or a thumb that lies still; a resting thumb lets go by itself in time, a held button is yours to let go.
    rest=i.touch&&m<.3?rest+dt:0;own=i.hold;const g=own||rest>TRICK.rest&&left>.24?1:0;A.grab+=(g-A.grab)*(1-Math.exp(-dt*14));if(A.grab>.6)grabbed+=dt;
    A.tuck+=((Math.abs(flipTo-A.flip)>.6?1:Math.abs(spinTo-A.spin)>.6?.55:0)-A.tuck)*(1-Math.exp(-dt*12));
