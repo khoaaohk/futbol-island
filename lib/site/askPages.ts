@@ -120,7 +120,7 @@ const RESTARTS:readonly PitchSpot[]=[
  {id:'db',abbr:'DB',name:'Dropped ball',x:28,y:38,job:'No. The ball must touch at least two players before a goal counts. Straight in: a goal kick (or a corner kick if it is your own goal).',href:`${R}/drop-ball`},
 ];
 const SCORE_FROM:GapPage={key:'score-directly',path:ASK_LINK.scoreFrom.path,hub:RULE_HUB,crumb:'Scoring directly from a restart',rail:'Score directly?',updated:ASK_UPDATED,
- title:'Can You Score Directly From a Throw-In, Kick-Off or Goal Kick?',
+ title:'Can You Score Directly From a Throw-In or Kick-Off?',
  desc:'Which soccer restarts can score straight in: kick-off, goal kick, corner, direct free kick and penalty can; throw-in, indirect kick and drop ball cannot.',
  h1:'Can you score directly from a throw-in, corner or goal kick?',
  answer:'You can score straight from a kick-off, a goal kick, a corner kick, a direct free kick and a penalty kick, but only into the other team’s goal. You cannot score straight from a throw-in, an indirect free kick or a dropped ball: if one of those goes straight into the other goal, the referee gives a goal kick.',
