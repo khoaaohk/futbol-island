@@ -13,16 +13,16 @@ const REACH=58;/* px from the middle of the stick to full */
 const clamp=(v:number)=>v<-1?-1:v>1?1:v;
 /** What was just done, next to its points. */
 const GAIN={tunnel:'Tunnel',turn:'Clean turn',soft:'Top turn',air:'Jump',made:'Fast stretch',cutback:'Cutback',slide:'Lip slide',trick:'Trick',pass:'Pass',touch:'Touch',oneTwo:'One-two',carry:'Ball through the tunnel',dive:'Dive'/* DUCK hook */} as const;
-const VIEW_NAME=['Behind','Side','Close','Your eyes','Slow motion'/* SHOT hook */] as const;
+const VIEW_NAME=['Behind','Side','Close','Your eyes'] as const;
 const LABEL={wait:'Wait',paddle:'Paddle',letgo:'Let go',low:'Slow',hold:'Wait',pass:'Pass',grab:'Grab',dive:'Dive'/* DUCK hook */,none:''} as const;
 
 export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false when the host will not let go: Done comes back. */onDone?:()=>boolean|void}){
  const v=useSyncExternalStore(ride.subscribe,()=>ride.view,()=>ride.view);
  const ring=useRef<HTMLDivElement>(null),clock=useRef<HTMLParagraphElement>(null),foam=useRef<HTMLDivElement>(null),score=useRef<HTMLParagraphElement>(null),trick=useRef<HTMLParagraphElement>(null),gain=useRef<HTMLParagraphElement>(null),knob=useRef<HTMLDivElement>(null),say=useRef<HTMLDivElement>(null);
  const exit=useRef<HTMLButtonElement>(null),[turn,setTurn]=useState(0);
- const [named,setNamed]=useState(0);useEffect(()=>{if(!named)return;const t=setTimeout(()=>setNamed(0),1000);return()=>clearTimeout(t);},[named]);
+ const [named,setNamed]=useState(0),slow=useRef(false);useEffect(()=>{if(!named)return;const t=setTimeout(()=>setNamed(0),1000);return()=>clearTimeout(t);},[named]);
  /** The next view, with its name for a second. */
- const look=()=>{ride.nextView();setNamed(n=>n+1);};
+ const look=()=>{slow.current=ride.nextView();setNamed(n=>n+1);};
  const leave=()=>{if(onDone?.()===false)setTurn(n=>n+1);};
  const state=useRef({/** Which finger, or null. Never compare with 0: iPhones number their fingers below zero too (Dec 23 2026: every hold was thrown away there). */thumb:null as number|null,ox:0,oy:0,px:0,py:0,button:null as number|null,finger:null as number|null,fresh:true,keys:new Set<string>()}).current;
  const before=()=>ride.state.phase!=='ride'&&ride.state.phase!=='popup'&&ride.state.phase!=='air';
@@ -46,16 +46,16 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
     // leaving the lip and coming down, the stick starts again under the thumb: in the air every swipe is a new one
     if(S.phase==='air'||was==='air'){if(state.thumb!==null){state.ox=state.px;state.oy=state.py;ride.input.x=ride.input.y=0;if(knob.current){knob.current.style.setProperty('--x','0px');knob.current.style.setProperty('--y','0px');knob.current.style.transform=`translate(${state.ox}px,${state.oy}px)`;}}}
     was=S.phase;hold();}
-   if(trick.current){const a=S.air,e=trick.current;if(a.no!==named){named=a.no;if(a.name){e.firstChild!.textContent=a.name;(e.lastElementChild as HTMLElement).innerHTML=a.points?`<i>+${points(a.points)}</i>${a.combo>1?`<em>combo ${a.combo}</em>`:a.fresh?'<em>new!</em>':''}`:'';e.style.opacity='1';if(gain.current){gain.current.style.opacity='0';gone=0;}off=S.time+(a.points?1.7:9);if(a.points)held=a.points;
+   if(trick.current){const a=S.air,e=trick.current;if(a.no!==named){named=a.no;if(a.name){e.firstChild!.textContent=a.name.replace(/\d{3}/,'$& spin')/* a bare number would look like points */;(e.lastElementChild as HTMLElement).innerHTML=a.points?`<i>+${points(a.points)}</i>${a.q<2?'<em>wobbly</em>':a.combo>1?`<em>combo ${a.combo}</em>`:a.fresh?'<em>new!</em>':''}`:'';e.style.opacity='1';if(gain.current){gain.current.style.opacity='0';gone=0;}off=S.time+(a.points?1.7:9);if(a.points)held=a.points;
      // slams in like a comic panel: the name first, its points a beat later
      slam(e.firstElementChild!,0);slam(e.lastElementChild!,110);}}
     if(off&&(S.time>off||S.phase==='fall'||S.phase==='sit')){off=0;if(held)fly(e.lastElementChild!.firstElementChild);e.style.opacity='0';}}
-   if(say.current)say.current.dataset.under=S.phase==='fall'||S.phase==='back'?'yes':'';if(say.current)say.current.style.opacity=off||gone?'0':'1';// one message at a time
+   if(say.current)say.current.dataset.under=S.phase==='fall'||S.phase==='back'?'yes':'';if(say.current)say.current.dataset.air=S.phase==='air'?'yes':'';if(say.current)say.current.style.opacity=off||gone||held?'0':'1';// one message at a time
    const r=ring.current;if(r){const on=ride.ring(at);r.style.opacity=on?'1':'0';if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;r.style.setProperty('--k',(1+1.9*at.k).toFixed(3));r.dataset.now=at.now?'':'no';}}
    // the total counts up; what a trick won joins it when its points have flown up there
    if(score.current){const e=score.current,want=Math.max(0,S.score-held);if(S.score<=0){count=0;held=0;}else if(want<count)count=want;else count+=Math.max(0,want-count)*Math.min(1,.16);if(want-count<1)count=want;
     if(count!==drawn&&(++beat%3===0||count===want)){drawn=count;const now=count>0?points(Math.round(count)):'';if(now!==shown){shown=now;e.textContent=now;e.style.opacity=now?'1':'0';}}}
-   if(gain.current){const g=S.gained,e=gain.current;if(g.no!==seen){seen=g.no;if(g.points>=20&&g.kind!=='trick'){e.innerHTML=`<i>+${g.points}</i> ${GAIN[g.kind]}`;e.style.opacity='1';gone=S.time+1.5;held=g.points;if(trick.current){trick.current.style.opacity='0';off=0;}/* one message at a time in that place */slam(e,0);}}else if(gone&&(S.time>gone||S.phase==='fall')){gone=0;if(held)fly(e.firstElementChild);e.style.opacity='0';}}
+   if(gain.current){const g=S.gained,e=gain.current;if(g.no!==seen){seen=g.no;if(g.points>=20&&g.kind!=='trick'&&!(g.kind==='air'&&S.air.name&&S.air.points)){e.innerHTML=`<i>+${g.points}</i> ${GAIN[g.kind]}`;e.style.opacity='1';gone=S.time+1.5;held=g.points;if(trick.current){trick.current.style.opacity='0';off=0;}/* one message at a time in that place */slam(e,0);}}else if(gone&&(S.time>gone||S.phase==='fall')){gone=0;if(held)fly(e.firstElementChild);e.style.opacity='0';}}
    if(clock.current&&S.inTunnel)clock.current.textContent=S.tubeTime.toFixed(1);
    /* under water after a fall, while the picture changes: a plain veil, only where the under-water picture is missing */if(foam.current){const c=Math.min(1,ride.veil*1.15);foam.current.style.visibility=c>0?'visible':'hidden';foam.current.style.opacity=c.toFixed(3);}});},[ride]);// eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{const K:Record<string,string>={arrowup:'u',w:'u',arrowdown:'d',s:'d',arrowleft:'l',a:'l',arrowright:'r',d:'r',' ':' '},read=()=>{const k=state.keys;ride.input.x=(k.has('r')?1:0)-(k.has('l')?1:0);ride.input.y=(k.has('u')?1:0)-(k.has('d')?1:0);ride.input.dive=k.has('d')&&before();/* DUCK hook */hold();};
@@ -74,11 +74,11 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
   <div ref={knob} className={styles.stick} aria-hidden="true"><i/><b/></div>
   <div ref={foam} className={styles.foam} aria-hidden="true"/>
   <header className={styles.top}>
-   <button type="button" className={styles.round} data-surf-view={v.camera} aria-label={`Camera: ${VIEW_NAME[v.camera]}. Change the view`} onClick={look}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg></button>
+   <button type="button" className={styles.round} data-surf-view={v.camera} data-film={v.film||undefined} aria-label={v.film?'Camera: slow motion':`Camera: ${VIEW_NAME[v.camera]}. Change the view`} onClick={look}><svg viewBox="0 0 24 24" aria-hidden="true" {...LINE}><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg></button>
    <p ref={score} className={styles.score} data-surf-score="" aria-hidden="true"/>
    {onDone&&<DoneButton key={turn} ref={exit} className={styles.done} data-surf-exit="" onDone={leave}/>}
   </header>
-  {named>0&&<p key={named} role="status" className={styles.view} data-surf-view-name="">{VIEW_NAME[v.camera]}</p>}
+  {named>0&&<p key={named} role="status" className={styles.view} data-surf-view-name="">{slow.current?'Slow motion':VIEW_NAME[v.camera]}</p>}
   {v.tunnel&&<p ref={clock} className={styles.clock} data-surf-clock="" aria-hidden="true">0.0</p>}
   <p ref={gain} className={styles.gain} data-surf-gain="" aria-hidden="true"/>
   <p ref={trick} className={styles.trick} data-surf-trick="" aria-hidden="true"><b/><span/></p>
