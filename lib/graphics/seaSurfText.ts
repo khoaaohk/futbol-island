@@ -102,7 +102,7 @@ diffuseColor.rgb+=lc.a*(1.-smoothstep(.04,.22,pxS))*smoothstep(.2,1.4,d)*smooths
 export const SURF_OVER=`float swimFoam=0.,sfA=0.,fo=gSea.x;
 {float el=max(sfV.y,0.),fl=1.-el,face=dot(sfW+sfR*.6,sfV.xz),sunny=-dot(sfW+sfR,uSf[15].xy),wv=gSea.y-gSea.z;
 vec3 c=outgoingLight;float shade=smoothstep(.03,.16,face),gleam=smoothstep(.02,.15,.7*sunny-.5*face+.10*sfH);
-c*=1.-.24*shade-.16*gSea.z;c=mix(c,uSf[17],.28*gSea.y);
+c*=1.-.24*shade-.16*gSea.z;c=mix(c,uSf[17],.17*gSea.y);
 float fr=fl*fl*fl;fr=.03+.55*fr*fl*(1.-.45*calm);c=mix(c,mix(uSf[19],uSf[5],.5*el),min(fr*(.45+.9*gleam-.3*shade),.75));c+=uSf[17]*(gleam*(.26+.2*el));
 float sp=0.;if(uSunGlitter>0.){float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001);if(az>.55){float wide=mix(.010,.075,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
 float gr=.50*b2.b+.10*a.b+.95*r1.b-.24-1.2*face;sp=min(lane*1.25,1.)*mix(smoothstep(.80-.19*lane,.84-.17*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see)*max(out0,.22);c+=uSf[6]*(sp*.75+lane*.12);}}
