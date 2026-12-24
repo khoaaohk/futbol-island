@@ -92,7 +92,7 @@ void main(){
  if(net){// a corner of the sea net: on the seaward or on the beach side of the wave, else under it
   D=(uLens.y+position.y)*dir/H;float b0=waveStage(D,L),i0=min(floor(b0),3.),f0=b0-i0;int s0=int(i0+.5);f0=f0*f0*(3.-2.*f0);
   float x=uLens.x+position.x,back=mix(texelFetch(uWaveTab,ivec2(0,s0),0).x,texelFetch(uWaveTab,ivec2(0,s0+1),0).x,f0)*H,front=mix(texelFetch(uWaveTab,ivec2(96,s0),0).x,texelFetch(uWaveTab,ivec2(96,s0+1),0).x,f0)*H;
-  if(x<=back){k=0;e=x-back;}else if(x>=front){k=96;e=x-front;}else if(x-back<position.z){k=0;e=.2*H;sink=.03*H;}else if(front-x<position.z){k=96;e=-.2*H;sink=.03*H;}else{k=x-back<front-x?0:96;e=x-(k==0?back:front);sink=1.4*H;}
+  if(x<=back){k=0;e=x-back;}else if(x>=front){k=96;e=x-front;}else if(x-back<position.z){k=0;e=.04*H;sink=.001*H;}else if(front-x<position.z){k=96;e=-.04*H;sink=.001*H;}/* the two meet almost edge to edge: deeper under it one looked into the step from low over the water, a dark line right across the sea */else{k=x-back<front-x?0:96;e=x-(k==0?back:front);sink=1.4*H;}
   t=float(k)/96.;}
  float b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f),hi=waveCrest(D,L);int s=int(i+.5);
  vec4 A=texelFetch(uWaveTab,ivec2(k,s),0),B=texelFetch(uWaveTab,ivec2(k,s+1),0),c=mix(A,B,g),q=mix(texelFetch(uWaveArc,ivec2(k,s),0),texelFetch(uWaveArc,ivec2(k,s+1),0),g);
@@ -107,7 +107,7 @@ void main(){
  // the lip is alive: it swells, thins and tears along the crest (only near the tip, where nobody rides)
  float lip=exp(-tip*tip/(.05*H*H))*smoothstep(1.1,2.,b)*(1.-smoothstep(3.1,3.6,b)),wob=sin(z*w6*uBig.w+2.*sin(z*w6*floor(uBig.w*.45)))*.62+sin(z*w6*(2.*uBig.w+1.)+uRun.x*1.3)*.24;// never finer than three columns of the mesh (.1 H): shorter ones turned into a running zigzag
 
- P+=vec3(normalize(tt)*(tip>0.?-1.:1.),0.)*lip*wob*.055*H;P.xy+=vec2(1.25,-1.)*q.z*H;/* outwards as it falls: who lies in the water under it keeps the room */
+ P+=vec3(normalize(tt)*(tip>0.?-1.:1.),0.)*lip*wob*.085*H;P.xy+=vec2(1.25,-1.)*q.z*H;/* outwards as it falls: who lies in the water under it keeps the room */
  // where the water of this place is on its way: up the face and round the lip to the tip; behind the wave the open sea slides away
  float front=q.x*H+e+1.6*H*(exp(-max(P.x-1.5*H,0.)/(4.*H))-1.)/* before the wave the water is drawn seawards, faster the nearer; on the wall nothing is added: at the tip both sides must read the same place *//* before broken water plain metres: the length along the curve jumps there and folded the ripples into chevrons */,sea=P.x,ahead=P.x-.1*H+1.6*H*(exp(-max(P.x-1.5*H,0.)/(4.*H))-1.),flow=t>.525?mix(front,ahead,smoothstep(3.02,3.4,b)*smoothstep(1.2,2.4,P.x/H)):mix(sea,q.x*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
  float x=P.x/H,xb=max(-x,0.),back=smoothstep(.47,.36,t),rl=smoothstep(L+1.5,L+3.2,-D);
