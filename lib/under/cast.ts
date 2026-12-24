@@ -17,7 +17,7 @@ import {createSchool} from './life/fish';
 import {createShoal,shoalMaterial,type ShoalMesh} from './life/shoal';
 import type {Giant,GiantKind} from './life/giants';
 import {around,type CastEntry,type CastKind} from './castList';
-import {SHOALS} from './shoals';
+import {COMPANY,SHOALS} from './shoals';
 import {ORIGIN} from './stretch';
 /** How far each is to be seen (m), and how near the lens may come to those that stand on the floor. */
 export const SEE:Record<CastKind,number>={turtle:62,dolphin:62,octopus:40,jelly:62,eagle:62,stingray:44,seahorse:22,moray:36,crab:24,angel:34,parrot:38,clown:18,lantern:34};
@@ -45,6 +45,8 @@ export function createCast(o:CastHost){
  const drop=(id:string)=>{const k=live.get(id);if(!k)return;live.delete(id);group.remove(k.a.group);k.a.dispose();if(k.e.kind==='jelly')o.shine(id,null);o.changed();};
  // the shoals: one shader a kind, a mesh each, all there from the start (a few kB), asleep when far
  const paints=new Map<string,ReturnType<typeof shoalMaterial>>(),share=[1,.7,.45][tier],shoals:ShoalMesh[]=SHOALS.map(s=>{let m=paints.get(s.kind);if(!m)paints.set(s.kind,m=shoalMaterial(U,s.kind));const e=createShoal(m,s,share,tier);group.add(e.mesh);return e;});
+ // company: a shoal of its own that is always somewhere near the way you swim, wherever nobody else is; it moves only while it is out of sight
+ const company=(()=>{const s={...COMPANY,y:-90},e=createShoal(paints.get(s.kind)!,s,share,tier);group.add(e.mesh);shoals.push(e);return e;})(),settle=(who:{x:number;y:number;z:number;yaw:number},far:number)=>{const R=company.R;for(const a of [0,.5,-.5,1,-1,1.6,-1.6]){const X=who.x+Math.sin(who.yaw+a)*far,Z=who.z+Math.cos(who.yaw+a)*far;if(!o.here(X,Z))continue;const f=o.floor(X,Z);if(f>-2.6||Math.max(o.floor(X+6,Z),o.floor(X-6,Z),o.floor(X,Z+5),o.floor(X,Z-5))>-1.9||SHOALS.some(q=>Math.hypot(q.x-X,q.z-Z)<R+30))continue;company.to(X,Math.min(-1.25,Math.max(f+1.5,Math.min(f+4.5,who.y))),Z);return true;}return false;};let look=0;
  // the great ones, one at a time
  const giants=new Map<GiantKind,Giant>();let rest=16,turn=0,ask=0,side=1,awake=false;
  const wants=(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number})=>{const lead=1.6,X=who.x+ORIGIN.x,Z=who.z+ORIGIN.z,sight=U.uSight.value,l=around(X,Z,112).map(e=>{const reach=(e.kind==='jelly'?(e.wide??9)*.5:e.range??3)*.8,see=Math.min(sight,SEE[e.kind])+reach,d=Math.min(Math.hypot(e.x-X,e.z-Z),Math.hypot(e.x-X-who.vx*lead,e.z-Z-who.vz*lead))-see;return {e,d};});return l;};
@@ -56,12 +58,12 @@ export function createCast(o:CastHost){
    for(const g of giants.values())proto.push(g.mesh);return proto;},
   /** The moment they have been drawn once. */
   warmed(){awake=true;for(const m of proto){if(!(m.name.startsWith('life-')&&[...giants.values()].some(g=>g.mesh===m)))m.removeFromParent();m.visible=false;}for(const g of giants.values())group.add(g.mesh);o.changed();},
-  meet(t:number){for(const m of paints.values())m.uniforms.uShift.value=t;},
+  meet(t:number,who:{x:number;y:number;z:number;yaw:number}){for(const m of paints.values())m.uniforms.uShift.value=t;settle({...who,y:-2.4},15);},
   /** Pictures: let this one pass now. */
   call(k:GiantKind,who:{x:number;y:number;z:number;yaw:number},s=1){for(const g of giants.values())g.stop();giants.get(k)?.start(who,s);rest=60;},
   /** What to make now, or null (one at a time; the world does it between two pictures). */
-  next(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number},dt:number):(()=>void)|null{ask-=dt;if(ask>0||!awake)return null;ask=.12;const l=wants(who);for(const id of [...live.keys()]){const k=l.find(q=>q.e.id===id);if(!k||k.d>26)drop(id);}
-   const near=l.filter(q=>q.d<8).sort((a,b)=>a.d-b.d||a.e.id.localeCompare(b.e.id)).slice(0,AWAKE[tier]);for(const q of near){if(live.has(q.e.id)||!o.here(q.e.x-ORIGIN.x,q.e.z-ORIGIN.z))continue;if(live.size>=AWAKE[tier]){let far='',d=-1e9;for(const id of live.keys())if(!near.some(n=>n.e.id===id)){const v=l.find(n=>n.e.id===id)?.d??1e9;if(v>d){d=v;far=id;}}if(!far)return null;drop(far);}
+  next(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number},dt:number):(()=>void)|null{ask-=dt;if(ask>0||!awake)return null;ask=.12;if((look+=.12)>1){look=0;const s=company.s,far=Math.min(U.uSight.value,60)+company.R;if(Math.hypot(s.x-who.x,s.z-who.z)>far+4&&Math.hypot(who.vx,who.vz)>.8)settle(who,far+2);}const l=wants(who);for(const id of [...live.keys()]){const k=l.find(q=>q.e.id===id);if(!k||k.d>26)drop(id);}
+   const near=l.filter(q=>q.d<8).sort((a,b)=>a.d-b.d||a.e.id.localeCompare(b.e.id)).slice(0,AWAKE[tier]);for(const q of near){if(live.has(q.e.id)||!o.here(q.e.x-ORIGIN.x,q.e.z-ORIGIN.z)||/* on dry land */o.floor(q.e.x-ORIGIN.x,q.e.z-ORIGIN.z)>-1.3)continue;if(live.size>=AWAKE[tier]){let far='',d=-1e9;for(const id of live.keys())if(!near.some(n=>n.e.id===id)){const v=l.find(n=>n.e.id===id)?.d??1e9;if(v>d){d=v;far=id;}}if(!far)return null;drop(far);}
     const e=q.e;return()=>{if(live.has(e.id))return;const a=make(e);live.set(e.id,{e,a,at:lastAt,x:e.x-ORIGIN.x,z:e.z-ORIGIN.z,y:o.floor(e.x-ORIGIN.x,e.z-ORIGIN.z)});group.add(a.group);a.update(U.uTime.value,0,who);o.changed();};}return null;},
   frame(dt:number,t:number,who:{x:number;y:number;z:number;yaw:number}){const c=U.uCam.value;const fx=Math.sin(who.yaw),fz=Math.cos(who.yaw);for(const k of live.values()){
     // the roamers are curious: their round drifts to the water in front of you, never far from home

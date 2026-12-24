@@ -1,5 +1,7 @@
 /** The big shoals of the sea (life/shoal.ts). LOCAL metres. */
 import type {Shoal} from './life/shoal';
+/** The shoal that keeps you company (cast.ts puts it where you go). */
+export const COMPANY:Shoal={kind:'fusilier',x:0,y:0,z:0,rx:6,rz:4.5,ry:.3,turn:.5,n:56,fill:.62,w:.8,speed:1.8,size:.40};
 export const SHOALS:readonly Shoal[]=[
  // the welcome: a gold shoal that runs along the first swim and opens round you
  {kind:'snapper',x:-2.5,y:-1.5,z:-.5,rx:5.5,rz:5,ry:.2,turn:.3,n:64,fill:.9,w:.72,speed:1.5,size:.42},

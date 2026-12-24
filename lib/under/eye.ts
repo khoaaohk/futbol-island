@@ -8,7 +8,7 @@
 import * as T from 'three';
 import type {Travel} from './drive';
 import type {SwimState} from './swim';
-export type EyePlace={floor(x:number,z:number):number;/** Out of rocks and wrecks (writes p); soft plants do not count. */push(p:{x:number;y:number;z:number},r:number):void;/** 0..1: how far you see from a toward b. *//** The highest the lens may be here (under a cave's roof). */roof?(x:number,z:number):number;sight(a:T.Vector3,b:T.Vector3,r:number,/** More room at a's end: all of you must show, not a tip. */wide:number):number};
+export type EyePlace={floor(x:number,z:number):number;/** Out of rocks and wrecks (writes p); soft plants do not count. */push(p:{x:number;y:number;z:number},r:number):void;/** 0..1: how far you see from a toward b. *//** The highest the lens may be here (under a cave's roof). */roof?(x:number,z:number):number;/** Joined to the island: the lens may not leave the water (only a leap takes it out). */sealed?():boolean;sight(a:T.Vector3,b:T.Vector3,r:number,/** More room at a's end: all of you must show, not a tip. */wide:number):number};
 export type EyeNow={/** Steered now. */hold:boolean;/** Neither swimming freely nor driving. */changing:boolean;/** 0 swimming .. 1 in the submarine. */craft:number;reduced:boolean;/** In the submarine: where your eyes are (world). */seat?:T.Vector3|null};
 export type EyeView='behind'|'close'|'eyes'|'wide';
 /** In the order of the button. `far`, `up` stretch the usual place; `in` = from inside. */
@@ -23,17 +23,17 @@ const ROUND:readonly (readonly [number,number])[]=[[0,0],[.5,0],[-.5,0],[0,1.5],
 const soft=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 export function createEye(camera:T.PerspectiveCamera,S:SwimState,place:EyePlace){
  const eye=new T.Vector3(),look=new T.Vector3(),want=new T.Vector3(),aim=new T.Vector3(),me=new T.Vector3(),tryAt=new T.Vector3(),head=new T.Vector3(),hop=new T.Vector3(),was=new T.Vector3(),roof=-.42,E=(a:number,b:number,k:number,dt:number)=>a+(b-a)*(1-Math.exp(-dt*k));
- let ready=false,tight=0,pull=1,calm=0,round=0,lean=.34,turn=0,rise=0,pick=0,next=1,since=9,view:EyeView='behind',far=1,high=1,within=0,ox=0,oy=0,idle=9,lens=70,wasFov=0,yaw0=S.yaw,seated=false,bulk=0,/** Less motion: a leap does not lift the eye. */less=false;const free=ROUND.map(()=>1);
+ let ready=false,tight=0,pull=1,calm=0,round=0,lean=.34,turn=0,rise=0,pick=0,next=1,since=9,view:EyeView='behind',far=1,high=1,within=0,ox=0,oy=0,idle=9,lens=70,wasFov=0,yaw0=S.yaw,seated=false,bulk=0,/** Less motion: a leap does not lift the eye. */less=false,/** 0 = kept under the line .. 1 = as free as it was: while you fly. */out=0;const free=ROUND.map(()=>1);
  /** Where the eye would like to be, turned by `yaw` and raised by `up`. */
  const at=(o:T.Vector3,yaw:number,dist:number,pt:number,up:number)=>{const cp=Math.cos(pt);o.set(S.x-Math.sin(yaw)*cp*dist,(less?Math.min(0,S.y):S.y)-Math.sin(pt)*dist+up,S.z-Math.cos(yaw)*cp*dist);};
  const bound=(o:T.Vector3,k:number,over:number)=>{o.y=(1-k)*Math.max(o.y,over)+k*Math.min(o.y,roof);if(k>.9&&place.roof)o.y=Math.min(o.y,Math.max(S.y+.25,Math.min(place.roof(o.x,o.z),place.roof((o.x+S.x)/2,(o.z+S.z)/2))));const f=Math.max(place.floor(o.x,o.z)+.75,place.floor((o.x+S.x)/2,(o.z+S.z)/2)+.55);if(o.y<f)o.y=Math.min(f,k>.5?roof:9);if(k>.5){place.push(o,.55);if(o.y>roof)o.y=roof;}};
- return{/** On which side of you it is. */get side(){return lean<0?-1:1;},/** At once, without a way there. */cut(){ready=false;pull=1;turn=rise=0;pick=0;},
+ return{/** On which side of you it is. */get side(){return lean<0?-1:1;},/** At once, without a way there. */cut(){ready=false;out=0;pull=1;turn=rise=0;pick=0;},
   get view(){return view;},set view(v:EyeView){view=v;},/** 0 outside .. 1 you look out of your own eyes. */get within(){return within;},/** Where the look-round finger points: turned (as yaw), tilted (up is plus). */get turned(){return ox;},get tilted(){return within>.5?-oy:oy;},
   /** The lens for this screen (degrees up and down). */set lens(v:number){lens=v;wasFov=0;},
   /** A finger looks round: by how much (rad). */
   orbit(a:number,b:number){ox=Math.max(-2.6,Math.min(2.6,ox+a));oy=Math.max(-.7,Math.min(.9,oy+b));idle=0;},
-  frame(dt:number,N:EyeNow){less=N.reduced;const w=N.craft,V=EYE_VIEWS.find(e=>e.id===view)!,k1=ready,tall=camera.aspect<1;
-   far=k1?E(far,V.far,5,dt):V.far;high=k1?E(high,V.up,5,dt):V.up;/* while something unfolds or folds you see it from outside */const to_=V.in&&!N.changing?1:0,step=dt/(N.reduced?.12:.42);within=k1?to_>within?Math.min(to_,within+step):Math.max(to_,within-step):to_;
+  frame(dt:number,N:EyeNow){less=N.reduced;const w=N.craft,V=EYE_VIEWS.find(e=>e.id===view)!,k1=ready,shut=!!place.sealed?.(),tall=camera.aspect<1;
+   far=k1?E(far,V.far,5,dt):V.far;high=k1?E(high,V.up,5,dt):V.up;/* while something unfolds or folds you see it from outside *//* in shallow water the dome stands out of the sea: you see it from outside, under the line */const dry=shut&&!!N.seat&&w>.02&&N.seat.y>(within>.5?-.42:-.52);out=!shut?1:S.air?E(out,1,16,dt):E(out,0,9,dt);if(shut&&out<.02)out=0;const to_=V.in&&!N.changing&&!dry?1:0,step=dt/(N.reduced?.12:.42);within=k1?to_>within?Math.min(to_,within+step):Math.max(to_,within-step):to_;
    idle+=dt;{/* you turn to where the finger looks: the eye keeps its place meanwhile */let d=S.yaw-yaw0;d=Math.atan2(Math.sin(d),Math.cos(d));yaw0=S.yaw;if(N.hold&&ox*d>0)ox-=Math.sign(ox)*Math.min(Math.abs(ox),Math.abs(d));}if(idle>.9){ox=E(ox,0,N.hold||idle>5?1.2:0,dt);/* going on where you look: it levels out by itself only after a while */oy=E(oy,0,N.hold?(idle>2.5?.35:0):idle>5?2.2:0,dt);}
    // a big thing unfolds round you or folds away: room for it first, whatever the view; the room goes slowly
    bulk=N.changing?(k1?E(bulk,1,14,dt):1):E(bulk,0,1.6,dt);
@@ -41,7 +41,7 @@ export function createEye(camera:T.PerspectiveCamera,S:SwimState,place:EyePlace)
    calm=N.hold||S.atTop||N.changing||S.jet>.1||g>.1||idle<4?0:calm+dt;tight-=dt;if(tight>0)calm=Math.min(calm,1.5);const rest=N.reduced||within>0?0:Math.max(0,Math.min(1,(calm-1.6)/1.4));round=k1?E(round,rest,rest<round?4.5:.9,dt):rest;
    const to=S.yawV>.25?-.36:S.yawV<-.25?.36:lean<0?-.32:.32;lean=k1?E(lean,to,.9,dt):to;
    // at the surface the eye floats over the water; under it, under the ceiling: in between it goes straight through
-   const deep=Math.max(0,Math.min(1,(-S.y-.25-.45*w)/1.0)),k=deep*deep*(3-2*deep),over=.72+.75*w,ya=S.yaw+ox+lean*(1-.35*w)+round*(lean<0?-1:1)*(.55+.55*w),lift=up-.35*round;
+   const deep=Math.max(0,Math.min(1,(-S.y-.25-.45*w)/1.0)),k0=deep*deep*(3-2*deep),k=1-(1-k0)*out,over=.72+.75*w,ya=S.yaw+ox+lean*(1-.35*w)+round*(lean<0?-1:1)*(.55+.55*w),lift=up-.35*round;
    me.set(S.x,S.y+.35+.25*w,S.z);const see=(i:number)=>{at(tryAt,ya+ROUND[i][0],dist,pt,lift+ROUND[i][1]);bound(tryAt,k,over);free[i]=place.sight(me,tryAt,.22,.12+.45*w);};
    // the way it takes now and two others a picture: it changes only when its own is shut, or the straight one is free again for a while
    if(k1){see(0);if(pick)see(pick);if(free[0]<1||pick)for(let n=0;n<2;n++){next=next%(ROUND.length-1)+1;if(next!==pick)see(next);}
@@ -56,12 +56,12 @@ export function createEye(camera:T.PerspectiveCamera,S:SwimState,place:EyePlace)
    if(k1&&k>.9&&eye.y>roof)eye.y=Math.max(E(eye.y,roof,9,dt),eye.y-9*dt);// you dive: the eye goes through the water line with you, it does not ride on it
    // and on its way it never cuts through a rock or a hull
    if(eye.y<=roof){for(let i=0;i<2;i++)place.push(eye,.2);eye.y=Math.min(roof,eye.y);}look.lerp(aim,k1?1-Math.exp(-dt*6.5):1);ready=true;
-   const bed=place.floor(eye.x,eye.z)+.45;if(eye.y<bed)eye.y=bed;camera.position.copy(eye);
+   const bed=place.floor(eye.x,eye.z)+.45;if(eye.y<bed)eye.y=bed;if(shut&&!S.air&&eye.y>roof){eye.y=Math.max(roof,eye.y-14*dt);if(out===0)eye.y=roof;}camera.position.copy(eye);
    if(within<=0){hop.set(0,0,0);seated=!!N.seat&&w>.02;}if(within>0){const u=soft(within),a=S.yaw+ox,p=Math.max(-1.3,Math.min(1.3,own-oy)),c=Math.cos(S.pitch);
     if(N.seat&&w>.02)head.copy(N.seat);else{head.set(S.x+Math.sin(S.yaw)*c*.52,S.y+.2+Math.sin(S.pitch)*.52,S.z+Math.cos(S.yaw)*c*.52);place.push(head,.16);const f=place.floor(head.x,head.z)+.3;if(head.y<f)head.y=f;/* never along the water line: quickly through it */if(head.y>-.16)head.y=-.16+(head.y+.16)*1.8;}
     // from your own head to the seat (and back) in one soft move
     const sits=!!N.seat&&w>.02;if(sits!==seated&&hop.lengthSq()<9)hop.add(was).sub(head).clampLength(0,3);seated=sits;hop.multiplyScalar(Math.exp(-dt*7));was.copy(head);head.add(hop);
     camera.position.lerp(head,u);if(!N.reduced)camera.position.y+=(.45+(sits?.55:0))*Math.sin(Math.PI*u)*(camera.position.y<-1.6?1:0);/* over the backpack behind the seat, not through it */tryAt.set(head.x+Math.sin(a)*Math.cos(p)*6,head.y+Math.sin(p)*6,head.z+Math.cos(a)*Math.cos(p)*6);tryAt.lerpVectors(look,tryAt,u);camera.lookAt(tryAt);}
-   else camera.lookAt(look);
+   else camera.lookAt(look);if(out===0&&camera.position.y>roof)camera.position.y=roof;
    const fov=lens+(tall?4:8)*soft(within)+5.5*rush;if(Math.abs(fov-wasFov)>.03){wasFov=fov;camera.fov=fov;camera.updateProjectionMatrix();}}};}
 export type Eye=ReturnType<typeof createEye>;

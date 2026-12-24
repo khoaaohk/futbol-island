@@ -14,7 +14,7 @@ export type Travel='swim'|'jet'|'sub'|'manta';
 /** What the submarine is doing: 'in' = it unfolds, 'out' = it folds. */
 export type SubMode='swim'|'in'|'sub'|'out';
 export type SubState={mode:SubMode;/** There is something of it to see. */here:boolean;/** 0 in the pack .. 1 whole. */k:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;yawV:number;speed:number;power:number;/** 0..1, eased: it builds up in half a second and lets go softly. */boost:number;/** How your body sits: 0 swimming .. 1 seated; 0 flat .. 1 upright; how far it is on its way to the seat. */body:{seat:number;up:number;on:number};/** 0..1 how much something is in the way. */blocked:number};
-export type SubPlace={floor(x:number,z:number):number;/** Push the point out of everything solid (writes p). */push(p:{x:number;y:number;z:number},r:number):void;limit:Limit};
+export type SubPlace={floor(x:number,z:number):number;/** Push the point out of everything solid (writes p). */push(p:{x:number;y:number;z:number},r:number):void;limit:Limit;/** Joined to the island: where its middle floats, given the floor (under the bright ceiling where it is deep enough). */top?(x:number,z:number,gap:number):number};
 export type SubEvent='sub-come'|'sub-in'|'sub-out'|'sub-tight'|'sub-bump';
 /** Where the diver sits, over the middle of the hull. */
 export const SEAT=.80;
@@ -26,7 +26,7 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
  const h:SubState={mode:'swim',here:false,k:0,x:0,y:-99,z:0,yaw:0,pitch:0,roll:0,yawV:0,speed:0,power:0,boost:0,body:{seat:0,up:0,on:0},blocked:0};
  const p:P3={x:0,y:0,z:0},q:P3={x:0,y:0,z:0},to:P3={x:0,y:0,z:0};
  let hit=false,way=0,held=0,ballast=0,rise=0,back=0,e=0,de=0,room:number=SUB.body,hard:number=SUB.hard,gap:number=SUB.gap,rest:number=SUB.rest,dx=0,dz=0,crammed=0;
- const size=(k:number)=>{const w=smooth(k/.6);e=smooth(k);room=roomAt(k);hard=mix(SWIM.floorGap,SUB.hard,w);gap=mix(SWIM.floorGap,SUB.gap,w);rest=mix(SWIM.rest,SUB.rest,e);};
+ const size=(k:number)=>{const w=smooth(k/.6);e=smooth(k);room=roomAt(k);hard=mix(SWIM.floorGap,SUB.hard,w);gap=mix(SWIM.floorGap,SUB.gap,w);rest=mix(SWIM.rest,place.top?place.top(s.x,s.z,SUB.gap):SUB.rest,e);};
  /** The lowest its middle may be: room under the belly, the nose and the tail. */
  const low=(x:number,z:number,yaw:number)=>{const l=1.15*e,a=Math.sin(yaw)*l,b=Math.cos(yaw)*l;return Math.max(place.floor(x,z)+gap,place.floor(x+a,z+b)+gap-.28,place.floor(x-a,z-b)+gap-.28);};
  /** Out of everything solid, over the floor, under the water line. false = there is no room here. */
@@ -59,7 +59,7 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
   h.x=p.x;h.y=p.y;h.z=p.z;s.vx=(h.x-x0)/dt;s.vy=(h.y-y0)/dt;s.vz=(h.z-z0)/dt;return fits;};
  /** Free water for the whole hull: right where you are, else a step to a side (dx, dz: you are eased there while it opens). */
  const spot=()=>{size(1);const f=Math.sin(s.yaw),g=Math.cos(s.yaw),L=place.limit;let ok=false;for(const [a,b] of [[0,0],[1.6,0],[0,1.6],[0,-1.6],[-1.6,0],[2,2],[2,-2],[-2,2],[-2,-2],[3.2,0],[-3.2,0]]){const x=s.x+f*a+g*b,z=s.z+g*a-f*b;if(edgeAt(L,x,z,rim).q>1)continue;
-   to.x=x;to.z=z;to.y=Math.min(SUB.rest,Math.max(s.y-SEAT,low(x,z,s.yaw)));if(settle(to)&&Math.hypot(to.x-x,to.z-z)<1.2&&Math.abs(to.y-s.y)<2.4){dx=to.x-s.x;dz=to.z-s.z;ok=true;break;}}size(h.k);return ok;};
+   to.x=x;to.z=z;to.y=Math.min(rest,Math.max(s.y-SEAT,low(x,z,s.yaw)));if(settle(to)&&Math.hypot(to.x-x,to.z-z)<1.2&&Math.abs(to.y-s.y)<2.4){dx=to.x-s.x;dz=to.z-s.z;ok=true;break;}}size(h.k);return ok;};
  return{state:h,
   /** Travel this way from now on. false = not possible (no room here, or not built). */
   go(way:Travel):boolean{if(way==='jet'||way==='manta')return false;if(way===this.goal)return true;this.toggle();return this.goal===way;},

@@ -2,6 +2,7 @@
  *  signs. North is up, you are the dot in the middle, its nose shows where you look. */
 import {paintPiece,SEA_PLACES_MARKED,type SeaMark} from './seaMap';
 import {PING} from './actions';
+import {CHART_AT,paintChart,paintLand} from './seaChart';
 import type {Piece} from './tile';
 export const MAP_CSS=`.ud-map{position:absolute;z-index:3;width:var(--m);height:var(--m);box-sizing:border-box;border:4px solid #fdfaf0;border-radius:50%;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;cursor:pointer;-webkit-tap-highlight-color:transparent;transform-origin:calc(100% - 29px) 100%;transition:opacity .2s,scale .2s,translate .2s,visibility 0s}
 .ud-map[data-shut]{opacity:0;scale:.4;translate:0 28px;visibility:hidden;transition:opacity .2s,scale .2s,translate .2s,visibility 0s .2s}
@@ -28,6 +29,10 @@ export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};pi
  return{
   /** Paint one piece (call it once a piece, between two pictures). */
   piece(p:Piece){const m=paintPiece(p,o.piece,1.25),c=document.createElement('canvas');c.width=m.w;c.height=m.h;c.getContext('2d')!.putImageData(new ImageData(m.data,m.w,m.h),0,0);c.style.cssText=`left:${p.x0-o.origin.x}px;top:${p.z0-o.origin.z}px;width:${o.piece+.3}px;height:${o.piece+.3}px`;layer.prepend(c);sheets.get(p.i+'_'+p.j)?.remove();sheets.set(p.i+'_'+p.j,c);done++;},
+  /** The whole sea under the pieces and the land over them, from the big map's file: a piece that is not there (all land, or still on its way) is never a dark hole.
+   *  A list of small jobs, one a picture. */
+  base(file:ArrayBuffer):(()=>void)[]{const v=new DataView(file),w=v.getUint16(0,true),h=v.getUint16(2,true),b=new Uint8Array(file,4),PX=4,sheet=(px:number)=>{const c=document.createElement('canvas');c.width=w*px;c.height=h*px;c.style.cssText=`left:${CHART_AT.x-o.origin.x}px;top:${CHART_AT.z-o.origin.z}px;width:${CHART_AT.w}px;height:${CHART_AT.h}px`;return c;},put_=(c:HTMLCanvasElement,m:{w:number;h:number;data:Uint8ClampedArray},y:number)=>c.getContext('2d')!.putImageData(new ImageData(m.data as unknown as ImageData["data"],m.w,m.h),0,y);
+   const land=sheet(PX),n=h*PX,step=40,jobs:(()=>void)[]=[()=>{const c=sheet(1);put_(c,paintChart(b,w,h,1),0);c.style.zIndex='-1';layer.prepend(c);}];for(let y=0;y<n;y+=step)jobs.push(()=>put_(land,paintLand(b,w,h,PX,y,Math.min(n,y+step)),y));jobs.push(()=>ring.before(land));return jobs;},
   /** Far away now: forgotten. */
   drop(key:string){const c=sheets.get(key);if(c){c.width=c.height=0;c.remove();sheets.delete(key);}},
   get painted(){return done;},

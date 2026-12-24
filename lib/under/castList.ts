@@ -4,10 +4,11 @@
  * `up` = metres over the floor. Animals that lie or stand on the floor need none.
  */
 import {hasPiece} from './seaPieces';
-import {PIECE,PIECE_X0,PIECE_Z0,SEA_EDGE,SURF_Z} from './seaRegions';
+import {PIECE,PIECE_X0,PIECE_Z0,SEA_EDGE} from './seaRegions';
 import {BIG_PLACES} from './seaPlaces';
 import {REEFS} from './seaFinds';
 import {ORIGIN} from './stretch';
+import {BEACHES} from './beachCast';
 export type CastKind='turtle'|'dolphin'|'octopus'|'jelly'|'eagle'|'stingray'|'seahorse'|'moray'|'crab'|'angel'|'parrot'|'clown'|'lantern';
 export type CastEntry={id:string;kind:CastKind;x:number;z:number;up?:number;/** How many, how far they roam (m), how big (times usual). */n?:number;range?:number;big?:number;yaw?:number;/** Its home is the nearest of these. */by?:'anemone'|'rock'|'grass';/** Jellies: over how wide a place, how high. */wide?:number;tall?:number;/** A moray that looks out of the wood or stone that is there. */den?:false};
 const at=(place:string,l:readonly (Omit<CastEntry,'id'>)[]):CastEntry[]=>l.map((e,i)=>({...e,id:place+'-'+i}));
@@ -29,11 +30,13 @@ export const CAST:readonly CastEntry[]=[
  // the ways between
  ...at('way',[{kind:'dolphin',x:398,z:304,up:7,range:17},{kind:'turtle',x:398,z:262,up:4,range:10},{kind:'eagle',x:505,z:408,up:6,range:14},{kind:'dolphin',x:724,z:360,up:10,range:18},{kind:'turtle',x:596,z:376,up:6,range:10},{kind:'octopus',x:408,z:330,by:'rock'}]),
 ];
+/** Off every beach: somebody to swim with and somebody on the floor, never the same pair twice in a row. */
+export const SHORE:readonly CastEntry[]=Array.from({length:BEACHES.length/2},(_,n)=>{const x=BEACHES[n*2],z=BEACHES[n*2+1],id='beach'+n,SWIM_:readonly Omit<CastEntry,'id'|'x'|'z'>[]=[{kind:'turtle',up:1.8,range:7},{kind:'eagle',up:1.9,range:9,n:2},{kind:'parrot',up:1.7,range:6},{kind:'turtle',up:2,range:8,n:2},{kind:'angel',up:1.6,range:5}];return[{...SWIM_[n%5],id,x,z},{id:id+'l',kind:(['crab','stingray','octopus','stingray'] as const)[n%4],x:x+7-(n%3)*7,z:z+(n%2?6:-6)}];}).flat();
 const hash=(i:number,j:number,s:number)=>{const v=Math.sin(i*127.1+j*311.7+s*74.7)*43758.5453;return v-Math.floor(v);};
 /** Open sea: squares of 62 m, one or two animals in each, far from every named place. */
 const CELL=62,HOMES=[...BIG_PLACES.map(p=>({x:p.x,z:p.z,r:p.r+16})),...REEFS.map(p=>({x:p.x+ORIGIN.x,z:p.z+ORIGIN.z,r:p.r+18})),{x:349,z:222,r:44},{x:326,z:287,r:44}];
-export function wild(i:number,j:number):CastEntry[]{const x=(i+.2+.6*hash(i,j,1))*CELL,z=(j+.2+.6*hash(i,j,2))*CELL;if(z<SURF_Z+24||Math.abs(x-SEA_EDGE.x)>SEA_EDGE.rx-6||Math.abs(z-SEA_EDGE.z)>SEA_EDGE.rz-6||!hasPiece(Math.floor((x-PIECE_X0)/PIECE),Math.floor((z-PIECE_Z0)/PIECE))||HOMES.some(h=>Math.hypot(h.x-x,h.z-z)<h.r)||CAST.some(c=>Math.hypot(c.x-x,c.z-z)<34))return [];
+export function wild(i:number,j:number):CastEntry[]{const x=(i+.2+.6*hash(i,j,1))*CELL,z=(j+.2+.6*hash(i,j,2))*CELL;if(Math.abs(x-SEA_EDGE.x)>SEA_EDGE.rx-6||Math.abs(z-SEA_EDGE.z)>SEA_EDGE.rz-6||!hasPiece(Math.floor((x-PIECE_X0)/PIECE),Math.floor((z-PIECE_Z0)/PIECE))||HOMES.some(h=>Math.hypot(h.x-x,h.z-z)<h.r)||CAST.some(c=>Math.hypot(c.x-x,c.z-z)<34)||SHORE.some(c=>Math.hypot(c.x-x,c.z-z)<30))return [];
  const a=Math.floor(hash(i,j,3)*8),b=hash(i,j,4),id='w'+i+'_'+j,low=(k:CastKind,n=0):CastEntry=>({id:id+'l'+n,kind:k,x:x+(hash(i,j,5+n)-.5)*22,z:z+(hash(i,j,7+n)-.5)*22}),BIG:readonly CastEntry[]=[{id,kind:'turtle',x,z,up:5,range:11},{id,kind:'dolphin',x,z,up:7,range:18},{id,kind:'eagle',x,z,up:5,range:15},{id,kind:'angel',x,z,up:2.2,range:5},{id,kind:'parrot',x,z,up:2.4,range:8},{id,kind:'jelly',x,z,up:7,n:6,wide:18,tall:6,big:1.2},{id,kind:'eagle',x,z,up:7,range:13,n:3},{id,kind:'turtle',x,z,up:4,range:9,n:2}];
  return [BIG[a],low((['crab','stingray','octopus','crab','stingray'] as const)[Math.floor(b*5)]),...(b>.5?[low(b>.75?'stingray':'crab',1)]:[])];}
 /** Everybody who may be near an island point: the fixed cast and the squares round it. */
-export function around(x:number,z:number,reach:number):CastEntry[]{const out=CAST.filter(c=>Math.hypot(c.x-x,c.z-z)<reach);for(let j=Math.floor((z-reach)/CELL);j<=Math.floor((z+reach)/CELL);j++)for(let i=Math.floor((x-reach)/CELL);i<=Math.floor((x+reach)/CELL);i++)for(const c of wild(i,j))if(Math.hypot(c.x-x,c.z-z)<reach)out.push(c);return out;}
+export function around(x:number,z:number,reach:number):CastEntry[]{const near=(c:CastEntry)=>Math.hypot(c.x-x,c.z-z)<reach,out=[...CAST.filter(near),...SHORE.filter(near)];for(let j=Math.floor((z-reach)/CELL);j<=Math.floor((z+reach)/CELL);j++)for(let i=Math.floor((x-reach)/CELL);i<=Math.floor((x+reach)/CELL);i++)for(const c of wild(i,j))if(Math.hypot(c.x-x,c.z-z)<reach)out.push(c);return out;}
