@@ -65,13 +65,13 @@ if(sfB>0.){b2=mix(b2,textureGrad(uSfSea,vSeaA.zw+vec2(.37+wp*.04,seaN*.09),MB*gx
 if(byDeck)r1.xyz=lc.bgg;else if(cap>.12&&pxS<.12){vec4 k=textureGrad(uSeaFoam,lq*.8,gx*.25,gy*.25);r1.yz=mix(vec2(k.b,k.r*1.3-.25),r1.yz,smoothstep(.04,.12,pxS));}else if(pxS<.12&&d>2.5&&uWaterDetail>.5){const mat2 B=mat2(.09375,-.04167,.04167,.09375);r1=mix(textureGrad(uSfRip,B*vWaterXZ+uWaterTime*vec2(${w(.055)},${w(.07)}),B*gx,B*gy),r1,smoothstep(.04,.12,pxS));}
 float keep=rough*min(.45+.024*d,1.),sfH=((a.b-.42)*.85+(b2.b-.4)*.5)*keep;
 vec2 sfW=(${back(0)}*(a.xy-.5)*${SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${SEA_LAYERS[1][3]})*keep,sfR=(r1.xy-.5)*.42;
-float D=max(dd,0.),deck=99.;if(uSfAt.z>0.){deck=length(max(abs(dq)-uSfAt.zw,0.));D=min(D,7.+8.*seaN+2.*max(deck-14.,0.));}
-D*=1.-min(D*.025,1.)*(1.1*s.b+.22*seaN-.66);
+float D=max(dd,0.),deck=99.;if(uSfAt.z>0.){deck=length(max(abs(dq)-uSfAt.zw,0.));D=min(D,11.+2.*max(deck-14.,0.));}
+D*=1.-min(D*.025,1.)*(1.1*s.b-.55);
 vec4 k=smoothstep(vec4(5.,24.,64.,122.),vec4(18.,46.,102.,190.),vec4(D));
 vec3 low=mix(mix(mix(mix(uSf[21],uSf[2],k.x),uSf[1],k.y),uSf[22],k.z),uSf[0],k.w);
 if(s.a>2.15&&k.z<1.){vec2 fq=vWaterXZ+3.*(sfW+sfR);fq+=1.2*sin(fq.yx*vec2(.5,.6));float grain=sin(fq.x*.9)*sin(fq.y*1.1);fq+=.5*sin(fq.yx*1.5);fq+=.24*sin(fq.yx*3.1);float speck=max(1.-pxS*2.6,0.)*sin(fq.x*2.3)*sin(fq.y*2.1);
 low=mix(low,low*mix(vec3(.74,.60,.52),vec3(.44,.68,.66),s.g+.6*speck)+uSf[10]*vec3(.13,.07,.03)*((1.-k.y)*(.6+1.2*speck)),(.66-.66*k.z)*smoothstep(2.32,2.60,s.a+.20*grain));}
-low=mix(low,uSf[9]*vec3(.80,.90,.98),(1.-k.y)*clamp(.07+.28*s.b+.5*sfH,.04,.32));
+low+=(uSf[9]-low)*(s.b*(.32-.32*k.y));
 low*=1.+clamp(sfH,-.24,.30)*vec3(1.2,.50,.25);
 float see=byDeck?1.:0.;if(see>.12&&byDeck){see=(1.-smoothstep(12.,40.,sfL))*smoothstep(28.,18.,deck)*exp(-.11*max(D-6.5,0.))*smoothstep(.03,.2,sfV.y);
 if(see>.12){vec2 dn=-.8*sfV.xz-.25*(sfW+sfR);
