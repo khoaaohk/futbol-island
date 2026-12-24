@@ -21,7 +21,7 @@ const FLOOR=ROWS.length*COLS,SHEET=RAIL.length*UP,HAND=FLOOR+2*SHEET,SHADES=3,RI
 const L=BOARD.length,outline=(a:number)=>{const u=clamp(a/L+.5,.02,1);return Math.pow(clamp(Math.sin(Math.PI*Math.pow(u*.93+.07,.86)),0,1),.52)*BOARD.width/2;};
 const rocker=(a:number)=>{const u=a/L+.5;return .17*Math.pow(clamp((u-.55)/.45,0,1),2.2)+.05*Math.pow(clamp((.25-u)/.25,0,1),2);};
 
-const VERT=`attribute vec3 k;attribute float up;varying vec3 q;varying float u;void main(){q=k;u=up;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
+const VERT=`attribute vec3 k;attribute float up;varying vec3 q;varying float u;void main(){q=k;u=up;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;/* the wake lies on the true surface, the drawn water is a coarser net: behind the tail its depth comes a little nearer, or the net cuts holes into it */if(abs(up)<.001&&k.x<-1.1){v.z+=min(.45*smoothstep(-1.1,-1.7,k.x),-v.z*.15);vec4 n=projectionMatrix*v;gl_Position.z=n.z/n.w*gl_Position.w;}}`;
 const FRAG=`varying vec3 q;varying float u;uniform vec3 foam,shade,sun,deep;uniform sampler2D tex;uniform float narrow,run,time,speed,carve,still,side,stall,show,hand,afloat;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 h2(vec2 p){return vec2(h(p),h(p+17.3));}
