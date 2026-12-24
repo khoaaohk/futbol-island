@@ -141,11 +141,11 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
   v=(kind<5.5?vec3(mix(1.6,-1.3,in_)*fract(h2*7.3),2.4+(2.4+1.8*(1.-in_))*h3,(fract(h2*31.)-.5)*1.6):vec3((h2-.45)*3.,2.2+3.*h3*(.4+min(r.w,1.)),(h3-.5)*1.6))*q;size=mix(.0025,.0085,h3*h3*h3);}
  p+=v*age+vec3(0.,-4.9*age*age,0.);p.z+=dir*(D*H-vp*age);size*=H*smoothstep(0.,.12,u)*(1.-u*u);
  vec4 c=viewMatrix*(modelMatrix*vec4(p,1.));float s=max(size,-c.z*.0011*step(.0001,size))*smoothstep(.2,2.5,-c.z);vec3 vv=(viewMatrix*vec4(v.x,v.y-9.8*age,v.z-dir*vp*.4,0.)).xyz;vec2 ax=normalize(vv.xy+1e-4),pq=vec2(position.x,position.y*2.-1.)*s;
- c.xy+=ax*pq.x*2.+vec2(-ax.y,ax.x)*pq.y;vI=vec4(0.,0.,0.,1.);vK=vec4(2.,0.,0.,0.);vP=c.xyz;gl_Position=projectionMatrix*c;}`;
+ float fast=clamp(length(vv.xy)*.35,1.,3.2);s=min(s,-c.z*.0045);pq=vec2(position.x,position.y*2.-1.)*s;c.xy+=ax*pq.x*fast+vec2(-ax.y,ax.x)*pq.y;/* drawn out along its way as far as it is fast, never a big one before the lens */vI=vec4(0.,0.,0.,1.);vK=vec4(2.,0.,0.,0.);vP=c.xyz;gl_Position=projectionMatrix*c;}`;
 export const SPRAY_FRAG = `precision highp float;varying vec2 vU;varying vec4 vI,vK;varying vec3 vX,vZ,vP;uniform vec4 uRun;uniform sampler2D uFoamTex;
 ${LIGHT}
 void main(){
- if(vK.x>1.5){float y=vU.y*2.-1.,q=vU.x*vU.x+y*y;if(q>1.)discard;gl_FragColor=vec4(mix(uShade,uFoam,.75+.35*y*-1.*sign(-1.)),smoothstep(1.,.55,q));
+ if(vK.x>1.5){float y=vU.y*2.-1.,x=vU.x,wide=mix(.30,1.,smoothstep(-1.,.55,x))/* round in front, thin behind: a drop, no pill */,q=x*x+y*y/(wide*wide);if(q>1.)discard;gl_FragColor=vec4(mix(mix(uShade,uBody,.35),uFoam,smoothstep(.75,.05,length(vec2(x-.25,y+.2)))),smoothstep(1.,.15,q)*mix(.45,.95,smoothstep(-1.,.4,x)));
  #include <colorspace_fragment>
  return;}
  float u=vI.z,round_=vK.x,x=vU.x,v=vU.y;vec2 at=vK.yz-vec2(0.,u*.35)+vI.xy;vec4 f=texture2D(uFoamTex,at),g=texture2D(uFoamTex,mat2(1.9,-2.3,2.3,1.9)*at+vI.yx);float h=f.b*.6+g.b*.4,d;
