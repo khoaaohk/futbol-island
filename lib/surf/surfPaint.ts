@@ -115,7 +115,7 @@ export function paintSurf(renderer: T.WebGLRenderer, tier: 0 | 1 | 2 = 0): SurfP
     t.texture.anisotropy = Math.min(sharp, renderer.capabilities.getMaxAnisotropy());
     return t;
   };
-  const flow = target(512), skin = target(512, 8), ripple = target(256), reefBed = target(512, 2); let reefTop: T.WebGLRenderTarget | null = null, gone = false;
+  const flow = target(512), skin = target(512, 4), ripple = target(256), reefBed = target(512, 2); let reefTop: T.WebGLRenderTarget | null = null, gone = false;
   const done = new Set<T.WebGLRenderTarget>(), cam = new T.Camera(), geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
   const jobs = () => ([[flow, FLOW], [skin, SKIN], [ripple, RIPPLE], [reefBed, REEF], [reefTop, REEF]] as const).filter(([to]) => to && !done.has(to)) as [T.WebGLRenderTarget, string][];
   const easel = (fs: string) => {

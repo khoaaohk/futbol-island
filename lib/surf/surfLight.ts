@@ -28,7 +28,7 @@ export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
   sunset: { through: [-.40, .19], sunCol: 0xffc06a, low: 0xffc48a, mid: 0xf48fa8, zenith: 0x6858c2, glow: 0xffe2a8,
     deep: 0x2a3a74, body: 0x1d7f98, gem: 0x12919c, leaf: 0x5fd0b4, gold: 0xffbe6a, rose: 0xff8f86, shallow: 0x52b8bd, foam: 0xfff0e0, foamShade: 0xa4b6cc, reef: 0xb8c6cc, calm: .5 },
   night: { through: [-.40, .30], sunCol: 0xc4cffa, low: 0x28306a, mid: 0x171e58, zenith: 0x090d36, glow: 0xaab8f2,
-    deep: 0x0b2458, body: 0x175590, gem: 0x14638f, leaf: 0x3a93b4, gold: 0x9fc6e6, rose: 0xb9c4f4, shallow: 0x2f7cac, foam: 0xc9d8f8, foamShade: 0x5a70b4, reef: 0x6a86c8, calm: .75 },
+    deep: 0x0b2458, body: 0x175590, gem: 0x14638f, leaf: 0x3a93b4, gold: 0x7fbede, rose: 0x8fb4ea, shallow: 0x2f7cac, foam: 0xc9d8f8, foamShade: 0x5a70b4, reef: 0x6a86c8, calm: .75 },
 };
 export const surfUniforms = () => ({
   uSun: { value: new T.Vector3() }, uSunCol: { value: new T.Color() }, uLow: { value: new T.Color() }, uMid: { value: new T.Color() }, uZenith: { value: new T.Color() }, uGlow: { value: new T.Color() },
