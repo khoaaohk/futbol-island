@@ -102,7 +102,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
  if(kind<3.5){
   float life=(kind<1.5?mix(.75,1.15,aSeed.y):kind<2.5?mix(1.1,1.8,aSeed.y):mix(1.2,1.9,aSeed.y))*q/uPace,n=t/life+aSeed.x*17.,u=fract(n),age=u*life,h=fract(sin(floor(n)*12.98+aSeed.z*78.2)*4375.85),h2=fract(h*57.3),h3=fract(h*913.7);
   float ht,wd,lean,D,al=1.;vec2 b;float up=1.-pow(1.-2.1*u,2.);up=max(up,.0);
-  if(kind<1.5){float side=kind<.5?-1.:1.;D=-1.45-h*h*(L+1.);float power=mix(.35,1.,smoothstep(-L-2.,-2.2,D))*mix(.5,1.,uRun.w);D-=age*vp/H;
+  if(kind<1.5){float side=kind<.5?-1.:1.;D=-1.45-h*h*(L+1.);float power=mix(.35,1.,smoothstep(-L-2.,-2.2,D))*mix(.5,1.,uRun.w)*smoothstep(-1.4,-1.85,D-age*vp/H);D-=age*vp/H;
    ht=(kind<.5?mix(.22,.58,h2*h2):mix(.45,1.15,h2*h2))*power*H;b=vec2(kind<.5?1.56-.08*h3:1.78+.16*h3,-.09);wd=(ht*(.34+.40*u)+.05*H)*(.4+.6*max(up,0.));lean=side*(.15+.55*u)*ht*(.4+h3);al=1.-smoothstep(.40,.92,u);}
   else if(kind<2.5){D=-L-2.6-h*8.-age*vp/H*.8;vec4 r=rollAt(D,L,uRun.w);float a=3.14159*(.25+.6*h3);ht=mix(.25,.70,h2*h2)*H*smoothstep(.1,.5,r.w);b=vec2(r.x-cos(a)*r.z*.7,r.y+sin(a)*r.w*.72);wd=ht*(.6+.5*u)+.08*H;lean=(.15+.5*u)*ht;al=1.-smoothstep(.4,1.,u);}
   else{D=-L-1.9+u*(1.4+1.6*h3);b=vec2(.62+.45*(h2-.5),.36+.3*(h3-.4)+.12*u);ht=H*mix(.14,.42,sqrt(u))*(.7+.6*h2);wd=ht;lean=0.;up=1.;al=.30*smoothstep(0.,.2,u)*(1.-u)*(1.-u*.4);}
@@ -128,7 +128,7 @@ void main(){
  if(round_>.5){float y=v*2.-1.;d=1.-length(vec2(x,y))-.55*(1.-h)-.1*u;}
  else{// every burst has its own fingers: how high the water stands at this place of it
   float fing=textureLod(uFoamTex,vec2(x*.16*(1.+vI.y)+vI.x,vI.y),2.).b*.75+textureLod(uFoamTex,vec2(x*.42+vI.y,vI.x+u*.05),2.).b*.45;
-  float top=(.42+1.05*fing)*(1.-x*x*x*x)*(1.-.35*x*x);d=(top-v)*.9-.34*(1.-h)*(.25+v)-(.34*(1.-g.a)+.22)*u*(.4+v)-.26*(.6-g.a)*(.3+v)+.08;d*=smoothstep(1.,.7,abs(x));}
+  float top=(.42+1.05*fing)*(1.-x*x*x*x)*(1.-.35*x*x);d=(top-v)*.9-.34*(1.-h)*(.25+v)-(.34*(1.-g.a)+.22)*u*(.4+v)-.17*(.6-g.a)*(.3+v)+.05;d*=smoothstep(1.,.7,abs(x));}
  float al=smoothstep(0.,mix(.34,.55,round_),d)*vI.w*(round_>.5?1.:smoothstep(.02,.40,v+.30*(1.-x*x)-.16)*.96);if(al<.012)discard;
  vec3 V=normalize(vZ),Y=normalize(cross(V,vX));vec2 b=vec2(x*.75,(round_>.5?v*2.-1.:v*1.1-.35)*.8)+(f.xy-.5)*.8+(g.xy-.5)*.4;vec3 N=normalize(vX*b.x+Y*b.y+V*.75);
  vec3 c=foamLight(N,V,h,(1.-smoothstep(0.,.35,d))*.9,vK.w);gl_FragColor=vec4(mix(c,mix(uLow,uBody,.45),haze(distance(cameraPosition,vP))),al);
