@@ -1,5 +1,12 @@
 # Performance reference for future Futbol Island updates
 
+## Surf: the way out from The Point and back (Dec 24 2026, branch surf-paddle-out, not live)
+
+- Files: `lib/surf/paddleOut.ts` (sums), `paddleActor.ts` (pose, board, splash: 3 draws), `islandRoom.ts`. Lazy surf chunk only; no new download.
+- The island alone is drawn on the deck and for the first strokes (its loop sleeps, the room draws it). Both seas are drawn for 1.1 s (0.85 s from the second time), as before. On the way back the ride is one still picture that fades, so only one world is drawn.
+- Programs of board and splash are compiled ahead for BOTH targets (screen and the comic picture). With one missing, the first step cost 517 ms.
+- 4x slowed CPU, headless desktop Mac, 30 steps a second: worst step 14 ms in, 38 ms at the hand-back to the island. Warm-up before the press: 49 ms worst in the direct comparison (old version 134 ms), but 109 ms in another run. No real phone, no temperature measured.
+
 ## Surf on the island (Dec 23 2026, branch `surf-isle`, `?surf=1`, OFF by default, local, not deployed, no phone test)
 
 The Point (80, -430), the sea to z -560 and the move into the ride. Football purpose: waiting for the right wave = timing a run; a football hangs on a rope on the deck.
