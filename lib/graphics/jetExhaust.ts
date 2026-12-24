@@ -17,7 +17,7 @@ export function createJetExhaust(){
    for(let i=0;i<emit;i++){const p=particles[index%112],side=index++%2?1:-1,angle=index*2.399;
     p.x=x+Math.cos(yaw)*side*.3-Math.sin(yaw)*back;p.z=z-Math.sin(yaw)*side*.3-Math.cos(yaw)*back;p.y=y+.82;
     const groundBoost=boost&&y-floor<2;
-    p.vx=Math.cos(angle)*(groundBoost?3.5:boost?1.8:1.1);p.vz=Math.sin(angle)*(groundBoost?3.5:boost?1.8:1.1);p.age=0;p.life=boost?.53:.43;p.size=boost?.2:.15;p.drop=boost?14:10;p.floor=floor+.06;
+    p.vx=Math.cos(angle)*(groundBoost?3.5:boost?1.8:1.1);p.vz=Math.sin(angle)*(groundBoost?3.5:boost?1.8:1.1);p.age=0;p.life=fx?boost?.36:.27/* Dec 23 2026: a short plume under the feet; .43 s hung 4 m of white dots over the darker sea */:boost?.53:.43;p.size=boost?.2:.15;p.drop=boost?14:10;p.floor=floor+.06;
    }
   }
   if((!enabled||reduced)&&root.count===0)return;

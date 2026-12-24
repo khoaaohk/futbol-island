@@ -298,7 +298,7 @@
 
 /* Let the world show through the radar without fading the player marker. */
 .local-overview .minimap-terrain>polygon{fill-opacity:.12;stroke-opacity:.25;}
-.local-overview .minimap-terrain>g>rect{fill-opacity:.18;}
+.local-overview .minimap-terrain>g:not([data-comic-map=sea])>rect{fill-opacity:.18;}
 .local-overview .minimap-terrain>rect:not(:first-child){opacity:.32;}
 
 .town-dialog .music-toggle{position:absolute;right:112px;top:12px;width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid #809478;border-radius:50%;background:#d2d9b9;color:#294a3e;font-size:25px;}
@@ -1123,7 +1123,7 @@ html[data-gashapon-open] .town-minimap,html[data-gashapon-open] .minimap-toggle,
    through (markers and the player dot stay solid). */
 .local-overview[data-look=comic]{background:rgba(91,143,168,.28)!important}
 .local-overview[data-look=comic] .minimap-terrain{opacity:.48}
-.local-overview[data-look=comic] .minimap-terrain>g>rect{fill-opacity:.4}
+.local-overview[data-look=comic] .minimap-terrain>g:not([data-comic-map=sea])>rect{fill-opacity:.4}
 .local-overview[data-look=comic] .minimap-player circle:first-child{fill:#2c2433}
 /* Rooms R2 (components/rooms/RoomLayer.tsx): while an in-page room is the view the island HUD hides; the scene canvas stays (the room draws into it). No layout change: the island comes back exactly as it was. */
 .town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]){visibility:hidden!important}
