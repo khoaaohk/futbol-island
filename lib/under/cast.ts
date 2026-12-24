@@ -17,7 +17,7 @@ import {createSchool} from './life/fish';
 import {createShoal,shoalMaterial,type ShoalMesh} from './life/shoal';
 import type {Giant,GiantKind} from './life/giants';
 import {around,type CastEntry,type CastKind} from './castList';
-import {COMPANY,SHOALS} from './shoals';
+import {BESIDE,COMPANY,SHOALS} from './shoals';
 import {ORIGIN} from './stretch';
 /** How far each is to be seen (m), and how near the lens may come to those that stand on the floor. */
 export const SEE:Record<CastKind,number>={turtle:62,dolphin:62,octopus:40,jelly:62,eagle:62,stingray:44,seahorse:22,moray:36,crab:24,angel:34,parrot:38,clown:18,lantern:34};
@@ -48,7 +48,7 @@ export function createCast(o:CastHost){
  // the shoals: one shader a kind, a mesh each, all there from the start (a few kB), asleep when far
  const paints=new Map<string,ReturnType<typeof shoalMaterial>>(),share=[1,.7,.45][tier],shoals:ShoalMesh[]=SHOALS.map(s=>{let m=paints.get(s.kind);if(!m)paints.set(s.kind,m=shoalMaterial(U,s.kind));const e=createShoal(m,s,share,tier);group.add(e.mesh);return e;});
  // company: a shoal of its own that is always somewhere near the way you swim, wherever nobody else is; it moves only while it is out of sight
- const company=(()=>{const s={...COMPANY,y:-90},e=createShoal(paints.get(s.kind)!,s,share,tier);group.add(e.mesh);shoals.push(e);return e;})(),settle=(who:{x:number;y:number;z:number;yaw:number},far:number)=>{const R=company.R;for(const a of [0,.5,-.5,1,-1,1.6,-1.6]){const X=who.x+Math.sin(who.yaw+a)*far,Z=who.z+Math.cos(who.yaw+a)*far;if(!o.here(X,Z))continue;const f=o.floor(X,Z);if(f>-2.6||Math.max(o.floor(X+6,Z),o.floor(X-6,Z),o.floor(X,Z+5),o.floor(X,Z-5))>-1.9||SHOALS.some(q=>Math.hypot(q.x-X,q.z-Z)<R+30))continue;company.to(X,Math.min(-1.25,Math.max(f+1.5,Math.min(f+4.5,who.y))),Z);return true;}return false;};let look=0;
+ const [beside,company]=[BESIDE,COMPANY].map(c=>{const s={...c,y:-90},e=createShoal(paints.get(s.kind)!,s,share,tier);group.add(e.mesh);shoals.push(e);return e;}),settle=(who:{x:number;y:number;z:number;yaw:number},far:number)=>{const R=company.R;for(const a of [0,.5,-.5,1,-1,1.6,-1.6]){const X=who.x+Math.sin(who.yaw+a)*far,Z=who.z+Math.cos(who.yaw+a)*far;if(!o.here(X,Z))continue;const f=o.floor(X,Z);if(f>-2.6||Math.max(o.floor(X+6,Z),o.floor(X-6,Z),o.floor(X,Z+5),o.floor(X,Z-5))>-1.9||SHOALS.some(q=>Math.hypot(q.x-X,q.z-Z)<R+30))continue;const y=Math.min(-1.25,Math.max(f+1.5,Math.min(f+4.5,who.y)));company.to(X,y,Z);/* the blue ones on the side with water */let there=false;for(const e of [1,-1]){const x=X+Math.cos(who.yaw+a)*7.5*e,z=Z-Math.sin(who.yaw+a)*7.5*e;if(!o.here(x,z)||o.floor(x,z)>-2.4)continue;beside.to(x,Math.min(-1.2,Math.max(o.floor(x,z)+1.2,y-.4)),z);there=true;break;}if(!there)beside.to(X,-90,Z);return true;}return false;};let look=0;
  // the great ones, one at a time
  const giants=new Map<GiantKind,Giant>();let rest=16,turn=0,ask=0,side=1,awake=false;
  const wants=(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number})=>{const lead=1.6,X=who.x+ORIGIN.x,Z=who.z+ORIGIN.z,sight=U.uSight.value,l=around(X,Z,112).map(e=>{const reach=(e.kind==='jelly'?(e.wide??9)*.5:e.range??3)*.8,see=Math.min(sight,SEE[e.kind])+reach,d=Math.min(Math.hypot(e.x-X,e.z-Z),Math.hypot(e.x-X-who.vx*lead,e.z-Z-who.vz*lead))-see;return {e,d};});return l;};
