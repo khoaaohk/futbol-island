@@ -12,7 +12,8 @@ const read=f=>fs.readFileSync(path.join(base,f),'utf8');
 function tsLoad(file,stubs={}){const code=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const m={exports:{}};new Function('exports','module','require',code)(m.exports,m,id=>id in stubs?stubs[id]:req(id));return m.exports;}
 let failed=0;const pending=[];
-const ok=(name,fn)=>{try{const r=fn();if(r&&r.then){pending.push(r.then(()=>console.log('ok   '+name),e=>{failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}));return;}console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
+/* the timed ones run one after the other when the rest is done: beside 2 s of source checks a 150 ms wait was over before its first frame (red on a busy Mac) */
+const ok=(name,fn)=>{if(fn.constructor.name==='AsyncFunction'){pending.push(async()=>{try{await fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}});return;}try{const r=fn();assert.ok(!(r&&r.then),'a test that waits is an async function');console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
 
 // ── 1. switches ──
@@ -248,4 +249,4 @@ ok('welcome6 =6: nothing before frame 0 (no chunk fetch at evaluation; the look 
  const o=read('components/IslandOnboarding.tsx');assert.match(o,/useEffect\(\(\)=>\{if\(!open\|\|!welcome6\(\)\)return;welcomeOpened6\(\);return\(\)=>\{welcomeClosed6\(\);releaseLight6\(\);\};\},\[open\]\);/);
 });
 
-Promise.all(pending).then(()=>{if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\nwelcome-freeze: all ok');});
+(async()=>{for(const f of pending)await f();})().then(()=>{if(failed){console.log(`\n${failed} FAILED`);process.exit(1);}console.log('\nwelcome-freeze: all ok');});
