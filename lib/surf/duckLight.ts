@@ -14,14 +14,14 @@ export type Mood={ahead:string;up:string;down:string;glow:string;/** Light on th
 const mix=(a:number,b:number,k:number)=>'#'+new T.Color(a).lerp(new T.Color(b),k).getHexString(),hex=(a:number)=>'#'+new T.Color(a).getHexString(),{day,sunset,night}=SURF_LIGHT;
 /** All out of the surf's own table of the times of day (surfLight.ts), so the dive has the evening you came from. */
 export const MOOD:Record<string,Mood>={
- day:{ahead:mix(day.body,day.deep,.12),up:mix(day.shallow,day.leaf,.45),down:mix(day.deep,day.body,.25),glow:mix(day.glow,day.leaf,.35),light:'#ffffff',key:hex(day.sunCol),sun:1.25,ray:.55,foam:'#f4feff',shade:'#6fc3dc',sky:1.25,bio:0},
+ day:{ahead:mix(day.body,day.deep,.12),up:mix(day.shallow,day.leaf,.45),down:mix(day.deep,day.body,.25),glow:mix(day.glow,day.leaf,.35),light:'#ffffff',key:hex(day.sunCol),sun:1.55,ray:.55,foam:'#f4feff',shade:'#6fc3dc',sky:1.25,bio:0},
  sunset:{ahead:mix(sunset.gem,day.deep,.70),up:mix(sunset.shallow,sunset.leaf,.4),down:mix(sunset.deep,day.deep,.55),glow:mix(sunset.sunCol,sunset.gold,.4),light:'#ffffff',key:mix(sunset.glow,sunset.rose,.25),sun:1.30,ray:.90,foam:'#ffeedd',shade:'#7f8fc4',sky:1.45,bio:0},
  night:{ahead:mix(night.body,night.deep,.55),up:mix(night.shallow,night.leaf,.4),down:mix(night.deep,night.zenith,.35),glow:mix(night.glow,night.gold,.4),light:'#8fa6d8',key:hex(night.sunCol),sun:1.15,ray:.45,foam:'#c5dcf6',shade:'#3a5f9c',sky:1.6,bio:1},
 };
 /** Inside the wall, in the slow-motion shot (rideShot.ts): turquoise, light above, deep blue green below. */
 export const SHOT_MOOD:Record<string,Mood>={
  day:{ahead:'#17a9bd',up:'#a8f6ea',down:'#075471',glow:'#fff3c8',light:'#ffffff',key:hex(day.sunCol),sun:1.25,ray:.7,foam:'#f6fffb',shade:'#7ecfd8',sky:1,bio:0},
- sunset:{ahead:'#1a919f',up:'#7ce6d2',down:'#0a3c5a',glow:'#ffb98a',light:'#ffffff',key:mix(sunset.glow,day.sunCol,.35),sun:1.12,ray:.7,foam:'#fff4e8',shade:'#6cb6c0',sky:1,bio:0},
+ sunset:{ahead:'#12849c',up:'#6fe0cf',down:'#0a3560',glow:'#ffb98a',light:'#ffffff',key:mix(sunset.foam,sunset.rose,.20),sun:1.12,ray:.7,foam:'#fff4e8',shade:'#6cb6c0',sky:1,bio:0},
  night:{ahead:'#11557c',up:'#62aecb',down:'#07224a',glow:'#a8c4f4',light:'#a4bce8',key:hex(night.sunCol),sun:1.15,ray:.6,foam:'#cfe6f8',shade:'#41719f',sky:1,bio:1},
 };
 
@@ -33,7 +33,7 @@ vec3 waterTint(vec3 d){
  float s=dot(d,uSunDir),side=.5+.5*s,g=max(s,0.);g*=g;return c*(uSides.x+uSides.y*side*side)+mix(uUp,uGlow,g)*(g*.09+g*g*g*g*.42);}
 vec3 inWater(vec3 col,vec3 p){
  vec3 v=p-uCam;float w=length(v);vec3 d=v/w;
- vec3 keep=exp(-max(0.,w-2.)*vec3(.150,.068,.050)-uThru*w*vec3(.060,.045,.034))*(1.-smoothstep(uSight*.66,uSight*.97,w));
+ vec3 keep=exp(-max(0.,w-2.)*vec3(.150,.068,.050)-uThru*w*vec3(.030,.014,.010))*(1.-smoothstep(uSight*.66,uSight*.97,w));
  return col*keep+waterTint(d)*(1.-keep);}
 /** The net of light: two nets that slide over each other, so its cells open and close. Fine and sharp near the surface, wide and faint below. */
 float lightNet(vec3 p){
@@ -64,7 +64,8 @@ const own=(s:string)=>s.replace(/\bu([A-Z]\w*)/g,'dk$1');
  */
 export function createDeepSkin(root:T.Object3D,U:Set){
  const on=own(DEEP_GLSL),names=[...new Set(DEEP_GLSL.match(/\bu[A-Z]\w*/g)!)],pairs:{mesh:T.Mesh;dry:T.MeshStandardMaterial;wet:T.MeshStandardMaterial}[]=[],twins=new Map<T.Material,T.MeshStandardMaterial>();
- root.traverse(o=>{const mesh=o as T.Mesh,dry=mesh.material as T.MeshStandardMaterial;if(!mesh.isMesh||Array.isArray(dry)||!dry.isMeshStandardMaterial)return;let wet=twins.get(dry);
+ const veils:T.Mesh[]=[];/* the legs as seen from above the water (rideUnder): clear in here, yet they would hide the light behind them */
+ root.traverse(o=>{const mesh=o as T.Mesh,dry=mesh.material as T.MeshStandardMaterial;if(mesh.isMesh&&/-wet$/.test(mesh.name)){veils.push(mesh);return;}if(!mesh.isMesh||Array.isArray(dry)||!dry.isMeshStandardMaterial)return;let wet=twins.get(dry);
   if(!wet){const w=wet=new T.MeshStandardMaterial().copy(dry);w.color=dry.color;w.emissive=dry.emissive;w.fog=false;w.onBeforeCompile=(s,r)=>{dry.onBeforeCompile.call(dry,s,r);for(const n of names)s.uniforms[own(n)]=U[n];
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+on).replace('#include <lights_fragment_begin>','').replace('#include <lights_fragment_maps>','').replace('#include <lights_fragment_end>','')/* the lamps of the ride do not shine down here */.replace('#include <opaque_fragment>',`{mat3 dkV=mat3(viewMatrix);vec3 dkN=normalize(normal*dkV),dkP=cameraPosition-vViewPosition*dkV,dkE=normalize(cameraPosition-dkP);
  float dkR=1.-max(dot(dkN,dkE),0.);dkR*=dkR*dkR;vec3 dkC=lightUp(diffuseColor.rgb,dkN,dkP,.80);float dkL=dot(dkN,dkSunDir);vec2 dkQ=dkP.xz-dkSlant*dkP.y;
@@ -76,6 +77,6 @@ export function createDeepSkin(root:T.Object3D,U:Set){
    w.customProgramCacheKey=()=>'deep '+dry.customProgramCacheKey();twins.set(dry,w);}
   pairs.push({mesh,dry,wet});});
  return{/** Their pictures may have changed since. */sync(){for(const {dry,wet} of pairs){wet.opacity=dry.opacity;if(wet.map!==dry.map){wet.map=dry.map;wet.needsUpdate=true;}}},
-  put(){this.sync();for(const p of pairs)if(p.mesh.material===p.dry)p.mesh.material=p.wet;},off(){for(const p of pairs)if(p.mesh.material===p.wet)p.mesh.material=p.dry;},
+  put(){this.sync();for(const m of veils)m.layers.mask=0;for(const p of pairs)if(p.mesh.material===p.dry)p.mesh.material=p.wet;},off(){for(const m of veils)m.layers.mask=1;for(const p of pairs)if(p.mesh.material===p.wet)p.mesh.material=p.dry;},
   dispose(){this.off();for(const w of twins.values())w.dispose();}};
 }
