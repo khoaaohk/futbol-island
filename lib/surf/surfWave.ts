@@ -118,9 +118,9 @@ void main(){
  vFl=vec3(z,flow,tip);vBd=vec3(0.);
  if(!net){// the slow large noise that bends the relief of the wall: so slow that a place every column is enough
   vec2 o=vec2(z,flow+uRun.y)/96.;vec4 g=textureLod(uRipple,o*vec2(3.,2.)+uRun.x*vec2(.004,-.013),1.)-.5,g2=textureLod(uRipple,o+uRun.x*vec2(-.003,.006)+.4,0.)-.5;vBd=vec3(vec2(g.a+g2.a*1.6,g.b)*(.8+.2*uBig.z),g2.b*.8+g.a*.45);}
-vI=vec3(t,b,q.y*H);
+vI=vec3(t,b,q.y*H);if(!net){vFo.w*=1.-.2*uForm[2].w;vI.z=mix(vI.z,.7*H,uForm[2].w);}// a swell a moment ago: it keeps a swell's light at first
  if(swell.w!=0.){// a swell: light comes through its crest as it steepens; it tears white where it breaks (off to the side) and leaves a line of foam
-  float steep=1.-smoothstep(1.5,7.,swell.y),brk=(1.-smoothstep(-.6,1.1,swell.y))*smoothstep(-16.,-5.,swell.y),v=swell.z;vFo.w=swell.x*(.35+.6*steep);vI.z=mix(vI.z,.7*H,swell.x);
+  float steep=1.-smoothstep(1.5,7.,swell.y),brk=(1.-smoothstep(-.6,1.1,swell.y))*smoothstep(-16.,-5.,swell.y),v=swell.z;vFo.w=swell.x*(.35+.6*steep);vI.z=mix(vI.z,.7*(swell.w>0.?uSet[int(mod(swell.w-1.,8.)+.5)]:H)/* as thick as ITS wave, not as the one in the middle */,swell.x);
   float foam=swell.w>0.?max(brk*exp(-pow((v-.12)/.34,2.))*1.05,smoothstep(-1.,-7.,swell.y)*smoothstep(-60.,-14.,swell.y)*exp(-pow((v+.75)/.5,2.))*.55):smoothstep(-1.5,-6.,swell.y)*exp(-pow((v-.1)/.55,2.))*.3;
   vFo.x=max(vFo.x*(1.-swell.x),foam*smoothstep(1.,.75,abs(v)));/* nothing of a swell may begin with a step at its edge */}vT=vec3(net?normalize(vec2(1.,-N.x/N.y)):normalize(tt),D);vN=N;
  vec4 wp=modelMatrix*vec4(P,1.);vP=wp.xyz;

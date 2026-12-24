@@ -73,7 +73,7 @@ void main(){float a=position.x,D=position.y,H=uWave.x,L=uWave.y;vec3 p=at(a,D),p
  // seen from the front the mass turns round the middle of the tunnel like a wheel: up the wall, over, down with the lip
  float tn=uRun.x*uPace*.55+low*1.7*length(p.xy-vec2(.66,.28)*H)/H,cs=cos(tn),sn=sin(tn);vec2 e=p.xy-vec2(.66,.28)*H;vR=vec3(cs*e.x-sn*e.y,sn*e.x+cs*e.y,smoothstep(.45,.62,a)*roll);
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
-export const BODY_FRAG = `precision highp float;varying vec3 vR,vP,vN;varying vec4 vI,vJ;uniform vec4 uWave,uRun,uBig;uniform float uPace;uniform vec3 uGem;uniform sampler2D uFoamTex;
+export const BODY_FRAG = `precision highp float;uniform highp vec4 uForm[6];varying vec3 vR,vP,vN;varying vec4 vI,vJ;uniform vec4 uWave,uRun,uBig;uniform float uPace;uniform vec3 uGem;uniform sampler2D uFoamTex;
 ${LIGHT}${HEAPS}
 void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N0=normalize(vN);float k=uBig.z,low=vJ.y,roll=1.-low,t=uRun.x*uPace;
  // froth: round cells in three sizes, each layer turned and at its own speed, none of them bent by another: bent into each other they were marble
@@ -102,7 +102,7 @@ void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N0=normal
  // the end of the tunnel stands in the shade: dark water between turning heaps, their crowns catch what comes in through the way out, most of it low on the lip's side
  if(vJ.x>.01){float glow=1.-smoothstep(.0,.85,length(vP.xy/uWave.x-vec2(.92,.26))),v=.30+.62*(f.b-.5)+.34*(g.b-.5)+.30*(dot(N,normalize(vec3(.45,.75,.35)))-.55)+.34*glow-.30*smoothstep(.45,.95,rad)+.30*smoothstep(-uWave.y-1.9,-uWave.y+.4,vI.z);
   vec3 e=mix(mix(uDeep,uBody,.30)*.52,mix(uBody,uShade,.45)*.62,smoothstep(.04,.26,v));e=mix(e,mix(uShade,uFoam,.22)*.92,smoothstep(.26,.48,v));e=mix(e,uFoam*mix(vec3(1.),uSunCol,.18),smoothstep(.50,.82,v)*.92);c=mix(c,e,vJ.x);}
- c=mix(c,mix(uLow,uBody,.45),haze(dist));gl_FragColor=vec4(c,al);
+ c=mix(c,mix(uLow,uBody,.45),haze(dist));gl_FragColor=vec4(c,al*smoothstep(.65,.1,uForm[2].w)/* foam of a wave that is still growing */);
  #include <colorspace_fragment>
 }`;
 
@@ -118,11 +118,11 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78),le
  float in_=smoothstep(-L-.3,-L-1.7,D)*smoothstep(-L-3.8,-L-2.7,D)*(1.-smoothstep(1.35,1.75,x))*(1.-smoothstep(.85,1.05,y));
  vI=vec4(h,h2,in_*mix(.35,1.,smoothstep(.35,1.,length(vec2((x-.70)/.95,(y-.30)/.72)))),s/(2.4*uBig.z));
  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
-export const LUMP_FRAG = `precision highp float;varying vec3 vX,vY,vZ,vP;varying vec2 vU;varying vec4 vI;uniform vec4 uRun;uniform float uPace;uniform sampler2D uFoamTex;
+export const LUMP_FRAG = `precision highp float;uniform highp vec4 uForm[6];varying vec3 vX,vY,vZ,vP;varying vec2 vU;varying vec4 vI;uniform vec4 uRun;uniform float uPace;uniform sampler2D uFoamTex;
 ${LIGHT}
 void main(){float q=length(vU);vec4 f=texture2D(uFoamTex,vU*vI.w+vI.xy+vec2(0.,uRun.x*uPace*.03)),g=texture2D(uFoamTex,vU*vI.w*2.6+vI.yx);float h=f.b*.6+g.b*.4,d=1.-q-.55*(1.-h)-.25*(1.-g.a)+.06-.42*smoothstep(.25,-.85,vU.y)/* open below: a heap grows out of the foam, it does not lie on it like a stone */,w=max(fwidth(d),.02);
  float al=smoothstep(-w,w*1.5,d);if(al<.2)discard;vec2 b=vU*.85+(f.xy-.5)*.7+(g.xy-.5)*.4;vec3 N=normalize(vX*b.x+vY*b.y+vZ*sqrt(max(1.-dot(vU,vU),.05))+vec3(0.,.45,0.));float dist=distance(cameraPosition,vP);
- vec3 c=foamLight(N,vZ,mix(.62,h,smoothstep(0.,.30,d)),0.,vI.z);c=mix(c,mix(uShade,uFoam,.55),(1.-smoothstep(0.,.22,d))*.5*(1.-vI.z));c=mix(c,mix(uLow,uBody,.45),haze(dist));gl_FragColor=vec4(c,al);
+ vec3 c=foamLight(N,vZ,mix(.62,h,smoothstep(0.,.30,d)),0.,vI.z);c=mix(c,mix(uShade,uFoam,.55),(1.-smoothstep(0.,.22,d))*.5*(1.-vI.z));c=mix(c,mix(uLow,uBody,.45),haze(dist));gl_FragColor=vec4(c,al*smoothstep(.65,.1,uForm[2].w)/* foam of a wave that is still growing */);
  #include <colorspace_fragment>
 }`;
 
@@ -163,15 +163,15 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
  p+=v*age+vec3(0.,-4.9*age*age,0.);p.z+=dir*(D*H-vp*age);size*=H*smoothstep(0.,.12,u)*(1.-u*u);
  vec4 c=viewMatrix*(modelMatrix*vec4(p,1.));float s=max(size,-c.z*.0011*step(.0001,size))*smoothstep(.2,2.5,-c.z);vec3 vv=(viewMatrix*vec4(v.x,v.y-9.8*age,v.z-dir*vp*.4,0.)).xyz;vec2 ax=normalize(vv.xy+1e-4),pq=vec2(position.x,position.y*2.-1.)*s;
  float fast=clamp(length(vv.xy)*.35,1.,3.2);s=min(s,-c.z*.0045);pq=vec2(position.x,position.y*2.-1.)*s;c.xy+=ax*pq.x*fast+vec2(-ax.y,ax.x)*pq.y;/* drawn out along its way as far as it is fast, never a big one before the lens */vI=vec4(0.,0.,0.,1.);vK=vec4(2.,0.,0.,0.);vP=c.xyz;gl_Position=projectionMatrix*c;}`;
-export const SPRAY_FRAG = `precision highp float;varying vec2 vU;varying vec4 vI,vK;varying vec3 vX,vZ,vP;uniform vec4 uRun;uniform sampler2D uFoamTex;
+export const SPRAY_FRAG = `precision highp float;uniform highp vec4 uForm[6];varying vec2 vU;varying vec4 vI,vK;varying vec3 vX,vZ,vP;uniform vec4 uRun;uniform sampler2D uFoamTex;
 ${LIGHT}
 void main(){
  if(vK.x>2.5){// a drop off the lip: soft all round, a bright heart; near the lens a pale disc out of focus. A thread is beaded from the start and parts as it flies
   float y=vU.y*2.-1.,x=vU.x,q=x*x+y*y;if(vK.z>.5){float bead=.5+.5*sin(x*9.+vI.x*3.+sin(x*4.+vI.x)*1.4),w_=mix(.25+.75*bead,bead*1.25-.45,smoothstep(.0,.35,vI.z))*sqrt(max(1.-x*x,0.));q=w_<.05?1.:y*y/(w_*w_);}if(q>=1.)discard;
-  vec3 c=mix(mix(uShade,uBody,.22),uFoam,smoothstep(.85,.10,q)*.85+.15*vK.y);c+=uSunCol*(vI.y*.55+.10)*(1.-.5*q);gl_FragColor=vec4(c,vI.w*mix((1.-q)*(1.+q)*.95,(1.-q*q)*.8,vK.y));
+  vec3 c=mix(mix(uShade,uBody,.22),uFoam,smoothstep(.85,.10,q)*.85+.15*vK.y);c+=uSunCol*(vI.y*.55+.10)*(1.-.5*q);gl_FragColor=vec4(c,vI.w*mix((1.-q)*(1.+q)*.95,(1.-q*q)*.8,vK.y)*smoothstep(.65,.1,uForm[2].w));
   #include <colorspace_fragment>
   return;}
- if(vK.x>1.5){float y=vU.y*2.-1.,x=vU.x,wide=mix(.30,1.,smoothstep(-1.,.55,x))/* round in front, thin behind: a drop, no pill */,q=x*x+y*y/(wide*wide);if(q>1.)discard;gl_FragColor=vec4(mix(mix(uShade,uBody,.35),uFoam,smoothstep(.75,.05,length(vec2(x-.25,y+.2)))),smoothstep(1.,.15,q)*mix(.45,.95,smoothstep(-1.,.4,x)));
+ if(vK.x>1.5){float y=vU.y*2.-1.,x=vU.x,wide=mix(.30,1.,smoothstep(-1.,.55,x))/* round in front, thin behind: a drop, no pill */,q=x*x+y*y/(wide*wide);if(q>1.)discard;gl_FragColor=vec4(mix(mix(uShade,uBody,.35),uFoam,smoothstep(.75,.05,length(vec2(x-.25,y+.2)))),smoothstep(1.,.15,q)*mix(.45,.95,smoothstep(-1.,.4,x))*smoothstep(.65,.1,uForm[2].w));
  #include <colorspace_fragment>
  return;}
  float u=vI.z,round_=vK.x,x=vU.x,v=vU.y;vec2 at=vK.yz-vec2(0.,u*.35)+vI.xy;vec4 f=texture2D(uFoamTex,at),g=texture2D(uFoamTex,mat2(1.9,-2.3,2.3,1.9)*at+vI.yx);float h=f.b*.6+g.b*.4,d;
@@ -181,6 +181,6 @@ void main(){
   float top=(.42+1.05*fing)*(1.-x*x*x*x)*(1.-.35*x*x);d=(top-v)*.9-.34*(1.-h)*(.25+v)-(.34*(1.-g.a)+.22)*u*(.4+v)-.17*(.6-g.a)*(.3+v)+.05;d*=smoothstep(1.,.7,abs(x));}
  float al=smoothstep(0.,mix(.34,.55,round_),d)*vI.w*(round_>.5?1.:smoothstep(.02,.40,v+.30*(1.-x*x)-.16)*.96);if(al<.012)discard;
  vec3 V=normalize(vZ),Y=normalize(cross(V,vX));vec2 b=vec2(x*.75,(round_>.5?v*2.-1.:v*1.1-.35)*.8)+(f.xy-.5)*.8+(g.xy-.5)*.4;vec3 N=normalize(vX*b.x+Y*b.y+V*.75);
- vec3 c=foamLight(N,V,h,(1.-smoothstep(0.,.35,d))*.35,0.);if(vK.w>0.)c=mix(c,uFoam*.72+uSunCol*.42*vK.w,.70);/* the fine mist at the lip has the light in it */gl_FragColor=vec4(mix(c,mix(uLow,uBody,.45),haze(distance(cameraPosition,vP))),al);
+ vec3 c=foamLight(N,V,h,(1.-smoothstep(0.,.35,d))*.35,0.);if(vK.w>0.)c=mix(c,uFoam*.72+uSunCol*.42*vK.w,.70);/* the fine mist at the lip has the light in it */gl_FragColor=vec4(mix(c,mix(uLow,uBody,.45),haze(distance(cameraPosition,vP))),al*smoothstep(.65,.1,uForm[2].w));
  #include <colorspace_fragment>
 }`;

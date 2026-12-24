@@ -38,7 +38,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});
  /* the player's own backpack, as on the island: closed, in the kit's colours */const pack=wearBackpack(rig.root,playerOutfit(look));
  const surfer=createSurfer(rig.root,undefined,waterColours(world),sea),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun},{foam:surfer.lather,colours:waterColours(world),sea,spray:surfer.spray}),audio=createRideAudio();world.scene.add(surfer.root,friends.root,sky,sun,sun.target);
- const under=createUnder(world,surfer,rig.root,friends);/* legs and board through the water */
+ const under=createUnder(world,surfer,rig.root,friends,sea);/* legs and board through the water */
  const duck=createDuckHost(world,surfer),shot=createShot();// DUCK hook, SHOT hook
  /** A big wave throws its water higher. */const heft=()=>Math.min(1.5,Math.pow(sim.state.spec.H/2.8,.35));
  const events:((e:RideEvent,s:number)=>void)[]=[];if(o.onEvent)events.push(o.onEvent);
@@ -47,6 +47,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   if(e==='stand')surfer.burst(sim.state,14,2.6);else if(e==='snap')surfer.fan(sim.state,90,(3.2+2.6*s)*heft());else if(e==='turn')surfer.fan(sim.state,170,(3.8+3.2*s)*heft());else if(e==='cutback')surfer.fan(sim.state,110,3.6*heft());else if(e==='air'){surfer.fan(sim.state,60,(3.6+2.6*s)*heft());if(!still?.matches)surfer.tear(sim.state,s);}else if(e==='land'){surfer.fan(sim.state,60,(3+1.4*s)*heft());surfer.wings(sim.state,still?.matches?.2:s);}else if(e==='bicycle')surfer.burst(sim.state,16,3);else if(e==='fall')surfer.burst(sim.state,44,4.6);else if(e==='tunnelOut'){surfer.spit(sim.state,s);cam.breathe(.6+.4*s);breath=.0001;}else if(e==='surface')surfer.burst(sim.state,16,2.2);
   duck.event(e,s,sim.state,friends.root);/* DUCK hook */for(const f of events)f(e,s);}});
  const S=sim.state;const run=(()=>{let u:T.Vector4|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uRun)u=k.uniforms.uRun.value as T.Vector4;});return u;})();
+ const deep={x:0,y:0,z:2/* one size of the big patterns for the whole visit: when it stepped with the first big wave all corals were other ones in one frame */},big=(()=>{let u:T.Vector4|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uBig)u=k.uniforms.uBig.value as T.Vector4;});return u;})();
  let spec=S.spec;world.setSpec(spec);/* the first small wave is drawn small too */const still=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):null;
  const view:RideView={button:'wait',line:'',tunnel:false,camera,film:false,riding:false,air:false};let shown:RideView={...view};const watchers=new Set<()=>void>(),frames=new Set<()=>void>();
  let lit='';/** The sky's time changed: everybody is lit by the new sky, spray and foam take its colours. */
@@ -60,7 +61,9 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   dt=Math.min(dt,.1);if(breath>0){breath+=dt;if(breath>1.1)breath=0;}
   const wanted=shot.on?shot.pace/* SHOT hook */:breath>0&&breath<.42?.4:S.phase==='air'?.94-(still?.matches?0:.4)*topOf(S.airU):S.phase==='duck'?duck.pace(S)/* DUCK hook */:1;pace+=(wanted-pace)*(1-Math.exp(-dt*(wanted<pace?16:4.5)));
   const real=dt;dt*=pace;const own=shot.on?NOTHING:input;/* SHOT hook: the ride steers itself *//* seen from the side the wave stands behind you: only up and down steer there */feel.x=camera===1&&S.phase==='ride'?0:own.x;feel.y=own.y;feel.hold=own.hold;feel.touch=own.touch;feel.dive=own.dive;/* DUCK hook */sim.update(dt*slow,feel);
-  relight();if(S.spec!==spec){spec=S.spec;world.setSpec(spec);}
+  relight();if(S.spec!==spec){if(S.sea.no!==world.sea.no)world.nextWave();spec=S.spec;world.setSpec(spec);}
+  {const q=world.sea,m=S.sea;q.no=m.no;q.gap=m.gap;q.first=m.first;q.each=m.each;q.heights=m.heights;// the sea behind this wave belongs to the ride: the next one stands where it will come from
+   if(big){const go=(a:number,b:number)=>a+Math.max(-.5*real,Math.min(.5*real,b-a)),H=spec.H;deep.x=deep.x?go(deep.x,Math.max(1.4,.8*H)):Math.max(1.4,.8*H);deep.y=go(deep.y||.25*H,Math.min(1.8,Math.max(.5,.25*H)));big.x=deep.x;big.y=deep.y;big.z=deep.z;}}/* the floor of the sea sinks and rises slowly, it does not jump with the wave */
   world.time=S.waveTime;const calm=!!still?.matches;
   Object.assign(now,world.sea);now.clock=S.time%3600;now.run=((S.seaX%WRAP)+WRAP)%WRAP;if(onOpenSea(S))floatOn(S,S,now);for(const m of sim.mates.all)if(m.seen>0&&m.pos.y===0&&(m.phase==='sit'||m.phase==='paddle'))floatOn(m,S,now);
   cam.setView(shot.view(camera,S)/* SHOT hook */);cam.update(S,dt*slow,world.camera.aspect,calm);
@@ -102,7 +105,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   /** The ring that closes on the right moment: to stand up (on you) or to pass (on your friend). `k` 1 = far, 0 = now. False = no ring. */
   ring(out:{x:number;y:number;k:number;now:boolean}){const w=sim.mates.ready();if(w>=0){const m=sim.mates.all[w],b=sim.mates.ball;screen.set(m.pos.x,m.pos.y+.75,m.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;out.k=Math.max(0,1-b.ring);out.now=b.ring>.62;return screen.z<1;}
    {const r=duck.ring(S);if(r){out.k=r.k;out.now=r.now;return this.surferOnScreen(out);}}// DUCK hook
-   if(S.letGo||!(S.phase==='paddle'||S.phase==='sit'||S.phase==='lift')||S.eta>=1.6)return false;out.k=Math.max(0,Math.min(1,S.eta/1.6));out.now=S.eta<.65;return this.surferOnScreen(out);},
+   if(S.letGo||!(S.phase==='paddle'||S.phase==='sit'||S.phase==='lift')||S.eta>=1.6||S.phase!=='lift'&&S.eta<-.35/* gone by, or the ride is over */)return false;out.k=Math.max(0,Math.min(1,S.eta/1.6));out.now=S.eta<.65;return this.surferOnScreen(out);},
   start(){world.start();},stop(){world.stop();},
   /** The best ride of this visit, for the end screen or the island. */
   best:()=>bestRide(S),
