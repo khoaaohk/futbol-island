@@ -69,7 +69,7 @@ float ground(float D){return D<0.?mix(a2.y,a2.x,min(-D/1.2,1.3)):D<1.5?mix(a2.y,
 void main(){a0=mix(p0,q0,aRow.x);a1=mix(p1,q1,aRow.x);a2=mix(p2,q2,aRow.x);vec4 F=uFront[int(aRow.z+.5)];
  gl_Position=vec4(2.,2.,2.,1.);vA=vB=vec4(0.);vN=vec3(0.,1.,0.);vW=vec3(0.);vC=vec2(0.);if(F.y<=0.||a1.z<.02)return;
  float D=6.,s=a1.w,w=F.z;vec4 n=vec4(0.);for(int i=0;i<4;i++){vec2 x=at(clamp(D,-1.,15.));n=isle(x);D=mix(D,${ROLL.toFixed(2)}*(seaLag(x,n.gb)-F.x),i==0?1.:.8);}
- if(D>15.2||D<-1.1)return;
+ if(D>15.2||D<-1.1)return;n.a=isle(at(1.)).a;/* how open the coast is: further out this channel is the reef (seaFloorPaint.ts) */
  // each wave has its own peaks along the coast: there it is higher and breaks further out, between them it stays a low swell and only spills at the beach
  float pk=.5+.5*sin(s*.16+w*4.1+1.9*sin(s*.061+w*2.3)),pf=.5+.5*sin(s*.47+w*7.3+1.5*sin(s*.23-w)),big=(.45+.6*F.y)*(.42+.62*pk+.20*pf)*(.62+.5*n.a),db=1.2+5.6*pk*min(big,1.15)+1.1*pf,
  br=db-D,lip=smoothstep(-2.4,-.1,br),bank=smoothstep(.35,1.7,br),live=smoothstep(15.,11.,D)*smoothstep(-1.1,-.5,D)*smoothstep(0.,.35,a1.z);

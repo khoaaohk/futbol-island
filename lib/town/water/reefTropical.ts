@@ -114,7 +114,7 @@ const flat=new T.DataTexture(new Uint8Array([128,128,128,30]),1,1);flat.needsUpd
 /** The froth picture of the surf sea (its A = the light net). seaSurfText.ts keeps it to itself: its strip patch hands it over in the uniforms. */
 function froth():T.IUniform{const s={uniforms:{} as Record<string,T.IUniform>,vertexShader:'',fragmentShader:''};try{SEA_SURF.m?.surfStrip(s as never);}catch{/* only its uniforms are wanted */}return s.uniforms.uWaterNoise??{value:flat};}
 const LIGHT=/* glsl */`
-uniform vec3 uSf[21];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFroth;
+uniform vec3 uSf[23];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFroth;
 const float RY=${UW_SURFACE.toFixed(3)};
 /** 1 at sunset (uSf[12].x = calm: 0 day, .5 sunset, .75 night). */
 float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));}
@@ -132,7 +132,7 @@ void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;if(position.y>-.01)p.y-=.
 const BED_F=(floor:number)=>LIGHT+REEF_WIN_GLSL+/* glsl */`
 uniform sampler2D uIsleTex,uReefMap,uSkin;uniform vec4 uIsleBox;uniform vec2 uReefAt;uniform float uIsle;varying vec3 vP;
 void main(){
- vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,1.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
+ vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,0.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
  float d=f.r,h=min(RY-vP.y,.05+${floor.toFixed(2)}*(1.-exp(-max(d,0.)/3.4))),c=net(q)*smoothstep(.1,1.,h);
  vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
  vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)});vec2 gx=dFdx(q),gy=dFdy(q);vec3 alb=sand;float on=0.;
@@ -143,7 +143,7 @@ void main(){
  vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
  col=under(col,vP,h);
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
- float dk=smoothstep(.8,7.,.3+.2*max(d,0.)),k=clearWinD(q,d);vec3 sea=mix(uSf[2],uSf[1],.1+.75*dk);
+ float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.06,1.));sea*=1.-smoothstep(2.36,2.56,f.a)*vec3(.43,.42,.25);
  col=mix(col,sea,smoothstep(12.,25.,k)*.92);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
