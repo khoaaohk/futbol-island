@@ -15,10 +15,12 @@ import { BODY_FRAG, BODY_VERT, LUMP_FRAG, LUMP_VERT, SPRAY_FRAG, SPRAY_VERT } fr
 
 /** Rings round and along the body; lumps; bursts (inside, beach side, crown, blown puffs); beads (lip, bursts, broken wave). */
 const SIZE = [
-  { around: 20, along: 96, lumps: 260, spray: [16, 30, 26, 6], beads: [50, 130, 60] },
-  { around: 18, along: 80, lumps: 200, spray: [12, 22, 18, 5], beads: [24, 70, 30] },
-  { around: 16, along: 66, lumps: 100, spray: [8, 14, 12, 3], beads: [8, 30, 12] },
+  { around: 28, along: 150, lumps: 260, spray: [16, 30, 38, 6], beads: [50, 130, 60] },
+  { around: 24, along: 120, lumps: 200, spray: [12, 22, 28, 5], beads: [24, 70, 30] },
+  { around: 20, along: 88, lumps: 100, spray: [8, 14, 16, 3], beads: [8, 30, 12] },
 ];
+/** The soft edge goes into the coverage only; the picture's own alpha stays 1. Otherwise the page behind the canvas (light blue) is added along every edge on iPhones: bright cyan hairlines. */
+const COVER = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor } as const;
 type Drawn<G extends T.BufferGeometry> = T.Mesh<G, T.ShaderMaterial>;
 
 export class SurfFoam {
@@ -30,9 +32,9 @@ export class SurfFoam {
     const many = (pos: number[], idx: number[], seeds: number[][]) => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.setAttribute('aSeed', new T.InstancedBufferAttribute(new Float32Array(seeds.flat()), 4)); g.instanceCount = seeds.length; return g; };
     const put = <G extends T.BufferGeometry>(g: G, name: string, order: number, m: T.ShaderMaterialParameters) => { const mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms, ...m })); mesh.frustumCulled = false; mesh.name = name; mesh.renderOrder = order; this.group.add(mesh); return mesh; };
     // solid foam: its soft edge is spread over the samples of a pixel (alpha to coverage), so nothing has to be sorted
-    this.body = put(new T.BufferGeometry(), 'surf-roll', -1, { vertexShader: BODY_VERT, fragmentShader: BODY_FRAG, alphaToCoverage: true });
+    this.body = put(new T.BufferGeometry(), 'surf-roll', -1, { vertexShader: BODY_VERT, fragmentShader: BODY_FRAG, alphaToCoverage: true, ...COVER });
     const dome = [0, 0, .62], di: number[] = []; for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28319; dome.push(Math.cos(a) * 1.08, Math.sin(a) * 1.08, -.30); di.push(0, 1 + i, 1 + ((i + 1) % 8)); }
-    this.lumps = put(many(dome, di, Array.from({ length: size.lumps }, (_, i) => [(i + rnd() * .8) / size.lumps, rnd(), rnd(), 0])), 'surf-puffs', -2, { vertexShader: LUMP_VERT, fragmentShader: LUMP_FRAG, alphaToCoverage: true });
+    this.lumps = put(many(dome, di, Array.from({ length: size.lumps }, (_, i) => [(i + rnd() * .8) / size.lumps, rnd(), rnd(), 0])), 'surf-puffs', -2, { vertexShader: LUMP_VERT, fragmentShader: LUMP_FRAG, alphaToCoverage: true, ...COVER });
     const card: number[] = [], ci: number[] = []; for (let j = 0; j <= 3; j++) card.push(-1, j / 3, 0, 1, j / 3, 0); for (let j = 0; j < 3; j++) ci.push(j * 2, j * 2 + 1, j * 2 + 2, j * 2 + 1, j * 2 + 3, j * 2 + 2);
     this.spray = put(many(card, ci, [...size.spray, ...size.beads].flatMap((n, kind) => Array.from({ length: n }, () => [rnd(), rnd(), rnd(), kind]))), 'surf-drops', 19, { vertexShader: SPRAY_VERT, fragmentShader: SPRAY_FRAG, transparent: true, depthWrite: false, side: T.DoubleSide });
     this.setSpec(spec);
