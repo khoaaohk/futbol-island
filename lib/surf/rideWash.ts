@@ -17,7 +17,7 @@ const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
 /** Metres forward of the middle, nose to far behind the tail; and out from the rail (negative = under the board). */
 const ROWS=[1.5,1.2,1.02,.86,.66,.42,.16,-.1,-.36,-.62,-.84,-1.02,-1.24,-1.55,-1.95,-2.45,-3.1],OUT=[-.2,-.05,.05,.17,.4,.85],COLS=OUT.length*2;
 const RAIL=[.62,.44,.24,.02,-.2,-.42,-.64,-.84,-1.02,-1.2],UP=4,LINE=9;
-const FLOOR=ROWS.length*COLS,SHEET=RAIL.length*UP,HAND=FLOOR+2*SHEET,COUNT=HAND+LINE*5;
+const FLOOR=ROWS.length*COLS,SHEET=RAIL.length*UP,HAND=FLOOR+2*SHEET,SHADES=3,RINGS=6,FLAT=HAND+LINE*5,COUNT=FLAT+(SHADES+RINGS)*4;
 const L=BOARD.length,outline=(a:number)=>{const u=clamp(a/L+.5,.02,1);return Math.pow(clamp(Math.sin(Math.PI*Math.pow(u*.93+.07,.86)),0,1),.52)*BOARD.width/2;};
 const rocker=(a:number)=>{const u=a/L+.5;return .17*Math.pow(clamp((u-.55)/.45,0,1),2.2)+.05*Math.pow(clamp((.25-u)/.25,0,1),2);};
 
@@ -32,7 +32,10 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),
 /** Torn streaks along the flow: water that was cut, no cells to recognise. */
 float streak(vec2 p){return smoothstep(.42,.72,vn(p)*.6+vn(p*vec2(2.1,2.7)+9.)*.4);}
 void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark=0.,on=show;vec3 c;
- if(u>1.5){// the hand: a white line cut in the wall (q.y across), and the thin sheet that peels off it (u = 3 .. 4)
+ if(u<-.5){// lying by itself on the water: the soft shadow on the reef (u -1; x, y across it, z strength), a small ring round a leg (u -2; z strength + whole seconds of its age)
+  float r=length(q.xy);c=foam;if(u>-1.5)dark=.46*q.z*(1.-smoothstep(.1,1.,r+.10*sin(q.x*7.+time*1.4)*sin(q.y*6.-time*1.1)));
+  else{float age=fract(q.z),k=floor(q.z)*.01,w=.05+.06*age,a0=atan(q.y,q.x),e=r+.03*sin(a0*3.+time)+.02*sin(a0*5.-time*1.7);white=k*(.75*(1.-smoothstep(0.,w,abs(e-.26)))+.6*(1.-age)*smoothstep(0.,.2,age)*(1.-smoothstep(0.,w,abs(e-.3-.6*age))));}
+ }else if(u>1.5){// the hand: a white line cut in the wall (q.y across), and the thin sheet that peels off it (u = 3 .. 4)
   float back=q.x,sheet=step(2.5,u),l=streak(vec2(back*5.+run*1.4+floor(sheet)*3.,(sheet>.5?(u-3.)*5.-time*3.:q.y*4.)));on=hand;
   white=sheet>.5?l*(1.-smoothstep(.45,1.,u-3.+.2*sin(back*19.+time*9.)))*(1.-smoothstep(.45,1.,back)):mix(l,1.,smoothstep(.3,.0,back)*(1.-abs(q.y)))*(1.-smoothstep(.3,1.,abs(q.y)))*(1.-smoothstep(.4,1.,back));c=mix(foam,sun,.25*sheet);}
  else if(u<.001){// lying on the water
@@ -43,7 +46,7 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
   // the bow wave: a thin curl that leaves the front third and runs back along the rails
   float bow=abs(sd-.05-.2*clamp(.62-a,0.,1.)*(.5+speed)),b=(1.-smoothstep(.012,.05+.03*speed,bow))*smoothstep(1.0,.8,a)*smoothstep(-.7,.4,a)*speed*(.45+.55*lace(p*1.3,.3));
   // sitting: quiet rings
-  float ring=smoothstep(.75,1.,sin(max(0.,sd)*24.-time*3.2))*exp(-max(0.,sd)*3.4)*still*.55*step(-1.25,a);
+  float ring=smoothstep(.75,1.,sin(max(0.,sd)*24.-time*3.2))*exp(-max(0.,sd)*3.4)*still*.3*smoothstep(-1.2,-.7,a)*smoothstep(1.2,.6,a);
   float edge=(1.-smoothstep(.0,.035,abs(sd-.012)))*(.35+.5*speed)*step(-1.03,a)*step(a,.95);
   white=clamp(max(max(f,b),max(ring,edge)),0.,1.);
   dark=.5*exp(-max(0.,sd)*7.5)*smoothstep(1.25,.8,a)*smoothstep(-1.75,-.95,a);
@@ -61,17 +64,25 @@ export function createWash(water:Water){
  for(let r=0;r<ROWS.length;r++)for(let c=0;c<COLS;c++){const i=(r*COLS+c)*3;k[i]=ROWS[r];k[i+1]=colOut(r,c);k[i+2]=outline(clamp(ROWS[r],-L/2,L/2-.02));if(r&&c){const a=r*COLS+c;index.push(a-COLS-1,a-1,a-COLS,a-COLS,a-1,a);}}
  for(let s=0;s<2;s++)for(let r=0;r<RAIL.length;r++)for(let h=0;h<UP;h++){const v=FLOOR+s*SHEET+r*UP+h,i=v*3;k[i]=RAIL[r];k[i+1]=(s?1:-1)*outline(Math.max(RAIL[r],-L/2+.02));k[i+2]=k[i+1];up[v]=.002+.998*h/(UP-1);if(r&&h)index.push(v-UP-1,v-1,v-UP,v-UP,v-1,v);}
  for(let r=0;r<LINE;r++)for(let h=0;h<5;h++){const v=HAND+r*5+h,i=v*3;k[i]=r/(LINE-1);k[i+1]=h<3?h-1:h-3;up[v]=h<3?2:h;if(r&&h&&h!==3)index.push(v-6,v-1,v-5,v-5,v-1,v);}
- const g=new T.BufferGeometry(),at=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);g.setAttribute('position',at);g.setAttribute('k',new T.BufferAttribute(k,3));g.setAttribute('up',new T.BufferAttribute(up,1));g.setIndex(index);
+ for(let b=0;b<SHADES+RINGS;b++){const v=FLAT+b*4;for(let c=0;c<4;c++){const i=(v+c)*3;k[i]=c===1||c===2?1:-1;k[i+1]=c>1?1:-1;up[v+c]=b<SHADES?-1:-2;}index.push(v,v+1,v+2,v,v+2,v+3);}
+ const g=new T.BufferGeometry(),at=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);g.setAttribute('position',at);const kA=new T.BufferAttribute(k,3).setUsage(T.DynamicDrawUsage);g.setAttribute('k',kA);g.setAttribute('up',new T.BufferAttribute(up,1));g.setIndex(index);
  const n=(value:number)=>({value}),uniforms={foam:{value:water.foam.clone()},shade:{value:water.shade.clone()},sun:{value:water.sun.clone()},deep:{value:new T.Color('#0b3a4c')},run:n(0),time:n(0),speed:n(0),carve:n(0),still:n(0),side:n(0),stall:n(0),show:n(0),hand:n(0),narrow:n(1)};
  const mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));mesh.name='surf-wash';mesh.frustumCulled=false;mesh.renderOrder=16;mesh.visible=false;
  const o=wavePoint(),p=wavePoint(),f=new T.Vector3(),r=new T.Vector3(),n0=new T.Vector3(),b=new T.Vector3(),q=new T.Vector3(),d=new T.Vector3(),eT=new T.Vector3(),eD=new T.Vector3();
  let show=0,calm=0,turn=0,lean=0;
+ /** A flat piece on the water: middle, half length along (fx, fz), half width, what the shader gets as z. */
+ const flat_=(b:number,x:number,y:number,z:number,fx:number,fz:number,long:number,wide:number,v:number)=>{for(let c=0;c<4;c++){const j=(FLAT+b*4+c)*3,s=v>0?1:0,a=k[j+1]*long*s,o=k[j]*wide*s;pos[j]=x+fx*a+fz*o;pos[j+1]=y+.012;pos[j+2]=z+fz*a-fx*o;k[j+2]=v;}};
  return{mesh,
+  /** Somebody's shadow on the reef, at the place of the surface where it is seen. */
+  shade(i:number,x:number,y:number,z:number,fx:number,fz:number,on:number){const l=Math.hypot(fx,fz)||1;flat_(i,x,y,z,fx/l,fz/l,1.45,.72,on);},
+  /** A ring round a leg; `age` in seconds. */
+  ring(i:number,x:number,y:number,z:number,on:number,age:number){flat_(SHADES+i,x,y,z,1,0,.34,.34,on>0?Math.round(on*100)+(age*.55)%1*.99:0);},
+  flush(){kA.clearUpdateRanges();kA.addUpdateRange(FLAT*3,(SHADES+RINGS)*12);kA.needsUpdate=true;},
   /** `mount` = the board as it is drawn (its underside is what the water comes up to). */
   update(s:RideSim['state'],dt:number,mount:T.Object3D,hand:HandTouch){
    const wet=s.phase!=='air'&&s.phase!=='fall'&&s.phase!=='back',U=uniforms;show=clamp(show+(wet?dt*7:-dt*14),0,1);mesh.visible=show>0;if(!mesh.visible)return;
-   const quiet=s.phase==='sit'||s.phase==='kickout'&&s.pt>.6,v=quiet?0:s.phase==='paddle'?.3*s.paddling:s.phase==='lift'?.5:clamp(.3+.7*(s.v-3)/8,.3,1);
-   calm+=((quiet?1:s.phase==='paddle'?.5:0)-calm)*(1-Math.exp(-dt*3));turn+=(clamp(s.carve*1.25,0,1)-turn)*(1-Math.exp(-dt*10));
+   const quiet=s.phase==='sit'||s.phase==='kickout'&&s.pt>.6,afloat=quiet||s.phase==='paddle',v=quiet?0:s.phase==='paddle'?.3*s.paddling:s.phase==='lift'?.5:clamp(.3+.7*(s.v-3)/8,.3,1);
+   /* seen flat over the water, a large offset would draw the shade on the deck */mesh.material.polygonOffsetFactor=mesh.material.polygonOffsetUnits=afloat?-.4:-2;calm+=((quiet?1:s.phase==='paddle'?.5:0)-calm)*(1-Math.exp(-dt*3));turn+=(clamp(s.carve*1.25,0,1)-turn)*(1-Math.exp(-dt*10));
    U.time.value=(U.time.value+dt)%600;U.run.value=(U.run.value+dt*(quiet?.15:s.phase==='paddle'?1.6*s.paddling+.2:s.v*.62))%600;U.speed.value+=(v-U.speed.value)*(1-Math.exp(-dt*6));U.carve.value=turn;U.still.value=calm;U.stall.value+=(s.stall-U.stall.value)*(1-Math.exp(-dt*8));U.show.value=show;U.hand.value=hand.on*show;U.narrow.value=1-.45*s.tube;
    f.set(s.nose.x,s.nose.y,s.nose.z);n0.set(s.normal.x,s.normal.y,s.normal.z);r.crossVectors(n0,f).normalize();// r = +x of the board
    lean+=(clamp(s.thRate*1.2,-1,1)*-s.spec.dir-lean)*(1-Math.exp(-dt*9));U.side.value=Math.abs(lean)>.05?Math.sign(lean):0;
@@ -83,8 +94,8 @@ export function createWash(water:Water){
     if(flat){b.set(s.pos.x+q.x,s.pos.y,s.pos.z+q.z);q.set(0,1,0);}
     else{const x=q.dot(eT),y=q.dot(eD),t=clamp(s.t+(x*a22-y*a12)/det,0,1),D=s.D+(y*a11-x*a12)/det;waveAt(D,t,W,spec,p);b.set(p.pos.x,p.pos.y,p.pos.z);q.set(p.normal.x,p.normal.y,p.normal.z);}
     // up to the board where it hangs over a hollow; a swelling beside it where it presses
-    let lift=.008;if(a<1.06&&a>-1.2){d.set(clamp(c,-k[j+2],k[j+2])*.96,DECK-BOARD.thick*.62+rocker(clamp(a,-L/2,L/2)),clamp(a,-L/2,L/2)).applyMatrix4(mount.matrixWorld);const gap=(d.x-b.x)*q.x+(d.y-b.y)*q.y+(d.z-b.z)*q.z;
-     if(sd<=-.06)lift+=clamp(gap-.03,0,.3);else if(a<.8)lift+=clamp(gap+.012,0,.34)*(sd<=.06?1:Math.exp(-(sd-.05)*6))+.035*U.speed.value*big*Math.exp(-Math.abs(sd-.14)*11);}
+    let lift=afloat?.01:.008;if(a<1.06&&a>-1.2){d.set(clamp(c,-k[j+2],k[j+2])*.96,DECK-BOARD.thick*.62+rocker(clamp(a,-L/2,L/2)),clamp(a,-L/2,L/2)).applyMatrix4(mount.matrixWorld);const gap=(d.x-b.x)*q.x+(d.y-b.y)*q.y+(d.z-b.z)*q.z;
+     if(sd<=-.06)lift+=clamp(gap-(afloat?.09:.03),0,.3);else if(a<.8)lift+=clamp(gap+(afloat?-.02:.012),0,.34)*(sd<=.06?1:Math.exp(-(sd-.05)*6))+.035*U.speed.value*big*Math.exp(-Math.abs(sd-.14)*11);}
     pos[j]=b.x+q.x*lift;pos[j+1]=b.y+q.y*lift;pos[j+2]=b.z+q.z*lift;}
    for(let e=0;e<2;e++){const sg=e?1:-1,wall=sg===-s.spec.dir?1:0,on=Math.max(0,sg*lean)*turn,tall=quiet?0:(.05+.13*wall)*U.speed.value+.62*on*big+.2*U.stall.value;
     for(let i=0;i<RAIL.length;i++){const a=RAIL[i],along=clamp((.7-a)/1.1,0,1),h=tall*(.12+along)*(a<-.95?.7+.9*U.stall.value:1);d.set(sg*outline(Math.max(a,-L/2+.02))*.98,DECK-.05+rocker(clamp(a,-L/2,L/2)),Math.max(a,-L/2)).applyMatrix4(mount.matrixWorld);

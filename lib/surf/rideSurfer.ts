@@ -3,7 +3,8 @@ import * as T from 'three';
 import {boardSeat,handTouch,reachWall,seatBoard} from './rideHand';
 import {BOARD,DECK,createSurferPose} from './ridePose';
 import {createWash} from './rideWash';
-import {TROUGH_T,dOfZ,stageOf,tTop,waveAt,wavePoint} from './waveShape';
+import {draught,floatSeat,noseUp} from './rideFloat';
+import {TROUGH_T,dOfZ,stageOf,tTop,waveAt,wavePoint,type Sea} from './waveShape';
 import type {RideSim} from './rideSim';
 import {TRICK} from './rideTricks';
 type State=RideSim['state'];
@@ -79,7 +80,7 @@ export const rollOf=(up:T.Vector3)=>clamp(Math.asin(clamp(-up.x,-1,1)),-1.25,1.2
 export const pitchOf=(up:T.Vector3)=>clamp(Math.asin(clamp(up.z,-1,1)),-.9,.9);
 const BZ=new T.Vector3(0,0,1),BY=new T.Vector3(0,1,0),bq=new T.Quaternion();
 const bn=new T.Vector3(),bf=new T.Vector3(),br=new T.Vector3(),bu=new T.Vector3(),bm=new T.Matrix4();
-export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOARD,water:Water={foam:new T.Color('#ffffff'),shade:new T.Color('#8fcfe6'),sun:new T.Color('#fff3cf')}){
+export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOARD,water:Water={foam:new T.Color('#ffffff'),shade:new T.Color('#8fcfe6'),sun:new T.Color('#fff3cf')},sea?:()=>Sea/** the open sea as it is drawn now */){
  const root=new T.Group(),mount=new T.Group();root.name='surfer';mount.name='surfer-mount';root.add(mount);mount.add(rigRoot);rigRoot.position.set(0,0,0);rigRoot.rotation.set(0,0,0);
  const pose=createSurferPose(rigRoot);
  const board=new T.Mesh(boardGeometry(),new T.MeshStandardMaterial({map:boardPicture(colours),roughness:.38,emissive:'#ffffff',emissiveIntensity:.24}));board.material.emissiveMap=board.material.map;/* the underside keeps its colours in a jump, against the sky */board.name='surfboard';mount.add(board);
@@ -96,7 +97,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  const mark=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,uniforms:{k:{value:0}},vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 q;uniform float k;/* a rounded board: below 0 inside */float b(vec2 p,float s){p/=s;float l=length(vec2(p.x/.32,p.y));return(l-1.)*l/max(length(vec2(p.x/.1024,p.y)),.001)*s;}void main(){float s=mix(.93,.62,k),d=b(q,s),e=abs(d),line=1.-smoothstep(.008,.03,e),glow=exp(-e*e*170.),in_=1.-smoothstep(-.05,.01,d),sh=(1.-smoothstep(-.10,.05,b(q,.58)))*.30,a=smoothstep(.0,.14,k)*(1.-smoothstep(.97,1.,max(abs(q.x),abs(q.y))));float g=clamp(line*.45+glow*.30+in_*.07,0.,.62);gl_FragColor=vec4(mix(vec3(.01,.13,.24),mix(vec3(.03,1.,.22),vec3(.45,1.,.55),line*.5),g/max(g+sh*(1.-g),.001)),(g+sh*(1.-g))*a);\n#include <colorspace_fragment>\n}'}));mark.visible=false;mark.name='surf-landing';mark.renderOrder=2;root.add(mark);
  /** The leash: only while bean and board are apart. */
  const LEASH=12,leash=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({color:'#23404a',roughness:.6}));{const ix:number[]=[];for(let i=0;i<LEASH;i++)for(let e=0;e<4;e++){const a=i*4+e,b=i*4+(e+1)%4;ix.push(a,b,a+4,b,b+4,a+4);}leash.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array((LEASH+1)*12),3).setUsage(T.DynamicDrawUsage));leash.geometry.setAttribute('normal',new T.BufferAttribute(new Float32Array((LEASH+1)*12).map((_,i)=>i%3===1?1:0),3));leash.geometry.setIndex(ix);leash.frustumCulled=false;leash.visible=false;leash.name='surf-leash';root.add(leash);}
- let sunk=1,gust=2.5,handDue=0,primed=false;const lite=typeof navigator!=='undefined'&&((navigator as Navigator&{deviceMemory?:number}).deviceMemory??8)<4;
+ let sunk=1,rise=.05,gust=2.5,handDue=0,primed=false;const lite=typeof navigator!=='undefined'&&((navigator as Navigator&{deviceMemory?:number}).deviceMemory??8)<4;
  let crowned=false;
  let next=0,due=0,seed=1,big=1;const rnd=()=>{seed=seed*16807%2147483647;return seed/2147483647;};
  const w=wavePoint(),n=new T.Vector3(),f=new T.Vector3(),r=new T.Vector3(),up=new T.Vector3(),q=new T.Quaternion(),turn=new T.Quaternion(),AX=new T.Vector3(.3,.2,1).normalize(),AZ=new T.Vector3(0,0,1),AR=new T.Vector3(1,0,0),AY=new T.Vector3(0,1,0),tilt={v:0};
@@ -114,7 +115,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  const breathOut=(s:State)=>{const d=s.spec.dir,H=s.spec.H;for(let i=0;i<34;i++){const a=rnd()*6.28,q=(.4+.6*rnd())*H*.36;spray(H*.5+Math.cos(a)*q,H*.48+Math.sin(a)*q*.8,s.pos.z-d*(1.5+rnd()*2.5),Math.cos(a),Math.sin(a)+1.2*rnd(),d*(s.v+3+rnd()*4),.03);}for(let i=0;i<5;i++){const a=rnd()*6.28,q=(.6+.4*rnd())*H*.4;mist(H*.5+Math.cos(a)*q,H*.5+Math.sin(a)*q*.8,s.pos.z-d*(1+rnd()*2),0,.3,d*(s.v+2+rnd()*2),.35+rnd()*.3,1.1);}};
  /** A fan of water thrown off the top or up by a landing. */
  const fan=(s:State,count:number,force:number)=>{for(let i=0;i<count*.6;i++){const u=rnd(),a=(u-.5)*2.6;spray(s.pos.x-s.nose.x*.6+(rnd()-.5)*.3,s.pos.y+.08,s.pos.z-s.nose.z*.6+(rnd()-.5)*.5,-Math.cos(a)*force*(.25+.4*rnd())+s.normal.x*force*.35,force*(.55+.6*rnd()),Math.sin(a)*force*.8+s.spec.dir*s.v*.45,.01+rnd()*rnd()*.045);if(i%3===0)mist(s.pos.x-s.nose.x*.7,s.pos.y+.25,s.pos.z-s.nose.z*.7,-.5-rnd(),force*(.3+.3*rnd()),(rnd()-.5)*force*.9+s.spec.dir*s.v*.45,.22+rnd()*.34,.8);}};
- return{root,pose,board,burst,spit,fan,spray,
+ return{root,pose,board,wash,burst,spit,fan,spray,
   update(s:State,dt:number,reduced:boolean,own:boolean/** the lens is at the surfer's own head */){
    dt=Math.min(dt,.05);big=Math.pow(Math.max(1,s.spec.H/2.8),.55);/* seen from further away: bigger drops */const dir=s.spec.dir,riding=s.phase==='ride'||s.phase==='popup'||s.phase==='kickout'||s.phase==='lift'||s.phase==='air';
    tilt.v+=((riding?.3:0)-tilt.v)*(1-Math.exp(-dt*6));
@@ -123,7 +124,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
    if(riding)q.multiply(turn.setFromAxisAngle(AZ,pose.lean*.62));
    mount.position.set(s.pos.x,s.pos.y,s.pos.z);if(riding||s.phase==='fall')trickFrame(s,q,mount.position,up);else up.set(0,1,0).applyQuaternion(turn.copy(q).invert());mount.quaternion.copy(q);
    // In the water, not on it: a hand's width deeper, the tail deeper than the nose; more when you sit still or lean hard. In the air it lets go.
-   {const deep=s.phase==='air'||s.phase==='fall'||s.phase==='back'?0:s.phase==='sit'||s.phase==='kickout'&&s.pt>.6?1.35:s.phase==='paddle'?.9:1;sunk+=(deep-sunk)*(1-Math.exp(-dt*(deep?7:16)));const nose=.055*sunk*(s.phase==='sit'?1.9:1)+.05*s.stall*sunk;mount.quaternion.multiply(turn.setFromAxisAngle(AR,-nose));mount.position.addScaledVector(n,-.052*sunk-.02*s.carve*sunk);r.set(0,0,1).applyQuaternion(mount.quaternion);up2.set(0,1,0).applyQuaternion(mount.quaternion);mount.position.addScaledVector(up2,seatBoard(s,mount.position,r,up2,DECK,dt,seat));}
+   {const deep=draught(s);sunk+=(deep-sunk)*(1-Math.exp(-dt*(deep?7:16)));rise+=(noseUp(s,sunk)-rise)*(1-Math.exp(-dt*7));const nose=rise+.05*s.stall*sunk;mount.quaternion.multiply(turn.setFromAxisAngle(AR,-nose));mount.position.addScaledVector(n,-.052*sunk-.02*s.carve*sunk);r.set(0,0,1).applyQuaternion(mount.quaternion);up2.set(0,1,0).applyQuaternion(mount.quaternion);mount.position.addScaledVector(up2,seatBoard(s,mount.position,r,up2,DECK,dt,seat,sea&&deep&&s.t<0&&s.phase!=='duck'?floatSeat(mount.position,r,up2,DECK,s,sea()):0));}
    // In the tunnel the back hand drags in the wall: from where the shoulder is to the real surface.
    mount.updateWorldMatrix(true,true);pose.joints.shoulder[dir>0?0:1].getWorldPosition(shoulder);reachWall(s,shoulder,dt,touch);if(touch.on>0)rigRoot.worldToLocal(local.set(touch.x,touch.y,touch.z));
    pose.update(s,dt,dir,rollOf(up),pitchOf(up),reduced,own,touch.on,local,touch.lean);

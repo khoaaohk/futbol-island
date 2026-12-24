@@ -33,7 +33,7 @@ export function createSurferPose(root:T.Object3D){
 
  /** DUCK hook. */const hands={body,foot,hand,head:(x:number,y:number,z:number)=>{t[HX]=x;t[HY]=y;t[HZ]=z;}},turned=(q:0|1|2)=>t[HX+q];
  function sitting(s:State,calm:number){const sway=calm*Math.sin(clock*1.3)*.05;
-  body(0,DECK+.2,-.12,-.06+sway*.5,0,.08,sway,.05);foot(0,-.43,-.22+calm*.04*Math.sin(clock*2.1),.2,-.25,.5);foot(1,.43,-.22-calm*.04*Math.sin(clock*2.1),.2,.25,.5);
+  body(0,DECK+.2,-.12,-.06+sway*.5,0,.08,sway,.05);foot(0,-.45,-.25+calm*.025*Math.sin(clock*2.1),.17+calm*.13*Math.sin(clock*1.7),-.25,.4+calm*.25*Math.sin(clock*1.7+.6));foot(1,.45,-.25-calm*.025*Math.sin(clock*2.1),.17-calm*.13*Math.sin(clock*1.7+.5),.25,.4-calm*.25*Math.sin(clock*1.7+1.1));/* the legs swing gently in the water */
   hand(0,-.25,DECK+.2,.32);hand(1,.25,DECK+.2,.32);t[HY]=.28*calm*Math.sin(clock*.55);t[HX]=-.08;
   if(s.joy>.05)cheer(1);}
  function cheer(k:number){const up=clock*9;hand(0,-.42,t[PY]+.86+.06*Math.sin(up),t[PZ]+.05);hand(1,.42,t[PY]+.86-.06*Math.sin(up),t[PZ]+.05);t[HX]=-.25*k;t[LEAN]*=.4;}

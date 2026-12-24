@@ -1,0 +1,25 @@
+/**
+ * How everybody lies on the open sea. Pure (tested in node), nothing allocated. The water is swellAt, exactly what is drawn: a board of two
+ * metres rests on the chop at nose, tail and rails, its deck a hand's width over it.
+ */
+import {swellAt,type Sea,type SwellPoint,type Vec3Like} from './waveShape';
+import type {RideSim} from './rideSim';
+type State=RideSim['state'];
+/** Sitting on the open sea (not on the wave, not under it). */
+export const onOpenSea=(S:{phase:string;t:number})=>S.t<0&&(S.phase==='sit'||S.phase==='paddle'||S.phase==='back'||S.phase==='kickout');
+const o:SwellPoint={y:0,sx:0,sz:0,D:0,k:0,v:0},L=.8,W=.22;
+export const seaHeight=(x:number,z:number,S:Pick<State,'waveTime'|'spec'>,sea:Sea)=>swellAt(x,z,S.waveTime,S.spec,sea,o).y;
+/** Height and slope for somebody whose sim put them on a flat sea (y = 0: once per step). The slope is the one between nose and tail, rail and rail. */
+export function floatOn(b:{pos:Vec3Like;normal:Vec3Like;nose?:Vec3Like},S:Pick<State,'waveTime'|'spec'>,sea:Sea){
+ if(b.pos.y!==0)return;const {x,z}=b.pos;let fx=b.nose?.x??1,fz=b.nose?.z??0;const l=Math.hypot(fx,fz)||1;fx/=l;fz/=l;
+ const y=seaHeight(x,z,S,sea),along=(seaHeight(x+fx*L,z+fz*L,S,sea)-seaHeight(x-fx*L,z-fz*L,S,sea))/(2*L),across=(seaHeight(x-fz*W,z+fx*W,S,sea)-seaHeight(x+fz*W,z-fx*W,S,sea))/(2*W);
+ const sx=along*fx-across*fz,sz=along*fz+across*fx,m=1/Math.hypot(sx,1,sz);b.pos.y=y||1e-6;b.normal.x=-sx*m;b.normal.y=m;b.normal.z=-sz*m;}
+/** How deep the board lies (1 = 5 cm below its resting place) and how far the nose stands up (rad), by what you do. The tail may dip, the deck stays dry. */
+export function draught(S:Pick<State,'phase'|'pt'>){return S.phase==='air'||S.phase==='fall'||S.phase==='back'?0:S.phase==='sit'||S.phase==='kickout'&&S.pt>.6?.15:S.phase==='paddle'?.2:1;}
+export const noseUp=(S:Pick<State,'phase'|'pt'>,sunk:number)=>S.phase==='sit'||S.phase==='kickout'&&S.pt>.6?.02:.055*sunk;
+const ALONG=[.85,.5,.1,-.3,-.62,-.9],LOW=[.035,.032,.03,.03,.028,.012];
+/** Metres the board has to come up along its own up so that its deck stays over the water everywhere but at the end of the tail. */
+export function floatSeat(at:Vec3Like,f:Vec3Like,n:Vec3Like,deck:number,S:Pick<State,'waveTime'|'spec'>,sea:Sea){
+ let need=0;const rx=n.y*f.z-n.z*f.y,ry=n.z*f.x-n.x*f.z,rz=n.x*f.y-n.y*f.x;
+ for(let i=0;i<ALONG.length;i++)for(let s=-1;s<2;s+=2){const a=ALONG[i],r=s*.2,x=at.x+f.x*a+n.x*deck+rx*r,z=at.z+f.z*a+n.z*deck+rz*r;need=Math.max(need,seaHeight(x,z,S,sea)+LOW[i]-(at.y+f.y*a+n.y*deck+ry*r));}
+ return Math.min(need/Math.max(.5,n.y),.4);}
