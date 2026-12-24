@@ -24,7 +24,10 @@ void main(){
  co*=(.66+.40*k.a)*(.94+.12*k.b);alb=mix(alb,co,on*.92);
  n.xz+=(rip-.5)*calm*vec2(-.10,.16)+(k.rg-.5)*on*.4;n=normalize(n);
  /* the waves let the sun through in some places and not in others: wide fields of light and shade */float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(alb,n,vP,1.-vG.b*.55)*(1.-.52*roof)*(.80+.26*smoothstep(.34,.60,cloud)),sh=vP-uShade.xyz;l*=1.-uShade.w*exp(-dot(sh,sh)*.42);
- /* white sand close to the lens keeps its ripples and its net of light: a shoulder, no burnt white (a view of nothing but sand stays at 200 of 255 or less) */float br=dot(l,vec3(.3,.55,.15)),hi=max(0.,br-.44);l*=(min(br,.44)+hi/(1.+hi*max(3.4,3.4+(uKey.x-1.08)*17.)))/max(br,.001);
+ /* pale warm sand with a crisp net of light: the water's green is taken back a little (bare), the shade between the lines goes down, the lines up; then a soft shoulder, so close to the lens nothing burns out */
+ float bare=(1.-smoothstep(.40,.62,vG.r))*(1.-on*.8),deep=exp(vP.y*.058),line=gNet/(deep*(.45+.55*smoothstep(1.,4.5,-vP.y)));
+ l*=mix(vec3(1.),mix(vec3(1.,1.,1.),vec3(1.17,1.02,.90),min(1.,uKey.x))*(.87+(.28+.24*min(1.,uKey.x))*smoothstep(.20,.85,line)*(.35+.65*deep)),bare*(1.-.6*roof));
+ float br=dot(l,vec3(.3,.55,.15)),hi=max(0.,br-.46);l*=(min(br,.46)+hi/(1.+hi*1.9))/max(br,.001);
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 
 const grids=new Map<number,T.BufferAttribute>();
