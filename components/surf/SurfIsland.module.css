@@ -2,7 +2,7 @@
 .layer{position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity .25s ease-out}
 .layer[data-surf-phase=play]{opacity:1;pointer-events:auto}
 .layer[data-surf-phase=out]{transition-duration:.12s}
-.layer .sound{position:absolute;z-index:41;left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px));top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 54px)}
+.layer .sound{position:absolute;z-index:41;left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px) + 54px);top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px))}
 .rest{position:absolute;inset:0;z-index:42;display:grid;place-items:center;pointer-events:none;/* Done above it stays bright and works in one press */background:linear-gradient(#0d3f5c00 76px,#0d3f5c73 150px)}
 .rest .go{pointer-events:auto;display:grid;place-items:center;box-sizing:border-box;min-height:54px;padding:0 28px;border:3px solid var(--btn-rim,#fff2cd);border-radius:999px;background:var(--btn-gold,#e9c16b) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink,#244d40);box-shadow:0 5px 0 var(--btn-gold-edge,#a8863d),0 0 0 4px #fff2cd40;font:800 17px/1 var(--btn-font,Arial,Helvetica,sans-serif);cursor:pointer}
 .rest .go:active{translate:0 3px;box-shadow:0 2px 0 var(--btn-gold-edge,#a8863d),0 0 0 4px #fff2cd40}

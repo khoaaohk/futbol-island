@@ -13,10 +13,10 @@ const rad=Math.PI/180;
 /** Never part of the picture: sea and sky (the surf has its own), what swims or flies by, the deck you stand on. */
 const SKIP=/^(sky-dome|surrounding-ocean|clear-water-window|swim-seabed|surf-|main-character|player-|flight-trails|jetpack-|landing-|ball-|hidden-player-pin|sea-life|island-boundary)/;
 type Shot={rgb:T.FramebufferTexture;cut:T.WebGLRenderTarget;mesh:T.Mesh;cam:T.PerspectiveCamera;x:number;y:number;w:number;h:number;W:number;H:number;yaw:number};
-export interface IslandView{readonly group:T.Group;readonly ready:boolean;/** One piece of the work; call it inside the island's own frame, before it draws. True = all there. */step():boolean;/** Lays the pictures round `me` (the surfer, ride metres). */place(me:{x:number;z:number},turn:number):void;/** Another time of day after the picture was taken. */tint(c:readonly [number,number,number]):void;/** The island has changed (the stadium arrived): take them again. */again():void;dispose():void}
+export interface IslandView{readonly group:T.Group;readonly ready:boolean;readonly fresh:boolean;/** One piece of the work; call it inside the island's own frame, before it draws. True = all there. */step():boolean;/** Lays the pictures round `me` (the surfer, ride metres). */place(me:{x:number;z:number},turn:number):void;/** Another time of day after the picture was taken. */tint(c:readonly [number,number,number]):void;/** The island has changed (the stadium arrived): take them again. */again():void;dispose():void}
 
 export function createIslandView(o:{renderer:T.WebGLRenderer;scene:T.Scene;plain:(s:T.Object3D,c:T.Camera)=>void;borrow:<R>(f:()=>R)=>R;start:{x:number;z:number};layers:number;own:()=>T.Object3D[]}):IslandView{
- const {renderer,scene}=o,group=new T.Group(),shots:Shot[]=[],white=new T.MeshBasicMaterial({color:'#ffffff',fog:false,side:T.DoubleSide});let n=0;group.name='surf-real-island';
+ const {renderer,scene}=o,group=new T.Group(),shots:Shot[]=[],old:Shot[]=[],white=new T.MeshBasicMaterial({color:'#ffffff',fog:false,side:T.DoubleSide});let n=0;group.name='surf-real-island';
  /** Hides things for one drawing. */
  const without=<R,>(more:boolean,f:()=>R):R=>{const off:T.Object3D[]=[],hide=(q:T.Object3D)=>{if(q.visible){q.visible=false;off.push(q);}};
   for(const q of o.own())hide(q);scene.traverseVisible(q=>{if(q.parent===scene&&SKIP.test(q.name)&&(more||!/^(sky-dome|surrounding-ocean)/.test(q.name))){off.push(q);return;}
@@ -37,12 +37,12 @@ export function createIslandView(o:{renderer:T.WebGLRenderer;scene:T.Scene;plain
    fragmentShader:'uniform sampler2D t,m;uniform vec3 c;varying vec2 v;void main(){float a=texture2D(m,v).r;if(a<.02)discard;gl_FragColor=vec4(texture2D(t,v).rgb*c,a);}'});
   const mesh=new T.Mesh(g,mat);mesh.renderOrder=-5;mesh.frustumCulled=false;mesh.name='surf-real-island-'+k;mesh.visible=false;group.add(mesh);shots.push({rgb,cut,mesh,cam,x,y,w,h,W,H,yaw});};
  const outline=(s:Shot)=>{s.cam.setViewOffset(s.W,s.H,s.x,s.H-s.y-s.h,s.w,s.h);const bg=scene.background,fog=scene.fog,over=scene.overrideMaterial,clear=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha();
-  o.borrow(()=>without(true,()=>{scene.background=null;scene.fog=null;scene.overrideMaterial=white;renderer.setClearColor('#000000',0);renderer.setRenderTarget(s.cut);try{o.plain(scene,s.cam);}finally{scene.background=bg;scene.fog=fog;scene.overrideMaterial=over;renderer.setClearColor(clear,alpha);renderer.setRenderTarget(null);}}));s.mesh.visible=true;};
- return{group,get ready(){return n>=4;},
-  step(){if(n<4){if(n%2===0)photograph(n/2);else outline(shots[(n-1)/2]);n++;}return n>=4;},
-  place(me,turn){const c=Math.cos(turn),s=Math.sin(turn);for(const q of shots){const x=-Math.cos(q.yaw),z=Math.sin(q.yaw),rx=x*c-z*s,rz=x*s+z*c;q.mesh.position.set(me.x+rx*VIEW.far,0,me.z+rz*VIEW.far);q.mesh.rotation.y=Math.atan2(-rx,-rz);}},
-  tint(c){for(const q of shots)(q.mesh.material as T.ShaderMaterial).uniforms.c.value.set(...c);},
-  again(){clear();n=0;},
-  dispose(){clear();white.dispose();group.removeFromParent();}};
- function clear(){for(const q of shots){q.rgb.dispose();q.cut.dispose();q.mesh.geometry.dispose();(q.mesh.material as T.Material).dispose();q.mesh.removeFromParent();}shots.length=0;}
+  o.borrow(()=>without(true,()=>{scene.background=null;scene.fog=null;scene.overrideMaterial=white;renderer.setClearColor('#000000',0);renderer.setRenderTarget(s.cut);try{o.plain(scene,s.cam);}finally{scene.background=bg;scene.fog=fog;scene.overrideMaterial=over;renderer.setClearColor(clear,alpha);renderer.setRenderTarget(null);}}));};
+ return{group,/* while new ones are made the old ones stay */get ready(){return n>=4||old.length>0;},get fresh(){return n>=4;},
+  step(){if(n<4){if(n%2===0)photograph(n/2);else outline(shots[(n-1)/2]);n++;if(n===4){drop(old);for(const q of shots)q.mesh.visible=true;}}return n>=4;},
+  place(me,turn){const c=Math.cos(turn),s=Math.sin(turn);for(const q of [...old,...shots]){const x=-Math.cos(q.yaw),z=Math.sin(q.yaw),rx=x*c-z*s,rz=x*s+z*c;q.mesh.position.set(me.x+rx*VIEW.far,0,me.z+rz*VIEW.far);q.mesh.rotation.y=Math.atan2(-rx,-rz);}},
+  tint(c){for(const q of [...old,...shots])(q.mesh.material as T.ShaderMaterial).uniforms.c.value.set(...c);},
+  again(){if(n<4)return;old.push(...shots.splice(0));n=0;},
+  dispose(){drop(old);drop(shots);white.dispose();group.removeFromParent();}};
+ function drop(list:Shot[]){for(const q of list){q.rgb.dispose();q.cut.dispose();q.mesh.geometry.dispose();(q.mesh.material as T.Material).dispose();q.mesh.removeFromParent();}list.length=0;}
 }
