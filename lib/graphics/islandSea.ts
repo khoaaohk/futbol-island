@@ -33,7 +33,7 @@ export const ISLAND_SEA_UNIFORMS={
 export function createIslandSea(seed=20261222,U=ISLAND_SEA_UNIFORMS){
  const rnd=seaRandom(seed),R=createRhythm(rnd,0),t0=new Float64Array(WAVES).fill(-1e9),end=new Float64Array(WAVES).fill(-1e9),order=new Uint8Array(4);let t=0;
  function born(){const w=R.next;let k=0;for(let i=1;i<WAVES;i++)if(end[i]<end[k])k=i;const fall=w.fall*1.25;
-  t0[k]=w.t0;end[k]=w.t0+LAG_MAX+w.rise+w.hold+fall+WET_S;U.uSeaA.value[k].set(0,runUp(w.height),0,rnd()*6.283);U.uSeaB.value[k].set(w.rise*1.15,w.hold,fall,0);R.schedule(GAP_K);}
+  t0[k]=w.t0;end[k]=w.t0+LAG_MAX+w.rise+w.hold+fall+WET_S;U.uSeaA.value[k].set(0,runUp(w.height),0,rnd()*6.283);U.uSeaB.value[k].set(w.rise*1.15,w.hold,fall,0);R.schedule(SEA_SURF.m?GAP_K*.85:GAP_K);}
  function step(dt:number){t+=dt;while(R.next.t0-SEA_FROM/ROLL<=t)born();for(let i=0;i<WAVES;i++){const a=U.uSeaA.value[i];if(t>end[i])a.y=0;else a.x=t-t0[i];}
   // the four youngest, for the open sea (those further on have reached every shore)
   let used=0;for(let n=0;n<4;n++){let k=-1;for(let i=0;i<WAVES;i++)if(!(used&1<<i)&&(k<0||t0[i]>t0[k]))k=i;used|=1<<k;order[n]=k;}

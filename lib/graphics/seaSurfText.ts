@@ -77,7 +77,7 @@ if(d>-.5){vec4 x=uSeaT-seaLag(vWaterXZ,s.gb)+d*${(1/ROLL).toFixed(4)},y=abs(x),k
 float sz=min(1.,.45+.6*dot(uSeaS,k))*step(.01,dot(uSeaS,k)),along=smoothstep(.12,.62,.62*s.b+.38*seaN),m=dot(x,k)*${ROLL.toFixed(2)}+.8*(lc.g-.5)*smoothstep(13.,10.,d),br=smoothstep(11.5,5.,d+3.*s.g)*(.35+.65*along),
 age=min(min(z.x,z.y),min(z.z,z.w)),g=sz*smoothstep(16.,9.,d)*nearF*(.4+.6*along);
 gSea.y=g*smoothstep(-.25,.10,m)*(1.-smoothstep(.1,2.2,m));gSea.z=g*smoothstep(-1.7,-.25,m)*(1.-smoothstep(-.25,.02,m));
-life=br*max(sz*smoothstep(-.10,.10,m)*(1.-smoothstep(.15,.6+.5*lc.g,m)),.90*exp(-age*.40)*smoothstep(-.1,.2,age));}
+life=min(br*1.35,1.)*max(sz*smoothstep(-.10,.10,m)*(1.-smoothstep(.15,.6+.5*lc.g,m)),.94*exp(-age*.27)*smoothstep(-.1,.2,age));}
 life*=nearF;gSea.x=smoothstep(1.-life,1.-life+soft,lc.r*.94+.06*lc.g)*smoothstep(.02,.18,life);gSea.w=clamp(lc.b*1.25-.25+.35*smoothstep(.75,.95,life),0.,1.);
 diffuseColor.rgb+=lc.a*(1.-smoothstep(.04,.22,pxS))*smoothstep(.2,1.4,d)*smoothstep(18.,5.,d)*max(uWaterNight.b-.3,0.)*(1.-gSea.x)*uSf[6]*.24;}
 }`;
@@ -151,10 +151,12 @@ export const surfSky=(f:string)=>f.replace('vec3 col=mix(mix(uHorizon,uMidSky,sm
 const FROTH={value:half as T.Texture};
 /** The waves come to each place with the delay the shore wave's sheet uses (seaCrest.ts). */
 const lag=(src:string)=>{const r=/float seaLag\(vec2 xz,vec2 gb\)\{[^}]*\}/;if(!r.test(src))throw new Error('seaSurf: lag');return src.replace(r,CREST_LAG);};
+/** On the sand the froth stays longer than the castle's: it is still a sheet of lace when the water turns and slips back with it; the run is a third longer. A picture only: walking and swimming begin where they did. */
+const runUp=(src:string)=>{let o=src;for(const [a,b] of [['mix(1.,.5,smoothstep(.65,1.,up))*(1.-.86*smoothstep(-b.y,b.z*.8,v))','mix(1.,.86,smoothstep(.65,1.,up))*(1.-.90*smoothstep(-.3*b.y,b.z*1.05,v))'],['R=min(reachB*a.y*','R=min(1.35*reachB*a.y*']]){if(!o.includes(a))throw new Error('seaSurf: '+a);o=o.replace(a,b);}return o;};
 /** One call for each program (the callers are in the first download: they stay short). */
 type Shader={uniforms:Record<string,unknown>;vertexShader:string;fragmentShader:string};
 export function surfOcean(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uSeaFoam:FROTH});s.vertexShader=seaSurfVert(s.vertexShader);s.fragmentShader=lag(seaSurfOcean(s.fragmentShader));}
-export function surfStrip(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uWaterNoise:FROTH});s.vertexShader=lag(s.vertexShader);s.fragmentShader=seaSurfStrip(s.fragmentShader);}
+export function surfStrip(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uWaterNoise:FROTH});s.vertexShader=runUp(lag(s.vertexShader));s.fragmentShader=seaSurfStrip(s.fragmentShader);}
 /** A whale under this sea: after its own colours the water over it: the deeper a part lies and the further off it is, the more it is the sea; its own light and dark stay in it, only its outline goes soft. */
 export function surfVeil(s:Shader){s.uniforms.uSf=SEA_SURF_UNIFORMS.uSf;s.fragmentShader='uniform vec3 uSf[20];\n'+s.fragmentShader.replace('#include <colorspace_fragment>',()=>`{float dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition);
 vec3 sea=mix(uSf[1],uSf[16],min(.25+l*.004,.8));float own=dot(gl_FragColor.rgb,vec3(.3,.55,.15)),rim=1.-abs(dot(normalize(cameraPosition-vVeilW),normalize(vVeilN)));
