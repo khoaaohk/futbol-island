@@ -42,6 +42,10 @@ const CSS=`.ud{position:fixed;inset:0;overflow:hidden;background:#1aa9c9;color:#
 .ud-sorry{position:absolute;inset:0;display:grid;place-content:center;margin:0;padding:32px;text-align:center;font-size:18px;font-weight:700}
 /* on the island: its picture is the canvas below, its own page stands still behind it */
 .ud-isle{z-index:60;background:none}.ud-isle:not([data-dive]){pointer-events:none;visibility:hidden}.ud-isle .ud-go,.ud-isle .ud-sorry{display:none}
+/* on the island: its own cards, letters and places (the coin card stays where it is, between the camera button and the balls) */
+.ud-isle .ud-top{gap:8px}.ud-isle .ud-depth{width:52px;height:52px;margin-top:-2px}.ud-isle .ud-depth>svg{width:52px;height:52px}.ud-isle .ud-depth b{font-size:16px}
+.ud-isle .ud-balls,.ud-isle .ud-say p{background:#fff1d3;color:#244d40;box-shadow:0 4px 0 #a8863d,0 10px 22px #0f2a2f40}.ud-isle .ud-balls{box-sizing:border-box;border:2px solid #fff2cd;border-radius:18px;padding:0 10px}.ud-isle .ud-balls span{font-size:15px}.ud-isle .ud-balls svg{color:#244d40;opacity:.55}.ud-isle .ud-balls svg[data-got]{opacity:1}
+.ud-isle .ud-say p{border:3px solid #fff2cd;border-radius:22px;padding:9px 18px}.ud-isle .ud-say strong{font:400 20px/1.1 IslandBrush,sans-serif;color:#244d40}.ud-isle .ud-say small{color:#4d5d49}.ud-isle .ud-place span{font-family:IslandBrush,sans-serif;font-weight:400}
 @media(max-height:460px){.ud-place{top:calc(18px + env(safe-area-inset-top,0px))}/* short screens: between the dial and the balls */.ud-say{top:calc(12px + env(safe-area-inset-top,0px));left:190px;right:190px}.ud-go{bottom:24px}}
 @media(min-width:900px){.ud-say{top:16px;left:220px;right:220px}.ud-place{top:20px}}
 @media(prefers-reduced-motion:reduce){.ud *{transition:none!important}}

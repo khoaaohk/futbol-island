@@ -39,8 +39,8 @@ ok('collecting a reef ball: card choice once (kind ball, id dive:<zone>), off wh
  assert.equal(calls[0].kind,'ball','the child chooses a card, as for an island ball');assert.equal(calls[0].id,'dive:turtle-pool');assert(calls[0].reason.includes(ball.title));assert.equal(calls[0].theme,'theme:'+ball.title);
  assert(!/https?:|www\./.test(calls[0].reason),'no link in kid UI');
  active=false;assert.equal(TR.earnForDiveBall(spot,ball),'off','respects cardRewardsActive()');assert.equal(calls.length,1);
- const town=read('components/Town.tsx');assert(/if\(f\.kind==='ball'\)\{countDiveBallFind\(\);const zone=dive\.session\.state\.spot;if\(zone\)earnForDiveBall\(zone,f\);/.test(town),'Town fires it on the first find only');
- assert(/found:\(f,first\)=>\{if\(first\)\{/.test(town),'inside the first-find branch');
+ const town=read('components/Town.tsx');assert(/if\(f\.kind==='ball'\)\{countDiveBallFind\(\);const zone=at\?\?dive\.session\.state\.spot;if\(zone\)earnForDiveBall\(zone,f\);/.test(town),'Town fires it on the first find only');
+ assert(/found:\(f,first(?:,at)?\)=>\{if\(first\)\{/.test(town),'inside the first-find branch');
  const hud=read('components/DiveHud.tsx');assert(/holdCardOffers\(CARD_HOLD,true\)/.test(hud)&&/holdCardOffers\(CARD_HOLD,false\)/.test(hud),'the find card holds card offers while it shows');
  assert(/v\.card\.lesson\?`Mini lesson · \$\{v\.card\.label\}`/.test(hud),'the ball card reads as a mini lesson');
  const rt=read('lib/town/water/diveRuntime.ts');assert(/lesson:f\.kind==='ball'/.test(rt));
