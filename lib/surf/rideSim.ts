@@ -19,7 +19,7 @@ export const STEP=1/120;
 export type RidePhase='sit'|'paddle'|'lift'|'popup'|'ride'|'air'|'kickout'|'fall'|'back'|/* DUCK hook */'duck';
 export type StandGrade=''|'perfect'|'good'|'wobbly';
 /** A wipeout, s: the tumble until the picture fills with foam, then coming up and climbing on. */
-export const WIPE={tumble:1.2,back:1.45} as const;
+export const WIPE={tumble:1.15,/** Seconds under water after a fall (rideHost shows them). */below:.48,back:1.2} as const;
 export type FallCause=''|'lip'|'foam'|'air';
 /** What the ride tells the sound, the spray and the coach (rideAudio.ts, rideCoach.ts). */
 /** The best of this visit, the ride you are on included, as it stands: points of one ride and the longest tunnel in seconds. */
@@ -93,7 +93,7 @@ export function createRideSim(o:RideOptions={}){
   inTunnel:false,tube:0,tubeTime:0,tubeBest:0,tubeTotal:0,lastTube:0,
   /** 0..1 warnings: the lip over your head, the foam at your back. */
   lipNear:0,foamNear:0,/** 0..1 the giant's lip hangs over a slow surfer: 1 = it lands. */danger:0,
-  joy:0,/** The wave is laying its tunnel over you by itself. */gift:false,cause:'' as FallCause,/** 0..1 foam over the whole picture (the camera may cut under it). */cover:0,
+  joy:0,/** The wave is laying its tunnel over you by itself. */gift:false,cause:'' as FallCause,/** 0..1 foam over the whole picture (the camera may cut under it). */cover:0,/** Seconds still under water after a fall. */below:0,
   rides:0,stands:0,falls:0,missed:0,rideTime:0,snaps:0,cuts:0,
   /** This wave: what kind, how big a surfer it is for (0..3), how long it runs; how fast it breaks now (1 = its own speed) and seconds until it closes ahead (99 = not). */
   kind:'friendly' as WaveKind,level:o.level??0,length:32,rush:1,closing:99,
@@ -347,10 +347,10 @@ export function createRideSim(o:RideOptions={}){
    const v=u-.4,thrown=S.cause==='lip'&&H>5?1.1+.1*H:.25;S.pos.x=x0+(Math.max(x0,H*.95)-x0)*ease(v/.7);S.pos.y=y0*(1-ease(v/.45))+thrown*Math.sin(Math.min(1,v/.7)*PI);S.pos.z=S.z;const n=S.normal,m=1-Math.exp(-dt*9);n.x*=1-m;n.z*=1-m;n.y=Math.sqrt(Math.max(0,1-n.x*n.x-n.z*n.z));}
   S.cover=clamp((u-WIPE.tumble)/.15,0,1);
   // HOOK for looking under water (duck dive): `cover` hides the picture from here until `surface`.
-  if(S.cover>=1&&!covered){covered=true;say('cover',1);restart();S.x=-5*H;S.th=PI/2;S.thRate=0;S.seaX+=S.pos.x-S.x;next(farOut()+9,S.falls===2);passed=true;go('back');place(-1);say('surface',1);}
+  if(S.cover>=1&&!covered){covered=true;say('cover',1);restart();S.x=-5*H;S.th=PI/2;S.thRate=0;S.seaX+=S.pos.x-S.x;next(farOut()+9,S.falls===2);passed=true;go('back');S.below=WIPE.below;place(-1);}
  }
  function out(dt:number){// up like a cork, a shake, the board pulled in by its leash, on it again
-  const c=waveSpeed(S.spec.H);S.cover=clamp(1-(S.pt-.03)/.2,0,1);S.x-=c*dt;S.seaX+=c*dt;approach();S.eta=(S.x-best())/c;turnTo(PI/2,3,dt);place(-1);
+  const c=waveSpeed(S.spec.H);if(S.below>0){S.below-=dt;S.pt=0;if(S.below<=0){S.below=0;say('surface',1);}}S.cover=S.below>0?1:clamp(1-(S.pt-.03)/.2,0,1);S.x-=c*dt;S.seaX+=c*dt;approach();S.eta=(S.x-best())/c;turnTo(PI/2,3,dt);place(-1);
   if(S.pt>WIPE.back){passed=false;S.joy=0;go('sit');say('sit',1);}
  }
 
