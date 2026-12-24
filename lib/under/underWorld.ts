@@ -24,6 +24,8 @@ import {actionsFor,createPing,createRush,passPower,type Act,type ActId,type ActS
 import {createOwnBall,flyBall,type Flying,type OwnEvent} from './ballPlay';
 import {type SeaMark} from './seaMap';
 import type {Sub} from './sub';
+import type {Manta} from './manta';
+import {MANTA} from './swim';
 import {DEEP,DEEP_NEAR,GLOW,GOAL_FIND,LIMIT,LOST,NAMES,ORIGIN,REEF_FINDS,START,STERN,GOAL,STRETCH_PIECES,VENTS,type FindId} from './stretch';
 import {HUES,H as HUE} from './kinds';
 import {PIECE,PIECE_X0,PIECE_Z0} from './seaRegions';
@@ -76,9 +78,9 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   for(const s of boxes){q.set(p.x,p.y,p.z).applyMatrix4(s.inv);if(Math.abs(q.x)>8||Math.abs(q.z)>14)continue;if(wreckPush(s,q,r)){q.applyMatrix4(s.mat);p.x=q.x;p.y=q.y;p.z=q.z;}}};
  /** How far you see from a toward b (0..1) before a rock, a wreck or anything else hard is in the way. */
  const sight=(a:T.Vector3,b:T.Vector3,r:number,wide:number)=>{let m=1;const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,L=dx*dx+dy*dy+dz*dz;if(L<1e-6)return 1;for(let i=0,e=nearN*5;i<e;i+=5){if(near[i+4])continue;const x=near[i]-a.x,y=near[i+1]-a.y,z=near[i+2]-a.z,t=(x*dx+y*dy+z*dz)/L,R=near[i+3]+r+wide*Math.max(0,1-Math.max(0,t))+bulge(near[i+3])*Math.min(1,Math.max(0,t));if(t<=0)continue;const d2=x*x+y*y+z*z-t*t*L;if(d2>=R*R)continue;const k=t-Math.sqrt((R*R-d2)/L);if(k<m)m=Math.max(0,k);}for(const s of boxes)m=Math.min(m,wreckSight(s,a,b,r,wide));return m;};
- const input:SwimInput={x:0,y:0,hold:false,boost:false,brake:false},swim=createSwim({floor,push:(p,r)=>push(p,r),vents:VENTS,limit:LIMIT},START,e=>events(e)),S=swim.state;
+ const input:SwimInput={x:0,y:0,hold:false,boost:false,brake:false},swim=createSwim({floor,push:(p,r)=>push(p,r),vents:VENTS,limit:LIMIT},START,e=>{if(e==='leap'||e==='splash'){foam=1;foamX=S.x;foamZ=S.z;motes.puff(S.x,-.35,S.z,U.uTime.value,e==='leap'?22:36,3.4);}events(e);}),S=swim.state;let foam=0,foamX=0,foamZ=0;
  // ---- The submarine: its numbers (drive.ts) are always here, what you see of it (sub.ts) comes with the diver.
- const craft:Submarine=createSubmarine({floor,push:(p,r)=>push(p,r,false,true),limit:LIMIT},S,e=>{if(e==='sub-tight')travel.refused();events(e);},!!o.reduced),H=craft.state;let sub:Sub|null=null,inSub=0,wake=0,held=0,heavy=0,poolD=9;const aboard=DEEP.map(()=>-1),pt=new T.Vector3(),ray=new T.Vector3(),wheel={v:0},puppet={...S};
+ const craft:Submarine=createSubmarine({floor,push:(p,r)=>push(p,r,false,true),limit:LIMIT},S,e=>{if(e==='sub-tight')travel.refused();events(e);},!!o.reduced),H=craft.state;let sub:Sub|null=null,manta:Manta|null=null,rayWake=0,inSub=0,wake=0,held=0,heavy=0,poolD=9;const aboard=DEEP.map(()=>-1),pt=new T.Vector3(),ray=new T.Vector3(),wheel={v:0},puppet={...S};
  // ---- How you travel (travel.ts), what you can do in it (actions.ts), your own ball and balls on their way (ballPlay.ts).
  const travel=createTravel(craft,S,e=>events(e),!!o.reduced),rush=createRush(),ping=createPing(),solid={floor,push:(p:{x:number;y:number;z:number},r:number)=>push(p,r)},own=createOwnBall(solid,S,e=>events({own:e})),lie:(Flying&{live:boolean}|null)[]=DEEP.map(()=>null),won=DEEP.map(()=>false),sides=[0,0,0,0,0,0,0],scene_:ActScene={way:'swim',ball:false,find:false,deep:false,held:0,lamp:false,dark:false,boosting:false,braking:false,pingRest:false,under:0};
  let lamp:boolean|null=null,brake=false,charge=-1,reach=-1,reachDeep=-1,wayWas='swim',seen:EyeView='behind';const seat=new T.Vector3();
@@ -148,12 +150,13 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   /** Straight to the submarine or back to swimming (pictures, tests). */
   toggle(){if(!sub)return false;gather(S.x,S.z);travel.go(travel.goal==='sub'?'swim':'sub');return true;},craft,travel,own,ping,
   /** The buttons that do something right now. */
-  actions():Act[]{const s=scene_;s.way=travel.now;s.ball=own.ready;s.find=reach>=0;s.deep=reachDeep>=0;s.held=held;s.lamp=!!sub?.lampOn;s.dark=S.y<-7;s.boosting=rush.on;s.braking=brake;s.pingRest=ping.rests;s.under=S.under;return actionsFor(s);},
+  actions():Act[]{const s=scene_;s.way=travel.now;s.ball=own.ready;s.find=reach>=0;s.deep=reachDeep>=0;s.held=held;s.lamp=!!sub?.lampOn;s.dark=S.y<-7;s.boosting=rush.on;s.braking=brake;s.pingRest=ping.rests;s.leap=!S.air&&S.speed>MANTA.leap&&S.y>-7;s.under=S.under;return actionsFor(s);},
   /** A button goes down; false = it does nothing now. */
   press(id:ActId):boolean{if(!world.actions().some(a=>a.id===id))return false;const t=U.uTime.value;
    if(id==='boost'){rush.press();events({did:id});}else if(id==='brake'){brake=true;rush.off();events({did:id});}
    else if(id==='kick')charge=0;
    else if(id==='roll'){const loop=travel.now==='jet'&&input.y>.45&&S.y<-2.4&&S.y-floor(S.x,S.z)>1.2;if(!swim.trick(loop?'loop':'roll',input.x))return false;motes.puff(S.x,S.y,S.z,t,12,3);events({did:id});}
+   else if(id==='leap'){if(!swim.leap())return false;}
    else if(id==='take'){const c=catches[reach];if(!c)return false;c.take();}
    else if(id==='ping'){if(!ping.fire(S.x,S.y,S.z))return false;events({did:id});}
    else if(id==='lamp'){lamp=!sub?.lampOn;events({did:id});}
@@ -188,17 +191,21 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    // the clam opens slowly when you come near and wait
    {const d=Math.hypot(S.x-clam.x,S.y-clam.y,S.z-clam.z),w=d<4.2?1:.16;lastClam+=(w-lastClam)*(1-Math.exp(-dt*(w>lastClam?.55:1.4)));lid.rotation.x=-.95*lastClam-.03*Math.sin(t*.9);lid.visible=reef.visible=Math.hypot(camera.position.x,camera.position.z)<62;}
    {const d=Math.hypot(camera.position.x-STERN.x,camera.position.z-STERN.z);ship.visible=d<U.uSight.value+8;goal.visible=mesh.visible=Math.hypot(camera.position.x-GOAL.x,camera.position.z-GOAL.z)<46;bow.visible=Math.hypot(camera.position.x-2.4,camera.position.z+10.3)<62;}
-   if(diver){if(!craft.busy)diver.frame(S,dt,!!o.reduced,eyes.side);else{const B=H.body;Object.assign(puppet,S);puppet.under=S.under+(1-S.under)*B.up;puppet.atTop=S.atTop&&H.k<.3;puppet.effort=S.effort*(1-B.up);
+   if(diver){if(!craft.busy){const g=S.wing;if(g>0){Object.assign(puppet,S);puppet.under=S.under+(1-S.under)*g;puppet.atTop=S.atTop&&g<.4;puppet.effort=S.effort*(1-g);diver.frame(puppet,dt,!!o.reduced,eyes.side,null,g);}else diver.frame(S,dt,!!o.reduced,eyes.side);}else{const B=H.body;Object.assign(puppet,S);puppet.under=S.under+(1-S.under)*B.up;puppet.atTop=S.atTop&&H.k<.3;puppet.effort=S.effort*(1-B.up);
      if(sub){/* to the seat, whichever way the hull leans */pt.set(0,SEAT,.10).applyMatrix4(sub.root.matrixWorld);puppet.x+=(pt.x-S.x)*B.on;puppet.y+=(pt.y-S.y)*B.on;puppet.z+=(pt.z-S.z)*B.on;}
      wheel.v+=((H.mode==='sub'&&input.hold?input.x:0)-wheel.v)*(1-Math.exp(-dt*6));diver.frame(puppet,dt,!!o.reduced,1,{k:H.k,up:B.up,seat:B.seat,turn:sub?sub.root.quaternion:diver.root.quaternion,wheel:wheel.v});}
     if(sub){const m=diver.packMesh;if(m&&H.here)m.updateWorldMatrix(true,false);sub.open(H,m?.parent?WORN.makeTranslation(m.position.x,m.position.y,m.position.z).premultiply(m.parent.matrixWorld):null,!!o.reduced);}}
    if(diver){diver.root.visible=eyes.within<.45||!world.autoCamera;
     // the tanks push water: two strings of bubbles, thick when you boost
     if(dt>0&&S.jet>.8&&!craft.busy){jetWake-=dt*(3+7*S.effort+13*S.boost+6*S.brake);if(jetWake<0&&S.under>.4){jetWake+=1;if(jetWake<0)jetWake=0;for(const n of diver.nozzles)motes.puff(n.x,n.y,n.z,t,1+Math.round(S.boost),1.3);}}}
+   if(manta&&diver){manta.frame(S,diver.root,dt,!!o.reduced);manta.uniforms.uIn.value=eyes.within>.35?1:0;const g=S.wing;
+    // two strings of water behind it, and the shade it draws over the sand
+    if(g>.5){const fl=floor(S.x,S.z),up=S.y-fl;U.uShade.value.set(S.x-U.uSlant.value.x*Math.min(up,2)*.5,fl,S.z-U.uSlant.value.y*Math.min(up,2)*.5,.36*g*Math.max(0,1-(up-1)/6));if(dt>0&&!S.air&&S.under>.4){rayWake-=dt*(2+.35*S.speed+15*S.boost);if(rayWake<0){rayWake+=1;if(rayWake<0)rayWake=0;for(const n of manta.jets)motes.puff(n.x,n.y,n.z,t,1+Math.round(S.boost),1.6);}}}}
+   if(foam>0){foam=Math.max(0,foam-dt/1.3);if(!H.here)U.uFloat.value.set(foamX,foamZ,S.yaw,foam);}
    // a breath every few seconds, faster when kicking
    breathe-=dt*(.7+.7*S.effort);if(breathe<0&&S.under>.5&&!craft.busy){breathe=2.7;const m=diver?.mouth;motes.puff(m?m.x:S.x+Math.sin(S.yaw)*.62,m?m.y:S.y+.12,m?m.z:S.z+Math.cos(S.yaw)*.62,t,7);events('breath');}
    if(dt>0){let close=9;for(const h of REEF_FINDS){if(got.has(h.id)||PICKED.has(h.id))continue;const X=h.id==='relic'?RELIC_AT.x:h.x,Z=h.id==='relic'?RELIC_AT.z:h.z,d=Math.hypot(S.x-X,S.y-floor(X,Z)-h.up,S.z-Z);close=Math.min(close,d);if(S.under>.5&&d<h.near&&(h.id!=='clam'||lastClam>.72)){got.add(h.id);diver?.cheer();motes.puff(X,floor(X,Z)+h.up,Z,t,14);events({find:h.id,title:h.title,line:h.line,credit:h.credit});}}
-    reach=-1;{let m=H.mode==='sub'?3.5:2.6;catches.forEach((c,i)=>{if(got.has(c.id))return;const d=Math.hypot(S.x-c.x,S.y-c.y(),S.z-c.z);close=Math.min(close,d);if(S.under>.5&&d<m&&!craft.busy||H.mode==='sub'&&d<m){m=d;reach=i;}});}
+    reach=-1;{let m=H.mode==='sub'?3.5:2.6;catches.forEach((c,i)=>{if(got.has(c.id))return;const d=Math.hypot(S.x-c.x,S.y-c.y(),S.z-c.z);close=Math.min(close,d);if(S.under>.5&&d<m&&!craft.busy&&S.wing===0||H.mode==='sub'&&d<m){m=d;reach=i;}});}
     if(H.mode==='sub')for(let i=0;i<DEEP.length;i++)if(!won[i])close=Math.min(close,Math.hypot(S.x-DEEP[i].x,S.y-floor(DEEP[i].x,DEEP[i].z)-DEEP[i].up,S.z-DEEP[i].z)*.6);
     world.nearFind=S.under>.5?Math.max(0,1-close/9):0;
     // through the goal, between the posts and under the bar
@@ -209,7 +216,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    weigh();field.look(camera,U.uSight.value,MAX_TRIANGLES-otherTris,MAX_DRAWS-1-otherDraws);renderer.render(scene,camera);stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.pieces=pieces.size;},
   resize(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;stats.ratio=o.pixelRatio??Math.min(devicePixelRatio||1,phone?[1.5,1.3,1.1][tier]:2);renderer.setPixelRatio(stats.ratio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?70:56;camera.updateProjectionMatrix();eyes.lens=camera.fov;motes.size(h*stats.ratio,camera.fov);halos.size(h*stats.ratio,camera.fov);},
   rest,
-  async addDiver(){if(o.diver===false)return;const m=await import('./diver');if(gone)return;diver=m.createDiver();scene.add(diver.root);const c=await import('./sub').catch(e=>{console.warn(e);return null;});if(gone)return;if(c){sub=c.createSub(U,{...diver.colours,pack:diver.pack});WAKE.copy(c.WAKE);NOSE.copy(c.NOSE);rests=c.RESTS;restR=c.REST_R;scene.add(sub.root);}diver.frame(S,0,true);census=true;},
+  async addDiver(){if(o.diver===false)return;const m=await import('./diver');if(gone)return;diver=m.createDiver();scene.add(diver.root);const c=await import('./sub').catch(e=>{console.warn(e);return null;});if(gone)return;if(c){sub=c.createSub(U,{...diver.colours,pack:diver.pack});WAKE.copy(c.WAKE);NOSE.copy(c.NOSE);rests=c.RESTS;restR=c.REST_R;scene.add(sub.root);const r=await import('./manta').catch(e=>{console.warn(e);return null;});if(gone)return;if(r){manta=r.createManta(U,diver.colours);scene.add(manta.root);}}diver.frame(S,0,true);census=true;},
   /** The first picture, as early as it can be: only what is seen from over the water, so few shaders have to be built for it. */
   still(){const late=[fish.group,creatures.group,motes.points,balls.group,halos.points,lid,ship,goal,mesh];for(const m of late)m.visible=false;world.step(0);for(const m of late)m.visible=true;halos.points.visible=halos.count>0;stats.firstMs=performance.now()-first;},
   /** Behind the first still picture: every shader is built, every model and picture is handed to the graphics chip, each drawn once. After
@@ -229,7 +236,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   get diver(){return diver;},get sub(){return sub;},get aboard(){return held;},
   start(){wanted=true;if(running||document.hidden)return;running=true;last=0;raf=requestAnimationFrame(tick);},
   stop(){wanted=false;halt();},
-  dispose(){gone=true;world.stop();document.removeEventListener('visibilitychange',vis);removeEventListener('resize',world.resize);surface.dispose();field.dispose();fish.dispose();creatures.dispose();motes.dispose();balls.dispose();lid.geometry.dispose();halos.dispose();diver?.dispose();sub?.dispose();grounds.forEach(m=>m.geometry.dispose());ground.dispose();plain.dispose();net.dispose();paint.dispose();renderer.dispose();},
+  dispose(){gone=true;world.stop();document.removeEventListener('visibilitychange',vis);removeEventListener('resize',world.resize);surface.dispose();field.dispose();fish.dispose();creatures.dispose();motes.dispose();balls.dispose();lid.geometry.dispose();halos.dispose();diver?.dispose();sub?.dispose();manta?.dispose();grounds.forEach(m=>m.geometry.dispose());ground.dispose();plain.dispose();net.dispose();paint.dispose();renderer.dispose();},
  };
  let jetWake=0,raf=0,last=0,due=0,wanted=false,slow=0;
  const halt=()=>{running=false;cancelAnimationFrame(raf);},vis=()=>{if(document.hidden)halt();else if(wanted)world.start();},gap=phone?1000/30:1000/60;

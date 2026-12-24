@@ -9,8 +9,8 @@
  */
 import {SWIM,type SwimInput,type SwimState} from './swim';
 export const SUB={top:8,/** Boosting. */rush:10.5,go:1.15,coast:.8,turn:1.3,turnEase:3.6,pitch:.8,pitchEase:2.5,lift:1.3,/** Its middle when it floats: the dome is out. */rest:-.62,/** Middle over the floor. */gap:1.14,hard:.98,body:1.1,fill:5,/** Seconds to unfold, to fold; with less motion. */open:1.2,shut:1.0,calm:.45,/** Water let in at the surface: how fast it goes under, how quickly that answers, down to which depth it helps. */sink:2.7,sinkEase:8,sinkTo:-2.8} as const;
-/** How you travel under water. One value for the button; 'jet' (the water jetpack, out of the same backpack) has no body yet. */
-export type Travel='swim'|'jet'|'sub';
+/** How you travel under water. The jetpack and the manta racer are the swimmer with other numbers (swim.ts), the submarine is here. */
+export type Travel='swim'|'jet'|'sub'|'manta';
 /** What the submarine is doing: 'in' = it unfolds, 'out' = it folds. */
 export type SubMode='swim'|'in'|'sub'|'out';
 export type SubState={mode:SubMode;/** There is something of it to see. */here:boolean;/** 0 in the pack .. 1 whole. */k:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;yawV:number;speed:number;power:number;/** 0..1, eased: it builds up in half a second and lets go softly. */boost:number;/** How your body sits: 0 swimming .. 1 seated; 0 flat .. 1 upright; how far it is on its way to the seat. */body:{seat:number;up:number;on:number};/** 0..1 how much something is in the way. */blocked:number};
@@ -62,7 +62,7 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
    to.x=x;to.z=z;to.y=Math.min(SUB.rest,Math.max(s.y-SEAT,low(x,z,s.yaw)));if(settle(to)&&Math.hypot(to.x-x,to.z-z)<1.2&&Math.abs(to.y-s.y)<2.4){dx=to.x-s.x;dz=to.z-s.z;ok=true;break;}}size(h.k);return ok;};
  return{state:h,
   /** Travel this way from now on. false = not possible (no room here, or not built). */
-  go(way:Travel):boolean{if(way==='jet')return false;if(way===this.goal)return true;this.toggle();return this.goal===way;},
+  go(way:Travel):boolean{if(way==='jet'||way==='manta')return false;if(way===this.goal)return true;this.toggle();return this.goal===way;},
   /** Swim <-> submarine. */
   toggle(){if(h.mode==='swim'){if(!spot()){on('sub-tight');return;}h.x=s.x;h.y=s.y;h.z=s.z;h.yaw=s.yaw;h.pitch=s.pitch;h.roll=s.roll;h.yawV=s.yawV;h.speed=s.speed;rise=s.vy;h.power=0;h.k=0;h.here=true;h.mode='in';crammed=0;ballast=0;s.lifting=false;on('sub-come');}
    else if(h.mode==='in'||h.mode==='sub'){h.mode='out';dx=dz=0;on('sub-out');}else{h.mode='in';crammed=0;dx=dz=0;on('sub-come');}h.boost=0;},

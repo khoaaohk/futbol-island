@@ -7,14 +7,15 @@ import type {Travel} from './drive';
 /** The island's places: `main` = red, bottom right (Space); `second` = blue, left of it (J); `third` = where Emote stands (K); `hand` = over
  *  it (F). The mode button and the map button keep theirs. */
 export type Slot='main'|'second'|'third'|'hand';
-export type ActId='kick'|'roll'|'take'|'boost'|'brake'|'lamp'|'ping'|'grab'|'fire';
+export type ActId='kick'|'roll'|'take'|'boost'|'brake'|'lamp'|'ping'|'grab'|'fire'|'leap';
 export type Act={id:ActId;slot:Slot;icon:string;label:string;key:string;/** Works for as long as it is held (kick: fills up while held). */hold?:boolean;/** On now. */on?:boolean;/** Wants to be seen: something is in reach. */call?:boolean;/** Rests for a moment. */rest?:boolean};
 export const SLOT_KEY:Record<Slot,string>={main:'Space',second:'J',third:'K',hand:'F'};
-export type ActScene={/** null = changing right now. */way:Travel|null;/** Your ball is at your feet. */ball:boolean;/** A lost football is in reach. */find:boolean;/** A training ball is in reach of the submarine. */deep:boolean;/** Training balls on board. */held:number;lamp:boolean;/** It is dark enough for a lamp to show. */dark:boolean;boosting:boolean;braking:boolean;pingRest:boolean;/** 0..1: at the surface nothing rolls. */under:number};
+export type ActScene={/** null = changing right now. */way:Travel|null;/** Your ball is at your feet. */ball:boolean;/** A lost football is in reach. */find:boolean;/** A training ball is in reach of the submarine. */deep:boolean;/** Training balls on board. */held:number;lamp:boolean;/** It is dark enough for a lamp to show. */dark:boolean;boosting:boolean;braking:boolean;pingRest:boolean;/** The racer is fast and near enough to the surface to fly out. */leap?:boolean;/** 0..1: at the surface nothing rolls. */under:number};
 const act=(id:ActId,slot:Slot,icon:string,label:string,more:Partial<Act>={}):Act=>({id,slot,icon,label,key:SLOT_KEY[slot],...more});
 export function actionsFor(s:ActScene):Act[]{const o:Act[]=[];if(!s.way)return o;const boost=()=>act('boost','main','boost','Boost',{hold:true,on:s.boosting});
  if(s.way==='swim'){if(s.ball)o.push(act('kick','main','shoot','Pass the ball. Hold for a longer pass',{hold:true}));if(s.under>.6)o.push(act('roll','second','spin','Roll to the side'));}
  else if(s.way==='jet'){o.push(boost());if(s.under>.6)o.push(act('roll','second','spin','Barrel roll. Thumb up: a loop'));o.push(act('brake','third','stop','Stop and hover',{hold:true,on:s.braking}));}
+ else if(s.way==='manta'){o.push(boost());if(s.under>.6)o.push(act('roll','second','spin','Barrel roll'));if(s.leap)o.push(act('leap','third','leap','Leap out of the water'));}
  else{o.push(boost(),act('ping','second','ping','Sonar: show what is near',{rest:s.pingRest}));if(s.dark||s.lamp)o.push(act('lamp','third','lamp',s.lamp?'Lamp off':'Lamp on',{on:s.lamp}));}
  if(s.find)o.push(act('take','hand','hand','Pick up the football',{call:true}));
  else if(s.way==='sub'&&s.deep)o.push(act('grab','hand','hand','Take the training ball on board',{call:true}));

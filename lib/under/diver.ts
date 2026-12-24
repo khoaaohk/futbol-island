@@ -50,11 +50,11 @@ export function createDiver(){
   kick(){kicked=0;},
   /** A found football: a happy turn. */
   cheer(){joy=1.6;show('happy');},
-  frame(s:SwimState,dt:number,reduced:boolean,side=1,ride:Ride|null=null){const up=ride?.up??0,seat=ride?.seat??0;
+  frame(s:SwimState,dt:number,reduced:boolean,side=1,ride:Ride|null=null,/** 0..1: you lie on the racer. */lie=0){const up=ride?.up??0,seat=ride?.seat??0;
    const top=s.atTop,J=ride?0:s.jet,B=s.brake*J;joy=Math.max(0,joy-dt);kicked+=dt;
    // Swimming: flat in the water, long kicks from the hip, arms back in the glide, a few strokes when setting off; the head looks where
    // you steer. Resting: the body comes upright, turns half round to you, looks about and waves once.
-   calm=ride||J>.1||s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>.5?1:0;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6||seat>.5&&s.speed>5?'happy':'neutral');
+   calm=ride||J>.1||lie>.1||s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>.5?1:0;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6||seat>.5&&s.speed>5?'happy':'neutral');
    gaze+=((s.yawV*.55+rest*.45*Math.sin(s.time*.7))-gaze)*(1-Math.exp(-dt*3));
    pose.kind=!top&&rest<.5&&(s.under>.12||s.speed>1.2)?'crawl':'tread';pose.under=Math.min(1,s.under*1.6)*(1-rest)*(1-up)*(1-.75*B);if(up>.3||B>.5)pose.kind='tread';
    pose.wave=calm>2.2&&calm<4.6&&!reduced?Math.sin(Math.min(1,(calm-2.2)/.4,(4.6-calm)/.4)*1.5708):0;pose.emoteT=calm;
@@ -67,12 +67,14 @@ export function createDiver(){
     // seated: knees up, both hands on the wheel, the head leads into the turn
     const m=(o:T.Object3D,x:number,y:number,z:number)=>{o.rotation.x+=(x-o.rotation.x)*seat;o.rotation.y+=(y-o.rotation.y)*seat;o.rotation.z+=(z-o.rotation.z)*seat;};for(let i=0;i<2;i++){const e=i?1:-1;m(hips[i],-1.35,0,e*.16);m(knees[i],1.75,0,0);m(ankles[i],.2,0,0);m(arms[i].shoulder,-1.02+e*ride.wheel*.22,0,e*.20);m(arms[i].elbow,-.62,0,0);}
     m(head,-.04-s.pitch*.25,-ride.wheel*.42+.06*Math.sin(s.time*.8),0);}else{root.scale.setScalar(1);mask.visible=true;mask.scale.setScalar(1);}
-   if(s.under>.2&&!reduced&&up<.5){const k=s.under*(.45+.55*s.effort)*(1-.55*rest)*(1-.82*J);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.17*w*k-.10)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
+   if(s.under>.2&&!reduced&&up<.5){const k=s.under*(.45+.55*s.effort)*(1-.55*rest)*(1-.82*J)*(1-.95*lie);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.17*w*k-.10)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
    // the jetpack does the work: legs long and still, arms swept back like wings that lean into the turn; braking, you sit up and hold the water
    if(J>0){const w=s.boost,m=(o:T.Object3D,x:number,y:number,z:number,k:number)=>{o.rotation.x+=(x-o.rotation.x)*k;o.rotation.y+=(y-o.rotation.y)*k;o.rotation.z+=(z-o.rotation.z)*k;},lean=Math.max(-1,Math.min(1,s.yawV*.5));
     for(let i=0;i<2;i++){const e=i?1:-1,Q=1-B;m(arms[i].shoulder,.30*Q-1.25*B,0,e*((.62-.42*w+e*lean*.30)*Q+.55*B),J);m(arms[i].elbow,-.12*Q-.55*B,0,0,J);if(B>.01){m(hips[i],-.95,0,e*.14,B);m(knees[i],.75,0,0,B);}}}
+   // on the racer: flat, legs long, both hands on the handles, the head up and into the turn
+   if(lie>0){const m=(o:T.Object3D,x:number,y:number,z:number)=>{o.rotation.x+=(x-o.rotation.x)*lie;o.rotation.y+=(y-o.rotation.y)*lie;o.rotation.z+=(z-o.rotation.z)*lie;};for(let i=0;i<2;i++){const e=i?1:-1;m(arms[i].shoulder,-1.95,0,e*.13);m(arms[i].elbow,-.5,0,0);m(hips[i],.06,0,e*.07);m(knees[i],.05,0,0);}m(head,-.40-s.pitch*.2,gaze*.25,0);}
    if(kicked<.5){const u=kicked/.5,a=u<.35?.55*Math.sin(u/.35*1.571):.55-1.95*Math.sin(Math.min(1,(u-.35)/.3)*1.571)*(u<.65?1:Math.max(0,1-(u-.65)/.35)),q=Math.sin(Math.min(1,u*5)*1.571);hips[1].rotation.x+=(a-hips[1].rotation.x)*q;knees[1].rotation.x+=((u<.4?1.1:.1)-knees[1].rotation.x)*q;}
-   wear(ride?.k??0);if(jets&&packMesh){jets.visible=J>0;if(J>0){packMesh.visible=false;const u=J-1,I=jets.morphTargetInfluences!;I[0]=reduced?J:1+2.4*u*u*u+1.4*u*u;/* it goes a little too far and settles */I[1]=J>.8?s.effort*(.55+.12*Math.sin(s.time*31))+.75*s.boost:0;}}root.updateMatrixWorld();if(jets&&J>0)nozzles.forEach((v,i)=>jets.localToWorld(v.set(NOZZLES[i][0],NOZZLES[i][1],NOZZLES[i][2])));mouth.copy(MOUTH);head.localToWorld(mouth);
+   wear(Math.max(ride?.k??0,lie*.4));if(jets&&packMesh){jets.visible=J>0;if(J>0){packMesh.visible=false;const u=J-1,I=jets.morphTargetInfluences!;I[0]=reduced?J:1+2.4*u*u*u+1.4*u*u;/* it goes a little too far and settles */I[1]=J>.8?s.effort*(.55+.12*Math.sin(s.time*31))+.75*s.boost:0;}}root.updateMatrixWorld();if(jets&&J>0)nozzles.forEach((v,i)=>jets.localToWorld(v.set(NOZZLES[i][0],NOZZLES[i][1],NOZZLES[i][2])));mouth.copy(MOUTH);head.localToWorld(mouth);
   },
   dispose(){rig.dispose();gone.forEach(g=>g.dispose());}};}
 export type Diver=ReturnType<typeof createDiver>;

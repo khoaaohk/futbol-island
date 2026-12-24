@@ -9,46 +9,63 @@
 export const SWIM={top:4.3,go:1.7,drag:.62,turn:1.75,turnEase:5,pitch:1.12,pitchEase:3.2,rest:-.06,floorGap:.62,body:.5,breath:75,glide:.5,hard:1.25,fillTop:3.5,fillVent:2.2,low:.22,lift:2.7} as const;
 /** The water jetpack: the same swimmer with other numbers. `rush` = boosting (always under the submarine's own speed). */
 export const JET={top:6,rush:7.5,go:2.6,drag:.85,turn:2.3,turnEase:7,pitch:1.2,pitchEase:4.6,breath:150} as const;
+/** The manta racer: crosses the sea; wide turns, needs room, not below `deep`. Up through the surface faster than `leap` it flies. */
+export const MANTA={top:13,rush:18,go:1.15,drag:.42,turn:1.02,turnEase:3.4,pitch:.82,pitchEase:2.6,breath:240,body:1.0,floorGap:1.0,deep:16,leap:8.5,up:7.6,fall:9.8,/** Seconds from half shut to wide open. */open:.9,shut:.55} as const;
 /** Seconds a trick takes. */
-export const TRICK={roll:.8,loop:1.15} as const;
+export const TRICK={roll:.8,loop:1.15,/** the racer's barrel roll */barrel:1.05} as const;
 export type SwimInput={/** Thumb: right and UP are plus, each -1..1. */x:number;y:number;hold:boolean;/** Jetpack and submarine: go faster now. */boost?:boolean;/** Jetpack: stop and hover. */brake?:boolean};
-export type SwimState={x:number;y:number;z:number;yaw:number;/** Nose up is plus (rad). */pitch:number;roll:number;speed:number;yawV:number;breath:number;/** 0 = at the surface, 1 = well under. */under:number;lifting:boolean;effort:number;time:number;vx:number;vy:number;vz:number;atTop:boolean;edge:number;/** 0 = swimming .. 1 = the water jetpack is out. */jet:number;/** 0..1, eased. */boost:number;brake:number;/** A trick under way: turned so far (rad, only what you see). */spin:number;loop:number};
+export type SwimState={x:number;y:number;z:number;yaw:number;/** Nose up is plus (rad). */pitch:number;roll:number;speed:number;yawV:number;breath:number;/** 0 = at the surface, 1 = well under. */under:number;lifting:boolean;effort:number;time:number;vx:number;vy:number;vz:number;atTop:boolean;edge:number;/** 0 = swimming .. 1 = the water jetpack is out. */jet:number;/** 0 = swimming .. 1 = you lie on the manta racer. */wing:number;/** In the air after a leap. */air:boolean;/** 0..1, eased. */boost:number;brake:number;/** A trick under way: turned so far (rad, only what you see). */spin:number;loop:number};
 export type SwimPlace={/** y of the floor. */floor(x:number,z:number):number;/** Push the point out of solid things (writes p). */push(p:{x:number;y:number;z:number},r:number):void;vents:readonly {x:number;z:number}[];limit:{x:number;z:number;rx:number;rz:number}};
-export type SwimEvent='down'|'up'|'low'|'empty'|'full';
+export type SwimEvent='down'|'up'|'low'|'empty'|'full'|'leap'|'splash'|/** The racer goes no deeper. */'deep-end';
 export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},on:(e:SwimEvent)=>void=()=>{}){
- const s:SwimState={x:start.x,y:SWIM.rest,z:start.z,yaw:start.yaw,pitch:0,roll:0,speed:0,yawV:0,breath:1,under:0,lifting:false,effort:0,time:0,vx:0,vy:0,vz:0,atTop:true,edge:0,jet:0,boost:0,brake:0,spin:0,loop:0},p={x:0,y:0,z:0};let low=false,trick:'roll'|'loop'|null=null,trickT=0,side=1;
+ const s:SwimState={x:start.x,y:SWIM.rest,z:start.z,yaw:start.yaw,pitch:0,roll:0,speed:0,yawV:0,breath:1,under:0,lifting:false,effort:0,time:0,vx:0,vy:0,vz:0,atTop:true,edge:0,jet:0,wing:0,air:false,boost:0,brake:0,spin:0,loop:0},p={x:0,y:0,z:0};let low=false,trick:'roll'|'loop'|null=null,trickT=0,side=1,rising=0,way=0,held=0,told=0;
  const ease=(a:number,b:number,k:number,dt:number)=>a+(b-a)*(1-Math.exp(-dt*k));
  return{state:s,
   /** Straight down through the surface (the Dive button). */
   dive(){if(s.atTop){s.pitch=-.95;s.speed=3;s.y=Math.min(s.y,-.3);s.atTop=false;}},
   /** A roll to one side (it also carries you half a body that way) or a loop. false = one is still going. */
   trick(kind:'roll'|'loop',to:number):boolean{if(trick)return false;trick=kind;trickT=0;side=to<0?-1:1;return true;},
+  /** The racer: nose up and out of the water. false = too slow, or too deep for it. */
+  leap():boolean{if(s.wing<.9||s.air||s.speed<MANTA.leap||s.y<-9)return false;rising=1.6;return true;},
   /** While something else carries you. */
-  still(){trick=null;s.spin=s.loop=0;s.boost=s.brake=0;},
+  still(){trick=null;rising=0;s.air=false;s.spin=s.loop=0;s.boost=s.brake=0;},
   /** Fast = small steps, so nothing is jumped over. */
   step(dt:number,i:SwimInput){dt=Math.min(dt,.1);const n=Math.max(1,Math.ceil(dt*s.speed/.2));for(let k=0;k<n;k++)this.one(dt/n,i);return s;},
-  one(dt:number,i:SwimInput){s.time+=dt;const J=JET,g=s.jet,m=(a:number,b:number)=>a+(b-a)*g,rush=!!i.boost&&g>.5,stop=!!i.brake&&g>.5,go=(i.hold||rush)&&!stop;s.boost=ease(s.boost,rush&&!stop?1:0,rush?6:1.7,dt);s.brake=ease(s.brake,stop?1:0,stop?9:4,dt);if(s.boost<.001)s.boost=0;if(s.brake<.001)s.brake=0;
-   if(trick){trickT+=dt;const u=Math.min(1,trickT/TRICK[trick]),e=u*u*(3-2*u)*Math.PI*2;if(trick==='roll')s.spin=-side*e;else s.loop=e;if(u>=1){trick=null;s.spin=s.loop=0;}}
-   const S=SWIM,ix=Math.max(-1,Math.min(1,i.x)),iy=Math.max(-1,Math.min(1,i.y));
-   s.yawV=ease(s.yawV,i.hold?-ix*Math.abs(ix)**.35*m(S.turn,J.turn)*(1-.3*s.boost):0,m(S.turnEase,J.turnEase),dt);s.yaw+=s.yawV*dt;
-   const want=i.hold&&!stop?iy*m(S.pitch,J.pitch):0;s.pitch=ease(s.pitch,want,i.hold?m(S.pitchEase,J.pitchEase):1.1,dt);s.roll=ease(s.roll,-s.yawV*.34*Math.min(1,s.speed/2.5),4,dt);
-   const top=(m(S.top,J.top)+(J.rush-J.top)*s.boost)*(1-.12*Math.abs(ix));s.speed=stop?s.speed*Math.exp(-dt*6.5):go?ease(s.speed,top,s.speed>top?1.6:m(S.go,J.go)+4.5*s.boost,dt):s.speed*Math.exp(-dt*m(S.drag,J.drag));s.effort=ease(s.effort,go?1:0,3.5,dt);
+  one(dt:number,i:SwimInput){s.time+=dt;const J=JET,M=MANTA,g=s.jet,G=s.wing,m=(a:number,b:number,c:number)=>a+(b-a)*g+(c-a)*G,rush=!!i.boost&&(g>.5||G>.5),stop=!!i.brake&&g>.5,go=(i.hold||rush)&&!stop;s.boost=ease(s.boost,rush&&!stop?1:0,rush?6:1.7,dt);s.brake=ease(s.brake,stop?1:0,stop?9:4,dt);if(s.boost<.001)s.boost=0;if(s.brake<.001)s.brake=0;
+   if(trick){trickT+=dt;const u=Math.min(1,trickT/(G>.5?TRICK.barrel:TRICK[trick])),e=u*u*(3-2*u)*Math.PI*2;if(trick==='roll')s.spin=-side*e;else s.loop=e;if(u>=1){trick=null;s.spin=s.loop=0;}}
+   const S=SWIM,ix=Math.max(-1,Math.min(1,i.x)),iy=rising>0?1:Math.max(-1,Math.min(1,i.y)),hold=i.hold||rising>0;rising=Math.max(0,rising-dt);if(s.air){this.fly(dt,ix);return s;}
+   s.yawV=ease(s.yawV,i.hold?-ix*Math.abs(ix)**.35*m(S.turn,J.turn,M.turn)*(1-(.3-.12*G)*s.boost):0,m(S.turnEase,J.turnEase,M.turnEase),dt);s.yaw+=s.yawV*dt;
+   const want=hold&&!stop?iy*(rising>0?1.02:m(S.pitch,J.pitch,M.pitch)):0;s.pitch=ease(s.pitch,want,rising>0?4.5:i.hold?m(S.pitchEase,J.pitchEase,M.pitchEase):1.1,dt);s.roll=ease(s.roll,-s.yawV*(.34+.22*G)*Math.min(1,s.speed/2.5),4,dt);
+   const top=(m(S.top,J.top,M.top)+((J.rush-J.top)*g+(M.rush-M.top)*G)*s.boost)*(1-.12*Math.abs(ix));s.speed=stop?s.speed*Math.exp(-dt*6.5):go?ease(s.speed,top,s.speed>top?1.6:m(S.go,J.go,M.go)+(4.5-1.5*G)*s.boost,dt):s.speed*Math.exp(-dt*m(S.drag,J.drag,M.drag));s.effort=ease(s.effort,go?1:0,3.5,dt);
    const c=Math.cos(s.pitch);let vx=Math.sin(s.yaw)*c*s.speed,vy=Math.sin(s.pitch)*s.speed,vz=Math.cos(s.yaw)*c*s.speed;
    if(trick==='roll'){const k=side*1.5*Math.sin(Math.PI*Math.min(1,trickT/TRICK.roll));vx-=Math.cos(s.yaw)*k;vz+=Math.sin(s.yaw)*k;}
    if(s.lifting)vy=Math.max(vy,0)+S.lift;else if(!go&&!s.atTop)vy+=.05*Math.sin(s.time*1.4);
    // the edge of this stretch: the water turns you round, softly
    const L=place.limit,ex=(s.x-L.x)/L.rx,ez=(s.z-L.z)/L.rz,q=Math.hypot(ex,ez);s.edge=Math.max(0,Math.min(1,(q-.88)/.12));
    if(s.edge>0){const nx=-ex/q,nz=-ez/q,k=s.edge*s.edge*(3-2*s.edge)*4.6;vx+=nx*k;vz+=nz*k;const to=Math.atan2(nx,nz);let d=to-s.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));s.yaw+=d*Math.min(1,dt*s.edge*1.1);}
-   const x0=s.x,y0=s.y,z0=s.z;p.x=s.x+vx*dt;p.y=s.y+vy*dt;p.z=s.z+vz*dt;place.push(p,S.body);
-   const f=place.floor(p.x,p.z)+S.floorGap;if(p.y<f){p.y=ease(p.y,f,14,dt);if(p.y<f-.25)p.y=f-.25;if(s.pitch<0)s.pitch=ease(s.pitch,0,5,dt);}
+   // the racer is made for the light: it levels off before the deepest places, and is lifted back to there
+   if(G>.5){told-=dt;const over=-M.deep-s.y;if(over>-2.5&&vy<0){const k=Math.max(0,-over/2.5);vy*=k;if(s.pitch<0)s.pitch=ease(s.pitch,0,4*(1-k),dt);if(over>-.5&&iy<-.3&&told<=0){told=20;on('deep-end');}}if(over>0)vy=Math.max(vy,Math.min(3,over*1.2));}
+   const x0=s.x,y0=s.y,z0=s.z,big=S.body+(M.body-S.body)*G;p.x=s.x+vx*dt;p.y=s.y+vy*dt;p.z=s.z+vz*dt;const wx=p.x,wz=p.z;place.push(p,big);
+   // wide and fast: what is in the way takes its speed, and the nose slides off along it (after a while always to the same side)
+   if(G>.05){const px=p.x-wx,pz=p.z-wz,go_=Math.hypot(vx,vz)*dt,got=Math.hypot(p.x-x0,p.z-z0),stop=go_>.004?Math.max(0,Math.min(1,1-got/go_)):0,a=Math.cos(s.yaw)*px-Math.sin(s.yaw)*pz;held=stop>.2?held+dt:Math.max(0,held-dt*2);if(Math.abs(a)>1e-4){if(held<.7||!way)way=a>=0?1:-1;}else if(held===0)way=0;else if(!way)way=ix<0?1:-1;if(stop>.03&&way){s.speed*=Math.exp(-dt*5*stop*G);s.yaw+=way*(.5+stop)*1.5*dt*G;}}
+   const ahead=1.3*G,f=Math.max(place.floor(p.x,p.z),G>.05?Math.max(place.floor(p.x+Math.sin(s.yaw)*ahead,p.z+Math.cos(s.yaw)*ahead),place.floor(p.x+Math.cos(s.yaw)*ahead,p.z-Math.sin(s.yaw)*ahead)-.35,place.floor(p.x-Math.cos(s.yaw)*ahead,p.z+Math.sin(s.yaw)*ahead)-.35):-99)+S.floorGap+(M.floorGap-S.floorGap)*G;
+   // a wall of sand ahead: it climbs in time, and slower
+   if(G>.5&&s.speed>3){const r=s.speed*.32,g2=place.floor(p.x+Math.sin(s.yaw)*r,p.z+Math.cos(s.yaw)*r)+M.floorGap,up=Math.min(g2,S.rest)-p.y;if(up>0){p.y+=up*(1-Math.exp(-dt*3.2));s.speed*=Math.exp(-dt*Math.min(3,up*1.1));}}
+   if(p.y<f){p.y=ease(p.y,f,14,dt);if(p.y<f-.25)p.y=f-.25;if(s.pitch<0)s.pitch=ease(s.pitch,0,5,dt);}
+   // fast enough and nose up: out it flies
+   if(G>.9&&p.y>-.25&&vy>3&&s.speed>M.leap){s.air=true;rising=0;s.x=p.x;s.y=p.y;s.z=p.z;s.vx=vx;s.vz=vz;s.vy=Math.min(M.up,vy);s.atTop=true;on('leap');return s;}
    const was=s.atTop;if(p.y>=S.rest-.02&&vy>=-.02){p.y=ease(p.y,S.rest,6,dt);s.atTop=true;if(s.pitch>0)s.pitch=ease(s.pitch,0,7,dt);}else if(p.y<-.5)s.atTop=false;
    if(p.y>S.rest+.05)p.y=S.rest+.05;
    s.x=p.x;s.y=p.y;s.z=p.z;s.vx=(s.x-x0)/dt;s.vy=(s.y-y0)/dt;s.vz=(s.z-z0)/dt;const d=Math.max(0,-s.y);s.under=Math.max(0,Math.min(1,(d-.12)/.75));
    if(was&&!s.atTop)on('down');if(!was&&s.atTop){on('up');}
    if(s.atTop){s.breath=Math.min(1,s.breath+dt/S.fillTop);s.lifting=false;}
    else{let vent=false;for(const v of place.vents)if(Math.hypot(v.x-s.x,v.z-s.z)<1.9){vent=true;break;}
-    s.breath=vent?Math.min(1,s.breath+dt/S.fillVent):Math.max(0,s.breath-dt/m(S.breath,J.breath)*(S.glide+(S.hard-S.glide)*s.effort));if(vent)s.lifting=false;
+    s.breath=vent?Math.min(1,s.breath+dt/S.fillVent):Math.max(0,s.breath-dt/m(S.breath,J.breath,M.breath)*(S.glide+(S.hard-S.glide)*s.effort));if(vent)s.lifting=false;
     if(s.breath<=0&&!s.lifting){s.lifting=true;on('empty');}}
    if(!low&&s.breath<S.low&&!s.atTop){low=true;on('low');}else if(low&&s.breath>.6){low=false;on('full');}
-   return s;}};}
+   return s;},
+  /** In the air: only its weight pulls; the nose follows the way it flies; in it goes again. */
+  fly(dt:number,ix:number){const M=MANTA;s.vy-=M.fall*dt;s.yawV=ease(s.yawV,-ix*.5,2,dt);s.yaw+=s.yawV*dt;const flat=Math.hypot(s.vx,s.vz),L=place.limit;p.x=s.x+Math.sin(s.yaw)*flat*dt;p.z=s.z+Math.cos(s.yaw)*flat*dt;p.y=s.y+s.vy*dt;if(Math.hypot((p.x-L.x)/L.rx,(p.z-L.z)/L.rz)>.99||place.floor(p.x,p.z)>-1.6){p.x=s.x;p.z=s.z;}place.push(p,M.body);const f=place.floor(p.x,p.z)+M.floorGap;if(p.y<f)p.y=f;
+   s.vx=Math.sin(s.yaw)*flat;s.vz=Math.cos(s.yaw)*flat;s.x=p.x;s.y=p.y;s.z=p.z;s.pitch=ease(s.pitch,Math.atan2(s.vy,Math.max(4,flat)),7,dt);s.under=0;s.breath=Math.min(1,s.breath+dt/SWIM.fillTop);s.lifting=false;s.boost=ease(s.boost,0,1.5,dt);
+   if(s.y<-.15&&s.vy<0){s.air=false;s.atTop=false;s.speed=Math.min(M.rush,Math.hypot(flat,s.vy));s.y=Math.min(s.y,-.3);s.pitch=Math.min(s.pitch,-.3);on('splash');on('down');}},};}
 export type Swim=ReturnType<typeof createSwim>;

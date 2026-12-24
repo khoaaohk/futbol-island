@@ -16,7 +16,7 @@ const BALL=1,TURN=2,LENS=5,BEAM=6,PACK=7;
 export const PART={belt:12,rim:13,finL:14,finR:15,tail:16,screw:17,lamp:18,scope:19,dome:20,pack:21,whole:22,n:23} as const;
 const mark=(s:Shape,from:number,kind:number)=>{for(let i=from;i<s.n;i++)s.p[i*3+2]=kind;},part=(s:Shape,from:number,k:number)=>{for(let i=from;i<s.n;i++)s.p[i*3]=k;};
 /** Middles of the ball's twelve dark patches, as the shader paints them (in a ball of radius 1). */
-const PH=(1+Math.sqrt(5))/2,ICO:V3[]=[[0,1,PH],[0,-1,PH],[1,PH,0],[-1,PH,0],[PH,0,1],[-PH,0,1]],FIVE:V3[]=ICO.flatMap(v=>{const l=Math.hypot(...v),y=v[1]/l,z=v[2]/l,d:V3=[v[0]/l,y*.9320-z*.3624,z*.9320+y*.3624];return[d,d.map(x=>-x) as V3];});
+const PH=(1+Math.sqrt(5))/2;export const ICO:V3[]=[[0,1,PH],[0,-1,PH],[1,PH,0],[-1,PH,0],[PH,0,1],[-PH,0,1]];const FIVE:V3[]=ICO.flatMap(v=>{const l=Math.hypot(...v),y=v[1]/l,z=v[2]/l,d:V3=[v[0]/l,y*.9320-z*.3624,z*.9320+y*.3624];return[d,d.map(x=>-x) as V3];});
 /** The twelve panels: each patch with its share of the pale ones round it, cut along the seams. */
 function panels(s:Shape){const from=s.n,V=FIVE.map(v=>new T.Vector3(...v).normalize()),a=new T.Vector3(),N=4;
  V.forEach((c,i)=>{const start=s.n,by=V.filter(v=>v!==c&&v.dot(c)>.3),x=by[0].clone().addScaledVector(c,-by[0].dot(c)).normalize(),y=new T.Vector3().crossVectors(c,x),ang=(v:T.Vector3)=>Math.atan2(v.dot(y),v.dot(x));by.sort((p,q)=>ang(p)-ang(q));
