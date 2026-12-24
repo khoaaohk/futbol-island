@@ -14,6 +14,7 @@
 import {DIVE_ROOM_R,DIVE_SPOTS,diveBlobR,diveDepthAt,type DiveSpot} from '../town/water/diveSpots';
 import {diveWreckIslandScale} from '../town/water/diveSpots';
 import {distanceToShelfLand,onLand} from '../town/landmass';
+import {caveCut,caveHill} from './seaPlaces';
 import {SEA_LEVEL,SEA_PLACES,SURF_DEPTH,SURF_Z,type SeaPlace} from './seaRegions';
 
 export {SEA_LEVEL,SEA_PLACES,SURF_DEPTH,SURF_Z} from './seaRegions';
@@ -65,6 +66,7 @@ export function seaDepthAt(x:number,z:number){
  let y=shelfDepth(d)+open*(1.7*hills(x,z,46,3)+.6*hills(x,z,17,9))+sm(8,40,d)*.22*hills(x,z,6.5,21);
  for(const p of SEA_PLACES){const m=placeMask(p,x,z)*sm(24,60,d);if(m>0)y+=(p.depth+(p.kind==='flat'?.10*hills(x,z,9,33):p.kind==='dunes'?dune(x,z):.7*hills(x,z,13,33))-y)*m;}
  for(const s of DIVE_SPOTS){if(Math.abs(x-s.x)>60||Math.abs(z-s.z)>60)continue;reefAt(s,x,z,R0);if(R0.w>0)y+=(R0.d-y)*R0.w;}
+ {const g=caveCut(x,z);if(g>0)y+=(Math.max(y,17)-y)*g;const m=caveHill(x,z)*(1-g);if(m>0)y-=m*(5.4+1.5*hills(x,z,8,51)+.6*hills(x,z,3.4,5));}
  y+=(SURF_DEPTH-y)*surf;
  return Math.max(Math.min(1,d*.45),Math.min(FLOOR_MAX_DEPTH,y));
 }

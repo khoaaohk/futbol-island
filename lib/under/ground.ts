@@ -16,7 +16,7 @@ void main(){
  float calm=smoothstep(.38,.60,cloud)*(1.-smoothstep(.1,.4,vG.r))*(1.-smoothstep(.02,.16,1.-n.y));
  vec3 sand=mix(${glColor('#dcc497')},${glColor('#f3e4c2')},smoothstep(.2,.8,cloud*.75+grain*.35));sand*=mix(1.,.88+.17*rip,calm);sand*=.96+.08*grain;
  vec3 rock=mix(${glColor('#5f6a94')},${glColor('#8f97b4')},smoothstep(.3,.7,grain*.2+b.g*.5+c.g*.3));
- vec3 alb=mix(sand,rock,smoothstep(.42,.60,vG.r+(b.g-.5)*.34));
+ vec3 alb=mix(sand,rock,smoothstep(.40,.62,vG.r+(b.g-.5)*.46+(c.g-.5)*.16));
  // the living turf at the foot of the gardens: one quiet colour a place, soft edges, no single dots out on the sand
  vec4 k=texture2D(uCarpet,q*.70);float grow=vG.g+(b.g-.5)*.55,on=smoothstep(.46,.72,grow);
  float fam=texture2D(uTex,q*.019+.4).g;

@@ -13,7 +13,7 @@ import {encodePiece,type Thing} from './tile';
 import {Vector3} from 'three';
 import {dice} from './shapes';
 import {wreckFrames} from './wrecks';
-import {BIG_PLACES,caveAt,MARKS,onPitch,PITCH,pitchPoint} from './seaPlaces';
+import {BIG_PLACES,caveAt,caveHill,MARKS,onPitch,PITCH,pitchPoint} from './seaPlaces';
 import {BOW,GLOW,GOAL,LOST,ORIGIN,REEF_FINDS,START,STERN,VENTS} from './stretch';
 
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -80,6 +80,7 @@ export function placeThings(i:number,j:number):Thing[]{
   const lx=x-ORIGIN.x,lz=z-ORIGIN.z;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.24)continue;
   floorNormalAt(x,z,nor);const steep=1-nor[1],pt=hills(x,z,12,5),wood=placeMask(KELP,x,z),lane=hills(x,z,11,61),kelp=(Math.hypot(x-CLEARING.x,z-CLEARING.z)<11?0:wood*sm(-.62,-.36,lane)*1.5)+sm(24,12,Math.hypot(lx-44,(lz-9)*.8)),glow=Math.max(sm(19,9,Math.hypot(lx-GLOW.x,lz-GLOW.z)),.62*sm(25,33,d)*sm(-.1,.35,hills(x,z,14,44))),near=sm(2.3,1.2,q);
   {const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+3&&Math.abs(P.v)<PITCH.w+15){if(Math.abs(P.v)<PITCH.w+1.5){if(a<.02)put('star',x,z,1+b,H.orange,0);else if(a>.955&&Math.abs(P.v)>PITCH.w-2)put('grass',x,z,.8+b*.6,H.lime,H.kelp);}continue;}}
+  {const m=caveHill(x,z);if(m>.25&&a<.50&&apart(x,z,1.3)){const G=GARDENS[Math.floor((x+z)/16)&7];if(b<.26)put('rock',x,z,1.1+c*1.6,G.ha,G.hb,{sink:.25});else if(b<.46)put('fan',x,z,1+c*.8,of(WARM),G.hb);else if(b<.80)put(b<.63?G.a:G.b,x,z,.9+c*.8,b<.63?G.ca:G.cb,G.hb);else put('grass',x,z,1+c*.6,H.lime,H.kelp);continue;}}
   {const C=caveAt(x,z);if(C.k<1.02){if(C.k>.70&&C.k<.93&&a<.42&&apart(x,z,1.1)){if(b<.50)put('glow',x,z,.75+c*.8,c<.5?H.glow:H.glowViolet,H.lilac,{lean:.2});else if(b<.72)put('anemone',x,z,.9+c*.5,of([H.pink,H.lilac,H.teal]),H.sky);else if(b<.86)put('tubes',x,z,.9+c*.5,of([H.violet,H.sky]),H.pink);else put('rock',x,z,.5+c*.5,H.teal,H.violet,{sink:.1});}else if(C.hole>.3&&a<.30&&apart(x,z,.9))put(b<.4?'grass':b<.7?'lettuce':'stag',x,z,.8+c*.5,b<.4?H.lime:of([H.teal,H.pink,H.peach]),H.kelp);continue;}
    if(C.k<1.55){if(a<.46&&free(x,z,.1)){if(b<.5)put('rock',x,z,1.2+c*1.5,H.teal,H.violet,{sink:.1});else if(b<.7)put(b<.6?'heap':'bouquet',x,z,1+c*.7,of(COOL),of(DEEP),{lean:.5,sink:.14});else put(b<.85?'fan':'stag',x,z,1+c*.5,of(DEEP),H.lilac);}continue;}}
   if(placeMask(DUNES,x,z)>.55){if(a<.012)put('star',x,z,1+b*.6,of([H.orange,H.rose]),0);else if(a>.9965)put('crate',x,z,.8+b*.3,0,0,{sink:.5,lean:.9});continue;}
@@ -121,5 +122,5 @@ export function bakePiece(i:number,j:number,n:number):Baked{
   for(let b=Math.max(0,Math.floor((t.z-R)/st));b<=Math.min(n,Math.ceil((t.z+R)/st));b++)for(let a=Math.max(0,Math.floor((t.x-R)/st));a<=Math.min(n,Math.ceil((t.x+R)/st));a++){const q=Math.hypot(a*st-t.x,b*st-t.z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+w*(1-q*q));}}
  for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const x=x0+a*st,z=z0+b*st,k=b*(n+1)+a;floorNormalAt(x,z,nor);let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));
   const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8)),grow=Math.min(1,shade[k]*1.25);
-  g[k*3]=rock*255;g[k*3+1]=Math.max(0,grow)*255;g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<1.1){const in_=sm(1.08,.86,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.55,.95,C.k)*(1-sm(1,1.3,C.k)))*255;}}
+  g[k*3]=rock*255;g[k*3+1]=Math.max(0,grow)*255;g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<3){const in_=sm(1.25,.62,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.34,1.12,C.k)*(1-sm(1.3,2.9,C.k)))*255;}}
  return{bytes:encodePiece(n,h,g,T0),things:T0.length};}

@@ -31,6 +31,11 @@ export function wayAt(c:Cave,t:number){const n=c.way.length-1,q=Math.max(0,Math.
 const spines=CAVES.map(c=>Array.from({length:49},(_,i)=>wayAt(c,i/48)));
 /** Inside a cave? `k` = 0 in its middle, 1 at its wall; `hole` = 1 under open roof; `t` along it. */
 export function caveAt(x:number,z:number){let k=9,hole=0,t=0,w=0;spines.forEach((s,n)=>{s.forEach((p,i)=>{const d=Math.hypot(x-p.x,z-p.z)/p.w;if(d<k){k=d;t=i/48;w=p.w;}});for(const [a,,r] of CAVES[n].holes){const p=wayAt(CAVES[n],a),d=Math.hypot(x-p.x,z-p.z);hole=Math.max(hole,1-Math.max(0,Math.min(1,(d-r*.6)/(r*.8))));}});return{k,hole,t,w};}
+const mouths=CAVES.flatMap((c,n)=>n===0?[c.way[0],c.way[c.way.length-1]]:[c.way[c.way.length-1]]);
+/** The hill of rock and sand the caves lie in: 0..1, open at every mouth. */
+export function caveHill(x:number,z:number){if(Math.abs(x-233)>65||Math.abs(z-348)>65)return 0;const C=caveAt(x,z),s=(a:number,b:number,v:number)=>{const q=Math.max(0,Math.min(1,(v-a)/(b-a)));return q*q*(3-2*q);};let m=s(1.04,1.55,C.k)*(1-s(1.6,3.5,C.k));if(m>0)for(const [a,b] of mouths)m*=s(5.5,13,Math.hypot(x-a,z-b));return m;}
+/** The cut in the slope that leads from the deep bay to the main mouth, so you see it from far: 0..1. */
+export function caveCut(x:number,z:number){const ax=264,az=317.6,bx=290,bz=296,q=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2))),d=Math.hypot(x-ax-(bx-ax)*q,z-az-(bz-az)*q),v=Math.max(0,Math.min(1,(9.5-d)/4.5));return v*v*(3-2*v);}
 /** What stands in the big sea besides plants: built as you come near, taken away behind you (landmarks.ts). */
 export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number};
 export const MARKS:readonly Mark[]=[
