@@ -6,6 +6,8 @@
 import * as T from 'three';
 import {POINT} from './islandArea';
 import {comicKeepTargetAlpha} from '../graphics/comicLook';
+import {WATER_UNIFORMS} from '../graphics/waterSurface';
+import {LAMP_LIGHT,STRINGS,onString} from './islandLamps';
 
 /** Deck metres: x east, z south, y above the deck floor; the middle of the deck is 0, 0. */
 const HX=POINT.w/2,HZ=POINT.d/2;
@@ -82,14 +84,17 @@ export function pointGeometry(){const p=new Parts();
  // a tall flag: seen from the beach's sky long before the deck is
  p.rod(HX-.6,3.4,-HZ+.5,.07,6.8,CREAM,undefined,.05);p.add(new T.SphereGeometry(.16,8,6),HX-.6,6.85,-HZ+.5,GOLD);
  for(let i=0;i<6;i++)p.box(HX-.6-.28-i*.42,6.05+Math.sin(i*1.1)*.05-i*.03,-HZ+.5+Math.sin(i*1.1)*.16,.44,1.15-i*.08,.05,i%2?'#ffffff':CORAL,{y:Math.cos(i*1.1)*.4});
+ // the lamps (islandLamps.ts): two strings of bulbs, a lamp on every corner post
+ for(const s of STRINGS)for(let i=0;i<s.n;i++){const a=onString(s,i/s.n),b=onString(s,(i+1)/s.n),l=Math.hypot(b[0]-a[0],b[1]-a[1]);p.box((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,l,.025,.025,INK,{z:Math.atan2(b[1]-a[1],b[0]-a[0])});if(i)p.add(new T.SphereGeometry(.085,6,5),a[0],a[1]-.09,a[2],'#ffe9b4');}
+ for(const [x,z] of [[-HX+.3,-HZ+.35],[-HX+.3,HZ-.35],[HX-.3,HZ-.35]] as const)p.add(new T.SphereGeometry(.13,8,6),x,.57,z,'#ffe9b4');
  return p.done();}
 /** The ball on its rope, hanging from y 0. */
 export function ballGeometry(){const p=new Parts(),{g,dark}=football(.27);p.rod(0,-1.05,0,.022,2.1,'#b98f62',undefined,.022,5);p.add(g,0,-2.35,0,i=>dark[i]?'#25304a':'#ffffff');return p.done();}
 /** What stands up on the deck (gate, shade, flag) dissolves close to the lens: turn round at the gate and the board's back would fill the screen. */
 export function pointMaterial(){const m=new T.MeshLambertMaterial({vertexColors:true});
- m.onBeforeCompile=s=>{s.vertexShader='varying vec2 vNear;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vNear=vec2(position.y,-mvPosition.z);');
-  s.fragmentShader='varying vec2 vNear;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(vNear.x>.6&&vNear.y<7.4){vec2 c=mod(floor(gl_FragCoord.xy),4.);float d=fract(dot(c,vec2(.25,.0625))*1.+mod(c.x*2.+c.y*3.,4.)*.25);if(smoothstep(6.4,7.4,vNear.y)<=d+.03)discard;}');};
- m.customProgramCacheKey=()=>'surf-point-near';return m;}
+ m.onBeforeCompile=s=>{s.uniforms.uWaterNight=WATER_UNIFORMS.uWaterNight;s.vertexShader='varying vec2 vNear;varying vec3 vDeck;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>\n vNear=vec2(position.y,-mvPosition.z);vDeck=(modelMatrix*vec4(transformed,1.)).xyz-vec3(${POINT.x.toFixed(2)},${POINT.y.toFixed(2)},${POINT.z.toFixed(2)});`);
+  s.fragmentShader='varying vec2 vNear;varying vec3 vDeck;uniform vec3 uWaterNight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',LAMP_LIGHT+'\n#include <opaque_fragment>').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(vNear.x>.6&&vNear.y<7.4){vec2 c=mod(floor(gl_FragCoord.xy),4.);float d=fract(dot(c,vec2(.25,.0625))*1.+mod(c.x*2.+c.y*3.,4.)*.25);if(smoothstep(6.4,7.4,vNear.y)<=d+.03)discard;}');};
+ m.customProgramCacheKey=()=>'surf-point-near2';return m;}
 
 export const FAR={rows:18,/** the waves live north of anyone who swims from the deck (60 m) and of the edge of the world */from:-790,to:-512,speed:2.1} as const;
 /** Foam round the deck and the far waves. `aWave` = phase, height (0 = foam), along -1..1, how far in front of the crest. World metres, y above the sea. */

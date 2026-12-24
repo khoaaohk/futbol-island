@@ -10,6 +10,7 @@ import {POINT,POINT_ARRIVAL} from './islandArea';
 import {bestLine,type Visit} from './islandSeam';
 import styles from '../../components/surf/SurfIsland.module.css';
 import {createEdge,STAIRS,treadAt,treadY} from './islandEdge';
+import {lampGlow,lampsLit} from './islandLamps';
 import {createSurfTrigger} from './islandTrigger';
 import {SPOTS,SOLID,ballGeometry,pointGeometry,pointMaterial,seaGeometry,seaMaterial} from './islandLook';
 import {registerLandableDeck,swimWall} from '../town/landableDecks';
@@ -43,7 +44,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  // --- what is seen
  const clock={value:0},mat=pointMaterial(),deck=new T.Mesh(pointGeometry(),mat),ball=new T.Mesh(ballGeometry(),mat),sea=new T.Mesh(newSea?new T.BufferGeometry():seaGeometry(),seaMaterial(clock)),still=matchMedia('(prefers-reduced-motion: reduce)'),place=new T.Group();
  place.name='surf-point';deck.position.set(POINT.x,POINT.y,POINT.z);const bw=deckToWorld(SPOTS.ball.x,SPOTS.ball.z);ball.position.set(bw.x,POINT.y+3.05,bw.z);sea.position.y=SEA_Y;sea.name='surf-far-waves';sea.renderOrder=2;deck.name='surf-point-deck';ball.name='surf-point-ball';
- deck.matrixAutoUpdate=false;deck.updateMatrix();sea.matrixAutoUpdate=false;sea.updateMatrix();deck.castShadow=ball.castShadow=true;deck.receiveShadow=true;place.add(deck,ball);if(!newSea)place.add(sea);place.visible=false;
+ deck.matrixAutoUpdate=false;deck.updateMatrix();sea.matrixAutoUpdate=false;sea.updateMatrix();deck.castShadow=ball.castShadow=true;deck.receiveShadow=true;const lamps=lampGlow();lamps.position.copy(deck.position);lamps.matrixAutoUpdate=false;lamps.updateMatrix();place.add(deck,ball,lamps);if(!newSea)place.add(sea);place.visible=false;
  let last=0;const swing={x:0,z:0,vx:.5,vz:.2};
  (newSea?deck:sea).onBeforeRender=()=>{const t=performance.now(),dt=Math.min(.1,(t-last)/1000);last=t;if(!still.matches)clock.value+=dt;
   if(near<40){/* the ball hangs still until somebody walks into it: then it swings, as any ball on a rope */const dx=ball.position.x-px,dz=ball.position.z-pz,d=Math.hypot(dx+swing.x*2.3,dz+swing.z*2.3);if(d<.75&&d>.01&&standing){const f=(.75-d)*26*dt*3;swing.vx+=dx/d*f;swing.vz+=dz/d*f;}
@@ -71,7 +72,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const hooks=ports.rt?.hooks;let theirs=hooks?.edge;if(hooks)Object.defineProperty(hooks,'edge',{configurable:true,enumerable:true,get:()=>edgeRule,set:f=>{theirs=f;}});
  const edgeRule:NonNullable<typeof theirs>=(p,v,mode,floor)=>edge.off(p,v,mode,ports.rt!.state.height)??theirs?.(p,v,mode,floor)??null;
  slot.s=c=>{if(room?.inside)return null;edge.at(c.x,c.z,ports.rt!.state.height<.02);const t=performance.now();const dt=(t-seen)/1000,moved=Math.hypot(c.x-px,c.z-pz);
-  if(t>=next){next=t+CHECK_MS;seen=t;px=c.x;pz=c.z;near=Math.hypot(px-POINT.x,pz-POINT.z);standing=c.onFoot&&Math.abs(px-POINT.x)<=POINT.w/2&&Math.abs(pz-POINT.z)<=POINT.d/2;place.visible=near<SEE||pz<-150;deck.visible=ball.visible=near<SEE;
+  if(t>=next){next=t+CHECK_MS;seen=t;px=c.x;pz=c.z;near=Math.hypot(px-POINT.x,pz-POINT.z);standing=c.onFoot&&Math.abs(px-POINT.x)<=POINT.w/2&&Math.abs(pz-POINT.z)<=POINT.d/2;place.visible=near<SEE||pz<-150;deck.visible=ball.visible=near<SEE;lamps.visible=lampsLit();
    if(load==='idle'&&want(px,pz,dt,onLand(px,pz)&&!standing)&&!slow())void fetchGame();
    /* the programs and the water are made while you walk about the deck, so the tap answers at once; given back when you are gone */
    if(code&&code.islandTime()!==time){/* the light goes over in about 3 s: the island's picture waits for it */time=code.islandTime();if(room&&!opening){room.dispose();room=null;}lit=t+(started?3300:0);started=true;}
@@ -85,7 +86,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
   show(c,surf,opening||!!key&&c.focusKey===key,PILL,1.25);if(key&&!opening)label();
   return key?{key,distance:dg}:null;};
  const hook={get load(){return load;},get room(){return room;},enter,marks,fetchGame,ready};(window as unknown as {__surfIsle?:unknown}).__surfIsle=hook;
- return()=>{gone=true;hush();newSea?.set(0,0,0,0);slot.s=undefined;room?.dispose();room=null;surf?.remove();offDeck();for(const f of offStairs)f();swimWall.f=undefined;if(hooks)Object.defineProperty(hooks,'edge',{configurable:true,enumerable:true,writable:true,value:theirs});delete places.surf;if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea])m.geometry.dispose();mat.dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};
+ return()=>{gone=true;hush();newSea?.set(0,0,0,0);slot.s=undefined;room?.dispose();room=null;surf?.remove();offDeck();for(const f of offStairs)f();swimWall.f=undefined;if(hooks)Object.defineProperty(hooks,'edge',{configurable:true,enumerable:true,writable:true,value:theirs});delete places.surf;if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea,lamps])m.geometry.dispose();mat.dispose();(lamps.material as T.Material).dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};
 }
 /** Further away than this the made water and programs are given back (m). */
 const TIDY=140;

@@ -104,7 +104,7 @@ void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004|
  // the froth's own torn outline against what lies behind it, and the shade the bank throws on the water at its foot
  a*=1.-bank*smoothstep(.72,1.06,y+.55*(f2.g-.5))*smoothstep(.62,.35,fo.g)*.9;
  float sh=front*max(lip,bank)*vB.w*smoothstep(.0,.14,y)*smoothstep(.42,.14,y)*.16;a=max(a,sh);c=mix(uSf[1]*.8,c,clamp(max(foam,smoothstep(0.,.3,y)),0.,1.));
- c=mix(c,uSf[13],(1.-exp(-length(cameraPosition-vW)*(.0016+.0012*uSf[12].x)))*.5);
+ c=mix(c,uSf[13],(1.-exp(-length(cameraPosition-vW)*uSf[12].y))*.5);
  gl_FragColor=vec4(c,a*vB.z);
  #include <colorspace_fragment>
 }`;
