@@ -27,7 +27,7 @@ export function createDuckHost(world:SurfWorld,surfer:ReturnType<typeof createSu
   /** True when the picture was drawn here: the lens is under water. */
   draw(S:State,dt:number,real=dt){if(!under)return false;const s=shot&&(shot.on||shot.veil>0||shot.wet>0)?shot:null,v=s??lens,wet=v.under;under.tick(s?.on?real*.45:dt);if(s||lens.k>0||lens.veil>0||was)under.wash(s?s.line:lens.line,v.way,s?s.side.x:0,s?s.side.y:-lens.way,wet,!v.clearing&&v.veil>.5);
    if(s&&(s.wet>0||glass)){glass??=createDrops(world.scene);glass.set(wet?0:s.wet,world.camera.aspect);}else glass?.set(0,1);under.through(!!s&&wet);
-   if(wet){was=true;if(s)under.fizzAt(S,real);else under.bubbles(S,dt);if(s)surfer.wash.mesh.layers.set(9);/* the foam along the board is painted for the eye above it */under.draw(S);surfer.wash.mesh.layers.set(0);return true;}if(was){was=v.veil>0;under.leave();}return false;},
+   if(wet){was=true;if(s)under.fizzAt(S,real);else under.bubbles(S,dt);surfer.wash.mesh.layers.set(9);/* the foam along the board is painted for the eye above it */under.draw(S);surfer.wash.mesh.layers.set(0);return true;}if(was){was=v.veil>0;under.leave();}return false;},
   dispose(){audio.dispose();glass?.dispose();under?.dispose();}};
 }
 export type DuckHost=ReturnType<typeof createDuckHost>;
