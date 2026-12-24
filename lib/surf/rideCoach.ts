@@ -8,6 +8,8 @@ export const FOOTBALL_LINES=['Look first, then go. Like scanning the pitch.','Wa
 const TIPS=[['spin','Flying! Swipe left or right to spin!'],['flip','Swipe up for a backflip!'],['juggle','Swipe down: juggle the ball!'],['grab','Hold still to grab the board!'],['bicycle','Up, then down: overhead kick!']] as const;
 /** The real move behind a trick on the wave. */
 export const MOVES:readonly(readonly string[])[]=[['Overhead kick: eyes on the ball, then hit it.','On grass it is the bicycle kick. Try it on sand first!','Hips up first, then the kick. That is the bicycle kick.'],['Juggling: small, soft touches. Same on the pitch.','Lock your ankle and the ball stays close.'],['Head first, then the body. That is how you turn with the ball.','Look over your shoulder before you turn. On the pitch, too.']];
+/** 12345 -> 12,345. Never toLocaleString during a ride: its first call loads the phone's language tables (45 to 60 ms on a slowed Mac, once in the first turn and once as you sat down again). */
+export const points=(v:number)=>String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g,',');
 export function createCoach(){
  const did=new Set<string>(),shownTips=new Map<string,number>(),real=[0,0,0];let later='',laterAt=0;
  let line='',falls=0,until=0,strength=0,football=0,rides=0,tunnels=0,held=0,turns=0,soft=0,airs=0,closes=0,balls=0,level=0,best=0,told=0,filmed=0,filming=false,grown=false,moved=false,talked=false;const duck=createDuckCoach();// DUCK hook
@@ -23,7 +25,7 @@ export function createCoach(){
    else if(e==='foamNear')say(t,'Let go! Shoot out!',2,6);
    else if(e==='tunnelOut')say(t,`${S.lastTube.toFixed(1)} seconds in the tunnel!`,2.8,6);
    else if(e==='fall')say(t,++falls%4===0?'Everybody falls. Up, and the next ball!':S.cause==='air'?'Finish the trick before the water':S.cause==='lip'?'Stay close to the wave':'Let go a bit sooner',2.6,8);
-   else if(e==='sit'){rides++;talked=false;until=Math.min(until,t+.4);const n=S.lastScore,first=n>best;if(n>0&&n!==told){line='';until=0;say(t,`${n.toLocaleString('en-US')} points${first&&best>0?'. Your best ride!':first?' for your first ride!':'.'}${S.result.high>=1.5?` ${S.result.highBest&&rides>1?'Your highest jump':'Highest jump'}: ${S.result.high.toFixed(1)} m!`:''}`,3.2,3);told=n;}best=Math.max(best,n);grown=S.level>level;level=S.level;}
+   else if(e==='sit'){rides++;talked=false;until=Math.min(until,t+.4);const n=S.lastScore,first=n>best;if(n>0&&n!==told){line='';until=0;say(t,`${points(n)} points${first&&best>0?'. Your best ride!':first?' for your first ride!':'.'}${S.result.high>=1.5?` ${S.result.highBest&&rides>1?'Your highest jump':'Highest jump'}: ${S.result.high.toFixed(1)} m!`:''}`,3.2,3);told=n;}best=Math.max(best,n);grown=S.level>level;level=S.level;}
    else if(e==='kickout')say(t,'Out over the back. Nice ride!',2.4,5);
    else if(e==='closing'){if(closes++<4)say(t,'It closes ahead! Go fast, stay low!',1.7,4);}
    else if(e==='made'){if(closes<6)say(t,'You made it through!',1.5,3);}

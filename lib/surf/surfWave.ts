@@ -13,7 +13,11 @@ import { SKY_GLSL, type SurfUniforms } from './surfLight';
 export const WRAP = 96;
 
 /** Metres of water (in H) the sunlight crosses before it reaches each point of the five curves: the lip glows because this is short there, for no other reason. */
+const paths = new Map<string, Float32Array>(); // worked out once for each curve and light: it is too long for the picture in which a new wave comes
 export function sunPaths(hollow: number, sun: { x: number; y: number }): Float32Array {
+  const key = hollow + '/' + sun.x + '/' + sun.y; let known = paths.get(key); if (!known) paths.set(key, known = sunPathsOf(hollow, sun)); return known;
+}
+function sunPathsOf(hollow: number, sun: { x: number; y: number }): Float32Array {
   const { data } = waveTable(hollow), out = new Float32Array(WAVE_ROWS * WAVE_STAGES), l = Math.hypot(sun.x, sun.y), dx = sun.x / l, dy = sun.y / l;
   const hits: number[] = [];
   for (let s = 0; s < WAVE_STAGES; s++) for (let k = 0; k < WAVE_ROWS; k++) {
@@ -55,8 +59,12 @@ export function columns(tier: SurfTier, H: number): number[] {
   return out;
 }
 
+/** How the sea net is tucked under the edge of the wave (tests/surf-wave.cjs lays it out with the same numbers): the rows nearer to the edge than their own step and `wide` more (H; room must be left for one that dives), so far under (H, more per metre from the lens), down the slope of the wave's floor and a hair lower. */
+export const TUCK = { wide: 1.4, reach: .1, per: .035, most: .55, slope: .052, under: .004 };
+const T3 = (v: number) => v.toFixed(4);
+
 /** Places of the sea net from the lens, metres: x (towards the sea first) with the wider of the two steps beside each, and z. */
-function seaNet(tier: SurfTier) {
+export function seaNet(tier: SurfTier) {
   const near = [1.1, 1.4, 2.4][tier], line = (grow: number, most: number, until: number, rest: number[]) => { const out = [near / 2]; let s: number = near; while (out[out.length - 1] < until) { if (out[out.length - 1] > 7) s = Math.min(most, s * grow); out.push(out[out.length - 1] + s); } let last = out[out.length - 1]; for (const f of rest) out.push(last *= f); return out; };
   const sea = line(1.26, 7, 90, [1.09, 1.11, 1.13, 1.16, 1.2, 1.3, 1.5, 1.9, 2.4]), land = line(1.28, 6, 50, [1.15, 1.25, 1.4, 1.7, 2.3, 3, 4]), side = line(1.36, 16, 85, [1.25, 1.4, 1.7, 2.2, 2.6, 2.6]);
   const x = [...sea.slice().reverse().map(v => -v), ...land], z = [...side.slice().reverse().map(v => -v), ...side];
@@ -68,9 +76,21 @@ function seaNet(tier: SurfTier) {
  * A phone's chip pays for code a point walks past (a fifth of the whole picture), so a point gets the short text wherever the left out parts would add nothing AT ALL: the limits
  * below keep .45 H from the places where they begin (stages of waveShape.ts, the lip comes earlier or later by at most .4), and the parts meet without a line.
  */
-export function waveGeometry(tier: SurfTier, spec: Pick<WaveSpec, 'H' | 'tunnelLen'>): T.BufferGeometry {
-  const { H, tunnelLen: L } = spec, parts: number[][] = [[], [], [], []];
-  const cols = columns(tier, H), rows: [number, number][] = [], step = GRID[tier].step;
+export interface WaveParts { index: Uint16Array; groups: { start: number; count: number; materialIndex: number }[] }
+const cuts = new Map<string, WaveParts>(); // only the tunnel's length moves the limits: each cut is worked out once (rideHost.ts asks for all of them before the first picture)
+export function waveParts(tier: SurfTier, L: number): WaveParts {
+  const key = tier + '/' + L, known = cuts.get(key); if (known) return known;
+  const parts: number[][] = [[], [], [], []], cols = columns(tier, 6)/* the limits lie among the near columns, which are the same at every height */, C = cols.length, rows = waveRows(tier), net = seaNet(tier), N = net.z.length, first = rows.length * C;
+  // beach side first: what is near hides what is behind before that is drawn
+  for (let r = rows.length - 2; r >= 0; r--) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1, k0 = rows[r][0], k1 = rows[r + 1][0], D0 = cols[c], D1 = cols[c + 1];
+    const part = k1 <= 38 || D0 > 1 || D1 < -L - 4.2 ? 2 : L > 2.5 /* a short tunnel is nowhere full: its inside fades */ && k0 >= 70 && k1 <= 92 && D1 < -1.55 && D0 > -L - 1.35 ? 0 : k0 >= 70 ? 3 : 1; parts[part].push(a, b, d, b, e, d); }
+  for (let i = net.x.length - 2; i >= 0; i--) for (let c = 0; c < N - 1; c++) { const a = first + i * N + c, b = a + 1, d = a + N, e = d + 1; parts[2].push(a, b, d, b, e, d); }
+  const index = new Uint16Array(parts[0].length + parts[1].length + parts[2].length + parts[3].length), groups: WaveParts['groups'] = []; let at = 0;
+  for (const p of [0, 1, 3, 2]) { groups.push({ start: at, count: parts[p].length, materialIndex: p }); index.set(parts[p], at); at += parts[p].length; }
+  const made = { index, groups }; cuts.set(key, made); return made;
+}
+function waveRows(tier: SurfTier): [number, number][] {
+  const rows: [number, number][] = [], step = GRID[tier].step;
   for (let k = 0; k < WAVE_ROWS; k++) {
     // the long flat ends and the gentle back need fewer rows than the lip and the wall
     const t = k / (WAVE_ROWS - 1), skip = t < 0.3 ? 8 : t < 0.42 || t > 0.67 && t < 0.8 || t > 0.945 ? 2 : 1;
@@ -78,28 +98,28 @@ export function waveGeometry(tier: SurfTier, spec: Pick<WaveSpec, 'H' | 'tunnelL
     // half rows where the curve is tight: roof, nose of the lip and the foot of the wall (the shader rounds them)
     if (tier < 2 && t > (tier ? 0.88 : 0.5) && t < (tier ? 0.93 : 0.62)) rows.push([k + 0.5, 0]);
   }
-  const net = seaNet(tier), N = net.z.length, first = rows.length * cols.length;
-  const pos = new Float32Array((first + net.x.length * N) * 3), idx: number[] = [], C = cols.length;
+  return rows;
+}
+export function waveGeometry(tier: SurfTier, spec: Pick<WaveSpec, 'H' | 'tunnelLen'>): T.BufferGeometry {
+  const cols = columns(tier, spec.H), rows = waveRows(tier), net = seaNet(tier), N = net.z.length, C = cols.length, first = rows.length * C, pos = new Float32Array((first + net.x.length * N) * 3);
+  if (pos.length / 3 > 65535) throw new Error('surf wave: too many points for its index');
   rows.forEach(([k, e], r) => cols.forEach((D, c) => pos.set([k, D, e], (r * C + c) * 3)));
-  // beach side first: what is near hides what is behind before that is drawn
-  for (let r = rows.length - 2; r >= 0; r--) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1, k0 = rows[r][0], k1 = rows[r + 1][0], D0 = cols[c], D1 = cols[c + 1];
-    const part = k1 <= 38 || D0 > 1 || D1 < -L - 4.2 ? 2 : k0 >= 70 && k1 <= 92 && D1 < -1.55 && D0 > -L - 1.35 ? 0 : k0 >= 70 ? 3 : 1; parts[part].push(a, b, d, b, e, d); }
   // the open sea: a net that goes with the lens (close by it is fine, far off wide); where the wave stands it dives under it
   net.x.forEach((o, i) => net.z.forEach((z, c) => pos.set([o, z, net.step[i]], (first + i * N + c) * 3)));
-  for (let i = net.x.length - 2; i >= 0; i--) for (let c = 0; c < N - 1; c++) { const a = first + i * N + c, b = a + 1, d = a + N, e = d + 1; parts[2].push(a, b, d, b, e, d); }
-  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); for (const p of [0, 1, 3, 2]) { geo.addGroup(idx.length, parts[p].length, p); for (const i of parts[p]) idx.push(i); } geo.setIndex(idx);
+  const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.userData.wall = first;
+  geo.setIndex(new T.BufferAttribute(new Uint16Array(waveParts(tier, spec.tunnelLen).index.length), 1)); partWave(geo, tier, spec.tunnelLen);
   return geo;
 }
 
 const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}${EDGE_GLSL}
-uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm;uniform vec3 uLow,uMid;uniform mediump vec3 uDeep,uBody;varying mediump vec4 vAir;
+uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm;uniform vec3 uLow,uMid;uniform mediump vec3 uDeep,uBody;varying mediump vec4 vAir;
 varying vec3 vP,vN,vFl,vI,vT,vBd;varying vec4 vFo;uniform sampler2D uRipple;
 void main(){
- float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=0.,t=position.x/96.,sink=0.;int k=int(position.x+.01);bool net=position.z>0.;
+ float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=0.,t=position.x/96.,sink=0.,tuck=0.;int k=int(position.x+.01);bool net=position.z>0.;
  if(net){// a corner of the sea net: on the seaward or on the beach side of the wave, else under it
-  D=(uLens.y+position.y)*dir/H;float b0=waveStage(D,L),i0=min(floor(b0),3.),f0=b0-i0;int s0=int(i0+.5);f0=f0*f0*(3.-2.*f0);
+  D=(uLens.y*dir+position.y)/H;/* mirrored with the wave: else its triangles turn their backs and the sea is gone */float b0=waveStage(D,L),i0=min(floor(b0),3.),f0=b0-i0;int s0=int(i0+.5);f0=f0*f0*(3.-2.*f0);
   float x=uLens.x+position.x,back=mix(texelFetch(uWaveTab,ivec2(0,s0),0).x,texelFetch(uWaveTab,ivec2(0,s0+1),0).x,f0)*H,front=mix(texelFetch(uWaveTab,ivec2(96,s0),0).x,texelFetch(uWaveTab,ivec2(96,s0+1),0).x,f0)*H;
-  if(x<=back){k=0;e=x-back;}else if(x>=front){k=96;e=x-front;}else if(x-back<position.z){k=0;e=.04*H;sink=.001*H;}else if(front-x<position.z){k=96;e=-.04*H;sink=.001*H;}/* the two meet almost edge to edge: deeper under it one looked into the step from low over the water, a dark line right across the sea */else{k=x-back<front-x?0:96;e=x-(k==0?back:front);sink=1.4*H;}
+  if(x<=back){k=0;e=x-back;}else if(x>=front){k=96;e=x-front;}else if(x-back<position.z){k=0;e=.04*H;sink=.001*H;}else if(front-x<position.z+${T3(TUCK.wide)}*H){k=96;e=-min(${T3(TUCK.reach)}+${T3(TUCK.per)}*abs(position.y),${T3(TUCK.most)})*H;sink=-${T3(TUCK.slope)}*e+${T3(TUCK.under)}*H;tuck=1.;}/* the edge of the wave bends along the crest and the net has straight pieces: tucked under by a hand's width only, slits opened between them and showed the bare reef, a reddish band with a dark edge. It reaches far under now, down the slope of the wave's own floor; and more than one row of the net is tucked: next to a corner that was dropped deep the cell fell away and left a wedge *//* the two meet almost edge to edge: deeper under it one looked into the step from low over the water, a dark line right across the sea */else{k=x-back<front-x?0:96;e=x-(k==0?back:front);sink=1.4*H;}
   t=float(k)/96.;}
  float b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f),hi=waveCrest(D,L);int s=int(i+.5);
  vec4 A=texelFetch(uWaveTab,ivec2(k,s),0),B=texelFetch(uWaveTab,ivec2(k,s+1),0),c=mix(A,B,g),q=mix(texelFetch(uWaveArc,ivec2(k,s),0),texelFetch(uWaveArc,ivec2(k,s+1),0),g);
@@ -108,7 +128,7 @@ void main(){
  vec2 zz=(B.xy-A.xy)*6.*f*(1.-f)*waveStageSlope(D,L)*dir;if(!net){vec2 bent=waveBend(D,t,L,c.x,c.z);zz.x=zz.x*bent.y+bent.x*dir;}zz.y=zz.y*hi+c.y*waveCrestSlope(D,L)*dir;
  vec2 tt=vec2(c.z,c.w*hi);vec3 N=normalize(vec3(-tt.y,tt.x,zz.x*tt.y-zz.y*tt.x)),P=vec3(c.x*H,c.y*hi*H,dir*D*H);
  vec4 swell=vec4(0.);
- if(net){P.x+=e;float away=length(vec2(P.x-uLens.x,P.z-uLens.y)),fall=exp(-abs(e)/(1.2*H));swellAt(P.x,uRun.z+P.z,D*H,H,L,dir,1.-smoothstep(25.,45.,away));
+ if(net){P.x+=e;float away=length(vec2(P.x-uLens.x,P.z-uLens.y)),fall=max(tuck,exp(-abs(e)/(1.2*H)));swellAt(P.x,uRun.z+P.z,D*H,H,L,dir,1.-smoothstep(25.,45.,away));
   P.y=P.y*fall+swY-sink;N=normalize(mix(vec3(0.,1.,0.),N,fall)+vec3(-swX,0.,-swZ));float cap=1.-smoothstep(.15,1.,abs(swV));if(swK==0.)cap=0.;swell=vec4(cap,swD,swV,swK);}
  float z=uRun.z+P.z,tip=q.w*H,w6=6.2831853/${WRAP}.;
  // the lip is alive: it swells, thins and tears along the crest (only near the tip, where nobody rides)
@@ -131,7 +151,9 @@ vI=vec3(t,b,q.y*H);if(!net){vFo.w*=1.-.2*uForm[2].w;vI.z=mix(vI.z,.7*H,uForm[2].
   float foam=swell.w>0.?max(brk*exp(-pow((v-.12)/.34,2.))*1.05,smoothstep(-1.,-7.,swell.y)*smoothstep(-60.,-14.,swell.y)*exp(-pow((v+.75)/.5,2.))*.55):smoothstep(-1.5,-6.,swell.y)*exp(-pow((v-.1)/.55,2.))*.3;
   vFo.x=max(vFo.x*(1.-swell.x),foam*smoothstep(1.,.75,abs(v)));/* nothing of a swell may begin with a step at its edge */}vT=vec3(net?normalize(vec2(1.,-N.x/N.y)):normalize(tt),D);vN=N;
  vec4 wp=modelMatrix*vec4(P,1.);vP=wp.xyz;
- {float dist=distance(cameraPosition,vP);vec3 air=mix(uLow,uBody,.45);air=mix(air,mix(mix(uLow,uMid,.55),uDeep,.58),min(uCalm*2.,1.));air=mix(air,uLow,smoothstep(250.,1500.,dist)*.8);vAir=vec4(air,(1.-exp(-dist*mix(.0021,.0034,uCalm)))*mix(.75,.96,smoothstep(150.,1200.,dist)));}gl_Position=projectionMatrix*viewMatrix*wp;}
+ {float dist=distance(cameraPosition,vP);vec3 air=mix(uLow,uBody,.45);air=mix(air,mix(mix(uLow,uMid,.55),uDeep,.58),min(uCalm*2.,1.));air=mix(air,uLow,smoothstep(250.,1500.,dist)*.8);vAir=vec4(air,(1.-exp(-dist*mix(.0021,.0034,uCalm)))*mix(.75,.96,smoothstep(150.,1200.,dist)));}{// Round everybody on a board the water counts as lying up to half a metre further off: it is drawn as flat pieces, which reach over the round true surface and cut the board (owner, Dec 23). Nothing moves on the screen.
+  vec4 e=viewMatrix*wp;gl_Position=projectionMatrix*e;float off=0.;for(int i=0;i<3;i++){vec3 g=wp.xyz-uNear[i].xyz;off=max(off,uNear[i].w*smoothstep(36.,6.,dot(g,g)));}
+  if(off>0.&&e.z<-.2){e.z-=min(off,-e.z*.25);vec4 f=projectionMatrix*e;gl_Position.z=f.z/f.w*gl_Position.w;}}}
 `;
 
 const FRAG = `precision highp float;
@@ -294,18 +316,40 @@ void main(){
  mediump vec3 rt=sqrt(max(col,0.));gl_FragColor=vec4(rt*(1.138-.138*rt),1.);
 }`;
 
+/** The same mesh for a tunnel of another length: which triangles get which shader. */
+export function partWave(geo: T.BufferGeometry, tier: SurfTier, L: number): void {
+  const cut = waveParts(tier, L), index = geo.index!; (index.array as Uint16Array).set(cut.index); index.needsUpdate = true; geo.groups = cut.groups;
+}
+/** The same mesh for a wave of another height: only the places of its columns are written, so nothing is made or thrown away while a wave comes. */
+export function stretchWave(geo: T.BufferGeometry, tier: SurfTier, H: number): void {
+  const at = geo.getAttribute('position') as T.BufferAttribute, a = at.array, cols = columns(tier, H), C = cols.length, n = geo.userData.wall as number;
+  for (let i = 0; i < n; i++) a[i * 3 + 1] = cols[i % C];
+  at.clearUpdateRanges(); at.addUpdateRange(0, n * 3); at.needsUpdate = true;
+}
+
 export class SurfWave {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial[]>;
-  private tab: T.DataTexture; private arc: T.DataTexture;
+  private tab: T.DataTexture; private arc: T.DataTexture; private drawn = ''; private high: number; private long: number;
   constructor(private U: SurfUniforms, private tier: SurfTier, spec: WaveSpec, light: readonly [number, number]) {
     const mat = [1, 0, 2, 3].map(PART => new T.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, defines: { TWO: tier === 2 ? 0 : 1, PART } }));
     const data = (n: number) => { const t = new T.DataTexture(new Float32Array(WAVE_ROWS * WAVE_STAGES * n), WAVE_ROWS, WAVE_STAGES, T.RGBAFormat, T.FloatType); return t; };
-    this.tab = data(4); this.arc = data(4); U.uWaveTab.value = this.tab; U.uWaveArc.value = this.arc;
+    this.high = spec.H; this.long = spec.tunnelLen; this.tab = data(4); this.arc = data(4); U.uWaveTab.value = this.tab; U.uWaveArc.value = this.arc;
     this.mesh = new T.Mesh(waveGeometry(tier, spec), mat); this.mesh.frustumCulled = false; this.mesh.name = 'surf-wave';
     this.setSpec(spec, light);
   }
   get triangles() { return this.mesh.geometry.index!.count / 3; }
   setSpec(spec: WaveSpec, light: readonly [number, number]) {
+    const form = spec.hollow + '/' + light; if (form !== this.drawn) { this.drawn = form; this.curves(spec, light); }
+    this.U.uWaveTab.value = this.tab; this.U.uWaveArc.value = this.arc;
+    this.U.uWave.value.set(spec.H, spec.tunnelLen, spec.dir, spec.peelSpeed / waveSpeed(spec.H));
+    this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6;
+    this.U.uBig.value.set(Math.max(1.4, .8 * spec.H), Math.min(1.8, Math.max(.5, .25 * spec.H)), spec.H > 5 ? 2 : 1, Math.max(3, Math.round((18 * 2.6) / spec.H))); // sixths: every tile still wraps at WRAP
+    for (const m of this.mesh.material) m.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
+    if (spec.tunnelLen !== this.long) { this.long = spec.tunnelLen; partWave(this.mesh.geometry, this.tier, spec.tunnelLen); }
+    if (spec.H !== this.high) { this.high = spec.H; stretchWave(this.mesh.geometry, this.tier, spec.H); }
+  }
+  /** The five curves and the light in them, as pictures: only when the curve or the light is another one. */
+  private curves(spec: WaveSpec, light: readonly [number, number]) {
     const table = waveTable(spec.hollow), A = this.arc.image.data as unknown as Float32Array, sun = sunPaths(spec.hollow, { x: light[0], y: light[1] });
     (this.tab.image.data as unknown as Float32Array).set(table.data);
     const tip = 0.525 * (WAVE_ROWS - 1), k0 = Math.floor(tip), f = tip - k0;
@@ -314,12 +358,7 @@ export class SurfWave {
       const away = table.arc[o + k] - at, w = Math.max(0, 1 - Math.abs(away) / .62), low = s === 3 ? table.data[(o + k0) * 4 + 1] + .10 : 0;
       A.set([table.arc[o + k], sun[o + k], low * w * w * (3 - 2 * w), away], (o + k) * 4);
     } }
-    this.tab.needsUpdate = this.arc.needsUpdate = true; this.U.uWaveTab.value = this.tab; this.U.uWaveArc.value = this.arc;
-    this.U.uWave.value.set(spec.H, spec.tunnelLen, spec.dir, spec.peelSpeed / waveSpeed(spec.H));
-    this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6;
-    this.U.uBig.value.set(Math.max(1.4, .8 * spec.H), Math.min(1.8, Math.max(.5, .25 * spec.H)), spec.H > 5 ? 2 : 1, Math.max(3, Math.round((18 * 2.6) / spec.H))); // sixths: every tile still wraps at WRAP
-    for (const m of this.mesh.material) m.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
-    this.mesh.geometry.dispose(); this.mesh.geometry = waveGeometry(this.tier, spec);
+    this.tab.needsUpdate = this.arc.needsUpdate = true;
   }
   dispose() { this.mesh.geometry.dispose(); this.mesh.material.forEach(m => m.dispose()); this.tab.dispose(); this.arc.dispose(); }
 

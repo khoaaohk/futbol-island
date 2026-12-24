@@ -22,6 +22,6 @@ export function lateGuard(gap:number){let late=0,n=0;return(ms:number)=>{if(ms>2
 export const onLeave=(phase:string):'now'|'later'|'no'=>phase==='play'?'now':phase==='in'?'later':'no';
 export type Visit={rides:number;points:number;/** s, the longest */tunnel:number};
 /** What The Point says when you are back: the best ride of this visit, nothing without one. */
-export const bestLine=(v:Visit|null|undefined)=>{if(!v||v.rides<1)return '';const tube=v.tunnel>=.3?`${v.tunnel.toFixed(1)} s in the tunnel`:'';return v.points>0?`Best ride: ${Math.round(v.points).toLocaleString('en-US')} points${tube?`, ${tube}`:''}`:tube?`Best ride: ${tube}`:'';};
+export const bestLine=(v:Visit|null|undefined)=>{if(!v||v.rides<1)return '';const tube=v.tunnel>=.3?`${v.tunnel.toFixed(1)} s in the tunnel`:'';return v.points>0?`Best ride: ${String(Math.round(v.points)).replace(/\B(?=(\d{3})+$)/g,',')/* as points() in rideCoach.ts: no language tables in a ride */} points${tube?`, ${tube}`:''}`:tube?`Best ride: ${tube}`:'';};
 /** The ride's own count as the island says it. */
 export const visitOf=(b:{rides:number;points:number;tunnel:number}|null|undefined):Visit|null=>b&&b.rides>0?{rides:b.rides,points:b.points,tunnel:b.tunnel}:null;

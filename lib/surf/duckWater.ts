@@ -118,7 +118,7 @@ void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 o=vK.xy;
  // it never ends in an edge: where it turns away from the eye it melts into the water
  float turn=smoothstep(.0,.38,abs(dot(v,n))+.10*(s.x+s.y));
  gl_FragColor=vec4(w,mix(.54+.26*mirror+.24*in_+.12*sh+.12*lit,.15+.10*lit,see)*turn*smoothstep(-.03,.24,vF.z)/* no edge where the wall runs out over the reef */*smoothstep(.12,.75,L)*(1.-smoothstep(2.+.30*uWave.x,3.6+.62*uWave.x,L))/* only the wall you are in: the far side of the lip and the sea out there would lie over it as grey panels */);${FINISH}}`}),skin=new T.Mesh(mesh.geometry,clear);skin.frustumCulled=false;skin.name='duck-skin';skin.renderOrder=4;
- return{mesh,skin,/** The mesh follows the size of the wave. */size(h:number){if(Math.abs(h-H)<.01)return;H=h;mesh.geometry.dispose();skin.geometry=mesh.geometry=bellyGeometry(h);},dispose(){mesh.geometry.dispose();mat.dispose();clear.dispose();}};}
+ return{mesh,skin,/** The mesh follows the size of the wave. */size(h:number){if(Math.abs(h-H)<.01)return;H=h;if(!mesh.geometry.index){mesh.geometry.dispose();skin.geometry=mesh.geometry=bellyGeometry(h);return;}/* the same mesh, only its columns move: nothing is made anew as you go under */const at=mesh.geometry.getAttribute('position') as T.BufferAttribute,a=at.array,cols=columns(2,h),C=cols.length;for(let i=0;i<at.count;i++)a[i*3+1]=cols[i%C];at.needsUpdate=true;},dispose(){mesh.geometry.dispose();mat.dispose();clear.dispose();}};}
 
 /** Where a parcel of white water is: thrown down where the lip lands, dragged under, up again behind the wave. `a` = four dice. Returns place and (age, strength). */
 const PLUME=`${WAVE_GLSL}uniform vec4 uWave,uRun;uniform vec3 uOff;

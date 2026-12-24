@@ -19,11 +19,17 @@ const SEA_FILE='/audio/sand/waves-1.m4a',SEA_FROM=.25,SEA_LONG=16;
 const BAR=[261.6,293.7,329.6,392,440,523.3,587.3,659.3,784,880];
 const clamp=(v:number,a=0,b=1)=>v<a?a:v>b?b:v;
 
+const hiss=new Map<number,Float32Array[]>();
+/** Three seconds of soft noise, left and right. Worked out once, before the first picture: on the first touch it stopped the page just as the first wave came (9 ms on the Mac itself, more on a phone). */
+export function surfNoise(rate:number){let q=hiss.get(rate);if(q)return q;const len=Math.floor(rate*3);q=[0,1].map(ch=>{const d=new Float32Array(len);let a=0,b=0,e=0,s=ch*7919+17;for(let i=0;i<len;i++){s=s*16807%2147483647;const w=s/1073741823.5-1;a=.997*a+w*.03;b=.963*b+w*.07;e=.57*e+w*.1;d[i]=(a+b+e+w*.02)*1.6;}
+  const k=Math.floor(rate*.15);for(let i=0;i<k;i++){const u=i/k;d[i]=d[i]*u+d[len-k+i]*(1-u);}return d;});hiss.set(rate,q);return q;}// the loop's seam is mixed over
+/** What phones play at; another device works its noise out at the first touch. */
+export const USUAL_RATE=48000;
+
 /** Everything between the noise and the ear, for any context (the page's, or one that renders to a file in the check). */
 export function buildSurfSound(c:BaseAudioContext){
  const len=Math.floor(c.sampleRate*3),noise=c.createBuffer(2,len,c.sampleRate);
- for(let ch=0;ch<2;ch++){const d=noise.getChannelData(ch);let a=0,b=0,e=0,s=ch*7919+17;for(let i=0;i<len;i++){s=s*16807%2147483647;const w=s/1073741823.5-1;a=.997*a+w*.03;b=.963*b+w*.07;e=.57*e+w*.1;d[i]=(a+b+e+w*.02)*1.6;}
-  const k=Math.floor(c.sampleRate*.15);for(let i=0;i<k;i++){const u=i/k;d[i]=d[i]*u+d[len-k+i]*(1-u);}}// the loop's seam is mixed over
+ surfNoise(c.sampleRate).forEach((d,ch)=>noise.getChannelData(ch).set(d));
  const gain=(v:number,to:AudioNode)=>{const g=c.createGain();g.gain.value=v;g.connect(to);return g;},filter=(type:BiquadFilterType,f:number,q:number,to:AudioNode)=>{const n=c.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=q;n.connect(to);return n;};
  const limit=c.createDynamicsCompressor();limit.threshold.value=-14;limit.ratio.value=8;limit.attack.value=.004;limit.release.value=.2;limit.connect(c.destination);
  const out=gain(0,limit),curtain=filter('lowpass',14000,.3,out);
@@ -87,6 +93,7 @@ export function buildSurfSound(c:BaseAudioContext){
 
 /** `live` (the island): silent until it says yes; the ride is made while the player still walks about the deck. */
 export function createRideAudio(may:()=>boolean=()=>true){
+ if(isSoundEnabled())surfNoise(USUAL_RATE);
  let c:AudioContext|null=null,g:ReturnType<typeof buildSurfSound>|null=null,closed=false,since=0,check=0,rest=3,level=0;
  const wanted=()=>isSoundEnabled()?ISLAND_SFX_MASTER*getSoundVolume():0,EVENTS=['pointerdown','pointerup','touchend','keydown'] as const;
  const touch=()=>{if(closed||!may()||document.hidden||wanted()<=0)return;

@@ -12,13 +12,15 @@ import {sunkBy} from './rideFloat';
 import type {SurfWorld} from './surfWorld';
 type State=RideSim['state'];
 export function createDuckHost(world:SurfWorld,surfer:ReturnType<typeof createSurfer>){
- const lens=createDuckCamera(),audio=createDuckAudio(),ringOut={k:0,now:false};let under:DuckWorld|null=null,failed=false,was=false,fell=false;let shot:Shot|null=null,glass:ReturnType<typeof createDrops>|null=null;
+ const lens=createDuckCamera(),audio=createDuckAudio(),ringOut={k:0,now:false};let under:DuckWorld|null=null,failed=false,was=false,fell=false;let shot:Shot|null=null,glass:ReturnType<typeof createDrops>|null=createDrops(world.scene)/* made now: at its first use it stopped the slow motion */;
  /** After a fall: the same water runs over the glass, and for half a second you are seen under it. */
  const below=(S:State)=>S.phase==='back'&&S.below>0&&!!under?.ready,after=(S:State)=>!!under?.ready&&(S.phase==='fall'&&S.cover>0||S.phase==='back'&&(S.below>0||S.pt<.32));
  return{/** rideShot.ts: may the lens go through the wall (the picture under water is there)? */get canPass(){return !!under?.ready;},/** Its flight begins here. */arrive(S:State){under?.dive(S,true);},pass(s:Shot){shot=s;},lens,get world(){return under;},
   event(e:RideEvent,k:number,S:State,_friends:T.Object3D){if(e==='duckDown'){if(under?.ready)under.dive(S);surfer.burst(S,18,2.4);}else if(e==='duckUp'){surfer.burst(S,k>.5?46:26,3.4);}},
   /** Slow water while the wave rolls over: the moment you dive for. */
   pace:(S:State)=>1-.54*Math.min(1,Math.max(S.duck.over*1.3,S.duck.passed||S.duck.k<.5?0:(.7-S.duck.lead)*2))*(S.duck.rolled>.3?.4:1),
+  /** Things of the under-water picture made before the first picture, while the page waits anyway. False = all made. */
+  spare(){if(failed)return false;try{return(under??=createDuckWorld(world,surfer.root)).make();}catch(e){failed=true;console.warn('duck: no under-water picture',e);return false;}},
   move(C:Parameters<typeof lens.update>[0],S:State,dt:number,aspect:number,calm:boolean){
    if(!failed&&(S.phase==='sit'||S.phase==='paddle')&&S.time>.15&&!under?.ready)try{(under??=createDuckWorld(world,surfer.root)).prepare(S);}catch(e){failed=true;console.warn('duck: no under-water picture',e);}
    lens.update(C,S,dt,aspect,calm,-floorOf(S.spec.H),!!under?.ready);},

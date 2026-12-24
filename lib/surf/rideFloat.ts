@@ -17,7 +17,7 @@ export function floatOn(b:{pos:Vec3Like;normal:Vec3Like;nose?:Vec3Like},S:Pick<S
  const y=seaHeight(x,z,S,sea),along=(seaHeight(x+fx*L,z+fz*L,S,sea)-seaHeight(x-fx*L,z-fz*L,S,sea))/(2*L),across=(seaHeight(x-fz*W,z+fx*W,S,sea)-seaHeight(x+fz*W,z-fx*W,S,sea))/(2*W);
  const sx=along*fx-across*fz,sz=along*fz+across*fx,m=1/Math.hypot(sx,1,sz);b.pos.y=y||1e-6;b.normal.x=-sx*m;b.normal.y=m;b.normal.z=-sz*m;}
 /** How deep the board lies (1 = 5 cm below its resting place) and how far the nose stands up (rad), by what you do. The tail may dip, the deck stays dry. */
-export function draught(S:Pick<State,'phase'|'pt'>){return S.phase==='air'||S.phase==='fall'||S.phase==='back'?0:S.phase==='sit'||S.phase==='kickout'&&S.pt>.6?.15:S.phase==='paddle'?.2:1;}
+export function draught(S:Pick<State,'phase'|'pt'>){return S.phase==='air'||S.phase==='fall'||S.phase==='back'?0:S.phase==='sit'||S.phase==='kickout'&&S.pt>.6?.4:S.phase==='paddle'?.2:1;}
 export const noseUp=(S:Pick<State,'phase'|'pt'>,sunk:number)=>S.phase==='sit'||S.phase==='kickout'&&S.pt>.6?.02:.055*sunk;
 const ALONG=[.85,.5,.1,-.3,-.62,-.9],LOW=[.035,.032,.03,.03,.028,.012];
 /** Metres the board has to come up along its own up so that its deck stays over the water everywhere but at the end of the tail. */

@@ -14,6 +14,17 @@ The Point (80, -430), the sea to z -560 and the move into the ride. Football pur
 - Done from the dive, the wave, a fall or slow motion closes over a still copy of the last surf picture; the ride does not run on the way back.
 - Checks: `tests/surf-isle.cjs`. GPU cost, a real phone and heat: NOT measured.
 
+## Surf: single slow pictures (Dec 23 2026, branch `surf-deep`, local, not deployed)
+
+Measured with `scripts/surf/stutter.cjs` (headless Chrome, 390 x 760, CPU slowed 6 times, script time only). A slowed Mac is not an iPhone: shader
+finishing, uploads and garbage collection cost other amounts there. Rules that came out of it:
+- A new wave makes no mesh, table or texture anew: `stretchWave`, foam, mist and the wave seen from below move the columns they have (`tests/surf-stretch.cjs`).
+  Index lists per tunnel length and sun paths per hollow are worked out at load. A new tunnel length or hollow must be added to `TUNNELS` / `HOLLOWS`.
+- Everything that can appear in a ride is drawn once into 2 x 2 pixels before the first picture (`everything()`); a hidden thing counts too.
+- The under-water world is built in pieces while you wait, one shader asked at a time, each drawn once before it is needed, and it pauses as a wave arrives.
+- No `toLocaleString` or `Intl` in a ride: the first call loads language tables (45 to 60 ms slowed). Use `points()` from rideCoach.ts.
+- Noise for the sound is worked out at load (48 kHz), not at the first touch or the first dive.
+
 ## Surf ride prototype (Dec 23 2026, branch `surf-ride`, lab page `/surf-lab` only, local, not deployed, no phone test)
 
 Bean, board, wake, spray, cameras and controls on the surf water (lib/surf/ride*.ts, components/surf/). Nothing in Town imports it. Football

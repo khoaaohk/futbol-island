@@ -30,5 +30,5 @@ export function seatBoard(s:RideSim['state'],at:Vec3Like,f:Vec3Like,n:Vec3Like,d
   const W=s.waveTime,h=s.t>.97?-.012:.012;waveAt(s.D,s.t,W,s.spec,o);waveAt(s.D,s.t+h,W,s.spec,w);const tx=(w.pos.x-o.pos.x)/h,ty=(w.pos.y-o.pos.y)/h,tz=(w.pos.z-o.pos.z)/h;waveAt(s.D+.03,s.t,W,s.spec,w);const dx=(w.pos.x-o.pos.x)/.03,dy=(w.pos.y-o.pos.y)/.03,dz=(w.pos.z-o.pos.z)/.03,a=tx*tx+ty*ty+tz*tz,b=tx*dx+ty*dy+tz*dz,c=dx*dx+dy*dy+dz*dz,det=a*c-b*b||1;
   for(let i=0;i<4;i++){const m=FEET[i],qx=at.x+f.x*m-o.pos.x,qy=at.y+f.y*m-o.pos.y,qz=at.z+f.z*m-o.pos.z,x=qx*tx+qy*ty+qz*tz,y=qx*dx+qy*dy+qz*dz,t=Math.max(0,Math.min(1,s.t+(x*c-y*b)/det));waveAt(s.D+(y*a-x*b)/det,t,W,s.spec,w);
    const up=w.normal,k=Math.max(.35,up.x*n.x+up.y*n.y+up.z*n.z),over=((w.pos.x-at.x-f.x*m)*up.x+(w.pos.y-at.y-f.y*m)*up.y+(w.pos.z-at.z-f.z*m)*up.z)/k;need=Math.max(need,over-deck+(i<2||quiet?.03:-.04));}}
- need=Math.min(need,.6);seat.lift+=(need-seat.lift)*(1-Math.exp(-dt*(need>seat.lift?40:9)));return seat.lift;
+ need=Math.min(need,.6);seat.lift+=(need-seat.lift)*(1-Math.exp(-dt*(need>seat.lift?40:quiet?16:9)));return seat.lift;
 }
