@@ -21,6 +21,8 @@ type Joints={pelvis:T.Object3D;torso:T.Object3D;lumbar:T.Object3D;chest:T.Object
 export function surferJoints(root:T.Object3D):Joints{const g=(n:string)=>{const o=root.getObjectByName(n);if(!o)throw new Error('surfer: no joint '+n);return o;},two=(n:string)=>[g('left-'+n),g('right-'+n)];
  return{pelvis:g('player-pelvis'),torso:g('armor-torso'),lumbar:g('player-lumbar'),chest:g('player-chest'),head:g('player-head'),hip:two('hip'),knee:two('knee'),ankle:two('ankle'),shoulder:two('shoulder'),elbow:two('elbow'),hand:two('hand')};}
 
+/** What a pose is told in, the board's frame (ground or water at y 0). */
+export type Hands={body(x:number,y:number,z:number,tilt:number,yaw:number,lean:number,roll:number,bend:number):void;foot(i:number,x:number,y:number,z:number,yaw:number,pitch:number):void;hand(i:number,x:number,y:number,z:number):void;head(x:number,y:number,z:number):void;/** on the belly, arms digging */lying(stroke:number,ready:number):void};
 const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1);
 const q1=new T.Quaternion(),q2=new T.Quaternion(),qp=new T.Quaternion(),qc=new T.Quaternion(),qi=new T.Quaternion(),qj=new T.Quaternion(),pel=new T.Vector3(),che=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3(),pole=new T.Vector3(),ex=new T.Vector3(),ey=new T.Vector3(),ez=new T.Vector3(),m=new T.Matrix4();
 
@@ -31,7 +33,7 @@ export function createSurferPose(root:T.Object3D){
  const hand=(i:number,x:number,y:number,z:number)=>{const o=i?A1:A0;t[o]=x;t[o+1]=y;t[o+2]=z;};
  const body=(x:number,y:number,z:number,tilt:number,yaw:number,l:number,roll:number,bend:number)=>{t[PX]=x;t[PY]=y;t[PZ]=z;t[TILT]=tilt;t[YAW]=yaw;t[LEAN]=l;t[ROLL]=roll;t[BEND]=bend;t[TWIST]=0;t[HX]=0;t[HY]=0;t[HZ]=0;};
 
- /** DUCK hook. */const hands={body,foot,hand,head:(x:number,y:number,z:number)=>{t[HX]=x;t[HY]=y;t[HZ]=z;}},turned=(q:0|1|2)=>t[HX+q];
+ /** DUCK hook, PADDLE hook. */const hands={body,foot,hand,lying,head:(x:number,y:number,z:number)=>{t[HX]=x;t[HY]=y;t[HZ]=z;}},turned=(q:0|1|2)=>t[HX+q];
  function sitting(s:State,calm:number){const sway=calm*Math.sin(clock*1.3)*.05;
   body(0,DECK+.2,-.12,-.06+sway*.5,0,.08,sway,.05);foot(0,-.45,-.25+calm*.025*Math.sin(clock*2.1),.17+calm*.13*Math.sin(clock*1.7),-.25,.4+calm*.25*Math.sin(clock*1.7+.6));foot(1,.45,-.25-calm*.025*Math.sin(clock*2.1),.17-calm*.13*Math.sin(clock*1.7+.5),.25,.4-calm*.25*Math.sin(clock*1.7+1.1));/* the legs swing gently in the water */
   hand(0,-.25,DECK+.2,.32);hand(1,.25,DECK+.2,.32);t[HY]=.28*calm*Math.sin(clock*.55);t[HX]=-.08;
@@ -114,9 +116,9 @@ export function createSurferPose(root:T.Object3D){
  let caveS=0;
  return{joints:J,
   /** `upX`, `upZ`: where the sky is, seen from the board (roll and pitch the body gives back, rad). */
-  update(s:State,dt:number,dir:number,upRoll:number,upPitch:number,reduced:boolean,own=false/** seen through the surfer's own eyes: the hands low and ahead, never an arm across the lens */,touch=0/** 0..1: the back hand is in the wall, at `at` (this body's own frame); `leaning` = metres the hips go towards it */,at?:T.Vector3,leaning=0){
+  update(s:State,dt:number,dir:number,upRoll:number,upPitch:number,reduced:boolean,own=false/** seen through the surfer's own eyes: the hands low and ahead, never an arm across the lens */,touch=0/** 0..1: the back hand is in the wall, at `at` (this body's own frame); `leaning` = metres the hips go towards it */,at?:T.Vector3,leaning=0,/** PADDLE hook (paddleActor.ts): somebody else says where hands, feet and body want to be, and how fast */fill?:(h:Hands)=>number){
    dt=Math.min(dt,.05);clock+=dt*(reduced?.5:1);springs(s,dt);let quick=11;
-   switch(s.phase){
+   if(fill)quick=fill(hands);else switch(s.phase){
     case'sit':sitting(s,reduced?0:1);quick=6;if(s.duck?.t){duckShake(s,hands,turned);if(s.pt<1.1)quick=s.pt<.35?9:26;}/* DUCK hook */break;
     case'duck':duckPose(s,DECK,clock,reduced?.4:1,hands);quick=s.duck.t<.3?17:20;break;// DUCK hook
     case'paddle':lying(clamp(s.paddling*1.3,.25,1),0);quick=9;break;

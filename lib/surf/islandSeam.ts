@@ -2,9 +2,9 @@
  * SURF-ISLE (Dec 23 2026): the sums of the move between the island and the ride. Pure, no three.js (tests/surf-isle.cjs).
  * The two worlds are laid over each other: the surfer's place in the ride (it moves all the time) always lies on one fixed place in the
  * island's sea, turned so that the ride looks the way the island's camera looked. Both are drawn with the SAME camera, so the horizon,
- * the sea and the surfer agree while one picture opens inside the other.
+ * the sea and the surfer agree while one picture turns into the other. What the player and the lens do on the way: paddleOut.ts.
  */
-export const SEAM={/** seconds in and out */in:1.75,out:1.05,/** the hop into the water (share of `in`) */hop:[.05,.48],/** the ring of new water opens (share of `in`) */open:[.3,.98],sea:-.43,/** m: the camera rises over the gate and down on the other side */over:5.2} as const;
+export const SEAM={/** the island's sea level, m */sea:-.43} as const;
 export const ease=(u:number)=>u<=0?0:u>=1?1:u*u*u*(u*(u*6-15)+10);
 export const part=(t:number,[a,b]:readonly [number,number]|readonly number[])=>Math.max(0,Math.min(1,(t-a)/(b-a)));
 export type V={x:number;y:number;z:number};
