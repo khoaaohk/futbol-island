@@ -117,13 +117,13 @@ const LIGHT=/* glsl */`
 uniform vec3 uSf[22];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFroth;
 const float RY=${UW_SURFACE.toFixed(3)};
 /** 1 at sunset (uSf[12].x = calm: 0 day, .5 sunset, .75 night). */
-float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));}
+float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));} float DK;/* set once at the top of main */
 /** The light net the waves throw on the bed: two slow copies of one picture, bright where both have a line. */
 float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,a=texture2D(uFroth,q+t*vec2(.012,.008)).a,b=texture2D(uFroth,vec2(q.y,-q.x)*.83+t*vec2(-.010,.012)).a;return min(a,b)*1.7+min(max(a,b),.4)*.34;}
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
-vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.26,.050,.030),vec3(.27,.062,.035),dusk())*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.95,1.25),vec3(1.,.95,1.1),dusk());}
+vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.26,.050,.030),vec3(.27,.062,.035),DK)*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.95,1.25),vec3(1.,.95,1.1),DK);}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
- vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=dusk();return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.72,1.36,1.38),w));}
+ vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=DK;return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.72,1.36,1.38),w));}
 `;
 const BED_V=(floor:number)=>/* glsl */`
 uniform sampler2D uIsleTex;uniform vec4 uIsleBox;uniform float uIsle;varying vec3 vP;
@@ -131,7 +131,7 @@ vec4 isle(vec2 xz){vec2 uv=(xz-uIsleBox.xy)/uIsleBox.zw;vec4 s=texture2D(uIsleTe
 void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;if(position.y>-.01)p.y-=.05+${floor.toFixed(2)}*(1.-exp(-max(isle(p.xz).r,0.)/3.4));vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
 const BED_F=(floor:number)=>LIGHT+REEF_WIN_GLSL+/* glsl */`
 uniform sampler2D uIsleTex,uReefMap,uSkin;uniform vec4 uIsleBox;uniform vec2 uReefAt;uniform float uIsle;varying vec3 vP;
-void main(){
+void main(){DK=dusk();
  vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,0.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
  float d=f.r,h=min(RY-vP.y,.05+${floor.toFixed(2)}*(1.-exp(-max(d,0.)/3.4))),c=net(q)*smoothstep(.1,1.,h);
  vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
@@ -144,7 +144,8 @@ void main(){
  col=under(col,vP,h);
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
  float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));sea*=1.-smoothstep(2.36,2.56,f.a)*vec3(.62,.42,.40);
- col=mix(col,sea,smoothstep(5.,24.,k)*.92);
+ // at sunset the bare sand lay as a brown bar behind the waves: there it takes the sea's own pale colour too, the light net and the corals stay (Dec 24)
+ col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.7-.3*c)*DK*(1.-on)*min(h,1.)));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;
@@ -160,7 +161,7 @@ void main(){
  vP=p;vN=normalize(mat3(instanceMatrix)*normal);vC=aM.x<.25?color:aM.x<.75?aB.rgb:instanceColor;vT=aM.yz;vS=vec4(aP.xy*length(instanceMatrix[0].xyz)*.62,aP.z>1.?.62:0.,aP.z>.3&&aP.z<1.?.40:0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace(/RYV/g,`(${UW_SURFACE.toFixed(3)})`);
 const CORAL_F=LIGHT+/* glsl */`
 uniform sampler2D uSkin;varying vec3 vP,vN,vC;varying vec4 vS;varying vec2 vT;
-void main(){vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
+void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  // the skin (one read, calm far off by its own small sizes): winding grooves on heads and fans, cups on plates and tubes, clouds of a second tone on all
  vec4 k=texture2D(uSkin,vS.xy,.4);float g=1.-vS.z*(1.-smoothstep(.22,.62,k.r))-vS.w*(.9-.9*k.g+.5*sin(length(vS.xy)*21.+k.b*5.));
  vec3 alb=vC*mix(vec3(.94,.80,1.02),vec3(1.10,1.14,.96),k.b);alb=mix(alb,vec3(1.,.90,.76),vT.x*.55);alb=mix(alb*vec3(.50,.36,.40),alb*1.24,g);
