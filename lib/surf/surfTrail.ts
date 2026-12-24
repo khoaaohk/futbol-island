@@ -18,12 +18,12 @@ export interface SurfTrailInput {
 }
 
 const VERT = `attribute vec4 aWake;varying vec4 vK;varying vec3 vP;void main(){vK=aWake;vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`;
-const FRAG = `precision highp float;varying vec4 vK;varying vec3 vP;uniform sampler2D uFlow;uniform vec3 uFoam,uShade,uLow,uBody;uniform vec4 uBig;${SKY_GLSL.replace('uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;', 'uniform vec3 uSun,uSunCol,uMid,uZenith,uGlow;')}
-void main(){float s=vK.x,age=vK.y,k=vK.z,m=vK.w/uBig.z;vec4 f=texture2D(uFlow,vec2(s*.22+.5,m/3.)),g=texture2D(uFlow,vec2(s*.55+.2,m/1.1)+.3);
- // young: a boiling white line; then two foamy edges with lace between; at last threads that let go one by one
- float side=1.-abs(s),young=exp(-age*9.),web=f.g*.62+g.g*.46,body=smoothstep(0.,.55,side+.55*(g.b-.5)),rim=smoothstep(.02,.22,side)*smoothstep(.85,.30,side);
- float dens=k*mix(mix(.30,.62,rim)*(1.-.75*age),.92*body,young),a=smoothstep(1.-dens-.16,1.-dens+.20,web)*smoothstep(0.,.14,side)*smoothstep(1.,.75,age)*min(k*3.,1.);if(a<.02)discard;
- float l=.30+.75*(g.b-.4)+.55*(f.b-.4)+.35*(web-.5);gl_FragColor=vec4(mix(uShade,uFoam,smoothstep(.10,.52,l))*mix(vec3(1.),uSunCol,.2),a*.94);
+const FRAG = `precision highp float;varying vec4 vK;varying vec3 vP;uniform sampler2D uFoamTex;uniform vec3 uFoam,uShade,uLow,uBody;uniform vec4 uBig;${SKY_GLSL.replace('uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;', 'uniform vec3 uSun,uSunCol,uMid,uZenith,uGlow;')}
+void main(){float s=vK.x,age=vK.y,k=vK.z,wide=(.11+.62*sqrt(max(age,0.)))*(uBig.z>1.5?1.5:1.);vec2 p=vec2(s*wide,vK.w);vec4 f=texture2D(uFoamTex,p/2.3+vec2(.2,.5)),g=texture2D(uFoamTex,vec2(p.x*.9-p.y*.5,p.x*.5+p.y*.9)+(f.xy-.5)*.12);
+ // broken froth from the start: clumps and holes, its sides eaten in unevenly; then two foamy edges with little between, at last flecks that let go one by one. Never a closed strip: it looked like paper
+ float side=1.-abs(s),h=f.b*.52+g.b*.48,web=f.a*.45+g.a*.55,old=smoothstep(.02,.40,age),rim=smoothstep(.0,.30,side)*smoothstep(.95,.35,side),in_=smoothstep(0.,mix(.95,.45,old),side+.9*(h-.5)+.5*(web-.45));
+ float d=k*mix(.62,mix(.10,.42,rim),old)+(h-.5)*1.5+(web-.45)*.8-.18-.62*(1.-in_)-.55*age,a=smoothstep(-.10,.26,d)*smoothstep(1.,.55,age)*smoothstep(0.,.22,side)*min(k*3.,1.)*mix(.92,.70,old);if(a<.02)discard;
+ float l=.42+1.1*(h-.5)+.55*((f.x-.5)+(g.y-.5));gl_FragColor=vec4(mix(mix(uShade,uBody,.25),mix(uShade,uFoam,.6+.4*smoothstep(.35,.85,l)),smoothstep(.0,.42,l)),a);
  #include <colorspace_fragment>
 }`;
 
