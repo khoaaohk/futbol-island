@@ -54,7 +54,9 @@ export const MAX_TRIANGLES=79000,MAX_DRAWS=42;
 export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={}){
  const isle=o.isle,home0=isle?pieceOf(isle.start.x+ORIGIN.x,isle.start.z+ORIGIN.z):null,phone=o.phone??(typeof matchMedia!=='undefined'&&matchMedia('(pointer: coarse)').matches),base=o.base??'/under/',events=o.onEvent??(()=>{});
  let tier:Tier=o.tier??0;const first=performance.now();
- const load=(i:number,j:number,early?:Promise<Response>)=>(early??fetch(`${base}${i}_${j}.bin`)).then(r=>{if(!r.ok)throw new Error('sea piece '+i+'_'+j+': '+r.status);return r.arrayBuffer();}).then(b=>chew(readPiece(i,j,b),'read'));
+ /** The first piece may be here before the queue that reads it is set up (on the island there are pauses in between). */
+ let set_up!:()=>void;const able=new Promise<void>(r=>{set_up=r;});
+ const load=(i:number,j:number,early?:Promise<Response>)=>(early??fetch(`${base}${i}_${j}.bin`)).then(r=>{if(!r.ok)throw new Error('sea piece '+i+'_'+j+': '+r.status);return r.arrayBuffer();}).then(async b=>{await able;return chew(readPiece(i,j,b),'read');});
  const firstPiece=home0?load(home0.i,home0.j):load(...STRETCH_PIECES[0],o.first);firstPiece.catch(()=>{});
  const renderer=isle?.renderer??new T.WebGLRenderer({canvas,antialias:true,alpha:false,stencil:false,powerPreference:'low-power'});renderer.toneMapping=T.NoToneMapping;/** On the island: the next part waits for its next picture. */const pause=()=>isle?isle.bite(()=>{}):null;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.12,700),U=waterUniforms(),painter=seaPainter(renderer,phone?384:512),paint=painter.paint;if(isle){await painter.ready();while(await isle.bite(()=>painter.next()));}else while(painter.next());U.uTex.value=paint.sea;U.uCarpet.value=paint.carpet;U.uSwell.value=paint.swell;const reefPaint=reefTop(renderer,phone?512:1024);if(isle)await reefPaint.ready();await(isle?isle.bite(()=>reefPaint.draw()):reefPaint.draw());U.uReefTop.value=reefPaint.texture;U.uLampAt.value.set(GLOW.x,-24.5,GLOW.z,.0075);
@@ -70,6 +72,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  one=()=>{const j=jobs.shift();if(j?.())jobs.unshift(j);return !!j;},
  /** One picture's share: a step, and more of them only while they are small. */
  share=()=>{const a=performance.now();while(one()&&performance.now()-a<LOT);};
+ set_up();
  const settle=()=>{for(const f of settlers)f();},settlers:(()=>void)[]=[];
  const addFloor=(p:Piece)=>{const key=keyOf(p.i,p.j),at=spare.findIndex(s=>s.n===p.n);let m:T.Mesh;if(at>=0){m=spare.splice(at,1)[0].m;groundGeometry(p,m.geometry);}else{m=new T.Mesh(groundGeometry(p),ground);m.name='under-ground';m.matrixAutoUpdate=false;m.renderOrder=2;grounds.push(m);scene.add(m);census=true;}m.visible=false;floors.push({m,x:p.x0-ORIGIN.x+PIECE/2,z:p.z0-ORIGIN.z+PIECE/2,key,n:p.n});pieces.set(key,p);lastPiece=null;};
  const addPlants=(p:Piece)=>{field.add(p);relight();for(const w of watchers)w(p,keyOf(p.i,p.j));},add=(p:Piece)=>{addFloor(p);addPlants(p);};

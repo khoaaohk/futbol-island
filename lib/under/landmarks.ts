@@ -63,6 +63,8 @@ function* cave(m:Mark,floor:Floor):Steps{const b=none(),C=CAVES[m.n??0],D=CAVES[
  /** Where the two ways meet the shell is finer (its cut edge would show teeth), and a round lip of rock lies along the seam. */
  const mid=m.n?.08:.56,G=(q:number)=>q+.30*Math.tanh((q-mid)*9)/9*4,g0=G(0),g1=G(1),finer=Array.from({length:NU+1},(_,i)=>{const u=i/NU;if(i===0||i===NU)return i?1:0;let lo=0,hi=1;for(let k=0;k<18;k++){const q=(lo+hi)/2;if((G(q)-g0)/(g1-g0)<u)lo=q;else hi=q;}return(lo+hi)/2;});
  s.sheet(NU,NV,(u,v)=>at(finer[Math.round(u*NU)],-.42+v*(Math.PI+.84)),{...stone,ao:[.8,.8]},60,14);yield;
+ // the corners next to a hole in the roof move onto its edge: a round opening, no teeth against the light
+ for(let i=from*3;i<s.pos.length;i+=3)for(const c of holes){if(s.pos[i+1]<c.up)continue;const x=s.pos[i]-c.X,z=s.pos[i+2]-c.Z,q=Math.hypot(x,z);if(q<.1||q>c.r*1.14+.7)continue;const R=c.r*(1+.14*Math.sin(Math.atan2(z,x)*5+c.t*20));if(Math.abs(q-R)<.66){s.pos[i]=c.X+x/q*R;s.pos[i+2]=c.Z+z/q*R;}}yield;
  const keep:number[]=[];for(let i=0;i<s.idx.length;i+=3){let x=0,y=0,z=0;for(let k=0;k<3;k++){const q=s.idx[i+k]*3;x+=s.pos[q]/3;y+=s.pos[q+1]/3;z+=s.pos[q+2]/3;}if(!open([x,y,z]))keep.push(s.idx[i],s.idx[i+1],s.idx[i+2]);}s.idx=keep;yield;rough(s,from,.7);yield;
  const lip=(pts:V3[],r:number,seg:number)=>{const n=s.n;s.tube(pts,pts.map((_,i)=>r*(1+.28*Math.sin(i*2.3))),seg,{...stone,c:ROCK2});rough(s,n,.45);};
  for(const u of m.n?[1]:[0,1])lip(Array.from({length:13},(_,i)=>at(u,-.35+i/12*(Math.PI+.7),.25)),1.0,9);yield;
@@ -114,8 +116,8 @@ function* cup(m:Mark,floor:Floor):Steps{const b=none(),x=m.x-ORIGIN.x,z=m.z-ORIG
  s.add(new Shape().blob([0,0,0],[.62,.62,.62],{c:WHITE},{seg:14,rings:10}),[0,1.25,2.45]);b.shape.add(s,[x,y,z],m.yaw,1,m.pitch??0,m.roll??0);const v=new T.Vector3();for(const [h,r] of [[.8,2.4],[2.6,.9],[4.2,1],[6.4,1.9],[8,2.6],[9.6,2.9]]){v.set(0,h,0).applyMatrix4(M);b.round.push(v.x,v.y,v.z,r,0);}for(const e of [-1,1]){v.set(e*4.7,8.4,0).applyMatrix4(M);b.round.push(v.x,v.y,v.z,.9,0);}v.set(0,10.4,0).applyMatrix4(M);b.lights.push([v.x,v.y,v.z,'#ffcf6a']);return b;}
 /** Hidden (seaPlaces.ts NOOKS). A window: a ring of old stone across a canyon, tied to its wall; you swim through it. */
 function* pane(m:Nook,floor:Floor):Steps{const b=none(),s=m.s,x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,M=frame(x,floor(x,z),z,m.yaw,0,0),P:V3[]=[],R:number[]=[];
- for(let i=0;i<=15;i++){const a=i/15*6.2832-1.571;P.push([Math.cos(a)*3.5*s*(1+.09*Math.sin(a*2+m.x)),(2.9+Math.sin(a)*3.3*(1+.07*Math.cos(a*3+m.z)))*s,.6*Math.sin(a*2+m.z)*s]);R.push((.86+.28*Math.sin(a*3+m.x)+.55*Math.max(0,-Math.sin(a)))*s);}
- bone(b,M,P,R,14,ROCK2,.42);yield;for(const e of [-1,1]){bone(b,M,[[e*3.4*s,-1.6,e*.3],[e*5.0*s,1.5*s,e*.4],[e*6.6*s,4.4*s,.2],[e*8.6*s,5.8*s,0]],[1.7*s,1.75*s,1.6*s,1.3*s],12,e>0?ROCK:ROCK2,.5);yield;}return b;}
+ for(let i=0;i<=15;i++){const a=i/15*6.2832-1.571;P.push([Math.cos(a)*3.9*s*(1+.09*Math.sin(a*2+m.x)),(3.6/* high enough for the lens behind a racer */+Math.sin(a)*4.1*(1+.05*Math.cos(a*3+m.z)))*s,.6*Math.sin(a*2+m.z)*s]);R.push((.86+.28*Math.sin(a*3+m.x)+.55*Math.max(0,-Math.sin(a)))*s);}
+ bone(b,M,P,R,14,ROCK2,.42);yield;for(const e of [-1,1]){bone(b,M,[[e*3.8*s,-1.6,e*.3],[e*5.0*s,1.7*s,e*.4],[e*6.6*s,5.0*s,.2],[e*8.6*s,6.4*s,0]],[1.7*s,1.75*s,1.6*s,1.3*s],12,e>0?ROCK:ROCK2,.5);yield;}return b;}
 /** A roof of stone that leans out from a wall: room for you and a ball under it. */
 function* shelf(m:Nook,floor:Floor):Steps{const b=none(),s=m.s,x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,M=frame(x,floor(x,z),z,m.yaw,0,0);
  for(const [v,y,r,w] of [[-1.7,3.5,1.35,5.6],[.3,3.75,1.10,5.0],[1.9,3.95,.78,3.9]] as const){bone(b,M,[-1,-.5,0,.5,1].map(t=>[t*w*s,(y-.5*t*t+.22*Math.sin(t*4+v+m.x))*s,(v+.35*Math.sin(t*3+m.z))*s] as V3),[.62,.95,1.06,.9,.58].map(k=>k*r*s),12,v>0?ROCK2:ROCK,.36);yield;}

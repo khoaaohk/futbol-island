@@ -59,10 +59,10 @@ export const MARKS:readonly Mark[]=[
 /** Hidden places, on no map: a window in a fin of rock across a canyon, a roof of stone under a wall, a crown of leaning stones the light falls into. In each a lost football. */
 export type Nook={id:string;kind:'window'|'shelf'|'crown';x:number;z:number;/** window: along the canyon; shelf: out from the wall. */yaw:number;s:number;up:number;title:string;line:string};
 export const NOOKS:readonly Nook[]=[
- {id:'nook1',kind:'window',x:-221,z:378,yaw:-2.36,s:1.1,up:3.2,title:'Look for the gap',line:'Two defenders side by side? The pass goes between them, into the space behind.'},
- {id:'nook2',kind:'window',x:-223,z:218,yaw:-2.36,s:1,up:2.9,title:'Give and go',line:'Pass, run past your marker, get it back. Two players beat one.'},
- {id:'nook3',kind:'window',x:319,z:-27,yaw:-1.96,s:1,up:2.9,title:'Head up first',line:'Look round before the ball reaches you. Then you know your next pass.'},
- {id:'nook4',kind:'window',x:962.7,z:91.7,yaw:-.79,s:1.05,up:3,title:'Bend it round',line:'Hit the ball a little off its middle and follow through. It curls round the wall.'},
+ {id:'nook1',kind:'window',x:-221,z:378,yaw:-2.36,s:1.1,up:3.6,title:'Look for the gap',line:'Two defenders side by side? The pass goes between them, into the space behind.'},
+ {id:'nook2',kind:'window',x:-223,z:218,yaw:-2.36,s:1,up:3.3,title:'Give and go',line:'Pass, run past your marker, get it back. Two players beat one.'},
+ {id:'nook3',kind:'window',x:319,z:-27,yaw:-1.96,s:1,up:3.3,title:'Head up first',line:'Look round before the ball reaches you. Then you know your next pass.'},
+ {id:'nook4',kind:'window',x:962.7,z:91.7,yaw:-.79,s:1.05,up:3.4,title:'Bend it round',line:'Hit the ball a little off its middle and follow through. It curls round the wall.'},
  {id:'nook5',kind:'shelf',x:406.4,z:182.6,yaw:-.79,s:1,up:.9,title:'Shield the ball',line:'Side on, arm out, knees bent. Your body stands between them and the ball.'},
  {id:'nook6',kind:'shelf',x:-149.3,z:432.6,yaw:2.75,s:1.15,up:.9,title:'Do not dive in',line:'Stay on your feet and slow them down. Win it when it leaves their foot.'},
  {id:'nook7',kind:'shelf',x:775,z:450,yaw:-.79,s:1,up:.9,title:'Near post, far post',line:'One runs to the near post, one waits at the far post. They cannot mark both.'},
