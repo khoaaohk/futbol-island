@@ -20,6 +20,10 @@ const N=16,flat=(r:number,g:number,b:number,a:number)=>{const t=new T.DataTextur
 export const SEA_SURF_UNIFORMS={/** LOOK, then 11 = towards the sun, 12 = calm, strength of the relief, how narrow the light's path is, 13 = air far out, 14 = the sky a low sun leaves on the water, 15 = towards the sun, level (x, z) */uSf:{value:Array.from({length:N},()=>new T.Vector3())},
  /** the surf deck: middle, half sizes (0 = there is none) */uSfAt:{value:new T.Vector4()},uSfRip:{value:half as T.Texture},uSfBed:{value:bare as T.Texture}};
 const goal=Array.from({length:N},()=>new T.Vector3());let left=0,first=true;
+/** Under water, straight ahead: the dive spots' water (diveSea.ts) and the short veil over the picture as you cross the water line (app/globals.css .water-under; the page's own rule stays, this one lies over it). */
+export const SEA_UNDER={mode:'day' as 'day'|'sunset'|'night',ahead:{day:'#119bbf',sunset:'#0c6a90',night:'#113d74'}};
+let veil:HTMLStyleElement|null=null;
+function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode==='night'?mode:'day';if(typeof document==='undefined'||!document.head)return;if(!veil){veil=document.createElement('style');document.head.append(veil);}veil.textContent=`.water-under{background-color:${U.ahead[U.mode]}!important}`;}
 /** Day / sunset / night: eased over about three seconds, as the island's lamps are. */
 export function setSeaSurf(mode:string){setUnder(mode);
  const [hex,elev,calm]=LOOK[mode]??LOOK.day,c=hex.map(h=>new T.Color(h)),e=elev*Math.PI/180,l=Math.hypot(288,198);c.forEach((x,i)=>goal[i].set(x.r,x.g,x.b));
@@ -105,10 +109,6 @@ const STRIP:readonly [string,string][]=[
 export function seaSurfStrip(src:string):string{let out=src;for(const [a,b] of STRIP){if(!out.includes(a))throw new Error('seaSurf strip: '+a);out=out.replace(a,()=>b);}
  for(const [a,b,to] of [['#include <specularmap_fragment>','#include <aomap_fragment>',''],['vec3 outgoingLight =','#include <envmap_fragment>','vec3 outgoingLight=diffuseColor.rgb;'],['#include <tonemapping_fragment>','#include <colorspace_fragment>','']]){const i=out.indexOf(a),j=out.indexOf(b,i+1);if(i<0||j<0)throw new Error('seaSurf strip: '+a);out=out.slice(0,i)+to+'\n'+out.slice(j);}
  return out.replace('void main() {',()=>'uniform vec3 uSf[16];\nvoid main() {');}
-/** Under water, straight ahead: the dive spots' water (diveSea.ts) and the short veil over the picture as you cross the water line (app/globals.css .water-under; the page's own rule stays, this one lies over it). */
-export const SEA_UNDER={mode:'day' as 'day'|'sunset'|'night',ahead:{day:'#119bbf',sunset:'#0c6a90',night:'#113d74'}};
-let veil:HTMLStyleElement|null=null;
-function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode==='night'?mode:'day';if(typeof document==='undefined'||!document.head)return;if(!veil){veil=document.createElement('style');document.head.append(veil);}veil.textContent=`.water-under{background-color:${U.ahead[U.mode]}!important}`;}
 /** The two pictures (the surf's own painters), made once, softly, after the island stands. */
 export function paintSeaSurf(renderer:T.WebGLRenderer):()=>void{
  let gone=false,made:{dispose():void}|null=null;const U=SEA_SURF_UNIFORMS;

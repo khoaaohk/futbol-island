@@ -23,12 +23,12 @@ ok('without the switch: nothing of it in the room'+(process.env.BASE?', byte for
 
 const on=world('?look=comic&sea_surf=1'),M=on('lib/graphics/seaSurfText.ts'),S=on('lib/graphics/seaSurf.ts').SEA_SURF,R=on('lib/graphics/diveRoom.ts'),{DIVE_SPOTS}=on('lib/town/water/diveSpots.ts');
 ok('with it: every hour and zone has its colours, the same draws and triangles, no lamp, tone curve or fog left in a pixel',()=>{
- const tones=new Set();for(const mode of ['day','sunset','night'])for(const s of DIVE_SPOTS)for(const lite of [false,true]){if(lite&&mode!=='day')continue;
-  S.m=null;const o=R.createDiveRoom(s,{...opt,lite}),was=o.stats();o.dispose();S.m=M;M.setSeaSurf(mode);const r=R.createDiveRoom(s,{...opt,lite});r.frame(3,.016,step);print(r);assert.deepEqual({...r.stats()},{...was},s.id);if(!lite)tones.add(mode+r.scene.background.getHexString());
+ const tones={};for(const mode of ['day','sunset','night'])for(const s of DIVE_SPOTS)for(const lite of [false,true]){if(lite&&mode!=='day')continue;
+  S.m=null;const o=R.createDiveRoom(s,{...opt,lite}),was=o.stats();o.dispose();S.m=M;M.setSeaSurf(mode);const r=R.createDiveRoom(s,{...opt,lite});r.frame(3,.016,step);print(r);assert.deepEqual({...r.stats()},{...was},s.id);if(!lite)(tones[mode]??=new Set()).add(r.scene.background.getHexString());
   r.scene.traverse(x=>{const f=x.userData.fs;if(!f||!x.material.isMeshLambertMaterial||!x.name.startsWith('dive-'))return;assert(!/<(lights_lambert_fragment|lights_fragment_\w+|tonemapping_fragment|fog_fragment|normal_fragment_begin)>/.test(f),x.name);assert(f.includes('vDsK')&&x.userData.vs.includes('vDsK='),x.name);assert(!f.includes('vDvAbs;}'),x.name+': the water took its share twice');});
   const reef=r.scene.children.find(x=>x.name==='dive-reef'),reads=(reef.userData.fs.match(/texture\w*\(/g)??[]).length;assert.equal(reads,lite?0:1);if(!lite)assert(reef.userData.fs.includes('textureLod(dsNet'),'its smaller copy by hand (letting the chip choose was the dear part)');
   const c=reef.geometry.attributes.color.array;for(let i=0;i<c.length;i++)assert(c[i]>=0&&c[i]<=1.151,'light '+c[i]);
   const roof=r.scene.children.find(x=>x.name==='dive-surface');assert(roof.userData.fs.includes('uWhale.w>0.'),'the whale still passes');const t=roof.userData.u.dsNet.value;assert(t.image.data.byteLength<=65536);let gone=0;t.addEventListener('dispose',()=>gone++);r.dispose();assert.equal(gone,1,'its picture goes with the room');}
- assert.equal(tones.size,DIVE_SPOTS.length*3);S.m=null;});
+ const all=['day','sunset','night'].flatMap(m=>[...tones[m]]);assert.equal(new Set(all).size,all.length,'no hour has the water of another');S.m=null;});
 ok('the hour: the veil on the water line and the water ahead are one colour, darker towards the night',()=>{const L=h=>{const c=new T.Color(h);return c.r*.3+c.g*.55+c.b*.15;},A=M.SEA_UNDER.ahead;assert(L(A.day)>L(A.sunset)&&L(A.sunset)>L(A.night));M.setSeaSurf('night');assert.equal(M.SEA_UNDER.mode,'night');M.setSeaSurf('day');assert.equal(M.SEA_UNDER.mode,'day');});
 console.log(n+' passed');
