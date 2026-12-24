@@ -7980,6 +7980,20 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - **Joinery is not puffed:** sign backs use `flatBoard` (softBox.ts), market counters `softly({maxR, dome: -1})`.
 - Cost: no new draw call, material or texture; whole island 1,707,127 -> 1,706,961 triangles. Not measured on a phone.
 
+## SEA-SURF: the surf game's water on the whole ocean (Dec 23 2026, `?sea_surf=1`, OFF by default, DARK; branch `island-surf-water`, not deployed)
+
+- `lib/graphics/seaSurfText.ts` holds all of it, a lazy piece: `components/root/gameLoader.ts` fetches it with the switch only, before the island is built (hand-over: `seaSurf.ts`). It is spliced over the finished source of `islandSea.ts` (which must be on). Off: ocean and strip byte for byte as before (hashes in `tests/sea-surf.cjs`).
+- The sheet stays flat (2 triangles, no height): boats, swimmers, posts, shore and dive spots do not move. What was missing was a SLOPE: four swell trains (72, 34, 19, 9 m; phases per vertex, they are linear) running with the surf's waves, each faded before a pixel gets as wide as half of it, plus the surf's ripple picture.
+- The ocean takes no shadow, so its lamp block, sun highlight and tone mapping are gone: colours are `surfLight.ts` colours as they stand on the screen (the test pins them to that file). That pays for the new part. The same for the shore strip.
+- Bed: only round the surf deck (`uSfAt`, set by `islandPlace.ts`) one painted 512 picture of the surf's reef, read where the bent view ray meets the floor, within about 58 m. Elsewhere the clear window's real bed shows as before.
+- The surf deck's own sheet (far waves, foam and light rings, coral fans: `islandLook.ts seaGeometry`) is not made: the ocean draws all of it, one draw less.
+- Memory: 256 + 512 pictures, about 1.8 MB, painted after the island's shore is made (three draws, once).
+- Traps: every term must fade with `pxS` (pixel width in metres) or it shimmers; ripple speeds must be whole tiles in `WATER_WRAP` seconds; `uSf[9]` is the lit sand as it is on the screen, not a paint colour.
+- Not touched: the fishing strip (`shoreWater.ts`), the pond, the sand castle view.
+- Cost, whole fragment program, maths / reads, static (`tests/sea-surf.cjs`, pinned: maths not above the sea without the switch, + 15 % at the most over the deck's reef): see the test's printout; far 2 reads as before, near 4 instead of 2, over the reef 5. The heat of the extra reads is not measured on a phone.
+- Shore colour: `SURF_SAND_W` replaces `SEA_CLEAR` in every program that draws the shore (`seaClear`), so strip, sea, bed window and swim disc stay one.
+- Looking without a build: `node scripts/surf/sea-lab.cjs OUT.jpg sunset,day,night deck,out,sun,ride,air [both] [phone]`.
+
 ## ISLAND-SEA: the castle beaches' sea on the island's own shore (Dec 22 2026, `lag_islandsea`, default ON since Dec 23 2026, `&lag_islandsea=0` = the old sea; branch `island-sea`, not deployed)
 
 - `lib/graphics/islandSea.ts` holds all of it; `waterSurface.ts`, `islandShore.ts`, `clearWindow.ts`, `swimClear.ts` and `groundTint.ts` splice it in at compile time. Off: the ocean, strip and sand programs are byte for byte the old ones (hashes in `tests/island-sea.cjs`), nothing steps, nothing is loaded.

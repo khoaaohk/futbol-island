@@ -7,6 +7,8 @@ import {ISLAND_SEA_TONE} from './islandSea';
  *    floats or drowns, and no triangle is added.
  *  - Light: the surf's (lib/surf/surfWave.ts, colours of surfLight.ts): lit and shaded sides, the sky by angle, a warm path and sparks under the sun or moon, then the air and the sky's own horizon colour. The lamp block and
  *    the tone mapping are taken out of this one program: the colours are those on the screen.
+ *  - Notes: sfUp = how high a place stands in the swell (light comes through the crests, the hollows are deeper); the sea mixes sand only from .8 m on (the strip covers the rest: pure sand under it showed as a dotted
+ *    line along its edge); looked at along the water it closes (sfA), so nobody looks past the end of the bed sheet.
  *  - Bed: near the surf deck the surf's reef, painted once, seen through the bent surface.
  */
 /** Colours (screen) by time of day: deep, body, shallow, sky low, mid, high, sun, foam, foam in shade, lit sand, what the light does to the reef; the sun's height in degrees; calm (surfLight.ts). */
@@ -34,12 +36,14 @@ export const seaSurfVert=(src:string)=>{const a=src.indexOf('vSeaA=vec4('),b=src
 const v4=(k:(s:typeof SWELL[number])=>number)=>`vec4(${SWELL.map(s=>k(s).toFixed(3)).join(',')})`;
 /** speeds in tiles a second that come out whole when the water's clock starts again */
 const w=(v:number)=>(Math.round(v*WRAP)/WRAP).toFixed(6);
+/** islandSea.ts SEA_CLEAR with clearer shallows: the sand shows through the first metres, pale aqua first, then turquoise. Read by every program that draws the shore (seaClear). */
+export const SURF_SAND_W='vec3 seaSandW(float d){return exp(-max(d+.35,0.)*vec3(.62,.42,1.7));}';
 export const SURF_HEAD='uniform vec3 uSf[16];uniform vec4 uSfAt;uniform sampler2D uSfRip,uSfBed;\n';
 /** Before the shore's waves: slope, depth, the water's own colour and the bed under it. sfW = swell slope, sfR = ripples' slope. */
 export const SURF_BASE=`vec2 gx=dFdx(vWaterXZ),gy=dFdy(vWaterXZ);vec3 sfV=cameraPosition-vec3(vWaterXZ.x,-.43,vWaterXZ.y);float sfL=length(sfV);sfV/=sfL;
 float calm=uSf[12].x,sfE=sfL*max(1.-2.*sfV.y,.14),sfFar=clamp(sfE*.0128-.15,0.,1.),hush=clamp(1.15-sfL*.0068,0.,1.);
 vec4 ph=vSeaA+(seaN-.5)*vec4(1.,1.7,2.2,2.6)+wp*vec4(.4,.8,1.1,1.5),keep=(.5+seaN)*(1.-smoothstep(${v4(s=>s[0]*.13)},${v4(s=>s[0]*.45)},vec4(pxS)))*(.5+.5*smoothstep(2.,24.,d)),am=cos(ph+.4*cos(ph))*${v4(s=>s[3])}*keep;
-float sfUp=dot(sin(ph),keep*vec4(.2,.35,.25,.2));/* how high this place stands in the swell */
+float sfUp=dot(sin(ph),keep*vec4(.2,.35,.25,.2));
 vec2 sfW=${SWELL.map((s,i)=>{const [x,z]=dir(s[1]);return `am.${'xyzw'[i]}*vec2(${n5(x)},${n5(z)})`;}).join('+')};
 vec4 r1=vec4(.5),r2=r1;
 if(pxS<4.){const mat2 A=mat2(.02083,.03125,-.03125,.02083);r2=textureGrad(uSfRip,A*vWaterXZ-uWaterTime*vec2(${w(.022)},${w(.03)}),A*gx,A*gy);
@@ -49,7 +53,7 @@ vec3 sfN=normalize(vec3(-sfW.x-.5*sfR.x,1.,-sfW.y-.5*sfR.y));
 float dep=.3+.2*max(dd,0.),deck=99.;if(uSfAt.z>0.){deck=length(max(abs(vWaterXZ-uSfAt.xy)-uSfAt.zw,0.));dep=min(dep,1.7+1.6*seaN+9.*smoothstep(12.,60.,deck));}
 float dk=smoothstep(1.,8.,dep);
 vec3 low=mix(mix(uSf[2],uSf[1],clamp(.15+.55*dk+.4*sfFar,0.,1.)),uSf[0],(.25+.35*calm)*max(smoothstep(12.,60.,sfE),dk*.4));
-low=mix(low,uSf[2],clamp(sfUp,0.,1.)*.32*(1.-.5*sfFar));low*=1.+.14*min(sfUp,0.);/* light comes through the crests, the hollows are deeper */
+low=mix(low,uSf[2],clamp(sfUp,0.,1.)*.32*(1.-.5*sfFar));low*=1.+.14*min(sfUp,0.);
 float see=(1.-smoothstep(14.,58.,sfL))*exp(-.55*max(dep-1.6,0.))*smoothstep(.03,.2,sfV.y);
 if(see>.03&&deck<60.){vec3 dn=refract(-sfV,normalize(vec3(-sfW.x-.09*sfR.x,1.,-sfW.y-.09*sfR.y)),.752);
 vec3 g=textureGrad(uSfBed,(vWaterXZ+dn.xz*dep/max(-dn.y,.1))*.041667,gx*.0625,gy*.0625).rgb;g=mix(g,vec3(dot(g,vec3(.3,.55,.15))),.25*calm);g*=g;
@@ -67,14 +71,14 @@ c=c*(1.-.62*fr)+mir*fr*max(1.05-.55*c,0.);
 float rs=dot(R,uSf[11]),sp=0.;if(rs>.55){c+=uSf[6]*exp(uSf[12].z*(rs-1.))*.9*calm*(.45+1.1*r2.b);if(rs>.95&&uSunGlitter>0.){float q=exp(60.*(rs-1.));sp=smoothstep(.60,.74,r1.b*.62+r2.b*.38+.26*(q-.62))*smoothstep(.12,.5,q)*.75;c+=uSf[6]*sp;}}
 if(deck<9.){float l=.55*(1.-smoothstep(0.,.5+.35*sin(uWaterTime*.9+vWaterXZ.x*.4)+1.7*lc.g,deck))+.3*(1.-smoothstep(1.,7.,deck))*seaN;fo=max(fo,smoothstep(.95-l,1.15-l,lc.r+.25*lc.g)*smoothstep(0.,.2,l));}
 c=mix(c,mix(uSf[8],uSf[7],.3+.7*max(gSea.w,lc.r)),fo*.94);
-sfA=max(max(fr*1.5,sp),min(abs(lt-1.)*1.4,.65));
-c=mix(c,uSf[13],(1.-exp(-sfE*mix(.0021,.0034,calm)))*mix(.75,.96,smoothstep(150.,500.,sfL)));
+sfA=max(max(fr*1.5,sp),max(min(abs(lt-1.)*1.4,.65),clamp(1.25-sfV.y*12.,0.,1.)));
+c=mix(c,uSf[13],(1.-exp(-sfE*(.0021+.0026*calm)))*min(.65+sfL*.0007,.96));
 outgoingLight=mix(c,uSf[3],smoothstep(260.,490.,sfL));}`;
 const SURF_ALPHA='diffuseColor.a+=(1.-diffuseColor.a)*max(max(fo,sfA),uSeaBlue.w);diffuseColor.a+=(1.-diffuseColor.a)*swimFoam;}';
 /** [first words, the words after it (they stay), new text]: what goes out of the finished ocean source (islandSea.ts on) and what comes in. */
 const CUTS:readonly [string,string,string][]=[
  ['{\n     // Depth: pale','if(uWaterDetail>.5){for(int i=0;i<',SURF_BASE],
- ['diffuseColor.rgb*=uWaterNight;','float crest=0.;','diffuseColor.rgb=mix(diffuseColor.rgb,uSf[9],seaSandW(d));'],
+ ['diffuseColor.rgb*=uWaterNight;','float crest=0.;','diffuseColor.rgb=mix(diffuseColor.rgb,uSf[9],seaSandW(max(d,.8)));'],
  ['#include <specularmap_fragment>','#include <aomap_fragment>',''],
  ['vec3 outgoingLight =','#include <envmap_fragment>','vec3 outgoingLight=diffuseColor.rgb;'],
  ['if(uSunGlitter>0.){vec2 q=vWaterXZ*vec2(1.7,4.6)','}\n}\n\t#include <color_fragment>','}'],/* the shore's small ticks: the sparks of SURF_OVER instead */
@@ -85,11 +89,12 @@ const CUTS:readonly [string,string,string][]=[
 export function seaSurfOcean(src:string):string{
  let out=src;for(const [a,b,to] of CUTS){const i=out.indexOf(a),j=out.indexOf(b,i+1);if(i<0||j<0)throw new Error('seaSurf: '+a);out=out.slice(0,i)+to+'\n'+out.slice(j);}
  const at=out.indexOf('float waterRibbon(vec2 q');if(at<0)throw new Error('seaSurf: head');
- return (out.slice(0,at)+SURF_HEAD+out.slice(at)).replace('vec3(.86,.95,.94)','uSf[7]').replace('vec3(.84,.93,.96)*uWaterNight','uSf[7]');
+ return (out.slice(0,at)+SURF_HEAD+out.slice(at)).replace('outgoingLight+=waterGlim;','').replace('vec3(.86,.95,.94)','uSf[7]').replace('vec3(.84,.93,.96)*uWaterNight','uSf[7]');
 }
 /** The strip along the shore (islandSea.ts islandSeaStrip): the same waves, froth and wet sand in the surf's colours, without the lamp and the tone mapping (it takes no shadow either). */
 const STRIP:readonly [string,string][]=[
- [/* the sand it lies on, as it is on the screen */`vec3 sandC=vec3(${ISLAND_SEA_TONE.sand.join(',')}),seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w)`,'vec3 sandC=uSf[9],seaC=uSf[2]'],
+ [/* the sand it lies on, as it is on the screen */`vec3 sandC=vec3(${ISLAND_SEA_TONE.sand.join(',')}),seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w)`,'vec3 sandC=uSf[9],seaC=uSf[2]*vec3(.95,.92,.82)'],
+ [/* never purer than the water itself: without red it stood as a bright band before the paler sea */'vec3 waterC=max(sandC+(seaC-sandC)*k3/a,0.)','vec3 waterC=max(sandC+(seaC-sandC)*k3/a,uSf[2]*.8)'],
  [`mix(vec3(${ISLAND_SEA_TONE.damp.join(',')}),waterC,cover)`,'mix(uSf[9]*vec3(.5,.45,.42),waterC,cover)'],
  [`mix(vec3(${ISLAND_SEA_TONE.under.join(',')})*mix(vec3(1.),uWaterNight,.5),vec3(${ISLAND_SEA_TONE.foam.join(',')}),lit)`,'mix(uSf[8],uSf[7],.35+.65*lit)'],
  ['waterC=mix(waterC,uSeaSky,vRide.z*cover)','waterC=mix(waterC,mix(uSf[4],uSf[5],.3),vRide.z*cover*(1.-.6*uSf[12].x))'],
