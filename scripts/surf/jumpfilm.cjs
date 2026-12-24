@@ -1,6 +1,6 @@
 // Films jumps for sure: brings the ride to the lip with speed, then takes pictures (controls included) at given moments of the flight.
 //   node scripts/surf/jumpfilm.cjs BUILD OUT.jpg jobs.json [cols] [cell width]
-// job: {tag, w, h, view 0-3, level 0-3, seed, move:"(t,left)=>({x,y,g})", at:[seconds or "u.5" part of the flight, "l.2" after the landing, "b" at the lip], near:"x,y,z,fov" a free lens, metres from the surfer, z forward, bare: no controls, airs: jumps already seen}
+// job: {tag, w, h, view 0-3, level 0-3, seed, move:"(t,left)=>({x,y,g})", at:[seconds or "u.5" part of the flight, "l.2" after the landing, "b" at the lip, "f.1" of a fall], fall:"lip" thrown off in the tunnel instead of a jump, near:"x,y,z,fov" a free lens, metres from the surfer, z forward, bare: no controls, airs: jumps already seen}
 const http=require('http'),fs=require('fs'),path=require('path'),os=require('os');const {chromium}=require('playwright');
 const [,,root,out,list,cols=4,cell=480]=process.argv,jobs=JSON.parse(fs.readFileSync(list,'utf8')),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'jump-')),MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png'};
 const dead=setTimeout(()=>{console.error('jumpfilm: gave up');process.kill(process.pid,'SIGTERM');},85000);
@@ -8,15 +8,16 @@ const srv=http.createServer((q,r)=>{fs.readFile(path.join(root,decodeURIComponen
 srv.listen(10353,'127.0.0.1',async()=>{const b=await chromium.launch({channel:'chrome',args:['--mute-audio','--use-angle=metal']});const files=[];let k=0;
  const one=async j=>{const base=k++;const c=await b.newContext({viewport:{width:j.w||1190,height:j.h||662}}),p=await c.newPage();p.on('pageerror',e=>console.log('PAGE',j.tag,e.message));p.on('console',m=>{if(m.type()==='error'&&!/404/.test(m.text()))console.log('LOG',m.text().slice(0,300));});
   await p.addInitScript(v=>{localStorage.setItem('futbol-island-surf-view',['behind','side','close','eyes','slow'][v]);},j.view||0);await p.goto(`http://127.0.0.1:10353/?seed=${j.seed||4}&level=${j.level??2}&sky=${j.sky||'sunset'}`);await p.waitForFunction(()=>window.__surfRide,null,{timeout:20000});await p.evaluate(()=>window.__surfRide.world.ready);
-  await p.evaluate(({move,near,bare})=>{const R=window.__surfRide,S=R.state,W=R.world;W.stop();const f=(0,eval)(move||'()=>({})'),draw=W.renderer.render.bind(W.renderer);let skip=true,set=0,flying=0,landed=-1,H=0;W.renderer.render=(a,b)=>{if(!skip)draw(a,b);};
+  await p.evaluate(({move,near,bare,fall})=>{const R=window.__surfRide,S=R.state,W=R.world;W.stop();const f=(0,eval)(move||'()=>({})'),draw=W.renderer.render.bind(W.renderer);let skip=true,set=0,flying=0,landed=-1,H=0;W.renderer.render=(a,b)=>{if(!skip)draw(a,b);};
    const L=document.createElement('div');L.style.cssText='position:fixed;left:0;bottom:0;z-index:99;font:700 14px Arial;background:#000b;color:#fff;padding:2px 6px';document.body.append(L);if(bare)document.querySelector('[data-surf-hud]').style.opacity=0;
    if(near)W.onFrame(()=>{const q=near.split(',').map(Number),k=W.camera,d=S.spec.dir;k.position.set(S.pos.x+q[0],S.pos.y+.65+q[1],S.pos.z+q[2]*d);k.up.set(0,1,0);k.lookAt(S.pos.x,S.pos.y+.65,S.pos.z);k.fov=q[3]||34;k.updateProjectionMatrix();});
    window.__to=(at,tag)=>{const kind=String(at)[0],v=kind==='u'||kind==='l'?+String(at).slice(1):kind==='b'?0:+at;for(let n=0;n<60*70;n++){
-     if(S.phase==='ride'&&!set&&S.rideTime>1.6){set=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}
+     if(fall&&S.phase==='ride'&&S.tubeTime>1.4)R.wipe(fall);
+     if(!fall&&S.phase==='ride'&&!set&&S.rideTime>1.6){set=1;S.D=1.4;S.s=.12;S.v=S.spec.peelSpeed*1.75;S.th=.3;}
      if(S.phase==='air'){flying=1;H=S.spec.H;}else if(flying&&landed<0)landed=S.time;
-     const m=S.phase==='air'?f(S.pt,S.airTime-S.pt):{};Object.assign(R.input,{x:m.x||0,y:S.phase==='air'?m.y||0:S.phase==='ride'&&set&&!flying?1:0,hold:S.phase==='air'?!!m.g:!S.letGo&&S.eta<2.6&&S.eta>0&&S.phase!=='ride',touch:!!m.t});
-     skip=true;W.step(1/60);const ok=kind==='b'?S.phase==='ride'&&set&&S.s>.8&&S.rideTime>1.9:kind==='l'?landed>=0&&S.time-landed>=v:kind==='u'?S.phase==='air'&&S.airU>=v||landed>=0:S.phase==='air'&&S.pt>=v||landed>=0;
-     if(ok){skip=false;W.step(1/4000);L.textContent=`${tag} ${S.phase} t${S.pt.toFixed(2)} H${S.spec.H} ${W.stats.draws}/${(W.stats.triangles/1000).toFixed(1)}k`;return L.textContent;}}return'never '+S.phase;};},{move:j.move,near:j.near,bare:j.bare});
+     const m=S.phase==='air'?f(S.pt,S.airTime-S.pt):{};Object.assign(R.input,{x:m.x||0,y:S.phase==='air'?m.y||0:S.phase==='ride'&&set&&!flying?1:0,hold:S.phase==='air'?!!m.g:!S.letGo&&S.eta<2.6&&S.eta>0&&S.phase!=='ride'||!!fall&&S.phase==='ride'&&S.rideTime>1.5,touch:!!m.t});
+     skip=true;W.step(1/60);const ok=kind==='f'?S.phase==='fall'&&S.pt>=+String(at).slice(1):kind==='b'?S.phase==='ride'&&set&&S.s>.8&&S.rideTime>1.9:kind==='l'?landed>=0&&S.time-landed>=v:kind==='u'?S.phase==='air'&&S.airU>=v||landed>=0:S.phase==='air'&&S.pt>=v||landed>=0;
+     if(ok){skip=false;W.step(1/4000);L.textContent=`${tag} ${S.phase} t${S.pt.toFixed(2)} H${S.spec.H} ${W.stats.draws}/${(W.stats.triangles/1000).toFixed(1)}k`;return L.textContent;}}return'never '+S.phase;};},{move:j.move,near:j.near,bare:j.bare,fall:j.fall});
   for(let i=0;i<j.at.length;i++){const r=await p.evaluate(([a,t])=>window.__to(a,t),[j.at[i],j.tag]);if(i===0||r.startsWith('never'))console.log(r);await p.waitForTimeout(near(j)?20:230);const f=path.join(tmp,`${base}-${i}.jpg`);await p.screenshot({path:f,type:'jpeg',quality:86});files.push([base,i,f]);if(j.airs)console.log(r);}
   await c.close();};const near=j=>j.near||j.bare;
  try{const q=jobs.slice();await Promise.all([0,1].map(async()=>{while(q.length)await one(q.shift());}));}catch(e){console.error(e.message);}

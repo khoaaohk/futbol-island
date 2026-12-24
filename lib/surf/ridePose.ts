@@ -63,7 +63,7 @@ export function createSurferPose(root:T.Object3D){
    const to=(i:number,x:number,yy:number,z:number,w:number)=>{t[i]=mix(t[i],x,w);t[i+1]=mix(t[i+1],yy,w);t[i+2]=mix(t[i+2],z,w);};
    const pop=ease(s.pt/.1)*(1-ease((s.pt-.16)/.2)),down=ease((s.airU-.74)/.16);/* off the lip the legs stretch; before the water they reach for it again */
    t[PY]-=k*(.11+.21*g+.1*c+.02*Math.sin(beat*.7))-.1*pop;t[PY]+=.1*down*(1-g);t[LEAN]+=k*(.12+.56*g+(.08+.3*Math.min(1,Math.abs(ov)*1.5))*c)*(1-.6*down);t[HX]+=.3*down;
-   if(A.mode===1)to(p,-wall*.34,DECK+y+.36+.05*Math.sin(beat),.5,k);/* the ball has the room in front */else to(p,wall*.06,DECK+y+.52+.05*Math.sin(beat),.68,k);to(o,-wall*.12,DECK+y+.6+.05*Math.cos(beat*.9),-.66,k);/* wings */
+   if(A.mode===1)to(p,-wall*.42,DECK+y+.06+.05*Math.sin(beat),.44,k);/* the ball has the room in front */else to(p,wall*.06,DECK+y+.52+.05*Math.sin(beat),.68,k);to(o,-wall*.12,DECK+y+.6+.05*Math.cos(beat*.9),-.66,k);/* wings */
    to(o,wall*.31,DECK+.04,-.02,g);to(p,-wall*.1,DECK+y+.78+.04*Math.sin(beat),.62,g);/* the back hand between the knees at the rail, the front one high */
    to(p,wall*.26-go*.1,DECK+y+.3,.34,c*.9);to(o,-wall*.26-go*.1,DECK+y+.3,-.3,c*.9);
    t[TWIST]+=.6*go*(1-g);t[HY]+=.62*go;t[ROLL]-=.1*go;/* shoulders and head go first, the board comes after */
