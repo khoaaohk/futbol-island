@@ -35,8 +35,11 @@ void main(){vec2 u=vUv,w=vec2(noise(u,vec2(4.),3.),noise(u,vec2(4.),37.))-.5,w2=
  vec2 c=u+w*.16+w2*.05;float l1=net(c,7.,91.),l2=net(c+w.yx*.1,12.,95.);float light=pow(1.-min(l1/.55,1.),3.)*.8+pow(1.-min(l2/.6,1.),3.)*.45;
  o=vec4(streak,web,bill,min(light*(.35+.9*patchy),1.));}`;
 const RIPPLE = `${HEAD}
-float h(vec2 u){vec2 w=vec2(noise(u,vec2(3.),1.),noise(u,vec2(3.),31.))-.5;vec2 a=u+w*.14;
- return noise(a,vec2(6.,4.),5.)*.5+noise(a,vec2(13.,8.),9.)*.27+noise(a+w*.1,vec2(27.,16.),19.)*.12+noise(a,vec2(50.,34.),29.)*.05;}
+// round waves, never along the grid: these slopes bend the view to the floor, and a slope that follows squares turns every coral into a square
+float soft_(vec2 u,vec2 n,float s){vec2 p=u*n,i=floor(p),f=p-i,q=f*f*f*(f*(f*6.-15.)+10.);vec4 a=vec4(hash(mod(i,n)+s),hash(mod(i+vec2(1.,0.),n)+s),hash(mod(i+vec2(0.,1.),n)+s),hash(mod(i+1.,n)+s))*6.2831853;
+ vec4 d=vec4(dot(vec2(cos(a.x),sin(a.x)),f),dot(vec2(cos(a.y),sin(a.y)),f-vec2(1.,0.)),dot(vec2(cos(a.z),sin(a.z)),f-vec2(0.,1.)),dot(vec2(cos(a.w),sin(a.w)),f-1.));return .5+.72*mix(mix(d.x,d.y,q.x),mix(d.z,d.w,q.x),q.y);}
+float h(vec2 u){vec2 w=vec2(soft_(u,vec2(3.),1.),soft_(u,vec2(3.),31.))-.5;vec2 a=u+w*.16;
+ return soft_(a,vec2(6.,4.),5.)*.5+soft_(a+w.yx*.06,vec2(11.,8.),9.)*.27+soft_(a+w*.1,vec2(23.,17.),19.)*.12+soft_(a,vec2(41.,34.),29.)*.045;}
 void main(){float e=1./256.;vec2 u=vUv;float x=h(u+vec2(e,0.))-h(u-vec2(e,0.)),y=h(u+vec2(0.,e))-h(u-vec2(0.,e));
  float soft=noise(u,vec2(5.),41.)*.5+noise(u,vec2(11.),43.)*.3+noise(u,vec2(23.),47.)*.2;
  float wide=noise(u+vec2(soft*.1),vec2(3.),53.)*.65+noise(u,vec2(7.),59.)*.35;
@@ -57,7 +60,7 @@ float fish(vec2 u,out float kind){vec2 n=vec2(7.),p=u*n,i=floor(p),f=p-i;float d
   for(int k=0;k<9;k++){float q=float(k);vec2 o=(vec2(hash(c+q*3.1),hash(c+q*5.3+2.))-.5)*vec2(.62,.40);o=e*o.x+vec2(-e.y,e.x)*o.y;vec2 r=f-g-.5-o;r=vec2(dot(r,e),dot(r,vec2(-e.y,e.x)))/.042;float body=length(r*vec2(1.,2.5+.8*r.x)),tail=max(abs(r.y)-.16+.62*(r.x+.80),max(-r.x-1.45,r.x+.7));tail=1.+tail*2.;float v=min(body,tail);if(v<d){d=v;kind=h;}}}
  return d;}
 void main(){vec2 u=vUv,w=vec2(noise(u,vec2(14.),3.),noise(u,vec2(14.),37.))-.5,w2=vec2(noise(u,vec2(46.),13.),noise(u,vec2(46.),47.))-.5,q=u+w*.011+w2*.004;
- vec4 A=heads(q,7.,5.,.32,.60),B=heads(q,14.,15.,.54,.585),C=heads(q,32.,25.,.54,.565);
+ vec4 A=heads(q,7.,5.,.32,.635),B=heads(q,14.,15.,.54,.62),C=heads(q,32.,25.,.50,.61);
  float kf,fi=fish(u,kf);
  if(uTop>.5){
   vec4 H=A.x<1.?A:B.x<1.?B:C;float edge=min(A.x,min(B.x,C.x)),e1=1.-smoothstep(.72,1.18,edge);
@@ -76,11 +79,11 @@ void main(){vec2 u=vUv,w=vec2(noise(u,vec2(14.),3.),noise(u,vec2(14.),37.))-.5,w
   vec3 c=mix(vec3(.93,.87,.70),vec3(1.,.97,.84),smoothstep(.2,.8,rid*.55+.45*noise(u,vec2(12.),5.)));c*=.97+.06*gr;
   c=mix(c,vec3(.44,.62,.62),smoothstep(.54,.66,wide)*.38);// turf between the corals
   float ch=smoothstep(.34,.20,noise(u+w*.05,vec2(3.,2.),83.));c=mix(c,vec3(.34,.56,.68),ch*.40);// the darker channels
-  vec4 R=heads(q,19.,35.,.40,.52);float rk=1.-smoothstep(.82,1.05,R.x);c=mix(c,mix(vec3(.30,.36,.50),vec3(.52,.56,.66),smoothstep(.1,.5,dot(R.zw,SUN)*.6+.4*(1.-R.x))),rk);
+  vec4 R=heads(q,19.,35.,.36,.60);float rk=1.-smoothstep(.82,1.05,R.x);c=mix(c,mix(vec3(.30,.36,.50),vec3(.52,.56,.66),smoothstep(.1,.5,dot(R.zw,SUN)*.6+.4*(1.-R.x))),rk);
   // shadows fall away from the sun; the feet of the heads stand in them
-  vec2 s=SUN*.018;float sh=min(min(heads(q+s*1.2,7.,5.,.32,.60).x,heads(q+s*.8,14.,15.,.54,.585).x),heads(q+s*.45,32.,25.,.54,.565).x),k2;
+  vec2 s=SUN*.018;float sh=min(min(heads(q+s*1.2,7.,5.,.32,.635).x,heads(q+s*.8,14.,15.,.54,.62).x),heads(q+s*.45,32.,25.,.50,.61).x),k2;
   c*=mix(vec3(1.),vec3(.55,.66,.80),1.-smoothstep(.62,1.42,sh));c*=mix(vec3(1.),vec3(.52,.62,.76),1.-smoothstep(.8,1.3,fi));
-  vec4 H=A.x<1.?A:B.x<1.?B:C;float foot=1.-smoothstep(.74,1.10,min(A.x,min(B.x,C.x)));c=mix(c,pal(H.y)*vec3(.56,.58,.74),foot);o=vec4(c,foot);
+  vec4 H=A.x<1.?A:B.x<1.?B:C;float foot=1.-smoothstep(.74,1.10,min(A.x,min(B.x,C.x)));c=mix(c,mix(c*vec3(.50,.60,.72),pal(H.y)*vec3(.56,.58,.74),.35),foot);o=vec4(c,foot);
  }}`;
 /** Metres one reef picture covers (4/3 of it on giant waves: uBig.z 2). */
 export const REEF_TILE = 24;
