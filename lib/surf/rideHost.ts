@@ -3,12 +3,14 @@
  * is), the bean, the cameras, the coach and the small set of things the HUD shows.
  */
 import * as T from 'three';
+import {wearBackpack} from '../graphics/backpack';
 import {createPlayer} from '../graphics/player';
 import {BEAN_PRESETS,DEFAULT_CUSTOMIZATION,beanLookFor,playerOutfit,sanitizeCustomization,type CharacterCustomization} from '../town/customization';
 import type {BeanExpression} from '../graphics/beanLook';
+import {swellAt,type Sea,type SwellPoint,type Vec3Like} from './waveShape';
 import {createSurfWorld,type SurfOptions,type SurfWorld} from './surfWorld';
 import {WRAP} from './surfWave';
-import {bestRide,createRideSim,type RideEvent,type RideInput} from './rideSim';
+import {bestRide,createRideSim,type RideSim,type RideEvent,type RideInput} from './rideSim';
 import {VIEWS,createRideCamera} from './rideCamera';
 import {createCoach} from './rideCoach';
 import {createSurfer} from './rideSurfer';
@@ -24,21 +26,29 @@ function ownLook():CharacterCustomization{try{const raw=localStorage.getItem('fu
 /** The spray wears the water's own colours, day or sunset. */
 const waterColours=(world:SurfWorld)=>{let u:Record<string,{value:unknown}>|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uFoam)u=k.uniforms;});return u?{foam:u.uFoam.value as T.Color,shade:u.uShade.value as T.Color,sun:u.uSunCol.value as T.Color}:undefined;};
 const VIEW_KEY='futbol-island-surf-view';
+/** The light on everybody who surfs, by the time of day: sky, water from below, its strength, sun or moon, its strength, where it stands. */
+const FIGURES:Record<string,readonly [string,string,number,string,number,readonly [number,number,number]]>={day:['#f4fbff','#4fa7ad',2.1,'#fff1d2',2.3,[6,9,5]],sunset:['#ffe4da','#8a86b4',2.05,'#ffc48c',2.3,[8,6.5,2]],night:['#c4d2ff','#4a6aa8',1.8,'#dbe6ff',1.75,[6,9,-3]]};
+/** Sitting on the open sea (not on the wave, not under it): everybody floats on the water that is drawn there. */
+const onOpenSea=(S:{phase:string;t:number})=>S.t<0&&(S.phase==='sit'||S.phase==='paddle'||S.phase==='back'||S.phase==='kickout'),swell:SwellPoint={y:0,sx:0,sz:0,D:0,k:0,v:0};
+const floatOn=(o:{pos:Vec3Like;normal:Vec3Like},S:RideSim['state'],sea:Sea)=>{if(o.pos.y!==0)return;/* once per step of the ride */swellAt(o.pos.x,o.pos.z,S.waveTime,S.spec,sea,swell);o.pos.y+=swell.y;const l=1/Math.hypot(swell.sx,1,swell.sz);o.normal.x=-swell.sx*l;o.normal.y=l;o.normal.z=-swell.sz*l;};
 export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
- const world:SurfWorld=createSurfWorld(canvas,o.world),coach=createCoach(),cam=createRideCamera(),input:RideInput={x:0,y:0,hold:false,touch:false};
+ const world:SurfWorld=createSurfWorld(canvas,o.world),coach=createCoach(),cam=createRideCamera((x,z,S)=>onOpenSea(S)?swellAt(x,z,S.waveTime,S.spec,world.sea,swell).y*.7:0),input:RideInput={x:0,y:0,hold:false,touch:false};
  const rig=createPlayer('surfer','home'),look={...ownLook(),...o.seedLook} as CharacterCustomization;rig.setAppearance(look);rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});
- const surfer=createSurfer(rig.root,undefined,waterColours(world)),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun}),audio=createRideAudio();world.scene.add(surfer.root,friends.mesh,sky,sun,sun.target);
+ /* the player's own backpack, as on the island: closed, in the kit's colours */const pack=wearBackpack(rig.root,playerOutfit(look));
+ const surfer=createSurfer(rig.root,undefined,waterColours(world)),sky=new T.HemisphereLight('#f4fbff','#4fa7ad',2.1),sun=new T.DirectionalLight('#fff1d2',2.3);sun.position.set(6,9,5);const friends=createFriends({sky,sun}),audio=createRideAudio();world.scene.add(surfer.root,friends.root,sky,sun,sun.target);
  const duck=createDuckHost(world,surfer);// DUCK hook
  /** A big wave throws its water higher. */const heft=()=>Math.min(1.5,Math.pow(sim.state.spec.H/2.8,.35));
  const events:((e:RideEvent,s:number)=>void)[]=[];if(o.onEvent)events.push(o.onEvent);
  let breath=0,glow=0,flash=0;let face:BeanExpression='neutral',camera=0;try{camera=Math.max(0,VIEWS.indexOf(localStorage.getItem(VIEW_KEY) as typeof VIEWS[number]));}catch{/* private browsing */}const feel:RideInput={x:0,y:0,hold:false,touch:false};const mood=(e:BeanExpression)=>{if(e!==face){face=e;rig.setExpression(e);}};
  const sim=createRideSim({spec:world.spec,assist:o.assist,first:o.first,seed:o.seed??Math.floor(Math.random()*1e6),level:o.level,onEvent:(e,s)=>{coach.event(e,sim.state,s);audio.event(e,s,sim.state);
   if(e==='stand')surfer.burst(sim.state,14,2.6);else if(e==='snap')surfer.fan(sim.state,90,(3.2+2.6*s)*heft());else if(e==='turn')surfer.fan(sim.state,170,(3.8+3.2*s)*heft());else if(e==='cutback')surfer.fan(sim.state,110,3.6*heft());else if(e==='air')surfer.fan(sim.state,90,(3.6+2.6*s)*heft());else if(e==='land')surfer.fan(sim.state,100,(3+1.4*s)*heft());else if(e==='bicycle')surfer.burst(sim.state,16,3);else if(e==='fall')surfer.burst(sim.state,44,4.6);else if(e==='tunnelOut'){surfer.spit(sim.state,s);cam.breathe(.6+.4*s);breath=.0001;glow=s;}else if(e==='surface')surfer.burst(sim.state,16,2.2);
-  duck.event(e,s,sim.state,friends.mesh);/* DUCK hook */for(const f of events)f(e,s);}});
+  duck.event(e,s,sim.state,friends.root);/* DUCK hook */for(const f of events)f(e,s);}});
  const S=sim.state;const run=(()=>{let u:T.Vector4|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uRun)u=k.uniforms.uRun.value as T.Vector4;});return u;})();
  let spec=S.spec;world.setSpec(spec);/* the first small wave is drawn small too */const still=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):null;
  const view:RideView={button:'wait',line:'',tunnel:false,camera,riding:false,air:false};let shown:RideView={...view};const watchers=new Set<()=>void>(),frames=new Set<()=>void>();
+ let lit='';/** The sky's time changed: everybody is lit by the new sky, spray and foam take its colours. */
+ const relight=()=>{const t=world.sky as string;if(t===lit)return;lit=t;const f=FIGURES[t]??FIGURES.sunset;sky.color.set(f[0]);sky.groundColor.set(f[1]);sky.intensity=f[2];sun.color.set(f[3]);sun.intensity=f[4];sun.position.set(...f[5]);{const w=waterColours(world);if(w)surfer.relight(w,t==='day'?1:t==='night'?.5:.8);}friends.relight();};relight();
  const target=new T.Vector3(),screen=new T.Vector3();
  // The ride moves first, then the water is drawn at that very moment: no frame of delay between the board and the wave.
  const draw=world.step;world.pace=0;world.autoCamera=false;
@@ -48,15 +58,16 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   dt=Math.min(dt,.1);if(breath>0){breath+=dt;if(breath>1.1)breath=0;}
   const wanted=breath>0&&breath<.42?.4:S.phase==='air'?.92:S.phase==='duck'?duck.pace(S)/* DUCK hook */:1;pace+=(wanted-pace)*(1-Math.exp(-dt*(wanted<pace?16:4.5)));flash=breath>0?Math.min(1,breath/.1)*Math.pow(Math.max(0,1-breath/1.1),2)*(.35+.4*glow):0;
   const real=dt;dt*=pace;/* seen from the side the wave stands behind you: only up and down steer there */feel.x=camera===1&&S.phase==='ride'?0:input.x;feel.y=input.y;feel.hold=input.hold;feel.touch=input.touch;feel.dive=input.dive;/* DUCK hook */sim.update(dt*slow,feel);
-  if(S.spec!==spec){spec=S.spec;world.setSpec(spec);}
+  relight();if(S.spec!==spec){spec=S.spec;world.setSpec(spec);}
   world.time=S.waveTime;const calm=!!still?.matches;
+  if(onOpenSea(S))floatOn(S,S,world.sea);for(const m of sim.mates.all)if(m.seen>0&&m.pos.y===0&&(m.phase==='sit'||m.phase==='paddle'))floatOn(m,S,world.sea);
   cam.setView(camera);cam.update(S,dt*slow,world.camera.aspect,calm);
   duck.move(cam.view,S,dt*slow,world.camera.aspect,calm);// DUCK hook
   ringUp+=((S.phase==='sit'?.5:.2)-ringUp)*(1-Math.exp(-dt*3.2));const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
   mood(S.phase==='duck'?duck.face(S)/* DUCK hook */:S.phase==='fall'?'surprised':S.phase==='back'||S.joy>.1||S.phase==='kickout'?'happy':S.lipNear>.2||S.foamNear>.2||S.wobble>.5?'surprised':S.inTunnel?'focused':S.phase==='paddle'||S.phase==='lift'?'determined':S.phase==='ride'?'happy':'neutral');
-  surfer.update(S,dt*slow,calm,c.first>.02||Math.hypot(c.x-S.pos.x-S.normal.x*1.1,c.y-S.pos.y-S.normal.y*1.1,c.z-S.pos.z-S.normal.z*1.1)<.9);
+  surfer.update(S,dt*slow,calm,/* hidden only while the lens is really in your head: seen from outside you are always whole, also when the view changes on the way */c.first>.9||S.phase==='duck'&&c.first>.5&&Math.hypot(c.x-S.pos.x,c.y-S.pos.y,c.z-S.pos.z)<1.6||Math.hypot(c.x-S.pos.x-S.normal.x*1.1,c.y-S.pos.y-S.normal.y*1.1,c.z-S.pos.z-S.normal.z*1.1)<.9);
   // The long white line you draw on the wave (surf water's own trail): not in the tunnel, there it would lie under the lens.
-  if((S.phase==='ride'||S.phase==='popup')&&!S.inTunnel&&S.D>-.5)world.trail.push(S.D-.5/S.spec.H,S.t,.4+.6*S.carve);else world.trail.lift();friends.update(S,sim.mates,dt*slow,calm);audio.update(S,real);duck.sound(S,audio.running,real);/* DUCK hook */
+  if((S.phase==='ride'||S.phase==='popup')&&!S.inTunnel&&S.D>-.5)world.trail.push(S.D-.5/S.spec.H,S.t,.4+.6*S.carve);else world.trail.lift();friends.update(S,sim.mates,dt*slow,calm,world.camera.position);audio.update(S,real);duck.sound(S,audio.running,real);/* DUCK hook */
   coach.update(S,input.x,input.y,input.hold);
   view.line=coach.line;view.tunnel=S.inTunnel&&S.phase==='ride';view.camera=camera;view.air=S.phase==='air';view.riding=S.phase==='ride'||S.phase==='popup'||S.phase==='air';
   view.button=S.phase==='air'?'grab':S.phase==='ride'&&sim.mates.ball.place==='yours'&&!S.inTunnel?sim.mates.ready()>=0?'pass':'hold':view.riding?'low':S.phase==='lift'||S.phase==='paddle'&&S.eta<.32?'letgo':(S.phase==='sit'||S.phase==='paddle')?S.letGo||S.eta>6?'wait':'paddle':'none';
@@ -69,13 +80,17 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   subscribe(f:()=>void){watchers.add(f);return()=>{watchers.delete(f);};},get view(){return shown;},
   /** Called every frame after the ride moved (the HUD's ring and clock: written straight to the page, no React). */
   onDraw(f:()=>void){frames.add(f);return()=>{frames.delete(f);};},
+  /** A tap skips what only needs watching. */
+  skip(){sim.skip();},
+  /** For films: a fall, now, for this reason. */
+  wipe:sim.fall,
   /** The camera button: the next of the four views, kept for the next visit. */
   nextView(){this.setView((camera+1)%VIEWS.length);},
   setView(n:number){camera=n;try{localStorage.setItem(VIEW_KEY,VIEWS[n]);}catch{/* private browsing */}},
   /** Slow motion for looking closely. */
   setSlow(v:number){slow=v;},
   /** Where the surfer is on the screen, 0..1; z > 1 = behind. */
-  surferOnScreen(out:{x:number;y:number}){screen.set(S.pos.x,S.pos.y+ringUp,S.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;return screen.z<1;},
+  surferOnScreen(out:{x:number;y:number}){/* through your own eyes you are not in the picture: the ring closes in its middle, round the coming wave */if(cam.view.first>.5){out.x=.5;out.y=.42;return true;}screen.set(S.pos.x,S.pos.y+ringUp,S.pos.z).project(world.camera);out.x=screen.x*.5+.5;out.y=.5-screen.y*.5;return screen.z<1;},
   audio,mates:sim.mates,friends,duck,
   /** 0..1: the light that meets you at the mouth of the tunnel. */
   get flash(){return flash;},
@@ -88,7 +103,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   best:()=>bestRide(S),
   /** Done: the picture stands still and the sea falls silent. Nothing starts again after this but a new ride host. */
   end(){world.stop();audio.dispose();},
-  dispose(){unhook();world.stop();duck.dispose();/* DUCK hook */watchers.clear();frames.clear();surfer.dispose();friends.dispose();audio.dispose();rig.dispose();sky.dispose();sun.dispose();world.dispose();},
+  dispose(){unhook();world.stop();duck.dispose();/* DUCK hook */watchers.clear();frames.clear();surfer.dispose();friends.dispose();pack?.dispose();audio.dispose();rig.dispose();sky.dispose();sun.dispose();world.dispose();},
  };
 }
 export type RideHost=ReturnType<typeof createRideHost>;

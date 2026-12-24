@@ -1,6 +1,8 @@
 /** What you see of the ride: the bean on its board, the wake it cuts into the wave and the spray of its turns. No textures but one small deck picture. */
 import * as T from 'three';
+import {boardSeat,handTouch,reachWall,seatBoard} from './rideHand';
 import {BOARD,DECK,createSurferPose} from './ridePose';
+import {createWash} from './rideWash';
 import {TROUGH_T,dOfZ,stageOf,tTop,waveAt,wavePoint} from './waveShape';
 import type {RideSim} from './rideSim';
 import {TRICK} from './rideTricks';
@@ -39,18 +41,30 @@ function boardPicture(c:BoardColours){const k=document.createElement('canvas');k
  g.fillStyle=c.deck;for(let i=0;i<3;i++)patch(192,150+i*110,22,-Math.PI/2);
  const t=new T.CanvasTexture(k);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 
-const DROPS=260;
+const DROPS=260,CAVE=520,mix=(a:number,b:number,k:number)=>a+(b-a)*k,ease=(v:number)=>{v=clamp(v,0,1);return v*v*(3-2*v);};
 /** Water in the air: one instanced quad per drop, drawn out along its flight and lit from above, or (soft = 1) a puff of fine mist. One draw. */
-const DROP_VERT=`attribute vec3 at,way;attribute vec3 look;varying vec2 q;varying vec2 k;varying float n,long_;uniform float mistTop;
-void main(){vec4 p=viewMatrix*vec4(at,1.);vec3 v=(viewMatrix*vec4(way,0.)).xyz;float soft=look.y,s=look.x*smoothstep(mix(2.,.35,soft),mix(5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
- float draw=mix(1.+min(l*.26,2.6),1.,soft);s=min(s,mix(.006,.6,soft)*-p.z);p.xy+=ax*position.y*s*draw+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
- long_=draw;q=position.xy;k=vec2(soft,look.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
-const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_;uniform vec3 foam,shade,sun;
+const DROP_VERT=`attribute vec3 at,way;attribute vec3 look;varying vec2 q;varying vec2 k;varying float n,long_,at0;uniform vec4 cave,run;
+// The tunnel's own drops (look.z = 2): cave = how much, wave height, the surfer's z and D; run = time, metres gone by, direction.
+void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;
+ if(roof){float H=cave.y,kind=way.x,g=5.5,span=H*3.6,T0=sqrt(2.*.85*H/g)*mix(.95,1.25,way.y),c=run.x/T0+way.z*7.,turn=floor(c),p=fract(c),r=fract(at.x+turn*.618),r2=fract(at.y+turn*.7549);
+  float dz=mod(at.z*span-run.y+turn*.37*span,span)-span*.42,D=cave.w+dz/H,d=clamp(-D,0.,2.),t=p*T0;vec2 tip=vec2(.55+.5*d,1.03-.1*d-.36*max(0.,d-.55))*H;float z=cave.z+run.z*dz,s=(.006+.02*pow(way.y,5.))*sqrt(H/2.8),y,x,life=smoothstep(0.,.08,p);
+  if(kind<.5){// the torn curtain at the lip: strings, then beads
+   x=tip.x+(r-.5)*.09*H+.25*t;y=tip.y-.03*H-.5*g*t*t-.3*t;w=vec3(.25,-g*t-1.6,-.6*run.z);s*=1.25;life*=step(-1.75,D)*smoothstep(.12,-.15,D)*(.35+.65*smoothstep(-1.7,-.6,D));}
+  else if(kind<1.5){float u=mix(.12,.9,r);x=mix(.06*H,tip.x*.92,u);y=(.60+.24*(1.-pow(abs(2.*u-1.),2.)))*H-.5*g*t*t;w=vec3(0.,-g*t-.4,-1.2*run.z);life*=smoothstep(-.1,-.5,D)*step(r2,.86);}
+  else if(kind<2.5){// where they land: a tiny crown
+   float u=fract(c*2.2),v=u*.32;x=mix(.3*H,tip.x*.9,r)+(way.y-.5)*1.6*v;y=.03+1.5*v-4.6*v*v;w=vec3((way.y-.5)*2.,1.5-9.2*v,-.5*run.z);s*=.7;life=smoothstep(-.1,-.5,D)*(1.-u);}
+  else{x=mix(.25*H,tip.x*.8,r);y=mix(.25,.72,r2)*H+.1*t;w=vec3(0.);s=.42*H*(.35+.4*way.y);life=sin(3.14159*p)*smoothstep(.1,-.5,D)*.55*(.4+.6*smoothstep(-1.8,-.5,D));}
+  a=vec3(x,y,z);if(kind<2.5&&y<0.)life=0.;L=vec3(s*step(.01,life)*step(.02,cave.x),look.y,life*cave.x);if(distance(a,cameraPosition)<.4)L.x=0.;}
+ vec4 p=viewMatrix*vec4(a,1.);vec3 v=(viewMatrix*vec4(w,0.)).xyz;float soft=L.y,s=L.x*smoothstep(mix(roof?.35:2.,.35,soft),mix(roof?1.1:5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
+ float draw=mix(1.+min(l*.26,2.6),1.,soft);s=min(s,(abs(soft-.5)<.1?.05:mix(.006,.6,soft))*-p.z);p.xy+=ax*position.y*s*draw+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
+ long_=draw;at0=float(gl_InstanceID%13);q=position.xy;k=vec2(soft,L.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
+const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_,at0;uniform vec3 foam,shade,sun;
 void main(){// a drop is round at both ends however long its flight draws it
  vec2 e=vec2(q.x,max(0.,abs(q.y)*long_-(long_-1.)));float r=dot(e,e);if(r>1.)discard;float a;vec3 c;
- if(k.x>.5){float lump=.75+.25*sin(q.x*5.+k.y*40.)*sin(q.y*4.+k.y*70.);a=(1.-r)*(1.-r)*.24*lump*min(1.,k.y*2.2);c=mix(foam,sun,.35);}
+ if(k.x>.25&&k.x<.75){float a0=atan(q.y,q.x),e2=r*(1.12+.16*sin(a0*3.+at0*31.)+.09*sin(a0*5.-at0*17.)),w=fwidth(e2);a=1.-smoothstep(1.-w*1.5,1.,e2);c=mix(shade,foam,smoothstep(-.75,-.05,q.y+.35*q.x+.3*sin(q.x*6.+at0*9.)*(1.-r)));}
+ else if(k.x>.5){float lump=.75+.25*sin(q.x*5.+k.y*40.)*sin(q.y*4.+k.y*70.);a=(1.-r)*(1.-r)*.24*lump*min(1.,k.y*2.2);c=mix(foam,sun,.35);}
  else{// a drop is a little lens: bright rim on top, the sea's colour inside
-  c=mix(shade,foam,smoothstep(-.55,.45,n+.25*r));a=(.95-.35*smoothstep(.55,1.,r))*smoothstep(0.,.22,k.y);}
+  c=mix(shade,foam,smoothstep(-.55,.45,n+.25*r));c=mix(c,sun*1.15,.55*smoothstep(.25,.85,n));a=(.95-.35*smoothstep(.55,1.,r))*smoothstep(0.,.22,k.y);}
  gl_FragColor=vec4(c,a);
  #include <colorspace_fragment>
 }`;
@@ -71,24 +85,33 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  const board=new T.Mesh(boardGeometry(),new T.MeshStandardMaterial({map:boardPicture(colours),roughness:.38,emissive:'#ffffff',emissiveIntensity:.24}));board.material.emissiveMap=board.material.map;/* the underside keeps its colours in a jump, against the sky */board.name='surfboard';mount.add(board);
  const weed=new T.Mesh(new T.TorusGeometry(.17,.035,5,12,4.2),new T.MeshStandardMaterial({color:'#4d8f5b',roughness:.8}));weed.name='seaweed';weed.rotation.set(1.35,0,.6);weed.position.set(0,.16,0);weed.visible=false;pose.joints.head.add(weed);
  /** With the lens at your own eyes nothing of your head may be in the picture, whatever you wear: everything but arms and legs goes. */
- const parts:T.Object3D[]=[];rigRoot.traverse(m=>{if((m as T.Mesh).isMesh&&m.name!=='bean-limbs')parts.push(m);});const shown=parts.map(()=>true);let eyes=false;
+ const parts:T.Object3D[]=[];rigRoot.traverse(m=>{if((m as T.Mesh).isMesh&&m.name!=='bean-limbs')parts.push(m);});const limbs=rigRoot.getObjectByName('bean-limbs');const shown=parts.map(()=>true);let eyes=false;
+ const wash=createWash(water),touch=handTouch(),seat=boardSeat(),up2=new T.Vector3(),shoulder=new T.Vector3(),local=new T.Vector3();root.add(wash.mesh);
  // drops
- const dp=new Float32Array(DROPS*3),dv=new Float32Array(DROPS*3),dk=new Float32Array(DROPS*3),dl=new Float32Array(DROPS),dt0=new Float32Array(DROPS),ds=new Float32Array(DROPS),dg=new T.InstancedBufferGeometry();
- dg.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));dg.setIndex([0,1,2,0,2,3]);dg.instanceCount=DROPS;
+ const dp=new Float32Array((DROPS+CAVE)*3),dv=new Float32Array((DROPS+CAVE)*3),dk=new Float32Array((DROPS+CAVE)*3),dl=new Float32Array(DROPS),dt0=new Float32Array(DROPS),ds=new Float32Array(DROPS),dg=new T.InstancedBufferGeometry();
+ dg.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));dg.setIndex([0,1,2,0,2,3]);dg.instanceCount=DROPS;/* the drops of the tunnel: seeds only, they fall in the vertex shader; the kinds are mixed, so fewer drops are fewer of each */for(let i=DROPS;i<DROPS+CAVE;i++){const o=i*3,m=((i-DROPS)*.381966)%1;dp[o]=(i*.61803)%1;dp[o+1]=(i*.75488)%1;dp[o+2]=(i*.56984)%1;dv[o]=m<.42?0:m<.84?1:m<.96?2:3;dv[o+1]=(i*.4142)%1;dv[o+2]=(i*.7321)%1;dk[o]=1;dk[o+1]=m<.96?0:1;dk[o+2]=2;}
  const ia=(n:string,a:Float32Array)=>{const k=new T.InstancedBufferAttribute(a,3).setUsage(T.DynamicDrawUsage);dg.setAttribute(n,k);return k;},aAt=ia('at',dp),aWay=ia('way',dv),aLook=ia('look',dk);
- const drops=new T.Mesh(dg,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{foam:{value:water.foam},shade:{value:water.shade},sun:{value:water.sun}},vertexShader:DROP_VERT.replace('uniform float mistTop;',''),fragmentShader:DROP_FRAG}));drops.frustumCulled=false;drops.name='surf-spray';drops.renderOrder=4;root.add(drops);
+ const drops=new T.Mesh(dg,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{foam:{value:water.foam},shade:{value:water.shade},sun:{value:water.sun},cave:{value:new T.Vector4()},run:{value:new T.Vector4()}},vertexShader:DROP_VERT,fragmentShader:DROP_FRAG}));drops.frustumCulled=false;drops.name='surf-spray';drops.renderOrder=4;root.add(drops);
  // where you come down: the board's own shadow on the water with a soft neon green line round it (owner, Dec 23) that closes as you fall. Only while you fly.
  const mark=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:false,uniforms:{k:{value:0}},vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 q;uniform float k;/* a rounded board: below 0 inside */float b(vec2 p,float s){p/=s;float l=length(vec2(p.x/.32,p.y));return(l-1.)*l/max(length(vec2(p.x/.1024,p.y)),.001)*s;}void main(){float s=mix(.93,.62,k),d=b(q,s),e=abs(d),line=1.-smoothstep(.008,.03,e),glow=exp(-e*e*170.),in_=1.-smoothstep(-.05,.01,d),sh=(1.-smoothstep(-.10,.05,b(q,.58)))*.30,a=smoothstep(.0,.14,k)*(1.-smoothstep(.97,1.,max(abs(q.x),abs(q.y))));float g=clamp(line*.45+glow*.30+in_*.07,0.,.62);gl_FragColor=vec4(mix(vec3(.01,.13,.24),mix(vec3(.03,1.,.22),vec3(.45,1.,.55),line*.5),g/max(g+sh*(1.-g),.001)),(g+sh*(1.-g))*a);\n#include <colorspace_fragment>\n}'}));mark.visible=false;mark.name='surf-landing';mark.renderOrder=2;root.add(mark);
+ /** The leash: only while bean and board are apart. */
+ const LEASH=12,leash=new T.Mesh(new T.BufferGeometry(),new T.MeshStandardMaterial({color:'#23404a',roughness:.6}));{const ix:number[]=[];for(let i=0;i<LEASH;i++)for(let e=0;e<4;e++){const a=i*4+e,b=i*4+(e+1)%4;ix.push(a,b,a+4,b,b+4,a+4);}leash.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array((LEASH+1)*12),3).setUsage(T.DynamicDrawUsage));leash.geometry.setAttribute('normal',new T.BufferAttribute(new Float32Array((LEASH+1)*12).map((_,i)=>i%3===1?1:0),3));leash.geometry.setIndex(ix);leash.frustumCulled=false;leash.visible=false;leash.name='surf-leash';root.add(leash);}
+ let sunk=1,gust=2.5,handDue=0,primed=false;const lite=typeof navigator!=='undefined'&&((navigator as Navigator&{deviceMemory?:number}).deviceMemory??8)<4;
+ let crowned=false;
  let next=0,due=0,seed=1,big=1;const rnd=()=>{seed=seed*16807%2147483647;return seed/2147483647;};
- const w=wavePoint(),n=new T.Vector3(),f=new T.Vector3(),r=new T.Vector3(),up=new T.Vector3(),q=new T.Quaternion(),turn=new T.Quaternion(),AX=new T.Vector3(.3,.2,1).normalize(),AZ=new T.Vector3(0,0,1),tilt={v:0};
+ const w=wavePoint(),n=new T.Vector3(),f=new T.Vector3(),r=new T.Vector3(),up=new T.Vector3(),q=new T.Quaternion(),turn=new T.Quaternion(),AX=new T.Vector3(.3,.2,1).normalize(),AZ=new T.Vector3(0,0,1),AR=new T.Vector3(1,0,0),AY=new T.Vector3(0,1,0),tilt={v:0};
  const spray=(x:number,y:number,z:number,vx:number,vy:number,vz:number,size:number)=>{const i=next;next=(next+1)%DROPS;dp[i*3]=x;dp[i*3+1]=y;dp[i*3+2]=z;dv[i*3]=vx;dv[i*3+1]=vy;dv[i*3+2]=vz;dl[i]=dt0[i]=.45+rnd()*.5;ds[i]=Math.min(size*.6,.022)*big;dk[i*3+1]=0;};
  /** A puff of fine mist: grows, thins, hardly falls. */
  const mist=(x:number,y:number,z:number,vx:number,vy:number,vz:number,size:number,life:number)=>{spray(x,y,z,vx,vy,vz,size);const i=(next+DROPS-1)%DROPS;ds[i]=size*big;dl[i]=dt0[i]=life;dk[i*3+1]=1;};
+ /** A ball of white water: solid, shaded, it swells, spreads and is gone. */
+ const ball=(x:number,y:number,z:number,vx:number,vy:number,vz:number,size:number,life:number)=>{mist(x,y,z,vx,vy,vz,size,life);dk[((next+DROPS-1)%DROPS)*3+1]=.5;};
  const burst=(s:State,count:number,force:number)=>{for(let i=0;i<count;i++)spray(s.pos.x+(rnd()-.5)*.8,s.pos.y+.1,s.pos.z+(rnd()-.5)*1.2,(rnd()-.35)*force,(.5+rnd())*force,(rnd()-.5)*force,.025+rnd()*rnd()*.08);};
  /** The breath of the tunnel as it lets you go: mist and drops shot past you out of the mouth. `k` 0..1 = how long you were in. */
  const spit=(s:State,k:number)=>{const d=s.spec.dir,H=s.spec.H,run=s.v;
   for(let i=0;i<110+60*k;i++){const a=rnd()*6.28,q=(.35+.65*rnd())*H*.42;spray(H*.5+Math.cos(a)*q,H*.48+Math.sin(a)*q*.85,s.pos.z-d*(.6+rnd()*2.6),Math.cos(a)*(1+2*rnd()),Math.sin(a)*1.6+1.5*rnd(),d*(run+1.5+rnd()*(5+4*k)),.007+rnd()*rnd()*.022);}
   for(let i=0;i<12+8*k;i++){const a=rnd()*6.28,q=(.4+.6*rnd())*H*.42;mist(H*.5+Math.cos(a)*q,H*.5+Math.sin(a)*q*.8,s.pos.z-d*(.8+rnd()*2.4),Math.cos(a)*1.1,Math.sin(a)*.7+.5,d*(run+.6+rnd()*(3+2*k)),.35+rnd()*.5,.9+rnd()*.7);}};
+ /** While you are in there: a small gust that carries drops and mist past you, out of the mouth. */
+ const breathOut=(s:State)=>{const d=s.spec.dir,H=s.spec.H;for(let i=0;i<34;i++){const a=rnd()*6.28,q=(.4+.6*rnd())*H*.36;spray(H*.5+Math.cos(a)*q,H*.48+Math.sin(a)*q*.8,s.pos.z-d*(1.5+rnd()*2.5),Math.cos(a),Math.sin(a)+1.2*rnd(),d*(s.v+3+rnd()*4),.03);}for(let i=0;i<5;i++){const a=rnd()*6.28,q=(.6+.4*rnd())*H*.4;mist(H*.5+Math.cos(a)*q,H*.5+Math.sin(a)*q*.8,s.pos.z-d*(1+rnd()*2),0,.3,d*(s.v+2+rnd()*2),.35+rnd()*.3,1.1);}};
  /** A fan of water thrown off the top or up by a landing. */
  const fan=(s:State,count:number,force:number)=>{for(let i=0;i<count*.6;i++){const u=rnd(),a=(u-.5)*2.6;spray(s.pos.x-s.nose.x*.6+(rnd()-.5)*.3,s.pos.y+.08,s.pos.z-s.nose.z*.6+(rnd()-.5)*.5,-Math.cos(a)*force*(.25+.4*rnd())+s.normal.x*force*.35,force*(.55+.6*rnd()),Math.sin(a)*force*.8+s.spec.dir*s.v*.45,.01+rnd()*rnd()*.045);if(i%3===0)mist(s.pos.x-s.nose.x*.7,s.pos.y+.25,s.pos.z-s.nose.z*.7,-.5-rnd(),force*(.3+.3*rnd()),(rnd()-.5)*force*.9+s.spec.dir*s.v*.45,.22+rnd()*.34,.8);}};
  return{root,pose,board,burst,spit,fan,spray,
@@ -99,25 +122,48 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
    mark.visible=s.phase==='air'&&s.airU<.98;if(mark.visible){const L=s.landing;mark.position.set(L.x+L.nx*.05,L.y+L.ny*.05,L.z);up.set(L.nx,L.ny,L.nz);r.set(0,0,dir).addScaledVector(up,-L.nz*dir).normalize();mark.quaternion.setFromRotationMatrix(bm.makeBasis(bu.crossVectors(r,up),r,up));mark.scale.setScalar(.95+.7*(big-1));(mark.material as T.ShaderMaterial).uniforms.k.value=s.airU;}
    if(riding)q.multiply(turn.setFromAxisAngle(AZ,pose.lean*.62));
    mount.position.set(s.pos.x,s.pos.y,s.pos.z);if(riding||s.phase==='fall')trickFrame(s,q,mount.position,up);else up.set(0,1,0).applyQuaternion(turn.copy(q).invert());mount.quaternion.copy(q);
-   pose.update(s,dt,dir,rollOf(up),pitchOf(up),reduced,own);
-   // falls: the bean turns over like a soft toy, the board hops away and comes back by its leash
-   if(s.phase==='fall'){const u=s.pt,a=reduced?.6:u*7.4;rigRoot.quaternion.setFromAxisAngle(AX,-dir*a);r.set(0,.75,0).applyQuaternion(rigRoot.quaternion);rigRoot.position.set(-r.x,.55-r.y+.5*Math.sin(Math.min(1,u/.8)*Math.PI),-r.z);
-    board.position.set(dir*1.1*Math.min(1,u*2),.15+.9*Math.sin(Math.min(1,u/.9)*Math.PI),-.9*u*dir);board.quaternion.setFromAxisAngle(AZ,reduced?.5:u*4.2);}
+   // In the water, not on it: a hand's width deeper, the tail deeper than the nose; more when you sit still or lean hard. In the air it lets go.
+   {const deep=s.phase==='air'||s.phase==='fall'||s.phase==='back'?0:s.phase==='sit'||s.phase==='kickout'&&s.pt>.6?1.35:s.phase==='paddle'?.9:1;sunk+=(deep-sunk)*(1-Math.exp(-dt*(deep?7:16)));const nose=.055*sunk*(s.phase==='sit'?1.9:1)+.05*s.stall*sunk;mount.quaternion.multiply(turn.setFromAxisAngle(AR,-nose));mount.position.addScaledVector(n,-.052*sunk-.02*s.carve*sunk);r.set(0,0,1).applyQuaternion(mount.quaternion);up2.set(0,1,0).applyQuaternion(mount.quaternion);mount.position.addScaledVector(up2,seatBoard(s,mount.position,r,up2,DECK,dt,seat));}
+   // In the tunnel the back hand drags in the wall: from where the shoulder is to the real surface.
+   mount.updateWorldMatrix(true,true);pose.joints.shoulder[dir>0?0:1].getWorldPosition(shoulder);reachWall(s,shoulder,dt,touch);if(touch.on>0)rigRoot.worldToLocal(local.set(touch.x,touch.y,touch.z));
+   pose.update(s,dt,dir,rollOf(up),pitchOf(up),reduced,own,touch.on,local,touch.lean);
+   if(touch.on>.5&&!reduced){handDue+=dt*(26+50*s.stall+4*s.v);while(handDue>1){handDue--;const p=(1+1.4*rnd())*(1+.7*s.stall);spray(touch.x+touch.nx*.05,touch.y+touch.ny*.05,touch.z+touch.nz*.05,touch.nx*p*1.3+(rnd()-.5)*.8,touch.ny*p+.7*rnd()+.4,touch.nz*p+dir*s.v*(.45+.3*rnd()),.02+.03*rnd()*rnd());}}
+   // A wipeout: first both go together (foam under the tail, or the nose digs in), then they part: the bean rolls in the foam, the board shoots up on its leash.
+   if(s.phase==='fall'){const u=s.pt,v=Math.max(0,u-.4),c=s.cause,tip=(reduced?.4:1)*ease(u/.4)*(c==='foam'?.62:c==='air'?-.5:.3);
+    board.quaternion.setFromAxisAngle(AR,tip);rigRoot.quaternion.copy(board.quaternion);board.position.set(0,c==='lip'?-.25*ease(u/.4):.35*Math.max(0,tip),0);rigRoot.position.copy(board.position);
+    if(v>0){const k=ease(v/.35),a=reduced?0:-dir*(c==='air'?-1:1)*v*7.5;rigRoot.quaternion.slerp(turn.setFromAxisAngle(AX,a),Math.min(1,v*9));r.set(0,.72,0).applyQuaternion(rigRoot.quaternion);
+     rigRoot.position.lerp(up.set(-r.x,mix(.72,.16,ease(v/.5))-r.y+.14*Math.sin(v*9),-r.z),Math.min(1,v*9));
+     const fly=Math.min(1,v/.95);board.position.set(-dir*.2*k,.2+(1.1+.5*big)*Math.sin(fly*Math.PI*.86),(1.25+.2*big)*k);board.quaternion.setFromAxisAngle(AR,tip+(reduced?-1:-(tip+4.4)*ease(fly*.9)));}}
+   else if(s.phase==='back'){const k=1-ease((s.pt-.35)/.5);rigRoot.position.set(0,0,0);rigRoot.quaternion.identity();board.position.set(-.5*k,.02*Math.sin(s.pt*9)*k,.7*k);board.quaternion.setFromAxisAngle(AY,.7*k);}
    else{rigRoot.position.set(0,0,0);rigRoot.quaternion.identity();board.position.set(0,0,0);board.quaternion.identity();}
-   weed.visible=s.phase==='back'&&s.pt<2.1;
-   if(own!==eyes){eyes=own;for(let i=0;i<parts.length;i++)if(own)shown[i]=parts[i].visible;else parts[i].visible=shown[i];}if(eyes)for(let i=0;i<parts.length;i++)parts[i].visible=false;/* a flip turns the board through the lens: not drawn while it is upside down */mount.visible=!eyes||Math.abs(s.air.flip-Math.round(s.air.flip/6.2832)*6.2832)<.35;
+   leash.visible=s.phase==='fall'&&s.pt>.4||s.phase==='back'&&s.pt<1.2;
+   if(leash.visible){mount.updateWorldMatrix(true,true);const a=pose.joints.ankle[dir>0?0:1].getWorldPosition(up),b=r.set(0,DECK,-.8).applyMatrix4(board.matrixWorld),P=leash.geometry.attributes.position as T.BufferAttribute,sag=Math.max(0,1.9-a.distanceTo(b))*.45;let at=0;
+    for(let i=0;i<=LEASH;i++){const m=i/LEASH,x=a.x+(b.x-a.x)*m,y=a.y+(b.y-a.y)*m-sag*4*m*(1-m)+.05*Math.sin(m*9+s.pt*7)*(1-Math.abs(2*m-1)),z=a.z+(b.z-a.z)*m;for(let e=0;e<4;e++){const g=e*Math.PI/2;P.setXYZ(at++,x+.016*Math.cos(g),y+.016*Math.sin(g),z+.012*Math.sin(g+.8));}}P.needsUpdate=true;}
+   wash.update(s,dt,mount,touch);
+   weed.visible=s.phase==='back'&&s.pt<.9;
+   if(own!==eyes){eyes=own;for(let i=0;i<parts.length;i++)if(own)shown[i]=parts[i].visible;else parts[i].visible=shown[i];}if(eyes)for(let i=0;i<parts.length;i++)parts[i].visible=false;/* standing up, arms and knees would fill the picture from so near: only the board is drawn; sitting and paddling your hands and legs are there */if(limbs)limbs.visible=!eyes||s.phase==='sit'||s.phase==='paddle'||s.phase==='back'||s.phase==='duck'||s.phase==='kickout'&&s.pt>1;/* a flip turns the board through the lens: not drawn while it is upside down */mount.visible=!eyes||Math.abs(s.air.flip-Math.round(s.air.flip/6.2832)*6.2832)<.35;
    // spray: off the tail, to the outside of the turn, more the harder you turn
    if(riding&&s.phase!=='lift'&&s.phase!=='air'){due+=dt*(4+80*Math.pow(s.carve,1.4)+26*clamp(s.v/s.spec.peelSpeed-.75,0,1)+40*s.slide)*(reduced?.4:1);const side=s.thRate>0?1:-1;
     while(due>1){due--;const p=(1.2+4.6*s.carve*(.4+rnd()*.6))*big;r.crossVectors(n,f);const out=side*dir*(.5+rnd()*.6);
      spray(s.pos.x-f.x*.75+(rnd()-.5)*.16,s.pos.y-f.y*.75+.03,s.pos.z-f.z*.75+(rnd()-.5)*.16,r.x*p*out+n.x*p*.7-f.x*1.6,Math.abs(r.y*p*out)*.4+n.y*p*.55+.5,r.z*p*out-f.z*1.6,.014+rnd()*rnd()*.03*(1+s.carve));if(s.carve>.25&&rnd()<.34)mist(s.pos.x-f.x*.8,s.pos.y-f.y*.8+.1,s.pos.z-f.z*.8,r.x*p*out*.7+n.x*p*.5,n.y*p*.5+.8,r.z*p*out*.7-f.z*1.2,.16+.3*rnd()*s.carve,.55+rnd()*.4);}}
    else if(s.phase==='air'&&s.pt<.4&&!reduced){due+=dt*90*(1-s.pt/.4);while(due>1){due--;spray(s.pos.x-f.x*.7+(rnd()-.5)*.3,s.pos.y-f.y*.7,s.pos.z-f.z*.7+(rnd()-.5)*.3,(rnd()-.5)*1.6,1+rnd()*2,dir*s.v*.7+(rnd()-.5)*1.6,.015+rnd()*rnd()*.045);}}// water running off the board
    else if(s.phase==='paddle'&&s.paddling>.4){due+=dt*16;while(due>1){due--;const sd=rnd()<.5?-1:1;spray(s.pos.x+sd*.4*s.nose.z,s.pos.y+.05,s.pos.z-sd*.4*s.nose.x,(rnd()-.5)*.8,1+rnd(),(rnd()-.5)*.8,.018+rnd()*.03);}}
-   else if(s.phase==='fall'){due+=dt*70;while(due>1){due--;spray(s.pos.x+(rnd()-.5)*1.6,s.pos.y+rnd()*.5,s.pos.z+(rnd()-.5)*1.6,(rnd()-.3)*3,1.5+rnd()*2.6,(rnd()-.5)*3,.03+rnd()*rnd()*.1);}}
+   else if(s.phase==='fall'){const u=s.pt,gone=u>.4,behind=s.cause==='foam'&&!gone;due+=dt*(gone?230:150);
+    while(due>1){due--;const a=rnd()*6.28,e=Math.sqrt(rnd());if(rnd()<(gone?.5:behind?.75:.3)){const R=(gone?1.25:.8)*Math.sqrt(big);ball(s.pos.x+Math.cos(a)*e*R,s.pos.y+.02+(1-e)*.5*rnd(),s.pos.z+Math.sin(a)*e*R-(behind?dir*(1.7-u*3):0),Math.cos(a)*1.1,.5+rnd()*1.2,Math.sin(a)*1.1+(behind?dir*4:0),.07+.13*rnd(),.4+.5*rnd());}
+     else spray(s.pos.x+(rnd()-.5)*1.6,s.pos.y+rnd()*.5,s.pos.z+(rnd()-.5)*1.6,(rnd()-.3)*3,1.5+rnd()*2.6,(rnd()-.5)*3,.03+rnd()*rnd()*.1);}
+    if(gone&&!crowned){crowned=true;for(let i=0;i<54;i++){const a=i/54*6.28,p=(1.6+rnd()*1.2)*Math.sqrt(big);if(i%3)spray(s.pos.x+Math.cos(a)*.5,s.pos.y+.1,s.pos.z+Math.sin(a)*.5,Math.cos(a)*p,2.6+rnd()*2.4,Math.sin(a)*p,.05);else ball(s.pos.x+Math.cos(a)*.5,s.pos.y+.05,s.pos.z+Math.sin(a)*.5,Math.cos(a)*p,1.4+rnd(),Math.sin(a)*p,.09+.1*rnd(),.9);}}}
+   else if(s.phase==='back'){crowned=false;const u=s.pt;if(u<.9){due+=dt*(u<.3?150:26);while(due>1){due--;const a=rnd()*6.28,e=.3+rnd()*(.7+u);if(u<.35||rnd()<.5)ball(s.pos.x+Math.cos(a)*e,.0,s.pos.z+.6+Math.sin(a)*e,Math.cos(a)*1.3,.15,Math.sin(a)*1.3,.07+.14*rnd(),.6+.7*rnd());else spray(s.pos.x+(rnd()-.5)*.4,1,s.pos.z+.6+(rnd()-.5)*.4,Math.cos(a)*2,1.6,Math.sin(a)*2,.03);}}}
    // the foam behind you: it spits past before it takes you
    if(s.foamNear>.05&&s.phase==='ride'){due+=dt*70*s.foamNear;while(due>1){due--;const a=rnd()*6.28,q=.5+rnd()*.9;spray(s.pos.x+.7+Math.cos(a)*q,s.pos.y+.6+Math.sin(a)*q*.8,s.pos.z-dir*(1.1+rnd()),(rnd()-.5)*1.4,(rnd()-.2)*1.6,dir*(5+rnd()*5),.02+rnd()*rnd()*.07);}}
-   for(let i=0;i<DROPS;i++){const o=i*3;if(dl[i]<=0){dk[o]=0;continue;}dl[i]-=dt;const soft=dk[o+1]>.5,slow=soft?1-dt*1.1:1-dt*.25;dv[o]*=slow;dv[o+2]*=slow;dv[o+1]-=(soft?.9:8.6)*dt;dp[o]+=dv[o]*dt;dp[o+1]+=dv[o+1]*dt;dp[o+2]+=dv[o+2]*dt;const left=Math.max(0,dl[i]/dt0[i]);dk[o+2]=left;dk[o]=dl[i]<=0?0:soft?ds[i]*(1.9-.9*left):ds[i];}
+   for(let i=0;i<DROPS;i++){const o=i*3;if(dl[i]<=0){dk[o]=0;continue;}dl[i]-=dt;const soft=dk[o+1]>.4,slow=soft?1-dt*1.1:1-dt*.25;dv[o]*=slow;dv[o+2]*=slow;dv[o+1]-=(dk[o+1]===.5?3.4:soft?.9:8.6)*dt;dp[o]+=dv[o]*dt;dp[o+1]+=dv[o+1]*dt;dp[o+2]+=dv[o+2]*dt;const left=Math.max(0,dl[i]/dt0[i]);dk[o+2]=left;dk[o]=dl[i]<=0?0:dk[o+1]===.5?ds[i]*Math.min(1,(1-left)*7)*Math.min(1,left*2.6):soft?ds[i]*(1.9-.9*left):ds[i];}
+   // the tunnel drips: only its uniforms move
+   {const U=drops.material.uniforms,c=U.cave.value as T.Vector4,g=U.run.value as T.Vector4,want=clamp(s.tube*1.2,0,1)*(s.phase==='ride'||s.phase==='popup'?1:0),span=s.spec.H*3.6;c.x+=(want-c.x)*(1-Math.exp(-dt*3));c.y=s.spec.H;c.z=s.pos.z;c.w=s.D;g.x=(g.x+dt)%900;g.y=(g.y+dt*s.v*.8)%span;g.z=dir;dg.instanceCount=c.x<.02?DROPS:DROPS+Math.round(CAVE*(reduced?.3:lite?.5:1));
+    if(c.x>.8&&!reduced&&(gust-=dt)<0){gust=2.6+rnd()*3;breathOut(s);}}
+   if(primed){for(const a of [aAt,aWay,aLook]){a.clearUpdateRanges();a.addUpdateRange(0,DROPS*3);}}primed=true;
    aAt.needsUpdate=aWay.needsUpdate=aLook.needsUpdate=true;
   },
-  dispose(){root.removeFromParent();for(const o of [board,drops,mark,weed]){o.geometry.dispose();const k=o.material as T.Material&{map?:T.Texture};k.map?.dispose();k.dispose();}},
+  /** Another time of day: `glow` = how much the board keeps of its own colours. */
+  relight(w:Water,glow:number){const u=drops.material.uniforms;(u.foam.value as T.Color).copy(w.foam);(u.shade.value as T.Color).copy(w.shade);(u.sun.value as T.Color).copy(w.sun);board.material.emissiveIntensity=.24*glow;wash.relight(w,glow===1?'#0b3a4c':glow<.6?'#07142c':'#2b2a52');},
+  dispose(){root.removeFromParent();wash.dispose();for(const o of [board,drops,mark,weed,leash]){o.geometry.dispose();const k=o.material as T.Material&{map?:T.Texture};k.map?.dispose();k.dispose();}},
  };
 }

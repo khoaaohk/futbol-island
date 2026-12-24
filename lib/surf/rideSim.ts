@@ -18,6 +18,8 @@ import {TIP_T,TROUGH_T,WAVE_PRESETS,dOfStage,sideView,stageOf,tOfHeight,waveAt,w
 export const STEP=1/120;
 export type RidePhase='sit'|'paddle'|'lift'|'popup'|'ride'|'air'|'kickout'|'fall'|'back'|/* DUCK hook */'duck';
 export type StandGrade=''|'perfect'|'good'|'wobbly';
+/** A wipeout, s: the tumble until the picture fills with foam, then coming up and climbing on. */
+export const WIPE={tumble:1.2,back:1.45} as const;
 export type FallCause=''|'lip'|'foam'|'air';
 /** What the ride tells the sound, the spray and the coach (rideAudio.ts, rideCoach.ts). */
 /** The best of this visit, the ride you are on included, as it stands: points of one ride and the longest tunnel in seconds. */
@@ -339,15 +341,19 @@ export function createRideSim(o:RideOptions={}){
   // Rolled over in the foam for a moment, then the picture fills with foam and you are behind the wave, out again.
   tricks.tumble(dt);S.slide*=1-dt*9;const H=S.spec.H;S.waveTime+=dt;S.seaX+=waveSpeed(H)*dt;S.foamNear=0;S.lipNear=0;S.carve=0;S.stall=0;
   S.D+=(Math.max(S.D,.4-S.spec.tunnelLen)-S.D)*(1-Math.exp(-dt*4))-dt*.1;S.z=zOfD(S.D,S.waveTime,S.spec);const u=S.pt;
-  // The giant's lip takes you along: up, over and down in one big somersault.
-  const thrown=S.cause==='lip'&&H>5?1.5+.12*H:.35;S.pos.x=x0+(H*.95-x0)*ease(u/(thrown>1?.95:.8));S.pos.y=y0*(1-ease(u/(thrown>1?.8:.55)))+thrown*Math.sin(Math.min(1,u/.9)*PI);S.pos.z=S.z;S.normal.x=0;S.normal.y=1;S.normal.z=0;
-  S.cover=clamp((u-.95)/.2,0,1);
+  // The cause first: for .4 s you stay on the water, where the foam lifts the tail, the lip pushes or the board digs in.
+  if(u<.4){{const low=tOfHeight(.1,stageOf(S.D,S.spec.tunnelLen)),t=S.t<0?low:S.t;place(Math.min(1,t+Math.max(0,low-t)*dt*(S.cause==='lip'?9:5)));}x0=S.pos.x;y0=S.pos.y;}
+  else{// then you roll along in the white water in front; the giant's lip throws you further
+   const v=u-.4,thrown=S.cause==='lip'&&H>5?1.1+.1*H:.25;S.pos.x=x0+(Math.max(x0,H*.95)-x0)*ease(v/.7);S.pos.y=y0*(1-ease(v/.45))+thrown*Math.sin(Math.min(1,v/.7)*PI);S.pos.z=S.z;const n=S.normal,m=1-Math.exp(-dt*9);n.x*=1-m;n.z*=1-m;n.y=Math.sqrt(Math.max(0,1-n.x*n.x-n.z*n.z));}
+  S.cover=clamp((u-WIPE.tumble)/.15,0,1);
+  // HOOK for looking under water (duck dive): `cover` hides the picture from here until `surface`.
   if(S.cover>=1&&!covered){covered=true;say('cover',1);restart();S.x=-5*H;S.th=PI/2;S.thRate=0;S.seaX+=S.pos.x-S.x;next(farOut()+9,S.falls===2);passed=true;go('back');place(-1);say('surface',1);}
  }
- function out(dt:number){// up with a snort, onto the board, sitting, 2.4 s
-  const c=waveSpeed(S.spec.H);S.cover=clamp(1-(S.pt-.12)/.35,0,1);S.x-=c*dt;S.seaX+=c*dt;approach();S.eta=(S.x-best())/c;turnTo(PI/2,3,dt);place(-1);
-  if(S.pt>2.4){passed=false;S.joy=0;go('sit');say('sit',1);}
+ function out(dt:number){// up like a cork, a shake, the board pulled in by its leash, on it again
+  const c=waveSpeed(S.spec.H);S.cover=clamp(1-(S.pt-.03)/.2,0,1);S.x-=c*dt;S.seaX+=c*dt;approach();S.eta=(S.x-best())/c;turnTo(PI/2,3,dt);place(-1);
+  if(S.pt>WIPE.back){passed=false;S.joy=0;go('sit');say('sit',1);}
  }
+
 
  function step(i:RideInput){
   const dt=STEP;S.time+=dt;S.pt+=dt;
@@ -374,6 +380,10 @@ export function createRideSim(o:RideOptions={}){
  return{state:S,step,mates,big,
   /** Advance by a frame; never more than a tenth of a second, so a hiccup does not throw anybody off. */
   update(dt:number,i:RideInput){left+=Math.min(.1,Math.max(0,dt));let n=0;while(left>=STEP){left-=STEP;step(i);n++;}return n;},
+  /** For films and tests: fall now, for this reason. */
+  fall,
+  /** A tap while you come up: on the board at once. */
+  skip(){if(S.phase==='back'&&S.pt>.3)S.pt=Math.max(S.pt,WIPE.back);},
   /** The water right under the board now (for the tests: the board may never leave it by more than 5 cm). */
   onWater:()=>S.phase!=='duck'/* DUCK hook */&&S.phase!=='fall'&&S.phase!=='air',
  };

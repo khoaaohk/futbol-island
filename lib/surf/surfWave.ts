@@ -109,18 +109,18 @@ void main(){
 
  P+=vec3(normalize(tt)*(tip>0.?-1.:1.),0.)*lip*wob*.055*H;
  // where the water of this place is on its way: up the face and round the lip to the tip; behind the wave the open sea slides away
- float front=q.x*H+e+1.6*H*exp(-max(P.x-1.5*H,0.)/(4.*H))/* drawn seawards and up its foot, faster the nearer the wave */,sea=P.x,flow=t>.525?front:mix(sea,q.x*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
- float x=P.x/H,xb=max(-x,0.),back=step(t,.4),rl=smoothstep(L+1.5,L+3.2,-D);
+ float front=q.x*H+e+1.6*H*(exp(-max(P.x-1.5*H,0.)/(4.*H))-1.)/* before the wave the water is drawn seawards, faster the nearer; on the wall nothing is added: at the tip both sides must read the same place */,sea=P.x,flow=t>.525?front:mix(sea,q.x*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
+ float x=P.x/H,xb=max(-x,0.),back=smoothstep(.47,.36,t),rl=smoothstep(L+1.5,L+3.2,-D);
  float Db=D+xb*uWave.w;
  float trail=back*smoothstep(-1.5,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.014)*smoothstep(-90.,-30.,Db*1.);
- float apron=(1.-back)*step(.78,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.8,4.6,x))*.70)*smoothstep(-60.,-14.,D);
- float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*step(.22,t)*step(t,.93)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
- vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*step(.5,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(0.,.6,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.41,.50,t));
+ float apron=(1.-back)*smoothstep(.74,.82,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.8,4.6,x))*.70)*smoothstep(-60.,-14.,D);
+ float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*smoothstep(.18,.30,t)*smoothstep(.96,.90,t)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
+ vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*smoothstep(.49,.53,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(0.,.6,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.34,.54,t));
  vFl=vec3(z,flow,tip);vI=vec3(t,b,q.y*H);
  if(swell.w!=0.){// a swell: light comes through its crest as it steepens; it tears white where it breaks (off to the side) and leaves a line of foam
-  float steep=1.-smoothstep(1.5,7.,swell.y),brk=(1.-smoothstep(-.6,1.1,swell.y))*smoothstep(-16.,-5.,swell.y),v=swell.z;vFo.w=swell.x*(.35+.6*steep);vI.z=mix(2.4*H,.7*H,swell.x);vI.y=0.;
-  float foam=swell.w>0.?max(brk*exp(-pow((v-.12)/.34,2.))*1.05,smoothstep(-1.,-7.,swell.y)*smoothstep(-60.,-14.,swell.y)*exp(-pow((v+.75)/.5,2.))*.55):smoothstep(-1.5,-6.,swell.y)*exp(-pow((v-.1)/.55,2.))*.6;
-  vFo.x=max(vFo.x*(1.-swell.x),foam);}vT=vec3(net?normalize(vec2(1.,-N.x/N.y)):normalize(tt),D);vN=N;
+  float steep=1.-smoothstep(1.5,7.,swell.y),brk=(1.-smoothstep(-.6,1.1,swell.y))*smoothstep(-16.,-5.,swell.y),v=swell.z;vFo.w=swell.x*(.35+.6*steep);vI.z=mix(vI.z,.7*H,swell.x);
+  float foam=swell.w>0.?max(brk*exp(-pow((v-.12)/.34,2.))*1.05,smoothstep(-1.,-7.,swell.y)*smoothstep(-60.,-14.,swell.y)*exp(-pow((v+.75)/.5,2.))*.55):smoothstep(-1.5,-6.,swell.y)*exp(-pow((v-.1)/.55,2.))*.3;
+  vFo.x=max(vFo.x*(1.-swell.x),foam*smoothstep(1.,.75,abs(v)));/* nothing of a swell may begin with a step at its edge */}vT=vec3(net?normalize(vec2(1.,-N.x/N.y)):normalize(tt),D);vN=N;
  vec4 wp=modelMatrix*vec4(P,1.);vP=wp.xyz;gl_Position=projectionMatrix*viewMatrix*wp;}
 `;
 
@@ -134,7 +134,7 @@ float reach_(float b){return smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b));}
 void main(){
  // every part below runs only where it can be seen (wall, tunnel, lip, foam, reef, mirror): on a phone a point of open water costs about half of one in the lip
  float H=uWave.x,K=1./uBig.z,dir=uWave.z,t=vI.x,b=vI.y,D=vT.z,run=uRun.y;vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;
- float face=vFo.w*step(.5,t)*smoothstep(.96,.86,t),in1=vFo.y,far=smoothstep(12.,90.,dist);
+ float face=vFo.w*smoothstep(.96,.86,t),in1=vFo.y,far=smoothstep(12.,90.,dist);
  // the water's own coordinates: metres along the crest (o.x), metres along the way up (o.y). Seen by someone who rides along, water comes towards them AND climbs: the lines
  // are drawn out along that way (uLean = the two speeds' ratio), so they slide along themselves: they sweep out of the exit and over your head and never flicker, at 30 pictures a second too
  vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y);
@@ -147,7 +147,7 @@ void main(){
  // ripples lean the surface: along the crest and along the way up
  vec3 N=normalize(vN);float calm=smoothstep(.55,.95,vN.y)*(1.-in1);
 #if TWO
- if(calm>.02){vec2 q=o/96.;vec4 k=texture2D(uRipple,vec2(dot(q,vec2(9.,4.)),dot(q,vec2(-4.,9.)))+uRun.x*vec2(.013,.017)),m=texture2D(uRipple,vec2(dot(q,vec2(2.,-3.)),dot(q,vec2(3.,2.)))-uRun.x*.004);r=mix(r,k,.5*calm);r.b=mix(r.b,r.b*.6+m.b*.4,calm);}
+ if(calm>.02){vec2 q=o/96.;vec4 k=texture2D(uRipple,vec2(dot(q,vec2(9.,4.)),dot(q,vec2(-4.,9.)))+uRun.x*vec2(.055,.07)),m=texture2D(uRipple,vec2(dot(q,vec2(2.,-3.)),dot(q,vec2(3.,2.)))-uRun.x*vec2(.022,.03));r=mix(r,k,.5*calm);r.b=mix(r.b,r.b*.6+m.b*.4,calm);}
 #endif
  float hush=1.-smoothstep(25.,170.,dist);
  vec2 rp=((r.yx-.5)*(.7+.6*calm)+(r2.xy-.5)*(.8-.45*calm))*(1.-.65*far)*(.12+.88*hush);
@@ -197,6 +197,8 @@ void main(){
  // filaments up the face
  if(face>.004){col=mix(col,col*1.35+vec3(.06,.15,.14)*(shade*.6+.6*thr),smoothstep(.42,.80,line)*face*(1.-.6*far)*(.55+.35*in1));col*=1.-.24*face*smoothstep(.34,.04,line);}
  col+=uBody*.28*in1*flat_;
+ // every slope takes its own light: this is what makes the moving surface visible over the clear water
+ if(calm>.02){vec2 tip2=mix(N.xz,n.xz,.45);col*=clamp(1.+calm*(2.2*dot(tip2,uSunH)-1.6*dot(tip2,normalize(V.xz+1e-4))),.55,1.6);}
  // the sky on the water; in the tunnel what it mirrors is the bright way out and the green roof
  vec3 R=reflect(-V,n);float gz=1.-nv,g4=gz*gz;g4*=g4;mediump float fr=(.02+.75*g4*(.42+.58*gz))*(1.-.38*max(face,in1));
  float skin=max(calm,.8*in1*flat_)*(1.-smoothstep(14.,60.,dist));if(skin>.01){// the skin of the water near the lens: soft patches of sky and thin bright streaks run over the reef with it
@@ -204,17 +206,17 @@ void main(){
  fr*=1.-uCalm*.75*(1.-face)*(1.-in1)*(1.-.5*smoothstep(60.,300.,dist));/* a low sun paints its own path (below); the rest of the sea keeps its teal */
  mediump vec3 mir=mix(uMid,uZenith,.5);if(fr>.045&&in1<.99)mir=mix(mir,skyAt(vec3(R.x,abs(R.y),R.z)),smoothstep(.045,.08,fr));
  if(in1>.004)mir=mix(mir,mix(mix(glow,uBody,.4),mix(uLow,uShallow,.45)*1.1,smoothstep(.80,.99,R.z*dir)),in1);
+ mir=mix(mir,mix(uMid,uZenith,.35),.6*min(uCalm*2.,1.)*(1.-face)*(1.-in1));
  col=col*(1.-.62*fr)+mir*fr*max(1.05-.55*col,0.);
  // small suns
  float rs=dot(R,uSun);if(rs>.55&&uCalm>0.)col+=uSunCol*exp(14.*(rs-1.))*.55*uCalm*smoothstep(0.,.10,nl+.06)*(1.-smoothstep(0.,.3,in1))*(1.-.5*face)*(.55+.9*r.b);
  if(rs>.95){// a field of sparks, never one round spot; none under the roof (only a low sun shines in along the tunnel)
   float sp=exp(60.*(rs-1.));col+=uSunCol*smoothstep(.60,.74,r2.b*.62+r.b*.38+.26*(sp-.62))*smoothstep(.12,.5,sp)*.75*(1.-smoothstep(0.,.3,in1)*mix(.6,1.,smoothstep(.2,.4,uSun.y)))*smoothstep(.02,.30,nl);}
  // foam: a torn edge where it is thin, solid where it is thick
- mediump float fo=0.,dens=vFo.x+.16*in1*smoothstep(.55,.9,r.a)+.10*face+.40*calm*(1.-smoothstep(12.,34.,dist))*smoothstep(.42,.70,r.a)/* a few specks adrift */,web=a.g*.62+a2.g*.48,soft=.07+min(far*.4,.3);if(!lip)web=mix(web,a2.g*.80+a.g*.30,in1*clamp(uBig.z-1.,0.,1.));
- // foam hook 2 and 3: foam that lies on the sea (behind the crest, in front of the broken wave) comes from foamShaders.ts
- // the same outside on the roof, where the leaned lines fold and tore into splinters
- float lies=max(step(t,.525),step(.78,t))*(1.-in1*step(.525,t)),over=t<.525?Rb*(1.-smoothstep(.03*H,.24*H,dt)):0.,lay=max(vFo.x,over*.8)+.42*calm*(1.-smoothstep(12.,34.,dist))*smoothstep(.50,.78,r.a);bool field=lies>.5;if(field&&lay>.03)col=foamField(col,vec2(vFl.x,vP.x+run),lay,N,V,dist,uRun.x,K>.75?1.:2.);
- if(!field&&(lip||dens>.02&&web>1.-dens-soft)){// most of the wall has none: it stops here
+ mediump float fo=0.,dens=vFo.x*mix(.55,1.,smoothstep(.45,.85,vFo.x))+.05*in1*smoothstep(.6,.9,r.a)+.02*face+.09*calm*(1.-smoothstep(12.,34.,dist))*smoothstep(.5,.75,r.a)/* a few specks adrift */,web=a.g*.62+a2.g*.48,soft=.07+.09*(1.-smoothstep(.4,.9,vFo.x))+min(far*.4,.3);if(!lip)web=mix(web,a2.g*.80+a.g*.30,in1*clamp(uBig.z-1.,0.,1.));web=mix(web,.12+r.a*.50+r.b*.38,calm);/* on flat water foam lies in round flecks, not in lines */
+ // foam hook 2 and 3: foam that lies on the sea (behind the crest, in front of the broken wave) comes from foamShaders.ts; on the wall and the lip it is painted here; the two fade into each other
+ float lies=max(1.-smoothstep(.40,.47,t),smoothstep(.76,.84,t)*(1.-in1)),lay=vFo.x*lies+.16*calm*lies*(1.-smoothstep(12.,34.,dist))*smoothstep(.55,.80,r.a);if(lay>.03)col=foamField(col,vec2(vFl.x,vP.x+run),lay,N,V,dist,uRun.x,K>.75?1.:2.);dens*=1.-lies;
+ if(lip||dens>.02&&web>1.-dens-soft){// most of the wall has none: it stops here
   // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
   mediump float tipK=0.,lipF=0.;
   if(lip){float wd=(.025+.025*b)*H;tipK=Rb*(1.-smoothstep(.1*H,.5*H,dt));lipF=Rb*(1.-smoothstep(wd*.3,wd*mix(2.4,1.7,step(vFl.z,0.)),dt))*1.12;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));web=mix(web,.30+.9*(r.b-.5)+.45*r.a+.3*(r2.b-.5),tipK*.3);}
@@ -223,6 +225,8 @@ void main(){
   fo=smoothstep(1.-dens-soft,1.-dens+soft,web)*smoothstep(.02,.12,dens);
   // lace: small holes the water shows through
   fo*=mix(1.,.15+.85*smoothstep(.32,.56,r2.b*.5+a2.g*.35+r2.a*.25+.10*(dens-.6)),rf);
+  // thin foam is lace, half clear; only thick foam is white
+  fo*=mix(.30+.45*smoothstep(.35,.62,r2.b*.6+r.b*.4),1.,smoothstep(.42,.85,max(dens,lipF)));
   float light=clamp(.35+.5*nl+.5*mix(a.b*.6+a2.b*.5-.45,(r.b-.5)*1.1+(r.a-.5)*.5,clamp(lipF,0.,1.))+.35*thr,0.,1.);// on the lip the leaned lines meet from both sides: there the foam takes its shade from the round lumps
   col=mix(col,mix(uShade,uFoam,smoothstep(.25,.80,light))*mix(vec3(1.),uSunCol,.25*thr),fo*.96);
  }
