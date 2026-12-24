@@ -41,29 +41,27 @@ vec2 slope(vec2 q,float d){vec2 a=texture2D(uSwell,q*.021+uTime*vec2(.0052,.0031
  const uTop={value:TOPS.day.map(v=>v.clone())},/* how much swell, its clock, how light the floor below is, how rough the small waves */uWave={value:new T.Vector4(0,0,0,1)},V={...U,uTop,uWave},below=new T.ShaderMaterial({uniforms:V,side:T.BackSide,
   vertexShader:`uniform vec4 uWave;varying vec3 vP,vW;${SWELL_GLSL}void main(){vec4 p=modelMatrix*vec4(position,1.);vW=swell(p.xz,uWave.y);p.y+=vW.z*uWave.x;vW*=.75+.25*uWave.x;vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
   fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vP,vW;uniform sampler2D uSwell;uniform vec4 uWave;uniform vec3 uTop[10];
+// The recipe of the surf's duck dive (lib/surf/duckWater.ts createBelly), for an open sea: long ripples that run in with the swell, a mirror of dark and light, the sky breaking through.
 void main(){
- vec3 v=vP-uCam;float L=length(v);v/=L;vec2 q=vP.xz;
- // small waves run over the swell (two readings of one picture: which way they lean, how high they stand)
- vec3 a=texture2D(uSwell,q*.041+uWave.y*vec2(-.010,-.021)).rgb-vec3(.5,.5,.48),b=texture2D(uSwell,mat2(.8,.6,-.6,.8)*q*.137+uWave.y*vec2(.031,-.024)).rgb-vec3(.5,.5,.48);
- vec2 s=vW.xy*1.3+(a.xy*.80+b.xy*.42)*uWave.w,big=vW.xy*2.6+a.xy*.8;float high=vW.z*.50+a.z*.9;
- // the net of light, always about as fine to the eye: two sizes at a time, one twice the other; each changes its size only while it cannot be seen
- float o=log2(max(L*(.35+.65/(.25+v.y)),1.5)*.36),e=floor(o*.5)*2.,g=floor(o*.5+.5)*2.-1.,k=abs(fract(o*.5)*2.-1.);vec2 w=q+s*.9;
- float n1=texture2D(uTex,w*.36*exp2(-e)+uWave.y*vec2(.004,.006)).r,n2=texture2D(uTex,w.yx*.36*exp2(-g)-uWave.y*vec2(.006,.003)).r,nt=mix(n1,n2,k);
- // which way the light came from through this bit of wave: steep enough and you look out (Snell's window, its edge torn by the waves), else it mirrors what lies below
- vec3 n=normalize(vec3(-s.x,1.,-s.y));float c=dot(v,n),open=smoothstep(.635,.70,c+(nt-.2)*.03);
- vec3 r=v-2.*c*n;float down=clamp(-r.y,0.,1.),lit=dot(big+b.xy*.35,normalize(uSunDir.xz));
- vec3 mir=mix(uAhead*vec3(.80,.94,.98),mix(uDown,uAhead,.35)*vec3(.72,.86,.92),smoothstep(.0,.62,down));mir=mix(mir,uUp*vec3(.30,.66,.66),uWave.z*.8*smoothstep(.15,.8,down));
- // a wave's side to the light glows through, its other side is dark; crests let the most light in
- mir*=.78+.40*smoothstep(-.45,.25,lit);mir+=uUp*(smoothstep(.0,.55,lit)*.34+smoothstep(.40,1.1,high)*.26);
- float line=smoothstep(.22,.60,nt);mir+=(uUp*.8+vec3(.16,.16,.14)*uKey)*line*(.05+.55*smoothstep(-.05,.60,lit+high*.2));
- float sun=max(0.,dot(normalize(v-vec3(s.x-b.x*.2,0.,s.y-b.y*.2)*.7),uSunDir)),s4=sun*sun;s4*=s4;float s16=s4*s4;s16*=s16;
- // out through the window: the sky pressed into it, deeper on the sides that lean away, and the sun broken up by the small waves
- float face=smoothstep(-.36,.42,lit*.8+b.z*2.1+a.z*.5);vec3 sky=mix(uTop[9],uTop[5],face);sky=mix(sky,uTop[6],smoothstep(.70,1.05,c+high*.10)*(.25+.75*face)*.85)+uTop[6]*line*.07;
- sky+=uTop[7]*(s16*.13+s16*s16*s16*.35+smoothstep(.9955,.9990,sun)*1.7);
- vec3 col=mix(mir,sky,open)+uTop[6]*(open*(1.-open))*.7+uGlow*s4*s4*sun*sun*.18;
+ vec3 v=vP-uCam;float L=length(v);v/=L;vec2 q=vP.xz;float t=uWave.y,far=smoothstep(3.,30.,L),d0=v.y-dot(v.xz,vW.xy);
+ // the picture of heights is read stretched along the crests (p: x = the way the swell runs), then a shorter set across; which copy to read by hand, so no reading many times over at a flat angle
+ const vec2 D=vec2(.4695,.8829);vec2 p=vec2(dot(q,D),D.x*q.y-D.y*q.x),o=vec2(p.x*.91+p.y*.41,p.y*.91-p.x*.41);float lod=log2(1.+.035*L*L/max(vP.y-uCam.y,.25));
+ vec3 a=textureLod(uSwell,p*vec2(.082,.030)-t*vec2(.050,.006),max(0.,lod-1.4)).rgb-.5,b=textureLod(uSwell,o*vec2(.250,.115)-t*vec2(.082,-.022),lod).rgb-.5,e=L<7.?textureLod(uSwell,o*vec2(.66,.36)-t*vec2(.09,-.03),max(0.,lod-.4)).rgb-.5:vec3(0.);
+ vec2 s=b.xy*vec2(.95,.60)*(1.-.60*far)+e.xy*vec2(.62,.46)*smoothstep(7.,2.,L);s=(a.xy*vec2(1.15,.50)+vec2(s.x*.91-s.y*.41,s.y*.91+s.x*.41))*(1.-.40*far)*uWave.w;s=vec2(s.x*D.x-s.y*D.y,s.x*D.y+s.y*D.x);
+ vec3 n=normalize(vec3(-vW.x-s.x,1.,-vW.y-s.y)),col=vec3(0.);float c=dot(v,n),k=dot(v,uSunDir)*.5+.5,ry=2.*c*n.y-v.y;k*=k*k;
+ // how a ripple leans: dark where it shows the deep, light where it lets the day in; soft at both ends
+ float lit=(v.y-ry-2.*dot(v.xz,vW.xy))*1.15+dot(n.xz,uSunDir.xz)*.75+vW.z*.10-.12;lit=mix(.5+.5*lit/(.17+abs(lit)),.42,.22*far);
+ // the window: the whole sky pressed into one bright round. No cut: it opens as fast as the light gets through, and near its edge only where a ripple turns to you
+ /* close over the lens it opens sooner: the sky breaks through there also when you look ahead */float by=.23*smoothstep(8.,2.,L),open=smoothstep(.605,.775,c+by+(d0+by-.65)*1.15)*smoothstep(.40,.58,d0+by);
+ if(open<.99){float down=clamp(ry,0.,1.),hi=clamp(lit*3.4-2.1,0.,1.);vec3 deep=mix(uAhead,uDown,min(1.,down*1.5))*vec3(.32,.74,.86);deep=mix(deep,uUp*vec3(.14,.54,.58),uWave.z*.7*down);
+  col=mix(deep,mix(uAhead,uUp,.62)*vec3(.80,1.,1.)*(.62+.60*k)+uGlow*k*.18,lit)+(uTop[6]*.07+uUp*.14+uGlow*(.03+.45*k))*hi+(uUp*.4+uGlow*(.08+.35*k))*open*(1.-open)*2.4;}
+ if(open>.01){float g=min(1.,c+by*.8),up=1.-1.77*(1.-g*g),sun=max(0.,dot(v,uSunDir)-dot(s,uSunDir.xz)*.34);vec3 sky=mix(mix(uTop[8],uTop[9],clamp(up*4.,0.,1.)),uTop[2]*uTop[2],clamp(up*1.1-.2,0.,.75));
+  sky=mix(sky,sky*.40+uTop[6]*.60,smoothstep(.02,.16,a.z+b.z*.4));sun*=sun;sun*=sun;float s16=sun*sun;s16*=s16;sky+=uTop[7]*(s16*.14+smoothstep(.972,1.03,sun)*1.5);
+  col=mix(col,sky*(.80+.40*lit),open);}
  // the far end melts: by distance, and sooner where you look along the water
  float keep=exp(-max(0.,L-2.)*.027)*(1.-smoothstep(uSight*.55,uSight*.98,L))*smoothstep(-.01,.10,v.y+.9/(L+1.));
- gl_FragColor=vec4(mix(waterTint(v),col,keep)+(uGlow*.75+.08)*sunRays(v,L),1.);${FINISH}}`});
+ col=mix(waterTint(v),col,keep);if(L>9.8)col+=(uGlow*.75+.08)*sunRays(v,L);/* no layer of beams stands nearer */
+ gl_FragColor=vec4(col,1.);${FINISH}}`});
  const above=new T.ShaderMaterial({uniforms:V,transparent:true,depthWrite:false,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+waves+/* glsl */`varying vec3 vP;
 void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 n=normalize(vec3(s.x,1.,s.y)),r=reflect(v,n);
  float f=.03+.97*pow(1.-max(0.,-dot(v,n)),5.);float net=texture2D(uTex,vP.xz*.07+s*.3+uTime*.005).r;
@@ -85,5 +83,5 @@ void main(){vec3 d=normalize(vD);vec3 c;
   /** The island's sky joins (its cloud picture is painted here, once: behind the still picture). */
   addSky(make:typeof createComicSky){sky=make(rim,U.uSunDir.value.clone());sky.mesh.layers.set(0);sky.mesh.renderOrder=9;sky.mesh.name='under-sky';sky.mesh.visible=false;group.add(sky.mesh);uSky.value=1;},
   /** `floor` = depth of the floor under the lens (m). `drift` false = less motion. */
-  frame(cam:T.Vector3,camera:T.Camera,dt:number,drift:boolean,h:HourMix,floor=30){const w=uWave.value;w.x=swellAt(-cam.y)*(drift?1:.5);w.y+=dt*(drift?1:.4);w.w=drift?1:.7;{const to=Math.exp(-floor*.11);w.z=dt>0?w.z+(to-w.z)*(1-Math.exp(-dt*1.5)):to;}for(let i=0;i<10;i++)uTop.value[i].lerpVectors(TOPS[h.from][i],TOPS[h.to][i],h.k);rim.setRGB(uTop.value[8].x,uTop.value[8].y,uTop.value[8].z);if(sky&&(sky.mesh.visible=cam.y>-.02))sky.update(camera,h.k>.5?h.to:h.from,dt,drift);a.position.set(cam.x,0,cam.z);b.position.set(cam.x,0,cam.z);a.visible=cam.y<=.02;b.visible=cam.y>-.02;},
+  frame(cam:T.Vector3,camera:T.Camera,dt:number,drift:boolean,h:HourMix,floor=30){const w=uWave.value;w.x=swellAt(-cam.y)*(drift?1:.5);w.y+=dt*(drift?1:.4);w.w=drift?1:.65;{const to=Math.exp(-floor*.11);w.z=dt>0?w.z+(to-w.z)*(1-Math.exp(-dt*1.5)):to;}for(let i=0;i<10;i++)uTop.value[i].lerpVectors(TOPS[h.from][i],TOPS[h.to][i],h.k);rim.setRGB(uTop.value[8].x,uTop.value[8].y,uTop.value[8].z);if(sky&&(sky.mesh.visible=cam.y>-.02))sky.update(camera,h.k>.5?h.to:h.from,dt,drift);a.position.set(cam.x,0,cam.z);b.position.set(cam.x,0,cam.z);{/* not drawn while the whole picture looks below the level: nothing of it can be seen */const m=camera.matrixWorld.elements,p=(camera as T.PerspectiveCamera).projectionMatrix.elements;a.visible=cam.y<=.02&&-m[9]+Math.abs(m[5])/p[5]+Math.abs(m[1])/p[0]>0;}b.visible=cam.y>-.02;},
   dispose(){sky?.dispose();plane.dispose();net.dispose();s.geometry.dispose();below.dispose();above.dispose();back.dispose();}};}

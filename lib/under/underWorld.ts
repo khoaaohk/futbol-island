@@ -5,7 +5,7 @@
  */
 import * as T from 'three';
 import {seaPainter} from './paint';
-import {SIGHT,setBeams,setMood,waterUniforms,type Hour,type HourMix} from './water';
+import {SIGHT,setBeams,setMood,shadeOf,waterUniforms,type Hour,type HourMix,type Offing} from './water';
 import {decodePiece,depthIn,type Piece} from './tile';
 import {groundGeometry,groundMaterial} from './ground';
 import {createField,thingMaterial} from './field';
@@ -97,6 +97,9 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  const hour:HourMix={from:o.hour??'day',to:o.hour??'day',k:1};
  let diver:Diver|null=null,reefs:ReefLife|null=null;
  const single=(g:T.BufferGeometry,m:T.Matrix4,mat:T.Material,name:string)=>{const e=new T.Mesh(g,mat);e.matrixAutoUpdate=false;e.matrix.copy(m);e.matrixWorldNeedsUpdate=true;e.name='under-'+name;g.computeBoundingSphere();scene.add(e);grounds.push(e);return e;};
+ /** How far out you are: the shade of the water comes from the floor under the lens and 45 m round it (looked up seven times a second, eased: no step in the colour). */
+ const out_:Offing={shade:0,more:0,x:1,z:0},to_=[0,0,0],now_=[0,0,0];let askOut=0,outYet=false;const shadeAt=(x:number,z:number)=>shadeOf(Math.min(38,-floor(x,z))),offing=(x:number,z:number,dt:number)=>{askOut-=dt;if(askOut<=0||!outYet){askOut=.14;const e=shadeAt(x+45,z),w=shadeAt(x-45,z),s=shadeAt(x,z+45),n=shadeAt(x,z-45);to_[0]=(shadeAt(x,z)*2+e+w+s+n)/6;to_[1]=(e-w)/2;to_[2]=(s-n)/2;}
+  const k=outYet?1-Math.exp(-dt*.9):1;outYet=true;for(let i=0;i<3;i++)now_[i]+=(to_[i]-now_[i])*k;out_.shade=now_[0];const m=Math.hypot(now_[1],now_[2]);out_.more=m;if(m>.01){out_.x=now_[1]/m;out_.z=now_[2]/m;}};
  const net=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:'attribute vec3 aP;varying vec3 vP;varying vec2 vU;uniform float uTime;void main(){vec4 w=modelMatrix*vec4(position,1.);w.xz+=vec2(sin(uTime*1.1+w.y*2.),cos(uTime*.9+w.x*2.))*.03;vP=w.xyz;vU=aP.xy;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:(plain.fragmentShader.slice(0,plain.fragmentShader.indexOf('varying vec3 vP')))+'varying vec3 vP;varying vec2 vU;void main(){vec2 q=abs(fract(vU)-.5),w=fwidth(vU)*.6;float a=max(smoothstep(.40-w.x,.44,q.x),smoothstep(.40-w.y,.44,q.y));if(a<.35)discard;gl_FragColor=vec4(inWater(vec3(.80,.86,.82)*(.35+.65*exp(vP.y*.05)),vP),1.);\n#include <colorspace_fragment>\n}'});
  if(isle)await pause();
  // Everything is made at once, behind the first still picture; what stands on a floor that is not here yet takes its height when it is.
@@ -228,7 +231,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
     own.step(dt,travel.now==='swim'&&S.under>.3,eyes.within>.5?2.3:1.12);const b=own.state;balls.own(b.x,b.y,b.z,b.r*b.k,S.yaw,b.turn);if(b.at==='free'){if(through(1,b.x,b.y,b.z))scored(b.x,b.y,b.z);const v=Math.hypot(b.vx,b.vy,b.vz);if(v>2.5){wash-=dt*7;if(wash<0){wash=1;motes.puff(b.x,b.y,b.z,t,1);}}}
     {const g=ping.glow;U.uPing.value.set(ping.x,ping.y,ping.z,ping.r);U.uPingCol.value.set(1.1,2.7,2.6).multiplyScalar(ping.live?Math.min(1,g*1.6):0);}}
    inSub+=((H.mode==='in'||H.mode==='sub'?1:0)-inSub)*(1-Math.exp(-dt*(H.mode==='in'||H.mode==='out'?2.2:3.2)));if(dt>0)craftLook(dt,t);
-   if(world.autoCamera)follow(dt);isle?.lens(camera,dt);{const n=eyes.within;if(sub)sub.uniforms.uIn.value=n>.35?1:0;}camera.updateMatrixWorld();U.uCam.value.copy(camera.position);U.uDiver.value.set(S.x,S.y,S.z);hour.k=Math.min(1,hour.k+dt/6);setMood(U,-camera.position.y,hour);{const k=1-Math.exp(-dt*.9);for(let i=0;i<3;i++)tint[i]+=((mood?mood[i]:1)-tint[i])*k;for(const u of [U.uAhead,U.uUp,U.uDown,U.uGlow]){u.value.x*=tint[0];u.value.y*=tint[1];u.value.z*=tint[2];}}setBeams(U,camera.getWorldDirection(eyeDir));
+   if(world.autoCamera)follow(dt);isle?.lens(camera,dt);{const n=eyes.within;if(sub)sub.uniforms.uIn.value=n>.35?1:0;}camera.updateMatrixWorld();U.uCam.value.copy(camera.position);U.uDiver.value.set(S.x,S.y,S.z);hour.k=Math.min(1,hour.k+dt/6);offing(camera.position.x,camera.position.z,dt);setMood(U,-camera.position.y,hour,out_);{const k=1-Math.exp(-dt*.9);for(let i=0;i<3;i++)tint[i]+=((mood?mood[i]:1)-tint[i])*k;for(const u of [U.uAhead,U.uUp,U.uDown,U.uGlow]){u.value.x*=tint[0];u.value.y*=tint[1];u.value.z*=tint[2];}}setBeams(U,camera.getWorldDirection(eyeDir));
    {const d=Math.max(0,-S.y),k=Math.exp(-d*.045);hemi.intensity=1.25+1.05*k+(sub?sub.lit*inSub*.9:0);const F=U.uFill.value,K=U.uKey.value,dim=.42+.58*(F.x+F.y+F.z)/3;hemi.intensity*=dim;hemi.color.copy(fog.color).lerp(WHITE,.55+.25*k);hemi.groundColor.set('#6fa9bd').multiplyScalar(dim);sun.position.copy(U.uSunDir.value).multiplyScalar(10);sun.color.setRGB(K.x/1.08,K.y/1.05,K.z/.98);sun.intensity=.35+1.55*k;fog.color.setRGB(U.uAhead.value.x,U.uAhead.value.y,U.uAhead.value.z);fog.near=6;fog.far=70;}
    surface.frame(camera.position,camera,dt,!o.reduced,hour,-floor(camera.position.x,camera.position.z));if(dt>0&&running&&!jobs.length){const job=cast.next(S,dt);if(job)jobs.push(job);}else if(dt>0&&!running)cast.next(S,dt)?.();cast.frame(dt,t,S);balls.frame(t,dt,S);lost.frame(dt,S);reefs?.frame(dt,S,travel.now==='swim');U.uPush.value=1+.75*H.k+1.15*S.wing;nearHome=Math.hypot(camera.position.x-STERN.x*.5,camera.position.z-STERN.z*.5)<118;
    // the clam opens slowly when you come near and wait
