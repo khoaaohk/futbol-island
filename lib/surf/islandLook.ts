@@ -6,11 +6,13 @@
 import * as T from 'three';
 import {POINT} from './islandArea';
 import {comicKeepTargetAlpha} from '../graphics/comicLook';
+import {WATER_UNIFORMS} from '../graphics/waterSurface';
+import {LAMP_LIGHT,STRINGS,onString} from './islandLamps';
 
 /** Deck metres: x east, z south, y above the deck floor; the middle of the deck is 0, 0. */
 const HX=POINT.w/2,HZ=POINT.d/2;
 /** The gate to the water in the middle of the north side: walk up to it to surf. */
-export const SPOTS={gate:{x:1,z:-HZ+1.5},home:{x:7.6,z:HZ-1.7},ball:{x:-6.2,z:2.6},/** in the water: where the ride begins */start:{x:2,z:-16}} as const;
+export const SPOTS={gate:{x:1,z:-HZ+1.5},ball:{x:-6.2,z:2.6},/** in the water: where the ride begins */start:{x:2,z:-16}} as const;
 /** What stops feet, deck metres. */
 export const SOLID:readonly {x:number;z:number;w:number;d:number;r?:number}[]=[
  {x:-1.6,z:-HZ+.45,w:.4,d:.4,r:.2},{x:3.6,z:-HZ+.45,w:.4,d:.4,r:.2},{x:6.7,z:-HZ+.6,w:5.2,d:.7},{x:-6.4,z:-HZ+2.7,w:3,d:.7},
@@ -50,12 +52,12 @@ export function pointGeometry(){const p=new Parts();
  {const N=34,W=POINT.w/N;for(let i=0;i<N;i++){const cut=[-HZ,-HZ+1.6+(i*5%7)*.62,-HZ+6.2+(i*3%7)*.55,-HZ+10.4+(i*4%5)*.5,HZ];for(let k=0;k<4;k++){const a=cut[k]+.018,b=cut[k+1]-.018;p.add(new T.PlaneGeometry(W-.045,b-a),-HX+(i+.5)*W,.0,(a+b)/2,WOOD[(i*7+k*5+(i>>2))%4],{x:-Math.PI/2});}}}
  p.box(0,.02,-HZ+.12,POINT.w,.12,.2,CREAM);for(const s of [-1,1])p.box(s*(HX-.1),.02,0,.2,.12,POINT.d,CREAM);p.box(-3,.02,HZ-.12,14,.12,.2,CREAM);
  for(let i=0;i<7;i++)for(const s of [-1,1])p.add(new T.TorusGeometry(.3,.13,6,12),-8.4+i*2.8,-.5,s*(HZ-.02),INK);
- // steps into the water, south and west
- for(let i=0;i<4;i++){p.box(6,-.18-i*.3,HZ+.2+i*.3,3,.1,.34,WOOD[i]);p.box(-HX-.2-i*.3,-.18-i*.3,2,.34,.1,2.4,WOOD[(i+2)%4]);}
- // hand rails: a foot plate and a post on the deck, one bar that goes down with the steps, a post in the water; the same at both stairs
+ // steps into the water, south, west and east (owner, Dec 24 2026)
+ for(let i=0;i<4;i++){p.box(6,-.18-i*.3,HZ+.2+i*.3,3,.1,.34,WOOD[i]);p.box(-HX-.2-i*.3,-.18-i*.3,2,.34,.1,2.4,WOOD[(i+2)%4]);p.box(HX+.2+i*.3,-.18-i*.3,1,.34,.1,2.4,WOOD[(i+1)%4]);}
+ // hand rails: a foot plate and a post on the deck, one bar that goes down with the steps, a post in the water; the same at all stairs
  const rail=(x:number,z:number,dx:number,dz:number)=>{p.box(x,.05,z,.3,.06,.3,CORAL);p.rod(x,.5,z,.06,1,CREAM);p.add(new T.SphereGeometry(.1,8,6),x,1.03,z,GOLD);const ex=x+dx*1.75,ez=z+dz*1.75;p.rod(ex,-.45,ez,.055,1.5,CREAM);p.add(new T.SphereGeometry(.08,8,6),ex,.32,ez,GOLD);
   const L=Math.hypot(1.75,.66),t=Math.atan2(.66,1.75);p.box(x+dx*.875,.64,z+dz*.875,dx?L:.09,.09,dz?L:.09,CORAL,dz?{x:t}:{z:dx<0?t:-t});p.box(x+dx*.875,.26,z+dz*.875,dx?L:.06,.06,dz?L:.06,CREAM,dz?{x:t}:{z:dx<0?t:-t});};
- for(const s of [-1,1]){rail(6+s*1.6,HZ-.25,0,1);rail(-HX+.25,2+s*1.35,-1,0);}
+ for(const s of [-1,1]){rail(6+s*1.6,HZ-.25,0,1);rail(-HX+.25,2+s*1.35,-1,0);rail(HX-.25,1+s*1.35,1,0);}
  // things left on the deck, all flat or at its very edge, so nobody walks into them: a striped towel with a book on tactics, a coil of rope, a life ring on the hull, a cool box and a wax tin under the bench
  for(let i=0;i<7;i++)p.add(new T.PlaneGeometry(.3,1.9),-4.4+i*.3,.016,-HZ+4.75,i%2?CREAM:SEA,{x:-Math.PI/2});p.box(-3.9,.045,-HZ+4.3,.34,.06,.46,GREEN,{y:.4});p.box(-3.9,.08,-HZ+4.3,.2,.012,.02,'#ffffff',{y:.4});
  for(let i=0;i<4;i++)p.add(new T.TorusGeometry(.38-.03*(i%2),.045,5,14),8.9,.05+i*.075,-HZ+2.6,i%2?'#d9b27c':'#e8c896',{x:Math.PI/2});
@@ -82,14 +84,17 @@ export function pointGeometry(){const p=new Parts();
  // a tall flag: seen from the beach's sky long before the deck is
  p.rod(HX-.6,3.4,-HZ+.5,.07,6.8,CREAM,undefined,.05);p.add(new T.SphereGeometry(.16,8,6),HX-.6,6.85,-HZ+.5,GOLD);
  for(let i=0;i<6;i++)p.box(HX-.6-.28-i*.42,6.05+Math.sin(i*1.1)*.05-i*.03,-HZ+.5+Math.sin(i*1.1)*.16,.44,1.15-i*.08,.05,i%2?'#ffffff':CORAL,{y:Math.cos(i*1.1)*.4});
+ // the lamps (islandLamps.ts): two strings of bulbs, a lamp on every corner post
+ for(const s of STRINGS)for(let i=0;i<s.n;i++){const a=onString(s,i/s.n),b=onString(s,(i+1)/s.n),l=Math.hypot(b[0]-a[0],b[1]-a[1]);p.box((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,l,.025,.025,INK,{z:Math.atan2(b[1]-a[1],b[0]-a[0])});if(i)p.add(new T.SphereGeometry(.085,6,5),a[0],a[1]-.09,a[2],'#ffe9b4');}
+ for(const [x,z] of [[-HX+.3,-HZ+.35],[-HX+.3,HZ-.35],[HX-.3,HZ-.35]] as const)p.add(new T.SphereGeometry(.13,8,6),x,.57,z,'#ffe9b4');
  return p.done();}
 /** The ball on its rope, hanging from y 0. */
 export function ballGeometry(){const p=new Parts(),{g,dark}=football(.27);p.rod(0,-1.05,0,.022,2.1,'#b98f62',undefined,.022,5);p.add(g,0,-2.35,0,i=>dark[i]?'#25304a':'#ffffff');return p.done();}
 /** What stands up on the deck (gate, shade, flag) dissolves close to the lens: turn round at the gate and the board's back would fill the screen. */
 export function pointMaterial(){const m=new T.MeshLambertMaterial({vertexColors:true});
- m.onBeforeCompile=s=>{s.vertexShader='varying vec2 vNear;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n vNear=vec2(position.y,-mvPosition.z);');
-  s.fragmentShader='varying vec2 vNear;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(vNear.x>.6&&vNear.y<7.4){vec2 c=mod(floor(gl_FragCoord.xy),4.);float d=fract(dot(c,vec2(.25,.0625))*1.+mod(c.x*2.+c.y*3.,4.)*.25);if(smoothstep(6.4,7.4,vNear.y)<=d+.03)discard;}');};
- m.customProgramCacheKey=()=>'surf-point-near';return m;}
+ m.onBeforeCompile=s=>{s.uniforms.uWaterNight=WATER_UNIFORMS.uWaterNight;s.vertexShader='varying vec2 vNear;varying vec3 vDeck;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>\n vNear=vec2(position.y,-mvPosition.z);vDeck=(modelMatrix*vec4(transformed,1.)).xyz-vec3(${POINT.x.toFixed(2)},${POINT.y.toFixed(2)},${POINT.z.toFixed(2)});`);
+  s.fragmentShader='varying vec2 vNear;varying vec3 vDeck;uniform vec3 uWaterNight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',LAMP_LIGHT+'\n#include <opaque_fragment>').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(vNear.x>.6&&vNear.y<7.4){vec2 c=mod(floor(gl_FragCoord.xy),4.);float d=fract(dot(c,vec2(.25,.0625))*1.+mod(c.x*2.+c.y*3.,4.)*.25);if(smoothstep(6.4,7.4,vNear.y)<=d+.03)discard;}');};
+ m.customProgramCacheKey=()=>'surf-point-near2';return m;}
 
 export const FAR={rows:18,/** the waves live north of anyone who swims from the deck (60 m) and of the edge of the world */from:-790,to:-512,speed:2.1} as const;
 /** Foam round the deck and the far waves. `aWave` = phase, height (0 = foam), along -1..1, how far in front of the crest. World metres, y above the sea. */

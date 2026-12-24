@@ -124,14 +124,14 @@ const flat=new T.DataTexture(new Uint8Array([128,128,128,30]),1,1);flat.needsUpd
 /** The froth picture of the surf sea (its A = the light net). seaSurfText.ts keeps it to itself: its strip patch hands it over in the uniforms. */
 function froth():T.IUniform{const s={uniforms:{} as Record<string,T.IUniform>,vertexShader:'',fragmentShader:''};try{SEA_SURF.m?.surfStrip(s as never);}catch{/* only its uniforms are wanted */}return s.uniforms.uWaterNoise??{value:flat};}
 const LIGHT=/* glsl */`
-uniform vec3 uSf[21];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFroth;
+uniform vec3 uSf[22];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFroth;
 const float RY=${UW_SURFACE.toFixed(3)};
 /** 1 at sunset (uSf[12].x = calm: 0 day, .5 sunset, .75 night). */
 float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));}
 /** The light net the waves throw on the bed: two slow copies of one picture, bright where both have a line. */
 float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,a=texture2D(uFroth,q+t*vec2(.012,.008)).a,b=texture2D(uFroth,vec2(q.y,-q.x)*.83+t*vec2(-.010,.012)).a;return min(a,b)*1.7+min(max(a,b),.4)*.34;}
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
-vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.155,.060,.030),vec3(.13,.085,.035),dusk())*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.92,1.4),vec3(1.5,.80,1.25),dusk());}
+vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.26,.050,.030),vec3(.27,.062,.035),dusk())*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.95,1.25),vec3(1.,.95,1.1),dusk());}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
  vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=dusk();return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.72,1.36,1.38),w));}
 `;
@@ -142,7 +142,7 @@ void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;if(position.y>-.01)p.y-=.
 const BED_F=(floor:number)=>LIGHT+REEF_WIN_GLSL+/* glsl */`
 uniform sampler2D uIsleTex,uReefMap,uSkin;uniform vec4 uIsleBox;uniform vec2 uReefAt;uniform float uIsle;varying vec3 vP;
 void main(){
- vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,1.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
+ vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,0.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
  float d=f.r,h=min(RY-vP.y,.05+${floor.toFixed(2)}*(1.-exp(-max(d,0.)/3.4))),c=net(q)*smoothstep(.1,1.,h);
  vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
  vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)});vec2 gx=dFdx(q),gy=dFdy(q);vec3 alb=sand;float on=0.;
@@ -153,8 +153,8 @@ void main(){
  vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
  col=under(col,vP,h);
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
- float dk=smoothstep(.8,7.,.3+.2*max(d,0.)),k=clearWinD(q,d);vec3 sea=mix(uSf[2],uSf[1],.1+.75*dk);
- col=mix(col,sea,smoothstep(12.,25.,k)*.92);
+ float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));sea*=1.-smoothstep(2.36,2.56,f.a)*vec3(.62,.42,.40);
+ col=mix(col,sea,smoothstep(5.,24.,k)*.92);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;

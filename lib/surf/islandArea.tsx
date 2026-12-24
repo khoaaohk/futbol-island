@@ -12,8 +12,12 @@ export const SURF_MIN_Z=-560;
 export const SURF_NORTH=242;
 /** The Point: a deck 20 x 14 m, 187 m off North Beach, its floor as high as the deep-sea boats' (so climbing aboard already fits). */
 export const POINT={x:80,z:-430,w:20,d:14,y:.76} as const;
-/** Where the map trip sets you down, and the way home. */
-export const POINT_ARRIVAL={x:81.5,z:-427.5} as const,BEACH_ARRIVAL={x:80,z:-214} as const;
+/** Where the map trip sets you down. */
+export const POINT_ARRIVAL={x:81.5,z:-427.5} as const;
+/** Whales keep to the deep blue past the shelf (owner, Dec 24 2026): one row far out in the north, the only deep water inside the world. x of each loop's middle; the
+ *  island's own list (seaLifeAreas.ts) gives the rest, in its order; the last is Summit Isle's whale shark. */
+export const WHALE_ROW={z:-540,rx:34,rz:6,x:[-60,220,-330,500,-200,640,360,780]} as const;
+export const whaleLoop=(i:number,n=96)=>Array.from({length:n},(_,k)=>({x:WHALE_ROW.x[i]+Math.cos(k/n*2*Math.PI)*WHALE_ROW.rx,z:WHALE_ROW.z+Math.sin(k/n*2*Math.PI)*WHALE_ROW.rz}));
 /** Everything up here is counted as "sea": the names `surf_platform` / `surf_sea` need a database change first (SURF-ISLE-STATE.md). */
 export const inSurfSea=(z:number)=>z<-322;
 /** The travel map: the frame it opens on is today's; the extra sea is panned to. */

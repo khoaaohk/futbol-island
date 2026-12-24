@@ -257,7 +257,7 @@ void main(){
   mediump float net0=a.a;
 #endif
   // red goes first, then the rest: the water's own colour takes over
-  g=mix(g,vec3(dot(g,vec3(.3,.55,.15))),.25*uCalm);g*=g;g*=uReef*(mix(vec3(.74,.90,.93),vec3(1.),c.a)+uSunCol*smoothstep(.10,.85,net0)*(.55+.45*c.a))*(vec3(1.04,1.165,1.165)*exp(-vec3(.30,.03,.02)*d1));g/=1.+.30*g*g;/* pale sand in the sun stays sand, not white */low=mix(low,g+uShallow*(.05+.12*uCalm),clear*(1.-.12*uCalm));}else clear=0.;
+  g=mix(g,vec3(dot(g,vec3(.3,.55,.15))),.10*uCalm*(1.-c.a));g*=g;/* pale sand in shallow water, as round the island's surf deck, and corals that keep their pink, gold and violet at a low sun (the owner, Dec 24 2026: "sandy and shallow like that") */g*=uReef*(mix(vec3(.98,.95,.88),vec3(1.),c.a)+uSunCol*smoothstep(.10,.85,net0)*(.55+.45*c.a))*(mix(vec3(1.13,1.38,1.42),vec3(1.25+.7*uCalm,1.05,1.12),c.a)*exp(-vec3(.22-.10*c.a,.03,.02)*d1));g/=1.+.30*g*g;/* pale sand in the sun stays sand, not white */low=mix(low,g+uShallow*(.05+.12*uCalm),clear*(1.-.12*uCalm));}else clear=0.;
  }else clear=0.;
  body=mix(body,low*(.5+.5*shade),flat_*mix(.96,.55,far));
  mediump vec3 col=body*(.66+.3*max(nl,0.)+.12*N.y),glow=body;mediump float wall=vFo.w*(1.-flat_)*smoothstep(-.02,.30,hgt+.3*in1);

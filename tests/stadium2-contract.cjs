@@ -27,7 +27,7 @@ const rr=(x,z,R)=>{const qx=Math.abs(x-R.x)-(R.w/2-R.r),qz=Math.abs(z-R.z)-(R.d/
   const G=plain('lib/town/stadium2Gate.ts');assert.equal(G.stadiumView(),'away');G.setStadiumView('inside');assert.equal(G.stadiumView(),'inside');
   let got=null;G.stadiumPrepare('outside');G.setStadiumPrepare(v=>{got=v;});G.stadiumPrepare('outside');assert.equal(got,'outside');G.setStadiumPrepare(()=>{throw new Error('x');});G.stadiumPrepare('outside');
   assert.ok(!('westApproachDue' in G)&&!('setStadiumShape' in G),'stadium-join (bundle): the unused approach / shape seams left the first-frame gate (stadium2Area.ts approachDue is the live one)');
-  assert.match(read("lib/town/world.ts"),/if\(s2F1Step\(\)\)return;train\?\.update\(camera\);sharks\.update/);/* stadium-join: S1 F1 step (fed by the ONE view in stadium2Gate) pauses trains + sea life inside */
+  assert.match(read("lib/town/world.ts"),/if\(s2F1Step\(\)\)\{if\(!westShown\)\{westShown=true;applyCayVisibility\(\);\}return;\}train\?\.update\(camera\);sharks\.update/);/* stadium-join: S1 F1 step (fed by the ONE view in stadium2Gate) pauses trains + sea life inside */
  });
  await ok('contract numbers (pinned: change only with a contract change)',()=>{
   assert.deepEqual({...S.S2_ALLOWED},{x:-287.5,z:-53.5,w:195,d:233,r:40});

@@ -1,6 +1,7 @@
 /* The surf's controls on the island (Dec 23 2026): hidden while the camera moves, then up in a quarter of a second. */
 .layer{position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity .25s ease-out}
 .layer[data-surf-phase=play]{opacity:1;pointer-events:auto}
+/* on the way out and back the buttons are not seen yet: a tap there skips the way, it never presses one */.layer:not([data-surf-phase=play]) *{pointer-events:none!important}
 .layer[data-surf-phase=out]{transition-duration:.12s}
 .layer .sound{position:absolute;z-index:41;left:calc(var(--island-hud-edge,18px) + env(safe-area-inset-left,0px) + 54px);top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px))}
 .rest{position:absolute;inset:0;z-index:42;display:grid;place-items:center;pointer-events:none;/* Done above it stays bright and works in one press */background:linear-gradient(#0d3f5c00 76px,#0d3f5c73 150px)}

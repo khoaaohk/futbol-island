@@ -28,7 +28,7 @@ export const SUMMIT_SHARK_LOOPS:SharkLoop[]=[
  * The whale shark: one long, slow loop off the west coast, the side the summit lookout faces (towards Coral Cay and the main
  * island), between Boulder Cove (≈132°) and Lookout Rocks (≈-137°). Out along 24 m from the waterline, back along 36 m.
  */
-export const WHALE_SHARK_LOOP={id:'summit-whale-shark',points:loop(-176,-118,42,58),speed:.9} as const;
+export const WHALE_SHARK_LOOP={id:'summit-whale-shark',points:(globalThis as {__fiSurf?:{whaleLoop?:(i:number)=>{x:number;z:number}[]}}).__fiSurf?.whaleLoop?.(7)??loop(-176,-118,42,58),speed:.9};
 
 /** How many of each animal a heat tier draws (desktop or phone). Tier 0 is everything; a warm phone keeps two sharks and two
  *  mantas; static ambience (tiers 3–4) freezes them anyway, so the hottest tier keeps one shark and no mantas. The whale shark

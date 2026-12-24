@@ -17,6 +17,12 @@
 - **What the dive spots keep** (`lib/under/reefLife.ts`): clean-up, friend, sparkle and whale of one reef at a time, made when you are near, given back when you leave; same save as the old room.
 - **Beach corals:** `lib/under/beachReef.ts` (bake only, not shipped) holds the corals of `reefTropical.ts`; after a change of the coast or of that file: `scripts/dev/under-reef-dump.cjs`, `scripts/bake-under.cjs reef <dump>`, `scripts/bake-under.cjs all`.
 - **Not known:** heat, memory and frame times on an iPhone. All numbers are from a Mac and prove nothing about that.
+## Surf: the way out from The Point and back (Dec 24 2026, branch surf-paddle-out, not live)
+
+- Files: `lib/surf/paddleOut.ts` (sums), `paddleActor.ts` (pose, board, splash: 3 draws), `islandRoom.ts`. Lazy surf chunk only; no new download.
+- The island alone is drawn on the deck and for the first strokes (its loop sleeps, the room draws it). Both seas are drawn for 1.1 s (0.85 s from the second time), as before. On the way back the ride is one still picture that fades, so only one world is drawn.
+- Programs of board and splash are compiled ahead for BOTH targets (screen and the comic picture). With one missing, the first step cost 517 ms.
+- 4x slowed CPU, headless desktop Mac, 30 steps a second: worst step 14 ms in, 38 ms at the hand-back to the island. Warm-up before the press: 49 ms worst in the direct comparison (old version 134 ms), but 109 ms in another run. No real phone, no temperature measured.
 
 ## Surf on the island (Dec 23 2026, branch `surf-isle`, `?surf=1`, OFF by default, local, not deployed, no phone test)
 
@@ -7901,7 +7907,15 @@ production build with headless Chrome at 4x CPU throttle (desktop emulation, not
   saving is blended overdraw (the expensive part on phone GPUs), not a claimed temperature change.
 - Tests: `tests/sunset-lights.cjs` (Sunset = Day for every light effect, Night on, escape restores), `night-atmosphere` pin updated.
 
-## FAR-1: the island's far layer for the camera views (Dec 17 2026, `lag_far`, default OFF)
+## FAR-LAND (Dec 24 2026): far land and far town on phones (not pushed yet)
+- `camViews/content.ts`: the land's shape (Summit's hill + sand, Coral Cay's land + shore) is never hidden by distance; it was cut tile by tile
+  at 600 m on phones (the owner's half mountain). Tests 20 / 20b in tests/camviews-core.cjs.
+- `camViews/far.ts`: the stand-ins were black because "night" was read from `emissiveIntensity` alone (three's default is 1 with a black
+  emissive) and a run made after the switch kept its day bytes under the night scale. Night colours: one super tile a scan. Tests 27a-c.
+- `lag_far` is ON for mid and weak (`?lag_far=0` = off); its file waits while area packs load. Headless, same views, weak, day: town and
+  look-back views draw less (Summit 247 -> 190 draws), open sea more (40 -> 57). No real phone and no heat measurement yet.
+
+## FAR-1: the island's far layer for the camera views (Dec 17 2026, `lag_far`, ON for mid / weak since Dec 24)
 
 - What: past the camera views' content distance the low views (Behind you / Eye level) used to show bare ground (owner 209 / 210:
   flying off the coast and looking back, the town between the waterfront and the stadium was gone). Now a baked low-detail stand-in
@@ -8138,6 +8152,10 @@ turtles, fish and jellies keep their shapes and get the same water over them. Th
 - **Time of day**: three uniforms (`uKey`, `uFill`, `uBio`) and a table each for water and sky; no extra pass, no extra texture.
 - **Floor**: baked again with shells, boat pieces and sea grass ribbons (1068 kB gzip in all). Entering the lab page: about 75 kB floor, 543 kB scripts (three.js and the diver included, which the island already has), 20 kB picture = 638 kB; round 4 was 578 kB.
 - 60 s of flight at 18 m/s with 300 ms a file: no gap over 17 ms (this Mac). None of this says anything about iPhone heat.
+## TROPIC-CLEAR: light tropical shades and a sea floor one sees (Dec 24 2026, inside sea_surf, branch `tropic-clear`, not deployed)
+- **Implementation.** Five shades by distance offshore in `seaSurfText.ts SURF_BASE`; reef and sandbars painted once into free channels of the shore field (`lib/graphics/seaFloorPaint.ts`, lazy, 4 ms slices, one texture swap): no new read, pass, program or download of a picture. The reef's maths sits behind `if(s.a>2.15&&k.z<1.)`: keep that branch, without it the sea cost 1.05 to 1.10 of before. The sun's path and the deck's bed are worked out only where they are used.
+- **Validation.** `tests/sea-surf.cjs` (counts, limits unchanged), `tests/sea-floor-paint.cjs`, `tests/reef-tropical.cjs`. This Mac's chip, sea only, old and new in turn in one page: .97 to 1.01, one reading 1.05.
+- **Not known:** heat on an iPhone; a real build has not been made.
 
 ## SEA-SURF 3: a shore wave and a swell with height (Dec 24 2026, inside `?sea_surf=1`, OFF by default, not deployed; branch `island-water-3`)
 - **Implementation.** `lib/graphics/seaCrest.ts`: one instanced ribbon laid along the wave (1 m coast cells, about 5,600 traced in 4 ms slices after load, at most 420 drawn, reach 70 m on phones / 95 m). `lib/graphics/seaSwell.ts` (`sea_wave=0` leaves it out): a 60 x 60 grid on phones (7,200 triangles), 92 x 92 on desktop, with the ocean's own program, lifted by the ocean's own picture (`textureLod`). It is drawn BEFORE the flat sheet and only stands above it, so the sheet fails the depth test there; where there is no swell its vertices lie past the far plane. Off from heat tier 2, in Battery saver, with reduced motion (uSunGlitter gate) and above about 45 m. The height on the CPU comes from one async read of that picture; a swimmer's water level uses it.

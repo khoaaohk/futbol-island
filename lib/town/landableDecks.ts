@@ -12,6 +12,8 @@ export type LandableDeck={id:string;x:number;z:number;w:number;d:number;yaw:numb
  /** Nov 26 2026 (rocking boats): the floor height at a point when the deck tilts (else `height` everywhere). */
  heightAt?:(x:number,z:number)=>number};
 const decks:LandableDeck[]=[];
+/** Surf deck (Dec 24 2026): what a swimmer cannot climb (lib/surf/islandEdge.ts; unset: nothing). */
+export const swimWall:{f?:(x:number,z:number)=>boolean}={};
 /** Register a deck; returns an unregister function. Registering the same id again replaces the old entry. */
 export function registerLandableDeck(deck:LandableDeck){
  const old=decks.findIndex(d=>d.id===deck.id);if(old>=0)decks.splice(old,1);decks.push(deck);

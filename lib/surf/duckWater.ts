@@ -26,8 +26,10 @@ export function duckUniforms(surf:SurfUniforms):DuckUniforms{
  return U;}
 /** How far (radians). */
 const TURN=1.;
+/** The dive a little brighter (owner, Dec 24 2026): light on things, the water itself, the sun or moon. Not the slow-motion shot. */
+export const DUCK_LIFT={light:1.22,water:1.25,key:1.15} as const;
 export function setDuckMood(U:DuckUniforms,surf:SurfUniforms,sky:string,shot=false){
- const M=shot?SHOT_MOOD:MOOD,m=M[sky]??M.day;lin(m.ahead,U.uAhead.value);lin(m.up,U.uUp.value);lin(m.down,U.uDown.value);lin(m.glow,U.uGlow.value);lin(m.light,U.uLightC.value).multiplyScalar(shot?1.06:1);lin(m.foam,U.uFoamC.value);lin(m.shade,U.uShadeC.value);U.uSkyK.value=m.sky;U.uRay.value=m.ray;U.uBio.value=m.bio;U.uSides.value.set(shot?1:.60,shot?0:.68);lin(m.key,U.uKey.value).multiplyScalar(m.sun);
+ const M=shot?SHOT_MOOD:MOOD,m=M[sky]??M.day;lin(m.ahead,U.uAhead.value);lin(m.up,U.uUp.value);lin(m.down,U.uDown.value);lin(m.glow,U.uGlow.value);lin(m.light,U.uLightC.value).multiplyScalar(shot?1.06:DUCK_LIFT.light);lin(m.foam,U.uFoamC.value);lin(m.shade,U.uShadeC.value);U.uSkyK.value=m.sky;U.uRay.value=m.ray;U.uBio.value=m.bio;U.uSides.value.set(shot?1:.60*DUCK_LIFT.water,shot?0:.68*DUCK_LIFT.water);lin(m.key,U.uKey.value).multiplyScalar(m.sun*(shot?1:DUCK_LIFT.key));
  // the sun (or the moon) bends down at the surface: however low it stands, its beams come from high up
  // It stands a little further into the picture (the lens looks out to sea, -x) than over the water, so its light is seen and not only felt; the window's sky turns with it.
  const s=surf.uSun.value,h=Math.hypot(s.x,s.z)||1,q=Math.min(.66,h/1.33),a=Math.atan2(s.z,-s.x),k=shot?0:Math.sign(a)*Math.min(Math.abs(a)*.6,TURN),c=Math.cos(k),n=Math.sin(k),x=(s.x*c-s.z*n)/h,z=(s.x*n+s.z*c)/h;U.uTurn.value.set(c,n);U.uSunDir.value.set(x*q,Math.sqrt(1-q*q),z*q);U.uSlant.value.set(U.uSunDir.value.x/U.uSunDir.value.y,U.uSunDir.value.z/U.uSunDir.value.y);}

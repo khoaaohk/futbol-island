@@ -69,27 +69,27 @@ float ground(float D){return D<0.?mix(a2.y,a2.x,min(-D/1.2,1.3)):D<1.5?mix(a2.y,
 void main(){a0=mix(p0,q0,aRow.x);a1=mix(p1,q1,aRow.x);a2=mix(p2,q2,aRow.x);vec4 F=uFront[int(aRow.z+.5)];
  gl_Position=vec4(2.,2.,2.,1.);vA=vB=vec4(0.);vN=vec3(0.,1.,0.);vW=vec3(0.);vC=vec2(0.);if(F.y<=0.||a1.z<.02)return;
  float D=6.,s=a1.w,w=F.z;vec4 n=vec4(0.);for(int i=0;i<4;i++){vec2 x=at(clamp(D,-1.,15.));n=isle(x);D=mix(D,${ROLL.toFixed(2)}*(seaLag(x,n.gb)-F.x),i==0?1.:.8);}
- if(D>15.2||D<-1.1)return;
+ if(D>15.2||D<-1.1)return;n.a=isle(at(1.)).a;/* how open the coast is: further out this channel is the reef (seaFloorPaint.ts) */
  // each wave has its own peaks along the coast: there it is higher and breaks further out, between them it stays a low swell and only spills at the beach
  float pk=.5+.5*sin(s*.16+w*4.1+1.9*sin(s*.061+w*2.3)),pf=.5+.5*sin(s*.47+w*7.3+1.5*sin(s*.23-w)),big=(.45+.6*F.y)*(.42+.62*pk+.20*pf)*(.62+.5*n.a),db=1.2+5.6*pk*min(big,1.15)+1.1*pf,
- br=db-D,lip=smoothstep(-2.4,-.1,br),bank=smoothstep(.35,1.7,br),live=smoothstep(15.,11.,D)*smoothstep(-1.1,-.5,D)*smoothstep(0.,.35,a1.z);
+ br=db-D,lip=smoothstep(-2.4,-.1,br),bank=smoothstep(.35,1.7,br),/* pieces along the coast that rise and fade, never a ring round an island (the owner, Dec 24: "too contrasting, they need to look together") */live=smoothstep(12.,5.5,D-3.*pk)*smoothstep(-1.1,-.5,D)*smoothstep(0.,.35,a1.z)*mix(1.,smoothstep(.12,.62,pk*.8+pf*.2),smoothstep(-.4,2.2,D));
  float hgt=.56*big*mix(1.,a1.z,.6)*mix(.16,1.,smoothstep(12.5,0.,D-db))*mix(1.,.72,bank)*mix(1.,.6,smoothstep(2.5,6.,br))*mix(.22,1.,smoothstep(-.7,2.4,D))*live;
  vec4 o=mix(mix(aHill,aLip,lip),aBank,bank);
  float lump=sin(s*1.9+w*3.+uWaterTime*2.1)*.5+sin(s*3.3-uWaterTime*2.9+w)*.5,wide=mix(1.75,1.,smoothstep(-5.,-.5,br))*mix(.75,1.15,min(hgt*2.2,1.));
  vec2 k=vec2(wide*(o.x>0.?mix(.55+hgt,1.,.4):1.),hgt*(1.+.14*bank*lump*o.y));
  float x=o.x*k.x+bank*.26*lump*smoothstep(-.2,.5,o.x),dv=D-x;vec2 xz=at(dv),f=normalize(at(dv-.6)-at(dv+.6));
  vec2 t=o.zw*k;vec3 N=normalize(vec3(f*-t.y,t.x).xzy);
- vec3 pos=vec3(xz.x,ground(dv)+.012+o.y*k.y,xz.y);vec4 mv=viewMatrix*vec4(pos,1.);gl_Position=projectionMatrix*mv;
+ vec3 pos=vec3(xz.x,ground(dv)+.012+o.y*k.y,xz.y);vec4 mv=viewMatrix*vec4(pos,1.);/* in depth only: as far forward as the strip is (waterSurface.ts shorePull) and a little more far away, or the two, 1 cm apart, flicker through each other where a phone's depth is coarse (the owner's iPhone, Dec 24) */float far=length(mv.xyz);gl_Position=projectionMatrix*vec4(mv.xyz*(1.-min((.34+.010*far)/max(far,1.),.3)),1.);
  vW=pos;vN=N;vA=vec4(o.y,x,br,hgt);vB=vec4(lip,bank,live*smoothstep(uReach,uReach*.72,distance(cameraPosition,pos)),smoothstep(-.9,1.2,D));vC=vec2(s,-dv);}`;
 const FRAG=/* glsl */`
-uniform vec3 uSf[20];uniform sampler2D uSeaFoam;uniform float uWaterTime;varying vec4 vA,vB;varying vec3 vN,vW;varying vec2 vC;
+uniform vec3 uSf[22];uniform sampler2D uSeaFoam;uniform float uWaterTime;varying vec4 vA,vB;varying vec3 vN,vW;varying vec2 vC;
 void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004||h<.004)discard;
  vec3 V=normalize(cameraPosition-vW),N=normalize(vN);float front=smoothstep(-.12,.12,x);
  vec4 fo=texture2D(uSeaFoam,vC*${(1/LACE_M).toFixed(5)}),f2=texture2D(uSeaFoam,vec2(vC.y,-vC.x)*.73+.37),st=texture2D(uSeaFoam,vec2(vC.x*.13+vC.y*.06,vC.y*.03+.3));
  N=normalize(N+vec3(st.g-.5,0.,fo.g-.5)*.35);if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  float fl=1.-max(dot(N,V),0.),sun=max(dot(N,uSf[11]),0.),steep=max(lip,.35*smoothstep(-5.,-1.,br)),up=y+.45*(st.r-.5);
  // clear water: the body's colour, deep only in the hollow of a wave that stands, the light through its thin top; long strokes drawn up the face
- vec3 c=mix(uSf[1],uSf[16],front*steep*smoothstep(.62,.05,up)*.62);c=mix(c,mix(uSf[17],uSf[2],.55*lip),smoothstep(.35,1.,up)*(.30+.55*front));
+ /* the water it stands in, not the open sea's teal: only the hollow under a lip goes a shade deeper */vec3 c=mix(mix(uSf[21],uSf[2],.55+.25*lip),uSf[1],front*steep*smoothstep(.62,.05,up)*.50);c=mix(c,mix(uSf[17],uSf[2],.55*lip),smoothstep(.35,1.,up)*(.30+.55*front));
  c+=uSf[17]*front*smoothstep(.55,.72,st.r)*smoothstep(.1,.6,y)*.22;
  c=mix(c,mix(uSf[19],uSf[5],.5*N.y),fl*fl*fl*.5*(1.-.75*front));c+=uSf[6]*sun*sun*(.05+.30*smoothstep(.60,.80,st.r))*(1.-.5*front);
  // froth: a torn thread on the lip as it goes over, pours down the face in tongues, then the whole bank is closed froth; behind it stays on the water, opens and thins
@@ -100,11 +100,11 @@ void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004|
  float heap=.55*fo.b+.45*f2.b+.35*(fo.g-.5),lit=smoothstep(.12,.92,heap*.95+.42*sun+.22*y-.30);vec3 w=mix(uSf[18],uSf[7],lit);
  w=mix(mix(uSf[18],uSf[1],.38),w,smoothstep(-.12,.50,y+.55*(heap-.5)+.5*(1.-front)));
  c=mix(c,w,foam);
- float body=smoothstep(.0,.40,y)*mix(.60,.94,lip)*mix(1.,.5,(1.-front)*(1.-y)),a=max(body*mix(1.,.8,bank)*mix(1.,.25,old)*vB.w,foam*smoothstep(.02,.10,y+.30*(f2.g-.62)));
+ float body=smoothstep(.0,.55,y)*mix(.20,.66,lip)*mix(1.,.5,(1.-front)*(1.-y)),a=max(body*mix(1.,.8,bank)*mix(1.,.25,old)*vB.w,foam*smoothstep(.02,.10,y+.30*(f2.g-.62)));
  // the froth's own torn outline against what lies behind it, and the shade the bank throws on the water at its foot
  a*=1.-bank*smoothstep(.72,1.06,y+.55*(f2.g-.5))*smoothstep(.62,.35,fo.g)*.9;
- float sh=front*max(lip,bank)*vB.w*smoothstep(.0,.14,y)*smoothstep(.42,.14,y)*.42;a=max(a,sh);c=mix(uSf[16]*.75,c,clamp(max(foam,smoothstep(0.,.3,y)),0.,1.));
- c=mix(c,uSf[13],(1.-exp(-length(cameraPosition-vW)*(.0016+.0012*uSf[12].x)))*.5);
+ float sh=front*max(lip,bank)*vB.w*smoothstep(.0,.14,y)*smoothstep(.42,.14,y)*.16;a=max(a,sh);c=mix(uSf[1]*.8,c,clamp(max(foam,smoothstep(0.,.3,y)),0.,1.));
+ c=mix(c,uSf[13],(1.-exp(-length(cameraPosition-vW)*uSf[12].y))*.5);
  gl_FragColor=vec4(c,a*vB.z);
  #include <colorspace_fragment>
 }`;

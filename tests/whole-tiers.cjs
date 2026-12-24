@@ -37,7 +37,7 @@ ok('2 live equivalence (desktop + weak, every override mix)',()=>{for(const q of
  for(let i=0;i<600;i++){w.frame(1/30,0,false,true);w.render(30,900);}assert.equal(w.whole,false);assert.equal(w.tier,'weak');}});
 const run=(c,n,ms,draws,gap=1/30,heat=0,saver=false,ready=true)=>{for(let i=0;i<n;i++){c.render(ms,draws);c.frame(gap,heat,saver,ready);}};
 ok('3 probe',()=>{
- let c=K.createTierCtl('cand',K.tierQuery(''),true);assert.equal(c.tier,'mid');assert.equal(c.far,false,'MID: no stand-ins by default (REL-10 look check)');assert.equal(c.whole,false);
+ let c=K.createTierCtl('cand',K.tierQuery(''),true);assert.equal(c.tier,'mid');assert.equal(c.far,false,'MID: no stand-ins by default until they are seen on a real phone');assert.equal(c.whole,false);
  run(c,30*(K.PROBE.settle+K.PROBE.win)+2,1.5,150);assert.equal(c.tier,'strong');assert.equal(c.whole,true);assert.equal(c.far,false);assert(c.S.probe.pass&&c.S.probe.us<=10);
  c=K.createTierCtl('cand',K.tierQuery(''),true);run(c,30*(K.PROBE.settle+K.PROBE.win)+2,6,150);assert.equal(c.tier,'mid','40 us per draw fails');assert.equal(c.S.why,'probe-fail');
  c=K.createTierCtl('cand',K.tierQuery(''),true);run(c,30*(K.PROBE.settle+K.PROBE.win)+2,1,150,.07);assert.equal(c.tier,'mid','70 ms frames fail');

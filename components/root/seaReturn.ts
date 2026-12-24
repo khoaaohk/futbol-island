@@ -1,0 +1,13 @@
+/**
+ * SEA-RETURN (Dec 24 2026, the owner on /play?from=resume: "doesn't look right"): the return page's SECOND import. The surf's sea, the surf deck and the tropical reef are handed over by
+ * components/root/gameLoader.ts before the island's modules evaluate; /play?from=... (app/island-return) never runs that file, so everyone put straight back in, or back from the arcade or a shop, got the old dark
+ * sea with no surf deck (the same hole as the stadium's, s2Return.ts). Here the same three hand-overs with the same switches, synchronously: this page carries its game code itself. Not part of /play's first-load JS.
+ * A NEW HAND-OVER IN gameLoader.ts BELONGS HERE TOO: tests/return-sea.cjs compares the two.
+ */
+import * as sea from '@/lib/graphics/seaSurfText';
+import * as reef from '@/lib/town/water/reefTropical';
+import * as surf from '@/lib/surf/islandArea';
+import {SEA_SURF,seaSurfWanted} from '@/lib/graphics/seaSurf';
+import {REEF_ON} from '@/lib/town/water/reefSwitch';
+import {surfWanted} from '@/lib/surf/islandSwitch';
+if(typeof window!=='undefined'){const q=location.search;if(surfWanted(q))(globalThis as {__fiSurf?:unknown}).__fiSurf=surf;if(seaSurfWanted(q)){SEA_SURF.m=sea;REEF_ON.m=reef;}}

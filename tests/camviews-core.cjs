@@ -14,7 +14,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),pat
 const ts=require('typescript'),T=require('three');const cache=new Map();
 function load(file,patch){for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
  const out=ts.transpileModule(patch?patch(fs.readFileSync(file,'utf8')):fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,TextDecoder,require:id=>id==='three'?T:id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(id)});return m.exports;}
+ vm.runInNewContext(out,{module:m,exports:m.exports,console,Math,TextDecoder,setTimeout,performance,Response,DecompressionStream,Int16Array,Int8Array,Uint8Array,Uint16Array,require:id=>id==='three'?T:id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(id)});return m.exports;}
 const C=load(path.join(base,'lib/town/camViews/core.ts'));
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.message||e));}};
 let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
@@ -247,7 +247,7 @@ ok('20 CAM-P0h cost: the stadium\'s baked dress to 1.5 D (none while the bowl is
  const gate=K.createContentGate({inStadium:inS,bowl:()=>bowlOn,phone:true});gate.frame(sc,cam,true,130,1000,1/60);
  const c0=gate.S.calls,u=gate.before(sc,cam);assert.ok(u);assert.equal(gate.before(sc,cam),null,'nested: no-op');assert.equal(gate.S.calls,c0+2,'calls counted');
  assert.equal(shell.visible,true,'the shell never');assert.equal(dressNear.visible,true,'dress 180 m < 1.5 x 130');assert.equal(dressFar.visible,false,'dress 280 m > 195');
- assert.equal(hill.visible,false,'land past 600 m');assert.equal(hillNear.visible,true,'land at 460 m');assert.equal(shore.children[0].visible,false);assert.equal(shore.children[1].visible,true);
+ assert.equal(hill.visible,true,'FAR-LAND: the hill stands at 660 m too (it was cut at 600: the owner\'s wedge)');assert.equal(hillNear.visible,true,'land at 460 m');assert.equal(shore.children[0].visible,false);assert.equal(shore.children[1].visible,true);
  assert.equal(cat.visible,true,'POP-1: the catenary by name (200 m radius, edge 200 m) past D is drawn: its own shader thins it out 300-420 m (WIRE_OUT 430)');assert.equal(wide.children[1].visible,false,'grounding: ground overlay past 1.6 D on a phone');assert.equal(decals.visible,false,'decals by their instances (550 m)');
  assert.equal(sky.material.uniforms.uSoft.value,1,'soft horizon for the render');u();assert.equal(sky.material.uniforms.uSoft.value,0,'and back');
  assert.ok([dressFar,hill,cat,decals].every(o=>o.visible),'restored');
@@ -255,6 +255,15 @@ ok('20 CAM-P0h cost: the stadium\'s baked dress to 1.5 D (none while the bowl is
  assert.ok(Math.abs(K.contentFog(130,1000,true).ground-208)<1e-9);assert.ok(Math.abs(K.contentFog(190,1400).ground-304)<1e-9);
  assert.equal(K.shadowCap(true,3),10000);assert.equal(K.shadowCap(true,48),34000);assert.equal(K.shadowCap(false,3),12000);
  assert.ok(Math.abs(K.contentDist(130,48,1000,Infinity,K.CONTENT_K.phone)-230)<1e-9);});
+ok('20b FAR-LAND (owner Dec 24, live: "island is not loading fully", "when you get close it does"): the land\'s shape is never cut tile by tile: Summit\'s eight hill tiles + sand and Coral Cay\'s land (measured spheres) stand from every place on the way, on every tier (phone mid / weak / XS cap / strong, desktop); what lies on it still ends at the content distance',()=>{
+ const K=load(path.join(base,'lib/town/camViews/content.ts'));const hillKey='summit-isle-hill|ground-tint-mixed';assert.match(fs.readFileSync(path.join(base,'lib/town/comicSummit.ts'),'utf8'),/summit-isle-hill/,'the hill material still carries the name the gate reads');
+ const LANDS=[[723,183,115,hillKey],[697,186,98,hillKey],[576,186,91,hillKey],[551,174,102,hillKey],[554,72,94,hillKey],[586,61,77,hillKey],[684,61,81,hillKey],[723,67,107,hillKey],[642,129,181,'summit-isle-sand|ground-tint-sand'],[613,-161,127,'ground-tint-land'],[609,-161,111,'ground-tint-grass-edge']];
+ const M=(name,x,z,r,key)=>({name,visible:true,isMesh:true,children:[],parent:null,userData:{},material:{name:'',customProgramCacheKey:()=>key},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,x,0,z,1]},geometry:{boundingSphere:{center:{x:0,y:0,z:0},radius:r}}});
+ for(const [tag,o,D,far] of [['mid',{phone:true,hold:20},180,1000],['weak',{phone:true},130,1000],['xs',{phone:true},150,1000],['strong',{phone:true,whole:true},130,1000],['desk',{},190,1400]])
+  for(const [x,z] of [[96,-423],[74,-433],[14,-483],[-26,-523],[130,-380],[260,-300],[-400,-100],[-287,8],[103,-20],[640,120]]){
+   const land=LANDS.map((l,i)=>M('island-chunk-l'+i,...l)),prop=M('island-chunk-p',x+900,z,10,'island-wind-v1-paint'),sc={name:'scene',visible:true,children:[...land,prop],parent:null,userData:{},matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},fog:{near:400,far:500}};
+   const gate=K.createContentGate({inStadium:()=>false,bowl:()=>null,...o}),cam={position:{x,y:31,z}};for(let f=0;f<3;f++)gate.frame(sc,cam,true,D,far,.3);
+   const u=gate.before(sc,cam);assert.equal(land.filter(l=>!l.visible).length,0,tag+' from '+x+','+z+': land tiles missing');if(!o.whole)assert.equal(prop.visible,false,'a far prop is still not drawn');u();}});
 // ---- CAM-P0i (Fable audit CAM-AUDIT-1 majors): the lens rule, the minimum arm + lift, rotate in place, the hand-over ----
 function rig2(ctx,aspect=1440/900){const cam=new T.PerspectiveCamera(40,aspect,1,500),d=C.createDirector(()=>ctx);let first=true;const tgt=new T.Vector3();
  return {cam,d,frame(dt,p,o={}){d.pre(cam);tgt.set(p.x+18,(p.y||0)+23,p.z+30);if(first||o.snap){cam.position.copy(tgt);first=false;}else cam.position.lerp(tgt,1-Math.exp(-dt*4));cam.lookAt(cam.position.x-16,cam.position.y-23,cam.position.z-33);
@@ -585,4 +594,25 @@ ok('25e POP-1 far night rows: the lit-window boost is per unit of light received
    let cyc=0,hid=0;for(const [k,n] of flips)if(n>=2)cyc++;for(const k of kids)if(!st.get(k))hid++;return {cyc,hid,moverSeen};};
   const w=run(true),b=run(false);console.log(`     whole: ${w.cyc} batches hidden -> shown again, ${w.hid} hidden at the end; the far tier: ${b.cyc} cycle (covered by the far layer there)`);
   assert.equal(w.cyc,0);assert.equal(w.hid,0);assert.ok(b.cyc>0,'the far tier does cycle (the stand-ins cover it)');});}
-console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);
+{const F=load(path.join(base,'lib/town/camViews/far.ts')),B=require(path.join(base,'scripts/bake-island-far.cjs')),zlib=require('zlib');
+ const tri=(x,z)=>({pos:new Float32Array([x,0,z,x+10,0,z,x,10,z]),nrm:new Float32Array([0,0,1,0,0,1,0,0,1]),col:[.5,.4,.3,.5,.4,.3,.5,.4,.3],tris:1,grid:3});
+ const file=zlib.gzipSync(B.encodeFar([{tile:'t3_0',r:tri(310,10)},{tile:'t4_0',r:tri(410,10)},{tile:'t5_0',r:tri(510,10)}]).buf);
+ const std=(em,k)=>{const m=new T.MeshStandardMaterial({vertexColors:true});m.emissive.set(em);m.emissiveIntensity=k;return m;};
+ const isle=m=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));const q=new T.Mesh(g,m);q.name='island-chunk-0:0:x';return q;};
+ const rig=async()=>{const sc=new T.Scene(),plain=isle(std('#000000',1)),win=std('#ffa34d',0);sc.add(plain,isle(win),new T.Group(),new T.AmbientLight('#334466',1));
+  const L=F.createFarLayer({phone:true,comic:true,fetchImpl:async u=>u.endsWith('current.json')?new Response(JSON.stringify({comic:{file:'/f.bin',bytes:1,raw:1,gpu:1,tris:3}})):new Response(file)});
+  L.tick(sc,'comic',99);L.tick(sc,'comic',99);for(let i=0;i<400&&!/ready|failed/.test(L.S.state);i++)await new Promise(r=>setTimeout(r,10));assert.equal(L.S.state,'ready',L.S.why);return {sc,win,L,root:sc.getObjectByName('island-far')};};
+ const runs=root=>root.children.map(m=>({m,c:m.geometry.attributes.color,k:m.material.color.r}));
+ /** what the shader multiplies: the vertex colour (a normalized byte or a plain 16-bit number) x the material's colour */
+ const albedo=q=>q.c.array[0]/(q.c.normalized?255:1)*q.k;
+ module.exports.farLand=(async()=>{
+  const day=await rig();for(let i=0;i<30;i++)day.L.scan(0,0,130,.25);
+  await okA('27a FAR-LAND the far town is not black by day: three\'s default (intensity 1, BLACK emissive: every plain island material) is not a glowing window',()=>{assert.equal(day.L.S.night,false);const r=runs(day.root);assert.ok(r.length>0);for(const q of r)assert.ok(albedo(q)>.4,'albedo '+albedo(q));});
+  const nt=await rig();nt.win.emissiveIntensity=1.3;nt.L.scan(0,0,130,.25);let least=1;for(let i=0;i<30;i++){nt.L.scan(0,0,130,.25);for(const q of runs(nt.root))least=Math.min(least,albedo(q));}
+  await okA('27b FAR-LAND night: never black on the way to its night colours, nor in a run made after nightfall',()=>{assert.equal(nt.L.S.night,true);assert.ok(least>.4,'least '+least);const n0=nt.root.children.length;
+   nt.L.scan(415,10,130,.25);/* over the middle tile: its neighbours are two runs now */for(const q of runs(nt.root))assert.ok(albedo(q)>.4,'run albedo '+albedo(q));
+   assert.ok(nt.root.children.length>n0,'a run was made at night');});
+  await okA('27c FAR-LAND the night colours are made again after the CPU copy was freed (geometryCopies.ts): a full array, one super tile a scan',()=>{const c=runs(nt.root).find(q=>!q.c.normalized).c,len=nt.L.S.nightMade;for(const q of runs(nt.root))if(!q.c.normalized)q.c.array=new Uint16Array(0);
+   nt.sc.children.find(o=>o.isAmbientLight).intensity=3;for(let i=0;i<20;i++)nt.L.scan(0,0,130,.25);assert.ok(nt.L.S.nightMade>len,'made again');assert.ok(c.array.length>0&&c.array.length%9===0);});})();}
+async function okA(n,f){try{await f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+e.message);}}
+module.exports.farLand.catch(e=>{failed++;console.log('FAIL 27 '+e.stack);}).then(()=>{console.log(failed?`\n${failed} FAILED`:'\nall ok');process.exit(failed?1:0);});

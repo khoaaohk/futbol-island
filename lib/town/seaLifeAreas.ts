@@ -59,7 +59,9 @@ export function ellipseLoop(cx:number,cz:number,rx:number,rz:number,rot:number,n
 export type WhaleKind='whale-shark'|'humpback';
 export type OpenSeaWhaleLoop={readonly id:string;readonly area:SeaAreaId;readonly points:CayPoint[];readonly speed:number;readonly start:number;
  /** Which whale swims it (Oct 20 2026): a whale shark (whaleShark.ts) or the humpback (humpback.ts), both from the one kit. */readonly kind:WhaleKind};
-const whale=(id:string,area:SeaAreaId,e:[number,number,number,number,number],speed:number,start:number,kind:WhaleKind='whale-shark'):OpenSeaWhaleLoop=>({id,area,points:ellipseLoop(...e,96),speed,start,kind});
+/** The surf sea's deep water (lib/surf/islandArea.tsx): whales swim there and not by the shore. */
+const DEEP=(globalThis as {__fiSurf?:{whaleLoop?:(i:number)=>CayPoint[]}}).__fiSurf?.whaleLoop;let at=0;
+const whale=(id:string,area:SeaAreaId,e:[number,number,number,number,number],speed:number,start:number,kind:WhaleKind='whale-shark'):OpenSeaWhaleLoop=>({id,area,points:DEEP?.(at++)??ellipseLoop(...e,96),speed,start,kind});
 /** The open-sea whales: one long, slow loop in each big area (South Bay's is the humpback) and the humpback off Summit's south-east (slower than Summit's .9 m/s whale shark and every shark). */
 export const OPEN_SEA_WHALE_LOOPS:readonly OpenSeaWhaleLoop[]=[
  // Oct 21 2026 (zone neighbourhoods): the north sea's whale shark cruises just east of Captain's Cup (was a loop 75 m off it),
