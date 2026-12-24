@@ -4,7 +4,9 @@
  *  swell   R G which way a wave leans */
 import * as T from 'three';
 export type SeaPaint={sea:T.Texture;carpet:T.Texture;swell:T.Texture;dispose():void};
-export function paintSea(renderer:T.WebGLRenderer,size=512):SeaPaint{
+export function paintSea(renderer:T.WebGLRenderer,size=512):SeaPaint{const p=seaPainter(renderer,size);while(p.next());return p.paint;}
+/** The same in pieces: `ready` = its shaders are built beside the page, then each `next()` paints one picture (false = that was the last one). */
+export function seaPainter(renderer:T.WebGLRenderer,size=512):{paint:SeaPaint;ready():Promise<void>;next():boolean}{
  const target=(size:number)=>new T.WebGLRenderTarget(size,size,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping});
  const material=(main:string)=>new T.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:/* glsl */`
 varying vec2 u;
@@ -26,6 +28,8 @@ float hh(vec2 p){return vn(p*4.,4.)+vn(p*8.+1.3,8.)*.55+vn(p*16.+3.1,16.)*.22;}
 void main(){float e=1./128.;float h=hh(u);gl_FragColor=vec4((hh(u+vec2(e,0.))-h)*3.2+.5,(hh(u+vec2(0.,e))-h)*3.2+.5,h*.55,1.);}`;
 
  const s=new T.Scene(),c=new T.Camera(),q=new T.Mesh(new T.PlaneGeometry(2,2));q.frustumCulled=false;s.add(q);const was=renderer.getRenderTarget();
- const make=(main:string,z:number)=>{const t=target(z),m=material(main);q.material=m;renderer.setRenderTarget(t);renderer.render(s,c);m.dispose();return t;},a=make(SEA,size),b=make(CARPET,size),d=make(SWELL,128);
- renderer.setRenderTarget(was);q.geometry.dispose();return{sea:a.texture,carpet:b.texture,swell:d.texture,dispose(){a.dispose();b.dispose();d.dispose();}};
+ const todo=([[SEA,size],[CARPET,size],[SWELL,128]] as const).map(([main,z])=>({to:target(z),m:material(main)})),[a,b,d]=todo.map(j=>j.to);let at=0;
+ return{paint:{sea:a.texture,carpet:b.texture,swell:d.texture,dispose(){a.dispose();b.dispose();d.dispose();for(const j of todo)j.m.dispose();q.geometry.dispose();}},
+  async ready(){renderer.setRenderTarget(a);const all=todo.map(j=>{q.material=j.m;return renderer.compileAsync(s,c);});renderer.setRenderTarget(was);await Promise.all(all);},
+  next(){const j=todo[at];if(!j)return false;const now=renderer.getRenderTarget();q.material=j.m;renderer.setRenderTarget(j.to);renderer.render(s,c);renderer.setRenderTarget(now);j.m.dispose();if(++at<todo.length)return true;q.geometry.dispose();return false;}};
 }

@@ -4,7 +4,8 @@
  * LEVEL 0..3 follows the surfer: a good ride brings bigger, faster, hollower waves, falls bring gentler ones. Nobody picks it, nobody is told off.
  * A SECTION is a stretch where the wave breaks faster (it closes ahead of you: speed up, or be covered) or slower (it opens: room for turns).
  */
-import type {WaveSpec} from './waveShape';
+import {WAVE_PRESETS,type WaveSpec} from './waveShape';
+import {guestWave} from './duckSim';
 export type WaveKind='friendly'|'wall'|'barrel'|'giant';
 export interface Section{/** Seconds into the ride. */at:number;/** How long. */for:number;/** Times the wave's own speed along the crest. */rush:number}
 export interface RideWave{kind:WaveKind;spec:WaveSpec;/** Seconds until it runs out. */length:number;sections:Section[]}
@@ -16,6 +17,8 @@ const SHAPE:Record<WaveKind,Omit<WaveSpec,'dir'>&{length:number}>={
  barrel:{H:6.6,hollow:1,peelSpeed:9.1,tunnelLen:4.2,length:48},// the long tunnel
  giant:{H:9,hollow:.9,peelSpeed:11,tunnelLen:3.4,length:54},
 };
+/** The curves and the tunnel lengths a visit can need, with the small first wave and the broken one to dive under. */
+export const HOLLOWS=[...new Set([1,...Object.values(SHAPE).map(s=>s.hollow)])],TUNNELS=[...new Set([WAVE_PRESETS.green.tunnelLen,guestWave(1).tunnelLen,...Object.values(SHAPE).map(s=>s.tunnelLen)])];
 const MENU:readonly (readonly WaveKind[])[]=[['friendly'],['wall'],['barrel'],['giant']];
 /** How much faster a closing stretch runs, how much slower an opening one, by level. */
 const CLOSE=[1,1.12,1.3,1.5],OPEN=[.92,.82,.78,.76];

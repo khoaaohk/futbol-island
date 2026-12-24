@@ -41,9 +41,8 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
     if(newX||newY){home=false;lastX=x;lastY=y;
      if(newX&&y>=0){if(time){spinTo-=x*2*PI;say('spin',.7);}else if(!spinTo&&!shied&&left>.34){shy=-x*1.15;shied=true;say('spin',.4);}}
      if(x&&y<0){if(Math.abs(flipTo-A.flip)<1.2&&left>(level<3?.62:.33)){flipTo+=2*PI;say('flip',1);if(A.mode===1){A.mode=3;say('ballAway',.5);}}}
-     else if(!newY);
-     else if(y>0){if(Math.abs(flipTo-A.flip)<1.2&&left>(level<3?.62:.33)){flipTo-=2*PI;say('flip',1);}if(A.mode===1&&!touches)A.mode=2;}
-     else if(y<0&&A.mode===0){A.mode=flipTo&&A.flip>-2.2?2:1;A.near=0;beat=0;say('ballUp',.6);}}
+     else if(newY&&y>0){if(Math.abs(flipTo-A.flip)<1.2&&left>(level<3?.62:.33)){flipTo-=2*PI;say('flip',1);}if(A.mode===1&&!touches)A.mode=2;}
+     else if(newY&&y<0&&A.mode===0){A.mode=flipTo&&A.flip>-2.2?2:1;A.near=0;beat=0;say('ballUp',.6);}}
     else{lastX=x;lastY=y;if(x&&y>=0&&!shied&&Math.abs(spinTo-A.spin)<.5&&time){spinTo-=x*2*PI;say('spin',.7);}}}// kept there: the next turn, only while there is time for it
    if(shy&&(Math.abs(A.spin-spinTo-shy)<.25||left<.3))shy=0;
    // Turn: as fast as it takes to be round in time, up to a limit.
