@@ -2,9 +2,10 @@
 import { WAVE_GLSL } from './waveShape';
 
 /** Middle (xy) and half sizes (zw) of the roll at D, in H; w = 0 where there is none. */
-export const ROLL_GLSL = `vec4 rollAt(float D,float L,float hollow){
- float m=clamp((-1.35-D)/(L+.35),0.,1.),q=smoothstep(mix(.5,L+1.35,hollow),mix(2.2,L+2.9,hollow),-D),hi=waveCrest(D,L),pop=exp(-pow((D+L+2.9)/1.1,2.));
- m*=mix(.55,1.,hollow);vec4 ridge=vec4(1.70+.14*m,.0,.40*sqrt(m),.02+.34*m*m+.20*m)*step(D,-1.35);
+export const ROLL_GLSL = `float rollQ(float D,float L,float hollow){return smoothstep(mix(.5,L+1.35,hollow),mix(2.2,L+2.9,hollow),-D);}
+vec4 rollAt(float D,float L,float hollow){
+ float m=clamp((-1.35-D)/(L+.35),0.,1.),q=rollQ(D,L,hollow),hi=waveCrest(D,L),pop=exp(-pow((D+L+2.9)/1.1,2.));
+ m*=mix(.55,1.,hollow);vec4 ridge=vec4((1.66+.16*m)*(1.+uForm[3].z*sin(uForm[3].x*D+uForm[3].y))/* it stays under the lip when the tunnel breathes */,.0,.10*min(m*9.,1.)+.34*sqrt(m),.02+.08*min(m*9.,1.)+.28*m*m+.18*m)*step(D,-1.35);
  vec4 roll=vec4(.62,.26*hi,1.42,(.74*hi+.42*pop)*mix(.8,1.,hollow));
  return mix(ridge,roll,q);}
 `;
@@ -12,15 +13,15 @@ export const ROLL_GLSL = `vec4 rollAt(float D,float L,float hollow){
 /** Turns a slope from the picture into light on a lump. l: 0 = deep crease in the shade, 1 = sunlit. */
 const SHADE = `// the light on foam stands higher than a low sun does: a heap needs a lit top and a shaded foot, or it is a flat disc
 vec3 foamLight(vec3 N,vec3 V,float h,float thin,float dark){
- vec3 S=normalize(uSun+vec3(-.30,.62,.0));float nl=dot(N,S),to=max(dot(-V,uSun),0.);
- float l=.44+.52*(nl-.6*S.y)+.08*N.y+.42*(h-.5);
+ vec3 S=normalize(uSun+vec3(-.30,.62,.0));float nl=dot(N,S),to=max(dot(-V,uSun),0.);nl=nl<.25?.25+(nl-.25)*.62:nl;/* the side away from the sun is not one flat grey: the sky lights it */
+ float l=.44+.52*(nl-.6*S.y)+.08*N.y+.62*(h-.5);
  // foam is light through and through: soft steps, the deep tone only down in the creases and at the dark end of the tunnel
- vec3 lit=uFoam*mix(vec3(1.),uSunCol,.16),half_=mix(uShade,uFoam,.58),low=mix(uShade*.92,uBody,.16);
+ vec3 lit=uFoam*mix(vec3(1.),uSunCol,.16),dusk=mix(uShade,uZenith,.20)/* shade has the sky's own violet, never stone grey */,half_=mix(dusk,uFoam,.56),low=mix(dusk*.94,uBody,.16);
  vec3 c=mix(low,half_,smoothstep(.06,.42,l));c=mix(c,lit,smoothstep(.40,.82,l));c=mix(c,mix(uShade*.7,uBody*.7,.5),smoothstep(.30,.08,h)*.45);
  c=mix(c,mix(mix(uDeep,uBody,.30)*.62,mix(uShade,uBody,.42)*.86,smoothstep(.22,.74,l)),dark);
  return c+uSunCol*thin*(.10+.55*to*to*to)*(1.-.7*dark);}
 `;
-const LIGHT = `uniform vec3 uSun,uSunCol,uLow,uFoam,uShade,uBody,uDeep;
+const LIGHT = `uniform vec3 uSun,uSunCol,uLow,uZenith,uFoam,uShade,uBody,uDeep;
 ${SHADE}float haze(float d){return (1.-exp(-d*.0021))*.75;}
 `;
 /**
@@ -39,38 +40,49 @@ vec3 foamField(vec3 water,vec2 p,float dens,vec3 N,vec3 V,float dist,float t,flo
  return mix(water*(1.-.18*al),mix(mix(uBody,uShade,.55),c,smoothstep(0.,.16,d)*.75+.25),al*.97);}
 `;
 export const BODY_VERT = `${WAVE_GLSL}${ROLL_GLSL}
-uniform vec4 uWave,uRun,uBig;uniform float uPace;uniform highp sampler2D uFoamTex;varying vec3 vP,vN;varying vec4 vI,vJ;varying vec2 vR;
+uniform vec4 uWave,uRun,uBig;uniform float uPace;uniform highp sampler2D uFoamTex;varying vec3 vP,vN;varying vec4 vI,vJ;varying vec3 vR;
 float lump(vec2 u){return (textureLod(uFoamTex,u,3.).b-.45)*.62;}
-vec3 at(float a,float D){float H=uWave.x,L=uWave.y,k=4.*uBig.z,z=uRun.z+uWave.z*D*H,t=uRun.x*uPace;vec4 r=rollAt(D,L,uRun.w);float low=1.-smoothstep(.45,.80,r.w),s=a*3.*H*min(r.w*1.3+.2,1.)-t*mix(.5,1.5,1.-low);
-  float n=lump(vec2(z,s)/k),m=lump(vec2(z*.5+.7*k,s*.5-t*.12)/k),e=lump(vec2(z*2.,s*2.)/k);
-  float grow=1.+mix(.22*n+.55*m,.5*n+1.3*m,low);r.x+=low*m*.25*step(.03,r.w);
-  vec2 o=vec2(-cos(a*3.14159),sin(a*3.14159)*1.12-.12);
-  return vec3((r.xy+o*r.zw*vec2(mix(1.,grow,.55),max(grow,.15)))*H,uWave.z*(D*H+(1.-low)*(.35*n+.9*m)*H*sin(clamp(a,0.,1.)*3.14159)));}
-void main(){float a=position.x,D=position.y,H=uWave.x,L=uWave.y;vec3 p=at(a,D),pa=at(a+.03,D)-at(a-.03,D),pd=at(a,D+.06)-at(a,D-.06);
+// metres round the sheet from its top: the true length, for a flat old roll as for a round one (with a shorter measure the picture was drawn out into stripes)
+// (and one speed for all of it: a speed that differs along the crest winds the picture up into zigzags, more every second)
+float round_(float a,vec4 r){return ((a-.5)*3.14159*sqrt(.5*(r.z*r.z+r.w*r.w*1.2))+r.x)*uWave.x;}
+vec3 at(float a,float D){float H=uWave.x,L=uWave.y,k=4.*uBig.z,z=uRun.z+uWave.z*D*H,t=uRun.x*uPace;vec4 r=rollAt(D,L,uRun.w);float roll=rollQ(D,L,uRun.w),low=1.-roll,s=round_(a,r)-t;
+  float n=lump(vec2(z,s)/k),m=lump(vec2(z*.5+.7*k,s*.5-t*.12)/k),e=lump(vec2(z*2.,s*2.)/k),si=sin(clamp(a,0.,1.)*3.14159);
+  float grow=1.+mix(.34*n+.48*m+.14*e,.5*n+1.3*m,low);r.x+=low*m*.25*step(.03,r.w);
+  // the front of the roll runs out flat into tongues, it is no cliff
+  vec2 o=vec2(-cos(a*3.14159)*(1.+roll*(.10+.9*m)*step(.5,a)),mix(si,a>.5?si*sqrt(si):si,roll)*1.12-.12);
+  return vec3((r.xy+o*r.zw*vec2(mix(1.,grow,.55),max(grow,.15)))*H,uWave.z*(D*H+roll*(.25*n+.6*m)*H*si));}
+void main(){float a=position.x,D=position.y,H=uWave.x,L=uWave.y;vec3 p=at(a,D),pa=at(a+.03,D)-at(a-.03,D);float dd=clamp(-.02*D,.06,.20);vec3 pd=at(a,D+dd)-at(a,D-dd);/* as wide as the columns of the mesh stand */
  vN=normalize(cross(pd,pa)*uWave.z);vec4 r=rollAt(D,L,uRun.w);if(r.w<.02||D>-1.36)p=vec3(1.74*H,-1.,uWave.z*D*H);
- float low=1.-smoothstep(.45,.80,r.w),x=p.x/H,y=p.y/H;
+ float roll=rollQ(D,L,uRun.w),low=1.-roll,x=p.x/H,y=p.y/H;
  // how deep in the tunnel: the end of it stands in the shade of the roof, darkest next to the wall
  float in_=smoothstep(-1.45,-1.9,D)*smoothstep(-L-3.8,-L-2.7,D)*(1.-smoothstep(1.50,1.72,x))*(1.-smoothstep(.85,1.05,y));
- vI=vec4(uRun.z+p.z,a*3.*H*min(r.w*1.3+.2,1.)-uRun.x*uPace*mix(.5,1.5,1.-low),D,y);vJ=vec4(in_,low,sin(clamp(a,0.,1.)*3.14159),smoothstep(-1.36,-1.9,D));
+ // z before the heaping (with the moved one the picture folds); height over the water that lies under the front of the roll
+ float under=roll*clamp((2.3-max(x,.6))/1.6,0.,1.)*.60*waveCrest(D,L);
+ vI=vec4(uRun.z+uWave.z*D*H,round_(a,r),D,y-under);vJ=vec4(in_,low,sin(clamp(a,0.,1.)*3.14159),smoothstep(-1.36,-1.9,D));
  // seen from the front the mass turns round the middle of the tunnel like a wheel: up the wall, over, down with the lip
- float tn=uRun.x*uPace*.55+1.7*length(p.xy-vec2(.66,.28)*H)/H,cs=cos(tn),sn=sin(tn);vec2 e=p.xy-vec2(.66,.28)*H;vR=vec2(cs*e.x-sn*e.y,sn*e.x+cs*e.y);
+ float tn=uRun.x*uPace*.55+low*1.7*length(p.xy-vec2(.66,.28)*H)/H,cs=cos(tn),sn=sin(tn);vec2 e=p.xy-vec2(.66,.28)*H;vR=vec3(cs*e.x-sn*e.y,sn*e.x+cs*e.y,smoothstep(.45,.62,a)*roll);
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
-export const BODY_FRAG = `precision highp float;varying vec2 vR;varying vec3 vP,vN;varying vec4 vI,vJ;uniform vec4 uWave,uRun,uBig;uniform sampler2D uFoamTex;
+export const BODY_FRAG = `precision highp float;varying vec3 vR,vP,vN;varying vec4 vI,vJ;uniform vec4 uWave,uRun,uBig;uniform float uPace;uniform vec3 uGem,uLeaf;uniform sampler2D uFoamTex;
 ${LIGHT}
-void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N0=normalize(vN);float k=uBig.z;
- float fr=smoothstep(.40,.72,abs(N0.z));vec4 f=texture2D(uFoamTex,vI.xy/(3.*k)),g=texture2D(uFoamTex,vI.xy/(1.2*k)+.37),f2=texture2D(uFoamTex,vR/(2.6*k)+.21),g2=texture2D(uFoamTex,vR/(1.1*k)+.63);
- vec2 s=((f.xy-.5)*.9+(g.xy-.5)*.5)*(1.-fr),s2=((f2.xy-.5)*.9+(g2.xy-.5)*.5)*fr;f=mix(f,f2,fr);g=mix(g,g2,fr);float h=f.b*.62+g.b*.38;
- vec3 A=vec3(0.,0.,1.),B=normalize(cross(A,N0)+vec3(1e-4)),N=normalize(N0+A*s.x-B*s.y*uWave.z+vec3(s2,0.));
- float web=f.a*.5+g.a*.5,graze=dot(N0,V);
- // where it stops: lace at the foot, torn fingers at the top of the low ridge, ragged against what is behind
- float foot=1.-smoothstep(-.06,mix(.20,.12,vJ.y),vI.w),cut=max(foot*.95,(1.-smoothstep(.02,.50,graze))*.72);cut=max(cut,vJ.y*smoothstep(.75,1.,vJ.z)*.5);cut=mix(1.,cut,vJ.w);float rad=length(vR)/uWave.x;cut=max(cut,vJ.x*smoothstep(.62,.95,rad)*.92);
- float d=web*.62+h*.5-cut*.82,w=max(fwidth(d),.02);float al=smoothstep(-w,w*1.5,d-.02);if(al<.2)discard;
- vec3 c=foamLight(N,V,mix(.6,h,smoothstep(0.,.25,d)),(1.-smoothstep(0.,.22,d))*.6,0.);
+void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N0=normalize(vN);float k=uBig.z,low=vJ.y,t=uRun.x*uPace;
+ // two sheets of heaps tumble forward and down, the small faster than the large and pushed about by it; a face that looks along the crest takes the picture of the turning wheel instead: no side is ever drawn out
+ float fr=smoothstep(.55,.82,abs(N0.z));vec2 u=vI.xy/k,w1=vec2(u.x+u.y*.22,u.y-t)/4.,w2=vec2(u.x-u.y*.31,u.y-t*1.6)/1.7+.37,gx=dFdx(vR.xy)/k,gy=dFdy(vR.xy)/k;
+ vec4 f=texture2D(uFoamTex,w1),g=texture2D(uFoamTex,w2+(f.xy-.5)*.16);vec2 s=((f.xy-.5)*1.1+(g.xy-.5)*.6)*(1.-fr),s2=vec2(0.);
+ if(fr>.01){vec4 f2=textureGrad(uFoamTex,vR.xy/(2.6*k)+.21,gx/2.6,gy/2.6),g2=textureGrad(uFoamTex,vR.xy/(1.1*k)+.63,gx/1.1,gy/1.1);s2=((f2.xy-.5)*.9+(g2.xy-.5)*.5)*fr;f=mix(f,f2,fr);g=mix(g,g2,fr);}
+ float h=f.b*.60+g.b*.40,web=f.a*.45+g.a*.55,old=smoothstep(-uWave.y-1.5,-uWave.y-12.,vI.z),roll=1.-low;
+ // the foot spills out in tongues: how high it is torn follows the large heaps
+ float foot=1.-smoothstep(-.02,mix(.10+.44*f.b,.12,low),vI.w);
+ vec3 A=vec3(0.,0.,1.),B=normalize(cross(A,N0)+vec3(1e-4)),N=normalize(mix(N0,vec3(0.,1.,0.),foot*roll*.8)/* at its foot it takes the light of the foam that lies on the sea */+A*s.x-B*s.y*uWave.z+vec3(s2,0.));
+ float graze=dot(N0,V);
+ // where it stops: tongues at the foot, torn fingers at the top of the low ridge, ragged against what is behind; old white water opens
+ float cut=max(foot*.95,(1.-smoothstep(.02,.55,graze))*mix(.80,.72,low));cut=max(cut,low*smoothstep(.75,1.,vJ.z)*.5);cut=mix(1.,cut,vJ.w);float rad=length(vR.xy)/uWave.x;cut=max(cut,vJ.x*smoothstep(.62,.95,rad)*.92);cut=max(cut,.80*old+.45*old*old);cut=max(cut,1.2*smoothstep(1.7,.6,dist));/* never a white wall right on the lens */
+ float d=web*.62+h*.5-cut*.82,w=max(fwidth(d),.03);float al=smoothstep(-w,w*2.,d-.02);if(al<.12)discard;
+ vec3 c=foamLight(N,V,mix(.6,.5+(h-.5)*1.35,smoothstep(0.,.25,d)),(1.-smoothstep(0.,.30,d))*.6,0.);
+ // churned water between the heaps of the front: it is lit from behind, green low down and warm towards the top
+ float wet=roll*vR.z*smoothstep(.60,.30,h*.55+web*.55-.10*(1.-vJ.z))*(1.-vJ.x);if(wet>.01){float up=smoothstep(.10,.62,vI.w);c=mix(c,mix(mix(uBody,uGem,.5),mix(uGem,uLeaf,.75),up)*(.80+.5*h)+uSunCol*.07*up,wet*.80);}
  // the end of the tunnel stands in the shade: dark water between turning heaps, their crowns catch what comes in through the way out, most of it low on the lip's side
  if(vJ.x>.01){float glow=1.-smoothstep(.0,.85,length(vP.xy/uWave.x-vec2(.92,.26))),v=.30+.62*(f.b-.5)+.34*(g.b-.5)+.30*(dot(N,normalize(vec3(.45,.75,.35)))-.55)+.34*glow-.30*smoothstep(.45,.95,rad)+.30*smoothstep(-uWave.y-1.9,-uWave.y+.4,vI.z);
   vec3 e=mix(mix(uDeep,uBody,.30)*.52,mix(uBody,uShade,.45)*.62,smoothstep(.04,.26,v));e=mix(e,mix(uShade,uFoam,.22)*.92,smoothstep(.26,.48,v));e=mix(e,uFoam*mix(vec3(1.),uSunCol,.18),smoothstep(.50,.82,v)*.92);c=mix(c,e,vJ.x);}
- // thin foam lets the water through
- c=mix(mix(uBody,uShade,.45),c,smoothstep(.0,.20,d)*.8+.2);
  c=mix(c,mix(uLow,uBody,.45),haze(dist));gl_FragColor=vec4(c,al);
  #include <colorspace_fragment>
 }`;
@@ -79,9 +91,9 @@ void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N0=normal
 export const LUMP_VERT = `${WAVE_GLSL}${ROLL_GLSL}
 uniform vec4 uWave,uRun,uBig;uniform float uPace;attribute vec4 aSeed;varying vec3 vX,vY,vZ,vP;varying vec2 vU;varying vec4 vI;
 void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78),len=L+11.,life=len*H/vp,n=uRun.x/life+aSeed.x,u=fract(n),h=fract(sin(floor(n)*12.98+aSeed.z*78.2)*4375.85),h2=fract(h*57.3),h3=fract(h*913.7);
- float D=-1.42-u*len;vec4 r=rollAt(D,L,uRun.w);float big=smoothstep(.4,.8,r.w),turn=uRun.x*uPace*(.10+.16*h3)+h,a=3.14159*(fract(turn)*.96+.02),edge=sin(a);
- vec3 c=vec3(r.x-cos(a)*r.z*mix(.86,1.08,h2),r.y+edge*r.w*(.86+.34*h2*h2),0.)*H;c.z=dir*(D+big*.35*(h3-.3))*H;
- float s=H*mix(.055,.20,big)*mix(.45,1.7,h3*h3*h3)*smoothstep(0.,.03,u)*smoothstep(1.,.86,u)*smoothstep(0.,.35,edge);s*=1.+.12*sin(uRun.x*uPace*2.6+h*20.);s*=1.-smoothstep(-2.4,-L-1.4,D)*smoothstep(-L-3.8,-L-2.9,D)*(1.-smoothstep(1.4,1.8,c.x/H));
+ float D=-1.42-u*len;vec4 r=rollAt(D,L,uRun.w);float big=rollQ(D,L,uRun.w),turn=uRun.x*uPace*(.10+.16*h3)+h,a=3.14159*(fract(turn)*.96+.02),edge=sin(a);
+ vec3 c=vec3(r.x-cos(a)*r.z*mix(.86,1.08,h2),r.y+edge*r.w*(mix(.86,.92,big)+.26*h2*h2),0.)*H;c.z=dir*(D+big*.35*(h3-.3))*H;
+ float s=H*mix(.055,.105,big)*mix(.45,1.7,h3*h3*h3)*smoothstep(0.,.03,u)*smoothstep(1.,.86,u)*mix(smoothstep(0.,.35,edge),smoothstep(.55,.92,edge),big)/* on the broken wave they stand along its top; on its front they were round stickers */;s*=1.+.12*sin(uRun.x*uPace*2.6+h*20.);s*=mix(1.,.30,smoothstep(-L-4.,-L-11.,D))*smoothstep(1.2,3.5,distance(cameraPosition,(modelMatrix*vec4(c,1.)).xyz));s*=1.-smoothstep(-2.4,-L-1.4,D)*smoothstep(-L-3.8,-L-2.9,D)*(1.-smoothstep(1.4,1.8,c.x/H));
  vec3 wc=(modelMatrix*vec4(c,1.)).xyz,V=normalize(cameraPosition-wc),X=normalize(vec3(V.z,0.,-V.x)),Y=cross(V,X);
  vX=X;vY=Y;vZ=V;vU=position.xy;vP=wc+(X*position.x+Y*position.y+V*position.z)*s;float x=c.x/H,y=c.y/H;
  float in_=smoothstep(-L-.3,-L-1.7,D)*smoothstep(-L-3.8,-L-2.7,D)*(1.-smoothstep(1.35,1.75,x))*(1.-smoothstep(.85,1.05,y));
@@ -89,8 +101,8 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78),le
  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
 export const LUMP_FRAG = `precision highp float;varying vec3 vX,vY,vZ,vP;varying vec2 vU;varying vec4 vI;uniform vec4 uRun;uniform float uPace;uniform sampler2D uFoamTex;
 ${LIGHT}
-void main(){float q=length(vU);vec4 f=texture2D(uFoamTex,vU*vI.w+vI.xy+vec2(0.,uRun.x*uPace*.03)),g=texture2D(uFoamTex,vU*vI.w*2.6+vI.yx);float h=f.b*.6+g.b*.4,d=1.-q-.55*(1.-h)-.25*(1.-g.a)+.06,w=max(fwidth(d),.02);
- float al=smoothstep(-w,w*1.5,d);if(al<.2)discard;vec2 b=vU*.85+(f.xy-.5)*.7+(g.xy-.5)*.4;vec3 N=normalize(vX*b.x+vY*b.y+vZ*sqrt(max(1.-dot(vU,vU),.05)));float dist=distance(cameraPosition,vP);
+void main(){float q=length(vU);vec4 f=texture2D(uFoamTex,vU*vI.w+vI.xy+vec2(0.,uRun.x*uPace*.03)),g=texture2D(uFoamTex,vU*vI.w*2.6+vI.yx);float h=f.b*.6+g.b*.4,d=1.-q-.55*(1.-h)-.25*(1.-g.a)+.06-.42*smoothstep(.25,-.85,vU.y)/* open below: a heap grows out of the foam, it does not lie on it like a stone */,w=max(fwidth(d),.02);
+ float al=smoothstep(-w,w*1.5,d);if(al<.2)discard;vec2 b=vU*.85+(f.xy-.5)*.7+(g.xy-.5)*.4;vec3 N=normalize(vX*b.x+vY*b.y+vZ*sqrt(max(1.-dot(vU,vU),.05))+vec3(0.,.45,0.));float dist=distance(cameraPosition,vP);
  vec3 c=foamLight(N,vZ,mix(.62,h,smoothstep(0.,.30,d)),(1.-smoothstep(0.,.25,d))*.7,vI.z);c=mix(c,mix(uLow,uBody,.45),haze(dist));gl_FragColor=vec4(c,al);
  #include <colorspace_fragment>
 }`;
@@ -104,7 +116,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
   float ht,wd,lean,D,al=1.;vec2 b;float up=1.-pow(1.-2.1*u,2.);up=max(up,.0);
   if(kind<1.5){float side=kind<.5?-1.:1.;D=-1.45-h*h*(L+1.);float power=mix(.35,1.,smoothstep(-L-2.,-2.2,D))*mix(.5,1.,uRun.w)*smoothstep(-1.4,-1.85,D-age*vp/H);D-=age*vp/H;
    ht=(kind<.5?mix(.22,.58,h2*h2):mix(.45,1.15,h2*h2))*power*H;b=vec2(kind<.5?1.56-.08*h3:1.78+.16*h3,-.09);wd=(ht*(.34+.40*u)+.05*H)*(.4+.6*max(up,0.));lean=side*(.15+.55*u)*ht*(.4+h3);al=1.-smoothstep(.40,.92,u);}
-  else if(kind<2.5){D=-L-2.6-h*8.-age*vp/H*.8;vec4 r=rollAt(D,L,uRun.w);float a=3.14159*(.25+.6*h3);ht=mix(.25,.70,h2*h2)*H*smoothstep(.1,.5,r.w);b=vec2(r.x-cos(a)*r.z*.7,r.y+sin(a)*r.w*.72);wd=ht*(.6+.5*u)+.08*H;lean=(.15+.5*u)*ht;al=1.-smoothstep(.4,1.,u);}
+  else if(kind<2.5){D=-L-2.6-h*8.-age*vp/H*.8;vec4 r=rollAt(D,L,uRun.w);float a=3.14159*(.25+.6*h3);ht=mix(.34,.86,h2*h2)*H*smoothstep(.1,.5,r.w);b=vec2(r.x-cos(a)*r.z*.7,r.y+sin(a)*r.w*.98);/* it stands on the heaps, not in them */wd=ht*(.75+.6*u)+.10*H;lean=-(.10+.45*u)*ht;al=1.-smoothstep(.4,1.,u);}
   else{D=-L-1.9+u*(1.4+1.6*h3);b=vec2(.62+.45*(h2-.5),.36+.3*(h3-.4)+.12*u);ht=H*mix(.14,.42,sqrt(u))*(.7+.6*h2);wd=ht;lean=0.;up=1.;al=.30*smoothstep(0.,.2,u)*(1.-u)*(1.-u*.4);}
   vec3 c=vec3(b*H,dir*D*H),wc=(modelMatrix*vec4(c,1.)).xyz,V=cameraPosition-wc;float far=length(V);V/=far;vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=kind>2.5?cross(V,X):vec3(0.,1.,0.);
   float v=position.y;if(kind>2.5)v=v*2.-1.;float top=ht*max(up,.12);vP=wc+X*position.x*wd*(kind>2.5?1.:.55+.6*v)+Y*v*(kind>2.5?ht:top)+vec3(lean*v*v,-lean*sign(lean)*v*v*.25*u,0.);

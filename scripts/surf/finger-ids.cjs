@@ -1,0 +1,7 @@
+// A finger with a number below zero (iPhones have them) must hold, let go and steer: node scripts/surf/finger-ids.cjs URL
+const pw=require('playwright');
+(async()=>{const b=await pw.chromium.launch({channel:'chrome',args:['--mute-audio','--use-angle=metal']});const c=await b.newContext({viewport:{width:390,height:760},hasTouch:true,isMobile:true});const p=await c.newPage();await p.goto(process.argv[2]);await p.waitForFunction(()=>window.__surfRide&&window.__surfRide.state.time>.3,null,{timeout:20000});
+for(const id of [7,-1234567])console.log(id,JSON.stringify(await p.evaluate(id=>{const B=document.querySelector('[data-surf-button]'),S=document.querySelector('[data-surf-surface]'),R=window.__surfRide,out={};
+ const pe=(t,el,x=320,y=680)=>el.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:id,pointerType:'touch',button:0,clientX:x,clientY:y})),te=(t,el,on)=>{const f=new Touch({identifier:id,target:el,clientX:320,clientY:680});el.dispatchEvent(new TouchEvent(t,{bubbles:true,cancelable:true,touches:on?[f]:[],targetTouches:on?[f]:[],changedTouches:[f]}));};
+ pe('pointerdown',B);out.pointerHold=R.input.hold;pe('pointerup',B);out.pointerUp=R.input.hold;te('touchstart',B,true);out.touchHold=R.input.hold;pe('pointercancel',B);out.stillAfterCancel=R.input.hold;te('touchend',B,false);out.touchUp=R.input.hold;
+ pe('pointerdown',S,100,400);out.surface=R.input.touch;pe('pointerup',S,100,400);out.surfaceUp=R.input.touch;return out;},id)));await b.close();})();
