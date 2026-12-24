@@ -23,7 +23,7 @@ const ROUND:readonly (readonly [number,number])[]=[[0,0],[.5,0],[-.5,0],[0,1.5],
 const soft=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 export function createEye(camera:T.PerspectiveCamera,S:SwimState,place:EyePlace){
  const eye=new T.Vector3(),look=new T.Vector3(),want=new T.Vector3(),aim=new T.Vector3(),me=new T.Vector3(),tryAt=new T.Vector3(),head=new T.Vector3(),hop=new T.Vector3(),was=new T.Vector3(),roof=-.42,E=(a:number,b:number,k:number,dt:number)=>a+(b-a)*(1-Math.exp(-dt*k));
- let ready=false,tight=0,pull=1,calm=0,round=0,lean=.34,turn=0,rise=0,pick=0,next=1,since=9,view:EyeView='behind',far=1,high=1,within=0,ox=0,oy=0,idle=9,lens=70,wasFov=0,yaw0=S.yaw,seated=false,/** Less motion: a leap does not lift the eye. */less=false;const free=ROUND.map(()=>1);
+ let ready=false,tight=0,pull=1,calm=0,round=0,lean=.34,turn=0,rise=0,pick=0,next=1,since=9,view:EyeView='behind',far=1,high=1,within=0,ox=0,oy=0,idle=9,lens=70,wasFov=0,yaw0=S.yaw,seated=false,bulk=0,/** Less motion: a leap does not lift the eye. */less=false;const free=ROUND.map(()=>1);
  /** Where the eye would like to be, turned by `yaw` and raised by `up`. */
  const at=(o:T.Vector3,yaw:number,dist:number,pt:number,up:number)=>{const cp=Math.cos(pt);o.set(S.x-Math.sin(yaw)*cp*dist,(less?Math.min(0,S.y):S.y)-Math.sin(pt)*dist+up,S.z-Math.cos(yaw)*cp*dist);};
  const bound=(o:T.Vector3,k:number,over:number)=>{o.y=(1-k)*Math.max(o.y,over)+k*Math.min(o.y,roof);if(k>.9&&place.roof)o.y=Math.min(o.y,Math.max(S.y+.25,Math.min(place.roof(o.x,o.z),place.roof((o.x+S.x)/2,(o.z+S.z)/2))));const f=Math.max(place.floor(o.x,o.z)+.75,place.floor((o.x+S.x)/2,(o.z+S.z)/2)+.55);if(o.y<f)o.y=Math.min(f,k>.5?roof:9);if(k>.5){place.push(o,.55);if(o.y>roof)o.y=roof;}};
@@ -35,7 +35,9 @@ export function createEye(camera:T.PerspectiveCamera,S:SwimState,place:EyePlace)
   frame(dt:number,N:EyeNow){less=N.reduced;const w=N.craft,V=EYE_VIEWS.find(e=>e.id===view)!,k1=ready,tall=camera.aspect<1;
    far=k1?E(far,V.far,5,dt):V.far;high=k1?E(high,V.up,5,dt):V.up;/* while something unfolds or folds you see it from outside */const to_=V.in&&!N.changing?1:0,step=dt/(N.reduced?.12:.42);within=k1?to_>within?Math.min(to_,within+step):Math.max(to_,within-step):to_;
    idle+=dt;{/* you turn to where the finger looks: the eye keeps its place meanwhile */let d=S.yaw-yaw0;d=Math.atan2(Math.sin(d),Math.cos(d));yaw0=S.yaw;if(N.hold&&ox*d>0)ox-=Math.sign(ox)*Math.min(Math.abs(ox),Math.abs(d));}if(idle>.9){ox=E(ox,0,N.hold||idle>5?1.2:0,dt);/* going on where you look: it levels out by itself only after a while */oy=E(oy,0,N.hold?(idle>2.5?.35:0):idle>5?2.2:0,dt);}
-   const rush=N.reduced?0:S.boost,g=S.wing,dist=((tall?3.7:4.3)+(tall?1.55:1.7)*w+(tall?2.5:2.1)*g+.25*S.effort-.3*(1-S.under))*(w>.5?Math.max(far,.72):far)*(1+.17*rush),own=S.pitch-(within>.5?-oy:oy)*Math.min(1,S.effort),pt=own*.62+oy,cp=Math.cos(own*.62),up=((tall?1.25:1.15)+.95*(1-S.under)+.85*w+.55*g)*high;
+   // a big thing unfolds round you or folds away: room for it first, whatever the view; the room goes slowly
+   bulk=N.changing?(k1?E(bulk,1,14,dt):1):E(bulk,0,1.6,dt);
+   const rush=N.reduced?0:S.boost,g=S.wing,B=Math.max(w,bulk),dist=((tall?3.7:4.3)+(tall?1.55:1.7)*Math.max(w,bulk*1.25)+(tall?2.5:2.1)*g+.25*S.effort-.3*(1-S.under))*Math.max(far,.72*(w>.5?1:0),bulk)*(1+.17*rush),own=S.pitch-(within>.5?-oy:oy)*Math.min(1,S.effort),pt=own*.62+oy,cp=Math.cos(own*.62),up=((tall?1.25:1.15)+.95*(1-S.under)+.85*B+.55*g)*Math.max(high,bulk);
    calm=N.hold||S.atTop||N.changing||S.jet>.1||g>.1||idle<4?0:calm+dt;tight-=dt;if(tight>0)calm=Math.min(calm,1.5);const rest=N.reduced||within>0?0:Math.max(0,Math.min(1,(calm-1.6)/1.4));round=k1?E(round,rest,rest<round?4.5:.9,dt):rest;
    const to=S.yawV>.25?-.36:S.yawV<-.25?.36:lean<0?-.32:.32;lean=k1?E(lean,to,.9,dt):to;
    // at the surface the eye floats over the water; under it, under the ceiling: in between it goes straight through
