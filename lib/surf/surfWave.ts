@@ -6,6 +6,7 @@
 import * as T from 'three';
 import { TROUGH_T, SWELL_GLSL, WAVE_GLSL, WAVE_ROWS, WAVE_STAGES, waveSpeed, waveTable, type WaveSpec } from './waveShape';
 import { REEF_TILE } from './surfPaint';
+import { FOAM_FIELD } from './foamShaders'; // foam hook 1 of 3
 import { SKY_GLSL, type SurfUniforms } from './surfLight';
 
 /** Metres after which every pattern repeats: tile sizes divide it, so the running water wraps without a jump and stays exact on phones. */
@@ -125,8 +126,8 @@ void main(){
 
 const FRAG = `precision highp float;
 varying vec3 vP,vN,vFl,vI,vT;varying vec4 vFo;
-uniform vec4 uWave,uRun,uBig;uniform float uLean,uPix,uCalm;uniform sampler2D uFlow,uRipple,uReefTop,uReefBed;uniform vec4 uRip[8];uniform int uRipN;uniform mediump vec3 uDeep,uBody,uShallow,uFoam,uShade,uGem,uLeaf,uGold,uReef;
-${SKY_GLSL}
+uniform vec4 uWave,uRun,uBig;uniform float uLean,uPix,uCalm;uniform sampler2D uFlow,uSkin,uRipple,uReefTop,uReefBed;uniform vec4 uRip[8];uniform int uRipN;uniform mediump vec3 uDeep,uBody,uShallow,uFoam,uShade,uGem,uLeaf,uGold,uRose,uReef;
+${SKY_GLSL}${FOAM_FIELD}
 // the small copy that fits: between the longer and the shorter side of the pixel (x, y = slopes, s = tiles a metre, n = log2 of the picture's size)
 float lodOf(vec2 x,vec2 y,vec2 s,float n){x*=s;y*=s;return .25*log2(max(dot(x,x)*dot(y,y),1e-20))+n;}
 float reach_(float b){return smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b));}
@@ -138,10 +139,24 @@ void main(){
  // are drawn out along that way (uLean = the two speeds' ratio), so they slide along themselves: they sweep out of the exit and over your head and never flicker, at 30 pictures a second too
  vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y);
  mediump vec4 a=texture2D(uFlow,w*vec2(1./4.,1./12.)*K),r=texture2D(uRipple,o.yx*vec2(1./6.,1./8.)*K),a2=a.garb,r2=r.grab;
+ // the relief of the wall: three sizes with no common tile, each bent by the same slow large noise in another way and each at its own speed up the wall.
+ // calm glassy places lie beside busy ones; all of it is a height and a slope: what you see is the light on it, there are no painted lines
+ float wet=max(face,in1),h=.5,busy=0.;vec2 sl=vec2(0.);vec2 wx=dFdx(w),wy=dFdy(w),ox=dFdx(o),oy=dFdy(o);
+ if(wet>.01){
+  vec4 g=textureLod(uRipple,o*vec2(3.,2.)/96.+uRun.x*vec2(.004,-.013),1.)-.5,g2=textureLod(uRipple,o*vec2(1.,1.)/96.+uRun.x*vec2(-.003,.006)+.4,0.)-.5;vec2 bend=vec2(g.a+g2.a*1.6,g.b)*(.8+.2*uBig.z);
+  busy=smoothstep(-.10,.13,g2.b*.8+g.a*.45);
+  vec3 nx=floor(vec3(13.,29.,67.)*K+.5),ny=floor(vec3(5.,11.,29.)*K+.5),m=dir*(floor(uLean*nx+.5)+vec3(-1.,2.,-3.));
+#define LAYER(i,off,amp) textureGrad(uSkin,vec2((o.x+amp*bend.x)*nx.i-m.i*o.y,(o.y+amp*bend.y*2.)*ny.i)/96.+off,vec2(ox.x*nx.i-m.i*ox.y,ox.y*ny.i)/96.,vec2(oy.x*nx.i-m.i*oy.y,oy.y*ny.i)/96.)
+  vec4 s1=LAYER(x,vec2(0.),3.6),s2=LAYER(y,vec2(.37,-.11*uRun.x),1.9);
+  float k2=.25+.75*busy,k3=0.;sl=(s1.rg-.5)+(s2.rg-.5)*.85*k2;h=.5+(s1.b-.5)*.95+(s2.b-.5)*.6*k2;
 #if TWO
- // the fine lines and the fine foam: only where there are any (the slopes are worked out here, outside the branch)
- vec2 wx=dFdx(w),wy=dFdy(w);if(max(max(face,in1),vFo.x)>.01){a2=textureLod(uFlow,w*vec2(1./1.6,1./6.)+.37,lodOf(wx,wy,vec2(1./1.6,1./6.),9.));r2=textureLod(uRipple,w*vec2(1./2.,1./3.)+uRun.x*.02,lodOf(wx,wy,vec2(1./2.,1./3.),8.));
-  if(dist<8.&&max(face,in1)>.01)a2=mix(a2,textureLod(uFlow,w*vec2(2.5,.5)+.11,lodOf(wx,wy,vec2(2.5,.5),9.)),.5*smoothstep(8.,2.5,dist));/* near water shows more, not larger */}
+  k3=(.35+.65*busy)*smoothstep(20.,6.,dist);if(k3>.01){vec4 s3=LAYER(z,vec2(.71,-.33*uRun.x),.9);sl+=(s3.rg-.5)*.6*k3;h+=(s3.b-.5)*.28*k3;}
+#endif
+  sl*=wet;h=mix(.5,h,wet);sl.y=sl.y*.4-dir*uLean*sl.x*.5;
+ }
+#if TWO
+ // the fine foam: only where there is any
+ if(max(vFo.x,in1*.3)>.01){a2=textureLod(uFlow,w*vec2(1./1.6,1./6.)+.37,lodOf(wx,wy,vec2(1./1.6,1./6.),9.));r2=textureLod(uRipple,w*vec2(1./2.,1./3.)+uRun.x*.02,lodOf(wx,wy,vec2(1./2.,1./3.),8.));}
 #endif
  // ripples lean the surface: along the crest and along the way up
  vec3 N=normalize(vN);float calm=smoothstep(.55,.95,vN.y)*(1.-in1);
@@ -149,16 +164,16 @@ void main(){
  if(calm>.02){vec2 q=o/96.;vec4 k=texture2D(uRipple,vec2(dot(q,vec2(9.,4.)),dot(q,vec2(-4.,9.)))+uRun.x*vec2(.055,.07)),m=texture2D(uRipple,vec2(dot(q,vec2(2.,-3.)),dot(q,vec2(3.,2.)))-uRun.x*vec2(.022,.03));r=mix(r,k,.5*calm);r.b=mix(r.b,r.b*.6+m.b*.4,calm);}
 #endif
  float hush=1.-smoothstep(25.,170.,dist);
- vec2 rp=((r.yx-.5)*(.7+.6*calm)+(r2.xy-.5)*(.8-.45*calm))*(1.-.65*far)*(.12+.88*hush);
+ vec2 rp=((r.yx-.5)*(.7+.6*calm)+(r2.xy-.5)*(.8-.45*calm))*(1.-.65*far)*(.12+.88*hush)*(1.-.8*wet)+sl.yx*2.6;
  // rings from boards, hands and landings
  float ring=0.;if(calm>.3&&dist<30.)for(int i=0;i<uRipN;i++){vec4 q=uRip[i];vec2 g=vP.xz-q.xy;float d=length(g),f=d-.25-q.z*1.5;if(abs(f)<1.3){float k=sin(f*7.)*exp(-f*f*2.6)*q.w*exp(-q.z*.9)/(1.+d*.25);rp+=vec2(g.y,g.x)/max(d,.05)*k*.55;ring+=max(k,0.);}}
  vec3 lean=vec3(vT.xy*rp.y,rp.x),n=normalize(N+lean*vec3(.5,.5,.55));
  float nv=max(dot(n,V),0.),nl=dot(N,uSun),Rb=reach_(b),dt=abs(vFl.z);bool lip=Rb>.004&&dt<.5*H;
  // round the nose of the lip water runs together from both sides: no lines there, they would meet in chevrons
- mediump float line=a.r*.75+a2.r*.55;if(lip)line=mix(line,.34+.5*(r.b-.5),Rb*(1.-smoothstep(.08*H,.30*H,dt)));
+ if(lip)h=mix(h,.5+.5*(r.b-.5),Rb*(1.-smoothstep(.08*H,.30*H,dt)));
  // light through the water: thin water is gold and green, thicker emerald, thick deep blue green (through = the share that comes out)
- float to=.5-.5*dot(V,uSun),path=(vI.z+in1*1.2*smoothstep(.70,.86,t))*(.6+.8*r.b)*(1.3-.5*to)+.25*(1.-line);mediump float thr=exp(-path*.72);
- float hgt=clamp(vP.y/H,0.,1.2);mediump vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.25*(r.a-.5)));
+ float to=.5-.5*dot(V,uSun),path=(vI.z+in1*1.2*smoothstep(.70,.86,t))*clamp(1.75-1.5*h,.3,1.7)*(1.3-.5*to)+.35*(1.-h)*wet;mediump float thr=exp(-path*.72);
+ float hgt=clamp(vP.y/H,0.,1.2);mediump vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.35*(h-.5)));
  // the clear water: the view bends at the surface and goes down to the reef. The long way through the wall draws the reef out and up into it, and hides it by and by
  mediump float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
  mediump vec3 low=mix(uShallow,uBody,.30+.55*far);low=mix(low,uDeep,(.25+.35*uCalm)*smoothstep(12.,60.,dist));float clear=1.-smoothstep(10.,48.,dist/(.6+.4*uBig.z));
@@ -180,21 +195,19 @@ void main(){
   mediump float net0=a.a;
 #endif
   // red goes first, then the rest: the water's own colour takes over
-  g=mix(g,vec3(dot(g,vec3(.3,.55,.15))),.45*uCalm);g*=g;g*=uReef*(mix(vec3(.74,.90,.93),vec3(1.),c.a)+uSunCol*smoothstep(.10,.85,net0)*(.55+.45*c.a))*(vec3(1.04,1.165,1.165)*exp(-vec3(.30,.03,.02)*d1));g/=1.+.30*g*g;/* pale sand in the sun stays sand, not white */low=mix(low,g+uShallow*(.05+.12*uCalm),clear*(1.-.12*uCalm));}else clear=0.;
+  g=mix(g,vec3(dot(g,vec3(.3,.55,.15))),.25*uCalm);g*=g;g*=uReef*(mix(vec3(.74,.90,.93),vec3(1.),c.a)+uSunCol*smoothstep(.10,.85,net0)*(.55+.45*c.a))*(vec3(1.04,1.165,1.165)*exp(-vec3(.30,.03,.02)*d1));g/=1.+.30*g*g;/* pale sand in the sun stays sand, not white */low=mix(low,g+uShallow*(.05+.12*uCalm),clear*(1.-.12*uCalm));}else clear=0.;
  }else clear=0.;
  body=mix(body,low*(.5+.5*shade),flat_*mix(.96,.55,far));
  mediump vec3 col=body*(.66+.3*max(nl,0.)+.12*N.y),glow=body;float wall=vFo.w*(1.-flat_)*smoothstep(-.02,.30,hgt+.3*in1);
  if(max(wall,in1)>.004){
-  glow=mix(uDeep,uGem,smoothstep(.04,.42,thr));glow=mix(glow,uLeaf,smoothstep(.40,.74,thr));glow=mix(glow,uGold,smoothstep(.70,.98,thr));
-  glow=mix(glow,mix(uMid,uLow,.45)*vec3(.62,1.02,.95),smoothstep(.55,.95,thr)*.45*(1.-in1*.5));// where it is thinnest the sky behind shows through
+  glow=mix(uDeep,uGem,smoothstep(.03,.34,thr));glow=mix(glow,uLeaf,smoothstep(.36,.66,thr));glow=mix(glow,uGold,smoothstep(.70,.90,thr));
+  glow=mix(glow,uRose,smoothstep(.86,.97,thr)*(1.-in1*.4));// thinnest of all: the sky behind burns through
   col=mix(col,glow*(.82+.3*to),wall);
  }
- col=mix(col,low*mix(.75,1.,thr),clear*(1.-flat_)*(.92-.25*smoothstep(.3,.8,line))*(1.-.7*in1*smoothstep(.02,.22,hgt)));
- // moving light on the wall inside, darker towards the end
- if(in1>.004){col+=mix(uGem,uGold,thr*.8)*smoothstep(.18,.8,a.a*(.55+.9*r.a))*.8*in1*(.35+.5*thr);
-  col*=1.-(in1*vec3(.26,.14,.12)+vec3(.34,.27,.20)*in1*smoothstep(-.9,-4.6,D))*(1.-.6*flat_);}
- // filaments up the face
- if(face>.004){col=mix(col,col*1.35+vec3(.06,.15,.14)*(shade*.6+.6*thr),smoothstep(.42,.80,line)*face*(1.-.6*far)*(.55+.35*in1));col*=1.-.24*face*smoothstep(.34,.04,line);}
+ col=mix(col,low*mix(.75,1.,thr),clear*(1.-flat_)*.85*(1.-.7*in1*smoothstep(.02,.22,hgt))*smoothstep(.34,.03,hgt));
+ // the relief takes the light: slopes towards the bright side are lit, the others lie in shade
+ if(wet>.004){float up=dot(n-N,vec3(.25,.80,.55*dir));col*=1.+wet*clamp(1.15*up+.55*(h-.5),-.45,.75);
+  if(in1>.004)col*=1.-(in1*vec3(.26,.14,.12)+vec3(.34,.27,.20)*in1*smoothstep(-.9,-4.6,D))*(1.-.6*flat_);}
  col+=uBody*.28*in1*flat_;
  // every slope takes its own light: this is what makes the moving surface visible over the clear water
  if(calm>.02){vec2 tip2=mix(N.xz,n.xz,.45);col*=clamp(1.+calm*(2.2*dot(tip2,uSunH)-1.6*dot(tip2,normalize(V.xz+1e-4))),.55,1.6);}
@@ -202,21 +215,28 @@ void main(){
  vec3 R=reflect(-V,n);float gz=1.-nv,g4=gz*gz;g4*=g4;mediump float fr=(.02+.75*g4*(.42+.58*gz))*(1.-.38*max(face,in1));
  float skin=max(calm,.8*in1*flat_)*(1.-smoothstep(14.,60.,dist));if(skin>.01){// the skin of the water near the lens: soft patches of sky and thin bright streaks run over the reef with it
   float pat=smoothstep(.25,.85,r.b*.5+r.a*.4+(n.x*V.x+n.z*V.z)*.9),streak=smoothstep(.50,.80,a.r*.62+r.a*.5)*smoothstep(.35,.65,r.b);fr=max(fr,skin*(.03+mix(.17,.07,uCalm)*pat+mix(.20,.09,uCalm)*streak+.5*ring));}
- fr*=1.-uCalm*.75*(1.-face)*(1.-in1)*(1.-.5*smoothstep(60.,300.,dist));/* a low sun paints its own path (below); the rest of the sea keeps its teal */
+ fr*=1.-uCalm*1.1*(1.-.45*face)*(1.-in1)*(1.-.5*smoothstep(60.,300.,dist));/* a low sun paints its own path (below); the rest of the sea keeps its teal */
  mediump vec3 mir=mix(uMid,uZenith,.5);if(fr>.045&&in1<.99)mir=mix(mir,skyAt(vec3(R.x,abs(R.y),R.z)),smoothstep(.045,.08,fr));
  if(in1>.004)mir=mix(mir,mix(mix(glow,uBody,.4),mix(uLow,uShallow,.45)*1.1,smoothstep(.80,.99,R.z*dir)),in1);
  mir=mix(mir,mix(uMid,uZenith,.35),.6*min(uCalm*2.,1.)*(1.-face)*(1.-in1));
  col=col*(1.-.62*fr)+mir*fr*max(1.05-.55*col,0.);
+ // under the roof the way out is the lamp: it runs along roof and wall in ribbons, amber low, rose high, sharp where a slope turns towards it. They are whole or not at all: half of it on teal would be mud
+ if(in1>.004){float way=R.z*dir+.10*N.y+(h-.5)*.5,near=smoothstep(-5.5,-.9,D),k=(.92*smoothstep(1.09-.10*near,1.15-.10*near,way)+.08*smoothstep(.80,1.05,way))*smoothstep(.15,.7,gz)*(1.-.8*flat_)*mix(.18,1.,smoothstep(.18,.72,hgt));/* the foot stays deep blue green */
+  col=mix(col,col*.10+.97*mix(uGold,uRose,smoothstep(-.10,.40,R.y+(r.b-.5)*.4))*(.66+.25*near+.28*h),in1*k*(.55+.42*near)*min(.55+uCalm,1.));}
  // small suns
  float rs=dot(R,uSun);if(rs>.55&&uCalm>0.)col+=uSunCol*exp(14.*(rs-1.))*.55*uCalm*smoothstep(0.,.10,nl+.06)*(1.-smoothstep(0.,.3,in1))*(1.-.5*face)*(.55+.9*r.b);
  if(rs>.95){// a field of sparks, never one round spot; none under the roof (only a low sun shines in along the tunnel)
-  float sp=exp(60.*(rs-1.));col+=uSunCol*smoothstep(.60,.74,r2.b*.62+r.b*.38+.26*(sp-.62))*smoothstep(.12,.5,sp)*.75*(1.-smoothstep(0.,.3,in1)*mix(.6,1.,smoothstep(.2,.4,uSun.y)))*smoothstep(.02,.30,nl);}
+  float sp=exp(60.*(rs-1.));col+=uSunCol*smoothstep(.60,.74,r2.b*.62+r.b*.38+.26*(sp-.62))*smoothstep(.12,.5,sp)*.75*(1.-.85*wet)*(1.-smoothstep(0.,.3,in1)*mix(.6,1.,smoothstep(.2,.4,uSun.y)))*smoothstep(.02,.30,nl);}
  // foam: a torn edge where it is thin, solid where it is thick
  mediump float fo=0.,dens=vFo.x*mix(.55,1.,smoothstep(.45,.85,vFo.x))+.05*in1*smoothstep(.6,.9,r.a)+.02*face+.09*calm*(1.-smoothstep(12.,34.,dist))*smoothstep(.5,.75,r.a)/* a few specks adrift */,web=a.g*.62+a2.g*.48,soft=.07+.09*(1.-smoothstep(.4,.9,vFo.x))+min(far*.4,.3);if(!lip)web=mix(web,a2.g*.80+a.g*.30,in1*clamp(uBig.z-1.,0.,1.));web=mix(web,.12+r.a*.50+r.b*.38,calm);/* on flat water foam lies in round flecks, not in lines */
+ // foam hook 2 and 3: foam that lies on the sea (behind the crest, in front of the broken wave) comes from foamShaders.ts; on the wall and the lip it is painted here; the two fade into each other
+ float lies=max(1.-smoothstep(.40,.47,t),smoothstep(.76,.84,t)*(1.-in1)),lay=vFo.x*lies+.16*calm*lies*(1.-smoothstep(12.,34.,dist))*smoothstep(.55,.80,r.a);if(lay>.03)col=foamField(col,vec2(vFl.x,vP.x+run),lay,N,V,dist,uRun.x,K>.75?1.:2.);dens*=1.-lies;
+ // the outside of the falling lip, seen from the air: the same foam, running down with the water
+ float fall=Rb*smoothstep(.40,.47,t)*(1.-smoothstep(.05*H,.17*H,vFl.z))*(1.-smoothstep(.57,.62,t));if(fall>.02){col=foamField(col,vec2(vFl.x,vFl.z-run),max(vFo.x*.8,.86*(1.-smoothstep(.10*H,.62*H,dt)))*fall,N,V,dist,uRun.x,K>.75?1.:2.);dens*=1.-fall;}
  if(lip||dens>.02&&web>1.-dens-soft){// most of the wall has none: it stops here
   // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
   mediump float tipK=0.,lipF=0.;
-  if(lip){float wd=(.025+.025*b)*H;tipK=Rb*(1.-smoothstep(.1*H,.5*H,dt));lipF=Rb*(1.-smoothstep(wd*.3,wd*mix(2.4,1.7,step(vFl.z,0.)),dt))*1.12;dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));web=mix(web,.30+.9*(r.b-.5)+.45*r.a+.3*(r2.b-.5),tipK*.3);}
+  if(lip){float wd=(.025+.025*b)*H;tipK=Rb*(1.-smoothstep(.1*H,.5*H,dt));lipF=Rb*(1.-smoothstep(wd*.3,wd*mix(2.4,1.7,step(vFl.z,0.)),dt))*1.12*(1.-fall);dens=max(dens,lipF*(.62+.5*a.r+.3*r.b));web=mix(web,.30+.9*(r.b-.5)+.45*r.a+.3*(r2.b-.5),tipK*.3);}
   // a big wave draws its long lines twice as large: near the lens the fine ones carry the foam; and it never closes under the roof
   float rf=max(in1,.8*tipK);dens=min(dens,mix(1.2,.80,rf));
   fo=smoothstep(1.-dens-soft,1.-dens+soft,web)*smoothstep(.02,.12,dens);
@@ -227,7 +247,6 @@ void main(){
   float light=clamp(.35+.5*nl+.5*mix(a.b*.6+a2.b*.5-.45,(r.b-.5)*1.1+(r.a-.5)*.5,clamp(lipF,0.,1.))+.35*thr,0.,1.);// on the lip the leaned lines meet from both sides: there the foam takes its shade from the round lumps
   col=mix(col,mix(uShade,uFoam,smoothstep(.25,.80,light))*mix(vec3(1.),uSunCol,.25*thr),fo*.96);
  }
- if(in1>.004)col=mix(col,uLow*1.05,in1*exp(40.*min(-V.z*dir-1.,0.))*.4*(1.-fo));
  // far away the sea becomes the sky's edge
  vec3 air=mix(uLow,uBody,.45);air=mix(air,mix(mix(uLow,uMid,.55),uDeep,.58),min(uCalm*2.,1.));air=mix(air,uLow,smoothstep(250.,1500.,dist)*.8);col=mix(col,air,(1.-exp(-dist*mix(.0021,.0034,uCalm)))*mix(.75,.96,smoothstep(150.,1200.,dist)));
  gl_FragColor=vec4(col,1.);
