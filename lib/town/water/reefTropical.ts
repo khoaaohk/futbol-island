@@ -16,7 +16,7 @@ import {UW_SURFACE,uwDepthAt} from '../fishing/underwater';
 import {distanceToLandableDeck} from '../landableDecks';
 import {Shape,dice,rgb,type Paint,type V3} from '../../under/shapes';
 
-export const REEF={cell:10.5,map:256,floor:4.2,/** triangles of coral and grass: [desktop tier 0, phones and tier 1] */budget:[22000,8200] as const,/** west of the new stadium coast */west:900,maxPieces:260,top:.42} as const;
+export const REEF={cell:9.2,map:256,floor:4.2,/** triangles of coral and grass: [desktop tier 0, phones and tier 1] */budget:[22000,8200] as const,/** west of the new stadium coast */west:900,maxPieces:260,/** from here on a patch is one piece (m from the look point) */off:[62,34] as const,top:.42} as const;
 /** The uneven outer edge of the lagoon: bays, tongues, broken pieces (JS and GLSL the same). Never under .85: seeRect.ts counts on it. */
 export const reefK=(x:number,z:number)=>.85+.15*clearWinNoise(x,z)+.34*clearWinNoise(x,z,.24,.31,9);
 const WIN_D='float n=clearWinW(xz,.07,.045,31.);return d>0.?d*(.85+.35*n):d;',WIN_D_TO='float n=clearWinW(xz,.07,.045,31.),m=clearWinW(xz,.24,.31,9.);return d>0.?d*(.85+.15*n+.34*m):d;';
@@ -26,7 +26,7 @@ export const reefOcean=(s:{fragmentShader:string})=>{s.fragmentShader=s.fragment
 
 const lin=(h:string)=>new T.Color(h);
 /** Colour families: [lead, second, accent, turf]. */
-export const FAMILIES=[['#ff6fa3','#ffb45e','#b98cf5','#b0647e'],['#ff8440','#ffd25a','#f25f8f','#b3714c'],['#9a6cf0','#ff7fc0','#5fd6cf','#7a62a8'],['#ffc83c','#ff7a5c','#8f7af0','#a98d4a'],['#22c7b8','#ffd166','#ff78a8','#3f9488'],['#f2517a','#ff9f6b','#ffe08a','#a8566a']].map(f=>f.map(lin));
+export const FAMILIES=[['#ff5c9a','#ffa93f','#a874f2','#c0587f'],['#ff7626','#ffcb3d','#ee4680','#c46a3a'],['#8a55ee','#ff69b8','#3fcfc6','#8058b8'],['#ffbe1f','#ff6244','#7b62ee','#b89038'],['#0fbfae','#ffc94a','#ff629b','#2f9486'],['#ee3a68','#ff8d4d','#ffd86a','#b94a64']].map(f=>f.map(lin));
 const GRASS=['#5fbf6a','#8ccf4e','#3fae7c'].map(lin),MEADOW=lin('#4f9a62');
 const hash=(i:number,j:number,k:number)=>{let h=Math.imul(i|0,73856093)^Math.imul(j|0,19349663)^Math.imul(k,83492791);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
@@ -36,22 +36,22 @@ type Field={distance(x:number,z:number):number;lift(x:number,z:number):number};
 /** One patch: middle, half sizes, turn (its long side), colour family, sort (0 garden, 1 spur, 2 wall, 3 meadow), shore distance, seed cell. */
 export type Patch={x:number;z:number;a:number;b:number;c:number;s:number;fam:number;sort:0|1|2|3;d:number;i:number;j:number;far:number};
 /** How thick the reef is on this stretch of coast (0 clean sand .. 1). */
-export const reefRegion=(x:number,z:number)=>sm(.16,.46,clearWinNoise(x,z,.052,.083,57));
+export const reefRegion=(x:number,z:number)=>sm(.10,.38,clearWinNoise(x,z,.052,.083,57));
 export function patchAt(f:Field,i:number,j:number,out:Patch):boolean{
- const C=REEF.cell,x=(i+.18+.64*hash(i,j,1))*C,z=(j+.18+.64*hash(i,j,2))*C,d=f.distance(x,z);if(!(d>3.4)||d*reefK(x,z)>21.5)return false;
- const g=reefRegion(x,z),h=hash(i,j,3),q=hash(i,j,4),inner=d<8,wall=d>14;
- if(h>(inner?.08+.50*g:wall?.12+.88*g:.06+.84*g))return false;
+ const C=REEF.cell,x=(i+.18+.64*hash(i,j,1))*C,z=(j+.18+.64*hash(i,j,2))*C,d=f.distance(x,z);if(!(d>3.4)||d*reefK(x,z)>20)return false;
+ const g=reefRegion(x,z),h=hash(i,j,3),q=hash(i,j,4),inner=d<8,wall=d>13;
+ if(h>(inner?.08+.50*g:wall?.14+.86*g:.05+.75*g))return false;
  // which way the sea lies: spurs run out to it, the wall runs along the coast
  const gx=f.distance(x+3,z)-f.distance(x-3,z),gz=f.distance(x,z+3)-f.distance(x,z-3),l=Math.hypot(gx,gz)||1,turn=(hash(i,j,5)-.5)*1.1,ct=Math.cos(turn),st=Math.sin(turn);let c=gx/l*ct-gz/l*st,s=gx/l*st+gz/l*ct;
- out.sort=inner?(q<.42?3:0):wall?2:q<.13?3:1;const r=hash(i,j,6);
+ out.sort=inner?(q<.30?3:0):wall?2:q<.08?3:1;const r=hash(i,j,6);
  if(out.sort===0){out.a=1.7+r*1.3;out.b=1.4+r*.8;}else if(out.sort===3){out.a=3+r*2.4;out.b=1.8+r*1.2;[c,s]=[-s,c];}else if(out.sort===1){out.a=4.2+r*2.8;out.b=2.2+r*1.2;}else{out.a=4.8+r*3.6;out.b=2.7+r*1.5;[c,s]=[-s,c];}
  out.x=x;out.z=z;out.c=c;out.s=s;out.d=d;out.i=i;out.j=j;
  // neighbours share a colour more often than not: a garden, not confetti
  const n=clearWinNoise(x,z,.031,.058,91);out.fam=Math.floor((n*.999*FAMILIES.length*1.6+(hash(i,j,7)<.3?1+hash(i,j,8)*3:0)))%FAMILIES.length;out.far=0;return true;}
 
 // ---- the clusters -----------------------------------------------------------------------------------------------------------------
-export type ReefKind='head'|'stag'|'table'|'tubes'|'grass';
-export const REEF_KINDS:ReefKind[]=['head','stag','table','tubes','grass'];
+export type ReefKind='head'|'stag'|'table'|'mass'|'grass';
+export const REEF_KINDS:ReefKind[]=['head','stag','table','mass','grass'];
 const ROCK=rgb('#7a7596');
 const dome=(s:Shape,at:V3,r:number,P:Paint,seg:number,rings:number,flat=.78)=>s.blob(at,[r,r*flat,r],{tip:[0,.34],pat:1.8,ps:1.5/Math.max(.35,r),...P},{seg,rings,rough:.07,freq:1.3,seed:r*9+at[0]*3,low:.8});
 const plate=(s:Shape,at:V3,r:number,h:number,P:Paint,seg:number,w:number)=>s.lathe(at,[[r*.20,-.1],[r*.93,h-r*.07],[r,h+r*.05],[0,h-r*.12]],seg,{tip:[-.75,.75],pat:.4,ps:1.4,ao:[.30,1],...P},{wob:(a,v)=>1+(.09*Math.sin(a*2+w)+.06*Math.sin(a*5+w*2))*Math.min(1,v*2)});
@@ -59,19 +59,18 @@ function finger(s:Shape,at:V3,a:number,out:number,h:number,r:number,P:Paint){con
  const b=a+(Math.sin(a*7)>0?.9:-.9),q=.34*h+out*.12;s.tube([m,[m[0]+Math.cos(b)*q*.7,m[1]+q,m[2]+Math.sin(b)*q*.7]],[r*.9,r*.7],3,{tip:[.2,.8],sway:[.06,.14],...P});}
 const MAKE:Record<ReefKind,()=>Shape>={
  // an old round head with younger ones leaning on it, and a small plate at its side
- head:()=>{const s=new Shape();s.blob([.05,-.30,.05],[1.02,.62,.94],{c:ROCK,tip:[0,.1],ao:[.75,.9]},{seg:9,rings:2,rough:.14,seed:3,low:.95});dome(s,[-.10,.10,0],.70,{slot:1},13,4);dome(s,[.62,-.06,.34],.40,{slot:.5},9,3);dome(s,[-.52,-.10,.58],.30,{slot:1},7,2);return s.ground(.45,.5);},
+ head:()=>{const s=new Shape();s.blob([.05,-.30,.05],[1.02,.62,.94],{c:ROCK,tip:[0,.1],ao:[.75,.9]},{seg:9,rings:2,rough:.14,seed:3,low:.95});dome(s,[-.10,.10,0],.70,{slot:1},13,4);dome(s,[.62,-.06,.34],.40,{slot:.5},9,3);dome(s,[-.52,-.10,.58],.30,{slot:1},7,2);for(let i=0;i<3;i++){const a=i*2.1-.6,r=.15-.02*i,h=.78-.17*i;s.lathe([.40+Math.cos(a)*.17,-.05,-.62+Math.sin(a)*.17],[[r*.8,0],[r*1.25,h],[r*.8,h*.97],[0,h*.7]],7,{slot:.5,tip:[-.1,.6],ao:[.5,1]},{lean:[Math.cos(a)*.14,Math.sin(a)*.14-.1]});}return s.ground(.45,.5);},
  stag:()=>{const s=new Shape(),d=dice(11),b=s.n;for(let i=0;i<7;i++){const a=i*2.4+d()*.4,o=i?.45+.42*d():.08,q=i?.10+.18*d():0;finger(s,[Math.cos(a)*q,-.05,Math.sin(a)*q],a,o,(.92-.34*o)*(.85+.3*d()),.088,{slot:i%4===3?.5:1});}s.soft(b,[0,-.2,0],.35);return s.ground(.45,.45);},
- table:()=>{const s=new Shape();plate(s,[0,-.03,0],1,.62,{slot:1},16,1);plate(s,[.74,-.03,.46],.58,.34,{slot:1},11,4);plate(s,[-.60,-.03,.52],.44,.86,{slot:.5},10,2);return s.ground(.4,.5);},
- // sponges with open mouths, a round fan of soft fingers
- tubes:()=>{const s=new Shape(),d=dice(17);for(let i=0;i<5;i++){const a=i*2.4,q=i?.2+.05*i:0,h=i?.86-.1*i+d()*.14:1,r=.16+.03*d();s.lathe([Math.cos(a)*q,-.04,Math.sin(a)*q],[[r*.8,0],[r*1.25,h],[r*.8,h*.97],[0,h*.7]],7,{slot:1,tip:[-.1,.5],ao:[.55,1]},{lean:[Math.cos(a)*q*.5,Math.sin(a)*q*.5]});}
-  const b=s.n;for(let i=0;i<4;i++){const a=i*1.57,o=.24+.2*d();s.tube([[.62,-.04,-.3],[.62+Math.cos(a)*o*.6,.34,-.3+Math.sin(a)*o*.6],[.62+Math.cos(a)*o*1.3,.60+.1*d(),-.3+Math.sin(a)*o*1.3]],[.05,.06,.035],3,{slot:.5,tip:[0,.8],sway:[0,.9],ao:[.5,1]});}s.soft(b,[.62,0,-.3],.4);dome(s,[-.52,-.06,.42],.30,{slot:.5},7,3);return s.ground(.5,.5);},
- grass:()=>{const s=new Shape(),d=dice(5);for(let i=0;i<9;i++){const a=i*2.4,q=.05+.52*Math.sqrt(i/9),h=.5+d()*.45,x=Math.cos(a)*q,z=Math.sin(a)*q,b=a+1.57+(d()-.5),f=s.n;s.sheet(1,2,(u,v)=>{const w=(u-.5)*.13*(1-v*v*.9);return[x+Math.cos(b)*w+Math.cos(a)*v*v*.26,h*(v-.1*v*v)-.03,z+Math.sin(b)*w+Math.sin(a)*v*v*.26];},{slot:1,tip:[0,.55],ao:[.45,1],sway:[0,1]});s.soft(f,[0,-.4,0],.8);}return s;},
+ table:()=>{const s=new Shape();plate(s,[0,-.03,0],1,.62,{slot:1},22,1);plate(s,[.74,-.03,.46],.58,.34,{slot:1},11,4);plate(s,[-.60,-.03,.52],.44,.86,{slot:.5},10,2);return s.ground(.4,.5);},
+ // a whole patch in one piece, for the ones further off: crowded lumps and plates in two colours (stretched to the patch's own half sizes)
+ mass:()=>{const s=new Shape(),d=dice(23);for(let i=0;i<9;i++){const a=i*2.4,q=i?.30+.60*Math.sqrt(i/9):.05,r=(i?.30:.40)*(.85+.4*d()),slot=i%3===2?.5:1;if(i%4===3)plate(s,[Math.cos(a)*q,-.03,Math.sin(a)*q],r*1.1,.34+.2*d(),{slot},8,i);else dome(s,[Math.cos(a)*q,-.10,Math.sin(a)*q],r,{slot},7,2,1.25-.5*q);}return s.ground(.4,.45);},
+ grass:()=>{const s=new Shape(),d=dice(5);for(let i=0;i<9;i++){const a=i*2.4,q=.05+.52*Math.sqrt(i/9),h=.5+d()*.45,x=Math.cos(a)*q,z=Math.sin(a)*q,b=a+1.57+(d()-.5),f=s.n;s.sheet(1,2,(u,v)=>{const w=(u-.5)*.10*(1-v*v*.9);return[x+Math.cos(b)*w+Math.cos(a)*v*v*.26,h*(v-.1*v*v)-.03,z+Math.sin(b)*w+Math.sin(a)*v*v*.26];},{slot:1,tip:[0,.55],ao:[.45,1],sway:[0,1]});s.soft(f,[0,-.4,0],.8);}return s;},
 };
 /** Which clusters a sort of patch grows, and how big: [kind, share, smallest, biggest]. */
 const GROW:Record<0|1|2,readonly (readonly [ReefKind,number,number,number])[]>={
- 0:[['stag',.34,.75,1.15],['head',.24,.6,1.0],['tubes',.30,.7,1.1],['table',.12,.6,.9]],
- 1:[['head',.30,1.0,1.7],['stag',.30,1.1,1.7],['table',.22,.9,1.5],['tubes',.18,1.0,1.5]],
- 2:[['head',.40,1.5,2.5],['table',.28,1.3,2.2],['stag',.20,1.5,2.2],['tubes',.12,1.3,1.9]]};
+ 0:[['stag',.34,.75,1.15],['head',.24,.6,1.0],['table',.42,.6,1.0]],
+ 1:[['head',.30,1.0,1.7],['stag',.30,1.1,1.7],['table',.40,.9,1.6]],
+ 2:[['head',.40,1.5,2.5],['table',.32,1.3,2.3],['stag',.28,1.5,2.2]]};
 
 // ---- the light --------------------------------------------------------------------------------------------------------------------
 const flat=new T.DataTexture(new Uint8Array([128,128,128,30]),1,1);flat.needsUpdate=true;
@@ -81,9 +80,9 @@ const LIGHT=/* glsl */`
 uniform vec3 uSf[20];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFroth;
 const float RY=${UW_SURFACE.toFixed(3)};
 /** The light net the waves throw on the bed: two slow copies of one picture, bright where both have a line. */
-float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,a=texture2D(uFroth,q+t*vec2(.012,.008)).a,b=texture2D(uFroth,vec2(q.y,-q.x)*.83+t*vec2(-.010,.012)).a;return min(a,b)*1.6+min(max(a,b),.5)*.42;}
+float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,a=texture2D(uFroth,q+t*vec2(.012,.008)).a,b=texture2D(uFroth,vec2(q.y,-q.x)*.83+t*vec2(-.010,.012)).a;return min(a,b)*1.7+min(max(a,b),.4)*.34;}
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
-vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-vec3(.25,.055,.022)*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*vec3(.6,.9,1.25);}
+vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-vec3(.27,.075,.020)*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*vec3(.6,.92,1.5);}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
  vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);return alb*(amb*ao+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4));}
 `;
@@ -99,8 +98,8 @@ void main(){
  vec3 sand=mix(uSf[9],vec3(dot(uSf[9],vec3(.35,.45,.2)))*vec3(1.02,1.,.98),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
  vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)}),w=texture2D(uFroth,q*.21);
  float a=m.a+(w.g-.5)*.55*step(.02,m.a),on=smoothstep(.34,.56,a),edge=smoothstep(.04,.40,a);
- vec3 turf=m.rgb/max(m.a,.02)*(.50+.75*w.r*w.g+.25*w.b);
- vec3 alb=mix(sand*(1.-.26*edge),turf,on*.94);
+ vec3 turf=m.rgb/max(m.a,.02);vec4 w2=texture2D(uFroth,q.yx*.093+.3);turf=turf*(.55+.6*w.g);turf=mix(turf,(turf.gbr*.5+turf*1.3)*(.55+.9*w2.b),smoothstep(.40,.52,w2.r)*.85);
+ vec3 alb=mix(sand*(1.-.26*edge),turf,on*.94);alb=mix(alb,uSf[2],.42*(1.-on)*smoothstep(3.2,.6,h));
  vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
  col=under(col,vP,h);
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
@@ -110,18 +109,19 @@ void main(){
  #include <colorspace_fragment>
 }`;
 const CORAL_V=/* glsl */`
-attribute vec4 aM;attribute vec3 aP,aB;uniform float uWaterTime,uWaterDetail,uShore;uniform vec4 uShoreBox,uClearWin;varying vec3 vP,vN,vC,vU;varying vec2 vT;
+attribute vec4 aM;attribute vec3 aP,aB;uniform float uWaterTime,uWaterDetail,uShore;uniform vec4 uShoreBox,uClearWin;varying vec3 vP,vN,vC,vL;varying vec3 vT;
 void main(){
  vec3 q=position;vec2 at=instanceMatrix[3].xz,s=(at-uShoreBox.xy)/uShoreBox.zw;
  q*=(1.-uShore*smoothstep(0.,.14,min(min(s.x,s.y),min(1.-s.x,1.-s.y))))*(1.-smoothstep(.85,1.,distance(at,uClearWin.xy)/max(uClearWin.w,1.)));
  vec3 p=(instanceMatrix*vec4(q,1.)).xyz;if(uWaterDetail>.5){float t=uWaterTime,h=min(max(RYV-p.y,0.),2.5);p.xz+=aM.w*vec2(sin(t*1.256637+at.x*.7+p.x*.6),cos(t*1.570796+at.y*.6+p.z*.5))*.11;p.xz+=vec2(sin(p.x*1.7+p.z*.9+t*1.256637),cos(p.z*1.9-p.x*.7+t*1.570796))*h*.022;}
- vP=p;vN=normalize(mat3(instanceMatrix)*normal);vC=aM.x<.25?color:aM.x<.75?aB:instanceColor;vT=aM.yz;vU=aP;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace('RYV',`(${UW_SURFACE.toFixed(3)})`);
+ vP=p;vN=normalize(mat3(instanceMatrix)*normal);vC=aM.x<.25?color:aM.x<.75?aB:instanceColor;vT=vec3(aM.yz,aP.z);vL=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace('RYV',`(${UW_SURFACE.toFixed(3)})`);
 const CORAL_F=LIGHT+/* glsl */`
-varying vec3 vP,vN,vC,vU;varying vec2 vT;
+varying vec3 vP,vN,vC,vL;varying vec3 vT;
 void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float h=max(RY-vP.y,0.);
- vec3 alb=mix(vC,vec3(1.,.93,.84),vT.x*.62);
- float gv=vU.z>1.?smoothstep(.25,.75,.5+.5*sin(vU.x*9.+2.2*sin(vU.y*7.+vU.x*3.))):1.;alb*=.80+.20*gv;
- alb=mix(vec3(dot(alb,vec3(.3,.55,.15))),alb,1.18);alb=max(alb,0.);
+ vec3 alb=mix(vC,vec3(1.,.93,.84),vT.x*(vT.z>.35&&vT.z<1.?.38:.58));
+ // the skin: winding grooves on the heads, growth rings and a crowd of small cups on the plates (by place on the model: no seam, no star at the top)
+ vec3 l=vL;float gv=vT.z>1.?smoothstep(.15,.6,abs(sin(l.x*8.+1.9*sin(l.z*6.5+l.y*3.)+l.y*5.))):vT.z>.35?.62+.2*sin(length(l.xz)*21.+1.5*sin(l.x*5.+l.z*4.))+.28*sin(l.x*17.)*sin(l.z*17.):1.;alb*=.70+.30*gv;
+ alb=mix(vec3(dot(alb,vec3(.3,.55,.15))),alb,1.30);alb=max(alb,0.);
  vec3 col=lamp(alb,n,uWaterDetail<.5?.12:texture2D(uFroth,vP.xz*.118+uWaterTime*vec2(.012,.008)).a*max(n.y,0.)*.8,vT.y);
  col+=alb*alb*vT.x*max(uSf[12].x-.55,0.)*.35;// at night the tips keep a little light of their own
  gl_FragColor=vec4(under(col,vP,h*.45),1.);
@@ -153,21 +153,27 @@ export function createTropicalReef(H:ReefHost){
  function grow(f:Field,p:Patch,n:number,total:number,budget:number):boolean{
   const i=p.i,j=p.j,k=20+n*9,a=n*2.4+hash(i,j,9)*6.28,q=n?Math.sqrt(n/total)*.92:0,u=Math.cos(a)*q*p.a,v=Math.sin(a)*q*p.b,x=p.x+u*p.c-v*p.s+(hash(i,j,k)-.5)*.7,z=p.z+u*p.s+v*p.c+(hash(i,j,k+1)-.5)*.7;
   if(H.west!==null&&x<H.west&&westUsed>REEF.west)return false;const b=H.boostAt(x,z);if(b.clear||b.lane)return false;
-  const d=f.distance(x,z);if(d<2||d*reefK(x,z)>21.5||f.lift(x,z)>-.45||distanceToLandableDeck(x,z)<2.5)return false;const depth=uwDepthAt(d,REEF.floor);if(depth<(p.sort===3?.6:.9))return false;
-  let kind:ReefKind='grass',s=1.1+hash(i,j,k+2)*.9;if(p.sort!==3){let r=n?hash(i,j,k+3):hash(i,j,k+3)*(p.sort===2?.68:.5);const G=GROW[p.sort];let e=G[0];for(const c of G){e=c;if((r-=c[1])<0)break;}kind=e[0];s=e[2]+(e[3]-e[2])*(n?hash(i,j,k+2)*(1-.45*q):.75+.25*hash(i,j,k+2));}
+  const d=f.distance(x,z);if(d<2||d*reefK(x,z)>19.5||f.lift(x,z)>-.45||distanceToLandableDeck(x,z)<2.5)return false;const depth=uwDepthAt(d,REEF.floor);if(depth<(p.sort===3?.6:.9))return false;
+  let kind:ReefKind='grass',s=.95+hash(i,j,k+2)*.7;if(p.sort!==3){let r=n?hash(i,j,k+3):hash(i,j,k+3)*(p.sort===2?.68:.5);const G=GROW[p.sort];let e=G[0];for(const c of G){e=c;if((r-=c[1])<0)break;}kind=e[0];s=e[2]+(e[3]-e[2])*(n?hash(i,j,k+2)*(1-.45*q):.75+.25*hash(i,j,k+2));}
   const m=meshes[kind];if(used+tris[kind]>budget||m.count>=REEF.maxPieces)return false;const sy=Math.min(s*(.85+.3*hash(i,j,k+4)),(depth-REEF.top)/tall[kind]);if(sy<.32)return false;if(sy<s*.5)s=sy*2;
   P.set(x,UW_SURFACE-depth-.05,z);Q.setFromAxisAngle(UP,hash(i,j,k+5)*6.283);V.set(s,sy,s);m.setMatrixAt(m.count,M.compose(P,Q,V));
   const F=FAMILIES[p.fam],r=hash(i,j,k+6),A=kind==='grass'?GRASS[Math.floor(r*3)]:r<.62?F[0]:r<.88?F[1]:F[2],B=kind==='grass'?A:r<.62?(hash(i,j,k+7)<.6?F[1]:F[2]):F[0],l=.90+.2*hash(i,j,k+8);
   m.setColorAt(m.count,C.copy(A).multiplyScalar(l));(m.geometry.getAttribute('aB') as T.InstancedBufferAttribute).setXYZ(m.count,B.r,B.g,B.b);m.count++;used+=tris[kind];if(H.west!==null&&x<H.west)westUsed+=tris[kind];pieces++;return true;}
+ /** A patch further off: one piece for all of it. */
+ function lump(f:Field,p:Patch,budget:number):void{
+  const d=f.distance(p.x,p.z);if(d<2||f.lift(p.x,p.z)>-.45||distanceToLandableDeck(p.x,p.z)<4)return;const b=H.boostAt(p.x,p.z);if(b.clear||b.lane||(H.west!==null&&p.x<H.west&&westUsed>REEF.west))return;
+  const m=meshes.mass;if(used+tris.mass>budget||m.count>=REEF.maxPieces)return;const near=Math.min(d,f.distance(p.x-p.c*p.a*.7,p.z-p.s*p.a*.7),f.distance(p.x+p.s*p.b,p.z-p.c*p.b),f.distance(p.x-p.s*p.b,p.z+p.c*p.b)),depth=uwDepthAt(near,REEF.floor),y=Math.min(1.1+p.b*.42,(depth-REEF.top)/tall.mass);if(y<.4)return;
+  P.set(p.x,UW_SURFACE-uwDepthAt(d,REEF.floor)-.05,p.z);Q.setFromAxisAngle(UP,Math.atan2(-p.s,p.c));V.set(p.a*.86,y,p.b*.9);m.setMatrixAt(m.count,M.compose(P,Q,V));const F=FAMILIES[p.fam],B=F[hash(p.i,p.j,11)<.6?1:2];m.setColorAt(m.count,C.copy(F[0]));(m.geometry.getAttribute('aB') as T.InstancedBufferAttribute).setXYZ(m.count,B.r,B.g,B.b);m.count++;used+=tris.mass;pieces++;if(H.west!==null&&p.x<H.west)westUsed+=tris.mass;}
  return {bed,meshes,tris,patches:list,get pieces(){return pieces;},get used(){return used;},
   scatter(f:Field,cx:number,cz:number,radius:number,row:number){
    const c=REEF.cell,n=Math.ceil(radius/c)+1,ci=Math.round(cx/c),cj=Math.round(cz/c),budget=REEF.budget[row<1?0:1];list.length=0;used=westUsed=pieces=0;for(const k of REEF_KINDS)meshes[k].count=0;px.fill(0);
    for(let j=cj-n;j<=cj+n;j++)for(let i=ci-n;i<=ci+n;i++){const p=get();if(!patchAt(f,i,j,p))continue;p.far=Math.hypot(p.x-cx,p.z-cz);if(p.far>radius+6)continue;list.push(p);}
    list.sort((a,b)=>a.far-b.far);const x0=cx-N/2,z0=cz-N/2;for(const p of list)splat(p,x0,z0);uReefAt.value.set(x0,z0);map.needsUpdate=true;
    // first the heart of every patch, then the near ones are filled up
-   const size=(p:Patch)=>Math.max(3,Math.round(p.a*p.b*(p.sort===0?1.6:p.sort===3?1.1:.8)));
-   for(const p of list)if(p.far<radius)for(let k=0;k<2;k++)grow(f,p,k,size(p),budget*.72);
-   for(const p of list)if(p.far<radius)for(let k=2,t=size(p);k<t;k++)grow(f,p,k,t,budget);
+   const size=(p:Patch)=>Math.max(3,Math.round(p.a*p.b*(p.sort===0?1.6:p.sort===3?.6:.8)));
+   const off=row<1?REEF.off[0]:REEF.off[1];
+   for(const p of list)if(p.far<radius){if(p.sort!==3&&p.sort!==0&&p.far>off)lump(f,p,budget);else for(let k=0;k<2;k++)grow(f,p,k,size(p),budget*.8);}
+   for(const p of list)if(p.far<radius&&(p.far<=off||p.sort===3||p.sort===0))for(let k=2,t=size(p);k<t;k++)grow(f,p,k,t,budget);
    for(const k of REEF_KINDS){const m=meshes[k];m.instanceMatrix.needsUpdate=true;m.instanceColor!.needsUpdate=true;m.geometry.getAttribute('aB').needsUpdate=true;m.visible=m.count>0;if(m.count)m.computeBoundingSphere();}
   },
   dispose(){map.dispose();bed.dispose();coral.dispose();for(const k of REEF_KINDS){meshes[k].geometry.dispose();meshes[k].dispose();}}};
