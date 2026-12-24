@@ -50,8 +50,7 @@ void main(){float a=position.x,D=position.y,H=uWave.x,L=uWave.y;vec3 p=at(a,D),p
  vN=normalize(cross(pd,pa)*uWave.z);vec4 r=rollAt(D,L,uRun.w);if(r.w<.02||D>-1.36)p=vec3(1.74*H,-1.,uWave.z*D*H);
  float low=1.-smoothstep(.45,.80,r.w),x=p.x/H,y=p.y/H;
  // how deep in the tunnel: the end of it stands in the shade of the roof, darkest next to the wall
- float in_=smoothstep(-L-.3,-L-1.7,D)*smoothstep(-L-3.8,-L-2.7,D)*(1.-smoothstep(1.35,1.75,x))*(1.-smoothstep(.85,1.05,y));
-
+ float in_=smoothstep(-1.45,-1.9,D)*smoothstep(-L-3.8,-L-2.7,D)*(1.-smoothstep(1.50,1.72,x))*(1.-smoothstep(.85,1.05,y));
  vI=vec4(uRun.z+p.z,a*3.*H*min(r.w*1.3+.2,1.)-uRun.x*uPace*mix(.5,1.5,1.-low),D,y);vJ=vec4(in_,low,sin(clamp(a,0.,1.)*3.14159),smoothstep(-1.36,-1.9,D));
  // seen from the front the mass turns round the middle of the tunnel like a wheel: up the wall, over, down with the lip
  float tn=uRun.x*uPace*.55+1.7*length(p.xy-vec2(.66,.28)*H)/H,cs=cos(tn),sn=sin(tn);vec2 e=p.xy-vec2(.66,.28)*H;vR=vec2(cs*e.x-sn*e.y,sn*e.x+cs*e.y);
@@ -68,7 +67,7 @@ void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N0=normal
  float d=web*.62+h*.5-cut*.82,w=max(fwidth(d),.02);float al=smoothstep(-w,w*1.5,d-.02);if(al<.2)discard;
  vec3 c=foamLight(N,V,mix(.6,h,smoothstep(0.,.25,d)),(1.-smoothstep(0.,.22,d))*.6,0.);
  // the end of the tunnel stands in the shade: dark water between turning heaps, their crowns catch what comes in through the way out, most of it low on the lip's side
- if(vJ.x>.01){float glow=1.-smoothstep(.0,.85,length(vP.xy/uWave.x-vec2(.92,.26))),v=.30+.62*(f.b-.5)+.34*(g.b-.5)+.30*(dot(N,normalize(vec3(.45,.75,.35)))-.55)+.34*glow-.30*smoothstep(.45,.95,rad);
+ if(vJ.x>.01){float glow=1.-smoothstep(.0,.85,length(vP.xy/uWave.x-vec2(.92,.26))),v=.30+.62*(f.b-.5)+.34*(g.b-.5)+.30*(dot(N,normalize(vec3(.45,.75,.35)))-.55)+.34*glow-.30*smoothstep(.45,.95,rad)+.30*smoothstep(-uWave.y-1.9,-uWave.y+.4,vI.z);
   vec3 e=mix(mix(uDeep,uBody,.30)*.52,mix(uBody,uShade,.45)*.62,smoothstep(.04,.26,v));e=mix(e,mix(uShade,uFoam,.22)*.92,smoothstep(.26,.48,v));e=mix(e,uFoam*mix(vec3(1.),uSunCol,.18),smoothstep(.50,.82,v)*.92);c=mix(c,e,vJ.x);}
  // thin foam lets the water through
  c=mix(mix(uBody,uShade,.45),c,smoothstep(.0,.20,d)*.8+.2);
@@ -104,12 +103,12 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
   float life=(kind<1.5?mix(.75,1.15,aSeed.y):kind<2.5?mix(1.1,1.8,aSeed.y):mix(1.2,1.9,aSeed.y))*q/uPace,n=t/life+aSeed.x*17.,u=fract(n),age=u*life,h=fract(sin(floor(n)*12.98+aSeed.z*78.2)*4375.85),h2=fract(h*57.3),h3=fract(h*913.7);
   float ht,wd,lean,D,al=1.;vec2 b;float up=1.-pow(1.-2.1*u,2.);up=max(up,.0);
   if(kind<1.5){float side=kind<.5?-1.:1.;D=-1.45-h*h*(L+1.);float power=mix(.35,1.,smoothstep(-L-2.,-2.2,D))*mix(.5,1.,uRun.w);D-=age*vp/H;
-   ht=(kind<.5?mix(.22,.58,h2*h2):mix(.45,1.15,h2*h2))*power*H;b=vec2(kind<.5?1.44-.10*h3:1.78+.16*h3,-.09);wd=(ht*(.34+.40*u)+.05*H)*(.4+.6*max(up,0.));lean=side*(.25+.7*u)*ht*(.5+h3);al=1.-smoothstep(.40,.92,u);}
+   ht=(kind<.5?mix(.22,.58,h2*h2):mix(.45,1.15,h2*h2))*power*H;b=vec2(kind<.5?1.56-.08*h3:1.78+.16*h3,-.09);wd=(ht*(.34+.40*u)+.05*H)*(.4+.6*max(up,0.));lean=side*(.15+.55*u)*ht*(.4+h3);al=1.-smoothstep(.40,.92,u);}
   else if(kind<2.5){D=-L-2.6-h*8.-age*vp/H*.8;vec4 r=rollAt(D,L,uRun.w);float a=3.14159*(.25+.6*h3);ht=mix(.25,.70,h2*h2)*H*smoothstep(.1,.5,r.w);b=vec2(r.x-cos(a)*r.z*.7,r.y+sin(a)*r.w*.72);wd=ht*(.6+.5*u)+.08*H;lean=(.15+.5*u)*ht;al=1.-smoothstep(.4,1.,u);}
   else{D=-L-1.9+u*(1.4+1.6*h3);b=vec2(.62+.45*(h2-.5),.36+.3*(h3-.4)+.12*u);ht=H*mix(.14,.42,sqrt(u))*(.7+.6*h2);wd=ht;lean=0.;up=1.;al=.30*smoothstep(0.,.2,u)*(1.-u)*(1.-u*.4);}
   vec3 c=vec3(b*H,dir*D*H),wc=(modelMatrix*vec4(c,1.)).xyz,V=cameraPosition-wc;float far=length(V);V/=far;vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=kind>2.5?cross(V,X):vec3(0.,1.,0.);
   float v=position.y;if(kind>2.5)v=v*2.-1.;float top=ht*max(up,.12);vP=wc+X*position.x*wd*(kind>2.5?1.:.55+.6*v)+Y*v*(kind>2.5?ht:top)+vec3(lean*v*v,-lean*sign(lean)*v*v*.25*u,0.);
-  al*=smoothstep(.35,1.5,far)*step(.02,top);vI=vec4(h,h2,u,al);vK=vec4(kind>2.5?1.:0.,wd/(2.2*max(1.,q)),max(top,ht*.4)/(2.2*max(1.,q)),smoothstep(-1.8,-L-1.2,D)*(1.-smoothstep(1.3,1.7,b.x))*step(-L-3.,D)*.28);vX=X;vZ=V;
+  al*=smoothstep(.35,1.5,far)*step(.02,top);vI=vec4(h,h2,u,al);vK=vec4(kind>2.5?1.:0.,wd/(2.2*max(1.,q)),max(top,ht*.4)/(2.2*max(1.,q)),smoothstep(-1.8,-L-1.2,D)*(1.-smoothstep(1.3,1.7,b.x))*step(-L-3.,D)*.0);vX=X;vZ=V;
   gl_Position=al<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);return;}
  float life=mix(.7,1.5,aSeed.y),n=t/life+aSeed.x*17.,u=fract(n),age=u*life,h=fract(sin(floor(n)*12.98+aSeed.z*78.2)*4375.85),h2=fract(h*57.3),h3=fract(h*913.7);vec3 p,v;float D,size;
  if(kind<4.5){D=mix(-1.5,.7,h);float b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f);int s=int(i+.5);vec4 c=mix(texelFetch(uWaveTab,ivec2(49,s),0),texelFetch(uWaveTab,ivec2(49,s+1),0),g);
@@ -129,7 +128,7 @@ void main(){
  if(round_>.5){float y=v*2.-1.;d=1.-length(vec2(x,y))-.55*(1.-h)-.1*u;}
  else{// every burst has its own fingers: how high the water stands at this place of it
   float fing=textureLod(uFoamTex,vec2(x*.16*(1.+vI.y)+vI.x,vI.y),2.).b*.75+textureLod(uFoamTex,vec2(x*.42+vI.y,vI.x+u*.05),2.).b*.45;
-  float top=(.42+1.05*fing)*(1.-x*x*x*x)*(1.-.35*x*x);d=(top-v)*.9-.34*(1.-h)*(.25+v)-(.34*(1.-g.a)+.22)*u*(.4+v)+.10;d*=smoothstep(1.,.7,abs(x));}
+  float top=(.42+1.05*fing)*(1.-x*x*x*x)*(1.-.35*x*x);d=(top-v)*.9-.34*(1.-h)*(.25+v)-(.34*(1.-g.a)+.22)*u*(.4+v)-.26*(.6-g.a)*(.3+v)+.08;d*=smoothstep(1.,.7,abs(x));}
  float al=smoothstep(0.,mix(.34,.55,round_),d)*vI.w*(round_>.5?1.:smoothstep(.02,.40,v+.30*(1.-x*x)-.16)*.96);if(al<.012)discard;
  vec3 V=normalize(vZ),Y=normalize(cross(V,vX));vec2 b=vec2(x*.75,(round_>.5?v*2.-1.:v*1.1-.35)*.8)+(f.xy-.5)*.8+(g.xy-.5)*.4;vec3 N=normalize(vX*b.x+Y*b.y+V*.75);
  vec3 c=foamLight(N,V,h,(1.-smoothstep(0.,.35,d))*.9,vK.w);gl_FragColor=vec4(mix(c,mix(uLow,uBody,.45),haze(distance(cameraPosition,vP))),al);
