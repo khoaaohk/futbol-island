@@ -22,7 +22,7 @@ import type {SurfRoom} from './islandRoom';
 
 /** The Surf button stands beside you, not on your head. */
 const PILL={x:SPOTS.gate.x+2.1,z:SPOTS.gate.z} as const;
-const CHECK_MS=250,SEE=370,/** m round a pill's spot */REACH={gate:4.2,home:2.6},SEA_Y=-.43,/** m */FLYER_SHORT=46;
+const CHECK_MS=250,SEE=370,/** m round a pill's spot */REACH={gate:4.2,home:2.6},SEA_Y=-.43,/** m */FLYER_SHORT=46,/** the arrival camera looks this way (Town: from x + 18, z + 30) */FLYER_X=.51,FLYER_Z=.86;
 /** Where a deck point is in the world. */
 export const deckToWorld=(x:number,z:number)=>({x:POINT.x+x,z:POINT.z+z});
 /** The ocean's sheet reaches SURF_NORTH further north; its ripples keep their size and their place. */
@@ -34,7 +34,7 @@ export function stretchOcean(scene:T.Object3D):boolean{const o=scene.getObjectBy
 
 export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const edge=createEdge(),{scene,obs}=ports,offDeck=registerLandableDeck({id:'surf-point',x:POINT.x,z:POINT.z,w:POINT.w,d:POINT.d,yaw:0,height:POINT.y,heightAt:edge.height,floating:true}),places=DISTRICTS as unknown as Record<string,{name:string;subtitle:string;x:number;z:number}>;
- places.surf={name:'The Point',subtitle:'',x:POINT_ARRIVAL.x,/* a flyer stays in the air (travelArrival.ts): short of the deck, so it lies in view ahead and not under the feet */get z(){return POINT_ARRIVAL.z+(ports.fly?.()?FLYER_SHORT:0);}};places['surf-beach']={name:'North Beach',subtitle:'',...BEACH_ARRIVAL};
+ places.surf={name:'The Point',subtitle:'',/* a flyer stays in the air (travelArrival.ts): short of the deck, so it lies in the middle of the view and not under the feet */get x(){return POINT_ARRIVAL.x+(ports.fly?.()?FLYER_SHORT*FLYER_X:0);},get z(){return POINT_ARRIVAL.z+(ports.fly?.()?FLYER_SHORT*FLYER_Z:0);}};places['surf-beach']={name:'North Beach',subtitle:'',...BEACH_ARRIVAL};
  const mine=SOLID.map(s=>({...deckToWorld(s.x,s.z),w:s.w,d:s.d,...(s.r?{cornerRadius:s.r}:{})}));obs?.push(...mine);
  stretchOcean(scene);const newSea=SEA_SURF.m?.SEA_SURF_UNIFORMS.uSfAt.value;newSea?.set(POINT.x,POINT.z,POINT.w/2,POINT.d/2);/* sea_surf: the reef, the lace round the deck and the swell are drawn by the ocean itself: no sheet of its own, one draw less */
  // --- what is seen
