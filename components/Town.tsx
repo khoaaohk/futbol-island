@@ -1150,7 +1150,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>openSea.dispose());
     // The ray lesson (seaLifeAreas.ts RAY_LESSONS): once per ray kind per visit, the first time a swimmer spots that kind.
     const raysTaught=new Set<string>();let rayLessons=0;const reefHints=createReefHints();
-    const rideFriends=[...world.mantas.friends,world.whaleShark.friend,...openSea.friends],animalRides=createAnimalRides(()=>rideFriends),ridePromptPoint={x:0,z:0,yaw:0},rideSteer={x:0,z:0},dartPoint={x:0,z:0,yaw:0},ridePromptV=new T.Vector3();let ridePromptShown=false,ridePromptKind='',rideSeat=0;/* 0..1: the rider's root lifted onto the animal's back (RIDE_SEAT_LIFT, eased at RIDE_RISE) */
+    const /* Dec 24 2026 (owner: you ride your own vehicles under water now): no animal offers a ride any more, so no Hang on! prompt; they only swim */animalRides=createAnimalRides(()=>[]),ridePromptPoint={x:0,z:0,yaw:0},rideSteer={x:0,z:0},dartPoint={x:0,z:0,yaw:0},ridePromptV=new T.Vector3();let ridePromptShown=false,ridePromptKind='',rideSeat=0;/* 0..1: the rider's root lifted onto the animal's back (RIDE_SEAT_LIFT, eased at RIDE_RISE) */
     disposers.add(()=>{if(animalRides.riding)animalRides.letGo('gone');});
     // The ride's sound (islandSound.ts rideCue): a rushing-water bed while held; Let go / the lap's end swells it as the animal darts off.
     const rideSound=(cue:'ride-start'|'ride-stop'|'ride-dart',gain=1)=>document.dispatchEvent(new CustomEvent('fi2-job-cue',{detail:{cue,gain}}));
