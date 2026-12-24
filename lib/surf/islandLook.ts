@@ -10,7 +10,7 @@ import {comicKeepTargetAlpha} from '../graphics/comicLook';
 /** Deck metres: x east, z south, y above the deck floor; the middle of the deck is 0, 0. */
 const HX=POINT.w/2,HZ=POINT.d/2;
 /** The gate to the water in the middle of the north side: walk up to it to surf. */
-export const SPOTS={gate:{x:1,z:-HZ+1.5},home:{x:7.6,z:HZ-1.7},ball:{x:-6.2,z:2.6},/** in the water: where the ride begins */start:{x:2,z:-16}} as const;
+export const SPOTS={gate:{x:1,z:-HZ+1.5},ball:{x:-6.2,z:2.6},/** in the water: where the ride begins */start:{x:2,z:-16}} as const;
 /** What stops feet, deck metres. */
 export const SOLID:readonly {x:number;z:number;w:number;d:number;r?:number}[]=[
  {x:-1.6,z:-HZ+.45,w:.4,d:.4,r:.2},{x:3.6,z:-HZ+.45,w:.4,d:.4,r:.2},{x:6.7,z:-HZ+.6,w:5.2,d:.7},{x:-6.4,z:-HZ+2.7,w:3,d:.7},
@@ -50,12 +50,12 @@ export function pointGeometry(){const p=new Parts();
  {const N=34,W=POINT.w/N;for(let i=0;i<N;i++){const cut=[-HZ,-HZ+1.6+(i*5%7)*.62,-HZ+6.2+(i*3%7)*.55,-HZ+10.4+(i*4%5)*.5,HZ];for(let k=0;k<4;k++){const a=cut[k]+.018,b=cut[k+1]-.018;p.add(new T.PlaneGeometry(W-.045,b-a),-HX+(i+.5)*W,.0,(a+b)/2,WOOD[(i*7+k*5+(i>>2))%4],{x:-Math.PI/2});}}}
  p.box(0,.02,-HZ+.12,POINT.w,.12,.2,CREAM);for(const s of [-1,1])p.box(s*(HX-.1),.02,0,.2,.12,POINT.d,CREAM);p.box(-3,.02,HZ-.12,14,.12,.2,CREAM);
  for(let i=0;i<7;i++)for(const s of [-1,1])p.add(new T.TorusGeometry(.3,.13,6,12),-8.4+i*2.8,-.5,s*(HZ-.02),INK);
- // steps into the water, south and west
- for(let i=0;i<4;i++){p.box(6,-.18-i*.3,HZ+.2+i*.3,3,.1,.34,WOOD[i]);p.box(-HX-.2-i*.3,-.18-i*.3,2,.34,.1,2.4,WOOD[(i+2)%4]);}
- // hand rails: a foot plate and a post on the deck, one bar that goes down with the steps, a post in the water; the same at both stairs
+ // steps into the water, south, west and east (owner, Dec 24 2026)
+ for(let i=0;i<4;i++){p.box(6,-.18-i*.3,HZ+.2+i*.3,3,.1,.34,WOOD[i]);p.box(-HX-.2-i*.3,-.18-i*.3,2,.34,.1,2.4,WOOD[(i+2)%4]);p.box(HX+.2+i*.3,-.18-i*.3,1,.34,.1,2.4,WOOD[(i+1)%4]);}
+ // hand rails: a foot plate and a post on the deck, one bar that goes down with the steps, a post in the water; the same at all stairs
  const rail=(x:number,z:number,dx:number,dz:number)=>{p.box(x,.05,z,.3,.06,.3,CORAL);p.rod(x,.5,z,.06,1,CREAM);p.add(new T.SphereGeometry(.1,8,6),x,1.03,z,GOLD);const ex=x+dx*1.75,ez=z+dz*1.75;p.rod(ex,-.45,ez,.055,1.5,CREAM);p.add(new T.SphereGeometry(.08,8,6),ex,.32,ez,GOLD);
   const L=Math.hypot(1.75,.66),t=Math.atan2(.66,1.75);p.box(x+dx*.875,.64,z+dz*.875,dx?L:.09,.09,dz?L:.09,CORAL,dz?{x:t}:{z:dx<0?t:-t});p.box(x+dx*.875,.26,z+dz*.875,dx?L:.06,.06,dz?L:.06,CREAM,dz?{x:t}:{z:dx<0?t:-t});};
- for(const s of [-1,1]){rail(6+s*1.6,HZ-.25,0,1);rail(-HX+.25,2+s*1.35,-1,0);}
+ for(const s of [-1,1]){rail(6+s*1.6,HZ-.25,0,1);rail(-HX+.25,2+s*1.35,-1,0);rail(HX-.25,1+s*1.35,1,0);}
  // things left on the deck, all flat or at its very edge, so nobody walks into them: a striped towel with a book on tactics, a coil of rope, a life ring on the hull, a cool box and a wax tin under the bench
  for(let i=0;i<7;i++)p.add(new T.PlaneGeometry(.3,1.9),-4.4+i*.3,.016,-HZ+4.75,i%2?CREAM:SEA,{x:-Math.PI/2});p.box(-3.9,.045,-HZ+4.3,.34,.06,.46,GREEN,{y:.4});p.box(-3.9,.08,-HZ+4.3,.2,.012,.02,'#ffffff',{y:.4});
  for(let i=0;i<4;i++)p.add(new T.TorusGeometry(.38-.03*(i%2),.045,5,14),8.9,.05+i*.075,-HZ+2.6,i%2?'#d9b27c':'#e8c896',{x:Math.PI/2});
