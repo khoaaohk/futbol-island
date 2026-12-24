@@ -28,3 +28,6 @@ export const shown=(g:{low:number;high:number}):0|.5|1=>g.low>DIP.clear?0:g.high
 export function createRise(){let idle=0,held=0,last=0,wasTop=true;
  return(dt:number,s:{top:boolean;up:number;fast:boolean;shallow:boolean;steers:boolean})=>{const fresh=s.up>0&&last<=0&&wasTop&&s.top;held=s.top&&s.up>0?held+dt:0;/* a held way down, a quick racer or somebody steering along the top stays down there longer */idle=s.top&&s.up>=0&&!s.fast?idle+dt*(s.steers?.5:1):0;last=s.up;wasTop=s.top;
   return fresh||held>=DIP.hold||idle>=DIP.idle||s.shallow;};}
+/** From one place of the lens to another (0..1) going ROUND the player, never through: he stays in the middle all the way. Writes `o`. */
+export function round(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number},k:number,me:{x:number;z:number},o:{x:number;y:number;z:number}){const ax=a.x-me.x,az=a.z-me.z,bx=b.x-me.x,bz=b.z-me.z,ra=Math.hypot(ax,az),rb=Math.hypot(bx,bz);let p=Math.atan2(ax,az),q=Math.atan2(bx,bz);/* out of your own eyes there is no side */if(ra<.8)p=q;if(rb<.8)q=p;
+ const t=p+Math.atan2(Math.sin(q-p),Math.cos(q-p))*k,r=ra+(rb-ra)*k;o.x=me.x+Math.sin(t)*r;o.y=a.y+(b.y-a.y)*k;o.z=me.z+Math.cos(t)*r;return o;}

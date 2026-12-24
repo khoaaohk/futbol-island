@@ -20,7 +20,8 @@ import {mountUnder as mountPage} from './page';
 import type {OnIsle,UnderWorld} from './underWorld';
 import {duck,give,had} from './isle';
 import {createReefLife} from './reefLife';
-import {createRise,DIP,ease,freeSpot,glass,ORIGIN,SEA_LEVEL,seaHere,shown} from './isleSeam';
+import {CAM_VIEW_KEY,VIEWS,type EyeView} from './isleViews';
+import {createRise,DIP,ease,freeSpot,glass,ORIGIN,round,SEA_LEVEL,seaHere,shown} from './isleSeam';
 
 type Phase='making'|'ready'|'in'|'play'|'rise'|'out'|'gone';
 /** ms of work a picture while getting ready. */
@@ -42,11 +43,13 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  const from={p:new T.Vector3(),q:new T.Quaternion(),fov:40},p=new T.Vector3(),e0=new T.Euler(),e1=new T.Euler(),off=new T.Vector3(),F=new T.Vector3(),R=new T.Vector3(),V=new T.Vector3(),one=new T.Vector3(1,1,1),rise=createRise();
  let keep=false,k=0,glassNow:0|.5|1=0,clock=0,sent=0,deepest=0,played=0;
  const near=(a:number,b:number)=>{let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d;};
+ /** The view is the island's too: the one you chose there goes down with you, the one you choose below comes up with you. */
+ type Cam={view:string;setView(v:string,instant?:boolean):void;orbitBy(rad:number,held:boolean):void};const cam=()=>(globalThis as unknown as {__fiCV?:{d:Cam}}).__fiCV?.d,views={get:():EyeView=>{const v=cam()?.view as EyeView;return VIEWS.includes(v)?v:'behind';},set(v:EyeView){try{localStorage.setItem(CAM_VIEW_KEY,v);}catch{/* not remembered */}cam()?.setView(v,true);}};
  const lens=(c:T.PerspectiveCamera,dt:number)=>{clock+=dt;if(moved){c.fov=moved;moved=0;c.updateProjectionMatrix();}
   if(phase==='in'||phase==='out'||phase==='play'&&k<1){t+=Math.min(dt,.05);
    if(phase!=='play'){town.updateMatrixWorld();town.matrixWorld.decompose(from.p,from.q,one);from.p.x-=ORIGIN.x;from.p.y-=SEA_LEVEL;from.p.z-=ORIGIN.z;from.fov=town.fov;}
    k=phase==='out'?1-ease((t-DIP.settle)/DIP.out):ease(t/DIP.in);if(calm)k=phase==='out'?(t<DIP.settle?1:0):t<DIP.dive+.5?0:1;
-   if(k<1){p.lerpVectors(from.p,c.position,k);e0.setFromQuaternion(from.q,'YXZ');e1.setFromQuaternion(c.quaternion,'YXZ');e0.set(e0.x+(e1.x-e0.x)*k,e0.y+near(e0.y,e1.y)*k,e0.z+near(e0.z,e1.z)*k,'YXZ');c.position.copy(p);c.quaternion.setFromEuler(e0);const f=from.fov+(c.fov-from.fov)*k;moved=c.fov;c.fov=f;c.updateProjectionMatrix();}}
+   if(k<1){round(from.p,c.position,k,world!.state,p);e0.setFromQuaternion(from.q,'YXZ');e1.setFromQuaternion(c.quaternion,'YXZ');e0.set(e0.x+(e1.x-e0.x)*k,e0.y+near(e0.y,e1.y)*k,e0.z+near(e0.z,e1.z)*k,'YXZ');c.position.copy(p);c.quaternion.setFromEuler(e0);const f=from.fov+(c.fov-from.fov)*k;moved=c.fov;c.fov=f;c.updateProjectionMatrix();}}
   if(phase==='in'||phase==='out'){const ty=Math.tan(c.fov*Math.PI/360),tx=ty*c.aspect;c.getWorldDirection(F);R.set(1,0,0).applyQuaternion(c.quaternion);V.set(0,1,0).applyQuaternion(c.quaternion);glassNow=shown(glass(c.position.y,F.y,R.y,V.y,tx,ty));if(calm)glassNow=k>0?1:0;hold=glassNow===0&&!keep;}
   else if(phase==='play'||phase==='rise')below(dt);};
  /** The sea's own lens keeps its opening for itself (eye.ts): given back after each picture. */let moved=0;
@@ -61,13 +64,13 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  // ---- The sea and its page.
  const host=document.createElement('div');host.setAttribute('data-under-host','');document.body.appendChild(host);
  const hour=comicTimeOverride()??readTimeOfDay(),heat=sea.heat.tier,start={x:sea.at.x-ORIGIN.x,z:sea.at.z-ORIGIN.z,yaw:body?.rotation.y??0};
- const on:OnIsle={reefs:h=>createReefLife(h,sea,calm),renderer:face,start,bite,small,lens,ratio(want){if(phase==='play'||phase==='rise')setRatio(want);return renderer.getPixelRatio();}};
+ const on:OnIsle={view:v=>views.set(v),reefs:h=>createReefLife(h,sea,calm),renderer:face,start,bite,small,lens,ratio(want){if(phase==='play'||phase==='rise')setRatio(want);return renderer.getPixelRatio();}};
  let world:UnderWorld|null=null;const page=mountPage(host,{isle:{on,canvas:renderer.domElement,hour,tier:heat>=3?2:heat>=2?1:undefined,had:had(sea).map(id=>id.replace(/^ball-crate:/,'')),up:()=>up(),found(id){const [a,b]=HOME_FINDS.includes(id)?['ball-crate',id]:id.split(':');return b?give(sea,a,b):0;}}});
  void page.world.then(async w=>{if(phase==='gone')return;if(!w){dispose();return;}/* the overlay's own program */await bite(()=>calmly(()=>{(plainCompile(renderer) as unknown as (...a:unknown[])=>unknown).call(renderer,flat,flatCam);}));for(let i=0;i<4;i++)await bite(()=>{});if(phase as Phase==='gone')return;await bite(()=>small(()=>{const s=new T.FramebufferTexture(4,4);renderer.copyFramebufferToTexture(s,zero);mat.uniforms.s.value=s;calmly(()=>{renderer.autoClear=false;plain(flat,flatCam);});mat.uniforms.s.value=null;s.dispose();}));if(phase as Phase==='gone')return;world=w;phase='ready';stats.make=performance.now()-stats.born;if(waiting)dive();void w.later().then(()=>{stats.all=performance.now()-stats.born;});});
  // ---- Down.
  let cover:(()=>void)|null=null,css:HTMLStyleElement|null=null,ratioWas=1,freeTurn:(()=>void)|null=null,dived=false,begun=0,sx=0,sz=0;
  function dive(){if(phase!=='ready'||!world||!seaHere(sea.at.x,sea.at.z))return false;if(!world.ready&&!waiting&&world.hole<20)return false;
-  waiting=false;sure();const W=world;W.setHour(comicTimeOverride()??readTimeOfDay(),true);W.near(sea.seen.x-ORIGIN.x,sea.seen.z-ORIGIN.z,body?.rotation.y??0);W.travel.cut('swim');page.wake();off.copy(town.position).sub(p.set(sea.seen.x,0,sea.seen.z));ratioWas=renderer.getPixelRatio();
+  waiting=false;sure();const W=world;W.setHour(comicTimeOverride()??readTimeOfDay(),true);W.near(sea.seen.x-ORIGIN.x,sea.seen.z-ORIGIN.z,body?.rotation.y??0);W.travel.cut('swim');W.setView(views.get());page.wake();off.copy(town.position).sub(p.set(sea.seen.x,0,sea.seen.z));ratioWas=renderer.getPixelRatio();
   if(sea.water.diveActive){/* already under, on the island's own short dive */W.state.y=-Math.max(.9,sea.water.state.dive);W.state.atTop=false;dived=true;W.cast.meet(W.uniforms.uTime.value,W.state);}else{dived=false;duck(sea);}
   t=0;k=0;clock=0;begun=performance.now();stats.worst=0;stats.both=0;moved=0;phase='in';sea.wake();watch();return true;}
  /** The lens is under water: the island goes to sleep, the sea's own loop and buttons take over. */
@@ -89,7 +92,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  function up(){if(phase!=='play')return;phase='rise';begun=performance.now();}
  const free=(x:number,z:number)=>{if(distanceToLandableDeck(x,z)<1.6)return false;sea.probe.sample(x,z,0,true);return !sea.probe.land&&sea.probe.depth>=DIP.stand&&sea.allow(x,z);};
  function surface(){const W=world!,S=W.state;W.stop();W.sealed=false;removeEventListener('resize',turned);phase='out';const at=freeSpot(S.x+ORIGIN.x,S.z+ORIGIN.z,free)??{x:sea.at.x,z:sea.at.z};sea.probe.sample(at.x,at.z,0,true);sx=S.x;sz=S.z;
-  sure();t=0;k=1;setRatio(ratioWas);W.resize();/* the same view again at once, whatever the glass says */keep=true;try{W.step(1e-4);}finally{keep=false;}W.input.x=W.input.y=0;W.input.hold=false;page.leave();place(at.x,at.z);if(body){body.rotation.y=S.yaw;}town.position.set(at.x,0,at.z).add(off);t=0;k=1;begun=performance.now();stats.worst=0;last=0;
+  sure();t=0;k=1;setRatio(ratioWas);W.resize();/* the same view again at once, whatever the glass says */keep=true;try{W.step(1e-4);}finally{keep=false;}W.input.x=W.input.y=0;W.input.hold=false;page.leave();{/* the island looks the way you looked below */const v=views.get();if(v==='behind'||v==='eye'){town.getWorldDirection(F);cam()?.orbitBy(near(W.heading,Math.atan2(F.x,F.z)),false);}}place(at.x,at.z);if(body){body.rotation.y=S.yaw;}town.position.set(at.x,0,at.z).add(off);t=0;k=1;begun=performance.now();stats.worst=0;last=0;
   {/* you float already: the island's swimmer too, no second way up */const w=sea.water;w.surfaceDive();w.state.rootY+=w.state.dive;w.state.dive=0;w.state.under=Math.min(w.state.under,.01);}const c=cover;cover=null;c?.();sea.wake();watch();}
  /** The water line is off the glass: the island's own buttons and keys again. */
  function home(){if(!css)return;css.remove();css=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');slot.i=false;freeTurn?.();freeTurn=null;}

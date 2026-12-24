@@ -16,7 +16,7 @@ import {BALL_IDS,keep,readKept} from './saves';
 import {createHud,HUD_BODY,HUD_CSS,HUD_HTML} from './hud';
 import {createSeaMapView} from './seaMapView';
 import {CHART_CSS,createChart,seaFile} from './seaChart';
-import {EYE_VIEWS,viewIn,type EyeView} from './eye';
+import {EYE_VIEWS,type EyeView} from './eye';
 import {wayOf} from './travel';
 import {PIECE} from './seaRegions';
 import type {Piece} from './tile';
@@ -85,11 +85,11 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
  /** What a button did: its sound, and once what it is good for on the pitch. */
  const did=(id:ActId,power:number)=>{const tell=(a:string,b:string)=>{if(once('did-'+id))speak(a,b,3000,true);};
   if(id==='kick')sound.kick(.35+.65*power);else if(id==='fire'){sound.kick(1);tell('Into the space','Aim where a teammate will be, not where they are.');}else if(id==='boost')sound.rush();
-  else if(id==='roll'){sound.rush(.5);tell('Body feint','One quick turn, and your marker goes the wrong way.');}else if(id==='brake')tell('Stop, look, go','Slow down, find the gap, then burst away.');
+  else if(id==='roll'){sound.rush(.5);tell('Body feint','One quick turn, and your marker goes the wrong way.');}
   else if(id==='ping'){sound.ping();const s=w!.state;map.ping(s.x,s.z);tell('Scan first','What is near now shows on your map.');}else if(id==='lamp')sound.tap();};
  // ---- Buttons, stick, look-round finger, map, camera button (hud.ts).
- const keys=new Set<string>(),touch=root.querySelector('.ud-map') as HTMLElement,map=createSeaMapView(touch,{origin:ORIGIN,piece:PIECE}),hud_=createHud(root,{mode(){const m=w!.nextWay();label();return m;},view(){w?.nextView();},views:()=>{const way=w?.travel.goal??'swim',v=w?.view??'behind';return EYE_VIEWS.filter(e=>viewIn(e.id,way)===e.id).map(e=>({id:e.id,name:e.name,on:e.id===v}));},pick(id){w?.setView(id as EyeView);},
-  press:id=>!!w&&w.press(id),release(id){w?.release(id);},steer(x,y,hold){if(!w)return;if(hold&&(x||y))taught=true;w.input.x=x;w.input.y=y;w.input.hold=hold;if(!hold)read();},rise(v){if(w)w.input.rise=v;},look(a,b){w?.orbit(a,b);},wake(){if(!w)return false;sound.wake();if(!root.hasAttribute('data-dive'))go();return root.hasAttribute('data-dive');},map(){},chart(){if(w&&root.hasAttribute('data-dive'))void chart.open();}},m=>wayOf(m).name);
+ const keys=new Set<string>(),touch=root.querySelector('.ud-map') as HTMLElement,map=createSeaMapView(touch,{origin:ORIGIN,piece:PIECE}),hud_=createHud(root,{mode(){const m=w!.nextWay();label();return m;},view(){if(w)o.isle?.on.view?.(w.nextView());},views:()=>{const v=w?.view??'behind';return EYE_VIEWS.map(e=>({id:e.id,name:e.name,on:e.id===v}));},pick(id){w?.setView(id as EyeView);o.isle?.on.view?.(id as EyeView);},
+  press:id=>!!w&&w.press(id),release(id){w?.release(id);},steer(x,y,hold){if(!w)return;if(hold&&(x||y))taught=true;w.input.x=x;w.input.y=y;w.input.hold=hold;if(!hold)read();},rise(v){if(w)w.input.rise=v;},look(a,b){w?.orbit(a,b);},reset:()=>!!w?.resetView(),wake(){if(!w)return false;sound.wake();if(!root.hasAttribute('data-dive'))go();return root.hasAttribute('data-dive');},map(){},chart(){if(w&&root.hasAttribute('data-dive'))void chart.open();}},m=>wayOf(m).name);
  const kept=readKept(),visited=new Set<string>(SEA_NAMES.filter(p=>kept.places.includes(p.id)).map(p=>p.name)),store=()=>keep(w?.got??[],SEA_NAMES.filter(p=>visited.has(p.name)).map(p=>p.id)),
   count=()=>{balls.toggleAttribute('data-got',found>0);balls.nextElementSibling!.textContent=found+' of '+BALLS_IN_ALL;balls.parentElement!.setAttribute('aria-label','Lost footballs found: '+found+' of '+BALLS_IN_ALL);},
   chart=createChart(root,{tally:()=>`Found: ${found} of ${BALLS_IN_ALL} footballs, ${1+SEA_NAMES.filter(p=>visited.has(p.name)).length} of ${1+SEA_NAMES.length} places.`,file:(o.base??'/under/')+'sea.bin',places:()=>[{id:'ball-crate',name:'Ball Crate Reef',x:ORIGIN.x,z:ORIGIN.z,seen:true,ball:!!w?.got.has('hidden-ball')},...SEA_NAMES.map(p=>({id:p.id,name:p.name,x:p.x+ORIGIN.x,z:p.z+ORIGIN.z,seen:visited.has(p.name),ball:!!(w?.got.has(p.id+':ball')||w?.got.has(p.id+':hidden-ball'))}))],you:()=>{const s=w!.state;return{x:s.x+ORIGIN.x,z:s.z+ORIGIN.z,yaw:s.yaw};},go(id){w?.guide(id===null?null:id==='ball-crate'?{x:0,z:0}:SEA_NAMES.find(p=>p.id===id)!);},open(on){hud_.drop();keys.clear();if(on)w?.stop();else w?.start();}});

@@ -9,7 +9,7 @@ import {SUB,type Submarine,type Travel} from './drive';
  *  Each boosts to less than the next one's own speed. */
 export const TRAVEL:readonly {id:Travel;name:string;cruise:number;rush:number;/** What it is for, said once. */say:string}[]=[
  {id:'swim',name:'Swimming',cruise:SWIM.top,rush:SWIM.top,say:'The ball is at your feet. Take a close look.'},
- {id:'jet',name:'Water jetpack',cruise:JET.top,rush:JET.rush,say:'Quick turns. Stop, look, then go.'},
+ {id:'jet',name:'Water jetpack',cruise:JET.top,rush:JET.rush,say:'Quick turns. Let go, and you hang still.'},
  {id:'sub',name:'Submarine',cruise:SUB.top,rush:SUB.rush,say:'Endless air. Take it to the deep places.'},
  {id:'manta',name:'Manta racer',cruise:MANTA.top,rush:MANTA.rush,say:'Fast across open water, like a long switch of play.'},
 ];
