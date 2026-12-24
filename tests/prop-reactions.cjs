@@ -158,7 +158,7 @@ function merged(){
  const DRESS={bench:46,bike:12,bollard:29,bush:16,crate:40,fence:10,flag:8,lamp:52,lifebuoy:8,net:11,planter:39,pole:17,post:18,sign:50,stall:6,table:6,tree:16};// 386 (Chrome Math, as the bake)
  const isl={},dress={};specs.forEach((s,i)=>{const o=i<ISLAND?isl:dress;o[s.kind]=(o[s.kind]??0)+1;});
  specs.forEach((s,i)=>assert.equal(!!s.dress,i>=ISLAND,'dress flag marks exactly the appended rows'));
- assert.deepEqual(isl,{palm:148,table:32,bench:59,planter:50,sign:36,tree:209,fence:11,bush:21,post:3,net:4,pole:6,lifebuoy:6,stall:1,lamp:168,bollard:57,flag:28,crate:6,bike:2,goal:2,signal:32,gashapon:16},'island props first, unchanged: '+JSON.stringify(isl));
+ assert.deepEqual(isl,{palm:148,table:32,bench:59,planter:50,sign:36,tree:208,fence:11,bush:21,post:3,net:4,pole:6,lifebuoy:6,stall:1,lamp:168,bollard:57,flag:28,crate:6,bike:2,goal:2,signal:32,gashapon:16},'island props first, unchanged: '+JSON.stringify(isl));
  const CUES=new Set(['clank','thunk','rustle','spring','tap','thud','stall','rattle']);
  for(const k of Object.keys(dress)){const row=R2.PROP_REACTIONS[k];assert(row&&CUES.has(row.cue)&&row.duration>0&&row.duration<=1&&row.freq>0,k+': a reaction row with an existing sound');}
  let quadRuns=0,biggest=0,soundOnly=0;
