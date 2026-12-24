@@ -107,14 +107,14 @@ void main(){
  // the lip is alive: it swells, thins and tears along the crest (only near the tip, where nobody rides)
  float lip=exp(-tip*tip/(.05*H*H))*smoothstep(1.1,2.,b)*(1.-smoothstep(3.1,3.6,b)),wob=sin(z*w6*uBig.w+2.*sin(z*w6*floor(uBig.w*.45)))*.62+sin(z*w6*(2.*uBig.w+1.)+uRun.x*1.3)*.24;// never finer than three columns of the mesh (.1 H): shorter ones turned into a running zigzag
 
- P+=vec3(normalize(tt)*(tip>0.?-1.:1.),0.)*lip*wob*.055*H;
+ P+=vec3(normalize(tt)*(tip>0.?-1.:1.),0.)*lip*wob*.055*H;P.xy+=vec2(1.25,-1.)*q.z*H;/* outwards as it falls: who lies in the water under it keeps the room */
  // where the water of this place is on its way: up the face and round the lip to the tip; behind the wave the open sea slides away
- float front=q.x*H+e+1.6*H*(exp(-max(P.x-1.5*H,0.)/(4.*H))-1.)/* before the wave the water is drawn seawards, faster the nearer; on the wall nothing is added: at the tip both sides must read the same place */,sea=P.x,flow=t>.525?front:mix(sea,q.x*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
+ float front=q.x*H+e+1.6*H*(exp(-max(P.x-1.5*H,0.)/(4.*H))-1.)/* before the wave the water is drawn seawards, faster the nearer; on the wall nothing is added: at the tip both sides must read the same place *//* before broken water plain metres: the length along the curve jumps there and folded the ripples into chevrons */,sea=P.x,ahead=P.x-.1*H+1.6*H*(exp(-max(P.x-1.5*H,0.)/(4.*H))-1.),flow=t>.525?mix(front,ahead,smoothstep(3.02,3.4,b)*smoothstep(1.2,2.4,P.x/H)):mix(sea,q.x*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
  float x=P.x/H,xb=max(-x,0.),back=smoothstep(.47,.36,t),rl=smoothstep(L+1.5,L+3.2,-D);
  float Db=D+xb*uWave.w;
  float trail=back*smoothstep(-1.5,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.014)*smoothstep(-90.,-30.,Db*1.);
- float apron=(1.-back)*smoothstep(.74,.82,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.8,4.6,x))*.70)*smoothstep(-60.,-14.,D);
- float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*smoothstep(.18,.30,t)*smoothstep(.96,.90,t)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
+ float apron=(1.-back)*smoothstep(.74,.82,t)*(smoothstep(1.35,2.4,-D)*max(.72*exp(-pow((x-1.8)/.36,2.))*smoothstep(1.5,1.75,x),1.05*exp(-pow(max(1.56-x,0.)/.24,2.))*smoothstep(2.05,1.7,x)*smoothstep(-L-5.,-L-2.,D))+rl*(1.-smoothstep(1.8,4.6,x))*.62)*smoothstep(-60.,-14.,D);
+ float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*smoothstep(.18,.30,t)*smoothstep(.96,.90,t)*mix(.22,.98,smoothstep(.3,.95,hi))*mix(1.,.55,smoothstep(-L-1.5,-L-9.,D)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
  vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*smoothstep(.49,.53,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(-.62,.75,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.34,.54,t));
  vFl=vec3(z,flow,tip);vBd=vec3(0.);
  if(!net){// the slow large noise that bends the relief of the wall: so slow that a place every column is enough
@@ -232,9 +232,11 @@ void main(){
  // foam: a torn edge where it is thin, solid where it is thick
  mediump float fo=0.,dens=vFo.x*mix(.55,1.,smoothstep(.45,.85,vFo.x))+.05*in1*smoothstep(.6,.9,r.a)+.02*face+.09*calm*(1.-smoothstep(12.,34.,dist))*smoothstep(.5,.75,r.a)/* a few specks adrift */,web=a.g*.62+a2.g*.48,soft=.07+.09*(1.-smoothstep(.4,.9,vFo.x))+min(far*.4,.3);if(!lip)web=mix(web,a2.g*.80+a.g*.30,in1*clamp(uBig.z-1.,0.,1.));web=mix(web,.12+r.a*.50+r.b*.38,calm);/* on flat water foam lies in round flecks, not in lines */
  // foam hook 2 and 3: foam that lies on the sea (behind the crest, in front of the broken wave) comes from foamShaders.ts; on the wall and the lip it is painted here; the two fade into each other
- float lies=max(1.-smoothstep(.40,.47,t),smoothstep(.76,.84,t)*(1.-in1)),lay=vFo.x*lies+.16*calm*lies*(1.-smoothstep(12.,34.,dist))*smoothstep(.55,.80,r.a);if(lay>.06)col=foamField(col,vec2(vFl.x,vP.x+run),lay,N,V,dist,uRun.x,K>.75?1.:2.);dens*=1.-lies;
+ float lies=max(1.-smoothstep(.40,.47,t),smoothstep(.76,.84,t)*(1.-in1*smoothstep(.62,.36,vFo.x)));lies=max(lies,smoothstep(3.25,3.6,b));float lay=vFo.x*lies+.16*calm*lies*(1.-smoothstep(12.,34.,dist))*smoothstep(.55,.80,r.a);if(lay>.06)col=foamField(col,vec2(vFl.x,vP.x+run),lay,N,V,dist,uRun.x,K>.75?1.:2.);dens*=1.-lies;
  // the outside of the falling lip, seen from the air: the same foam, running down with the water
  float fall=Rb*smoothstep(.40,.47,t)*(1.-smoothstep(.05*H,.17*H,vFl.z))*(1.-smoothstep(.57,.62,t));if(fall>.02){col=foamField(col,vec2(vFl.x,vFl.z-run),max(vFo.x*.8,.86*(1.-smoothstep(.10*H,.62*H,dt)))*fall,N,V,dist,uRun.x,K>.75?1.:2.);dens*=1.-fall;}
+ // where the lip has landed the white water climbs up its inner side: heaps with a torn top that thin out into the wall, instead of an edge
+ float climb=vFl.z>0.&&t<.72?smoothstep(2.45,2.95,b)*(1.-smoothstep(3.5,3.9,b))*(1.-smoothstep(.02,.24+.34*smoothstep(-1.9,-4.4,D),hgt)):0.;if(climb>.05){col=foamField(col,vec2(vFl.x,vFl.z-run),climb*1.05,N,V,dist,uRun.x,1.);dens*=1.-climb;}
  if(lip||dens>.02&&web>1.-dens-soft){// most of the wall has none: it stops here
   // the thrown lip: a white, scalloped band round the tip, with drips drawn out along the water's way
   mediump float tipK=0.,lipF=0.;
@@ -270,7 +272,11 @@ export class SurfWave {
     const table = waveTable(spec.hollow), A = this.arc.image.data as unknown as Float32Array, sun = sunPaths(spec.hollow, { x: light[0], y: light[1] });
     (this.tab.image.data as unknown as Float32Array).set(table.data);
     const tip = 0.525 * (WAVE_ROWS - 1), k0 = Math.floor(tip), f = tip - k0;
-    for (let s = 0; s < WAVE_STAGES; s++) { const o = s * WAVE_ROWS, at = table.arc[o + k0] * (1 - f) + table.arc[o + k0 + 1] * f; for (let k = 0; k < WAVE_ROWS; k++) A.set([table.arc[o + k], sun[o + k], 0, table.arc[o + k] - at], (o + k) * 4); }
+    for (let s = 0; s < WAVE_STAGES; s++) { const o = s * WAVE_ROWS, at = table.arc[o + k0] * (1 - f) + table.arc[o + k0 + 1] * f; for (let k = 0; k < WAVE_ROWS; k++) {
+      // the fallen lip goes INTO the sea: the bare curve ends a hand above it, in one straight edge that cut off the white water behind (nobody rides there: waveAt keeps the bare curve)
+      const away = table.arc[o + k] - at, w = Math.max(0, 1 - Math.abs(away) / .62), low = s === 3 ? table.data[(o + k0) * 4 + 1] + .10 : 0;
+      A.set([table.arc[o + k], sun[o + k], low * w * w * (3 - 2 * w), away], (o + k) * 4);
+    } }
     this.tab.needsUpdate = this.arc.needsUpdate = true; this.U.uWaveTab.value = this.tab; this.U.uWaveArc.value = this.arc;
     this.U.uWave.value.set(spec.H, spec.tunnelLen, spec.dir, spec.peelSpeed / waveSpeed(spec.H));
     this.U.uLean.value = Math.round((6 * spec.peelSpeed) / waveSpeed(spec.H)) / 6;
