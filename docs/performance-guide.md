@@ -7963,3 +7963,12 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - Mac GPU time a frame: swimming 0.49-0.55 ms (0.49-0.54 before), in the submarine 0.56-0.62 ms. No phone has measured it; this proves nothing about heat.
 - Floor pieces further than the sight are the colour of the water and are not drawn. `MAX_TRIANGLES` 79k / `MAX_DRAWS` 42 held in 3 random runs of 7.5 minutes.
 - A finger id can be negative on an iPhone: `null` = no finger (tests/under-sub.cjs runs the real handlers with negative ids).
+
+## The big underwater sea: pieces that come and go (Dec 23 2026, branch under-sea, only in the lab page, no phone test)
+
+`lib/under/stream.ts` decides (pure numbers), `underWorld.ts` carries it out. 245 floor pieces of 80 m (`public/under/<i>_<j>.bin`, about 840 kB gzip in all, biggest 16.5 kB), made by `scripts/bake-under.cjs`; the map is `sea.bin` (14 kB, first tap only).
+- Entering fetches 9 pieces, about 63 kB gzip. Never more than 4 files at once, never more than 28 pieces held (20 seen in the test).
+- What arrives is worked off one bite a frame; floor buffers are used again; a landmark is built within about 24 m beyond sight and thrown away behind you.
+- A hole is never shown: the haze closes in front of the nearest missing piece or landmark and opens again slowly.
+- Caps in the frame: 79k triangles / 42 draws at tier 0, 80 % / 62 % of the triangles at tiers 1 / 2 (measured worst on this Mac: 75.5k/41, 59.7k/39, 45.5k/36).
+- `tests/under-sea.cjs` drives the worst path at 18 m/s with 300 ms a file. The same in the real page on this Mac: 90 s, 75 pieces, no frame over 17 ms. This says nothing about iPhone heat.

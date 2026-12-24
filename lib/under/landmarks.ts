@@ -77,7 +77,7 @@ function relic(id:string){const s=new Shape();s.lathe([0,0,0],[[.75,-.3],[.72,.1
  return s;}
 function reef(r:ReefSpot,floor:Floor){const b=none();chestAndClam(b.shape,floor,r.clam,r.chest,true);b.shape.add(relic(r.id),[r.relic.x,floor(r.relic.x,r.relic.z),r.relic.z],.5,1.15);b.round.push(r.clam.x,floor(r.clam.x,r.clam.z)+.45,r.clam.z,1,0,r.chest.x,floor(r.chest.x,r.chest.z)+.35,r.chest.z,.72,0,r.relic.x,floor(r.relic.x,r.relic.z)+.4,r.relic.z,.72,0);b.lights.push([r.relic.x,floor(r.relic.x,r.relic.z)+.9,r.relic.z,'#ffd070']);return b;}
 /** The giant cup of the dunes: who lost it, nobody knows. */
-function cup(m:Mark,floor:Floor){const b=none(),x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,y=floor(x,z)+(m.up??0),M=frame(x,y,z,m.yaw,m.pitch??0,m.roll??0),s=new Shape(),P={c:rgb('#ffc53a'),tip:[.12,.5] as [number,number],ao:[.75,1] as [number,number]};
+function cup(m:Mark,floor:Floor){const b=none(),x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,y=floor(x,z)+(m.up??0),M=frame(x,y,z,m.yaw,m.pitch??0,m.roll??0),s=new Shape(),P={c:rgb('#ff9d1c'),tip:[.12,.5] as [number,number],ao:[.75,1] as [number,number]};
  s.lathe([0,0,0],[[2.7,0],[2.7,.5],[2.35,.8],[2.3,1.6],[1.5,2.0],[.85,2.7],[.62,3.7],[.95,4.0],[.95,4.35],[.62,4.7],[1.2,5.5],[2.35,6.7],[2.95,8.3],[3.15,10],[3.35,10.25],[3.2,10.45],[2.95,10.2],[2.75,8.6],[2.0,6.9],[0,6.1]],36,P);
  for(let i=0;i<12;i++){const a=i/12*6.2832;s.tube([[Math.sin(a)*1.35,5.6,Math.cos(a)*1.35],[Math.sin(a)*2.42,6.7,Math.cos(a)*2.42],[Math.sin(a)*2.98,8.1,Math.cos(a)*2.98]],[.10,.16,.05],6,{c:GOLD,tip:[.2,.5]});}
  for(const e of [-1,1])s.tube([[e*3.1,9.6,0],[e*4.4,10.0,0],[e*5.2,9.2,0],[e*5.0,7.8,0],[e*3.9,6.7,0],[e*2.4,6.4,0]],[.24,.30,.34,.34,.30,.22],10,{c:GOLD,tip:[.1,.4]},{ball:true});
