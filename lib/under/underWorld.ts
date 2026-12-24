@@ -48,12 +48,12 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,stencil:false,powerPreference:'low-power'});renderer.toneMapping=T.NoToneMapping;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.12,700),U=waterUniforms(),paint=paintSea(renderer,phone?384:512);U.uTex.value=paint.sea;U.uCarpet.value=paint.carpet;U.uSwell.value=paint.swell;U.uLampAt.value.set(GLOW.x,-24.5,GLOW.z,.0075);
  const rays=tier===0?3:tier===1?2:1,surface=createSurface(U,rays),field=createField(U,Math.min(2,rays)),ground=groundMaterial(U,rays),plain=thingMaterial(U,Math.min(2,rays),{one:true});scene.add(surface.group,field.group);
- const pieces=new Map<string,Piece>(),grounds:T.Mesh[]=[];
+ const pieces=new Map<string,Piece>(),grounds:T.Mesh[]=[],floors:{m:T.Mesh;x:number;z:number}[]=[];
  const jobs:(()=>void)[]=[];let running=false;
  /** Work that arrives while you swim is done in small bites, one a picture. */
  const bite=(f:()=>void)=>new Promise<void>(ok=>{const g=()=>{if(!gone)f();ok();};if(running)jobs.push(g);else g();});
  const settle=()=>{for(const f of settlers)f();},settlers:(()=>void)[]=[];
- const add=(p:Piece)=>{pieces.set(p.i+'_'+p.j,p);const m=new T.Mesh(groundGeometry(p),ground);m.name='under-ground';m.matrixAutoUpdate=false;m.renderOrder=2;grounds.push(m);scene.add(m);census=true;const l=field.lights.length;field.add(p);for(let k=l;k<field.lights.length;k+=4)halos.add(field.lights[k],field.lights[k+1],field.lights[k+2],hue(field.lights[k+3]));};
+ const add=(p:Piece)=>{pieces.set(p.i+'_'+p.j,p);const m=new T.Mesh(groundGeometry(p),ground);m.name='under-ground';m.matrixAutoUpdate=false;m.renderOrder=2;grounds.push(m);floors.push({m,x:p.x0-ORIGIN.x+PIECE/2,z:p.z0-ORIGIN.z+PIECE/2});scene.add(m);census=true;const l=field.lights.length;field.add(p);for(let k=l;k<field.lights.length;k+=4)halos.add(field.lights[k],field.lights[k+1],field.lights[k+2],hue(field.lights[k+3]));};
  let census=true,gone=false;const hue=(i:number)=>new T.Color(HUES[i]??HUES[0]),halos=createHalos(U,160);scene.add(halos.points);
  /** y of the floor (local metres). Past the pieces that are here: the depth of the nearest one that is. */
  let lastFloor=-20;const floor=(x:number,z:number)=>{const ix=x+ORIGIN.x,iz=z+ORIGIN.z,p=pieces.get(Math.floor((ix-PIECE_X0)/PIECE)+'_'+Math.floor((iz-PIECE_Z0)/PIECE));if(p)lastFloor=-depthIn(p,ix,iz);return lastFloor;};
@@ -67,7 +67,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   for(const s of boxes){q.set(p.x,p.y,p.z).applyMatrix4(s.inv);if(Math.abs(q.x)>8||Math.abs(q.z)>14)continue;let hit=false;for(const b of s.boxes){const ax=q.x-b[0],ay=q.y-b[1],az=q.z-b[2],ox=b[3]+r-Math.abs(ax),oy=b[4]+r-Math.abs(ay),oz=b[5]+r-Math.abs(az);if(ox<=0||oy<=0||oz<=0)continue;hit=true;if(ox<=oy&&ox<=oz)q.x+=Math.sign(ax||1)*ox;else if(oy<=oz)q.y+=Math.sign(ay||1)*oy;else q.z+=Math.sign(az||1)*oz;}if(hit){q.applyMatrix4(s.mat);p.x=q.x;p.y=q.y;p.z=q.z;}}};
  const input:SwimInput={x:0,y:0,hold:false},swim=createSwim({floor,push:(p,r)=>{push(p,r);aside(p,r);},vents:VENTS,limit:LIMIT},START,e=>events(e)),S=swim.state;
  // ---- The submarine: its numbers (drive.ts) are always here, what you see of it (sub.ts) comes with the diver.
- const craft:Submarine=createSubmarine({floor,push:(p,r)=>push(p,r,false,true),limit:LIMIT},S,e=>events(e)),H=craft.state;let sub:Sub|null=null,inSub=0,wake=0,held=0,heavy=0,poolD=9;const aboard=DEEP.map(()=>-1),pt=new T.Vector3(),ray=new T.Vector3(),wheel={v:0},puppet={...S};
+ const craft:Submarine=createSubmarine({floor,push:(p,r)=>{if(Math.hypot(p.x-nearX,p.z-nearZ)<6)push(p,r,false,true);else{/* on its way from far off: the list round you does not reach there */const V=field.solids;for(let i=0;i<V.length;i+=5){const dx=p.x-V[i],dz=p.z-V[i+2],R=V[i+3]+r;if(dx*dx+dz*dz>R*R)continue;const dy=p.y-V[i+1],d=Math.hypot(dx,dy,dz);if(d<R&&d>1e-3){const k=1+(R/d-1)*.65;p.x=V[i]+dx*k;p.y=V[i+1]+dy*k;p.z=V[i+2]+dz*k;}}const n=nearN;nearN=0;push(p,r,false,true);nearN=n;}},limit:LIMIT},S,e=>events(e)),H=craft.state;let sub:Sub|null=null,inSub=0,wake=0,held=0,heavy=0,poolD=9;const aboard=DEEP.map(()=>-1),pt=new T.Vector3(),ray=new T.Vector3(),wheel={v:0},puppet={...S};
  /** The parked hull is solid for a swimmer. */
  const aside=(p:{x:number;y:number;z:number},r:number)=>{if(!H.here||H.mode!=='swim')return;const dx=p.x-H.x,dy=(p.y-H.y)*.9,dz=p.z-H.z,R=1.0+r,d=Math.hypot(dx,dy,dz);if(d<R&&d>.01){const k=1+(R/d-1)*.4;p.x=H.x+dx*k;p.y=H.y+(p.y-H.y)*k;p.z=H.z+dz*k;}};
  // ---- The rest of the scene: small parts first, the far ones when their floor is there.
@@ -171,6 +171,8 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
     // through the goal, between the posts and under the bar
     if(boxes.length>2){goalInv??=boxes[2].inv;gp.set(S.x,S.y,S.z).applyMatrix4(goalInv);const side=gp.z>0?1:-1;if(!got.has('goal')&&goalSide&&side!==goalSide&&Math.abs(gp.x)<2&&gp.y>-.2&&gp.y<1.95&&Math.abs(gp.z)<1){got.add('goal');diver?.cheer();motes.puff(S.x,S.y,S.z,t,14);events({find:'goal',title:GOAL_FIND.title,line:GOAL_FIND.line});}goalSide=side;}}
    {let n='';for(const p of NAMES)if(Math.hypot(S.x-p.x,S.z-p.z)<p.r){n=p.name;break;}if(n!==where){where=n;if(n)events({place:n});}}
+   // a floor past your sight has the colour of the water: it is not drawn (from over the water you see further)
+   {const c=camera.position,far=(U.uSight.value+2)*(c.y>-.05?2:1);for(const f of floors)f.m.visible=Math.hypot(Math.max(0,Math.abs(f.x-c.x)-PIECE/2),Math.max(0,Math.abs(f.z-c.z)-PIECE/2))<far;}
    weigh();field.look(camera,U.uSight.value,MAX_TRIANGLES-otherTris,MAX_DRAWS-1-otherDraws);renderer.render(scene,camera);stats.draws=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.pieces=pieces.size;},
   resize(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;stats.ratio=o.pixelRatio??Math.min(devicePixelRatio||1,phone?[1.5,1.3,1.1][tier]:2);renderer.setPixelRatio(stats.ratio);renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?70:56;camera.updateProjectionMatrix();motes.size(h*stats.ratio,camera.fov);halos.size(h*stats.ratio,camera.fov);},
   rest,

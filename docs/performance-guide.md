@@ -7957,3 +7957,9 @@ lower by the difference at its spot: `lib/town/drawnFloor.ts` (`drawnY`, `drawnF
 - First download: the OLD strip's text (`oldStripText.ts`) is a lazy file that `gameLoader.ts` fetches only with the switch off, before the island is built (`oldStrip.web.ts`; next.config.mjs swaps it in). Shader text ships as written: keep notes out of it. Checks that read `islandShore.ts` as text go through `tests/shore-src.cjs`.
 - Waves fade with pixel size and with camera height (14 to 40 m), or they draw closed rings round piles and shoals.
 - Trap: the strip reaches 2.4 m up the sand (baked), so a run-up may not pass 2 m. Shore colour is one function (`seaSandW`, per colour with the switch on): change it there, or strip, sea and seabed part at a visible line. The fishing strip (`shoreWater.ts`) keeps its own look.
+
+## The submarine in the under-water test (Dec 23 2026, branch `under-sub`, lab page only, not deployed)
+- Cost: 2 draws, 4,023 triangles, 4 kB gzip, fetched with the diver and warmed behind the still picture (no slow frame at the first switch: 17 ms Chrome, 30 ms WebKit, cold shaders, Mac). Its lamp is one soft ball of light in `lightUp` (`uPool`), its shade on the sand one term in the ground shader (`uShade`): no real lamp, no shadow map, no pass.
+- Mac GPU time a frame: swimming 0.49-0.55 ms (0.49-0.54 before), in the submarine 0.56-0.62 ms. No phone has measured it; this proves nothing about heat.
+- Floor pieces further than the sight are the colour of the water and are not drawn. `MAX_TRIANGLES` 79k / `MAX_DRAWS` 42 held in 3 random runs of 7.5 minutes.
+- A finger id can be negative on an iPhone: `null` = no finger (tests/under-sub.cjs runs the real handlers with negative ids).

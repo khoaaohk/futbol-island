@@ -6,7 +6,7 @@
 import * as T from 'three';
 import {Shape,rgb,type Paint,type V3} from './shapes';
 import {FINISH,WATER_GLSL,glColor,type WaterUniforms} from './water';
-import type {SubState} from './drive';
+import {SUB,type SubState} from './drive';
 const R:V3=[.96,.88,1.14],/** The opening: middle (z), radius; the glass: middle (y), radius. */HZ=.10,HR=.66,GY=.80,GR=.735,HINGE:V3=[0,.76,-.60],LAMP:V3=[0,-.30,1.10],SCREW=-1.42;
 const CREAM=rgb('#fff6e2'),NAVY=rgb('#16314f'),BRASS=rgb('#f0b64a'),DARK=rgb('#0f2438');
 /** aP.z says which part a corner belongs to. */
@@ -70,11 +70,13 @@ void main(){vec3 n=normalize(vN),v=uCam-vP;float L=length(v);v/=L;float f=abs(do
  float hl=smoothstep(.885,.905,h1)*(1.-smoothstep(.900,.925,h2))+smoothstep(.900,.920,b1)*(1.-smoothstep(.915,.940,b2))+smoothstep(.9925,.9955,dot(l,normalize(vec3(.30,.93,.20))));
  float a=.05+.50*e;vec3 c=t*a*1.25+vec3(.95,1.,1.)*min(1.,hl)*.50*exp(vP.y*.030);gl_FragColor=vec4(c*g*keep,a*g*keep);}`});
  const root=new T.Group(),a=new T.Mesh(solidShape().geometry(),solid),b=new T.Mesh(clearShape().geometry(),clear);root.name='submarine';root.rotation.order='YXZ';a.name='under-sub';b.name='under-sub-glass';b.renderOrder=13;
- a.geometry.computeBoundingSphere();b.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,0,4),8.5);root.add(a,b);a.visible=b.visible=false;let lit=0,spin=0;
+ a.geometry.computeBoundingSphere();b.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,0,4),8.5);root.add(a,b);a.visible=b.visible=false;let lit=0,spin=0,lastY=0,heave=0,since=9;
  return{root,solid:a,clear:b,uniforms:uni,get lit(){return lit;},
   /** `depth` of the eye: under about 11 m the lamp comes on by itself. */
   frame(h:SubState,dt:number,t:number,reduced:boolean){a.visible=b.visible=h.here;if(!h.here)return;const still=1-Math.min(1,h.speed/2.5),calm=reduced?0:1;
-   root.position.set(h.x,h.y+calm*still*.05*Math.sin(t*1.25),h.z);root.rotation.set(-h.pitch-.07*(h.power-Math.min(1,h.speed/8.4))+calm*still*.015*Math.sin(t*.9),h.yaw,h.roll+calm*still*.03*Math.sin(t*1.05+.6));root.updateMatrixWorld();
+   // coming up fast it bobs like a cork before it lies still (only its picture: the numbers stay under the line)
+   if(dt>0){const v=(h.y-lastY)/dt;if(h.y>=SUB.rest-.02){if(v>1.2&&since>1){heave=Math.min(.34,v*.055);since=0;}}lastY=h.y;since+=dt;}const cork=calm*heave*Math.exp(-since*1.9)*Math.sin(since*5.4)*(since<4?1:0);
+   root.position.set(h.x,h.y+cork+calm*still*.05*Math.sin(t*1.25),h.z);root.rotation.set(cork*.35-h.pitch-.07*(h.power-Math.min(1,h.speed/8.4))+calm*still*.015*Math.sin(t*.9),h.yaw,h.roll+calm*still*.03*Math.sin(t*1.05+.6));root.updateMatrixWorld();
    const on=-h.y>(lit>.5?9.5:11.5)?1:0;lit+=(on-lit)*(1-Math.exp(-dt*(on?4:3)));if(dt===0&&on)lit=1;uni.uLit.value=lit;spin=(spin+dt*(1.2+3.2*h.speed+10*h.power))%6.283185;uni.uSpin.value=spin;uni.uLid.value=1.75*h.hatch;},
   dispose(){a.geometry.dispose();b.geometry.dispose();solid.dispose();clear.dispose();}};}
 export type Sub=ReturnType<typeof createSub>;
