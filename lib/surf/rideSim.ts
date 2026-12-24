@@ -153,6 +153,7 @@ export function createRideSim(o:RideOptions={}){
  const gradeOf=(late:number)=>{const a=Math.abs(late);return a<=G.perfect?'perfect':a<=G.good?'good':'wobbly';};
 
  let slipT=0;/* caught late, high on a giant: the board glides down into the part you ride in, it does not snap there */
+ let outward=false,outV=0;/* paddling out to sea, towards the next wave */
  function before(i:RideInput,dt:number){
   if(!S.duck.guest/* DUCK hook */)catchD+=clamp((S.letGo||S.eta<1&&S.paddling<.06&&!armed?3.2/* not yours after all: it lifts you gently, further along */:1.15)-catchD,(S.paddling>.06&&!passed?-5:-1.4)*dt,1.4*dt);const H=S.spec.H,c=waveSpeed(H);
   // DUCK hook: a swipe down at any time; the button (or any thumb) when the wave coming is one you let go
@@ -162,11 +163,14 @@ export function createRideSim(o:RideOptions={}){
   const hold=i.hold||auto&&S.eta<1.7&&S.eta>-.1;
   S.paddling+=((hold?1:0)-S.paddling)*(1-Math.exp(-dt*(hold?7:1.5)));
   if(pressed)say('paddle',1);
-  if(S.phase==='sit'&&hold&&S.eta<7)go('paddle');
+  if(S.phase==='sit'&&hold)go('paddle');
+  // far off, too small or gone by: you paddle out to meet the next one and it comes sooner; then you turn round for the wave that is yours. While a wave lifts you nothing changes
+  const free=!S.duck.guest&&(S.x<-3*H||S.eta>(S.letGo?2.5:outward?4.6:5.5));outward=S.phase==='paddle'&&free;
   if(S.phase==='paddle'&&!hold&&S.paddling<.12)go('sit');
   // On the board you look out to sea; paddling, you turn round and go with the wave.
-  turnTo(S.phase==='paddle'?-.95:PI/2,S.phase==='paddle'?5.5:3,dt);
-  const own=(S.phase==='paddle'?2.1*S.paddling*ease(1-Math.abs(S.th+.95)/1.6):0)+(S.duck.guest&&S.x<1.7*H&&S.x>-.6*H?c*.4:0)/* DUCK hook: white water takes you along */,dx=(own-c)*dt;
+  turnTo(S.phase==='paddle'&&!outward?-.95:PI/2,S.phase==='paddle'&&!outward?5.5:3,dt);
+  outV+=((outward&&S.phase==='paddle'?-2.2*S.paddling:0)-outV)*(1-Math.exp(-dt*3));
+  const own=outV+(S.phase==='paddle'&&!outward?2.1*S.paddling*ease(1-Math.abs(S.th+.95)/1.6):0)+(S.duck.guest&&S.x<1.7*H&&S.x>-.6*H?c*.4:0)/* DUCK hook: white water takes you along */,dx=(own-c)*dt;
   S.x+=dx;S.seaX+=c*dt;approach();
   S.eta=(S.x-best())/Math.max(1,c-own);
   S.ring=S.letGo?0:clamp(1-S.eta/1.6,0,1);
@@ -180,7 +184,7 @@ export function createRideSim(o:RideOptions={}){
     slipT=S.phase==='lift'?t-tOf(S.s,b):0;place(tOf(S.s,b)+slipT);return;
    }
    if(released&&S.eta<G.early&&S.eta>0){S.grade=gradeOf(S.eta) as StandGrade;if(S.grade==='wobbly')say('early',1);}
-  }else if(pressed&&S.eta<4)say('early',.5);
+  }
   if(!passed&&S.x<-.5*H){passed=true;say(S.letGo?'wavePass':'missed',1);if(!S.letGo){S.missed++;go('sit');}}
   if(S.x<-6-4.6*H)next(farOut(),guestNow()/* DUCK hook, was: false */);// far enough for the camera to be past it as well
  
