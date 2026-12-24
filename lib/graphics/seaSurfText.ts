@@ -75,7 +75,7 @@ if(byDeck)r1.xyz=lc.bgg;else if(R>2.1&&pxS<.7){rf=textureGrad(uSfBed,(vWaterXZ+.
 vec2 sfW=(${back(0)}*(a.xy-.5)*${SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${SEA_LAYERS[1][3]})*keep,sfR=(r1.xy-.5)*.42;
 vec3 k=smoothstep(vec3(5.,30.,225.),vec3(26.,120.,320.),vec3(D));
 vec3 low=mix(mix(mix(uSf[21],uSf[2],k.x),uSf[1],k.y),uSf[0],k.z);
-if(R>2.1&&k.z<1.)low*=1.-(vec3(.80,.80,.66)-rf*vec3(2.3,1.,1.15))*((.92-.92*k.z)*smoothstep(2.28,2.56,R)*cor);
+if(R>2.1&&k.z<1.)low*=1.-(vec3(.48,.74,.50)-rf*vec3(2.3,1.,1.15))*((.92-.92*k.z)*smoothstep(2.28,2.56,R)*cor);
 low+=(uSf[21]-low)*(s.b*s.b*(.75-.75*k.z));
 low*=1.+clamp(sfH,-.24,.30)*vec3(1.2,.50,.25);
 float see=byDeck?1.:0.;if(see>.12&&byDeck){see=(1.-smoothstep(4.,44.,sfL))*max(smoothstep(28.,18.,deck)*exp(-.11*max(D-6.5,0.)),.85*smoothstep(10.,22.,d)*smoothstep(28.,46.,deck)*smoothstep(.05,.02,pxS)*(1.-k.z))*smoothstep(.03,.2,sfV.y);D=min(D,15.);
