@@ -60,7 +60,7 @@ void dsWet(vec3 p,vec3 n){vec3 v=p-cameraPosition;float w=length(v);vec3 k=dsKee
     const field=.62+.5*Math.max(0,Math.min(1,.62+.75*Math.sin(x*.41+.8*Math.sin(z*.27))*Math.cos(z*.36)));/* the waves let the sun through in some places and not in others (duckLight.ts field) */
     const E=[Math.exp(y*.048),Math.exp(y*.026),Math.exp(y*.024)],bounce=[.26,.2,.12],l=[0,0,0];let grey=0;
     for(let k=0;k<3;k++){l[k]=c[i*3+k]*(low[k]+(high[k]-low[k])*h+key[k]*(E[k]*b*.72*field+bounce[k]*Math.max(0,.35-ny)));grey+=l[k]*sat[k];}
-    for(let k=0;k<3;k++){const q=Math.max(0,grey+(l[k]-grey)*1.26);c[i*3+k]=q*(1+q*.12)/(1+q*.3);}
+    for(let k=0;k<3;k++){const q=Math.max(0,grey+(l[k]-grey)*1.26);c[i*3+k]=Math.min(1.15,q*(1+q*.12)/(1+q*.3));}
     out[i*2]=Math.max(0,Math.min(1,(ny+.1)*1.1))*W.getZ(i)*field*Math.exp(y*.10);out[i*2+1]=i<sand?1:0;}
    g.setAttribute('aDs',new T.BufferAttribute(out,2));g.deleteAttribute('aSand');C.needsUpdate=true;},
   reef(mat:T.MeshLambertMaterial,uReef:{value:number}){const netOn=!o.lite;
