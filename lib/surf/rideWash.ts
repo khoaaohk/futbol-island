@@ -74,9 +74,9 @@ export function createWash(water:Water,tex:T.Texture/** the foam's picture */){
  const n=(value:number)=>({value}),uniforms={tex:{value:tex},foam:{value:water.foam.clone()},shade:{value:water.shade.clone()},sun:{value:water.sun.clone()},deep:{value:new T.Color('#0b3a4c')},run:n(0),time:n(0),speed:n(0),carve:n(0),still:n(0),side:n(0),stall:n(0),show:n(0),hand:n(0),afloat:n(0),narrow:n(1)};
  const mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));mesh.name='surf-wash';mesh.frustumCulled=false;mesh.renderOrder=16;mesh.visible=false;
  const o=wavePoint(),p=wavePoint(),f=new T.Vector3(),r=new T.Vector3(),n0=new T.Vector3(),b=new T.Vector3(),q=new T.Vector3(),d=new T.Vector3(),eT=new T.Vector3(),eD=new T.Vector3();
- let spread=0,show=0,calm=0,turn=0,lean=0;
+ let boardX=0,boardZ=0,spread=0,show=0,calm=0,turn=0,lean=0;
  /** A flat piece on the water: middle, half length along (fx, fz), half width, what the shader gets as z. */
- const flat_=(b:number,x:number,y:number,z:number,fx:number,fz:number,long:number,wide:number,v:number,n:{x:number;y:number;z:number})=>{for(let c=0;c<4;c++){const j=(FLAT+b*4+c)*3,s=v>0?1:0,a=k[j+1]*long*s,o=k[j]*wide*s;const dx=fx*a+fz*o,dz=fz*a-fx*o;pos[j]=x+dx;pos[j+1]=y+.012-(n.x*dx+n.z*dz)/n.y;pos[j+2]=z+dz;k[j+2]=v;}};
+ const flat_=(b:number,x:number,y:number,z:number,fx:number,fz:number,long:number,wide:number,v:number,n:{x:number;y:number;z:number})=>{/* one flat piece on water that bends: where the slope changes the drawn water stood over its corners and cut it off along its triangles (dark ones with hard edges) *//* only away from the board: near it the raised piece would lie over the deck */const up_=.10*T.MathUtils.smoothstep(Math.hypot(n.x,n.z)/n.y,.006,.045)*Math.min(1,long);for(let c=0;c<4;c++){const j=(FLAT+b*4+c)*3,s=v>0?1:0,a=k[j+1]*long*s,o=k[j]*wide*s;const dx=fx*a+fz*o,dz=fz*a-fx*o;pos[j]=x+dx;pos[j+1]=y+.012+up_*T.MathUtils.smoothstep(Math.hypot(x+dx-boardX,z+dz-boardZ),1.5,2.3)-(n.x*dx+n.z*dz)/n.y;pos[j+2]=z+dz;k[j+2]=v;}};
  return{mesh,
   /** Somebody's shadow on the reef, at the place of the surface where it is seen. */
   shade(i:number,x:number,y:number,z:number,fx:number,fz:number,on:number,n={x:0,y:1,z:0}/** the slope of the water there */){const l=Math.hypot(fx,fz)||1;flat_(i,x,y,z,fx/l,fz/l,1.45,.72,on,n);},
@@ -86,7 +86,7 @@ export function createWash(water:Water,tex:T.Texture/** the foam's picture */){
   flush(){kA.clearUpdateRanges();kA.addUpdateRange(FLAT*3,BLOBS*12);kA.needsUpdate=true;},
   /** `mount` = the board as it is drawn (its underside is what the water comes up to). */
   update(s:RideSim['state'],dt:number,mount:T.Object3D,hand:HandTouch){
-   const wet=s.phase!=='air'&&s.phase!=='fall'&&s.phase!=='back',U=uniforms;show=clamp(show+(wet?dt*7:-dt*14),0,1);mesh.visible=show>0||spread>0;at.needsUpdate=true;U.show.value=show;U.time.value=(U.time.value+dt)%600;if(!(show>0))return;
+   boardX=s.pos.x;boardZ=s.pos.z;const wet=s.phase!=='air'&&s.phase!=='fall'&&s.phase!=='back',U=uniforms;show=clamp(show+(wet?dt*7:-dt*14),0,1);mesh.visible=show>0||spread>0;at.needsUpdate=true;U.show.value=show;U.time.value=(U.time.value+dt)%600;if(!(show>0))return;
    const quiet=s.phase==='sit'||s.phase==='kickout'&&s.pt>.6,afloat=quiet||s.phase==='paddle',v=quiet?0:s.phase==='paddle'?.3*s.paddling:s.phase==='lift'?.5:clamp(.3+.7*(s.v-3)/8,.3,1);
    /* seen flat over the water, a large offset would draw the shade on the deck */mesh.material.polygonOffsetFactor=mesh.material.polygonOffsetUnits=afloat?-.4:-2;calm+=((quiet?1:s.phase==='paddle'?.5:0)-calm)*(1-Math.exp(-dt*3));turn+=(clamp(s.carve*1.25,0,1)-turn)*(1-Math.exp(-dt*10));
    U.run.value=(U.run.value+dt*(quiet?.15:s.phase==='paddle'?1.6*s.paddling+.2:s.v*.62))%600;U.speed.value+=(v-U.speed.value)*(1-Math.exp(-dt*6));U.carve.value=turn;U.still.value=calm;U.stall.value+=(s.stall-U.stall.value)*(1-Math.exp(-dt*8));U.show.value=show;U.afloat.value=afloat?1:0;U.hand.value=hand.on*show;U.narrow.value=1-.45*s.tube;
