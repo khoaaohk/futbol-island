@@ -16,6 +16,7 @@ import {onLand,distanceToLand,distanceToShelfLand} from '../landmass';
 import {distanceToLandableDeck} from '../landableDecks';
 import {flightBlocked} from '../simulation';
 import {SWIM_MOTION,swimVelocity} from './swimMotion';
+import {SEA_SURF} from '../../graphics/seaSurf';
 import {inPondWater,pondDepthAt,pondInset,nearPond,POND_Y} from '../westParkLayout';
 
 /**
@@ -139,13 +140,14 @@ export type WaterProbe={
 /** `pond` (Nov 13 2026): the park pond (PARK_POND_WATER, null = none): inside it the island is not land, the depth is the pond's
  *  profile and the level its surface. One box test per call off the pond. */
 export function createWaterProbe(distance:(x:number,z:number)=>number=distanceToLand,landTest:(x:number,z:number)=>boolean=onLand,blockedAt:(x:number,z:number)=>boolean=flightBlocked,shelf:(x:number,z:number)=>number=distanceToShelfLand,floating:(x:number,z:number)=>number=(x,z)=>distanceToLandableDeck(x,z,true),pond:PondWater|null=PARK_POND_WATER):WaterProbe{
- let d=0,s=0,px=NaN,pz=NaN,acc=Infinity,calls=0,isLand=true,inPond=false,pondDepth=0;
+ let d=0,s=0,px=NaN,pz=NaN,acc=Infinity,calls=0,isLand=true,inPond=false,pondDepth=0,lx=0,lz=0;
  const wet=(x:number,z:number)=>!!pond&&pond.near(x,z)&&pond.at(x,z);
  const land=(x:number,z:number)=>landTest(x,z)&&!wet(x,z);
  const probe:WaterProbe={
   get d(){return d;},get x(){return px;},get z(){return pz;},get depth(){return inPond?pondDepth:depthForDistance(s);},get land(){return isLand;},get calls(){return calls;},isLand:land,
-  get level(){return inPond&&pond?pond.level:WATER_LEVEL;},get foot(){return inPond&&pond?pond.foot:WADE_FOOT_Y;},get pond(){return inPond;},
+  get level(){return inPond&&pond?pond.level:SEA_SURF.lift&&!isLand?WATER_LEVEL+SEA_SURF.lift(lx,lz):WATER_LEVEL;},get foot(){return inPond&&pond?pond.foot:WADE_FOOT_Y;},get pond(){return inPond;},
   sample(x,z,dt,force=false){
+   lx=x;lz=z;
    const nowLand=land(x,z);
    if(nowLand){if(!isLand||d!==0){isLand=true;d=0;s=0;px=x;pz=z;acc=0;}else{px=x;pz=z;}inPond=false;pondDepth=0;return 0;}
    acc+=dt;

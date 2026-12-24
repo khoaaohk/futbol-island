@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {comicFx} from './comicFx';
 import {RIDE_SPLASH_DROP,RIDE_SPLASH_FOAM} from './waterTokens';
+import {SEA_SURF} from './seaSurf';
 
 // Ride splash (owner, Oct 23 2026, from an iPhone screenshot of a bike in the swash along the beach: "add a proper water splash
 // animation"). A scooter / bike / moped rolling through the shallows throws two fans of droplets off the wheels (sideways and
@@ -100,6 +101,7 @@ void main(){float r=length(vUv)*2.,a;vec3 col;
  a*=vFx.y;if(a<.01)discard;gl_FragColor=vec4(col,a);
  #include <colorspace_fragment>
 }`});
+ if(comicFx())SEA_SURF.m?.surfSplash(material);/* sea_surf: rings and drops like that sea's froth, no ink */
  const mesh=new T.InstancedMesh(geometry,material,cap);mesh.name='ride-splash';mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=false;
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.count=0;mesh.visible=false;mesh.renderOrder=2;
  const M=mesh.instanceMatrix.array as Float32Array,F=fx.array as Float32Array;

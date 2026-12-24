@@ -1,5 +1,5 @@
 /**
- * SURF-ISLE (Dec 23 2026, `?surf=1`, DARK): The Point on the island's side. Loaded by lib/town/sandLazy.ts ONLY with the switch on, after
+ * SURF-ISLE (Dec 23 2026, on; `?surf_sea=0` = off): The Point on the island's side. Loaded by lib/town/sandLazy.ts ONLY with the switch on, after
  * the island is built. It puts the deck in the sea (walkable, landable, solid things on it), draws it and the far waves (islandLook.ts,
  * 3 draws), makes the sea reach on to the north, shows the two pills ("Surf", "Back to the beach") and starts the game's own download
  * when somebody flies north over the sea (islandTrigger.ts). The game itself is islandRoom.ts.

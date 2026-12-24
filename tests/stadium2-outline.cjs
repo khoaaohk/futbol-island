@@ -49,7 +49,7 @@ ok('lazy + same programs: outline.ts uses the island highlight (createComicHighl
  assert.match(src,/createComicHighlight\(root,\(\)=>t\.parts\)/);assert.doesNotMatch(src,/new T\.(Shader|Mesh\w*|Raw\w*)Material|new T\.Mesh\(|Texture\(/,'no material / mesh / texture of its own');
  const create=src.slice(src.indexOf('export function createPlaceOutlines'),src.indexOf('\n return {\n',src.indexOf('export function createPlaceOutlines')));
  assert.equal((create.match(/scene\.add/g)||[]).length,1,'the one scene.add is inside get() (first show)');assert.match(create,/const get=\(t:OutlineTarget\)=>\{let e=made\.get/);
- const sf=read('lib/town/stadium2/storeFronts.ts');assert.match(sf,/if\(!outlines&&\(live\|\|near\)\)outlines=createPlaceOutlines/);assert.match(sf,/storeDoor\.enter=null;outlines\?\.dispose\(\);outlines=null;/);
+ const sf=read('lib/town/stadium2/storeFronts.ts');assert.match(sf,/if\(!outlines&&\(live\|\|near\)\)outlines=createPlaceOutlines/);/* Dec 20: the door's prompt is hidden between the two */const end=sf.slice(sf.indexOf('dispose(){gone=true;'));assert.match(end,/^dispose\(\)\{gone=true;storeDoor\.enter=null;/);assert.match(end,/goEl\.hidden=true;\}goEl=null;near=null;outlines\?\.dispose\(\);outlines=null;/);
 });
 ok('first-load untouched: no first-load file imports outline.ts / storeFronts / globe (they ride the lazy stadium chunks)',()=>{
  for(const f of ['components/Town.tsx','lib/town/stadium2Land.ts','lib/graphics/buildingGlow.ts','lib/graphics/comicHighlight.ts'])

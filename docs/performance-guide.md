@@ -14,6 +14,15 @@ The Point (80, -430), the sea to z -560 and the move into the ride. Football pur
 - Done from the dive, the wave, a fall or slow motion closes over a still copy of the last surf picture; the ride does not run on the way back.
 - Checks: `tests/surf-isle.cjs`. GPU cost, a real phone and heat: NOT measured.
 
+## Surf water, a fifth less extra work (Dec 23 2026, branch `surf-final`, local, not deployed, no phone test)
+
+GPU timer queries on a Mac, 390 x 760, ratio 1.5, against 374c94b99: chase +35 to +21..24 %, beach +34..44 to +26..30 %, tunnel +27 to +16 %. This is no statement about iPhone heat.
+- The wave has five groups with shaders of different length (`PART`); the wall ahead of the break (`AHEAD` in surfWave.ts) has no lip, tunnel or foam text. `tests/surf-wave.cjs` checks that no wave throws its lip there.
+- Cards and beads of the spray are two programs (`BEADS`); cards that show almost nothing are not drawn. Moon and stars are only in the night sky's program (`NIGHT`).
+- Wall rows: two in one only ahead of the break. In the tunnel fewer rows save 4 % and put visible corners into the lines of light.
+- Use `EXT_disjoint_timer_query_webgl2` (Chrome flag `--enable-webgl-developer-extensions`), pages in turn, several moments of the wave. One frozen moment misled by 30 points.
+- Test hooks go through `lib/surf/testHook.ts`; `NEXT_PUBLIC_SURF_TEST=1` is for test pages only, never for a deployed build.
+
 ## Surf: single slow pictures (Dec 23 2026, branch `surf-deep`, local, not deployed)
 
 Measured with `scripts/surf/stutter.cjs` (headless Chrome, 390 x 760, CPU slowed 6 times, script time only). A slowed Mac is not an iPhone: shader
@@ -685,6 +694,13 @@ rendered frames, CDP TaskDuration and a heap *sampling* profile that counts coll
   0.90 and 0.69 of current (GPU timer), with it 0.91 and 0.82; on a desktop 1440x810 the comic dive is 1.6 x current (the look's
   4x MSAA target), the blur within noise. Reduced work, not a measured iPhone result: no real device was used.
 - Tradeoff: the 0.82 target is not shown for the dive on a phone in every run (0.69 to 0.91), so the far blur stays off there by default.
+
+## Dive spots in the water of the new sea (`sea_surf`, Dec 23 2026, branch `dive-match`, not deployed)
+
+`lib/graphics/diveSea.ts` (in the dive room's own lazy chunk), only with `sea_surf`; without it every shader text, number and shape is the old one (`BASE=a31d627c6 node tests/dive-sea.cjs`).
+- Out: three's lamps, the tone curve and the fog per pixel, 8 sines of the old light net. In: the reef's light baked once into its vertex colours, fish and plants lit per vertex, one read of one 128 x 128 picture (64 KB + mips, painted at the dive, freed with the room).
+- Lesson: `texture2D` / `texture` with an automatic mip level doubled the reef's and the ceiling's cost here (Mac GPU, ANGLE Metal); `textureLod` with a level worked out from the distance cost next to nothing.
+- Measured (Mac GPU, both rooms interleaved on one page, 1755 x 3420, quarter / median ms a frame, busy machine): Captain's Cup 0.39 / 0.53 -> 0.31 / 0.42, Paul's Grotto 0.21 / 0.24 -> 0.19 / 0.21, Moon Arch 0.33 / 0.49 -> 0.27 / 0.36, Ray Meadow lite 0.26 / 0.34 -> 0.26 / 0.30. Same draws and triangles. It proves nothing about iPhone heat: no phone run.
 
 ## Underwater visual pass: the reef room (Nov 18 2026, local, not deployed)
 
@@ -8046,6 +8062,9 @@ The fifth camera choice (lib/surf/rideShot.ts) reuses the duck dive's scene whil
 
 The see-through ribbon under the lip (surf-mist) is replaced by an uneven edge in the wave's own mesh and by spray inside the existing `surf-drops` draw; no draw was added. Mist and tufts at the lip use one texture look-up and no lighting. Bare water on the Mac GPU at 390x760, ratio 2, phone tier, against 374c94b99, one run: tunnel +44 %, beach +43 % (before this change +39 % and +38 %). The +35 % goal is not reached, and nothing was measured on an iPhone.
 
+## REEF-TROPICAL: the shore reef as patches (Dec 23 2026, only with `?sea_surf=1`, branch reef-tropical, not deployed)
+
+`lib/town/water/reefTropical.ts` (lazy; its chunk is 20 KB gzip in a real build) replaces the four scattered plants of the clear window with five merged cluster shapes; the first download only gets `reefSwitch.ts` and small hooks. Phone budget 7,800 coral triangles, near patches whole, far patches one piece. Turtles pay from the same purse, the west coast gets 850 less, a window with under eight patches 148 a patch and no fish. Whole window, old -> new, 26 spots round the coast at 390x760 without the new stadium: never above before in triangles or draws (for example 12,736 -> 9,834 on the north beach, 19,897 -> 11,741 in the east, 9,321 -> 9,116 in the west). Maths / texture reads a pixel (static count, tests/reef-tropical.cjs): bed 558/4 -> sand 316/4 or reef ground 363/6; coral 387/3 -> 218/1; see-through sea 1850/9 -> 1909/9 (the uneven edge, + 3 %), sea plus bed together lower. The patch map (256 x 256) is redrawn only when the window steps on (20 m). Static counts and Mac pictures say nothing about iPhone heat: not measured on a phone.
 ## Detailed sea creatures (Dec 23 2026, `?sea_surf=1`, OFF by default, branch `creatures-1`, not deployed, no phone test)
 
 Owner: "the whale looks flat and doesn't look right", "make sure these sea creatures look detailed". Whale shark, humpback, manta (and the eagle / sting rays that share its shape) and the reef sharks get new shapes, paint, light and movement;
@@ -8080,3 +8099,21 @@ turtles, fish and jellies keep their shapes and get the same water over them. Th
 - **Time of day**: three uniforms (`uKey`, `uFill`, `uBio`) and a table each for water and sky; no extra pass, no extra texture.
 - **Floor**: baked again with shells, boat pieces and sea grass ribbons (1068 kB gzip in all). Entering the lab page: about 75 kB floor, 543 kB scripts (three.js and the diver included, which the island already has), 20 kB picture = 638 kB; round 4 was 578 kB.
 - 60 s of flight at 18 m/s with 300 ms a file: no gap over 17 ms (this Mac). None of this says anything about iPhone heat.
+
+## SEA-SURF 3: a shore wave and a swell with height (Dec 24 2026, inside `?sea_surf=1`, OFF by default, not deployed; branch `island-water-3`)
+- **Implementation.** `lib/graphics/seaCrest.ts`: one instanced ribbon laid along the wave (1 m coast cells, about 5,600 traced in 4 ms slices after load, at most 420 drawn, reach 70 m on phones / 95 m). `lib/graphics/seaSwell.ts` (`sea_wave=0` leaves it out): a 60 x 60 grid on phones (7,200 triangles), 92 x 92 on desktop, with the ocean's own program, lifted by the ocean's own picture (`textureLod`). It is drawn BEFORE the flat sheet and only stands above it, so the sheet fails the depth test there; where there is no swell its vertices lie past the far plane. Off from heat tier 2, in Battery saver, with reduced motion (uSunGlitter gate) and above about 45 m. The height on the CPU comes from one async read of that picture; a swimmer's water level uses it.
+- **Validation.** This Mac's graphics chip, phone picture @3, water only. The crest and foam, new / old: deck 1.01, beach 1.01, right at the wave 1.07 (limit 1.05: over it there), open 1.03, air 1.01. The swell on / off: low 0.95, mid 0.95, low flight 1.03, by the deck 1.09, beach 1.04, 30 m off the shore 1.07. All +-5 %. One draw each. CPU height 0.2-1 microsecond a call.
+- **Tradeoffs.** Moored boats, the dive buoys, sharks' fins, whales and rays keep a round of calm water instead of riding the swell. More flicker on the open sea by `shimmer.py` (share of pixels jumping by more than 24: 0.06 -> 0.44 %), from moving crest lines.
+- **Not deployed.** No iPhone was measured: these figures say nothing about its heat.
+## Surf water: one wave, four shader lengths (Dec 23 2026)
+
+- **What:** `surf-wave` is one mesh with four groups, each with the shader cut to what can show there (`PART` in `lib/surf/surfWave.ts`: 1 inside of the tunnel, 0 lip, 3 wall and floor, 2 open sea and back). Fewer columns (64 near instead of 104 on tier 0), texture reads only where they are seen, the lip's beads as an own draw with 4 corners each, hidden mist clouds moved out of the picture.
+- **Measured (Mac GPU, 390x760, pixel ratio 1.5, tier 0, sunset, against 374c94b99, three interleaved series), commit 9516a9db0:** tunnel +15 % (16, 14, 17), beach +34 % (31, 36, 43), splash heap filling the screen +18 % (20, 14, 21), chase view beside the wave +47 % (40, 54, 37). Before the split (db7e04df6): tunnel +61 %, beach +52 %. Limit +35 %, aim +20 %: beach is at the limit, the chase view is over it.
+- **Cost:** water draws 7 to 11, triangles 37,416 to 31,776. Four programs to compile instead of one; the compile time was not measured.
+- **Keep:** the group limits in `waveGeometry` stay .45 H away from where the left out terms begin, and a tunnel shorter than 2.5 H gets no tunnel part, else a border shows. `TUCK` (how the sea net goes under the wave's edge) is shared by the shader and `tests/surf-edge.cjs`: smaller values open triangles in flat water.
+- **Status:** branch surf-water, not live. Less work on a Mac GPU, no measurement on an iPhone, no claim about heat.
+
+### REEF-POLISH: the same reef from a swimmer's eye (Dec 24 2026, only with `?sea_surf=1`, branch reef-polish, not deployed)
+
+Only `reefTropical.ts` (lazy) changed: +2.1 KB gzip (module minified by esbuild; no Next build was made), no file of the first download touched. New shapes (lobed tables with a light rim, grooved heads, tubes with a dark mouth, a fan) with fewer or equal triangles a piece (285 / 198 / 212 / 227 / 36). One 128 x 128 skin picture (`reefSkin`, drawn once at start, mipmapped) takes the place of the sine patterns: grooves, cups, clouds; the coral still reads one picture a pixel (its light net is maths now). Static count a pixel, before -> now: coral 218/1 -> 217/1, reef ground 363/6 -> 360/6, sand 316/4 the same. Phone budget 7,800 -> 7,560, desktop 22,000 -> 21,700. Whole window at the 26 spots, 390x760, both versions in the same running build: never above before in triangles or draws (10,611 -> 10,400 east, 12,085 -> 11,872 north east, 2,745 -> 2,616 west).
+New work on the CPU: while the eye travels, the pieces are dealt anew every 7 m (`deal`, at most every 0.4 s; it refills the instance lists, the 256 x 256 map is still drawn only every 20 m); before, a patch could stay a rough far piece until 10 to 15 m. Nothing runs while the eye rests. Static counts and Mac pictures say nothing about iPhone heat: not measured on a phone.

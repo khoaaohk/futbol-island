@@ -72,7 +72,7 @@ function walk(dir,out){for(const e of fs.readdirSync(path.join(base,dir),{withFi
 // Kid-facing text lives in lib, components and app (code and data) and the docs' lesson tables; analytics region names and the docs'
 // design specs (museum ball briefs etc.) are not shown to kids.
 const corpusFiles=['lib','components','app','docs'].filter(d=>fs.existsSync(path.join(base,d))).flatMap(d=>walk(d,[]))
- .filter(f=>!f.startsWith('lib/analytics/')&&(!f.startsWith('docs/')||/lesson|fact|ball-hunt|stor(y|ies)|audit/i.test(f)));
+ .filter(f=>!f.startsWith('lib/analytics/')&&f!=='lib/under/stretch.ts'/* the new sea floor at Ball Crate Reef (lab page, 404 in production): the same ball with the same lesson, it will take this one's place */&&(!f.startsWith('docs/')||/lesson|fact|ball-hunt|stor(y|ies)|audit/i.test(f)));
 const SHARED_WITH_STADIUM=new Set(['fourth official']);
 const norm=t=>t.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ');
 // Dec 23 2026: the underwater world shows the same Ball Crate Reef, so its find there says the very same words: that one copy is left out, all else in the file counts.

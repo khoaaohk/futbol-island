@@ -246,7 +246,7 @@ import {createRideRampVisuals} from '@/lib/graphics/rideRamps';
 import {createRideTricks,isHeldRideAction} from '@/lib/town/rideTricks';
 import {inBore,boreStep,boreSweep,boreResolve,trainKnock} from '@/lib/town/tunnelBall';import {createWalkBall,SHOT_WINDUP,SKY_MAX_APEX,KEEPUP_SKY,skyMarkShrink,strayAfterKeepUpPress} from '@/lib/town/walkBall';
 import {createBallEffects} from '@/lib/graphics/ballEffects';
-import {createSwimRipples,type SwimRippleInput} from '@/lib/graphics/swimRipples';import {createSwimFx} from '@/lib/graphics/swimFx';
+import {SEA_SURF} from '@/lib/graphics/seaSurf';import {createSwimRipples,type SwimRippleInput} from '@/lib/graphics/swimRipples';import {createSwimFx} from '@/lib/graphics/swimFx';
 import {NPC_SWIM} from '@/lib/town/npcSwim';
 import {createPondLife} from '@/lib/town/parkPond';import {createRemotePond} from '@/lib/town/pondRemote';import {POND_NET,pondNetAllowed,netPondDragonfly,netCafeButterfly} from '@/lib/town/pondBugs';import {POND_Y,PARK_POND,pondQ,onPondJetty,pondDepthAt,nearPond} from '@/lib/town/westParkLayout';import {pondSkipEvents,type BallPond} from '@/lib/town/pondSkip';import {travelArrival,type ArrivalFrom} from '@/lib/town/travelArrival';import {createFlagKick} from '@/lib/town/flagKick';import {createStadiumOrchard} from '@/lib/graphics/stadiumOrchardFruit';// Stadium Park pond life: koi, dragonflies, wading splashes (Nov 13 2026)
 import { createPlayer, profileFor, type PlayerMotion } from '@/lib/graphics/player';
@@ -2980,7 +2980,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       // The eyepiece sits at the player's head: hide the player (and their ride, which hangs off player.root) while looking
       // through it, so the view never shows the character (Oct 14 2026, user). Restored exactly as it was on the way out.
       // A7: hidden behind a building: the foot ring draws through it so the player is never lost (~6 Hz probe, no new draw).
-      if(water.inWater&&camera.position.y<waterY+.25)camera.position.y=waterY+.25;// never under the opaque ocean plane
+      if(water.inWater&&camera.position.y<waterY+.25)camera.position.y=waterY+.25;if(water.inWater&&SEA_SURF.lift)camera.position.y=Math.max(camera.position.y,WATER_LEVEL+.25+SEA_SURF.lift(camera.position.x,camera.position.z,true));/* nor inside a swell */// never under the opaque ocean plane
       if(!liveJoin.joined)hiddenMarker.update((rideRef.current==='walk'||rideRef.current!=='jetpack'&&nearLighthouse(visualLocation.x,visualLocation.z))&&!learningFormat.current&&!fieldMenu.current&&ring.visible&&(playerOcclusion.update(dt,visualLocation.x,groundY,visualLocation.z,camera.position.x,camera.position.y,camera.position.z)||lighthouseHides(visualLocation.x,groundY,visualLocation.z,camera.position.x,camera.position.y,camera.position.z)),visualLocation.x,groundY,visualLocation.z,dt,elapsed,reduced);
       const learning=learningFormat.current;
       const fullWidth=viewportW,fullHeight=viewportH;

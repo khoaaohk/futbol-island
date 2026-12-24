@@ -1,6 +1,6 @@
 /**
  * The detailed sea creatures (Dec 23 2026, owner: "the whale looks flat and doesn't look right", "make sure these sea creatures look
- * detailed"), behind `?sea_surf=1` like the water they swim in. This file is all the game carries without the switch: with it, the
+ * detailed"), part of sea_surf like the water they swim in. This file is all the game carries without the switch: with it, the
  * models and their paint (seaCreaturesKit.ts, a lazy piece) are fetched as soon as the island's code is read, long before the first
  * animal is placed. Nothing goes into the first download. A failed download = the animals as they are without the switch.
  */

@@ -33,7 +33,7 @@ const SCENES={
 // Never hold the machine's slot for ever: a page that hangs ends the job.
 setTimeout(()=>{console.error('film: gave up after 150 s');process.kill(process.pid,'SIGTERM');},170000).unref();
 (async()=>{fs.mkdirSync(tmp,{recursive:true});fs.mkdirSync(out,{recursive:true});
- bundle('scripts/surf/film-entry.tsx',path.join(tmp,'a.js'),{format:'iife',platform:'browser',jsx:'automatic',loader:{'.module.css':'local-css'},define:{'process.env.NODE_ENV':'"production"','process.env':'{}','global':'globalThis'}});
+ bundle('scripts/surf/film-entry.tsx',path.join(tmp,'a.js'),{format:'iife',platform:'browser',jsx:'automatic',loader:{'.module.css':'local-css'},define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_SURF_TEST':'"1"','process.env':'{}','global':'globalThis'}});
  const css=fs.readFileSync(path.join(root,'app/globals.css'),'utf8').split('\n').filter(l=>/^\s*--btn-/.test(l)).join('\n').replace(/\}\s*$/,'');
  fs.writeFileSync(path.join(tmp,'index.html'),`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{${css}}body{margin:0}</style><link rel=stylesheet href=a.css><div id=app></div><script src=a.js></script>`);
  const types={html:'text/html',js:'text/javascript',css:'text/css',png:'image/png',m4a:'audio/mp4',webp:'image/webp'};

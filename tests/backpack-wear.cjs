@@ -108,7 +108,8 @@ pack.dispose();assert(!pack.root.parent,'dispose detaches');vehicle.dispose();
  w.dispose();assert(!w.pack.root.parent,'disposed with the room');
  for(const f of ['lib/shop/shopScene.ts','lib/konbini/konbiniScene.ts','lib/museum/museumScene.ts','lib/arcade/arcadeRoomScene.ts','components/CharacterPreview.tsx']){const src=fs.readFileSync(base+'/'+f,'utf8');
   assert(/wearBackpack\(/.test(src)&&/pack\?\.dispose\(\)/.test(src),f+': wears the pack and disposes it');}
- assert(/jetpackBreakup\.trigger\(vehicle\.root,reduced,customizationRef\.current\.jetpack==='classic'\?backpack\.root:null\)/.test(fs.readFileSync(base+'/components/Town.tsx','utf8')),'classic crash debris includes the pack');
+ {/* GROUND-FIX 39043b123 (Dec 22 2026, live): a spin no longer breaks a jetpack, so Town.tsx has no trigger now; any trigger that comes back must throw the classic pack too */
+  const town=fs.readFileSync(base+'/components/Town.tsx','utf8'),all=(town.match(/jetpackBreakup\.trigger\(/g)||[]).length,withPack=(town.match(/jetpackBreakup\.trigger\(vehicle\.root,reduced,customizationRef\.current\.jetpack==='classic'\?backpack\.root:null\)/g)||[]).length;assert.equal(withPack,all,'classic crash debris includes the pack');}
  const JB=load(base+'/lib/graphics/jetpackBreakup.ts').createJetpackBreakup(),v2=createVehicle(),host=new T.Group(),pk=BP.createBackpack(),r2=createPlayer('you','home',true,true);
  r2.setBeanLook({...DEFAULT_BEAN_LOOK},{kind:'kit',shirt:'#edb957',shirt2:'#fff4cd',shorts:'#26453e',socks:'#edb957',boots:'#27342f',number:10});pk.attach(r2.root);host.add(r2.root);v2.setBackpackJet(true);
  JB.trigger(v2.root,false,pk.root);assert(JB.root.children.length>=1,'the crash throws the pack copy');JB.dispose();pk.dispose();v2.dispose();
