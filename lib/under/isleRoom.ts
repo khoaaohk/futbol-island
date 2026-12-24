@@ -11,6 +11,7 @@
 import * as T from 'three';
 import type {SandPorts,SandSlot} from '../town/sandLazy';
 import {holdIslandCover} from '../videoPlayback';
+import {cardHoldId,holdCardOffers} from '../town/cardOfferHold';
 import {comicTimeOverride,plainCompile,plainRender} from '../graphics/comicLook';
 import {readTimeOfDay} from '../town/fishing/timeOfDay';
 import {distanceToLandableDeck} from '../town/landableDecks';
@@ -23,7 +24,7 @@ import {createRise,DIP,ease,freeSpot,glass,ORIGIN,SEA_LEVEL,seaHere,shown} from 
 
 type Phase='making'|'ready'|'in'|'play'|'rise'|'out'|'gone';
 /** ms of work a picture while getting ready. */
-const BUDGET=5,/** ... and while Dive is pressed and you wait for it. */HURRY=11,HIDE='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *:not([data-job-wallet]):not([data-job-wallet] *){visibility:hidden!important}.town-app.town-app.room-inpage-inside.room-inpage-inside [data-job-wallet]{visibility:visible!important;pointer-events:none}';
+const BUDGET=5,/** ... and while Dive is pressed and you wait for it. */HURRY=11,HIDE='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *:not([data-job-wallet]):not([data-job-wallet] *):not(dialog[open]):not(dialog[open] *){visibility:hidden!important}.town-app.town-app.room-inpage-inside.room-inpage-inside [data-job-wallet]{visibility:visible!important;pointer-events:none}';
 /** The finds of the first reef have short names in the sea, long ones on the island. */
 const HOME_FINDS=['relic','coral','clam','hidden-ball'];
 export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
@@ -120,7 +121,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  const watch=()=>{let n=calls,still=0;const f=()=>{if(phase!=='in'&&phase!=='out')return;still=calls===n?still+1:0;n=calls;if(still>1&&r.render!==mineNow){hook();still=0;}requestAnimationFrame(f);};requestAnimationFrame(f);};
  function finish(){if(world)world.input.rise=0;home();phase='ready';hold=false;shot?.dispose();shot=null;moving=0;}
  /** The island's Explore button hangs over the dive spot: not on the glass while you go down and come up. */
- let crossing=false;function cross(on:boolean){crossing=on;const b=document.querySelector<HTMLElement>('[data-dive-go]');if(b)b.style.visibility=on?'hidden':'';}
+ let crossing=false;/** An explore ball earns a card: its window (it takes every touch) waits until you are up again. */const cards=cardHoldId('under');function cross(on:boolean){crossing=on;holdCardOffers(cards,on);const b=document.querySelector<HTMLElement>('[data-dive-go]');if(b)b.style.visibility=on?'hidden':'';}
  function dispose(){if(phase==='gone')return;cross(false);const inside=phase==='play'||phase==='rise';phase='gone';removeEventListener('resize',turned);if(inside||css){setRatio(ratioWas);home();const c=cover;cover=null;c?.();}slot.i=false;clearInterval(guard);hands(false);unhook();page.dispose();host.remove();shot?.dispose();dot.dispose();mat.dispose();quad.geometry.dispose();queue.length=0;onGone();}
  return{dive,/** Dive as soon as the sea is there. */wait(on_:boolean){waiting=on_;},dispose,stats,slow,up,get world(){return world;},get phase(){return phase;},get glass(){return glassNow;},get k(){return k;},get inside(){return phase!=='making'&&phase!=='ready'&&phase!=='gone';}};
 }
