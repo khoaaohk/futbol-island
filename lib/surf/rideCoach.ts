@@ -5,7 +5,7 @@ type State=RideSim['state'];
 /** Football lines: one short thought between waves, never a promise that surfing makes you a better player. */
 export const FOOTBALL_LINES=['Look first, then go. Like scanning the pitch.','Wait for your wave, like timing your run.','Knees bent, stay low. Good balance for a shot, too.','You fell? Up again. Next ball, next wave.','Stay close to the wave, like the ball at your feet.','Look up before you pass. Is your friend ready?','A good pass waits for the right moment.'] as const;
 export function createCoach(){
- let line='',until=0,strength=0,football=0,rides=0,tunnels=0,held=0,turns=0,soft=0,airs=0,closes=0,balls=0,level=0,best=0,told=0,grown=false,moved=false,talked=false;const duck=createDuckCoach();// DUCK hook
+ let line='',falls=0,until=0,strength=0,football=0,rides=0,tunnels=0,held=0,turns=0,soft=0,airs=0,closes=0,balls=0,level=0,best=0,told=0,grown=false,moved=false,talked=false;const duck=createDuckCoach();// DUCK hook
  const say=(now:number,text:string,seconds:number,power=1)=>{if(now<until&&power<strength)return;if(text===line&&now<until)return;line=text;until=now+seconds;strength=power;};
  return{get line(){return line;},get football(){return football;},
   event(e:RideEvent,S:State,k=1){const t=S.time;{const d=duck.event(e,S);if(d)say(t,d[0],d[1],d[2]);}// DUCK hook
@@ -16,7 +16,7 @@ export function createCoach(){
    else if(e==='tunnelIn'){tunnels++;if(tunnels<3)say(t,'You are in the tunnel!',1.8,5);}
    else if(e==='foamNear')say(t,'Let go! Shoot out!',2,6);
    else if(e==='tunnelOut')say(t,`${S.lastTube.toFixed(1)} seconds in the tunnel!`,2.8,6);
-   else if(e==='fall')say(t,S.cause==='air'?'Splash! Finish the trick before the water.':S.cause==='lip'?'The wave landed on you. Stay close to it!':'The foam caught you. Let go a bit sooner!',3.4,8);
+   else if(e==='fall')say(t,++falls%4===0?'Everybody falls. Up, and the next ball!':S.cause==='air'?'Finish the trick before the water':S.cause==='lip'?'Stay close to the wave':'Let go a bit sooner',2.6,8);
    else if(e==='sit'){rides++;talked=false;until=Math.min(until,t+.4);const n=S.lastScore,first=n>best;if(n>0&&n!==told){line='';until=0;say(t,`${n.toLocaleString('en-US')} points${first&&best>0?'. Your best ride!':first?' for your first ride!':'.'}`,2.6,3);told=n;}best=Math.max(best,n);grown=S.level>level;level=S.level;}
    else if(e==='kickout')say(t,'Out over the back. Nice ride!',2.4,5);
    else if(e==='closing'){if(closes++<4)say(t,'It closes ahead! Go fast, stay low!',1.7,4);}
