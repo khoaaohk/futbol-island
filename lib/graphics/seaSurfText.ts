@@ -80,7 +80,7 @@ low+=(uSf[21]-low)*(s.b*s.b*(.75-.75*k.z));
 low*=1.+clamp(sfH,-.24,.30)*vec3(1.2,.50,.25);
 float see=byDeck?1.:0.;if(see>.12&&byDeck){see=(1.-smoothstep(12.,40.,sfL))*max(smoothstep(28.,18.,deck)*exp(-.11*max(D-6.5,0.)),.85*smoothstep(10.,22.,d)*smoothstep(28.,46.,deck)*smoothstep(.05,.02,pxS)*(1.-k.z))*smoothstep(.03,.2,sfV.y);D=min(D,15.);
 if(see>.12){vec2 dn=-.8*sfV.xz-.25*(sfW+sfR);
-/* round a swimmer the same reef at twice the detail, its sand opened up, its blues calmer */float own=smoothstep(28.,46.,deck),z=own>0.?.061:.026;vec3 g=textureGrad(uSfBed,(vWaterXZ+dn*(.3+.2*D))*z,gx*z,gy*z).rgb;g=mix(g,vec3(dot(g,vec3(.3,.55,.15))),max(.25*calm,.30*own));g*=g;g=mix(g,uSf[20]*uSf[20],own*smoothstep(.10,.42,dot(g,vec3(.33)))*.6);
+/* round a swimmer the same reef at twice the detail, its sand opened up, its blues calmer */float own=smoothstep(28.,46.,deck),z=own>0.?.061:.026;vec3 g=textureGrad(uSfBed,(vWaterXZ+dn*(.3+.2*D))*z,gx*z,gy*z).rgb;g=mix(g,vec3(dot(g,vec3(.3,.55,.15))),.25*calm);g*=g;{/* the corals as rosy as from the air (they stood grey green round a swimmer, Dec 24) */float q=smoothstep(.10,.42,dot(g,vec3(.33)));g=mix(g*mix(vec3(1.),vec3(2.1,.92,1.12),own-own*q),uSf[20]*uSf[20],own*q*.6);}
 g*=uSf[10]*(vec3(.8,.92,.95)+uSf[6]*smoothstep(.1,.8,lc.a)*(.7+.7*own))*(1.+own*calm*calm*calm*3.06)*vec3(1.04+.36*calm,1.165-.14*calm,1.165)/(1.+vec3(.3,.045,.025)*(.3+.2*D));low=mix(low,g+uSf[2]*(.05+.12*calm),see);}}
 diffuseColor.rgb=low;
 {`;
