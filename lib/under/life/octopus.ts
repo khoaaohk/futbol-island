@@ -1,6 +1,6 @@
 /** A reef octopus: eight arms that feel their way over the sand, skin that changes colour in a wave from mantle to arm tips, slit eyes; too close and it flashes pale and jets away, mantle first, arms trailing, then sinks like an open umbrella.
  *  Football idea: change your look to lose your marker; and leave before the tackle comes. */
-import {ball,both,build,clamp,col,ease,hash,herd,lifeMaterial,spread,wrap,through,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {ball,both,build,clamp,col,ease,hash,herd,lifeMaterial,spread,wrap,through,type Life,type LifeOptions,type Patch,type V3,once} from './kit';
 const L=.66,ARM=(s:number)=>.040*Math.pow(1-s,.85)+.0045;
 /** The sack of the body: middle (y, z), half width, half height; it leans back over the arms. */
 const SACK=[[.115,.035,.070,.060],[.185,.020,.082,.078],[.245,-.030,.090,.082],[.300,-.105,.128,.112],[.345,-.205,.150,.132],[.355,-.310,.130,.116],[.335,-.390,.075,.070],[.325,-.418,.004,.004]] as const;
@@ -44,7 +44,7 @@ if(part>1.5&&part<2.5){// a gold eye with a lying slit
 }`;
 export function createOctopus(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-6,0],R=o.range??4,size=o.scale??1.5,floor=o.floor??(()=>at[1]),seed=o.seed??1;
- const h=herd({name:'octopus',built:octopusModel(),material:lifeMaterial(o.U,{name:'octopus',pose:POSE,paint:PAINT,step:.004,side:2}),n,U:o.U,tier,r:.8*size,from:7,to:11,see:40});
+ const h=herd({name:'octopus',firm:true,built:once('octopus',octopusModel),material:lifeMaterial(o.U,{name:'octopus',pose:POSE,paint:PAINT,step:.004,side:2}),n,U:o.U,tier,r:.8*size,from:7,to:11,see:40});
  const all=Array.from({length:n},(_,i)=>{const x=at[0]+(hash(seed+i*5)-.5)*R,z=at[2]+(hash(seed+i*5+2)-.5)*R;return {x,z,y:floor(x,z),yaw:hash(seed+i)*6.28,step:0,go:0,jet:0,run:-1,puff:0,air:0,vx:0,vy:0,vz:0,tx:x,tz:z,wait:2,from:i%4,to:i%4,ch:1,next:3+i,tilt:0,calm:0,k:i};});
  const paint=(c:typeof all[number],to:number)=>{if(to===c.to)return;c.from=c.to;c.to=to;c.ch=0;};
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){

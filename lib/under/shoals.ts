@@ -1,0 +1,21 @@
+/** The big shoals of the sea (life/shoal.ts). LOCAL metres. */
+import type {Shoal} from './life/shoal';
+export const SHOALS:readonly Shoal[]=[
+ // the welcome: a gold shoal that runs along the first swim and opens round you
+ {kind:'snapper',x:-2.5,y:-1.5,z:-.5,rx:5.5,rz:5,ry:.2,turn:.3,n:64,fill:.9,w:.72,speed:1.5,size:.42},
+ {kind:'fusilier',x:2,y:-6.2,z:31,rx:15,rz:10,ry:.8,turn:.8,n:88,fill:.52,w:1.6,speed:2.1,size:.40},
+ {kind:'fusilier',x:-20,y:-10.0,z:50,rx:5.2,rz:5.2,ry:.6,turn:0,n:96,fill:1,w:2.0,speed:1.9,size:.38},
+ {kind:'snapper',x:38,y:-7.2,z:9,rx:9,rz:12,ry:1.2,turn:.2,n:54,fill:.45,w:1.2,speed:1.5,size:.40},
+ // the Old Ground: two teams of eleven still play, and their fans circle over the stand
+ {kind:'snapper',x:94,y:-14.2,z:146,rx:7.5,rz:4.5,ry:.5,turn:.42,n:11,fill:.9,w:1.6,speed:1.7,size:.72},{kind:'fusilier',x:100,y:-13.6,z:154,rx:8.5,rz:5,ry:.6,turn:.9,n:11,fill:.9,w:1.6,speed:1.7,size:.80},
+ {kind:'snapper',x:112,y:-9.5,z:140,rx:15,rz:8,ry:1.2,turn:.42,n:90,fill:.8,w:1.6,speed:2,size:.40},
+ // the canyons and the trench
+ {kind:'fusilier',x:276,y:-20.5,z:115,rx:26,rz:6,ry:1.6,turn:.05,n:120,fill:.42,w:1.8,speed:2.6,size:.46},{kind:'snapper',x:236,y:-17,z:113,rx:6,rz:5,ry:.8,turn:.3,n:36,fill:1,w:1.1,speed:1.3,size:.44},
+ {kind:'fusilier',x:558,y:-17,z:-120,rx:7,rz:18,ry:1.4,turn:.1,n:90,fill:.5,w:1.5,speed:2,size:.42},
+ // the forest: gold in green light
+ {kind:'snapper',x:504,y:-7.5,z:-452,rx:12,rz:9,ry:1.4,turn:.4,n:96,fill:.6,w:1.7,speed:1.6,size:.44},
+ // one over each of the other reefs
+ {kind:'snapper',x:-40,y:-1.9,z:-508,rx:7,rz:6,ry:.25,turn:0,n:46,fill:.7,w:.7,speed:1.4,size:.38},{kind:'fusilier',x:163,y:-1.9,z:-514,rx:7,rz:6,ry:.25,turn:.8,n:42,fill:.6,w:.7,speed:1.5,size:.40},{kind:'fusilier',x:412,y:-1.9,z:-288,rx:8,rz:6,ry:.25,turn:.4,n:46,fill:.7,w:.7,speed:1.5,size:.38},{kind:'snapper',x:486,y:-1.9,z:-232,rx:7,rz:6,ry:.25,turn:1.2,n:42,fill:.6,w:.7,speed:1.2,size:.38},{kind:'fusilier',x:493,y:-2.1,z:-20,rx:8,rz:7,ry:.25,turn:.2,n:46,fill:.7,w:.7,speed:1.5,size:.40},
+ // out in the open, on the ways between the places
+ {kind:'fusilier',x:52,y:-8,z:92,rx:14,rz:9,ry:1.4,turn:.6,n:80,fill:.6,w:1.6,speed:2.2,size:.42},{kind:'fusilier',x:372,y:-11,z:150,rx:18,rz:10,ry:1.6,turn:-.3,n:90,fill:.55,w:1.8,speed:2.4,size:.44},{kind:'snapper',x:160,y:-7,z:196,rx:12,rz:9,ry:1.2,turn:.2,n:64,fill:.6,w:1.5,speed:1.7,size:.44},{kind:'fusilier',x:470,y:-8,z:-330,rx:14,rz:10,ry:1.3,turn:1,n:80,fill:.6,w:1.6,speed:2.2,size:.42},
+];

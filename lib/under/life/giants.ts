@@ -1,0 +1,55 @@
+/**
+ * The great ones of the open blue: whale shark, humpback, a pair of mantas. Shapes, marks and swimming are those of the animals you meet at the surface (lib/graphics/seaCreaturesKit.ts),
+ * so it is the same whale from above and from below; only the light is this world's. They are moments, not wallpaper: one comes out of the haze, goes by beside you and is gone.
+ * Football idea: watch the big striker's run early, then you know where it ends.
+ */
+import * as T from 'three';
+import {CREATURE_TEXT as K,humpbackModel,mantaModel,whaleSharkModel} from '../../graphics/seaCreaturesKit';
+import {FINISH,WATER_GLSL,type WaterUniforms} from '../water';
+import type {Tier} from './kit';
+export type GiantKind='whale-shark'|'humpback'|'manta';
+export const GIANTS:readonly GiantKind[]=['whale-shark','manta','humpback'];
+const OF={'whale-shark':['shark','varying vec3 vCrT;',''],humpback:['hump','varying float vCrUnder;','vCrUnder=normal.y<0.?1.:0.;'],manta:['manta','varying vec3 vCrT;varying float vCrUp;','vCrUp=normal.y;']} as const;
+export function giantMaterial(U:WaterUniforms,kind:GiantKind){
+ const [k,vary,more]=OF[kind],many=kind==='manta',lid=K.lid[k],gloss=k==='shark'?'.14':k==='hump'?'.12':'.05';
+ return new T.ShaderMaterial({name:'life-'+kind,uniforms:{...U,uCr:{value:new T.Vector4()},uBeat:{value:new T.Vector4(0,1,0,0)}},vertexShader:/* glsl */`uniform vec4 uCr,uBeat;${K.head}${vary}${many?'attribute float aPhase;':''}varying vec3 vP;
+void main(){vec3 transformed=position;${K[k]}${more}
+ vec4 w=vec4(transformed,1.);
+ #ifdef USE_INSTANCING
+ w=instanceMatrix*w;
+ #endif
+ w=modelMatrix*w;vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;${many?'if(crGone)gl_Position=vec4(2.,2.,2.,1.);':''}}`,
+ fragmentShader:WATER_GLSL(2)+/* glsl */`uniform vec4 uCr;varying vec3 vP;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;${vary}
+${K.help}
+void main(){vec4 S=vCrS;vec3 P=vCrP,n=normalize(vCrN),V=normalize(uCam-vP),col=vec3(.5);float part=S.x;
+${k==='shark'?K.sharkPaint:k==='hump'?K.humpPaint:K.mantaPaint}
+ if(part>1.5&&part<2.5)col=crEye(S.yz,${gloss},${lid});
+ vec3 l=lightUp(col,n,vP,1.)+col*uUp*.22;float nv=max(dot(n,V),0.);l+=(uUp*.7+uAhead*.4)*.30*pow(1.-nv,3.)*(.35+.65*max(n.y,0.));
+ vec3 h=normalize(uSunDir+V);l+=uKey*.10*pow(max(dot(n,h),0.),18.)*exp(vP.y*.05);
+ // so big that you make it out further than a coral: first a shape in the blue, then its marks
+ vec3 v=vP-uCam;float w=length(v);vec3 keep=exp(-max(0.,w-4.)*vec3(.050,.027,.023)*.72)*(1.-smoothstep(50.,82.,w));vec3 c=mix(waterTint(v/w),l,keep)+(uGlow*.75+.08)*sunRays(v/w,w);
+ gl_FragColor=vec4(c,1.);${FINISH}}`});}
+/** One pass: where it swims in from and what it does. */
+export function createGiant(U:WaterUniforms,kind:GiantKind,tier:Tier){
+ const m=giantMaterial(U,kind),many=kind==='manta',kill:{dispose():void}[]=[m];let near:T.BufferGeometry,far:T.BufferGeometry,mesh:T.Mesh;
+ if(many){const g=mantaModel().geometry;g.setAttribute('aPhase',new T.InstancedBufferAttribute(new Float32Array([0,2.1]),1));near=far=g;const i=new T.InstancedMesh(g,m,tier>1?1:2);i.boundingSphere=new T.Sphere(new T.Vector3(),9);mesh=i;kill.push(i);}else{const b=kind==='humpback'?humpbackModel():whaleSharkModel();near=b.near;far=b.far;mesh=new T.Mesh(near,m);}
+ for(const g of new Set([near,far])){if(!many)g.boundingSphere=new T.Sphere(new T.Vector3(),9);kill.push(g);}mesh.name='life-'+kind;mesh.visible=false;mesh.matrixAutoUpdate=false;
+ const M=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(0,0,0,'YXZ'),at=new T.Vector3(),one=new T.Vector3(1,1,1),speed=many?3.4:kind==='humpback'?3.3:2.9,size=many?1.35:1,gap=many?3.4:8.5;
+ let x=0,y=0,z=0,yaw=0,turn=0,left=0,seed=0,beat=0,lift=0,pitch=0,side=1;const cr=m.uniforms.uCr.value as T.Vector4,be=m.uniforms.uBeat.value as T.Vector4;
+ return{kind,mesh,get on(){return left>0;},get place(){return{x,y,z};},
+  /** It comes from ahead, out of the haze on one side, and crosses in front of you to the other. */
+  start(who:{x:number;y:number;z:number;yaw:number},s:number){side=s;const c=Math.cos(who.yaw),n=Math.sin(who.yaw),a=many?9:16,b=many?25:36;x=who.x+n*a+c*side*b;z=who.z+c*a-n*side*b;yaw=who.yaw-side*(Math.PI/2+(many?.35:.22));turn=side*(many?.012:.006);y=Math.min(many?-2:-4.6,who.y+(many?.7:1.3));left=many?26:42;lift=0;beat=0;seed+=1.7;},
+  frame(dt:number,t:number,who:{x:number;y:number;z:number},floor:(x:number,z:number)=>number|null){if(left<=0){mesh.visible=false;return;}left-=dt;const c=U.uCam.value,far_=Math.hypot(x-c.x,y-c.y,z-c.z);if(far_>86&&left<30)left=0;
+   yaw+=turn*dt;const fx=Math.sin(yaw),fz=Math.cos(yaw);x+=fx*speed*dt;z+=fz*speed*dt;
+   // it never swims through you: it leans away while there is still room
+   for(const p of [who,c]){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)||1,across=dx*fz-dz*fx,along=-(dx*fx+dz*fz),k=Math.max(0,1-Math.abs(across)/gap)*Math.max(0,1-Math.max(0,along-6)/16)*(along>-9?1:0);if(k>0){const s=across>=0?1:-1;x+=fz*s*k*1.5*dt*2;z-=fx*s*k*1.5*dt*2;}if(d<gap*.6){x+=dx/d*(gap*.6-d)*Math.min(1,dt*3);z+=dz/d*(gap*.6-d)*Math.min(1,dt*3);}}
+   let need=0;for(const a of [-9,0,9,18]){const f=floor(x+fx*a,z+fz*a);if(f!==null)need=Math.max(need,Math.min(many?-1.4:-3,f+(many?2:3.6))-y);}lift+=(need-lift)*(1-Math.exp(-dt*(need>lift?1.4:.5)));
+   const Y=y+lift+.4*Math.sin(t*.4+seed);pitch+=(.05*Math.cos(t*.4+seed)-pitch)*(1-Math.exp(-dt));beat+=dt*(kind==='humpback'?1.15:1.5);
+   e.set(0,yaw-Math.PI/2,pitch);q.setFromEuler(e);at.set(x,Y,z);const d=Math.hypot(x-c.x,Y-c.y,z-c.z);
+   if(many){const i=mesh as T.InstancedMesh;for(let k=0;k<i.count;k++){at.set(x-fx*3.6*k+fz*2.8*k*side,Y-.9*k+.3*Math.sin(t*.5+k*2),z-fz*3.6*k-fx*2.8*k*side);i.setMatrixAt(k,M.compose(at,q,one.setScalar(size*(1-.14*k))));}i.instanceMatrix.needsUpdate=true;i.boundingSphere!.center.set(x,Y,z);cr.set(t%600,0,0,tier>1?1:0);}
+   else{mesh.matrix.compose(at,q,one.setScalar(size));mesh.matrixWorldNeedsUpdate=true;be.set(beat%6283.18,.85,turn*1.2,0);const k=tier>1?1:Math.max(0,Math.min(1,(d-46)/18));cr.set(t%600,0,t*.55,k);mesh.geometry=k>=1?far:near;}
+   mesh.visible=true;},
+  /** Pictures: here and now. */
+  stop(){left=0;mesh.visible=false;},
+  dispose(){kill.forEach(k=>k.dispose());}};}
+export type Giant=ReturnType<typeof createGiant>;

@@ -1,0 +1,31 @@
+/** The big shoals: dozens of fish that run along a loop like a ribbon, all of it worked out on the graphics chip (nothing per fish on the processor). The shapes, marks and
+ *  tail beats are those of the detailed fish (fish.ts). They open round you and round the lens, and close again behind. Football idea: a team that moves as one has no gaps. */
+import * as T from 'three';
+import {dice} from '../shapes';
+import type {WaterUniforms} from '../water';
+import {lifeMaterial,once,triangles,twin,untwin,type Tier} from './kit';
+import {PAINT,POSE,shoalModel,type ShoalKind} from './fish';
+export type Shoal={kind:ShoalKind;/** Middle of the loop (local metres). */x:number;y:number;z:number;/** Half sizes of the loop, how much it rises and falls, which way it is turned. */rx:number;rz:number;ry:number;turn:number;n:number;/** How much of the loop it fills (1 = a full ring). */fill:number;/** Half thickness of the ribbon. */w:number;speed:number;size:number};
+const PATH=/* glsl */`attribute vec4 fA,fB,fC;attribute vec2 fD;uniform float uShift;uniform vec3 uCam;
+// fA middle + turn | fB rx rz ry speed | fC phase, across, up, seed | fD size, side
+vec3 part_(vec3 q,vec3 c,float R,float up){vec3 d=q-c;d.y+=up;float l=max(length(d),.02);return l>R*3.?q:q+d/l*(pow(l*l*l*l+R*R*R*R,.25)-l);}
+vec3 at(float t){float a=fC.x+(t-uShift)*fB.w,w=1.+.12*sin(a*3.+fA.w*5.);vec3 q=vec3(cos(a)*fB.x*w,sin(a*2.+fA.w*3.)*fB.z,sin(a)*fB.y*w),r=normalize(vec3(cos(a)*fB.y,0.,sin(a)*fB.x));
+ q+=r*fC.y+vec3(0.,fC.z,0.);q+=.12*sin(t*vec3(.9,1.3,.7)+fC.w*vec3(9.,5.,7.));float c=cos(fA.w),s=sin(fA.w);q=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s)+fA.xyz;
+ q=part_(q,uDiver,2.2,.1);q=part_(q,uCam,2.3,.4);q.y=min(q.y,-.35);return q;}
+`;
+/** The shader of one kind: the detailed fish's own, with its place taken from the loop. */
+export function shoalMaterial(U:WaterUniforms,kind:ShoalKind){const m=lifeMaterial(U,{name:'shoal-'+kind,pose:PATH+POSE(kind),paint:PAINT[kind],step:.012,side:T.DoubleSide,uniforms:{uShift:{value:0}}});
+ m.vertexShader=m.vertexShader.replace('attribute vec4 aSkin,iA,iB;','attribute vec4 aSkin;vec4 iA,iB;').replace('void main(){','void main(){float sp=abs(fB.w)*max(fB.x,fB.y);iA=vec4(uTime*(4.5+sp*2.6)*(.85+.3*fC.w)+fC.w*40.,.55+.25*sp,0.,fC.w);iB=vec4(0.);vec3 o=at(uTime),f=normalize(at(uTime+.18)-o),r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r);mat3 B=mat3(r,u,f);float melt=max(uMelt,smoothstep(8.,12.5,distance(o,uCam)));')
+  .replace('uMelt<0.?iB.w:uMelt','melt').replace(/#ifdef USE_INSTANCING[\s\S]*?#endif/,'').replace('vec4 w=W*vec4(q,1.)','vec4 w=vec4(o+B*q*fD.x,1.)').replace('vN=mat3(W)*N','vN=B*N');
+ if(!m.vertexShader.includes('B*q*fD.x')||m.vertexShader.includes('instanceMatrix'))throw new Error('shoal: the kit has changed');return m;}
+export function createShoal(m:ReturnType<typeof shoalMaterial>,s:Shoal,share:number,tier:Tier){
+ const built=once('shoal-'+s.kind,()=>shoalModel(s.kind)),n=Math.max(4,Math.round(s.n*share)),r=dice(Math.round(s.x*7+s.z*13+900)),A=new Float32Array(n*4),B=new Float32Array(n*4),C=new Float32Array(n*4),D=new Float32Array(n*2);
+ for(let k=0;k<n;k++){const a=r()*6.283,w=Math.sqrt(r())*s.w,taper=s.fill<.9?Math.sin(Math.PI*(k+.5)/n)*.7+.3:1;A.set([s.x,s.y,s.z,s.turn],k*4);B.set([s.rx,s.rz,s.ry,s.speed/((s.rx+s.rz)/2)],k*4);C.set([(k+r())/n*6.283*s.fill,Math.cos(a)*w*taper,Math.sin(a)*w*taper*(s.fill>.9?1.6:.75),r()],k*4);D.set([s.size*(.8+r()*.4),1],k*2);}
+ const R=Math.max(s.rx,s.rz)*1.15+s.w+3,geos=[built.near,built.far].map(b=>{const t=twin(b),g=new T.InstancedBufferGeometry();for(const k in t.attributes)g.setAttribute(k,t.attributes[k]);g.setIndex(t.index);g.instanceCount=n;g.boundingSphere=new T.Sphere(new T.Vector3(s.x,s.y,s.z),R);return g;}),OWN=['fA','fB','fC','fD'];
+ [[A,4],[B,4],[C,4],[D,2]].forEach(([v,z],i)=>{const a=new T.InstancedBufferAttribute(v as Float32Array,z as number);for(const g of geos)g.setAttribute(OWN[i],a);});
+ const mesh=new T.Mesh(geos[1],m);mesh.name='life-shoal-'+s.kind;
+ return{mesh,s,R,n,near:triangles(built.near),far:triangles(built.far),
+  /** Which shape, or none: by how near the ribbon can be to the eye. */
+  look(c:{x:number;y:number;z:number},sight:number){const d=Math.hypot(Math.hypot(s.x-c.x,s.z-c.z)-Math.max(s.rx,s.rz)*1.12,s.y-c.y),far=Math.hypot(s.x-c.x,s.y-c.y,s.z-c.z)-R,inside=Math.hypot(s.x-c.x,s.z-c.z)<Math.max(s.rx,s.rz)*1.12&&Math.min(s.rx,s.rz)<13?0:Math.abs(d)-s.w;mesh.visible=far<sight;mesh.geometry=geos[tier>1||inside>13?1:0];},
+  dispose(){for(const g of geos)untwin(g,OWN);}};}
+export type ShoalMesh=ReturnType<typeof createShoal>;

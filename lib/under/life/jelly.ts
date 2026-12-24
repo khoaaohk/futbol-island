@@ -2,7 +2,7 @@
  *  glass without any blending: where the bell is clear the water behind it is worked out in the same program, so a cloud of them costs one pixel each, not ten.
  *  Football idea: rhythm; a sharp push, then a long easy release, like a one-touch passing circle. */
 import {Group} from 'three';
-import {build,col,ease,hash,herd,lifeMaterial,spread,through,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {build,col,ease,hash,herd,lifeMaterial,spread,through,type Life,type LifeOptions,type Patch,type V3,once} from './kit';
 /** The bell from its crown over the rim and up inside (radius, height). */
 const BELL=[[0,.350],[.10,.345],[.21,.318],[.32,.262],[.415,.175],[.475,.070],[.500,-.040],[.485,-.075],[.440,-.010],[.330,.110],[.180,.190],[0,.215]] as const;
 export function jellyModel(){
@@ -40,7 +40,7 @@ export type JellySpot=[x:number,y:number,z:number,size:number,kind:0|1|2|3];
 export function createJellies(o:LifeOptions&{/** Where they hang (else a small cloud round `at`), size (radius .5 m at 1) and kind: 0 amber, 1 moon, 2 rose, 3 sea green. */spots?:readonly JellySpot[];/** How many may have the fine shape at once. */fine?:number}):Life&{settle(s:readonly JellySpot[]):void}{
  const tier=o.tier??0,at=o.at??[0,-6,0],seed=o.seed??1,spots:JellySpot[]=(o.spots??Array.from({length:o.n??6},(_,i):JellySpot=>[at[0]+(hash(seed+i*3)-.5)*9,at[1]+(hash(seed+i*3+1)-.4)*4,at[2]+(hash(seed+i*3+2)-.5)*9,.8+.7*hash(seed+i*7),(i%4) as 0|1|2|3])).map(s=>[...s] as JellySpot);
  const n=spots.length,fine=tier>1?0:Math.min(n,o.fine??(tier?2:3)),mat=()=>{const m=lifeMaterial(o.U,{name:'jelly',pose:POSE,paint:PAINT,step:.01,side:2});m.uMelt.value=-1;return m;};
- const built=jellyModel(),H=herd({name:'jelly',built:{near:built.near,far:built.near},material:mat(),n:Math.max(1,fine),U:o.U,tier:0,r:1.5}),F=herd({name:'jelly-far',built:{near:built.far,far:built.far},material:mat(),n,U:o.U,tier:0,r:1.5});
+ const built=once('jelly',jellyModel),H=herd({name:'jelly',built:{near:built.near,far:built.near},material:mat(),n:Math.max(1,fine),U:o.U,tier:0,r:1.5}),F=herd({name:'jelly-far',built:{near:built.far,far:built.far},material:mat(),n,U:o.U,tier:0,r:1.5});
  const root=new Group();root.name='life-jellies';root.add(F.mesh,H.mesh);H.mesh.visible=fine>0;
  const d=new Float32Array(n),order=Array.from({length:n},(_,i)=>i),lean=new Float32Array(n*2),off=new Float32Array(n*2);
  return {group:root,cost:{near:H.cost.near,far:F.cost.near,draws:2,kB:H.cost.kB},settle(s){s.forEach((q,i)=>{if(i<n)spots[i]=[...q] as JellySpot;});},dispose(){H.dispose();F.dispose();},update(t,dt,p){

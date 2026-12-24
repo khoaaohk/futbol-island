@@ -57,7 +57,7 @@ ${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});
  return m;}
 /** The lamps of the deep: the same model, but its first colour shines by itself and breathes slowly. */
-function glowMaterial(U:WaterUniforms){const m=thingMaterial(U,0);m.fragmentShader=m.fragmentShader.replace('gl_FragColor=vec4(inWater(l,vP),1.)','float beat=.72+.28*sin(uTime*1.3+vP.x*.7+vP.z*.5);if(vT.z>.75)l=vC*(1.15+.9*beat)+vec3(.20)*beat*smoothstep(.4,1.,n.y);gl_FragColor=vec4(inWater(l,vP),1.)');return m;}
+function glowMaterial(U:WaterUniforms){const m=thingMaterial(U,0);m.fragmentShader=m.fragmentShader.replace('uniform sampler2D uCarpet;','uniform float uBio;uniform sampler2D uCarpet;');m.fragmentShader=m.fragmentShader.replace('gl_FragColor=vec4(inWater(l,vP),1.)','float beat=.72+.28*sin(uTime*1.3+vP.x*.7+vP.z*.5);if(vT.z>.75)l=vC*(1.15+.9*beat)*(1.+uBio*.55)+vec3(.20)*beat*smoothstep(.4,1.,n.y);gl_FragColor=vec4(inWater(l,vP),1.)');return m;}
 
 /** The bodies of the corals: height of the middle, radius (at scale 1). */
 const BODY:Partial<Record<string,readonly [number,number]>>={stag:[.42,.72],table:[.30,.82],tubes:[.45,.42],fan:[.62,.50],brain:[.12,.74],lettuce:[.28,.66],anemone:[.30,.42],glow:[.55,.34]};
@@ -93,6 +93,8 @@ export function createField(U:WaterUniforms,rays:number){
     else if(BODY[K.id])B(BODY[K.id]![0],BODY[K.id]![1],1);
     if(kind===kGlow)lights.push(all[q],all[q+1]+.8*s,all[q+2],v.getUint8(o+1));}
    blocks.push({key:p.i+'_'+p.j,x:ox+PIECE/2,z:oz+PIECE/2,all,to:p.count,solids,lights});again();},
+  /** The nearest plant or stone of a kind within some metres of a point (an anemone for a clownfish). */
+  nearest(kind:number,x:number,z:number,within:number){let d=within,o:{x:number;y:number;z:number;s:number}|null=null;for(const b of blocks){if(Math.abs(b.x-x)>PIECE/2+within||Math.abs(b.z-z)>PIECE/2+within)continue;for(let q=0,e=b.to*F;q<e;q+=F){if(b.all[q+9]!==kind)continue;const l=Math.hypot(b.all[q]-x,b.all[q+2]-z);if(l<d&&b.all[q+3]>.4){d=l;o={x:b.all[q],y:b.all[q+1],z:b.all[q+2],s:b.all[q+3]};}}}return o;},
   /** Never more than `maxTris` triangles in `maxDraws` draws: a heavy view gives up full models from the far end, then the furthest plants. */
   look(cam:T.PerspectiveCamera,far:number,maxTris=1e9,maxDraws=99){if(tris>maxTris||draws>maxDraws)dirty=true;
    const e=cam.matrixWorld.elements,x=e[12],y=e[13],z=e[14],fx=-e[8],fy=-e[9],fz=-e[10];

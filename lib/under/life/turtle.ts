@@ -1,6 +1,6 @@
 /** A green sea turtle, 1.3 m from beak to tail: a few slow wing beats of the front flippers, then a long glide; it looks at you as it passes.
  *  Football idea (AGENTS.md): it saves its strength between strokes, as a midfielder walks when the ball is far and bursts when it counts. */
-import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3} from './kit';
+import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3,once} from './kit';
 // z, half width, height of the dome, depth of the belly plate, squareness, axis
 const SHELL=[[.545,.012,.008,.008,1],[.515,.15,.04,.045,.96],[.42,.30,.115,.085,.94],[.27,.405,.180,.105,.93],[.07,.445,.218,.110,.93],[-.13,.422,.212,.108,.93],[-.31,.352,.170,.098,.94],[-.45,.240,.110,.078,.95],[-.555,.105,.05,.045,.97],[-.60,.012,.008,.008,1]] as const;
 const HEAD=[[.36,.105,.075,.085,1,-.015],[.50,.092,.078,.082,1,.0],[.62,.094,.088,.080,1,.022],[.72,.112,.108,.086,.95,.038],[.81,.112,.106,.086,.93,.040],[.885,.090,.082,.078,.92,.034],[.94,.056,.046,.064,.92,.022],[.968,.022,.016,.036,1,.006],[.972,.002,.002,.004,1,-.004]] as const;
@@ -55,7 +55,7 @@ else{// skin: dark plates with pale lines between, big ones on the crown and alo
  wet=.35;}`;
 export function createTurtle(o:LifeOptions&{/** Half size of the round it swims (m). */range?:number}):Life{
  const n=o.n??1,tier=o.tier??0,at=o.at??[0,-4,0],R=o.range??9,size=o.scale??1.05,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'turtle',built:turtleModel(),material:lifeMaterial(o.U,{name:'turtle',pose:POSE,paint:PAINT,step:.006}),n,U:o.U,tier,r:1.1*size});
+ const h=herd({name:'turtle',built:once('turtle',turtleModel),material:lifeMaterial(o.U,{name:'turtle',pose:POSE,paint:PAINT,step:.006}),n,U:o.U,tier,r:1.1*size});
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*3)*6.283;return {m:mover(at[0]+Math.cos(a)*R*.8,at[1],at[2]+Math.sin(a)*R*.8,a+Math.PI),a,q:0,amp:1,left:3+i,look:0,nod:0,up:0,wait:0,s:seed+i};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){
   all.forEach((c,i)=>{const m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=Math.hypot(dx,dy,dz);

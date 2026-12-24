@@ -344,6 +344,8 @@ if(under<.5){float y=(vVeilY-VEIL_SEA)/max(length(n.xz),.06),k=sin(vVeilW.x*3.1+
 float f=smoothstep(.055+.05*k,.02+.03*k,abs(y-.03*k))*(part>6.5?.4:1.)*smoothstep(-1.1,-.3,k)+.8*smoothstep(.05,.02,abs(y+.16+.07*k))*smoothstep(-.15,.35,k2+.4*k);c=mix(c,mix(uSf[8],uSf[7],.7),min(f,1.)*.9);}
 gl_FragColor=vec4(c,1.);}
 #include <colorspace_fragment>`;
+/** For lib/under/life/giants.ts: the same movement and marks in the under-water world's own light. */
+export const CREATURE_TEXT={head:VERT_HEAD,shark:SHARK_VERT,hump:HUMP_VERT,manta:MANTA_VERT,help:spotFn,sharkPaint:SHARK_PAINT,humpPaint:HUMP_PAINT,mantaPaint:MANTA_PAINT,lid:{shark:C('wsFlank'),hump:C('hbBack'),manta:C('mtTop')}} as const;
 export type CreatureUniforms={uCr:{value:T.Vector4};uBeat:{value:T.Vector4}};
 export type CreatureKind='whale-shark'|'humpback'|'manta'|'reef-shark';
 /** One program per kind; the numbers of one animal (or of all mantas) in `u`. */

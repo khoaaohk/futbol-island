@@ -19,8 +19,8 @@ void main(){vec3 p=position;float s,a;vB=1.;
  if(p.y>-.03)a=0.;vP=p;vA=a;vec4 q=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position=a<=0.?vec4(2.,2.,2.,1.):q;gl_PointSize=max(1.5,s*uPx/q.w);}`,
  fragmentShader:WATER_GLSL(0)+/* glsl */`varying float vA,vB;varying vec3 vP;
 void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;vec3 v=vP-uCam;float L=length(v);vec3 t=waterTint(v/L);
- float ring=smoothstep(.62,.88,r)*(1.-smoothstep(.93,1.,r)),hi=smoothstep(.30,.12,length(q-vec2(-.34,-.38)));
- float a=vB>.5?(ring*.75+hi+.10)*vA:vA*(1.-r*r);vec3 c=vB>.5?mix(t*1.5+.12,vec3(1.),hi*.9+ring*.35):t*1.2+.32;
+ vec3 w=.25+.75*uFill;float ring=smoothstep(.62,.88,r)*(1.-smoothstep(.93,1.,r)),hi=smoothstep(.30,.12,length(q-vec2(-.34,-.38)));
+ float a=vB>.5?(ring*.75+hi+.10)*vA:vA*(1.-r*r);vec3 c=vB>.5?mix(t*1.5+.12*w,w,hi*.9+ring*.35):t*1.2+.32*uFill;
  gl_FragColor=vec4(c,a*exp(-L*.035));
 #include <colorspace_fragment>
 }`});
@@ -35,7 +35,7 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;vec3 v=
 /** Soft light round every lamp (added to what is behind it). */
 export function createHalos(U:WaterUniforms,max:number){
  const p=new Float32Array(max*3),c=new Uint8Array(max*3),g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('color',new T.BufferAttribute(c,3,true));g.setDrawRange(0,0);let n=0;
- const m=new T.ShaderMaterial({uniforms:{...U,uPx:{value:900}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:/* glsl */`attribute vec3 color;uniform float uTime,uPx;uniform vec3 uCam;varying vec3 vC;void main(){vec4 q=projectionMatrix*viewMatrix*vec4(position,1.);float L=distance(position,uCam);vC=color*exp(-L*.045)*(.75+.25*sin(uTime*1.3+position.x*.7+position.z*.5))*smoothstep(1.,4.,L);gl_Position=L>46.?vec4(2.,2.,2.,1.):q;gl_PointSize=min(260.,2.7*uPx/q.w);}`,
+ const m=new T.ShaderMaterial({uniforms:{...U,uPx:{value:900}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:/* glsl */`attribute vec3 color;uniform float uTime,uPx,uBio;uniform vec3 uCam;varying vec3 vC;void main(){vec4 q=projectionMatrix*viewMatrix*vec4(position,1.);float L=distance(position,uCam);vC=color*exp(-L*.045)*(.75+.25*sin(uTime*1.3+position.x*.7+position.z*.5))*(1.+uBio*.45)*smoothstep(1.,4.,L);gl_Position=L>46.?vec4(2.,2.,2.,1.):q;gl_PointSize=min(260.,2.7*uPx/q.w);}`,
  fragmentShader:'varying vec3 vC;void main(){float r=length(gl_PointCoord*2.-1.);float a=max(0.,1.-r);gl_FragColor=vec4(vC*a*a*.42,1.);}'});
  const e=new T.Points(g,m);e.frustumCulled=false;e.renderOrder=28;e.visible=false;e.name='under-halos';
  return{points:e,size(h:number,fov:number){m.uniforms.uPx.value=h/(2*Math.tan(fov*Math.PI/360));},

@@ -1,0 +1,78 @@
+/**
+ * The animals of the big sea: who is awake now. Kinds, places and numbers are in castList.ts and shoals.ts; each animal's own body and mind in life/. As you come near a place its
+ * cast is made (one a picture, their shapes are already on the graphics chip), far behind you it is let go. What is out of sight is not drawn and hardly worked out.
+ */
+import * as T from 'three';
+import type {WaterUniforms} from './water';
+import {hash,type Life,type Tier,type V3} from './life/kit';
+import {createTurtle} from './life/turtle';
+import {createDolphins} from './life/dolphin';
+import {createOctopus} from './life/octopus';
+import {createJellies,type JellySpot} from './life/jelly';
+import {createEagleRays,createStingray} from './life/rays';
+import {createSeahorses} from './life/seahorse';
+import {createMoray} from './life/moray';
+import {createCrabs} from './life/crab';
+import {createSchool} from './life/fish';
+import {createShoal,shoalMaterial,type ShoalMesh} from './life/shoal';
+import type {Giant,GiantKind} from './life/giants';
+import {around,type CastEntry,type CastKind} from './castList';
+import {SHOALS} from './shoals';
+import {ORIGIN} from './stretch';
+/** How far each is to be seen (m), and how near the lens may come to those that stand on the floor. */
+export const SEE:Record<CastKind,number>={turtle:62,dolphin:62,octopus:40,jelly:62,eagle:62,stingray:44,seahorse:22,moray:36,crab:24,angel:34,parrot:38,clown:18,lantern:34};
+const FIRM:Partial<Record<CastKind,number>>={octopus:1.0,stingray:.9,seahorse:.5,moray:.9,crab:.45};
+const ROOM:Partial<Record<CastKind,number>>={octopus:1.7,stingray:2.2,seahorse:.9,crab:1.2};
+/** How far a roamer's round may drift from home towards you (m). */
+const LEASH:Partial<Record<CastKind,number>>={turtle:18,dolphin:24,eagle:20,angel:13,parrot:15,lantern:9};
+/** The most animals (of all sorts) that are awake at once, by quality. */
+export const AWAKE=[12,9,6] as const;
+const FISH={angel:{scale:.78,n:9},parrot:{scale:.98,n:11},clown:{scale:.36,n:6},lantern:{scale:.31,n:38}} as const;
+/** The colour of the sand a stingray hides in (linear). */
+const SAND:V3=[.70,.57,.37];
+export type CastHost={U:WaterUniforms;tier:Tier;/** y of the floor (local metres), remembered for what stands still. */floor(x:number,z:number):number;here(x:number,z:number):boolean;/** The nearest plant of a kind within some metres. */find(kind:'anemone'|'rock'|'grass',x:number,z:number,within:number):{x:number;y:number;z:number;s:number}|null;/** The nearest bare floor: nothing hard within r metres. */free(x:number,z:number,r:number):{x:number;z:number};/** Something came or went. */changed():void;/** Soft shine of living lamps here (null = gone). */shine(id:string,l:[number,number,number,T.Color][]|null):void};
+const JELLY_SHINE=['#ffc27a','#bfe4ff','#ff9be4','#7dffd8'].map(h=>new T.Color(h));
+export function createCast(o:CastHost){
+ const {U,tier}=o,group=new T.Group(),live=new Map<string,{e:CastEntry;a:Life;x:number;z:number;y:number;/** The middle of its round now (the animal reads it). */at:V3}>(),proto:T.Object3D[]=[],kept:{dispose():void}[]=[];group.name='under-cast';
+ let lastAt:V3=[0,0,0];const make=(e:CastEntry):Life=>{const x=e.x-ORIGIN.x,z=e.z-ORIGIN.z,base={U,tier,floor:o.floor,seed:1+(Math.abs(Math.round(e.x*7+e.z*3))%97),...(e.n?{n:tier>1?Math.max(1,Math.ceil(e.n/2)):e.n}:{}),...(e.range?{range:e.range}:{})},f=o.floor(x,z),y=Math.min(-1.3,f+(e.up??0)),scale=(v:number)=>e.big?{scale:v*e.big}:{};let at:V3=[x,y,z];
+  if(e.by){const p=o.find(e.by,x,z,e.by==='anemone'?14:9);if(p)at=e.by==='anemone'?[p.x,p.y+.55*p.s,p.z]:e.by==='rock'?[p.x+1.6*p.s,y,p.z+.6*p.s]:[p.x,y,p.z];}
+  else if(FIRM[e.kind]&&e.kind!=='moray'){const p=o.free(x,z,ROOM[e.kind]??1);at=[p.x,o.floor(p.x,p.z),p.z];}
+  lastAt=at;switch(e.kind){
+   case'turtle':return createTurtle({...base,at,...scale(1.2)});case'dolphin':return createDolphins({...base,at});case'octopus':return createOctopus({...base,at,range:e.range??3.4,...scale(1.5)});
+   case'jelly':{const n=Math.max(2,Math.round((e.n??6)*[1,.8,.5][tier])),w=e.wide??9,spots=Array.from({length:n},(_,i):JellySpot=>{const s=base.seed+i*3,X=x+(hash(s)-.5)*w,Z=z+(hash(s+1)-.5)*w;return [X,Math.min(-1.6,o.floor(X,Z)+(e.up??5)*.55+hash(s+2)*(e.tall??4)),Z,(.55+.75*hash(s+7))*(e.big??1),(Math.floor(hash(s+11)*3.99)) as 0|1|2|3];});o.shine(e.id,spots.map(q=>[q[0],q[1],q[2],JELLY_SHINE[q[4]].clone().multiplyScalar(.62)]));return createJellies({U,tier,spots,fine:3});}
+   case'eagle':return createEagleRays({...base,at});case'stingray':return createStingray({...base,at,range:e.range??6,sand:SAND});case'seahorse':return createSeahorses({...base,at});case'moray':return createMoray({...base,at,yaw:e.yaw??0,den:e.den});case'crab':return createCrabs({...base,at,range:e.range??2.4});
+   default:return createSchool({...base,at,kind:e.kind,scale:FISH[e.kind].scale,...(e.kind==='clown'?{range:.25}:{}),...(e.n||tier?{}:{n:FISH[e.kind].n})});}};
+ const drop=(id:string)=>{const k=live.get(id);if(!k)return;live.delete(id);group.remove(k.a.group);k.a.dispose();if(k.e.kind==='jelly')o.shine(id,null);o.changed();};
+ // the shoals: one shader a kind, a mesh each, all there from the start (a few kB), asleep when far
+ const paints=new Map<string,ReturnType<typeof shoalMaterial>>(),share=[1,.7,.45][tier],shoals:ShoalMesh[]=SHOALS.map(s=>{let m=paints.get(s.kind);if(!m)paints.set(s.kind,m=shoalMaterial(U,s.kind));const e=createShoal(m,s,share,tier);group.add(e.mesh);return e;});
+ // the great ones, one at a time
+ const giants=new Map<GiantKind,Giant>();let rest=16,turn=0,ask=0,side=1;
+ const wants=(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number})=>{const lead=1.6,X=who.x+ORIGIN.x,Z=who.z+ORIGIN.z,sight=U.uSight.value,l=around(X,Z,112).map(e=>{const reach=(e.kind==='jelly'?(e.wide??9)*.5:e.range??3)*.8,see=Math.min(sight,SEE[e.kind])+reach,d=Math.min(Math.hypot(e.x-X,e.z-Z),Math.hypot(e.x-X-who.vx*lead,e.z-Z-who.vz*lead))-see;return {e,d};});return l;};
+ return{group,live,shoals,giants,
+  /** The great ones come as a file of their own, with the last things. */
+  async load(){const m=await import('./life/giants');for(const k of m.GIANTS)giants.set(k,m.createGiant(U,k,tier));},
+  /** Every animal's shader and shape once, before the dive: they stay for good. What comes back is to be drawn once, then hidden. */
+  warm():T.Object3D[]{for(const k of Object.keys(SEE) as CastKind[]){const a=make({id:'proto-'+k,kind:k,x:ORIGIN.x+6,z:ORIGIN.z+20,up:4,...(k==='jelly'?{n:4}:{})});if(k==='jelly')o.shine('proto-jelly',null);a.group.traverse(m=>{m.visible=true;if((m as T.InstancedMesh).isInstancedMesh)proto.push(m);});kept.push(a);}
+   for(const g of giants.values())proto.push(g.mesh);return proto;},
+  /** The moment they have been drawn once. */
+  warmed(){for(const m of proto){if(!(m.name.startsWith('life-')&&[...giants.values()].some(g=>g.mesh===m)))m.removeFromParent();m.visible=false;}for(const g of giants.values())group.add(g.mesh);o.changed();},
+  meet(t:number){for(const m of paints.values())m.uniforms.uShift.value=t;},
+  /** Pictures: let this one pass now. */
+  call(k:GiantKind,who:{x:number;y:number;z:number;yaw:number},s=1){for(const g of giants.values())g.stop();giants.get(k)?.start(who,s);rest=60;},
+  /** What to make now, or null (one at a time; the world does it between two pictures). */
+  next(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number},dt:number):(()=>void)|null{ask-=dt;if(ask>0)return null;ask=.12;const l=wants(who);for(const id of [...live.keys()]){const k=l.find(q=>q.e.id===id);if(!k||k.d>26)drop(id);}
+   const near=l.filter(q=>q.d<8).sort((a,b)=>a.d-b.d||a.e.id.localeCompare(b.e.id)).slice(0,AWAKE[tier]);for(const q of near){if(live.has(q.e.id)||!o.here(q.e.x-ORIGIN.x,q.e.z-ORIGIN.z))continue;if(live.size>=AWAKE[tier]){let far='',d=-1e9;for(const id of live.keys())if(!near.some(n=>n.e.id===id)){const v=l.find(n=>n.e.id===id)?.d??1e9;if(v>d){d=v;far=id;}}if(!far)return null;drop(far);}
+    const e=q.e;return()=>{if(live.has(e.id))return;const a=make(e);live.set(e.id,{e,a,at:lastAt,x:e.x-ORIGIN.x,z:e.z-ORIGIN.z,y:o.floor(e.x-ORIGIN.x,e.z-ORIGIN.z)});group.add(a.group);a.update(U.uTime.value,0,who);o.changed();};}return null;},
+  frame(dt:number,t:number,who:{x:number;y:number;z:number;yaw:number}){const c=U.uCam.value;const fx=Math.sin(who.yaw),fz=Math.cos(who.yaw);for(const k of live.values()){
+    // the roamers are curious: their round drifts to the water in front of you, never far from home
+    const L=LEASH[k.e.kind];if(L&&dt>0&&Math.hypot(who.x-k.x,who.z-k.z)<L+26){const A=k.at,side=(hash(k.e.x)-.5)*7;let X=who.x+fx*8.5+fz*side-k.x,Z=who.z+fz*8.5-fx*side-k.z;const l=Math.hypot(X,Z);if(l>L){X*=L/l;Z*=L/l;}const dx=k.x+X-A[0],dz=k.z+Z-A[2],d=Math.hypot(dx,dz),s=Math.min(1,1.3*dt/Math.max(d,.01));A[0]+=dx*s;A[2]+=dz*s;
+     const f=o.floor(A[0],A[2]),y=Math.min(-1.1,Math.max(f+Math.min(1.4,-f*.4),Math.min(f+(k.e.up??2)+3.5,who.y+.3+1.6*(hash(k.e.z)-.3))));A[1]+=Math.max(-.7*dt,Math.min(.7*dt,y-A[1]));}
+    k.a.update(t,dt,who);}for(const s of shoals)s.look(c,Math.min(U.uSight.value,60));
+   let on=false;for(const g of giants.values()){if(g.on)on=true;g.frame(dt,t,who,(x,z)=>o.here(x,z)?o.floor(x,z):null);}
+   if(!on&&dt>0){rest-=dt;if(rest<0&&giants.size){const f=o.floor(who.x,who.z);if(f<-10.5&&who.y<-4.2&&who.y-f>1){const deep=f<-17,order:readonly GiantKind[]=deep?['whale-shark','manta','humpback']:['manta','whale-shark'];side=-side;giants.get(order[turn++%order.length])!.start(who,side);rest=26+18*hash(t);}else rest=3;}}},
+  /** The lens goes round those that live on the floor. */
+  keepOff(p:{x:number;y:number;z:number}){for(const k of live.values()){const r=FIRM[k.e.kind];if(!r)continue;const m=k.a.group as T.InstancedMesh;if(!m.isInstancedMesh||!m.visible)continue;const a=m.instanceMatrix.array;for(let i=0;i<m.count;i++){const dx=p.x-a[i*16+12],dy=p.y-a[i*16+13]-r*.4,dz=p.z-a[i*16+14],d=Math.hypot(dx,dy,dz),R=1.45+r*.5;if(d<R&&d>.01){const w=(R/d-1)*.6;p.x+=dx*w;p.y+=Math.max(0,dy*w)+(R-d)*.3;p.z+=dz*w;}}}},
+  /** Nearest animal to the lens (pictures, tests). */
+  nearest(){const c=U.uCam.value;let d=99,id='';for(const [k,v] of live)v.a.group.traverse(m=>{const i=m as T.InstancedMesh;if(!i.isInstancedMesh||!i.visible)return;const a=i.instanceMatrix.array;for(let n=0;n<i.count;n++){if(Math.hypot(a[n*16],a[n*16+1],a[n*16+2])<.05)continue;const q=Math.hypot(a[n*16+12]-c.x,a[n*16+13]-c.y,a[n*16+14]-c.z);if(q<d){d=q;id=k;}}});return{d,id};},
+  dispose(){for(const id of [...live.keys()])drop(id);for(const s of shoals)s.dispose();for(const m of paints.values())m.dispose();for(const k of kept)k.dispose();for(const g of giants.values())g.dispose();}};}
+export type Cast=ReturnType<typeof createCast>;

@@ -74,6 +74,13 @@ function geometry(o:Sink):T.BufferGeometry{
  const g=new T.BufferGeometry(),n=o.pos.length/3,N=new Int8Array(n*4);for(let i=0;i<n;i++)for(let k=0;k<3;k++)N[i*4+k]=Math.round(o.nor[i*3+k]*127);
  g.setAttribute('position',new T.Float32BufferAttribute(o.pos,3));g.setAttribute('normal',new T.BufferAttribute(N,4,true));g.setAttribute('aFar',new T.Float32BufferAttribute(o.far,3));g.setAttribute('aSkin',new T.Float32BufferAttribute(o.skin,4));g.setIndex(new T.BufferAttribute(new Uint16Array(o.idx),1));return g;}
 export type Built={near:T.BufferGeometry;far:T.BufferGeometry};
+const kept=new Map<string,Built>();
+/** A shape is worked out once and kept: animals come and go with the places, their corners stay on the graphics chip. */
+export const once=(name:string,make:()=>Built):Built=>{let b=kept.get(name);if(!b)kept.set(name,b=make());return b;};
+/** The same corners with room of its own for what each animal does. */
+export const twin=(g:T.BufferGeometry)=>{const t=new T.BufferGeometry();for(const k in g.attributes)t.setAttribute(k,g.attributes[k]);t.setIndex(g.index);return t;};
+/** Let go of a twin: the shared corners stay. */
+export const untwin=(t:T.BufferGeometry,own:readonly string[])=>{for(const k in t.attributes)if(!own.includes(k))t.deleteAttribute(k);t.setIndex(null);t.dispose();};
 export function build(patches:Patch[]):Built{const n=sink(),f=sink();for(const p of patches){put(n,p,p.us,p.vs,true);if(p.fu&&p.fv)put(f,p,p.fu,p.fv,false);}return {near:geometry(n),far:geometry(f)};}
 export const triangles=(g:T.BufferGeometry)=>(g.index?g.index.count:0)/3;
 export const bytes=(g:T.BufferGeometry)=>Object.values(g.attributes).reduce((s,a)=>s+(a as T.BufferAttribute).array.byteLength,g.index?.array.byteLength??0);
@@ -116,18 +123,25 @@ ${o.paint}
 export type LifeMaterial=ReturnType<typeof lifeMaterial>;
 
 /** All animals of a kind: one draw. `put` one, then `show` once a frame: near or far shape by the nearest one's distance, hidden past `see`. */
-export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U:WaterUniforms;tier:Tier;/** How big one is (m, half). */r:number;/** Melting distance (m). */from?:number;to?:number;see?:number}){
- const iA=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4),iB=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4);for(const a of [iA,iB])a.setUsage(T.DynamicDrawUsage);for(const g of [o.built.near,o.built.far]){g.setAttribute('iA',iA);g.setAttribute('iB',iB);}
- const mesh=new T.InstancedMesh(o.built.near,o.material,o.n);mesh.name='life-'+o.name;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.boundingSphere=new T.Sphere(new T.Vector3(),1);mesh.castShadow=mesh.receiveShadow=false;
+export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U:WaterUniforms;tier:Tier;/** How big one is (m, half). */r:number;/** Melting distance (m). */from?:number;to?:number;see?:number;/** Lives on the floor: it does not make room for the lens (the lens goes round it, cast.ts). */firm?:boolean}){
+ const near=twin(o.built.near),far=twin(o.built.far),shy=2+o.r*.9,off=new Float32Array(o.n*3),when=new Float32Array(o.n).fill(-9);
+ const iA=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4),iB=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4);for(const a of [iA,iB])a.setUsage(T.DynamicDrawUsage);for(const g of [near,far]){g.setAttribute('iA',iA);g.setAttribute('iB',iB);}
+ const mesh=new T.InstancedMesh(near,o.material,o.n);mesh.name='life-'+o.name;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.boundingSphere=new T.Sphere(new T.Vector3(),1);mesh.castShadow=mesh.receiveShadow=false;
  const M=mesh.instanceMatrix.array as Float32Array,m=new T.Matrix4(),e=new T.Euler(0,0,0,'YXZ'),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),from=o.from??9,to=o.to??14,see=o.see??62;
+ // nothing swims across the lens: it makes room in a soft curve, and what cannot get away in time (you race past) is small for that moment. Numbers go through P: `put` stays small enough to be inlined (no garbage)
+ const P=new Float64Array(4),part=(i:number)=>{const c=o.U.uCam.value,j=i*3,t=o.U.uTime.value,gone=t-when[i],dt=gone>.1?.1:gone>0?gone:0,fresh=gone>.5;when[i]=t;const dx=P[0]-c.x,dy=P[1]-c.y+.35,dz=P[2]-c.z,D=dx*dx+dy*dy+dz*dz;let w=0;
+  if(D<shy*shy*9){const d=Math.sqrt(D)||.01;w=(Math.sqrt(Math.sqrt(D*D+shy*shy*shy*shy))-d)/d;}else if(!off[j]&&!off[j+1]&&!off[j+2])return;const k=fresh?1:1-Math.exp(-dt*5),top=2.6*dt;
+  for(let n=0;n<3;n++){let g=((n===0?dx:n===1?dy*.8:dz)*w-off[j+n])*k;if(!fresh)g=g>top?top:g<-top?-top:g;off[j+n]+=g;if(w===0&&Math.abs(off[j+n])<1e-3)off[j+n]=0;}
+  const y=P[1],lid=y>-.3?y:-.3;P[0]+=off[j];P[1]=Math.min(y+off[j+1],Math.min(lid,-.12));P[2]+=off[j+2];const q=Math.sqrt((P[0]-c.x)**2+(P[1]-c.y)**2+(P[2]-c.z)**2);if(q<shy)P[3]*=.15+.85*ease(shy*.35,shy*.8,q);};
  return {mesh,material:o.material,iA:iA.array as Float32Array,iB:iB.array as Float32Array,
-  put(i:number,x:number,y:number,z:number,pitch:number,yaw:number,roll:number,size:number){m.compose(p.set(x,y,z),q.setFromEuler(e.set(-pitch,yaw,roll)),s.setScalar(size)).toArray(M,i*16);},
+  put(i:number,x:number,y:number,z:number,pitch:number,yaw:number,roll:number,size:number){
+   P[0]=x;P[1]=y;P[2]=z;P[3]=size;if(!o.firm)part(i);m.compose(p.set(P[0],P[1],P[2]),q.setFromEuler(e.set(-pitch,yaw,roll)),s.setScalar(P[3])).toArray(M,i*16);},
   /** Upload and choose the shape; false = too far to be seen (nothing is uploaded or drawn). */
   show():boolean{const c=o.U.uCam.value;let d=1e9,x=0,y=0,z=0,k=0;for(let i=0;i<mesh.count;i++){const j=i*16;d=Math.min(d,Math.hypot(M[j+12]-c.x,M[j+13]-c.y,M[j+14]-c.z)-o.r);x+=M[j+12];y+=M[j+13];z+=M[j+14];}x/=mesh.count;y/=mesh.count;z/=mesh.count;
    mesh.visible=d<see;if(!mesh.visible)return false;for(let i=0;i<mesh.count;i++){const j=i*16;k=Math.max(k,Math.hypot(M[j+12]-x,M[j+13]-y,M[j+14]-z));}mesh.boundingSphere!.center.set(x,y,z);mesh.boundingSphere!.radius=k+o.r*1.6;
-   const weak=o.tier>1;o.material.uMelt.value=weak?1:clamp((d-from)/(to-from),0,1);mesh.geometry=weak||d>=to?o.built.far:o.built.near;mesh.instanceMatrix.needsUpdate=iA.needsUpdate=iB.needsUpdate=true;return true;},
+   const weak=o.tier>1;o.material.uMelt.value=weak?1:clamp((d-from)/(to-from),0,1);mesh.geometry=weak||d>=to?far:near;mesh.instanceMatrix.needsUpdate=iA.needsUpdate=iB.needsUpdate=true;return true;},
   cost:{near:triangles(o.built.near),far:triangles(o.built.far),draws:1,kB:Math.round((bytes(o.built.near)+bytes(o.built.far))/1024)},
-  dispose(){mesh.dispose();o.built.near.dispose();o.built.far.dispose();o.material.dispose();}};}
+  dispose(){mesh.dispose();for(const g of [near,far])untwin(g,['iA','iB']);o.material.dispose();}};}
 
 /** A swimmer that turns towards a place no faster than its body allows, leans into the turn and keeps off sand and surface. */
 export type Mover={x:number;y:number;z:number;yaw:number;pitch:number;roll:number;turn:number;speed:number};

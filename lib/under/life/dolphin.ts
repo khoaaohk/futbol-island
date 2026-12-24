@@ -1,6 +1,6 @@
 /** Bottlenose dolphins, 2.6 m, in twos: the tail beats up and down, they come over to look at you, go round you on their side with one eye on you, dash off, and rise for a breath.
  *  Football idea: partners who always know where the other one is; look up before you move. */
-import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3} from './kit';
+import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3,once} from './kit';
 const BODY=[[1.230,.004,.003,.003,1,-.056],[1.212,.036,.021,.024,.95,-.054],[1.155,.054,.033,.040,.92,-.048],[1.075,.066,.043,.052,.93,-.038],[1.005,.090,.070,.072,.96,-.022],[.935,.134,.134,.102,.98,-.004],[.80,.182,.184,.162,.98,0],[.55,.232,.222,.228,1,0],[.20,.258,.242,.254,1,0],[-.18,.234,.220,.222,1,0],[-.56,.160,.166,.160,1,.004],[-.86,.082,.108,.100,1,.010],[-1.08,.044,.062,.056,1,.012],[-1.24,.008,.012,.012,1,.010]] as const;
 export function dolphinModel(){
  const D=(m:(p:V3)=>V3)=>[([[.150,-.125,.56],[.265,-.225,.44],[.375,-.315,.21]] as V3[]).map(m),([[.140,-.135,.33],[.232,-.222,.255],[.365,-.318,.185]] as V3[]).map(m)] as const;
@@ -33,7 +33,7 @@ if(part<.5){float r=S.y/max(S.y+S.z,.001),z=P.z,w=.025*sin(z*9.+1.)+.03*sin(z*4.
 else{a=mix(cape*1.12,cape*.8,S.z);if(part>3.5&&M.y<0.)a=mix(a,flank,.55*smoothstep(0.,.3,S.y));if(part>2.5&&part<3.5)a=mix(a,mix(flank,belly,.35),smoothstep(.1,-.4,M.y)*.6);}`;
 export function createDolphins(o:LifeOptions&{/** How far round its home it roams (m). */range?:number}):Life{
  const tier=o.tier??0,n=o.n??(tier>1?1:2),at=o.at??[0,-4,0],R=o.range??16,size=o.scale??1,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'dolphin',built:dolphinModel(),material:lifeMaterial(o.U,{name:'dolphin',pose:POSE,paint:PAINT,step:.008}),n,U:o.U,tier,r:1.4*size,from:12,to:18});
+ const h=herd({name:'dolphin',built:once('dolphin',dolphinModel),material:lifeMaterial(o.U,{name:'dolphin',pose:POSE,paint:PAINT,step:.008}),n,U:o.U,tier,r:1.4*size,from:12,to:18});
  // one plan for the pair: roam, visit (go round the swimmer), dash away, breathe
  let mood:'roam'|'visit'|'dash'='roam',left=3,a=hash(seed)*6.283,breath=25;const all=Array.from({length:n},(_,i)=>({m:mover(at[0]+Math.cos(a)*R+i*1.4,at[1]-i*.4,at[2]+Math.sin(a)*R+i,a+Math.PI*1.5),q:i*1.9,amp:.6,look:0,nod:0,s:i}));
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){

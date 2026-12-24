@@ -7,6 +7,8 @@
 import {createUnderWorld,type Tier,type UnderEvent,type UnderWorld} from './underWorld';
 import {createUnderSound} from './sound';
 import type {ActId} from './actions';
+import {HOURS,type Hour} from './water';
+import {readTimeOfDay,SET_TIME_EVENT} from '../town/fishing/timeOfDay';
 import {ORIGIN,REEF_STORY} from './stretch';
 import {BALLS_IN_ALL,SEA_NAMES} from './seaFinds';
 import {createHud,HUD_BODY,HUD_CSS,HUD_HTML} from './hud';
@@ -80,8 +82,10 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
  const go=()=>{if(!w||!root.hasAttribute('data-ready')||root.hasAttribute('data-dive'))return;tapAt=performance.now();root.setAttribute('data-dive','');(document.activeElement as HTMLElement|null)?.blur?.();/* or Space would press the hidden button */w.dive();sound.wake();sound.splash();window.setTimeout(()=>{if(!gone&&!taught)speak('','Slide your left thumb to swim. Hold the arrows to go up and down.',3400,true);},1500);const was=w;const wait=()=>{if(gone)return;if(was.camera.position.y<-.1)swimAt=performance.now()-tapAt;else requestAnimationFrame(wait);};wait();};
  const dial=$<HTMLElement>('.ud-depth'),/** Points to the next training ball while it is out of the picture. */way=$<HTMLElement>('.ud-way'),arrow=$<SVGElement>('.ud-way svg'),label=()=>{const g=w?.travel.goal??'swim';if(root.dataset.way===g)return;root.dataset.way=g;dial.setAttribute('aria-label',g==='sub'?'Depth. Your air never runs out in the submarine.':'Depth and breath');shownAir=-1;};
  const btn=$<HTMLButtonElement>('.ud-go');btn.addEventListener('click',go);addEventListener('keydown',key);addEventListener('keyup',key);addEventListener('blur',blur);const no=(e:Event)=>e.preventDefault();root.addEventListener('contextmenu',no);root.addEventListener('touchmove',no,{passive:false});
+ /** The island's own Day / Sunset / Night (timeOfDay.ts); `?time=` for a look at another. */
+ const asked=q.get('time') as Hour|null,hourNow=():Hour=>asked&&HOURS.includes(asked)?asked:readTimeOfDay(),onTime=(e:Event)=>{const h=(e as CustomEvent<unknown>).detail as Hour;if(HOURS.includes(h))w?.setHour(h);};addEventListener(SET_TIME_EVENT,onTime);
  const tier=q.has('tier')?Math.max(0,Math.min(2,Number(q.get('tier'))||0)) as Tier:undefined;
- void createUnderWorld(canvas,{base:o.base,first:o.first,tier,onEvent:heard,reduced:calm}).then(async world=>{if(gone){world.dispose();return;}w=world;(window as unknown as {__under?:UnderWorld}).__under=world;
+ void createUnderWorld(canvas,{base:o.base,first:o.first,tier,onEvent:heard,reduced:calm,hour:hourNow()}).then(async world=>{if(gone){world.dispose();return;}w=world;(window as unknown as {__under?:UnderWorld}).__under=world;
   world.still();firstAt=performance.now()-t0;root.setAttribute('data-on','');
   // The still picture stands while the rest is built; then "Dive in" comes up and nothing has to be made while you swim.
   const more=world.rest();await world.addDiver().catch(e=>console.warn(e));if(gone)return;await world.warm();if(gone)return;readyAt=performance.now()-t0;root.setAttribute('data-ready','');world.start();
@@ -91,4 +95,4 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
   // the map: a piece at a time, between two pictures
   await more;const paint=(p:Piece)=>void world.bite(()=>{if(!gone&&world.pieces.has(p.i+'_'+p.j))map.piece(p);});for(const p of world.pieces.values())paint(p);world.watch((p,key)=>{if(p)paint(p);else map.drop(key);});
  }).catch(e=>{console.error(e);if(!gone&&!w){const p=document.createElement('p');p.className='ud-sorry';p.textContent='The sea could not open in this browser.';root.append(p);}});
- return()=>{gone=true;clearInterval(tick);clearTimeout(sayTimer);clearTimeout(placeTimer);removeEventListener('keydown',key);removeEventListener('keyup',key);removeEventListener('blur',blur);hud_.dispose();chart.dispose();w?.dispose();sound.dispose();root.replaceChildren();};}
+ return()=>{gone=true;clearInterval(tick);clearTimeout(sayTimer);clearTimeout(placeTimer);removeEventListener('keydown',key);removeEventListener('keyup',key);removeEventListener('blur',blur);removeEventListener(SET_TIME_EVENT,onTime);hud_.dispose();chart.dispose();w?.dispose();sound.dispose();root.replaceChildren();};}

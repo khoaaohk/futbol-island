@@ -1,6 +1,6 @@
 /** Red rock crabs: they run sideways in short bursts on eight jointed legs, pick at the sand with one claw after the other, and stand tall with both claws up when you come close.
  *  Football idea: the defender's sidestep: hips low, never crossing your feet, eyes on the ball. */
-import {ball,build,clamp,col,ease,hash,herd,lifeMaterial,loft,mirror,spread,through,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {ball,build,clamp,col,ease,hash,herd,lifeMaterial,loft,mirror,spread,through,wrap,type Life,type LifeOptions,type Patch,type V3,once} from './kit';
 const SHELL=[[.088,.030,.006,.006,1,.080],[.082,.085,.022,.024,.9,.080],[.055,.122,.042,.040,.92,.078],[.005,.136,.056,.046,.95,.076],[-.045,.116,.050,.040,1,.074],[-.080,.076,.030,.026,1,.072],[-.096,.004,.003,.003,1,.070]] as const;
 /** A jointed limb: points with a half width at each; a = metres along, b = share along, flex = which limb. */
 function limb(part:number,pts:V3[],r:number[],nu:number,nv:number,id:number,flat=.75,far=true):Patch{const n=pts.length-1,R=r.map(v=>[v]),L=pts.slice(1).reduce((s,p,i)=>s+Math.hypot(...p.map((v,k)=>v-pts[i][k])),0);
@@ -33,7 +33,7 @@ else{float j=part>2.5&&part<3.5?S.z*3.:S.z*2.,g=fract(j),nz=lfN(vec2(S.y*60.,S.w
  if(part<3.5)a=mix(a,deep*.6,smoothstep(.82,.97,S.z));else if(part<5.5){a=mix(a,mix(red,blue,.55),smoothstep(.16,.24,P.z)*.45);a=mix(a,vec3(1.,.96,.88),smoothstep(.268,.292,P.z));}else a=mix(hot,pale,.4);a=mix(a,pale,smoothstep(-.2,-.8,M.y)*.35);}`;
 export function createCrabs(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??(tier>1?1:2),at=o.at??[0,-6,0],R=o.range??2.2,size=o.scale??1.7,floor=o.floor??(()=>at[1]),seed=o.seed??1;
- const h=herd({name:'crab',built:crabModel(),material:lifeMaterial(o.U,{name:'crab',pose:POSE,paint:PAINT,step:.003}),n,U:o.U,tier,r:.33*size,from:4.5,to:7.5,see:24});
+ const h=herd({name:'crab',firm:true,built:once('crab',crabModel),material:lifeMaterial(o.U,{name:'crab',pose:POSE,paint:PAINT,step:.003}),n,U:o.U,tier,r:.33*size,from:4.5,to:7.5,see:24});
  const all=Array.from({length:n},(_,i)=>{const x=at[0]+(hash(seed+i*3)-.5)*R*1.4,z=at[2]+(hash(seed+i*3+1)-.5)*R*1.4;return {x,z,yaw:hash(seed+i*7)*6.28,tx:x,tz:z,wait:1+i,go:0,dir:1,up:0,q:0,pinch:0,look:0};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){all.forEach((c,i)=>{const dx=c.x-p.x,dz=c.z-p.z,d=Math.hypot(dx,p.y-floor(c.x,c.z)-.2,dz),scared=d<2;
    if(dt>0){const gx=c.tx-c.x,gz=c.tz-c.z,l=Math.hypot(gx,gz);let want=0;

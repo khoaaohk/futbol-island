@@ -1,6 +1,6 @@
 /** Seahorses holding on to a blade of sea grass: bony rings, a small crown, a tail that curls, a back fin that beats too fast to see. They sway with the water and turn their heads after you.
  *  Football idea: hold your position; stay anchored and let the game move round you. */
-import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,tube,wrap,type Life,type LifeOptions,type V3} from './kit';
+import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,tube,wrap,type Life,type LifeOptions,type V3,once} from './kit';
 /** y, z, half width, half depth: neck, chest, belly, and the tail curled forward round the grass. One unit tall. */
 const BODY=[[.905,-.050,.040,.040],[.84,-.075,.050,.055],[.76,-.080,.060,.070],[.66,-.050,.084,.102],[.55,-.005,.102,.132],[.45,.012,.094,.122],[.355,-.006,.066,.080],[.265,-.034,.046,.052],[.175,-.040,.036,.040],[.095,-.012,.030,.031],[.050,.040,.025,.025],[.056,.100,.021,.021],[.108,.128,.017,.017],[.150,.098,.013,.013],[.138,.058,.010,.010],[.108,.060,.004,.004]] as const;
 const HEAD=[[-.125,.010,.012,.012,1,.905],[-.10,.036,.045,.050,1,.905],[-.045,.054,.062,.064,1,.908],[.015,.056,.060,.058,1,.904],[.070,.042,.040,.044,1,.893],[.115,.025,.023,.028,1,.880],[.175,.019,.018,.020,1,.868],[.245,.019,.019,.020,1,.857],[.285,.026,.025,.024,1,.852],[.302,.019,.017,.017,1,.851],[.304,.002,.002,.002,1,.851]] as const;
@@ -40,7 +40,7 @@ else{float nz=lfN(vec2(atan(P.x,P.z+.02)*3.,P.y*16.));a=mix(c1,c2,smoothstep(.45
 export type HorseSpot=[x:number,z:number,yaw:number,kind:0|1|2|3];
 export function createSeahorses(o:LifeOptions&{spots?:readonly HorseSpot[]}):Life{
  const tier=o.tier??0,at=o.at??[0,-6,0],size=o.scale??.52,floor=o.floor??(()=>at[1]),seed=o.seed??1,spots=o.spots??Array.from({length:o.n??3},(_,i):HorseSpot=>[at[0]+Math.sin(i*2.4)*.55*(i?1:0),at[2]+Math.cos(i*2.4)*.55*(i?1:0),hash(seed+i)*1.4-.7,(i%4) as 0|1|2|3]),n=spots.length;
- const h=herd({name:'seahorse',built:seahorseModel(),material:lifeMaterial(o.U,{name:'seahorse',pose:POSE,paint:PAINT,step:.004,side:2}),n,U:o.U,tier,r:.6*size,from:4.5,to:7,see:22}),look=new Float32Array(n*2);
+ const h=herd({name:'seahorse',firm:true,built:once('seahorse',seahorseModel),material:lifeMaterial(o.U,{name:'seahorse',pose:POSE,paint:PAINT,step:.004,side:2}),n,U:o.U,tier,r:.6*size,from:4.5,to:7,see:22}),look=new Float32Array(n*2);
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){for(let i=0;i<n;i++){const [x,z,yaw,kind]=spots[i],y=floor(x,z)-.02,dx=p.x-x,dy=p.y-y-.85*size,dz=p.z-z,d=Math.hypot(dx,dy,dz),see=1-ease(2.5,6,d),b=wrap(Math.atan2(dx,dz)-yaw),k=1-Math.exp(-dt*1.6),own=.35*Math.sin(t*.37+i*2);
   look[i*2]+=((Math.abs(b)<2?clamp(b,-.8,.8):0)*see+own*(1-see)-look[i*2])*k;look[i*2+1]+=(clamp(dy/Math.max(d,.3),-.35,.4)*see-.05-look[i*2+1])*k;
   h.put(i,x,y,z,0,yaw,0,size*(.88+.24*hash(i+seed)));const j=i*4;h.iA[j]=hash(i*3+seed);h.iA[j+1]=look[i*2];h.iA[j+2]=look[i*2+1];h.iA[j+3]=.07+.06*Math.sin(t*.29+i*1.7);h.iB[j]=kind;}h.show();}};}
