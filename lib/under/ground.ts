@@ -14,7 +14,7 @@ void main(){
  float grain=c.a,rip=b.b,cloud=a.g;vec3 n=normalize(vN);
  // sand: warm and clean; long ripples in calm places, broad soft swells of tone, nothing that looks like a stain
  float calm=smoothstep(.38,.60,cloud)*(1.-smoothstep(.1,.4,vG.r))*(1.-smoothstep(.02,.16,1.-n.y));
- vec3 sand=mix(${glColor('#dcc497')},${glColor('#f3e4c2')},smoothstep(.2,.8,cloud*.75+grain*.35));sand*=mix(1.,.88+.17*rip,calm);sand*=.96+.08*grain;
+ vec3 sand=mix(${glColor('#f2e6d2')},${glColor('#fffaf0')},smoothstep(.2,.8,cloud*.75+grain*.35));sand*=mix(1.,.88+.17*rip,calm);sand*=.96+.08*grain;
  vec3 rock=mix(${glColor('#5f6a94')},${glColor('#8f97b4')},smoothstep(.3,.7,grain*.2+b.g*.5+c.g*.3));
  vec3 alb=mix(sand,rock,smoothstep(.40,.62,vG.r+(b.g-.5)*.46+(c.g-.5)*.16));
  // the living turf at the foot of the gardens: one quiet colour a place, soft edges, no single dots out on the sand

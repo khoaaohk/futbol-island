@@ -39,7 +39,7 @@ export function createSurface(U:WaterUniforms,rays:number){
 uniform sampler2D uSwell;uniform vec4 uFloat;uniform vec3 uTop[10];
 vec2 slope(vec2 q,float d){vec2 a=texture2D(uSwell,q*.021+uTime*vec2(.0052,.0031)).rg-.5,b=texture2D(uSwell,q*.063-uTime*vec2(.010,-.007)).rg-.5;return(a+b*.7)*(.30+1.0/(1.+d*.05));}`;
  const uTop={value:TOPS.day.map(v=>v.clone())},/* how much swell, its clock, how light the floor below is, how rough the small waves */uWave={value:new T.Vector4(0,0,0,1)},V={...U,uTop,uWave},below=new T.ShaderMaterial({uniforms:V,side:T.BackSide,
-  vertexShader:`uniform vec4 uWave;varying vec3 vP,vW;${SWELL_GLSL}void main(){vec4 p=modelMatrix*vec4(position,1.);vW=swell(p.xz,uWave.y)*uWave.x;p.y+=vW.z;vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+  vertexShader:`uniform vec4 uWave;varying vec3 vP,vW;${SWELL_GLSL}void main(){vec4 p=modelMatrix*vec4(position,1.);vW=swell(p.xz,uWave.y);p.y+=vW.z*uWave.x;vW*=.75+.25*uWave.x;vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
   fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vP,vW;uniform sampler2D uSwell;uniform vec4 uWave;uniform vec3 uTop[10];
 void main(){
  vec3 v=vP-uCam;float L=length(v);v/=L;vec2 q=vP.xz;
@@ -52,13 +52,13 @@ void main(){
  // which way the light came from through this bit of wave: steep enough and you look out (Snell's window, its edge torn by the waves), else it mirrors what lies below
  vec3 n=normalize(vec3(-s.x,1.,-s.y));float c=dot(v,n),open=smoothstep(.635,.70,c+(nt-.2)*.03);
  vec3 r=v-2.*c*n;float down=clamp(-r.y,0.,1.),lit=dot(big+b.xy*.35,normalize(uSunDir.xz));
- vec3 mir=mix(uAhead*vec3(.74,.90,.96),uDown*vec3(.62,.74,.84),smoothstep(.0,.62,down));mir=mix(mir,uUp*vec3(.26,.52,.50),uWave.z*.8*smoothstep(.15,.8,down));
+ vec3 mir=mix(uAhead*vec3(.80,.94,.98),mix(uDown,uAhead,.35)*vec3(.72,.86,.92),smoothstep(.0,.62,down));mir=mix(mir,uUp*vec3(.30,.66,.66),uWave.z*.8*smoothstep(.15,.8,down));
  // a wave's side to the light glows through, its other side is dark; crests let the most light in
- mir*=.70+.45*smoothstep(-.45,.25,lit);mir+=uUp*(smoothstep(.0,.55,lit)*.34+smoothstep(.40,1.1,high)*.26);
+ mir*=.78+.40*smoothstep(-.45,.25,lit);mir+=uUp*(smoothstep(.0,.55,lit)*.34+smoothstep(.40,1.1,high)*.26);
  float line=smoothstep(.22,.60,nt);mir+=(uUp*.8+vec3(.16,.16,.14)*uKey)*line*(.05+.55*smoothstep(-.05,.60,lit+high*.2));
  float sun=max(0.,dot(normalize(v-vec3(s.x-b.x*.2,0.,s.y-b.y*.2)*.7),uSunDir)),s4=sun*sun;s4*=s4;float s16=s4*s4;s16*=s16;
  // out through the window: the sky pressed into it, deeper on the sides that lean away, and the sun broken up by the small waves
- float face=smoothstep(-.36,.42,lit*.8+b.z*2.1+a.z*.5);vec3 sky=mix(uTop[5]*vec3(.52,.80,.96),uTop[5],face);sky=mix(sky,uTop[6],smoothstep(.70,1.05,c+high*.10)*(.25+.75*face)*.85)+uTop[6]*line*.07;
+ float face=smoothstep(-.36,.42,lit*.8+b.z*2.1+a.z*.5);vec3 sky=mix(uTop[9],uTop[5],face);sky=mix(sky,uTop[6],smoothstep(.70,1.05,c+high*.10)*(.25+.75*face)*.85)+uTop[6]*line*.07;
  sky+=uTop[7]*(s16*.13+s16*s16*s16*.35+smoothstep(.9955,.9990,sun)*1.7);
  vec3 col=mix(mir,sky,open)+uTop[6]*(open*(1.-open))*.7+uGlow*s4*s4*sun*sun*.18;
  // the far end melts: by distance, and sooner where you look along the water

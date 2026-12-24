@@ -8,7 +8,7 @@ import {SEA_HOURS} from '../graphics/seaHours';
 
 export const SUN=new T.Vector3(.40,1,-.52).normalize();
 /** How far you see (m): past it everything is the colour of the water, so pieces arrive out of the blue. */
-export const SIGHT=66;
+export const SIGHT=100;
 const lin=(h:string)=>{const c=new T.Color(h);return new T.Vector3(c.r,c.g,c.b);};
 export type Hour='day'|'sunset'|'night';
 export const HOURS:readonly Hour[]=['day','sunset','night'];
@@ -16,28 +16,28 @@ export const HOURS:readonly Hour[]=['day','sunset','night'];
  *  is the dive spots' and the surf's own table (lib/graphics/seaHours.ts): the same evening everywhere. */
 const five=(h:Hour):[number,string,string,string,string]=>{const c=SEA_HOURS[h];return[5,c.ahead,c.up,c.down,c.glow];};
 const MOOD:Record<Hour,[number,string,string,string,string][]>={day:[
- [0,'#23b7cf','#9df3f0','#0f8fb4','#8feedd'],
+ [0,'#4ee0ec','#c4fcfa','#24b8da','#b8f4ee'],
  five('day'),
- [12,'#0b78b4','#3fc3e2','#074c8c','#58c9d6'],
- [21,'#08458a','#1d86c4','#062a62','#2b86ba'],
- [29,'#071f58','#0f559a','#06153f','#1a5c98'],
+ [12,'#1aaadc','#6ae0f4','#1078bc','#8cdcf0'],
+ [21,'#0f74b6','#36b0e2','#0a4d94','#4aa8d4'],
+ [29,'#0a4088','#1c7cc4','#082862','#2c78b4'],
 ],sunset:[
- [0,'#45979a','#f0d29a','#1f6488','#ffc46a'],
+ [0,'#5cd6da','#ffe8c4','#2fa0bc','#ffd6a0'],
  five('sunset'),
- [12,'#114f80','#4796a4','#1b3a70','#ffa838'],
- [21,'#122f66','#2f6690','#121f50','#b0683c'],
- [29,'#0d1848','#1d3f74','#0a1036','#5c4048'],
+ [12,'#2492ba','#74c8d0','#1f64a2','#ffbf78'],
+ [21,'#1b5692','#4088b2','#183a76','#c88458'],
+ [29,'#14326c','#2a5c98','#0e1e52','#6a5460'],
 ],night:[
- [0,'#16538c','#4a9cc6','#0e3668','#b4d2f0'],
+ [0,'#2070b2','#6ab8de','#144a8e','#c4dcf4'],
  five('night'),
- [12,'#0c2b5e','#236096','#081540','#6f98cc'],
- [21,'#081a48','#153e72','#050e30','#3f6498'],
- [29,'#060f34','#0c2856','#040a24','#234274'],
+ [12,'#134280','#327cb6','#0b2458','#80a6d6'],
+ [21,'#0d2c66','#205892','#081a44','#5078b0'],
+ [29,'#0a1c4c','#163e74','#061034','#2c5088'],
 ]};
 /** The light on things. key: the sun or the moon; fill: the water all round, times what it is by day; ray: the shafts; bio: how much more the living lamps shine; lean: where the light stands. */
 export const LIGHT:Record<Hour,{key:[number,number,number];fill:[number,number,number];ray:number;bio:number;lean:[number,number,number]}>={
- day:{key:[1.08,.98,.82],fill:[1,1,1],ray:1,bio:0,lean:[.40,1,-.52]},
- sunset:{key:[1.42,.86,.46],fill:[.92,.74,.72],ray:1.25,bio:.25,lean:[.66,1,-.86]},
+ day:{key:[1.08,1.01,.90],fill:[1,1,1],ray:1,bio:0,lean:[.40,1,-.52]},
+ sunset:{key:[1.27,.93,.70],fill:[.96,.88,.90],ray:1.25,bio:.25,lean:[.66,1,-.86]},
  night:{key:[.19,.37,.80],fill:[.19,.29,.56],ray:.62,bio:.95,lean:[.30,1,-.40]},
 };
 const KEYS=Object.fromEntries(HOURS.map(h=>[h,MOOD[h].map(m=>({d:m[0],a:lin(m[1]),u:lin(m[2]),l:lin(m[3]),g:lin(m[4])}))])) as Record<Hour,{d:number;a:T.Vector3;u:T.Vector3;l:T.Vector3;g:T.Vector3}[]>;
@@ -74,23 +74,23 @@ vec3 waterTint(vec3 d){
 float shaft(vec3 p,float s){vec2 q=p.xz-uSlant*p.y;vec4 t=texture2D(uTex,q*s+vec2(uTime*.0034,-uTime*.0024));float m=smoothstep(.40,.76,t.g+.06*sin(q.x*.21+q.y*.17+uTime*.55));return m*m*1.7*exp(p.y*.058);}
 // Each layer is a sheet that holds the sun's own direction, so a beam stays one long straight beam (uBeam: the sheet's normal, setBeams).
 float sunRays(vec3 d,float w){float r=0.,k=uBeam.w/max(dot(d,uBeam.xyz),.12);
-${[[6,.22,.125],[14,.38,.075],[29,.46,.047]].slice(0,rays).map(([t,k,s])=>` {float t=k*${t}.;vec3 p=uCam+d*t;if(p.y<0.)r+=${k}*smoothstep(t*.7,t*1.15,w)*shaft(p,${s})*smoothstep(0.,6.5,-p.y);}`).join('\n')}
+${[[6,.15,.21],[14,.32,.10],[29,.46,.047]].slice(0,rays).map(([t,k,s])=>` {float t=k*${t}.;vec3 p=uCam+d*t;if(p.y<0.)r+=${k}*smoothstep(t*.7,t*1.15,w)*shaft(p,${s})*smoothstep(0.,9.,-p.y);}`).join('\n')}
  return r*uRay;}
 vec3 inWater(vec3 col,vec3 p){
  vec3 v=p-uCam;float L=length(v);vec3 d=v/L;
  float w=uCam.y>0.?L*clamp(-p.y/max(uCam.y-p.y,.001),0.,1.):L;
- vec3 keep=exp(-max(0.,w-3.)*vec3(.056,.029,.026))*(1.-smoothstep(uSight*.66,uSight*.97,w));
+ vec3 keep=exp(-max(0.,w-6.)*vec3(.025,.0125,.0115))*(1.-smoothstep(uSight*.56,uSight*.97,w));
  col=col*keep+waterTint(d)*(1.-keep);
  ${rays?'col+=(uGlow*.75+.08)*sunRays(d,w);':''}
  return col;}
 /** The light net the waves throw on things: thin bright lines, soft and slow further down. */
 float lightNet(vec3 p){
- vec2 q=p.xz-uSlant*p.y;float dp=-p.y,b=dp*.14;vec2 wob=vec2(sin(q.y*.55+uTime*.8),cos(q.x*.5-uTime*.7))*.22;
+ vec2 q=p.xz-uSlant*p.y;float dp=-p.y,b=dp*.09;vec2 wob=vec2(sin(q.y*.55+uTime*.8),cos(q.x*.5-uTime*.7))*.22;
  float a=texture2D(uTex,(q+wob)*.105+uTime*vec2(.008,.005),b).r,c=texture2D(uTex,(q-wob)*.078+vec2(.37,.11)-uTime*vec2(.006,.008),b).r;
- return (min(a,c)*1.5+max(a,c)*.45)*exp(-dp*.075)*(.45+.55*smoothstep(1.,4.5,dp));}
+ float n=min(a,c)*1.6+max(a,c)*.40;return n*(.55+1.25*n)*exp(-dp*.058)*(.45+.55*smoothstep(1.,4.5,dp));}
 /** Round, soft light, the net, a lift from the water all round, a little light the diver brings along (colours stay rich near you). */
 vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
- float nl=dot(n,uSunDir),b=smoothstep(-.30,.42,nl)*.55+smoothstep(.15,.95,nl)*.45;vec3 sun=exp(p.y*vec3(.058,.030,.024));
+ float nl=dot(n,uSunDir),b=smoothstep(-.30,.42,nl)*.55+smoothstep(.15,.95,nl)*.45;vec3 sun=exp(p.y*vec3(.034,.017,.013));
  float L=distance(p,uCam),lamp=exp(-L*.055);
  vec3 amb=mix(uDown*.30+.23*uFill,uUp*.26+.36*uFill,n.y*.5+.5)*(.50+.50*sun);
  vec3 l=amb*ao+sun*uKey*(b*(.60+lightNet(p)*1.5))*mix(ao,1.,.35)+vec3(.66,.47,.43)*(.38+.62*uFill)*lamp*(1.-sun.r)*exp(p.y*.012)*(.45+.55*max(n.y*.4+.6,0.))*ao;
