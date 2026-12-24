@@ -11,12 +11,12 @@
 import * as T from 'three';
 import {SEA_SURF} from '../../graphics/seaSurf';
 import {FOAM_M} from '../../graphics/islandSea';
-import {CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,WATER_UNIFORMS,clearWinNoise} from '../../graphics/waterSurface';
+import {CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SWIM_CLEAR_UNIFORMS as SWIMU,WATER_UNIFORMS,clearWinNoise} from '../../graphics/waterSurface';
 import {UW_SURFACE,uwDepthAt} from '../fishing/underwater';
 import {distanceToLandableDeck} from '../landableDecks';
 import {Shape,dice,rgb,type Paint,type V3} from '../../under/shapes';
 
-export const REEF={cell:9.2,map:256,floor:4.2,/** triangles of coral and grass: [desktop tier 0, phones and tier 1] */budget:[22000,7800] as const,/** west of the new stadium coast */west:800,/** see scatter: less coral west of x (phones); under `few` patches `each` triangles a patch and no fish */sparse:{x:-360,less:850,few:8,each:148},maxPieces:260,/** from here on a patch is one piece (m from the look point) */off:[62,34] as const,top:.42} as const;
+export const REEF={cell:9.2,map:256,floor:4.2,/** triangles of coral and grass: [desktop tier 0, phones and tier 1] */budget:[21700,7620] as const,/** west of the new stadium coast */west:800,/** see scatter: less coral west of x (phones); under `few` patches `each` triangles a patch and no fish */sparse:{x:-360,less:850,few:8,each:148},maxPieces:260,/** from here on a patch is one piece (m from the look point) */off:[62,34] as const,top:.42} as const;
 /** The middle-sized bays of the lagoon's edge (JS and GLSL the same). */
 const bay=(x:number,z:number)=>.5+.5*Math.sin(x*.24+1.7*Math.sin(z*.2))*Math.sin(z*.29+1.7*Math.sin(x*.17));
 /** The uneven outer edge of the lagoon: bays, tongues, broken pieces (JS and GLSL the same). Never under .85: seeRect.ts counts on it. */
@@ -27,8 +27,10 @@ export const REEF_WIN_GLSL=CLEAR_WIN_GLSL.replace(WIN_D,WIN_D_TO);
 export const reefOcean=(s:{fragmentShader:string})=>{s.fragmentShader=s.fragmentShader.replace(WIN_D,WIN_D_TO).replace('mix(0.08,0.26,','mix(0.03,0.12,').replace('max(max(fo,sfA),uSeaBlue.w)','max(max(fo,sfA),uSeaBlue.w*.32)');};
 
 const lin=(h:string)=>new T.Color(h);
-/** Colour families: [lead, second, accent, turf]. */
-export const FAMILIES=[['#ff5c9a','#ffa93f','#a874f2','#c0587f'],['#ff7626','#ffcb3d','#ee4680','#c46a3a'],['#8a55ee','#ff69b8','#3fcfc6','#8058b8'],['#ffbe1f','#ff6244','#7b62ee','#b89038'],['#0fbfae','#ffc94a','#ff629b','#2f9486'],['#ee3a68','#ff8d4d','#ffd86a','#b94a64']].map(f=>f.map(lin));
+/** Colour families: [lead, second, accent, the living rock under them]. */
+export const FAMILIES=[['#ff6a9e','#ffa43c','#a874f2','#c8707c'],['#ff7a30','#ffb945','#ee4a80','#c97a50'],['#9060ee','#ff74b8','#45cfc4','#b87a94'],['#ffa830','#ff6a4c','#8068ee','#c0904e'],['#18bfac','#ffbe52','#ff6a9a','#bc8468'],['#f04068','#ff9050','#ffd070','#c46a60']].map(f=>f.map(lin));
+/** The grooved round heads: earthy colours, the plates and branches beside them carry the loud ones. */
+const HEADS=[['#f78fa0','#eab04a'],['#f59c36','#f08a62'],['#e08cc0','#e8b85a'],['#f5a03c','#f58a78'],['#b4c456','#f2b053'],['#f58578','#dcb848']].map(f=>f.map(lin));
 const GRASS=['#5fbf6a','#8ccf4e','#3fae7c'].map(lin),MEADOW=lin('#4f9a62');
 const hash=(i:number,j:number,k:number)=>{let h=Math.imul(i|0,73856093)^Math.imul(j|0,19349663)^Math.imul(k,83492791);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
@@ -54,25 +56,56 @@ export function patchAt(f:Field,i:number,j:number,out:Patch):boolean{
 // ---- the clusters -----------------------------------------------------------------------------------------------------------------
 export type ReefKind='head'|'stag'|'table'|'mass'|'grass';
 export const REEF_KINDS:ReefKind[]=['head','stag','table','mass','grass'];
-const ROCK=rgb('#7a7596');
-const dome=(s:Shape,at:V3,r:number,P:Paint,seg:number,rings:number,flat=.78)=>s.blob(at,[r,r*flat,r],{tip:[0,.34],pat:1.8,ps:1.5/Math.max(.35,r),...P},{seg,rings,rough:.07,freq:1.3,seed:r*9+at[0]*3,low:.8});
-const plate=(s:Shape,at:V3,r:number,h:number,P:Paint,seg:number,w:number)=>s.lathe(at,[[r*.20,-.1],[r*.93,h-r*.07],[r,h+r*.05],[0,h-r*.12]],seg,{tip:[-.75,.75],pat:.4,ps:1.4,ao:[.30,1],...P},{wob:(a,v)=>1+(.09*Math.sin(a*2+w)+.06*Math.sin(a*5+w*2))*Math.min(1,v*2)});
-function finger(s:Shape,at:V3,a:number,out:number,h:number,r:number,P:Paint){const x=Math.cos(a),z=Math.sin(a),m:V3=[at[0]+x*out*.45,at[1]+h*.55,at[2]+z*out*.45];s.tube([at,m,[at[0]+x*out,at[1]+h,at[2]+z*out]],[r*1.25,r,r*.8],4,{tip:[0,.8],ao:[.5,1],sway:[0,.12],...P});
- const b=a+(Math.sin(a*7)>0?.9:-.9),q=.34*h+out*.12;s.tube([m,[m[0]+Math.cos(b)*q*.7,m[1]+q,m[2]+Math.sin(b)*q*.7]],[r*.9,r*.7],3,{tip:[.2,.8],sway:[.06,.14],...P});}
+const ROCK=rgb('#8a6a66'),TAU=Math.PI*2;
+/** Paints corners from `b` on by place: k(x, y, z) = [light tip, shade]. */
+const paint=(s:Shape,b:number,k:(x:number,y:number,z:number,i:number)=>[number,number])=>{for(let i=b;i<s.n;i++){const q=k(s.pos[i*3],s.pos[i*3+1],s.pos[i*3+2],i-b);s.m[i*4+1]=q[0];s.m[i*4+2]=q[1];}};
+/** The skin's place on the model (metres), so that it has no seam and no star at the top. */
+const skin=(s:Shape,b:number,k:(x:number,y:number,z:number)=>[number,number])=>{for(let i=b;i<s.n;i++){const q=k(s.pos[i*3],s.pos[i*3+1],s.pos[i*3+2]);s.p[i*3]=q[0];s.p[i*3+1]=q[1];}};
+/** A round grooved head: lit crown, dark foot; the skin is rolled out from the crown. */
+function dome(s:Shape,at:V3,r:number,P:Paint,seg:number,rings:number,flat=.84){const b=s.n;s.blob(at,[r,r*flat,r],{pat:2,...P},{seg,rings,rough:.13,freq:1.5,seed:r*9+at[0]*3,low:.76});
+ paint(s,b,(x,y)=>{const k=Math.max(0,Math.min(1,(y-at[1])/(r*flat)*.75+.25));return[.34*k*k*k,.34+.66*Math.sqrt(k)];});skin(s,b,(x,y,z)=>{const u=x-at[0],w=z-at[2],l=Math.hypot(u,w)||1,t=Math.atan2(l,(y-at[1])/flat)*r;return[u/l*t+at[0]*3,w/l*t+at[2]*3];});}
+/** A table: lobed, drooping rim that catches the light, dark middle and underside. `neck` = its own stalk. */
+function plate(s:Shape,at:V3,r:number,h:number,P:Paint,seg:number,w:number,neck=false){const b=s.n,W=seg+1,many=seg>15?1:.4;
+ if(neck)s.tube([[at[0],at[1]-.1,at[2]],[at[0],at[1]+h-.2,at[2]]],[r*.15,r*.24],4,P);const c=s.n,lobe=(a:number)=>.13*Math.sin(a*2+w)+.10*many*Math.sin(a*3+w*2.3)+.05*many*Math.sin(a*5+w*4);
+ s.lathe(at,[[r*.18,neck?h-.26:-.1],[r,h-.05],[r*.87,h+.02*r],[0,h-.05*r]],seg,{pat:.6,...P},{wob:(a,k)=>1+lobe(a)*(k>.1?1:0),lift:(a,k)=>k>.1&&k<1?(.07*Math.sin(a*2+w*3)+.04*Math.sin(a*3+w))*r*(k>.5?.6:1):0});
+ paint(s,b,(x,y,z,i)=>{const j=i<c-b?0:Math.floor((i-c+b)/W);return j<=0?[0,.24]:j===1?[1,1]:j===2?[.10,.96]:[0,.52];});s.soft(c,[at[0],at[1]+h-1.1*r,at[2]],.55);skin(s,b,(x,y,z)=>[x-at[0],z-at[2]]);}
+/** A tube sponge: soft swollen lip, dark mouth. */
+function pipe(s:Shape,at:V3,r:number,h:number,seg:number,P:Paint,lean:[number,number]){const b=s.n,W=seg+1;s.lathe(at,[[r*.72,0],[r*1.08,h*.92],[r*.88,h],[r*.60,h*.90],[0,h*.4]],seg,{pat:.5,...P},{lean,wob:a=>1+.06*Math.sin(a*2+h*9)});
+ paint(s,b,(x,y,z,i)=>{const j=Math.floor(i/W);return[[0,.6,.9,0,0][j],[.45,1,1,.16,.03][j]];});skin(s,b,(x,y,z)=>[Math.atan2(z-at[2],x-at[0])*r,y]);}
+function finger(s:Shape,at:V3,a:number,out:number,h:number,r:number,P:Paint){const x=Math.cos(a),z=Math.sin(a),m:V3=[at[0]+x*out*.62,at[1]+h*.5,at[2]+z*out*.62],b=s.n;s.tube([at,m,[at[0]+x*out,at[1]+h,at[2]+z*out]],[r*1.3,r,r*.62],4,{sway:[0,.10],...P});
+ const c=s.n,d=a+(Math.sin(a*7)>0?.95:-.95),q=.32*h+out*.16;s.tube([m,[m[0]+Math.cos(d)*q*.8,m[1]+q,m[2]+Math.sin(d)*q*.8]],[r*.85,r*.5],3,{sway:[.05,.12],...P});paint(s,b,(X,Y,Z,i)=>{const e=i<c-b?i/12:.4+(i-c+b)/7;return[e>.85?.95:.05,.45+.55*Math.min(1,e*1.4)];});}
+/** A sea fan: a lobed sheet with a net of veins that bends with the swell. */
+function fan(s:Shape,at:V3,r:number,turn:number,P:Paint){const b=s.n,c=Math.cos(turn),n=Math.sin(turn);s.sheet(6,2,(u,v)=>{const a=(u-.5)*2.5,R=r*(.10+.90*v)*(1+(.13*Math.sin(u*19)-.10*Math.cos(u*TAU))*v),w=Math.sin(a)*R,y=Math.cos(a)*R*1.15,o=.16*r*Math.sin(u*5+1)*v;return[at[0]+w*c-o*n,at[1]+y,at[2]+w*n+o*c];},{pat:2,sway:[0,.75],tip:[0,.5],ao:[.5,1],...P});s.soft(b,[at[0],at[1]-r,at[2]],.7);skin(s,b,(x,y,z)=>[(x-at[0])*c+(z-at[2])*n,y]);}
 const MAKE:Record<ReefKind,()=>Shape>={
- // an old round head with younger ones leaning on it, and a small plate at its side
- head:()=>{const s=new Shape();s.blob([.05,-.30,.05],[1.02,.62,.94],{c:ROCK,tip:[0,.1],ao:[.75,.9]},{seg:9,rings:2,rough:.14,seed:3,low:.95});dome(s,[-.10,.10,0],.70,{slot:1},13,4);dome(s,[.62,-.06,.34],.40,{slot:.5},9,3);dome(s,[-.52,-.10,.58],.30,{slot:1},7,2);for(let i=0;i<3;i++){const a=i*2.1-.6,r=.15-.02*i,h=.78-.17*i;s.lathe([.40+Math.cos(a)*.17,-.05,-.62+Math.sin(a)*.17],[[r*.8,0],[r*1.25,h],[r*.8,h*.97],[0,h*.7]],7,{slot:.5,tip:[-.1,.6],ao:[.5,1]},{lean:[Math.cos(a)*.14,Math.sin(a)*.14-.1]});}return s.ground(.45,.5);},
- stag:()=>{const s=new Shape(),d=dice(11),b=s.n;for(let i=0;i<7;i++){const a=i*2.4+d()*.4,o=i?.45+.42*d():.08,q=i?.10+.18*d():0;finger(s,[Math.cos(a)*q,-.05,Math.sin(a)*q],a,o,(.92-.34*o)*(.85+.3*d()),.088,{slot:i%4===3?.5:1});}s.soft(b,[0,-.2,0],.35);return s.ground(.45,.45);},
- table:()=>{const s=new Shape();plate(s,[0,-.03,0],1,.62,{slot:1},22,1);plate(s,[.74,-.03,.46],.58,.34,{slot:1},11,4);plate(s,[-.60,-.03,.52],.44,.86,{slot:.5},10,2);return s.ground(.4,.5);},
+ // an old round head on its rock, two younger ones leaning on it, tube sponges behind
+ head:()=>{const s=new Shape();s.blob([.04,-.34,.06],[.96,.60,.90],{c:ROCK,ao:[.85,.7],pat:.6},{seg:7,rings:2,rough:.09,seed:3,low:.95});skin(s,0,(x,y,z)=>[x+y,z]);dome(s,[-.10,.14,0],.70,{slot:1},14,4);dome(s,[.60,-.02,.38],.40,{slot:1},10,3);dome(s,[-.54,-.04,.58],.27,{slot:1},6,2,.95);
+  pipe(s,[.44,-.05,-.60],.16,.80,8,{slot:.5},[.10,-.16]);pipe(s,[.72,-.05,-.42],.12,.52,6,{slot:.5},[.24,-.02]);return s.ground(.40,.45);},
+ // a thicket of thin fingers with pale tips, a fan behind it
+ stag:()=>{const s=new Shape(),d=dice(11);for(let i=0;i<6;i++){const a=i*2.4+d()*.5,o=i?.30+.40*d():.06,q=i?.10+.24*d():0;finger(s,[Math.cos(a)*q,-.05,Math.sin(a)*q],a,o,(1.02-.45*o)*(.75+.4*d()),.078,{slot:1});}s.soft(0,[0,-.3,0],.45);fan(s,[-.42,-.05,-.50],.62,.5,{slot:.5});return s.ground(.40,.45);},
+ // two tables, the upper one over the lower, a small one at the foot
+ table:()=>{const s=new Shape();plate(s,[0,-.03,0],1,.70,{slot:1},20,1,true);plate(s,[.70,-.03,.50],.62,.36,{slot:1},12,4);plate(s,[-.66,-.03,.60],.40,.22,{slot:.5},8,2);return s.ground(.4,.5);},
  // a whole patch in one piece, for the ones further off: crowded lumps and plates in two colours (stretched to the patch's own half sizes)
  mass:()=>{const s=new Shape(),d=dice(23);for(let i=0;i<9;i++){const a=i*2.4,q=i?.30+.60*Math.sqrt(i/9):.05,r=(i?.30:.40)*(.85+.4*d()),slot=i%3===2?.5:1;if(i%4===3)plate(s,[Math.cos(a)*q,-.03,Math.sin(a)*q],r*1.1,.34+.2*d(),{slot},8,i);else dome(s,[Math.cos(a)*q,-.10,Math.sin(a)*q],r,{slot},7,2,1.25-.5*q);}return s.ground(.4,.45);},
- grass:()=>{const s=new Shape(),d=dice(5);for(let i=0;i<9;i++){const a=i*2.4,q=.05+.52*Math.sqrt(i/9),h=.5+d()*.45,x=Math.cos(a)*q,z=Math.sin(a)*q,b=a+1.57+(d()-.5),f=s.n;s.sheet(1,2,(u,v)=>{const w=(u-.5)*.10*(1-v*v*.9);return[x+Math.cos(b)*w+Math.cos(a)*v*v*.26,h*(v-.1*v*v)-.03,z+Math.sin(b)*w+Math.sin(a)*v*v*.26];},{slot:1,tip:[0,.55],ao:[.45,1],sway:[0,1]});s.soft(f,[0,-.4,0],.8);}return s;},
+ grass:()=>{const s=new Shape(),d=dice(5);for(let i=0;i<9;i++){const g=Math.floor(i/3)*2.1,a=i*2.4+d(),q=.30,h=(.42+d()*.42)*(i%3?1:1.25),x=Math.cos(g)*q+Math.cos(a)*.10,z=Math.sin(g)*q+Math.sin(a)*.10,b=a+1.57+(d()-.5),f=s.n;s.sheet(1,2,(u,v)=>{const w=(u-.5)*.13*(1-v*v*.85);return[x+Math.cos(b)*w+Math.cos(a)*v*v*.34,h*(v-.18*v*v)-.03,z+Math.sin(b)*w+Math.sin(a)*v*v*.34];},{slot:1,tip:[0,.42],ao:[.5,1],sway:[0,1]});s.soft(f,[0,-.6,0],.85);}return s;},
 };
 /** Which clusters a sort of patch grows, and how big: [kind, share, smallest, biggest]. */
 const GROW:Record<0|1|2,readonly (readonly [ReefKind,number,number,number])[]>={
  0:[['stag',.34,.75,1.15],['head',.24,.6,1.0],['table',.42,.6,1.0]],
  1:[['head',.30,1.0,1.7],['stag',.30,1.1,1.7],['table',.40,.9,1.6]],
  2:[['head',.40,1.5,2.5],['table',.32,1.3,2.3],['stag',.28,1.5,2.2]]};
+
+// ---- the skin ----
+/** One small picture for everything that lives here (128 x 128, repeats, drawn once): R winding grooves (brain corals, veins of a fan), G little cups (polyps), B and A soft clouds, broad and fine. */
+export function reefSkin(N=128){
+ const n=N*N,m=N-1,d=dice(41),px=new Uint8Array(n*4);let g=Float32Array.from({length:n},()=>d()-.5);
+ // the grooves: what is near helps, what is a little further off hinders (box sums, twice each way)
+ const box=(src:Float32Array,R:number)=>{let a=src;for(let pass=0;pass<4;pass++){const o=new Float32Array(n),sx=pass&1?N:1,sy=pass&1?1:N;for(let j=0;j<N;j++){let t=0;for(let i=-R;i<=R;i++)t+=a[j*sy+(i&m)*sx];for(let i=0;i<N;i++){o[j*sy+i*sx]=t/(2*R+1);t+=a[j*sy+((i+R+1)&m)*sx]-a[j*sy+((i-R)&m)*sx];}}a=o;}return a;};
+ for(let k=0;k<9;k++){const a=box(g,1),b=box(g,3);g=a.map((v,i)=>Math.max(-1,Math.min(1,(v-b[i])*7)));}g=box(g,1);
+ const cloud=(o0:number)=>{const o=new Float32Array(n);let amp=.5;for(let c=o0;c<=o0*8;c*=2,amp*=.55){const l=Array.from({length:c*c},()=>d()-.5),s=N/c;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=i/s,y=j/s,X=Math.floor(x),Y=Math.floor(y),u=(x-X)**2*(3-2*(x-X)),v=(y-Y)**2*(3-2*(y-Y)),at=(p:number,q:number)=>l[(q%c)*c+p%c];o[j*N+i]+=amp*((at(X,Y)*(1-u)+at(X+1,Y)*u)*(1-v)+(at(X,Y+1)*(1-u)+at(X+1,Y+1)*u)*v);}}return o;},B=cloud(4),A=cloud(8);
+ const C=14,s=N/C,dots=Array.from({length:C*C},()=>[.2+.6*d(),.2+.6*d()]);
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=i/s,y=j/s,X=Math.floor(x),Y=Math.floor(y);let r=9;for(let q=-1;q<=1;q++)for(let p=-1;p<=1;p++){const e=dots[((Y+q+C)%C)*C+(X+p+C)%C];r=Math.min(r,Math.hypot(X+p+e[0]-x,Y+q+e[1]-y));}
+  const o=(j*N+i)*4,cup=sm(.62,.34,r)*(1-.65*sm(.26,.05,r));px[o]=(.5+.5*Math.max(-1,Math.min(1,g[j*N+i]*1.5)))*255;px[o+1]=cup*255;px[o+2]=Math.max(0,Math.min(1,.5+B[j*N+i]*1.5))*255;px[o+3]=Math.max(0,Math.min(1,.5+A[j*N+i]*1.5))*255;}
+ const t=new T.DataTexture(px,N,N);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;}
 
 // ---- the light --------------------------------------------------------------------------------------------------------------------
 const flat=new T.DataTexture(new Uint8Array([128,128,128,30]),1,1);flat.needsUpdate=true;
@@ -86,7 +119,7 @@ float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));}
 /** The light net the waves throw on the bed: two slow copies of one picture, bright where both have a line. */
 float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,a=texture2D(uFroth,q+t*vec2(.012,.008)).a,b=texture2D(uFroth,vec2(q.y,-q.x)*.83+t*vec2(-.010,.012)).a;return min(a,b)*1.7+min(max(a,b),.4)*.34;}
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
-vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.27,.075,.020),vec3(.13,.085,.035),dusk())*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.6,.92,1.5),vec3(1.5,.80,1.25),dusk());}
+vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.155,.060,.030),vec3(.13,.085,.035),dusk())*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.92,1.4),vec3(1.5,.80,1.25),dusk());}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
  vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=dusk();return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.72,1.36,1.38),w));}
 `;
@@ -95,16 +128,16 @@ uniform sampler2D uIsleTex;uniform vec4 uIsleBox;uniform float uIsle;varying vec
 vec4 isle(vec2 xz){vec2 uv=(xz-uIsleBox.xy)/uIsleBox.zw;vec4 s=texture2D(uIsleTex,clamp(uv,0.,1.));return mix(vec4(40.,.5,.5,1.),s,uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));}
 void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;if(position.y>-.01)p.y-=.05+${floor.toFixed(2)}*(1.-exp(-max(isle(p.xz).r,0.)/3.4));vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
 const BED_F=(floor:number)=>LIGHT+REEF_WIN_GLSL+/* glsl */`
-uniform sampler2D uIsleTex,uReefMap;uniform vec4 uIsleBox;uniform vec2 uReefAt;uniform float uIsle;varying vec3 vP;
+uniform sampler2D uIsleTex,uReefMap,uSkin;uniform vec4 uIsleBox;uniform vec2 uReefAt;uniform float uIsle;varying vec3 vP;
 void main(){
  vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,1.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
  float d=f.r,h=min(RY-vP.y,.05+${floor.toFixed(2)}*(1.-exp(-max(d,0.)/3.4))),c=net(q)*smoothstep(.1,1.,h);
- vec3 sand=mix(uSf[9],vec3(dot(uSf[9],vec3(.35,.45,.2)))*vec3(1.02,1.,.98),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
+ vec3 sand=mix(uSf[9],vec3(dot(uSf[9],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
  vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)});vec2 gx=dFdx(q),gy=dFdy(q);vec3 alb=sand;float on=0.;
- // the living turf of a patch (two reads, only there): a dark crowded ground with small bright heads on it
- if(m.a>.02){vec4 w=textureGrad(uFroth,q*.21,gx*.21,gy*.21),w2=textureGrad(uFroth,q.yx*.093+.3,gx.yx*.093,gy.yx*.093);float a=m.a+(w.g-.5)*.55;on=smoothstep(.34,.56,a);
-  vec3 turf=m.rgb/m.a*(.55+.6*w.g);turf=mix(turf,(turf.gbr*.5+turf*1.3)*(.55+.9*w2.b),smoothstep(.40,.52,w2.r)*.85);alb=mix(sand*(1.-.26*smoothstep(.04,.40,a)),turf,on*.94);}
- alb=mix(alb,uSf[2],.42*(1.-on)*smoothstep(3.2,.6,h));
+ // the living rock of a patch (two reads, only there): crusts in two colours, small cups, an edge that breaks up into crumbs on the sand
+ if(m.a>.02){vec4 w=textureGrad(uSkin,q*.13,gx*.13,gy*.13),w2=textureGrad(uSkin,q.yx*.36+.3,gx.yx*.36,gy.yx*.36);float a=m.a+(w.b-.5)*.62+(w2.a-.5)*.42;on=smoothstep(.36,.62,a);
+  vec3 turf=m.rgb/m.a*(.55+.95*w.a);turf=mix(turf,turf.brg*.45+turf*vec3(1.25,.95,1.)+.02,smoothstep(.40,.72,w2.b));turf*=.72+.42*w2.g*w2.a+.36*w.b;alb=mix(sand*(1.-.20*smoothstep(.10,.45,a)),turf,on*.92);}
+ alb=mix(alb,uSf[2],.30*(1.-on)*smoothstep(2.4,.4,h));
  vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
  col=under(col,vP,h);
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
@@ -114,23 +147,27 @@ void main(){
  #include <colorspace_fragment>
 }`;
 const CORAL_V=/* glsl */`
-attribute vec4 aM,aB;attribute vec3 aP;uniform float uGrow,uWaterTime,uWaterDetail,uShore;uniform vec4 uShoreBox,uClearWin;varying vec3 vP,vN,vC,vL;varying vec3 vT;
+attribute vec4 aM,aB;attribute vec3 aP;uniform float uGrow,uWaterTime,uWaterDetail,uShore,uSwimClear;uniform vec2 uSwimXZ;uniform vec4 uShoreBox,uClearWin;varying vec3 vP,vN,vC;varying vec4 vS;varying vec2 vT;
 void main(){
  vec3 q=position;vec2 at=instanceMatrix[3].xz,s=(at-uShoreBox.xy)/uShoreBox.zw;
  q*=(1.-uShore*smoothstep(0.,.14,min(min(s.x,s.y),min(1.-s.x,1.-s.y))))*(1.-smoothstep(.85,1.,distance(at,uClearWin.xy)/max(uClearWin.w,1.)));
  {float g=clamp((uGrow-aB.w)*1.1,0.,1.);q*=g*(2.-g);}
- vec3 p=(instanceMatrix*vec4(q,1.)).xyz;if(uWaterDetail>.5){float t=uWaterTime,h=min(max(RYV-p.y,0.),2.5);p.xz+=aM.w*vec2(sin(t*1.256637+at.x*.7+p.x*.6),cos(t*1.570796+at.y*.6+p.z*.5))*.11;p.xz+=vec2(sin(p.x*1.7+p.z*.9+t*1.256637),cos(p.z*1.9-p.x*.7+t*1.570796))*h*.022;}
- vP=p;vN=normalize(mat3(instanceMatrix)*normal);vC=aM.x<.25?color:aM.x<.75?aB.rgb:instanceColor;vT=vec3(aM.yz,aP.z);vL=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace('RYV',`(${UW_SURFACE.toFixed(3)})`);
+ vec3 p=(instanceMatrix*vec4(q,1.)).xyz;if(uWaterDetail>.5){float t=uWaterTime,h=min(max(RYV-p.y,0.),2.5);p.xz+=aM.w*vec2(sin(t*1.256637+at.x*.7+p.x*.6),cos(t*1.570796+at.y*.6+p.z*.5))*.17;p.xz+=vec2(sin(p.x*1.7+p.z*.9+t*1.256637),cos(p.z*1.9-p.x*.7+t*1.570796))*h*.022;}
+ // what stands right under a swimmer keeps below the feet
+ p.y=min(p.y,RYV-1.2*uSwimClear*smoothstep(1.7,.7,distance(p.xz,uSwimXZ)));
+ vP=p;vN=normalize(mat3(instanceMatrix)*normal);vC=aM.x<.25?color:aM.x<.75?aB.rgb:instanceColor;vT=aM.yz;vS=vec4(aP.xy*length(instanceMatrix[0].xyz)*.62,aP.z>1.?.62:0.,aP.z>.3&&aP.z<1.?.40:0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace(/RYV/g,`(${UW_SURFACE.toFixed(3)})`);
 const CORAL_F=LIGHT+/* glsl */`
-varying vec3 vP,vN,vC,vL;varying vec3 vT;
-void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float h=max(RY-vP.y,0.);
- vec3 alb=mix(vC,vec3(1.,.93,.84),vT.x*(vT.z>.35&&vT.z<1.?.38:.58));
- // the skin: winding grooves on the heads, growth rings and a crowd of small cups on the plates (by place on the model: no seam, no star at the top)
- vec3 l=vL;float gv=vT.z>1.?smoothstep(.15,.6,abs(sin(l.x*8.+1.9*sin(l.z*6.5+l.y*3.)+l.y*5.))):vT.z>.35?.62+.2*sin(length(l.xz)*21.+1.5*sin(l.x*5.+l.z*4.))+.28*sin(l.x*17.)*sin(l.z*17.):1.;alb*=.70+.30*mix(gv,.72,clamp(distance(vP,cameraPosition)*.03-.35,0.,1.));/* calm far off: no shimmer */
- alb=mix(vec3(dot(alb,vec3(.3,.55,.15))),alb,1.30);alb=max(alb,0.);
- vec3 col=lamp(alb,n,uWaterDetail<.5?.12:texture2D(uFroth,vP.xz*.118+uWaterTime*vec2(.012,.008)).a*max(n.y,0.)*.8,vT.y);
- col+=alb*alb*vT.x*max(uSf[12].x-.55,0.)*.9;// at night the tips keep a little light of their own
- gl_FragColor=vec4(under(col,vP,h*.45),1.);
+uniform sampler2D uSkin;varying vec3 vP,vN,vC;varying vec4 vS;varying vec2 vT;
+void main(){vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
+ // the skin (one read, calm far off by its own small sizes): winding grooves on heads and fans, cups on plates and tubes, clouds of a second tone on all
+ vec4 k=texture2D(uSkin,vS.xy);float g=1.-vS.z*(1.-smoothstep(.22,.62,k.r))-vS.w*(.9-.9*k.g+.5*sin(length(vS.xy)*21.+k.b*5.));
+ vec3 alb=vC*mix(vec3(.94,.80,1.02),vec3(1.10,1.14,.96),k.b);alb=mix(alb,vec3(1.,.90,.76),vT.x*.55);alb=mix(alb*vec3(.50,.36,.40),alb*1.14,g);
+ // the light net the waves throw, on what looks up
+ float t=uWaterTime,c=1.-abs(sin(vP.x*1.9+1.7*sin(vP.z*1.3+t*1.256637))*sin(vP.z*2.1+1.6*sin(vP.x*1.1-t*.942478)));c*=c;
+ vec3 v=normalize(cameraPosition-vP);float f=1.-max(dot(n,v),0.);
+ vec3 col=lamp(alb,n,uWaterDetail<.5?.12:c*c*max(n.y,0.)*.42,vT.y);col+=alb*uSf[2]*f*f*.35*vT.y;
+ col+=alb*alb*(vT.x+vS.z*.5)*max(uSf[12].x-.55,0.)*1.1;// at night the tips and the ridges keep a little light of their own
+ gl_FragColor=vec4(under(col,vP,h*.32),1.);
  #include <colorspace_fragment>
 }`;
 /** The small animals keep their loops (clearWindow.ts LIFE_GLSL); their light is this file's: clear two-tone bodies, no veil. */
@@ -143,9 +180,9 @@ export function reefLife(s:{uniforms:Record<string,unknown>;fragmentShader:strin
 export type ReefHost={group:T.Group;boostAt(x:number,z:number):{b:number;clear:boolean;lane:boolean};west:number|null};
 export function createTropicalReef(H:ReefHost){
  const S=SEA_SURF.m!.SEA_SURF_UNIFORMS,W=WATER_UNIFORMS,N=REEF.map,px=new Uint8Array(N*N*4),map=new T.DataTexture(px,N,N);map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
- const share={uSf:S.uSf,uFroth:froth(),uWaterTime:W.uWaterTime,uWaterDetail:W.uWaterDetail,uClearWin:CLEAR_WIN_UNIFORMS.uClearWin,uShore:W.uShore,uShoreBox:W.uShoreBox},uReefAt={value:new T.Vector2()};
- const bed=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle,uReefMap:{value:map},uReefAt},vertexShader:BED_V(REEF.floor),fragmentShader:BED_F(REEF.floor)});bed.name='reef-bed';
- const grown={value:0},coral=new T.ShaderMaterial({uniforms:{...share,uGrow:grown},vertexShader:CORAL_V,fragmentShader:CORAL_F,vertexColors:true,side:T.DoubleSide});coral.name='reef-coral';
+ const share={uSf:S.uSf,uFroth:froth(),uWaterTime:W.uWaterTime,uWaterDetail:W.uWaterDetail,uClearWin:CLEAR_WIN_UNIFORMS.uClearWin,uShore:W.uShore,uShoreBox:W.uShoreBox},uReefAt={value:new T.Vector2()},uSkin={value:reefSkin()};
+ const bed=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle,uReefMap:{value:map},uReefAt,uSkin},vertexShader:BED_V(REEF.floor),fragmentShader:BED_F(REEF.floor)});bed.name='reef-bed';
+ const grown={value:0},coral=new T.ShaderMaterial({uniforms:{...share,uGrow:grown,uSkin,uSwimXZ:SWIMU.uSwimXZ,uSwimClear:SWIMU.uSwimClear},vertexShader:CORAL_V,fragmentShader:CORAL_F,vertexColors:true,side:T.DoubleSide});coral.name='reef-coral';
  const meshes={} as Record<ReefKind,T.InstancedMesh>,tris={} as Record<ReefKind,number>,tall={} as Record<ReefKind,number>;
  for(const k of REEF_KINDS){const g=MAKE[k]().geometry(),m=new T.InstancedMesh(g,coral,REEF.maxPieces);g.computeBoundingBox();tall[k]=g.boundingBox!.max.y;tris[k]=g.index!.count/3;g.setAttribute('aB',new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*4),4));
   m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*3),3);m.name='clear-window-reef-'+k;m.count=0;m.castShadow=m.receiveShadow=false;m.raycast=()=>{};m.matrixAutoUpdate=false;meshes[k]=m;H.group.add(m);}
@@ -162,10 +199,10 @@ export function createTropicalReef(H:ReefHost){
   const i=p.i,j=p.j,k=20+n*9,a=n*2.4+hash(i,j,9)*6.28,q=n?Math.sqrt(n/total)*.92:0,u=Math.cos(a)*q*p.a,v=Math.sin(a)*q*p.b,x=p.x+u*p.c-v*p.s+(hash(i,j,k)-.5)*.7,z=p.z+u*p.s+v*p.c+(hash(i,j,k+1)-.5)*.7;
   if(H.west!==null&&x<H.west&&westUsed>REEF.west)return false;const b=H.boostAt(x,z);if(b.clear||b.lane)return false;
   const d=f.distance(x,z);if(d<2||d*reefK(x,z)>19.5||f.lift(x,z)>-.45||distanceToLandableDeck(x,z)<2.5)return false;const depth=uwDepthAt(d,REEF.floor);if(depth<(p.sort===3?.6:.9))return false;
-  let kind:ReefKind='grass',s=.95+hash(i,j,k+2)*.7;if(p.sort!==3){let r=n?hash(i,j,k+3):hash(i,j,k+3)*(p.sort===2?.68:.5);const G=GROW[p.sort];let e=G[0];for(const c of G){e=c;if((r-=c[1])<0)break;}kind=e[0];s=e[2]+(e[3]-e[2])*(n?hash(i,j,k+2)*(1-.45*q):.75+.25*hash(i,j,k+2));}
-  const m=meshes[kind];if(used+tris[kind]>budget||m.count>=REEF.maxPieces)return false;const sy=Math.min(s*(.85+.3*hash(i,j,k+4)),(depth-REEF.top)/tall[kind]);if(sy<.32)return false;if(sy<s*.5)s=sy*2;
+  let kind:ReefKind='grass',s=.95+hash(i,j,k+2)*.7;if(p.sort!==3){let r=n?hash(i,j,k+3):hash(i,j,k+3)*(p.sort===2?.68:.5);const G=GROW[p.sort];let e=G[0];for(const c of G){e=c;if((r-=c[1])<0)break;}kind=e[0];s=n?e[2]*(1-.25*q)+(e[3]-e[2])*hash(i,j,k+2)*(1-q)*1.15:e[3]*(1+.12*hash(i,j,k+2));}
+  const m=meshes[kind];if(used+tris[kind]>budget||m.count>=REEF.maxPieces)return false;const sy=Math.min(s*(n?.8+.3*hash(i,j,k+4):1.3),(depth-REEF.top)/tall[kind]);if(sy<.32)return false;if(sy<s*.5)s=sy*2;
   P.set(x,UW_SURFACE-depth-.05,z);Q.setFromAxisAngle(UP,hash(i,j,k+5)*6.283);V.set(s,sy,s);m.setMatrixAt(m.count,M.compose(P,Q,V));
-  const F=FAMILIES[p.fam],r=hash(i,j,k+6),A=kind==='grass'?GRASS[Math.floor(r*3)]:r<.62?F[0]:r<.88?F[1]:F[2],B=kind==='grass'?A:r<.62?(hash(i,j,k+7)<.6?F[1]:F[2]):F[0],l=.90+.2*hash(i,j,k+8);
+  const H0=HEADS[p.fam],F=FAMILIES[p.fam],r=hash(i,j,k+6),A=kind==='grass'?GRASS[Math.floor(r*3)]:kind==='head'?H0[r<.6?0:1]:r<.62?F[0]:r<.88?F[1]:F[2],B=kind==='grass'?A:kind==='head'?F[hash(i,j,k+7)<.5?0:2]:r<.62?(hash(i,j,k+7)<.6?F[1]:F[2]):F[0],l=.90+.2*hash(i,j,k+8);
   m.setColorAt(m.count,C.copy(A).multiplyScalar(l));(m.geometry.getAttribute('aB') as T.InstancedBufferAttribute).setXYZW(m.count,B.r,B.g,B.b,born(p,n));m.count++;used+=tris[kind];if(H.west!==null&&x<H.west)westUsed+=tris[kind];pieces++;return true;}
  /** A patch further off: one piece for all of it. */
  function lump(f:Field,p:Patch,budget:number):void{
@@ -197,6 +234,6 @@ export function createTropicalReef(H:ReefHost){
     const h=hash(p.i,p.j,62),R=Math.min(5.5,p.a*.85),dir=h<.5?-1:1,T0=[50,70][h*17%2|0],rot=Math.atan2(p.s,p.c),ph=hash(p.i,p.j,63)*6.283,col=colours[Math.floor(hash(p.i,p.j,64)*colours.length)];M.makeTranslation(p.x,UW_SURFACE,p.z);
     for(let m=0;m<per;m++){const q=L.found+m,a=hash(p.i,p.j,70+m*3),b=hash(p.i,p.j,71+m*3);L.mesh.setMatrixAt(q,M);L.a.setXYZW(q,ph+(a-.5)*1.1,dir*6.2832/T0,.62+b*.3,R*(.86+a*.28));L.b.setXYZW(q,.55+hash(p.i,p.j,72+m*3)*.7,.7,rot,.12+b*.3);L.mesh.setColorAt(q,col);}
     L.found+=per;}},
-  dispose(){map.dispose();bed.dispose();coral.dispose();for(const k of REEF_KINDS){meshes[k].geometry.dispose();meshes[k].dispose();}}};
+  dispose(){map.dispose();uSkin.value.dispose();bed.dispose();coral.dispose();for(const k of REEF_KINDS){meshes[k].geometry.dispose();meshes[k].dispose();}}};
 }
 export type TropicalReef=ReturnType<typeof createTropicalReef>;
