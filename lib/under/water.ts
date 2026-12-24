@@ -62,7 +62,7 @@ export const shadeOf=(floor:number)=>floor*.42+.07*Math.max(0,floor-14)**2;
 /** What the place adds: `shade` = shadeOf the floor under the lens, `more` = how much more it is some 45 m further out, that way (x, z). */
 export type Offing={shade:number;more:number;x:number;z:number};
 /** The row of MOOD for a lens so deep at such a place: near the top even the Trench is no darker than azure. */
-export const rowOf=(depth:number,shade:number)=>Math.max(depth,Math.min(shade,7+Math.max(0,depth)*1.1));
+export const rowOf=(depth:number,shade:number)=>Math.max(depth,Math.min(shade,10+Math.max(0,depth)*1.1));
 const M1=[new T.Vector3(),new T.Vector3()];
 const aheadAt=(hour:Hour,d:number,o:T.Vector3)=>{const R=KEYS[hour];let i=0;while(i<R.length-2&&d>R[i+1].d)i++;const a=R[i],b=R[i+1];return o.lerpVectors(a.a,b.a,Math.max(0,Math.min(1,(d-a.d)/(b.d-a.d))));};
 export function setMood(U:WaterUniforms,lens:number,h:HourMix=NOON,off?:Offing){const depth=off&&lens>0?rowOf(lens,off.shade):lens,L=U.uOutCol.value.set(0,0,0);

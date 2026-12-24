@@ -19,11 +19,11 @@ const TOPS=Object.fromEntries(HOURS.map(h=>{const s=SKY_BY[h];return[h,[raw(s.ho
  *  It only rises: the hollows lie on the water line (y = 0) and the crests stand over it, so nothing that keeps under y = 0 (you, the lens, animals) can ever stick through. */
 export const SWELL=[[37,.58,28,3.2],[21,.34,-14,2.5],[12,.17,51,2.0]] as const;
 /** How much swell there is for a lens `depth` m down: none while the water line runs over the glass (it is drawn there at y = 0), all of it from `full` on. */
-export const swellAt=(depth:number)=>{const x=Math.max(0,Math.min(1,(depth-.2)/.55));return x*x*(3-2*x);};
+export const swellAt=(depth:number)=>{const x=Math.max(0,Math.min(1,(depth-.3)/.5));return x*x*(3-2*x);};
 /** The height of the visible ceiling over the water line at a place (m), `t` = its own clock. The shader's own sum. */
 export const swellHeight=(x:number,z:number,t:number)=>SWELL.reduce((h,[m,a,d,v])=>{const k=2*Math.PI/m,r=d*Math.PI/180,w=.5+.5*Math.sin((x*Math.sin(r)+z*Math.cos(r)-v*t)*k);return h+2*a*w*w;},0);
 /** A round net that goes with the lens: fine close by, wide far off, out to where the water has swallowed everything. */
-export const NET={rings:34,round:44,near:.7,far:76} as const;
+export const NET={rings:36,round:44,near:.7,far:98} as const;
 function ceiling(){const {rings,round,near,far}=NET,P=new Float32Array((rings*round+1)*3),I:number[]=[];
  for(let i=0;i<rings;i++){const r=near*Math.pow(far/near,i/(rings-1));for(let j=0;j<round;j++){const a=(j+(i%2)*.5)/round*Math.PI*2,o=(i*round+j+1)*3;P[o]=Math.sin(a)*r;P[o+2]=Math.cos(a)*r;}}
  const at=(i:number,j:number)=>i*round+(j%round)+1;for(let j=0;j<round;j++)I.push(0,at(0,j),at(0,j+1));
@@ -56,7 +56,7 @@ void main(){
  if(open<.99){float down=clamp(ry,0.,1.),hi=clamp(lit*3.4-2.1,0.,1.);vec3 deep=mix(uAhead,uDown,min(1.,down*1.5))*vec3(.32,.74,.86);deep=mix(deep,uUp*vec3(.14,.54,.58),uWave.z*.7*down);
   col=mix(deep,mix(uAhead,uUp,.62)*vec3(.80,1.,1.)*(.62+.60*k)+uGlow*k*.18,lit)+(uTop[6]*.07+uUp*.14+uGlow*(.03+.45*k))*hi+(uUp*.4+uGlow*(.08+.35*k))*open*(1.-open)*2.4;}
  if(open>.01){float g=min(1.,c+by*.8),up=1.-1.77*(1.-g*g),sun=max(0.,dot(v,uSunDir)-dot(s,uSunDir.xz)*.34);vec3 sky=mix(mix(uTop[8],uTop[9],clamp(up*4.,0.,1.)),uTop[2]*uTop[2],clamp(up*1.1-.2,0.,.75));
-  sky=mix(sky,sky*.40+uTop[6]*.60,smoothstep(.02,.16,a.z+b.z*.4));sun*=sun;sun*=sun;float s16=sun*sun;s16*=s16;sky+=uTop[7]*(s16*.14+smoothstep(.972,1.03,sun)*1.5);
+  sky=mix(sky,sky*.40+uTop[6]*.60,smoothstep(.02,.16,a.z+b.z*.4));sun*=sun;sun*=sun;float s16=sun*sun;s16*=s16;sky+=uTop[7]*(s16*.14+smoothstep(.985,1.045,sun)*1.2);
   col=mix(col,sky*(.80+.40*lit),open);}
  // the far end melts: by distance, and sooner where you look along the water
  float keep=exp(-max(0.,L-2.)*.027)*(1.-smoothstep(uSight*.55,uSight*.98,L))*smoothstep(-.01,.10,v.y+.9/(L+1.));
