@@ -92,7 +92,7 @@ export function waveGeometry(tier: SurfTier, spec: Pick<WaveSpec, 'H' | 'tunnelL
 }
 
 const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}${EDGE_GLSL}
-uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm;uniform vec3 uLow,uMid;uniform mediump vec3 uDeep,uBody;varying mediump vec4 vAir;
+uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm;uniform vec3 uLow,uMid;uniform mediump vec3 uDeep,uBody;varying mediump vec4 vAir;
 varying vec3 vP,vN,vFl,vI,vT,vBd;varying vec4 vFo;uniform sampler2D uRipple;
 void main(){
  float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=0.,t=position.x/96.,sink=0.;int k=int(position.x+.01);bool net=position.z>0.;
@@ -131,7 +131,9 @@ vI=vec3(t,b,q.y*H);if(!net){vFo.w*=1.-.2*uForm[2].w;vI.z=mix(vI.z,.7*H,uForm[2].
   float foam=swell.w>0.?max(brk*exp(-pow((v-.12)/.34,2.))*1.05,smoothstep(-1.,-7.,swell.y)*smoothstep(-60.,-14.,swell.y)*exp(-pow((v+.75)/.5,2.))*.55):smoothstep(-1.5,-6.,swell.y)*exp(-pow((v-.1)/.55,2.))*.3;
   vFo.x=max(vFo.x*(1.-swell.x),foam*smoothstep(1.,.75,abs(v)));/* nothing of a swell may begin with a step at its edge */}vT=vec3(net?normalize(vec2(1.,-N.x/N.y)):normalize(tt),D);vN=N;
  vec4 wp=modelMatrix*vec4(P,1.);vP=wp.xyz;
- {float dist=distance(cameraPosition,vP);vec3 air=mix(uLow,uBody,.45);air=mix(air,mix(mix(uLow,uMid,.55),uDeep,.58),min(uCalm*2.,1.));air=mix(air,uLow,smoothstep(250.,1500.,dist)*.8);vAir=vec4(air,(1.-exp(-dist*mix(.0021,.0034,uCalm)))*mix(.75,.96,smoothstep(150.,1200.,dist)));}gl_Position=projectionMatrix*viewMatrix*wp;}
+ {float dist=distance(cameraPosition,vP);vec3 air=mix(uLow,uBody,.45);air=mix(air,mix(mix(uLow,uMid,.55),uDeep,.58),min(uCalm*2.,1.));air=mix(air,uLow,smoothstep(250.,1500.,dist)*.8);vAir=vec4(air,(1.-exp(-dist*mix(.0021,.0034,uCalm)))*mix(.75,.96,smoothstep(150.,1200.,dist)));}{// Round everybody on a board the water counts as lying up to half a metre further off: it is drawn as flat pieces, which reach over the round true surface and cut the board (owner, Dec 23). Nothing moves on the screen.
+  vec4 e=viewMatrix*wp;gl_Position=projectionMatrix*e;float off=0.;for(int i=0;i<3;i++){vec3 g=wp.xyz-uNear[i].xyz;off=max(off,uNear[i].w*smoothstep(36.,6.,dot(g,g)));}
+  if(off>0.&&e.z<-.2){e.z-=min(off,-e.z*.25);vec4 f=projectionMatrix*e;gl_Position.z=f.z/f.w*gl_Position.w;}}}
 `;
 
 const FRAG = `precision highp float;

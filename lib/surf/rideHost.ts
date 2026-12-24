@@ -48,6 +48,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   duck.event(e,s,sim.state,friends.root);/* DUCK hook */for(const f of events)f(e,s);}});
  const S=sim.state;const run=(()=>{let u:T.Vector4|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uRun)u=k.uniforms.uRun.value as T.Vector4;});return u;})();
  const deep={x:0,y:0,z:2/* one size of the big patterns for the whole visit: when it stepped with the first big wave all corals were other ones in one frame */},big=(()=>{let u:T.Vector4|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uBig)u=k.uniforms.uBig.value as T.Vector4;});return u;})();
+ const near=(()=>{let u:T.Vector4[]|undefined;world.scene.traverse(m=>{for(const k of [(m as T.Mesh).material].flat() as (T.ShaderMaterial|undefined)[])if(k?.uniforms?.uNear)u=k.uniforms.uNear.value as T.Vector4[];});return u;})();/* where the water stands back from the boards: surfWave.ts */
  let spec=S.spec;world.setSpec(spec);/* the first small wave is drawn small too */const still=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):null;
  const view:RideView={button:'wait',line:'',tunnel:false,camera,film:false,riding:false,air:false};let shown:RideView={...view};const watchers=new Set<()=>void>(),frames=new Set<()=>void>();
  let lit='';/** The sky's time changed: everybody is lit by the new sky, spray and foam take its colours. */
@@ -80,6 +81,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   if(duck.offers(S))view.button='dive';// DUCK hook
   if(shot.on){view.button='none';view.line='';view.tunnel=false;}// SHOT hook
   if(view.line!==shown.line||view.button!==shown.button||view.tunnel!==shown.tunnel||view.camera!==shown.camera||view.film!==shown.film||view.riding!==shown.riding){shown={...view};watchers.forEach(f=>f());}
+  if(near){near[0].set(S.pos.x,S.pos.y,S.pos.z,S.phase==='air'?0:.5);for(let i=1;i<3;i++){const m=sim.mates.all[i-1];if(m&&m.seen>.5)near[i].set(m.pos.x,m.pos.y,m.pos.z,.5);else near[i].w=0;}}
   frames.forEach(f=>f());if(!duck.draw(S,dt*slow,real))draw(dt);// DUCK hook
  };
  const unhook=world.onFrame(()=>{if(run){run.x=S.time%3600;run.y=((S.seaX%WRAP)+WRAP)%WRAP;}});

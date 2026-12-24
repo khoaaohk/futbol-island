@@ -52,7 +52,7 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
   float ring=smoothstep(.75,1.,sin(max(0.,sd)*24.-time*3.2))*exp(-max(0.,sd)*3.4)*still*.3*smoothstep(-1.2,-.7,a)*smoothstep(1.2,.6,a);
   float edge=(1.-smoothstep(.0,.035,abs(sd-.012)))*(.35+.5*speed)*smoothstep(-1.06,-.80,a)*smoothstep(.95,.45,a+.30*(vn(vec2(a*9.+run*1.9,s*3.))-.5));
   white=clamp(max(max(f,b),max(ring,edge)),0.,1.);
-  dark=.5*exp(-length(vec2(max(0.,sd),max(0.,-.96-a)*.8+max(0.,a-.9)))*mix(7.5,5.5,afloat))*smoothstep(1.35,.8,a)*smoothstep(-1.75,-1.1,a);/* round behind the tail too: a strip as wide as the tail had two straight sides */{/* waiting and paddling the deck is dry: nothing is drawn where the board lies */float in_=1.-afloat*(1.-smoothstep(-.03,.015,sd))*smoothstep(-1.10,-1.02,a)*smoothstep(1.10,1.02,a);dark*=in_;white*=in_;}
+  dark=.5*exp(-length(vec2(max(0.,sd),max(0.,-.96-a)*.8+max(0.,a-.9)))*mix(7.5,5.5,afloat))*smoothstep(1.1,.45,a)*smoothstep(-1.75,-1.1,a);/* round behind the tail too: a strip as wide as the tail had two straight sides */{/* waiting and paddling the deck is dry: nothing is drawn where the board lies */float in_=1.-afloat*(1.-smoothstep(-.03,.015,sd))*smoothstep(-1.10,-1.02,a)*smoothstep(1.10,1.02,a);dark*=in_;white*=in_;}
   c=mix(shade,foam,.55+.45*smoothstep(.2,1.,near_*.6+.5*l));
  }else{// a sheet of water standing on the rail, torn at its top
   float t=u;vec4 A=texture2D(tex,vec2(a*.42+run*.12,t*.16-time*.05)),B=texture2D(tex,vec2(a*1.15+run*.33,t*.42-time*.12)+(A.xy-.5)*.1);float hh=A.b*.5+B.b*.5,web=A.a*.45+B.a*.55;
@@ -101,7 +101,7 @@ export function createWash(water:Water,tex:T.Texture/** the foam's picture */){
     else{const x=q.dot(eT),y=q.dot(eD),t=clamp(s.t+(x*a22-y*a12)/det,0,1),D=s.D+(y*a11-x*a12)/det;waveAt(D,t,W,spec,p);b.set(p.pos.x,p.pos.y,p.pos.z);q.set(p.normal.x,p.normal.y,p.normal.z);}
     // up to the board where it hangs over a hollow; a swelling beside it where it presses
     let lift=afloat?.01:.008;if(a<1.06&&a>-1.2){d.set(clamp(c,-k[j+2],k[j+2])*.96,DECK-BOARD.thick*.62+rocker(clamp(a,-L/2,L/2)),clamp(a,-L/2,L/2)).applyMatrix4(mount.matrixWorld);const gap=(d.x-b.x)*q.x+(d.y-b.y)*q.y+(d.z-b.z)*q.z;
-     if(sd<=-.06)lift+=clamp(gap-(afloat?.09:.03),0,.3);else if(a<.8)lift+=clamp(gap+(afloat?-.02:.012),0,.34)*(sd<=.06?1:Math.exp(-(sd-.05)*6))+.035*U.speed.value*big*Math.exp(-Math.abs(sd-.14)*11);}
+     /* never up to the raised nose: there it stood between water and board as a dark plate (owner, Dec 23) */const low=clamp((.72-a)/.34,0,1);if(sd<=-.06)lift+=clamp(gap-(afloat?.09:.03),0,.3)*low;else if(a<.8)lift+=clamp(gap+(afloat?-.02:.012),0,.34)*low*(sd<=.06?1:Math.exp(-(sd-.05)*6))+.035*U.speed.value*big*Math.exp(-Math.abs(sd-.14)*11);}
     pos[j]=b.x+q.x*lift;pos[j+1]=b.y+q.y*lift;pos[j+2]=b.z+q.z*lift;}
    for(let e=0;e<2;e++){const sg=e?1:-1,wall=sg===-s.spec.dir?1:0,on=Math.max(0,sg*lean)*turn,tall=quiet?0:(.05+.13*wall)*U.speed.value+.62*on*big+.2*U.stall.value;
     for(let i=0;i<RAIL.length;i++){const a=RAIL[i],along=clamp((.7-a)/1.1,0,1),h=tall*(.12+along)*(a<-.95?.7+.9*U.stall.value:1);d.set(sg*outline(Math.max(a,-L/2+.02))*.98,DECK-.05+rocker(clamp(a,-L/2,L/2)),Math.max(a,-L/2)).applyMatrix4(mount.matrixWorld);
