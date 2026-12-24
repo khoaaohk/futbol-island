@@ -65,7 +65,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  // ---- Down.
  let cover:(()=>void)|null=null,css:HTMLStyleElement|null=null,ratioWas=1,freeTurn:(()=>void)|null=null,dived=false,begun=0,sx=0,sz=0;
  function dive(){if(phase!=='ready'||!world||!seaHere(sea.at.x,sea.at.z))return false;if(!world.ready&&!waiting&&world.hole<20)return false;
-  waiting=false;const W=world;W.setHour(comicTimeOverride()??readTimeOfDay(),true);W.near(sea.seen.x-ORIGIN.x,sea.seen.z-ORIGIN.z,body?.rotation.y??0);W.travel.cut('swim');page.wake();off.copy(town.position).sub(p.set(sea.seen.x,0,sea.seen.z));ratioWas=renderer.getPixelRatio();
+  waiting=false;sure();const W=world;W.setHour(comicTimeOverride()??readTimeOfDay(),true);W.near(sea.seen.x-ORIGIN.x,sea.seen.z-ORIGIN.z,body?.rotation.y??0);W.travel.cut('swim');page.wake();off.copy(town.position).sub(p.set(sea.seen.x,0,sea.seen.z));ratioWas=renderer.getPixelRatio();
   if(sea.water.diveActive){/* already under, on the island's own short dive */W.state.y=-Math.max(.9,sea.water.state.dive);W.state.atTop=false;dived=true;}else{dived=false;duck(sea);}
   t=0;k=0;clock=0;begun=performance.now();stats.worst=0;stats.both=0;moved=0;phase='in';sea.wake();watch();return true;}
  /** The lens is under water: the island goes to sleep, the sea's own loop and buttons take over. */
@@ -87,13 +87,13 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  function up(){if(phase!=='play')return;phase='rise';begun=performance.now();}
  const free=(x:number,z:number)=>{if(distanceToLandableDeck(x,z)<1.6)return false;sea.probe.sample(x,z,0,true);return !sea.probe.land&&sea.probe.depth>=DIP.stand&&sea.allow(x,z);};
  function surface(){const W=world!,S=W.state;W.stop();removeEventListener('resize',turned);phase='out';const at=freeSpot(S.x+ORIGIN.x,S.z+ORIGIN.z,free)??{x:sea.at.x,z:sea.at.z};sea.probe.sample(at.x,at.z,0,true);sx=S.x;sz=S.z;
-  t=0;k=1;setRatio(ratioWas);W.resize();/* the same view again at once, whatever the glass says */keep=true;try{W.step(1e-4);}finally{keep=false;}W.input.x=W.input.y=0;W.input.hold=false;page.leave();place(at.x,at.z);if(body){body.rotation.y=S.yaw;}town.position.set(at.x,0,at.z).add(off);t=0;k=1;begun=performance.now();stats.worst=0;last=0;
+  sure();t=0;k=1;setRatio(ratioWas);W.resize();/* the same view again at once, whatever the glass says */keep=true;try{W.step(1e-4);}finally{keep=false;}W.input.x=W.input.y=0;W.input.hold=false;page.leave();place(at.x,at.z);if(body){body.rotation.y=S.yaw;}town.position.set(at.x,0,at.z).add(off);t=0;k=1;begun=performance.now();stats.worst=0;last=0;
   {/* you float already: the island's swimmer too, no second way up */const w=sea.water;w.surfaceDive();w.state.rootY+=w.state.dive;w.state.dive=0;w.state.under=Math.min(w.state.under,.01);}const c=cover;cover=null;c?.();sea.wake();watch();}
  /** The water line is off the glass: the island's own buttons and keys again. */
  function home(){if(!css)return;css.remove();css=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');slot.i=false;freeTurn?.();freeTurn=null;}
  // ---- Inside the island's frame, in place of its drawing.
- const r=renderer as unknown as {render:(s:T.Object3D,c:T.Camera)=>void};let moving=0,calls=0,seenCalls=-1,mineNow:unknown=null,unhook=()=>{};
- const hook=()=>{const was=r.render,mine=(s:T.Object3D,c:T.Camera)=>{calls++;if(phase==='gone'||inIsland||s!==island||c!==town||renderer.getRenderTarget()){was.call(renderer,s,c);return;}
+ const r=renderer as unknown as {render:(s:T.Object3D,c:T.Camera)=>void};let probing=false,moving=0,calls=0,seenCalls=-1,mineNow:unknown=null,unhook=()=>{};
+ const hook=()=>{const was=r.render,mine=(s:T.Object3D,c:T.Camera)=>{if(probing){probing=false;return;}calls++;if(phase==='gone'||inIsland||s!==island||c!==town||renderer.getRenderTarget()){was.call(renderer,s,c);return;}
   const now=performance.now(),dt=last?Math.min(.1,(now-last)/1000):1/30;if(phase!=='making'&&phase!=='ready'&&last)stats.worst=Math.max(stats.worst,now-last);last=now;const own=()=>{inIsland=true;try{was.call(renderer,s,c);}finally{inIsland=false;}};
   if(guardOn&&phase==='ready'&&!down.size&&!keysDown.size&&now>quiet)hands(false);
   if(phase==='making'||phase==='ready'){const a=now;do{const j=queue.shift(),b=performance.now();if(j){jobs++;j();const ms=performance.now()-b;if(ms>14)slow.push([jobs,Math.round(ms)]);}else if(!world?.work())break;}while(performance.now()-a<BUDGET);stats.worstMake=Math.max(stats.worstMake,performance.now()-a);
@@ -112,10 +112,12 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  r.render=mineNow=mine;unhook=()=>{if(r.render===mine)r.render=was;};};hook();
  /* The island's load reports (lib/graphics/loadDiag.ts) put render back to what it was at the start, half a minute in: taken again when no frame comes by here. */
  const guard=setInterval(()=>{if(phase!=='play'&&phase!=='rise'&&r.render!==mineNow&&calls===seenCalls)hook();seenCalls=calls;},200);
+ /** Before a crossing: does the island's drawing still come by here? Asked with an empty scene into a picture nobody sees. */
+ const none=new T.Scene(),dot=new T.WebGLRenderTarget(1,1),sure=()=>{const was=renderer.getRenderTarget();renderer.setRenderTarget(dot);probing=true;try{r.render(none,flatCam);}finally{renderer.setRenderTarget(was);}if(probing){probing=false;hook();}};
  /** While both worlds take turns nothing may come between: looked at every picture, not five times a second. */
  const watch=()=>{let n=calls,still=0;const f=()=>{if(phase!=='in'&&phase!=='out')return;still=calls===n?still+1:0;n=calls;if(still>1&&r.render!==mineNow){hook();still=0;}requestAnimationFrame(f);};requestAnimationFrame(f);};
  function finish(){if(world)world.input.rise=0;home();phase='ready';hold=false;shot?.dispose();shot=null;moving=0;}
- function dispose(){if(phase==='gone')return;const inside=phase==='play'||phase==='rise';phase='gone';removeEventListener('resize',turned);if(inside||css){setRatio(ratioWas);home();const c=cover;cover=null;c?.();}slot.i=false;clearInterval(guard);hands(false);unhook();page.dispose();host.remove();shot?.dispose();mat.dispose();quad.geometry.dispose();queue.length=0;onGone();}
+ function dispose(){if(phase==='gone')return;const inside=phase==='play'||phase==='rise';phase='gone';removeEventListener('resize',turned);if(inside||css){setRatio(ratioWas);home();const c=cover;cover=null;c?.();}slot.i=false;clearInterval(guard);hands(false);unhook();page.dispose();host.remove();shot?.dispose();dot.dispose();mat.dispose();quad.geometry.dispose();queue.length=0;onGone();}
  return{dive,/** Dive as soon as the sea is there. */wait(on_:boolean){waiting=on_;},dispose,stats,slow,up,get world(){return world;},get phase(){return phase;},get glass(){return glassNow;},get k(){return k;},get inside(){return phase!=='making'&&phase!=='ready'&&phase!=='gone';}};
 }
 export type UnderRoom=ReturnType<typeof createUnderRoom>;
