@@ -14,7 +14,7 @@
  * HEAT. Same draws as the old animals; near meshes only at heat tiers 0-1 and close by, otherwise meshes no bigger than the old ones.
  */
 import * as T from 'three';
-import {SEA_VEIL_VERTEX,SEA_VEIL_VERTEX_HEAD} from './seaVeil';
+import {seaVeilFragment,SEA_VEIL_VERTEX,SEA_VEIL_VERTEX_HEAD} from './seaVeil';
 import {SEA_SURF} from './seaSurf';
 import {WATER_UNIFORMS} from './waterSurface';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
@@ -316,6 +316,23 @@ if(part<.5){
  float reach=S.y,tip=0.,edge=0.;if(P.y>.2&&P.x>-.5){tip=smoothstep(.36,.40,reach);edge=smoothstep(.29,.33,reach);}else if(P.x<-1.4){tip=max(smoothstep(P.y>0.?.74:.44,P.y>0.?.80:.5,reach),smoothstep(.90,.95,S.z)*step(P.y,.1));edge=0.;}else{tip=P.x>-.35?smoothstep(.62,.68,reach):smoothstep(.14,.18,reach);}
  col=mix(${C('rsBack')},${C('rsFlank')},S.z*.7);if(abs(P.z)>.1&&P.x>-.9)col=mix(${C('rsBelly')},col,smoothstep(-.1,.25,n.y));col=mix(col,${C('rsBelly')},edge*.85);col=mix(col,${C('rsTip')},tip);
 }`;
+/** The water over an animal: a net of light on its back, red lost first, the sea's own colour by depth, the surface's light running on over it. Reads c (its colour), n, V, l, dw, inw, under, skin, part. */
+const waterOver=()=>`// a faint net of light on the back
+if(dw>.05&&l<45.){vec2 q=vVeilW.xz*1.25+vVeilY*.5;float t=uVeilTime*.55;q+=.42*sin(q.yx*1.7+vec2(t,-t*.8));float a=abs(sin(q.x+t*.4)+sin(q.y*1.13-t*.5))*.5,b=1.-a;b*=b;b*=b;c+=c*b*b*1.5*skin*smoothstep(.1,.8,n.y)*exp(-dw*.32)*smoothstep(45.,22.,l);}
+// the water over it: red goes first, then the sea's own colour comes in; the light and dark sides stay
+float path=mix(dw*(1.+.35*(1.-max(V.y,0.))),.12*l+dw*.25,under);vec3 sea=mix(uSf[1],uSf[16],clamp(.2+dw*.12+l*.003,0.,.85));
+c*=exp(-path*vec3(.30,.05,.035));float veil=1.-exp(-path*.25-inw*(.24+l*.0035)*(1.-under));c=mix(c,sea,min(veil,.86));
+float rim=1.-abs(dot(n,V));c=mix(c,sea,inw*smoothstep(.6,1.,rim)*min(.12+dw*.12,.55));
+${surfaceLight()}`;
+/** The same water for animals with a material of their own (zoneLife.ts: turtles, fish, jellies), in place of seaVeil.ts's flat tint, which left one dull shape. Call after patchSeaVeil. */
+export function waterFor(s:{uniforms:Record<string,T.IUniform>;fragmentShader:string}):void{
+ const flat=seaVeilFragment(false);if(!s.fragmentShader.includes(flat))return;Object.assign(s.uniforms,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
+ s.fragmentShader=s.fragmentShader.replace(flat,()=>'').replace('#include <common>',()=>'#include <common>\nuniform vec3 uSf[20];uniform sampler2D uSfSea,uSfRip;').replace('#include <colorspace_fragment>',()=>`{vec3 c=gl_FragColor.rgb,n=normalize(vVeilN),V=normalize(cameraPosition-vVeilW);float part=0.,skin=1.,dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition),under=step(cameraPosition.y,VEIL_SEA),inw=smoothstep(0.,.25,dw);
+${waterOver()}
+gl_FragColor.rgb=c;}
+#include <colorspace_fragment>`);
+}
+const seaUniforms=()=>{const u=SEA_SURF.m!.SEA_SURF_UNIFORMS;return {uSf:u.uSf,uSfSea:u.uSfSea,uSfRip:u.uSfRip};};
 /** Light, water, foam; the picture's own colours, after the tone mapping (as the sea's). */
 const finish=(paint:string,lid:string,gloss='.20')=>`{
 vec4 S=vCrS;vec3 P=vCrP,n=normalize(vCrN),V=normalize(cameraPosition-vVeilW),col=vec3(.5);float part=S.x,dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition),under=step(cameraPosition.y,VEIL_SEA);
@@ -328,14 +345,8 @@ c+=col*uSf[1]*.35*smoothstep(.3,-.8,n.y);// light thrown back up on the belly
 float gl=smoothstep(.90,1.,dot(reflect(-V,n),L));c+=vec3(${gloss})*gl*gl*(1.-.85*inw)*skin;
 if(part>1.5&&part<2.5&&length(S.yz)<.2)c=mix(c,col,.6);
 c*=mix(uSf[10],vec3(1.),.12);
-// a faint net of light on the back
-if(dw>.05&&l<45.){vec2 q=vVeilW.xz*1.25+vVeilY*.5;float t=uCr.x*.55;q+=.42*sin(q.yx*1.7+vec2(t,-t*.8));float a=abs(sin(q.x+t*.4)+sin(q.y*1.13-t*.5))*.5,b=1.-a;b*=b;b*=b;c+=c*b*b*1.5*skin*smoothstep(.1,.8,n.y)*exp(-dw*.32)*smoothstep(45.,22.,l);}
-// the water over it: red goes first, then the sea's own colour comes in; the light and dark sides stay
-float path=mix(dw*(1.+.35*(1.-max(V.y,0.))),.12*l+dw*.25,under);vec3 sea=mix(uSf[1],uSf[16],clamp(.2+dw*.12+l*.003,0.,.85));
-c*=exp(-path*vec3(.30,.05,.035));float veil=1.-exp(-path*.25-inw*(.24+l*.0035)*(1.-under));c=mix(c,sea,min(veil,.86));
-float rim=1.-abs(dot(n,V));c=mix(c,sea,inw*smoothstep(.6,1.,rim)*min(.12+dw*.12,.55));
+${waterOver()}
 // a frill of foam where it breaks the surface
-${surfaceLight()}
 if(under<.5&&part!=5.){float y=(vVeilY-VEIL_SEA)/max(length(n.xz),.06),k=sin(vVeilW.x*3.1+uCr.x*1.1)*sin(vVeilW.z*2.7-uCr.x*.8)+.6*sin(vVeilW.x*7.3-vVeilW.z*6.1+uCr.x*1.9),k2=sin(vVeilW.x*13.+k*2.)*sin(vVeilW.z*12.-k);
 float f=smoothstep(.055+.05*k,.02+.03*k,abs(y-.03*k))*(part>6.5?.4:1.)*smoothstep(-1.1,-.3,k)+.8*smoothstep(.05,.02,abs(y+.16+.07*k))*smoothstep(-.15,.35,k2+.4*k);c=mix(c,mix(uSf[8],uSf[7],.7),min(f,1.)*.9);}
 if(part>4.5&&part<5.5){if(under>.5)discard;float h=crH(floor(gl_FragCoord.xy*.5)),e=abs(dot(n,V));if(h>e*3.2-2.6*smoothstep(.35,1.,vCrM))discard;c=mix(mix(uSf[8],uSf[7],.35),uSf[7],smoothstep(.25,.7,w));}
@@ -348,7 +359,7 @@ export function creatureMaterial(kind:CreatureKind,u:CreatureUniforms):T.MeshBas
  const m=new T.MeshBasicMaterial({side:T.FrontSide,toneMapped:false,fog:false}),manta=kind==='manta',shark=kind==='whale-shark',reef=kind==='reef-shark',many=manta||reef,extra=manta?'varying vec3 vCrT;varying float vCrUp;':shark||reef?'':'varying float vCrUnder;';
  const own=many?'attribute float aPhase;':'',more=manta?'vCrUp=normal.y;':shark||reef?'':'vCrUnder=normal.y<0.?1.:0.;';
  m.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,u,{uVeilTime:WATER_UNIFORMS.uWaterTime,uSf:SEA_SURF.m!.SEA_SURF_UNIFORMS.uSf,uSfSea:SEA_SURF.m!.SEA_SURF_UNIFORMS.uSfSea,uSfRip:SEA_SURF.m!.SEA_SURF_UNIFORMS.uSfRip});
+  Object.assign(s.uniforms,u,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;'+SEA_VEIL_VERTEX_HEAD+VERT_HEAD+extra+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:reef?REEF_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+SEA_VEIL_VERTEX+(many?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':''));
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;uniform vec3 uSf[20];uniform sampler2D uSfSea,uSfRip;uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}\n${spotFn}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:reef?REEF_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:reef?`.034,${C('rsFlank')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,many?'.06':'.20'));
  };
