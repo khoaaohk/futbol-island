@@ -18,7 +18,7 @@ vec3 pose(vec3 p,vec4 s){if(s.x>4.5)return p;
  if(s.x>.5&&s.x<1.5){vec3 o=vec3(0.,-.01,.62),d=p-o;float a=iB.x*smoothstep(.58,.70,p.z),c=cos(a),i=sin(a);p=o+vec3(d.x,d.y*c-d.z*i,d.z*c+d.y*i);}
  else if(s.x<3.5&&p.z>.60){float a=iB.x*.32*smoothstep(.60,.80,p.z);p.y+=(p.z-.62)*a;}
  if(s.x>3.5)p.x+=s.w*.018*sin(uTime*2.4+p.z*13.);
- float z=p.z-iA.y,k=max(z,0.),t=uTime*.85+iA.x*6.;p.z=z;p.x+=iB.y*(.075*sin(k*5.2-t)+.03*sin(k*9.-t*1.7))*smoothstep(0.,.5,k)+iA.z*k*k*.62;p.y+=.26+iA.w*k*k*.62+.035*sin(k*3.4-t*.8+1.)*smoothstep(0.,.6,k);p.z-=abs(iA.z)*k*k*.20;return p;}`;
+ float z=max(p.z-iA.y,-.19),k=max(z,0.),t=uTime*.85+iA.x*6.;p.z=z;p.x+=iB.y*(.075*sin(k*5.2-t)+.03*sin(k*9.-t*1.7))*smoothstep(0.,.5,k)+iA.z*k*k*.62;p.y+=.26+iA.w*k*k*.62+.035*sin(k*3.4-t*.8+1.)*smoothstep(0.,.6,k);p.z-=abs(iA.z)*k*k*.20;return p;}`;
 const PAINT=/* glsl */`
 if(part>5.5){float g=lfN(P.xy*11.+P.z*7.),f=lfN(P.xz*31.+P.y*23.);a=mix(${col('#5d5a5e')},${col('#9c8f84')},g);a=mix(a,${col('#b0628c')},smoothstep(.58,.72,lfN(P.xy*6.+P.z*9.+4.))*.42);a=mix(a,${col('#6f9a4e')},smoothstep(.60,.75,lfN(P.xz*8.+P.y*5.+9.))*smoothstep(-.1,.6,M.y)*.5);a*=.72+.5*f;n=normalize(n+(vec3(g,f,lfN(P.yz*17.))-.5)*.9);ao=.45+.55*smoothstep(.13,.26,length(P.xy-vec2(0.,.26)));wet=.05;rim=.12;}
 else if(part>4.5){a=vec3(.006,.010,.016);wet=0.;rim=0.;ao=.2;}

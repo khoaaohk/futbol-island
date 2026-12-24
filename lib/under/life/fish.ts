@@ -53,7 +53,7 @@ const PAINT:Record<FishKind,string>={
  ${EYE(.385,.018,.044,'#6fd8d0')}`};
 const MANNER:Record<FishKind,{n:[number,number,number];size:number;speed:number;r:V3;from:number;see:number;flee:number}>={
  angel:{n:[7,5,3],size:.62,speed:.75,r:[2.2,.9,1.6],from:6,see:34,flee:2.2},parrot:{n:[9,7,4],size:.80,speed:1.0,r:[2.8,.8,2.0],from:7,see:38,flee:2.4},
- clown:{n:[5,4,3],size:.30,speed:.5,r:[.55,.28,.55],from:3.5,see:18,flee:1.1},lantern:{n:[40,28,14],size:.26,speed:.8,r:[2.3,.9,1.6],from:3.5,see:34,flee:2.6}};
+ clown:{n:[5,4,3],size:.30,speed:.5,r:[.55,.28,.55],from:3.5,see:18,flee:1.1},lantern:{n:[32,22,12],size:.26,speed:.8,r:[2.3,.9,1.6],from:3.5,see:34,flee:2.6}};
 export function createSchool(o:LifeOptions&{kind:FishKind;/** How far round `at` the school goes (m); clownfish stay at home. */range?:number}):Life{
  const k=o.kind,W=MANNER[k],tier=o.tier??0,n=o.n??W.n[tier],at=o.at??[0,-5,0],R=o.range??(k==='clown'?.25:9),size=o.scale??W.size,floor=o.floor??(()=>-1e3),seed=o.seed??1;
  const h=herd({name:'fish-'+k,built:fishModel(k),material:lifeMaterial(o.U,{name:'fish-'+k,pose:POSE(k),paint:PAINT[k],step:.01,side:2}),n,U:o.U,tier,r:size*.6,from:W.from,to:W.from*1.5,see:W.see});

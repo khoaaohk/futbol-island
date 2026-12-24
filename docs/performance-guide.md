@@ -8047,3 +8047,12 @@ turtles, fish and jellies keep their shapes and get the same water over them. Th
   Mantas and sharks get no shadow on the bed: it would need a draw of its own, or see-through blending for the whole school plus the bed's depth under each animal.
 - **Not known:** heat on an iPhone. All numbers are from a Mac.
 - **Tools:** `scripts/surf/creature-lab.cjs` (close-ups, no Next build), `scripts/surf/creature-game.cjs` (these animals laid into a running game).
+
+## Detailed animals for the underwater world (Dec 24 2026, branch `creatures-2`, not placed anywhere yet, not deployed, no phone test)
+
+- **Files:** `lib/under/life/`: `kit.ts` (shapes, one program frame, one draw per kind) and one small module per animal. They import only three.js and `../water`; nothing loads them until a page imports one (4.9 kB gzip for the kit, 1.5 to 4 kB more per animal, 29 kB for all).
+- **Cost, one animal near / far (triangles), all of a kind in one draw:** turtle 1904 / 244, dolphin 1280 / 154, octopus 2144 / 192, jelly 1372 / 64 (two draws: the nearest three fine, the rest plain), eagle ray 1400 / 96, stingray 1136 / 60, seahorse 1104 / 94, moray with its rocks 1362 / 176, crab 1496 / 248, angelfish and parrotfish 268 / 30, clownfish 228 / 30, lantern fish 188 / 30. 10 to 99 kB of corners each, no textures.
+- Near melts into far by distance (3.5 to 18 m, by size); tier 2 always gets the far shapes and fewer animals. Past its sight a kind is neither drawn nor uploaded.
+- The processor writes one matrix and 8 numbers per animal; all 13 kinds awake at once take about .05 ms on this Mac and about 3 kB of short-lived boxed numbers a picture (no arrays or objects are made).
+- **Fragment cost:** more maths than the simple animals (irregular cells: 9 look-ups worked out, not read), on the pixels an animal covers. An animal that fills a phone's screen is the case to measure. Jellies look like glass without blending: the water behind is worked out in their own program.
+- **Not known:** heat on an iPhone; every number is from a Mac. Tests: `node tests/under-life.cjs`. Looking: `scripts/under/life-lab.cjs`.

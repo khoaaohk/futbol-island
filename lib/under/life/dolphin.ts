@@ -1,19 +1,19 @@
 /** Bottlenose dolphins, 2.6 m, in twos: the tail beats up and down, they come over to look at you, go round you on their side with one eye on you, dash off, and rise for a breath.
  *  Football idea: partners who always know where the other one is; look up before you move. */
 import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3} from './kit';
-const BODY=[[1.305,.004,.003,.003,1,-.052],[1.285,.030,.018,.020,.95,-.050],[1.21,.047,.030,.034,.92,-.044],[1.10,.058,.040,.044,.93,-.034],[1.01,.082,.064,.062,.96,-.020],[.935,.122,.120,.092,.98,-.004],[.80,.168,.168,.148,.98,0],[.55,.216,.206,.208,1,0],[.20,.240,.226,.232,1,0],[-.18,.218,.206,.204,1,0],[-.56,.150,.156,.150,1,.004],[-.86,.082,.108,.100,1,.010],[-1.08,.044,.062,.056,1,.012],[-1.24,.008,.012,.012,1,.010]] as const;
+const BODY=[[1.230,.004,.003,.003,1,-.056],[1.212,.036,.021,.024,.95,-.054],[1.155,.054,.033,.040,.92,-.048],[1.075,.066,.043,.052,.93,-.038],[1.005,.090,.070,.072,.96,-.022],[.935,.134,.134,.102,.98,-.004],[.80,.182,.184,.162,.98,0],[.55,.232,.222,.228,1,0],[.20,.258,.242,.254,1,0],[-.18,.234,.220,.222,1,0],[-.56,.160,.166,.160,1,.004],[-.86,.082,.108,.100,1,.010],[-1.08,.044,.062,.056,1,.012],[-1.24,.008,.012,.012,1,.010]] as const;
 export function dolphinModel(){
  const D=(m:(p:V3)=>V3)=>[([[.150,-.125,.56],[.265,-.225,.44],[.375,-.315,.21]] as V3[]).map(m),([[.140,-.135,.33],[.232,-.222,.255],[.365,-.318,.185]] as V3[]).map(m)] as const;
  return build([loft(0,BODY,[0,1,2,3,3.6,4.2,4.8,5.4,6,6.7,7.4,8.2,9,10,11,12,13],18,[0,2,4,5.4,7,9,11,13],7),
   fin(1,[[0,.195,.13],[0,.330,-.01],[0,.440,-.16],[0,.478,-.285]],[[0,.170,-.255],[0,.275,-.225],[0,.385,-.245],[0,.476,-.292]],[.034,.024,.014,.005],[1,0,0],8,8,{far:1}),
   ...both((s,m)=>{const [f,b]=D(m);return fin(3,f,b,[.030,.020,.007],[.62*s,.78,0],6,8,{far:1});}),
   ...both((_s,m)=>fin(4,([[0,.012,-1.00],[.150,.014,-1.10],[.290,.018,-1.235],[.385,.022,-1.385]] as V3[]).map(m),([[0,.012,-1.215],[.125,.014,-1.262],[.255,.018,-1.315],[.378,.022,-1.392]] as V3[]).map(m),[.034,.022,.013,.005],[0,1,0],8,8,{far:2})),
-  ...both(s=>ball(2,[.146*s,.012,.842],[.020,.027,.029],5,8))]);}
+  ...both(s=>ball(2,[.160*s,.012,.842],[.020,.027,.029],5,8))]);}
 const POSE=/* glsl */`
 // iA: beat, how hard, head turn, head nod. iB: turn
 vec3 pose(vec3 p,vec4 s){
  float x=sign(p.x);if(s.x>2.5&&s.x<3.5){float k=s.w;p.y+=k*(.07*sin(iA.x*.5+1.)+abs(iB.x)*.05);p.z-=k*k*.05*iA.y;p.y-=k*iB.x*x*.07;}
- float t=max(0.,.55-p.z)/1.8,h=max(0.,p.z-.55),q=iA.x+p.z*1.75,A=iA.y*(.004+.235*t*t),o=A*sin(q)-iA.y*.030*h*sin(iA.x+.8),sl=A*1.75*cos(q)-iA.y*.2611*t*sin(q);
+ float t=max(0.,.55-p.z)/1.8,h=max(0.,p.z-.55),q=iA.x+p.z*1.75,A=iA.y*(.004+.300*t*t),o=A*sin(q)-iA.y*.030*h*sin(iA.x+.8),sl=A*1.75*cos(q)-iA.y*.3333*t*sin(q);
  if(s.x>3.5)o+=iA.y*.10*(-1.06-p.z)*cos(q-.5)*2.2;// the flukes give a little behind the beat
  p.z-=(p.y)*sl;p.y+=o;p.x+=iB.x*.13*(p.z-.15)*(p.z-.15);
  float k=smoothstep(.55,1.,p.z);vec3 d=p-vec3(0.,0.,.62);float a=iA.z*k,c=cos(a),i=sin(a);d=vec3(d.x*c+d.z*i,d.y,d.z*c-d.x*i);a=iA.w*k;c=cos(a);i=sin(a);d=vec3(d.x,d.y*c+d.z*i,d.z*c-d.y*i);return d+vec3(0.,0.,.62);}`;
@@ -22,10 +22,10 @@ vec3 cape=${col('#33475f')},flank=${col('#7f98ae')},belly=${col('#f6e6df')};wet=
 if(part<.5){float r=S.y/max(S.y+S.z,.001),z=P.z,w=.025*sin(z*9.+1.)+.03*sin(z*4.3);
  float c1=.27+.17*exp(-(z+.05)*(z+.05)*7.)+.18*smoothstep(-.45,-1.1,z)+w,c2=.64+.10*sin(z*2.6+1.6)+.24*smoothstep(-.35,-1.,z)+w*.5;
  float blaze=smoothstep(.09,.0,abs(r-(c1+.13+.10*smoothstep(.3,-.5,z))))*smoothstep(.75,.25,z)*smoothstep(-.8,-.2,z);
- if(z>.92){float up=smoothstep(-.004,.004,P.y-(-.050+.10*(1.25-z)*.12));c2=mix(c2,.52,smoothstep(.92,1.02,z));c1=mix(c1,.36,smoothstep(.92,1.02,z));r=mix(r,mix(max(r,.60),min(r,.50),up),smoothstep(1.,1.06,z));}
+ if(z>.92){float up=smoothstep(-.004,.004,P.y-(-.055+.10*(1.2-z)*.12));c2=mix(c2,.52,smoothstep(.92,1.02,z));c1=mix(c1,.36,smoothstep(.92,1.02,z));r=mix(r,mix(max(r,.60),min(r,.50),up),smoothstep(1.,1.06,z));}
  a=mix(cape,flank,smoothstep(c1-.05,c1+.06,r));a=mix(a,flank*1.28,blaze*.6);a=mix(a,belly,smoothstep(c2-.035,c2+.045,r));
  // the smile: from the tip of the beak back to under the eye, its corner turned up; a dark bridle from the eye to the beak
- float my=-.050+.012*smoothstep(1.28,1.,z)+.028*smoothstep(1.02,.90,z);a=mix(a,cape*.35,lfLine(P.y,my,.0042)*smoothstep(.895,.915,z)*step(z,1.292)*.95);
+ float my=-.055+.012*smoothstep(1.21,1.,z)+.028*smoothstep(1.02,.90,z);a=mix(a,cape*.35,lfLine(P.y,my,.0042)*smoothstep(.895,.915,z)*step(z,1.218)*.95);
  vec2 e=vec2(z-.842,P.y-.012);float br=smoothstep(.034,.012,abs(P.y-.012-.10*(z-.842)))*smoothstep(.845,.87,z)*smoothstep(1.06,.96,z);a=mix(a,cape*.8,max(br*.7,smoothstep(.052,.030,length(e*vec2(.8,1.)))*.85)*step(.05,abs(P.x)));
  a=mix(a,vec3(.01),smoothstep(.020,.012,length(vec2(P.x,(z-.80)*1.5)))*step(.1,P.y)*.9);// the blowhole
  a*=.94+.12*lfN(vec2(z*5.,r*9.));

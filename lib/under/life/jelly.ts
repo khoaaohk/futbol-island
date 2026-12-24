@@ -6,7 +6,7 @@ import {build,col,ease,hash,herd,lifeMaterial,spread,through,type Life,type Life
 /** The bell from its crown over the rim and up inside (radius, height). */
 const BELL=[[0,.350],[.10,.345],[.21,.318],[.32,.262],[.415,.175],[.475,.070],[.500,-.040],[.485,-.075],[.440,-.010],[.330,.110],[.180,.190],[0,.215]] as const;
 export function jellyModel(){
- const N=BELL.length-1,p:Patch[]=[{part:0,S:(u,v)=>{const [r,y]=through(BELL,u),a=v*Math.PI*2,k=ease(.40,.50,r)*(u<8?1:0),f=Math.cos(a*16);return [Math.cos(a)*r*(1-.02*k*(1-f)),y+.030*k*(1-f)*.5*(u>5?1:.4),Math.sin(a)*r*(1-.02*k*(1-f))];},us:[0,1,2,3,4,5,6,7,8,9.5,N],vs:spread(0,1,32),fu:[0,2.5,5,6.5,N],fv:spread(0,1,8),skin:(u,v)=>[u<=6?through(BELL,u)[0]*2:u<7.1?1.1:-1,v*Math.PI*2,0]}];
+ const N=BELL.length-1,p:Patch[]=[{part:0,S:(u,v)=>{const [r,y]=through(BELL,u),a=v*Math.PI*2,k=ease(.40,.50,r)*(1-ease(6.5,8.5,u)),f=Math.cos(a*8);return [Math.cos(a)*r*(1-.02*k*(1-f)),y+.030*k*(1-f)*(.2+.3*ease(3.5,6,u)),Math.sin(a)*r*(1-.02*k*(1-f))];},us:[0,1,2,3,4,5,6,7,8,9.5,N],vs:spread(0,1,32),fu:[0,2.5,5,6.5,N],fv:spread(0,1,8),skin:(u,v)=>[u<=6?through(BELL,u)[0]*2:u<7.1?1.1:-1,v*Math.PI*2,0]}];
  for(let i=0;i<4;i++){const b=(i+.5)*Math.PI/2,c=Math.cos(b),s=Math.sin(b);// the frilled arms round the mouth
   p.push({part:1,S:(u,v)=>{const w=(v-.5)*(.17*(1-u*.72))*(1+.4*Math.sin(u*9+i)),r=.055+.03*u,f=.045*Math.sin(u*30+i*2+v*2)*Math.abs(v-.5)*2*(1-.4*u);return [c*(r+f)-s*w,.17-1.15*u,s*(r+f)+c*w] as V3;},us:spread(0,1,16),vs:[0,.5,1],fu:[0,.45,1],fv:[0,1],skin:(u,v)=>[u,Math.abs(v-.5)*2,1.15*u],out:1});}
  for(let i=0;i<10;i++){const b=(i+.25)/10*Math.PI*2,l=1.35+.75*hash(i+3);p.push({part:2,S:(u,v)=>{const a=v*Math.PI*2,r=.0075*(1-u*.7);return [Math.cos(b)*.465+Math.cos(a)*r,-.03-l*u,Math.sin(b)*.465+Math.sin(a)*r];},us:spread(0,1,9),vs:[0,1/3,2/3,1],to:[Math.cos(b)*.465,-.03,Math.sin(b)*.465],skin:u=>[u,0,l*u]});}
@@ -28,7 +28,7 @@ if(part<.5){float r=S.y;
  if(r<0.||!gl_FrontFacing){a=mix(clearC,dark,.35);al=.55;}// inside the bell
  else{float ang=S.z*2.5465,f=abs(fract(ang)-.5)*2.,st;vec2 q=P.xz-v.xz*.10*(1.-r*.6);float rr=length(q)*2.;
   if(kind>.5&&kind<1.5){// a moon jelly: four rings glowing inside, fine canals
-   float t=atan(q.y,q.x),pet=abs(rr-.46-.07*cos(t*4.)),ring=smoothstep(.085,.045,pet)*smoothstep(-.55,-.1,cos(t*4.));st=ring;a=mix(clearC,dark,ring*.55);a+=vec3(.55,.35,.6)*ring*.5;a+=.25*lfLine(abs(sin(S.z*8.)),0.,.05)*smoothstep(.3,.9,r);al=.30+.55*ring;}
+   float t=atan(q.y,q.x),pet=abs(rr-.46-.07*cos(t*4.)),ring=smoothstep(.085,.045,pet)*smoothstep(-.55,-.1,cos(t*4.))*1.15;st=ring;a=mix(clearC,dark,ring*.55);a+=vec3(.55,.35,.6)*ring*.5;a+=.25*lfLine(abs(sin(S.z*8.)),0.,.05)*smoothstep(.3,.9,r);al=.28+.66*min(ring,1.);}
   else{// a sea nettle: sixteen dark wedges from the crown to the rim, a freckle between
    st=smoothstep(1.-.62*r-.02,1.-.62*r+.10,f)*smoothstep(.14,.26,r);a=mix(clearC,dark,st*.92);a=mix(a,dark,lfDot(vec2(ang*1.5,r*9.),.16,.7)*.35);a=mix(a,dark,smoothstep(.13,.06,r)*.5);al=.34+.58*st;
    float in4=smoothstep(.30,.10,rr)*(.6+.4*cos(atan(q.y,q.x)*4.));a+=clearC*in4*.35;}
