@@ -6,8 +6,8 @@ import * as T from 'three';
 import {HUES,KINDS,kindOf} from './kinds';
 import {kitShape,type Lod} from './kit';
 import {SCALE_STEP,STRETCH_STEP,THING,type Piece} from './tile';
-import {FINISH,WATER_GLSL,glColor,type WaterUniforms} from './water';
-import {whole} from './shapes';
+import {FINISH,LIGHT_CORNER,WATER_GLSL,glColor,type WaterUniforms} from './water';
+import {FOOT,whole} from './shapes';
 import {ORIGIN} from './stretch';
 import {PIECE} from './seaRegions';
 
@@ -17,7 +17,7 @@ export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** A 
 attribute vec3 color,aP;attribute vec4 aM;
 ${o.one?'uniform vec3 uA,uB;':'attribute vec4 iP,iR;attribute vec3 iA,iB;'}
 uniform float uTime,uPush;uniform vec3 uCam,uDiver;varying vec3 vP,vN,vC,vT;varying vec4 vS;
-void main(){
+${LIGHT_CORNER}void main(){
  vec3 p=position,n=normal;
  ${o.one?'vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;vec3 iA=uA,iB=uB;':`
  float c=cos(iR.x),s=sin(iR.x),st=abs(iR.w);
@@ -35,22 +35,26 @@ void main(){
  vec3 ev=vP-uCam;float el=length(ev);vP.xz+=ev.xz/max(length(ev.xz),.05)*(1.-smoothstep(.6,2.6,el))*step(.01,k)*1.7;
  vN=n;`}
  float slot=aM.x;vC=slot>.75?iA:slot>.25?iB:color;${o.one?'':'if(slot>.25){float v=fract(sin(dot(iP.xz,vec2(12.99,78.23)))*4375.85);vC*=mix(vec3(1.12,.93,.88),vec3(.88,1.02,1.10),v)*(.86+.24*fract(v*7.));}'}
- vS=vec4(aM.y,aM.z,aP.z,aM.w);vT=vec3(aP.xy${o.one||o.lace?'':'*vec2(iP.w,iP.w*abs(iR.w))'},slot);
- gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-fragmentShader:WATER_GLSL(rays)+/* glsl */`
+ /* the last: metres over the sand it stands on (stones; the floor leans as the plant does) */vS=vec4(aM.y,aM.z,aP.z,${o.one?`aM.w>0.?(1.-aM.w)*${FOOT.toFixed(1)}:9.`:'vP.y-iP.y-.12*iP.w+2.*dot(iR.yz,vP.xz-iP.xz)'});vT=vec3(aP.xy${o.one||o.lace?'':'*vec2(iP.w,iP.w*abs(iR.w))'},slot);
+ corner(vP);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+fragmentShader:WATER_GLSL(rays,0,true)+/* glsl */`
 uniform sampler2D uCarpet;varying vec3 vP,vN,vC,vT;varying vec4 vS;
 void main(){
  vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float L=distance(vP,uCam),close=1.-smoothstep(7.,20.,L);
  ${o.lace?`float rib=1.;if(vT.z>.2){vec2 q=vT.xy;q.x+=(texture2D(uTex,q*.9).g-.5)*.10;float v=q.y,lanes=v<.5?14.:28.;float r=abs(fract(q.x*lanes)-.5)*2.,row=v*15.+step(.5,fract(q.x*lanes*.5))*.5,x=abs(fract(row)-.5)*2.;
   float hole=(1.-smoothstep(.50,.62,r))*(1.-smoothstep(.58,.72,x));rib=1.-hole;if(hole>.5&&v>.10&&v<.965&&L<15.)discard;rib=mix(rib,1.,smoothstep(15.,30.,L));}`:''}
  vec3 alb=vC${o.lace?'*(.42+.58*rib)':''};float patch_=.5;
- if(vS.z>1.){/* brain coral: ridges that wind and fork like a maze (a gyroid cut by the surface: even width, no seam, no pole), narrow grooves between them, broad worn patches of tone */vec4 q=texture2D(uTex,vT.xy*.06+.4);float near=1.-smoothstep(3.5,9.,L);vec3 h=vP*mix(54.,70.,fract(vS.z*7.))+1.6*sin(vP.yzx*7.3);float m=abs(dot(sin(h),cos(h.yzx)));alb*=mix(vec3(1.10,1.,.86),vec3(.84,.90,.98),smoothstep(.36,.62,q.g));alb*=mix(.86,mix(.50,1.08,smoothstep(.10,.62,m)),near);}
+ if(vS.z>1.){/* brain coral: ridges that wind and fork like a maze (a gyroid cut by the surface: even width, no seam, no pole), narrow grooves between them, broad worn patches of tone */vec4 q=texture2D(uTex,vT.xy*.06+.4);float near=1.-smoothstep(5.,13.,L);vec3 h=vP*mix(46.,60.,fract(vS.z*7.))+1.6*sin(vP.yzx*7.3),a=sin(h),b=cos(h);float g=dot(a,b.yzx),m=abs(g);alb*=mix(vec3(1.10,1.,.86),vec3(.84,.90,.98),smoothstep(.36,.62,q.g));alb*=mix(.80,mix(.42,1.10,smoothstep(.06,.55,m)),near);
+  /* and the ridges are round: the light runs over them */if(near>.01){vec3 e=(b*b.yzx-a*a.zxy)*sign(g);n=normalize(n-(e-n*dot(e,n))*near*.40*(1.-smoothstep(.15,.9,m)));}}
  else if(vS.z<-.01){float q=vT.y*3.,f=fract(q),w=fwidth(q),e=min(f,1.-f);alb*=1.+vS.z*.55*(1.-smoothstep(.02,.09+w,e))*close+vS.z*.16*(fract(sin(floor(q)*12.99)*437.)-.5);}
  else if(vS.z>.01){float net=texture2D(uTex,vT.xy*.21).r;alb*=1.-vS.z*.42*smoothstep(.10,.5,net)*(.35+.65*close);}
 ${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:`${o.crust?` // grown stone: broad patches of tone, layers that run round it, small hollows; not one flat colour
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 g=texture2D(uTex,u*.045);patch_=g.g;float lay=.5+.5*sin(vP.y*1.9+g.g*7.+g.b*3.);alb*=.70+.62*g.g+.20*lay;alb=mix(alb,alb*vec3(1.20,1.,.90),lay);}`:''} // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 k=texture2D(uCarpet,u*.52);float m=${o.crust?'patch_':'texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g'},cap=smoothstep(.10,.38,n.y*.50+k.a*.30+(m-.5)*1.5);
-  vec3 co=mix(vec3(.62,.19,.36),vec3(.74,.33,.20),smoothstep(.42,.47,m+(k.b-.5)*.12));co=mix(co,vec3(.36,.25,.64),smoothstep(.53,.58,m+(k.b-.5)*.12));co=mix(co,vec3(.16,.46,.50),smoothstep(.66,.71,m+(k.b-.5)*.12));co*=.40+.80*k.a;alb=mix(alb*1.1${o.crust?'*(.72+.50*k.a)':''},co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*${o.crust?'(.35+.65*cap)':'cap'}*.8*close);}`}
+  vec3 co=mix(vec3(.62,.19,.36),vec3(.74,.33,.20),smoothstep(.42,.47,m+(k.b-.5)*.12));co=mix(co,vec3(.36,.25,.64),smoothstep(.53,.58,m+(k.b-.5)*.12));co=mix(co,vec3(.16,.46,.50),smoothstep(.66,.71,m+(k.b-.5)*.12));co*=.40+.80*k.a;alb=mix(alb*1.1${o.crust?'*(.72+.50*k.a)':''},co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*${o.crust?'(.35+.65*cap)':'cap'}*.8*close);
+  // sand has drifted against its foot: a torn soft edge instead of a line
+  if(vS.w<.75){float f=1.-smoothstep(.02,.30,vS.w+(k.a-.42)*.36+(m-.5)*.45);if(f>.01){alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.b)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(13.,24.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}}}${o.crust?`
+ else if(vS.w<.55){vec4 k=texture2D(uTex,(vP.xz+vP.y*.7)*.21);float f=1.-smoothstep(.02,.26,vS.w+(k.a-.5)*.16+(k.g-.5)*.8);alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.a)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(13.,24.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}`:''}`}
  float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.88),.55),tip*tip*(3.-2.*tip)*.85);
  vec3 l=lightUp(alb,n,vP,vS.y);
  // the light that comes through and round thin things
@@ -58,7 +62,7 @@ ${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});if(!o.one)m.fragmentShader=m.fragmentShader.replace('vec4(inWater(l,vP),1.)','vec4(inWater(l*near(vP),vP),1.)');/* what stands close to the lens frames the picture (the duck dive) */
  return m;}
 /** The lamps of the deep: the same model, but its first colour shines by itself and breathes slowly. */
-function glowMaterial(U:WaterUniforms){const m=thingMaterial(U,0);m.fragmentShader=m.fragmentShader.replace('uniform sampler2D uCarpet;','uniform float uBio;uniform sampler2D uCarpet;');m.fragmentShader=m.fragmentShader.replace('gl_FragColor=vec4(inWater(l,vP),1.)','float beat=.72+.28*sin(uTime*1.3+vP.x*.7+vP.z*.5);if(vT.z>.75)l=vC*(1.15+.9*beat)*(1.+uBio*.55)+vec3(.20)*beat*smoothstep(.4,1.,n.y);gl_FragColor=vec4(inWater(l,vP),1.)');return m;}
+export function glowMaterial(U:WaterUniforms){const m=thingMaterial(U,0);m.fragmentShader=m.fragmentShader.replace('uniform sampler2D uCarpet;','uniform float uBio;uniform sampler2D uCarpet;');m.fragmentShader=m.fragmentShader.replace('gl_FragColor=vec4(inWater(l*near(vP),vP),1.)','float beat=.72+.28*sin(uTime*1.3+vP.x*.7+vP.z*.5);if(vT.z>.75)l=vC*(1.15+.9*beat)*(1.+uBio*.55)+vec3(.20)*beat*smoothstep(.4,1.,n.y);gl_FragColor=vec4(inWater(l*near(vP),vP),1.)');return m;}
 
 /** The bodies of the corals: height of the middle, radius (at scale 1). */
 const BODY:Partial<Record<string,readonly [number,number]>>={stag:[.42,.72],table:[.30,.82],tubes:[.45,.42],fan:[.62,.50],brain:[.12,.74],lettuce:[.28,.66],anemone:[.30,.42],glow:[.55,.34]};

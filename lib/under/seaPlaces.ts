@@ -8,11 +8,11 @@ export type BigPlace={id:string;name:string;x:number;z:number;/** From this far 
 export const BIG_PLACES:readonly BigPlace[]=[
  {id:'old-ground',name:'The Old Ground',x:446,z:372,r:40,mood:[1.06,1.02,.94],line:'Two teams of fish still play here every day.',ball:{x:446,z:372,up:1.1,title:'Use the whole pitch',line:'Spread out to both side lines. Now there is room in the middle.'}},
  {id:'lantern-caves',name:'Lantern Caves',x:231,z:352,r:40,mood:[.86,.92,1.16],line:'Follow the light from hole to hole.',ball:{x:203,z:372,up:1.2,title:'Call it out',line:'Your teammate cannot see behind. Say “man on” or “time” and you are their eyes.'}},
- {id:'long-canyon',name:'Long Canyon',x:640,z:332,r:58,mood:[.82,.98,1.08],line:'Four stone bridges. Under, over, or through.',ball:{x:671,z:334,up:1.4,title:'Between the lines',line:'Find the gap between two rows of players, and turn there.'}},
- {id:'trench',name:'The Trench',x:806,z:404,r:58,mood:[.74,.86,1.24],line:'The deepest place. Bring the submarine’s lamp.',ball:{x:838,z:415,up:1.6,title:'They defend deep',line:'Eleven behind the ball? Move it from side to side and wait for one to step out.'}},
+ {id:'long-canyon',name:'Long Canyon',x:640,z:332,r:58,mood:[.80,1.04,1.04],line:'Four stone bridges. Under, over, or through.',ball:{x:671,z:334,up:1.4,title:'Between the lines',line:'Find the gap between two rows of players, and turn there.'}},
+ {id:'trench',name:'The Trench',x:806,z:404,r:58,mood:[.62,.88,1.08],line:'The deepest place. Bring the submarine’s lamp.',ball:{x:838,z:415,up:1.6,title:'They defend deep',line:'Eleven behind the ball? Move it from side to side and wait for one to step out.'}},
  {id:'kelp-forest',name:'Kelp Forest',x:846,z:-232,r:56,mood:[.98,1.10,.80],line:'Weave through the stalks to the clearing.',ball:{x:858,z:-228,up:2.2,title:'Weave with small touches',line:'Between the stalks, many little touches keep the ball near your feet.'}},
  {id:'dunes',name:'Golden Dunes',x:556,z:438,r:52,mood:[1.10,1.06,.90],line:'Something golden sticks out of the sand.',ball:{x:571,z:446,up:.9,title:'Room to run',line:'Nobody near you? Push the ball far ahead and sprint after it.'}},
- {id:'quiet-canyon',name:'Quiet Canyon',x:906,z:86,r:46,mood:[.88,.94,1.12],line:'A stone gate, then a long, calm drop.',ball:{x:908,z:60,up:1.4,title:'Breathe before you shoot',line:'One slow breath before a penalty. Then pick your corner and keep to it.'}},
+ {id:'quiet-canyon',name:'Quiet Canyon',x:906,z:86,r:46,mood:[.82,1.02,1.06],line:'A stone gate, then a long, calm drop.',ball:{x:908,z:60,up:1.4,title:'Breathe before you shoot',line:'One slow breath before a penalty. Then pick your corner and keep to it.'}},
 ];
 /** The pitch of the Old Ground: middle, half length along `yaw`, half width. */
 export const PITCH={x:446,z:372,yaw:.42,l:25,w:15} as const;
@@ -41,7 +41,7 @@ export function caveHill(x:number,z:number){if(Math.abs(x-233)>65||Math.abs(z-34
 /** The cut in the slope that leads from the deep bay to the main mouth, so you see it from far: 0..1. */
 export function caveCut(x:number,z:number){const ax=264,az=317.6,bx=290,bz=296,q=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2))),d=Math.hypot(x-ax-(bx-ax)*q,z-az-(bz-az)*q),v=Math.max(0,Math.min(1,(9.5-d)/4.5));return v*v*(3-2*v);}
 /** What stands in the big sea besides plants: built as you come near, taken away behind you (landmarks.ts). */
-export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number};
+export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor'|'drill';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number};
 export const MARKS:readonly Mark[]=[
  ...[0,1,2,3,4].map(n=>({id:'ground-'+n,kind:'ground' as const,x:446,z:372,yaw:.42,s:1,r:40,n})),
  {id:'cave-main',kind:'cave',x:233,z:348,yaw:0,s:1,r:44,n:0},{id:'cave-side',kind:'cave',x:246,z:368,yaw:0,s:1,r:26,n:1},
@@ -54,6 +54,8 @@ export const MARKS:readonly Mark[]=[
  // on the ways between the places: something tall in the blue that calls you on
  {id:'stack-1',kind:'stack',x:404,z:318,yaw:.4,s:1,r:9,n:1},{id:'stack-2',kind:'stack',x:505,z:340,yaw:1.6,s:1.1,r:10,n:2},{id:'stack-3',kind:'stack',x:736,z:356,yaw:2.8,s:1.25,r:11,n:3},{id:'stack-4',kind:'stack',x:640,z:432,yaw:.9,s:1,r:9,n:4},{id:'stack-5',kind:'stack',x:872,z:300,yaw:2.1,s:1.1,r:10,n:5},{id:'stack-6',kind:'stack',x:912,z:-96,yaw:.2,s:1,r:9,n:6},{id:'stack-7',kind:'stack',x:330,z:404,yaw:1.2,s:1,r:9,n:7},{id:'stack-8',kind:'stack',x:894,z:182,yaw:3,s:1,r:9,n:8},
  {id:'ribs-1',kind:'ribs',x:390,z:276,yaw:.75,s:1,r:14,n:1},{id:'ribs-2',kind:'ribs',x:706,z:404,yaw:2.2,s:1,r:14,n:2},{id:'ribs-3',kind:'ribs',x:900,z:-170,yaw:.3,s:1,r:14,n:3},
+ // on the deep sand: the lesson of the lost ball stands round it, as training dummies somebody left down here
+ {id:'drill-1',kind:'drill',x:671,z:334,yaw:1.45,s:1,r:15,n:1},{id:'drill-2',kind:'drill',x:838,z:415,yaw:1.35,s:1,r:17,n:2},{id:'drill-3',kind:'drill',x:908,z:60,yaw:3.24,s:1,r:15,n:3},
  {id:'anchor-1',kind:'anchor',x:372,z:328,yaw:.8,s:1,r:7},{id:'anchor-2',kind:'anchor',x:600,z:392,yaw:2.4,s:1,r:7},{id:'anchor-3',kind:'anchor',x:868,z:248,yaw:1.1,s:1,r:7},
 ];
 /** Hidden places, on no map: a window in a fin of rock across a canyon, a roof of stone under a wall, a crown of leaning stones the light falls into. In each a lost football. */

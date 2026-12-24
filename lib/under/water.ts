@@ -21,8 +21,8 @@ const MOOD:Record<Hour,[number,string,string,string,string][]>={day:[
  [2.4,'#1ab0c8','#72e8e4','#0e80a8','#d8f0d8'],
  five('day'),
  [12,'#1797c8','#5ccfe8','#0d6ea8','#c8f0ec'],
- [21,'#1580bf','#46abdb','#0b589a','#9cd4e6'],
- [29,'#1159a2','#2f88c8','#093b7e','#5fa6d0'],
+ [21,'#1487c2','#4bb4de','#0b5f9e','#a4dcea'],
+ [29,'#0f6aaa','#379cd0','#084a88','#74bcd8'],
 ],sunset:[
  [0,'#1593a6','#86d6c6','#23608e','#ffcf8c'],
  [2.4,'#0f7f9b','#6accbe','#1f5588','#ffc77a'],
@@ -75,17 +75,27 @@ export function setMood(U:WaterUniforms,lens:number,h:HourMix=NOON,off?:Offing){
   M0[0].lerpVectors(a.a,b.a,q);M0[1].lerpVectors(a.u,b.u,q);M0[2].lerpVectors(a.l,b.l,q);M0[3].lerpVectors(a.g,b.g,q);for(let n=0;n<4;n++)out[n].lerp(M0[n],k);}
  const A=LIGHT[h.from],B=LIGHT[h.to],m=(a:number,b:number)=>a+(b-a)*h.k;U.uKey.value.set(m(A.key[0],B.key[0]),m(A.key[1],B.key[1]),m(A.key[2],B.key[2]));U.uFill.value.set(m(A.fill[0],B.fill[0]),m(A.fill[1],B.fill[1]),m(A.fill[2],B.fill[2]));U.uBio.value=m(A.bio,B.bio);{const a=LIT[h.from],b=LIT[h.to];U.uLightC.value.set(m(a[0],b[0]),m(a[1],b[1]),m(a[2],b[2]));}
  const s=U.uSunDir.value.set(m(A.lean[0],B.lean[0]),1,m(A.lean[2],B.lean[2])).normalize();U.uSlant.value.set(s.x/s.y,s.z/s.y);
- U.uRay.value=(lens<0?0:Math.min(1,lens*.8+.25)*Math.max(.2,1-lens/42))*m(A.ray,B.ray);
+ U.uRay.value=(lens<0?0:Math.min(1,lens*.8+.25)*Math.max(.42,1-lens/58))*m(A.ray,B.ray);
 }
 /** Turns the sheets of sun rays to the eye: `f` = where it looks. */
 const R1=new T.Vector3(),N1=new T.Vector3();
 export function setBeams(U:WaterUniforms,f:T.Vector3){R1.set(-f.z,0,f.x).normalize();N1.crossVectors(R1,U.uSunDir.value).normalize();let k=N1.dot(f);if(k<0){N1.negate();k=-k;}U.uBeam.value.set(N1.x,N1.y,N1.z,Math.max(.25,k));}
 /** `rays` = how many layers of sun rays a pixel looks up (3, 2 or 0); `skip` = leave out the nearest ones (the ceiling: the nearest layer ends where you look up). */
-export const WATER_GLSL=(rays=3,skip=0)=>/* glsl */`
+/** What changes slowly over a surface is worked out at its corners and not in every pixel: how far down the light has come, the wide fields of light and shade, where the net of light lies.
+ *  For the floor and all that stands on it (most of every picture): `LIGHT_CORNER` goes into the vertex shader and `corner(p)` is called there; WATER_GLSL(rays, skip, true) reads it. */
+const LIGHT_VARY='varying vec4 vFade,vNetQ;varying vec2 vDim;';
+const FADE='exp(p.y*vec3(.037,.027,.015))',NET_AT='(.80+.20/(fade.x*fade.y*fade.z))',BOUNCE='exp(-max(0.,p.y-uFloor)*.30)';
+export const LIGHT_CORNER=/* glsl */`${LIGHT_VARY}uniform vec2 uSlant;uniform float uFloor;
+${NET_GLSL.slice(NET_GLSL.indexOf('float field('))}
+void corner(vec3 p){vec3 fade=${FADE};vec2 q=p.xz-uSlant*p.y;vFade=vec4(fade,field(p));vNetQ=vec4(q,vec2(sin(q.y*.9+uTime*.9),cos(q.x*.8-uTime*.8))*.10);vDim=vec2(exp(p.y*.085)*${NET_AT},${BOUNCE});}
+`;
+const SOFT_NET=/* glsl */`float lightNet(vec3 p){vec2 q=vNetQ.xy,wob=vNetQ.zw;${NET_GLSL.slice(NET_GLSL.indexOf(' float a=texture2D(uTex,(q+wob)'),NET_GLSL.indexOf('*exp(p.y*.085);}'))};}
+${NET_GLSL.slice(NET_GLSL.indexOf('/** Things close to the glass'),NET_GLSL.indexOf('/** The waves let the sun through'))}`;
+export const WATER_GLSL=(rays=3,skip=0,soft=false)=>/* glsl */`${soft?LIGHT_VARY:''}
 uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uDiver;uniform float uTime,uRay,uSight;uniform vec4 uLampAt,uPool,uPing;uniform vec3 uLampCol,uPoolCol,uPingCol,uKey,uFill,uLightC;uniform float uThru,uFloor;uniform vec2 uSides;uniform vec2 uSlant,uOutDir;uniform vec3 uOutCol;uniform vec4 uBeam;uniform sampler2D uTex;
 ${TINT_GLSL('uAhead+uOutCol*dot(d.xz,uOutDir)')}
 // one beam of the shafts: soft on both sides, uneven along the row, swaying a little with the swell above
-float shaft(vec3 p,float s){vec2 q=p.xz-uSlant*p.y;vec2 t=texture2D(uTex,q*s+vec2(uTime*.0034,-uTime*.0024)).rg;float m=clamp((t.g+t.r*.07-.42)*3.,0.,1.);float f=max(0.,1.+p.y*.021);return m*m*1.7*f*f;}
+float shaft(vec3 p,float s){vec2 q=p.xz-uSlant*p.y;vec2 t=texture2D(uTex,q*s+vec2(uTime*.0034,-uTime*.0024)).rg;float m=clamp((t.g+t.r*.07-.42)*3.,0.,1.);float f=max(0.,1.+p.y*.014);/* they still reach the floor of the canyons */return m*m*1.7*f*f;}
 // Each layer is a sheet that holds the sun's own direction, so a beam stays one long straight beam (uBeam: the sheet's normal, setBeams).
 float sunRays(vec3 d,float w){float r=0.,k=uBeam.w/max(dot(d,uBeam.xyz),.12);
 ${[[6,.15,.21],[14,.32,.10],[29,.46,.047]].slice(skip,rays).map(([t,k,s])=>` {float t=k*${t}.;vec3 p=uCam+d*t;if(p.y<0.&&w>${t*.7})r+=${k}*smoothstep(t*.7,t*1.15,w)*shaft(p,${s})*smoothstep(0.,9.,-p.y)${t===6?'*clamp(1.-d.y*8.,0.,1.)':''};}`).join('\n')}
@@ -97,14 +107,14 @@ vec3 inWater(vec3 col,vec3 p){
  col=col*keep+waterTint(d)*(1.-keep);
  ${rays?'col+=(uGlow*.42+uUp*.42)*sunRays(d,w);':''}
  return col;}
-${NET_GLSL}
+${soft?SOFT_NET:NET_GLSL}
 /** The duck dive's key, fill, bounce and net; and what only the deep has: the lamp, the submarine's pool of light, the sonar, a little light the diver brings along. */
-float gNet=0.;
+float gNet=0.,gSun=1.;
 vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
- float nl=dot(n,uSunDir),b=smoothstep(-.40,.95,nl),up=n.y*.5+.5;/* the sun's warm light turns white, then sky blue on its way down: never green */vec3 fade=exp(p.y*vec3(.037,.027,.015)),sun=uKey*fade*field(p);gNet=lightNet(p);
+ float nl=dot(n,uSunDir),b=smoothstep(-.40,.95,nl),up=n.y*.5+.5;/* the sun's warm light turns white, then sky blue on its way down: never green */vec3 fade=${soft?'vFade.xyz':FADE},sun=uKey*fade*(gSun=${soft?'vFade.w':'field(p)'});/* a little of the net still plays on the deepest sand */gNet=lightNet(p)*${soft?'vDim.x':NET_AT};
  vec3 l=mix(uDown*.55+uAhead*.25+.02,uUp*.24+uAhead*.46+.13,up*sqrt(up))*ao;
  l+=sun*b*(.62+1.55*gNet*smoothstep(-.25,.35,nl))*mix(ao,1.,.35);
- l+=uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-n.y)*exp(-max(0.,p.y-uFloor)*.30))*(.35+.65*ao);
+ l+=uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-n.y)*${soft?'vDim.y':BOUNCE})*(.35+.65*ao);
  l*=uLightC;
  float L=distance(p,uCam);l+=vec3(.66,.47,.43)*(.38+.62*uFill)*exp(-L*.055)*(1.-fade.r)*(.45+.55*max(n.y*.4+.6,0.))*ao;
  // the lamp, the submarine's light, the sonar: only while there is one

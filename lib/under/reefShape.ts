@@ -45,6 +45,8 @@ let patches:Patch[]|null=null;
 /** `depth` = metres of water before anything grew, `shore` = metres to the shore, `free` = nothing named lies here. */
 export function patchReefs(depth:(x:number,z:number)=>number,shore:(x:number,z:number)=>number,free:(x:number,z:number,r:number)=>boolean):readonly Patch[]{if(patches)return patches;const l:Patch[]=[],
   add=(x:number,z:number,r:number,seed:number,gap:number)=>{if(l.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+r+gap)||reefInside(x,z)>-(r+5)||!free(x,z,r))return false;/* its garden lies whole in one piece of the sea */const px=((x-PIECE_X0)%PIECE+PIECE)%PIECE,pz=((z-PIECE_Z0)%PIECE+PIECE)%PIECE;if(Math.min(px,pz,PIECE-px,PIECE-pz)<6.7)return false;const d=depth(x,z);if(d<2.3||[0,1.57,3.14,4.71].some(a=>depth(x+Math.cos(a)*r,z+Math.sin(a)*r)<1.7))return false;l.push({x,z,r,up:Math.min(1.5,.026*r*r+.25,(d-1.9)*.4),seed});return true;};
+  // three beaches where the surf, a seam between pieces or a flat reef left no room: theirs are set by hand
+  for(const [x,z,r,seed] of [[621.8,-306.4,4.3,31],[557.4,-306.2,4.5,118],[455.5,83.5,4.4,77]])l.push({x,z,r,up:.6,seed});
   // where a swimmer comes down off a beach there are two near by
   for(const [list,k] of [[BEACHES,0],[OFFING,1]] as const)for(let i=0;i<list.length;i+=2){const x=list[i],z=list[i+1],s=Math.round(x*3+z*7);if(reefInside(x,z)>-1)continue;let left=2-k;for(let n=0;n<34&&left>0;n++){const a=hash(s,n,5)*6.283,q=1.5+n*.34;if(add(x+Math.cos(a)*q,z+Math.sin(a)*q,(left>1||k?4.6:3.6)+2.0*hash(s,n,6),Math.floor(hash(s,n,7)*250)+k,1.2))left--;}}
   // and at random elsewhere: many tries, wide gaps of any size, thinning out to sea

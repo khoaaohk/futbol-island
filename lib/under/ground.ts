@@ -1,12 +1,12 @@
 /** The sea floor you see: one mesh a piece, made from the piece's ready heights. Sand, rock and living crust are painted by the shader. */
 import * as T from 'three';
 import {depthOf,type Piece} from './tile';
-import {FINISH,WATER_GLSL,glColor,type WaterUniforms} from './water';
+import {FINISH,LIGHT_CORNER,WATER_GLSL,glColor,type WaterUniforms} from './water';
 import {ORIGIN} from './stretch';
 
-export function groundMaterial(U:WaterUniforms,rays:number){return new T.ShaderMaterial({uniforms:U,vertexShader:/* glsl */`
-attribute vec3 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vN=normal;vG=aG;gl_Position=projectionMatrix*viewMatrix*p;}`,
-fragmentShader:WATER_GLSL(rays)+/* glsl */`
+export function groundMaterial(U:WaterUniforms,rays:number){return new T.ShaderMaterial({uniforms:U,vertexShader:'uniform float uTime;'+LIGHT_CORNER+/* glsl */`
+attribute vec3 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;corner(vP);vN=normal;vG=aG;gl_Position=projectionMatrix*viewMatrix*p;}`,
+fragmentShader:WATER_GLSL(rays,0,true)+/* glsl */`
 varying vec3 vP,vN,vG;
 uniform sampler2D uCarpet;uniform vec4 uShade;
 uniform sampler2D uReefTop;
@@ -17,6 +17,7 @@ void main(){
  float calm=smoothstep(.38,.60,cloud)*(1.-smoothstep(.1,.4,max(vG.r,vG.g)))*(1.-smoothstep(.02,.16,1.-n.y));
  /* golden near the beach, as in the duck dive; paler further down, where gold would turn olive in the blue light */float pale=smoothstep(3.,11.,deep);vec3 g=mix(mix(vec3(.87,.695,.50),vec3(.84,.77,.62),pale),mix(vec3(.97,.82,.66),vec3(.99,.93,.81),pale),smoothstep(.2,.8,cloud*.6+rip*.25+grain*.25))*(.92+.14*grain)*mix(1.,.90+.14*rip,calm);
  vec3 sh=vP-uShade.xyz;float ao=1.-uShade.w*exp(-dot(sh,sh)*.42);n.xz+=(rip-.5)*calm*vec2(-.10,.18);
+ float bare=1.;vec3 tone=vec3(1.10,1.,.94);
  // open sand is done here (three looks into a picture); all that follows is for reef and rock, and each part reads only what it shows
  if(vG.r>.05||vG.g>.05||vG.b>.10){
   float rock=smoothstep(.40,.62,vG.r+(b.g-.5)*.46+(c.g-.5)*.16),low=1.-n.y;
@@ -32,9 +33,11 @@ void main(){
   if(on>.01){float ol=clamp((min(t.r,t.g)-t.b)*3.2,0.,1.)*smoothstep(.72,.95,t.g/max(t.r,.05));vec3 top=mix(t.rgb,t.g*mix(vec3(1.22,.66,.52),vec3(1.12,.52,.74),smoothstep(.42,.56,fam)),ol);g=mix(g,top*top*(.62+.5*k.a),on*.90);}
   g=mix(g,mix(vec3(.30,.19,.36),vec3(.22,.24,.42),smoothstep(.40,.58,b.g))*(.55+1.*k.a)*(.8+.5*k.b),rock);
   ao*=1.-.34*smoothstep(.04,.30,t.a)*(1.-smoothstep(.45,.8,t.a))*flat_;
-  n.xz+=(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*wall*.5;}
+  n.xz+=(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*wall*.5;bare=1.-max(max(on,turf),rock);}
+ // far down the sand wears the water's own blue (its warm tone turns grey in blue light): clear aqua on the backs of the ripples, deeper between them, and wide fields of light
+ float blue=smoothstep(13.,24.,deep)*bare,back=mix(.5,smoothstep(.22,.78,rip*.62+a.b*.38),1.-smoothstep(.03,.20,1.-n.y));
  n=normalize(n);
- float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao)*vec3(1.10,1.,.94)*(1.-.52*roof)*near(vP);
+ float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao);tone=mix(tone,mix(vec3(.46,.88,1.02),vec3(.74,1.18,1.16),back)*(.74+.40*gSun),blue);l*=tone*(1.-.52*roof)*near(vP);
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 
 const grids=new Map<number,T.BufferAttribute>();

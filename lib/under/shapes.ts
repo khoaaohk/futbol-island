@@ -9,7 +9,10 @@ export type V3=[number,number,number];
 export type Paint={c?:V3;slot?:0|.5|1;/** Light tip from .. to along the piece. */tip?:[number,number];/** Shade from .. to along the piece. */ao?:[number,number];/** Sway from .. to. */sway?:[number,number];/** Pattern strength and size. */pat?:number;ps?:number};
 export const rgb=(h:string):V3=>{const c=new T.Color(h);return[c.r,c.g,c.b];};
 export function dice(seed:number){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
-const nz=(x:number,y:number,z:number,s:number)=>Math.sin(x*2.1+s)*Math.cos(z*1.9+s*1.7)*.5+Math.sin(y*2.7+x*1.3+s*2.3)*.3+Math.sin(z*4.1+x*3.3+s)*.2;
+/** Lumps no finer than the corners can carry: a wave of three corners is not a lump, it is a jagged outline. */
+const nz=(x:number,y:number,z:number,s:number)=>Math.sin(x*2.1+s)*Math.cos(z*1.9+s*1.7)*.55+Math.sin(y*2.7+x*1.3+s*2.3)*.33+Math.sin(z*2.6+x*1.7+s)*.12;
+/** How high up its foot a stone still wears drifted sand (m): aM.w = 1 on the floor .. 0 up there (landmarks.ts writes it, field.ts paints it). */
+export const FOOT=1.6;
 const W:V3=[1,1,1];
 export class Shape{
  pos:number[]=[];col:number[]=[];m:number[]=[];p:number[]=[];idx:number[]=[];
@@ -50,7 +53,7 @@ export class Shape{
   for(let j=0;j<n-1;j++)for(let i=0;i<seg;i++){const q=b+j*w+i;this.idx.push(q,q+w,q+w+1,q,q+w+1,q+1);}
   for(let j=0;j<n;j++)this.twin.push(b+j*w,b+j*w+seg);
   const e=pts[n-1];let L=b+(n-1)*w;
-  if(o.ball&&r[n-1]>.004){const R=r[n-1],q=this.n;for(let i=0;i<=seg;i++){const h=i/seg*Math.PI*2,cx=Math.cos(h)*R*.72,cy=Math.sin(h)*R*.72*(o.flat??1);this.v(e[0]+s.x*cx+u.x*cy+d.x*R*.62,e[1]+s.y*cx+u.y*cy+d.y*R*.62,e[2]+s.z*cx+u.z*cy+d.z*R*.62,1,P,i/seg,len+R*.6);}for(let i=0;i<seg;i++)this.idx.push(L+i,q+i,q+i+1,L+i,q+i+1,L+i+1);this.twin.push(q,q+seg);L=q;}
+  if(o.ball&&r[n-1]>.004)for(const [w_,up] of seg<12?[[.72,.62]]:[[.88,.47],[.54,.84]]){const R=r[n-1],q=this.n;for(let i=0;i<=seg;i++){const h=i/seg*Math.PI*2,cx=Math.cos(h)*R*w_,cy=Math.sin(h)*R*w_*(o.flat??1);this.v(e[0]+s.x*cx+u.x*cy+d.x*R*up,e[1]+s.y*cx+u.y*cy+d.y*R*up,e[2]+s.z*cx+u.z*cy+d.z*R*up,1,P,i/seg,len+R*up);}for(let i=0;i<seg;i++)this.idx.push(L+i,q+i,q+i+1,L+i,q+i+1,L+i+1);this.twin.push(q,q+seg);L=q;}
   if(o.open){const c=this.v(e[0]-d.x*r[n-1]*1.2,e[1]-d.y*r[n-1]*1.2,e[2]-d.z*r[n-1]*1.2,1,{...P,ao:[.25,.25],tip:[0,0]});for(let i=0;i<seg;i++)this.idx.push(L+i,c,L+i+1);}
   else if(r[n-1]>.004){const g=o.ball?1:.8,c=this.v(e[0]+d.x*r[n-1]*g,e[1]+d.y*r[n-1]*g,e[2]+d.z*r[n-1]*g,1,P);for(let i=0;i<seg;i++)this.idx.push(L+i,c,L+i+1);}
   return this;}
