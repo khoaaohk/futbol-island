@@ -23,7 +23,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78);ve
   float len=L+4.,life=len*H/vp*(.7+.6*aKind.z),n=uRun.x/life+aKind.y,u=fract(n),h=fract(sin(floor(n)*12.98+aKind.z*78.2)*4375.85),h2=fract(h*57.3),D=-1.25-u*u*len*.9-u*.5;vec4 r=rollAt(D,L,uRun.w);
   float s=H*(.16+.34*sqrt(u)*(.6+.8*h2))*mix(.7,1.,uRun.w);vec3 c=vec3((r.x+(h-.35)*.5+.25*u)*H,(r.y+r.w*.8+.10+.25*u)*H,dir*D*H);
   vec3 wc=(modelMatrix*vec4(c,1.)).xyz,V=cameraPosition-wc;float far=length(V);V/=far;vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=cross(V,X);p=c+(X*position.x+Y*position.y)*s;
-  vU=position.xy;vM=vec4(h,smoothstep(0.,.10,u)*(1.-u)*(1.-u)*1.4*smoothstep(1.,2.2,far/H),1.,h2);
+  vU=position.xy;vM=vec4(h,smoothstep(.02,.34,u)*(1.-u)*(1.-u)*1.5*smoothstep(1.,2.2,far/H),1.,h2);
   // seen from under the roof a round cloud would stand on the clear floor like a ball, cut off by the wall: there the churning ridge is the spray
   float cD=(cameraPosition.z-(modelMatrix*vec4(0.,0.,0.,1.)).z)*dir/H;vM.y*=1.-smoothstep(1.8,1.,cD)*smoothstep(3.8,3.,cameraPosition.x/H)*step(-.3,cameraPosition.x)*smoothstep(1.05,.9,cameraPosition.y/H);}
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vE=aKind.x<.5?abs(dot(across,normalize(cameraPosition-vP))):1.;gl_Position=projectionMatrix*viewMatrix*w;}`;

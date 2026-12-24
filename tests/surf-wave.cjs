@@ -98,7 +98,7 @@ for (let D = -5; D < 4; D += 0.5) {
     const t2 = (spec.peelSpeed * time - sea.first) / spec.peelSpeed;
     for (let x = -300; x < -1.6 * sea.gap; x += 3) for (let z = -90; z < 200; z += 11) assert(Math.abs(W.swellAt(x, z, time, spec, sea).y - W.swellAt(x + sea.gap, z, t2, next, { ...after, run: sea.run - sea.gap }).y) < .25, "change of wave: swells behind");
     W.setWaveForm(next.H, 1, time, 1); // right after the change the lumps far ahead are not there yet
-    for (let D = 9; D < 30; D += 2) for (let t = .05; t < .95; t += .05) { const p = W.waveAt(D, t, t2, next).pos, y = W.swellAt(p.x - sea.gap, p.z, time, spec, sea).y; assert(Math.abs(y - p.y) < .06 * next.H + .19, `change of wave: the wave, D ${D} t ${t.toFixed(2)}: ${y.toFixed(2)} ${p.y.toFixed(2)}`); }
+    for (let D = 9; D < 30; D += 2) for (let t = .05; t < .95; t += .05) { const p = W.waveAt(D, t, t2, next).pos, y = W.swellAt(p.x - sea.gap, p.z, time, spec, sea).y; assert(Math.abs(y - p.y) < .06 * next.H + .27, `change of wave: the wave, D ${D} t ${t.toFixed(2)}: ${y.toFixed(2)} ${p.y.toFixed(2)}`); }
     W.setWaveForm(9);
   }
   assert(top > .8);

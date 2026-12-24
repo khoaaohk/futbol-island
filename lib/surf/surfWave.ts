@@ -40,7 +40,7 @@ export function sunPaths(hollow: number, sun: { x: number; y: number }): Float32
 }
 
 export type SurfTier = 0 | 1 | 2;
-const GRID = [{ step: 1, near: 104, far: 11 }, { step: 1, near: 76, far: 9 }, { step: 2, near: 50, far: 7 }];
+const GRID = [{ step: 1, near: 88, far: 9 }, { step: 1, near: 68, far: 8 }, { step: 2, near: 50, far: 7 }];
 
 /** Columns in D: close where the wave breaks, wide apart far away. */
 export function columns(tier: SurfTier, H: number): number[] {
@@ -58,7 +58,7 @@ export function columns(tier: SurfTier, H: number): number[] {
 /** Places of the sea net from the lens, metres: x (towards the sea first) with the wider of the two steps beside each, and z. */
 function seaNet(tier: SurfTier) {
   const near = [1.1, 1.4, 2.4][tier], line = (grow: number, most: number, until: number, rest: number[]) => { const out = [near / 2]; let s: number = near; while (out[out.length - 1] < until) { if (out[out.length - 1] > 7) s = Math.min(most, s * grow); out.push(out[out.length - 1] + s); } let last = out[out.length - 1]; for (const f of rest) out.push(last *= f); return out; };
-  const sea = line(1.14, tier === 2 ? 5 : 3.6, tier === 2 ? 90 : 125, [1.08, 1.09, 1.1, 1.12, 1.15, 1.2, 1.3, 1.5, 1.9, 2.4]), land = line(1.16, 4, 60, [1.12, 1.2, 1.35, 1.6, 2.2, 3, 4]), side = line(1.2, 12, 90, [1.25, 1.4, 1.7, 2.2, 2.6, 2.6]);
+  const sea = line(1.2, 5.5, 90, [1.09, 1.11, 1.13, 1.16, 1.2, 1.3, 1.5, 1.9, 2.4]), land = line(1.22, 5, 50, [1.15, 1.25, 1.4, 1.7, 2.3, 3, 4]), side = line(1.32, 14, 85, [1.25, 1.4, 1.7, 2.2, 2.6, 2.6]);
   const x = [...sea.slice().reverse().map(v => -v), ...land], z = [...side.slice().reverse().map(v => -v), ...side];
   return { x, z, step: x.map((v, i) => Math.max(v - (x[i - 1] ?? v), (x[i + 1] ?? v) - v)) };
 }
@@ -67,10 +67,10 @@ export function waveGeometry(tier: SurfTier, H: number): T.BufferGeometry {
   const cols = columns(tier, H), rows: [number, number][] = [], step = GRID[tier].step;
   for (let k = 0; k < WAVE_ROWS; k++) {
     // the long flat ends and the gentle back need fewer rows than the lip and the wall
-    const t = k / (WAVE_ROWS - 1), skip = t < 0.3 ? 3 : t < 0.42 ? 2 : t > 0.955 ? 2 : 1;
+    const t = k / (WAVE_ROWS - 1), skip = t < 0.3 ? 4 : t < 0.42 || t > 0.67 && t < 0.8 || t > 0.945 ? 2 : 1;
     if (k % (skip * step) === 0 || k === WAVE_ROWS - 1) rows.push([k, 0]);
     // half rows where the curve is tight: roof, nose of the lip and the foot of the wall (the shader rounds them)
-    if (tier < 2 && t > (tier ? 0.79 : 0.5) && t < 0.945) rows.push([k + 0.5, 0]);
+    if (tier < 2 && (!tier && t > 0.5 && t < 0.66 || t > 0.83 && t < 0.935)) rows.push([k + 0.5, 0]);
   }
   const net = seaNet(tier), N = net.z.length, first = rows.length * cols.length;
   const pos = new Float32Array((first + net.x.length * N) * 3), idx: number[] = [], C = cols.length;
@@ -115,7 +115,7 @@ void main(){
  float trail=back*smoothstep(-1.5,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.014)*smoothstep(-90.,-30.,Db*1.);
  float apron=(1.-back)*smoothstep(.74,.82,t)*(smoothstep(-1.45,-3.2,D)*mix(.3,.72,smoothstep(1.5,1.75,x))*exp(-pow((x-1.8)/.36,2.))+rl*(1.-smoothstep(1.8,4.6,x))*.70)*smoothstep(-60.,-14.,D);
  float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*smoothstep(.18,.30,t)*smoothstep(.96,.90,t)*mix(.45,1.1,smoothstep(.25,.75,hi)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
- vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*smoothstep(.49,.53,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(0.,.6,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.34,.54,t));
+ vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*smoothstep(.49,.53,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(-.62,.75,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.34,.54,t));
  vFl=vec3(z,flow,tip);vI=vec3(t,b,q.y*H);
  if(swell.w!=0.){// a swell: light comes through its crest as it steepens; it tears white where it breaks (off to the side) and leaves a line of foam
   float steep=1.-smoothstep(1.5,7.,swell.y),brk=(1.-smoothstep(-.6,1.1,swell.y))*smoothstep(-16.,-5.,swell.y),v=swell.z;vFo.w=swell.x*(.35+.6*steep);vI.z=mix(vI.z,.7*H,swell.x);
@@ -172,7 +172,7 @@ void main(){
  // round the nose of the lip water runs together from both sides: no lines there, they would meet in chevrons
  if(lip)h=mix(h,.5+.5*(r.b-.5),Rb*(1.-smoothstep(.08*H,.30*H,dt)));
  // light through the water: thin water is gold and green, thicker emerald, thick deep blue green (through = the share that comes out)
- float to=.5-.5*dot(V,uSun),path=(vI.z+in1*1.2*smoothstep(.70,.86,t))*clamp(1.75-1.5*h,.3,1.7)*(1.3-.5*to)+.35*(1.-h)*wet;mediump float thr=exp(-path*.72);
+ float to=.5-.5*dot(V,uSun),path=(vI.z+in1*1.2*smoothstep(.70,.86,t))*clamp(1.75-1.5*h,.3,1.7)*(1.3-.5*to)+(.35*(1.-h)+.95*smoothstep(.62,.04,vP.y/H))*wet;mediump float thr=exp(-path*.72);
  float hgt=clamp(vP.y/H,0.,1.2);mediump vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.35*(h-.5)));
  // the clear water: the view bends at the surface and goes down to the reef. The long way through the wall draws the reef out and up into it, and hides it by and by
  mediump float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);

@@ -408,18 +408,18 @@ export function swellAt(x: number, z: number, time: number, spec: WaveSpec, sea:
     const bend = free * (3.2 * Math.sin(a1) + 1.1 * Math.sin(a2)), bendZ = free * W96 * (3.2 * Math.cos(a1) + 2.2 * Math.cos(a2));
     const part = 1 - free * (0.22 - 0.22 * Math.sin(a1 * 2 + 1.3)), partZ = free * 0.44 * W96 * Math.cos(a1 * 2 + 1.3);
     const steep = step3(5, 0.6, D), u = (x + k * sea.gap + bend) / own - 0.05, wide = u < 0 ? 3.9 : 3.2 - 1.1 * steep, v = u / wide, e = Math.max(0, 1 - v * v);
-    const far = 1 - step3(400, 1100, -x), low = k > 0 ? 1 : 0.03 /* a broken one runs on as a low roll */, top = 0.94 * own * crestEnds(D, spec.tunnelLen) * far * low, bell = e * e * e, slope = (-6 * v * e * e) / (wide * own);
+    const far = 1 - step3(400, 1100, -x), low = k > 0 ? 1 : 0.06 /* a broken one runs on as a low roll */, top = 0.94 * own * crestEnds(D, spec.tunnelLen) * far * low, bell = e * e * e, slope = (-6 * v * e * e) / (wide * own);
     out.D = D; out.v = clamp(v, -1, 1); out.y = top * part * bell; out.sx = top * part * slope;
     out.sz = 0.94 * far * low * crestEndsSlope(D, spec.tunnelLen) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
     const s5 = clamp((5 - D) / 4.4, 0, 1); if (u > 0) out.sz += (top * part * 6 * v * v * e * e * 1.1 * 6 * s5 * (1 - s5) * dir) / (4.4 * own * wide); // it steepens along the crest
   }
   // chop: short, low, with the wind, over the ground (not with the wave)
   const w = step3(5.4, 7, Math.abs(x) / H) * (1 - step3(120, 260, Math.abs(x))), t = sea.clock % 3600, X = x + sea.run;
-  const c1 = X * W96 * 7 + z * W96 * 3 - t * 2.2, c2 = X * W96 * 4 - z * W96 * 6 - t * 2.1, c3 = X * W96 * 11 + z * W96 * 9 - t * 3, c4 = X * W96 * 15 - z * W96 * 13 - t * 3.6;
-  const h = 0.06 * Math.sin(c1) + 0.05 * Math.sin(c2) + 0.045 * Math.sin(c3) + 0.03 * Math.sin(c4), g = clamp((Math.abs(x) / H - 5.4) / 1.6, 0, 1);
+  const c1 = X * W96 * 5 + z * W96 * 2 - t * 1.86, c2 = X * W96 * 2 - z * W96 * 3 - t * 1.52, c3 = X * W96 * 11 + z * W96 * 9 - t * 3, c4 = X * W96 * 15 - z * W96 * 13 - t * 3.6;
+  const h = 0.09 * Math.sin(c1) + 0.1 * Math.sin(c2) + 0.03 * Math.sin(c3) + 0.02 * Math.sin(c4), g = clamp((Math.abs(x) / H - 5.4) / 1.6, 0, 1);
   out.y += w * h;
-  out.sx += w * W96 * (0.42 * Math.cos(c1) + 0.2 * Math.cos(c2) + 0.495 * Math.cos(c3) + 0.45 * Math.cos(c4)) + (h * 3.75 * g * (1 - g) * Math.sign(x)) / H;
-  out.sz += w * W96 * (0.18 * Math.cos(c1) - 0.3 * Math.cos(c2) + 0.405 * Math.cos(c3) - 0.39 * Math.cos(c4));
+  out.sx += w * W96 * (0.45 * Math.cos(c1) + 0.2 * Math.cos(c2) + 0.33 * Math.cos(c3) + 0.3 * Math.cos(c4)) + (h * 3.75 * g * (1 - g) * Math.sign(x)) / H;
+  out.sz += w * W96 * (0.18 * Math.cos(c1) - 0.3 * Math.cos(c2) + 0.27 * Math.cos(c3) - 0.26 * Math.cos(c4));
   return out;
 }
 
@@ -440,16 +440,16 @@ void swellAt(float x, float z, float way, float H, float L, float dir, float nea
     float bend = free * (3.2 * sin(a1) + 1.1 * sin(a2)), bendZ = free * W * (3.2 * cos(a1) + 2.2 * cos(a2));
     float part = 1.0 - free * (0.22 - 0.22 * sin(a1 * 2.0 + 1.3)), partZ = free * 0.44 * W * cos(a1 * 2.0 + 1.3);
     float steep = 1.0 - smoothstep(0.6, 5.0, D), u = (x + k * uSea.x + bend) / own - 0.05, wide = u < 0.0 ? 3.9 : 3.2 - 1.1 * steep, v = u / wide, e = max(0.0, 1.0 - v * v);
-    float far = 1.0 - smoothstep(400.0, 1100.0, -x), low = k > 0.0 ? 1.0 : 0.03, top = 0.94 * own * waveEnds(D, L) * far * low, bell = e * e * e, slope = -6.0 * v * e * e / (wide * own);
+    float far = 1.0 - smoothstep(400.0, 1100.0, -x), low = k > 0.0 ? 1.0 : 0.06, top = 0.94 * own * waveEnds(D, L) * far * low, bell = e * e * e, slope = -6.0 * v * e * e / (wide * own);
     swD = D; swV = clamp(v, -1.0, 1.0); swY = top * part * bell; swX = top * part * slope;
     swZ = 0.94 * far * low * waveEndsSlope(D, L) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
     float s5 = clamp((5.0 - D) / 4.4, 0.0, 1.0); if (u > 0.0) swZ += top * part * 6.0 * v * v * e * e * 1.1 * 6.0 * s5 * (1.0 - s5) * dir / (4.4 * own * wide);
   }
   float w = smoothstep(5.4, 7.0, abs(x) / H) * (1.0 - smoothstep(120.0, 260.0, abs(x))), t = uSeaD.z, X = x + uSea.w;
-  float c1 = X * W * 7.0 + z * W * 3.0 - t * 2.2, c2 = X * W * 4.0 - z * W * 6.0 - t * 2.1, c3 = X * W * 11.0 + z * W * 9.0 - t * 3.0, c4 = X * W * 15.0 - z * W * 13.0 - t * 3.6;
-  float h = 0.06 * sin(c1) + 0.05 * sin(c2) + near * (0.045 * sin(c3) + 0.03 * sin(c4)), g = clamp((abs(x) / H - 5.4) / 1.6, 0.0, 1.0);
+  float c1 = X * W * 5.0 + z * W * 2.0 - t * 1.86, c2 = X * W * 2.0 - z * W * 3.0 - t * 1.52, c3 = X * W * 11.0 + z * W * 9.0 - t * 3.0, c4 = X * W * 15.0 - z * W * 13.0 - t * 3.6;
+  float h = 0.09 * sin(c1) + 0.1 * sin(c2) + near * (0.03 * sin(c3) + 0.02 * sin(c4)), g = clamp((abs(x) / H - 5.4) / 1.6, 0.0, 1.0);
   swY += w * h;
-  swX += w * W * (0.42 * cos(c1) + 0.2 * cos(c2) + near * (0.495 * cos(c3) + 0.45 * cos(c4))) + h * 3.75 * g * (1.0 - g) * sign(x) / H;
-  swZ += w * W * (0.18 * cos(c1) - 0.3 * cos(c2) + near * (0.405 * cos(c3) - 0.39 * cos(c4)));
+  swX += w * W * (0.45 * cos(c1) + 0.2 * cos(c2) + near * (0.33 * cos(c3) + 0.3 * cos(c4))) + h * 3.75 * g * (1.0 - g) * sign(x) / H;
+  swZ += w * W * (0.18 * cos(c1) - 0.3 * cos(c2) + near * (0.27 * cos(c3) - 0.26 * cos(c4)));
 }
 `;
