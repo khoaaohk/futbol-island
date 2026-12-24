@@ -41,7 +41,7 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
   else{float age=fract(q.z),k=floor(q.z)*.01,w=.05+.06*age,a0=atan(q.y,q.x),e=r+.03*sin(a0*3.+time)+.02*sin(a0*5.-time*1.7);white=k*(.75*(1.-smoothstep(0.,w,abs(e-.26)))+.6*(1.-age)*smoothstep(0.,.2,age)*(1.-smoothstep(0.,w,abs(e-.3-.6*age))));}
  }else if(u>1.5){// the hand: a white line cut in the wall (q.y across), and the thin sheet that peels off it (u = 3 .. 4)
   float back=q.x,sheet=step(2.5,u),l=streak(vec2(back*5.+run*1.4+floor(sheet)*3.,(sheet>.5?(u-3.)*5.-time*3.:q.y*4.)));on=hand;
-  white=sheet>.5?l*(1.-smoothstep(.45,1.,u-3.+.2*sin(back*19.+time*9.)))*(1.-smoothstep(.45,1.,back)):mix(l,1.,smoothstep(.3,.0,back)*(1.-abs(q.y)))*(1.-smoothstep(.3,1.,abs(q.y)))*(1.-smoothstep(.4,1.,back));c=mix(foam,sun,.25*sheet);}
+  white=sheet>.5?l*(1.-smoothstep(.35,.9,u-3.+.2*sin(back*19.+time*9.)))*(1.-smoothstep(.25,.75,back)):mix(l,1.,smoothstep(.3,.0,back)*(1.-abs(q.y)))*(1.-smoothstep(.3,1.,abs(q.y)))*(1.-smoothstep(.2,.8,back));c=mix(foam,sun,.25*sheet);}
  else if(u<.001){// lying on the water
   float behind=smoothstep(.75,-1.,a),tail=smoothstep(-.8,-1.1,a),turn=max(0.,s*side)*carve,wide=(.035+.13*speed)*(.35+behind)+turn*.34*behind+tail*(.05+.1*speed+.1*stall+.05*(-1.-a))*narrow;
   float far=1.-smoothstep(-2.2,-3.1,a),d=mix(max(0.,sd),max(0.,abs(out_)-.16),tail);vec2 p=vec2(a*4.4+run*1.9,out_*10.5+.5*sin(a*2.3+run)+.3*sin(a*7.1-run*1.3));
@@ -56,7 +56,9 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
   dark=.5*exp(-max(0.,sd)*7.5)*smoothstep(1.25,.8,a)*smoothstep(-1.75,-.95,a);{/* waiting and paddling the deck is dry: nothing is drawn where the board lies */float in_=1.-afloat*(1.-smoothstep(-.03,.015,sd))*step(-1.06,a)*step(a,1.06);dark*=in_;white*=in_;}
   c=mix(shade,foam,.55+.45*smoothstep(.2,1.,near_*.6+.5*l));
  }else{// a sheet of water standing on the rail, torn at its top
-  float t=u,l=lace(vec2(a*9.+run*2.2,t*3.6-time*2.),.16+.42*(1.-t));white=mix(1.,l,smoothstep(.05,.5,t))*(1.-smoothstep(.55,1.,t+.25*sin(a*17.+run*3.)))*.92;c=mix(foam,mix(shade,sun,.55),.25+.45*t);}
+  float t=u;vec4 A=texture2D(tex,vec2(a*.42+run*.12,t*.16-time*.05)),B=texture2D(tex,vec2(a*1.15+run*.33,t*.42-time*.12)+(A.xy-.5)*.1);float hh=A.b*.5+B.b*.5,web=A.a*.45+B.a*.55;
+  // whole at the rail, torn into fingers above it, and gone before the tail: there the sheet would end in one flat corner
+  float end_=smoothstep(-1.0,-.35,a+.35*(hh-.5))*smoothstep(.62,.30,a);white=smoothstep(0.,.16,(hh-.5)*1.5+(web-.45)*.9+.52*end_-.62*t+.02)*end_*(1.-smoothstep(.6,1.,t))*.92;c=mix(foam,mix(shade,sun,.55),.25+.45*t);}
  white*=on;dark*=on;float A=white+dark*(1.-white);if(A<.01)discard;gl_FragColor=vec4((c*white+deep*dark*(1.-white))/A,A);
  #include <colorspace_fragment>
 }`;

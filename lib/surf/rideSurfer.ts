@@ -57,7 +57,7 @@ void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;
    float u=fract(c*2.2),v=u*.32;x=mix(.3*H,tip.x*.9,r)+(way.y-.5)*1.6*v;y=.03+1.5*v-4.6*v*v;w=vec3((way.y-.5)*2.,1.5-9.2*v,-.5*run.z);s*=.7;life=smoothstep(-.1,-.5,D)*(1.-u);}
   else{x=mix(.25*H,tip.x*.8,r);y=mix(.25,.72,r2)*H+.1*t;w=vec3(0.);s=.42*H*(.35+.4*way.y);life=sin(3.14159*p)*smoothstep(.1,-.5,D)*.55*(.4+.6*smoothstep(-1.8,-.5,D));}
   a=vec3(x,y,z);if(kind<2.5&&y<0.)life=0.;L=vec3(s*step(.01,life)*step(.02,cave.x),look.y,life*cave.x);if(distance(a,cameraPosition)<.4)L.x=0.;}
- vec4 p=viewMatrix*vec4(a,1.);/* the tunnel's breath hangs behind you, never over you */clear_=L.y>.95?smoothstep(.4,2.2,-p.z+(viewMatrix*vec4(me,1.)).z):1.;bool sheet=abs(L.y-.5)<.1;vec3 v=(viewMatrix*vec4(w,0.)).xyz;float soft=L.y,s=L.x*smoothstep(mix(roof?.35:2.,.35,soft),mix(roof?1.1:5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
+ vec4 p=viewMatrix*vec4(a,1.);/* the tunnel's breath hangs behind you, never over you */clear_=L.y>.95?smoothstep(.4,2.2,-p.z+(viewMatrix*vec4(me,1.)).z):1.;bool sheet=abs(L.y-.5)<.1;vec3 v=(viewMatrix*vec4(w,0.)).xyz;float soft=L.y,s=L.x*smoothstep(mix(roof?.9:2.,.35,soft),mix(roof?2.4:5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
  float draw=mix(1.+min(l*.26,2.6),1.,soft);s=min(s,(sheet?.13:mix(.006,.6,soft))*-p.z);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw)*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
  long_=draw;at0=float(gl_InstanceID%13);q=position.xy;k=vec2(soft,L.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
 const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_,at0,clear_;uniform vec3 foam,shade,sun;uniform sampler2D tex;
@@ -137,7 +137,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
    // In the tunnel the back hand drags in the wall: from where the shoulder is to the real surface.
    mount.updateWorldMatrix(true,true);pose.joints.shoulder[dir>0?0:1].getWorldPosition(shoulder);reachWall(s,shoulder,dt,touch);if(touch.on>0)rigRoot.worldToLocal(local.set(touch.x,touch.y,touch.z));
    pose.update(s,dt,dir,rollOf(up),pitchOf(up),reduced,own,touch.on,local,touch.lean);
-   if(touch.on>.5&&!reduced){handDue+=dt*(26+50*s.stall+4*s.v);while(handDue>1){handDue--;const p=(1+1.4*rnd())*(1+.7*s.stall);spray(touch.x+touch.nx*.05,touch.y+touch.ny*.05,touch.z+touch.nz*.05,touch.nx*p*1.3+(rnd()-.5)*.8,touch.ny*p+.7*rnd()+.4,touch.nz*p+dir*s.v*(.45+.3*rnd()),.02+.03*rnd()*rnd());}}
+   if(touch.on>.5&&!reduced){handDue+=dt*(26+50*s.stall+4*s.v);while(handDue>1){handDue--;const p=(1+1.4*rnd())*(1+.7*s.stall);spray(touch.x+touch.nx*.05,touch.y+touch.ny*.05,touch.z+touch.nz*.05,touch.nx*p*.45+(rnd()-.5)*.4,touch.ny*p*.45+.7*rnd()+.4,touch.nz*p*.45+dir*s.v*(.25+.25*rnd()),.016+.02*rnd()*rnd());dl[(next+DROPS-1)%DROPS]*=.55;/* along the wall and soon gone: it must not fly across the head */}}
    // A wipeout: first both go together (foam under the tail, or the nose digs in), then they part: the bean rolls in the foam, the board shoots up on its leash.
    if(s.phase==='fall'){const u=s.pt,v=Math.max(0,u-.4),c=s.cause,tip=(reduced?.4:1)*ease(u/.4)*(c==='foam'?.62:c==='air'?-.5:.3);
     board.quaternion.setFromAxisAngle(AR,tip);rigRoot.quaternion.copy(board.quaternion);board.position.set(0,c==='lip'?-.25*ease(u/.4):.35*Math.max(0,tip),0);rigRoot.position.copy(board.position);
