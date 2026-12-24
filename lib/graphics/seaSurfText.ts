@@ -5,7 +5,7 @@ import {createSeaSwell} from './seaSwell';
 import {CREST_LAG,LACE_M,createSeaCrest,type CrestSource} from './seaCrest';
 import {WATER_UNIFORMS} from './waterSurface';
 /**
- * SEA-SURF (Dec 23 2026, `?sea_surf=1`, DARK; _recovery-nov20/ISLAND-SURF-WATER.md): the island's ocean drawn like the water of the surf game. Owner: "fix the entire island water to make it more like the surf, the look is
+ * SEA-SURF (Dec 23 2026, on since Dec 24 2026, `?sea_surf=0` = off; _recovery-nov20/ISLAND-SURF-WATER.md): the island's ocean drawn like the water of the surf game. Owner: "fix the entire island water to make it more like the surf, the look is
  * really nice". A lazy piece: components/root/gameLoader.ts fetches it only with the switch, before the island is built, and hands it over through seaSurf.ts. It is laid over islandSea.ts (the shore's waves stay).
  *  - Slope: four swell trains (72, 34, 19, 9 m) running with the surf's waves, worked out in the fragment shader and faded by the size of a pixel; ripples from the surf's own picture. The sheet itself stays flat: nothing
  *    floats or drowns, and no triangle is added.

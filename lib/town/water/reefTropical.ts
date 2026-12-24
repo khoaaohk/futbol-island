@@ -1,5 +1,5 @@
 /**
- * REEF-TROPICAL (Dec 23 2026, with `?sea_surf=1` only; _recovery-nov20/REEF-TROPICAL.md). Owner: "the coral area of the ocean doesn't look great yet, need to be more tropical". A lazy piece, handed
+ * REEF-TROPICAL (Dec 23 2026, part of sea_surf, on since Dec 24; _recovery-nov20/REEF-TROPICAL.md). Owner: "the coral area of the ocean doesn't look great yet, need to be more tropical". A lazy piece, handed
  * over through reefSwitch.ts before the island is built; clearWindow.ts (the see-through window over the shallows) then draws this reef in place of its even scatter.
  *  - Bodies: the reef is a set of patches on a world grid (seeded: the same reef at the same place every time): small gardens and sea grass meadows near the beach, spurs that run out to sea with sand channels
  *    between them, a broken wall of big heads outside; stretches of coast that are thick with it and stretches of clean sand. `patchAt` is the one place that decides.
