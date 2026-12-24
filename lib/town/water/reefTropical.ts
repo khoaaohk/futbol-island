@@ -36,7 +36,7 @@ const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a
 // ---- the bodies -------------------------------------------------------------------------------------------------------------------
 type Field={distance(x:number,z:number):number;lift(x:number,z:number):number};
 /** One patch: middle, half sizes, turn (its long side), colour family, sort (0 garden, 1 spur, 2 wall, 3 meadow), shore distance, seed cell. */
-export type Patch={x:number;z:number;a:number;b:number;c:number;s:number;fam:number;sort:0|1|2|3;d:number;i:number;j:number;far:number};
+export type Patch={x:number;z:number;a:number;b:number;c:number;s:number;fam:number;sort:0|1|2|3;d:number;i:number;j:number;far:number;/** pieces tried so far */done:number};
 /** How thick the reef is on this stretch of coast (0 clean sand .. 1). */
 export const reefRegion=(x:number,z:number)=>sm(.10,.38,clearWinNoise(x,z,.052,.083,57));
 export function patchAt(f:Field,i:number,j:number,out:Patch):boolean{
@@ -49,7 +49,7 @@ export function patchAt(f:Field,i:number,j:number,out:Patch):boolean{
  if(out.sort===0){out.a=1.7+r*1.3;out.b=1.4+r*.8;}else if(out.sort===3){out.a=3+r*2.4;out.b=1.8+r*1.2;[c,s]=[-s,c];}else if(out.sort===1){out.a=4.2+r*2.8;out.b=2.2+r*1.2;}else{out.a=4.8+r*3.6;out.b=2.7+r*1.5;[c,s]=[-s,c];}
  out.x=x;out.z=z;out.c=c;out.s=s;out.d=d;out.i=i;out.j=j;
  // neighbours share a colour more often than not: a garden, not confetti
- const n=clearWinNoise(x,z,.031,.058,91);out.fam=Math.floor((n*.999*FAMILIES.length*1.6+(hash(i,j,7)<.3?1+hash(i,j,8)*3:0)))%FAMILIES.length;out.far=0;return true;}
+ const n=clearWinNoise(x,z,.031,.058,91);out.fam=Math.floor((n*.999*FAMILIES.length*1.6+(hash(i,j,7)<.3?1+hash(i,j,8)*3:0)))%FAMILIES.length;out.far=out.done=0;return true;}
 
 // ---- the clusters -----------------------------------------------------------------------------------------------------------------
 export type ReefKind='head'|'stag'|'table'|'mass'|'grass';
@@ -114,18 +114,19 @@ void main(){
  #include <colorspace_fragment>
 }`;
 const CORAL_V=/* glsl */`
-attribute vec4 aM;attribute vec3 aP,aB;uniform float uWaterTime,uWaterDetail,uShore;uniform vec4 uShoreBox,uClearWin;varying vec3 vP,vN,vC,vL;varying vec3 vT;
+attribute vec4 aM,aB;attribute vec3 aP;uniform float uGrow,uWaterTime,uWaterDetail,uShore;uniform vec4 uShoreBox,uClearWin;varying vec3 vP,vN,vC,vL;varying vec3 vT;
 void main(){
  vec3 q=position;vec2 at=instanceMatrix[3].xz,s=(at-uShoreBox.xy)/uShoreBox.zw;
  q*=(1.-uShore*smoothstep(0.,.14,min(min(s.x,s.y),min(1.-s.x,1.-s.y))))*(1.-smoothstep(.85,1.,distance(at,uClearWin.xy)/max(uClearWin.w,1.)));
+ {float g=clamp((uGrow-aB.w)*1.1,0.,1.);q*=g*(2.-g);}
  vec3 p=(instanceMatrix*vec4(q,1.)).xyz;if(uWaterDetail>.5){float t=uWaterTime,h=min(max(RYV-p.y,0.),2.5);p.xz+=aM.w*vec2(sin(t*1.256637+at.x*.7+p.x*.6),cos(t*1.570796+at.y*.6+p.z*.5))*.11;p.xz+=vec2(sin(p.x*1.7+p.z*.9+t*1.256637),cos(p.z*1.9-p.x*.7+t*1.570796))*h*.022;}
- vP=p;vN=normalize(mat3(instanceMatrix)*normal);vC=aM.x<.25?color:aM.x<.75?aB:instanceColor;vT=vec3(aM.yz,aP.z);vL=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace('RYV',`(${UW_SURFACE.toFixed(3)})`);
+ vP=p;vN=normalize(mat3(instanceMatrix)*normal);vC=aM.x<.25?color:aM.x<.75?aB.rgb:instanceColor;vT=vec3(aM.yz,aP.z);vL=position;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace('RYV',`(${UW_SURFACE.toFixed(3)})`);
 const CORAL_F=LIGHT+/* glsl */`
 varying vec3 vP,vN,vC,vL;varying vec3 vT;
 void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float h=max(RY-vP.y,0.);
  vec3 alb=mix(vC,vec3(1.,.93,.84),vT.x*(vT.z>.35&&vT.z<1.?.38:.58));
  // the skin: winding grooves on the heads, growth rings and a crowd of small cups on the plates (by place on the model: no seam, no star at the top)
- vec3 l=vL;float gv=vT.z>1.?smoothstep(.15,.6,abs(sin(l.x*8.+1.9*sin(l.z*6.5+l.y*3.)+l.y*5.))):vT.z>.35?.62+.2*sin(length(l.xz)*21.+1.5*sin(l.x*5.+l.z*4.))+.28*sin(l.x*17.)*sin(l.z*17.):1.;alb*=.70+.30*gv;
+ vec3 l=vL;float gv=vT.z>1.?smoothstep(.15,.6,abs(sin(l.x*8.+1.9*sin(l.z*6.5+l.y*3.)+l.y*5.))):vT.z>.35?.62+.2*sin(length(l.xz)*21.+1.5*sin(l.x*5.+l.z*4.))+.28*sin(l.x*17.)*sin(l.z*17.):1.;alb*=.70+.30*mix(gv,.72,clamp(distance(vP,cameraPosition)*.03-.35,0.,1.));/* calm far off: no shimmer */
  alb=mix(vec3(dot(alb,vec3(.3,.55,.15))),alb,1.30);alb=max(alb,0.);
  vec3 col=lamp(alb,n,uWaterDetail<.5?.12:texture2D(uFroth,vP.xz*.118+uWaterTime*vec2(.012,.008)).a*max(n.y,0.)*.8,vT.y);
  col+=alb*alb*vT.x*max(uSf[12].x-.55,0.)*.9;// at night the tips keep a little light of their own
@@ -144,11 +145,13 @@ export function createTropicalReef(H:ReefHost){
  const S=SEA_SURF.m!.SEA_SURF_UNIFORMS,W=WATER_UNIFORMS,N=REEF.map,px=new Uint8Array(N*N*4),map=new T.DataTexture(px,N,N);map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
  const share={uSf:S.uSf,uFroth:froth(),uWaterTime:W.uWaterTime,uWaterDetail:W.uWaterDetail,uClearWin:CLEAR_WIN_UNIFORMS.uClearWin,uShore:W.uShore,uShoreBox:W.uShoreBox},uReefAt={value:new T.Vector2()};
  const bed=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle,uReefMap:{value:map},uReefAt},vertexShader:BED_V(REEF.floor),fragmentShader:BED_F(REEF.floor)});bed.name='reef-bed';
- const coral=new T.ShaderMaterial({uniforms:share,vertexShader:CORAL_V,fragmentShader:CORAL_F,vertexColors:true,side:T.DoubleSide});coral.name='reef-coral';
+ const grown={value:0},coral=new T.ShaderMaterial({uniforms:{...share,uGrow:grown},vertexShader:CORAL_V,fragmentShader:CORAL_F,vertexColors:true,side:T.DoubleSide});coral.name='reef-coral';
  const meshes={} as Record<ReefKind,T.InstancedMesh>,tris={} as Record<ReefKind,number>,tall={} as Record<ReefKind,number>;
- for(const k of REEF_KINDS){const g=MAKE[k]().geometry(),m=new T.InstancedMesh(g,coral,REEF.maxPieces);g.computeBoundingBox();tall[k]=g.boundingBox!.max.y;tris[k]=g.index!.count/3;g.setAttribute('aB',new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*3),3));
+ for(const k of REEF_KINDS){const g=MAKE[k]().geometry(),m=new T.InstancedMesh(g,coral,REEF.maxPieces);g.computeBoundingBox();tall[k]=g.boundingBox!.max.y;tris[k]=g.index!.count/3;g.setAttribute('aB',new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*4),4));
   m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*3),3);m.name='clear-window-reef-'+k;m.count=0;m.castShadow=m.receiveShadow=false;m.raycast=()=>{};m.matrixAutoUpdate=false;meshes[k]=m;H.group.add(m);}
- const pool:Patch[]=[],list:Patch[]=[],M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),V=new T.Vector3(),UP=new T.Vector3(0,1,0),C=new T.Color();let used=0,westUsed=0,pieces=0;
+ const pool:Patch[]=[],list:Patch[]=[],M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),V=new T.Vector3(),UP=new T.Vector3(0,1,0),C=new T.Color();let used=0,westUsed=0,pieces=0,fresh=true;
+ /** A piece that was not there before the window stepped on grows up in a second (key: its patch and number); the first set of all stands at once. */
+ let had=new Map<number,number>(),has=new Map<number,number>();const born=(p:Patch,n:number)=>{const key=((p.i+512)*1024+p.j+512)*32+Math.min(n,31),t=had.get(key)??(fresh?-9:grown.value);has.set(key,t);return t;};
  const get=()=>pool[list.length]??=({} as Patch);
  function splat(p:Patch,x0:number,z0:number){const R=Math.ceil(Math.max(p.a,p.b)*1.5),i0=Math.round(p.x-x0),j0=Math.round(p.z-z0),h=p.i*1.7+p.j*2.9,t=p.sort===3?MEADOW:FAMILIES[p.fam][3];
   for(let j=Math.max(0,j0-R);j<=Math.min(N-1,j0+R);j++)for(let i=Math.max(0,i0-R);i<=Math.min(N-1,i0+R);i++){const dx=i+.5+x0-p.x,dz=j+.5+z0-p.z,u=(dx*p.c+dz*p.s)/p.a,v=(-dx*p.s+dz*p.c)/p.b,r=Math.hypot(u,v),g=Math.atan2(v,u),q=r*(1+.20*Math.sin(g*3+h)+.13*Math.sin(g*5+h*1.7));if(q>1.25)continue;
@@ -163,24 +166,34 @@ export function createTropicalReef(H:ReefHost){
   const m=meshes[kind];if(used+tris[kind]>budget||m.count>=REEF.maxPieces)return false;const sy=Math.min(s*(.85+.3*hash(i,j,k+4)),(depth-REEF.top)/tall[kind]);if(sy<.32)return false;if(sy<s*.5)s=sy*2;
   P.set(x,UW_SURFACE-depth-.05,z);Q.setFromAxisAngle(UP,hash(i,j,k+5)*6.283);V.set(s,sy,s);m.setMatrixAt(m.count,M.compose(P,Q,V));
   const F=FAMILIES[p.fam],r=hash(i,j,k+6),A=kind==='grass'?GRASS[Math.floor(r*3)]:r<.62?F[0]:r<.88?F[1]:F[2],B=kind==='grass'?A:r<.62?(hash(i,j,k+7)<.6?F[1]:F[2]):F[0],l=.90+.2*hash(i,j,k+8);
-  m.setColorAt(m.count,C.copy(A).multiplyScalar(l));(m.geometry.getAttribute('aB') as T.InstancedBufferAttribute).setXYZ(m.count,B.r,B.g,B.b);m.count++;used+=tris[kind];if(H.west!==null&&x<H.west)westUsed+=tris[kind];pieces++;return true;}
+  m.setColorAt(m.count,C.copy(A).multiplyScalar(l));(m.geometry.getAttribute('aB') as T.InstancedBufferAttribute).setXYZW(m.count,B.r,B.g,B.b,born(p,n));m.count++;used+=tris[kind];if(H.west!==null&&x<H.west)westUsed+=tris[kind];pieces++;return true;}
  /** A patch further off: one piece for all of it. */
  function lump(f:Field,p:Patch,budget:number):void{
   const d=f.distance(p.x,p.z);if(d<2||f.lift(p.x,p.z)>-.45||distanceToLandableDeck(p.x,p.z)<4)return;const b=H.boostAt(p.x,p.z);if(b.clear||b.lane||(H.west!==null&&p.x<H.west&&westUsed>REEF.west))return;
   const m=meshes.mass;if(used+tris.mass>budget||m.count>=REEF.maxPieces)return;const near=Math.min(d,f.distance(p.x-p.c*p.a*.7,p.z-p.s*p.a*.7),f.distance(p.x+p.s*p.b,p.z-p.c*p.b),f.distance(p.x-p.s*p.b,p.z+p.c*p.b)),depth=uwDepthAt(near,REEF.floor),y=Math.min(1.1+p.b*.42,(depth-REEF.top)/tall.mass);if(y<.4)return;
-  P.set(p.x,UW_SURFACE-uwDepthAt(d,REEF.floor)-.05,p.z);Q.setFromAxisAngle(UP,Math.atan2(-p.s,p.c));V.set(p.a*.86,y,p.b*.9);m.setMatrixAt(m.count,M.compose(P,Q,V));const F=FAMILIES[p.fam],B=F[hash(p.i,p.j,11)<.6?1:2];m.setColorAt(m.count,C.copy(F[0]));(m.geometry.getAttribute('aB') as T.InstancedBufferAttribute).setXYZ(m.count,B.r,B.g,B.b);m.count++;used+=tris.mass;pieces++;if(H.west!==null&&p.x<H.west)westUsed+=tris.mass;}
- return {bed,meshes,tris,patches:list,get pieces(){return pieces;},get used(){return used;},
-  scatter(f:Field,cx:number,cz:number,radius:number,row:number){
-   const c=REEF.cell,n=Math.ceil(radius/c)+1,ci=Math.round(cx/c),cj=Math.round(cz/c),budget=REEF.budget[row<1?0:1];list.length=0;used=westUsed=pieces=0;for(const k of REEF_KINDS)meshes[k].count=0;px.fill(0);
-   for(let j=cj-n;j<=cj+n;j++)for(let i=ci-n;i<=ci+n;i++){const p=get();if(!patchAt(f,i,j,p))continue;p.far=Math.hypot(p.x-cx,p.z-cz);if(p.far>radius+6)continue;list.push(p);}
+  P.set(p.x,UW_SURFACE-uwDepthAt(d,REEF.floor)-.05,p.z);Q.setFromAxisAngle(UP,Math.atan2(-p.s,p.c));V.set(p.a*.86,y,p.b*.9);m.setMatrixAt(m.count,M.compose(P,Q,V));const F=FAMILIES[p.fam],B=F[hash(p.i,p.j,11)<.6?1:2];m.setColorAt(m.count,C.copy(F[0]));(m.geometry.getAttribute('aB') as T.InstancedBufferAttribute).setXYZW(m.count,B.r,B.g,B.b,born(p,31));m.count++;used+=tris.mass;pieces++;if(H.west!==null&&p.x<H.west)westUsed+=tris.mass;}
+ return {bed,meshes,tris,patches:list,get pieces(){return pieces;},get used(){return used;},/** Every frame: the clock of what grows. */tick(dt:number){grown.value+=dt;},/** The window is shut: the next set stands at once. */rest(){fresh=true;had.clear();},
+  /** (cx, cz) = the window's middle; (ex, ez) = where the detail goes first: a little ahead of the player. */
+  scatter(f:Field,cx:number,cz:number,radius:number,row:number,ex=cx,ez=cz){
+   const c=REEF.cell,n=Math.ceil(radius/c)+1,ci=Math.round(cx/c),cj=Math.round(cz/c),budget=REEF.budget[row<1?0:1];list.length=0;used=westUsed=pieces=0;has.clear();for(const k of REEF_KINDS)meshes[k].count=0;px.fill(0);
+   for(let j=cj-n;j<=cj+n;j++)for(let i=ci-n;i<=ci+n;i++){const p=get();if(!patchAt(f,i,j,p))continue;if(Math.hypot(p.x-cx,p.z-cz)>radius+6)continue;p.far=Math.hypot(p.x-ex,p.z-ez);list.push(p);}
    list.sort((a,b)=>a.far-b.far);const x0=cx-N/2,z0=cz-N/2;for(const p of list)splat(p,x0,z0);uReefAt.value.set(x0,z0);map.needsUpdate=true;
-   // first the heart of every patch, then the near ones are filled up
-   const size=(p:Patch)=>Math.max(3,Math.round(p.a*p.b*(p.sort===0?1.6:p.sort===3?.6:.8)));
-   const off=row<1?REEF.off[0]:REEF.off[1];
-   for(const p of list)if(p.far<radius){if(p.sort!==3&&p.sort!==0&&p.far>off)lump(f,p,budget);else for(let k=0;k<2;k++)grow(f,p,k,size(p),budget*.8);}
-   for(const p of list)if(p.far<radius&&(p.far<=off||p.sort===3||p.sort===0))for(let k=2,t=size(p);k<t;k++)grow(f,p,k,t,budget);
+   // near the player whole gardens (their hearts first), then one piece for each patch further off, then what is left fills up
+   const size=(p:Patch)=>Math.max(3,Math.round(p.a*p.b*(p.sort===0?1.6:p.sort===3?.6:.8))),off=row<1?REEF.off[0]:REEF.off[1],one=(p:Patch)=>p.sort!==3&&(p.far>off&&p.sort!==0||H.west!==null&&p.x<H.west),bare=(p:Patch)=>p.sort===3&&H.west!==null&&p.x<H.west;
+   const fill=(p:Patch,to:number,cap:number)=>{while(p.done<to&&used+300<=cap)grow(f,p,p.done++,size(p),budget);};
+   for(const p of list)if(!one(p)&&!bare(p))fill(p,2,budget*.5);
+   for(const p of list)if(!one(p)&&!bare(p))fill(p,size(p),budget*.72);
+   for(const p of list)if(one(p))lump(f,p,budget);
+   for(const p of list)if(!one(p)&&!bare(p))fill(p,size(p),budget);
    for(const k of REEF_KINDS){const m=meshes[k];m.instanceMatrix.needsUpdate=true;m.instanceColor!.needsUpdate=true;m.geometry.getAttribute('aB').needsUpdate=true;m.visible=m.count>0;if(m.count)m.computeBoundingSphere();}
+   const t=had;had=has;has=t;fresh=false;
   },
+  /** Schools over the patches: one colour a school, tight loops round the corals (the loop itself runs in clearWindow.ts LIFE_GLSL). */
+  schools(f:Field,L:{mesh:T.InstancedMesh;a:T.InstancedBufferAttribute;b:T.InstancedBufferAttribute;want:number;found:number},per:number,colours:readonly T.Color[]){
+   for(const p of list){if(L.found+per>L.want)break;if(H.west!==null&&p.x<H.west||p.sort===3||p.d<7||hash(p.i,p.j,61)>.6)continue;if(uwDepthAt(p.d,REEF.floor)<2.6||f.lift(p.x,p.z)>-.45||!(f.distance(p.x+4,p.z)>5&&f.distance(p.x-4,p.z)>5&&f.distance(p.x,p.z+4)>5&&f.distance(p.x,p.z-4)>5))continue;
+    const h=hash(p.i,p.j,62),R=Math.min(5.5,p.a*.85),dir=h<.5?-1:1,T0=[50,70][h*17%2|0],rot=Math.atan2(p.s,p.c),ph=hash(p.i,p.j,63)*6.283,col=colours[Math.floor(hash(p.i,p.j,64)*colours.length)];M.makeTranslation(p.x,UW_SURFACE,p.z);
+    for(let m=0;m<per;m++){const q=L.found+m,a=hash(p.i,p.j,70+m*3),b=hash(p.i,p.j,71+m*3);L.mesh.setMatrixAt(q,M);L.a.setXYZW(q,ph+(a-.5)*1.1,dir*6.2832/T0,.62+b*.3,R*(.86+a*.28));L.b.setXYZW(q,.55+hash(p.i,p.j,72+m*3)*.7,.7,rot,.12+b*.3);L.mesh.setColorAt(q,col);}
+    L.found+=per;}},
   dispose(){map.dispose();bed.dispose();coral.dispose();for(const k of REEF_KINDS){meshes[k].geometry.dispose();meshes[k].dispose();}}};
 }
 export type TropicalReef=ReturnType<typeof createTropicalReef>;

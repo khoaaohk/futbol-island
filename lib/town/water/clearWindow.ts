@@ -279,7 +279,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
   const mesh=new T.InstancedMesh(g,underMaterial(kind,uniforms),n);mesh.name='clear-window-'+kind+'-life';mesh.count=0;mesh.visible=false;mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3);
   mesh.castShadow=mesh.receiveShadow=false;mesh.raycast=()=>{};mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;group.add(mesh);life[kind]={mesh,a,b,want:0,found:0};}
  const reducedMotion=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- let reefRow=0,k=0,cx=NaN,cz=NaN,radius=0,formations=0,capF=0,capG=0,lx=0,lz=0,look=false,winR=0;
+ let reefRow=0,reefX=0,reefZ=0,k=0,cx=NaN,cz=NaN,radius=0,formations=0,capF=0,capG=0,lx=0,lz=0,look=false,winR=0;
  const M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),S=new T.Vector3(),UP=new T.Vector3(0,1,0),COL=new T.Color();
  /* merge-a (lag_stadium2 only; shore cost): stadium-ground widened the shore field 60 m west so the new west coast (x -421..-440) has
     its swash and shallows; that also opened this window's full coral / sea grass / creature scatter along it (iPhone, west beach:
@@ -320,16 +320,13 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
  };
  /** reef-tropical: schools over the patches (one colour a school, tight loops round the corals), then the turtles as ever. */
  const reefLife=(f:IsleCpuField)=>{
-  const L=life.fish,per=CLEAR_LIFE.fish.per;let west=0;for(const p of reef!.patches){if(L.found+per>L.want)break;if(s2West&&p.x<S2_CLEAR_WEST&&west++)continue;if(p.sort===3||p.d<7||hash(p.i,p.j,61)>.6)continue;const depth=uwDepthAt(p.d,CLEAR_BED.floor);if(depth<2.6||f.lift(p.x,p.z)>-.45||!(f.distance(p.x+4,p.z)>5&&f.distance(p.x-4,p.z)>5&&f.distance(p.x,p.z+4)>5&&f.distance(p.x,p.z-4)>5))continue;
-   const h=hash(p.i,p.j,62),R=Math.min(5.5,p.a*.85),dir=h<.5?-1:1,T0=[50,70][h*17%2|0],rot=Math.atan2(p.s,p.c),ph=hash(p.i,p.j,63)*6.283,col=FISH_COLOURS[Math.floor(hash(p.i,p.j,64)*FISH_COLOURS.length)];M.makeTranslation(p.x,UW_SURFACE,p.z);
-   for(let m=0;m<per;m++){const q=L.found+m,a=hash(p.i,p.j,70+m*3),b=hash(p.i,p.j,71+m*3);L.mesh.setMatrixAt(q,M);L.a.setXYZW(q,ph+(a-.5)*1.1,dir*6.2832/T0,.62+b*.3,R*(.86+a*.28));L.b.setXYZW(q,.55+hash(p.i,p.j,72+m*3)*.7,.7,rot,.12+b*.3);L.mesh.setColorAt(q,COL.copy(col));}
-   L.found+=per;}
+  reef!.schools(f,life.fish,CLEAR_LIFE.fish.per,FISH_COLOURS);
   lifeScatter(f);lifeDone();
  };
  /** The seeded scatter round (cx, cz), nearest rings first, capped. Runs on a snap or a tier change only. */
  const scatter=(f:IsleCpuField)=>{
   formations=0;for(const kind of LIFE_KINDS)life[kind].found=0;
-  if(reef){const t0=reefRow;reef.scatter(f,cx,cz,radius,t0);formations=reef.pieces;reefLife(f);return;}
+  if(reef){reef.scatter(f,cx,cz,radius,reefRow,cx+(reefX-cx)*.55,cz+(reefZ-cz)*.55);formations=reef.pieces;reefLife(f);return;}
   for(const kind of ALL)meshes[kind].count=0;
   const c=CLEAR_REEF.cell,ci=Math.round(cx/c),cj=Math.round(cz/c),rings=Math.ceil(radius/c);
   for(let ring=0;ring<=rings;ring++)for(let dj=-ring;dj<=ring;dj++)for(let di=-ring;di<=ring;di++){
@@ -386,7 +383,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
    bedPos.clearUpdateRanges();bedPos.addUpdateRange(sheetV*3,APRON.verts*3);bedPos.needsUpdate=true;for(const v of APRON_INDEX)arr[c++]=sheetV+v;apronN=APRON_INDEX.length;}
   bedRange();bedIdx.clearUpdateRanges();bedIdx.addUpdateRange(0,Math.max(c,1));bedIdx.needsUpdate=true;};
  const oceanObj=()=>scene.getObjectByName('surrounding-ocean');
- const off=()=>{group.visible=false;U.z=0;uniforms.uFishK.value=0;blend.release();frame?.clear('win');};
+ const off=()=>{group.visible=false;if(reef){reef.rest();cx=NaN;}U.z=0;uniforms.uFishK.value=0;blend.release();frame?.clear('win');};
  return {
   /**
    * Once per rendered frame: the player's (x, z), the effective heat tier (4 with Battery saver), whether a fishing session owns
@@ -403,7 +400,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
    if(target>k)k=Math.min(1,k+dt/CLEAR_REEF.fade);else if(target<k)k=Math.max(0,k-dt/CLEAR_REEF.fade);
    k=Math.min(k,1-fs);// cross-fade with the fishing water (its strength eases over ~0.8 s): never both at full strength
    if(k<=0||!f){k=0;look=false;off();return;}
-   group.visible=true;
+   group.visible=true;reef?.tick(dt);
    // Where the camera looks: its forward ray down to the water, kept within `reach` of the player, eased (no jumps on a turn).
    let tx=x,tz=z;
    if(camera){const e=camera.matrixWorld.elements,dy=-e[9];
@@ -415,7 +412,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
    const sx=Math.round(lx/CLEAR_BED.snap)*CLEAR_BED.snap,sz=Math.round(lz/CLEAR_BED.snap)*CLEAR_BED.snap,want=tc.win+16;
    const lifeOn=!reducedMotion&&tier<2&&WATER_UNIFORMS.uWaterDetail.value>=.5;let lifeChanged=false;
    for(const kind of LIFE_KINDS){const w=lifeOn?CLEAR_LIFE[kind].tier[tier<1?0:1]:0;if(w!==life[kind].want){life[kind].want=w;lifeChanged=true;}}
-   if(sx!==cx||sz!==cz||want!==radius||lifeChanged){cx=sx;cz=sz;radius=want;capF=tc.cap;capG=tc.grass;reefRow=tc===CLEAR_TIERS[0]?0:1;bed.position.set(cx,UW_SURFACE,cz);bed.updateMatrix();scatter(f);if(reef)seaCells(f);}
+   if(sx!==cx||sz!==cz||want!==radius||lifeChanged){cx=sx;cz=sz;radius=want;capF=tc.cap;capG=tc.grass;reefRow=tc===CLEAR_TIERS[0]?0:1;reefX=camera?x:cx;reefZ=camera?z:cz;bed.position.set(cx,UW_SURFACE,cz);bed.updateMatrix();scatter(f);if(reef)seaCells(f);}
    // Serving a fishing session: its own fish schools take over, the ambient sea life fades out (and stops drawing once gone).
    const ke=k*k*(3-2*k),served=CLEAR_SHARE.served;U.set(lx,lz,ke,winR);uniforms.uFishK.value=ke*(1-served);
    if(seaOn||bedOn){// A1 / A2: the see-through rectangle (window x shallows band, + the dive shoals the blended sea also clears)
