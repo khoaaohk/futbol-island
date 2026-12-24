@@ -114,10 +114,10 @@ void main(){vec2 u=(vP.xz+uReefAt.xy)*uReefAt.z;vec3 g=texture2D(uReefBed,u).rgb
  let skin:ReturnType<typeof createDeepSkin>|null=null;const enter=()=>{if(home)return;home=surfer.parent;box.add(surfer);skin?.put();if(drops)drops.visible=false;},leave=()=>{if(!home)return;skin?.off();home.add(surfer);home=null;if(drops)drops.visible=true;};
  const place=(S:State)=>{box.position.set(S.seaX-ax,0,-az);U.uOff.value.set(ax-S.seaX,0,peelZ(S.waveTime,S.spec)-az);};
  /** What belongs to this scene, also what is hidden now; of the surfer only what is seen down here (drops, leash and landing mark asked for in this light would be new ones up there). */
- const inHere=(f:(o:T.Object3D)=>void)=>{for(const c of scene.children)if(c===box)c.traverseVisible(f);else c.traverse(f);};
+ const inHere=(f:(o:T.Object3D)=>void)=>{for(const c of scene.children)if(c===box){c.traverseVisible(f);c.traverse(o=>{if(!o.visible&&((o as T.Mesh).material as T.MeshStandardMaterial|undefined)?.isMeshStandardMaterial)f(o);});/* leash and seaweed of a fall: they have a skin of their own for down here */}else c.traverse(f);};
  /** Everything is on the graphics chip before it is needed: one piece a picture, drawn into one corner point of the canvas before the real picture goes over it. */
  let queue:T.Mesh[]|null=null;const warm=()=>{enter();veil!.mesh.visible=true;
-  if(!queue){queue=[];inHere(m=>{if((m as T.Mesh).isMesh||(m as unknown as T.Points).isPoints)queue!.push(m as T.Mesh);});}
+  if(!queue){queue=[];const skins=new Set<unknown>();inHere(m=>{const k=(m as T.Mesh).material;if(box.getObjectById(m.id)){if(skins.has(k))return;skins.add(k);}/* of the surfer one piece for each skin: the shapes are on the chip since the first picture */if((m as T.Mesh).isMesh||(m as unknown as T.Points).isPoints)queue!.push(m as T.Mesh);});}
   const one=queue.pop();if(!one)veil!.copy(renderer,true);/* its picture has its place before it is needed */if(one){
    // layers, not visibility: a hidden body would hide its own arms
    one.layers.set(9);const cull=one.frustumCulled,seen=one.visible;one.frustumCulled=false;one.visible=true;const c=world.camera.layers.mask;world.camera.layers.set(9);hemi.layers.enable(9);key.layers.enable(9);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);
@@ -132,10 +132,11 @@ void main(){vec2 u=(vP.xz+uReefAt.xy)*uReefAt.z;vec3 g=texture2D(uReefBed,u).rgb
   make(){if(step>=STEPS.length||dead)return false;if(busy)return true;
    const r=STEPS[step++]();if(r){busy=true;void r.catch(e=>{console.warn('duck: a piece is missing',e);dead=true;}).then(()=>{busy=false;});}return true;},
   /**
-   * Call once a picture while somebody waits for a wave: does the next piece. Never two in one picture: make a thing | ask for ONE shader (built beside the page) | draw ONE thing for
+   * Call once a picture while somebody waits for a wave: does the next piece, or up to three where they are quick (all of it has to be there when the first wave comes, about four seconds in). A piece: make a thing | ask for ONE shader (built beside the page) | draw ONE thing for
    * the first time (there a phone finishes its shader). Nothing at all while a wave is about to reach you.
    */
-  prepare(S:State){if(ready||busy||dead)return;if(!S.letGo&&S.eta<1.6&&S.eta>-.4)return;
+  prepare(S:State){if(!S.letGo&&S.eta<1.6&&S.eta>-.4)return;const from=performance.now();for(let k=0;k<3&&!ready&&!busy&&!dead;k++){this.piece(S);if(performance.now()-from>1.2)return;}},
+  piece(S:State){
    const one=fresh();if(one){ask(one,scene);return;}
    if(this.make())return;
    if(step===STEPS.length){step++;want();this.dive(S);return;}
