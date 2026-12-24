@@ -6,7 +6,7 @@
  * Idle cost: a few comparisons 4 times a second; the football swings only while the player is within 40 m.
  */
 import * as T from 'three';
-import {POINT,POINT_ARRIVAL,SURF_NORTH} from './islandArea';
+import {POINT,POINT_ARRIVAL} from './islandArea';
 import {bestLine,type Visit} from './islandSeam';
 import styles from '../../components/surf/SurfIsland.module.css';
 import {createEdge,STAIRS,treadAt,treadY} from './islandEdge';
@@ -14,7 +14,7 @@ import {createSurfTrigger} from './islandTrigger';
 import {SPOTS,SOLID,ballGeometry,pointGeometry,pointMaterial,seaGeometry,seaMaterial} from './islandLook';
 import {registerLandableDeck,swimWall} from '../town/landableDecks';
 import {onLand} from '../town/landmass';
-import {DISTRICTS} from '../town/simulation';
+import {DISTRICTS,FLIGHT_BOUNDS} from '../town/simulation';
 import {retryImport} from '../retryImport';
 import {SEA_SURF} from '../graphics/seaSurf';
 import type {SandPorts,SandPromptArgs,SandSlot} from '../town/sandLazy';
@@ -25,12 +25,15 @@ const PILL={x:SPOTS.gate.x+2.1,z:SPOTS.gate.z} as const;
 const CHECK_MS=250,SEE=370,/** m round a pill's spot */REACH=4.2,SEA_Y=-.43,/** m */FLYER_SHORT=46,/** the arrival camera looks this way (Town: from x + 18, z + 30) */FLYER_X=.51,FLYER_Z=.86;
 /** Where a deck point is in the world. */
 export const deckToWorld=(x:number,z:number)=>({x:POINT.x+x,z:POINT.z+z});
-/** The ocean's sheet reaches SURF_NORTH further north; its ripples keep their size and their place. */
+/** How far (m) the sheet goes past the place one may fly to, on every side: more than the camera sees (about 1020 m), and what a camera hangs back. Dec 24: from the far west, looking down, the sky showed past its corner. */
+export const SEA_PAST=1160;
+/** The ocean's sheet reaches past every view from everywhere one may fly; its ripples keep their size and their place. */
 export function stretchOcean(scene:T.Object3D):boolean{const o=scene.getObjectByName('surrounding-ocean') as T.Mesh|undefined,g=o?.geometry;if(!o||!g||o.userData.surfNorth)return false;
- const p=g.getAttribute('position'),uv=g.getAttribute('uv');if(!p||!uv||p.count!==4)return false;g.computeBoundingBox();const b=g.boundingBox!,w=b.max.x-b.min.x,h=b.max.y-b.min.y,H=h+SURF_NORTH,n=new T.PlaneGeometry(w,H),nu=n.getAttribute('uv'),np=n.getAttribute('position');let um=0,vm=0;for(let i=0;i<4;i++){um=Math.max(um,uv.getX(i));vm=Math.max(vm,uv.getY(i));}
- for(let i=0;i<4;i++)nu.setXY(i,(np.getX(i)/w+.5)*um,(np.getY(i)/H+.5)*vm*H/h);
+ const p=g.getAttribute('position'),uv=g.getAttribute('uv');if(!p||!uv||p.count!==4)return false;g.computeBoundingBox();const b=g.boundingBox!,w=b.max.x-b.min.x,h=b.max.y-b.min.y,F=FLIGHT_BOUNDS,cx=o.position.x,cz=o.position.z;
+ /* the sheet lies on its back: its +y is north */const x0=Math.min(cx-w/2,F.minX-SEA_PAST),x1=Math.max(cx+w/2,F.maxX+SEA_PAST),z0=Math.min(cz-h/2,F.minZ-SEA_PAST),z1=Math.max(cz+h/2,F.maxZ+SEA_PAST),n=new T.PlaneGeometry(x1-x0,z1-z0),nu=n.getAttribute('uv'),np=n.getAttribute('position'),X=(x0+x1)/2,Z=(z0+z1)/2;let um=0,vm=0;for(let i=0;i<4;i++){um=Math.max(um,uv.getX(i));vm=Math.max(vm,uv.getY(i));}
+ for(let i=0;i<4;i++)nu.setXY(i,((np.getX(i)+X-cx)/w+.5)*um,((np.getY(i)-Z+cz)/h+.5)*vm);
  for(const k of Object.keys(g.attributes))if(!n.getAttribute(k)){const a=g.getAttribute(k);n.setAttribute(k,new T.Float32BufferAttribute(new Float32Array(4*a.itemSize),a.itemSize));}
- /* the sheet lies on its back: its +y is north */o.geometry=n;o.position.z-=SURF_NORTH/2;o.userData.surfNorth=true;o.updateMatrix();o.updateMatrixWorld(true);g.dispose();return true;}
+ o.geometry=n;o.position.x=X;o.position.z=Z;o.userData.surfNorth=true;o.updateMatrix();o.updateMatrixWorld(true);g.dispose();return true;}
 
 export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const edge=createEdge(),{scene,obs}=ports,offDeck=registerLandableDeck({id:'surf-point',x:POINT.x,z:POINT.z,w:POINT.w,d:POINT.d,yaw:0,height:POINT.y,floating:true}),offStairs=STAIRS.map(s=>registerLandableDeck({id:'surf-stair-'+s.id,...deckToWorld(s.x,s.z),w:s.w,d:s.d,yaw:0,height:POINT.y,heightAt:(x,z)=>treadY(Math.max(0,treadAt(x,z))),floating:true})),places=DISTRICTS as unknown as Record<string,{name:string;subtitle:string;x:number;z:number}>;
