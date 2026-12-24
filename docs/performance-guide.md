@@ -1,17 +1,21 @@
 # Performance reference for future Futbol Island updates
 
-## The big sea joined to the island (Dec 24 2026, branch `under-isle`, `?under=1`, OFF by default, local, not deployed, no phone test)
+## The big sea joined to the island (Dec 24 2026, branch `under-final`, ON by default, off with `?under=0` or `lag=0`; local, not deployed, no phone test)
 
 - **Files:** `lib/under/isleSwitch.ts` (the switch), `isle.ts` (island side: when to fetch, the Dive button, finds), `isleRoom.ts` (one renderer for both, the way down and up), `isleSeam.ts` (sums: the water line on the glass, free places). The slot is `SAND.d` in `lib/town/sandLazy.ts`.
 - **Switch off:** `SAND.d` does not exist; nothing is fetched and the old dive room opens as before.
-- **When it is fetched:** the moment you start to swim. With data saving, a 2G line or the Battery saver only on the Dive press. The sea is then made in bites of at most 5 ms inside the island's own frames; 25 s after leaving the water everything is given back.
+- **When it is fetched:** the moment you wade into the sea. With data saving, a 2G line or the Battery saver only on the Dive press. The sea is then made in bites of at most 5 ms inside the island's own frames; 25 s after leaving the water everything is given back.
 - **One renderer:** the sea gets a facade of the island's renderer (it may not resize, dispose or change tone mapping). Only while the lens crosses the surface are both worlds drawn (about 10 pictures); below, the island's loop sleeps; above, the sea is not drawn.
 - **A cut to avoid:** `world.step(0)` lets the lens jump to its goal. Redraw the same view with `step(1e-4)`.
 - **A trap:** `lib/graphics/loadDiag.ts` puts `renderer.render` back half a minute after the load; a wrapper made before that is lost. `isleRoom.ts` looks every 200 ms (only while you are in the water) and wraps again.
 - **First download:** to stay inside the 2,643 KB limit the seven dive footballs' hiding places, source URLs and topic words (tests and docs only) moved to `diveBallDocs.ts`, and the source links of jobs and goods to `lib/town/lessonSources.ts`; no page loads either (2,642.75 KB measured, 2,642.68 before this work).
-- **Budgets unchanged:** 79k triangles and 42 draws a picture (`tests/under-isle.cjs`, `tests/under-sea.cjs`). Seen in the six test places: 17 to 40 draws, 14k to 68k triangles below; on a Mac pictures of 33 to 51 ms while going down or coming up, and once a session 67 ms (the moment `loadDiag.ts` puts `render` back).
+- **Budgets unchanged:** 79k triangles and 42 draws a picture (`tests/under-isle.cjs`, `tests/under-sea.cjs`). Seen in the six test places: 17 to 40 draws, 14k to 68k triangles below.
 - **What entering fetches:** about 162 kB of code and 40 kB of sea floor for the first dive, then 40 to 105 kB for each new place.
-- **Making the sea** takes 7 to 9 s of swimming on a Mac at 5 ms a picture; pressing Dive earlier gives the island's short dive until it is there.
+- **Making the sea** takes 2.3 s after wading in on a Mac (5.7 s before Dec 24's second round); submarine, racer and animals 1.1 s more. Dive pressed earlier starts the island's short dive and goes over into the sea by itself at the same depth. Pictures in the crossing: 33 to 37 ms on a Mac, none over 50 ms in 9 crossings by touch.
+- **An await costs a whole picture.** The warm-up drew one thing per `await bite()`; now each bite is filled (three programs, or up to 8 draws within 3 ms; a program's first draw starts its own bite).
+- **In two parts:** the way down opens when floor, plants, diver and sky are ready; submarine, racer and animals follow in the same bites, also when you are already below (`world.later()`).
+- **What the dive spots keep** (`lib/under/reefLife.ts`): clean-up, friend, sparkle and whale of one reef at a time, made when you are near, given back when you leave; same save as the old room.
+- **Beach corals:** `lib/under/beachReef.ts` (bake only, not shipped) holds the corals of `reefTropical.ts`; after a change of the coast or of that file: `scripts/dev/under-reef-dump.cjs`, `scripts/bake-under.cjs reef <dump>`, `scripts/bake-under.cjs all`.
 - **Not known:** heat, memory and frame times on an iPhone. All numbers are from a Mac and prove nothing about that.
 
 ## Surf on the island (Dec 23 2026, branch `surf-isle`, `?surf=1`, OFF by default, local, not deployed, no phone test)

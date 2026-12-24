@@ -11,7 +11,7 @@ const PATH=/* glsl */`attribute vec4 fA,fB,fC;attribute vec2 fD;uniform float uS
 vec3 part_(vec3 q,vec3 c,float R,float up){vec3 d=q-c;d.y+=up;float l=max(length(d),.02);return l>R*3.?q:q+d/l*(pow(l*l*l*l+R*R*R*R,.25)-l);}
 vec3 at(float t){float a=fC.x+(t-uShift)*fB.w,w=1.+.12*sin(a*3.+fA.w*5.);vec3 q=vec3(cos(a)*fB.x*w,sin(a*2.+fA.w*3.)*fB.z,sin(a)*fB.y*w),r=normalize(vec3(cos(a)*fB.y,0.,sin(a)*fB.x));
  q+=r*fC.y+vec3(0.,fC.z,0.);q+=.12*sin(t*vec3(.9,1.3,.7)+fC.w*vec3(9.,5.,7.));float c=cos(fA.w),s=sin(fA.w);q=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s)+fA.xyz;
- q=part_(q,uDiver,2.2,.1);q=part_(q,uCam,2.3,.4);q.y=min(q.y,-.35);return q;}
+ q=part_(q,uDiver,2.2,.1);q=part_(q,uCam,3.4,.4);q.y=min(q.y,-.35);return q;}
 `;
 /** The shader of one kind: the detailed fish's own, with its place taken from the loop. */
 export function shoalMaterial(U:WaterUniforms,kind:ShoalKind){const m=lifeMaterial(U,{name:'shoal-'+kind,pose:PATH+POSE(kind),paint:PAINT[kind],step:.012,side:T.DoubleSide,uniforms:{uShift:{value:0}}});
