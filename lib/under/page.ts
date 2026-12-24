@@ -65,7 +65,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
  const told=new Set<string>(),once=(k:string)=>!told.has(k)&&!!told.add(k);let w:UnderWorld|null=null,gone=false,pulse:(on:boolean)=>void=()=>{},sayTimer=0,placeTimer=0,tick=0,hud:HTMLElement|null=null,shownAir=-1,shownDepth='',turned=0,taught=false,found=0,busyUntil=0,firstAt=0,readyAt=0,tapAt=0,swimAt=0;
  /** One thing to read at a time: a place name waits until a message is gone. */
  let later='';const speak=(title:string,line:string,ms:number,weak=false,credit='')=>{if(weak&&performance.now()<busyUntil)return;if(!weak)busyUntil=performance.now()+ms;place.removeAttribute('data-on');sayT.textContent=title;sayL.textContent=line;sayC.textContent=credit;say.setAttribute('data-on','');clearTimeout(sayTimer);sayTimer=window.setTimeout(()=>{say.removeAttribute('data-on');if(later){const n=later;later='';sayTimer=window.setTimeout(()=>name(n),350);}},ms);};
- const name=(n:string)=>{if(say.hasAttribute('data-on')){later=n;return;}placeN.textContent=n;{const l=lines.get(n);placeL.textContent=l&&!read_.has(n)?l:'';if(l)read_.add(n);}place.setAttribute('data-on','');clearTimeout(placeTimer);placeTimer=window.setTimeout(()=>place.removeAttribute('data-on'),placeL.textContent?3400:2400);};
+ const name=(n:string)=>{if(say.hasAttribute('data-on')){later=n;return;}placeN.textContent=n;{const l=lines.get(n);placeL.textContent=l&&!read_.has(n)?l:w?.reefs?.told(n)??'';if(l)read_.add(n);}place.setAttribute('data-on','');clearTimeout(placeTimer);placeTimer=window.setTimeout(()=>place.removeAttribute('data-on'),placeL.textContent?3400:2400);};
  const heard=(e:UnderEvent)=>{
   if(typeof e==='string'){if(e==='breath')sound.bubbles();else if(e==='low')speak('','Low on air. Swim up, or take the submarine.',3400);else if(e==='empty')speak('','The water lifts you up for a breath.',3000);
    else if(e==='leap'){sound.rush(.7);if(once('leap'))speak('Up it goes','Speed first, then jump. Same for a header.',3000,true);}else if(e==='splash')sound.kick(.9);
@@ -78,6 +78,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
   else if('did' in e)did(e.did,e.power??0);
   else if('own' in e){if(e.own==='received')sound.kick(.15);else{const m=Math.round(e.own.pass),firm=e.own.firm>.55,k=firm?'firm':'soft';if(m>1)speak(`${firm?'Firm':'Soft'} pass, ${m} m`,once(k)?(firm?'It goes far, but it is harder to control.':'Easy to receive. Hold the button to pass further.'):'',once(k+'2')?3000:1500,true);}}
   else if('deep' in e){sound.find();const [a,b]=KIT[e.deep-1];speak(a,b,reading(a,b));}
+  else if('note' in e){sound.find();speak(e.note,brief(e.line),reading(e.note,e.line),false,e.credit?'Real football fact. Source: '+e.credit.split(',')[0]:'');}
   else if('place' in e){const new_=!visited.has(e.place);visited.add(e.place);if(new_)store();if(e.line)lines.set(e.place,e.line);if(root.hasAttribute('data-dive'))name(e.place);}
   else{sound.find();if(e.ball){found++;count();store();}const l=brief(e.line),c=isle?.found(e.find)??0;speak(c?`${e.title}  +${c}`:e.title,l,reading(e.title,l),false,e.credit?'Real football fact. Source: '+e.credit.split(',')[0]:'');}};
  /** What a button did: its sound, and once what it is good for on the pitch. */

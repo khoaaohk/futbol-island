@@ -18,6 +18,7 @@ import {requestAnyOrientation} from '../orientationMode';
 import {mountUnder as mountPage} from './page';
 import type {OnIsle,UnderWorld} from './underWorld';
 import {duck,give,had} from './isle';
+import {createReefLife} from './reefLife';
 import {createRise,DIP,ease,freeSpot,glass,ORIGIN,SEA_LEVEL,seaHere,shown} from './isleSeam';
 
 type Phase='making'|'ready'|'in'|'play'|'rise'|'out'|'gone';
@@ -59,7 +60,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  // ---- The sea and its page.
  const host=document.createElement('div');host.setAttribute('data-under-host','');document.body.appendChild(host);
  const hour=comicTimeOverride()??readTimeOfDay(),heat=sea.heat.tier,start={x:sea.at.x-ORIGIN.x,z:sea.at.z-ORIGIN.z,yaw:body?.rotation.y??0};
- const on:OnIsle={renderer:face,start,bite,small,lens,ratio(want){if(phase==='play'||phase==='rise')setRatio(want);return renderer.getPixelRatio();}};
+ const on:OnIsle={reefs:h=>createReefLife(h,sea,calm),renderer:face,start,bite,small,lens,ratio(want){if(phase==='play'||phase==='rise')setRatio(want);return renderer.getPixelRatio();}};
  let world:UnderWorld|null=null;const page=mountPage(host,{isle:{on,canvas:renderer.domElement,hour,tier:heat>=3?2:heat>=2?1:undefined,had:had(sea).map(id=>id.replace(/^ball-crate:/,'')),up:()=>up(),found(id){const [a,b]=HOME_FINDS.includes(id)?['ball-crate',id]:id.split(':');return b?give(sea,a,b):0;}}});
  void page.world.then(async w=>{if(phase==='gone')return;if(!w){dispose();return;}/* the overlay's own program */await bite(()=>calmly(()=>{(plainCompile(renderer) as unknown as (...a:unknown[])=>unknown).call(renderer,flat,flatCam);}));for(let i=0;i<4;i++)await bite(()=>{});if(phase as Phase==='gone')return;await bite(()=>small(()=>{const s=new T.FramebufferTexture(4,4);renderer.copyFramebufferToTexture(s,zero);mat.uniforms.s.value=s;calmly(()=>{renderer.autoClear=false;plain(flat,flatCam);});mat.uniforms.s.value=null;s.dispose();}));if(phase as Phase==='gone')return;world=w;phase='ready';stats.make=performance.now()-stats.born;if(waiting)dive();});
  // ---- Down.

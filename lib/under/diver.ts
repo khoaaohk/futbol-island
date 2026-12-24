@@ -38,7 +38,7 @@ export function createDiver(){
  const pack=foldedPack(rig.root,playerOutfit(look)),packMesh=pack?new T.Mesh(pack.geometry,mat):null;if(pack&&packMesh){packMesh.name='diver-pack';packMesh.frustumCulled=false;packMesh.position.copy(pack.at);joint('armor-torso').add(packMesh);gone.push(pack.geometry);}
  // The same pack with its tanks: shown instead of the other while the water jetpack is out.
  const jetMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),jets=pack?new T.Mesh(pack.jets,jetMat):null;if(pack&&jets){jets.name='diver-jets';jets.frustumCulled=false;jets.visible=false;jets.position.copy(pack.at);jets.morphTargetInfluences=[0,0];joint('armor-torso').add(jets);gone.push(pack.jets,jetMat);}
- const nozzles=NOZZLES.map(()=>new T.Vector3());let kicked=9;
+ const nozzles=NOZZLES.map(()=>new T.Vector3());let kicked=9,hello='',helloT=0;
  const wear=(k:number)=>{if(!pack||!packMesh)return;const all=pack.geometry.getAttribute('position').count,off=Math.min(1,k/.16);packMesh.visible=off<1;if(k>0)pack.geometry.setDrawRange(pack.body,all-pack.body);else pack.geometry.setDrawRange(0,all);packMesh.scale.setScalar(1-.45*off*off);};
  const arms=['left','right'].map(n=>({shoulder:joint(n+'-shoulder'),elbow:joint(n+'-elbow')})),own=new T.Quaternion();
  const pose:SwimRigPose={w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'clean',shake:0,under:0,tilt:0,glide:0,bank:0,bob:0},motion={facing:0,swim:pose,turnSmoothing:5};
@@ -48,6 +48,8 @@ export function createDiver(){
  return{root,rig,/** Shirt and shorts: the submarine wears them too. */colours:{colour:playerOutfit(look).shirt,second:playerOutfit(look).shorts},/** The backpack: its model and where it is. */pack,packMesh,/** Where the bubbles come from (world). */mouth,face:show,/** Where the water leaves the tanks (world). */nozzles,jets,
   /** A pass: one leg swings through. */
   kick(){kicked=0;},
+  /** A wave, or a high five, to the reef's friend: the island's own arm (swimPose.ts). */
+  greet(k:'wave'|'five'){hello=k;helloT=0;},
   /** A found football: a happy turn. */
   cheer(){joy=1.6;show('happy');},
   frame(s:SwimState,dt:number,reduced:boolean,side=1,ride:Ride|null=null,/** 0..1: you lie on the racer. */lie=0){const up=ride?.up??0,seat=ride?.seat??0;
@@ -57,7 +59,7 @@ export function createDiver(){
    calm=ride||J>.1||lie>.1||s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>.5?1:0;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6||seat>.5&&s.speed>5?'happy':'neutral');
    gaze+=((s.yawV*.55+rest*.45*Math.sin(s.time*.7))-gaze)*(1-Math.exp(-dt*3));
    pose.kind=!top&&rest<.5&&(s.under>.12||s.speed>1.2)?'crawl':'tread';pose.under=Math.min(1,s.under*1.6)*(1-rest)*(1-up)*(1-.75*B);if(up>.3||B>.5)pose.kind='tread';
-   pose.wave=calm>2.2&&calm<4.6&&!reduced?Math.sin(Math.min(1,(calm-2.2)/.4,(4.6-calm)/.4)*1.5708):0;pose.emoteT=calm;
+   pose.wave=calm>2.2&&calm<4.6&&!reduced?Math.sin(Math.min(1,(calm-2.2)/.4,(4.6-calm)/.4)*1.5708):0;pose.emoteT=calm;pose.five=0;if(hello){helloT+=dt;const a=Math.max(0,Math.min(1,helloT/.18,(1.2-helloT)/.3));if(helloT>1.2)hello='';else{pose.emoteT=helloT;if(hello==='wave')pose.wave=a;else pose.five=a;}}
    pose.effort=top?Math.min(1,s.speed/3):.12+.30*s.effort*Math.max(0,1-s.speed/3.6);phase+=dt*(top?4.4:2.4+3.0*s.effort);pose.phase=phase;pose.bob=top?.05*Math.sin(s.time*1.6):0;
    const flat=Math.min(1,s.under*1.4)*(1-rest)*(1-up)*(1-.7*B),spin=joy>0&&!reduced?(1-joy/1.6):0,turn=spin*spin*(3-2*spin)*Math.PI*2;
    root.position.set(s.x,s.y+rest*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat,s.yaw-rest*2.7*side,s.roll*1.3-turn*(1-rest)+s.spin,'YXZ');rig.root.position.y=-1;
