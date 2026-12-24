@@ -63,7 +63,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   relight();if(S.spec!==spec){spec=S.spec;world.setSpec(spec);}
   world.time=S.waveTime;const calm=!!still?.matches;
   Object.assign(now,world.sea);now.clock=S.time%3600;now.run=((S.seaX%WRAP)+WRAP)%WRAP;if(onOpenSea(S))floatOn(S,S,now);for(const m of sim.mates.all)if(m.seen>0&&m.pos.y===0&&(m.phase==='sit'||m.phase==='paddle'))floatOn(m,S,now);
-  cam.setView(camera);cam.update(S,dt*slow,world.camera.aspect,calm);
+  cam.setView(shot.view(camera,S,real)/* SHOT hook */);cam.update(S,dt*slow,world.camera.aspect,calm);
   duck.move(cam.view,S,dt*slow,world.camera.aspect,calm);// DUCK hook
   if(shot.look(S,camera===4,cam.view.inside,real,!calm&&duck.canPass))duck.arrive(S);shot.update(cam.view,S,real,dt*slow,world.camera.aspect);duck.pass(shot);// SHOT hook
   ringUp+=((S.phase==='sit'?.5:.2)-ringUp)*(1-Math.exp(-dt*3.2));const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}

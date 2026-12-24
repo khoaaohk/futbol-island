@@ -11,13 +11,13 @@ import type {RideSim} from './rideSim';
 type State=RideSim['state'];
 type View={x:number;y:number;z:number;lx:number;ly:number;lz:number;fov:number;roll:number;first:number};
 const mix=(a:number,b:number,k:number)=>a+(b-a)*k,ease=(u:number)=>u<=0?0:u>=1?1:u*u*(3-2*u);
-export const DUCK_LENS={/** Nearest to the water from above and from below (m). */air:.32,wet:.36,/** The wash: seconds to cover, seconds to clear going down and coming up. */cover:.10,down:.42,up:.55} as const;
+export const DUCK_LENS={/** Nearest to the water from above and from below (m). */air:.32,wet:.36,/** The wash: seconds to cover, seconds to clear going down and coming up. */cover:.10,down:.42,up:.55,/** the water line crosses the glass */line:.26} as const;
 const view=[0,0,0,0];
 /** Highest and lowest water within reach of the lens. */
 export function waterAt(x:number,z:number,S:Pick<State,'spec'|'waveTime'>,out:{top:number;low:number}){const H=S.spec.H,D=dOfZ(z,S.waveTime,S.spec);let top=-9,low=9;for(let k=0;k<=34;k++){sideView(D,k/34,S.spec,view);const near=Math.abs(view[0]*H-x);if(near<.32*H+.3){top=Math.max(top,view[1]*H);low=Math.min(low,view[1]*H);}}out.top=top<-8?0:top;out.low=low>8?0:low;return out;}
 export function createDuckCamera(){
  const w={top:0,low:0};let k=0,under=false,veil=0,phase:0|1|2=0,way=1,from=0,ez=0,look=0,held=0;const eye=[0,0,0,1,0,0];/* your own eyes when you went down: place from the board, direction */
- const L={/** 0..1 on its way under. */get k(){return k;},get under(){return under;},/** 0..1 how much of the glass is washed over; `clearing` = it is running off again; `way` 1 down, -1 up. */get veil(){return veil;},get clearing(){return phase===2;},get way(){return way;},
+ const L={/** 0..1 on its way under. */get k(){return k;},get under(){return under;},/** 0..1 how much of the glass is washed over; `clearing` = it is running off again; `way` 1 down, -1 up. */get veil(){return veil;},get clearing(){return phase===2;},get way(){return way;},/** The water line after the change of sides, 0..1 (duckWater.ts createVeil). */get line(){return phase===2?Math.min(1,from/DUCK_LENS.line):1;},
   /** Changes `C` in place. `floor` = height of the sea floor (negative). `ready` = the underwater picture is built; until then the lens stays above. */
   update(C:View,S:State,dt:number,aspect:number,reduced:boolean,floor:number,ready:boolean){
    const K=S.duck,H=S.spec.H,dir=S.spec.dir,tall=aspect<.8,P=S.pos,duck=S.phase==='duck',gone=goneOf(H);
