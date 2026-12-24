@@ -8031,3 +8031,16 @@ The fifth camera choice (lib/surf/rideShot.ts) reuses the duck dive's scene whil
 ## Surf water, lip edge and spray (Dec 23 2026, branch surf-water, not deployed)
 
 The see-through ribbon under the lip (surf-mist) is replaced by an uneven edge in the wave's own mesh and by spray inside the existing `surf-drops` draw; no draw was added. Mist and tufts at the lip use one texture look-up and no lighting. Bare water on the Mac GPU at 390x760, ratio 2, phone tier, against 374c94b99, one run: tunnel +44 %, beach +43 % (before this change +39 % and +38 %). The +35 % goal is not reached, and nothing was measured on an iPhone.
+
+## Detailed sea creatures (Dec 23 2026, `?sea_surf=1`, OFF by default, branch `creatures-1`, not deployed, no phone test)
+
+Owner: "the whale looks flat and doesn't look right", "make sure these sea creatures look detailed". Whale shark, humpback, manta (and the eagle / sting rays that share its shape) and the reef sharks get new shapes, paint, light and movement;
+turtles, fish and jellies keep their shapes and get the same water over them. The texts, finds, rides and loops are the ones they were: the rays' coaching ideas still come from `seaLifeAreas.ts`.
+- **Files:** `lib/graphics/seaCreatures.ts` (the holder, in the game's code), `seaCreaturesKit.ts` (everything else: a lazy piece, about 13 KB gzip, asked for by the island's code only with the switch on; nothing in the first download). If the download fails the old animals stay.
+- **Switch off:** old geometry, programs and movement (`tests/sea-creatures.cjs` pins them; the kit is never asked for).
+- **Draws:** never more than before; the reef sharks lose one per region (fins and body are one mesh). No textures (the sea's own two pictures are read again). No skinning: the spine bends in the vertex shader; per animal the processor writes one matrix and 8 numbers.
+- **Triangles, near / far (before):** whale shark 2616 / 208 (340), humpback 3292 / 264 (296), manta 1284 / 70 (92), reef shark 648 / 100 (266 with fins). Whales melt into the far shape between 48 and 70 m, mantas and sharks between 24 and 36 m, each by its own distance;
+  a school further than 64 m from the player sends only the far half. **Heat tiers 2-4: far shapes only, no more triangles than before.** Tiers 0-1: at most about +5.5k in a view with a whale and two mantas, +2.9k beside the causeway's six sharks.
+- **Fragment cost:** more maths per pixel than the old paint and three texture reads under water, on the few pixels an animal covers. A whale beside a swimmer can fill half a phone: that is the case to measure.
+- **Not known:** heat on an iPhone. All numbers are from a Mac.
+- **Tools:** `scripts/surf/creature-lab.cjs` (close-ups, no Next build), `scripts/surf/creature-game.cjs` (these animals laid into a running game).

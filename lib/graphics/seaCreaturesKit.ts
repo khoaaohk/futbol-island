@@ -361,7 +361,7 @@ export function creatureMaterial(kind:CreatureKind,u:CreatureUniforms):T.MeshBas
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;'+SEA_VEIL_VERTEX_HEAD+VERT_HEAD+extra+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:reef?REEF_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+SEA_VEIL_VERTEX+(many?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':''));
-  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;uniform vec3 uSf[20];uniform sampler2D uSfSea,uSfRip;uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}\n${spotFn}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:reef?REEF_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:reef?`.034,${C('rsFlank')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,many?'.06':'.20'));
+  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;uniform vec3 uSf[20];uniform sampler2D uSfSea,uSfRip;uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}\n${spotFn}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:reef?REEF_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:reef?`.034,${C('rsFlank')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,many?'.06':shark?'.18':'.07'));
  };
  m.customProgramCacheKey=()=>'sea-creature-1-'+kind;return m;
 }
@@ -406,7 +406,7 @@ export function whaleActor(kind:'whale-shark'|'humpback',seed:number,mesh:T.Mesh
     u.uCr.value.z=clock*.42+.5*Math.sin(clock*.19);
     if(hump){age+=dt;for(const b of HUMP_DAY.blows)if(before<b&&t>=b&&rise<.5){age=0;pose.blow=true;}u.uCr.value.y=age;}
    }
-   const swell=bob*Math.sin(clock*.33+seed);let want=mean+swell,pitch=0,arch=0,strength=hump?.62:.6;
+   const swell=bob*Math.sin(clock*.33+seed);let want=mean+swell,pitch=0,arch=0,strength=hump?.62:.78;
    if(!hump){const k=ease(SHARK_DAY.rise[0],SHARK_DAY.rise[1],t)*(1-ease(SHARK_DAY.sink[0],SHARK_DAY.sink[1],t));want+=(SHARK_DAY.back+.05*Math.sin(clock*.9)-want)*k;}
    else{const D=HUMP_DAY,dn=ease(D.down[0],D.down[1],t),lv=ease(D.level[0],D.level[1],t),sl=ease(D.slip[0],D.slip[1],t),up=ease(D.up[0],D.up[1],t);
     for(const b of D.blows)want-=.2*ease(b-1.6,b-.2,t)*(1-ease(b+.8,b+3,t));
