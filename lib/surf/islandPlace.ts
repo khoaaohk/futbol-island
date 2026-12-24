@@ -9,6 +9,7 @@ import * as T from 'three';
 import {POINT,POINT_ARRIVAL,BEACH_ARRIVAL,SURF_NORTH} from './islandArea';
 import {bestLine,type Visit} from './islandSeam';
 import styles from '../../components/surf/SurfIsland.module.css';
+import {createEdge} from './islandEdge';
 import {createSurfTrigger} from './islandTrigger';
 import {SPOTS,SOLID,ballGeometry,pointGeometry,pointMaterial,seaGeometry,seaMaterial} from './islandLook';
 import {registerLandableDeck} from '../town/landableDecks';
@@ -29,7 +30,7 @@ export function stretchOcean(scene:T.Object3D):boolean{const o=scene.getObjectBy
  /* the sheet lies on its back: its +y is north */o.geometry=n;o.position.z-=SURF_NORTH/2;o.userData.surfNorth=true;o.updateMatrix();o.updateMatrixWorld(true);g.dispose();return true;}
 
 export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
- const {scene,obs}=ports,offDeck=registerLandableDeck({id:'surf-point',x:POINT.x,z:POINT.z,w:POINT.w,d:POINT.d,yaw:0,height:POINT.y,floating:true}),places=DISTRICTS as unknown as Record<string,{name:string;subtitle:string;x:number;z:number}>;
+ const edge=createEdge(),{scene,obs}=ports,offDeck=registerLandableDeck({id:'surf-point',x:POINT.x,z:POINT.z,w:POINT.w,d:POINT.d,yaw:0,height:POINT.y,heightAt:edge.height,floating:true}),places=DISTRICTS as unknown as Record<string,{name:string;subtitle:string;x:number;z:number}>;
  places.surf={name:'The Point',subtitle:'',...POINT_ARRIVAL};places['surf-beach']={name:'North Beach',subtitle:'',...BEACH_ARRIVAL};
  const mine=SOLID.map(s=>({...deckToWorld(s.x,s.z),w:s.w,d:s.d,...(s.r?{cornerRadius:s.r}:{})}));obs?.push(...mine);
  stretchOcean(scene);
@@ -59,7 +60,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const label=()=>{if(surf)surf.textContent=opening&&!room?.inside?performance.now()-since<250&&load==='ready'?'Surf':'Getting your board…':load==='fail'?'Try again':'Surf';};
  const pill=(c:SandPromptArgs,name:string,text:string,aria:string,go:()=>void)=>{const host=c.ui<HTMLElement>('[data-cafe-go]')?.parentElement;if(!host)return null;const b=document.createElement('button');b.type='button';b.className='store-enter-prompt';b.setAttribute(name,'');b.setAttribute('aria-label',aria);b.textContent=text;b.hidden=true;b.addEventListener('click',go);host.appendChild(b);return b;};
  const show=(c:SandPromptArgs,b:HTMLButtonElement|null,on:boolean,s:{x:number;z:number},up:number)=>{if(!b)return;let hidden=!on;if(on){const w=deckToWorld(s.x,s.z);at.set(w.x,POINT.y+up,w.z).project(c.camera);hidden=at.z<-1||at.z>1;if(!hidden)c.place(b,Math.max(75,Math.min(c.width-75,(at.x+1)*c.width/2)),Math.max(90,Math.min(c.height-160,(1-at.y)*c.height/2)));}c.hide(b,hidden);};
- slot.s=c=>{if(room?.inside)return null;const t=performance.now();const dt=(t-seen)/1000,moved=Math.hypot(c.x-px,c.z-pz);
+ slot.s=c=>{if(room?.inside)return null;edge.at(c.x,c.z);const t=performance.now();const dt=(t-seen)/1000,moved=Math.hypot(c.x-px,c.z-pz);
   if(t>=next){next=t+CHECK_MS;seen=t;px=c.x;pz=c.z;near=Math.hypot(px-POINT.x,pz-POINT.z);standing=c.onFoot&&Math.abs(px-POINT.x)<=POINT.w/2&&Math.abs(pz-POINT.z)<=POINT.d/2;place.visible=near<SEE||pz<-150;deck.visible=ball.visible=near<SEE;
    if(load==='idle'&&want(px,pz,dt,onLand(px,pz)&&!standing)&&!slow())void fetchGame();
    /* the programs and the water are made while you walk about the deck, so the tap answers at once; given back when you are gone */

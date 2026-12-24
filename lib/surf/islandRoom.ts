@@ -104,15 +104,15 @@ export function createSurfRoom(o:SurfRoomPorts){
   else if(state.phase==='play'&&lastDraw&&guard(now-lastDraw)){const next=RATIOS.find(r=>r<level-.01);if(next){level=next;setRatio(next);stats.ratio=next;inner(0);}}
   lastDraw=state.phase==='play'?now:0;};
  /* The first drawing of the ride costs a third of a second (programs, pictures and points go to the graphics chip). It is made ahead, one
-    part a frame, into a tiny picture nobody sees, while the player walks about the deck. */
- let warm:T.Object3D[]|null=null,tiny:T.WebGLRenderTarget|null=null,small:T.FramebufferTexture|null=null;
+    part a frame, into 2 x 2 points of the real picture (its own format, or the chip builds everything again), under the island's frame that follows. */
+ let warm:T.Object3D[]|null=null,small:T.FramebufferTexture|null=null;
  const piece=()=>{if(!linked)return false;warm??=[...world.scene.children.filter(c=>!(c as T.Light).isLight&&c!==isle.group),quad];const c=warm.shift();if(!c)return isle.step();
-  tiny??=new T.WebGLRenderTarget(48,48,{samples:4});const target=renderer.getRenderTarget();renderer.setRenderTarget(tiny);
-  try{if(c===quad){small=new T.FramebufferTexture(8,8);renderer.setRenderTarget(null);renderer.copyFramebufferToTexture(small,zero);renderer.setRenderTarget(tiny);const was=mat.uniforms.t.value;mat.uniforms.t.value=small;face.render(flat,flatCam);mat.uniforms.t.value=was;}
+  const target=renderer.getRenderTarget();renderer.setRenderTarget(null);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);
+  try{if(c===quad){small=new T.FramebufferTexture(8,8);renderer.copyFramebufferToTexture(small,zero);const was=mat.uniforms.t.value;mat.uniforms.t.value=small;face.render(flat,flatCam);mat.uniforms.t.value=was;}
    else{const seen=world.scene.children.map(k=>k.visible),culled:T.Object3D[]=[];for(const k of world.scene.children)if(!(k as T.Light).isLight)k.visible=k===c&&seen[world.scene.children.indexOf(k)];c.traverse(k=>{if(k.frustumCulled){k.frustumCulled=false;culled.push(k);}});
     try{face.render(world.scene,world.camera);}finally{world.scene.children.forEach((k,i)=>{k.visible=seen[i];});for(const k of culled)k.frustumCulled=true;}}}
-  catch(e){console.error('surf: warm',e);}finally{renderer.setRenderTarget(target);}
-  if(!warm.length){tiny.dispose();tiny=null;small?.dispose();small=null;}return false;};
+  catch(e){console.error('surf: warm',e);}finally{renderer.setScissorTest(false);renderer.setRenderTarget(target);}
+  if(!warm.length){small?.dispose();small=null;}return false;};
  let lastDraw=0,leaving=false;
  const visit=():Visit|null=>visitOf(ride.best());
  /** Another time of day while riding: sky, water, lamps and the island's picture follow at once. */
@@ -121,7 +121,7 @@ export function createSurfRoom(o:SurfRoomPorts){
  const seen=()=>{if(document.hidden&&state.phase==='play'){world.stop();set({paused:true});}};
  const resize=()=>{requestAnimationFrame(()=>{if(state.phase==='gone'||state.phase==='ready')return;world.resize();shot?.dispose();shot=null;if(state.phase==='play')inner(0);});};
  function give(){/* the renderer, the page and the keys are the island's again */restore?.();restore=null;css?.remove();css=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');SAND.i=false;freeTurn?.();freeTurn=null;removeEventListener('resize',resize);removeEventListener(SET_TIME_EVENT,timeEvent);document.removeEventListener('visibilitychange',seen);root?.unmount();root=null;host?.remove();host=null;}
- function drop(){still?.dispose();still=null;tiny?.dispose();small?.dispose();unhook();isle.dispose();ride.dispose();shot?.dispose();shot=null;mat.dispose();quad.geometry.dispose();delete (window as unknown as {__surfRide?:unknown}).__surfRide;}
+ function drop(){still?.dispose();still=null;small?.dispose();unhook();isle.dispose();ride.dispose();shot?.dispose();shot=null;mat.dispose();quad.geometry.dispose();delete (window as unknown as {__surfRide?:unknown}).__surfRide;}
  function finish(){if(state.phase==='gone')return;set({phase:'gone'});world.stop();const best=visit();back();/* they stand on the deck, facing the sea they came from */if(body&&hops)body.rotation.y=yawOf(o.start.x-stood.x,o.start.z-stood.z);give();/* the last picture is the island's own, from its own camera */try{renderer.setRenderTarget(null);renderer.render(island,town);}catch(e){console.error('surf: last picture',e);}
   const c=cover;cover=null;c?.();drop();o.onClosed(best);}
  const room={state,stats,ride,time,/** One piece of the island's picture, inside the island's frame before it draws. */get seenIsland(){return isle.fresh;},picture:piece,retake(){isle.again();},get view(){return view;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
