@@ -12,6 +12,7 @@ export function createCoach(){
  const did=new Set<string>(),shownTips=new Map<string,number>(),real=[0,0,0];let later='',laterAt=0;
  let line='',falls=0,until=0,strength=0,football=0,rides=0,tunnels=0,held=0,turns=0,soft=0,airs=0,closes=0,balls=0,level=0,best=0,told=0,grown=false,moved=false,talked=false;const duck=createDuckCoach();// DUCK hook
  const say=(now:number,text:string,seconds:number,power=1)=>{if(now<until&&power<strength)return;if(text===line&&now<until)return;line=text;until=now+seconds;strength=power;};
+ let lowTips=0,lowAt=-1;
  return{get line(){return line;},get football(){return football;},
   event(e:RideEvent,S:State,k=1){const t=S.time;{const d=duck.event(e,S);if(d)say(t,d[0],d[1],d[2]);}// DUCK hook
    if(e==='missed')say(t,S.missed>=1?'That one got away. Watch this one!':'Hold to paddle',3,3);
@@ -22,7 +23,7 @@ export function createCoach(){
    else if(e==='foamNear')say(t,'Let go! Shoot out!',2,6);
    else if(e==='tunnelOut')say(t,`${S.lastTube.toFixed(1)} seconds in the tunnel!`,2.8,6);
    else if(e==='fall')say(t,++falls%4===0?'Everybody falls. Up, and the next ball!':S.cause==='air'?'Finish the trick before the water':S.cause==='lip'?'Stay close to the wave':'Let go a bit sooner',2.6,8);
-   else if(e==='sit'){rides++;talked=false;until=Math.min(until,t+.4);const n=S.lastScore,first=n>best;if(n>0&&n!==told){line='';until=0;say(t,`${n.toLocaleString('en-US')} points${first&&best>0?'. Your best ride!':first?' for your first ride!':'.'}`,2.6,3);told=n;}best=Math.max(best,n);grown=S.level>level;level=S.level;}
+   else if(e==='sit'){rides++;talked=false;until=Math.min(until,t+.4);const n=S.lastScore,first=n>best;if(n>0&&n!==told){line='';until=0;say(t,`${n.toLocaleString('en-US')} points${first&&best>0?'. Your best ride!':first?' for your first ride!':'.'}${S.result.high>=1.5?` ${S.result.highBest&&rides>1?'Your highest jump':'Highest jump'}: ${S.result.high.toFixed(1)} m!`:''}`,3.2,3);told=n;}best=Math.max(best,n);grown=S.level>level;level=S.level;}
    else if(e==='kickout')say(t,'Out over the back. Nice ride!',2.4,5);
    else if(e==='closing'){if(closes++<4)say(t,'It closes ahead! Go fast, stay low!',1.7,4);}
    else if(e==='made'){if(closes<6)say(t,'You made it through!',1.5,3);}
@@ -32,7 +33,7 @@ export function createCoach(){
    else if(e==='spin'||e==='flip'||e==='juggle')did.add(e);
    else if(e==='bicycle'){did.add('juggle');did.add('bicycle');}
    else if(e==='trick'){const n=S.air.name;if(n.includes('Grab'))did.add('grab');/* the same move on the pitch, now and then, once the points have been read */const m=n.includes('Overhead')?0:n.includes('Juggle')?1:/^\d/.test(n)?2:-1;if(m>=0&&real[m]++%3===0){const l=MOVES[m];later=l[(real[m]-1)/3%l.length];laterAt=t+1.8;}}
-   else if(e==='land')if(k>.5){if(S.air.combo<2)say(t,'Clean landing!',1.2,6);}else{later=S.air.held?'Wobbly! Let go of the board before the water.':'Wobbly! Finish the trick a bit sooner.';laterAt=t+(S.air.name?1.5:0);}
+   else if(e==='land')if(k>.5){/* the height comes from the way down: said a few times, when a jump was low */if(S.airTop<.3*S.spec.H&&S.airTop<1.6&&S.spec.H>2&&lowTips<3&&airs>lowAt+1){lowTips++;lowAt=airs;later='Low jump. Drop down first for speed!';laterAt=t+(S.air.name?1.6:.2);}else if(S.slam>.6)say(t,'Hard landing! Point the nose down.',1.6,6);else if(S.air.combo<2)say(t,S.airTop>4?'What a jump!':'Clean landing!',1.2,6);}else{later=S.air.held?'Wobbly! Let go of the board before the water.':'Wobbly! Finish the trick a bit sooner.';laterAt=t+(S.air.name?1.5:0);}
    else if(e==='ballComing')say(t,'Ball! Stay level to catch it.',1.6,5);
    else if(e==='touch')say(t,balls++<3?'Good touch! Wait for a raised arm.':'Good touch!',1.8,5);
    else if(e==='ready'){if(balls<5)say(t,'Arm up! Pass now!',1.3,5);}

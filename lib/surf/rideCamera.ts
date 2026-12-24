@@ -142,9 +142,9 @@ export function createRideCamera(sea:(x:number,z:number,S:State)=>number=()=>0){
    // A fall seen from your own eyes begins with the lens in your head: it looks on ahead until it has backed off far enough to see you, never straight down at empty water.
    if(S.phase==='fall'&&!cut){const near_=1-ease((Math.hypot(P.x-C.x,P.y+.3-C.y,P.z-C.z)-1)/1.3);if(near_>0){const q=k(3);hx_+=(0-hx_)*q;hy_+=(-.22-hy_)*q;hz_+=(dir*.975-hz_)*q;/* from where you were looking */tx=mix(tx,hx_,near_);ty=mix(ty,hy_,near_);tz=mix(tz,hz_,near_);const l2=1/(Math.hypot(tx,ty,tz)||1);tx*=l2;ty*=l2;tz*=l2;}}
    fit+=(tight-fit)*k(tight>fit?(deep>.5?18:9):deep>.5?5:3);
-   if(cut||snap_){dx=tx;dy=ty;dz=tz;}else{const g=k(wE>.5?16:S.phase==='fall'?18:mix(mix(9+9*close,20,wS),24,wA));let vx=dx+(tx-dx)*g,vy=dy+(ty-dy)*g,vz=dz+(tz-dz)*g;const m=1/(Math.hypot(vx,vy,vz)||1);vx*=m;vy*=m;vz*=m;
-    const turn=Math.acos(clamp(vx*dx+vy*dy+vz*dz,-1,1)),most=(CAMERA.swing+1.5*wE+.8*wS+(S.phase==='fall'?2.6:0))*dt;if(turn>most){const f=most/turn;vx=dx+(vx-dx)*f;vy=dy+(vy-dy)*f;vz=dz+(vz-dz)*f;const e=1/Math.hypot(vx,vy,vz);vx*=e;vy*=e;vz*=e;}dx=vx;dy=vy;dz=vz;}
-   {const f=Math.hypot(dx,dz)||1,have=Math.atan2(dy,f),a=inRoom(have,S,.07);if(a!==have&&!cut){const m=CAMERA.swing*dt,c0=have+clamp(a-have,-m,m),c=Math.cos(c0)/f;dx*=c;dz*=c;dy=Math.sin(c0);}}
+   let used=0;if(cut||snap_){dx=tx;dy=ty;dz=tz;}else{const g=k(wE>.5?16:S.phase==='fall'?18:mix(mix(9+9*close,20,wS),24,wA));let vx=dx+(tx-dx)*g,vy=dy+(ty-dy)*g,vz=dz+(tz-dz)*g;const m=1/(Math.hypot(vx,vy,vz)||1);vx*=m;vy*=m;vz*=m;
+    const turn=Math.acos(clamp(vx*dx+vy*dy+vz*dz,-1,1)),most=(CAMERA.swing+1.5*wE+.8*wS+(S.phase==='fall'?2.6:0))*dt;if(turn>most){const f=most/turn;vx=dx+(vx-dx)*f;vy=dy+(vy-dy)*f;vz=dz+(vz-dz)*f;const e=1/Math.hypot(vx,vy,vz);vx*=e;vy*=e;vz*=e;}dx=vx;dy=vy;dz=vz;used=Math.min(turn,most);}
+   {const f=Math.hypot(dx,dz)||1,have=Math.atan2(dy,f),a=inRoom(have,S,.07);if(a!==have&&!cut){const m=Math.min(CAMERA.swing*dt,Math.max(.3*dt,5.2*dt-used))/* both turns together: never a jerk */,c0=have+clamp(a-have,-m,m),c=Math.cos(c0)/f;dx*=c;dz*=c;dy=Math.sin(c0);}}
    C.lx=C.x+dx;C.ly=C.y+dy;C.lz=C.z+dz;
    wide+=((reduced?0:clamp((S.v/S.spec.peelSpeed-1)*7,0,5)+into*5)-wide)*k(2.4);
    // Where the way in under the lip is narrow the lens comes close: then it opens, so board and bean fit.

@@ -28,7 +28,8 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
  const names:string[]=[];
  return{air:A,/** What the last clean landing was made of. */names,
   newRide(){seen.clear();lastOne='';A.combo=0;A.tricks=0;A.kinds=0;A.name='';A.points=0;A.spin=A.flip=A.grab=A.tap=A.bike=A.tuck=A.turn=A.over=0;A.mode=0;},
-  start(i:RideInput){spinTo=flipTo=vs=vf=0;A.spin=A.flip=0;A.mode=0;A.near=0;home=Math.hypot(i.x,i.y)<.35;lastX=0;lastY=1;rest=0;own=false;grabbed=0;touches=0;beat=0;struck=false;A.name='';A.points=0;sign=-1;},
+  /** `carve`: how fast the board was turning as it left the lip; it goes on turning a little. */
+  start(i:RideInput,carve=0){spinTo=flipTo=vf=0;vs=clamp(carve*.5,-2.5,2.5);A.spin=A.flip=0;A.mode=0;A.near=0;home=Math.hypot(i.x,i.y)<.35;lastX=0;lastY=1;rest=0;own=false;grabbed=0;touches=0;beat=0;struck=false;A.name='';A.points=0;sign=-1;},
   /** `left`: seconds until the water. */
   step(i:RideInput,dt:number,left:number,level:number){
    const m=Math.hypot(i.x,i.y);if(m<.35)home=true;
@@ -40,7 +41,7 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
     else if(x&&Math.abs(spinTo-A.spin)<.5&&left>.42){spinTo-=x*PI;say('spin',.7);}}// kept there: the next half turn, only while there is time for it
    // Turn: as fast as it takes to be round in time, up to a limit.
    const late=TRICK.hurry+(level<1?.7:0),run=(to:number,at:number,v:number,top:number)=>{const e=to-at,most=clamp(Math.abs(e)/Math.max(.06,left-.1),top,top*late),want=clamp(e*11,-most,most);return v+(want-v)*(1-Math.exp(-dt*18));};
-   vs=run(spinTo,A.spin,vs,TRICK.spin);vf=run(flipTo,A.flip,vf,TRICK.flip);A.spin+=vs*dt;A.flip+=vf*dt;A.turn=clamp(vs/TRICK.spin,-1,1);A.over=clamp(-vf/TRICK.flip,-1,1);
+   vs=run(spinTo,A.spin,vs,TRICK.spin*(.88+.4*Math.min(1,A.grab+.6*A.tuck))/* pulled in you turn faster, open slower */);vf=run(flipTo,A.flip,vf,TRICK.flip);A.spin+=vs*dt;A.flip+=vf*dt;A.turn=clamp(vs/TRICK.spin,-1,1);A.over=clamp(-vf/TRICK.flip,-1,1);
    // Grab: the button, or a thumb that lies still; a resting thumb lets go by itself in time, a held button is yours to let go.
    rest=i.touch&&m<.3?rest+dt:0;own=i.hold;const g=own||rest>TRICK.rest&&left>.24?1:0;A.grab+=(g-A.grab)*(1-Math.exp(-dt*14));if(A.grab>.6)grabbed+=dt;
    A.tuck+=((Math.abs(flipTo-A.flip)>.6?1:Math.abs(spinTo-A.spin)>.6?.55:0)-A.tuck)*(1-Math.exp(-dt*12));
@@ -53,9 +54,9 @@ export function createTricks(say:(e:RideEvent,k:number)=>void){
    A.tap+=(foot-A.tap)*(1-Math.exp(-dt*40));
    rename();},
   /** On the water: `q` 2 clean, 1 wobbly, 0 a fall; `p` points of the tricks before height and combo. */
-  land(level:number,out:{q:number;p:number;again:boolean}){
+  land(level:number,out:{q:number;p:number;again:boolean},slam=0/* a hard landing from high up forgives less */){
    const es=Math.abs(A.spin-Math.round(A.spin/PI)*PI),ef=Math.abs(A.flip-Math.round(A.flip/(2*PI))*2*PI),e=Math.max(es,ef);
-   let q=e<TRICK.clean?2:e<TRICK.wobbly?1:0;if(q===2&&own&&level>0)q=1;if(q===0&&level<1)q=1;if(q)A.flip-=Math.round(A.flip/(2*PI))*2*PI;/* the last bit is put right on the water, see settle */if(A.mode)A.mode=3;
+   const strict=1-(level?.4:0)*slam;let q=e<TRICK.clean*strict?2:e<TRICK.wobbly*strict?1:0;if(q===2&&own&&level>0)q=1;if(q===0&&level<1)q=1;if(q)A.flip-=Math.round(A.flip/(2*PI))*2*PI;/* the last bit is put right on the water, see settle */if(A.mode)A.mode=3;
    const half=Math.round(Math.abs(A.spin)/PI),l=parts();let p=0;A.fresh=false;names.length=0;
    for(const n of l){const key=n[0]==='J'?'Juggle':n,times=seen.get(key)??0;p+=WORTH(n,half,grabbed,touches)*(times?Math.max(.1,.4-.12*times):1.7);if(q===2){seen.set(key,times+1);names.push(key);if(!times)A.fresh=true;}}
    A.kinds=seen.size;const all=l.join();if(q===2&&l.length){A.combo=A.fresh?A.combo+1:Math.max(1,A.combo);A.tricks++;}else if(q<2)A.combo=0;out.again=all===lastOne||!A.fresh;lastOne=all;way=A.spin<0?-1:1;A.q=q;A.held=own;out.q=q;out.p=q===1?p*.3:q?p:0;},
