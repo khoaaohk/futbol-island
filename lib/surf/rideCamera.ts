@@ -87,7 +87,7 @@ export function createRideCamera(sea:(x:number,z:number,S:State)=>number=()=>0){
    {const need=Math.max(0,hill(De,x,S,.75)-14*close-y);lift=cut?need:need>lift?Math.min(need,lift+24*dt):Math.max(need,lift-(on&&S.phase!=='paddle'?20:7)*dt);y+=lift;}// waiting: down again softly, also when that wave has gone
 
    // Paddling into a wave the lens still floats up with it; only once you stand it sinks to its place behind you.
-   up=cut?0:S.phase==='sit'||S.phase==='paddle'||S.phase==='kickout'?Math.max(0,up-dt/1.5):Math.min(1,up+dt/1.15);const u=ease(up);
+   up=cut?0:S.phase==='sit'||S.phase==='duck'/* DUCK hook */||S.phase==='paddle'||S.phase==='kickout'?Math.max(0,up-dt/1.5):Math.min(1,up+dt/1.15);const u=ease(up);
    if(u<1){const h=swell(x,De,S)+sea(x,z,S);if(S.waveNo!==waveNo||cut){carry=cut?0:float_-h;waveNo=S.waveNo;}/* the next wave takes over without a step */carry*=Math.exp(-dt*.9);float_=cut?h:float_+(h+carry-float_)*k(30);y=mix(float_,y,u);}
    y=Math.max(y,.4);
    if(wE>0){// the surfer's own eyes: over the front foot, the nose of the board and the hand in the lower part of the picture. A flip turns the board, never the world.

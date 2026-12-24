@@ -44,7 +44,7 @@ export function buildSurfSound(c:BaseAudioContext){
   sea(b:AudioBuffer){const s=c.createBufferSource(),g=gain(0,bed);s.buffer=b;s.loop=true;s.loopStart=SEA_FROM;s.loopEnd=SEA_FROM+SEA_LONG;s.connect(g);s.start(0,SEA_FROM);to(g.gain,2.2,1.2);to(bedNoise.gain,.25,1.2);sources.push(s);},
   level(v:number,s=.08){to(out.gain,v,s);},
   /** The state of the ride, about ten times a second. */
-  set(S:Pick<State,'phase'|'v'|'tube'|'carve'|'foamNear'|'cover'|'paddling'|'spec'|'airH'>){const M=SURF_MIX,on=S.phase==='ride'||S.phase==='popup'||S.phase==='kickout'||S.phase==='lift',fast=on||S.phase==='air'?clamp((S.v/S.spec.peelSpeed-.5)/1.2):0,t=S.tube,under=S.cover>.5?1:0;
+  set(S:Pick<State,'phase'|'v'|'tube'|'carve'|'foamNear'|'cover'|'paddling'|'spec'|'airH'>){const M=SURF_MIX,on=S.phase==='ride'||S.phase==='popup'||S.phase==='kickout'||S.phase==='lift',fast=on||S.phase==='air'?clamp((S.v/S.spec.peelSpeed-.5)/1.2):0,t=S.tube,under=S.cover>.5||(S as Partial<State>).duck?.k!>.35/* DUCK hook */?1:0;
    to(curtain.frequency,under?320:14000*Math.pow(.05,t),.12);to(bed.gain,M.bed*(1-.55*t)*(on?.7:1),.4);
    to(rush.gain,(on?M.rush*(.3+.7*fast)*(1-.5*t):S.phase==='air'?M.rush*.55:0)*(1+.09*Math.max(0,S.spec.H-2.3)),.12);to(air.frequency,520+900*fast,.15);
    to(rail.gain,on?M.rail*S.carve*S.carve:0,.05);to(hush.gain,M.hush*t*(1-under),t>.5?.25:.09);to(foam.gain,M.foam*S.foamNear,.18);},
