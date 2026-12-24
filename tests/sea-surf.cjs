@@ -1,0 +1,32 @@
+// SEA-SURF (Dec 23 2026, `?sea_surf=1`, off): the surf's water on the island's ocean (lib/graphics/seaSurfText.ts). Run: node tests/sea-surf.cjs
+// 1. Off: the ocean's and the strip's programs are byte for byte those of the switch-less build; the text is never imported statically. 2. On: every splice hits, braces balance, no lamp, no tone mapping.
+// 3. Cost of the WHOLE fragment program (tests/glsl-program-cost.cjs), path by path: maths not above the shipped sea, + 15 % at the most over the deck's reef; texture reads pinned. 4. The clocks wrap, the colours are the surf's.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),T=require('three');
+const {createLoader}=require('./summit-harness.cjs'),G=require('./glsl-program-cost.cjs'),{dropIf}=require('./water-tropical-glslcost.cjs');
+const src=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),hash=s=>crypto.createHash('sha1').update(s).digest('hex').slice(0,12);
+let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
+function programs(on){const had=globalThis.window;globalThis.window={location:{search:'?look=comic&grade=2',hostname:'localhost'},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false}),localStorage:{getItem:()=>null,setItem(){},removeItem(){}}};
+ try{const load=createLoader();if(on)load('lib/graphics/seaSurf.ts').SEA_SURF.m=load('lib/graphics/seaSurfText.ts');const W=load('lib/graphics/waterSurface.ts'),S=load('lib/graphics/islandShore.ts');
+  const run=(m,lib)=>{const s={uniforms:{},vertexShader:T.ShaderLib[lib].vertexShader,fragmentShader:T.ShaderLib[lib].fragmentShader};m.onBeforeCompile(s);return {v:s.vertexShader,f:s.fragmentShader,key:m.customProgramCacheKey(),u:s.uniforms};};
+  const o=new T.MeshStandardMaterial({map:new T.Texture()});W.patchOceanMaterial(o);return {ocean:run(o,'physical'),strip:run(S.shoreWaterMaterial(null),'lambert'),load,W};}finally{globalThis.window=had;}}
+const off=programs(false),on=programs(true),sum=p=>hash(p.v+p.f+p.key);
+if(process.argv.includes('--print')){console.log(sum(off.ocean),sum(off.strip));process.exit(0);}
+ok('off: byte for byte the shipped programs; nothing of it in the first download but the hand-over',()=>{
+ assert.equal(sum(off.ocean),'da38a2e1e971');assert.equal(sum(off.strip),'d959f706191d');
+ const h=src('lib/graphics/seaSurf.ts');assert(h.length<1200&&/import\('\.\/seaSurfText'\)/.test(h));for(const f of ['waterSurface','islandShore','islandSea'])assert(!/seaSurfText/.test(src(`lib/graphics/${f}.ts`)),f);
+ const {seaSurfWanted:w}=off.load('lib/graphics/seaSurf.ts');assert(!w('')&&!w('?surf=1')&&w('?surf=1&sea_surf=1')&&!w('?sea_surf=1&lag=0')&&!w('?sea_surf=1&lag_islandsea=0'));});
+ok('on: every splice hits; no lamp, no tone mapping, no shadow in the ocean any more',()=>{const {f,v,key,u}=on.ocean;for(const s of [f,v]){let b=0;for(const c of s)b+=c==='{'?1:c==='}'?-1:0;assert.equal(b,0,'braces');}
+ assert(!/lights_fragment|tonemapping_fragment|directLight|irradiance|uSkyGlow\*/.test(f.slice(f.indexOf('void main'))));assert(key.endsWith('-isea-surf'));for(const k of ['uSf','uSfAt','uSfRip','uSfBed'])assert(u[k],k);assert(/vSeaA=vec4\(dot\(p,vec2/.test(v));});
+ok('cost, whole program: maths a / texture reads, shipped -> surf',()=>{
+ const fx=/if\(uSwimFx\.z>0\.\)/g,desk=/if\(uWaterDetail>1\.5\)/g,fish=/if\(uShore>/g,reach=/if\(reachS>0\.\)/g,det=/if\(uWaterDetail>\.5\)/g,glit=/if\(uSunGlitter>0\.\)/g,
+  near=/if\(pxS<1\.2&&uWaterDetail>\.5\)/g,mid=/if\(pxS<4\.\)/g,reef=/if\(see>\.03&&deck<60\.\)/g,lace=/if\(deck<9\.\)/g,crest=/if\(d<16\.0&&d>-\.5\)/g;
+ const P={open:[desk,reef,lace,crest],shore:[desk,reef,lace],hot:[desk,reef,lace,glit],still:[desk,reef,lace,glit,det,near],far:[desk,reef,lace,reach,mid,near],deck:[desk,crest],desktop:[reef,lace]};
+ const cost=(s,cuts)=>G.programCost(G.assemble(s,T.ShaderChunk),{HIGH_PRECISION:'',USE_FOG:'',USE_MAP:'',MAP_UV:'uv',TONE_MAPPING:'',OPAQUE:''},[fx,fish,...cuts]);
+ const READS={open:4,shore:4,hot:4,still:3,far:2,deck:5,desktop:5},bad=[];
+ for(const k in P){const a=cost(off.ocean.f,P[k]),b=cost(on.ocean.f,P[k]);console.log(`     ${k}: ${a.alu}/${a.tex} -> ${b.alu}/${b.tex} (${((b.alu/a.alu-1)*100).toFixed(0)} %)`);if(b.alu>a.alu*(k==='deck'?1.15:1.0)||b.tex>READS[k])bad.push(k);}
+ assert.deepEqual(bad,[]);});
+ok('the swell and the ripples start again without a jump when the water clock wraps; the colours are the surf game\'s',()=>{const X=on.load('lib/graphics/seaSurfText.ts'),wrap=on.W.WATER_WRAP;
+ for(const [,w] of X.SWELL_VERT.matchAll(/mod\(t\*([\d.]+),/g)){const n=+w*wrap/(2*Math.PI);assert(Math.abs(n-Math.round(n))<2e-3,w);}
+ const v=[...X.SURF_BASE.matchAll(/uWaterTime\*vec2\(([\d.]+),([\d.]+)\)/g)];assert.equal(v.length,2);for(const m of v)for(const w of m.slice(1))assert(Math.abs(w*wrap-Math.round(w*wrap))<4e-3,w);
+ const L=on.load('lib/surf/surfLight.ts').SURF_LIGHT;for(const mode of ['day','sunset','night']){X.setSeaSurf(mode);for(let i=0;i<9;i++)X.stepSeaSurf(.5);const u=X.SEA_SURF_UNIFORMS.uSf.value;['deep','body','shallow','low','mid','zenith','sunCol','foam','foamShade'].forEach((k,i)=>{const c=new T.Color(L[mode][k]);assert(Math.hypot(c.r-u[i].x,c.g-u[i].y,c.b-u[i].z)<1e-6,mode+' '+k);});assert.equal(u[12].x,L[mode].calm);}});
+if(failed){console.log(failed+' failed');process.exit(1);}console.log('sea-surf: all ok');
