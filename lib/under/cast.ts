@@ -21,7 +21,7 @@ import {SHOALS} from './shoals';
 import {ORIGIN} from './stretch';
 /** How far each is to be seen (m), and how near the lens may come to those that stand on the floor. */
 export const SEE:Record<CastKind,number>={turtle:62,dolphin:62,octopus:40,jelly:62,eagle:62,stingray:44,seahorse:22,moray:36,crab:24,angel:34,parrot:38,clown:18,lantern:34};
-const FIRM:Partial<Record<CastKind,number>>={octopus:1.0,stingray:.9,seahorse:.5,moray:.9,crab:.45};
+const FIRM:Partial<Record<CastKind,number>>={octopus:1.0,stingray:.9,seahorse:.5,moray:.9,crab:.45,jelly:.9};
 const ROOM:Partial<Record<CastKind,number>>={octopus:1.7,stingray:2.2,seahorse:.9,crab:1.2};
 /** How far a roamer's round may drift from home towards you (m). */
 const LEASH:Partial<Record<CastKind,number>>={turtle:18,dolphin:24,eagle:20,angel:13,parrot:15,lantern:9};
@@ -36,7 +36,7 @@ export function createCast(o:CastHost){
  const {U,tier}=o,group=new T.Group(),live=new Map<string,{e:CastEntry;a:Life;x:number;z:number;y:number;/** The middle of its round now (the animal reads it). */at:V3}>(),proto:T.Object3D[]=[],kept:{dispose():void}[]=[];group.name='under-cast';
  let lastAt:V3=[0,0,0];const make=(e:CastEntry):Life=>{const x=e.x-ORIGIN.x,z=e.z-ORIGIN.z,base={U,tier,floor:o.floor,seed:1+(Math.abs(Math.round(e.x*7+e.z*3))%97),...(e.n?{n:tier>1?Math.max(1,Math.ceil(e.n/2)):e.n}:{}),...(e.range?{range:e.range}:{})},f=o.floor(x,z),y=Math.min(-1.3,f+(e.up??0)),scale=(v:number)=>e.big?{scale:v*e.big}:{};let at:V3=[x,y,z];
   if(e.by){const p=o.find(e.by,x,z,e.by==='anemone'?14:9);if(p)at=e.by==='anemone'?[p.x,p.y+.55*p.s,p.z]:e.by==='rock'?[p.x+1.6*p.s,y,p.z+.6*p.s]:[p.x,y,p.z];}
-  else if(FIRM[e.kind]&&e.kind!=='moray'){const p=o.free(x,z,ROOM[e.kind]??1);at=[p.x,o.floor(p.x,p.z),p.z];}
+  else if(ROOM[e.kind]){const p=o.free(x,z,ROOM[e.kind]!);at=[p.x,o.floor(p.x,p.z),p.z];}
   lastAt=at;switch(e.kind){
    case'turtle':return createTurtle({...base,at,...scale(1.2)});case'dolphin':return createDolphins({...base,at});case'octopus':return createOctopus({...base,at,range:e.range??3.4,...scale(1.5)});
    case'jelly':{const n=Math.max(2,Math.round((e.n??6)*[1,.8,.5][tier])),w=e.wide??9,spots=Array.from({length:n},(_,i):JellySpot=>{const s=base.seed+i*3,X=x+(hash(s)-.5)*w,Z=z+(hash(s+1)-.5)*w;return [X,Math.min(-1.6,o.floor(X,Z)+(e.up??5)*.55+hash(s+2)*(e.tall??4)),Z,(.55+.75*hash(s+7))*(e.big??1),(Math.floor(hash(s+11)*3.99)) as 0|1|2|3];});o.shine(e.id,spots.map(q=>[q[0],q[1],q[2],JELLY_SHINE[q[4]].clone().multiplyScalar(.62)]));return createJellies({U,tier,spots,fine:3});}
@@ -71,7 +71,7 @@ export function createCast(o:CastHost){
    let on=false;for(const g of giants.values()){if(g.on)on=true;g.frame(dt,t,who,(x,z)=>o.here(x,z)?o.floor(x,z):null);}
    if(!on&&dt>0){rest-=dt;if(rest<0&&giants.size){const f=o.floor(who.x,who.z);if(f<-10.5&&who.y<-4.2&&who.y-f>1){const deep=f<-17,order:readonly GiantKind[]=deep?['whale-shark','manta','humpback']:['manta','whale-shark'];side=-side;giants.get(order[turn++%order.length])!.start(who,side);rest=26+18*hash(t);}else rest=3;}}},
   /** The lens goes round those that live on the floor. */
-  keepOff(p:{x:number;y:number;z:number}){for(const k of live.values()){const r=FIRM[k.e.kind];if(!r)continue;const m=k.a.group as T.InstancedMesh;if(!m.isInstancedMesh||!m.visible)continue;const a=m.instanceMatrix.array;for(let i=0;i<m.count;i++){const dx=p.x-a[i*16+12],dy=p.y-a[i*16+13]-r*.4,dz=p.z-a[i*16+14],d=Math.hypot(dx,dy,dz),R=1.45+r*.5;if(d<R&&d>.01){const w=(R/d-1)*.6;p.x+=dx*w;p.y+=Math.max(0,dy*w)+(R-d)*.3;p.z+=dz*w;}}}},
+  keepOff(p:{x:number;y:number;z:number}){for(const k of live.values()){const r=FIRM[k.e.kind];if(!r)continue;const m=(k.a.group as T.InstancedMesh).isInstancedMesh?k.a.group as T.InstancedMesh:k.a.group.children.find(c=>(c as T.InstancedMesh).isInstancedMesh) as T.InstancedMesh|undefined;if(!m?.visible)continue;const a=m.instanceMatrix.array;for(let i=0;i<m.count;i++){const dx=p.x-a[i*16+12],dy=p.y-a[i*16+13]-r*.4,dz=p.z-a[i*16+14],d=Math.hypot(dx,dy,dz),R=1.45+r*.5;if(d<R&&d>.01){const w=(R/d-1)*.6;p.x+=dx*w;p.y+=Math.max(0,dy*w)+(R-d)*.3;p.z+=dz*w;}}}},
   /** Nearest animal to the lens (pictures, tests). */
   nearest(){const c=U.uCam.value;let d=99,id='';for(const [k,v] of live)v.a.group.traverse(m=>{const i=m as T.InstancedMesh;if(!i.isInstancedMesh||!i.visible)return;const a=i.instanceMatrix.array;for(let n=0;n<i.count;n++){if(Math.hypot(a[n*16],a[n*16+1],a[n*16+2])<.05)continue;const q=Math.hypot(a[n*16+12]-c.x,a[n*16+13]-c.y,a[n*16+14]-c.z);if(q<d){d=q;id=k;}}});return{d,id};},
   dispose(){for(const id of [...live.keys()])drop(id);for(const s of shoals)s.dispose();for(const m of paints.values())m.dispose();for(const k of kept)k.dispose();for(const g of giants.values())g.dispose();}};}

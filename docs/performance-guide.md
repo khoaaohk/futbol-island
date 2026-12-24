@@ -8070,3 +8070,13 @@ turtles, fish and jellies keep their shapes and get the same water over them. Th
 - The processor writes one matrix and 8 numbers per animal; all 13 kinds awake at once take about .05 ms on this Mac and about 3 kB of short-lived boxed numbers a picture (no arrays or objects are made).
 - **Fragment cost:** more maths than the simple animals (irregular cells: 9 look-ups worked out, not read), on the pixels an animal covers. An animal that fills a phone's screen is the case to measure. Jellies look like glass without blending: the water behind is worked out in their own program.
 - **Not known:** heat on an iPhone; every number is from a Mac. Tests: `node tests/under-life.cjs`. Looking: `scripts/under/life-lab.cjs`.
+
+## The big sea with its animals, times of day and landmarks (Dec 24 2026, branch `under-life`, lab page only, not deployed, no phone test)
+
+- **Who is awake** (`lib/under/cast.ts`, places in `castList.ts`): at most 12 / 9 / 6 animals or schools by tier, one built a picture through the same one-job queue as the floor, let go about 26 m past sight. Shapes are shared between animals of a kind (`once`, `twin` in `life/kit.ts`). One of each kind is built and drawn behind the load, and kept, so no shader is compiled while you swim.
+- **Shoals** (`shoals.ts`, `life/shoal.ts`): one instanced mesh each, moved on the graphics chip; asleep out of sight. **Giants** (whale shark, humpback, manta): one at a time, their file (`life/giants.ts` with the island's own `seaCreaturesKit`) comes by `import()`.
+- **Caps unchanged**: 79k triangles / 42 draws. Worst seen on this Mac: tier 0 75.5k / 41, tier 1 60k / 39, tier 2 46k / 36. `weigh()` now counts instanced meshes by their real count.
+- **First tap**: `new AudioContext()` cost 60 to 80 ms inside "Dive in". `sound.prepare()` opens it suspended behind the load; only a touch resumes it. Tap now 0.3 ms; no gap over 19 ms in 5 Chrome runs and 1 WebKit run with cold shaders.
+- **Time of day**: three uniforms (`uKey`, `uFill`, `uBio`) and a table each for water and sky; no extra pass, no extra texture.
+- **Floor**: baked again with shells, boat pieces and sea grass ribbons (1068 kB gzip in all). Entering the lab page: about 75 kB floor, 543 kB scripts (three.js and the diver included, which the island already has), 20 kB picture = 638 kB; round 4 was 578 kB.
+- 60 s of flight at 18 m/s with 300 ms a file: no gap over 17 ms (this Mac). None of this says anything about iPhone heat.
