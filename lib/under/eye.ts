@@ -57,7 +57,7 @@ export function createEye(camera:T.PerspectiveCamera,S:SwimState,place:EyePlace)
    at(want,h+turn,pt,rise);bound(want,k,over);
    // still something in between: it comes closer, quickly in, slowly out
    const open=place.sight(me,want,.2,.10+.40*w),near=open>=1?1:Math.max(Math.min(1,(2.2+1.2*w)/Math.max(1,me.distanceTo(want))),open-.03);
-   pull=k1?E(pull,near,near<pull?11:1.4,dt):near;want.lerpVectors(me,want,pull);
+   pull=k1?E(pull,near,near<pull?(/* from over the water nothing is cut through: no rush */eye.y>roof?3:11):1.4,dt):near;want.lerpVectors(me,want,pull);
    // stiff on you: only its own way round is eased, never the way you go
    tryAt.set(want.x-S.x,want.y-S.y,want.z-S.z);if(k1){tryAt.sub(arm).multiplyScalar(1-Math.exp(-dt*9)).clampLength(0,16*dt);arm.add(tryAt);}else arm.copy(tryAt);eye.set(S.x+arm.x,S.y+arm.y,S.z+arm.z);
    /* below, under the ceiling at once; on the way in it is led there */dip=k1?E(dip,k>.9?1:0,shut?99:4,dt):k>.9?1:0;if(dip>.001)eye.y+=(ceil(eye.y)-eye.y)*dip;
