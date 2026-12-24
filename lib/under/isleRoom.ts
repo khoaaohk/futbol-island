@@ -25,7 +25,7 @@ import {createRise,DIP,ease,freeSpot,glass,ORIGIN,round,SEA_LEVEL,seaHere,shown}
 
 type Phase='making'|'ready'|'in'|'play'|'rise'|'out'|'gone';
 /** ms of work a picture while getting ready. */
-const BUDGET=5,/** ... and while Dive is pressed and you wait for it. */HURRY=11,HIDE='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *:not([data-job-wallet]):not([data-job-wallet] *):not(dialog[open]):not(dialog[open] *){visibility:hidden!important}.town-app.town-app.room-inpage-inside.room-inpage-inside [data-job-wallet]{visibility:visible!important;pointer-events:none}';
+const BUDGET=5,/** ... and while Dive is pressed and you wait for it. */HURRY=11,HIDE='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *:not([data-job-wallet]):not([data-job-wallet] *):not(dialog[open]):not(dialog[open] *){visibility:hidden!important}.town-app.town-app.room-inpage-inside.room-inpage-inside [data-job-wallet]{visibility:visible!important;pointer-events:none;translate:-18px}';
 /** The finds of the first reef have short names in the sea, long ones on the island. */
 const HOME_FINDS=['relic','coral','clam','hidden-ball'];
 export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){

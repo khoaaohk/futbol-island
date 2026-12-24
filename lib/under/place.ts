@@ -148,8 +148,9 @@ export type Baked={bytes:ArrayBuffer;things:number};
 export function bakePiece(i:number,j:number,n:number):Baked{
  const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),T0=placeThings(i,j),nor:[number,number,number]=[0,1,0];
  for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
- const shade=new Float32Array((n+1)*(n+1)),grown=T0.flatMap(t=>t.kind===GARDEN?growGarden({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255},(x,z)=>seaDepthAt(x0+x,z0+z)):[t]);for(const t of grown){const k=KINDS[t.kind],R=k.r*t.s*1.2+st*.5,w=k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:.30;
+ const shade=new Float32Array((n+1)*(n+1)),grown=T0.flatMap(t=>t.kind===GARDEN?growGarden({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255},(x,z)=>seaDepthAt(x0+x,z0+z)).map(q=>({...q,soft:1})):[t]);for(const t of grown){const k=KINDS[t.kind],R=k.r*t.s*1.2+st*.5,w=(k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:.30)*('soft' in t?.62:1);
   for(let b=Math.max(0,Math.floor((t.z-R)/st));b<=Math.min(n,Math.ceil((t.z+R)/st));b++)for(let a=Math.max(0,Math.floor((t.x-R)/st));a<=Math.min(n,Math.ceil((t.x+R)/st));a++){const q=Math.hypot(a*st-t.x,b*st-t.z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+w*(1-q*q));}}
+ /* 64 steps of shade are enough for the eye and pack smaller */for(let k=0;k<shade.length;k++)shade[k]=Math.round(shade[k]*63)/63;
  for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const x=x0+a*st,z=z0+b*st,k=b*(n+1)+a;floorNormalAt(x,z,nor);let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));
   const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8)),grow=Math.min(1,shade[k]*1.25);
   g[k*3]=rock*255;g[k*3+1]=Math.max(0,grow)*255;g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<3){const in_=sm(1.25,.62,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.34,1.12,C.k)*(1-sm(1.3,2.9,C.k)))*255;}}

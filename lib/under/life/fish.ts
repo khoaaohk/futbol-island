@@ -33,8 +33,8 @@ vec3 pose(vec3 p,vec4 s){float A=iA.y,t=.40-p.z,q=iA.x+p.z*4.6;
 const EYE=(z:number,y:number,r:number,iris:string)=>`{vec2 d=vec2(P.z-${z.toFixed(3)},P.y-${y.toFixed(3)});if(part<.5&&length(d)<${(r*1.15).toFixed(4)}){a=lfEye(d,${r.toFixed(3)},${col(iris)},a);wet=1.;}}`;
 const RAYS=`float fr=abs(fract(S.y*13.)-.5)*2.;`;
 export const PAINT:Record<ShoalKind,string>={
- // bluestripe snapper: gold, four thin blue lines edged dark, white belly
- snapper:/* glsl */`vec3 gold=${col('#ffc62e')},deep=${col('#f0941a')},blue=${col('#8fdcff')},edge=${col('#2a5aa8')};wet=.6;rim=.3;${RAYS}
+ // bluestripe snapper: orange, four cream lines edged dark, white belly (the shoal of the surf's duck dive)
+ snapper:/* glsl */`vec3 gold=${col('#ff9d24')},deep=${col('#f2601c')},blue=${col('#fff4d6')},edge=${col('#b8401a')};wet=.6;rim=.3;${RAYS}
  a=mix(gold,deep,smoothstep(.03,.17,P.y)*.7);a=mix(a,vec3(.98,.95,.88),smoothstep(-.030,-.085,P.y));
  float px=fwidth(P.y),st=0.,eg=0.;for(int i=0;i<4;i++){float y=.098-.036*float(i)-.10*P.z*P.z+.02*P.z,d=abs(P.y-y),r=.0052;st=max(st,smoothstep(r+px,r-px*.3,d));eg=max(eg,smoothstep(r*2.1+px,r*1.4,d));}float on=smoothstep(-.42,-.36,P.z)*smoothstep(.46,.41,P.z)*step(part,.5);
  a=mix(a,edge,eg*on*.55);a=mix(a,blue,st*on);vec2 sc=vec2(P.z*30.,P.y*30.);sc.x+=step(.5,fract(sc.y*.5))*.5;a*=1.-.13*smoothstep(.32,.5,length(fract(sc)-.5))*step(part,.5)*(1.-smoothstep(.5,1.4,fwidth(sc.x)));
