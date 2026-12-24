@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {FOAM_M,ISLAND_SEA_UNIFORMS,ISLAND_SEA_TONE,ROLL} from './islandSea';
+import {SEA_SURF} from './seaSurf';
+import {createSeaSwell} from './seaSwell';
 import {CREST_LAG,LACE_M,createSeaCrest,type CrestSource} from './seaCrest';
 import {WATER_UNIFORMS} from './waterSurface';
 /**
@@ -142,11 +144,13 @@ export function seaSurfStrip(src:string):string{let out=src;for(const [a,b] of S
  return out.replace('void main() {',()=>'uniform vec3 uSf[20];\nvoid main() {');}
 /** The pictures, made once, softly, after the island stands: the surf's ripples and reef (surfPaint.ts), the open sea and the froth (seaSurfPaint.ts; the froth takes the place of the castle's tile in every shore program). */
 export function paintSeaSurf(renderer:T.WebGLRenderer,shore?:Pick<CrestSource,'field'|'tiles'>&{group:T.Group}):()=>void{
- let gone=false,crest:ReturnType<typeof createSeaCrest>|null=null;const made:{dispose():void}[]=[],U=SEA_SURF_UNIFORMS;
+ let gone=false,crest:ReturnType<typeof createSeaCrest>|null=null,swell:ReturnType<typeof createSeaSwell>|null=null;const made:{dispose():void}[]=[],U=SEA_SURF_UNIFORMS;
  void Promise.all([import('../surf/surfPaint'),import('./seaSurfPaint')]).then(async([a,b])=>{if(gone)return;const p=a.paintSea(renderer),q=b.paintSeaPictures(renderer);made.push(p,q);await q.softly();if(gone)return;U.uSfSea.value=q.swell;FROTH.value=q.foam;
   if(shore){crest=createSeaCrest({field:shore.field,tiles:shore.tiles,water:WATER_UNIFORMS,sea:ISLAND_SEA_UNIFORMS,surf:SEA_SURF_UNIFORMS,foam:FROTH});shore.group.add(crest.mesh);}
-  await p.softly();if(gone)return;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;}).catch(()=>{/* the flat texels stay: a sea without ripples */});
- return()=>{gone=true;crest?.dispose();U.uSfRip.value=half;U.uSfBed.value=bare;U.uSfSea.value=calmTile;FROTH.value=half;for(const m of made)m.dispose();};
+  await p.softly();if(gone)return;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;
+  if(shore&&typeof location!=='undefined'&&!/[?&]sea_wave=0(&|$)/.test(location.search)){let top:T.Object3D=shore.group;while(top.parent)top=top.parent;const ocean=top.getObjectByName('surrounding-ocean') as T.Mesh|undefined;if(ocean){const pixels=await q.read();if(gone)return;
+   swell=createSeaSwell({ocean,water:WATER_UNIFORMS,surf:U,coords:swellVert(),distance:shore.field.distance,pixels,phone:matchMedia('(pointer:coarse)').matches});shore.group.add(swell.mesh);SEA_SURF.lift=swell.lift;}}}).catch(()=>{/* the flat texels stay: a sea without ripples */});
+ return()=>{gone=true;crest?.dispose();swell?.dispose();SEA_SURF.lift=undefined;U.uSfRip.value=half;U.uSfBed.value=bare;U.uSfSea.value=calmTile;FROTH.value=half;for(const m of made)m.dispose();};
 }
 /** The sky dome (comicSky.ts): its gradient begins where the sea ends (the far plane, lower the higher the eye), not at the true horizon: a flat pale band stood between them. The sun and the clouds stay. */
 export const surfSky=(f:string)=>f.replace('vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,eu))',()=>'float er=e+clamp(cameraPosition.y*.0006,0.,.2)*(1.-smoothstep(0.,.55,eu));vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,er))').replace('e<0.?uHorizon:col','col');

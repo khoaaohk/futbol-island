@@ -42,5 +42,5 @@ export function paintSeaPictures(renderer:T.WebGLRenderer){
   for(const j of jobs)j.mat.dispose();};
  const again=()=>setTimeout(()=>{if(!gone)void softly();},60);/* the graphics chip lost its memory */
  renderer.domElement.addEventListener('webglcontextrestored',again);
- return {swell:swell.texture,foam:foam.texture,softly,dispose(){gone=true;renderer.domElement.removeEventListener('webglcontextrestored',again);geo.dispose();swell.dispose();foam.dispose();}};
+ return {swell:swell.texture,foam:foam.texture,softly,/** the open sea's bytes, read without a stall (seaSwell.ts) */read:async()=>{const px=new Uint8Array(512*512*4);await renderer.readRenderTargetPixelsAsync(swell,0,0,512,512,px);return px;},dispose(){gone=true;renderer.domElement.removeEventListener('webglcontextrestored',again);geo.dispose();swell.dispose();foam.dispose();}};
 }
