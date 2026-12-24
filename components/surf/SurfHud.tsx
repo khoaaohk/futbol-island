@@ -24,12 +24,16 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
  /** The next view, with its name for a second. */
  const look=()=>{ride.nextView();setNamed(n=>n+1);};
  const leave=()=>{if(onDone?.()===false)setTurn(n=>n+1);};
- const state=useRef({thumb:-1,ox:0,oy:0,px:0,py:0,button:-1,fresh:true,keys:new Set<string>()}).current;
+ const state=useRef({thumb:-1,ox:0,oy:0,px:0,py:0,button:-1,finger:-1,fresh:true,keys:new Set<string>()}).current;
  const before=()=>ride.state.phase!=='ride'&&ride.state.phase!=='popup'&&ride.state.phase!=='air';
- const hold=()=>{ride.input.touch=state.thumb>=0;ride.input.hold=state.button>=0||state.keys.has(' ')||state.thumb>=0&&!state.fresh&&before();};
+ const hold=()=>{ride.input.touch=state.thumb>=0;ride.input.hold=state.button>=0||state.finger>=0||state.keys.has(' ')||state.thumb>=0&&!state.fresh&&before();};
  /** iPhones answer a long press with their own magnifier and take the finger away from the game. Only a stopped touchstart prevents that (React's own is passive). The buttons that are tapped (camera, Done) keep theirs. */
  const root=useRef<HTMLDivElement>(null);
- useEffect(()=>{const el=root.current;if(!el)return;const keep=(e:TouchEvent)=>{const t=e.target as Element|null;if(e.cancelable&&t?.closest('[data-surf-hold]'))e.preventDefault();};el.addEventListener('touchstart',keep,{passive:false});return()=>el.removeEventListener('touchstart',keep);},[]);
+ useEffect(()=>{const el=root.current;if(!el)return;const keep=(e:TouchEvent)=>{const t=e.target as Element|null;if(!t?.closest('[data-surf-hold]'))return;if(e.cancelable)e.preventDefault();
+   // the finger itself holds the button: whatever the phone does with the pointer in between, it is let go when the finger leaves the glass
+   if(t.closest('[data-surf-button]')){state.finger=e.changedTouches[0].identifier;hold();}};
+  const gone=(e:TouchEvent)=>{if(state.finger<0)return;for(const f of Array.from(e.touches))if(f.identifier===state.finger)return;state.finger=-1;hold();};
+  el.addEventListener('touchstart',keep,{passive:false});addEventListener('touchend',gone,true);addEventListener('touchcancel',gone,true);return()=>{el.removeEventListener('touchstart',keep);removeEventListener('touchend',gone,true);removeEventListener('touchcancel',gone,true);};},[]);// eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{const at={x:0,y:0,k:1,now:false};let was='',seen=-1,named=-1,off=0,gone=0,shown='';const points=(v:number)=>v.toLocaleString('en-US');
   return ride.onDraw(()=>{const S=ride.state;
    // the thumb that paddled becomes the steering thumb only after it was lifted
@@ -45,7 +49,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
    if(clock.current&&S.inTunnel)clock.current.textContent=S.tubeTime.toFixed(1);
    /* under water after a fall, while the picture changes: a plain veil, only where the under-water picture is missing */if(foam.current){const c=Math.min(1,ride.veil*1.15);foam.current.style.visibility=c>0?'visible':'hidden';foam.current.style.opacity=c.toFixed(3);}});},[ride]);// eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{const K:Record<string,string>={arrowup:'u',w:'u',arrowdown:'d',s:'d',arrowleft:'l',a:'l',arrowright:'r',d:'r',' ':' '},read=()=>{const k=state.keys;ride.input.x=(k.has('r')?1:0)-(k.has('l')?1:0);ride.input.y=(k.has('u')?1:0)-(k.has('d')?1:0);ride.input.dive=k.has('d')&&before();/* DUCK hook */hold();};
-  const down=(e:KeyboardEvent)=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const key=e.key.toLowerCase();if(key==='escape'){if(!e.repeat&&exit.current&&!document.querySelector('dialog[open]')){e.preventDefault();exit.current.click();}return;}if(key==='c'&&!e.repeat){look();return;}const k=K[key];if(!k)return;if(k===' '&&(e.target as HTMLElement)?.closest?.('button,a'))return;e.preventDefault();if(!e.repeat)ride.shot.skip();/* SHOT hook */state.keys.add(k);read();},up=(e:KeyboardEvent)=>{const k=K[e.key.toLowerCase()];if(k){state.keys.delete(k);read();}},off=()=>{state.keys.clear();state.thumb=state.button=-1;read();if(knob.current)knob.current.style.opacity='0';};
+  const down=(e:KeyboardEvent)=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const key=e.key.toLowerCase();if(key==='escape'){if(!e.repeat&&exit.current&&!document.querySelector('dialog[open]')){e.preventDefault();exit.current.click();}return;}if(key==='c'&&!e.repeat){look();return;}const k=K[key];if(!k)return;if(k===' '&&(e.target as HTMLElement)?.closest?.('button,a'))return;e.preventDefault();if(!e.repeat)ride.shot.skip();/* SHOT hook */state.keys.add(k);read();},up=(e:KeyboardEvent)=>{const k=K[e.key.toLowerCase()];if(k){state.keys.delete(k);read();}},off=()=>{state.keys.clear();state.thumb=state.button=state.finger=-1;read();if(knob.current)knob.current.style.opacity='0';};
   addEventListener('keydown',down);addEventListener('keyup',up);addEventListener('blur',off);document.addEventListener('visibilitychange',off);
   return()=>{removeEventListener('keydown',down);removeEventListener('keyup',up);removeEventListener('blur',off);document.removeEventListener('visibilitychange',off);};},[ride]);// eslint-disable-line react-hooks/exhaustive-deps
  const steer=(e:PointerEvent)=>{state.px=e.clientX;state.py=e.clientY;if(before()){if(!ride.input.dive&&e.clientY-state.oy>46&&e.clientY-state.oy>Math.abs(e.clientX-state.ox)*1.2)ride.input.dive=true;/* DUCK hook: a swipe down goes under */return;}let dx=e.clientX-state.ox,dy=e.clientY-state.oy;const d=Math.hypot(dx,dy);if(d>REACH*1.35){/* the middle follows a long slide, so turning back answers at once */const k=1-REACH*1.35/d;state.ox+=dx*k;state.oy+=dy*k;dx=e.clientX-state.ox;dy=e.clientY-state.oy;}

@@ -73,7 +73,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   if((S.phase==='ride'||S.phase==='popup')&&!S.inTunnel&&S.D>-.5)world.trail.push(S.D-.5/S.spec.H,S.t,.4+.6*S.carve);else world.trail.lift();friends.update(S,sim.mates,dt*slow,calm,world.camera.position,under.together(S,sim.mates,c.first>.3));under.update(S,sim.mates,dt*slow,world.camera.position);audio.update(S,real);duck.sound(S,audio.running,real);/* DUCK hook */
   coach.update(S,input.x,input.y,input.hold);
   view.line=coach.line;view.tunnel=S.inTunnel&&S.phase==='ride';view.camera=camera;view.air=S.phase==='air';view.riding=S.phase==='ride'||S.phase==='popup'||S.phase==='air';
-  view.button=S.phase==='air'?'grab':S.phase==='ride'&&sim.mates.ball.place==='yours'&&!S.inTunnel&&sim.mates.ready()>=0?'pass':view.riding?'low':S.phase==='lift'||S.phase==='paddle'&&S.eta<.32?'letgo':(S.phase==='sit'||S.phase==='paddle')?S.letGo||S.eta>6&&S.phase!=='paddle'/* paddling carries you ahead of the wave: the word must not flicker */?'wait':'paddle':'none';
+  view.button=S.phase==='air'?'grab':S.phase==='ride'&&sim.mates.ball.place==='yours'&&!S.inTunnel&&sim.mates.ready()>=0?'pass':view.riding?'low':S.phase==='lift'||S.phase==='paddle'&&!S.letGo&&S.eta<.32&&S.eta>-.5?'letgo':(S.phase==='sit'||S.phase==='paddle')?'paddle'/* always answers: out to meet the next wave, or with the one that is yours */:'none';
   if(duck.offers(S))view.button='dive';// DUCK hook
   if(shot.on){view.button='none';view.line='';view.tunnel=false;}// SHOT hook
   if(view.line!==shown.line||view.button!==shown.button||view.tunnel!==shown.tunnel||view.camera!==shown.camera||view.riding!==shown.riding){shown={...view};watchers.forEach(f=>f());}
