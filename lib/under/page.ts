@@ -53,7 +53,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
    else if(e==='sub-in'&&!ridden){ridden=true;speak('Endless air in here','Follow the orange balls down.',3200);}}
   else if('deep' in e){sound.find();const [a,b]=KIT[e.deep-1];speak(a,b,reading(a,b));}
   else if('place' in e){if(root.hasAttribute('data-dive'))name(e.place);}
-  else{sound.find();if(FOOTBALLS.has(e.find)){balls[found]?.setAttribute('data-got','');found++;}const l=brief(e.line);speak(e.title,l,reading(e.title,l),false,e.credit?'Real football fact. '+e.credit:'');}};
+  else{sound.find();if(FOOTBALLS.has(e.find)){balls[found]?.setAttribute('data-got','');found++;}const l=brief(e.line);speak(e.title,l,reading(e.title,l),false,e.credit?'Real football fact. Source: '+e.credit.split(',')[0]:'');}};
  // ---- One thumb: where it lands is the middle; the further it slides the more you turn.
  /** The finger that steers. null = none: an iPhone's own numbers for fingers can be below zero. */
  let id:number|null=null,cx=0,cy=0;const keys=new Set<string>();

@@ -77,10 +77,12 @@ export function unfold(k:number,at:T.Vector3,turn:T.Quaternion,size:number,out:T
  v4.set(BACK[0]*R[0],BACK[1]*R[1],BACK[2]*R[2]).applyQuaternion(qg).multiplyScalar(big);v4.subVectors(v2,v4).multiplyScalar(1-smooth((k-.06)/.40));
  mg.compose(v4,qg,v1.setScalar(k<.03?0:big));
  const az0=Math.atan2(BACK[0],BACK[2]),el0=Math.asin(BACK[1]);
+ // (all breathe out together, each in its own layer: so none cuts through another)
+ const puff=calm?0:.18*Math.sin(Math.PI*clamp((k-.16)/.52));
  for(let i=0;i<12;i++){const c=FIVE[i],far=Math.acos(Math.max(-1,Math.min(1,c[0]*BACK[0]+c[1]*BACK[1]+c[2]*BACK[2])))/Math.PI,a=.18+.24*far,f=smooth((k-a)/.36);
-  if(c===BACK)mi.identity();else{const e=Math.atan2(c[0],c[2])-az0,d=Math.atan2(Math.sin(e),Math.cos(e)),el1=Math.asin(c[1]);
+  if(c===BACK)mi.makeScale(1+puff,1+puff,1+puff);else{const e=Math.atan2(c[0],c[2])-az0,d=Math.atan2(Math.sin(e),Math.cos(e)),el1=Math.asin(c[1]);
    q1.setFromAxisAngle(UP,az0+d*f).multiply(q2.setFromAxisAngle(SIDE,-(el0+(el1-el0)*f)));q3.setFromAxisAngle(UP,az0+d).multiply(q2.setFromAxisAngle(SIDE,-el1)).invert();q1.multiply(q3);
-   mi.makeRotationFromQuaternion(q1).scale(v1.setScalar(1+.020*(i+1)*(1-f)+(calm?0:.20*Math.sin(Math.PI*f))));}
+   mi.makeRotationFromQuaternion(q1).scale(v1.setScalar(1+.022*(i+1)*(1-smooth((f-.55)/.45))+puff));}
   out[i].copy(mg).multiply(mr).multiply(mi).multiply(mq);}
  // the rest flies out of the pack and snaps on
  for(const [n,a,b,c] of COMES){const u=clamp((k-a)/(b-a));if(u<=0){out[n].makeScale(0,0,0);continue;}const f=calm?smooth(u):snap(u),m=smooth(u);v3.lerpVectors(v2,v5.set(...c),m);if(!calm){const w=.35*Math.sin(Math.PI*m);v3.x+=c[0]*w;v3.y+=(c[1]<0?-.6:.5)*w;v3.z+=c[2]*w*.5;}

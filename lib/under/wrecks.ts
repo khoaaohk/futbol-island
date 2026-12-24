@@ -85,8 +85,8 @@ export function wreckPush(s:Solid,q:T.Vector3,r:number){let hit=!!s.hull&&hullPu
  return hit;}
 const wa=new T.Vector3(),wb=new T.Vector3(),wc=new T.Vector3(),wd=new T.Vector3();
 /** How far you see from `a` toward `b` before a wreck is in the way (0..1). `r` = room round the line. */
-export function wreckSight(s:Solid,a:T.Vector3,b:T.Vector3,r:number){wa.copy(a).applyMatrix4(s.inv);wb.copy(b).applyMatrix4(s.inv);if(Math.min(wa.x,wb.x)>8||Math.max(wa.x,wb.x)<-8||Math.min(wa.z,wb.z)>12||Math.max(wa.z,wb.z)<-12)return 1;
- let free=1;const n=Math.max(4,Math.ceil(wa.distanceTo(wb)/.4));for(let i=1;i<=n;i++){wc.lerpVectors(wa,wb,i/n);wd.copy(wc);const all=s.posts;let hit=!!s.hull&&hullPush(s.hull,wd,r);if(!hit)for(const q of s.boxes)if(Math.abs(wc.x-q[0])<q[3]+r&&Math.abs(wc.y-q[1])<q[4]+r&&Math.abs(wc.z-q[2])<q[5]+r){hit=true;break;}
+export function wreckSight(s:Solid,a:T.Vector3,b:T.Vector3,r0:number,wide=0){wa.copy(a).applyMatrix4(s.inv);wb.copy(b).applyMatrix4(s.inv);if(Math.min(wa.x,wb.x)>8||Math.max(wa.x,wb.x)<-8||Math.min(wa.z,wb.z)>12||Math.max(wa.z,wb.z)<-12)return 1;
+ let free=1;const n=Math.max(4,Math.ceil(wa.distanceTo(wb)/.4));for(let i=1;i<=n;i++){const r=r0+wide*(1-i/n);wc.lerpVectors(wa,wb,i/n);wd.copy(wc);const all=s.posts;let hit=!!s.hull&&hullPush(s.hull,wd,r);if(!hit)for(const q of s.boxes)if(Math.abs(wc.x-q[0])<q[3]+r&&Math.abs(wc.y-q[1])<q[4]+r&&Math.abs(wc.z-q[2])<q[5]+r){hit=true;break;}
   if(!hit&&all)for(const p of all){const dx=p[3]-p[0],dy=p[4]-p[1],dz=p[5]-p[2],t=Math.max(0,Math.min(1,((wc.x-p[0])*dx+(wc.y-p[1])*dy+(wc.z-p[2])*dz)/(dx*dx+dy*dy+dz*dz)));if(Math.hypot(wc.x-p[0]-dx*t,wc.y-p[1]-dy*t,wc.z-p[2]-dz*t)<p[6]+Math.max(r,.21)){hit=true;break;}}
   if(hit){free=(i-1)/n;break;}}
  return free;}
