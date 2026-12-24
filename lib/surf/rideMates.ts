@@ -19,6 +19,7 @@ export interface MateHost{phase:RidePhase;spec:WaveSpec;D:number;s:number;th:num
 export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assist:number){
  const at=wavePoint(),mate=():Mate=>({phase:'sit',pt:0,rideTime:0,paddling:0,joy:0,tube:0,stall:0,wobble:0,v:0,th:Math.PI/2,thRate:0,inTunnel:false,carve:0,D:5,s:.5,x:0,z:0,pos:{x:0,y:0,z:0},normal:{x:0,y:1,z:0},nose:{x:-1,y:0,z:0},arm:0,kick:0,look:0,seen:0});
  const all=[mate(),mate()],ball={place:'none' as BallPlace,/** Who has it, or who it is for. */who:0,/** 0..1 of the flight. */u:0,/** Seconds in this place. */t:0,pos:{x:0,y:-9,z:0},spin:0,/** Your friend is ready: seconds left (0 = not ready). */open:0,/** 0..1 how far the ring has closed; 1 = now. */ring:0,given:0,oneTwos:0,rides:0,carried:false};
+ /** Far out on a small wave the place to stand up lies up to half a metre from where they paddled: they slide there. */const slip=[{x:0,y:0},{x:0,y:0}];
  let from=[4,8],wait=0,closed=0,next=0,fx=0,fy=0,fz=0,was='',ofYours=false,vx=0,vy=0,vz=0;
  const place=(m:Mate,S:MateHost,t:number)=>{
   if(t<0){at.pos.x=m.x;at.pos.y=0;at.pos.z=m.z;at.normal.x=0;at.normal.y=1;at.normal.z=0;at.tangent.x=1;at.tangent.y=0;at.along.x=0;at.along.y=0;at.along.z=S.spec.dir;}else waveAt(m.D,t,S.waveTime,S.spec,at);
@@ -58,12 +59,12 @@ export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assi
     }else if(m.phase==='sit'){// not on this wave: they watch you go by and the wave leaves them behind
      m.D=dOfZ(m.z,S.waveTime,S.spec);m.x-=waveSpeed(H)*dt;const t=ground(m.D,m.x);place(m,S,t);m.look+=(1-m.look)*(1-Math.exp(-dt*3));m.joy=riding&&S.rideTime<2.4?.5:m.joy;if(m.D<.8&&t>=0||m.D<-1)m.seen=Math.max(0,m.seen-dt*6);
     }else{
-     if(m.phase==='lift'||m.phase==='paddle')phase(m,'popup');if(m.phase==='popup'&&m.pt>.62+.12*i)phase(m,'ride');m.rideTime=m.phase==='popup'?m.pt:m.rideTime+dt;m.paddling=0;
+     const start=m.phase==='lift'||m.phase==='paddle',ox_=m.pos.x,oy_=m.pos.y,e=slip[i];if(start)phase(m,'popup');if(m.phase==='popup'&&m.pt>.62+.12*i)phase(m,'ride');m.rideTime=m.phase==='popup'?m.pt:m.rideTime+dt;m.paddling=0;
      // Ahead of you on the open wall, never where the lip comes down; after a fall or over the back they ride on.
      const near=riding&&(S.phase==='air'||m.D-S.D<(i?1.5:.8)),gap=(i?2.5:1.35)+(S.phase==='air'?.35:0)+.2*Math.sin(S.time*.5+i*2),want=riding?clamp(S.D+gap,i?2.1:1.1,i?5.2:4.2):m.D+.4,dD=clamp((Math.max(want,S.D+(i?1.9:.95))-m.D)*(near?4:1.1),-.9,near?2:1.25);m.D+=dD*dt;
      // They keep to the steep part (a place in x, not a height: far ahead the wave is wide and low), up and down in long easy lines.
      const w=1.15+.2*i,calm=ball.who===i&&(ball.open>0||ball.place==='toMate'||ball.place==='toYou')?.3:1,mid=(.56+.05*i-.24*Math.sin(m.rideTime*w+i*1.7)*calm)*H,dx=clamp((mid-m.x)*3,-2.6,2.6);m.x+=dx*dt;
-     m.v=S.spec.peelSpeed*rush+dD*H;m.th+=(Math.atan2(-dx*1.2,Math.max(1,m.v))-m.th)*(1-Math.exp(-dt*12));const t=ground(m.D,m.x),b=stageOf(m.D,S.spec.tunnelLen),lo=tOfHeight(.04,b);place(m,S,t<0?lo:clamp(t,tOfHeight(.96,b),lo));m.x=m.pos.x;m.z=m.pos.z;m.seen=Math.min(1,m.seen+dt*3);
+     m.v=S.spec.peelSpeed*rush+dD*H;m.th+=(Math.atan2(-dx*1.2,Math.max(1,m.v))-m.th)*(1-Math.exp(-dt*12));const t=ground(m.D,m.x),b=stageOf(m.D,S.spec.tunnelLen),lo=tOfHeight(.04,b);place(m,S,t<0?lo:clamp(t,tOfHeight(.96,b),lo));m.x=m.pos.x;m.z=m.pos.z;if(start){e.x=ox_-m.pos.x;e.y=oy_-m.pos.y;}else{const q=Math.exp(-dt*7);e.x*=q;e.y*=q;}m.pos.x+=e.x;m.pos.y+=e.y;m.seen=Math.min(1,m.seen+dt*3);
      m.look+=((ball.who===i&&(ball.open>0||ball.place==='toMate'||ball.place==='toYou'||ball.place==='mate'&&wait<1.1)?1:0)-m.look)*(1-Math.exp(-dt*7));
      if(S.joy>.6)m.joy=Math.max(m.joy,.8);
     }
