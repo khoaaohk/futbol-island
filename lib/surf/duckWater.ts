@@ -24,7 +24,7 @@ export type DuckUniforms=WaterUniforms&Record<string,{value:unknown}>&{uOff:{val
 /** The under-water set of numbers, sharing the wave's own (tables, pictures, sky). */
 export function duckUniforms(surf:SurfUniforms):DuckUniforms{
  const U=waterUniforms() as DuckUniforms;
- for(const n of ['uWaveTab','uWaveArc','uWave','uRun','uFlow','uRipple','uReefTop','uReefBed','uSun','uSunCol','uLow','uMid','uZenith','uSunH','uGem','uLeaf','uGold','uLean'] as const)(U as Record<string,unknown>)[n]=surf[n];
+ for(const n of ['uWaveTab','uWaveArc','uForm','uWave','uRun','uFlow','uRipple','uReefTop','uReefBed','uSun','uSunCol','uLow','uMid','uZenith','uSunH','uGem','uLeaf','uGold','uLean'] as const)(U as Record<string,unknown>)[n]=surf[n];
  (U as Record<string,unknown>).uSkyGlow=surf.uGlow;
  U.uOff={value:new T.Vector3()};U.uLightC={value:new T.Vector3(1,1,1)};U.uFoamC={value:new T.Vector3(1,1,1)};U.uShadeC={value:new T.Vector3()};U.uSkyK={value:1};U.uFloor={value:-4};U.uReefAt={value:new T.Vector3(0,0,1/24)};U.uSight.value=44;U.uThru={value:0};
  return U;}
