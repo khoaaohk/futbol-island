@@ -1,0 +1,13 @@
+/** The backpack from the island (lib/graphics/backpack.ts), folded, as one light mesh in the player's own kit colours: the same model, without its
+ *  jet parts, flames and morph. The swimmer wears it, and what carries you under water comes out of it: it is one thing. */
+import * as T from 'three';
+import {BACKPACK_ROLE,createBackpack,type BackpackKit} from '../graphics/backpack';
+/** In the water it lies flatter against the back, as on the island. */
+const TUCK=.82;
+export type Pack={/** Pack first, then the straps; both in the pack's own frame (its middle; -z = away from your back). */geometry:T.BufferGeometry;/** Corners that are the pack itself: the rest is straps. */body:number;at:T.Vector3};
+export function foldedPack(rig:T.Object3D,kit:BackpackKit):Pack|null{const b=createBackpack();if(!b.attach(rig)){b.dispose();return null;}b.setKit(kit);
+ const g=b.mesh.geometry,r=b.roles,n=r.length,R=BACKPACK_ROLE;let jet=0;while(jet<n&&r[jet]!==R.metal)jet++;let strap=n;while(strap>jet&&r[strap-1]===R.strap)strap--;
+ const pos:number[]=[],nor:number[]=[],col:number[]=[],P=g.getAttribute('position'),N=g.getAttribute('normal'),C=g.getAttribute('color');
+ for(let i=0;i<n;i++){if(i>=jet&&i<strap)continue;const z=P.getZ(i);pos.push(P.getX(i),P.getY(i),i<jet?.065+(z-.065)*TUCK:z);nor.push(N.getX(i),N.getY(i),N.getZ(i));col.push(C.getX(i),C.getY(i),C.getZ(i));}
+ const o=new T.BufferGeometry();o.setAttribute('position',new T.Float32BufferAttribute(pos,3));o.setAttribute('normal',new T.Float32BufferAttribute(nor,3));o.setAttribute('color',new T.Float32BufferAttribute(col,3));
+ const at=b.root.position.clone();b.dispose();return{geometry:o,body:jet,at};}

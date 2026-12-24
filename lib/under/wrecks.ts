@@ -41,7 +41,8 @@ export function sternShape(){const s=new Shape();
   const a=6.3,x=side*(HALF(a)+.02);s.tube([[x,TOP(a)-.55,a+.5],[x+side*.08,TOP(a)-1.65,a+.4]],[.07,.07],6,{c:DARK});s.tube([[x+side*.10,TOP(a)-1.30,a-.12],[x+side*.12,TOP(a)-1.70,a+.12],[x+side*.12,TOP(a)-1.78,a+.4],[x+side*.12,TOP(a)-1.70,a+.68],[x+side*.10,TOP(a)-1.30,a+.92]],[.03,.075,.09,.075,.03],6,{c:DARK});}
  s.pad([0,1.2,-8.75],[.18,2.0,.95],{c:RED},8,6);for(let i=0;i<4;i++){const a=i*1.571+.5;s.sheet(3,4,(u,v)=>{const w=(u-.5)*.62*Math.sin(.5+2.3*v),R=.10+.85*v;return[Math.cos(a)*R-Math.sin(a)*w,1.0+Math.sin(a)*R+Math.cos(a)*w,-8.35+w*.5];},{c:GOLD,tip:[0,.4]});}s.blob([0,1.0,-8.40],[.18,.18,.26],{c:GOLD,tip:[.3,.3]},{seg:10,rings:6});
  return s.ground(2.2,.62);}
-export function bowShape(){const s=new Shape(),half=(u:number)=>1.98*Math.pow(Math.max(0,1-Math.pow(Math.max(0,(u+1)/6.6),2.1)),.72)+.02,top=(u:number)=>2.75+.85*Math.pow(Math.max(0,u+1)/6.4,1.8);
+const BOW_HALF=(u:number)=>1.98*Math.pow(Math.max(0,1-Math.pow(Math.max(0,(u+1)/6.6),2.1)),.72)+.02,BOW_TOP=(u:number)=>2.75+.85*Math.pow(Math.max(0,u+1)/6.4,1.8);
+export function bowShape(){const s=new Shape(),half=BOW_HALF,top=BOW_TOP;
  hull(s,{u0:-4.6,u1:5.4,steps:22,half,top,rake:1.0,hole:(u,y)=>u<-3.2+.55*Math.sin(y*5.2)+.35*Math.sin(y*11+1)});
  {const a=s.n;s.sheet(4,8,(q,v)=>{const u=-2.9+7.9*v,h=half(u)*.97;return[(q-.5)*2*h,top(u)-.30,u];},{c:DECK,pat:-.6});for(let i=a;i<s.n;i++){s.p[i*3]=s.pos[i*3+2];s.p[i*3+1]=s.pos[i*3];}}
  // the wall inside, so the broken end shows a hold and not two empty shells
@@ -58,14 +59,34 @@ export function goalShape(){const s=new Shape(),w=2.1,h=2,P:Paint={c:WHITE,tip:[
 export function goalNet(){const s=new Shape(),w=2.05;s.sheet(8,6,(u,v)=>{const x=(u-.5)*2*w,sag=.16*Math.sin(Math.PI*u)*Math.sin(Math.PI*v);return[x,1.95-2.0*v*v-.05*v,-.06-1.5*Math.pow(v,.62)-sag];},{c:WHITE},21,14);
  for(const x of [-w,w])s.sheet(3,4,(u,v)=>[x,1.95*(1-v)-.05,-.06-(1.45*Math.pow(v,.62))*u],{c:WHITE},8,11);return s;}
 
-/** What the diver and the eye cannot pass: boxes in a wreck's own frame (middle, half sizes). */
-export type Solid={inv:T.Matrix4;mat:T.Matrix4;boxes:readonly (readonly [number,number,number,number,number,number])[]};
+/** What nobody can pass, in a wreck's own frame: the hull as it is drawn (rails count as its edge), boxes (middle, half sizes), posts (from, to, how thick: masts, a yard, a pennant). */
+type HullSide={u0:number;u1:number;half(u:number):number;top(u:number):number;/** Rail over the edge: from, to, how high. */rail:readonly [number,number,number]};
+export type Solid={inv:T.Matrix4;mat:T.Matrix4;boxes:readonly (readonly [number,number,number,number,number,number])[];hull?:HullSide;posts?:readonly (readonly [number,number,number,number,number,number,number])[]};
 const frame=(x:number,y:number,z:number,yaw:number,pitch:number,roll:number)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'YXZ')),new T.Vector3(1,1,1));
 export function wreckFrames(floor:(x:number,z:number)=>number){
  const stern=frame(STERN.x,floor(STERN.x,STERN.z)-.55,STERN.z,STERN.yaw,STERN.pitch,STERN.roll),bow=frame(BOW.x,floor(BOW.x,BOW.z)-.7,BOW.z,BOW.yaw,BOW.pitch,BOW.roll),goal=frame(GOAL.x,floor(GOAL.x,GOAL.z)-.05,GOAL.z,GOAL.yaw,0,.05);
- const S=(mat:T.Matrix4,boxes:Solid['boxes']):Solid=>({mat,inv:mat.clone().invert(),boxes});
+ const S=(mat:T.Matrix4,boxes:Solid['boxes'],o:Partial<Solid>={}):Solid=>({mat,inv:mat.clone().invert(),boxes,...o});
  return{stern,bow,goal,solids:[
-  S(stern,[[0,1.5,-3,2.45,1.5,4.6],[0,1.4,2.4,2.3,1.4,2.2],[0,1.9,5.6,1.35,1.9,1.6],[0,2.4,7.7,.45,1.7,1],[0,4.1,-3.9,1.65,1.4,1.7],[0,5.9,-3.5,1.1,.7,1.05],[0,6.4,-5.4,.55,1.1,.5],[0,5.6,4,.16,3.2,.16],[0,1.2,-8.2,.4,1.2,.7]]),
-  S(bow,[[0,1.4,-1,1.75,1.5,3.4],[0,1.6,3.4,.8,1.6,1.4]]),
+  S(stern,[[0,4.1,-3.9,1.65,1.4,1.7],[0,5.9,-3.5,1.1,.7,1.05],[0,6.2,-5.4,.62,1.3,.6],[0,1.2,-8.7,.4,1.2,.6]],{hull:{u0:-8.4,u1:8.1,half:HALF,top:TOP,rail:[4.6,8.4,.75]},posts:[[0,2.6,4.1,0,9.1,3.85,.16],[-1.35,7.35,3.92,1.35,7.35,3.92,.08],[.1,8,3.86,1.75,7.75,3.86,.3]]}),
+  S(bow,[[0,2.85,1.4,.5,.28,.5]],{hull:{u0:-4.3,u1:5.4,half:BOW_HALF,top:BOW_TOP,rail:[.8,5.4,.64]},posts:[[0,2.5,-.9,-.3,5.3,-1.4,.15]]}),
   S(goal,[[-2.1,1,0,.1,1,.1],[2.1,1,0,.1,1,.1],[0,2,0,2.1,.1,.1]]),
  ]};}
+/** Push `q` (in the wreck's frame) out to `r` from its hull. The side leans with the drawn planks; over the rail it goes up. */
+function hullPush(h:HullSide,q:T.Vector3,r:number){const u=Math.max(h.u0,Math.min(h.u1,q.z)),edge=h.top(u)+(u>h.rail[0]&&u<h.rail[1]?h.rail[2]:.12);if(q.y>edge+r||q.y<-3)return false;
+ const w=1-Math.max(0,Math.min(1,q.y/edge)),lean=((u-h.u0)/(h.u1-h.u0))**3*(1-w)*(1-w),z=q.z-lean,v=Math.max(h.u0,Math.min(h.u1,z));if(z>h.u1+r||z<h.u0-r)return false;
+ const round=Math.pow(Math.max(0,1-Math.pow(w,2.7)),.62),W=h.half(v)*round,s=Math.max(-2.5,Math.min(2.5,(h.half(Math.min(h.u1,v+.2))-h.half(Math.max(h.u0,v-.2)))*2.5*round)),e=q.x<0?-1:1,ax=Math.abs(q.x)-W,out=z-v;
+ let d,nx,nz;if(Math.abs(out)>1e-5){const x=Math.max(0,ax);d=Math.hypot(x,out);nx=x/d;nz=out/d;}else{const l=Math.hypot(1,s);d=ax/l;nx=1/l;nz=-s/l;if(z-h.u0<-d){d=h.u0-z;nx=0;nz=-1;}}
+ if(d>=r)return false;const up=q.y-edge;if(up>0&&d>0){const c=Math.hypot(up,d);if(c>=r)return false;const k=(r-c)/c;q.y+=up*k;q.x+=e*nx*d*k;q.z+=nz*d*k;return true;}
+ if(edge+r-q.y<r-d)q.y=edge+r;else{q.x+=e*nx*(r-d);q.z+=nz*(r-d);}return true;}
+/** Out of one wreck, all its parts. true = it had to move. */
+export function wreckPush(s:Solid,q:T.Vector3,r:number){let hit=!!s.hull&&hullPush(s.hull,q,r);
+ for(const b of s.boxes){const ax=q.x-b[0],ay=q.y-b[1],az=q.z-b[2],ox=b[3]+r-Math.abs(ax),oy=b[4]+r-Math.abs(ay),oz=b[5]+r-Math.abs(az);if(ox<=0||oy<=0||oz<=0)continue;hit=true;if(ox<=oy&&ox<=oz)q.x+=Math.sign(ax||1)*ox;else if(oy<=oz)q.y+=Math.sign(ay||1)*oy;else q.z+=Math.sign(az||1)*oz;}
+ for(const p of s.posts??[]){const dx=p[3]-p[0],dy=p[4]-p[1],dz=p[5]-p[2],t=Math.max(0,Math.min(1,((q.x-p[0])*dx+(q.y-p[1])*dy+(q.z-p[2])*dz)/(dx*dx+dy*dy+dz*dz))),x=q.x-p[0]-dx*t,y=q.y-p[1]-dy*t,z=q.z-p[2]-dz*t,d=Math.hypot(x,y,z),R=p[6]+r;if(d>=R)continue;hit=true;const k=d>1e-4?R/d-1:0;q.x+=x*k+(d>1e-4?0:R);q.y+=y*k;q.z+=z*k;}
+ return hit;}
+const wa=new T.Vector3(),wb=new T.Vector3(),wc=new T.Vector3(),wd=new T.Vector3();
+/** How far you see from `a` toward `b` before a wreck is in the way (0..1). `r` = room round the line. */
+export function wreckSight(s:Solid,a:T.Vector3,b:T.Vector3,r:number){wa.copy(a).applyMatrix4(s.inv);wb.copy(b).applyMatrix4(s.inv);if(Math.min(wa.x,wb.x)>8||Math.max(wa.x,wb.x)<-8||Math.min(wa.z,wb.z)>12||Math.max(wa.z,wb.z)<-12)return 1;
+ let free=1;const n=Math.max(4,Math.ceil(wa.distanceTo(wb)/.4));for(let i=1;i<=n;i++){wc.lerpVectors(wa,wb,i/n);wd.copy(wc);const all=s.posts;let hit=!!s.hull&&hullPush(s.hull,wd,r);if(!hit)for(const q of s.boxes)if(Math.abs(wc.x-q[0])<q[3]+r&&Math.abs(wc.y-q[1])<q[4]+r&&Math.abs(wc.z-q[2])<q[5]+r){hit=true;break;}
+  if(!hit&&all)for(const p of all){const dx=p[3]-p[0],dy=p[4]-p[1],dz=p[5]-p[2],t=Math.max(0,Math.min(1,((wc.x-p[0])*dx+(wc.y-p[1])*dy+(wc.z-p[2])*dz)/(dx*dx+dy*dy+dz*dz)));if(Math.hypot(wc.x-p[0]-dx*t,wc.y-p[1]-dy*t,wc.z-p[2]-dz*t)<p[6]+Math.max(r,.21)){hit=true;break;}}
+  if(hit){free=(i-1)/n;break;}}
+ return free;}
