@@ -57,10 +57,10 @@ if(byDeck)r1.xyz=lc.bgg;else if(pxS<.12&&d>2.5&&uWaterDetail>.5){const mat2 B=ma
 float keep=(.35+.65*rough)*(.45+.55*smoothstep(3.,26.,d)),sfH=.5+((a.b-.42)*.85+(b2.b-.4)*.5)*keep;
 vec2 sfW=(${back(0)}*(a.xy-.5)*${SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${SEA_LAYERS[1][3]})*keep,sfR=(r1.xy-.5)*.42;
 vec3 sfN=vec3(-sfW-sfR,1.).xzy;sfN*=1.5-.5*dot(sfN,sfN);
-float dep=.3+.2*max(dd,0.),deck=99.;if(uSfAt.z>0.){deck=length(max(abs(vWaterXZ-uSfAt.xy)-uSfAt.zw,0.));dep=min(dep,1.7+1.6*seaN+9.*smoothstep(12.,60.,deck));}
+float dep=.3+.2*max(dd,0.),deck=99.;if(uSfAt.z>0.){deck=length(max(abs(dq)-uSfAt.zw,0.));dep=min(dep,1.7+1.6*seaN+9.*smoothstep(12.,60.,deck));}
 float dk=smoothstep(.8,7.,dep),up=smoothstep(.50,.80,sfH),hollow=smoothstep(.50,.26,sfH);
 vec3 low=mix(uSf[2],uSf[1],.1+.75*dk);low=mix(low,uSf[0],dk*(.10+.16*calm+.22*sfFar));
-low=mix(low,uSf[16],hollow*.42*(.3+.7*dk));low=mix(low,uSf[17],up*.6);
+low=mix(low,uSf[16],hollow*(.12+.3*dk));low=mix(low,uSf[17],up*.6);
 float see=(1.-smoothstep(12.,40.,sfL))*smoothstep(28.,18.,deck)*exp(-.55*max(dep-1.6,0.))*smoothstep(.03,.2,sfV.y);
 if(see>.12&&byDeck){vec2 dn=-.8*sfV.xz-.25*(sfW+sfR);
 vec3 g=textureGrad(uSfBed,(vWaterXZ+dn*dep)*.026,gx*.03,gy*.03).rgb;g=mix(g,vec3(dot(g,vec3(.3,.55,.15))),.25*calm);g*=g;
@@ -92,7 +92,7 @@ float gr=.5*b2.b+.2*a.b+.55*r1.b-.08-1.6*face;sp=min(lane*1.25,1.)*mix(smoothste
 cap=smoothstep(.34,.50+min(pxS*.3,.3),cap*(.62+.76*r1.b));fo=max(fo,cap*.85);
 if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaN*9.));fo=max(fo,smoothstep(1.-l,1.12-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
 c=mix(c,mix(uSf[18],uSf[7],smoothstep(.10,.75,max(gSea.w,cap*(.15+1.2*r1.g)))),fo*.95);
-sfA=max(max(fr*1.1,sp),max(min(abs(wv)*.5,.4),min(1.6-sfV.y*9.,1.)));
+sfA=max(max(fr,sp),max(min(abs(wv)*.5,.4),min(1.6-sfV.y*9.,1.)));
 c=mix(c,uSf[13],(1.-exp(-sfL*(.0016+.0012*calm)))*(.12+.65*fl));
 outgoingLight=c;}`;
 /** Far out the sea goes over into the sky's own horizon colour (the scene background, as the fog has it on the screen), before the sheet or the far plane ends. By depth, not distance: a straight horizon. */
@@ -146,3 +146,10 @@ export function paintSeaSurf(renderer:T.WebGLRenderer):()=>void{
 }
 /** The sky dome (comicSky.ts): its gradient begins where the sea ends (the far plane, lower the higher the eye), not at the true horizon: a flat pale band stood between them. The sun and the clouds stay. */
 export const surfSky=(f:string)=>f.replace('vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,eu))',()=>'float er=e+clamp(cameraPosition.y*.0006,0.,.2)*(1.-smoothstep(0.,.55,eu));vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,er))').replace('e<0.?uHorizon:col','col');
+/** One call for each program (the callers are in the first download: they stay short). */
+type Shader={uniforms:Record<string,unknown>;vertexShader:string;fragmentShader:string};
+export function surfOcean(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS);s.vertexShader=seaSurfVert(s.vertexShader);s.fragmentShader=seaSurfOcean(s.fragmentShader);}
+export function surfStrip(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS);s.fragmentShader=seaSurfStrip(s.fragmentShader);}
+/** A whale under this sea: after its own colours the water over it: the deeper a part lies and the further off it is, the more it is the sea. */
+export function surfVeil(s:Shader){s.uniforms.uSf=SEA_SURF_UNIFORMS.uSf;s.fragmentShader='uniform vec3 uSf[20];\n'+s.fragmentShader.replace('#include <colorspace_fragment>',()=>`{float dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition);
+gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uSf[1],uSf[16],min(.25+l*.004,.8)),smoothstep(0.,.5,dw)*(1.-.52*exp(-dw*.16-l*.009)));}\n#include <colorspace_fragment>`);}

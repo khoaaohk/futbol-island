@@ -45,12 +45,23 @@ const WOOD=['#e2b27a','#dba76c','#e8bd88','#d9a469'],INK='#294f43',CREAM='#fff2c
 export function pointGeometry(){const p=new Parts();
  // the float: a cream hull with a coral band, barrels under it, planks across
  p.box(0,-.62,0,POINT.w-.5,.9,POINT.d-.5,CREAM);p.box(0,-.34,0,POINT.w-.1,.22,POINT.d-.1,CORAL);
- for(let i=0;i<20;i++)p.box(-HX+.5+i,-.09,0,.95,.18,POINT.d,WOOD[(i*7+(i>>2))%4]);
+ // planks: one dark bed that shows as the joints, on it short boards (their tops only: two triangles each), the ends staggered, so it reads as boards along them and across them
+ p.box(0,-.1,0,POINT.w,.18,POINT.d,'#a9744a');
+ {const N=34,W=POINT.w/N;for(let i=0;i<N;i++){const cut=[-HZ,-HZ+1.6+(i*5%7)*.62,-HZ+6.2+(i*3%7)*.55,-HZ+10.4+(i*4%5)*.5,HZ];for(let k=0;k<4;k++){const a=cut[k]+.018,b=cut[k+1]-.018;p.add(new T.PlaneGeometry(W-.045,b-a),-HX+(i+.5)*W,.0,(a+b)/2,WOOD[(i*7+k*5+(i>>2))%4],{x:-Math.PI/2});}}}
  p.box(0,.02,-HZ+.12,POINT.w,.12,.2,CREAM);for(const s of [-1,1])p.box(s*(HX-.1),.02,0,.2,.12,POINT.d,CREAM);p.box(-3,.02,HZ-.12,14,.12,.2,CREAM);
  for(let i=0;i<7;i++)for(const s of [-1,1])p.add(new T.TorusGeometry(.3,.13,6,12),-8.4+i*2.8,-.5,s*(HZ-.02),INK);
  // steps into the water, south and west
  for(let i=0;i<4;i++){p.box(6,-.18-i*.3,HZ+.2+i*.3,3,.1,.34,WOOD[i]);p.box(-HX-.2-i*.3,-.18-i*.3,2,.34,.1,2.4,WOOD[(i+2)%4]);}
- for(const s of [-1,1]){p.rod(6+s*1.55,.25,HZ+.15,.05,1.2,CREAM);p.rod(6+s*1.55,-.15,HZ+1.1,.05,1.2,CREAM);p.box(6+s*1.55,.62,HZ+.62,.09,.09,1.15,CREAM,{x:.38});}
+ // hand rails: a foot plate and a post on the deck, one bar that goes down with the steps, a post in the water; the same at both stairs
+ const rail=(x:number,z:number,dx:number,dz:number)=>{p.box(x,.05,z,.3,.06,.3,CORAL);p.rod(x,.5,z,.06,1,CREAM);p.add(new T.SphereGeometry(.1,8,6),x,1.03,z,GOLD);const ex=x+dx*1.75,ez=z+dz*1.75;p.rod(ex,-.45,ez,.055,1.5,CREAM);p.add(new T.SphereGeometry(.08,8,6),ex,.32,ez,GOLD);
+  const L=Math.hypot(1.75,.66),t=Math.atan2(.66,1.75);p.box(x+dx*.875,.64,z+dz*.875,dx?L:.09,.09,dz?L:.09,CORAL,dz?{x:t}:{z:dx<0?t:-t});p.box(x+dx*.875,.26,z+dz*.875,dx?L:.06,.06,dz?L:.06,CREAM,dz?{x:t}:{z:dx<0?t:-t});};
+ for(const s of [-1,1]){rail(6+s*1.6,HZ-.25,0,1);rail(-HX+.25,2+s*1.35,-1,0);}
+ // things left on the deck, all flat or at its very edge, so nobody walks into them: a striped towel with a book on tactics, a coil of rope, a life ring on the hull, a cool box and a wax tin under the bench
+ for(let i=0;i<7;i++)p.add(new T.PlaneGeometry(.3,1.9),-4.4+i*.3,.016,-HZ+4.75,i%2?CREAM:SEA,{x:-Math.PI/2});p.box(-3.9,.045,-HZ+4.3,.34,.06,.46,GREEN,{y:.4});p.box(-3.9,.08,-HZ+4.3,.2,.012,.02,'#ffffff',{y:.4});
+ for(let i=0;i<4;i++)p.add(new T.TorusGeometry(.38-.03*(i%2),.045,5,14),8.9,.05+i*.075,-HZ+2.6,i%2?'#d9b27c':'#e8c896',{x:Math.PI/2});
+ for(const z of [-3.6,4.9]){p.add(new T.TorusGeometry(.42,.12,6,16),HX+.04,-.4,z,'#ffffff',{y:Math.PI/2});for(let k=0;k<4;k++)p.box(HX+.05,-.4+Math.sin(k*1.5708+.785)*.42,z+Math.cos(k*1.5708+.785)*.42,.27,.27,.16,CORAL,{x:-(k*1.5708+.785)});}
+ p.box(-6.9,.2,-HZ+2.75,.7,.32,.42,SEA);p.box(-6.9,.385,-HZ+2.75,.74,.06,.46,'#ffffff');p.rod(-6.1,.08,-HZ+2.7,.13,.12,GOLD);
+ for(const [x,z] of [[-HX+.3,-HZ+.35],[-HX+.3,HZ-.35],[HX-.3,HZ-.35]] as const){p.rod(x,.24,z,.13,.42,INK);p.rod(x,.46,z,.19,.09,INK);}
  // the gate with its name, a ramp and the board that waits in the water
  for(const x of [-1.6,3.6]){p.rod(x,1.75,-HZ+.45,.13,3.5,CREAM);p.rod(x,.5,-HZ+.45,.17,.35,CORAL);p.add(new T.SphereGeometry(.2,8,6),x,3.6,-HZ+.45,GOLD);}
  p.box(1,3.05,-HZ+.45,5.5,1.36,.14,SEA);p.box(1,3.78,-HZ+.45,5.7,.12,.24,CREAM);p.box(1,2.33,-HZ+.45,5.7,.12,.24,CREAM);word(p,'SURF',1,3.55,-HZ+.56,.2,'#ffffff');
@@ -65,7 +76,7 @@ export function pointGeometry(){const p=new Parts();
  for(let i=0;i<5;i++)p.box(-8.24+i*.92,2.62,-HZ+1.35,.92,.07,2.1,i%2?'#ffffff':CORAL,{x:.2});
  p.box(-6.4,.48,-HZ+2.7,3,.1,.6,WOOD[0]);p.box(-6.4,.95,-HZ+2.42,3,.4,.08,WOOD[2],{x:-.15});for(const x of [-7.6,-5.2])p.box(x,.22,-HZ+2.7,.12,.44,.5,INK);
  // the football's post and arm
- {const b=SPOTS.ball;p.rod(b.x-1.1,1.6,b.z,.1,3.2,CREAM);p.box(b.x-.5,3.1,b.z,1.4,.12,.12,CREAM);p.box(b.x-.75,2.85,b.z,.7,.09,.09,CREAM,{z:.75});p.rod(b.x-1.1,.12,b.z,.24,.24,CORAL);p.add(new T.RingGeometry(1.25,1.4,28),b.x,.014,b.z,'#ffffff',{x:-Math.PI/2});}
+ {const b=SPOTS.ball;p.rod(b.x-1.1,1.6,b.z,.1,3.2,CREAM);p.box(b.x-.5,3.1,b.z,1.4,.12,.12,CREAM);p.box(b.x-.75,2.78,b.z,.8,.11,.11,CORAL,{z:.8});p.rod(b.x-1.1,.05,b.z,.42,.08,INK);p.rod(b.x-1.1,.2,b.z,.2,.3,CORAL);for(const y of [1.2,1.5])p.rod(b.x-1.1,y,b.z,.115,.12,CORAL);p.add(new T.SphereGeometry(.16,8,6),b.x-1.1,3.28,b.z,GOLD);p.box(b.x+.24,3.1,b.z,.12,.2,.2,CORAL);p.add(new T.TorusGeometry(.07,.025,5,10),b.x,3.0,b.z,INK);p.add(new T.RingGeometry(1.25,1.4,28),b.x,.014,b.z,'#ffffff',{x:-Math.PI/2});}
  // the way home: an arrow to the beach
  p.rod(HX-.7,.95,HZ-.9,.08,1.9,CREAM);p.box(HX-.7,1.62,HZ-.9,1,.42,.1,GOLD,{y:-.5});p.add(new T.CylinderGeometry(.36,.36,.1,3),HX-1.14,1.62,HZ-1.14,GOLD,{x:Math.PI/2,z:Math.PI/2,y:-.5});
  // a tall flag: seen from the beach's sky long before the deck is
