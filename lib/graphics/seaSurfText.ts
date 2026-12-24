@@ -1,6 +1,7 @@
 import * as T from 'three';
-import {FOAM_M,ISLAND_SEA_TONE,ROLL} from './islandSea';
-import {CREST_LAG,createSeaCrest,type CrestSource} from './seaCrest';
+import {FOAM_M,ISLAND_SEA_UNIFORMS,ISLAND_SEA_TONE,ROLL} from './islandSea';
+import {CREST_LAG,LACE_M,createSeaCrest,type CrestSource} from './seaCrest';
+import {WATER_UNIFORMS} from './waterSurface';
 /**
  * SEA-SURF (Dec 23 2026, `?sea_surf=1`, DARK; _recovery-nov20/ISLAND-SURF-WATER.md): the island's ocean drawn like the water of the surf game. Owner: "fix the entire island water to make it more like the surf, the look is
  * really nice". A lazy piece: components/root/gameLoader.ts fetches it only with the switch, before the island is built, and hands it over through seaSurf.ts. It is laid over islandSea.ts (the shore's waves stay).
@@ -43,8 +44,8 @@ export const SURF_SAND_W='vec3 seaSandW(float d){return exp(-max(d+.35,0.)*vec3(
 export const SURF_HEAD='uniform vec3 uSf[20];uniform vec4 uSfAt;uniform sampler2D uSfRip,uSfBed,uSfSea;\n';
 export const seaSurfVert=(src:string)=>{const a=src.indexOf('vSeaA=vec4('),b=src.indexOf('vSeaCam=',a);if(a<0||b<0)throw new Error('seaSurf: vertex');return src.slice(0,a)+swellVert()+'\n '+src.slice(b);};
 /** The froth tile, only near a shore or the surf deck. */
-const SURF_READ=`vec2 gx=dFdx(vWaterXZ),gy=dFdy(vWaterXZ),lq=(vWaterXZ+.3*sin(vWaterXZ.yx*.85+uWaterTime*.5))*${(1/FOAM_M).toFixed(5)},dq=vWaterXZ-uSfAt.xy;
-bool byDeck=uSfAt.z>0.&&dot(dq,dq)<1900.;if((d<13.||byDeck)&&pxS<1.6){lc=textureGrad(uSeaFoam,lq,gx*${(1/FOAM_M).toFixed(4)},gy*${(1/FOAM_M).toFixed(4)});
+const SURF_READ=`vec2 gx=dFdx(vWaterXZ),gy=dFdy(vWaterXZ),lq=(vWaterXZ+.3*sin(vWaterXZ.yx*.85+uWaterTime*.5))*${(1/LACE_M).toFixed(5)},dq=vWaterXZ-uSfAt.xy;
+bool byDeck=uSfAt.z>0.&&dot(dq,dq)<1900.;if((d<13.||byDeck)&&pxS<1.6){lc=textureGrad(uSeaFoam,lq,gx*${(1/LACE_M).toFixed(4)},gy*${(1/LACE_M).toFixed(4)});
 if(uWaterDetail>1.5&&pxS<.2){float l2=textureGrad(uSeaFoam,vec2(lq.y,-lq.x)*.71+uWaterTime*vec2(.004,-.006),gx*.15,gy*.15).a;lc.a=sqrt(lc.a*l2)+.3*min(lc.a,l2);}}
 `;
 /** Before the shore's waves: the sea's picture (a = large, b = small), slope, depth, the water's own colour and the bed under it. sfW = swell slope, sfH = how high a place stands (0..1), sfB = the small layer's share:
@@ -120,6 +121,7 @@ export function seaSurfOcean(src:string):string{
 /** The strip along the shore (islandSea.ts islandSeaStrip): the same waves and places, in the surf's colours, without the lamp and the tone mapping (it takes no shadow either). Its froth is the sea's (SURF_CREST): closed where
  *  a wave breaks and at the front that climbs, then round holes, a net, flecks, all from one falling number (`life`); the edge itself is a thin torn thread that comes and goes. The sand a wave has left stays dark and slowly dries. */
 const STRIP:readonly [string,string][]=[
+ [/* a finer lace than the castle's tile */`(vWaterXZ+vRide.xy)*${(1/FOAM_M).toFixed(5)}`,`(vWaterXZ+vRide.xy)*${(1/LACE_M).toFixed(5)}`],[`max(length(gx),length(gy))*${FOAM_M.toFixed(1)}`,`max(length(gx),length(gy))*${LACE_M.toFixed(1)}`],
  [/* the sand it lies on, as it is on the screen */`vec3 sandC=vec3(${ISLAND_SEA_TONE.sand.join(',')}),seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w)`,'vec3 sandC=uSf[9],seaC=uSf[2]*vec3(.95,.92,.82)'],
  [/* never purer than the water itself: without red it stood as a bright band before the paler sea */'vec3 waterC=max(sandC+(seaC-sandC)*k3/a,0.)','vec3 waterC=max(sandC+(seaC-sandC)*k3/a,uSf[2]*.8)'],
  [`mix(vec3(${ISLAND_SEA_TONE.damp.join(',')}),waterC,cover)`,'mix(uSf[9]*vec3(.50,.43,.40),waterC,cover)'],
@@ -139,11 +141,12 @@ export function seaSurfStrip(src:string):string{let out=src;for(const [a,b] of S
  for(const [a,b,to] of [['float lump=.35+wide','cau=uSunGlitter',STRIP_FOAM],['#include <specularmap_fragment>','#include <aomap_fragment>',''],['vec3 outgoingLight =','#include <envmap_fragment>','vec3 outgoingLight=diffuseColor.rgb;'],['#include <tonemapping_fragment>','#include <colorspace_fragment>','']]){const i=out.indexOf(a),j=out.indexOf(b,i+1);if(i<0||j<0)throw new Error('seaSurf strip: '+a);out=out.slice(0,i)+to+'\n'+out.slice(j);}
  return out.replace('void main() {',()=>'uniform vec3 uSf[20];\nvoid main() {');}
 /** The pictures, made once, softly, after the island stands: the surf's ripples and reef (surfPaint.ts), the open sea and the froth (seaSurfPaint.ts; the froth takes the place of the castle's tile in every shore program). */
-export function paintSeaSurf(renderer:T.WebGLRenderer):()=>void{
- let gone=false;const made:{dispose():void}[]=[],U=SEA_SURF_UNIFORMS;
+export function paintSeaSurf(renderer:T.WebGLRenderer,shore?:Pick<CrestSource,'field'|'tiles'>&{group:T.Group}):()=>void{
+ let gone=false,crest:ReturnType<typeof createSeaCrest>|null=null;const made:{dispose():void}[]=[],U=SEA_SURF_UNIFORMS;
  void Promise.all([import('../surf/surfPaint'),import('./seaSurfPaint')]).then(async([a,b])=>{if(gone)return;const p=a.paintSea(renderer),q=b.paintSeaPictures(renderer);made.push(p,q);await q.softly();if(gone)return;U.uSfSea.value=q.swell;FROTH.value=q.foam;
+  if(shore){crest=createSeaCrest({field:shore.field,tiles:shore.tiles,water:WATER_UNIFORMS,sea:ISLAND_SEA_UNIFORMS,surf:SEA_SURF_UNIFORMS,foam:FROTH});shore.group.add(crest.mesh);}
   await p.softly();if(gone)return;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;}).catch(()=>{/* the flat texels stay: a sea without ripples */});
- return()=>{gone=true;U.uSfRip.value=half;U.uSfBed.value=bare;U.uSfSea.value=calmTile;FROTH.value=half;for(const m of made)m.dispose();};
+ return()=>{gone=true;crest?.dispose();U.uSfRip.value=half;U.uSfBed.value=bare;U.uSfSea.value=calmTile;FROTH.value=half;for(const m of made)m.dispose();};
 }
 /** The sky dome (comicSky.ts): its gradient begins where the sea ends (the far plane, lower the higher the eye), not at the true horizon: a flat pale band stood between them. The sun and the clouds stay. */
 export const surfSky=(f:string)=>f.replace('vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,eu))',()=>'float er=e+clamp(cameraPosition.y*.0006,0.,.2)*(1.-smoothstep(0.,.55,eu));vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,er))').replace('e<0.?uHorizon:col','col');

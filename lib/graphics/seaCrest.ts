@@ -15,6 +15,8 @@ export type CrestSource={/** the island's distance field on the CPU */field:Cres
 /** Distances offshore (m) at which a column is known: the drawn waterline, where most waves break, where they first show. */
 const NEAR=0,MID=5,FAR=15,BOX=[-484,-322,882,306] as const,STRIDE=12;
 export const FRONTS=4;
+/** the froth picture's size on the ground (m) on this sea */
+export const LACE_M=3.2;
 /** The wave's outline: [x (m, + = towards the beach), y (share of its height)], from the back to the foot. Coming in: a round hill; standing up: hollow in front, the lip thrown over; broken: a rolling bank of froth. */
 const HILL=[[-2.7,0],[-1.9,.10],[-1.25,.34],[-.75,.68],[-.35,.93],[-.05,1],[.2,.93],[.42,.72],[.66,.44],[.95,.17],[1.35,0]],
  LIP=[[-2.3,0],[-1.5,.16],[-.95,.42],[-.5,.74],[-.17,.96],[.08,1.03],[.30,.97],[.44,.78],[.30,.46],[.36,.16],[.78,0]],
@@ -43,7 +45,7 @@ export function* crestColumns(f:CrestField,strip:(x:number,z:number)=>number):Ge
   let q=q0;for(let t=0;t<3;t++){const o=q;q=new Float32Array(n);for(let m=0;m<n;m++){let s=0;for(let c=-3;c<=3;c++)s+=o[at(m+c)];q[m]=Math.min(o[m]*.5+s/14,o[m]*1.6+.02);}}
   const last=ring?n:n-1;for(let m=0;m<=last;m++){const i2=m%n,a2=A[i2],l2=L[i2],b2=B[i2];
    const p2=(D:number)=>{const k0=(D-MID)*(D-FAR)/(MID*FAR),k1=D*(D-FAR)/(MID*(MID-FAR)),k2=D*(D-MID)/(FAR*(FAR-MID));return strip(a2[0]*k0+l2[0]*k1+b2[0]*k2,a2[1]*k0+l2[1]*k1+b2[1]*k2);};
-   out.push(a2[0],a2[1],l2[0],l2[1],b2[0],b2[1],q[i2],/* metres along the coast: the painted froth must meet itself where the ring closes */ring?m*Math.round(n/4.6)*4.6/n:m,p2(-1.2),p2(0),p2(1.5),p2(3));join.push(m<last?1:0);}
+   out.push(a2[0],a2[1],l2[0],l2[1],b2[0],b2[1],q[i2],/* metres along the coast: the painted froth must meet itself where the ring closes */ring?m*Math.round(n/LACE_M)*LACE_M/n:m,p2(-1.2),p2(0),p2(1.5),p2(3));join.push(m<last?1:0);}
  }}
  return {data:Float32Array.from(out),join:Uint8Array.from(join),n:join.length};
 }
@@ -78,12 +80,12 @@ void main(){a0=mix(p0,q0,aRow.x);a1=mix(p1,q1,aRow.x);a2=mix(p2,q2,aRow.x);vec4 
  float x=o.x*k.x+bank*.26*lump*smoothstep(-.2,.5,o.x),dv=D-x;vec2 xz=at(dv),f=normalize(at(dv-.6)-at(dv+.6));
  vec2 t=o.zw*k;vec3 N=normalize(vec3(f*-t.y,t.x).xzy);
  vec3 pos=vec3(xz.x,ground(dv)+.012+o.y*k.y,xz.y);vec4 mv=viewMatrix*vec4(pos,1.);gl_Position=projectionMatrix*mv;
- vW=pos;vN=N;vA=vec4(o.y,x,br,hgt);vB=vec4(lip,bank,live*smoothstep(uReach,uReach*.72,length(cameraPosition.xz-xz)),smoothstep(-.9,1.2,D));vC=vec2(s,-dv);}`;
+ vW=pos;vN=N;vA=vec4(o.y,x,br,hgt);vB=vec4(lip,bank,live*smoothstep(uReach,uReach*.72,distance(cameraPosition,pos)),smoothstep(-.9,1.2,D));vC=vec2(s,-dv);}`;
 const FRAG=/* glsl */`
 uniform vec3 uSf[20];uniform sampler2D uSeaFoam;uniform float uWaterTime;varying vec4 vA,vB;varying vec3 vN,vW;varying vec2 vC;
 void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004||h<.004)discard;
  vec3 V=normalize(cameraPosition-vW),N=normalize(vN);float front=smoothstep(-.12,.12,x);
- vec4 fo=texture2D(uSeaFoam,vC*.2174),f2=texture2D(uSeaFoam,vec2(vC.y,-vC.x)*.51+.37),st=texture2D(uSeaFoam,vec2(vC.x*.13+vC.y*.06,vC.y*.03+.3));
+ vec4 fo=texture2D(uSeaFoam,vC*${(1/LACE_M).toFixed(5)}),f2=texture2D(uSeaFoam,vec2(vC.y,-vC.x)*.73+.37),st=texture2D(uSeaFoam,vec2(vC.x*.13+vC.y*.06,vC.y*.03+.3));
  N=normalize(N+vec3(st.g-.5,0.,fo.g-.5)*.35);if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  float fl=1.-max(dot(N,V),0.),sun=max(dot(N,uSf[11]),0.),steep=max(lip,.35*smoothstep(-5.,-1.,br)),up=y+.45*(st.r-.5);
  // clear water: the body's colour, deep only in the hollow of a wave that stands, the light through its thin top; long strokes drawn up the face
@@ -107,21 +109,21 @@ void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004|
  #include <colorspace_fragment>
 }`;
 /** The mesh. `step` runs by itself before it is drawn. */
-export function createSeaCrest(src:CrestSource,opt:{reach?:number;most?:number}={}){
- const reach=opt.reach??95,most=opt.most??420,R=CREST_ROWS,geo=new T.InstancedBufferGeometry(),n=2*R*FRONTS,row=new Float32Array(n*3),shape=[new Float32Array(n*4),new Float32Array(n*4),new Float32Array(n*4)],index:number[]=[];
+export function createSeaCrest(src:CrestSource,opt:{most?:number}={}){
+ const most=opt.most??420,R=CREST_ROWS,geo=new T.InstancedBufferGeometry(),n=2*R*FRONTS,row=new Float32Array(n*3),shape=[new Float32Array(n*4),new Float32Array(n*4),new Float32Array(n*4)],index:number[]=[];
  for(let f=0;f<FRONTS;f++)for(let r=0;r<R;r++)for(let s=0;s<2;s++){const i=(f*R+r)*2+s;row.set([s,r,f],i*3);[HILL,LIP,BANK].forEach((o,k)=>{const a=o[Math.max(0,r-1)],b=o[Math.min(R-1,r+1)];shape[k].set([o[r][0],o[r][1],b[0]-a[0],b[1]-a[1]],i*4);});if(r<R-1&&!s)index.push(i,i+1,i+2,i+2,i+1,i+3);}
  geo.setAttribute('position',new T.BufferAttribute(row,3));geo.setAttribute('aRow',geo.attributes.position);['aHill','aLip','aBank'].forEach((k,i)=>geo.setAttribute(k,new T.BufferAttribute(shape[i],4)));geo.setIndex(index);
  const pack=new T.InstancedInterleavedBuffer(new Float32Array(most*STRIDE*2),STRIDE*2,1);pack.setUsage(T.DynamicDrawUsage);['p0','p1','p2','q0','q1','q2'].forEach((k,i)=>geo.setAttribute(k,new T.InterleavedBufferAttribute(pack,4,i*4)));geo.instanceCount=0;
- const front={value:Array.from({length:FRONTS},()=>new T.Vector4())},reachU={value:reach},mat=new T.ShaderMaterial({vertexShader:VERT,fragmentShader:FRAG,transparent:true,side:T.DoubleSide,uniforms:{uFront:front,uReach:reachU,uSf:src.surf.uSf,uSeaFoam:src.foam,uIsleTex:src.water.uIsleTex,uIsleBox:src.water.uIsleBox,uWaterTime:src.water.uWaterTime} as Record<string,T.IUniform>});
+ const front={value:Array.from({length:FRONTS},()=>new T.Vector4())},reachU={value:95},mat=new T.ShaderMaterial({vertexShader:VERT,fragmentShader:FRAG,transparent:true,side:T.DoubleSide,uniforms:{uFront:front,uReach:reachU,uSf:src.surf.uSf,uSeaFoam:src.foam,uIsleTex:src.water.uIsleTex,uIsleBox:src.water.uIsleBox,uWaterTime:src.water.uWaterTime} as Record<string,T.IUniform>});
  comicKeepTargetAlpha(mat);mat.name='sea-crest';const mesh=new T.Mesh(geo,mat);mesh.name='island-sea-crest';mesh.renderOrder=.75;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.raycast=()=>{};mesh.visible=false;
  let cols:{data:Float32Array;join:Uint8Array;n:number}|null=null,gone=false,ready=0,ax=1e9,az=1e9;
- const choose=(x:number,z:number)=>{const C=cols!,D=C.data,a=pack.array as Float32Array,r2=(reach+8)**2;let k=0;ax=x;az=z;
+ const choose=(x:number,z:number)=>{const C=cols!,D=C.data,a=pack.array as Float32Array,reach=reachU.value,r2=(reach+8)**2;let k=0;ax=x;az=z;
   // the nearest first when there are too many: two rounds, first within 60 % of the reach
   const take=(lo:number,hi:number)=>{for(let i=0;i<C.n&&k<most;i++){if(!C.join[i])continue;const o=i*STRIDE,dx=D[o+2]-x,dz=D[o+3]-z,l=dx*dx+dz*dz;if(l<lo||l>=hi||D[o+6]+D[o+6+STRIDE]<.04)continue;a.set(D.subarray(o,o+STRIDE*2),k*STRIDE*2);k++;}};take(0,r2*.36);take(r2*.36,r2);
   pack.needsUpdate=true;ready=k;};
  mesh.onBeforeRender=(_r,_s,cam)=>{if(!cols)return;if(ready>=0){geo.instanceCount=ready;ready=-1;}
-  const e=cam.matrixWorld.elements;if(Math.hypot(e[12]-ax,e[14]-az)>6)choose(e[12],e[14]);
-  const A=src.sea.uSeaA.value as T.Vector4[];let k=0;for(const w of A)if(w.y>0&&w.x>-11.5&&w.x<7&&k<FRONTS)front.value[k++].set(w.x,w.y,w.w,0);while(k<FRONTS)front.value[k++].set(0,0,0,0);mat.uniformsNeedUpdate=true;};
+  const e=cam.matrixWorld.elements,detail=src.water.uWaterDetail.value as number,far=detail>1.5?95:70;if(far!==reachU.value||Math.hypot(e[12]-ax,e[14]-az)>6){reachU.value=far;choose(e[12],e[14]);}
+  const A=src.sea.uSeaA.value as T.Vector4[];let k=0;if(detail>.5&&e[13]<far&&e[13]>-.4)for(const w of A)if(w.y>0&&w.x>-11.5&&w.x<7&&k<FRONTS)front.value[k++].set(w.x,w.y,w.w,0);while(k<FRONTS)front.value[k++].set(0,0,0,0);mat.uniformsNeedUpdate=true;};
  const make=crestColumns(src.field,stripHeight(src.tiles)),run=()=>{if(gone)return;const t=performance.now();for(;;){const r=make.next();if(r.done){cols=r.value;mesh.visible=true;return;}if(performance.now()-t>4)break;}setTimeout(run,0);};setTimeout(run,0);
  return {mesh,get columns(){return cols;},dispose(){gone=true;mesh.removeFromParent();geo.dispose();mat.dispose();}};
 }

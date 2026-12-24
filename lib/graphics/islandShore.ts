@@ -528,7 +528,7 @@ export function createIslandShore(group:T.Group){
  /** The GPU objects from the finished arrays (one code path for the sync bake, the sliced bake and the pre-baked file). */
  const apply=(f:ShoreField)=>{
   texture=new T.DataTexture(f.tex,TX,TZ,T.RGBAFormat,T.HalfFloatType);texture.magFilter=texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.needsUpdate=true;releaseAfterUpload(texture);texture.name='island-shore-field';
-  cpu=isleCpuField(f.coarse,f.high2);noise=islandSeaOn()?null:laceNoise();if(islandSeaOn()&&painter){foam=islandSeaFoam(painter);const b=SEA_SURF.m?.paintSeaSurf(painter);if(b){const a=foam;foam=()=>{a();b();};}}
+  cpu=isleCpuField(f.coarse,f.high2);noise=islandSeaOn()?null:laceNoise();if(islandSeaOn()&&painter){foam=islandSeaFoam(painter);const b=SEA_SURF.m?.paintSeaSurf(painter,{group,field:cpu,tiles:f.tiles});if(b){const a=foam;foam=()=>{a();b();};}}
   setIsleField(texture,new T.Vector4(MIN_X,MIN_Z,SIZE_X,SIZE_Z));
   material=shoreWaterMaterial(noise);
   for(const tile of f.tiles){
