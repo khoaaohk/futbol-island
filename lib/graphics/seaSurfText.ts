@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {FOAM_M,ISLAND_SEA_UNIFORMS,ISLAND_SEA_TONE,ROLL} from './islandSea';
+import {FOAM_M,ISLAND_SEA_TONE,ROLL} from './islandSea';
 /**
  * SEA-SURF (Dec 23 2026, `?sea_surf=1`, DARK; _recovery-nov20/ISLAND-SURF-WATER.md): the island's ocean drawn like the water of the surf game. Owner: "fix the entire island water to make it more like the surf, the look is
  * really nice". A lazy piece: components/root/gameLoader.ts fetches it only with the switch, before the island is built, and hands it over through seaSurf.ts. It is laid over islandSea.ts (the shore's waves stay).
@@ -88,7 +88,7 @@ vec3 c=outgoingLight;float shade=smoothstep(.03,.16,face),gleam=smoothstep(.02,.
 c*=1.-.24*shade-.30*gSea.z;c=mix(c,uSf[17]*1.08,.5*gSea.y);
 float fr=fl*fl*fl;fr=.03+.55*fr*fl*(1.-.45*calm);c=mix(c,mix(uSf[19],uSf[5],.5*el),min(fr*(.45+.9*gleam-.3*shade),.75));c+=uSf[17]*(gleam*(.26+.2*el));
 float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001),sp=0.;if(uSunGlitter>0.&&az>.55){float wide=mix(.028,.12,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
-float gr=.5*b2.b+.2*a.b+.55*r1.b-.08-1.6*face;sp=min(lane*1.25,1.)*mix(smoothstep(.70-.30*lane,.78-.26*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see);c+=uSf[6]*(sp*.75+lane*.12);}
+float gr=.62*b2.b+.12*a.b+.62*r1.b-.13-1.6*face;sp=min(lane*1.25,1.)*mix(smoothstep(.74-.19*lane,.80-.17*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see);c+=uSf[6]*(sp*.75+lane*.12);}
 cap=smoothstep(.34,.50+min(pxS*.3,.3),cap*(.62+.76*r1.b));fo=max(fo,cap*.85);
 if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaN*9.));fo=max(fo,smoothstep(1.-l,1.12-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
 c=mix(c,mix(uSf[18],uSf[7],smoothstep(.10,.75,max(gSea.w,cap*(.15+1.2*r1.g)))),fo*.95);
@@ -125,8 +125,8 @@ const STRIP:readonly [string,string][]=[
  ['alpha=max(cover*waterA,wet*.4)','alpha=max(cover*waterA,wet*.62)'],
  ['float wet=vSw2.x*smoothstep(vSw.w-.2,vSw.w+.15,vBand.w+gl*.3)','float wet=max(vSw2.x*smoothstep(vSw.w-.25,vSw.w+.15,vBand.w+gl*.3),.75*smoothstep(-1.15,-.35,vBand.w+gl*.7))'],
  [`mix(vec3(${ISLAND_SEA_TONE.under.join(',')})*mix(vec3(1.),uWaterNight,.5),vec3(${ISLAND_SEA_TONE.foam.join(',')}),lit)`,'mix(uSf[18],uSf[7],smoothstep(.10,.75,lit))'],
- ['waterC=mix(waterC,uSeaSky,vRide.z*cover)','waterC=mix(waterC,mix(uSf[4],uSf[5],.3),vRide.z*cover*(1.-.6*uSf[12].x))'],
- ['vec3 waterGlow=(film*vec3(.05,.062,.07)*1.5*fo.g+cover*k3.r*(1.-foam)*vec3(.003,.03,.085)*uWaterNight.b)*uWaterNight.b*own;','diffuseColor.rgb+=(cau*(1.-foam)*own*uSf[6]*.45+film*fo.g*.14*uSf[4]);{float l=length(vViewPosition);diffuseColor.rgb=mix(diffuseColor.rgb,mix(uSf[1],uSf[13],min(l*.004,.8)),cover*(1.-foam*.5)*smoothstep(15.,110.,l)*.9);}']];
+ ['waterC=mix(waterC,uSeaSky,vRide.z*cover)','waterC=mix(waterC,uSf[19],vRide.z*cover*.28)'],
+ ['vec3 waterGlow=(film*vec3(.05,.062,.07)*1.5*fo.g+cover*k3.r*(1.-foam)*vec3(.003,.03,.085)*uWaterNight.b)*uWaterNight.b*own;','diffuseColor.rgb+=(cau*(1.-foam)*own*uSf[6]*.45+film*fo.g*.14*uSf[4]);{float l=length(vViewPosition);diffuseColor.rgb=mix(diffuseColor.rgb,uSf[13],(1.-exp(-l*.0022))*.6);}']];
 /** The strip's froth: [first words, the words after it, new text]. act = how fresh the wave on the sand is, wd = metres behind the water's edge. */
 const STRIP_FOAM=`float lump=.35+wide*(1.2*fo.g+.3),front=act*(1.-smoothstep(.05,.18+.75*act*lump,wd)),trail=min(act*1.15,1.)*.88*exp(-.5*wd)*(.6+.4*wide),bore=bk*smoothstep(-.12,.08,bx)*(1.-smoothstep(.1,.35+.9*lump*bk,bx))*(.35+.65*wide),
 life=max(max(front,trail),max(bore,.55*bk*exp(-.6*max(bx,0.))*step(0.,bx))),soft=.07+min(px*2.2,.5);
@@ -140,16 +140,18 @@ export function seaSurfStrip(src:string):string{let out=src;for(const [a,b] of S
 /** The pictures, made once, softly, after the island stands: the surf's ripples and reef (surfPaint.ts), the open sea and the froth (seaSurfPaint.ts; the froth takes the place of the castle's tile in every shore program). */
 export function paintSeaSurf(renderer:T.WebGLRenderer):()=>void{
  let gone=false;const made:{dispose():void}[]=[],U=SEA_SURF_UNIFORMS;
- void Promise.all([import('../surf/surfPaint'),import('./seaSurfPaint')]).then(async([a,b])=>{if(gone)return;const p=a.paintSea(renderer),q=b.paintSeaPictures(renderer);made.push(p,q);await q.softly();if(gone)return;U.uSfSea.value=q.swell;ISLAND_SEA_UNIFORMS.uSeaFoam.value=q.foam;
+ void Promise.all([import('../surf/surfPaint'),import('./seaSurfPaint')]).then(async([a,b])=>{if(gone)return;const p=a.paintSea(renderer),q=b.paintSeaPictures(renderer);made.push(p,q);await q.softly();if(gone)return;U.uSfSea.value=q.swell;FROTH.value=q.foam;
   await p.softly();if(gone)return;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;}).catch(()=>{/* the flat texels stay: a sea without ripples */});
- return()=>{gone=true;U.uSfRip.value=half;U.uSfBed.value=bare;U.uSfSea.value=calmTile;for(const m of made)m.dispose();};
+ return()=>{gone=true;U.uSfRip.value=half;U.uSfBed.value=bare;U.uSfSea.value=calmTile;FROTH.value=half;for(const m of made)m.dispose();};
 }
 /** The sky dome (comicSky.ts): its gradient begins where the sea ends (the far plane, lower the higher the eye), not at the true horizon: a flat pale band stood between them. The sun and the clouds stay. */
 export const surfSky=(f:string)=>f.replace('vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,eu))',()=>'float er=e+clamp(cameraPosition.y*.0006,0.,.2)*(1.-smoothstep(0.,.55,eu));vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,er))').replace('e<0.?uHorizon:col','col');
+/** The froth tile of the surf's sea (its own holder: the castle's tile may be painted later than this one). */
+const FROTH={value:half as T.Texture};
 /** One call for each program (the callers are in the first download: they stay short). */
 type Shader={uniforms:Record<string,unknown>;vertexShader:string;fragmentShader:string};
-export function surfOcean(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS);s.vertexShader=seaSurfVert(s.vertexShader);s.fragmentShader=seaSurfOcean(s.fragmentShader);}
-export function surfStrip(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS);s.fragmentShader=seaSurfStrip(s.fragmentShader);}
+export function surfOcean(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uSeaFoam:FROTH});s.vertexShader=seaSurfVert(s.vertexShader);s.fragmentShader=seaSurfOcean(s.fragmentShader);}
+export function surfStrip(s:Shader){Object.assign(s.uniforms,SEA_SURF_UNIFORMS,{uWaterNoise:FROTH});s.fragmentShader=seaSurfStrip(s.fragmentShader);}
 /** A whale under this sea: after its own colours the water over it: the deeper a part lies and the further off it is, the more it is the sea. */
 export function surfVeil(s:Shader){s.uniforms.uSf=SEA_SURF_UNIFORMS.uSf;s.fragmentShader='uniform vec3 uSf[20];\n'+s.fragmentShader.replace('#include <colorspace_fragment>',()=>`{float dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition);
 gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uSf[1],uSf[16],min(.25+l*.004,.8)),smoothstep(0.,.5,dw)*(1.-.52*exp(-dw*.16-l*.009)));}\n#include <colorspace_fragment>`);}
