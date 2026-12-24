@@ -16,7 +16,7 @@ const view=[0,0,0,0];
 /** Highest and lowest water within reach of the lens. */
 export function waterAt(x:number,z:number,S:Pick<State,'spec'|'waveTime'>,out:{top:number;low:number}){const H=S.spec.H,D=dOfZ(z,S.waveTime,S.spec);let top=-9,low=9;for(let k=0;k<=34;k++){sideView(D,k/34,S.spec,view);const near=Math.abs(view[0]*H-x);if(near<.32*H+.3){top=Math.max(top,view[1]*H);low=Math.min(low,view[1]*H);}}out.top=top<-8?0:top;out.low=low>8?0:low;return out;}
 export function createDuckCamera(){
- const w={top:0,low:0};let k=0,under=false,veil=0,phase:0|1|2=0,way=1,from=0,ez=0,look=0,held=0;const eye=[0,0,0,1,0,0];/* your own eyes when you went down: place from the board, direction */
+ const w={top:0,low:0};let k=0,under=false,veil=0,phase:0|1|2=0,way=1,from=0,ez=0,look=0,held=0;const seen=[1,0,0,0];/* where the lens looked in the last picture, and whether that counts */const eye=[0,0,0,1,0,0];/* your own eyes when you went down: place from the board, direction */
  const L={/** 0..1 on its way under. */get k(){return k;},get under(){return under;},/** 0..1 how much of the glass is washed over; `clearing` = it is running off again; `way` 1 down, -1 up. */get veil(){return veil;},get clearing(){return phase===2;},get way(){return way;},/** The water line after the change of sides, 0..1 (duckWater.ts createVeil). */get line(){return phase===2?Math.min(1,from/DUCK_LENS.line):1;},
   /** Changes `C` in place. `floor` = height of the sea floor (negative). `ready` = the underwater picture is built; until then the lens stays above. */
   update(C:View,S:State,dt:number,aspect:number,reduced:boolean,floor:number,ready:boolean){
@@ -25,7 +25,8 @@ export function createDuckCamera(){
    if(duck)held=1;else held=Math.max(0,held-dt/.8);
    if(!duck&&held<=0){const m=1/(Math.hypot(C.lx-C.x,C.ly-C.y,C.lz-C.z)||1);eye[0]=C.x-P.x;eye[1]=C.y-P.y;eye[2]=C.z-P.z;eye[3]=(C.lx-C.x)*m;eye[4]=(C.ly-C.y)*m;eye[5]=(C.lz-C.z)*m;}
    const want=ready&&duck&&(K.t>.20&&K.rise<0||under&&(!clear||K.rolled>.2||K.rise>=0&&K.rise<.18))||under&&phase===0&&!clear&&S.phase==='sit'&&S.pt<2.5?1:0;
-   k=Math.max(0,Math.min(1,k+(want>k?dt/.68:-dt/(under?.62:.9))));if(!under&&k<=0&&phase===0&&(held<=0||C.first<=0)){veil=0;return L;}
+   k=Math.max(0,Math.min(1,k+(want>k?dt/.68:-dt/(under?.62:.9))));if(!under&&k<=0&&phase===0&&(held<=0||C.first<=0)){veil=0;seen[3]=0;return L;}
+   if(!seen[3]){const l=1/(Math.hypot(C.lx-C.x,C.ly-C.y,C.lz-C.z)||1);seen[0]=(C.lx-C.x)*l;seen[1]=(C.ly-C.y)*l;seen[2]=(C.lz-C.z)*l;seen[3]=1;}
    const e=ease(k);look+=((K.over)-look)*(1-Math.exp(-dt*5));
    // under: a little below and behind, on the side where the wave is still clean, so the breaking part rolls across the picture
    const back=(tall?3.5:3.2)+.10*H,ux=P.x+back,uz=P.z+dir*(tall?.85:1.7),deep=duck?-K.deep:Math.min(P.y,-K.deep),uy=Math.max(floor+.75,mix(P.y,deep,.65)-(tall?.42:.30)-.22*look);
@@ -40,11 +41,14 @@ export function createDuckCamera(){
    if(phase===1){from+=dt;veil=Math.min(1,from/DUCK_LENS.cover);if(veil>=1){under=way>0;phase=2;from=0;}}
    else if(phase===2){from+=dt;const long=way>0?DUCK_LENS.down:DUCK_LENS.up;veil=Math.max(0,1-from/long);if(veil<=0)phase=0;}else veil=0;
    if(under)y=Math.max(floor+.6,Math.min(y,Math.min(0,w.low)-DUCK_LENS.wet));else y=Math.max(y,w.top+DUCK_LENS.air);
-   const bx=C.lx-C.x,by=C.ly-C.y,bz=C.lz-C.z;let vx=ax-x,vy=ay-y,vz=az-z;const n=1/Math.hypot(vx,vy,vz),o=e*(1-own);vx=mix(bx,vx*n,o);vy=mix(by,vy*n,o);vz=mix(bz,vz*n,o);vx=mix(vx,eye[3],own);vy=mix(vy,eye[4],own);vz=mix(vz,eye[5],own);const m=1/(Math.hypot(vx,vy,vz)||1);
+   const bx=C.lx-C.x,by=C.ly-C.y,bz=C.lz-C.z;let vx=ax-x,vy=ay-y,vz=az-z;const n=1/Math.hypot(vx,vy,vz),o=e*(1-own);vx=mix(bx,vx*n,o);vy=mix(by,vy*n,o);vz=mix(bz,vz*n,o);vx=mix(vx,eye[3],own);vy=mix(vy,eye[4],own);vz=mix(vz,eye[5],own);let m=1/(Math.hypot(vx,vy,vz)||1);vx*=m;vy*=m;vz*=m;m=1;
+   // still over the water and nothing washed over the glass: the look comes round, it does not whip
+   if(seen[3]&&!under){const turn=Math.acos(Math.max(-1,Math.min(1,vx*seen[0]+vy*seen[1]+vz*seen[2]))),most=(.98+16*veil**4)*dt;if(turn>most){const f=most/turn;vx=seen[0]+(vx-seen[0])*f;vy=seen[1]+(vy-seen[1])*f;vz=seen[2]+(vz-seen[2])*f;m=1/Math.hypot(vx,vy,vz);}}
+   seen[0]=vx*m;seen[1]=vy*m;seen[2]=vz*m;seen[3]=1;
    C.x=x;C.y=y;C.z=z;C.lx=x+vx*m;C.ly=y+vy*m;C.lz=z+vz*m;C.fov=mix(C.fov,(tall?74:58)+(reduced?0:5*look),o);
    if(!reduced)C.roll=mix(C.roll,dir*(.05*look*Math.sin(K.t*5.1)+.09*K.rolled*Math.sin(K.t*6.3)),o);
    return L;},
-  reset(){k=veil=look=held=0;under=false;phase=0;}};
+  reset(){seen[3]=0;k=veil=look=held=0;under=false;phase=0;}};
  /** Where the lens is when it is down there. */
  const C0x=(S:State)=>S.pos.x+3.5+.1*S.spec.H;
  return L;

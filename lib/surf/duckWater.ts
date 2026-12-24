@@ -25,7 +25,7 @@ export function duckUniforms(surf:SurfUniforms):DuckUniforms{
  U.uOff={value:new T.Vector3()};U.uLightC={value:new T.Vector3(1,1,1)};U.uFoamC={value:new T.Vector3(1,1,1)};U.uShadeC={value:new T.Vector3()};U.uSkyK={value:1};U.uFloor={value:-4};U.uReefAt={value:new T.Vector3(0,0,1/24)};U.uSight.value=44;U.uThru={value:0};U.uTail={value:new T.Vector3()};U.uNose={value:new T.Vector3(0,0,1)};U.uOut={value:new T.Vector3(1,0,0)};U.uShaft={value:new T.Vector3(.5,.8,.2)};U.uKey={value:new T.Vector3(1,1,1)};U.uTurn={value:new T.Vector2(1,0)};U.uSides={value:new T.Vector2(1,0)};U.uBio={value:0};U.uShadeMap={value:null};
  return U;}
 /** How far (radians). */
-const TURN=.60;
+const TURN=1.;
 export function setDuckMood(U:DuckUniforms,surf:SurfUniforms,sky:string,shot=false){
  const M=shot?SHOT_MOOD:MOOD,m=M[sky]??M.day;lin(m.ahead,U.uAhead.value);lin(m.up,U.uUp.value);lin(m.down,U.uDown.value);lin(m.glow,U.uGlow.value);lin(m.light,U.uLightC.value).multiplyScalar(shot?1.06:1);lin(m.foam,U.uFoamC.value);lin(m.shade,U.uShadeC.value);U.uSkyK.value=m.sky;U.uRay.value=m.ray;U.uBio.value=m.bio;U.uSides.value.set(shot?1:.60,shot?0:.68);lin(m.key,U.uKey.value).multiplyScalar(m.sun);
  // the sun (or the moon) bends down at the surface: however low it stands, its beams come from high up
@@ -38,7 +38,7 @@ export const SKY=SKY_GLSL.replace(/\buGlow\b/g,'uSkyGlow');
 const SHAFTS=`uniform vec3 uShaft;float faceAt(vec3 v){return smoothstep(.90,.985,dot(v,normalize(uDiver+vec3(0.,.95,0.)-uCam)));}
 float shafts(vec3 v){vec3 e=normalize(vec3(uShaft.z,0.,-uShaft.x)),f=cross(uShaft,e);vec2 p=vec2(dot(v,e),dot(v,f));float z=dot(v,uShaft),g=atan(p.y,p.x);
  float a=.5+.5*sin(g*6.+1.2*sin(g*2.+.7)+.22*sin(uTime*.5)),b=.5+.5*sin(g*11.-1.7*sin(g*3.)-uTime*.16);
- return(smoothstep(.50,1.,a)*(.62+.38*b))*smoothstep(-.45,.80,z)*smoothstep(.02,.34,length(p))*(1.-.9*faceAt(v));}
+ return(smoothstep(.42,.95,a)*(.45+.55*b))*smoothstep(-.45,.80,z)*smoothstep(.02,.34,length(p))*(1.-.9*faceAt(v));}
 `;
 const WAVE_IN=`uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun;uniform vec3 uOff;`;
 /** The wave's own rows (tight where wall and roof bend), then skirts that run on as open sea. Not surfWave.ts waveGeometry: that one carries the sea net, whose points are metres and not rows. */
@@ -65,31 +65,33 @@ void main(){// the same curve as surfWave.ts, without the small life of the lip
  float flow=t>.525?q.x*H+e:P.x;vK=vec4(uRun.z+P.z,flow+uRun.y,D,q.y*H);
  vP=vec3(P.x-uOff.x,P.y,P.z+uOff.z);vN=N;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
  fragmentShader:`${WATER}${SKY}
-varying vec3 vP,vN;varying vec4 vK,vF;uniform sampler2D uSwell,uFlow,uReefBed;uniform vec4 uWave;uniform vec3 uGem,uLeaf,uGold,uFoamC,uShadeC,uReefAt;uniform float uSkyK,uLean;uniform vec2 uTurn;
+varying vec3 vP,vN;varying vec4 vK,vF;uniform sampler2D uRipple,uFlow,uReefBed;uniform vec4 uWave;uniform vec3 uGem,uLeaf,uFoamC,uShadeC,uReefAt;uniform float uSkyK,uLean;uniform vec2 uTurn;
 void main(){
- vec3 v=vP-uCam;float L=length(v);v/=L;float H=uWave.x,far=smoothstep(8.,34.,L),up=smoothstep(.02,.62,vF.z);
- // three sizes of ripples lean the big wave; the small ones break the edge of the window into bright pieces
- vec2 t=texture2D(uSwell,vP.zx*.47+uTime*vec2(.021,.027)).rg-.5,s=((texture2D(uSwell,vP.xz*.070+uTime*vec2(.0082,.0061)).rg-.5)*.62+(texture2D(uSwell,vP.xz*.19-uTime*vec2(.013,-.010)).rg-.5)*.60+t*.30*(1.-.6*far))*(1.-.45*far);
- vec3 N=normalize(vN+vec3(s.x,0.,s.y)*1.25);float c=dot(v,N);
- // the window: the whole sky, pressed into one bright round by the water; past its edge the surface is a mirror, silver where a ripple leans to the light
- vec3 out_=refract(v,-N,1.33);float open=smoothstep(.615,.735,c)*step(.001,dot(out_,out_));out_=vec3(out_.x*uTurn.x+out_.z*uTurn.y,out_.y,out_.z*uTurn.x-out_.x*uTurn.y);
- vec3 sky=skyAt(vec3(out_.x,max(out_.y,.02),out_.z));float ss=max(dot(normalize(out_+1e-4),uSun),0.);sky=mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.32)*uSkyK;ss*=ss;float s8=ss*ss;s8*=s8;
- sky+=uSunCol*(s8*.55+pow(s8,9.)*3.2);
- float k=dot(v,uSunDir)*.5+.5,near=smoothstep(-.10,.66,c),lean=(s.x*uSunDir.x+s.y*uSunDir.z)*2.2;k*=k*k;
- vec3 r=reflect(v,-N);r.y=min(r.y,-.06);vec2 hit=vP.xz+r.xz*min((vP.y-uFloor)/-r.y,26.);vec3 bed=texture2D(uReefBed,(hit+uReefAt.xy)*uReefAt.z,1.5).rgb;bed*=bed;
- vec3 mir=mix(waterTint(r),bed*(uUp*.5+uAhead*.55),.30*smoothstep(-.05,-.5,r.y));
- mir=mix(mir*.85,mix(uAhead,uUp,.72)*(.72+.75*k),near*near*.70);
- float fine=dot(texture2D(uSwell,vP.xz*1.05-uTime*vec2(.035,-.024)).rg-.5+t*.8,uSunDir.xz),shine=smoothstep(.05,.30,lean*.55+fine*1.1);mir+=(uUp*.42+uGlow*(.12+.75*k))*shine*(.25+.75*near);mir*=1.-.34*smoothstep(.02,.22,-lean)*(1.-.4*near);
- // the belly of the wave: sunlight comes through the wall, green where it is thin; the lines run up it as the wave rolls on
- vec2 o=vK.xy,w=vec2(o.x-uWave.z*uLean*o.y,o.y);vec4 a=texture2D(uFlow,w*vec2(1./4.,1./12.)),a2=texture2D(uFlow,w*vec2(1./1.7,1./6.)+.37);
- float thin=exp(-vK.w*.30);vec3 belly=mix(uAhead*.9,mix(uLeaf,uUp,.5)*1.05,smoothstep(.0,.75,up*.70+.45*thin+(s.x+s.y)*.9));
- belly+=mix(uGlow,uSunCol,.4)*(.20+.80*k)*thin*thin*up*(.55+1.0*smoothstep(.02,.22,lean));belly*=1.-.25*smoothstep(.02,.22,-lean);
- vec3 col=mix(mir,sky,open*(1.-.55*up));col=mix(col,belly,up*(.88-.72*open));
- col+=(uGlow*.55+.12)*smoothstep(.06,.0,abs(c-.690))*(.05+.40*k)*(1.-up*.6);// the edge of the window glows
+ vec3 v=vP-uCam;float L=length(v);v/=L;float H=uWave.x,far=smoothstep(3.,20.,L),up=smoothstep(.02,.62,vF.z);
+ // ripples with long backs that run in with the swell, and a shorter set across them. Slopes read from one painted picture of heights: round by themselves, and its small copies keep them quiet far away
+ vec2 p=vP.xz,q=vec2(p.x*.91+p.y*.41,p.y*.91-p.x*.41);
+ /* which copy to read: by hand from distance and height, so no reading many times over at a flat angle */float lod=log2(1.+.066*L*L/max(vP.y-uCam.y,.25));vec4 a=textureLod(uRipple,p*vec2(.082,.036)-uTime*vec2(.038,.006),max(0.,lod-1.6)+.3),b=textureLod(uRipple,q*vec2(.260,.150)-uTime*vec2(.066,-.022),lod+.1);
+ vec2 s=(a.xy-.5)*vec2(.86,.44),t=(b.xy-.5)*vec2(.80,.62)*(1.-.75*far);if(L<4.)t+=(textureLod(uRipple,q*vec2(.71,.45)-uTime*vec2(.07,-.03),.8).xy-.5)*vec2(.62,.50)*smoothstep(4.,1.2,L);/* the finest only over your head */s=(s+vec2(t.x*.91-t.y*.41,t.y*.91+t.x*.41))*(1.-.55*far);
+ vec3 n=normalize(vN),N=normalize(n+vec3(s.x,0.,s.y));float c=dot(v,N),k=dot(v,uSunDir)*.5+.5,sun=field(vP);k*=k*k;
+ // the mirror: the deep and the reef, and light where a ripple leans
+ vec3 r=reflect(v,-N);float tilt=r.y-reflect(v,-n).y,lit=tilt*1.15+(s.x*uSunDir.x+s.y*uSunDir.z)*.6-.09;lit=mix(.5+.5*lit/(.21+.14*smoothstep(3.5,1.,L)+abs(lit)),.44,.34*far);r.y=min(r.y,-.06);
+ float reef=.42*smoothstep(-.15,-.65,r.y)*smoothstep(.80,.70,c);vec3 dark=waterTint(r)*.80,pale=mix(uAhead,uUp,.72)*(.42+.22*sun+.80*k)+uGlow*k*.25;
+ if(reef>.01){/* read only where it is seen */vec3 bed=textureLod(uReefBed,(p+r.xz*min((vP.y-uFloor)/-r.y,26.)+uReefAt.xy)*uReefAt.z,3.6).rgb;dark=mix(dark,bed*bed*(uUp*.55+uAhead*.6),reef);}
+ vec3 col=mix(dark,pale,lit);col=max(mix(vec3(dot(col,vec3(.3,.55,.15))),col,1.28),0.);float hi=smoothstep(.62,.92,lit);col+=(uFoamC*.20+uGlow*(.06+.70*k))*hi*(.4+.7*sun);
+ // the belly of the wave: glass with the sun behind it, green where it is thin
+ float thin=exp(-vK.w*.30);vec3 belly=mix(uAhead*.80,mix(uLeaf,uUp,.5)*1.08,clamp(up*.45+.40*thin+(lit-.5)*.75,0.,1.));
+ belly+=mix(uGlow,uSunCol,.4)*(.20+.80*k)*thin*thin*up*(.25+1.1*hi);col=mix(col,belly,up*.88);
+ // the window: the whole sky, pressed into one bright round by the water. No cut: it opens as fast as the light gets through, red a little before blue
+ float e=c+(dot(v,n)-.70)*1.25;vec3 open=smoothstep(vec3(.598,.606,.614),vec3(.785,.790,.795),vec3(e))*smoothstep(.44,.64,dot(v,n));/* only near the window: no loose scraps of sky */
+ if(open.r>.004){
+  vec3 o=(v-N*c)*1.33+N*sqrt(max(1.-1.77*(1.-c*c),0.));o=normalize(vec3(o.x*uTurn.x+o.z*uTurn.y,max(o.y,.02),o.z*uTurn.x-o.x*uTurn.y));
+  vec3 sky=skyAt(o);float ss=max(dot(o,uSun),0.);sky=mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.16)*uSkyK;ss*=ss;float s8=ss*ss;s8*=s8;
+  float cl=textureLod(uRipple,o.xz/(o.y+.45)*.24+uTime*.002,1.).b;sky=mix(sky,sky*.42+uFoamC*uSkyK*.56,smoothstep(.50,.62,cl)*smoothstep(.05,.35,o.y));
+  sky+=uSunCol*(s8*.55+pow(s8,9.)*3.2);sky*=.86+.28*lit;col=mix(col+(pale*.55+uGlow*(.10+.45*k))*open.g*(1.-open.g)*2.8,sky,open*(1.-.40*up));}
  // white water from below: bright where it is thin, blue in its depth, torn at its edge
- float fo=vF.x,web=a.g*.62+a2.g*.48,m=smoothstep(1.-fo-.10,1.-fo+.12,web)*smoothstep(.02,.14,fo);
- float roll=texture2D(uFlow,vec2(o.x,o.y*1.0)*vec2(1./9.,1./7.)+s*.05).b,bill=roll*.50+a.b*.28+a2.b*.22;// billows upon billows, their hollows blue
- vec3 foam=mix(mix(uShadeC,uAhead,.45)*.80,uFoamC,smoothstep(.34,.70,bill+.10*(1.-fo)));col=mix(col,foam,m*.94);
+ float m=0.,fo=vF.x;if(fo>.02){/* read only where there is foam, so the size of the picture is worked out by hand */vec2 o=vK.xy,w=vec2(o.x-uWave.z*uLean*o.y,o.y);lod=log2(1.+.45*L);vec4 e1=textureLod(uFlow,w*vec2(1./4.,1./9.),lod),e2=textureLod(uFlow,w*vec2(1./1.7,1./4.)+.37,lod+.8);float roll=textureLod(uFlow,o*vec2(1./9.,1./7.)+s*.05,max(0.,lod-1.)).b,bill=roll*.50+e1.b*.28+e2.b*.22;// billows upon billows, their hollows blue
+ float web=e1.g*.48+e2.g*.34+(roll-.5)*.55+.12;m=smoothstep(1.-fo-.24,1.-fo+.26,web)*smoothstep(.02,.22,fo);
+ vec3 foam=mix(mix(uShadeC,uAhead,.55)*.72,uFoamC,smoothstep(.36,.66,bill+.16*(lit-.5)+.10*(1.-fo)));foam=mix(mix(uUp,foam,.45),foam,m);col=mix(col,foam,m*.94);}
  col=mix(col,uGem*.42*uLightC,vF.y*.45*(1.-m));
  float wd=max(0.,L-2.);vec3 keep=exp(-wd*vec3(.070,.036,.030));
  gl_FragColor=vec4(mix(waterTint(v),col,keep),1.);${FINISH}}`});
@@ -107,11 +109,11 @@ void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 o=vK.xy;
  vec3 water=mix(mix(uDown,uAhead,.55+.45*up),uUp,clamp(.10+.42*up+.28*v.y,0.,.8)),silver=mix(uAhead,uUp,.55)*1.05+.06;
  vec3 w=mix(water,silver,clamp(mirror*.75+(s.x+s.y)*.55,0.,.85));
  vec3 q=refract(v,-N*sign(dot(v,N)),1.33);q=dot(q,q)<.01?v:q;vec3 sky=skyAt(normalize(vec3(q.x,abs(q.y)*.55+.02,q.z)));sky=max(mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.45),0.);
- float in_=smoothstep(.55,1.0,c+(s.x-s.y)*1.3)*smoothstep(.20,.36,roll);w=mix(w,sky*vec3(1.18,.98,.88),in_*(.14+.58*up)*(.45+.55*smoothstep(.22,.40,e.b))*(1.-.6*far));float net=texture2D(uTex,o*vec2(.23,.17)+s*.42+uTime*vec2(.010,.014)).r*.6+texture2D(uTex,o*vec2(.44,.36)-s*.40-uTime*vec2(.013,-.02)).r*.4;w+=(uUp*.55+uGlow*.12)*smoothstep(.16,.80,net)*(.16+.36*up)*smoothstep(.6,2.6,L);/* the light net of the ripples */
+ float in_=smoothstep(.55,1.0,c+(s.x-s.y)*1.3)*smoothstep(.20,.36,roll);{float k=in_*(.10+.75*up)*(.30+.70*smoothstep(.24,.36,e.b))*(1.-.6*far);k=smoothstep(.12,.55,k);w=mix(w,sky*vec3(1.35,1.02,.86),k*.88);}/* clear patches of evening, not a grey mixture */float net=texture2D(uTex,o*vec2(.23,.17)+s*.42+uTime*vec2(.010,.014)).r*.6+texture2D(uTex,o*vec2(.44,.36)-s*.40-uTime*vec2(.013,-.02)).r*.4;w+=(uUp*.55+uGlow*.12)*smoothstep(.16,.80,net)*(.16+.36*up)*smoothstep(.6,2.6,L);/* the light net of the ripples */
  float lit=smoothstep(.04,.40,s.x*.8+s.y*.6);w+=(uUp*.42+uGlow*.20)*lit*lit*(.35+.65*up);w*=1.-.30*smoothstep(.04,.40,-s.x*.8-s.y*.6);
  // torn white at the foot of the lip and on the back
  float web=texture2D(uFlow,o*vec2(1./4.,1./9.)).g*.6+texture2D(uFlow,o*vec2(1./1.9,1./4.)+.37).g*.45,m=smoothstep(1.-vF.x-.22,1.-vF.x+.22,web)*smoothstep(.02,.3,vF.x);w=mix(w,mix(uShadeC,uFoamC,smoothstep(.3,.8,web)),m*.62);
- w=mix(waterTint(v),w,exp(-L*.055));float sh=shafts(v);w+=(uGlow*.16+uUp*.52)*sh*.50;
+ w=mix(waterTint(v),w,exp(-L*.055));float sh=shafts(v);w+=(uGlow*.62+uUp*.12)*sh*.75;
  float see=smoothstep(.80,.985,dot(v,normalize(uDiver+vec3(0.,.62,0.)-uCam)));
  // it never ends in an edge: where it turns away from the eye it melts into the water
  float turn=smoothstep(.0,.38,abs(dot(v,n))+.10*(s.x+s.y));
@@ -136,16 +138,16 @@ vec3 wake(vec4 a,float life,float wide,out float age){float n=uTime/life+a.x;age
 export function createClouds(U:DuckUniforms,puffs:number,beams:number){const n=puffs+beams;
  const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);const r=dice(19),A=new Float32Array(n*4);for(let i=0;i<n*4;i++)A[i]=r();for(let i=0;i<n;i++)A[i*4]=(i+.5*r())/n;g.setAttribute('aA',new T.InstancedBufferAttribute(A,4));g.instanceCount=n;
  const m=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,vertexShader:`uniform float uTime,uFloor,uRay;uniform vec3 uCam,uSunDir;attribute vec4 aA;varying vec2 q;varying vec4 vI;varying vec3 vP;${PLUME}${WAKE}
-void main(){if(gl_InstanceID>=${puffs}){float i=float(gl_InstanceID-${puffs})+.5,k=i/${beams}.,z=fract(i*.618);vec3 b=vec3(3.4-17.*k+.5*sin(uTime*.13+aA.y*6.),0.,mix(-5.2,5.2,z)*(.45+.55*k)+.4*sin(uTime*.17+aA.z*6.));
-  float t=mix(-3.,-uFloor/uSunDir.y+.4,position.y*.5+.5),w=(.32+.95*aA.w*aA.w)*(1.+.13*(t+3.));vec3 p=b-uSunDir*t,e=normalize(cross(uSunDir,uCam-b+uSunDir*2.));float x=position.x*w;
-  q=vec2(x,t);vI=vec4(-1.,aA.y,(.50+.50*sin(uTime*(.35+.3*aA.z)+aA.y*6.28)),.32+.95*aA.w*aA.w);vP=p+e*x;gl_Position=uThru>.5||uRay<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);return;}
+void main(){if(gl_InstanceID>=${puffs}){float i=float(gl_InstanceID-${puffs})+.5,k=i/${beams}.,z=fract(i*.618);vec3 b=vec3(3.4-17.*k+.5*sin(uTime*.13+aA.y*6.),0.,mix(-6.5,6.5,z)*(.40+.60*k)+.4*sin(uTime*.17+aA.z*6.));
+  float t=mix(-3.,-uFloor/uSunDir.y+.4,position.y*.5+.5),w=(.20+1.10*aA.w*aA.w)*(1.+.13*(t+3.));vec3 p=b-uSunDir*t,e=normalize(cross(uSunDir,uCam-b+uSunDir*2.));float x=position.x*w;
+  q=vec2(x,t);float o=sin(b.x*.71+.8*sin(b.z*.47)+uTime*.16)*cos(b.z*.63-uTime*.11)+.12;/* the bright places of the ceiling, duckLight.ts field */vI=vec4(-1.,aA.y,(.50+.50*sin(uTime*(.35+.3*aA.z)+aA.y*6.28))*(.35+.90*smoothstep(-.45,.50,o)),.20+1.10*aA.w*aA.w);vP=p+e*x;gl_Position=uThru>.5||uRay<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);return;}
  float age,force;vec3 p=plume(aA,2.1,age,force);float H=uWave.x,s=(.17+.30*aA.y)*H*(.45+1.0*sqrt(age))*mix(1.,.8,step(4.,H)),L=distance(p,uCam);
  float a=smoothstep(0.,.05,age)*pow(1.-age,1.25)*force*smoothstep(.9*s+1.6,1.5*s+3.4,L);
  if(uThru>.5&&fract(aA.y*7.3)<.8){p=wake(aA,1.15+.6*aA.y,1.,age);s=(.03+.045*aA.w)+(.07+.13*aA.y*aA.y)*age;L=distance(p,uCam);a=smoothstep(0.,.07,age)*pow(1.-age,1.2)*.66*smoothstep(.5,1.4,L);}else if(uThru>.5)a=0.;q=position.xy;float tw=(aA.z-.5)*2.4*age+aA.w*6.28;vI=vec4(a,aA.y,age,tw);vP=p;
  vec4 v=viewMatrix*vec4(p,1.);vec2 ax=(viewMatrix*vec4(uNose,0.)).xy;ax=uThru>.5?ax/max(length(ax),.2):vec2(1.,0.);/* in the shot drawn out along the way the board goes */v.xy+=(ax*q.x*mix(1.,2.1,uThru)+vec2(-ax.y,ax.x)*q.y)*s*1.25;/* its depth lies one radius nearer, so the surface does not slice the puff with a straight edge */vec4 c=projectionMatrix*v,d=projectionMatrix*(v+vec4(0.,0.,min(s*1.3,L*.5),0.));c.z=d.z/d.w*c.w;gl_Position=a<.01?vec4(2.,2.,2.,1.):c;}`,
  fragmentShader:`${WATER}varying vec2 q;varying vec4 vI;varying vec3 vP;uniform sampler2D uFlow;uniform vec3 uFoamC,uShadeC;
 void main(){if(vI.x<0.){// a shaft: finer rays inside it that wander sideways, brightest under the surface, gone before the sand
-  float t=max(q.y,0.),x=q.x/(1.+.13*(q.y+3.)),u=x/vI.w,L=distance(vP,uCam),e=1.-u*u,a=e*e*(.35+.65*vI.z)*exp(-t*.13)*smoothstep(1.0,5.0,L)*exp(-L*.05)*smoothstep(-.1,.9,vP.y-uFloor)*smoothstep(.05,-.55,vP.y)*uRay;if(a<.012)discard;
+  float t=max(q.y,0.),x=q.x/(1.+.13*(q.y+3.)),u=x/vI.w,L=distance(vP,uCam),e=1.-u*u,a=e*e*(.35+.65*vI.z)*exp(-t*.13)*smoothstep(1.0,5.0,L)*exp(-L*.05)*smoothstep(-.1,.9,vP.y-uFloor)*smoothstep(.06,-.44,vP.y)*uRay;if(a<.012)discard;
   float f=texture2D(uTex,vec2(x*.075+vI.y*5.,uTime*.010+vI.y),1.).g*.62+texture2D(uTex,vec2(x*.21-uTime*.010,vI.y*3.+uTime*.016),1.).g*.38;a*=smoothstep(.37,.66,f);vec3 warm=mix(uKey,uGlow,.45);warm*=warm*1.45;/* its own hue, not white */gl_FragColor=vec4(mix(warm,uUp,.62*smoothstep(.3,5.,t)),1.);${FINISH}gl_FragColor=vec4(gl_FragColor.rgb*a,0.);return;}
  float r=length(q);if(r>1.)discard;float c=cos(vI.w),s=sin(vI.w);vec2 u=vec2(q.x*c-q.y*s,q.x*s+q.y*c)*.115+vI.yz*vec2(3.7,.05);
  float b=texture2D(uFlow,u,1.).b,b2=texture2D(uFlow,u*2.6+.3,1.).b,lump=b*.62+b2*.38,edge=1.-r+(lump-.52)*(.95+.75*uThru);
@@ -175,7 +177,7 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;vec3 t=
   dispose(){g.dispose();m.dispose();}};}
 /** The endless blue behind everything. */
 export function createDeep(U:DuckUniforms){const g=new T.IcosahedronGeometry(1,2),m=new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
- fragmentShader:`${WATER}${SHAFTS}varying vec3 vD;void main(){vec3 d=normalize(vD),c=waterTint(d);if(uThru>.5){float z=max(dot(d,uShaft),0.)*smoothstep(-.12,.35,d.y);c+=uUp*.30*z*z+uGlow*.30*pow(z,6.)+(uGlow*.16+uUp*.52)*shafts(d)*.55;}gl_FragColor=vec4(c,1.);${FINISH}}`}),mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=8;mesh.name='duck-deep';return{mesh,dispose(){g.dispose();m.dispose();}};}
+ fragmentShader:`${WATER}${SHAFTS}varying vec3 vD;void main(){vec3 d=normalize(vD),c=waterTint(d);if(uThru>.5){float z=max(dot(d,uShaft),0.)*smoothstep(-.12,.35,d.y);c+=uUp*.30*z*z+uGlow*.30*pow(z,6.)+(uGlow*.62+uUp*.12)*shafts(d)*.85;}gl_FragColor=vec4(c,1.);${FINISH}}`}),mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=8;mesh.name='duck-deep';return{mesh,dispose(){g.dispose();m.dispose();}};}
 /**
  * The water line over the glass. The moment the lens changes sides (one scene is drawn, never two) a line sweeps across from the side the new one lies on:
  * behind it the new picture, in front of it the last one from before, kept in one copy of the screen, bent along the line. A bright rim, bubbles behind it.

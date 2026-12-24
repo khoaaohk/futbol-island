@@ -15,16 +15,16 @@ import { BODY_FRAG, BODY_VERT, LUMP_FRAG, LUMP_VERT, SPRAY_FRAG, SPRAY_VERT } fr
 
 /** Rings round and along the body; lumps; bursts (inside, beach side, crown, blown puffs); beads (lip, bursts, broken wave). */
 const SIZE = [
-  { around: 28, along: 150, lumps: 260, spray: [16, 30, 38, 6], beads: [50, 130, 60] },
-  { around: 24, along: 120, lumps: 200, spray: [12, 22, 28, 5], beads: [24, 70, 30] },
-  { around: 20, along: 88, lumps: 100, spray: [8, 14, 16, 3], beads: [8, 30, 12] },
+  { around: 28, along: 150, skirt: 72, lumps: 260, spray: [14, 24, 30, 6], beads: [820, 110, 50] },
+  { around: 24, along: 120, skirt: 56, lumps: 200, spray: [12, 22, 28, 5], beads: [420, 60, 30] },
+  { around: 20, along: 88, skirt: 36, lumps: 100, spray: [8, 14, 16, 3], beads: [160, 30, 12] },
 ];
 /** The soft edge goes into the coverage only; the picture's own alpha stays 1. Otherwise the page behind the canvas (light blue) is added along every edge on iPhones: bright cyan hairlines. */
 const COVER = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor } as const;
 type Drawn<G extends T.BufferGeometry> = T.Mesh<G, T.ShaderMaterial>;
 
 export class SurfFoam {
-  readonly group = new T.Group(); private body: Drawn<T.BufferGeometry>; private lumps: Drawn<T.InstancedBufferGeometry>; private spray: Drawn<T.InstancedBufferGeometry>; private picture = foamTexture();
+  readonly group = new T.Group(); private body: Drawn<T.BufferGeometry>; private lumps: Drawn<T.InstancedBufferGeometry>; private spray: Drawn<T.InstancedBufferGeometry>; private beads: Drawn<T.InstancedBufferGeometry>; private picture = foamTexture();
   constructor(U: SurfUniforms, private tier: SurfTier, spec: WaveSpec) {
     const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, size = SIZE[tier], uniforms = { ...U, uFoamTex: { value: this.picture.texture }, uPace: { value: calm ? .5 : 1 } };
     Object.assign(U, { uFoamTex: uniforms.uFoamTex }); // the wave draws the lying foam with the same picture (FOAM_FIELD)
@@ -36,17 +36,22 @@ export class SurfFoam {
     const dome = [0, 0, .62], di: number[] = []; for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28319; dome.push(Math.cos(a) * 1.08, Math.sin(a) * 1.08, -.30); di.push(0, 1 + i, 1 + ((i + 1) % 8)); }
     this.lumps = put(many(dome, di, Array.from({ length: size.lumps }, (_, i) => [(i + rnd() * .8) / size.lumps, rnd(), rnd(), 0])), 'surf-puffs', -2, { vertexShader: LUMP_VERT, fragmentShader: LUMP_FRAG, alphaToCoverage: true, ...COVER });
     const card: number[] = [], ci: number[] = []; for (let j = 0; j <= 3; j++) card.push(-1, j / 3, 0, 1, j / 3, 0); for (let j = 0; j < 3; j++) ci.push(j * 2, j * 2 + 1, j * 2 + 2, j * 2 + 1, j * 2 + 3, j * 2 + 2);
-    this.spray = put(many(card, ci, [...size.spray, ...size.beads].flatMap((n, kind) => Array.from({ length: n }, () => [rnd(), rnd(), rnd(), kind]))), 'surf-drops', 19, { vertexShader: SPRAY_VERT, fragmentShader: SPRAY_FRAG, transparent: true, depthWrite: false, side: T.DoubleSide });
+    const seeds = (of: number[], from: number) => of.flatMap((n, kind) => Array.from({ length: n }, () => [rnd(), rnd(), rnd(), kind + from])), see = { vertexShader: SPRAY_VERT, fragmentShader: SPRAY_FRAG, transparent: true, depthWrite: false, side: T.DoubleSide };
+    this.spray = put(many(card, ci, seeds(size.spray, 0)), 'surf-drops', 19, see);
+    // the beads are many and tiny: four corners each instead of eight (the shader of a corner is the dear part), for one draw more
+    this.beads = put(many([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], [0, 1, 2, 1, 3, 2], seeds(size.beads, 4)), 'surf-beads', 19, see);
     this.setSpec(spec);
   }
   setSpec(spec: WaveSpec) {
-    const { around, along } = SIZE[this.tier], pos: number[] = [], idx: number[] = [], from = -1.36, near = spec.tunnelLen + 9;
+    const { around, along, skirt } = SIZE[this.tier], pos: number[] = [], idx: number[] = [], from = -1.36, near = spec.tunnelLen + 9;
     for (let j = 0; j <= along; j++) { const u = j / along, D = from - near * (.6 * u + .4 * u * u) - 40 * u ** 5; for (let i = 0; i <= around; i++) pos.push(-.06 + 1.12 * (i / around), D, 0); }
     for (let j = 0; j < along; j++) for (let i = 0; i < around; i++) { const a = j * (around + 1) + i, b = a + 1, c = a + around + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+    // the splash outside the lip (z = 1): the same sheet, narrower
+    { const base = pos.length / 3, n = 12; for (let j = 0; j <= skirt; j++) for (let i = 0; i <= n; i++) pos.push(-.04 + 1.1 * (i / n), -.8 - (spec.tunnelLen + 4.4) * (j / skirt), 1); for (let j = 0; j < skirt; j++) for (let i = 0; i < n; i++) { const a = base + j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; idx.push(a, b, c, b, d, c); } }
     this.body.geometry.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); this.body.geometry = g;
     this.body.material.side = spec.dir > 0 ? T.FrontSide : T.BackSide;
   }
-  dispose() { for (const m of [this.body, this.lumps, this.spray]) { m.geometry.dispose(); m.material.dispose(); } this.picture.dispose(); }
+  dispose() { for (const m of [this.body, this.lumps, this.spray, this.beads]) { m.geometry.dispose(); m.material.dispose(); } this.picture.dispose(); }
 }
 export { WRAP };
 export { ROLL_GLSL } from './foamShaders';

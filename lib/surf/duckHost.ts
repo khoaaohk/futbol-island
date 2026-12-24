@@ -32,12 +32,12 @@ export function createDuckHost(world:SurfWorld,surfer:ReturnType<typeof createSu
   /** The ring closes on the moment to go down. */
   ring(S:State){if(!(S.phase==='sit'||S.phase==='paddle')||!S.letGo||S.duck.lead>DUCK.offer||S.duck.lead<=DUCK.clean[0])return null;ringOut.k=Math.max(0,Math.min(1,(S.duck.lead-DUCK.ideal)/(DUCK.offer-DUCK.ideal)));ringOut.now=S.duck.now;return ringOut;},
   /** True when the picture was drawn here: the lens is under water. */
-  draw(S:State,dt:number,real=dt){if(!under)return false;const s=shot&&(shot.on||shot.veil>0||shot.wet>0)?shot:null,v=s??lens,wet=v.under;under.tick(s?.on?real*.45:dt);
+  draw(S:State,dt:number,real=dt){if(!under)return false;const s=shot?.busy&&(shot.on||!lens.under)?shot:null,v=s??lens,wet=v.under;under.tick(s?.on?real*.45:dt);
    if(after(S)){glass?.set(0,1);under.through(false);const sunk=below(S),t=WIPE.below-S.below;if(sunk&&!fell){fell=true;under.dive(S);}if(!sunk)fell=false;
     // the water line crosses the glass twice: over the picture kept from the moment before
     if(S.phase==='fall')under.wash(1,1,0,-1,false,S.cover>.4);else if(!sunk)under.wash(Math.min(1,S.pt/.3),-1,0,1,false,false);else under.wash(Math.min(1,t/.2),1,0,-1,true,S.below<.06);
     was=true;if(sunk){under.bubbles({...S,pos:{x:S.pos.x,y:S.pos.y-1.3-sunkBy(S),z:S.pos.z+.68}},dt*16);under.draw(S);return true;}under.leave();return false;}
-   fell=false;if(s||lens.k>0||lens.veil>0||was)under.wash(s?s.line:lens.line,v.way,s?s.side.x:0,s?s.side.y:-lens.way,wet,!v.clearing&&v.veil>.5);
+   fell=false;/* every picture, also when nothing runs: a line that is through takes itself away */under.wash(s?s.line:lens.line,v.way,s?s.side.x:0,s?s.side.y:-lens.way,wet,!v.clearing&&v.veil>.5);
    if(s&&(s.wet>0||glass)){glass??=createDrops(world.scene);glass.set(wet?0:s.wet,world.camera.aspect);}else glass?.set(0,1);under.through(!!s&&wet);
    if(wet){was=true;if(s)under.fizzAt(S,real);else under.bubbles(S,dt);surfer.wash.mesh.layers.set(9);/* the foam along the board is painted for the eye above it */under.draw(S);surfer.wash.mesh.layers.set(0);return true;}if(was){was=v.veil>0;under.leave();}return false;},
   dispose(){audio.dispose();glass?.dispose();under?.dispose();}};
