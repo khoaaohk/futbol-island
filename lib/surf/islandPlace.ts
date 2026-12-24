@@ -6,7 +6,7 @@
  * Idle cost: a few comparisons 4 times a second; the football swings only while the player is within 40 m.
  */
 import * as T from 'three';
-import {roomSliceBusy} from '../rooms/roomSliceBusy';import {POINT,POINT_ARRIVAL,BEACH_ARRIVAL,SURF_NORTH} from './islandArea';
+import {POINT,POINT_ARRIVAL,BEACH_ARRIVAL,SURF_NORTH} from './islandArea';
 import {bestLine,type Visit} from './islandSeam';
 import styles from '../../components/surf/SurfIsland.module.css';
 import {createEdge} from './islandEdge';
@@ -34,7 +34,7 @@ export function stretchOcean(scene:T.Object3D):boolean{const o=scene.getObjectBy
 
 export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const edge=createEdge(),{scene,obs}=ports,offDeck=registerLandableDeck({id:'surf-point',x:POINT.x,z:POINT.z,w:POINT.w,d:POINT.d,yaw:0,height:POINT.y,heightAt:edge.height,floating:true}),places=DISTRICTS as unknown as Record<string,{name:string;subtitle:string;x:number;z:number}>;
- places.surf={name:'The Point',subtitle:'',x:POINT_ARRIVAL.x,/* a flyer stays in the air (travelArrival.ts): short of the deck, so it lies in view ahead and not under the feet */get z(){return POINT_ARRIVAL.z+(roomSliceBusy()?FLYER_SHORT:0);}};places['surf-beach']={name:'North Beach',subtitle:'',...BEACH_ARRIVAL};
+ places.surf={name:'The Point',subtitle:'',x:POINT_ARRIVAL.x,/* a flyer stays in the air (travelArrival.ts): short of the deck, so it lies in view ahead and not under the feet */get z(){return POINT_ARRIVAL.z+(ports.fly?.()?FLYER_SHORT:0);}};places['surf-beach']={name:'North Beach',subtitle:'',...BEACH_ARRIVAL};
  const mine=SOLID.map(s=>({...deckToWorld(s.x,s.z),w:s.w,d:s.d,...(s.r?{cornerRadius:s.r}:{})}));obs?.push(...mine);
  stretchOcean(scene);const newSea=SEA_SURF.m?.SEA_SURF_UNIFORMS.uSfAt.value;newSea?.set(POINT.x,POINT.z,POINT.w/2,POINT.d/2);/* sea_surf: the reef, the lace round the deck and the swell are drawn by the ocean itself: no sheet of its own, one draw less */
  // --- what is seen
