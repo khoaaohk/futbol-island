@@ -30,7 +30,7 @@ export const reefOcean=(s:{fragmentShader:string;uniforms?:Record<string,T.IUnif
 
 const lin=(h:string)=>new T.Color(h);
 /** Colour families: [lead, second, accent, the living rock under them]. The rock is rosy, never brown: the water takes the red out of a brown and leaves olive (Dec 24). */
-export const FAMILIES=[['#ff6a9e','#ffa43c','#a874f2','#f27a92'],['#ff7a30','#ffb945','#ee4a80','#ff8470'],['#9060ee','#ff74b8','#45cfc4','#cf86d8'],['#ffa830','#ff6a4c','#8068ee','#ff8c7e'],['#18bfac','#ffbe52','#ff6a9a','#f58aa8'],['#f04068','#ff9050','#ffd070','#ff7874']].map(f=>f.map(lin));
+export const FAMILIES=[['#ff6a9e','#ffa43c','#a874f2','#f27a92'],['#ff7a30','#ffb945','#ee4a80','#ff8470'],['#9060ee','#ff74b8','#b48cf0','#cf86d8'],['#ffa830','#ff6a4c','#8068ee','#ff8c7e'],['#f0906c','#ffbe52','#ff6a9a','#f58aa8'],['#f04068','#ff9050','#ffd070','#ff7874']].map(f=>f.map(lin));
 /** The grooved round heads: earthy colours, the plates and branches beside them carry the loud ones. */
 const HEADS=[['#f78fa0','#eab04a'],['#f59c36','#f08a62'],['#e08cc0','#e8b85a'],['#f8ae3e','#ff8088'],['#f39ab4','#f2b053'],['#f58578','#dcb848']].map(f=>f.map(lin));
 const GRASS=['#5fbf6a','#8ccf4e','#3fae7c'].map(lin),MEADOW=lin('#5fb494');
@@ -123,7 +123,7 @@ float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
 vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.26,.050,.030),vec3(.27,.062,.035),DK)*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.95,1.25),vec3(1.,.95,1.1),DK);}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
- vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=DK;return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.72,1.36,1.38),w));}
+ vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=DK;return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.60,1.44,1.95),w));}
 `;
 const BED_V=(floor:number)=>/* glsl */`
 uniform sampler2D uIsleTex;uniform vec4 uIsleBox;uniform float uIsle;varying vec3 vP;
@@ -140,12 +140,12 @@ void main(){DK=dusk();
  if(m.a>.02){vec4 w=textureGrad(uSkin,q*.13,gx*.13,gy*.13),w2=textureGrad(uSkin,q.yx*.36+.3,gx.yx*.36,gy.yx*.36);float a=m.a+(w.b-.5)*.62+(w2.a-.5)*.42;on=smoothstep(.32,.74,a);
   vec3 turf=m.rgb/m.a*(.55+.95*w.a);turf=mix(turf,turf.gbr*.42+turf*vec3(1.05,.90,1.10),smoothstep(.40,.72,w2.b));turf*=.90+.42*w2.g*w2.a+.36*w.b;alb=mix(sand,turf,on*.94);}
  alb=mix(alb,uSf[2],.30*(1.-on)*smoothstep(2.4,.4,h));
- vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
+ vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.)*(1.-.30*smoothstep(.04,.45,m.a));/* the shade a garden stands in: without it the corals floated */
  col=under(col,vP,h);
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
  float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));/* no shade for a patch further out: it lay on the sand like a grey stain (Dec 24) */
  // at sunset the bare sand lay as a brown bar (at night a grey one) behind the waves: there it takes the sea's own pale colour too, the light net and the corals stay (Dec 24)
- col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));
+ col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.44-.24*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;
@@ -168,9 +168,10 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  // the light net the waves throw, on what looks up
  float t=uWaterTime,c=1.-abs(sin(vP.x*1.9+1.7*sin(vP.z*1.3+t*1.256637))*sin(vP.z*2.1+1.6*sin(vP.x*1.1-t*.942478)));c*=c;
  vec3 v=normalize(cameraPosition-vP);float f=1.-max(dot(n,v),0.);
- vec3 col=lamp(alb,n,uWaterDetail<.5?.12:c*c*max(n.y,0.)*.42,vT.y);col+=alb*uSf[2]*f*f*.35*vT.y;
+ vec3 col=lamp(alb,n,uWaterDetail<.5?.12:c*c*max(n.y,0.)*.66,vT.y);col+=alb*uSf[2]*f*f*.35*vT.y;
  col+=alb*alb*(vT.x+vS.z*.5)*max(uSf[12].x-.55,0.)*1.1;// at night the tips and the ridges keep a little light of their own
- gl_FragColor=vec4(under(col,vP,h*.32),1.);
+ // the water lies over the corals too, and more of it the further off they stand (they looked dry and pasted on, Dec 24)
+ col=under(col,vP,h*.62);gl_FragColor=vec4(mix(col,uSf[2],.55*smoothstep(9.,34.,distance(cameraPosition,vP))),1.);
  #include <colorspace_fragment>
 }`;
 /** The floor of the seven dive spots seen from above (divePreview.ts paints it on the corners: sand, reef, pitch lines, wreck). It still had the old
