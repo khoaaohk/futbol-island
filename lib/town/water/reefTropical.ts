@@ -119,7 +119,7 @@ const float RY=${UW_SURFACE.toFixed(3)};
 /** 1 at sunset (uSf[12].x = calm: 0 day, .5 sunset, .75 night). */
 float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));} float DK;/* set once at the top of main */
 /** The light net the waves throw on the bed, as the surf has it (owner, Dec 24 2026: "needs to look like the surf"): one net of thin bent lines, pushed about by a slow second read. Two nets laid over each other left only blobs. */
-float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,g=texture2D(uFroth,vec2(q.y,-q.x)*.43+t*vec2(-.010,.012)).g,a=texture2D(uFroth,q+(g-.5)*vec2(.16,-.12)+t*vec2(.012,.008)).a;return smoothstep(.08,.80,a)*(.55+.7*g);}
+float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,g=texture2D(uFroth,vec2(q.y,-q.x)*.43+t*vec2(-.010,.012)).g,a=texture2D(uFroth,q+(g-.5)*vec2(.16,-.12)+t*vec2(.012,.008)).a;return smoothstep(.20,.66,a)*(.55+.7*g);}
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
 vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.26,.050,.030),vec3(.27,.062,.035),DK)*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.95,1.25),vec3(1.,.95,1.1),DK);}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
@@ -145,7 +145,7 @@ void main(){DK=dusk();
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
  float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));/* no shade for a patch further out: it lay on the sand like a grey stain (Dec 24) */
  // at sunset the bare sand lay as a brown bar (at night a grey one) behind the waves: there it takes the sea's own pale colour too, the light net and the corals stay (Dec 24)
- col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.44-.24*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));
+ col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.30-.20*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;
@@ -171,7 +171,7 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  vec3 col=lamp(alb,n,uWaterDetail<.5?.12:c*c*max(n.y,0.)*.66,vT.y);col+=alb*uSf[2]*f*f*.35*vT.y;
  col+=alb*alb*(vT.x+vS.z*.5)*max(uSf[12].x-.55,0.)*1.1;// at night the tips and the ridges keep a little light of their own
  // the water lies over the corals too, and more of it the further off they stand (they looked dry and pasted on, Dec 24)
- col=under(col,vP,h*.48);gl_FragColor=vec4(mix(col,uSf[2],.40*smoothstep(12.,40.,distance(cameraPosition,vP))),1.);
+ col=under(col,vP,h*.48);gl_FragColor=vec4(mix(col,uSf[1],.40*smoothstep(12.,40.,distance(cameraPosition,vP))),1.);
  #include <colorspace_fragment>
 }`;
 /** The floor of the seven dive spots seen from above (divePreview.ts paints it on the corners: sand, reef, pitch lines, wreck). It still had the old
