@@ -17,4 +17,13 @@ ok('the rays at the corners are the rays of before: the same light to a few hund
   worst=Math.max(worst,Math.abs(q-r));sum+=Math.abs(q-r);n++;}
  console.log('     at most '+worst.toFixed(3)+' apart, '+(sum/n).toFixed(4)+' on average');assert(worst<.09,'apart '+worst);assert(sum/n<.006);});
 ok('the light from all round on a plant is the old sum: its curve is followed to a hundredth',()=>{for(let y=-1;y<=1;y+=.05){const u=y*.5+.5,was=u*Math.sqrt(u),now=.3536+y*(.5+.1465*y);assert(Math.abs(was-now)<.018,'at '+y.toFixed(2)+': '+was.toFixed(3)+' '+now.toFixed(3));}});
+ok('a wall beside the lens, seen along itself, is calm stone: no pebbles, patches or net drawn out into streaks, and no look into a picture more',()=>{
+ const s=fs.readFileSync(path.join(base,'lib/under/ground.ts'),'utf8'),i=s.indexOf('float edge=0.;if(low>.30)'),line=s.slice(i,s.indexOf('\n',i));assert(i>0,'the rule is there, for steep ground only');assert(!/texture2D/.test(line),'no picture is read for it');
+ const m=line.match(/\bedge=(\(1\.-smoothstep\(.*?\*smoothstep\(\.30,\.50,low\));/);assert(m,'the sum');
+ const sum=new Function('L2','c','low','smoothstep','abs','sqrt','return '+m[1].replace('dot(n,e)','(c*Math.sqrt(L2))').replace(/(\d)\.(?=[-,)*])/g,'$1.0')),at=(d,c,low)=>sum(d*d,c,low,ss,Math.abs,Math.sqrt);
+ for(const d of [1,3,5.5])assert(at(d,.1,.8)>.99,'seen along itself at '+d+' m');for(const d of [1,3,5.5])assert.equal(at(d,.6,.8),0,'seen from the front it keeps its pebbles');assert.equal(at(9,.05,.8),0,'far off nothing changes');assert.equal(at(3,.05,.25),0,'nor on a gentle slope');
+ for(let d=.5;d<9;d+=.1)assert(at(d+.1,.1,.8)<=at(d,.1,.8)+1e-9&&at(d,.1,.8)-at(d+.1,.1,.8)<.08,'it goes gently');
+ assert.equal(s.split("split('vDim.w').join('max(vDim.w,gStill)')").length,2,'the net of light goes even there');assert(!/gStill/.test(fs.readFileSync(path.join(base,'lib/under/field.ts'),'utf8')+fs.readFileSync(path.join(base,'lib/under/water.ts'),'utf8')),'only on the ground');});
+ok('only the two canyons have water of their own: darker and clearer, never brighter',()=>{const P=load('lib/under/seaPlaces.ts'),all=[...new Set(Object.values(P).filter(Array.isArray).flat().filter(p=>p&&p.shade))];assert.deepEqual(all.map(p=>p.id).sort(),['long-canyon','quiet-canyon']);for(const p of all){assert.equal(p.shade.length,3);for(const v of p.shade)assert(v>=.5&&v<1,p.id+' '+v);}
+ const w=fs.readFileSync(path.join(base,'lib/under/underWorld.ts'),'utf8');assert(/murk\[i\]\+=\(\(?walled/.test(w)||/murk\[i\]\+=/.test(w),'it comes and goes with the time, it does not jump');});
 if(bad){console.log('\n'+bad+' failed');process.exit(1);}console.log('all ok');

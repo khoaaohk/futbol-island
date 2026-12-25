@@ -6,7 +6,7 @@ import {ORIGIN} from './stretch';
 
 export function groundMaterial(U:WaterUniforms,rays:number){return new T.ShaderMaterial({uniforms:U,vertexShader:'uniform float uTime;'+LIGHT_CORNER+/* glsl */`
 attribute vec3 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;corner(vP,1.);vN=normal;vG=aG;gl_Position=projectionMatrix*viewMatrix*p;}`,
-fragmentShader:WATER_GLSL(rays,true)+/* glsl */`
+fragmentShader:'float gStill=0.;'+WATER_GLSL(rays,true).split('vDim.w').join('max(vDim.w,gStill)')+/* glsl */`
 varying vec3 vP,vN,vG;
 uniform sampler2D uCarpet;uniform vec4 uShade;uniform float uBio;
 uniform sampler2D uReefTop;
@@ -25,7 +25,7 @@ ${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
   float reef=smoothstep(.34,.64,vG.g+(b.g-.5)*.42+(c.g-.5)*.16),wall=smoothstep(.10,.30,low)*reef,/* the crust is laid on from above, on what is really steep from the side: at half height the side view shears it into arrows */ax=abs(n.x),az=abs(n.z),steep=smoothstep(.34,.50,low)*max(reef,rock)*smoothstep(0.,.14,abs(ax-az)/(ax+az+.001));/* bare rock too: read from above it was drawn out to twice its length and more */
   /* The crust lies on the nearest of five planes: flat, or leaning at 50 degrees to one of four sides; where two of them meet they run into each other. So no pebble is longer than wide by more than a quarter. (From above and straight from the side both were drawn out by half or more on a slope of 50 degrees, and laid over each other: long blurred pebbles beside the lens, and a hard line where the four ways met.) */
   vec2 up=q*.70,sx=vec2(vP.z,vP.x*.643-sign(n.x)*vP.y*.766)*.66,sz=vec2(vP.x,vP.z*.643-sign(n.z)*vP.y*.766)*.66,side=ax>az?sx:sz;float lean=smoothstep(.055,.125,low)*max(reef,rock),turn=smoothstep(.42,.58,az/(ax+az+.001));vec4 k=vec4(0.);if(lean<.98)k=texture2D(uCarpet,up)*(1.-lean);if(lean>.02){vec4 s=vec4(0.);if(turn<.98)s=texture2D(uCarpet,sx)*(1.-turn);if(turn>.02)s+=texture2D(uCarpet,sz)*turn;k+=s*lean;}if(steep>.02){/* and the patches of colour: from above they hung down it like curtains (a wall has no painted top to look up: never more looks into a picture than a reef's top takes) */b=mix(b,texture2D(uTex,side*.21),steep);}
-  /* a wall right beside the lens, seen along itself: pebbles and patches were drawn out into long streaks. There it keeps its colour and its layers and loses the rest */if(low>.30){vec3 e=uCam-vP;float L2=dot(e,e);if(L2<36.){float z=(1.-smoothstep(.20,.62,abs(dot(n,e))/sqrt(L2)))*(1.-smoothstep(12.,36.,L2))*smoothstep(.30,.50,low);k=mix(k,vec4(.5,.5,.5,.55),z);a=mix(a,vec4(.5),z*.9);b=mix(b,vec4(.5),z*.9);}}
+  /* a wall right beside the lens, seen along itself: pebbles, patches and the net of light were drawn out into long streaks. There it takes the middle of the crusts' colours, a breath of its layers and an even light (no look into a picture more; where it is full, the net's two are saved) */float edge=0.;if(low>.30){vec3 e=uCam-vP;float L2=dot(e,e);if(L2<81.){edge=(1.-smoothstep(.16,.50,abs(dot(n,e))/sqrt(L2)))*(1.-smoothstep(36.,81.,L2))*smoothstep(.30,.50,low);k=mix(k,vec4(.5,.5,.5,.55),edge);gStill=edge;}}
   float flat_=reef*(1.-smoothstep(.015,.075,low))*(1.-rock),on=0.;vec4 t=vec4(0.);if(flat_>.01){t=texture2D(uReefTop,q*.0417);on=smoothstep(.35,.75,t.a+(b.g-.5)*.5)*flat_;}
   float turf=max(reef,smoothstep(.46,.72,vG.b*1.25+(b.g-.5)*.55)*.62)*(1.-on),fam=a.g*.75+b.g*.25;
   vec3 co=mix(vec3(.62,.17,.33),vec3(.80,.33,.17),smoothstep(.44,.50,fam));co=mix(co,vec3(.33,.22,.62),smoothstep(.55,.61,fam));
@@ -35,6 +35,7 @@ ${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
   if(on>.01){float ol=clamp((min(t.r,t.g)-t.b)*3.2,0.,1.)*smoothstep(.72,.95,t.g/max(t.r,.05));vec3 top=mix(t.rgb,t.g*mix(vec3(1.22,.66,.52),vec3(1.12,.52,.74),smoothstep(.42,.56,fam)),ol);g=mix(g,top*top*(.62+.5*k.a),on*.90);}
   /* bare rock wears the reef's crusts too, in patches (a canyon's wall was one blue grey, coordinator, Dec 25 2026) */
   g=mix(g,mix(mix(vec3(.38,.24,.37),vec3(.25,.28,.45),smoothstep(.36,.50,b.g)),co*1.35,.78*smoothstep(.49,.57,b.g+.07*lay))*(.55+1.*k.a)*(.8+.5*k.b),rock);
+  if(edge>0.)g=mix(g,vec3(.45,.24,.39)*(.90+.20*lay),edge*max(turf,rock));
   ao*=1.-.34*smoothstep(.04,.30,t.a)*(1.-smoothstep(.45,.8,t.a))*flat_;
   n.xz+=(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*lean*.4;bare=1.-max(max(on,turf),rock);
   /* at night the crust lives: its tips glow rose and violet in patches that breathe slowly (a reef by night was one flat dark violet) */if(uBio>.05)alive=mix(vec3(1.,.20,.50),vec3(.34,.22,1.),smoothstep(.44,.60,fam))*pow(smoothstep(.50,1.,k.a),2.)*smoothstep(.42,.74,b.g+.06*sin(uTime*.5+q.x*.23+q.y*.17))*turf*uBio*.30;}
