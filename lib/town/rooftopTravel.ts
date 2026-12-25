@@ -80,7 +80,7 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
  const onTread=(x:number,z:number)=>{const r=roofAt(x,z,state.height);return !!r?.stepAccess&&Math.min(r.w,r.d)<=TREAD;};
  // Registered floating decks (landableDecks.ts, e.g. a moored boat) are floors too; 0 when none are registered.
  // The East Jetty lighthouse's gallery (lighthouseGallery.ts): a floor only from its own height or the sky (-Infinity elsewhere).
- const surface=(x:number,z:number,from=-Infinity,deckFrom=from,r=roofAt(x,z,from))=>{const ground=fieldSurfaceHeight(x,z),built=Math.max(r?.s?r.s(x,z,from):r?.height??0/* ROOF-1: a pitched roof's plane (lib/town/roofSlope.ts, lag_camviews) */,extraSurface(x,z,deckFrom)/* deckFrom: the Island Line's hump is overhead from below (trainLayout trainWalkHeight) */,landableDeckHeight(x,z),lighthouseFloor(x,z,from),s2w()?.f(x,z,from)??0);return built>0?Math.max(ground,built):ground;/* the ground may be BELOW the datum (townDepth.ts: the sunk carriageway); 0 = nothing built here */};
+ const surface=(x:number,z:number,from=-Infinity,deckFrom=from,r=roofAt(x,z,from))=>{const ground=fieldSurfaceHeight(x,z),built=Math.max(r?.s?r.s(x,z,from):r?.height??0/* ROOF-1: a pitched roof's plane (lib/town/roofSlope.ts, lag_camviews) */,extraSurface(x,z,deckFrom)/* deckFrom: the Island Line's hump is overhead from below (trainLayout trainWalkHeight) */,landableDeckHeight(x,z),lighthouseFloor(x,z,from),s2w()?.f(x,z,from)??0);if(!built){const d=landableDeckHeight(x,z);if(d<0)return d;}/* steps that go down into the sea (surf deck) */return built>0?Math.max(ground,built):ground;/* the ground may be BELOW the datum (townDepth.ts: the sunk carriageway); 0 = nothing built here */};
  function reset(x:number,z:number,height=surface(x,z)){collisionRadius=.32;jump.reset();hop.reset();ladder.cancel();Object.assign(state,{height,verticalSpeed:0,falling:false,hangTime:0,dropStart:height,recovery:0,impact:false,air:false,landImpact:0,sf:undefined,bf:undefined,slide:undefined,tilt:undefined});}
  function canLand(x:number,z:number,from=-Infinity){
   // Glazed interiors remain walkable through doors, but are never aerial destinations.
@@ -169,6 +169,8 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   // The lighthouse gallery's railing and lantern wall (lighthouseGallery.ts; a height test anywhere else).
   s2w()?.c(fromX,fromZ,p,v,state.height,mode,surface);
   if(mode!=='jetpack')lighthouseConstrain(fromX,fromZ,p,v,state.height,collisionRadius);
+  // On or off steps under water (the surf deck's): a swimmer has no floor (0), so this is no climb and no fall.
+  if(state.height<=.02&&landableDeckHeight(fromX,fromZ)<0!==landableDeckHeight(p.x,p.z)<0)state.height=surface(p.x,p.z);
   let floor=surface(p.x,p.z,state.height);
   if(mode!=='jetpack'&&!state.air){
    // A ride's front wheel meets a ramp's side or a rail bank before its rider does.

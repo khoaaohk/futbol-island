@@ -56,6 +56,8 @@ export const GROUND_DETAIL_OFF_TIER=3;
 export const GROUND_TIME={value:0};
 /** How the dry sand is toned at this hour: 1 by day and night, calmer at sunset (owner, Dec 24 2026: "tone down the sand at sunset too"). seaSurfText.ts eases it with the water; the lawn's sandy rim takes it as well. */
 export const SAND_TONE={value:new T.Vector3(1,1,1)};
+/** The lawn by day: a fresher green (owner, Dec 25 2026); 1 at sunset and at night. Eased with the sand. */
+export const GRASS_DAY=[1.17,1.19,.66] as const,GRASS_TONE={value:new T.Vector3(1,1,1)};
 export const GROUND_TIME_WRAP=Math.PI*2/.02;
 let groundTimeAcc=0;
 export function stepGroundTime(dt:number,still:boolean){if(still||!(dt>0))return;groundTimeAcc+=Math.min(dt,.1);if(groundTimeAcc<.1)return;GROUND_TIME.value=(GROUND_TIME.value+groundTimeAcc)%GROUND_TIME_WRAP;groundTimeAcc=0;}
@@ -176,7 +178,7 @@ const SAND_HEX='#f1d6a1',PAVE_HEX='#eddfbb';
 /** The sand beyond the lawn's rim, toned with the hour (setSandTone); one ready colour, so the lawn's pixel costs what it did. */
 const SAND_RIM={value:new T.Vector3()},RIM=new T.Color(SAND_HEX);SAND_RIM.value.set(RIM.r,RIM.g,RIM.b);
 const toned=()=>lagOn('islandsea'),rimSand=()=>toned()?'uSandRim':lin(SAND_HEX);
-export function easeSandTone(goal:T.Vector3,k:number){const t=SAND_TONE.value.lerp(goal,k);SAND_RIM.value.set(RIM.r*t.x,RIM.g*t.y,RIM.b*t.z);}
+export function easeSandTone(goal:T.Vector3,k:number,lawn?:T.Vector3){if(lawn)GRASS_TONE.value.lerp(lawn,k);const t=SAND_TONE.value.lerp(goal,k);SAND_RIM.value.set(RIM.r*t.x,RIM.g*t.y,RIM.b*t.z);}
 /** The stadium plaza's edge (?surf=1, review Nov 28 2026): from the play camera the raised plaza had no crest line where it meets the
  *  lawn, the garden walls and the stadium. Heights untouched; in the slab branch of the `path` program (plaza and concourse pixels only; the distance to the slab area's edge is the one that branch already tests): a border
  *  course `course` m wide (the garden walls stand on its outer half), `line` darker, its inner edge a `soft` m ramp so it does not
@@ -223,7 +225,7 @@ export function applyGroundTint<M extends T.MeshStandardMaterial>(material:M,kin
  // Surface craft (?surf=1): the trail's verge breaks into the lawn over twice the width, more unevenly (numbers only: same program cost).
  const B=BEACH_WET,E=surfOn()?TRAIL_EDGE_SOFT:TRAIL_EDGE,S=GROUND_SLAB,cuv=comicTileUv(kind),painted=SAND_KINDS[kind]||!!cuv,CT=COMIC_TRAIL;
  material.onBeforeCompile=sh=>{
-  sh.uniforms.uGroundGrain=GROUND_GRAIN;sh.uniforms.uGroundTime=GROUND_TIME;if(toned()){sh.uniforms.uSandTone=SAND_TONE;sh.uniforms.uSandRim=SAND_RIM;}sh.uniforms.uGroundDetail=GROUND_DETAIL;sh.uniforms.uGroundTile=comicGroundTile(kind)??groundTile();sh.uniforms.uComicMark=COMIC_GROUND_MARK;
+  sh.uniforms.uGroundGrain=GROUND_GRAIN;sh.uniforms.uGroundTime=GROUND_TIME;if(toned()){sh.uniforms.uSandTone=SAND_TONE;sh.uniforms.uSandRim=SAND_RIM;sh.uniforms.uGrassTone=GRASS_TONE;}sh.uniforms.uGroundDetail=GROUND_DETAIL;sh.uniforms.uGroundTile=comicGroundTile(kind)??groundTile();sh.uniforms.uComicMark=COMIC_GROUND_MARK;
   if(!pbr){sh.uniforms.uGroundA2={value:ggxA2(material.roughness)};sh.vertexShader=T.ShaderLib.lambert.vertexShader;
    sh.fragmentShader=T.ShaderLib.lambert.fragmentShader.replace('#include <common>','#include <common>\nuniform float uGroundA2;')
     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+(beach?'\n#ifndef COMIC_LIT\n'+sunHighlightGlsl(`mix(uGroundA2,${f(B.a2)},gWet)`,`mix(.04,${f(B.f0)},gWet)`)+'#endif\n':GROUND_SUN_GLSL));}
@@ -231,7 +233,7 @@ export function applyGroundTint<M extends T.MeshStandardMaterial>(material:M,kin
   if(comicOn()&&comicDevFlag('gband')!=='0')sh.fragmentShader='#define COMIC_GROUND_BAND\n'+sh.fragmentShader;// comicLook.ts: the ground's soft terminator (dev: &dev_gband=0 = the old crisp cut, for before / after)
   sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>\nvarying vec3 vGT;${beach?'attribute float aShore;':trail?'attribute vec3 aVerge;':edge?'attribute vec2 aEdge;':''}${extraVary}`)
    .replace('#include <project_vertex>',`#include <project_vertex>\nvGT=(modelMatrix*vec4(transformed,1.)).xyz;${beach?'vShore=aShore;':trail?'vVerge=aVerge;':edge?LAWN_EDGE_VERTEX:''}`);
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 vGT;${extraVary}uniform float uGroundGrain,uGroundTime,uGroundDetail,uComicMark;${toned()?'uniform vec3 uSandTone,uSandRim;':''}uniform sampler2D uGroundTile;\n${GROUND_TINT_GLSL}`)
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 vGT;${extraVary}uniform float uGroundGrain,uGroundTime,uGroundDetail,uComicMark;${toned()?'uniform vec3 uSandTone,uSandRim,uGrassTone;':''}uniform sampler2D uGroundTile;\n${GROUND_TINT_GLSL}`)
    .replace('#include <color_fragment>',`#include <color_fragment>
 float gWet=0.;
 {${kind==='asphalt'?'\n#ifdef COMIC_LOOK\nfloat n=0.,w=0.;\n#else\n':''}float n=groundMottle(vGT.xz),w=max(n,0.);${kind==='asphalt'?'\n#endif\n':''}${painted?'\n#ifndef COMIC_LOOK\n':''}diffuseColor.rgb*=(1.+${f(amp)}*n)*vec3(1.+${f(amp*.5)}*w,1.,1.-${f(amp*.8)}*w);
@@ -239,7 +241,7 @@ ${kind==='grass'?'diffuseColor.rgb*=mix(vec3(.94,.99,1.03),vec3(1.07,1.05,.9),.5
 vec4 gt=vec4(.5);
 if(uGroundDetail>0.){gt=texture2D(uGroundTile,${cuv?`\n#ifdef COMIC_LOOK\n${cuv}\n#else\n`:''}mat2(.83,.56,-.56,.83)*vGT.xz*${(1/GROUND_TILE.metres).toFixed(5)}+n*.11${cuv?`\n#endif\n#ifdef COMIC_LOOK\n,${f(comicTileBias())}\n#endif\n`:''});
  ${kind==='grass'?`\n#ifndef COMIC_LOOK\nfloat gd=${detail};diffuseColor.rgb*=vec3(1.+gd*.8,1.+gd,1.+gd*.45);\n#endif\n`:SAND_KINDS[kind]||cuv?`\n#ifndef COMIC_LOOK\ndiffuseColor.rgb*=1.+${detail};\n#endif\n`:`\n#ifdef COMIC_LOOK\ndiffuseColor.rgb*=1.+${f(grain*mr*.45)}*(gt.r-.5);\n#else\ndiffuseColor.rgb*=1.+${detail};\n#endif\n`}}
-${cuv?`\n#ifdef COMIC_LOOK\n${kind==='grass'?comicGrassToneGlsl()+'diffuseColor.rgb*=cg;':trail?comicGrassToneGlsl()+`diffuseColor.rgb*=(1.+${f(amp)}*n)*(1.+${f(COMIC_TRAIL.stroke)}*gs);`:comicFlatGlsl(kind==='asphalt'?'road':'paving',amp)}\n#endif\n`:''}
+${cuv?`\n#ifdef COMIC_LOOK\n${kind==='grass'?comicGrassToneGlsl()+(toned()?'diffuseColor.rgb*=cg*uGrassTone;':'diffuseColor.rgb*=cg;'):trail?comicGrassToneGlsl()+`diffuseColor.rgb*=(1.+${f(amp)}*n)*(1.+${f(COMIC_TRAIL.stroke)}*gs);`:comicFlatGlsl(kind==='asphalt'?'road':'paving',amp)}\n#endif\n`:''}
 ${SAND_KINDS[kind]?`\n#ifdef COMIC_LOOK\n${comicSandGlsl()}\n#endif\n`:''}
 ${COMIC_GROUND[kind]?`\n#ifdef COMIC_GRADE2\ndiffuseColor.rgb*=vec3(${COMIC_GROUND[kind]!.join(',')});\n#endif\n`:''}${wet?`\n#ifdef COMIC_LOOK\n{float wt=clamp((${f(COMIC_SAND.wetFrom)}-vGT.y-(gt.a-.5)*.05)*${f(1/(COMIC_SAND.wetFrom-COMIC_SAND.wetTo))},0.,1.);diffuseColor.rgb*=1.-vec3(${COMIC_SAND.wet.map(f).join(',')})*wt;}\n#else\nfloat wt=smoothstep(-.11,-.30,vGT.y);diffuseColor.rgb*=vec3(1.-.14*wt,1.-.12*wt,1.-.08*wt);\n#endif\n`:''}
 ${beach?`gWet=1.-smoothstep(${f(B.from)},${f(B.to)},vShore+(gt.a-.5)*${f(B.noise)}+(gt.r-.5)*.3);diffuseColor.rgb*=vec3(1.-${f(B.dark[0])}*gWet,1.-${f(B.dark[1])}*gWet,1.-${f(B.dark[2])}*gWet);

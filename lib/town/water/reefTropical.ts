@@ -160,8 +160,14 @@ void main(){DK=dusk();
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;
+/** Seen from above, the moving surface bends what lies under it (owner, Dec 25 2026, picture 203: "some type of ripple refraction"): where the line of
+ *  sight crosses the surface, two ripples lean it to and fro; what is deep swings further. Under water nothing is bent. No second picture of the scene:
+ *  a few sines a corner, nothing new a pixel (the heat limit of tests/reef-tropical.cjs). The times fit the water clock's wrap. */
+export const BEND={/** m of swing for each m of water */swing:.085,/** a thing looks nearer than it is */lift:.84,/** how far a ripple hides it */veil:.5} as const;
+const SIGHT=`vec2 sight(vec3 p){vec3 c=cameraPosition;float a=c.y-RYV,b=max(RYV-p.y,0.);return mix(c.xz,p.xz,a/max(a+b,.001));}`;
 const CORAL_V=/* glsl */`
-attribute vec4 aM,aB;attribute vec3 aP;uniform float uGrow,uWaterTime,uWaterDetail,uShore,uSwimClear;uniform vec2 uSwimXZ;uniform vec4 uShoreBox,uClearWin;varying vec3 vP,vN,vC;varying vec4 vS;varying vec2 vT;
+attribute vec4 aM,aB;attribute vec3 aP;uniform float uGrow,uWaterTime,uWaterDetail,uShore,uSwimClear;uniform vec2 uSwimXZ;uniform vec4 uShoreBox,uClearWin;varying vec3 vP,vN,vC;varying vec4 vS;varying vec2 vT;varying vec2 vR;
+${SIGHT}
 void main(){
  vec3 q=position;vec2 at=instanceMatrix[3].xz,s=(at-uShoreBox.xy)/uShoreBox.zw;
  q*=(1.-uShore*smoothstep(0.,.14,min(min(s.x,s.y),min(1.-s.x,1.-s.y))))*(1.-smoothstep(.85,1.,distance(at,uClearWin.xy)/max(uClearWin.w,1.)));
@@ -169,9 +175,13 @@ void main(){
  vec3 p=(instanceMatrix*vec4(q,1.)).xyz;if(uWaterDetail>.5){float t=uWaterTime,h=min(max(RYV-p.y,0.),2.5);p.xz+=aM.w*vec2(sin(t*1.256637+at.x*.7+p.x*.6),cos(t*1.570796+at.y*.6+p.z*.5))*.17;p.xz+=vec2(sin(p.x*1.7+p.z*.9+t*1.256637),cos(p.z*1.9-p.x*.7+t*1.570796))*h*.022;}
  // what stands right under a swimmer keeps below the feet
  p.y=min(p.y,RYV-1.2*uSwimClear*smoothstep(1.7,.7,distance(p.xz,uSwimXZ)));
- vP=p;vN=normalize(mat3(instanceMatrix)*normal);vC=aM.x<.25?color:aM.x<.75?aB.rgb:instanceColor;vT=aM.yz;vS=vec4(aP.xy*length(instanceMatrix[0].xyz)*.62,aP.z>1.?.62:0.,aP.z>.3&&aP.z<1.?.40:0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace(/RYV/g,`(${UW_SURFACE.toFixed(3)})`);
+ float bend=0.,rip=0.;if(cameraPosition.y>RYV&&uWaterDetail>.5){float t=uWaterTime,h=max(RYV-p.y,0.);vec2 c=sight(p);c+=.35*vec2(sin(c.y*1.1+t*.942478),cos(c.x*1.3-t*1.256637));
+  p.xz+=min(h,1.8)*${BEND.swing}*vec2(sin(c.x*2.6+c.y*4.4+t*2.513274)+.7*sin(c.y*7.3-c.x*3.1-t*3.141593)+.45*sin(c.x*11.+c.y*5.+t*3.769911),cos(c.y*2.9-c.x*4.1+t*2.513274)+.7*sin(c.x*6.7+c.y*4.3+t*3.141593)+.45*cos(c.y*12.-c.x*4.-t*4.39823));p.y=RYV-h*${BEND.lift};
+  bend=min(h*1.4,1.);rip=sin(c.x*3.1+c.y*5.3+t*2.513274+1.3*sin(c.y*2.1-t*1.256637))+.7*sin(c.y*8.3-c.x*3.7-t*3.141593);}
+ vR=vec2(min(.7,.22*smoothstep(14.,44.,distance(cameraPosition,p))+bend*${BEND.veil}*smoothstep(-.2,1.6,rip))/* a ripple hides it for a moment; more water the further off */,bend*.5/* the outline melts into the water */);
+ vP=p;vN=normalize(mat3(instanceMatrix)*normal);vC=aM.x<.25?color:aM.x<.75?aB.rgb:instanceColor;vT=aM.yz;vS=vec4(aP.xy*length(instanceMatrix[0].xyz)*.62+bend*rip*vec2(.012,.009),aP.z>1.?.62:0.,aP.z>.3&&aP.z<1.?.40:0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace(/RYV/g,`(${UW_SURFACE.toFixed(3)})`);
 const CORAL_F=LIGHT+/* glsl */`
-uniform sampler2D uSkin;varying vec3 vP,vN,vC;varying vec4 vS;varying vec2 vT;
+uniform sampler2D uSkin;varying vec3 vP,vN,vC;varying vec4 vS;varying vec2 vT;varying vec2 vR;
 void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  // the skin (one read, calm far off by its own small sizes): winding grooves on heads and fans, cups on plates and tubes, clouds of a second tone on all
  vec4 k=texture2D(uSkin,vS.xy,.4);float g=1.-vS.z*(1.-smoothstep(.22,.62,k.r))-vS.w*(.9-.9*k.g+.5*sin(length(vS.xy)*21.+k.b*5.));
@@ -182,7 +192,7 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  vec3 col=lamp(alb,n,uWaterDetail<.5?.12:c*c*max(n.y,0.)*.66,vT.y);col+=alb*uSf[2]*f*f*.35*vT.y;
  col+=alb*alb*(vT.x+vS.z*.5)*max(uSf[12].x-.55,0.);// at night the tips and the ridges keep a little light of their own
  // the water lies over the corals too, and more of it the further off they stand (they looked dry and pasted on, Dec 24)
- col=under(col,vP,h*.30);gl_FragColor=vec4(mix(col,uSf[1],.22*smoothstep(14.,44.,distance(cameraPosition,vP))),1.);
+ col=under(col,vP,h*.30);gl_FragColor=vec4(mix(col,uSf[1],vR.x+vR.y*f*f),1.);
  #include <colorspace_fragment>
 }`;
 /** The floor of the seven dive spots seen from above (divePreview.ts paints it on the corners: sand, reef, pitch lines, wreck). It still had the old

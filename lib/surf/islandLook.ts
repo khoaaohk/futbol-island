@@ -8,6 +8,7 @@ import {POINT} from './islandArea';
 import {comicKeepTargetAlpha} from '../graphics/comicLook';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
 import {LAMP_LIGHT,STRINGS,onString} from './islandLamps';
+import {SWAY_GLSL,type Sway} from './islandSway';
 
 /** Deck metres: x east, z south, y above the deck floor; the middle of the deck is 0, 0. */
 const HX=POINT.w/2,HZ=POINT.d/2;
@@ -21,14 +22,14 @@ export const SOLID:readonly {x:number;z:number;w:number;d:number;r?:number}[]=[
 type Rot={x?:number;y?:number;z?:number};
 /** Collects parts into one mesh. */
 class Parts{
- private P:number[]=[];private N:number[]=[];private C:number[]=[];private c=new T.Color();private m=new T.Matrix4();private e=new T.Euler();private v=new T.Vector3();private n=new T.Matrix3();
- add(g:T.BufferGeometry,x:number,y:number,z:number,colour:string|((i:number,p:T.Vector3)=>string),r:Rot={}){const q=g.index?g.toNonIndexed():g,p=q.getAttribute('position'),nr=q.getAttribute('normal');
+ private P:number[]=[];private N:number[]=[];private C:number[]=[];private W:number[]=[];private c=new T.Color();private m=new T.Matrix4();private e=new T.Euler();private v=new T.Vector3();private n=new T.Matrix3();
+ add(g:T.BufferGeometry,x:number,y:number,z:number,colour:string|((i:number,p:T.Vector3)=>string),r:Rot={},/** what the wind does to a corner, aWave: 0 nothing, up to 3 = flag, m from its pole, under 0 = a string of bulbs, 10 to 11 = the shade's front */wave?:(p:T.Vector3)=>number){const q=g.index?g.toNonIndexed():g,p=q.getAttribute('position'),nr=q.getAttribute('normal');
   this.m.makeRotationFromEuler(this.e.set(r.x??0,r.y??0,r.z??0)).setPosition(x,y,z);this.n.setFromMatrix4(this.m);
-  for(let i=0;i<p.count;i++){if(i%3===0)this.c.set(typeof colour==='string'?colour:colour(i/3,this.v.fromBufferAttribute(p,i)));this.v.fromBufferAttribute(p,i).applyMatrix4(this.m);this.P.push(this.v.x,this.v.y,this.v.z);this.v.fromBufferAttribute(nr,i).applyMatrix3(this.n).normalize();this.N.push(this.v.x,this.v.y,this.v.z);this.C.push(this.c.r,this.c.g,this.c.b);}
+  for(let i=0;i<p.count;i++){if(i%3===0)this.c.set(typeof colour==='string'?colour:colour(i/3,this.v.fromBufferAttribute(p,i)));this.v.fromBufferAttribute(p,i);this.W.push(wave?wave(this.v):0);this.v.applyMatrix4(this.m);this.P.push(this.v.x,this.v.y,this.v.z);this.v.fromBufferAttribute(nr,i).applyMatrix3(this.n).normalize();this.N.push(this.v.x,this.v.y,this.v.z);this.C.push(this.c.r,this.c.g,this.c.b);}
   if(q!==g)q.dispose();g.dispose();return this;}
- box(x:number,y:number,z:number,w:number,h:number,d:number,colour:string,r?:Rot){return this.add(new T.BoxGeometry(w,h,d),x,y,z,colour,r);}
+ box(x:number,y:number,z:number,w:number,h:number,d:number,colour:string,r?:Rot,wave?:(p:T.Vector3)=>number){return this.add(new T.BoxGeometry(w,h,d),x,y,z,colour,r,wave);}
  rod(x:number,y:number,z:number,r:number,h:number,colour:string,rot?:Rot,r2=r,n=8){return this.add(new T.CylinderGeometry(r2,r,h,n),x,y,z,colour,rot);}
- done(){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.P,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.N,3));g.setAttribute('color',new T.Float32BufferAttribute(this.C,3));g.computeBoundingSphere();return g;}
+ done(){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.P,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.N,3));g.setAttribute('color',new T.Float32BufferAttribute(this.C,3));g.setAttribute('aWave',new T.Float32BufferAttribute(this.W,1));g.computeBoundingSphere();return g;}
 }
 /** A surfboard lying flat, nose to -z: an outline `L` long, `k` = its width at a share of the length. */
 function boardShape(L:number,W:number,thick=.09,n=12){const P:number[]=[],half=(u:number)=>W/2*Math.pow(Math.sin(Math.PI*Math.min(1,u*.93+.035)),.62)*(u<.5?1:.94),at=(i:number):[number,number]=>[half(i/n),(.5-i/n)*-L];
@@ -53,10 +54,12 @@ export function pointGeometry(){const p=new Parts();
  p.box(0,.02,-HZ+.12,POINT.w,.12,.2,CREAM);for(const s of [-1,1])p.box(s*(HX-.1),.02,0,.2,.12,POINT.d,CREAM);p.box(-3,.02,HZ-.12,14,.12,.2,CREAM);
  for(let i=0;i<7;i++)for(const s of [-1,1])p.add(new T.TorusGeometry(.3,.13,6,12),-8.4+i*2.8,-.5,s*(HZ-.02),INK);
  // steps into the water, south, west and east (owner, Dec 24 2026)
- for(let i=0;i<4;i++){p.box(6,-.18-i*.3,HZ+.2+i*.3,3,.1,.34,WOOD[i]);p.box(-HX-.2-i*.3,-.18-i*.3,2,.34,.1,2.4,WOOD[(i+2)%4]);p.box(HX+.2+i*.3,-.18-i*.3,1,.34,.1,2.4,WOOD[(i+1)%4]);}
+ for(let i=0;i<13;i++){const y=-.2-i*.16,o=.175+i*.25;p.box(6,y,HZ+o,3,.08,.27,WOOD[i%4]);p.box(-HX-o,y,2,.27,.08,2.4,WOOD[(i+2)%4]);p.box(HX+o,y,1,.27,.08,2.4,WOOD[(i+1)%4]);}
+ // the two beams the treads lie on, at both ends of them
+ for(const s of [-1,1]){const L=3.86,t=Math.atan2(.64,1),o=1.68,y=-1.2;p.box(6+s*1.42,y,HZ+o,.1,.2,L,CREAM,{x:t});p.box(-HX-o,y,2+s*1.12,L,.2,.1,CREAM,{z:t});p.box(HX+o,y,1+s*1.12,L,.2,.1,CREAM,{z:-t});}
  // hand rails: a foot plate and a post on the deck, one bar that goes down with the steps, a post in the water; the same at all stairs
- const rail=(x:number,z:number,dx:number,dz:number)=>{p.box(x,.05,z,.3,.06,.3,CORAL);p.rod(x,.5,z,.06,1,CREAM);p.add(new T.SphereGeometry(.1,8,6),x,1.03,z,GOLD);const ex=x+dx*1.75,ez=z+dz*1.75;p.rod(ex,-.45,ez,.055,1.5,CREAM);p.add(new T.SphereGeometry(.08,8,6),ex,.32,ez,GOLD);
-  const L=Math.hypot(1.75,.66),t=Math.atan2(.66,1.75);p.box(x+dx*.875,.64,z+dz*.875,dx?L:.09,.09,dz?L:.09,CORAL,dz?{x:t}:{z:dx<0?t:-t});p.box(x+dx*.875,.26,z+dz*.875,dx?L:.06,.06,dz?L:.06,CREAM,dz?{x:t}:{z:dx<0?t:-t});};
+ const rail=(x:number,z:number,dx:number,dz:number)=>{p.box(x,.05,z,.3,.06,.3,CORAL);p.rod(x,.5,z,.06,1,CREAM);p.add(new T.SphereGeometry(.1,8,6),x,1.03,z,GOLD);const ex=x+dx*2.45,ez=z+dz*2.45;p.rod(ex,-1.3,ez,.055,1.7,CREAM);p.add(new T.SphereGeometry(.08,8,6),ex,-.42,ez,GOLD);
+  const L=Math.hypot(2.2,1.408),t=Math.atan2(.64,1),flat=(y:number,w:number,c:string)=>{p.box(x+dx*.125,y,z+dz*.125,dx?.27:w,w,dz?.27:w,c);p.box(x+dx*1.35,y-.704,z+dz*1.35,dx?L:w,w,dz?L:w,c,dz?{x:t}:{z:dx<0?t:-t});};flat(.95,.09,CORAL);flat(.55,.06,CREAM);};
  for(const s of [-1,1]){rail(6+s*1.6,HZ-.25,0,1);rail(-HX+.25,2+s*1.35,-1,0);rail(HX-.25,1+s*1.35,1,0);}
  // things left on the deck, all flat or at its very edge, so nobody walks into them: a striped towel with a book on tactics, a coil of rope, a life ring on the hull, a cool box and a wax tin under the bench
  for(let i=0;i<7;i++)p.add(new T.PlaneGeometry(.3,1.9),-4.4+i*.3,.016,-HZ+4.75,i%2?CREAM:SEA,{x:-Math.PI/2});p.box(-3.9,.045,-HZ+4.3,.34,.06,.46,GREEN,{y:.4});p.box(-3.9,.08,-HZ+4.3,.2,.012,.02,'#ffffff',{y:.4});
@@ -75,7 +78,7 @@ export function pointGeometry(){const p=new Parts();
  ([[CORAL,CREAM],[SEA,'#ffffff'],[CREAM,CORAL],[GREEN,CREAM],['#ffffff',SEA]] as const).forEach(([a,b],i)=>{const x=4.8+i*.96,r={x:Math.PI/2-.1,z:0};p.add(boardShape(2.3,.68,.1),x,1.2,-HZ+.75,a,r);p.add(boardShape(1.9,.2,.13),x,1.2,-HZ+.75,b,r);});
  // shade and bench in the far corner, so nobody is ever hidden under it from the south
  for(const x of [-8.4,-4.4])p.rod(x,1.35,-HZ+.6,.08,2.7,CREAM);
- for(let i=0;i<5;i++)p.box(-8.24+i*.92,2.62,-HZ+1.35,.92,.07,2.1,i%2?'#ffffff':CORAL,{x:.2});
+ for(let i=0;i<5;i++)p.box(-8.24+i*.92,2.62,-HZ+1.35,.92,.07,2.1,i%2?'#ffffff':CORAL,{x:.2},p=>p.z>0?11:0);
  p.box(-6.4,.48,-HZ+2.7,3,.1,.6,WOOD[0]);p.box(-6.4,.95,-HZ+2.42,3,.4,.08,WOOD[2],{x:-.15});for(const x of [-7.6,-5.2])p.box(x,.22,-HZ+2.7,.12,.44,.5,INK);
  // the football's post and arm
  {const b=SPOTS.ball;p.rod(b.x-1.1,1.6,b.z,.1,3.2,CREAM);p.box(b.x-.5,3.1,b.z,1.4,.12,.12,CREAM);p.box(b.x-.75,2.78,b.z,.8,.11,.11,CORAL,{z:.8});p.rod(b.x-1.1,.05,b.z,.42,.08,INK);p.rod(b.x-1.1,.2,b.z,.2,.3,CORAL);for(const y of [1.2,1.5])p.rod(b.x-1.1,y,b.z,.115,.12,CORAL);p.add(new T.SphereGeometry(.16,8,6),b.x-1.1,3.28,b.z,GOLD);p.box(b.x+.24,3.1,b.z,.12,.2,.2,CORAL);p.add(new T.TorusGeometry(.07,.025,5,10),b.x,3.0,b.z,INK);p.add(new T.RingGeometry(1.25,1.4,28),b.x,.014,b.z,'#ffffff',{x:-Math.PI/2});}
@@ -83,18 +86,28 @@ export function pointGeometry(){const p=new Parts();
  p.rod(HX-.7,.95,HZ-.9,.08,1.9,CREAM);p.box(HX-.7,1.62,HZ-.9,1,.42,.1,GOLD,{y:-.5});p.add(new T.CylinderGeometry(.36,.36,.1,3),HX-1.14,1.62,HZ-1.14,GOLD,{x:Math.PI/2,z:Math.PI/2,y:-.5});
  // a tall flag: seen from the beach's sky long before the deck is
  p.rod(HX-.6,3.4,-HZ+.5,.07,6.8,CREAM,undefined,.05);p.add(new T.SphereGeometry(.16,8,6),HX-.6,6.85,-HZ+.5,GOLD);
- for(let i=0;i<6;i++)p.box(HX-.6-.28-i*.42,6.05+Math.sin(i*1.1)*.05-i*.03,-HZ+.5+Math.sin(i*1.1)*.16,.44,1.15-i*.08,.05,i%2?'#ffffff':CORAL,{y:Math.cos(i*1.1)*.4});
+ // cloth, five bands, a front and a back; the wind is in the program below (owner, Dec 25 2026: "making the flag move")
+ for(const s of [1,-1]){const g=new T.PlaneGeometry(2.6,1.2,15,2),q=g.getAttribute('position');for(let i=0;i<q.count;i++)q.setY(i,q.getY(i)*(1-.12*(1.3-s*q.getX(i))));p.add(g,HX-.66-1.3,6.05,-HZ+.5+s*.008,i=>{const c=Math.floor(i/2)%15,k=s>0?14-c:c;return Math.floor(k/3)%2?'#ffffff':CORAL;},{y:s>0?0:Math.PI},v=>Math.max(.001,1.3-s*v.x));}
  // the lamps (islandLamps.ts): two strings of bulbs, a lamp on every corner post
- for(const s of STRINGS)for(let i=0;i<s.n;i++){const a=onString(s,i/s.n),b=onString(s,(i+1)/s.n),l=Math.hypot(b[0]-a[0],b[1]-a[1]);p.box((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,l,.025,.025,INK,{z:Math.atan2(b[1]-a[1],b[0]-a[0])});if(i)p.add(new T.SphereGeometry(.085,6,5),a[0],a[1]-.09,a[2],'#ffe9b4');}
+ for(const s of STRINGS)for(let i=0;i<s.n;i++){const a=onString(s,i/s.n),b=onString(s,(i+1)/s.n),l=Math.hypot(b[0]-a[0],b[1]-a[1]);p.box((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,l,.025,.025,INK,{z:Math.atan2(b[1]-a[1],b[0]-a[0])},v=>-Math.sin(Math.PI*(v.x*(b[0]-a[0])>0?i+1:i)/s.n));if(i)p.add(new T.SphereGeometry(.085,6,5),a[0],a[1]-.09,a[2],'#ffe9b4',{},()=>-Math.sin(Math.PI*i/s.n));}
  for(const [x,z] of [[-HX+.3,-HZ+.35],[-HX+.3,HZ-.35],[HX-.3,HZ-.35]] as const)p.add(new T.SphereGeometry(.13,8,6),x,.57,z,'#ffe9b4');
  return p.done();}
 /** The ball on its rope, hanging from y 0. */
 export function ballGeometry(){const p=new Parts(),{g,dark}=football(.27);p.rod(0,-1.05,0,.022,2.1,'#b98f62',undefined,.022,5);p.add(g,0,-2.35,0,i=>dark[i]?'#25304a':'#ffffff');return p.done();}
 /** What stands up on the deck (gate, shade, flag) dissolves close to the lens: turn round at the gate and the board's back would fill the screen. */
-export function pointMaterial(){const m=new T.MeshLambertMaterial({vertexColors:true});
- m.onBeforeCompile=s=>{s.uniforms.uWaterNight=WATER_UNIFORMS.uWaterNight;s.vertexShader='varying vec2 vNear;varying vec3 vDeck;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>\n vNear=vec2(position.y,-mvPosition.z);vDeck=(modelMatrix*vec4(transformed,1.)).xyz-vec3(${POINT.x.toFixed(2)},${POINT.y.toFixed(2)},${POINT.z.toFixed(2)});`);
-  s.fragmentShader='varying vec2 vNear;varying vec3 vDeck;uniform vec3 uWaterNight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',LAMP_LIGHT+'\n#include <opaque_fragment>').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(vNear.x>.6&&vNear.y<7.4){vec2 c=mod(floor(gl_FragCoord.xy),4.);float d=fract(dot(c,vec2(.25,.0625))*1.+mod(c.x*2.+c.y*3.,4.)*.25);if(smoothstep(6.4,7.4,vNear.y)<=d+.03)discard;}');};
- m.customProgramCacheKey=()=>'surf-point-near2';return m;}
+/** The wind, in the deck's own metres; the light of the cloth follows its folds. */
+const WIND=`if(aWave>0.&&aWave<4.){float k=aWave,a=k*2.7-uDeckT*5.1,b=k*4.9-uDeckT*7.9,am=.115*k/(1.+.12*k);transformed.z+=sin(a)*am+sin(b)*.022*k;transformed.y+=sin(a*.55+1.)*.030*k-.022*k*k;transformed.x+=.035*k*k*(.5+.5*sin(uDeckT*.9));
+  vNormal=normalize(normalMatrix*(vec3(cos(a)*am*2.7+sin(a)*.09+cos(b)*.10*k,0.,1.)*sign(normal.z)));}
+ else if(aWave<0.){transformed.z+=aWave*.10*sin(uDeckT*1.5+position.x*.45);transformed.y+=aWave*.02*sin(uDeckT*2.3+position.x);}
+ else if(aWave>9.)transformed.y+=.035*sin(uDeckT*2.7+position.x*1.9)+.02*sin(uDeckT*4.3-position.x*3.1);`;
+/** The wood (deck metres): a grain and some wear close by, dark where the sea keeps it wet. A few sines, and only near the lens. */
+const WOOD_LOOK=`{vec2 q=vDeck.xz;float far=1.-smoothstep(9.,24.,vNear.y),n=sin(q.x*3.1+1.9*sin(q.y*2.3))*sin(q.y*2.7+1.7*sin(q.x*1.9));
+ if(far>0.&&vDeck.y>-.004&&vDeck.y<.03){float b=floor((q.x+${HX.toFixed(1)})*${(34/POINT.w).toFixed(2)}),g=.5+.5*sin(q.x*52.+b*7.3+1.5*sin(q.y*1.3+b*2.1));diffuseColor.rgb*=1.-far*(.13*g*g+.07*(.5+.5*n));if(vDeck.y>.012)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.30,.17),far*.5*smoothstep(.30,.75,n+.35*g-.2));}
+ float wet=vDeck.y>-.05?smoothstep(.75,-.1,min(${HX.toFixed(1)}-abs(q.x),${HZ.toFixed(1)}-abs(q.y))+.35*n)*step(vDeck.y,.03):smoothstep(-.62,-.95,vDeck.y+.07*n);diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.68,.74),wet*.85);}`;
+export function pointMaterial(sway:Sway={value:{x:0,y:0,z:0}},clock={value:0}){const m=new T.MeshLambertMaterial({vertexColors:true});
+ m.onBeforeCompile=s=>{s.uniforms.uSway=sway;s.uniforms.uDeckT=clock;s.uniforms.uWaterNight=WATER_UNIFORMS.uWaterNight;s.vertexShader='attribute float aWave;uniform float uDeckT;varying vec2 vNear;varying vec3 vDeck;\n'+SWAY_GLSL+'\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+WIND).replace('#include <project_vertex>',`vec4 dkW=modelMatrix*vec4(transformed,1.),mvPosition=viewMatrix*vec4(dkW.x,dkW.y+swayAt(dkW.xz),dkW.z,1.);gl_Position=projectionMatrix*mvPosition;/* the shadow is looked up where the deck stands at rest */\n vNear=vec2(position.y,-mvPosition.z);vDeck=dkW.xyz-vec3(${POINT.x.toFixed(2)},${POINT.y.toFixed(2)},${POINT.z.toFixed(2)});`);
+  s.fragmentShader='varying vec2 vNear;varying vec3 vDeck;uniform vec3 uWaterNight;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+WOOD_LOOK).replace('#include <opaque_fragment>',LAMP_LIGHT+'\n#include <opaque_fragment>').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(vNear.x>.6&&vNear.y<7.4){vec2 c=mod(floor(gl_FragCoord.xy),4.);float d=fract(dot(c,vec2(.25,.0625))*1.+mod(c.x*2.+c.y*3.,4.)*.25);if(smoothstep(6.4,7.4,vNear.y)<=d+.03)discard;}');};
+ m.customProgramCacheKey=()=>'surf-point-near3';return m;}
 
 export const FAR={rows:18,/** the waves live north of anyone who swims from the deck (60 m) and of the edge of the world */from:-790,to:-512,speed:2.1} as const;
 /** Foam round the deck and the far waves. `aWave` = phase, height (0 = foam), along -1..1, how far in front of the crest. World metres, y above the sea. */

@@ -677,7 +677,7 @@ if(beanUnder>0.){vec4 bw=vec4(transformed,1.);
 bw=instanceMatrix*bw;
 #endif
 bw=modelMatrix*bw;float bu=uBeanWaterY-bw.y;
-if(bu>0.){float k=beanUnder*uBeanWaterStill*min(bu*5.,1.)*.034;transformed.x+=k*sin(bw.y*11.+uWaterTime*3.1+bw.z*2.);transformed.z+=k*sin(bw.y*9.-uWaterTime*2.6+bw.x*2.);}}`;
+if(bu>0.){float k=beanUnder*uBeanWaterStill*min(bu*5.,1.)*.055;transformed.x+=k*sin(bw.y*11.+uWaterTime*3.1+bw.z*2.);transformed.z+=k*sin(bw.y*9.-uWaterTime*2.6+bw.x*2.);}}`;
 const BEAN_UNDER=/* glsl */`
 if(beanUnder>0.){
  float uh=uBeanWaterY-vBeanW.y,uk=beanUnder*smoothstep(-.015,.05,uh);
