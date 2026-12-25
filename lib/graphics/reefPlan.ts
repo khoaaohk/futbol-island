@@ -8,7 +8,7 @@
 const A=[.013,.017,.031,.036],B=[.009,-.007,.022,-.025],C=[.014,.019,.052,.083],Q=[.013,-.010,.021,-.047],E=[1.5,1.6,6.5,7.7],WIDE=1.6,TEAR=[.45,.4],/** How the reef follows the sand lanes: OUT x + IN / x over the distance x to a lane's middle. It ends towards the open sand, and is cut through all along the lane, whatever else says reef (a canyon under water, reef on both sides). */OUT=3.6,IN=.262,MORE=2.29;
 const f=(n:number)=>{const s=String(n);return s.includes('.')?s:s+'.';},v=(a:readonly number[])=>`vec4(${a.map(f).join(',')})`;
 /** In: vWaterXZ. Out: float reef (over 0 = coral; up to about 2.5 in the heart of a big one), vec4 w. */
-export const REEF_PLAN_GLSL=`vec4 w=sin(vWaterXZ.xyxy*${v(A)}+vWaterXZ.yxyx*${v(B)});float reef=w.x*w.y*${f(WIDE)};w=sin(vWaterXZ.xyxy*${v(C)}+vWaterXZ.yxyx*${v(Q)}+w.wzyx*${v(E)});w.x=abs(w.x+.8*w.y)+.01;reef+=dot(w.zw,vec2(${TEAR}))-w.x*${f(OUT)}-${f(IN)}/w.x+${f(MORE)};`;
+export const REEF_PLAN_GLSL=`vec4 w=sin(vWaterXZ.xyxy*${v(A)}+vWaterXZ.yxyx*${v(B)});float reef=w.x*w.y*${f(WIDE)};w=sin(vWaterXZ.xyxy*${v(C)}+vWaterXZ.yxyx*${v(Q)}+w.wzyx*${v(E)});w.x=abs(w.x+.8*w.y)+.01;reef+=dot(w.xzw,vec3(-${f(OUT)},${TEAR}))-${f(IN)}/w.x+${f(MORE)};`;/* one dot of three, not a dot of two and a product: two steps less a pixel, the island's far view had one too many (tests/sea-surf.cjs) */
 export function reefPlanAt(x:number,z:number){const a=(i:number)=>i%2?Math.sin(z*A[i]+x*B[i]):Math.sin(x*A[i]+z*B[i]),b=(i:number)=>Math.sin((i%2?z:x)*C[i]+(i%2?x:z)*Q[i]+a(3-i)*E[i]);
  const L=Math.abs(b(0)+.8*b(1))+.01;return a(0)*a(1)*WIDE+b(2)*TEAR[0]+b(3)*TEAR[1]-L*OUT-IN/L+MORE;}
 /** 0 in the middle of a lane, more to both sides (the bake keeps every canyon wide enough to swim). */
