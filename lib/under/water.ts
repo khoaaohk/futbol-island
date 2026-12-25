@@ -39,9 +39,9 @@ const MIX:Record<Hour,(c:Isle)=>T.Vector3[][]>={
  *  you, times what it is by day; all: everything; fog: what a metre of water takes of red, green and blue; ray: the shafts; bio: how much more the living lamps shine; lit / dim: pale sand in the light and in the shade. */
 type Light={key:V3;above:[number,number,number,number,number,number];below:[number,number,number,number];fill:V3;all:V3;fog:V3;ray:number;bio:number;lit:V3;dim:V3};type V3=[number,number,number];
 export const LIGHT:Record<Hour,Light>={
- day:{key:[1.98,1.67,1.30],above:[.16,.18,.17,.36,.30,.25],below:[.06,.50,.20,.02],fill:[1.05,1.05,1.05],all:[1.22,1.22,1.22],fog:[.046,.023,.0185],ray:.98,bio:0,lit:[1.10,1.,.92],dim:[.95,.98,.95]},
- sunset:{key:[1.98,1.17,.74],above:[.11,.27,.10,.24,.16,.125],below:[.06,.60,.20,.02],fill:[.96,.92,.92],all:[1.22,1.22,1.22],fog:[.039,.027,.021],ray:1.15,bio:.25,lit:[1.24,1.0,.80],dim:[1.12,.93,.95]},
- night:{key:[1.20,1.34,1.52],above:[.30,.22,.28,.068,.080,.106],below:[.12,.40,.50,.03],fill:[.16,.25,.49],all:[.44,.60,.95],fog:[.044,.026,.0195],ray:.70,bio:.95,lit:[1.04,.96,1.],dim:[.78,.88,1.06]},
+ day:{key:[1.98,1.67,1.30],above:[.16,.18,.17,.36,.30,.25],below:[.06,.50,.20,.02],fill:[1.05,1.05,1.05],all:[1.22,1.22,1.22],fog:[.046,.023,.0185],ray:.98,bio:0,lit:[1.28,1.11,1.01],dim:[1.16,1.07,1.02]},
+ sunset:{key:[1.98,1.17,.74],above:[.11,.27,.10,.24,.16,.125],below:[.06,.60,.20,.02],fill:[.96,.92,.92],all:[1.22,1.22,1.22],fog:[.039,.027,.021],ray:1.15,bio:.25,lit:[1.29,1.19,1.10],dim:[1.26,1.18,1.16]},
+ night:{key:[1.20,1.34,1.52],above:[.30,.22,.28,.068,.080,.106],below:[.12,.40,.50,.03],fill:[.16,.25,.49],all:[.44,.60,.95],fog:[.044,.026,.0195],ray:.70,bio:.95,lit:[1.03,1.04,.98],dim:[.70,.89,1.05]},
 };
 const rowsOf=(h:Hour)=>{const I=ISLE_HOURS[h],c=Object.fromEntries(Object.entries(I).filter(([k])=>k!=='elev').map(([k,v])=>[k,lin(v as string)])) as Isle,L=LIGHT[h],[s,u,a,...e]=L.above,[S,D,A,E]=L.below,all=new T.Vector3(...L.all),add=(o:T.Vector3,v:T.Vector3,k:number)=>o.addScaledVector(v,k);
  return MIX[h](c).map((r,i)=>({d:DEPTHS[i] as number,a:r[0],v:[...r,add(add(add(new T.Vector3(...e),c.shade,s),r[1],u),r[0],a).multiply(all),add(add(add(new T.Vector3(E,E,E),c.shade,S),r[2],D),r[0],A).multiply(all)]}));};
@@ -130,8 +130,12 @@ void corner(vec3 p,float dark){vec3 fade=${FADE},v=p-uCam;float L=max(length(v),
 `;
 /** For the floor and single large things; for plants (`rays` layers). */
 export const LIGHT_CORNER=cornerOf(false),plantCorner=(rays:number)=>cornerOf(true,rays);
-const SOFT_NET=/* glsl */`float lightNet(vec3 p){vec2 q=vNetQ.xy,wob=vNetQ.zw;${NET_GLSL.slice(NET_GLSL.indexOf(' float a=texture2D(uTex,(q+wob)'),NET_GLSL.indexOf('*exp(p.y*.085);}'))};}
-${NET_GLSL.slice(NET_GLSL.indexOf('/** Things close to the glass'),NET_GLSL.indexOf('/** The waves let the sun through'))}`;
+/** The big sea's net of light (its picture: paint.ts, `wide`): two layers slide over each other, and where the soft clouds of the same two looks lie it is strong, between them nearly gone. Its mean is .62: what the ground gets where the net is no longer drawn. */
+const wideNet=(at:string)=>/* glsl */`float lightNet(vec3 p){${at}
+ vec2 a=texture2D(uTex,(q+wob)*.150+uTime*vec2(.0092,.0057)).rg,c=texture2D(uTex,(q.yx-wob)*.118+vec2(.37,.11)-uTime*vec2(.0066,.0084)).rg;
+ return (dot(vec2(a.r,c.r),vec2(a.r,c.r))*3.12+a.r*c.r*4.14)*(.35+1.05*smoothstep(.72,1.28,a.g+c.g));}
+`,NEAR=NET_GLSL.slice(NET_GLSL.indexOf('/** Things close to the glass'),NET_GLSL.indexOf('/** The waves let the sun through')),
+ SOFT_NET=wideNet('vec2 q=vNetQ.xy,wob=vNetQ.zw;')+NEAR,OPEN_NET=wideNet('vec2 q=p.xz-uSlant*p.y,wob=vec2(sin(q.y*.9+uTime*.9),cos(q.x*.8-uTime*.8))*.10;').replace(/;}\n$/,'*exp(p.y*.085);}\n')+NET_GLSL.slice(NET_GLSL.indexOf('/** Things close to the glass'));
 export const WATER_GLSL=(rays=3,soft:Soft=false)=>/* glsl */`${soft?LIGHT_VARY(soft==='beam'):''}
 uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uSide,uRayC,uAbove,uBelow,uFog,uDiver;uniform float uTime,uRay,uSight;uniform vec4 uLampAt,uPool,uPing;uniform vec3 uLampCol,uPoolCol,uPingCol,uKey,uFill,uLightC;uniform float uFloor;uniform vec2 uSlant,uOutDir;uniform vec3 uOutCol;uniform sampler2D uTex;
 ${TINT}
@@ -141,7 +145,7 @@ vec3 inWater(vec3 col,vec3 p){
  ${soft?'col=col*vKeep+vBlue;':''}${soft?'':`vec3 v=p-uCam;float L=length(v);vec3 d=v/L;${WET}vec3 keep=${KEEP};col=col*keep+waterTint(d)*(1.-keep);`}
  ${rays?`col=rayed(col,sunRays(${soft?'':'v'}));`:''}
  return col;}
-${soft==='beam'?SOFT_NET.replace('vec2 q=vNetQ.xy,wob=vNetQ.zw;','vec2 q=p.xz-uSlant*p.y,wob=vec2(0.);'):soft?SOFT_NET:NET_GLSL}
+${soft==='beam'?SOFT_NET.replace('vec2 q=vNetQ.xy,wob=vNetQ.zw;','vec2 q=p.xz-uSlant*p.y,wob=vec2(0.);'):soft?SOFT_NET:OPEN_NET}
 /** The duck dive's key, fill, bounce and net; and what only the deep has: the lamp, the submarine's pool of light, the sonar, a little light the diver brings along. */
 float gNet=0.,gSun=1.,gNl=0.;
 ${soft==='beam'?/* glsl */`vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
@@ -163,9 +167,10 @@ ${soft==='beam'?/* glsl */`vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
  vec3 c=alb*l;return max(vec3(0.),mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.18));}
 #include <common>
 `.replace('#include <common>','');
-/** The tone of pale sand `deep` metres down; `lit` = how much of the sun or the moon reaches it there (0..1). Cream in blue light is grey: so what lies in the light keeps its cream all the way down, and what lies in the shade takes the water's blue. */
+/** The tone of pale sand `deep` metres down; `lit` = how much of the sun or the moon reaches it there (0..1). Cream in blue light is grey: so what lies in the light keeps its cream all the way down, and what lies in the shade takes the water's blue; near the top the shade is the same sand, only darker
+ *  (it was brown there). In the evening both take back most of the sun's orange: the sand is a soft peach, not orange with violet between (owner, Dec 25 2026). */
 export const SAND_GLSL=`uniform vec3 uSandLit,uSandDim;
-vec3 sandTone(float deep,float lit){return mix(mix(vec3(1.02,1.,1.02),uSandDim,clamp(deep*.1-.35,0.,1.)),uSandLit*vec3(1.+.011*deep,1.,1.-.0095*deep),lit);}
+vec3 sandTone(float deep,float lit){return mix(mix(uSandLit*.98,uSandDim*(1.+vec3(.005,.004,0.)*deep),clamp(deep*.1-.2,0.,1.)),uSandLit*vec3(1.+.004*deep,1.+.003*deep,1.-.003*deep),lit);}
 `;
 /** Sand and corals in the shallows: a metre or two down the net of light burnt out to white by day and glared at sunset (42 and 50 % of the ground at the East Beach was clipped). A little less light there, and what is still brighter than the glass can show bends over: half with its colour kept (or the sand turns salmon and the net dull), half each colour by itself (or it turns green). Used after lightUp. */
 export const SOFT_TOP_GLSL=`vec3 softTop(vec3 l,float deep){if(deep<4.6)l*=mix(.60,1.,smoothstep(.8,4.6,deep));vec3 e=max(vec3(0.),l-.80);float k=max(l.r,max(l.g,l.b));if(k<=.80)return l;float h=k-.80;
