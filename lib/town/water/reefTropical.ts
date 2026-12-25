@@ -134,13 +134,13 @@ uniform sampler2D uIsleTex,uReefMap,uSkin;uniform vec4 uIsleBox;uniform vec2 uRe
 void main(){DK=dusk();
  vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,0.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
  float d=f.r,h=min(RY-vP.y,.05+${floor.toFixed(2)}*(1.-exp(-max(d,0.)/3.4))),c=net(q)*smoothstep(.1,1.,h);
- vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
+ vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*(vec3(1.10,1.,.90)+DK*vec3(.24,-.02,.14)),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
  vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)});vec2 gx=dFdx(q),gy=dFdy(q);vec3 alb=sand;float on=0.;
  // the living rock of a patch (two reads, only there): crusts in two colours, small cups, an edge that breaks up into crumbs on the sand
  if(m.a>.02){vec4 w=textureGrad(uSkin,q*.13,gx*.13,gy*.13),w2=textureGrad(uSkin,q.yx*.36+.3,gx.yx*.36,gy.yx*.36);float a=m.a+(w.b-.5)*.62+(w2.a-.5)*.42;on=smoothstep(.32,.74,a);
-  vec3 turf=m.rgb/m.a*(.55+.95*w.a);turf=mix(turf,turf.gbr*.42+turf*vec3(1.05,.90,1.10),smoothstep(.40,.72,w2.b));turf*=.90+.42*w2.g*w2.a+.36*w.b;alb=mix(sand,turf,on*.94);}
+  vec3 turf=m.rgb/m.a*(.55+.95*w.a);turf=mix(turf,turf.gbr*.42+turf*vec3(1.05,.90,1.10),smoothstep(.40,.72,w2.b));turf*=.90+.42*w2.g*w2.a+.36*w.b;alb=mix(sand,turf,on*.94)*(1.-.3*min(m.a*2.,1.));/* the shade a garden stands in: without it the corals floated */}
  alb=mix(alb,uSf[2],.30*(1.-on)*smoothstep(2.4,.4,h));
- vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.)*(1.-.30*smoothstep(.04,.45,m.a));/* the shade a garden stands in: without it the corals floated */
+ vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
  col=under(col,vP,h);
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
  float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));/* no shade for a patch further out: it lay on the sand like a grey stain (Dec 24) */
@@ -164,7 +164,7 @@ uniform sampler2D uSkin;varying vec3 vP,vN,vC;varying vec4 vS;varying vec2 vT;
 void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  // the skin (one read, calm far off by its own small sizes): winding grooves on heads and fans, cups on plates and tubes, clouds of a second tone on all
  vec4 k=texture2D(uSkin,vS.xy,.4);float g=1.-vS.z*(1.-smoothstep(.22,.62,k.r))-vS.w*(.9-.9*k.g+.5*sin(length(vS.xy)*21.+k.b*5.));
- vec3 alb=vC*mix(vec3(.94,.80,1.02),vec3(1.10,1.14,.96),k.b);alb=mix(alb,vec3(1.,.90,.76),vT.x*.55);alb=mix(alb*vec3(.50,.36,.40),alb*1.24,g);
+ vec3 alb=vC*mix(vec3(.94,.80,1.02),vec3(1.10,1.14,.96),k.b);alb*=1.+DK*vec3(.12,-.14,.25);/* under a low sun gold went mustard */alb=mix(alb,vec3(1.,.90,.76),vT.x*.55);alb=mix(alb*vec3(.50,.36,.40),alb*1.24,g);
  // the light net the waves throw, on what looks up
  float t=uWaterTime,c=1.-abs(sin(vP.x*1.9+1.7*sin(vP.z*1.3+t*1.256637))*sin(vP.z*2.1+1.6*sin(vP.x*1.1-t*.942478)));c*=c;
  vec3 v=normalize(cameraPosition-vP);float f=1.-max(dot(n,v),0.);
@@ -180,7 +180,7 @@ const SHOAL_V=`varying vec3 vP,vC;void main(){vec4 p=modelMatrix*vec4(position,1
 const SHOAL_F=LIGHT+/* glsl */`
 varying vec3 vP,vC;
 void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59);float h=max(RY-vP.y,0.),c=net(vP.xz)*smoothstep(.1,1.,h)*.72,on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333)))));
- vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*.90;
+ vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*(vec3(1.10,1.,.90)+DK*vec3(.24,-.02,.14)),.7*smoothstep(.2,2.,h))*.90;
  // what is painted keeps its own colour, a little rosier (a yellow or a green under water reads olive), and a stone its lit and its dark side
  vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));n*=n.y<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
  vec3 col=under(lamp(mix(sand*min(r,vec3(1.25)),own,on),normalize(mix(vec3(0.,1.,0.),n,on*.8)),c*(1.-.45*on),1.),vP,h);

@@ -30,7 +30,7 @@ export const SEA_UNDER={mode:'day' as 'day'|'sunset'|'night',ahead:{day:'#119bbf
 let veil:HTMLStyleElement|null=null;
 function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode==='night'?mode:'day';if(typeof document==='undefined'||!document.head)return;if(!veil){veil=document.createElement('style');document.head.append(veil);}veil.textContent=`.water-under{background-color:${U.ahead[U.mode]}!important}`;}
 /** Sunset on the island's wide shelf: the surf's own colours, taken down to what its pictures measure close by (owner, Dec 24 2026: "too bright on sunset"; the surf's water is darkened by its waves' own shade, a flat shelf is not). [colour, r, g, b] */
-export const DUSK_TONE:readonly (readonly [number,number,number,number])[]=[[0,.80,.72,.74],[1,.30,.42,.54],[2,.485,.66,.635],[20,.62,.53,.51],[21,.50,.67,.77]];
+export const DUSK_TONE:readonly (readonly [number,number,number,number])[]=[[0,.80,.72,.74],[1,.30,.42,.54],[2,.485,.66,.635],[20,.92,.69,.72],[21,.50,.67,.77]];
 /** Day / sunset / night: eased over about three seconds, as the island's lamps are. */
 export function setSeaSurf(mode:string){setUnder(mode);
  const [hex,elev,calm,aqua]=LOOK[mode]??LOOK.day,c=hex.map(h=>new T.Color(h)),e=elev*Math.PI/180,l=Math.hypot(288,198);c.forEach((x,i)=>goal[i].set(x.r,x.g,x.b));{const x=new T.Color(aqua);goal[21].set(x.r,x.g,x.b);}
