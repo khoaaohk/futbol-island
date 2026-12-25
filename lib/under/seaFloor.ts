@@ -74,7 +74,7 @@ export function wallAt(x:number,z:number){seaDepthAt(x,z);return RISE.up>2;}
 export function reefShare(x:number,z:number){seaDepthAt(x,z);return RISE.reef;}
 /** Metres of water at an island point (0 on land). */
 export function seaDepthAt(x:number,z:number){
- RISE.up=RISE.reef=0;const surf=sm(SURF_Z+22,SURF_Z,z);if(surf>=1)return SURF_DEPTH-waves(x,z)*sm(SURF_Z,SURF_Z-14,z);
+ RISE.up=RISE.reef=0;const surf=sm(SURF_Z+22,SURF_Z,z);if(surf>=1)return SURF_DEPTH;/* flat, no sand waves: the surf coast stands on it (tests/sea-floor.cjs) */
  const d=shoreDistance(x,z);if(d<=0)return 0;
  let y=bare(x,z,d),coral=1;/* before the reefs rise: their walls stand on it, their tops stay where they are */if(y>6)y-=waves(x,z)*sm(6,11,y)*sm(30,70,d);
  if(d>12){reefRise(x,z,y,d,hills,patchList(),RISE);/* round the wreck bay and the Glow Corner the sand stays open */const k=sm(SURF_Z+30,SURF_Z+64,z)*(Math.abs(x-309)<95&&Math.abs(z-287)<80?sm(34,62,Math.hypot((x-309)*.86,z-287)):1);y-=RISE.up*k;RISE.reef*=k;}
