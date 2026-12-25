@@ -250,6 +250,6 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   return null;
  }
  /** Steps under water: the feet are on them, also where the water itself carried a swimmer there (Town.tsx asks once more before the water does). */
- function wet(x:number,z:number){if(state.height<=.02&&!state.falling&&!state.air&&!jump.active&&landableDeckHeight(x,z)<0){state.height=surface(x,z);return true;}return false;}
+ function wet(x:number,z:number){if(state.height<=.02&&!state.falling&&!state.air&&!jump.state.active&&landableDeckHeight(x,z)<0){state.height=surface(x,z);return true;}return false;}
  return {hooks,state,wet,ladder,jump:jump.state,hop:hop.state,spatialStats:groundGrid.stats,L:landingSurfaces/* ROOF-1: the landing surfaces (lib/town/roofSlope.ts) */,surface,canLand,findLanding,settle,reset,update,setSplashTest(test:((x:number,z:number)=>boolean)|null){canSplash=test;}};
 }
