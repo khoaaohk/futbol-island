@@ -18,6 +18,6 @@ export const PLAINS:readonly {id:string;name:string;line:string;x:number;z:numbe
  {id:'sand-waves',name:'Sand Waves',x:186,z:-300,r:30,line:'Moving water builds these waves grain by grain. Practice works the same way.'},
 ];
 /** Names shown as you arrive, after those of the first stretch (stretch.ts NAMES). */
-export const SEA_NAMES:readonly {id:string;name:string;line:string;x:number;z:number;r:number;mood?:Mood}[]=[...REEFS.map(r=>({id:r.id,name:r.name,line:r.line,x:r.x,z:r.z,r:r.r})),...BIG_PLACES.map(p=>({id:p.id,name:p.name,line:p.line,x:p.x-ORIGIN.x,z:p.z-ORIGIN.z,r:p.r,mood:p.mood})),...PLAINS.map(p=>({...p,x:p.x-ORIGIN.x,z:p.z-ORIGIN.z}))];
+export const SEA_NAMES:readonly {id:string;name:string;line:string;x:number;z:number;r:number;mood?:Mood;shade?:Mood}[]=[...REEFS.map(r=>({id:r.id,name:r.name,line:r.line,x:r.x,z:r.z,r:r.r})),...BIG_PLACES.map(p=>({id:p.id,name:p.name,line:p.line,x:p.x-ORIGIN.x,z:p.z-ORIGIN.z,r:p.r,mood:p.mood,shade:p.shade})),...PLAINS.map(p=>({...p,x:p.x-ORIGIN.x,z:p.z-ORIGIN.z}))];
 /** Footballs to find in all: the three lost ones and the stitched one of the first stretch, and these. */
 export const BALLS_IN_ALL=4+SEA_FINDS.filter(f=>f.ball).length;

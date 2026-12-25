@@ -10,7 +10,7 @@ const pick=<X,>(l:Lod,a:X,b:X)=>l?b:a;
 
 /** Staghorn: thick round fingers, each forking once or twice, light at the tips. */
 function branch(s:Shape,at:V3,h:number,n:number,thick:number,seed:number,l:Lod,P:Paint,spread=.9,fork=2,/** Branches and forks of the simple model: the first ones of the full one, in the same places. */few=n,forks=l?fork:Math.min(1,fork),dealt=fork){
- const r=dice(seed),seg=pick(l,6,4),b0=s.n;
+ const r=dice(seed),seg=pick(l,5,4),b0=s.n;
  for(let i=0;i<n;i++){s.more=!l&&i>=few;const a=i*2.4+r()*.5,b=(i?.35+r()*.65:.05)*spread,H=h*(.72+r()*.36)*(1-.18*b),bend=(r()-.5)*.5;
   const pt=(t:number):V3=>[at[0]+Math.cos(a+bend*t)*b*H*.72*t,at[1]+H*t*(1-.10*b*t),at[2]+Math.sin(a+bend*t)*b*H*.72*t];
   s.tube(l?[pt(0),pt(1)]:[pt(0),pt(.5),pt(1)],l?[thick*1.25,thick*.8]:[thick*1.25,thick*1.02,thick*.78],seg,{...P,tip:[0,P.tip?.[1]??.75]},{ball:!l});
@@ -40,7 +40,7 @@ function tubes(s:Shape,at:V3,h:number,n:number,slot:.5|1,l:Lod,seed:number,few=0
  *  (field.ts laceMaterial): aP = (across, out). */
 function fan(s:Shape,at:V3,w:number,h:number,slot:.5|1,l:Lod,yaw=0,seed=1){
  const c=Math.cos(yaw),n=Math.sin(yaw);s.tube([[at[0],at[1],at[2]],[at[0],at[1]+h*.18,at[2]]],[.06,.04],pick(l,6,4),{slot,ao:[.5,.8]});
- s.sheet(pick(l,24,10),pick(l,7,4),(u,v)=>{const a=(u-.5)*3.3,q=(.05+.95*v)*(1+(.045*Math.sin(u*13+seed)+(l?0:.03)*Math.sin(u*29+seed*2))*v),x=Math.sin(a)*q*w*.56*(1-.12*Math.cos(a)),y=h*.14+Math.max(-.02,Math.cos(a)*.62+.38*(1-Math.abs(u-.5)*1.1))*q*h*.86,z=(.34*(u-.5)*(u-.5)*4+.06*Math.sin(u*7+seed))*v*h*.6;return[at[0]+x*c+z*n,at[1]+y,at[2]-x*n+z*c];},{slot,tip:[.0,.5],pat:.0,ps:1,sway:[0,.5],ao:[.55,1]},1,1);
+ s.sheet(pick(l,18,10),pick(l,5,4),(u,v)=>{const a=(u-.5)*3.3,q=(.05+.95*v)*(1+(.045*Math.sin(u*13+seed)+(l?0:.03)*Math.sin(u*29+seed*2))*v),x=Math.sin(a)*q*w*.56*(1-.12*Math.cos(a)),y=h*.14+Math.max(-.02,Math.cos(a)*.62+.38*(1-Math.abs(u-.5)*1.1))*q*h*.86,z=(.34*(u-.5)*(u-.5)*4+.06*Math.sin(u*7+seed))*v*h*.6;return[at[0]+x*c+z*n,at[1]+y,at[2]-x*n+z*c];},{slot,tip:[.0,.5],pat:.0,ps:1,sway:[0,.5],ao:[.55,1]},1,1);
  return s;}
 /** A ruffled cup, like a big flower of stone: one flowing rim, a smaller cup inside. */
 function cup(s:Shape,at:V3,r:number,slot:.5|1,l:Lod,seed=2,inner=true){const w=dice(seed)()*6;

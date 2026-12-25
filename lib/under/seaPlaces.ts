@@ -4,15 +4,15 @@
  * The seven reefs come from the island's own list (diveSpots.ts): names, finds and words stay theirs.
  */
 export type Mood=readonly [number,number,number];
-export type BigPlace={id:string;name:string;x:number;z:number;/** From this far you are there. */r:number;/** The water's light here, times the usual one. */mood?:Mood;/** Said once, as you arrive. */line:string;/** The lost ball and its lesson. */ball:{x:number;z:number;up:number;title:string;line:string}};
+export type BigPlace={id:string;name:string;x:number;z:number;/** From this far you are there. */r:number;/** The water's light here, times the usual one. */mood?:Mood;/** The water between walls, where little light comes: its own shine, how thick it is, how strong the rays stand in it, times the usual. */shade?:Mood;/** Said once, as you arrive. */line:string;/** The lost ball and its lesson. */ball:{x:number;z:number;up:number;title:string;line:string}};
 export const BIG_PLACES:readonly BigPlace[]=[
  {id:'old-ground',name:'The Old Ground',x:446,z:372,r:40,mood:[1.06,1.02,.94],line:'Two teams of fish still play here every day.',ball:{x:446,z:372,up:1.1,title:'Use the whole pitch',line:'Spread out to both side lines. Now there is room in the middle.'}},
  {id:'lantern-caves',name:'Lantern Caves',x:231,z:352,r:40,mood:[.86,.92,1.16],line:'Follow the light from hole to hole.',ball:{x:203,z:372,up:1.2,title:'Call it out',line:'Your teammate cannot see behind. Say “man on” or “time” and you are their eyes.'}},
- {id:'long-canyon',name:'Long Canyon',x:640,z:332,r:58,mood:[.94,.99,1.12],line:'Four stone bridges. Under, over, or through.',ball:{x:671,z:334,up:1.4,title:'Between the lines',line:'Find the gap between two rows of players, and turn there.'}},
+ {id:'long-canyon',name:'Long Canyon',x:640,z:332,r:58,mood:[.94,.99,1.12],shade:[.64,.72,.80],line:'Four stone bridges. Under, over, or through.',ball:{x:671,z:334,up:1.4,title:'Between the lines',line:'Find the gap between two rows of players, and turn there.'}},
  {id:'trench',name:'The Trench',x:806,z:404,r:58,mood:[.62,.88,1.08],line:'The deepest place. Bring the submarine’s lamp.',ball:{x:838,z:415,up:1.6,title:'They defend deep',line:'Eleven behind the ball? Move it from side to side and wait for one to step out.'}},
  {id:'kelp-forest',name:'Kelp Forest',x:846,z:-232,r:56,mood:[.92,1.05,.90],line:'Weave through the stalks to the clearing.',ball:{x:858,z:-228,up:2.2,title:'Weave with small touches',line:'Between the stalks, many little touches keep the ball near your feet.'}},
  {id:'dunes',name:'Golden Dunes',x:556,z:438,r:52,mood:[1.10,1.06,.90],line:'Something golden sticks out of the sand.',ball:{x:571,z:446,up:.9,title:'Room to run',line:'Nobody near you? Push the ball far ahead and sprint after it.'}},
- {id:'quiet-canyon',name:'Quiet Canyon',x:906,z:86,r:46,mood:[.82,1.02,1.06],line:'A stone gate, then a long, calm drop.',ball:{x:908,z:60,up:1.4,title:'Breathe before you shoot',line:'One slow breath before a penalty. Then pick your corner and keep to it.'}},
+ {id:'quiet-canyon',name:'Quiet Canyon',x:906,z:86,r:46,mood:[.82,1.02,1.06],shade:[.80,.86,.92],line:'A stone gate, then a long, calm drop.',ball:{x:908,z:60,up:1.4,title:'Breathe before you shoot',line:'One slow breath before a penalty. Then pick your corner and keep to it.'}},
 ];
 /** The pitch of the Old Ground: middle, half length along `yaw`, half width. */
 export const PITCH={x:446,z:372,yaw:.42,l:25,w:15} as const;

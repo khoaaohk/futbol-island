@@ -15,7 +15,7 @@ vec3 at(float t){float a=fC.x+(t-uShift)*fB.w,w=1.+.12*sin(a*3.+fA.w*5.);vec3 q=
 `;
 /** The shader of one kind: the detailed fish's own, with its place taken from the loop. */
 export function shoalMaterial(U:WaterUniforms,kind:ShoalKind){const m=lifeMaterial(U,{name:'shoal-'+kind,pose:PATH+POSE(kind),paint:PAINT[kind],step:.012,side:T.DoubleSide,uniforms:{uShift:{value:0}}});
- m.vertexShader=m.vertexShader.replace('attribute vec4 aSkin,iA,iB;','attribute vec4 aSkin;vec4 iA,iB;').replace('void main(){','void main(){float sp=abs(fB.w)*max(fB.x,fB.y);iA=vec4(uTime*(4.5+sp*2.6)*(.85+.3*fC.w)+fC.w*40.,.55+.25*sp,0.,fC.w);iB=vec4(0.);vec3 o=at(uTime),f=normalize(at(uTime+.18)-o),r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r);mat3 B=mat3(r,u,f);float melt=max(uMelt,smoothstep(8.,12.5,distance(o,uCam)));')
+ m.vertexShader=m.vertexShader.replace('attribute vec4 aSkin,iA,iB;','attribute vec4 aSkin;vec4 iA,iB;').replace('void main(){','void main(){float sp=abs(fB.w)*max(fB.x,fB.y);iA=vec4(uTime*(4.5+sp*2.6)*(.85+.3*fC.w)+fC.w*40.,.55+.25*sp,0.,fC.w);iB=vec4(0.);vec3 o=at(uTime),f=normalize(at(uTime+.18)-o),r=normalize(cross(vec3(0.,1.,0.),f)),u=cross(f,r);mat3 B=mat3(r,u,f);float melt=max(uMelt,smoothstep(.64,1.,distance(o,uCam)/min(12.5,20.*fD.x)));')
   .replace('uMelt<0.?iB.w:uMelt','melt').replace(/#ifdef USE_INSTANCING[\s\S]*?#endif/,'').replace('vec4 w=W*vec4(q,1.)','vec4 w=vec4(o+B*q*fD.x,1.)').replace('vN=mat3(W)*N','vN=B*N');
  if(!m.vertexShader.includes('B*q*fD.x')||m.vertexShader.includes('instanceMatrix'))throw new Error('shoal: the kit has changed');return m;}
 export function createShoal(m:ReturnType<typeof shoalMaterial>,s:Shoal,share:number,tier:Tier){
@@ -23,12 +23,12 @@ export function createShoal(m:ReturnType<typeof shoalMaterial>,s:Shoal,share:num
  for(let k=0;k<n;k++){const a=r()*6.283,w=Math.sqrt(r())*s.w,taper=s.fill<.9?Math.sin(Math.PI*(k+.5)/n)*.7+.3:1;A.set([s.x,s.y,s.z,s.turn],k*4);B.set([s.rx,s.rz,s.ry,s.speed/((s.rx+s.rz)/2)],k*4);C.set([(k+r())/n*6.283*s.fill,Math.cos(a)*w*taper,Math.sin(a)*w*taper*(s.fill>.9?1.6:.75),r()],k*4);D.set([s.size*(.8+r()*.4),1],k*2);}
  const R=Math.max(s.rx,s.rz)*1.15+s.w+3,geos=[built.near,built.far].map(b=>{const t=twin(b),g=new T.InstancedBufferGeometry();for(const k in t.attributes)g.setAttribute(k,t.attributes[k]);g.setIndex(t.index);g.instanceCount=n;g.boundingSphere=new T.Sphere(new T.Vector3(s.x,s.y,s.z),R);return g;}),OWN=['fA','fB','fC','fD'];
  [[A,4],[B,4],[C,4],[D,2]].forEach(([v,z],i)=>{const a=new T.InstancedBufferAttribute(v as Float32Array,z as number);for(const g of geos)g.setAttribute(OWN[i],a);});
- const mesh=new T.Mesh(geos[1],m);mesh.name='life-shoal-'+s.kind;
+ const mesh=new T.Mesh(geos[1],m),/* the largest is 1.2 times the usual */FULL=Math.min(12.5,20*s.size*1.2)+.3;mesh.name='life-shoal-'+s.kind;
  /** How far the nearest of its fish can be from a place: the ribbon as the shader lays it (at), at thirteen points of it. Not how far its loop is: that is up to 60 m long and mostly empty. */
  const nearest=(c:{x:number;y:number;z:number})=>{const t=(m.uniforms.uTime.value-m.uniforms.uShift.value)*s.speed/((s.rx+s.rz)/2),C=Math.cos(s.turn),S=Math.sin(s.turn);let d=1e9;for(let i=0;i<13;i++){const a=i/12*6.283*s.fill+t,w=1+.12*Math.sin(a*3+s.turn*5),x=Math.cos(a)*s.rx*w,z=Math.sin(a)*s.rz*w;d=Math.min(d,Math.hypot(x*C+z*S+s.x-c.x,Math.sin(a*2+s.turn*3)*s.ry+s.y-c.y,z*C-x*S+s.z-c.z));}
   return d-s.w*1.6-.5-/* half the way between two points */6.283*s.fill/24*Math.max(s.rx,s.rz)*1.12;};
  return{mesh,s,R,n,/** The whole shoal swims somewhere else (only while nobody sees it). */to(x:number,y:number,z:number){s.x=x;s.y=y;s.z=z;for(let k=0;k<n;k++){A[k*4]=x;A[k*4+1]=y;A[k*4+2]=z;}for(const g of geos){g.boundingSphere!.center.set(x,y,z);(g.getAttribute('fA') as T.InstancedBufferAttribute).needsUpdate=true;}},near:triangles(built.near),far:triangles(built.far),
   /** Which shape, or none: by how near the ribbon can be to the eye. */
-  look(c:{x:number;y:number;z:number},sight:number){const far=Math.hypot(s.x-c.x,s.y-c.y,s.z-c.z)-R;mesh.visible=far<sight;/* past 12.5 m each fish has its simple shape already (melt): nobody sees the models change */if(mesh.visible)mesh.geometry=geos[tier>1||far>13||nearest(c)>12.8?1:0];},
+  look(c:{x:number;y:number;z:number},sight:number){const far=Math.hypot(s.x-c.x,s.y-c.y,s.z-c.z)-R;mesh.visible=far<sight;/* past this each fish has its simple shape already (melt: twenty of its lengths, some 30 points long on the glass): nobody sees the models change */if(mesh.visible)mesh.geometry=geos[tier>1||far>FULL||nearest(c)>FULL?1:0];},
   dispose(){for(const g of geos)untwin(g,OWN);}};}
 export type ShoalMesh=ReturnType<typeof createShoal>;
