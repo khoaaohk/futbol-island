@@ -13,7 +13,7 @@ export const BOW={x:2.4,z:-10.3,yaw:-1.79,pitch:-.14,roll:.18} as const;
 export const STERN={x:-21,z:61,yaw:1.42,roll:-.20,pitch:-.05} as const;
 export const GOAL={x:1,z:35.5,yaw:2.7} as const;
 export const GLOW={x:-57,z:64} as const;
-export const VENTS:readonly {x:number;z:number}[]=[{x:-7,z:55},{x:-47,z:57},{x:33,z:18}];
+export const VENTS:readonly {x:number;z:number}[]=[{x:-7,z:55},{x:-47,z:57},{x:27,z:24}];
 /** Five training balls that rolled down the slope into the dark, too heavy to carry: work for the submarine. They lie so that from each you see
  *  the shine of the next, from the foot of the garden to the deepest corner. `up` = its middle over the floor. */
 export const DEEP:readonly {x:number;z:number;up:number}[]=[{x:-4,z:30,up:1.9},{x:-15,z:43,up:1.9},{x:-33,z:49,up:1.9},{x:-47,z:55,up:2},{x:-57,z:67,up:2.1}];
