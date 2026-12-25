@@ -6,7 +6,7 @@ import * as T from 'three';
 import {PIPE,type StreamUniforms} from './currentLook';
 
 /** How many; over how many metres round the lens they are spread; how fast each sort goes (m/s): two sorts of bubbles, the fish. */
-export const LIFE={bubbles:150,fish:34,far:[84,84,72],speed:[15.5,18.5,23.4]} as const;
+export const LIFE={bubbles:150,/** From outside. */few:76,fish:34,far:[84,84,72],speed:[15.5,18.5,23.4]} as const;
 const hash=(i:number,k:number)=>{const v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v);};
 /** A small fish that looks along +z (rings of four round its spine, a tail, a fin), and four corners for a bubble: whichever a body is not, folds away. */
 function shape(){const p:number[]=[],n:number[]=[],part:number[]=[],ix:number[]=[],put=(x:number,y:number,z:number,a:number,b:number,c:number,k=0)=>{p.push(x,y,z);n.push(a,b,c);part.push(k);return part.length-1;};
@@ -16,7 +16,7 @@ function shape(){const p:number[]=[],n:number[]=[],part:number[]=[],ix:number[]=
  const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>put(x,y,0,0,0,0,1));ix.push(q[0],q[1],q[2],q[0],q[2],q[3]);
  const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('aN',new T.Float32BufferAttribute(n,3));g.setAttribute('aPart',new T.Float32BufferAttribute(part,1));g.setIndex(ix);
  const m=LIFE.bubbles+LIFE.fish,A=new Float32Array(m*4),B=new Float32Array(m*4);
- for(let i=0;i<m;i++){const fish=i>=LIFE.bubbles,f=i-LIFE.bubbles,shoal=Math.floor(f/6);/* the fish go in small groups */A[i*4]=fish?hash(shoal,1)+.055*(hash(i,2)-.5):hash(i,1);A[i*4+1]=fish?hash(shoal,3)*.62-.06+.13*(hash(i,4)-.5):hash(i,3);A[i*4+2]=fish?.50+.30*hash(i,5):.22+.72*Math.sqrt(hash(i,5));A[i*4+3]=fish?2:i&1;B[i*4]=fish?.44+.34*hash(i,6):.028+.05*hash(i,6)**2;B[i*4+1]=hash(i,7);B[i*4+2]=fish?(shoal%4+.5)/4:hash(i,8);B[i*4+3]=.7+.6*hash(i,9);}
+ for(let i=0;i<m;i++){const fish=i<LIFE.fish,shoal=Math.floor(i/6);/* the fish go in small groups, and they come first: from outside the last bubbles are left out */A[i*4]=fish?hash(shoal,1)+.055*(hash(i,2)-.5):hash(i,1);A[i*4+1]=fish?hash(shoal,3)*.62-.06+.13*(hash(i,4)-.5):hash(i,3);A[i*4+2]=fish?.50+.30*hash(i,5):.22+.72*Math.sqrt(hash(i,5));A[i*4+3]=fish?2:i&1;B[i*4]=fish?.44+.34*hash(i,6):.028+.05*hash(i,6)**2;B[i*4+1]=hash(i,7);B[i*4+2]=fish?(shoal%4+.5)/4:hash(i,8);B[i*4+3]=.7+.6*hash(i,9);}
  g.setAttribute('iA',new T.InstancedBufferAttribute(A,4));g.setAttribute('iB',new T.InstancedBufferAttribute(B,4));g.instanceCount=m;return g;}
 const VERT=/* glsl */`${PIPE}
 attribute vec4 iA,iB;attribute vec3 aN;attribute float aPart;uniform vec3 uRun,uDiver;uniform vec4 uDraw;varying vec3 vN,vP;varying vec4 vK;varying vec2 vQ;
@@ -33,5 +33,5 @@ void main(){vec3 V=cameraPosition-vP;float dist=length(V),a,near=smoothstep(.5,1
  else{float x=1.-vQ.x*vQ.x,y=1.-vQ.y*vQ.y;a=x*y*y*uDraw.y*near*smoothstep(uDraw.z,uDraw.z*.45,dist);c=mix(uFoam,uCore,vK.z);}
  if(a<.03)discard;c*=uDim;vec3 q=sqrt(max(c,0.));gl_FragColor=vec4(q*(1.138-.138*q),a);}`;
 export function createCurrentLife(U:StreamUniforms){const g=shape(),own={uRun:{value:new T.Vector3()},/** How long a bubble's streak is, how bright, how far off it is still seen. */uDraw:{value:new T.Vector4(.5,.6,46,0)}},m=new T.ShaderMaterial({uniforms:{...U,...own},vertexShader:VERT,fragmentShader:FRAG,transparent:true,side:T.DoubleSide}),mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.name='current-life';mesh.renderOrder=3;const wrap=(v:number)=>v-Math.floor(v);
- return{mesh,/** `s` = where the lens is, `t` = time, `v` = how fast the lens goes along (m/s). */place(s:number,t:number,v:number,calm:boolean){own.uRun.value.set(wrap((LIFE.speed[0]*t-s)/LIFE.far[0]),wrap((LIFE.speed[1]*t-s)/LIFE.far[1]),wrap((LIFE.speed[2]*t-s)/LIFE.far[2]));const w=Math.abs(17-v);own.uDraw.value.x=calm?.10:Math.min(.95,.08+.055*w);own.uDraw.value.y=calm?.34:.62;},dispose(){g.dispose();m.dispose();}};}
+ return{mesh,/** `s` = where the lens is, `t` = time, `v` = how fast the lens goes along (m/s). */place(s:number,t:number,v:number,calm:boolean,out=false){g.instanceCount=LIFE.fish+(out?LIFE.few:LIFE.bubbles);own.uRun.value.set(wrap((LIFE.speed[0]*t-s)/LIFE.far[0]),wrap((LIFE.speed[1]*t-s)/LIFE.far[1]),wrap((LIFE.speed[2]*t-s)/LIFE.far[2]));const w=Math.abs(17-v);own.uDraw.value.x=calm?.10:Math.min(.95,.08+.055*w);own.uDraw.value.y=calm?.34:.62;},dispose(){g.dispose();m.dispose();}};}
 export type CurrentLife=ReturnType<typeof createCurrentLife>;

@@ -61,7 +61,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
  /** Said once. */
  const told=new Set<string>(),once=(k:string)=>!told.has(k)&&!!told.add(k);let w:UnderWorld|null=null,gone=false,pulse:(on:boolean)=>void=()=>{},sayTimer=0,placeTimer=0,tick=0,hud:HTMLElement|null=null,airLow=false,rests=false,turned=0,taught=false,found=0,busyUntil=0,firstAt=0,readyAt=0,tapAt=0,swimAt=0;
  /** There is no dial for the air: this line stays until you breathe again (another message only comes in between). */
- const AIR='Low on air. Swim up, or take the submarine.',breathe=()=>{airLow=false;if(say.hasAttribute('data-low')){clearTimeout(sayTimer);say.removeAttribute('data-on');busyUntil=0;}};
+ const AIR='Low on air. Swim up, or take the submarine.',GETOUT='Press the up arrow, or push through the wall, to get out.',breathe=()=>{airLow=false;if(say.hasAttribute('data-low')){clearTimeout(sayTimer);say.removeAttribute('data-on');busyUntil=0;}};
  /** One thing to read at a time: a place name waits until a message is gone. */
  let later='';const speak=(title:string,line:string,ms:number,weak=false,credit='')=>{if(weak&&performance.now()<busyUntil)return;if(!weak)busyUntil=performance.now()+ms;place.removeAttribute('data-on');say.toggleAttribute('data-low',line===AIR);sayT.textContent=title;sayL.textContent=line;sayC.textContent=credit;say.setAttribute('data-on','');clearTimeout(sayTimer);sayTimer=window.setTimeout(()=>{say.removeAttribute('data-on');if(later){const n=later;later='';sayTimer=window.setTimeout(()=>name(n),350);}},ms);};
  const name=(n:string)=>{if(say.hasAttribute('data-on')){later=n;return;}placeN.textContent=n;{const l=lines.get(n);placeL.textContent=l&&!read_.has(n)?l:w?.reefs?.told(n)??'';if(l)read_.add(n);}place.setAttribute('data-on','');clearTimeout(placeTimer);placeTimer=window.setTimeout(()=>place.removeAttribute('data-on'),placeL.textContent?3400:2400);};
@@ -71,7 +71,8 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
    else if(e==='deep-end')speak('','Too deep for the racer. The submarine goes further down.',3200);
    else if(e==='sub-come'||e==='jet-come'||e==='wing-come')sound.fold(true);else if(e==='sub-out'||e==='jet-out'||e==='wing-out')sound.fold(false);else if(e==='sub-bump')sound.bump();
    else if(e==='edge'){sound.rush(.6);if(performance.now()-endSaid>20000){endSaid=performance.now();speak(SWIM_EDGE_TITLE,SWIM_EDGE_NOTE,3600);}}
-   else if(e==='stream-in'){sound.rush(1);sound.bubbles(9);if(once('stream')){speak('Let it carry you','A fast counter works like this: the ball does the running.',4400);window.setTimeout(()=>{if(!gone&&w?.flow?.mode===1)speak('','Hold Up, or push through the wall, to get out.',3400,true);},6200);}}
+   else if(e==='stream-in'){sound.rush(1);sound.bubbles(9);if(once('stream')){speak('Let it carry you','A fast counter works like this: the ball does the running.',4400);window.setTimeout(()=>{if(!gone&&w?.flow?.mode===1)speak('',GETOUT,3400,true);},6200);}}
+   else if(e==='stream-out'){sound.rush(.5);if(sayL.textContent===GETOUT)say.removeAttribute('data-on');}
    else if(e==='stream-pool'){if(once('pool'))speak('','Calm water. The next stream starts straight ahead.',3400,true);}
    else if(e==='sub-tight')speak('','No room for the submarine here. Swim out a little.',2800);
    else if(e==='heavy')speak('','Too heavy to carry. Take the submarine.',3000);
