@@ -42,8 +42,8 @@ const MOOD:Record<Hour,[number,string,string,string,string][]>={day:[
 export const SIDES=[.90,.80] as const,LIT:Record<Hour,[number,number,number]>={day:[1.22,1.22,1.22],sunset:[1.22,1.22,1.22],night:[.335,.465,.838]};
 /** The light on things. key: the sun or the moon; fill: the water all round, times what it is by day; ray: the shafts; bio: how much more the living lamps shine; lean: where the light stands. */
 export const LIGHT:Record<Hour,{key:[number,number,number];fill:[number,number,number];ray:number;bio:number;lean:[number,number,number]}>={
- day:{key:[1.86,1.70,1.24],fill:[1.05,1.05,1.05],ray:.95,bio:0,lean:[.40,1,-.52]},
- sunset:{key:[1.50,.95,.53],fill:[.96,.88,.90],ray:.85,bio:.25,lean:[.66,1,-.86]},
+ /* the sand is a rosy cream at every hour: a yellower sun made it khaki in the green water (Dec 24) */day:{key:[1.88,1.63,1.32],fill:[1.05,1.05,1.05],ray:.95,bio:0,lean:[.40,1,-.52]},
+ sunset:{key:[1.54,.87,.64],fill:[.96,.88,.90],ray:.85,bio:.25,lean:[.66,1,-.86]},
  night:{key:[.67,.77,1.18],fill:[.16,.25,.49],ray:.50,bio:.95,lean:[.30,1,-.40]},
 };
 const KEYS=Object.fromEntries(HOURS.map(h=>[h,MOOD[h].map(m=>({d:m[0],a:lin(m[1]),u:lin(m[2]),l:lin(m[3]),g:lin(m[4])}))])) as Record<Hour,{d:number;a:T.Vector3;u:T.Vector3;l:T.Vector3;g:T.Vector3}[]>;

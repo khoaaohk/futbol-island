@@ -14,7 +14,7 @@ export const SHOALS:readonly Shoal[]=[
  {kind:'snapper',x:94,y:-14.2,z:146,rx:7.5,rz:4.5,ry:.5,turn:.42,n:11,fill:.9,w:1.6,speed:1.7,size:.72},{kind:'fusilier',x:100,y:-13.6,z:154,rx:8.5,rz:5,ry:.6,turn:.9,n:11,fill:.9,w:1.6,speed:1.7,size:.80},
  {kind:'snapper',x:112,y:-9.5,z:140,rx:15,rz:8,ry:1.2,turn:.42,n:90,fill:.8,w:1.6,speed:2,size:.40},
  // the canyons and the trench
- {kind:'fusilier',x:276,y:-20.5,z:115,rx:26,rz:6,ry:1.6,turn:.05,n:120,fill:.42,w:1.8,speed:2.6,size:.46},{kind:'snapper',x:236,y:-17,z:113,rx:6,rz:5,ry:.8,turn:.3,n:36,fill:1,w:1.1,speed:1.3,size:.44},
+ {kind:'fusilier',x:290,y:-20.5,z:114,rx:28,rz:5.5,ry:1.6,turn:.05,n:120,fill:.42,w:1.8,speed:2.6,size:.46},{kind:'snapper',x:236,y:-17,z:113,rx:6,rz:5,ry:.8,turn:.3,n:36,fill:1,w:1.1,speed:1.3,size:.44},
  {kind:'fusilier',x:558,y:-17,z:-120,rx:7,rz:18,ry:1.4,turn:.1,n:90,fill:.5,w:1.5,speed:2,size:.42},
  // the forest: gold in green light
  {kind:'snapper',x:504,y:-7.5,z:-452,rx:12,rz:9,ry:1.4,turn:.4,n:96,fill:.6,w:1.7,speed:1.6,size:.44},

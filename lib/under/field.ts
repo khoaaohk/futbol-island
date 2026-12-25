@@ -3,7 +3,7 @@
  * little) `look` picks what is in view and near enough, and which of its two models it gets. Nothing is allocated after a piece arrives.
  */
 import * as T from 'three';
-import {HUES,KINDS,kindOf} from './kinds';
+import {coralHue,HUES,KINDS,kindOf} from './kinds';
 import {kitShape,type Lod} from './kit';
 import {SCALE_STEP,STRETCH_STEP,THING,type Piece} from './tile';
 import {FINISH,LIGHT_CORNER,WATER_GLSL,glColor,type WaterUniforms} from './water';
@@ -55,10 +55,10 @@ void main(){
 ${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:`${o.crust?` // grown stone: broad patches of tone, layers that run round it, small hollows; not one flat colour
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 g=texture2D(uTex,u*.045);patch_=g.g;float lay=.5+.5*sin(vP.y*1.9+g.g*7.+g.b*3.);alb*=.70+.62*g.g+.20*lay;alb=mix(alb,alb*vec3(1.20,1.,.90),lay);}`:''} // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 k=texture2D(uCarpet,u*.52);float m=${o.crust?'patch_':'texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g'},cap=smoothstep(.10,.38,n.y*.50+k.a*.30+(m-.5)*1.5);
-  vec3 co=mix(vec3(.62,.19,.36),vec3(.74,.33,.20),smoothstep(.42,.47,m+(k.b-.5)*.12));co=mix(co,vec3(.36,.25,.64),smoothstep(.53,.58,m+(k.b-.5)*.12));co=mix(co,vec3(.16,.46,.50),smoothstep(.66,.71,m+(k.b-.5)*.12));co*=.40+.80*k.a;alb=mix(alb*${o.crust?'(.79+.55*k.a)':'(.62+.85*k.a)'},co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*${o.crust?'(.35+.65*cap)':'cap'}*.8*close);
+  vec3 co=mix(vec3(.62,.19,.36),vec3(.74,.33,.20),smoothstep(.42,.47,m+(k.b-.5)*.12));co=mix(co,vec3(.36,.25,.64),smoothstep(.53,.58,m+(k.b-.5)*.12));co=mix(co,vec3(.74,.45,.27),smoothstep(.66,.71,m+(k.b-.5)*.12));/* amber, not teal: no coral down here is the colour of the water */co*=.40+.80*k.a;alb=mix(alb*${o.crust?'(.79+.55*k.a)':'(.62+.85*k.a)'},co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*${o.crust?'(.35+.65*cap)':'cap'}*.8*close);
   // sand has drifted against its foot: a torn soft edge instead of a line
-  ${o.bare?'':'if(vS.w<.75){float f=(1.-smoothstep(.0,.42,vS.w+(k.a-.42)*.16+(m-.5)*.60))*smoothstep(-.35,.05,n.y);if(f>.01){alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.b)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(10.,23.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}}'}}${o.crust?`
- else if(vS.w<.55){vec4 k=texture2D(uTex,(vP.xz+vP.y*.7)*.21);float f=(1.-smoothstep(.0,.20,vS.w+(k.a-.5)*.12+(k.g-.5)*.6))*smoothstep(-.35,.05,n.y);alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.a)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(10.,23.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}`:''}`}
+  ${o.bare?'':'if(vS.w<.75){float f=(1.-smoothstep(.0,.42,vS.w+(k.a-.42)*.16+(m-.5)*.60))*smoothstep(-.35,.05,n.y);if(f>.01){alb=mix(alb,mix(vec3(.65,.52,.46),vec3(.64,.58,.53),smoothstep(3.,11.,-vP.y))*(.90+.20*k.b)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(10.,23.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}}'}}${o.crust?`
+ else if(vS.w<.55){vec4 k=texture2D(uTex,(vP.xz+vP.y*.7)*.21);float f=(1.-smoothstep(.0,.20,vS.w+(k.a-.5)*.12+(k.g-.5)*.6))*smoothstep(-.35,.05,n.y);alb=mix(alb,mix(vec3(.65,.52,.46),vec3(.64,.58,.53),smoothstep(3.,11.,-vP.y))*(.90+.20*k.a)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(10.,23.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}`:''}`}
  float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.88),.55),tip*tip*(3.-2.*tip)*.85);
  vec3 l=lightUp(alb,n,vP,vS.y);
  // the light that comes through and round thin things
@@ -100,7 +100,7 @@ export function createField(U:WaterUniforms,rays:number,shapes=whole(fieldShapes
   add(p:Piece){const all=new Float32Array(p.count*F),solids:number[]=[],lights:number[]=[],ox=p.x0-ORIGIN.x,oz=p.z0-ORIGIN.z,v=p.things;
    for(let k=0;k<p.count;k++){const o=k*THING,q=k*F,kind=v.getUint8(o),K=KINDS[kind],s=v.getUint8(o+12)*SCALE_STEP,st=v.getUint8(o+13)*STRETCH_STEP;
     all[q]=ox+v.getUint16(o+4,true)/65535*PIECE;all[q+1]=v.getInt16(o+8,true)/100;all[q+2]=oz+v.getUint16(o+6,true)/65535*PIECE;all[q+3]=s;{const a=Math.round(v.getUint16(o+4,true)/65535*p.n),b=Math.round(v.getUint16(o+6,true)/65535*p.n),g=(b*(p.n+1)+a)*3;all[q+4]=v.getUint8(o+3)/256*6.283185+(Math.max(p.ground[g],p.ground[g+1])>70?100:0);}all[q+5]=v.getInt8(o+10)/90;all[q+6]=v.getInt8(o+11)/90;all[q+7]=st;
-    all[q+8]=Math.max(K.r,st*.5)*s;all[q+9]=kind;all[q+10]=K.near*(K.id==='rock'?Math.max(1,s*.7):1);all[q+11]=K.see;all[q+12]=v.getUint8(o+1);all[q+13]=v.getUint8(o+2);all[q+14]=st>3||K.id==='rock'||K.id==='heap'||K.id==='bouquet'?1:-1;
+    all[q+8]=Math.max(K.r,st*.5)*s;all[q+9]=kind;all[q+10]=K.near*(K.id==='rock'?Math.max(1,s*.7):1);all[q+11]=K.see;all[q+12]=coralHue(K.id,v.getUint8(o+1));all[q+13]=coralHue(K.id,v.getUint8(o+2));all[q+14]=st>3||K.id==='rock'||K.id==='heap'||K.id==='bouquet'?1:-1;
     /* a stone on a wall sits in it, not on it */if((K.id==='rock'||K.id==='heap'||K.id==='bouquet')&&st<1.1){const nx=-2*all[q+6],nz=2*all[q+5],h=Math.min(.98,Math.hypot(nx,nz)),k=s*.42*Math.max(0,Math.min(1,(h-.5)/.35));all[q]-=nx*k;all[q+1]-=Math.sqrt(1-h*h)*k;all[q+2]-=nz*k;}
     const Y=all[q+1],B=(up:number,r:number,soft=0)=>solids.push(all[q],Y+up*s,all[q+2],r*s,soft);
     if(K.id==='rock'){if(s>.5)B(.05,.90);if(st>1.3)solids.push(all[q],Y+.45*s*st,all[q+2],s*.62,0);}else if(K.id==='heap'){B(.15,.82);B(.62,.92);}else if(K.id==='bouquet'){B(.05,1.0);B(.55,.72);}else if(K.id==='crate')B(.42,.62);
