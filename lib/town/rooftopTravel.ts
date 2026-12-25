@@ -170,7 +170,7 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   s2w()?.c(fromX,fromZ,p,v,state.height,mode,surface);
   if(mode!=='jetpack')lighthouseConstrain(fromX,fromZ,p,v,state.height,collisionRadius);
   // On or off steps under water (the surf deck's): a swimmer has no floor (0), so this is no climb and no fall.
-  if(state.height<=.02&&landableDeckHeight(fromX,fromZ)<0!==landableDeckHeight(p.x,p.z)<0)state.height=surface(p.x,p.z);
+  if(!wet(p.x,p.z)&&state.height<=.02&&landableDeckHeight(fromX,fromZ)<0)state.height=surface(p.x,p.z);
   let floor=surface(p.x,p.z,state.height);
   if(mode!=='jetpack'&&!state.air){
    // A ride's front wheel meets a ramp's side or a rail bank before its rider does.
@@ -249,5 +249,7 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   for(let r=startRadius;r<=maxRadius;r++){const n=r?Math.min(LANDING_RING_CAP,Math.max(32,Math.ceil(r*2*Math.PI/3))):1;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,nx=x+Math.cos(a)*r,nz=z+Math.sin(a)*r;if(canLand(nx,nz,from))return {x:nx,z:nz};}}
   return null;
  }
- return {hooks,state,ladder,jump:jump.state,hop:hop.state,spatialStats:groundGrid.stats,L:landingSurfaces/* ROOF-1: the landing surfaces (lib/town/roofSlope.ts) */,surface,canLand,findLanding,settle,reset,update,setSplashTest(test:((x:number,z:number)=>boolean)|null){canSplash=test;}};
+ /** Steps under water: the feet are on them, also where the water itself carried a swimmer there (Town.tsx asks once more before the water does). */
+ function wet(x:number,z:number){if(state.height<=.02&&!state.falling&&!state.air&&!jump.active&&landableDeckHeight(x,z)<0){state.height=surface(x,z);return true;}return false;}
+ return {hooks,state,wet,ladder,jump:jump.state,hop:hop.state,spatialStats:groundGrid.stats,L:landingSurfaces/* ROOF-1: the landing surfaces (lib/town/roofSlope.ts) */,surface,canLand,findLanding,settle,reset,update,setSplashTest(test:((x:number,z:number)=>boolean)|null){canSplash=test;}};
 }

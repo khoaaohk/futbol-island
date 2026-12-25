@@ -6,7 +6,7 @@
 import * as T from 'three';
 import {POINT} from './islandArea';
 import {comicKeepTargetAlpha} from '../graphics/comicLook';
-import {WATER_UNIFORMS} from '../graphics/waterSurface';
+import {WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS} from '../graphics/waterSurface';
 import {LAMP_LIGHT,STRINGS,onString} from './islandLamps';
 import {SWAY_GLSL,type Sway} from './islandSway';
 
@@ -104,10 +104,13 @@ const WIND=`if(aWave>0.&&aWave<4.){float k=aWave,a=k*2.7-uDeckT*5.1,b=k*4.9-uDec
 const WOOD_LOOK=`{vec2 q=vDeck.xz;float far=1.-smoothstep(9.,24.,vNear.y),n=sin(q.x*3.1+1.9*sin(q.y*2.3))*sin(q.y*2.7+1.7*sin(q.x*1.9));
  if(far>0.&&vDeck.y>-.004&&vDeck.y<.03){float b=floor((q.x+${HX.toFixed(1)})*${(34/POINT.w).toFixed(2)}),g=.5+.5*sin(q.x*52.+b*7.3+1.5*sin(q.y*1.3+b*2.1));diffuseColor.rgb*=1.-far*(.13*g*g+.07*(.5+.5*n));if(vDeck.y>.012)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.30,.17),far*.5*smoothstep(.30,.75,n+.35*g-.2));}
  float wet=vDeck.y>-.05?smoothstep(.75,-.1,min(${HX.toFixed(1)}-abs(q.x),${HZ.toFixed(1)}-abs(q.y))+.35*n)*step(vDeck.y,.03):smoothstep(-.62,-.95,vDeck.y+.07*n);diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.68,.74),wet*.85);}`;
+/** After a jump the deck stood between the lens and the swimmer (Dec 25 2026): what lies on that line opens softly. Only while somebody swims. */
+const SEE_SWIMMER=`if(uSwimClear>.02){vec3 c=cameraPosition-vec3(${POINT.x.toFixed(2)},${POINT.y.toFixed(2)},${POINT.z.toFixed(2)}),l=vec3(uSwimXZ.x-${POINT.x.toFixed(2)},-1.1,uSwimXZ.y-(${POINT.z.toFixed(2)}))-c;float t=dot(vDeck-c,l)/dot(l,l);
+ if(t>0.&&t<.98){float r=length(vDeck-c-l*t),k=uSwimClear*(1.-smoothstep(.75,1.35,r));vec2 g=mod(floor(gl_FragCoord.xy),4.);if(k>fract(dot(g,vec2(.25,.0625))+mod(g.x*2.+g.y*3.,4.)*.25)+.03)discard;}}`;
 export function pointMaterial(sway:Sway={value:{x:0,y:0,z:0}},clock={value:0}){const m=new T.MeshLambertMaterial({vertexColors:true});
- m.onBeforeCompile=s=>{s.uniforms.uSway=sway;s.uniforms.uDeckT=clock;s.uniforms.uWaterNight=WATER_UNIFORMS.uWaterNight;s.vertexShader='attribute float aWave;uniform float uDeckT;varying vec2 vNear;varying vec3 vDeck;\n'+SWAY_GLSL+'\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+WIND).replace('#include <project_vertex>',`vec4 dkW=modelMatrix*vec4(transformed,1.),mvPosition=viewMatrix*vec4(dkW.x,dkW.y+swayAt(dkW.xz),dkW.z,1.);gl_Position=projectionMatrix*mvPosition;/* the shadow is looked up where the deck stands at rest */\n vNear=vec2(position.y,-mvPosition.z);vDeck=dkW.xyz-vec3(${POINT.x.toFixed(2)},${POINT.y.toFixed(2)},${POINT.z.toFixed(2)});`);
-  s.fragmentShader='varying vec2 vNear;varying vec3 vDeck;uniform vec3 uWaterNight;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+WOOD_LOOK).replace('#include <opaque_fragment>',LAMP_LIGHT+'\n#include <opaque_fragment>').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(vNear.x>.6&&vNear.y<7.4){vec2 c=mod(floor(gl_FragCoord.xy),4.);float d=fract(dot(c,vec2(.25,.0625))*1.+mod(c.x*2.+c.y*3.,4.)*.25);if(smoothstep(6.4,7.4,vNear.y)<=d+.03)discard;}');};
- m.customProgramCacheKey=()=>'surf-point-near3';return m;}
+ m.onBeforeCompile=s=>{s.uniforms.uSway=sway;s.uniforms.uDeckT=clock;s.uniforms.uSwimClear=SWIM_CLEAR_UNIFORMS.uSwimClear;s.uniforms.uSwimXZ=SWIM_CLEAR_UNIFORMS.uSwimXZ;s.uniforms.uWaterNight=WATER_UNIFORMS.uWaterNight;s.vertexShader='attribute float aWave;uniform float uDeckT;varying vec2 vNear;varying vec3 vDeck;\n'+SWAY_GLSL+'\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+WIND).replace('#include <shadowmap_vertex>','#ifdef USE_SHADOWMAP\n if(aWave>0.&&aWave<4.)worldPosition.y+=3.;/* the cloth moves, its shadow picture does not: it drew dotted bands on itself */\n#endif\n#include <shadowmap_vertex>').replace('#include <project_vertex>',`vec4 dkW=modelMatrix*vec4(transformed,1.),mvPosition=viewMatrix*vec4(dkW.x,dkW.y+swayAt(dkW.xz),dkW.z,1.);gl_Position=projectionMatrix*mvPosition;/* the shadow is looked up where the deck stands at rest */\n vNear=vec2(position.y,-mvPosition.z);vDeck=dkW.xyz-vec3(${POINT.x.toFixed(2)},${POINT.y.toFixed(2)},${POINT.z.toFixed(2)});`);
+  s.fragmentShader='varying vec2 vNear;varying vec3 vDeck;uniform vec3 uWaterNight;uniform float uSwimClear;uniform vec2 uSwimXZ;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+WOOD_LOOK).replace('#include <opaque_fragment>',LAMP_LIGHT+'\n#include <opaque_fragment>').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'+SEE_SWIMMER+'\n if(vNear.x>.6&&vNear.y<7.4){vec2 c=mod(floor(gl_FragCoord.xy),4.);float d=fract(dot(c,vec2(.25,.0625))*1.+mod(c.x*2.+c.y*3.,4.)*.25);if(smoothstep(6.4,7.4,vNear.y)<=d+.03)discard;}');};
+ m.customProgramCacheKey=()=>'surf-point-near4';return m;}
 
 export const FAR={rows:18,/** the waves live north of anyone who swims from the deck (60 m) and of the edge of the world */from:-790,to:-512,speed:2.1} as const;
 /** Foam round the deck and the far waves. `aWave` = phase, height (0 = foam), along -1..1, how far in front of the crest. World metres, y above the sea. */
