@@ -6,9 +6,9 @@ import {CHART_AT,paintChart,paintLand} from './seaChart';
 import type {Piece} from './tile';
 export const MAP_CSS=`.ud-map{position:absolute;z-index:3;width:var(--m);height:var(--m);box-sizing:border-box;border:4px solid #fdfaf0;border-radius:50%;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;cursor:pointer;-webkit-tap-highlight-color:transparent;transform-origin:calc(100% - 29px) 100%;transition:opacity .2s,scale .2s,translate .2s,visibility 0s}
 .ud-map[data-shut]{opacity:0;scale:.4;translate:0 28px;visibility:hidden;transition:opacity .2s,scale .2s,translate .2s,visibility 0s .2s}
-.ud-map>div{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:#26629d;opacity:.92}
+.ud-map>div{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:rgba(91,143,168,.28)}
 .ud-sea{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0}
-/* one small picture, painted again where you are: the sea's sheets themselves never come to the page (as layers they were 1680 x 1120 points, some 130 MB on a phone, moved every picture) */.ud-paint{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:50%}
+/* one small picture, painted again where you are: the sea's sheets themselves never come to the page (as layers they were 1680 x 1120 points, some 130 MB on a phone, moved every picture) */.ud-paint{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:50%;opacity:.48}
 .ud-mk{position:absolute;left:0;top:0;width:0;height:0;transition:opacity .3s}.ud-mk svg{position:absolute;left:-10px;top:-10px;width:20px;height:20px;transform:scale(calc(1/var(--k,2)));overflow:visible}
 .ud-mk[data-found] svg{animation:udFound .5s ease-out}@keyframes udFound{from{transform:scale(calc(2.4/var(--k,2)));opacity:0}}
 .ud-me{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;transition:rotate .16s linear}
