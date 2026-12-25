@@ -9,6 +9,7 @@ import {H,type KindId} from './kinds';
 import {PIECE,SEA_EDGE} from './seaRegions';
 import {BIG_PLACES,NOOKS} from './seaPlaces';
 import {DIVE_SPOTS} from '../town/water/diveSpots';
+import {lookAt,looksNear} from './looks';
 export const ran=(i:number,j:number,s:number)=>{let h=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(s,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const sm=(a:number,b:number,v:number)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 /** A soft field, 0 to 1. */
@@ -29,12 +30,13 @@ export type Put=(id:KindId,x:number,z:number,s:number,a:number,b:number,yaw:numb
 /** `X0`, `Z0` = the piece's corner; places are metres in the piece. `free` = nothing there yet within r metres; `put` leaves out what lies in the next piece (that one grows its own share of it). */
 export function* growPlain(X0:number,Z0:number,dep:(x:number,z:number)=>number,free:(x:number,z:number,r:number)=>boolean,put:Put):Generator<void,void>{
  const slope=(x:number,z:number)=>Math.hypot(dep(x+1.5,z)-dep(x-1.5,z),dep(x,z+1.5)-dep(x,z-1.5))/3,sand=(x:number,z:number,r:number)=>x>=0&&z>=0&&x<PIECE&&z<PIECE&&free(x,z,r);
+ /* in and round a place of its own its kinds and its colours, by the dice */const near=looksNear(X0-8,Z0-8,PIECE+16);
  // single heads
  const HEAD=24,heads:[number,number,number][]=[];
- for(let j=Math.floor((Z0-5)/HEAD);j<=Math.floor((Z0+PIECE+5)/HEAD);j++)for(let i=Math.floor((X0-5)/HEAD);i<=Math.floor((X0+PIECE+5)/HEAD);i++){if(ran(i,j,61)>.46)continue;const wx=(i+.12+.76*ran(i,j,62))*HEAD,wz=(j+.12+.76*ran(i,j,63))*HEAD,x=wx-X0,z=wz-Z0,d=dep(x,z);
-  if(d<8.5||d>34||!openSand(wx,wz,2)||x>=0&&z>=0&&x<PIECE&&z<PIECE&&(!free(x,z,3.4)||slope(x,z)>.34))continue;const k=ran(i,j,64),big=.75+1.15*k*k,L=HEADS[Math.floor(ran(i,j,65)*HEADS.length)],a0=ran(i,j,66)*6.283,far=d>22;heads.push([x,z,2.6*big+1]);
+ for(let j=Math.floor((Z0-5)/HEAD);j<=Math.floor((Z0+PIECE+5)/HEAD);j++)for(let i=Math.floor((X0-5)/HEAD);i<=Math.floor((X0+PIECE+5)/HEAD);i++){const wx=(i+.12+.76*ran(i,j,62))*HEAD,wz=(j+.12+.76*ran(i,j,63))*HEAD,l=lookAt(near,wx,wz,ran(i,j,60)),of=l&&!l.all?l:null;if(ran(i,j,61)>.46*(1-(l?.bare??0)))continue;const x=wx-X0,z=wz-Z0,d=dep(x,z);
+  if(d<8.5||d>34||!openSand(wx,wz,2)||x>=0&&z>=0&&x<PIECE&&z<PIECE&&(!free(x,z,3.4)||slope(x,z)>.34))continue;const k=ran(i,j,64),big=.75+1.15*k*k,L=of?[of.kinds[0]==='glow'||of.kinds[0]==='buds'?'heap':of.kinds[0],of.hues[0],of.hues[1],of.hues[2],of.hues[0]] as const:HEADS[Math.floor(ran(i,j,65)*HEADS.length)],a0=ran(i,j,66)*6.283,far=d>22;heads.push([x,z,2.6*big+1]);
   if(sand(x,z,0)){if(L[0]==='table'){put('table',x,z,1.45*big,L[1],L[2],a0,{lean:.2});put('table',x+.35,z+.2,.95*big,L[2],L[1],a0+2,{lean:.2,sink:-.52*1.45*.72});}else put(L[0],x,z,(L[0]==='brain'?.9:L[0]==='stag'?1.35:1.15)*big,L[1],L[2],a0,{sink:L[0]==='heap'?.14:.06});}
-  const n=1+Math.floor(ran(i,j,67)*2.99);for(let q=0;q<n;q++){const a=a0+.7+q*(1.5+ran(i,j,70+q)),R=(1.15+.9*ran(i,j,75+q))*big+.35,px=x+Math.cos(a)*R,pz=z+Math.sin(a)*R;if(sand(px,pz,0))put(BESIDE[Math.floor(ran(i,j,80+q)*BESIDE.length)],px,pz,.6+.6*ran(i,j,85+q),q&1?L[3]:L[4],q&1?L[4]:L[2],a,{lean:.4});}
+  const n=1+Math.floor(ran(i,j,67)*2.99);for(let q=0;q<n;q++){const a=a0+.7+q*(1.5+ran(i,j,70+q)),R=(1.15+.9*ran(i,j,75+q))*big+.35,px=x+Math.cos(a)*R,pz=z+Math.sin(a)*R;if(sand(px,pz,0))put(of?of.kinds[(q+1)%3]:BESIDE[Math.floor(ran(i,j,80+q)*BESIDE.length)],px,pz,.6+.6*ran(i,j,85+q),of&&of.kinds[(q+1)%3]==='glow'?of.lamp||H.glow:q&1?L[3]:L[4],q&1?L[4]:L[2],a,{lean:.4});}
   /* what falls and settles round it: small buttons, a tuft of grass in the light */for(let q=0;q<4;q++){const a=a0+q*1.7+ran(i,j,90+q),R=(1.7+1.6*ran(i,j,95+q))*big+.5,px=x+Math.cos(a)*R,pz=z+Math.sin(a)*R;if(!sand(px,pz,0))continue;if(q<2||far)put('buds',px,pz,.8+.5*ran(i,j,99+q),q&1?L[4]:L[3],L[1],a);else if(d<20)put('grass',px,pz,1.2+.8*ran(i,j,99+q),q&1?H.kelp:H.lime,H.kelp,a);}
   yield;}
  // the shore: the slope down from the beach and its foot (further out the shelf stays calm: tests/under-shape.cjs counts it), more in some stretches than in others

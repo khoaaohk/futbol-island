@@ -41,7 +41,7 @@ const f4=(v:number)=>v.toFixed(5);
 /** xz -> height (z) and slope (xy). */
 const SWELL_GLSL=`vec3 swell(vec2 p,float t){vec3 o=vec3(0.);float s,w;${SWELL.map(([m,a,d,v])=>{const k=2*Math.PI/m,r=d*Math.PI/180,x=Math.sin(r)*k,z=Math.cos(r)*k;return`s=p.x*${f4(x)}+p.y*${f4(z)}-t*${f4(v*k)};w=.5+.5*sin(s);o+=vec3(vec2(${f4(x)},${f4(z)})*cos(s)*w,w*w)*${f4(2*a)};`;}).join('')}return o;}`;
 /** How bright the sky stands in the window (duckLight.ts MOOD sky). */
-const SKY_K:Record<Hour,number>={day:1.25,sunset:1.45,night:1.6};
+const SKY_K:Record<Hour,number>={day:1.25,sunset:1.45,night:2.3};
 export function createSurface(U:WaterUniforms,rays:number,isle=false){const tops=isle?JOINED:TOPS;
  const group=new T.Group(),{net,low}=ceiling(),plane=new T.PlaneGeometry(1,1);plane.rotateX(-Math.PI/2);
  const VERT='varying vec3 vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}';
@@ -60,18 +60,19 @@ void main(){
  const vec2 D=vec2(.4695,.8829);vec2 w=vP.xz,p=vec2(dot(w,D),D.x*w.y-D.y*w.x),q=vec2(p.x*.91+p.y*.41,p.y*.91-p.x*.41);float lod=log2(1.+.066*L*L/max(vP.y-uCam.y,.25));
  vec3 a=textureLod(uSwell,p*vec2(.082,.036)-t*vec2(.038,.006),max(0.,lod-1.6)).rgb,b=textureLod(uSwell,q*vec2(.260,.150)-t*vec2(.066,-.022),lod).rgb;
  vec2 s=(a.xy-.5)*vec2(.86,.44),z=(b.xy-.5)*vec2(.80,.62)*(1.-.75*far);s=(s+vec2(z.x*.91-z.y*.41,z.y*.91+z.x*.41))*2.5*(1.-.55*far)*uWave.w;if(L<5.)s+=(textureLod(uSwell,q*vec2(.71,.45)-t*vec2(.07,-.03),.8).xy-.5)*vec2(1.5,1.2)*smoothstep(5.,1.4,L)*uWave.w;s=vec2(s.x*D.x-s.y*D.y,s.x*D.y+s.y*D.x);
- vec2 flat_=normalize(v.xz+1e-4);float lean=(.43+1.1*(a.z-.42)+.9*dot(vW.xy,-flat_))*smoothstep(44.,10.,L);
+ vec2 flat_=normalize(v.xz+1e-4);float lean=(.43+1.1*(a.z-.42)+.9*dot(vW.xy,-flat_))*smoothstep(44.,10.,L)*smoothstep(0.,.40,length(v.xz));/* none straight overhead: which way is ahead flips there, and it stood in the sky as a pin prick */
  vec3 n=normalize(vec3(-vW.x,1.,-vW.y)+vec3(flat_.x,0.,flat_.y)*lean),N=normalize(n+vec3(-s.x,0.,-s.y));float c=dot(v,N),k=dot(v,uSunDir)*.5+.5,sun=field(vP);k*=k*k;
  // the mirror: the deep, and light where a ripple leans
  vec3 r=reflect(v,-N);float tilt=r.y-reflect(v,-n).y,lit=tilt*1.15+dot(N.xz-n.xz,uSunDir.xz)*.6-.09;lit=mix(.5+.5*lit/(.21+.14*smoothstep(3.5,1.,L)+abs(lit)),.44,.34*far);r.y=min(r.y,-.06);
  float reef=.42*smoothstep(-.15,-.65,r.y)*smoothstep(.80,.70,c)*uWave.z;vec3 dark=mix(waterTint(r)*.62+uUp*.17,vec3(.62,.58,.40)*(uUp*.55+uAhead*.6),reef),pale=mix(uAhead,uUp,.72)*(.42+.22*sun+.80*k)+uGlow*k*.25;
  vec3 skin=mix(dark,pale,lit),foam=mix(uTop[6],vec3(1.),.5)*uLightC;skin=max(mix(vec3(dot(skin,vec3(.3,.55,.15))),skin,1.28),0.);float hi=smoothstep(.62,.92,lit);skin+=(foam*.16+uGlow*(.06+.70*k))*hi*(.4+.7*sun);
- // the window: the whole sky pressed into one bright round. No cut: it opens as fast as the light gets through, red a little before blue
- float e=c+(dot(v,n)-.70)*1.25;vec3 open=smoothstep(vec3(.598,.606,.614),vec3(.785,.790,.795),vec3(e))*smoothstep(.44,.64,dot(v,n));
+ float e0=dot(v,n);skin*=1.-.20*smoothstep(.20,.60,e0)*(1.-.6*far);/* the mirror darkens towards the window's rim: that sets the window off */
+ // the window: the whole sky pressed into one bright round. No cut: it opens as fast as the light gets through
+ /* the ripples fray its rim, they do not cut it to pieces: they count for little more than half in it, and it opens over some twenty degrees */float e=e0+(c-e0)*.58+(e0-.70)*1.25;vec3 open=vec3(smoothstep(.44,.915,e))*smoothstep(.36,.68,e0);
  if(open.r>.004){
-  /* the sky in its own order: the horizon along the rim, the zenith in the middle, the low light higher up on the side of the sun (it was one flat rose with violet in it) */float up=sqrt(max(0.,1.-1.777*(1.-e*e)))*(1.14-.50*k),ss=max(0.,dot(v,uSunDir)-dot(s,uSunDir.xz)*.34);vec3 sky=mix(mix(uTop[8],uTop[9],smoothstep(.10,.62,up)),mix(uTop[2]*uTop[2],uTop[2],.22),smoothstep(.42,1.12,up)*.82);sky=mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.12)*uSkyK;
-  float cl=textureLod(uSwell,w*.021+s*.10+t*.002,0.).b;sky=mix(sky,sky*.42+foam*.45,smoothstep(.52,.64,cl)*.45);ss*=ss;float s8=ss*ss;s8*=s8;
-  sky+=uTop[7]*(s8*.30+smoothstep(.985,1.045,ss)*1.2);sky*=.86+.28*lit;skin=mix(skin+(pale*.26+uTop[8]*(.22+.40*k)+uGlow*.30*k)*open.g*(1.-open.g)*2.6,sky,open);}
+  /* the sky in its own order: the horizon along the rim, the zenith in the middle, the low light higher up on the side of the sun (it was one flat rose with violet in it) */float up=sqrt(max(0.,1.-1.777*(1.-e*e)))*(1.14-.50*k),ss=max(0.,dot(v,uSunDir)-dot(s,uSunDir.xz)*.34);/* by day the low sky at the rim is a pale blue green, through the green water its cream was a khaki line; at sunset it keeps its fire */float noon=clamp(7.25-5.*uSkyK,0.,1.);vec3 low_=mix(uTop[8],dot(uTop[8],vec3(.3,.5,.2))*vec3(.46,.96,1.12),noon);vec3 sky=mix(mix(low_,uTop[9],smoothstep(.10,.62,up)),mix(uTop[2]*uTop[2],uTop[2],.22),smoothstep(.42,1.12,up)*.82);sky=mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.12)*uSkyK;
+  float cl=textureLod(uSwell,w*.021+s*.10+t*.002,0.).b;sky=mix(sky,sky*.42+foam*.45,smoothstep(.44,.78,cl)*.42);/* the middle of it is the brightest */sky*=1.+.30*smoothstep(.70,1.,e0);ss*=ss;float s8=ss*ss;s8*=s8;
+  sky+=uTop[7]*(s8*.30+smoothstep(.985,1.045,ss)*1.2);sky*=.86+.28*lit;skin=mix(skin+(pale*.26+low_*(.22+.40*k)+uGlow*.30*k)*open.g*(1.-open.g)*(1.5-1.3*noon),sky,open);/* and light finds its way further down than the ripples do */keep=mix(keep,min(1.,keep*1.32),open.g);}
  col=mix(col,skin,keep);}
  float fr=1.-keep*2.6;if(fr>0.)col=rayed(col,min(1.,fr)*sunRays(v*L));
  gl_FragColor=vec4(col,1.);${FINISH}}`});
