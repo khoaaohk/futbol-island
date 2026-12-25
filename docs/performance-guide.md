@@ -8363,6 +8363,9 @@ Round 12A. Measured on a Mac, in the lab and in a real build, not on a phone: no
 
 ## Under the sea: the Current, five streams of fast water round the outer rim (Dec 25 2026, branch under-current, not deployed)
 
+**Changed the same day (branch under-world5, not deployed), after the owner's first ride:** the wall is clear now and the reef goes by outside, so what is said below about "layer 1 only, 13 draws" holds for the weak phones (tier 2) alone. On the others the ride is 16 draws and 29,000 triangles where measured, and its drawing time on the Mac is 0.69 to 0.87 ms against 0.56 to 0.64 with the closed wall (x1.2 to 1.35, a busy machine), about that of an ordinary view while swimming. It was 0.90 before the clear wall got the short shader (two looks at the silk in place of four, no net of light, no fine relief). The line weaves now (`WEAVE` in currentLine.ts, no bend tighter than 38 m), the floor was baked again for it. Splashes, the funnel at the mouths and the burst when you go through the wall are the same one draw as the bubbles (`currentLife.ts`). No number here is a phone's.
+
+
 A ring of 5.3 km round all the islands that you ride inside a tunnel of water. Football purpose (AGENTS.md): on a counter attack the ball does the running, said once the first time it carries you. Measured on a Mac, in the lab and in a real build, not on a phone.
 
 - **The line** is 101 points in `lib/under/currentLine.ts`; `theRing()` lays 2,048 even samples along it (place, direction, width, strength of the water). Five streams of 34 to 50 s, calm pools of 40 m between them. The bake reads the same file: where the ground came too near it has cut a lane with soft banks (`bedAt`), and in the gardens the sand lies in low banks beside it (`bankAt`). **Move the line and the floor has to be baked again**, all pieces and the map's file (`scripts/bake-under.cjs`, then `list`), else the tunnel runs through sand.
