@@ -20,7 +20,7 @@ function branch(s:Shape,at:V3,h:number,n:number,thick:number,seed:number,l:Lod,P
 function rock(s:Shape,at:V3,r:V3,seed:number,l:Lod,c=seed%2?ROCK:ROCK2,fine=26,foot=false){const b=s.n;s.blob(at,r,{c,tip:[0,.10],pat:.30,ps:.5,ao:[.7,1]},{seg:pick(l,fine,13),rings:pick(l,fine>26?10:9,6),rough:.17,freq:1.35,seed,low:.75});
  if(foot)for(let i=b;i<s.n;i++){const t=Math.max(0,Math.min(1.3,(.30-s.pos[i*3+1])/.34)),k=1+.30*t*t;s.pos[i*3]=at[0]+(s.pos[i*3]-at[0])*k;s.pos[i*3+2]=at[2]+(s.pos[i*3+2]-at[2])*k;}return s;}
 /** Brain coral: a full cushion, lumpy as something that has grown, with winding grooves (field.ts cuts them). */
-function brain(s:Shape,at:V3,r:number,slot:.5|1,l:Lod){return s.blob(at,[r,r*.78,r],{slot,tip:[0,.16],pat:1.72,ps:1.6/Math.max(.4,r)},{seg:pick(l,20,9),rings:pick(l,8,5),rough:.085,freq:1.05,seed:r*7,low:.85});}
+function brain(s:Shape,at:V3,r:number,slot:.5|1,l:Lod){return s.blob(at,[r,r*.78,r],{slot,tip:[0,.16],pat:1.72,ps:1.6/Math.max(.4,r)},{/* the simple one: round from the side before tall in steps */seg:pick(l,22,12),rings:pick(l,7,4),rough:.085,freq:1.05,seed:r*7,low:.85});}
 /** Table coral: one or more round plates with a thick soft rim, on a short foot. */
 function table(s:Shape,at:V3,r:number,h:number,tiers:number,slot:.5|1,l:Lod,seed=1,/** Plates of the simple model. */few=tiers){
  const d=dice(seed);
@@ -68,6 +68,9 @@ const MAKE:Record<KindId,(l:Lod)=>Shape>={
  lettuce:l=>cup(new Shape(),[0,-.03,0],.82,1,l,11).ground(.25,.6),
  anemone:l=>anemone(new Shape(),[0,-.03,0],.55,l),
  grass:()=>{const s=new Shape(),d=dice(5);for(let i=0;i<8;i++){const a=i*2.4,q=.04+.20*Math.sqrt(i/8),h=.42+d()*.5,x=Math.cos(a)*q,z=Math.sin(a)*q,b=a+1.57+(d()-.5);const f=s.n;s.sheet(1,3,(u,v)=>{const w=(u-.5)*.075*(1-v*v*.92);return[x+Math.cos(b)*w+Math.cos(a)*v*v*.26,h*(v-.12*v*v)-.03,z+Math.sin(b)*w+Math.sin(a)*v*v*.26];},{slot:1,tip:[0,.4],ao:[.4,1],sway:[0,1]});s.soft(f,[0,-.3,0],.7);}return s;},
+ /** A wide tuft of a sea-grass meadow: they stand so close that their blades mix; all of them bend the way the current goes (its yaw). */
+ turf:l=>{const s=new Shape(),d=dice(23),few=11;for(let i=0;i<pick(l,12,few);i++){s.more=i>=few;const a=i*2.4+d()*.6,/* from upright in the middle to nearly lying at the edge */k=i<few?i/(few-1):(i-few+.5)/(12-few),q=.05+.26*Math.sqrt(d()),L=.62+.34*d(),out=(.16+.86*k)*L,H=L*(1.02-.42*k),fall=H*(.12+.62*k*k),W=.075+.03*d(),c=Math.cos(a),n=Math.sin(a),f=s.n;
+   s.sheet(1,pick(l,4,2),(u,v)=>{const w=(u-.5)*2*W*Math.pow(Math.max(0,1-v*v*v),.8)*(.55+.45*Math.min(1,v*4+.2)),r=q+out*v;return[c*r-n*w+.16*v*v,H*v-fall*v*v-.04,n*r+c*w+.05*v*v];},{slot:1,tip:[0,.50],ao:[.46,1],sway:[0,1]});s.soft(f,[c*q,-.6,n*q],.8);}s.more=false;return s;},
  // One metre tall: the piece stretches it to its height (8 to 14 m) through the scale of its y.
  kelp:l=>{const s=new Shape(),n=pick(l,15,11),few=11,st=pick(l,8,4);for(const [ox,oz,H] of pick(l,[[0,0,1],[.40,.24,.8]],[[0,0,1]]) as V3[]){const d=dice(8+ox*10);
    /* the second stem peels off the first one, leaf by leaf */const own=ox>0,first=(p:V3):V3=>[.16*Math.sin(p[1]*5),p[1],.16*Math.cos(p[1]*4.2)];s.more=own&&first;

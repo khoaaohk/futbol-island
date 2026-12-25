@@ -11,6 +11,7 @@ import {createOctopus,octopusModel} from './life/octopus';
 import {createJellies,jellyModel,type JellySpot} from './life/jelly';
 import {createEagleRays,createStingray,eagleRayModel,stingrayModel} from './life/rays';
 import {createSeahorses,seahorseModel} from './life/seahorse';
+import {createEels,eelModel} from './life/eel';
 import {createMoray,morayModel} from './life/moray';
 import {crabModel,createCrabs} from './life/crab';
 import {createSchool,fishModel,shoalModel} from './life/fish';
@@ -21,11 +22,11 @@ import {around,type CastEntry,type CastKind} from './castList';
 import {BESIDE,COMPANY,SHOALS} from './shoals';
 import {ORIGIN} from './stretch';
 /** How far each is to be seen (m), and how near the lens may come to those that stand on the floor. */
-export const SEE:Record<CastKind,number>={turtle:62,dolphin:62,octopus:40,jelly:62,eagle:62,stingray:44,seahorse:22,moray:36,crab:24,angel:34,parrot:38,clown:18,lantern:34};
+export const SEE:Record<CastKind,number>={turtle:62,dolphin:62,octopus:40,jelly:62,eagle:62,stingray:44,seahorse:22,moray:36,crab:24,angel:34,parrot:38,clown:18,lantern:34,eel:34};
 /** The lens gives way to an animal of size `r` at (x, y, z). Where it would like to be bends round it from far off, softly (no edge that is suddenly there: at the jets' speed that threw it 8 cm from one picture to the next); the lens itself (`lens`) is only kept out of its body. */
 export function giveWay(p:{x:number;y:number;z:number},x:number,y:number,z:number,r:number,lens:boolean){const dx=p.x-x,dy=p.y-y-r*.4,dz=p.z-z,d=Math.hypot(dx,dy,dz),q=1.45+r*.5+(lens?-.7:.9)-d;if(q<=0||d<.01)return;const s=lens?q*.6:.75*q*q/(q+1.1),w=s/d;p.x+=dx*w;p.y+=Math.max(0,dy*w)+s*.5;p.z+=dz*w;}
 const FIRM:Partial<Record<CastKind,number>>={octopus:1.0,stingray:.9,seahorse:.5,moray:.9,crab:.45,jelly:.9};
-const ROOM:Partial<Record<CastKind,number>>={octopus:1.7,stingray:2.2,seahorse:.9,crab:1.2};
+const ROOM:Partial<Record<CastKind,number>>={octopus:1.7,stingray:2.2,seahorse:.9,crab:1.2,eel:3.4};
 /** How far a roamer's round may drift from home towards you (m). */
 const LEASH:Partial<Record<CastKind,number>>={turtle:18,dolphin:24,eagle:20,angel:13,parrot:15,lantern:9},/** Those off the beaches come along further. */HOST=1.7;
 /** The most animals (of all sorts) that are awake at once, by quality. */
@@ -34,7 +35,7 @@ const FISH={angel:{scale:.78,n:9},parrot:{scale:.98,n:11},clown:{scale:.36,n:6},
 /** The colour of the sand a stingray hides in (linear). */
 const SAND:V3=[.70,.57,.37];
 /** The shapes by the names their makers ask for (`once`): made ahead, a patch a step, so that no picture on the island waits for a whole animal. */
-const MODELS:readonly (readonly [string,()=>Built])[]=[['turtle',turtleModel],['dolphin',dolphinModel],['octopus',octopusModel],['jelly',jellyModel],['eagle-ray',eagleRayModel],['stingray',stingrayModel],['seahorse',seahorseModel],['moraytrue',()=>morayModel(true)],['morayfalse',()=>morayModel(false)],['crab',crabModel],...(['angel','parrot','clown','lantern'] as const).map(k=>['fish-'+k,()=>fishModel(k)] as const)];
+const MODELS:readonly (readonly [string,()=>Built])[]=[['turtle',turtleModel],['dolphin',dolphinModel],['octopus',octopusModel],['jelly',jellyModel],['eagle-ray',eagleRayModel],['stingray',stingrayModel],['seahorse',seahorseModel],['moraytrue',()=>morayModel(true)],['morayfalse',()=>morayModel(false)],['crab',crabModel],['eel',eelModel],...(['angel','parrot','clown','lantern'] as const).map(k=>['fish-'+k,()=>fishModel(k)] as const)];
 /** The shoals' own shapes: they are there from the first picture. */
 export function* shoalShapes():Generator<void,void>{for(const k of new Set([...SHOALS,BESIDE,COMPANY].map(s=>s.kind)))yield* ahead('shoal-'+k,()=>shoalModel(k));}
 export type CastHost={U:WaterUniforms;tier:Tier;/** y of the floor (local metres), remembered for what stands still. */floor(x:number,z:number):number;here(x:number,z:number):boolean;/** The nearest plant of a kind within some metres. */find(kind:'anemone'|'rock'|'grass',x:number,z:number,within:number):{x:number;y:number;z:number;s:number}|null;/** The nearest bare floor: nothing hard within r metres. */free(x:number,z:number,r:number):{x:number;z:number};/** Something came or went. */changed():void;/** Soft shine of living lamps here (null = gone). */shine(id:string,l:[number,number,number,T.Color][]|null):void};
@@ -47,7 +48,7 @@ export function createCast(o:CastHost){
   if(goal)at=goal;lastAt=at;switch(e.kind){
    case'turtle':return createTurtle({...base,at,...scale(1.2)});case'dolphin':return createDolphins({...base,at});case'octopus':return createOctopus({...base,at,range:e.range??3.4,...scale(1.5)});
    case'jelly':{const n=Math.max(2,Math.round((e.n??6)*[1,.8,.5][tier])),w=e.wide??9,spots=Array.from({length:n},(_,i):JellySpot=>{const s=base.seed+i*3,X=x+(hash(s)-.5)*w,Z=z+(hash(s+1)-.5)*w;return [X,Math.min(-1.6,o.floor(X,Z)+(e.up??5)*.55+hash(s+2)*(e.tall??4)),Z,(.55+.75*hash(s+7))*(e.big??1),(Math.floor(hash(s+11)*3.99)) as 0|1|2|3];});o.shine(e.id,spots.map(q=>[q[0],q[1],q[2],JELLY_SHINE[q[4]].clone().multiplyScalar(.62)]));return createJellies({U,tier,spots,fine:3});}
-   case'eagle':return createEagleRays({...base,at});case'stingray':return createStingray({...base,at,range:e.range??6,sand:SAND});case'seahorse':return createSeahorses({...base,at});case'moray':return createMoray({...base,at,yaw:e.yaw??0,den:e.den});case'crab':return createCrabs({...base,at,range:e.range??2.4});
+   case'eagle':return createEagleRays({...base,at});case'stingray':return createStingray({...base,at,range:e.range??6,sand:SAND});case'seahorse':return createSeahorses({...base,at});case'eel':return createEels({...base,at,sand:SAND});case'moray':return createMoray({...base,at,yaw:e.yaw??0,den:e.den});case'crab':return createCrabs({...base,at,range:e.range??2.4});
    default:return createSchool({...base,at,kind:e.kind,scale:FISH[e.kind].scale,...(e.kind==='clown'?{range:.25}:{}),...(e.n||tier?{}:{n:FISH[e.kind].n})});}};
  /** As you go down (nobody looks yet) the first who roams near is already on its way to you: where, or null. */
  const greets=(e:CastEntry,who:{x:number;z:number;yaw:number}):V3|null=>{const l0=LEASH[e.kind];if(!l0||l0<18||hosted||U.uTime.value-metAt>2.2)return null;const L=l0*HOST,hx=e.x-ORIGIN.x,hz=e.z-ORIGIN.z;let X=who.x+Math.sin(who.yaw+.3)*13-hx,Z=who.z+Math.cos(who.yaw+.3)*13-hz;const l=Math.hypot(X,Z),k=Math.min(1,L/Math.max(l,.01));if(l>L+4)return null;X=hx+X*k;Z=hz+Z*k;if(!o.here(X,Z)||o.floor(X,Z)>-2)return null;hosted=true;return [X,Math.min(-1.2,o.floor(X,Z)+(e.up??2)),Z];};
@@ -74,7 +75,7 @@ export function createCast(o:CastHost){
   call(k:GiantKind,who:{x:number;y:number;z:number;yaw:number},s=1){for(const g of giants.values())g.stop();giants.get(k)?.start(who,s);rest=60;},
   /** What to make now, or null (one at a time; the world does it between two pictures). */
   next(who:{x:number;y:number;z:number;yaw:number;vx:number;vz:number},dt:number):(()=>void)|null{ask-=dt;if(ask>0||!awake)return null;ask=.12;if((look+=.12)>1){look=0;const s=company.s,far=Math.min(U.uSight.value,60)+company.R;if(Math.hypot(s.x-who.x,s.z-who.z)>far+4&&Math.hypot(who.vx,who.vz)>.8)settle(who,far+2);}const l=wants(who);for(const id of [...live.keys()]){const k=l.find(q=>q.e.id===id);if(!k||k.d>26)drop(id);}
-   const near=l.filter(q=>q.d<8).sort((a,b)=>a.d-b.d||a.e.id.localeCompare(b.e.id)).slice(0,AWAKE[tier]);for(const q of near){if(live.has(q.e.id)||!o.here(q.e.x-ORIGIN.x,q.e.z-ORIGIN.z)||/* on dry land */o.floor(q.e.x-ORIGIN.x,q.e.z-ORIGIN.z)>-1.3)continue;if(live.size>=AWAKE[tier]){let far='',d=-1e9;for(const id of live.keys())if(!near.some(n=>n.e.id===id)){const v=l.find(n=>n.e.id===id)?.d??1e9;if(v>d){d=v;far=id;}}if(!far)return null;drop(far);}
+   const near=l.filter(q=>q.d<8).sort((a,b)=>a.d-b.d||a.e.id.localeCompare(b.e.id)).slice(0,AWAKE[tier]);for(const q of near){if(live.has(q.e.id)||!o.here(q.e.x-ORIGIN.x,q.e.z-ORIGIN.z)||/* on dry land; garden eels want real depth */o.floor(q.e.x-ORIGIN.x,q.e.z-ORIGIN.z)>(q.e.kind==='eel'?-6:-1.3))continue;if(live.size>=AWAKE[tier]){let far='',d=-1e9;for(const id of live.keys())if(!near.some(n=>n.e.id===id)){const v=l.find(n=>n.e.id===id)?.d??1e9;if(v>d){d=v;far=id;}}if(!far)return null;drop(far);}
     const e=q.e;return()=>{if(live.has(e.id))return;const a=make(e,greets(e,who));live.set(e.id,{e,a,at:lastAt,x:e.x-ORIGIN.x,z:e.z-ORIGIN.z,y:o.floor(e.x-ORIGIN.x,e.z-ORIGIN.z)});group.add(a.group);a.update(U.uTime.value,0,who);o.changed();};}return null;},
   frame(dt:number,t:number,who:{x:number;y:number;z:number;yaw:number}){const c=U.uCam.value;const fx=Math.sin(who.yaw),fz=Math.cos(who.yaw);for(const k of live.values()){
     // the roamers are curious: their round drifts to the water in front of you, never far from home

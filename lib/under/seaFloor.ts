@@ -53,6 +53,8 @@ export function placeMask(p:SeaPlace,x:number,z:number){
 }
 /** Long dunes: a gentle back, a steeper face, bent and broken like real ones. */
 function dune(x:number,z:number){const q=(x*.35+z*.94)/15.5+1.1*hills(x,z,38,17),f=q-Math.floor(q),up=f<.62?f/.62:(1-f)/.38;return 1.4-2.8*up*up*(3-2*up)*(.62+.38*hills(x,z,27,19));}
+/** The open floor is no table: fields of sand waves, each with a long back and a steeper face, their crests bent; low rises one swims over; calm flats between them. Metres up. */
+export function waves(x:number,z:number){const rise=1.7*sm(.02,.62,hills(x,z,52,211)),f=sm(-.14,.36,hills(x,z,78,203));if(f<=0)return rise;const q=(x*.47+z*.88)/17+1.15*hills(x,z,41,207),t=q-Math.floor(q),up=t<.62?t/.62:(1-t)/.38;return rise+f*(.62+.38*hills(x,z,29,209))*1.05*(up*up*(3-2*up)-.5);}
 /** How much a point belongs to a reef (1 = exactly today's reef) and the reef's own depth there. */
 function reefAt(s:DiveSpot,x:number,z:number,out:{w:number;d:number}){
  const k=diveWreckIslandScale(s),dx=x-s.x,dz=z-s.z,r=Math.hypot(dx,dz),R=diveBlobR(s,Math.atan2(dz,dx));
@@ -72,9 +74,9 @@ export function wallAt(x:number,z:number){seaDepthAt(x,z);return RISE.up>2;}
 export function reefShare(x:number,z:number){seaDepthAt(x,z);return RISE.reef;}
 /** Metres of water at an island point (0 on land). */
 export function seaDepthAt(x:number,z:number){
- RISE.up=RISE.reef=0;const surf=sm(SURF_Z+22,SURF_Z,z);if(surf>=1)return SURF_DEPTH;
+ RISE.up=RISE.reef=0;const surf=sm(SURF_Z+22,SURF_Z,z);if(surf>=1)return SURF_DEPTH-waves(x,z)*sm(SURF_Z,SURF_Z-14,z);
  const d=shoreDistance(x,z);if(d<=0)return 0;
- let y=bare(x,z,d),coral=1;
+ let y=bare(x,z,d),coral=1;/* before the reefs rise: their walls stand on it, their tops stay where they are */if(y>6)y-=waves(x,z)*sm(6,11,y)*sm(30,70,d);
  if(d>12){reefRise(x,z,y,d,hills,patchList(),RISE);/* round the wreck bay and the Glow Corner the sand stays open */const k=sm(SURF_Z+30,SURF_Z+64,z)*(Math.abs(x-309)<95&&Math.abs(z-287)<80?sm(34,62,Math.hypot((x-309)*.86,z-287)):1);y-=RISE.up*k;RISE.reef*=k;}
  for(const p of SEA_PLACES){const m=placeMask(p,x,z)*sm(24,60,d);if(m>0)y+=(p.depth+(p.kind==='flat'?.10*hills(x,z,9,33):p.kind==='dunes'?dune(x,z):.7*hills(x,z,13,33))-y)*m;if(m>0)coral=p.kind==='canyon'?Math.max(coral*(1-m),sm(.05,.20,m)*sm(.97,.82,m)*sm(-.42,.05,hills(x,z,21,61))):Math.min(coral,1-m);}
  for(const s of DIVE_SPOTS){if(Math.abs(x-s.x)>60||Math.abs(z-s.z)>60)continue;reefAt(s,x,z,R0);if(R0.w>0){y+=(R0.d-y)*R0.w;coral=Math.min(coral,1-R0.w);}}

@@ -10,7 +10,8 @@
  * What grows on the reefs is not in the file: it grows from the ground's reef byte when the piece is read (gardens.ts), the same every time.
  */
 import {PIECE,PIECE_X0,PIECE_Z0} from './seaRegions';
-import {GARDEN,growAll,type Garden} from './gardens';
+import {GARDEN,growAll,type Garden,type Stand} from './gardens';
+import {KINDS} from './kinds';
 export const MAGIC=0x5EA1,THING=14,SCALE_STEP=1/30,STRETCH_STEP=1/16;
 export type Thing={kind:number;a:number;b:number;x:number;y:number;z:number;yaw:number;tx:number;tz:number;s:number;/** y scale over s */st:number};
 export type Piece={i:number;j:number;n:number;/** Island x, z of its corner. */x0:number;z0:number;step:number;h:Uint16Array;ground:Uint8Array;things:DataView;count:number;bytes:number};
@@ -33,8 +34,8 @@ export function* readPiece(i:number,j:number,buf:ArrayBuffer):Generator<void,Pie
  if(buf.byteLength!==a+g+count*THING)throw new Error('under: a sea piece is cut short '+i+'_'+j);
  let at=0;for(let k=0;k<h.length;k++){let b=f[at++],d=b&127;for(let s=7;b>127;s+=7){b=f[at++];d|=(b&127)<<s;}h[k]=guess(h,m,k)+(d&1?-(d+1)/2:d/2);}for(let k=0;k<h.length;k++)h[k]*=FINE;
  const p:Piece={i,j,n,x0:PIECE_X0+i*PIECE,z0:PIECE_Z0+j*PIECE,step:PIECE/n,h,ground:new Uint8Array(buf,a,g),things:new DataView(buf,a+g),count,bytes:buf.byteLength};yield;
- const t=p.things,lines:Garden[]=[];let kept=0;for(let k=0;k<count;k++){const o=k*THING;if(t.getUint8(o)===GARDEN)lines.push({x:t.getUint16(o+4,true)/65535*PIECE,z:t.getUint16(o+6,true)/65535*PIECE,look:t.getUint8(o+1),seed:t.getUint8(o+3)});else kept++;}
- const grown=yield* growAll(p,lines);yield;
+ const t=p.things,lines:Garden[]=[],there:Stand[]=[];let kept=0;for(let k=0;k<count;k++){const o=k*THING;const x=t.getUint16(o+4,true)/65535*PIECE,z=t.getUint16(o+6,true)/65535*PIECE;if(t.getUint8(o)===GARDEN)lines.push({x:t.getUint16(o+4,true)/65535*PIECE,z:t.getUint16(o+6,true)/65535*PIECE,look:t.getUint8(o+1),seed:t.getUint8(o+3)});else{kept++;const id=KINDS[t.getUint8(o)];if(id.r>.4)there.push({x,z,r:id.r*t.getUint8(o+12)*SCALE_STEP});}}
+ const grown=yield* growAll(p,lines,there);yield;
  if(grown.length||kept<count){const all=new Uint8Array((kept+grown.length)*THING),v=new DataView(all.buffer);let at=0;for(let k=0;k<count;k++)if(t.getUint8(k*THING)!==GARDEN){all.set(new Uint8Array(buf,a+g+k*THING,THING),at);at+=THING;}for(const q of grown){writeThing(v,at,q);at+=THING;}p.things=v;p.count=kept+grown.length;}
  return p;}
 /** All of it at once (tests, the bake, the first piece before anybody swims). */

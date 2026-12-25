@@ -7,6 +7,7 @@
 import {H,kindOf,type KindId} from './kinds';
 import {depthIn,type Piece,type Thing} from './tile';
 import {PIECE} from './seaRegions';
+import {growPlain,ran} from './plains';
 export type Garden={x:number;z:number;look:number;seed:number};
 export const GARDEN=255,/** Corals stand at most this far from the middle (m): a garden lies whole in its piece. */REACH=6.4;
 /** Colours that belong together: upper and lower tables, the head (two), branches, tubes, brain, what lies about (two). */
@@ -17,7 +18,7 @@ const LOOKS:readonly (readonly number[])[]=[
 ];
 export const LOOKS_N=LOOKS.length;
 /** How high a kind stands at scale 1. */
-const TALL:Partial<Record<KindId,number>>={heap:1.3,table:.62,lettuce:.7,stag:1.1,tubes:1.05,fan:1.15,brain:.62,anemone:.6,buds:.12,star:.1,shell:.2};
+const TALL:Partial<Record<KindId,number>>={heap:1.3,table:.62,lettuce:.7,stag:1.1,tubes:1.05,fan:1.15,brain:.62,anemone:.6,buds:.12,star:.1,shell:.2,turf:.9};
 /** Yellow turns green on its way down: from 7 m on, what would be yellow is peach or orange. */
 const warm=(h:number,d:number)=>d>7&&(h===H.lemon||h===H.lime)?H.peach:d>7&&h===H.gold?H.orange:h;
 /** `x`, `z` = its middle in piece metres, `depth` = metres of water there. */
@@ -49,13 +50,14 @@ const BEDS:readonly (readonly [KindId,KindId,number,number,number])[]=[
  ['brain','tubes',H.lilac,H.rose,H.gold],['table','fan',H.peach,H.orange,H.violet],['tubes','heap',H.violet,H.sky,H.pink],['stag','table',H.pink,H.lemon,H.rose],
  ['heap','lettuce',H.orange,H.gold,H.lilac],['lettuce','fan',H.lilac,H.sky,H.rose],['anemone','stag',H.red,H.pink,H.peach],['table','brain',H.violet,H.teal,H.orange],
 ];
-const ran=(i:number,j:number,s:number)=>{let h=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(s,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const STEP=2.15,BED=7.4;
-/** Everything that grows in a piece: the gardens of its lines, then the reef. */
-export function* growAll(p:Piece,lines:readonly Garden[]):Generator<void,Thing[]>{const out:Thing[]=[],dep=(x:number,z:number)=>depthIn(p,p.x0+x,p.z0+z),w=p.n+1,
+/** Something the file has put into a piece: metres in the piece, how wide. */
+export type Stand={x:number;z:number;r:number};
+/** Everything that grows in a piece: the gardens of its lines, the reef, and the open sand between them. */
+export function* growAll(p:Piece,lines:readonly Garden[],there:readonly Stand[]=[]):Generator<void,Thing[]>{const out:Thing[]=[],dep=(x:number,z:number)=>depthIn(p,p.x0+x,p.z0+z),w=p.n+1,
   reef=(x:number,z:number)=>{const u=Math.min(p.n-.001,x/p.step),v=Math.min(p.n-.001,z/p.step),i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=(j*w+i)*3+1,g=p.ground;return((g[k]*(1-a)+g[k+3]*a)*(1-b)+(g[k+w*3]*(1-a)+g[k+w*3+3]*a)*b)/255;};
  for(const g of lines)for(const q of growGarden(g,dep))out.push(q);
- const put=(id:KindId,x:number,z:number,d:number,s:number,A:number,B:number,yaw:number,nx:number,nz:number,o:{st?:number;sink?:number;lean?:number}={})=>{const tall=(TALL[id]??1)*(id==='rock'?1.2:1),room=d-.7;s=Math.min(s,room/(tall*(o.st??1)));if(s<.3)return;const n=Math.hypot(nx,nz,1),L=o.lean??.6;out.push({kind:kindOf(id),a:id==='grass'?A:warm(A,d),b:id==='grass'?B:warm(B,d),x,z,y:-d-(o.sink??.06)*s,yaw,tx:nx/n*L,tz:nz/n*L,s,st:o.st??1});};
+ const put=(id:KindId,x:number,z:number,d:number,s:number,A:number,B:number,yaw:number,nx:number,nz:number,o:{st?:number;sink?:number;lean?:number}={})=>{const tall=(TALL[id]??1)*(id==='rock'?1.2:1),room=d-.7;s=Math.min(s,room/(tall*(o.st??1)));if(s<.3)return;const n=Math.hypot(nx,nz,1),L=o.lean??.6;out.push({kind:kindOf(id),a:id==='grass'||id==='turf'?A:warm(A,d),b:id==='grass'||id==='turf'?B:warm(B,d),x,z,y:-d-(o.sink??.06)*s,yaw,tx:nx/n*L,tz:nz/n*L,s,st:o.st??1});};
  const i0=Math.floor(p.x0/STEP)-1,j0=Math.floor(p.z0/STEP)-1,N=Math.ceil(PIECE/STEP)+2;
  for(let b=0;b<N;b++){if(b%6===5)yield;for(let a=0;a<N;a++){const ci=i0+a,cj=j0+b,x=(ci+.03+.94*ran(ci,cj,1))*STEP-p.x0,z=(cj+.03+.94*ran(ci,cj,2))*STEP-p.z0;if(x<0||z<0||x>=PIECE||z>=PIECE)continue;const m=reef(x,z);if(m<.40)continue;
    if(lines.some(g=>Math.abs(g.x-x)<5&&Math.abs(g.z-z)<5))continue;
@@ -69,4 +71,8 @@ export function* growAll(p:Piece,lines:readonly Garden[]):Generator<void,Thing[]
    // the top: beds of one kind and its neighbour, thick in their middle, lanes of bare reef between them
    if(full<.16||r>.22+.62*mid+.18*full){if(q<.20)put('buds',x,z,d,1.4+1.2*k,k<.5?h2:h3,h1,yaw,nx,nz);continue;}
    const id=q<.70?k1:k2,big=.75+.55*mid+.45*k;put(id,x,z,d,id==='table'?big*1.35:id==='heap'?big*1.05:big*1.1,q<.70?h1:h3,h2,yaw,nx,nz,{sink:id==='heap'?.14:.06});}}
+ yield;/* the open sand: what stands already, in squares of two metres */const Q=2,W=PIECE/Q,full_=new Uint8Array(W*W),mark=(x:number,z:number,r:number)=>{for(let b=Math.max(0,Math.floor((z-r)/Q));b<=Math.min(W-1,Math.floor((z+r)/Q));b++)for(let a=Math.max(0,Math.floor((x-r)/Q));a<=Math.min(W-1,Math.floor((x+r)/Q));a++)full_[b*W+a]=1;};
+ for(const g of lines)mark(g.x,g.z,REACH+2);for(const t of there)mark(t.x,t.z,t.r+.6);for(let b=0;b<W;b++)for(let a=0;a<W;a++)if(reef(a*Q+1,b*Q+1)>.10)full_[b*W+a]=1;yield;
+ yield* growPlain(p.x0,p.z0,(x,z)=>dep(Math.max(0,Math.min(PIECE,x)),Math.max(0,Math.min(PIECE,z))),(x,z,r)=>{for(let b=Math.max(0,Math.floor((z-r)/Q));b<=Math.min(W-1,Math.floor((z+r)/Q));b++)for(let a=Math.max(0,Math.floor((x-r)/Q));a<=Math.min(W-1,Math.floor((x+r)/Q));a++)if(full_[b*W+a])return false;return true;},
+  (id,x,z,s,a,b,yaw,o={})=>{const d=dep(x,z);put(id,x,z,d,s,a,b,yaw,(dep(x+.8,z)-dep(x-.8,z))/1.6,(dep(x,z+.8)-dep(x,z-.8))/1.6,o);});
  return out;}
