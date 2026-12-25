@@ -44,14 +44,16 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
  const small=(draw:()=>void)=>{const was=renderer.getRenderTarget();renderer.setRenderTarget(null);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);try{draw();}finally{renderer.setScissorTest(false);renderer.setRenderTarget(was);}};
  const setRatio=(r:number)=>{if(Math.abs(renderer.getPixelRatio()-r)<.01)return;const s=new T.Vector2();renderer.getSize(s);renderer.setPixelRatio(r);renderer.setViewport(0,0,s.x,s.y);};
  // ---- The lens: between the island's own and the one behind the swimmer.
- const from={p:new T.Vector3(),q:new T.Quaternion(),fov:40},p=new T.Vector3(),e0=new T.Euler(),e1=new T.Euler(),off=new T.Vector3(),F=new T.Vector3(),R=new T.Vector3(),V=new T.Vector3(),one=new T.Vector3(1,1,1),OV=new T.Vector3(),rise=createRise();
+ const from={p:new T.Vector3(),q:new T.Quaternion(),fov:40},/** How the island's lens was moving when you dived (m/s). */drift=new T.Vector3(),p=new T.Vector3(),e0=new T.Euler(),e1=new T.Euler(),off=new T.Vector3(),F=new T.Vector3(),R=new T.Vector3(),V=new T.Vector3(),one=new T.Vector3(1,1,1),OV=new T.Vector3(),rise=createRise();
  let k=0,glassNow:0|.5|1=0,clock=0,sent=0,deepest=0,played=0;
  const near=(a:number,b:number)=>{let d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d;};
  /** The view is the island's too: the one you chose there goes down with you, the one you choose below comes up with you. */
  type Cam={view:string;setView(v:string,instant?:boolean):void;orbitBy(rad:number,held:boolean):void};const cam=()=>(globalThis as unknown as {__fiCV?:{d:Cam}}).__fiCV?.d,views={get:():EyeView=>{const v=cam()?.view as EyeView;return VIEWS.includes(v)?v:'behind';},set(v:EyeView){try{localStorage.setItem(CAM_VIEW_KEY,v);}catch{/* not remembered */}cam()?.setView(v,true);}};
  const lens=(c:T.PerspectiveCamera,dt:number)=>{clock+=dt;if(moved){c.fov=moved;moved=0;c.updateProjectionMatrix();}
   if(phase==='in'||phase==='out'||phase==='play'&&k<1){t+=Math.min(dt,.05);
-   if(phase!=='play'){town.updateMatrixWorld();town.matrixWorld.decompose(from.p,from.q,one);from.p.x-=ORIGIN.x;from.p.y-=SEA_LEVEL;from.p.z-=ORIGIN.z;from.fov=town.fov;}
+   if(phase==='out'||phase==='in'&&!dived){town.updateMatrixWorld();drift.copy(from.p);town.matrixWorld.decompose(from.p,from.q,one);from.p.x-=ORIGIN.x;from.p.y-=SEA_LEVEL;from.p.z-=ORIGIN.z;from.fov=town.fov;if(t>.1)drift.sub(from.p).multiplyScalar(-1/Math.max(dt,.004)).clampLength(0,3);else drift.set(0,0,0);}
+   /* once you dive, the island's lens is left where it was and runs out softly: it goes for its own swimmer as he sinks, from 6.5 m to 2.2 at 9 m/s, and this lens was dragged along (the kick on the way down: 10.9 cm in one picture; Dec 25 2026) */
+   else if(phase==='in')from.p.addScaledVector(drift.multiplyScalar(Math.exp(-dt*6)),dt);
    k=phase==='out'?1-ease((t-DIP.settle)/DIP.out):ease(t/DIP.in);if(calm)k=phase==='out'?(t<DIP.settle?1:0):t<DIP.dive+.5?0:1;
    if(k<1){round(from.p,c.position,k,world!.state,p);e0.setFromQuaternion(from.q,'YXZ');e1.setFromQuaternion(c.quaternion,'YXZ');e0.set(e0.x+(e1.x-e0.x)*k,e0.y+near(e0.y,e1.y)*k,e0.z+near(e0.z,e1.z)*k,'YXZ');c.position.copy(p);c.quaternion.setFromEuler(e0);const f=from.fov+(c.fov-from.fov)*k;moved=c.fov;c.fov=f;c.updateProjectionMatrix();}}
   if(phase==='in'||phase==='out'){const ty=Math.tan(c.fov*Math.PI/360),tx=ty*c.aspect;c.getWorldDirection(F);R.set(1,0,0).applyQuaternion(c.quaternion);V.set(0,1,0).applyQuaternion(c.quaternion);glassNow=shown(glass(c.position.y,F.y,R.y,V.y,tx,ty));if(calm)glassNow=k>0?1:0;hold=glassNow===0;}

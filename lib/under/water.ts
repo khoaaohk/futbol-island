@@ -19,24 +19,25 @@ type Isle={[k in 'low'|'mid'|'zenith'|'sun'|'shade'|'deep'|'body'|'shallow']:T.V
 const mx=(a:T.Vector3,b:T.Vector3,k:number,r=1,g=r,l=r)=>a.clone().lerp(b,k).multiply(new T.Vector3(r,g,l)),of=(a:T.Vector3,r:number,g=r,l=r)=>mx(a,a,0,r,g,l);
 /** The water for an eye at the top, 12 m and 29 m down: straight ahead (away from the sun), up, down, what the low light adds towards the sun, the glow round it, the rays. All of it is
  *  mixed out of the island's own colours of that hour (ISLE_HOURS), so above and below are always the same time of day. By day turquoise, by night the moon's blue; in the evening
- *  turquoise overhead goes over to violet and plum far off, and the rose of the sky lies on the side of the sun. */
+ *  the water is the island's clear deep teal, bluer the deeper you are, with a breath of violet only far down; the gold and the rose are the light's: the rays, the net, the glow round the sun, the
+ *  underside of the surface (rose laid evenly over turquoise is grey: it made everything far off mauve; coordinator, Dec 25 2026). */
 const DEPTHS=[0,12,29] as const;
 const MIX:Record<Hour,(c:Isle)=>T.Vector3[][]>={
  day:c=>[[mx(c.body,c.shallow,.08,1.05),mx(c.shallow,c.body,.42,1.10),mx(c.body,c.deep,.55),mx(c.shallow,c.sun,.30,.11,.31,.35),of(c.sun,1),mx(c.shallow,c.sun,.44,1.30)],
   [mx(c.body,c.deep,.36,.98),mx(c.body,c.shallow,.24,1.02),mx(c.body,c.deep,.80),of(c.shallow,.13,.30,.34),mx(c.sun,c.low,.5),mx(c.shallow,c.sun,.40,1.20)],
   [mx(c.body,c.deep,.84,.90),mx(c.body,c.deep,.35,1.10),of(c.deep,.72),of(c.shallow,.12,.25,.28),of(c.low,.6),mx(c.shallow,c.low,.45,1.05)]],
- sunset:c=>[[mx(c.body,c.zenith,.62,.45,.72,.95),mx(c.shallow,c.body,.40,1.06),mx(c.zenith,c.mid,.12,.60),mx(c.low,c.mid,.62,.34),of(c.sun,1),mx(c.sun,c.mid,.20)],
-  [mx(c.deep,c.zenith,.50,.65,.90,1.),mx(c.body,c.shallow,.30,.96),of(c.zenith,.46),of(c.mid,.28),mx(c.sun,c.mid,.35),mx(c.sun,c.mid,.55,.95)],
-  [mx(c.deep,c.zenith,.55,.46,.50,.61),mx(c.body,c.deep,.50,.84),of(c.zenith,.27),mx(c.mid,c.zenith,.35,.20),of(c.mid,.55),mx(c.sun,c.mid,.80,.85)]],
- night:c=>[[mx(c.body,c.deep,.56,.84),mx(c.shallow,c.body,.25,.80),of(c.deep,.85),of(c.sun,.07,.14,.17),of(c.sun,.9),of(c.sun,.62,.92,1.05)],
-  [mx(c.body,c.deep,.70,.74),mx(c.shallow,c.body,.5,.66),of(c.deep,.62),of(c.sun,.05,.10,.13),of(c.sun,.6),of(c.sun,.56,.86,1.)],
+ sunset:c=>[[mx(c.body,c.shallow,.12,.52,.52,.60),mx(c.shallow,c.body,.40,1.06),mx(c.body,c.deep,.50,.55,.46,.54),mx(c.sun,c.mid,.45,.075),of(c.sun,1),mx(c.low,c.sun,.30,1.46,1.80,2.60)],
+  [mx(c.body,c.deep,.42,.60,.52,.62),mx(c.body,c.shallow,.30,.96),mx(c.deep,c.zenith,.10,.60,.62,.56),mx(c.sun,c.mid,.60,.05),mx(c.sun,c.mid,.35),mx(c.low,c.mid,.12,1.36,1.62,2.10)],
+  [mx(c.deep,c.zenith,.16,.62,.60,.58),mx(c.body,c.deep,.50,.84),mx(c.deep,c.zenith,.22,.38),mx(c.mid,c.zenith,.35,.04),of(c.mid,.55),mx(c.low,c.mid,.50,1.02,1.45,1.80)]],
+ night:c=>[[mx(c.body,c.deep,.60,.90,.70,.86),mx(c.shallow,c.body,.25,.80),of(c.deep,.85),of(c.sun,.07,.14,.17),of(c.sun,.9),of(c.sun,.62,.92,1.05)],
+  [mx(c.body,c.deep,.72,.84,.64,.78),mx(c.shallow,c.body,.5,.66),of(c.deep,.62),of(c.sun,.05,.10,.13),of(c.sun,.6),of(c.sun,.56,.86,1.)],
   [of(c.deep,.72),of(c.body,.50),of(c.deep,.36),of(c.sun,.03,.065,.08),of(c.sun,.3),of(c.sun,.46,.74,.90)]]};
 /** The light on things. key: the sun or the moon; above / below: the light from all round, out of the island's shade and the water (up, ahead, down) and a little of its own; fill: the light close to
  *  you, times what it is by day; all: everything; fog: what a metre of water takes of red, green and blue; ray: the shafts; bio: how much more the living lamps shine; lit / dim: pale sand in the light and in the shade. */
 type Light={key:V3;above:[number,number,number,number,number,number];below:[number,number,number,number];fill:V3;all:V3;fog:V3;ray:number;bio:number;lit:V3;dim:V3};type V3=[number,number,number];
 export const LIGHT:Record<Hour,Light>={
- day:{key:[1.98,1.67,1.30],above:[.18,.18,.18,.27,.24,.20],below:[.06,.50,.20,.02],fill:[1.05,1.05,1.05],all:[1.22,1.22,1.22],fog:[.052,.030,.026],ray:.98,bio:0,lit:[1.10,1.,.92],dim:[.62,.98,1.08]},
- sunset:{key:[1.98,1.17,.74],above:[.30,.15,.05,.15,.105,.105],below:[.12,.60,.20,.02],fill:[.96,.88,.90],all:[1.22,1.22,1.22],fog:[.036,.039,.029],ray:.95,bio:.25,lit:[1.10,1.04,.84],dim:[.94,.97,1.08]},
+ day:{key:[1.98,1.67,1.30],above:[.16,.18,.17,.36,.30,.25],below:[.06,.50,.20,.02],fill:[1.05,1.05,1.05],all:[1.22,1.22,1.22],fog:[.052,.030,.026],ray:.98,bio:0,lit:[1.10,1.,.92],dim:[.95,.98,.95]},
+ sunset:{key:[1.98,1.17,.74],above:[.11,.27,.10,.24,.16,.125],below:[.06,.60,.20,.02],fill:[.96,.92,.92],all:[1.22,1.22,1.22],fog:[.044,.035,.028],ray:1.15,bio:.25,lit:[1.24,1.0,.80],dim:[1.12,.93,.95]},
  night:{key:[1.20,1.34,1.52],above:[.30,.22,.28,.06,.06,.065],below:[.12,.40,.50,.02],fill:[.16,.25,.49],all:[.44,.60,.95],fog:[.050,.034,.026],ray:.70,bio:.95,lit:[1.02,1.04,1.],dim:[.72,.98,1.08]},
 };
 const rowsOf=(h:Hour)=>{const I=ISLE_HOURS[h],c=Object.fromEntries(Object.entries(I).filter(([k])=>k!=='elev').map(([k,v])=>[k,lin(v as string)])) as Isle,L=LIGHT[h],[s,u,a,...e]=L.above,[S,D,A,E]=L.below,all=new T.Vector3(...L.all),add=(o:T.Vector3,v:T.Vector3,k:number)=>o.addScaledVector(v,k);

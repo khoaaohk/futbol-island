@@ -32,7 +32,8 @@ ${SAND_GLSL}void main(){
   g=mix(g,co*(.42+.85*k.a)*(.8+.5*k.b),turf);
   /* what is lime or olive in the painting turns peach and rose: nothing down here is olive */
   if(on>.01){float ol=clamp((min(t.r,t.g)-t.b)*3.2,0.,1.)*smoothstep(.72,.95,t.g/max(t.r,.05));vec3 top=mix(t.rgb,t.g*mix(vec3(1.22,.66,.52),vec3(1.12,.52,.74),smoothstep(.42,.56,fam)),ol);g=mix(g,top*top*(.62+.5*k.a),on*.90);}
-  g=mix(g,mix(vec3(.30,.19,.36),vec3(.22,.24,.42),smoothstep(.40,.58,b.g))*(.55+1.*k.a)*(.8+.5*k.b),rock);
+  /* bare rock wears the reef's crusts too, in patches (a canyon's wall was one blue grey, coordinator, Dec 25 2026) */
+  g=mix(g,mix(mix(vec3(.38,.24,.37),vec3(.25,.28,.45),smoothstep(.36,.50,b.g)),co*1.35,.78*smoothstep(.49,.57,b.g+.07*lay))*(.55+1.*k.a)*(.8+.5*k.b),rock);
   ao*=1.-.34*smoothstep(.04,.30,t.a)*(1.-smoothstep(.45,.8,t.a))*flat_;
   n.xz+=(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*lean*.4;bare=1.-max(max(on,turf),rock);
   /* at night the crust lives: its tips glow rose and violet in patches that breathe slowly (a reef by night was one flat dark violet) */if(uBio>.05)alive=mix(vec3(1.,.20,.50),vec3(.34,.22,1.),smoothstep(.44,.60,fam))*pow(smoothstep(.50,1.,k.a),2.)*smoothstep(.42,.74,b.g+.06*sin(uTime*.5+q.x*.23+q.y*.17))*turf*uBio*.30;}
