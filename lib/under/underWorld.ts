@@ -21,6 +21,7 @@ import {clamAt,clamLid,findBalls,findsShape,RELIC_AT} from './finds';
 import {createBalls,createLost} from './balls';
 import {drift,LANDMARKS,type Landmark} from './landmarks';
 import {SEA_FINDS,SEA_NAMES} from './seaFinds';
+import {createBelow,LEAD,leadAt} from './lead';
 import {hasPiece} from './seaPieces';
 import {keyOf,STREAM,wanted as wantedPieces} from './stream';
 import {createSwim,edgeAt as rimAt,SWIM,type SwimEvent,type SwimInput} from './swim';
@@ -113,6 +114,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  const topAt=(x:number,z:number,gap:number)=>{const deep=gap===SUB.gap?-1.9:-1.05,high=gap===SUB.gap?SUB.rest:SWIM.rest;return Math.max(deep,Math.min(high,mineAt(x,z)+gap+.12));};
  /** The racer flies only over open water, with the island on the horizon (coast.ts). */let land:Land|null=null,leapAt=[1e9,1e9],leapOk=false;const mayLeap=()=>{if(!land)return false;if(Math.abs(S.x-leapAt[0])+Math.abs(S.z-leapAt[1])>4){leapAt=[S.x,S.z];leapOk=land.clear(S.x+ORIGIN.x,S.z+ORIGIN.z);}return leapOk;};
  /** The end of the sea answers as the island's own border does to a flyer (the same rings; owner, Dec 25 2026): at the first push, then every second and a half while you keep on. */const shield=createBoundaryFeedback(),end_={q:0,nx:0,nz:0};let endRest=0;scene.add(shield.root);
+ let leadIn=0,leadN=0;const ahead_={x:0,y:0,z:0},below_=createBelow();const lead=(dt:number)=>{if(!aim_||S.under<.4)return;leadIn-=dt;if(leadIn>0)return;leadIn=LEAD.every;if(leadAt(leadN++,S,aim_,ahead_,mineAt))motes.puff(ahead_.x,ahead_.y,ahead_.z,U.uTime.value,3,2.2,1.9);};
  const atEnd=(dt:number)=>{endRest=Math.max(0,endRest-dt);if(rimAt(LIMIT,S.x,S.z,end_),S.edge>.15/* the band where the sea turns you round (swim.ts) */&&(input.x||input.y||input.hold)&&Math.sin(S.yaw)*end_.nx+Math.cos(S.yaw)*end_.nz>.1/* only while you face it: not behind your back on the way home */&&endRest===0){endRest=1.5;shield.hit(S.x+end_.nx*2.2,S.y-1,S.z+end_.nz*2.2,-end_.nx,-end_.nz,1.3);events('edge');}shield.update(dt,!!o.reduced,camera);};
  const input:SwimInput={x:0,y:0,hold:false,rise:0,aim:0,tilt:0,boost:false},swim=createSwim({floor:mineAt,push:(p,r)=>{push(p,r);beneath(p);},vents:VENTS,limit:LIMIT,...(isle?{top:topAt,mayLeap}:{})},isle?.start??START,e=>{if(e==='leap'||e==='splash'){foam=1;foamX=S.x;foamZ=S.z;motes.puff(S.x,-.35,S.z,U.uTime.value,e==='leap'?22:36,3.4);}events(e);}),S=swim.state;let foam=0,foamX=0,foamZ=0;
  // ---- The submarine: its numbers (drive.ts) are always here, what you see of it (sub.ts) comes with the diver.
@@ -246,6 +248,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   get charge(){return charge<0?-1:passPower(charge);},
   /** The camera button. The choice holds for the whole dive. */
   nextView(){return eyes.view=nextView(eyes.view);},setView(v:EyeView){eyes.view=v;},/** Double tap: the look-round is undone. */resetView:eyes.reset,/** The way the lens looks (yaw). */get heading(){return eyes.heading;},get view(){return eyes.view;},get within(){return eyes.within;},orbit:eyes.orbit,
+  /** A named place lies far below: the Down button calls. */get deepBelow(){return below_.step(where,S.y,mineAt(S.x,S.z),S.under);},
   /** The way to a place picked on the large map (null = none). */guide(p:{x:number;z:number}|null){aim_=p?{x:p.x,z:p.z}:null;},
   /** What the map shows besides its places: the next ball to look for, and what the sonar has passed. */
   marks():SeaMark[]{const l:SeaMark[]=[];if(aim_){if(Math.hypot(aim_.x-S.x,aim_.z-S.z)<16)aim_=null;else l.push({id:'flag',kind:'flag',x:aim_.x,z:aim_.z,edge:true});}if(reefs)l.push(...reefs.marks());const inSub_=travel.goal==='sub';let m=1e9,n=-1;if(inSub_)DEEP.forEach((b,i)=>{const d=Math.hypot(b.x-S.x,b.z-S.z);if(!won[i]&&d<m){m=d;n=i;}});else catches.forEach((c,i)=>{const d=Math.hypot(c.x-S.x,c.z-S.z);if(!got.has(c.id)&&d<m){m=d;n=i;}});
@@ -258,7 +261,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   /** Pictures and tests: sit in it at once. */
   sit(){travel.cut('sub');H.here=true;H.mode='sub';world.put(S.x,S.y,S.z,S.yaw,S.pitch);inSub=1;},
   floor:mineAt,get reefs(){return reefs;},
-  step(dt:number){dt=Math.min(dt,.1);U.uTime.value+=dt;const t=U.uTime.value;if(dt>0){atEnd(dt);stream(dt);if(caved&&(input.rise??0)>0&&S.y>ceiling-.5&&travel.now!=='sub'){const w=wayOut(S.x+ORIGIN.x,S.z+ORIGIN.z);S.x+=w.x*2.6*dt;S.z+=w.z*2.6*dt;}gather(S.x,S.z);if(travel.goal!==wayWas){wayWas=travel.goal;rush.off();charge=-1;lamp=null;}if(charge>=0)charge+=dt;ping.step(dt);
+  step(dt:number){dt=Math.min(dt,.1);U.uTime.value+=dt;const t=U.uTime.value;if(dt>0){atEnd(dt);lead(dt);stream(dt);if(caved&&(input.rise??0)>0&&S.y>ceiling-.5&&travel.now!=='sub'){const w=wayOut(S.x+ORIGIN.x,S.z+ORIGIN.z);S.x+=w.x*2.6*dt;S.z+=w.z*2.6*dt;}gather(S.x,S.z);if(travel.goal!==wayWas){wayWas=travel.goal;rush.off();charge=-1;lamp=null;}if(charge>=0)charge+=dt;ping.step(dt);
     input.boost=rush.step(dt)&&travel.goal!=='swim';input.aim=eyes.turned;input.tilt=eyes.tilted;travel.step(dt);const was=craft.busy;craft.step(dt,input);if(!was&&!craft.busy)swim.step(dt,input);else{swim.still();S.boost=H.boost;}lagging+=(S.boost-lagging)*(1-Math.exp(-dt*2.4));{const was=S.surge;S.surge=Math.max(0,Math.min(1,(S.boost-lagging)*1.9));if(S.surge>.12&&was<=.12&&S.under>.4)burst(t);}motes.rush(o.reduced||S.air?0:S.boost);
     own.step(dt,travel.now==='swim'&&S.under>.3,eyes.within>.5?2.3:1.12);const b=own.state;balls.own(b.x,b.y,b.z,b.r*b.k,S.yaw,b.turn);if(b.at==='free'){if(through(1,b.x,b.y,b.z))scored(b.x,b.y,b.z);const v=Math.hypot(b.vx,b.vy,b.vz);if(v>1.6){wash-=dt*v*2.6;if(wash<0){wash=Math.max(0,wash+1);motes.puff(b.x,b.y,b.z,t,v>7?3:1,1.5,v>4?2:1);}}}
     {const g=ping.glow;U.uPing.value.set(ping.x,ping.y,ping.z,ping.r);U.uPingCol.value.set(1.1,2.7,2.6).multiplyScalar(ping.live?Math.min(1,g*1.6):0);}}

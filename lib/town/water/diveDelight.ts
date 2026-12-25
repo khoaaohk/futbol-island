@@ -34,7 +34,7 @@ export const friendRunId=(spot:string)=>`dive:${spot}:friend`;
 export const FRIEND_STICKER='Reef Pal';
 export const emoteNote=(f:DiveFriend,kind:DiveEmote)=>kind==='wave'?`You waved: ${f.name} ${f.wave}!`:`High five with ${f.name}!`;
 export const friendDoneNote=(f:DiveFriend)=>`Best friends with ${f.name}: ${FRIEND_STICKER} sticker! Players high-five to show respect: that is fair play.`;
-export const friendFarNote=(f:DiveFriend)=>`Swim closer to ${f.name} to say hi.`;
+export const friendFarNote=(_f:DiveFriend)=>'Swim closer to say hi.';
 /** The emote's envelope (0..1) at t s: up quickly, held, down at the end. */
 export const emoteAmount=(t:number)=>t<0||t>EMOTE.dur?0:Math.min(1,t/.18,(EMOTE.dur-t)/.3);
 
