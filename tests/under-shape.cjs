@@ -38,4 +38,8 @@ ok('no shader of the sea hides one of its own functions behind a variable of the
   for(const [,name] of c.matchAll(/\b(?:float|vec[234]|void|mat[234])\s+(\w+)\s*\([^;{)]*\)\s*\{/g)){if(name==='main')continue;for(const d of c.matchAll(new RegExp('(?:\\b(?:float|int|bool|vec[234])\\s+|,)'+name+'\\s*(?==[^=]|[,;])','g'))){
    let deep=0,e=d.index+d[0].length;for(;e<c.length;e++){if(c[e]==='{')deep++;else if(c[e]==='}'&&--deep<0)break;}assert(!new RegExp('\\b'+name+'\\s*\\(').test(c.slice(d.index+d[0].length,e)),'a variable hides the function '+name+' where it is called');}}}
  assert(ground>0,'the ground was not looked at');});
+ok('the hem of a floor piece looks outward on all four sides, so no gap shows between two pieces',()=>{const G=load('lib/under/ground.ts');for(const id of ['1_-5','1_-4']){const [i,j]=id.split('_').map(Number),b=fs.readFileSync(path.join(base,'public/under/'+id+'.bin')),p=T.decodePiece(i,j,b.buffer.slice(b.byteOffset,b.byteOffset+b.length)),g=G.groundGeometry(p),q=g.getAttribute('position').array,x=g.getIndex().array,n=p.n,side=n*p.step,X=q[0],Z=q[2],seen=[0,0,0,0];
+ for(let k=0;k<x.length;k+=3){const [a,c,d]=[0,1,2].map(o=>[0,1,2].map(e=>q[x[k+o]*3+e])),u=c.map((v,e)=>v-a[e]),w=d.map((v,e)=>v-a[e]),N=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];if(k<n*n*6){assert(N[1]>0,'the floor looks down');continue;}
+  const all=(e,v)=>[a,c,d].every(o=>Math.abs(o[e]-v)<.01),s=all(2,Z)?0:all(2,Z+side)?1:all(0,X)?2:all(0,X+side)?3:-1;assert(s>=0,'a hem triangle is not on a side');const out=[-N[2],N[2],-N[0],N[0]][s];assert(out>0,'side '+s+' of '+id+' looks inward');seen[s]++;}
+ assert.deepEqual(seen,[n*2,n*2,n*2,n*2]);}});
 if(bad){console.log('\n'+bad+' failed');process.exit(1);}console.log('all ok');

@@ -49,7 +49,7 @@ ${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
 const grids=new Map<number,T.BufferAttribute>();
 function gridIndex(n:number){let g=grids.get(n);if(!g){const w=n+1,a=new Uint16Array(n*n*6);let k=0;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*w+i;a[k++]=q;a[k++]=q+w+1;a[k++]=q+1;a[k++]=q;a[k++]=q+w;a[k++]=q+w+1;}
  // the hem: each side goes 3 m down, so two pieces of different fineness never show a gap
- const hem=new Uint16Array(n*4*6);let h=0;const base=w*w;for(let s=0;s<4;s++)for(let i=0;i<n;i++){const top=(t:number)=>s===0?t:s===1?n*w+t:s===2?t*w:t*w+n,a0=top(i),a1=top(i+1),b0=base+s*w+i;for(const v of [a0,b0,a1,a1,b0,b0+1])hem[h++]=v;}
+ const hem=new Uint16Array(n*4*6);let h=0;const base=w*w;for(let s=0;s<4;s++)for(let i=0;i<n;i++){const top=(t:number)=>s===0?t:s===1?n*w+t:s===2?t*w:t*w+n,a0=top(i),a1=top(i+1),b0=base+s*w+i;/* it looks outward on all four sides: two of them were wound the other way round, never drawn, and there the gap showed as a thin dark line */for(const v of s===1||s===2?[a0,b0,a1,a1,b0,b0+1]:[a0,a1,b0,a1,b0+1,b0])hem[h++]=v;}
  const all=new Uint16Array(a.length+hem.length);all.set(a);all.set(hem,a.length);g=new T.BufferAttribute(all,1);grids.set(n,g);}return g;}
 /** `into` = a piece that was taken away: its buffers are used again, so nothing new is made while you travel. */
 export function groundGeometry(p:Piece,into?:T.BufferGeometry){
