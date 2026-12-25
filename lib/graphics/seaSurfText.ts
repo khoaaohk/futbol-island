@@ -72,7 +72,7 @@ D*=1.-min(D*.025,1.)*(1.1*s.b-.55-.14*wp);
 /* a patch of reef: the painted coral (surfPaint.ts) in place of the small ripples, never both */vec3 rf=vec3(.3);float cor=.55;
 if(byDeck)r1.xyz=lc.bgg;else if(R>2.1&&pxS<.7){rf=textureGrad(uSfBed,(vWaterXZ+.7*(a.xy-.5))*.029,gx*.029,gy*.029).rgb;rf*=rf;float lum=dot(rf,vec3(.33)),far=max(smoothstep(.3,.7,pxS),smoothstep(.20,.07,sfV.y));/* seen low along the water the painted corals drew out into pink streaks *//* only the coral darkens (the ripples of the sand between read as rings from the air); its colour goes over from rose and gold to violet, garden by garden */cor=mix(smoothstep(.5,.36,lum),.55,far);R+=.55*(.3-lum)*(1.-far);rf=mix(mix(vec3(lum),rf,1.35)*mix(vec3(3.1,.72,.72),vec3(2.5,.62,1.35),.5+.5*sin(vWaterXZ.x*.043+2.*sin(vWaterXZ.y*.037))),rf*0.+.3,far);}else if(cap>.12&&pxS<.12){vec4 k=textureGrad(uSeaFoam,lq*.8,gx*.25,gy*.25);r1.yz=mix(vec2(k.b,k.r*1.3-.25),r1.yz,smoothstep(.04,.12,pxS));}else if(pxS<.12&&d>.8&&uWaterDetail>.5){/* long brushed strokes, 16 m by 4.5 m, as on the surf's water */const mat2 B=mat2(.0604,-.0570,.0162,.2125);r1=mix(textureGrad(uSfRip,B*vWaterXZ+uWaterTime*vec2(${w(.055)},${w(.07)}),B*gx,B*gy),r1,smoothstep(.04,.12,pxS));}
 /* over the shelf the water lies glassy (Dec 24, the owner's flight pictures: strokes hid the floor); the open sea keeps its swell */float out0=clamp(dd*.009-2.07,0.,1.),keep=rough*min(.45+.024*d,1.)*(.42+.58*out0),sfH=((a.b-.42)*.85+(b2.b-.4)*.5)*keep;
-vec2 sfW=(${back(0)}*(a.xy-.5)*${SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${SEA_LAYERS[1][3]})*keep,sfR=(r1.xy-.5)*.42;
+vec2 sfW=(${back(0)}*(a.xy-.5)*${SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${SEA_LAYERS[1][3]})*keep,sfR=(r1.xy-.5)*vec2(.4,1.3);/* steep across a stroke, easy along it */
 vec3 k=smoothstep(vec3(5.,30.,225.),vec3(26.,120.,320.),vec3(D));
 vec3 low=mix(mix(mix(uSf[21],uSf[2],k.x),uSf[1],k.y),uSf[0],k.z);
 if(R>2.1&&k.z<1.)low*=1.-(vec3(.48,.74,.50)-rf*vec3(2.3,1.,1.15))*((.92-.92*k.z)*smoothstep(2.28,2.56,R)*cor);
@@ -103,13 +103,13 @@ export const SURF_OVER=`float swimFoam=0.,sfA=0.,fo=gSea.x;
 {float el=max(sfV.y,0.),fl=1.-el,face=dot(sfW+sfR*.6,sfV.xz),sunny=-dot(sfW+sfR,uSf[15].xy),wv=gSea.y-gSea.z;
 vec3 c=outgoingLight;float shade=smoothstep(.03,.16,face),gleam=smoothstep(.02,.15,.7*sunny-.5*face+.10*sfH);
 c*=1.-.24*shade-.16*gSea.z;c=mix(c,uSf[17],.17*gSea.y);
-float fr=fl*fl*fl;fr=.03+.55*fr*fl*(1.-.45*calm);c=mix(c,mix(uSf[19],uSf[5],.5*el),min(fr*(uSf[22].x+uSf[22].y*gleam-.3*shade),.75));c+=uSf[17]*(gleam*(.2+.4*r1.b));/* the low sun, or the day's, caught on a stroke */
+float fr=fl*fl*fl;fr=.03+.55*fr*fl*(1.-.45*calm);c=mix(c,mix(uSf[19],uSf[5],.5*el),min(fr*(uSf[22].x+uSf[22].y*gleam-.3*shade),.75));c+=uSf[17]*(gleam*.42);/* the low sun, or the day's, caught on a stroke */
 float sp=0.;if(uSunGlitter>0.){float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001);if(az>.55){float wide=mix(.010,.075,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
 float gr=.50*b2.b+.10*a.b+.95*r1.b-.24-1.2*face;sp=min(lane*1.25,1.)*mix(smoothstep(.80-.19*lane,.84-.17*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see)*max(out0,.22);c+=uSf[6]*(sp*.75+lane*.12);}}
 cap=smoothstep(.34,.50+min(pxS*.3,.3),cap*(.62+.76*r1.b));fo=max(fo,cap*.85);
 if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaN*9.));fo=max(fo,smoothstep(1.-l,1.12-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
 c=mix(c,mix(uSf[18],uSf[7],smoothstep(.10,.75,max(gSea.w,cap*(.15+1.2*r1.g)))),fo*.95);
-sfA=max(max(max(fr,sp),gleam*.34),max(min(abs(wv)*.12,.2),min(1.6-sfV.y*9.,1.)));
+sfA=max(max(max(fr,sp),.42*max(gleam,shade)),max(min(abs(wv)*.12,.2),min(1.6-sfV.y*9.,1.)));
 c=mix(c,uSf[13],(1.-exp(-sfL*uSf[12].y))*(.12+.65*fl));
 outgoingLight=c;}`;
 /** Far out the sea goes over into the sky's own horizon colour (the scene background, as the fog has it on the screen), before the sheet or the far plane ends. By depth, not distance: a straight horizon. */
