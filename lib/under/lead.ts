@@ -2,7 +2,7 @@
  * The way to a place you picked on the large map, in the water itself: small clouds of bubbles run ahead of you towards it (the round map keeps
  * its flag). And: is something worth seeing far below you? Pure (no three.js, no DOM, no clock).
  */
-export const LEAD={/** Seconds between two clouds. */every:.42,near:4,far:10,step:1.5,/** Never further to the side than this (rad): a place behind you calls from the edge of the picture. */side:.62,/** Here the place itself is in sight. */there:16} as const;
+export const LEAD={/** Seconds between two clouds. */every:.28,near:4,far:10,step:1.5,/** Never further to the side than this (rad): a place behind you calls from the edge of the picture. */side:.62,/** Here the place itself is in sight. */there:16} as const;
 /** Where the next cloud rises: `n` counts them, `out` = local metres. False = you are there. */
 export function leadAt(n:number,s:{x:number;y:number;z:number;yaw:number},to:{x:number;z:number},out:{x:number;y:number;z:number},floor:(x:number,z:number)=>number,/** Half the width of the picture (rad): narrow on an upright phone. */half=9){
  const side=Math.min(LEAD.side,half*.62),dx=to.x-s.x,dz=to.z-s.z,d=Math.hypot(dx,dz);if(d<LEAD.there)return false;let a=Math.atan2(dx,dz)-s.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));a=s.yaw+Math.max(-side,Math.min(side,a));

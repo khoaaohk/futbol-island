@@ -88,12 +88,13 @@ export function createSchool(o:LifeOptions&{kind:FishKind;/** How far round `at`
   const w=W.speed/Math.max(R,1),a=t*w+seed,cx=at[0]+Math.cos(a)*R,cz=at[2]+Math.sin(a)*R*.75,cy=at[1]+Math.sin(a*1.7)*.5,hx=-Math.sin(a),hz=Math.cos(a)*.75,hl=len(hx,hz)||1,fx=hx/hl,fz=hz/hl;
   // out of sight: the school stands still and nothing is worked out
   const c=c0.value,away=len(cx-c.x,cy-c.y,cz-c.z)-R*.1>W.see+W.r[0]*2;if(away){h.mesh.visible=false;return;}
+  /* they keep out of the line from the lens to you, too: a big fish there hid the player */const lx=c.x-p.x,ly=c.y-p.y,lz=c.z-p.z,l2=lx*lx+ly*ly+lz*lz,lens=l2>.01&&l2<81;
   const home=k==='clown';for(let i=0;i<n;i++){const j=i*N,s=hash(i*5.1+seed);let ox=F[j+9],oy=F[j+10],oz=F[j+11];
    if(home){const b=t*(.35+.4*s)+i*2.1;ox=Math.cos(b)*W.r[0]*(.5+.6*s);oz=Math.sin(b*1.13)*W.r[0]*(.5+.6*s);oy=.12+W.r[1]*(.5+.5*Math.sin(b*1.7+i));}
    const wob=.25*W.r[1];let tx=cx+(home?ox:fx*oz+fz*ox)+wob*Math.sin(t*.6+i*1.9),ty=cy+oy+wob*.7*Math.sin(t*.5+i*2.7),tz=cz+(home?oz:fz*oz-fx*ox)+wob*Math.cos(t*.55+i*1.3);
    // a parrotfish goes down now and then to bite the coral
    if(k==='parrot'){const nib=ease(.80,.95,Math.sin(t*.35+i*2.2));if(nib>0){const low=floor(tx,tz);if(low>-900)ty+=(low+.28-ty)*nib*(ty-low<6?1:0);}}
-   if(dt>0){let vx=(tx-F[j])*1.1+(home?0:fx*W.speed),vy=(ty-F[j+1])*1.1,vz=(tz-F[j+2])*1.1+(home?0:fz*W.speed);const dx=F[j]-p.x,dy=F[j+1]-p.y,dz=F[j+2]-p.z,d=len(dx,dy,dz)||1,fear=1-ease(W.flee*.35,W.flee,d);
+   if(dt>0){let vx=(tx-F[j])*1.1+(home?0:fx*W.speed),vy=(ty-F[j+1])*1.1,vz=(tz-F[j+2])*1.1+(home?0:fz*W.speed);const u=lens?clamp(((F[j]-p.x)*lx+(F[j+1]-p.y)*ly+(F[j+2]-p.z)*lz)/l2,0,1):0,dx=F[j]-p.x-lx*u,dy=F[j+1]-p.y-ly*u,dz=F[j+2]-p.z-lz*u,d=len(dx,dy,dz)||1,fear=1-ease(W.flee*.35,W.flee,d);
     if(fear>0){const q=fear*(home?1.6:5)/d;vx+=dx*q;vy+=dy*q*.7;vz+=dz*q;}
     const lim=W.speed*(home?1.6:2)+fear*3.4,v=len(vx,vy,vz);if(v>lim){const q=lim/v;vx*=q;vy*=q;vz*=q;}
     const e=1-Math.exp(-dt*(2.2+fear*6));F[j+3]+=(vx-F[j+3])*e;F[j+4]+=(vy-F[j+4])*e;F[j+5]+=(vz-F[j+5])*e;F[j]+=F[j+3]*dt;F[j+1]=Math.min(-.35,F[j+1]+F[j+4]*dt);F[j+2]+=F[j+5]*dt;/* the floor under it: asked again every 15 cm (sooner where it is close), not in every picture */const ax=F[j]-F[j+13],az=F[j+2]-F[j+14];if(ax*ax+az*az>(F[j+1]-F[j+15]<.8?.0025:.0225)){F[j+13]=F[j];F[j+14]=F[j+2];F[j+15]=floor(F[j],F[j+2]);}const low=F[j+15]+size*.32;if(F[j+1]<low)F[j+1]=low;
