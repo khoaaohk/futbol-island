@@ -118,8 +118,8 @@ uniform vec3 uSf[23];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFr
 const float RY=${UW_SURFACE.toFixed(3)};
 /** 1 at sunset (uSf[12].x = calm: 0 day, .5 sunset, .75 night). */
 float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));} float DK;/* set once at the top of main */
-/** The light net the waves throw on the bed: two slow copies of one picture, bright where both have a line. */
-float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,a=texture2D(uFroth,q+t*vec2(.012,.008)).a,b=texture2D(uFroth,vec2(q.y,-q.x)*.83+t*vec2(-.010,.012)).a;return min(a,b)*1.7+min(max(a,b),.4)*.34;}
+/** The light net the waves throw on the bed, as the surf has it (owner, Dec 24 2026: "needs to look like the surf"): one net of thin bent lines, pushed about by a slow second read. Two nets laid over each other left only blobs. */
+float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,g=texture2D(uFroth,vec2(q.y,-q.x)*.43+t*vec2(-.010,.012)).g,a=texture2D(uFroth,q+(g-.5)*vec2(.16,-.12)+t*vec2(.012,.008)).a;return smoothstep(.08,.80,a)*(.55+.7*g);}
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
 vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.26,.050,.030),vec3(.27,.062,.035),DK)*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.95,1.25),vec3(1.,.95,1.1),DK);}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
