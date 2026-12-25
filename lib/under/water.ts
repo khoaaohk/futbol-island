@@ -136,7 +136,8 @@ const wideNet=(at:string)=>/* glsl */`float lightNet(vec3 p){${at}
  return (dot(vec2(a.r,c.r),vec2(a.r,c.r))*3.12+a.r*c.r*4.14)*(.35+1.05*smoothstep(.72,1.28,a.g+c.g));}
 `,NEAR=NET_GLSL.slice(NET_GLSL.indexOf('/** Things close to the glass'),NET_GLSL.indexOf('/** The waves let the sun through')),
  SOFT_NET=wideNet('vec2 q=vNetQ.xy,wob=vNetQ.zw;')+NEAR,OPEN_NET=wideNet('vec2 q=p.xz-uSlant*p.y,wob=vec2(sin(q.y*.9+uTime*.9),cos(q.x*.8-uTime*.8))*.10;').replace(/;}\n$/,'*exp(p.y*.085);}\n')+NET_GLSL.slice(NET_GLSL.indexOf('/** Things close to the glass'));
-export const WATER_GLSL=(rays=3,soft:Soft=false)=>/* glsl */`${soft?LIGHT_VARY(soft==='beam'):''}
+/** `lamps` = false: for what no lamp reaches. The three questions whether one is lit cost the floor 4 % of the drawing time with none lit (Dec 25 2026). */
+export const WATER_GLSL=(rays=3,soft:Soft=false,lamps=true)=>/* glsl */`${soft?LIGHT_VARY(soft==='beam'):''}
 uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uSide,uRayC,uAbove,uBelow,uFog,uDiver;uniform float uTime,uRay,uSight;uniform vec4 uLampAt,uPool,uPing;uniform vec3 uLampCol,uPoolCol,uPingCol,uKey,uFill,uLightC;uniform float uFloor;uniform vec2 uSlant,uOutDir;uniform vec3 uOutCol;uniform sampler2D uTex;
 ${TINT}
 ${raysPixel(rays,soft)}// A faint ray is lit water, a strong one the sun's own gold (straight from teal to gold everything between was a dusty grey). The ground and the water behind it have to do the same, or the far ground shows its edge.
@@ -163,7 +164,7 @@ ${soft==='beam'?/* glsl */`vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
  l+=sun*b*(.36+1.97*gNet*smoothstep(-.25,.35,nl))*mix(ao,1.,.35);
  l+=uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-n.y)*${BOUNCE})*(.35+.65*ao);
  l+=vec3(.66,.47,.43)*(.38+.62*uFill)*((exp(-distance(p,uCam)*.055)*(1.-fade.r)))*(.45+.55*max(n.y*.4+.6,0.))*ao;
-`} ${soft==='beam'?'':LAMPS('l')}
+`} ${soft==='beam'||!lamps?'':LAMPS('l')}
  vec3 c=alb*l;return max(vec3(0.),mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.18));}
 #include <common>
 `.replace('#include <common>','');

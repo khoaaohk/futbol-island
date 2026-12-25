@@ -91,7 +91,7 @@ export function createField(U:WaterUniforms,rays:number,shapes=whole(fieldShapes
  const group=new T.Group(),plain=thingMaterial(U,rays),lace=thingMaterial(U,rays,{lace:true}),glow=glowMaterial(U),kGlow=kindOf('glow'),kFan=kindOf('fan'),batches:(Batch|null)[][]=[];group.name='under-field';
  const hues=HUES.map(h=>{const c=new T.Color(h);return[c.r*255,c.g*255,c.b*255] as const;});
  KINDS.forEach((k,i)=>{const row:(Batch|null)[]=[null,null];for(const lod of [0,1] as const){if(lod===0&&k.near===0)continue;
-  const max=lod?(k.id==='kelp'?450/* (340 until its curtains of Dec 25 2026) 230 were not enough in the thick of the Kelp Forest: which ones were left out changed with every turn, 20 m off in the middle of the picture */:k.id==='grass'||k.id==='buds'?230:160):k.id==='kelp'?26:32,geo=shapes.get(k.id+lod)!;
+  const max=lod?(k.id==='kelp'?450/* (340 until its curtains of Dec 25 2026) 230 were not enough in the thick of the Kelp Forest: which ones were left out changed with every turn, 20 m off in the middle of the picture */:k.id==='grass'||k.id==='buds'?230:160):k.id==='kelp'?40:32,geo=shapes.get(k.id+lod)!;
   const p=new Float32Array(max*4),r=new Float32Array(max*4),a=new Uint8Array(max*4),b=new Uint8Array(max*4),at=(n:string,v:Float32Array|Uint8Array,s:number)=>{const q=new T.InstancedBufferAttribute(v,s,v instanceof Uint8Array);q.setUsage(T.DynamicDrawUsage);geo.setAttribute(n,q);};
   at('iP',p,4);at('iR',r,4);at('iA',a,4);at('iB',b,4);geo.instanceCount=0;const mesh=new T.Mesh(geo,i===kGlow?glow:i===kFan?lace:plain);mesh.frustumCulled=false;mesh.visible=false;mesh.name='under-'+k.id+lod;group.add(mesh);
   row[lod]={mesh,geo,p,r,a,b,max,n:0,big:0,loud:0,tris:geo.index!.count/3};}batches.push(row);});
