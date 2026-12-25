@@ -87,6 +87,15 @@ export function placeThings(i:number,j:number):Thing[]{
   out.push({kind:GARDEN,a:q.seed%LOOKS_N,b:0,x:px,z:pz,y:-seaDepthAt(q.x,q.z),yaw:(q.seed%64)/64*6.283185,tx:0,tz:0,s:1,st:1});}
  const inPlot=(x:number,z:number,m:number)=>plots.some(q=>Math.abs(q.x-x)<m&&Math.abs(q.z-z)<m&&Math.hypot(q.x-x,q.z-z)<m);
 
+ // 1d. Gardens where there was only sand (owner, Dec 24 2026: "a beautiful place to explore", and "some areas where it's just flat sand"): one line of the file each.
+ const ran=(a:number,b:number,c:number)=>{let h=Math.imul(a+400,374761393)^Math.imul(b+400,668265263)^Math.imul(c,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
+ const islet=(x:number,z:number,seed:number,look:number)=>{const px=x-x0,pz=z-z0;if(px<REACH+.2||pz<REACH+.2||px>PIECE-REACH-.2||pz>PIECE-REACH-.2||inPlot(x,z,2*REACH+2.5)||!clear(x-ORIGIN.x,z-ORIGIN.z,REACH*.75)||onLand(x,z))return;for(const [a,b] of [[0,0],[5,0],[-5,0],[0,5],[0,-5]])if(reefShare(x+a,z+b)>.05||caveHill(x+a,z+b)>.02||caveAt(x+a,z+b).k<1.6||nookAt(x+a,z+b).crown<9)return;
+  plots.push({x,z,r:0});out.push({kind:GARDEN,a:look%LOOKS_N,b:0,x:px,z:pz,y:-seaDepthAt(x,z),yaw:(seed%64)/64*6.283185,tx:0,tz:0,s:1,st:1});};
+ // at the foot of both walls of a canyon, the colours changing along the way; the lane in the middle stays free to swim
+ CANYONS.forEach((p,n)=>{const c=Math.cos(p.yaw),s=Math.sin(p.yaw),step=p.id==='trench'?19:12.5;for(let k=0,u=-p.rx*.84;u<p.rx*.84;u+=step,k++)for(const side of [-1,1]){if(ran(k,side,n+11)<.18)continue;const v=side*(9.6+2.4*ran(k,side,n+21))+9*Math.sin(u*.045+p.x),U=u+(ran(k,side,n+31)-.5)*5,x=p.x+U*s+v*c,z=p.z+U*c-v*s;if(inside(x,z)&&seaDepthAt(x,z)>13)islet(x,z,Math.floor(ran(k,side,n+41)*64),Math.floor(k/3)+(side>0?0:2));}});
+ // on the plains: in loose groups, with wide bare sand between them
+ const FAR=27;for(let J=Math.floor(z0/FAR);J<=Math.floor((z0+PIECE)/FAR);J++)for(let I=Math.floor(x0/FAR);I<=Math.floor((x0+PIECE)/FAR);I++){if(ran(I,J,1)>.52)continue;const x=(I+.18+.64*ran(I,J,2))*FAR,z=(J+.18+.64*ran(I,J,3))*FAR;if(!inside(x,z)||z<SURF_Z+30||hills(x,z,88,141)<-.12)continue;const d=seaDepthAt(x,z);if(d<9.5||d>34)continue;floorNormalAt(x,z,nor);if(1-nor[1]>.06||placeMask(DUNES,x,z)>.08||placeMask(KELP,x,z)>.05||CANYONS.some(p=>placeMask(p,x,z)>.03))continue;const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+12&&Math.abs(P.v)<PITCH.w+24)continue;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.5)continue;islet(x,z,Math.floor(ran(I,J,4)*64),Math.floor(ran(I,J,5)*60));}
+
  // 2. The slopes and the open floor: rocks in families, plants thinning out with depth, stars on bare sand.
  const cell=2.4;for(let gz=0;gz<PIECE;gz+=cell)for(let gx=0;gx<PIECE;gx+=cell){const x=x0+gx+r()*cell*.9,z=z0+gz+r()*cell*.9,a=r(),b=r(),c=r();if(z<SURF_Z+16)continue;const d=seaDepthAt(x,z);if(d<2.2||beach.length&&nearBeach(x,z)||plots.length&&inPlot(x,z,6.4))continue;
   const lx=x-ORIGIN.x,lz=z-ORIGIN.z;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.24)continue;const share=reefShare(x,z);if(share>.30)continue;/* the reefs grow by themselves (gardens.ts) */
@@ -103,7 +112,7 @@ export function placeThings(i:number,j:number):Thing[]{
   if(glow>.2){if(a<.60*glow&&free(x,z,.15)){put(b<.62?'glow':b<.8?'lettuce':'fan',x,z,.9+c*.95,b<.62?(c<.55?H.glow:H.glowViolet):of([H.pink,H.lilac,H.sky,H.teal]),H.lilac);}continue;}
   // slopes and floor: small groups with room between them; one colour family a place
   /* the plains: flat sand, bare as the owner asked; a shell, a star, now and then a ribbon of sea grass */if(near<.05&&steep<.10&&wood<.1){if(a<.012)put(b<.62?'shell':'star',x,z,1+c*.7,b<.62?(c<.5?H.bone:H.peach):of([H.orange,H.rose]),H.rose);else if(d<17&&Math.abs(hills(x,z,34,91))<.045&&hills(x,z,60,17)>.12&&a<.5&&share<.02)put('grass',x,z,1.4+c*.8,r()<.6?H.kelp:H.lime,H.kelp);else if(a>.9988)put('spar',x,z,.9+c*.6,0,0,{sink:.12});continue;}
-  const u=Math.floor(x/15),v=Math.floor(z/15),w0=Math.sin(u*91.7+v*47.3)*9631.7,G=GARDENS[Math.floor((w0-Math.floor(w0))*7.99)],dens=.06+.24*sm(19,24,d)+.20*near+.30*sm(.04,.16,steep)+.34*sm(.25,.75,pt);if(a>dens*.62||!free(x,z,.5)){if(wood>.4&&b<.5)put(b<.3?'grass':'lettuce',x,z,.9+c*.6,b<.3?H.lime:of([H.teal,H.violet,H.gold]),H.kelp);
+  const u=Math.floor(x/15),v=Math.floor(z/15),w0=Math.sin(u*91.7+v*47.3)*9631.7,G=GARDENS[Math.floor((w0-Math.floor(w0))*7.99)],dens=.06+.24*sm(19,24,d)+.20*near+.30*sm(.04,.16,steep)+.34*sm(.25,.75,pt);if(a>dens*.62||!free(x,z,.5)){if(wood>.4&&b<.5)put(b<.3?'grass':'lettuce',x,z,.9+c*.6,b<.3?H.lime:of([H.violet,H.pink,H.rose]),b<.3?H.kelp:H.lilac);
    // the open sand: ribbons of sea grass, families of stones, shells and stars, now and then a piece of an old boat
    else if(steep<.10&&clear(lx,lz,.4)){const band=Math.abs(hills(x,z,34,91)),fam=hills(x,z,19,133);if(d<19&&band<.075&&hills(x,z,60,17)>-.25){if(b<.54)put('grass',x,z,1.5+c*.9,r()<.6?H.kelp:H.lime,H.kelp);}
     else if(fam>.55&&b<.22&&free(x,z,.1)){if(b<.13)put('rock',x,z,.45+c*c*1.5,H.teal,H.violet,{sink:.16});else put(b<.17?G.b:'fan',x,z,.8+c*.6,b<.17?G.cb:deep_(d,G),G.hb);}
@@ -145,10 +154,13 @@ export function placeThings(i:number,j:number):Thing[]{
 
 export type Baked={bytes:ArrayBuffer;things:number};
 /** `n` = steps along a side (64 near a reef, 32 on the open floor). */
+/** How much of each corner is reef, without the weak tails: where nothing firmer than half a reef stood near, the painted corals lay on the bare sand like a smear (the owner's picture of Dec 24 2026). */
+export function firmReef(x0:number,z0:number,st:number,n:number){const R=Math.ceil(4.5/st),w=n+1+2*R,raw=new Float32Array(w*w),row=new Float32Array(w*w),o=new Float32Array((n+1)*(n+1));for(let b=0;b<w;b++)for(let a=0;a<w;a++)raw[b*w+a]=reefShare(x0+(a-R)*st,z0+(b-R)*st);
+ for(let b=0;b<w;b++)for(let a=0;a<=n;a++){let m=0;for(let q=0;q<=2*R;q++)m=Math.max(m,raw[b*w+a+q]);row[b*w+a]=m;}for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){let m=0;for(let q=0;q<=2*R;q++)m=Math.max(m,row[(b+q)*w+a]);o[b*(n+1)+a]=raw[(b+R)*w+a+R]*sm(.55,.80,m);}return o;}
 export function bakePiece(i:number,j:number,n:number):Baked{
  const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),T0=placeThings(i,j),nor:[number,number,number]=[0,1,0];
  for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
- const shade=new Float32Array((n+1)*(n+1)),share=new Float32Array((n+1)*(n+1));for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const k=b*(n+1)+a;share[k]=reefShare(x0+a*st,z0+b*st);g[k*3+1]=Math.round(share[k]*31)/31*255;}
+ const firm=firmReef(x0,z0,st,n),shade=new Float32Array((n+1)*(n+1)),share=new Float32Array((n+1)*(n+1));for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const k=b*(n+1)+a;share[k]=firm[k];g[k*3+1]=Math.round(share[k]*31)/31*255;}
  // what will grow when the piece is read, so that it has its shade here
  const lines:Line[]=T0.filter(t=>t.kind===GARDEN).map(t=>({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255})),P:Piece={i,j,n,x0,z0,step:st,h,ground:g,things:new DataView(new ArrayBuffer(0)),count:0,bytes:0},grown=[...T0.filter(t=>t.kind!==GARDEN),...whole(growAll(P,lines)).map(q=>({...q,soft:1}))];for(const t of grown){const k=KINDS[t.kind],R=k.r*t.s*1.2+st*.5,w=(k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:.30)*('soft' in t?.62:1);
   for(let b=Math.max(0,Math.floor((t.z-R)/st));b<=Math.min(n,Math.ceil((t.z+R)/st));b++)for(let a=Math.max(0,Math.floor((t.x-R)/st));a<=Math.min(n,Math.ceil((t.x+R)/st));a++){const q=Math.hypot(a*st-t.x,b*st-t.z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+w*(1-q*q));}}

@@ -1,7 +1,7 @@
 /** The sea floor you see: one mesh a piece, made from the piece's ready heights. Sand, rock and living crust are painted by the shader. */
 import * as T from 'three';
 import {depthOf,type Piece} from './tile';
-import {FINISH,LIGHT_CORNER,WATER_GLSL,glColor,type WaterUniforms} from './water';
+import {FINISH,LIGHT_CORNER,SAND_GLSL,WATER_GLSL,type WaterUniforms} from './water';
 import {ORIGIN} from './stretch';
 
 export function groundMaterial(U:WaterUniforms,rays:number){return new T.ShaderMaterial({uniforms:U,vertexShader:'uniform float uTime;'+LIGHT_CORNER+/* glsl */`
@@ -10,7 +10,7 @@ fragmentShader:WATER_GLSL(rays,0,true)+/* glsl */`
 varying vec3 vP,vN,vG;
 uniform sampler2D uCarpet;uniform vec4 uShade;uniform float uBio;
 uniform sampler2D uReefTop;
-void main(){
+${SAND_GLSL}void main(){
  vec2 q=vP.xz;vec4 a=texture2D(uTex,q*.043),b=texture2D(uTex,mat2(.8,.6,-.6,.8)*q*.13),c=vec4(.5);/* the grain of the sand and of its torn edges: not in the middle of a reef, where nothing of it shows */if(vG.g<.86)c=texture2D(uTex,q*.37);
  float grain=c.a,rip=b.b,cloud=a.g,deep=-vP.y;vec3 n=normalize(vN);
  // the duck dive's floor (lib/surf/duckWorld.ts): pale warm sand in soft ridges, the painted reef lying on it in patches with soft edges, open lanes of sand between them
@@ -36,11 +36,11 @@ void main(){
   ao*=1.-.34*smoothstep(.04,.30,t.a)*(1.-smoothstep(.45,.8,t.a))*flat_;
   n.xz+=(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*lean*.4;bare=1.-max(max(on,turf),rock);
   /* at night the crust lives: its tips glow rose and violet in patches that breathe slowly (a reef by night was one flat dark violet) */if(uBio>.05)alive=mix(vec3(1.,.20,.50),vec3(.34,.22,1.),smoothstep(.44,.60,fam))*pow(smoothstep(.50,1.,k.a),2.)*smoothstep(.42,.74,b.g+.06*sin(uTime*.5+q.x*.23+q.y*.17))*turf*uBio*.30;}
- // far down the sand wears the water's own blue (its warm tone turns grey in blue light): clear aqua on the backs of the ripples, deeper between them, and wide fields of light
- float blue=smoothstep(10.,23.,deep)*bare,back=mix(.5,smoothstep(.22,.78,rip*.62+a.b*.38),(1.-smoothstep(.03,.20,1.-n.y))*(.26+.60*smoothstep(.42,.64,cloud)));/* ripples in fields, smooth sand between them: everywhere alike they were a zebra's stripes */
- if(uPoolCol.g>.004){/* a lamp's light has not come down through the water: in it the sand is its own rosy cream again (it was lime) */vec3 e=vP-uPool.xyz;blue*=1.-.88*exp(-dot(e,e)*uPool.w*.8);}
+ // where the sun comes through, and on the backs of the ripples, the sand is warm; in the shade between it wears the water's blue (ripples in fields, smooth sand between them: everywhere alike they were a zebra's stripes)
+ float back=mix(.5,smoothstep(.22,.78,rip*.62+a.b*.38),(1.-smoothstep(.03,.20,1.-n.y))*(.26+.60*smoothstep(.42,.64,cloud))),lit=clamp(smoothstep(.36,1.02,vFade.w)+(back-.5)*.70*smoothstep(5.,14.,deep),0.,1.);
+ if(uPoolCol.g>.004){/* a lamp's light has not come down through the water: in it the sand is its own rosy cream again (it was lime) */vec3 e=vP-uPool.xyz;lit=mix(lit,1.,.88*exp(-dot(e,e)*uPool.w*.8));}
  n=normalize(n);
- float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao);tone=mix(tone,mix(vec3(.46,.88,1.02),vec3(.74,1.18,1.16),back)*(.74+.40*gSun),blue);l=l*tone*(1.-.52*roof)+alive;
+ float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao);l=l*mix(tone,sandTone(deep,lit),bare)*(1.-.52*roof)+alive;
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 
 const grids=new Map<number,T.BufferAttribute>();

@@ -1,3 +1,4 @@
+import {ISLE_HUES} from './isleHues';
 /** The things that grow and lie on the sea floor, by number (the pieces store the number). `see` = how far they are drawn (m),
  *  `near` = under this distance the full model is used, `r` = how wide one is at scale 1. No three.js: the bake reads this too. */
 export const KINDS=[
@@ -9,8 +10,11 @@ export const KINDS=[
 ] as const;
 export type KindId=(typeof KINDS)[number]['id'];
 export const kindOf=(id:KindId)=>KINDS.findIndex(k=>k.id===id);
-/** Strong clear colours; a piece stores two of them per plant. */
-export const HUES=['#f0566b','#f58a45','#f2b844','#f08cc4','#b283ec','#6f62dd','#2fbfae','#45a6ea','#e24a8c','#f5dc85','#8ccf62','#ff9478','#f6ead6','#4f9a48','#3f9f78','#5fffe0','#a97bff','#8f7fd0','#f0906e','#e6d3b0'] as const;
+/** A piece stores two of these numbers per plant. The corals wear the island's own paints (reefTropical.ts, through isleHues.ts), so the reef you see from the beach and the one you swim through are one family; plants, living lamps, shells and bone have their own. */
+const OWN=['#f04068','#ff7a30','#ffa43c','#ff74b8','#b48cf0','#8068ee','#2fbfae','#9060ee','#ee4a80','#ffb890','#8ccf62','#ffa876','#f6ead6','#4f9a48','#3f9f78','#5fffe0','#a97bff','#8f7fd0','#f0906c','#e6d3b0'] as const;
+export const HUES:readonly string[]=[...OWN,...ISLE_HUES],OWN_HUES=OWN.length;
 export const H={red:0,orange:1,gold:2,pink:3,lilac:4,violet:5,teal:6,sky:7,rose:8,lemon:9,lime:10,peach:11,cream:12,kelp:13,olive:14,glow:15,glowViolet:16,moss:17,clay:18,bone:19} as const;
+/** The island's own greens are its sea grass: never a coral. */
+const PLANT=HUES.map((h,i)=>{const [r,g,b]=[1,3,5].map(k=>parseInt(h.slice(k,k+2),16));return i>=OWN_HUES&&g>r&&g>b;});
 /** Corals are never the green of plants or the teal of the water (the places are kept in files with some of both): violet, peach, rose and lilac instead. Grass, kelp and the living lamps keep theirs. */
-export const coralHue=(kind:string,h:number,/** Metres down: from 7 on yellow turns lime in the green light, so it is peach there. */deep=0)=>kind==='grass'||kind==='kelp'||kind==='glow'?h:h===H.teal?H.violet:h===H.lime||h===H.lemon&&deep>7?H.peach:h===H.kelp?H.rose:h===H.olive?H.lilac:h;
+export const coralHue=(kind:string,h:number,/** Metres down: from 7 on yellow turns lime in the green light, so it is peach there. */deep=0)=>kind==='grass'||kind==='kelp'||kind==='glow'?h:PLANT[h]?H.peach:h===H.teal?H.violet:h===H.lime||h===H.lemon&&deep>7?H.peach:h===H.gold&&deep>7?H.orange:h===H.kelp?H.rose:h===H.olive?H.lilac:h;

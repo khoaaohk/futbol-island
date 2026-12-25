@@ -4,14 +4,16 @@ import * as T from 'three';
 import {FINISH,HOURS,WATER_GLSL,type Hour,type HourMix,type WaterUniforms} from './water';
 import {createCoast} from './coast';
 import type {createComicSky} from '../graphics/comicSky';
+import {ISLE_HOURS} from '../graphics/seaHours';
 /** Over the water the sky is the island's own (lib/graphics/comicSky.ts, by day). These are its three stops (tests/under-dive.cjs keeps them equal):
  *  the first still picture shows the bare gradient, the clouds join it before "Dive in". */
 export const ISLAND_SKY={horizon:'#8ccdf0',mid:'#6cbcf5',zenith:'#1d6fdc'} as const;
+const stops=(h:Hour)=>{const s=ISLE_HOURS[h];return{horizon:s.low,mid:s.mid,zenith:s.zenith};};
 /** The same three for the other hours, and what the eye sees of the sea's top from the air (near, far), the sky pressed into the window from below (rim, middle), the sun or moon in it. */
 export const SKY_BY:Record<Hour,{horizon:string;mid:string;zenith:string;near:string;far:string;rim:string;high:string;disc:[number,number,number]}>={
  day:{...ISLAND_SKY,near:'#1cc0cf',far:'#1784c4',rim:'#6fdcf2',high:'#c9f8fd',disc:[1,.96,.80]},
- sunset:{horizon:'#ffc796',mid:'#f48fa8',zenith:'#6858c2',near:'#2f93a6',far:'#8a6fa6',rim:'#f79a92',high:'#ffd9a4',disc:[1.25,.82,.42]},
- night:{horizon:'#28306a',mid:'#171e58',zenith:'#090d36',near:'#12507e',far:'#101f56',rim:'#2b5f9c',high:'#6fa6d6',disc:[.75,.88,1.05]},
+ sunset:{...stops('sunset'),near:'#2f93a6',far:'#8a6fa6',rim:'#f79a92',high:'#ffd9a4',disc:[1.25,.82,.42]},
+ night:{...stops('night'),near:'#12507e',far:'#101f56',rim:'#2b5f9c',high:'#6fa6d6',disc:[.75,.88,1.05]},
 };
 /** A colour as it is on screen (the island's sky writes screen colours). */
 const raw=(h:string)=>new T.Vector3(...[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255) as [number,number,number]),lin=(h:string)=>{const c=new T.Color(h);return new T.Vector3(c.r,c.g,c.b);};
@@ -60,16 +62,16 @@ void main(){
  vec3 n=normalize(vec3(-vW.x,1.,-vW.y)+vec3(flat_.x,0.,flat_.y)*lean),N=normalize(n+vec3(-s.x,0.,-s.y));float c=dot(v,N),k=dot(v,uSunDir)*.5+.5,sun=field(vP);k*=k*k;
  // the mirror: the deep, and light where a ripple leans
  vec3 r=reflect(v,-N);float tilt=r.y-reflect(v,-n).y,lit=tilt*1.15+dot(N.xz-n.xz,uSunDir.xz)*.6-.09;lit=mix(.5+.5*lit/(.21+.14*smoothstep(3.5,1.,L)+abs(lit)),.44,.34*far);r.y=min(r.y,-.06);
- float reef=.42*smoothstep(-.15,-.65,r.y)*smoothstep(.80,.70,c)*uWave.z;vec3 dark=mix(waterTint(r)*.80,vec3(.62,.58,.40)*(uUp*.55+uAhead*.6),reef),pale=mix(uAhead,uUp,.72)*(.42+.22*sun+.80*k)+uGlow*k*.25;
+ float reef=.42*smoothstep(-.15,-.65,r.y)*smoothstep(.80,.70,c)*uWave.z;vec3 dark=mix(waterTint(r)*.62+uUp*.17,vec3(.62,.58,.40)*(uUp*.55+uAhead*.6),reef),pale=mix(uAhead,uUp,.72)*(.42+.22*sun+.80*k)+uGlow*k*.25;
  vec3 skin=mix(dark,pale,lit),foam=mix(uTop[6],vec3(1.),.5)*uLightC;skin=max(mix(vec3(dot(skin,vec3(.3,.55,.15))),skin,1.28),0.);float hi=smoothstep(.62,.92,lit);skin+=(foam*.16+uGlow*(.06+.70*k))*hi*(.4+.7*sun);
  // the window: the whole sky pressed into one bright round. No cut: it opens as fast as the light gets through, red a little before blue
  float e=c+(dot(v,n)-.70)*1.25;vec3 open=smoothstep(vec3(.598,.606,.614),vec3(.785,.790,.795),vec3(e))*smoothstep(.44,.64,dot(v,n));
  if(open.r>.004){
-  float up=clamp((e-.60)*1.5,0.,1.),ss=max(0.,dot(v,uSunDir)-dot(s,uSunDir.xz)*.34);vec3 sky=mix(mix(uTop[8],uTop[9],smoothstep(-.3,.08,up)),mix(uTop[2]*uTop[2],uTop[2],.45),smoothstep(-.12,.35,up)*.58);sky=mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.12)*uSkyK;
+  /* the sky in its own order: the horizon along the rim, the zenith in the middle, the low light higher up on the side of the sun (it was one flat rose with violet in it) */float up=sqrt(max(0.,1.-1.777*(1.-e*e)))*(1.14-.50*k),ss=max(0.,dot(v,uSunDir)-dot(s,uSunDir.xz)*.34);vec3 sky=mix(mix(uTop[8],uTop[9],smoothstep(.10,.62,up)),mix(uTop[2]*uTop[2],uTop[2],.22),smoothstep(.42,1.12,up)*.82);sky=mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.12)*uSkyK;
   float cl=textureLod(uSwell,w*.021+s*.10+t*.002,0.).b;sky=mix(sky,sky*.42+foam*.45,smoothstep(.52,.64,cl)*.45);ss*=ss;float s8=ss*ss;s8*=s8;
-  sky+=uTop[7]*(s8*.30+smoothstep(.985,1.045,ss)*1.2);sky*=.86+.28*lit;skin=mix(skin+(pale*.55+uGlow*(.10+.45*k))*open.g*(1.-open.g)*2.8,sky,open);}
+  sky+=uTop[7]*(s8*.30+smoothstep(.985,1.045,ss)*1.2);sky*=.86+.28*lit;skin=mix(skin+(pale*.26+uTop[8]*(.22+.40*k)+uGlow*.30*k)*open.g*(1.-open.g)*2.6,sky,open);}
  col=mix(col,skin,keep);}
- float fr=1.-keep*2.6;if(fr>0.)col+=(uGlow*.42+uUp*.42)*fr*sunRays(v,L);
+ float fr=1.-keep*2.6;if(fr>0.)col=mix(col,uRayC,min(1.,fr)*sunRays(v,L));
  gl_FragColor=vec4(col,1.);${FINISH}}`});
  const above=new T.ShaderMaterial({uniforms:V,transparent:true,depthWrite:false,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+waves+/* glsl */`varying vec3 vP;
 void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 n=normalize(vec3(s.x,1.,s.y)),r=reflect(v,n);
@@ -84,7 +86,7 @@ void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 
 void main(){vec3 d=normalize(vD);vec3 c;
  // over the water: the island's sky is drawn before this (until it is there: its gradient, mixed as it mixes it)
  if(uSky>-.5&&uCam.y>0.&&d.y>-uCam.y/380.-.004){if(uSky>.5)discard;float h=max(0.,d.y);gl_FragColor=vec4(mix(mix(uTop[0],uTop[1],smoothstep(0.,.2,h)),uTop[2],smoothstep(.1,.8,h)),1.);return;}
- c=waterTint(d)+(uGlow*.42+uUp*.42)*sunRays(d,uSight);
+ c=mix(waterTint(d),uRayC,sunRays(d,uSight));
  gl_FragColor=vec4(c,1.);${FINISH}}`});
  const a=new T.Mesh(net,below),b=new T.Mesh(plane,above),s=new T.Mesh(new T.IcosahedronGeometry(1,2),back);
  for(const m of [a,b,s]){m.frustumCulled=false;group.add(m);}a.name='under-ceiling';b.name='under-top';s.name='under-water';a.renderOrder=5;s.renderOrder=10;b.renderOrder=20;b.scale.set(900,1,900);

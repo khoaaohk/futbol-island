@@ -38,6 +38,7 @@ export function growGarden(g:{x:number;z:number;look:number;seed:number},depth:(
  put('stag',4.1,2.0,1.25+r()*.35,br,br);put('stag',4.55,2.9,.85+r()*.3,br,s2);put('tubes',5.05,2.3,1.25+r()*.4,tu,tu);put('tubes',5.35,3.1,.75+r()*.3,tu,s1);
  put('fan',5.8,2.9,1.15+r()*.4,s1,h2);put('anemone',3.7,3.3,1+r()*.3,s2,t1);
  for(let i=0;i<9;i++)put('buds',i*.72+r()*.5,3.4+r()*3,1.1+r()*1.1,i%3?i%2?s1:t1:s2,h2);
+ if(depth(g.x,g.z)>9){/* far from the light: something that shines by itself at night */put('glow',2.15,3.1,.75+r()*.5,r()<.5?H.glow:H.glowViolet,H.lilac);put('glow',4.95,3.9,.55+r()*.3,H.glowViolet,H.lilac);}
  put('star',r()*6.283,4.5+r()*1.5,1+r()*.4,H.orange,0);put('shell',r()*6.283,4.4+r()*1.6,1.1,H.peach,H.rose);
  return out;}
 
