@@ -14,16 +14,22 @@ export type MapPicture={w:number;h:number;data:Uint8ClampedArray};
 /** Rock and growth without their small grain: gardens, not crumbs. */
 function blurred(p:Piece){const w=p.n+1,rock=new Float32Array(w*w),grow=new Float32Array(w*w),R=Math.max(1,Math.round(1.6/p.step)),t=[new Float32Array(w*w),new Float32Array(w*w)];for(let j=0;j<w;j++)for(let i=0;i<w;i++)for(let c=0;c<2;c++){let s=0;for(let q=-R;q<=R;q++)s+=p.ground[(j*w+Math.max(0,Math.min(p.n,i+q)))*3+c];t[c][j*w+i]=s/255/(R*2+1);}
  for(let j=0;j<w;j++)for(let i=0;i<w;i++)for(let c=0;c<2;c++){let s=0;for(let q=-R;q<=R;q++)s+=t[c][Math.max(0,Math.min(p.n,j+q))*w+i];(c?grow:rock)[j*w+i]=s/(R*2+1);}return{rock,grow};}
-/** One piece from above, north up. `px` = picture points a metre. */
-export function paintPiece(p:Piece,size:number,px=2):MapPicture{const n=Math.round(size*px),data=new Uint8ClampedArray(n*n*4),row=(j:number,o:Float32Array)=>{const v=Math.min(p.n-.001,(j+.5)/n*p.n),b=Math.floor(v),f=v-b;for(let i=0;i<n;i++){const u=Math.min(p.n-.001,(i+.5)/n*p.n),a=Math.floor(u),e=u-a;o[i]=(depthOf(p,a,b)*(1-e)+depthOf(p,a+1,b)*e)*(1-f)+(depthOf(p,a,b+1)*(1-e)+depthOf(p,a+1,b+1)*e)*f;}return o;};
- let here=row(0,new Float32Array(n)),below=new Float32Array(n);const w=p.n+1,soft=blurred(p);
- for(let j=0;j<n;j++){if(j<n-1)row(j+1,below);const gj=Math.min(p.n,Math.round((j+.5)/n*p.n));
-  for(let i=0;i<n;i++){const d=here[i],s=stepOf(d),k=(j*n+i)*4,g=gj*w+Math.min(p.n,Math.round((i+.5)/n*p.n));let [r,q,b]=STEPS[s].c;
-   if(s>0){const rock=Math.max(0,Math.min(1,(soft.rock[g]-.45)*5))*.4,grow=Math.max(0,Math.min(1,(soft.grow[g]-.36)*7))*.62;r+=(ROCK[0]-r)*rock;q+=(ROCK[1]-q)*rock;b+=(ROCK[2]-b)*rock;r+=(REEF[0]-r)*grow;q+=(REEF[1]-q)*grow;b+=(REEF[2]-b)*grow;}
+/** One piece from above, north up. `px` = picture points a metre. Every edge (a step of depth, its fine line, rock, growth) is soft over one point: no stairs when the phone draws it larger. */
+export function paintPiece(p:Piece,size:number,px=2):MapPicture{const n=Math.round(size*px),w=p.n+1,data=new Uint8ClampedArray(n*n*4),soft=blurred(p),A=new Int32Array(n),E=new Float32Array(n);
+ for(let i=0;i<n;i++){const u=Math.min(p.n-.001,(i+.5)/n*p.n);A[i]=Math.floor(u);E[i]=u-A[i];}
+ const row=(j:number,o:Float32Array)=>{const b=A[j],f=E[j];for(let i=0;i<n;i++){const a=A[i],e=E[i];o[i]=(depthOf(p,a,b)*(1-e)+depthOf(p,a+1,b)*e)*(1-f)+(depthOf(p,a,b+1)*(1-e)+depthOf(p,a+1,b+1)*e)*f;}return o;};
+ const tone=(g:Float32Array,q:number,f:number,i:number)=>{const a=q+A[i],e=E[i];return(g[a]*(1-e)+g[a+1]*e)*(1-f)+(g[a+w]*(1-e)+g[a+w+1]*e)*f;};
+ let over=new Float32Array(n),here=row(0,new Float32Array(n)),below=new Float32Array(n);
+ for(let j=0;j<n;j++){if(j<n-1)row(j+1,below);const q0=A[j]*w,f=E[j];
+  for(let i=0;i<n;i++){const d=here[i],s=stepOf(d),k=(j*n+i)*4,gx=i<n-1?here[i+1]-d:d-here[i-1],gy=j<n-1?below[i]-d:d-over[i],fall=Math.max(.02,Math.hypot(gx,gy));
+   // how many points away the next step is, shallower or deeper
+   const lo=s>0?(d-STEPS[s].d)/fall:9,hi=s<STEPS.length-1?(STEPS[s+1].d-d)/fall:9,near=Math.min(lo,hi),t=lo<hi?s-1:s+1,part=near<.5?.5-near:0,c=STEPS[s].c,m=part?STEPS[t].c:c,wet=s>0?part&&!t?1-part:1:part;
+   let r=c[0]+(m[0]-c[0])*part,q=c[1]+(m[1]-c[1])*part,b=c[2]+(m[2]-c[2])*part;
+   if(wet>0){const rock=Math.max(0,Math.min(1,(tone(soft.rock,q0,f,i)-.45)*5))*.4*wet,grow=Math.max(0,Math.min(1,(tone(soft.grow,q0,f,i)-.36)*7))*.62*wet;r+=(ROCK[0]-r)*rock;q+=(ROCK[1]-q)*rock;b+=(ROCK[2]-b)*rock;r+=(REEF[0]-r)*grow;q+=(REEF[1]-q)*grow;b+=(REEF[2]-b)*grow;}
    // the edge of a step: a fine darker line
-   if(i<n-1&&stepOf(here[i+1])!==s||j<n-1&&stepOf(below[i])!==s){r*=.80;q*=.84;b*=.88;}
+   if(near<1){const l=1-near;r*=1-.20*l;q*=1-.16*l;b*=1-.12*l;}
    data[k]=r;data[k+1]=q;data[k+2]=b;data[k+3]=255;}
-  const t=here;here=below;below=t;}
+  const t=over;over=here;here=below;below=t;}
  return{w:n,h:n,data};}
 /** Everything with a place on the map: what always stands there, and what changes (`next` = where to go now, `found` = shown by the sonar). */
 export type SeaMark={id:string;kind:'wreck'|'glow'|'goal'|'vent'|'ball'|'deep'|'find'|'flag';x:number;z:number;/** Stays at the rim when it is further away. */edge?:boolean;found?:boolean};

@@ -12,12 +12,12 @@ import {ORIGIN} from './stretch';
 import {PIECE} from './seaRegions';
 
 /** The one shader of plants, rocks, wood and wrecks. `one` = a single model with a matrix (wrecks), not copies. */
-export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** A single model of grown stone: it wears the reef's living crust. */crust?:boolean;/** Sea fans: a round lace with holes. Its own shader, so that everything else stays solid (cheap on a phone). */lace?:boolean}={}){
+export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** A single model of grown stone: it wears the reef's living crust. */crust?:boolean;/** The surf's little reef: no sand drifted against a stone, the last value stays what the model says (how much it sways, 0..1), and the light is the text that `tinted` swaps for the surf's own: its light reads that value. */bare?:boolean;/** Sea fans: a round lace with holes. Its own shader, so that everything else stays solid (cheap on a phone). */lace?:boolean}={}){
  const m=new T.ShaderMaterial({uniforms:o.one?{...U,uA:{value:new T.Color('#fff')},uB:{value:new T.Color('#fff')}}:U,side:T.DoubleSide,vertexShader:/* glsl */`
 attribute vec3 color,aP;attribute vec4 aM;
 ${o.one?'uniform vec3 uA,uB;':'attribute vec4 iP,iR,iA,iB;uniform float uReach;'}
 uniform float uTime,uPush;uniform vec3 uDiver;varying vec3 vP,vN,vC,vT;varying vec4 vS;
-${LIGHT_CORNER}void main(){
+${o.bare?'uniform vec3 uCam;':LIGHT_CORNER}void main(){
  vec3 p=position,n=normal;
  ${o.one?'vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;vec3 cA=uA,cB=uB;':`
  /* nothing is seen to arrive: over the last third of its range (iA.w, in half metres) it grows out of the haze, by its distance in this very picture */vec3 cA=iA.rgb,cB=iB.rgb;vec4 I=iP;{float e=iA.w*127.5*uReach;I.w*=1.-smoothstep(e*.70,e,distance(iP.xyz,uCam));}
@@ -39,9 +39,9 @@ ${LIGHT_CORNER}void main(){
  vec3 ev=vP-uCam;float el=length(ev);vP.xz+=ev.xz/max(length(ev.xz),.05)*(1.-smoothstep(.6,2.6,el))*step(.01,k)*1.7;
  vN=n;`}
  float slot=aM.x;vC=slot>.75?cA:slot>.25?cB:color;${o.one?'':'if(slot>.25){float v=fract(sin(dot(I.xz,vec2(12.99,78.23)))*4375.85);vC*=mix(vec3(1.12,.93,.88),vec3(.88,1.02,1.10),v)*(.86+.24*fract(v*7.));}'}
- /* the last: metres over the sand it stands on (stones; the floor leans as the plant does; none on the reef or on a steep wall) */vS=vec4(aM.y,aM.z,aP.z,${o.one?`aM.w>0.?(1.-aM.w)*${FOOT.toFixed(1)}:9.`:'vP.y-I.y-.12*I.w+dot(fall,vP.xz-I.xz)+9.*max(grown,smoothstep(.12,.26,length(off)))'});vT=vec3(aP.xy${o.one||o.lace?'':'*vec2(I.w,I.w*abs(iR.w))'},slot);
- corner(vP,${o.one?'0.':'1.'}/* what stands close to the lens frames the picture (the duck dive) */);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-fragmentShader:WATER_GLSL(rays,0,true)+/* glsl */`
+ /* the last: metres over the sand it stands on (stones; the floor leans as the plant does; none on the reef or on a steep wall) */vS=vec4(aM.y,aM.z,aP.z,${o.bare?'aM.w':o.one?`aM.w>0.?(1.-aM.w)*${FOOT.toFixed(1)}:9.`:'vP.y-I.y-.12*I.w+dot(fall,vP.xz-I.xz)+9.*max(grown,smoothstep(.12,.26,length(off)))'});vT=vec3(aP.xy${o.one||o.lace?'':'*vec2(I.w,I.w*abs(iR.w))'},slot);
+ ${o.bare?'':o.one?'corner(vP,0.);':'corner(vP,1.);'}/* what stands close to the lens frames the picture (the duck dive) */gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+fragmentShader:WATER_GLSL(rays,0,!o.bare)+/* glsl */`
 uniform sampler2D uCarpet;varying vec3 vP,vN,vC,vT;varying vec4 vS;
 void main(){
  vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float L=distance(vP,uCam),close=1.-smoothstep(7.,20.,L);
@@ -57,7 +57,7 @@ ${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y>.62?vP.xz:a.x>a.z?vP.zy+3.7:vP.xy+7.1;vec4 k=texture2D(uCarpet,u*.52);float m=${o.crust?'patch_':'texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g'},cap=smoothstep(.10,.38,n.y*.50+k.a*.30+(m-.5)*1.5);
   vec3 co=mix(vec3(.62,.19,.36),vec3(.74,.33,.20),smoothstep(.42,.47,m+(k.b-.5)*.12));co=mix(co,vec3(.36,.25,.64),smoothstep(.53,.58,m+(k.b-.5)*.12));co=mix(co,vec3(.16,.46,.50),smoothstep(.66,.71,m+(k.b-.5)*.12));co*=.40+.80*k.a;alb=mix(alb*${o.crust?'(.79+.55*k.a)':'(.62+.85*k.a)'},co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*${o.crust?'(.35+.65*cap)':'cap'}*.8*close);
   // sand has drifted against its foot: a torn soft edge instead of a line
-  if(vS.w<.75){float f=(1.-smoothstep(.0,.42,vS.w+(k.a-.42)*.16+(m-.5)*.60))*smoothstep(-.35,.05,n.y);if(f>.01){alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.b)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(10.,23.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}}}${o.crust?`
+  ${o.bare?'':'if(vS.w<.75){float f=(1.-smoothstep(.0,.42,vS.w+(k.a-.42)*.16+(m-.5)*.60))*smoothstep(-.35,.05,n.y);if(f>.01){alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.b)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(10.,23.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}}'}}${o.crust?`
  else if(vS.w<.55){vec4 k=texture2D(uTex,(vP.xz+vP.y*.7)*.21);float f=(1.-smoothstep(.0,.20,vS.w+(k.a-.5)*.12+(k.g-.5)*.6))*smoothstep(-.35,.05,n.y);alb=mix(alb,mix(vec3(.66,.51,.37),vec3(.66,.58,.46),smoothstep(3.,11.,-vP.y))*(.90+.20*k.a)*mix(vec3(1.),vec3(.55,1.05,1.12),smoothstep(10.,23.,-vP.y)),f);n=normalize(n+vec3(0.,.7*f,0.));}`:''}`}
  float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.88),.55),tip*tip*(3.-2.*tip)*.85);
  vec3 l=lightUp(alb,n,vP,vS.y);
