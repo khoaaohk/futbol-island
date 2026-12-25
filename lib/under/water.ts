@@ -48,7 +48,7 @@ export type HourMix={from:Hour;to:Hour;k:number};
 export const NOON:HourMix={from:'day',to:'day',k:1};
 export function waterUniforms(){return {
  uCam:{value:new T.Vector3()},uTime:{value:0},uTex:{value:null as T.Texture|null},uCarpet:{value:null as T.Texture|null},uSwell:{value:null as T.Texture|null},uSunDir:{value:SUN.clone()},uSlant:{value:new T.Vector2(SUN.x/SUN.y,SUN.z/SUN.y)},
- uAhead:{value:new T.Vector3()},uUp:{value:new T.Vector3()},uDown:{value:new T.Vector3()},uGlow:{value:new T.Vector3()},/** What the low light adds to the water towards the sun; the colour of the rays; the light on things from above and from below; what a metre of water takes; pale sand in the light and in the shade; how deep the rays reach their full light, and how far over the sand they are gone. */uSide:{value:new T.Vector3()},uRayC:{value:new T.Vector3()},uAbove:{value:new T.Vector3()},uBelow:{value:new T.Vector3()},uFog:{value:new T.Vector3(...LIGHT.day.fog)},uSandLit:{value:new T.Vector3(...LIGHT.day.lit)},uSandDim:{value:new T.Vector3(...LIGHT.day.dim)},uEnds:{value:new T.Vector2(3,4)},uRay:{value:1},/** The water you look towards: which way the floor falls (x, z), and what is added to its colour that way (taken off the other way: paler to the shore, bluer out to sea). */uOutDir:{value:new T.Vector2(1,0)},uOutCol:{value:new T.Vector3()},uBeam:{value:new T.Vector4(0,0,1,1)},uDiver:{value:new T.Vector3(0,-99,0)},/** How wide you are: soft plants bend away from that far (1 = a swimmer). */uPush:{value:1},uSight:{value:SIGHT},uLampAt:{value:new T.Vector4(0,-99,0,0)},uLampCol:{value:new T.Vector3(.10,.55,.75)},
+ uAhead:{value:new T.Vector3()},uUp:{value:new T.Vector3()},uDown:{value:new T.Vector3()},uGlow:{value:new T.Vector3()},/** What the low light adds to the water towards the sun; the colour of the rays; the light on things from above and from below; what a metre of water takes; pale sand in the light and in the shade; how deep the rays reach their full light, and how far over the sand they are gone. */uSide:{value:new T.Vector3()},uRayC:{value:new T.Vector3()},uAbove:{value:new T.Vector3()},uBelow:{value:new T.Vector3()},uFog:{value:new T.Vector3(...LIGHT.day.fog)},uSandLit:{value:new T.Vector3(...LIGHT.day.lit)},uSandDim:{value:new T.Vector3(...LIGHT.day.dim)},uEnds:{value:new T.Vector4(1/3,1/4.3,-30.3,0)},uRay:{value:1},/** The water you look towards: which way the floor falls (x, z), and what is added to its colour that way (taken off the other way: paler to the shore, bluer out to sea). */uOutDir:{value:new T.Vector2(1,0)},uOutCol:{value:new T.Vector3()},uSheet:{value:new T.Vector4(0,0,1,.12)},uRayAt:{value:[0,1,2].map(()=>new T.Vector2())},uLensQ:{value:new T.Vector2()},uDiver:{value:new T.Vector3(0,-99,0)},/** How wide you are: soft plants bend away from that far (1 = a swimmer). */uPush:{value:1},uSight:{value:SIGHT},uLampAt:{value:new T.Vector4(0,-99,0,0)},uLampCol:{value:new T.Vector3(.10,.55,.75)},
  /** Where the submarine's lamp falls (x, y, z, how tight) and its light; its soft shade on the sand (x, floor y, z, how dark). */
  uPool:{value:new T.Vector4(0,-99,0,.04)},uPoolCol:{value:new T.Vector3()},uShade:{value:new T.Vector4(0,-99,0,0)},/** Of the range the plants were dealt for, how much is grown in (field.ts). */uReach:{value:1},/** The submarine afloat: x, z, yaw, how much (foam round its hull). */uFloat:{value:new T.Vector4(0,0,0,0)},/** The sonar's ring: middle and how far it has run; its light (0 = none). */uPing:{value:new T.Vector4(0,-99,0,0)},uPingCol:{value:new T.Vector3()},
  /** The time of day: the sun's or moon's own colour on things, the light from all round, how much the living lamps gain in the dark. */uLightC:{value:new T.Vector3(...LIGHT.day.all)},/** For the skin of the diver (deepLight.ts). */uSides:{value:new T.Vector2(.90,.80)},uThru:{value:0},/** y of the sand under you (light it throws back). */uFloor:{value:-30},/** The painted reef on the sand (lib/surf/reefPaint.ts). */uReefTop:{value:null as T.Texture|null},/** The same without `all`: the skin of the diver has its own text (deepLight.ts). */uSkinKey:{value:new T.Vector3(...LIGHT.day.key)},uKey:{value:new T.Vector3(...LIGHT.day.key)},uFill:{value:new T.Vector3(1,1,1)},uBio:{value:0},
@@ -70,70 +70,102 @@ export function setMood(U:WaterUniforms,lens:number,h:HourMix=NOON,off?:Offing){
  for(const [hour,k] of [[h.from,1],[h.to,h.k]] as const){if(k<=0)continue;const R=KEYS[hour];let i=0;while(i<R.length-2&&depth>R[i+1].d)i++;const a=R[i],b=R[i+1],q=Math.max(0,Math.min(1,(depth-a.d)/(b.d-a.d)));for(let n=0;n<8;n++)out[n].value.lerp(M0.lerpVectors(a.v[n],b.v[n],q),k);}
  const A=LIGHT[h.from],B=LIGHT[h.to],m=(a:number,b:number)=>a+(b-a)*h.k,to=(u:{value:T.Vector3},a:V3,b:V3)=>u.value.set(m(a[0],b[0]),m(a[1],b[1]),m(a[2],b[2]));
  to(U.uSkinKey,A.key,B.key);to(U.uFill,A.fill,B.fill);to(U.uLightC,A.all,B.all);U.uKey.value.multiplyVectors(U.uSkinKey.value,U.uLightC.value);to(U.uFog,A.fog,B.fog);to(U.uSandLit,A.lit,B.lit);to(U.uSandDim,A.dim,B.dim);U.uBio.value=m(A.bio,B.bio);
- /* in shallow water the rays are short: full a little under the surface, gone before the sand */{const f=Math.max(1.5,-U.uFloor.value);U.uEnds.value.set(Math.min(3.6,f*.24),Math.min(6,f*.42));}
+ /* in shallow water the rays are short: full a little under the surface, gone before the sand */{const f=Math.max(1.5,-U.uFloor.value);U.uEnds.value.set(1/Math.min(3.6,f*.24),1/(Math.min(6,f*.42)+.3),U.uFloor.value-.3,0);}
  const s=U.uSunDir.value.lerpVectors(LEAN[h.from],LEAN[h.to],h.k).normalize();U.uSlant.value.set(s.x/s.y,s.z/s.y);
  U.uRay.value=(lens<0?0:Math.min(1,lens*.8+.25)*Math.max(.42,1-lens/58))*m(A.ray,B.ray);
 }
 /** Turns the sheets of sun rays to the eye: `f` = where it looks. */
 const R1=new T.Vector3(),N1=new T.Vector3();
-export function setBeams(U:WaterUniforms,f:T.Vector3){R1.set(-f.z,0,f.x).normalize();N1.crossVectors(R1,U.uSunDir.value).normalize();let k=N1.dot(f);if(k<0){N1.negate();k=-k;}U.uBeam.value.set(N1.x,N1.y,N1.z,Math.max(.25,k));}
-/** `rays` = how many layers of sun rays a pixel looks up (3, 2 or 0); `skip` = leave out the nearest ones (the ceiling: the nearest layer ends where you look up). */
+export function setBeams(U:WaterUniforms,f:T.Vector3){R1.set(-f.z,0,f.x).normalize();N1.crossVectors(R1,U.uSunDir.value).normalize();let k=N1.dot(f);if(k<0){N1.negate();k=-k;}const w=Math.max(.25,k),c=U.uCam.value,s=U.uSlant.value,t=U.uTime.value,x=c.x-s.x*c.y,z=c.z-s.y*c.y,wrap=(v:number)=>v-Math.floor(v);U.uSheet.value.set(N1.x/w,N1.y/w,N1.z/w,.12/w);U.uLensQ.value.set(x,z);RAY_LAYERS.forEach(([,,f],i)=>U.uRayAt.value[i].set(wrap(x*f+t*.0034),wrap(z*f-t*.0024)));}
+/** `rays` = how many layers of sun rays a pixel looks up (3, 2 or 0). */
+/** The layers of rays: sheets so many metres before the lens [metres, how strong, how fine]. Each sheet holds the sun's own direction, so a beam stays one long straight beam (uSheet: its normal, over how nearly you look along it; setBeams).
+ *  Where the light of a place on a sheet comes through the water line is one point for the lens (uRayAt: ready for each layer, folded once a picture) and one way from it, the same for all three (`rayWay`): each layer only goes a different
+ *  length along it. So a pixel works out one way and looks up its layers; how strong each is there (how far off the thing is, how deep the sheet, the groups where the waves let the sun through) changes slowly: the floor and all
+ *  that stands on it have it from their corners (vRay). Worked out in every pixel it was 8 % of the drawing time (Dec 25 2026). */
+export const RAY_LAYERS=[[6,.19,.165],[14,.42,.078],[29,.56,.036]] as const;
+const three=(i:number)=>RAY_LAYERS.map(l=>+(l[i] as number)),v3=(a:number[])=>`vec3(${a.map(n=>n.toFixed(5)).join()})`;
+/** The way from the lens's own point, over what `vRay.w` says (the way itself is vNetQ less the lens's own point, uLensQ); how strong the layers are up to a thing `v` away. A beam begins softly under the bright skin of the water, pales with depth and is gone before the sand; beams stand in groups, swaying a little with the swell. */
+const RAY_WAY=/* glsl */`uniform vec4 uSheet,uEnds;
+vec3 rayWay(vec3 v,float L){return vec3(v.xz-uSlant*v.y,max(dot(v,uSheet.xyz),L*uSheet.w));}
+vec3 rayWeights(vec3 v,vec3 e,float L){vec3 y=uCam.y+v.y/e.z*${v3(three(0))},a=clamp(-y*uEnds.x,0.,1.)*clamp((y-uEnds.z)*uEnds.y,0.,1.),far=clamp(e.z*${v3(three(0).map(t=>1/(t*.55)))}-1.27273,0.,1.),h=1.+y*.01;a*=a*(3.-2.*a);a.x*=clamp(1.-8.*v.y/L,0.,1.);/* the nearest ends where you look up */far*=far*(3.-2.*far);
+ vec2 w=e.xy/e.z,c=uCam.xz-uSlant*uCam.y;vec3 x=c.x+w.x*${v3(three(0))},z=c.y+w.y*${v3(three(0))},s=clamp((sin(x*.31+1.7*sin(z*.19)+uTime*.07)+.5)*.90909,0.,1.);
+ return ${v3(three(1))}*uRay*a*far*h*h*(.35+.65*s*s*(3.-2.*s));}
+`;
+/** The looks into the picture of the clouds, one for each layer. `lod`: for a corner shader, which has to say how fine. */
+const LAYERS=(rays:number,lod=false)=>/* glsl */`uniform vec2 uRayAt[3];
+float beam(vec2 t){float m=max(0.,t.y+t.x*.05-.42)*3.3;m*=m;return m/(1.+.62*m);}
+float layers(vec2 w,vec3 k){float r=0.;
+${RAY_LAYERS.slice(0,rays).map(([t,,s],i)=>` if(k[${i}]>.002)r+=k[${i}]*beam(${lod?'textureLod':'texture2D'}(uTex,uRayAt[${i}]+w*${(t*s).toFixed(4)}${lod?',0.':''}).rg);`).join('\n')}
+ return min(r,.75);}
+`;
+/** In the pixel: `sunRays(v)` = the rays between the lens and a thing that way and so far off. */
+const raysPixel=(rays:number,soft:Soft)=>!rays?'':soft==='beam'?'float sunRays(){return vBeam.x;}\n':LAYERS(rays)+(soft?'uniform vec2 uLensQ;float sunRays(){return vRay.x+vRay.y+vRay.z>.002?layers((vNetQ.xy-uLensQ)/vRay.w,vRay.xyz):0.;}\n':RAY_WAY+'float sunRays(vec3 v){float L=length(v);vec3 e=rayWay(v,L);return layers(e.xy/e.z,rayWeights(v,e,L));}\n');
+/** How a thing gets its light: false = all of it in the pixel; true = what changes slowly from its corners; 'beam' = the rays too (plants: a beam is wider than their corners are apart, and with so many small triangles each of their pixels is worked out several times: the rays on them were 5 % of the drawing time). */
+type Soft=boolean|'beam';
 /** What changes slowly over a surface is worked out at its corners and not in every pixel: how far down the light has come, the wide fields of light and shade, where the net of light lies, how much of it the water swallows on the way to the eye and the blue it puts there instead.
- *  For the floor and all that stands on it (most of every picture): `LIGHT_CORNER` goes into the vertex shader and `corner(p, dark)` is called there (dark = 1: close to the glass it goes dark and frames the picture); WATER_GLSL(rays, skip, true) reads it. */
-const LIGHT_VARY='varying vec4 vFade,vNetQ,vDim;varying vec3 vKeep,vBlue;';
+ *  For the floor and all that stands on it (most of every picture): `LIGHT_CORNER` goes into the vertex shader and `corner(p, dark)` is called there (dark = 1: close to the glass it goes dark and frames the picture); WATER_GLSL(rays, true) reads it. */
+const LIGHT_VARY=(beam:boolean)=>beam?'varying vec4 vSun;varying vec3 vAmb,vKeep,vBlue;varying vec2 vBeam;':'varying vec4 vFade,vNetQ,vDim,vRay;varying vec3 vKeep,vBlue;';
 /** The water itself in one direction: turquoise light above, the far water ahead, the deep below, the low light on the side of the sun. */
 const TINT=`vec3 waterTint(vec3 d){vec3 c=mix(uAhead+uOutCol*dot(d.xz,uOutDir),uUp,smoothstep(0.,.44,d.y));c=mix(c,uDown,smoothstep(0.,.7,-d.y));
  float s=dot(d,uSunDir),side=.5+.5*s,g=max(s,0.);g*=g;return c+uSide*(side*side*(1.-.72*smoothstep(.10,.55,d.y)))+uGlow*(g*.06+g*g*g*g*.42);}`;
 const WET='float w=uCam.y>0.?L*clamp(-p.y/max(uCam.y-p.y,.001),0.,1.):L;',KEEP='exp(-max(0.,w-2.)*uFog)*(1.-smoothstep(uSight*.56,uSight*.97,w))';
 const FADE='exp(p.y*vec3(.037,.027,.015))',NET_AT='(.86+.14/(fade.x*fade.y*fade.z))',BOUNCE='exp(-max(0.,p.y-uFloor)*.30)';
-export const LIGHT_CORNER=/* glsl */`${LIGHT_VARY}uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uSide,uFog,uOutCol;uniform vec2 uSlant,uOutDir;uniform float uFloor,uSight;
+/** The lamp, the submarine's light, the sonar: only while there is one. */
+const LAMPS=(l:string)=>`if(uLampCol.b>.004){vec3 g=p-uLampAt.xyz;${l}+=uLampCol*exp(-dot(g,g)*uLampAt.w)*(.8+.2*sin(uTime*1.3+p.x*.4))*ao;}
+ if(uPoolCol.g>.004){vec3 g=p-uPool.xyz;${l}+=uPoolCol*exp(-dot(g,g)*uPool.w)*ao;}
+ if(uPingCol.g>.004){float e=distance(p,uPing.xyz)-uPing.w;${l}+=uPingCol*(exp(-e*e*2.2)+.30*step(e,0.)*exp(e*.45));}`;
+const cornerOf=(beam:boolean,rays=2)=>/* glsl */`${LIGHT_VARY(beam)}uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uSide,uFog,uOutCol,uKey${beam?',uAbove,uBelow,uFill,uLampCol,uPoolCol,uPingCol;uniform vec4 uLampAt,uPool,uPing':''};uniform vec2 uSlant,uOutDir;uniform float uFloor,uSight,uRay;
 ${TINT}
+${RAY_WAY}${beam?'uniform sampler2D uTex;'+LAYERS(rays,true):''}
 ${NET_GLSL.slice(NET_GLSL.indexOf('float field('))}
 // the wide shade of the swell and of the clouds over it (40 to 70 m): the light lies in pools, not in one even net to the horizon
 float broad(vec2 q){return smoothstep(-.55,.60,sin(q.x*.105+1.6*sin(q.y*.071)+uTime*.05)*cos(q.y*.087-uTime*.04)+.35*sin(q.x*.041-q.y*.053));}
 void corner(vec3 p,float dark){vec3 fade=${FADE},v=p-uCam;float L=max(length(v),.01);${WET}
- vKeep=${KEEP};vBlue=waterTint(v/L)*(1.-vKeep);vKeep*=mix(1.,mix(.50,1.,smoothstep(1.2,4.6,L)),dark);vec2 q=p.xz-uSlant*p.y;float b=broad(q);vFade=vec4(fade,field(p)*(.60+.60*b));vNetQ=vec4(q,vec2(sin(q.y*.9+uTime*.9),cos(q.x*.8-uTime*.8))*.10);vDim=vec4(exp(p.y*.085)*${NET_AT}*(.58+.86*b),${BOUNCE},exp(-L*.055)*(1.-fade.r),smoothstep(8.,36.,L));}
+ vKeep=${KEEP};vBlue=waterTint(v/L)*(1.-vKeep);vKeep*=mix(1.,mix(.50,1.,smoothstep(1.2,4.6,L)),dark);vec2 q=p.xz-uSlant*p.y;float b=broad(q),sun=field(p)*(.60+.60*b);${beam?'':'vFade=vec4(uKey*fade*sun,sun);'}float net=exp(p.y*.085)*${NET_AT}*(.58+.86*b),near=exp(-L*.055)*(1.-fade.r);
+ ${beam?`/* a plant has written which way it faces (vN) and its shade (vS.y) before */float ao=vS.y,y=normalize(vN).y,s=.35+.65*ao;vSun=vec4(uKey*fade*(sun*s),1.97*net);vAmb=(mix(uBelow,uAbove,.3536)+vec3(.66,.47,.43)*(.38+.62*uFill)*(near*(.78+.22*y)))*ao+uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-y)*${BOUNCE}*s);
+ ${LAMPS('vAmb')}`:`vNetQ=vec4(q,vec2(sin(q.y*.9+uTime*.9),cos(q.x*.8-uTime*.8))*.10);vDim=vec4(net,${BOUNCE}/sun,near,smoothstep(8.,36.,L));`}vec3 e=rayWay(v,L),k=L>4.?rayWeights(v,e,L):vec3(0.);${beam?'vBeam=vec2(L>4.?layers(e.xy/e.z,k):0.,exp(p.y*.06));/* the second: how much light still comes through thin things so deep */':'vRay=vec4(k,e.z);'}}
 `;
+/** For the floor and single large things; for plants (`rays` layers). */
+export const LIGHT_CORNER=cornerOf(false),plantCorner=(rays:number)=>cornerOf(true,rays);
 const SOFT_NET=/* glsl */`float lightNet(vec3 p){vec2 q=vNetQ.xy,wob=vNetQ.zw;${NET_GLSL.slice(NET_GLSL.indexOf(' float a=texture2D(uTex,(q+wob)'),NET_GLSL.indexOf('*exp(p.y*.085);}'))};}
 ${NET_GLSL.slice(NET_GLSL.indexOf('/** Things close to the glass'),NET_GLSL.indexOf('/** The waves let the sun through'))}`;
-export const WATER_GLSL=(rays=3,skip=0,soft=false)=>/* glsl */`${soft?LIGHT_VARY:''}
-uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uSide,uRayC,uAbove,uBelow,uFog,uDiver;uniform float uTime,uRay,uSight;uniform vec4 uLampAt,uPool,uPing;uniform vec3 uLampCol,uPoolCol,uPingCol,uKey,uFill,uLightC;uniform float uFloor;uniform vec2 uSlant,uOutDir,uEnds;uniform vec3 uOutCol;uniform vec4 uBeam;uniform sampler2D uTex;
+export const WATER_GLSL=(rays=3,soft:Soft=false)=>/* glsl */`${soft?LIGHT_VARY(soft==='beam'):''}
+uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uSide,uRayC,uAbove,uBelow,uFog,uDiver;uniform float uTime,uRay,uSight;uniform vec4 uLampAt,uPool,uPing;uniform vec3 uLampCol,uPoolCol,uPingCol,uKey,uFill,uLightC;uniform float uFloor;uniform vec2 uSlant,uOutDir;uniform vec3 uOutCol;uniform sampler2D uTex;
 ${TINT}
-// one beam of the shafts: soft on both sides with no flat top, in groups (where the waves let the sun through), swaying a little with the swell; it begins softly under the bright skin of the water, pales with depth and is gone before the sand
-float shaft(vec3 p,float s){vec2 q=p.xz-uSlant*p.y;vec2 t=texture2D(uTex,q*s+vec2(uTime*.0034,-uTime*.0024)).rg;float m=max(0.,t.g+t.r*.05-.42)*3.3;m*=m;return m/(1.+.62*m)*(.35+.65*smoothstep(-.5,.6,sin(q.x*.31+1.7*sin(q.y*.19)+uTime*.07)))*smoothstep(0.,uEnds.x,-p.y)*smoothstep(uFloor-.3,uFloor+uEnds.y,p.y)*exp(p.y*.022);}
-// Each layer is a sheet that holds the sun's own direction, so a beam stays one long straight beam (uBeam: the sheet's normal, setBeams).
-float sunRays(vec3 d,float w){float r=0.,k=uBeam.w/max(dot(d,uBeam.xyz),.12);
-${[[6,.19,.165],[14,.42,.078],[29,.56,.036]].slice(skip,rays).map(([t,k,s])=>` {float t=k*${t}.;vec3 p=uCam+d*t;if(p.y<0.&&w>${t*.7})r+=${k}*smoothstep(t*.7,t*1.25,w)*shaft(p,${s})${t===6?'*clamp(1.-d.y*8.,0.,1.)':''};}`).join('\n')}
- return min(r*uRay,.75);}
-// A faint ray is lit water, a strong one the sun's own gold (straight from teal to gold everything between was a dusty grey). The ground and the water behind it have to do the same, or the far ground shows its edge.
+${raysPixel(rays,soft)}// A faint ray is lit water, a strong one the sun's own gold (straight from teal to gold everything between was a dusty grey). The ground and the water behind it have to do the same, or the far ground shows its edge.
 vec3 rayed(vec3 c,float r){return mix(c,mix(uUp,uRayC,min(r*2.4,1.)),r);}
 vec3 inWater(vec3 col,vec3 p){
- ${soft?'col=col*vKeep+vBlue;':''}${!soft||rays?`vec3 v=p-uCam;float L=length(v);vec3 d=v/L;${WET}`:''}
- ${soft?'':`vec3 keep=${KEEP};col=col*keep+waterTint(d)*(1.-keep);`}
- ${rays?'col=rayed(col,sunRays(d,w));':''}
+ ${soft?'col=col*vKeep+vBlue;':''}${soft?'':`vec3 v=p-uCam;float L=length(v);vec3 d=v/L;${WET}vec3 keep=${KEEP};col=col*keep+waterTint(d)*(1.-keep);`}
+ ${rays?`col=rayed(col,sunRays(${soft?'':'v'}));`:''}
  return col;}
-${soft?SOFT_NET:NET_GLSL}
+${soft==='beam'?SOFT_NET.replace('vec2 q=vNetQ.xy,wob=vNetQ.zw;','vec2 q=p.xz-uSlant*p.y,wob=vec2(0.);'):soft?SOFT_NET:NET_GLSL}
 /** The duck dive's key, fill, bounce and net; and what only the deep has: the lamp, the submarine's pool of light, the sonar, a little light the diver brings along. */
-float gNet=0.,gSun=1.;
-vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
- float nl=dot(n,uSunDir),b=smoothstep(-.40,.95,nl),up=n.y*.5+.5;/* the sun's warm light turns white, then sky blue on its way down: never green */vec3 fade=${soft?'vFade.xyz':FADE},sun=uKey*fade*(gSun=${soft?'vFade.w':'field(p)'});/* a little of the net still plays on the deepest sand */gNet=${soft?'(vDim.w<.99?mix(lightNet(p),.62,vDim.w):.62)*vDim.x':`lightNet(p)*${NET_AT}`};
+float gNet=0.,gSun=1.,gNl=0.;
+${soft==='beam'?/* glsl */`vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
+ /* A plant is many small triangles whose pixels are worked out several times, so its corners do all that they can: the light from all round, the sand's, the lamps' (vAmb), the sun as it arrives (vSun) and how much of its net. Here only what a bump or a ripple changes. */
+ float nl=gNl=dot(n,uSunDir),y=n.y,w=smoothstep(8.,36.,distance(p,uCam));
+ vec3 l=vAmb+(uAbove-uBelow)*(y*(.5+.1465*y)*ao)+vSun.rgb*(smoothstep(-.40,.95,nl)*(.36+(w<.99&&nl>-.25?mix(lightNet(p),.62,w):.62)*vSun.w*smoothstep(-.25,.35,nl)));
+`:soft?/* glsl */`vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
+ /* The same sum as below, folded: the sun as it arrives here (its colour, how much the water and the swell let through) comes from the corners, and what hangs only on the hour stands outside. Plants are many small triangles whose pixels are worked out several times: this sum was 12 % of the drawing time on them alone. */
+ float nl=gNl=dot(n,uSunDir),y=n.y;gSun=vFade.w;gNet=(vDim.w<.99&&nl>-.25?mix(lightNet(p),.62,vDim.w):.62)*vDim.x;
+ vec3 l=(mix(uBelow,uAbove,.3536)+(uAbove-uBelow)*(y*(.5+.1465*y))+vec3(.66,.47,.43)*(.38+.62*uFill)*(vDim.z*(.78+.22*y)))*ao
+  +vFade.xyz*((.35+.65*ao)*(smoothstep(-.40,.95,nl)*(.36+1.97*gNet*smoothstep(-.25,.35,nl))+vec3(.52,.40,.24)*(max(0.,.35-y)*vDim.y)));
+`:/* glsl */`vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
+ float nl=dot(n,uSunDir),b=smoothstep(-.40,.95,nl),up=n.y*.5+.5;/* the sun's warm light turns white, then sky blue on its way down: never green */vec3 fade=${FADE},sun=uKey*fade*(gSun=field(p));/* a little of the net still plays on the deepest sand */gNet=lightNet(p)*${NET_AT};
  vec3 l=mix(uBelow,uAbove,up*sqrt(up))*ao;
  l+=sun*b*(.36+1.97*gNet*smoothstep(-.25,.35,nl))*mix(ao,1.,.35);
- l+=uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-n.y)*${soft?'vDim.y':BOUNCE})*(.35+.65*ao);
- l+=vec3(.66,.47,.43)*(.38+.62*uFill)*(${soft?'vDim.z':'exp(-distance(p,uCam)*.055)*(1.-fade.r)'})*(.45+.55*max(n.y*.4+.6,0.))*ao;
- // the lamp, the submarine's light, the sonar: only while there is one
- if(uLampCol.b>.004){vec3 g=p-uLampAt.xyz;l+=uLampCol*exp(-dot(g,g)*uLampAt.w)*(.8+.2*sin(uTime*1.3+p.x*.4))*ao;}
- if(uPoolCol.g>.004){vec3 g=p-uPool.xyz;l+=uPoolCol*exp(-dot(g,g)*uPool.w)*ao;}
- if(uPingCol.g>.004){float e=distance(p,uPing.xyz)-uPing.w;l+=uPingCol*(exp(-e*e*2.2)+.30*step(e,0.)*exp(e*.45));}
+ l+=uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-n.y)*${BOUNCE})*(.35+.65*ao);
+ l+=vec3(.66,.47,.43)*(.38+.62*uFill)*((exp(-distance(p,uCam)*.055)*(1.-fade.r)))*(.45+.55*max(n.y*.4+.6,0.))*ao;
+`} ${soft==='beam'?'':LAMPS('l')}
  vec3 c=alb*l;return max(vec3(0.),mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.18));}
 #include <common>
 `.replace('#include <common>','');
 /** The tone of pale sand `deep` metres down; `lit` = how much of the sun or the moon reaches it there (0..1). Cream in blue light is grey: so what lies in the light keeps its cream all the way down, and what lies in the shade takes the water's blue. */
 export const SAND_GLSL=`uniform vec3 uSandLit,uSandDim;
-vec3 sandTone(float deep,float lit){return mix(mix(vec3(1.02,1.,1.02),uSandDim,smoothstep(3.,14.,deep)),uSandLit*vec3(1.+.011*deep,1.,1.-.0095*deep),lit);}
+vec3 sandTone(float deep,float lit){return mix(mix(vec3(1.02,1.,1.02),uSandDim,clamp(deep*.1-.35,0.,1.)),uSandLit*vec3(1.+.011*deep,1.,1.-.0095*deep),lit);}
 `;
 /** Sand and corals in the shallows: a metre or two down the net of light burnt out to white by day and glared at sunset (42 and 50 % of the ground at the East Beach was clipped). A little less light there, and what is still brighter than the glass can show bends over: half with its colour kept (or the sand turns salmon and the net dull), half each colour by itself (or it turns green). Used after lightUp. */
-export const SOFT_TOP_GLSL=`vec3 softTop(vec3 l,float deep){l*=mix(.60,1.,smoothstep(.8,4.6,deep));vec3 e=max(vec3(0.),l-.80);float k=max(l.r,max(l.g,l.b)),h=max(0.,k-.80);
+export const SOFT_TOP_GLSL=`vec3 softTop(vec3 l,float deep){if(deep<4.6)l*=mix(.60,1.,smoothstep(.8,4.6,deep));vec3 e=max(vec3(0.),l-.80);float k=max(l.r,max(l.g,l.b));if(k<=.80)return l;float h=k-.80;
  return mix(l-e+e/(1.+e*2.1),l*(1.-(h-h/(1.+h*1.5))/max(k,.8)),.5);}
 `;
 /** Every shader writes its light in linear numbers; this ends it: a soft shoulder (nothing burns out) and the screen's own curve. */

@@ -71,7 +71,7 @@ void main(){
   float cl=textureLod(uSwell,w*.021+s*.10+t*.002,0.).b;sky=mix(sky,sky*.42+foam*.45,smoothstep(.52,.64,cl)*.45);ss*=ss;float s8=ss*ss;s8*=s8;
   sky+=uTop[7]*(s8*.30+smoothstep(.985,1.045,ss)*1.2);sky*=.86+.28*lit;skin=mix(skin+(pale*.26+uTop[8]*(.22+.40*k)+uGlow*.30*k)*open.g*(1.-open.g)*2.6,sky,open);}
  col=mix(col,skin,keep);}
- float fr=1.-keep*2.6;if(fr>0.)col=rayed(col,min(1.,fr)*sunRays(v,L));
+ float fr=1.-keep*2.6;if(fr>0.)col=rayed(col,min(1.,fr)*sunRays(v*L));
  gl_FragColor=vec4(col,1.);${FINISH}}`});
  const above=new T.ShaderMaterial({uniforms:V,transparent:true,depthWrite:false,vertexShader:VERT,fragmentShader:WATER_GLSL(0)+waves+/* glsl */`varying vec3 vP;
 void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 n=normalize(vec3(s.x,1.,s.y)),r=reflect(v,n);
@@ -86,7 +86,7 @@ void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 
 void main(){vec3 d=normalize(vD);vec3 c;
  // over the water: the island's sky is drawn before this (until it is there: its gradient, mixed as it mixes it)
  if(uSky>-.5&&uCam.y>0.&&d.y>-uCam.y/380.-.004){if(uSky>.5)discard;float h=max(0.,d.y);gl_FragColor=vec4(mix(mix(uTop[0],uTop[1],smoothstep(0.,.2,h)),uTop[2],smoothstep(.1,.8,h)),1.);return;}
- c=rayed(waterTint(d),sunRays(d,uSight));
+ c=rayed(waterTint(d),sunRays(d*uSight));
  gl_FragColor=vec4(c,1.);${FINISH}}`});
  const a=new T.Mesh(net,below),b=new T.Mesh(plane,above),s=new T.Mesh(new T.IcosahedronGeometry(1,2),back);
  for(const m of [a,b,s]){m.frustumCulled=false;group.add(m);}a.name='under-ceiling';b.name='under-top';s.name='under-water';a.renderOrder=5;s.renderOrder=10;b.renderOrder=20;b.scale.set(900,1,900);

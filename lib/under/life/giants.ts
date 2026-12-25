@@ -27,7 +27,7 @@ ${k==='shark'?K.sharkPaint:k==='hump'?K.humpPaint:K.mantaPaint}
  vec3 l=lightUp(col,n,vP,1.)+col*uUp*.22;float nv=max(dot(n,V),0.);l+=(uUp*.7+uAhead*.4)*.30*pow(1.-nv,3.)*(.35+.65*max(n.y,0.));
  vec3 h=normalize(uSunDir+V);l+=uKey*.10*pow(max(dot(n,h),0.),18.)*exp(vP.y*.05);
  // so big that you make it out further than a coral: first a shape in the blue, then its marks
- vec3 v=vP-uCam;float w=length(v);vec3 keep=exp(-max(0.,w-4.)*vec3(.050,.027,.023)*.72)*(1.-smoothstep(50.,82.,w));vec3 c=mix(waterTint(v/w),l,keep)+(uGlow*.75+.08)*sunRays(v/w,w);
+ vec3 v=vP-uCam;float w=length(v);vec3 keep=exp(-max(0.,w-4.)*vec3(.050,.027,.023)*.72)*(1.-smoothstep(50.,82.,w));vec3 c=mix(waterTint(v/w),l,keep)+(uGlow*.75+.08)*sunRays(v);
  gl_FragColor=vec4(c,1.);${FINISH}}`});}
 type Shapes={near:T.BufferGeometry;far:T.BufferGeometry};
 /** Its shape, a few rows a step: a whole whale in one picture was a hitch of 6 ms. */

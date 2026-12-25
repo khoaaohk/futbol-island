@@ -6,7 +6,7 @@ import {ORIGIN} from './stretch';
 
 export function groundMaterial(U:WaterUniforms,rays:number){return new T.ShaderMaterial({uniforms:U,vertexShader:'uniform float uTime;'+LIGHT_CORNER+/* glsl */`
 attribute vec3 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;corner(vP,1.);vN=normal;vG=aG;gl_Position=projectionMatrix*viewMatrix*p;}`,
-fragmentShader:WATER_GLSL(rays,0,true)+/* glsl */`
+fragmentShader:WATER_GLSL(rays,true)+/* glsl */`
 varying vec3 vP,vN,vG;
 uniform sampler2D uCarpet;uniform vec4 uShade;uniform float uBio;
 uniform sampler2D uReefTop;
