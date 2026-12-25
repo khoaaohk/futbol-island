@@ -102,8 +102,8 @@ export function startPlayBeacons(renderer:T.WebGLRenderer,scene:T.Object3D,isFre
    for(const k in g.attributes)take(g.attributes[k]);take(g.index);return b;};
  const cpu=()=>{let b=0;const seen=new Set<object>();scene.traverse(o=>{const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;if(g?.isBufferGeometry)b+=weigh(g,seen);});return b;};
  /** The same count, a few things a picture: the whole walk is 10 ms on a Mac and 50 or more on a phone, and it came twice a second for the first half minute (a hitch you feel, on the island and under water). */
- let walk:{todo:T.Object3D[];seen:Set<object>;b:number}|null=null;
- const stroll=(n:number)=>{const w=walk??={todo:[scene],seen:new Set(),b:0};while(n-->0){const o=w.todo.pop();if(!o){cpuLast=w.b;walk=null;return;}for(const c of o.children)w.todo.push(c);const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;if(g?.isBufferGeometry)w.b+=weigh(g,w.seen);}};
+ let walk:{todo:T.Object3D[];seen:Set<object>;b:number}|null=null,rest=0;
+ const stroll=(n:number)=>{if(!walk&&rest-->0)return;/* asked for twice a second at most: no second round at once */const w=walk??={todo:[scene],seen:new Set(),b:0};while(n-->0){const o=w.todo.pop();if(!o){cpuLast=w.b;walk=null;rest=20;return;}for(const c of o.children)w.todo.push(c);const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;if(g?.isBufferGeometry)w.b+=weigh(g,w.seen);}};
  let prevT=performance.now(),cpuLast=0;// cpu: whole for the first 10 frames, then as the stroll finds it
  const tick=()=>{if(stop)return;frame++;const now=performance.now(),ms=now-prevT;prevT=now;if(frame>10)try{stroll(140);}catch{walk=null;}
   if(frame<=PLAY_EVERY_FRAMES){try{const rt=renderTargetStats();beacon(`f${frame} ${Math.round(ms)} up${(up/1048576).toFixed(1)} l${renderer.info.programs?.length??0} t${renderer.info.memory.textures} rt${rt.n}/${Math.round(rt.bytes/1048576)} cpu${Math.round((cpuLast=frame<=10?cpu():cpuLast)/1048576)}`);}catch{}lastBeacon=now;}

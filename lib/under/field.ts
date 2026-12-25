@@ -109,10 +109,11 @@ export function createField(U:WaterUniforms,rays:number,shapes=whole(fieldShapes
    blocks.push({key:p.i+'_'+p.j,x:ox+PIECE/2,z:oz+PIECE/2,all,to:p.count,solids,lights});again();},
   /** The nearest plant or stone of a kind within some metres of a point (an anemone for a clownfish). */
   nearest(kind:number,x:number,z:number,within:number){let d=within,o:{x:number;y:number;z:number;s:number}|null=null;for(const b of blocks){if(Math.abs(b.x-x)>PIECE/2+within||Math.abs(b.z-z)>PIECE/2+within)continue;for(let q=0,e=b.to*F;q<e;q+=F){if(b.all[q+9]!==kind)continue;const l=Math.hypot(b.all[q]-x,b.all[q+2]-z);if(l<d&&b.all[q+3]>.4){d=l;o={x:b.all[q],y:b.all[q+1],z:b.all[q+2],s:b.all[q+3]};}}}return o;},
-  /** Never more than `maxTris` triangles in `maxDraws` draws: a heavy view gives up full models from the far end, then the furthest plants. */
-  look(cam:T.PerspectiveCamera,far:number,maxTris=1e9,maxDraws=99){/* a longer reach is not there at once: the plants out there grow up to it in half a second */grown=Math.min(kept,grown+(kept-grown)*.08+.001);U.uReach.value=grown/kept;if(tris>maxTris||draws>maxDraws)dirty=true;
+  /** Never more than `maxTris` triangles in `maxDraws` draws: a heavy view gives up full models from the far end, then the furthest plants.
+   *  `when`: 1 = in the beat before a picture, for where the lens will be then; 2 = that picture itself, which so has nothing to deal (only when the lens went somewhere else). */
+  look(cam:T.PerspectiveCamera,far:number,maxTris=1e9,maxDraws=99,when:0|1|2=0){if(when!==1){/* a longer reach is not there at once: the plants out there grow up to it in half a second */grown=Math.min(kept,grown+(kept-grown)*.08+.001);U.uReach.value=grown/kept;}if(tris>maxTris||draws>maxDraws)dirty=true;
    const e=cam.matrixWorld.elements,x=e[12],y=e[13],z=e[14],fx=-e[8],fy=-e[9],fz=-e[10];
-   if(!dirty&&Math.abs(x-last.x)+Math.abs(y-last.y)+Math.abs(z-last.z)<.7&&fx*last.fx+fy*last.fy+fz*last.fz>.9985)return;
+   if(!dirty&&Math.abs(x-last.x)+Math.abs(y-last.y)+Math.abs(z-last.z)<(when===2?1:.7)&&fx*last.fx+fy*last.fy+fz*last.fz>(when===2?.997:.9985))return;
    dirty=false;last.x=x;last.y=y;last.z=z;last.fx=fx;last.fy=fy;last.fz=fz;
    M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const m=M.elements;
    for(let i=0;i<4;i++){const a=i>>1,s=i&1?-1:1;let A=m[3]+s*m[a],B=m[7]+s*m[4+a],C=m[11]+s*m[8+a],D=m[15]+s*m[12+a];const l=1/Math.hypot(A,B,C);planes[i*4]=A*l;planes[i*4+1]=B*l;planes[i*4+2]=C*l;planes[i*4+3]=D*l;}

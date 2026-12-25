@@ -26,7 +26,8 @@ export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};pi
  const layer=el.querySelector('.ud-sea') as HTMLElement,glass=el.querySelector('.ud-paint') as HTMLCanvasElement,me=el.querySelector('.ud-me') as SVGElement,ring=el.querySelector('.ud-ping') as HTMLElement,marks=new Map<string,{e:HTMLElement;m:SeaMark}>();type Sheet={c:HTMLCanvasElement;x:number;z:number;w:number;h:number};const sheets=new Map<string,Sheet>();let deep:Sheet|null=null,land:Sheet|null=null,dirty=true,px_=0,X=0,Z=0,wide=0;
  const paint=()=>{const g=glass.getContext('2d');if(!g||!wide)return;const s=px_/wide*k0,h=px_/2;g.setTransform(1,0,0,1,0,0);g.fillStyle='#26629d';g.fillRect(0,0,px_,px_);g.setTransform(s,0,0,s,h-X*s,h-Z*s);const R=h/s,see=(q:Sheet|null)=>{if(q&&q.x<X+R&&q.x+q.w>X-R&&q.z<Z+R&&q.z+q.h>Z-R)g.drawImage(q.c,q.x,q.z,q.w,q.h);};see(deep);for(const q of sheets.values())see(q);see(land);dirty=false;};
  let turned=0,last='',k0=0,done=0;
- const put=(m:SeaMark)=>{let q=marks.get(m.id);if(q&&q.m.kind!==m.kind){q.e.remove();q=undefined;}if(!q){const e=document.createElement('span');e.className='ud-mk';e.innerHTML=SIGN[m.kind];if(m.found)e.dataset.found='';layer.append(e);marks.set(m.id,q={e,m});}q.m=m;return q;},at=(e:HTMLElement,x:number,z:number)=>{const t=`translate(${x.toFixed(1)}px,${z.toFixed(1)}px)`;if(e.style.transform!==t)e.style.transform=t;};
+ /** Signs that are not on the map now, by kind: they are used again. An element more or less in the page has the browser style the whole island's page anew (its rules ask `:has`): 3 ms here, a missed picture on a phone. */const spare=new Map<string,HTMLElement[]>(),away=(q:{e:HTMLElement;m:SeaMark})=>{q.e.style.visibility='hidden';q.e.removeAttribute('data-found');const l=spare.get(q.m.kind);if(l)l.push(q.e);else spare.set(q.m.kind,[q.e]);};
+ const put=(m:SeaMark)=>{let q=marks.get(m.id);if(q&&q.m.kind!==m.kind){away(q);q=undefined;}if(!q){let e=spare.get(m.kind)?.pop();if(e)e.style.visibility='';else{e=document.createElement('span');e.className='ud-mk';e.innerHTML=SIGN[m.kind];layer.append(e);}if(m.found)e.dataset.found='';marks.set(m.id,q={e,m});}q.m=m;return q;},at=(e:HTMLElement,x:number,z:number)=>{const t=`translate(${x.toFixed(1)}px,${z.toFixed(1)}px)`;if(e.style.transform!==t)e.style.transform=t;};
  for(const m of SEA_PLACES_MARKED)at(put(m).e,m.x,m.z);
  return{
   /** Paint one piece (call it once a piece, between two pictures). */
@@ -44,5 +45,5 @@ export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};pi
    if(t!==last||dirty){last=t;layer.style.transform=t;X=x;Z=z;paint();}
    const a=Math.round((180-yaw*57.2958)/5)*5,b=turned+((a-turned+540)%360+360)%360-180;if(b!==turned){turned=b;me.style.rotate=b+'deg';}
    const R=(el.clientWidth/2-13)/k,here=new Set<string>();for(const m of now){here.add(m.id);const q=put(m);let dx=m.x-x,dz=m.z-z;const l=Math.hypot(dx,dz);if(m.edge&&l>R){dx*=R/l;dz*=R/l;}at(q.e,x+dx,z+dz);}
-   for(const [id,q] of marks)if(!here.has(id)&&!SEA_PLACES_MARKED.some(m=>m.id===id)){q.e.remove();marks.delete(id);}},
+   for(const [id,q] of marks)if(!here.has(id)&&!SEA_PLACES_MARKED.some(m=>m.id===id)){away(q);marks.delete(id);}},
  };}
