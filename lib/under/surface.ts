@@ -4,7 +4,7 @@ import * as T from 'three';
 import {FINISH,HOURS,WATER_GLSL,type Hour,type HourMix,type WaterUniforms} from './water';
 import {createCoast} from './coast';
 import type {createComicSky} from '../graphics/comicSky';
-import {ISLE_HOURS} from '../graphics/seaHours';
+import {ISLE_HOURS} from './isleHours';
 /** Over the water the sky is the island's own (lib/graphics/comicSky.ts, by day). These are its three stops (tests/under-dive.cjs keeps them equal):
  *  the first still picture shows the bare gradient, the clouds join it before "Dive in". */
 export const ISLAND_SKY={horizon:'#8ccdf0',mid:'#6cbcf5',zenith:'#1d6fdc'} as const;
