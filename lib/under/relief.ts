@@ -102,7 +102,7 @@ const DEPTH:Record<AreaId,(x:number,z:number,d:number)=>number>={
    y=q>0?crest+(41-crest)*(.45*sm(14,30,q)+.55*sm(46,72,q))+rough*sm(18,42,q):crest+(16.5-crest)*sm(15,38,-q)+9*sm(58,100,-q)+rough*sm(18,36,-q),near=4.4+1.4*sm(10,26,d),t=sm(26,54,d+8*hills(x,z,42,477));return near+(y-near)*t;},
  slope(x,z,d){const t=d+13*hills(x,z,66,481),a=Math.atan2(z-150,x-650),spur=Math.sin(a*14+1.6*hills(x,z,90,482)+.4),y=4.6+9*sm(22,52,t)+8*sm(55,108,t)+12*sm(126,206,t);return y-(1.4+6.2*sm(40,90,d))*(.5+.5*spur)*sm(22,60,d)*1.35+4*sm(60,140,d)+2*hills(x,z,30,483)+bowl(x,z)*sm(34,90,d);},
  dunes(x,z,d){return 4.4+1.6*sm(9,24,d)+7.0*sm(24,52,d+8*hills(x,z,48,494))+2.2*hills(x,z,60,491)+21*sm(0,26,z-(478+26*hills(x,z,84,492)+7*hills(x,z,27,493)));},
- gardens(x,z,d){const top=5.3+1.8*hills(x,z,42,501)+.9*hills(x,z,17,502),q=valley(x,z,86,503)+3*hills(x,z,23,505),deep=22+3*hills(x,z,64,506);return top+(deep-top)*sm(26,8,q)*sm(20,44,d)+20*sm(0,30,z-(524+22*hills(x,z,80,507)+8*hills(x,z,26,508)))*sm(8,26,q);},
+ gardens(x,z,d){const top=5.3+1.8*hills(x,z,42,501)+.9*hills(x,z,17,502),q=valley(x,z,86,503)+3*hills(x,z,23,505),deep=22+3*hills(x,z,64,506);return top+(deep-top)*sm(23,7,q)*sm(20,44,d)+20*sm(0,30,z-(524+22*hills(x,z,80,507)+8*hills(x,z,26,508)))*sm(8,26,q);},
  basin(x,z,d){const e=d+16*hills(x,z,72,511)+7*hills(x,z,27,512);let y=4.3+2.4*sm(10,34,d)+16*steep(e,52,17)+6*steep(e,104,20)+24*steep(e,166,38)+(3.6*hills(x,z,82,513)+2.2*hills(x,z,35,514))*sm(60,110,e);
   /* saddles from one mount to the next */const s=sm(27,9,valley(x,z,150,516));y-=Math.max(0,y-25-3*hills(x,z,50,517))*s*.92;
   let up=0;for(const [a,b,t,w,f] of MOUNTS){const k=stand(x,z,a,b,w,f,a+b);if(k>0)up=Math.max(up,over(y+1.5*hills(x,z,14,515),t,3)*k);}return y-up;}

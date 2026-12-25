@@ -21,6 +21,7 @@ const SIGN:Record<SeaMark['kind'],string>={
  glow:disc('#8d6bf2','<path d="M0-5.6 1.5-1.5 5.6 0 1.5 1.5 0 5.6-1.5 1.5-5.6 0-1.5-1.5z" fill="#d9fff7"/>'),
  goal:disc('#fff2cd',`<path d="M-4.6 3.8v-7h9.2v7M-1.6-3v6.5M1.6-3v6.5M-4.5.2h9" fill="none" stroke="${INK}" stroke-width="1.5"/>`),
  vent:'<svg viewBox="-10 -10 20 20" aria-hidden="true"><circle cx="-2" cy="2.5" r="3" fill="#eafffb" stroke="#2c2433" stroke-width="1.2"/><circle cx="3" cy="-2" r="2.2" fill="#eafffb" stroke="#2c2433" stroke-width="1.2"/></svg>',
+ stop:disc('#fff2cd','<path d="M0 5.200c-2.800-3-4-4.700-4-6.300a4 4 0 0 1 8 0c0 1.600-1.200 3.300-4 6.300z" fill="#d9573f"/><circle cy="-1.200" r="1.400" fill="#fff2cd"/>'),
  flag:disc('#ff9a3a',`<path d="M-3.2 5v-9.500l7 2.600-7 2.700" fill="#fff8e6" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round"/>`,9),ball:disc('#fff8e6',five),deep:disc('#ff9a3a',five),find:disc('#ffd96a',`<path d="M0-4.8 1.4-1.5 4.9-1.3 2.2 1 3.1 4.4 0 2.5-3.1 4.4-2.2 1-4.9-1.3-1.4-1.5z" fill="${INK}"/>`)};
 export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};piece:number}){
  el.innerHTML=`<div><canvas class="ud-paint"></canvas><div class="ud-sea"><i class="ud-ping"></i></div></div><svg class="ud-me" viewBox="-13 -13 26 26" aria-hidden="true"><path d="M0-11.5 5-3h-10z" fill="#fff0cf" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><circle r="5.5" fill="#fff0cf" stroke="${INK}" stroke-width="2"/></svg>`;
