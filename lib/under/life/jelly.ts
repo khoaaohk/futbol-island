@@ -6,10 +6,10 @@ import {build,col,ease,hash,herd,lifeMaterial,spread,through,type Life,type Life
 /** The bell from its crown over the rim and up inside (radius, height). */
 const BELL=[[0,.350],[.10,.345],[.21,.318],[.32,.262],[.415,.175],[.475,.070],[.500,-.040],[.485,-.075],[.440,-.010],[.330,.110],[.180,.190],[0,.215]] as const;
 export function jellyModel(){
- const N=BELL.length-1,p:Patch[]=[{part:0,S:(u,v)=>{const [r,y]=through(BELL,u),a=v*Math.PI*2,k=ease(.40,.50,r)*(1-ease(6.5,8.5,u)),f=Math.cos(a*8);return [Math.cos(a)*r*(1-.02*k*(1-f)),y+.030*k*(1-f)*(.2+.3*ease(3.5,6,u)),Math.sin(a)*r*(1-.02*k*(1-f))];},us:[0,1,2,3,4,5,6,7,8,9.5,N],vs:spread(0,1,32),fu:[0,2.5,5,6.5,N],fv:spread(0,1,8),skin:(u,v)=>[u<=6?through(BELL,u)[0]*2:u<7.1?1.1:-1,v*Math.PI*2,0]}];
+ const N=BELL.length-1,p:Patch[]=[{part:0,S:(u,v)=>{const [r,y]=through(BELL,u),a=v*Math.PI*2,k=ease(.40,.50,r)*(1-ease(6.5,8.5,u)),f=Math.cos(a*8);return [Math.cos(a)*r*(1-.02*k*(1-f)),y+.030*k*(1-f)*(.2+.3*ease(3.5,6,u)),Math.sin(a)*r*(1-.02*k*(1-f))];},us:[0,1.5,3,4,5,6,7,8,9.5,N],vs:spread(0,1,32),fu:[0,2.5,5,6.5,N],fv:spread(0,1,8),skin:(u,v)=>[u<=6?through(BELL,u)[0]*2:u<7.1?1.1:-1,v*Math.PI*2,0]}];
  for(let i=0;i<4;i++){const b=(i+.5)*Math.PI/2,c=Math.cos(b),s=Math.sin(b);// the frilled arms round the mouth
-  p.push({part:1,S:(u,v)=>{const w=(v-.5)*(.17*(1-u*.72))*(1+.4*Math.sin(u*9+i)),r=.055+.03*u,f=.045*Math.sin(u*30+i*2+v*2)*Math.abs(v-.5)*2*(1-.4*u);return [c*(r+f)-s*w,.17-1.15*u,s*(r+f)+c*w] as V3;},us:spread(0,1,16),vs:[0,.5,1],fu:[0,.45,1],fv:[0,1],skin:(u,v)=>[u,Math.abs(v-.5)*2,1.15*u],out:1});}
- for(let i=0;i<10;i++){const b=(i+.25)/10*Math.PI*2,l=1.35+.75*hash(i+3);p.push({part:2,S:(u,v)=>{const a=v*Math.PI*2,r=.0075*(1-u*.7);return [Math.cos(b)*.465+Math.cos(a)*r,-.03-l*u,Math.sin(b)*.465+Math.sin(a)*r];},us:spread(0,1,9),vs:[0,1/3,2/3,1],to:[Math.cos(b)*.465,-.03,Math.sin(b)*.465],skin:u=>[u,0,l*u]});}
+  p.push({part:1,S:(u,v)=>{const w=(v-.5)*(.17*(1-u*.72))*(1+.4*Math.sin(u*9+i)),r=.055+.03*u,f=.045*Math.sin(u*30+i*2+v*2)*Math.abs(v-.5)*2*(1-.4*u);return [c*(r+f)-s*w,.17-1.15*u,s*(r+f)+c*w] as V3;},us:spread(0,1,12),vs:[0,.5,1],fu:[0,.45,1],fv:[0,1],skin:(u,v)=>[u,Math.abs(v-.5)*2,1.15*u],out:1});}
+ for(let i=0;i<10;i++){const b=(i+.25)/10*Math.PI*2,l=1.35+.75*hash(i+3);p.push({part:2,S:(u,v)=>{const a=v*Math.PI*2,r=.0075*(1-u*.7);return [Math.cos(b)*.465+Math.cos(a)*r,-.03-l*u,Math.sin(b)*.465+Math.sin(a)*r];},us:spread(0,1,6),vs:[0,1/3,2/3,1],to:[Math.cos(b)*.465,-.03,Math.sin(b)*.465],skin:u=>[u,0,l*u]});}
  return build(p);}
 /** One beat (0..1): closes in a third of it, opens in the rest. The same sum in the program and here. */
 const BEAT=(x:number)=>{x-=Math.floor(x);return x<.32?ease(0,.32,x):1-ease(.32,1,x);};

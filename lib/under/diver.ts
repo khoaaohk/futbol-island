@@ -29,7 +29,7 @@ export function* diverSteps(){
   const ring:T.Vector3[]=[];for(let i=0;i<28;i++)ring.push(oval(i/28*Math.PI*2,1,.035));
   const strap:T.Vector3[]=[];for(let i=0;i<=16;i++)strap.push(on(ha+(Math.PI*2-2*ha)*i/16,yF+.012,.012));
   const sn=[on(1.18,yF-.10,.05),on(1.22,yF+.02,.07),on(1.25,yF+.16,.07),on(1.28,yF+.30,.09)],top=sn[3].clone();top.y+=.12;sn.push(top);
-  const frame=merged([{g:new T.TubeGeometry(new T.CatmullRomCurve3(ring,true),40,.022,6,true),c:'#ffc531'},{g:new T.TubeGeometry(new T.CatmullRomCurve3(strap),24,.017,5),c:'#1f3a5f'},{g:new T.TubeGeometry(new T.CatmullRomCurve3(sn),14,.027,7),c:'#ff6b4a'},{g:new T.TubeGeometry(new T.LineCurve3(top.clone().setY(top.y-.07),top.clone().setY(top.y+.005)),1,.033,7),c:'#fff4d8'}]);
+  const frame=merged([{g:new T.TubeGeometry(new T.CatmullRomCurve3(ring,true),32,.022,5,true),c:'#ffc531'},{g:new T.TubeGeometry(new T.CatmullRomCurve3(strap),16,.017,4),c:'#1f3a5f'},{g:new T.TubeGeometry(new T.CatmullRomCurve3(sn),11,.027,6),c:'#ff6b4a'},{g:new T.TubeGeometry(new T.LineCurve3(top.clone().setY(top.y-.07),top.clone().setY(top.y+.005)),1,.033,7),c:'#fff4d8'}]);
   mask.add(new T.Mesh(frame,mat));gone.push(frame);
   const p:number[]=[],ix:number[]=[];const mid=on(0,yF,.045);p.push(mid.x,mid.y,mid.z);for(const k of [.55,.97])for(let i=0;i<=28;i++){const q=oval(i/28*Math.PI*2,k,.036);p.push(q.x,q.y,q.z);}for(let i=0;i<28;i++){ix.push(0,1+i,2+i,1+i,30+i,31+i,1+i,31+i,2+i);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();const pane=new T.Mesh(g,glass);pane.renderOrder=12;mask.add(pane);chest.add(mask);gone.push(g);}

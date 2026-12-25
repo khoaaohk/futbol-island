@@ -29,19 +29,21 @@ export const swellAt=(depth:number)=>{const x=Math.max(0,Math.min(1,(depth-.3)/.
 /** The height of the visible ceiling over the water line at a place (m), `t` = its own clock. The shader's own sum. */
 export const swellHeight=(x:number,z:number,t:number)=>SWELL.reduce((h,[m,a,d,v])=>{const k=2*Math.PI/m,r=d*Math.PI/180,w=.5+.5*Math.sin((x*Math.sin(r)+z*Math.cos(r)-v*t)*k);return h+2*a*w*w;},0);
 /** A round net that goes with the lens: fine close by, wide far off, out to where the water has swallowed everything. */
-export const NET={rings:36,round:44,near:.7,far:98} as const;
+export const NET={rings:36,round:44,near:.7,far:98,/** From deep down the rings right over you stand far closer than the eye can tell: inside of this one only every sixth is drawn. */inner:16,/** So deep (m). */deep:14} as const;
 function ceiling(){const {rings,round,near,far}=NET,P=new Float32Array((rings*round+1)*3),I:number[]=[];
  for(let i=0;i<rings;i++){const r=near*Math.pow(far/near,i/(rings-1));for(let j=0;j<round;j++){const a=(j+(i%2)*.5)/round*Math.PI*2,o=(i*round+j+1)*3;P[o]=Math.sin(a)*r;P[o+2]=Math.cos(a)*r;}}
  const at=(i:number,j:number)=>i*round+(j%round)+1;for(let j=0;j<round;j++)I.push(0,at(0,j),at(0,j+1));
- for(let i=0;i+1<rings;i++)for(let j=0;j<round;j++){const a=at(i,j),b=at(i,j+1),c=at(i+1,j),d=at(i+1,j+1);if(i%2)I.push(a,d,b,a,c,d);else I.push(a,c,b,b,c,d);}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setIndex(I);return g;}
+ const deep:number[]=[];for(let j=0;j<round;j++)deep.push(0,at(NET.inner%6,j),at(NET.inner%6,j+1));
+ for(let i=0;i+1<rings;i++)for(let j=0;j<round;j++){const a=at(i,j),b=at(i,j+1),c=at(i+1,j),d=at(i+1,j+1),q=i%2?[a,d,b,a,c,d]:[a,c,b,b,c,d];I.push(...q);if(i>=NET.inner)deep.push(...q);}
+ for(let i=NET.inner%6;i<NET.inner;i+=6)for(let j=0;j<round;j++){const a=at(i,j),b=at(i,j+1),c=at(i+6,j),d=at(i+6,j+1);deep.push(a,c,b,b,c,d);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setIndex(I);const low=new T.BufferGeometry();low.setAttribute('position',g.getAttribute('position'));low.setIndex(deep);return{net:g,low};}
 const f4=(v:number)=>v.toFixed(5);
 /** xz -> height (z) and slope (xy). */
 const SWELL_GLSL=`vec3 swell(vec2 p,float t){vec3 o=vec3(0.);float s,w;${SWELL.map(([m,a,d,v])=>{const k=2*Math.PI/m,r=d*Math.PI/180,x=Math.sin(r)*k,z=Math.cos(r)*k;return`s=p.x*${f4(x)}+p.y*${f4(z)}-t*${f4(v*k)};w=.5+.5*sin(s);o+=vec3(vec2(${f4(x)},${f4(z)})*cos(s)*w,w*w)*${f4(2*a)};`;}).join('')}return o;}`;
 /** How bright the sky stands in the window (duckLight.ts MOOD sky). */
 const SKY_K:Record<Hour,number>={day:1.25,sunset:1.45,night:1.6};
 export function createSurface(U:WaterUniforms,rays:number,isle=false){const tops=isle?JOINED:TOPS;
- const group=new T.Group(),net=ceiling(),plane=new T.PlaneGeometry(1,1);plane.rotateX(-Math.PI/2);
+ const group=new T.Group(),{net,low}=ceiling(),plane=new T.PlaneGeometry(1,1);plane.rotateX(-Math.PI/2);
  const VERT='varying vec3 vP;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}';
  const waves=/* glsl */`
 uniform sampler2D uSwell;uniform vec4 uFloat;uniform vec3 uTop[10];
@@ -98,5 +100,5 @@ void main(){vec3 d=normalize(vD);vec3 c;
   addCoast(s:Parameters<typeof createCoast>[2]){coast=createCoast(U,uTop,s);group.add(coast.mesh);},
   /** `floor` = depth of the floor under the lens (m). `drift` false = less motion. */
   /** While the island is drawn above the water line: no sky, no coast and no top of the water of the sea's own. The first two nobody sees (28,000 triangles, the draws of 44 plants); the third lay as a dark sheet over the floor below the line, for a tenth of a second, and right at the lens with a straight cut. */set apart(v:boolean){apart=v;},
-  frame(cam:T.Vector3,camera:T.Camera,dt:number,drift:boolean,h:HourMix,floor=30){const w=uWave.value;w.x=swellAt(-cam.y)*(drift?1:.5);w.y+=dt*(drift?1:.4);w.w=drift?1:.65;uSkyK.value=SKY_K[h.from]+(SKY_K[h.to]-SKY_K[h.from])*h.k;{const to=Math.exp(-floor*.11);w.z=dt>0?w.z+(to-w.z)*(1-Math.exp(-dt*1.5)):to;}for(let i=0;i<10;i++)uTop.value[i].lerpVectors(tops[h.from][i],tops[h.to][i],h.k);rim.setRGB(uTop.value[8].x,uTop.value[8].y,uTop.value[8].z);if(sky&&(sky.mesh.visible=cam.y>-.02))sky.update(camera,h.k>.5?h.to:h.from,dt,drift);a.position.set(cam.x,0,cam.z);b.position.set(cam.x,0,cam.z);{/* not drawn while the whole picture looks below the level: nothing of it can be seen */const m=camera.matrixWorld.elements,p=(camera as T.PerspectiveCamera).projectionMatrix.elements;a.visible=cam.y<=(apart?-.015:.02)&&-m[9]+Math.abs(m[5])/p[5]+Math.abs(m[1])/p[0]>0;}b.visible=cam.y>-.02&&!apart;if(coast)coast.mesh.visible=b.visible;if(apart&&sky)sky.mesh.visible=false;uSky.value=apart?-1/* water in every direction: under a crest of the line you look over its horizon, and there it was black */:sky?1:0;},
-  dispose(){sky?.dispose();coast?.dispose();plane.dispose();net.dispose();s.geometry.dispose();below.dispose();above.dispose();back.dispose();}};}
+  frame(cam:T.Vector3,camera:T.Camera,dt:number,drift:boolean,h:HourMix,floor=30){a.geometry=-cam.y>NET.deep+(a.geometry===low?-.6:.6)?low:net;const w=uWave.value;w.x=swellAt(-cam.y)*(drift?1:.5);w.y+=dt*(drift?1:.4);w.w=drift?1:.65;uSkyK.value=SKY_K[h.from]+(SKY_K[h.to]-SKY_K[h.from])*h.k;{const to=Math.exp(-floor*.11);w.z=dt>0?w.z+(to-w.z)*(1-Math.exp(-dt*1.5)):to;}for(let i=0;i<10;i++)uTop.value[i].lerpVectors(tops[h.from][i],tops[h.to][i],h.k);rim.setRGB(uTop.value[8].x,uTop.value[8].y,uTop.value[8].z);if(sky&&(sky.mesh.visible=cam.y>-.02))sky.update(camera,h.k>.5?h.to:h.from,dt,drift);a.position.set(cam.x,0,cam.z);b.position.set(cam.x,0,cam.z);{/* not drawn while the whole picture looks below the level: nothing of it can be seen */const m=camera.matrixWorld.elements,p=(camera as T.PerspectiveCamera).projectionMatrix.elements;a.visible=cam.y<=(apart?-.015:.02)&&-m[9]+Math.abs(m[5])/p[5]+Math.abs(m[1])/p[0]>0;}b.visible=cam.y>-.02&&!apart;if(coast)coast.mesh.visible=b.visible;if(apart&&sky)sky.mesh.visible=false;uSky.value=apart?-1/* water in every direction: under a crest of the line you look over its horizon, and there it was black */:sky?1:0;},
+  dispose(){sky?.dispose();coast?.dispose();plane.dispose();net.dispose();low.dispose();s.geometry.dispose();below.dispose();above.dispose();back.dispose();}};}
