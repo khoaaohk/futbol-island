@@ -35,7 +35,7 @@ if(part<.5){float r=S.y;
   al=mix(al,1.,smoothstep(.35,.95,fr)*.75);a+=clearC*smoothstep(.5,1.,fr)*.45;a=mix(a,clearC*1.25,smoothstep(.985,1.06,r)*.7);wet=.8;}
 }else if(part<1.5){a=mix(mix(clearC,vec3(1.,.95,.9),.45),dark,S.z*.40*(.6+.4*sin(S.y*70.)));al=mix(.92,.35,S.y*S.y);a*=.8+.35*S.z;}
 else{a=mix(dark,clearC,.45);al=mix(.95,.25,S.y);}
-vec3 lit=max(uUp,uAhead);add=back*(1.-al)+a*al*(lit*.55+glow*(.30+.85*smoothstep(-6.,-24.,vP.y)))*(part<.5?1.:.8);a*=al*.62;`;
+vec3 lit=max(uUp,uAhead);float dusk=1.-smoothstep(.05,.20,uUp.g);a=mix(a,a*.6+clearC*.62,dusk*.8);/* where little light comes they are the lamps */add=back*(1.-al)+a*al*(lit*.55+glow*(.30+.85*smoothstep(-6.,-24.,vP.y)+1.25*dusk))*(part<.5?1.:.8);a*=al*.62;`;
 export type JellySpot=[x:number,y:number,z:number,size:number,kind:0|1|2|3];
 export function createJellies(o:LifeOptions&{/** Where they hang (else a small cloud round `at`), size (radius .5 m at 1) and kind: 0 amber, 1 moon, 2 rose, 3 sea green. */spots?:readonly JellySpot[];/** How many may have the fine shape at once. */fine?:number}):Life&{settle(s:readonly JellySpot[]):void}{
  const tier=o.tier??0,at=o.at??[0,-6,0],seed=o.seed??1,spots:JellySpot[]=(o.spots??Array.from({length:o.n??6},(_,i):JellySpot=>[at[0]+(hash(seed+i*3)-.5)*9,at[1]+(hash(seed+i*3+1)-.4)*4,at[2]+(hash(seed+i*3+2)-.5)*9,.8+.7*hash(seed+i*7),(i%4) as 0|1|2|3])).map(s=>[...s] as JellySpot);
