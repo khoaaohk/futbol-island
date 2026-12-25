@@ -74,7 +74,7 @@ function ExploreMarks({localMap,layout,comic}:{localMap:boolean;layout?:MapLayou
  useEffect(()=>reefStore.ensure(),[]);
  const far=farDiveSpotIds(),r=localMap?5.4:layout?.pins[0]?.r??9.5,b=localMap?3.4:5.6*r/9.5,INK=comic?COMIC_MAP.ink:'#294f43',plain=!!comic&&localMap;
  return <g className="map-dive-markers" pointerEvents="none">{DIVE_SPOTS.map(spot=>{const done=discovered.has(spot.id),fly=far.has(spot.id);
-  return <g key={spot.id} aria-label={`${spot.name}: a reef to explore${fly?' (too far to swim: fly there)':''}${done?' (explored)':''}`} data-dive-marker={spot.id} data-dive-far={fly?'':undefined} data-dive-found={done?'':undefined}>
+  return <g key={spot.id} aria-label={`${spot.name}: a reef to explore${fly?' (far out: fly there)':''}${done?' (explored)':''}`} data-dive-marker={spot.id} data-dive-far={fly?'':undefined} data-dive-found={done?'':undefined}>
    <circle cx={spot.x} cy={spot.z} r={r} fill={done?'#5fb9e6':'#a9dcf5'} stroke={INK} strokeWidth={localMap?1.3:1.8}/>
    <text x={spot.x} y={spot.z+(localMap?2.7:r*.485)} textAnchor="middle" fill={done?'#ffffff':INK} fontSize={localMap?7.6:r*1.37} fontWeight="900" style={{stroke:'none'}}>E</text>
    {fly&&<g data-jetpack-badge=""><circle cx={spot.x+r*.8} cy={spot.z-r*.8} r={b} fill="#f4cc7c" stroke={INK} strokeWidth={localMap?.8:1.2}/>

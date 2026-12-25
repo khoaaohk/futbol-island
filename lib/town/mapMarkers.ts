@@ -14,7 +14,7 @@ export const LEGEND_TIPS:Record<MapMarkKind,{title:string;text:string}>={
  gashapon:{title:'Gashapon:',text:'spin a capsule machine for a surprise toy'},
  dive:{title:'Reefs to explore:',text:'swim out to the flag and explore the shallow coral reef'},
  // Oct 21 2026 (reefDiscovery.ts): the jetpack badge on the E marks whose reef is beyond the 60 m swim range.
- far:{title:'Fly there:',text:'too far to swim, so take your jetpack to these reefs'},
+ far:{title:'Fly there:',text:'far out at sea, so take your jetpack to these reefs'},
  // Oct 23 2026: party friends' dots (components/FriendMapDots.tsx), keyed only while a party is live.
  friend:{title:'Friends:',text:'your party, each in their own colour. Tap a dot to see who it is'},
  // Nov 13 2026: other players in my public world (components/PlayerMapDots.tsx): rough, unnamed spots, keyed only while there are some.

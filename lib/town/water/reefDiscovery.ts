@@ -3,7 +3,7 @@
  * Pure (no three.js, no React): which Explore zones are too far to swim to, which ones the player has already explored, the nearest
  * one still to find, and the once-per-zone-per-visit "Something shimmers over there" hint.
  *
- *  - FAR: a zone is "fly there" when even the nearest point of its blob outline (diveSpots.ts diveBlobR) is farther than the swim
+ *  - FAR: one can swim the whole sea since Dec 24 2026; far only means that flying is the quick way. A zone is "fly there" when even the nearest point of its blob outline (diveSpots.ts diveBlobR) is farther than the swim
  *    range (waterDepth.ts SWIM_RANGE) from land. Computed from the zone data (72 outline samples, once), so a zone moved later is
  *    classified again on its own. Today: Kelp Forest Wreck (~90 m), Ball Crate Reef (~89 m), Moon Arch (~69 m).
  *  - DISCOVERED: read from the existing dive saves, no new key: a zone with a saved find (fi2-dive-finds-v1) or a collected pickup /
@@ -27,7 +27,7 @@ export function diveEdgeToLand(spot:Pick<DiveSpot,'x'|'z'|'radius'|'blob'>,dista
  let best=Infinity;for(let i=0;i<72;i++){const a=i/72*Math.PI*2,r=diveBlobR(spot,a);best=Math.min(best,distance(spot.x+Math.cos(a)*r,spot.z+Math.sin(a)*r));}
  return best;
 }
-/** Too far to swim to: the whole outline is beyond the swim range from land, so the jetpack is the way there. */
+/** Far out: the whole outline is more than SWIM_RANGE from land, so the jetpack is the quick way there (one may swim it: waterDepth.ts SWIM_SEA). */
 export const diveSpotFar=(spot:Pick<DiveSpot,'x'|'z'|'radius'|'blob'>,distance?:(x:number,z:number)=>number)=>diveEdgeToLand(spot,distance)>SWIM_RANGE;
 let farIds:ReadonlySet<string>|null=null;
 /** The far zones' ids (built once from the data). */
@@ -60,7 +60,7 @@ export const REEF_HINT_RANGE=300,REEF_HINT_HZ=2,REEF_HINT_MS=6000;
 /** Quiet seconds after a hint before the next zone's (so two zones in range never chain one toast after another). */
 export const REEF_HINT_GAP=60;
 export const REEF_HINT_TITLE='Something shimmers over there';
-export const reefHintText=(spot:Pick<DiveSpot,'id'|'name'>,far:boolean)=>far?`A reef to explore: ${spot.name}. Too far to swim, so fly there!`:`A reef to explore: ${spot.name}. Follow the arrow!`;
+export const reefHintText=(spot:Pick<DiveSpot,'id'|'name'>,far:boolean)=>far?`A reef to explore: ${spot.name}. Far out at sea, so fly there!`:`A reef to explore: ${spot.name}. Follow the arrow!`;
 
 /** The hint tracker for one visit: tick() at the HUD tick; returns the zone to hint (once per zone per visit) or null. */
 export function createReefHints(spots:readonly DiveSpot[]=DIVE_SPOTS){
