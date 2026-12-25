@@ -114,7 +114,7 @@ c=mix(c,uSf[13],(1.-exp(-sfL*uSf[12].y))*(.12+.65*fl));
 outgoingLight=c;}`;
 /** Far out the sea goes over into the sky's own horizon colour (the scene background, as the fog has it on the screen), before the sheet or the far plane ends. By depth, not distance: a straight horizon. */
 const SURF_FAR='#ifdef USE_FOG\n{float z=vViewPosition.z/min(fogFar,820.);z=smoothstep(.55,1.,z);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,z*z);}\n#endif';
-const SURF_ALPHA='diffuseColor.a+=(1.-diffuseColor.a)*max(max(fo,sfA),uSeaBlue.w);diffuseColor.a+=(1.-diffuseColor.a)*swimFoam;}';
+const SURF_ALPHA=/* round a swimmer the water has body: what is under the surface is seen through it, what is over it is not (owner, Dec 24 2026: "can't tell very well if a player is on the water or not") */'diffuseColor.a=max(diffuseColor.a,.38*swimM);diffuseColor.a+=(1.-diffuseColor.a)*max(max(fo,sfA),uSeaBlue.w);diffuseColor.a+=(1.-diffuseColor.a)*swimFoam;}';
 /** [first words, the words after it (they stay), new text]: what goes out of the finished ocean source (islandSea.ts on) and what comes in. */
 const CUTS:readonly [string,string,string][]=[
  [/* the island's map, and past its rim the distance to it on top: the shades go on out to sea */'vec4 isleSample(vec2 xz){','\n/** Swell phase at signed distance','vec4 isleSample(vec2 xz){vec2 c=clamp(xz,uIsleBox.xy,uIsleBox.xy+uIsleBox.zw);vec4 s=mix(vec4(40.,.5,.5,0.),texture2D(uIsleTex,(c-uIsleBox.xy)/uIsleBox.zw),uIsle);s.r+=length(xz-c);return s;}\nvec4 waterField(vec2 xz){vec4 s=isleSample(xz);if(uShore>0.){float k=uShore*shoreEdge(xz);if(k>0.)s=mix(s,vec4(shoreSample(xz).rgb,s.a),k);}return s;}'],
