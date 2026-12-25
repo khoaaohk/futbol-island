@@ -155,7 +155,7 @@ void main(){DK=dusk();
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
  float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));/* no shade for a patch further out: it lay on the sand like a grey stain (Dec 24) */
  // at sunset the bare sand lay as a brown bar (at night a grey one) behind the waves: there it takes the sea's own pale colour too, the light net and the corals stay (Dec 24)
- col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.7-.3*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h,1.)));
+ col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;
@@ -183,6 +183,19 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  gl_FragColor=vec4(under(col,vP,h*.32),1.);
  #include <colorspace_fragment>
 }`;
+/** The floor of the seven dive spots seen from above (divePreview.ts paints it on the corners: sand, reef, pitch lines, wreck). It still had the old
+ *  material, grey with a net of cracks beside the turquoise sea (Dec 24): now the same sand, sun, light net and water as the bed round it. */
+const SHOAL_V=`varying vec3 vP,vC;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vC=color;gl_Position=projectionMatrix*viewMatrix*p;}`;
+const SHOAL_F=LIGHT+/* glsl */`
+varying vec3 vP,vC;
+void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59);float h=max(RY-vP.y,0.),c=net(vP.xz)*smoothstep(.1,1.,h)*.72,on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333)))));
+ vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*.90;
+ // what is painted keeps its own colour, a little rosier (a yellow or a green under water reads olive), and a stone its lit and its dark side
+ vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));n*=n.y<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
+ vec3 col=under(lamp(mix(sand*min(r,vec3(1.25)),own,on),normalize(mix(vec3(0.,1.,0.),n,on*.8)),c*(1.-.45*on),1.),vP,h);
+ gl_FragColor=vec4(mix(col,uSf[2],(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-.45*on)*min(h,1.)),1.);
+ #include <colorspace_fragment>
+}`;
 /** The small animals keep their loops (clearWindow.ts LIFE_GLSL); their light is this file's: clear two-tone bodies, no veil. */
 export function reefLife(s:{uniforms:Record<string,unknown>;fragmentShader:string}){
  s.uniforms.uSf=SEA_SURF.m!.SEA_SURF_UNIFORMS.uSf;let f=s.fragmentShader;const cut=(a:string,b:string,to:string)=>{const i=f.indexOf(a),j=f.indexOf(b,i+1);if(i<0||j<0)throw new Error('reefLife: '+a);f=f.slice(0,i)+to+'\n'+f.slice(j);};
@@ -196,6 +209,7 @@ export function createTropicalReef(H:ReefHost){
  const share={uSf:S.uSf,uFroth:froth(),uWaterTime:W.uWaterTime,uWaterDetail:W.uWaterDetail,uClearWin:CLEAR_WIN_UNIFORMS.uClearWin,uShore:W.uShore,uShoreBox:W.uShoreBox},uReefAt={value:new T.Vector2()},uSkin={value:reefSkin()};
  const bed=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle,uReefMap:{value:map},uReefAt,uSkin},vertexShader:BED_V(REEF.floor),fragmentShader:BED_F(REEF.floor)});bed.name='reef-bed';
  const grown={value:0},coral=new T.ShaderMaterial({uniforms:{...share,uGrow:grown,uSkin,uSwimXZ:{get value(){return swimmer?.uSwimXZ.value??NOBODY;}},uSwimClear:{get value(){return swimmer?.uSwimClear?.value??0;}}},vertexShader:CORAL_V,fragmentShader:CORAL_F,vertexColors:true,side:T.DoubleSide});coral.name='reef-coral';
+ const shoal=new T.ShaderMaterial({uniforms:share,vertexShader:SHOAL_V,fragmentShader:SHOAL_F,vertexColors:true});shoal.name='reef-shoal';
  const meshes={} as Record<ReefKind,T.InstancedMesh>,tris={} as Record<ReefKind,number>,tall={} as Record<ReefKind,number>;
  for(const k of REEF_KINDS){const g=MAKE[k]().geometry(),m=new T.InstancedMesh(g,coral,REEF.maxPieces);g.computeBoundingBox();tall[k]=g.boundingBox!.max.y;tris[k]=g.index!.count/3;g.setAttribute('aB',new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*4),4));
   m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*3),3);m.name='clear-window-reef-'+k;m.count=0;m.castShadow=m.receiveShadow=false;m.raycast=()=>{};m.matrixAutoUpdate=false;meshes[k]=m;H.group.add(m);}
@@ -240,7 +254,7 @@ export function createTropicalReef(H:ReefHost){
   for(const p of near)fill(p,size(p),budget);
   for(const k of REEF_KINDS){const m=meshes[k];m.instanceMatrix.needsUpdate=true;m.instanceColor!.needsUpdate=true;m.geometry.getAttribute('aB').needsUpdate=true;m.visible=m.count>(k==='grass'?2:0);/* no draw for two tufts */if(m.count)m.computeBoundingSphere();}
   const t=had;had=has;has=t;fresh=false;}
- return {bed,meshes,tris,patches:list,get pieces(){return pieces;},get used(){return used;},/** Every frame: the clock of what grows; after some metres of travel the detail follows the eye. */tick(dt:number){grown.value+=dt;if(F0&&eye.y>0&&grown.value-dealt>.4&&(ahead(),Math.hypot(AT.x-E.x,AT.y-E.y)>REEF.step)){E.copy(AT);deal();}},/** The window is shut: the next set stands at once. */rest(){fresh=true;F0=null;eye.y=0;had.clear();},
+ return {bed,shoal,meshes,tris,patches:list,get pieces(){return pieces;},get used(){return used;},/** Every frame: the clock of what grows; after some metres of travel the detail follows the eye. */tick(dt:number){grown.value+=dt;if(F0&&eye.y>0&&grown.value-dealt>.4&&(ahead(),Math.hypot(AT.x-E.x,AT.y-E.y)>REEF.step)){E.copy(AT);deal();}},/** The window is shut: the next set stands at once. */rest(){fresh=true;F0=null;eye.y=0;had.clear();},
   /** (cx, cz) = the window's middle; (ex, ez) = where the detail goes first: a little ahead of the player; spent = triangles others (turtles) already took. */
   scatter(f:Field,cx:number,cz:number,radius:number,row:number,ex=cx,ez=cz,spent=0){
    const c=REEF.cell,n=Math.ceil(radius/c)+1,ci=Math.round(cx/c),cj=Math.round(cz/c);list.length=0;px.fill(0);
@@ -255,6 +269,6 @@ export function createTropicalReef(H:ReefHost){
     const h=hash(p.i,p.j,62),R=Math.min(5.5,p.a*.85),dir=h<.5?-1:1,T0=[50,70][h*17%2|0],rot=Math.atan2(p.s,p.c),ph=hash(p.i,p.j,63)*6.283,col=colours[Math.floor(hash(p.i,p.j,64)*colours.length)];M.makeTranslation(p.x,UW_SURFACE,p.z);
     for(let m=0;m<per;m++){const q=L.found+m,a=hash(p.i,p.j,70+m*3),b=hash(p.i,p.j,71+m*3);L.mesh.setMatrixAt(q,M);L.a.setXYZW(q,ph+(a-.5)*1.1,dir*6.2832/T0,.62+b*.3,R*(.86+a*.28));L.b.setXYZW(q,.55+hash(p.i,p.j,72+m*3)*.7,.7,rot,.12+b*.3);L.mesh.setColorAt(q,col);}
     L.found+=per;}},
-  dispose(){map.dispose();uSkin.value.dispose();bed.dispose();coral.dispose();for(const k of REEF_KINDS){meshes[k].geometry.dispose();meshes[k].dispose();}}};
+  dispose(){shoal.dispose();map.dispose();uSkin.value.dispose();bed.dispose();coral.dispose();for(const k of REEF_KINDS){meshes[k].geometry.dispose();meshes[k].dispose();}}};
 }
 export type TropicalReef=ReturnType<typeof createTropicalReef>;

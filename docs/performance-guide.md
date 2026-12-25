@@ -8168,6 +8168,13 @@ turtles, fish and jellies keep their shapes and get the same water over them. Th
 - **Pictures.** Prove that a picture is of the new build before judging it (look for a new constant in the built files): a build that failed quietly left the old one being served.
 - **Not known.** Heat and the wave glitch on an iPhone: no phone was measured.
 
+## OCEAN ROUND 7: the seven dive spots (Dec 24 2026)
+- **What.** The dive spots' own floor (`divePreview.ts` meshes) still wore the old grey, crackled `shoal` material. It now has the new sea's sand and light: `reef-shoal` in `reefTropical.ts`, handed out by `clearWindow.ts shoalMaterial()`. Without the new sea the old material stays.
+- **Colours.** Coral heads and stones painted teal glowed like lamps in turquoise water. With the new sea on (`REEF_ON.m`) teal heads go over to violet and stones to rose and violet grey, at the source in `divePreview.ts`. A first try changed the hue in the shader and gave sandy yellow: change the paint, not the shader.
+- **Sunset.** Fewer glints near a swimmer (`uSf[22]` y 1.05, was 1.4), less khaki in the shallowest water (`DUSK_TONE` 21).
+- **Validation.** 233 release tests (old red: `stadium2-grounding`). The release list leaves out the dive tests, so 26 more that touch the water files were run, all pass; `tests/dive-heads.cjs` is new and fails on the old colours. First download 2642 of 2643 KB gzip, UI alignment 86 controls 0 FAIL, fly-around on desktop and phone size shows nothing missing.
+- **Not known.** Heat and smoothness on an iPhone. Only the wreck was photographed close up; the other six spots share its material and were checked by colour count.
+
 ## TROPIC-CLEAR: light tropical shades and a sea floor one sees (Dec 24 2026, inside sea_surf, branch `tropic-clear`, not deployed)
 - **Implementation.** Five shades by distance offshore in `seaSurfText.ts SURF_BASE`; reef and sandbars painted once into free channels of the shore field (`lib/graphics/seaFloorPaint.ts`, lazy, 4 ms slices, one texture swap): no new read, pass, program or download of a picture. The reef's maths sits behind `if(s.a>2.15&&k.z<1.)`: keep that branch, without it the sea cost 1.05 to 1.10 of before. The sun's path and the deck's bed are worked out only where they are used.
 - **Validation.** `tests/sea-surf.cjs` (counts, limits unchanged), `tests/sea-floor-paint.cjs`, `tests/reef-tropical.cjs`. This Mac's chip, sea only, old and new in turn in one page: .97 to 1.01, one reading 1.05.
