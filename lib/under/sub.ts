@@ -8,7 +8,8 @@ import {Shape,rgb,whole,type Paint,type V3} from './shapes';
 import {FINISH,WATER_GLSL,glColor,type WaterUniforms} from './water';
 import {SUB,type SubState} from './drive';
 import type {Pack} from './pack';
-const R:V3=[.96,.88,1.14],/** The opening: middle (z), radius; the glass: middle (y), radius. */HZ=.10,HR=.66,GY=.80,GR=.735,HINGE:V3=[0,.76,-.60],LAMP:V3=[0,-.30,1.10],SCREW=-1.42;
+/** A true ball (owner, Dec 25 2026: "rounder like a ball instead of an oval"). */
+const R:V3=[.97,.97,.97],/** The opening: middle (z), radius; the glass: middle (y), radius. */HZ=.04,HR=.66,GY=.80,GR=.735,HINGE:V3=[0,.76,-.66],LAMP:V3=[0,-.30,.95],SCREW=-1.24;
 const CREAM=rgb('#fff6e2'),NAVY=rgb('#16314f'),BRASS=rgb('#f0b64a'),DARK=rgb('#0f2438');
 /** aP.z says how a corner is painted, aP.x which rigid part it belongs to. */
 const BALL=1,TURN=2,LENS=5,BEAM=6,PACK=7;
@@ -33,21 +34,23 @@ function solidShape(BRASS:V3){const s=new Shape();let n=0;panels(s);let q=s.n;
  // the bumper: a thick soft belt in your colour, brass bolts of light at the sides
  ring(s,a=>[Math.sin(a)*(R[0]+.015),-.10+.05*Math.cos(a),Math.cos(a)*(R[2]+.015)],.085,28,5,{slot:1,tip:[0,0]});part(s,q,PART.belt);q=s.n;
  // the rim the dome sits on
- ring(s,a=>[Math.sin(a)*(HR+.035),.735,HZ+Math.cos(a)*(HR+.035)],.075,24,5,{c:BRASS,tip:[.1,.1]});
+ ring(s,a=>[Math.sin(a)*(HR+.035),.715,HZ+Math.cos(a)*(HR+.035)],.085,24,5,{c:BRASS,tip:[.1,.1]});
  part(s,q,PART.rim);q=s.n;ring(s,a=>[Math.sin(a)*(GR-.03),GY+.035,HZ+Math.cos(a)*(GR-.03)],.034,24,3,{c:BRASS,tip:[.3,.3]});part(s,q,PART.dome);q=s.n;
  // the seat and a small wheel, seen through the glass
  s.blob([0,.40,HZ-.38],[.37,.50,.10],{c:rgb('#2f6a92'),ao:[.6,1],tip:[.25,0]},{seg:14,rings:8});{const w=new Shape();ring(w,a=>[Math.sin(a)*.17,Math.cos(a)*.17,0],.028,14,5,{c:DARK},[0,0,1]);w.tube([[0,0,0],[0,-.05,.22]],[.03,.04],5,{c:DARK});s.add(w,[0,.80,HZ+.47],0,1,-.5);}part(s,q,PART.rim);
  // fins at the sides: soft short wings, swept back
  for(const side of [-1,1]){const b=s.n;s.sheet(5,5,(u,v)=>{const w=.62*(1-.42*v)*Math.sqrt(Math.max(.02,1-Math.pow(v,5)*.75)),z=-.18-.42*v+(u-.5)*w;return[side*(.86+.64*v),-.22-.16*v+.055*Math.sin(Math.PI*u)*(1-v*.7),z];},{slot:1,tip:[0,.35]});s.sheet(5,5,(u,v)=>{const w=.62*(1-.42*v)*Math.sqrt(Math.max(.02,1-Math.pow(v,5)*.75)),z=-.18-.42*v+(u-.5)*w;return[side*(.86+.64*v),-.22-.16*v-.055*Math.sin(Math.PI*u)*(1-v*.7),z];},{slot:1,ao:[.75,.85]});s.weld(b);part(s,b,side<0?PART.finL:PART.finR);}q=s.n;
  // the tail: a cone, four fins and a ring that keeps the screw safe
- {const c=new Shape();c.lathe([0,0,0],[[.50,0],[.36,.16],[.20,.36],[.13,.46]],14,{slot:1,tip:[0,0]});s.add(c,[0,0,-1.0],0,1,-Math.PI/2);}
- for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,ca=Math.cos(a),sa=Math.sin(a),b=s.n;for(const e of [-1,1])s.sheet(2,4,(u,v)=>{const r=.16+.36*v,z=-1.16-.20*v-.20*u*(1-.2*v),h=e*.028*Math.sin(Math.PI*u);return[ca*r-sa*h,sa*r+ca*h,z];},{slot:1});s.weld(b);}
+ {const c=new Shape();c.lathe([0,0,0],[[.50,0],[.36,.16],[.20,.36],[.13,.46]],14,{slot:1,tip:[0,0]});s.add(c,[0,0,-.82],0,1,-Math.PI/2);}
+ for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,ca=Math.cos(a),sa=Math.sin(a),b=s.n;for(const e of [-1,1])s.sheet(2,4,(u,v)=>{const r=.16+.36*v,z=-.98-.20*v-.20*u*(1-.2*v),h=e*.028*Math.sin(Math.PI*u);return[ca*r-sa*h,sa*r+ca*h,z];},{slot:1});s.weld(b);}
  ring(s,a=>[Math.sin(a)*.53,Math.cos(a)*.53,SCREW-.02],.052,20,5,{c:CREAM,tip:[.1,.1]},[0,0,1]);
  part(s,q,PART.tail);n=q=s.n;for(let k=0;k<3;k++){const a=k*2.0944;s.sheet(3,4,(u,v)=>{const w=(u-.5)*.30*Math.sin(.55+2.2*v),r=.06+.40*v;return[Math.cos(a)*r-Math.sin(a)*w,Math.sin(a)*r+Math.cos(a)*w,SCREW+w*.65];},{c:BRASS,tip:[0,.3]});}s.blob([0,0,SCREW-.03],[.10,.10,.15],{c:BRASS,tip:[.3,.3]},{seg:10,rings:6});mark(s,n,TURN);part(s,q,PART.screw);q=s.n;
  // the lamp under the nose
  {const c=new Shape();c.lathe([0,0,0],[[.13,-.22],[.22,-.10],[.25,.06],[.25,.12],[.20,.13]],16,{c:BRASS,tip:[0,.2]});s.add(c,LAMP,0,1,Math.PI/2);const f=s.n,l=new Shape();l.lathe([0,0,0],[[.205,.10],[.17,.145],[.09,.165],[0,.17]],14,{c:rgb('#a9dbe6')});s.add(l,LAMP,0,1,Math.PI/2);mark(s,f,LENS);}part(s,q,PART.lamp);q=s.n;
  // the look-out
  s.tube([[.52,.42,-.50],[.56,.95,-.58],[.56,1.34,-.58],[.56,1.47,-.50],[.56,1.49,-.36]],[.075,.062,.062,.068,.085],8,{c:NAVY,ao:[.8,1]});{const f=s.n;s.blob([.56,1.49,-.31],[.066,.066,.03],{c:CREAM},{seg:8,rings:4});mark(s,f,LENS);}part(s,q,PART.scope);q=s.n;
+ // what the backpack stands on (it hung in the water)
+ s.tube([[0,.62,-.66],[0,.74,-.73],[0,.90,-.79]],[.055,.045,.06],6,{c:BRASS,ao:[.8,1]});
  for(const [x,y,z] of RESTS){const l=Math.hypot(x,y,z),d:V3=[x/l,y/l,z/l],k=1-REST_R*.80/l,q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(...d)),v=new T.Vector3();ring(s,a=>{v.set(Math.sin(a)*.145,Math.cos(a)*.145,0).applyQuaternion(q);return[x*k+v.x,y*k+v.y,z*k+v.z];},.030,7,3,{c:BRASS},d);}part(s,q,PART.tail);
  return s;}
 function clearShape(){const s=new Shape();let n=s.n;const p:[number,number][]=[];for(let i=0;i<=7;i++){const a=.02+i/7*(Math.PI/2-.02);p.push([Math.cos(a)*GR,Math.sin(a)*GR]);}p[7][0]=0;s.lathe([0,GY,HZ],p,26,{c:CREAM});part(s,n,PART.dome);
@@ -62,7 +65,7 @@ const clamp=(x:number)=>Math.max(0,Math.min(1,x)),smooth=(x:number)=>{x=clamp(x)
 /** Where the pack hangs on the hull: behind the seat, over the balls' rests. */
 const PACK_AT=new T.Vector3(0,.97,-.80),PACK_SIZE=1.12,UP=new T.Vector3(0,1,0),SIDE=new T.Vector3(1,0,0),ZED=new T.Vector3(0,0,1),BACK=FIVE.reduce((m,v)=>v[2]+Math.abs(v[0])*.5-v[1]*.3<m[2]+Math.abs(m[0])*.5-m[1]*.3?v:m);
 /** When the other parts come (from, to on the way 0..1), where each has its middle. */
-const COMES:readonly (readonly [number,number,number,V3])[]=[[PART.belt,.50,.76,[0,-.1,0]],[PART.rim,.42,.66,[0,.735,HZ]],[PART.finL,.60,.82,[-.9,-.22,-.2]],[PART.finR,.64,.86,[.9,-.22,-.2]],[PART.tail,.52,.74,[0,0,-1.1]],[PART.screw,.66,.90,[0,0,SCREW]],[PART.lamp,.62,.84,LAMP],[PART.scope,.70,.92,[.52,.5,-.5]]];
+const COMES:readonly (readonly [number,number,number,V3])[]=[[PART.belt,.50,.76,[0,-.1,0]],[PART.rim,.42,.66,[0,.735,HZ]],[PART.finL,.60,.82,[-.9,-.22,-.2]],[PART.finR,.64,.86,[.9,-.22,-.2]],[PART.tail,.52,.74,[0,0,-.92]],[PART.screw,.66,.90,[0,0,SCREW]],[PART.lamp,.62,.84,LAMP],[PART.scope,.70,.92,[.52,.5,-.5]]];
 const v0=new T.Vector3(),v1=new T.Vector3(),v2=new T.Vector3(),v3=new T.Vector3(),v4=new T.Vector3(),v5=new T.Vector3(),NONE=new T.Quaternion(),q1=new T.Quaternion(),q2=new T.Quaternion(),q3=new T.Quaternion(),qg=new T.Quaternion(),mg=new T.Matrix4(),mi=new T.Matrix4(),mt=new T.Matrix4(),mr=new T.Matrix4().makeScale(...R),mq=new T.Matrix4().makeScale(1/R[0],1/R[1],1/R[2]);
 /** The start of anything that comes out of the backpack, and the end of anything that goes back in: it pops, then rides to its place `to` on
  *  what it became. Writes the pack's matrix; `out` = its middle, `v0` = away from your back. */
