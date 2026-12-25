@@ -45,6 +45,8 @@ function createGiant(U:WaterUniforms,kind:GiantKind,tier:Tier,{near,far}:Shapes)
  return{kind,mesh,get on(){return left>0;},get place(){return{x,y,z};},
   /** It comes from ahead, out of the haze on one side, and crosses in front of you to the other. */
   start(who:{x:number;y:number;z:number;yaw:number},s:number){side=s;const c=Math.cos(who.yaw),n=Math.sin(who.yaw),a=many?9:16,b=many?25:36;x=who.x+n*a+c*side*b;z=who.z+c*a-n*side*b;yaw=who.yaw-side*(Math.PI/2+(many?.35:.22));turn=side*(many?.012:.006);y=Math.min(many?-2:-4.6,who.y+(many?.7:1.3));left=many?26:42;lift=0;beat=0;seed+=1.7;},
+  /** Whether its whole way, as far as you can see it, is free (looked at once a second, before anybody sees it). */
+  free(ok:(x:number,z:number)=>boolean){let X=x,Z=z,a=yaw;for(let i=0;i<=left;i++){if(!ok(X,Z))return false;a+=turn;X+=Math.sin(a)*speed;Z+=Math.cos(a)*speed;}return true;},
   frame(dt:number,t:number,who:{x:number;y:number;z:number},floor:(x:number,z:number)=>number|null){if(left<=0){mesh.visible=false;return;}left-=dt;const c=U.uCam.value,far_=Math.hypot(x-c.x,y-c.y,z-c.z);if(far_>86&&left<30)left=0;
    yaw+=turn*dt;const fx=Math.sin(yaw),fz=Math.cos(yaw);x+=fx*speed*dt;z+=fz*speed*dt;
    // it never swims through you: it leans away while there is still room

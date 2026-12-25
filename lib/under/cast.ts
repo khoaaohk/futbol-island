@@ -18,6 +18,7 @@ import {createSchool,fishModel,shoalModel} from './life/fish';
 import {whole} from './shapes';
 import {createShoal,shoalMaterial,type ShoalMesh} from './life/shoal';
 import type {Giant,GiantKind} from './life/giants';
+import {offStream} from './currentLine';
 import {around,type CastEntry,type CastKind} from './castList';
 import {BESIDE,COMPANY,SHOALS} from './shoals';
 import {ORIGIN} from './stretch';
@@ -40,6 +41,8 @@ const MODELS:readonly (readonly [string,()=>Built])[]=[['turtle',turtleModel],['
 export function* shoalShapes():Generator<void,void>{for(const k of new Set([...SHOALS,BESIDE,COMPANY].map(s=>s.kind)))yield* ahead('shoal-'+k,()=>shoalModel(k));}
 /** The sonar calls them: how far it is heard (m), how many come, for how long they stay (s), how near they come (m); from far off they hurry (so many times as fast). */
 export const CALL={reach:75,most:3,stay:22,near:[4.2,5,5.8],hurry:8} as const;
+/** So far a giant's middle stays off the middle of the stream (m): half its length, the tunnel, and what it leans aside for you. */
+export const GIANT_OFF=20;
 export type CastHost={U:WaterUniforms;tier:Tier;/** y of the floor (local metres), remembered for what stands still. */floor(x:number,z:number):number;here(x:number,z:number):boolean;/** The nearest plant of a kind within some metres. */find(kind:'anemone'|'rock'|'grass',x:number,z:number,within:number):{x:number;y:number;z:number;s:number}|null;/** The nearest bare floor: nothing hard within r metres. */free(x:number,z:number,r:number):{x:number;z:number};/** Something came or went. */changed():void;/** One you called is with you now. */met?(kind:CastKind,x:number,y:number,z:number):void;/** Soft shine of living lamps here (null = gone). */shine(id:string,l:[number,number,number,T.Color][]|null):void};
 const ACT=new T.Vector3(),JELLY_SHINE=['#ffc27a','#bfe4ff','#ff9be4','#7dffd8'].map(h=>new T.Color(h));
 export function createCast(o:CastHost){
@@ -96,7 +99,7 @@ export function createCast(o:CastHost){
      const f=o.floor(A[0],A[2]),y=Math.min(-1.1,Math.max(f+Math.min(1.4,-f*.4),Math.min(f+(k.e.up??2)+3.5,who.y+.3+1.6*(hash(k.e.z)-.3))));A[1]+=Math.max(-.7*dt,Math.min(.7*dt,y-A[1]));}
     k.a.update(t,dt,who);}for(const s of shoals)s.look(c,Math.min(U.uSight.value,60));
    let on=false;for(const g of giants.values()){if(g.on)on=true;g.frame(dt,t,who,(x,z)=>o.here(x,z)?o.floor(x,z):null);}
-   if(!on&&dt>0&&awake){rest-=dt;if(rest<0&&giants.size){const f=o.floor(who.x,who.z);if(f<-10.5&&who.y<-4.2&&who.y-f>1){const deep=f<-17,order:readonly GiantKind[]=deep?['whale-shark','manta','humpback']:['manta','whale-shark'];side=-side;giants.get(order[turn++%order.length])!.start(who,side);rest=26+18*hash(t);}else rest=3;}}},
+   if(!on&&dt>0&&awake){rest-=dt;if(rest<0&&giants.size){const f=o.floor(who.x,who.z);if(f<-10.5&&who.y<-4.2&&who.y-f>1){const deep=f<-17,order:readonly GiantKind[]=deep?['whale-shark','manta','humpback']:['manta','whale-shark'];const g=giants.get(order[turn++%order.length])!;let ok=false;/* the giants never swim into the Current: they are larger than it. Is one side's way not clear of it, the other is tried, else nobody comes for now */for(let i=0;i<2&&!ok;i++){side=-side;g.start(who,side);ok=g.free((x,z)=>offStream(x+ORIGIN.x,z+ORIGIN.z)>GIANT_OFF);}if(ok)rest=26+18*hash(t);else{g.stop();rest=3;}}else rest=3;}}},
   /** The lens goes round those that live on the floor. */
   keepOff(p:{x:number;y:number;z:number},lens:boolean){for(const k of live.values()){const r=FIRM[k.e.kind];if(!r)continue;const m=(k.a.group as T.InstancedMesh).isInstancedMesh?k.a.group as T.InstancedMesh:k.a.group.children.find(c=>(c as T.InstancedMesh).isInstancedMesh) as T.InstancedMesh|undefined;if(!m?.visible)continue;const a=m.instanceMatrix.array;for(let i=0;i<m.count;i++)giveWay(p,a[i*16+12],a[i*16+13],a[i*16+14],r,lens);}},
   /** The nearest animal of a kind within 30 m (the reef's friend, reefLife.ts), and how it answers: it leans and grows a little round its own middle. */

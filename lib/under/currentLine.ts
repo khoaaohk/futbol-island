@@ -50,6 +50,8 @@ export function streamLines(x0:number,z0:number,size:number,every=0):{line:strin
 export function nearest(R:Ring,x:number,y:number,z:number,level=false){const n=RING_N,a=R.at,w=level?0:1;let best=1e18,k=0;const d=(i:number)=>{const o=i*3,u=a[o]-x,v=(a[o+1]-y)*w,q=a[o+2]-z;return u*u+v*v+q*q;};
  for(let i=0;i<n;i+=8){const q=d(i);if(q<best){best=q;k=i;}}for(let i=k-7,m=k+7;i<=m;i++){const j=i&(n-1),q=d(j);if(q<best){best=q;k=j;}}return k;}
 const spot={d:0,y:0,wide:0,flow:0};
+/** How far an island point is from the middle of the stream, seen from above (m). */
+export const offStream=(x:number,z:number)=>over(x,z).d;
 /** The stream seen from above: how far off it is here, how deep its middle and how wide, run on between two samples (from one to the next they would be steps in the sand). */
 function over(x:number,z:number){const R=theRing(),n=RING_N,k=nearest(R,x,0,z,true),o=k*3,h=Math.sqrt(R.to[o]**2+R.to[o+2]**2),f=((x-R.at[o])*R.to[o]+(z-R.at[o+2])*R.to[o+2])/h/h/R.step,i=f<0?(k-1+n)&(n-1):k,j=(i+1)&(n-1),t=Math.max(0,Math.min(1,f<0?1+f:f)),a=i*3,b=j*3,m=(p:number,q:number)=>p+(q-p)*t,u=x-m(R.at[a],R.at[b]),w=z-m(R.at[a+2],R.at[b+2]);spot.d=Math.sqrt(u*u+w*w);spot.y=m(R.at[a+1],R.at[b+1]);spot.wide=m(R.wide[i],R.wide[j]);spot.flow=m(R.flow[i],R.flow[j]);return spot;}
 /** The bed it has worn into the ground: metres of water that must be here (0 = leaves the floor as it is). Level under the tunnel, banks beside it. For the bake only. */
