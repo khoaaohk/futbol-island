@@ -8153,3 +8153,9 @@ New work on the CPU: while the eye travels, the pieces are dealt anew every 7 m 
 - **Sunset.** `DUSK_TONE` in `seaSurfText.ts` tones shallows, seabed and beach. The dry sand takes `uSandTone`, the lawn's sandy rim one ready colour (`uSandRim`), so the lawn's pixel costs what it did; both exist only with the new sea switched on. The bank round the surf deck is a still shape: it must never read the waves' own picture, or it shimmers.
 - **Cost, by the estimator (maths / texture reads), old sea to new:** swimming 1375/2 to 1360/5, open 1375/2 to 1163/4, far 1107/2 to 1067/2, by the deck 1375/2 to 1362/5. Limits unchanged; the far view has no room left (limit 1067). No extra pass or draw. More texture reads than the old sea: only a phone can weigh them.
 - **Not known.** No iPhone was measured: nothing here says anything about heat, or whether the waves still glitch on one.
+
+## Ocean at night, clear turquoise at sunset, coloured corals (Dec 25 2026, inside `sea_surf`)
+- **Implementation.** `NIGHT_TONE` in `lib/graphics/seaSurfText.ts` does for the night what `DUSK_TONE` does for the sunset: the sea shone in daylight blue under a dark sky. The mirror's light counts for faces turned away from the sun as well (`abs`), so the sunset lies on the water in every direction. The sun and moon path has wide soft edges near the eye. In the strip by the sand a ripple only adds light: taking turquoise away left brown.
+- **Corals.** Slot 14 of the colour table is the corals' tone of the hour. It is filled LAST: until then the slot holds the sky from which the mirrored sky (19) is mixed. Filled earlier it leaked there as milky streaks; `tests/sea-surf.cjs` checks it.
+- **Cost, by the estimator, against the round before:** corals 217 to 214, far 1067 to 1064, by the shore 1329 to 1326. No new texture read, pass or draw; limits unchanged.
+- **Not known.** Not measured on an iPhone.
