@@ -28,8 +28,8 @@ export function mountUnder(ports:SandPorts,slot:SandSlot):()=>void{
  const make=async()=>{if(room||making||gone||performance.now()<fail)return;making=true;try{const m=await retryImport(()=>import('./isleRoom'));if(!gone&&waterStore.get().inWater)room=m.createUnderRoom(ports,slot,()=>{room=null;want=false;});}catch(e){console.error('under: download',e);fail=performance.now()+AGAIN*1000;}making=false;/* Dive was pressed before this file had arrived: it waits for the sea now */if(room&&want){if((room as UnderRoom).dive())want=false;else (room as UnderRoom).wait(true);}};
  const drop=()=>{if(room&&!room.inside){room.dispose();room=null;}want=false;};
  const water=()=>{const v=waterStore.get();if(v.inWater){clearTimeout(off);off=undefined;if(!sea.probe.pond&&!saving()&&seaHere(sea.at.x,sea.at.z))void make();}else if(!off&&!room?.inside)off=setTimeout(()=>{off=undefined;drop();},TIDY*1000);};
- /** The Dive button and the dive spots' own button. true = taken care of. */
- slot.d=()=>{if(room?.inside)return true;if(!swims()||!seaHere(sea.at.x,sea.at.z))return false;
+ /** The Dive button and the dive spots' own button. true = taken care of. Wherever one swims in the sea, in any depth: the floor below falls to swimming depth right after the wading strip (relief.ts beach). `ask` = only tell. */
+ slot.d=ask=>{if(room?.inside)return true;if(!swims()||!seaHere(sea.at.x,sea.at.z))return false;if(ask)return true;
   if(sea.water.diveActive&&want){want=false;room?.wait(false);return false;/* pressed again while waiting: up, as always */}
   tapHaptic();if(room?.dive()){want=false;return true;}/* not ready yet: the island's own dive meanwhile */want=true;room?.wait(true);void make();if(!sea.water.diveActive)duck(sea);return true;};
  const end=waterStore.subscribe(water);water();if(typeof window!=='undefined')Object.defineProperty(window,'__underIsle',{configurable:true,get:()=>({room,making})});

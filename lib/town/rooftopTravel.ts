@@ -234,7 +234,7 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   // Over a Summit hut's roof: its apex (a steep straw cone, so the ring search below would only find the grass beside it).
   for(const h of SUMMIT_HUTS)if(Math.abs(x-h.x)<=HUT_CONE_RADIUS&&Math.abs(z-h.z)<=HUT_CONE_RADIUS&&Math.hypot(x-h.x,z-h.z)<=HUT_CONE_RADIUS&&canLand(h.x,h.z,from))return {x:h.x,z:h.z};
   // distanceToLand covers both islands, the causeway, the sandbars and the registered decks (0 on land).
-  const d=distanceToLand(x,z),startRadius=Math.max(0,Math.floor(d)-1),maxRadius=Math.max(360,FLIGHT_WATER_MARGIN+20);
+  const d=distanceToLand(x,z),startRadius=Math.max(0,Math.floor(d)-1),maxRadius=Math.max(560,FLIGHT_WATER_MARGIN+20);/* the open sea of Dec 25 2026: 509 m from land at most; the search begins at the shore, so a longer reach costs nothing */
   // Heat (code review Sep 29 2026, finding 2): full rings ≤3 m apart cost ~630 canLand checks per ring at 300 m. Far from land,
   // first search an arc aimed at the nearest land (±LANDING_ARC m wide, centre first, for LANDING_AIM_DEPTH rings); that is
   // where the nearest landable point almost always is (a small deck or the far water ~336 m out included).

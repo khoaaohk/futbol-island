@@ -34,14 +34,14 @@ ok('1 welcome cards: 5, same ids, each copy / note <= its old word count; the ma
 const S=load(path.join(base,'lib/town/simulation.ts')),ML=load(path.join(base,'lib/town/mapLayout.ts'));
 const TM=read('components/IslandTravelMap.tsx'),panSrc=TM.match(/export const stadiumPan=([^\n]*?);\n/);
 const stadiumPan=vm.runInNewContext('('+ts.transpileModule(panSrc[1],{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText.trim().replace(/;$/,'')+')');
-const MAP_X=S.FLIGHT_BOUNDS.minX-8,MAP_W=S.FLIGHT_BOUNDS.maxX-S.FLIGHT_BOUNDS.minX+16,MAP_H=S.FLIGHT_BOUNDS.maxZ-S.FLIGHT_BOUNDS.minZ+16;
+const MAP_X=S.FLIGHT_BOUNDS.minX-8,/* the frame is filled by the islands and their own water (HOME_BOUNDS); the open sea round them is panned to */SEA_W=S.FLIGHT_BOUNDS.maxX-S.FLIGHT_BOUNDS.minX+16,MAP_W=S.HOME_BOUNDS.maxX-S.HOME_BOUNDS.minX+16,MAP_H=S.HOME_BOUNDS.maxZ-S.HOME_BOUNDS.minZ+16;
 // frames: 390 x 844 measured on the live build (WebKit iPhone 13: the map region 346 x 480); 375 x 667 = the same chrome, 177 px shorter
 const FRAMES={'390x844':{w:346,h:480},'375x667':{w:331,h:303}};
 ok('2 travel map: the opening pan holds the stadium pin + short label and the square on both phones; far east unchanged; pin data',()=>{
  assert.equal(ML.MAP_PLACES[5].id,'stadium');assert.deepEqual([ML.MAP_PLACES[5].point.x,ML.MAP_PLACES[5].point.z],[LAND.S2_ARRIVAL.x,LAND.S2_ARRIVAL.z],'travel lands at the arrival (y2: the Main Entrance spot -197.6, -38.2)');const SX=LAND.S2_ARRIVAL.x;
- assert.match(TM,/const STAD=MAP_PLACES\[5\]\.point;/);assert.match(TM,/setPan\(clamp\(stadiumPan\(\(position\.x-MAP_X\)\*scale,\(STAD\.x-MAP_X\)\*scale,size\.w\)/);
+ assert.match(TM,/const STAD=MAP_PLACES\[5\]\.point;/);assert.match(TM,/clamp\(stadiumPan\(\(position\.x-MAP_X\)\*scale,\(STAD\.x-MAP_X\)\*scale,size\.w\)/);
  const sq=ML.MAP_PLACES[0].point,start={x:103,z:-20};
- for(const [name,f] of Object.entries(FRAMES)){const scale=Math.max(f.w/MAP_W,f.h/MAP_H),CE=Math.min(S.FLIGHT_BOUNDS.maxX+8,1e9),maxX=Math.floor(MAP_W*scale-f.w);
+ for(const [name,f] of Object.entries(FRAMES)){const scale=Math.max(f.w/MAP_W,f.h/MAP_H),CE=Math.min(S.FLIGHT_BOUNDS.maxX+8,1e9),maxX=Math.floor(SEA_W*scale-f.w);
   const px=(start.x-MAP_X)*scale,sx=(SX-MAP_X)*scale,pan=Math.round(Math.min(maxX,Math.max(0,stadiumPan(px,sx,f.w)))),old=Math.round(Math.min(maxX,Math.max(0,px-f.w/2)));
   const pin=sx-pan,square=(sq.x-MAP_X)*scale-pan,me=px-pan;void CE;
   assert.ok(pin>=41&&pin<=f.w-41,`${name}: stadium pin + "STADIUM" chip in view (pin at ${pin.toFixed(0)} of ${f.w})`);

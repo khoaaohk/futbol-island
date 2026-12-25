@@ -5,7 +5,7 @@ import shell from './ModalShell.module.css';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent} from 'react';
 import {Icon} from './Icon';
 import IslandOverview,{JETPACK_GLYPH,type MapDestination,type MapFootprint} from './IslandOverview';
-import {FLIGHT_BOUNDS} from '@/lib/town/simulation';
+import {FLIGHT_BOUNDS,HOME_BOUNDS as HOME} from '@/lib/town/simulation';
 import {surfArea} from '@/lib/surf/islandSwitch';
 import {CAY_SHORE} from '@/lib/town/coralCay';
 import {SUMMIT_SHORE} from '@/lib/town/summitIsle';
@@ -27,18 +27,17 @@ import {comicOn} from '@/lib/graphics/comicLook';
 type Props={position:{x:number;z:number};open:boolean;onOpenChange:(open:boolean)=>void;onSelect:(destination:MapDestination)=>void;roads:MapFootprint[];buildings:MapFootprint[]};
 type Direction='up'|'right'|'down'|'left';
 // The overview's viewBox (flight bounds plus its 8-unit rim). The map is drawn to cover the frame, so it overflows on one axis and pans.
-const MAP_X=FLIGHT_BOUNDS.minX-8,MAP_Z=FLIGHT_BOUNDS.minZ-8,MAP_W=FLIGHT_BOUNDS.maxX-FLIGHT_BOUNDS.minX+16,MAP_H=FLIGHT_BOUNDS.maxZ-FLIGHT_BOUNDS.minZ+16,/* surf: the island is drawn as large as before; the extra sea in the north is panned to */SEEN_H=MAP_H-(surfArea()?.SURF_NORTH??0);
+const MAP_X=FLIGHT_BOUNDS.minX-8,MAP_Z=FLIGHT_BOUNDS.minZ-8,MAP_W=FLIGHT_BOUNDS.maxX-FLIGHT_BOUNDS.minX+16,MAP_H=FLIGHT_BOUNDS.maxZ-FLIGHT_BOUNDS.minZ+16,/* the island is drawn as large as ever: a frame is filled by the islands and their own water; the open sea round them and the surf's in the north are panned to */HOME_X=HOME.minX-8,HOME_Z=HOME.minZ-8,HOME_W=HOME.maxX-HOME.minX+16,HOME_H=HOME.maxZ-HOME.minZ+16,SEEN_H=HOME_H-(surfArea()?.SURF_NORTH??0);
 const STEP=.6,DRAG_SLOP=8;
-/** The right pan stops at the easternmost land (Coral Cay's or Summit Isle's shore plus room for its beach and labels), not at the far edge of
- *  the flight area's empty south-east lobe: on a phone the last taps used to push CORAL CAY and HOSTEL off the left edge. */
+/** The easternmost land (Coral Cay's or Summit Isle's shore plus room for its beach and labels): how far a short screen has to show the map. */
 // Owner Nov 25 2026 (shot 88, phone + tablet: "the map on east side of the island is cut off, extend that more"): the Explore dive pins
 // out at sea east of the land were clipped at the stop; it now also reaches the easternmost dive pin plus room for its badge.
-const CONTENT_EAST=Math.min(FLIGHT_BOUNDS.maxX+8,Math.max(Math.max(...CAY_SHORE.map(p=>p.x),...SUMMIT_SHORE.map(p=>p.x))+24,Math.max(...DIVE_SPOTS.map(d=>d.surface.x))+22));
+const CONTENT_EAST=Math.min(HOME.maxX+8,Math.max(Math.max(...CAY_SHORE.map(p=>p.x),...SUMMIT_SHORE.map(p=>p.x))+24,Math.max(...DIVE_SPOTS.map(d=>d.surface.x))+22));
 /** Short screens (landscape phones, Oct 23 2026 landscape audit batch 3): the frame is ~270 px tall, so "cover" showed about half the
  *  island and the History Museum pin sat off screen. Under this query the map is CONTAINED instead (the whole island, west rim to
  *  CONTENT_EAST, centred in the frame) and the pan arrows hide. Keep in step with the max-height:500px block in the CSS. */
 export const MAP_FIT_QUERY='(max-height:500px)';
-const CONTENT_W=CONTENT_EAST-MAP_X;
+const CONTENT_W=Math.min(HOME_W,CONTENT_EAST-HOME_X);
 const ARROWS=(['up','right','down','left'] as Direction[]).map((dir,i)=>({dir,label:'Move map '+dir,rotate:i*90}));// X5: derived (same labels / turns; bytes)
 /** Map key (G-13, Sep 30 2026): the same marks the map draws (IslandOverview), so a child can read V / F / J / W at a glance.
  *  The marks on the map are plain drawings; tapping V, F or J here shows what it is (Sep 30 2026, user: "the legend above is
@@ -70,14 +69,14 @@ export default function IslandTravelMap({position,open,onOpenChange,onSelect,roa
  const legend=mapLegend(usePartyHasFriends(open),usePlayersOnMap(open));// "Players": public world, other players on the map (Nov 13 2026)
  const needsCenter=useRef(true),drag=useRef<{id:number;sx:number;sy:number;x:number;y:number;last:{x:number;y:number};moved:boolean}|null>(null),swallowClick=useRef(false);
  useEffect(()=>{if(open)return;const d=drag.current;drag.current=null;swallowClick.current=false;stage.current?.removeAttribute('data-dragging');if(d&&view.current?.hasPointerCapture(d.id))view.current.releasePointerCapture(d.id);},[open]);
- const scale=size.w&&size.h?size.fit?Math.min(size.w/Math.min(MAP_W,CONTENT_W),size.h/MAP_H):Math.max(size.w/MAP_W,size.h/SEEN_H):0,stageW=MAP_W*scale,stageH=MAP_H*scale;
- // Contained map: centre the island's drawn width (to CONTENT_EAST) and height in the frame; cover mode never offsets.
- const offX=size.fit?Math.max(0,Math.round((size.w-Math.min(stageW,CONTENT_W*scale))/2)):0,offY=size.fit?Math.max(0,Math.round((size.h-stageH)/2)):0;
- const maxX=Math.max(0,Math.floor(Math.min(stageW,(CONTENT_EAST-MAP_X)*scale)-size.w)),maxY=Math.max(0,Math.floor(stageH-size.h));
+ const scale=size.w&&size.h?size.fit?Math.min(size.w/CONTENT_W,size.h/HOME_H):Math.max(size.w/HOME_W,size.h/SEEN_H):0,stageW=MAP_W*scale,stageH=MAP_H*scale;
+ // A frame larger than the whole sea (a very wide, short window): the map lies in its middle.
+ const offX=Math.max(0,Math.round((size.w-stageW)/2)),offY=Math.max(0,Math.round((size.h-stageH)/2));
+ const maxX=Math.max(0,Math.floor(stageW-size.w)),maxY=Math.max(0,Math.floor(stageH-size.h));
  const clamp=(x:number,y:number)=>({x:Math.round(Math.min(maxX,Math.max(0,x))),y:Math.round(Math.min(maxY,Math.max(0,y)))});
  useEffect(()=>{if(!open){needsCenter.current=true;return;}const el=view.current;if(!el)return;const measure=()=>{const w=el.clientWidth,h=el.clientHeight,fit=matchMedia(MAP_FIT_QUERY).matches;setSize(s=>s.w===w&&s.h===h&&s.fit===fit?s:{w,h,fit});};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[open]);
  // Open centred on the player; after a resize just keep the view inside the map.
- useLayoutEffect(()=>{if(!open||!scale)return;if(needsCenter.current){needsCenter.current=false;setEased(false);setPan(clamp(stadiumPan((position.x-MAP_X)*scale,(STAD.x-MAP_X)*scale,size.w),(position.z-MAP_Z)*scale-size.h/2));}else setPan(p=>{const c=clamp(p.x,p.y);return c.x===p.x&&c.y===p.y?p:c;});},[open,scale,size.w,size.h]);// eslint-disable-line react-hooks/exhaustive-deps
+ useLayoutEffect(()=>{if(!open||!scale)return;if(needsCenter.current){needsCenter.current=false;setEased(false);/* a short screen opens on all the islands, as before; from out at sea on where you are */const P=position,home=P.x>=HOME.minX&&P.x<=HOME.maxX&&P.z>=HOME.minZ&&P.z<=HOME.maxZ;setPan(size.fit&&home?clamp((HOME_X-MAP_X+CONTENT_W/2)*scale-size.w/2,(HOME_Z-MAP_Z+HOME_H/2)*scale-size.h/2):clamp(stadiumPan((position.x-MAP_X)*scale,(STAD.x-MAP_X)*scale,size.w),(position.z-MAP_Z)*scale-size.h/2));}else setPan(p=>{const c=clamp(p.x,p.y);return c.x===p.x&&c.y===p.y?p:c;});},[open,scale,size.w,size.h]);// eslint-disable-line react-hooks/exhaustive-deps
  const move=(dir:Direction)=>{const p=panRef.current,dx=dir==='left'?-1:dir==='right'?1:0,dy=dir==='up'?-1:dir==='down'?1:0;const next=clamp(p.x+dx*size.w*STEP,p.y+dy*size.h*STEP);if(next.x===p.x&&next.y===p.y)return;setEased(true);setPan(next);
   // An arrow that is about to disable itself would drop focus to the page: hand it to the map so arrow keys keep working.
   const atEdge=dir==='up'?next.y<=0:dir==='left'?next.x<=0:dir==='down'?next.y>=maxY:next.x>=maxX,active=document.activeElement;

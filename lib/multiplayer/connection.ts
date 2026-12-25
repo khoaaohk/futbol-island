@@ -854,7 +854,9 @@ export function createPartyConnection(deps: ConnectionDeps = {}): PartyConnectio
     },
     sendPing(kind, x, z) {
       if (worldOn || localHidden || !open() || !pingBucket.take(now())) return false;
-      return raw([C.Ping, kind, Math.round(x * 10), Math.round(z * 10)]);
+      // The open sea reaches past what the relay takes (WORLD_BOUNDS): like a pose, a ping out there is sent from its edge.
+      const B = WORLD_BOUNDS;
+      return raw([C.Ping, kind, Math.max(B.minX, Math.min(B.maxX, Math.round(x * 10))), Math.max(B.minZ, Math.min(B.maxZ, Math.round(z * 10)))]);
     },
     host: {
       // No host tools in a world (the relay refuses them anyway): nothing is sent.
