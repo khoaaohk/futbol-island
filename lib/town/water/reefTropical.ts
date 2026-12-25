@@ -30,9 +30,10 @@ export const reefOcean=(s:{fragmentShader:string;uniforms?:Record<string,T.IUnif
 
 const lin=(h:string)=>new T.Color(h);
 /** Colour families: [lead, second, accent, the living rock under them]. The rock is rosy, never brown: the water takes the red out of a brown and leaves olive (Dec 24). */
-export const FAMILIES=[['#ff6a9e','#ffa43c','#a874f2','#f27a92'],['#ff7a30','#ffb945','#ee4a80','#ff8470'],['#9060ee','#ff74b8','#b48cf0','#cf86d8'],['#ffa830','#ff6a4c','#8068ee','#ff8c7e'],['#f0906c','#ffbe52','#ff6a9a','#f58aa8'],['#f04068','#ff9050','#ffd070','#ff7874']].map(f=>f.map(lin));
+export const FAMILIES=[['#ff6a9e','#ffa43c','#a874f2','#f27a92'],['#ff7a30','#ffa566','#ee4a80','#ff8470'],['#9060ee','#ff74b8','#b48cf0','#cf86d8'],['#ff9850','#ff6a4c','#8068ee','#ff8c7e'],['#f0906c','#ffa876','#ff6a9a','#f58aa8'],['#f04068','#ff9050','#ffb890','#ff7874']].map(f=>f.map(lin));
 /** The grooved round heads: earthy colours, the plates and branches beside them carry the loud ones. */
-const HEADS=[['#f78fa0','#eab04a'],['#f59c36','#f08a62'],['#e08cc0','#e8b85a'],['#f8ae3e','#ff8088'],['#f39ab4','#f2b053'],['#f58578','#dcb848']].map(f=>f.map(lin));
+/* peach where there was gold: under turquoise water gold reads olive (owner, Dec 24 2026) */
+const HEADS=[['#f78fa0','#f3a070'],['#f59c36','#f08a62'],['#e08cc0','#f4a884'],['#f79a58','#ff8088'],['#f39ab4','#f5a27a'],['#f58578','#f09c72']].map(f=>f.map(lin));
 const GRASS=['#5fbf6a','#8ccf4e','#3fae7c'].map(lin),MEADOW=lin('#5fb494');
 const hash=(i:number,j:number,k:number)=>{let h=Math.imul(i|0,73856093)^Math.imul(j|0,19349663)^Math.imul(k,83492791);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
