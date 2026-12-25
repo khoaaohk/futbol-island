@@ -8,8 +8,11 @@ import {hasPiece} from './seaPieces';
 import {pieceOf,SEA_LEVEL} from './seaRegions';
 import {SEA_LIMIT} from './stretch';
 import {edgeAt} from './swim';
-export const DIP={/** s: the lens comes down to you */in:1.5,/** s: you leave the surface */dive:.42,/** s, coming up: you float while the island wakes behind the picture */settle:.5,/** m under the top: the island comes back behind the picture */meet:.8,out:1.3,/** m before the lens: where the water line is on the glass */glass:.55,/** m: how far off the line only one of the two worlds is drawn */clear:.06,
+export const DIP={/** s: the lens comes down with you, from the first moment (it stayed up for a second and fell in a quarter of one; Dec 25 2026) */in:1.2,/** s: you leave the surface */dive:.03,/** s, coming up: the island wakes behind the picture */settle:.2,/** m under the top: the island comes back behind the picture */meet:1.1,out:1,/** m before the lens: where the water line is on the glass. The further, the slower it goes over it: a third of a second */glass:.72,/** m: how far off the line only one of the two worlds is drawn */clear:.045,/** m: the lens goes to just under the ceiling, not to where the sea's own eye is before you are down */low:-.46,/** s of the way in: the sea's buttons and stick are there; the island's go a little before */hands:.5,
  /** Coming up by itself: at the surface for so long (s), or a fresh press on up, or up held for so long at the top. */idle:2.4,hold:.35,/** m of water: less than this and you stand up */stand:1.25} as const;
+const bend=(u:number,a:number,b:number,p:number,q:number,m:number,n:number)=>{const w=b-a,t=(u-a)/w,s=1-t;return p*(1+2*t)*s*s+q*(1+2*s)*t*t+w*t*s*(m*s-n*t);};
+/** The lens's way: off at once and quick through the air, then the water takes it: slowly and evenly while the line lies on the glass (.43 .. .72 of the time), and to rest. */
+export const sway=(u:number)=>u<=0?0:u>=1?1:u<.433?bend(u,0,.433,0,.655,0,.92):u<.725?bend(u,.433,.725,.655,.93,.92,.7):bend(u,.725,1,.93,1,.7,0);
 export const ease=(u:number)=>u<=0?0:u>=1?1:u*u*u*(u*(u*6-15)+10);
 export const toLocal=(x:number,z:number)=>({x:x-ORIGIN.x,z:z-ORIGIN.z});
 export const toIsle=(x:number,z:number)=>({x:x+ORIGIN.x,z:z+ORIGIN.z});

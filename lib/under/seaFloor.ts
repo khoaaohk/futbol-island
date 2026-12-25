@@ -71,14 +71,18 @@ export const patchList=():readonly Patch[]=>patchReefs((x,z)=>bare(x,z,shoreDist
 export function wallAt(x:number,z:number){seaDepthAt(x,z);return RISE.up>2;}
 /** 0..1: how much of the floor here is reef (the plan's, or a patch). Written by the last seaDepthAt too. */
 export function reefShare(x:number,z:number){seaDepthAt(x,z);return RISE.reef;}
-/** 1 = the flat floor under the surf coast. It ends in the north west, where the terraces go on; to the south the ground meets it over a wandering strip. */
-const surfShare=(x:number,z:number)=>z>SURF_Z+75?0:sm(SURF_Z+48+24*hills(x,z,70,611),SURF_Z,z)*sm(-372,-306,x);
+/** 1 = the flat floor under the surf coast. Its rim wanders (Dec 25 2026: it was the corner of a rectangle, two straight lines on the floor and on the map): in the north west up to 118 m out into the terraces, in the south
+ *  up to 52 m towards the shore, 15 m where a named place lies (RIM: their x) and never into a beach. Inside the old lines nothing changed. */
+const RIM=[186,306,512,814] as const;
+function surfShare(x:number,z:number){if(z>SURF_Z+118||x<-492)return 0;const west=-306-118*sm(-.80,.85,hills(x*.25,z,74,612)+.5*hills(x,z,27,613));if(x<=west-66)return 0;
+ let room=1;for(const X of RIM)room=Math.min(room,sm(32,78,Math.abs(x-X)));const south=SURF_Z+(15+37*room)*sm(-.80,.85,hills(x,z*.25,78,614)+.5*hills(x,z,27,615));
+ return sm(south+48+24*hills(x,z,70,611),south,z)*sm(west-66,west,x);}
 /** Metres of water at an island point (0 on land). */
 export function seaDepthAt(x:number,z:number){
- RISE.up=RISE.reef=0;const surf=surfShare(x,z);if(surf>=1)return SURF_DEPTH;/* flat, no sand waves: the surf coast stands on it (tests/sea-floor.cjs) */
- const d=shoreDistance(x,z);if(d<=0)return 0;
+ RISE.up=RISE.reef=0;let surf=surfShare(x,z);if(surf>=1)return SURF_DEPTH;/* flat, no sand waves: the surf coast stands on it (tests/sea-floor.cjs) */
+ const d=shoreDistance(x,z);if(d<=0)return 0;if(z>SURF_Z)surf*=sm(20,52,d);
  let y=bare(x,z,d),coral=1,own=0;/* before the reefs rise: their walls stand on it, their tops stay where they are */if(y>6)y-=waves(x,z)*sm(6,11,y)*sm(30,70,d);
- if(d>12){reefRise(x,z,y,d,hills,patchList(),RISE);/* round the wreck bay and the Glow Corner the sand stays open */const k=(1-sm(SURF_Z+64,SURF_Z+30,z)*sm(-372,-306,x))*(Math.abs(x-309)<95&&Math.abs(z-287)<80?sm(34,62,Math.hypot((x-309)*.86,z-287)):1);if(RISE.up>0)RISE.up*=1-.78*sm(.30,1.6,tiltAt(x,z,shoreDistance));/* on a steep slope a reef is a crust, no second wall on the wall */y-=RISE.up*k;
+ if(d>12){reefRise(x,z,y,d,hills,patchList(),RISE);/* round the wreck bay and the Glow Corner the sand stays open */const k=(1-Math.max(sm(SURF_Z+64,SURF_Z+30,z)*sm(-372,-306,x),sm(.1,.55,surf)))*(Math.abs(x-309)<95&&Math.abs(z-287)<80?sm(34,62,Math.hypot((x-309)*.86,z-287)):1);if(RISE.up>0)RISE.up*=1-.78*sm(.30,1.6,tiltAt(x,z,shoreDistance));/* on a steep slope a reef is a crust, no second wall on the wall */y-=RISE.up*k;
   /* corals crown the edges and the tops of hills and mounts, thinner in the deep, with gaps between them */if(d>26){const c=edgeAt(x,z);if(c>.4)RISE.reef=Math.max(RISE.reef,sm(.8,1.75,c)*sm(-.24,.16,hills(x,z,19,621)+.4*hills(x,z,8,622))*clearOf(x,z)*sm(26,40,d)*(1-.45*sm(30,46,y))/* near the island only where the painting seen from the air has them too */*Math.max(1-nearSea(x,z),sm(-8.5,-4.5,reefInside(x,z))));}RISE.reef*=k;}
  for(const p of SEA_PLACES){const m=placeMask(p,x,z)*sm(24,60,d);if(m>0)y+=(p.depth-(p.id==='trench'?20*(1-inner):0)+(p.kind==='flat'?.10*hills(x,z,9,33):p.kind==='dunes'?dune(x,z):.7*hills(x,z,13,33))-y)*m;if(m>0)coral=p.kind==='canyon'?Math.max(coral*(1-m),sm(.05,.20,m)*sm(.97,.82,m)*sm(-.42,.05,hills(x,z,21,61))):Math.min(coral,1-m);}
  for(const s of DIVE_SPOTS){if(Math.abs(x-s.x)>60||Math.abs(z-s.z)>60)continue;reefAt(s,x,z,R0);if(R0.w>0){own=Math.max(own,R0.w);y+=(R0.d-y)*R0.w;coral=Math.min(coral,1-R0.w);}}

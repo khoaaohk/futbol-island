@@ -1,22 +1,26 @@
-/** The sea floor you see: one mesh a piece, made from the piece's ready heights. Sand, rock and living crust are painted by the shader. */
+/** The sea floor you see: one mesh a piece, made from the piece's ready heights. Sand, rock and living crust are painted by the shader.
+ *  Pale sand (owner, Dec 25 2026: it was orange with thin sharp veins and, right beside a beach, a tall brown wall): close to the lens only rock and reef go dark (`at`), and the net of light is gone where one looks
+ *  along the ground (far off it became fine stripes; and its two looks into the picture are saved) and on slopes that lie away from the sun (`thin`: how far the light is drawn out there; the net was stretched over them). */
 import * as T from 'three';
 import {alongSide,cornerX,cornerZ,depthOf,halfway,sideDepth,type Piece} from './tile';
 import {SOFT_TOP_GLSL,FINISH,LIGHT_CORNER,SAND_GLSL,WATER_GLSL,type WaterUniforms} from './water';
 import {ORIGIN} from './stretch';
 
 export function groundMaterial(U:WaterUniforms,rays:number){return new T.ShaderMaterial({uniforms:U,vertexShader:'uniform float uTime;'+LIGHT_CORNER+/* glsl */`
-attribute vec4 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;/* halfway between two corners of a coarser neighbour: the light of its two corners, halved, as it is drawn over there. Worked out here it gave a straight cut in the light along the side */vec3 D=vec3(0.);if(aG.w>0.){float m=floor(aG.w*255.+.5)-1.,y=floor(m/8.),r=m-y*8.,o=floor(r*.5),z=r-2.*o,h=o<.5?1.42857:o<1.5?1.17647:o<2.5?1.:.90909;D=vec3(h-h*z,y*.15-2.25,h*z);}corner(vP-D,1.);if(aG.w>0.){vec4 a=vFade,b=vNetQ,c=vDim,d=vRay;vec3 e=vKeep,f=vBlue;corner(vP+D,1.);vFade=(vFade+a)*.5;vNetQ=(vNetQ+b)*.5;vDim=(vDim+c)*.5;vRay=(vRay+d)*.5;vKeep=(vKeep+e)*.5;vBlue=(vBlue+f)*.5;}vN=normal;vG=aG.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+attribute vec4 aG;varying vec3 vP,vN,vG;
+void at(vec3 p){corner(p,mix(.35,1.,max(aG.x,aG.y)));vec3 e=uCam-p;vDim.w=max(vDim.w,1.-smoothstep(.045,.17,abs(dot(normal,e))/max(length(e),.01)));/* the moon's net is fainter */vDim.w=1.-(1.-vDim.w)*(1.-clamp(uKey.b/uKey.r-.85,0.,.36));/* in the evening the far sand is a pale rose under the teal water: peach and teal together were khaki */vKeep*=1.+(1.-vKeep.g)*clamp(2.4-4.*uKey.b/uKey.r,0.,1.)*vec3(.02,-.08,.30);}
+void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;/* halfway between two corners of a coarser neighbour: the light of its two corners, halved, as it is drawn over there. Worked out here it gave a straight cut in the light along the side */vec3 D=vec3(0.);if(aG.w>0.){float m=floor(aG.w*255.+.5)-1.,y=floor(m/8.),r=m-y*8.,o=floor(r*.5),z=r-2.*o,h=o<.5?1.42857:o<1.5?1.17647:o<2.5?1.:.90909;D=vec3(h-h*z,y*.15-2.25,h*z);}at(vP-D);if(aG.w>0.){vec4 a=vFade,b=vNetQ,c=vDim,d=vRay;vec3 e=vKeep,f=vBlue;at(vP+D);vFade=(vFade+a)*.5;vNetQ=(vNetQ+b)*.5;vDim=(vDim+c)*.5;vRay=(vRay+d)*.5;vKeep=(vKeep+e)*.5;vBlue=(vBlue+f)*.5;}vN=normal;vG=aG.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
 fragmentShader:'float gStill=0.;'+WATER_GLSL(rays,true).split('vDim.w').join('max(vDim.w,gStill)')+/* glsl */`
 varying vec3 vP,vN,vG;
 uniform sampler2D uCarpet;uniform vec4 uShade;uniform float uBio;
 uniform sampler2D uReefTop;
 ${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
  vec2 q=vP.xz;vec4 a=texture2D(uTex,q*.043),b=texture2D(uTex,mat2(.8,.6,-.6,.8)*q*.13),c=vec4(.5);/* the grain of the sand and of its torn edges: not in the middle of a reef, where nothing of it shows */if(vG.g<.86)c=texture2D(uTex,q*.37);
- float grain=c.a,rip=b.b,cloud=a.g,deep=-vP.y;vec3 n=normalize(vN);
+ float grain=c.a,rip=b.b*.45+c.b*.55,cloud=a.g,deep=-vP.y;vec3 n=normalize(vN);
  // the duck dive's floor (lib/surf/duckWorld.ts): pale warm sand in soft ridges, the painted reef lying on it in patches with soft edges, open lanes of sand between them
- float calm=smoothstep(.38,.60,cloud)*(1.-smoothstep(.1,.4,max(vG.r,vG.g)))*(1.-smoothstep(.02,.16,1.-n.y));
- /* a rosy cream near the beach, paler further down: gold turned khaki in the green water (Dec 24) */float pale=smoothstep(3.,11.,deep);vec3 g=mix(mix(vec3(.91,.70,.61),vec3(.87,.77,.69),pale),mix(vec3(1.,.83,.77),vec3(1.,.92,.87),pale),smoothstep(.2,.8,cloud*.6+rip*.25+grain*.25))*(.92+.14*grain)*mix(1.,.90+.14*rip,calm);
- vec3 sh=vP-uShade.xyz;float ao=1.-uShade.w*exp(-dot(sh,sh)*.42);n.xz+=(rip-.5)*calm*vec2(-.10,.18);
+ float thin=1.-smoothstep(.45,.88,dot(n,uSunDir)/uSunDir.y),calm=smoothstep(.36,.58,cloud)*(1.-smoothstep(.1,.4,max(vG.r,vG.g)))*(1.-smoothstep(.12,.34,1.-n.y));
+ float pale=smoothstep(3.,11.,deep);vec3 g=mix(mix(vec3(.95,.82,.73),vec3(.92,.84,.76),pale),mix(vec3(1.,.90,.82),vec3(1.,.94,.88),pale),smoothstep(.2,.8,cloud*.6+rip*.25+grain*.25))*(.92+.14*grain)*mix(1.,.895+.16*rip,calm);
+ vec3 sh=vP-uShade.xyz;float ao=1.-uShade.w*exp(-dot(sh,sh)*.42);n.xz+=(rip-.5)*calm*vec2(-.12,.22);
  float bare=1.;vec3 tone=vec3(1.10,1.,.94),alive=vec3(0.);
  // open sand is done here (three looks into a picture); all that follows is for reef and rock, and each part reads only what it shows
  if(vG.r>.05||vG.g>.05||vG.b>.10){
@@ -40,17 +44,23 @@ ${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
   n.xz+=(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*lean*.4;bare=1.-max(max(on,turf),rock);
   /* at night the crust lives: its tips glow rose and violet in patches that breathe slowly (a reef by night was one flat dark violet) */if(uBio>.05)alive=mix(vec3(1.,.20,.50),vec3(.34,.22,1.),smoothstep(.44,.60,fam))*pow(smoothstep(.50,1.,k.a),2.)*smoothstep(.42,.74,b.g+.06*sin(uTime*.5+q.x*.23+q.y*.17))*turf*uBio*.30;}
  // where the sun comes through, and on the backs of the ripples, the sand is warm; in the shade between it wears the water's blue (ripples in fields, smooth sand between them: everywhere alike they were a zebra's stripes)
- float back=mix(.5,smoothstep(.22,.78,rip*.62+a.b*.38),(1.-smoothstep(.03,.20,1.-n.y))*(.26+.60*smoothstep(.42,.64,cloud))),lit=clamp(smoothstep(.36,1.02,vFade.w)+(back-.5)*.70*smoothstep(5.,14.,deep),0.,1.);
+ float back=mix(.5,smoothstep(.22,.78,rip*.62+a.b*.38),(1.-smoothstep(.03,.20,1.-n.y))*(.26+.60*smoothstep(.42,.64,cloud))),lit=clamp(smoothstep(.36,1.02,vFade.w)+(back-.5)*.40*smoothstep(5.,14.,deep),0.,1.);
  if(uPoolCol.g>.004){/* a lamp's light has not come down through the water: in it the sand is its own rosy cream again (it was lime) */vec3 e=vP-uPool.xyz;lit=mix(lit,1.,.88*exp(-dot(e,e)*uPool.w*.8));}
- n=normalize(n);
- float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao);l=l*mix(tone,sandTone(deep,lit),bare)*(1.-.52*roof)+alive;l=softTop(l,deep);
+ n=normalize(n);gStill=max(gStill,thin);
+ float roof=smoothstep(.82,1.,vG.b);/* sand in the shade of its own slope catches light from all round: lit nearly as level sand is, or the way up to a beach is a brown wall */vec3 l=lightUp(g*.68,normalize(mix(n,vec3(0.,1.,0.),.74*thin*bare)),vP,(1.-vG.b*.55)*ao);l=l*mix(tone,sandTone(deep,lit)*(1.+.06*thin),bare)*(1.-.52*roof)+alive;l=softTop(l,deep);
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 
 const grids=new Map<number,T.BufferAttribute>();
-function gridIndex(n:number){let g=grids.get(n);if(!g){const w=n+1,a=new Uint16Array(n*n*6);let k=0;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*w+i;a[k++]=q;a[k++]=q+w+1;a[k++]=q+1;a[k++]=q;a[k++]=q+w;a[k++]=q+w+1;}
+/** The corners of a far piece's triangles: every second row and column, but along its four sides all of them (its neighbours meet it there): a third of the triangles, and only a third of the corners is worked out at all. `n` is even. */
+function sparse(n:number){const w=n+1,o:number[]=[],/* k = which side, t = along it, d = how many rows in */at=(k:number,t:number,d:number)=>k===0?d*w+t:k===1?(n-d)*w+t:k===2?t*w+d:t*w+n-d,face=(k:number,a:number,b:number,c:number)=>k===0||k===3?o.push(a,b,c):o.push(a,c,b);
+ for(let j=2;j<n-2;j+=2)for(let i=2;i<n-2;i+=2){const q=j*w+i;o.push(q,q+2*w+2,q+2,q,q+2*w,q+2*w+2);}
+ for(let k=0;k<4;k++){for(let t=2;t<n-2;t+=2){face(k,at(k,t,0),at(k,t,2),at(k,t+1,0));face(k,at(k,t+1,0),at(k,t,2),at(k,t+2,2));face(k,at(k,t+1,0),at(k,t+2,2),at(k,t+2,0));}
+  /* the two half corners of this side */face(k,at(k,0,0),at(k,2,2),at(k,1,0));face(k,at(k,1,0),at(k,2,2),at(k,2,0));face(k,at(k,n-2,0),at(k,n-2,2),at(k,n-1,0));face(k,at(k,n-1,0),at(k,n-2,2),at(k,n,0));}
+ return new Uint16Array(o);}
+export function gridIndex(n:number,far=false){const id=far?-n:n;let g=grids.get(id);if(!g){const w=n+1,a=far?sparse(n):new Uint16Array(n*n*6);let k=0;if(!far)for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*w+i;a[k++]=q;a[k++]=q+w+1;a[k++]=q+1;a[k++]=q;a[k++]=q+w;a[k++]=q+w+1;}
  // the hem: each side goes 3 m down, so two pieces of different fineness never show a gap
  const hem=new Uint16Array(n*4*6);let h=0;const base=w*w;for(let s=0;s<4;s++)for(let i=0;i<n;i++){const top=(t:number)=>s===0?t:s===1?n*w+t:s===2?t*w:t*w+n,a0=top(i),a1=top(i+1),b0=base+s*w+i;/* it looks outward on all four sides: two of them were wound the other way round, never drawn, and there the gap showed as a thin dark line */for(const v of s===1||s===2?[a0,b0,a1,a1,b0,b0+1]:[a0,a1,b0,a1,b0+1,b0])hem[h++]=v;}
- const all=new Uint16Array(a.length+hem.length);all.set(a);all.set(hem,a.length);g=new T.BufferAttribute(all,1);grids.set(n,g);}return g;}
+ const all=new Uint16Array(a.length+hem.length);all.set(a);all.set(hem,a.length);g=new T.BufferAttribute(all,1);grids.set(id,g);}return g;}
 /** `into` = a piece that was taken away: its buffers are used again, so nothing new is made while you travel. */
 /** The steps a side a coarser neighbour can have (place.ts stepsOf); the shader knows how long they are. */
 export const COARSE:readonly number[]=[28,34,40,44];
