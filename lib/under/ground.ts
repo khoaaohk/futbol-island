@@ -1,6 +1,6 @@
 /** The sea floor you see: one mesh a piece, made from the piece's ready heights. Sand, rock and living crust are painted by the shader. */
 import * as T from 'three';
-import {depthOf,type Piece} from './tile';
+import {alongSide,cornerX,cornerZ,depthOf,sideDepth,type Piece} from './tile';
 import {SOFT_TOP_GLSL,FINISH,LIGHT_CORNER,SAND_GLSL,WATER_GLSL,type WaterUniforms} from './water';
 import {ORIGIN} from './stretch';
 
@@ -54,8 +54,10 @@ function gridIndex(n:number){let g=grids.get(n);if(!g){const w=n+1,a=new Uint16A
 /** `into` = a piece that was taken away: its buffers are used again, so nothing new is made while you travel. */
 export function groundGeometry(p:Piece,into?:T.BufferGeometry){
  const n=p.n,w=n+1,m=w*w+w*4,A=(k:string)=>into?.getAttribute(k).array,pos=(A('position') as Float32Array)??new Float32Array(m*3),nor=(A('normal') as Int8Array)??new Int8Array(m*4),gr=(A('aG') as Uint8Array)??new Uint8Array(m*3),e=p.step*2;
- const write=(k:number,i:number,j:number,drop:number)=>{const y=-depthOf(p,i,j);pos[k*3]=p.x0-ORIGIN.x+i*p.step;pos[k*3+1]=y-drop;pos[k*3+2]=p.z0-ORIGIN.z+j*p.step;
-  const a=depthOf(p,i+1,j)-depthOf(p,i-1,j),b=depthOf(p,i,j+1)-depthOf(p,i,j-1),l=Math.hypot(a,e,b);nor[k*4]=a/l*127;nor[k*4+1]=e/l*127;nor[k*4+2]=b/l*127;const g=(j*w+i)*3;gr[k*3]=p.ground[g];gr[k*3+1]=p.ground[g+1];gr[k*3+2]=p.ground[g+2];};
+ const write=(k:number,i:number,j:number,drop:number)=>{const y=-depthOf(p,i,j);pos[k*3]=p.x0-ORIGIN.x+cornerX(p,i,j)*p.step;pos[k*3+1]=y-drop;pos[k*3+2]=p.z0-ORIGIN.z+cornerZ(p,i,j)*p.step;
+  /* along a side with a coarser neighbour the corners stand on that one's line and take its light; the row before it looks at that line too */const S=p.slid,we=S&&j>0&&j<n?i===0&&S[0]?0:i===n&&S[1]?1:-1:-1,ns=S&&i>0&&i<n?j===0&&S[2]?2:j===n&&S[3]?3:-1:-1,edge=S&&we<0&&ns<0;
+  const a=ns>=0?alongSide(p,ns,i):edge&&(i===1||i===n-1)?(i===n-1?sideDepth(p,1,j):depthOf(p,i+1,j))-(i===1?sideDepth(p,0,j):depthOf(p,i-1,j)):depthOf(p,i+1,j)-depthOf(p,i-1,j),
+   b=we>=0?alongSide(p,we,j):edge&&(j===1||j===n-1)?(j===n-1?sideDepth(p,3,i):depthOf(p,i,j+1))-(j===1?sideDepth(p,2,i):depthOf(p,i,j-1)):depthOf(p,i,j+1)-depthOf(p,i,j-1),l=Math.hypot(a,e,b);nor[k*4]=a/l*127;nor[k*4+1]=e/l*127;nor[k*4+2]=b/l*127;const g=(j*w+i)*3;gr[k*3]=p.ground[g];gr[k*3+1]=p.ground[g+1];gr[k*3+2]=p.ground[g+2];};
  for(let j=0;j<w;j++)for(let i=0;i<w;i++)write(j*w+i,i,j,0);
  for(let i=0;i<w;i++){write(w*w+i,i,0,3);write(w*w+w+i,i,n,3);write(w*w+w*2+i,0,i,3);write(w*w+w*3+i,n,i,3);}
  if(into){for(const k of ['position','normal','aG'])into.getAttribute(k).needsUpdate=true;into.computeBoundingSphere();return into;}

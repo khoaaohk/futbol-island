@@ -10,7 +10,7 @@ import {floorNormalAt,hills,patchList,placeMask,reefShare,seaDepthAt,wallAt} fro
 import {hasPiece} from './seaPieces';
 import {PIECE,PIECE_X0,PIECE_Z0,SEA_PLACES,SURF_Z} from './seaRegions';
 import {H,kindOf,KINDS,type KindId} from './kinds';
-import {encodePiece,type Piece,type Thing} from './tile';
+import {depthIn,encodePiece,slideOf,slidOf,type Near,type Piece,type Thing} from './tile';
 import {GARDEN,growAll,LOOKS_N,REACH,type Garden as Line} from './gardens';
 import {Vector3} from 'three';
 import {dice,whole} from './shapes';
@@ -163,21 +163,51 @@ const walls=(i:number,j:number)=>{for(let b=2;b<80;b+=5)for(let a=2;a<80;a+=5)if
 /** Steps along a side of a piece: finer where the floor has shape. */
 export function stepsOf(i:number,j:number){if(i===3&&j===2)return 50;if(i===4&&j===2)return 46;/* steep: its corner by the first reef */const x=PIECE_X0+i*80+40,z=PIECE_Z0+j*80+40;if(SEA_PLACES.some(p=>p.kind!=='dunes'&&Math.hypot(x-p.x,z-p.z)<Math.max(p.rx,p.rz)+48))return 44;return DIVE_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<74)||i>=2&&i<=4&&j>=1&&j<=3||SEA_PLACES.some(p=>Math.hypot(x-p.x,z-p.z)<100)?40:walls(i,j)?44:28;}
 /** The bare floor of a piece: its depth and how much of it is reef. */
-function floorOf(i:number,j:number,n:number){const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),share=firmReef(x0,z0,st,n);for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
- for(let k=0;k<share.length;k++)g[k*3+1]=Math.round(share[k]*31)/31*255;const P:Piece={i,j,n,x0,z0,step:st,h,ground:g,things:new DataView(new ArrayBuffer(0)),count:0,bytes:0};return{P,share};}
+type Floor={P:Piece;share:Float32Array};const once=<V,>(f:(i:number,j:number)=>V)=>{const m=new Map<string,V>();return(i:number,j:number)=>{const k=i+'_'+j;let v=m.get(k);if(v===undefined)m.set(k,v=f(i,j));return v;};};
+const steps=once((i,j)=>hasPiece(i,j)?stepsOf(i,j):0);
+const floorOf=once((i,j):Floor=>{const n=steps(i,j),x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),share=firmReef(x0,z0,st,n);for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
+ for(let k=0;k<share.length;k++)g[k*3+1]=Math.round(share[k]*31)/31*255;const P:Piece={i,j,n,x0,z0,step:st,h,ground:g,things:new DataView(new ArrayBuffer(0)),count:0,bytes:0,near:[0,0,0,0],slid:null};return{P,share};});
+/** West, east, north, south. */
+const SIDES=[[-1,0],[1,0],[0,-1],[0,1]] as const;
+/** The place in `h` of a corner: `r` rows in from side k (-1 = the row past it, which is only there for the light), `t` along it. */
+const rowIn=(k:number,n:number,r:number,t:number)=>{const a=k===0?r:k===1?n-r:t,b=k===2?r:k===3?n-r:t;return(b+1)*(n+3)+a+1;};
+/** The same place in `ground`, on the side itself. */
+const onSide=(k:number,n:number,t:number)=>(k===0?t*(n+1):k===1?t*(n+1)+n:k===2?t:n*(n+1)+t)*3;
+/** Between two corners of the neighbour: `u` in its steps. */
+const between=(u:number,c:number,f:(q:number)=>number)=>{const q=Math.max(0,Math.min(c-1,Math.floor(u+1e-9))),k=u-q;return f(q)*(1-k)+f(q+1)*k;};
+/** Four pieces meet in a corner: all of them take what the coarsest one has there. `of` = a piece's ground bytes, `e` = which of the three. */
+const inCorners=(g:Uint8Array,i:number,j:number,of:(i:number,j:number)=>Uint8Array,e:readonly number[])=>{const n=steps(i,j);for(const b of [0,1])for(const a of [0,1]){let c=n,at=-1;for(let q=0;q<4;q++){const m=steps(i+a-1+(q&1),j+b-1+(q>>1));if(m>0&&m<c){c=m;at=q;}}if(at<0)continue;const N=of(i+a-1+(at&1),j+b-1+(at>>1)),o=((at>>1?0:c)*(c+1)+(at&1?0:c))*3,k=(b*n*(n+1)+a*n)*3;for(const q of e)g[k+q]=N[o+q];}return g;};
+const FADE=4;
+/** The floor as it is drawn: where the neighbour is coarser, this side lies on that one's line (tile.ts slideOf; the two were up to half a metre apart), and four rows further in the floor is its own again. */
+const reefs=once((i,j)=>inCorners(floorOf(i,j).P.ground.slice(),i,j,(a,b)=>floorOf(a,b).P.ground,[1]));
+const settled=once((i,j):Piece=>{const {P}=floorOf(i,j),n=P.n,h=P.h.slice(),ground=reefs(i,j).slice(),near=SIDES.map(([a,b])=>{const c=steps(i+a,j+b);return c<n?c:0;}) as unknown as Near;
+ near.forEach((c,k)=>{if(!c)return;const N=floorOf(i+SIDES[k][0],j+SIDES[k][1]).P,line=(t:number)=>between(t*c/n,c,q=>N.h[rowIn(k^1,c,0,q)]),lack=(t:number)=>line(t)-1024*seaDepthAt(P.x0+(k===0?0:k===1?PIECE:t*P.step),P.z0+(k===2?0:k===3?PIECE:t*P.step));
+  /* the mean over one step of the neighbour, not its every bend: that would run into this piece as ripples. Nothing at the corners: there four pieces meet and agree already */
+  for(let t=1;t<n;t++){const w=Math.min(n/c/2,t,n-t);let m=0;for(let q=0;q<8;q++)m+=lack(t+w*((q+.5)/4-1))/8;for(let r=1;r<=FADE;r++){const o=rowIn(k,n,r,t);h[o]=Math.max(0,Math.round(h[o]+m*(1-sm(0,FADE+1,r))));}}});
+ near.forEach((c,k)=>{if(!c)return;const N=floorOf(i+SIDES[k][0],j+SIDES[k][1]).P,G=reefs(N.i,N.j),s=slideOf(n,c);for(let t=0;t<=n;t++){h[rowIn(k,n,0,t)]=Math.round(between(s[t]*c/n,c,q=>N.h[rowIn(k^1,c,0,q)]));ground[onSide(k,n,t)+1]=Math.round(between(s[t]*c/n,c,q=>G[onSide(k^1,c,q)+1]));}});
+ return{...P,h,ground,near,slid:slidOf(n,near)};});
+/** And the row past each side, from which the light on the side comes: what the neighbour really has there, or, where that one is coarser, what gives its slope. So the light runs on over the side too (it jumped by up to 16 degrees). */
+const lit=once((i,j):Piece=>{const P=settled(i,j),n=P.n,h=P.h.slice(),one=(a:number,b:number)=>{const s=[0,1,2,3].map(q=>steps(i+a-1+(q&1),j+b-1+(q>>1))).filter(c=>c>0);return s.every(c=>c===n);},/* where pieces of different fineness meet in a corner, all of them take the slope measured over the same three metres */lean=(a:number,b:number,k:number)=>{const x=P.x0+a*PIECE,z=P.z0+b*PIECE,e=1.5;return 1024/3*(k<2?seaDepthAt(x+e,z)-seaDepthAt(x-e,z):seaDepthAt(x,z+e)-seaDepthAt(x,z-e))*(k&1?1:-1);};
+ SIDES.forEach(([a,b],k)=>{const c=steps(i+a,j+b),end=(t:number)=>k<2?[k,t?1:0] as const:[t?1:0,k-2] as const;for(const t of [0,n]){const [x,z]=end(t);if(!one(x,z))h[rowIn(k,n,-1,t)]=Math.max(0,Math.round(h[rowIn(k,n,1,t)]+2*P.step*lean(x,z,k)));else if(c===n)h[rowIn(k,n,-1,t)]=settled(i+a,j+b).h[rowIn(k^1,n,1,t)];}
+  if(!c||c>n)return;const N=settled(i+a,j+b);if(c===n){for(let t=1;t<n;t++)h[rowIn(k,n,-1,t)]=N.h[rowIn(k^1,n,1,t)];return;}
+  /* the neighbour's slope across the side, in our steps */const s=slideOf(n,c),out=(q:number)=>{if(q===0||q===c){const [x,z]=end(q);if(!one(x,z))return P.step*lean(x,z,k);}return(N.h[rowIn(k^1,c,1,q)]-N.h[rowIn(k^1,c,-1,q)])/2*c/n;};for(let t=1;t<n;t++)h[rowIn(k,n,-1,t)]=Math.max(0,Math.round(h[rowIn(k,n,1,t)]+2*between(s[t]*c/n,c,out)));});
+ return{...P,h};});
+/** What the file puts into a piece. It was placed on the true floor: where the drawn one was moved to meet a neighbour, it moves along. */
+const things=once((i,j)=>{const P=lit(i,j),own=floorOf(i,j).P;return placeThings(i,j).map(t=>{const d=P.slid?depthIn(P,P.x0+t.x,P.z0+t.z)-depthIn(own,P.x0+t.x,P.z0+t.z):0;return d&&t.kind!==GARDEN?{...t,y:t.y-d}:t;});});
 type Shade={x:number;z:number;r:number;w:number};
-/** What will stand in a piece when it is read, the gardens as they grow there, and how it shades the ground under it. */
-function standing(P:Piece,T0:Thing[]):Shade[]{const lines:Line[]=T0.filter(t=>t.kind===GARDEN).map(t=>({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255}));
- return[...T0.filter(t=>t.kind!==GARDEN),...whole(growAll(P,lines,T0.filter(t=>t.kind!==GARDEN&&KINDS[t.kind].r>.4).map(t=>({x:t.x,z:t.z,r:KINDS[t.kind].r*t.s})))).map(q=>({...q,soft:1}))].map(t=>{const k=KINDS[t.kind];return{x:t.x,z:t.z,r:k.r*t.s*1.2,w:(k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:k.id==='turf'?.13:.30)*('soft' in t?.62:1)};});}
-const known=new Map<string,Shade[]>();
-/** The same of a piece next door: what grows there shades the ground on this side of the border too. Each piece knew only its own, and the living crust round a garden ended in a straight cut (Dec 25 2026). */
-function nextDoor(i:number,j:number){const k=i+'_'+j;let s=known.get(k);if(!s){s=hasPiece(i,j)?standing(floorOf(i,j,stepsOf(i,j)).P,placeThings(i,j)):[];known.set(k,s);}return s;}
-export function bakePiece(i:number,j:number,n:number):Baked{
- const {P,share}=floorOf(i,j,n),{x0,z0,step:st,h,ground:g}=P,T0=placeThings(i,j),nor:[number,number,number]=[0,1,0],shade=new Float32Array((n+1)*(n+1));
- for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++)for(const s of di||dj?nextDoor(i+di,j+dj):standing(P,T0)){const x=s.x+di*PIECE,z=s.z+dj*PIECE,R=s.r+st*.5;if(x<-R||x>PIECE+R||z<-R||z>PIECE+R)continue;
+/** What will stand in a piece when it is read, the gardens as they grow there, and how it shades the ground under it. (The same of a piece next door: what grows there shades the ground on this side of the border too. Each piece knew only its own, and the living crust round a garden ended in a straight cut, Dec 25 2026.) */
+const standing=once((i,j):Shade[]=>{if(!hasPiece(i,j))return[];const P=lit(i,j),T0=things(i,j),lines:Line[]=T0.filter(t=>t.kind===GARDEN).map(t=>({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255}));
+ return[...T0.filter(t=>t.kind!==GARDEN),...whole(growAll(P,lines,T0.filter(t=>t.kind!==GARDEN&&KINDS[t.kind].r>.4).map(t=>({x:t.x,z:t.z,r:KINDS[t.kind].r*t.s})))).map(q=>({...q,soft:1}))].map(t=>{const k=KINDS[t.kind];return{x:t.x,z:t.z,r:k.r*t.s*1.2,w:(k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:k.id==='turf'?.13:.30)*('soft' in t?.62:1)};});});
+/** Rock, reef and shade of every corner of a piece. */
+const paint=once((i,j)=>{const P=lit(i,j),{share}=floorOf(i,j),{x0,z0,step:st,n}=P,g=P.ground.slice(),nor:[number,number,number]=[0,1,0],shade=new Float32Array((n+1)*(n+1));
+ for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++)for(const s of standing(i+di,j+dj)){const x=s.x+di*PIECE,z=s.z+dj*PIECE,R=s.r+st*.5;if(x<-R||x>PIECE+R||z<-R||z>PIECE+R)continue;
   for(let b=Math.max(0,Math.floor((z-R)/st));b<=Math.min(n,Math.ceil((z+R)/st));b++)for(let a=Math.max(0,Math.floor((x-R)/st));a<=Math.min(n,Math.ceil((x+R)/st));a++){const q=Math.hypot(a*st-x,b*st-z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+s.w*(1-q*q));}}
  /* 64 steps of shade are enough for the eye and pack smaller */for(let k=0;k<shade.length;k++)shade[k]=Math.round(shade[k]*63)/63;
  for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const x=x0+a*st,z=z0+b*st,k=b*(n+1)+a;floorNormalAt(x,z,nor);let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));
-  const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8))*(1-share[k]);
+  const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8))*(1-share[k])*/* the steep face of a dune is sand: it wore a purple stripe */(1-sm(.02,.30,placeMask(DUNES,x,z)));
   g[k*3]=Math.round(rock*63)/63*255;shade[k]=Math.max(shade[k],nookAt(x,z).shade);g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<3){const in_=sm(1.25,.62,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.34,1.12,C.k)*(1-sm(1.3,2.9,C.k)))*255;}}
- return{bytes:encodePiece(n,h,g,T0),things:T0.length};}
+ return g;});
+const painted=once((i,j)=>inCorners(paint(i,j).slice(),i,j,paint,[0,2]));
+export function bakePiece(i:number,j:number):Baked{const P=lit(i,j),n=P.n,g=painted(i,j).slice(),T0=things(i,j);
+ /* the paint on a side runs on into the coarser neighbour's as well */P.near.forEach((c,k)=>{if(!c)return;const N=painted(i+SIDES[k][0],j+SIDES[k][1]),s=slideOf(n,c);for(let t=0;t<=n;t++)for(const e of [0,2])g[onSide(k,n,t)+e]=Math.round(between(s[t]*c/n,c,q=>N[onSide(k^1,c,q)+e]));});
+ return{bytes:encodePiece(n,P.h,g,T0,P.near),things:T0.length};}
