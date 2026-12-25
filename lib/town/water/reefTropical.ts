@@ -182,8 +182,6 @@ void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59);float h=max(RY-vP.y,0.),c=net(
  vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*.90;
  // what is painted keeps its own colour, a little rosier (a yellow or a green under water reads olive), and a stone its lit and its dark side
  vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));n*=n.y<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
- // a head painted in the water's own teal glowed in it: what stands up goes over to violet, the teal sand of the deep edge stays
- own=mix(own,vC.gbr*vec3(1.05,.72,2.2),smoothstep(.04,.2,vC.g-vC.r)*smoothstep(.7,.95,vC.b/(vC.g+.01))*(1.-smoothstep(.82,.98,n.y)));
  vec3 col=under(lamp(mix(sand*min(r,vec3(1.25)),own,on),normalize(mix(vec3(0.,1.,0.),n,on*.8)),c*(1.-.45*on),1.),vP,h);
  gl_FragColor=vec4(mix(col,uSf[2],(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-.45*on)*min(h,1.)),1.);
  #include <colorspace_fragment>

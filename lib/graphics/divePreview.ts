@@ -77,13 +77,15 @@ const shelfDepth=(spot:DiveSpot,rx:number,rz:number,t:number)=>{const d=diveDept
 /** Build one zone's merged preview (island coordinates, y = world). Non-indexed: position, color, normal.
  *  `bedAt` (optional) is the shore window's seabed depth there (clearWindow.ts clearBedDepthAt; Infinity far out). Near a beach that
  *  bed can be shallower than the shelf: the shelf rides just over it inside the outline and tucks under it past the outline. */
+/** The new sea's reefs hold no teal or green head (in turquoise water it glowed like a lamp): those go over to violet. */
+const sea=(c:T.Color)=>REEF_ON.m&&c.g>c.r*1.15?c.set('#a884cc'):c;
 export function buildDivePreview(spot:DiveSpot,bedAt?:(x:number,z:number)=>number){
  const L=diveLayout(spot),sc=L.scale,toRoom=(x:number,z:number)=>[(x-spot.x)/sc,(z-spot.z)/sc] as const;
  const fracAt=(x:number,z:number)=>Math.hypot(x-spot.x,z-spot.z)/Math.max(1,diveBlobR(spot,Math.atan2(z-spot.z,x-spot.x)));
  const depthAt=(x:number,z:number,t=fracAt(x,z))=>{const [rx,rz]=toRoom(x,z),b=bedAt?bedAt(x,z):Infinity,pd=shelfDepth(spot,rx,rz,t);if(!Number.isFinite(b))return pd;
   const o=Math.min(1,Math.max(0,(t-.95)/.2));return Math.min(pd,b-.15)*(1-o)+(b+.4)*o;};
  const P:number[]=[],C:number[]=[],col=new T.Color(),TEAL=new T.Color().setRGB(...SHOAL_TEAL_LIN),DEEP=new T.Color().setRGB(...SHOAL_DEEP_LIN),LANE=new T.Color().setRGB(...SHOAL_LANE_LIN);
- const KELP=new T.Color(SHOAL_KELP_TOP),TURF=new T.Color(PITCH_TURF).lerp(TEAL,DIVE_PREVIEW_MUTE.turfMute),comic=comicOn(),hues=spot.theme.coral.map((h,i)=>comic?comicCoral(new T.Color(h)).lerp(TEAL,.12)/* comic look: the reef kit's palette, round shading below */:previewCoralColor(spot,i).lerp(TEAL,DIVE_PREVIEW_MUTE.coral)),rocks=ROCK.map((c,i)=>REEF_ON.m?new T.Color(i%2?'#a893b4':'#bd98a4')/* the new sea's stones: rose and violet grey, a teal one glowed */:comic?comicRock(c).lerp(TEAL,.15):c.clone().lerp(TEAL,DIVE_PREVIEW_MUTE.rock));
+ const KELP=new T.Color(SHOAL_KELP_TOP),TURF=new T.Color(PITCH_TURF).lerp(TEAL,DIVE_PREVIEW_MUTE.turfMute),comic=comicOn(),hues=spot.theme.coral.map((h,i)=>comic?sea(comicCoral(new T.Color(h))).lerp(TEAL,.12)/* comic look: the reef kit's palette, round shading below */:previewCoralColor(spot,i).lerp(TEAL,DIVE_PREVIEW_MUTE.coral)),rocks=ROCK.map((c,i)=>REEF_ON.m?new T.Color(i%2?'#a893b4':'#bd98a4')/* the new sea's stones: rose and violet grey, a teal one glowed */:comic?comicRock(c).lerp(TEAL,.15):c.clone().lerp(TEAL,DIVE_PREVIEW_MUTE.rock));
  const push=(x:number,y:number,z:number,c:T.Color)=>{P.push(x,y,z);C.push(c.r,c.g,c.b);};
  // 1. The sand shelf: a polar grid bent to the blob, out to `reach` × the outline, painted with the layout.
  const {rings,segs,reach}=DIVE_PREVIEW,V:{x:number;y:number;z:number;c:T.Color}[][]=[];
