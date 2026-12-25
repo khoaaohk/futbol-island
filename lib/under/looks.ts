@@ -35,7 +35,7 @@ const OWN:Record<string,Own>={
  'long-canyon':of('Four stone bridges',[.92,.94,1.02],[.78,.81,.96],[.24,.20,.42],[.58,.15,.27],['table','tubes','fan'],[H.orange,H.red,H.rose],{ripple:.8}),
  trench:of('Black blue, lamps',[.40,.50,.84],[.31,.40,.74],[.08,.09,.27],[.17,.11,.38],['glow','tubes','fan'],[H.violet,H.lilac,H.sky],{lamp:H.glow,alive:.8,ripple:.6,bare:.4}),
  'kelp-forest':of('Tall green curtains',[.74,.88,.80],[.55,.78,.69],[.46,.23,.29],[.62,.24,.32],['anemone','brain','fan'],[H.rose,H.peach,H.pink],{lawn:.5,bare:.2}),
- dunes:of('Golden sand waves',[1.34,.95,.62],[1.16,.76,.50],[.80,.40,.20],[.74,.28,.22],['fan','anemone','tubes'],[H.orange,H.peach,H.rose],{ripple:2.4,bare:.9,crest:2}),
+ dunes:of('Golden sand waves',/* light gold; its water is blue (seaPlaces.ts) */[1.60,1.02,.70],[1.48,.84,.62],[.80,.40,.20],[.74,.28,.22],['fan','anemone','tubes'],[H.orange,H.peach,H.rose],{ripple:2.4,bare:.9,crest:2}),
  'quiet-canyon':of('High lilac walls',[.96,.97,1.06],[.82,.84,1.02],[.52,.42,.76],[.62,.50,.82],['fan','stag','fan'],[H.lilac,H.lilac,H.cream],{ripple:.4}),
  // the plains with a name
  'eel-garden':of('Eels, rose sand',[1.10,.88,.88],[1.01,.79,.84],[.78,.34,.38],[.80,.44,.34],['buds','anemone','brain'],[H.peach,H.rose,H.pink],{ripple:.2,bare:.8,mood:[1.10,.97,1]}),
