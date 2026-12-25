@@ -7,7 +7,7 @@ import type {EyeView} from './isleViews';
 import type {Ride} from './currentRide';
 /** `turn` = round you (rad, plus = the lens to your right), `dist` = metres off, `up` = over you, `me` = how much it looks at you and not along the way, `on` = how far ahead it looks, `fov` and that of a phone held upright. */
 type Seat={turn:number;dist:number;up:number;me:number;on:number;fov:number;tall:number};
-export const SEATS:Record<EyeView,Seat>={behind:{turn:0,dist:5.6,up:1.20,me:.20,on:12,fov:72,tall:82},close:{turn:0,dist:3.2,up:.72,me:.16,on:11,fov:72,tall:82},classic:{turn:1.28,dist:3.5,up:.30,me:.92,on:7,fov:68,tall:87},eye:{turn:0,dist:-.7,up:.10,me:0,on:12,fov:80,tall:88}};
+export const SEATS:Record<EyeView,Seat>={behind:{turn:0,dist:5.6,up:1.20,me:.20,on:8,fov:72,tall:82},close:{turn:0,dist:3.2,up:.72,me:.16,on:8,fov:72,tall:82},classic:{turn:1.28,dist:3.5,up:.30,me:.92,on:7,fov:68,tall:87},eye:{turn:0,dist:-.7,up:.10,me:0,on:9,fov:80,tall:88}};
 /** How far the lens keeps from the wall (m). */
 export const OFF_WALL=.72;
 const soft=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
