@@ -7,7 +7,7 @@ import type {EyeView} from './isleViews';
 import type {Ride} from './currentRide';
 /** `turn` = round you (rad, plus = the lens to your right), `dist` = metres off, `up` = over you, `me` = how much it looks at you and not along the way, `on` = how far ahead it looks, `fov` and that of a phone held upright. */
 type Seat={turn:number;dist:number;up:number;me:number;on:number;fov:number;tall:number};
-export const SEATS:Record<EyeView,Seat>={behind:{turn:0,dist:5.6,up:1.20,me:.20,on:12,fov:72,tall:82},close:{turn:0,dist:3.2,up:.72,me:.16,on:11,fov:72,tall:82},classic:{turn:1.28,dist:3.5,up:.30,me:.92,on:7,fov:68,tall:80},eye:{turn:0,dist:-.7,up:.10,me:0,on:12,fov:80,tall:88}};
+export const SEATS:Record<EyeView,Seat>={behind:{turn:0,dist:5.6,up:1.20,me:.20,on:12,fov:72,tall:82},close:{turn:0,dist:3.2,up:.72,me:.16,on:11,fov:72,tall:82},classic:{turn:1.28,dist:3.5,up:.30,me:.92,on:7,fov:68,tall:87},eye:{turn:0,dist:-.7,up:.10,me:0,on:12,fov:80,tall:88}};
 /** How far the lens keeps from the wall (m). */
 export const OFF_WALL=.72;
 const soft=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
@@ -23,7 +23,7 @@ export function createCurrentEye(camera:T.PerspectiveCamera,ride:Ride){
    u=E(u,r.u,first?99:7,dt);v=E(v,r.v,first?99:7,dt);turned=E(turned,turn,first?99:9,dt);tilted=E(tilted,tilt,first?99:9,dt);
    const g=reduced?0:Math.max(-.40,Math.min(.40,r.bend*r.ds*r.ds*.040+(r.u-u)*.05));bank=E(bank,g,first?99:2.2,dt);first=false;
    const a=now.turn+turned,tip=Math.max(-.9,Math.min(.9,tilted)),flat=now.dist*Math.cos(tip),s=r.s-flat*Math.cos(a);let pu=u+flat*Math.sin(a),pv=v+now.up-now.dist*Math.sin(tip);ride.at(s);const lim=Math.max(.6,f.wide*.93-OFF_WALL),o=Math.sqrt(pu*pu+pv*pv);if(o>lim){pu*=lim/o;pv*=lim/o;}
-   at.set(f.x+f.sx*pu+f.ux*pv,f.y+f.uy*pv,f.z+f.sz*pu+f.uz*pv);const own=soft((1.6-now.dist)/2),aside=soft(Math.abs(turned)/1.1)*(1-own);me.set(x,y+.12+.2*big,z);ride.at(r.s+now.on*Math.cos(a));look.set(f.x+(f.sx*u+f.ux*v)*.45,f.y+f.uy*v*.45,f.z+(f.sz*u+f.uz*v)*.45);look.y+=Math.sin(tip)*now.on*.8;look.lerp(me,now.me+(1-now.me)*aside);
+   at.set(f.x+f.sx*pu+f.ux*pv,f.y+f.uy*pv,f.z+f.sz*pu+f.uz*pv);const own=soft((1.6-now.dist)/2),aside=soft(Math.abs(turned)/1.1)*(1-own);me.set(x,y+.12+.2*big,z);ride.at(r.s+now.on*Math.cos(a));{/* from the side on a phone held upright: the middle of you, not your head, so that the fins stay in the picture */const b=.55*upright*Math.abs(Math.sin(now.turn));me.x-=f.tx*b;me.y-=f.ty*b;me.z-=f.tz*b;}look.set(f.x+(f.sx*u+f.ux*v)*.45,f.y+f.uy*v*.45,f.z+(f.sz*u+f.uz*v)*.45);look.y+=Math.sin(tip)*now.on*.8;look.lerp(me,now.me+(1-now.me)*aside);
    if(own>0){/* out of your own eyes: it turns on the spot */ride.at(s);const c=Math.cos(turned)*now.on,q=-Math.sin(turned)*now.on;me.set(at.x+f.tx*c+f.sx*q,at.y+f.ty*c+Math.sin(tip)*now.on,at.z+f.tz*c+f.sz*q);if(Math.abs(turned)<.02)me.lerp(look,1-Math.abs(turned)/.02);look.lerp(me,own);}
    ride.at(r.s);const b=bank;if(reduced)up.set(0,1,0);else up.set(f.ux*Math.cos(b)+f.sx*Math.sin(b),f.uy*Math.cos(b),f.uz*Math.cos(b)+f.sz*Math.sin(b));m.lookAt(at,look,up);q.setFromRotationMatrix(m);
    camera.position.lerp(at,w);camera.quaternion.slerp(q,w);if(camera.fov!==mine)base=camera.fov;mine=base+((reduced?base:now.fov)-base)*w;camera.fov=mine;camera.updateProjectionMatrix();return true;}};}
