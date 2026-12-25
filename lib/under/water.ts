@@ -105,10 +105,12 @@ float shaft(vec3 p,float s){vec2 q=p.xz-uSlant*p.y;vec2 t=texture2D(uTex,q*s+vec
 float sunRays(vec3 d,float w){float r=0.,k=uBeam.w/max(dot(d,uBeam.xyz),.12);
 ${[[6,.19,.165],[14,.42,.078],[29,.56,.036]].slice(skip,rays).map(([t,k,s])=>` {float t=k*${t}.;vec3 p=uCam+d*t;if(p.y<0.&&w>${t*.7})r+=${k}*smoothstep(t*.7,t*1.25,w)*shaft(p,${s})${t===6?'*clamp(1.-d.y*8.,0.,1.)':''};}`).join('\n')}
  return min(r*uRay,.75);}
+// A faint ray is lit water, a strong one the sun's own gold (straight from teal to gold everything between was a dusty grey). The ground and the water behind it have to do the same, or the far ground shows its edge.
+vec3 rayed(vec3 c,float r){return mix(c,mix(uUp,uRayC,min(r*2.4,1.)),r);}
 vec3 inWater(vec3 col,vec3 p){
  ${soft?'col=col*vKeep+vBlue;':''}${!soft||rays?`vec3 v=p-uCam;float L=length(v);vec3 d=v/L;${WET}`:''}
  ${soft?'':`vec3 keep=${KEEP};col=col*keep+waterTint(d)*(1.-keep);`}
- ${rays?'col=mix(col,uRayC,sunRays(d,w));':''}
+ ${rays?'col=rayed(col,sunRays(d,w));':''}
  return col;}
 ${soft?SOFT_NET:NET_GLSL}
 /** The duck dive's key, fill, bounce and net; and what only the deep has: the lamp, the submarine's pool of light, the sonar, a little light the diver brings along. */
