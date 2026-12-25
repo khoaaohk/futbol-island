@@ -20,6 +20,7 @@ export function createBalls(U:WaterUniforms,lost:readonly {x:number;y:number;z:n
  float a=0.,b=0.;${V.map(v=>`{float d=abs(dot(l,${v}));if(d>a){b=a;a=d;}else if(d>b)b=d;}`).join('')}
  float w=fwidth(a)*1.2,patchy=smoothstep(.925-w,.925+w,a),seam=(1.-smoothstep(.006,.016,a-b))*(1.-patchy);
  vec3 c=mix(vec3(.96,.95,.90),vec3(.035,.05,.10),patchy);c=mix(c,vec3(.35,.38,.42),seam*.8);
+ if(vK>.95)c=mix(c,vec3(1.,.60,.07),patchy);// a lost one: golden patches, not to be taken for your own
  if(vK>0.&&vK<.9||vK<-.55&&vK>-.75)c*=vec3(1.,.50,.12)*1.06;
  if(vK<-.75)c=mix(vec3(.62,.33,.14),vec3(.22,.10,.04),(1.-smoothstep(.010,.030,min(fract(l.x*3.+.5),1.-fract(l.x*3.+.5))))+seam*.25);
  if(vK==0.){float mo=smoothstep(.42,.55,texture2D(uTex,l.xz*.5+vP.xz*.07).g+.18*n.y);c=mix(c,vec3(.20,.52,.40),mo*.65);}
