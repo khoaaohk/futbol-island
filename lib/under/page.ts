@@ -22,6 +22,8 @@ import {wayOf} from './travel';
 import {PIECE} from './seaRegions';
 import type {Piece} from './tile';
 /** What each training ball says as it comes aboard. */
+/** Who came when you called. */
+const MET:Partial<Record<string,string>>={turtle:'A sea turtle came over',dolphin:'The dolphins came over',eagle:'The eagle rays came over',angel:'The angelfish came over',parrot:'The parrotfish came over',lantern:'The lantern fish came over'};
 const KIT:readonly (readonly [string,string])[]=[['1 of 5 training balls','The next one shines ahead.'],['2 of 5 training balls','Look for the next one early. Good players scan.'],['3 of 5 training balls','Ease off before a turn, then go.'],['4 of 5 training balls','One left, in the deepest corner.'],['All five on board','Good teams look after their kit.']];
 /** The first sentences of a longer text, as many as fit a glance. */
 const brief=(s:string,n=120)=>{let o='';for(const x of s.match(/[^.!?]+[.!?]+/g)??[s]){if(o&&o.length+x.length>n)break;o+=x;}return o.trim();},/** Long enough to read, no longer. */reading=(...s:string[])=>Math.max(2600,1100+s.join('').length*42);
@@ -82,6 +84,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
   else if('did' in e)did(e.did,e.power??0);
   else if('own' in e){if(e.own==='received')sound.kick(.15);else{const m=Math.round(e.own.pass),firm=e.own.firm>.55,k=firm?'firm':'soft';if(m>1)speak(`${firm?'Firm':'Soft'} pass, ${m} m`,once(k)?(firm?'It goes far, but it is harder to control.':'Easy to receive. Hold the button to pass further.'):'',once(k+'2')?3000:1500,true);}}
   else if('deep' in e){sound.find();const [a,b]=KIT[e.deep-1];speak(a,b,reading(a,b));}
+  else if('met' in e){sound.find();const n=MET[e.met];if(n)speak(n,once('met')?'It heard your call. Call for the ball like that, and teammates find you.':'',once('met2')?3600:1800,true);}
   else if('note' in e){sound.find();speak(e.note,brief(e.line),reading(e.note,e.line),false,e.credit?'Real football fact. Source: '+e.credit.split(',')[0]:'');}
   else if('near' in e){if(performance.now()>=busyUntil&&once('near-'+e.near))speak(e.near,e.way,2800,true);}
   else if('place' in e){const new_=!visited.has(e.place);visited.add(e.place);if(new_)store();if(e.line)lines.set(e.place,e.line);if(root.hasAttribute('data-dive'))name(e.place);}
@@ -90,7 +93,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
  const did=(id:ActId,power:number)=>{const tell=(a:string,b:string)=>{if(once('did-'+id))speak(a,b,3000,true);};
   if(id==='kick')sound.kick(.35+.65*power);else if(id==='fire'){sound.kick(1);tell('Into the space','Aim where a teammate will be, not where they are.');}else if(id==='boost')sound.rush();
   else if(id==='roll'){sound.rush(.5);tell('Body feint','One quick turn, and your marker goes the wrong way.');}
-  else if(id==='ping'){sound.ping();const s=w!.state;map.ping(s.x,s.z);tell('Scan first','What is near now shows on your map.');}else if(id==='lamp')sound.tap();};
+  else if(id==='ping'){sound.ping();const s=w!.state;map.ping(s.x,s.z);tell('Scan first','What is near now shows on your map.');}else if(id==='call'){sound.whistle();tell('Call for it','The animals near you hear it and come. Teammates do the same.');}};
  // ---- Buttons, stick, look-round finger, map, camera button (hud.ts).
  const keys=new Set<string>(),touch=root.querySelector('.ud-map') as HTMLElement,map=createSeaMapView(touch,{origin:ORIGIN,piece:PIECE}),hud_=createHud(root,{mode(){return w!.nextWay();},view(){if(w)o.isle?.on.view?.(w.nextView());},views:()=>{const v=w?.view??'behind';return EYE_VIEWS.map(e=>({id:e.id,name:e.name,on:e.id===v}));},pick(id){w?.setView(id as EyeView);o.isle?.on.view?.(id as EyeView);},
   press:id=>!!w&&w.press(id),release(id){w?.release(id);},steer(x,y,hold){if(!w)return;if(hold&&(x||y))taught=true;w.input.x=x;w.input.y=y;w.input.hold=hold;if(!hold)read();},rise(v){if(w)w.input.rise=v;},look(a,b){w?.orbit(a,b);},reset:()=>!!w?.resetView(),wake(){if(!w)return false;sound.wake();if(!root.hasAttribute('data-dive'))go();return root.hasAttribute('data-dive');},map(){},chart(){if(w&&root.hasAttribute('data-dive'))void chart.open();},settings(){if(!w||!isle||rests||!root.hasAttribute('data-dive'))return;/* they cover the whole screen: the sea rests, your breath too */const back=root.querySelector<HTMLElement>('.ud-set:focus-visible');rests=true;hud_.drop();keys.clear();read();w.stop();isle.settings(()=>{rests=false;/* opened by keyboard: the keyboard is on the gear again */back?.focus({preventScroll:true});if(!gone&&root.hasAttribute('data-dive'))w?.start();});}},m=>wayOf(m).name);
