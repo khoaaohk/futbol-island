@@ -209,7 +209,7 @@ ok('any position past wading depth is the swim state, by every route (never deep
  const w=S.createWaterState(island(),()=>false);w.step(1/60,5,0,input({landY:0}));w.step(1/60,80,0,input({airborne:true}));assert.equal(w.inWater,false,'airborne: wait for the landing');w.step(1/60,80,0,input());assert.equal(w.swimming,true,'landed: swimming');
  // The Town side: every landing path asks canSplashDown, which has no range any more (tests/water-depth.cjs), and the HUD store
  // is written from water.inWater / water.swimming on the HUD tick.
- const town=fs.readFileSync('components/Town.tsx','utf8');assert.match(town,/if\(hudTick\)waterStore\.set\(\{inWater:water\.inWater,swimming:water\.swimming,diving:water\.diveActive,diveOk:water\.canDive\(\),flyOk:fuelStore\.canUse\('jetpack'\),dropIn:/);
+ const town=fs.readFileSync('components/Town.tsx','utf8');assert.match(town,/if\(hudTick\)waterStore\.set\(\{inWater:water\.inWater,swimming:water\.swimming,diving:water\.diveActive,diveOk:water\.canDive\(\)\|\|!!SAND\.d\?\.\(true\),flyOk:fuelStore\.canUse\('jetpack'\),dropIn:/);
  assert(!/SPLASH_RANGE/.test(fs.readFileSync('lib/town/water/waterDepth.ts','utf8')),'no splash range');
 });
 
