@@ -5,7 +5,7 @@ import {FINISH,WATER_GLSL,glColor,type WaterUniforms} from './water';
 import type {createComicSky} from '../graphics/comicSky';
 /** Over the water the sky is the island's own (lib/graphics/comicSky.ts, by day). These are its three stops (tests/under-dive.cjs keeps them equal):
  *  the first still picture shows the bare gradient, the clouds join it before "Dive in". */
-export const ISLAND_SKY={horizon:'#8ccdf0',mid:'#6cbcf5',zenith:'#1d6fdc'} as const;
+export const ISLAND_SKY={horizon:'#dfe0c6',mid:'#62b2d8',zenith:'#1e68bc'} as const;
 /** A colour as it is on screen (the island's sky writes screen colours). */
 const raw=(h:string)=>`vec3(${[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(4)).join(',')})`;
 export function createSurface(U:WaterUniforms,rays:number){

@@ -34,7 +34,9 @@ const comicPresets:typeof presets={
  *  a neutral, faintly warm shade in place of the lavender one that turned the stadium and the walls grey purple (a blue one was too cool: "tropical warm daylight"). The sky and the exposure are as they were, so the
  *  water keeps its colours. Same day, second look: more light only bleached the land ("washed out", "less bright"), so it has LESS light than before
  *  and richer colours instead (comicLook.ts OPAQUE_PRE). Only the island: shop and character pictures keep comicPresets.day. The lawn's share is groundTint.ts GRASS_DAY. */
-export const ISLAND_DAY={sky:'#8ccdf0',upper:'#d8e2ea',lower:'#f2cf94',sun:'#ffe0a2',hemi:1.15,direct:3.4,exposure:1.05};
+/** Third look the same day ("too bright overall", "need to be warmer, even the water", "it doesn't feel together"): at sunset and at night ONE light colours sky, clouds, sea and land; by day each had its own.
+ *  So one golden sun for all: cream horizon (also in the haze, the clouds and what the water mirrors), a deeper sky, less exposure. */
+export const ISLAND_DAY={sky:'#dfe0c6',upper:'#f2dfbc',lower:'#f8c674',sun:'#ffd898',hemi:1.08,direct:3.7,exposure:.95};
 /** Grade-2 proposal (`?look=comic&grade=2`, comicLook.ts comicGrade2): not on the preview without the flag. */
 const comicPresets2:typeof presets={
  // Rollout stage 1 (Nov 27 2026; tone mapping = Khronos Neutral, so these are near the colours on screen). `upper` IS the shade colour
