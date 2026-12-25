@@ -19,6 +19,7 @@ import {distanceToShelfLand,onLand} from '../town/landmass';
 import {caveCut,caveHill} from './seaPlaces';
 import {patchReefs,reefInside,reefRise,type Patch} from './reefShape';
 import {beach,clearOf,crownAt,hills,nearSea,reliefAt,tiltAt} from './relief';
+import {bankAt,bedAt} from './currentLine';
 import {SEA_LEVEL,SEA_PLACES,SURF_DEPTH,SURF_Z,type SeaPlace} from './seaRegions';
 
 export {SEA_LEVEL,SEA_PLACES,SURF_DEPTH,SURF_Z} from './seaRegions';
@@ -84,6 +85,7 @@ export function seaDepthAt(x:number,z:number){
  for(const s of DIVE_SPOTS){if(Math.abs(x-s.x)>60||Math.abs(z-s.z)>60)continue;reefAt(s,x,z,R0);if(R0.w>0){own=Math.max(own,R0.w);y+=(R0.d-y)*R0.w;coral=Math.min(coral,1-R0.w);}}
  {const g=caveCut(x,z);if(g>0)y+=(Math.max(y,17)-y)*g;const m=caveHill(x,z)*(1-g);if(m>0)y-=m*(5.4+1.5*hills(x,z,8,51)+.6*hills(x,z,3.4,5));coral=Math.min(coral,1-Math.max(g,m));}
  RISE.reef*=coral;/* room to swim everywhere: 2.45 m and more from 5 m off the land on, but over the dive spots' own reefs */if(own<=0&&d>4)y=Math.max(y,Math.min(2.5,beach(d)));
+ /* the Current has worn itself a bed: a level lane with banks wherever the ground came too near, and what it dug out lies beside it (currentLine.ts) */{const b=bedAt(x,z,hills(x,z,11,701));if(y>6&&z>400){const k=bankAt(x,z);if(k>0)y-=3.9*k*sm(-.34,-.04,hills(x,z,29,703))*sm(6,13.4,y)*sm(30,18,y)*sm(-130,-90,x)*sm(460,430,x);}if(b>y-2.4&&b>0){const k=Math.max(0,2.4-Math.abs(b-y));RISE.reef*=1-.8*sm(-.6,.8,b-y);y=Math.max(y,b)+k*k/9.6;}}
  y+=(SURF_DEPTH-y)*Math.max(surf*(1-own),sm(.94,1,surf));
  return Math.max(Math.min(1,d*.45),Math.min(FLOOR_MAX_DEPTH,y));
 }
