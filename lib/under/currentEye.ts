@@ -1,0 +1,29 @@
+/**
+ * The lens in the Current. The sea's own eye (eye.ts) follows a swimmer round rocks and over the sand; in the tunnel the lens hangs on the way itself: so many metres back along
+ * the stream, never outside its wall, and it looks along it. The camera button keeps its four names; here they are: behind you, close, from the side, looking ahead. Getting in and out the picture glides from one lens to the other: no cut, no kick.
+ */
+import * as T from 'three';
+import type {EyeView} from './isleViews';
+import type {Ride} from './currentRide';
+/** `turn` = round you (rad, plus = the lens to your right), `dist` = metres off, `up` = over you, `me` = how much it looks at you and not along the way, `on` = how far ahead it looks, `fov` and that of a phone held upright. */
+type Seat={turn:number;dist:number;up:number;me:number;on:number;fov:number;tall:number};
+export const SEATS:Record<EyeView,Seat>={behind:{turn:0,dist:5.6,up:1.20,me:.20,on:12,fov:72,tall:82},close:{turn:0,dist:3.2,up:.72,me:.16,on:11,fov:72,tall:82},classic:{turn:1.28,dist:3.5,up:.30,me:.92,on:7,fov:68,tall:80},eye:{turn:0,dist:-.7,up:.10,me:0,on:12,fov:80,tall:88}};
+/** How far the lens keeps from the wall (m). */
+export const OFF_WALL=.72;
+const soft=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+export function createCurrentEye(camera:T.PerspectiveCamera,ride:Ride){
+ const at=new T.Vector3(),look=new T.Vector3(),up=new T.Vector3(),me=new T.Vector3(),m=new T.Matrix4(),q=new T.Quaternion(),r=ride.state,now:Seat={...SEATS.behind},f=ride.frame;let w=0,wv=0,u=0,v=0,turned=0,tilted=0,bank=0,side=1,first=true;
+ const E=(a:number,b:number,k:number,dt:number)=>a+(b-a)*(1-Math.exp(-dt*k));
+ return{/** 0 = the sea's own eye .. 1 = the tunnel's. */get share(){return w;},cut(){w=wv=0;first=true;},/** At once, all of it (pictures and tests). */set(k:number){w=k;wv=0;first=true;},
+  /** After the sea's own eye has set the camera. `tilt`, `turn` = where the look-round finger points; `big` = in the submarine. true = the lens is (partly) here. */
+  frame(dt:number,view:EyeView,x:number,y:number,z:number,turn:number,tilt:number,big:number,upright:number,reduced:boolean){
+   const to=r.mode===1?1:0,k=to?3.1:2.9,e=Math.exp(-k*dt),d=w-to,t=(wv+k*d)*dt;wv=(wv-k*t)*e;w=to+(d+t)*e;if(!to&&w<.002){w=wv=0;first=true;return false;}if(to&&w>.9995)w=1;
+   const S=SEATS[view],c=first?99:4.2;/* from the side: the side with more room */if(r.u>1.3)side=-1;else if(r.u<-1.3)side=1;now.turn=E(now.turn,S.turn*side,first?99:2.6,dt);now.dist=E(now.dist,S.dist*(1+.42*big*(S.dist>0?1:0)),c,dt);now.up=E(now.up,S.up+.35*big,c,dt);now.me=E(now.me,S.me,c,dt);now.on=E(now.on,S.on,c,dt);now.fov=E(now.fov,S.fov+(S.tall-S.fov)*upright,c,dt);
+   u=E(u,r.u,first?99:7,dt);v=E(v,r.v,first?99:7,dt);turned=E(turned,turn,first?99:9,dt);tilted=E(tilted,tilt,first?99:9,dt);
+   const g=reduced?0:Math.max(-.40,Math.min(.40,r.bend*r.ds*r.ds*.040+(r.u-u)*.05));bank=E(bank,g,first?99:2.2,dt);first=false;
+   const a=now.turn+turned,tip=Math.max(-.9,Math.min(.9,tilted)),flat=now.dist*Math.cos(tip),s=r.s-flat*Math.cos(a);let pu=u+flat*Math.sin(a),pv=v+now.up-now.dist*Math.sin(tip);ride.at(s);const lim=Math.max(.6,f.wide*.93-OFF_WALL),o=Math.sqrt(pu*pu+pv*pv);if(o>lim){pu*=lim/o;pv*=lim/o;}
+   at.set(f.x+f.sx*pu+f.ux*pv,f.y+f.uy*pv,f.z+f.sz*pu+f.uz*pv);const own=soft((1.6-now.dist)/2),aside=soft(Math.abs(turned)/1.1)*(1-own);me.set(x,y+.12+.2*big,z);ride.at(r.s+now.on*Math.cos(a));look.set(f.x+(f.sx*u+f.ux*v)*.45,f.y+f.uy*v*.45,f.z+(f.sz*u+f.uz*v)*.45);look.y+=Math.sin(tip)*now.on*.8;look.lerp(me,now.me+(1-now.me)*aside);
+   if(own>0){/* out of your own eyes: it turns on the spot */ride.at(s);const c=Math.cos(turned)*now.on,q=-Math.sin(turned)*now.on;me.set(at.x+f.tx*c+f.sx*q,at.y+f.ty*c+Math.sin(tip)*now.on,at.z+f.tz*c+f.sz*q);if(Math.abs(turned)<.02)me.lerp(look,1-Math.abs(turned)/.02);look.lerp(me,own);}
+   ride.at(r.s);const b=bank;if(reduced)up.set(0,1,0);else up.set(f.ux*Math.cos(b)+f.sx*Math.sin(b),f.uy*Math.cos(b),f.uz*Math.cos(b)+f.sz*Math.sin(b));m.lookAt(at,look,up);q.setFromRotationMatrix(m);
+   camera.position.lerp(at,w);camera.quaternion.slerp(q,w);camera.fov+=(now.fov-camera.fov)*w;camera.updateProjectionMatrix();return true;}};}
+export type CurrentEye=ReturnType<typeof createCurrentEye>;
