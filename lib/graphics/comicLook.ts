@@ -131,10 +131,10 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 }
 /** Shade-band hatching just before the fragment is written (lit programs only). */
 // Midday only: what the lamps light (land, things, people; the sea has no lamp) keeps a richer colour. The hour is read from the sun's own blue
-// (day 1.5, sunset .75, night .65), so it eases with the lamps and needs no uniform.
+// (day 1.2, sunset .75, night .65), so it eases with the lamps and needs no uniform.
 const OPAQUE_PRE=/* glsl */`
 #if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
-outgoingLight=max(mix(vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),outgoingLight,1.+.35*smoothstep(.9,1.4,comicSun.b)),0.);
+outgoingLight=max(mix(vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),outgoingLight,1.+.35*smoothstep(.8,1.15,comicSun.b)),0.);
 #endif
 #if defined( COMIC_LIT ) && !defined( COMIC_SKIP ) && defined( COMIC_PAPER_OLD )
 {float cS=abs(fract((gl_FragCoord.x+gl_FragCoord.y)*.125)-.5)*2.;
