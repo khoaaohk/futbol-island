@@ -7,7 +7,7 @@ import type {createComicSky} from '../graphics/comicSky';
 import {ISLE_HOURS} from './isleHours';
 /** Over the water the sky is the island's own (lib/graphics/comicSky.ts, by day). These are its three stops (tests/under-dive.cjs keeps them equal):
  *  the first still picture shows the bare gradient, the clouds join it before "Dive in". */
-export const ISLAND_SKY={horizon:'#8ccdf0',mid:'#6cbcf5',zenith:'#1d6fdc'} as const;
+export const ISLAND_SKY={horizon:'#dfe0c6',mid:'#62b2d8',zenith:'#1e68bc'} as const;
 const stops=(h:Hour)=>{const s=ISLE_HOURS[h];return{horizon:s.low,mid:s.mid,zenith:s.zenith};};
 /** The same three for the other hours, and what the eye sees of the sea's top from the air (near, far), the sky pressed into the window from below (rim, middle), the sun or moon in it. */
 export const SKY_BY:Record<Hour,{horizon:string;mid:string;zenith:string;near:string;far:string;rim:string;high:string;disc:[number,number,number]}>={

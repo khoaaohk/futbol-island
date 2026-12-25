@@ -15,7 +15,7 @@ import {DIVE_SURFACE_Y} from '../town/water/diveSpots';
 type V3=[number,number,number];
 /** (Straight ahead: seaSurfText.ts SEA_UNDER.) up, down, glow, key (screen colours); key strength, strength of the shafts, sky in the window (two colours); the lamp on the diver: from above, from below, strength; bubbles */
 const MOOD={
- day:{...SEA_HOURS.day,key:'#fff0cc',sun:2.,ray:.62,sky:['#a9dcf9','#6cbcf5'],lamp:['#e4fbff','#ecdcb0',2.75],fizz:'#e0f7ff'},
+ day:{...SEA_HOURS.day,key:'#fff0cc',sun:2.,ray:.62,sky:['#d6e2d0','#62b2d8'],lamp:['#e4fbff','#ecdcb0',2.75],fizz:'#e0f7ff'},
  sunset:{...SEA_HOURS.sunset,key:'#f8c08a',sun:1.6,ray:.8,sky:['#ffc48a','#f08fa6'],lamp:['#ffdcc0','#8fb0ba',2.3],fizz:'#ffeedd'},
  night:{...SEA_HOURS.night,key:'#7f98f0',sun:.85,ray:.4,sky:['#28306a','#171e58'],lamp:['#8fabe8','#3a5590',1.7],fizz:'#a9c4ee'},
 } as const;

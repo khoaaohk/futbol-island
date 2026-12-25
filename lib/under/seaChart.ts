@@ -11,7 +11,7 @@ const X0=PIECE_X0+GRID.i0*PIECE,Z0=PIECE_Z0+GRID.j0*PIECE,CELL=8;
 export const CHART_CSS=`.ud-chart{position:absolute;z-index:20;inset:0;background:#3a5670;color:#fdfaf0;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}.ud-chart[data-on]{opacity:1;visibility:visible;transition:opacity .2s,visibility 0s}
 .ud-chart section{display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;padding:max(20px,env(safe-area-inset-top,0px)) 24px max(24px,env(safe-area-inset-bottom,0px))}
 .ud-chart header{display:grid;grid-template-columns:76px minmax(0,1fr) 76px;align-items:center;flex:none;min-height:44px}.ud-chart h2{grid-column:2;margin:0;font:400 clamp(24px,3vw,38px)/1.15 IslandBrush,sans-serif;text-align:center;text-wrap:balance}
-.ud-done{grid-column:3;box-sizing:border-box;width:76px;height:44px;padding:0;border:3px solid var(--btn-rim,#fff2cd);border-radius:999px;background:var(--btn-gold,#e9c16b) var(--btn-grain,none) center/128px 128px;background-blend-mode:soft-light;box-shadow:var(--btn-shadow-gold,0 5px 0 #a8863d);color:var(--btn-ink,#244d40);font:600 14px/1.1 var(--btn-font,Arial),sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}.ud-done:active{translate:0 3px;box-shadow:var(--btn-shadow-gold-pressed,0 2px 0 #a8863d)}
+.ud-done{grid-column:3;box-sizing:border-box;width:76px;height:44px;padding:0;border:3px solid var(--btn-rim,#fff2cd);border-radius:999px;background:var(--btn-gold,#e9c16b) var(--btn-grain,none) center/128px 128px!important;background-blend-mode:soft-light;box-shadow:var(--btn-shadow-gold,0 5px 0 #a8863d);color:var(--btn-ink,#244d40)!important;font:600 14px/1.1 var(--btn-font,Arial),sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}.ud-done:active{translate:0 3px;box-shadow:var(--btn-shadow-gold-pressed,0 2px 0 #a8863d)}
 .ud-chart button:focus-visible{outline:3px solid #ffd451;outline-offset:2px}
 .ud-key{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;flex:none;margin:12px 0 10px;padding:0;list-style:none;font:700 13px/1.2 Arial,Helvetica,sans-serif}.ud-key li{display:flex;align-items:center;gap:6px;white-space:nowrap}.ud-key svg,.ud-key i{flex:none;width:20px;height:20px}
 .ud-frame{position:relative;flex:1;min-height:0;box-sizing:border-box;border:6px solid #fdfaf0;border-radius:36px 55px 32px 40px;outline:3px solid #2c2433;outline-offset:-1px;box-shadow:0 8px 0 #24364a;background:#5b8fa8;overflow:hidden}
@@ -21,7 +21,7 @@ export const CHART_CSS=`.ud-chart{position:absolute;z-index:20;inset:0;backgroun
 @media(hover:hover){.ud-spot:hover span{background:#ffe9a8}}
 .ud-here{position:absolute;z-index:3;width:30px;height:30px;margin:-15px;pointer-events:none}
 .ud-go-way{position:absolute;z-index:4;display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;padding:0;border:3px solid var(--btn-rim,#fff2cd);border-radius:50%;background:var(--btn-gold,#e9c16b) var(--btn-grain,none) center/128px 128px;background-blend-mode:soft-light;box-shadow:var(--btn-shadow-gold,0 5px 0 #a8863d);color:var(--btn-ink,#244d40);cursor:pointer;-webkit-tap-highlight-color:transparent}.ud-go-way[hidden]{display:none}.ud-go-way svg{width:22px;height:22px}.ud-go-way:active{translate:0 3px}
-.ud-go-way[data-way=up]{top:12px;left:calc(50% - 22px)}.ud-go-way[data-way=down]{bottom:16px;left:calc(50% - 22px)}.ud-go-way[data-way=left]{left:12px;bottom:16px}.ud-go-way[data-way=right]{right:12px;bottom:16px}
+.ud-go-way[data-way=up]{top:12px;left:12px}.ud-go-way[data-way=down]{bottom:16px;left:calc(50% - 22px)}.ud-go-way[data-way=left]{left:12px;bottom:16px}.ud-go-way[data-way=right]{right:12px;bottom:16px}
 .ud-chart footer{flex:none;margin-top:18px;font:700 14px/1.3 Arial,Helvetica,sans-serif;text-align:center;text-wrap:balance}
 @media(max-width:600px){.ud-chart section{padding:max(16px,env(safe-area-inset-top,0px)) var(--phone-gutter,18px) max(16px,env(safe-area-inset-bottom,0px))}.ud-key{font-size:12px;gap:4px 12px}}
 @media(max-height:460px){.ud-chart section{padding-top:8px;padding-bottom:10px}.ud-key{position:absolute;top:0;left:-9999px}.ud-frame{margin-top:8px}.ud-chart footer{margin-top:12px;font-size:13px}}@media(prefers-reduced-motion:reduce){.ud-chart,.ud-chart-sea[data-eased]{transition:none}}`;
@@ -32,7 +32,7 @@ const YOU='<svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M0-12.500 6-
 /** The land's names, metres from the map's corner. */
 const LANDS=[{x:700,z:690,name:'Futbol Island'},{x:1420,z:545,name:'Coral Cay'},{x:1420,z:860,name:'Summit Isle'}] as const;
 /** Two places close together: this one has its name above. */
-const UP=new Set(['kelp-trawler','ball-crate','ray-meadow','captains-cup']);
+const UP=new Set(['old-ground','kelp-trawler','ball-crate','ray-meadow','captains-cup']);
 /** The map file, fetched once for everybody who reads it (this map, the round map, the coast on the horizon); a failed try may be repeated. */
 const files=new Map<string,Promise<ArrayBuffer>>();
 export function seaFile(url:string){let p=files.get(url);if(!p){p=fetch(url).then(r=>{if(!r.ok)throw new Error('sea map '+r.status);return r.arrayBuffer();});files.set(url,p);p.catch(()=>files.delete(url));}return p;}

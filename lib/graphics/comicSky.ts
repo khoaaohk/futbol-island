@@ -31,7 +31,7 @@ type Look={mid:string;zenith:string;glow:string;top:string;lit:string;body:strin
  *  the shaded base. Sunset uses the SAME four cloud colours it had (gold, peach, lavender; the base is the lavender deepened toward
  *  the zenith violet), moved: gold was a bar under each cloud, now it is the rim. `low` = the soft glow low under the sun. */
 export const COMIC_SKY:Record<TimeOfDay,Look>={
- day:{mid:'#6cbcf5',zenith:'#1d6fdc',glow:'#fff6dc',top:'#ffffff',lit:'#ffffff',body:'#e2e5ff',under:'#a9b1ee',disc:'#fffdf2',discSize:.021,elev:46,stars:0,low:.05},
+ day:{mid:'#62b2d8',zenith:'#1e68bc',glow:'#ffe2a6',top:'#fff6e0',lit:'#fff0d2',body:'#f1e1d6',under:'#c2b0c4',disc:'#fffdf2',discSize:.021,elev:46,stars:0,low:.05},
  sunset:{mid:'#f48fa8',zenith:'#6858c2',glow:'#ffe2a8',top:'#ffd391',lit:'#f5aa9c',body:'#b497da',under:'#927bcf',disc:'#fff3cf',discSize:.03,elev:7.5,stars:0,low:.2},
  night:{mid:'#171e58',zenith:'#090d36',glow:'#aab8f2',top:'#5a66ad',lit:'#343d78',body:'#252d66',under:'#171d4a',disc:'#fff1d2',discSize:.04,elev:21,stars:1,low:0},// Nov 28 (owner 288): the rim was #8f9de0 (bright line art): now a faint moon-side edge; the moon soft cream (was #f4f6ff)
 };
