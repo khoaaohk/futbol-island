@@ -7,7 +7,7 @@ import * as T from 'three';
 import {reefTop} from '../surf/reefPaint';
 import {createDeepSkin} from './deepLight';
 import {seaPainter} from './paint';
-import {SIGHT,setBeams,setMood,shadeOf,waterUniforms,type Hour,type HourMix,type Offing} from './water';
+import {SIGHT,setBeams,setMood,shadeOf,WATER_GLSL,waterUniforms,type Hour,type HourMix,type Offing} from './water';
 import {createShafts,type Shaft} from './shafts';
 import {depthIn,readPiece,type Piece} from './tile';
 import {groundGeometry,groundMaterial} from './ground';
@@ -127,7 +127,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  /** How far out you are: the shade of the water comes from the floor under the lens and 45 m round it (looked up seven times a second, eased: no step in the colour). */
  const out_:Offing={shade:0,more:0,x:1,z:0},to_=[0,0,0],now_=[0,0,0];let askOut=0,outYet=false;const shadeAt=(x:number,z:number)=>shadeOf(Math.min(38,-floor(x,z))),offing=(x:number,z:number,dt:number)=>{askOut-=dt;if(askOut<=0||!outYet){askOut=.14;const e=shadeAt(x+45,z),w=shadeAt(x-45,z),s=shadeAt(x,z+45),n=shadeAt(x,z-45);to_[0]=(shadeAt(x,z)*2+e+w+s+n)/6;to_[1]=(e-w)/2;to_[2]=(s-n)/2;}
   const k=outYet?1-Math.exp(-dt*.9):1;outYet=true;for(let i=0;i<3;i++)now_[i]+=(to_[i]-now_[i])*k;out_.shade=now_[0];const m=Math.hypot(now_[1],now_[2]);out_.more=m;if(m>.01){out_.x=now_[1]/m;out_.z=now_[2]/m;}};
- const net=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:'attribute vec3 aP;varying vec3 vP;varying vec2 vU;uniform float uTime;void main(){vec4 w=modelMatrix*vec4(position,1.);w.xz+=vec2(sin(uTime*1.1+w.y*2.),cos(uTime*.9+w.x*2.))*.03;vP=w.xyz;vU=aP.xy;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:(plain.fragmentShader.slice(0,plain.fragmentShader.indexOf('varying vec3 vP')))+'varying vec3 vP;varying vec2 vU;void main(){vec2 q=abs(fract(vU)-.5),w=fwidth(vU)*.6;float a=max(smoothstep(.40-w.x,.44,q.x),smoothstep(.40-w.y,.44,q.y));if(a<.35)discard;gl_FragColor=vec4(inWater(vec3(.80,.86,.82)*(.35+.65*exp(vP.y*.05)),vP),1.);\n#include <colorspace_fragment>\n}'});
+ const net=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:'attribute vec3 aP;varying vec3 vP;varying vec2 vU;uniform float uTime;void main(){vec4 w=modelMatrix*vec4(position,1.);w.xz+=vec2(sin(uTime*1.1+w.y*2.),cos(uTime*.9+w.x*2.))*.03;vP=w.xyz;vU=aP.xy;gl_Position=projectionMatrix*viewMatrix*w;}',/* its own water text: cut out of the corals' it did not link any more once their light went to the corners, and no goal had a net */fragmentShader:WATER_GLSL(0)+'varying vec3 vP;varying vec2 vU;void main(){vec2 q=abs(fract(vU)-.5),w=fwidth(vU)*.6;float a=max(smoothstep(.40-w.x,.44,q.x),smoothstep(.40-w.y,.44,q.y));if(a<.35)discard;gl_FragColor=vec4(inWater(vec3(.80,.86,.82)*(.35+.65*exp(vP.y*.05)),vP),1.);\n#include <colorspace_fragment>\n}'});
  if(isle)await pause();
  // Everything is made at once, behind the first still picture; what stands on a floor that is not here yet takes its height when it is.
  const lostY=(b:typeof LOST[number])=>({x:b.x,y:b.id==='team'?home(STERN.x,STERN.z)+b.up:home(b.x,b.z)+b.up,z:b.z}),ventsNow=()=>VENTS.map(v=>({x:v.x,y:home(v.x,v.z)+.05,z:v.z}));

@@ -35,7 +35,7 @@ void main(){
   g=mix(g,mix(vec3(.30,.19,.36),vec3(.22,.24,.42),smoothstep(.40,.58,b.g))*(.55+1.*k.a)*(.8+.5*k.b),rock);
   ao*=1.-.34*smoothstep(.04,.30,t.a)*(1.-smoothstep(.45,.8,t.a))*flat_;
   n.xz+=(k.rg-.5)*max(max(on,turf)*.6,rock*.6);n.y+=(k.b-.5)*lean*.4;bare=1.-max(max(on,turf),rock);
-  /* at night the crust lives: its tips glow rose and violet in patches that breathe slowly (a reef by night was one flat dark violet) */if(uBio>.05)alive=mix(vec3(1.,.34,.62),vec3(.44,.36,1.),smoothstep(.44,.60,fam))*smoothstep(.56,.92,k.a)*smoothstep(.47,.66,b.g+.05*sin(uTime*.5+q.x*.23+q.y*.17))*turf*uBio*.34;}
+  /* at night the crust lives: its tips glow rose and violet in patches that breathe slowly (a reef by night was one flat dark violet) */if(uBio>.05)alive=mix(vec3(1.,.20,.50),vec3(.34,.22,1.),smoothstep(.44,.60,fam))*pow(smoothstep(.50,1.,k.a),2.)*smoothstep(.42,.74,b.g+.06*sin(uTime*.5+q.x*.23+q.y*.17))*turf*uBio*.30;}
  // far down the sand wears the water's own blue (its warm tone turns grey in blue light): clear aqua on the backs of the ripples, deeper between them, and wide fields of light
  float blue=smoothstep(10.,23.,deep)*bare,back=mix(.5,smoothstep(.22,.78,rip*.62+a.b*.38),(1.-smoothstep(.03,.20,1.-n.y))*(.26+.60*smoothstep(.42,.64,cloud)));/* ripples in fields, smooth sand between them: everywhere alike they were a zebra's stripes */
  if(uPoolCol.g>.004){/* a lamp's light has not come down through the water: in it the sand is its own rosy cream again (it was lime) */vec3 e=vP-uPool.xyz;blue*=1.-.88*exp(-dot(e,e)*uPool.w*.8);}
