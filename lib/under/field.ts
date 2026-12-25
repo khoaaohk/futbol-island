@@ -71,7 +71,7 @@ export function glowMaterial(U:WaterUniforms){const m=thingMaterial(U,0);m.fragm
 
 /** The bodies of the corals: height of the middle, radius (at scale 1). */
 const BODY:Partial<Record<string,readonly [number,number]>>={stag:[.42,.72],table:[.30,.82],tubes:[.45,.42],fan:[.62,.50],brain:[.12,.74],lettuce:[.28,.66],anemone:[.30,.42],glow:[.55,.34]};
-type Batch={mesh:T.Mesh;geo:T.InstancedBufferGeometry;p:Float32Array;r:Float32Array;a:Uint8Array;b:Uint8Array;max:number;n:number;tris:number};
+type Batch={mesh:T.Mesh;geo:T.InstancedBufferGeometry;p:Float32Array;r:Float32Array;a:Uint8Array;b:Uint8Array;max:number;n:number;tris:number;/* how large its largest plant is on the glass (squared) */big:number};
 /** The water is clear (water.ts): small things are drawn this much further than their kind says, and grow slowly over the last third of it, so none is seen to arrive. */
 const CLEAR=1.3;
 const F=16;/* x y z scale | yaw tx tz stretch | radius kind lod-far see | hueA hueB ducks full-model-now */
@@ -83,14 +83,14 @@ export function createField(U:WaterUniforms,rays:number,shapes=whole(fieldShapes
  const group=new T.Group(),plain=thingMaterial(U,rays),lace=thingMaterial(U,rays,{lace:true}),glow=glowMaterial(U),kGlow=kindOf('glow'),kFan=kindOf('fan'),batches:(Batch|null)[][]=[];group.name='under-field';
  const hues=HUES.map(h=>{const c=new T.Color(h);return[c.r*255,c.g*255,c.b*255] as const;});
  KINDS.forEach((k,i)=>{const row:(Batch|null)[]=[null,null];for(const lod of [0,1] as const){if(lod===0&&k.near===0)continue;
-  const max=lod?(k.id==='grass'||k.id==='buds'||k.id==='kelp'?230:160):k.id==='kelp'?26:32,geo=shapes.get(k.id+lod)!;
+  const max=lod?(k.id==='kelp'?340/* 230 were not enough in the thick of the Kelp Forest: which ones were left out changed with every turn, 20 m off in the middle of the picture */:k.id==='grass'||k.id==='buds'?230:160):k.id==='kelp'?26:32,geo=shapes.get(k.id+lod)!;
   const p=new Float32Array(max*4),r=new Float32Array(max*4),a=new Uint8Array(max*4),b=new Uint8Array(max*4),at=(n:string,v:Float32Array|Uint8Array,s:number)=>{const q=new T.InstancedBufferAttribute(v,s,v instanceof Uint8Array);q.setUsage(T.DynamicDrawUsage);geo.setAttribute(n,q);};
   at('iP',p,4);at('iR',r,4);at('iA',a,4);at('iB',b,4);geo.instanceCount=0;const mesh=new T.Mesh(geo,i===kGlow?glow:i===kFan?lace:plain);mesh.frustumCulled=false;mesh.visible=false;mesh.name='under-'+k.id+lod;group.add(mesh);
-  row[lod]={mesh,geo,p,r,a,b,max,n:0,tris:geo.index!.count/3};}batches.push(row);});
+  row[lod]={mesh,geo,p,r,a,b,max,n:0,big:0,tris:geo.index!.count/3};}batches.push(row);});
  type Block={key:string;x:number;z:number;all:Float32Array;to:number;solids:number[];lights:number[]};const blocks:Block[]=[],extras=new Map<string,number[]>();let count=0,version=0;
- const M=new T.Matrix4(),planes=new Float32Array(20),last={x:1e9,y:0,z:0,fx:0,fy:0,fz:0};let seen=1,kept=1,grown=1,dirty=true,tris=0,draws=0;
+ const held=new Uint8Array(batches.length),M=new T.Matrix4(),planes=new Float32Array(20),last={x:1e9,y:0,z:0,fx:0,fy:0,fz:0};let seen=1,kept=1,grown=1,upTo=0,dirty=true,tris=0,draws=0;
  /** Hands the far copies of a kind to its full model (one draw less). */
- const join=(far:Batch,near:Batch)=>{for(let i=0;i<far.n;i++){const k=near.n++;for(let j=0;j<4;j++){near.p[k*4+j]=far.p[i*4+j];near.r[k*4+j]=far.r[i*4+j];}for(let j=0;j<4;j++){near.a[k*4+j]=far.a[i*4+j];near.b[k*4+j]=far.b[i*4+j];}}far.n=0;},
+ const join=(far:Batch,near:Batch)=>{for(let i=0;i<far.n;i++){const k=near.n++;for(let j=0;j<4;j++){near.p[k*4+j]=far.p[i*4+j];near.r[k*4+j]=far.r[i*4+j];}for(let j=0;j<4;j++){near.a[k*4+j]=far.a[i*4+j];near.b[k*4+j]=far.b[i*4+j];}}near.big=Math.max(near.big,far.big);far.n=0;},
  /** The end of what `count` counted: triangles and draws of the copies as they stand. */
  tally=()=>{tris=draws=0;for(const row of batches)for(const b of row)if(b&&b.n){tris+=b.n*b.tris;draws++;}};
  /** Round things you bump into: x, y, z, radius, 1 = soft (it leans you away, you never stop dead at it). */
@@ -115,25 +115,29 @@ export function createField(U:WaterUniforms,rays:number,shapes=whole(fieldShapes
   /** Never more than `maxTris` triangles in `maxDraws` draws: a heavy view gives up full models from the far end, then the furthest plants.
    *  `when`: 1 = in the beat before a picture, for where the lens will be then; 2 = that picture itself, which so has nothing to deal (only when the lens went somewhere else). */
   look(cam:T.PerspectiveCamera,far:number,maxTris=1e9,maxDraws=99,when:0|1|2=0){if(when!==1){/* a longer reach is not there at once: the plants out there grow up to it in half a second */grown=Math.min(kept,grown+(kept-grown)*.08+.001);U.uReach.value=grown/kept;}if(tris>maxTris||draws>maxDraws)dirty=true;
+   /* You see further as the pieces come in (just after a dive, and while you hold still): dealt again, and five metres past what you see, so what stands out there comes out of the haze and not out of nothing. */let to=far;if(far>upTo+.01){dirty=true;to=far+5;}
    const e=cam.matrixWorld.elements,x=e[12],y=e[13],z=e[14],fx=-e[8],fy=-e[9],fz=-e[10];
    if(!dirty&&Math.abs(x-last.x)+Math.abs(y-last.y)+Math.abs(z-last.z)<(when===2?1:.7)&&fx*last.fx+fy*last.fy+fz*last.fz>(when===2?.997:.9985))return;
-   dirty=false;last.x=x;last.y=y;last.z=z;last.fx=fx;last.fy=fy;last.fz=fz;
+   dirty=false;upTo=to;last.x=x;last.y=y;last.z=z;last.fx=fx;last.fy=fy;last.fz=fz;
    M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);const m=M.elements;
    for(let i=0;i<4;i++){const a=i>>1,s=i&1?-1:1;let A=m[3]+s*m[a],B=m[7]+s*m[4+a],C=m[11]+s*m[8+a],D=m[15]+s*m[12+a];const l=1/Math.hypot(A,B,C);planes[i*4]=A*l;planes[i*4+1]=B*l;planes[i*4+2]=C*l;planes[i*4+3]=D*l;}
    /* What fitted last time fits again; when there was room, a little more: first further, then finer. So one round through the plants, not up to seven, and nothing changes its size or its model to and fro. */let detail=seen,reach=kept;/* what the rest of the picture leaves can be less than nothing for a moment */const room=Math.max(1,maxTris);if(tris<room*.9){const f=Math.min(1.25,Math.sqrt(room*.95/Math.max(1,tris)));if(reach<1)reach=Math.min(1,reach*f);else detail=Math.min(1,detail*Math.min(1.12,f));}for(let go=0;go<14;go++){
-   for(const row of batches)for(const b of row)if(b)b.n=0;
-   for(const bl of blocks){if(Math.hypot(Math.max(0,Math.abs(bl.x-x)-PIECE/2),Math.max(0,Math.abs(bl.z-z)-PIECE/2))>far)continue;
-    const all=bl.all;for(let q=0,end=bl.to*F;q<end;q+=F){const px=all[q],py=all[q+1],pz=all[q+2],R=all[q+8],st=all[q+3]*all[q+7],dx=px-x,dz=pz-z,dy=py-y,d2=dx*dx+dy*dy+dz*dz,see=Math.min(far,all[q+11]*CLEAR)*reach;if(d2>(see+R)*(see+R))continue;
+   for(const row of batches)for(const b of row)if(b)b.n=b.big=0;
+   for(const bl of blocks){if(Math.hypot(Math.max(0,Math.abs(bl.x-x)-PIECE/2),Math.max(0,Math.abs(bl.z-z)-PIECE/2))>to)continue;
+    const all=bl.all;for(let q=0,end=bl.to*F;q<end;q+=F){const px=all[q],py=all[q+1],pz=all[q+2],R=all[q+8],st=all[q+3]*all[q+7],dx=px-x,dz=pz-z,dy=py-y,d2=dx*dx+dy*dy+dz*dz,see=Math.min(to,all[q+11]*CLEAR)*reach;if(d2>(see+R)*(see+R))continue;
      // tall things: test the middle of their height
      const cy=py+st*.45,rr=R+1.1+Math.sqrt(d2)*.05;let out=false;for(let i=0;i<16;i+=4)if(planes[i]*px+planes[i+1]*cy+planes[i+2]*pz+planes[i+3]<-rr){out=true;break;}if(out)continue;
-     const row=batches[all[q+9]],N=all[q+10]*detail,nr=N*(all[q+15]?1.1:1)/* it stays what it is a little longer */,hx=Math.sqrt(dx*dx+dz*dz+Math.max(0,Math.abs(py+st*.4-y)-st*.4)**2);let b=nr>0&&hx<nr?row[0]:row[1];if(b&&b===row[0]&&b.n>=b.max)b=row[1];if(!b||b.n>=b.max)continue;all[q+15]=b===row[0]?1:0;
-     const k=b.n++,o=k*4,c=o,A=hues[all[q+12]]??hues[0],B=hues[all[q+13]]??hues[0];b.p[o]=px;b.p[o+1]=py;b.p[o+2]=pz;
-     b.p[o+3]=all[q+3];b.a[c+3]=see>far-4?255:Math.min(254,(see+R)*2);/* how far it is seen: the shader lets it grow there */
+     const row=batches[all[q+9]],N=all[q+10]*detail,nr=N*(all[q+15]?1.3:1)/* it stays what it is a little longer */,hx=Math.sqrt(dx*dx+dz*dz+Math.max(0,Math.abs(py+st*.4-y)-st*.4)**2);let b=nr>0&&hx<nr?row[0]:row[1];if(b&&b===row[0]&&b.n>=b.max)b=row[1];if(!b||b.n>=b.max)continue;all[q+15]=b===row[0]?1:0;
+     const wide=R*R/d2;if(wide>b.big)b.big=wide;const k=b.n++,o=k*4,c=o,A=hues[all[q+12]]??hues[0],B=hues[all[q+13]]??hues[0];b.p[o]=px;b.p[o+1]=py;b.p[o+2]=pz;
+     b.p[o+3]=all[q+3];b.a[c+3]=see>to-4?255:Math.min(254,(see+R)*2);/* how far it is seen: the shader lets it grow there */
       b.r[o]=all[q+4];b.r[o+1]=all[q+5];b.r[o+2]=all[q+6];b.r[o+3]=all[q+7]*all[q+14];b.a[c]=A[0];b.a[c+1]=A[1];b.a[c+2]=A[2];b.b[c]=B[0];b.b[c+1]=B[1];b.b[c+2]=B[2];b.b[c+3]=Math.min(255,N*4);}}
     tally();
-    while(draws>maxDraws){let best=-1,cost=1e9;for(let i=0;i<batches.length;i++){const [n,f]=batches[i];if(!n||!f||!n.n||!f.n||n.n+f.n>n.max)continue;const c=f.n*(n.tris-f.tris);if(c<cost){cost=c;best=i;}}if(best<0||tris+cost>maxTris)break;join(batches[best][1]!,batches[best][0]!);tally();}
-    // still too many kinds at once: the rarest small one waits
-    while(draws>maxDraws){let w:Batch|null=null;for(let i=0;i<batches.length;i++)if(KINDS[i].see<45)for(const b of batches[i])if(b&&b.n&&(!w||b.n<w.n))w=b;if(!w)break;w.n=0;tally();}
+    /* Too many kinds at once for the draws there are. What was put together last time is put together again while it is still tight: with every turn of the head whole kinds went from one model to the other and back. */
+    if(draws<=maxDraws-2)held.fill(0);else for(let i=0;i<batches.length;i++)if(held[i]){const [n,f]=batches[i];if(!n||!f)continue;if(held[i]===1){if(n.n&&f.n&&n.n+f.n<=n.max)join(f,n);}else if(n.n&&f.n&&n.n+f.n<=f.max)join(n,f);}
+    tally();
+    while(draws>maxDraws){let best=-1,cost=1e9;for(let i=0;i<batches.length;i++){const [n,f]=batches[i];if(!n||!f||!n.n||!f.n||n.n+f.n>n.max)continue;const c=f.n*(n.tris-f.tris);if(c<cost){cost=c;best=i;}}if(best<0||tris+cost>maxTris)break;held[best]=1;join(batches[best][1]!,batches[best][0]!);tally();}
+    // Still too many: the least of what one would see. Either the few fine ones of a kind take the simple model as well (they look alike: it counts a third of their size), or the kind whose plants are smallest on the glass waits (it was the rarest: a tube sponge seven metres off went and came).
+    while(draws>maxDraws){let w:Batch|null=null,by=-1,least=1e9;for(let i=0;i<batches.length;i++){const [n,f]=batches[i];if(n&&f&&n.n&&f.n&&n.n+f.n<=f.max&&n.big*.1<least){least=n.big*.1;w=n;by=i;}if(KINDS[i].see<45)for(const b of batches[i])if(b&&b.n&&b.big<least){least=b.big;w=b;by=-1;}}if(!w)break;if(by>=0){held[by]=2;join(w,batches[by][1]!);}else w.n=0;tally();}
     if(tris<=maxTris)break;const f=Math.sqrt(room/tris);if(detail>.45)detail*=Math.max(.72,Math.min(.95,f));else if(reach>.42)reach*=Math.max(.8,Math.min(.97,f));else break;}
    /* a picture with next to no room (first drawings, everything shown at once) says nothing about the place: it is dealt again and what fitted before stays known */if(maxTris>6000){seen=detail;kept=reach;}else dirty=true;if(grown>kept)grown=kept;U.uReach.value=grown/kept;
    for(const row of batches)for(const b of row)if(b){b.mesh.visible=b.n>0;b.geo.instanceCount=b.n;if(b.n)for(const n of ['iP','iR','iA','iB']){const at=b.geo.getAttribute(n) as T.InstancedBufferAttribute;at.clearUpdateRanges();at.addUpdateRange(0,b.n*at.itemSize);at.needsUpdate=true;}}
