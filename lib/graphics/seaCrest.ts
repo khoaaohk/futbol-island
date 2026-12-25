@@ -97,12 +97,13 @@ void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004|
  float reachd=clamp((br+.55+1.1*(st.g-.5))*.85,0.,1.),pour=smoothstep(1.04-1.3*reachd,1.14-1.3*reachd,y+.30*(fo.g-.5))*lip,old=smoothstep(2.,7.,br),
  back=(1.-front)*bank*exp(min(x,0.)*mix(.45,.8,old)),life=clamp(max(max(front*max(pour,bank*(1.-.30*old)),back*(.98-.25*old))*(.35+.65*vB.w),.86*lip*smoothstep(.84,1.,y)*step(-.7,br)),0.,1.);
  /* heaps and gaps along the coast, never closed froth from end to end: from above it was one hard white stripe (owner, Dec 24 2026) */life=min(life*(.42+.72*smoothstep(.30,.68,.65*st.r+.35*f2.g)),.9);
- float foam=smoothstep(1.-life,1.06-life+.05,fo.r*.80+.20*f2.r)*smoothstep(.02,.2,life);
+ float foam=smoothstep(1.-life,1.25-life,fo.r*.80+.20*f2.r)*smoothstep(.02,.2,life);
  // light on the froth: heaps on heaps, the sun's side of the bank, the blue shade under its brow and at its foot
  float heap=.55*fo.b+.45*f2.b+.35*(fo.g-.5),lit=smoothstep(.12,.92,heap*.95+.42*sun+.22*y-.30);vec3 w=mix(uSf[18],uSf[7],lit);
  w=mix(mix(uSf[18],uSf[1],.38),w,smoothstep(-.12,.50,y+.55*(heap-.5)+.5*(1.-front)));
  c=mix(c,w,foam);
- float body=smoothstep(.0,.55,y)*mix(.20,.66,lip)*mix(1.,.5,(1.-front)*(1.-y)),a=max(body*mix(1.,.8,bank)*mix(1.,.25,old)*vB.w,foam*smoothstep(.02,.10,y+.30*(f2.g-.62)));
+ /* seen edge-on the clear sheet goes: its rim ran along the beach as a hard line (owner, Dec 24 2026) */
+ float body=(1.-smoothstep(.5,.92,fl))*smoothstep(.0,.55,y)*mix(.20,.66,lip)*mix(1.,.5,(1.-front)*(1.-y)),a=max(body*mix(1.,.8,bank)*mix(1.,.25,old)*vB.w,foam*smoothstep(.02,.10,y+.30*(f2.g-.62)));
  // the froth's own torn outline against what lies behind it, and the shade the bank throws on the water at its foot
  a*=1.-bank*smoothstep(.72,1.06,y+.55*(f2.g-.5))*smoothstep(.62,.35,fo.g)*.9;
  float sh=front*max(lip,bank)*vB.w*smoothstep(.0,.14,y)*smoothstep(.42,.14,y)*.16;a=max(a,sh);c=mix(uSf[1]*.8,c,clamp(max(foam,smoothstep(0.,.3,y)),0.,1.));
