@@ -1,4 +1,5 @@
 /** The two models of a plant change over without anyone seeing it (Dec 25 2026): the full one lies on the simple one there, and the share at which it takes over glides. */
+require('./stadium-land.cjs');/* the live island */
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict'),ts=require('typescript'),base=path.join(__dirname,'..'),cache=new Map();
 const load=f=>{f=path.resolve(base,f);if(cache.has(f))return cache.get(f).exports;const m={exports:{}};cache.set(f,m);vm.runInThisContext('(function(exports,module,require){'+ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:1,target:9,jsx:4}}).outputText+'\n})',{filename:f})(m.exports,m,id=>{if(!id.startsWith('.')&&!id.startsWith('@/'))return require(id);const p=id.startsWith('@/')?path.join(base,id.slice(2)):path.resolve(path.dirname(f),id);return load(fs.existsSync(p+'.ts')?p+'.ts':fs.existsSync(p+'.tsx')?p+'.tsx':p+'/index.ts');});return m.exports;};
 let bad=0;const ok=(n,f)=>{try{f();console.log('ok  '+n);}catch(e){bad++;console.log('BAD '+n+'\n    '+e.message);}};

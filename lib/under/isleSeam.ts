@@ -15,8 +15,8 @@ export const toLocal=(x:number,z:number)=>({x:x-ORIGIN.x,z:z-ORIGIN.z});
 export const toIsle=(x:number,z:number)=>({x:x+ORIGIN.x,z:z+ORIGIN.z});
 export {ORIGIN,SEA_LEVEL};
 const rim={q:0,nx:0,nz:0};
-/** Is there a sea to dive into at this place of the island (island metres)? */
-export function seaHere(x:number,z:number){const p=pieceOf(x,z);return hasPiece(p.i,p.j)&&edgeAt(SEA_LIMIT,x-ORIGIN.x,z-ORIGIN.z,rim).q<.97;}
+/** Is there a sea to dive into at this place of the island (island metres)? Everywhere one can swim, up to the very edge of the map. */
+export function seaHere(x:number,z:number){const p=pieceOf(x,z);return hasPiece(p.i,p.j)&&edgeAt(SEA_LIMIT,x-ORIGIN.x,z-ORIGIN.z,rim).q<1.0005;}
 /** Where you come up: here if it is free water, else the nearest free water (rings, 1 m apart, up to `far` m), or null. */
 export function freeSpot(x:number,z:number,free:(x:number,z:number)=>boolean,far=90):{x:number;z:number}|null{if(free(x,z))return{x,z};
  for(let r=1;r<=far;r+=r<14?1:3){const n=Math.min(40,Math.ceil(r*2*Math.PI/1.6)),a0=r*.7;for(let i=0;i<n;i++){const a=a0+i/n*2*Math.PI,X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(free(X,Z))return{x:X,z:Z};}}return null;}

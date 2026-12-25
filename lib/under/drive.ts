@@ -41,7 +41,7 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
   const wish=top*(1-(.24-.10*b)*Math.abs(ix));h.speed=go?ease(h.speed,wish*th,h.speed>wish*th?1:mix(SWIM.go,S.go,e)+4.6*b,dt):h.speed*Math.exp(-dt*(mix(SWIM.drag,S.coast,e)+(th<0?1.6:0)));back=ease(back,th<0?-th*S.back*(1-Math.min(1,h.speed/2)):0,2.2,dt);
   const c=Math.cos(h.pitch);let vx=Math.sin(h.yaw)*(c*h.speed-back)+dx*de,vz=Math.cos(h.yaw)*(c*h.speed-back)+dz*de;rise=ease(rise,Math.sin(h.pitch)*h.speed+up*S.lift*(1-Math.min(1,h.speed/top))-ballast+/* close under the surface it floats up the last bit */(up>=0&&iy>-.12&&h.y>rest-.45?(rest-h.y)*2.2*e:0),20,dt);const vy=rise-SEAT*de;
   // the edge of this stretch: the way out closes softly and the nose comes round
-  const L=place.limit,r=edgeAt(L,h.x,h.z,rim).q;edge=smooth(L.box?(r-.97)/.028:(r-.86)/.13);
+  const L=place.limit,r=edgeAt(L,h.x,h.z,rim).q;edge=smooth(L.corner?(r-.97)/.028:(r-.86)/.13);
   if(edge>0){const nx=rim.nx,nz=rim.nz;const out=Math.max(0,vx*nx+vz*nz)*edge+1.6*edge*edge;vx-=nx*out;vz-=nz*out;if(h.speed>.5)h.yaw+=turnTo(h.yaw,Math.atan2(-nx,-nz))*Math.min(1,dt*edge*1.3);}
   const x0=h.x,y0=h.y,z0=h.z;p.x=x0+vx*dt;p.y=y0+vy*dt;p.z=z0+vz*dt;let fits=true;
   // too shallow ahead: along the shore, not onto it

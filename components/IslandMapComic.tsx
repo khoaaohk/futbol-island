@@ -8,7 +8,7 @@
 // no gradients, no animation. Nothing here runs without the comic look.
 import {memo} from 'react';
 import {ISLAND_SHORE,SHORE_SAND,INTERIOR_GRASS,NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS} from '@/lib/town/shoreline';
-import {FLIGHT_BOUNDS} from '@/lib/town/simulation';
+import {FLIGHT_BOUNDS,HOME_BOUNDS} from '@/lib/town/simulation';
 import {CAFE,CAFE_DECKS,CAFE_GARDEN} from '@/lib/town/seasideCafe';
 import {CAY_SHORE,CAY_SAND,CAY_LAWN,CAUSEWAY_PATH,CAUSEWAY_BEACHES,SANDBARS,FARM,HOSTEL,ROUNDABOUT,CAY_HOMES,HOSTEL_PATHS,CAY_PLAZA,BEACH_COURT,COURT_BEACH,CAY_HUTS,CAY_HUT_RADIUS} from '@/lib/town/coralCay';
 import {EAST_PIER,JETTY_PATH,PIER_TARGET_SPOTS} from '@/lib/town/eastPier';
@@ -83,7 +83,7 @@ export function ComicBadge({icon,x,z,r}:{icon:MapIconName;x:number;z:number;r:nu
 
 /** Sea, coasts, sand and grass, the piers and the jetty, Coral Cay's ground (before Summit Isle, the zipline and the rail line). */
 export const ComicMapSea=memo(function ComicMapSea({localMap}:{localMap:boolean}){
- const b=FLIGHT_BOUNDS,x=b.minX-8,z=b.minZ-8,w=b.maxX-b.minX+16,h=b.maxZ-b.minZ+16,PR=EAST_PIER;
+ const b=localMap?HOME_BOUNDS:FLIGHT_BOUNDS,x=b.minX-8,z=b.minZ-8,w=b.maxX-b.minX+16,h=b.maxZ-b.minZ+16,PR=EAST_PIER;
  return <g data-comic-map="sea">
   {!localMap&&<defs><pattern id="comic-map-waves" width="58" height="38" patternUnits="userSpaceOnUse"><path d="M7 9q3-2.6 6 0t6 0M36 28q3-2.6 6 0t6 0" fill="none" stroke={C.foam} strokeWidth="1.2" strokeLinecap="round" opacity=".42"/></pattern></defs>}
   <rect x={x} y={z} width={w} height={h} fill={C.sea}/>

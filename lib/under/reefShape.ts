@@ -4,7 +4,7 @@
  *
  *   the plan's reefs   they rise at the very edge that is painted on the sea; the lanes between them are canyons, never narrower than LANE
  *   a wall             bends evenly (BEND), so it is steep and still a soft piece of floor; steeper things (ledges, arches) are models
- *   the tops           near the shore a few metres under you, far out never above some eleven metres of water, rolling, with low heads
+ *   the tops           two or three metres over the shallow gardens, up to nine over deeper ground, rolling, with low heads
  *   patch reefs        a low mound here and there on the sand, at no regular step
  */
 import {reefLaneAt,reefPlanAt} from '../graphics/reefPlan';
@@ -12,7 +12,7 @@ import {BEACHES,OFFING} from './beachCast';
 import {MARKS,NOOKS} from './seaPlaces';
 import {PIECE,PIECE_X0,PIECE_Z0} from './seaRegions';
 
-export const WALLS={/** Half the width of the narrowest canyon floor (m). */lane:3.4,/** How much a wall bends at most, a metre high and wide: tall ones (9 m), low ones (5 m). */bend:[.057,.100] as const,tall:[5,9] as const,/** From here (m off the shore) the reefs stand at their full height. */from:[40,58] as const,/** How deep their tops lie: near the shore, far out. */top:[3.1,11.7] as const,out:[70,112] as const};
+export const WALLS={/** Half the width of the narrowest canyon floor (m). */lane:3.4,/** How much a wall bends at most, a metre high and wide: tall ones (9 m), low ones (5 m). */bend:[.048,.092] as const,tall:[5,9] as const,/** From here (m off the shore) the reefs stand at their full height. */from:[40,58] as const,};
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 const hash=(i:number,j:number,s:number)=>{let h=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(s,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 /** > 0 where reef stands: the plan, but no canyon narrower than it should be. */
@@ -44,13 +44,13 @@ export type Patch={x:number;z:number;/** half width */r:number;/** how high */up
 let patches:Patch[]|null=null;
 /** `depth` = metres of water before anything grew, `shore` = metres to the shore, `free` = nothing named lies here. */
 export function patchReefs(depth:(x:number,z:number)=>number,shore:(x:number,z:number)=>number,free:(x:number,z:number,r:number)=>boolean):readonly Patch[]{if(patches)return patches;const l:Patch[]=[],
-  add=(x:number,z:number,r:number,seed:number,gap:number)=>{if(l.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+r+gap)||reefInside(x,z)>-(r+5)||!free(x,z,r))return false;/* its garden lies whole in one piece of the sea */const px=((x-PIECE_X0)%PIECE+PIECE)%PIECE,pz=((z-PIECE_Z0)%PIECE+PIECE)%PIECE;if(Math.min(px,pz,PIECE-px,PIECE-pz)<6.7)return false;const d=depth(x,z);if(d<2.3||[0,1.57,3.14,4.71].some(a=>depth(x+Math.cos(a)*r,z+Math.sin(a)*r)<1.7))return false;l.push({x,z,r,up:Math.min(1.5,.026*r*r+.25,(d-1.9)*.4),seed});return true;};
+  add=(x:number,z:number,r:number,seed:number,gap:number)=>{if(l.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+r+gap)||reefInside(x,z)>-(r+5)||!free(x,z,r))return false;/* its garden lies whole in one piece of the sea */const px=((x-PIECE_X0)%PIECE+PIECE)%PIECE,pz=((z-PIECE_Z0)%PIECE+PIECE)%PIECE;if(Math.min(px,pz,PIECE-px,PIECE-pz)<6.7)return false;const d=depth(x,z),at=[0,1.57,3.14,4.71].map(a=>depth(x+Math.cos(a)*r,z+Math.sin(a)*r));if(d<2.9||at.some(q=>q<2.3)||Math.max(...at)-Math.min(...at)>.55*r)return false;l.push({x,z,r,up:Math.min(1.5,.026*r*r+.25,(d-2.45)*.55),seed});return true;};
   // three beaches where the surf, a seam between pieces or a flat reef left no room: theirs are set by hand
   for(const [x,z,r,seed] of [[621.8,-306.4,4.3,31],[557.4,-306.2,4.5,118],[455.5,83.5,4.4,77]])l.push({x,z,r,up:.6,seed});
   // where a swimmer comes down off a beach there are two near by
   for(const [list,k] of [[BEACHES,0],[OFFING,1]] as const)for(let i=0;i<list.length;i+=2){const x=list[i],z=list[i+1],s=Math.round(x*3+z*7);if(reefInside(x,z)>-1)continue;let left=2-k;for(let n=0;n<34&&left>0;n++){const a=hash(s,n,5)*6.283,q=1.5+n*.34;if(add(x+Math.cos(a)*q,z+Math.sin(a)*q,(left>1||k?4.6:3.6)+2.0*hash(s,n,6),Math.floor(hash(s,n,7)*250)+k,1.2))left--;}}
   // and at random elsewhere: many tries, wide gaps of any size, thinning out to sea
-  for(let n=0;n<5200;n++){const x=-440+1470*hash(n,1,41),z=-330+790*hash(n,2,42),d=shore(x,z);if(d<14||d>230)continue;const gap=6+26*hash(n,3,43)**1.6+d*.05;add(x,z,3.6+4.2*hash(n,4,44)**1.4,Math.floor(hash(n,5,45)*250),gap);}
+  for(let n=0;n<7400;n++){const x=-730+1840*hash(n,1,41),z=-330+880*hash(n,2,42),d=shore(x,z);if(d<14||d>330)continue;const gap=6+26*hash(n,3,43)**1.6+d*.05;add(x,z,3.6+4.2*hash(n,4,44)**1.4,Math.floor(hash(n,5,45)*250),gap);}
   return patches=l;}
 const near=new Map<string,Patch[]>();
 /** 0 .. 1: how much of a patch reef a point is, and which. */
@@ -58,6 +58,6 @@ export function patchAt(l:readonly Patch[],x:number,z:number):{k:number;p:Patch|
 
 /** What the reefs do to a floor `y` metres deep, `d` metres off the shore: how much higher it lies (m), and how much of it is reef (0..1). */
 export function reefRise(x:number,z:number,y:number,d:number,roll:(x:number,z:number,size:number,seed:number)=>number,l:readonly Patch[],out:{up:number;reef:number}){out.up=0;out.reef=0;
- /* near the beach the reef lies flat on the sand; from 40 m out it stands up in walls */if(d>12){const s=reefInside(x,z);if(s>-3){const open=clearing(x,z),k=sm(WALLS.from[0],WALLS.from[1],d)*open,far=sm(WALLS.out[0],WALLS.out[1],d),deep=s>8?sm(8,14,s):0,top=WALLS.top[0]+(WALLS.top[1]-WALLS.top[0])*far+Math.max(0,d-150)*.004+.7*roll(x,z,15,301)+.3*roll(x,z,7,302)-deep*1.1*sm(.10,1,roll(x,z,13,303)),H=Math.max(0,y-top)*k;if(H>.05)out.up=H*wallAt(x,z,H);out.reef=Math.max(0,Math.min(1,.5+s*.55))*Math.min(1,sm(12,20,d)*open*1.6);}}
- const q=patchAt(l,x,z);if(q.p&&q.k>0){out.up+=q.p.up*sm(0,1,q.k);out.reef=Math.max(out.reef,Math.min(1,q.k*3.2));}
+ /* near the beach the reef lies flat on the sand; from 40 m out it stands up in walls */if(d>12){const s=reefInside(x,z);if(s>-3){const open=clearing(x,z),k=sm(WALLS.from[0],WALLS.from[1],d)*open,deep=s>8?sm(8,14,s):0,/* how high it stands over the ground there: low heads in the shallow gardens, tall walls from 14 m on, never nearer to the water line than 2.7 m; its top rolls, with hollows in the wide ones */H=Math.max(0,Math.min(y-2.7,.5+2.2*sm(4.5,8,y)+4*sm(8,17,y)-.7*roll(x,z,15,301)*sm(6,12,y)-.3*roll(x,z,7,302)-deep*1.1*sm(.10,1,roll(x,z,13,303))*sm(6,12,y)))*k;if(H>.05)out.up=H*wallAt(x,z,H);out.reef=Math.max(0,Math.min(1,.5+s*.55))*Math.min(1,sm(12,20,d)*open*1.6);}}
+ const q=patchAt(l,x,z);if(q.p&&q.k>0){out.up+=q.p.up*sm(0,1,q.k)*sm(12,15.5,d);out.reef=Math.max(out.reef,Math.min(1,q.k*3.2));}
  return out;}

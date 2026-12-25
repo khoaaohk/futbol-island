@@ -42,7 +42,7 @@ export function paintChart(b:Uint8Array,w:number,h:number,px=4,y0=0,y1=h*px){con
   for(let y=Math.max(0,y0-1);y<y1;y++){const v=(y+.5)/px-.5,j=Math.floor(v),c=v-j,p=Math.max(0,Math.min(h-1,j))*w,q=Math.max(0,Math.min(h-1,j+1))*w;
    for(let x=0;x<W;x++){const u=(x+.5)/px-.5,i=Math.floor(u),a=u-i,e=i<0?0:i,f=i+1<w?i+1:w-1,A=b[p+e],B=b[p+f],C=b[q+e],D=b[q+f],ka=(1-a)*(1-c),kb=a*(1-c),kc=(1-a)*c,kd=a*c;let d=0,l=0;
     if(A===255)l+=ka;else d+=A*ka;if(B===255)l+=kb;else d+=B*kb;if(C===255)l+=kc;else d+=C*kc;if(D===255)l+=kd;else d+=D*kd;
-    const z=l>0||F[p+e]<9||F[q+f]<9||F[p+f]<9||F[q+e]<9?F[p+e]*ka+F[p+f]*kb+F[q+e]*kc+F[q+f]*kd:9,m=share(z,px),s=m>=1?-1:stepOf(d/6/Math.max(.2,1-l)+.4);row[x]=s;if(y<y0)continue;
+    const z=l>0||F[p+e]<9||F[q+f]<9||F[p+f]<9||F[q+e]<9?F[p+e]*ka+F[p+f]*kb+F[q+e]*kc+F[q+f]*kd:9,m=share(z,px),s=m>=1?-1:stepOf(d/4/Math.max(.2,1-l)+.4);row[x]=s;if(y<y0)continue;
     const k=((y-y0)*W+x)*4,t=s<0?coast:STEPS[s],r=s>0&&(x>0&&row[x-1]>0&&row[x-1]!==s||y>0&&last[x]>0&&last[x]!==s)?.84:1,g=m>0?share(z+SANDY,px):0;for(let n=0;n<3;n++){const wet=t[n]*r;o[k+n]=m>0?wet+(coast[n]+(land[n]-coast[n])*g-wet)*m:wet;}o[k+3]=255;}
    const t=last;last=row;row=t;}
   return{w:W,h:H,data:o};}

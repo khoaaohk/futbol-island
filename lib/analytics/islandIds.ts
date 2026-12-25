@@ -81,6 +81,9 @@ export const ACTIVITY_IDLE_MS=60_000;
  * shift and old days would map onto the wrong squares). The new land is a second block APPENDED after the original cells:
  * WEST_GRID, x −340…−160 (9 columns), the same rows. Index = GRID_CELLS + row * WEST_GRID.cols + col, so indices 0…1611 keep
  * their meaning and the new ones are 1612…1890.
+ *
+ * The open sea (Dec 25 2026, FLIGHT_BOUNDS x −730…1110, z −560…550) gets NO cells: the database keeps keys up to 1890 only (its own check), so everything past the two
+ * blocks is −1, "outside", as the west sea and the surf sea have been; the tracker leaves −1 out.
  */
 export const GRID={x0:-160,z0:-320,size:20,cols:52,rows:31} as const;
 export const WEST_GRID={x0:-340,cols:9} as const;

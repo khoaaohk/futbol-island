@@ -80,11 +80,13 @@ await ok('zones',()=>{
 
 // 2. The grid covers the whole flyable world (Coral Cay included) in 20 m cells.
 await ok('grid',()=>{
- const g=IDS.GRID,B=SIM.FLIGHT_BOUNDS,W0=IDS.WEST_GRID.x0;
+ const g=IDS.GRID,B=SIM.HOME_BOUNDS/* the islands and their own water */,W0=IDS.WEST_GRID.x0;
  assert.equal(g.size,20);
  // West Stadium (Nov 12 2026): the grid keeps x0 -160 so stored cell indices stay valid; the new west land and sea (x < -160)
  // are not yet sampled (docs/stadium/PLAN.md phase 7 adds cells after CELL_COUNT).
- assert(W0<=-332&&B.minX<-160&&g.x0+g.cols*g.size>=B.maxX&&g.z0<=B.minZ&&g.z0+g.rows*g.size>=B.maxZ,'grid ⊇ FLIGHT_BOUNDS '+JSON.stringify(J(B)));
+ assert(W0<=-332&&B.minX<-160&&g.x0+g.cols*g.size>=B.maxX&&g.z0<=B.minZ&&g.z0+g.rows*g.size>=B.maxZ,'grid ⊇ HOME_BOUNDS '+JSON.stringify(J(B)));
+ // The open sea of Dec 25 2026 has no cells (the database keeps keys up to 1890 only): everything out there is -1, outside.
+ assert.equal(IDS.CELL_COUNT,1891);for(const [x,z] of [[-700,0],[-450,200],[1000,0],[200,500],[-600,540]])assert.equal(IDS.cellOf(x,z),-1,x+','+z);
  // The original grid is frozen: cells 0..1611 keep their squares; the west block is appended after them (Nov 12 2026).
  const W=IDS.WEST_GRID,old=g.cols*g.rows;
  assert.deepEqual([g.x0,g.z0,g.cols,g.rows,old],[-160,-320,52,31,1612],'the original grid never moves');

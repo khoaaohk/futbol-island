@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // What you meet at the beaches of the big sea, what the maps show of the land, and that nothing leaves the water next to it. Run: node tests/under-shore.cjs
+require('./stadium-land.cjs');/* the live island */
 const assert=require('assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm'),ts=require('typescript'),base=path.resolve(__dirname,'..'),cache=new Map();
 const at=p=>[p,p+'.ts',p+'.tsx',path.join(p,'index.ts')].find(f=>fs.existsSync(f)&&fs.statSync(f).isFile());
 function load(f){f=at(path.resolve(base,f));if(cache.has(f))return cache.get(f).exports;const m={exports:{}};cache.set(f,m);vm.runInThisContext('(function(exports,module,require){'+ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+'\n})')(m.exports,m,id=>id.startsWith('@/')?load(id.slice(2)):id.startsWith('.')?load(path.resolve(path.dirname(f),id)):require(id));return m.exports;}

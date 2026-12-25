@@ -23,10 +23,10 @@ export function onward(i:SwimInput){const m=i.hold?Math.min(1,Math.hypot(i.x,i.y
 /** Sideways, and round to where the look finger points while you go ahead. */
 export const turning=(i:SwimInput,go:number)=>{const x=i.hold?Math.max(-1,Math.min(1,i.x)):0;return go>0&&i.aim?Math.max(-1,Math.min(1,x-i.aim*1.3)):x;};
 export type SwimState={x:number;y:number;z:number;yaw:number;/** Nose up is plus (rad). */pitch:number;roll:number;speed:number;yawV:number;breath:number;/** 0 = at the surface, 1 = well under. */under:number;lifting:boolean;effort:number;time:number;vx:number;vy:number;vz:number;atTop:boolean;edge:number;/** 0 = swimming .. 1 = the water jetpack is out. */jet:number;/** 0 = swimming .. 1 = you lie on the manta racer. */wing:number;/** In the air after a leap. */air:boolean;/** 0..1, eased. */boost:number;/** 0..1: the push at the start of a boost, gone again after about a second. */surge:number;/** A trick under way: turned so far (rad, only what you see). */spin:number;loop:number};
-/** Where the sea ends: an ellipse, or (`box`) a box with round corners. */
-export type Limit={x:number;z:number;rx:number;rz:number;box?:boolean};
+/** Where the sea ends: an ellipse, or (`corner`) a box with round corners of so many metres. */
+export type Limit={x:number;z:number;rx:number;rz:number;corner?:number};
 /** `q` = 1 at the edge; (nx, nz) points out. */
-export function edgeAt(L:Limit,x:number,z:number,o:{q:number;nx:number;nz:number}){const a=(x-L.x)/L.rx,b=(z-L.z)/L.rz;let u=a/L.rx,v=b/L.rz;if(L.box){const m=a*a,n=b*b;o.q=Math.sqrt(Math.sqrt(m*m+n*n));u*=m;v*=n;}else o.q=Math.hypot(a,b);const l=Math.hypot(u,v)||1;o.nx=u/l;o.nz=v/l;return o;}
+export function edgeAt(L:Limit,x:number,z:number,o:{q:number;nx:number;nz:number}){const a=(x-L.x)/L.rx,b=(z-L.z)/L.rz;let u=a/L.rx,v=b/L.rz;if(L.corner){/* metres to the edge, over the box's half height: 1 on the edge, all along it */const r=L.corner,m=Math.sign(x-L.x),n=Math.sign(z-L.z),p=Math.abs(x-L.x)-L.rx+r,q=Math.abs(z-L.z)-L.rz+r,round=p>0&&q>0;o.q=1+((round?Math.hypot(p,q):Math.max(p,q))-r)/L.rz;u=round?m*p:p>=q?m:0;v=round?n*q:p>=q?0:n;}else o.q=Math.hypot(a,b);const l=Math.hypot(u,v)||1;o.nx=u/l;o.nz=v/l;return o;}
 export type SwimPlace={/** y of the floor. */floor(x:number,z:number):number;/** Push the point out of solid things (writes p). */push(p:{x:number;y:number;z:number},r:number):void;vents:readonly {x:number;z:number}[];limit:Limit;/** Joined to the island: the racer runs under the bright ceiling, not on it (its highest here; without it: as you float). */top?(x:number,z:number,gap:number):number;/** May it leap here? */mayLeap?():boolean};
 export type SwimEvent='down'|'up'|'low'|'empty'|'full'|'leap'|'splash'|/** The racer goes no deeper. */'deep-end';
 export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},on:(e:SwimEvent)=>void=()=>{}){
@@ -54,7 +54,7 @@ export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},
    if(trick==='roll'){const k=side*1.5*Math.sin(Math.PI*Math.min(1,trickT/TRICK.roll));vx-=Math.cos(s.yaw)*k;vz+=Math.sin(s.yaw)*k;}
    if(s.lifting)vy=Math.max(vy,0)+S.lift;else if(!go&&!up&&!s.atTop)vy+=.05*Math.sin(s.time*1.4);
    // the edge of this stretch: the water turns you round, softly
-   const L=place.limit,q=edgeAt(L,s.x,s.z,rim).q,wide=L.box?.03:.12;s.edge=Math.max(0,Math.min(1,(q-1+wide)/wide));
+   const L=place.limit,q=edgeAt(L,s.x,s.z,rim).q,wide=L.corner?.03:.12;s.edge=Math.max(0,Math.min(1,(q-1+wide)/wide));
    if(s.edge>0){const nx=-rim.nx,nz=-rim.nz,k=s.edge*s.edge*(3-2*s.edge)*Math.max(4.6,s.speed*1.05);vx+=nx*k;vz+=nz*k;const to=Math.atan2(nx,nz);let d=to-s.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));s.yaw+=d*Math.min(1,dt*s.edge*1.1);}
    // the racer is made for the light: it levels off before the deepest places, and is lifted back to there
    if(G>.5){told-=dt;const over=-M.deep-s.y;if(over>-2.5&&vy<0){const k=Math.max(0,-over/2.5);vy*=k;if(s.pitch<0)s.pitch=ease(s.pitch,0,4*(1-k),dt);if(over>-.5&&up<0&&told<=0){told=20;on('deep-end');}}if(over>0)vy=Math.max(vy,Math.min(3,over*1.2));}

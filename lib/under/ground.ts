@@ -5,7 +5,7 @@ import {SOFT_TOP_GLSL,FINISH,LIGHT_CORNER,SAND_GLSL,WATER_GLSL,type WaterUniform
 import {ORIGIN} from './stretch';
 
 export function groundMaterial(U:WaterUniforms,rays:number){return new T.ShaderMaterial({uniforms:U,vertexShader:'uniform float uTime;'+LIGHT_CORNER+/* glsl */`
-attribute vec4 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;/* halfway between two corners of a coarser neighbour: the light of its two corners, halved, as it is drawn over there. Worked out here it gave a straight cut in the light along the side */vec3 D=vec3(0.);if(aG.w>0.){float m=floor(aG.w*255.+.5)-1.,y=floor(m/8.),r=m-y*8.,o=floor(r*.5),z=r-2.*o,h=o<.5?1.42857:o<1.5?1.:o<2.5?.90909:.86957;D=vec3(h-h*z,y*.15-2.25,h*z);}corner(vP-D,1.);if(aG.w>0.){vec4 a=vFade,b=vNetQ,c=vDim,d=vRay;vec3 e=vKeep,f=vBlue;corner(vP+D,1.);vFade=(vFade+a)*.5;vNetQ=(vNetQ+b)*.5;vDim=(vDim+c)*.5;vRay=(vRay+d)*.5;vKeep=(vKeep+e)*.5;vBlue=(vBlue+f)*.5;}vN=normal;vG=aG.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+attribute vec4 aG;varying vec3 vP,vN,vG;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;/* halfway between two corners of a coarser neighbour: the light of its two corners, halved, as it is drawn over there. Worked out here it gave a straight cut in the light along the side */vec3 D=vec3(0.);if(aG.w>0.){float m=floor(aG.w*255.+.5)-1.,y=floor(m/8.),r=m-y*8.,o=floor(r*.5),z=r-2.*o,h=o<.5?1.42857:o<1.5?1.17647:o<2.5?1.:.90909;D=vec3(h-h*z,y*.15-2.25,h*z);}corner(vP-D,1.);if(aG.w>0.){vec4 a=vFade,b=vNetQ,c=vDim,d=vRay;vec3 e=vKeep,f=vBlue;corner(vP+D,1.);vFade=(vFade+a)*.5;vNetQ=(vNetQ+b)*.5;vDim=(vDim+c)*.5;vRay=(vRay+d)*.5;vKeep=(vKeep+e)*.5;vBlue=(vBlue+f)*.5;}vN=normal;vG=aG.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
 fragmentShader:'float gStill=0.;'+WATER_GLSL(rays,true).split('vDim.w').join('max(vDim.w,gStill)')+/* glsl */`
 varying vec3 vP,vN,vG;
 uniform sampler2D uCarpet;uniform vec4 uShade;uniform float uBio;
@@ -53,7 +53,7 @@ function gridIndex(n:number){let g=grids.get(n);if(!g){const w=n+1,a=new Uint16A
  const all=new Uint16Array(a.length+hem.length);all.set(a);all.set(hem,a.length);g=new T.BufferAttribute(all,1);grids.set(n,g);}return g;}
 /** `into` = a piece that was taken away: its buffers are used again, so nothing new is made while you travel. */
 /** The steps a side a coarser neighbour can have (place.ts stepsOf); the shader knows how long they are. */
-export const COARSE:readonly number[]=[28,40,44,46];
+export const COARSE:readonly number[]=[28,34,40,44];
 export function groundGeometry(p:Piece,into?:T.BufferGeometry){
  const n=p.n,w=n+1,m=w*w+w*4,A=(k:string)=>into?.getAttribute(k).array,pos=(A('position') as Float32Array)??new Float32Array(m*3),nor=(A('normal') as Int8Array)??new Int8Array(m*4),gr=(A('aG') as Uint8Array)??new Uint8Array(m*4),e=p.step*2;
  const write=(k:number,i:number,j:number,drop:number)=>{const y=-depthOf(p,i,j);pos[k*3]=p.x0-ORIGIN.x+cornerX(p,i,j)*p.step;pos[k*3+1]=y-drop;pos[k*3+2]=p.z0-ORIGIN.z+cornerZ(p,i,j)*p.step;
@@ -61,6 +61,8 @@ export function groundGeometry(p:Piece,into?:T.BufferGeometry){
   const a=ns>=0?alongSide(p,ns,i):edge&&(i===1||i===n-1)?(i===n-1?sideDepth(p,1,j):depthOf(p,i+1,j))-(i===1?sideDepth(p,0,j):depthOf(p,i-1,j)):depthOf(p,i+1,j)-depthOf(p,i-1,j),
    b=we>=0?alongSide(p,we,j):edge&&(j===1||j===n-1)?(j===n-1?sideDepth(p,3,i):depthOf(p,i,j+1))-(j===1?sideDepth(p,2,i):depthOf(p,i,j-1)):depthOf(p,i,j+1)-depthOf(p,i,j-1),l=Math.hypot(a,e,b);nor[k*4]=a/l*127;nor[k*4+1]=e/l*127;nor[k*4+2]=b/l*127;const g=(j*w+i)*3;gr[k*4]=p.ground[g];gr[k*4+1]=p.ground[g+1];gr[k*4+2]=p.ground[g+2];/* halfway between two of the neighbour's corners: which way they lie, how far (its steps) and how much higher the second is (15 cm) */const side:number=ns>=0?ns:we,rise=ns>=0?depthOf(p,i-1,j)-depthOf(p,i+1,j):depthOf(p,i,j-1)-depthOf(p,i,j+1);gr[k*4+3]=side>=0&&halfway(p,side,ns>=0?i:j)?1+(side<2?1:0)+2*Math.max(0,COARSE.indexOf(p.near[side]))+8*Math.max(0,Math.min(30,Math.round(rise/.30)+15)):0;};
  for(let j=0;j<w;j++)for(let i=0;i<w;i++)write(j*w+i,i,j,0);
+ /* halfway between two of the coarser neighbour's corners the light is half of the one's and half of the other's, as it is drawn over there: on steep ground the slope worked out here lit it up to 9 degrees otherwise */
+ if(p.slid)for(let k=0;k<4;k++)if(p.near[k])for(let t=1;t<n;t++)if(halfway(p,k,t)){const at=(q:number)=>(k===0?q*w:k===1?q*w+n:k===2?q:n*w+q)*4,o=at(t);for(let c=0;c<3;c++)nor[o+c]=(nor[at(t-1)+c]+nor[at(t+1)+c])/2;}
  for(let i=0;i<w;i++){write(w*w+i,i,0,3);write(w*w+w+i,i,n,3);write(w*w+w*2+i,0,i,3);write(w*w+w*3+i,n,i,3);}
  if(into){for(const k of ['position','normal','aG'])into.getAttribute(k).needsUpdate=true;into.computeBoundingSphere();return into;}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,4,true));g.setAttribute('aG',new T.BufferAttribute(gr,4,true));g.setIndex(gridIndex(n));g.computeBoundingSphere();return g;}

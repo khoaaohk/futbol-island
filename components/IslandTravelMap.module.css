@@ -58,8 +58,8 @@
 @media(hover:hover){.arrow:hover:not(:disabled){translate:0 -2px}}
 .arrow[data-dir=up]{top:12px;left:50%;margin-left:-22px}
 .arrow[data-dir=down]{bottom:16px;left:50%;margin-left:-22px}
-.arrow[data-dir=left]{left:12px;top:50%;margin-top:-22px}
-.arrow[data-dir=right]{right:12px;top:50%;margin-top:-22px}
+.arrow[data-dir=left]{left:12px;top:72%;margin-top:-22px}/* not half way up: there stands the West station's name on a wide screen (Dec 25 2026: the sea goes on past it, so these two show there now) */
+.arrow[data-dir=right]{right:12px;top:72%;margin-top:-22px}
 
 .entering{animation:arrive .26s ease-out}.leaving{animation:leave .2s ease-in both;pointer-events:none}
 @keyframes arrive{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}@keyframes leave{to{opacity:0;transform:translateY(12px)}}

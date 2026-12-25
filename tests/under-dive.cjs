@@ -1,6 +1,7 @@
 // The first stretch of the new sea floor (lib/under): the baked pieces agree with the contract and with each other, nothing sticks out of
 // the water, one thumb swims without ever going through the floor, breath guides and never punishes, lab page only, nothing on the start path.
 // Run: node tests/under-dive.cjs
+require('./stadium-land.cjs');/* the live island */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),loaded=new Map(),at=p=>fs.existsSync(p+'.ts')?p+'.ts':p+'/index.ts';
 function load(f){f=path.resolve(base,f);if(loaded.has(f))return loaded.get(f).exports;const m={exports:{}};loaded.set(f,m);vm.runInThisContext('(function(exports,module,require){'+ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+'\n})',{filename:f})(m.exports,m,id=>id.startsWith('.')?load(at(path.resolve(path.dirname(f),id))):id.startsWith('@/')?load(at(path.join(base,id.slice(2)))):require(id));return m.exports;}

@@ -1,6 +1,7 @@
 // The detailed animals of the underwater world (lib/under/life, Dec 23 2026). 1 sizes, triangles near and far, whole numbers everywhere, faces and normals agree. 2 the weakest tier
 // gets the far shapes. 3 three minutes of each with a swimmer about: no jumps, off the sand, under the surface. 4 schools part round a swimmer and close again; the octopus and the
 // stingray leave. 5 next to nothing thrown away while running (by the engine's own book). 6 nobody loads them before they are placed. usage: node tests/under-life.cjs
+require('./stadium-land.cjs');/* the live island */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');require('node:v8').setFlagsFromString('--expose_gc');const gc=require('node:vm').runInNewContext('gc');
 const base=path.resolve(__dirname,'..'),{load}=require('../scripts/surf/bundle.cjs'),{LIFE}=load('lib/under/life/index.ts'),{waterUniforms}=load('lib/under/water.ts');
 let checks=0;const ok=(n,f)=>{f();checks++;console.log('ok   '+n);};

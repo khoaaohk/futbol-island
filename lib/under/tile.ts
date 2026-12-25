@@ -4,9 +4,9 @@
  *
  *   head   u16: magic, steps n, things count, version | u32: bytes of the floor | u8 x 4: how many steps the neighbour in the west, east, north, south has
  *          where that one is coarser, else 0
- *   floor  (n+3)^2 heights in 2^-7 m under the water line (one row more on each side, so the light matches the next piece): each is written as
- *          what it differs from the slope its three neighbours give, small numbers in one byte (a third of what plain heights take)
- *   ground (n+1)^2 x 3 bytes: rock, reef, shade
+ *   floor  (n+3)^2 heights in 2^-6 m under the water line (one row more on each side, so the light matches the next piece): each is written as
+ *          what it differs from the slope its three neighbours give and from how that slope just bent, small numbers in one byte (a quarter of what plain heights take)
+ *   ground 3 x (n+1)^2 bytes: all of rock, then all of reef, then all of shade (alike beside alike packs an eighth smaller); in memory the three of a corner stand together
  *   things 14 bytes each: kind, hue A, hue B, yaw | x, z u16 (piece / 65535) | y i16 cm | tilt x, tilt z i8 | scale, stretch u8
  * What grows on the reefs is not in the file: it grows from the ground's reef byte when the piece is read (gardens.ts), the same every time.
  */
@@ -19,9 +19,11 @@ export type Piece={i:number;j:number;n:number;/** Island x, z of its corner. */x
  /** Steps of the neighbour in the west, east, north, south where it is coarser than this piece (else 0), and where along that side our corners stand (slideOf). */near:Near;slid:Slid};
 export type Near=readonly [number,number,number,number];export type Slid=readonly (Float64Array|null)[]|null;
 export const pieceId=(i:number,j:number)=>`${i}_${j}`;
-const HEAD=16,FINE=8;/* a step of the file = 8 of the 2^-10 m kept in memory */
-/** What the three neighbours before it say a height is. */
-const guess=(h:Uint16Array,m:number,k:number)=>{const a=k%m?h[k-1]:0,b=k>=m?h[k-m]:0;return k%m&&k>=m?a+b-h[k-m-1]:a||b;};
+const HEAD=16,FINE=16,VERSION=5;/* a step of the file = 16 of the 2^-10 m kept in memory */
+/** What the neighbours before it say a height is: the slope they lie in, bent on as it bent there (`bent` = by how much each one missed that slope; written for the next ones by `missed`). */
+const plane=(h:Uint16Array,m:number,k:number)=>h[k-1]+h[k-m]-h[k-m-1];
+const guess=(h:Uint16Array,m:number,k:number,bent:Int32Array)=>{const c=k%m,r=k>=m;if(c&&r)return plane(h,m,k)+Math.round(((c>1?bent[k-1]:0)+(k>=2*m?bent[k-m]:0))/2);if(c)return c>1?2*h[k-1]-h[k-2]:h[k-1];return r?k>=2*m?2*h[k-m]-h[k-2*m]:h[k-m]:0;};
+const missed=(h:Uint16Array,m:number,k:number,bent:Int32Array)=>{if(k%m&&k>=m)bent[k]=h[k]-plane(h,m,k);};
 /**
  * A side that meets a coarser piece. Two pieces of different fineness drew two different lines there, up to half a metre apart: a step in the sand (Dec 25 2026). Now the
  * corners of the finer one stand on the neighbour's own corners, and evenly on the straight lines between them, so that both draw one and the same line. Never moved by more
@@ -31,23 +33,24 @@ const slides=new Map<number,Float64Array>();
 export function slideOf(n:number,c:number){const k=n*256+c;let s=slides.get(k);if(!s){s=new Float64Array(n+1);for(let q=0;q<c;q++){const a=Math.round(q*n/c),b=Math.round((q+1)*n/c);for(let i=a;i<=b;i++)s[i]=(q+(i-a)/(b-a))*n/c;}slides.set(k,s);}return s;}
 export const slidOf=(n:number,near:Near):Slid=>near.some(c=>c>0)?near.map(c=>c?slideOf(n,c):null):null;
 export function encodePiece(n:number,h:Uint16Array,ground:Uint8Array,things:readonly Thing[],near:Near=[0,0,0,0]):ArrayBuffer{
- const m=n+3,q=h.map(v=>Math.round(v/FINE)),f:number[]=[];for(let k=0;k<q.length;k++){const d=q[k]-guess(q,m,k);let v=d<0?-2*d-1:2*d;while(v>127){f.push(v&127|128);v>>=7;}f.push(v);}
+ const m=n+3,q=h.map(v=>Math.round(v/FINE)),bent=new Int32Array(m*m),f:number[]=[];for(let k=0;k<q.length;k++){const d=q[k]-guess(q,m,k,bent);missed(q,m,k,bent);let v=d<0?-2*d-1:2*d;while(v>127){f.push(v&127|128);v>>=7;}f.push(v);}
  const a=HEAD+f.length,b=a+ground.length,out=new ArrayBuffer(b+things.length*THING),v=new DataView(out);
- v.setUint16(0,MAGIC,true);v.setUint16(2,n,true);v.setUint16(4,things.length,true);v.setUint16(6,4,true);v.setUint32(8,f.length,true);near.forEach((c,k)=>v.setUint8(12+k,c));
- new Uint8Array(out,HEAD,f.length).set(f);new Uint8Array(out,a,ground.length).set(ground);things.forEach((t,k)=>writeThing(v,b+k*THING,t));
+ v.setUint16(0,MAGIC,true);v.setUint16(2,n,true);v.setUint16(4,things.length,true);v.setUint16(6,VERSION,true);v.setUint32(8,f.length,true);near.forEach((c,k)=>v.setUint8(12+k,c));
+ new Uint8Array(out,HEAD,f.length).set(f);{const g=new Uint8Array(out,a,ground.length),c=ground.length/3;for(let k=0;k<c;k++){g[k]=ground[k*3];g[c+k]=ground[k*3+1];g[2*c+k]=ground[k*3+2];}}things.forEach((t,k)=>writeThing(v,b+k*THING,t));
  return out;}
 function writeThing(v:DataView,o:number,t:Thing){const q=(x:number,l:number,u:number,/** steps this coarse pack better: places to 2 cm, turns to 6 degrees */e=1)=>Math.max(l,Math.min(u,Math.round(x/e)*e));
   v.setUint8(o,t.kind);v.setUint8(o+1,t.a);v.setUint8(o+2,t.b);v.setUint8(o+3,q(((t.yaw/6.283185)%1+1)%1*256,0,256,4)&255);v.setUint16(o+4,q(t.x/PIECE*65535,0,65535,16),true);v.setUint16(o+6,q(t.z/PIECE*65535,0,65535,16),true);
   v.setInt16(o+8,q(t.y*100,-32000,32000),true);v.setInt8(o+10,q(t.tx*90,-127,127,5));v.setInt8(o+11,q(t.tz*90,-127,127,5));v.setUint8(o+12,q(t.s/SCALE_STEP,1,255));v.setUint8(o+13,q(t.st/STRETCH_STEP,1,255));}
+const together=(g:Uint8Array)=>{const o=new Uint8Array(g.length),c=g.length/3;for(let k=0,q=0;k<c;k++){o[q++]=g[k];o[q++]=g[c+k];o[q++]=g[2*c+k];}return o;};
 /** Reads a piece, a step at a time: the floor, then what grows on it, row by row (nobody waits for a whole piece in one picture). */
-export function* readPiece(i:number,j:number,buf:ArrayBuffer):Generator<void,Piece>{const v=new DataView(buf);if(buf.byteLength<HEAD||v.getUint16(0,true)!==MAGIC||v.getUint16(6,true)!==4)throw new Error('under: not a sea piece '+i+'_'+j);
+export function* readPiece(i:number,j:number,buf:ArrayBuffer):Generator<void,Piece>{const v=new DataView(buf);if(buf.byteLength<HEAD||v.getUint16(0,true)!==MAGIC||v.getUint16(6,true)!==VERSION)throw new Error('under: not a sea piece '+i+'_'+j);
  const n=v.getUint16(2,true),count=v.getUint16(4,true),near=[12,13,14,15].map(o=>v.getUint8(o)) as unknown as Near,m=n+3,f=new Uint8Array(buf,HEAD,v.getUint32(8,true)),h=new Uint16Array(m*m),g=(n+1)*(n+1)*3,a=HEAD+f.length;
  if(buf.byteLength!==a+g+count*THING)throw new Error('under: a sea piece is cut short '+i+'_'+j);
- let at=0;for(let k=0;k<h.length;k++){let b=f[at++],d=b&127;for(let s=7;b>127;s+=7){b=f[at++];d|=(b&127)<<s;}h[k]=guess(h,m,k)+(d&1?-(d+1)/2:d/2);}for(let k=0;k<h.length;k++)h[k]*=FINE;
- const p:Piece={i,j,n,x0:PIECE_X0+i*PIECE,z0:PIECE_Z0+j*PIECE,step:PIECE/n,h,ground:new Uint8Array(buf,a,g),things:new DataView(buf,a+g),count,bytes:buf.byteLength,near,slid:slidOf(n,near)};yield;
+ const bent=new Int32Array(m*m);let at=0;for(let k=0;k<h.length;k++){let b=f[at++],d=b&127;for(let s=7;b>127;s+=7){b=f[at++];d|=(b&127)<<s;}h[k]=guess(h,m,k,bent)+(d&1?-(d+1)/2:d/2);missed(h,m,k,bent);}for(let k=0;k<h.length;k++)h[k]*=FINE;
+ const p:Piece={i,j,n,x0:PIECE_X0+i*PIECE,z0:PIECE_Z0+j*PIECE,step:PIECE/n,h,ground:together(new Uint8Array(buf,a,g)),things:new DataView(buf,a+g),count,bytes:buf.byteLength,near,slid:slidOf(n,near)};yield;
  const t=p.things,lines:Garden[]=[],there:Stand[]=[];let kept=0;for(let k=0;k<count;k++){const o=k*THING;const x=t.getUint16(o+4,true)/65535*PIECE,z=t.getUint16(o+6,true)/65535*PIECE;if(t.getUint8(o)===GARDEN)lines.push({x:t.getUint16(o+4,true)/65535*PIECE,z:t.getUint16(o+6,true)/65535*PIECE,look:t.getUint8(o+1),seed:t.getUint8(o+3)});else{kept++;const id=KINDS[t.getUint8(o)];if(id.r>.4)there.push({x,z,r:id.r*t.getUint8(o+12)*SCALE_STEP});}}
  const grown=yield* growAll(p,lines,there);yield;
- if(grown.length||kept<count){const all=new Uint8Array((kept+grown.length)*THING),v=new DataView(all.buffer);let at=0;for(let k=0;k<count;k++)if(t.getUint8(k*THING)!==GARDEN){all.set(new Uint8Array(buf,a+g+k*THING,THING),at);at+=THING;}for(const q of grown){writeThing(v,at,q);at+=THING;}p.things=v;p.count=kept+grown.length;}
+ if(grown.length||kept<count){const all=new Uint8Array((kept+grown.length)*THING),v=new DataView(all.buffer);let at=0;for(let k=0;k<count;k++)if(t.getUint8(k*THING)!==GARDEN){all.set(new Uint8Array(buf,a+g+k*THING,THING),at);at+=THING;}/* by a side that lies on a coarser neighbour's line nothing sits deeper than elsewhere */const side=(x:number,z:number)=>near[0]&&x<8.2||near[1]&&PIECE-x<8.2||near[2]&&z<8.2||near[3]&&PIECE-z<8.2;for(const q of grown){if(side(q.x,q.z)){const f=depthIn(p,p.x0+q.x,p.z0+q.z),e=q.y+f;if(e<-.6&&e>-1.2)q.y=-f-.6;}writeThing(v,at,q);at+=THING;}p.things=v;p.count=kept+grown.length;}
  return p;}
 /** All of it at once (tests, the bake, the first piece before anybody swims). */
 export function decodePiece(i:number,j:number,buf:ArrayBuffer):Piece{const w=readPiece(i,j,buf);let r=w.next();while(!r.done)r=w.next();return r.value;}

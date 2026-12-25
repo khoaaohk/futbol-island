@@ -8,7 +8,7 @@ const MUSEUM_MAP_POINT={x:MUSEUM_DOOR.x,z:MUSEUM_DOOR.front} as const;
 const SHOP_MAP_POINT={x:SHOP_DOOR.x,z:SHOP_DOOR.front} as const;
 import {ISLAND_SHORE,SHORE_SAND,INTERIOR_GRASS,INTERIOR_GRASS_COLOR,NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,onIsland} from '@/lib/town/shoreline';
 import {surfArea} from '@/lib/surf/islandSwitch';
-import {FLIGHT_BOUNDS,FLIGHT_WATER_MARGIN} from '@/lib/town/simulation';
+import {FLIGHT_BOUNDS,HOME_BOUNDS,FLIGHT_WATER_MARGIN} from '@/lib/town/simulation';
 import {onLand} from '@/lib/town/landmass';
 import {CAFE,CAFE_DECKS,CAFE_GARDEN,CAFE_MAP,CAFE_NAME} from '@/lib/town/seasideCafe';
 import {CAY_SHORE,CAY_SAND,CAY_LAWN,CAUSEWAY_PATH,CAUSEWAY_BEACHES,SANDBARS,FARM,HOSTEL,ROUNDABOUT,CAY_HOMES,HOSTEL_PATHS,CAY_PLAZA,BEACH_COURT,COURT_BEACH,CAY_HUTS,CAY_HUT_RADIUS,CORAL_CAY_ARRIVAL} from '@/lib/town/coralCay';
@@ -99,7 +99,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
  // server's V8 disagree in the last digit, which made React report a hydration mismatch on every Safari load (Sep 30 2026).
  const [mounted,setMounted]=useState(false);useEffect(()=>setMounted(true),[]);
  const destination=(id:MapDestination,label:string)=>onSelect?{role:'button',tabIndex:0,'aria-label':`Travel to ${label}`,className:'map-destination',onClick:()=>onSelect(id),onKeyDown:(event:React.KeyboardEvent<SVGGElement>)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();onSelect(id);}}}:{'aria-label':label};
- const b=FLIGHT_BOUNDS,w=b.maxX-b.minX,h=b.maxZ-b.minZ;
+ /* the small map draws the islands and their own water: past that it is all sea, its background (a layer as large as the whole ocean would cost a phone twice the memory) */const b=position?HOME_BOUNDS:FLIGHT_BOUNDS,w=b.maxX-b.minX,h=b.maxZ-b.minZ;
  const previous=useRef(position);
  const jumped=!!(position&&previous.current&&Math.hypot(position.x-previous.current.x,position.z-previous.current.z)>25);
  useEffect(()=>{previous.current=position;},[position]);
@@ -259,9 +259,9 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
  // Friends on the map (Oct 23 2026): the party's dots sit above every mark and below "You" (drawn after them; only the name layer above goes over it).
  // Other players (Nov 13 2026, PlayerMapDots): soft unnamed dots from the relay's S.Map, under the friend dots; public world only.
  const you=!localMap&&markerPosition?<g aria-label="Your position" data-map-you="" pointerEvents="none" transform={`translate(${markerPosition.x} ${markerPosition.z})`}><circle r="14" fill="#7b4fd6" opacity=".28"/><circle r="9" fill="#7b4fd6" stroke="#fff7db" strokeWidth="2.5"/><circle r="3.2" fill="#fff7db"/></g>:null;
- if(position)return <div className="island-overview local-overview" role="img" aria-label="Nearby streets and fields around your current position" data-look={comic?'comic':undefined} style={{position:'relative',overflow:'hidden',background:'transparent'}}>
+ if(position)return <div className="island-overview local-overview" role="img" aria-label="Nearby streets and fields around your current position" data-look={comic?'comic':undefined} style={{position:'relative',overflow:'hidden',background:comic?COMIC_MAP.sea:'transparent'}}>
   <div ref={layer} className="minimap-layer" data-frame-driven={frames?'true':undefined} style={frames?{width:`${(w+16)/(radius*2)*100}%`,height:`${(h+16)/(radius*2)*100}%`,transitionDuration:'0ms'}:{width:`${(w+16)/(radius*2)*100}%`,height:`${(h+16)/(radius*2)*100}%`,transform:`translate(${(b.minX-8-position.x)/(w+16)*100}%, ${(b.minZ-8-position.z)/(h+16)*100}%)`,transitionDuration:jumped?'0ms':undefined}}>
-   <svg viewBox={`${b.minX-8} ${b.minZ-8} ${w+16} ${h+16}`} width="100%" height="100%" aria-hidden="true"><g className="minimap-terrain">{terrain}</g><FriendMapDots mode="mini" live={active}/></svg>
+   <svg viewBox={`${b.minX-8} ${b.minZ-8} ${w+16} ${h+16}`} width="100%" height="100%" aria-hidden="true" style={{overflow:'visible'}}><g className="minimap-terrain">{terrain}</g><FriendMapDots mode="mini" live={active}/></svg>
   </div>
   {VIEW_CONE&&frames&&<svg ref={cone} className="minimap-cone" data-view-cone="" viewBox={view} aria-hidden="true" style={{visibility:'hidden'}}><defs><linearGradient id="minimap-cone-fade" x1="0" y1="0" x2="0" y2={-coneLen} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor={INK} stopOpacity=".34"/><stop offset="1" stopColor={INK} stopOpacity=".12"/></linearGradient></defs>
    <path ref={conePath} d={conePathD(coneLen,60)} fill="url(#minimap-cone-fade)" stroke={comic?COMIC_MAP.cream:'#fff0cf'} strokeOpacity=".85" strokeWidth="1.1" strokeLinejoin="round"/></svg>}

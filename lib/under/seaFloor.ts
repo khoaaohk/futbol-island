@@ -2,12 +2,13 @@
  * CONTRACT: the floor of the whole sea. `floorAt(x, z)` = the height (y, island metres) of the sea floor at an island point; on land it
  * is the water line itself, and it never comes above the water. Deterministic and pure (no three.js, no DOM, no clock).
  *
- *   shore shelf    the first 3.5 m are exactly today's shelf (waterDepth.ts: .45 a metre down to 1.6), then on down past the beaches
+ *   shore shelf    the first metres are the wading shelf the feet know (waterDepth.ts: .45 a metre), then it falls away: 2.5 m deep 4.5 m from land, so one can dive wherever one swims
+ *   the landscape  relief.ts: thirteen areas, each with a depth character of its own, from 3 m lagoons to basins of 58 m
  *   the 7 reefs    diveSpots.ts diveDepthAt, laid on the island the way the shoal seen from above lies (diveLayoutToIsland)
- *   named places   seaRegions.ts SEA_PLACES (wreck bay, kelp forest, canyons), 13 to 30 m
+ *   named places   seaRegions.ts SEA_PLACES (wreck bay, kelp forest, canyons, the Trench: 60 m, the deepest)
  *   the reefs      reefShape.ts: walls where the plan of the coral seen from the air says there is reef, canyons between them
- *   the open sea   12 to 24 m, plains of sand with long, low swells
- *   the surf coast north of z = SURF_Z: flat, SURF_DEPTH
+ *   the open sand  fields of waves and low rises on all of it
+ *   the surf coast north of z = SURF_Z and east of x = -306: flat, SURF_DEPTH
  *
  * COST: about 35 us for a new spot near the shore (one distance to land). The game never calls it every frame: the pieces hold the
  * heights ready-made (tile.ts heightIn). Use this for baking, tests, and rare questions (may I dive here? how long is the line?).
@@ -16,39 +17,35 @@ import {DIVE_ROOM_R,DIVE_SPOTS,diveBlobR,diveDepthAt,type DiveSpot} from '../tow
 import {diveWreckIslandScale} from '../town/water/diveSpots';
 import {distanceToShelfLand,onLand} from '../town/landmass';
 import {caveCut,caveHill} from './seaPlaces';
-import {patchReefs,reefRise,type Patch} from './reefShape';
+import {patchReefs,reefInside,reefRise,type Patch} from './reefShape';
+import {beach,clearOf,crownAt,hills,nearSea,reliefAt,tiltAt} from './relief';
 import {SEA_LEVEL,SEA_PLACES,SURF_DEPTH,SURF_Z,type SeaPlace} from './seaRegions';
 
 export {SEA_LEVEL,SEA_PLACES,SURF_DEPTH,SURF_Z} from './seaRegions';
-export const FLOOR_MAX_DEPTH=38.8;
+export {hills} from './relief';
+/** A piece's heights hold 63 m (tile.ts). */
+export const FLOOR_MAX_DEPTH=62;
 /** Dive anywhere: this much water is enough to go under. */
 export const DIVE_MIN_DEPTH=1.7;
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
-const hash=(i:number,j:number,s:number)=>{let h=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(s,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
-/** Smooth value noise, -1..1. */
-export function hills(x:number,z:number,size:number,seed:number){const u=x/size,v=z/size,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,p=a*a*a*(a*(a*6-15)+10),q=b*b*b*(b*(b*6-15)+10);
- return ((hash(i,j,seed)*(1-p)+hash(i+1,j,seed)*p)*(1-q)+(hash(i,j+1,seed)*(1-p)+hash(i+1,j+1,seed)*p)*q)*2-1;}
 
 // ---- Distance to land, softened away from the beach (its creases would show as ridges on the floor).
 const CELL=8,lattice=new Map<number,number>();
 const raw=(i:number,j:number)=>{const k=(i+4096)*8192+(j+4096);let v=lattice.get(k);if(v===undefined){const x=i*CELL,z=j*CELL;v=onLand(x,z)?0:distanceToShelfLand(x,z);lattice.set(k,v);}return v;};
-const soft=(i:number,j:number)=>(raw(i,j)*4+(raw(i-1,j)+raw(i+1,j)+raw(i,j-1)+raw(i,j+1))*2+raw(i-1,j-1)+raw(i+1,j-1)+raw(i-1,j+1)+raw(i+1,j+1))/16;
 /** Metres to the shore: exact near it, softened further out. 0 on land. */
 export function shoreDistance(x:number,z:number){
- const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
- const far=(soft(i,j)*(1-a)+soft(i+1,j)*a)*(1-b)+(soft(i,j+1)*(1-a)+soft(i+1,j+1)*a)*b;
+ const u=x/CELL,v=z/CELL,i=Math.floor(u),j=Math.floor(v),w=(f:number)=>[(1-f)**3/6,(3*f**3-6*f*f+4)/6,(-3*f**3+3*f*f+3*f+1)/6,f**3/6],X=w(u-i),Z=w(v-j);let far=0;/* a smooth sheet: the walls of the landscape follow it, and every crease of it stood in them */for(let b=0;b<4;b++)for(let a=0;a<4;a++)far+=X[a]*Z[b]*raw(i+a-1,j+b-1);
  if(far>30)return far;
  if(onLand(x,z))return 0;
  const near=distanceToShelfLand(x,z),k=sm(12,26,near);return near+(far-near)*k;
 }
-/** Depth by distance to the shore alone. */
-export function shelfDepth(d:number){return Math.min(1.6,.45*d)+1.3*sm(4,26,d)+3.3*sm(20,52,d)+8.4*sm(38,96,d)+4*sm(90,190,d)+3*sm(170,320,d);}
-
+/** The Trench goes down in two flights: the canyon it was, 40 m, and a second drop along its middle to 60. */
+let inner=0;
 /** 0 outside .. 1 in the middle of a place. */
 export function placeMask(p:SeaPlace,x:number,z:number){
  const c=Math.cos(p.yaw),s=Math.sin(p.yaw),dx=x-p.x,dz=z-p.z,u=dx*s+dz*c,v=dx*c-dz*s-(p.kind==='canyon'?9*Math.sin(u*.045+p.x):0);
  const q=Math.hypot(u/p.rx,v/p.rz)*(1+.09*hills(x,z,15,71));
- /* the walls of a canyon step in by turns, now from the left, now from the right: you wind between them, with a wall always in sight */if(p.kind==='canyon'){const w=Math.sin(u*.112+(v>0?0:Math.PI)+p.z);return sm(1.22,.62,q+(w>0?Math.min(.30,6.5/p.rz)*w*w*sm(0,.30,Math.abs(v)/p.rz)*sm(1.12,.80,Math.abs(u)/p.rx):0));}
+ /* the walls of a canyon step in by turns, now from the left, now from the right: you wind between them, with a wall always in sight */if(p.kind==='canyon'){const w=Math.sin(u*.112+(v>0?0:Math.PI)+p.z),e=q+(w>0?Math.min(.30,6.5/p.rz)*w*w*sm(0,.30,Math.abs(v)/p.rz)*sm(1.12,.80,Math.abs(u)/p.rx):0);if(p.id==='trench'){/* two flights; the ship, the gate and the eleven defenders stand on the flat of the lower one */inner=sm(1.02,.50,e);return sm(1.48,.98,e);}inner=1;return sm(1.22,.62,e);}
  return p.kind==='flat'?sm(1.6,1.02,q):sm(1.5,.45,q);
 }
 /** Long dunes: a gentle back, a steeper face, bent and broken like real ones. */
@@ -63,8 +60,10 @@ function reefAt(s:DiveSpot,x:number,z:number,out:{w:number;d:number}){
  const rr=r/k,cap=DIVE_ROOM_R+6,f=rr>cap?cap/rr:1;out.d=diveDepthAt(dx/k*f,dz/k*f,s.floor)+Math.max(0,rr-cap)*.14;return out;
 }
 const R0={w:0,d:0},RISE={up:0,reef:0};
-/** The floor before anything grew on it: shelf and long swells. */
-const bare=(x:number,z:number,d:number)=>{const open=sm(26,90,d);return shelfDepth(d)+open*(1.5*hills(x,z,64,3)+.35*hills(x,z,21,9))+sm(8,40,d)*.14*hills(x,z,7.5,21);};
+/** Metres a place lies over the ground round it: an edge, a hill top; under 0 in a hollow. */
+export const edgeAt=(x:number,z:number)=>crownAt(x,z,shoreDistance);
+/** The floor before anything grew on it: the landscape (relief.ts) and small swells. */
+const bare=(x:number,z:number,d:number)=>reliefAt(x,z,d,shoreDistance)+sm(8,40,d)*.14*hills(x,z,7.5,21);
 /** Room for a patch reef: no named place, no dive reef, no surf. */
 const freeSand=(x:number,z:number,r:number)=>z>SURF_Z+30&&!SEA_PLACES.some(p=>placeMask(p,x,z)>.02)&&!DIVE_SPOTS.some(s=>Math.hypot(x-s.x,z-s.z)<diveBlobR(s,Math.atan2(z-s.z,x-s.x))+18+r);
 export const patchList=():readonly Patch[]=>patchReefs((x,z)=>bare(x,z,shoreDistance(x,z)),shoreDistance,freeSand);
@@ -72,17 +71,20 @@ export const patchList=():readonly Patch[]=>patchReefs((x,z)=>bare(x,z,shoreDist
 export function wallAt(x:number,z:number){seaDepthAt(x,z);return RISE.up>2;}
 /** 0..1: how much of the floor here is reef (the plan's, or a patch). Written by the last seaDepthAt too. */
 export function reefShare(x:number,z:number){seaDepthAt(x,z);return RISE.reef;}
+/** 1 = the flat floor under the surf coast. It ends in the north west, where the terraces go on; to the south the ground meets it over a wandering strip. */
+const surfShare=(x:number,z:number)=>z>SURF_Z+75?0:sm(SURF_Z+48+24*hills(x,z,70,611),SURF_Z,z)*sm(-372,-306,x);
 /** Metres of water at an island point (0 on land). */
 export function seaDepthAt(x:number,z:number){
- RISE.up=RISE.reef=0;const surf=sm(SURF_Z+22,SURF_Z,z);if(surf>=1)return SURF_DEPTH;/* flat, no sand waves: the surf coast stands on it (tests/sea-floor.cjs) */
+ RISE.up=RISE.reef=0;const surf=surfShare(x,z);if(surf>=1)return SURF_DEPTH;/* flat, no sand waves: the surf coast stands on it (tests/sea-floor.cjs) */
  const d=shoreDistance(x,z);if(d<=0)return 0;
- let y=bare(x,z,d),coral=1;/* before the reefs rise: their walls stand on it, their tops stay where they are */if(y>6)y-=waves(x,z)*sm(6,11,y)*sm(30,70,d);
- if(d>12){reefRise(x,z,y,d,hills,patchList(),RISE);/* round the wreck bay and the Glow Corner the sand stays open */const k=sm(SURF_Z+30,SURF_Z+64,z)*(Math.abs(x-309)<95&&Math.abs(z-287)<80?sm(34,62,Math.hypot((x-309)*.86,z-287)):1);y-=RISE.up*k;RISE.reef*=k;}
- for(const p of SEA_PLACES){const m=placeMask(p,x,z)*sm(24,60,d);if(m>0)y+=(p.depth+(p.kind==='flat'?.10*hills(x,z,9,33):p.kind==='dunes'?dune(x,z):.7*hills(x,z,13,33))-y)*m;if(m>0)coral=p.kind==='canyon'?Math.max(coral*(1-m),sm(.05,.20,m)*sm(.97,.82,m)*sm(-.42,.05,hills(x,z,21,61))):Math.min(coral,1-m);}
- for(const s of DIVE_SPOTS){if(Math.abs(x-s.x)>60||Math.abs(z-s.z)>60)continue;reefAt(s,x,z,R0);if(R0.w>0){y+=(R0.d-y)*R0.w;coral=Math.min(coral,1-R0.w);}}
+ let y=bare(x,z,d),coral=1,own=0;/* before the reefs rise: their walls stand on it, their tops stay where they are */if(y>6)y-=waves(x,z)*sm(6,11,y)*sm(30,70,d);
+ if(d>12){reefRise(x,z,y,d,hills,patchList(),RISE);/* round the wreck bay and the Glow Corner the sand stays open */const k=(1-sm(SURF_Z+64,SURF_Z+30,z)*sm(-372,-306,x))*(Math.abs(x-309)<95&&Math.abs(z-287)<80?sm(34,62,Math.hypot((x-309)*.86,z-287)):1);if(RISE.up>0)RISE.up*=1-.78*sm(.30,1.6,tiltAt(x,z,shoreDistance));/* on a steep slope a reef is a crust, no second wall on the wall */y-=RISE.up*k;
+  /* corals crown the edges and the tops of hills and mounts, thinner in the deep, with gaps between them */if(d>26){const c=edgeAt(x,z);if(c>.4)RISE.reef=Math.max(RISE.reef,sm(.8,1.75,c)*sm(-.24,.16,hills(x,z,19,621)+.4*hills(x,z,8,622))*clearOf(x,z)*sm(26,40,d)*(1-.45*sm(30,46,y))/* near the island only where the painting seen from the air has them too */*Math.max(1-nearSea(x,z),sm(-8.5,-4.5,reefInside(x,z))));}RISE.reef*=k;}
+ for(const p of SEA_PLACES){const m=placeMask(p,x,z)*sm(24,60,d);if(m>0)y+=(p.depth-(p.id==='trench'?20*(1-inner):0)+(p.kind==='flat'?.10*hills(x,z,9,33):p.kind==='dunes'?dune(x,z):.7*hills(x,z,13,33))-y)*m;if(m>0)coral=p.kind==='canyon'?Math.max(coral*(1-m),sm(.05,.20,m)*sm(.97,.82,m)*sm(-.42,.05,hills(x,z,21,61))):Math.min(coral,1-m);}
+ for(const s of DIVE_SPOTS){if(Math.abs(x-s.x)>60||Math.abs(z-s.z)>60)continue;reefAt(s,x,z,R0);if(R0.w>0){own=Math.max(own,R0.w);y+=(R0.d-y)*R0.w;coral=Math.min(coral,1-R0.w);}}
  {const g=caveCut(x,z);if(g>0)y+=(Math.max(y,17)-y)*g;const m=caveHill(x,z)*(1-g);if(m>0)y-=m*(5.4+1.5*hills(x,z,8,51)+.6*hills(x,z,3.4,5));coral=Math.min(coral,1-Math.max(g,m));}
- RISE.reef*=coral;
- y+=(SURF_DEPTH-y)*surf;
+ RISE.reef*=coral;/* room to swim everywhere: 2.45 m and more from 5 m off the land on, but over the dive spots' own reefs */if(own<=0&&d>4)y=Math.max(y,Math.min(2.5,beach(d)));
+ y+=(SURF_DEPTH-y)*Math.max(surf*(1-own),sm(.94,1,surf));
  return Math.max(Math.min(1,d*.45),Math.min(FLOOR_MAX_DEPTH,y));
 }
 export const floorAt=(x:number,z:number)=>SEA_LEVEL-seaDepthAt(x,z);

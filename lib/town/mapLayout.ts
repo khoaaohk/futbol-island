@@ -32,7 +32,7 @@ import {JOBS} from './jobs/jobCatalog';
 import {VENDING_MACHINES} from './vendingCatalog';
 import {islandGashaponMachines} from '../gashapon/machines';
 import {placeJobMarkers,placeGashaponMarkers} from './mapMarkers';
-import {FLIGHT_BOUNDS} from './simulation';
+import {FLIGHT_BOUNDS,HOME_BOUNDS} from './simulation';
 
 type Pt={x:number;z:number};
 export type MapPinKind='v'|'g'|'f'|'e'|'j';
@@ -48,14 +48,15 @@ export const CLASSIC_MAP_NAMES:MapNames={northBeach:'NORTH BEACH',westBeach:'WES
 export type MapLayoutOptions={k?:number;names?:MapNames;/** comic look: the tap targets wear round landmark badges and the drawn landmarks keep clear */comic?:boolean};
 export type MapLayout={k:number;pins:MapPin[];labels:MapLabel[];byId:Record<string,MapLabel>;pinAt:Record<string,MapPin>;dotR:number;stationR:number};
 
-/** The map's drawn rectangle (IslandTravelMap: flight bounds plus the 8-unit rim, east edge at the last land / dive pin). */
-export const MAP_FRAME=(()=>{const b=FLIGHT_BOUNDS,x0=b.minX-8,z0=b.minZ-8,east=Math.min(b.maxX+8,Math.max(Math.max(...CAY_SHORE.map(p=>p.x),...SUMMIT_SHORE.map(p=>p.x))+24,Math.max(...DIVE_SPOTS.map(d=>d.surface.x))+22));
+/** The map's drawn rectangle (IslandTravelMap: flight bounds plus the 8-unit rim), and HOME_FRAME: the part of it that a frame shows at least, the islands to their last land / dive pin in the east. */
+export const MAP_FRAME={x0:FLIGHT_BOUNDS.minX-8,z0:FLIGHT_BOUNDS.minZ-8,x1:FLIGHT_BOUNDS.maxX+8,z1:FLIGHT_BOUNDS.maxZ+8};
+export const HOME_FRAME=(()=>{const b=HOME_BOUNDS,x0=b.minX-8,z0=b.minZ-8,east=Math.min(b.maxX+8,Math.max(Math.max(...CAY_SHORE.map(p=>p.x),...SUMMIT_SHORE.map(p=>p.x))+24,Math.max(...DIVE_SPOTS.map(d=>d.surface.x))+22));
  return {x0,z0,x1:east,z1:b.maxZ+8};})();
 /** Label size step for a frame: labels are world-sized, so a map drawn small gets bigger labels (and fewer of them). `scale` = px per
  *  world unit (IslandTravelMap). Steps, not a continuous value, so the layout is computed a handful of times at most. */
 export function mapLabelScale(scale:number):number{if(!(scale>0))return 1;const want=1/scale;return want<=1.04?1:want<=1.25?1.2:want<=1.6?1.5:want<=2.1?2:2.5;}
 /** px per world unit for a frame of w x h (the same rule IslandTravelMap uses: cover, or contain under MAP_FIT_QUERY). */
-export function mapFrameScale(w:number,h:number,fit:boolean):number{const F=MAP_FRAME,mw=FLIGHT_BOUNDS.maxX-FLIGHT_BOUNDS.minX+16,mh=F.z1-F.z0;return fit?Math.min(w/Math.min(mw,F.x1-F.x0),h/mh):Math.max(w/mw,h/mh);}
+export function mapFrameScale(w:number,h:number,fit:boolean):number{const F=HOME_FRAME,mw=HOME_BOUNDS.maxX-HOME_BOUNDS.minX+16,mh=F.z1-F.z0;return fit?Math.min(w/Math.min(mw,F.x1-F.x0),h/mh):Math.max(w/mw,h/mh);}
 
 /** Each station pin sits on the platform side, 7 m off the line (TrainMapMarks TRAIN_PINS: the same rule). */
 export const STATION_PINS=TRAIN_STATIONS.map(st=>{const c=trackAt(st.s),nx=c.tz*st.side,nz=-c.tx*st.side;return {id:st.id,name:st.name,x:c.x+nx*7,z:c.z+nz*7,nx,nz};});

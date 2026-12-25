@@ -1,4 +1,5 @@
 // The big sea, round 5 (Dec 24 2026): who lives where, the time of day, what is kept between dives.
+require('./stadium-land.cjs');/* the live island */
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert'),ts=require('typescript'),base=path.resolve(__dirname,'..'),mods=new Map();
 const at=p=>[p+'.ts',p+'.tsx',p+'/index.ts'].find(f=>fs.existsSync(f));
 function load(f){f=path.resolve(base,f);if(mods.has(f))return mods.get(f).exports;const m={exports:{}};mods.set(f,m);vm.runInThisContext('(function(exports,module,require){'+ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+'\n})',{filename:f})(m.exports,m,id=>id.startsWith('@/')?load(at(path.join(base,id.slice(2)))):id.startsWith('.')?load(at(path.resolve(path.dirname(f),id))):require(id));return m.exports;}
