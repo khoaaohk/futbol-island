@@ -47,7 +47,7 @@ ${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
  float back=mix(.5,smoothstep(.22,.78,rip*.62+a.b*.38),(1.-smoothstep(.03,.20,1.-n.y))*(.26+.60*smoothstep(.42,.64,cloud))),lit=clamp(smoothstep(.36,1.02,vFade.w)+(back-.5)*.40*smoothstep(5.,14.,deep),0.,1.);
  if(uPoolCol.g>.004){/* a lamp's light has not come down through the water: in it the sand is its own rosy cream again (it was lime) */vec3 e=vP-uPool.xyz;lit=mix(lit,1.,.88*exp(-dot(e,e)*uPool.w*.8));}
  n=normalize(n);gStill=max(gStill,thin);
- float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao);l=l*mix(tone,sandTone(deep,lit)*(1.+.34*thin),bare)*(1.-.52*roof)+alive;/* pale sand in the shade of its own slope still catches light from all round */l=softTop(l,deep);
+ float roof=smoothstep(.82,1.,vG.b);/* sand in the shade of its own slope catches light from all round: lit nearly as level sand is, or the way up to a beach is a brown wall */vec3 l=lightUp(g*.68,normalize(mix(n,vec3(0.,1.,0.),.74*thin*bare)),vP,(1.-vG.b*.55)*ao);l=l*mix(tone,sandTone(deep,lit)*(1.+.06*thin),bare)*(1.-.52*roof)+alive;l=softTop(l,deep);
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 
 const grids=new Map<number,T.BufferAttribute>();
