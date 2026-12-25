@@ -43,9 +43,9 @@ export function createUnderSound(){
   drive(k:number){if(!on())return;const c=ctx!,t=c.currentTime;if(!motor){if(k<=0)return;motor=c.createGain();motor.gain.value=0;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=420;for(const [q,g] of [[62,.6],[93.5,.3],[124.6,.16]] as const){const o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.value=q;a.gain.value=g;o.connect(a).connect(f);o.start();tone.push(o);}f.connect(motor).connect(out);}
    motor.gain.setTargetAtTime(k>0?.05+.10*k:0,t,.25);tone.forEach((o,i)=>o.frequency.setTargetAtTime([62,93.5,124.6][i]*(.8+.55*k),t,.3));},
   find(){if(!on())return;const c=ctx!,t=c.currentTime;[523.3,659.3,784,1046.5].forEach((f,i)=>{const o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.value=f;a.gain.setValueAtTime(0,t+i*.11);a.gain.linearRampToValueAtTime(.12,t+i*.11+.02);a.gain.exponentialRampToValueAtTime(.0005,t+i*.11+.9);o.connect(a).connect(out);o.start(t+i*.11);o.stop(t+i*.11+1);});},
-  /** A few times a second: how deep (m), how near a find is (0..1), whether under water. */
-  tick(depth:number,near:number,under:number){if(!ctx||document.hidden)return;const v=volume(),t=ctx.currentTime;if(v===0){if(ctx.state==='running'&&++checked>6){checked=0;void ctx.suspend();}out.gain.setTargetAtTime(0,t,.05);return;}checked=0;if(ctx.state!=='running')return;
-   out.gain.setTargetAtTime(v*.9,t,.3);hush.gain.setTargetAtTime(.28+.34*under,t,.4);low.frequency.setTargetAtTime(Math.max(150,460-depth*13)+(1-under)*900,t,.7);hum.gain.setTargetAtTime(near*near*.085*(.75+.25*Math.sin(t*2.2)),t,.25);},
+  /** A few times a second: how deep (m), how near a find is (0..1), whether under water, how fast the Current rushes by (0..1). */
+  tick(depth:number,near:number,under:number,flow=0){if(!ctx||document.hidden)return;const v=volume(),t=ctx.currentTime;if(v===0){if(ctx.state==='running'&&++checked>6){checked=0;void ctx.suspend();}out.gain.setTargetAtTime(0,t,.05);return;}checked=0;if(ctx.state!=='running')return;
+   out.gain.setTargetAtTime(v*.9,t,.3);hush.gain.setTargetAtTime(.28+.34*under+.52*flow,t,.4);low.frequency.setTargetAtTime(Math.max(150,460-depth*13)+(1-under)*900+620*flow,t,.7);hum.gain.setTargetAtTime(near*near*.085*(.75+.25*Math.sin(t*2.2)),t,.25);},
   get state(){return ctx?ctx.state:'none';},
   dispose(){gone=true;document.removeEventListener('visibilitychange',vis);void ctx?.close().catch(()=>{});ctx=null;},
  };}

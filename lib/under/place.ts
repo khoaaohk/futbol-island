@@ -7,6 +7,7 @@ import {DIVE_SPOTS,diveBlobR,diveWreckIslandScale} from '../town/water/diveSpots
 import {diveLayout,laneDist} from '../town/water/diveLayout';
 import {onLand} from '../town/landmass';
 import {edgeAt,floorNormalAt,hills,patchList,placeMask,reefShare,seaDepthAt,shoreDistance} from './seaFloor';
+import {roomUnder} from './currentLine';
 import {hasPiece} from './seaPieces';
 import {PIECE,PIECE_X0,PIECE_Z0,SEA_PLACES,SURF_Z} from './seaRegions';
 import {H,kindOf,KINDS,type KindId} from './kinds';
@@ -55,7 +56,7 @@ export function placeThings(i:number,j:number):Thing[]{
  const put=(id:KindId,x:number,z:number,s:number,a:number,b=a,o:{st?:number;sink?:number;y?:number;lean?:number;yaw?:number}={})=>{
   if(!inside(x,z)||onLand(x,z))return false;const d=seaDepthAt(x,z);if(d<1)return false;floorNormalAt(x,z,nor);const L=o.lean??.5,k=KINDS[kindOf(id)];
   // Nothing reaches the water line (the crowns stay half a metre under it).
-  if(id!=='kelp'){const tall=(id==='rock'?.75:id==='heap'||id==='bouquet'?1.3:id==='star'||id==='buds'?.1:1.15)*(o.st??1);s=Math.min(s,(d-.55)/tall);if(s<.18)return false;}
+  if(id!=='kelp'){const tall=(id==='rock'?.75:id==='heap'||id==='bouquet'?1.3:id==='star'||id==='buds'?.1:1.15)*(o.st??1);s=Math.min(s,(d-.55)/tall,/* nor into the Current */roomUnder(x,z,d)/tall);if(s<.18)return false;}else if(roomUnder(x,z,d)<99)return false;
   out.push({kind:kindOf(id),a,b,x:x-x0,z:z-z0,y:(o.y??-d)-(o.sink??.02)*s,yaw:o.yaw??r()*6.283,tx:nor[2]*L,tz:-nor[0]*L,s,st:o.st??1});if(id==='rock'||id==='heap'||id==='bouquet')big.push({x,z,r:k.r*s*.8});return true;};
  const free=(x:number,z:number,gap:number)=>!big.some(b=>Math.hypot(b.x-x,b.z-z)<b.r+gap)&&clear(x-ORIGIN.x,z-ORIGIN.z,gap);
  /** Room to its neighbours: colonies touch, they do not grow into one another. */

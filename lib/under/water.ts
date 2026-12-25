@@ -109,7 +109,7 @@ type Soft=boolean|'beam';
  *  For the floor and all that stands on it (most of every picture): `LIGHT_CORNER` goes into the vertex shader and `corner(p, dark)` is called there (dark = 1: close to the glass it goes dark and frames the picture); WATER_GLSL(rays, true) reads it. */
 const LIGHT_VARY=(beam:boolean)=>beam?'varying vec4 vSun;varying vec3 vAmb,vKeep,vBlue;varying vec2 vBeam;':'varying vec4 vFade,vNetQ,vDim,vRay;varying vec3 vKeep,vBlue;';
 /** The water itself in one direction: turquoise light above, the far water ahead, the deep below, the low light on the side of the sun. */
-const TINT=`vec3 waterTint(vec3 d){vec3 c=mix(uAhead+uOutCol*dot(d.xz,uOutDir),uUp,smoothstep(0.,.44,d.y));c=mix(c,uDown,smoothstep(0.,.7,-d.y));
+export const TINT=`vec3 waterTint(vec3 d){vec3 c=mix(uAhead+uOutCol*dot(d.xz,uOutDir),uUp,smoothstep(0.,.44,d.y));c=mix(c,uDown,smoothstep(0.,.7,-d.y));
  float s=dot(d,uSunDir),side=.5+.5*s,g=max(s,0.);g*=g;return c+uSide*(side*side*(1.-.72*smoothstep(.10,.55,d.y)))+uGlow*(g*.06+g*g*g*g*.42);}`;
 const WET='float w=uCam.y>0.?L*clamp(-p.y/max(uCam.y-p.y,.001),0.,1.):L;',KEEP='exp(-max(0.,w-2.)*uFog)*(1.-smoothstep(uSight*.66,uSight*.97,w))';
 const FADE='exp(p.y*vec3(.037,.027,.015))',NET_AT='(.86+.14/(fade.x*fade.y*fade.z))',BOUNCE='exp(-max(0.,p.y-uFloor)*.30)';
