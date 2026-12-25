@@ -134,18 +134,18 @@ uniform sampler2D uIsleTex,uReefMap,uSkin;uniform vec4 uIsleBox;uniform vec2 uRe
 void main(){DK=dusk();
  vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,0.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
  float d=f.r,h=min(RY-vP.y,.05+${floor.toFixed(2)}*(1.-exp(-max(d,0.)/3.4))),c=net(q)*smoothstep(.1,1.,h);
- vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*(vec3(1.10,1.,.90)+DK*vec3(.24,-.02,.14)),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
+ vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*(vec3(1.10,1.,.90)+DK*vec3(.24,-.02,.14)),.7*smoothstep(.2,2.,h))*(.81+.16*f.g+.12*f.b);
  vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)});vec2 gx=dFdx(q),gy=dFdy(q);vec3 alb=sand;float on=0.;
  // the living rock of a patch (two reads, only there): crusts in two colours, small cups, an edge that breaks up into crumbs on the sand
  if(m.a>.02){vec4 w=textureGrad(uSkin,q*.13,gx*.13,gy*.13),w2=textureGrad(uSkin,q.yx*.36+.3,gx.yx*.36,gy.yx*.36);float a=m.a+(w.b-.5)*.62+(w2.a-.5)*.42;on=smoothstep(.32,.74,a);
-  vec3 turf=m.rgb/m.a*(.55+.95*w.a);turf=mix(turf,turf.gbr*.42+turf*vec3(1.05,.90,1.10),smoothstep(.40,.72,w2.b));turf*=.90+.42*w2.g*w2.a+.36*w.b;alb=mix(sand,turf,on*.94)*(1.-.3*min(m.a*2.,1.));/* the shade a garden stands in: without it the corals floated */}
+  vec3 turf=m.rgb/m.a*(.55+.95*w.a);turf=mix(turf,turf.gbr*.42+turf*vec3(1.05,.90,1.10),smoothstep(.40,.72,w2.b));turf*=.90+.42*w2.g*w2.a+.36*w.b;alb=mix(sand,turf,on*.94)*(1.-.42*min(m.a*2.,1.));/* the shade a garden stands in: without it the corals floated */}
  alb=mix(alb,uSf[2],.30*(1.-on)*smoothstep(2.4,.4,h));
- vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
- col=under(col,vP,h);
+ vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on-.5*DK),1.);
+ col=under(col,vP,h)+DK*c*.26*uSf[7];/* the low sun's gold turned yellow green under turquoise: there the net is pale (owner's pictures, Dec 24 2026) */
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
  float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));/* no shade for a patch further out: it lay on the sand like a grey stain (Dec 24) */
  // at sunset the bare sand lay as a brown bar (at night a grey one) behind the waves: there it takes the sea's own pale colour too, the light net and the corals stay (Dec 24)
- col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.30-.20*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));
+ col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.52-.40*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;
@@ -171,7 +171,7 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  vec3 col=lamp(alb,n,uWaterDetail<.5?.12:c*c*max(n.y,0.)*.66,vT.y);col+=alb*uSf[2]*f*f*.35*vT.y;
  col+=alb*alb*(vT.x+vS.z*.5)*max(uSf[12].x-.55,0.)*1.1;// at night the tips and the ridges keep a little light of their own
  // the water lies over the corals too, and more of it the further off they stand (they looked dry and pasted on, Dec 24)
- col=under(col,vP,h*.48);gl_FragColor=vec4(mix(col,uSf[1],.40*smoothstep(12.,40.,distance(cameraPosition,vP))),1.);
+ col=under(col,vP,h*.48);gl_FragColor=vec4(mix(col,uSf[1],.22*smoothstep(14.,44.,distance(cameraPosition,vP))),1.);
  #include <colorspace_fragment>
 }`;
 /** The floor of the seven dive spots seen from above (divePreview.ts paints it on the corners: sand, reef, pitch lines, wreck). It still had the old
