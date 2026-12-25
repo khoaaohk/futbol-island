@@ -8,6 +8,7 @@
 import * as T from 'three';
 import {POINT} from './islandArea';
 import {STAIRS} from './islandEdge';
+import {SWAY_GLSL,type Sway} from './islandSway';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
 import {comicKeepTargetAlpha} from '../graphics/comicLook';
 const HX=POINT.w/2,HZ=POINT.d/2;
@@ -29,11 +30,11 @@ export function glows():{at:P3;r:number;c:P3;flat:number}[]{const warm:P3=[1,.50
  for(const [x,z] of [[-HX+.3,-HZ+.35],[-HX+.3,HZ-.35],[HX-.3,HZ-.35]] as const)put([x,.56,z],.8,.65);put([SPOT.x,3.28,SPOT.z],.8,.6);put([HX-.6,6.85,-HZ+.5],1.5,.9,0,[1,.42,.26]);
  const sea=-.4-POINT.y;for(const s of STAIRS){const o=Math.abs(s.x)>HX?Math.sign(s.x)*3:0,p=s.z>HZ?3:0;put([s.x+o,sea,s.z+p],4.6,.15,1);}put([1,sea,-HZ-3.5],5.5,.15,1);put([-HX-1,sea,HZ+.5],3.6,.1,1);put([HX+1,sea,HZ+.5],3.6,.1,1);return out;}
 const SPOT={x:-7.3,z:2.6};
-export function lampGlow(){const G=glows(),P:number[]=[],Q:number[]=[],C:number[]=[],I:number[]=[];G.forEach((g,i)=>{for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(...g.at);Q.push(x,y,g.r,g.flat);C.push(...g.c);}I.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3);});
+export function lampGlow(sway:Sway={value:{x:0,y:0,z:0}}){const G=glows(),P:number[]=[],Q:number[]=[],C:number[]=[],I:number[]=[];G.forEach((g,i)=>{for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(...g.at);Q.push(x,y,g.r,g.flat);C.push(...g.c);}I.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3);});
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('aQuad',new T.Float32BufferAttribute(Q,4));g.setAttribute('aGlow',new T.Float32BufferAttribute(C,3));g.setIndex(I);g.boundingSphere=new T.Sphere(new T.Vector3(0,2,0),24);
- const m=comicKeepTargetAlpha(new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{uWaterNight:WATER_UNIFORMS.uWaterNight},
-  vertexShader:`attribute vec4 aQuad;attribute vec3 aGlow;uniform vec3 uWaterNight;varying vec2 vQ;varying vec3 vC;varying float vFlat;
-void main(){float nk=${NIGHT_GLSL};vQ=aQuad.xy;vFlat=aQuad.w;vec4 mv=modelViewMatrix*vec4(position,1.);float d=length(mv.xyz);vC=aGlow*nk*mix(1.,min(1.,.35+18./d),vFlat*.5);
+ const m=comicKeepTargetAlpha(new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{uWaterNight:WATER_UNIFORMS.uWaterNight,uSway:sway},
+  vertexShader:SWAY_GLSL+`attribute vec4 aQuad;attribute vec3 aGlow;uniform vec3 uWaterNight;varying vec2 vQ;varying vec3 vC;varying float vFlat;
+void main(){float nk=${NIGHT_GLSL};vQ=aQuad.xy;vFlat=aQuad.w;vec4 w=modelMatrix*vec4(position,1.);w.y+=swayAt(w.xz)*(1.-vFlat);vec4 mv=viewMatrix*w;float d=length(mv.xyz);vC=aGlow*nk*mix(1.,min(1.,.35+18./d),vFlat*.5);
  if(vFlat>.5)mv=modelViewMatrix*vec4(position+vec3(aQuad.x,0.,-aQuad.y)*aQuad.z,1.);else{mv.xy+=aQuad.xy*max(aQuad.z,d*.0065);mv.xyz*=1.-.5/max(d,1.);}
  gl_Position=nk<.02?vec4(2.,2.,2.,1.):projectionMatrix*mv;}`,
   fragmentShader:`varying vec2 vQ;varying vec3 vC;varying float vFlat;void main(){float r=length(vQ);if(r>=1.)discard;float s=1.-r,k=mix(.45*s*s+1.3*pow(s,7.),s*s*(3.-2.*s)*.8,vFlat);gl_FragColor=vec4(vC*k,1.);
