@@ -3,7 +3,7 @@
  * little) `look` picks what is in view and near enough, and which of its two models it gets. Nothing is allocated after a piece arrives.
  */
 import * as T from 'three';
-import {coralHue,HUES,KINDS,kindOf} from './kinds';
+import {coralHue,HUES,KINDS,kindOf,type KindId} from './kinds';
 import {kitShape,type Lod} from './kit';
 import {SCALE_STEP,STRETCH_STEP,THING,type Piece} from './tile';
 import {FINISH,LIGHT_CORNER,SAND_GLSL,WATER_GLSL,glColor,type WaterUniforms} from './water';
@@ -75,8 +75,10 @@ type Batch={mesh:T.Mesh;geo:T.InstancedBufferGeometry;p:Float32Array;r:Float32Ar
 /** The water is clear (water.ts): small things are drawn this much further than their kind says, and grow slowly over the last third of it, so none is seen to arrive. */
 const CLEAR=1.3;
 const F=16;/* x y z scale | yaw tx tz stretch | radius kind lod-far see | hueA hueB ducks full-model-now */
+/** The simple models take turns with the full ones at 8 to 19 metres. So that nothing jumps there they are made as wide and as high as those, and as light: a heap of corals was a third darker from afar and lit up at twelve metres, a lettuce coral grew, a crate turned lighter (wider, higher, lighter: worked out over all outlines, tests/under-shape.cjs holds them to it). */
+export const FIT:Partial<Record<KindId,readonly [number,number,number]>>={rock:[1.03,1,1.05],heap:[1,1,1.5],bouquet:[1,1.03,1.17],stag:[1.06,1.06,1],table:[1.03,1,1],tubes:[1,1.03,1],fan:[1.03,1,1],brain:[1.06,1,1],lettuce:[1.03,1.09,1],anemone:[1,1.09,1],kelp:[1.12,1.06,1],crate:[1.15,1,1.25],spar:[1,1,.94]};
 /** The corals' shapes, near and far, a step at a time (they are the largest single work of the whole sea). */
-export function* fieldShapes():Generator<void,Map<string,T.InstancedBufferGeometry>>{const m=new Map<string,T.InstancedBufferGeometry>();for(const k of KINDS)for(const lod of [0,1] as Lod[]){if(lod===0&&k.near===0)continue;const s=kitShape(k.id,lod),g=new T.InstancedBufferGeometry();yield;yield* s.steps(g);m.set(k.id+lod,g);yield;}return m;}
+export function* fieldShapes():Generator<void,Map<string,T.InstancedBufferGeometry>>{const m=new Map<string,T.InstancedBufferGeometry>();for(const k of KINDS)for(const lod of [0,1] as Lod[]){if(lod===0&&k.near===0)continue;const s=kitShape(k.id,lod),g=new T.InstancedBufferGeometry(),f=lod?FIT[k.id]:undefined;if(f){for(let i=0;i<s.pos.length;i++)s.pos[i]*=f[i%3===1?1:0];if(f[2]!==1)for(let i=0;i<s.col.length;i++)s.col[i]=Math.min(1,s.col[i]*f[2]);}yield;yield* s.steps(g);m.set(k.id+lod,g);yield;}return m;}
 export function createField(U:WaterUniforms,rays:number,shapes=whole(fieldShapes())){
  const group=new T.Group(),plain=thingMaterial(U,rays),lace=thingMaterial(U,rays,{lace:true}),glow=glowMaterial(U),kGlow=kindOf('glow'),kFan=kindOf('fan'),batches:(Batch|null)[][]=[];group.name='under-field';
  const hues=HUES.map(h=>{const c=new T.Color(h);return[c.r*255,c.g*255,c.b*255] as const;});
