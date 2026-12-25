@@ -6,7 +6,7 @@
 import {DIVE_SPOTS,diveBlobR,diveWreckIslandScale} from '../town/water/diveSpots';
 import {diveLayout,laneDist} from '../town/water/diveLayout';
 import {onLand} from '../town/landmass';
-import {edgeAt,floorNormalAt,hills,patchList,placeMask,reefShare,seaDepthAt} from './seaFloor';
+import {edgeAt,floorNormalAt,hills,patchList,placeMask,reefShare,seaDepthAt,shoreDistance} from './seaFloor';
 import {hasPiece} from './seaPieces';
 import {PIECE,PIECE_X0,PIECE_Z0,SEA_PLACES,SURF_Z} from './seaRegions';
 import {H,kindOf,KINDS,type KindId} from './kinds';
@@ -214,7 +214,7 @@ const paint=once((i,j)=>{const P=lit(i,j),{share}=floorOf(i,j),{x0,z0,step:st,n}
   for(let b=Math.max(0,Math.floor((z-R)/st));b<=Math.min(n,Math.ceil((z+R)/st));b++)for(let a=Math.max(0,Math.floor((x-R)/st));a<=Math.min(n,Math.ceil((x+R)/st));a++){const q=Math.hypot(a*st-x,b*st-z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+s.w*(1-q*q));}}
  /* 16 steps of shade, rock and reef are enough for the eye, with the corners' softness between them, and pack smaller */for(let k=0;k<shade.length;k++)shade[k]=Math.round(shade[k]*15)/15;
  for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const x=x0+a*st,z=z0+b*st,k=b*(n+1)+a;floorNormalAt(x,z,nor);let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));
-  const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8))*(1-share[k])*/* the steep face of a dune is sand: it wore a purple stripe */(1-sm(.02,.30,placeMask(DUNES,x,z)));
+  const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8))*(1-share[k])*/* the steep face of a dune is sand: it wore a purple stripe */(1-sm(.02,.30,placeMask(DUNES,x,z)))*/* and so is the slope that comes up to a beach: the first thing a diver sees there */sm(8,17,shoreDistance(x,z));
   g[k*3]=Math.round(rock*8)/8*255;shade[k]=Math.max(shade[k],nookAt(x,z).shade);g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<3){const in_=sm(1.25,.62,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.34,1.12,C.k)*(1-sm(1.3,2.9,C.k)))*255;}}
  return g;});
 const painted=once((i,j)=>inCorners(paint(i,j).slice(),i,j,paint,[0,2]));
