@@ -30,6 +30,10 @@ const comicPresets:typeof presets={
  sunset:{sky:'#f3a774',upper:'#e8c3e6',lower:'#b98a5e',sun:'#ffc383',hemi:1.3,direct:3.3,exposure:1.05},
  night:{sky:'#232a5a',upper:'#9a9ce4',lower:'#4d4262',sun:'#b8c2f0',hemi:1.2,direct:.75,exposure:1},// owner Nov 27: a little darker (fill 1.5 -> 1.2, moon .9 -> .75, deeper sky); lamps / windows are emissive, unchanged
 };
+/** The island's own midday (owner, Dec 25 2026: the land looked as if under a light cloud beside the bright tropical water): a stronger, clearer sun, and
+ *  a blue shade in place of the lavender one that turned the stadium and the walls grey purple. The sky and the exposure are as they were, so the
+ *  water keeps its colours. Only the island: shop and character pictures keep comicPresets.day. The lawn's share is groundTint.ts GRASS_DAY. */
+export const ISLAND_DAY={sky:'#8ccdf0',upper:'#a6dcff',lower:'#f4e6b4',sun:'#ffefc4',hemi:1.9,direct:5.4,exposure:1.05};
 /** Grade-2 proposal (`?look=comic&grade=2`, comicLook.ts comicGrade2): not on the preview without the flag. */
 const comicPresets2:typeof presets={
  // Rollout stage 1 (Nov 27 2026; tone mapping = Khronos Neutral, so these are near the colours on screen). `upper` IS the shade colour
@@ -49,7 +53,7 @@ export const COMIC_LIGHT_PRESETS=comicPresets,COMIC_LIGHT_PRESETS_2=comicPresets
 export const ISLAND_SUN_POSITION=islandSunOffset();// [-288,252,198]; `?sun=low`: lib/graphics/comicLook.ts
 /** Reuses the scene's existing lights and fixed shadow direction. */
 export function createIslandLighting(scene:Scene,hemi:HemisphereLight,sun:DirectionalLight,renderer:WebGLRenderer){
- const presets=comicOn()?(comicGrade2()?comicPresets2:comicPresets):ISLAND_LIGHT_PRESETS;
+ const presets=comicOn()?(comicGrade2()?comicPresets2:{...comicPresets,day:ISLAND_DAY}):ISLAND_LIGHT_PRESETS;
  const colors=Object.fromEntries(Object.entries(presets).map(([key,p])=>[key,{sky:new Color(p.sky),upper:new Color(p.upper),lower:new Color(p.lower),sun:new Color(p.sun)}])) as Record<TimeOfDay,{sky:Color;upper:Color;lower:Color;sun:Color}>;
  let lastMode:TimeOfDay|undefined,settled=false,transitionAge=0;
  return {update(mode:TimeOfDay,dt:number,immediate=false){
