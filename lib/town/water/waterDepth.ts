@@ -47,6 +47,10 @@ export const SPLASH_ANYWHERE=true;
 /** How far out you can swim (m from land); past it the water eases you back (swimStep's outward fade). A swimmer who was
  *  dropped farther out than this (a far jetpack fall) may only swim inward (the probe's `allowed`). */
 export const SWIM_RANGE=60;
+/** Dec 24 2026 (the owner, swimming to the surf deck: "getting stuck when swimming here"): the wall 60 m from land closed 84 m of open sea between the beach and the
+ *  deck. One can swim the whole sea now; only the edge of the map stops a swimmer. SWIM_RANGE stays what "near" and "far" mean (the far reefs, the sea life's loops).
+ *  `out` is an object so that a test can set a wall and keep the wall's own rules checked. */
+export const SWIM_SEA={out:Infinity};
 /** Splash-downs need at least this much water (a drop into ankle water is an ordinary landing). */
 export const SPLASH_MIN_DEPTH=ZONE_KNEE;
 /** How often the depth probe asks distanceToLand while in or near the water (Hz). */
@@ -161,12 +165,12 @@ export function createWaterProbe(distance:(x:number,z:number)=>number=distanceTo
    if(blockedAt(x,z)||land(x,z))return false;
    if(inPond)return wet(x,z);/* in the pond: its water only (the bank is land, climbed out onto) */
    const reach=Number.isFinite(px)?d+Math.hypot(x-px,z-pz):Infinity;
-   if(reach<=SWIM_RANGE)return true;
+   if(SWIM_SEA.out===Infinity||reach<=SWIM_SEA.out)return true;
    // Dive zones out at sea (Oct 20 2026, the user's map circles; lib/town/water/diveSpots.ts): open water inside a zone's blob is
    // swimmable however far from land (you reach them with the jetpack's Drop in). A distance reject per zone; only past the range.
    if(diveSpotAt(x,z))return true;
    if(!Number.isFinite(px))return false;
-   const limit=Math.max(SWIM_RANGE,d+.02);/* 2 cm of slack per sample: sliding along the edge, never a swim outward */
+   const limit=Math.max(SWIM_SEA.out,d+.02);/* 2 cm of slack per sample: sliding along the edge, never a swim outward */
    if(d-Math.hypot(x-px,z-pz)>limit)return false;
    calls++;return distance(x,z)<=limit;
   },
@@ -197,7 +201,7 @@ export function swimStep(position:{x:number;z:number},velocity:{x:number;z:numbe
  dt=Math.max(0,Math.min(dt,.25));
  let ix=input.x,iz=input.z;let len=Math.hypot(ix,iz);
  if(len>1){ix/=len;iz/=len;len=1;}
- const edge=Math.max(0,Math.min(1,(SWIM_RANGE-distanceOut)/SWIM_EDGE_FADE)),full=fast?SWIM_SPRINT:SWIM_SPEED;
+ const edge=Math.max(0,Math.min(1,(SWIM_SEA.out-distanceOut)/SWIM_EDGE_FADE)),full=fast?SWIM_SPRINT:SWIM_SPEED;
  const top=full*len*(SWIM_EDGE_KEEP+(1-SWIM_EDGE_KEEP)*edge)*(len>0?surge:1);
  const brake=SWIM_BRAKE*(1-(1-SWIM_MOTION.drag.glide)*Math.max(0,Math.min(1,under)));
  swimVelocity(velocity,len>0?ix/len:0,len>0?iz/len:0,len>0?top:0,fast?SWIM_FAST_ACCEL:SWIM_ACCEL,brake,full,dt);

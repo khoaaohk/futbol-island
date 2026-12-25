@@ -25,14 +25,15 @@ const WIN_D='float n=clearWinW(xz,.07,.045,31.);return d>0.?d*(.85+.35*n):d;',WI
 export const REEF_WIN_GLSL=CLEAR_WIN_GLSL.replace(WIN_D,WIN_D_TO);
 /** Where a swimmer is: the ocean's own uniforms (an import would add bytes to the first download). */
 let swimmer:Record<string,T.IUniform>|null=null;const NOBODY=new T.Vector2();
-/** The ocean's finished source: the uneven edge, and less of the sea's own colour over the bed (the depth colours it). */
-export const reefOcean=(s:{fragmentShader:string;uniforms?:Record<string,T.IUniform>})=>{if(s.uniforms?.uSwimXZ)swimmer=s.uniforms;s.fragmentShader=s.fragmentShader.replace(WIN_D,WIN_D_TO).replace('mix(0.08,0.26,','mix(0.03,0.12,').replace('max(max(fo,sfA),uSeaBlue.w)','max(max(fo,sfA),uSeaBlue.w*.32)');};
+/** The ocean's finished source: the uneven edge, and how much of the surface stands over the bed: .13 near the sand, .26 further out (at .03 to .12 no ripple could show on it and the sea looked flat: owner, Dec 24 2026). */
+export const reefOcean=(s:{fragmentShader:string;uniforms?:Record<string,T.IUniform>})=>{if(s.uniforms?.uSwimXZ)swimmer=s.uniforms;s.fragmentShader=s.fragmentShader.replace(WIN_D,WIN_D_TO).replace('mix(0.08,0.26,','mix(0.13,0.26,').replace('max(max(fo,sfA),uSeaBlue.w)','max(max(fo,sfA),uSeaBlue.w*.32)');};
 
 const lin=(h:string)=>new T.Color(h);
 /** Colour families: [lead, second, accent, the living rock under them]. The rock is rosy, never brown: the water takes the red out of a brown and leaves olive (Dec 24). */
-export const FAMILIES=[['#ff6a9e','#ffa43c','#a874f2','#f27a92'],['#ff7a30','#ffb945','#ee4a80','#ff8470'],['#9060ee','#ff74b8','#45cfc4','#cf86d8'],['#ffa830','#ff6a4c','#8068ee','#ff8c7e'],['#18bfac','#ffbe52','#ff6a9a','#f58aa8'],['#f04068','#ff9050','#ffd070','#ff7874']].map(f=>f.map(lin));
+export const FAMILIES=[['#ff6a9e','#ffa43c','#a874f2','#f27a92'],['#ff7a30','#ffa566','#ee4a80','#ff8470'],['#9060ee','#ff74b8','#b48cf0','#cf86d8'],['#ff9850','#ff6a4c','#8068ee','#ff8c7e'],['#f0906c','#ffa876','#ff6a9a','#f58aa8'],['#f04068','#ff9050','#ffb890','#ff7874']].map(f=>f.map(lin));
 /** The grooved round heads: earthy colours, the plates and branches beside them carry the loud ones. */
-const HEADS=[['#f78fa0','#eab04a'],['#f59c36','#f08a62'],['#e08cc0','#e8b85a'],['#f8ae3e','#ff8088'],['#f39ab4','#f2b053'],['#f58578','#dcb848']].map(f=>f.map(lin));
+/* peach where there was gold: under turquoise water gold reads olive (owner, Dec 24 2026) */
+const HEADS=[['#f78fa0','#f3a070'],['#f59c36','#f08a62'],['#e08cc0','#f4a884'],['#f79a58','#ff8088'],['#f39ab4','#f5a27a'],['#f58578','#f09c72']].map(f=>f.map(lin));
 const GRASS=['#5fbf6a','#8ccf4e','#3fae7c'].map(lin),MEADOW=lin('#5fb494');
 const hash=(i:number,j:number,k:number)=>{let h=Math.imul(i|0,73856093)^Math.imul(j|0,19349663)^Math.imul(k,83492791);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
@@ -128,12 +129,12 @@ uniform vec3 uSf[23];uniform float uWaterTime,uWaterDetail;uniform sampler2D uFr
 const float RY=${UW_SURFACE.toFixed(3)};
 /** 1 at sunset (uSf[12].x = calm: 0 day, .5 sunset, .75 night). */
 float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));} float DK;/* set once at the top of main */
-/** The light net the waves throw on the bed: two slow copies of one picture, bright where both have a line. */
-float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.165;float t=uWaterTime,a=texture2D(uFroth,q+t*vec2(.012,.008)).a,b=texture2D(uFroth,vec2(q.y,-q.x)*.83+t*vec2(-.010,.012)).a;return min(a,b)*1.7+min(max(a,b),.4)*.34;}
+/** The light net the waves throw on the bed, as the surf has it (owner, Dec 24 2026: "needs to look like the surf"): one net of thin bent lines, pushed about by a slow second read. Two nets laid over each other left only blobs. */
+float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.27;float t=uWaterTime,g=texture2D(uFroth,vec2(q.y,-q.x)*.43+t*vec2(-.010,.012)).g,a=texture2D(uFroth,q+(g-.5)*vec2(.16,-.12)+t*vec2(.012,.008)).a;return smoothstep(.36,.72,a)*(.55+.7*g);}
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
-vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.26,.050,.030),vec3(.27,.062,.035),DK)*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.95,1.25),vec3(1.,.95,1.1),DK);}
+vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.26,.050,.030),vec3(.15,.062,.040),DK)*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.95,1.25),vec3(1.,.95,1.1),DK);}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
- vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=DK;return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.72,1.36,1.38),w));}
+ vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=DK;return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.60,1.44,1.95),w));}
 `;
 const BED_V=(floor:number)=>/* glsl */`
 uniform sampler2D uIsleTex;uniform vec4 uIsleBox;uniform float uIsle;varying vec3 vP;
@@ -144,18 +145,18 @@ uniform sampler2D uIsleTex,uReefMap,uSkin;uniform vec4 uIsleBox;uniform vec2 uRe
 void main(){DK=dusk();
  vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,0.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
  float d=f.r,h=min(RY-vP.y,.05+${floor.toFixed(2)}*(1.-exp(-max(d,0.)/3.4))),c=net(q)*smoothstep(.1,1.,h);
- vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*mix(.86,1.04,smoothstep(.25,.75,f.g*.55+f.b*.45));
+ vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*(vec3(1.10,1.,.90)+DK*vec3(.24,-.02,.14)),.7*smoothstep(.2,2.,h))*(.81+.16*f.g+.12*f.b);
  vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)});vec2 gx=dFdx(q),gy=dFdy(q);vec3 alb=sand;float on=0.;
  // the living rock of a patch (two reads, only there): crusts in two colours, small cups, an edge that breaks up into crumbs on the sand
  if(m.a>.02){vec4 w=textureGrad(uSkin,q*.13,gx*.13,gy*.13),w2=textureGrad(uSkin,q.yx*.36+.3,gx.yx*.36,gy.yx*.36);float a=m.a+(w.b-.5)*.62+(w2.a-.5)*.42;on=smoothstep(.32,.74,a);
-  vec3 turf=m.rgb/m.a*(.55+.95*w.a);turf=mix(turf,turf.gbr*.42+turf*vec3(1.05,.90,1.10),smoothstep(.40,.72,w2.b));turf*=.90+.42*w2.g*w2.a+.36*w.b;alb=mix(sand,turf,on*.94);}
+  vec3 turf=m.rgb/m.a*(.55+.95*w.a);turf=mix(turf,turf.gbr*.42+turf*vec3(1.05,.90,1.10),smoothstep(.40,.72,w2.b));turf*=.90+.42*w2.g*w2.a+.36*w.b;alb=mix(sand,turf,on*.94)*(1.-.42*min(m.a*2.,1.));/* the shade a garden stands in: without it the corals floated */}
  alb=mix(alb,uSf[2],.30*(1.-on)*smoothstep(2.4,.4,h));
- vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on),1.);
- col=under(col,vP,h);
+ vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on-.5*DK),1.);
+ col=under(col,vP,h)+DK*c*.05*uSf[7]*vec3(.82,1.,1.);/* the low sun's gold turned yellow green under turquoise: there the net is pale (owner's pictures, Dec 24 2026) */
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
  float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));/* no shade for a patch further out: it lay on the sand like a grey stain (Dec 24) */
  // at sunset the bare sand lay as a brown bar (at night a grey one) behind the waves: there it takes the sea's own pale colour too, the light net and the corals stay (Dec 24)
- col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));
+ col=mix(col,sea,max(smoothstep(5.,24.,k)*.92,(.66-.45*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;
@@ -174,13 +175,14 @@ uniform sampler2D uSkin;varying vec3 vP,vN,vC;varying vec4 vS;varying vec2 vT;
 void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  // the skin (one read, calm far off by its own small sizes): winding grooves on heads and fans, cups on plates and tubes, clouds of a second tone on all
  vec4 k=texture2D(uSkin,vS.xy,.4);float g=1.-vS.z*(1.-smoothstep(.22,.62,k.r))-vS.w*(.9-.9*k.g+.5*sin(length(vS.xy)*21.+k.b*5.));
- vec3 alb=vC*mix(vec3(.94,.80,1.02),vec3(1.10,1.14,.96),k.b);alb=mix(alb,vec3(1.,.90,.76),vT.x*.55);alb=mix(alb*vec3(.50,.36,.40),alb*1.24,g);
+ vec3 alb=vC*mix(vec3(.94,.80,1.02),vec3(1.10,1.14,.96),k.b);alb*=1.+DK*vec3(.12,-.14,.25);/* under a low sun gold went mustard */alb=mix(alb,vec3(1.,.90,.76),vT.x*.55);alb=mix(alb*vec3(.50,.36,.40),alb*1.24,g);
  // the light net the waves throw, on what looks up
  float t=uWaterTime,c=1.-abs(sin(vP.x*1.9+1.7*sin(vP.z*1.3+t*1.256637))*sin(vP.z*2.1+1.6*sin(vP.x*1.1-t*.942478)));c*=c;
  vec3 v=normalize(cameraPosition-vP);float f=1.-max(dot(n,v),0.);
- vec3 col=lamp(alb,n,uWaterDetail<.5?.12:c*c*max(n.y,0.)*.42,vT.y);col+=alb*uSf[2]*f*f*.35*vT.y;
+ vec3 col=lamp(alb,n,uWaterDetail<.5?.12:c*c*max(n.y,0.)*.66,vT.y);col+=alb*uSf[2]*f*f*.35*vT.y;
  col+=alb*alb*(vT.x+vS.z*.5)*max(uSf[12].x-.55,0.)*1.1;// at night the tips and the ridges keep a little light of their own
- gl_FragColor=vec4(under(col,vP,h*.32),1.);
+ // the water lies over the corals too, and more of it the further off they stand (they looked dry and pasted on, Dec 24)
+ col=under(col,vP,h*.48);gl_FragColor=vec4(mix(col,uSf[1],.22*smoothstep(14.,44.,distance(cameraPosition,vP))),1.);
  #include <colorspace_fragment>
 }`;
 /** The floor of the seven dive spots seen from above (divePreview.ts paints it on the corners: sand, reef, pitch lines, wreck). It still had the old
@@ -188,8 +190,8 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
 const SHOAL_V=`varying vec3 vP,vC;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vC=color;gl_Position=projectionMatrix*viewMatrix*p;}`;
 const SHOAL_F=LIGHT+/* glsl */`
 varying vec3 vP,vC;
-void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59);float h=max(RY-vP.y,0.),c=net(vP.xz)*smoothstep(.1,1.,h)*.72,on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333)))));
- vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*.90;
+void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59);float h=max(RY-vP.y,0.),c=mix(.16,net(vP.xz)*.72,smoothstep(75.,28.,distance(cameraPosition,vP)))*smoothstep(.1,1.,h)/* from far off the net repeated like fish scales */,on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333)))));
+ vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*(vec3(1.10,1.,.90)+DK*vec3(.24,-.02,.14)),.7*smoothstep(.2,2.,h))*.90;
  // what is painted keeps its own colour, a little rosier (a yellow or a green under water reads olive), and a stone its lit and its dark side
  vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));n*=n.y<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
  vec3 col=under(lamp(mix(sand*min(r,vec3(1.25)),own,on),normalize(mix(vec3(0.,1.,0.),n,on*.8)),c*(1.-.45*on),1.),vP,h);

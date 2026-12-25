@@ -5,7 +5,7 @@ import {comicFish} from '../comicReef';
 
 /**
  * Ambient sea life for the clear water window (Oct 19 2026, "I would like to see fish and other sea creatures moving").
- * Four tiny low-poly kinds, each ONE geometry (drawn as ONE InstancedMesh in clearWindow.ts): reef fish (~44 triangles), sea turtle
+ * Four tiny low-poly kinds, each ONE geometry (drawn as ONE InstancedMesh in clearWindow.ts): reef fish (~120 triangles), sea turtle
  * (seaTurtle.ts, ~440 triangles near / 160 / 31 far), jellyfish (~50), crab (~60). Facing -X (head), +Y up, centred on the origin, about 1 m long. Vertex colours are the paint
  * (pale belly, deeper back; the instance colour tints them); `aW` is the per-vertex motion weight the shader reads (tail / flippers /
  * tentacles / legs). Built on first use, a few hundred vertices in all. The fishing models (fishModels.ts) were too heavy for this
@@ -38,14 +38,24 @@ function build(p:Part){
  // aTw zeros: "not a turtle" for the turtle shader library when a material is shared (zoneLife.ts).
  g.setAttribute('aTw',new T.Float32BufferAttribute(new Float32Array(p.w.length*4),4));return g;
 }
+/** The reef fish (Dec 24 2026, the owner's picture: flat blue shapes with sharp corners): a rounded body of six rings with smooth light, a darker back, a pale belly, two bands, an eye, a forked tail and four fins.
+ *  About 120 triangles, 24 fish at most. Light greys only: the school's own colour is multiplied in. Head -X. */
+function reefFish(p:Part){
+ const R=[[-.42,.012,.010,-.01],[-.35,.075,.048,0],[-.21,.150,.085,.008],[-.02,.170,.092,.01],[.15,.105,.055,.006],[.28,.034,.018,0]],S=8,col=(x:number,k:number):Vec=>{const s=mix([1,1,1],[.52,.56,.66],Math.max(0,Math.min(1,k*.95+.42))),b=Math.max(0,1-Math.abs(x+.21)/.05,1-Math.abs(x-.10)/.06);return mix(s,[.20,.22,.32],Math.min(1,b)*.8);};
+ const at=(j:number,i:number)=>{const [x,h,w,y]=R[j],a=i/S*Math.PI*2,s=Math.sin(a),c=Math.cos(a),l=R[Math.max(0,j-1)],r=R[Math.min(R.length-1,j+1)],sl=(r[1]-l[1])/(r[0]-l[0]),n=new T.Vector3(-sl,s/1.0,c*h/w).normalize();return {v:[x,y+s*h,c*w] as Vec,n:[n.x,n.y,n.z] as Vec,c:col(x,s),w:Math.pow(Math.max(0,(x+.05)/.6),1.5)};};
+ const put=(...q:ReturnType<typeof at>[])=>{for(const o of q){p.pos.push(...o.v);p.nor.push(...o.n);p.col.push(...o.c);p.w.push(o.w);}};
+ for(let j=0;j<R.length-1;j++)for(let i=0;i<S;i++){const a=at(j,i),b=at(j+1,i),c=at(j+1,i+1),d=at(j,i+1);put(a,c,d);put(a,b,c);}
+ const fin:Vec=[.80,.83,.90],tip:Vec=[.55,.58,.70],leaf=(a:Vec,b:Vec,c:Vec,w:[number,number,number]=[0,0,0])=>{push(p,a,b,c,fin,tip,tip,w[0],w[1],w[2]);push(p,a,c,b,fin,tip,tip,w[0],w[2],w[1]);};
+ leaf([.25,.0,0],[.52,.19,0],[.41,.03,0],[.35,1,.7]);leaf([.25,0,0],[.41,.03,0],[.41,-.03,0],[.35,.7,.7]);leaf([.25,0,0],[.41,-.03,0],[.52,-.19,0],[.35,.7,1]);
+ leaf([-.18,.14,0],[-.02,.265,0],[.02,.16,0]);leaf([.02,.16,0],[-.02,.265,0],[.17,.09,0]);leaf([-.02,-.15,0],[.10,-.235,0],[.16,-.08,0]);
+ for(const s of [-1,1]){leaf([-.14,-.02,s*.085],[.02,-.03,s*.17],[.0,-.11,s*.13]);
+  const E:Vec=[-.315,.035,s*.063],ring=(r:number,z:number,c:Vec)=>{for(let i=0;i<6;i++){const q=(k:number):Vec=>[E[0]+Math.cos(k/6*Math.PI*2)*r,E[1]+Math.sin(k/6*Math.PI*2)*r,E[2]+s*z],m:Vec=[E[0],E[1],E[2]+s*(z+.006)];if(s>0)push(p,m,q(i),q(i+1),c,c,c,0,0,0);else push(p,m,q(i+1),q(i),c,c,c,0,0,0);}};ring(.024,.006,[.03,.03,.05]);}
+}
 export type CreatureKind='fish'|'turtle'|'jelly'|'crab';
 export function creatureGeometry(kind:CreatureKind):T.BufferGeometry{
  const p=part();
  if(kind==='fish'){
-  const back=rgb('#cfd8dc'),belly=rgb('#ffffff'),fin=rgb('#e6edf0');
-  blob(p,[.36,.17,.1],[-.06,0,0],back,belly,6,4);
-  tri2(p,[.28,0,0],[.52,.17,0],[.52,-.17,0],fin,[0,1,1]);
-  tri2(p,[-.12,.13,0],[.1,.13,0],[0,.3,0],fin);
+  reefFish(p);
  }else if(kind==='turtle'){
   return seaTurtleGeometry();// the realistic low-poly sea turtle (seaTurtle.ts: three LOD bands, posed in the shader by aTw)
  }else if(kind==='jelly'){
@@ -61,6 +71,6 @@ export function creatureGeometry(kind:CreatureKind):T.BufferGeometry{
  }
  const g=build(p);
  // Comic look: a readable two-tone fish with bars (bigger: it was a tiny grey shape from the play camera), smooth jelly and crab; same triangles.
- if(comicOn()){comicFish(g,kind==='fish'?1:0,true);if(kind==='fish')g.scale(1.35,1.5,1.35);}
+ if(comicOn()){if(kind==='fish')g.scale(1.2,1.2,1.2);else comicFish(g,0,true);}
  return g;
 }

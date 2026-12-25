@@ -54,6 +54,7 @@ ok('splash-downs: any knee-deep open water inside the flyable world, however far
 });
 
 ok('the probe asks distanceToLand at most 10 times a second and never on land',()=>{
+ W.SWIM_SEA.out=W.SWIM_RANGE;/* a wall at 60 m, as it was: its rules stay checked */try{
  let calls=0;const probe=W.createWaterProbe((x,z)=>{calls++;return Math.max(0,Math.hypot(x,z)-10);},(x,z)=>Math.hypot(x,z)<=10,()=>false);
  for(let i=0;i<600;i++)probe.sample(5,0,1/60);
  assert.equal(calls,0,'on land: no distance calls');assert.equal(probe.depth,0);assert.equal(probe.land,true);
@@ -70,9 +71,15 @@ ok('the probe asks distanceToLand at most 10 times a second and never on land',(
  // Right at the edge one exact call decides.
  probe.sample(69,0,1,true);const b2=calls;assert.equal(probe.allowed(70.5,0),false);assert.equal(probe.allowed(69.5,0),true);assert(calls>b2,'an exact call at the edge');
  probe.reset();assert.equal(probe.land,true);
+ }finally{W.SWIM_SEA.out=Infinity;}
 });
 
+ok('no wall in the open sea (Dec 24 2026, the owner got stuck 60 m out): only the edge of the map stops a swimmer',()=>{
+ assert.equal(W.SWIM_SEA.out,Infinity);const probe=W.createWaterProbe((x,z)=>Math.max(0,Math.hypot(x,z)-10),(x,z)=>Math.hypot(x,z)<=10,(x)=>x>400);
+ probe.sample(69,0,1,true);assert.equal(probe.allowed(70.5,0),true,'past 60 m: on');probe.sample(300,0,1,true);assert.equal(probe.allowed(301,0),true);assert.equal(probe.allowed(401,0),false,'the edge of the map');
+ const p={x:69,z:0},v={x:0,z:0};for(let i=0;i<600;i++)W.swimStep(p,v,{x:1,z:0},false,1/60,probe.allowed,()=>false,p.x-10);assert(p.x>69+W.SWIM_SPEED*8,'ten seconds at full speed: '+p.x.toFixed(1));});
 ok('the swim step: crawl SWIM_SPEED, Swim fast SWIM_SPRINT (4.8 / 8.2 since Oct 21 2026), momentum, the soft 60 m edge',()=>{
+ W.SWIM_SEA.out=W.SWIM_RANGE;try{
  const allowed=(x,z)=>Math.hypot(x,z)>10&&Math.hypot(x,z)<=70,land=(x,z)=>Math.hypot(x,z)<=10;
  const p={x:20,z:0},v={x:0,z:0};
  for(let i=0;i<300;i++)W.swimStep(p,v,{x:1,z:0},false,1/60,allowed,land,Math.hypot(p.x,p.z)-10);
@@ -94,6 +101,7 @@ ok('the swim step: crawl SWIM_SPEED, Swim fast SWIM_SPRINT (4.8 / 8.2 since Oct 
  p.x=10.5;p.z=0;v.x=-1;v.z=0;W.swimStep(p,v,{x:-1,z:0},false,.5,allowed,land,0);assert(p.x<10.5,'stepped toward the sand');
  // No allocation: the same objects, nothing returned but a number.
  assert.equal(typeof s,'number');
+ }finally{W.SWIM_SEA.out=Infinity;}
 });
 
 if(failed){console.log(`WATER_DEPTH_FAIL ${failed}`);process.exit(1);}

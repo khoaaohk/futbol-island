@@ -106,6 +106,12 @@ ok('no allocation per frame; Town wiring',()=>{
  const town=fs.readFileSync('components/Town.tsx','utf8');assert.match(town,/clearWin\.update\(dt,player\.root\.position\.x,player\.root\.position\.z,heat\.tier\+\(quality\.phone&&heat\.tier>=2\?1:0\),WATER_UNIFORMS\.uShore\.value,camera\);swimClear\.hideBed=clearWin\.strength>0;/);
  assert.match(town,/swimClear\.dispose\(\);clearWin\.dispose\(\);/);
 });
+ok('the reef fish (Dec 24 2026): rounded, small, every triangle faces outward, light greys for the school colour',()=>{
+ const C=load('lib/town/water/clearCreatures.ts'),g=C.creatureGeometry('fish'),p=g.getAttribute('position'),n=g.getAttribute('normal'),c=g.getAttribute('color');
+ const tris=p.count/3;assert(tris>=80&&tris<=140,'triangles '+tris);const A=new T.Vector3(),B=new T.Vector3(),D=new T.Vector3(),N=new T.Vector3();let bad=0,flat=0;
+ for(let i=0;i<p.count;i+=3){A.fromBufferAttribute(p,i);B.fromBufferAttribute(p,i+1).sub(A);D.fromBufferAttribute(p,i+2).sub(A);B.cross(D);if(B.length()<1e-7)continue;N.fromBufferAttribute(n,i);if(B.normalize().dot(N)<.2)bad++;}
+ assert.equal(bad,0,'triangles that face inward: '+bad);g.computeBoundingBox();const b=g.boundingBox;assert(b.max.x-b.min.x<1.25&&b.max.z-b.min.z>.15,'about a metre long, and it has a thickness');
+ for(const v of n.array)assert(Number.isFinite(v));for(let i=0;i<c.count;i++)assert(c.getX(i)<=1&&c.getX(i)>=0);});
 if(failed){console.log(`CLEAR_WINDOW_FAIL ${failed}`);process.exit(1);}
 ok('reef boost round every shore fishing spot: a clear pool at the float, denser coral round it, a hue family each',()=>{
  const cat=load('lib/town/fishing/fishCatalog.ts'),R=CW.REEF_BOOST;

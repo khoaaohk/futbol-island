@@ -43,6 +43,14 @@ void main(){float e=1./256.;vec2 u=vUv;float x=h(u+vec2(e,0.))-h(u-vec2(e,0.)),y
  float wide=noise(u+vec2(soft*.1),vec2(3.),53.)*.65+noise(u,vec2(7.),59.)*.35;
  o=vec4(.5+x*7.,.5+y*7.,soft,wide);}`;
 
+/** The island's sea: short round ripples. The surf's own picture (above) is drawn with long bent strokes for a tall wave face; round a swimmer those read as hair, streaks or smudges (owner, Dec 24 2026). */
+const RIPPLE_SEA = `${HEAD}
+${RIPPLE_SOFT}float h(vec2 u){vec2 w=vec2(soft_(u,vec2(3.),1.),soft_(u,vec2(3.),31.))-.5;vec2 b=u+w*.02;return (soft_(b,vec2(6.,6.),5.)*.5+soft_(b,vec2(13.,13.),9.)*.26+soft_(b,vec2(27.,27.),19.)*.12)*1.00;}
+void main(){float e=1./256.;vec2 u=vUv;float x=h(u+vec2(e,0.))-h(u-vec2(e,0.)),y=h(u+vec2(0.,e))-h(u-vec2(0.,e));
+ float soft=noise(u,vec2(5.),41.)*.5+noise(u,vec2(11.),43.)*.3+noise(u,vec2(23.),47.)*.2;
+ float wide=noise(u+vec2(soft*.1),vec2(3.),53.)*.65+noise(u,vec2(7.),59.)*.35;
+ o=vec4(.5+x*7.,.5+y*7.,soft,wide);}`;
+
 const SKIN = `${HEAD}${RIPPLE_SOFT}
 float rope(float n,float w){return 1.-smoothstep(0.,w,abs(n-.5));}
 float h(vec2 u){vec2 w=vec2(soft_(u,vec2(2.),61.),soft_(u,vec2(3.,2.),67.))-.5,w2=vec2(soft_(u+w*.2,vec2(5.),71.),soft_(u,vec2(5.),73.))-.5;vec2 a=u+w*vec2(.30,.22)+w2*vec2(.09,.05);
@@ -99,7 +107,7 @@ export function paintSea(renderer: T.WebGLRenderer) {
   const ripple = target(256), bed = target(512), cam = new T.Camera(), geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); let gone = false;
   const softly = async () => {
     const step = (fs: string, top: number) => { const mat = new T.RawShaderMaterial({ uniforms: { uTop: { value: top } }, glslVersion: T.GLSL3, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, transparent: top > 0 }), scene = new T.Scene(), tri = new T.Mesh(geo, mat); tri.frustumCulled = false; scene.add(tri); return { mat, scene }; };
-    const jobs = [[ripple, step(RIPPLE, 0)], [bed, step(REEF, 0)], [bed, step(REEF, 1)]] as const, was = renderer.getRenderTarget(), auto = renderer.autoClear;
+    const jobs = [[ripple, step(RIPPLE_SEA, 0)], [bed, step(REEF, 0)], [bed, step(REEF, 1)]] as const, was = renderer.getRenderTarget(), auto = renderer.autoClear;
     renderer.setRenderTarget(bed); const built = jobs.map(([, j]) => renderer.compileAsync(j.scene, cam)); renderer.setRenderTarget(was); await Promise.all(built);
     for (const [to, j] of jobs) { if (gone) break; const now = renderer.getRenderTarget(); renderer.autoClear = false; renderer.setRenderTarget(to); renderer.render(j.scene, cam); renderer.setRenderTarget(now); renderer.autoClear = auto; await new Promise(go => setTimeout(go, 0)); }
     for (const [, j] of jobs) j.mat.dispose();
