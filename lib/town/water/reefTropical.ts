@@ -178,12 +178,12 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
 const SHOAL_V=`varying vec3 vP,vC;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vC=color;gl_Position=projectionMatrix*viewMatrix*p;}`;
 const SHOAL_F=LIGHT+/* glsl */`
 varying vec3 vP,vC;
-void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59);float h=max(RY-vP.y,0.),c=net(vP.xz)*smoothstep(.1,1.,h)*.72,on=smoothstep(.10,.34,length(r-vec3(dot(r,vec3(.3333)))));
+void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59);float h=max(RY-vP.y,0.),c=net(vP.xz)*smoothstep(.1,1.,h)*.72,on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333)))));
  vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*vec3(1.10,1.,.90),.7*smoothstep(.2,2.,h))*.90;
  // what is painted keeps its own colour, a little rosier (a yellow or a green under water reads olive), and a stone its lit and its dark side
  vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));n*=n.y<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
  vec3 col=under(lamp(mix(sand*min(r,vec3(1.25)),own,on),normalize(mix(vec3(0.,1.,0.),n,on*.8)),c*(1.-.45*on),1.),vP,h);
- gl_FragColor=vec4(mix(col,uSf[2],(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-.75*on)*min(h,1.)),1.);
+ gl_FragColor=vec4(mix(col,uSf[2],(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-.45*on)*min(h,1.)),1.);
  #include <colorspace_fragment>
 }`;
 /** The small animals keep their loops (clearWindow.ts LIFE_GLSL); their light is this file's: clear two-tone bodies, no veil. */
