@@ -1,6 +1,6 @@
 /** A green sea turtle, 1.3 m from beak to tail: a few slow wing beats of the front flippers, then a long glide; it looks at you as it passes.
  *  Football idea (AGENTS.md): it saves its strength between strokes, as a midfielder walks when the ball is far and bursts when it counts. */
-import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3,once,len} from './kit';
+import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type Mover,type V3,once,len} from './kit';
 // z, half width, height of the dome, depth of the belly plate, squareness, axis
 const SHELL=[[.545,.012,.008,.008,1],[.515,.15,.04,.045,.96],[.42,.30,.115,.085,.94],[.27,.405,.180,.105,.93],[.07,.445,.218,.110,.93],[-.13,.422,.212,.108,.93],[-.31,.352,.170,.098,.94],[-.45,.240,.110,.078,.95],[-.555,.105,.05,.045,.97],[-.60,.012,.008,.008,1]] as const;
 const HEAD=[[.36,.105,.075,.085,1,-.015],[.50,.092,.078,.082,1,.0],[.62,.094,.088,.080,1,.022],[.72,.112,.108,.086,.95,.038],[.81,.112,.106,.086,.93,.040],[.885,.090,.082,.078,.92,.034],[.94,.056,.046,.064,.92,.022],[.968,.022,.016,.036,1,.006],[.972,.002,.002,.004,1,-.004]] as const;
@@ -53,7 +53,7 @@ else{// skin: dark plates with pale lines between, big ones on the crown and alo
  if(head){a=mix(a,mix(a*.55+.25*pale,${col('#8a7338')},.4),smoothstep(.885,.925,P.z)*.8);// the horn of the beak, the mouth, the nostrils
   float my=-.012+.16*(.95-P.z)*(.95-P.z)*4.*.25+.010*smoothstep(.90,.79,P.z);a=mix(a,vec3(.035,.026,.012),lfLine(P.y,my,.0045)*smoothstep(.785,.80,P.z)*step(.004,abs(P.x))*.9);a=mix(a,vec3(.02),smoothstep(.009,.004,length(vec2(abs(P.x)-.018,P.y-.052)))*step(.9,P.z));}
  wet=.35;}`;
-export function createTurtle(o:LifeOptions&{/** Half size of the round it swims (m). */range?:number}):Life{
+export function createTurtle(o:LifeOptions&{/** Half size of the round it swims (m). */range?:number;/** Something else moves it (the Current): sets where it is and how it lies, gives its size (1 = its own, below 0 = it swims by itself). */carry?:(i:number,t:number,dt:number,m:Mover)=>number}):Life{
  const n=o.n??1,tier=o.tier??0,at=o.at??[0,-4,0],R=o.range??9,size=o.scale??1.05,floor=o.floor??(()=>-1e3),seed=o.seed??1;
  const h=herd({name:'turtle',built:once('turtle',turtleModel),material:lifeMaterial(o.U,{name:'turtle',pose:POSE,paint:PAINT,step:.006}),n,U:o.U,tier,r:1.1*size});
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*3)*6.283;return {m:mover(at[0]+Math.cos(a)*R*.8,at[1],at[2]+Math.sin(a)*R*.8,a+Math.PI),a,q:0,amp:1,left:3+i,look:0,nod:0,up:0,wait:0,s:seed+i};});
@@ -63,10 +63,10 @@ export function createTurtle(o:LifeOptions&{/** Half size of the round it swims 
    if(c.wait>0){c.wait-=dt;if(c.wait<=0)c.left=2+Math.floor(hash(t+c.s)*3);}else{c.q+=dt*TURTLE.stroke*(d<2.2?1.35:1);if(c.q>6.2832){c.q-=6.2832;if(--c.left<=0)c.wait=2.2+hash(t*.7+c.s)*2.4;}}
    c.amp+=((c.wait>0?.10:1)-c.amp)*(1-Math.exp(-dt*(c.wait>0?1.5:2.6)));
    // round its home, a little up and down; gently round a swimmer who is in the way
-   c.a+=dt*.55/R;let tx=at[0]+Math.cos(c.a*2.0+c.s)*R,tz=at[2]+Math.sin(c.a*2.0+c.s)*R*.8,ty=at[1]+Math.sin(t*.11+c.s)*1.1;
+   const own=o.carry?o.carry(i,t,dt,m):-1;if(own<0){c.a+=dt*.55/R;let tx=at[0]+Math.cos(c.a*2.0+c.s)*R,tz=at[2]+Math.sin(c.a*2.0+c.s)*R*.8,ty=at[1]+Math.sin(t*.11+c.s)*1.1;
    const near=1-ease(1.4,3.4,d);if(near>0){const w=near*5/Math.max(d,.3);tx-=dx*w;tz-=dz*w;ty+=near*1.2;}
    const low=floor(m.x,m.z)+.7;ty=Math.min(-.7,Math.max(ty,low+.2));
-   const push=.42+.42*c.amp*(.6+.4*Math.max(0,-Math.cos(c.q)));steer(m,tx,ty,tz,push*size,.42,.75,dt);aside(m,dx,dy,dz,d,1.2,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));
+   const push=.42+.42*c.amp*(.6+.4*Math.max(0,-Math.cos(c.q)));steer(m,tx,ty,tz,push*size,.42,.75,dt);aside(m,dx,dy,dz,d,1.2,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));}
    const see=(1-ease(3.5,8,d))*TURTLE.look,b=wrap(Math.atan2(dx,dz)-m.yaw),k=1-Math.exp(-dt*2);c.look+=((Math.abs(b)<2.2?clamp(b,-1,1)*see:0)-c.look)*k;c.nod+=(clamp(dy/Math.max(d,.5),-1,1)*see*.8-m.pitch*.3-c.nod)*k;c.up=.03*c.amp*Math.sin(c.q+.6);
-   h.put(i,m.x,m.y-c.up,m.z,m.pitch+.05*c.amp*Math.sin(c.q+1.9),m.yaw,m.roll,size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;}
+   h.put(i,m.x,m.y-c.up,m.z,m.pitch+.05*c.amp*Math.sin(c.q+1.9),m.yaw,m.roll,own<0?size:size*own);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;}
   h.show();}};}

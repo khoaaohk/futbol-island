@@ -12,12 +12,13 @@ export const SEATS:Record<EyeView,Seat>={behind:{turn:0,dist:5.6,up:1.20,me:.20,
 export const OFF_WALL=.72;
 const soft=(x:number)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 export function createCurrentEye(camera:T.PerspectiveCamera,ride:Ride){
- const at=new T.Vector3(),look=new T.Vector3(),up=new T.Vector3(),me=new T.Vector3(),m=new T.Matrix4(),q=new T.Quaternion(),r=ride.state,now:Seat={...SEATS.behind},f=ride.frame;let w=0,wv=0,u=0,v=0,turned=0,tilted=0,bank=0,side=1,first=true;
+ const at=new T.Vector3(),look=new T.Vector3(),up=new T.Vector3(),me=new T.Vector3(),m=new T.Matrix4(),q=new T.Quaternion(),r=ride.state,now:Seat={...SEATS.behind},f=ride.frame;let w=0,wv=0,u=0,v=0,turned=0,tilted=0,bank=0,side=1,first=true,/** The width of the sea's own lens (it sets it only when it changes), and what was made of it here. */base=0,mine=-1;
+ const back=()=>{w=wv=0;first=true;if(mine>=0&&camera.fov===mine){camera.fov=base;camera.updateProjectionMatrix();}mine=-1;};
  const E=(a:number,b:number,k:number,dt:number)=>a+(b-a)*(1-Math.exp(-dt*k));
- return{/** 0 = the sea's own eye .. 1 = the tunnel's. */get share(){return w;},cut(){w=wv=0;first=true;},/** At once, all of it (pictures and tests). */set(k:number){w=k;wv=0;first=true;},
+ return{/** 0 = the sea's own eye .. 1 = the tunnel's. */get share(){return w;},cut:back,/** At once, all of it (pictures and tests). */set(k:number){w=k;wv=0;first=true;},
   /** After the sea's own eye has set the camera. `tilt`, `turn` = where the look-round finger points; `big` = in the submarine. true = the lens is (partly) here. */
   frame(dt:number,view:EyeView,x:number,y:number,z:number,turn:number,tilt:number,big:number,upright:number,reduced:boolean){
-   const to=r.mode===1?1:0,k=to?3.1:2.9,e=Math.exp(-k*dt),d=w-to,t=(wv+k*d)*dt;wv=(wv-k*t)*e;w=to+(d+t)*e;if(!to&&w<.002){w=wv=0;first=true;return false;}if(to&&w>.9995)w=1;
+   const to=r.mode===1?1:0,k=to?3.1:2.9,e=Math.exp(-k*dt),d=w-to,t=(wv+k*d)*dt;wv=(wv-k*t)*e;w=to+(d+t)*e;if(!to&&w<.002){back();return false;}if(to&&w>.9995)w=1;
    const S=SEATS[view],c=first?99:4.2;/* from the side: the side with more room */if(r.u>1.3)side=-1;else if(r.u<-1.3)side=1;now.turn=E(now.turn,S.turn*side,first?99:2.6,dt);now.dist=E(now.dist,S.dist*(1+.42*big*(S.dist>0?1:0)),c,dt);now.up=E(now.up,S.up+.35*big,c,dt);now.me=E(now.me,S.me,c,dt);now.on=E(now.on,S.on,c,dt);now.fov=E(now.fov,S.fov+(S.tall-S.fov)*upright,c,dt);
    u=E(u,r.u,first?99:7,dt);v=E(v,r.v,first?99:7,dt);turned=E(turned,turn,first?99:9,dt);tilted=E(tilted,tilt,first?99:9,dt);
    const g=reduced?0:Math.max(-.40,Math.min(.40,r.bend*r.ds*r.ds*.040+(r.u-u)*.05));bank=E(bank,g,first?99:2.2,dt);first=false;
@@ -25,5 +26,5 @@ export function createCurrentEye(camera:T.PerspectiveCamera,ride:Ride){
    at.set(f.x+f.sx*pu+f.ux*pv,f.y+f.uy*pv,f.z+f.sz*pu+f.uz*pv);const own=soft((1.6-now.dist)/2),aside=soft(Math.abs(turned)/1.1)*(1-own);me.set(x,y+.12+.2*big,z);ride.at(r.s+now.on*Math.cos(a));look.set(f.x+(f.sx*u+f.ux*v)*.45,f.y+f.uy*v*.45,f.z+(f.sz*u+f.uz*v)*.45);look.y+=Math.sin(tip)*now.on*.8;look.lerp(me,now.me+(1-now.me)*aside);
    if(own>0){/* out of your own eyes: it turns on the spot */ride.at(s);const c=Math.cos(turned)*now.on,q=-Math.sin(turned)*now.on;me.set(at.x+f.tx*c+f.sx*q,at.y+f.ty*c+Math.sin(tip)*now.on,at.z+f.tz*c+f.sz*q);if(Math.abs(turned)<.02)me.lerp(look,1-Math.abs(turned)/.02);look.lerp(me,own);}
    ride.at(r.s);const b=bank;if(reduced)up.set(0,1,0);else up.set(f.ux*Math.cos(b)+f.sx*Math.sin(b),f.uy*Math.cos(b),f.uz*Math.cos(b)+f.sz*Math.sin(b));m.lookAt(at,look,up);q.setFromRotationMatrix(m);
-   camera.position.lerp(at,w);camera.quaternion.slerp(q,w);camera.fov+=(now.fov-camera.fov)*w;camera.updateProjectionMatrix();return true;}};}
+   camera.position.lerp(at,w);camera.quaternion.slerp(q,w);if(camera.fov!==mine)base=camera.fov;mine=base+((reduced?base:now.fov)-base)*w;camera.fov=mine;camera.updateProjectionMatrix();return true;}};}
 export type CurrentEye=ReturnType<typeof createCurrentEye>;

@@ -19,11 +19,11 @@ function shape(){const p:number[]=[],n:number[]=[],part:number[]=[],ix:number[]=
  for(let i=0;i<m;i++){const fish=i>=LIFE.bubbles,f=i-LIFE.bubbles,shoal=Math.floor(f/6);/* the fish go in small groups */A[i*4]=fish?hash(shoal,1)+.055*(hash(i,2)-.5):hash(i,1);A[i*4+1]=fish?hash(shoal,3)*.62-.06+.13*(hash(i,4)-.5):hash(i,3);A[i*4+2]=fish?.50+.30*hash(i,5):.22+.72*Math.sqrt(hash(i,5));A[i*4+3]=fish?2:i&1;B[i*4]=fish?.44+.34*hash(i,6):.028+.05*hash(i,6)**2;B[i*4+1]=hash(i,7);B[i*4+2]=fish?(shoal%4+.5)/4:hash(i,8);B[i*4+3]=.7+.6*hash(i,9);}
  g.setAttribute('iA',new T.InstancedBufferAttribute(A,4));g.setAttribute('iB',new T.InstancedBufferAttribute(B,4));g.instanceCount=m;return g;}
 const VERT=/* glsl */`${PIPE}
-attribute vec4 iA,iB;attribute vec3 aN;attribute float aPart;uniform vec3 uRun;uniform vec4 uDraw;varying vec3 vN,vP;varying vec4 vK;varying vec2 vQ;
+attribute vec4 iA,iB;attribute vec3 aN;attribute float aPart;uniform vec3 uRun,uDiver;uniform vec4 uDraw;varying vec3 vN,vP;varying vec4 vK;varying vec2 vQ;
 void main(){float fish=step(1.5,iA.w),W=fish>.5?${LIFE.far[2].toFixed(1)}:${LIFE.far[0].toFixed(1)},d=(fract(iA.x+(iA.w<.5?uRun.x:iA.w<1.5?uRun.y:uRun.z))-.5)*W,s=uAt.x+d,t=uAt.z;vec4 A=ringAt(s,0),B=ringAt(s,1);
  vec3 to=normalize(B.xyz),side=normalize(vec3(-to.z,0.,to.x)),up=cross(side,to);float a=6.2831853*iA.y+(fish>.5?.22*sin(t*.5*iB.w+iB.y*6.3):.5*t*(iB.w-1.)+.034*6.28*d),r=A.w*iA.z,live=B.w*(1.-smoothstep(.36,.49,abs(d)/W));
  vec3 P=A.xyz+(cos(a)*side+sin(a)*up)*r;P+=up*fish*.18*sin(t*1.3*iB.w+iB.y*9.);vec3 p=position;vQ=p.xy;vK=vec4(fish,iB.y,iB.z,p.z);vN=vec3(0.,1.,0.);
- if(fish>.5){float z=.5-p.z,w=sin(t*13.*iB.w+iB.y*20.-z*5.)*.17*z*z;vN=normalize(side*aN.x+up*aN.y+to*(aN.z+.25*w));P+=(side*(p.x+w)+up*p.y+to*p.z)*(iB.x*live*(1.-aPart));}
+ if(fish>.5){vec3 e=uDiver-cameraPosition,c=P-cameraPosition;live*=smoothstep(.60,1.35,length(c-e*clamp(dot(c,e)/max(dot(e,e),.01),0.,1.15)));float z=.5-p.z,w=sin(t*13.*iB.w+iB.y*20.-z*5.)*.17*z*z;vN=normalize(side*aN.x+up*aN.y+to*(aN.z+.25*w));P+=(side*(p.x+w)+up*p.y+to*p.z)*(iB.x*live*(1.-aPart));}
  else{vec3 V=normalize(cameraPosition-P),x=normalize(cross(to,V)+1e-4);P+=(x*p.x*iB.x+to*p.y*(iB.x+uDraw.x*iB.w))*live*aPart;}
  vP=P;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 const FRAG=/* glsl */`precision highp float;varying vec3 vN,vP;varying vec4 vK;varying vec2 vQ;uniform vec3 uSunDir,uFoam,uCore,uHalo,uBody;uniform vec4 uFeel,uDraw;uniform float uDim;

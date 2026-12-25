@@ -11,6 +11,7 @@ import {POOLS} from './currentLine';
 import {createCurrentLook} from './currentLook';
 import {createRide,type RideInput,type RideSpot} from './currentRide';
 import type {EyeView} from './isleViews';
+import {createTurtle} from './life/turtle';
 import type {SwimState} from './swim';
 import type {HourMix,WaterUniforms} from './water';
 export type CurrentEvent='stream-in'|'stream-out'|'stream-pool';
@@ -19,15 +20,18 @@ export type CurrentHost={renderer:T.WebGLRenderer;scene:T.Scene;camera:T.Perspec
 /** Further from the ring than this nothing of it can be seen (m); from here to the next mouth the sea outside shows through it. */
 const FAR=74,OPEN=62;
 export function* currentSteps(h:CurrentHost){
- const look=createCurrentLook(h.renderer,h.U,h.tier);yield;look.paint();yield;const life=createCurrentLife(look.shared);yield;
+ const look=createCurrentLook(h.renderer,h.U,h.tier);yield;look.paint();yield;const life=createCurrentLife(look.shared);yield;let mates:ReturnType<typeof createTurtle>|null=null;
  const {S,H,camera,reduced}=h,group=new T.Group(),ride=createRide({floor:h.floor,push:h.push,edge:h.edge},e=>{if(e==='in')bring();h.on(('stream-'+e) as CurrentEvent);},reduced),eye=createCurrentEye(camera,ride),r=ride.state,L=ride.ring.length,spot:RideSpot={s:0,u:0,v:0,off:99,wide:4.5,bend:0,flow:0},ways=new T.Vector3(),mouth={on:0,back:0},own=look.own;
  group.name='current';group.add(look.wall,look.far,look.skin,life.mesh);group.visible=false;for(const m of group.children)m.layers.enable(1);
+ /* two sea turtles ride along: you catch up with them, they stay ahead of you, and before a mouth they are off again */
+ let lead=0,size=0;if(h.tier<2){mates=createTurtle({U:h.U,tier:h.tier,n:2,scale:1.12,seed:5,carry:(i,t,_dt,m)=>{const e=ride.at(spot.s+lead+(i?4.4:0)+1.3*Math.sin(t*.37+i*1.9)),a=(i?-.42:2.62)+.5*Math.sin(t*(i?.29:.21)+i),q=e.wide*(i?.50:.53),u=Math.cos(a)*q,v=Math.sin(a)*q;m.x=e.x+e.sx*u+e.ux*v;m.y=e.y+e.uy*v;m.z=e.z+e.sz*u+e.uz*v;
+   const w=(i?.29:.21)*.5*Math.cos(t*(i?.29:.21)+i),z=i&&!reduced?Math.max(0,(t*.085%1-.8)/.2):0,/* the small one turns a somersault now and then */flip=z*z*(3-2*z)*Math.PI*2;m.yaw=Math.atan2(e.tx,e.tz)+w*Math.sin(a)*.9;m.pitch=Math.asin(e.ty)+w*Math.cos(a)*.9+.05*Math.sin(t*.7+i);m.roll=(reduced?0:e.bend*7)+.14*Math.sin(t*.43+i)+flip;m.turn=w;return size*(i?.62:1);}});mates.group.name='current-mates';mates.group.traverse(o=>o.layers.enable(1));mates.group.visible=false;group.add(mates.group);yield;}
  let way='',share=0,sealed=false,told:HourMix={from:'day',to:'day',k:-1},reef=0,pace=0;
  /** What rides along is drawn when the sea outside is not (veils that are switched off stay off). */
  function bring(){for(const o of h.with())o?.traverse(q=>{q.layers.mask=q.layers.mask&1?3:0;});}
  const seal=(v:boolean)=>{if(v===sealed)return;sealed=v;if(v)bring();camera.layers.set(v?1:0);};
  return{group,look,life,ride,eye,state:r,
-  /** 1 = it carries you, 2 = you glide out of it. */get mode(){return r.mode;},get boost(){return r.mode===1?r.boost:0;},/** You are in the tunnel and nothing of the sea outside is drawn. */get sealed(){return sealed;},/** 0..1: how much the tunnel is round the lens. */get inside(){return share;},
+  /** 1 = it carries you, 2 = you glide out of it. */get mode(){return r.mode;},get boost(){return r.mode===1?r.boost:0;},/** You are in the tunnel and nothing of the sea outside is drawn. */get sealed(){return sealed;},/** 0..1: how much the tunnel is round the lens. */get inside(){return share;},/** Metres from the lens to the middle of the nearest stream. */get off(){return spot.off;},
   /** Before the swim and the submarine: true = it moves you now. */
   step(dt:number,i:RideInput,travel:string):boolean{const sub=H.mode==='sub',b=sub?H:S;if(travel!==way){way=travel;if(r.mode)ride.drop();}
    const x=b.x,y=b.y,z=b.z,wing=S.wing>.5;if(!ride.step(dt,i,b,sub?1.35:wing?1.5:.5,sub?8:4.3+1.7*S.jet+8.7*S.wing,sub||H.mode==='swim'&&S.under>.55&&!S.air))return false;
@@ -44,11 +48,12 @@ export function* currentSteps(h:CurrentHost){
    // the wall closes round you once the lens is in it, and opens before the lens goes out through it
    const to=r.mode===1&&room>.25&&eye.share>.35?1:0;share=room<=0?0:Math.max(0,Math.min(1,share+(to?dt/.62:-dt/.34)));const F=own.uFeel.value,k=share*share*(3-2*share);F.x=k;
    const g=h.floor(at.x,at.z);reef+=(Math.max(0,Math.min(1,1-(at.y-at.wide-g-2)/11))-reef)*(1-Math.exp(-dt*1.6));F.w=reef;F.z=Math.max(0,Math.min(.9,(-at.y-7.5)*.055));
-   look.wall.visible=k>0;look.far.visible=k<1;look.skin.visible=in_<.15||!stream;seal(k>=1&&eye.share>=1&&Math.min(mouth.on,mouth.back)>OPEN);
-   if(k>=1&&!sealed)look.far.visible=true;pace+=((r.mode===1?r.ds:0)-pace)*(1-Math.exp(-dt*4));life.place(spot.s,t,pace,reduced);},
+   seal(k>=1&&eye.share>=1&&Math.min(mouth.on,mouth.back)>OPEN);
+   if(mates){const on=sealed&&mouth.on>OPEN+34;if(size<=0)lead=on?52:0;else lead+=on?(9.2-lead)*(1-Math.exp(-dt*.75)):dt*26;size=Math.max(0,Math.min(1,size+(sealed?dt/.5:-dt/.12)));mates.group.visible=size>0;if(size>0)mates.update(t,dt,S);}
+   look.wall.visible=k>0;look.far.visible=!sealed&&size<=0;look.skin.visible=in_<.15||!stream;pace+=((r.mode===1?r.ds:0)-pace)*(1-Math.exp(-dt*4));life.place(spot.s,t,pace,reduced);},
   /** Pictures and tests: you ride here at once, with all of it round you. */
   board(s:number,u=0,v=0){const a=ride.at(s),b=H.mode==='sub'?H:S;b.x=a.x+a.sx*u+a.ux*v;b.y=a.y+a.uy*v;b.z=a.z+a.sz*u+a.uz*v;b.yaw=Math.atan2(a.tx,a.tz);b.pitch=b.roll=b.yawV=0;S.x=b.x;S.y=b.y;S.z=b.z;S.yaw=b.yaw;S.under=1;ride.put(s,u,v);eye.set(1);share=1;bring();},
   /** Let go at once: you go up to the island, or you are put somewhere else. */
   drop(){if(r.mode)ride.drop();eye.cut();share=0;seal(false);},
-  dispose(){seal(false);h.scene.remove(group);look.dispose();life.dispose();}};}
+  dispose(){seal(false);h.scene.remove(group);look.dispose();life.dispose();mates?.dispose();}};}
 export type Current=ReturnType<typeof currentSteps> extends Generator<void,infer C>?C:never;
