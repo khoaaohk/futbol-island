@@ -179,7 +179,7 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
 const SHOAL_V=`varying vec3 vP,vC;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vC=color;gl_Position=projectionMatrix*viewMatrix*p;}`;
 const SHOAL_F=LIGHT+/* glsl */`
 varying vec3 vP,vC;
-void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59);float h=max(RY-vP.y,0.),c=net(vP.xz)*smoothstep(.1,1.,h)*.72,on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333)))));
+void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59);float h=max(RY-vP.y,0.),c=mix(.16,net(vP.xz)*.72,smoothstep(75.,28.,distance(cameraPosition,vP)))*smoothstep(.1,1.,h)/* from far off the net repeated like fish scales */,on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333)))));
  vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*(vec3(1.10,1.,.90)+DK*vec3(.24,-.02,.14)),.7*smoothstep(.2,2.,h))*.90;
  // what is painted keeps its own colour, a little rosier (a yellow or a green under water reads olive), and a stone its lit and its dark side
  vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));n*=n.y<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
