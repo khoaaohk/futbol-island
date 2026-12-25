@@ -8284,3 +8284,9 @@ New work on the CPU: while the eye travels, the pieces are dealt anew every 7 m 
 - **Tried and taken back**: a crust that goes soft on a wall you look along from less than 6.5 m (`969904f29`): rounder pebbles beside the lens on a wide screen. Taken back because the price came out at 1.06 and 1.08; the same measurement then gave 1.05 without it, so its price is not proven either way.
 - **Still there**: long pebbles on a wall right beside the lens on desktop; a rare long picture on the way down (up to 15 ms, 23 in one trace run; before up to 21); on the way up some whole-page styles of 900 elements (2.6 to 4.8 ms each) from `:has` rules outside the sea; the yellow coral at the front of the Kelp Forest is mustard at sunset; shallow sand by day keeps a touch of green; Long Canyon and the plains are mostly bare sand; night is dark away from lamps.
 - None of this has been measured on an iPhone.
+
+## Ocean at night, clear turquoise at sunset, coloured corals (Dec 25 2026, inside `sea_surf`)
+- **Implementation.** `NIGHT_TONE` in `lib/graphics/seaSurfText.ts` does for the night what `DUSK_TONE` does for the sunset: the sea shone in daylight blue under a dark sky. The mirror's light counts for faces turned away from the sun as well (`abs`), so the sunset lies on the water in every direction. The sun and moon path has wide soft edges near the eye. In the strip by the sand a ripple only adds light: taking turquoise away left brown.
+- **Corals.** Slot 14 of the colour table is the corals' tone of the hour. It is filled LAST: until then the slot holds the sky from which the mirrored sky (19) is mixed. Filled earlier it leaked there as milky streaks; `tests/sea-surf.cjs` checks it.
+- **Cost, by the estimator, against the round before:** corals 217 to 214, far 1067 to 1064, by the shore 1329 to 1326. No new texture read, pass or draw; limits unchanged.
+- **Not known.** Not measured on an iPhone.
