@@ -96,6 +96,7 @@ void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004|
  // froth: a torn thread on the lip as it goes over, pours down the face in tongues, then the whole bank is closed froth; behind it stays on the water, opens and thins
  float reachd=clamp((br+.55+1.1*(st.g-.5))*.85,0.,1.),pour=smoothstep(1.04-1.3*reachd,1.14-1.3*reachd,y+.30*(fo.g-.5))*lip,old=smoothstep(2.,7.,br),
  back=(1.-front)*bank*exp(min(x,0.)*mix(.45,.8,old)),life=clamp(max(max(front*max(pour,bank*(1.-.30*old)),back*(.98-.25*old))*(.35+.65*vB.w),.86*lip*smoothstep(.84,1.,y)*step(-.7,br)),0.,1.);
+ /* heaps and gaps along the coast, never closed froth from end to end: from above it was one hard white stripe (owner, Dec 24 2026) */life=min(life*(.42+.72*smoothstep(.30,.68,.65*st.r+.35*f2.g)),.9);
  float foam=smoothstep(1.-life,1.06-life+.05,fo.r*.80+.20*f2.r)*smoothstep(.02,.2,life);
  // light on the froth: heaps on heaps, the sun's side of the bank, the blue shade under its brow and at its foot
  float heap=.55*fo.b+.45*f2.b+.35*(fo.g-.5),lit=smoothstep(.12,.92,heap*.95+.42*sun+.22*y-.30);vec3 w=mix(uSf[18],uSf[7],lit);
