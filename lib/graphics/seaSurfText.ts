@@ -31,9 +31,9 @@ export const SEA_UNDER={mode:'day' as 'day'|'sunset'|'night',ahead:{day:'#119bbf
 let veil:HTMLStyleElement|null=null;
 function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode==='night'?mode:'day';if(typeof document==='undefined'||!document.head)return;if(!veil){veil=document.createElement('style');document.head.append(veil);}veil.textContent=`.water-under{background-color:${U.ahead[U.mode]}!important}`;}
 /** Sunset on the island's wide shelf: the surf's own colours, taken down to what its pictures measure close by (owner, Dec 24 2026: "too bright on sunset"; the surf's water is darkened by its waves' own shade, a flat shelf is not). [colour, r, g, b] */
-export const DUSK_TONE:readonly (readonly [number,number,number,number])[]=[[0,.80,.72,.74],[1,.30,.42,.54],[2,.36,.64,.61],/* the beach's own sand, and the strip that lies on it */[9,.66,.57,.66],[20,.31,.515,.57],[21,.245,.49,.555],/* the froth takes the sky's rose: pure white stood out like paper */[7,.86,.56,.56],[18,.95,.74,.84]];
+export const DUSK_TONE:readonly (readonly [number,number,number,number])[]=[[0,.80,.72,.74],[1,.30,.42,.54],[2,.33,.585,.57],/* the beach's own sand, and the strip that lies on it */[9,.66,.57,.66],[20,.31,.515,.57],[21,.225,.45,.515],/* the froth takes the sky's rose: pure white stood out like paper */[7,.86,.56,.56],[18,.95,.74,.84]];
 /** The same for the night (owner, Dec 24 2026: water and sky must match by day, at sunset and at night): it shone in daylight blue under a dark sky. Moonlit indigo, a swimmer and the corals still seen. */
-export const NIGHT_TONE:readonly (readonly [number,number,number,number])[]=[[0,.42,.30,.42],[1,.30,.17,.33],[2,.30,.145,.29],[7,.42,.44,.60],[18,.40,.38,.55],[20,.30,.25,.38],[21,.27,.155,.315]];
+export const NIGHT_TONE:readonly (readonly [number,number,number,number])[]=[[0,.42,.30,.42],[1,.30,.17,.33],[2,.30,.145,.29],[7,.42,.44,.60],[18,.40,.38,.55],[20,.30,.25,.38],[21,.125,.125,.285]];
 const sandGoal=new T.Vector3(1,1,1);
 /** Day / sunset / night: eased over about three seconds, as the island's lamps are. */
 export function setSeaSurf(mode:string){setUnder(mode);
@@ -106,7 +106,7 @@ life*=nearF;gSea.x=smoothstep(1.-life,1.-life+soft,lc.r*.94+.06*lc.g)*smoothstep
  *  eye's feet, broken by the waves' own shapes into bright pieces, narrow and closed far out. */
 export const SURF_OVER=`float swimFoam=0.,sfA=0.,fo=gSea.x;
 {/* the mirror follows the waves: a face leaning away shows the low, bright sky, one leaning to the eye the water (owner, Dec 24 2026: "the reflective surface is not that great") */float face=dot(sfW+sfR*.6,sfV.xz),el=clamp(sfV.y-face*2.2,0.,1.),fl=1.-el,sunny=abs(dot(sfW*.45+sfR,uSf[15].xy)),wv=gSea.y-gSea.z;
-vec3 c=outgoingLight;float shade=smoothstep(.02,-.14,face),gleam=smoothstep(0.0125,0.3000,sunny+.5*face+.125*sfH);
+vec3 c=outgoingLight;float shade=smoothstep(.02,-.14,face),gleam=smoothstep(0.0600,0.3200,sunny+.5*face+.125*sfH);
 c*=1.-.32*shade-.16*gSea.z;c=mix(c,uSf[17],.17*gSea.y);
 float fr=fl*fl*fl;fr=min((.03+.55*fr)*(uSf[22].x+uSf[22].y*gleam-.3*shade),.5);c=mix(c,mix(uSf[19],uSf[5],.5*el),fr);c+=uSf[17]*(gleam*.26);/* the low sun, or the day's, caught on a stroke */
 float sp=0.;if(uSunGlitter>0.){float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001);if(az>.55){float wide=mix(.010,.075,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
@@ -147,6 +147,7 @@ const STRIP:readonly [string,string][]=[
  [/* a finer lace than the castle's tile */`(vWaterXZ+vRide.xy)*${(1/FOAM_M).toFixed(5)}`,`(vWaterXZ+vRide.xy)*${(1/LACE_M).toFixed(5)}`],[`max(length(gx),length(gy))*${FOAM_M.toFixed(1)}`,`max(length(gx),length(gy))*${LACE_M.toFixed(1)}`],
  [/* the sand it lies on, as it is on the screen */`vec3 sandC=vec3(${ISLAND_SEA_TONE.sand.join(',')}),seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w)`,'vec3 sandC=uSf[9]*(1.-max(uSf[12].x-.6,0.)*vec3(4.8,.6,1.8)),seaC=uSf[21]*vec3(.90,1.0,.95)'],
  [/* never purer than the water itself: without red it stood as a bright band before the paler sea; the first metre and a half stays the sand's (a cyan band stood there) */'vec3 waterC=max(sandC+(seaC-sandC)*k3/a,0.)','vec3 waterC=max(sandC+(seaC-sandC)*k3/a,uSf[21]*.8*smoothstep(0.,1.5,d));/* the sea beside it, and at dusk a fifth darker: the strip glowed along the beach (owner, Dec 24 2026: "the shore feels too bright") */waterC=mix(waterC,uSf[21]*(1.-.2*min(uSf[12].x*2.,1.)),.85*smoothstep(0.,2.5,d))'],
+ [/* less of the light sand below it: at night a grey band with a straight edge lay along the beach (Dec 25) */'float waterA=a*outA*','float waterA=mix(a,1.,.6*smoothstep(.3,2.5,d))*outA*'],
  [`mix(vec3(${ISLAND_SEA_TONE.damp.join(',')}),waterC,cover)`,'mix(uSf[9]*vec3(.50,.43,.40),waterC,cover)'],
  ['alpha=max(cover*waterA,wet*.4)','alpha=max(cover*waterA,wet*.62)'],
  ['float wet=vSw2.x*smoothstep(vSw.w-.2,vSw.w+.15,vBand.w+gl*.3)','float wet=max(vSw2.x*smoothstep(vSw.w-.25,vSw.w+.15,vBand.w+gl*.3),.75*smoothstep(-1.15,-.35,vBand.w+gl*.7))'],
