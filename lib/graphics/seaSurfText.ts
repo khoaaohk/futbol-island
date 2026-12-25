@@ -5,6 +5,7 @@ import {SEA_SURF} from './seaSurf';
 import {createSeaSwell} from './seaSwell';
 import {CREST_LAG,LACE_M,createSeaCrest,type CrestSource} from './seaCrest';
 import {WATER_UNIFORMS} from './waterSurface';
+import {easeSandTone} from './groundTint';
 /**
  * SEA-SURF (Dec 23 2026, on since Dec 24 2026, `?sea_surf=0` = off; _recovery-nov20/ISLAND-SURF-WATER.md): the island's ocean drawn like the water of the surf game. Owner: "fix the entire island water to make it more like the surf, the look is
  * really nice". A lazy piece: components/root/gameLoader.ts fetches it only with the switch, before the island is built, and hands it over through seaSurf.ts. It is laid over islandSea.ts (the shore's waves stay).
@@ -30,15 +31,16 @@ export const SEA_UNDER={mode:'day' as 'day'|'sunset'|'night',ahead:{day:'#119bbf
 let veil:HTMLStyleElement|null=null;
 function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode==='night'?mode:'day';if(typeof document==='undefined'||!document.head)return;if(!veil){veil=document.createElement('style');document.head.append(veil);}veil.textContent=`.water-under{background-color:${U.ahead[U.mode]}!important}`;}
 /** Sunset on the island's wide shelf: the surf's own colours, taken down to what its pictures measure close by (owner, Dec 24 2026: "too bright on sunset"; the surf's water is darkened by its waves' own shade, a flat shelf is not). [colour, r, g, b] */
-export const DUSK_TONE:readonly (readonly [number,number,number,number])[]=[[0,.80,.72,.74],[1,.30,.42,.54],[2,.485,.66,.635],[20,.78,.59,.63],[21,.42,.575,.67]];
+export const DUSK_TONE:readonly (readonly [number,number,number,number])[]=[[0,.80,.72,.74],[1,.30,.42,.54],[2,.485,.66,.635],/* the beach's own sand, and the strip that lies on it */[9,.78,.75,.79],[20,.78,.59,.63],[21,.42,.575,.67]];
+const sandGoal=new T.Vector3(1,1,1);
 /** Day / sunset / night: eased over about three seconds, as the island's lamps are. */
 export function setSeaSurf(mode:string){setUnder(mode);
  const [hex,elev,calm,aqua]=LOOK[mode]??LOOK.day,c=hex.map(h=>new T.Color(h)),e=elev*Math.PI/180,l=Math.hypot(288,198);c.forEach((x,i)=>goal[i].set(x.r,x.g,x.b));{const x=new T.Color(aqua);goal[21].set(x.r,x.g,x.b);}
  goal[11].set(-288/l*Math.cos(e),Math.sin(e),198/l*Math.cos(e));goal[15].set(-288/l,198/l,/* the path's strength */calm>.6?.6:calm>0?1:.55);goal[12].set(calm,calm>.6?1.6:1,calm>.6?30:14);const [deep,body,,low,mid,high]=goal,teal=calm>0&&calm<.6?new T.Vector3().copy(body).multiplyScalar(.42):null;
  goal[13].copy(low).lerp(body,.45).lerp(new T.Vector3().copy(low).lerp(mid,.55).lerp(deep,.58),Math.min(calm*2,1));goal[14].copy(mid).lerp(high,.35);goal[16].copy(deep).lerp(body,.35);if(teal){goal[16].copy(teal);goal[13].lerp(body,.35);}goal[17].copy(body).lerp(goal[2],.6);/* the owner's pictures of tropical water (Dec 24): the air far out stays aqua, no grey violet */{const s=new T.Color(calm>.6?0x24508c:calm>0?0x8e7ea6:0x4fbfe2);goal[13].set(s.r,s.g,s.b);}goal[18].copy(goal[8]).lerp(goal[7],.22);/* the beach's own honey lay as a brown bar behind the waves at sunset, seen from the air: paler under the water */{const s=mode==='sunset'?new T.Color(0xffe4da):mode==='night'?c[9]:new T.Color(0xf4e2da)/* by day the yellow sand went green under blue water: a stripe along the beach (Dec 24) */;goal[20].set(s.r,s.g,s.b);}goal[19].copy(mid).lerp(high,.2).lerp(goal[14],.5*Math.min(calm*2,1)).lerp(goal[2],calm>.6?0:calm>0?.45:.25);
  /* how much sky the water mirrors: everywhere, and on the ripples that face it */goal[22].set(calm>.6?.30:.26,calm>.6?.60:.88,0);if(mode==='sunset'){/* the sunset lies on the water as it does on the surf's wave: gold on what turns to the sun, rose on what turns away (owner, Dec 24 2026: "do you think that looks similar?") */for(const [i,h,k] of [[17,0xffa870,.8],[19,0xe89098,.85]] as const){const x=new T.Color(h);goal[i].set(x.r,x.g,x.b).multiplyScalar(k);}goal[12].y=.0028;/* rose laid evenly over turquoise is grey: most of it goes to the ripples (Dec 24) */goal[22].set(.17,2.7,0);/* little everywhere (rose laid evenly on turquoise is grey), much where a ripple turns to it */}else goal[12].y=calm>.6?.0025:.0016;
- if(mode==='sunset')for(const [i,r,g,b] of DUSK_TONE)goal[i].multiply(new T.Vector3(r,g,b));left=3;if(first){first=false;left=.001;}}
-export function stepSeaSurf(dt:number){if(left<=0||!(dt>0))return;left-=dt;const k=left<=0?1:1-Math.exp(-dt*4),u=SEA_SURF_UNIFORMS.uSf.value;for(let i=0;i<N;i++)u[i].lerp(goal[i],k);}
+ if(mode==='sunset')for(const [i,r,g,b] of DUSK_TONE)goal[i].multiply(new T.Vector3(r,g,b));{const d=mode==='sunset'?DUSK_TONE.find(t=>t[0]===9):undefined;if(d)sandGoal.set(d[1],d[2],d[3]);else sandGoal.set(1,1,1);}left=3;if(first){first=false;left=.001;}}
+export function stepSeaSurf(dt:number){if(left<=0||!(dt>0))return;left-=dt;const k=left<=0?1:1-Math.exp(-dt*4),u=SEA_SURF_UNIFORMS.uSf.value;for(let i=0;i<N;i++)u[i].lerp(goal[i],k);easeSandTone(sandGoal,k);}
 
 /** The open sea's picture is read twice: [metres a tile, the way it runs (degrees from south towards east; the surf's waves run 28), metres a second, steepness]. */
 export const SEA_LAYERS=[[128,28,3.2,.62],[44,-14,2.1,.42]] as const;
