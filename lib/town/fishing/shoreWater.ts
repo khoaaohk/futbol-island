@@ -161,48 +161,59 @@ export function createShoreStrip(field:ShoreField,noise:T.Texture){
    vTrans=vec4(uwTrans(h,vSea.w),pow(1.-vy,3.)*.3);vTint=uwTint(h);
    vOpen=open;shorePull(mvPosition,f.r,open);`);
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLift,vVy,vOpen;varying vec2 vWaterXZ;varying vec4 vField,vSea,vTrans;varying vec3 vTint;uniform vec3 uSandA,uSandB;uniform vec4 uSandWeed;\n'+SHORE_GLSL+UNDERWATER_GLSL)
+   // Notes on the shader text below, in its order. They stand here and not in it: the text is part of the first download, notes and all (Dec 25 2026).
+   //   ---- The seabed seen through the water: sand ripples and patches, moving caustics, tinted by the water crossed (underwater.ts,
+   //   the same as coral and fish).
+   //   Refraction (Oct 14 2026): the seabed seen through the moving surface sways a little, more the deeper it is (the reef and fish
+   //   sway the same way in their vertex shaders, underwater.ts).
+   //   Stretch check (polish): see the caustics below; where the seabed hit point is smeared, the sand ripples and caustics settle.
+   //   Sand tone and weed patches per spot (the theme's light / dark sand, weed colour and amount: a meadow covers more).
+   //   Oct 19 2026: the clear water window's bed ramp (clearWindow.ts): sand at the beach, teal over the first metres, deep blue by 9-24 m, so the fishing bed
+   //   and the walking bed are one seabed at the box edge.
+   //   Depth (Oct 14 2026): caustics fade fast with depth (squared), and less light reaches the deeper sand, so the seabed visibly
+   //   slopes away and darkens.
+   //   Polish (Oct 14 2026): right at the waterline the low camera's rays all meet nearly the same seabed point, so the caustic network
+   //   was smeared into pale vertical streaks under the swash. Where the hit point is stretched (its screen derivatives very
+   //   uneven), the caustics fade out instead.
+   //   The float's (and line's) soft shadow on the seabed, cast along the sun (uniforms written while fishing, no extra draw).
+   //   Light shafts (in-scattering, Oct 14 2026): the same term the reef and fish get (underwater.ts uwSurfaceOver), from the same read.
+   //   ---- The swash band (near the waterline only: nothing in it reaches past 3.4 m).
+   //   Foam lace and the swash cycle, in step with the ocean's swell (same phase offset n1).
+   //   The swash itself (front, sheet, wet sand) only runs up the sand and the first metre of water.
+   //   Seam fix (Oct 12 2026): the land side fades out before a deck or a rock (the strip stays low under them, shoreDrape).
+   //   Wet sand: when did the backwash last uncover this point? Dries over ~2.5 s; a damp band always stays near the water.
+   //   On the sand: the thin swash sheet (clear, a touch of turquoise) and the wet band it leaves.
+   //   Near-opaque right at the waterline: the edge is this smooth field curve, never a cut through the sand's facets.
+   //   The swell breaking: a white band rolls in over the last metres, then churns at the waterline as the swash starts.
+   //   ---- The surface over the clear water: swells rolling in (same phase as the ocean's), shimmering ripple lines, and more sky
+   //   reflected at grazing angles so it settles into the island ocean further out.
+   //   Oct 14 2026 polish ("a gentle, layered surface"): the swell crest is broader and broken up by the soft noise (it used to draw
+   //   hard straight bands across the phone screen), and the ripple lines come and go in slow wind gusts drifting across the water
+   //   (one ALU wave over the noise already read: no extra texture reads). Period 20 s divides the water clock's wrap.
+   //   Phones (detail 1, polish): a light sparkle from the lace already read, where a gust ruffles the water (ALU only).
    .replace('#include <map_fragment>',/* glsl */`
    float d=vField.r,n1=vField.g,n2=vField.b,beach=vField.a,edgeFade=shoreEdge(vWaterXZ)*uShore;
    float t=uWaterTime;
    vec4 laceT=texture2D(uWaterNoise,vWaterXZ*.21+vec2(t*.004,t*.002));float lace=laceT.g;
    float sea=smoothstep(-.25,0.,d);
-   // ---- The seabed seen through the water: sand ripples and patches, moving caustics, tinted by the water crossed (underwater.ts,
-   // the same as coral and fish).
-   // Refraction (Oct 14 2026): the seabed seen through the moving surface sways a little, more the deeper it is (the reef and fish
-   // sway the same way in their vertex shaders, underwater.ts).
    float h=vSea.z,pathL=vSea.w,vy=vVy;vec2 P=vSea.xy-uwWobble(vSea.xy,h);
-   // Stretch check (polish): see the caustics below; where the seabed hit point is smeared, the sand ripples and caustics settle.
    vec2 pdx=dFdx(P),pdy=dFdy(P);float pa=length(pdx),pb=length(pdy),aniso=min(pa,pb)/max(max(pa,pb),1e-5),unsmear=smoothstep(.1,.45,aniso);
    float rip=mix(.5,sin(dot(P,vec2(1.7,.9))*2.4+n1*10.+n2*5.)*.5+.5,unsmear);
-   // Sand tone and weed patches per spot (the theme's light / dark sand, weed colour and amount: a meadow covers more).
    vec3 sand=mix(uSandA,uSandB,n2)*(.9+.14*rip*rip);float wlo=mix(.74,.42,uSandWeed.a);
    sand=mix(sand,uSandWeed.rgb,smoothstep(wlo,wlo+.18,n1)*smoothstep(1.2,3.,d)*mix(.35,.8,uSandWeed.a));
-   // Oct 19 2026: the clear water window's bed ramp (clearWindow.ts): sand at the beach, teal over the first metres, deep blue by 9-24 m, so the fishing bed
-   // and the walking bed are one seabed at the box edge.
    sand=mix(sand,vec3(.2,.5,.52),smoothstep(1.5,9.,d)*.75);sand=mix(sand,vec3(.08,.36,.42),smoothstep(9.,24.,d));
-   // Depth (Oct 14 2026): caustics fade fast with depth (squared), and less light reaches the deeper sand, so the seabed visibly
-   // slopes away and darkens.
-   // Polish (Oct 14 2026): right at the waterline the low camera's rays all meet nearly the same seabed point, so the caustic network
-   // was smeared into pale vertical streaks under the swash. Where the hit point is stretched (its screen derivatives very
-   // uneven), the caustics fade out instead.
    float caus=uwCaustic(P)*uwCausticFade(h)*unsmear;sand*=(1.+caus*.5)*mix(1.,.62,smoothstep(.5,uUwFloor,h));
-   // The float's (and line's) soft shadow on the seabed, cast along the sun (uniforms written while fishing, no extra draw).
    if(uUwFloatOn>0.){vec2 q=P+uSunDir.xz/max(uSunDir.y,.35)*h,fl=uUwFloat.xy,ln=uUwFloat.zw-fl;float tl=clamp(dot(q-fl,ln)/max(dot(ln,ln),1e-4),0.,1.);
     float fs=1.-smoothstep(.07,.17+.06*h,length(q-fl)),ls=(1.-smoothstep(.012,.03+.012*h,length(q-fl-ln*tl)))*step(.0,d)*smoothstep(0.,.6,d);
     sand*=1.-max(fs*.42,ls*.22)*uUwFloatOn*(1.-smoothstep(1.,4.,h)*.6);}
    vec3 uwT=vTrans.rgb,col=sand*uwT+vTint*(1.-uwT);
-   // Light shafts (in-scattering, Oct 14 2026): the same term the reef and fish get (underwater.ts uwSurfaceOver), from the same read.
    col+=vTint*smoothstep(.45,.85,laceT.b)*(1.-exp(-pathL*.35))*.1;
    float alpha=sea*(1.-smoothstep(21.,32.,d));
    float foam=0.,swell=0.;
-   // ---- The swash band (near the waterline only: nothing in it reaches past 3.4 m).
    if(d<3.8){
-    // Foam lace and the swash cycle, in step with the ocean's swell (same phase offset n1).
     float cyc=uSwashClock+n1*.35,ci=floor(cyc),ph=fract(cyc);const float UP=.3;
-    // The swash itself (front, sheet, wet sand) only runs up the sand and the first metre of water.
     if(d<.9){
      float amp=.62+.38*waterHash(ci+floor(n2*3.));
-     // Seam fix (Oct 12 2026): the land side fades out before a deck or a rock (the strip stays low under them, shoreDrape).
      float high=1.-smoothstep(.38,.42,vLift);
      float reachM=mix(.3,3.1*(.7+.6*n2),beach)*amp*high;
      float r=ph<UP?sin(1.5708*ph/UP):pow(1.-(ph-UP)/(1.-UP),1.6);
@@ -211,26 +222,17 @@ export function createShoreStrip(field:ShoreField,noise:T.Texture){
      float fw=.11+.09*r,rush=ph<UP?1.:.35+.65*r;
      float foamFront=exp(-abs(u-front)/fw)*rush*smoothstep(-.1,.4,lace+.1)*smoothstep(-.3,.2,-d+.6)*1.15;
      float trail=covered*smoothstep(.8,0.,behind)*smoothstep(.5,.8,lace)*rush*.5;
-     // Wet sand: when did the backwash last uncover this point? Dries over ~2.5 s; a damp band always stays near the water.
      float wet=0.;if(d<.2){float uu=clamp((u+.12)/max(reachM,.01),0.,1.),phU=UP+(1.-UP)*(1.-pow(uu,1./1.6)),since=(ph>=phU?ph-phU:ph+1.-phU)*SWASH_P;
       wet=max((u<reachM?exp(-since/2.6):0.)*(1.-covered),smoothstep(reachM*1.15+.3,-.3,u)*.38)*high*(1.-smoothstep(-.2,.2,d));}
-     // On the sand: the thin swash sheet (clear, a touch of turquoise) and the wet band it leaves.
      vec3 wetSand=vec3(.36,.25,.11),sheetC=mix(vec3(.42,.33,.18),vec3(.16,.5,.48),.4);
-     // Near-opaque right at the waterline: the edge is this smooth field curve, never a cut through the sand's facets.
      float landA=max(max(covered*(.25+.3*smoothstep(0.,1.1,behind)),wet*.55),smoothstep(-.6,-.2,d)*.94*high*vOpen);
      col=mix(col,mix(wetSand,sheetC,covered),1.-sea);alpha=mix(alpha,landA,1.-sea);
      foam=max(foamFront,trail);
     }
-    // The swell breaking: a white band rolls in over the last metres, then churns at the waterline as the swash starts.
     float dc=SWELL_L*(1.-ph);float breaker=exp(-abs(d-dc)/(.35+.25*dc))*smoothstep(3.4,.6,dc)*smoothstep(.25,.7,lace+.15)*step(-.2,d);
     float churn=smoothstep(1.6,0.,d)*step(-.3,d)*(1.-smoothstep(0.,.22,ph))*smoothstep(.3,.65,lace);
     foam=clamp(max(foam,max(breaker,churn)),0.,1.);
    }
-   // ---- The surface over the clear water: swells rolling in (same phase as the ocean's), shimmering ripple lines, and more sky
-   // reflected at grazing angles so it settles into the island ocean further out.
-   // Oct 14 2026 polish ("a gentle, layered surface"): the swell crest is broader and broken up by the soft noise (it used to draw
-   // hard straight bands across the phone screen), and the ripple lines come and go in slow wind gusts drifting across the water
-   // (one ALU wave over the noise already read: no extra texture reads). Period 20 s divides the water clock's wrap.
    float sph=swellPhase(d,n1,vWaterXZ);swell=smoothstep(.74,1.,sph)*(.5+.5*smoothstep(.25,.75,laceT.b))*smoothstep(.2,1.5,d)*smoothstep(32.,6.,d);
    float gust=.5+.5*sin(dot(vWaterXZ,vec2(.19,.12))-t*.314159+n2*5.+laceT.b*3.);
    float lines=smoothstep(.5,.56,lace)*smoothstep(.64,.58,lace)*smoothstep(.3,2.,d)*(.45+.95*gust);
@@ -238,7 +240,6 @@ export function createShoreStrip(field:ShoreField,noise:T.Texture){
    col=mix(col,vec3(.42,.72,.7),sea*(swell*.24+lines*.1));col=mix(col,vec3(.2,.42,.47),sea*fres);
    vec3 foamC=vec3(.97,.98,.96);col=mix(col,foamC,foam);alpha=max(alpha,foam*.95);
    float glint=0.;if(uWaterDetail>1.5){float g2=texture2D(uWaterNoise,vWaterXZ*.33-vec2(t*.01,t*.004)).g;glint=smoothstep(.8,.9,min(lace,g2))*sea*smoothstep(1.,4.,d)*(.4+.6*swell);}
-   // Phones (detail 1, polish): a light sparkle from the lace already read, where a gust ruffles the water (ALU only).
    else if(uWaterDetail>.5)glint=smoothstep(.87,.93,lace)*smoothstep(.55,.95,gust)*sea*smoothstep(1.,4.,d)*.5;
    diffuseColor=vec4(col,alpha*edgeFade);
    float waterLight=(foam*.22+glint*.9)*edgeFade;vec3 waterGlow=(col*.08+vTint*(1.-uwT)*UW_GLOW)*sea*alpha*edgeFade;`)
