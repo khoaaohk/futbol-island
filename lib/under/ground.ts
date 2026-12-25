@@ -41,7 +41,9 @@ ${SAND_GLSL}void main(){
  float back=mix(.5,smoothstep(.22,.78,rip*.62+a.b*.38),(1.-smoothstep(.03,.20,1.-n.y))*(.26+.60*smoothstep(.42,.64,cloud))),lit=clamp(smoothstep(.36,1.02,vFade.w)+(back-.5)*.70*smoothstep(5.,14.,deep),0.,1.);
  if(uPoolCol.g>.004){/* a lamp's light has not come down through the water: in it the sand is its own rosy cream again (it was lime) */vec3 e=vP-uPool.xyz;lit=mix(lit,1.,.88*exp(-dot(e,e)*uPool.w*.8));}
  n=normalize(n);
- float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao);l=l*mix(tone,sandTone(deep,lit),bare)*(1.-.52*roof)+alive;
+ float roof=smoothstep(.82,1.,vG.b);vec3 l=lightUp(g*.68,n,vP,(1.-vG.b*.55)*ao);l=l*mix(tone,sandTone(deep,lit),bare)*(1.-.52*roof);
+ /* In the shallows the eye shuts a little: three metres down the sand was burnt out, white by day and glaring orange at sunset (Dec 25 2026). From eight metres on it is as it was. */
+ float shut=1.-smoothstep(1.5,8.,deep);l*=1.-.32*shut*bare;/* half by the brightest colour, half each by itself, as film does: flat orange with only the first, khaki with only the second */vec3 over=max(vec3(0.),l-.45);l=l/(1.+shut*(over*.5+.5*max(over.r,max(over.g,over.b))))+alive;
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 
 const grids=new Map<number,T.BufferAttribute>();

@@ -6,7 +6,8 @@
 import {DIVE_SPOTS,diveBlobR,diveWreckIslandScale} from '../town/water/diveSpots';
 import {diveLayout,laneDist} from '../town/water/diveLayout';
 import {onLand} from '../town/landmass';
-import {floorNormalAt,hills,patchList,placeMask,reefShare,seaDepthAt} from './seaFloor';
+import {floorNormalAt,hills,patchList,placeMask,reefShare,seaDepthAt,wallAt} from './seaFloor';
+import {hasPiece} from './seaPieces';
 import {PIECE,PIECE_X0,PIECE_Z0,SEA_PLACES,SURF_Z} from './seaRegions';
 import {H,kindOf,KINDS,type KindId} from './kinds';
 import {encodePiece,type Piece,type Thing} from './tile';
@@ -157,13 +158,24 @@ export type Baked={bytes:ArrayBuffer;things:number};
 /** How much of each corner is reef, without the weak tails: where nothing firmer than half a reef stood near, the painted corals lay on the bare sand like a smear (the owner's picture of Dec 24 2026). */
 export function firmReef(x0:number,z0:number,st:number,n:number){const R=Math.ceil(4.5/st),w=n+1+2*R,raw=new Float32Array(w*w),row=new Float32Array(w*w),o=new Float32Array((n+1)*(n+1));for(let b=0;b<w;b++)for(let a=0;a<w;a++)raw[b*w+a]=reefShare(x0+(a-R)*st,z0+(b-R)*st);
  for(let b=0;b<w;b++)for(let a=0;a<=n;a++){let m=0;for(let q=0;q<=2*R;q++)m=Math.max(m,raw[b*w+a+q]);row[b*w+a]=m;}for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){let m=0;for(let q=0;q<=2*R;q++)m=Math.max(m,row[(b+q)*w+a]);o[b*(n+1)+a]=raw[(b+R)*w+a+R]*sm(.55,.80,m);}return o;}
+/** Does a wall of the plan's reefs run through this piece? */
+const walls=(i:number,j:number)=>{for(let b=2;b<80;b+=5)for(let a=2;a<80;a+=5)if(reefShare(PIECE_X0+i*80+a,PIECE_Z0+j*80+b)>.5&&wallAt(PIECE_X0+i*80+a,PIECE_Z0+j*80+b))return true;return false;};
+/** Steps along a side of a piece: finer where the floor has shape. */
+export function stepsOf(i:number,j:number){if(i===3&&j===2)return 50;if(i===4&&j===2)return 46;/* steep: its corner by the first reef */const x=PIECE_X0+i*80+40,z=PIECE_Z0+j*80+40;if(SEA_PLACES.some(p=>p.kind!=='dunes'&&Math.hypot(x-p.x,z-p.z)<Math.max(p.rx,p.rz)+48))return 44;return DIVE_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<74)||i>=2&&i<=4&&j>=1&&j<=3||SEA_PLACES.some(p=>Math.hypot(x-p.x,z-p.z)<100)?40:walls(i,j)?44:28;}
+/** The bare floor of a piece: its depth and how much of it is reef. */
+function floorOf(i:number,j:number,n:number){const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),share=firmReef(x0,z0,st,n);for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
+ for(let k=0;k<share.length;k++)g[k*3+1]=Math.round(share[k]*31)/31*255;const P:Piece={i,j,n,x0,z0,step:st,h,ground:g,things:new DataView(new ArrayBuffer(0)),count:0,bytes:0};return{P,share};}
+type Shade={x:number;z:number;r:number;w:number};
+/** What will stand in a piece when it is read, the gardens as they grow there, and how it shades the ground under it. */
+function standing(P:Piece,T0:Thing[]):Shade[]{const lines:Line[]=T0.filter(t=>t.kind===GARDEN).map(t=>({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255}));
+ return[...T0.filter(t=>t.kind!==GARDEN),...whole(growAll(P,lines)).map(q=>({...q,soft:1}))].map(t=>{const k=KINDS[t.kind];return{x:t.x,z:t.z,r:k.r*t.s*1.2,w:(k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:.30)*('soft' in t?.62:1)};});}
+const known=new Map<string,Shade[]>();
+/** The same of a piece next door: what grows there shades the ground on this side of the border too. Each piece knew only its own, and the living crust round a garden ended in a straight cut (Dec 25 2026). */
+function nextDoor(i:number,j:number){const k=i+'_'+j;let s=known.get(k);if(!s){s=hasPiece(i,j)?standing(floorOf(i,j,stepsOf(i,j)).P,placeThings(i,j)):[];known.set(k,s);}return s;}
 export function bakePiece(i:number,j:number,n:number):Baked{
- const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),T0=placeThings(i,j),nor:[number,number,number]=[0,1,0];
- for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
- const firm=firmReef(x0,z0,st,n),shade=new Float32Array((n+1)*(n+1)),share=new Float32Array((n+1)*(n+1));for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const k=b*(n+1)+a;share[k]=firm[k];g[k*3+1]=Math.round(share[k]*31)/31*255;}
- // what will grow when the piece is read, so that it has its shade here
- const lines:Line[]=T0.filter(t=>t.kind===GARDEN).map(t=>({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255})),P:Piece={i,j,n,x0,z0,step:st,h,ground:g,things:new DataView(new ArrayBuffer(0)),count:0,bytes:0},grown=[...T0.filter(t=>t.kind!==GARDEN),...whole(growAll(P,lines)).map(q=>({...q,soft:1}))];for(const t of grown){const k=KINDS[t.kind],R=k.r*t.s*1.2+st*.5,w=(k.id==='rock'||k.id==='heap'||k.id==='bouquet'?.62:k.id==='star'||k.id==='grass'?.06:.30)*('soft' in t?.62:1);
-  for(let b=Math.max(0,Math.floor((t.z-R)/st));b<=Math.min(n,Math.ceil((t.z+R)/st));b++)for(let a=Math.max(0,Math.floor((t.x-R)/st));a<=Math.min(n,Math.ceil((t.x+R)/st));a++){const q=Math.hypot(a*st-t.x,b*st-t.z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+w*(1-q*q));}}
+ const {P,share}=floorOf(i,j,n),{x0,z0,step:st,h,ground:g}=P,T0=placeThings(i,j),nor:[number,number,number]=[0,1,0],shade=new Float32Array((n+1)*(n+1));
+ for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++)for(const s of di||dj?nextDoor(i+di,j+dj):standing(P,T0)){const x=s.x+di*PIECE,z=s.z+dj*PIECE,R=s.r+st*.5;if(x<-R||x>PIECE+R||z<-R||z>PIECE+R)continue;
+  for(let b=Math.max(0,Math.floor((z-R)/st));b<=Math.min(n,Math.ceil((z+R)/st));b++)for(let a=Math.max(0,Math.floor((x-R)/st));a<=Math.min(n,Math.ceil((x+R)/st));a++){const q=Math.hypot(a*st-x,b*st-z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+s.w*(1-q*q));}}
  /* 64 steps of shade are enough for the eye and pack smaller */for(let k=0;k<shade.length;k++)shade[k]=Math.round(shade[k]*63)/63;
  for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const x=x0+a*st,z=z0+b*st,k=b*(n+1)+a;floorNormalAt(x,z,nor);let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));
   const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8))*(1-share[k]);
