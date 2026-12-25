@@ -60,7 +60,7 @@ export const REEF_HINT_RANGE=300,REEF_HINT_HZ=2,REEF_HINT_MS=6000;
 /** Quiet seconds after a hint before the next zone's (so two zones in range never chain one toast after another). */
 export const REEF_HINT_GAP=60;
 export const REEF_HINT_TITLE='Something shimmers over there';
-export const reefHintText=(spot:Pick<DiveSpot,'id'|'name'>,far:boolean)=>far?`A reef to explore: ${spot.name}. Far out at sea, so fly there!`:`A reef to explore: ${spot.name}. Follow the arrow!`;
+export const reefHintText=(spot:Pick<DiveSpot,'id'|'name'>,far:boolean)=>far?`A reef to explore: ${spot.name}. Dive in, or fly there!`:`A reef to explore: ${spot.name}. Follow the arrow!`;
 
 /** The hint tracker for one visit: tick() at the HUD tick; returns the zone to hint (once per zone per visit) or null. */
 export function createReefHints(spots:readonly DiveSpot[]=DIVE_SPOTS){
