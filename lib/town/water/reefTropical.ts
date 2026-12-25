@@ -165,14 +165,14 @@ uniform sampler2D uSkin;varying vec3 vP,vN,vC;varying vec4 vS;varying vec2 vT;
 void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  // the skin (one read, calm far off by its own small sizes): winding grooves on heads and fans, cups on plates and tubes, clouds of a second tone on all
  vec4 k=texture2D(uSkin,vS.xy,.4);float g=1.-vS.z*(1.-smoothstep(.22,.62,k.r))-vS.w*(.9-.9*k.g+.5*sin(length(vS.xy)*21.+k.b*5.));
- vec3 alb=vC*mix(vec3(.94,.80,1.02),vec3(1.10,1.14,.96),k.b);alb*=1.+DK*vec3(.12,-.14,.25);/* under a low sun gold went mustard */alb=mix(alb,vec3(1.,.90,.76),vT.x*.55);alb=mix(alb*vec3(.50,.36,.40),alb*1.24,g);
+ vec3 alb=vC*mix(vec3(.94,.80,1.02),vec3(1.10,1.14,.96),k.b);alb*=vec3(1.75,.86,.92)+DK*vec3(-.63,0.,.33);/* by day the water took their rose away: grey blue heads (Dec 24); under a low sun gold went mustard */alb=mix(alb,vec3(1.,.90,.76),vT.x*.55);alb*=mix(vec3(.50,.36,.40),vec3(1.24),g);
  // the light net the waves throw, on what looks up
  float t=uWaterTime,c=1.-abs(sin(vP.x*1.9+1.7*sin(vP.z*1.3+t*1.256637))*sin(vP.z*2.1+1.6*sin(vP.x*1.1-t*.942478)));c*=c;
  vec3 v=normalize(cameraPosition-vP);float f=1.-max(dot(n,v),0.);
  vec3 col=lamp(alb,n,uWaterDetail<.5?.12:c*c*max(n.y,0.)*.66,vT.y);col+=alb*uSf[2]*f*f*.35*vT.y;
  col+=alb*alb*(vT.x+vS.z*.5)*max(uSf[12].x-.55,0.)*1.1;// at night the tips and the ridges keep a little light of their own
  // the water lies over the corals too, and more of it the further off they stand (they looked dry and pasted on, Dec 24)
- col=under(col,vP,h*.48);gl_FragColor=vec4(mix(col,uSf[1],.22*smoothstep(14.,44.,distance(cameraPosition,vP))),1.);
+ col=under(col,vP,h*.30);gl_FragColor=vec4(mix(col,uSf[1],.22*smoothstep(14.,44.,distance(cameraPosition,vP))),1.);
  #include <colorspace_fragment>
 }`;
 /** The floor of the seven dive spots seen from above (divePreview.ts paints it on the corners: sand, reef, pitch lines, wreck). It still had the old
