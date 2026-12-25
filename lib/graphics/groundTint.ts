@@ -57,7 +57,7 @@ export const GROUND_TIME={value:0};
 /** How the dry sand is toned at this hour: 1 by day and night, calmer at sunset (owner, Dec 24 2026: "tone down the sand at sunset too"). seaSurfText.ts eases it with the water; the lawn's sandy rim takes it as well. */
 export const SAND_TONE={value:new T.Vector3(1,1,1)};
 /** The lawn by day: a fresher green (owner, Dec 25 2026); 1 at sunset and at night. Eased with the sand. */
-export const GRASS_DAY=[1.22,1.27,.66] as const,GRASS_TONE={value:new T.Vector3(1,1,1)};
+export const GRASS_DAY=[1.22,1.27,.66] as const,/* fresh in the low sun, not grey green */GRASS_SUNSET=[1.10,1.24,.62] as const,GRASS_NIGHT=[.85,.95,1.1] as const,GRASS_TONE={value:new T.Vector3(1,1,1)};
 export const GROUND_TIME_WRAP=Math.PI*2/.02;
 let groundTimeAcc=0;
 export function stepGroundTime(dt:number,still:boolean){if(still||!(dt>0))return;groundTimeAcc+=Math.min(dt,.1);if(groundTimeAcc<.1)return;GROUND_TIME.value=(GROUND_TIME.value+groundTimeAcc)%GROUND_TIME_WRAP;groundTimeAcc=0;}

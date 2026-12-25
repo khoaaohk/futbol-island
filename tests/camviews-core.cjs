@@ -554,8 +554,8 @@ ok('25e POP-1 far night rows: the lit-window boost is per unit of light received
 /* ---- FAR-4 (Dec 18 2026) ---- */
 {const lin=h=>{const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);return v.map(c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4));},mul=(v,k)=>v.map(x=>x*k);
  const sunD=(()=>{const p=[-288,252,198],q=Math.hypot(...p);return p.map(v=>v/q);})();
- /* lib/graphics/islandLighting.ts comicPresets (the live look): night + sunset */
- const PRE={night:{upper:'#9a9ce4',lower:'#4d4262',sun:'#b8c2f0',hemi:1.2,direct:.75},sunset:{upper:'#e8c3e6',lower:'#b98a5e',sun:'#ffc383',hemi:1.3,direct:3.3}};
+ /* lib/graphics/islandLighting.ts ISLAND_NIGHT + ISLAND_SUNSET (the live look, Dec 25 2026) */
+ const PRE={night:{upper:'#8c92e8',lower:'#423e67',sun:'#a7b6f4',hemi:1.164,direct:.772},sunset:{upper:'#f6b0c6',lower:'#e09a62',sun:'#ffae68',hemi:1.35,direct:3.45}};
  const lights=p=>({amb:[0,0,0],hemi:[{sky:mul(lin(p.upper),p.hemi),ground:mul(lin(p.lower),p.hemi),d:[0,1,0]}],dir:[{c:mul(lin(p.sun),p.direct),d:sunD}]});
  const glow=mul(lin('#ffc176'),1.3);/* world.ts updateTrafficSignals: windowPaint at night */
  const hs=c=>{const mx=Math.max(...c),mn=Math.min(...c);return {sat:mx>0?(mx-mn)/mx:0,warm:c[0]>c[1]&&c[1]>c[2]};};
