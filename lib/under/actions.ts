@@ -4,9 +4,10 @@
  * A button is only in the list while it does something.
  */
 import type {Travel} from './drive';
-/** Three columns, two rows, every button always in its own place; a place without anything to do stays empty (owner, Dec 24 2026).
- *  Left: Up over Down (Q, Z). Middle: the travel mode (R), on the very place of the island's ride button; under it `third` (K), or `hand` (F) while
- *  something is in reach. Right: `second` (J), under it `main` (Space), on the place of the island's Boost. */
+/** Three columns, two rows, every button always in its own place; a place without anything to do stays empty (owner, Dec 24 and 25 2026).
+ *  Left: Up over Down (Q, Z). Middle: the travel mode (R), on the very place of the island's ride button; under it `second` (J), the turn.
+ *  Right: the map smaller or back (M), as on the island; under it `main` (Space), on the place of the island's Boost. Over Up, beside the map:
+ *  `third` (K), or `hand` (F) while something is in reach. With a mouse the map's button stands under the map, `second` over `main`, `third` in the middle. */
 export type Slot='main'|'second'|'third'|'hand';
 export type ActId='kick'|'roll'|'take'|'boost'|'lamp'|'ping'|'grab'|'fire'|'leap'|'hi';
 export type Act={id:ActId;slot:Slot;icon:string;label:string;key:string;/** Works for as long as it is held (kick: fills up while held). */hold?:boolean;/** On now. */on?:boolean;/** Wants to be seen: something is in reach. */call?:boolean;/** Rests for a moment. */rest?:boolean};
