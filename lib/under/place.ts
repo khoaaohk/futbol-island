@@ -23,6 +23,8 @@ const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a
 const WARM=[H.red,H.orange,H.rose,H.gold,H.peach],COOL=[H.lilac,H.violet,H.teal,H.sky],DEEP=[H.lilac,H.violet,H.teal,H.pink,H.rose];
 /** A garden = one hero and two families in two or three colours that belong together; open sand round it. */
 type Garden={hero:KindId;ha:number;hb:number;a:KindId;ca:number;b:KindId;cb:number};
+/** Gardens set by hand: x, z, seed, look (gardens.ts). */
+export const BY_HAND:readonly (readonly [number,number,number,number])[]=[[130,378.5,23,3]];
 const GARDENS:readonly Garden[]=[
  {hero:'heap',ha:H.violet,hb:H.lilac,a:'stag',ca:H.lilac,b:'lettuce',cb:H.teal},
  {hero:'bouquet',ha:H.peach,hb:H.rose,a:'anemone',ca:H.rose,b:'table',cb:H.peach},
@@ -151,6 +153,8 @@ export function placeThings(i:number,j:number):Thing[]{
  {const c=Math.cos(STERN.yaw),n=Math.sin(STERN.yaw),f=wreckFrames((x,z)=>-seaDepthAt(ORIGIN.x+x,ORIGIN.z+z)).stern,at=new Vector3();for(const [u,v,y,id,s] of [[4.6,1.0,4.05,'fan',.8],[5.5,-.7,4.25,'lettuce',.7],[-6.6,1.5,3.75,'stag',.8],[-6.9,-1.0,3.8,'anemone',.8],[1.2,-2.0,3.45,'anemone',.6],[-.6,2.05,3.45,'tubes',.55]] as const){at.set(v,y,u).applyMatrix4(f);
   put(id,ORIGIN.x+at.x,ORIGIN.z+at.z,s,of(WARM),of(COOL),{y:at.y,lean:0});}
   for(const [u,v,s] of [[2.6,5.4,.9],[4.2,6.4,.8],[1.0,7.0,1],[9.6,2.4,.8],[-4.4,5.6,.9],[5.8,4.6,.7]] as const)put('crate',ORIGIN.x+STERN.x+n*u+c*v,ORIGIN.z+STERN.z+c*u-n*v,s,0,0,{sink:.14,lean:1.1});}
+ // 9. A garden by hand, beside the meadow at 120, 380: colour behind the green. Last of all, and what stood there makes room: the rest of the piece stays as it is.
+ for(const [x,z,seed,look] of BY_HAND){const n=out.length;islet(x,z,seed,look);if(out.length>n){const own=out.pop()!;for(let k=out.length-1;k>=0;k--)if(out[k].kind!==GARDEN&&Math.hypot(out[k].x+x0-x,out[k].z+z0-z)<REACH)out.splice(k,1);out.push(own);}}
  return out;}
 
 export type Baked={bytes:ArrayBuffer;things:number};
