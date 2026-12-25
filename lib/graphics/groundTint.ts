@@ -212,7 +212,7 @@ const SAND_KINDS:Partial<Record<GroundKind,boolean>>={sand:true,beach:true,land:
 export const ISLAND_SEA_RIPPLE=1.6;
 export function comicSandGlsl(){const S=COMIC_SAND,K=lagOn('islandsea')?ISLAND_SEA_RIPPLE:1;return `${toned()?'diffuseColor.rgb*=uSandTone;':''}{float dry=clamp(n*5.-.5,0.,1.),damp=clamp(-n*4.5-.36,0.,1.);
  diffuseColor.rgb*=1.+vec3(${S.dry.map(f).join(',')})*dry-vec3(${S.damp.map(f).join(',')})*damp-vec3(${S.lee.map(v=>f((1-v)*S.leeMix*4)).join(',')})*(dry*(1.-dry));
- float rr=gt.g*2.-1.;diffuseColor.rgb*=1.-clamp(abs(rr)*4.-2.,0.,1.)*clamp(n*2.+.6,0.,1.)*(rr>0.?${f(S.ripple*K)}:${f(-S.rippleLight*K)});}`;}
+ ${toned()?'/* by day a fine grain, and calmer wind lines: they lay there as one sheet of big stripes (Dec 25 2026) */float sg=clamp(uSandTone.z*3.-3.,0.,1.);diffuseColor.rgb*=1.+.20*sg*(gt.r+gt.b-1.);float rr=(gt.g*2.-1.)*(1.-.18*sg);':'float rr=gt.g*2.-1.;'}diffuseColor.rgb*=1.-clamp(abs(rr)*4.-2.,0.,1.)*clamp(n*2.+.6,0.,1.)*(rr>0.?${f(S.ripple*K)}:${f(-S.rippleLight*K)});}`;}
 export function applyGroundTint<M extends T.MeshStandardMaterial>(material:M,kind:GroundKind):M{
  ensureSubscribed();
  const {amp,grain,wet}=GROUND_TINT[kind],[mr,mg,mb]=GROUND_DETAIL_MIX[kind];
