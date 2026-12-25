@@ -34,7 +34,7 @@ export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},
  const ease=(a:number,b:number,k:number,dt:number)=>a+(b-a)*(1-Math.exp(-dt*k));
  return{state:s,
   /** Straight down through the surface (the Dive button). */
-  /** `soft`: from the island, where you are in the picture already: tipped over and under way within a third of a second, no jump. */dive(soft=false){if(s.atTop){if(soft)nod=.34;else{s.pitch=-.7;s.speed=2.2;s.y=Math.min(s.y,-.3);}s.atTop=false;plunge=2.6;}},
+  /** `soft`: from the island, where you are in the picture already: tipped over and under way within a third of a second, no jump. `level`: not even tipped over (less motion). */dive(soft=false,level=false){if(s.atTop){if(soft)nod=level?0:.34;else{s.pitch=-.7;s.speed=2.2;s.y=Math.min(s.y,-.3);}s.atTop=false;plunge=2.6;}},
   /** A roll to one side (it also carries you half a body that way) or a loop. false = one is still going. */
   trick(kind:'roll'|'loop',to:number):boolean{if(trick)return false;trick=kind;trickT=0;side=to<0?-1:1;return true;},
   /** The racer: nose up and out of the water. false = too slow, or too deep for it. */

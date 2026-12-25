@@ -146,7 +146,7 @@ const hook=()=>{const was=r.render,mine=(s:T.Object3D,c:T.Camera)=>{if(probing){
   {const q=due;due=null;both(q?Math.min(.1,q.dt+dt):dt);}
   function both(dt:number){const W=world!,S=W.state,settling=phase==='out'&&t<DIP.settle;
   if(phase==='in'){/* until you dive the island moves you; then you are the sea's, at the speed you had, and the island's swimmer goes along. Its stick steers you until the sea's takes over, thumb and all */
-   if(!dived||!held_){S.x=sea.seen.x-ORIGIN.x;S.z=sea.seen.z-ORIGIN.z;S.yaw=body?.rotation.y??S.yaw;if(!dived&&t>=DIP.dive){dived=true;S.speed=Math.min(4,Math.hypot(sea.v.x,sea.v.z));W.dive(true);}}
+   if(!dived||!held_){S.x=sea.seen.x-ORIGIN.x;S.z=sea.seen.z-ORIGIN.z;S.yaw=body?.rotation.y??S.yaw;if(!dived&&t>=DIP.dive){dived=true;S.speed=Math.min(4,Math.hypot(sea.v.x,sea.v.z));W.dive(true,calm);}}
    else{if(!entered&&body)S.yaw+=near(S.yaw,body.rotation.y)*Math.min(1,dt*8);const x=S.x+ORIGIN.x,z=S.z+ORIGIN.z;for(const q of [sea.at,sea.prev,sea.seen]){q.x=x;q.z=z;}}
    if(!entered||S.y>-1.2)W.input.rise=dived?-1:0;W.diver?.gear(ease((t-.46)/.2));if(t>FIZZ[fizzed]){fizzed++;W.fizz(10);}
    /* the page has its work between two pictures: the island's buttons fade, a little later the sea's are there */if(!dimmed&&t>DIP.hands-.25){dimmed=true;setTimeout(()=>{if(phase==='in')dim(true,.25);});}if(!entered&&t>DIP.hands){entered=true;setTimeout(()=>{if(phase==='in'||phase==='play')page.enter(down_());});}}
