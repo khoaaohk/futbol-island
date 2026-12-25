@@ -45,7 +45,7 @@ let inner=0;
 export function placeMask(p:SeaPlace,x:number,z:number){
  const c=Math.cos(p.yaw),s=Math.sin(p.yaw),dx=x-p.x,dz=z-p.z,u=dx*s+dz*c,v=dx*c-dz*s-(p.kind==='canyon'?9*Math.sin(u*.045+p.x):0);
  const q=Math.hypot(u/p.rx,v/p.rz)*(1+.09*hills(x,z,15,71));
- /* the walls of a canyon step in by turns, now from the left, now from the right: you wind between them, with a wall always in sight */if(p.kind==='canyon'){const w=Math.sin(u*.112+(v>0?0:Math.PI)+p.z),e=q+(w>0?Math.min(.30,6.5/p.rz)*w*w*sm(0,.30,Math.abs(v)/p.rz)*sm(1.12,.80,Math.abs(u)/p.rx):0);inner=p.id==='trench'?sm(.72,.34,e):1;return sm(1.22,.62,e);}
+ /* the walls of a canyon step in by turns, now from the left, now from the right: you wind between them, with a wall always in sight */if(p.kind==='canyon'){const w=Math.sin(u*.112+(v>0?0:Math.PI)+p.z),e=q+(w>0?Math.min(.30,6.5/p.rz)*w*w*sm(0,.30,Math.abs(v)/p.rz)*sm(1.12,.80,Math.abs(u)/p.rx):0);if(p.id==='trench'){/* two flights; the ship, the gate and the eleven defenders stand on the flat of the lower one */inner=sm(1.02,.50,e);return sm(1.48,.98,e);}inner=1;return sm(1.22,.62,e);}
  return p.kind==='flat'?sm(1.6,1.02,q):sm(1.5,.45,q);
 }
 /** Long dunes: a gentle back, a steeper face, bent and broken like real ones. */
