@@ -66,7 +66,7 @@ import {WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS,SWIM_FX_UNIFORMS,setWaterDetail,setSu
 import {heatOptions,batterySaverOn,effectiveTier} from '@/lib/graphics/heatTier';import {withScoreFanBubbles} from '@/lib/town/stadiumScoreBubbles';import {createNpcChatter,createChatterOut,type ChatterActor} from '@/lib/town/npcChatter';import {THOUGHTS,loadNpcThoughts} from '@/lib/town/npcThoughtsLazy';/* first-visit diet (Dec 1 2026): the thought book loads 3 s after the island is interactive */import {createChatterBubbles} from '@/lib/graphics/chatterBubbles';
 import {applyLambertScenery,sharpenSceneTextures} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
-import {comicOn,comicDevFlag,lowChaseBegin,lowChaseEnd,comicTimeOverride,comicDepthSoft,comicMotionUpdate,comicRtWant,comicRtReady} from '@/lib/graphics/comicLook';import {RatioGate} from '@/lib/graphics/rtSets';import {highlightWarmObjects} from '@/lib/graphics/comicHighlight';
+import {comicOn,comicDevFlag,lowChaseBegin,lowChaseEnd,comicTimeOverride,comicTimeChosen,comicDepthSoft,comicMotionUpdate,comicRtWant,comicRtReady} from '@/lib/graphics/comicLook';import {RatioGate} from '@/lib/graphics/rtSets';import {highlightWarmObjects} from '@/lib/graphics/comicHighlight';
 import {emitIslandFrame} from '@/lib/town/islandFrames';
 import {findWallJuggleTarget} from '@/lib/town/wallJuggleTarget';
 import {assistedShotYaw} from '@/lib/town/shotAssist';
@@ -490,7 +490,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
   useEffect(()=>{try{setVoiceEnabled(localStorage.getItem('fi2-voice-enabled')!=='false');const coach=localStorage.getItem('fi2-coach-voice');if(COACH_VOICES.some(([id])=>id===coach))setCoachVoice(coach!);setControlsFlipped(localStorage.getItem('fi2-controls-flipped')==='true');}catch{}},[]);
   const savePreference=(key:string,value:string)=>{try{localStorage.setItem(key,value);}catch{}};
   const [timeOfDay,setTimeOfDay]=useState<TimeOfDay>('sunset'),timeRef=useRef<TimeOfDay>('sunset');
-  const changeTime=(mode:TimeOfDay)=>{timeRef.current=mode;setTimeOfDay(mode);try{readTimeOfDay();/* marks the device migrated first, so a chosen 'day' stays midday */localStorage.setItem('fi2-time-of-day',mode);}catch{}};
+  const changeTime=(mode:TimeOfDay)=>{comicTimeChosen();timeRef.current=mode;setTimeOfDay(mode);try{readTimeOfDay();/* marks the device migrated first, so a chosen 'day' stays midday */localStorage.setItem('fi2-time-of-day',mode);}catch{}};
   // Nov 14 2026 (fishing reach): "Go fishing" from the map or the Welcome back note travels to the nearest spot.
   useEffect(()=>{const on=(e:Event)=>{goFishSpots.current=(e as CustomEvent<GoFishingDetail|undefined>).detail?.spots??null;fieldSession.current=null;setFieldCatalog(null);if(lessonRef.current)lessonCommand.current='exit';travel.current=null;goFish.current=true;setMap(false);};window.addEventListener(GO_FISHING_EVENT,on);return()=>window.removeEventListener(GO_FISHING_EVENT,on);},[]);// eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{const on=(e:Event)=>{const m=(e as CustomEvent<unknown>).detail;if(m==='day'||m==='sunset'||m==='night')changeTime(m);};window.addEventListener(SET_TIME_EVENT,on);return()=>window.removeEventListener(SET_TIME_EVENT,on);},[]);// eslint-disable-line react-hooks/exhaustive-deps -- the Fishbook's night fish toggle (lib/town/fishing/timeOfDay.ts)

@@ -11,6 +11,7 @@ import type {ActId} from './actions';
 import {HOURS,type Hour} from './water';
 import {readTimeOfDay,SET_TIME_EVENT} from '../town/fishing/timeOfDay';
 import {ORIGIN,REEF_STORY} from './stretch';
+import {SWIM_EDGE_NOTE,SWIM_EDGE_TITLE} from '../town/water/waterHud';
 import {BALLS_IN_ALL,SEA_NAMES} from './seaFinds';
 import {BALL_IDS,keep,readKept} from './saves';
 import {createHud,HUD_BODY,HUD_CSS,HUD_HTML,HUD_SET} from './hud';
@@ -64,11 +65,12 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
  /** One thing to read at a time: a place name waits until a message is gone. */
  let later='';const speak=(title:string,line:string,ms:number,weak=false,credit='')=>{if(weak&&performance.now()<busyUntil)return;if(!weak)busyUntil=performance.now()+ms;place.removeAttribute('data-on');say.toggleAttribute('data-low',line===AIR);sayT.textContent=title;sayL.textContent=line;sayC.textContent=credit;say.setAttribute('data-on','');clearTimeout(sayTimer);sayTimer=window.setTimeout(()=>{say.removeAttribute('data-on');if(later){const n=later;later='';sayTimer=window.setTimeout(()=>name(n),350);}},ms);};
  const name=(n:string)=>{if(say.hasAttribute('data-on')){later=n;return;}placeN.textContent=n;{const l=lines.get(n);placeL.textContent=l&&!read_.has(n)?l:w?.reefs?.told(n)??'';if(l)read_.add(n);}place.setAttribute('data-on','');clearTimeout(placeTimer);placeTimer=window.setTimeout(()=>place.removeAttribute('data-on'),placeL.textContent?3400:2400);};
- const heard=(e:UnderEvent)=>{
+ let endSaid=-1e9;const heard=(e:UnderEvent)=>{
   if(typeof e==='string'){if(e==='breath')sound.bubbles();else if(e==='low'){airLow=true;speak('',AIR,9000);}else if(e==='full')breathe();else if(e==='empty'){airLow=false;speak('','The water lifts you up for a breath.',3000);}
    else if(e==='leap'){sound.rush(.7);if(once('leap'))speak('Up it goes','Speed first, then jump. Same for a header.',3000,true);}else if(e==='splash')sound.kick(.9);
    else if(e==='deep-end')speak('','Too deep for the racer. The submarine goes further down.',3200);
    else if(e==='sub-come'||e==='jet-come'||e==='wing-come')sound.fold(true);else if(e==='sub-out'||e==='jet-out'||e==='wing-out')sound.fold(false);else if(e==='sub-bump')sound.bump();
+   else if(e==='edge'){sound.rush(.6);if(performance.now()-endSaid>20000){endSaid=performance.now();speak(SWIM_EDGE_TITLE,SWIM_EDGE_NOTE,3600);}}
    else if(e==='sub-tight')speak('','No room for the submarine here. Swim out a little.',2800);
    else if(e==='heavy')speak('','Too heavy to carry. Take the submarine.',3000);
    else if(e==='goal-ball'){sound.find();speak('Goal!',once('goal')?'You saw the gap and picked it out.':'',2200);}

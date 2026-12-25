@@ -572,7 +572,9 @@ export function islandSunOffset():readonly [number,number,number]{
  return typeof window!=='undefined'&&qs().sun?[-288,150,198]:[-288,252,198];
 }
 /** `?look=comic&time=day|sunset|night`: a time-of-day preset for review (the settings offer Day = the golden-hour preset, and Night). */
-export function comicTimeOverride():'day'|'sunset'|'night'|null{if(!comicOn())return null;try{const t=new URLSearchParams(urlSearch()).get('time');return t==='day'||t==='sunset'||t==='night'?t:null;}catch{return null;}}
+/** A time chosen in the settings ends the one in the address: the island turned to sunset, while whatever asked here again (the sea below, the surf, the train's lamps) stayed at the address's day (owner, Dec 25 2026). */
+let timeChosen=false;export const comicTimeChosen=()=>{timeChosen=true;};
+export function comicTimeOverride():'day'|'sunset'|'night'|null{if(timeChosen||!comicOn())return null;try{const t=new URLSearchParams(urlSearch()).get('time');return t==='day'||t==='sunset'||t==='night'?t:null;}catch{return null;}}
 /** `?look=comic&sea=comic`: the rejected flat-band sea draft (waterSurface.ts COMIC_OCEAN). Read once. */
 let seaFlag:boolean|null=null;
 /** Which sea the comic look draws: 'same' = the shipped water's look through the cheaper program (waterSurface.ts sameSeaOcean: the
