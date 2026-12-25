@@ -42,4 +42,6 @@ ok('the swell (seaSwell.ts): flat near a shore, at its rim, round boats and the 
  // from high in the air, hot or with little detail: it sinks away and is not drawn
  cam.position.y=60;cam.updateMatrixWorld(true);r();assert.equal(sw.height(70,-350),0);assert.equal(sw.mesh.geometry.drawRange.count,0);
  cam.position.y=3;cam.updateMatrixWorld(true);r();assert(sw.mesh.geometry.drawRange.count>0);water.uSunGlitter.value=0;r();assert.equal(sw.mesh.geometry.drawRange.count,0);sw.dispose();});
+ok('the light knows the real wave: slope and height of the lifted sheet reach the ocean program, only on the swell grid; the mirror leans the right way',()=>{const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'../lib/graphics/seaSwell.ts'),'utf8'),at=/LIGHT_AT='([^']+)'/.exec(src)[1];
+ assert.equal(on.ocean.f.split(at).length,2,'the place in the ocean program, once');assert(!on.ocean.f.includes('vSwS'),'the flat sea does not pay for it');assert(/LIGHT='sfW\+=vSwS\.xy/.test(src));assert(on.ocean.f.includes('el=clamp(sfV.y-face*1.4,0.,1.)'),'a face that leans away shows the sky');});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('sea-surf: all ok');

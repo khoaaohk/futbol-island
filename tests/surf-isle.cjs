@@ -17,6 +17,9 @@ ok('the sea sheet reaches past every view from everywhere one may fly (Dec 24: t
 ok('on: only the north edge moves, by the number the maps use',()=>{const a=S0.FLIGHT_BOUNDS,b=S1.FLIGHT_BOUNDS;assert.equal(b.minZ,-560);assert.equal(a.minZ-b.minZ,A.SURF_NORTH);assert.deepEqual([a.minX,a.maxX,a.maxZ],[b.minX,b.maxX,b.maxZ]);
  for(let x=-340;x<=800;x+=20)assert(!S1.flightBlocked(x,-450),'open sea at '+x);assert(S1.flightBlocked(80,-561));});
 ok('the relay takes positions up there as it is',()=>{const m=/minZ:\s*(-?\d+)/.exec(read('multiplayer/protocol/limits.ts'));assert(m&&+m[1]/10<A.SURF_MIN_Z-10,'relay limit '+m?.[1]);});
+ok('one can swim from the beach to the deck, by the real step (Dec 24: a wall 60 m out stopped the owner)',()=>{const L=on.load('lib/town/landmass.ts'),W=on.load('lib/town/water/waterDepth.ts'),P=A.POINT;
+ for(const x of [P.x,P.x-60,P.x+70,-110]){let z=-225;while(L.onLand(x,z))z-=.5;const p={x,z:z-6},v={x:0,z:0},probe=W.createWaterProbe();let t=0;for(;t<120;t+=1/30){probe.sample(p.x,p.z,1/30);const dx=P.x-p.x,dz=P.z+P.d/2-p.z,l=Math.hypot(dx,dz);if(l<3)break;W.swimStep(p,v,{x:dx/l,z:dz/l},true,1/30,probe.allowed,L.onLand,probe.d);}
+  assert(t<119,`from x ${x}: stopped at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);}});
 ok('the deck: walkable, land for a landing, its floor at .76, swimmable round it, nothing solid where you arrive or surf',()=>{
  const D=on.load('lib/town/landableDecks.ts'),L=on.load('lib/town/landmass.ts'),W=on.load('lib/town/water/waterDepth.ts'),P=A.POINT;D.registerLandableDeck({id:'surf-point',x:P.x,z:P.z,w:P.w,d:P.d,yaw:0,height:P.y,floating:true});
  assert(L.onLand(P.x,P.z));assert.equal(D.landableDeckHeight(P.x+3,P.z-2),.76);assert(!S1.blocked(P.x,P.z,[]));assert(L.distanceToLand(P.x,P.z+7+50)<=W.SWIM_RANGE);

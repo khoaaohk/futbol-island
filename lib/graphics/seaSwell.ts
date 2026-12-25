@@ -12,6 +12,9 @@ type U=Record<string,{value:unknown}>;
 export const SWELL={/** metres at the highest crest */height:1.45,/** a crest starts at this share of the picture's height */from:.24,phone:{cell:1.8,n:60},desk:{cell:1.5,n:92},/** metres offshore: nothing, all of it (past the see-through shallows) */shore:[31,56],
  /** round a swimmer the water goes up and down as one level disc (m) */you:9,calm:9} as const;
 const f1=(v:number)=>v.toFixed(3),CALM=SWELL.calm;
+/** The light knows the real wave (Dec 24 2026, the owner swimming: "needs better surface reflections to tell which wave, this feels flat"): the sheet rose and fell, but light and mirror came from the picture's
+ *  small slopes alone. Slope and height of the lifted sheet, worked out at the corners (three heights each), go to the ocean's own light; only this grid's pixels pay for it (a handful of sums, no read). */
+const LIGHT_AT=',sfR=(r1.xy-.5)*rk;',LIGHT='sfW+=vSwS.xy*1.25;sfH+=vSwS.z*.34;';
 const HEAD=(coords:string)=>/* glsl */`uniform sampler2D uSwPic,uSwIsle;uniform vec4 uSwAt,uSwIsleBox,uSwDeck,uSwYou,uSwCalm[${CALM}];
 vec2 swellAt(vec2 p){float t=uWaterTime;vec4 A;${coords.replace('vSeaA=','A=')}
  float wp=sin(p.x*.024+1.6*sin(p.y*.019-p.x*.008)+t*.015);vec2 q=p*.11;float n=.5+.5*sin(q.x+1.7*sin(q.y*.8))*sin(q.y*1.2+1.7*sin(q.x*.7));
@@ -29,7 +32,8 @@ export function createSeaSwell(src:SwellSource){
  const {ocean}=src,m0=ocean.material as T.MeshStandardMaterial,mat=m0.clone(),{cell,n}=src.phone?SWELL.phone:SWELL.desk,half=n*cell/2,geo=new T.PlaneGeometry(n*cell,n*cell,n,n);geo.rotateX(-Math.PI/2);
  const at=new T.Vector4(0,0,half,0),you=new T.Vector4(),calm=Array.from({length:CALM},()=>new T.Vector4()),W=src.water,S=src.surf;
  mat.onBeforeCompile=(s,r)=>{m0.onBeforeCompile(s,r);Object.assign(s.uniforms,{uSwPic:S.uSfSea,uSwIsle:W.uIsleTex,uSwIsleBox:W.uIsleBox,uSwDeck:S.uSfAt,uSwAt:{value:at},uSwCalm:{value:calm},uSwYou:{value:you}});
-  s.vertexShader=s.vertexShader.replace('void main() {',()=>HEAD(src.coords)+'void main() {').replace('#include <project_vertex>',()=>/* where there is none: past the far plane at the same place on the screen, so nothing is painted under the flat sheet */'vec2 swH=swellAt((modelMatrix*vec4(transformed,1.)).xz);transformed.y+=swH.x+.003;\n#include <project_vertex>\nif(swH.y<.0005)gl_Position.z=gl_Position.w*2.;');};
+  s.vertexShader=s.vertexShader.replace('void main() {',()=>HEAD(src.coords)+'varying vec3 vSwS;\nvoid main() {').replace('#include <project_vertex>',()=>/* where there is none: past the far plane at the same place on the screen, so nothing is painted under the flat sheet */'vec2 swP=(modelMatrix*vec4(transformed,1.)).xz,swH=swellAt(swP);vSwS=swH.y<.0005?vec3(0.):vec3((swellAt(swP+vec2(1.2,0.)).x-swH.x)/1.2,(swellAt(swP+vec2(0.,1.2)).x-swH.x)/1.2,swH.x);transformed.y+=swH.x+.003;\n#include <project_vertex>\nif(swH.y<.0005)gl_Position.z=gl_Position.w*2.;');
+  if(s.fragmentShader.includes(LIGHT_AT))s.fragmentShader='varying vec3 vSwS;\n'+s.fragmentShader.replace(LIGHT_AT,LIGHT_AT+LIGHT);else s.vertexShader=s.vertexShader.replace('varying vec3 vSwS;','vec3 vSwS;');};
  mat.customProgramCacheKey=()=>m0.customProgramCacheKey()+'-swell';mat.name='sea-swell';
  const mesh=new T.Mesh(geo,mat);mesh.name='surrounding-ocean-swell';mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.receiveShadow=ocean.receiveShadow;mesh.raycast=()=>{};mesh.renderOrder=ocean.renderOrder-.01;
  // the picture's height at a quarter of its size: what textureLod(.., 2.) reads

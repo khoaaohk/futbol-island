@@ -100,8 +100,8 @@ diffuseColor.rgb+=lc.a*(1.-smoothstep(.04,.22,pxS))*smoothstep(.2,1.4,d)*smooths
 /** After the shore's waves: the light on the slope, the sky, the sun's path, foam, then the air. sfA = how much of it stands on a surface one sees through. The path: one broad lane towards the sun or moon, wide at the
  *  eye's feet, broken by the waves' own shapes into bright pieces, narrow and closed far out. */
 export const SURF_OVER=`float swimFoam=0.,sfA=0.,fo=gSea.x;
-{/* the mirror follows the waves: a face leaning away shows the low, bright sky, one leaning to the eye the water (owner, Dec 24 2026: "the reflective surface is not that great") */float face=dot(sfW+sfR*.6,sfV.xz),el=clamp(sfV.y+face*1.4,0.,1.),fl=1.-el,sunny=-dot(sfW+sfR,uSf[15].xy),wv=gSea.y-gSea.z;
-vec3 c=outgoingLight;float shade=smoothstep(.03,.16,face),gleam=smoothstep(.02,.15,.7*sunny-.5*face+.10*sfH);
+{/* the mirror follows the waves: a face leaning away shows the low, bright sky, one leaning to the eye the water (owner, Dec 24 2026: "the reflective surface is not that great") */float face=dot(sfW+sfR*.6,sfV.xz),el=clamp(sfV.y-face*1.4,0.,1.),fl=1.-el,sunny=-dot(sfW+sfR,uSf[15].xy),wv=gSea.y-gSea.z;
+vec3 c=outgoingLight;float shade=smoothstep(-.03,-.16,face),gleam=smoothstep(.02,.15,.7*sunny+.4*face+.10*sfH);
 c*=1.-.24*shade-.16*gSea.z;c=mix(c,uSf[17],.17*gSea.y);
 float fr=fl*fl*fl;fr=.03+.55*fr*fl;c=mix(c,mix(uSf[19],uSf[5],.5*el),min(fr*(uSf[22].x+uSf[22].y*gleam-.3*shade),.75));c+=uSf[17]*(gleam*.42);/* the low sun, or the day's, caught on a stroke */
 float sp=0.;if(uSunGlitter>0.){float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001);if(az>.55){float wide=mix(.010,.075,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
