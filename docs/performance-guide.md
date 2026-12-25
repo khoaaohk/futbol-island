@@ -8160,6 +8160,14 @@ turtles, fish and jellies keep their shapes and get the same water over them. Th
 - **Pictures.** Judge waves only on a real build: the swap-in lab does not carry the wave sheet.
 - **Not known.** No iPhone was measured: nothing here is a claim about heat or about the wave glitch seen on a phone.
 
+## OCEAN ROUNDS 4 to 6 (Dec 24 2026, LIVE: 14dc60c76, 40a20b689, 4b3c65e7b)
+- **What is live.** Reef rock and the coral beside the surf deck are rose and violet (yellow and brown read olive under water). Patches of reef far out cast no shade on the sand: it lay there like a grey stain. At sunset the shallows keep their blue (`DUSK_TONE` 2 and 21), more turquoise lies over the sand round a swimmer, and the rose of the sky sits on the ripples.
+- **Keep.** Rose laid evenly over turquoise is grey. `uSf[22]` holds how much sky lies on level water (x) and on a ripple that catches the light (y); it is worked out once a change of the time of day, not for each pixel (the first try was, and went over the maths limit of the far view). `uSf` has 23 entries: every program that declares it says 23, and two tests compare.
+- **Cost.** Maths of the far view 1073 before, 1065 now; no new texture read.
+- **Validation.** 233 tests each round. Round 6: one old red (`stadium2-grounding`); `landing` follows the loader's order of today again. First download 2642 of 2643 KB gzip, UI alignment 0 FAIL, fly-around on desktop and phone size shows nothing missing.
+- **Pictures.** Prove that a picture is of the new build before judging it (look for a new constant in the built files): a build that failed quietly left the old one being served.
+- **Not known.** Heat and the wave glitch on an iPhone: no phone was measured.
+
 ## TROPIC-CLEAR: light tropical shades and a sea floor one sees (Dec 24 2026, inside sea_surf, branch `tropic-clear`, not deployed)
 - **Implementation.** Five shades by distance offshore in `seaSurfText.ts SURF_BASE`; reef and sandbars painted once into free channels of the shore field (`lib/graphics/seaFloorPaint.ts`, lazy, 4 ms slices, one texture swap): no new read, pass, program or download of a picture. The reef's maths sits behind `if(s.a>2.15&&k.z<1.)`: keep that branch, without it the sea cost 1.05 to 1.10 of before. The sun's path and the deck's bed are worked out only where they are used.
 - **Validation.** `tests/sea-surf.cjs` (counts, limits unchanged), `tests/sea-floor-paint.cjs`, `tests/reef-tropical.cjs`. This Mac's chip, sea only, old and new in turn in one page: .97 to 1.01, one reading 1.05.
