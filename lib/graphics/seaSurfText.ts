@@ -31,7 +31,7 @@ export const SEA_UNDER={mode:'day' as 'day'|'sunset'|'night',ahead:{day:'#119bbf
 let veil:HTMLStyleElement|null=null;
 function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode==='night'?mode:'day';if(typeof document==='undefined'||!document.head)return;if(!veil){veil=document.createElement('style');document.head.append(veil);}veil.textContent=`.water-under{background-color:${U.ahead[U.mode]}!important}`;}
 /** Sunset on the island's wide shelf: the surf's own colours, taken down to what its pictures measure close by (owner, Dec 24 2026: "too bright on sunset"; the surf's water is darkened by its waves' own shade, a flat shelf is not). [colour, r, g, b] */
-export const DUSK_TONE:readonly (readonly [number,number,number,number])[]=[[0,.80,.72,.74],[1,.30,.42,.54],[2,.39,.71,.67],/* the beach's own sand, and the strip that lies on it */[9,.66,.57,.66],[20,.31,.515,.57],[21,.27,.54,.615],/* the froth takes the sky's rose: pure white stood out like paper */[7,.86,.56,.56],[18,.95,.74,.84]];
+export const DUSK_TONE:readonly (readonly [number,number,number,number])[]=[[0,.80,.72,.74],[1,.30,.42,.54],[2,.36,.64,.61],/* the beach's own sand, and the strip that lies on it */[9,.66,.57,.66],[20,.31,.515,.57],[21,.245,.49,.555],/* the froth takes the sky's rose: pure white stood out like paper */[7,.86,.56,.56],[18,.95,.74,.84]];
 /** The same for the night (owner, Dec 24 2026: water and sky must match by day, at sunset and at night): it shone in daylight blue under a dark sky. Moonlit indigo, a swimmer and the corals still seen. */
 export const NIGHT_TONE:readonly (readonly [number,number,number,number])[]=[[0,.42,.30,.42],[1,.30,.17,.33],[2,.30,.145,.29],[7,.42,.44,.60],[18,.40,.38,.55],[20,.30,.25,.38],[21,.21,.135,.29]];
 const sandGoal=new T.Vector3(1,1,1);
@@ -110,7 +110,7 @@ vec3 c=outgoingLight;float shade=smoothstep(.02,-.14,face),gleam=smoothstep(0.01
 c*=1.-.32*shade-.16*gSea.z;c=mix(c,uSf[17],.17*gSea.y);
 float fr=fl*fl*fl;fr=min((.03+.55*fr)*(uSf[22].x+uSf[22].y*gleam-.3*shade),.5);c=mix(c,mix(uSf[19],uSf[5],.5*el),fr);c+=uSf[17]*(gleam*.26);/* the low sun, or the day's, caught on a stroke */
 float sp=0.;if(uSunGlitter>0.){float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001);if(az>.55){float wide=mix(.010,.075,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
-float gr=.50*b2.b+.10*a.b+.95*r1.b-1.2*face;sp=min(lane*1.25,1.)*mix(smoothstep(1.04-.19*lane,1.08-.17*lane+min(pxS*.1,.1),gr),.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see)*max(out0,.65);c+=uSf[6]*(sp*.4+lane*.05);}}
+float gr=.50*b2.b+.10*a.b+.95*r1.b-1.2*face;sp=min(lane*1.25,1.)*mix(smoothstep(.98-.19*lane,1.34-.17*lane,gr)/* soft edges: near the eye the path lay there as scraps of paper */,.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see)*max(out0,.65);c+=uSf[6]*(sp*.4+lane*.05);}}
 cap=smoothstep(.34,.50+min(pxS*.3,.3),cap*(.62+.76*r1.b));fo=max(fo,cap*.85);
 if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaN*9.));fo=max(fo,smoothstep(1.-l,1.12-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
 c=mix(c,mix(uSf[18],uSf[7],smoothstep(.10,.75,max(gSea.w,cap*(.15+1.2*r1.g)))),fo);
