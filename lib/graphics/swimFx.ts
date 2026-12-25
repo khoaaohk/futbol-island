@@ -12,7 +12,7 @@ export const SWIM_FX={
   *  player's strokes, the swimming islanders and the splash-downs. */
  rings:6,
  /** The contact collar: a small foam ring that stays where the body lies in the water (radius m, strength). */
- collarR:.40,collarAmp:1,/* Dec 24 2026: at .16 it lay inside the body and nobody saw where the water met the player */
+ collarR:.34,collarAmp:.95,/* Dec 24 2026: at .16 it lay inside the body and nobody saw where the water met the player */
  /** Half-width of a ring's crest + trough (m); the shader's 1 / width. */
  width:.26,
  /** The wake's length (m) at an easy crawl and on Swim fast, and the half-opening of the V (width / length behind). */

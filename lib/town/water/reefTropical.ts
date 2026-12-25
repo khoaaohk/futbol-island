@@ -25,8 +25,8 @@ const WIN_D='float n=clearWinW(xz,.07,.045,31.);return d>0.?d*(.85+.35*n):d;',WI
 export const REEF_WIN_GLSL=CLEAR_WIN_GLSL.replace(WIN_D,WIN_D_TO);
 /** Where a swimmer is: the ocean's own uniforms (an import would add bytes to the first download). */
 let swimmer:Record<string,T.IUniform>|null=null;const NOBODY=new T.Vector2();
-/** The ocean's finished source: the uneven edge, and how much of the surface stands over the bed: .17 near the sand, .30 further out (at .03 to .12 no ripple could show on it and the sea looked flat: owner, Dec 24 2026). */
-export const reefOcean=(s:{fragmentShader:string;uniforms?:Record<string,T.IUniform>})=>{if(s.uniforms?.uSwimXZ)swimmer=s.uniforms;s.fragmentShader=s.fragmentShader.replace(WIN_D,WIN_D_TO).replace('mix(0.08,0.26,','mix(0.17,0.30,').replace('max(max(fo,sfA),uSeaBlue.w)','max(max(fo,sfA),uSeaBlue.w*.32)');};
+/** The ocean's finished source: the uneven edge, and how much of the surface stands over the bed: .13 near the sand, .26 further out (at .03 to .12 no ripple could show on it and the sea looked flat: owner, Dec 24 2026). */
+export const reefOcean=(s:{fragmentShader:string;uniforms?:Record<string,T.IUniform>})=>{if(s.uniforms?.uSwimXZ)swimmer=s.uniforms;s.fragmentShader=s.fragmentShader.replace(WIN_D,WIN_D_TO).replace('mix(0.08,0.26,','mix(0.13,0.26,').replace('max(max(fo,sfA),uSeaBlue.w)','max(max(fo,sfA),uSeaBlue.w*.32)');};
 
 const lin=(h:string)=>new T.Color(h);
 /** Colour families: [lead, second, accent, the living rock under them]. The rock is rosy, never brown: the water takes the red out of a brown and leaves olive (Dec 24). */
@@ -171,7 +171,7 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  vec3 col=lamp(alb,n,uWaterDetail<.5?.12:c*c*max(n.y,0.)*.66,vT.y);col+=alb*uSf[2]*f*f*.35*vT.y;
  col+=alb*alb*(vT.x+vS.z*.5)*max(uSf[12].x-.55,0.)*1.1;// at night the tips and the ridges keep a little light of their own
  // the water lies over the corals too, and more of it the further off they stand (they looked dry and pasted on, Dec 24)
- col=under(col,vP,h*.62);gl_FragColor=vec4(mix(col,uSf[2],.55*smoothstep(9.,34.,distance(cameraPosition,vP))),1.);
+ col=under(col,vP,h*.48);gl_FragColor=vec4(mix(col,uSf[2],.40*smoothstep(12.,40.,distance(cameraPosition,vP))),1.);
  #include <colorspace_fragment>
 }`;
 /** The floor of the seven dive spots seen from above (divePreview.ts paints it on the corners: sand, reef, pitch lines, wreck). It still had the old
