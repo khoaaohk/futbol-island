@@ -443,7 +443,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
   get stats(){return {fish:life.fish.found,turtles:life.turtle.found,jellies:life.jelly?.found??0,crabs:life.crab?.found??0,formations,grass:(reef?reef.meshes:meshes).grass.count,reefTriangles:reef?.used??0,bedTriangles:n*n*2,bedDrawn:bedCount/3,apron:apronShown?apronN/3:0,framed:!!frame?.active,center:[cx,cz] as const,radius,look:[lx,lz] as const,winRadius:winR};},
   meshes,bed,life,reef,
   /** The dive shoal preview's material (shares this window's noise texture and look; built on first use, disposed with the window). */
-  shoalMaterial(){return shoalMat??=underMaterial('shoal',uniforms);},
+  shoalMaterial():T.Material{return reef?.shoal??(shoalMat??=underMaterial('shoal',uniforms));},
   dispose(){off();frame?.dispose();group.removeFromParent();bedGeo.dispose();reef?.dispose();bedMat.dispose();reefMat.dispose();shoalMat?.dispose();for(const kind of LIFE_KINDS){life[kind].mesh.geometry.dispose();(life[kind].mesh.material as T.Material).dispose();}for(const g of Object.values(kit))g.dispose();noise.dispose();},
  };
 }
