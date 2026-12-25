@@ -5,7 +5,7 @@ import {createBuildingGlow} from '../../graphics/buildingGlow';
 import {FISH_SPOTS,MARKET_STAND,POND_SURFACE_Y,type FishSpot} from './fishSpots';
 import type {FishingVisuals} from './fishingVisuals';
 import {markFishingNear} from './fishingSignals';
-import {retryGate} from '../../retryGate';// Nov 10 2026: mounts the lazy FishingHost (components/FishingHostLazy.tsx)
+import {SAND} from '../sandLazy';import {retryGate} from '../../retryGate';// Nov 10 2026: mounts the lazy FishingHost (components/FishingHostLazy.tsx)
 // Lazy-load pass (Oct 7 2026, docs/performance-guide.md): the angler/shoreline art (fishingVisuals.ts) and the caught-animal models
 // (fishModels.ts) are not in the boot bundle. Their chunk is fetched once the player is within VISUALS_PREFETCH m of a spot, well
 // before the 45 m at which the visuals are built; if a session starts first, the visuals join it as soon as the chunk lands.
@@ -171,7 +171,7 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
   // Visuals lifecycle + drive (no logic in the visuals; they only show the current state).
   const around=fishing||nearAnySpot(c.x,c.z,45);
   if(!visualsModule&&nearAnySpot(c.x,c.z,VISUALS_PREFETCH))void loadFishingVisuals();
-  if(!visuals&&around){visuals=makeVisuals();if(visuals&&fishing){visuals.begin(stand,cast,cast.dir);visuals.setLook?.(session.look);visuals.setHotspots?.(hotspots);}}
+  if(!visuals&&around&&!SAND.i/* not in the first beat above the sea: when you are really up */){visuals=makeVisuals();if(visuals&&fishing){visuals.begin(stand,cast,cast.dir);visuals.setLook?.(session.look);visuals.setHotspots?.(hotspots);}}
   if(visuals&&!fishing&&!visuals.busy&&!nearAnySpot(c.x,c.z,80)){visuals.dispose();visuals=null;}
   if(visuals){
    visuals.setCoastVisible(around);

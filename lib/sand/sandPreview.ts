@@ -46,8 +46,8 @@ export function goalObstacles(spot:SandSpot){const h=goalHome(!!spot.bar),g=[h.x
 
 /** All at once (tests, tools). */
 export function previewGeometry(spot:SandSpot,f:PreviewField,sunOffset:V3,size=PREVIEW_WIDE):T.BufferGeometry{const it=build(spot,f,sunOffset,size);for(;;){const r=it.next();if(r.done)return r.value;}}
-/** A few milliseconds at a time: no frame is held up. null = `alive` said stop. */
-export async function previewSoon(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize,alive:()=>boolean):Promise<T.BufferGeometry|null>{const it=build(spot,f,sunOffset,size);for(;;){const end=performance.now()+4;do{const r=it.next();if(r.done)return r.value;}while(performance.now()<end);await new Promise<void>(r=>setTimeout(r,0));if(!alive())return null;}}
+/** A few milliseconds at a time, once after each picture (one after the other without a picture between them five of them fell into one: 20 ms): no frame is held up. null = `alive` said stop. */
+export async function previewSoon(spot:SandSpot,f:PreviewField,sunOffset:V3,size:PreviewSize,alive:()=>boolean):Promise<T.BufferGeometry|null>{const it=build(spot,f,sunOffset,size);for(;;){const end=performance.now()+4;do{const r=it.next();if(r.done)return r.value;}while(performance.now()<end);await new Promise<void>(r=>{if(typeof requestAnimationFrame!=='function'||document.hidden)setTimeout(r,0);else requestAnimationFrame(()=>setTimeout(r,0));});if(!alive())return null;}}
 
 /** The island's ground at a spot, over the beach the castle stands on: flat inland, falling into the sea past the edge (its skirt); and how far a point lies inland of that edge. */
 type Ground={inland(x:number,z:number):number;land(x:number,z:number):number};

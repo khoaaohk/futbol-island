@@ -73,7 +73,7 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
  /** the visit's time (lib/analytics/sandEvents.ts); ends by itself at Done */let endCount=()=>{};
  forgetCastles();(globalThis as {__fiSandCam?:typeof SAND_CAM}).__fiSandCam=SAND_CAM;
  slot.u=(c:SandPromptArgs)=>{can=c.canEnter;
-  if(inside)return null;const t=performance.now();
+  if(inside||slot.i/* inside the surf or the big sea, and coming up: the crossing has no beat to spare for a castle */)return null;const t=performance.now();
   if(t>=next){next=t+CHECK_MS;near=null;nearD=Infinity;
    for(const s of SPOTS){const d=Math.hypot(s.x-c.x,s.z-c.z);if(d<PREVIEW_NEAR)ensure(s);const m=previews.get(s.id);if(m)m.castShadow=d<SHADOW_NEAR;if(d<nearD){nearD=d;near=d<SAND_REACH?s:null;}}
    if(near&&!asked){asked=true;void parts().catch(()=>{/* asked for again at the tap */});}}

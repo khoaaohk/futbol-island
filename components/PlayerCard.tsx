@@ -368,7 +368,7 @@ export default function PlayerCard({name,role,era,blurb,team,strengths,sources=[
     <i className={styles.side} aria-hidden="true"/><i className={styles.side} aria-hidden="true"/><i className={styles.side} aria-hidden="true"/><i className={styles.side} aria-hidden="true"/>
     <section className={`${styles.face} ${styles.front}`} aria-hidden={flipped}>
      <div className={styles.topline}><span className={styles.rarity}>{legend?'Legend':coach?'Coach':'Star'}</span><span className={styles.number}>{numberLabel}</span></div>
-     <div className={styles.window}>{art}{film&&phase!=='idle'&&<CardFilmPlayer story={film.story} audio={film.audio} running={phase==='playing'} className={`${styles.filmCanvas} ${phase==='fading'?styles.filmFading:''}`} onEnd={filmEnded} onCaption={setCaption}/>}</div>
+     <div className={styles.window} data-film={film&&phase!=='idle'&&phase!=='fading'?'':undefined}>{art}{film&&phase!=='idle'&&<CardFilmPlayer story={film.story} audio={film.audio} running={phase==='playing'} className={`${styles.filmCanvas} ${phase==='fading'?styles.filmFading:''}`} onEnd={filmEnded} onCaption={setCaption}/>}</div>
      <div className={styles.plate}><strong>{shown}</strong><span>{role}{country?` · ${country}`:''}</span></div>
      {film&&caption&&phase!=='idle'?<div className={`${styles.bio} ${styles.filmBio}`} aria-live="polite"><span className={styles.eraLine}>{film.story.title}</span><p>{highlight(caption)}</p></div>
      :<div className={styles.bio}><span className={styles.eraLine}>{coach?(legend?'All-time great coach':'Coaching now'):legend?'All-time great':'Current star'} · {role}</span><p>{blurb}</p></div>}
