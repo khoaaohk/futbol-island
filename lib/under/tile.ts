@@ -58,6 +58,8 @@ export const cornerZ=(p:Piece,ix:number,iz:number)=>p.slid&&(ix===0||ix===p.n)?p
 /** How much the depth changes along side `k` (west, east, north, south) over two steps at its corner t: what the coarser neighbour has there, so the light runs on over the side as well. */
 export function alongSide(p:Piece,k:number,t:number){const n=p.n,c=p.near[k],d=(i:number)=>k===0?depthOf(p,0,i):k===1?depthOf(p,n,i):k===2?depthOf(p,i,0):depthOf(p,i,n),at=(q:number)=>Math.round(q*n/c),bend=(q:number)=>q<=0?d(1)-d(-1):q>=c?d(n+1)-d(n-1):(d(at(q+1))-d(at(q-1)))*c/n;
  let q=Math.min(c-1,Math.floor(t*c/n));while(at(q)>t)q--;while(at(q+1)<=t&&q<c-1)q++;const f=(t-at(q))/(at(q+1)-at(q));return bend(q)*(1-f)+(f?bend(q+1)*f:0);}
+/** Does corner t of side `k` stand halfway between two corners of the coarser neighbour (and not on one)? There are never two between them: no piece is twice as fine as another. */
+export function halfway(p:Piece,k:number,t:number){const n=p.n,c=p.near[k];if(!c)return false;const q=Math.round(t*c/n);return Math.round(q*n/c)!==t&&Math.round((q-1)*n/c)!==t&&Math.round((q+1)*n/c)!==t;}
 /** The depth on side `k` as it is drawn, at a plain step t of it. */
 export function sideDepth(p:Piece,k:number,t:number){const n=p.n,s=p.slid?.[k],d=(i:number)=>k===0?depthOf(p,0,i):k===1?depthOf(p,n,i):k===2?depthOf(p,i,0):depthOf(p,i,n);if(!s||t<=0||t>=n)return d(t);const a=s[t]>t?t-1:t,f=(t-s[a])/(s[a+1]-s[a]);return d(a)*(1-f)+(f?d(a+1)*f:0);}
 /** Metres of water over the floor at an island point inside this piece. */
