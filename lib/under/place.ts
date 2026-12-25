@@ -6,7 +6,7 @@
 import {DIVE_SPOTS,diveBlobR,diveWreckIslandScale} from '../town/water/diveSpots';
 import {diveLayout,laneDist} from '../town/water/diveLayout';
 import {onLand} from '../town/landmass';
-import {floorNormalAt,hills,patchList,placeMask,reefShare,seaDepthAt,wallAt} from './seaFloor';
+import {edgeAt,floorNormalAt,hills,patchList,placeMask,reefShare,seaDepthAt} from './seaFloor';
 import {hasPiece} from './seaPieces';
 import {PIECE,PIECE_X0,PIECE_Z0,SEA_PLACES,SURF_Z} from './seaRegions';
 import {H,kindOf,KINDS,type KindId} from './kinds';
@@ -115,7 +115,7 @@ export function placeThings(i:number,j:number):Thing[]{
   if(glow>.2){if(a<.60*glow&&free(x,z,.15)){put(b<.62?'glow':b<.8?'lettuce':'fan',x,z,.9+c*.95,b<.62?(c<.55?H.glow:H.glowViolet):of([H.pink,H.lilac,H.sky,H.teal]),H.lilac);}continue;}
   // slopes and floor: small groups with room between them; one colour family a place
   /* the plains: flat sand, bare as the owner asked; a shell, a star, now and then a ribbon of sea grass */if(near<.05&&steep<.10&&wood<.1){/* round a garden the sand is not bare at once: a few tufts, a fan, a stone run out from it */if(plots.length&&a>.015&&a<.21&&inPlot(x,z,11.5)&&free(x,z,.3)){const G=GARDENS[Math.floor((x+z)/16)&7];put(b<.60?'grass':b<.80?'fan':'rock',x,z,b<.60?1.1+c*.9:b<.80?.8+c*.6:.4+c*.7,b<.60?(c<.6?H.kelp:H.lime):b<.80?of(WARM):G.ha,b<.60?H.kelp:G.hb,b<.80?undefined:{sink:.2});}else if(a<.012){/* shells, stars and meadows grow by themselves now, in families (plains.ts): a lone one everywhere was seen by nobody and left no sand bare. The dice are thrown as before, so all the rest stays where it was */const h=b<.62?(c<.5?H.bone:H.peach):of([H.orange,H.rose]);if(a<.003)put(b<.62?'shell':'star',x,z,1+c*.7,h,H.rose);}else if(d<23&&Math.abs(hills(x,z,34,91))<.06&&hills(x,z,60,17)>-.06&&a<.5&&share<.02){const h=r()<.6?H.kelp:H.lime;if(hills(x,z,60,17)>.30)put('grass',x,z,1.4+c*.8,h,H.kelp);}else if(a>.9988)put('spar',x,z,.9+c*.6,0,0,{sink:.12});continue;}
-  const u=Math.floor(x/15),v=Math.floor(z/15),w0=Math.sin(u*91.7+v*47.3)*9631.7,G=GARDENS[Math.floor((w0-Math.floor(w0))*7.99)],dens=.06+.24*sm(19,24,d)+.20*near+.30*sm(.04,.16,steep)+.34*sm(.25,.75,pt);if(a>dens*.62||!free(x,z,.5)){if(wood>.4&&b<.5)put(b<.3?'grass':'lettuce',x,z,.9+c*.6,b<.3?H.lime:of([H.violet,H.pink,H.rose]),b<.3?H.kelp:H.lilac);
+  const u=Math.floor(x/15),v=Math.floor(z/15),w0=Math.sin(u*91.7+v*47.3)*9631.7,G=GARDENS[Math.floor((w0-Math.floor(w0))*7.99)],dens=(.045+.12*sm(19,24,d)*(1-.7*sm(32,46,d))+.17*near+.06*sm(.04,.16,steep)*(1-.6*sm(.30,.9,steep))+.29*sm(.25,.75,pt))*(1-.72*sm(-.5,-1.5,edgeAt(x,z)))/* sand lies in the hollows */;if(a>dens*.62||!free(x,z,.5)){if(wood>.4&&b<.5)put(b<.3?'grass':'lettuce',x,z,.9+c*.6,b<.3?H.lime:of([H.violet,H.pink,H.rose]),b<.3?H.kelp:H.lilac);
    // the open sand: ribbons of sea grass, families of stones, shells and stars, now and then a piece of an old boat
    else if(steep<.10&&clear(lx,lz,.4)){const band=Math.abs(hills(x,z,34,91)),fam=hills(x,z,19,133);if(d<19&&band<.075&&hills(x,z,60,17)>-.25){if(b<.54)put('grass',x,z,1.5+c*.9,r()<.6?H.kelp:H.lime,H.kelp);}
     else if(fam>.55&&b<.22&&free(x,z,.1)){if(b<.13)put('rock',x,z,.45+c*c*1.5,H.teal,H.violet,{sink:.16});else put(b<.17?G.b:'fan',x,z,.8+c*.6,b<.17?G.cb:deep_(d,G),G.hb);}
@@ -162,15 +162,21 @@ export type Baked={bytes:ArrayBuffer;things:number};
 /** How much of each corner is reef, without the weak tails: where nothing firmer than half a reef stood near, the painted corals lay on the bare sand like a smear (the owner's picture of Dec 24 2026). */
 export function firmReef(x0:number,z0:number,st:number,n:number){const R=Math.ceil(4.5/st),w=n+1+2*R,raw=new Float32Array(w*w),row=new Float32Array(w*w),o=new Float32Array((n+1)*(n+1));for(let b=0;b<w;b++)for(let a=0;a<w;a++)raw[b*w+a]=reefShare(x0+(a-R)*st,z0+(b-R)*st);
  for(let b=0;b<w;b++)for(let a=0;a<=n;a++){let m=0;for(let q=0;q<=2*R;q++)m=Math.max(m,raw[b*w+a+q]);row[b*w+a]=m;}for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){let m=0;for(let q=0;q<=2*R;q++)m=Math.max(m,row[(b+q)*w+a]);o[b*(n+1)+a]=raw[(b+R)*w+a+R]*sm(.55,.80,m);}return o;}
-/** Does a wall of the plan's reefs run through this piece? */
-const walls=(i:number,j:number)=>{for(let b=2;b<80;b+=5)for(let a=2;a<80;a+=5)if(reefShare(PIECE_X0+i*80+a,PIECE_Z0+j*80+b)>.5&&wallAt(PIECE_X0+i*80+a,PIECE_Z0+j*80+b))return true;return false;};
-/** Steps along a side of a piece: finer where the floor has shape. */
-export function stepsOf(i:number,j:number){if(i===3&&j===2)return 50;if(i===4&&j===2)return 46;/* steep: its corner by the first reef */const x=PIECE_X0+i*80+40,z=PIECE_Z0+j*80+40;if(SEA_PLACES.some(p=>p.kind!=='dunes'&&Math.hypot(x-p.x,z-p.z)<Math.max(p.rx,p.rz)+48))return 44;return DIVE_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<74)||i>=2&&i<=4&&j>=1&&j<=3||SEA_PLACES.some(p=>Math.hypot(x-p.x,z-p.z)<100)?40:walls(i,j)?44:28;}
+/** How much the ground of a piece bends between two corners of its coarsest grid: metres that nine in ten places stay under, and the most. */
+const bends=(i:number,j:number):[number,number]=>{const l:number[]=[],e=PIECE/56,x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE;for(let b=2.5;b<PIECE;b+=5)for(let a=2.5;a<PIECE;a+=5){const x=x0+a,z=z0+b,h=seaDepthAt(x,z);l.push(Math.max(Math.abs(seaDepthAt(x+e,z)+seaDepthAt(x-e,z)-2*h),Math.abs(seaDepthAt(x,z+e)+seaDepthAt(x,z-e)-2*h))/2);}l.sort((p,q)=>p-q);return[l[Math.floor(l.length*.9)],l[l.length-1]];};
+/** Each piece's own once. */
+const once=<V,>(f:(i:number,j:number)=>V)=>{const m=new Map<string,V>();return(i:number,j:number)=>{const k=i+'_'+j;let v=m.get(k);if(v===undefined)m.set(k,v=f(i,j));return v;};};
+/** Steps along a side of a piece: finer where the floor has shape. Never one twice as fine as another (tile.ts halfway). */
+const ownSteps=once((i,j)=>{if((i===3||i===4)&&j===2)return 50;/* steep: its corner by the first reef */if(j===-1&&(i===6||i===7))return 44;/* and the sill of the strait runs through their side */const x=PIECE_X0+i*80+40,z=PIECE_Z0+j*80+40;if(SEA_PLACES.some(p=>p.kind!=='dunes'&&Math.hypot(x-p.x,z-p.z)<Math.max(p.rx,p.rz)+30))return 44;
+ const [b,m]=bends(i,j),n=b>.38||m>.86?44:b>.22||m>.62?40:b>.09||m>.44?34:28;return DIVE_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<74)||i>=2&&i<=4&&j>=1&&j<=3?Math.max(40,n):n;});
+/** ... and never more than one step coarser than a neighbour: where 28 met 44 the floor folded along the side. */
+const STEPS=[28,34,40,44];
+export function stepsOf(i:number,j:number){let n=ownSteps(i,j);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])if(hasPiece(i+a,j+b))n=Math.max(n,STEPS[Math.max(0,STEPS.findIndex(s=>s>=Math.min(44,ownSteps(i+a,j+b)))-1)]);return n;}
 /** The bare floor of a piece: its depth and how much of it is reef. */
-type Floor={P:Piece;share:Float32Array};const once=<V,>(f:(i:number,j:number)=>V)=>{const m=new Map<string,V>();return(i:number,j:number)=>{const k=i+'_'+j;let v=m.get(k);if(v===undefined)m.set(k,v=f(i,j));return v;};};
+type Floor={P:Piece;share:Float32Array};
 const steps=once((i,j)=>hasPiece(i,j)?stepsOf(i,j):0);
 const floorOf=once((i,j):Floor=>{const n=steps(i,j),x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),share=firmReef(x0,z0,st,n);for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
- for(let k=0;k<share.length;k++)g[k*3+1]=Math.round(share[k]*31)/31*255;const P:Piece={i,j,n,x0,z0,step:st,h,ground:g,things:new DataView(new ArrayBuffer(0)),count:0,bytes:0,near:[0,0,0,0],slid:null};return{P,share};});
+ for(let k=0;k<share.length;k++)g[k*3+1]=Math.round(share[k]*15)/15*255;const P:Piece={i,j,n,x0,z0,step:st,h,ground:g,things:new DataView(new ArrayBuffer(0)),count:0,bytes:0,near:[0,0,0,0],slid:null};return{P,share};});
 /** West, east, north, south. */
 const SIDES=[[-1,0],[1,0],[0,-1],[0,1]] as const;
 /** The place in `h` of a corner: `r` rows in from side k (-1 = the row past it, which is only there for the light), `t` along it. */
@@ -197,7 +203,7 @@ const lit=once((i,j):Piece=>{const P=settled(i,j),n=P.n,h=P.h.slice(),one=(a:num
   /* the neighbour's slope across the side, in our steps */const s=slideOf(n,c),out=(q:number)=>{if(q===0||q===c){const [x,z]=end(q);if(!one(x,z))return P.step*lean(x,z,k);}return(N.h[rowIn(k^1,c,1,q)]-N.h[rowIn(k^1,c,-1,q)])/2*c/n;};for(let t=1;t<n;t++)h[rowIn(k,n,-1,t)]=Math.max(0,Math.round(h[rowIn(k,n,1,t)]+2*between(s[t]*c/n,c,out)));});
  return{...P,h};});
 /** What the file puts into a piece. It was placed on the true floor: where the drawn one was moved to meet a neighbour, it moves along. */
-const things=once((i,j)=>{const P=lit(i,j),own=floorOf(i,j).P;return placeThings(i,j).map(t=>{const d=P.slid?depthIn(P,P.x0+t.x,P.z0+t.z)-depthIn(own,P.x0+t.x,P.z0+t.z):0;return d&&t.kind!==GARDEN?{...t,y:t.y-d}:t;});});
+const things=once((i,j)=>{const P=lit(i,j);/* on the floor as it is drawn: over an edge the straight lines between two corners lie a hand under the real one, and a coral would hang in the water. By a side that lies on a coarser neighbour's line nothing sits deeper or higher than elsewhere */const side=(x:number,z:number)=>P.near.some((c,k)=>c>0&&(k===0?x:k===1?PIECE-x:k===2?z:PIECE-z)<8.2);return placeThings(i,j).map(t=>{if(t.kind===GARDEN)return t;const f=depthIn(P,P.x0+t.x,P.z0+t.z),d=seaDepthAt(P.x0+t.x,P.z0+t.z);let y=t.y-Math.max(-.9,Math.min(.9,f-d));if(side(t.x,t.z)&&Math.abs(y+f)<1.2)y=-f+Math.max(-.6,Math.min(.17,y+f));return{...t,y};});});
 type Shade={x:number;z:number;r:number;w:number};
 /** What will stand in a piece when it is read, the gardens as they grow there, and how it shades the ground under it. (The same of a piece next door: what grows there shades the ground on this side of the border too. Each piece knew only its own, and the living crust round a garden ended in a straight cut, Dec 25 2026.) */
 const standing=once((i,j):Shade[]=>{if(!hasPiece(i,j))return[];const P=lit(i,j),T0=things(i,j),lines:Line[]=T0.filter(t=>t.kind===GARDEN).map(t=>({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255}));
@@ -206,10 +212,10 @@ const standing=once((i,j):Shade[]=>{if(!hasPiece(i,j))return[];const P=lit(i,j),
 const paint=once((i,j)=>{const P=lit(i,j),{share}=floorOf(i,j),{x0,z0,step:st,n}=P,g=P.ground.slice(),nor:[number,number,number]=[0,1,0],shade=new Float32Array((n+1)*(n+1));
  for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++)for(const s of standing(i+di,j+dj)){const x=s.x+di*PIECE,z=s.z+dj*PIECE,R=s.r+st*.5;if(x<-R||x>PIECE+R||z<-R||z>PIECE+R)continue;
   for(let b=Math.max(0,Math.floor((z-R)/st));b<=Math.min(n,Math.ceil((z+R)/st));b++)for(let a=Math.max(0,Math.floor((x-R)/st));a<=Math.min(n,Math.ceil((x+R)/st));a++){const q=Math.hypot(a*st-x,b*st-z)/R;if(q<1)shade[b*(n+1)+a]=Math.min(.8,shade[b*(n+1)+a]+s.w*(1-q*q));}}
- /* 64 steps of shade are enough for the eye and pack smaller */for(let k=0;k<shade.length;k++)shade[k]=Math.round(shade[k]*63)/63;
+ /* 16 steps of shade, rock and reef are enough for the eye, with the corners' softness between them, and pack smaller */for(let k=0;k<shade.length;k++)shade[k]=Math.round(shade[k]*15)/15;
  for(let b=0;b<=n;b++)for(let a=0;a<=n;a++){const x=x0+a*st,z=z0+b*st,k=b*(n+1)+a;floorNormalAt(x,z,nor);let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));
   const steep=1-nor[1],rock=sm(.12,.30,steep+.04*hills(x,z,5,8))*(1-share[k])*/* the steep face of a dune is sand: it wore a purple stripe */(1-sm(.02,.30,placeMask(DUNES,x,z)));
-  g[k*3]=Math.round(rock*63)/63*255;shade[k]=Math.max(shade[k],nookAt(x,z).shade);g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<3){const in_=sm(1.25,.62,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.34,1.12,C.k)*(1-sm(1.3,2.9,C.k)))*255;}}
+  g[k*3]=Math.round(rock*8)/8*255;shade[k]=Math.max(shade[k],nookAt(x,z).shade);g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<3){const in_=sm(1.25,.62,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.34,1.12,C.k)*(1-sm(1.3,2.9,C.k)))*255;}}
  return g;});
 const painted=once((i,j)=>inCorners(paint(i,j).slice(),i,j,paint,[0,2]));
 export function bakePiece(i:number,j:number):Baked{const P=lit(i,j),n=P.n,g=painted(i,j).slice(),T0=things(i,j);

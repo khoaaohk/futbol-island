@@ -1,0 +1,5 @@
+// Not a test: the live island has the new stadium's land in the west, and the sea is baked round it (scripts/bake-under.cjs). A test that loads the sea or the coast by itself asks
+// for this file first; without it the island ends 90 m further east (that is how nobody noticed, on Dec 25 2026, that one could not dive off the stadium's beach).
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript'),base=path.join(__dirname,'..'),seen=new Map();
+const load=f=>{f=path.resolve(base,f);if(seen.has(f))return seen.get(f).exports;const m={exports:{}};seen.set(f,m);vm.runInThisContext('(function(exports,module,require){'+ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+'\n})',{filename:f})(m.exports,m,id=>{const p=id.startsWith('@/')?path.join(base,id.slice(2)):id.startsWith('.')?path.resolve(path.dirname(f),id):null;return p?load([p+'.ts',p+'.tsx',p+'/index.ts'].find(q=>fs.existsSync(q))):require(id);});return m.exports;};
+module.exports=globalThis.__fiStadium2Land=load('lib/town/stadium2Land.ts');

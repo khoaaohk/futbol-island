@@ -1,5 +1,6 @@
 // The big sea: pieces that come and go, its places, finds and lessons (lib/under/stream, seaPlaces, seaFinds, landmarks, seaChart, the files in public/under).
 // Run: node tests/under-sea.cjs
+require('./stadium-land.cjs');/* the live island */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),loaded=new Map(),at=p=>fs.existsSync(p+'.ts')?p+'.ts':p+'/index.ts';
 function load(f){f=path.resolve(base,f);if(loaded.has(f))return loaded.get(f).exports;const m={exports:{}};loaded.set(f,m);vm.runInThisContext('(function(exports,module,require){'+ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+'\n})',{filename:f})(m.exports,m,id=>id.startsWith('.')?load(at(path.resolve(path.dirname(f),id))):id.startsWith('@/')?load(at(path.join(base,id.slice(2)))):require(id));return m.exports;}

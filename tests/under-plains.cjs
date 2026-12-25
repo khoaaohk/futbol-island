@@ -1,4 +1,5 @@
 // The open plains of the big sea (lib/under/plains.ts, the waves in seaFloor.ts, the garden eels): something to swim to, wide calm sand between, true words.
+require('./stadium-land.cjs');/* the live island */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');const base=path.join(__dirname,'..'),loaded=new Map(),at=p=>fs.existsSync(p+'.ts')?p+'.ts':fs.existsSync(p+'.tsx')?p+'.tsx':p+'/index.ts';
 function load(f){f=path.resolve(base,f);if(loaded.has(f))return loaded.get(f).exports;const m={exports:{}};loaded.set(f,m);vm.runInThisContext('(function(exports,module,require){'+ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+'\n})',{filename:f})(m.exports,m,id=>id.startsWith('@/')?load(at(path.join(base,id.slice(2)))):id.startsWith('.')?load(at(path.resolve(path.dirname(f),id))):require(id));return m.exports;}
 let bad=0;const ok=(n,f)=>{try{f();console.log('ok  '+n);}catch(e){bad++;console.log('BAD '+n+'\n    '+String(e.message).slice(0,400));}};
