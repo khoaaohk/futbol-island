@@ -21,7 +21,7 @@ export function* diverSteps(){
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});root.add(rig.root);root.name='diver';
  const joint=(n:string)=>{const o=rig.root.getObjectByName(n);if(!o)throw new Error('diver: no joint '+n);return o;};
  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),glass=new T.MeshLambertMaterial({color:'#a8f0ff',transparent:true,opacity:.30,depthWrite:false,emissive:'#2a9ec0',emissiveIntensity:.35}),gone:{dispose():void}[]=[mat,glass];
- const mask=new T.Group();
+ const mask=new T.Group(),worn:T.Object3D[]=[mask];
  yield;// The mask follows the bean's own face: a rounded frame round both eyes, the glass, a strap round the back, the snorkel at the side.
  {const d=beanBodyDims((look as {build?:'regular'}).build??'regular'),chest=joint('player-chest'),yc=d.attach.headTop.y-d.attach.chest.headTop.y,span=d.H-d.y0,v=new T.Vector3();
   const on=(a:number,y:number,out:number)=>{const u=Math.max(.05,Math.min(.98,(y-d.y0)/span));d.point(u,a,v);const l=Math.hypot(v.x,v.z)||1;return new T.Vector3(v.x*(1+out/l),v.y-yc,v.z*(1+out/l));};
@@ -36,7 +36,7 @@ export function* diverSteps(){
  yield;// Fins: long soft blades with ribs, one on each foot.
  {const p:number[]=[],c:number[]=[],ix:number[]=[],A=new T.Color('#ffc531'),B=new T.Color('#ff8a2a');const nu=6,nv=6;for(const up of [1,-1]){const b=p.length/3;for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const v=j/nv,u=i/nu*2-1,w=.065+.085*Math.sin(Math.min(1,v*1.05)*1.75)-.02*v*v,rib=(i===0||i===3||i===nu)?.014:0;p.push(u*w,-.035+up*(.010+rib+.022*(1-v))-.03*v*v,-.06+.60*v-.045*u*u*v+.02*Math.cos(u*6)*v);const k=rib?A:B;c.push(k.r,k.g,k.b);}
    for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const q=b+j*(nu+1)+i;if(up>0)ix.push(q,q+nu+1,q+nu+2,q,q+nu+2,q+1);else ix.push(q,q+nu+2,q+nu+1,q,q+1,q+nu+2);}}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();gone.push(g);for(const n of ['left-ankle','right-ankle'])joint(n).add(new T.Mesh(g,mat));}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();gone.push(g);for(const n of ['left-ankle','right-ankle']){const f=new T.Mesh(g,mat);worn.push(f);joint(n).add(f);}}
  yield;// The backpack you wear on the island. When something comes out of it, the pack itself goes along (sub.ts) and the straps slip off.
  const pack=foldedPack(rig.root,playerOutfit(look)),packMesh=pack?new T.Mesh(pack.geometry,mat):null;if(pack&&packMesh){packMesh.name='diver-pack';packMesh.frustumCulled=false;packMesh.position.copy(pack.at);joint('armor-torso').add(packMesh);gone.push(pack.geometry);}
  yield;// The same pack with its tanks: shown instead of the other while the water jetpack is out.
@@ -45,10 +45,11 @@ export function* diverSteps(){
  const wear=(k:number)=>{if(!pack||!packMesh)return;const all=pack.geometry.getAttribute('position').count,off=Math.min(1,k/.16);packMesh.visible=off<1;if(k>0)pack.geometry.setDrawRange(pack.body,all-pack.body);else pack.geometry.setDrawRange(0,all);packMesh.scale.setScalar(1-.45*off*off);};
  const arms=['left','right'].map(n=>({shoulder:joint(n+'-shoulder'),elbow:joint(n+'-elbow')})),own=new T.Quaternion();
  const pose:SwimRigPose={w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'clean',shake:0,under:0,tilt:0,glide:0,bank:0,bob:0},motion={facing:0,swim:pose,turnSmoothing:5};
- const hips=['left-hip','right-hip'].map(joint),knees=['left-knee','right-knee'].map(joint),ankles=['left-ankle','right-ankle'].map(joint),head=joint('player-chest');let phase=0,joy=0,calm=0,rest=0,gaze=0,face:'happy'|'neutral'='neutral';
+ const hips=['left-hip','right-hip'].map(joint),knees=['left-knee','right-knee'].map(joint),ankles=['left-ankle','right-ankle'].map(joint),head=joint('player-chest');let phase=0,joy=0,calm=0,/** s of calm before you rest: longer after a dive. */wait=.5,rest=0,gaze=0,face:'happy'|'neutral'='neutral';
  const mouth=new T.Vector3(),MOUTH=new T.Vector3();{const d=beanBodyDims((look as {build?:'regular'}).build??'regular');MOUTH.set(.05,d.faceY-d.faceRY*.55-(d.attach.headTop.y-d.attach.chest.headTop.y),.36);}
  const show=(e:'happy'|'neutral')=>{if(e!==face){face=e;rig.setExpression(e);}};
  return{root,rig,/** Shirt and shorts: the submarine wears them too. */colours:{colour:playerOutfit(look).shirt,second:playerOutfit(look).shorts},/** The backpack: its model and where it is. */pack,packMesh,/** Where the bubbles come from (world). */mouth,face:show,/** Where the water leaves the tanks (world). */nozzles,jets,
+  /** Mask and fins: 0 = still in the backpack .. 1 = on you. */gear(k:number){for(const m of worn){m.visible=k>.02;m.scale.setScalar(Math.max(.02,k));}},/** You just dived: you glide on, and only rest after a while. */dived(){wait=4.5;calm=0;},
   /** A pass: one leg swings through. */
   kick(){kicked=0;},
   /** A wave, or a high five, to the reef's friend: the island's own arm (swimPose.ts). */
@@ -59,7 +60,7 @@ export function* diverSteps(){
    const top=s.atTop,J=ride?0:s.jet;joy=Math.max(0,joy-dt);kicked+=dt;
    // Swimming: flat in the water, long kicks from the hip, arms back in the glide, a few strokes when setting off; the head looks where
    // you steer. Resting: the body comes upright, turns half round to you, looks about and waves once.
-   calm=ride||J>.1||lie>.1||s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>.5?1:0;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6||seat>.5&&s.speed>5?'happy':'neutral');
+   calm=ride||J>.1||lie>.1||s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>wait?1:0;if(k0)wait=.5;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6||seat>.5&&s.speed>5?'happy':'neutral');
    gaze+=((s.yawV*.55+rest*.45*Math.sin(s.time*.7))-gaze)*(1-Math.exp(-dt*3));
    pose.kind=!top&&rest<.5&&(s.under>.12||s.speed>1.2)?'crawl':'tread';pose.under=Math.min(1,s.under*1.6)*(1-rest)*(1-up);if(up>.3)pose.kind='tread';
    pose.wave=calm>2.2&&calm<4.6&&!reduced?Math.sin(Math.min(1,(calm-2.2)/.4,(4.6-calm)/.4)*1.5708):0;pose.emoteT=calm;pose.five=0;if(hello){helloT+=dt;const a=Math.max(0,Math.min(1,helloT/.18,(1.2-helloT)/.3));if(helloT>1.2)hello='';else{pose.emoteT=helloT;if(hello==='wave')pose.wave=a;else pose.five=a;}}
