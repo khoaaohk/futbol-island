@@ -1,11 +1,11 @@
 /** A reef octopus: eight arms that feel their way over the sand, skin that changes colour in a wave from mantle to arm tips, slit eyes; too close and it flashes pale and jets away, mantle first, arms trailing, then sinks like an open umbrella.
  *  Football idea: change your look to lose your marker; and leave before the tackle comes. */
-import {ball,both,build,clamp,col,ease,hash,herd,lifeMaterial,spread,wrap,through,type Life,type LifeOptions,type Patch,type V3,once} from './kit';
+import {ball,both,build,clamp,col,ease,hash,herd,lifeMaterial,spread,wrap,through,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
 const L=.66,ARM=(s:number)=>.040*Math.pow(1-s,.85)+.0045;
 /** The sack of the body: middle (y, z), half width, half height; it leans back over the arms. */
 const SACK=[[.115,.035,.070,.060],[.185,.020,.082,.078],[.245,-.030,.090,.082],[.300,-.105,.128,.112],[.345,-.205,.150,.132],[.355,-.310,.130,.116],[.335,-.390,.075,.070],[.325,-.418,.004,.004]] as const;
 export function octopusModel(){
- const p:Patch[]=[],ring=(u:number,v:number):V3=>{const r=through(SACK,u),e=.02,a=through(SACK,Math.max(0,u-e)),b=through(SACK,Math.min(SACK.length-1,u+e)),y=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(y,z)||1,w=v*Math.PI*2,c=Math.cos(w),s=Math.sin(w);return [s*r[2],r[0]-z/l*c*r[3],r[1]+y/l*c*r[3]];};
+ const p:Patch[]=[],ring=(u:number,v:number):V3=>{const r=through(SACK,u),e=.02,a=through(SACK,Math.max(0,u-e)),b=through(SACK,Math.min(SACK.length-1,u+e)),y=b[0]-a[0],z=b[1]-a[1],l=len(y,z)||1,w=v*Math.PI*2,c=Math.cos(w),s=Math.sin(w);return [s*r[2],r[0]-z/l*c*r[3],r[1]+y/l*c*r[3]];};
  // v = 0 lies on top of the leaning sack
  p.push({part:0,S:ring,us:[0,.7,1.4,2,2.5,3,3.5,4,4.5,5,5.5,6,6.5,7],vs:spread(0,1,16),fu:[0,2,3.5,5,7],fv:spread(0,1,6),skin:(u,v,q)=>[u/7,Math.min(v,1-v)*2,0]});
  for(let i=0;i<8;i++)p.push({part:5,S:(u,v)=>{const r=ARM(u),a=v*Math.PI*2-Math.PI/2;return [Math.cos(a)*r,Math.sin(a)*r,u*L];},us:[0,.07,.14,.22,.30,.38,.46,.54,.62,.70,.78,.86,.93,1],vs:spread(0,1,6),fu:[0,.3,.65,1],fv:[0,1/3,2/3,1],skin:(u,v)=>[u*L,(v>.5?v-1:v)*Math.PI*2*ARM(u),i]});
@@ -48,18 +48,18 @@ export function createOctopus(o:LifeOptions&{range?:number}):Life{
  const all=Array.from({length:n},(_,i)=>{const x=at[0]+(hash(seed+i*5)-.5)*R,z=at[2]+(hash(seed+i*5+2)-.5)*R;return {x,z,y:floor(x,z),yaw:hash(seed+i)*6.28,step:0,go:0,jet:0,run:-1,puff:0,air:0,vx:0,vy:0,vz:0,tx:x,tz:z,wait:2,from:i%4,to:i%4,ch:1,next:3+i,tilt:0,calm:0,k:i};});
  const paint=(c:typeof all[number],to:number)=>{if(to===c.to)return;c.from=c.to;c.to=to;c.ch=0;};
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){
-  all.forEach((c,i)=>{const dx=c.x-p.x,dz=c.z-p.z,d=Math.hypot(dx,p.y-c.y-.3,dz),low=floor(c.x,c.z);
+  for(let i=0;i<all.length;i++){const c=all[i];const dx=c.x-p.x,dz=c.z-p.z,d=len(dx,p.y-c.y-.3,dz),low=floor(c.x,c.z);
    if(dt>0){c.ch=Math.min(1,c.ch+dt*(c.run>=0?2.6:.7));c.next-=dt;c.calm-=dt;
     if(c.run<0&&d<1.9&&c.calm<0){// away: mantle first, so it looks at you as it goes
-     c.run=0;c.calm=7;paint(c,4);const l=Math.hypot(dx,dz)||1,a=Math.atan2(dx/l+(at[0]-c.x)*.25,dz/l+(at[2]-c.z)*.25);c.vx=Math.sin(a)*3.4;c.vz=Math.cos(a)*3.4;c.vy=1.5;}
+     c.run=0;c.calm=7;paint(c,4);const l=len(dx,dz)||1,a=Math.atan2(dx/l+(at[0]-c.x)*.25,dz/l+(at[2]-c.z)*.25);c.vx=Math.sin(a)*3.4;c.vz=Math.cos(a)*3.4;c.vy=1.5;}
     if(c.run>=0){c.run+=dt;const pulse=Math.max(0,Math.sin(c.run*6.5));c.puff=pulse*(c.run<1.7?1:0);const jet=c.run<1.75?1:0;c.jet+=(jet-c.jet)*(1-Math.exp(-dt*(jet?9:3)));c.air+=((c.y>low+.12?1:0)-c.air)*(1-Math.exp(-dt*4));
      const drag=Math.exp(-dt*(jet?.35:1.5));c.vx=c.vx*drag;c.vz=c.vz*drag;c.vy+=((jet?.9:-.55)-c.vy)*(1-Math.exp(-dt*1.6));c.x+=c.vx*dt*(jet?.6+.8*pulse:1);c.z+=c.vz*dt*(jet?.6+.8*pulse:1);c.y=Math.min(-.6,c.y+c.vy*dt);
-     const v=Math.hypot(c.vx,c.vz);if(v>.4)c.yaw+=clamp(wrap(Math.atan2(-c.vx,-c.vz)-c.yaw)*(1-Math.exp(-dt*9)),-dt*8,dt*8);c.tilt+=((jet?-.25:0)-c.tilt)*(1-Math.exp(-dt*3));
+     const v=len(c.vx,c.vz);if(v>.4)c.yaw+=clamp(wrap(Math.atan2(-c.vx,-c.vz)-c.yaw)*(1-Math.exp(-dt*9)),-dt*8,dt*8);c.tilt+=((jet?-.25:0)-c.tilt)*(1-Math.exp(-dt*3));
      if(c.run>1&&c.run<1.2)paint(c,2);if(c.y<=low&&c.run>1.75){c.y=low;c.run=-1;c.wait=2.5;c.tx=c.x;c.tz=c.z;c.next=2.5;}}
     else{c.jet*=Math.exp(-dt*4);c.air*=Math.exp(-dt*4);c.puff=0;c.tilt*=Math.exp(-dt*3);c.y+=(low-c.y)*(1-Math.exp(-dt*6));
      if(c.next<0){c.next=6+hash(t+i)*6;const near=d<5;paint(c,near?[0,2,3][Math.floor(hash(t*1.3+i)*3)]:[1,0,3][Math.floor(hash(t*1.7+i)*3)]);}
-     const gx=c.tx-c.x,gz=c.tz-c.z,l=Math.hypot(gx,gz);if(l<.15){c.go*=Math.exp(-dt*3);if((c.wait-=dt)<0){c.wait=2+hash(t*.9+i)*4;const a=hash(t*2.1+i)*6.28,r=R*Math.sqrt(hash(t*3.3+i));c.tx=at[0]+Math.cos(a)*r;c.tz=at[2]+Math.sin(a)*r;}}
+     const gx=c.tx-c.x,gz=c.tz-c.z,l=len(gx,gz);if(l<.15){c.go*=Math.exp(-dt*3);if((c.wait-=dt)<0){c.wait=2+hash(t*.9+i)*4;const a=hash(t*2.1+i)*6.28,r=R*Math.sqrt(hash(t*3.3+i));c.tx=at[0]+Math.cos(a)*r;c.tz=at[2]+Math.sin(a)*r;}}
      else{c.go+=(1-c.go)*(1-Math.exp(-dt*2));const v=.30*c.go*(.75+.35*Math.sin(c.step));c.x+=gx/l*v*dt;c.z+=gz/l*v*dt;c.yaw+=wrap(Math.atan2(gx,gz)-c.yaw)*(1-Math.exp(-dt*1.4));}
      c.step+=dt*(.5+3.2*c.go);}}
-   h.put(i,c.x,c.y+.02*size,c.z,c.tilt,c.yaw,0,size);const j=i*4;h.iA[j]=c.step;h.iA[j+1]=ease(0,1,clamp(c.jet,0,1));h.iA[j+2]=c.puff;h.iA[j+3]=c.air;h.iB[j]=c.from;h.iB[j+1]=c.to;h.iB[j+2]=c.ch;});
+   h.put(i,c.x,c.y+.02*size,c.z,c.tilt,c.yaw,0,size);const j=i*4;h.iA[j]=c.step;h.iA[j+1]=ease(0,1,clamp(c.jet,0,1));h.iA[j+2]=c.puff;h.iA[j+3]=c.air;h.iB[j]=c.from;h.iB[j+1]=c.to;h.iB[j+2]=c.ch;}
   h.show();}};}

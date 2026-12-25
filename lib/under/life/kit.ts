@@ -19,6 +19,8 @@ export type Who={x:number;y:number;z:number;yaw:number};
 export type LifeOptions={U:WaterUniforms;tier?:Tier;at?:V3;floor?:(x:number,z:number)=>number;seed?:number;n?:number;scale?:number};
 export type Life={group:T.Object3D;update(t:number,dt:number,player:Who):void;dispose():void;/** Triangles of one animal near and far, draws, bytes on the graphics chip. */cost:{near:number;far:number;draws:number;kB:number}};
 
+/** A length. Not Math.hypot: that one is no part of the compiled loop, it is called, and every number that goes in or comes out of it is wrapped up and thrown away (all kinds awake: most of 4.4 kB a picture, heap profile of Dec 25 2026). */
+export const len=(x:number,y:number,z=0)=>Math.sqrt(x*x+y*y+z*z);
 export const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
 export const ease=(a:number,b:number,v:number)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 export const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -45,7 +47,7 @@ export function fin(part:number,front:V3[],back:V3[],thick:number[],face:V3,nu:n
  return {part,S,us:spread(0,1,nu),vs:spread(0,1,nv),...(o.far===false?{to:front[0].map((v,i)=>(v+back[0][i])/2) as V3}:{fu:spread(0,1,o.far??2),fv:spread(0,1,o.fnv??4)}),skin:(u,v)=>[u*reach,.5-.5*Math.cos(v*Math.PI*2),(o.flex??1)*u]};}
 /** A bent tube in the plane x = 0: rows [y, z, half width, half depth]; v = 0 lies to the left of the way it runs (its back, when it runs down). a = row share 0..1, b = share round (0 back .. 1 front). */
 export function tube(part:number,rows:readonly (readonly number[])[],us:number[],nv:number,fu?:number[],fnv=4,o:{skin?:Skin;to?:V3;wob?:(u:number,a:number)=>number}={}):Patch{
- const n=rows.length-1,S:Surface=(u,v)=>{const r=through(rows,u),e=.02,a=through(rows,Math.max(0,u-e)),b=through(rows,Math.min(n,u+e)),y=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(y,z)||1,w=v*Math.PI*2,k=o.wob?o.wob(u,w):1,c=Math.cos(w)*k,s=Math.sin(w)*k;return [s*r[2],r[0]-z/l*c*r[3],r[1]+y/l*c*r[3]];};
+ const n=rows.length-1,S:Surface=(u,v)=>{const r=through(rows,u),e=.02,a=through(rows,Math.max(0,u-e)),b=through(rows,Math.min(n,u+e)),y=b[0]-a[0],z=b[1]-a[1],l=len(y,z)||1,w=v*Math.PI*2,k=o.wob?o.wob(u,w):1,c=Math.cos(w)*k,s=Math.sin(w)*k;return [s*r[2],r[0]-z/l*c*r[3],r[1]+y/l*c*r[3]];};
  return {part,S,us,vs:spread(0,1,nv),...(fu?{fu,fv:spread(0,1,fnv)}:{to:o.to??S(us[0],0)}),skin:o.skin??((u,v)=>[u/n,Math.min(v,1-v)*2,0])};}
 /** A thin leaf between two edges (seen from both sides). a = along, b = 0 at the first edge .. 1 at the second. */
 export const leaf=(part:number,A:V3[],B:V3[],nu:number,nv:number,flex=1,far=false):Patch=>({part,S:(u,v)=>{const p=through(A,u*(A.length-1)),q=through(B,u*(B.length-1));return [0,1,2].map(k=>p[k]+(q[k]-p[k])*v) as V3;},us:spread(0,1,nu),vs:spread(0,1,nv),...(far?{fu:[0,1],fv:[0,1]}:{to:[0,1,2].map(k=>(A[0][k]+A[A.length-1][k])/2) as V3}),skin:(u,v)=>[u,v,v*flex],out:1});
@@ -53,7 +55,7 @@ export const leaf=(part:number,A:V3[],B:V3[],nu:number,nv:number,flex=1,far=fals
 export const ball=(part:number,at:V3,r:V3,nu=5,nv=8,flex=0,to?:V3):Patch=>({part,S:(u,v)=>{const a=u*Math.PI,b=v*Math.PI*2;return [at[0]+r[0]*Math.sin(a)*Math.cos(b),at[1]+r[1]*Math.cos(a),at[2]+r[2]*Math.sin(a)*Math.sin(b)];},us:spread(0,1,nu),vs:spread(0,1,nv),to:to??[at[0]*.8,at[1],at[2]],skin:(_u,_v,p)=>[p[2]-at[2],p[1]-at[1],flex]});
 export const mirror=(p:V3):V3=>[-p[0],p[1],p[2]];
 export const both=(f:(side:1|-1,m:(p:V3)=>V3)=>Patch):Patch[]=>[f(1,p=>p),f(-1,mirror)];
-const dist=(a:V3,b:V3)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+const dist=(a:V3,b:V3)=>len(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 
 type Sink={pos:number[];nor:number[];far:number[];skin:number[];idx:number[]};
 const sink=():Sink=>({pos:[],nor:[],far:[],skin:[],idx:[]});
@@ -63,13 +65,13 @@ function put(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean){
  if(!p.out)for(let i=0;i+1<us.length;i++)for(let j=0;j+1<vs.length;j++){const c=[P[i][j],P[i+1][j],P[i+1][j+1],P[i][j+1]].map(q=>q.map((v,k)=>v-mid[k]));for(const [x,y,z] of [[c[0],c[1],c[2]],[c[0],c[2],c[3]]])vol+=x[0]*(y[1]*z[2]-y[2]*z[1])-x[1]*(y[0]*z[2]-y[2]*z[0])+x[2]*(y[0]*z[1]-y[1]*z[0]);}
  const o=p.out??(vol>=0?1:-1);
  us.forEach((u0,i)=>vs.forEach((v,j)=>{
-  const q=P[i][j],u=clamp(u0,U0+e*2,U1-e*2),a=S(u-e,v),b=S(u+e,v),c=S(u,v-ev),d=S(u,v+ev),x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],X=d[0]-c[0],Y=d[1]-c[1],Z=d[2]-c[2];let nx=(y*Z-z*Y)*o,ny=(z*X-x*Z)*o,nz=(x*Y-y*X)*o;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
+  const q=P[i][j],u=clamp(u0,U0+e*2,U1-e*2),a=S(u-e,v),b=S(u+e,v),c=S(u,v-ev),d=S(u,v+ev),x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],X=d[0]-c[0],Y=d[1]-c[1],Z=d[2]-c[2];let nx=(y*Z-z*Y)*o,ny=(z*X-x*Z)*o,nz=(x*Y-y*X)*o;const l=len(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
   out.pos.push(...q);out.nor.push(nx,ny,nz);
   if(toFar&&p.fu&&p.fv){const at=(L:number[],w:number)=>{let k=0;while(k<L.length-2&&L[k+1]<w-1e-9)k++;return [k,clamp((w-L[k])/(L[k+1]-L[k]),0,1)] as const;},[ku,f]=at(p.fu,u0),[kv,g]=at(p.fv,v),A=S(p.fu[ku],p.fv[kv]),B=S(p.fu[ku+1],p.fv[kv]),C=S(p.fu[ku+1],p.fv[kv+1]),D=S(p.fu[ku],p.fv[kv+1]);
    for(let k=0;k<3;k++)out.far.push((A[k]*(1-f)+B[k]*f)*(1-g)+(D[k]*(1-f)+C[k]*f)*g);}
   else out.far.push(...(toFar&&p.to?p.to:q));
   const s=p.skin(u0,v,q);out.skin.push(p.part,s[0],s[1],s[2]);}));
- const w=vs.length,near=(m:number,n:number)=>Math.hypot(out.pos[m*3]-out.pos[n*3],out.pos[m*3+1]-out.pos[n*3+1],out.pos[m*3+2]-out.pos[n*3+2])<1e-6;
+ const w=vs.length,near=(m:number,n:number)=>len(out.pos[m*3]-out.pos[n*3],out.pos[m*3+1]-out.pos[n*3+1],out.pos[m*3+2]-out.pos[n*3+2])<1e-6;
  for(let i=0;i+1<us.length;i++)for(let j=0;j+1<w;j++){const a=base+i*w+j,b=a+w,c=b+1,d=a+1,t=(x:number,y:number,z:number)=>{if(!(near(x,y)||near(y,z)||near(z,x)))out.idx.push(...(o>0?[x,y,z]:[x,z,y]));};t(a,b,c);t(a,c,d);}}
 function geometry(o:Sink,g:T.BufferGeometry):T.BufferGeometry{
  const n=o.pos.length/3,N=new Int8Array(n*4);for(let i=0;i<n;i++)for(let k=0;k<3;k++)N[i*4+k]=Math.round(o.nor[i*3+k]*127);
@@ -133,18 +135,21 @@ export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U
  const near=twin(o.built.near),far=twin(o.built.far),shy=2+o.r*.9,off=new Float32Array(o.n*3),when=new Float32Array(o.n).fill(-9);
  const iA=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4),iB=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4);for(const a of [iA,iB])a.setUsage(T.DynamicDrawUsage);for(const g of [near,far]){g.setAttribute('iA',iA);g.setAttribute('iB',iB);}
  const mesh=new T.InstancedMesh(near,o.material,o.n);mesh.name='life-'+o.name;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.boundingSphere=new T.Sphere(new T.Vector3(),1);mesh.castShadow=mesh.receiveShadow=false;
- const M=mesh.instanceMatrix.array as Float32Array,m=new T.Matrix4(),e=new T.Euler(0,0,0,'YXZ'),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),from=o.from??9,to=o.to??14,see=o.see??62;
- // nothing swims across the lens: it makes room in a soft curve, and what cannot get away in time (you race past) is small for that moment. Numbers go through P: `put` stays small enough to be inlined (no garbage)
- const P=new Float64Array(4),part=(i:number)=>{const c=o.U.uCam.value,j=i*3,t=o.U.uTime.value,gone=t-when[i],dt=gone>.1?.1:gone>0?gone:0,fresh=gone>.5;when[i]=t;const dx=P[0]-c.x,dy=P[1]-c.y+.35,dz=P[2]-c.z,D=dx*dx+dy*dy+dz*dz;let w=0;
+ const M=mesh.instanceMatrix.array as Float32Array,from=o.from??9,to=o.to??14,see=o.see??62;
+ // nothing swims across the lens: it makes room in a soft curve, and what cannot get away in time (you race past) is small for that moment.
+ // No garbage: numbers go through P, because a number handed to a function that is not compiled into its caller is wrapped up and thrown away (x, y, z, pitch, yaw, roll, size)
+ const P=new Float64Array(7),part=(i:number)=>{const c=o.U.uCam.value,j=i*3,t=o.U.uTime.value,gone=t-when[i],dt=gone>.1?.1:gone>0?gone:0,fresh=gone>.5;when[i]=t;const dx=P[0]-c.x,dy=P[1]-c.y+.35,dz=P[2]-c.z,D=dx*dx+dy*dy+dz*dz;let w=0;
   if(D<shy*shy*9){const d=Math.sqrt(D)||.01;w=(Math.sqrt(Math.sqrt(D*D+shy*shy*shy*shy))-d)/d;}else if(!off[j]&&!off[j+1]&&!off[j+2])return;const k=fresh?1:1-Math.exp(-dt*5),top=2.6*dt;
   for(let n=0;n<3;n++){let g=((n===0?dx:n===1?dy*.8:dz)*w-off[j+n])*k;if(!fresh)g=g>top?top:g<-top?-top:g;off[j+n]+=g;if(w===0&&Math.abs(off[j+n])<1e-3)off[j+n]=0;}
-  const y=P[1],lid=y>-.3?y:-.3;P[0]+=off[j];P[1]=Math.min(y+off[j+1],Math.min(lid,-.12));P[2]+=off[j+2];const q=Math.sqrt((P[0]-c.x)**2+(P[1]-c.y)**2+(P[2]-c.z)**2);if(q<shy)P[3]*=.15+.85*ease(shy*.35,shy*.8,q);};
+  const y=P[1],lid=y>-.3?y:-.3;P[0]+=off[j];P[1]=Math.min(y+off[j+1],Math.min(lid,-.12));P[2]+=off[j+2];const X=P[0]-c.x,Y=P[1]-c.y,Z=P[2]-c.z,q=Math.sqrt(X*X+Y*Y+Z*Z);if(q<shy)P[6]*=.15+.85*ease(shy*.35,shy*.8,q);},
+ /** Turned as three.js does it for YXZ (first the roll, then the pitch, then the yaw), written straight into the row of matrices. */
+ place=(i:number)=>{if(!o.firm)part(i);const j=i*16,s=P[6],a=Math.cos(P[3]),b=-Math.sin(P[3]),c=Math.cos(P[4]),d=Math.sin(P[4]),e=Math.cos(P[5]),f=Math.sin(P[5]);
+  M[j]=(c*e+d*f*b)*s;M[j+1]=a*f*s;M[j+2]=(c*f*b-d*e)*s;M[j+3]=0;M[j+4]=(d*e*b-c*f)*s;M[j+5]=a*e*s;M[j+6]=(d*f+c*e*b)*s;M[j+7]=0;M[j+8]=a*d*s;M[j+9]=-b*s;M[j+10]=a*c*s;M[j+11]=0;M[j+12]=P[0];M[j+13]=P[1];M[j+14]=P[2];M[j+15]=1;};
  return {mesh,material:o.material,iA:iA.array as Float32Array,iB:iB.array as Float32Array,
-  put(i:number,x:number,y:number,z:number,pitch:number,yaw:number,roll:number,size:number){
-   P[0]=x;P[1]=y;P[2]=z;P[3]=size;if(!o.firm)part(i);m.compose(p.set(P[0],P[1],P[2]),q.setFromEuler(e.set(-pitch,yaw,roll)),s.setScalar(P[3])).toArray(M,i*16);},
+  put(i:number,x:number,y:number,z:number,pitch:number,yaw:number,roll:number,size:number){P[0]=x;P[1]=y;P[2]=z;P[3]=pitch;P[4]=yaw;P[5]=roll;P[6]=size;place(i);},
   /** Upload and choose the shape; false = too far to be seen (nothing is uploaded or drawn). */
-  show():boolean{const c=o.U.uCam.value;let d=1e9,x=0,y=0,z=0,k=0;for(let i=0;i<mesh.count;i++){const j=i*16;d=Math.min(d,Math.hypot(M[j+12]-c.x,M[j+13]-c.y,M[j+14]-c.z)-o.r);x+=M[j+12];y+=M[j+13];z+=M[j+14];}x/=mesh.count;y/=mesh.count;z/=mesh.count;
-   mesh.visible=d<see;if(!mesh.visible)return false;for(let i=0;i<mesh.count;i++){const j=i*16;k=Math.max(k,Math.hypot(M[j+12]-x,M[j+13]-y,M[j+14]-z));}mesh.boundingSphere!.center.set(x,y,z);mesh.boundingSphere!.radius=k+o.r*1.6;
+  show():boolean{const c=o.U.uCam.value;let d=1e9,x=0,y=0,z=0,k=0;for(let i=0;i<mesh.count;i++){const j=i*16;d=Math.min(d,len(M[j+12]-c.x,M[j+13]-c.y,M[j+14]-c.z)-o.r);x+=M[j+12];y+=M[j+13];z+=M[j+14];}x/=mesh.count;y/=mesh.count;z/=mesh.count;
+   mesh.visible=d<see;if(!mesh.visible)return false;for(let i=0;i<mesh.count;i++){const j=i*16;k=Math.max(k,len(M[j+12]-x,M[j+13]-y,M[j+14]-z));}mesh.boundingSphere!.center.set(x,y,z);mesh.boundingSphere!.radius=k+o.r*1.6;
    const weak=o.tier>1;o.material.uMelt.value=weak?1:clamp((d-from)/(to-from),0,1);mesh.geometry=weak||d>=to?far:near;mesh.instanceMatrix.needsUpdate=iA.needsUpdate=iB.needsUpdate=true;return true;},
   cost:{near:triangles(o.built.near),far:triangles(o.built.far),draws:1,kB:Math.round((bytes(o.built.near)+bytes(o.built.far))/1024)},
   dispose(){mesh.dispose();for(const g of [near,far])untwin(g,['iA','iB']);o.material.dispose();}};}
@@ -153,7 +158,7 @@ export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U
 export type Mover={x:number;y:number;z:number;yaw:number;pitch:number;roll:number;turn:number;speed:number};
 export const mover=(x:number,y:number,z:number,yaw=0):Mover=>({x,y,z,yaw,pitch:0,roll:0,turn:0,speed:0});
 export function steer(s:Mover,tx:number,ty:number,tz:number,speed:number,rate:number,lean:number,dt:number){
- const dx=tx-s.x,dz=tz-s.z,l=Math.hypot(dx,dz),want=clamp(wrap(Math.atan2(dx,dz)-s.yaw)*1.4,-rate,rate);s.turn+=(want-s.turn)*(1-Math.exp(-dt*1.8));s.yaw=wrap(s.yaw+s.turn*dt);
+ const dx=tx-s.x,dz=tz-s.z,l=len(dx,dz),want=clamp(wrap(Math.atan2(dx,dz)-s.yaw)*1.4,-rate,rate);s.turn+=(want-s.turn)*(1-Math.exp(-dt*1.8));s.yaw=wrap(s.yaw+s.turn*dt);
  s.pitch+=(clamp(Math.atan2(ty-s.y,Math.max(l,1.5)),-.65,.65)-s.pitch)*(1-Math.exp(-dt*1.1));s.roll+=(-s.turn*lean-s.roll)*(1-Math.exp(-dt*2));s.speed+=(speed-s.speed)*(1-Math.exp(-dt*1.2));
  const c=Math.cos(s.pitch);s.x+=Math.sin(s.yaw)*c*s.speed*dt;s.z+=Math.cos(s.yaw)*c*s.speed*dt;s.y+=Math.sin(s.pitch)*s.speed*dt;}
 /** Never through the swimmer: closer than r it is eased aside. dx, dy, dz = from it to them, d = how far. */

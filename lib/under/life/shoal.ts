@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {dice} from '../shapes';
 import type {WaterUniforms} from '../water';
-import {lifeMaterial,once,triangles,twin,untwin,type Tier} from './kit';
+import {lifeMaterial,once,triangles,twin,untwin,type Tier,len} from './kit';
 import {PAINT,POSE,shoalModel,type ShoalKind} from './fish';
 export type Shoal={kind:ShoalKind;/** Middle of the loop (local metres). */x:number;y:number;z:number;/** Half sizes of the loop, how much it rises and falls, which way it is turned. */rx:number;rz:number;ry:number;turn:number;n:number;/** How much of the loop it fills (1 = a full ring). */fill:number;/** Half thickness of the ribbon. */w:number;speed:number;size:number};
 const PATH=/* glsl */`attribute vec4 fA,fB,fC;attribute vec2 fD;uniform float uShift;uniform vec3 uCam;
@@ -25,10 +25,10 @@ export function createShoal(m:ReturnType<typeof shoalMaterial>,s:Shoal,share:num
  [[A,4],[B,4],[C,4],[D,2]].forEach(([v,z],i)=>{const a=new T.InstancedBufferAttribute(v as Float32Array,z as number);for(const g of geos)g.setAttribute(OWN[i],a);});
  const mesh=new T.Mesh(geos[1],m),/* the largest is 1.2 times the usual */FULL=Math.min(12.5,20*s.size*1.2)+.3;mesh.name='life-shoal-'+s.kind;
  /** How far the nearest of its fish can be from a place: the ribbon as the shader lays it (at), at thirteen points of it. Not how far its loop is: that is up to 60 m long and mostly empty. */
- const nearest=(c:{x:number;y:number;z:number})=>{const t=(m.uniforms.uTime.value-m.uniforms.uShift.value)*s.speed/((s.rx+s.rz)/2),C=Math.cos(s.turn),S=Math.sin(s.turn);let d=1e9;for(let i=0;i<13;i++){const a=i/12*6.283*s.fill+t,w=1+.12*Math.sin(a*3+s.turn*5),x=Math.cos(a)*s.rx*w,z=Math.sin(a)*s.rz*w;d=Math.min(d,Math.hypot(x*C+z*S+s.x-c.x,Math.sin(a*2+s.turn*3)*s.ry+s.y-c.y,z*C-x*S+s.z-c.z));}
+ const nearest=(c:{x:number;y:number;z:number})=>{const t=(m.uniforms.uTime.value-m.uniforms.uShift.value)*s.speed/((s.rx+s.rz)/2),C=Math.cos(s.turn),S=Math.sin(s.turn);let d=1e9;for(let i=0;i<13;i++){const a=i/12*6.283*s.fill+t,w=1+.12*Math.sin(a*3+s.turn*5),x=Math.cos(a)*s.rx*w,z=Math.sin(a)*s.rz*w;d=Math.min(d,len(x*C+z*S+s.x-c.x,Math.sin(a*2+s.turn*3)*s.ry+s.y-c.y,z*C-x*S+s.z-c.z));}
   return d-s.w*1.6-.5-/* half the way between two points */6.283*s.fill/24*Math.max(s.rx,s.rz)*1.12;};
  return{mesh,s,R,n,/** The whole shoal swims somewhere else (only while nobody sees it). */to(x:number,y:number,z:number){s.x=x;s.y=y;s.z=z;for(let k=0;k<n;k++){A[k*4]=x;A[k*4+1]=y;A[k*4+2]=z;}for(const g of geos){g.boundingSphere!.center.set(x,y,z);(g.getAttribute('fA') as T.InstancedBufferAttribute).needsUpdate=true;}},near:triangles(built.near),far:triangles(built.far),
   /** Which shape, or none: by how near the ribbon can be to the eye. */
-  look(c:{x:number;y:number;z:number},sight:number){const far=Math.hypot(s.x-c.x,s.y-c.y,s.z-c.z)-R;mesh.visible=far<sight;/* past this each fish has its simple shape already (melt: twenty of its lengths, some 30 points long on the glass): nobody sees the models change */if(mesh.visible)mesh.geometry=geos[tier>1||far>FULL||nearest(c)>FULL?1:0];},
+  look(c:{x:number;y:number;z:number},sight:number){const far=len(s.x-c.x,s.y-c.y,s.z-c.z)-R;mesh.visible=far<sight;/* past this each fish has its simple shape already (melt: twenty of its lengths, some 30 points long on the glass): nobody sees the models change */if(mesh.visible)mesh.geometry=geos[tier>1||far>FULL||nearest(c)>FULL?1:0];},
   dispose(){for(const g of geos)untwin(g,OWN);}};}
 export type ShoalMesh=ReturnType<typeof createShoal>;

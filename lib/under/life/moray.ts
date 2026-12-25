@@ -1,6 +1,6 @@
 /** A honeycomb moray eel in its hole: it breathes with an open mouth, leans out, follows you with its head, and pulls back when you come too close.
  *  Football idea: the goalkeeper on the line: stay in the goal, watch the ball, come out only when you will win it. */
-import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,spread,wrap,type Life,type LifeOptions,type Patch,type V3,once} from './kit';
+import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,spread,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
 const UPPER=[[.935,.003,.003,.003,1,.004],[.925,.026,.028,.010,1,.004],[.893,.043,.050,.012,1,.004],[.845,.055,.068,.018,1,.004],[.785,.064,.082,.030,1,.004],[.700,.075,.100,.055,1,.004],[.560,.084,.112,.088,1,.002],[.350,.088,.112,.102,1,0],[.050,.088,.108,.106,1,0],[-.350,.080,.100,.100,1,0]] as const;
 const LOWER=[[.905,.003,.002,.003,1,-.012],[.893,.024,.005,.018,1,-.012],[.855,.038,.007,.030,1,-.012],[.785,.050,.010,.044,1,-.014],[.700,.054,.020,.052,1,-.022],[.620,.050,.020,.050,1,-.030],[.580,.030,.010,.030,1,-.035]] as const;
 /** The rocks round the hole: a lumpy ring and three stones beside it. */
@@ -34,7 +34,7 @@ else{vec3 cream=${col('#f6ead0')},dark=${col('#3a2418')};wet=.8;rim=.35;
 export function createMoray(o:LifeOptions&{yaw?:number;/** false: no rocks of its own (it looks out of yours). */den?:boolean}):Life{
  const tier=o.tier??0,at=o.at??[0,-6,0],size=o.scale??1.15,yaw=o.yaw??0,y=(o.floor??(()=>at[1]))(at[0],at[2]),seed=o.seed??1;
  const h=herd({name:'moray',firm:true,built:once('moray'+(o.den!==false),()=>morayModel(o.den!==false)),material:lifeMaterial(o.U,{name:'moray',pose:POSE,paint:PAINT,step:.005,side:2}),n:1,U:o.U,tier,r:1*size,from:7,to:11,see:36});let back=.3,look=0,nod=0,gape=.12;
- return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){const dx=p.x-at[0],dy=p.y-y-.3*size,dz=p.z-at[2],d=Math.hypot(dx,dy,dz),b=wrap(Math.atan2(dx,dz)-yaw),see=(1-ease(4,8,d))*(Math.abs(b)<1.9?1:0),k=1-Math.exp(-dt*1.5);
+ return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){const dx=p.x-at[0],dy=p.y-y-.3*size,dz=p.z-at[2],d=len(dx,dy,dz),b=wrap(Math.atan2(dx,dz)-yaw),see=(1-ease(4,8,d))*(Math.abs(b)<1.9?1:0),k=1-Math.exp(-dt*1.5);
   const want=d<1.5?.62:.16+.14*Math.sin(t*.23+seed)+(d<4?-.12:.12);back+=(want-back)*(1-Math.exp(-dt*(want>back+.2?7:1)));look+=(clamp(b,-1,1)*see+.45*Math.sin(t*.31+seed)*(1-see)-look)*k;nod+=(clamp(dy/Math.max(d,.5),-.4,.7)*see+.12*Math.sin(t*.27)-nod)*k;
   gape+=((.05+.055*Math.sin(t*1.25)+(d<2.2?.20:0)+.28*ease(.93,1,Math.sin(t*.19+hash(seed)*6)))-gape)*(1-Math.exp(-dt*5));
   h.put(0,at[0],y,at[2],0,yaw,0,size);h.iA[0]=hash(seed);h.iA[1]=back;h.iA[2]=look;h.iA[3]=nod;h.iB[0]=gape;h.iB[1]=1;h.show();}};}

@@ -2,7 +2,7 @@
  *  glass without any blending: where the bell is clear the water behind it is worked out in the same program, so a cloud of them costs one pixel each, not ten.
  *  Football idea: rhythm; a sharp push, then a long easy release, like a one-touch passing circle. */
 import {Group} from 'three';
-import {build,col,ease,hash,herd,lifeMaterial,spread,through,type Life,type LifeOptions,type Patch,type V3,once} from './kit';
+import {build,col,ease,hash,herd,lifeMaterial,spread,through,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
 /** The bell from its crown over the rim and up inside (radius, height). */
 const BELL=[[0,.350],[.10,.345],[.21,.318],[.32,.262],[.415,.175],[.475,.070],[.500,-.040],[.485,-.075],[.440,-.010],[.330,.110],[.180,.190],[0,.215]] as const;
 export function jellyModel(){
@@ -44,13 +44,13 @@ export function createJellies(o:LifeOptions&{/** Where they hang (else a small c
  const root=new Group();root.name='life-jellies';root.add(F.mesh,H.mesh);H.mesh.visible=fine>0;
  const d=new Float32Array(n),order=Array.from({length:n},(_,i)=>i),lean=new Float32Array(n*2),off=new Float32Array(n*2);
  return {group:root,cost:{near:H.cost.near,far:F.cost.near,draws:2,kB:H.cost.kB},settle(s){s.forEach((q,i)=>{if(i<n)spots[i]=[...q] as JellySpot;});},dispose(){H.dispose();F.dispose();},update(t,dt,p){
-  const c=o.U.uCam.value;for(let i=0;i<n;i++)d[i]=Math.hypot(spots[i][0]-c.x,spots[i][1]-c.y,spots[i][2]-c.z);
+  const c=o.U.uCam.value;for(let i=0;i<n;i++)d[i]=len(spots[i][0]-c.x,spots[i][1]-c.y,spots[i][2]-c.z);
   for(let i=1;i<n;i++){const v=order[i];let j=i-1;while(j>=0&&d[order[j]]>d[v]){order[j+1]=order[j];j--;}order[j+1]=v;}// nearest first; nearly sorted from frame to frame
   // the first ones too many for the fine shape set where it must have melted into the plain one
   const edge=Math.min(13,fine<n?d[order[fine]]:13),k=1-Math.exp(-dt*1.2);let f=0;
   for(let o1=0;o1<n;o1++){const i=order[o1],[x,y,z,s,kind]=spots[i],h=hash(i*1.7+seed),rate=.40+.16*h,b=t*rate/Math.sqrt(s)+h,near=o1<fine&&d[i]<edge;
    // a swimmer's push sends it gently aside
-   const dx=x+off[i*2]-p.x,dz=z+off[i*2+1]-p.z,l=Math.hypot(dx,y-p.y,dz),w=1-ease(.8,2.6,l);if(dt>0){off[i*2]+=(dx/Math.max(l,.2)*w*2.2-off[i*2]*(1-w))*k*(w>0?1:.25);off[i*2+1]+=(dz/Math.max(l,.2)*w*2.2-off[i*2+1]*(1-w))*k*(w>0?1:.25);}
+   const dx=x+off[i*2]-p.x,dz=z+off[i*2+1]-p.z,l=len(dx,y-p.y,dz),w=1-ease(.8,2.6,l);if(dt>0){off[i*2]+=(dx/Math.max(l,.2)*w*2.2-off[i*2]*(1-w))*k*(w>0?1:.25);off[i*2+1]+=(dz/Math.max(l,.2)*w*2.2-off[i*2+1]*(1-w))*k*(w>0?1:.25);}
    lean[i*2]=.16*Math.sin(t*.21+h*20)+.10*Math.sin(t*.47+h*9);lean[i*2+1]=.16*Math.cos(t*.18+h*31);
    const lag=BEAT(b-.12),X=x+off[i*2]+.6*Math.sin(t*.11+h*17),Y=Math.min(-.5,y+.55*Math.sin(t*.16+h*40)+.10*s*lag),Z=z+off[i*2+1]+.6*Math.cos(t*.09+h*23);
    const A=near?H:F,j=(near?f:o1-f)*4;A.put(j/4,X,Y,Z,lean[i*2+1],h*6.28,-lean[i*2],s);A.iA[j]=b%64;A.iA[j+1]=h;A.iA[j+2]=lean[i*2];A.iA[j+3]=lean[i*2+1];A.iB[j]=kind;A.iB[j+1]=.8;A.iB[j+2]=1;A.iB[j+3]=near?ease(edge*.62,edge*.97,d[i]):0;if(near)f++;}
