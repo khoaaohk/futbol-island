@@ -51,10 +51,16 @@ ${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
  gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});}
 
 const grids=new Map<number,T.BufferAttribute>();
-function gridIndex(n:number){let g=grids.get(n);if(!g){const w=n+1,a=new Uint16Array(n*n*6);let k=0;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*w+i;a[k++]=q;a[k++]=q+w+1;a[k++]=q+1;a[k++]=q;a[k++]=q+w;a[k++]=q+w+1;}
+/** The corners of a far piece's triangles: every second row and column, but along its four sides all of them (its neighbours meet it there): a third of the triangles, and only a third of the corners is worked out at all. `n` is even. */
+function sparse(n:number){const w=n+1,o:number[]=[],/* k = which side, t = along it, d = how many rows in */at=(k:number,t:number,d:number)=>k===0?d*w+t:k===1?(n-d)*w+t:k===2?t*w+d:t*w+n-d,face=(k:number,a:number,b:number,c:number)=>k===0||k===3?o.push(a,b,c):o.push(a,c,b);
+ for(let j=2;j<n-2;j+=2)for(let i=2;i<n-2;i+=2){const q=j*w+i;o.push(q,q+2*w+2,q+2,q,q+2*w,q+2*w+2);}
+ for(let k=0;k<4;k++){for(let t=2;t<n-2;t+=2){face(k,at(k,t,0),at(k,t,2),at(k,t+1,0));face(k,at(k,t+1,0),at(k,t,2),at(k,t+2,2));face(k,at(k,t+1,0),at(k,t+2,2),at(k,t+2,0));}
+  /* the two half corners of this side */face(k,at(k,0,0),at(k,2,2),at(k,1,0));face(k,at(k,1,0),at(k,2,2),at(k,2,0));face(k,at(k,n-2,0),at(k,n-2,2),at(k,n-1,0));face(k,at(k,n-1,0),at(k,n-2,2),at(k,n,0));}
+ return new Uint16Array(o);}
+export function gridIndex(n:number,far=false){const id=far?-n:n;let g=grids.get(id);if(!g){const w=n+1,a=far?sparse(n):new Uint16Array(n*n*6);let k=0;if(!far)for(let j=0;j<n;j++)for(let i=0;i<n;i++){const q=j*w+i;a[k++]=q;a[k++]=q+w+1;a[k++]=q+1;a[k++]=q;a[k++]=q+w;a[k++]=q+w+1;}
  // the hem: each side goes 3 m down, so two pieces of different fineness never show a gap
  const hem=new Uint16Array(n*4*6);let h=0;const base=w*w;for(let s=0;s<4;s++)for(let i=0;i<n;i++){const top=(t:number)=>s===0?t:s===1?n*w+t:s===2?t*w:t*w+n,a0=top(i),a1=top(i+1),b0=base+s*w+i;/* it looks outward on all four sides: two of them were wound the other way round, never drawn, and there the gap showed as a thin dark line */for(const v of s===1||s===2?[a0,b0,a1,a1,b0,b0+1]:[a0,a1,b0,a1,b0+1,b0])hem[h++]=v;}
- const all=new Uint16Array(a.length+hem.length);all.set(a);all.set(hem,a.length);g=new T.BufferAttribute(all,1);grids.set(n,g);}return g;}
+ const all=new Uint16Array(a.length+hem.length);all.set(a);all.set(hem,a.length);g=new T.BufferAttribute(all,1);grids.set(id,g);}return g;}
 /** `into` = a piece that was taken away: its buffers are used again, so nothing new is made while you travel. */
 /** The steps a side a coarser neighbour can have (place.ts stepsOf); the shader knows how long they are. */
 export const COARSE:readonly number[]=[28,34,40,44];
