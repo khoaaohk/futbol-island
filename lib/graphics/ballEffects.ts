@@ -60,10 +60,11 @@ export function createBallEffects(){
    */
   splashDown(x:number,y:number,z:number,size:number,reduced:boolean){
    const s=Math.max(.5,Math.min(1.7,size));
-   const crown=(flat:boolean,power:number,scale:number,lift:number,delay:number)=>{const ring=rings[cursor++%rings.length];ring.age=-delay;ring.power=power;ring.flat=flat;ring.size=scale;ring.material.color.set(flat?'#eafdff':'#ffffff');ring.mesh.position.set(x,y+lift,z);ring.mesh.geometry=flat?ringGeometry:crownGeometry;ring.roll=flat?fxRoll(cursor):0;};
+   const sea=!!fx&&y<-.4&&!reduced;/* Dec 25 2026 (owner, picture 201): the sea draws its own rings and foam (swimFx.ts, rideSplash.ts); the drawn ring blown up to 4 m broke into striped wedges */
+   if(!sea){const crown=(flat:boolean,power:number,scale:number,lift:number,delay:number)=>{const ring=rings[cursor++%rings.length];ring.age=-delay;ring.power=power;ring.flat=flat;ring.size=scale;ring.material.color.set(flat?'#eafdff':'#ffffff');ring.mesh.position.set(x,y+lift,z);ring.mesh.geometry=flat?ringGeometry:crownGeometry;ring.roll=flat?fxRoll(cursor):0;};
    crown(true,.9*s,1.3*s,.03,0);
    if(reduced)return;
-   crown(false,.5*s,.9*s,.35*s,.02);crown(false,.35*s,.7*s,.75*s,.08);crown(true,.6*s,1.1*s,.03,.22);crown(true,.4*s,1.4*s,.03,.45);
+   crown(false,.5*s,.9*s,.35*s,.02);crown(false,.35*s,.7*s,.75*s,.08);crown(true,.6*s,1.1*s,.03,.22);crown(true,.4*s,1.4*s,.03,.45);}
    burst.age=0;burst.x=x;burst.y=y;burst.z=z;burst.power=s;burst.drips=false;seed(s,false);
   },
   /** Surfacing after the dip: a few drips falling off the head and shoulders (the droplet spheres, small and close). */
@@ -84,9 +85,9 @@ export function createBallEffects(){
    ghostMaterial.opacity=(1-k)*.85;energyMaterial.opacity=(1-k)*.9;
    for(let i=0;i<DROPS;i++){const o=i*4,mesh=i<ghosts.length?ghosts[i]:energy[i-ghosts.length],a=seeds[o],up=seeds[o+1],out=seeds[o+2];
     const h=up*t-4.9*t*t,r=out*t;mesh.visible=h>-.05&&k<1;if(!mesh.visible)continue;
-    mesh.position.set(burst.x+Math.cos(a)*r,burst.y+(burst.drips?1.2:0)+h,burst.z+Math.sin(a)*r);mesh.scale.setScalar(seeds[o+3]*(1-k*.6)*(fx?1.5:1));if(i<ghosts.length)mesh.geometry=dropGeometry;mesh.rotation.set(0,0,0);}
+    mesh.position.set(burst.x+Math.cos(a)*r,burst.y+(burst.drips?1.2:0)+h,burst.z+Math.sin(a)*r);mesh.scale.setScalar(seeds[o+3]*(1-k*.6)*(fx?burst.y<-.4?.85:1.5:1));mesh.geometry=fx||i<ghosts.length?dropGeometry:energyGeometry;mesh.rotation.set(0,0,0);}
    if(k>=1)burst.age=SPLASH_BURST_S;
-  }else if(burstWas){burstWas=false;burst.age=SPLASH_BURST_S;lastColor='';for(const mesh of ghosts)mesh.visible=false;for(const mesh of energy)mesh.visible=false;}
+  }else if(burstWas){burstWas=false;burst.age=SPLASH_BURST_S;lastColor='';for(const mesh of ghosts)mesh.visible=false;for(const mesh of energy){mesh.visible=false;mesh.geometry=energyGeometry;}}
   if(trail.visible){points.forEach((point,i)=>point.toArray(positions,i*3));geometry.attributes.position.needsUpdate=true;}
   for(const ring of rings){ring.age+=dt;const t=ring.age/.38;ring.mesh.visible=t>=0&&t<1;if(t>=0&&t<1){if(ring.flat)ring.mesh.rotation.set(-Math.PI/2,0,fx?ring.roll:0);else{ring.mesh.quaternion.copy(camera.quaternion);if(fx)ring.mesh.rotateZ(ring.roll);}const ts=fx?Math.max(0,fxStep(ring.age)/.38):t,pop=fx&&(ring.mesh.geometry===burstGeometry||ring.mesh.geometry===ticksGeometry),grow=pop?(ts<.25?.35+ts*2.6:1-(ts-.25)*.25)*(1+ring.power*.55):.15+ts*(.95+ring.power*2.2);ring.mesh.scale.setScalar((reduced?.4:grow)*ring.size);ring.material.opacity=(1-t)*.75;}}
  },dispose(){if(fx){ribbonStroke?.dispose();for(const g of [dropGeometry,burstGeometry,rippleGeometry,crownGeometry,ticksGeometry,chargeGeometry,energyGeometry])g.dispose();}sparkles.dispose();ribbonGeometry.dispose();ribbonMaterial.dispose();solarMaterial.dispose();shardGeometry.dispose();starGeometry.dispose();energyMaterial.dispose();chargeMaterial.dispose();ghostGeometry.dispose();ghostMaterial.dispose();geometry.dispose();material.dispose();ringGeometry.dispose();rings.forEach(r=>r.material.dispose());root.removeFromParent();}};

@@ -9,7 +9,7 @@ import * as T from 'three';
 import {POINT,POINT_ARRIVAL} from './islandArea';
 import {bestLine,type Visit} from './islandSeam';
 import styles from '../../components/surf/SurfIsland.module.css';
-import {createEdge,STAIRS,treadAt,treadY} from './islandEdge';
+import {createEdge,STAIRS,stairY} from './islandEdge';
 import {lampGlow,lampsLit} from './islandLamps';
 import {createSurfTrigger} from './islandTrigger';
 import {SPOTS,SOLID,ballGeometry,pointGeometry,pointMaterial,seaGeometry,seaMaterial} from './islandLook';
@@ -37,7 +37,7 @@ export function stretchOcean(scene:T.Object3D):boolean{const o=scene.getObjectBy
  o.geometry=n;o.position.x=X;o.position.z=Z;o.userData.surfNorth=true;o.updateMatrix();o.updateMatrixWorld(true);g.dispose();return true;}
 
 export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
- const edge=createEdge(),{scene,obs}=ports,offDeck=registerLandableDeck({id:'surf-point',x:POINT.x,z:POINT.z,w:POINT.w,d:POINT.d,yaw:0,height:POINT.y,floating:true}),offStairs=STAIRS.map(s=>registerLandableDeck({id:'surf-stair-'+s.id,...deckToWorld(s.x,s.z),w:s.w,d:s.d,yaw:0,height:POINT.y,heightAt:(x,z)=>treadY(Math.max(0,treadAt(x,z))),floating:true})),places=DISTRICTS as unknown as Record<string,{name:string;subtitle:string;x:number;z:number}>;
+ let feet=true;const edge=createEdge(),{scene,obs}=ports,offDeck=registerLandableDeck({id:'surf-point',x:POINT.x,z:POINT.z,w:POINT.w,d:POINT.d,yaw:0,height:POINT.y,floating:true}),offStairs=STAIRS.map(s=>registerLandableDeck({id:'surf-stair-'+s.id,...deckToWorld(s.x,s.z),w:s.w,d:s.d,yaw:0,height:POINT.y,heightAt:stairY,contains:(x,z)=>feet||stairY(x,z)>-.1/* a ride goes no further than the water: there it splashes down as at any shore */,floating:true})),places=DISTRICTS as unknown as Record<string,{name:string;subtitle:string;x:number;z:number}>;
  places.surf={name:'The Point',subtitle:'',/* a flyer stays in the air (travelArrival.ts): short of the deck, so it lies in the middle of the view and not under the feet */get x(){return POINT_ARRIVAL.x+(ports.fly?.()?FLYER_SHORT*FLYER_X:0);},get z(){return POINT_ARRIVAL.z+(ports.fly?.()?FLYER_SHORT*FLYER_Z:0);}};
  const mine=SOLID.map(s=>({...deckToWorld(s.x,s.z),w:s.w,d:s.d,...(s.r?{cornerRadius:s.r}:{})}));obs?.push(...mine);
  stretchOcean(scene);const newSea=SEA_SURF.m?.SEA_SURF_UNIFORMS.uSfAt.value;newSea?.set(POINT.x,POINT.z,POINT.w/2,POINT.d/2);/* sea_surf: the reef, the lace round the deck and the swell are drawn by the ocean itself: no sheet of its own, one draw less */
@@ -71,7 +71,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  /* leaving the deck beside its stairs: the island's own jump, which ends in the splash. The roofs' chunk sets its rule for the same moment, sooner or later: both are kept */
  const hooks=ports.rt?.hooks;let theirs=hooks?.edge;if(hooks)Object.defineProperty(hooks,'edge',{configurable:true,enumerable:true,get:()=>edgeRule,set:f=>{theirs=f;}});
  const edgeRule:NonNullable<typeof theirs>=(p,v,mode,floor)=>edge.off(p,v,mode,ports.rt!.state.height)??theirs?.(p,v,mode,floor)??null;
- slot.s=c=>{if(room?.inside)return null;edge.at(c.x,c.z,ports.rt!.state.height<.02);const t=performance.now();const dt=(t-seen)/1000,moved=Math.hypot(c.x-px,c.z-pz);
+ slot.s=c=>{if(room?.inside)return null;feet=c.onFoot||!!c.wading;edge.at(c.x,c.z,ports.rt!.state.height<.02);const t=performance.now();const dt=(t-seen)/1000,moved=Math.hypot(c.x-px,c.z-pz);
   if(t>=next){next=t+CHECK_MS;seen=t;px=c.x;pz=c.z;near=Math.hypot(px-POINT.x,pz-POINT.z);standing=c.onFoot&&Math.abs(px-POINT.x)<=POINT.w/2&&Math.abs(pz-POINT.z)<=POINT.d/2;place.visible=near<SEE||pz<-150;deck.visible=ball.visible=near<SEE;lamps.visible=lampsLit();
    if(load==='idle'&&want(px,pz,dt,onLand(px,pz)&&!standing)&&!slow())void fetchGame();
    /* the programs and the water are made while you walk about the deck, so the tap answers at once; given back when you are gone */

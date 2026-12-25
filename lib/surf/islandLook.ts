@@ -53,10 +53,12 @@ export function pointGeometry(){const p=new Parts();
  p.box(0,.02,-HZ+.12,POINT.w,.12,.2,CREAM);for(const s of [-1,1])p.box(s*(HX-.1),.02,0,.2,.12,POINT.d,CREAM);p.box(-3,.02,HZ-.12,14,.12,.2,CREAM);
  for(let i=0;i<7;i++)for(const s of [-1,1])p.add(new T.TorusGeometry(.3,.13,6,12),-8.4+i*2.8,-.5,s*(HZ-.02),INK);
  // steps into the water, south, west and east (owner, Dec 24 2026)
- for(let i=0;i<4;i++){p.box(6,-.18-i*.3,HZ+.2+i*.3,3,.1,.34,WOOD[i]);p.box(-HX-.2-i*.3,-.18-i*.3,2,.34,.1,2.4,WOOD[(i+2)%4]);p.box(HX+.2+i*.3,-.18-i*.3,1,.34,.1,2.4,WOOD[(i+1)%4]);}
+ for(let i=0;i<13;i++){const y=-.2-i*.16,o=.175+i*.25;p.box(6,y,HZ+o,3,.08,.27,WOOD[i%4]);p.box(-HX-o,y,2,.27,.08,2.4,WOOD[(i+2)%4]);p.box(HX+o,y,1,.27,.08,2.4,WOOD[(i+1)%4]);}
+ // the two beams the treads lie on, at both ends of them
+ for(const s of [-1,1]){const L=3.86,t=Math.atan2(.64,1),o=1.68,y=-1.2;p.box(6+s*1.42,y,HZ+o,.1,.2,L,CREAM,{x:t});p.box(-HX-o,y,2+s*1.12,L,.2,.1,CREAM,{z:t});p.box(HX+o,y,1+s*1.12,L,.2,.1,CREAM,{z:-t});}
  // hand rails: a foot plate and a post on the deck, one bar that goes down with the steps, a post in the water; the same at all stairs
- const rail=(x:number,z:number,dx:number,dz:number)=>{p.box(x,.05,z,.3,.06,.3,CORAL);p.rod(x,.5,z,.06,1,CREAM);p.add(new T.SphereGeometry(.1,8,6),x,1.03,z,GOLD);const ex=x+dx*1.75,ez=z+dz*1.75;p.rod(ex,-.45,ez,.055,1.5,CREAM);p.add(new T.SphereGeometry(.08,8,6),ex,.32,ez,GOLD);
-  const L=Math.hypot(1.75,.66),t=Math.atan2(.66,1.75);p.box(x+dx*.875,.64,z+dz*.875,dx?L:.09,.09,dz?L:.09,CORAL,dz?{x:t}:{z:dx<0?t:-t});p.box(x+dx*.875,.26,z+dz*.875,dx?L:.06,.06,dz?L:.06,CREAM,dz?{x:t}:{z:dx<0?t:-t});};
+ const rail=(x:number,z:number,dx:number,dz:number)=>{p.box(x,.05,z,.3,.06,.3,CORAL);p.rod(x,.5,z,.06,1,CREAM);p.add(new T.SphereGeometry(.1,8,6),x,1.03,z,GOLD);const ex=x+dx*2.45,ez=z+dz*2.45;p.rod(ex,-1.3,ez,.055,1.7,CREAM);p.add(new T.SphereGeometry(.08,8,6),ex,-.42,ez,GOLD);
+  const L=Math.hypot(2.2,1.408),t=Math.atan2(.64,1),flat=(y:number,w:number,c:string)=>{p.box(x+dx*.125,y,z+dz*.125,dx?.27:w,w,dz?.27:w,c);p.box(x+dx*1.35,y-.704,z+dz*1.35,dx?L:w,w,dz?L:w,c,dz?{x:t}:{z:dx<0?t:-t});};flat(.95,.09,CORAL);flat(.55,.06,CREAM);};
  for(const s of [-1,1]){rail(6+s*1.6,HZ-.25,0,1);rail(-HX+.25,2+s*1.35,-1,0);rail(HX-.25,1+s*1.35,1,0);}
  // things left on the deck, all flat or at its very edge, so nobody walks into them: a striped towel with a book on tactics, a coil of rope, a life ring on the hull, a cool box and a wax tin under the bench
  for(let i=0;i<7;i++)p.add(new T.PlaneGeometry(.3,1.9),-4.4+i*.3,.016,-HZ+4.75,i%2?CREAM:SEA,{x:-Math.PI/2});p.box(-3.9,.045,-HZ+4.3,.34,.06,.46,GREEN,{y:.4});p.box(-3.9,.08,-HZ+4.3,.2,.012,.02,'#ffffff',{y:.4});

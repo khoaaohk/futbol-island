@@ -151,6 +151,12 @@ ok('splash-downs: the dip, the tint, the surface, the entry style by source; red
  assert.equal(S.UNDER_TINT_MS,450);
 });
 
+ok('a jump off a low deck (owner, Dec 25 2026: "jumping off the platform needs to be a smoother transition"): body and lens go on from where they are, no flash, a small dip',()=>{
+ const w=S.createWaterState(island(),()=>false),low=-.2;let x=5;w.step(1/60,x,0,input({landY:low}));w.splashDown(30,0,'fall',1,0);assert.equal(w.state.rootY,low);assert.equal(w.state.eyeY,low);
+ let y=low,e=low,deepest=0;for(let i=0;i<90&&w.state.phase!=='swim';i++){const ev=w.step(1/60,30,0,input());assert.equal(ev.tint,false);assert(Math.abs(w.state.rootY-y)<.16,'body step '+(w.state.rootY-y));y=w.state.rootY;if(w.state.phase==='under'){assert(Math.abs(w.state.eyeY-e)<.08&&w.state.eyeY<=e+1e-9,'lens step '+(w.state.eyeY-e));e=w.state.eyeY;}deepest=Math.min(deepest,y-W.SWIM_ROOT_Y);}
+ assert(deepest<-.4&&deepest>-.8,'a small dip '+deepest);assert(Math.abs(e-W.SWIM_ROOT_Y)<.02);
+});
+
 ok('time buckets and the reset',()=>{
  assert.equal(S.swimTimeBucket(3),'time_10s');assert.equal(S.swimTimeBucket(10),'time_30s');assert.equal(S.swimTimeBucket(59),'time_60s');assert.equal(S.swimTimeBucket(100),'time_120s');assert.equal(S.swimTimeBucket(500),'time_long');
  const water=S.createWaterState(island(),()=>false);walk(water,9.5,14,1);assert.equal(water.state.phase,'swim');water.reset();assert.equal(water.state.phase,'land');assert.equal(water.inWater,false);

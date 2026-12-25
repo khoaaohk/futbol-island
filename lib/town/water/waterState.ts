@@ -144,7 +144,7 @@ export function createWaterState(probe:WaterProbe,reduced:()=>boolean,seabed?:(x
   /** Time in the current phase, in the water altogether, in this swim; the surfacing head-shake and the belly-flop shake left (s). */
   age:0,wet:0,swimFor:0,bob:0,shake:0,dazed:0,tintLeft:0,
   /** The camera's eased dip offset (m, ≤ 0) and the dip's current depth (m, ≥ 0). */
-  camDip:0,dip:0};
+  camDip:0,dip:0,/** Dec 25 2026 (owner: "jumping off the platform needs to be a smoother transition"): the height the follow camera keeps in a splash-down */eyeY:0};
  const events:WaterEvents={entered:false,left:false,swimStarted:false,ripple:0,splash:0,surfaced:false,tint:false,swimSeconds:0,dived:false,sped:false,rose:false,bubble:false,stroke:0,wake:false,flew:false};
  const pose:SwimRigPose={w:0,kind:'tread',phase:0,effort:0,fast:0,entry:'feet',shake:0,under:0,tilt:0,glide:0,gasp:0,bob:0,bank:0};
  /** Natural swimming (Oct 27 2026, swimMotion.ts): the bob's clock (s), the last facing and the smoothed turn rate (rad/s) for the bank,
@@ -155,7 +155,7 @@ export function createWaterState(probe:WaterProbe,reduced:()=>boolean,seabed?:(x
     diveFor is never less than the real time under, so the first frame after a long rest brings the kid up. */
  const wallNow=()=>typeof performance!=='undefined'?performance.now()/1000:Date.now()/1000;let diveWallAt=0;
  const lastLand={x:NaN,z:NaN,y:0,yaw:0};
- let gaspLeft=0,rippleClock=0,wakeClock=0,bubbleClock=0,strokeIndex=0,splashPower=0,pendDive=false,pendSped=false,pendSplash=0,pendTint=false,pendFly=false,diveRate=1/DIVE.ease,riseShake=0,lastX=NaN,lastZ=NaN;
+ let from=0,deep=1,gaspLeft=0,rippleClock=0,wakeClock=0,bubbleClock=0,strokeIndex=0,splashPower=0,pendDive=false,pendSped=false,pendSplash=0,pendTint=false,pendFly=false,diveRate=1/DIVE.ease,riseShake=0,lastX=NaN,lastZ=NaN;
  /** diveBedRoom at (x, z) and DIVE.ahead m along the travel (the slope ahead), the lower; 9 without a seabed. */
  let bedHere=9;const bedRoomAt=(x:number,z:number)=>{if(roomAt){const r=roomAt(x,z);if(r===r)return bedHere=Math.min(9,r);}if(!seabed)return bedHere=9;let b=seabed(x,z);bedHere=Math.min(9,diveBedRoom(b));const mx=x-lastX,mz=z-lastZ,m=Math.hypot(mx,mz);
   if(m>1e-4&&m<2){const k=DIVE.ahead/m;b=Math.min(b,seabed(x+mx*k,z+mz*k));}return Math.min(9,diveBedRoom(b));};
@@ -183,14 +183,14 @@ export function createWaterState(probe:WaterProbe,reduced:()=>boolean,seabed?:(x
    if(probe.isLand(x,z)){lastLand.x=x;lastLand.z=z;lastLand.y=input.landY;lastLand.yaw=input.yaw;state.rootY=input.landY;probe.sample(x,z,dt);return events;}
    if(input.airborne){state.rootY=input.landY;return events;}
    // The feet crossed the coast: into the shallows.
-   state.depth=probe.sample(x,z,dt,true);state.zone=wadeZone(state.depth,'none');state.rootY=input.landY;enterWater(x,z,input.yaw);
+   state.depth=probe.sample(x,z,dt,true);state.zone=wadeZone(state.depth,'none');state.rootY=Math.min(input.landY,lastLand.y<0?lastLand.y:input.landY)/* off steps under water: from there */;enterWater(x,z,input.yaw);
   }
   state.age+=dt;state.wet+=dt;
   if(state.phase==='under'){
    // The dip: down, then up; the tint flashes at the hit; reduced motion is a short cross-fade with no dip at all.
    const total=r?UNDER_REDUCED:UNDER_DOWN+UNDER_UP;
    state.dip=r?0:state.age<UNDER_DOWN?UNDER_DEPTH*Math.sin(state.age/UNDER_DOWN*Math.PI/2):UNDER_DEPTH*Math.max(0,Math.cos((state.age-UNDER_DOWN)/UNDER_UP*Math.PI/2));
-   state.rootY=swimY()-state.dip;state.camDip=r?0:-CAM_DIP*state.dip/UNDER_DEPTH;
+   state.dip*=deep;{const y=swimY(),e=r?1:Math.min(1,Math.sin(Math.min(1,state.age/UNDER_DOWN)*Math.PI/2)),u=1-Math.min(1,state.age/total);state.rootY=y-state.dip+(from-y)*(1-e);state.eyeY=y+(from-y)*u*u*u;}state.camDip=r?0:-CAM_DIP*state.dip/UNDER_DEPTH;
    if(state.shake>0)state.shake=Math.max(0,state.shake-dt);if(state.dazed>0)state.dazed=Math.max(0,state.dazed-dt);
    pose.w=1;pose.kind='entry';pose.entry=state.entry;pose.phase=state.age;pose.effort=0;pose.fast=0;pose.shake=0;
    if(state.age>=total){state.phase='surface';state.age=0;state.dip=0;state.rootY=swimY();events.surfaced=true;events.ripple=.35;}
@@ -277,10 +277,12 @@ export function createWaterState(probe:WaterProbe,reduced:()=>boolean,seabed?:(x
   state.entry=canopy||source==='launch'?'belly':source==='dropin'?(height>=CLEAN_ENTRY_HEIGHT?'clean':'feet'):height>=BELLY_FALL_HEIGHT?'belly':'feet';
   splashPower=Math.min(1,.35+height/20);
   state.phase='under';state.age=0;state.zone='swim';state.fast=false;endDive();events.rose=false;state.swimFor=0;
-  state.dip=0;state.rootY=swimY();state.camDip=0;state.tintLeft=r?0:UNDER_TINT_MS/1000;
+  // The body goes on from where it is (no jump of 1.5 m at the hit); a low hop dips less than a fall from the sky, and flashes nothing.
+  from=r?swimY():Math.max(swimY(),Math.min(state.rootY,(probe.level??WATER_LEVEL)+.7));deep=Math.min(1,.4+height/8);
+  state.dip=0;state.rootY=state.eyeY=from;state.camDip=0;const low=height<2;state.tintLeft=r||low?0:UNDER_TINT_MS/1000;
   state.shake=state.entry==='belly'&&!r?BELLY_SHAKE_TIME:0;state.dazed=state.entry==='belly'?BELLY_DAZED:0;
   // Raised on the next step (the host calls splashDown mid-tick, before its water step): the ring, the sound, the tint.
-  pendSplash=splashPower;pendTint=!r;
+  pendSplash=splashPower;pendTint=!r&&!low;
  }
  /** Swim fast (hold: `down` / `up`) and Dive (a tap: under, and again: back up). Dive is greyed in the shallows (canDive). */
  function press(id:'swimfast'|'dive',phase:'tap'|'down'|'up'){
