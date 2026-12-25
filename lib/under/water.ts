@@ -133,7 +133,7 @@ export const SAND_GLSL=`uniform vec3 uSandLit,uSandDim;
 vec3 sandTone(float deep,float lit){return mix(mix(vec3(1.02,1.,1.02),uSandDim,smoothstep(3.,14.,deep)),uSandLit*vec3(1.+.011*deep,1.,1.-.0095*deep),lit);}
 `;
 /** Sand and corals in the shallows: a metre or two down the net of light burnt out to white by day and glared at sunset (42 and 50 % of the ground at the East Beach was clipped). A little less light there, and what is still brighter than the glass can show bends over: half with its colour kept (or the sand turns salmon and the net dull), half each colour by itself (or it turns green). Used after lightUp. */
-export const CALM_GLSL=`vec3 calm(vec3 l,float deep){l*=mix(.60,1.,smoothstep(.8,4.6,deep));vec3 e=max(vec3(0.),l-.80);float k=max(l.r,max(l.g,l.b)),h=max(0.,k-.80);
+export const SOFT_TOP_GLSL=`vec3 softTop(vec3 l,float deep){l*=mix(.60,1.,smoothstep(.8,4.6,deep));vec3 e=max(vec3(0.),l-.80);float k=max(l.r,max(l.g,l.b)),h=max(0.,k-.80);
  return mix(l-e+e/(1.+e*2.1),l*(1.-(h-h/(1.+h*1.5))/max(k,.8)),.5);}
 `;
 /** Every shader writes its light in linear numbers; this ends it: a soft shoulder (nothing burns out) and the screen's own curve. */

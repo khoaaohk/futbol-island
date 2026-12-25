@@ -8290,3 +8290,7 @@ New work on the CPU: while the eye travels, the pieces are dealt anew every 7 m 
 - **Corals.** Slot 14 of the colour table is the corals' tone of the hour. It is filled LAST: until then the slot holds the sky from which the mirrored sky (19) is mixed. Filled earlier it leaked there as milky streaks; `tests/sea-surf.cjs` checks it.
 - **Cost, by the estimator, against the round before:** corals 217 to 214, far 1067 to 1064, by the shore 1329 to 1326. No new texture read, pass or draw; limits unchanged.
 - **Not known.** Not measured on an iPhone.
+
+## Under water: the shallows do not burn out (Dec 25 2026, branch under-world5, preview only, not deployed)
+
+`softTop()` in `lib/under/water.ts` runs after `lightUp` for the ground and the plants: less light in the first metres (0.60 at 0.8 m, full from 4.6 m) and a soft ceiling, half on the brightest colour, half on each. Before, 42 % (day) and 50 % (sunset) of the ground at the East Beach was clipped in red. Cost: some twenty arithmetic steps per pixel, no texture read, no draw, no new uniform. Rejected: a ceiling on each colour alone (the sand turned green) and on the brightest colour alone (salmon, and the net of light went dull). `tests/under-shape.cjs` holds the numbers. Not measured on a phone.
