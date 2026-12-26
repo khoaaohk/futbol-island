@@ -340,13 +340,15 @@ export async function fetchAreaPack(m:IslandManifest,id:string,o:LoadOptions&{ca
  /* Dec 22 2026: right length but broken inside: it must not stay in Cache Storage (every retry and every later visit read the same bytes) */
  finally{if(!ok){poolGive(into);try{await cache?.delete(joinUrl(w.base,p.file));}catch{/* cache broken */}}}
 }
-/** area-load decode buffer pool: at most POOL_MAX buffers (2 requests + 2 queued), sized up to a 512 KiB step; `&pb_area_pool=0` = off. */
-const POOL_MAX=4,POOL_STEP=512*1024,pool:ArrayBuffer[]=[];
+/** area-load decode buffer pool: at most POOL_MAX buffers (2 requests + 2 queued), sized up to a 512 KiB step; `&pb_area_pool=0` = off.
+ *  Dec 26 2026: 20 s without a pack and the pool lets go of them (5.8 MB on a phone that stands or plays in one place). */
+const POOL_MAX=4,POOL_STEP=512*1024,POOL_IDLE_MS=20000,pool:ArrayBuffer[]=[];let poolTimer:ReturnType<typeof setTimeout>|undefined;
 export const areaPoolOn=()=>areaQ('pb_area_pool')!=='0';
 export const areaPoolStats={taken:0,made:0,given:0};
 function poolTake(raw:number):ArrayBuffer{areaPoolStats.taken++;let best=-1;for(let i=0;i<pool.length;i++)if(pool[i].byteLength>=raw&&(best<0||pool[i].byteLength<pool[best].byteLength))best=i;
  if(best>=0)return pool.splice(best,1)[0];areaPoolStats.made++;return new ArrayBuffer(Math.ceil(raw/POOL_STEP)*POOL_STEP);}
-function poolGive(b:ArrayBuffer){areaPoolStats.given++;pool.push(b);if(pool.length>POOL_MAX){pool.sort((x,y)=>x.byteLength-y.byteLength);pool.shift();}}
+function poolGive(b:ArrayBuffer){areaPoolStats.given++;pool.push(b);if(pool.length>POOL_MAX){pool.sort((x,y)=>x.byteLength-y.byteLength);pool.shift();}
+ clearTimeout(poolTimer);poolTimer=setTimeout(()=>{pool.length=0;},POOL_IDLE_MS);(poolTimer as unknown as {unref?:()=>void}).unref?.();/* node (tests) */}
 
 /** prebuilt-4 (Dec 1 2026): the FNV hash of every compressed pack (~21 MB, ~0.4 s throttled) is skipped by default: the file names are
  *  content-hashed inside a bakeId folder, the length is still checked and gunzip's CRC-32 catches a corrupt body (-> 'integrity', the

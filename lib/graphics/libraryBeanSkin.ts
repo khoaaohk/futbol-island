@@ -400,7 +400,7 @@ vec4 bt(int k){return beanRowU[k];}
 const COMMON=/* glsl */`
 uniform float uBeanViewport;
 uniform float uBeanForm,uBeanSeat;uniform vec4 uBeanLimb;
-// Analytic occlusion of point p (normal n) by a capsule a-b of radius r (the sphere formula at the closest point of the axis).
+${/* Analytic occlusion of point p (normal n) by a capsule a-b of radius r (the sphere formula at the closest point of the axis). */''}
 float beanCapOcc(vec3 p,vec3 n,vec3 a,vec3 b,float r){
  vec3 ab=b-a;float t=clamp(dot(p-a,ab)/max(dot(ab,ab),1e-6),0.,1.);
  vec3 d=a+ab*t-p;float d2=max(dot(d,d),r*r);
@@ -428,15 +428,15 @@ vec3 beanNrm(float u,float a,vec4 s0,vec4 s1){
 mat3 beanEuler(vec3 r){
  float a=cos(r.x),b=sin(r.x),c=cos(r.y),d=sin(r.y),e=cos(r.z),f=sin(r.z);
  float ae=a*e,af=a*f,be=b*e,bf=b*f;
- // three.js Euler 'XYZ' (Rx*Ry*Rz), column-major.
+ ${/* three.js Euler 'XYZ' (Rx*Ry*Rz), column-major. */''}
  return mat3(c*e,af+be*d,bf-ae*d, -c*f,ae-bf*d,be+af*d, d,-b*c,a*c);
 }
 mat3 beanRl,beanRc,beanRh;float beanNk0,beanNk1,beanNkY;
-// Neck (Oct 10 2026): lumbar.w / chest.w carry the rig's gaze pitch / yaw (player.ts beanGaze); the top of the bean
-// (face, hair, hat) bends by it about a pivot under the face, blended in over the lower face (BEAN_NECK, beanNeckWeight).
+${/* Neck (Oct 10 2026): lumbar.w / chest.w carry the rig's gaze pitch / yaw (player.ts beanGaze); the top of the bean */''}
+${/* (face, hair, hat) bends by it about a pivot under the face, blended in over the lower face (BEAN_NECK, beanNeckWeight). */''}
 void beanSpineSetup(){vec4 l=bt(${BD.lumbar}),c=bt(${BD.chest});beanRl=beanEuler(l.xyz);beanRc=beanEuler(c.xyz);beanRh=beanEuler(vec3(l.w,c.w,0.));
  float faceY=${g(Y0)}+${g(FACE_U)}*(bt(${BD.shape0}).x-(${g(Y0)}));beanNk0=max(faceY-${g(BEAN_NECK.from)},${g(BEAN_NECK.floor)});beanNk1=max(faceY-${g(BEAN_NECK.to)},beanNk0+${g(BEAN_NECK.min)});beanNkY=beanNk0;}
-// Weighted lumbar/chest rotation (same weights as the jersey's spine morphs); exact joint rotation at the top.
+${/* Weighted lumbar/chest rotation (same weights as the jersey's spine morphs); exact joint rotation at the top. */''}
 vec3 beanSpine(vec3 p,float y){
  float wl=beanEase((y-.025)/.22),wc=beanEase((y-.2)/.18),wh=beanEase((y-beanNk0)/(beanNk1-beanNk0));
  p.y-=beanNkY;p=mix(p,beanRh*p,wh);p.y+=beanNkY;
@@ -477,13 +477,13 @@ void beanShape(){
  vec3 p=beanPt(u,a,s0,s1),n=beanNrm(u,a,s0,s1);
  float span=s0.x-(${g(Y0)}),r=beanRad(u,s0);
  vBeanU=u;
- // sin/cos interpolate continuously all round; the fragment rebuilds the angle (no wrap seam inside a triangle).
+ ${/* sin/cos interpolate continuously all round; the fragment rebuilds the angle (no wrap seam inside a triangle). */''}
  vBeanSC=vec4(sin(a),cos(a),r,p.y);
  vBeanRow=float(beanRowI);
  beanP=beanSpine(p,p.y);beanN=beanSpineN(n,p.y);
  vBeanAO=1.;
  if(uBeanForm>0.){
-  // Contact shading (closed form, per vertex): each arm as two capsules, and the underside of the egg where the legs come out.
+  ${/* Contact shading (closed form, per vertex): each arm as two capsules, and the underside of the egg where the legs come out. */''}
   float occ=0.;
   for(int k=0;k<2;k++){vec3 a=bt(${BD.armsT}+3*k).xyz,e=bt(${BD.armsT}+3*k+1).xyz,h=bt(${BD.armsT}+3*k+2).xyz;
    occ+=beanCapOcc(beanP,beanN,a,e,.078)+beanCapOcc(beanP,beanN,e,h,.066);}
@@ -501,8 +501,8 @@ flat varying float vBeanRow;
 flat varying float vBeanPaint;
 varying vec3 vBeanS;
 varying float vBeanAO;
-// The body as a tapered spheroid (centre beanEc, axis beanEax, radius / half height beanEr, taper beanEt): first-order signed
-// distance from p to its surface and the outward normal there.
+${/* The body as a tapered spheroid (centre beanEc, axis beanEax, radius / half height beanEr, taper beanEt): first-order signed */''}
+${/* distance from p to its surface and the outward normal there. */''}
 vec3 beanEc,beanEax;vec2 beanEr;float beanEt;
 float beanEggD(vec3 p,out vec3 n){vec3 v=p-beanEc;float a=dot(v,beanEax);v-=beanEax*a;float rr=beanEr.x*(1.+beanEt*a),ia=a/(beanEr.y*beanEr.y);
  float k0=sqrt(dot(v,v)/(rr*rr)+a*ia);v=v/(rr*rr)+beanEax*ia;float k1=max(length(v),1e-4);n=v/k1;return k0*(k0-1.)/k1;}
@@ -565,7 +565,7 @@ void beanShape(){
   Bf=normalize(Bf);vec3 Nf=cross(Bf,tn);
   vec3 off=Nf*cos(ang)+Bf*sin(ang);
   #ifdef BEAN_LIMBLOOK
-  // Limb definition (setBeanLimbLook, default off): a fuller upper segment that tapers to the joint, and a soft cap on the outside of the bend.
+  ${/* Limb definition (setBeanLimbLook, default off): a fuller upper segment that tapers to the joint, and a soft cap on the outside of the bend. */''}
   float lt=arm?uBeanLimb.z:uBeanLimb.x,lk=bt(${BD.armsT+1}).w>.5?0.:arm?uBeanLimb.w:uBeanLimb.y,kc=0.;
   if(uBeanSeat>.5&&lt+lk>0.){
    float u1=s/max(L.l1,1e-3),u2=clamp((s-L.l1)/max(L.l2,1e-3),0.,1.);
@@ -579,9 +579,9 @@ void beanShape(){
   else if(sec>3.5){float al=t*1.5707963;beanP=c+tn*(r*sin(al))+off*(r*cos(al));beanN=normalize(off*cos(al)+tn*sin(al));}
   else{beanP=c+off*r;beanN=off;}
   vBeanPaint=arm?-1.:-2.;
-  vBeanS=vec3(s/max(L.l1,1e-3),(L.S-s)/max(L.l2,1e-3),kc);// z: how far round to the outside of the bend (limb caps)
+  vBeanS=vec3(s/max(L.l1,1e-3),(L.S-s)/max(L.l2,1e-3),kc);${/* z: how far round to the outside of the bend (limb caps) */''}
   if(form){
-   // Seating is shading only (nothing is displaced: see BEAN_SEAT): the tube's normal blends to the body's where it leaves it, and the body occludes the limb near it.
+   ${/* Seating is shading only (nothing is displaced: see BEAN_SEAT): the tube's normal blends to the body's where it leaves it, and the body occludes the limb near it. */''}
    float dE=beanEggD(beanP,nE);
    float occ=exp(-max(dE,0.)*${g(1/BEAN_SEAT.reach)})*(.45+.55*max(dot(beanN,-nE),0.))*.5;
    beanN=normalize(mix(beanN,mix(nE,beanN,smoothstep(0.,(arm?${g(BEAN_SEAT.armW)}:${g(BEAN_SEAT.legW)})*1.4,dE)),uBeanForm));
@@ -597,9 +597,9 @@ void beanShape(){
   beanP=vec3(dot(r0,vec4(lp,1.)),dot(r1,vec4(lp,1.)),dot(r2,vec4(lp,1.)));
   beanN=normalize(vec3(dot(r0.xyz,beanLocalN),dot(r1.xyz,beanLocalN),dot(r2.xyz,beanLocalN)));
   vBeanPaint=beanPaint;
-  vBeanS=vec3(beanLocal.x,beanLocal.z,beanLocal.y);// x / z: the Drip FC boot mark (LIMB_FRAG); z = local height (the sole)
+  vBeanS=vec3(beanLocal.x,beanLocal.z,beanLocal.y);${/* x / z: the Drip FC boot mark (LIMB_FRAG); z = local height (the sole) */''}
   if(form){
-   // Hands near the body and boots near the ground and the other shin darken softly (root space: the root stands on the ground).
+   ${/* Hands near the body and boots near the ground and the other shin darken softly (root space: the root stands on the ground). */''}
    float dE=beanEggD(beanP,nE);
    float occ=exp(-max(dE,0.)*${g(1/BEAN_SEAT.reach)})*(.3+.7*max(dot(beanN,-nE),0.))*.45;
    if(fi>1){int ob=${BD.limbs}+4*(5-fi);occ+=.5*beanCapOcc(beanP,beanN,bt(ob+1).xyz,bt(ob+2).xyz,.058);
@@ -642,7 +642,7 @@ const LOD_BODY=/* glsl */`
 vBeanPx=beanPxPerMetre(gl_Position);`;
 const LOD_LIMB=/* glsl */`
 {
- // Thumbs and other small parts vanish when the whole character is under ~34 px tall.
+ ${/* Thumbs and other small parts vanish when the whole character is under ~34 px tall. */''}
  if(beanDetail>.5&&beanPxPerMetre(gl_Position)*1.7<34.)gl_Position=vec4(0.,0.,2.,1.);
 }`;
 const LOD_HEAD=/* glsl */`
@@ -673,12 +673,12 @@ const BODY_FRAG=/* glsl */`
  beanRowI=int(vBeanRow+.5);beanFaceMask=0.;beanAO=vBeanAO;
  float u=vBeanU;
  vec4 mc=bt(${BD.misc}),s0=bt(${BD.shape0});float span=s0.x-(${g(Y0)});
- // Face coordinates (arc length from the front, height from the panel centre) and back coordinates (from the back).
+ ${/* Face coordinates (arc length from the front, height from the panel centre) and back coordinates (from the back). */''}
  vec2 vBeanFace=vec2(atan(vBeanSC.x,vBeanSC.y)*vBeanSC.z,vBeanSC.w-(${g(Y0)}+mc.x*span));
  vec2 vBeanBack=vec2(atan(-vBeanSC.x,-vBeanSC.y)*vBeanSC.z,vBeanSC.w-(${g(Y0)}+mc.y*span));
  vec3 col=u<${g(BEAN_BANDS.shorts)}?bt(${BD.shorts}).rgb:u<${g(BEAN_BANDS.shirt)}?bt(${BD.shirt}).rgb:u<${g(BEAN_BANDS.collar)}?bt(${BD.shirt2}).rgb:bt(${BD.body}).rgb;
- // Kit look sub-switch (?kit=1, Nov 26 2026, OFF by default until approved): bigger shorts with a waistband, side stripes that
- // shear under a twist, a collar that dips to a V at the front and rides up at the back.
+ ${/* Kit look sub-switch (?kit=1, Nov 26 2026, OFF by default until approved): bigger shorts with a waistband, side stripes that */''}
+ ${/* shear under a twist, a collar that dips to a V at the front and rides up at the back. */''}
  if(uBeanKit>.5){
   float kl=max(length(vBeanSC.xy),1e-4),kc=vBeanSC.y/kl,ka=abs(atan(vBeanSC.x,vBeanSC.y));
   float kv=${g(BEAN_KIT.collarV)}*max(0.,1.-ka/.6)-${g(BEAN_KIT.collarBack)}*max(-kc,0.),ks=${g(BEAN_KIT.shorts)};
@@ -703,8 +703,8 @@ const BODY_FRAG=/* glsl */`
   }
  }
  #ifdef BEAN_NAME
- // The own player's back name (backNameTexture.ts; only this rig's body material has BEAN_NAME): one cached coverage texture,
- // inked like the number, above it on the shirt; fades out when the letters are too small on screen to read.
+ ${/* The own player's back name (backNameTexture.ts; only this rig's body material has BEAN_NAME): one cached coverage texture, */''}
+ ${/* inked like the number, above it on the shirt; fades out when the letters are too small on screen to read. */''}
  {vec2 pn=vec2(vBeanBack.x,vBeanSC.w-(${g(Y0)}+${g(BEAN_NAME_U)}*span));
   if(abs(pn.x)<${g(BEAN_NAME_W/2)}&&abs(pn.y)<${g(BEAN_NAME_H/2)}){
    float nfade=smoothstep(4.,6.,${g(BEAN_NAME_CAP)}*vBeanPx);
@@ -717,13 +717,13 @@ const BODY_FRAG=/* glsl */`
    }
   }}
  #endif
- // Drip FC club crest (misc.z: 1 = wearer's left chest, 2 = left sleeve side; clubMark.ts left cell), inked like the number.
+ ${/* Drip FC club crest (misc.z: 1 = wearer's left chest, 2 = left sleeve side; clubMark.ts left cell), inked like the number. */''}
  if(mc.z>.5){
   float ca=atan(vBeanSC.x,vBeanSC.y),a0=mc.z<1.5?.36:1.45;
   vec2 cq=vec2((ca-a0)*vBeanSC.z,vBeanSC.w-(${g(Y0)}+.5*span))/.045,cdx=dFdx(cq)*vec2(.25,.5),cdy=dFdy(cq)*vec2(.25,.5);
   if(abs(cq.x)<1.&&abs(cq.y)<1.){
    float cov=textureGrad(beanClub,vec2(.25+cq.x*.25,.5+cq.y*.5),cdx,cdy).r*smoothstep(3.,5.,.09*vBeanPx);
-   // shirt2.w: the crest's palette code+1 (Nov 16 2026; 0 = the club print, white or navy ink as before)
+   ${/* shirt2.w: the crest's palette code+1 (Nov 16 2026; 0 = the club print, white or navy ink as before) */''}
    col=beanClubInk(col,bt(${BD.shirt}).w>.5?vec3(1.):vec3(.0065,.0168,.0814),bt(${BD.shirt2}).w,cov,(1.-smoothstep(.86,.96,length(cq)))*smoothstep(3.,5.,.09*vBeanPx));
   }
  }
@@ -774,19 +774,19 @@ const LIMB_FRAG=/* glsl */`
 {
  beanRowI=int(vBeanRow+.5);beanFaceMask=0.;beanAO=vBeanAO;
  vec3 col;
- // Legs: shorts on the thigh top, kit socks up most of the shin (stripe at the top); arms: kit sleeves + cuff.
+ ${/* Legs: shorts on the thigh top, kit socks up most of the shin (stripe at the top); arms: kit sleeves + cuff. */''}
  if(vBeanPaint<-1.5){float ft=vBeanS.x,fb=vBeanS.y;col=ft<.42?bt(${BD.shorts}).rgb:fb<.64?bt(${BD.socks}).rgb:fb<.71?bt(${BD.socks2}).rgb:bt(${BD.body}).rgb;${LIMB_CAP('uBeanLimb.y')}}
  else if(vBeanPaint<-.5){float ft=vBeanS.x;col=ft<.86?bt(${BD.shirt}).rgb:ft<.93?bt(${BD.shirt2}).rgb:bt(${BD.body}).rgb;${LIMB_CAP('uBeanLimb.w')}}
  else if(abs(vBeanPaint-${BD.boots}.)<.5){
   col=vBeanS.z<-.062?vec3(.93,.88,.8):bt(${BD.boots}).rgb;
-  // Kit look sub-switch: a lighter toe cap and a heel tab in the sock colour, so a boot shows which way it points from above.
+  ${/* Kit look sub-switch: a lighter toe cap and a heel tab in the sock colour, so a boot shows which way it points from above. */''}
   if(uBeanKit>.5&&vBeanS.z>=-.062){col=mix(col,col*1.3+.06,smoothstep(.098,.106,vBeanS.y));col=mix(col,bt(${BD.socks}).rgb,(1.-smoothstep(-.058,-.05,vBeanS.y))*smoothstep(-.03,-.022,vBeanS.z)*step(abs(vBeanS.x),.03));}
-  // Drip FC drop on the boot (misc.w bits: 1 sides, 2 heel; clubMark.ts right cell). Boot-local x across, y = forward, z up.
+  ${/* Drip FC drop on the boot (misc.w bits: 1 sides, 2 heel; clubMark.ts right cell). Boot-local x across, y = forward, z up. */''}
   float bw=bt(${BD.misc}).w;
   vec2 sq=vec2((vBeanS.x>0.?-1.:1.)*(vBeanS.y-.03),vBeanS.z+.024)/.028,hq=vec2(-vBeanS.x,vBeanS.z+.022)/.026;
   vec2 sdx=dFdx(sq)*vec2(.25,.5),sdy=dFdy(sq)*vec2(.25,.5),hdx=dFdx(hq)*vec2(.25,.5),hdy=dFdy(hq)*vec2(.25,.5);
   vec3 mk=dot(col,vec3(.2126,.7152,.0722))>.3?vec3(.0123,.117,.644):vec3(1.);
-  // boots.w / shorts.w: the side / heel marks' palette code+1 (Nov 16 2026; 0 = the club ink above)
+  ${/* boots.w / shorts.w: the side / heel marks' palette code+1 (Nov 16 2026; 0 = the club ink above) */''}
   if(mod(bw,2.)>.5&&abs(vBeanS.x)>.035&&abs(sq.x)<1.&&abs(sq.y)<1.)col=beanClubInk(col,mk,bt(${BD.boots}).w,textureGrad(beanClub,vec2(.75+sq.x*.25,.5+sq.y*.5),sdx,sdy).r,1.-smoothstep(.86,.96,length(sq)));
   if(bw>1.5&&vBeanS.y<-.05&&abs(hq.x)<1.&&abs(hq.y)<1.)col=beanClubInk(col,mk,bt(${BD.shorts}).w,textureGrad(beanClub,vec2(.75+hq.x*.25,.5+hq.y*.5),hdx,hdy).r,1.-smoothstep(.86,.96,length(hq)));
  }
@@ -805,23 +805,23 @@ const HEAD_FRAG=/* glsl */`
 const CLAY=/* glsl */`
 {
  vec3 vd=normalize(vViewPosition);float fres=pow(1.-clamp(dot(normal,vd),0.,1.),2.5);
- // Lift by the ambient's brightness in the part's own colour (kit colours stay true under warm or cool skies).
+ ${/* Lift by the ambient's brightness in the part's own colour (kit colours stay true under warm or cool skies). */''}
  vec3 ind=reflectedLight.indirectDiffuse;
  vec3 neutral=diffuseColor.rgb*(dot(ind,vec3(.3333))/max(dot(diffuseColor.rgb,vec3(.3333)),.03));
- // Comic look (comicLook.ts defines COMIC_LIT in the light chunk; the shipped look never sees this branch): the people take the
- // world's treatment. The light is already the world's three flat bands; here the soft fresnel fill (a gradient round every limb,
- // which made the beans look pasted onto a flat-banded world: owner shots OURS-267 / 270) becomes one flat fill plus a crisp rim
- // band on the lit side only. The ink outline is the look's own pass.
+ ${/* Comic look (comicLook.ts defines COMIC_LIT in the light chunk; the shipped look never sees this branch): the people take the */''}
+ ${/* world's treatment. The light is already the world's three flat bands; here the soft fresnel fill (a gradient round every limb, */''}
+ ${/* which made the beans look pasted onto a flat-banded world: owner shots OURS-267 / 270) becomes one flat fill plus a crisp rim */''}
+ ${/* band on the lit side only. The ink outline is the look's own pass. */''}
  #ifdef COMIC_LIT
  outgoingLight+=mix(ind,neutral,.75)*(.3+smoothstep(.4,.47,fres)*comicLit*.38+beanFaceMask*.35);
- // Skill-move library (moves-on-main3, Dec 4 2026): the form terms run only where uBeanForm is on (the viewer); the game keeps it 0.
+ ${/* Skill-move library (moves-on-main3, Dec 4 2026): the form terms run only where uBeanForm is on (the viewer); the game keeps it 0. */''}
  if(uBeanForm>0.)outgoingLight*=mix(vec3(${BEAN_SHADE.contact.map(g).join(',')}),vec3(1.),beanAO);
  #else
- // Form lighting (Nov 26 2026, uBeanForm; 0 = the block as it was): less flat lift, so the shadow side stays a shadow side; the
- // rim only on the side away from the key (it separates the shadow edge from the background instead of filling the terminator);
- // a soft cool ramp across the terminator; the face panel lifted like any other part. One key direction for every part.
- // Under a weak key (night: the moon) the ramp eases off to 40 %, so beans are shaped, not darkened. One uniform branch: with the
- // form off (or dropped on heat tiers 3+) none of it runs and the two lines below are the old block exactly.
+ ${/* Form lighting (Nov 26 2026, uBeanForm; 0 = the block as it was): less flat lift, so the shadow side stays a shadow side; the */''}
+ ${/* rim only on the side away from the key (it separates the shadow edge from the background instead of filling the terminator); */''}
+ ${/* a soft cool ramp across the terminator; the face panel lifted like any other part. One key direction for every part. */''}
+ ${/* Under a weak key (night: the moon) the ramp eases off to 40 %, so beans are shaped, not darkened. One uniform branch: with the */''}
+ ${/* form off (or dropped on heat tiers 3+) none of it runs and the two lines below are the old block exactly. */''}
  float bRim=0.,bRamp=0.;
  if(uBeanForm>0.){
   #if NUM_DIR_LIGHTS > 0
@@ -833,10 +833,10 @@ const CLAY=/* glsl */`
  }
  outgoingLight+=mix(ind,neutral,.75)*(uBeanShade.x+fres*(uBeanShade.y+uBeanShade.z*bRim)+beanFaceMask*uBeanShade.w);
  outgoingLight*=1.-uBeanCool*bRamp;
- // Contact shading from the vertex stage (1 = open): a soft, slightly violet darkening, never black.
+ ${/* Contact shading from the vertex stage (1 = open): a soft, slightly violet darkening, never black. */''}
  outgoingLight*=mix(vec3(${BEAN_SHADE.contact.map(g).join(',')}),vec3(1.),beanAO);
  #endif
- // Keep half of each part's own hue under tinted light (a blue kit stays blue at sunset); shading is unchanged.
+ ${/* Keep half of each part's own hue under tinted light (a blue kit stays blue at sunset); shading is unchanged. */''}
  float lo=dot(outgoingLight,vec3(.2126,.7152,.0722)),la=max(dot(diffuseColor.rgb,vec3(.2126,.7152,.0722)),.02);
  outgoingLight=mix(outgoingLight,diffuseColor.rgb*(lo/la),.5);
 }`;
@@ -875,7 +875,7 @@ const BEAN_UNDER=/* glsl */`
 if(beanUnder>0.){
  float uh=uBeanWaterY-vBeanW.y,uk=beanUnder*smoothstep(-.015,.05,uh);
  if(uk>0.){
-  float l=dot(outgoingLight,vec3(.2126,.7152,.0722)),ab=min(1.-exp(-max(uh,0.)*1.6-.5),.6);// floor: a deep diver stays readable
+  float l=dot(outgoingLight,vec3(.2126,.7152,.0722)),ab=min(1.-exp(-max(uh,0.)*1.6-.5),.6);${/* floor: a deep diver stays readable */''}
   vec3 o=mix(outgoingLight,vec3(l),.45)*vec3(.55,.85,.95);
   o=mix(o,vec3(.05,.34,.44)*(.5+.5*l),ab*.7);
   vec2 cq=vBeanW.xz*2.3;float t=uWaterTime;
@@ -883,7 +883,7 @@ if(beanUnder>0.){
   o+=vec3(.5,.78,.8)*smoothstep(.55,.95,abs(cs))*.22*exp(-max(uh,0.)*1.1);
   outgoingLight=mix(outgoingLight,o,uk);
  }
- // The water line (Nov 17 2026, graphics plan S2): a thin foam line that laps a little, exactly where the part cuts the surface.
+ ${/* The water line (Nov 17 2026, graphics plan S2): a thin foam line that laps a little, exactly where the part cuts the surface. */''}
  float lap=uBeanWaterStill*.022*sin(vBeanW.x*7.+vBeanW.z*5.+uWaterTime*3.4),fl=1.-smoothstep(.028,.075,abs(uh-.01+lap));
  outgoingLight=mix(outgoingLight,vec3(.9,.97,1.)*uWaterNight,fl*beanUnder*.85);
 }`;

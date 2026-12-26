@@ -175,7 +175,7 @@ export function paintSeaSurf(renderer:T.WebGLRenderer,shore?:Pick<CrestSource,'f
   if(shore){crest=createSeaCrest({field:shore.field,tiles:shore.tiles,water:WATER_UNIFORMS,sea:ISLAND_SEA_UNIFORMS,surf:SEA_SURF_UNIFORMS,foam:FROTH});shore.group.add(crest.mesh);}
   await p.softly();if(gone)return;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;
   if(shore&&typeof location!=='undefined'&&!/[?&]sea_wave=0(&|$)/.test(location.search)){let top:T.Object3D=shore.group;while(top.parent)top=top.parent;const ocean=top.getObjectByName('surrounding-ocean') as T.Mesh|undefined;if(ocean){const pixels=await q.read();if(gone)return;
-   swell=createSeaSwell({ocean,water:WATER_UNIFORMS,surf:U,coords:swellVert(),distance:shore.field.distance,pixels,phone:matchMedia('(pointer:coarse)').matches});shore.group.add(swell.mesh);SEA_SURF.lift=swell.lift;}}}).catch(()=>{/* the flat texels stay: a sea without ripples */});
+   swell=createSeaSwell({ocean,water:WATER_UNIFORMS,surf:U,coords:swellVert(),distance:shore.field.distance,pixels,phone:matchMedia('(pointer:coarse)').matches});shore.group.add(swell.mesh);SEA_SURF.lift=swell.lift;}}shore=undefined;/* done with the shore's tiles and numbers: the clean-up below would keep them for the whole visit */}).catch(()=>{/* the flat texels stay: a sea without ripples */});
  return()=>{gone=true;floor?.();crest?.dispose();swell?.dispose();SEA_SURF.lift=undefined;U.uSfRip.value=half;U.uSfBed.value=bare;U.uSfSea.value=calmTile;FROTH.value=half;for(const m of made)m.dispose();};
 }
 /** The sky dome (comicSky.ts): its gradient begins where the sea ends (the far plane, lower the higher the eye), not at the true horizon: a flat pale band stood between them. The sun and the clouds stay. */

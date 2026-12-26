@@ -59,39 +59,39 @@ void main(){vSkyDir=position;vec4 p=projectionMatrix*viewMatrix*vec4(position+ca
 const FRAG=/* glsl */`
 uniform vec3 uHorizon,uZenith,uGlow,uLit,uShade,uRim,uSunDir;uniform float uTime,uDisc,uStars,uCamY;uniform vec2 uCam;uniform sampler2D uCloud;
 varying vec3 vSkyDir;
-// One puff layer: density at the hit point and one read toward the sun -> premultiplied colour + alpha.
+${/* One puff layer: density at the hit point and one read toward the sun -> premultiplied colour + alpha. */''}
 vec4 puffs(vec2 uv,vec2 toSun,float lo,float hi,float haze){
  float n=texture2D(uCloud,uv).r,a=smoothstep(lo,hi,n);if(a<=0.)return vec4(0.);
  float ns=texture2D(uCloud,uv+toSun).r,lit=clamp(.55+(n-ns)*5.,0.,1.);
- vec3 c=mix(uShade,uLit,lit);c=mix(c,uRim,(1.-smoothstep(lo,hi+.12,n))*lit*.7);// sun-side edges glow
- c=mix(c,uShade*.92,smoothstep(hi,hi+.22,n)*(1.-lit)*.6);// thick, sun-away base: shaded
+ vec3 c=mix(uShade,uLit,lit);c=mix(c,uRim,(1.-smoothstep(lo,hi+.12,n))*lit*.7);${/* sun-side edges glow */''}
+ c=mix(c,uShade*.92,smoothstep(hi,hi+.22,n)*(1.-lit)*.6);${/* thick, sun-away base: shaded */''}
  c=mix(c,uHorizon,haze);return vec4(c*a,a);}
 float islet(float az,float e,float c,float w,float h){float x=(az-c)/w;if(abs(x)>1.)return 0.;float p=h*(1.-x*x)*(.75+.25*sin(x*7.+c*3.));return step(0.,e)*(1.-smoothstep(p-.0012,p,e));}
 void main(){
  vec3 d=normalize(vSkyDir);float e=d.y,eu=max(e,0.);
  vec3 col=mix(uZenith,uHorizon,pow(1.-eu,3.2));
  float mu=max(dot(d,uSunDir),0.),az=dot(normalize(d.xz+1e-5),normalize(uSunDir.xz));
- col+=uGlow*(pow(mu,10.)*.28+pow(mu,90.)*.35)*uDisc;// halo
- col=mix(col,uGlow,max(az,0.)*max(az,0.)*.38*exp(-eu*14.)*smoothstep(0.,.035,e));// warm band on the sun's side of the horizon (0 at the horizon: meets the fog)
- col=mix(col,uGlow*1.06,smoothstep(.99965,.99985,mu)*uDisc);// the disc (sun; at night the moon)
+ col+=uGlow*(pow(mu,10.)*.28+pow(mu,90.)*.35)*uDisc;${/* halo */''}
+ col=mix(col,uGlow,max(az,0.)*max(az,0.)*.38*exp(-eu*14.)*smoothstep(0.,.035,e));${/* warm band on the sun's side of the horizon (0 at the horizon: meets the fog) */''}
+ col=mix(col,uGlow*1.06,smoothstep(.99965,.99985,mu)*uDisc);${/* the disc (sun; at night the moon) */''}
  if(uStars>.01&&e>0.){vec3 p=d*170.,c=floor(p),f=fract(p)-.5;float h=fract(sin(dot(c,vec3(12.99,78.23,37.72)))*43758.55);
   col+=vec3(.85,.9,1.)*step(.9965,h)*(1.-smoothstep(.06,.22,length(f)))*smoothstep(.02,.18,e)*uStars;}
  if(e>.004){
   vec2 toSun=normalize(uSunDir.xz)*.012;vec4 acc=vec4(0.);
-  // far streaks (3200 m): stretched, low, faint; then mid puffs (1500 m), then the near cumulus (900 m): far to near, near over far
+  ${/* far streaks (3200 m): stretched, low, faint; then mid puffs (1500 m), then the near cumulus (900 m): far to near, near over far */''}
   {float t=(${SKY_CLOUD_HEIGHTS[2].toFixed(1)}-uCamY)/e;vec2 h=uCam+d.xz*t;float n=texture2D(uCloud,h*vec2(1./14000.,1./4200.)+vec2(uTime*.0006,0.)).g;
    float a=smoothstep(.56,.82,n)*.55*smoothstep(.004,.05,e);vec3 c=mix(uRim,uLit,.4);c=mix(c,uHorizon,exp(-e*9.)*.55);acc=vec4(c*a,a);}
   {float t=(${SKY_CLOUD_HEIGHTS[1].toFixed(1)}-uCamY)/e;vec4 p=puffs((uCam+d.xz*t)/3400.+vec2(uTime*.0011,uTime*.0003),toSun,.54,.74,exp(-e*7.)*.6);p*=smoothstep(.01,.08,e);acc=p+acc*(1.-p.a);}
   {float t=(${SKY_CLOUD_HEIGHTS[0].toFixed(1)}-uCamY)/e;vec4 p=puffs((uCam+d.xz*t)/2300.+vec2(37.3+uTime*.0019,11.1+uTime*.0005),toSun*1.3,.6,.78,exp(-e*5.)*.5);p*=smoothstep(.02,.12,e);acc=p+acc*(1.-p.a);}
   col=col*(1.-acc.a)+acc.rgb;}
- // far islets: haze silhouettes on the western horizon
+ ${/* far islets: haze silhouettes on the western horizon */''}
  float an=atan(d.z,d.x),il=max(islet(an,e,2.55,.07,.011),max(islet(an,e,-2.2,.05,.008),islet(an,e,2.95,.035,.014)));
  col=mix(col,mix(uHorizon,uZenith,.22)*.93,il*.55);
  gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
 /** The shipped sky's fragment source (tests/comic-look.cjs compares its cost with the comic sky's). */
 export const SKY_FRAG=FRAG;
-export function createSkyDome(background:T.Color){
- const comic=comicOn();if(comic)return createComicSky(background,new T.Vector3(...ISLAND_SUN_POSITION).normalize());
+export function createSkyDome(background:T.Color,/** Another picture of the clouds (the shader warm-up: a dot). */clouds?:T.Texture){
+ const comic=comicOn();if(comic)return createComicSky(background,new T.Vector3(...ISLAND_SUN_POSITION).normalize(),clouds);
  const sun=new T.Vector3(...ISLAND_SUN_POSITION).normalize(),V3=()=>new T.Vector3();
  const u={uHorizon:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uLit:{value:V3()},uShade:{value:V3()},uRim:{value:V3()},uSunDir:{value:sun},
   uTime:{value:0},uDisc:{value:1},uStars:{value:0},uCamY:{value:0},uCam:{value:new T.Vector2()},uCloud:{value:cloudNoise()}};

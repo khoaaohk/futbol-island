@@ -83,7 +83,7 @@ export function startSnapLoad(base:string,files:Record<string,unknown>,io:LoadOp
    if(!table||table.v!==1||table.look!=='comic'||!Array.isArray(table.recipes)||!table.textures)throw new PrebuiltUnavailable('version-mismatch','materials');
    if(!rawH||rawH.v!==1||rawH.look!=='comic'||!Array.isArray(rawH.leftovers)||!Array.isArray(rawH.lampSites))throw new PrebuiltUnavailable('version-mismatch','handles');
    const handles=decodeSnapValue<SnapHandlesV1>(rawH);
-   const chunks=decodePack(lb.buffer.slice(lb.byteOffset,lb.byteOffset+lb.byteLength) as ArrayBuffer,'leftovers');
+   const chunks=decodePack((lb.byteLength===lb.buffer.byteLength?lb.buffer:lb.buffer.slice(lb.byteOffset,lb.byteOffset+lb.byteLength)) as ArrayBuffer/* 5.6 MB: a copy only when it must be */,'leftovers');
    if(chunks.length!==el.chunks)throw new PrebuiltUnavailable('version-mismatch',`leftovers ${chunks.length} chunks`);
    const leftovers=new Map(chunks.map(c=>[c.key,c]));
    for(const r of handles.leftovers)if(r.chunk&&!leftovers.has(r.chunk))throw new PrebuiltUnavailable('version-mismatch','leftover '+r.chunk);
