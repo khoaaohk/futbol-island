@@ -7,7 +7,7 @@ export const SEA_LEVEL=-.43;
 /** Pieces of 80 x 80 m. The grid is laid so that Ball Crate Reef sits in the middle of one piece (3_2). */
 export const PIECE=80,PIECE_X0=69,PIECE_Z0=22;
 export const pieceOf=(x:number,z:number)=>({i:Math.floor((x-PIECE_X0)/PIECE),j:Math.floor((z-PIECE_Z0)/PIECE)});
-/** North of this line lies the surf coast: a level terrace SURF_DEPTH deep, some thirty metres wide, and a level disc under the surf deck (its middle, its radius). The sea beyond them has a landscape
+/** North of this line lies the surf coast: a level lane SURF_DEPTH deep, some twenty metres wide, and a level disc under the surf deck (its middle, its radius). The sea beyond them has a landscape
  *  of its own (relief.ts; owner, Dec 25 2026: "grow it more"), but nowhere off the surf coast is there less water than SURF_DEPTH (tests/sea-floor.cjs). */
 export const SURF_Z=-340,SURF_DEPTH=14,SURF_DECK={x:80,z:-430,r:46} as const;
 

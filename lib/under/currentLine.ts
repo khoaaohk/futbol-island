@@ -58,6 +58,6 @@ function over(x:number,z:number){const R=theRing(),n=RING_N,k=nearest(R,x,0,z,tr
 /** The bed it has worn into the ground: metres of water that must be here (0 = leaves the floor as it is). Level under the tunnel, banks beside it. For the bake only. */
 export function bedAt(x:number,z:number,bend=0){const o=over(x,z);if(o.d>30)return 0;const half=o.wide+1.4+bend,need=-o.y+o.wide+CURRENT.under,q=Math.max(0,o.d-half);return need-(q<4?q*q*.17:2.72+(q-4)*1.36);}
 /** What it dug out lies beside it as low sand banks (0..1), so the shallow gardens stay as shallow as they were. For the bake only. */
-export function bankAt(x:number,z:number){const o=over(x,z);return o.flow<.5?0:soft(10,14,o.d)*(1-soft(29,37,o.d));}
+export function bankAt(x:number,z:number){const o=over(x,z);return o.flow<.5?0:soft(.5,.95,o.flow)*soft(10,14,o.d)*(1-soft(29,37,o.d));}
 /** Metres from the floor's depth up to the underside of the stream over it: how high a plant may grow here (99 = no stream). For the bake only. */
 export function roomUnder(x:number,z:number,depth:number){const o=over(x,z),r=o.wide+.6;return o.d>r||o.flow<.05?99:depth+o.y-Math.sqrt(r*r-o.d*o.d);}
