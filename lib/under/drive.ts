@@ -8,7 +8,7 @@
  * It writes where "you" are into the swim's own state, so the eye, the fish and the finds need not know what you travel in.
  */
 import {SWIM,edgeAt,letGo,onward,turning,type Limit,type SwimInput,type SwimState} from './swim';
-export const SUB={top:8,/** Boosting (owner, Dec 26 2026: a little faster; still under the racer's own speed). */rush:12.5,go:1.15,coast:.8,turn:1.3,turnEase:3.6,pitch:.8,pitchEase:2.5,lift:2.2,/** Part of the steepest climb the held buttons ask for while it drives. */slope:.72,back:1.6,/** Its middle when it floats: the dome is out. */rest:-.62,/** Middle over the floor. */gap:1.14,hard:.98,body:1.1,fill:5,/** Seconds to unfold, to fold; with less motion. */open:1.2,shut:1.0,calm:.45,/** Water let in at the surface: how fast it goes under, how quickly that answers, down to which depth it helps. */sink:2.7,sinkEase:8,sinkTo:-2.8} as const;
+export const SUB={top:8,/** Boosting (owner, Dec 26 2026: a little faster; still under the racer's own speed). */rush:12.5,go:1.15,coast:.8,turn:1.3,turnEase:3.6,pitch:.8,pitchEase:2.5,lift:2.2,/** Part of the steepest climb the held buttons ask for while it drives. */slope:.72,back:1.6,/** Its middle when it floats: the dome is out. */rest:-.62,/** Middle over the floor. */gap:1.14,hard:.98,body:1.1,/** Seconds for a whole breath on board; who was in steps out with full air (owner, Dec 26 2026). */fill:2,/** Seconds to unfold, to fold; with less motion. */open:1.2,shut:1.0,calm:.45,/** Water let in at the surface: how fast it goes under, how quickly that answers, down to which depth it helps. */sink:2.7,sinkEase:8,sinkTo:-2.8} as const;
 /** How you travel under water. The jetpack and the manta racer are the swimmer with other numbers (swim.ts), the submarine is here. */
 export type Travel='swim'|'jet'|'sub'|'manta';
 /** What the submarine is doing: 'in' = it unfolds, 'out' = it folds. */
@@ -33,7 +33,7 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
  const settle=(o:P3)=>{for(let k=0;k<6;k++){place.push(o,room);o.y=Math.min(rest,Math.max(o.y,place.floor(o.x,o.z)+hard));}
   if(place.floor(o.x,o.z)+hard>rest+.001)return false;q.x=o.x;q.y=o.y;q.z=o.z;place.push(q,room-.04);return Math.hypot(q.x-o.x,q.y-o.y,q.z-o.z)<.02;};
  /** One step of the body through the water. `i` null = nobody steers. false = it could not grow here. */
- let edge=0;const rim={q:0,nx:0,nz:0},move=(dt:number,i:SwimInput|null)=>{mine=Math.min(1,mine+dt/2);const S=SUB,rush=!!i?.boost&&h.mode==='sub',th=!i?0:rush?1:onward(i),go=th>.02,up=i?Math.max(-1,Math.min(1,i.rise??0)):0,ix=i?turning(i,th):0,iy=Math.max(-1,Math.min(1,up*S.slope+(go&&i!.tilt?i!.tilt/S.pitch:0))),hold=go||up!==0,slow=mix(SWIM.top,S.top,e),b=h.boost=ease(h.boost,rush?1-.8*h.blocked:0,rush?6:1.5,dt),top=slow+(S.rush-S.top)*b;
+ let edge=0,aired=false;const rim={q:0,nx:0,nz:0},move=(dt:number,i:SwimInput|null)=>{mine=Math.min(1,mine+dt/2);const S=SUB,rush=!!i?.boost&&h.mode==='sub',th=!i?0:rush?1:onward(i),go=th>.02,up=i?Math.max(-1,Math.min(1,i.rise??0)):0,ix=i?turning(i,th):0,iy=Math.max(-1,Math.min(1,up*S.slope+(go&&i!.tilt?i!.tilt/S.pitch:0))),hold=go||up!==0,slow=mix(SWIM.top,S.top,e),b=h.boost=ease(h.boost,rush?1-.8*h.blocked:0,rush?6:1.5,dt),top=slow+(S.rush-S.top)*b;
   h.yawV=ease(h.yawV,-ix*Math.abs(ix)**.35*mix(SWIM.turn,S.turn,e)*(1-.3*b)*(1-letGo(jam)),mix(SWIM.turnEase,S.turnEase,e),dt);h.yaw+=h.yawV*dt;h.power=ease(h.power,go?e:hold||th<0?e*.45:0,3,dt);
   // near the surface "down" lets water in: the nose tips and it sinks at once
   const high=smooth((h.y-S.sinkTo)/1.3),down=up<0?high*smooth((h.y-place.floor(h.x,h.z)-gap)/.9)*(1-h.blocked):0;ballast=ease(ballast,down*S.sink,down>0?S.sinkEase:4,dt);
@@ -75,8 +75,8 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
    for(let j=0;j<n&&(h.mode as SubMode)!=='swim';j++){const k0=h.k,e0=smooth(k0);if(h.mode==='in')h.k=Math.min(1,k0+u/(calm?SUB.calm:SUB.open));else if(h.mode==='out')h.k=Math.max(0,k0-u/(calm?SUB.calm:SUB.shut));
     size(h.k);de=(e-e0)/u;
     if(!move(u,i)&&h.mode==='in'){/* no room to grow: it waits, then folds back */h.k=k0;size(k0);crammed+=u;if(crammed>.6){h.mode='out';dx=dz=0;on('sub-tight');}}
-    if(h.mode==='in'&&h.k>=1){h.mode='sub';dx=dz=0;on('sub-in');}
-    else if(h.mode==='out'&&h.k<=0){h.mode='swim';h.here=false;ballast=0;}}
+    if(h.mode==='in'&&h.k>=1){h.mode='sub';aired=true;dx=dz=0;on('sub-in');}
+    else if(h.mode==='out'&&h.k<=0){h.mode='swim';h.here=false;ballast=0;if(aired)s.breath=1;aired=false;}}
    de=0;B.up=smooth(h.k/.5);B.seat=smooth((h.k-.12)/.6);B.on=e;
    s.x=h.x;s.y=h.y;s.z=h.z;s.yaw=h.yaw;s.pitch=h.pitch;s.yawV=h.yawV;s.speed=h.speed;s.effort=ease(s.effort,h.mode==='sub'?h.power:i.hold?1:0,6,dt);s.roll=h.roll*(1-e);s.edge=edge;
    s.breath=Math.min(1,s.breath+dt/SUB.fill);const d=Math.max(0,-s.y);s.under=Math.max(0,Math.min(1,(d-mix(.12,.66,e))/.75));s.atTop=s.y>=rest-.04;},
