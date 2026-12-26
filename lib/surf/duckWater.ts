@@ -9,7 +9,8 @@ import * as T from 'three';
 import {WAVE_GLSL,WAVE_ROWS} from './waveShape';
 import {SKY_GLSL,type SurfUniforms} from './surfLight';
 import {columns} from './surfWave';
-import {FINISH,waterUniforms,type WaterUniforms} from '../under/water';
+import {FINISH,TINT,waterUniforms,type WaterUniforms} from '../under/water';
+import {NET_GLSL} from '../under/deepLight';
 import {DIVE_GLSL as WATER,hourOf,OWN,setWater,SHOT_MOOD} from './duckLight';
 import {dice} from '../under/shapes';
 
@@ -48,8 +49,12 @@ export function bellyGeometry(H:number){const cols=columns(2,H),rows:[number,num
  const pos=new Float32Array(rows.length*C*3);rows.forEach(([k,e],r)=>cols.forEach((D,c)=>pos.set([k,D,e],(r*C+c)*3)));
  for(let r=rows.length-2;r>=0;r--)for(let c=0;c<C-1;c++){const a=r*C+c,b=a+1,d=a+C;idx.push(a,b,d,b,d+1,d);}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(idx);return g;}
+/** For the underside, at its corners: the water far away in that direction, and the wide fields of light. Both change slowly, and the underside is half the picture. */
+const CORNER=`uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uSide,uOutCol;uniform vec2 uSlant,uOutDir;uniform float uTime;varying vec4 vT;
+${TINT}
+${NET_GLSL.slice(NET_GLSL.indexOf('float field('))}`;
 export function createBelly(U:DuckUniforms){
- const mat=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:`${WAVE_GLSL}${WAVE_IN}
+ const mat=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:`${WAVE_GLSL}${WAVE_IN}${CORNER}
 varying vec3 vP,vN;varying vec4 vK,vF;
 void main(){// the same curve as surfWave.ts, without the small life of the lip
  float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=position.z,t=position.x/96.;int k=int(position.x+.5);
@@ -64,16 +69,16 @@ void main(){// the same curve as surfWave.ts, without the small life of the lip
  float white=smoothstep(3.02,3.5,b)*step(.18,t)*step(t,.97)*(1.-smoothstep(2.2,3.6,x));
  vF=vec4(clamp(max(max(trail,land),max(white,rl*(1.-smoothstep(1.8,4.2,x))*(1.-back)*.8)),0.,1.),smoothstep(1.5,2.5,b)*(1.-smoothstep(3.1,3.5,b))*step(.5,t),clamp(P.y/H,-.3,1.2),t);
  float flow=t>.525?q.x*H+e:P.x;vK=vec4(uRun.z+P.z,flow+uRun.y,D,q.y*H);
- vP=vec3(P.x-uOff.x,P.y,P.z+uOff.z);vN=N;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+ vP=vec3(P.x-uOff.x,P.y,P.z+uOff.z);vN=N;vT=vec4(waterTint(normalize(vP-uCam)),field(vP));gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
  fragmentShader:`${WATER}${SKY}
-varying vec3 vP,vN;varying vec4 vK,vF;uniform sampler2D uRipple,uFlow,uReefBed;uniform vec4 uWave;uniform vec3 uGem,uLeaf,uFoamC,uShadeC,uReefAt,uRim;uniform float uSkyK,uLean;uniform vec2 uTurn;
+varying vec3 vP,vN;varying vec4 vK,vF,vT;uniform sampler2D uRipple,uFlow,uReefBed;uniform vec4 uWave;uniform vec3 uGem,uLeaf,uFoamC,uShadeC,uReefAt,uRim;uniform float uSkyK,uLean;uniform vec2 uTurn;
 void main(){
  vec3 v=vP-uCam;float L=length(v);v/=L;float H=uWave.x,far=smoothstep(3.,20.,L),up=smoothstep(.02,.62,vF.z);
  // ripples with long backs that run in with the swell, and a shorter set across them. Slopes read from one painted picture of heights: round by themselves, and its small copies keep them quiet far away
  vec2 p=vP.xz,q=vec2(p.x*.91+p.y*.41,p.y*.91-p.x*.41);
  /* which copy to read: by hand from distance and height, so no reading many times over at a flat angle */float lod=log2(1.+.066*L*L/max(vP.y-uCam.y,.25));vec4 a=textureLod(uRipple,p*vec2(.082,.036)-uTime*vec2(.038,.006),max(0.,lod-1.6)+.3),b=textureLod(uRipple,q*vec2(.260,.150)-uTime*vec2(.066,-.022),lod+.1);
  vec2 s=(a.xy-.5)*vec2(.86,.44),t=(b.xy-.5)*vec2(.80,.62)*(1.-.75*far);if(L<4.)t+=(textureLod(uRipple,q*vec2(.71,.45)-uTime*vec2(.07,-.03),.8).xy-.5)*vec2(.62,.50)*smoothstep(4.,1.2,L);/* the finest only over your head */s=(s+vec2(t.x*.91-t.y*.41,t.y*.91+t.x*.41))*(1.-.55*far);
- vec3 n=normalize(vN),N=normalize(n+vec3(s.x,0.,s.y));float c=dot(v,N),k=dot(v,uSunDir)*.5+.5,sun=field(vP);k*=k*k;
+ vec3 n=normalize(vN),N=normalize(n+vec3(s.x,0.,s.y));float c=dot(v,N),k=dot(v,uSunDir)*.5+.5,sun=vT.w;k*=k*k;
  // the mirror: the deep and the reef, and light where a ripple leans
  vec3 r=reflect(v,-N);float tilt=r.y-reflect(v,-n).y,lit=tilt*1.15+(s.x*uSunDir.x+s.y*uSunDir.z)*.6-.09;lit=mix(.5+.5*lit/(.21+.14*smoothstep(3.5,1.,L)+abs(lit)),.44,.34*far);r.y=min(r.y,-.06);
  float reef=.42*smoothstep(-.15,-.65,r.y)*smoothstep(.80,.70,c);vec3 dark=waterTint(r)*.80,pale=mix(uAhead,uUp,.72)*(.42+.22*sun+.80*k)+uGlow*k*.25;
@@ -94,8 +99,8 @@ void main(){
  float web=e1.g*.48+e2.g*.34+(roll-.5)*.55+.12;m=smoothstep(1.-fo-.24,1.-fo+.26,web)*smoothstep(.02,.22,fo);
  vec3 foam=mix(mix(uShadeC,uAhead,.55)*.72,uFoamC,smoothstep(.36,.66,bill+.16*(lit-.5)+.10*(1.-fo)));foam=mix(mix(uUp,foam,.45),foam,m);col=mix(col,foam,m*.94);}
  col=mix(col,uGem*.42*uLightC,vF.y*.45*(1.-m));
- float wd=max(0.,L-2.);vec3 keep=exp(-wd*vec3(.070,.036,.030));
- gl_FragColor=vec4(mix(waterTint(v),col,keep),1.);${FINISH}}`});
+ float keep=exp(-max(0.,L-2.)*.033);
+ gl_FragColor=vec4(mix(vT.rgb,col,vec3(keep*keep,keep,keep)),1.);${FINISH}}`});
  let mesh=new T.Mesh(new T.BufferGeometry(),mat),H=0;mesh.frustumCulled=false;mesh.name='duck-belly';mesh.renderOrder=4;
  // the same skin, see-through, for the flight inside the wall: a twin, so nothing is compiled while it flies
  const clear=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,vertexShader:mat.vertexShader,fragmentShader:`${WATER}${SHAFTS}${SKY}
