@@ -10,6 +10,8 @@ export const STREAM={round:24,lead:2.6,most:52,slack:46,/** Requests at the same
 export const HALT={gap:8,pull:20,old:.1} as const;
 /** How fast you may go on (999 = as you like): `d` metres to it, at speed `v`, of which `to` brings you nearer. */
 export const slowFor=(d:number,v:number,to:number)=>{if(d<=0)return 0;if(to<=.05)return 999;const may=Math.sqrt(2*HALT.pull*Math.max(0,d-HALT.gap-v*HALT.old));return to>may?v*may/to:999;};
+/** Which way that is meant: the way you go; at rest, where the nose would take you (else you would crawl on, a little each time it is asked). */
+export const course=(vx:number,vz:number,yaw:number,back:boolean):readonly [number,number]=>{if(vx*vx+vz*vz>1)return[vx,vz];const k=back?-1:1;return[Math.sin(yaw)*k,Math.cos(yaw)*k];};
 export type PieceKey=string;
 export const keyOf=(i:number,j:number)=>i+'_'+j;
 /** Metres from a point to the piece (0 = in it). */
