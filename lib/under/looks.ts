@@ -12,7 +12,7 @@ import {NAMES,ORIGIN} from './stretch';
 export type RGB=readonly [number,number,number];
 export type Look={id:string;/** Its number: which patches are its own (never its place in a list: two pieces side by side see different lists). */no?:number;/** Three words. */idea:string;x:number;z:number;/** Wholly itself up to here (m); from here on it mixes. */r:number;
  /** Its sand, times the usual pale one: the tone, and the second tone that lies in it in wide shapes (they are what one sees from high up). */sand:RGB;far:RGB;/** The two crusts of its reefs and stones (light, linear). */a:RGB;b:RGB;
- /** How strong the ripples in the sand are, times the usual. */ripple:number;/** How much of the ground a low green lawn covers. */lawn:number;/** How much the living crust shines by itself, at every hour. */alive:number;/** How much more than elsewhere the crests of its sand stand out from the troughs. */crest?:number;
+ /** How strong the ripples in the sand are, times the usual. */ripple:number;/** How much of the ground a low green lawn covers. */lawn:number;/** How thick its green lies on the ground, times `lawn` (which also says how many tufts grow and is in the baked files): under .8 the lanes of sand in it join up to stripes. */carpet?:number;/** How much the living crust shines by itself, at every hour. */alive:number;/** How much more than elsewhere the crests of its sand stand out from the troughs. */crest?:number;
  /** What grows: the first kind most of all; its colour, a sister of it, the odd one. */kinds:readonly [KindId,KindId,KindId];hues:readonly [number,number,number];/** The colour of its lamps (0 = none). */lamp:number;/** So many of its beds stay away. */bare:number;/** Every kind and every colour, as in the open sea. */all?:boolean;
  mood:Mood;shade?:Mood};
 type Own=Omit<Look,'id'|'x'|'z'|'r'|'mood'|'shade'>&{mood?:Mood};
@@ -43,14 +43,14 @@ const OWN:Record<string,Own>={
  nursery:of('Sea grass hill',[1,1,.95],[.80,.94,.86],[.62,.30,.34],[.42,.30,.52],['stag','buds','brain'],[H.lilac,H.peach,H.pink],{lawn:.62,bare:.5,mood:[.93,1.08,.94]}),
  'sand-waves':of('White rippled waves',[1.14,1.13,1.12],[.96,1.02,1.08],[.62,.50,.62],[.50,.42,.62],['fan','buds','brain'],[H.cream,H.bone,H.lilac],{ripple:3,bare:1,crest:2.2,mood:[1.02,1.08,1.10]}),
  // the habitats (habitats.ts)
- 'mangrove-roots':of('Sunken roots, sponges',[1.05,.95,.86],[.84,.93,.80],[.62,.30,.10],[.40,.20,.24],['tubes','anemone','buds'],[H.gold,H.peach,H.lemon],{lawn:.7,bare:.45,ripple:.5}),
+ 'mangrove-roots':of('Sunken roots, sponges',[1.05,.95,.86],[.84,.93,.80],[.62,.30,.10],[.40,.20,.24],['tubes','anemone','buds'],[H.gold,H.peach,H.lemon],{lawn:.7,carpet:1.43,bare:.45,ripple:.5}),
  'drop-off':of('Fans on walls',[.90,.94,1.05],[.72,.80,1.02],[.36,.16,.52],[.74,.24,.36],['fan','table','tubes'],[H.gold,H.violet,H.rose],{ripple:.7}),
  'starfish-flats':of('White bars, pools',[1.24,1.19,1.13],[1.04,1.12,1.18],[.80,.46,.40],[.50,.54,.78],['buds','anemone','brain'],[H.rose,H.peach,H.cream],{ripple:1.9,bare:.9,crest:1.7}),
  'lobster-rocks':of('Boulders, crimson crust',[.98,.92,.95],[.82,.80,.90],[.52,.10,.16],[.30,.22,.42],['anemone','tubes','table'],[H.red,H.orange,H.rose],{bare:.45,ripple:.9}),
  'open-blue':of('Only blue water',[.62,.80,1.12],[.52,.70,1.06],[.16,.22,.52],[.22,.32,.62],['fan','buds','tubes'],[H.sky,H.lilac,H.teal],{bare:.95,ripple:1.2}),
  'night-garden':of('Rows of lamps',[.46,.48,.92],[.36,.34,.82],[.34,.10,.50],[.10,.26,.54],['glow','lettuce','anemone'],[H.pink,H.teal,H.violet],{lamp:H.glowViolet,alive:.9,ripple:.4,bare:.3}),
  'deep-vents':of('Black chimneys, embers',[.60,.50,.54],[.52,.43,.52],[.66,.20,.06],[.17,.12,.22],['tubes','anemone','fan'],[H.red,H.cream,H.orange],{alive:.45,bare:.82,ripple:.4}),
- 'cleaning-station':of('Round heads, queue',[1.02,1.02,1.04],[.90,.96,1.05],[.56,.32,.64],[.26,.48,.60],['brain','table','anemone'],[H.sky,H.lilac,H.peach],{lawn:.2}),
+ 'cleaning-station':of('Round heads, queue',[1.02,1.02,1.04],[.90,.96,1.05],[.56,.32,.64],[.26,.48,.60],['brain','table','anemone'],[H.sky,H.lilac,H.peach],{}),
 };
 const at=(id:string,x:number,z:number,r:number,own=id,mood?:Mood,shade?:Mood):Look=>({...OWN[own],id,x,z,r,mood:mood??OWN[own].mood??[1,1,1],shade});
 /** The three plains stand here by number (seaFinds.ts reads the plains' own words; tests/under-looks.cjs holds the two together). What is new comes last: the number picks the patches, and the places that were there keep theirs. */
@@ -89,7 +89,7 @@ export function dye(near:readonly Look[],x:number,z:number,d:number,to:Uint8Arra
  V[0]=(1+.09*warm)*(1-.17*green)*(1-.09*mauve);V[1]=(1-.02*warm)*(1-.045*green)*(1-.15*mauve);V[2]=(1-.10*warm)*(1-.09*green)*(1-.05*mauve);V[3]=0;/* crests are swept clean and pale, in the troughs lies what is darker */{const c=low*(crest>0?.035*crest:.075*crest);V[0]*=1+1.25*c;V[1]*=1+c;V[2]*=1+.8*c;}
  for(let c=0;c<3;c++){V[4+c]=(ROSE[c]*(1-u)+VIOLET[c]*u)*(1-v)+ORANGE[c]*v;V[8+c]=(ORANGE[c]*(1-u)+ROSE[c]*u)*(1-v)+VIOLET[c]*v;}V[7]=0;V[11]=1;
  if(shares(near,x,z)>0){const shore=sm(1.6,3.4,d);for(let k=0;k<near.length;k++){const w=part[k];if(w<.004)continue;const l=near[k],/* a place comes in shapes, not as a veil: where a field of 8 to 20 m is under its share, it is there */n=.62*soft(x,z,19,321+l.no!)+.38*soft(x,z,8,341+l.no!),/* its rim takes some 6 m: at 3 m one saw where gold sand ended */e=(w*1.66-.33-n)/.62+.5,on=e<=0?0:e>=1?1:e*e*(3-2*e);if(on<=0)continue;
-   const q=sm(.44,.62,p);for(let c=0;c<3;c++){T[c]=l.sand[c]+(l.far[c]-l.sand[c])*q;T[4+c]=l.a[c];T[8+c]=l.b[c];}{const h=(l.crest??1)*(crest>0?.035*crest:.085*crest);T[0]*=1+1.3*h;T[1]*=1+h;T[2]*=1+.6*h;}T[3]=lawnAt(l,x,z);T[7]=l.alive;T[11]=T[3]>.2?.9+1.2*p:l.ripple;
+   const q=sm(.44,.62,p);for(let c=0;c<3;c++){T[c]=l.sand[c]+(l.far[c]-l.sand[c])*q;T[4+c]=l.a[c];T[8+c]=l.b[c];}{const h=(l.crest??1)*(crest>0?.035*crest:.085*crest);T[0]*=1+1.3*h;T[1]*=1+h;T[2]*=1+.6*h;}T[3]=Math.min(1,lawnAt(l,x,z)*(l.carpet??1));T[7]=l.alive;T[11]=T[3]>.2?.9+1.2*p:l.ripple;
    if(l.id==='old-ground'){/* the pitch: a lawn mown in stripes, worn thin in places */const P=onPitch(x,z),in_=sm(2.6,.2,Math.abs(P.u)-PITCH.l)*sm(2.6,.2,Math.abs(P.v)-PITCH.w);if(in_>0){T[3]=in_*(.95-.55*sm(.60,.80,soft(x,z,9,363)));T[11]=1.45+1.15*Math.max(-1,Math.min(1,2.6*Math.sin((P.u+PITCH.l)/PITCH.l*4*Math.PI)));}}
    for(let c=0;c<DYE;c++)V[c]+=(T[c]-V[c])*on*shore;}}
  const w=(k:number,v:number)=>{to[o+k]=Math.max(0,Math.min(255,Math.round(v*255)));};for(let c=0;c<3;c++){w(c,V[c]/SAND);w(4+c,V[4+c]);w(8+c,V[8+c]);}w(3,V[3]);w(7,V[7]);w(11,V[11]/RIPPLE);}

@@ -9,7 +9,7 @@ export const PIECE=80,PIECE_X0=69,PIECE_Z0=22;
 export const pieceOf=(x:number,z:number)=>({i:Math.floor((x-PIECE_X0)/PIECE),j:Math.floor((z-PIECE_Z0)/PIECE)});
 /** North of this line lies the surf coast: a level lane SURF_DEPTH deep, some twenty metres wide, and a level disc under the surf deck (its middle, its radius). The sea beyond them has a landscape
  *  of its own (relief.ts; owner, Dec 25 2026: "grow it more"), but nowhere off the surf coast is there less water than SURF_DEPTH (tests/sea-floor.cjs). */
-export const SURF_Z=-340,SURF_DEPTH=14,SURF_DECK={x:80,z:-430,r:46} as const;
+export const SURF_Z=-340,SURF_DEPTH=14,SURF_DECK={x:80,z:-430,r:41} as const;
 
 /** The whole grid: pieces i, j from .. to (the ones that hold water are in seaPieces.ts). */
 export const GRID={i0:-13,i1:15,j0:-9,j1:9} as const;
