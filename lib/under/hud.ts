@@ -99,7 +99,7 @@ export function createHud(root:HTMLElement,api:HudApi,names:(w:Travel)=>string){
     if((!a||c.act&&a.id!==c.act.id)&&e.hasAttribute('data-down'))for(const [who,h] of [...held])if(h.s===s)up(who);
     e.toggleAttribute('data-off',!a);c.act=a;c.sig=sig;}},
   /** Keys as on the island: Space, J, R, C, M; K and F for the other two. */
-  key(k:string,on:boolean,again:boolean):boolean{const s=({' ':'main',j:'second',k:'third',f:'hand'} as Record<string,Slot>)[k];if(s){if(on){if(!again)down(k,s);}else up(k);return true;}if(k==='q'||k==='z'){raise(k,on?(k==='q'?1:-1):0);return true;}if(k==='escape'&&menu){if(on)shut(true);return true;}if(k==='r'||k==='e'||k==='c'||k==='m'){if(on&&!again)(k==='c'?nextView:k==='m'?flip:changeMode)();return true;}return false;},
+  key(k:string,on:boolean,again:boolean):boolean{const s=({' ':'main',j:'second',k:'third',f:'hand'} as Record<string,Slot>)[k];if(s){if(on){if(!again)down(k,s);}else up(k);return true;}if(k==='q'||k==='z'){raise(k,on?(k==='q'?1:-1):0);return true;}if(k==='escape'&&menu){if(on)shut(true);return true;}if(k==='r'||k==='e'||k==='c'||k==='m'){if(on&&!again)(k==='c'?nextView:k==='m'?()=>api.chart()/* as on the island: M is the large map */:changeMode)();return true;}return false;},
   /** All fingers and keys off (the window lost its focus). */
   drop(){for(const who of [...held.keys()])up(who);for(const who of [...lifts.keys()])raise(who,0);},
   dispose(){unfollow();cancelAnimationFrame(more);clearTimeout(chipT);root.removeEventListener('pointerdown',press);root.removeEventListener('pointermove',move);root.removeEventListener('pointerup',lift);root.removeEventListener('pointercancel',lift);}};}
