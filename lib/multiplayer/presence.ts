@@ -1,7 +1,7 @@
 // Presence for the island (docs/multiplayer-design.md 4.4.1): what the local player is doing (Town flags -> Activity) and the
 // kid-facing words / icon friends see over the force field and in the party list. Pure: no three.js, no React.
 import { MARKET_STAND } from '../town/fishing/fishSpots';
-import { Activity, MAX_SPEED_MS, Mode, ROOM_ACTIVITIES, RoomCode, SEAT_SPEED_Q, WORLD_BOUNDS, riderBytes, riderRoofCode, riderSeatCode, riderStandCode, Zone, reefArea, roomBody, roomOf, type Presence, type PoseBody } from '../../multiplayer/protocol';
+import { Activity, MAX_SPEED_MS, Mode, OLD_BOUNDS, ROOM_ACTIVITIES, RoomCode, SEA_SPEED_MS, SEAT_SPEED_Q, WORLD_BOUNDS, riderBytes, riderRoofCode, riderSeatCode, riderStandCode, Zone, reefArea, roomBody, roomOf, type Presence, type PoseBody } from '../../multiplayer/protocol';
 
 /** The Town state that makes a player "busy". One object, reused: Town writes the fields, townActivity reads them (no allocation). */
 export interface TownFlags {
@@ -121,7 +121,8 @@ export function fillLocalBody(st: LocalPoseState, l: LocalPose, body: PoseBody):
       if (st.has) { st.ax = st.px; st.ay = st.py; st.az = st.pz; st.afacing = st.pfacing; st.azone = st.pzone; }
       else { st.ax = l.x; st.ay = l.y; st.az = l.z; st.afacing = l.facing; st.azone = l.zone; }
     }
-    x = st.ax; y = st.ay; z = st.az; facing = st.afacing; mode = Mode.Busy; speedQ = act; zone = isRoom(act) ? Zone.Indoors : st.azone; warp = false;
+    x = st.ax; y = st.ay; z = st.az; facing = st.afacing; mode = Mode.Busy; speedQ = act; zone = st.azone; warp = false;
+    if (isRoom(act)) { zone = Zone.Indoors; y = Math.max(y, -2); } // a door on the island: straight from a dive the depth would read as the rooms' reserved heights (rooms.ts)
   } else {
     if (st.busy) { st.busy = false; if (Math.hypot(l.x - st.ax, l.z - st.az) > BACK_WARP_M) warp = true; }
     st.px = l.x; st.py = l.y; st.pz = l.z; st.pfacing = l.facing; st.pzone = l.zone; st.has = true;
@@ -192,7 +193,7 @@ export function islandJump(px: number, pz: number, x: number, z: number, dtSec: 
  * only poses within MAX_SPEED_MS[mode] * 1.5 * dt + 2 m of the last ACCEPTED one (jetpack: 51 m/s), allows one Warp per 5 s,
  * and counts a y over WORLD_BOUNDS.maxY (200 m) as a bad frame (5 = kicked). Each boosted pose was dropped, the later ones too
  * (they are compared with the pre-boost spot), and once the flyer slowed or hovered the delta-suppressed sender had nothing new to
- * send: friends kept the pre-boost spot. This governor sits in front of the socket: it clamps to WORLD_BOUNDS, and a move the relay
+ * send: friends kept the pre-boost spot. This governor sits in front of the socket: it clamps to the relay's box, and a move the relay
  * would refuse is sent as Warp when one is free (lag > POSE_WARP_LAG_M) or else capped to the relay's speed (with POSE_SAFE margin
  * for network jitter), so friends see the flyer catch up instead of freezing. Client only: the deployed relay is unchanged.
  */
@@ -210,16 +211,17 @@ export type PoseGovernor = { has: boolean; x: number; y: number; z: number; at: 
 export function poseGovernor(): PoseGovernor { return { has: false, x: 0, y: 0, z: 0, at: 0, room: -1, warpAt: -1e12 }; }
 /** Forget the last sent pose (a new socket: the relay treats the next pose as the first one). Keeps warpAt (the relay member may resume). */
 export function resetPoseGovernor(g: PoseGovernor): void { g.has = false; }
-const clampI = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? Math.round(v) : 0));
+export const clampI = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Number.isFinite(v) ? Math.round(v) : 0));
 /** The body to send now (a fresh array; `body` is untouched). Pure but for reading `g`; call commitPose(g, out, nowMs) once it is sent. */
 /** In a live match (Nov 5 2026): the human's sprint is up to 9 m/s (11v11 8.99, 9v9 8.08), over Run's 7.08 m/s check; the relay allows 9.44 m/s + 2 m, so the governor's limit is 9.34 m/s + 1 m. */
 export const LIVE_MATCH_POSE_MS = 8.3;
-export function governPose(g: PoseGovernor, body: PoseBody, nowMs: number, live = false): PoseBody {
-  const B = WORLD_BOUNDS, out = body.slice() as PoseBody;
+/** sea: this relay agreed to Cap.Sea (Dec 26 2026): positions all over the grown sea and the speeds of the rides down there; an older one: the old box. */
+export function governPose(g: PoseGovernor, body: PoseBody, nowMs: number, live = false, sea = false): PoseBody {
+  const B = sea ? WORLD_BOUNDS : OLD_BOUNDS, out = body.slice() as PoseBody;
   out[0] = clampI(out[0], B.minX, B.maxX); out[1] = clampI(out[1], B.minY, B.maxY); out[2] = clampI(out[2], B.minZ, B.maxZ);
   if (!g.has || (out[7] & RELAY_WARP) || roomOf(out) !== g.room) return out; // first pose, an explicit Warp, a room flip: no speed check
   const dx = (out[0] - g.x) / 10, dy = (out[1] - g.y) / 10, dz = (out[2] - g.z) / 10, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  const dt = Math.max(0, nowMs - g.at) / 1000, limit = (live ? Math.max(LIVE_MATCH_POSE_MS, MAX_SPEED_MS[out[5] as Mode] ?? 6) : (MAX_SPEED_MS[out[5] as Mode] ?? 6)) * 1.5 * POSE_SAFE * dt + 1;
+  const dt = Math.max(0, nowMs - g.at) / 1000, limit = Math.max(MAX_SPEED_MS[out[5] as Mode] ?? 6, live ? LIVE_MATCH_POSE_MS : sea && out[6] === Zone.Sea ? SEA_SPEED_MS : 0) * 1.5 * POSE_SAFE * dt + 1;
   if (d <= limit) return out;
   if (d > POSE_WARP_LAG_M && nowMs - g.warpAt >= POSE_WARP_GAP_MS && !airHold(out[5], dx, dy, dz, d)) { out[7] |= RELAY_WARP; return out; }
   const k = limit / d; // capped: the furthest point toward the real spot the relay still keeps

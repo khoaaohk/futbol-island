@@ -3,7 +3,7 @@
 // per-frame cost is one boolean check; inside, update() allocates nothing (scratch objects below).
 import type * as THREE from 'three';
 import {comicPlates, drawChip, plateFont} from '../graphics/comicPlates';
-import { Activity, BallState, Cap, Mode, PoseFlag, RoomCode, S, Zone, presenceOf, reefArea, roomOf, shielded, type MemberId, type PoseBody } from '../../multiplayer/protocol';
+import { Activity, BallState, Cap, Mode, PoseFlag, RoomCode, S, Zone, presenceOf, reefArea, roomOf, SEA_DEEP_Y, SEA_TOP_Y, shielded, type MemberId, type PoseBody } from '../../multiplayer/protocol';
 import { ballTouches, byteToDir, createKnockGate, dirToByte, fastBall, knockable } from '../town/ballKnock';
 import { arcadeDoorHintText } from '../town/arcadeDoorHint';
 import { bounceOffField, fieldHit, type FieldBall } from '../town/forceFieldBounce';
@@ -173,6 +173,9 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
   let ready = false; // the core's first sync runs inside createFriendCore (before `avatars` below exists)
   const core = createFriendCore({ scene: ctx.scene, phone: ctx.phone, onEmoteSeen: ctx.onEmoteSeen, onFriendEmote: ctx.onFriendEmote, groundAt: ctx.groundAt, landAt: ctx.landAt,
     admit(id, b) {
+      // A friend deep in the big sea is a swimmer over the spot for the island (its sea is not see-through that far down). A copy: other layers get
+      // the true depth. Here, before lastIsland, so a door pose below never gets a diver's depth (with Indoors it would read as a room).
+      if (b[6] === Zone.Sea && b[1] < SEA_DEEP_Y) { b = b.slice() as PoseBody; b[1] = SEA_TOP_Y; }
       const room = roomOf(b);
       if (room < 0) { const k = lastIsland.get(id); if (k) for (let i = 0; i < 8; i++) k[i] = b[i]; else lastIsland.set(id, b.slice()); return b; }
       const k = lastIsland.get(id);
