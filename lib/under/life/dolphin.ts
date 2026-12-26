@@ -36,13 +36,14 @@ export function createDolphins(o:LifeOptions&{/** How far round its home it roam
  const h=herd({name:'dolphin',built:once('dolphin',dolphinModel),material:lifeMaterial(o.U,{name:'dolphin',pose:POSE,paint:PAINT,step:.008}),n,U:o.U,floor:o.floor,tier,r:1.4*size,from:12,to:18});
  // one plan for the pair: roam, visit (go round the swimmer), dash away, breathe
  let mood:'roam'|'visit'|'dash'='roam',left=3,a=hash(seed)*6.283,breath=25;const all=Array.from({length:n},(_,i)=>({m:mover(at[0]+Math.cos(a)*R+i*1.4,at[1]-i*.4,at[2]+Math.sin(a)*R+i,a+Math.PI*1.5),q:i*1.9,amp:.6,look:0,nod:0,s:i}));
- return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){
+ let stay=-9;/* called by the sonar they do not dash off in the middle of the visit */
+ return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){stay=t+22;if(mood==='dash')mood='roam';},update(t,dt,p){
   if(dt>0){const d0=len(p.x-all[0].m.x,p.y-all[0].m.y,p.z-all[0].m.z);left-=dt;breath-=dt;if(breath<-5)breath=34+hash(t)*12;
    if(mood==='roam'&&left<0&&d0<24&&len(p.x-at[0],p.z-at[2])<R*2.2){mood='visit';left=16;a=Math.atan2(all[0].m.x-p.x,all[0].m.z-p.z);}
-   else if(mood==='visit'&&(left<0||d0>34)){mood='dash';left=3.2;}else if(mood==='dash'&&left<0){mood='roam';left=14+hash(t+3)*10;}
+   else if(mood==='visit'&&(left<0&&t>stay||d0>34)){mood='dash';left=3.2;}else if(mood==='dash'&&left<0){mood='roam';left=14+hash(t+3)*10;}
    a+=dt*(mood==='visit'?(d0<7?.52:.1):2.3/R);}
   for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);let tx,ty,tz,sp:number;
-   if(mood==='visit'){const r=2.9+i*.9,b=a+.75+i*(n>1?2.4:0);tx=p.x+Math.sin(b)*r;tz=p.z+Math.cos(b)*r;ty=p.y+.35*Math.sin(t*.5+i*2);sp=d>8?4:1.9;}
+   if(mood==='visit'){const r=2.9+i*.9,b=a+.75+i*(n>1?2.4:0);tx=p.x+Math.sin(b)*r;tz=p.z+Math.cos(b)*r;ty=p.y+.15*Math.sin(t*.5+i*2);sp=d>8?4:1.9;}
    else if(mood==='dash'){tx=m.x+Math.sin(m.yaw)*9-dx*.8;tz=m.z+Math.cos(m.yaw)*9-dz*.8;ty=at[1]+.6;sp=5.4;}
    else{const b=a+.7-i*.16;tx=at[0]+Math.cos(b)*R*(1-i*.09);tz=at[2]+Math.sin(b)*R*(.8-i*.07);ty=at[1]+Math.sin(t*.22+i*.5)*1.4-i*.35;sp=2.4+.5*Math.sin(t*.31+i);}
    if(breath<0&&mood!=='visit')ty=-.22;const near=1-ease(1.3,2.4,d);if(near>0){tx-=dx*near*6;tz-=dz*near*6;}

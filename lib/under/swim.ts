@@ -12,7 +12,7 @@ export const SWIM={top:4.3,go:1.7,drag:.62,turn:1.75,turnEase:5,pitch:1.12,pitch
 /** The water jetpack: the same swimmer with other numbers. `rush` = boosting (always under the submarine's own speed). */
 export const JET={top:6,rush:7.5,go:2.6,/** Let go: it stops by itself within about two seconds and hangs there. */drag:1.7,turn:2.3,turnEase:7,pitch:1.2,pitchEase:4.6,breath:150} as const;
 /** The manta racer: crosses the sea; wide turns, needs room, not below `deep`. Up through the surface faster than `leap` it flies. */
-export const MANTA={top:13,rush:18,go:1.15,drag:.42,turn:1.02,turnEase:3.4,pitch:.82,pitchEase:2.6,breath:240,body:1.0,floorGap:1.0,deep:16,leap:8.5,up:7.6,fall:9.8,/** Seconds from half shut to wide open. */open:.9,shut:.55} as const;
+export const MANTA={top:13,/** Owner, Dec 26 2026: a little faster; the Current (24) stays the fastest way. */rush:21.5,go:1.15,drag:.42,turn:1.02,turnEase:3.4,pitch:.82,pitchEase:2.6,breath:240,body:1.0,floorGap:1.0,deep:16,leap:8.5,up:7.6,fall:9.8,/** Seconds from half shut to wide open. */open:.9,shut:.55} as const;
 /** Seconds a trick takes. */
 export const TRICK={roll:.8,loop:1.15,/** the racer's barrel roll */barrel:1.05} as const;
 export type SwimInput={/** Thumb: right and AHEAD are plus, each -1..1. */x:number;y:number;hold:boolean;/** The held buttons: 1 = up, -1 = down. */rise?:number;/** The look-round finger: how far the eye is turned (rad, as yaw) and tilted (up is plus). */aim?:number;tilt?:number;/** Jetpack and submarine: go faster now. */boost?:boolean};
