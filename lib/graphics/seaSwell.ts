@@ -6,7 +6,7 @@
  *  - Heat: phones get a smaller grid, and none from heat tier 2 on (the sun's glitter gate), in Battery saver or with reduced motion; high in the air it sinks away and the painted sea is left.
  */
 import * as T from 'three';
-import {DIVE_SPOTS} from '../town/water/diveSpots';
+import {DIVE_BLOB_MAX,DIVE_SPOTS} from '../town/water/diveSpots';
 import {BOAT_AFLOATS} from '../town/fishing/deepSeaBoatData';
 type U=Record<string,{value:unknown}>;
 export const SWELL={/** metres at the highest crest */height:1.45,/** a crest starts at this share of the picture's height */from:.24,phone:{cell:1.8,n:60},desk:{cell:1.5,n:92},/** metres offshore: nothing, all of it (past the see-through shallows) */shore:[31,56],
@@ -21,7 +21,7 @@ vec2 swellAt(vec2 p){float t=uWaterTime;vec4 A;${coords.replace('vSeaA=','A=')}
  vec2 iu=(p-uSwIsleBox.xy)/uSwIsleBox.zw;float inside=smoothstep(0.,.03,min(min(iu.x,iu.y),min(1.-iu.x,1.-iu.y))),d=mix(60.,texture2D(uSwIsle,clamp(iu,0.,1.)).r,inside);
  vec2 c=abs(p-uSwAt.xy);float e=smoothstep(uSwAt.z,uSwAt.z*.62,max(c.x,c.y))*smoothstep(${f1(SWELL.shore[0])},${f1(SWELL.shore[1])},d)*uSwAt.w;
  if(uSwDeck.z>0.)e*=smoothstep(4.,22.,length(max(abs(p-uSwDeck.xy)-uSwDeck.zw,0.)));
- for(int i=0;i<${CALM};i++)if(uSwCalm[i].z>0.)e*=mix(uSwCalm[i].w,1.,smoothstep(uSwCalm[i].z*.35,uSwCalm[i].z,distance(p,uSwCalm[i].xy)));
+ for(int i=0;i<${CALM};i++)if(uSwCalm[i].z>0.)e*=smoothstep(uSwCalm[i].w,uSwCalm[i].z,distance(p,uSwCalm[i].xy));
  float a=textureLod(uSwPic,A.xy+vec2(n*.10+wp*.05,n*.06),2.).b,b=textureLod(uSwPic,A.zw+vec2(.37+wp*.04,n*.09),2.).b;
  float h=max((a-${f1(SWELL.from)})*1.15+(b-.4)*.42,0.)*(.35+.65*(.25+.75*smoothstep(-.75,.75,wp)))*${f1(SWELL.height)}*e;
  if(uSwYou.z>0.)h=mix(uSwYou.w,h,smoothstep(uSwYou.z*.25,uSwYou.z,distance(p,uSwYou.xy)));return vec2(h,e);}
@@ -45,16 +45,17 @@ export function createSeaSwell(src:SwellSource){
  let youX=1e9,youZ=1e9,youAt=-1e9;
  /** The height of the drawn water over the flat sea (m) at xz; 0 where there is no swell. */
  const height=(x:number,z:number)=>{if(at.w<=0)return 0;let e=step(half,half*.62,Math.max(Math.abs(x-at.x),Math.abs(z-at.y)))*step(SWELL.shore[0],SWELL.shore[1],off(x,z))*at.w;if(e<=0)return 0;
-  const D=S.uSfAt.value as T.Vector4;if(D.z>0)e*=step(4,22,Math.hypot(Math.max(Math.abs(x-D.x)-D.z,0),Math.max(Math.abs(z-D.y)-D.w,0)));for(const c of calm)if(c.z>0)e*=c.w+(1-c.w)*step(c.z*.35,c.z,Math.hypot(x-c.x,z-c.y));if(e<=0)return 0;
+  const D=S.uSfAt.value as T.Vector4;if(D.z>0)e*=step(4,22,Math.hypot(Math.max(Math.abs(x-D.x)-D.z,0),Math.max(Math.abs(z-D.y)-D.w,0)));for(const c of calm)if(c.z>0)e*=step(c.w,c.z,Math.hypot(x-c.x,z-c.y));if(e<=0)return 0;
   const t=W.uWaterTime.value as number,wp=Math.sin(x*.024+1.6*Math.sin(z*.019-x*.008)+t*.015),qx=x*.11,qz=z*.11,k=.5+.5*Math.sin(qx+1.7*Math.sin(qz*.8))*Math.sin(qz*1.2+1.7*Math.sin(qx*.7)),r=t*nums[0][4],q=t*nums[1][4],[A,B]=nums;
   const a=pic(A[0]*x+A[2]*z+k*.10+wp*.05,A[1]*x+A[3]*z-(r-Math.floor(r))+k*.06),b=pic(B[0]*x+B[2]*z+.37+wp*.04,B[1]*x+B[3]*z-(q-Math.floor(q))+k*.09);
   return Math.max((a-SWELL.from)*1.15+(b-.4)*.42,0)*(.35+.65*(.25+.75*step(-.75,.75,wp)))*SWELL.height*e;};
- // calm water round what floats there and does not ride: moored boats, the dive buoys, whales and rays near the surface
- const still:[number,number,number][]=[...BOAT_AFLOATS.map(b=>[(b.x0+b.x1)/2,(b.z0+b.z1)/2,30] as [number,number,number]),...DIVE_SPOTS.map(s=>[s.surface.x,s.surface.z,9] as [number,number,number])];
- let first=0,big:T.Object3D[]|null=null,next=0,found=0,was=performance.now();const v=new T.Vector3(),pick:[number,number,number,number][]=[];
+ // calm water round what floats there and does not ride: moored boats, whales and rays near the surface [x, z, swell again from here on, none up to here]; and over a dive spot's whole window: the lifted sheet is
+ // closed, the flat one beside it shows the sea floor, so where the two met a hard-edged triangle lay on the water (Dec 26 2026), and six of the seven spots had their floor covered up
+ type Still=[number,number,number,number];const still:Still[]=[...BOAT_AFLOATS.map(b=>[(b.x0+b.x1)/2,(b.z0+b.z1)/2,30,10.5] as Still),...DIVE_SPOTS.map(s=>[s.x,s.z,s.radius*DIVE_BLOB_MAX*1.1+24,s.radius*DIVE_BLOB_MAX*1.1] as Still)];
+ let first=0,big:T.Object3D[]|null=null,next=0,found=0,was=performance.now();const v=new T.Vector3(),pick:[number,number,number,number,number][]=[];
  const quiet=(x:number,z:number,now:number)=>{if(!big||found===1&&now>first+2e4){found++;first=first||now;big=[];let top:T.Object3D=ocean;while(top.parent)top=top.parent;top.traverse(o=>{if((o as T.Mesh).isMesh&&/whale|humpback|^open-sea-|manta-surf|shark-fin|coin-buoy/.test(o.name)&&!/shadow/.test(o.name))big!.push(o);});}
-  pick.length=0;for(const [a,b,r] of still)pick.push([a,b,r,Math.hypot(a-x,b-z)]);for(const o of big)if(o.visible){const I=o as T.InstancedMesh;if(I.isInstancedMesh){const a=I.instanceMatrix.array;for(let i=0;i<I.count&&i<12;i++)pick.push([a[i*16+12],a[i*16+14],9,Math.hypot(a[i*16+12]-x,a[i*16+14]-z)]);continue;}v.setFromMatrixPosition(o.matrixWorld);pick.push([v.x,v.z,22,Math.hypot(v.x-x,v.z-z)]);}
-  pick.sort((a,b)=>a[3]-b[3]);for(let i=0;i<CALM;i++){const c=pick[i];if(c&&c[3]<half*2.2)calm[i].set(c[0],c[1],c[2],0);else calm[i].set(0,0,0,1);}};
+  pick.length=0;for(const [a,b,r,q] of still)pick.push([a,b,r,q,Math.hypot(a-x,b-z)-r]);for(const o of big)if(o.visible){const I=o as T.InstancedMesh;if(I.isInstancedMesh){const a=I.instanceMatrix.array;for(let i=0;i<I.count&&i<12;i++)pick.push([a[i*16+12],a[i*16+14],9,3.2,Math.hypot(a[i*16+12]-x,a[i*16+14]-z)-9]);continue;}v.setFromMatrixPosition(o.matrixWorld);pick.push([v.x,v.z,22,7.7,Math.hypot(v.x-x,v.z-z)-22]);}
+  /* by its rim, not its middle: one came in after the grid had reached it */pick.sort((a,b)=>a[4]-b[4]);for(let i=0;i<CALM;i++){const c=pick[i];if(c&&c[4]<half*1.9)calm[i].set(c[0],c[1],c[2],c[3]);else calm[i].set(0,0,0,0);}};
  mesh.onBeforeRender=(_r,_s,cam)=>{const e=cam.matrixWorld.elements,now=performance.now(),l=Math.hypot(e[8],e[10])||1,up=e[13]+.43,x=Math.round((e[12]-e[8]/l*half*.55)/cell)*cell,z=Math.round((e[14]-e[10]/l*half*.55)/cell)*cell;
   const on=(W.uWaterDetail.value as number)>.5&&(W.uSunGlitter?.value as number??1)>0&&up>0?Math.min(1,Math.max(0,1.5-up/30)):0,dt=Math.min((now-was)/1000,.1);was=now;
   at.set(x,z,half,on>at.w?Math.min(on,at.w+dt*.5):Math.max(on,at.w-dt*.8));if(up<=.02)at.w=0;mesh.matrix.makeTranslation(x,-.43,z);mesh.matrixWorld.copy(mesh.matrix);mesh.matrixWorldNeedsUpdate=false;
