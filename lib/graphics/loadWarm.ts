@@ -37,7 +37,7 @@ import {nbMarkReady} from './noBlockPrograms';import {fv2DlBudget,fv2Log,FV2_LOG
  * `lw:hold <ms> <A done>/<A> clean|warm|cap`, `lw:cap <remaining>`, `lw:done <n> <ms> cold|warm`, `lw:late <name>` (first 2 s of play),
  * `lw:poll max <ms> slow <n>`. `loadWarmStats()` feeds the ?fps=1 readout.
  */
-export const LW_K=3,LW_K_PLAY=1,LW_K_PLAY_FAST=2,LW_FAST_MS=20,LW_PLAY_BUSY_MS=34,LW_SLICE_MS=8,LW_TITLE_SLICE_MS=6,LW_PLAY_SLICE_MS=4,LW_TICK_MS=10,
+export const LW_CALM_SPEED=15,LW_CALM_FLIGHT=2,LW_K=3,LW_K_PLAY=1,LW_K_PLAY_FAST=2,LW_FAST_MS=20,LW_PLAY_BUSY_MS=34,LW_SLICE_MS=8,LW_TITLE_SLICE_MS=6,LW_PLAY_SLICE_MS=4,LW_TICK_MS=10,
  LW_POLLS=8,LW_POLL_GAP_MS=16,LW_POLL_BUDGET_MS=4,LW_SLOW_POLL_MS=4,LW_QUIET_MS=100,LW_BACKOFF_MS=1000,LW_MAX_IN_FLIGHT=12,LW_BACKOFF_IN_FLIGHT=4,
  LW_WARM_N=8,LW_WARM_MS=40,LW_WARM_TICK_MS=100,LW_CAP_MS=2000,LW_LATE_WINDOW_MS=2000,LW_LATE_MAX=16,LW_SCAN_MS=2,LW_IDLE_GAP_MS=50,LW_RESCAN_MS=400;
 
@@ -56,7 +56,7 @@ export type LoadWarm={
  /** Full-screen / render-target programs (comic ink): compiled with their own scene + camera. */
  addScreen(scenes:readonly T.Object3D[],camera:T.Camera,rtFirst:boolean):void;
  /** One tick (idle callback, warm slice or animation frame): polls, then issues. `mode`: 'title' | 'load' | 'play'. */
- tick(mode?:'title'|'load'|'play',dt?:number,still?:boolean):void;
+ tick(mode?:'title'|'load'|'play',dt?:number,still?:boolean,calm?:number):void;
  /** coldfreeze lag_essready: no new issues while on (polls continue): Town's essential wait behind the card wants a quiet GPU process. */
  pause(on:boolean):void;
  /** Town, each frame before frame 0: true = keep the loading card up. The first call re-walks Town's real scene and fixes tier A. */
@@ -241,7 +241,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   add(objects,tierA,first=false){if(disposed||!W)return;for(const o of objects)o.traverse(x=>enqueue(x,tierA,first));idleKick();},
   addScreen(scenes,camera,rtFirst){if(disposed)return;scenes.forEach((s,i)=>{const k='screen:'+s.uuid;if(seen.has(k))return;seen.add(k);qA.push({o:s,proxy:null,camera,screen:true,tierA:true});stats.items++;
    if(rtFirst&&i===0){qA.push({o:s,proxy:null,camera,screen:true,rt:true,tierA:true});stats.items++;}});},
-  tick(mode='load',dt,still){
+  tick(mode='load',dt,still,calm=0){
    if(disposed)return;const t=now();if(t-lastTick<LW_TICK_MS)return;
    if(mode==='play'&&pace){playFrames++;if(still===true){if(stillSince<0)stillSince=t;}else if(still===false)stillSince=-1;
     if(p5At<0){p5At=t;p5I=stats.issued;p5C=stats.complete;}
@@ -254,6 +254,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    let k=mode==='play'?(dt!==undefined&&dt<LW_FAST_MS?LW_K_PLAY_FAST:LW_K_PLAY):LW_K;
    if(mode==='play'&&pace==='slow'){k=playFrames%WP_SLOW_EVERY===0&&dt!==undefined&&dt<=WP_SLOW_BEAT_MS&&inFlight.length<WP_SLOW_IN_FLIGHT?1:0;}// one program per N frames, after an on-beat frame, few compiling
    else if(mode==='play'&&pace==='idle'){k=stillSince>=0&&t-stillSince>=WP_IDLE_STILL_MS&&(dt===undefined||dt<=LW_PLAY_BUSY_MS)?k:0;}// only while the player stands still
+   /* calm-start (Dec 26 2026, lib/conductor.ts): nothing new for the driver in the first seconds after control (what a picture needs it links itself), then one program at a time */if(mode==='play'&&calm)k=calm<2&&tickNo%WP_SLOW_EVERY===0&&(dt===undefined||dt<=LW_PLAY_BUSY_MS)&&inFlight.length<LW_CALM_FLIGHT?1:0;
    if(paused)k=0;
    /* lag_fv2 dl (lib/graphics/firstVisit2.ts): after the tap, before the hold: the download is network time, link faster (off: null) */const dl=fv2DlBudget(stats.tapIssued>=0,holdStart>=0,mode);
    if(dl&&k>0){if(!dlSaid){dlSaid=true;beacon(`fv2:dl ${stats.complete}/${stats.issued} q ${qA.length+qF.length+qB.length}`);}issueRound(now(),dl.k,dl.sliceMs,dl.cap);}
@@ -345,7 +346,8 @@ export function installLoadWarm(renderer:object,on=lagOn('loadwarm')):LoadWarm|n
 }
 /** Town's main island render (around warmQ.frameStart / frameEnd): `lw:late` in the first 2 s of play and the background tier-B tick. */
 const frameAt=new WeakMap<object,number>();
-export function loadWarmFrameStart(renderer:object,still?:boolean,pos?:{x:number;y:number;z:number},flags=0,speed=0){const lw=registry.get(renderer);if(!lw)return;try{const t=performance.now(),p=frameAt.get(lw);frameAt.set(lw,t);if(lw.stats.holdMs>=0&&lw.pending())lw.tick('play',p===undefined?undefined:t-p,still);if(pos&&lw.stats.holdMs>=0)lw.where(pos,flags,speed,p===undefined?undefined:t-p);lw.frameStart();}catch{}}
+/** `calm`: 0 = as before, 1 = one program at a time, 2 = none (the first seconds after control; an approach at speed still counts). */
+export function loadWarmFrameStart(renderer:object,still?:boolean,pos?:{x:number;y:number;z:number},flags=0,speed=0,calm=0){const lw=registry.get(renderer);if(!lw)return;try{const t=performance.now(),p=frameAt.get(lw);frameAt.set(lw,t);if(lw.stats.holdMs>=0&&lw.pending())lw.tick('play',p===undefined?undefined:t-p,still,calm);if(pos&&lw.stats.holdMs>=0&&(calm<2||speed>LW_CALM_SPEED))lw.where(pos,flags,speed,p===undefined?undefined:t-p);lw.frameStart();}catch{}}
 /**
  * round 2 (=3, item 3): map travel to (x, z). The trim parks a place's programs until the player is within WT_NEAR_M; map travel
  * arrives at once (13 Pro Max push 14: the first stadium arrival linked 3-12 programs, 0.8-1.6 s of freezes in 3 of 5 trim runs). The

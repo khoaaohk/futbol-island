@@ -175,9 +175,10 @@ export function islandSeaOcean(src:string,shallow:string):string{
  const at=out.indexOf('float waterRibbon(vec2 q');if(at<0)throw new Error('islandSeaOcean: no waterRibbon');
  return seaClear(out.slice(0,at)+ISLAND_SEA_OCEAN_HEAD+out.slice(at));
 }
-/** The froth, painted once on the graphics chip (lib/sand/sandFoam.ts, the castle's own painter) when the shore is made; until then the strip reads one flat texel. */
+/** The froth, painted once on the graphics chip (lib/sand/sandFoam.ts, the castle's own painter) when the shore is made; until then the strip reads one flat texel. Not with the surf's sea: the strip and the ocean
+ *  read its own froth there (FROTH), and this tile's program, waited for on the spot, was the longest stop after control on a cold phone (Dec 26 2026: 1.0 to 1.6 s in the model; only the dev views `?gfx=pbr-ocean` and without the sky dome read it, as a flat texel now). */
 export function islandSeaFoam(renderer:T.WebGLRenderer):()=>void{
- let gone=false,made:{dispose():void}|null=null;
+ if(SEA_SURF.m)return()=>{};let gone=false,made:{dispose():void}|null=null;
  void import('../sand/sandFoam').then(m=>{if(gone)return;const x=m.createFoamTexture(renderer,(s,c)=>renderer.render(s,c),256);made=x;ISLAND_SEA_UNIFORMS.uSeaFoam.value=x.texture;}).catch(()=>{/* the flat texel stays: a sea without froth patterns */});
  return ()=>{gone=true;ISLAND_SEA_UNIFORMS.uSeaFoam.value=flat;made?.dispose();made=null;};
 }

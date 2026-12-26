@@ -39,8 +39,8 @@ const play=(r,frames,dt,pos=P0,flags=0,speed=1)=>{const b=r.programs.length;for(
 const names=r=>r.programs.map(p=>p.name);
 
 ok('switch: DARK (LAG_DEFAULT_OFF); values log|1|2; lag=0 off; wt_budget default 1500, clamped 250..10000',()=>{
- assert.ok(L.LAG_DEFAULT_OFF.includes('warmtrim'));
- assert.equal(WT.warmTrim(''),null);for(const v of ['log','1','2'])assert.equal(WT.warmTrim('?lag_warmtrim='+v),v);
+ /* =3 is the default since Dec 26 2026 (calm-start) */assert.ok(!L.LAG_DEFAULT_OFF.includes('warmtrim'));
+ assert.equal(WT.warmTrim(''),'3');assert.equal(WT.warmTrim('?lag_warmtrim=0'),null);assert.equal(WT.warmTrim('?lag=0'),null);assert.equal(WT.warmTrim(),null,'no page: off');for(const v of ['log','1','2'])assert.equal(WT.warmTrim('?lag_warmtrim='+v),v);
  assert.equal(WT.warmTrim('?lag_warmtrim=4'),null);assert.equal(WT.warmTrim('?lag_warmtrim=3'),'3');assert.equal(WT.wtBudgetMs('',WT.WT_BUDGET3_MS),400);assert.equal(WT.warmTrim('?lag_warmtrim=1&lag=0'),null);
  assert.equal(WT.wtBudgetMs(''),1500);assert.equal(WT.wtBudgetMs('?wt_budget=4000'),4000);assert.equal(WT.wtBudgetMs('?wt_budget=99999'),10000);assert.equal(WT.wtBudgetMs('?wt_budget=1'),250);
 });
@@ -106,7 +106,7 @@ ok('3 (night-fixes Dec 6, XS `wt:front 869-1003 0 .. idle`): on SLOW card frames
 });
 ok('wiring: Town passes the player place + mode flags only with the switch; the beacon keeps wt lines late (72 chars)',()=>{
  const t=src('components/Town.tsx');assert.match(t,/const wtOn=!!lwH&&!!warmTrim\(\);/);
- assert.match(t,/loadWarmFrameStart\(renderer,warmSpeed<\.2,wtOn\?player\.root\.position:undefined,wtF,warmSpeed\);/);
+ assert.match(t,/loadWarmFrameStart\(renderer,warmSpeed<\.2,wtOn\?player\.root\.position:undefined,wtF,warmSpeed,conductor\.on\?conductor\.quiet\?2:1:0\);/);
  assert.match(t,/const wtF=wtOn\?\(water\.inWater\?WT_SWIM:0\)\|/);
  const b=src('lib/loadBeacon.ts');assert.match(b,/\|cj\|wt[|)]/);assert.match(b,/\(pb\|sharp\|fl\|warm\|wt[|)]/);
  assert.match(src('lib/graphics/loadWarm.ts'),/const it=qA\.shift\(\)\?\?\(poTierAOnly\(\)\?undefined:nextB\(\)\);/);

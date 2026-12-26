@@ -112,7 +112,7 @@ void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004|
  #include <colorspace_fragment>
 }`;
 /** The mesh. `step` runs by itself before it is drawn. */
-export function createSeaCrest(src:CrestSource,opt:{most?:number}={}){
+export function createSeaCrest(src:CrestSource,opt:{most?:number;/** when the next slice may run, with its milliseconds (the island's conductor) */turn?:(go:(ms:number)=>void)=>void}={}){
  const {water,sea}=src/* not `src` itself in what lives on below: it holds the shore's tiles */,most=opt.most??420,R=CREST_ROWS,geo=new T.InstancedBufferGeometry(),n=2*R*FRONTS,row=new Float32Array(n*3),shape=[new Float32Array(n*4),new Float32Array(n*4),new Float32Array(n*4)],index:number[]=[];
  for(let f=0;f<FRONTS;f++)for(let r=0;r<R;r++)for(let s=0;s<2;s++){const i=(f*R+r)*2+s;row.set([s,r,f],i*3);[HILL,LIP,BANK].forEach((o,k)=>{const a=o[Math.max(0,r-1)],b=o[Math.min(R-1,r+1)];shape[k].set([o[r][0],o[r][1],b[0]-a[0],b[1]-a[1]],i*4);});if(r<R-1&&!s)index.push(i,i+1,i+2,i+2,i+1,i+3);}
  geo.setAttribute('position',new T.BufferAttribute(row,3));geo.setAttribute('aRow',geo.attributes.position);['aHill','aLip','aBank'].forEach((k,i)=>geo.setAttribute(k,new T.BufferAttribute(shape[i],4)));geo.setIndex(index);
@@ -128,6 +128,6 @@ export function createSeaCrest(src:CrestSource,opt:{most?:number}={}){
   const e=cam.matrixWorld.elements,detail=water.uWaterDetail.value as number,far=detail>1.5?95:70;if(far!==reachU.value||Math.hypot(e[12]-ax,e[14]-az)>6){reachU.value=far;choose(e[12],e[14]);}
   const A=sea.uSeaA.value as T.Vector4[];let k=0;if(detail>.5&&e[13]<far&&e[13]>-.4)for(const w of A)if(w.y>0&&w.x>-11.5&&w.x<7&&k<FRONTS)front.value[k++].set(w.x,w.y,w.w,0);while(k<FRONTS)front.value[k++].set(0,0,0,0);mat.uniformsNeedUpdate=true;};
  let make:ReturnType<typeof crestColumns>|null=crestColumns(src.field,stripHeight(src.tiles));// let go at the end: it holds the strip's heights (3.4 MB)
- const run=()=>{if(gone||!make){make=null;return;}const t=performance.now();for(;;){const r=make.next();if(r.done){cols=r.value;make=null;mesh.visible=true;return;}if(performance.now()-t>4)break;}setTimeout(run,0);};setTimeout(run,0);
+ const turn=opt.turn??((go:(ms:number)=>void)=>{setTimeout(go,0,4);}),run=(ms:number)=>{if(gone||!make||ms<0){make=null;return;}const t=performance.now();for(;;){const r=make.next();if(r.done){cols=r.value;make=null;mesh.visible=true;return;}if(performance.now()-t>ms)break;}turn(run);};turn(run);
  return {mesh,get columns(){return cols;},dispose(){gone=true;mesh.removeFromParent();geo.dispose();mat.dispose();}};
 }

@@ -14,14 +14,14 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'./firstVisit3':tsLoad('lib/graphics/firstVisit3.ts',{'../lagSwitches':L}),'../loadBeacon':{beacon(){}},'../lagSwitches':L});
-function fake(parallel=true,near=false,withGl=false){
+function fake(parallel=true,near=false,withGl=false,/** as the browsers: a program that was never linked is "complete" */liar=false){
  let clock=0,idN=0;const programs=[],props=new WeakMap(),draws=[],firstUses=[],beacons=[];
  const r={info:{programs,render:{frame:0}},extensions:{has:()=>parallel},debug:{checkShaderErrors:true},rt:null,getRenderTarget:()=>r.rt,
   properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},lightsKey:'day',polls:0,draws,firstUses,beacons,programs,
   now:()=>clock,tick(ms){clock+=ms;},slowPoll:0,
   gl:withGl?{compiles:[],links:[],compileShader(sh){this.compiles.push(sh);},linkProgram(g){this.links.push(g);}}:null,getContext(){return r.gl;},
   acquire(key,name){let p=programs.find(x=>x.cacheKey===key);if(p)return p;let ready=false,used=false;
-   p={id:idN++,name,cacheKey:key,isReady(){r.polls++;clock+=r.slowPoll;return (ready&&(!r.gl||r.gl.links.includes(p.program)))||!parallel;},getUniforms(){if(!used){used=true;firstUses.push({name,key,ready:ready||!parallel});}return {};},getAttributes(){return this.getUniforms();},link(){ready=true;},destroy(){}};
+   p={id:idN++,name,cacheKey:key,isReady(){r.polls++;clock+=r.slowPoll;if(liar&&!r.gl.links.includes(p.program))return true;return (ready&&(!r.gl||r.gl.links.includes(p.program)))||!parallel;},getUniforms(){if(!used){used=true;firstUses.push({name,key,ready:ready||!parallel});}return {};},getAttributes(){return this.getUniforms();},link(){ready=true;},destroy(){}};
    if(r.gl){const g={id:p.id};r.gl.compileShader('vs'+p.id);r.gl.compileShader('fs'+p.id);r.gl.linkProgram(g);p.program=g;}
    programs.push(p);return p;},
   renderBufferDirect(cam,scene,geo,mat,obj){const mp=r.properties.get(mat);const key=mat.name+'|'+(obj.isSkinnedMesh?'S':'')+'|'+(r.rt?'rt':'')+'|'+r.lightsKey;
@@ -101,6 +101,10 @@ ok('noblock3 batch: at most ISSUE_PER_FRAME compiles + links issued per island f
  const root=new T.Group();root.name='main-character';const me=far('me5');root.add(me);root.updateMatrixWorld(true);r.tick(33);r.frame([me]);
  assert.ok(r.gl.links.length>=2*NB.ISSUE_PER_FRAME+1);const pm=r.programs.find(p=>p.name==='me5');assert.ok(r.gl.links.includes(pm.program),'essential: linked before its first use');
  for(let i=0;i<6;i++){r.tick(33);r.frame([]);}assert.equal(r.nb.stats.deferred>0&&r.gl.links.length,r.programs.length,'queue drained');});
+ok('Dec 26 2026: a program whose link still waits its turn is not complete, whoever asks: the browsers say TRUE for a program that was never linked; the load warm took that for ready and the next frame waited 0.4 to 2.5 s for the whole compile',()=>{
+ const r=fake(true,false,true,true),objs=[0,1,2,3,4,5].map(i=>far('b'+i));r.tick(33);r.frame(objs);const waits=()=>r.programs.filter(p=>!r.gl.links.includes(p.program));assert.equal(waits().length,6-NB.ISSUE_PER_FRAME);
+ for(let i=0;i<4;i++){for(const p of waits())assert.equal(p.isReady(),false,p.name);r.tick(120);r.frame(objs);}assert.deepEqual(blocking(r),[],'nothing was used before its compile was there');assert.equal(waits().length,0,'all linked in turn');
+ for(const p of r.programs)p.link();for(let i=0;i<6;i++){r.tick(120);r.frame(objs);}assert.ok(r.programs.every(p=>p.isReady()));assert.deepEqual(blocking(r),[]);for(const o of objs)assert.ok(drawn(r,o.name).length>0,o.name);});
 ok('noblock3 slow poll: a status read > SLOW_POLL_MS backs polls off for SLOW_POLL_BACKOFF_MS, then one per frame for a second; nb:poll beacon every 10 s',()=>{
  const r=fake();const objs=[0,1,2,3,4,5].map(i=>far('s'+i));r.frame(objs);r.slowPoll=10;r.tick(60);const a=r.polls;r.frame([]);assert.equal(r.polls-a,1,'the slow read stops the round');
  r.slowPoll=0;r.tick(100);const b=r.polls;r.frame([]);assert.equal(r.polls,b,'backed off');

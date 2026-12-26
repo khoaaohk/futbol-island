@@ -95,7 +95,7 @@ test('(c) wiring: lag_shore=0 = one synchronous task; default = made ahead, bake
   const L3=loader('?pb_town=1&lag_shore=1',{document:{}}),TB3=L3('lib/town/townBake.ts'),S3=L3('lib/graphics/islandShore.ts');
   TB3.setTownBake({v:TB3.TOWN_BAKE_V,gameplay:'g',shore:{w:NX,h:NZ,raw:planes.length}},'g',planes);TB3.setShoreFieldFile(Promise.reject(new Error('offline')));
   const g3=new T.Group(),o3=S3.createIslandShore(g3);await new Promise(r=>o3.bake(null,null,()=>r()));assert.equal(g3.children.length,field.tiles.length,'offline file -> computed from the planes');o3.dispose();}
- const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(town,/world\.islandShore\.bake\(renderer,scene,how=>\{beacon\('shore:baked '\+how\)/,'Town beacons shore:baked when the field is in');
+ const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(town,/shoreIn=\(how:string\)=>\{beacon\('shore:baked '\+how\)/,'Town beacons shore:baked when the field is in');assert.match(town,/world\.islandShore\.bake\(renderer,scene,shoreIn\)/);assert.match(town,/if\(world\.islandShore\.stats\.baked\)\{shoreIn\('early'\);return;\}/,'also when it was made on the title');
  const pb=fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8');assert.match(pb,/if\(town&&lagOn\('shore'\)\)/);assert.match(pb,/e\.src===ts/,'only for the planes it was made from');
  assert(!/await[^;]*shore-field/.test(pb),'never awaited in the manifest step');
  const bt=fs.readFileSync(path.join(base,'scripts/bake-town.cjs'),'utf8');assert.match(bt,/put\('shore-field'/,'the island bake writes it');

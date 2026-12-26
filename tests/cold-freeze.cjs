@@ -42,8 +42,8 @@ ok('0: wiring: the comic pass sizes from the CSS viewport x ratio (never getCurr
 
 // ---- switches
 ok('switches: essready + warmpace DARK (LAG_DEFAULT_OFF); =1 on; lag=0 off; warmpace values slow|idle|front|log, =1 = slow',()=>{
- assert.ok(L.LAG_DEFAULT_OFF.includes('essready')&&L.LAG_DEFAULT_OFF.includes('warmpace'));
- assert.equal(CF.essReadyOn(''),false);assert.equal(CF.essReadyOn('?lag_essready=1'),true);assert.equal(CF.essReadyOn('?lag_essready=1&lag=0'),false);
+ assert.ok(!L.LAG_DEFAULT_OFF.includes('essready')&&L.LAG_DEFAULT_OFF.includes('warmpace'));/* essready=2 ON since Dec 26 2026 (calm-start) */
+ assert.equal(CF.essReadyOn(''),true);assert.equal(CF.essReadyOn('?lag_essready=0'),false);assert.equal(CF.essReadyOn('?lag=0'),false);assert.equal(CF.essReadyOn('?lag_essready=1'),true);assert.equal(CF.essReadyOn('?lag_essready=1&lag=0'),false);
  assert.equal(CF.warmPace(''),null);for(const v of ['slow','idle','front','log'])assert.equal(CF.warmPace('?lag_warmpace='+v),v);
  assert.equal(CF.warmPace('?lag_warmpace=1'),'slow');assert.equal(CF.warmPace('?lag_warmpace=fast'),null);assert.equal(CF.warmPace('?lag_warmpace=slow&lag=0'),null);
 });
