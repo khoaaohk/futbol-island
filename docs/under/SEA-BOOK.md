@@ -14,12 +14,24 @@ Owner, Dec 25 2026: under water the Paths button is a book button. It opens a bo
 ## How an animal comes into the book
 
 1. It swims in the sea: a `kind` in one of the cast's lists (`castList.ts` and what `around()` hands on), a shoal (`shoals.ts`) or a great one (`life/giants.ts`), and its maker stands in `life/index.ts` under its id.
-2. `lib/under/seaIds.ts`: its id, its name (14 letters at most), how near you must be (`NEAR`), and its id in `LIVING`. If the cast calls it by another name, one line in `CALLED`.
-3. `lib/under/seaPages.ts`: its page. Then `node scripts/under/sea-book-doc.cjs` writes the list below.
-4. `lib/under/seaBook.ts`: the colour behind it (`FIELD`). `lib/under/bookArt.ts`: only if the usual view does not suit it, a line in `VIEWS`.
-5. `node tests/under-book.cjs` says what is missing: it fails when an animal swims in the sea without being in `LIVING`, and when an animal in `LIVING` cannot be met.
+2. `lib/under/seaIds.ts`: its id and how near you must be (`NEAR`); its name comes from the id, a longer one (14 letters at most) stands in `FULL`. If the cast calls it by another name, one line in `CALLED`. A page may be written ahead: then the id stands in `COMING`, and it is taken out of there as soon as the animal swims in the sea. That is all it takes: the book, the count, the badge and the seen rule follow.
+3. `lib/under/seaPages.ts`: its page, and its id in one of the `PARTS` (below). Then `node scripts/under/sea-book-doc.cjs` writes the list below.
+4. `lib/under/bookArt.ts`: the colours it is well seen on (`ON`), the best first, three if you can. The book takes one of them, and never the one its neighbour has, whatever the order. In the same file, only if the usual view does not suit it, a line in `VIEWS`.
+5. `node tests/under-book.cjs` says what is missing: it fails when an animal swims in the sea while its id stands in `COMING`, and when an animal of the book cannot be met.
 
 Its places ("Lives at ...", the hint on the dark card, "Show me the way") are read from the cast itself (`seaHomes.ts`). The great ones have no home; for them the book leads to deep, open water.
+
+## The parts of the book
+
+Owner, Dec 25 2026: "For the fish book under water. Need to have more creatures." 51 cards in one list are too many for a phone, so the book has five parts by where the animals live, with plain names: Coral reef, Sand and grass, Rocks and caves, Open blue, Dark deep (`PARTS` in `seaPages.ts`). One part is shown at a time; the others are one tap away, at the bottom under the thumb on a phone, at the left on wide screens. A swipe to the side, Page Up and Page Down do the same.
+
+Each part is a football team: eleven animals, the most a team may have on the pitch, and seven in the deep, the fewest a match can start with ([Law 3](https://www.theifab.com/laws/latest/the-players/)). A part never has more than eleven; a twelfth animal means another part, not a longer list.
+
+Inside a part, whoever is nearest to the first reef comes first (`team()` in `seaHomes.ts` reads the real homes), and the great ones that only pass by now and then come last: what you can find soon stands on top. The book opens at the animal you met last, and when nobody new was met, where you were.
+
+The reward: every part has a team photo, a card like the others, with a page of its own. It is put together from the drawings that are already there. Dark shapes as long as somebody is missing; when the whole team has been met it turns gold, moves to the front, and its page tells something true about football teams.
+
+Only the open part exists, and only what is on the screen and a little below is drawn. The drawings of two parts at most are kept (0.4 MB each); when the book shuts, only those of the part you were in.
 
 ## When an animal counts as seen
 
@@ -391,4 +403,267 @@ Football, "The Cruyff turn":
 Our comparison: An anglerfish shows you one thing and does another. So does a good trick.
 
 Our tip: Show the ball, wait until the defender comes for it, and then take it away.
+
+### Orca (`orca`): not in the sea yet
+
+The animal:
+- The orca is the largest dolphin of all. Orcas live in groups called pods, and they work as a team to catch their food. [NOAA Fisheries](https://www.fisheries.noaa.gov/species/killer-whale)
+- The fin on a male’s back stands about 1.8 metres high. [Wikipedia](https://en.wikipedia.org/wiki/Orca)
+
+Football, "The orca of Nagoya":
+- Nagoya Grampus is a club in Japan. Grampus is an old word for orca. The golden creatures on the roof of Nagoya Castle are called shachi, and in Japanese that means orca, too. The mascot Grampus-kun is one. [Wikipedia](https://en.wikipedia.org/wiki/Nagoya_Grampus)
+
+Our tip: Hunt the ball as a pod. One goes to the player who has it, and the others close the ways out.
+
+### Manatee (`manatee`): not in the sea yet
+
+The animal:
+- A manatee eats plants for up to eight hours a day. That wears its teeth down, so new ones keep moving up from the back. It is related to the elephant. [Wikipedia](https://en.wikipedia.org/wiki/West_Indian_manatee)
+
+Football, "Marta and her 17 goals":
+- The manatee is a symbol of the state of Florida in the USA. [Wikipedia](https://en.wikipedia.org/wiki/List_of_Florida_state_symbols)
+- With Orlando Pride, a team from Florida, the Brazilian Marta won the American league in 2024. In 2019 she had scored her 17th goal at Women’s World Cups, the record. [Wikipedia](https://en.wikipedia.org/wiki/Marta_(footballer))
+
+Our tip: Be as calm as a manatee. When nobody is near you, you have time to look up with the ball.
+
+### Sea lion (`sea-lion`): not in the sea yet
+
+The animal:
+- Sea lions are playful and clever, and the males bark like dogs. You can see their ears, two small flaps. [NOAA Fisheries](https://www.fisheries.noaa.gov/species/california-sea-lion)
+- On land they walk on their flippers. [Wikipedia](https://en.wikipedia.org/wiki/Sea_lion)
+
+Football, "The seal dribble":
+- Kerlon played for Cruzeiro in Brazil, and he had a trick of his own. He bounced the ball on his forehead again and again while he ran. It is called the seal dribble. [Wikipedia](https://en.wikipedia.org/wiki/Kerlon)
+
+Our comparison: This trick looks as if a sea lion had taught it.
+
+Our tip: Juggle with your foot, your thigh and your head. How many touches can you do?
+
+### Flying fish (`flying-fish`): not in the sea yet
+
+The animal:
+- A flying fish shoots out of the water and glides on its wide fins. Most flights are about 50 metres long. The longest one on film lasted 45 seconds. [Wikipedia](https://en.wikipedia.org/wiki/Flying_fish)
+
+Football, "An own goal on purpose":
+- Barbados is called the land of the flying fish. [Wikipedia](https://en.wikipedia.org/wiki/Flying_fish)
+- In 1994 its team had to beat Grenada by two goals. It was only 2-1, but a goal in extra time counted double. So Barbados scored an own goal to get there, and won 4-2. [Wikipedia](https://en.wikipedia.org/wiki/Barbados_4%E2%80%932_Grenada_(1994_Caribbean_Cup_qualification))
+
+Our tip: Time your jump. Take off just before the ball is there, and the header is yours.
+
+### Tuna (`tuna`): not in the sea yet
+
+The animal:
+- The yellowfin tuna has two long yellow fins, curved like sickles. Unlike most fish it has warm blood. When it swims fast, its fins fold away into grooves. It even catches flying fish. [Wikipedia](https://en.wikipedia.org/wiki/Yellowfin_tuna)
+
+Football, "The Tuna Fishers":
+- Manta is a port in Ecuador where a lot of tuna is caught. [Wikipedia](https://es.wikipedia.org/wiki/Manta_(Ecuador))
+- So the players of its football club are called the Atuneros, the tuna fishers. In 2024 they came back up to the first league. [Wikipedia](https://es.wikipedia.org/wiki/Manta_F%C3%BAtbol_Club)
+
+Our tip: Pass, and swim on at once. Whoever stands still after a pass is easy to mark.
+
+### Grouper (`grouper`): not in the sea yet
+
+The animal:
+- When a grouper opens its mouth, its prey is sucked in. [Wikipedia](https://en.wikipedia.org/wiki/Grouper)
+- Some groupers shake their head in front of a moray eel. It means: come hunting! The eel looks in the holes, the grouper waits outside. [PLoS Biology](https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.0040431)
+
+Football, "Pelé and Coutinho":
+- At the club Santos in Brazil, Pelé and Coutinho loved the one-two: pass, run, get the ball back. Once they went all the way to the box with their heads alone. The ball never touched the ground. [Wikipedia](https://en.wikipedia.org/wiki/Coutinho_(footballer,_born_1943))
+
+Our comparison: A grouper and an eel hunt as a pair. So did two famous strikers.
+
+Our tip: Pass to a teammate, run past the defender, and ask for the ball back.
+
+### Blue tang (`blue-tang`): not in the sea yet
+
+The animal:
+- The blue tang is a surgeonfish. On each side of its tail it has a sharp spine, like a surgeon’s knife. At night its blue gets a little paler. [Wikipedia](https://en.wikipedia.org/wiki/Paracanthurus)
+
+Football, "The striker and doctor":
+- Nadia Nadim was 11 when she had to flee from Afghanistan. In Denmark she became a striker of the national team. She studied as well, and in 2022 she became a doctor. She speaks eight languages. [Wikipedia](https://en.wikipedia.org/wiki/Nadia_Nadim)
+
+Our comparison: A surgeon is a doctor who operates. One striker wants to be one.
+
+Our tip: Learn something new every week: a turn, a trick, a pass with your weaker foot.
+
+### Boxfish (`boxfish`): not in the sea yet
+
+The animal:
+- The yellow boxfish really is a box: hard armour covers its head and its body. Young ones are bright yellow with black spots. In danger it lets out a poison. [Wikipedia](https://en.wikipedia.org/wiki/Yellow_boxfish)
+
+Football, "Into the box!":
+- The box is the penalty area. It reaches 16.5 metres out from the goal. In there, and nowhere else, the goalkeeper may use the hands. Very many goals are scored from inside it. [Wikipedia](https://en.wikipedia.org/wiki/Penalty_area)
+
+Our comparison: Football has a box, too.
+
+Our tip: In the box you have little time. Shoot early, and aim for a corner of the goal.
+
+### Trumpetfish (`trumpetfish`): not in the sea yet
+
+The animal:
+- A trumpetfish stands upright in the water, so it looks like a part of the coral. Or it swims along with big fish that eat plants, until it is close to its prey. [Wikipedia](https://en.wikipedia.org/wiki/Aulostomus_maculatus)
+
+Football, "The sound of 2010":
+- The vuvuzela is a plastic horn, about 65 centimetres long. Football fans in South Africa blow it at the matches. In 2010 the World Cup was played there, and the whole world heard it. [Wikipedia](https://en.wikipedia.org/wiki/Vuvuzela)
+
+Our tip: Let your team hear you. Call “Mine!” or “Time!”, short and loud.
+
+### Sea dragon (`sea-dragon`): not in the sea yet
+
+The animal:
+- The leafy seadragon lives off the south and west of Australia. With its leaves of skin it looks like seaweed. The father carries the eggs, up to 250, on his tail. [Wikipedia](https://en.wikipedia.org/wiki/Leafy_seadragon)
+
+Football, "The red dragon":
+- The team of Wales has a dragon on its shirt. In December 2024 the women of Wales beat Ireland 2-1. So they went to the Euro of 2025, their first big tournament ever. [Wikipedia](https://en.wikipedia.org/wiki/Wales_women%27s_national_football_team)
+
+Our tip: Be hard to see. Start behind the defender’s back, and then run into the free space.
+
+### Tiger shark (`tiger-shark`): not in the sea yet
+
+The animal:
+- A young tiger shark has dark stripes, and they fade when it grows up. It hunts alone, mostly at night, and it eats almost anything. A big one is over five metres long. [Wikipedia](https://en.wikipedia.org/wiki/Tiger_shark)
+
+Football, "The Bengal Tigresses":
+- The women of Bangladesh are called the Bengal Tigresses. In 2022 they were football champions of South Asia for the first time: 3-1 against Nepal. In 2024 they beat Nepal in the final again. [Wikipedia](https://en.wikipedia.org/wiki/Bangladesh_women%27s_national_football_team)
+
+Our tip: Be hungry for the second ball. Follow every shot, because the keeper may drop it.
+
+### Sawfish (`sawfish`): not in the sea yet
+
+The animal:
+- A sawfish is a ray, and it can grow six metres long. Its saw feels the weak electricity that other animals give off. All five kinds are in great danger of dying out. [Wikipedia](https://en.wikipedia.org/wiki/Sawfish)
+
+Football, "A slice for every goal":
+- When the Portland Timbers in the USA score, their mascot Timber Joey saws a slice off a big log. After the match the scorer gets it. If the team let no goal in, the keeper gets one, too. [Wikipedia](https://en.wikipedia.org/wiki/Portland_Timbers)
+
+Our tip: Cut inside. Run along the line, turn sharply to the middle, and shoot.
+
+### Giant squid (`giant-squid`): not in the sea yet
+
+The animal:
+- The giant squid has eight arms and two long tentacles. Its eyes are up to 27 centimetres wide. Only in 2004 was a living one photographed at home in the deep. [Wikipedia](https://en.wikipedia.org/wiki/Giant_squid)
+
+Football, "As big as a football":
+- Law 2 says what a ball must be like. It is round, and it measures 68 to 70 centimetres round the middle. At the start of a match it weighs 410 to 450 grams. [IFAB, Laws of the Game](https://www.theifab.com/laws/latest/the-ball/)
+
+Our comparison: A football is about 22 centimetres wide. The eye of a giant squid is bigger!
+
+Our tip: Make big eyes. Watch the ball until your foot touches it.
+
+### Dumbo octopus (`dumbo`): not in the sea yet
+
+The animal:
+- Its name comes from Dumbo, the elephant with the big ears. The two fins on its head look just like them, and it swims with them. No other octopus lives so deep. [Wikipedia](https://en.wikipedia.org/wiki/Grimpoteuthis)
+
+Football, "The Elephants":
+- The team of Ivory Coast is called the Elephants. At home in the Africa Cup of 2024 they lost 0-4 and had to change their coach. [Wikipedia](https://en.wikipedia.org/wiki/Ivory_Coast_national_football_team)
+- Then they won the final, 2-1 against Nigeria. [Wikipedia](https://en.wikipedia.org/wiki/2023_Africa_Cup_of_Nations)
+
+Our tip: A bad match is over when the whistle blows. The next one starts at 0-0.
+
+### Mantis shrimp (`mantis-shrimp`): not in the sea yet
+
+The animal:
+- A mantis shrimp hits with two clubs, and they are as fast as a car: more than 80 kilometres an hour. So it cracks the shells of crabs and snails. [Wikipedia](https://en.wikipedia.org/wiki/Mantis_shrimp)
+
+Football, "The country of shrimps":
+- Cameroon got its name from a river that sailors called the river of shrimps. [Wikipedia](https://en.wikipedia.org/wiki/Cameroon)
+- At the World Cup of 1990 its striker Roger Milla was 38 years old. He scored four goals, and after each one he danced at the corner flag. [Wikipedia](https://en.wikipedia.org/wiki/Roger_Milla)
+
+Our tip: A short, quick swing of the leg is enough. Then the keeper sees the shot too late.
+
+### Hermit crab (`hermit-crab`): not in the sea yet
+
+The animal:
+- The back of a hermit crab is soft, so it lives in an empty snail shell. When it grows, it needs a bigger one. Sometimes many of them stand in a row and all swap shells. [Wikipedia](https://en.wikipedia.org/wiki/Hermit_crab)
+
+Football, "A new shirt, 31 times":
+- In May 2021 Sebastián Abreu of Uruguay held the world record: he had played for 31 professional clubs. [Guinness World Records](https://www.guinnessworldrecords.com/world-records/480644-most-professional-football-soccer-teams-played-for-by-an-individual)
+- At the World Cup of 2010 his soft penalty took Uruguay to the semi-final. [Wikipedia](https://en.wikipedia.org/wiki/Sebasti%C3%A1n_Abreu)
+
+Our comparison: A hermit crab moves into a new shell. A footballer moves to a new club.
+
+Our tip: Try another position now and then. You will understand your teammates better.
+
+### Sea slug (`sea-slug`): not in the sea yet
+
+The animal:
+- There are about 3,000 kinds of these sea slugs, in wonderful colours. When they are grown up, they have no shell. Some take the stings of what they eat and use them themselves. [Wikipedia](https://en.wikipedia.org/wiki/Nudibranch)
+
+Football, "The brightest shirts":
+- Jorge Campos from Mexico was a goalkeeper, and he designed his own bright shirts. Sometimes he left his goal during the match and played as a striker. He scored 38 goals. [Wikipedia](https://en.wikipedia.org/wiki/Jorge_Campos)
+
+Our tip: Play in your own style. Be brave, and try the trick you have practised.
+
+### Giant clam (`giant-clam`): not in the sea yet
+
+The animal:
+- A giant clam can weigh more than 200 kilos and live for more than 100 years. A grown one never moves away. By day it opens, so that the sun shines on the tiny algae that feed it. [Wikipedia](https://en.wikipedia.org/wiki/Giant_clam)
+
+Football, "Not one goal let in":
+- Germany won the Women’s World Cup of 2007 and did not let in a single goal. [Wikipedia](https://en.wikipedia.org/wiki/2007_FIFA_Women%27s_World_Cup)
+- In the final Brazil had a penalty. Marta took it, and goalkeeper Nadine Angerer saved it. Germany won 2-0. [Wikipedia](https://en.wikipedia.org/wiki/Nadine_Angerer)
+
+Our comparison: This team shut its goal better than a giant clam shuts its shell.
+
+Our tip: Goalkeepers, come out a few steps. Then the goal looks small to the striker.
+
+### Sea urchin (`sea-urchin`): not in the sea yet
+
+The animal:
+- A sea urchin is a ball full of spines, and it walks on hundreds of tiny tube feet. It eats mostly algae. There are about 950 kinds. [Wikipedia](https://en.wikipedia.org/wiki/Sea_urchin)
+
+Football, "Boots for the rain":
+- It rained hard at the World Cup final of 1954. West Germany had new boots with studs that could be changed for any weather. They beat the great team of Hungary 3-2. [Wikipedia](https://en.wikipedia.org/wiki/1954_FIFA_World_Cup_final)
+
+Our comparison: Spines under your feet? Football has them, too: the studs.
+
+Our tip: Check your boots before you play: the right studs for the grass, and both laces tied.
+
+### Oarfish (`oarfish`): not in the sea yet
+
+The animal:
+- The giant oarfish is the longest bony fish in the world, seven to eight metres and perhaps more. Sometimes it swims upright. Another name for it is king of herrings. [Wikipedia](https://en.wikipedia.org/wiki/Giant_oarfish)
+
+Football, "Seven World Cups":
+- Formiga of Brazil is the only football player, woman or man, who has been at seven World Cups. The first was in 1995. She was in the national team for 26 years. Her name means ant. [Wikipedia](https://en.wikipedia.org/wiki/Formiga_(footballer,_born_1978))
+
+Our comparison: The longest bony fish, and one of the longest careers.
+
+Our tip: Ten minutes with the ball every day bring you further than one long day a week.
+
+### Team photo: Coral reef
+
+Football, "Eleven and no more":
+- A football team has eleven players on the pitch at most, and one of them must be the goalkeeper. That is Law 3. [IFAB, Laws of the Game](https://www.theifab.com/laws/latest/the-players/)
+
+Our tip: Look at the team photo. Who of them would you put in goal, and why?
+
+### Team photo: Sand and grass
+
+Football, "Ready on the bench":
+- In a big competition a team may use up to five substitutes. A new player waits until the game has stopped and the other one has left the pitch. When the referee gives a sign, they come in at the halfway line. [IFAB, Laws of the Game](https://www.theifab.com/laws/latest/the-players/)
+
+Our tip: Play along with your eyes when you sit on the bench. Then you are in the match at once.
+
+### Team photo: Rocks and caves
+
+Football, "What 4-4-2 means":
+- A formation is counted from the back to the front, and the goalkeeper does not count. So 4-4-2 means four defenders, four midfielders and two forwards. [Wikipedia](https://en.wikipedia.org/wiki/Formation_(association_football))
+
+Our tip: Line them up as a 4-4-2. Who of them defends, and who plays up front?
+
+### Team photo: Open blue
+
+Football, "The band on the arm":
+- Each team must have a captain on the pitch. You know the captain by the band round the arm. That is written in Law 3. [IFAB, Laws of the Game](https://www.theifab.com/laws/latest/the-players/)
+
+Our tip: Everybody can help like a captain. Say something kind to a teammate after a mistake.
+
+### Team photo: Dark deep
+
+Football, "Seven are enough":
+- A match can only start when both teams have at least seven players. If one team has fewer than that, the game cannot go on. That is Law 3. [IFAB, Laws of the Game](https://www.theifab.com/laws/latest/the-players/)
+
+Our tip: Not enough friends for a big match? Play on a small pitch, and everybody gets the ball more often.
 <!-- end of facts -->
