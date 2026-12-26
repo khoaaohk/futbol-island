@@ -19,7 +19,7 @@ L.run('beauty-lab',async()=>{await new Promise((r,x)=>{srv.on('error',x);srv.lis
    if(opt('tune','')&&on){const t=JSON.parse(fs.readFileSync(opt('tune',''),'utf8'));/* {looks:[{...}],want:{name:[r,g,b]},paints:{name:hex}} */for(const k of t.looks){info.push('LOOK '+JSON.stringify(k));if(t.want)info.push(...await p.evaluate(([w,k])=>window.lab.fit('day',w,k),[t.want,k]));
      if(t.paints)for(const m of ms){const n=Object.keys(t.paints),o=await p.evaluate(([m,l,k])=>window.lab.swatch(m,l,k),[m,Object.values(t.paints),k]);info.push(m,...n.map((h,i)=>`  ${h} sun ${o[0][i]} shade ${o[1][i]}`));}}}
    for(const m of ms)for(const v of vs){const c=cam(v),r=await p.evaluate(([m,c])=>window.lab.look(m,c.slice(0,3),c.slice(3,6),c[6]||40),[m,c]);if(m===ms[0])info.push(`${on} ${v} calls ${r.calls} tris ${r.tris} programs ${r.progs}`);await p.screenshot({path:path.join(dir,`${m}-${vs.indexOf(v)}-${on}.png`)});if(opt('pick','')&&m===ms[0]&&v===vs[0])for(const q of opt('pick','').split(';')){const [x,y]=q.split(',').map(Number);info.push(`pick ${q}: `+await p.evaluate(([x,y])=>window.lab.pick(x,y),[x,y]));}}
-   if(rest.includes('time'))for(const v of vs){const c=cam(v);await p.evaluate(([m,c])=>window.lab.look(m,c.slice(0,3),c.slice(3,6),c[6]||40),[ms[0],c]);info.push(`${on} ${v} median picture ${(await p.evaluate(()=>window.lab.time(40))).toFixed(2)} ms`);}
+   if(rest.includes('time'))for(const v of vs){const c=cam(v);await p.evaluate(([m,c])=>window.lab.look(m,c.slice(0,3),c.slice(3,6),c[6]||40),[ms[0],c]);info.push(`${on} ${v} best picture ${(await p.evaluate(()=>window.lab.time(16))).toFixed(2)} ms`);}
    await p.close();}
   if(vs0(VIEW))require('child_process').execFileSync('python3',['-c',`
 import sys

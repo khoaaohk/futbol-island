@@ -6,6 +6,7 @@
 //  3. coverage, from the finished island in Node: all buildings of the town (world.buildings), the kinds that are no town building
 //     (stations, garage, lighthouse, cay huts), all trees, palms and bushes (world.assets); a building stripped of its marks is found out;
 //  4. cost: triangles of the facade kit off -> on, uv bytes; no mesh and no material more;
+//  6. sums and picture reads a pixel, each kind of surface on its own;
 //  5. off: the kit draws exactly what it drew (same triangles, no marks), the paint has no patch.
 const assert=require('node:assert/strict'),path=require('node:path'),base=path.resolve(__dirname,'..'),{load}=require('./lib/ts-load.cjs');
 const {WALLS}=load('lib/town/walls.ts'),A=WALLS.m,F=load('lib/town/comicFacades.ts'),D=load('lib/town/comicFacadesDress.ts'),T=require('node:module').createRequire(base+'/package.json')('three');
@@ -30,6 +31,19 @@ console.log('ok 2 shader text');
  WALLS.m=null;const m=load('lib/graphics/machineNightGlow.ts').patchMachineGlowPaint(new T.MeshStandardMaterial());assert(!m.userData.walls&&!/walls/.test(m.customProgramCacheKey()),'off: the paint has no patch');WALLS.m=A;
  console.log(`ok 4 kit of ${D.ALL_FACADES.length} buildings, triangles far ${off[0]} -> ${on[0]}, near ${off[1]} -> ${on[1]} (worst building + ${worst}); off = as before`);}
 // ---- 3. the island
+// ---- 6. sums and picture reads a pixel (the project's own estimator, tests/glsl-program-cost.cjs), each kind of surface on its own path
+{const P=require('./glsl-program-cost.cjs'),G=load('lib/graphics/machineNightGlow.ts');
+ const end=(s,i)=>{let d=0;for(let k=i;k<s.length;k++)if(s[k]==='{')d++;else if(s[k]==='}'&&!--d)return k;throw new Error('open bracket');};
+ const empty=(s,head)=>{const i=s.indexOf(head);assert(i>=0,'the shader has no '+head);const o=s.indexOf('{',i+head.length-1);return s.slice(0,o+1)+s.slice(end(s,o));};
+ const make=on=>{WALLS.m=on?A:null;const m=G.patchMachineGlowPaint(new T.MeshStandardMaterial({vertexColors:true})),p=P.patched(T,m,'physical','AgXToneMapping');WALLS.m=A;return p;},on=make(true),def={...on.defines,COMIC_LIT:''},cost=s=>P.programCost(s,def);
+ const CROWN='if(vWall.y>450.&&uWallGrain>0.){',LEAF='if(vWall.y>150.){',WALL='else if(vWall.y<85.){',HOUSE='else if(vWall.y>-5.){',drop=(s,...h)=>h.reduce(empty,s);
+ const noGlass=s=>{const e=end(s,s.indexOf('{',s.indexOf(WALL))),o=s.indexOf('{',e);return s.slice(0,o+1)+s.slice(end(s,o));};
+ const paths=s=>({other:cost(drop(s,CROWN,LEAF,HOUSE)),wall:cost(noGlass(drop(s,CROWN,LEAF))),glass:cost(drop(s,CROWN,LEAF,WALL)),frond:cost(drop(s,CROWN,HOUSE)),crown:cost(drop(s,HOUSE))}),off=cost(make(false).source);
+ const LIMIT={other:[14,0],wall:[117,1],glass:[139,0],frond:[84,0],crown:[160,1]}/* Dec 25 2026: over the paint without the walls */,over=s=>Object.entries(paths(s)).filter(([k,c])=>c.alu-off.alu>LIMIT[k][0]||c.tex-off.tex>LIMIT[k][1]).map(([k,c])=>`${k} +${c.alu-off.alu} sums +${c.tex-off.tex} reads`);
+ assert.deepEqual(over(on.source),[],'a pixel costs more than on Dec 25 2026');
+ assert(over(on.source.replace('reflectedLight.directDiffuse*=wt*','wt*=texture2D(uWallTile,P.xy).rgb;reflectedLight.directDiffuse*=wt*')).some(l=>/^wall/.test(l)),'one more read in the wall is not found');
+ assert.equal((on.source.match(/varying vec2 vWall;/g)||[]).length,1,'two numbers a corner, no more');
+ console.log('ok 6 a pixel, sums / reads over the paint without the walls ('+off.alu+' / '+off.tex+'): '+Object.entries(paths(on.source)).map(([k,c])=>`${k} +${c.alu-off.alu} / +${c.tex-off.tex}`).join(', '));}
 (async()=>{const r=await require(base+'/scripts/bake-island-data.cjs').bakeWorld('?look=comic&lag_stadium2=1'),w=r.world,M=[],n={},v3=new T.Vector3();let bytes=0,verts=0,strange=0;const odd=new Map();
  r.scene.updateMatrixWorld(true);r.scene.traverse(o=>{if(!o.isMesh||!o.geometry.getAttribute('color'))return;const g=o.geometry,p=g.getAttribute('position'),u=g.getAttribute('uv'),t=g.getAttribute('aTree');if(t){for(let i=0;i<t.count;i++){const f=t.getX(i)%1;if(f<.1)continue;v3.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);M.push([v3.x,v3.y,v3.z,'crown']);n['crown, Summit']=(n['crown, Summit']||0)+1;}return;}
   if(!u||o.material.map||!o.name.startsWith(r.PM.CHUNK_PREFIX)||!/walls-/.test(o.material.customProgramCacheKey()))return;verts+=u.count;let mine=0,other=0;for(let i=0;i<u.count;i++){const k=cls(u.getY(i),u.getX(i));if(!k){if(u.getX(i))other++;continue;}if(k==='?'){strange++;const q=o.name.slice(0,24)+' '+(o.material.name||'')+' '+Math.round(u.getY(i));odd.set(q,(odd.get(q)||0)+1);}n[k]=(n[k]||0)+1;if(/^(cloth|glow|lantern|sway)/.test(k))other++;else if(!/^(crown|frond)/.test(k))mine++;if(/wall|trim|glass|crown|frond/.test(k)){v3.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);M.push([v3.x,v3.y,v3.z,k]);}}if(mine&&!other)bytes+=u.count*8;});

@@ -45,8 +45,8 @@ export type Walls={m:typeof import('./wallArt')|null;g?:readonly [()=>{value:T.T
 const f3=(n:number)=>n.toFixed(4),v3=(a:readonly number[])=>`vec3(${a.map(f3).join(',')})`;
 /** Look of the wall and of the glass, by hour (linear colour). */
 export const LOOK={
- patchA:[1.05,1.025,.985],patchB:[.945,.955,.985],rim:.05,stroke:.16,
- foot:[.72,.63,.60],footFall:1.35,
+ patchA:[1.05,1.025,.985],patchB:[.945,.955,.985],stroke:.2,/** pictures of the noise tile a metre (across, up) */tile:[.17,.62],
+ foot:[.72,.63,.60],footFall:.42,
  ledge:[.60,.58,.72],ledgeSun:.12,
  low:[1.07,1,.93],high:[.97,1,1.05],
  sunDay:[1,1.14,1.7],shadeDay:[1.17,1.36,1.95]/* a cream wall's shade came out brown beige (178,144,124) */,
@@ -55,22 +55,23 @@ export const LOOK={
  /** Leaves: the vein, the lighter half, the brush dabs, the light that comes through a leaf seen against the sun; light and colour back after the curve; and the crown's own light, painted into its corner colours (round, not a heap of flat faces): [in its shade, in its sun], the heart of the crown, a blade's foot and tip. */
  leaf:{vein:.20,half:.09,through:1.1,glow:[1.1,1.15,.3],pop:[1,1.13],rich:[1.06,1.12],shade:[.50,.74,.98],sun:[1.02,1.10,1.0],heart:.6,/* the gold sun is taken back from the green by day, or it turns to lime and olive */day:[.90,1.10,1.55],dusk:[.80,1.04,1.02],blade:[.88,1.1],
   /** leaves a metre (across, down), their tilt, tip to root, one leaf to the next; how much of the round normal and of the crown's one colour the corners take */size:[3.4,3.0],tilt:1.15,root:.36,vary:.30,round:.85,even:.6},
- day:{sky:[.10,.36,.66],edge:[.62,.84,.92],deep:[.015,.06,.085]},
- dusk:{sky:[.22,.20,.46],edge:[1,.52,.30],deep:[.06,.035,.07]},
- night:{sky:[.03,.045,.15],edge:[.10,.13,.32],deep:[.006,.01,.03]},
+ /** the dark of the room behind the glass, as a share of the sky in it */room:.17,
+ day:{sky:[.10,.36,.66],edge:[.62,.84,.92]},
+ dusk:{sky:[.22,.20,.46],edge:[1,.52,.30]},
+ night:{sky:[.03,.045,.15],edge:[.10,.13,.32]},
 } as const;
-const hour=(k:'sky'|'edge'|'deep')=>`mix(mix(${v3(LOOK.dusk[k])},${v3(LOOK.day[k])},hDay),${v3(LOOK.night[k])},hNight)`;
+const hour=(k:'sky'|'edge')=>`mix(mix(${v3(LOOK.dusk[k])},${v3(LOOK.day[k])},hDay),${v3(LOOK.night[k])},hNight)`;
 const CROWN=()=>/* glsl */`
 float wLeaf=1.;
 if(vWall.y>450.&&uWallGrain>0.){
- vec3 P=vec3(vWall.z*.707,vWall.w,vWall.x*.707),g=abs(cross(dFdx(P),dFdy(P)));
+ vec3 P=(cameraPosition-vViewPosition*mat3(viewMatrix))-vWall.x*vec3(1.,0.,.675)/* the leaves stay on a crown that sways */,g=abs(cross(dFdx(P),dFdy(P)));
  vec2 q=(g.y>max(g.x,g.z)*1.3?P.xz:g.x>g.z?P.zy:P.xy)*vec2(${f3(LOOK.leaf.size[0])},${f3(LOOK.leaf.size[1])});
  float nr=1.-smoothstep(.2,.55,max(fwidth(q.x),fwidth(q.y)));
  if(nr>0.){
   q+=(texture2D(uWallTile,P.xy*.11+P.z*.07).ra-.5)*1.1;
   float r=floor(q.y);vec2 f=vec2(fract(q.x+.5*mod(r,2.)),q.y-r);
   if(f.y<abs(f.x-.5)*1.2){r-=1.;f=vec2(fract(q.x+.5*mod(r,2.)),f.y+1.);}
-  vec3 h=fract(sin(vec3(1.,2.,3.)+dot(vec2(floor(q.x+.5*mod(r,2.)),r),vec2(12.9898,78.233)))*43758.5453);
+  vec3 h=fract(fract(sin(dot(vec2(floor(q.x+.5*mod(r,2.)),r),vec2(12.9898,78.233)))*43758.5453)*vec3(1.,17.3,91.7));
   wLeaf=1.+nr*(${f3(LOOK.leaf.root*2)}*(.52-min(f.y*.667,1.))+${f3(LOOK.leaf.vary)}*(h.x-.5));
   normal=normalize(normal+(viewMatrix*vec4((h-.5)*(nr*${f3(LOOK.leaf.tilt)}),0.)).xyz);
  }
@@ -95,19 +96,18 @@ if(vWall.y>150.){
  if(vWall.y<85.){reflectedLight.directDiffuse*=mix(vec3(1.),${v3(LOOK.sunDay)},hDay);reflectedLight.indirectDiffuse*=mix(vec3(1.),${v3(LOOK.shadeDay)},hDay);}
  if(vWall.y>55.&&vWall.y<85.)wPop=mix(vec2(${f3(LOOK.pop[0])},${f3(LOOK.rich[0])}),vec2(${f3(LOOK.pop[1])},${f3(LOOK.rich[1])}),comicLit);
  else if(vWall.y<85.){
-  float e=vWall.x,h=vWall.y,sn=1.;vec4 wa=vec4(.5),wb=wa;
-  float wn=1.-smoothstep(45.,70.,vViewPosition.z);if(uWallGrain>0.&&wn>0.){wa=mix(wa,texture2D(uWallTile,vWall.zw*vec2(.085,.12)),wn);wb=mix(wb,texture2D(uWallTile,vWall.zw*vec2(.2,.7)+.37),wn);}
-  if(e<-500.){sn=0.;e+=${f3(NO_SUN)};}
-  float fw=fwidth(e)*.7+.02;sn*=smoothstep(1.-fw,1.+fw,e+(wb.r-.5)*.3);
-  float ao=max(1.-e*.25,0.),ft=exp(-max(h+(wa.r-.5)*.5,0.)*${f3(LOOK.footFall)}),p=smoothstep(.42,.58,wa.a);ao*=ao;
-  vec3 wt=mix(${v3(LOOK.patchA)},${v3(LOOK.patchB)},p)*(1.-${f3(LOOK.rim)}*(1.-abs(p*2.-1.)))*(1.+(wb.r-.5)*${f3(LOOK.stroke)})*mix(vec3(1.),${v3(LOOK.foot)},ft);
-  reflectedLight.directDiffuse*=wt*sn*(1.-${f3(LOOK.ledgeSun)}*ao);
-  reflectedLight.indirectDiffuse*=wt*mix(vec3(1.),${v3(LOOK.ledge)},ao)*mix(${v3(LOOK.low)},${v3(LOOK.high)},smoothstep(0.,6.,h));
+  float e=vWall.x,h=vWall.y,sn=1.;vec2 w=vec2(.5);vec3 P=(cameraPosition-vViewPosition*mat3(viewMatrix));
+  if(uWallGrain>0.&&vViewPosition.z<70.)w=mix(texture2D(uWallTile,vec2(P.x-P.z,P.y)*vec2(${f3(LOOK.tile[0])},${f3(LOOK.tile[1])})).ra,w,clamp(vViewPosition.z*.04-1.8,0.,1.));
+  if(e<-500.){sn=0.;e+=${f3(NO_SUN)};}else{float fw=fwidth(e)*.7+.02;sn=clamp((e+(w.x-.5)*.3-1.)/fw*.5+.5,0.,1.);}
+  float ao=max(1.-e*.25,0.),ft=max(1.-(h+w.x*.5)*${f3(LOOK.footFall)},0.);ao*=ao;
+  vec3 wt=mix(${v3(LOOK.patchA)},${v3(LOOK.patchB)},clamp(w.y*6.-2.5,0.,1.))*(1.+(w.x-.5)*${f3(LOOK.stroke)})*mix(vec3(1.),${v3(LOOK.foot)},ft*ft);
+  reflectedLight.directDiffuse*=wt*(sn*(1.-${f3(LOOK.ledgeSun)}*ao));
+  reflectedLight.indirectDiffuse*=wt*mix(vec3(1.),${v3(LOOK.ledge)},ao)*mix(${v3(LOOK.low)},${v3(LOOK.high)},clamp(h*.17,0.,1.));
   wPop=mix(vec2(${f3(LOOK.pop[0])},${f3(LOOK.rich[0])}),vec2(${f3(LOOK.pop[1])},${f3(LOOK.rich[1])}),comicLit*sn);
  }else{
-  float t=vWall.y-${f3(GLASS_UV-WALL_UV)};vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix),gE=${hour('edge')};
-  vec3 g=mix(mix(gE,${hour('sky')},clamp(rv.y*1.6+.45,0.,1.)),${hour('deep')},smoothstep(.1,1.,t*.62-rv.y*.7));
-  float b=fract(vWall.z*.23+vWall.w*.17+(rv.x+rv.z)*.4);
+  float t=vWall.y-${f3(GLASS_UV-WALL_UV)};vec3 P=(cameraPosition-vViewPosition*mat3(viewMatrix));vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix),gE=${hour('edge')};
+  vec3 gS=${hour('sky')},g=mix(mix(gE,gS,clamp(rv.y*1.6+.45,0.,1.)),gS*${f3(LOOK.room)},smoothstep(.1,1.,t*.62-rv.y*.7));
+  float b=fract((P.x-P.z)*.23+P.y*.17+(rv.x+rv.z)*.4);
   g+=gE*(.30*smoothstep(0.,.012,b)*smoothstep(.13,.118,b)+.18*smoothstep(.17,.182,b)*smoothstep(.215,.203,b));
   g*=1.-.55*smoothstep(.11,.08,t);
   totalEmissiveRadiance+=g*(1.-.88*saturate(dot(totalEmissiveRadiance,vec3(.7))));
@@ -129,10 +129,12 @@ export function patchWalls<M extends T.Material>(m:M,summit?:1):M{
  if(m.userData.walls)return m;m.userData.walls=1;
  const previous=m.onBeforeCompile,previousKey=m.customProgramCacheKey.bind(m);
  m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);const g=WALLS.g;/* the ground's own noise tile and its switch (lib/graphics/groundTint.ts): no texture of its own */s.uniforms.uWallTile=g?g[0]():{value:null};s.uniforms.uWallGrain=g?g[1]:{value:0};
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec4 vWall;\n#ifdef USE_INSTANCING\n#define WALL_P (instanceMatrix*vec4(position,1.)).xyz\n#else\n#define WALL_P position\n#endif')
-   .replace('#include <begin_vertex>',summit?'#include <begin_vertex>\nvec3 wq=WALL_P;vWall=vec4(wq.x+wq.z,fract(aTree)>.3?340.:fract(aTree)>.1?500.:-99.,wq.x-wq.z,wq.y);':`#include <begin_vertex>\nvec3 wq=WALL_P;vWall=vec4(uv.y>500.?9.:uv.y<${f3(CROWN_UV+50)}&&uv.y>${f3(CROWN_UV-50)}?wq.x+wq.z:uv.x,uv.x>1e5?-99.:uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(WALL_OWN_UV-5)}&&uv.y<${f3(WALL_OWN_UV+90)}?uv.y-${f3(WALL_OWN_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:uv.y<${f3(CROWN_UV+50)}?uv.y+${f3(300-LEAF_UV)}:-99.,wq.x-wq.z,wq.y);`);
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vWall;uniform sampler2D uWallTile;uniform float uWallGrain;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+CROWN()).replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+FRAG())
-   .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\ngl_FragColor.rgb=max(mix(vec3(dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722))),gl_FragColor.rgb,wPop.y),0.)*wPop.x;');};
+  // two numbers a corner: how far under a ledge (a crown: how far the wind has moved it), and what it is. The place itself comes from the pixel's own view position: every number a corner sends is written to memory on a phone.
+  const wind=s.vertexShader.includes('vec3 islandWind(')?'if(vWall.y>450.)vWall.x=islandWind((modelMatrix*vec4(position,1.)).xyz,uv.x).x;':'';
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;')
+   .replace('#include <begin_vertex>',summit?'#include <begin_vertex>\nvWall=vec2(0.,fract(aTree)>.3?340.:fract(aTree)>.1?500.:-99.);':`#include <begin_vertex>\nvWall=vec2(uv.y>500.?9.:uv.y<${f3(CROWN_UV+50)}?0.:uv.x,uv.x>1e5?-99.:uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(WALL_OWN_UV-5)}&&uv.y<${f3(WALL_OWN_UV+90)}?uv.y-${f3(WALL_OWN_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:uv.y<${f3(CROWN_UV+50)}?uv.y+${f3(300-LEAF_UV)}:-99.);${wind}`);
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;uniform sampler2D uWallTile;uniform float uWallGrain;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+CROWN()).replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+FRAG())
+   .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\nif(vWall.y>-5.)gl_FragColor.rgb=max(mix(vec3(dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722))),gl_FragColor.rgb,wPop.y),0.)*wPop.x;');};
  m.customProgramCacheKey=()=>previousKey()+'|walls-1';return m;
 }
 
