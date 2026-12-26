@@ -87,7 +87,7 @@ export function createGiantClam(o:LifeOptions&{range?:number}):Life{
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all)c.clap=2.4;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.y-.4,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d<1.75&&c.was>=1.75){c.shut=2.6;c.puff=1;}if(h.news[i]===2){/* a ball falls in */c.has=0;c.shut=0;c.clap=0;h.news[i]=0;}if(h.news[i]){/* shut, at once */h.news[i]=0;c.shut=1.95;c.puff=1;c.clap=0;}c.was=d;c.shut-=dt;c.clap=Math.max(0,c.clap-dt);
    let to=.82+.07*Math.sin(t*.7+c.s)+.11*(1-ease(3,7,d));if(c.shut>0){const q=2.6-c.shut;to=q<.16?.55:q<.42?.48:q<.58?.26:q<.85?.22:.02;}if(c.clap>0){const q=(2.4-c.clap)%.8;to=q<.34?.04:.95;if(q<.1&&c.clap>.3)c.puff=1;}
-   if(c.has>=0){/* wide open for it, shut, and with a push out it goes (toss.ts) */const q=c.has,go=TOSS['giant-clam'].hold!;c.has+=dt;to=q<.2?.98:q<go-.14?.03:1;if(q<go-.14&&c.has>=go-.14)c.puff=1;if(q>go+.7)c.has=-1;}
+   if(c.has>=0){/* wide open for it, then its lips are round the ball, it has a taste, and with a push out it goes (toss.ts) */const q=c.has,go=TOSS['giant-clam'].hold!;c.has+=dt;to=q<.2?.98:q<go-.14?.34+.10*Math.sin(q*17):1;if(q<go-.14&&c.has>=go-.14)c.puff=1;if(q>go+.7)c.has=-1;}
    c.open+=(to-c.open)*(1-Math.exp(-dt*(to<c.open?13:c.has>=0?17:c.clap>0?9:1.5)));c.puff=Math.max(0,c.puff-dt/1.7);
    P[0]=c.x;P[1]=c.y-.115*size;P[2]=c.z;P[3]=0;P[4]=c.yaw;P[5]=0;P[6]=size*(1-.25*i);h.place(i);const j=i*4;h.iA[j]=c.open;h.iA[j+1]=0;h.iA[j+2]=c.puff;h.iA[j+3]=hash(c.s);}
   h.show();}};}

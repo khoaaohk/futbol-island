@@ -16,12 +16,12 @@ import {AT,gate,type ShoalMesh} from './life/shoal';
 import {PLAIN,TOSS,type Toss} from './life/toss';
 /** `far`: whom it may be meant for (m), `cone`: so far aside of where you look (rad, from the edge of its body). `help`: it may go so much harder than you meant if that is what reaches it. `turn`: it leans no quicker than this (rad/s). */
 export const AIM={far:18,cone:.2,help:1.3,turn:2.8} as const;
-/** Seconds the ball takes to where they hold it; the longest way back; the same shoal answers again after so many. */
-export const TAKE=.24,LONGEST=5,AGAIN=2;
+/** Seconds the ball takes to where they hold it, at least (a long way along a body takes longer, RUN m/s); the longest way back; the same shoal answers again after so many. */
+export const TAKE=.22,RUN=5.5,LONGEST=5,AGAIN=2;
 /** So fast it still is when it comes to somebody (m/s), at least. */
 const ARRIVE=2.2,D=PASS.drag/PASS.quad;
 /** How far a ball of this speed goes until it is that slow, and how fast it must be for so many metres: the same water as ballPlay.ts, worked out. */
-export const reachOf=(v:number)=>Math.log((v+D)/(ARRIVE+D))/PASS.quad,speedFor=(m:number)=>(ARRIVE+D)*Math.exp(PASS.quad*m)-D;
+export const reachOf=(v:number)=>Math.log((v+D)/(ARRIVE+D))/PASS.quad,speedFor=(m:number)=>(ARRIVE+D)*Math.exp(PASS.quad*m)-D,/** Seconds it needs for so many metres. */timeFor=(v:number,m:number)=>{const w=Math.max(1,(v+D)*Math.exp(-PASS.quad*m)-D);return v>w?Math.min(2.4,Math.log(v/(v+D)*(w+D)/w)/PASS.drag):0;};
 /** Where a ball comes back to: you, or a place before the submarine's nose. */
 export type Goal={x:number;y:number;z:number;vx:number;vy:number;vz:number};
 export type GameHost={bumps:Bumps;/** The big shoals that are here. */shoals():readonly ShoalMesh[];place:BallPlace;time:{value:number};/** Less motion: no tricks, lower and straighter ways. */calm:boolean;
@@ -29,19 +29,22 @@ export type GameHost={bumps:Bumps;/** The big shoals that are here. */shoals():r
 /** What a ball is at: nothing | on its way from you | an animal has it | it sprang off and goes its own way | it comes back. */
 export const OFF=0,FLY=1,HELD=2,LOOSE=3,BACK=4;
 /** Its numbers. */
-const MODE=0,SINCE=1,X=2,Y=3,Z=4,/** Where they took it (the animal's own metres). */CX=5,CY=6,CZ=7,/** For whom it is meant: 0 nobody, 1 an animal, 2 a shoal; its row; the place on it. */MEANT=8,WHOM=9,ALONG=10,/** Where that was in the last picture, how fast it goes. */MX=11,MY=12,MZ=13,UX=14,UY=15,UZ=16,/** Whose row has it, to which side it curls, how fast it comes back, how near it came and when. */ROW=17,SIDE=18,FAST=19,NEAR=20,WHEN=21,/** Whom it touched last, and when. */LAST=22,TOLD=23,N=24;
+const MODE=0,SINCE=1,X=2,Y=3,Z=4,/** Where they took it (the animal's own metres). */CX=5,CY=6,CZ=7,/** For whom it is meant: 0 nobody, 1 an animal, 2 a shoal; its row; the place on it. */MEANT=8,WHOM=9,ALONG=10,/** Where that was in the last picture, how fast it goes. */MX=11,MY=12,MZ=13,UX=14,UY=15,UZ=16,/** Whose row has it, to which side it curls, how fast it comes back, how near it came and when. */ROW=17,SIDE=18,FAST=19,NEAR=20,WHEN=21,/** Whom it touched last, and when. */LAST=22,TOLD=23,/** So much harder it may still go. */HELP=24,/** Seconds to where it is held. */TAKES=25,N=26;
 const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v,ease=(u:number)=>{u=clamp(u,0,1);return u*u*(3-2*u);};
 /** `n` balls: the first is your own. */
 export function createBallGame(o:GameHost,n:number){
  const A=new Float64Array(n*N),holds:(Knock|null)[]=Array(n).fill(null),meant:(Knock|null)[]=Array(n).fill(null),was:(Knock|null)[]=Array(n).fill(null),ring:(ShoalMesh|null)[]=Array(n).fill(null),toss:Toss[]=Array(n).fill(PLAIN),kinds:string[]=Array(n).fill(''),last=new Float64Array(64).fill(-99),P=new Float64Array(3),from={x:0,y:0,z:0},q={x:0,y:0,z:0},bumps=o.bumps,place=o.place,time=o.time,HIT=bumps.HIT;let turn=1;
  /** Nothing solid on the straight way there (its last metre is its own). */
- const free=(x:number,y:number,z:number)=>{const dx=x-from.x,dy=y-from.y,dz=z-from.z,l=Math.sqrt(dx*dx+dy*dy+dz*dz);for(let m=.8;m<l-1;m+=.8){const k=m/l;q.x=from.x+dx*k;q.y=from.y+dy*k;q.z=from.z+dz*k;if(place.floor(q.x,q.z)+.1>q.y)return false;const a=q.x,b=q.y,c=q.z;place.near?.(a,c);place.push(q,.16);if(Math.abs(q.x-a)+Math.abs(q.y-b)+Math.abs(q.z-c)>.04)return false;}return true;};
+ const free=(x:number,y:number,z:number)=>{const dx=x-from.x,dy=y-from.y,dz=z-from.z,l=Math.sqrt(dx*dx+dy*dy+dz*dz);for(let m=.8;m<l-1;m+=.8){const k=m/l;q.x=from.x+dx*k;q.y=from.y+dy*k;q.z=from.z+dz*k;if(place.floor(q.x,q.z)-.1>q.y)return false;const a=q.x,b=q.y,c=q.z;place.near?.(a,c);place.push(q,.16);if(Math.abs(q.x-a)+Math.abs(q.y-b)+Math.abs(q.z-c)>.04)return false;}return true;};
+ /** How far its way is off the way to x y z (rad; l long), and turned by so much of it. */
+ const turnOf=(b:Flying,x:number,y:number,z:number,l:number,v:number)=>Math.acos(clamp((x*b.vx+y*b.vy+z*b.vz)/(l*v),-1,1)),bend=(b:Flying,x:number,y:number,z:number,l:number,off:number,by:number)=>{const v=Math.sqrt(b.vx*b.vx+b.vy*b.vy+b.vz*b.vz),s=Math.sin(off),e=Math.sin(off-by)/s,f=Math.sin(by)/s*v/l;b.vx=b.vx*e+x*f;b.vy=b.vy*e+y*f;b.vz=b.vz*e+z*f;};
  /** The way of its speed bends towards where the one it is meant for will be, softly; how fast it is does not change. */
  const lean=(i:number,b:Flying,dt:number)=>{const j=i*N,w=A[j+MEANT];if(w===0)return;const v=Math.sqrt(b.vx*b.vx+b.vy*b.vy+b.vz*b.vz);let p=P;if(w===1){if(!bumps.again(meant[i],A[j+WHOM])){A[j+MEANT]=0;return;}p=bumps.line(A[j+ALONG]);}else ring[i]!.place(A[j+ALONG],P);
   for(let k=0;k<3;k++){A[j+UX+k]+=(clamp((p[k]-A[j+MX+k])/dt,-9,9)-A[j+UX+k])*.4;A[j+MX+k]=p[k];}
   let x=p[0]-b.x,y=p[1]-b.y,z=p[2]-b.z;const d=Math.sqrt(x*x+y*y+z*z)||1;if(v<ARRIVE*.8||(x*b.vx+y*b.vy+z*b.vz)<.35*d*v){A[j+MEANT]=0;return;}
-  const go=Math.min(1.2,d/v);x+=A[j+UX]*go*.8;y+=A[j+UY]*go*.8;z+=A[j+UZ]*go*.8;const l=Math.sqrt(x*x+y*y+z*z)||1,c=clamp((x*b.vx+y*b.vy+z*b.vz)/(l*v),-1,1),off=Math.acos(c);if(off<2e-3)return;
-  const by=Math.min(off,dt*Math.min(AIM.turn,Math.max(.7,1.7*off/Math.max(.05,go)))),s=Math.sin(off),e=Math.sin(off-by)/s,f=Math.sin(by)/s*v/l;b.vx=b.vx*e+x*f;b.vy=b.vy*e+y*f;b.vz=b.vz*e+z*f;};
+  /* to where it will be by then */const go=timeFor(v,d);x+=A[j+UX]*go*.9;y+=A[j+UY]*go*.9;z+=A[j+UZ]*go*.9;const l=Math.sqrt(x*x+y*y+z*z)||1,off=turnOf(b,x,y,z,l,v);
+  /* now that it knows how that one swims: as hard as it takes to get there */if(A[j+HELP]>1&&time.value-A[j+SINCE]>.07){const k=clamp(speedFor(l)/v,1,A[j+HELP]);A[j+HELP]=1;b.vx*=k;b.vy*=k;b.vz*=k;}
+  if(off>2e-3)bend(b,x,y,z,l,off,Math.min(off,dt*Math.min(AIM.turn,Math.max(.7,1.7*off/Math.max(.05,go)))));};
  /** Back to you from here on: `lift` = with what its kind gives it. */
  const back=(i:number,b:Flying,to:Goal,lift:boolean)=>{const j=i*N,T=toss[i],x=to.x-b.x,y=to.y-b.y,z=to.z-b.z,d=Math.sqrt(x*x+y*y+z*z)||1,f=Math.sqrt(x*x+z*z)||1;A[j]=BACK;A[j+SINCE]=A[j+WHEN]=time.value;A[j+NEAR]=d;A[j+FAST]=Math.max(T.v,d/2);o.played(i,false);
   if(lift){const v=T.v*.6,s=o.calm?0:(T.side??0)*A[j+SIDE];b.vx=x/d*v+z/f*s;b.vy=y/d*v+T.up*(o.calm?.45:1);b.vz=z/d*v-x/f*s;o.pass(kinds[i],b.x,b.y,b.z);}};
@@ -56,15 +59,15 @@ export function createBallGame(o:GameHost,n:number){
   if(!first){if(into<0)slide(i,b,to,into,nx,ny,nz);return;}
   const T=toss[i]=did?own:PLAIN,e=T.e??.45;kinds[i]=kind;A[j+SINCE]=t;A[j+SIDE]=turn=-turn;o.played(i,!!T.at&&did);
   /* it springs off: all of what drove it in, and more the springier and the heavier they are */if(into<0){const g=-into*Math.max((1+e)*m/(m+.35),1+.5*e);b.vx+=nx*g;b.vy+=ny*g;b.vz+=nz*g;}
-  if(T.at&&did){A[j]=HELD;holds[i]=bumps.whose;A[j+ROW]=bumps.rowOf;const c=bumps.local(b.x,b.y,b.z);A[j+CX]=c[0];A[j+CY]=c[1];A[j+CZ]=c[2];return;}
+  if(T.at&&did){A[j]=HELD;holds[i]=bumps.whose;A[j+ROW]=bumps.rowOf;const c=bumps.local(b.x,b.y,b.z);A[j+CX]=c[0];A[j+CY]=c[1];A[j+CZ]=c[2];const p=bumps.spot(T.at[0],T.at[1],T.at[2]),x=p[0]-b.x,y=p[1]-b.y,z=p[2]-b.z;A[j+TAKES]=clamp(Math.sqrt(x*x+y*y+z*z)/RUN,TAKE,T.hold!*.8);return;}
   A[j]=LOOSE;b.vy=Math.max(-.5,b.vy)+T.up*(o.calm?.45:1);const x=to.x-b.x,z=to.z-b.z,f=Math.sqrt(x*x+z*z)||1,a=o.calm?0:(T.side??0)*A[j+SIDE];b.vx+=z/f*a;b.vz-=x/f*a;};
  /** Through a shoal: it opens, a few light touches slow the ball. */
  const through=(i:number,b:Flying)=>{const j=i*N,l=o.shoals(),t=time.value;for(let k=0;k<l.length;k++){const s=l[k];if(!s.mesh.visible||!s.seek(b,0,0,0,2)||AT[3]>s.s.w+.3)continue;const first=A[j]===FLY;if(t-last[k]>AGAIN){last[k]=t;o.touch(s.s.kind,.5,i);}if(!first)return;toss[i]=TOSS[s.s.kind]??PLAIN;kinds[i]=s.s.kind;A[j]=LOOSE;A[j+SINCE]=t;A[j+SIDE]=turn=-turn;b.vx*=.6;b.vy=b.vy*.6+toss[i].up;b.vz*=.6;o.played(i,false);return;}};
  /** An animal has it: from where they met to where it holds a ball, there it stays, and off it goes. */
  const carry=(i:number,b:Flying,to:Goal,dt:number)=>{const j=i*N,T=toss[i],at=T.at!,hold=T.hold??.5,s=time.value-A[j+SINCE];if(!bumps.again(holds[i],A[j+ROW])){holds[i]=null;back(i,b,to,true);return;}
-  const e=ease(s/TAKE),B=bumps.B,f=bumps.row+(T.top?6:9),k=b.r*(1-(T.into??0));let c=bumps.spot(A[j+CX],A[j+CY],A[j+CZ]);const x=c[0],y=c[1],z=c[2];c=bumps.spot(at[0],at[1],at[2]);b.x=x+(c[0]+B[f]*k-x)*e;b.y=y+(c[1]+B[f+1]*k-y)*e;b.z=z+(c[2]+B[f+2]*k-z)*e;
-  if(T.hops&&!o.calm&&s>TAKE)b.y+=T.hops[1]*Math.abs(Math.sin(Math.PI*T.hops[0]*(s-TAKE)/(hold-TAKE)));if(!T.into)bumps.out(b,b.r);const low=place.floor(b.x,b.z)+b.r*.8;if(b.y<low)b.y=low;if(b.y>-.05)b.y=-.05;b.vx=b.vy=b.vz=0;if(!o.calm)b.turn+=dt*(s<TAKE?10:T.hops?8:0);
-  if(s>=hold){holds[i]=null;back(i,b,to,true);}};
+  const take=A[j+TAKES],e=ease(s/take),B=bumps.B,f=bumps.row+(T.top?6:9),k=b.r*(1-(T.into??0));let c=bumps.spot(A[j+CX],A[j+CY],A[j+CZ]);const x=c[0],y=c[1],z=c[2];c=bumps.spot(at[0],at[1],at[2]);b.x=x+(c[0]+B[f]*k-x)*e;b.y=y+(c[1]+B[f+1]*k-y)*e;b.z=z+(c[2]+B[f+2]*k-z)*e;
+  if(T.hops&&!o.calm&&s>take)b.y+=T.hops[1]*Math.abs(Math.sin(Math.PI*T.hops[0]*(s-take)/(hold-take)));if(!T.into)bumps.out(b,b.r);const low=place.floor(b.x,b.z)+b.r*.8;if(b.y<low)b.y=low;if(b.y>-.05)b.y=-.05;b.vx=b.vy=b.vz=0;if(!o.calm)b.turn+=dt*(s<take?12:T.hops?8:0);
+  /* its time is up, or it has swum right up to you with it */const x_=b.x-to.x,y_=b.y-to.y,z_=b.z-to.z;if(s>=hold||s>take+.12&&x_*x_+y_*y_+z_*z_<1.44){holds[i]=null;back(i,b,to,true);}};
  /** It comes to you: first the way its kind sent it, then more and more straight to where you are. */
  const come=(i:number,b:Flying,to:Goal,dt:number)=>{const j=i*N,T=toss[i],t=time.value,s=t-A[j+SINCE],x=to.x-b.x,y=to.y-.1-b.y,z=to.z-b.z,d=Math.sqrt(x*x+y*y+z*z)||1;if(s>LONGEST){A[j]=OFF;o.lost(i);return;}
   const V=A[j+FAST]*(d<3?.55+.15*d:1),k=1-Math.exp(-dt*(1.1+8*ease(s/.9))),over=T.skip&&d>2.4;b.vx+=(x/d*V+to.vx*.85-b.vx)*k;b.vz+=(z/d*V+to.vz*.85-b.vz)*k;
@@ -75,7 +78,7 @@ export function createBallGame(o:GameHost,n:number){
   shoot(i:number,b:Flying,yaw:number,pitch:number){const j=i*N,c=Math.cos(pitch),dx=Math.sin(yaw)*c,dy=Math.sin(pitch),dz=Math.cos(yaw)*c,v=Math.sqrt(b.vx*b.vx+b.vy*b.vy+b.vz*b.vz);A.fill(0,j,j+N);holds[i]=meant[i]=was[i]=ring[i]=null;toss[i]=PLAIN;kinds[i]='';A[j]=FLY;A[j+SINCE]=time.value;A[j+X]=from.x=b.x;A[j+Y]=from.y=b.y;A[j+Z]=from.z=b.z;
    const far=Math.min(AIM.far,reachOf(v*AIM.help));let best=1e9;if(bumps.seek(b.x,b.y,b.z,dx,dy,dz,far,AIM.cone,free)){best=HIT[0];A[j+MEANT]=1;meant[i]=bumps.whose;A[j+WHOM]=bumps.rowOf;A[j+ALONG]=bumps.along;for(let k=0;k<3;k++)A[j+MX+k]=HIT[1+k];}
    for(const s of o.shoals()){if(!s.mesh.visible||!s.seek(b,dx,dy,dz,far))continue;const aside=Math.max(0,AT[4]-Math.atan(s.s.w/AT[3])),w=Math.max(.1,AT[3]-s.s.w)*(1+1.6*aside/AIM.cone);if(aside>AIM.cone||w>=best||!free(AT[0],AT[1],AT[2]))continue;best=w;A[j+MEANT]=2;ring[i]=s;A[j+ALONG]=AT[5];for(let k=0;k<3;k++)A[j+MX+k]=AT[k];}
-   if(A[j+MEANT]===0)return false;const x=A[j+MX]-b.x,y=A[j+MY]-b.y,z=A[j+MZ]-b.z,k=clamp(speedFor(Math.sqrt(x*x+y*y+z*z))/(v||1),1,AIM.help);b.vx*=k;b.vy*=k;b.vz*=k;return true;},
+   if(A[j+MEANT]===0)return false;const x=A[j+MX]-b.x,y=A[j+MY]-b.y,z=A[j+MZ]-b.z,l=Math.sqrt(x*x+y*y+z*z)||1,k=clamp(speedFor(l)/(v||1),1,AIM.help),off=turnOf(b,x,y,z,l,v||1);A[j+HELP]=AIM.help/k;/* one that is close: it cannot bend that quickly on the way, so it sets off a little that way already */const over=off-.5*AIM.turn*timeFor(v*k,l);if(over>2e-3&&off<1.5)bend(b,x,y,z,l,off,over);b.vx*=k;b.vy*=k;b.vz*=k;return true;},
   /** Once a picture for each ball that is on its way, after the animals have moved (bump.ts `settle`): writes where it is and how fast it goes on. */
   step(i:number,b:Flying,to:Goal,dt:number){const j=i*N;if(A[j]===OFF||!(dt>0))return;if(A[j]===HELD)carry(i,b,to,dt);else{/* it comes out of a mouth or a shell: that one is not in its way */if(bumps.sweep(b.r,A[j+X],A[j+Y],A[j+Z],b.x,b.y,b.z)&&!(A[j]===BACK&&toss[i].into&&time.value-A[j+SINCE]<.5&&bumps.whose===was[i]&&bumps.rowOf===A[j+LAST]))met(i,b,to);else through(i,b);const m=A[j];if(m===FLY)lean(i,b,dt);else if(m===LOOSE){if(time.value-A[j+SINCE]>=(toss[i].wait??.5))back(i,b,to,false);}else if(m===BACK)come(i,b,to,dt);}
    A[j+X]=b.x;A[j+Y]=b.y;A[j+Z]=b.z;},
