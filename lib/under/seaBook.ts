@@ -10,6 +10,7 @@ import {NAMES,type SeaId} from './seaIds';
 import {credits,PAGES,PARTS,words,type Fact} from './seaPages';
 import {brief,DEEP,nearest,team,type Home} from './seaHomes';
 import type {UnderWorld} from './underWorld';
+import {folds} from './fold';
 const svg=(d:string,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const BALL=svg('<circle cx="12" cy="12" r="9"/><path d="m12 8.200 3.800 2.800-1.450 4.500h-4.700L8.200 11zM12 8.200V3.200M15.800 11l4.700-1.500M14.350 15.500l2.900 4M9.650 15.500l-2.900 4M8.200 11 3.500 9.500"/>'),PIN=svg('<path d="M12 21.500c4.500-4.700 6.800-8.300 6.800-11.400a6.800 6.800 0 0 0-13.600 0c0 3.100 2.300 6.700 6.800 11.400Z"/><circle cx="12" cy="10" r="2.300"/>'),ARROW=(turn:number)=>svg('<path d="M12 19V5M6 11l6-6 6 6"/>',2.4).replace('<svg ',`<svg style="rotate:${turn}deg" `);
 const INK='#1c4d63';
@@ -60,7 +61,7 @@ export interface SeaBook{open():void;/** The window is shut: nothing goes on beh
 export function createSeaBook(el:HTMLElement,o:{world:UnderWorld;/** The animals you have met. */seen:ReadonlySet<SeaId>;/** The pages you have looked at. */read:ReadonlySet<SeaId>;looked(id:SeaId):void;close(keys?:boolean):void;lead(to:Home):void;reduced:boolean}):SeaBook{
  const w=o.world,style=document.createElement('style');style.textContent=CSS;el.prepend(style);
  const done=el.querySelector<HTMLButtonElement>('.ud-done')!,title=el.querySelector('h2')!,head=el.querySelector('header')!;el.querySelector('footer')?.remove();
- const back=document.createElement('button');back.type='button';back.className='ud-done ub-back';back.textContent='Back';back.hidden=true;head.prepend(back);title.innerHTML='Sea book<small></small>';const count=title.querySelector('small')!;
+ const back=document.createElement('button');back.type='button';back.className='ud-done ub-back';back.hidden=true;const unfold=folds(back,'back',()=>{if(on)home(page);},()=>o.reduced);head.prepend(back);title.innerHTML='Sea book<small></small>';const count=title.querySelector('small')!;
  /** The teams, each in its order; all of them = "of 51". */
  const TEAMS=PARTS.map(p=>team(p.ids)),ALL=TEAMS.flat(),partOf=new Map<Stop,number>(TEAMS.flatMap((l,k)=>[...l,`#${k}` as Stop].map(s=>[s,k] as const)));
  /** What stands behind each animal: worked out for a whole part when it is first asked for. */const behind=new Map<SeaId,string>(),field=(id:SeaId)=>{if(!behind.has(id)){const l=TEAMS[partOf.get(id)!];fields(l).forEach((f,i)=>behind.set(l[i],f));}return behind.get(id)!;};
@@ -90,7 +91,7 @@ export function createSeaBook(el:HTMLElement,o:{world:UnderWorld;/** The animals
   write(`#${k}`,all,all?'Full team!':'Team photo',BALL+(all?P.key:`${q} of ${l.length}`),all?`Full team: ${P.name}. Football: ${P.key}.`:`Team photo: ${P.name}. ${q} of ${l.length} are in it.`,all&&l.some(fresh));const li=cards.get(`#${k}`)!.parentElement!;if(all!==(li===row.firstChild))row[all?'prepend':'append'](li);};
  /** Cards in a row: with the team photo a part has twelve cards (the deep eight), so two and four in a row leave nobody alone. While somebody is missing in the sea and one is left over on a phone, it lies down and takes the whole row. */
  const rows=()=>{const W=shelf.clientWidth-16,n=W<440?2:W<620?3:4,l=[...panels[at].querySelectorAll('li')],g=innerWidth>=1000&&innerHeight>=600?18:12;shelf.style.setProperty('--n',String(n));/* the longest line still fits */shelf.toggleAttribute('data-tight',(W-(n-1)*g)/n<156);l.forEach((e,i)=>e.toggleAttribute('data-wide',n===2&&i===l.length-1&&l.length%2===1));bar.setAttribute('aria-orientation',innerWidth>=700?'vertical':'horizontal');};
- const home=(from?:Stop|null)=>{const same=from&&partOf.get(from)===at;page=null;if(from)at=partOf.get(from)!;leaf.hidden=turns.hidden=back.hidden=true;shelf.hidden=bar.hidden=false;el.removeAttribute('data-page');leaf.replaceChildren();free(large?.c);large=null;posed='';fill();rows();shelf.scrollTop=same?down:0;if(from){const b=cards.get(from)!;b.scrollIntoView({block:'nearest'});b.focus({preventScroll:true});}void run();};
+ const home=(from?:Stop|null)=>{const same=from&&partOf.get(from)===at;page=null;if(from)at=partOf.get(from)!;leaf.hidden=turns.hidden=back.hidden=true;unfold();shelf.hidden=bar.hidden=false;el.removeAttribute('data-page');leaf.replaceChildren();free(large?.c);large=null;posed='';fill();rows();shelf.scrollTop=same?down:0;if(from){const b=cards.get(from)!;b.scrollIntoView({block:'nearest'});b.focus({preventScroll:true});}void run();};
  /** Turn to another part; from the keyboard the focus goes along. */
  const show=(k:number,focus?:'tab'|'card')=>{if(!panels[k])return;const d=panels[k],way=k-at;if(way){free(panels[at].querySelector<HTMLCanvasElement>('[data-field=team] canvas'));posed='';at=k;fill();rows();d.removeAttribute('data-turn');if(!o.reduced){d.style.setProperty('--d',String(Math.sign(way)));d.setAttribute('data-turn','');}}shelf.scrollTop=0;if(focus)(focus==='tab'?tabs[k]:cards.get(stops(k)[0])!).focus({preventScroll:true});void run();};
  // ---- a page
@@ -115,7 +116,7 @@ export function createSeaBook(el:HTMLElement,o:{world:UnderWorld;/** The animals
  let swiped=-1e9;const swipe=(e:HTMLElement,f:(way:number)=>void)=>{let x=0,y=0,finger:number|null=null;e.addEventListener('pointerdown',p=>{if(p.pointerType==='mouse')return;finger=p.pointerId;x=p.clientX;y=p.clientY;});e.addEventListener('pointercancel',()=>{finger=null;});e.addEventListener('pointerup',p=>{if(finger===null||p.pointerId!==finger)return;finger=null;const d=p.clientX-x;if(Math.abs(d)>56&&Math.abs(d)>1.7*Math.abs(p.clientY-y)){swiped=performance.now();f(d<0?1:-1);}});};
  swipe(leaf,turn);swipe(shelf,way=>show(at+way));
  shelf.addEventListener('click',e=>{const s=(e.target as Element).closest<HTMLElement>('.ub-card')?.dataset.id as Stop|undefined;if(s&&performance.now()-swiped>350){go(s);leaf.focus({preventScroll:true});}});shelf.addEventListener('scroll',()=>{if(on&&!page&&!busy)void run();},{passive:true});
- bar.addEventListener('click',e=>{const k=tabs.indexOf((e.target as Element).closest('.ub-tab') as HTMLButtonElement);if(k>=0)show(k);});back.addEventListener('click',()=>home(page));turns.addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('button');if(b)turn(Number(b.dataset.way));});
+ bar.addEventListener('click',e=>{const k=tabs.indexOf((e.target as Element).closest('.ub-tab') as HTMLButtonElement);if(k>=0)show(k);});turns.addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('button');if(b)turn(Number(b.dataset.way));});
  const fit=()=>{if(on){rows();void run();}};addEventListener('resize',fit);
  /** The sea's page stands in a tree of its own (isleRoom.ts, `shell`): the document only knows that tree, not the button in it. */
  const focused=()=>(el.getRootNode() as Document|ShadowRoot).activeElement as HTMLElement|null;
