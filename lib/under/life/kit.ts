@@ -64,18 +64,18 @@ const dist=(a:V3,b:V3)=>len(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 
 type Sink={pos:number[];nor:number[];far:number[];skin:number[];idx:number[]};
 const sink=():Sink=>({pos:[],nor:[],far:[],skin:[],idx:[]});
-function put(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean){
+function* put(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean):Generator<void,void>{
  const base=out.pos.length/3,U0=us[0],U1=us[us.length-1],e=(U1-U0)*2e-3,ev=2e-3,S=p.S,P=us.map(u=>vs.map(v=>S(u,v)));
  let vol=0;const m=S((U0+U1)/2,0),q0=S((U0+U1)/2,.5),mid=[0,1,2].map(k=>(m[k]+q0[k])/2);
  if(!p.out)for(let i=0;i+1<us.length;i++)for(let j=0;j+1<vs.length;j++){const c=[P[i][j],P[i+1][j],P[i+1][j+1],P[i][j+1]].map(q=>q.map((v,k)=>v-mid[k]));for(const [x,y,z] of [[c[0],c[1],c[2]],[c[0],c[2],c[3]]])vol+=x[0]*(y[1]*z[2]-y[2]*z[1])-x[1]*(y[0]*z[2]-y[2]*z[0])+x[2]*(y[0]*z[1]-y[1]*z[0]);}
  const o=p.out??(vol>=0?1:-1);
- us.forEach((u0,i)=>vs.forEach((v,j)=>{
+ /* a big patch (a turtle's shell) in several turns */yield;for(let i=0;i<us.length;i++){const u0=us[i];if(i&&i%6===0)yield;vs.forEach((v,j)=>{
   const q=P[i][j],u=clamp(u0,U0+e*2,U1-e*2),a=S(u-e,v),b=S(u+e,v),c=S(u,v-ev),d=S(u,v+ev),x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],X=d[0]-c[0],Y=d[1]-c[1],Z=d[2]-c[2];let nx=(y*Z-z*Y)*o,ny=(z*X-x*Z)*o,nz=(x*Y-y*X)*o;const l=len(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
   out.pos.push(...q);out.nor.push(nx,ny,nz);
   if(toFar&&p.fu&&p.fv){const at=(L:number[],w:number)=>{let k=0;while(k<L.length-2&&L[k+1]<w-1e-9)k++;return [k,clamp((w-L[k])/(L[k+1]-L[k]),0,1)] as const;},[ku,f]=at(p.fu,u0),[kv,g]=at(p.fv,v),G=p.coarse?.S??S,A=G(p.fu[ku],p.fv[kv]),B=G(p.fu[ku+1],p.fv[kv]),C=G(p.fu[ku+1],p.fv[kv+1]),D=G(p.fu[ku],p.fv[kv+1]);
    for(let k=0;k<3;k++)out.far.push((A[k]*(1-f)+B[k]*f)*(1-g)+(D[k]*(1-f)+C[k]*f)*g);}
   else out.far.push(...(toFar&&p.to?p.to:q));
-  const s=p.skin(u0,v,q);out.skin.push(p.part,s[0],s[1],s[2]);}));
+  const s=p.skin(u0,v,q);out.skin.push(p.part,s[0],s[1],s[2]);});}
  const w=vs.length,near=(m:number,n:number)=>len(out.pos[m*3]-out.pos[n*3],out.pos[m*3+1]-out.pos[n*3+1],out.pos[m*3+2]-out.pos[n*3+2])<1e-6;
  for(let i=0;i+1<us.length;i++)for(let j=0;j+1<w;j++){const a=base+i*w+j,b=a+w,c=b+1,d=a+1,t=(x:number,y:number,z:number)=>{if(!(near(x,y)||near(y,z)||near(z,x)))out.idx.push(...(o>0?[x,y,z]:[x,z,y]));};t(a,b,c);t(a,c,d);}}
 function geometry(o:Sink,g:T.BufferGeometry):T.BufferGeometry{
@@ -91,7 +91,7 @@ export const twin=(g:T.BufferGeometry)=>{const t=new T.BufferGeometry();for(cons
 export const untwin=(t:T.BufferGeometry,own:readonly string[])=>{for(const k in t.attributes)if(!own.includes(k))t.deleteAttribute(k);t.setIndex(null);t.dispose();};
 /** While set, `build` gives back empty shapes and leaves the work here, a patch a step (`ahead`). */
 let later:Generator<void,void>[]|null=null;
-function* grow(patches:Patch[],b:Built):Generator<void,void>{const n=sink(),f=sink();for(const p of patches){put(n,p,p.us,p.vs,true);yield;if(p.fu&&p.fv){put(f,p.coarse?{...p,...p.coarse}:p,p.fu,p.fv,false);yield;}}geometry(n,b.near);yield;geometry(f,b.far);}
+function* grow(patches:Patch[],b:Built):Generator<void,void>{const n=sink(),f=sink();for(const p of patches){yield* put(n,p,p.us,p.vs,true);yield;if(p.fu&&p.fv){yield* put(f,p.coarse?{...p,...p.coarse}:p,p.fu,p.fv,false);yield;}}geometry(n,b.near);yield;geometry(f,b.far);}
 export function build(patches:Patch[]):Built{const b={near:new T.BufferGeometry(),far:new T.BufferGeometry()},w=grow(patches,b);if(later)later.push(w);else whole(w);return b;}
 /** A shape before anybody asks for it, a patch a step: `once` finds it ready. */
 export function* ahead(name:string,make:()=>Built):Generator<void,void>{if(kept.has(name))return;later=[];let b:Built,l:Generator<void,void>[];try{b=make();}finally{l=later;later=null;}yield;for(const w of l){yield* w;yield;}if(!kept.has(name))kept.set(name,b);}

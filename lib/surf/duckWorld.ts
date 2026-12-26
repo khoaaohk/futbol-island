@@ -24,7 +24,9 @@ import {groundMaterial} from '../under/ground';
 import {H,HUES} from '../under/kinds';
 import {kitGeometry,kitShape} from '../under/kit';
 import {createShoal,shoalMaterial} from '../under/life/shoal';
-import {createTurtle} from '../under/life/turtle';
+import {createTurtle,turtleModel} from '../under/life/turtle';
+import {shoalModel} from '../under/life/fish';
+import {ahead as shape} from '../under/life/kit';
 import {seaPainter,type SeaPaint} from '../under/paint';
 import {Shape,dice} from '../under/shapes';
 import {LIGHT} from '../under/water';
@@ -82,7 +84,8 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
  const madeUp=()=>{const r=dice(31),out:Head[]=[];for(let i=0;i<90;i++)out.push({x:r(),z:r(),r:.4+.6*r(),c:FEW[Math.floor(r()*5)]});return out;};
 
  /** One bite each, in this order; each at most a few milliseconds on a phone: it is built while you look at the sea. */
- const STEPS:(()=>void|Promise<void>)[]=[
+ /** A piece that takes several turns: a little of it each time. */let walk:Generator<void,void>|null=null;
+ const STEPS:(()=>void|Promise<void>|Generator<void,void>)[]=[
   ()=>{belly=createBelly(U);belly.size(world.spec.H);scene.add(belly.mesh,belly.skin);gone.push(belly);},
   ()=>{const c=createClouds(U,tier===2?54:96,tier===2?11:14);scene.add(c.mesh);gone.push(c);},()=>{const d=createDeep(U);scene.add(d.mesh);gone.push(d);},
   ()=>{fizz=createFizz(U,tier===2?170:360,tier===2?60:120);veil=createVeil(U);overVeil=new T.Mesh(veil.mesh.geometry,veil.mesh.material);overVeil.frustumCulled=false;overVeil.renderOrder=99;overVeil.visible=false;overVeil.name='duck-veil-over';const copy=()=>veil!.copy(renderer);veil.mesh.onAfterRender=overVeil.onAfterRender=copy;scene.add(fizz.points,veil.mesh);world.scene.add(overVeil);gone.push(fizz,veil);},
@@ -92,6 +95,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
   ()=>{// further off: a small garden in one piece
    const s=new Shape();s.add(kitShape('brain',1),[.45,0,-.25],1,.9).add(kitShape('lettuce',1),[-.35,0,.3],0,.8);const g=new T.InstancedBufferGeometry();s.geometry(g);batch('garden',26,g,plain!);},
   // the sea's gold snappers and its blue fusiliers, each kind one ribbon laid by the graphics chip (life/shoal.ts)
+  function*(){/* the shapes of the animals, a patch at a time (a turtle at once holds up a phone); already there if you have been in the big sea */for(const k of ['snapper','fusilier'] as const)yield* shape('shoal-'+k,()=>shoalModel(k));yield* shape('turtle',turtleModel);},
   ...([['snapper',34,-7.5,-2.0,-.6,5.2,2.6,.5,.40,1.5,.40],['fusilier',30,-12,-2.6,3,7,4,-.4,.45,1.4,.36]] as const).map(([kind,n,x,y,z,rx,rz,turn,fill,speed,size])=>()=>{const m=shoalMaterial(U,kind),e=createShoal(m,{kind,x,y,z,rx,rz,ry:.3,turn,n,fill,w:.9,speed,size},[1,.8,.6][tier],tier);scene.add(e.mesh);shoals.push({e,m});gone.push(e,m);}),
   ()=>{const l=turtle=createTurtle({U,tier,n:1,at:[-7,-1.6,0],scale:.95,floor:()=>floor+.4,carry:(_i,_t,_dt,m)=>{/* it crosses ahead of you, away and over to the other side, from the moment you go under */const t=clock-began,d=side_;m.x=outward?5.2-.35*t:-6.4-.34*t;m.z=d*(outward?2.4-.3*t:2.5-.46*t);m.y=outward?-1.0:Math.max(floor+1.25,-sunk-.25)+.12*Math.sin(t*.7);m.yaw=Math.atan2(outward?-.35:-.34,-d*.46);m.pitch=-.05;m.roll=.10*d;return 1;}});scene.add(l.group);gone.push(l);},/* only the turtle: the big swimmers of the deep sea are never here */
   // last, for they wait for the graphics chip: its two small pictures, and the reef read back
@@ -143,8 +147,9 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
  const cam=new T.PerspectiveCamera(),ahead=new T.Vector3();
  return{scene,uniforms:U,get ready(){return ready;},get floor(){return floor;},get building(){return step;},
   /** Makes the next thing (no shader yet). False = all of them are there. Also used before the first picture, while its shaders are built. */
-  make(){if(step>=STEPS.length||dead)return false;if(busy)return true;
-   const r=STEPS[step++]();if(r){busy=true;void r.catch(e=>{console.warn('duck: a piece is missing',e);dead=true;}).then(()=>{busy=false;});}return true;},
+  make(){if(dead)return false;if(walk){const till=performance.now()+.7;do if(walk.next().done)walk=null;while(walk&&performance.now()<till);return true;}
+   if(step>=STEPS.length)return false;if(busy)return true;
+   const r=STEPS[step++]();if(r&&'next' in r)walk=r;else if(r){busy=true;void r.catch(e=>{console.warn('duck: a piece is missing',e);dead=true;}).then(()=>{busy=false;});}return true;},
   /**
    * Call once a picture while somebody waits for a wave: does the next piece, or up to three where they are quick (all of it has to be there when the first wave comes, about four seconds in). A piece: make a thing | ask for ONE shader (built beside the page) | draw ONE thing for
    * the first time (there a phone finishes its shader). Nothing at all while a wave is about to reach you.
