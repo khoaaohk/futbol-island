@@ -61,7 +61,7 @@ ok('the light on the water by the hour: single ripples lead to the sun and the m
  // a sand floor that comes through the water at night: blue like the water over it (it was violet: Dec 26 2026)
  for(const i of [2,9,17,19,20,21])assert(night[i][0]<=night[i][1]&&night[i][1]<night[i][2],'night '+i+' '+night[i].map(v=>+v.toFixed(3)));
  // sums that cost much and are seldom used: the window's uneven distance (eight sines) once and only inside the window, the slow noise (four) only at the deck and where a wave breaks
- {const m=f.slice(f.indexOf('void main()'));assert.equal(m.split('clearWinD(vWaterXZ').length,2);assert(m.includes('if(wm>0.){cd=clearWinD(vWaterXZ,d);'));assert(!m.includes('seaN=')&&m.split('seaNoise(vWaterXZ)').length===3);}
+ {const m=f.slice(f.indexOf('void main()'));assert.equal(m.split('clearWinD(vWaterXZ').length,2);assert(m.includes('if(wm>0.){cd=clearWinD(vWaterXZ,d);'));assert(!m.includes('seaN=')&&m.split('seaNoise(vWaterXZ)').length===3);const q=s.slice(s.indexOf('void main()'));assert(!/clearWin(Mask|D|W)\(/.test(q)&&q.includes('uClearWin.z*(1.-smoothstep('));}
  // close by no swell leans every ripple into the light (pink marble at sunset)
  assert(f.includes('sfW*=min(1.,(.04+.008*sfL)/max(length(sfW),.001));'));
  for(const x of ['float sh=min(uSf[12].z,1.)*wet*vSw2.x','mix(.45,2.*fo.a,min(uSf[12].z,1.))'])assert.equal(s.split(x).length,2,x);X.setSeaSurf('day');for(let i=0;i<9;i++)X.stepSeaSurf(.5);});
