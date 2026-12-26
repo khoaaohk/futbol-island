@@ -503,8 +503,8 @@ export class RoomCore {
    * Relay v1.2 (live feel): halfTick (between two ticks, so 10 Hz) sends a Live client its nearest LIVE_NEAR same-room friends within
    * LIVE_RANGE_M, and every tick sends a Ball client the balls it has not had (same room, within BALL_RANGE_M). A Live client gets S.Live
    * (timestamped) instead of S.Poses; an old client gets exactly the old S.Poses at 5 Hz.
-   * The grown sea (Dec 26 2026): a recipient without Cap.Sea is told Member.held instead of Member.pose. The texts are kept per ARRAY, and the two
-   * are one array wherever the old box holds the friend, so an entry's text is still built once unless a friend is far out or deep.
+   * The grown sea (Dec 26 2026): a recipient without Cap.Sea is told Member.held instead of Member.pose. The two are one
+   * array wherever the old box holds the friend, so an entry's text is still built once unless a friend is far out or deep.
    */
   private fanOut(half: boolean): void {
     const beacon = !half && ++this.beaconCount % BEACON_EVERY === 0;
