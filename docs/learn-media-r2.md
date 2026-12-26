@@ -1,6 +1,6 @@
 # /learn clips on Cloudflare R2 (Nov 3 2026)
 
-- Bucket `futbol-media` (Cloudflare account khoa0aohk@gmail.com), served by the worker in `multiplayer/media/` at
+- Bucket `futbol-media` (the owner's Cloudflare account), served by the worker in `multiplayer/media/` at
   `https://futbol-media.khoa0aohk.workers.dev` (Range support, 1-year immutable cache, CORS for futbolisland.app and localhost).
   Keys: `learn/video/<name>.mp4` (every clip in `public/learn/video`) and `masters/<name>_master.mp4` (full-quality masters, 2560 wide,
   NOT served: the worker answers 404 for `masters/`; download them with `npx wrangler r2 object get futbol-media/masters/<file> --remote`).
