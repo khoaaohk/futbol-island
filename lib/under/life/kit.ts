@@ -135,22 +135,39 @@ ${o.paint}
 /** uMelt below 0: each animal melts by its own iB.w (jellies). */
 export type LifeMaterial=ReturnType<typeof lifeMaterial>;
 
+/** What a bump does to the animals of a herd: bump.ts writes the blow, `place` carries it out, the mind reads `hit` (0 nothing .. 1 the height of its answer) and `news` (1 = hit just now; it sets it back).
+ *  A row each: 0..2 moved aside by (m) | 3..5 that fast (m/s) | 6 when it was hit (uTime) | 7 how hard 0..1 | 8 to which of its sides it was pushed (its left = 1) | 9 along its nose (forwards = 1) | 10 when it was moved last | 11 when it was last touched | 12..14 which way it was pushed (in the sea) | 15..18 where its middle was when it was last near you, and when */
+export const ROW=19;
+/** How a kind shakes: seconds its answer takes; whole turns about its long axis; rocking, turned aside, nose up and down (rad); soft as jelly 0..1; `floor`: it stands there and is never lifted, `fixed`: nor moved. */
+export type Shake={last:number;spin:number;rock:number;veer:number;nod:number;soft:number;floor:boolean;fixed:boolean};
+export type Knock={n:number;row:Float32Array;hit:Float32Array;news:Uint8Array;live:Uint8Array;way:Shake;/** Less motion: it is moved and answers, it does not tumble. */calm:boolean};
+export const knocks=(n:number):Knock=>({n,row:Float32Array.from({length:n*ROW},(_,i)=>[6,10,11,18].includes(i%ROW)?-99:0),hit:new Float32Array(n),news:new Uint8Array(n),live:new Uint8Array(n),way:{last:1.4,spin:0,rock:.2,veer:0,nod:0,soft:0,floor:false,fixed:false},calm:false});
+/** A herd's mesh carries them, so the step that finds who is near needs no list of its own. `who`: whose row belongs to the n-th of the draw (jellies change places). */
+export type Bumped=T.InstancedMesh&{knock:Knock;who:Int16Array};
 /** All animals of a kind: one draw. `put` one, then `show` once a frame: near or far shape by the nearest one's distance, hidden past `see`. */
-export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U:WaterUniforms;tier:Tier;/** How big one is (m, half). */r:number;/** Melting distance (m). */from?:number;to?:number;see?:number;/** Lives on the floor: it does not make room for the lens (the lens goes round it, cast.ts). */firm?:boolean;/** It may leave the water. */air?:boolean;/** Making room for the lens it does not go into the floor. */floor?:(x:number,z:number)=>number}){
+export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U:WaterUniforms;tier:Tier;/** How big one is (m, half). */r:number;/** Melting distance (m). */from?:number;to?:number;see?:number;/** Lives on the floor: it does not make room for the lens (the lens goes round it, cast.ts). */firm?:boolean;/** It may leave the water. */air?:boolean;/** Making room for the lens it does not go into the floor. */floor?:(x:number,z:number)=>number;/** Two draws of the same animals share what a bump did to them. */knock?:Knock}){
  const near=twin(o.built.near),far=twin(o.built.far),shy=2+o.r*.9,off=new Float32Array(o.n*3),when=new Float32Array(o.n).fill(-9);
  const iA=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4),iB=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4);for(const a of [iA,iB])a.setUsage(T.DynamicDrawUsage);for(const g of [near,far]){g.setAttribute('iA',iA);g.setAttribute('iB',iB);}
  const mesh=new T.InstancedMesh(near,o.material,o.n);mesh.name='life-'+o.name;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.boundingSphere=new T.Sphere(new T.Vector3(),1);mesh.castShadow=mesh.receiveShadow=false;
  const M=mesh.instanceMatrix.array as Float32Array,from=o.from??9,to=o.to??14,see=o.see??62;
  // nothing swims across the lens: it makes room in a soft curve, and what cannot get away in time (you race past) is small for that moment.
  // No garbage: numbers go through P, because a number handed to a function that is not compiled into its caller is wrapped up and thrown away (x, y, z, pitch, yaw, roll, size)
- const P=new Float64Array(7),part=(i:number)=>{const c=o.U.uCam.value,j=i*3,t=o.U.uTime.value,gone=t-when[i],dt=gone>.1?.1:gone>0?gone:0,fresh=gone>.5;when[i]=t;const dx=P[0]-c.x,dy=P[1]-c.y+.35,dz=P[2]-c.z,D=dx*dx+dy*dy+dz*dz;let w=0;
+ const P=new Float64Array(8),K=o.knock??knocks(o.n),who=Int16Array.from({length:o.n},(_,i)=>i),part=(i:number)=>{const c=o.U.uCam.value,j=i*3,t=o.U.uTime.value,gone=t-when[i],dt=gone>.1?.1:gone>0?gone:0,fresh=gone>.5;when[i]=t;const dx=P[0]-c.x,dy=P[1]-c.y+.35,dz=P[2]-c.z,D=dx*dx+dy*dy+dz*dz;let w=0;
   if(D<shy*shy*9){const d=Math.sqrt(D)||.01;w=(Math.sqrt(Math.sqrt(D*D+shy*shy*shy*shy))-d)/d;}else if(!off[j]&&!off[j+1]&&!off[j+2])return;const k=fresh?1:1-Math.exp(-dt*5),top=2.6*dt;
   for(let n=0;n<3;n++){let g=((n===0?dx:n===1?dy*.8:dz)*w-off[j+n])*k;if(!fresh)g=Math.min(top,Math.max(-top,g));const v=off[j+n]+g;off[j+n]=w===0&&v<1e-3&&v>-1e-3?0:v;}
   const y=P[1],lid=y>-.3?y:-.3;P[0]+=off[j];P[1]=o.air&&y>-.3?y:Math.min(y+off[j+1],Math.min(lid,-.12));P[2]+=off[j+2];/* no rare branches here: the first time one is taken the engine drops its fast version of this for all animals */if(o.floor)P[1]=Math.max(P[1],o.floor(P[0],P[2])+o.r*.2);const X=P[0]-c.x,Y=P[1]-c.y,Z=P[2]-c.z,q=Math.sqrt(X*X+Y*Y+Z*Z),m=Math.min(1,Math.max(0,(q/shy-.35)/.45));P[6]*=.15+.85*m*m*(3-2*m);},
+ /** Bumped into: pushed aside and softly back to its own way, rocking, until its answer is over. Only for those that were (`live`). */
+ shake=(k:number)=>{const j=k*ROW,R=K.row,w=K.way,t=o.U.uTime.value,s=t-R[j+6],g=t-R[j+10],dt=g>.1?.1:g>0?g:0,top=P[1];R[j+10]=t;let far=0;
+  for(let n=0;n<3;n++){const v=(R[j+3+n]-R[j+n]*5*dt)/(1+3.2*dt),x=w.fixed||w.floor&&n===1?0:R[j+n]+v*dt;R[j+3+n]=v;R[j+n]=x;far+=(x<0?-x:x)+(v<0?-v:v)*.3;P[n]+=x;}
+  if(o.floor&&!w.floor){const f=o.floor(P[0],P[2])+o.r*.25;if(P[1]<f)P[1]=f;}if(!o.air&&P[1]>-.3&&P[1]>top)P[1]=top>-.3?top:-.3;
+  if(s>=w.last||s<0){K.hit[k]=0;if(far<.02){K.live[k]=0;R.fill(0,j,j+6);}return;}
+  let up=s/.09,down=(s/w.last-.42)/.58;up=up>1?1:up;down=down<0?0:down;const e=up*up*(3-2*up)*(1-down*down*(3-2*down)),p=R[j+7],a=R[j+8],b=R[j+9];K.hit[k]=e*(.55+.45*p);if(K.calm)return;
+  /* a firm bump turns the playful ones right round; the end of a whole turn is its beginning */const T_=w.last<1.5?w.last:1.5,u=s<T_?s/T_:1,turn=w.spin&&p>.42?w.spin*6.28318530718*u*u*(3-2*u)*(a<0?-1:1):0,q=(.45+.55*p)*Math.exp(-s*2.3);
+  P[5]+=turn+w.rock*q*(a<0?-.35+.65*a:.35+.65*a)*Math.sin(s*8.6);P[4]+=w.veer*(.4+.6*p)*a*e;P[3]-=w.nod*q*(b+R[j+13]*.7)*Math.sin(s*7.4);P[7]=w.soft*q*Math.sin(s*13);},
  /** Turned as three.js does it for YXZ (first the roll, then the pitch, then the yaw), written straight into the row of matrices. */
- place=(i:number)=>{if(!o.firm)part(i);const j=i*16,s=P[6],a=Math.cos(P[3]),b=-Math.sin(P[3]),c=Math.cos(P[4]),d=Math.sin(P[4]),e=Math.cos(P[5]),f=Math.sin(P[5]);
-  M[j]=(c*e+d*f*b)*s;M[j+1]=a*f*s;M[j+2]=(c*f*b-d*e)*s;M[j+3]=0;M[j+4]=(d*e*b-c*f)*s;M[j+5]=a*e*s;M[j+6]=(d*f+c*e*b)*s;M[j+7]=0;M[j+8]=a*d*s;M[j+9]=-b*s;M[j+10]=a*c*s;M[j+11]=0;M[j+12]=P[0];M[j+13]=P[1];M[j+14]=P[2];M[j+15]=1;};
- return {mesh,material:o.material,/** For the hot loops: write P (x, y, z, pitch, yaw, roll, size), then place(i). `put` does the same with numbers handed over. */P,place,iA:iA.array as Float32Array,iB:iB.array as Float32Array,
+ place=(i:number)=>{P[7]=0;if(K.live[who[i]])shake(who[i]);if(!o.firm)part(i);const j=i*16,h=P[6]*(1-P[7]),s=P[6]*(1+P[7]*.6),a=Math.cos(P[3]),b=-Math.sin(P[3]),c=Math.cos(P[4]),d=Math.sin(P[4]),e=Math.cos(P[5]),f=Math.sin(P[5]);
+  M[j]=(c*e+d*f*b)*s;M[j+1]=a*f*s;M[j+2]=(c*f*b-d*e)*s;M[j+3]=0;M[j+4]=(d*e*b-c*f)*h;M[j+5]=a*e*h;M[j+6]=(d*f+c*e*b)*h;M[j+7]=0;M[j+8]=a*d*s;M[j+9]=-b*s;M[j+10]=a*c*s;M[j+11]=0;M[j+12]=P[0];M[j+13]=P[1];M[j+14]=P[2];M[j+15]=1;};
+ return {mesh:Object.assign(mesh,{knock:K,who}) as Bumped,material:o.material,/** What it was hit with (see `Knock`), and which row belongs to the i-th of the draw. */hit:K.hit,news:K.news,blow:K.row,who,/** For the hot loops: write P (x, y, z, pitch, yaw, roll, size), then place(i). `put` does the same with numbers handed over. */P,place,iA:iA.array as Float32Array,iB:iB.array as Float32Array,
   put(i:number,x:number,y:number,z:number,pitch:number,yaw:number,roll:number,size:number){P[0]=x;P[1]=y;P[2]=z;P[3]=pitch;P[4]=yaw;P[5]=roll;P[6]=size;place(i);},
   /** Upload and choose the shape; false = too far to be seen (nothing is uploaded or drawn). */
   show():boolean{const c=o.U.uCam.value;let d=1e9,x=0,y=0,z=0,k=0;for(let i=0;i<mesh.count;i++){const j=i*16;d=Math.min(d,len(M[j+12]-c.x,M[j+13]-c.y,M[j+14]-c.z)-o.r);x+=M[j+12];y+=M[j+13];z+=M[j+14];}x/=mesh.count;y/=mesh.count;z/=mesh.count;
