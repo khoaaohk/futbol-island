@@ -144,7 +144,7 @@ export function createLionfish(o:LifeOptions):Life{
 /** The angler: its lamp hangs still in the dark, the fish swings about behind it and looks at you. (The lamp stays at `at`, so the glow round it can stand still, cast.ts.) */
 export function createAngler(o:LifeOptions):Life{
  const tier=o.tier??0,n=1,at=o.at??[0,-5,0],size=o.scale??1.8,seed=o.seed??1,floor=o.floor??(()=>-1e3);
- const h=herd({name:'angler',built:once('angler',anglerModel),material:look(o,2),n,U:o.U,tier,r:.52*size,from:9,to:13.5,see:52,firm:true}),P=h.P;
+ const h=herd({name:'angler',floor:o.floor,built:once('angler',anglerModel),material:look(o,2),n,U:o.U,tier,r:.52*size,from:9,to:13.5,see:52,firm:true}),P=h.P;
  let yaw=hash(seed)*6.283,turn=0,q=0,lamp=.7,swing=0,heard=-9,ask=0,low=-1e3;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   if(h.news[0]){/* its lamp flutters */h.news[0]=0;heard=t;}

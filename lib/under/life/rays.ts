@@ -64,7 +64,7 @@ export function createEagleRays(o:LifeOptions&{range?:number}):Life{
    h.put(i,m.x,m.y,m.z,m.pitch,m.yaw,m.roll,size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;}h.show();}};}
 export function createStingray(o:LifeOptions&{range?:number;/** The colour of the sand it lies in (linear). */sand?:V3}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-6,0],R=o.range??6,size=o.scale??1.25,floor=o.floor??(()=>at[1]),seed=o.seed??1,sand=o.sand??[.50,.42,.29];
- const h=herd({name:'stingray',firm:true,built:once('stingray',stingrayModel),material:lifeMaterial(o.U,{name:'stingray',pose:SLIDE,paint:STING_PAINT,head:'uniform vec3 uSand;',uniforms:{uSand:{value:sand}},step:.006}),n,U:o.U,tier,r:1*size,from:8,to:13,see:44});
+ const h=herd({name:'stingray',firm:true,floor:o.floor,built:once('stingray',stingrayModel),material:lifeMaterial(o.U,{name:'stingray',pose:SLIDE,paint:STING_PAINT,head:'uniform vec3 uSand;',uniforms:{uSand:{value:sand}},step:.006}),n,U:o.U,tier,r:1*size,from:8,to:13,see:44});
  const all=Array.from({length:n},(_,i)=>{const x=at[0]+(hash(seed+i*3)-.5)*R,z=at[2]+(hash(seed+i*3+1)-.5)*R;return {m:mover(x,floor(x,z),z,hash(seed+i)*6.28),q:0,amp:0,dug:1,up:0,go:-1,tx:x,tz:z,wait:14+i*5,shake:0};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dz=p.z-m.z,d=len(dx,p.y-m.y,dz),low=floor(m.x,m.z),hit=h.hit[i];
    if(dt>0){if(h.news[i]){/* off out of the sand, away from you, in a cloud of it (bump.ts) */h.news[i]=0;const l=len(dx,0,dz)||1,a=escape(h.mesh.knock,i,m.x,m.y+.4,m.z,size,-dx/l,-dz/l),r=R*(.8+.35*h.blow[i*ROW+7]);c.go=0;c.shake=0;c.tx=m.x+Math.sin(a)*r;c.tz=m.z+Math.cos(a)*r;c.wait=0;}
