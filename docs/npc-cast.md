@@ -389,3 +389,38 @@ The clerk (Femi) and five shoppers (Yuna, Tane, Yusuf, Nadia and her son Oskar) 
 - Numbers first worn in English league matches in 1928; 1–11 traditionally by position (1 goalkeeper, 9 centre forward, 7 and 11 wingers): [Wikipedia · Squad number (association football)](https://en.wikipedia.org/wiki/Squad_number_(association_football)).
 - The 32-panel ball (12 pentagons, 20 hexagons) and its black-and-white pattern for television; the 2014 World Cup ball's six panels; leather balls absorbing water: [Wikipedia · Ball (association football)](https://en.wikipedia.org/wiki/Ball_(association_football)), [Wikipedia · Adidas Brazuca](https://en.wikipedia.org/wiki/Adidas_Brazuca) (brand named here only as a source; the lines name none).
 - Stud types by surface (firm ground moulded, soft ground screw-in, artificial turf, indoor flat soles): [Wikipedia · Football boot](https://en.wikipedia.org/wiki/Football_boot).
+
+## Teachers on the surf deck (Dec 25 2026, `lib/surf/deckTalk.ts`)
+
+Owner: "also ad npcs to the surf platform to teach about surfing and how it relates to futbol. tie in concepts about balance, patience, and things like that" and "tie in things like learning multiple sports is good for you". Four people of The Point; each thing is told as surfing first, then as the football that is the same.
+
+| Who | Where | Teaches |
+| --- | --- | --- |
+| **Keola**, an old surf coach, Ziggy's grandpa | in front of the rack of boards | the stance and the first touch, falling and getting up, whose wave it is and fair play, where surfing comes from, practice on dry land |
+| **Vasco**, a young goalkeeper who surfs | on a balance board, a second one beside it for you | the ready stance, when to go (take-off, the striker's run), breathing before a penalty, small waves first; gives the ten-second balance drill |
+| **Umi**, a wave watcher | on the east edge, feet over the water | patience, sets, reading the sea and the game, staying on your feet in a tackle, safety in the water |
+| **Ziggy**, a kid with a bag full of balls | on the bench in the shade | why several sports are good for you, rest days, players who did other sports, fun first |
+
+- **Lines**: Keola 10 openers (three of them each for its own hour), 4 for your last surf, 7 questions with a second one each, 3 challenges; Vasco 10 openers (three of them each for its own hour), 4 for your last surf, 7 questions with a second one each, 3 challenges; Umi 10 openers (three of them each for its own hour), 4 for your last surf, 7 questions with a second one each, 3 challenges; Ziggy 10 openers (three of them each for its own hour), 4 for your last surf, 7 questions with a second one each, 3 challenges. An opener is never said twice running (`npcFreshPicker.ts`).
+- **Your last surf**: back from the waves each of them says one thing about it, once, within three minutes: your first wave, the inside of a wave, a ride, or none.
+- **They use the island's own system** (`islandNpcs.add`): talk pill, tag, thoughts, reward card, the bump that slides. Their words are `NpcDefinition` fields (`fresh`, `thoughts`, `actions`), so nothing is added to the first download but the hook.
+- **The balance drill** (`lib/surf/deckBalance.ts`, `components/surf/DeckDrill.tsx`): hold the board level for ten seconds. Learning coins once ever (`explore`, id `surf-balance`).
+- Test: `tests/surf-npcs.cjs`.
+
+### Sources (read December 25, 2026)
+
+- several sports: fewer injuries, less stress and burn-out; choosing one sport can wait until late in the teens: [American Academy of Pediatrics, clinical report “Sports Specialization and Intensive Training in Young Athletes” (2016)](https://publications.aap.org/pediatrics/article-pdf/doi/10.1542/peds.2016-2148/1344770/peds_20162148.pdf)
+- rest days: 1 to 2 a week, at least 2 to 3 months off in the year; a variety of sports; fun is the first reason to play: [American Academy of Pediatrics, HealthyChildren.org, “Burnout in Young Athletes: How to Keep the Fun in Sports”](https://www.healthychildren.org/English/health-issues/injuries-emergencies/sports-injuries/Pages/Too-Much-Too-Soon-Overtraining.aspx)
+- one-leg balance is part of the football warm-up; the teams who did it had fewer injuries overall: [Soligard and others, BMJ 2008, cluster randomised trial with girls’ teams](https://pmc.ncbi.nlm.nih.gov/articles/PMC2600961)
+- Ellyse Perry: World Cups for Australia in football and cricket: [Australian Institute of Sport, speaker page](https://www.ausport.gov.au/events/2026-tid-conference/presenters/ellyse-perry)
+- Erling Haaland: handball, athletics and cross-country skiing as a boy: [GOAL, facts about Erling Haaland (his father in Dagbladet); The Wall Street Journal via To Vima](https://www.goal.com/en/lists/15-fun-facts-about-erling-haaland/bltafd1c3ba5da62deb)
+- Abby Wambach: reading the ball in the air, from rebounds in basketball: [Sports Illustrated, June 3 2015](https://www.si.com/soccer/2015/06/03/abby-wambach-usa-womens-world-cup-uswnt)
+- Sam Kerr: Australian football until she was twelve: [Australian of the Year Awards; ESPN, “Which Aussie rules football”](https://australianoftheyear.org.au/recipients/samantha-kerr)
+- Duke Kahanamoku: Olympic swimming gold, spread surfing: [Team USA Hall of Fame](https://www.teamusa.com/hall-of-fame/hall-of-fame-members/duke-kahanamoku)
+- heʻe nalu: everyone surfed, young and old, chiefs and commoners: [Kumukahi, Kamehameha Schools](https://kumukahi.org/units/na-kanaka/mauli-ola/hee-nalu)
+- sets of waves: 3 to 15 or more, the small ones lead, the largest in the middle, the number is chance: [Scientific American, a meteorologist of the National Weather Service](https://www.scientificamerican.com/article/why-do-waves-always-break)
+- the peak: who is closest has the right of way; say sorry after dropping in: [City of Gold Coast, surfing](https://www.goldcoast.qld.gov.au/Things-to-do/Gold-Coast-beaches/Surfing)
+- currents: stay calm, float, hand up and shout, never straight against it, along the beach, between the flags: [Met Office with the RNLI, “Understanding rip currents”](https://weather.metoffice.gov.uk/warnings-and-advice/seasonal-advice/travel/out-and-about/understanding-rip-currents)
+- slow breathing: in through the nose, out through the mouth, counting to five: [NHS, breathing exercises for stress](https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/)
+- falling off a board: to the side, away from it, arms over the head: [Rapture Surfcamps, “How to fall safely while surfing”](https://www.rapturecamps.com/learn-to-surf/surf-fundamentals/falling-safely)
+- regular, goofy, switch: [Red Bull, “Regular vs goofy”](https://www.redbull.com/us-en/regular-vs-goofy)

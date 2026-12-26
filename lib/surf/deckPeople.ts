@@ -12,12 +12,13 @@ import {LAMPS} from './islandLamps';
 import {DECK_CAST,deckTalkers,type Hour} from './deckTalk';
 import {BOARD_SPOT,DECK_SPOTS} from './deckSpots';
 import {createBalance,stepBalance,DRILL_LINES,DRILL_REWARD_ID,HOLD,LEVELS,type Balance} from './deckBalance';
-import {boardPose,BOARD,PLANK,plankGeometry,placePlank} from './deckBoards';
-import {createTrickPose,type TrickPose} from '../graphics/trickPose';
+import {boardPose,BOARD,drillView,PLANK,plankGeometry,placePlank} from './deckBoards';
+import {copyTrickPose,createTrickPose,type TrickPose} from '../graphics/trickPose';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
 import {comicTimeOverride} from '../graphics/comicLook';
 import {readTimeOfDay} from '../town/fishing/timeOfDay';
 import {EMOTE} from '../town/emoteReact';
+import {npcDress} from '../town/beanLooks';
 import {createLearnCoins,LEARN_COINS_EARNED} from '../town/learnCoins';
 import {creditOnce} from '../arcade/arcadeWallet';
 import {tapHaptic} from '../town/haptics';
@@ -28,8 +29,6 @@ import type {DrillHud} from '../../components/surf/DeckDrill';
 const VASCO='surf-vasco',ALIVE=30,/** m from Vasco: the buttons are fetched */CLOSE=9,SEEN_KEY='fi-surf-deck-v1';
 const smooth=(u:number)=>u<=0?0:u>=1?1:u*u*(3-2*u),wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=T.MathUtils.clamp;
 const coins=createLearnCoins({creditOnce:(id,game,amount,reason)=>creditOnce(id,game,amount,reason),notify:detail=>{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent(LEARN_COINS_EARNED,{detail}));}});
-/** Where a drill's camera stands: in front of you, the gate and the sea behind you, Vasco beside you. */
-export function drillView(aspect:number,out:{p:T.Vector3;look:T.Vector3}){const tall=aspect<1,d=tall?7.4:5.6,yaw=BOARD_SPOT.yaw-.16,x=POINT.x+BOARD_SPOT.x-(tall?.45:.9),z=POINT.z+BOARD_SPOT.z;out.p.set(x+Math.sin(yaw)*d,POINT.y+(tall?2.5:2.15),z+Math.cos(yaw)*d);out.look.set(x,POINT.y+(tall?.95:1.05),z);return out;}
 
 export type DeckPeople=ReturnType<typeof createDeckPeople>;
 export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;place:T.Group;mat:T.Material;still:{readonly matches:boolean}}){
@@ -40,9 +39,9 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
  const planks=[0,1].map(i=>{const m=new T.Mesh(plankGeometry(i),o.mat);m.name='surf-board-'+i;m.castShadow=true;m.matrixAutoUpdate=false;o.place.add(m);return m;}),tilts=[0,BOARD.rest];
  const lay=()=>{placePlank(planks[0],DECK_SPOTS[VASCO],tilts[0]);placePlank(planks[1],BOARD_SPOT,tilts[1]);};lay();
  const roots:T.Object3D[]=[];let t=Math.random()*9,lamp=-1,cheer=0,last=0;
- function make(){const d=queue.shift()!,e=npcs.add(d);made.push(e);by.set(d.id,e);roots.push(e.rig.root);
+ function make(){const d=queue.shift()!,e=npcs.add(d),k=npcDress(d),own=DECK_CAST.find(c=>c.id===d.id)!.dress;e.rig.setBeanLook({...k.look,...own.look},{...k.outfit,...own.outfit});made.push(e);by.set(d.id,e);roots.push(e.rig.root);
   if(d.id===VASCO){e.seat=boardPose(createTrickPose(),0,0,1);e.worker=true;}
-  if(e.seat){const keep=createTrickPose();Object.assign(keep,structuredClone(e.seat));rest.set(d.id,keep);}lamp=-1;}
+  if(e.seat)rest.set(d.id,copyTrickPose(createTrickPose(),e.seat));lamp=-1;}
  /* the lamps' light on a body: the bean's paint takes it as its own glow, a little warm, more near a lamp */
  const NIGHT=new T.Color(1,.66,.32);function light(){const n=clamp((1-(WATER_UNIFORMS.uWaterNight.value as T.Vector3).y)/.225-1,0,1);if(Math.abs(n-lamp)<.02)return;lamp=n;
   for(const e of made){const s=DECK_SPOTS[e.id];let sum=0;for(const l of LAMPS)sum+=l.k/(1+1.05*((s.x-l.at[0])**2+(1.1-l.at[1])**2+(s.z-l.at[2])**2));const k=n*(.05+.16*Math.min(1,sum*1.6));
@@ -55,11 +54,11 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
    if(!still.matches){const w=id==='surf-ziggy'?3.4:1.5;for(let i=0;i<2;i++){const a=Math.sin(t*w+i*Math.PI*(id==='surf-ziggy'?1:.82));e.seat.legs[i].z=r.legs[i].z+a*swing;e.seat.legs[i].y=r.legs[i].y+(1-Math.cos(a))*swing*.6;}e.seat.torsoPitch=r.torsoPitch+Math.sin(t*1.1+swing*9)*.018;}
    e.seatHeld=0;eyes(e,p,DECK_SPOTS[id].yaw,swing*30,still.matches?1:dt);}}
  // --- the drill
- let phase:'off'|'in'|'ready'|'run'|'won'|'fell'|'out'='off',u=0,hud:DrillHud|null=null,game:Balance|null=null,level=1,after=0,seed=Date.now()%9973,from={x:0,z:0},fromYaw=0,gone=false,css:HTMLStyleElement|null=null,wins=0,tilt=0,sink=0;
+ let phase:'off'|'in'|'ready'|'run'|'won'|'fell'|'out'='off',u=0,hud:DrillHud|null=null,game:Balance|null=null,level=1,after=0,seed=Date.now()%9973,from={x:0,z:0},fromYaw=0,gone=false,starting=false,css:HTMLStyleElement|null=null,wins=0,tilt=0,sink=0;
  const pose=createTrickPose(),view={p:new T.Vector3(),look:new T.Vector3()},cam=new T.PerspectiveCamera(),hand={v:0},rnd=(l:readonly string[],n:number)=>l[n%l.length];let falls=0;
  type Hud=typeof import('../../components/surf/DeckDrill');let hudCode:Promise<Hud|null>|null=null;const fetchHud=()=>hudCode??=import('../../components/surf/DeckDrill').then(m=>m,()=>{hudCode=null;return null;});
- async function start(){if(phase!=='off'||gone||!ports.sea)return;phase='in';u=0;const m=await fetchHud();if(gone||!m){phase='off';return;}
-  const at=ports.sea.at,body=ports.people?.()[0];from={x:at.x,z:at.z};fromYaw=body?.rotation.y??0;slot.i=1;ports.onOpen();level=1;wins=0;tilt=tilts[1]/1;sink=0;hand.v=0;
+ async function start(){if(phase!=='off'||starting||gone||!ports.sea)return;starting=true;const m=await fetchHud();starting=false;if(gone||!m)return;
+  const at=ports.sea.at,body=ports.people?.()[0];from={x:at.x,z:at.z};fromYaw=body?.rotation.y??0;phase='in';u=0;slot.i=1;ports.onOpen();level=1;wins=0;sink=0;hand.v=0;
   document.querySelector('.town-app')?.classList.add('room-inpage-inside');css=document.createElement('style');css.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]),.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(css);
   hud=m.mountDrill({hold:HOLD,push:v=>{hand.v=v;if(v&&phase==='ready')begin();},again,leave,lines:DRILL_LINES});hud.show('in');ports.sea.wake();}
  function begin(){game=createBalance(++seed,level);game.tilt=tilt;phase='run';after=0;hud?.show('run');}
@@ -76,7 +75,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
   else if(phase==='ready'){tilt+=((cut?0:Math.sin(t*1.3)*.16)-tilt)*(1-Math.exp(-dt*4));hud?.set(tilt,0);}
   else if(phase==='won'){tilt+=(0-tilt)*(1-Math.exp(-dt*5));hud?.set(tilt,HOLD);}
   else if(phase==='out')tilt+=(BOARD.rest-tilt)*(1-Math.exp(-dt*8));
-  sink+=((phase==='fell'||phase==='out'?1:0)-sink)*(1-Math.exp(-dt*9));tilts[1]=phase==='in'?tilt*(1-w):tilt;if(phase==='in')tilt=tilts[1];
+  sink+=((phase==='fell'||phase==='out'?1:0)-sink)*(1-Math.exp(-dt*9));if(phase==='in')tilt=BOARD.rest*(1-w);tilts[1]=tilt;
   if(body){const s=body.scale.y||1,up=w*(1-sink),bx=POINT.x+BOARD_SPOT.x,bz=POINT.z+BOARD_SPOT.z,sin=Math.sin(BOARD_SPOT.yaw),cos=Math.cos(BOARD_SPOT.yaw);
    boardPose(pose,phase==='fell'?tilt*(1-sink):tilt,PLANK.top*up/s,1/s,phase==='won'&&!cut?smooth(Math.min(after*4,(2-after)*2)):0);pose.w=phase==='fell'?1-.55*sink:w*(phase==='out'?1-sink:1);slot.t=pose;
    /* on the way: from where you stood to the board; after a fall one step to the low side; at the end one step to the front, where nothing stands */

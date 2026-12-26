@@ -6,7 +6,7 @@
 .plate{position:absolute;z-index:1;left:50%;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 58px);translate:-50% 0;box-sizing:border-box;width:min(380px,calc(100% - 32px));padding:16px 18px 18px;border-radius:22px;background:#fff1d3;text-align:center;pointer-events:none;animation:in .2s ease-out}
 .title{margin:0;font:inherit;font-size:24px;line-height:1.15;font-weight:900;text-wrap:balance}
 .clock{margin:0;font-size:18px;line-height:1;font-weight:700}
-.clock b{display:inline-block;min-width:2.1em;font-size:44px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums;text-align:right}
+.clock b{display:inline-block;min-width:2.3em;font-size:44px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums;text-align:right}
 /* a spirit level: the ball rolls to the low side */
 .glass{position:relative;height:46px;margin:14px 0 12px;border-radius:23px;background:#244d40;overflow:hidden}
 .glass i{position:absolute;top:0;bottom:0;left:50%;width:34%;translate:-50% 0;background:#8fd3a0}

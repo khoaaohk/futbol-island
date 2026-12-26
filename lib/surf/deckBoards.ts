@@ -5,7 +5,7 @@
 import * as T from 'three';
 import {Parts} from './islandLook';
 import {POINT} from './islandArea';
-import {BOARD_ROLLER,BOARD_SPOT,DECK_SPOTS,type DeckSpot} from './deckSpots';
+import {BOARD_ROLLER,BOARD_SPOT} from './deckSpots';
 import type {TrickPose} from '../graphics/trickPose';
 /** m: half the plank's length, how thick, its top when level over the deck. */
 export const PLANK={half:.56,thick:.05,deep:.34,top:BOARD_ROLLER*2+.05} as const;
@@ -19,4 +19,5 @@ export function placePlank(m:T.Object3D,s:{x:number;z:number;yaw:number},tilt:nu
 /** The rider: knees soft, hips over the roller, the chest leans to the high side, the arms out. `lift` = m the soles stand over the root's ground, `size` = 1 / the body's own scale, `joy` 0..1 = both arms up. */
 export function boardPose(p:TrickPose,tilt:number,lift:number,size:number,joy=0){const a=tilt*BOARD.angle,s=Math.sin(a),low=Math.abs(tilt);p.w=1;p.pelvisY=lift+.755-.07*low+joy*.05;p.pelvisZ=-.05;p.pelvisPitch=.12*(1-joy);p.pelvisYaw=0;p.pelvisRoll=tilt*.1;p.torsoPitch=.2*(1-joy);p.torsoRoll=tilt*.2;p.torsoYaw=tilt*.08;p.headPitch=-.14;
  for(let i=0;i<2;i++){const q=i?1:-1,l=p.legs[i],r=p.arms[i];l.x=q*BOARD.feet*size;l.y=.075+lift-q*s*BOARD.feet*size;l.z=0;l.toe=0;l.w=1;r.sx=-.12-joy*.1;r.sz=1.22+q*tilt*.62+joy*1.35;r.el=-.3-joy*.1;r.w=1;}return p;}
-export const BOARDS:readonly DeckSpot[]=[DECK_SPOTS['surf-vasco'],{...BOARD_SPOT,lift:0}];
+/** Where the drill's camera stands: before you and a little to the east, so that Vasco balances over your shoulder and not cut in half at the edge of a phone. */
+export function drillView(aspect:number,out:{p:T.Vector3;look:T.Vector3}){const tall=aspect<1,d=tall?8:5.7,yaw=.92,left=tall?.32:.75,x=POINT.x+BOARD_SPOT.x-Math.cos(yaw)*left,z=POINT.z+BOARD_SPOT.z+Math.sin(yaw)*left;out.p.set(x+Math.sin(yaw)*d,POINT.y+(tall?2.5:2.1),z+Math.cos(yaw)*d);out.look.set(x,POINT.y+(tall?1.05:1.42),z);return out;}

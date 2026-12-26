@@ -13,6 +13,7 @@
 import type {NpcDefinition} from '../town/npcDialogues';
 import type {NpcChallenge,NpcFresh} from '../town/npcFreshTypes';
 import type {NpcLookOverride} from '../town/beanLooks';
+import type {BeanLook,Outfit} from '../graphics/beanLook';
 import type {Visit} from './islandSeam';
 import {DECK_SPOTS} from './deckSpots';
 import {POINT} from './islandArea';
@@ -20,21 +21,23 @@ import {POINT} from './islandArea';
 type Topic={id:string;question:string;answer:string;followUp:{question:string;answer:string}};
 export type Hour='day'|'sunset'|'night';
 export type SurfNews='first'|'tube'|'rode'|'none';
-export type DeckPerson={id:string;name:string;role:string;pursuit:string;persona:string;character:'female'|'male';face:'light'|'warm'|'deep';clothing:'classic'|'coast'|'sunset';body?:'balanced'|'strong'|'slim';age?:'kid'|'teen'|'adult'|'elder';look:NpcLookOverride;
+export type DeckPerson={id:string;name:string;role:string;pursuit:string;persona:string;character:'female'|'male';face:'light'|'warm'|'deep';clothing:'classic'|'coast'|'sunset';body?:'balanced'|'strong'|'slim';age?:'kid'|'teen'|'adult'|'elder';look:NpcLookOverride;/** their own colours, over what the island would pick; bare feet = socks and boots as the body */dress:{look:Partial<BeanLook>;outfit:Partial<Outfit>};
  greeting:string;lines:string[];/** one more line while the light is so */hour:Record<Hour,string>;/** the first words after you come back from the waves */surf:Record<SurfNews,string>;topics:Topic[];challenges:NpcChallenge[];returning:string[];/** said to themselves as you pass, and when alone */near:string[];idle:string[]};
+const bare=(body:string,more:Partial<Outfit>):Partial<Outfit>=>({...more,socks:body,socks2:body,boots:body});
 const T=(id:string,question:string,answer:string,q:string,a:string):Topic=>({id,question,answer,followUp:{question:q,answer:a}});
 const C=(id:string,prompt:string,options:[string,string,string],correct:0|1|2,right:string,wrong:string):NpcChallenge=>({id,prompt,options,correct,right,wrong});
 
 export const DECK_CAST:readonly DeckPerson[]=[
  {id:'surf-keola',name:'Keola',role:'Surf coach at The Point',pursuit:'MINDING THE BOARDS',persona:'Has taught half the island to stand on a board, plays walking football on Sundays, and is Ziggy’s grandpa.',
-  character:'male',face:'deep',clothing:'coast',body:'strong',age:'elder',look:{skin:5,hair:'bun',hairColor:'#e8e4da',headwear:'none',build:'wide',top:'#1f8f8a'},
+  character:'male',face:'deep',clothing:'coast',body:'strong',age:'elder',look:{skin:5,hair:'bun',hairColor:'#e8e4da',headwear:'none',build:'wide',top:'#1f8f8a'},dress:{look:{body:'#d79a62',eyes:'happy',mouth:'smile'},outfit:bare('#d79a62',{shirt:'#1f8f8a',shirt2:'#fff2cd',shorts:'#f2dfae'})},
   greeting:'Welcome to The Point! I teach surfing here, and I borrow half my lessons from football. Want to hear what the two have in common?',
   lines:[
    'Feel how the deck moves? Bend your knees a little. There. You have started already.',
    'I still play football on Sundays. The walking kind! Nobody may run, so everybody has to think.',
    'Every board on this rack has thrown me in the sea at least once. We are still good friends.',
    'A good surfer and a good midfielder look the same from here: low, calm and looking around.',
-   'Start on a long, wide board. It forgives you, the way a good team-mate forgives a bad pass.'],
+   'Start on a long, wide board. It forgives you, the way a good team-mate forgives a bad pass.',
+   'If you can wait for a wave, you can wait for a pass. It is the same muscle.'],
   hour:{day:'Good light and clean water. A fine day to fall in a few times.',sunset:'The sun goes down and nobody hurries. The best hour to try one thing slowly.',night:'At night I count the boards and tell stories. Rest is part of training too.'},
   surf:{first:'I saw it! Your first wave! Keep that feeling. It is the same one as your first goal.',tube:'You went inside the wave and came out again! You stayed low. I could tell from here.',rode:'Nice ride! Now tell me: were your knees bent, or was it luck? Next time, do it on purpose.',none:'The sea said no today? It says that to me all the time. Shake the water off and ask again.'},
   topics:[
@@ -54,14 +57,15 @@ export const DECK_CAST:readonly DeckPerson[]=[
   idle:['Wax, wait, wave. In that order.','Walking football on Sunday. No running!','Ziggy left sand in the wax again.','The sea keeps no score.']},
 
  {id:'surf-vasco',name:'Vasco',role:'Goalkeeper who surfs',pursuit:'KEEPING HIS BALANCE',persona:'Keeps goal on Saturdays, surfs on Sundays, and trains for both on a balance board.',
-  character:'male',face:'warm',clothing:'classic',body:'slim',age:'teen',look:{skin:3,hair:'curls',hairColor:'#3a2a22',headwear:'none',build:'tall',top:'#c6dc3c'},
+  character:'male',face:'warm',clothing:'classic',body:'slim',age:'teen',look:{skin:3,hair:'curls',hairColor:'#3a2a22',headwear:'none',build:'tall',top:'#d3e04a'},dress:{look:{body:'#6cc0ee',eyes:'dots',mouth:'o',gloves:'#ff7a3c'},outfit:bare('#6cc0ee',{kind:'kit',shirt:'#d3e04a',shirt2:'#23315e',shorts:'#23315e',number:1})},
   greeting:'Hey! I keep goal on Saturdays and surf on Sundays. Both days I mostly try not to fall over. Want a go on the balance board?',
   lines:[
    'Don’t make me laugh, I’m balancing. Okay, you can make me laugh a little.',
    'Keepers and surfers do a lot of waiting. Then it all happens in one second.',
    'My gloves and salt water are not friends. I bring them anyway. Once a keeper, always a keeper.',
    'Watch my knees. If they stop bending, I stop standing.',
-   'I let in three goals and fell off five waves last weekend. I learned eight things.'],
+   'I let in three goals and fell off five waves last weekend. I learned eight things.',
+   'Small steps, soft landings. That goes for boards and for my six-yard box.'],
   hour:{day:'Bright day, no excuses. Can you hold it for ten seconds?',sunset:'Low sun, long shadows. That is when a high ball is hardest to see, so I practise now.',night:'Night training! In the dark I have to feel the board, not look at it.'},
   surf:{first:'That was your first wave! I shouted so loud that Umi had to start counting again.',tube:'You were in the tunnel! It is like catching a cross in a crowd. Loud, wet, then suddenly quiet.',rode:'I saw you ride! Good timing. You stood up when the wave pushed, not before.',none:'No wave today? I have matches like that. Two breaths, then back on the board.'},
   topics:[
@@ -81,14 +85,15 @@ export const DECK_CAST:readonly DeckPerson[]=[
   idle:['Penalty on Saturday. One breath.','Knees, do your job.','A wave is a cross you can ride.','My coach would laugh at this.']},
 
  {id:'surf-umi',name:'Umi',role:'Wave watcher',pursuit:'WAITING FOR THE RIGHT ONE',persona:'Sits on the edge of the deck with bare feet over the water and never takes the first wave.',
-  character:'female',face:'light',clothing:'sunset',age:'adult',look:{skin:2,hair:'long',hairColor:'#2b2a33',headwear:'bucket',headwearColor:'#f3dfae',build:'short',top:'#ee7b52'},
+  character:'female',face:'light',clothing:'sunset',age:'adult',look:{skin:2,hair:'long',hairColor:'#2b2a33',headwear:'none',build:'regular',top:'#e8674f'},dress:{look:{body:'#ffc48a',eyes:'sleepy',mouth:'smile'},outfit:bare('#ffc48a',{shirt:'#e8674f',shirt2:'#fff2cd',shorts:'#35507a'})},
   greeting:'Shh. The big ones are still coming. Sit with me? I count waves the way a midfielder counts players.',
   lines:[
    'One small, two small, three… no. Not yet.',
    'People think I am doing nothing. I am choosing.',
    'The sea never makes the same wave twice, and no two passes are the same. So I keep looking.',
    'If you hurry, you see one wave. If you wait, you see the whole sea.',
-   'My feet are in no rush. My eyes are busy.'],
+   'My feet are in no rush. My eyes are busy.',
+   'A gap in the waves is like a gap in the defence. It never stays open for long.'],
   hour:{day:'You can see far today. Look for the dark lines. Those are waves that have not arrived yet.',sunset:'When the sun is low, every wave gets a gold edge. Choosing is harder now.',night:'At night I listen instead. The big ones hum before they come.'},
   surf:{first:'Your first one. I counted it. It was wave number forty-one, and it was yours.',tube:'You were inside it. For a moment I could not see you at all. Then, there you were.',rode:'You let some go, and then you took a good one. That is the whole secret.',none:'You came back without a wave. Good. You did not take a bad one.'},
   topics:[
@@ -108,14 +113,15 @@ export const DECK_CAST:readonly DeckPerson[]=[
   idle:['Thirty-eight. Thirty-nine.','The gap opens if you let it.','No hurry. The sea has all day.','A good pass is worth the wait.']},
 
  {id:'surf-ziggy',name:'Ziggy',role:'Plays every sport there is',pursuit:'CHOOSING THE NEXT SPORT',persona:'Eight years old, Keola’s grandchild, with a bag full of balls and a different sport for every day of the week.',
-  character:'female',face:'deep',clothing:'classic',age:'kid',look:{skin:6,hair:'puffs',hairColor:'#2a1d18',headwear:'headband',headwearColor:'#2f9fc4',build:'short',top:'#f0c04e'},
+  character:'female',face:'deep',clothing:'classic',age:'kid',look:{skin:6,hair:'puffs',hairColor:'#2a1d18',headwear:'headband',headwearColor:'#2f9fc4',build:'short',top:'#f0c04e'},dress:{look:{body:'#b795ec',eyes:'ovals',mouth:'grin'},outfit:{shirt:'#f0c04e',shirt2:'#294f43',shorts:'#294f43',socks:'#ffffff',socks2:'#ee7b52',boots:'#2f9fc4',number:4}},
   greeting:'Hi! Monday football, Wednesday swimming, Friday basketball, and SURFING at the weekend. My bag is bigger than me! What do you play?',
   lines:[
    'Guess what is in my bag. Nope! Guess again. It is everything.',
    'My football coach says I turn like a surfer. Grandpa says I stand like a footballer. Ha!',
    'I am not the best at any of them. I am the happiest at all of them.',
    'Today I learned a new thing and sat down in the sea. Good day!',
-   'Rule one of my bag: there is always a ball in it.'],
+   'Rule one of my bag: there is always a ball in it.',
+   'On Tuesdays I do nothing at all. It is my second favourite sport.'],
   hour:{day:'The sun is up! That makes three sports before dinner.',sunset:'One more game before dark! That is what I always say. Then I say it again.',night:'Grandpa Keola says ten more minutes. He said that an hour ago.'},
   surf:{first:'YOUR FIRST WAVE! Quick, which foot was in front? Remember it for ever!',tube:'You were INSIDE a wave. I am going to tell everybody at swimming.',rode:'You did it! Are your legs like jelly? Mine always are. That is how you know they worked.',none:'No wave? I missed eleven shots at basketball on Friday. Then the twelfth went in!'},
   topics:[
