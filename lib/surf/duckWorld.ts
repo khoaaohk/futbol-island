@@ -14,7 +14,7 @@ import type {SurfWorld} from './surfWorld';
 import type {SurfUniforms} from './surfLight';
 import type {RideSim} from './rideSim';
 import {floorOf} from './duckSim';
-import {createBelly,createClouds,createDeep,createFizz,createVeil,duckUniforms,setDuckMood} from './duckWater';
+import {createBelly,createClouds,createDeep,createFizz,createVeil,duckUniforms,setDuckMood,type DuckUniforms} from './duckWater';
 import {SHOT_MOOD,hourOf,sunny} from './duckLight';
 import {REEF_TILE} from './surfPaint';
 import {peelZ} from './waveShape';
@@ -27,7 +27,7 @@ import {createShoal,shoalMaterial} from '../under/life/shoal';
 import {createTurtle} from '../under/life/turtle';
 import {seaPainter,type SeaPaint} from '../under/paint';
 import {Shape,dice} from '../under/shapes';
-import {FINISH,LIGHT} from '../under/water';
+import {LIGHT} from '../under/water';
 type State=RideSim['state'];
 /** The big sea's paints for its corals: a painted head's standing twin wears the nearest of them. `FEW` = for those nobody painted. */
 const RGB=(i:number)=>{const c=new T.Color(HUES[i]);return[c.r,c.g,c.b] as [number,number,number];},CORAL=[H.red,H.orange,H.gold,H.pink,H.lilac,H.violet,H.rose,H.peach].map(RGB),FEW=[H.red,H.orange,H.violet,H.gold,H.pink].map(RGB),GRASS=[RGB(H.lime),RGB(H.kelp)] as const;
@@ -50,6 +50,14 @@ export const hill=(x:number,z:number)=>{const w=z+.9*Math.sin(x*.21+.6),a=Math.a
 /** Where the living crust lies: on the ridges, and where the reef falls away to the open sea. 0..1 */
 const reefAt=(x:number,z:number)=>{const y=hill(x,z);return Math.max(soft(.24,.60,y),soft(-.7,-1.5,y));};
 
+/** The ground is the big sea's own floor (lib/under/ground.ts): its sand, its living crust on the ridges. The net is fine where you are, wide and coarse to where the water has swallowed it. */
+export function floorShape(){const g=new T.PlaneGeometry(2,2,36,30);g.rotateX(-Math.PI/2);g.deleteAttribute('uv');const p=g.getAttribute('position'),n=p.count,byte=(name:string)=>{const a=new Uint8Array(n*4);g.setAttribute(name,new T.BufferAttribute(a,4,true));return a;},G=byte('aG'),L=byte('aL'),A=byte('aC'),B=byte('aD'),bend=(k:number,far:number)=>k*10+Math.sign(k)*(far-10)*Math.pow(Math.abs(k),2.5);
+ for(let i=0;i<n;i++){const x=-4+bend(p.getX(i),p.getX(i)<0?46:18),z=bend(p.getZ(i),46),y=hill(x,z);p.setXYZ(i,x,y,z);G[i*4+1]=255*reefAt(x,z);G[i*4+2]=70*soft(.02,.3,y)*(1-soft(.3,.7,y));L.set([...SAND,0],i*4);A.set([...CRUSTS[0],0],i*4);B.set([...CRUSTS[1],85],i*4);}g.computeVertexNormals();return g;}
+/** Its two things of its own: soft shade where a coral meets the sand, and the surfer's, thrown down along the light (vNetQ.xy = the place where the light over it comes in at the surface; uUnder: that place for the surfer, and which way the board lies);
+ *  and the reef you saw from above, painted on it, but only from eight metres on: before that the corals stand. */
+export const floorPaint=(U:DuckUniforms)=>groundMaterial(U,0,'near',{head:`uniform sampler2D uShadeMap;uniform vec2 uShadeAt;uniform vec3 uReefAt;uniform vec4 uUnder;float shaded(vec3 p){vec2 w=vNetQ.xy-uUnder.xy,e=vec2(dot(w,uUnder.zw),dot(w,vec2(-uUnder.w,uUnder.z))*2.27);return(1.-texture2D(uShadeMap,(p.xz-uShadeAt)/${SHADE}.+.5).r)*(1.-.62*exp(-dot(e,e)));}`,
+ shade:'shaded(vP)',top:'texture2D(uReefTop,(q+uReefAt.xy)*uReefAt.z)',show:'smoothstep(8.,17.,distance(vP,uCam))'});
+
 export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2}={}){
  const scene=new T.Scene(),renderer=world.renderer,tier=o.tier??world.tier;scene.name='duck';
  let surf:SurfUniforms|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uWaveTab&&k.uniforms.uFlow)surf=k.uniforms as unknown as SurfUniforms;});
@@ -58,7 +66,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
  const gone:{dispose():void}[]=[],field=new T.Group();scene.add(field);
  let paint:SeaPaint|null=null,painter:ReturnType<typeof seaPainter>|null=null,heads:Head[]|null=null,ready=false,busy=false,dead=false,step=0,sky='',ax=0,az=0,clock=0,puff=0,floor=-4,turtle:ReturnType<typeof createTurtle>|null=null,/* when this dive began, which way the wave breaks, how deep you are; the last picture's moment */began=0,side_=1,sunk=1,drawn=0,dives=0;
  let belly:ReturnType<typeof createBelly>|null=null,fizz:ReturnType<typeof createFizz>|null=null,veil:ReturnType<typeof createVeil>|null=null,overVeil:T.Mesh|null=null,ground:T.Mesh|null=null;
- const dark=new Uint8Array(TEXELS*TEXELS),shade=new T.DataTexture(dark,TEXELS,TEXELS,T.RedFormat);shade.minFilter=shade.magFilter=T.LinearFilter;U.uShadeMap.value=shade;gone.push(shade);const shadeAt=new T.Vector2();(U as Record<string,unknown>).uShadeAt={value:shadeAt};const under_=new T.Vector4();(U as Record<string,unknown>).uUnder={value:under_};
+ const dark=new Uint8Array(TEXELS*TEXELS),shade=new T.DataTexture(dark,TEXELS,TEXELS,T.RedFormat);shade.minFilter=shade.magFilter=T.LinearFilter;U.uShadeMap.value=shade;gone.push(shade);const shadeAt=U.uShadeAt.value;
  const plants:Record<string,Batch>={},shoals:{e:ReturnType<typeof createShoal>;m:ReturnType<typeof shoalMaterial>}[]=[];let plain:T.ShaderMaterial|null=null,lace:T.ShaderMaterial|null=null;
  const batch=(name:string,max:number,geo:T.InstancedBufferGeometry,m:T.Material)=>{for(const [n,s,b] of [['iP',4,0],['iR',4,0],['iA',4,1],['iB',4,1]] as const)geo.setAttribute(n,b?new T.InstancedBufferAttribute(new Uint8Array(max*s),s,true):new T.InstancedBufferAttribute(new Float32Array(max*s),s));geo.instanceCount=1;const mesh=new T.Mesh(geo,m);mesh.frustumCulled=false;mesh.name='duck-'+name;field.add(mesh);plants[name]={mesh,geo,max,n:0};gone.push(geo);};
  const kit=(id:'table'|'stag'|'brain'|'lettuce'|'fan'|'bouquet'|'grass',max:number)=>{const g=new T.InstancedBufferGeometry();kitGeometry(id,0,g);batch(id,max,g,id==='fan'?lace!:plain!);};
@@ -78,12 +86,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
   ()=>{belly=createBelly(U);belly.size(world.spec.H);scene.add(belly.mesh,belly.skin);gone.push(belly);},
   ()=>{const c=createClouds(U,tier===2?54:96,tier===2?11:14);scene.add(c.mesh);gone.push(c);},()=>{const d=createDeep(U);scene.add(d.mesh);gone.push(d);},
   ()=>{fizz=createFizz(U,tier===2?170:360,tier===2?60:120);veil=createVeil(U);overVeil=new T.Mesh(veil.mesh.geometry,veil.mesh.material);overVeil.frustumCulled=false;overVeil.renderOrder=99;overVeil.visible=false;overVeil.name='duck-veil-over';const copy=()=>veil!.copy(renderer);veil.mesh.onAfterRender=overVeil.onAfterRender=copy;scene.add(fizz.points,veil.mesh);world.scene.add(overVeil);gone.push(fizz,veil);},
-  ()=>{// the ground: the big sea's own floor (lib/under/ground.ts): its sand, its living crust on the ridges. Fine where you are, wide and coarse to where the water has swallowed it
-   const g=new T.PlaneGeometry(2,2,36,30);g.rotateX(-Math.PI/2);g.deleteAttribute('uv');const p=g.getAttribute('position'),n=p.count,byte=(name:string)=>{const a=new Uint8Array(n*4);g.setAttribute(name,new T.BufferAttribute(a,4,true));return a;},G=byte('aG'),L=byte('aL'),A=byte('aC'),B=byte('aD'),bend=(k:number,far:number)=>k*10+Math.sign(k)*(far-10)*Math.pow(Math.abs(k),2.5);
-   for(let i=0;i<n;i++){const x=-4+bend(p.getX(i),p.getX(i)<0?46:18),z=bend(p.getZ(i),46),y=hill(x,z);p.setXYZ(i,x,y,z);G[i*4+1]=255*reefAt(x,z);G[i*4+2]=70*soft(.02,.3,y)*(1-soft(.3,.7,y));L.set([...SAND,0],i*4);A.set([...CRUSTS[0],0],i*4);B.set([...CRUSTS[1],85],i*4);}g.computeVertexNormals();
-   // soft shade where a coral meets the sand, and the surfer's own, thrown down along the light (vNetQ.xy = the place where the light over it comes in at the surface; `draw` writes uUnder: that place for the surfer, and which way the board lies)
-   const m=groundMaterial(U,0,'near',{head:`uniform sampler2D uShadeMap;uniform vec2 uShadeAt;uniform vec3 uReefAt;uniform vec4 uUnder;float shaded(vec3 p){vec2 w=vNetQ.xy-uUnder.xy,e=vec2(dot(w,uUnder.zw),dot(w,vec2(-uUnder.w,uUnder.z))*2.27);return(1.-texture2D(uShadeMap,(p.xz-uShadeAt)/${SHADE}.+.5).r)*(1.-.62*exp(-dot(e,e)));}`,
-    shade:'shaded(vP)',top:'texture2D(uReefTop,(q+uReefAt.xy)*uReefAt.z)',show:'smoothstep(8.,17.,distance(vP,uCam))'});ground=new T.Mesh(g,m);ground.frustumCulled=false;ground.name='duck-ground';ground.renderOrder=3;scene.add(ground);gone.push(g,m);},
+  ()=>{const g=floorShape(),m=floorPaint(U);ground=new T.Mesh(g,m);ground.frustumCulled=false;ground.name='duck-ground';ground.renderOrder=3;scene.add(ground);gone.push(g,m);},
   ()=>{plain=thingMaterial(U,0);lace=thingMaterial(U,0,{lace:true});gone.push(plain,lace);},()=>{kit('table',5);},()=>{kit('brain',14);},
   ()=>{kit('stag',5);},()=>{kit('lettuce',tier===2?6:5);},()=>{kit('fan',6);},()=>{kit('bouquet',2);},()=>{kit('grass',20);},
   ()=>{// further off: a small garden in one piece
@@ -169,7 +172,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
   /** Draws the under-water picture instead of the surf's. */
   draw(S:State){
    const C=world.camera;enter();if(drops)drops.visible=false;place(S);want();cam.copy(C,false);cam.position.set(C.position.x+S.seaX-ax,C.position.y,C.position.z-az);cam.updateMatrixWorld();
-   U.uCam.value.copy(cam.position);{const x=S.pos.x+S.seaX-ax,z=S.pos.z-az,n=S.normal,o=S.nose;U.uDiver.value.set(x,S.pos.y,z);U.uTail.value.set(x-o.x*.8,S.pos.y-o.y*.8,z-o.z*.8);U.uNose.value.set(o.x,o.y,o.z);U.uOut.value.set(n.x,n.y,n.z);const s=U.uSlant.value,l=1.25*Math.max(.05,Math.hypot(o.x,o.z));under_.set(x-s.x*S.pos.y,z-s.y*S.pos.y,o.x/l,o.z/l);}(SU.uRun.value as T.Vector4).z=((peelZ(S.waveTime,S.spec)%96)+96)%96;(SU.uRun.value as T.Vector4).y=((S.seaX%96)+96)%96;(SU.uRun.value as T.Vector4).x=S.time%3600;
+   U.uCam.value.copy(cam.position);{const x=S.pos.x+S.seaX-ax,z=S.pos.z-az,n=S.normal,o=S.nose;U.uDiver.value.set(x,S.pos.y,z);U.uTail.value.set(x-o.x*.8,S.pos.y-o.y*.8,z-o.z*.8);U.uNose.value.set(o.x,o.y,o.z);U.uOut.value.set(n.x,n.y,n.z);const s=U.uSlant.value,l=1.25*Math.max(.05,Math.hypot(o.x,o.z));U.uUnder.value.set(x-s.x*S.pos.y,z-s.y*S.pos.y,o.x/l,o.z/l);}(SU.uRun.value as T.Vector4).z=((peelZ(S.waveTime,S.spec)%96)+96)%96;(SU.uRun.value as T.Vector4).y=((S.seaX%96)+96)%96;(SU.uRun.value as T.Vector4).x=S.time%3600;
    key.intensity=1.75+.45*Math.sin(clock*3.1)*Math.sin(clock*1.9+S.pos.x);fizz!.px(renderer.domElement.height,cam.fov);
    {const dt=Math.min(.1,Math.max(0,clock-drawn));drawn=clock;sunk+=(S.duck.deep-sunk)*(1-Math.exp(-dt*1.2));const D=U.uDiver.value;turtle?.update(clock,dt,{x:D.x,y:D.y,z:D.z,yaw:0});for(const q of shoals)q.e.look(U.uCam.value,40);}
    renderer.render(scene,cam);const i=renderer.info.render;world.stats.draws=i.calls;world.stats.triangles=i.triangles;},

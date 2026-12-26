@@ -15,14 +15,14 @@ export const DIVE_GLSL=WATER_GLSL(0,false,false);
 /** `lens` = how deep the eye is held to be in the big sea's table (m), `open` = how deep that sea is where the surf deck stands (m): the blue of the place. The water straight ahead takes `away` of its colour, and towards the sun it gains `sun` of a blue between it and the deep.
  *  `haze`: it swallows so much more a metre than the open sea: the little reef ends some thirty metres off. */
 export const DIVE={lens:2.4,open:14,away:.86,sun:1.0,haze:1.25} as const;
-/** What the big sea has no word for: how bright the shafts are, foam from below (lit, in the shade), the sky in the window, plankton that glows by itself. */
-type Own={ray:number;foam:string;shade:string;sky:number;bio:number};
+/** What the big sea has no word for: how bright the shafts are, foam from below (lit, in the shade), the sky in the window. */
+type Own={ray:number;foam:string;shade:string;sky:number};
 export const OWN:Record<Hour,Own>={
- day:{ray:.55,foam:'#f4feff',shade:'#6fc3dc',sky:1.25,bio:0},
- sunset:{ray:.66,foam:'#ffeedd',shade:'#7f8fc4',sky:1.45,bio:0},
- night:{ray:.50,foam:'#c5dcf6',shade:'#3a5f9c',sky:1.6,bio:1},
+ day:{ray:.55,foam:'#f4feff',shade:'#6fc3dc',sky:1.25},
+ sunset:{ray:.66,foam:'#ffeedd',shade:'#7f8fc4',sky:1.45},
+ night:{ray:.50,foam:'#c5dcf6',shade:'#3a5f9c',sky:1.6},
 };
-export type Shot=Own&{ahead:string;up:string;down:string;glow:string;/** Light on things, all of it. */light:string;/** The sun or the moon on things, and its brightness. */key:string;sun:number};
+export type Shot=Own&{/** What glows by itself: plankton. */bio:number;ahead:string;up:string;down:string;glow:string;/** Light on things, all of it. */light:string;/** The sun or the moon on things, and its brightness. */key:string;sun:number};
 const mix=(a:number,b:number,k:number)=>'#'+new T.Color(a).lerp(new T.Color(b),k).getHexString(),hex=(a:number)=>'#'+new T.Color(a).getHexString(),{day,sunset,night}=SURF_LIGHT;
 /** Inside the wall, in the slow-motion shot (rideShot.ts): turquoise, light above, deep blue green below. */
 export const SHOT_MOOD:Record<Hour,Shot>={
@@ -43,4 +43,4 @@ export function setWater(U:WaterUniforms,sky:string,shot=false){const h=hourOf(s
  U.uSides.value.set(1,0);
  const m=SHOT_MOOD[h],up=lin(m.up,U.uUp.value),down=lin(m.down,U.uDown.value),L=lin(m.light,U.uLightC.value).multiplyScalar(1.06);lin(m.ahead,A);lin(m.glow,U.uGlow.value);U.uSide.value.set(0,0,0);U.uFog.value.set(.180,.082,.060);
  lin(m.key,U.uSkinKey.value).multiplyScalar(m.sun);U.uKey.value.multiplyVectors(U.uSkinKey.value,L);/* no warm light close to the lens: it stands in the wall of the wave */U.uFill.value.setScalar(-.613);
- U.uAbove.value.setScalar(.13).addScaledVector(up,.24).addScaledVector(A,.46).multiply(L);U.uBelow.value.setScalar(.02).addScaledVector(down,.55).addScaledVector(A,.25).multiply(L);U.uRayC.value.copy(lin(m.glow,V));}
+ U.uAbove.value.setScalar(.13).addScaledVector(up,.24).addScaledVector(A,.46).multiply(L);U.uBelow.value.setScalar(.02).addScaledVector(down,.55).addScaledVector(A,.25).multiply(L);U.uRayC.value.copy(lin(m.glow,V));U.uBio.value=m.bio;}
