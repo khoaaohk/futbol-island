@@ -1,7 +1,7 @@
 /**
  * The animals are soft and solid (owner, Dec 26 2026: "when running into sea creatures, make sure we bump off of them and there is a reaction from them").
  *   body     every kind has one simple body: a rounded plate, line or ball, in the metres of its own still shape, so it grows with the size it is drawn in
- *   contact  ONE step for all of them and for all ways to travel (swimmer, jetpack, racer, submarine): in each small step of yours (swim.ts, drive.ts) you are eased out of who is
+ *   contact  ONE step for all of them and for all ways to travel (swimmer, manta, submarine, sailfish): in each small step of yours (swim.ts, drive.ts) you are eased out of who is
  *            in the way; then the walls, the floor and the water line have their say; whoever still touches you gives way, and that is the animal, never you
  *   weight   what is heavier than you moves you, what is lighter is moved
  *   answer   the blow goes into the row of its herd (life/kit.ts, `Knock`): `place` shoves and rocks it, its own mind reads `hit` and does what its kind does; then it plays, flees, looks or turns aside (life/act.ts)
@@ -44,7 +44,7 @@ export const BOUNCE={most:6.5,least:.35,back:.95,take:1.1,again:.3,/** How quick
 /** You, a line for each way to travel: half your length along your nose (l) and across (w), how round (r), how heavy (m); your middle lies so far behind and over the point you steer; `tip` = how much shorter you are at the ends across.
  *  `by`: which number of the swim's state says how far it is out (0..1); without it: what closes round you, by its name (the state's `hull`, else the submarine). A new ride is one line here. */
 export type Ride={l:number;w:number;r:number;back:number;up:number;m:number;tip?:number;by?:string};
-export const YOU={swim:{l:.72,w:0,r:.44,back:.11,up:0,m:1},jet:{l:.74,w:0,r:.44,back:.11,up:0,m:1.15,by:'jet'},manta:{l:.80,w:1.22,r:.49,back:-.17,up:-.12,m:2.8,tip:.72,by:'wing'},sub:{l:.22,w:.38,r:1.2,back:.1,up:.27,m:6},sailfish:{l:1.75,w:.72,r:.50,back:-.15,up:.04,m:4,tip:.95}} as const satisfies Record<string,Ride>;
+export const YOU={swim:{l:.72,w:0,r:.44,back:.11,up:0,m:1},manta:{l:.80,w:1.22,r:.49,back:-.17,up:-.12,m:2.8,tip:.72,by:'wing'},sub:{l:.22,w:.38,r:1.2,back:.1,up:.27,m:6},sailfish:{l:1.75,w:.72,r:.50,back:-.15,up:.04,m:4,tip:.95}} as const satisfies Record<string,Ride>;
 /** Hanging still you are upright: so far lies your middle under the point you steer. */
 const HANG=.45;
 const RIDES:readonly Ride[]=Object.values(YOU).filter(r=>'by' in r),HULLS:Readonly<Record<string,Ride>>=YOU;
@@ -71,7 +71,7 @@ export function createBumps(o:BumpHost){
  /** What is left to give of a bounce (m/s). */
  const KICK=new Float64Array(3);let n=0,lastTold=-9,/** They have not been moved on for this picture yet. */fresh=false,/** They were looked at in the last picture. */out=false;SEA.floor=o.floor??null;SEA.off=o.off??null;SEA.stones=o.stones??null;SEA.bubbles=o.calm?null:o.bubbles??null;SEA.nudge=(x,z)=>{S.kx+=x*.5;S.kz+=z*.5;};
  /** Your shape now: long when you swim, upright while you hang still, wide on the racer, round in the submarine. */
- const you=()=>{const k=H.here?clamp(H.k/.6,0,1):0,f=clamp(Math.max(S.effort*1.8,(S as {jet?:number}).jet??0,S.wing),0,1)*clamp(S.under*1.4,0,1);let l=YOU.swim.l,w=0,r=YOU.swim.r,back=YOU.swim.back+(HANG-YOU.swim.back)*(1-f),up=0,m=YOU.swim.m,tip=0;
+ const you=()=>{const k=H.here?clamp(H.k/.6,0,1):0,f=clamp(Math.max(S.effort*1.8,S.wing),0,1)*clamp(S.under*1.4,0,1);let l=YOU.swim.l,w=0,r=YOU.swim.r,back=YOU.swim.back+(HANG-YOU.swim.back)*(1-f),up=0,m=YOU.swim.m,tip=0;
   for(let i=0;i<RIDES.length;i++){const a=RIDES[i],g=(S as unknown as Record<string,number>)[a.by!];if(g>0){l+=(a.l-l)*g;w+=(a.w-w)*g;r+=(a.r-r)*g;back+=(a.back-back)*g;up+=(a.up-up)*g;m+=(a.m-m)*g;tip+=((a.tip??0)-tip)*g;}}
   if(k>0){const a=HULLS[H.hull??'sub']??YOU.sub;l+=(a.l-l)*k;w+=(a.w-w)*k;r+=(a.r-r)*k;back+=(a.back-back)*k;up+=(a.up-up)*k;m+=(a.m-m)*k;tip-=tip*k;}
   const o_=k>.5?H:S,yaw=o_.yaw??S.yaw,nose=o_.pitch??S.pitch,roll=o_.roll??S.roll,p=nose+(1.45-nose)*(1-f)*(1-k),c=Math.cos(p),e=Math.sin(p),s=Math.sin(yaw),d=Math.cos(yaw),C=Math.cos(nose),R=Math.cos(roll);
