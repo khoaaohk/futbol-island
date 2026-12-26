@@ -8196,7 +8196,7 @@ Owner's wish: people on the surf platform who teach surfing and what it has in c
 - **The lamps' light costs nothing.** The first try was a glow (`emissive`) on their paint: it lay on dark hair and skin like a veil. A lamp multiplies: so the light is written into the bean's own table of colours (`BD` in `libraryBeanSkin.ts`, floats, may go over 1) once when night comes, and again when a new face has written the plain colours. One number is compared a picture. No new program, no texture. Use the same for other lamps that people stand under.
 - **The two boards** are drawn with the deck's own paint (one draw each); the rollers and the bag are part of the deck's mesh.
 - **Camera of a close-up**: the island's views have different lenses (40 to about 57 degrees). A camera placed by hand must take `camera.fov` into account (`drillView`), or people come out a third smaller on a phone.
-- **Tests**: `tests/surf-npcs.cjs` (15 checks: the words, the sources, the places kept free, the drill played by slow hands, the loading).
+- **Tests**: `tests/surf-npcs.cjs` (17 checks: the words, the sources, the places kept free, the drill played by slow hands, its picture on seven screens, the loading).
 
 ## Surf water: one wave, four shader lengths (Dec 23 2026)
 
