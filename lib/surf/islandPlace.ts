@@ -15,14 +15,14 @@ import {lampGlow,lampsLit} from './islandLamps';
 import {createSurfTrigger} from './islandTrigger';
 import {SPOTS,SOLID,ballGeometry,pointGeometry,pointMaterial,seaGeometry,seaMaterial} from './islandLook';
 import {registerLandableDeck,swimWall} from '../town/landableDecks';
+import type {SurfLog} from '../analytics/surfWatch';
+import {islandDay} from '../analytics/seaDays';
 import {onLand} from '../town/landmass';
 import {DISTRICTS,FLIGHT_BOUNDS} from '../town/simulation';
 import {retryImport} from '../retryImport';
 import {SEA_SURF} from '../graphics/seaSurf';
 import type {SandPorts,SandPromptArgs,SandSlot} from '../town/sandLazy';
 import type {SurfRoom} from './islandRoom';
-import type {SurfLog} from '../analytics/surfWatch';
-import {islandDay} from '../analytics/seaDays';
 
 /** The Surf button stands beside you, not on your head. */
 const PILL={x:SPOTS.gate.x+2.1,z:SPOTS.gate.z} as const;

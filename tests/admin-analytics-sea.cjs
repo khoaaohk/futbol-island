@@ -188,7 +188,7 @@ ok('the admin tab: data, few, empty, before counting, waiting for the step; ever
 });
 ok('the hooks lie where they belong (a merge that loses one is seen here)',()=>{
  const page=read('lib/under/page.ts'),isle=read('lib/under/isle.ts'),deck=read('lib/surf/islandPlace.ts');
- for(const want of ["import {diveLog} from '../analytics/diveWatch';",'const log=o.isle?diveLog(()=>w):null;','const heard=(e:UnderEvent)=>{log?.heard(e);','log?.pick(id);','if(on)log?.map();','log?.book();','const beat=()=>{log?.beat();','enter(held){if(!w)return;log?.start();','leave(){log?.stop();','dispose(){log?.stop(false);'])assert(page.includes(want),'page.ts: '+want);
+ for(const want of ["import {diveLog} from '../analytics/diveWatch';",'const log=o.isle?diveLog(()=>w):null;','const heard=(e:UnderEvent)=>{log?.heard(e);','log?.pick(id);','if(on)log?.map();','log?.book();','const beat=()=>{log?.beat();',"root.setAttribute('data-dive','');log?.start();","leave(){root.removeAttribute('data-dive');log?.stop();",'dispose(){log?.stop(false);'])assert(page.includes(want),'page.ts: '+want);
  assert(isle.includes('islandDay();'));for(const want of ["void import('../analytics/surfWatch')",'log?.start(room);','onClosed:best=>{log?.stop();','gone=true;log?.stop(false);','if(standing&&!asked)listen();','islandDay();'])assert(deck.includes(want),'islandPlace.ts: '+want);
  const P=L('lib/analytics/islandPlaces.ts'),A=read('lib/surf/islandArea.tsx');const m=/POINT\s*=\s*\{x:(-?[\d.]+),z:(-?[\d.]+),w:([\d.]+),d:([\d.]+)/.exec(A);assert(m,'where the deck is');assert.equal(P.placeAt(+m[1],+m[2]),'surf_platform');assert.equal(P.placeAt(+m[1]+ +m[3]/2+6,+m[2]),'surf_sea');
 });
