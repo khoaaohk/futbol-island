@@ -11,8 +11,8 @@
 //     loop asleep: no frames) keeps building; a hidden tab stops it (and it resumes when shown); a map ask mid-build finishes in <= 30 ms
 //     slices; the NIGHT-A case (map open at +0.3 s, pin at +2.3 s) is done before the tap; a jetpack flight from the square is done before
 //     150 m; the approach budget (s2ApproachBudget) arithmetic;
-//  T4 source pins: the bake / Node path stays synchronous (mountStadium2 drains; no browser = no defer), S2_DEFER stays false in this
-//     branch (the build job turns it on to measure), no rAF chain, the hidden check, the sync wrappers drain their generators.
+//  T4 source pins: the bake / Node path stays synchronous (mountStadium2 drains; no browser = no defer), S2_DEFER is on (d67b0e532, the
+//     faster start), no rAF chain, the hidden check, the sync wrappers drain their generators.
 // usage: node tests/stadium2-w2b.cjs
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path'),crypto=require('crypto'),ts=require('typescript');
 const base=path.resolve(__dirname,'..');
@@ -141,14 +141,14 @@ ok('T3 approach: a jetpack flight from the square (0 -> 34 m/s at 5 m/s2, from r
  // "by 150 m at flight speed there are several seconds": the square is 308 m from the wall; the jetpack needs (34/5)/2*... to cover 158 m
  let x=0,v=0,t=0;while(x<308-M0.S2_MOUNT_NOW_M){v=Math.min(34,v+5*.01);x+=v*.01;t+=.01;}console.log('     the jetpack needs '+t.toFixed(1)+' s from the square to 150 m');assert.ok(t>5);});
 
-// ---------- T5 end to end: s2World deferred (S2_DEFER patched on in THIS test's copy only), fake clock / timers / page ----------
-/** a module set where mount.ts sees fake browser globals and S2_DEFER=true, lastSpot's start point = the square */
+// ---------- T5 end to end: s2World deferred (S2_DEFER on, and off for the one built at once, in THIS test's copies only), fake clock / timers / page ----------
+/** a module set where mount.ts sees fake browser globals and S2_DEFER as asked, lastSpot's start point = the square */
 function worldRun(defer,clock,timers,vis){const cache=new Map();const fakeWin={};const doc={visibilityState:'visible',_ls:[],addEventListener(t,f){this._ls.push(f);},removeEventListener(t,f){this._ls=this._ls.filter(x=>x!==f);},createElement(){return {getContext(){return null;}};}};
  vis.doc=doc;let id=0;
  const glob={window:fakeWin,location:{search:''},document:doc,performance:{now:()=>{const r=performance.now();if(clock.r!==undefined)clock.t+=(r-clock.r)*PHONE;clock.r=r;return clock.t;}},/* the fake clock runs at the phone estimate while code runs */setTimeout:(fn,ms)=>{const h={id:++id,at:clock.t+(ms||0),fn};timers.push(h);return h;},clearTimeout:h=>{const i=timers.indexOf(h);if(i>=0)timers.splice(i,1);}};
  const load=file=>{for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
   if(/lib\/town\/lastSpot\.ts$/.test(file)){m.exports={setLastSpotGuard(){},startPointNow:()=>({x:103,z:-20})};return m.exports;}
-  let src=fs.readFileSync(file,'utf8');const isMount=/stadium2\/mount\.ts$/.test(file);if(isMount&&defer)src=src.replace('export const S2_DEFER=false;','export const S2_DEFER=true;');
+  let src=fs.readFileSync(file,'utf8');const isMount=/stadium2\/mount\.ts$/.test(file);if(isMount){const as=src.replace(/export const S2_DEFER=(?:true|false);/,`export const S2_DEFER=${!!defer};`);assert.ok(as.includes(`export const S2_DEFER=${!!defer};`));src=as;}
   const out=ts.transpileModule(src,{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
   vm.runInNewContext(out,{...box,...(isMount?glob:{}),module:m,exports:m.exports,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});return m.exports;};
  const M=load(path.join(base,S+'mount.ts'));{const r=clock.r;clock.r=undefined;load(path.join(base,S+'dress.ts')).s2Dress();clock.t=0;clock.r=r;}/* the land's memos (Node-only cost: the browser's land built them) */const scene=new T.Scene(),town=new T.Group();town.name='town';scene.add(town);const paint=new T.MeshStandardMaterial(),beacons=[],roofs={roofs:[],update(){}},obstacles=[];
@@ -172,8 +172,8 @@ ok('T5 end to end: the deferred s2World (square start) builds the whole bowl fro
  assert.equal(cc(),1,'made again on approach');assert.equal(w.M.s2Rel.ccBack,back0+1);console.log('     concourse made again at '+w.M.s2WallDist(qx-120,qz).toFixed(0)+' m from the wall in '+k+' frames (sliced)');
  console.log('     '+mounted+' at frame '+frames+' (fake clock: frames every 33 ms + the code\'s own Node time x'+PHONE+')');});
 // ---------- T4 source pins ----------
-ok('T4 bake / Node path synchronous; S2_DEFER off in this branch; no rAF chain; hidden check; sync wrappers drain',()=>{
- const m=read(S+'mount.ts');assert.equal(M0.S2_DEFER,false,'the build job turns it on to measure');
+ok('T4 bake / Node path synchronous; S2_DEFER on; no rAF chain; hidden check; sync wrappers drain',()=>{
+ const m=read(S+'mount.ts');assert.equal(M0.S2_DEFER,true,'the faster start (d67b0e532)');
  assert.equal(M0.s2DeferWanted({x:103,z:-20},'',false),false,'no browser (bake / Node) = sync');
  assert.match(m,/export function mountStadium2\(o:MountOpts\):Stadium2Mount\{const g=mountStadium2__steps\(o\);for\(;;\)\{const r=g\.next\(\);if\(r\.done\)return r\.value;\}\}/);
  assert.match(m,/deferredNow=deferred;if\(!deferred\)run\.finish\(\);/,'not deferred: built in the world build as before');
