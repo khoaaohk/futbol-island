@@ -6,19 +6,19 @@
 import * as T from 'three';
 import {CREATURE_TEXT as K,geometry,humpbackModel,mantaModel,putting,sink,whaleSharkModel,type Patch} from '../../graphics/seaCreaturesKit';
 import {FINISH,WATER_GLSL,type WaterUniforms} from '../water';
-import {jolt,knocks,ROW,type Tier} from './kit';
+import {jolt,knocks,ROUND_YOU,ROW,YOU_THERE,type Tier} from './kit';
 export type GiantKind='whale-shark'|'humpback'|'manta';
 export const GIANTS:readonly GiantKind[]=['whale-shark','manta','humpback'];
 const OF={'whale-shark':['shark','varying vec3 vCrT;',''],humpback:['hump','varying float vCrUnder;','vCrUnder=normal.y<0.?1.:0.;'],manta:['manta','varying vec3 vCrT;varying float vCrUp;','vCrUp=normal.y;']} as const;
 export function giantMaterial(U:WaterUniforms,kind:GiantKind){
  const [k,vary,more]=OF[kind],many=kind==='manta',lid=K.lid[k],gloss=k==='shark'?'.14':k==='hump'?'.12':'.05';
- return new T.ShaderMaterial({name:'life-'+kind,uniforms:{...U,uCr:{value:new T.Vector4()},uBeat:{value:new T.Vector4(0,1,0,0)}},vertexShader:/* glsl */`uniform vec4 uCr,uBeat;${K.head}${vary}${many?'attribute float aPhase;':''}varying vec3 vP;
+ return new T.ShaderMaterial({name:'life-'+kind,uniforms:{...U,uCr:{value:new T.Vector4()},uBeat:{value:new T.Vector4(0,1,0,0)},uYou:YOU_THERE},vertexShader:/* glsl */`uniform vec4 uCr,uBeat;${ROUND_YOU}${K.head}${vary}${many?'attribute float aPhase;':''}varying vec3 vP;
 void main(){vec3 transformed=position;${K[k]}${more}
- vec4 w=vec4(transformed,1.);
+ vec4 w=vec4(transformed,1.);float o=modelMatrix[3].y;
  #ifdef USE_INSTANCING
- w=instanceMatrix*w;
+ w=instanceMatrix*w;o+=instanceMatrix[3].y;
  #endif
- w=modelMatrix*w;vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;${many?'if(crGone)gl_Position=vec4(2.,2.,2.,1.);':''}}`,
+ w=modelMatrix*w;w.xyz=roundYou(w.xyz,o);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;${many?'if(crGone)gl_Position=vec4(2.,2.,2.,1.);':''}}`,
  fragmentShader:WATER_GLSL(2)+/* glsl */`uniform vec4 uCr;varying vec3 vP;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;${vary}
 ${K.help}
 void main(){vec4 S=vCrS;vec3 P=vCrP,n=normalize(vCrN),V=normalize(uCam-vP),col=vec3(.5);float part=S.x;
