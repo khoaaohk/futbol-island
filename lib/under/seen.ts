@@ -1,7 +1,7 @@
 /**
  * When an animal counts as seen: it is in your picture, near enough to know it (or you are right beside it), no land between you and it, for half a second. page.ts asks a few
  * times a second (never in a frame of its own); only the animals that are awake anyway are looked at (cast.ts), and nothing is made for it.
- * The lens decides, so it is the same swimming, in the submarine, with the racer and inside the Current.
+ * The lens decides, so it is the same swimming, in the submarine, on the manta, in the sailfish and inside the Current.
  */
 import * as T from 'three';
 import {overFloor} from './eye';
