@@ -36,7 +36,8 @@ ${o.one?LIGHT_CORNER:plantCorner(rays)}void main(){
  float k=aM.w,tall=max(1.,st*.12);float f=k*k*(3.-2.*k);
  vec2 sway=vec2(sin(uTime*.85+I.x*.16+I.z*.11-k*1.4),cos(uTime*.62+I.x*.09-I.z*.17-k*1.2))*vec2(.16,.10)*(1.+tall)+vec2(sin(uTime*2.1+k*7.+I.x),0.)*.03*tall;
  p.xz+=sway*f*I.w;vP=p+I.xyz;
- vec3 dv=vP-uDiver;float dl=length(dv);vP.xz+=dv.xz/max(dl,.05)*(1.-smoothstep(.3*uPush,1.7*uPush,dl))*f*.7*uPush*uPush;
+ // whoever passes bends it aside: the whole stalk in one soft bow (it had a sharp knee at your height), and never further than it is tall
+ vec3 dv=vP-uDiver;float dh=length(dv.xz),dl=length(vec2(dh,dv.y*(dv.y>0.?.4:.7)));vP.xz+=dv.xz/max(dh,.05)*min((1.-smoothstep(.3*uPush,1.7*uPush,dl))*f*.7*uPush*uPush,.45*max(p.y,0.));
  // leaves move out of the eye's way
  vec3 ev=vP-uCam;float el=length(ev);vP.xz+=ev.xz/max(length(ev.xz),.05)*(1.-smoothstep(.6,2.6,el))*step(.01,k)*1.7;
  vN=n;`}
