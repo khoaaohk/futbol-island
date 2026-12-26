@@ -4,7 +4,7 @@
 -- 2. Until it is run nothing is lost: that time goes on being counted as "Open sea & sky" and "In the sea", as today.
 -- 3. After it, "Where time goes" in /admin shows the four by name, from that moment on. No new version of the game is needed.
 -- 4. It changes no numbers that are there, adds no table, and may be run twice. It contains every earlier change to the same function.
--- 5. All other numbers of the tab "Surf and sea" work without it. The last line of the result must say: OK, surf and sea analytics installed
+-- 5. All other numbers of the tab "Surf and underwater" work without it. The last line of the result must say: OK, surf and sea analytics installed
 --
 -- For developers: analytics_ingest is 20261216_analytics_popup.sql plus 'surf_platform', 'surf_sea' (place_ms) and 'surf', 'dive' (activity_ms), nothing else.
 -- analytics_sea_version() is what lib/analytics/store.ts seaStep() asks; without it the server books the four under the old names (lib/analytics/seaStep.ts).

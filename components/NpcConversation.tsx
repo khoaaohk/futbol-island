@@ -47,6 +47,8 @@ export default function NpcConversation({npc,open,onOpenChange,actions,practice=
  const learned=useRef<{npc:NpcDefinition;topics:string}|null>(null);
  if(open&&npc&&(exchanges.some(exchange=>exchange.id.endsWith(':follow-up'))||won.current===npc.id))learned.current={npc,topics:exchanges.map(exchange=>`${exchange.question} ${exchange.answer??''}`).join(' ')};
  useEffect(()=>{if(open)return;const done=learned.current;learned.current=null;if(done)earnForNpc(done.npc,done.topics);},[open]);
+ /* The teachers on the surf deck (lib/surf/deckTalk.ts, ids surf-...): a talk begun, and one heard to the end (as for the card above), for /admin "Surf and underwater". */
+ useEffect(()=>{const id=npc?.id;if(!open||!id?.startsWith('surf-'))return;const log=import('@/lib/analytics/surfWatch').catch(()=>null);void log.then(m=>m?.surfTalk(id));return()=>{if(learned.current?.npc.id===id)void log.then(m=>m?.surfTalk(id,true));};},[open,npc?.id]);
  // Fresh chats (lib/town/npcFreshPicker.ts): one plan per visit (opener or returning line, unseen topics, a challenge), remembered on device.
  // Y1 (Dec 15 2026): this islander's pool comes as its own small file (lib/town/npcFreshLoad.ts), fetched from the moment the sheet
  // mounts (closed, during the Talk wait); the frame opens at once and the first line + replies show when the pool is in (or failed).
