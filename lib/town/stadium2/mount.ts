@@ -646,7 +646,7 @@ export function s2Slicer(steps:Generator<unknown,unknown,unknown>,now:()=>number
  *  from S2_DEFER_WAIT_MS) would not finish in time: start now. PURE (tests/stadium2-w2b.cjs). */
 /** `pace` (calm-start): what the idle pace really is: ms still to wait, ms a frame (also the smallest slice then: a flight from the square has 400 pictures left, 8 ms in each of them was felt). */
 export function s2ApproachBudget(d:number,v:number,f:number,done:number,since:number,pace?:{wait:number;ms:number}):{budget:number;urgent:boolean}{
- const left=Math.max(pace?done*.3:0/* a phone slower than the estimate: some is always left while it is not done */,S2_BUILD_EST_MS-done);if(!left||!(v>.5))return {budget:S2_SLICE_MS,urgent:false};
+ const left=Math.max(0,S2_BUILD_EST_MS-done,pace?Math.max(S2_BUILD_EST_MS*.25,done*.3):0/* with the conductor: a phone slower than the estimate is still building when the estimate is used up: stay in a hurry */);if(!left||!(v>.5))return {budget:S2_SLICE_MS,urgent:false};
  const tLeft=Math.max(0,(d-S2_MOUNT_NOW_M)/v*1000),frames=Math.max(1,tLeft/Math.max(f,1)),idle=pace?pace.wait+left/pace.ms*f:Math.max(0,S2_DEFER_WAIT_MS-since)+left/S2_SLICE_MS*f;
  return {budget:Math.min(S2_COVER_SLICE_MS,Math.max(pace?.ms??S2_SLICE_MS,left/frames*1.5)),urgent:idle*1.5>tLeft};}
 /** calm-start (Dec 26 2026, lib/conductor.ts): the island's conductor hands out the slices: the build waits the first seconds after control, then takes small turns in calm pictures. On a phone the bowl was built from
