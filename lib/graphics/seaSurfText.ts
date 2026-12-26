@@ -113,7 +113,7 @@ float sp=0.;if(uSunGlitter>0.){if(uSf[12].z>0.){/* by day and at night (Dec 26 2
 sp=min(1.8*exp(-dot(q,q)/(.0007+.03*min(pxS,.5))),1.)*o*mix(clamp(sfL*.2-.7,0.,1.),smoothstep(.72,1.1,(a.b+b2.b)*uSf[15].z)*1.5,y)*uSf[15].z;c+=uSf[6]*sp;}else{float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001);if(az>.55){float wide=mix(.010,.075,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
 float gr=.50*b2.b+.10*a.b+.95*r1.b-1.2*face;sp=min(lane*1.25,1.)*mix(smoothstep(.98-.19*lane,1.34-.17*lane,gr)/* soft edges: near the eye the path lay there as scraps of paper */,.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see)*max(out0,.65);c+=uSf[6]*(sp*.4+lane*.05);}}}
 cap=smoothstep(.34,.50+min(pxS*.3,.3),cap*(.62+.76*r1.b));fo=max(fo,cap*.85);
-if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaNoise(vWaterXZ)*9.));fo=max(fo,smoothstep(1.-l,1.12-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
+if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaNoise(vWaterXZ)*9.));fo=max(fo,smoothstep(1.-l,1.3-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
 c=mix(c,mix(uSf[18],uSf[7],smoothstep(.10,.75,max(gSea.w,cap*(.15+1.2*r1.g)))),fo);
 /* the mirror stands on clear water too: near the shore it went away with the water's own body (owner, Dec 24 2026: "the reflections near the shore need to be stronger"), but thin: at most half, or it is pink paint over the corals (the owner's pictures an hour later) */sfA=max(max(max(fr,sp),.24+.45*max(gleam,shade)),max(min(abs(wv)*.12,.2),min(1.6-sfV.y*9.,1.)));
 c=mix(c,uSf[13],(1.-exp(-sfL*uSf[12].y))*(.12+.65*fl));
