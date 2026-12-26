@@ -1,6 +1,6 @@
 /** Three that hardly move from their place, one program: sea slugs in bright skirts, the giant clam that opens and closes, sea urchins that point at you.
  *  Football idea, sea slug: the skirt move; the body stays, everything around it dances. Giant clam: the back line; closes when somebody comes, opens when they are gone. Sea urchin: all face the ball, all the time. */
-import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,once,spread,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,once,ROW,spread,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
 import {TOSS} from './toss';
 import {bubbles,edge,FOOTBALL,limb,RISE} from './parts';
 /** Slug: z, half width, height over the axis, depth under it. The skirt goes round it. */
@@ -94,8 +94,10 @@ export function createGiantClam(o:LifeOptions&{range?:number}):Life{
 /** Sea urchins, five in three colours: they creep a hand's breadth a minute; all their spines lean over to you, and the ring runs round them as a wave. */
 export function createSeaUrchin(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[5,4,2][tier],at=o.at??[0,-4,0],R=o.range??1.15,size=o.scale??1,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'sea-urchin',built:once('sea-urchin',seaUrchinModel),material:look(o,2),n,U:o.U,tier,r:.32*size,from:4,to:6.5,see:28,firm:true}),P=h.P,all=Array.from({length:n},(_,i)=>{const a=i*2.39996+seed,r=R*Math.sqrt((i+.3)/n),x=at[0]+Math.cos(a)*r,z=at[2]+Math.sin(a)*r;return {x,z,y:floor(x,z),yaw:hash(seed+i)*6.283,k:0,big:.80+.45*hash(seed*3+i),c:((i+.5)/3%1)*.94+.03,s:seed+i*1.7};});let heard=-9;
+ const h=herd({name:'sea-urchin',built:once('sea-urchin',seaUrchinModel),material:look(o,2),n,U:o.U,tier,r:.32*size,from:4,to:6.5,see:28,firm:true}),P=h.P,all=Array.from({length:n},(_,i)=>{const a=i*2.39996+seed,r=R*Math.sqrt((i+.3)/n),x=at[0]+Math.cos(a)*r,z=at[2]+Math.sin(a)*r;return {x,z,y:floor(x,z),yaw:hash(seed+i)*6.283,k:0,/** All its spines lean to the ball that sprang off it, and after it: so long still (s). */ball:0,big:.80+.45*hash(seed*3+i),c:((i+.5)/3%1)*.94+.03,s:seed+i*1.7};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){const e=t-heard,w=e<3.4?ease(0,.3,e)*(1-ease(2,3.4,e)):0;
-  for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.y-.1,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1,near=1-ease(1.8,4.5,d),hit=h.hit[i];h.news[i]=0;c.k+=(near-c.k)*(1-Math.exp(-dt*(2.2+10*hit)));const x=c.x+.05*Math.sin(t*.05+c.s*3),z=c.z+.05*Math.cos(t*.043+c.s*2),S=Math.sin(c.yaw),C=Math.cos(c.yaw);
+  for(let i=0;i<all.length;i++){const c=all[i];let dx=p.x-c.x,dy=p.y-c.y-.1,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;const hit=h.hit[i];let near=1-ease(1.8,4.5,d);if(h.news[i]===2)c.ball=2.8;h.news[i]=0;
+   if(c.ball>0){/* where it sprang off first, then to you: that is where it goes */c.ball-=dt;near=1.3*ease(0,.5,c.ball);const e=ease(2.3,1.5,c.ball),l=i*ROW,q=h.blow;dx=dx/d*e-q[l+12]*(1-e);dy=dy/d*e-q[l+13]*(1-e);dz=dz/d*e-q[l+14]*(1-e);d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;}
+   c.k+=(near-c.k)*(1-Math.exp(-dt*(2.2+10*hit)));const x=c.x+.05*Math.sin(t*.05+c.s*3),z=c.z+.05*Math.cos(t*.043+c.s*2),S=Math.sin(c.yaw),C=Math.cos(c.yaw);
    P[0]=x;P[1]=c.y+.012*size;P[2]=z;P[3]=0;P[4]=c.yaw;P[5]=0;P[6]=size*c.big;h.place(i);const j=i*4;h.iA[j]=0;/* all its spines stir */h.iA[j+1]=Math.max(w,hit);h.iA[j+2]=0;h.iA[j+3]=c.c;h.iB[j]=(dx*C-dz*S)/d;h.iB[j+1]=dy/d;h.iB[j+2]=(dx*S+dz*C)/d;h.iB[j+3]=c.k*(.85+.15*Math.sin(t*3+c.s));}
   h.show();}};}
