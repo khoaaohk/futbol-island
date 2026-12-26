@@ -49,7 +49,7 @@ export const LOOK={
  foot:[.72,.63,.60],footFall:1.35,
  ledge:[.60,.58,.72],ledgeSun:.12,
  low:[1.07,1,.93],high:[.97,1,1.05],
- sunDay:[1,1.14,1.7],shadeDay:[1,1.1,1.42],
+ sunDay:[1,1.14,1.7],shadeDay:[1.17,1.36,1.95]/* a cream wall's shade came out brown beige (178,144,124) */,
  /** The sea writes its colours straight to the screen; the land goes through the film curve (AgX), which greys what is bright. So a wall gets back, after the curve, some light where the sun is on it and some colour: [in the shade, in the sun]. */
  pop:[.97,1.26],rich:[1.05,1.16],
  /** Leaves: the vein, the lighter half, the brush dabs, the light that comes through a leaf seen against the sun; light and colour back after the curve; and the crown's own light, painted into its corner colours (round, not a heap of flat faces): [in its shade, in its sun], the heart of the crown, a blade's foot and tip. */
@@ -62,12 +62,12 @@ export const LOOK={
 const hour=(k:'sky'|'edge'|'deep')=>`mix(mix(${v3(LOOK.dusk[k])},${v3(LOOK.day[k])},hDay),${v3(LOOK.night[k])},hNight)`;
 const CROWN=()=>/* glsl */`
 float wLeaf=1.;
-if(vWall.y>450.){
+if(vWall.y>450.&&uWallGrain>0.){
  vec3 P=vec3(vWall.z*.707,vWall.w,vWall.x*.707),g=abs(cross(dFdx(P),dFdy(P)));
  vec2 q=(g.y>max(g.x,g.z)*1.3?P.xz:g.x>g.z?P.zy:P.xy)*vec2(${f3(LOOK.leaf.size[0])},${f3(LOOK.leaf.size[1])});
  float nr=1.-smoothstep(.2,.55,max(fwidth(q.x),fwidth(q.y)));
  if(nr>0.){
-  if(uWallGrain>0.)q+=(texture2D(uWallTile,P.xy*.11+P.z*.07).ra-.5)*1.1;
+  q+=(texture2D(uWallTile,P.xy*.11+P.z*.07).ra-.5)*1.1;
   float r=floor(q.y);vec2 f=vec2(fract(q.x+.5*mod(r,2.)),q.y-r);
   if(f.y<abs(f.x-.5)*1.2){r-=1.;f=vec2(fract(q.x+.5*mod(r,2.)),f.y+1.);}
   vec3 h=fract(sin(vec3(1.,2.,3.)+dot(vec2(floor(q.x+.5*mod(r,2.)),r),vec2(12.9898,78.233)))*43758.5453);
@@ -81,7 +81,10 @@ vec2 wPop=vec2(1.);
 #if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
 if(vWall.y>150.){
  float v=(vWall.y-300.)*.01,fw=fwidth(v),nr=vWall.y>450.?0.:1.-smoothstep(.22,.6,fw);
- vec3 vw=inverseTransformDirection(geometryViewDir,viewMatrix);float th=max(dot(vw,${v3(SUN)}),0.);
+ float th=0.;
+#if NUM_DIR_LIGHTS > 0
+ th=max(-dot(geometryViewDir,directionalLights[0].direction),0.);
+#endif
  float hN=smoothstep(.9,1.4,comicSun.b/max(comicSun.r,1e-4)),hD=smoothstep(.8,1.15,comicSun.b)*(1.-hN);
  vec3 lf=mix(mix(${v3(LOOK.leaf.dusk)},vec3(1.),hN),${v3(LOOK.leaf.day)},hD)*(wLeaf+nr*(${f3(LOOK.leaf.vein)}*(1.-smoothstep(.05,.05+fw*1.5+.02,abs(v)))+${f3(LOOK.leaf.half)}*clamp(v/(fw+.02),-1.,1.)));
  reflectedLight.directDiffuse=reflectedLight.directDiffuse*lf+diffuseColor.rgb*RECIPROCAL_PI*comicSun*${v3(LOOK.leaf.glow)}*(${f3(LOOK.leaf.through)}*th*th*th*(1.-comicLit)*lf);
@@ -93,7 +96,7 @@ if(vWall.y>150.){
  if(vWall.y>55.&&vWall.y<85.)wPop=mix(vec2(${f3(LOOK.pop[0])},${f3(LOOK.rich[0])}),vec2(${f3(LOOK.pop[1])},${f3(LOOK.rich[1])}),comicLit);
  else if(vWall.y<85.){
   float e=vWall.x,h=vWall.y,sn=1.;vec4 wa=vec4(.5),wb=wa;
-  if(uWallGrain>0.){wa=texture2D(uWallTile,vWall.zw*vec2(.085,.12));wb=texture2D(uWallTile,vWall.zw*vec2(.2,.7)+.37);}
+  float wn=1.-smoothstep(45.,70.,vViewPosition.z);if(uWallGrain>0.&&wn>0.){wa=mix(wa,texture2D(uWallTile,vWall.zw*vec2(.085,.12)),wn);wb=mix(wb,texture2D(uWallTile,vWall.zw*vec2(.2,.7)+.37),wn);}
   if(e<-500.){sn=0.;e+=${f3(NO_SUN)};}
   float fw=fwidth(e)*.7+.02;sn*=smoothstep(1.-fw,1.+fw,e+(wb.r-.5)*.3);
   float ao=max(1.-e*.25,0.),ft=exp(-max(h+(wa.r-.5)*.5,0.)*${f3(LOOK.footFall)}),p=smoothstep(.42,.58,wa.a);ao*=ao;
@@ -113,13 +116,21 @@ if(vWall.y>150.){
 }
 #endif
 `;
+/** Coral Cay's garden plants (lib/graphics/farmDecor.ts: four shapes, one material, one instance a leaf or ball): round balls with a light and a deep side and small leaves, blades with a middle vein. No draw and no program more. */
+export function gardenPlants(G:Record<'blob'|'stem'|'blade'|'cone',T.BufferGeometry>,m:T.MeshStandardMaterial){const L=LOOK.leaf;
+ for(const [k,g] of Object.entries(G)){const p=g.getAttribute('position'),N=g.getAttribute('normal'),u=g.getAttribute('uv'),c=new Float32Array(p.count*3).fill(1);
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),l=Math.hypot(x,y,z)||1;
+   if(k==='blob'){N.setXYZ(i,x/l,y/l,z/l);u.setXY(i,0,CROWN_UV);const s=.5-.5*(x*SUN[0]+y*SUN[1]+z*SUN[2])/l;for(let q=0;q<3;q++)c[i*3+q]=(L.shade[q]+(L.sun[q]-L.shade[q])*s*s*(3-2*s))*(.78+.22*(y/l+1)/2);}
+   else if(k==='blade'){u.setXY(i,0,LEAF_UV+Math.sign(x)*100);c.fill(.72+.36*(y+.5),i*3,i*3+3);}}
+  g.setAttribute('color',new T.BufferAttribute(c,3));}
+ m.flatShading=false;m.vertexColors=true;patchWalls(m);}
 /** The shared paint (and the window paint) read the marks. Called by patchMachineGlowPaint (machineNightGlow.ts), so the device build, the ready-made island and its snapshot all get it by the same recipe. */
 export function patchWalls<M extends T.Material>(m:M,summit?:1):M{
  if(m.userData.walls)return m;m.userData.walls=1;
  const previous=m.onBeforeCompile,previousKey=m.customProgramCacheKey.bind(m);
  m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);const g=WALLS.g;/* the ground's own noise tile and its switch (lib/graphics/groundTint.ts): no texture of its own */s.uniforms.uWallTile=g?g[0]():{value:null};s.uniforms.uWallGrain=g?g[1]:{value:0};
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec4 vWall;')
-   .replace('#include <begin_vertex>',summit?'#include <begin_vertex>\nvWall=vec4(position.x+position.z,fract(aTree)>.3?340.:fract(aTree)>.1?500.:-99.,position.x-position.z,position.y);':`#include <begin_vertex>\nvWall=vec4(uv.y>500.?9.:uv.y<${f3(CROWN_UV+50)}&&uv.y>${f3(CROWN_UV-50)}?position.x+position.z:uv.x,uv.x>1e5?-99.:uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(WALL_OWN_UV-5)}&&uv.y<${f3(WALL_OWN_UV+90)}?uv.y-${f3(WALL_OWN_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:uv.y<${f3(CROWN_UV+50)}?uv.y+${f3(300-LEAF_UV)}:-99.,position.x-position.z,position.y);`);
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec4 vWall;\n#ifdef USE_INSTANCING\n#define WALL_P (instanceMatrix*vec4(position,1.)).xyz\n#else\n#define WALL_P position\n#endif')
+   .replace('#include <begin_vertex>',summit?'#include <begin_vertex>\nvec3 wq=WALL_P;vWall=vec4(wq.x+wq.z,fract(aTree)>.3?340.:fract(aTree)>.1?500.:-99.,wq.x-wq.z,wq.y);':`#include <begin_vertex>\nvec3 wq=WALL_P;vWall=vec4(uv.y>500.?9.:uv.y<${f3(CROWN_UV+50)}&&uv.y>${f3(CROWN_UV-50)}?wq.x+wq.z:uv.x,uv.x>1e5?-99.:uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(WALL_OWN_UV-5)}&&uv.y<${f3(WALL_OWN_UV+90)}?uv.y-${f3(WALL_OWN_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:uv.y<${f3(CROWN_UV+50)}?uv.y+${f3(300-LEAF_UV)}:-99.,wq.x-wq.z,wq.y);`);
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vWall;uniform sampler2D uWallTile;uniform float uWallGrain;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+CROWN()).replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+FRAG())
    .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\ngl_FragColor.rgb=max(mix(vec3(dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722))),gl_FragColor.rgb,wPop.y),0.)*wPop.x;');};
  m.customProgramCacheKey=()=>previousKey()+'|walls-1';return m;
@@ -249,7 +260,7 @@ export function* bowlOutside(g:T.BufferGeometry,y0:number,outside:(x:number,z:nu
 /** The shapes that are leaves (broadleafTrees.ts FOLIAGE_TYPE, world.ts PALM_FROND_TYPE). */
 export const LEAF_SHAPES:ReadonlySet<string>=new Set(['BroadleafIcosahedronClumps','PalmFrondPlane']);
 /** The paints of small clipped shrubs and blossom made of one ball (20 faces). */
-const SHRUBS:ReadonlySet<string>=new Set(['#739568','#4f8a4f','#8baa69','#9cc05a','#7a9e67','#5b895e','#5f9a5a','#f08fb4','#f07aa0','#e4505a']);
+const SHRUBS:ReadonlySet<string>=new Set(['739568','477c6a','5b8c5c','5b895e','8baa69','7a9e67','4c7550','4f7f55','6f9a62','547b50','3f7a4f','5f9a5a','f08fb4','f07aa0','e4505a','c2458f']);
 /** Leaves painted as ONE round thing: the sunny side warm and light, the far side deep and cool, the heart dark. C: linear corner colours, N: corner normals, three corners a face (no index).
  *  hub (a palm's frond, by itself): the crown's middle; every leaflet darker at its foot than at its tip, its vein marked. Otherwise a crown of clusters: every cluster gets round normals and the dark where it meets its neighbour. */
 export function paintLeaves(P:Float32Array,C:Float32Array,N:Float32Array|null,U:Float32Array|null,hub?:readonly [number,number],pull=true){
@@ -260,15 +271,19 @@ export function paintLeaves(P:Float32Array,C:Float32Array,N:Float32Array|null,U:
   if(G.length>n/36){/* closed masses (comicSummit.ts dome): every mass is one connected run */G.length=0;let a=0;const close=(i:number)=>{const b=box(a,i);G.push([a,i,(b[0]+b[3])/2,b[1]+(b[4]-b[1])*.4,(b[2]+b[5])/2,Math.max(.05,(b[3]-b[0]+b[5]-b[2])/4),Math.max(.05,(b[4]-b[1])*.6)]);a=i;};
    for(let t=3;t<n;t+=3){let hit=false;for(let i=t;i<t+3&&!hit;i++)for(let j=t-1;j>=a&&!hit;j--)hit=Math.abs(P[i*3]-P[j*3])+Math.abs(P[i*3+1]-P[j*3+1])+Math.abs(P[i*3+2]-P[j*3+2])<1e-4;if(!hit)close(t);}close(n);}
   if(!G.length||G.length>n/36)G.splice(0,1e6,[0,n,cx,cy,cz,Math.max(hx,hz),hy]);for(let i=0;i<n*3;i++)mean[i%3]+=C[i]/n;}
- let g=0;for(let t=0;t+2<n;t+=3){while(g+1<G.length&&t>=G[g][1])g++;const K=G[g],k=hub?(P[t*3+1]<=P[t*3+4]&&P[t*3+1]<=P[t*3+7]?0:P[t*3+4]<=P[t*3+7]?1:2):3;
+ // Corners that share a place must come out equal (normal, tone, mark): the island's packs store equal corners once, so a round crown is a smaller download than a faceted one. Hence the cluster's own
+ // mean instead of a tint per face; a face of another paint (a flower) keeps it.
+ const M=G.map(g=>{const c=[0,0,0];for(let i=g[0];i<g[1];i++)for(let q=0;q<3;q++)c[q]+=C[i*3+q]/(g[1]-g[0]);return c;}),step=(v:number,k:number)=>Math.round(v*k)/k;
+ let g=0;for(let t=0;t+2<n;t+=3){while(g+1<G.length&&t>=G[g][1])g++;const K=G[g],B=M[g],k=hub?(P[t*3+1]<=P[t*3+4]&&P[t*3+1]<=P[t*3+7]?0:P[t*3+4]<=P[t*3+7]?1:2):3;
   for(let j=0;j<3;j++){const i=t+j,x=P[i*3],y=P[i*3+1],z=P[i*3+2],dx=(x-cx)/hx,dy=(y-cy)/hy,dz=(z-cz)/hz,r=Math.hypot(dx,dy,dz)||1;let nx=dx/r,ny=dy/r,nz=dz/r,f=1;
    if(K){const ex=(x-K[2])/K[5],ey=(y-K[3])/K[6],ez=(z-K[4])/K[5],e=Math.hypot(ex,ey,ez)||1;const w=hx>4.5||hz>4.5?0:.45;nx=nx*w+ex/e*(1-w);ny=ny*w+ey/e*(1-w);nz=nz*w+ez/e*(1-w);const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
     for(const O of G)if(O!==K){const d=Math.hypot((x-O[2])/O[5],(y-O[3])/O[6],(z-O[4])/O[5]);if(d<1)f*=.66+.34*d*d;}
-    if(N){let a=0;for(let q=0;q<3;q++){const w=N[i*3+q]*(1-L.round)+(q?q>1?nz:ny:nx)*L.round;N[i*3+q]=w;a+=w*w;}a=Math.sqrt(a)||1;for(let q=0;q<3;q++)N[i*3+q]/=a;}
+    if(N){let a=0;for(let q=0;q<3;q++){const w=q?q>1?nz:ny:nx;N[i*3+q]=w;a+=w*w;}a=Math.sqrt(a)||1;for(let q=0;q<3;q++)N[i*3+q]/=a;}
     if(e>1&&pull){const q=(1+(e-1)*.15)/e;P[i*3]=K[2]+(x-K[2])*q;P[i*3+1]=K[3]+(y-K[3])*q;P[i*3+2]=K[4]+(z-K[4])*q;}
    }else f=j===k?L.blade[1]:L.blade[0];
-   const s=.5-.5*(nx*SUN[0]+ny*SUN[1]+nz*SUN[2]),e=s*s*(3-2*s),h=Math.min(1,Math.max(0,(r-.2)/.7));f*=L.heart+(1-L.heart)*h*h*(3-2*h);
-   for(let q=0;q<3;q++){const c=K?C[i*3+q]+(mean[q]-C[i*3+q])*L.even:C[i*3+q];C[i*3+q]=c*f*(L.shade[q]+(L.sun[q]-L.shade[q])*e);}
+   const s=.5-.5*(nx*SUN[0]+ny*SUN[1]+nz*SUN[2]),e=step(s*s*(3-2*s),16),h=Math.min(1,Math.max(0,(r-.2)/.7));f=step(f*(L.heart+(1-L.heart)*h*h*(3-2*h)),24);
+    const own=K&&C[i*3]>C[i*3+1]!==B[0]>B[1];
+   for(let q=0;q<3;q++){const b=own?C[i*3+q]:K?B[q]:C[i*3+q],c=K?b+(mean[q]-b)*(own?L.even*.5:L.even):b;C[i*3+q]=c*f*(L.shade[q]+(L.sun[q]-L.shade[q])*e);}
    if(U){U[i*2]=0;U[i*2+1]=K?CROWN_UV:LEAF_UV+(j===k?0:j===(k+1)%3?100:-100);}}}
 }
 /** Summit Isle merges its own props (summitIsleWorld.ts bakeShaded): a crown or a palm's frond is painted before it goes in; what is added to its tree number marks its leaves for the shader (.25 a crown, .4 a frond, without its veins; the sway compares tree numbers to the half). */
@@ -283,7 +298,7 @@ function kitLeaves(P:Float32Array,C:Float32Array,N:Float32Array,U:Float32Array,t
  paintLeaves(p,c,n,u,undefined,false);I.forEach((i,k)=>{for(let q=0;q<3;q++){C[i*3+q]=c[k*3+q];N[i*3+q]=n[k*3+q];}U[i*2]=u[k*2];U[i*2+1]=u[k*2+1];});}
 /** The last step of a painted piece (world.ts finishPiece): its marks go into the uv slot, and the old foot-to-4-m ramp in its corner colours comes out again (the shader's foot is the wall's foot now). */
 export function finishWall(geom:T.BufferGeometry,colors:Float32Array,object:T.Mesh,home?:string){const v=(a:T.BufferAttribute|T.InterleavedBufferAttribute)=>{const f=a.array as Float32Array;return f.length===a.count*3?f:f.subarray(0,a.count*3);};
- if(LEAF_SHAPES.has(object.geometry.type)||object.geometry.type==='IcosahedronGeometry'&&SHRUBS.has(hexOf(object))){const p=geom.getAttribute('position'),u=geom.getAttribute('uv'),e=object.matrixWorld.elements;if(!object.geometry.index&&p.count%3===0){paintLeaves(v(p),colors,v(geom.getAttribute('normal')),u.array as Float32Array,object.geometry.type==='PalmFrondPlane'?[e[12],e[14]]:undefined);}return;}
+ if(LEAF_SHAPES.has(object.geometry.type)||object.geometry.type==='IcosahedronGeometry'&&SHRUBS.has(hexOf(object))&&(geom.computeBoundingBox(),geom.boundingBox!.max.x-geom.boundingBox!.min.x>.6)/* a bush, not a fruit */){const p=geom.getAttribute('position'),u=geom.getAttribute('uv'),e=object.matrixWorld.elements;if(!object.geometry.index&&p.count%3===0){paintLeaves(v(p),colors,v(geom.getAttribute('normal')),u.array as Float32Array,object.geometry.type==='PalmFrondPlane'?[e[12],e[14]]:undefined);}return;}
  const tn=object.userData.vertexTint as Float32Array|undefined;if(tn&&!home&&!object.geometry.index&&tn.length>=108&&!object.userData.machineGlow)kitLeaves(v(geom.getAttribute('position')),colors,v(geom.getAttribute('normal')),geom.getAttribute('uv').array as Float32Array,tn);
  let W=object.geometry.userData.wall as Float32Array|null|undefined;
  const uv=geom.getAttribute('uv'),P=geom.getAttribute('position');geom.computeBoundingBox();const b=geom.boundingBox!,gy=b.min.y;
