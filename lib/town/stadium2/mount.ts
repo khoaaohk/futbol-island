@@ -644,11 +644,11 @@ export function s2Slicer(steps:Generator<unknown,unknown,unknown>,now:()=>number
  *  work already spent and `since` ms since the first frame: the work left (S2_BUILD_EST_MS - done) spread over the frames left before
  *  S2_MOUNT_NOW_M with a x1.5 margin, never under S2_SLICE_MS nor over S2_COVER_SLICE_MS (jetpack dashes: 128 m/s); `urgent` = the plain idle pace (S2_SLICE_MS a frame
  *  from S2_DEFER_WAIT_MS) would not finish in time: start now. PURE (tests/stadium2-w2b.cjs). */
-/** `pace` (calm-start): what the idle pace really is: ms still to wait, ms a frame. */
+/** `pace` (calm-start): what the idle pace really is: ms still to wait, ms a frame (also the smallest slice then: a flight from the square has 400 pictures left, 8 ms in each of them was felt). */
 export function s2ApproachBudget(d:number,v:number,f:number,done:number,since:number,pace?:{wait:number;ms:number}):{budget:number;urgent:boolean}{
- const left=Math.max(0,S2_BUILD_EST_MS-done);if(!left||!(v>.5))return {budget:S2_SLICE_MS,urgent:false};
+ const left=Math.max(pace?done*.3:0/* a phone slower than the estimate: some is always left while it is not done */,S2_BUILD_EST_MS-done);if(!left||!(v>.5))return {budget:S2_SLICE_MS,urgent:false};
  const tLeft=Math.max(0,(d-S2_MOUNT_NOW_M)/v*1000),frames=Math.max(1,tLeft/Math.max(f,1)),idle=pace?pace.wait+left/pace.ms*f:Math.max(0,S2_DEFER_WAIT_MS-since)+left/S2_SLICE_MS*f;
- return {budget:Math.min(S2_COVER_SLICE_MS,Math.max(S2_SLICE_MS,left/frames*1.5)),urgent:idle*1.5>tLeft};}
+ return {budget:Math.min(S2_COVER_SLICE_MS,Math.max(pace?.ms??S2_SLICE_MS,left/frames*1.5)),urgent:idle*1.5>tLeft};}
 /** calm-start (Dec 26 2026, lib/conductor.ts): the island's conductor hands out the slices: the build waits the first seconds after control, then takes small turns in calm pictures. On a phone the bowl was built from
  *  1.2 s after the first picture at 8 to 24 ms a frame: every frame of the first five seconds was 50 ms. What is needed now still comes at once: the map's ask, a sleeping island, a flight that would arrive first. */
 export type S2Turns={/** ms of the first quiet seconds still to go */hold:()=>number;turn:(name:string,o:{rank:number;now:()=>number})=>Promise<number>};
