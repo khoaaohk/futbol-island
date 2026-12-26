@@ -9,7 +9,7 @@ export const MAP_CSS=`.ud-map{position:absolute;z-index:3;width:var(--m);height:
 .ud-map[data-shut]{opacity:0;scale:.4;translate:0 28px;visibility:hidden;transition:opacity .2s,scale .2s,translate .2s,visibility 0s .2s}
 .ud-map>div{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:rgba(91,143,168,.28)}
 .ud-sea{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0}
-/* one small picture, painted again where you are: the sea's sheets themselves never come to the page (as layers they were 1680 x 1120 points, some 130 MB on a phone, moved every picture) */.ud-paint{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:50%;opacity:.62}
+/* one small picture, painted again where you are: the sea's sheets themselves never come to the page (as layers they were 1680 x 1120 points, some 130 MB on a phone, moved every picture) */.ud-paint{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:50%;opacity:.48}
 .ud-mk{position:absolute;left:0;top:0;width:0;height:0;transition:opacity .3s}.ud-mk svg{position:absolute;left:-9px;top:-9px;width:18px;height:18px;transform:scale(calc(1/var(--k,2)));overflow:visible}
 .ud-mk[data-found] svg{animation:udFound .5s ease-out}@keyframes udFound{from{transform:scale(calc(2.4/var(--k,2)));opacity:0}}
 .ud-me{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;transition:rotate .16s linear}
