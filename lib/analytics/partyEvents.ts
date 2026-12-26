@@ -1,7 +1,7 @@
 /**
  * Play with friends analytics (Oct 22 2026, Phase A of docs/analytics-multiplayer-plan.md §3–§4). The party code never imports
  * analytics (tests/mp-isolation.cjs): components/party/PartyHost.tsx raises an EVENT NAME through its `onTrack` prop and
- * components/Town.tsx passes it here (`countParty`). Every id is on lib/analytics/countIds.ts PARTY_COUNT_EVENTS; an unknown event
+ * components/Town.tsx passes it here (`countParty`). Every id is on lib/analytics/countIds.ts PARTY_IDS; an unknown event
  * is dropped. Each call is a tracker count() (a map increment that rides the next beat): no request, no timer, no re-render.
  *
  * Kept on the device only, and only while a party is live: the role (host / guest), the moment it went live, the peak member

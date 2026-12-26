@@ -6001,6 +6001,14 @@ Hidden ones are not drawn. Canvas textures (dash, flag, 4 intent glyphs) are mad
 - **Validation:** tests/admin-analytics-places.cjs (wiring and heat-budget group), tests/heat-*.cjs and device-guards pass. Desktop/headless only; no iPhone thermal claim.
 - **Deployment status:** not yet deployed.
 
+## Surf and underwater counters (Dec 26 2026)
+- **Added runtime cost:** one look a second while you dive or surf, nothing per frame. Under water it hangs on the page's own slow beat (`lib/under/page.ts`, 150 ms), of which it uses one in seven; on the surf deck it is one `setInterval` of a second that lives from the Surf button to Done. Nothing on land. The time by place, depth and way of travel is added up in a small Map and handed over in units of 5 s just before a beat leaves (`lib/analytics/seaTime.ts`).
+- **Idle fault closed:** the island's frame sleeps while you are in the sea or on a wave, so a thumb resting on the stick for a minute was booked as `idle`. The same look now gives the visit counter its sample (`islandFrame`).
+- **Network:** counters on the existing beats, no request of their own. Measured on the fake browser of the test, ten minutes under water through every place: 6 requests (6 without), 4,046 bytes (830 without), largest beat 884 bytes, at most 34 ids in one.
+- **First download:** the id lists (`surfCountIds.ts`, `diveCountIds.ts`) come with the sea and the deck; `countIds.ts` only holds `LATER`, the door they register at. The admin's words for the island's places and activities left it (`islandLabels.ts`).
+- **Privacy:** squares of 80 m and named places as totals; no way, order or time of day. The days for "do they come back" stay on the device (`fi2-sea-days-v1`), none with Do Not Track.
+- **Validation:** tests/admin-analytics-sea.cjs (the real tracker on a fake browser). No measurement on a phone yet.
+
 ## Learning analytics counters (Oct 9 2026)
 
 `lib/analytics/learnEvents.ts` adds one map increment (`tracker.count`) at moments that already happen: a lesson opens, the play

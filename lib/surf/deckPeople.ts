@@ -23,6 +23,7 @@ import {BD} from '../graphics/libraryBeanSkin';
 import {createLearnCoins,LEARN_COINS_EARNED} from '../town/learnCoins';
 import {creditOnce} from '../arcade/arcadeWallet';
 import {tapHaptic} from '../town/haptics';
+import {surfDrill} from '../analytics/surfWatch';
 import type {SandPorts,SandSlot} from '../town/sandLazy';
 import type {Visit} from './islandSeam';
 import type {DrillHud} from '../../components/surf/DeckDrill';
@@ -63,7 +64,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
  const pose=createTrickPose(),view={p:new T.Vector3(),look:new T.Vector3()},cam=new T.PerspectiveCamera(),hand={v:0},rnd=(l:readonly string[],n:number)=>l[n%l.length];let falls=0;
  type Hud=typeof import('../../components/surf/DeckDrill');let hudCode:Promise<Hud|null>|null=null;const fetchHud=()=>hudCode??=import('../../components/surf/DeckDrill').then(m=>m,()=>{hudCode=null;return null;});
  async function start(){if(phase!=='off'||starting||gone||!ports.sea)return;starting=true;const m=await fetchHud();starting=false;if(gone||!m)return;
-  const at=ports.sea.at,body=ports.people?.()[0];/* a slow line, and you have walked on: then not */if(Math.hypot(at.x-POINT.x-BOARD_SPOT.x,at.z-POINT.z-BOARD_SPOT.z)>10)return;ports.walk?.();wait=0;from={x:at.x,z:at.z};fromYaw=body?.rotation.y??0;phase='in';u=0;quit=false;slot.i=1;ports.onOpen();level=1;wins=0;sink=0;hand.v=0;
+  const at=ports.sea.at,body=ports.people?.()[0];/* a slow line, and you have walked on: then not */if(Math.hypot(at.x-POINT.x-BOARD_SPOT.x,at.z-POINT.z-BOARD_SPOT.z)>10)return;ports.walk?.();wait=0;from={x:at.x,z:at.z};fromYaw=body?.rotation.y??0;phase='in';u=0;quit=false;surfDrill();slot.i=1;ports.onOpen();level=1;wins=0;sink=0;hand.v=0;
   document.querySelector('.town-app')?.classList.add('room-inpage-inside');css=document.createElement('style');css.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]),.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(css);
   hud=m.mountDrill({hold:HOLD,push:v=>{hand.v=v;if(v&&phase==='ready')begin();},again,leave,lines:DRILL_LINES});hud.show('in');ports.sea.wake();}
  function begin(){game=createBalance(++seed,level);game.tilt=tilt;phase='run';after=0;hud?.show('run');}
@@ -71,7 +72,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
  function leave(){if(phase==='off'||phase==='out')return;if(phase==='in'&&!gone){quit=true;/* Done on the way in: answered as soon as you stand there */return;}from={x:ports.sea!.at.x,z:ports.sea!.at.z};phase='out';u=1;hand.v=0;slot.i=false;hud?.close();hud=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');css?.remove();css=null;}
  function end(kind:'won'|'fell'){phase=kind;after=0;tapHaptic();
   if(kind==='fell'){side=Math.sign(tilt)||1;hud?.show('fell',rnd(DRILL_LINES.fell,falls++));return;}
-  wins++;if(level<LEVELS)level++;cheer=2.2;npcs.react(VASCO,EMOTE.Cheer,still.matches);const line=rnd(DRILL_LINES.won,wins+seed-1);hud?.show('won',line);void coins.pay('explore',DRILL_REWARD_ID,'Ten seconds on the balance board').then(n=>{if(n>0)hud?.paid(n);});}
+  surfDrill(true);wins++;if(level<LEVELS)level++;cheer=2.2;npcs.react(VASCO,EMOTE.Cheer,still.matches);const line=rnd(DRILL_LINES.won,wins+seed-1);hud?.show('won',line);void coins.pay('explore',DRILL_REWARD_ID,'Ten seconds on the balance board').then(n=>{if(n>0)hud?.paid(n);});}
  /** After Town has placed the player and the camera, before the picture. */
  function drill(dt:number){const sea=ports.sea!,body=ports.people?.()[0],cut=still.matches;if(phase==='in'){wait+=dt;u=Math.min(1,u+(hud&&(!ports.fly?.()||wait>3)/* down from the air first */?dt/(cut?.01:.75):0));if(u>=1){phase='ready';hud?.show('ready');if(quit)leave();}}else if(phase==='out'){u=Math.max(0,u-dt/(cut?.01:.55));if(u<=0){phase='off';slot.t=undefined;return;}}
   after+=dt;const w=smooth(u);

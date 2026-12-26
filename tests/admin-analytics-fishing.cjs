@@ -23,10 +23,10 @@ const lcg=seed=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/2**32;};
 
 (async()=>{
 await ok('ids registered and labelled',()=>{
- const ids=CID.FISHING_COUNT_EVENTS.map(([e])=>'fi:'+e);
+ const ids=load('lib/analytics/countNames.ts').FISHING_COUNT_EVENTS.map(([e])=>'fi:'+e);
  assert(ids.length>=20,'the fishing ids ('+ids.length+')');
  for(const id of ids){assert(CID.isCountId(id)&&CID.COUNT_KEY_RE.test(id)&&CID.FIXED_COUNT_IDS.includes(id),id);}
- for(const [,label] of CID.FISHING_COUNT_EVENTS)assert(label.length>4&&!/%|chance|odds/.test(label),'label '+label);
+ for(const [,label] of load('lib/analytics/countNames.ts').FISHING_COUNT_EVENTS)assert(label.length>4&&!/%|chance|odds/.test(label),'label '+label);
  assert.deepEqual(J(CID.FISHING_LURE_IDS),J(LU.LURES.map(l=>l.id)),'FISHING_LURE_IDS = lures.ts LURES');
  for(const want of ['lure_panenka','lure_none','hook_spin','land','escape','miss','slips_0','slips_3plus','run_stopped','run_spun','spin_slow','spin_full','book','request','clue','legend'])assert(ids.includes('fi:'+want),'fi:'+want);
  for(const gone of ['record','derby_start','derby_done','photo','lure'])assert(!CID.isCountId('fi:'+gone),'retired id fi:'+gone);
@@ -142,7 +142,7 @@ await ok('the funnel report: exact sessions per step, drop-off, misses, rarity m
 await ok('admin shows every id, names the migration, and the report carries the rows',()=>{
  const section=read('app/admin/FishingSection.tsx'),ov=read('lib/analytics/overview.ts');
  assert(ov.includes("FISHING_COUNT_EVENTS.map(")&&/fishing:CountRow\[\]/.test(ov),'overview reads the fishing rows');
- for(const [e] of CID.FISHING_COUNT_EVENTS){const id='fi:'+e;const shown=section.includes(`'${id}'`)||section.includes(`v('${e}')`)||['lure_','slips_','run_','spin_'].some(p=>e.startsWith(p)&&section.includes(`'fi:${p}'`))||e.startsWith('land_')&&section.includes('/^fi:land_/')||['start','cast','bite'].includes(e)&&read('lib/analytics/fishingFunnel.ts').includes(`['${e}',`)&&section.includes('<FunnelBox');assert(shown,'fishing counter not shown in /admin: '+id);}
+ for(const [e] of load('lib/analytics/countNames.ts').FISHING_COUNT_EVENTS){const id='fi:'+e;const shown=section.includes(`'${id}'`)||section.includes(`v('${e}')`)||['lure_','slips_','run_','spin_'].some(p=>e.startsWith(p)&&section.includes(`'fi:${p}'`))||e.startsWith('land_')&&section.includes('/^fi:land_/')||['start','cast','bite'].includes(e)&&read('lib/analytics/fishingFunnel.ts').includes(`['${e}',`)&&section.includes('<FunnelBox');assert(shown,'fishing counter not shown in /admin: '+id);}
  assert(/20261017_analytics_fishing\.sql/.test(read('lib/analytics/fishingAdminMetrics.ts'))&&/FISHING_MIGRATION/.test(section)&&/needs-migration/.test(section),'the banner names the migration');
  assert(/FishingSection/.test(read('app/admin/AnalyticsDashboard.tsx')),'the dashboard mounts the section');
  for(const f of ['app/admin/page.tsx','app/api/admin/analytics/route.ts'])assert(read(f).includes('loadFishingMetrics'),f+' loads the fishing metrics');

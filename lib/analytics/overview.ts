@@ -12,7 +12,8 @@
 import type {DailyRollup,Merged} from './core';
 import {MIN_SESSIONS,type Cell} from './learning';
 import {LESSON_TEXT} from './learningText.generated';
-import {BEACH_COUNT_EVENTS,FISHING_COUNT_EVENTS,FORAGE_FRUIT_KINDS,IDP_COUNT_EVENTS,LEARN_FORMATS,SANDBAR_COUNT_EVENTS,SHOP_COUNT_EVENTS,SUMMIT_COUNT_EVENTS,WATER_COUNT_EVENTS,optionKey,questionKey} from './countIds';
+import {BEACH_COUNT_EVENTS,FORAGE_FRUIT_KINDS,IDP_COUNT_EVENTS,LEARN_FORMATS,SANDBAR_COUNT_EVENTS,SHOP_COUNT_EVENTS,optionKey,questionKey} from './countIds';
+import {FISHING_COUNT_EVENTS,SUMMIT_COUNT_EVENTS,WATER_COUNT_EVENTS} from './countNames';
 
 /** Average daily unique visitors over `days` complete days (`visitorDays` = their sum). */
 export type PerDay={value:number;days:number;visitorDays:number};

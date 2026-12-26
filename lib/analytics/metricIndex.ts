@@ -5,8 +5,8 @@
  * the screenshot script checks it in a real browser), so nothing the owner had is lost.
  * `def`: the daily-layer series that defines it (its row in Definitions), when there is one.
  */
-export type DashTab='overview'|'players'|'learning'|'island'|'matches'|'fishing'|'marketing'|'seo'|'live'|'report';
-export const DASH_TABS:[DashTab,string][]=[['overview','Overview'],['players','Players and retention'],['learning','Learning'],['island','Island and games'],['matches','Live matches'],['fishing','Fishing'],['marketing','Marketing'],['seo','SEO'],['live','Live now'],['report','Sponsor report']];
+export type DashTab='overview'|'players'|'learning'|'island'|'sea'|'matches'|'fishing'|'marketing'|'seo'|'live'|'report';
+export const DASH_TABS:[DashTab,string][]=[['overview','Overview'],['players','Players and retention'],['learning','Learning'],['island','Island and games'],['sea','Surf and underwater'],['matches','Live matches'],['fishing','Fishing'],['marketing','Marketing'],['seo','SEO'],['live','Live now'],['report','Sponsor report']];
 /** Old tab hashes (#engagement …) open the tab that holds their sections now. */
 export const OLD_TAB:Record<string,DashTab>={engagement:'island',players:'players',matches:'matches',marketing:'marketing',live:'live',report:'report',overview:'overview'};
 export type MetricEntry={id:string;was:string;label:string;tab:DashTab;where:string;def?:string};
@@ -60,6 +60,9 @@ export const METRIC_INDEX:readonly MetricEntry[]=[
  {id:'engagement.fishing',was:'Engagement',label:'Fishing (and the fishing funnel)',tab:'fishing',where:'Fishing',def:'fishing.funnel_sessions.start'},
  {id:'engagement.water',was:'Engagement',label:'Water and swimming',tab:'island',where:'Product usage'},
  {id:'engagement.sand',was:'(new)',label:'Sand castles (minutes, visits, people and time per visit at the eight places; since Dec 22 2026)',tab:'island',where:'Product usage',def:'sand.minutes.all'},
+ {id:'sea.surf',was:'(new)',label:'Surfing (who finds the deck, rides, points, falls, teachers, phone and computer; since Dec 26 2026)',tab:'sea',where:'Surfing',def:'surf.people.all'},
+ {id:'sea.dive',was:'(new)',label:'Underwater (dives, places, map of the sea, travel, depth, the Current, animals, football; since Dec 26 2026)',tab:'sea',where:'Underwater',def:'dive.people.all'},
+ {id:'sea.back',was:'(new)',label:'Do surfers and divers come back within a week (new players, a link and not a cause)',tab:'sea',where:'Do surfers and divers come back?'},
  {id:'engagement.friends',was:'Engagement',label:'Friends and parties (incl. relay health)',tab:'island',where:'Product usage',def:'engagement.social'},
  {id:'engagement.emotes',was:'Engagement',label:'Emotes',tab:'island',where:'Product usage',def:'engagement.emotes'},
  {id:'engagement.party_retention',was:'Engagement',label:'Party retention',tab:'island',where:'Product usage'},

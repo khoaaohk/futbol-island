@@ -60,7 +60,8 @@ export const ZONES={
 
 /** Which named place a world position is in. Off land (open water, flying over the sea) is `sea`. */
 export function placeAt(x:number,z:number):PlaceId{
- if(!Number.isFinite(x)||!Number.isFinite(z)||z<-322/* the surf sea and its deck (?surf=1): no name of their own in the database yet */)return 'sea';
+ if(!Number.isFinite(x)||!Number.isFinite(z))return 'sea';
+ if(z<-322)return Math.abs(x-80)<12&&Math.abs(z+430)<9/* lib/surf/islandArea.tsx POINT, its steps included */?'surf_platform':'surf_sea';
  const Z=ZONES;
  // Things that stand over the water first: the jetty, the boat, the sandbars and the causeway.
  if(inside(Z.jettyBox,x,z)&&jettyOffset(x,z)<=EAST_PIER.flankHalf+2)return 'east_jetty';

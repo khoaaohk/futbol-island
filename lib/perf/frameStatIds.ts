@@ -103,13 +103,13 @@ export function bucketOf(ms:number):number{return ms<=20?0:ms<=36?1:ms<=52?2:ms<
 export function worstBand(ms:number):number{return ms>2000?4:ms>1000?3:ms>500?2:ms>250?1:0;}
 
 /**
- * Coarse zone of an analytics place id (lib/analytics/islandIds.ts PLACES). Flying overrides the place (the caller passes the state).
+ * Coarse zone of an analytics place id (lib/analytics/islandIds.ts PLACE_IDS). Flying overrides the place (the caller passes the state).
  */
 export function zoneOfPlace(place:string|null|undefined):Zone{
  switch(place){
   case 'island_square':return 'spawn';
   case 'field_7v7':case 'field_futsal':case 'field_9v9':case 'field_11v11':case 'beach_court':case 'summit_pitch':return 'pitch';
-  case 'palm_coast':case 'east_jetty':case 'south_pier':case 'ferry_dock':case 'north_beach':case 'causeway':case 'sandbars':case 'deep_sea_boat':case 'west_beach':case 'sea':return 'coast';
+  case 'palm_coast':case 'east_jetty':case 'south_pier':case 'ferry_dock':case 'north_beach':case 'causeway':case 'sandbars':case 'deep_sea_boat':case 'west_beach':case 'sea':case 'surf_platform':case 'surf_sea':return 'coast';
   case 'cay_town':case 'cay_konbini':case 'hostel':case 'farm':case 'sharks_beach':case 'coral_cay':return 'cay';
   case 'summit_sandbar':case 'summit_isle':return 'summit';
   case 'stadium':case 'stadium_plaza':case 'stadium_park':return 'stadium';

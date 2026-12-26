@@ -20,7 +20,7 @@ function load(file){file=path.resolve(file);if(loaded.has(file))return loaded.ge
  vm.runInNewContext('(function(module,exports,require){'+ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText+'\n})',
   {Buffer,URL,URLSearchParams,TextDecoder,Date,Math,JSON,process:{env:{}},console})(m,m.exports,id=>id.startsWith('.')||id.startsWith('@/')?load(resolve(file,id)):require(id));
  loaded.set(file,m.exports);return m.exports;}
-const IDS=load('lib/analytics/islandIds.ts'),P=load('lib/analytics/islandPlaces.ts'),C=load('lib/analytics/core.ts'),S=load('lib/analytics/store.ts'),
+const IDS=load('lib/analytics/islandIds.ts'),LABELS=load('lib/analytics/islandLabels.ts'),P=load('lib/analytics/islandPlaces.ts'),C=load('lib/analytics/core.ts'),S=load('lib/analytics/store.ts'),
  I=load('lib/analytics/ingest.ts'),R=load('lib/analytics/report.ts'),T=load('lib/analytics/tracker.ts'),G=load('lib/analytics/regions.ts');
 const CC=load('lib/town/coralCay.ts'),SIM=load('lib/town/simulation.ts'),MUS=load('lib/museum/museumDoors.ts');
 const read=f=>fs.readFileSync(f,'utf8');
@@ -62,14 +62,14 @@ await ok('zones',()=>{
   [335,-5,'deep_sea_boat'],[385,185,'deep_sea_boat'],[390,188,'deep_sea_boat'],[L.starfishSandbar.x,L.starfishSandbar.z,'sandbars'],[L.turtleSandbar.x,L.turtleSandbar.z,'sandbars'],[L.plaza.x,L.plaza.z,'cay_town'],
   [L.roundabout.x,L.roundabout.z,'cay_town'],[L.cayKonbini.x,L.cayKonbini.z,'cay_konbini'],[L.beachSoccerCourt.x,L.beachSoccerCourt.z,'beach_court'],[L.farm.x,L.farm.z,'farm'],
   [L.hostel.x,L.hostel.z,'hostel'],[L.sharksBeach.x,L.sharksBeach.z,'sharks_beach'],[L.lifeguardTower.x,L.lifeguardTower.z,'coral_cay'],[80,-215,'north_beach'],
-  [-60,60,'west_side'],[-63,94,'west_side'],[80,-105,'library_square'],[108,196,'south_pier'],[217,213,'ferry_dock'],[246,199,'ferry_dock'],[-360,0,'sea'],[-205,-30,'stadium'],[-205,-100,'stadium'],[-100,-30,'stadium_plaza'],[-250,-140,'stadium_park'],[-326,-30,'west_beach'],[400,-40,'sea'],[NaN,0,'sea']];
+  [-60,60,'west_side'],[-63,94,'west_side'],[80,-105,'library_square'],[108,196,'south_pier'],[217,213,'ferry_dock'],[246,199,'ferry_dock'],[-360,0,'sea'],[-205,-30,'stadium'],[-205,-100,'stadium'],[-100,-30,'stadium_plaza'],[-250,-140,'stadium_park'],[-326,-30,'west_beach'],[80,-430,'surf_platform'],[70,-424,'surf_platform'],[66,-444,'surf_sea'],[80,-330,'surf_sea'],[80,-318,'sea'],[400,-40,'sea'],[NaN,0,'sea']];
  for(const [x,z,want] of cases)assert.equal(pa(x,z),want,`placeAt(${x}, ${z})`);
  const cw=CC.causewayPoint(.3);assert.equal(pa(cw.x,cw.z),'causeway','a point on the causeway deck');
  // Every id the lookup can return is a fixed id, and every fixed id is reachable somewhere on the map.
- const seen=new Set();for(let x=-160;x<880;x+=4)for(let z=-320;z<300;z+=4){const p=pa(x,z);assert(IDS.PLACE_IDS.includes(p),p);seen.add(p);}
+ const seen=new Set();for(let x=-160;x<880;x+=4)for(let z=-460/* the surf deck and its sea, Dec 26 2026 */;z<300;z+=4){const p=pa(x,z);assert(IDS.PLACE_IDS.includes(p),p);seen.add(p);}
  assert.deepEqual([...IDS.PLACE_IDS].filter(p=>!seen.has(p)),[],'every place is reachable');
  assert.equal(new Set(IDS.PLACE_IDS).size,IDS.PLACE_IDS.length);assert.equal(new Set(IDS.ACTIVITY_IDS).size,IDS.ACTIVITY_IDS.length);
- assert(IDS.PLACE_IDS.every(p=>/^[a-z0-9_]+$/.test(p)&&IDS.PLACE_LABEL[p]),'ids are plain and labelled');
+ assert(IDS.PLACE_IDS.every(p=>/^[a-z0-9_]+$/.test(p)&&LABELS.PLACE_LABEL[p]),'ids are plain and labelled');
  // Cost per lookup: warmed up, then the median of 9 batches of 2,000 (robust to a busy machine; a per-call rebuild of a
  // table or an O(map) scan still lands far above the budget).
  const batch=()=>{const t0=process.hrtime.bigint();for(let i=0;i<2000;i++)pa(-100+(i*37)%900,-300+(i*53)%590);return Number(process.hrtime.bigint()-t0)/1e6/2000;};

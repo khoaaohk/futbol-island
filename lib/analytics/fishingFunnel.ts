@@ -13,7 +13,8 @@
  * `since`: the day the funnel ids started (earlier days have no fi:start / fi:cast / fi:bite, so their drop-off would mislead).
  */
 import type {Merged} from './core';
-import {FISHING_COUNT_EVENTS,FISHING_RARITIES} from './countIds';
+import {FISHING_RARITIES} from './countIds';
+import {FISHING_COUNT_EVENTS} from './countNames';
 
 export const FUNNEL_SINCE='2026-11-06';
 export type FunnelStep={id:string;label:string;sessions:number;total:number;
