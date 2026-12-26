@@ -14,9 +14,9 @@ export const isMore=(k:string):k is MoreKind=>(MORE_KINDS as readonly string[]).
 export const CLEAR:Partial<Record<MoreKind,number>>={'reef-shark':11,hammerhead:12,sunfish:11,sailfish:12,barracuda:10};
 type One=Omit<CastEntry,'id'>;
 const at=(place:string,l:readonly One[]):CastEntry[]=>l.map((e,i)=>({...e,id:place+'+'+i}));
-/** Beside the Current: x, z, metres under the surface, which kind. */
-const BESIDE_KINDS:readonly One[]=[{kind:'barracuda',x:0,z:0,range:5},{kind:'reef-shark',x:0,z:0,range:9},{kind:'sunfish',x:0,z:0,range:6},{kind:'sailfish',x:0,z:0,range:17},{kind:'hammerhead',x:0,z:0,range:13,n:2}];
-const BESIDE:readonly number[]=[-344,-488,8.7,1,-220,-534,6.6,2,-98,-501,6.7,3,-5,-422,6.8,4,174,-360,6.7,3,278,-418,6.7,4,385,-479,6.8,1,454,-484,6.7,3,550,-477,6.8,2,680,-526,6.7,4,797,-458,6.7,0,916,-452,6.7,3,1049,-406,6.8,4,1093,-275,7.4,0,1093,6,14,2,1078,88,7.9,1,1087,213,14,0,1076,337,12.4,2,1054,465,14,1,875,508,14,0,752,490,14,1,662,526,9,3,533,520,13.3,4,433,464,3.4,3,281,502,4.2,2,197,440,5.2,4,54,467,7.5,1,-56,438,4.2,2,-158,501,8.8,3,-273,530,14,1,-400,430,6.4,3,-520,524,14,0,-606,503,14,1,-685,389,14,2,-705,254,8.6,3,-632,132,11.8,1,-579,40,5.3,4,-594,-36,10,2,-699,-170,13.7,1,-625,-306,14,4,-532,-332,11.4,2,-411,-352,9,3];
+/** Beside the Current, near enough to be seen by whoever rides in it: x, z, metres under the surface, which kind. */
+const BESIDE_KINDS:readonly One[]=[{kind:'barracuda',x:0,z:0,range:4},{kind:'reef-shark',x:0,z:0,range:6},{kind:'sunfish',x:0,z:0,range:4},{kind:'sailfish',x:0,z:0,range:12},{kind:'hammerhead',x:0,z:0,range:8,n:2}];
+const BESIDE:readonly number[]=[-341,-481,8.7,1,-219,-527,6.6,2,-101,-489,6.7,3,-7,-410,6.8,4,167,-369,6.7,3,271,-428,6.7,4,384,-478,6.8,3,463,-461,6.7,2,553,-474,6.8,1,681,-514,6.7,4,793,-453,6.7,0,913,-440,6.7,3,1040,-399,6.8,4,1087,-275,7.4,0,1086,7,14,2,1070,89,7.9,1,1069,334,12.4,0,1048,460,14,1,875,503,14,2,652,515,8,3,527,509,13.3,4,420,529,4.8,3,295,502,7,2,201,451,7.7,4,69,470,7.2,1,-59,445,7.2,2,-167,493,8.8,3,-257,528,13.3,1,-367,490,9.8,2,-682,379,14,1,-693,254,8.6,3,-629,136,11.8,4,-566,48,5.3,1,-590,-41,10,2,-694,-170,13.7,4,-614,-295,14,1,-515,-333,10.1,2,-418,-366,9.1,4];
 export const MORE:readonly CastEntry[]=[
  // crates and every colour: a star or five on the sand, a cuttlefish to show off
  ...at('reef',[{kind:'starfish',x:343,z:238,n:5},{kind:'cuttlefish',x:367,z:245,up:1.3},{kind:'lobster',x:333,z:212,by:'rock'}]),
@@ -48,28 +48,28 @@ export const SHORE_MORE:readonly CastEntry[]=Array.from({length:BEACHES.length/2
  .concat(Array.from({length:OFFING.length/2},(_,n):CastEntry=>({id:'offing'+n+'+',x:OFFING[n*2]+(n%2?9:-9),z:OFFING[n*2+1]+(n%3-1)*8,...([{kind:'barracuda',up:3,range:6},{kind:'lobster',by:'rock'},{kind:'cuttlefish',up:1.4},{kind:'lionfish',up:1.1,by:'rock'},{kind:'starfish',n:6}] as const)[n%5]})));
 /** The open sea, squares of 62 m from the west (i = -13) to the east, from the north (j = -9) to the south. */
 export const MAP={i:-13,j:-9,
- /** r reef shark, h hammerheads, s sunfish, f sailfish, b barracuda. */open:['.BhbrBsbf.rbsbrfbsFsrbrsbsfsBfb',
-  '.sr..Rf.Sb..rsfbr...b..rb.Rbsrs',
-  '.Bfr.B.brfrb.fRSbrSbsfbfRfsB..F',
-  '.rsbb.sfsfsfsBsb.f.Ff.sbbsRfRs.',
-  '.bf.rS.bS.sBbBS..b.s......br.r.',
-  '.S.Sf............s.b.......FB..',
-  '.bHfs............b........b.R..',
-  '.Srbsb...........sBb.....b.bSb.',
-  '..rBs.............sB.sBB...srb.',
+ /** r reef shark, h hammerheads, s sunfish, f sailfish, b barracuda. */open:['.BrbrBsbf.rsbsfbfrSbfbrsbsfsRfb',
+  '.bs..Rf..b..rbfbr...rb.bs.Rbsrs',
+  '.Hfb.B.bsrsr.fRSBsfRbfsfRfsR..F',
+  '.shsr.sffssfsBsbbf.Ff.sbbsbfbs.',
+  '.hf.bbSbS.sBbBS..b.s......br.r.',
+  '.R.Hf............s.b.......FB..',
+  '.bFrs............b........b.R..',
+  '.Rsbsb...........sBb.....b.bSb.',
+  '..hRs.............sB.sBB...srb.',
   '..bf.............BBSs....bSFsFB',
-  '..sfs...............b.....b.b.S',
-  '....sb...........bs.......b.RB.',
-  '.H.fbS.sb.ssb......bs......fsH.',
-  '..fhrbbffsFb.b.Bb.....bs.bsfrS.',
-  '.rBsfhrssfr..s...........sbRb.B',
-  '.b.bbhshfhf..rBrB..h...ff.sfhsH',
-  '..b.R..Bbs...b...B..S.rShfsr..h',
-  '.bHs.s.h..hbRs.BBb....B....h.sf',
+  '..sf................b.....b.b.S',
+  '....fs...........bs.......b.RB.',
+  '.B.rfS.sb.ssb......bs......fbH.',
+  '..bhbrbffsFb.b.Bb.....bsbsbfsbs',
+  '.hSrfhrssfr..s...........bsRr..',
+  '.b.bsfShfhf..rBrB..h...ff.bfhsH',
+  '..s.b..Bsb...b...B.BS.rShfrb..h',
+  '..Bs.f.h..hbRs.BBb....B....h.hf',
   '...............................'] as readonly string[],
  /** c cuttlefish, p puffer, l lobster, i lionfish, * starfish, n nautilus, a angler. */low:['.Ia.pC+pil*clicpcic*CiLClipici.',
   '.Np*l*n.*cpl*P*i*pli+p*pilc*lp.',
-  '..ncipcnlp*icl*lpicplilc*cipi*C',
+  '..ncipcnlp*icl*lpicplilc*cipi*c',
   '.a*n.+n*iCpcplpcicP*clIpIp*cp*i',
   '.nnCLNiP.lL.ipli..N.l.Lilccilp.',
   '.a.nan...c......iP.Ic...p..*i*N',
@@ -77,13 +77,13 @@ export const MAP={i:-13,j:-9,
   '.IPLa............L......lip*I.a',
   '..naN............CcnICliiIlpnin',
   '.aL.lp...........IlIIP.....cc*n',
-  '.ncNAI...........plcp.......nP.',
+  '.ncPnI...........plcp.......nP.',
   '.Aain*l.lI.ip.....pnc.....ilp*n',
   '..lnPIc..c+nN....Inili.....nlNa',
-  '.A+aCl*pilpcp.l..L.PcPlipCinIc.',
-  '.ananAnlai.iliipCN*il+...NNC*p.',
-  '..aClnan*lnlIncL*clni.i*p.nnnAl',
-  '.NaanaiCPnc.nLnLip..Pllinpnalni',
+  '.A+aCl*pilpcp.l..L.PcPli.CinIc.',
+  '.ananAnlai+iliipCN*il+...NNC*pa',
+  '.naClnan*lnlIncL*cini.i*p.nnnLn',
+  '.NaanaiCPnc.nLnLip.lPllinpnalni',
   '.ipn.+.ann.Ip.c*PlCInAnAiAli+..',
   '...............................'] as readonly string[]};
 const OPEN:Readonly<Record<string,One>>={r:{kind:'reef-shark',x:0,z:0,down:6,range:10},h:{kind:'hammerhead',x:0,z:0,down:9,range:14,n:2},s:{kind:'sunfish',x:0,z:0,down:4.6,range:8},f:{kind:'sailfish',x:0,z:0,down:4.6,range:19},b:{kind:'barracuda',x:0,z:0,up:3.6,range:7}};

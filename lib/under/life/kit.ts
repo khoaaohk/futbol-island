@@ -170,7 +170,7 @@ export function go(s:Mover){const rate=TO[4],dt=TO[6];
 export function sound(s:{x:number;y:number;z:number;yaw?:number;fx:number;fz:number;fy:number},floor:(x:number,z:number)=>number,ahead=0){const a=s.x-s.fx,b=s.z-s.fz;if(a*a+b*b>(s.y-s.fy<.8?.0025:.0225)){s.fx=s.x;s.fz=s.z;s.fy=floor(s.x,s.z);if(ahead){const w=s.yaw??0,g=floor(s.x+Math.sin(w)*ahead,s.z+Math.cos(w)*ahead);if(g>s.fy)s.fy=g;}}}
 /** The way out of the Current (BANK) and how much it matters here: 0 = it is far, 1 = no nearer. A large one bends its way with it, and `ashore` keeps it out for certain. */
 export const BANK={x:0,z:0,over:0,wet:0};
-export function bank(o:LifeOptions,s:{x:number;z:number}){BANK.over=BANK.wet=0;if(!o.off)return;const c=o.clear??11,x=s.x,z=s.z,d=o.off(x,z);if(d>c+12)return;const a=o.off(x+1,z)-o.off(x-1,z),b=o.off(x,z+1)-o.off(x,z-1),l=Math.sqrt(a*a+b*b)||1;BANK.x=a/l;BANK.z=b/l;BANK.over=c-d;BANK.wet=clamp(1-(d-c)/12,0,1);}
+export function bank(o:LifeOptions,s:{x:number;z:number}){BANK.over=BANK.wet=0;if(!o.off)return;const c=o.clear??11,x=s.x,z=s.z,d=o.off(x,z);if(d>c+7)return;const a=o.off(x+1,z)-o.off(x-1,z),b=o.off(x,z+1)-o.off(x,z-1),l=Math.sqrt(a*a+b*b)||1;BANK.x=a/l;BANK.z=b/l;BANK.over=c-d;BANK.wet=clamp(1-(d-c)/7,0,1);}
 /** After its step: what is still too near the Current goes back out, a little each picture. */
 export function ashore(s:{x:number;z:number},dt:number){if(BANK.over>0){const k=BANK.over*Math.min(1,dt*4);s.x+=BANK.x*k;s.z+=BANK.z*k;}}
 /** Never through stone: out of the round things near its home, softly; r = how much room it needs. */
