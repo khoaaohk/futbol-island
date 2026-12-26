@@ -34,7 +34,7 @@ const SLIDE={top:1.7,soft:1.4,turn:.35} as const;
 /** Pushing on and getting nowhere for `after` seconds: the stick lets go of the nose, so that it can come round along the rock (0..1). Before Dec 25 2026 a stick that kept steering at a sign behind the rock held it there for good. */
 export const letGo=(jam:number,after=.35)=>Math.max(0,Math.min(1,(jam-after)/.3));
 export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},on:(e:SwimEvent)=>void=()=>{}){
- const s:SwimState={x:start.x,y:SWIM.rest,z:start.z,yaw:start.yaw,pitch:0,roll:0,speed:0,yawV:0,breath:1,under:0,lifting:false,effort:0,time:0,vx:0,vy:0,vz:0,atTop:true,edge:0,jet:0,wing:0,air:false,boost:0,surge:0,spin:0,loop:0},p={x:0,y:0,z:0},tip={x:0,y:0,z:0},rim={q:0,nx:0,nz:0};let heave=0,back=0,plunge=0,nod=0,low=false,trick:'roll'|'loop'|null=null,trickT=0,side=1,rising=0,way=0,held=0,told=0,jam=0;
+ const s:SwimState={x:start.x,y:SWIM.rest,z:start.z,yaw:start.yaw,pitch:0,roll:0,speed:0,yawV:0,breath:1,under:0,lifting:false,effort:0,time:0,vx:0,vy:0,vz:0,atTop:true,edge:0,jet:0,wing:0,air:false,boost:0,surge:0,spin:0,loop:0},p={x:0,y:0,z:0},tip={x:0,y:0,z:0},rim={q:0,nx:0,nz:0};let heave=0,back=0,plunge=0,nod=0,low=false,trick:'roll'|'loop'|null=null,trickT=0,side=1,rising=0,way=0,held=0,told=0,jam=0,/** 0 = let go this moment by something that carried you .. 1 = your own way of swimming again. */mine=1;
  const ease=(a:number,b:number,k:number,dt:number)=>a+(b-a)*(1-Math.exp(-dt*k));
  return{state:s,
   /** Straight down through the surface (the Dive button). */
@@ -44,10 +44,10 @@ export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},
   /** The racer: nose up and out of the water. false = too slow, or too deep for it. */
   leap():boolean{if(s.wing<.9||s.air||s.speed<MANTA.leap||s.y<-9||place.mayLeap&&!place.mayLeap())return false;rising=1.6;return true;},
   /** While something else carries you. */
-  still(){trick=null;rising=0;plunge=nod=0;heave=back=0;s.air=false;s.spin=s.loop=0;s.boost=0;},
+  still(){mine=0;trick=null;rising=0;plunge=nod=0;heave=back=0;s.air=false;s.spin=s.loop=0;s.boost=0;},
   /** Fast = small steps, so nothing is jumped over. */
   step(dt:number,i:SwimInput){dt=Math.min(dt,.1);const n=Math.max(1,Math.ceil(dt*s.speed/.2));for(let k=0;k<n;k++)this.one(dt/n,i);return s;},
-  one(dt:number,i:SwimInput){s.time+=dt;if(nod>0){const q=Math.min(1,dt/nod);nod-=dt;s.pitch+=(-.7-s.pitch)*q;s.speed+=(Math.max(2.2,s.speed)-s.speed)*q;}const J=JET,M=MANTA,g=s.jet,G=s.wing,m=(a:number,b:number,c:number)=>a+(b-a)*g+(c-a)*G,rush=!!i.boost&&(g>.5||G>.5),up=Math.max(-1,Math.min(1,i.rise??0));let th=rush||rising>0?1:onward(i);if(plunge>0){plunge-=dt;if(up>0||G>.5||s.lifting||s.y<-LIFT.plunge||s.y-place.floor(s.x,s.z)<1.15)plunge=0;}const sink=plunge>0,go=th>.02;s.boost=ease(s.boost,rush?1:0,rush?6:1.7,dt);if(s.boost<.001)s.boost=0;
+  one(dt:number,i:SwimInput){s.time+=dt;mine=Math.min(1,mine+dt/2);if(nod>0){const q=Math.min(1,dt/nod);nod-=dt;s.pitch+=(-.7-s.pitch)*q;s.speed+=(Math.max(2.2,s.speed)-s.speed)*q;}const J=JET,M=MANTA,g=s.jet,G=s.wing,m=(a:number,b:number,c:number)=>a+(b-a)*g+(c-a)*G,rush=!!i.boost&&(g>.5||G>.5),up=Math.max(-1,Math.min(1,i.rise??0));let th=rush||rising>0?1:onward(i);if(plunge>0){plunge-=dt;if(up>0||G>.5||s.lifting||s.y<-LIFT.plunge||s.y-place.floor(s.x,s.z)<1.15)plunge=0;}const sink=plunge>0,go=th>.02;s.boost=ease(s.boost,rush?1:0,rush?6:1.7,dt);if(s.boost<.001)s.boost=0;
    if(trick){trickT+=dt;const u=Math.min(1,trickT/(G>.5?TRICK.barrel:TRICK[trick])),e=u*u*(3-2*u)*Math.PI*2;if(trick==='roll')s.spin=-side*e;else s.loop=e;if(u>=1){trick=null;s.spin=s.loop=0;}}
    const S=SWIM,rest=G>0&&place.top?S.rest+(place.top(s.x,s.z,M.floorGap)-S.rest)*G:S.rest,steep=m(S.pitch,J.pitch,M.pitch),ix=turning(i,th),iy=rising>0?1:sink?-.8:Math.max(-1,Math.min(1,up*LIFT.slope+(go&&i.tilt?i.tilt/steep:0)));rising=Math.max(0,rising-dt);if(s.air){this.fly(dt,ix);return s;}
    s.yawV=ease(s.yawV,i.hold||go?-ix*Math.abs(ix)**.35*m(S.turn,J.turn,M.turn)*(1-(.3-.12*G)*s.boost)*(1-letGo(jam)):0,m(S.turnEase,J.turnEase,M.turnEase),dt);s.yaw+=s.yawV*dt;
@@ -61,7 +61,7 @@ export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},
    const L=place.limit,q=edgeAt(L,s.x,s.z,rim).q,wide=L.corner?.03:.12;s.edge=Math.max(0,Math.min(1,(q-1+wide)/wide));
    if(s.edge>0){const nx=-rim.nx,nz=-rim.nz,k=s.edge*s.edge*(3-2*s.edge)*Math.max(4.6,s.speed*1.05);vx+=nx*k;vz+=nz*k;const to=Math.atan2(nx,nz);let d=to-s.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));s.yaw+=d*Math.min(1,dt*s.edge*1.1);}
    // the racer is made for the light: it levels off before the deepest places, and is lifted back to there
-   if(G>.5){told-=dt;const over=-M.deep-s.y;if(over>-2.5&&vy<0){const k=Math.max(0,-over/2.5);vy*=k;if(s.pitch<0)s.pitch=ease(s.pitch,0,4*(1-k),dt);if(over>-.5&&up<0&&told<=0){told=20;on('deep-end');}}if(over>0)vy=Math.max(vy,Math.min(3,over*1.2));}
+   if(G>.5){told-=dt;const over=-M.deep-s.y,m=/* let go down there by the Current it is lifted little by little, not at a stroke */mine*mine*(3-2*mine);if(over>-2.5&&vy<0){const k=1-m*(1-Math.max(0,-over/2.5));vy*=k;if(s.pitch<0)s.pitch=ease(s.pitch,0,4*(1-k),dt);if(over>-.5&&up<0&&told<=0){told=20;on('deep-end');}}if(over>0)vy+=Math.max(0,Math.min(3,over*1.2)-vy)*m;}
    const x0=s.x,y0=s.y,z0=s.z,big=S.body+(M.body-S.body)*G;p.x=s.x+vx*dt;p.y=s.y+vy*dt;p.z=s.z+vz*dt;const wx=p.x,wz=p.z,wy=p.y;place.push(p,big);
    /* a rock carries you over itself, but a tall hull may not carry you up its side and out of the sea (it was the first thing ahead of a first dive): near the top only Up lifts you, and you slide along it */
    if(G<.5&&up<=0&&!s.lifting&&rising<=0&&!s.atTop&&p.y>wy+1e-4){const k=Math.max(0,Math.min(1,(-SLIDE.top-wy)/SLIDE.soft)),y=wy+(p.y-wy)*k;p.y=y;for(let j=0;j<3&&k<1;j++){place.push(p,big);p.y=y;}}

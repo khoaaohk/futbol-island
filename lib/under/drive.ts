@@ -70,6 +70,7 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
   get goal():Travel{return h.mode==='in'||h.mode==='sub'?'sub':'swim';},
   /** true = it has something to do with where you are; the swim rests. */
   get busy(){return h.mode!=='swim';},
+  /** While something else carries it: what it still had in mind of its own way up or down is what it does now (it stopped dead for a moment when it was let go). */still(){rise=s.vy;back=ballast=0;},
   step(dt:number,i:SwimInput){if(dt<=0||h.mode==='swim')return;dt=Math.min(dt,.1);s.time+=dt;s.lifting=false;const B=h.body,n=Math.max(1,Math.ceil(dt/.034-.01),Math.ceil(dt*h.speed/.3)),u=dt/n;
    for(let j=0;j<n&&(h.mode as SubMode)!=='swim';j++){const k0=h.k,e0=smooth(k0);if(h.mode==='in')h.k=Math.min(1,k0+u/(calm?SUB.calm:SUB.open));else if(h.mode==='out')h.k=Math.max(0,k0-u/(calm?SUB.calm:SUB.shut));
     size(h.k);de=(e-e0)/u;
