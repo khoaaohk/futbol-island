@@ -10,7 +10,8 @@ export const SEA_IDS=['turtle','clownfish','angelfish','parrotfish','snapper','f
  'reef-shark','hammerhead','barracuda','sailfish','dolphin','sunfish','whale-shark','humpback','jelly','nautilus','lanternfish','angler'] as const;
 export type SeaId=(typeof SEA_IDS)[number];
 /** Who swims in the sea today. Only these are in the book and in "Seen 7 of 19". */
-export const LIVING:ReadonlySet<SeaId>=new Set<SeaId>(['turtle','dolphin','octopus','jelly','eagle-ray','stingray','seahorse','garden-eel','moray','crab','angelfish','parrotfish','clownfish','lanternfish','snapper','fusilier','whale-shark','humpback','manta']);
+export const LIVING:ReadonlySet<SeaId>=new Set<SeaId>(['turtle','dolphin','octopus','jelly','eagle-ray','stingray','seahorse','garden-eel','moray','crab','angelfish','parrotfish','clownfish','lanternfish','snapper','fusilier','whale-shark','humpback','manta',
+ 'reef-shark','hammerhead','sunfish','puffer','lionfish','barracuda','cuttlefish','nautilus','lobster','starfish','angler','sailfish']);
 /** The pages of the book. */
 export const BOOK:readonly SeaId[]=SEA_IDS.filter(id=>LIVING.has(id));
 /** Where the cast (castList.ts CastKind) has a shorter name. */

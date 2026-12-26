@@ -128,7 +128,7 @@ Football, "The Brave Crab":
 
 Our tip: Defend like a crab. Bend your knees, step sideways, and never cross your feet.
 
-### Starfish (`starfish`): not in the sea yet
+### Starfish (`starfish`)
 
 The animal:
 - A starfish is not a fish. Most have five arms, and they walk on tiny tube feet. [NOAA Ocean Service](https://oceanservice.noaa.gov/facts/starfish.html)
@@ -153,7 +153,7 @@ Football, "Paul picks the winner":
 
 Our tip: Change to lose your marker. Go slowly, and then suddenly fast.
 
-### Cuttlefish (`cuttlefish`): not in the sea yet
+### Cuttlefish (`cuttlefish`)
 
 The animal:
 - A cuttlefish can change its colours in a second, but it cannot see colours itself. The black part of its eye looks like the letter W. It has three hearts. [Wikipedia](https://en.wikipedia.org/wiki/Cuttlefish)
@@ -164,7 +164,7 @@ Football, "The oldest club in Spain":
 
 Our tip: Learn the feint. Show one way with your body, and then go the other way.
 
-### Pufferfish (`puffer`): not in the sea yet
+### Pufferfish (`puffer`)
 
 The animal:
 - A pufferfish is slow. In danger it fills its stomach with water and turns into a ball. Most pufferfish are very poisonous to eat. [Wikipedia](https://en.wikipedia.org/wiki/Tetraodontidae)
@@ -174,7 +174,7 @@ Football, "A player called Pufferfish":
 
 Our tip: Make yourself big. A goalkeeper who comes out with arms and legs wide leaves little goal to aim at.
 
-### Lionfish (`lionfish`): not in the sea yet
+### Lionfish (`lionfish`)
 
 The animal:
 - A lionfish has 18 spines with venom, so look and do not touch. When it hunts, it spreads its fins wide. Then it swallows a small fish in one quick move. [Wikipedia](https://en.wikipedia.org/wiki/Pterois)
@@ -186,7 +186,7 @@ Our comparison: There are lions in football, too.
 
 Our tip: Do not dive in. Stand side on, spread out, and slow the attacker down until help comes.
 
-### Lobster (`lobster`): not in the sea yet
+### Lobster (`lobster`)
 
 The animal:
 - A lobster walks slowly over the sea floor. When it wants to get away, it curls its tail and shoots off backwards. Its blood is blue. [Wikipedia](https://en.wikipedia.org/wiki/Lobster)
@@ -253,7 +253,7 @@ Our comparison: A manta turns somersaults. Football has a trick like that.
 
 Our tip: Leave the somersaults to the manta. Learn this kick only with a coach, on soft ground.
 
-### Reef shark (`reef-shark`): not in the sea yet
+### Reef shark (`reef-shark`)
 
 The animal:
 - The blacktip reef shark has black tips on its fins. It is shy. It lives in shallow water and often stays in the same small part of the reef for years. [Wikipedia](https://en.wikipedia.org/wiki/Blacktip_reef_shark)
@@ -264,7 +264,7 @@ Football, "The Blue Sharks":
 
 Our tip: Guard your zone. A holding midfielder stays in front of the defence and is always there.
 
-### Hammerhead (`hammerhead`): not in the sea yet
+### Hammerhead (`hammerhead`)
 
 The animal:
 - The eyes of a hammerhead sit far out at the ends of its head. It can see above and below at the same time. By day many swim together in large schools. [Wikipedia](https://en.wikipedia.org/wiki/Hammerhead_shark)
@@ -276,7 +276,7 @@ Our comparison: A hammerhead sees a lot at once. Good players look around, too.
 
 Our tip: Look left and look right before the ball comes. Then you already know where to go.
 
-### Barracuda (`barracuda`): not in the sea yet
+### Barracuda (`barracuda`)
 
 The animal:
 - A great barracuda can shoot forward at up to 58 kilometres an hour. Its teeth are long and sharp. It likes to go for things that shine. [Wikipedia](https://en.wikipedia.org/wiki/Great_barracuda)
@@ -286,7 +286,7 @@ Football, "A team far from home":
 
 Our tip: Step up on one signal. When the whole back line moves together, attackers end up offside.
 
-### Sailfish (`sailfish`): not in the sea yet
+### Sailfish (`sailfish`)
 
 The animal:
 - The sailfish is one of the fastest fish in the sea. It hunts in a group and raises the fin on its back like a sail. Mostly one attacks while the others wait. [Wikipedia](https://en.wikipedia.org/wiki/Sailfish)
@@ -308,7 +308,7 @@ Football, "The Dolphins of Pescara":
 
 Our tip: Talk to your team. Call a name before you pass, and the right player is ready.
 
-### Sunfish (`sunfish`): not in the sea yet
+### Sunfish (`sunfish`)
 
 The animal:
 - The ocean sunfish often lies on its side at the top of the sea. One mother can carry 300 million eggs. [Wikipedia](https://en.wikipedia.org/wiki/Ocean_sunfish)
@@ -356,7 +356,7 @@ Our comparison: A jellyfish pushes and glides, again and again. This team found 
 
 Our tip: Find a rhythm like a jellyfish. Pass, move, rest for a moment, and pass again.
 
-### Nautilus (`nautilus`): not in the sea yet
+### Nautilus (`nautilus`)
 
 The animal:
 - A nautilus lives in the last room of its shell. When it grows, it builds a new and bigger one. It swims by pushing out water, like a jet. [Wikipedia](https://en.wikipedia.org/wiki/Nautilus)
@@ -380,7 +380,7 @@ Our comparison: Lanternfish bring their own lamps. One day football got lamps, t
 
 Our tip: Show yourself. Step out from behind your marker, so that a teammate can see you.
 
-### Anglerfish (`angler`): not in the sea yet
+### Anglerfish (`angler`)
 
 The animal:
 - An anglerfish carries a rod with a small light on its head. Tiny bacteria make the light. It can swallow a fish twice as big as itself. [Wikipedia](https://en.wikipedia.org/wiki/Anglerfish)
