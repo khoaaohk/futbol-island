@@ -8468,7 +8468,7 @@ A round that only looks for work that need not happen. The look is the same: ten
   | Waiting after Dive was pressed too early | 3.7 s, late 66 of 403 (16 %) | 6.9 s, late 73 of 785 (9 %) |
 
   At the Mac's own speed: the way down opens after 4.5 s (5.1 s before), a press at the first moment waits 1.8 s (2.3 s), a picture in the first two seconds below takes 2.0 ms of computing (4.7 ms), nothing late on either side. **The price is the time on a slow processor**: everything is made before you go down and nothing is taken from the island for it. 30 of 100 ms of that making are now the shapes of the second and third cast (`second shapes`, `third shapes`); baked into a file like the corals they would give most of it back. Not done.
-- **First download**: 2,699,756 bytes (2,699,745 without this round, limit 2,706,275): the 11 bytes are the question in `Town.tsx`.
+- **First download**: 2,699,751 bytes (2,699,745 without this round, limit 2,706,275): the 6 bytes are the question in `Town.tsx`.
 - **Below, a beat is not filled up**: while you swim a wait costs a beat, on purpose (`share` in `underWorld.ts`).
 - **A plant is seen as far as it is seen** (`field.ts`, the last value of `iA`): coral tables and fans, seen for 64 m, were drawn small out there while you held still after the view had opened, and full once you had swum 0.7 m, all of them at a stroke. It hung on which piece came first. Now they are as they always were while you swim. `tests/under-morph.cjs` holds it.
 - **A trap:** asking a new program for its names early (`getUniforms()`, to take that out of the picture's beat) breaks the sea on the island: `lib/graphics/noBlockPrograms.ts` throws `nb` there on purpose while a program is not ready. The lab does not show it.
