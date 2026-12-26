@@ -12,8 +12,9 @@ import {createCrabs} from './crab';
 import {createSharks} from './sharks';
 import {createBarracuda,createSailfish,createSunfish} from './blue';
 import {createAngler,createLionfish,createPuffers} from './hover';
+import {createCuttlefish,createNautilus} from './ink';
 import type {LifeOptions} from './kit';
 export const LIFE={turtle:createTurtle,dolphin:createDolphins,octopus:createOctopus,jelly:createJellies,'eagle-ray':createEagleRays,stingray:createStingray,seahorse:createSeahorses,eel:createEels,moray:createMoray,crab:createCrabs,
  angelfish:(o:LifeOptions)=>createSchool({...o,kind:'angel'}),parrotfish:(o:LifeOptions)=>createSchool({...o,kind:'parrot'}),clownfish:(o:LifeOptions)=>createSchool({...o,kind:'clown'}),lanternfish:(o:LifeOptions)=>createSchool({...o,kind:'lantern'}),
  'reef-shark':(o:LifeOptions)=>createSharks({...o,kind:'reef-shark'}),hammerhead:(o:LifeOptions)=>createSharks({...o,kind:'hammerhead'}),barracuda:createBarracuda,sailfish:createSailfish,sunfish:createSunfish,
- puffer:createPuffers,lionfish:createLionfish,angler:createAngler};
+ puffer:createPuffers,lionfish:createLionfish,angler:createAngler,cuttlefish:createCuttlefish,nautilus:createNautilus};
