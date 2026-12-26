@@ -8,7 +8,7 @@
  * It writes where "you" are into the swim's own state, so the eye, the fish and the finds need not know what you travel in.
  */
 import {SWIM,edgeAt,letGo,onward,turning,type Limit,type SwimInput,type SwimState} from './swim';
-export const SUB={top:8,/** Boosting. */rush:10.5,go:1.15,coast:.8,turn:1.3,turnEase:3.6,pitch:.8,pitchEase:2.5,lift:2.2,/** Part of the steepest climb the held buttons ask for while it drives. */slope:.72,back:1.6,/** Its middle when it floats: the dome is out. */rest:-.62,/** Middle over the floor. */gap:1.14,hard:.98,body:1.1,fill:5,/** Seconds to unfold, to fold; with less motion. */open:1.2,shut:1.0,calm:.45,/** Water let in at the surface: how fast it goes under, how quickly that answers, down to which depth it helps. */sink:2.7,sinkEase:8,sinkTo:-2.8} as const;
+export const SUB={top:8,/** Boosting (owner, Dec 26 2026: a little faster; still under the racer's own speed). */rush:12.5,go:1.15,coast:.8,turn:1.3,turnEase:3.6,pitch:.8,pitchEase:2.5,lift:2.2,/** Part of the steepest climb the held buttons ask for while it drives. */slope:.72,back:1.6,/** Its middle when it floats: the dome is out. */rest:-.62,/** Middle over the floor. */gap:1.14,hard:.98,body:1.1,fill:5,/** Seconds to unfold, to fold; with less motion. */open:1.2,shut:1.0,calm:.45,/** Water let in at the surface: how fast it goes under, how quickly that answers, down to which depth it helps. */sink:2.7,sinkEase:8,sinkTo:-2.8} as const;
 /** How you travel under water. The jetpack and the manta racer are the swimmer with other numbers (swim.ts), the submarine is here. */
 export type Travel='swim'|'jet'|'sub'|'manta';
 /** What the submarine is doing: 'in' = it unfolds, 'out' = it folds. */

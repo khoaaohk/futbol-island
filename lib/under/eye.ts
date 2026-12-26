@@ -83,5 +83,5 @@ export function createEye(camera:T.PerspectiveCamera,S:SwimState,place:EyePlace)
     const sits=!!N.seat&&w>.02;if(sits!==seated&&hop.lengthSq()<9)hop.add(was).sub(head).clampLength(0,3);seated=sits;hop.multiplyScalar(Math.exp(-dt*7));was.copy(head);head.add(hop);
     camera.position.lerp(head,u);if(!N.reduced)camera.position.y+=(.45+(sits?.55:0))*Math.sin(Math.PI*u)*(camera.position.y<-1.6?1:0);/* over the backpack behind the seat, not through it */tryAt.set(head.x+Math.sin(a)*Math.cos(p)*6,head.y+Math.sin(p)*6,head.z+Math.cos(a)*Math.cos(p)*6);tryAt.lerpVectors(look,tryAt,u);camera.lookAt(tryAt);}
    else camera.lookAt(look);if(out===0&&camera.position.y>roof)camera.position.y=roof;
-   const fov=V.fov+(EYE.fov+(EYE.fovPortrait-EYE.fov)*kp-V.fov)*soft(within)+5.5*rush;if(Math.abs(fov-wasFov)>.03){wasFov=fov;camera.fov=fov;camera.updateProjectionMatrix();}}};}
+   const fov=V.fov+(EYE.fov+(EYE.fovPortrait-EYE.fov)*kp-V.fov)*soft(within)+5.5*rush+(N.reduced?0:3.5*(S.surge||0));if(Math.abs(fov-wasFov)>.03){wasFov=fov;camera.fov=fov;camera.updateProjectionMatrix();}}};}
 export type Eye=ReturnType<typeof createEye>;
