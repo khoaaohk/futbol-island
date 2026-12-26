@@ -17,7 +17,7 @@ export type Tier=0|1|2;
 export type Who={x:number;y:number;z:number;yaw:number};
 /** U: the sea's own uniforms. floor: how high the sand lies at a place (y, metres). at: where it lives. */
 export type LifeOptions={U:WaterUniforms;tier?:Tier;at?:V3;floor?:(x:number,z:number)=>number;seed?:number;n?:number;scale?:number};
-export type Life={group:T.Object3D;update(t:number,dt:number,player:Who):void;dispose():void;/** Triangles of one animal near and far, draws, bytes on the graphics chip. */cost:{near:number;far:number;draws:number;kB:number}};
+export type Life={group:T.Object3D;update(t:number,dt:number,player:Who):void;dispose():void;/** The whistle went (at time t): a small answer of its own, wherever it is. */hear?(t:number):void;/** Triangles of one animal near and far, draws, bytes on the graphics chip. */cost:{near:number;far:number;draws:number;kB:number}};
 
 /** A length. Not Math.hypot: that one is no part of the compiled loop, it is called, and every number that goes in or comes out of it is wrapped up and thrown away (all kinds awake: most of 4.4 kB a picture, heap profile of Dec 25 2026). */
 export const len=(x:number,y:number,z=0)=>Math.sqrt(x*x+y*y+z*z);
