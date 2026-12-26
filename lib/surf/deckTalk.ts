@@ -166,7 +166,7 @@ export function deckTalkers(o:{now:()=>number;hour:()=>Hour;floor?:(id:string)=>
  const fresh=(id:string):SurfNews|null=>{if(!news)return null;const t=o.now();if(t-news.at>NEWS_MS){news=null;return null;}let at=news.told.get(id);if(at===undefined)news.told.set(id,at=t);return t-at<HOLD_MS?news.kind:null;};
  const npcs:NpcDefinition[]=DECK_CAST.map(c=>{const s=DECK_SPOTS[c.id],pool:NpcFresh={topics:c.topics.slice(3),challenges:c.challenges,openers:[],returning:c.returning};
   return {id:c.id,name:c.name,role:c.role,pursuit:c.pursuit,persona:c.persona,character:c.character,face:c.face,clothing:c.clothing,...(c.body?{body:c.body}:{}),...(c.age?{age:c.age}:{}),look:c.look,x:POINT.x+s.x,z:POINT.z+s.z,workYaw:s.yaw,...(s.pose?{pose:s.pose}:{}),area:'beach' as const,
-   floor:()=>o.floor?.(c.id)??POINT.y,topics:c.topics.slice(0,3),fresh:pool,...(o.actions?.[c.id]?{actions:o.actions[c.id]}:{}),
+   floor:()=>o.floor?.(c.id)??POINT.y,topics:c.topics.slice(0,3),fresh:pool,thoughts:{near:c.near,idle:c.idle},...(o.actions?.[c.id]?{actions:o.actions[c.id]}:{}),
    get greeting(){const k=fresh(c.id);return k?c.surf[k]:c.greeting;},get lines(){return fresh(c.id)?[]:[...c.lines,c.hour[o.hour()]];}} as NpcDefinition;});
  return {npcs,/** Back from the waves: `v` = what the ride counted (null: no wave), `first` = the first wave ever. */surfed(v:Visit|null,first:boolean){news={kind:!v||v.rides<1?'none':first?'first':v.tunnel>=.5?'tube':'rode',at:o.now(),told:new Map()};}};
 }

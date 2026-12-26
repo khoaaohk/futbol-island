@@ -51,6 +51,8 @@ ok('one line is never said twice running; the hour and the last surf are heard; 
  D.surfed({rides:1,points:1,tunnel:0},false);clock+=4*60000;assert.equal(D.npcs[0].greeting,CAST[0].greeting,'old news is no news');});
 
 // ---- where they stand
+ok('the thought over a head is their own, not the beach\'s',()=>{const {poolFor}=load('lib/town/npcChatter.ts'),book={byNpc:{},byArea:{beach:{near:['the beach'],idle:['the beach']}},banter:[]};
+ for(const d of K.deckTalkers({now:()=>0,hour:()=>'day'}).npcs){const c=CAST.find(c=>c.id===d.id);assert.deepEqual(poolFor(book,{id:d.id,definition:d},'near'),c.near,d.id);assert.deepEqual(poolFor(book,{id:d.id,definition:d},'idle'),c.idle,d.id);}});
 ok('on the planks, out of every way: arrival, gate, start mark, steps, boards, ball, ways between them',()=>{const src=read('lib/surf/islandLook.ts'),block=/export const SOLID[^=]*=\[([\s\S]*?)\];/.exec(src)[1].replace(/-HZ/g,'-7').replace(/\bHZ/g,'7').replace(/\bHX/g,'10').replace(/SPOTS\.ball\.x/g,'-6.2').replace(/SPOTS\.ball\.z/g,'2.6'),solid=Function('return ['+block+']')();
  const S=P.DECK_SPOTS;assert.deepEqual(Object.keys(S).sort(),[...ids].sort());const seg=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(dx*dx+dz*dz)));return Math.hypot(p.x-a[0]-dx*t,p.z-a[1]-dz*t);};
  for(const [id,s] of [...Object.entries(S),['board',P.BOARD_SPOT]]){assert(Math.abs(s.x)<10&&Math.abs(s.z)<7,id+' on the deck');assert(Math.hypot(s.x-1.5,s.z-2.5)>=1.6,id+' not where one arrives');assert(seg(s,[1.5,2.5],[1,-5.5])>=1.8,id+' not on the way to the surf');assert(seg(s,[1,-4.4],[1,-7])>=2.2,id+' not at the start mark');
