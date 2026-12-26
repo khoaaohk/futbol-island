@@ -84,7 +84,7 @@ ok('HUD + keys + icons: Dive then Surface in the juggle slot (Q / J / 2), Sprint
  const icons=fs.readFileSync('components/TravelIcon.tsx','utf8');assert.match(icons,/\bdive:'M12 3v12/);assert.match(icons,/\bsurface:'M12 15V3/);assert.match(icons,/\bfloat:'/,'the old glyph stays');
  const btn=fs.readFileSync('components/JobActionButton.tsx','utf8');assert.match(btn,/WATER_IDS=new Set\(\['swimfast','dive',/);
  const ev=fs.readFileSync('lib/analytics/waterEvents.ts','utf8');assert.match(ev,/countDive=\(\)=>count\('wa:dive'\)/);assert.match(ev,/countFloat=\(\)=>count\('wa:float'\)/,'the history id stays');
- const ids=fs.readFileSync('lib/analytics/countIds.ts','utf8');assert.match(ids,/\['dive','“Dive” used'\]/);assert.match(ids,/\['float',/);
+ const ids=fs.readFileSync('lib/analytics/countNames.ts','utf8');assert.match(ids,/\['dive','“Dive” used'\]/);assert.match(ids,/\['float',/);
 });
 
 ok('no allocation: the dive adds no object literals / arrays to step(), press() or surfaceDive()',()=>{

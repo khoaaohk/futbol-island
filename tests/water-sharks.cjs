@@ -155,7 +155,7 @@ ok('Town wiring: the tick in the water step, the bubble, the sting, the lesson t
  assert.match(town,/playCues\(\[\['fi2-job-cue','sting',0\]\]\)/);assert.match(town,/if\(!reduced\)water\.state\.shake=BELLY_SHAKE_TIME/,'the camera nudge is skipped with reduced motion');
  assert.match(town,/<SwimLessonToast blocked=\{toastBlocked\} which="shark"\/>/);
  assert.match(read('lib/audio/islandSound.ts'),/case 'sting':tone\(110,[^;]+;tone\(116\.5,/,'a two-note synthesized sting');
- const ids=read('lib/analytics/countIds.ts');assert.match(ids,/\['sharks_circle',/);assert.match(ids,/\['sharks_escape',/);
+ const ids=read('lib/analytics/countNames.ts');assert.match(ids,/\['sharks_circle',/);assert.match(ids,/\['sharks_escape',/);
  const ev=read('lib/analytics/waterEvents.ts');assert.match(ev,/count\('wa:sharks_circle'\)/);assert.match(ev,/count\('wa:sharks_escape'\)/);
  const admin=read('app/admin/WaterSection.tsx');assert.match(admin,/wa:sharks_circle/);assert.match(admin,/wa:sharks_escape/);
  assert.match(read('package.json'),/node tests\/water-swim\.cjs( && node tests\/[\w-]+\.cjs)* && node tests\/water-sharks\.cjs/);});
