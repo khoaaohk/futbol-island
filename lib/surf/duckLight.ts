@@ -24,11 +24,11 @@ export const OWN:Record<Hour,Own>={
 };
 export type Shot=Own&{/** What glows by itself: plankton. */bio:number;ahead:string;up:string;down:string;glow:string;/** Light on things, all of it. */light:string;/** The sun or the moon on things, and its brightness. */key:string;sun:number};
 const mix=(a:number,b:number,k:number)=>'#'+new T.Color(a).lerp(new T.Color(b),k).getHexString(),hex=(a:number)=>'#'+new T.Color(a).getHexString(),{day,sunset,night}=SURF_LIGHT;
-/** Inside the wall, in the slow-motion shot (rideShot.ts): turquoise, light above, deep blue green below. */
+/** Inside the wall, in the slow-motion shot (rideShot.ts): turquoise, light above, deep blue green below; at night the blue of the wave round it (surfLight.ts WAVE_NIGHT). */
 export const SHOT_MOOD:Record<Hour,Shot>={
  day:{ahead:'#17a9bd',up:'#a8f6ea',down:'#075471',glow:'#fff3c8',light:'#ffffff',key:hex(day.sunCol),sun:1.25,ray:.7,foam:'#f6fffb',shade:'#7ecfd8',sky:1,bio:0},
  sunset:{ahead:'#12849c',up:'#6fe0cf',down:'#0a3560',glow:'#ffb98a',light:'#ffffff',key:mix(sunset.foam,sunset.rose,.20),sun:1.12,ray:.7,foam:'#fff4e8',shade:'#6cb6c0',sky:1,bio:0},
- night:{ahead:'#11557c',up:'#62aecb',down:'#07224a',glow:'#a8c4f4',light:'#a4bce8',key:hex(night.sunCol),sun:1.15,ray:.6,foam:'#cfe6f8',shade:'#41719f',sky:1,bio:1},
+ night:{ahead:'#174c8a',up:'#6ea3dc',down:'#07204c',glow:'#a8c4f4',light:'#a4bce8',key:hex(night.sunCol),sun:1.15,ray:.6,foam:'#cfe6f8',shade:'#41719f',sky:1,bio:1},
 };
 /** The light lies in wide fields over the bottom, and they wander: the same sums as `field` and `broad` in the shaders (lib/under/deepLight.ts, water.ts; tests/surf-duck.cjs holds them to it). */
 export const lightAt=(x:number,z:number,t:number)=>{const s=(a:number,b:number,v:number)=>{const k=Math.min(1,Math.max(0,(v-a)/(b-a)));return k*k*(3-2*k);},S=Math.sin,K=Math.cos;

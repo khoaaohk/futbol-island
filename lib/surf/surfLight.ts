@@ -32,6 +32,10 @@ export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
   night: { through: [-.40, .30], sunCol: 0xc4cffa, low: 0x28306a, mid: 0x171e58, zenith: 0x090d36, glow: 0xaab8f2,
     deep: 0x103a78, body: 0x1f7cb0, gem: 0x14638f, leaf: 0x3a93b4, gold: 0x7fbede, rose: 0x8fb4ea, shallow: 0x4aa3c8, foam: 0xc9d8f8, foamShade: 0x5a70b4, reef: 0x6a86c8, calm: .75 },
 };
+/** The wave's own water at night. The flat sea is the island's indigo there and its lit crests are silver blue: with the table's turquoise the wave stood in it like a strip of another sea (Dec 26 2026). The table itself stays, others are tied to it (lib/under/currentLook.ts). */
+const WAVE_NIGHT = { deep: 0x0e2f6a, body: 0x1f5f9f, shallow: 0x5790cf, gem: 0x174c8a, leaf: 0x427fbc, gold: 0x8db4ea };
+/** What the wave is drawn with at an hour. */
+export const waveLight = (sky: SurfSky): SurfLight => sky === 'night' ? { ...SURF_LIGHT.night, ...WAVE_NIGHT } : SURF_LIGHT[sky];
 /** The horizon as the island shows it now (islandLighting.ts): the sky over the ride, its haze and what its water mirrors. `low` above is the first download's older number, which the sea's own tables are tied to: at sunset the horizon jumped from orange to yellow as you paddled out (Dec 26 2026). */
 export const HORIZON: Record<SurfSky, string> = { day: ISLAND_DAY.sky, sunset: ISLAND_SUNSET.sky, night: ISLAND_NIGHT.sky };
 /** One sea: the flat water of the ride has the colours of the island's sea round the surf deck. */
@@ -71,7 +75,7 @@ export const surfUniforms = () => ({
 });
 export type SurfUniforms = ReturnType<typeof surfUniforms>;
 export function setSurfLight(U: SurfUniforms, sky: SurfSky, dir: 1 | -1) {
-  const L = SURF_LIGHT[sky], sun = sunAt(sky, dir); U.uSun.value.fromArray(sun); U.uCalm.value = L.calm; U.uSunH.value.set(sun[0], sun[2]).normalize(); fillGlow(U.uGlowTab.value, L); isleWater(sky, U.uIsle.value);
+  const L = waveLight(sky), sun = sunAt(sky, dir); U.uSun.value.fromArray(sun); U.uCalm.value = L.calm; U.uSunH.value.set(sun[0], sun[2]).normalize(); fillGlow(U.uGlowTab.value, L); isleWater(sky, U.uIsle.value);
   for (const [u, c] of [[U.uSunCol, L.sunCol], [U.uLow, HORIZON[sky]], [U.uMid, L.mid], [U.uZenith, L.zenith], [U.uGlow, L.glow], [U.uDeep, L.deep], [U.uBody, L.body], [U.uShallow, L.shallow], [U.uGem, L.gem], [U.uLeaf, L.leaf], [U.uGold, L.gold], [U.uRose, L.rose], [U.uReef, L.reef], [U.uFoam, L.foam], [U.uShade, L.foamShade]] as const) u.value.set(c);
 }
 /** The sky in one direction, shared by the dome, the far sea and the light on the water. */
