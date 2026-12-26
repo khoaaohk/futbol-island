@@ -175,6 +175,8 @@ export function bank(o:LifeOptions,s:{x:number;z:number}){BANK.over=BANK.wet=0;i
 export function ashore(s:{x:number;z:number},dt:number){if(BANK.over>0){const k=BANK.over*Math.min(1,dt*4);s.x+=BANK.x*k;s.z+=BANK.z*k;}}
 /** Never through stone: out of the round things near its home, softly; r = how much room it needs. */
 export function past(s:{x:number;y:number;z:number},rocks:readonly number[]|undefined,r:number,dt:number){if(rocks)for(let i=0;i<rocks.length;i+=4){const dx=s.x-rocks[i],dy=s.y-rocks[i+1],dz=s.z-rocks[i+2],R=rocks[i+3]+r,q=dx*dx+dy*dy+dz*dz;if(q>=R*R||q<1e-6)continue;const d=Math.sqrt(q),k=(R/d-1)*Math.min(1,dt*6);s.x+=dx*k;s.y+=dy*k;s.z+=dz*k;}}
+/** Two of a kind keep r metres between them, each giving way by half. */
+export function apart(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number},r:number,dt:number){const x=a.x-b.x,y=a.y-b.y,z=a.z-b.z,q=x*x+y*y+z*z;if(q>=r*r)return;const l=Math.sqrt(x*x+z*z),k=(r-Math.sqrt(q))*Math.min(1,dt*3)*.5,ux=l>.01?x/l:1,uz=l>.01?z/l:0;a.x+=ux*k;a.z+=uz*k;b.x-=ux*k;b.z-=uz*k;}
 /** The same as `aside`, worked out from where you are. */
 export function yieldTo(s:{x:number;y:number;z:number},p:Who,r:number,dt:number){const x=p.x-s.x,y=p.y-s.y,z=p.z-s.z,q=x*x+y*y+z*z;if(q<r*r&&q>1e-4){const d=Math.sqrt(q),k=(r-d)*Math.min(1,dt*5)/d;s.x-=x*k;s.y-=y*k*.6;s.z-=z*k;}}
 /** Never through the swimmer: closer than r it is eased aside. dx, dy, dz = from it to them, d = how far. */
