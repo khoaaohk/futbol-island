@@ -43,7 +43,7 @@ test('travel map keeps its position when a drag is interrupted and accepts the n
   await p.up();
   await expect(stage).not.toHaveAttribute('data-dragging', 'true');
   await expect.poll(() => stage.evaluate(el => el.style.transform)).toBe(beforeCaptureLoss);
-  await expect(page.getByRole('heading', { name: 'Pick your patch' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Find your way' })).toBeVisible();
   await p.dispose();
   await page.keyboard.press('Escape');
   await expect(map).not.toBeVisible();
@@ -113,7 +113,7 @@ test('map key: V / F / J explain themselves; one J per job; no flight-area text;
     expect(hit.h, `${kind} key tap target ≥ 44 px tall`).toBeGreaterThanOrEqual(44);
   }
   // Tap elsewhere closes it; Escape closes it without closing the map.
-  await press(page.getByRole('heading', { name: 'Pick your patch' }), info);
+  await press(page.getByRole('heading', { name: 'Find your way' }), info);
   await expect(page.locator('#map-tip')).toHaveCount(0);
   await legend.locator('[data-legend-tip="job"]').focus();
   await expect(page.locator('#map-tip')).toHaveText('Jobs: help out to earn coins');

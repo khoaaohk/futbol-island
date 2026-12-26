@@ -90,7 +90,7 @@ export type MapDestination=Format|'surf'|'square'|'store'|'coaches'|'cay'|'museu
 export const VIEW_CONE=false;
 /** RADAR-1: a wedge from the apex (0 0) pointing up (-z, north) `len` long, `deg` wide, closed by a soft arc. */
 export function conePathD(len:number,deg:number){const a=deg*Math.PI/360,x=+(len*Math.sin(a)).toFixed(2),y=+(-len*Math.cos(a)).toFixed(2);return `M0 0L${-x} ${y}A${len} ${len} 0 0 1 ${x} ${y}Z`;}
-function IslandOverview({roads,buildings,position,markerPosition,onSelect,active=true,frames,friends,onFriendTip,labelScale=1}:{roads:MapFootprint[];buildings:MapFootprint[];position?:{x:number;z:number};markerPosition?:{x:number;z:number};onSelect?:(destination:MapDestination)=>void;active?:boolean;frames?:(listener:(x:number,z:number,yaw?:number,hfov?:number)=>void)=>()=>void;
+function IslandOverview({roads,buildings,position,markerPosition,active=true,frames,friends,onFriendTip,labelScale=1}:{roads:MapFootprint[];buildings:MapFootprint[];position?:{x:number;z:number};markerPosition?:{x:number;z:number};active?:boolean;frames?:(listener:(x:number,z:number,yaw?:number,hfov?:number)=>void)=>()=>void;
  /** Full map: draw the party's friend dots (true only while the travel map is open). The minimap draws them while `active`. */
  friends?:boolean;onFriendTip?:(dot:FriendDot,text:string,el:Element|null)=>void;
  /** Travel map: the label size step for this frame (lib/town/mapLayout.ts mapLabelScale). */
@@ -98,7 +98,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
  // The map is drawn in the browser only (after hydration): its world-space coordinates come from trig, and WebKit and the
  // server's V8 disagree in the last digit, which made React report a hydration mismatch on every Safari load (Sep 30 2026).
  const [mounted,setMounted]=useState(false);useEffect(()=>setMounted(true),[]);
- const destination=(id:MapDestination,label:string)=>onSelect?{role:'button',tabIndex:0,'aria-label':`Travel to ${label}`,className:'map-destination',onClick:()=>onSelect(id),onKeyDown:(event:React.KeyboardEvent<SVGGElement>)=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();onSelect(id);}}}:{'aria-label':label};
+ /* a named place; no button: the map does not travel (owner, Dec 26 2026) */const destination=(_id:MapDestination,label:string)=>({role:'img','aria-label':label} as const);
  /* the small map draws the islands and their own water: past that it is all sea, its background (a layer as large as the whole ocean would cost a phone twice the memory) */const b=position?HOME_BOUNDS:FLIGHT_BOUNDS,w=b.maxX-b.minX,h=b.maxZ-b.minZ;
  const previous=useRef(position);
  const jumped=!!(position&&previous.current&&Math.hypot(position.x-previous.current.x,position.z-previous.current.z)>25);
@@ -235,7 +235,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
    {localMap&&!comic&&<><rect x={MARKET_STAND.x-87} y={MARKET_STAND.z-7} width={74} height={14} rx="5" fill="#f4c2a4" stroke="#294f43" strokeWidth="1"/>
    <text x={MARKET_STAND.x-50} y={MARKET_STAND.z+3} textAnchor="middle" fill="#294f43" fontSize={8} fontWeight="800">ROSA’S MARKET</text></>}
   </g>
- </>,[roads,buildings,onSelect,localMap,L,comic]);
+ </>,[roads,buildings,localMap,L,comic]);
  const labelsTop=useMemo(()=> <>
   {/* QA Nov 14 2026: the V / F / J / gashapon marks are drawn after the place and field names, so at phone size they sat on top of
       them (5v5 under a V, BEACH SOCCER under V / F, HOSTEL under a dot). The names are drawn once more here, above every mark
@@ -270,7 +270,7 @@ function IslandOverview({roads,buildings,position,markerPosition,onSelect,active
   <svg className="minimap-player" viewBox={view} aria-hidden="true"><g aria-label="Your position"><circle cx={0} cy={0} r="4.5" fill="#314f43"/><circle cx={0} cy={0} r="3" fill="#fff0cf" stroke="#fff0cf" strokeWidth="1"/></g></svg>
  </div>;
  if(!mounted)return null;
- return <svg className="island-overview" data-look={comic?'comic':undefined} viewBox={view} style={{background:comic?COMIC_MAP.sea:'#83b5ac'}} role={onSelect?'group':'img'} aria-label="Island map with vending machines, fishing spots, Rosa’s Market, Arcade, Coaches Centre, football fields and Coral Cay">{terrain}{friends!==undefined&&<PlayerMapDots live={friends} me={markerPosition}/>}{friends!==undefined&&<TrainMapDots live={friends}/>}{friends!==undefined&&<FriendMapDots mode="full" live={friends} onTip={onFriendTip}/>}{labelsTop}{you}</svg>;
+ return <svg className="island-overview" data-look={comic?'comic':undefined} viewBox={view} style={{background:comic?COMIC_MAP.sea:'#83b5ac'}} role={position?'img':'group'} aria-label="Island map with vending machines, fishing spots, Rosa’s Market, Arcade, Coaches Centre, football fields and Coral Cay">{terrain}{friends!==undefined&&<PlayerMapDots live={friends} me={markerPosition}/>}{friends!==undefined&&<TrainMapDots live={friends}/>}{friends!==undefined&&<FriendMapDots mode="full" live={friends} onTip={onFriendTip}/>}{labelsTop}{you}</svg>;
 }
 
-export default memo(IslandOverview,(a,b)=>a.roads===b.roads&&a.buildings===b.buildings&&a.markerPosition===b.markerPosition&&a.onSelect===b.onSelect&&a.active===b.active&&a.frames===b.frames&&a.friends===b.friends&&a.onFriendTip===b.onFriendTip&&a.labelScale===b.labelScale&&(b.active===false||a.position===b.position));
+export default memo(IslandOverview,(a,b)=>a.roads===b.roads&&a.buildings===b.buildings&&a.markerPosition===b.markerPosition&&a.active===b.active&&a.frames===b.frames&&a.friends===b.friends&&a.onFriendTip===b.onFriendTip&&a.labelScale===b.labelScale&&(b.active===false||a.position===b.position));

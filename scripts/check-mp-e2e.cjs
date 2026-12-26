@@ -90,10 +90,10 @@ async function walkMode(p) {
     if (r === 'walk' || r === 'none') break; await p.waitForTimeout(800);
   }
 }
-// A map ("Pick your patch") or another full-screen card left open by the first-run flow: close it.
+// A map ("Find your way") or another full-screen card left open by the first-run flow: close it.
 async function clearOverlays(p) {
   for (let i = 0; i < 3; i++) {
-    const open = await p.evaluate(() => /Pick your patch/.test(document.body.innerText)).catch(() => false);
+    const open = await p.evaluate(() => /Find your way/.test(document.body.innerText)).catch(() => false);
     if (!open) return;
     await p.keyboard.press('Escape').catch(() => {}); await p.waitForTimeout(500);
     await p.evaluate(() => { const d = [...document.querySelectorAll('button')].find((x) => x.getBoundingClientRect().width > 0 && /^Done$/.test(x.innerText.trim())); d?.click(); }).catch(() => {}); await p.waitForTimeout(800);
@@ -220,7 +220,7 @@ async function step1() {
   rec(await startDisabled(), 'one letter: still disabled (2 to 12 letters)');
   await p.keyboard.type('o1ra b'); await p.keyboard.insertText('\u{1F44B}'); await p.keyboard.type('el m'); await p.keyboard.press('Backspace'); await p.waitForTimeout(300);
   const v2 = await p.inputValue(sel);
-  const after = await p.evaluate(() => ({ ride: window.__fi2?.rideRef?.current, map: /Pick your patch/.test(document.body.innerText) }));
+  const after = await p.evaluate(() => ({ ride: window.__fi2?.rideRef?.current, map: /Find your way/.test(document.body.innerText) }));
   rec(after.ride === ride0 && !after.map, 'typing a name (with R, E, M ... keys) drives no game hotkey', JSON.stringify({ before: ride0, ...after }));
   rec(v2 === NAMES.A && !(await startDisabled()), 'mixed input filtered to letters, button enabled', JSON.stringify(v2));
   await shot(p, 's1-a-name');

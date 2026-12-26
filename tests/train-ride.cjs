@@ -109,7 +109,7 @@ for(const st of tt.TRAIN_STATIONS)assert((ON&&st.halt?st.fact/* merge-a: a switc
 // 5. wiring
 {const town=read('components/Town.tsx'),ov=read('components/IslandOverview.tsx'),mm=read('components/TrainMapMarks.tsx'),br=read('lib/multiplayer/townBridge.ts'),run=read('lib/town/trainRunning.ts');
  assert(/trainRide\.finish\(\);\/\* fast travel while riding: off the train first/.test(town),'fast travel gets off first');
- assert(/destination\.startsWith\('station-'\)/.test(town)&&/station-\$\{TrainStation\['id'\]\}/.test(ov),'station-* map destinations');
+ assert(/\/\^\(station-\|surf\$\|store\$\|square\$\|coaches\$\|cay\$\|museum\$\|summit\$\|shop\$\|stadium\$\)\/\.test\(to\)\)go\(/.test(town)&&/station-\$\{TrainStation\['id'\]\}/.test(ov),'station-* map destinations');
  assert(/<TrainMapDots live=\{friends\}\/>/.test(ov)&&/if\(!live\)return;/.test(mm)&&/setInterval\(tick,500\)/.test(mm),'train dots only while the travel map is open (2 Hz)');
  assert(/trainSeat\?\.\(id, code, p\)/.test(br),'riders posed from the shared clock (no new messages)');
  assert(/trainRide\.applyCamera\(camera/.test(town)&&/trainRide\.trick\(\)\?\?stadiumSit\.trick\(\)/.test(town),'ride camera + the bench pose');
