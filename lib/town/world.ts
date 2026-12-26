@@ -84,7 +84,7 @@ import {BK_SQUARE,squareEdge,squareSurfaces} from './beachKitchenSquare';
 import {LOUNGER,SET_LOUNGER,PALM_LOUNGER,PALM_COAST_UMBRELLAS,NORTH_SET_SIGN,loungerBack} from './beachLoungers';
 import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
 import {patchIslandWind,markSway,stepIslandWind,WIND_SWAY_KINDS} from '../graphics/islandWind';import {patchClothWind,markCloth,stepClothWind,clothFromWorld,CLOTH_PENNANT,pennantA} from '../graphics/clothWind';import {dressStreetBunting,dressStreetBunting__steps} from './comicStreetBunting';
-import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {duskLights,lightMode} from '../graphics/sunsetLights';import {comicOn as comicLookOn} from '../graphics/comicLook';import {startPocketBridges,pocketBridgesNow,pocketBridgesFailed,POCKET_BRIDGES_WAIT_MS} from './pocketBridges';
+import {patchMachineGlowPaint,markMachineGlow,LANTERN_DUSK} from '../graphics/machineNightGlow';import {WALLS} from './walls';import {duskLights,lightMode} from '../graphics/sunsetLights';import {comicOn as comicLookOn} from '../graphics/comicLook';import {startPocketBridges,pocketBridgesNow,pocketBridgesFailed,POCKET_BRIDGES_WAIT_MS} from './pocketBridges';
 import {ISLAND_SQUARE_KONBINI} from './vendingPlaces';
 import {CAY_KONBINI} from './coralCay';
 import {STADIUM_SHOP_X,STADIUM_SHOP_WALL_Z,STADIUM_SHOP_POOL} from './stadiumShops';
@@ -2079,7 +2079,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // These are painted light, not extra real-time lights or shadow passes.
   const windowSources=['#365b56','#3d625c','#274c48','#3e5f73'].map(color=>mat(color));if(paceDue())yield; // + the museum's cooler glass (museumExterior.ts)
   for(const material of windowSources){if(paceDue())yield;material.emissive.set('#ffd294');material.emissiveIntensity=0;}
-  const windowPaint=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.85,emissive:'#ffd294',emissiveIntensity:0});materials.push(windowPaint);
+  const windowPaint=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.85,emissive:'#ffd294',emissiveIntensity:0});materials.push(windowPaint);patchMachineGlowPaint(patchIslandWind(windowPaint));
   const lampLens=mat('#ffe8ae');lampLens.emissive.set('#ffd294');lampLens.emissiveIntensity=0;
   // Four inward-facing floodlights fixed to the shop/arcade walls.
   // Shared emissive lenses and baked floor washes avoid shadow-casting lights.
@@ -2553,7 +2553,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     if(!geom.getAttribute('uv'))geom.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(geom.getAttribute('position').count*2),2));
     {const glow=object.userData.machineGlow as [number,boolean|'lantern']|undefined;if(glow&&paint)markMachineGlow(geom,glow[0],glow[1]);}// night glow (machineNightGlow.ts)
     {const at=object.userData.clothAt as [number,number,(x:number,y:number,z:number)=>readonly [number,number]]|undefined,cloth=(object.userData.cloth as Float32Array|undefined)??(at&&clothFromWorld(geom,at[0],at[1],at[2]));if(cloth&&paint&&!fade&&material.userData.clothWind)markCloth(geom,cloth);}// cloth in the wind (clothWind.ts): flags, bunting, washing; far-fade pieces keep their pivot in the slot and stay still
-    {const rock=object.userData.swayRock as [number,number,number]|undefined;if(rock&&paint)markSway(geom,rock[0],rock[1],rock[2]);}// soft sweep: the café rowboat rocks with the island wind (0 draws)
+    {const rock=object.userData.swayRock as [number,number,number]|undefined;if(rock&&paint)markSway(geom,rock[0],rock[1],rock[2]);if(paint&&!fade)WALLS.m?.finishWall(geom,(colorsOut??geom.getAttribute('color').array) as Float32Array,object,buildings[buildingAt(px,pz)]?.name);}// soft sweep: the café rowboat rocks with the island wind (0 draws)
     if(!view&&!geom.index)geom.setIndex(Array.from({length:geom.getAttribute('position').count},(_,i)=>i));
   };if(paceDue())yield;
   const directMerge=geoMemOn('direct');

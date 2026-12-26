@@ -17,6 +17,7 @@
  */
 import type * as T from 'three';
 import {STADIUM_NIGHT} from '../town/stadiumNight';
+import {WALLS} from '../town/walls';
 
 /** uv.y flags (the island wind uses −1000): 1000 = glow in the piece's own colour, 2000 = glow warm white (a lit interior). */
 export const MACHINE_GLOW_FLAG=1000,MACHINE_GLOW_WARM_FLAG=2000;
@@ -49,8 +50,9 @@ function chain(m:T.Material,key:string,fn:(s:T.WebGLProgramParametersWithUniform
  m.customProgramCacheKey=()=>previousKey()+'|'+key;return m;
 }
 /** The merged chunks' plain paint (world.ts): marked vertices glow with the night factor. */
+/** (Dec 25 2026: the walls' own light rides on the same paint, lib/town/wallArt.ts.) */
 export function patchMachineGlowPaint<M extends T.Material>(m:M):M{
- const [r,g,b]=MACHINE_GLOW.warm;
+ WALLS.m?.patchWalls(m); const [r,g,b]=MACHINE_GLOW.warm;
  return chain(m,'machine-glow-paint-v3',s=>{
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vMachineGlow;')
    .replace('#include <begin_vertex>',`#include <begin_vertex>\nvMachineGlow=uv.y>${f(MACHINE_GLOW_FLAG/2)}?vec2(uv.x,uv.y>${f((MACHINE_GLOW_WARM_FLAG+MACHINE_GLOW_LANTERN_FLAG)/2)}?${f(LANTERN_WARM_MIX)}:uv.y>${f((MACHINE_GLOW_FLAG+MACHINE_GLOW_WARM_FLAG)/2)}?1.:0.):vec2(0.);`);

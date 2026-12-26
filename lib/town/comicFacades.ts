@@ -17,6 +17,7 @@
 import * as T from 'three';
 import {rnd,pick,COMIC_PAINT,type Kit} from './comicProps';
 import {softPrism,corners,type Corners} from './buildingShapes';
+import {WALLS} from './walls';import type {Note} from './wallArt';
 
 const K=COMIC_PAINT;
 export const FACADE={ink:'#2c2433',iron:'#3f4650',glass:'#3d5160',glassD:'#2c3e4c',lit:'#ffe9a8',lit2:'#ffd98a',/** the sky in a pane's upper half, its reflection streak */glassSky:'#5d7787',streak:'#8ea4b1'} as const;
@@ -47,7 +48,7 @@ export type WallTone=keyof typeof WALL_TONES;export type Accent=keyof typeof ACC
 /** Every colour that is not a wall tone or an accent step: the shared neutrals. */
 export const NEUTRALS:readonly string[]=[K.white,K.cream,K.rope,K.stone,K.metal,K.wood,K.woodD,K.woodL,K.leaf,K.leafD,K.leafL,K.soil,K.chalk,TRIM_PALE,...Object.values(FACADE),...Object.values(ROOF_TONES).flat(),...Object.values(DECK)];
 /** The whole paint set of a building, derived from its wall tone and its accent. */
-export function facadePaint(wall:WallTone,accent:Accent,roof:RoofTone='tile'):FacadePaint{const w=WALL_TONES[wall],a=ACCENTS[accent],r=ROOF_TONES[roof],pale=wall==='white'||wall==='cream';
+export function facadePaint(wall:WallTone,accent:Accent,roof:RoofTone='tile'):FacadePaint{const w=WALLS.m?.TONES[wall]??WALL_TONES[wall],a=ACCENTS[accent],r=ROOF_TONES[roof],pale=wall==='white'||wall==='cream';
  return {wall:w,base:step(w,pale?-.05:-.07),trim:pale?TRIM_PALE:K.white,roof:r[0],roofD:r[1],deck:DECK[roof],accent:a,accent2:step(a,.5),awn:[a,K.white],door:step(a,-.2),shutter:a,sign:step(a,-.12),rail:FACADE.iron};}
 const _c=new T.Color(),lin=new Map<string,readonly [number,number,number]>();
 const rgb=(hex:string)=>{let v=lin.get(hex);if(!v){_c.set(hex);v=[_c.r,_c.g,_c.b];lin.set(hex,v);}return v;};
@@ -114,7 +115,7 @@ type BoxOpt={top?:string;nb?:boolean;nt?:boolean;back?:boolean};
 
 /** The facade pen: draws in a wall's own frame (x along the wall seen from outside, y up, z out of the wall) into one of three layers. */
 export class Fac{
- mid=new Soup();fine=new Soup();lit=new Soup();/** panes lit at Sunset and Night / at Night only */pane=new Soup();paneN=new Soup();s:Soup=this.mid;signs:FacadeSign[]=[];
+ mid=new Soup();fine=new Soup();lit=new Soup();/** panes lit at Sunset and Night / at Night only */pane=new Soup();paneN=new Soup();s:Soup=this.mid;signs:FacadeSign[]=[];/** what stands out of the walls, for their shade (wallArt.ts) */B:Note[]=[];
  ox=0;oy=0;oz=0;ux=1;uz=0;
  at(ox:number,oy:number,oz:number,ux:number,uz:number){this.ox=ox;this.oy=oy;this.oz=oz;this.ux=ux;this.uz=uz;return this;}
  /** A wall of an upright box centred (cx, cz), w x d, from height y: local x is centred on that wall; `out` moves the frame off the wall
@@ -136,7 +137,7 @@ export class Fac{
  /** A flat panel facing out. */
  pl(x0:number,x1:number,y0:number,y1:number,z:number,col:string){if(x0>x1){const s=x0;x0=x1;x1=s;}return this.q([x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],col);}
  /** A box on the wall: front, sides, top, bottom (nb / nt drop the bottom / top; back adds the wall side). */
- bx(x0:number,x1:number,y0:number,y1:number,z0:number,z1:number,col:string,o:BoxOpt={}){
+ bx(x0:number,x1:number,y0:number,y1:number,z0:number,z1:number,col:string,o:BoxOpt={}){if(z0<.02&&z1>.04)this.B.push([this.ox,this.oy,this.oz,this.ux,this.uz,x0,x1,y0,y1,z1]);
   this.q([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],col).q([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],col).q([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],col);
   if(!o.nt)this.q([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],o.top??col);if(!o.nb)this.q([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],col);
   if(o.back)this.q([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],col);return this;}
@@ -250,7 +251,7 @@ export function windowPiece(f:Fac,spec:string,x:number,y:number,w:number,h:numbe
  if(arch){const n=7,r0=w/2,r1=w/2+.1;for(let k=0;k<n;k++){const p=Math.PI*k/n,q=Math.PI*(k+1)/n,P0=(a:number,r:number,z:number):V=>[x+Math.cos(a)*r,y1+Math.sin(a)*r,z];
    f.q(P0(q,r0,FZ),P0(p,r0,FZ),P0(p,r1,FZ),P0(q,r1,FZ),fc).q(P0(p,r0,FZ),P0(q,r0,FZ),P0(q,r0,0),P0(p,r0,0),fc).q(P0(q,r1,FZ),P0(p,r1,FZ),P0(p,r1,0),P0(q,r1,0),fc);}}
 
- G();glassPane(f,x0,x1,y,y1,GZ,arch);
+ f.B.push([f.ox,f.oy,f.oz,f.ux,f.uz,x0-.1,x1+.1,fy0,arch?y1+w*.4:fy1,FZ,1]);G();glassPane(f,x0,x1,y,y1,GZ,arch);
  if(kind==='shut'){const sw=w*.5;f.L('mid');for(const xs of [x0-.1-sw,x1+.1])f.bx(xs,xs+sw,y,y1,0,.05,P.shutter,{nb:true,nt:true});
   if(!simple){f.L('fine');for(const xs of [x0-.1-sw,x1+.1])for(let i=1;i<=4;i++)f.pl(xs+.05,xs+sw-.05,y+h*i/5-.02,y+h*i/5+.02,.058,P.trim);}}
  if(has('awn'))awning(f,x0-.16,x1+.16,y1+.42,.6,.32,4,P.awn[0],P.awn[1],'slope',false);
@@ -577,7 +578,8 @@ export function comicFacade(def:FacadeDef,o:{w:number;d:number;h:number;radius:n
  for(const it of roofItems){const [kind,x,z,p=1,q=1,lift=0]=it,s=solidKit(kind,p,q,P,seed+x*3.1);
   if(s)masses.push({kit:s.kit,x0:x-s.w/2,x1:x+s.w/2,z0:z-s.d/2,z1:z+s.d/2,y0:roofY+lift,top:roofY+lift+s.top,kind});else roofDeco(f,it,roofY+lift,def,seed+x*7.3+z,spots);
   if(kind==='stairhead'){f.face('front',x,z,p+.0,q,roofY+lift);f.L('mid').pl(-.42,.42,0,1.85,.02,P.door);f.L('fine').pl(-.3,.3,1.1,1.6,.03,FACADE.glass);const lp=wallLamp(f,.72,1.75),o2=f.W(lp[0],lp[1],lp[2]);spots.push({x:o2[0],y:o2[1],z:o2[2],floor:roofY+lift+.02,r:1.8,halo:.4});}}
+ const W=WALLS.m,ws=W?.kitShade(f,{w,d,h,cs,rows,skin:SKIN,P,shell,masses});
  const moved=o.standoff===false?0:standOff(shell.map(q=>q.g),[{s:f.mid,tol:STANDOFF.far},{s:f.pane,tol:STANDOFF.far},{s:f.paneN,tol:STANDOFF.far},{s:f.lit,tol:STANDOFF.far},{s:f.fine,tol:STANDOFF.fine}]);
  const pane=f.pane.done(),paneN=f.paneN.done(),mid=f.mid.done(),fine=f.fine.done(),lit=f.lit.done(),st=shell.reduce((s,p)=>s+(p.g.index?p.g.index.count:p.g.getAttribute('position').count)/3,0),mt=masses.reduce((s,m)=>s+m.kit.triangles,0);
  const tris={shell:st,mid:mid?.triangles??0,fine:fine?.triangles??0,lit:lit?.triangles??0,pane:(pane?.triangles??0)+(paneN?.triangles??0),mass:mt,far:0,near:0};tris.far=tris.shell+tris.mid+tris.lit+tris.pane+tris.mass;tris.near=tris.far+tris.fine;
- return {shell,mid,fine,lit,pane,paneN,masses,signs:f.signs,spots,rows,paint:P,tris,standoff:moved};}
+ W?.kitMarks({shell,mid,fine,pane,paneN,masses,paint:P},ws!,PANE_NIGHT);return {shell,mid,fine,lit,pane,paneN,masses,signs:f.signs,spots,rows,paint:P,tris,standoff:moved};}

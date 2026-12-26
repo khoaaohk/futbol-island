@@ -1,0 +1,219 @@
+/**
+ * WALLS WITH LIGHT IN THEM (Dec 25 2026, the owner: "how are we able to render the underwater world and make it more beautiful than the main island? ... our buildings are so flat"). What the sea turtle has and a wall had
+ * not: shade painted into the corners, marks at two sizes, light that changes over the shape, a colour that goes from warm (lit) to cool (shaded).
+ *
+ * How it is cheap: a wall piece says WHERE ON THE WALL each corner is, in the texture slot that plain paint never uses (uv):
+ *   uv.x = how far under the ledge above (cornice, string course, eave), counted in lengths of that ledge's own cast shade (1 = where its shade ends),
+ *   uv.y = WALL_UV + metres above the ground.
+ * Two numbers that run straight over a flat wall, so no extra corner is needed, and one short sum in the shared paint shader draws the ledge's cast shade (it takes the SUN away, so it is the same shade as a real shadow at every
+ * hour and never doubles one), the soft shade under it, the darker warm foot, and the plaster (the island's own ground tile, read twice; the mip chain takes the fine marks away far off, so nothing flickers).
+ * Panes carry uv.y = GLASS_UV + metres below the pane's head: the glass shows the sky of the hour, darker toward the sill, with a glint that glides as you walk.
+ * Small ledges (sills, hoods, frames, boards, balconies) paint their cast shade as thin pieces of the SAME wall, marked "no sun here": the wall's colour, so the colour rule (one wall tone, one accent) is untouched.
+ *
+ * Loaded beside the game chunk, not in it (lib/town/walls.web.ts, components/root/gameLoader.ts); `?lag_walls=0` = none of it.
+ * This file imports nothing from comicFacades.ts (that file asks for this one): what it needs is handed in.
+ */
+import * as T from 'three';
+import {softPrism,type Corners} from './buildingShapes';
+import {groundTileData,GROUND_TILE,GROUND_DETAIL} from '../graphics/groundTint';
+import type {Fac,FacadeBuild,FacadePaint,FacadeRow,Soup} from './comicFacades';
+
+// ---- the marks -------------------------------------------------------------------------------------------------------------------
+/** uv.y of a wall (+ metres above the ground), of glass (+ metres below the pane's head) and of glass that also lights at night (the warm machine glow's own range, machineNightGlow.ts). */
+export const WALL_UV=330,GLASS_UV=421,GLASS_NIGHT_UV=2002,/** a wall that is also lit from its foot at night (the stadium): + metres above the ground, its glow weight in uv.x */WALL_NIGHT_UV=2060;
+/** The pale stone and trim of a building: light and colour back after the film curve, nothing else (the accents, awnings and roofs keep the paint they had: "too colorful", owner Nov 28). */
+export const PAINT_UV=395;
+/** uv.x of a wall piece the sun does not reach (a painted cast shade). */
+export const NO_SUN=1000;
+/** The glass paints of the kit (comicFacades.ts FACADE.glass, glassSky, glassD, streak: tests/walls.cjs compares them). */
+export const GLASS_PAINT={low:'#3d5160',sky:'#5d7787',dark:'#2c3e4c',streak:'#8ea4b1'} as const;
+/** The way the sunlight travels (lib/graphics/islandLighting.ts ISLAND_SUN_POSITION, turned round, length 1): it never changes. */
+const SUN=[.6687,-.5851,-.4597] as const;
+
+// ---- the colours (found by trying: the paint that shows the wanted colour on a sunny wall by day, scripts/dev/beauty/lab.ts fit(); the gold light and the film curve lie between the two) ------
+export const TONES:Partial<Record<string,string>>={
+ white:'#fcfaf6',cream:'#fcf8dc',linen:'#f2dfdf',sand:'#e3c7b3',butter:'#fef0b9',clay:'#d29c93',blush:'#e1b6bc',mist:'#b5dcf8',sage:'#b5e6d8',stone:'#cdd5e1'};
+
+// ---- the shader ------------------------------------------------------------------------------------------------------------------
+const f3=(n:number)=>n.toFixed(4),v3=(a:readonly number[])=>`vec3(${a.map(f3).join(',')})`;
+/** Look of the wall and of the glass, by hour (linear colour). */
+export const LOOK={
+ patchA:[1.05,1.025,.985],patchB:[.945,.955,.985],rim:.05,stroke:.16,
+ foot:[.72,.63,.60],footFall:1.35,
+ ledge:[.60,.58,.72],ledgeSun:.12,
+ low:[1.07,1,.93],high:[.97,1,1.05],
+ sunDay:[1,1.14,1.7],shadeDay:[1,1.1,1.42],
+ /** The sea writes its colours straight to the screen; the land goes through the film curve (AgX), which greys what is bright. So a wall gets back, after the curve, some light where the sun is on it and some colour: [in the shade, in the sun]. */
+ pop:[.97,1.26],rich:[1.05,1.16],
+ day:{sky:[.10,.36,.66],edge:[.62,.84,.92],deep:[.015,.06,.085]},
+ dusk:{sky:[.22,.20,.46],edge:[1,.52,.30],deep:[.06,.035,.07]},
+ night:{sky:[.03,.045,.15],edge:[.10,.13,.32],deep:[.006,.01,.03]},
+} as const;
+const hour=(k:'sky'|'edge'|'deep')=>`mix(mix(${v3(LOOK.dusk[k])},${v3(LOOK.day[k])},hDay),${v3(LOOK.night[k])},hNight)`;
+const FRAG=()=>/* glsl */`
+vec2 wPop=vec2(1.);
+#if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
+if(vWall.y>-5.){
+ float hNight=smoothstep(.9,1.4,comicSun.b/max(comicSun.r,1e-4)),hDay=smoothstep(.8,1.15,comicSun.b)*(1.-hNight);
+ if(vWall.y<85.)reflectedLight.directDiffuse*=mix(vec3(1.),${v3(LOOK.sunDay)},hDay);
+ if(vWall.y>55.&&vWall.y<85.)wPop=mix(vec2(${f3(LOOK.pop[0])},${f3(LOOK.rich[0])}),vec2(${f3(LOOK.pop[1])},${f3(LOOK.rich[1])}),comicLit);
+ else if(vWall.y<85.){
+  float e=vWall.x,h=vWall.y,sn=1.;vec4 wa=vec4(.5),wb=wa;
+  if(uWallGrain>0.){wa=texture2D(uWallTile,vWall.zw*vec2(.085,.12));wb=texture2D(uWallTile,vWall.zw*vec2(.2,.7)+.37);}
+  if(e<-500.){sn=0.;e+=${f3(NO_SUN)};}
+  float fw=fwidth(e)*.7+.02;sn*=smoothstep(1.-fw,1.+fw,e+(wb.r-.5)*.3);
+  float ao=max(1.-e*.25,0.),ft=exp(-max(h+(wa.r-.5)*.5,0.)*${f3(LOOK.footFall)}),p=smoothstep(.42,.58,wa.a);ao*=ao;
+  vec3 wt=mix(${v3(LOOK.patchA)},${v3(LOOK.patchB)},p)*(1.-${f3(LOOK.rim)}*(1.-abs(p*2.-1.)))*(1.+(wb.r-.5)*${f3(LOOK.stroke)})*mix(vec3(1.),${v3(LOOK.foot)},ft);
+  reflectedLight.directDiffuse*=wt*sn*(1.-${f3(LOOK.ledgeSun)}*ao);
+  reflectedLight.indirectDiffuse*=wt*mix(vec3(1.),${v3(LOOK.ledge)},ao)*mix(${v3(LOOK.low)},${v3(LOOK.high)},smoothstep(0.,6.,h))*mix(vec3(1.),${v3(LOOK.shadeDay)},hDay);
+  wPop=mix(vec2(${f3(LOOK.pop[0])},${f3(LOOK.rich[0])}),vec2(${f3(LOOK.pop[1])},${f3(LOOK.rich[1])}),comicLit*sn);
+ }else{
+  float t=vWall.y-${f3(GLASS_UV-WALL_UV)};vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix),gE=${hour('edge')};
+  vec3 g=mix(mix(gE,${hour('sky')},clamp(rv.y*1.6+.45,0.,1.)),${hour('deep')},smoothstep(.1,1.,t*.62-rv.y*.7));
+  float b=fract(vWall.z*.23+vWall.w*.17+(rv.x+rv.z)*.4);
+  g+=gE*(.30*smoothstep(0.,.012,b)*smoothstep(.13,.118,b)+.18*smoothstep(.17,.182,b)*smoothstep(.215,.203,b));
+  g*=1.-.55*smoothstep(.11,.08,t);
+  totalEmissiveRadiance+=g*(1.-.88*saturate(dot(totalEmissiveRadiance,vec3(.7))));
+  reflectedLight.directDiffuse*=.2;reflectedLight.indirectDiffuse*=.3;wPop=vec2(1.08,1.2);
+ }
+}
+#endif
+`;
+const TILE:{value:T.Texture|null}={value:null};
+function tile(){if(!TILE.value){const t=new T.DataTexture(groundTileData(),GROUND_TILE.size,GROUND_TILE.size,T.RGBAFormat);t.name='wall-plaster-tile';t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;TILE.value=t;}return TILE;}
+/** The shared paint (and the window paint) read the marks. Called by patchMachineGlowPaint (machineNightGlow.ts), so the device build, the ready-made island and its snapshot all get it by the same recipe. */
+export function patchWalls<M extends T.Material>(m:M):M{
+ if(m.userData.walls)return m;m.userData.walls=1;
+ const previous=m.onBeforeCompile,previousKey=m.customProgramCacheKey.bind(m);
+ m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);s.uniforms.uWallTile=tile();s.uniforms.uWallGrain=GROUND_DETAIL;
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec4 vWall;')
+   .replace('#include <begin_vertex>',`#include <begin_vertex>\nvWall=vec4(uv.y>${f3(WALL_NIGHT_UV-5)}?9.:uv.x,uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:-99.,position.x-position.z,position.y);`);
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vWall;uniform sampler2D uWallTile;uniform float uWallGrain;').replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+FRAG())
+   .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\ngl_FragColor.rgb=max(mix(vec3(dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722))),gl_FragColor.rgb,wPop.y),0.)*wPop.x;');};
+ m.customProgramCacheKey=()=>previousKey()+'|walls-1';return m;
+}
+
+// ---- the kit's walls -------------------------------------------------------------------------------------------------------------
+/** What the pen notes while it draws (Fac.B): the frame it draws in (origin, x axis), a box on that wall (x0, x1, y0, y1) and how far it stands out; win: a window's frame round an opening. */
+export type Note=readonly [ox:number,oy:number,oz:number,ux:number,uz:number,x0:number,x1:number,y0:number,y1:number,z:number,win?:number];
+/** A flat piece of wall between two ledges, in the pen's frame: |x| <= hw, y0..y1 (the ledge's underside), L: the length of that ledge's cast shade, foot: height of y 0 above the ground it stands on. */
+type Wall={ox:number;oy:number;oz:number;ux:number;uz:number;hw:number;y0:number;y1:number;L:number;c:string};
+const col=new T.Color(),lin=new Map<string,readonly [number,number,number]>();
+const rgb=(hex:string)=>{let v=lin.get(hex);if(!v){col.set(hex);v=[col.r,col.g,col.b];lin.set(hex,v);}return v;};
+const same=(t:ArrayLike<number>,o:number,c:readonly number[])=>Math.abs(t[o]-c[0])+Math.abs(t[o+1]-c[1])+Math.abs(t[o+2]-c[2])<2e-3;
+/** The lengths of cast shade that are painted: a string course, the cornice, a house's eave (a little longer than the sun's angle gives: a painter's line). */
+export const CAST={course:.17,cornice:.36,eave:.3} as const;
+type Pre={p:number[];n:number[];t:number[];m:number[]};
+const pre=():Pre=>({p:[],n:[],t:[],m:[]});
+/** A convex patch of wall (the pen's x, y) cut to its wall and laid on it, with the wall's own marks (or its own shade `e`). */
+function lay(out:Pre,w:Wall,poly:readonly (readonly [number,number,number?])[],soft:boolean){
+ let P=poly.map(q=>[q[0],q[1],q[2]??0]);
+ for(const [k,s,lim] of [[0,1,w.hw],[0,-1,w.hw],[1,1,w.y1],[1,-1,-w.y0]] as const){const Q:number[][]=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],da=lim-s*a[k],db=lim-s*b[k];if(da>=0)Q.push(a);if(da*db<0){const u=da/(da-db);Q.push(a.map((v,j)=>v+(b[j]-v)*u));}}P=Q;if(P.length<3)return;}
+ let area=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];area+=a[0]*b[1]-b[0]*a[1];}if(Math.abs(area)<4e-4)return;if(area<0)P.reverse();
+ const c=rgb(w.c),put=(q:number[])=>{out.p.push(w.ox+q[0]*w.ux,w.oy+q[1],w.oz+q[0]*w.uz);out.n.push(-w.uz,0,w.ux);out.t.push(c[0],c[1],c[2]);out.m.push(soft?q[2]:(w.y1-q[1])/w.L-NO_SUN,WALL_UV+w.oy+q[1]);};
+ for(let i=1;i<P.length-1;i++){put(P[0]);put(P[i]);put(P[i+1]);}}
+/** The cast shade (sunny walls) or the soft shade under it (walls turned away) of everything the pen noted on these walls. */
+function shades(notes:readonly Note[],walls:readonly Wall[]):{near:Pre;far:Pre}{const near=pre(),far=pre();
+ for(const [ox,oy,oz,ux,uz,x0,x1,y0,y1,z,win] of notes){const k=-(SUN[0]*-uz+SUN[2]*ux),ym=(y0+y1)/2;
+  for(const w of walls){if(Math.abs(w.ox-ox)+Math.abs(w.oz-oz)+Math.abs(w.oy-oy)>2e-3||w.ux!==ux||w.uz!==uz||ym<w.y0-.2||ym>w.y1+.4)continue;const out=z>.3?far:near;
+   if(k>.06){const sx=(SUN[0]*ux+SUN[2]*uz)/k*z,sy=SUN[1]/k*z,e=sx>0?x1:x0;
+    lay(out,w,[[e,y1],[e+sx,y1+sy],[e+sx,y0+sy],[e,y0]],false);if(!win)lay(out,w,[[x0,y0],[x1,y0],[x1+sx,y0+sy],[x0+sx,y0+sy]],false);}
+   else if(!win&&z>.09&&x1-x0>.4){const D=Math.min(1.6,z*2.6),s=Math.min(.35,z*.9);
+    lay(out,w,[[x0,y0,0],[x1,y0,0],[x1,y0-D,4],[x0,y0-D,4]],true);lay(out,w,[[x0-s,y0,4],[x0,y0,0],[x0,y0-D,4],[x0-s,y0-D,4]],true);lay(out,w,[[x1,y0,0],[x1+s,y0,4],[x1+s,y0-D,4],[x1,y0-D,4]],true);}
+   break;}}
+ return {near,far};}
+const ahead=(s:Soup,q:Pre)=>{s.p=q.p.concat(s.p);s.n=q.n.concat(s.n);s.t=q.t.concat(s.t);};
+/** The shell's wall in one piece per storey, so every storey knows its own ledge. */
+function wallRings(w:number,d:number,o:number,cs:Corners,cuts:readonly {y0:number;y1:number;L:number;ledge:number}[]):T.BufferGeometry{const p:number[]=[],n:number[]=[],m:number[]=[],ix:number[]=[];
+ for(const c of cuts){const g=softPrism(w,d,[{o,y:c.y0},{o,y:c.y1}],cs),P=g.getAttribute('position'),N=g.getAttribute('normal'),b=p.length/3;
+  for(let i=0;i<P.count;i++){p.push(P.getX(i),P.getY(i),P.getZ(i));n.push(N.getX(i),N.getY(i),N.getZ(i));m.push((c.ledge-P.getY(i))/c.L,WALL_UV+P.getY(i));}for(let i=0;i<g.index!.count;i++)ix.push(b+g.index!.getX(i));g.dispose();}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setIndex(ix);g.userData.wall=new Float32Array(m);return g;}
+type Done={near:number[];far:number[];walls:Wall[]};
+const sideWalls=(f:Fac,cx:number,cz:number,w:number,d:number,y:number,out:number,y0:number,y1:number,L:number,c:string):Wall[]=>(['front','right','left','back'] as const).map(s=>{f.face(s,cx,cz,w,d,y,out);return {ox:f.ox,oy:f.oy,oz:f.oz,ux:f.ux,uz:f.uz,hw:(s==='front'||s==='back'?w:d)/2+out,y0,y1,L,c};});
+/** One building of the kit: its walls cut by storey, its shades laid under everything the pen drew. Before the flicker pass (standOff). */
+export function kitShade(f:Fac,b:{w:number;d:number;h:number;cs:Corners;rows:readonly FacadeRow[];skin:number;P:FacadePaint;shell:{g:T.BufferGeometry;c:string}[];masses:FacadeBuild['masses']}):Done{
+ const {w,d,h,rows,P,skin}=b,H0=rows[0].h,walls:Wall[]=[],cuts:{y0:number;y1:number;L:number;ledge:number}[]=[];let y=0;
+ rows.forEach((r,i)=>{const last=i===rows.length-1,y1=last?h:y+r.h,L=last?CAST.cornice:CAST.course,ledge=last?h-.34:y1-.08;if(!i&&!last){/* behind the ground storey's skin: never seen */}else cuts.push({y0:y,y1,L,ledge});
+  walls.push(...sideWalls(f,0,0,w,d,0,i?0:skin,y+(i?.1:.0),ledge,L,i||last?P.wall:P.base));y=y1;});
+ const S=b.shell;S[1].g.dispose();S[1].g=wallRings(w,d,0,b.cs,cuts);if(rows.length>1){S[2].g.dispose();S[2].g=wallRings(w,d,skin,b.cs,[{y0:.3,y1:H0,L:CAST.course,ledge:H0-.08}]);}
+ for(const m of b.masses)if(m.roof){const top=m.roof.eave-.05-m.y0;walls.push(...sideWalls(f,(m.x0+m.x1)/2,(m.z0+m.z1)/2,m.x1-m.x0,m.z1-m.z0,m.y0,0,0,top-.09,CAST.eave,''));}
+ const s=shades(f.B,walls.filter(q=>q.c));ahead(f.fine,s.near);ahead(f.mid,s.far);return {near:s.near.m,far:s.far.m,walls};}
+/** Pale and nearly grey = stone, trim, frames, white cloth (linear colour). */
+function trims(t:ArrayLike<number>,m:Float32Array){for(let i=0;i<t.length;i+=3)if(Math.min(t[i],t[i+1],t[i+2])>.42)m[i/3*2+1]=PAINT_UV;return m;}
+/** A landmark's dress (comicFacadesDress.ts comicWalls): the shade under its windows and bands, on the wall its own builder made. */
+export function dressShade(f:Fac,label:string,o:{w:number;d:number;h:number},out:number):Done{const c=DRESS_WALL[label],walls=c?sideWalls(f,0,0,o.w,o.d,0,out,0,o.h,CAST.cornice,tone(c)):[],s=shades(f.B,walls);ahead(f.fine,s.near);ahead(f.mid,s.far);return {near:s.near.m,far:s.far.m,walls};}
+/** Marks of one finished layer: the shades first (as laid), then every pane of glass. night: the panes that light only at night (their glow weight stays in uv.x). */
+function markKit(k:{geometry:T.BufferGeometry;tint:Float32Array}|null,head:readonly number[],night=0,own:readonly (readonly number[])[]=[]){if(!k)return;const p=k.geometry.getAttribute('position').array,t=k.tint,nt=t.length/9,m=new Float32Array(nt*6);if(!night)trims(t,m);
+ if(own.length){const n=k.geometry.getAttribute('normal').array;for(let v=0;v<nt*3;v++)if(own.some(c=>same(t,v*3,c))){const up=Math.abs(n[v*3+1])<.5;m[v*2]=9;m[v*2+1]=up?WALL_UV+Math.max(0,p[v*3+1]):PAINT_UV;}}m.set(head);
+ const lo=rgb(GLASS_PAINT.low),sky=rgb(GLASS_PAINT.sky),dk=rgb(GLASS_PAINT.dark),st=rgb(GLASS_PAINT.streak),Y=(v:number)=>p[v*3+1],quad=(i:number)=>i+1<nt&&p[i*9]===p[i*9+9]&&Y(i*3)===Y(i*3+3)&&p[i*9+2]===p[i*9+11]&&p[i*9+6]===p[i*9+12]&&Y(i*3+2)===Y(i*3+4);
+ const set=(i:number,n:number,top:number)=>{for(let v=i*3;v<(i+n)*3;v++){m[v*2]=night;m[v*2+1]=(night?GLASS_NIGHT_UV:GLASS_UV)+top-Y(v);}};
+ for(let i=head.length/6;i<nt;){const o=i*9,a=same(t,o,lo),b=!a&&same(t,o,sky);
+  if(a||b||same(t,o,dk)){if(quad(i)){const y1=Math.max(Y(i*3),Y(i*3+1),Y(i*3+2)),j=i+2;
+     if(a&&j<nt&&same(t,j*9,sky)&&quad(j)&&Math.abs(Y(j*3)-y1)<2e-3&&Math.abs(p[j*9]-p[o])<.03){const head=Math.max(Y(j*3),Y(j*3+2)),k2=j+2,r=k2<nt&&same(t,k2*9,sky)&&!quad(k2)&&Math.abs(Y(k2*3)-head)<2e-3?Math.hypot(p[k2*9+3]-p[k2*9],Y(k2*3+1)-Y(k2*3),p[k2*9+5]-p[k2*9+2]):0;
+      let n=4;if(r)while(i+n<nt&&same(t,(i+n)*9,sky)&&!quad(i+n)&&Math.abs(Y((i+n)*3)-head)<2e-3)n++;set(i,n,head+r);i+=n;continue;}
+     set(i,2,y1);i+=2;continue;}
+    set(i,1,Y(i*3)+Math.hypot(p[o+3]-p[o],Y(i*3+1)-Y(i*3),p[o+5]-p[o+2]));i++;continue;}
+  if(same(t,o,st)&&quad(i)){const lowY=Math.min(Y(i*3),Y(i*3+2)),hi=Math.max(Y(i*3),Y(i*3+2)),h=(hi-lowY)/.82;set(i,2,hi+h*.1);i+=2;continue;}
+  i++;}
+ k.geometry.userData.wall=m;}
+/** After the layers are made: their marks. */
+export function kitMarks(b:Pick<FacadeBuild,'mid'|'fine'|'pane'|'paneN'>&{masses?:FacadeBuild['masses'];shell?:FacadeBuild['shell'];paint?:FacadePaint},s:Done,nightWeight:number){
+ for(const q of b.shell??[])if(!q.g.userData.wall){const P=q.g.getAttribute('position'),m=new Float32Array(P.count*2);/* plinth, string courses, cornice, deck: stone in the same light */for(let i=0;i<P.count;i++){m[i*2]=9;m[i*2+1]=WALL_UV+P.getY(i);}q.g.userData.wall=m;}
+ const own=b.paint?[rgb(b.paint.wall),rgb(b.paint.base)]:[];markKit(b.mid,s.far,0,own);markKit(b.fine,s.near,0,own);markKit(b.pane,[]);markKit(b.paneN,[],nightWeight);
+ for(const q of b.masses??[]){if(!q.roof){q.kit.geometry.userData.wall=trims(q.kit.tint,new Float32Array(q.kit.tint.length/3*2));continue;}const p=q.kit.geometry.getAttribute('position').array,n=q.kit.geometry.getAttribute('normal').array,t=q.kit.tint,m=trims(t,new Float32Array(t.length/3*2)),ledge=q.roof.eave-.05-q.y0-.09;
+  // the walls of an extra storey: the first paint it is drawn with, upright
+  const c=[t[0],t[1],t[2]];for(let i=0;i<t.length;i+=9){const over=Math.max(p[i+1],p[i+4],p[i+7])>ledge+.2;/* a gable end stands over its ledge: no shade from it */for(let v=i;v<i+9;v+=3)if(Math.abs(n[v+1])<.2&&same(t,v,c)){m[v/3*2]=over?6:(ledge-p[v+1])/CAST.eave;m[v/3*2+1]=WALL_UV+p[v+1];}}q.kit.geometry.userData.wall=m;}}
+
+// ---- in the town's batches -------------------------------------------------------------------------------------------------------
+/** Buildings with a builder of their own (world.ts building(), the stations, the garage, the lighthouse, the huts). A record of world.buildings is found by its name; the rest stand here: centre, half sizes and, where one wall is made of
+ *  several stacked pieces, the height of its foot and of the ledge over it. L: the length of the cast shade under the eave. */
+type Place={id:string;x:number;z:number;w:number;d:number;y0?:number;y1?:number;L?:number};
+export const PLACES:readonly Place[]=[
+ {id:'garage',x:11,z:20,w:24,d:33},{id:'lighthouse',x:343,z:68,w:3.2,d:3.2,y0:.9,y1:11.4,L:1.5},{id:'knock-stair',x:55,z:178,w:14,d:4},{id:'cafe-stair',x:211,z:150,w:4,d:12},{id:'school-ramps',x:135,z:10,w:52,d:12},
+ {id:'station-north',x:15,z:-199,w:17,d:9,L:.7},{id:'station-west',x:-397,z:-53,w:8,d:17,L:.7},{id:'station-south',x:161,z:216,w:17,d:9,L:.7},{id:'station-summit',x:505,z:195,w:14,d:14,L:.7},{id:'station-cay',x:588,z:-80,w:16,d:10,L:.7},
+];
+/** Paints of those builders that stood in the paths' own tan: the tone they wear with the walls' light on, by building. */
+export const RETONE:Record<string,Record<string,string>>={
+ '*':{'eddfbb':'#f6eee2','d2bc94':'#e9dcd0'},garage:{'d6b58a':'#ece2d8'},'ROOFTOP KNOCKOUT':{'d6b58a':'sand'},'HALF-TIME CAFÉ':{'d6b58a':'clay'}};
+/** Paints that are panes in those builders. */
+const PANES=new Set(['365b56','3d625c','274c48','284e50','3e5f73','759f98','3f6670','335660','5f8794']);
+const tone=(v:string)=>TONES[v]??v;
+/** The wall paint a landmark's painted shades must match (its own box, retoned). */
+export const DRESS_WALL:Record<string,string>={'KONBINI':'#eee9d8','CORAL CAY KONBINI':'#f1ecdd','KIT SHOP':'#f4f2ed','HISTORY MUSEUM':'#f2efe8','HISTORY MUSEUM WEST WING':'#f2efe8','ROOFTOP KNOCKOUT':'sand','HALF-TIME CAFÉ':'clay','HALF-TIME CAFÉ NORTH WING':'clay'};
+const place=(x:number,z:number)=>PLACES.find(p=>Math.abs(x-p.x)<=p.w&&Math.abs(z-p.z)<=p.d);
+/** The marks of a piece nobody marked: tall pale walls, panes by their paint, pale trims. P, N: world positions and normals; t: the piece's own colours by corner (its paint times its tint). */
+function classify(geom:T.BufferGeometry,hex:string,t:Float32Array,at:Place|undefined):Float32Array|null{const P=geom.getAttribute('position'),N=geom.getAttribute('normal');if(!N)return null;
+ const b=geom.boundingBox!,H=b.max.y-b.min.y,wide=Math.max(b.max.x-b.min.x,b.max.z-b.min.z),m=new Float32Array(P.count*2),L=at?.L??.34,pane=PANES.has(hex),y0=at?.y0??b.min.y,y1=at?.y1??b.max.y;let any=false;
+ const set=(i:number,u:number,v:number)=>{m[i*2]=u;m[i*2+1]=v;any=true;};
+ const one=t.length<3||(()=>{for(let i=3;i<t.length;i++)if(Math.abs(t[i]-t[i%3])>1e-4)return false;return true;})();
+ if(one){const low=Math.min(t[0],t[1],t[2]),pale=low>.3,wall=low>.24&&H>=1.9&&wide>=1.6;
+  for(let i=0;i<P.count;i++){const up=Math.abs(N.getY(i))<.5,y=P.getY(i);if(pane){if(up)set(i,0,GLASS_UV+Math.min(9,b.max.y-y));}else if(wall&&up)set(i,(y1-y)/L,WALL_UV+Math.max(0,y-y0));else if(pale)set(i,0,PAINT_UV);}
+  return any?m:null;}
+ // a whole house in one piece (the stations, the dressing kits): by triangle
+ const I=geom.index,n=(I?I.count:P.count)/3,v=(k:number)=>I?I.getX(k):k;
+ for(let k=0;k<n;k++){const a=v(k*3),q=v(k*3+1),c=v(k*3+2),mn=Math.min(t[a*3],t[a*3+1],t[a*3+2]);if(mn<.3)continue;const lo=Math.min(P.getY(a),P.getY(q),P.getY(c)),hi=Math.max(P.getY(a),P.getY(q),P.getY(c));
+  const big=Math.abs(N.getY(a))<.3&&hi-lo>1.4&&Math.hypot(P.getX(a)-P.getX(q),P.getZ(a)-P.getZ(q))+Math.hypot(P.getX(c)-P.getX(q),P.getZ(c)-P.getZ(q))>1.6;
+  for(const i of [a,q,c])if(big)set(i,(hi-P.getY(i))/L,WALL_UV+P.getY(i)-b.min.y);else if(!m[i*2+1])set(i,0,PAINT_UV);}
+ return any?m:null;}
+/** THE STADIUM'S OUTSIDE (lib/town/stadium2/mount.ts, after its meshes are joined): the faces that look away from the pitch, by their paint: concrete = wall, glass = glass. Its corner colours keep their baked light (a ramp by height,
+ *  the crown's measured green is no wall paint and stays); a face with a night mark keeps the mark's weight (uv.x) and says "wall" / "glass" in the warm glow's own range. y0: the plaza. */
+export const BOWL={wall:'#d9d0bc',base:'#a2977f',trim:'#f1ebdd',glass:'#2f5d62',glassLight:'#9ccdd0',steel:'#dcd8cc',slab:'#d9d1bf',cream:'#f4efe2'} as const;
+const BOWL_TO:Partial<Record<keyof typeof BOWL,string>>={wall:'#eee4d6',slab:'#eee4d6',base:'#c9baa9',trim:'#f8f4ec',cream:'#f8f4ec',steel:'#ece7de'};
+let bowlDirs:{k:keyof typeof BOWL;d:number[];m:readonly number[]|null}[]|null=null;
+export function* bowlOutside(g:T.BufferGeometry,y0:number,outside:(x:number,z:number,nx:number,nz:number)=>boolean):Generator<void,number>{
+ const D=bowlDirs??=(Object.keys(BOWL) as (keyof typeof BOWL)[]).map(k=>{const c=rgb(BOWL[k]),l=Math.hypot(...c),to=BOWL_TO[k],q=to?rgb(to):null;return {k,d:c.map(v=>v/l),m:q?q.map((v,i)=>v/c[i]):null};});
+ const P=g.getAttribute('position').array,N=g.getAttribute('normal').array,C=g.getAttribute('color').array as Float32Array,U=g.getAttribute('uv').array as Float32Array;let n=0;
+ for(let t=0;t<P.length;t+=9){if(!(t%4500))yield;if(Math.abs(N[t+1])>.5)continue;const w=U[t/3*2+1];if(w<-1||w>2001||w>500&&w<1500)continue;
+  if(!outside((P[t]+P[t+3]+P[t+6])/3,(P[t+2]+P[t+5]+P[t+8])/3,N[t],N[t+2]))continue;
+  const l=Math.hypot(C[t],C[t+1],C[t+2])||1,q=D.find(q=>Math.abs(q.d[0]-C[t]/l)+Math.abs(q.d[1]-C[t+1]/l)+Math.abs(q.d[2]-C[t+2]/l)<.02);if(!q)continue;
+  const glass=q.k==='glass'||q.k==='glassLight',top=glass?Math.max(P[t+1],P[t+4],P[t+7]):0;n++;
+  for(let v=t/3;v<t/3+3;v++){const y=P[v*3+1],lit=U[v*2+1]>1500;U[v*2+1]=glass?(lit?GLASS_NIGHT_UV:GLASS_UV)+Math.min(9,top-y):(lit?WALL_NIGHT_UV:WALL_UV)+Math.max(0,y-y0);if(!lit)U[v*2]=glass?0:9;if(q.m)for(let k=0;k<3;k++)C[v*3+k]*=q.m[k];}}
+ return n;}
+/** The last step of a painted piece (world.ts finishPiece): its marks go into the uv slot, and the old foot-to-4-m ramp in its corner colours comes out again (the shader's foot is the wall's foot now). */
+export function finishWall(geom:T.BufferGeometry,colors:Float32Array,object:T.Mesh,home?:string){let W=object.geometry.userData.wall as Float32Array|null|undefined;
+ const uv=geom.getAttribute('uv'),P=geom.getAttribute('position');geom.computeBoundingBox();const b=geom.boundingBox!,gy=b.min.y;
+ if(!W){const cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2,at=home?undefined:place(cx,cz),id=home??at?.id;if(!id||object.userData.machineGlow||object.userData.clothAt||object.userData.cloth||object.userData.swayRock||uv.getY(0)<-500)return;
+  const c=(object.material as T.MeshStandardMaterial).color,hex=c.getHexString(),to=RETONE[id]?.[hex]??RETONE['*'][hex],tint=object.userData.vertexTint as Float32Array|undefined,t=new Float32Array(P.count*3),q=to?rgb(tone(to)):[c.r,c.g,c.b];
+  if(to)for(let i=0;i<colors.length;i+=3){colors[i]*=q[0]/c.r;colors[i+1]*=q[1]/c.g;colors[i+2]*=q[2]/c.b;}
+  for(let i=0;i<t.length;i++)t[i]=q[i%3]*(tint&&tint.length===t.length?tint[i]:1);W=classify(geom,hex,t,at);if(!W)return;}
+ for(let i=0;i<uv.count;i++){const y=W[i*2+1];if(!y)continue;uv.setXY(i,W[i*2],y);if(y>=WALL_UV-5&&y<PAINT_UV-5){const u=Math.min(1,(P.getY(i)-gy)*.25),f=.68+.32*u*u*(3-2*u);for(let k=0;k<3;k++)colors[i*3+k]/=f;}}}
