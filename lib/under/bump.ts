@@ -12,21 +12,21 @@ import {ROW,type Bumped,type Knock,type Shake} from './life/kit';
 import {MEET,type SwimState} from './swim';
 /** Half sizes of the core along its nose, its side and up; `r` = the round skin over it; its middle over and before the point it is placed by; `m` = how heavy, a swimmer is 1. `thin`: too small to feel: it answers, you swim on. */
 export type Body={r:number;/** How thick the tail end is, 1 = like the rest. */tail?:number;l?:number;w?:number;h?:number;y?:number;z?:number;m:number;thin?:true};
-type Kind=Body&Partial<Shake>;
+type Kind=Body&Partial<Shake>&{/** What it leaves behind when it is bumped into. */cloud?:'ink'|'sand'};
 /** By the names the cast, the giants and the reef's friend go by. How each answers beyond this is in its own mind (life/*.ts). */
 export const BODY:Readonly<Record<string,Kind>>={
  // they swim in the open. Playful ones turn right round, calm ones only lean and turn aside
  turtle:{r:.17,l:.36,w:.24,y:.05,m:1.8,last:2.3,rock:.5,veer:.35,nod:.12},dolphin:{r:.23,l:.84,tail:.35,m:3,last:1.5,spin:1,rock:.25,veer:.3},'sea-lion':{r:.18,l:.58,tail:.4,z:.06,m:1.6,last:1.5,spin:1,rock:.3,veer:.35},orca:{r:.24,l:.70,tail:.35,m:22,last:2.2,rock:.34,veer:.10,nod:.05},manatee:{r:.29,l:.60,tail:.5,m:7,last:2.4,rock:.42,veer:.14,nod:.07},
  'reef-shark':{r:.15,l:.68,tail:.3,m:1.7,last:1.6,rock:.45,veer:.75},hammerhead:{r:.15,l:.68,tail:.3,m:4.5,last:1.7,rock:.40,veer:.65},'tiger-shark':{r:.18,l:.68,tail:.3,m:8,last:1.9,rock:.36,veer:.5},sawfish:{r:.10,l:.76,tail:.5,w:.10,y:.02,z:-.05,m:5,last:1.9,rock:.38,veer:.45},
- eagle:{r:.13,l:.24,w:.64,y:.01,z:-.02,m:2.2,last:1.8,rock:.55,veer:.35,nod:.22},stingray:{r:.09,l:.28,w:.42,y:.05,m:1.6,last:1.6,rock:.22,floor:true},
+ eagle:{r:.13,l:.24,w:.64,y:.01,z:-.02,m:2.2,last:1.8,rock:.55,veer:.35,nod:.22},stingray:{cloud:'sand',r:.09,l:.28,w:.42,y:.05,m:1.6,last:1.6,rock:.22,floor:true},
  barracuda:{r:.06,l:.42,m:.5,last:1.1,rock:.7,veer:.7},sailfish:{r:.10,l:.60,m:1.8,last:1.5,rock:.5,veer:.4},tuna:{r:.13,l:.46,tail:.3,m:2.2,last:1.2,rock:.5,veer:.5},'flying-fish':{r:.06,l:.34,m:.15,last:1.1,rock:.9,veer:.6},grouper:{r:.18,l:.38,tail:.5,m:3.2,last:1.7,rock:.5,veer:.3,nod:.12},sunfish:{r:.16,l:.44,h:.42,m:7,last:2.4,rock:.55,veer:.12},oarfish:{r:.15,l:2.5,z:-.35,m:3,last:2.2,rock:.3,veer:.10,nod:.05},
  angel:{r:.07,l:.30,h:.16,m:.25,last:1.1,rock:.8,veer:.7},parrot:{r:.10,l:.36,m:.4,last:1.1,rock:.8,veer:.6},'blue-tang':{r:.08,l:.28,h:.12,m:.14,last:1.0,rock:.9,veer:.7},clown:{r:.12,l:.2,m:.05,last:1.6,rock:.8,thin:true},lantern:{r:.09,l:.3,m:.03,last:1.0,rock:.9,veer:.9,thin:true},
  // they hang in the water
  puffer:{r:.17,l:.05,m:.3,last:2.5,rock:1.15,veer:.5,nod:.7},lionfish:{r:.12,l:.12,h:.05,m:.25,last:1.9,rock:.6,veer:.35},angler:{r:.18,l:.14,m:1.4,last:1.7,rock:.45,nod:.25},boxfish:{r:.14,l:.14,m:.16,last:1.6,rock:1.0,veer:.8,nod:.4},trumpetfish:{r:.05,l:.52,z:.08,m:.25,last:1.5,rock:.5,veer:.35,nod:.35},'sea-dragon':{r:.08,l:.40,h:.05,m:.14,last:1.9,rock:.7,veer:.3,nod:.2},seahorse:{r:.09,h:.40,y:.52,m:.12,last:2.0,rock:.1,veer:.5,floor:true,bend:true},
- cuttlefish:{r:.10,l:.26,m:.4,last:1.8,rock:.4,veer:.25},nautilus:{r:.20,y:-.09,z:.06,m:.5,last:2.0,rock:.5,nod:.85},octopus:{r:.19,l:.10,y:.29,z:-.14,m:.4,last:2.2,rock:.2,soft:.16},'giant-squid':{r:.18,l:.85,z:.15,m:8,last:2.0,rock:.3,veer:.1},dumbo:{r:.32,h:.05,m:.5,last:2.1,rock:.35,nod:.3,soft:.16},jelly:{r:.40,w:.06,y:.13,m:.3,last:2.4,rock:.3,soft:.30},
+ cuttlefish:{cloud:'ink',r:.10,l:.26,m:.4,last:1.8,rock:.4,veer:.25},nautilus:{r:.20,y:-.09,z:.06,m:.5,last:2.0,rock:.5,nod:.85},octopus:{cloud:'ink',r:.19,l:.10,y:.29,z:-.14,m:.4,last:2.2,rock:.2,soft:.16},'giant-squid':{cloud:'ink',r:.18,l:.85,z:.15,m:8,last:2.0,rock:.3,veer:.1},dumbo:{r:.32,h:.05,m:.5,last:2.1,rock:.35,nod:.3,soft:.16},jelly:{r:.40,w:.06,y:.13,m:.3,last:2.4,rock:.3,soft:.30},
  // they live on the floor
- crab:{r:.10,w:.12,y:.08,m:.3,last:1.7,rock:.3,floor:true},lobster:{r:.07,l:.20,y:.08,m:.3,last:1.5,rock:.2,floor:true},'hermit-crab':{r:.18,y:.20,z:-.06,m:.4,last:2.5,rock:.55,nod:.3,floor:true},'mantis-shrimp':{r:.08,l:.28,y:.11,m:.25,last:1.6,rock:.2,floor:true},'sea-slug':{r:.07,l:.28,y:.06,m:.3,last:2.2,rock:.15,floor:true},
- starfish:{r:.05,l:.07,w:.07,y:.03,m:1,last:2.3,floor:true,fixed:true,thin:true},'sea-urchin':{r:.27,y:.14,m:3,last:2.0,rock:.07,floor:true,fixed:true},'giant-clam':{r:.12,l:.20,w:.46,h:.16,y:.32,m:40,last:2.5,floor:true,fixed:true},moray:{r:.12,l:.30,y:.28,z:.36,m:2,last:2.2,floor:true,fixed:true},eel:{r:.05,h:.38,y:.42,m:.05,last:2.2,rock:.1,floor:true,fixed:true,thin:true},
+ crab:{cloud:'sand',r:.10,w:.12,y:.08,m:.3,last:1.7,rock:.3,floor:true},lobster:{cloud:'sand',r:.07,l:.20,y:.08,m:.3,last:1.5,rock:.2,floor:true},'hermit-crab':{cloud:'sand',r:.18,y:.20,z:-.06,m:.4,last:2.5,rock:.55,nod:.3,floor:true},'mantis-shrimp':{cloud:'sand',r:.08,l:.28,y:.11,m:.25,last:1.6,rock:.2,floor:true},'sea-slug':{cloud:'sand',r:.07,l:.28,y:.06,m:.3,last:2.2,rock:.15,floor:true},
+ starfish:{cloud:'sand',r:.05,l:.07,w:.07,y:.03,m:1,last:2.3,floor:true,fixed:true,thin:true},'sea-urchin':{r:.27,y:.14,m:3,last:2.0,rock:.07,floor:true,fixed:true},'giant-clam':{r:.12,l:.20,w:.46,h:.16,y:.32,m:40,last:2.5,floor:true,fixed:true},moray:{r:.12,l:.30,y:.28,z:.36,m:2,last:2.2,floor:true,fixed:true},eel:{r:.05,h:.38,y:.42,m:.05,last:2.2,rock:.1,floor:true,fixed:true,thin:true},
  // the great ones (they swim along their own x), the pufferfish of the reef
  'whale-shark':{r:1.0,l:5.0,w:.25,tail:.35,m:90,last:2.5,rock:0},humpback:{r:1.05,l:5.3,y:-.15,z:.3,tail:.35,m:120,last:2.5,rock:0},manta:{r:.17,l:.50,w:1.45,m:14,last:2.2,rock:.42,nod:.05},friend:{r:.36,m:.4,last:2.4,rock:.9},
 };
@@ -43,7 +43,7 @@ export const YOU={swim:{l:.46,r:.37,m:1},jet:{l:.46,r:.40,m:1.15},manta:{l:.80,r
 const NEAR=20,ST=27,COL=10,clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
 /** A draw whose rows of places are read as they are. */
 type One={kind:string;at:number;mesh:Object3D&{count?:number;instanceMatrix?:{array:ArrayLike<number>}};knock:Knock;who:Int16Array;/** Its nose is x. */x:boolean;/** Told lately (thin ones: the school speaks once). */said:number};
-export type BumpHost={S:SwimState;/** The submarine: how far it is open. */H:{k:number;here:boolean};time:{value:number};/** Out of rocks and wrecks. */walls?(p:{x:number;y:number;z:number},r:number):void;/** Somebody was bumped into: who, how hard (0..1), where. */tell(kind:string,power:number,x:number,y:number,z:number):void;calm:boolean};
+export type BumpHost={S:SwimState;/** The submarine: how far it is open. */H:{k:number;here:boolean};time:{value:number};/** Out of rocks and wrecks. */walls?(p:{x:number;y:number;z:number},r:number):void;/** Somebody was bumped into: who, how hard (0..1), where. */tell(kind:string,power:number,x:number,y:number,z:number):void;/** A cloud of ink or sand from its middle, thrown that way; how large (m), how much of it. */cloud?(kind:'ink'|'sand',x:number,y:number,z:number,wx:number,wy:number,wz:number,size:number,k:number):void;calm:boolean};
 export function createBumps(o:BumpHost){
  const S=o.S,H=o.H,time=o.time,names=Object.keys(BODY),/** l w h r y z weight solid reach tail, a row a kind. */KINDS=new Float64Array(names.length*COL);
  names.forEach((k,i)=>{const b=BODY[k],l=b.l??0,w=b.w??0,h=b.h??0,y=b.y??0,z=b.z??0;KINDS.set([l,w,h,b.r,y,z,b.m,b.thin?0:1,b.r+Math.sqrt(l*l+w*w+h*h)+Math.sqrt(y*y+z*z),b.tail??1],i*COL);});
@@ -72,7 +72,7 @@ export function createBumps(o:BumpHost){
   if(!o.calm&&w>0){const k=Math.min(BOUNCE.most,BOUNCE.least+c*BOUNCE.back)*w*(again?BOUNCE.again:1);S.kx+=nx*k;S.ky+=ny*k*.7;S.kz+=nz*k;}
   const g=Math.min(6.5,c*1.5+.5)*(1-w)*(again?.4:1)*(B[b+22]?1:.4);R[r+3]+=N[7]*g;R[r+4]+=N[8]*g*.7;R[r+5]+=N[9]*g;stir(j);if(again)return;
   const p=Math.min(1,.22+(c-.25)/6.5);R[r+6]=t;R[r+7]=p;R[r+8]=-(nx*B[b+3]+ny*B[b+4]+nz*B[b+5]);R[r+9]=-(nx*B[b+9]+ny*B[b+10]+nz*B[b+11]);R[r+12]=-nx;R[r+13]=-ny;R[r+14]=-nz;K.news[r/ROW]=1;
-  const A=all[B[b+23]];if(t-lastTold>.3&&(B[b+22]||t-A.said>REST)){lastTold=A.said=t;const e=N[6];o.tell(A.kind,p,N[0]-nx*e,N[1]-ny*e,N[2]-nz*e);}};
+  const A=all[B[b+23]];if(t-lastTold>.3&&(B[b+22]||t-A.said>REST)){lastTold=A.said=t;const e=N[6];o.tell(A.kind,p,N[0]-nx*e,N[1]-ny*e,N[2]-nz*e);const q=BODY[A.kind].cloud;/* ink stays where it was, sand comes up from under it */if(q&&o.cloud){const s=B[b+20]*(q==='ink'?.62:.70);o.cloud(q,B[b],q==='ink'?B[b+1]:B[b+1]-B[b+15]*.6,B[b+2],nx*.7,q==='ink'?ny*.4:0,nz*.7,s,p);}}};
  /** Where it is drawn: moved like its numbers, so that this very picture is right. */
  const draw=(j:number,x:number,y:number,z:number)=>{const b=j*ST,e=all[B[b+23]].mesh,many=e.instanceMatrix,M=(many?many.array:(e as Object3D).matrix.elements) as unknown as number[],i=B[b+24];M[i+12]+=B[b]-x;M[i+13]+=B[b+1]-y;M[i+14]+=B[b+2]-z;};
  return{all,/** The near ones and you, as numbers (tests, the wakes). */B,ST,Y,get near(){return n;},
