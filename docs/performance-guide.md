@@ -1,5 +1,19 @@
 # Performance reference for future Futbol Island updates
 
+## Calm start: one conductor for the work after control (Dec 26 2026, branch `calm-start`, ON by default, off with `&lag_calm=0` or `&lag=0`)
+
+- **What was wrong:** the first seconds after loading ran at 11 to 25 pictures a second on a slowed Mac: the stadium's slices, two rooms, the shore, the memory passes and 150 new programs all came on their own timers, several inside one picture.
+- **The rule:** background work asks `lib/conductor.ts` for each small piece: `const ms=await conductor.turn('name',{rank,now})`, or `inTurns(name,generator,{rank,now})`. Nothing in the first 4 s after control except what is needed now (`now()` answers milliseconds: a door walked up to, the stadium on the flight's way); then ONE turn a picture, only after three pictures on time, 4 ms while the view moves, 9 ms when it stands. Never starved, nothing on a hidden page, a sleeping island works from a timer. An answer of `-1` = the island is gone: fall back to doing it at once if your object still lives, so nothing can stay missing.
+- **Do not add another timer, `requestIdleCallback` or per-frame slice for new background work.** iOS Safari has no `requestIdleCallback`: such jobs ran there at first need, in one go, and Chrome never showed it.
+- **Programs:** `essready=2` + `warmtrim=3` are the default; the class lists in `lib/graphics/warmTrim.ts` must name new always-visible things, else they link in play. A thing that may come a moment late belongs in `ESS_SOFT` / `PRIME_SOFT`.
+- **First draws** (`noBlockPrograms.ts` `hold`): the first DRAW with a finished program makes its pipeline (20 to 90 ms on a slow phone, not to be split): one a picture, two pictures apart while few wait, two a picture in a crowd. Never held: the player, the sea and beach sheets (`SHEETS`), a wall close by, shadows, rooms, photos. A new big sheet the player stands on or in belongs in `SHEETS`.
+- **Rooms:** `lib/rooms/roomPieces.ts` draws a prepared room in pieces before its whole warm draw (400 to 520 ms in one picture before, for every player about 16 s after control); `roomEnd.ts` runs a broken-off build to its end in turns; no room is begun for a door somebody flies past.
+- **A compile walks the whole scene for its lights** (`renderer.compile(obj,cam,scene)`): `sceneLights.ts` keeps the list. A light that joins the island's scene after the first picture must call `holdSceneLights(renderer,scene)` again (today none does).
+- **Measuring traps:** the start of a CPU profile must come from `Performance.getMetrics` NavigationStart (an `evaluate` on a busy page answered 1.38 s late and put the card's work into the seconds after control). COMPLETION_STATUS of a program that was never linked is TRUE in Chrome and WebKit. A walk script that starts on the jetpack measures flying.
+- **Tests:** `conductor`, `noblock`, `calm-late`, `room-end`, `scene-lights`, `stadium2-joints-baked`, `warm-trim`. Tools and numbers: `_recovery-nov20/calm/CALM-HANDOFF.md`.
+- **Not known:** heat, memory, the real compile and pipeline times on an iPhone. All numbers are from a slowed Mac.
+@@NUMBERS@@
+
 ## The big sea joined to the island (Dec 24 2026, branch `under-final`, ON by default, off with `?under=0` or `lag=0`; local, not deployed, no phone test)
 
 - **Files:** `lib/under/isleSwitch.ts` (the switch), `isle.ts` (island side: when to fetch, the Dive button, finds), `isleRoom.ts` (one renderer for both, the way down and up), `isleSeam.ts` (sums: the water line on the glass, free places). The slot is `SAND.d` in `lib/town/sandLazy.ts`.
