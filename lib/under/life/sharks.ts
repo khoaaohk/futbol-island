@@ -1,7 +1,7 @@
 /** Two calm sharks, one program: the blacktip reef shark, 1.7 m, that walks its beat along the reef, and the scalloped hammerhead, 2.6 m, that travels the open blue in a small group. They go
  *  round, look at you with one eye, and go on; nobody is chased. Never in the Current: castMore.ts keeps their rounds off it.
  *  Football idea, reef shark: the holding midfielder walks the same small round in front of the defence and is always there. Hammerhead: eyes far out on both sides, so look left and right before the ball comes. */
-import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,spread,steer,through,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
+import {ashore,aside,ball,bank,BANK,both,build,clamp,col,ease,fin,hash,herd,len,lifeMaterial,loft,mover,once,past,spread,steer,through,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis. */
 const REEF=[[.905,.003,.003,.003,1,-.006],[.892,.046,.020,.020,1,-.006],[.845,.086,.043,.040,1,-.006],[.765,.116,.070,.058,1,-.005],[.640,.138,.098,.082,1,-.002],[.460,.150,.126,.110,1,0],[.220,.150,.142,.130,1,0],[-.060,.130,.130,.120,1,0],[-.320,.092,.098,.088,1,.004],[-.540,.056,.064,.056,1,.012],[-.700,.034,.042,.037,1,.022],[-.800,.022,.036,.032,1,.030],[-.850,.006,.010,.010,1,.034]] as const;
 const HAMMER=[[.700,.003,.003,.003,1,.004],[.690,.080,.036,.034,1,.004],[.640,.112,.062,.056,1,.002],[.540,.134,.094,.082,1,0],[.400,.146,.124,.108,1,0],[.180,.148,.148,.126,1,0],[-.080,.128,.134,.118,1,0],[-.330,.092,.100,.088,1,.004],[-.550,.056,.066,.056,1,.012],[-.710,.034,.044,.038,1,.022],[-.810,.022,.036,.032,1,.030],[-.860,.006,.010,.010,1,.034]] as const;
@@ -44,9 +44,10 @@ else if(part<1.5){float z=P.z,w=.010*sin(z*13.+1.)+.012*sin(z*5.3),g=lfN(vec2(z*
 }else{float u=S.w,c=S.z,g=lfN(vec2(S.y*22.,c*7.));a=mix(back,flank,part>3.5&&part<5.5?.15+.35*c:.12);if(part>3.5&&part<5.5)a=mix(a,bel,smoothstep(.15,-.35,M.y)*.92);a*=.93+.12*g;
  float edge=part<3.5?.70:part<4.5?.82:part<5.5?.55:part<6.5?.84:.52,e=u+(part>5.5&&part<6.5?.30*smoothstep(.72,1.,c)*smoothstep(.10,.5,u):.05*sin(c*4.))-.02,tip=smoothstep(edge-.012,edge+.012,e)*(1.-ham),pale=smoothstep(edge-.17,edge-.04,e)*(1.-ham);
  a=mix(a,bel,pale*.80);a=mix(a,ink,tip*.96);a=mix(a,back*.62,ham*smoothstep(.70,1.,u)*.6);a=mix(a,a*1.15,smoothstep(.06,.0,c)*.5);}`;
-const KIND={'reef-shark':{model:reefSharkModel,skin:0,size:1.0,R:10,speed:1.05,keep:3.0,n:[1,1,1],beat:2.3},hammerhead:{model:hammerheadModel,skin:1,size:1.42,R:16,speed:1.35,keep:3.8,n:[3,2,1],beat:1.75}} as const;
+const KIND={'reef-shark':{model:reefSharkModel,skin:0,size:1.12,R:10,speed:1.05,keep:3.0,n:[1,1,1],beat:2.3},hammerhead:{model:hammerheadModel,skin:1,size:1.5,R:16,speed:1.35,keep:3.8,n:[3,2,1],beat:1.75}} as const;
 export type SharkKind=keyof typeof KIND;
-export function createSharks(o:LifeOptions&{kind:SharkKind;/** Half size of the round they swim (m). */range?:number}):Life{
+export type SharkOptions=LifeOptions&{kind:SharkKind;/** Half size of the round they swim (m). */range?:number};
+export function createSharks(o:SharkOptions):Life{
  const k_=KIND[o.kind],tier=o.tier??0,n=o.n??k_.n[tier],at=o.at??[0,-5,0],R=o.range??k_.R,size=(o.scale??1)*k_.size,floor=o.floor??(()=>-1e3),seed=o.seed??1,turnTo=hash(seed*1.9)<.5?1:-1;
  const h=herd({name:o.kind,built:once(o.kind,k_.model),material:lifeMaterial(o.U,{name:'sharks',pose:POSE,paint:PAINT,head:'uniform float uSkin;',uniforms:{uSkin:{value:k_.skin}},step:.007}),n,U:o.U,tier,r:1.1*size,from:12,to:18});
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed)*6.283-turnTo*i*.30;return {m:mover(at[0]+Math.cos(a)*R,at[1]-i*.5,at[2]+Math.sin(a)*R*.82,-a+(turnTo>0?0:Math.PI)),a,q:i*2.1,amp:.7,look:0,nod:0,s:seed+i*2.3};});let heard=-9;
@@ -55,7 +56,7 @@ export function createSharks(o:LifeOptions&{kind:SharkKind;/** Half size of the 
    // a wide round, always the same way about; is somebody near, the round is laid round them, a good way off
    const near=(1-ease(9,17,d))*.55,cx=at[0]+(p.x-at[0])*near,cz=at[2]+(p.z-at[2])*near,r=R*(1-near)+Math.max(6.5,R*.6)*near-i*1.5;c.a+=turnTo*dt*k_.speed/Math.max(4,R);
    let tx=cx+Math.cos(c.a+turnTo*.55)*r,tz=cz+Math.sin(c.a+turnTo*.55)*r*.82,ty=at[1]+.9*Math.sin(t*.12+c.s)-i*.6;const shy=1-ease(k_.keep*.6,k_.keep*1.5,d);if(shy>0){const w=shy*6/Math.max(d,.4);tx-=dx*w;tz-=dz*w;ty-=dy*shy*.3;}
-   const low=floor(m.x,m.z)+.55*size;ty=Math.min(-.75,Math.max(ty,low+.25));steer(m,tx,ty,tz,k_.speed*(1+.5*shy),.46,.55,dt);aside(m,dx,dy,dz,d,k_.keep*.55,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));if(m.y>-.55)m.y=-.55;
+   const wet=bank(o,m.x,m.z);if(wet>0){tx+=BANK.x*wet*wet*22;tz+=BANK.z*wet*wet*22;}const low=floor(m.x,m.z)+.55*size;ty=Math.min(-.75,Math.max(ty,low+.25));steer(m,tx,ty,tz,k_.speed*(1+.5*shy),.46,.55,dt);aside(m,dx,dy,dz,d,k_.keep*.55,dt);ashore(m,dt);past(m,o.rocks,1.2*size,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));if(m.y>-.55)m.y=-.55;
    const see=1-ease(5,11,d),k=1-Math.exp(-dt*1.6),hi=clamp(1-(t-heard)/2.4,0,1);c.look+=(clamp(wrap(Math.atan2(dx,dz)-m.yaw),-.7,.7)*see-c.look)*k;c.nod+=(clamp(dy/Math.max(d,.5),-.5,.5)*see*.7-c.nod)*k;
    c.amp+=((.62+.30*Math.sin(t*.23+c.s)+shy*.5)-c.amp)*(1-Math.exp(-dt*1.2));c.q=(c.q+dt*(k_.beat+shy*1.6))%12.56637061436;
    h.put(i,m.x,m.y,m.z,m.pitch,m.yaw,m.roll+Math.sin(hi*9.4)*hi*.28,size*(1-.07*i));const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;}

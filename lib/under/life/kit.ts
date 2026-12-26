@@ -16,7 +16,7 @@ export type V3=[number,number,number];
 export type Tier=0|1|2;
 export type Who={x:number;y:number;z:number;yaw:number};
 /** U: the sea's own uniforms. floor: how high the sand lies at a place (y, metres). at: where it lives. */
-export type LifeOptions={U:WaterUniforms;tier?:Tier;at?:V3;floor?:(x:number,z:number)=>number;seed?:number;n?:number;scale?:number};
+export type LifeOptions={U:WaterUniforms;tier?:Tier;at?:V3;floor?:(x:number,z:number)=>number;seed?:number;n?:number;scale?:number;/** Hard round things near its home (x, y, z, radius ...), kept up to date by cast.ts. */rocks?:readonly number[];/** Metres to the middle of the Current, and how near the animal may come to it. */off?:(x:number,z:number)=>number;clear?:number};
 export type Life={group:T.Object3D;update(t:number,dt:number,player:Who):void;dispose():void;/** The whistle went (at time t): a small answer of its own, wherever it is. */hear?(t:number):void;/** Triangles of one animal near and far, draws, bytes on the graphics chip. */cost:{near:number;far:number;draws:number;kB:number}};
 
 /** A length. Not Math.hypot: that one is no part of the compiled loop, it is called, and every number that goes in or comes out of it is wrapped up and thrown away (all kinds awake: most of 4.4 kB a picture, heap profile of Dec 25 2026). */
@@ -161,5 +161,12 @@ export function steer(s:Mover,tx:number,ty:number,tz:number,speed:number,rate:nu
  const dx=tx-s.x,dz=tz-s.z,l=len(dx,dz),want=clamp(wrap(Math.atan2(dx,dz)-s.yaw)*1.4,-rate,rate);s.turn+=(want-s.turn)*(1-Math.exp(-dt*1.8));s.yaw=wrap(s.yaw+s.turn*dt);
  s.pitch+=(clamp(Math.atan2(ty-s.y,Math.max(l,1.5)),-.65,.65)-s.pitch)*(1-Math.exp(-dt*1.1));s.roll+=(-s.turn*lean-s.roll)*(1-Math.exp(-dt*2));s.speed+=(speed-s.speed)*(1-Math.exp(-dt*1.2));
  const c=Math.cos(s.pitch);s.x+=Math.sin(s.yaw)*c*s.speed*dt;s.z+=Math.cos(s.yaw)*c*s.speed*dt;s.y+=Math.sin(s.pitch)*s.speed*dt;}
+/** The way out of the Current (BANK) and how much it matters here: 0 = it is far, 1 = no nearer. A large one bends its way with it, and `ashore` keeps it out for certain. */
+export const BANK={x:0,z:0,over:0};
+export function bank(o:LifeOptions,x:number,z:number):number{BANK.over=0;if(!o.off)return 0;const c=o.clear??11,d=o.off(x,z);if(d>c+12)return 0;const a=o.off(x+1,z)-o.off(x-1,z),b=o.off(x,z+1)-o.off(x,z-1),l=len(a,b)||1;BANK.x=a/l;BANK.z=b/l;BANK.over=c-d;return clamp(1-(d-c)/12,0,1);}
+/** After its step: what is still too near the Current goes back out, a little each picture. */
+export function ashore(s:{x:number;z:number},dt:number){if(BANK.over>0){const k=BANK.over*Math.min(1,dt*4);s.x+=BANK.x*k;s.z+=BANK.z*k;}}
+/** Never through stone: out of the round things near its home, softly; r = how much room it needs. */
+export function past(s:{x:number;y:number;z:number},rocks:readonly number[]|undefined,r:number,dt:number){if(rocks)for(let i=0;i<rocks.length;i+=4){const dx=s.x-rocks[i],dy=s.y-rocks[i+1],dz=s.z-rocks[i+2],R=rocks[i+3]+r,q=dx*dx+dy*dy+dz*dz;if(q>=R*R||q<1e-6)continue;const d=Math.sqrt(q),k=(R/d-1)*Math.min(1,dt*6);s.x+=dx*k;s.y+=dy*k;s.z+=dz*k;}}
 /** Never through the swimmer: closer than r it is eased aside. dx, dy, dz = from it to them, d = how far. */
-export function aside(s:Mover,dx:number,dy:number,dz:number,d:number,r:number,dt:number){if(d<r&&d>.01){const k=(r-d)*Math.min(1,dt*5)/d;s.x-=dx*k;s.y-=dy*k*.6;s.z-=dz*k;}}
+export function aside(s:{x:number;y:number;z:number},dx:number,dy:number,dz:number,d:number,r:number,dt:number){if(d<r&&d>.01){const k=(r-d)*Math.min(1,dt*5)/d;s.x-=dx*k;s.y-=dy*k*.6;s.z-=dz*k;}}

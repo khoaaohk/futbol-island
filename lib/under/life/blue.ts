@@ -1,7 +1,7 @@
 /** Three of the open water, one program: a loose school of barracuda that hangs still and then turns as one, the sailfish that streaks by and raises its sail to brake, and the sunfish, a
  *  great slow disc that rows with its two tall fins and lies down on its side to take the sun.
  *  Football idea, barracuda: the back line steps up on one signal, nobody late. Sailfish: change of pace; walk, then go past at full speed. Sunfish: take the pace out of the game when your team needs a breath. */
-import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,leaf,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3,once,len} from './kit';
+import {ashore,aside,ball,bank,BANK,both,build,clamp,col,ease,fin,hash,herd,leaf,len,lifeMaterial,loft,mover,once,past,steer,wrap,type Life,type LifeOptions,type V3} from './kit';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis. */
 const CUDA=[[.530,.003,.003,.004,1,-.012],[.512,.013,.009,.012,1,-.012],[.450,.021,.019,.023,1,-.008],[.375,.032,.034,.036,1,-.004],[.285,.044,.050,.048,1,0],[.150,.053,.063,.058,1,0],[-.020,.055,.067,.062,1,0],[-.180,.045,.058,.053,1,0],[-.310,.028,.039,.036,1,0],[-.400,.015,.026,.025,1,0],[-.440,.004,.022,.022,1,0]] as const;
 const SAIL=[[1.170,.002,.002,.002,1,.012],[.960,.0085,.008,.008,1,.012],[.780,.0160,.017,.015,1,.010],[.680,.034,.035,.032,1,.006],[.570,.057,.063,.064,1,.002],[.420,.078,.100,.100,1,0],[.200,.088,.121,.126,1,0],[-.060,.082,.114,.120,1,0],[-.310,.060,.088,.090,1,0],[-.530,.034,.054,.054,1,0],[-.690,.017,.033,.033,1,0],[-.745,.004,.028,.028,1,0]] as const;
@@ -75,16 +75,16 @@ const HEAD='uniform float uSkin;';
 const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'blue',pose:POSE,paint:PAINT.replaceAll('iN','vA.w'),head:HEAD,uniforms:{uSkin:{value:skin}},step:.006,side:2});
 /** Barracuda: they hang in the water, all with the same heading; on one signal they turn and shoot off together, a wave through the school. */
 export function createBarracuda(o:LifeOptions&{range?:number}):Life{
- const tier=o.tier??0,n=o.n??[11,8,5][tier],at=o.at??[0,-5,0],R=o.range??9,size=o.scale??1.12,floor=o.floor??(()=>-1e3),seed=o.seed??1;
+ const tier=o.tier??0,n=o.n??[11,8,5][tier],at=o.at??[0,-5,0],R=o.range??9,size=o.scale??1.3,floor=o.floor??(()=>-1e3),seed=o.seed??1;
  const h=herd({name:'barracuda',built:once('barracuda',barracudaModel),material:look(o,0),n,U:o.U,tier,r:.65*size,from:7,to:11,see:46});
  // the school: middle, heading, speed; each fish: its place in it (x y z), its own heading, beat, roll, offset aside (x y z)
- const N=10,F=new Float32Array(n*N);let x=at[0]+R*.6,y=at[1],z=at[2],yaw=hash(seed)*6.283,to=yaw,since=9,rest=5,speed=.3,lastD=99;
+ const N=10,F=new Float32Array(n*N);let x=at[0]+R*.6,y=at[1],z=at[2],yaw=hash(seed)*6.283,to=yaw,since=9,rest=5,speed=.3,lastD=99;const here={x,y,z};
  for(let i=0;i<n;i++){const a=i*2.39996+seed,v=1-2*(i+.5)/n,r=Math.sqrt(1-v*v),c=.55+.45*hash(i*1.7+seed);F[i*N]=Math.cos(a)*r*2.5*c;F[i*N+1]=v*1.05*c;F[i*N+2]=Math.sin(a)*r*2.0*c;F[i*N+3]=yaw;F[i*N+4]=i*1.3;}
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(rest>.6)rest=.25;},update(t,dt,p){
   const dx=x-p.x,dy=y-p.y,dz=z-p.z,d=len(dx,dy,dz);
   if(dt>0){since+=dt;rest-=dt;const home=len(at[0]-x,at[2]-z),close=d<3.8&&lastD>=3.8;lastD=d;
    if(rest<0||close&&since>1.6){to=close||d<4.6?Math.atan2(dx,dz)+(hash(t)-.5)*.8:home>R*.7?Math.atan2(at[0]-x,at[2]-z)+(hash(t)-.5)*1.1:yaw+(hash(t+1)<.5?-1:1)*(1.3+hash(t+2)*1.5);to=wrap(to);since=0;rest=7+hash(t+3)*7;}
-   yaw=wrap(yaw+wrap(to-yaw)*(1-Math.exp(-dt*3.4)));const go=since<.35?.3:since<1.9?4.2:.30;speed+=(go-speed)*(1-Math.exp(-dt*(go>speed?3.2:1.3)));x+=Math.sin(yaw)*speed*dt;z+=Math.cos(yaw)*speed*dt;
+   yaw=wrap(yaw+wrap(to-yaw)*(1-Math.exp(-dt*3.4)));const go=since<.35?.3:since<1.9?4.2:.30;speed+=(go-speed)*(1-Math.exp(-dt*(go>speed?3.2:1.3)));x+=Math.sin(yaw)*speed*dt;z+=Math.cos(yaw)*speed*dt;/* at the bank of the Current they turn back, all at once */const wet=bank(o,x,z);if(wet>.55&&since>1.2&&Math.sin(to)*BANK.x+Math.cos(to)*BANK.z<.2){to=Math.atan2(BANK.x,BANK.z);since=0;rest=7;}here.x=x;here.y=y;here.z=z;ashore(here,dt);past(here,o.rocks,2,dt);x=here.x;y=here.y;z=here.z;
    const low=floor(x,z)+1.5;y+=(Math.min(-1.5,Math.max(low,at[1]+.8*Math.sin(t*.13+seed)))-y)*(1-Math.exp(-dt*.7));}
   const c=Math.cos(yaw),s=Math.sin(yaw);
   for(let i=0;i<n;i++){const j=i*N,q=F[j]*c+F[j+2]*s,w=F[j+2]*c-F[j]*s,late=.16+.085*(F[j+2]+2)+.10*hash(i+seed),
@@ -95,7 +95,7 @@ export function createBarracuda(o:LifeOptions&{range?:number}):Life{
   h.show();}};}
 /** The sailfish: long loops at a walk, then a streak past you, then the sail goes up and it brakes. */
 export function createSailfish(o:LifeOptions&{range?:number}):Life{
- const tier=o.tier??0,n=o.n??1,at=o.at??[0,-5,0],R=o.range??22,size=o.scale??1.05,floor=o.floor??(()=>-1e3),seed=o.seed??1;
+ const tier=o.tier??0,n=o.n??1,at=o.at??[0,-5,0],R=o.range??22,size=o.scale??1.2,floor=o.floor??(()=>-1e3),seed=o.seed??1;
  const h=herd({name:'sailfish',built:once('sailfish',sailfishModel),material:look(o,1),n,U:o.U,tier,r:1.25*size,from:12,to:18});
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i)*6.283;return {m:mover(at[0]+Math.cos(a)*R,at[1]-i*.8,at[2]+Math.sin(a)*R*.8,-a),a,q:i*2,amp:.6,sail:.2,mood:0,left:3+i*2+hash(seed)*4,s:seed+i*3.7};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all)if(c.mood===0)c.left=Math.min(c.left,.3);},update(t,dt,p){
@@ -105,20 +105,20 @@ export function createSailfish(o:LifeOptions&{range?:number}):Life{
    c.a+=dt*(c.mood===1?6:1.9)/R;let tx=at[0]+Math.cos(c.a+.6)*R,tz=at[2]+Math.sin(c.a+.6)*R*.8,ty=at[1]+1.1*Math.sin(t*.17+c.s);
    if(c.mood===1&&len(p.x-at[0],p.z-at[2])<R*1.5){/* past you, not at you: four metres to one side, a little ahead */const l=len(dx,dz)||1,e=hash(c.s)<.5?1:-1;tx=p.x+dz/l*4.4*e+dx/l*9;tz=p.z-dx/l*4.4*e+dz/l*9;ty=p.y+.5;}
    const near=1-ease(1.8,3.6,d);if(near>0){tx-=dx*near*8;tz-=dz*near*8;}
-   const low=floor(m.x,m.z)+1;ty=Math.min(-.9,Math.max(ty,low+.3));steer(m,tx,ty,tz,c.mood===1?8.6:c.mood===2?1.3:2.3,c.mood===1?1.1:.7,.55,dt);aside(m,dx,dy,dz,d,1.7,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*4));if(m.y>-.6)m.y=-.6;
+   const wet=bank(o,m.x,m.z);if(wet>0){tx+=BANK.x*wet*wet*30;tz+=BANK.z*wet*wet*30;if(c.mood===1&&wet>.4){c.mood=2;c.left=3;}}const low=floor(m.x,m.z)+1;ty=Math.min(-.9,Math.max(ty,low+.3));steer(m,tx,ty,tz,c.mood===1?8.6:c.mood===2?1.3:2.3,c.mood===1?1.1:.7,.55,dt);aside(m,dx,dy,dz,d,1.7,dt);ashore(m,dt);past(m,o.rocks,1.2,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*4));if(m.y>-.6)m.y=-.6;
    const up=c.mood===2?1:c.mood===1?0:d<7?.85:.16+.16*Math.sin(t*.4+c.s);c.sail+=(up-c.sail)*(1-Math.exp(-dt*(c.mood===1?6:2.6)));c.q=(c.q+dt*(2.4+m.speed*1.75))%6.28318530718;c.amp+=(clamp(.45+m.speed*.075,.4,1.1)-c.amp)*(1-Math.exp(-dt*2));
    h.put(i,m.x,m.y,m.z,m.pitch,m.yaw,m.roll,size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.sail;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
   h.show();}};}
 /** The sunfish: it rows along slowly, comes up to the light and lies down on its side for a while. */
 export function createSunfish(o:LifeOptions&{range?:number}):Life{
- const tier=o.tier??0,n=o.n??1,at=o.at??[0,-5,0],R=o.range??8,size=o.scale??1.2,floor=o.floor??(()=>-1e3),seed=o.seed??1;
+ const tier=o.tier??0,n=o.n??1,at=o.at??[0,-5,0],R=o.range??8,size=o.scale??1.4,floor=o.floor??(()=>-1e3),seed=o.seed??1;
  const h=herd({name:'sunfish',built:once('sunfish',sunfishModel),material:look(o,2),n,U:o.U,tier,r:1.05*size,from:11,to:17});
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283;return {m:mover(at[0]+Math.cos(a)*R,at[1]-i*.7,at[2]+Math.sin(a)*R*.8,-a),a,q:i*1.7,amp:.8,lie:0,sun:18+hash(seed+i)*14,s:seed+i*2.9};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
    c.sun-=dt;if(c.sun<-11)c.sun=26+hash(t+c.s)*18;const bask=c.sun<0&&at[1]>-14;c.a+=dt*.52/R;let tx=at[0]+Math.cos(c.a+.7)*R,tz=at[2]+Math.sin(c.a+.7)*R*.8,ty=bask?-1.15:at[1]+.7*Math.sin(t*.10+c.s);
    const near=1-ease(1.6,3.2,d);if(near>0){tx-=dx*near*4;tz-=dz*near*4;}
-   const low=floor(m.x,m.z)+1.2*size;ty=Math.min(-1.05,Math.max(ty,Math.min(-1.05,low+.2)));steer(m,tx,ty,tz,bask?.22:.52+near*.5,.30,.25,dt);aside(m,dx,dy,dz,d,1.55,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*2));if(m.y>-1)m.y=-1;
+   const wet=bank(o,m.x,m.z);if(wet>0){tx+=BANK.x*wet*wet*14;tz+=BANK.z*wet*wet*14;}const low=floor(m.x,m.z)+1.2*size;ty=Math.min(-1.05,Math.max(ty,Math.min(-1.05,low+.2)));steer(m,tx,ty,tz,bask?.22:.52+near*.5,.30,.25,dt);aside(m,dx,dy,dz,d,1.55,dt);ashore(m,dt);past(m,o.rocks,1.3,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*2));if(m.y>-1)m.y=-1;
    c.lie+=((bask&&m.y>-2.2?1:0)-c.lie)*(1-Math.exp(-dt*.7));const hi=clamp(1-(t-heard)/2.6,0,1);c.amp+=((bask?.28:.85+near*.3)-c.amp)*(1-Math.exp(-dt));c.q=(c.q+dt*(1.35+near*.9+hi*2.2))%12.56637061436;
    h.put(i,m.x,m.y,m.z,m.pitch*.7,m.yaw,m.roll+c.lie*1.28+.05*Math.sin(c.q),size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.lie;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
   h.show();}};}

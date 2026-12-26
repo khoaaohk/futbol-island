@@ -127,7 +127,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  let lamp:boolean|null=null,charge=-1,reach=-1,reachDeep=-1,wayWas='swim';const seat=new T.Vector3();
  // ---- The rest of the scene: small parts first, the far ones when their floor is there.
  if(isle)await pause();
- await steps_(shoalShapes(),'shoal shapes');const cast=await part_(()=>createCast({U,tier,floor:bed,here,find:(k,x,z,m)=>field.nearest(kindOf(k),x,z,m),free:(x,z,r)=>roomAt(x,z,r),changed(){census=true;},shine(id,l){if(l)glows.set('life-'+id,l);else if(!glows.delete('life-'+id))return;relight();},met(kind,x,y,z){motes.puff(x,y,z,U.uTime.value,14,2.2);diver?.cheer();events({met:kind});}}),'cast');const roomAt=(x:number,z:number,r:number)=>{const V=field.solids,ok=(X:number,Z:number)=>{for(let i=0;i<V.length;i+=5){const R=V[i+3]+r;if(!V[i+4]&&Math.abs(V[i]-X)<R&&Math.hypot(V[i]-X,V[i+2]-Z)<R)return false;}return true;};for(let k=0;k<40;k++){const a=k*2.4,q=.75*Math.sqrt(k),X=x+Math.cos(a)*q,Z=z+Math.sin(a)*q;if(ok(X,Z))return{x:X,z:Z};}return{x,z};};scene.add(cast.group);
+ await steps_(shoalShapes(),'shoal shapes');const cast=await part_(()=>createCast({U,tier,floor:bed,here,find:(k,x,z,m)=>field.nearest(kindOf(k),x,z,m),free:(x,z,r)=>roomAt(x,z,r,true),stones:()=>field.version,rocks(x,z,m,low,out){const V=field.solids;out.length=0;for(let i=0;i<V.length;i+=5){const R=V[i+3]+m;if(!V[i+4]&&V[i+1]+V[i+3]>low&&Math.abs(V[i]-x)<R&&Math.abs(V[i+2]-z)<R)out.push(V[i],V[i+1],V[i+2],V[i+3]);}},changed(){census=true;},shine(id,l){if(l)glows.set('life-'+id,l);else if(!glows.delete('life-'+id))return;relight();},met(kind,x,y,z){motes.puff(x,y,z,U.uTime.value,14,2.2);diver?.cheer();events({met:kind});}}),'cast');/** Bare floor near x, z: no stone within r metres, for an animal no wreck either; is there none, half the room will do. */const roomAt=(x:number,z:number,r:number,beast=false)=>{const V=field.solids,ok=(X:number,Z:number)=>{for(let i=0;i<V.length;i+=5){const R=V[i+3]+r;if(!V[i+4]&&Math.abs(V[i]-X)<R&&Math.hypot(V[i]-X,V[i+2]-Z)<R)return false;}if(beast)for(const s of boxes){q.set(X,bed(X,Z)+.5,Z).applyMatrix4(s.inv);if(Math.abs(q.x)<(s.reach?.[0]??8)&&Math.abs(q.z)<(s.reach?.[1]??14)&&wreckPush(s,q,r))return false;}return true;};for(let half=0;half<(beast?2:1);half++,r*=.5)for(let k=0;k<40;k++){const a=k*2.4,q=.75*Math.sqrt(k),X=x+Math.cos(a)*q,Z=z+Math.sin(a)*q;if(ok(X,Z))return{x:X,z:Z};}return{x,z};};scene.add(cast.group);
  // ---- The time of day: it glides from one to the next.
  const hour:HourMix={from:o.hour??'day',to:o.hour??'day',k:1};/** The hour asked for, and how far the light is on its way there: a good three seconds, as on the island. Another wish in between waits for its turn: never a jump. */let asked:Hour=hour.to,turn=1;
  let skin:ReturnType<typeof createDeepSkin>|null=null,diver:Diver|null=null,reefs:ReefLife|null=null;
@@ -244,7 +244,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    else if(id==='leap'){if(!swim.leap())return false;}
    else if(id==='hi'){if(!reefs?.hi())return false;}
    else if(id==='take'){const c=catches[reach];if(!c)return false;c.take();}
-   else if(id==='ping'){if(!ping.fire(S.x,S.y,S.z))return false;events({did:id});}
+   else if(id==='ping'){if(!ping.fire(S.x,S.y,S.z))return false;cast.hear(S,t);events({did:id});}
    else if(id==='call'){if(!cry.fire(S.x,S.y,S.z))return false;cast.come(S,t);events({did:id});}
    else if(id==='grab'){if(reachDeep<0)return false;grab(reachDeep);}
    else if(id==='fire'){if(!fire())return false;events({did:id});}
@@ -319,18 +319,20 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   async warm(){
    if(isle){await sky();if(gone)return;await part();return;}
    await sky();if(gone)return;
-   await cast.load().catch(e=>console.warn(e));if(gone)return;const life=cast.warm();for(const m of life)scene.add(m);census=true;
+   await cast.load().catch(e=>console.warn(e));await cast.loadMore().catch(e=>console.warn(e));if(gone)return;const life=cast.warm();for(const m of life)scene.add(m);census=true;
    const all:(T.Mesh|T.Points)[]=[];scene.traverse(m=>{if(m instanceof T.Mesh||m instanceof T.Points)all.push(m);});
    await renderer.compileAsync(scene,camera);if(gone)return;
    const was=all.map(m=>m.visible),cull=all.map(m=>m.frustumCulled),count=all.map(m=>(m.geometry as T.InstancedBufferGeometry).instanceCount),pause=()=>new Promise<void>(ok=>{document.hidden?setTimeout(ok,0):requestAnimationFrame(()=>ok());});
    const one=(i:number)=>{const m=all[i],g=m.geometry as T.InstancedBufferGeometry;for(const x of all)x.visible=false;m.visible=true;m.frustumCulled=false;if(g.isInstancedBufferGeometry)g.instanceCount=Math.max(1,count[i]);renderer.render(scene,camera);},back=()=>{all.forEach((m,i)=>{m.visible=was[i];m.frustumCulled=cull[i];const g=m.geometry as T.InstancedBufferGeometry;if(g.isInstancedBufferGeometry)g.instanceCount=count[i];});renderer.render(scene,camera);};
    const gl=renderer.getContext(),px=new Uint8Array(4);
    for(let i=0;i<all.length&&!gone;){const a=performance.now();do{one(i++);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);}while(i<all.length&&performance.now()-a<14);back();await pause();}
-   cast.warmed();
+   cast.warmed();cast.warmedMore();
    if(diver&&!gone){diver.face('happy');renderer.render(scene,camera);diver.face('neutral');renderer.render(scene,camera);}
   },
   /** On the island, once the way down is open: what is not needed for the first metres (submarine, racer, the animals, the great ones), still a bite a picture, above or below. */
-  async later(){await world.addCraft();if(gone)return;await world.addCurrent();if(gone)return;await cast.load(w=>isle!.chew(w,'great ones')).catch(e=>console.warn(e));if(gone)return;const life=await isle!.chew(cast.warming(),'animals');await isle!.bite(()=>{for(const m of life){m.visible=false;scene.add(m);}census=true;},'animals in');if(gone)return;await seaFile(base+'sea.bin').then(async b=>{const l=landOf(b),s=await isle!.chew(coastSteps(l),'coast');await isle!.bite(()=>{if(gone)return;surface.addCoast(s);land=l;census=true;},'coast mesh');}).catch(e=>console.warn(e));if(gone)return;await part();if(gone)return;await isle!.bite(()=>cast.warmed(),'awake');},
+  async later(){await world.addCraft();if(gone)return;await world.addCurrent();if(gone)return;await cast.load(w=>isle!.chew(w,'great ones')).catch(e=>console.warn(e));if(gone)return;const life=await isle!.chew(cast.warming(),'animals');await isle!.bite(()=>{for(const m of life){m.visible=false;scene.add(m);}census=true;},'animals in');if(gone)return;await seaFile(base+'sea.bin').then(async b=>{const l=landOf(b),s=await isle!.chew(coastSteps(l),'coast');await isle!.bite(()=>{if(gone)return;surface.addCoast(s);land=l;census=true;},'coast mesh');}).catch(e=>console.warn(e));if(gone)return;await part();if(gone)return;await isle!.bite(()=>cast.warmed(),'awake');if(gone)return;
+   // the second cast after the first: whoever dives early meets the first ones no later than before
+   await cast.loadMore(w=>isle!.chew(w,'second shapes')).catch(e=>console.warn(e));if(gone)return;const next=await isle!.chew(cast.warmingMore(),'second cast');await isle!.bite(()=>{for(const m of next){m.visible=false;scene.add(m);}census=true;},'second in');await part();if(gone)return;await isle!.bite(()=>cast.warmedMore(),'second awake');},
   /** On the island, before the dive: the sea under the swimmer is brought and kept near (`yaw` = the way they look). */
   near(x:number,z:number,yaw:number){if(Math.hypot(x-dealt.x,z-dealt.z)>6){dealt.x=x;dealt.z=z;field.fresh();}S.x=x;S.z=z;S.yaw=yaw;S.y=SWIM.rest;S.pitch=S.roll=S.yawV=S.speed=0;S.vx=S.vy=S.vz=0;S.atTop=true;S.breath=1;eyes.cut();flow?.drop();ask=0;stream(.25);},
   /** One waiting bite of work; false = there was none. */
