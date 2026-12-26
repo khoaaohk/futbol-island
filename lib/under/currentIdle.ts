@@ -5,7 +5,7 @@
  * Any steering, any button: a quarter of a second and you swim again.
  */
 export type IdleAct='wave'|'back'|'spin'|'ball'|'point'|'dip';
-/** The sailfish is on its way (another job): its pilot lies back under the glass, legs in the nose, and cannot turn round on the seat. */
+/** The sailfish's pilot lies back under low glass, legs in the nose, and cannot turn round on the seat. */
 export type IdleWay='swim'|'sub'|'manta'|'sailfish';
 /** `k` = how much of it is on you (0..1); the shoulder's or hip's turn (rad, x y z); `b` = elbow or knee; `a` = ankle. */
 export type Limb={k:number;x:number;y:number;z:number;b:number;a:number};
@@ -27,9 +27,9 @@ export function createIdle(calm=false,seed=1){
  /** You come upright and round to the lens (by b), and on round and flat again (from c to d); where the lens is at your side: there and back. */
  const round=(t:number,b:number,c:number,d:number)=>{P.turn=m.aim*S(0,b,t)+((Math.abs(m.aim)>2.2?Math.sign(m.aim)*TAU:0)-m.aim)*S(c,d,t);P.up=E(0,b-.1,c+.1,d,t);};
  /** Waving: one arm up and out, the hand swinging. Flat in the water (`flat`) up is where your back is: the arm goes out to the side first (from the handle, or from along your body), then up. */
- const waves=(t:number,k:number,flat:boolean)=>{const w=Math.sin(t*(calm?6:10)),q=calm?.45:1;if(flat){const from=way==='manta'?-1.95:.15,u=E(.8,1.5,3.2,3.9,t);put(P.arms[1],k,from+(1.55-from)*E(.45,1.05,3.6,4.2,t)+.55*u,0,1.5-1.12*u+.42*w*q*u,-.30-.20*w*q*u);}else if(way==='sub'||way==='sailfish')/* there is glass round you: the elbow stays bent */put(P.arms[1],k,-2.30,0,.58+.20*w*q,-1.28-.34*Math.sin(t*10+.7)*q);else put(P.arms[1],k,-2.62,0,.80+.36*w*q,-.62-.28*Math.sin(t*10+.7)*q);};
+ const waves=(t:number,k:number,flat:boolean)=>{const w=Math.sin(t*(calm?6:10)),q=calm?.45:1;if(flat){const from=way==='manta'?-1.95:.15,u=E(.8,1.5,3.2,3.9,t);put(P.arms[1],k,from+(1.55-from)*E(.45,1.05,3.6,4.2,t)+.55*u,0,1.5-1.12*u+.42*w*q*u,-.30-.20*w*q*u);}else if(way==='sailfish'){/* low glass, close round your head: the hand waves before your brow (at the side there is no room for it), the one away from the lens, as you are half turned to it */const i=side>0?0:1,e=i?1:-1,v=w*q;put(P.arms[i],k,-1.41+.045*v,e*(-.11+.08*v),e*(-.06+.13*v),-1.23-.12*v);}else if(way==='sub')/* there is glass round you: the elbow stays bent */put(P.arms[1],k,-2.30,0,.58+.20*w*q,-1.28-.34*Math.sin(t*10+.7)*q);else put(P.arms[1],k,-2.62,0,.80+.36*w*q,-.62-.28*Math.sin(t*10+.7)*q);};
  const draw=()=>{const t=P.t,act=P.act;for(const l of all)l.k=0;P.turn=P.roll=P.nod=P.up=P.ball=P.at=P.point=P.look=0;P.near=false;P.glad=act!=='dip';
-  if(act==='wave'){const flat=way==='manta'||calm&&way!=='sub'&&way!=='sailfish',k=flat?E(.1,.75,3.9,4.6,t):E(.8,1.5,4.0,4.8,t);waves(t,k,flat);if(flat)put(P.head,E(.2,1.1,3.6,4.6,t),-.35,-.55,0,0);else if(way==='sailfish')put(P.head,E(.2,1.1,4,5,t),-.10,-.60,0,0);else{round(t,1.5,4.1,5.6);put(P.arms[0],k*.8,-.35,0,-.75,-.7);put(P.head,k,-.10,0,.13*Math.sin(t*2.6),0);}if(way==='sub')P.up=0;if(flat&&t>4.5)P.glad=false;}
+  if(act==='wave'){const flat=way==='manta'||calm&&way!=='sub'&&way!=='sailfish',k=flat?E(.1,.75,3.9,4.6,t):E(.8,1.5,4.0,4.8,t);waves(t,k,flat);if(flat)put(P.head,E(.2,1.1,3.6,4.6,t),-.35,-.55,0,0);else if(way==='sailfish'){/* it leans over so that the lens looks in to you, and you look over your shoulder at it */const g=E(.2,1.2,4.1,5.2,t);P.roll=-side*g*(.18+.24*Math.abs(Math.sin(m.aim)));put(P.head,g,-.10,side>0?Math.max(-.1,Math.min(.45,m.aim)):Math.max(-.45,Math.min(.1,m.aim)),0,0);}else{round(t,1.5,4.1,5.6);put(P.arms[0],k*.8,-.35,0,-.75,-.7);put(P.head,k,-.10,0,.13*Math.sin(t*2.6),0);}if(way==='sub')P.up=0;if(flat&&t>4.5)P.glad=false;}
   else if(act==='back'){const k=E(.5,1.6,5.7,7.5,t);P.roll=side*((Math.PI+BACK.roll)*S(0,1.5,t)+(Math.PI-BACK.roll)*S(6.2,7.8,t)+.06*Math.sin(t*1.5)*E(1.4,2.4,5.2,6.2,t));P.turn=side*BACK.turn*E(.1,1.8,6.0,7.7,t);P.nod=BACK.nod*E(.4,1.8,6.0,7.4,t);
    for(let i=0;i<2;i++){const e=i?1:-1;/* both hands behind the head, elbows out */put(P.arms[i],k,-2.55,-e*1.18,e*1.20,-1.47);}put(P.legs[0],k,-.16+.03*Math.sin(t*1.5),0,.07,.30,.55);put(P.legs[1],k,-.30+.03*Math.sin(t*1.5),0,-.15,.62,.55+.18*Math.sin(t*3.1));put(P.head,k,.30,.22*Math.sin(t*.9),0,0);}
   else if(act==='spin'){const k=E(0,.8,2.8,3.6,t);P.roll=side*TAU*S(0,3.6,t);for(let i=0;i<2;i++){const e=i?1:-1;/* arms wide, so that you see it turn */put(P.arms[i],k,-.35,0,e*1.40,-.12);put(P.legs[i],k,.05,0,e*.10,.04,1.25);}}
@@ -49,5 +49,5 @@ export function createIdle(calm=false,seed=1){
    if(!best){n--;return P;}begin(best,lens,dice(2)<.5?-1:1,0);return P;},
   /** At once (pictures and tests): this act, so far into it. */play(a:IdleAct,at=0,by:IdleWay='swim',lens=Math.PI,s=1){way=by;m.quiet=99;begin(a,lens,s,at);return P;},
   /** Nothing of it is left. */cut(){rest();m.quiet=m.pause=0;before='';}};
- function begin(a:IdleAct,lens:number,s:number,at:number){P.act=a;P.t=at;P.leaving=false;m.len=IDLE.long[a];m.gone=-1;side=s;/* straight behind you either way round is as near */m.aim=Math.abs(lens)>2.6?s*Math.abs(lens):lens;draw();}}
+ function begin(a:IdleAct,lens:number,s:number,at:number){P.act=a;P.t=at;P.leaving=false;m.len=IDLE.long[a];m.gone=-1;side=s;/* straight behind you either way round is as near */m.aim=Math.abs(lens)>2.6?s*Math.abs(lens):lens;/* in the sailfish: the side the lens is on */if(way==='sailfish')side=m.aim<0?-1:1;draw();}}
 export type CurrentIdle=ReturnType<typeof createIdle>;
