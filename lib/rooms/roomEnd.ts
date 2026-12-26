@@ -4,11 +4,11 @@ import {conductor,inTurns} from '../conductor';
  * the next room waits for it (one room at a time), and hurries it.
  */
 type Build=Iterator<unknown,{dispose():void},void>;
-let ending:Promise<void>|null=null,wanted=false;
+let ending:Promise<void>|null=null,wanted=0;
 /** Run a broken-off build to its end and free it. */
 export function finishRoom(g:Build){
  const rest=()=>{for(;;){const q=g.next();if(q.done){q.value.dispose();return;}}};if(!conductor.on){rest();return;}
- const mine=inTurns('room-end',{next(){const q=g.next();if(q.done)q.value.dispose();return q;}},{rank:5,now:()=>wanted?12:0}).then(done=>{if(!done)rest();}).catch(()=>{/* its build threw: nothing more to free */});
- const all:Promise<void>=Promise.all([ending,mine]).then(()=>{if(ending===all){ending=null;wanted=false;}});ending=all;}
-/** The broken-off build that is still being freed (null: none); asking hurries it. */
-export function roomEnding():Promise<void>|null{if(ending)wanted=true;return ending;}
+ const mine=inTurns('room-end',{next(){const q=g.next();if(q.done)q.value.dispose();return q;}},{rank:5,now:()=>wanted}).then(done=>{if(!done)rest();}).catch(()=>{/* its build threw: nothing more to free */});
+ const all:Promise<void>=Promise.all([ending,mine]).then(()=>{if(ending===all){ending=null;wanted=0;}});ending=all;}
+/** The broken-off build that is still being freed (null: none); asking hurries it (12 ms a picture), `atOnce` more so: somebody stands at the door and sees its ring. */
+export function roomEnding(atOnce=false):Promise<void>|null{if(ending)wanted=Math.max(wanted,atOnce?200:12);return ending;}

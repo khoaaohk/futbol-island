@@ -26,7 +26,7 @@ export const shopRoomModule:RoomModule<ShopRoomCtx>={
     sig=roomLookSig();// rooms-all: the outfit (+ shop gear) and time of day this build is dressed with (stale() below)
     let t=performance.now();const parts=20;
     const built=await createShopSceneSliced(renderer.domElement,{},{renderer},async()=>{const d=performance.now()-t;buildMs+=d;longest=Math.max(longest,d);slices++;
-     slice.progress(.05+.6*Math.min(1,slices/parts));await slice.step();t=performance.now();},()=>dead);
+     slice.progress(.05+.6*Math.min(1,slices/parts));await slice.step();t=performance.now();},()=>dead,finishRoom);
     if(!built){throw new Error('shop build cancelled');}
     const d=performance.now()-t;buildMs+=d;longest=Math.max(longest,d);scene=built;
     slice.progress(.7);await slice.step();
