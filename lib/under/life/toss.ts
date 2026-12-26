@@ -30,7 +30,7 @@ export const TOSS:Readonly<Record<string,Toss>>={
  eagle:{how:'flips it with a wing',at:[0,.10,-.05],hold:.36,top:true,up:6,v:8.5},stingray:{how:'flips it with a wing',at:[0,.09,0],hold:.30,top:true,up:5.4,v:7.5},
  'giant-squid':{how:'ten arms, a long throw',at:[0,-.02,-.86],hold:1.15,into:1,up:3.6,v:14},nautilus:{how:'rocks it off the shell',up:2.4,e:.8,wait:.5,v:7},dumbo:{how:'bounces it on its ears',at:[0,.45,0],hold:.95,top:true,hops:[2,.34],up:3.2,v:6.5},jelly:{how:'like off a trampoline',at:[0,.35,0],hold:.42,top:true,into:.7,up:5.4,v:6.5},
  // calm: aside, in no hurry
- 'reef-shark':{how:'turns, it rolls off',up:.5,e:.45,wait:.7,v:7.5},hammerhead:{how:'flat header',at:[0,.02,.87],hold:.18,up:1.1,v:11.5},'tiger-shark':{how:'leans it aside',up:.4,side:-1.4,e:.35,wait:.8,v:7.5},sawfish:{how:'bats it with the saw',at:[0,.02,1.02],hold:.22,up:1.4,side:3.6,v:12},
+ 'reef-shark':{how:'turns, it rolls off',up:.5,e:.45,wait:.7,v:7.5},hammerhead:{how:'flat header',at:[0,.02,.87],hold:.18,up:1.1,v:11.5},'tiger-shark':{how:'leans it aside',up:.4,side:-1.4,e:.35,wait:.8,v:7.5},sawfish:{how:'bats it with the saw',at:[.14,.02,.92],hold:.22,up:1.4,side:3.6,v:12},
  'whale-shark':{how:'soft and slow, an eye on you',up:.9,e:.1,wait:.9,v:6.5},humpback:{how:'soft and slow, an eye on you',up:1.2,e:.1,wait:1,v:6.5},manta:{how:'lifts it on a great wing',at:[0,.22,0],hold:.55,top:true,up:6.2,v:9},
  // they stay where they are
  lionfish:{how:'fans out, off it slips',up:1.5,e:.3,wait:.6,v:6.5},seahorse:{how:'sways and lets it by',up:1.5,side:1,e:.25,wait:.65,v:6},clown:{how:'the soft arms toss it back',up:2.2,e:.3,wait:.5,v:6.5},moray:{how:'pulls in, noses it out',at:[0,.28,.74],hold:.8,up:1.7,v:8.5},eel:{how:'all down, all up',up:1.6,e:.2,wait:.8,v:6.5},
