@@ -9,7 +9,7 @@
 .transcript,.exchange{display:flex;flex-direction:column;gap:16px}
 .exchange{scroll-margin-top:16px}
 .message{align-self:flex-start;max-width:94%;box-sizing:border-box;padding:14px 16px;border-radius:16px 16px 16px 4px;background:#dce0c1;overflow-wrap:anywhere}
-.message p{margin:6px 0 0;font-size:15px;line-height:1.7}
+.message p{margin:6px 0 0;font-size:15px;line-height:1.7;text-wrap:pretty}/* no lone word on the last line */
 .speaker{display:block;font-size:11px;font-weight:700;line-height:1.5;letter-spacing:.3px;color:#52674f}
 .userMessage{align-self:flex-end;background:#294f43;color:#fff0cc;border-radius:16px 16px 4px 16px}
 .userMessage .speaker{color:#d7dfbc}
