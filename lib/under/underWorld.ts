@@ -328,20 +328,22 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   async warm(){
    if(isle){await sky();if(gone)return;await part();return;}
    await sky();if(gone)return;
-   await cast.load().catch(e=>console.warn(e));await cast.loadMore().catch(e=>console.warn(e));if(gone)return;const life=cast.warm();for(const m of life)scene.add(m);census=true;
+   await cast.load().catch(e=>console.warn(e));await cast.loadMore().catch(e=>console.warn(e));await cast.loadThird().catch(e=>console.warn(e));if(gone)return;const life=cast.warm();for(const m of life)scene.add(m);census=true;
    const all:(T.Mesh|T.Points)[]=[];scene.traverse(m=>{if(m instanceof T.Mesh||m instanceof T.Points)all.push(m);});
    await renderer.compileAsync(scene,camera);if(gone)return;
    const was=all.map(m=>m.visible),cull=all.map(m=>m.frustumCulled),count=all.map(m=>(m.geometry as T.InstancedBufferGeometry).instanceCount),pause=()=>new Promise<void>(ok=>{document.hidden?setTimeout(ok,0):requestAnimationFrame(()=>ok());});
    const one=(i:number)=>{const m=all[i],g=m.geometry as T.InstancedBufferGeometry;for(const x of all)x.visible=false;m.visible=true;m.frustumCulled=false;if(g.isInstancedBufferGeometry)g.instanceCount=Math.max(1,count[i]);renderer.render(scene,camera);},back=()=>{all.forEach((m,i)=>{m.visible=was[i];m.frustumCulled=cull[i];const g=m.geometry as T.InstancedBufferGeometry;if(g.isInstancedBufferGeometry)g.instanceCount=count[i];});renderer.render(scene,camera);};
    const gl=renderer.getContext(),px=new Uint8Array(4);
    for(let i=0;i<all.length&&!gone;){const a=performance.now();do{one(i++);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);}while(i<all.length&&performance.now()-a<14);back();await pause();}
-   cast.warmed();cast.warmedMore();
+   cast.warmed();cast.warmedMore();cast.warmedThird();
    if(diver&&!gone){diver.face('happy');renderer.render(scene,camera);diver.face('neutral');renderer.render(scene,camera);}
   },
   /** On the island, once the way down is open: what is not needed for the first metres (submarine, racer, the animals, the great ones), still a bite a picture, above or below. */
   async later(){await world.addCraft();if(gone)return;await world.addCurrent();if(gone)return;await cast.load(w=>isle!.chew(w,'great ones')).catch(e=>console.warn(e));if(gone)return;const life=await isle!.chew(cast.warming(),'animals');await isle!.bite(()=>{for(const m of life){m.visible=false;scene.add(m);}census=true;},'animals in');if(gone)return;await seaFile(base+'sea.bin').then(async b=>{const l=landOf(b),s=await isle!.chew(coastSteps(l),'coast');await isle!.bite(()=>{if(gone)return;surface.addCoast(s);land=l;census=true;},'coast mesh');}).catch(e=>console.warn(e));if(gone)return;await part();if(gone)return;await isle!.bite(()=>cast.warmed(),'awake');if(gone)return;
    // the second cast after the first: whoever dives early meets the first ones no later than before
-   await cast.loadMore(w=>isle!.chew(w,'second shapes')).catch(e=>console.warn(e));if(gone)return;const next=await isle!.chew(cast.warmingMore(),'second cast');await isle!.bite(()=>{for(const m of next){m.visible=false;scene.add(m);}census=true;},'second in');await part();if(gone)return;await isle!.bite(()=>cast.warmedMore(),'second awake');},
+   await cast.loadMore(w=>isle!.chew(w,'second shapes')).catch(e=>console.warn(e));if(gone)return;const next=await isle!.chew(cast.warmingMore(),'second cast');await isle!.bite(()=>{for(const m of next){m.visible=false;scene.add(m);}census=true;},'second in');await part();if(gone)return;await isle!.bite(()=>cast.warmedMore(),'second awake');if(gone)return;
+   // and the third after the second
+   await cast.loadThird(w=>isle!.chew(w,'third shapes')).catch(e=>console.warn(e));if(gone)return;const last=await isle!.chew(cast.warmingThird(),'third cast');await isle!.bite(()=>{for(const m of last){m.visible=false;scene.add(m);}census=true;},'third in');await part();if(gone)return;await isle!.bite(()=>cast.warmedThird(),'third awake');},
   /** On the island, before the dive: the sea under the swimmer is brought and kept near (`yaw` = the way they look). */
   near(x:number,z:number,yaw:number){if(Math.hypot(x-dealt.x,z-dealt.z)>6){dealt.x=x;dealt.z=z;field.fresh();}S.x=x;S.z=z;S.yaw=yaw;S.y=SWIM.rest;S.pitch=S.roll=S.yawV=S.speed=0;S.vx=S.vy=S.vz=0;S.atTop=true;S.breath=1;eyes.cut();flow?.drop();ask=0;stream(.25);},
   /** One waiting bite of work; false = there was none. */
