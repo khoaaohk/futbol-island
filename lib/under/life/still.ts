@@ -11,7 +11,7 @@ const arc=(n:number,y:number,z:number,h:number,l:number,a:number,b:number,x=0):V
 /** z, half width, height over the axis, depth under it, squareness, height of the axis. */
 const GROUPER=[[.556,.058,.020,.032,1,-.040],[.552,.084,.044,.066,1,-.042],[.515,.110,.078,.096,1,-.034],[.445,.126,.112,.120,1,-.020],[.340,.146,.150,.150,1,-.006],[.200,.160,.182,.178,1,0],[.030,.156,.192,.186,1,0],[-.140,.132,.172,.164,1,0],[-.290,.096,.130,.124,1,0],[-.410,.058,.088,.084,1,0],[-.500,.030,.066,.064,1,0],[-.545,.008,.058,.058,1,0]] as const;
 const GULP=[[.556,.058,.020,.032,1,-.040],[.546,.050,.003,.004,1,-.040],[.470,.056,.004,.006,1,-.040],[.380,.040,.004,.006,1,-.034],[.330,.003,.001,.001,1,-.030]] as const;
-const BOX=[[.302,.014,.012,.012,1,-.030],[.299,.034,.029,.029,1,-.030],[.284,.043,.037,.037,1,-.030],[.262,.041,.037,.037,.95,-.028],[.234,.078,.078,.074,.64,-.012],[.198,.122,.132,.120,.46,0],[.120,.146,.158,.146,.40,0],[-.040,.152,.164,.152,.40,0],[-.160,.138,.148,.136,.44,0],[-.216,.082,.088,.082,.58,0],[-.246,.036,.040,.038,.85,0],[-.310,.022,.029,.029,1,0],[-.332,.004,.022,.022,1,0]] as const;
+const BOX=[[.288,.002,.002,.002,1,-.030],[.300,.013,.011,.011,1,-.030],[.299,.034,.029,.029,1,-.030],[.284,.043,.037,.037,1,-.030],[.262,.041,.037,.037,.95,-.028],[.234,.078,.078,.074,.64,-.012],[.198,.122,.132,.120,.46,0],[.120,.146,.158,.146,.40,0],[-.040,.152,.164,.152,.40,0],[-.160,.138,.148,.136,.44,0],[-.216,.082,.088,.082,.58,0],[-.246,.036,.040,.038,.85,0],[-.310,.022,.029,.029,1,0],[-.332,.004,.022,.022,1,0]] as const;
 const STICK=[[.706,.003,.013,.013,1,0],[.700,.021,.031,.034,1,0],[.682,.020,.029,.031,1,0],[.640,.015,.022,.024,1,0],[.540,.015,.022,.023,1,0],[.440,.022,.029,.031,1,0],[.350,.038,.049,.048,1,0],[.250,.045,.057,.055,1,0],[.080,.050,.062,.062,1,0],[-.160,.050,.064,.064,1,0],[-.340,.041,.055,.055,1,0],[-.460,.025,.036,.036,1,0],[-.540,.013,.022,.022,1,0],[-.562,.003,.017,.017,1,0]] as const;
 export function grouperModel(){const n=GROUPER.length-1,lip=(z:number)=>ease(.36,.55,z),/* the lower lip goes further than the upper */chin=(p:V3,co:number)=>{if(co<0)p[2]+=.030*ease(.40,.55,p[2])*-co;},spikes=(k:number)=>edge(k,(u,i)=>{const z=.215-.44*u;return [0,.178-.10*Math.max(0,u-.45)+(.050+.060*Math.sin(Math.min(1,u*1.3)*2.4))*(i%2?.62:1),z-.055];});
  return build([loft(0,GROUPER,[0,1,1.6,2.3,3,3.8,4.6,5.5,6.4,7.3,8,9,n],18,[0,2,4,6,8,10,n],7,{flex:lip,shape:chin}),loft(1,GULP,[0,1,2,3,4],18,undefined,0,{flex:lip,shape:chin,to:[0,-.04,.5]}),
@@ -20,7 +20,7 @@ export function grouperModel(){const n=GROUPER.length-1,lip=(z:number)=>ease(.36
  ...sides(4,edge(7,u=>[.136-.012*u,-.020-.080*u,.215-.020*u]),edge(7,u=>[.215+.045*Math.sin(u*3.1),.050-.230*u,.120-.085*Math.sin(u*3.1)]),7,2,true),
  ...sides(6,v3([.050,-.165,.190],[.050,-.172,.130]),v3([.085,-.250,.110],[.070,-.236,.055]),3,1),
  ...both(s=>ball(2,[.112*s,.066,.395],[.030,.040,.040],6,12,0,[.106*s,.066,.385]))]);}
-export function boxfishModel(){const n=BOX.length-1;return build([loft(0,BOX,[0,1,2,3,3.6,4.2,5,6,7,8,8.6,9.4,10,11,n],20,[0,3,5,7,8,n],9),
+export function boxfishModel(){const n=BOX.length-1;return build([loft(0,BOX,[0,1,2,3,4,4.6,5.2,6,7,8,9,9.6,10.4,11,12,n],20,[0,4,6,8,9,n],9),
  ...sides(4,edge(5,u=>[.146,.022-.070*u,.080]),edge(5,u=>[.225+.030*Math.sin(u*3.1),.070-.150*u,.030-.030*Math.sin(u*3.1)]),5,1,true),
  leaf(3,v3([0,.150,-.125],[0,.092,-.200]),v3([0,.226,-.215],[0,.156,-.268]),4,1),leaf(3,v3([0,-.138,-.130],[0,-.086,-.200]),v3([0,-.212,-.215],[0,-.146,-.266]),4,1),
  leaf(5,edge(6,u=>[0,.028-.056*u,-.318]),arc(6,0,-.332,.105,.132,1.15,-1.15),6,1,1,true),...both(s=>ball(2,[.128*s,.052,.158],[.028,.044,.044],6,12,0,[.120*s,.052,.15])),...bubbles(9,[0,-.030,.325],.016,8)]);}
@@ -66,7 +66,7 @@ float z=P.z,y=P.y,sx=sign(P.x);wet=.55;rim=.40;
 if(part>8.5){float e=max(dot(n,V),0.);a=vec3(.30,.55,.62);add=mix(uUp*1.5+.25,uAhead*.6,smoothstep(.15,.65,e))*.85+vec3(.8)*smoothstep(.86,.95,dot(n,normalize(uSunDir+V)));wet=1.;rim=.9;}
 else if(uSkin<.5){vec3 tan_=${col('#cb9f62')},bro=${col('#46291a')},bel=${col('#f0d9b0')},ink=${col('#241510')},lip=${col('#c98f6a')};
  float g=lfN(vec2(z*9.,y*10.+sx*3.)),f=lfN(vec2(z*42.,y*46.)),dk=vB.z;
- if(part>.5&&part<1.5){a=mix(${col('#e88a7c')},${col('#5a1a24')},smoothstep(.53,.40,z));a=mix(a,ink,smoothstep(.553,.548,z)*smoothstep(.535,.545,z));a=mix(a,lip,smoothstep(.548,.554,z));wet=.8;}
+ if(part>.5&&part<1.5){a=mix(${col('#c4534f')},${col('#3a0d18')},smoothstep(.52,.38,z));a=mix(a,ink,smoothstep(.553,.548,z)*smoothstep(.535,.545,z));a=mix(a,lip,smoothstep(.548,.554,z));wet=.8;}
  else if(part>1.5&&part<2.5){a=lfEye(S.yz,.0390,${col('#e8b04a')},bro);wet=1.;rim=0.;}
  else{vec2 q=part<.5?vec2(z*7.6+sx*2.,y*7.8)+.45*(vec2(lfN(vec2(z*8.,y*8.)),lfN(vec2(z*8.+4.,y*8.+9.)))-.5):vec2(z*7.,y*7.+3.);vec3 c=lfCell(q);float bl=smoothstep(.50,.40,c.z+.16*lfN(q*3.))*step(.16,c.y),sm=lfDot(vec2(z,y)*vec2(24.,24.)+sx*2.,.16,.5)*(1.-bl);
   a=mix(bel,tan_,smoothstep(-.17,-.02,y));a=mix(a,mix(tan_,bro,.45),smoothstep(.06,.19,y)*.6);if(part>2.5)a=mix(tan_,bro,.25+.2*S.z);
@@ -80,7 +80,7 @@ else if(uSkin<.5){vec3 tan_=${col('#cb9f62')},bro=${col('#46291a')},bel=${col('#
  if(part>1.5&&part<2.5){a=lfEye(S.yz,.0435,${col('#5cc4d8')},sun);wet=1.;rim=0.;}
  else if(part<.5){a=mix(sun,gr,smoothstep(.09,.16,y)*.35);a=mix(a,pale,smoothstep(-.07,-.15,y)*.8);float e=max(abs(M.x),abs(M.y));a=mix(a,pale,smoothstep(.90,.72,e)*.5*step(-.2,z)*step(z,.2));a*=.95+.10*lfN(vec2(z,y)*60.+P.x*30.);
   vec2 q=(abs(M.x)>abs(M.y)?vec2(z,y+sx*1.7):vec2(z,P.x+5.))*vec2(12.4,12.4);float on=smoothstep(.25,.215,z)*smoothstep(-.33,-.29,z)*(1.-smoothstep(.0,1.,abs(M.z)*1.25-.25));float so=step(.45,on);a=mix(a,wh,lfDot(q,.33*on,.45)*so*.9);a=mix(a,ink,lfDot(q,.215*on,.45)*so);
-  float lp=smoothstep(.258,.272,z);a=mix(a,${col('#ff7a62')},lp*.9);a=mix(a,ink,smoothstep(.0150,.0100,length(vec2(P.x*.8,(y+.030)*1.25)))*step(.290,z));
+  float lp=smoothstep(.258,.272,z);a=mix(a,${col('#ff7a62')},lp*.9);a=mix(a,ink,smoothstep(.0165,.0125,length(vec2(P.x*.9,(y+.030)*1.1)))*step(.280,z));
   a=mix(a,gr*.8,smoothstep(.005,.002,abs(z-.098+.35*(y+.01)*(y+.01)*3.))*smoothstep(.060,.045,abs(y+.01))*step(.12,abs(P.x))*.75);
  }else{float r=abs(fract(S.y*7.)-.5)*2.;a=mix(sun,pale,.25+.5*r);a=mix(a,gr,smoothstep(.85,.97,S.z)*.6);if(part>4.5)a=mix(a,ink,lfDot(S.yz*vec2(7.,3.6),.20,.3));a+=a*uKey*.20;wet=.2;}
 }else if(uSkin<2.5){vec3 sun=${col('#ffcf14')},gold=${col('#e39a00')},wh=${col('#fff6cf')},blu=${col('#7fd4e8')},ink=${col('#1a1720')};wet=.5;

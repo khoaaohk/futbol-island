@@ -64,7 +64,7 @@ else if(uSkin<.5){vec3 ink=${col('#16233b')},deep=${col('#0c1424')},white=${col(
   float sd=smoothstep(.055,.105,y-.32*max(0.,z+.25)-.10*(z+.25)*(z+.25)*8.)*smoothstep(-.45,-.36,z+.10*y)*smoothstep(-.115,-.185,z-.25*y);a=mix(a,sad*(.85+.3*g),sd*.80);
   a=mix(a,deep*.6,lfLine(y,my,.0042)*smoothstep(.262,.245,q)*step(0.,q));a=mix(a,deep*.5,smoothstep(.020,.011,length(vec2(z-.62,x)))*step(.1,y));
  }else{a=mix(ink,deep,.45);a*=.92+.16*lfN(P.xz*14.);if(part>5.5){float e=smoothstep(.10,-.35,M.y)*smoothstep(1.,.80,S.w)*smoothstep(.02,.14,S.z)*smoothstep(.99,.86,S.z);a=mix(a,white,e*.92);}a=mix(a,ink*1.9,smoothstep(.07,.0,S.z)*.30);}
-}else if(uSkin<1.5){vec3 skin=${col('#836d5b')},dark=${col('#4b403b')},bel=${col('#c4a68a')},pink=${col('#d99a86')},moss=${col('#5c7434')},ink=${col('#2a2226')};wet=.35;rim=.42;ao=.72+.28*smoothstep(-.9,.3,M.y);
+}else if(uSkin<1.5){vec3 skin=${col('#74604f')},dark=${col('#423732')},bel=${col('#c4a68a')},pink=${col('#d99a86')},moss=${col('#5c7434')},ink=${col('#2a2226')};wet=.35;rim=.42;ao=.72+.28*smoothstep(-.9,.3,M.y);
  if(part>1.5&&part<2.5){a=lfEye(S.yz,.0262,${col('#5a3a26')},${col('#7d6c60')});wet=1.;rim=0.;}
  else if(part>9.5){a=mix(${col('#2f9a4a')},${col('#b7e05a')},S.y);wet=.4;}
  else{float g=lfN(P.xz*9.+y*5.),f=lfN(vec2(z*52.,y*40.+P.x*44.)),c=lfN(P.xz*3.4+7.);
