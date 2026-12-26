@@ -18,8 +18,7 @@ const FREE=.8;
 export function createSeen(has:(id:SeaId)=>boolean,found:(id:SeaId)=>void){
  const at=new Map<string,number>(BOOK.map((id,i)=>[id,i])),held=new Float32Array(BOOK.length),here=new Uint8Array(BOOK.length),VP=new T.Matrix4(),E=VP.elements,P=new T.Vector3();
  let w:Sight,c:T.Vector3,now=-1,near=0,mates:T.Object3D|null=null;
- const there=(x:number,y:number,z:number)=>{const dx=x-c.x,dy=y-c.y,dz=z-c.z;if(dx*dx+dy*dy+dz*dz>near*near)return false;const q=E[3]*x+E[7]*y+E[11]*z+E[15];/* behind you */if(q<=.05)return false;
-  if(Math.abs(E[0]*x+E[4]*y+E[8]*z+E[12])>WIDE*q||Math.abs(E[1]*x+E[5]*y+E[9]*z+E[13])>HIGH*q)return false;return overFloor(c,P.set(x,y,z),0,w.floor)>=FREE;};
+ const there=(x:number,y:number,z:number)=>{const dx=x-c.x,dy=y-c.y,dz=z-c.z;if(dx*dx+dy*dy+dz*dz>near*near)return false;const q=E[3]*x+E[7]*y+E[11]*z+E[15];/* behind you q is below nothing: then both are true */if(Math.abs(E[0]*x+E[4]*y+E[8]*z+E[12])>WIDE*q||Math.abs(E[1]*x+E[5]*y+E[9]*z+E[13])>HIGH*q)return false;return overFloor(c,P.set(x,y,z),0,w.floor)>=FREE;};
  /** From here on the question is about this animal; false = it is in the book, or was found in this look already. */
  const about=(kind:string)=>{const id=idOf(kind),i=id===null?undefined:at.get(id);if(id===null||i===undefined||here[i]||has(id))return false;now=i;near=NEAR[id];return true;};
  const each=(o:T.Object3D)=>{const m=o as T.InstancedMesh;if(!m.visible||here[now])return;if(!m.isInstancedMesh){for(let i=0;i<m.children.length;i++)each(m.children[i]);return;}
