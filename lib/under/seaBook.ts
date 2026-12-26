@@ -12,9 +12,11 @@ import {brief,DEEP,nearest,team,type Home} from './seaHomes';
 import type {UnderWorld} from './underWorld';
 /** What stands behind each animal: a colour it is well seen on. */
 type Field='sea'|'sand'|'coral'|'deep';
-const FIELD:Readonly<Record<SeaId,Field>>={turtle:'sea',clownfish:'deep',angelfish:'coral',parrotfish:'sand',snapper:'deep',fusilier:'coral',seahorse:'sea',crab:'sand',starfish:'coral',octopus:'coral',cuttlefish:'sand',puffer:'sea',lionfish:'deep',lobster:'sea',moray:'sand','garden-eel':'deep',stingray:'sea','eagle-ray':'sand',manta:'coral',
- 'reef-shark':'sand',hammerhead:'coral',barracuda:'sand',sailfish:'coral',dolphin:'sand',sunfish:'coral','whale-shark':'coral',humpback:'sand',jelly:'deep',nautilus:'sea',lanternfish:'deep',angler:'deep',
- orca:'sea',manatee:'sand','sea-lion':'sea','flying-fish':'sand',tuna:'coral',grouper:'sea','blue-tang':'coral',boxfish:'deep',trumpetfish:'sea','sea-dragon':'deep','tiger-shark':'sand',sawfish:'sea','giant-squid':'deep',dumbo:'deep','mantis-shrimp':'deep','hermit-crab':'sea','sea-slug':'coral','giant-clam':'sand','sea-urchin':'sand',oarfish:'deep'};
+const FIELD:Readonly<Record<SeaId,Field>>={turtle:'sea',clownfish:'deep',angelfish:'coral',parrotfish:'sand',snapper:'sea',fusilier:'coral',seahorse:'deep',crab:'sea',starfish:'coral',octopus:'coral',cuttlefish:'deep',puffer:'deep',lionfish:'deep',
+ lobster:'sand',moray:'sand','garden-eel':'sea',stingray:'coral','eagle-ray':'coral',manta:'coral','reef-shark':'sand',hammerhead:'coral',barracuda:'coral',sailfish:'sea',dolphin:'sea',sunfish:'coral',
+ 'whale-shark':'deep',humpback:'sand',jelly:'deep',nautilus:'sand',lanternfish:'deep',angler:'deep',orca:'sea',manatee:'sand','sea-lion':'sea','flying-fish':'deep',tuna:'sand',grouper:'sea',
+ 'blue-tang':'coral',boxfish:'sea',trumpetfish:'deep','sea-dragon':'sea','tiger-shark':'sand',sawfish:'sea','giant-squid':'sea',dumbo:'sea','mantis-shrimp':'deep','hermit-crab':'sand','sea-slug':'sand',
+ 'giant-clam':'deep','sea-urchin':'coral',oarfish:'sand'};
 const svg=(d:string,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const BALL=svg('<circle cx="12" cy="12" r="9"/><path d="m12 8.200 3.800 2.800-1.450 4.500h-4.700L8.200 11zM12 8.200V3.200M15.800 11l4.700-1.500M14.350 15.500l2.900 4M9.650 15.500l-2.900 4M8.200 11 3.500 9.500"/>'),PIN=svg('<path d="M12 21.500c4.500-4.700 6.800-8.300 6.800-11.400a6.800 6.800 0 0 0-13.600 0c0 3.100 2.300 6.700 6.800 11.400Z"/><circle cx="12" cy="10" r="2.300"/>'),ARROW=(turn:number)=>svg('<path d="M12 19V5M6 11l6-6 6 6"/>',2.4).replace('<svg ',`<svg style="rotate:${turn}deg" `);
 const INK='#1c4d63';
