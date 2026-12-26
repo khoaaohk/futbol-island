@@ -29,6 +29,8 @@ export const LEAF_UV=-1300;
 export const CROWN_UV=-1100;
 /** uv.x of a wall piece the sun does not reach (a painted cast shade). */
 export const NO_SUN=1000;
+/** The same in the kit's near parts, which come in at 60 m: 2000 = cast shade, 3000 = soft shade. Both fade into the wall from 34 to 50 m (the switch counts from the middle of a house), so nothing jumps. */
+const NEAR_SUN=2000,NEAR_SOFT=3000;
 /** The glass paints of the kit (comicFacades.ts FACADE.glass, glassSky, glassD, streak: tests/walls.cjs compares them). */
 export const GLASS_PAINT={low:'#3d5160',sky:'#5d7787',dark:'#2c3e4c',streak:'#8ea4b1'} as const;
 /** The way the sunlight travels (lib/graphics/islandLighting.ts ISLAND_SUN_POSITION, turned round, length 1): it never changes. */
@@ -98,7 +100,8 @@ if(vWall.y>150.){
  else if(vWall.y<85.){
   float e=vWall.x,h=vWall.y,sn=1.;vec2 w=vec2(.5);vec3 P=(cameraPosition-vViewPosition*mat3(viewMatrix));
   if(uWallGrain>0.&&vViewPosition.z<70.)w=mix(texture2D(uWallTile,vec2(P.x-P.z,P.y)*vec2(${f3(LOOK.tile[0])},${f3(LOOK.tile[1])})).ra,w,clamp(vViewPosition.z*.04-1.8,0.,1.));
-  if(e<-500.){sn=0.;e+=${f3(NO_SUN)};}else{float fw=fwidth(e)*.7+.02;sn=clamp((e+(w.x-.5)*.3-1.)/fw*.5+.5,0.,1.);}
+  if(e<-500.){float far=clamp(vViewPosition.z*.0625-2.125,0.,1.);if(e<${f3(-NEAR_SOFT+500)})e=mix(e+${f3(NEAR_SOFT)},9.,far);else{sn=e<${f3(-NEAR_SUN+500)}?far:0.;e+=e<${f3(-NEAR_SUN+500)}?${f3(NEAR_SUN)}:${f3(NO_SUN)};}}
+  float fw=fwidth(e)*.7+.02;sn*=clamp((e+(w.x-.5)*.3-1.)/fw*.5+.5,0.,1.);
   float ao=max(1.-e*.25,0.),ft=max(1.-(h+w.x*.5)*${f3(LOOK.footFall)},0.);ao*=ao;
   vec3 wt=mix(${v3(LOOK.patchA)},${v3(LOOK.patchB)},clamp(w.y*6.-2.5,0.,1.))*(1.+(w.x-.5)*${f3(LOOK.stroke)})*mix(vec3(1.),${v3(LOOK.foot)},ft*ft);
   reflectedLight.directDiffuse*=wt*(sn*(1.-${f3(LOOK.ledgeSun)}*ao));
@@ -204,7 +207,7 @@ function markKit(k:{geometry:T.BufferGeometry;tint:Float32Array}|null,head:reado
 /** After the layers are made: their marks. */
 export function kitMarks(b:Pick<FacadeBuild,'mid'|'fine'|'pane'|'paneN'>&{masses?:FacadeBuild['masses'];shell?:FacadeBuild['shell'];paint?:FacadePaint},s:Done,nightWeight:number){
  for(const q of b.shell??[])if(!q.g.userData.wall){const P=q.g.getAttribute('position'),m=new Float32Array(P.count*2);/* plinth, string courses, cornice, deck: stone in the same light */for(let i=0;i<P.count;i++){m[i*2]=9;m[i*2+1]=WALL_UV+P.getY(i);}q.g.userData.wall=m;}
- const own=b.paint?[rgb(b.paint.wall),rgb(b.paint.base)]:[];markKit(b.mid,s.far,0,own);markKit(b.fine,s.near,0,own);markKit(b.pane,[]);markKit(b.paneN,[],nightWeight);
+ const own=b.paint?[rgb(b.paint.wall),rgb(b.paint.base)]:[];markKit(b.mid,s.far,0,own);markKit(b.fine,s.near.map((v,i)=>i%2?v:v<-500?v-NEAR_SUN+NO_SUN:v-NEAR_SOFT),0,own);markKit(b.pane,[]);markKit(b.paneN,[],nightWeight);
  for(const q of b.masses??[]){if(!q.roof){q.kit.geometry.userData.wall=trims(q.kit.tint,new Float32Array(q.kit.tint.length/3*2));continue;}const p=q.kit.geometry.getAttribute('position').array,n=q.kit.geometry.getAttribute('normal').array,t=q.kit.tint,m=trims(t,new Float32Array(t.length/3*2)),ledge=q.roof.eave-.05-q.y0-.09;
   // the walls of an extra storey: the first paint it is drawn with, upright
   const c=[t[0],t[1],t[2]];for(let i=0;i<t.length;i+=9){const over=Math.max(p[i+1],p[i+4],p[i+7])>ledge+.2;/* a gable end stands over its ledge: no shade from it */for(let v=i;v<i+9;v+=3)if(Math.abs(n[v+1])<.2&&same(t,v,c)){m[v/3*2]=over?6:(ledge-p[v+1])/CAST.eave;m[v/3*2+1]=WALL_UV+p[v+1];}}q.kit.geometry.userData.wall=m;}}
