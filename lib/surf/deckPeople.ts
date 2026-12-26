@@ -40,7 +40,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
  const lay=()=>{placePlank(planks[0],DECK_SPOTS[VASCO],tilts[0]);placePlank(planks[1],BOARD_SPOT,tilts[1]);};lay();
  const roots:T.Object3D[]=[];let t=Math.random()*9,lamp=-1,cheer=0,last=0;
  function make(){const d=queue.shift()!,e=npcs.add(d),k=npcDress(d),own=DECK_CAST.find(c=>c.id===d.id)!.dress;e.rig.setBeanLook({...k.look,...own.look},{...k.outfit,...own.outfit});made.push(e);by.set(d.id,e);roots.push(e.rig.root);
-  if(d.id===VASCO){e.seat=boardPose(createTrickPose(),0,0,1);e.worker=true;}
+  if(d.id===VASCO){e.seat=boardPose(createTrickPose(),0,0,1/e.rig.profileScale);e.worker=true;}
   if(e.seat)rest.set(d.id,copyTrickPose(createTrickPose(),e.seat));lamp=-1;}
  /* the lamps' light on a body: the bean's paint takes it as its own glow, a little warm, more near a lamp */
  const NIGHT=new T.Color(1,.66,.32);function light(){const n=clamp((1-(WATER_UNIFORMS.uWaterNight.value as T.Vector3).y)/.225-1,0,1);if(Math.abs(n-lamp)<.02)return;lamp=n;
@@ -49,7 +49,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
  /** Eyes to you when you are near, else round the sea. */
  const eyes=(e:Entry,p:{x:number;z:number},yaw:number,round:number,dt:number)=>{const s=e.seat!,near=e.distance<7,want=near?clamp(wrap(Math.atan2(p.x-e.position.x,p.z-e.position.z)-yaw),-1.15,1.15):Math.sin(t*.31+round)*.5+Math.sin(t*.13+round*2)*.25;s.headYaw+=(want-s.headYaw)*(1-Math.exp(-dt*(near?5:1.6)));};
  function live(dt:number,p:{x:number;z:number}){
-  const v=by.get(VASCO);if(v?.seat&&v.distance<ALIVE){const own=Math.sin(t*1.25)*.34+Math.sin(t*2.17+1)*.2+Math.sin(t*.61+2)*.16,want=still.matches?0:cheer>0?0:own;tilts[0]+=(want-tilts[0])*(1-Math.exp(-dt*6));boardPose(v.seat,tilts[0],0,1,cheer>0&&!still.matches?Math.min(1,cheer*3):0);v.seatHeld=0;eyes(v,p,DECK_SPOTS[VASCO].yaw,1,dt);}
+  const v=by.get(VASCO);if(v?.seat&&v.distance<ALIVE){const own=Math.sin(t*1.25)*.34+Math.sin(t*2.17+1)*.2+Math.sin(t*.61+2)*.16,want=still.matches?0:cheer>0?0:own;tilts[0]+=(want-tilts[0])*(1-Math.exp(-dt*6));boardPose(v.seat,tilts[0],0,1/v.rig.profileScale,cheer>0&&!still.matches?Math.min(1,cheer*3):0);v.seatHeld=0;eyes(v,p,DECK_SPOTS[VASCO].yaw,1,dt);}
   for(const [id,swing] of [['surf-umi',.09],['surf-ziggy',.17]] as const){const e=by.get(id),r=rest.get(id);if(!e?.seat||!r||e.distance>=ALIVE)continue;
    if(!still.matches){const w=id==='surf-ziggy'?3.4:1.5;for(let i=0;i<2;i++){const a=Math.sin(t*w+i*Math.PI*(id==='surf-ziggy'?1:.82));e.seat.legs[i].z=r.legs[i].z+a*swing;e.seat.legs[i].y=r.legs[i].y+(1-Math.cos(a))*swing*.6;}e.seat.torsoPitch=r.torsoPitch+Math.sin(t*1.1+swing*9)*.018;}
    e.seatHeld=0;eyes(e,p,DECK_SPOTS[id].yaw,swing*30,still.matches?1:dt);}}

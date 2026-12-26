@@ -85,7 +85,7 @@ export const DECK_CAST:readonly DeckPerson[]=[
   idle:['Penalty on Saturday. One breath.','Knees, do your job.','A wave is a cross you can ride.','My coach would laugh at this.']},
 
  {id:'surf-umi',name:'Umi',role:'Wave watcher',pursuit:'WAITING FOR THE RIGHT ONE',persona:'Sits on the edge of the deck with bare feet over the water and never takes the first wave.',
-  character:'female',face:'light',clothing:'sunset',age:'adult',look:{skin:2,hair:'long',hairColor:'#2b2a33',headwear:'none',build:'regular',top:'#e8674f'},dress:{look:{body:'#ffc48a',eyes:'sleepy',mouth:'smile'},outfit:bare('#ffc48a',{shirt:'#e8674f',shirt2:'#fff2cd',shorts:'#35507a'})},
+  character:'female',face:'light',clothing:'sunset',age:'adult',look:{skin:2,hair:'long',hairColor:'#2b2a33',headwear:'none',build:'regular',top:'#e8674f'},dress:{look:{body:'#ffc48a',eyes:'dots',mouth:'smile',blush:'#ff9d86'},outfit:bare('#ffc48a',{shirt:'#e8674f',shirt2:'#fff2cd',shorts:'#35507a'})},
   greeting:'Shh. The big ones are still coming. Sit with me? I count waves the way a midfielder counts players.',
   lines:[
    'One small, two small, three… no. Not yet.',
