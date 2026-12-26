@@ -77,47 +77,47 @@ export function uwDepthLook(rgb:V3,h:number,L:number,theme:ReefTheme,kind:'reef'
 export const UNDERWATER_GLSL=/* glsl */`
 uniform sampler2D uWaterNoise;uniform vec3 uUwShallow,uUwDeep;uniform float uUwClear,uUwReef,uUwFish,uUwFloor,uUwFloatOn;uniform vec4 uUwFloat;
 const float UW_Y=${UW_SURFACE.toFixed(3)};
-// The water's own glow (like the island ocean's blue emissive): keeps it blue under the orange sunset light.
+${/* The water's own glow (like the island ocean's blue emissive): keeps it blue under the orange sunset light. */''}
 const float UW_GLOW=.45;
 const float UW_PATH_CAP=${UW_LOOK.pathCap.toFixed(2)};
 float uwDepthAt(float d){return .05+uUwFloor*(1.-exp(-max(d,0.)/3.4));}
-// Water colour by depth: the spot's shallow colour (clear turquoise by default), its deep colour further down (linear).
+${/* Water colour by depth: the spot's shallow colour (clear turquoise by default), its deep colour further down (linear). */''}
 vec3 uwTint(float h){return mix(uUwShallow,uUwDeep,smoothstep(1.,3.1,h));}
-// What survives the water on the way to the eye (per channel: red goes first, so things turn aqua but keep their contrast);
-// the rest is the water's own colour: col·T + tint·(1 − T). L = path length under water, h = depth.
+${/* What survives the water on the way to the eye (per channel: red goes first, so things turn aqua but keep their contrast); */''}
+${/* the rest is the water's own colour: col·T + tint·(1 − T). L = path length under water, h = depth. */''}
 vec3 uwTrans(float h,float L){return exp((-L*${f3(UW_LOOK.pathK)}-h*${f3(UW_LOOK.depthAbs)})*uUwClear);}
-// Saturation by depth (Oct 14 2026): vivid in the shallows, greyer (then blue, from uwTrans) further down.
+${/* Saturation by depth (Oct 14 2026): vivid in the shallows, greyer (then blue, from uwTrans) further down. */''}
 vec3 uwDesat(vec3 c,float h,vec2 sat){float l=dot(c,vec3(.3,.59,.11));return max(mix(vec3(l),c,mix(sat.x,sat.y,smoothstep(${UW_LOOK.depthK[0].toFixed(2)},${UW_LOOK.depthK[1].toFixed(2)},h))),0.);}
-// Moving caustics: a network of light lines from the noise texture's cell edges, wobbled by its soft channel (desktop: 2 reads,
-// phone: 1, still/slow: none). Scroll rates are multiples of 1/500 per second, so the water clock's wrap never jumps.
+${/* Moving caustics: a network of light lines from the noise texture's cell edges, wobbled by its soft channel (desktop: 2 reads, */''}
+${/* phone: 1, still/slow: none). Scroll rates are multiples of 1/500 per second, so the water clock's wrap never jumps. */''}
 float uwCaustic(vec2 xz){
  if(uWaterDetail<.5)return 0.;float t=uWaterTime;vec2 uv=xz*.5;
  float c=texture2D(uWaterNoise,uv+vec2(t*.012,t*.006)).r;
- // Desktop: a second network drifting the other way; where the two cross the light gathers and shimmers.
+ ${/* Desktop: a second network drifting the other way; where the two cross the light gathers and shimmers. */''}
  if(uWaterDetail>1.5){float c2=texture2D(uWaterNoise,uv*.83+vec2(.37-t*.008,.11+t*.01)).r;c=c*.62+c2*.62+c*c2*.5;}
  return smoothstep(.3,.95,c);
 }
-// Caustic strength by depth: bright in the shallows, gone by the floor (squared, so deep pieces lose them fast).
+${/* Caustic strength by depth: bright in the shallows, gone by the floor (squared, so deep pieces lose them fast). */''}
 float uwCausticFade(float h){float k=smoothstep(3.3,.1,h);return k*k;}
 `+UW_WOBBLE_GLSL()+/* glsl */`
-// The water surface over something under it (Oct 14 2026: "the coral looks like it's on top of the water"): where the view ray
-// crossed the surface (S), the same swells, ripple lines, breaking foam, sky reflection and (desktop) glints the strip draws round
-// it, so a piece is seen THROUGH the surface. F = the shore field at the piece (it stands in for the field at S: one read fewer),
-// lit = the light on the surface (irradiance / π), vy = how steeply the eye looks down. One noise read (two on desktop).
+${/* The water surface over something under it (Oct 14 2026: "the coral looks like it's on top of the water"): where the view ray */''}
+${/* crossed the surface (S), the same swells, ripple lines, breaking foam, sky reflection and (desktop) glints the strip draws round */''}
+${/* it, so a piece is seen THROUGH the surface. F = the shore field at the piece (it stands in for the field at S: one read fewer), */''}
+${/* lit = the light on the surface (irradiance / π), vy = how steeply the eye looks down. One noise read (two on desktop). */''}
 vec3 uwSurfaceOver(vec3 col,vec2 S,vec4 F,float vy,float L,float h,vec3 lit){
  float t=uWaterTime,d=F.r;vec4 lc=texture2D(uWaterNoise,S*.21+vec2(t*.004,t*.002));float lace=lc.g;
- // Light shafts (in-scattering): brighter where the light came in through a bright patch of surface, more over a longer path.
+ ${/* Light shafts (in-scattering): brighter where the light came in through a bright patch of surface, more over a longer path. */''}
  col+=uwTint(h)*(lit+UW_GLOW*.4)*smoothstep(.45,.85,lc.b)*(1.-exp(-min(L,h*1.5+.3)*.35))*.07;
- // Nov 25 2026 (owner's swim shot: stepped rings in the clear water): the swell band was smoothstep(.74,1.,phase), a ramp that ended in
- // a hard edge at the wrap; through the clear window that edge read as a contour line every 5.5 m. Now a soft bump (same peak, same place).
+ ${/* Nov 25 2026 (owner's swim shot: stepped rings in the clear water): the swell band was smoothstep(.74,1.,phase), a ramp that ended in */''}
+ ${/* a hard edge at the wrap; through the clear window that edge read as a contour line every 5.5 m. Now a soft bump (same peak, same place). */''}
  float swell=smoothstep(0.,1.,1.-abs(swellPhase(d,F.g,S)-.87)*7.7)*(.5+.5*smoothstep(.25,.75,lc.b))*smoothstep(.2,1.5,d)*smoothstep(32.,6.,d);
  float lines=smoothstep(.5,.56,lace)*smoothstep(.64,.58,lace)*smoothstep(.3,2.,d);
- // Half the strip's crest brightening: a passing swell must not wash a whole fan pale (it reads as the coral losing colour).
+ ${/* Half the strip's crest brightening: a passing swell must not wash a whole fan pale (it reads as the coral losing colour). */''}
  col=mix(col,vec3(.42,.72,.7)*lit+uwTint(0.)*UW_GLOW*.3,swell*.14+lines*.08);
- // Fresnel: more sky the flatter the eye looks across the water (far side of the view), see-through looking straight down.
- // (Slightly under the strip's 0.3 so far pieces keep their colour for kids; the sand round them carries the full reflection.)
+ ${/* Fresnel: more sky the flatter the eye looks across the water (far side of the view), see-through looking straight down. */''}
+ ${/* (Slightly under the strip's 0.3 so far pieces keep their colour for kids; the sand round them carries the full reflection.) */''}
  col=mix(col,vec3(.2,.42,.47)*lit+vec3(.03,.07,.08),pow(1.-vy,3.)*.24);
- // The swell breaking over the last metres (the strip's breaker band).
+ ${/* The swell breaking over the last metres (the strip's breaker band). */''}
  float ph=fract(uSwashClock+F.g*.35),dc=SWELL_L*(1.-ph);
  float foam=exp(-abs(d-dc)/(.35+.25*dc))*smoothstep(3.4,.6,dc)*smoothstep(.25,.7,lace+.15)*step(-.2,d)*step(d,3.8);
  col=mix(col,vec3(.97,.98,.96)*(lit+.22),clamp(foam,0.,1.)*.8);
@@ -170,16 +170,16 @@ export function patchUnderwater(sh:T.WebGLProgramParametersWithUniforms,extra:{u
    float uwH=max(0.,UW_Y-vUwPos.y);vec3 uwV=normalize(vUwPos-cameraPosition);float uwVy=max(.12,-uwV.y),uwL=uwH/uwVy;
    vec4 uwF=shoreSample(vUwPos.xz);
    ${UW_LIGHT}
-   ${extra.bury?/* glsl */`// Sits IN the seabed: nothing shows below the sand (the strip draws the sand), and the foot is shaded.
+   ${extra.bury?/* glsl */`${/* Sits IN the seabed: nothing shows below the sand (the strip draws the sand), and the foot is shaded. */''}
    float uwBed=UW_Y-uwDepthAt(uwF.r);if(uShore>0.&&vUwPos.y<uwBed-.025)discard;outgoingLight*=mix(.5,1.,smoothstep(0.,.2,vUwPos.y-uwBed));`:''}
    float uwC=uwCaustic(vUwPos.xz)*max(dot(normal,uwUp),0.)*uwCausticFade(uwH);
    outgoingLight+=reflectedLight.directDiffuse*uwC*${caustic}+uwIrr*RECIPROCAL_PI*diffuseColor.rgb*uwC*.25;
    ${extra.beforeTint??''}
-   // Depth look: saturation falls off with depth, then the water's absorption and its own tint (the reef and fish take a share of
-   // the sand's full absorption, per theme: the shallows stay vivid, deeper pieces go bluer and softer).
+   ${/* Depth look: saturation falls off with depth, then the water's absorption and its own tint (the reef and fish take a share of */''}
+   ${/* the sand's full absorption, per theme: the shallows stay vivid, deeper pieces go bluer and softer). */''}
    outgoingLight=uwDesat(outgoingLight,uwH,vec2(${sat[0].toFixed(2)},${sat[1].toFixed(2)}));
-   // The path counts only up to ~1.5× the depth: at the camera's low angle the full slant path would turn everything past the
-   // shallows the same grey-blue; capped, the look follows depth (what reads as "deeper" on screen) and stays colourful.
+   ${/* The path counts only up to ~1.5× the depth: at the camera's low angle the full slant path would turn everything past the */''}
+   ${/* shallows the same grey-blue; capped, the look follows depth (what reads as "deeper" on screen) and stays colourful. */''}
    float uwA=${absorb};vec3 uwT=uwTrans(uwH*uwA,min(uwL,uwH*UW_PATH_CAP+.3)*uwA);outgoingLight=outgoingLight*uwT+uwTint(uwH)*(uwIrr*RECIPROCAL_PI*.85+UW_GLOW)*(1.-uwT)*${(extra.haze??1).toFixed(2)};
    // The water surface over it (seen through it, not pasted on it).
    if(uwH>0.)outgoingLight=uwSurfaceOver(outgoingLight,vUwPos.xz-uwV.xz/uwVy*uwH,uwF,uwVy,uwL,uwH,uwIrr*RECIPROCAL_PI);

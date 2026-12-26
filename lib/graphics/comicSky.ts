@@ -155,41 +155,41 @@ export const COMIC_SKY_TOWER={x:892,y0:10,width:60,height:128} as const;
 export const COMIC_SKY_HEROES=[[250,48,150,78,1],[1330,62,130,66,-1],[1800,40,140,72,1]] as const;
 const VERT=/* glsl */`
 varying vec3 vSkyDir,vViewDir,vMoonV;uniform vec3 uMoonDir;
-void main(){vSkyDir=position;vViewDir=(viewMatrix*vec4(position,0.)).xyz;vMoonV=(viewMatrix*vec4(uMoonDir,0.)).xyz;/* for the moon: both in the camera's frame (linear in position: exact per pixel) */vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=p.xyww;}`;
+void main(){vSkyDir=position;vViewDir=(viewMatrix*vec4(position,0.)).xyz;vMoonV=(viewMatrix*vec4(uMoonDir,0.)).xyz;${/* for the moon: both in the camera's frame (linear in position: exact per pixel) */''}vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=p.xyww;}`;
 const FRAG=/* glsl */`
 uniform vec3 uHorizon,uMidSky,uZenith,uGlow,uTop,uLit,uBody,uUnder,uDiscCol;uniform vec2 uSunXZ;uniform float uTime,uDisc,uDiscSize,uStars,uLow,uSoft;uniform sampler2D uAtlas;
 varying vec3 vSkyDir,vViewDir,vMoonV;
-// One layer of painted clouds: thresholded fields -> flat tones (body, lit lobes, shaded base, a thin rim toward the light), premultiplied.
-// w: half the width of one screen pixel in field units (from the elevation's derivative, so the tone edges INSIDE a cloud, where
-// the silhouette field is flat, are as clean as its outline).
+${/* One layer of painted clouds: thresholded fields -> flat tones (body, lit lobes, shaded base, a thin rim toward the light), premultiplied. */''}
+${/* w: half the width of one screen pixel in field units (from the elevation's derivative, so the tone edges INSIDE a cloud, where */''}
+${/* the silhouette field is flat, are as clean as its outline). */''}
 vec4 comicClouds(vec2 uv,float haze,float side,float w){
- vec4 t=texture2D(uAtlas,uv);float l=mix(t.r,t.b,side),wp=clamp(1.-abs(t.g-.25)*16.,0.,1.)*step(t.a-.02,l),ws=w+wp*.4,a=smoothstep(.5-ws,.5+ws,t.a)*(1.-.4*wp);// wp: a cirrus wisp = soft, part see-through (every time of day since lighting 2)
+ vec4 t=texture2D(uAtlas,uv);float l=mix(t.r,t.b,side),wp=clamp(1.-abs(t.g-.25)*16.,0.,1.)*step(t.a-.02,l),ws=w+wp*.4,a=smoothstep(.5-ws,.5+ws,t.a)*(1.-.4*wp);${/* wp: a cirrus wisp = soft, part see-through (every time of day since lighting 2) */''}
  vec3 c=mix(uBody,uLit,smoothstep(.5-w,.5+w,l));c=mix(c,uUnder,smoothstep(.5-w,.5+w,t.g));
- c=mix(c,uTop,clamp(l*16.-5.8,0.,1.)*clamp((.69-t.a)/w,0.,1.)*(1.-wp));// the rim: about one texel deep, only where the edge faces the light
+ c=mix(c,uTop,clamp(l*16.-5.8,0.,1.)*clamp((.69-t.a)/w,0.,1.)*(1.-wp));${/* the rim: about one texel deep, only where the edge faces the light */''}
  return vec4(mix(c,uHorizon,haze)*a,a);}
 void main(){
  vec3 d=normalize(vSkyDir);float e=d.y,eu=max(e,0.),hs=mix(1.,smoothstep(0.,.08,eu),uSoft);
  vec3 col=mix(mix(uHorizon,uMidSky,smoothstep(0.,.2,eu)),uZenith,smoothstep(.1,.8,eu));
- // The sun / moon: ONE body drawn in the camera's picture plane (always round, the same size anywhere on screen). q = picture-plane
- // offset in body radii. Sun (n = 0): a soft-edged gold-white core, a tight halo and a wide veil, each one smooth curve out to nothing
- // (no ring, no halo disc), drawn BEHIND the clouds. Moon (n = 1): a crisp cream disc with maria, in front, exactly as before.
+ ${/* The sun / moon: ONE body drawn in the camera's picture plane (always round, the same size anywhere on screen). q = picture-plane */''}
+ ${/* offset in body radii. Sun (n = 0): a soft-edged gold-white core, a tight halo and a wide veil, each one smooth curve out to nothing */''}
+ ${/* (no ring, no halo disc), drawn BEHIND the clouds. Moon (n = 1): a crisp cream disc with maria, in front, exactly as before. */''}
  vec3 bG=vec3(0.);vec4 bD=vec4(0.);float n=uStars;
  {vec3 vm=vMoonV,vd=vViewDir;
   if(vm.z<-.05&&vd.z<-.05){vec2 q=(vm.xy/vm.z-vd.xy/vd.z)*uDiscSize,qa=(q-vec2(-.14,.34))*vec2(1.5,2.5),qb=q-vec2(.36,-.3);float d2=dot(q,q),dm=sqrt(d2);
    bG=uGlow*(uDisc*(mix(.46,.26,n)/(1.+d2*mix(.3,.12,n))+(1.-n)*.13/(1.+d2*.022)));
-   float ma=clamp(max(1.-dot(qa,qa),1.-dot(qb,qb)*9.)*1.6,0.,1.);// the moon: a long sea across the upper left, a small one lower right
+   float ma=clamp(max(1.-dot(qa,qa),1.-dot(qb,qb)*9.)*1.6,0.,1.);${/* the moon: a long sea across the upper left, a small one lower right */''}
    bD=vec4(mix(uDiscCol,mix(uDiscCol*(1.-ma*vec3(.1,.09,.04)),vec3(1.),clamp(dm*7.-5.9,0.,1.)*.55),n),mix(clamp((1.12-dm)*3.2,0.,1.),clamp((1.-dm)/fwidth(dm)+.5,0.,1.),n)*uDisc);}}
  col+=bG*(1.-n)*hs;col=mix(col,bD.rgb,bD.a*(1.-n));
  if(uStars>.01){vec3 p=d*150.,c=floor(p),f=fract(p)-.5;float h=fract(sin(dot(c,vec3(12.99,78.23,37.72)))*43758.55);
-  float band=exp(-abs(dot(d,vec3(.52,.3,.8)))*7.);// a faint milky band
+  float band=exp(-abs(dot(d,vec3(.52,.3,.8)))*7.);${/* a faint milky band */''}
   col+=vec3(.9,.93,1.)*step(.9955-.004*band,h)*(1.-smoothstep(.05,.2,length(f)))*smoothstep(.02,.16,e)*uStars+vec3(.1,.11,.2)*band*uStars*.5*hs;}
  float az=atan(d.z,d.x)*.1591549+.5;
  if(e>.002){vec2 dn=normalize(d.xz+1e-5);float fw=fwidth(e),ahead=max(dot(dn,uSunXZ),0.),side=smoothstep(-.3,.3,dn.x*uSunXZ.y-dn.y*uSunXZ.x);
-  col+=uGlow*(ahead*ahead*ahead*exp(-e*9.)*min(e*20.,1.)*hs*uLow);// a soft warm glow low under the sun (0 at the horizon: meets the fog)
-  // far layer, then the near layer over it
+  col+=uGlow*(ahead*ahead*ahead*exp(-e*9.)*min(e*20.,1.)*hs*uLow);${/* a soft warm glow low under the sun (0 at the horizon: meets the fog) */''}
+  ${/* far layer, then the near layer over it */''}
   {vec2 uv=vec2(az*${COMIC_SKY_LAYERS.farWrap.toFixed(1)}+uTime*.00035,e*${(.5/COMIC_SKY_LAYERS.farTop).toFixed(4)});if(uv.y<.497){vec4 p=comicClouds(uv,.5*exp(-e*7.),side,max(fw*136.,.012))*smoothstep(.002,.02,e);col=col*(1.-p.a)+p.rgb;}}
   {vec2 uv=vec2(az*${COMIC_SKY_LAYERS.nearWrap.toFixed(1)}+uTime*.0007,.5+e*${(.5/COMIC_SKY_LAYERS.nearTop).toFixed(4)});if(uv.y<.997&&uv.y>.503){vec4 p=comicClouds(uv,.2*exp(-e*5.),side,max(fw*55.,.012))*smoothstep(.01,.05,e);col=col*(1.-p.a)+p.rgb;}}}
- col+=bG*n*hs;col=mix(col,bD.rgb,bD.a*n);// the moon and its glow: in front of the clouds
+ col+=bG*n*hs;col=mix(col,bD.rgb,bD.a*n);${/* the moon and its glow: in front of the clouds */''}
  gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
 export const COMIC_SKY_FRAG=FRAG;
 export function createComicSky(background:T.Color,sun:T.Vector3,/** The clouds of another sky on this renderer (the sea's: lib/under): not painted and sent twice. */clouds?:T.Texture|null){

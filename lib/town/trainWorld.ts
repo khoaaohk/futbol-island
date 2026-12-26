@@ -658,11 +658,11 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 catC;attribute vec4 catSpan;uniform float uCatH;varying vec3 vCatW;varying float vCatArm;')
     .replace('#include <project_vertex>',`{vec3 cc=(modelMatrix*vec4(catC,1.0)).xyz;vec3 co=transformed-catC;float cd=distance(cc,cameraPosition);vCatArm=dot(co,co)>1e-10?0.:1.;
      vec2 sab=catSpan.zw-catSpan.xy;float sl=dot(sab,sab),dy=cc.y-cameraPosition.y,sk;
-      /* A wire with a span (pole to pole) is drawn whole or not at all: gone when the camera is under it and within 4.5 m of the span (a cab, a roof ride, a walker under the line), so no
-         line ever ends in mid-air or runs up the middle of the sky (it thinned per vertex by elevation and read as a stray wire curling up from the pole ahead). From above: the old near thinning. No span (over 70 m): the old rule. */
+      ${/* A wire with a span (pole to pole) is drawn whole or not at all: gone when the camera is under it and within 4.5 m of the span (a cab, a roof ride, a walker under the line), so no
+         line ever ends in mid-air or runs up the middle of the sky (it thinned per vertex by elevation and read as a stray wire curling up from the pole ahead). From above: the old near thinning. No span (over 70 m): the old rule. */''}
       if(sl>1.&&dy>-.6){vec2 cp=cameraPosition.xz-catSpan.xy;float dh=length(cp-sab*clamp(dot(cp,sab)/sl,0.,1.));sk=smoothstep(4.5,5.5,length(vec2(dh,dy)));}
       else sk=smoothstep(2.2,4.4,cd)*(sl>1.?1.:smoothstep(.215,.185,dy/max(cd,.01)));
-      /* Nov 30 2026 (owner's iPhone, cab view: 'a thick black line down the middle'): seen from BELOW (a cab, seat or walk-aboard eye under the line, dy > -0.6) the wire keeps the ~1.5 px pencil width instead of its true section, which is 4-20 px within ~15 m and inks as a thick black bar. From above (the play camera) nothing changes: the floor stays 1. */
+      ${/* Nov 30 2026 (owner's iPhone, cab view: 'a thick black line down the middle'): seen from BELOW (a cab, seat or walk-aboard eye under the line, dy > -0.6) the wire keeps the ~1.5 px pencil width instead of its true section, which is 4-20 px within ~15 m and inks as a thick black bar. From above (the play camera) nothing changes: the floor stays 1. */''}
       float ck=clamp(cd*1.5/(projectionMatrix[1][1]*uCatH*${WIRE_R.toFixed(3)}),dy>-.6?0.:1.,80.)*smoothstep(420.,300.,cd)*sk;transformed=catC+co*ck;}
     #include <project_vertex>
     vCatW=(modelMatrix*vec4(transformed,1.0)).xyz;`);

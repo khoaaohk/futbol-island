@@ -224,7 +224,7 @@ const vec2 SHIRT_GLYPH[10]=vec2[10](${GLYPH_TABLE});`;
 const FRAGMENT_MAP=/* glsl */`
 {
  vec3 shirtCode=diffuse;
- // Instanced (playerBatch): the instance colour arrives as vColor (USE_COLOR in the fragment stage).
+ ${/* Instanced (playerBatch): the instance colour arrives as vColor (USE_COLOR in the fragment stage). */''}
  #ifdef USE_COLOR
   shirtCode=vColor;
  #endif
@@ -234,18 +234,18 @@ const FRAGMENT_MAP=/* glsl */`
  float unit=${f(SHIRT_DIGIT_HEIGHT)}*(two?${f(SHIRT_TWO_DIGIT_SCALE)}:1.)/${f(DIGIT_HEIGHT)};
  vec2 g0=SHIRT_GLYPH[int(tens)],g1=SHIRT_GLYPH[int(ones)];
  float total=two?g0.y+${f(SHIRT_TRACKING)}+g1.y:g1.y;
- // Font units: X from the number's left ink edge (viewer's left), Y down from the cap line.
+ ${/* Font units: X from the number's left ink edge (viewer's left), Y down from the cap line. */''}
  float X=vMapUv.x*vShirtAspect/unit+total*.5;
  float Y=(${f(SHIRT_NUMBER_Y)}-vMapUv.y)/unit+${f(DIGIT_HEIGHT/2)};
  float digit=ones,gx=X+g1.x;
  if(two){if(X<g0.y+${f(SHIRT_TRACKING/2)}){digit=tens;gx=X+g0.x;}else gx=X-g0.y-${f(SHIRT_TRACKING)}+g1.x;}
- // Continuous atlas-space coordinates for the gradients: no mip seams where the digit switches.
+ ${/* Continuous atlas-space coordinates for the gradients: no mip seams where the digit switches. */''}
  vec2 shirtCont=vec2(X*${f(ATLAS_SCALE/ATLAS_W)},Y*${f(ATLAS_SCALE/ATLAS_H)});
  vec2 shirtUv=vec2((digit*${f(ATLAS_CELL_W)}+(gx+${f(PAD)})*${f(ATLAS_SCALE)})/${f(ATLAS_W)},(Y+${f(CELL_TOP+PAD)})*${f(ATLAS_SCALE/ATLAS_H)});
  float inCell=step(-${f(PAD)},gx)*step(gx,${f(CELL_W_FU-PAD)})*step(-${f(CELL_TOP+PAD)},Y)*step(Y,${f(DIGIT_HEIGHT+CELL_TOP+PAD)})*step(.5,shirtN);
  vec2 cover=textureGrad(map,shirtUv,dFdx(shirtCont),dFdy(shirtCont)).rg*inCell;
  bool whiteInk=shirtCode.g>.5;
- // Linear-space inks: #ffffff, or #23232a on light shirts; white ink gets a soft dark keyline.
+ ${/* Linear-space inks: #ffffff, or #23232a on light shirts; white ink gets a soft dark keyline. */''}
  vec3 ink=whiteInk?vec3(1.):vec3(.01681,.01681,.02315);
  float edge=whiteInk?max(cover.g,cover.r)*.5:0.;
  diffuseColor.rgb=mix(vec3(.01681,.01681,.02315),ink,cover.r);
@@ -333,7 +333,7 @@ vec2 shirtNumberCover(sampler2D atlas,vec2 p,float n,float digitHeight,vec2 dpdx
  float Y=-p.y/unit+${f(DIGIT_HEIGHT/2)};
  float digit=ones,gx=X+g1.x;
  if(two){if(X<g0.y+${f(SHIRT_TRACKING/2)}){digit=tens;gx=X+g0.x;}else gx=X-g0.y-${f(SHIRT_TRACKING)}+g1.x;}
- // Explicit gradients (callable inside non-uniform branches): continuous atlas-space derivatives.
+ ${/* Explicit gradients (callable inside non-uniform branches): continuous atlas-space derivatives. */''}
  vec2 k=vec2(${f(ATLAS_SCALE/ATLAS_W)},-${f(ATLAS_SCALE/ATLAS_H)})/unit;
  vec2 uv=vec2((digit*${f(ATLAS_CELL_W)}+(gx+${f(PAD)})*${f(ATLAS_SCALE)})/${f(ATLAS_W)},(Y+${f(CELL_TOP+PAD)})*${f(ATLAS_SCALE/ATLAS_H)});
  float inCell=step(-${f(PAD)},gx)*step(gx,${f(CELL_W_FU-PAD)})*step(-${f(CELL_TOP+PAD)},Y)*step(Y,${f(DIGIT_HEIGHT+CELL_TOP+PAD)})*step(.5,n);
