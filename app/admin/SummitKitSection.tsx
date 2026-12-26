@@ -13,7 +13,7 @@ import type {CountRow} from '@/lib/analytics/overview';
 import {BarList,ChartCard,fmtInt,type BarRow} from './charts';
 import styles from './admin.module.css';
 
-/** The Summit Isle pastimes shown together (lib/analytics/countIds.ts SUMMIT_COUNT_EVENTS); the rest have their own tile or card. */
+/** The Summit Isle pastimes shown together (lib/analytics/countNames.ts SUMMIT_COUNT_EVENTS); the rest have their own tile or card. */
 const SUMMIT_FUN=['su:ball_find','su:easel_open','su:easel_save','su:cannon_sit','su:cannon_hit','su:bug_catch','su:bug_squad','su:firefly_catch','su:firefly_shift','su:bugbook_open','su:bugbook_complete','su:wild_flutter','su:bug_swing','su:bug_miss','su:bug_story','su:bug_hint'];
 const EMPTY='No activity in this range yet. It starts once supabase/migrations/20261015_analytics_summit_kit.sql has run, and a visit’s numbers arrive after the player leaves the tab, or every few minutes while they play.';
 const show=(c:Cell)=>c===null?'<5':fmtInt(c);

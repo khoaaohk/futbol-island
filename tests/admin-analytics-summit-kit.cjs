@@ -65,7 +65,7 @@ await ok('shop area',()=>{
 // on the fixed allowlist, and matches the SQL's counts regex (lib/analytics/countIds.ts COUNT_KEY_RE).
 await ok('new count ids',()=>{
  const prefixed=[...CID.SHOP_COUNT_EVENTS.map(([e])=>'sh:'+e),...CID.SANDBAR_COUNT_EVENTS.map(([e])=>'sb:'+e),
-  ...CID.SUMMIT_COUNT_EVENTS.map(([e])=>'su:'+e),...CID.FRUIT_SHAKE_IDS.map(id=>'su:'+id),...CID.BEACH_COUNT_EVENTS.map(([e])=>'bc:pickup_'+e)];
+  ...load('lib/analytics/countNames.ts').SUMMIT_COUNT_EVENTS.map(([e])=>'su:'+e),...CID.FRUIT_SHAKE_IDS.map(id=>'su:'+id),...CID.BEACH_COUNT_EVENTS.map(([e])=>'bc:pickup_'+e)];
  assert(prefixed.length>0);
  for(const id of prefixed){
   assert(CID.COUNT_KEY_RE.test(id),id+' matches the counts shape');

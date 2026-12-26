@@ -121,7 +121,7 @@ await ok('admin shows and labels every id (no raw ids, no unshown counters)',()=
  const dash=read('app/admin/AnalyticsDashboard.tsx');for(const a of C.AREAS)assert(new RegExp(`\\b${a}:\\s*'`).test(dash),'area label '+a);
  // Every Summit Isle / Kit Shop / Sandbar / beach / tutorial counter is read by the report and rendered somewhere.
  const section=read('app/admin/SummitKitSection.tsx');
- for(const [e] of CID.SUMMIT_COUNT_EVENTS)assert(section.includes(`'su:${e}'`)||e.startsWith('fish_')&&section.includes(`'su:fish_'`),'Summit Isle counter not shown in /admin: su:'+e);
+ for(const [e] of load('lib/analytics/countNames.ts').SUMMIT_COUNT_EVENTS)assert(section.includes(`'su:${e}'`)||e.startsWith('fish_')&&section.includes(`'su:fish_'`),'Summit Isle counter not shown in /admin: su:'+e);
  assert(/shopRows\.filter/.test(section)&&/sandbarRows/.test(section)&&/beachRows/.test(section)&&/fruitRows/.test(section));
  const ov=read('lib/analytics/overview.ts');for(const g of ['SHOP_COUNT_EVENTS','SANDBAR_COUNT_EVENTS','SUMMIT_COUNT_EVENTS','BEACH_COUNT_EVENTS','FORAGE_FRUIT_KINDS'])assert(ov.includes(g+'.map('),'overview reads '+g);
  const L=load('lib/analytics/learning.ts').buildLearning({'tu:open':9,'tu:finish':4},{'tu:open':7,'tu:finish':3},{});

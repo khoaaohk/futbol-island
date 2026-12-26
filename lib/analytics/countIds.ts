@@ -17,7 +17,7 @@
  *   rv:q rv:ok rv:done             warm-up review questions answered (first try), right first time, warm-ups finished
  *   st: sg: sp:                    the title screen (at `/`), its For grown-ups and Privacy sheets (startIds.ts, Oct 9 2026)
  *   tu:open tu:finish              the Island Tutorial (Paths card): opened, watched to the end (Oct 16 2026)
- *   fi:<event>                     fishing (FISHING_COUNT_EVENTS, lib/analytics/fishingEvents.ts): legends, clues, requests, the
+ *   fi:<event>                     fishing (FISHING_IDS, lib/analytics/fishingEvents.ts): legends, clues, requests, the
  *                                  lure put on by id, fights started (spin reel), landed / escaped / missed, slips
  *                                  per fight (bucketed), runs stopped vs spun through, average spin rate (bucketed), Fishbook opens
  *   en:<event>                     sponsor engagement (ENGAGE_FIXED_IDS below, Oct 20 2026): arcade games, design styles,
@@ -25,7 +25,7 @@
  *                                  stadium's sponsor reach (ENGAGE_STADIUM_EVENTS)
  *   ip:<event>                     the development plan (IDP_COUNT_EVENTS; lib/coaches/idp/analytics.ts): totals only, never
  *                                  which goal, mission, sticker or feeling (docs/idp/DESIGN.md §7)
- *   mp:<event>                     Play with friends (PARTY_COUNT_EVENTS, lib/analytics/partyEvents.ts; Oct 22 2026): the funnel,
+ *   mp:<event>                     Play with friends (PARTY_IDS, lib/analytics/partyEvents.ts; Oct 22 2026): the funnel,
  *                                  join failures by reason, party controls, party size / length / first-friend bands (host only,
  *                                  one per party), minutes in a party and the per-session minute thresholds. Phase C
  *                                  (PARTY_RETENTION_EVENTS, lib/analytics/partyRetentionEvents.ts) adds guest_new, rtt_* bands,
@@ -117,22 +117,8 @@ export const FORAGE_FRUIT_KINDS=['mango','orange','coconut','banana','papaya','l
  * shaken by kind and method, catches at the four summit fishing spots, the summit kiosk, Summit Isle's hidden balls, the
  * painting easel, the Ball Cannon and the bug jobs (Bug squad / Firefly floodlights, Oct 20 2026).
  */
-export const SUMMIT_COUNT_EVENTS=[
- ['arrive_walk','Arrived via the Sandbar (on foot or a ride)'],['arrive_fly','Arrived by jetpack or parachute'],
- ['kick_play','Summit Kick round played'],
- ['zipline_ride','Zipline ride to Coral Cay'],
- ['fish_cove','Fish caught at Boulder Cove'],['fish_palm','Fish caught at Palm Point'],['fish_look','Fish caught at Lookout Rocks'],['fish_ledge','Fish caught at Drop-off Ledge'],
- ['kiosk_buy','Summit kiosk purchase'],['kiosk_coin','Coins spent (summit kiosk)'],
- ['ball_find','Hidden ball found on Summit Isle'],
- ['easel_open','Painting easel: sat down to paint'],['easel_save','Painting easel: painting saved'],
- ['cannon_sit','Ball cannon: sat in the seat'],['cannon_hit','Ball cannon: clay disc knocked out'],
- // The Bug squad job (Oct 20 2026, lib/town/jobs/bugScout.ts): catches and finished shifts, day and night sets.
- ['bug_catch','Bug squad: bug caught (Day / Sunset set)'],['bug_squad','Bug squad: shift finished, squad released'],
- // One job since Oct 20 2026: the fireflies are the Bug squad's Night set (the ids kept, so older counts still add up).
- ['firefly_catch','Bug squad: firefly caught (Night set)'],['firefly_shift','Bug squad: Night set finished, fireflies released'],
- // Bug extras (Oct 20 2026): the Bug book opened / completed, and a wild meadow bug fluttering away from the player.
- ['bugbook_open','Bug book opened'],['bugbook_complete','Bug book completed (all 20 bugs)'],['bug_swing','Bug squad net swung'],['bug_miss','Bug squad swing missed'],['bug_story','Bug story card shown (Real football fact)'],['bug_hint','Bug squad nearest-bug hint used'],['wild_flutter','Wild meadow bug fluttered away'],
-] as const;
+/** Their words are in countNames.ts: only the admin reads them, and this file is in the first download. */
+export const SUMMIT_IDS:readonly string[]='arrive_walk arrive_fly kick_play zipline_ride fish_cove fish_palm fish_look fish_ledge kiosk_buy kiosk_coin ball_find easel_open easel_save cannon_sit cannon_hit bug_catch bug_squad firefly_catch firefly_shift bugbook_open bugbook_complete bug_swing bug_miss bug_story bug_hint wild_flutter'.split(' ');
 /** `su:fruit_<kind>:hand` / `:ball` — the two ways a fruit tree is shaken (lib/graphics/fruitTrees.ts drop()). */
 export const FRUIT_SHAKE_IDS:readonly string[]=FORAGE_FRUIT_KINDS.flatMap(k=>[`fruit_${k}:hand`,`fruit_${k}:ball`]);
 /** Beach finds picked up, by island (lib/town/beachcombing.ts recordFind). */
@@ -151,17 +137,8 @@ export const TUTORIAL_COUNT_EVENTS=[['open','Island Tutorial opened'],['finish',
  */
 export {DEVICE_FAMILY_ROWS};
 export const STABILITY_DEVICES=['iphone','ipad','phone','tablet','desktop'] as const;
-export const STABILITY_EVENTS=[['reload','Page reloaded mid-game (back in)'],['update','Update reload mid-game (back in)'],['back','Swiped back to the game'],
- ['ctxlost','3D view lost (WebGL context)'],['ctxback','3D view came back by itself'],['ctxcard','3D view lost: "Back to the island" card shown'],
- // Nov 30 2026 (iPhone Safari crash safeguards, lib/playSession.ts / quality.ts): the state a phone session settled in, and deaths.
- ['q_3x','Phone stepped up to the screen ratio and held 30 s'],['q_2x','Phone stayed at the 2.0 start cap'],['q_pin2','Phone pinned to 2.0 (died while stepping up)'],
- ['q_low','Phone started at 1.5 (a load died before)'],['q_min','Phone started at the lowest step (two loads died)'],
- ['die_load','Previous game load died before it was stable'],['die_step','Previous page died while stepping up to 3.0'],
- ['lite_link','"Try the lighter look" link shown'],['lite_tap','"Try the lighter look" link used'],
- // Dec 1 2026 (release-2, lib/town/prebuiltIsland.ts): the pre-built island, now the default: streamed and ready, fell back to the
- // device build (any reason but a slow network), or a slow first visit chose the device build on purpose. Counts only.
- ['pb_ok','Pre-built island loaded'],['pb_fallback','Pre-built island failed: built on the device'],['pb_choose_device','Slow network: island built on the device']] as const;
-export const STABILITY_COUNT_ROWS:readonly (readonly [string,string])[]=STABILITY_EVENTS.flatMap(([e,l])=>STABILITY_DEVICES.map(d=>[`${e}_${d}`,`${l}, ${d}`] as const));
+/** Their words: countNames.ts. */
+export const STABILITY_IDS:readonly string[]='reload update back ctxlost ctxback ctxcard q_3x q_2x q_pin2 q_low q_min die_load die_step lite_link lite_tap pb_ok pb_fallback pb_choose_device'.split(' ');
 
 /** The four lures (lib/town/fishing/lures.ts LureId; tests/admin-analytics-fishing.cjs checks they agree). Repeated here so the
  *  every-page tracker bundle never imports the fishing content. */
@@ -179,30 +156,8 @@ export const FISHING_LURE_IDS=['panenka','knuckleball','rabona','nutmeg'] as con
  * (the count of fish in a sale, fishingEvents.ts fishSold).
  */
 export const FISHING_RARITIES=['common','uncommon','rare','legendary'] as const;
-export const FISHING_COUNT_EVENTS=[
- ...FISHING_LURE_IDS.map(id=>[`lure_${id}`,`Lure put on: ${id[0].toUpperCase()+id.slice(1)}`] as const),['lure_none','Lure taken off'],
- ['hook_spin','Fight started (spin reel)'],
- ['start','Fish tapped (a fishing session started)'],['cast','Casts'],['bite','Real bites (the float plunged)'],
- ['land','Fish landed'],['escape','Hooked fish got away (idle)'],['miss','Bite missed (before Nov 6 2026, early or late)'],
- ['miss_early','Bite missed: too early (tapped on a nibble)'],['miss_late','Bite missed: too late (float went back up)'],
- ...FISHING_RARITIES.map(r=>[`land_${r}`,`Landed: ${r} catch`] as const),
- ['new_species','New Fishbook species'],['basket_full','Landed with the basket full'],
- ['tutorial_done','Fishing tutorial finished (first catch)'],['tutorial_skip','Fishing tutorial skipped'],
- ['sold','Fish sold (count of fish)'],
- ['slips_0','Spin fights with no slip'],['slips_1','Spin fights with 1 slip'],['slips_2','Spin fights with 2 slips'],['slips_3plus','Spin fights with 3+ slips'],
- ['run_stopped','Runs: stopped spinning in time'],['run_spun','Runs: spun through (slipped)'],
- ['spin_slow','Spin fights at a slow average rate'],['spin_mid','Spin fights at a medium average rate'],['spin_full','Spin fights at a full average rate'],
- ['book','Fishbook opened while fishing'],
- ['request','Islander fishing request finished'],['clue','Legend clue found'],['legend','Island Legend caught and released'],
- // Nov 14 2026 (reach, lib/town/fishing/fishingReach.ts): the Go fishing entries, the guaranteed first catch, a start at a spot
- // showing the discovery ripples, the first-time run hint, a run let go in time (feedback shown), and Sell from a full basket.
- ['go_welcome','Go fishing tapped (Welcome back note)'],['go_map','Go fishing tapped (island map)'],['first_catch','First catch on a device (guaranteed common)'],
- ['ripple_start','Fish tapped at a spot showing the discovery ripples'],['run_hint','First-time run hint shown'],['full_sell','Sell tapped on a full-basket catch'],
-
- // Nov 14 2026 (come back tomorrow, lib/town/fishing/comeback.ts): the fish of the day caught (once per player and day), a Fishbook
- // set completed, a new personal best size, and the weekly visitor caught at its spot (once per player and week).
- ['fotd_catch','Fish of the day caught (first one that day)'],['set_done','Fishbook set completed'],['new_record','New personal best size'],['visitor_week','Weekly visitor caught at its spot'],
-] as const;
+/** Their words: countNames.ts. */
+export const FISHING_IDS:readonly string[]='lure_panenka lure_knuckleball lure_rabona lure_nutmeg lure_none hook_spin start cast bite land escape miss miss_early miss_late land_common land_uncommon land_rare land_legendary new_species basket_full tutorial_done tutorial_skip sold slips_0 slips_1 slips_2 slips_3plus run_stopped run_spun spin_slow spin_mid spin_full book request clue legend go_welcome go_map first_catch ripple_start run_hint full_sell fotd_catch set_done new_record visitor_week'.split(' ');
 
 
 /**
@@ -210,19 +165,7 @@ export const FISHING_COUNT_EVENTS=[
  * swim on a device, swims started, splash-downs by where they came from, the three water actions, time in a swim bucketed,
  * the 20 fps treading-water cap engaging, and the once-per-device swim lesson. Totals only: never a position or a route.
  */
-export const WATER_COUNT_EVENTS=[
- ['first_wade','First time wading (per device)'],['first_swim','First time swimming (per device)'],
- ['swim_start','Swims started'],
- ['splash_fall','Splash-down: a fall or cut parachute'],['splash_roof','Splash-down: a rooftop jump'],['splash_launch','Splash-down: a ride launch'],['splash_dropin','Splash-down: jetpack “Drop in”'],
- ['shore','“Back to shore” used'],['fast','“Swim fast” used'],['float','“Float” used (retired Oct 19 2026)'],['dive','“Dive” used'],
- ['time_10s','Swims under 10 s'],['time_30s','Swims 10–30 s'],['time_60s','Swims 30–60 s'],['time_120s','Swims 1–2 min'],['time_long','Swims over 2 min'],
- ['idle_cap','Treading water: 20 fps idle cap engaged'],['lesson','Swim lesson shown'],
- ['sharks_circle','Sharks circled a swimmer'],['sharks_escape','Sharks peeled off (shore reached or lost interest)'],
- ['ride_manta','Rides on a manta ray'],['ride_whale','Rides on the whale shark'],['ride_lap','Rides finished (one lap)'],['ride_off','Rides let go early'],
- ['dive_start','Reef explores started (a reef zone; was "Dives")'],['dive_surface','Dives ended (surfaced)'],['dive_find','Dive finds used (first time each)'],['dive_breath_out','Dives where the breath ran out (floated up)'],['dive_lesson','Dive breath lesson shown'],
- ['dive_deep','Dives that reached the deep level (retired Oct 20 2026: the reef is shallow; kept for old data)'],['dive_crest','Dives that reached the reef crest (Oct 20 2026)'],['dive_fly','Jetpack take-offs from inside a dive zone'],['dive_wreck_visit','Dives at a wreck zone'],['dive_wreck_find','Wreck cargo finds used (first time each)'],['dive_ball_find','Hidden explore balls found (first time each, Oct 21 2026)'],['dive_dart','Explore dives with a dart (retired: the Dart was removed Oct 21/22 2026; kept for old data)'],['dive_pick','Explore dives with a reef pickup collected'],['dive_restore','Explore zones restored (once ever per zone)'],['dive_goal','Underwater goals at the sunken pitch'],['dive_whale','Whale shadows that passed over a reef (Oct 21 2026)'],['dive_emote','Dives with a wave or high five to the zone friend (Oct 21 2026)'],['dive_sparkle','Daily sparkle spots found (Oct 21 2026)'],['dive_enter_edge','Reef explores entered by swimming in under the water across the zone edge (Oct 21 2026)'],['dive_exit_edge','Reef explores left by swimming out across the zone edge (Oct 21 2026)'],
- ['ride_open_whale','Rides on an open-sea whale shark (Oct 20 2026)'],['ray_spot','Rays spotted while swimming (Oct 20 2026)'],
-] as const;
+export const WATER_IDS:readonly string[]='first_wade first_swim swim_start splash_fall splash_roof splash_launch splash_dropin shore fast float dive time_10s time_30s time_60s time_120s time_long idle_cap lesson sharks_circle sharks_escape ride_manta ride_whale ride_lap ride_off dive_start dive_surface dive_find dive_breath_out dive_lesson dive_deep dive_crest dive_fly dive_wreck_visit dive_wreck_find dive_ball_find dive_dart dive_pick dive_restore dive_goal dive_whale dive_emote dive_sparkle dive_enter_edge dive_exit_edge ride_open_whale ray_spot'.split(' ');/* their words: countNames.ts */
 
 
 /**
@@ -277,27 +220,8 @@ export const PARTY_LEN_BUCKETS=[['len_5m','Under 5 min'],['len_15m','5–15 min'
 export const PARTY_FF_BUCKETS=[['ff_1m','Under 1 min'],['ff_5m','1–5 min'],['ff_15m','5–15 min'],['ff_60m','15–60 min'],['ff_long','Over an hour'],['ff_none','Nobody came']] as const;
 /** Minutes in a live party this session crossed N (each once per tab session): a cumulative histogram from countSessions. */
 export const PARTY_MIN_REACH=[5,15,30,60,120] as const;
-export const PARTY_COUNT_EVENTS=[
- ['open','Play with friends opened (HUD)'],['sheet','Party card opened while live'],['open_link','Invite link opened (reached the island)'],
- ['gate_show','Grown-up check shown'],['gate_skip','Grown-up check skipped (passed earlier this visit)'],['gate_ok','Grown-up check passed'],['gate_back','Grown-up check: Back'],['gate_wrong','Grown-up check: wrong answer'],
- ['name_ok','First name accepted (once per visit)'],['create_tap','“Start a party” tapped'],['created','Party created (code received)'],['join_tap','Join with a code submitted'],
- ['live_host','Live as host'],['live_guest','Live as guest'],['live_guest_link','Guest live via a link or the title screen'],['live_guest_typed','Guest live via a typed code'],
- ['in','Sessions that played in a party'],
- ...PARTY_FF_BUCKETS,
- ['share_tap','Share / Copy link tapped'],['share_ok','Link shared'],['copy_ok','Link copied'],['share_fail','Share failed or cancelled'],
- ['new_code','New code'],['lock','Closed to new friends'],['unlock','Opened to new friends'],['kick','Player removed'],['name_reset','Name locked by the host'],
- ['hide','Friend hidden'],['mute','Friend’s emotes muted'],['tab_code','Code tab used (once per visit)'],['tab_list','List tab used (once per visit)'],
- ['end_tap','“End party for everyone” tapped'],['end','Party ended by the host'],['leave','Guest left'],['ended','Party ended for me (remotely)'],['kicked','I was removed'],
- ...PARTY_FAIL_REASONS.map(r=>[`fail_${r}`,`Join failed: ${r.replace('_',' ')}`] as const),['fail_create_rate','Create failed: too many parties'],['fail_create_offline','Create failed: party service unreachable'],
- ...PARTY_PEAK_BUCKETS,...PARTY_LEN_BUCKETS,
- ['min','Minutes played in a party'],...PARTY_MIN_REACH.map(m=>[`min_reach_${m}`,`Sessions with ${m}+ party minutes`] as const),
- // Phase B (P1, Oct 22 2026): learning while a party is live (learnEvents.ts adds the twin), the first party / first hosted party
- // on this device (one device flag, fi2-mp-firsts-v1), a rejected character typed in the first-name box (a count, never the
- // text), and the Meet here / Follow me map pings.
- ['lesson','Lesson opened while in a party'],['quiz','Quiz started while in a party'],['quiz_done','Quiz finished while in a party'],
- ['first_party','First party on this device'],['first_host','First party hosted on this device'],
- ['name_bad','First-name box: a character was refused'],['ping_meet','“Meet here” ping sent'],['ping_follow','“Follow me” ping sent'],
-] as const;
+/** Their words: countNames.ts. */
+export const PARTY_IDS:readonly string[]='open sheet open_link gate_show gate_skip gate_ok gate_back gate_wrong name_ok create_tap created join_tap live_host live_guest live_guest_link live_guest_typed in ff_1m ff_5m ff_15m ff_60m ff_long ff_none share_tap share_ok copy_ok share_fail new_code lock unlock kick name_reset hide mute tab_code tab_list end_tap end leave ended kicked fail_not_found fail_full fail_closed fail_expired fail_locked fail_bad_name fail_rate fail_offline fail_version fail_other fail_create_rate fail_create_offline peak_1 peak_2 peak_3_4 peak_5_8 peak_9_12 peak_13_20 len_5m len_15m len_30m len_60m len_3h len_long min min_reach_5 min_reach_15 min_reach_30 min_reach_60 min_reach_120 lesson quiz quiz_done first_party first_host name_bad ping_meet ping_follow'.split(' ');
 /** The day the mp: and em: ids were added (the build that sends them; lib/analytics/partyReport.ts, sponsor.ts). Nothing before can carry them. */
 export const PARTY_SINCE='2026-10-22';
 /**
@@ -345,7 +269,7 @@ export const EMOTE_COUNT_EVENTS=[
 export const EMOTE_VARIANT_COUNTS={dance:10,show:10,react:4,hf:20,wave:6,cheer:6,laugh:6,pass:6,juggle:6,keepup:3,move:30} as const;
 export type EmoteVariantFamily=keyof typeof EMOTE_VARIANT_COUNTS;
 export const EMOTE_VARIANT_IDS:readonly string[]=(Object.entries(EMOTE_VARIANT_COUNTS) as [EmoteVariantFamily,number][]).flatMap(([f,n])=>Array.from({length:n},(_,i)=>`em:${f}_${i}`));
-export const PARTY_FIXED_IDS:readonly string[]=PARTY_COUNT_EVENTS.map(([e])=>'mp:'+e);
+export const PARTY_FIXED_IDS:readonly string[]=PARTY_IDS.map(e=>'mp:'+e);
 /**
  * Public island (Nov 11 2026, phase 1, lib/analytics/publicEvents.ts; docs/multiplayer-public-island-plan-2026-11-11.md). Allowlisted
  * now so the server accepts them; the CLIENT sends none unless the build flag NEXT_PUBLIC_PUBLIC_WORLD=1 (lib/multiplayer/
@@ -448,11 +372,11 @@ export const FIXED_COUNT_IDS:readonly string[]=[
  ...LEARN_FORMATS.map(f=>'pf:'+f),...LEARN_FORMATS.map(f=>'gr:'+f),'gr:finale','rv:q','rv:ok','rv:done',
  ...IDP_COUNT_EVENTS.map(([e])=>'ip:'+e),...START_COUNT_IDS,
  ...SHOP_COUNT_EVENTS.map(([e])=>'sh:'+e),...SANDBAR_COUNT_EVENTS.map(([e])=>'sb:'+e),
- ...SUMMIT_COUNT_EVENTS.map(([e])=>'su:'+e),...FRUIT_SHAKE_IDS.map(id=>'su:'+id),
+ ...SUMMIT_IDS.map(e=>'su:'+e),...FRUIT_SHAKE_IDS.map(id=>'su:'+id),
  ...BEACH_COUNT_EVENTS.map(([e])=>'bc:pickup_'+e),...TUTORIAL_COUNT_EVENTS.map(([e])=>'tu:'+e),
- ...STABILITY_COUNT_ROWS.map(([e])=>'ks:'+e),...DEVICE_FAMILY_ROWS.map(([e])=>'dv:'+e),
- ...FISHING_COUNT_EVENTS.map(([e])=>'fi:'+e),
- ...WATER_COUNT_EVENTS.map(([e])=>'wa:'+e),
+ ...STABILITY_IDS.flatMap(e=>STABILITY_DEVICES.map(d=>`ks:${e}_${d}`)),...DEVICE_FAMILY_ROWS.map(([e])=>'dv:'+e),
+ ...FISHING_IDS.map(e=>'fi:'+e),
+ ...WATER_IDS.map(e=>'wa:'+e),
  ...ENGAGE_FIXED_IDS,
  ...PARTY_FIXED_IDS,...EMOTE_FIXED_IDS,...PARTY_RETENTION_IDS,
  ...HOLDOUT_FIXED_IDS,// mp:pub_hx_* the holdout reading (publicEvents.ts, Nov 12 2026; sent only with NEXT_PUBLIC_PUBLIC_HOLDOUT_READING=1)

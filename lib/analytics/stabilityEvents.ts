@@ -6,7 +6,8 @@
 import {count} from './tracker';
 import {deviceOf} from './marketingIds';
 import {currentDeviceFamily,familyCountId} from './deviceFamily';
-import type {STABILITY_DEVICES,STABILITY_EVENTS} from './countIds';
+import type {STABILITY_DEVICES} from './countIds';
+import type {STABILITY_EVENTS} from './countNames';/* a type: none of its words come along */
 
 export type StabilityEvent=typeof STABILITY_EVENTS[number][0];
 export type StabilityDevice=typeof STABILITY_DEVICES[number];

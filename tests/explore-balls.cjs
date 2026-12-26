@@ -124,7 +124,7 @@ ok('the room: one small vertex-coloured mesh (no texture) until found, the pick-
 });
 
 ok('analytics: wa:dive_ball_find registered, counted on a first ball find and on the Water admin tile',()=>{
- const C=load('lib/analytics/countIds.ts');assert(C.WATER_COUNT_EVENTS.some(([e])=>e==='dive_ball_find'));assert.equal(C.isCountId('wa:dive_ball_find'),true);
+ const C=load('lib/analytics/countIds.ts');assert(load('lib/analytics/countNames.ts').WATER_COUNT_EVENTS.some(([e])=>e==='dive_ball_find'));assert.equal(C.isCountId('wa:dive_ball_find'),true);
  assert(read('lib/analytics/waterEvents.ts').includes(`'wa:dive_ball_find'`));assert(read('app/admin/WaterSection.tsx').includes(`'wa:dive_ball_find'`));
  assert(/if\(f\.kind==='ball'\)\{countDiveBallFind\(\);/.test(read('components/Town.tsx')));
 });
