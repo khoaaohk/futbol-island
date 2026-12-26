@@ -14,4 +14,6 @@ export function theStops():readonly Stop[]{if(kept)return kept;const R=theRing()
  return kept=out.sort((a,b)=>a.s-b.s);}
 /** The next stop from a place on the ring, and how far on it is (m). */
 export function nextStop(s:number){const l=theStops(),L=theRing().length,q=(s%L+L)%L,n=l.find(p=>p.s>q)??l[0];return{stop:n,on:(n.s-q+L)%L};}
-export const stopWords=(p:Stop)=>`Get off here. ${Math.max(10,Math.round(p.off/10)*10)} m to your ${p.left?'left':'right'}.`;
+/** A place further off than this is not 'here' (m). */
+export const HERE=120;
+export const stopWords=(p:Stop)=>`${p.off<=HERE?'Get off here.':'Nearest stop.'} ${Math.max(10,Math.round(p.off/10)*10)} m to your ${p.left?'left':'right'}.`;

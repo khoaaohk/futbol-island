@@ -40,7 +40,7 @@ const MIX:Record<Hour,(c:Isle)=>T.Vector3[][]>={
 type Light={key:V3;above:[number,number,number,number,number,number];below:[number,number,number,number];fill:V3;all:V3;fog:V3;ray:number;bio:number;lit:V3;dim:V3};type V3=[number,number,number];
 export const LIGHT:Record<Hour,Light>={
  day:{key:[1.98,1.67,1.30],above:[.16,.18,.17,.36,.30,.25],below:[.06,.50,.20,.02],fill:[1.05,1.05,1.05],all:[1.22,1.22,1.22],fog:[.046,.023,.0185],ray:.98,bio:0,lit:[1.28,1.11,1.01],dim:[1.16,1.07,1.02]},
- sunset:{key:[1.98,1.17,.74],above:[.11,.27,.10,.24,.16,.125],below:[.06,.60,.20,.02],fill:[.96,.92,.92],all:[1.22,1.22,1.22],fog:[.039,.027,.021],ray:1.15,bio:.25,lit:[1.29,1.19,1.10],dim:[1.26,1.18,1.16]},
+ sunset:{key:[1.98,1.17,.74],above:[.11,.27,.10,.24,.16,.125],below:[.06,.60,.20,.02],fill:[.96,.92,.92],all:[1.22,1.22,1.22],fog:[.039,.027,.021],ray:.86,bio:.25,lit:[1.29,1.19,1.10],dim:[1.26,1.18,1.16]},
  night:{key:[1.20,1.34,1.52],above:[.30,.22,.28,.068,.080,.106],below:[.12,.40,.50,.03],fill:[.16,.25,.49],all:[.44,.60,.95],fog:[.044,.026,.0195],ray:.70,bio:.95,lit:[1.03,1.04,.98],dim:[.70,.89,1.05]},
 };
 const rowsOf=(h:Hour)=>{const I=ISLE_HOURS[h],c=Object.fromEntries(Object.entries(I).filter(([k])=>k!=='elev').map(([k,v])=>[k,lin(v as string)])) as Isle,L=LIGHT[h],[s,u,a,...e]=L.above,[S,D,A,E]=L.below,all=new T.Vector3(...L.all),add=(o:T.Vector3,v:T.Vector3,k:number)=>o.addScaledVector(v,k);
@@ -96,7 +96,7 @@ vec3 rayWeights(vec3 v,vec3 e,float L){vec3 y=uCam.y+v.y/e.z*${v3(three(0))},a=c
 `;
 /** The looks into the picture of the clouds, one for each layer. `lod`: for a corner shader, which has to say how fine. */
 const LAYERS=(rays:number,lod=false)=>/* glsl */`uniform vec2 uRayAt[3];
-float beam(vec2 t){float m=max(0.,t.y+t.x*.05-.42)*3.3;m*=m;return m/(1.+.62*m);}
+float beam(vec2 t){float m=max(0.,t.y+t.x*.05-.45)*3.5;m*=m;return m/(1.+.90*m);}
 float layers(vec2 w,vec3 k){float r=0.;
 ${RAY_LAYERS.slice(0,rays).map(([t,,s],i)=>` if(k[${i}]>.002)r+=k[${i}]*beam(${lod?'textureLod':'texture2D'}(uTex,uRayAt[${i}]+w*${(t*s).toFixed(4)}${lod?',0.':''}).rg);`).join('\n')}
  return min(r,.75);}
@@ -136,7 +136,8 @@ const wideNet=(at:string)=>/* glsl */`float lightNet(vec3 p){${at}
  return (dot(vec2(a.r,c.r),vec2(a.r,c.r))*3.12+a.r*c.r*4.14)*(.35+1.05*smoothstep(.72,1.28,a.g+c.g));}
 `,NEAR=NET_GLSL.slice(NET_GLSL.indexOf('/** Things close to the glass'),NET_GLSL.indexOf('/** The waves let the sun through')),
  SOFT_NET=wideNet('vec2 q=vNetQ.xy,wob=vNetQ.zw;')+NEAR,OPEN_NET=wideNet('vec2 q=p.xz-uSlant*p.y,wob=vec2(sin(q.y*.9+uTime*.9),cos(q.x*.8-uTime*.8))*.10;').replace(/;}\n$/,'*exp(p.y*.085);}\n')+NET_GLSL.slice(NET_GLSL.indexOf('/** Things close to the glass'));
-export const WATER_GLSL=(rays=3,soft:Soft=false)=>/* glsl */`${soft?LIGHT_VARY(soft==='beam'):''}
+/** `lamps` = false: for what no lamp reaches. The three questions whether one is lit cost the floor 4 % of the drawing time with none lit (Dec 25 2026). */
+export const WATER_GLSL=(rays=3,soft:Soft=false,lamps=true)=>/* glsl */`${soft?LIGHT_VARY(soft==='beam'):''}
 uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uSide,uRayC,uAbove,uBelow,uFog,uDiver;uniform float uTime,uRay,uSight;uniform vec4 uLampAt,uPool,uPing;uniform vec3 uLampCol,uPoolCol,uPingCol,uKey,uFill,uLightC;uniform float uFloor;uniform vec2 uSlant,uOutDir;uniform vec3 uOutCol;uniform sampler2D uTex;
 ${TINT}
 ${raysPixel(rays,soft)}// A faint ray is lit water, a strong one the sun's own gold (straight from teal to gold everything between was a dusty grey). The ground and the water behind it have to do the same, or the far ground shows its edge.
@@ -163,7 +164,7 @@ ${soft==='beam'?/* glsl */`vec3 lightUp(vec3 alb,vec3 n,vec3 p,float ao){
  l+=sun*b*(.36+1.97*gNet*smoothstep(-.25,.35,nl))*mix(ao,1.,.35);
  l+=uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-n.y)*${BOUNCE})*(.35+.65*ao);
  l+=vec3(.66,.47,.43)*(.38+.62*uFill)*((exp(-distance(p,uCam)*.055)*(1.-fade.r)))*(.45+.55*max(n.y*.4+.6,0.))*ao;
-`} ${soft==='beam'?'':LAMPS('l')}
+`} ${soft==='beam'||!lamps?'':LAMPS('l')}
  vec3 c=alb*l;return max(vec3(0.),mix(vec3(dot(c,vec3(.3,.55,.15))),c,1.18));}
 #include <common>
 `.replace('#include <common>','');

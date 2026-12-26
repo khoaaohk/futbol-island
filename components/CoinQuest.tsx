@@ -32,7 +32,7 @@ export default function CoinQuest({onStore}:{onStore?:()=>void}){
    <button type="button" className={styles.secondary} onClick={()=>{if(level>=2){setCoinHint(ball.id);window.dispatchEvent(new Event('fi2-coin-hint'));}else setClues(v=>({...v,[ball.id]:level+1}));}}>{level===0?'Give me a clue':level===1?'A little more help':'Show a clue marker'}</button>
   </>}
  </section>
- {onStore&&<button type="button" className={styles.primary} onClick={onStore}>{earned?'See the costumes at a vending machine':'Explore the costumes'}</button>}
+ {onStore&&<button data-dry="" type="button" className={styles.primary} onClick={onStore}>{earned?'See the costumes at a vending machine':'Explore the costumes'}</button>}
  {replay&&<BallHuntLesson key={replay} spotId={replay} practice={practice} replay onDismiss={()=>setReplay(null)}/>}
  </section>;
 }

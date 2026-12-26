@@ -16,8 +16,8 @@ export type V3=[number,number,number];
 export type Tier=0|1|2;
 export type Who={x:number;y:number;z:number;yaw:number};
 /** U: the sea's own uniforms. floor: how high the sand lies at a place (y, metres). at: where it lives. */
-export type LifeOptions={U:WaterUniforms;tier?:Tier;at?:V3;floor?:(x:number,z:number)=>number;seed?:number;n?:number;scale?:number};
-export type Life={group:T.Object3D;update(t:number,dt:number,player:Who):void;dispose():void;/** Triangles of one animal near and far, draws, bytes on the graphics chip. */cost:{near:number;far:number;draws:number;kB:number}};
+export type LifeOptions={U:WaterUniforms;tier?:Tier;at?:V3;floor?:(x:number,z:number)=>number;seed?:number;n?:number;scale?:number;/** Hard round things near its home (x, y, z, radius ...), kept up to date by cast.ts. */rocks?:readonly number[];/** Metres to the middle of the Current, and how near the animal may come to it. */off?:(x:number,z:number)=>number;clear?:number};
+export type Life={group:T.Object3D;update(t:number,dt:number,player:Who):void;dispose():void;/** The whistle went (at time t): a small answer of its own, wherever it is. */hear?(t:number):void;/** Triangles of one animal near and far, draws, bytes on the graphics chip. */cost:{near:number;far:number;draws:number;kB:number}};
 
 /** A length. Not Math.hypot: that one is no part of the compiled loop, it is called, and every number that goes in or comes out of it is wrapped up and thrown away (all kinds awake: most of 4.4 kB a picture, heap profile of Dec 25 2026). */
 export const len=(x:number,y:number,z=0)=>Math.sqrt(x*x+y*y+z*z);
@@ -145,7 +145,7 @@ export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U
  /** Turned as three.js does it for YXZ (first the roll, then the pitch, then the yaw), written straight into the row of matrices. */
  place=(i:number)=>{if(!o.firm)part(i);const j=i*16,s=P[6],a=Math.cos(P[3]),b=-Math.sin(P[3]),c=Math.cos(P[4]),d=Math.sin(P[4]),e=Math.cos(P[5]),f=Math.sin(P[5]);
   M[j]=(c*e+d*f*b)*s;M[j+1]=a*f*s;M[j+2]=(c*f*b-d*e)*s;M[j+3]=0;M[j+4]=(d*e*b-c*f)*s;M[j+5]=a*e*s;M[j+6]=(d*f+c*e*b)*s;M[j+7]=0;M[j+8]=a*d*s;M[j+9]=-b*s;M[j+10]=a*c*s;M[j+11]=0;M[j+12]=P[0];M[j+13]=P[1];M[j+14]=P[2];M[j+15]=1;};
- return {mesh,material:o.material,iA:iA.array as Float32Array,iB:iB.array as Float32Array,
+ return {mesh,material:o.material,/** For the hot loops: write P (x, y, z, pitch, yaw, roll, size), then place(i). `put` does the same with numbers handed over. */P,place,iA:iA.array as Float32Array,iB:iB.array as Float32Array,
   put(i:number,x:number,y:number,z:number,pitch:number,yaw:number,roll:number,size:number){P[0]=x;P[1]=y;P[2]=z;P[3]=pitch;P[4]=yaw;P[5]=roll;P[6]=size;place(i);},
   /** Upload and choose the shape; false = too far to be seen (nothing is uploaded or drawn). */
   show():boolean{const c=o.U.uCam.value;let d=1e9,x=0,y=0,z=0,k=0;for(let i=0;i<mesh.count;i++){const j=i*16;d=Math.min(d,len(M[j+12]-c.x,M[j+13]-c.y,M[j+14]-c.z)-o.r);x+=M[j+12];y+=M[j+13];z+=M[j+14];}x/=mesh.count;y/=mesh.count;z/=mesh.count;
@@ -155,11 +155,29 @@ export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U
   dispose(){mesh.dispose();for(const g of [near,far])untwin(g,['iA','iB']);o.material.dispose();}};}
 
 /** A swimmer that turns towards a place no faster than its body allows, leans into the turn and keeps off sand and surface. */
-export type Mover={x:number;y:number;z:number;yaw:number;pitch:number;roll:number;turn:number;speed:number};
-export const mover=(x:number,y:number,z:number,yaw=0):Mover=>({x,y,z,yaw,pitch:0,roll:0,turn:0,speed:0});
-export function steer(s:Mover,tx:number,ty:number,tz:number,speed:number,rate:number,lean:number,dt:number){
- const dx=tx-s.x,dz=tz-s.z,l=len(dx,dz),want=clamp(wrap(Math.atan2(dx,dz)-s.yaw)*1.4,-rate,rate);s.turn+=(want-s.turn)*(1-Math.exp(-dt*1.8));s.yaw=wrap(s.yaw+s.turn*dt);
- s.pitch+=(clamp(Math.atan2(ty-s.y,Math.max(l,1.5)),-.65,.65)-s.pitch)*(1-Math.exp(-dt*1.1));s.roll+=(-s.turn*lean-s.roll)*(1-Math.exp(-dt*2));s.speed+=(speed-s.speed)*(1-Math.exp(-dt*1.2));
+export type Mover={x:number;y:number;z:number;yaw:number;pitch:number;roll:number;turn:number;speed:number;/** Where it last asked for the floor, and what it heard (`sound`). */fx:number;fz:number;fy:number};
+export const mover=(x:number,y:number,z:number,yaw=0):Mover=>({x,y,z,yaw,pitch:0,roll:0,turn:0,speed:0,fx:1e9,fz:0,fy:-1e3});
+/** Its first place: over the floor that is there, even when its round leads over a hill. */
+export function wake(m:Mover,floor:(x:number,z:number)=>number,room:number):Mover{const y=floor(m.x,m.z)+room;if(m.y<y)m.y=Math.min(-.6,y);return m;}
+/** One step towards a place: to x, y, z, how fast, how quickly it turns, how far it leans, dt. Numbers lie in TO, not in the call: seven handed over would be wrapped up and thrown away in every picture. */
+export const TO=new Float64Array(7);
+export function steer(s:Mover,tx:number,ty:number,tz:number,speed:number,rate:number,lean:number,dt:number){TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=speed;TO[4]=rate;TO[5]=lean;TO[6]=dt;go(s);}
+export function go(s:Mover){const rate=TO[4],dt=TO[6];
+ const dx=TO[0]-s.x,dz=TO[2]-s.z,l=Math.sqrt(dx*dx+dz*dz),want=clamp(wrap(Math.atan2(dx,dz)-s.yaw)*1.4,-rate,rate);s.turn+=(want-s.turn)*(1-Math.exp(-dt*1.8));s.yaw=wrap(s.yaw+s.turn*dt);
+ s.pitch+=(clamp(Math.atan2(TO[1]-s.y,Math.max(l,1.5)),-.65,.65)-s.pitch)*(1-Math.exp(-dt*1.1));s.roll+=(-s.turn*TO[5]-s.roll)*(1-Math.exp(-dt*2));s.speed+=(TO[3]-s.speed)*(1-Math.exp(-dt*1.2));
  const c=Math.cos(s.pitch);s.x+=Math.sin(s.yaw)*c*s.speed*dt;s.z+=Math.cos(s.yaw)*c*s.speed*dt;s.y+=Math.sin(s.pitch)*s.speed*dt;}
+/** The floor under it, into `fy`: asked again every 15 cm (sooner where it is close), not in every picture. ahead = and so many metres before its nose, whichever is higher: a long animal goes up before the slope does. */
+export function sound(s:{x:number;y:number;z:number;yaw?:number;fx:number;fz:number;fy:number},floor:(x:number,z:number)=>number,ahead=0){const a=s.x-s.fx,b=s.z-s.fz;if(a*a+b*b>(s.y-s.fy<.8?.0025:.0225)){s.fx=s.x;s.fz=s.z;s.fy=floor(s.x,s.z);if(ahead){const w=s.yaw??0,g=floor(s.x+Math.sin(w)*ahead,s.z+Math.cos(w)*ahead);if(g>s.fy)s.fy=g;}}}
+/** The way out of the Current (BANK) and how much it matters here: 0 = it is far, 1 = no nearer. A large one bends its way with it, and `ashore` keeps it out for certain. */
+export const BANK={x:0,z:0,over:0,wet:0};
+export function bank(o:LifeOptions,s:{x:number;z:number}){BANK.over=BANK.wet=0;if(!o.off)return;const c=o.clear??11,x=s.x,z=s.z,d=o.off(x,z);if(d>c+7)return;const a=o.off(x+1,z)-o.off(x-1,z),b=o.off(x,z+1)-o.off(x,z-1),l=Math.sqrt(a*a+b*b)||1;BANK.x=a/l;BANK.z=b/l;BANK.over=c-d;BANK.wet=clamp(1-(d-c)/7,0,1);}
+/** After its step: what is still too near the Current goes back out, a little each picture. */
+export function ashore(s:{x:number;z:number},dt:number){if(BANK.over>0){const k=BANK.over*Math.min(1,dt*4);s.x+=BANK.x*k;s.z+=BANK.z*k;}}
+/** Never through stone: out of the round things near its home, softly; r = how much room it needs. */
+export function past(s:{x:number;y:number;z:number},rocks:readonly number[]|undefined,r:number,dt:number){if(rocks)for(let i=0;i<rocks.length;i+=4){const dx=s.x-rocks[i],dy=s.y-rocks[i+1],dz=s.z-rocks[i+2],R=rocks[i+3]+r,q=dx*dx+dy*dy+dz*dz;if(q>=R*R||q<1e-6)continue;const d=Math.sqrt(q),k=(R/d-1)*Math.min(1,dt*6);s.x+=dx*k;s.y+=dy*k;s.z+=dz*k;}}
+/** Two of a kind keep r metres between them, each giving way by half. */
+export function apart(a:{x:number;y:number;z:number},b:{x:number;y:number;z:number},r:number,dt:number){const x=a.x-b.x,y=a.y-b.y,z=a.z-b.z,q=x*x+y*y+z*z;if(q>=r*r)return;const l=Math.sqrt(x*x+z*z),k=(r-Math.sqrt(q))*Math.min(1,dt*3)*.5,ux=l>.01?x/l:1,uz=l>.01?z/l:0;a.x+=ux*k;a.z+=uz*k;b.x-=ux*k;b.z-=uz*k;}
+/** The same as `aside`, worked out from where you are. */
+export function yieldTo(s:{x:number;y:number;z:number},p:Who,r:number,dt:number){const x=p.x-s.x,y=p.y-s.y,z=p.z-s.z,q=x*x+y*y+z*z;if(q<r*r&&q>1e-4){const d=Math.sqrt(q),k=(r-d)*Math.min(1,dt*5)/d;s.x-=x*k;s.y-=y*k*.6;s.z-=z*k;}}
 /** Never through the swimmer: closer than r it is eased aside. dx, dy, dz = from it to them, d = how far. */
-export function aside(s:Mover,dx:number,dy:number,dz:number,d:number,r:number,dt:number){if(d<r&&d>.01){const k=(r-d)*Math.min(1,dt*5)/d;s.x-=dx*k;s.y-=dy*k*.6;s.z-=dz*k;}}
+export function aside(s:{x:number;y:number;z:number},dx:number,dy:number,dz:number,d:number,r:number,dt:number){if(d<r&&d>.01){const k=(r-d)*Math.min(1,dt*5)/d;s.x-=dx*k;s.y-=dy*k*.6;s.z-=dz*k;}}

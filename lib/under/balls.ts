@@ -25,16 +25,17 @@ export function createBalls(U:WaterUniforms,lost:readonly {x:number;y:number;z:n
  if(vK<-.75)c=mix(vec3(.62,.33,.14),vec3(.22,.10,.04),(1.-smoothstep(.010,.030,min(fract(l.x*3.+.5),1.-fract(l.x*3.+.5))))+seam*.25);
  if(vK==0.){float mo=smoothstep(.42,.55,texture2D(uTex,l.xz*.5+vP.xz*.07).g+.18*n.y);c=mix(c,vec3(.20,.52,.40),mo*.65);}
  vec3 o=lightUp(c,n,vP,.75+.25*n.y);vec3 v=normalize(uCam-vP);o+=max(vK,0.)*(c*.40+vec3(1.,.80,.32)*pow(1.-max(0.,dot(n,v)),2.2)*.95);gl_FragColor=vec4(inWater(o,vP),1.);${FINISH}}`});
- const e=new T.Mesh(g,m);e.frustumCulled=false;e.name='under-balls';const group=new T.Group();group.add(e);const taken=lost.map(()=>-1),at0=lost.map(b=>({...b}));
+ const e=new T.Mesh(g,m);e.frustumCulled=false;e.name='under-balls';const group=new T.Group();group.add(e);
+ /* your own is always close to the lens: a round one of its own; the others rest while none of them is near */const mg=new T.InstancedBufferGeometry(),fine=new T.IcosahedronGeometry(1,7),mB=new Float32Array([0,-99,0,0]),mQ=new Float32Array([0,0,0,-.5]),MA=new T.InstancedBufferAttribute(mB,4),MQ=new T.InstancedBufferAttribute(mQ,4);mg.setAttribute('position',fine.getAttribute('position'));mg.setAttribute('iB',MA);mg.setAttribute('iQ',MQ);mg.instanceCount=1;const mine=new T.Mesh(mg,m);mine.frustumCulled=false;mine.name='under-ball-own';group.add(mine);const taken=lost.map(()=>-1),at0=lost.map(b=>({...b}));
  return{group,material:m,shape:ball.getAttribute('position'),
   /** On the floor as it is known now. */
   settle(l:readonly {x:number;y:number;z:number}[]){l.forEach((b,i)=>{at0[i].y=b.y;if(taken[i]<0)iB[(i+L0)*4+1]=b.y;});old.forEach((b,i)=>{iB[(i+lost.length+L0)*4+1]=floor(b[0],b[1])+b[2]*.62;});A.needsUpdate=true;},
   /** Your own ball: rolling the way it goes. */
-  own(x:number,y:number,z:number,r:number,yaw:number,turn:number){const k=own*4;iB[k]=x;iB[k+1]=y;iB[k+2]=z;iB[k+3]=r;iQ[k]=yaw;iQ[k+1]=turn%6.283185;A.needsUpdate=Q.needsUpdate=true;},
+  own(x:number,y:number,z:number,r:number,yaw:number,turn:number){mB[0]=x;mB[1]=y;mB[2]=z;mB[3]=r;mQ[0]=yaw;mQ[1]=turn%6.283185;MA.needsUpdate=MQ.needsUpdate=true;},
   /** One training ball: where, how big, turned how; `held` = on the submarine. */
   deep(i:number,x:number,y:number,z:number,r:number,held:boolean,yaw=0){const k=(n1+i)*4;iB[k]=x;iB[k+1]=y;iB[k+2]=z;iB[k+3]=r;if(held){iQ[k]=yaw+i*1.3;iQ[k+1]=.5+i;iQ[k+3]=-.6;}A.needsUpdate=true;if(held)Q.needsUpdate=true;},
   /** The far ones cost nothing until one is near. */
-  deepOn(on:boolean,home=true){g.instanceCount=on?n:home?n1:1;},
+  deepOn(on:boolean,home=true){g.instanceCount=on?n:home?n1:0;e.visible=on||home;},
   at:(i:number)=>at0[i],near:(i:number,p:{x:number;y:number;z:number})=>taken[i]>=0?1e9:Math.hypot(p.x-at0[i].x,p.y-at0[i].y,p.z-at0[i].z),take(i:number){taken[i]=0;},/** It was found on an earlier dive. */had(i:number){taken[i]=9;},
   frame(t:number,dt:number,d:{x:number;y:number;z:number}){void t;let ch=false;for(let i=0;i<taken.length;i++)if(taken[i]>=0&&taken[i]<1.2){taken[i]+=dt;const u=Math.min(1,taken[i]/1.1),k=u*u,o=(i+L0)*4;iB[o]=at0[i].x+(d.x-at0[i].x)*k;iB[o+1]=at0[i].y+(d.y+.3-at0[i].y)*k+1.4*Math.sin(Math.PI*u);iB[o+2]=at0[i].z+(d.z-at0[i].z)*k;iB[o+3]=.36*(1-u*u*u);ch=true;}if(ch)A.needsUpdate=true;},
-  dispose(){g.dispose();ball.dispose();m.dispose();}};}
+  dispose(){g.dispose();mg.dispose();ball.dispose();fine.dispose();m.dispose();}};}

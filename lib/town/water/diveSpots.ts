@@ -258,7 +258,7 @@ export const DIVE_SPOTS:readonly DiveSpot[]=withBalls([
   floor:{kind:'ring',cx:0,cz:-3,rx:12,rz:10,yaw:.4,bend:0,rim:4.6,crest:2,seed:7.1},
   theme:{id:'sea-turtle-pool',water:'#2b93a2',fog:[11,38],...BASE,sand:['#e0d0a6','#f6ecc8'],coral:['#4fc7b0','#9de0c8','#f2c14e','#ff9f5a'],light:['#d2fbff','#f0e0b0',3.1],
    mix:{coral:.7,fans:.6,anemones:.8,kelp:.4,grass:.9},fish:['turtle','yellow-tang','anthias','parrotfish'],signature:'turtles',
-   tagline:'A calm sandy pool where sea turtles swim laps.'},
+   tagline:'A calm green pool where sea turtles swim laps.'},
   lesson:'Pace yourself: turtles swim far by never rushing. Save your energy for when the game needs it.',
   story:'Island story: the turtles here swim laps of the pool every morning, like a team’s warm-up.',
   finds:[

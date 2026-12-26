@@ -108,11 +108,14 @@ const DEPTH:Record<AreaId,(x:number,z:number,d:number)=>number>={
   let up=0;for(const [a,b,t,w,f] of MOUNTS){const k=stand(x,z,a,b,w,f,a+b);if(k>0)up=Math.max(up,over(y+1.5*hills(x,z,14,515),t,3)*k);}return y-up;}
 };
 /** The ground a landmark or a hidden place stands on is level: metres round its middle that stay so. */
-const PADS=[...MARKS.filter(m=>m.kind!=='cave').map(m=>({x:m.x,z:m.z,r:m.kind==='ribs'||m.kind==='drill'||m.kind==='ship'?13:m.kind==='stack'?6*(m.s??1):m.kind==='anchor'?5:m.kind==='columns'||m.kind==='cup'?12:m.kind==='gate'?15:16})),...NOOKS.map(n=>({x:n.x,z:n.z,r:n.kind==='crown'?7:9}))] as {x:number;z:number;r:number;y?:number}[];
-/** Clearings between the reefs, with their own depth: the Eel Garden, the Nursery's meadow, the Sand Waves, the garden set by hand (seaFinds.ts, place.ts). */
-PADS.push({x:386,z:444,r:15,y:12},{x:-46,z:348,r:27,y:13},{x:186,z:-300,r:22,y:12},{x:126,z:380,r:19,y:13});
+const PADS=[...MARKS.filter(m=>m.kind!=='cave').map(m=>({x:m.x,z:m.z,r:m.kind==='ribs'||m.kind==='drill'||m.kind==='ship'?13:m.kind==='stack'?6*(m.s??1):m.kind==='anchor'?5:m.kind==='columns'||m.kind==='cup'?12:m.kind==='gate'?15:16})),...NOOKS.map(n=>({x:n.x,z:n.z,r:n.kind==='crown'?7:9}))] as {x:number;z:number;r:number}[];
+/** Clearings between the reefs, with ground of their own: the Eel Garden, the Nursery's hill, the Sand Waves, the garden set by hand (seaFinds.ts, place.ts), and a slope east of the Nursery. Each was a level disc in a skirt of 13 m, a
+ *  table with a hard edge (Dec 25 2026). Now it is a low hill with a wandering foot that runs out into the land round it over 30 m, and takes the walls there down with it. `y` = water over its middle, `fall` = how much deeper it is at its foot, `lean` = how it slopes, metres a metre (x, z). */
+const RISES:readonly {x:number;z:number;r:number;y:number;fall:number;lean?:readonly [number,number]}[]=[{x:386,z:444,r:15,y:10.8,fall:.6},{x:-46,z:348,r:22,y:10.6,fall:3.2},{x:186,z:-300,r:22,y:12,fall:.8},{x:126,z:380,r:18,y:9.6,fall:.7},{x:56,z:340,r:4,y:9.2,fall:0,lean:[-.24,-.03]}],SKIRT=30;
+/** Metres from the middle of a rise, as its wandering outline has it. */
+const outAt=(p:{x:number;z:number},x:number,z:number)=>{const dx=x-p.x,dz=z-p.z,a=Math.atan2(dz,dx);return Math.hypot(dx,dz)*(1+.13*Math.sin(2*a+p.x)+.08*Math.sin(3*a+p.z))+5*hills(x,z,23,631);};
 /** 0 = in one of those clearings (no corals crown their rims), 1 = away from them. */
-export const clearOf=(x:number,z:number)=>{let k=1;for(const p of PADS)if(p.y&&Math.abs(x-p.x)<p.r+14&&Math.abs(z-p.z)<p.r+14)k=Math.min(k,sm(p.r+2,p.r+13,Math.hypot(x-p.x,z-p.z)));return k;};
+export const clearOf=(x:number,z:number)=>{let k=1;for(const p of RISES)if(Math.abs(x-p.x)<p.r+34&&Math.abs(z-p.z)<p.r+34)k=Math.min(k,sm(p.r+4,p.r+20,outAt(p,x,z)));return k;};
 /** Where the painting seen from the air has a reef, the ground comes up under it: a hill from the deep, so that its corals lie where one sees them from above (from 200 m off the shore on the painting is open sea, and the deep stays deep). 0..1, as a smooth sheet over a net of 11 m. */
 const under=new Map<number,number>(),SHEET=11;
 const lift=(x:number,z:number)=>sm(.18,.90,sheet(x,z,SHEET,under,(a,b)=>sm(-13,-3,reefInside(a,b))));
@@ -122,7 +125,8 @@ function raw(x:number,z:number,d:number){const w=share(x,z).slice();let y=0;for(
 export const nearSea=(x:number,z:number)=>sm(-486,-424,x)*sm(1046,984,x)*sm(512,452,z);
 /** Metres of water at a point `d` metres off the shore. `shore` tells the distance for another point (a landmark's middle). */
 export function reliefAt(x:number,z:number,d:number,shore:(x:number,z:number)=>number){const b=beach(d);if(d<7)return b;let y=raw(x,z,d);/* the sea near the island, over which one flies most: the plan's reefs are hills from the deep, and the deep between them is not the abyss */const home=nearSea(x,z),seen=Math.max(home,sm(270,205,d));if(y>11&&seen>0){y-=over(y,28,6)*.58*seen;y-=over(y,17,6)*.94*lift(x,z)*seen;}
- for(let n=0;n<PADS.length;n++){const p=PADS[n],dx=x-p.x,dz=z-p.z;if(Math.abs(dx)>p.r+13||Math.abs(dz)>p.r+13)continue;const k=sm(p.r+13,p.r,Math.hypot(dx,dz));if(k<=0)continue;let l=level.get(n);if(l===undefined){l=p.y??0;if(!l)for(let q=0;q<9;q++){const X=p.x+(q?Math.cos(q*.785)*p.r*.7:0),Z=p.z+(q?Math.sin(q*.785)*p.r*.7:0);l+=raw(X,Z,shore(X,Z))/9;}level.set(n,l);}y+=(l-y)*k;}
+ for(let n=0;n<PADS.length;n++){const p=PADS[n],dx=x-p.x,dz=z-p.z;if(Math.abs(dx)>p.r+13||Math.abs(dz)>p.r+13)continue;const k=sm(p.r+13,p.r,Math.hypot(dx,dz));if(k<=0)continue;let l=level.get(n);if(l===undefined){l=0;for(let q=0;q<9;q++){const X=p.x+(q?Math.cos(q*.785)*p.r*.7:0),Z=p.z+(q?Math.sin(q*.785)*p.r*.7:0);l+=raw(X,Z,shore(X,Z))/9;}level.set(n,l);}y+=(l-y)*k;}
+ for(const p of RISES){const dx=x-p.x,dz=z-p.z;if(Math.abs(dx)>p.r+SKIRT+22||Math.abs(dz)>p.r+SKIRT+22)continue;const o=outAt(p,x,z),k=sm(p.r+SKIRT,p.r-4,o);if(k>0)y+=(p.y+p.fall*sm(0,p.r+12,o)+(p.lean?Math.max(-4.4,Math.min(4,dx*p.lean[0]+dz*p.lean[1])):0)+.55*hills(x,z,15,633)+.22*hills(x,z,6.5,634)-y)*k;}
  return b+(y-b)*sm(7,17,d);}
 
 // ---- Edges, tops and hollows: how much higher a place lies than the ground 12 m round it (m; under 0 in a hollow). Asked for every plant, so it is worked out once on a net of 4 m.

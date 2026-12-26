@@ -13,7 +13,7 @@ void main(){vec3 p=position;vec2 lean=uSlant*.07;/* narrow at the hole, wider on
 fragmentShader:/* glsl */`
 uniform vec3 uCam,uRayC,uUp;uniform float uTime,uRay;uniform sampler2D uTex;varying vec3 vP,vN;
 void main(){vec2 d=normalize(vP.xz-uCam.xz),n=normalize(vN.xz);float f=abs(dot(n,d)),L=distance(vP,uCam);f*=f;
- float s=.45+.95*smoothstep(.30,.70,texture2D(uTex,vN.xz*.33+uTime*vec2(.011,-.008)).g);
+ float s=.68+.56*smoothstep(.22,.78,texture2D(uTex,vN.xz*.33+uTime*vec2(.011,-.008)).g);
  f*=s*smoothstep(0.,.10,vN.y)*(1.-smoothstep(.44,.96,vN.y))*exp(-L*.030)*smoothstep(.8,4.5,L)*uRay;
  gl_FragColor=vec4(sqrt(max(vec3(0.),uRayC*.34+uUp*.42))*f*.62,1.);}`});
  const mesh=new T.Mesh(g,m);mesh.name='under-shafts';mesh.frustumCulled=false;mesh.renderOrder=6;mesh.visible=false;
