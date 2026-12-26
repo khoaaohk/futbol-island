@@ -18,7 +18,7 @@ export const SKY_BY:Record<Hour,{horizon:string;mid:string;zenith:string;near:st
 /** A colour as it is on screen (the island's sky writes screen colours). */
 const raw=(h:string)=>new T.Vector3(...[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255) as [number,number,number]),lin=(h:string)=>{const c=new T.Color(h);return new T.Vector3(c.r,c.g,c.b);};
 const TOPS=Object.fromEntries(HOURS.map(h=>{const s=SKY_BY[h];return[h,[raw(s.horizon),raw(s.mid),raw(s.zenith),lin(s.near),lin(s.far),lin(s.rim),lin(s.high),new T.Vector3(...s.disc),lin(s.horizon),lin(s.mid)]];})) as Record<Hour,T.Vector3[]>;
-/** The sea's top from the air, joined to the island: the island's own water of that hour (lib/graphics/seaSurfText.ts LOOK, as it looks from two metres up): near, far. */
+/** The sea's top from the air, joined to the island: the island's own water of that hour (lib/graphics/seaTone.ts SEA_LOOK, as it looks from two metres up): near, far. */
 export const TOP_BY:Record<Hour,readonly [string,string]>={day:['#16b0d2','#1488bd'],sunset:['#1f8a9b','#46658f'],night:['#125a88','#10245c']};
 const JOINED=Object.fromEntries(HOURS.map(h=>[h,TOPS[h].map((v,i)=>i===3||i===4?lin(TOP_BY[h][i-3]):v)])) as Record<Hour,T.Vector3[]>;
 /** The swell seen from below: [metres from crest to crest, half its height, the way it runs (degrees from south towards east, as SEA_LAYERS of lib/graphics/seaSurfText.ts: 28 and -14, so it is the same sea from above), metres a second].
@@ -40,7 +40,7 @@ function ceiling(){const {rings,round,near,far}=NET,P=new Float32Array((rings*ro
 const f4=(v:number)=>v.toFixed(5);
 /** xz -> height (z) and slope (xy). */
 const SWELL_GLSL=`vec3 swell(vec2 p,float t){vec3 o=vec3(0.);float s,w;${SWELL.map(([m,a,d,v])=>{const k=2*Math.PI/m,r=d*Math.PI/180,x=Math.sin(r)*k,z=Math.cos(r)*k;return`s=p.x*${f4(x)}+p.y*${f4(z)}-t*${f4(v*k)};w=.5+.5*sin(s);o+=vec3(vec2(${f4(x)},${f4(z)})*cos(s)*w,w*w)*${f4(2*a)};`;}).join('')}return o;}`;
-/** How bright the sky stands in the window (duckLight.ts MOOD sky). */
+/** How bright the sky stands in the window (the surf's own: duckLight.ts OWN sky). */
 const SKY_K:Record<Hour,number>={day:1.25,sunset:1.45,night:2.3};
 export function createSurface(U:WaterUniforms,rays:number,isle=false){const tops=isle?JOINED:TOPS;
  const group=new T.Group(),{net,low}=ceiling(),plane=new T.PlaneGeometry(1,1);plane.rotateX(-Math.PI/2);

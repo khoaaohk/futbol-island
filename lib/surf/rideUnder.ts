@@ -56,7 +56,7 @@ export function throughWater(x:number,y:number,z:number,deep:number,lens:{x:numb
 
 export function createUnder(world:SurfWorld,surfer:ReturnType<typeof createSurfer>,rigRoot:T.Object3D,friends:Friends,seaNow?:()=>Sea){
  let sea:Record<string,{value:unknown}>={};world.scene.traverse(m=>{const u=((m as T.Mesh).material as T.ShaderMaterial|undefined)?.uniforms;if(u?.uShallow&&u.uBig)sea=u;});
- const tone=new T.Color(),shared={wetTime:{value:0},wetTone:{value:tone},wetSun:{value:(sea.uSunCol?.value as T.Color)??new T.Color()},wetFoam:{value:(sea.uFoam?.value as T.Color)??new T.Color()}};
+ const tone=new T.Color(),far=new T.Color(),shared={wetTime:{value:0},wetTone:{value:tone},wetSun:{value:(sea.uSunCol?.value as T.Color)??new T.Color()},wetFoam:{value:(sea.uFoam?.value as T.Color)??new T.Color()}};
  const uniforms=(n:number):Uniforms=>({...shared,wetPlane:{value:Array.from({length:n},()=>new T.Vector4(0,1,0,0))},wetBoard:{value:Array.from({length:n},()=>new T.Vector4())},wetNose:{value:Array.from({length:n},()=>new T.Vector4(1,0,0,0))},wetK:{value:new Array(n).fill(0)}});
  const mine=uniforms(1),theirs=uniforms(PLANES),made:T.Mesh[]=[],own:T.Material[]=[];
  const again=(of:T.Object3D|undefined)=>{if(!of)return null;const from=of as T.Mesh,mat=wetSkin(from.material as T.MeshStandardMaterial,mine,1),m=new T.Mesh(beanFarGeometry(from.geometry)??from.geometry,mat);m.name=from.name+'-wet';m.matrixAutoUpdate=false;m.matrix.copy(from.matrix);m.frustumCulled=false;m.renderOrder=14;m.visible=false;from.parent!.add(m);made.push(m);own.push(mat);return m;};
@@ -80,7 +80,7 @@ export function createUnder(world:SurfWorld,surfer:ReturnType<typeof createSurfe
   /** Call before the friends are drawn. The stand-in, or null: then you are drawn by yourself. */
   together(S:State,M:Mates,eyes:boolean){joined=(S.phase==='sit'||S.phase==='paddle')&&!eyes&&world.tier<2&&M.all.some(m=>m.seen>0);for(const m of source)m.layers.mask=joined?0:1;if(!joined)return null;updateRigMatrices(rigRoot);with_.matrix.copy(rigRoot.matrixWorld);back.copy(rigRoot.matrixWorld).invert();stand.forEach((c,i)=>{c.geometry=source[i].geometry;c.material=source[i].material;c.visible=source[i].visible;c.matrix.multiplyMatrices(back,source[i].matrixWorld);});return with_;},
   update(S:State,M:Mates,dt:number,lens:T.Vector3){
-   clock=(clock+dt)%600;shared.wetTime.value=clock;const c=sea.uShallow?.value as T.Color|undefined,b=sea.uBody?.value as T.Color|undefined;if(c&&b)tone.copy(c).lerp(b,.35).multiplyScalar(.8);
+   clock=(clock+dt)%600;shared.wetTime.value=clock;/* what is under water fades into the water it is seen through: the flat sea's (surfLight.ts isleWater), not the wave's */const c=sea.uIsle?.value as T.Vector3[]|undefined;if(c)tone.setRGB(c[0].x,c[0].y,c[0].z).lerp(far.setRGB(c[1].x,c[1].y,c[1].z),.35).multiplyScalar(.8);
    // down in the water: while you wait and paddle, after a fall up to the waist; on a slope that is the slope's own plane
    const N=S.normal,P=S.pos,want=(S.phase==='sit'||S.phase==='paddle'||S.phase==='back'||S.phase==='kickout'&&S.pt>.6)&&N.y>.8?1:0;k=S.phase==='duck'?0:Math.max(0,Math.min(1,k+(want?dt*4:-dt*7)));
    const p=mine.wetPlane.value[0];p.set(N.x,N.y,N.z,N.x*P.x+N.y*P.y+N.z*P.z);const k_=S.phase==='back'?k:k*calm_(P,N);mine.wetK.value[0]=k_;mine.wetBoard.value[0].set(P.x,P.y,P.z,S.phase==='back'?0:1);mine.wetNose.value[0].set(S.nose.x,S.nose.y,S.nose.z,0);const on=k_>.01;

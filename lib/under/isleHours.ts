@@ -1,6 +1,6 @@
 /**
  * What the island itself shows at each hour: its sky (`low` = the horizon, `mid`, `zenith`: comicSky.ts COMIC_SKY, islandLighting.ts), its sun or moon, the colour of its shade
- * (islandLighting.ts `upper`), its sea (seaSurfText.ts LOOK, the surf's surfLight.ts). Everything you see below in the big sea is mixed out of these (lib/under/water.ts):
+ * (islandLighting.ts `upper`), its sea (lib/graphics/seaTone.ts SEA_LOOK, the surf's surfLight.ts). Everything you see below in the big sea is mixed out of these (lib/under/water.ts):
  * change an hour here and it changes down there too. It lies here, with the sea, and not beside SEA_HOURS: that file is part of the island's first download. Written down once more because the island's files load with the island; tests/under-isle.cjs holds every number against its original.
  */
 export const ISLE_HOURS={
