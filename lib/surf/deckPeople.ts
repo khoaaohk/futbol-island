@@ -54,21 +54,21 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
    if(!still.matches){const w=id==='surf-ziggy'?3.4:1.5;for(let i=0;i<2;i++){const a=Math.sin(t*w+i*Math.PI*(id==='surf-ziggy'?1:.82));e.seat.legs[i].z=r.legs[i].z+a*swing;e.seat.legs[i].y=r.legs[i].y+(1-Math.cos(a))*swing*.6;}e.seat.torsoPitch=r.torsoPitch+Math.sin(t*1.1+swing*9)*.018;}
    e.seatHeld=0;eyes(e,p,DECK_SPOTS[id].yaw,swing*30,still.matches?1:dt);}}
  // --- the drill
- let phase:'off'|'in'|'ready'|'run'|'won'|'fell'|'out'='off',u=0,hud:DrillHud|null=null,game:Balance|null=null,level=1,after=0,seed=Date.now()%9973,from={x:0,z:0},fromYaw=0,gone=false,starting=false,css:HTMLStyleElement|null=null,wins=0,tilt=0,sink=0;
+ let phase:'off'|'in'|'ready'|'run'|'won'|'fell'|'out'='off',u=0,hud:DrillHud|null=null,game:Balance|null=null,level=1,after=0,seed=Date.now()%9973,from={x:0,z:0},fromYaw=0,gone=false,starting=false,quit=false,css:HTMLStyleElement|null=null,wins=0,tilt=0,sink=0;
  const pose=createTrickPose(),view={p:new T.Vector3(),look:new T.Vector3()},cam=new T.PerspectiveCamera(),hand={v:0},rnd=(l:readonly string[],n:number)=>l[n%l.length];let falls=0;
  type Hud=typeof import('../../components/surf/DeckDrill');let hudCode:Promise<Hud|null>|null=null;const fetchHud=()=>hudCode??=import('../../components/surf/DeckDrill').then(m=>m,()=>{hudCode=null;return null;});
  async function start(){if(phase!=='off'||starting||gone||!ports.sea)return;starting=true;const m=await fetchHud();starting=false;if(gone||!m)return;
-  const at=ports.sea.at,body=ports.people?.()[0];from={x:at.x,z:at.z};fromYaw=body?.rotation.y??0;phase='in';u=0;slot.i=1;ports.onOpen();level=1;wins=0;sink=0;hand.v=0;
+  const at=ports.sea.at,body=ports.people?.()[0];from={x:at.x,z:at.z};fromYaw=body?.rotation.y??0;phase='in';u=0;quit=false;slot.i=1;ports.onOpen();level=1;wins=0;sink=0;hand.v=0;
   document.querySelector('.town-app')?.classList.add('room-inpage-inside');css=document.createElement('style');css.textContent='.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]),.town-app.room-inpage-inside>:not(.town-scene):not([data-room-layer]) *{visibility:hidden!important}';document.head.appendChild(css);
   hud=m.mountDrill({hold:HOLD,push:v=>{hand.v=v;if(v&&phase==='ready')begin();},again,leave,lines:DRILL_LINES});hud.show('in');ports.sea.wake();}
  function begin(){game=createBalance(++seed,level);game.tilt=tilt;phase='run';after=0;hud?.show('run');}
  function again(){if(phase!=='won'&&phase!=='fell')return;hand.v=0;game=null;phase='ready';after=0;hud?.show('ready');}
- function leave(){if(phase==='off'||phase==='out')return;phase='out';u=1;hand.v=0;slot.i=false;hud?.close();hud=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');css?.remove();css=null;}
+ function leave(){if(phase==='off'||phase==='out')return;if(phase==='in'&&!gone){quit=true;/* Done on the way in: answered as soon as you stand there */return;}from={x:ports.sea!.at.x,z:ports.sea!.at.z};phase='out';u=1;hand.v=0;slot.i=false;hud?.close();hud=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');css?.remove();css=null;}
  function end(kind:'won'|'fell'){phase=kind;after=0;tapHaptic();
   if(kind==='fell'){hud?.show('fell',rnd(DRILL_LINES.fell,falls++));return;}
   wins++;if(level<LEVELS)level++;cheer=2.2;npcs.react(VASCO,EMOTE.Cheer,still.matches);const line=rnd(DRILL_LINES.won,wins+seed-1);hud?.show('won',line);void coins.pay('explore',DRILL_REWARD_ID,'Ten seconds on the balance board').then(n=>{if(n>0)hud?.paid(n);});}
  /** After Town has placed the player and the camera, before the picture. */
- function drill(dt:number){const sea=ports.sea!,body=ports.people?.()[0],cut=still.matches;if(phase==='in'){u=Math.min(1,u+(hud?dt/(cut?.01:.75):0));if(u>=1){phase='ready';hud?.show('ready');}}else if(phase==='out'){u=Math.max(0,u-dt/(cut?.01:.55));if(u<=0){phase='off';slot.t=undefined;return;}}
+ function drill(dt:number){const sea=ports.sea!,body=ports.people?.()[0],cut=still.matches;if(phase==='in'){u=Math.min(1,u+(hud?dt/(cut?.01:.75):0));if(u>=1){phase='ready';hud?.show('ready');if(quit)leave();}}else if(phase==='out'){u=Math.max(0,u-dt/(cut?.01:.55));if(u<=0){phase='off';slot.t=undefined;return;}}
   after+=dt;const w=smooth(u);
   /* the board under your feet */
   if(phase==='run'&&game){stepBalance(game,dt,hand.v);tilt=game.tilt;hud?.set(tilt,game.held);if(game.phase!=='run')end(game.phase);}
@@ -79,8 +79,8 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
   if(body){const s=body.scale.y||1,up=w*(1-sink),bx=POINT.x+BOARD_SPOT.x,bz=POINT.z+BOARD_SPOT.z,sin=Math.sin(BOARD_SPOT.yaw),cos=Math.cos(BOARD_SPOT.yaw);
    boardPose(pose,phase==='fell'?tilt*(1-sink):tilt,PLANK.top*up/s,1/s,phase==='won'&&!cut?smooth(Math.min(after*4,(2-after)*2)):0);pose.w=phase==='fell'?1-.55*sink:w*(phase==='out'?1-sink:1);slot.t=pose;
    /* on the way: from where you stood to the board; after a fall one step to the low side; at the end one step to the front, where nothing stands */
-   const fall=phase==='fell'?sink*.8*Math.sign(tilt||1):0,x=phase==='out'?bx+sin*1.15*(1-w):from.x+(bx-from.x)*w+cos*fall,z=phase==='out'?bz+cos*1.15*(1-w):from.z+(bz-from.z)*w-sin*fall;
-   for(const q of [sea.at,sea.prev,sea.seen]){q.x=x;q.z=z;}sea.v.x=sea.v.z=0;body.position.x=x;body.position.z=z;body.rotation.y=phase==='out'?BOARD_SPOT.yaw:fromYaw+wrap(BOARD_SPOT.yaw-fromYaw)*w;}
+   const fall=phase==='fell'?sink*.7*Math.sign(tilt||1):0,out=phase==='out',x=out?from.x+(bx+sin*1.15-from.x)*(1-w):from.x+(bx-from.x)*w+cos*fall,z=out?from.z+(bz+cos*1.15-from.z)*(1-w):from.z+(bz-from.z)*w-sin*fall;
+   for(const q of [sea.at,sea.prev,sea.seen]){q.x=x;q.z=z;}sea.v.x=sea.v.z=0;body.position.x=x;body.position.z=z;body.rotation.y=out?BOARD_SPOT.yaw:fromYaw+wrap(BOARD_SPOT.yaw-fromYaw)*w;}
   const c=ports.camera;drillView(c.aspect,view);cam.position.copy(view.p);cam.lookAt(view.look);c.position.lerp(view.p,w);c.quaternion.slerp(cam.quaternion,w);sea.wake();}
  return {
   /** Every picture while you are near the deck (islandPlace.ts). `true` = you are on the board: no prompt now. */

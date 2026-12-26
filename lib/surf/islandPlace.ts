@@ -25,7 +25,7 @@ import {BOARD_SPOT} from './deckSpots';
 import type {DeckPeople} from './deckPeople';
 
 /** The Surf button stands beside you, not on your head. */
-const PILL={x:SPOTS.gate.x+2.1,z:SPOTS.gate.z} as const;
+const PILL={x:SPOTS.gate.x+2.1,z:SPOTS.gate.z} as const,BOARD_PILL={x:BOARD_SPOT.x+2.5,z:BOARD_SPOT.z} as const;
 const CHECK_MS=250,/** m from the deck: its people are fetched and made, before they can be seen (72 m on a phone, 96 m) */PEOPLE=190,/** ... and this near they live (every picture) */LIVE=110,/** m from the free balance board */BOARD_NEAR=1.7,SEE=370,/** m round a pill's spot */REACH=4.2,SEA_Y=-.43,/** m */FLYER_SHORT=46,/** the arrival camera looks this way (Town: from x + 18, z + 30) */FLYER_X=.51,FLYER_Z=.86;
 /** Where a deck point is in the world. */
 export const deckToWorld=(x:number,z:number)=>({x:POINT.x+x,z:POINT.z+z});
@@ -91,7 +91,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
   if(!standing||!c.canEnter||busy){surf&&c.hide(surf,!opening);board&&c.hide(board,true);return null;}
   surf??=pill(c,'data-surf-go','Surf','Surf at The Point',()=>void enter());
   const lx=c.x-POINT.x,lz=c.z-POINT.z,dg=Math.hypot(lx-SPOTS.gate.x,lz-SPOTS.gate.z),db=people?.ready?Math.hypot(lx-BOARD_SPOT.x,lz-BOARD_SPOT.z):99,key=dg<REACH?'surf:gate':db<BOARD_NEAR?'surf:board':null;
-  if(db<BOARD_NEAR)board??=pill(c,'data-surf-board','Balance','Balance on the board for ten seconds',()=>void people?.start());show(c,board,key==='surf:board'&&c.focusKey===key,BOARD_SPOT,1.95);
+  if(db<BOARD_NEAR)board??=pill(c,'data-surf-board','Balance','Balance on the board for ten seconds',()=>void people?.start());show(c,board,key==='surf:board'&&c.focusKey===key,BOARD_PILL,1.25);
   show(c,surf,opening||key==='surf:gate'&&c.focusKey===key,PILL,1.25);if(key==='surf:gate'&&!opening)label();
   return key?{key,distance:key==='surf:gate'?dg:db}:null;};
  const hook={get load(){return load;},get room(){return room;},get people(){return people;},enter,marks,fetchGame,ready};(window as unknown as {__surfIsle?:unknown}).__surfIsle=hook;
