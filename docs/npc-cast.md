@@ -409,13 +409,13 @@ Owner: "also ad npcs to the surf platform to teach about surfing and how it rela
 
 ### Sources (read December 25, 2026)
 
-- several sports: fewer injuries, less stress and burn-out; choosing one sport can wait until late in the teens: [American Academy of Pediatrics, clinical report “Sports Specialization and Intensive Training in Young Athletes” (2016)](https://publications.aap.org/pediatrics/article-pdf/doi/10.1542/peds.2016-2148/1344770/peds_20162148.pdf)
+- several sports: fewer injuries, less stress and burn-out; choosing one sport can wait until late in the teens: [American Academy of Pediatrics, clinical report “Sports Specialization and Intensive Training in Young Athletes” (2016), as told by Contemporary Pediatrics](https://contemporarypediatrics.com/view/how-sports-specialization-can-hurt)
 - rest days: 1 to 2 a week, at least 2 to 3 months off in the year; a variety of sports; fun is the first reason to play: [American Academy of Pediatrics, HealthyChildren.org, “Burnout in Young Athletes: How to Keep the Fun in Sports”](https://www.healthychildren.org/English/health-issues/injuries-emergencies/sports-injuries/Pages/Too-Much-Too-Soon-Overtraining.aspx)
 - one-leg balance is part of the football warm-up; the teams who did it had fewer injuries overall: [Soligard and others, BMJ 2008, cluster randomised trial with girls’ teams](https://pmc.ncbi.nlm.nih.gov/articles/PMC2600961)
 - Ellyse Perry: World Cups for Australia in football and cricket: [Australian Institute of Sport, speaker page](https://www.ausport.gov.au/events/2026-tid-conference/presenters/ellyse-perry)
 - Erling Haaland: handball, athletics and cross-country skiing as a boy: [GOAL, facts about Erling Haaland (his father in Dagbladet); The Wall Street Journal via To Vima](https://www.goal.com/en/lists/15-fun-facts-about-erling-haaland/bltafd1c3ba5da62deb)
 - Abby Wambach: reading the ball in the air, from rebounds in basketball: [Sports Illustrated, June 3 2015](https://www.si.com/soccer/2015/06/03/abby-wambach-usa-womens-world-cup-uswnt)
-- Sam Kerr: Australian football until she was twelve: [Australian of the Year Awards; ESPN, “Which Aussie rules football”](https://australianoftheyear.org.au/recipients/samantha-kerr)
+- Sam Kerr: Australian football until she was twelve: [Football Australia, matildas.com.au: “I played with the boys until I was 12”](https://matildas.com.au/news/i-had-a-black-eye-and-bloody-lip-dad-couldnt-watch-me-get-roughed-anymore)
 - Duke Kahanamoku: Olympic swimming gold, spread surfing: [Team USA Hall of Fame](https://www.teamusa.com/hall-of-fame/hall-of-fame-members/duke-kahanamoku)
 - heʻe nalu: everyone surfed, young and old, chiefs and commoners: [Kumukahi, Kamehameha Schools](https://kumukahi.org/units/na-kanaka/mauli-ola/hee-nalu)
 - sets of waves: 3 to 15 or more, the small ones lead, the largest in the middle, the number is chance: [Scientific American, a meteorologist of the National Weather Service](https://www.scientificamerican.com/article/why-do-waves-always-break)
@@ -423,4 +423,4 @@ Owner: "also ad npcs to the surf platform to teach about surfing and how it rela
 - currents: stay calm, float, hand up and shout, never straight against it, along the beach, between the flags: [Met Office with the RNLI, “Understanding rip currents”](https://weather.metoffice.gov.uk/warnings-and-advice/seasonal-advice/travel/out-and-about/understanding-rip-currents)
 - slow breathing: in through the nose, out through the mouth, counting to five: [NHS, breathing exercises for stress](https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/)
 - falling off a board: to the side, away from it, arms over the head: [Rapture Surfcamps, “How to fall safely while surfing”](https://www.rapturecamps.com/learn-to-surf/surf-fundamentals/falling-safely)
-- regular, goofy, switch: [Red Bull, “Regular vs goofy”](https://www.redbull.com/us-en/regular-vs-goofy)
+- regular, goofy, neither better; switch comes later: [Rapture Surfcamps, “Surf stance”](https://www.rapturecamps.com/learn-to-surf/surf-fundamentals/stance)
