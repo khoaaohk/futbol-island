@@ -1,6 +1,6 @@
 /** Two that live on the floor, one program: the reef lobster with its long feelers, that walks forward and leaves backward, and starfish in six colours, a handful to a draw.
  *  Football idea, lobster: back-pedal with your face to the ball; only when it gets tight, one quick burst to get away. Starfish: five arms, one body, like a five-a-side team that opens out and closes together. */
-import {ball,both,build,clamp,col,ease,hash,herd,len,lifeMaterial,loft,once,past,spread,through,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {aside,ball,build,clamp,col,ease,go,hash,herd,len,lifeMaterial,loft,once,past,spread,through,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis: the shield, then the tail. */
 const SHIELD=[[.176,.003,.004,.004,1,.098],[.150,.012,.010,.012,1,.092],[.118,.030,.026,.028,1,.080],[.075,.043,.040,.038,1,.074],[.020,.050,.049,.042,1,.071],[-.040,.051,.050,.042,1,.070],[-.085,.046,.045,.038,1,.069],[-.108,.034,.034,.030,1,.068]] as const;
 const TAIL=[[-.088,.040,.040,.032,1,.068],[-.110,.044,.043,.034,1,.067],[-.150,.043,.042,.033,1,.064],[-.195,.040,.039,.031,1,.059],[-.240,.036,.035,.028,1,.053],[-.280,.031,.030,.024,1,.046],[-.306,.022,.020,.018,1,.041],[-.312,.006,.008,.008,1,.040]] as const;
@@ -26,7 +26,7 @@ export function lobsterModel(){const n=SHIELD.length-1,m=TAIL.length-1,p:Patch[]
   p.push(limb(3,x([[.018,.098,.122],[.026,.112,.128],[.031,.121,.131]]),[[.0062,.0062],[.0055,.0055],[.0060,.0060]],2,5),ball(4,[.033*s,.128,.133],[.0155,.0165,.0160],6,10,0,[.026*s,.108,.124]));}
  return build(p);}
 /** The star: a round middle and five arms, puffed up like a cushion. a = metres out, b = 0 on the ridge of an arm .. 1 in the notch, flex = share of the arm. */
-export function starfishModel(){const step=Math.PI*2/5,out=.150,notch=.047,edge=(d:number)=>{/* straight from tip to notch, with a round tip */const c=Math.cos(d),s=Math.abs(Math.sin(d)),h=step/2,x=notch*Math.cos(h),y=notch*Math.sin(h),line=(out*1.14)*y/(y*c+((out*1.14)-x)*s);return Math.min(line,.128*c+Math.sqrt(Math.max(1e-5,.0215**2-(.128*s)**2)))||line;};
+export function starfishModel(){const step=Math.PI*2/5,out=.150,notch=.047,edge=(d:number)=>{/* straight from tip to notch, with a round tip */const c=Math.cos(d),s=Math.abs(Math.sin(d)),h=step/2,x=notch*Math.cos(h),y=notch*Math.sin(h),line=(out*1.14)*y/(y*c+((out*1.14)-x)*s);return Math.min(line,.128*c+Math.sqrt(Math.max(1e-5,.0215**2-(.128*s)**2)));};
  const W:number[]=[];for(let i=0;i<5;i++)for(const d of [0,.030,.085,.165,.300,.480,.628,.777,.957,1.092,1.172,1.227])W.push((i*step+d)/(Math.PI*2));W.push(1);
  const S=(u:number,v:number):V3=>{const a=v*Math.PI*2,i=Math.round(a/step),d=a-i*step,R=(()=>{const c=Math.cos(d),s=Math.abs(Math.sin(d)),inside=(.0215/.128)**2-s*s,line=edge(d);return inside>0?Math.max(line,.128*c+.128*Math.sqrt(inside)):line;})(),r=R*Math.sin(u*Math.PI/2)**.92,ridge=Math.exp(-((r*Math.sin(d))**2)/.00026),h=(.036*Math.exp(-r*r/.0040)+.026*(.45+.55*ridge)*(1-(r/.165)**2*.45))*Math.sqrt(Math.max(0,1-u**5));return [Math.sin(a)*r,h+.001,Math.cos(a)*r];};
  return build([{part:6,S:(u,v)=>{const q=S(1,v);return [q[0]*u*.985,.0012+.004*(1-u),q[2]*u*.985];},us:[0,.48,.79,1],vs:W.filter((_v,i)=>i%2===0),to:[0,.002,0],skin:(_u,v,p)=>{const a=v*Math.PI*2,d=a-Math.round(a/step)*step,r=len(p[0],p[2]);return [r,Math.abs(r*Math.sin(d))/.026,clamp((r*Math.cos(d)-.045)/(out-.045),0,1)];},out:-1},
@@ -67,7 +67,7 @@ const HERE={x:0,y:0,z:0};
 /** The lobster: potters about its patch; you come near, it lifts its claws and backs away facing you, and at the last it claps its tail and is two metres further. */
 export function createLobsters(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-6,0],R=o.range??1.7,size=o.scale??1.75,floor=o.floor??(()=>at[1]),seed=o.seed??1;
- const h=herd({name:'lobster',firm:true,built:once('lobster',lobsterModel),material:look(o,0),n,U:o.U,tier,r:.40*size,from:6,to:10,see:28});
+ const h=herd({name:'lobster',firm:true,built:once('lobster',lobsterModel),material:look(o,0),n,U:o.U,tier,r:.40*size,from:6,to:10,see:28}),P=h.P,wide=.36*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*3)*6.283,x=at[0]+Math.sin(a)*R*.5*i,z=at[2]+Math.cos(a)*R*.5*i;return {x,z,yaw:hash(seed+i*7)*6.283,tx:x,tz:z,wait:1+i,v:0,vx:0,vz:0,clap:0,rest:0,tuck:.12,up:0,feel:0,q:0,lift:0,y:floor(x,z),fx:0,fz:0,ax:1e9,az:0,aw:0,s:seed+i*4.1};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dz=p.z-c.z,d=len(dx,p.y-c.y-.25,dz),l=len(dx,dz)||1,hi=clamp(1-(t-heard)/2.6,0,1),near=1-ease(1.8,3.4,d);let go=0,turnTo=c.yaw,rate=0;
@@ -77,20 +77,20 @@ export function createLobsters(o:LifeOptions&{range?:number}):Life{
     else if(near>.25){turnTo=Math.atan2(dx,dz);rate=2.6;go=home<R*1.9?-.42*ease(.25,.8,near):0;}
     else{const gx=c.tx-c.x,gz=c.tz-c.z,g=len(gx,gz);if(g>.15&&c.wait<=0){turnTo=Math.atan2(gx,gz);rate=1.8;go=.24*Math.max(0,Math.cos(wrap(turnTo-c.yaw)));}else{c.wait-=dt;if(g<=.15&&c.wait<=0){const a=hash(t*1.3+c.s)*6.283,r=R*Math.sqrt(hash(t*2.7+c.s));c.tx=at[0]+Math.sin(a)*r;c.tz=at[2]+Math.cos(a)*r;c.wait=.01;}}if(g<=.15&&c.v>.02)c.wait=1.5+hash(t*.7+c.s)*4;}
     if(rate)c.yaw=wrap(c.yaw+clamp(wrap(turnTo-c.yaw)*(1-Math.exp(-dt*rate*1.6)),-rate*dt,rate*dt));c.v+=(go-c.v)*(1-Math.exp(-dt*6));const drag=Math.exp(-dt*2.6);c.vx*=drag;c.vz*=drag;if(Math.abs(c.vx)+Math.abs(c.vz)<.02)c.vx=c.vz=0;
-    c.x+=(Math.sin(c.yaw)*c.v+c.vx)*dt;c.z+=(Math.cos(c.yaw)*c.v+c.vz)*dt;HERE.x=c.x;HERE.y=c.y+.2;HERE.z=c.z;past(HERE,o.rocks,.36*size,dt);c.x=HERE.x;c.z=HERE.z;c.q=(c.q+dt*c.v*21.5)%6283.18530718;
+    c.x+=(Math.sin(c.yaw)*c.v+c.vx)*dt;c.z+=(Math.cos(c.yaw)*c.v+c.vz)*dt;HERE.x=c.x;HERE.y=c.y+.2;HERE.z=c.z;past(HERE,o.rocks,wide,dt);c.x=HERE.x;c.z=HERE.z;c.q=(c.q+dt*c.v*21.5)%6283.18530718;
     c.tuck+=((c.clap>0?.55+.45*Math.sin((.62-c.clap)*20):.10)-c.tuck)*(1-Math.exp(-dt*(c.clap>0?18:5)));c.lift+=((c.clap>0?.16:0)-c.lift)*(1-Math.exp(-dt*(c.clap>0?7:4)));c.up+=(Math.max(near,hi*(.5+.5*Math.sin(hi*20)))-c.up)*(1-Math.exp(-dt*4));c.feel+=(clamp(wrap(Math.atan2(dx,dz)-c.yaw),-1,1)*(1-ease(3,6,d))-c.feel)*(1-Math.exp(-dt*3));}
    if(Math.abs(c.x-c.ax)+Math.abs(c.z-c.az)+Math.abs(c.yaw-c.aw)*.25>.01){c.ax=c.x;c.az=c.z;c.aw=c.yaw;const a=Math.cos(c.yaw)*.25,b=Math.sin(c.yaw)*.25;c.y=floor(c.x,c.z);c.fx=(floor(c.x+a,c.z-b)-floor(c.x-a,c.z+b))/.5;c.fz=(floor(c.x+b,c.z+a)-floor(c.x-b,c.z-a))/.5;}
-   h.put(i,c.x,c.y+c.lift,c.z,-Math.atan(clamp(c.fz,-1.2,1.2))-c.lift*1.1,c.yaw,Math.atan(clamp(c.fx,-1.2,1.2)),size*(1-.14*i));const j=i*4;h.iA[j]=c.q;h.iA[j+1]=clamp(Math.abs(c.v)*4,0,1);h.iA[j+2]=c.tuck;h.iA[j+3]=hash(c.s);h.iB[j]=c.up;h.iB[j+1]=c.feel;}
+   P[0]=c.x;P[1]=c.y+c.lift;P[2]=c.z;P[3]=-Math.atan(clamp(c.fz,-1.2,1.2))-c.lift*1.1;P[4]=c.yaw;P[5]=Math.atan(clamp(c.fx,-1.2,1.2));P[6]=size*(1-.14*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=clamp(Math.abs(c.v)*4,0,1);h.iA[j+2]=c.tuck;h.iA[j+3]=hash(c.s);h.iB[j]=c.up;h.iB[j+1]=c.feel;}
   h.show();}};}
 /** Starfish on the sand: they creep so slowly that you only see it when you come back; swim close and one lifts an arm. spots = where each one lies (x, z). */
 export type StarOptions=LifeOptions&{range?:number;spots?:[number,number][]};
 export function createStarfish(o:StarOptions):Life{
  const tier=o.tier??0,n=o.spots?.length??o.n??[7,6,4][tier],at=o.at??[0,-6,0],R=o.range??3.2,size=o.scale??2.7,floor=o.floor??(()=>at[1]),seed=o.seed??1;
- const h=herd({name:'starfish',firm:true,built:once('starfish',starfishModel),material:look(o,1),n,U:o.U,tier,r:.17*size,from:5.5,to:9,see:30});
+ const h=herd({name:'starfish',firm:true,built:once('starfish',starfishModel),material:look(o,1),n,U:o.U,tier,r:.17*size,from:5.5,to:9,see:30}),P=h.P;
  const all=Array.from({length:n},(_,i)=>{const a=i*2.39996+seed,r=R*Math.sqrt((i+.5)/n),q=o.spots?.[i];return {x:q?q[0]:at[0]+Math.cos(a)*r,z:q?q[1]:at[2]+Math.sin(a)*r,yaw:hash(seed+i*5)*6.283,size:size*(.68+.55*hash(seed+i*9)),tone:(Math.floor(hash(seed*1.7)*6)+i)%6,hi:0,arm:0,y:0,p:0,r:0,ax:1e9,s:seed+i*2.9};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],w=t*.05+c.s,x=c.x+.16*Math.sin(w),z=c.z+.16*Math.cos(w*.8),dx=p.x-x,dz=p.z-z,d=len(dx,p.y-c.y-.3,dz),near=Math.max(1-ease(1.2,2.6,d),t-heard<2.4?.5+.5*Math.sin((t-heard)*5+i):0);
    if(Math.abs(x-c.ax)>.004||c.ax>1e8){c.ax=x;const e=.14;c.y=floor(x,z);const sx=(floor(x+e,z)-floor(x-e,z))/(2*e),sz=(floor(x,z+e)-floor(x,z-e))/(2*e),a=Math.cos(c.yaw),b=Math.sin(c.yaw);c.p=-Math.atan(clamp(sx*b+sz*a,-1.4,1.4));c.r=Math.atan(clamp(sx*a-sz*b,-1.4,1.4));}
    if(c.hi<.05)c.arm=((Math.round(wrap(Math.atan2(dx,dz)-c.yaw)/1.2566371)%5)+5)%5;c.hi+=(near-c.hi)*(1-Math.exp(-dt*2.2));
-   h.put(i,x,c.y,z,c.p,c.yaw,c.r,c.size);const j=i*4;h.iA[j]=t*.45%6283;h.iA[j+1]=.35+.65*hash(c.s);h.iA[j+2]=c.hi;h.iA[j+3]=(c.tone+.5)/6;h.iB[j]=c.arm;}
+   P[0]=x;P[1]=c.y;P[2]=z;P[3]=c.p;P[4]=c.yaw;P[5]=c.r;P[6]=c.size;h.place(i);const j=i*4;h.iA[j]=t*.45%6283;h.iA[j+1]=.35+.65*hash(c.s);h.iA[j+2]=c.hi;h.iA[j+3]=(c.tone+.5)/6;h.iB[j]=c.arm;}
   h.show();}};}

@@ -16,13 +16,14 @@ for(let q=0,last=-1;q<43;q++){let best=null;for(let e=-8;e<=8;e+=4){const i=((Ma
  for(const side of [1,-1])for(let k=0;k<5;k++){if(k===last)continue;const X=x+tz/l*OFF[k]*side,Z=z-tx/l*OFF[k]*side;if(R.offStream(X,Z)<OFF[k]-3)continue;const w=round(X,Z,REACH[k]+2);if(!w||(k===1||k===4)&&beach(X,Z)<100)continue;const down=Math.max(k===2?4.2:3,Math.min(-y-.5,k===3?9:14,w.lo-2.6));if(w.lo<down+2.2||Math.abs(down+y)>9)continue;const v=Math.min(300,far(K[k],X,Z))-Math.abs(down+y)*6-crowd(X,Z,40)*30;if(!best||v>best.v)best={v,k,x:Math.round(X),z:Math.round(Z),down:Math.round(down*10)/10};}}
  if(!best){last=-1;continue;}last=best.k;beside.push(best.x,best.z,best.down,best.k);all.push({k:K[best.k],x:best.x,z:best.z});}
 // ---- the squares
-const near=(x,z,r)=>[...C.CAST].some(c=>Math.hypot(c.x-x,c.z-z)<r),grid=(T,low,share)=>{const g=[],G={};const list=[];for(let j=J0;j<=J1;j++)for(let i=I0;i<=I1;i++)list.push([i,j]);
+const near=(x,z,r)=>[...C.CAST].some(c=>Math.hypot(c.x-x,c.z-z)<r),grid=(T,low,share)=>{const G={},list=[];for(let j=J0;j<=J1;j++)for(let i=I0;i<=I1;i++)list.push([i,j]);
  // not from the corner on, or every row would begin alike
  list.sort((a,b)=>M.homeIn(a[0]+40,a[1]-17,0).x%62-M.homeIn(b[0]+40,b[1]-17,0).x%62);
- for(const [i,j] of list){const {x,z}=M.homeIn(i,j,low);G[i+','+j]='.';if(!inside(x,z)||L.onLand(x,z))continue;const d=deep(x,z);if(!(d>2.6)||near(x,z,low?22:26))continue;if(crowd(x,z,low?26:34)>=share)continue;const s=R.offStream(x,z),b=beach(x,z);let best=null;
-  for(const [c,[k,reach,may]] of Object.entries(T)){const w=round(x,z,reach+1.5);if(!w||!may(d,w,s,b))continue;const q=far(k,x,z);if(q<(low?70:95))continue;const v=q+(k==='angler'||k==='nautilus'?60:0)+(k==='hammerhead'||k==='sailfish'?40:0);if(!best||v>best.v)best={v,c,k};}
-  if(best){G[i+','+j]=best.c;all.push({k:best.k,x,z});}}
- for(let j=J0;j<=J1;j++){let r='';for(let i=I0;i<=I1;i++)r+=G[i+','+j];g.push(r);}return g;};
+ // first those that fit well, at the first spot or the second; then, where a square is still empty, with a neighbour of the same kind a little nearer and on a steeper floor
+ for(const easy of [0,1])for(const [i,j] of list)for(const other of [false,true]){const key=i+','+j;if(G[key]&&G[key]!=='.')break;const {x,z}=M.homeIn(i,j,low,other);G[key]='.';if(!inside(x,z)||L.onLand(x,z))continue;const d=deep(x,z);if(!(d>2.6)||near(x,z,low?22:26))continue;if(crowd(x,z,low?26:34)>=share)continue;const s=R.offStream(x,z),b=beach(x,z);let best=null;
+  for(const [c,[k,reach,may]] of Object.entries(T)){const w=round(x,z,reach+1.5);if(!w)continue;if(easy&&low)w.hi=Math.min(w.hi,w.lo+(w.hi-w.lo)*.5);if(!may(d,w,s,b))continue;const q=far(k,x,z);if(q<(low?70:95)*(easy?.6:1))continue;const v=q+(k==='angler'||k==='nautilus'?60:0)+(k==='hammerhead'||k==='sailfish'?40:0);if(!best||v>best.v)best={v,c,k};}
+  if(best){G[key]=other?best.c==='*'?'+':best.c.toUpperCase():best.c;all.push({k:best.k,x,z});}}
+ const g=[];for(let j=J0;j<=J1;j++){let r='';for(let i=I0;i<=I1;i++)r+=G[i+','+j]??'.';g.push(r);}return g;};
 const open=grid(OPEN,0,2),low=grid(LOW,1,2),count={};for(const e of all)count[e.k]=(count[e.k]||0)+1;
 console.log(open.join('\n')+'\n\n'+low.join('\n'));console.log('beside the Current',beside.length/4,'; homes in all',JSON.stringify(count));
 if(process.argv.includes('write')){let s=fs.readFileSync(FILE,'utf8');s=s.replace(/const BESIDE:readonly number\[\]=\[[^\]]*\];/,'const BESIDE:readonly number[]=['+beside.join(',')+'];').replace(/open:\[[^\]]*\]( as readonly string\[\])?/,'open:['+open.map(r=>"'"+r+"'").join(',\n  ')+'] as readonly string[]').replace(/low:\[[^\]]*\]( as readonly string\[\])?/,'low:['+low.map(r=>"'"+r+"'").join(',\n  ')+'] as readonly string[]');fs.writeFileSync(FILE,s);console.log('written');}

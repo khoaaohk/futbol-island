@@ -2,7 +2,7 @@
  *  the little angler of the deep with a lamp of its own on a rod.
  *  Football idea, puffer: the keeper who comes out and makes themself big leaves the least goal to shoot at. Lionfish: jockey; stay side on, look wide, give ground slowly and do not dive in.
  *  Angler: show the ball, let the press come to it, then pass it round them. */
-import {aside,ball,both,build,clamp,col,ease,hash,herd,leaf,len,lifeMaterial,loft,mover,once,past,spread,steer,tube,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {aside,ball,both,build,clamp,col,ease,go,hash,herd,leaf,len,lifeMaterial,loft,mover,once,past,sound,spread,TO,tube,wake,wrap,yieldTo,type Life,type LifeOptions,type Patch,type V3} from './kit';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis. */
 const PUFF=[[.318,.004,.008,.008,1,-.012],[.314,.027,.022,.021,1,-.012],[.300,.036,.032,.031,1,-.012],[.262,.062,.060,.056,1,-.010],[.205,.094,.092,.090,1,-.006],[.120,.120,.114,.120,1,-.002],[.020,.126,.120,.134,1,0],[-.080,.108,.104,.118,1,0],[-.160,.076,.078,.084,1,.002],[-.225,.044,.050,.052,1,.004],[-.272,.026,.037,.035,1,.006],[-.296,.006,.033,.031,1,.006]] as const;
 const LION=[[.262,.004,.008,.008,1,-.020],[.256,.022,.020,.020,1,-.020],[.232,.036,.042,.036,1,-.017],[.185,.050,.068,.054,1,-.010],[.120,.060,.090,.072,1,0],[.030,.060,.096,.080,1,0],[-.060,.050,.084,.070,1,.002],[-.135,.034,.060,.050,1,.004],[-.195,.020,.040,.036,1,.006],[-.225,.005,.035,.032,1,.006]] as const;
@@ -72,28 +72,25 @@ vec3 pose(vec3 p,vec4 s){float A=iA.y,k=iA.z,ph=iA.w*6.283,sx=sign(p.x),t=max(0.
  }
  float q=iA.x+p.z*8.;p.x+=A*(.55*t*t+.01*t)*sin(q)-iB.x*.9*t*t;if(s.x>4.5&&s.x<5.5)p.x+=A*.040*s.w*sin(q-1.2);
  return p;}`;
+/* Puffer: four saddles over the back, narrower towards the belly, with a paler rim; blue lines running out from the eye; the small beak and its smile. Lionfish: stripes, wide, thin, wide, thin. Angler: a row of small lights along the flank. */
 const PAINT=/* glsl */`
 wet=.6;rim=.4;float k=vA.z,sd=sign(P.x),ink=0.;
 if(uSkin<.5){vec3 cream=${col('#fff3e2')},plum=${col('#4a2a4e')},coral=${col('#ff7f5a')},sun=${col('#ffc06a')},teal=${col('#2fc4c9')};
  if(part>1.5&&part<2.5){vec3 ax=normalize(vec3(sd*.80,.10,.60));vec2 d=eyeOn(P,vec3(sd*.076,.046,.186),ax);a=lfEye(d,.0405,mix(${col('#3fb9b4')},${col('#ffd27a')},smoothstep(.55,.95,length(d)/.0405)),cream);wet=1.;rim=0.;}
  else if(part>7.5){a=mix(cream,${col('#ffe3c4')},.5);wet=.3;}
  else if(part<.5){float g=lfN(P.zy*30.),z=P.z,y=P.y;
-  // four saddles over the back, each narrower towards the belly, with a paler rim
   float hi=smoothstep(-.035,.075,y+.012*sin(z*40.)),sad=0.;vec4 at=vec4(.182,.072,-.064,-.196),wd=vec4(.030,.040,.038,.028);for(int i=0;i<4;i++){float e=abs(z-at[i]+.10*(y-.05)*(i<2?1.:-1.));sad=max(sad,1.-smoothstep(-.006,.006,e-wd[i]*(.35+.80*hi)));}sad*=smoothstep(-.030,-.012,y+.010*sin(z*55.+vA.w*6.));
   a=mix(cream,${col('#ffd9b0')},smoothstep(-.02,.10,y)*.75);a*=.95+.08*g;
   vec2 q=vec2(z,y+abs(P.x)*.35)*26.;float dots=lfDot(q,.21,.5);a=mix(a,coral*.92,dots*(1.-sad)*smoothstep(-.095,-.045,y)*.90);
   a=mix(a,plum*(.9+.25*g),sad*.96);a=mix(a,teal,lfDot(q*1.35+3.,.13,.4)*sad*.75);
-  // blue lines running out from the eye
   vec2 e=vec2(z-.186,y-.046);float r=length(e),an=atan(e.y,e.x);a=mix(a,teal,smoothstep(.55,.85,abs(sin(an*5.)))*smoothstep(.044,.050,r)*smoothstep(.088,.070,r)*.70);
   a=mix(a,mix(coral,cream,.45),smoothstep(.050,.0,length(vec2(z-.225,y+.034)))*.55);
-  // the small beak and its smile
   float m=smoothstep(.276,.290,z);a=mix(a,mix(coral,cream,.35),m*.85);float my=-.0135+4.6*P.x*P.x;a=mix(a,plum*.6,lfLine(y,my,.0024)*smoothstep(.268,.282,z));
   a=mix(a,plum*.75,smoothstep(.011,.006,length(vec2(P.z-.078,(P.y-.004)*.38)))*.55);}
  else{float r=abs(fract(S.y*(part>4.5?9.:7.))-.5)*2.;a=mix(coral,sun,smoothstep(.15,.95,S.z));a*=.86+.20*r;a=mix(a,cream,smoothstep(.86,.98,S.z)*.55);a+=a*uKey*.25*S.z;}
 }else if(uSkin<1.5){vec3 cream=${col('#ead6c6')},red=${col('#a5262f')},dark=${col('#5a1626')},rose=${col('#ee8a76')};
  if(part>1.5&&part<2.5){vec3 ax=normalize(vec3(sd*.93,.10,.34));a=lfEye(eyeOn(P,vec3(sd*.042,.040,.178),ax),.0228,${col('#ff8f5e')},red);wet=1.;rim=0.;}
  else if(part<.5){float g=lfN(P.zy*26.),z=P.z,y=P.y,w=z+.030*sin(y*26.+1.)+.10*y*y*6.-.012*(g-.5);
-  // stripes: wide, thin, wide, thin
   float n0=w*21.,f=fract(n0),b=smoothstep(.06,.13,f)*smoothstep(.62,.55,f),th=smoothstep(.735,.765,f)*smoothstep(.865,.835,f);a=mix(cream,red*(.85+.3*g),b);a=mix(a,red,th*.9);a=mix(a,dark,b*smoothstep(.16,.07,f)*.55);
   a=mix(a,cream,smoothstep(-.045,-.075,y)*.55);a=mix(a,mix(rose,cream,.3),smoothstep(.215,.250,z)*.55);
   float my=-.034+.13*(.255-z)+.012*smoothstep(.040,.068,.255-z);a=mix(a,dark*.55,lfLine(y,my,.0021)*smoothstep(.186,.196,z)*.9);}
@@ -110,7 +107,6 @@ if(uSkin<.5){vec3 cream=${col('#fff3e2')},plum=${col('#4a2a4e')},coral=${col('#f
   if(part<.5){a=mix(rose*.9,plum,smoothstep(-.15,.02,P.y+.05*(g-.5)));a=mix(a,deep,smoothstep(.04,.17,P.y)*.75);a*=.88+.20*g+.06*f;
    float mx=abs(P.x),my=-.052+1.9*mx*mx,on=smoothstep(.150,.132,mx)*smoothstep(.150,.185,P.z);a=mix(a,rose*1.05,smoothstep(.026,.008,abs(P.y-my+.014))*on*.65);a=mix(a,deep*.28,lfLine(P.y,my,.0052)*on);
    a=mix(a,mix(rose,${col('#ff9fb0')},.6),smoothstep(.036,.008,length(vec2(mx-.142,P.y+.012)))*step(.1,P.z)*.60);
-   // a row of small lights along the flank
    float lz=P.z*17.,li=smoothstep(.0080,.0045,length(vec2((fract(lz)-.5)/17.,P.y-.030-.35*P.z*P.z)))*smoothstep(.12,.06,P.z)*smoothstep(-.27,-.22,P.z)*step(.03,mx);a=mix(a,mint,li*.8);add+=mint*li*(.35+.5*uBio);}
   else{float r=abs(fract(S.y*6.)-.5)*2.;a=mix(plum,rose,.25+.55*S.z);a*=.84+.24*r;}
   vec3 to=L-P;float q=dot(to,to);add+=a*mint*lit*(.085/(.028+q))*max(0.,.35+.65*dot(M,normalize(to)))*.55;}
@@ -119,43 +115,43 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'hover',pose:POSE
 /** The puffer: pokes about in one place; come close and it is a ball, wait and it lets the water out again. */
 export function createPuffers(o:LifeOptions):Life{
  const tier=o.tier??0,n=o.n??[2,1,1][tier],at=o.at??[0,-5,0],size=o.scale??1.6,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'puffer',built:once('puffer',pufferModel),material:look(o,0),n,U:o.U,tier,r:.42*size,from:8,to:12.5,see:44});
- const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*3.1)*6.283;return {m:mover(at[0]+Math.cos(a)*1.2,at[1],at[2]+Math.sin(a)*1.2,a),q:i*2,amp:.5,big:0,want:0,calm:0,dash:0,next:1+hash(seed+i)*3,gx:0,gy:0,gz:0,s:seed+i*4.7};});
+ const h=herd({name:'puffer',built:once('puffer',pufferModel),material:look(o,0),n,U:o.U,tier,r:.42*size,from:8,to:12.5,see:44}),P=h.P,wide=.42*size;
+ const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*3.1)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*1.2,at[1],at[2]+Math.sin(a)*1.2,a),floor,.5*size),q:i*2,amp:.5,big:0,want:0,calm:0,dash:0,next:1+hash(seed+i)*3,gx:0,gy:0,gz:0,s:seed+i*4.7};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all){c.want=1;c.calm=1.1;}},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
    if(d<2.8){c.want=1;c.calm=2.4;}else if(d>3.5&&(c.calm-=dt)<0&&c.want){c.want=0;c.dash=.8;}
    if((c.next-=dt)<0){c.next=3+hash(t+c.s)*4;const a=hash(t*1.3+c.s)*6.283,r=.5+hash(t*1.7+c.s)*1.3;c.gx=Math.cos(a)*r;c.gz=Math.sin(a)*r;c.gy=(hash(t*2.1+c.s)-.45)*.7;}
-   c.big+=(c.want-c.big)*(1-Math.exp(-dt*(c.want?5.5:1.7)));c.dash=Math.max(0,c.dash-dt);const low=floor(m.x,m.z)+(.24+.16*c.big)*size,ty=Math.min(-.6,Math.max(at[1]+c.gy+c.big*.25,low+.06));
-   steer(m,at[0]+c.gx-dx*c.big*.5,ty,at[2]+c.gz-dz*c.big*.5,c.big>.3?.22:c.dash>0?1.1:.38,c.big>.3?.7:1.7,.3,dt);aside(m,dx,dy,dz,d,1.45,dt);past(m,o.rocks,.42*size,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*6));if(m.y>-.45)m.y=-.45;
+   c.big+=(c.want-c.big)*(1-Math.exp(-dt*(c.want?5.5:1.7)));c.dash=Math.max(0,c.dash-dt);sound(m,floor);const low=m.fy+(.24+.16*c.big)*size,ty=Math.min(-.6,Math.max(at[1]+c.gy+c.big*.25,low+.06));
+   TO[0]=at[0]+c.gx-dx*c.big*.5;TO[1]=ty;TO[2]=at[2]+c.gz-dz*c.big*.5;TO[3]=c.big>.3?.22:c.dash>0?1.1:.38;TO[4]=c.big>.3?.7:1.7;TO[5]=.3;TO[6]=dt;go(m);yieldTo(m,p,1.45,dt);past(m,o.rocks,wide,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*6));if(m.y>-.45)m.y=-.45;
    c.q=(c.q+dt*(3.2+m.speed*7+c.dash*9))%6.28318530718;c.amp+=((c.big>.3?.25:.6+c.dash)-c.amp)*(1-Math.exp(-dt*3));const w=c.big*(1-c.big*.45);
-   h.put(i,m.x,m.y+.02*Math.sin(t*1.5+c.s),m.z,m.pitch*.5+.10*c.big*Math.sin(t*1.7+c.s),m.yaw,m.roll+.22*w*Math.sin(t*2.6+c.s),size*(1-.12*i));const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.big;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
+   P[0]=m.x;P[1]=m.y+.02*Math.sin(t*1.5+c.s);P[2]=m.z;P[3]=m.pitch*.5+.10*c.big*Math.sin(t*1.7+c.s);P[4]=m.yaw;P[5]=m.roll+.22*w*Math.sin(t*2.6+c.s);P[6]=size*(1-.12*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.big;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
   h.show();}};}
 const HERE={x:0,y:0,z:0};
 /** The lionfish: hangs by its rock. Near you it turns its side to you, opens its fans and gives ground a little at a time. */
 export function createLionfish(o:LifeOptions):Life{
  const tier=o.tier??0,n=o.n??[2,1,1][tier],at=o.at??[0,-5,0],size=o.scale??1.55,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'lionfish',built:once('lionfish',lionfishModel),material:look(o,1),n,U:o.U,tier,r:.45*size,from:8,to:12.5,see:44});
- const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2.3)*6.283;return {x:Math.cos(a)*.9*i,y:i*.35,z:Math.sin(a)*.9*i,vx:0,vz:0,yaw:a,turn:0,open:.35,q:i*2,side:hash(seed+i)<.5?1:-1,s:seed+i*5.3};});let heard=-9;
+ const h=herd({name:'lionfish',built:once('lionfish',lionfishModel),material:look(o,1),n,U:o.U,tier,r:.45*size,from:8,to:12.5,see:44}),P=h.P,wide=.42*size;
+ const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2.3)*6.283;return {x:Math.cos(a)*.9*i,y:i*.35,z:Math.sin(a)*.9*i,vx:0,vz:0,yaw:a,turn:0,open:.35,q:i*2,side:hash(seed+i)<.5?1:-1,ask:0,low:-1e3,s:seed+i*5.3};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],px=at[0]+c.x,pz=at[2]+c.z;let py=at[1]+c.y+.10*Math.sin(t*.55+c.s);const dx=p.x-px,dy=p.y-py,dz=p.z-pz,d=len(dx,dy,dz),near=1-ease(3,5.8,d),hi=clamp(1-(t-heard)/3,0,1);
    const to=near>.05?Math.atan2(dx,dz)+c.side*(1.25-.45*near):Math.sin(t*.09+c.s)*2.6+c.s,g=wrap(to-c.yaw)*(1-Math.exp(-dt*1.5)),lim=1.5*dt,step=clamp(g,-lim,lim);c.yaw=wrap(c.yaw+step);c.turn+=((dt>0?clamp(step/dt*.6,-1,1):0)-c.turn)*(1-Math.exp(-dt*3));
    // it gives ground slowly, never further than two and a half metres from its rock, and comes back when you leave
-   const f=Math.max(0,2.3-d)*.9,l=len(dx,dz)||1,home=len(c.x,c.z),back=home>2.4?1.4:.12;c.vx+=((-dx/l*f-c.x*back*(f>0&&home<2.4?.1:1))-c.vx)*(1-Math.exp(-dt*2));c.vz+=((-dz/l*f-c.z*back*(f>0&&home<2.4?.1:1))-c.vz)*(1-Math.exp(-dt*2));c.x+=c.vx*dt;c.z+=c.vz*dt;HERE.x=at[0]+c.x;HERE.y=py;HERE.z=at[2]+c.z;past(HERE,o.rocks,.42*size,dt);c.x=HERE.x-at[0];c.z=HERE.z-at[2];
-   const low=floor(at[0]+c.x,at[2]+c.z)+.32*size;if(py<low)py=low;if(py>-.5)py=-.5;
+   const f=Math.max(0,2.3-d)*.9,l=len(dx,dz)||1,home=len(c.x,c.z),back=home>2.4?1.4:.12;c.vx+=((-dx/l*f-c.x*back*(f>0&&home<2.4?.1:1))-c.vx)*(1-Math.exp(-dt*2));c.vz+=((-dz/l*f-c.z*back*(f>0&&home<2.4?.1:1))-c.vz)*(1-Math.exp(-dt*2));c.x+=c.vx*dt;c.z+=c.vz*dt;HERE.x=at[0]+c.x;HERE.y=py;HERE.z=at[2]+c.z;past(HERE,o.rocks,wide,dt);c.x=HERE.x-at[0];c.z=HERE.z-at[2];
+   if(--c.ask<0){c.ask=5;c.low=floor(at[0]+c.x,at[2]+c.z)+.32*size;}const low=c.low;if(py<low)py=low;if(py>-.5)py=-.5;
    c.open+=(Math.max(near,hi,.30+.20*Math.sin(t*.35+c.s))-c.open)*(1-Math.exp(-dt*2.2));c.q=(c.q+dt*(1.5+len(c.vx,c.vz)*5))%6.28318530718;
-   h.put(i,at[0]+c.x,py,at[2]+c.z,.10+.05*Math.sin(t*.4+c.s),c.yaw,c.turn*.16+.05*Math.sin(t*.7+c.s),size*(1-.14*i));const j=i*4;h.iA[j]=c.q;h.iA[j+1]=.5;h.iA[j+2]=c.open;h.iA[j+3]=hash(c.s);h.iB[j]=c.turn*.6;h.iB[j+1]=near;}
+   P[0]=at[0]+c.x;P[1]=py;P[2]=at[2]+c.z;P[3]=.10+.05*Math.sin(t*.4+c.s);P[4]=c.yaw;P[5]=c.turn*.16+.05*Math.sin(t*.7+c.s);P[6]=size*(1-.14*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=.5;h.iA[j+2]=c.open;h.iA[j+3]=hash(c.s);h.iB[j]=c.turn*.6;h.iB[j+1]=near;}
   h.show();}};}
 /** The angler: its lamp hangs still in the dark, the fish swings about behind it and looks at you. (The lamp stays at `at`, so the glow round it can stand still, cast.ts.) */
 export function createAngler(o:LifeOptions):Life{
  const tier=o.tier??0,n=1,at=o.at??[0,-5,0],size=o.scale??1.8,seed=o.seed??1,floor=o.floor??(()=>-1e3);
- const h=herd({name:'angler',built:once('angler',anglerModel),material:look(o,2),n,U:o.U,tier,r:.52*size,from:9,to:13.5,see:52,firm:true});
- let yaw=hash(seed)*6.283,turn=0,q=0,lamp=.7,swing=0,heard=-9;
+ const h=herd({name:'angler',built:once('angler',anglerModel),material:look(o,2),n,U:o.U,tier,r:.52*size,from:9,to:13.5,see:52,firm:true}),P=h.P;
+ let yaw=hash(seed)*6.283,turn=0,q=0,lamp=.7,swing=0,heard=-9,ask=0,low=-1e3;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   const bx=at[0]-Math.sin(yaw)*LAMP_AT[2]*size,bz=at[2]-Math.cos(yaw)*LAMP_AT[2]*size,dx=p.x-bx,dy=p.y-at[1],dz=p.z-bz,d=len(dx,dy,dz),near=1-ease(3.5,8,d),hi=clamp(1-(t-heard)/2.2,0,1);
   // looks at you from behind its lamp; you come round, it comes round
   const to=near>.05&&d>.9?Math.atan2(p.x-at[0],p.z-at[2]):Math.sin(t*.07+seed)*2.4+seed,g=clamp(wrap(to-yaw)*(1-Math.exp(-dt*1.3)),-1.1*dt,1.1*dt);yaw=wrap(yaw+g);turn+=((dt>0?clamp(g/dt*.8,-1,1):0)-turn)*(1-Math.exp(-dt*3));swing+=(clamp(-turn*.7+.35*Math.sin(t*.8+seed),-1,1)-swing)*(1-Math.exp(-dt*2));
   lamp+=((.55+.45*near+(hi>0?.5*Math.sign(Math.sin(hi*22)):0))-lamp)*(1-Math.exp(-dt*(hi>0?14:3)));q=(q+dt*(2.2+Math.abs(turn)*4))%6.28318530718;
   const pitch=clamp(-dy/Math.max(d,1)*.35*near,-.3,.3)+.05*Math.sin(t*.6+seed),s=Math.sin(yaw),c=Math.cos(yaw),lx=swing*.16*size,ly=(LAMP_AT[1]+.014*Math.sin(t*1.1+hash(seed)*6.283)-Math.abs(swing)*.03)*size,lz=LAMP_AT[2]*size,cp=Math.cos(pitch),sp=Math.sin(pitch),Y=ly*cp-lz*sp,Z=ly*sp+lz*cp;
-  let y=at[1]-Y;const low=floor(at[0]-s*lz,at[2]-c*lz)+.24*size;if(y<low)y=low;
-  h.put(0,at[0]-(lx*c+Z*s),y,at[2]-(-lx*s+Z*c),pitch,yaw,0,size);h.iA[0]=q;h.iA[1]=.35+Math.abs(turn)*.5;h.iA[2]=clamp(lamp,0,1.4);h.iA[3]=hash(seed);h.iB[0]=turn;h.iB[1]=swing;
+  let y=at[1]-Y;if(--ask<0){ask=5;low=floor(at[0]-s*lz,at[2]-c*lz)+.24*size;}if(y<low)y=low;
+  P[0]=at[0]-(lx*c+Z*s);P[1]=y;P[2]=at[2]-(-lx*s+Z*c);P[3]=pitch;P[4]=yaw;P[5]=0;P[6]=size;h.place(0);h.iA[0]=q;h.iA[1]=.35+Math.abs(turn)*.5;h.iA[2]=clamp(lamp,0,1.4);h.iA[3]=hash(seed);h.iB[0]=turn;h.iB[1]=swing;
   h.show();}};}

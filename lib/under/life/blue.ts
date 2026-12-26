@@ -1,7 +1,7 @@
 /** Three of the open water, one program: a loose school of barracuda that hangs still and then turns as one, the sailfish that streaks by and raises its sail to brake, and the sunfish, a
  *  great slow disc that rows with its two tall fins and lies down on its side to take the sun.
  *  Football idea, barracuda: the back line steps up on one signal, nobody late. Sailfish: change of pace; walk, then go past at full speed. Sunfish: take the pace out of the game when your team needs a breath. */
-import {ashore,aside,ball,bank,BANK,both,build,clamp,col,ease,fin,hash,herd,leaf,len,lifeMaterial,loft,mover,once,past,steer,wrap,type Life,type LifeOptions,type V3} from './kit';
+import {ahead,ashore,aside,ball,BANK,bank,both,build,clamp,col,ease,fin,go,hash,herd,leaf,len,lifeMaterial,loft,mover,once,past,sound,through,TO,wake,wrap,yieldTo,type Life,type LifeOptions,type V3} from './kit';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis. */
 const CUDA=[[.530,.003,.003,.004,1,-.012],[.512,.013,.009,.012,1,-.012],[.450,.021,.019,.023,1,-.008],[.375,.032,.034,.036,1,-.004],[.285,.044,.050,.048,1,0],[.150,.053,.063,.058,1,0],[-.020,.055,.067,.062,1,0],[-.180,.045,.058,.053,1,0],[-.310,.028,.039,.036,1,0],[-.400,.015,.026,.025,1,0],[-.440,.004,.022,.022,1,0]] as const;
 const SAIL=[[1.170,.002,.002,.002,1,.012],[.960,.0085,.008,.008,1,.012],[.780,.0160,.017,.015,1,.010],[.680,.034,.035,.032,1,.006],[.570,.057,.063,.064,1,.002],[.420,.078,.100,.100,1,0],[.200,.088,.121,.126,1,0],[-.060,.082,.114,.120,1,0],[-.310,.060,.088,.090,1,0],[-.530,.034,.054,.054,1,0],[-.690,.017,.033,.033,1,0],[-.745,.004,.028,.028,1,0]] as const;
@@ -76,28 +76,34 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'blue',pose:POSE,
 /** Barracuda: they hang in the water, all with the same heading; on one signal they turn and shoot off together, a wave through the school. */
 export function createBarracuda(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[11,8,5][tier],at=o.at??[0,-5,0],R=o.range??9,size=o.scale??1.3,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'barracuda',built:once('barracuda',barracudaModel),material:look(o,0),n,U:o.U,tier,r:.65*size,from:7,to:11,see:46});
- // the school: middle, heading, speed; each fish: its place in it (x y z), its own heading, beat, roll, offset aside (x y z)
- const N=10,F=new Float32Array(n*N);let x=at[0]+R*.6,y=at[1],z=at[2],yaw=hash(seed)*6.283,to=yaw,since=9,rest=5,speed=.3,lastD=99;const here={x,y,z};
- for(let i=0;i<n;i++){const a=i*2.39996+seed,v=1-2*(i+.5)/n,r=Math.sqrt(1-v*v),c=.55+.45*hash(i*1.7+seed);F[i*N]=Math.cos(a)*r*2.5*c;F[i*N+1]=v*1.05*c;F[i*N+2]=Math.sin(a)*r*2.0*c;F[i*N+3]=yaw;F[i*N+4]=i*1.3;}
+ const h=herd({name:'barracuda',built:once('barracuda',barracudaModel),material:look(o,0),n,U:o.U,tier,r:.65*size,from:7,to:11,see:46}),P=h.P;
+ // the school: middle, heading, speed; each fish: its place in it (x y z), its own heading, beat, roll, offset aside (x y z), when the turn reaches it, its size, the floor under it. Numbers are worked out here and not handed to small helpers: that would throw some away in every picture
+ const N=12,F=new Float32Array(n*N);let yaw=hash(seed)*6.283,to=yaw,/* how the school lies: each turns where it is, the whole comes round slowly after */lay=yaw,since=9,rest=5,speed=.3,lastD=99,ask=0;const m={x:at[0]+R*.6,y:at[1],z:at[2],fx:1e9,fz:0,fy:-1e3};
+ for(let i=0;i<n;i++){const j=i*N,a=i*2.39996+seed,v=1-2*(i+.5)/n,r=Math.sqrt(1-v*v),c=.55+.45*hash(i*1.7+seed);F[j]=Math.cos(a)*r*2.5*c;F[j+1]=v*1.05*c;F[j+2]=Math.sin(a)*r*2.0*c;F[j+3]=yaw;F[j+4]=i*1.3;F[j+9]=.16+.085*(F[j+2]+2)+.10*hash(i+seed);F[j+10]=size*(.80+.36*hash(i*3.1+seed));F[j+11]=floor(m.x+F[j]*Math.cos(yaw)+F[j+2]*Math.sin(yaw),m.z+F[j+2]*Math.cos(yaw)-F[j]*Math.sin(yaw));h.iA[i*4+3]=hash(i*5.3+seed);}
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(rest>.6)rest=.25;},update(t,dt,p){
-  const dx=x-p.x,dy=y-p.y,dz=z-p.z,d=len(dx,dy,dz);
-  if(dt>0){since+=dt;rest-=dt;const home=len(at[0]-x,at[2]-z),close=d<3.8&&lastD>=3.8;lastD=d;
-   if(rest<0||close&&since>1.6){to=close||d<4.6?Math.atan2(dx,dz)+(hash(t)-.5)*.8:home>R*.7?Math.atan2(at[0]-x,at[2]-z)+(hash(t)-.5)*1.1:yaw+(hash(t+1)<.5?-1:1)*(1.3+hash(t+2)*1.5);to=wrap(to);since=0;rest=7+hash(t+3)*7;}
-   yaw=wrap(yaw+wrap(to-yaw)*(1-Math.exp(-dt*3.4)));const go=since<.35?.3:since<1.9?4.2:.30;speed+=(go-speed)*(1-Math.exp(-dt*(go>speed?3.2:1.3)));x+=Math.sin(yaw)*speed*dt;z+=Math.cos(yaw)*speed*dt;/* at the bank of the Current they turn back, all at once */const wet=bank(o,x,z);if(wet>.55&&since>1.2&&Math.sin(to)*BANK.x+Math.cos(to)*BANK.z<.2){to=Math.atan2(BANK.x,BANK.z);since=0;rest=7;}here.x=x;here.y=y;here.z=z;ashore(here,dt);past(here,o.rocks,2,dt);x=here.x;y=here.y;z=here.z;
-   const low=floor(x,z)+1.5;y+=(Math.min(-1.5,Math.max(low,at[1]+.8*Math.sin(t*.13+seed)))-y)*(1-Math.exp(-dt*.7));}
-  const c=Math.cos(yaw),s=Math.sin(yaw);
-  for(let i=0;i<n;i++){const j=i*N,q=F[j]*c+F[j+2]*s,w=F[j+2]*c-F[j]*s,late=.16+.085*(F[j+2]+2)+.10*hash(i+seed),
-    // the turn runs through them from the front to the back
-    own=since>late?1-Math.exp(-dt*7):0;const g=wrap(to-F[j+3])*own;F[j+3]=wrap(F[j+3]+g);F[j+5]+=((dt>0?clamp(g/dt*.10,-.5,.5):0)-F[j+5])*(1-Math.exp(-dt*5));F[j+4]=(F[j+4]+dt*(2.6+speed*4.2))%6.28318530718;
-   const bob=.09*Math.sin(t*.7+i*2.1);let X=x+q,Y=y+F[j+1]+bob,Z=z+w;const ax=X+F[j+6]-p.x,ay=Y+F[j+7]-p.y,az=Z+F[j+8]-p.z,e=len(ax,ay,az)||1,k=1-Math.exp(-dt*3.5),f=Math.max(0,1.7-e);F[j+6]+=(ax/e*f*1.7-F[j+6]*(f>0?0:1))*k;F[j+7]+=(ay/e*f-F[j+7]*(f>0?0:1))*k;F[j+8]+=(az/e*f*1.7-F[j+8]*(f>0?0:1))*k;X+=F[j+6];Y+=F[j+7];Z+=F[j+8];
-   const low=floor(X,Z)+.35;if(Y<low)Y=low;if(Y>-.4)Y=-.4;h.put(i,X,Y,Z,.05*Math.sin(t*.4+i),F[j+3]+.05*Math.sin(t*.5+i*1.7),-F[j+5],size*(.80+.36*hash(i*3.1+seed)));const m=i*4;h.iA[m]=F[j+4];h.iA[m+1]=clamp(.35+speed*.24,.35,1.3);h.iA[m+3]=hash(i*5.3+seed);h.iB[m]=clamp(F[j+5]*2.2,-1.2,1.2);}
+  const dx=m.x-p.x,dy=m.y-p.y,dz=m.z-p.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+  if(dt>0){since+=dt;rest-=dt;const hx=at[0]-m.x,hz=at[2]-m.z,close=d<3.8&&lastD>=3.8;lastD=d;
+   if(rest<0||close&&since>1.6){to=wrap(close||d<4.6?Math.atan2(dx,dz)+(hash(t)-.5)*.8:hx*hx+hz*hz>R*R*.49?Math.atan2(hx,hz)+(hash(t)-.5)*1.1:yaw+(hash(t+1)<.5?-1:1)*(1.3+hash(t+2)*1.5));since=0;rest=7+hash(t+3)*7;}
+   yaw=wrap(yaw+wrap(to-yaw)*(1-Math.exp(-dt*3.4)));lay=wrap(lay+clamp(wrap(yaw-lay)*.7,-.42,.42)*dt);const go=since<.35?.3:since<1.9?4.2:.30;speed+=(go-speed)*(1-Math.exp(-dt*(go>speed?3.2:1.3)));m.x+=Math.sin(yaw)*speed*dt;m.z+=Math.cos(yaw)*speed*dt;
+   // at the bank of the Current they turn back, all at once
+   bank(o,m);const wet=BANK.wet;if(wet>.55&&since>1.2&&Math.sin(to)*BANK.x+Math.cos(to)*BANK.z<.2){to=Math.atan2(BANK.x,BANK.z);since=0;rest=7;}ashore(m,dt);past(m,o.rocks,2,dt);
+   sound(m,floor);const goal=Math.min(-1.5,Math.max(m.fy+1.5,at[1]+.8*Math.sin(t*.13+seed)));m.y+=(goal-m.y)*(1-Math.exp(-dt*.7));/* two fish a picture ask how deep it is where they will be in a moment */const c=Math.cos(lay),s=Math.sin(lay),fx=m.x+Math.sin(yaw)*speed*.35,fz=m.z+Math.cos(yaw)*speed*.35;for(let k=0;k<2;k++){ask=(ask+1)%n;const j=ask*N;F[j+11]=floor(fx+F[j]*c+F[j+2]*s,fz+F[j+2]*c-F[j]*s);}}
+  const c=Math.cos(lay),s=Math.sin(lay),turn=1-Math.exp(-dt*7),lean=1-Math.exp(-dt*5),give=1-Math.exp(-dt*3.5),most=6.5*dt,beat=dt*(2.6+speed*4.2),amp=Math.min(1.3,.35+speed*.24);
+  for(let i=0;i<n;i++){const j=i*N;let g=0;
+   // the turn runs through them from the front to the back
+   if(since>F[j+9]){g=to-F[j+3];g=(g-6.28318530718*Math.round(g/6.28318530718))*turn;g=g>most?most:g<-most?-most:g;F[j+3]+=g;F[j+3]-=6.28318530718*Math.round(F[j+3]/6.28318530718);}
+   let w=dt>0?g/dt*.10:0;w=w>.5?.5:w<-.5?-.5:w;F[j+5]+=(w-F[j+5])*lean;F[j+4]=(F[j+4]+beat)%6.28318530718;
+   let X=m.x+F[j]*c+F[j+2]*s,Y=m.y+F[j+1]+.09*Math.sin(t*.7+i*2.1),Z=m.z+F[j+2]*c-F[j]*s;const ax=X+F[j+6]-p.x,ay=Y+F[j+7]-p.y,az=Z+F[j+8]-p.z,e=Math.sqrt(ax*ax+ay*ay+az*az)||1;
+   // room for you: aside, and back to its place when you are through
+   if(e<1.7){const f=(1.7-e)/e;F[j+6]+=ax*f*1.7*give;F[j+7]+=ay*f*give;F[j+8]+=az*f*1.7*give;}else{F[j+6]-=F[j+6]*give;F[j+7]-=F[j+7]*give;F[j+8]-=F[j+8]*give;}
+   X+=F[j+6];Y+=F[j+7];Z+=F[j+8];const low=F[j+11]+.6;if(Y<low)Y=low;if(Y>-.4)Y=-.4;
+   P[0]=X;P[1]=Y;P[2]=Z;P[3]=.05*Math.sin(t*.4+i);P[4]=F[j+3]+.05*Math.sin(t*.5+i*1.7);P[5]=-F[j+5];P[6]=F[j+10];h.place(i);const q=i*4;h.iA[q]=F[j+4];h.iA[q+1]=amp;h.iB[q]=F[j+5]*2.2;}
   h.show();}};}
 /** The sailfish: long loops at a walk, then a streak past you, then the sail goes up and it brakes. */
 export function createSailfish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-5,0],R=o.range??22,size=o.scale??1.2,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'sailfish',built:once('sailfish',sailfishModel),material:look(o,1),n,U:o.U,tier,r:1.25*size,from:12,to:18});
- const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i)*6.283;return {m:mover(at[0]+Math.cos(a)*R,at[1]-i*.8,at[2]+Math.sin(a)*R*.8,-a),a,q:i*2,amp:.6,sail:.2,mood:0,left:3+i*2+hash(seed)*4,s:seed+i*3.7};});
+ const h=herd({name:'sailfish',built:once('sailfish',sailfishModel),material:look(o,1),n,U:o.U,tier,r:1.25*size,from:12,to:18}),P=h.P;
+ const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*R,at[1]-i*.8,at[2]+Math.sin(a)*R*.8,-a),floor,1.3),a,q:i*2,amp:.6,sail:.2,mood:0,left:3+i*2+hash(seed)*4,s:seed+i*3.7};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all)if(c.mood===0)c.left=Math.min(c.left,.3);},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
    // 0 it cruises, 1 it streaks past, 2 it brakes under full sail
@@ -105,20 +111,20 @@ export function createSailfish(o:LifeOptions&{range?:number}):Life{
    c.a+=dt*(c.mood===1?6:1.9)/R;let tx=at[0]+Math.cos(c.a+.6)*R,tz=at[2]+Math.sin(c.a+.6)*R*.8,ty=at[1]+1.1*Math.sin(t*.17+c.s);
    if(c.mood===1&&len(p.x-at[0],p.z-at[2])<R*1.5){/* past you, not at you: four metres to one side, a little ahead */const l=len(dx,dz)||1,e=hash(c.s)<.5?1:-1;tx=p.x+dz/l*4.4*e+dx/l*9;tz=p.z-dx/l*4.4*e+dz/l*9;ty=p.y+.5;}
    const near=1-ease(1.8,3.6,d);if(near>0){tx-=dx*near*8;tz-=dz*near*8;}
-   const wet=bank(o,m.x,m.z);if(wet>0){tx+=BANK.x*wet*wet*30;tz+=BANK.z*wet*wet*30;if(c.mood===1&&wet>.4){c.mood=2;c.left=3;}}const low=floor(m.x,m.z)+1;ty=Math.min(-.9,Math.max(ty,low+.3));steer(m,tx,ty,tz,c.mood===1?8.6:c.mood===2?1.3:2.3,c.mood===1?1.1:.7,.55,dt);aside(m,dx,dy,dz,d,1.7,dt);ashore(m,dt);past(m,o.rocks,1.2,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*4));if(m.y>-.6)m.y=-.6;
+   bank(o,m);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*30;tz+=BANK.z*wet*wet*30;if(c.mood===1&&wet>.4){c.mood=2;c.left=3;}}sound(m,floor,5);const low=m.fy+1;ty=Math.min(-.9,Math.max(ty,low+.3));TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=c.mood===1?8.6:c.mood===2?1.3:2.3;TO[4]=c.mood===1?1.1:.7;TO[5]=.55;TO[6]=dt;go(m);yieldTo(m,p,1.7,dt);ashore(m,dt);past(m,o.rocks,1.2,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*4));if(m.y>-.6)m.y=-.6;
    const up=c.mood===2?1:c.mood===1?0:d<7?.85:.16+.16*Math.sin(t*.4+c.s);c.sail+=(up-c.sail)*(1-Math.exp(-dt*(c.mood===1?6:2.6)));c.q=(c.q+dt*(2.4+m.speed*1.75))%6.28318530718;c.amp+=(clamp(.45+m.speed*.075,.4,1.1)-c.amp)*(1-Math.exp(-dt*2));
-   h.put(i,m.x,m.y,m.z,m.pitch,m.yaw,m.roll,size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.sail;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
+   P[0]=m.x;P[1]=m.y;P[2]=m.z;P[3]=m.pitch;P[4]=m.yaw;P[5]=m.roll;P[6]=size;h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.sail;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
   h.show();}};}
 /** The sunfish: it rows along slowly, comes up to the light and lies down on its side for a while. */
 export function createSunfish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-5,0],R=o.range??8,size=o.scale??1.4,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'sunfish',built:once('sunfish',sunfishModel),material:look(o,2),n,U:o.U,tier,r:1.05*size,from:11,to:17});
- const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283;return {m:mover(at[0]+Math.cos(a)*R,at[1]-i*.7,at[2]+Math.sin(a)*R*.8,-a),a,q:i*1.7,amp:.8,lie:0,sun:18+hash(seed+i)*14,s:seed+i*2.9};});let heard=-9;
+ const h=herd({name:'sunfish',built:once('sunfish',sunfishModel),material:look(o,2),n,U:o.U,tier,r:1.05*size,from:11,to:17}),P=h.P;
+ const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*R,at[1]-i*.7,at[2]+Math.sin(a)*R*.8,-a),floor,1.4*size),a,q:i*1.7,amp:.8,lie:0,sun:18+hash(seed+i)*14,s:seed+i*2.9};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
    c.sun-=dt;if(c.sun<-11)c.sun=26+hash(t+c.s)*18;const bask=c.sun<0&&at[1]>-14;c.a+=dt*.52/R;let tx=at[0]+Math.cos(c.a+.7)*R,tz=at[2]+Math.sin(c.a+.7)*R*.8,ty=bask?-1.15:at[1]+.7*Math.sin(t*.10+c.s);
    const near=1-ease(1.6,3.2,d);if(near>0){tx-=dx*near*4;tz-=dz*near*4;}
-   const wet=bank(o,m.x,m.z);if(wet>0){tx+=BANK.x*wet*wet*14;tz+=BANK.z*wet*wet*14;}const low=floor(m.x,m.z)+1.2*size;ty=Math.min(-1.05,Math.max(ty,Math.min(-1.05,low+.2)));steer(m,tx,ty,tz,bask?.22:.52+near*.5,.30,.25,dt);aside(m,dx,dy,dz,d,1.55,dt);ashore(m,dt);past(m,o.rocks,1.3,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*2));if(m.y>-1)m.y=-1;
+   bank(o,m);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*14;tz+=BANK.z*wet*wet*14;}sound(m,floor,2);const low=m.fy+1.2*size;ty=Math.min(-1.05,Math.max(ty,Math.min(-1.05,low+.2)));TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=bask?.22:.52+near*.5;TO[4]=.30;TO[5]=.25;TO[6]=dt;go(m);yieldTo(m,p,1.55,dt);ashore(m,dt);past(m,o.rocks,1.3,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*2));if(m.y>-1)m.y=-1;
    c.lie+=((bask&&m.y>-2.2?1:0)-c.lie)*(1-Math.exp(-dt*.7));const hi=clamp(1-(t-heard)/2.6,0,1);c.amp+=((bask?.28:.85+near*.3)-c.amp)*(1-Math.exp(-dt));c.q=(c.q+dt*(1.35+near*.9+hi*2.2))%12.56637061436;
-   h.put(i,m.x,m.y,m.z,m.pitch*.7,m.yaw,m.roll+c.lie*1.28+.05*Math.sin(c.q),size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.lie;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
+   P[0]=m.x;P[1]=m.y;P[2]=m.z;P[3]=m.pitch*.7;P[4]=m.yaw;P[5]=m.roll+c.lie*1.28+.05*Math.sin(c.q);P[6]=size;h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.lie;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
   h.show();}};}
