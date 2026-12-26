@@ -36,8 +36,8 @@ const RGB=(i:number)=>{const c=new T.Color(HUES[i]);return[c.r,c.g,c.b] as [numb
 const nearest=(c:readonly number[])=>{const m=Math.max(c[0],c[1],c[2],.01);let o=CORAL[0],d=9;for(const h of CORAL){const n=Math.max(h[0],h[1],h[2]),q=Math.hypot(h[0]/n-c[0]/m,h[1]/n-c[1]/m,h[2]/n-c[2]/m);if(q<d){d=q;o=h;}}return o;};
 /** The floor's two crusts here, as the big sea wears them under the surf deck (looks.ts dye; tests/surf-duck.cjs holds them to it). */
 export const CRUSTS=[[156,73,91],[114,51,128]] as const;
-/** Its sand: there 159. This floor lies two metres higher than the sea's shelves, in stronger light: a shade darker it looks the same and does not burn out. */
-const SAND=[116,115,121] as const;
+/** Its sand: there 159, 159, 159. This floor lies two metres higher than the sea's shelves, in stronger and warmer light: a shade darker and cooler it looks the same (rosy in the evening, not peach) and does not burn out. */
+const SAND=[96,101,130] as const;
 /** Metres a side of the picture of soft shade under the corals. */
 const SHADE=34,TEXELS=136;
 const MAP=48;// texels a side of the small copy: half a metre each
