@@ -28,7 +28,7 @@ export const PAGES:Readonly<Record<SeaId,SeaPage>>={
   title:'No more than 25 metres',like:'Fusiliers stay close together, and so did this team.',key:'AC Milan',story:[['Coach Arrigo Sacchi wanted AC Milan to move like one body. From the defence to the attack there should be no more than 25 metres. Milan won the European Cup in 1989 and 1990.',...wiki('Arrigo_Sacchi')]],
   play:'Go up together and come back together. Do not let your lines drift apart.'},
  seahorse:{about:[['With seahorses it is the father who carries the eggs, in a pouch on his belly. A seahorse is a poor swimmer. It holds on to a plant with its tail.',...wiki('Seahorse')]],
-  title:'Two seahorses on a crest',key:'Newcastle',story:[['Look at the crest of Newcastle United in England. A seahorse stands on each side. They show how close the city is to the sea.',...wiki('Newcastle_United_F.C.')]],
+  title:'Two seahorses on a crest',key:'Newcastle',story:[['Look at the crest of Newcastle United, a football club in England. A seahorse stands on each side. They show how close the city is to the sea.',...wiki('Newcastle_United_F.C.')]],
   play:'Hold your position like a seahorse holds its plant. Do not run after every ball.'},
  crab:{about:[['Most crabs walk sideways.',...wiki('Crab')],['A crab’s shell does not grow. The crab climbs out of it and gets a bigger one. A lost leg can grow back, too.','NOAA Fisheries','https://www.fisheries.noaa.gov/alaska/science-data/alaska-shellfish-growth-research']],
   title:'The Brave Crab',key:'The Brave Crab',story:[['Tampico Madero is a football club in Mexico. Its nickname is La Jaiba Brava. That is Spanish for the Brave Crab.',...wiki('Tampico_Madero_F.C.')]],

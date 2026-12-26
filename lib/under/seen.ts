@@ -12,7 +12,7 @@ import type {Shoal} from './life/shoal';
 /** What it reads of the world (underWorld.ts has all of it). */
 export interface Sight{camera:T.PerspectiveCamera;scene:T.Object3D;floor(x:number,z:number):number;uniforms:{uTime:{value:number}};flow:{sealed:boolean}|null;cast:{live:ReadonlyMap<string,{e:Pick<CastEntry,'kind'>;a:Pick<Life,'group'>}>;shoals:readonly {s:Shoal;mesh:T.Mesh}[];giants:ReadonlyMap<string,{kind:string;on:boolean;mesh:T.Mesh}>}}
 /** So long it must be there (s), and the part of the picture that counts: what only touches the edge is not seen yet. */
-export const HOLD=.5,WIDE=.88,HIGH=.84;
+export const HOLD=.5,WIDE=.88,HIGH=.8;
 /** So much of the way to it must be over the ground (eye.ts overFloor: 1 = all of it). */
 const FREE=.8;
 export function createSeen(has:(id:SeaId)=>boolean,found:(id:SeaId)=>void){
@@ -30,8 +30,8 @@ export function createSeen(has:(id:SeaId)=>boolean,found:(id:SeaId)=>void){
  /** The band a shoal swims in, as its program lays it (life/shoal.ts). */
  const shoal=(s:Shoal,mesh:T.Mesh)=>{if(!mesh.visible||!about(s.kind))return;const u=(mesh.material as T.ShaderMaterial).uniforms,t=(w.uniforms.uTime.value-(u?.uShift?.value??0))*s.speed/((s.rx+s.rz)/2),C=Math.cos(s.turn),S=Math.sin(s.turn);
   for(let i=0;i<13;i++){const a=i/12*6.283*s.fill+t,k=1+.12*Math.sin(a*3+s.turn*5),x=Math.cos(a)*s.rx*k,z=Math.sin(a)*s.rz*k;if(there(x*C+z*S+s.x,Math.sin(a*2+s.turn*3)*s.ry+s.y,z*C-x*S+s.z)){here[now]=1;return;}}};
- /** A great one is in the picture when its middle is, or its body three metres before or behind that. */
- const giant=(g:{kind:string;on:boolean;mesh:T.Mesh})=>{if(!g.on||!g.mesh.visible||!about(g.kind))return;if((g.mesh as T.InstancedMesh).isInstancedMesh){each(g.mesh);return;}const m=g.mesh.matrix.elements;for(let i=-3;i<=3;i+=3)if(there(m[12]+m[0]*i,m[13]+m[1]*i,m[14]+m[2]*i)){here[now]=1;return;}};
+ /** A great one is ten metres long: its middle must be in the picture, not only its nose at the edge. */
+ const giant=(g:{kind:string;on:boolean;mesh:T.Mesh})=>{if(!g.on||!g.mesh.visible||!about(g.kind))return;if((g.mesh as T.InstancedMesh).isInstancedMesh){each(g.mesh);return;}const m=g.mesh.matrix.elements;if(there(m[12],m[13],m[14]))here[now]=1;};
  return{
   /** `dt` = seconds since the last look. */
   look(world:Sight,dt:number){w=world;c=world.camera.position;let left=false;for(let i=0;i<BOOK.length;i++){here[i]=0;if(!has(BOOK[i]))left=true;}if(!left)return;

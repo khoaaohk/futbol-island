@@ -17,10 +17,10 @@ export const BOOK:readonly SeaId[]=SEA_IDS.filter(id=>LIVING.has(id));
 export const CALLED:Readonly<Record<string,SeaId>>={eagle:'eagle-ray',eel:'garden-eel',angel:'angelfish',parrot:'parrotfish',clown:'clownfish',lantern:'lanternfish'};
 const KNOWN=new Set<string>(SEA_IDS);
 /** The page of an animal by the name the cast, the shoals or the giants give it; null = it has none. */
-export const idOf=(kind:string):SeaId|null=>CALLED[kind]??(KNOWN.has(kind)?kind as SeaId:null);
+export const idOf=(kind:string):SeaId|null=>KNOWN.has(kind)?kind as SeaId:Object.prototype.hasOwnProperty.call(CALLED,kind)?CALLED[kind]:null;
 /** One line on a card of a phone 320 wide: 14 letters at most. */
 export const NAMES:Readonly<Record<SeaId,string>>={turtle:'Sea turtle',clownfish:'Clownfish',angelfish:'Angelfish',parrotfish:'Parrotfish',snapper:'Snapper',fusilier:'Fusilier',seahorse:'Seahorse',crab:'Crab',starfish:'Starfish',octopus:'Octopus',cuttlefish:'Cuttlefish',puffer:'Pufferfish',lionfish:'Lionfish',lobster:'Lobster',
  moray:'Moray eel','garden-eel':'Garden eel',stingray:'Stingray','eagle-ray':'Eagle ray',manta:'Manta ray','reef-shark':'Reef shark',hammerhead:'Hammerhead',barracuda:'Barracuda',sailfish:'Sailfish',dolphin:'Dolphin',sunfish:'Sunfish','whale-shark':'Whale shark',humpback:'Humpback',jelly:'Jellyfish',nautilus:'Nautilus',lanternfish:'Lanternfish',angler:'Anglerfish'};
 /** How near it must be to know it (metres from the lens): about 40 points long on a phone's glass, a school a little sooner than one fish. */
-export const NEAR:Readonly<Record<SeaId,number>>={turtle:20,clownfish:6,angelfish:11,parrotfish:13,snapper:12,fusilier:12,seahorse:6,crab:7,starfish:7,octopus:12,cuttlefish:11,puffer:9,lionfish:10,lobster:9,moray:9,'garden-eel':12,stingray:12,'eagle-ray':22,manta:28,
+export const NEAR:Readonly<Record<SeaId,number>>={turtle:20,clownfish:6,angelfish:11,parrotfish:10,snapper:12,fusilier:12,seahorse:6,crab:7,starfish:7,octopus:12,cuttlefish:11,puffer:9,lionfish:10,lobster:9,moray:9,'garden-eel':12,stingray:12,'eagle-ray':22,manta:28,
  'reef-shark':24,hammerhead:28,barracuda:22,sailfish:28,dolphin:26,sunfish:28,'whale-shark':38,humpback:38,jelly:14,nautilus:11,lanternfish:9,angler:11};
