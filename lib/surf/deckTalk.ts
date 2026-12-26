@@ -117,7 +117,7 @@ export const DECK_CAST:readonly DeckPerson[]=[
   greeting:'Hi! Monday football, Wednesday swimming, Friday basketball, and SURFING at the weekend. My bag is bigger than me! What do you play?',
   lines:[
    'Guess what is in my bag. Nope! Guess again. It is everything.',
-   'My football coach says I turn like a surfer. Grandpa says I stand like a footballer. Ha!',
+   'Our football coach says I turn like a surfer. Grandpa says I stand like a footballer. Ha!',
    'I am not the best at any of them. I am the happiest at all of them.',
    'Today I learned a new thing and sat down in the sea. Good day!',
    'Rule one of my bag: there is always a ball in it.',
@@ -128,7 +128,7 @@ export const DECK_CAST:readonly DeckPerson[]=[
    T('sports','Why do you play so many sports?','Because they are all fun, and they help each other! Surfing gives me balance, basketball gives me jumps, football gives me quick feet.','Is it good for you?','Children’s doctors say so! Playing several sports when you are young is linked with fewer injuries, less stress and less burn-out.'),
    T('stars','Do famous players do that?','Yes! Ellyse Perry played for Australia at World Cups in football AND in cricket.','Any more?','Erling Haaland did handball, athletics and cross-country skiing when he was a boy. Then football won!'),
    T('rest','Don’t you get tired?','I have lazy days! One or two every week with no training at all. I just play around.','Who told you that?','Children’s doctors in America. A day or two of rest every week, and a few months off in the year. Grown-ups forget that part.'),
-   T('help','Can one sport help another?','Abby Wambach scored loads of headers for the USA. Going up for rebounds in basketball helped her read the ball in the air.','And what did surfing teach you?','Bend your knees and look up! My football coach thinks that was her idea.'),
+   T('help','Can one sport help another?','Abby Wambach scored loads of headers for the USA. Going up for rebounds in basketball helped her read the ball in the air.','And what did surfing teach you?','Bend your knees and look up! Our football coach thinks that was her idea.'),
    T('pick','Do I have to choose just one?','No rush! Children’s doctors say it can wait until you are a much older teenager. And you never have to.','What if I only like football?','Then play football! And climb, swim, dance and chase your friends. Your body likes a mix.'),
    T('best','What is the best sport?','The one I am doing right now!','What if it stops being fun?','Tell a grown-up you trust. Have a rest, or try something new. Most of us play because it is fun, so fun matters.'),
    T('late','Am I too old to start?','Nobody is! Sam Kerr played Australian football until she was twelve. Then she switched, and she became one of the best strikers in the world.','Do I lose the old skills?','Nope. They just put on a new shirt.')],
