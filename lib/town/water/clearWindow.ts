@@ -132,12 +132,12 @@ const hash=(i:number,j:number,k:number)=>{let h=Math.imul(i|0,73856093)^Math.imu
 const CLEAR_UNDER=(absorb:number,caustic:number,sat:string,soft:number,over:number)=>/* glsl */`{
  ${UW_LIGHT_GLSL}
  float cwH=max(0.,UW_Y-vCwPos.y);
- // Caustics on the window's scale (one network cell ~1.5 m, read from the camera height; the fishing one is 4x finer):
- // 1 noise read on phones, 2 on desktop, none on the still path.
+ ${/* Caustics on the window's scale (one network cell ~1.5 m, read from the camera height; the fishing one is 4x finer): */''}
+ ${/* 1 noise read on phones, 2 on desktop, none on the still path. */''}
  float cwC=cwCaustic(vCwPos.xz)*uwCausticFade(cwH*.35)*max(dot(normal,uwUp),0.);
  outgoingLight+=(reflectedLight.directDiffuse+uwIrr*RECIPROCAL_PI*.35)*cwC*${caustic.toFixed(2)};
- // Soft look (Oct 19 2026, "corals too sharp, not enough depth"): flat-shaded facets relax toward their flat colour with depth
- // (no hard dark undersides), the silhouette melts into the water, saturation and contrast fall with depth.
+ ${/* Soft look (Oct 19 2026, "corals too sharp, not enough depth"): flat-shaded facets relax toward their flat colour with depth */''}
+ ${/* (no hard dark undersides), the silhouette melts into the water, saturation and contrast fall with depth. */''}
  float cwSoft=${soft.toFixed(2)}*smoothstep(0.,1.6,cwH);
  outgoingLight=mix(outgoingLight,diffuseColor.rgb*(uwIrr*RECIPROCAL_PI*.75+.22),cwSoft);
  outgoingLight=uwDesat(outgoingLight,cwH,vec2(${sat}));
@@ -146,7 +146,7 @@ const CLEAR_UNDER=(absorb:number,caustic:number,sat:string,soft:number,over:numb
  float cwFr=pow(1.-clamp(abs(normal.z),0.,1.),2.)*smoothstep(0.,1.5,cwH)*${(soft*.8).toFixed(2)};
  outgoingLight=mix(outgoingLight,uwTint(cwH)*(uwIrr*RECIPROCAL_PI*.85+UW_GLOW),cwFr);
  ${over>=1?'// Light shafts, lite: very soft slow diagonal bands across the bed.\n outgoingLight+=vec3(.9,.95,.8)*(uwIrr*RECIPROCAL_PI)*.045*smoothstep(.55,.95,.5+.5*sin((vCwPos.x*.7+vCwPos.z)*.11+uWaterTime*.13))*uwCausticFade(cwH*.4);':''}
- // The surface over it (the fishing pattern: its light shafts, swell and ripple lines, sky reflection, glints), weaker on coral than on the bed.
+ ${/* The surface over it (the fishing pattern: its light shafts, swell and ripple lines, sky reflection, glints), weaker on coral than on the bed. */''}
  vec3 cwV=normalize(vCwPos-cameraPosition);float cwVy=max(.12,-cwV.y);
  if(cwH>0.){vec3 cwO=uwSurfaceOver(outgoingLight,vCwPos.xz-cwV.xz/cwVy*cwH,isleSample(vCwPos.xz),cwVy,cwH/cwVy,cwH,uwIrr*RECIPROCAL_PI);outgoingLight=mix(outgoingLight,cwO,${over.toFixed(2)});}
 }`;
@@ -155,10 +155,10 @@ const CW_CAUSTIC=/* glsl */`
 float cwCaustic(vec2 xz){if(uWaterDetail<.5)return 0.;float t=uWaterTime;vec2 uv=xz*.13;
  float c=texture2D(uWaterNoise,uv+vec2(t*.006,t*.004)).r;
  if(uWaterDetail>1.5){float c2=texture2D(uWaterNoise,uv*.83+vec2(.37-t*.004,.11+t*.006)).r;c=max(c,c2)*.8+c*c2*.4;}
- // A soft halo round the lines, a crisper white core on them (the web network, Oct 19 2026 "Tide Bound" floor) and a twinkle on
- // the brightest crossings: a phase-offset sparkle, off on the still path. Same reads, a few ALU.
+ ${/* A soft halo round the lines, a crisper white core on them (the web network, Oct 19 2026 "Tide Bound" floor) and a twinkle on */''}
+ ${/* the brightest crossings: a phase-offset sparkle, off on the still path. Same reads, a few ALU. */''}
  
- return smoothstep(.4,.9,c)*.6+smoothstep(.74,.9,c)*.55;}// the blinking twinkle on the crossings is gone (Oct 20 2026)
+ return smoothstep(.4,.9,c)*.6+smoothstep(.74,.9,c)*.55;}${/* the blinking twinkle on the crossings is gone (Oct 20 2026) */''}
 `;
 /**
  * Ambient sea life (Oct 19 2026, "fish and other sea creatures moving"): fish, sea turtles, jellyfish and crabs (clearCreatures.ts),
@@ -187,7 +187,7 @@ const LIFE_GLSL:Record<CreatureKind,{normal:string;body:string}>={
  turtle:{normal:`${LIFE_FADE}float fa=aFish.y*uWaterTime+aFish.x;float frc=cos(aFish2.z),frs=sin(aFish2.z);
  vec2 fvr=sign(aFish.y)*(vec2(-sin(fa),aFish2.y*cos(fa))*aFish.w+aFish2.w*vec2(3.*cos(3.*fa+2.*aFish.x),-2.*sin(2.*fa+aFish.x))*.5);
  vec2 fv=normalize(vec2(frc*fvr.x-frs*fvr.y,frs*fvr.x+frc*fvr.y)+1e-5);
- // The realistic turtle (seaTurtle.ts): stroke / glide posed in model space (still at water detail 0), the LOD band per instance.
+ ${/* The realistic turtle (seaTurtle.ts): stroke / glide posed in model space (still at water detail 0), the LOD band per instance. */''}
  vec3 stP=position;stPose(stP,objectNormal,uWaterTime,aFish.x*.159,step(.5,uWaterDetail));`,
   body:`vec2 for0=aFish.w*vec2(cos(fa),aFish2.y*sin(fa))+aFish2.w*vec2(sin(3.*fa+2.*aFish.x),cos(2.*fa+aFish.x));vec2 fo=vec2(frc*for0.x-frs*for0.y,frs*for0.x+frc*for0.y);
  vec3 fq=stP*aFish.z*lfk*stKeep(distance(cameraPosition.xz,instanceMatrix[3].xz+fo),1.-step(1.5,uWaterDetail));
@@ -199,7 +199,7 @@ const LIFE_GLSL:Record<CreatureKind,{normal:string;body:string}>={
  float fy=-aFish2.x+.35*sin(fa+1.);`},
  crab:{normal:`${LIFE_FADE}float fa=uWaterTime*.25+aFish.x;
  vec2 fv=vec2(cos(aFish.x*5.),sin(aFish.x*5.));`,
-  body:`// Sideways shuffle in bursts (rests between), legs stepping.
+  body:`${/* Sideways shuffle in bursts (rests between), legs stepping. */''}
  float fb=smoothstep(.1,.6,sin(fa*.5+aFish.x));vec2 fo=vec2(-fv.y,fv.x)*aFish.w*sin(fa)*fb;
  vec3 fq=transformed*aFish.z*lfk;fq.y+=step(.5,uWaterDetail)*aW*.025*aFish.z*lfk*sin(uWaterTime*12.+transformed.x*40.)*fb;
  float fy=-aFish2.x;`},
@@ -217,31 +217,31 @@ export function underMaterial(kind:'bed'|'reef'|'shoal'|CreatureKind,uniforms:Re
   const vHead='varying vec3 vCwPos;varying vec2 vCwN;\n'+(kind==='bed'?SHORE_GLSL:kind!=='reef'&&kind!=='shoal'?LIFE_HEAD+(kind==='turtle'?SEA_TURTLE_GLSL:''):FISH_BOX+'uniform float uWaterTime,uWaterDetail;uniform vec4 uClearWin;\nattribute float aSway;\n');
   const vBody=kind==='bed'
    // The seabed: each vertex at the field's depth (the same texture and curve the CPU scatter uses).
-   ?`{vec2 wxz=(modelMatrix*vec4(transformed,1.)).xz;vec4 f=isleSample(wxz);vCwN=f.gb;/* the sheet lies at y 0; the apron (bedApron.ts) brings its own depth */if(position.y>-.01)transformed.y-=.05+${CLEAR_BED.floor.toFixed(2)}*(1.-exp(-max(f.r,0.)/3.4));}`
+   ?`{vec2 wxz=(modelMatrix*vec4(transformed,1.)).xz;vec4 f=isleSample(wxz);vCwN=f.gb;${/* the sheet lies at y 0; the apron (bedApron.ts) brings its own depth */''}if(position.y>-.01)transformed.y-=.05+${CLEAR_BED.floor.toFixed(2)}*(1.-exp(-max(f.r,0.)/3.4));}`
    // Coral and grass: tips sway off the water clock (periods 5 s and 4 s divide its wrap), not on the still path.
    :kind!=='reef'&&kind!=='shoal'?lifeBody(kind)+'vCwN=vec2(0.);'
    :`vCwN=vec2(0.);
     #ifdef USE_INSTANCING
-    // Shrinks to nothing over the window's outer fringe (where the sea is opaque anyway), so the placement set never pops.
+    ${/* Shrinks to nothing over the window's outer fringe (where the sea is opaque anyway), so the placement set never pops. */''}
     transformed*=cwBoxK(instanceMatrix[3].xz)*(1.-smoothstep(.85,1.,distance(instanceMatrix[3].xz,uClearWin.xy)/max(uClearWin.w,1.)));
     if(uWaterDetail>.5){vec2 ip=instanceMatrix[3].xz;transformed.xz+=aSway*vec2(sin(uWaterTime*1.256637+ip.x*.7),cos(uWaterTime*1.570796+ip.y*.6))*.07;}
     #endif`;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\n'+vHead).replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+(kind!=='bed'&&kind!=='reef'&&kind!=='shoal'?lifeNormal(kind):''))
    .replace('#include <begin_vertex>','#include <begin_vertex>\n'+vBody)
    .replace('#include <project_vertex>',`#include <project_vertex>\n{vec4 cwp=vec4(transformed,1.);\n#ifdef USE_INSTANCING\ncwp=instanceMatrix*cwp;\n#endif\nvCwPos=(modelMatrix*cwp).xyz;
-// Refraction: seen through moving water, deeper things shimmer more (display only; vCwPos stays put).
+${/* Refraction: seen through moving water, deeper things shimmer more (display only; vCwPos stays put). */''}
 float cwWh=min(max(0.,${UW_SURFACE.toFixed(3)}-vCwPos.y),2.5);if(cwWh>0.&&uWaterDetail>.5){float cwt=uWaterTime;vec2 cwB=vec2(sin(vCwPos.x*1.7+vCwPos.z*.9+cwt*1.256637)+.5*sin(vCwPos.z*2.3-cwt*.897598),cos(vCwPos.z*1.9-vCwPos.x*.7+cwt*1.570796)+.5*cos(vCwPos.x*2.1+cwt*.897598))*cwWh*.03;gl_Position=projectionMatrix*viewMatrix*vec4(vCwPos.x+cwB.x,vCwPos.y,vCwPos.z+cwB.y,1.);}}`);
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCwPos;varying vec2 vCwN;\n'+CLEAR_WIN_GLSL+seaClear(SHORE_GLSL)+UNDERWATER_GLSL+CW_CAUSTIC)
    .replace('#include <color_fragment>',kind==='bed'
     // Pale sand, a little patchy on the field's 14 m / 5 m noise.
     ?`#include <color_fragment>\ndiffuseColor.rgb=mix(vec3(.72,.68,.52),vec3(.86,.82,.66),smoothstep(.3,.75,vCwN.x*.6+vCwN.y*.5));
-    // Past the shallows (the swim disc can show this floor out at sea) the sand sinks into the dark sea: no pale patch.
-    // Sand at the beach, teal over the first metres, deep blue by ~12-24 m, and a gentle darkening toward the window's outer edge.
-    // cwBedH: the depth the seabed has here by the shore field: the same as the sheet's own, and what the flat apron is shaded at, so the look runs on past the sheet's border.
+    ${/* Past the shallows (the swim disc can show this floor out at sea) the sand sinks into the dark sea: no pale patch. */''}
+    ${/* Sand at the beach, teal over the first metres, deep blue by ~12-24 m, and a gentle darkening toward the window's outer edge. */''}
+    ${/* cwBedH: the depth the seabed has here by the shore field: the same as the sheet's own, and what the flat apron is shaded at, so the look runs on past the sheet's border. */''}
     float cwBedD=isleSample(vCwPos.xz).r,cwBedH=min(UW_Y-vCwPos.y,.05+${CLEAR_BED.floor.toFixed(2)}*(1.-exp(-max(cwBedD,0.)/3.4)));
-    {float cwD=clearWinD(vCwPos.xz,cwBedD);// Nov 25 2026 (swim view = walking view): the floor follows the sea's own shore ramp (waterSurface.ts SEA_SHALLOWS: sand at the edge by
-     // seaSandW, the pale turquoise over the first metres), so what shows through the window is the colour the opaque sea draws there
-     // and the window's rim does not read (the darkening toward the rim is .2, was .45).
+    {float cwD=clearWinD(vCwPos.xz,cwBedD);${/* Nov 25 2026 (swim view = walking view): the floor follows the sea's own shore ramp (waterSurface.ts SEA_SHALLOWS: sand at the edge by */''}
+     ${/* seaSandW, the pale turquoise over the first metres), so what shows through the window is the colour the opaque sea draws there */''}
+     ${/* and the window's rim does not read (the darkening toward the rim is .2, was .45). */''}
      diffuseColor.rgb=mix(${seaBlue(SEA_GLSL.shallow)}*${CLEAR_BED_TINT.toFixed(2)},diffuseColor.rgb,seaSandW(cwD));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.08,.36,.42),smoothstep(12.,${SEA_SHALLOWS.reach.toFixed(1)},cwD));
      diffuseColor.rgb*=1.-.2*smoothstep(.7,1.,distance(vCwPos.xz,uClearWin.xy)/max(uClearWin.w,1.));}`
     :'#include <color_fragment>')

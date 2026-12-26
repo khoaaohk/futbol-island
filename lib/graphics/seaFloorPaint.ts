@@ -40,7 +40,9 @@ export function floorSteps(data:Uint16Array,w:number,h:number,x0:number,z0:numbe
  let job=0,at=0;return()=>{if(job<jobs.length){jobs[job][1](at);if(++at>=jobs[job][0]){job++;at=0;}}return job>=jobs.length;};}
 /** Paints `data` (the live field's own array, taken before its upload let it go) in slices of 4 ms and swaps the new field in, one upload. Returns the clean-up. */
 export function paintSeaFloor(field:Field,was:T.Texture,data:Uint16Array):()=>void{
- const U=WATER_UNIFORMS.uIsleTex,B=WATER_UNIFORMS.uIsleBox.value as T.Vector4,{width:w,height:h}=was.image as {width:number;height:number};let gone=false,made:T.DataTexture|null=null;const own=data.slice(),step=floorSteps(own,w,h,B.x,B.y,B.z/w,field);
- const go=()=>{if(gone||U.value!==was)return;const t=performance.now();let done=false;while(!done&&performance.now()-t<4)done=step();if(!done){setTimeout(go,12);return;}
-  const n=made=new T.DataTexture(own,w,h,T.RGBAFormat,T.HalfFloatType);n.magFilter=n.minFilter=T.LinearFilter;n.generateMipmaps=false;n.name='island-shore-field-floor';n.needsUpdate=true;releaseAfterUpload(n);U.value=n;was.dispose();};
- setTimeout(go,0);return()=>{gone=true;made?.dispose();};}
+ const U=WATER_UNIFORMS.uIsleTex,B=WATER_UNIFORMS.uIsleBox.value as T.Vector4,{width:w,height:h}=was.image as {width:number;height:number};let gone=false,made:T.DataTexture|null=null;
+ // both are let go when the floor is painted: with them went 5 MB of work arrays that the clean-up below kept for the whole visit
+ let own:Uint16Array|null=data.slice(),step:(()=>boolean)|null=floorSteps(own,w,h,B.x,B.y,B.z/w,field);
+ const go=()=>{if(gone||!step||!own||U.value!==was){own=step=null;return;}const t=performance.now();let done=false;while(!done&&performance.now()-t<4)done=step();if(!done){setTimeout(go,12);return;}
+  const n=made=new T.DataTexture(own,w,h,T.RGBAFormat,T.HalfFloatType);n.magFilter=n.minFilter=T.LinearFilter;n.generateMipmaps=false;n.name='island-shore-field-floor';n.needsUpdate=true;releaseAfterUpload(n);U.value=n;was.dispose();own=step=null;};
+ setTimeout(go,0);return()=>{gone=true;own=step=null;made?.dispose();};}

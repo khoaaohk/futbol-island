@@ -16,6 +16,17 @@
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three');
 
+/** The finished shore field on a grid of 1/1024 (metres; the 0-to-1 values too), Dec 26 2026: at most half a millimetre off, which no
+ *  picture and no step can show, and the low bytes of its numbers are then mostly 0: a phone downloads 481 KB instead of 801, with the same
+ *  decoder. What the phone makes from other parts follows them: a vertex that lies `lift` over the water, and the texture's first channel. */
+const SHORE_STEP=1/1024;
+function roundShore(f,water){
+ const round=a=>{for(let i=0;i<a.length;i++)a[i]=Math.round(a[i]/SHORE_STEP)*SHORE_STEP+0;};// +0: no minus zero
+ const y=lift=>Math.fround(water+lift+.02);
+ for(const t of f.tiles){const p=t.positions,rides=Array.from(t.lifts,(l,i)=>p[i*3+1]===y(l));[t.lifts,t.shores,t.viss,t.beaches].forEach(round);rides.forEach((r,i)=>{if(r)p[i*3+1]=y(t.lifts[i]);});}
+ round(f.coarse);round(f.high2);for(let i=0;i<f.coarse.length;i++)f.tex[i*4]=T.DataUtils.toHalfFloat(f.coarse[i]);
+ return f;
+}
 /** Town.tsx's scene build up to the townsfolk, on the baked world `r.world` (mutates its arrays the way Town does). */
 function townContext(r){
  const L=r.load,world=r.world;
@@ -73,10 +84,10 @@ function bakeTown(r,gameplaySha){
   const t1=Date.now(),npcs=N.createIslandNpcs(new T.Scene(),c.placement);const codes=Array.from(npcs.plan());const npcMs=Date.now()-t1;
   const t2=Date.now(),shore=shoreRaster(r),shoreMs=Date.now()-t2;
   // lag_shore (_recovery-nov20/SHORE-PREBAKE-DEC3.md): the finished shore field from these planes, with the device's own steps
-  // (lib/graphics/islandShore.ts), lossless (lib/graphics/shoreFieldCodec.ts); `src` ties it to the planes (their file's sha1)
+  // (lib/graphics/islandShore.ts), rounded to a millimetre, then lossless (lib/graphics/shoreFieldCodec.ts); `src` ties it to the planes (their file's sha1)
   let shoreField=null,fieldMs=0;
   if(process.env.FI_SHORE_FIELD!=='0')try{const t3=Date.now(),IS=c.L('lib/graphics/islandShore.ts'),FC=c.L('lib/graphics/shoreFieldCodec.ts');let field=null,quads=null;
-   IS.runShoreSync(IS.shoreStepsFromPlanes(shore.planes,(f,q)=>{field=f;quads=q;},{quads:true}));
+   IS.runShoreSync(IS.shoreStepsFromPlanes(shore.planes,(f,q)=>{field=roundShore(f,IS.SHORE_LEVELS.water);quads=q;},{quads:true}));
    const src=crypto.createHash('sha1').update(Buffer.from(shore.planes.buffer,shore.planes.byteOffset,shore.planes.length)).digest('hex').slice(0,12);
    shoreField={bytes:FC.encodeShoreField(field,quads,IS.SHORE_GRID,IS.SHORE_LEVELS,src),src,sum:FC.shoreFieldSum(field)};fieldMs=Date.now()-t3;}
   catch(e){console.warn('[town-bake] shore field skipped: '+(e&&e.message));}
@@ -91,7 +102,7 @@ function writeTownFiles(t,out,wi){
  let c=null;if(t.shoreField){c=put('shore-field',Buffer.from(t.shoreField.bytes.buffer,t.shoreField.bytes.byteOffset,t.shoreField.bytes.length),'bin');wi.files['shore-field'].src=t.shoreField.src;wi.files['shore-field'].sum=t.shoreField.sum;}
  fs.writeFileSync(path.join(out,'world-index.json'),JSON.stringify(wi,null,1));
  console.log(`town: raw ${a.raw} B, gzip ${a.gzip} B; town-shore: raw ${(b.raw/1024).toFixed(0)} KB, gzip ${(b.gzip/1024).toFixed(0)} KB`+(c?`; shore-field: raw ${(c.raw/1024).toFixed(0)} KB, gzip ${(c.gzip/1024).toFixed(0)} KB`:''));return {town:a,shore:b,field:c};}
-module.exports={townContext,shoreRaster,bakeTown,writeTownFiles};
+module.exports={townContext,shoreRaster,bakeTown,writeTownFiles,roundShore};
 if(require.main===module)(async()=>{
  const D=require('./bake-island-data.cjs'),args=process.argv.slice(2);let out=(args.find(a=>a.startsWith('--out='))||'').slice(6);
  if(!out){const cur=path.join(base,'public/island/current.json');const id=fs.existsSync(cur)?JSON.parse(fs.readFileSync(cur,'utf8')).comic:null;out=id?path.join(base,'public/island',id,'packs'):path.join(base,'public/island/_data-comic');}

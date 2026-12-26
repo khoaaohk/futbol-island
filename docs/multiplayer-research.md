@@ -454,7 +454,7 @@ Each emote names its football meaning the first time a kid uses it. Coaching met
 - **Agent hygiene** (user memory): each agent uses its own `NEXT_DIST_DIR`, kills its servers and browsers, and never touches port 8092 or `.next-dev`. The two-context browser check runs on its own port.
 
 ### Infra steps for the user
-Futbol Island uses only the khoa0aohk@gmail.com accounts, so create any new account there.
+Futbol Island uses only the owner's personal accounts, so create any new account there.
 
 **P0 (Supabase, about 10 minutes):**
 1. In Vercel → Project → Settings → Environment Variables, confirm that `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set for Production and Preview. The controller needs them too (`relayClient.ts:10-11`).
@@ -531,4 +531,4 @@ Futbol Island uses only the khoa0aohk@gmail.com accounts, so create any new acco
 9. **Shared sea-life clocks.** Run the whale shark, manta and shark loop phases from UTC time, so a remote riding the whale shark is really on it (≈ 1 agent-day, P2)? Or keep it hold-pose only?
 10. **The name list.** Colour + animal (recommended: 24 × 48, reviewed for kid safety), or football-word names ("Swift Striker")?
 11. **The privacy wording** in §5.6, and booking the **[LAWYER]** review and DPIA before public rooms.
-12. **Cloudflare account.** OK to create it under khoa0aohk@gmail.com, on Workers Paid ($5/month)?
+12. **Cloudflare account.** OK to create it under the owner's e-mail, on Workers Paid ($5/month)?

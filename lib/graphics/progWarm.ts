@@ -39,7 +39,7 @@ export type ProgRecipe={id:string;make:(c:ProgCtx)=>T.Object3D[]};
 /** Town's own object kinds whose programs the first frames need (link gate + frame 0 on fastload-2). Each recipe uses the real factory. */
 export const PROG_RECIPES:readonly ProgRecipe[]=[
  {id:'bean-rig',make:()=>{const rig=createPlayer('warm-prog','home',true,true);rig.setBeanLook(defaultBeanLookFor('warm-prog'),DEFAULT_CASUAL_OUTFIT);/* dressed like every rig (tests/bean-looks.cjs): the bean programs Town's dressed player links */return [rig.root];}},// BeanMaterial x4 kinds + their depth materials
- {id:'sky',make:c=>[createSkyDome(c.scene.background as T.Color).mesh]},
+ {id:'sky',make:c=>{const dot=new T.DataTexture(new Uint8Array(4),1,1);dot.needsUpdate=true;return [createSkyDome(c.scene.background as T.Color,dot).mesh];}},// its program only: the picture of the clouds (4 MB, worked out point by point) is Town's to make
  {id:'arrival',make:c=>{const a=createCharacterArrival(c.scene);const r=a.root;r.removeFromParent();return [r];}},// comic-fx-arrival / -spark
  // comic-fx-jet / jetpack-downwash: the link gate compiles it before any puff is coloured, frame 0 after (instanceColor is in the key): both
  {id:'jet',make:()=>{const a=createJetExhaust().root,b=createJetExhaust().root;b.setColorAt(0,new T.Color());return [a,b];}},

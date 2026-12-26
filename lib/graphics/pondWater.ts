@@ -53,12 +53,12 @@ uniform float uWaterTime,uWaterDetail;uniform vec3 uWaterNight;uniform vec4 uPon
    .replace('#include <color_fragment>',`#include <color_fragment>
 {float dd=vSea,e=smoothstep(0.,1.,vEdge);
  vec3 shallowC=mix(${SEA_GLSL.lagoon},${SEA_GLSL.aqua},smoothstep(.3,5.,dd));diffuseColor.rgb=mix(diffuseColor.rgb,shallowC,(1.-smoothstep(3.,24.,dd))*.7);
- // owner Nov 27 (shot 220: "the water in the middle is too different ... more see-through"): the middle continues the shallow
- // ring's clear look with a gentle teal shift (was the sea's deep blue at 92 %, nearly opaque), so the bed, stones and koi show.
+ ${/* owner Nov 27 (shot 220: "the water in the middle is too different ... more see-through"): the middle continues the shallow */''}
+ ${/* ring's clear look with a gentle teal shift (was the sea's deep blue at 92 %, nearly opaque), so the bed, stones and koi show. */''}
  diffuseColor.rgb=mix(diffuseColor.rgb,mix(${SEA_GLSL.aqua},${SEA_GLSL.deep},.35),smoothstep(6.,30.,dd)*.42);
  diffuseColor.rgb=mix(vec3(.5,.62,.52),diffuseColor.rgb,e)*uWaterNight;diffuseColor.a*=mix(.18,1.,e)*mix(.38,.6,smoothstep(1.5,22.,dd));
- // polish Nov 27 2026 (owner: "more depth and visually more appealing"): a soft broken foam ring a little in from the bank
- // (vEdge .1-.5 = ~0.2-0.8 m out) that breathes with the ripple clock.
+ ${/* polish Nov 27 2026 (owner: "more depth and visually more appealing"): a soft broken foam ring a little in from the bank */''}
+ ${/* (vEdge .1-.5 = ~0.2-0.8 m out) that breathes with the ripple clock. */''}
  {vec2 p=vPondXZ;float t=uWaterTime,band=smoothstep(.04,.18,vEdge)*(1.-smoothstep(.3,.62,vEdge));
   float br=.55+.45*sin(p.x*2.3+p.y*1.7+t*1.3)*sin(p.y*2.9-p.x*1.1-t*.9);pFoam=band*smoothstep(.15,.75,br);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,.94)*uWaterNight,pFoam*.75);diffuseColor.a=max(diffuseColor.a,pFoam*.85);}}`)
@@ -70,7 +70,7 @@ uniform float uWaterTime,uWaterDetail;uniform vec3 uWaterNight;uniform vec4 uPon
  g*=smoothstep(0.,.5,vEdge);pRip=g;normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);}`)
    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
 {float fr=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);totalEmissiveRadiance+=vec3(.42,.6,.72)*fr*mix(.3,.17,smoothstep(8.,30.,vSea))*uWaterNight*smoothstep(0.,.6,vEdge);
- // polish Nov 27 2026: surface sparkle: a few sun glints a 0.3 m cell that wink with the ripples (crests of the wind ripple field), by day.
+ ${/* polish Nov 27 2026: surface sparkle: a few sun glints a 0.3 m cell that wink with the ripples (crests of the wind ripple field), by day. */''}
  {vec2 c=floor(vPondXZ*3.3),f=fract(vPondXZ*3.3)-.5;float h=fract(sin(dot(c,vec2(127.1,311.7)))*43758.55),tw=sin(uWaterTime*2.6+h*40.+(pRip.x+pRip.y)*30.);
   float day=smoothstep(.55,.95,dot(uWaterNight,vec3(.3333)));totalEmissiveRadiance+=vec3(1.,.97,.88)*step(.82,h)*smoothstep(.9,1.,tw)*smoothstep(.16,.04,length(f))*day*.9*smoothstep(.35,.8,vEdge);}}`);
  };
@@ -107,10 +107,10 @@ export function createPondBedMaterial(){
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWaterTime;uniform vec3 uWaterNight;varying float vBedDepth;varying vec2 vBedXZ;')
    .replace(BED_HOOK(s.fragmentShader),`${BED_HOOK(s.fragmentShader)}
 {float dep=vBedDepth,t=uWaterTime;vec2 p=vBedXZ;
- float near=1.-.45*smoothstep(.5,2.6,dep);// the pebbles carry on into the middle (owner shot 220: one clear pond)
+ float near=1.-.45*smoothstep(.5,2.6,dep);${/* the pebbles carry on into the middle (owner shot 220: one clear pond) */''}
  vec2 ce=floor(p*1.35),fc=fract(p*1.35)-.5;float h=fract(sin(dot(ce,vec2(127.1,311.7)))*43758.55);vec2 o=vec2(fract(h*13.1),fract(h*7.7))-.5;
  vec2 sd=(fc-o*.4)*vec2(1.,1.3);float sl=length(sd),sr=.2+.14*h,st=smoothstep(sr,sr-.07,sl)*step(.4,h);
- // leftovers B: bigger (0.74 m cells), more contrasted stones with a lit top-left rim and a dark contact edge: read at the play camera
+ ${/* leftovers B: bigger (0.74 m cells), more contrasted stones with a lit top-left rim and a dark contact edge: read at the play camera */''}
  float lit=clamp(dot(sd/max(sl,1e-3),vec2(-.7,-.7)),0.,1.)*smoothstep(sr-.12,sr-.03,sl);
  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.45+.75*fract(h*5.3))*(1.+.55*lit),st*near*.95);
  diffuseColor.rgb*=1.-.35*near*smoothstep(sr+.06,sr,sl)*(1.-st)*step(.4,h);

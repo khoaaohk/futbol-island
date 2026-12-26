@@ -318,12 +318,12 @@ float costumeRad(float u,vec4 s0){
 }`;
 const BODY_CODE=/* glsl */`
  { float cr=max(costumeRad(u,bt(${BD.shape0})),.02),ca=vBeanBack.x/cr+3.14159265;
-   // U wraps at the front centre: take its screen derivatives from the face coordinate there (continuous at the
-   // front) and from the back coordinate elsewhere, so the mip level never jumps (no seam line down the belly).
+   ${/* U wraps at the front centre: take its screen derivatives from the face coordinate there (continuous at the */''}
+   ${/* front) and from the back coordinate elsewhere, so the mip level never jumps (no seam line down the belly). */''}
    vec2 gb=vec2(dFdx(vBeanBack.x),dFdy(vBeanBack.x)),gf=vec2(dFdx(vBeanFace.x),dFdy(vBeanFace.x));
    float front=step(1.5707963,abs(ca-3.14159265));vec2 gu=mix(gb,gf,front)/(cr*6.2831853),gv=vec2(dFdx(u),dFdy(u));
    vec3 pat=textureGrad(uCostumePattern,vec2(ca/6.2831853,clamp(u,.002,.998)),vec2(gu.x,gv.x),vec2(gu.y,gv.y)).rgb;
-   // Live-match bib (Nov 4 2026): with uCostumeKit on, the shirt + collar bands keep the kit colour over the onesie.
+   ${/* Live-match bib (Nov 4 2026): with uCostumeKit on, the shirt + collar bands keep the kit colour over the onesie. */''}
    col=uCostumeKit>.5&&u>=${BEAN_BANDS.shorts.toFixed(6)}&&u<${BEAN_BANDS.collar.toFixed(6)}?col:pat; }
 `;
 const LIMB_PARS=/* glsl */`
