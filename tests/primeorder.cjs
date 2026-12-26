@@ -61,7 +61,7 @@ ok('wiring: every caller is behind poOn / lagOn(primeorder); the gate path witho
   assert.match(ub, /export const UPLOAD_BUDGET_BYTES=12\*1048576;/);
   const lw = read('lib/graphics/loadWarm.ts');
   assert.match(lw, /if\(poIssueBlocked\(\)\)return;/); assert.match(lw, /const it=qA\.shift\(\)\?\?\(poTierAOnly\(\)\?undefined:nextB\(\)\);/);
-  assert.match(read('lib/town/islandWarm.ts'), /lw=installLoadWarm\(renderer\);if\(conductor\.on\)\{[^\n]*?\}\/\* calm-start: the sea's four pictures \*\/if\(poOn\('log'\)\)poLoadTap\(renderer\);/);
+  assert.match(read('lib/town/islandWarm.ts'), /lw=installLoadWarm\(renderer\);if\(poOn\('log'\)\)poLoadTap\(renderer\);/);
   assert.match(read('lib/town/islandWarm.ts'), /bootMark\('warm:upload-start'\);if\(lagOn\('primeorder'\)\)poTownPhase\(true\);/);
 });
 ok('upload slices unchanged (planUploadSlices) and a 4 MB budget only cuts finer', () => {
