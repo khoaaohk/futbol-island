@@ -191,10 +191,11 @@ async function parachute(p) {
 // pill (areaResidency travel hold, [data-area-hold]) shows, then for the trip to land (READY, the player moved and stands still).
 // Returns { label, pill, holdMs, ms, moved, at }; label null = no such place on the map (nothing moved).
 async function mapTravel(p, re) {
-  const from = await pos(p);
+  const from = await pos(p), hook = Object.keys(STATION_NAME).filter(id => re.test('Travel to ' + STATION_NAME[id] + ' station')).map(id => 'station-' + id)[0] || (re.test('Travel to ARCADE') || /arcade/i.test(re.source) ? 'square' : null);
   await ev(p, () => { const b = document.getElementById('corner-map'); if (b) b.click(); }); await p.waitForTimeout(1500);
   const t0 = Date.now();
-  const lab = await ev(p, src => { const r = new RegExp(src, 'i'); const e = [...document.querySelectorAll('[aria-label^="Travel to"]')].find(x => r.test(x.getAttribute('aria-label'))); if (!e) return null; e.dispatchEvent(new MouseEvent('click', { bubbles: true })); return e.getAttribute('aria-label'); }, re.source);
+  const lab = await ev(p, ({ src, hook }) => { const r = new RegExp(src, 'i'); const e = [...document.querySelectorAll('[aria-label^="Travel to"]')].find(x => r.test(x.getAttribute('aria-label'))); if (e) { e.dispatchEvent(new MouseEvent('click', { bubbles: true })); return e.getAttribute('aria-label'); }
+    /* since Dec 26 2026 the map no longer jumps (owner): the same move by the test hook */ const f = window.__fi2; if (!hook || !f || !f.mapTravel) return null; f.mapTravel(hook); return 'hook ' + hook; }, { src: re.source, hook });
   if (!lab || lab.__err) { await p.keyboard.press('Escape').catch(() => {}); return { label: null }; }
   let pillSeen = false, tPill = null, tGone = null;
   while (Date.now() - t0 < 20000) { await p.waitForTimeout(100); const on = (await ev(p, () => !!document.querySelector('[data-area-hold]'))) === true; if (on) { pillSeen = true; if (!tPill) tPill = Date.now(); } else if (pillSeen || Date.now() - t0 > 1500) { tGone = Date.now(); break; } }
