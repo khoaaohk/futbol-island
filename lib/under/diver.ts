@@ -14,6 +14,8 @@ export type Ride={k:number;up:number;seat:number;turn:T.Quaternion;wheel:number;
 /** The look chosen on the island, read only. */
 function ownLook():CharacterCustomization{try{const raw=localStorage.getItem('futbol-island-customization-v1');if(raw)return{...sanitizeCustomization(JSON.parse(raw)),costume:'none'} as CharacterCustomization;}catch{/* private browsing */}return{...DEFAULT_CUSTOMIZATION,...BEAN_PRESETS.male} as CharacterCustomization;}
 /** A joint goes so far towards this turn. */
+/** So long after a kick you look after the ball (s): the longest way back in the open is about 4.6 s. */
+const BALL_AWAY=4.5;
 const bend=(o:T.Object3D,x:number,y:number,z:number,k:number)=>{o.rotation.x+=(x-o.rotation.x)*k;o.rotation.y+=(y-o.rotation.y)*k;o.rotation.z+=(z-o.rotation.z)*k;};
 function merged(parts:{g:T.BufferGeometry;c:string}[]){const pos:number[]=[],nor:number[]=[],col:number[]=[],ix:number[]=[];for(const {g,c} of parts){const b=pos.length/3,k=new T.Color(c),p=g.getAttribute('position'),n=g.getAttribute('normal');for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));col.push(k.r,k.g,k.b);}for(const i of Array.from(g.index!.array))ix.push(i+b);g.dispose();}
  const o=new T.BufferGeometry();o.setAttribute('position',new T.Float32BufferAttribute(pos,3));o.setAttribute('normal',new T.Float32BufferAttribute(nor,3));o.setAttribute('color',new T.Float32BufferAttribute(col,3));o.setIndex(ix);return o;}
@@ -43,7 +45,7 @@ export function* diverSteps(){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();gone.push(g);for(const n of ['left-ankle','right-ankle']){const f=new T.Mesh(g,mat);worn.push(f);fins.push(f);joint(n).add(f);}}
  yield;// The backpack you wear on the island. When something comes out of it, the pack itself goes along (sub.ts) and the straps slip off.
  const pack=foldedPack(rig.root,playerOutfit(look)),packMesh=pack?new T.Mesh(pack.geometry,mat):null;if(pack&&packMesh){packMesh.name='diver-pack';packMesh.frustumCulled=false;packMesh.position.copy(pack.at);joint('armor-torso').add(packMesh);gone.push(pack.geometry);}
- let kicked=9,hello='',helloT=0;
+ let kicked=9,aims=false,/** 1 = at rest you turn round to the lens, 0 = to the ball. */facing=1,hello='',helloT=0;
  const wear=(k:number)=>{if(!pack||!packMesh)return;const all=pack.geometry.getAttribute('position').count,off=Math.min(1,k/.16);packMesh.visible=off<1;if(k>0)pack.geometry.setDrawRange(pack.body,all-pack.body);else pack.geometry.setDrawRange(0,all);packMesh.scale.setScalar(1-.45*off*off);};
  const arms=['left','right'].map(n=>({shoulder:joint(n+'-shoulder'),elbow:joint(n+'-elbow'),hand:joint(n+'-hand')})),own=new T.Quaternion(),Y=new T.Vector3(0,1,0);
  /** What you do while the Current carries you (currentIdle.ts), where the turtle is, where your ball lies on you (from your middle): from one hand over the arms and the chest to the other. */
@@ -59,22 +61,23 @@ export function* diverSteps(){
   /** Mask and fins: 0 = still in the backpack .. 1 = on you. */gear(k:number){for(const m of worn){m.visible=k>.02;m.scale.setScalar(Math.max(.02,k));}},/** You just dived: you glide on, and only rest after a while. */dived(){wait=4.5;calm=0;},
   /** A pass: one leg swings through. */
   kick(){kicked=0;},
+  /** The kick is being held: you turn to where it will go, and stay turned while the ball is away (at rest you hang there with your face to the lens, and would play behind your own back). */aim(on:boolean){aims=on;},
   /** A wave, or a high five, to the reef's friend: the island's own arm (swimPose.ts). */
   greet(k:'wave'|'five'){hello=k;helloT=0;},
   /** Give it once: from then on the diver does what it says; `turtle` = where the one beside you is. */idles(p:IdlePose|null,turtle:{x:number;y:number;z:number}|null=null){idle=p;mate=turtle;},/** Where your ball lies while it is on you, from your middle (world). */onMe,
   /** A found football: a happy turn. */
   cheer(){joy=1.6;show('happy');},
   frame(s:SwimState,dt:number,reduced:boolean,side=1,ride:Ride|null=null,/** 0..1: you lie on the manta. */lie=0){const up=ride?.up??0,seat=ride?.seat??0;
-   const top=s.atTop,I=idle&&idle.act?idle:null;joy=Math.max(0,joy-dt);kicked+=dt;
+   const top=s.atTop,I=idle&&idle.act?idle:null;joy=Math.max(0,joy-dt);kicked+=dt;{const f=aims||kicked<BALL_AWAY?0:1;/* quick, not a flip */facing+=Math.max(-3.6*dt,Math.min(3.6*dt,(f-facing)*(1-Math.exp(-dt*(f?1.6:10)))));}
    // Swimming: flat in the water, long kicks from the hip, arms back in the glide, a few strokes when setting off; the head looks where
    // you steer. Resting: the body comes upright, turns half round to you, looks about and waves once.
    calm=ride||lie>.1||s.effort>.25||s.speed>1.1||top?0:calm+dt;const k0=calm>wait?1:0;if(k0)wait=.5;rest+=(k0-rest)*(1-Math.exp(-dt*(k0>rest?1.5:5)));show(joy>0||rest>.6||I?.glad||seat>.5&&s.speed>5?'happy':'neutral');const q=I?Math.max(rest,I.up):rest;/* upright in what you do there */
    gaze+=((s.yawV*.55+rest*.45*Math.sin(s.time*.7))-gaze)*(1-Math.exp(-dt*3));
    pose.kind=!top&&rest<.5&&(s.under>.12||s.speed>1.2)?'crawl':'tread';pose.under=Math.min(1,s.under*1.6)*(1-rest)*(1-up);if(up>.3)pose.kind='tread';
-   pose.wave=calm>2.2&&calm<4.6&&!reduced?Math.sin(Math.min(1,(calm-2.2)/.4,(4.6-calm)/.4)*1.5708):0;pose.emoteT=calm;pose.five=0;if(hello){helloT+=dt;const a=Math.max(0,Math.min(1,helloT/.18,(1.2-helloT)/.3));if(helloT>1.2)hello='';else{pose.emoteT=helloT;if(hello==='wave')pose.wave=a;else pose.five=a;}}
+   pose.wave=calm>2.2&&calm<4.6&&!reduced?facing*Math.sin(Math.min(1,(calm-2.2)/.4,(4.6-calm)/.4)*1.5708):0;pose.emoteT=calm;pose.five=0;if(hello){helloT+=dt;const a=Math.max(0,Math.min(1,helloT/.18,(1.2-helloT)/.3));if(helloT>1.2)hello='';else{pose.emoteT=helloT;if(hello==='wave')pose.wave=a;else pose.five=a;}}
    pose.effort=top?Math.min(1,s.speed/3):.12+.30*s.effort*Math.max(0,1-s.speed/3.6);phase+=dt*(top?4.4:2.4+3.0*s.effort);pose.phase=phase;pose.bob=top?.05*Math.sin(s.time*1.6):0;
    const flat=Math.min(1,s.under*1.4)*(1-q)*(1-up),spin=joy>0&&!reduced?(1-joy/1.6):0,turn=spin*spin*(3-2*spin)*Math.PI*2;
-   root.position.set(s.x,s.y+q*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat+(I?I.nod:0),s.yaw-rest*2.7*side+(I&&!ride?I.turn:0),s.roll*1.3-turn*(1-rest)+s.spin+(I&&!ride?I.roll:0),'YXZ');rig.root.position.y=-1;
+   root.position.set(s.x,s.y+q*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat+(I?I.nod:0),s.yaw-rest*2.7*facing*side+(I&&!ride?I.turn:0),s.roll*1.3-turn*(1-rest)+s.spin+(I&&!ride?I.roll:0),'YXZ');rig.root.position.y=-1;
    if(s.loop){const R=.8*Math.max(0,Math.min(1,(-s.y-.4)/2)),f=R*Math.sin(s.loop);root.rotation.x-=s.loop;root.position.x+=Math.sin(s.yaw)*f;root.position.z+=Math.cos(s.yaw)*f;root.position.y+=R*(1-Math.cos(s.loop));}
    rig.update(0,0,dt,s.time,reduced,motion);rig.root.position.set(0,-1,0);
    if(ride){own.copy(root.quaternion);root.quaternion.slerpQuaternions(own,ride.turn,seat);if(I?.turn)/* round on the seat, to the lens */root.quaternion.multiply(own.setFromAxisAngle(Y,I.turn*seat));root.scale.setScalar(1-.06*seat);/* dry in the dome: the mask comes off, your own face shows */const off=Math.max(.001,1-Math.max(0,seat-.35)/.5);mask.visible=off>.01;mask.scale.setScalar(off);
