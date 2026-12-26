@@ -55,7 +55,7 @@ function createGiant(U:WaterUniforms,kind:GiantKind,tier:Tier,{near,far}:Shapes)
    const Y=y+lift+.4*Math.sin(t*.4+seed);pitch+=(.05*Math.cos(t*.4+seed)-pitch)*(1-Math.exp(-dt));beat+=dt*(kind==='humpback'?1.15:1.5);
    const d=Math.hypot(x-c.x,Y-c.y,z-c.z);let felt=0;
    /** Where the k-th is, and what it does when you touch it: the side you touched comes up slowly, so that an eye looks at you, and it swims on. */
-   const lay=(k:number)=>{P[3]=-pitch;P[4]=yaw;P[5]=0;P[7]=0;if(K_.live[k]){jolt(K_,k,P,t,1);const h=K_.hit[k],s=K_.row[k*ROW+8]<0?1:-1;P[5]+=(many?.62:.30)*s*h*(K_.calm?.4:1);if(many)P[1]+=.35*h;felt=h*s;}at.set(P[0],P[1],P[2]);e.set(P[5],P[4]-Math.PI/2,-P[3]);q.setFromEuler(e);};
+   const lay=(k:number)=>{const T_=t%600,ph=k*2.1;K_.beat[k]=many?T_*1.55+ph+.35*Math.sin(T_*.47+ph):beat%6283.18;P[3]=-pitch;P[4]=yaw;P[5]=0;P[7]=0;if(K_.live[k]){jolt(K_,k,P,t,1);const h=K_.hit[k],s=K_.row[k*ROW+8]<0?1:-1;P[5]+=(many?.62:.30)*s*h*(K_.calm?.4:1);if(many)P[1]+=.35*h;felt=h*s;}at.set(P[0],P[1],P[2]);e.set(P[5],P[4]-Math.PI/2,-P[3]);q.setFromEuler(e);};
    if(many){const i=mesh as T.InstancedMesh;for(let k=0;k<i.count;k++){P[0]=x-fx*3.6*k+fz*2.8*k*side;P[1]=Y-.9*k+.3*Math.sin(t*.5+k*2);P[2]=z-fz*3.6*k-fx*2.8*k*side;lay(k);i.setMatrixAt(k,M.compose(at,q,one.setScalar(size*(1-.14*k))));}i.instanceMatrix.needsUpdate=true;i.boundingSphere!.center.set(x,Y,z);cr.set(t%600,0,0,tier>1?1:0);}
    else{P[0]=x;P[1]=Y;P[2]=z;lay(0);mesh.matrix.compose(at,q,one.setScalar(size));mesh.matrixWorldNeedsUpdate=true;be.set(beat%6283.18,.85,turn*1.2-/* its head turns a little to you */felt*.035,0);const k=tier>1?1:Math.max(0,Math.min(1,(d-46)/18));cr.set(t%600,0,t*.55,k);mesh.geometry=k>=1?far:near;}
    mesh.visible=true;},

@@ -12,6 +12,7 @@
 import * as T from 'three';
 import {whole} from '../shapes';
 import {FINISH,WATER_GLSL,type WaterUniforms} from '../water';
+import {act,AROW,strokes,type Trait} from './act';
 export type V3=[number,number,number];
 export type Tier=0|1|2;
 export type Who={x:number;y:number;z:number;yaw:number};
@@ -110,11 +111,16 @@ float lfLine(float v,float at,float r){float w=fwidth(v);return smoothstep(r+w,r
 /** A round living eye: pupil, iris, lid, spark. d = metres from its middle (ahead, up). */
 vec3 lfEye(vec2 d,float r,vec3 iris,vec3 lid){float l=length(d)/r;vec3 c=mix(vec3(.004,.007,.014),iris*(.75+.5*smoothstep(-.6,.6,-d.y/r)),smoothstep(.56,.64,l));c=mix(c,vec3(.01),smoothstep(.80,.86,l));c=mix(c,lid,smoothstep(.93,1.,l));return mix(c,vec3(1.6),smoothstep(.25,.17,length(d/r-vec2(.24,.34)))+.6*smoothstep(.13,.07,length(d/r+vec2(.26,.30))));}`;
 export type Look={/** GLSL: vec3 pose(vec3 p,vec4 s); may read iA, iB, uTime, uMelt, uDiver, uCam. Those are declared below for everybody: declared once more here or in `head` the shader is refused, and in the game the animal is simply not there (tests/under-shaders.cjs). */pose:string;/** GLSL after the corner has its place in the sea (w; may write w, vN) and on the glass (gl_Position). */world?:string;clip?:string;/** GLSL: writes `a` (its colour) from S (part, a, b, flex), P, M (place and light direction on the still body), n, V, vA, vB; may write wet, rim, ao, add. */paint:string;head?:string;/** Size of a step for the light's direction (m). */step?:number;rays?:number;side?:T.Side;uniforms?:Record<string,T.IUniform>;name:string};
+/** You as something solid, for every animal's corners (written once a picture by bump.ts): your middle and how round you are (0 = nobody there), half your length, half your width, each with 1 / its length squared. */
+export const YOU_THERE={value:[new T.Vector4(0,0,0,0),new T.Vector4(),new T.Vector4()]};
+/** Whatever thin part of an animal reaches into you is bent out round you: a fin, a wing tip, a tentacle never shows through you. */
+const ROUND_YOU=/* glsl */`uniform vec4 uYou[3];vec3 roundYou(vec3 w){vec3 d=w-uYou[0].xyz;d-=uYou[1].xyz*clamp(dot(d,uYou[1].xyz)*uYou[1].w,-1.,1.);d-=uYou[2].xyz*clamp(dot(d,uYou[2].xyz)*uYou[2].w,-1.,1.);float l=length(d);return l<uYou[0].w?w+d*(uYou[0].w/max(l,.03)-1.):w;}`;
 export function lifeMaterial(U:WaterUniforms,o:Look){
- const uMelt={value:0},m=new T.ShaderMaterial({name:'life-'+o.name,uniforms:{...U,...o.uniforms,uMelt},side:o.side??T.FrontSide,vertexShader:/* glsl */`
+ const uMelt={value:0},m=new T.ShaderMaterial({name:'life-'+o.name,uniforms:{...U,...o.uniforms,uMelt,uYou:YOU_THERE},side:o.side??T.FrontSide,vertexShader:/* glsl */`
 attribute vec3 aFar;attribute vec4 aSkin,iA,iB;uniform float uTime,uMelt;uniform vec3 uDiver,uCam;${o.head??''}
 varying vec3 vP,vN,vQ,vM;varying vec4 vS,vA,vB;
 ${o.pose}
+${ROUND_YOU}
 void main(){vec3 p=mix(position,aFar,uMelt<0.?iB.w:uMelt),n=normal,t=normalize(abs(n.y)<.8?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),b=cross(n,t);float e=${(o.step??.01).toFixed(4)};
  vec3 q=pose(p,aSkin),N=cross(pose(p+t*e,aSkin)-q,pose(p+b*e,aSkin)-q);
  #ifdef USE_INSTANCING
@@ -122,7 +128,7 @@ void main(){vec3 p=mix(position,aFar,uMelt<0.?iB.w:uMelt),n=normal,t=normalize(a
  #else
  mat4 W=modelMatrix;
  #endif
- vec4 w=W*vec4(q,1.);vN=mat3(W)*N;${o.world??''}vP=w.xyz;vQ=p;vM=n;vS=aSkin;vA=iA;vB=iB;gl_Position=projectionMatrix*viewMatrix*w;${o.clip??''}}`,
+ vec4 w=W*vec4(q,1.);vN=mat3(W)*N;${o.world??''}w.xyz=roundYou(w.xyz);vP=w.xyz;vQ=p;vM=n;vS=aSkin;vA=iA;vB=iB;gl_Position=projectionMatrix*viewMatrix*w;${o.clip??''}}`,
  fragmentShader:WATER_GLSL(o.rays??0)+HELP+/* glsl */`
 varying vec3 vP,vN,vQ,vM;varying vec4 vS,vA,vB;${o.head??''}
 void main(){vec3 n=normalize(vN),P=vQ,M=normalize(vM),V=normalize(uCam-vP);if(!gl_FrontFacing)n=-n;vec4 S=vS;float part=S.x,wet=.25,rim=.35,ao=1.,far=distance(uCam,vP);vec3 a=vec3(.5),add=vec3(0.);
@@ -140,16 +146,16 @@ export type LifeMaterial=ReturnType<typeof lifeMaterial>;
 export const ROW=19;
 /** How a kind shakes: seconds its answer takes; whole turns about its long axis; rocking, turned aside, nose up and down (rad); soft as jelly 0..1; `floor`: it stands there and is never lifted, `fixed`: nor moved, `bend`: rooted, it leans aside (its own mind reads how far, rows 0..2). */
 export type Shake={last:number;spin:number;rock:number;veer:number;nod:number;soft:number;floor:boolean;fixed:boolean;bend:boolean};
-export type Knock={n:number;row:Float32Array;hit:Float32Array;news:Uint8Array;live:Uint8Array;way:Shake;/** Less motion: it is moved and answers, it does not tumble. */calm:boolean};
-export const knocks=(n:number):Knock=>({n,row:Float32Array.from({length:n*ROW},(_,i)=>[6,10,11,18].includes(i%ROW)?-99:0),hit:new Float32Array(n),news:new Uint8Array(n),live:new Uint8Array(n),way:{last:1.4,spin:0,rock:.2,veer:0,nod:0,soft:0,floor:false,fixed:false,bend:false},calm:false});
+export type Knock={n:number;row:Float32Array;hit:Float32Array;news:Uint8Array;live:Uint8Array;way:Shake;/** Less motion: it is moved and answers, it does not tumble. */calm:boolean;/** What it does then (act.ts): how its kind is, a row of numbers each, the stones round it, whether anybody ever did, the middle of its round. */trait:Trait|null;act:Float64Array;stones:Float64Array;acts:boolean;home:readonly number[]|null;/** The great ones write their beat here (rad): so a fluke is solid where it is drawn. */beat:Float32Array};
+export const knocks=(n:number):Knock=>({n,row:Float32Array.from({length:n*ROW},(_,i)=>[6,10,11,18].includes(i%ROW)?-99:0),hit:new Float32Array(n),news:new Uint8Array(n),live:new Uint8Array(n),way:{last:1.4,spin:0,rock:.2,veer:0,nod:0,soft:0,floor:false,fixed:false,bend:false},calm:false,trait:null,act:new Float64Array(n*AROW),stones:new Float64Array(n*32),acts:false,home:null,beat:new Float32Array(n)});
 /** A herd's mesh carries them, so the step that finds who is near needs no list of its own. `who`: whose row belongs to the n-th of the draw (jellies change places). */
 export type Bumped=T.InstancedMesh&{knock:Knock;who:Int16Array};
 /** Bumped into: pushed aside and softly back to its own way, rocking, until its answer is over. `P` as `place` reads it: x y z, pitch, yaw, roll, size, squash. Only for those that were (`live`). */
 export function jolt(K:Knock,k:number,P:Float64Array,t:number,r=0,air=false,floor?:(x:number,z:number)=>number){
- const j=k*ROW,R=K.row,w=K.way,s=t-R[j+6],g=t-R[j+10],dt=g>.1?.1:g>0?g:0,top=P[1];R[j+10]=t;let far=0;
+ const j=k*ROW,R=K.row,w=K.way,busy=K.act[k*AROW]>0;if(busy)act(K,k,P,t,r);const s=t-R[j+6],g=t-R[j+10],dt=g>.1?.1:g>0?g:0,top=P[1];R[j+10]=t;let far=0;
  for(let n=0;n<3;n++){const v=(R[j+3+n]-R[j+n]*5*dt)/(1+3.2*dt),x=w.fixed||w.floor&&n===1?0:R[j+n]+v*dt;R[j+3+n]=v;R[j+n]=x;far+=(x<0?-x:x)+(v<0?-v:v)*.3;if(!w.bend)P[n]+=x;}
  if(floor&&!w.floor){const f=floor(P[0],P[2])+r*.25;if(P[1]<f)P[1]=f;}if(!air&&P[1]>-.3&&P[1]>top)P[1]=top>-.3?top:-.3;
- if(s>=w.last||s<0){K.hit[k]=0;if(far<.02){K.live[k]=0;R.fill(0,j,j+6);}return;}
+ if(s>=w.last||s<0){K.hit[k]=0;if(far<.02&&!(K.act[k*AROW]>0)){K.live[k]=0;R.fill(0,j,j+6);}return;}
  let up=s/.09,down=(s/w.last-.42)/.58;up=up>1?1:up;down=down<0?0:down;const e=up*up*(3-2*up)*(1-down*down*(3-2*down)),p=R[j+7],a=R[j+8],b=R[j+9];K.hit[k]=e*(.55+.45*p);if(K.calm)return;
  /* a firm bump turns the playful ones right round; the end of a whole turn is its beginning */const L=w.last<1.5?w.last:1.5,u=s<L?s/L:1,turn=w.spin&&p>.42?w.spin*6.28318530718*u*u*(3-2*u)*(a<0?-1:1):0,q=(.45+.55*p)*Math.exp(-s*2.3);
  P[5]+=turn+w.rock*q*(a<0?-.35+.65*a:.35+.65*a)*Math.sin(s*8.6);P[4]+=w.veer*(.4+.6*p)*a*e;P[3]-=w.nod*q*(b+R[j+13]*.7)*Math.sin(s*7.4);P[7]=w.soft*q*Math.sin(s*13);}
@@ -172,7 +178,7 @@ export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U
   put(i:number,x:number,y:number,z:number,pitch:number,yaw:number,roll:number,size:number){P[0]=x;P[1]=y;P[2]=z;P[3]=pitch;P[4]=yaw;P[5]=roll;P[6]=size;place(i);},
   /** Upload and choose the shape; false = too far to be seen (nothing is uploaded or drawn). */
   show():boolean{const c=o.U.uCam.value;let d=1e9,x=0,y=0,z=0,k=0;for(let i=0;i<mesh.count;i++){const j=i*16;d=Math.min(d,len(M[j+12]-c.x,M[j+13]-c.y,M[j+14]-c.z)-o.r);x+=M[j+12];y+=M[j+13];z+=M[j+14];}x/=mesh.count;y/=mesh.count;z/=mesh.count;
-   mesh.visible=d<see;if(!mesh.visible)return false;for(let i=0;i<mesh.count;i++){const j=i*16;k=Math.max(k,len(M[j+12]-x,M[j+13]-y,M[j+14]-z));}mesh.boundingSphere!.center.set(x,y,z);mesh.boundingSphere!.radius=k+o.r*1.6;
+   mesh.visible=d<see;if(!mesh.visible)return false;if(K.acts)strokes(K,who,iA.array as Float32Array,mesh.count);for(let i=0;i<mesh.count;i++){const j=i*16;k=Math.max(k,len(M[j+12]-x,M[j+13]-y,M[j+14]-z));}mesh.boundingSphere!.center.set(x,y,z);mesh.boundingSphere!.radius=k+o.r*1.6;
    const weak=o.tier>1;o.material.uMelt.value=weak?1:clamp((d-from)/(to-from),0,1);mesh.geometry=weak||d>=to?far:near;mesh.instanceMatrix.needsUpdate=iA.needsUpdate=iB.needsUpdate=true;return true;},
   cost:{near:triangles(o.built.near),far:triangles(o.built.far),draws:1,kB:Math.round((bytes(o.built.near)+bytes(o.built.far))/1024)},
   dispose(){mesh.dispose();for(const g of [near,far])untwin(g,['iA','iB']);o.material.dispose();}};}
