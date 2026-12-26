@@ -1088,7 +1088,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // The sea (Oct 15 2026): one 10 Hz depth probe (lib/town/water/waterDepth.ts), the wade/swim/splash state machine
     // (waterState.ts), the water test the walker's step reads (the shallows and the swim zone are walkable), and where the
     // ball waits on the sand (decision 3). Ride launches may end over splashable water (rooftopJump.ts canSplash).
-    yield;seg('clearwin');const clearWin=createClearWindow(scene,()=>world.islandShore.field);// the clear water window over the shallows (lib/town/water/clearWindow.ts)
+    yield;seg('clearwin');const clearWin=createClearWindow(scene,()=>world.islandShore.field,conductor.on);// the clear water window over the shallows (lib/town/water/clearWindow.ts)
     const swimClear=createSwimClear(scene);// the swimmer's clear disc + seabed shadow + underwater body tint (lib/graphics/swimClear.ts)
     disposers.add(()=>{swimClear.dispose();clearWin.dispose();});
     /* QA Nov 14 2026: the park pond is painted on the island's ground (its bed is a flat disc just under the surface), so a diver

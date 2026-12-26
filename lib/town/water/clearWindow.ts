@@ -253,8 +253,11 @@ float cwWh=min(max(0.,${UW_SURFACE.toFixed(3)}-vCwPos.y),2.5);if(cwWh>0.&&uWater
  return m;
 }
 
-export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
- const blend=createOceanBlend(scene),group=new T.Group();group.name='clear-water-window';group.visible=false;scene.add(group);
+/** calm-start (Dec 26 2026, lib/conductor.ts): how many pictures lie between the first draws of the window's three programs, and when all three are there. */
+const PART_GAP=3,OPENED=PART_GAP*2+1;
+export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null,/** calm-start: the first time it opens, its parts come one after another under the closed sea (the seabed, the corals, then the sea's see-through part): the driver needs 30 to 60 ms for each, and all three in one picture stood it still for 117 ms */calm=false){
+ const blend=createOceanBlend(scene),group=new T.Group();group.name='clear-water-window';group.visible=false;scene.add(group);let opening=calm?0:OPENED;
+ const corals=calm?new T.Group():group;if(calm){corals.name='clear-window-corals';corals.visible=false;group.add(corals);}
  const noise=createWaterNoise();
  // Own copies of the fishing water look (fixed, not the last fishing spot's theme), the noise texture included.
  const uniforms={uWaterNoise:{value:noise as T.Texture},uUwShallow:{value:new T.Vector3(...CLEAR_LOOK.shallow)},uUwDeep:{value:new T.Vector3(...CLEAR_LOOK.deep)},uUwClear:{value:CLEAR_LOOK.clear},uUwFloor:{value:CLEAR_BED.floor},uFishK:{value:0}};
@@ -264,7 +267,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
   const p=new Float32Array((sheetV+APRON.verts)*3),q=new Float32Array(p.length),ix=new Uint16Array(sheetIdx.length+APRON_INDEX.length);p.set(bedGeo.getAttribute('position').array);for(let i=1;i<q.length;i+=3)q[i]=1;ix.set(sheetIdx);
   bedGeo.setAttribute('position',new T.BufferAttribute(p,3));bedGeo.setAttribute('normal',new T.BufferAttribute(q,3));bedGeo.setIndex(new T.BufferAttribute(ix,1));bedGeo.setDrawRange(0,sheetIdx.length);}
  keepCpu(bedGeo);// written again whenever the drawn cells change: a phone's memory pass took the numbers of whoever stood near the coast for 12 s first, and the apron stayed behind (a pale bar in the sea, Dec 26 2026)
- const reef=REEF_ON.m?.createTropicalReef({group,boostAt:reefBoostAt,west:(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land?S2_CLEAR_WEST:null})??null;// reef-tropical (sea_surf): its own bed, corals and scatter
+ const reef=REEF_ON.m?.createTropicalReef({group:corals,boostAt:reefBoostAt,west:(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land?S2_CLEAR_WEST:null})??null;// reef-tropical (sea_surf): its own bed, corals and scatter
  const bedMat:T.Material=reef?.bed??underMaterial('bed',uniforms),bed=new T.Mesh(bedGeo,bedMat);bed.name='clear-window-seabed';
  bed.frustumCulled=false;bed.castShadow=bed.receiveShadow=false;bed.matrixAutoUpdate=false;bed.raycast=()=>{};group.add(bed);
  let shoalMat:T.Material|null=null;
@@ -273,7 +276,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
   const g=kit[kind];g.computeBoundingBox();kitTop[kind]=g.boundingBox!.max.y;
   const mesh=new T.InstancedMesh(g,reefMat,kind==='grass'?CLEAR_REEF.grassCap:CLEAR_REEF.cap);mesh.name='clear-window-'+kind;mesh.count=0;
   mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count*3),3);
-  mesh.castShadow=mesh.receiveShadow=false;mesh.raycast=()=>{};mesh.matrixAutoUpdate=false;meshes[kind]=mesh;group.add(mesh);
+  mesh.castShadow=mesh.receiveShadow=false;mesh.raycast=()=>{};mesh.matrixAutoUpdate=false;meshes[kind]=mesh;corals.add(mesh);
  }
  // Ambient sea life: one InstancedMesh per kind, static instance data (home + loop parameters), looped in the vertex shader.
  const LIFE_KINDS:CreatureKind[]=reef?['fish','turtle']:['fish','turtle','jelly','crab'],life={} as Record<CreatureKind,{mesh:T.InstancedMesh;a:T.InstancedBufferAttribute;b:T.InstancedBufferAttribute;want:number;found:number}>;
@@ -404,7 +407,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
    if(target>k)k=Math.min(1,k+dt/CLEAR_REEF.fade);else if(target<k)k=Math.max(0,k-dt/CLEAR_REEF.fade);
    k=Math.min(k,1-fs);// cross-fade with the fishing water (its strength eases over ~0.8 s): never both at full strength
    if(k<=0||!f){k=0;look=false;off();return;}
-   group.visible=true;reef?.tick(dt);
+   group.visible=true;if(opening<OPENED){opening++;if(opening>PART_GAP)corals.visible=true;if(opening<OPENED)k=Math.min(k,1e-4);}reef?.tick(dt);
    // Where the camera looks: its forward ray down to the water, kept within `reach` of the player, eased (no jumps on a turn).
    let tx=x,tz=z;
    if(camera){const e=camera.matrixWorld.elements,dy=-e[9];
@@ -422,7 +425,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
    if(seaOn||bedOn){// A1 / A2: the see-through rectangle (window x shallows band, + the dive shoals the blended sea also clears)
     if(!(Math.abs(lx-rcx)<=SEE_TOL&&Math.abs(lz-rcz)<=SEE_TOL&&Math.abs(winR-rcr)<=SEE_TOL)){rcx=lx;rcz=lz;rcr=winR;baseOk=seeRect((x,z)=>f.distance(x,z),lx,lz,winR+3*SEE_TOL,base);}
     let ok=baseOk;if(ok){rect.x0=base.x0;rect.x1=base.x1;rect.z0=base.z0;rect.z1=base.z1;}else{rect.x0=rect.z0=Infinity;rect.x1=rect.z1=-Infinity;}
-    const framed=!!frame&&frame.set(ok?rect:EMPTY,'win');
+    const framed=!!frame&&frame.set(ok&&opening>=OPENED?rect:EMPTY,'win');
     // the bed also under the dive shoals' see-through (the dive preview frames those in the ocean itself: divePreview.ts)
     const DS=WATER_UNIFORMS.uDiveSpots.value,DC=WATER_UNIFORMS.uDiveClear.value;for(let i=0;i<DIVE_SLOTS;i++){const sp=DS[i];if(sp.w>0&&DC[i]>0){rectAdd(rect,sp.x,sp.y,diveSeeR(sp.z));ok=true;}}
     // swim-hole (lag_swimhole, swimClear.ts): the swim disc frames its own part instead of blending the whole sea: the bed under it too
