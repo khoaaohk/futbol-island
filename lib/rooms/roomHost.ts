@@ -45,6 +45,8 @@ export interface RoomHostEnv{
  onProgress?(p:number):void;
  /** Slice budget in ms (default 30); calm-start: what the island's conductor gave for this turn. */
  sliceMs?:number|(()=>number);
+ /** calm-start (lib/rooms/roomEnd.ts): a broken-off build that is still being freed: the next room waits for it. */
+ ending?():Promise<void>|null;
 }
 export type EnterResult='entered'|'fallback'|'ignored';
 export function createRoomHost(env:RoomHostEnv){
@@ -78,6 +80,7 @@ export function createRoomHost(env:RoomHostEnv){
   const run=(async()=>{
    try{
     const mod=await def.load();if(t.cancelled)throw new RoomCancelled();
+    const end=env.ending?.();if(end){await end;if(t.cancelled)throw new RoomCancelled();}
     const slice=makeSlice(t);await slice.step();
     set('preparing');made=mod.create(def.ctx);inst=made;
     await made.prepare(slice);if(t.cancelled)throw new RoomCancelled();

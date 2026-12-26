@@ -1,6 +1,6 @@
 import type * as T from 'three';
 import type {RoomInstance,RoomModule,RoomSlice} from '../roomHost';
-import {roomLookSig} from '../roomStale';
+import {roomLookSig} from '../roomStale';import {roomPieces} from '../roomPieces';
 import {shopRoomLayout} from './shopRoomLayout';
 import {STORE_CATALOG} from '@/lib/town/stadium2/storeCatalog';
 import {atlasJobs,atlasCanvas,loadShopPictures} from './shopRoomAtlas';
@@ -35,7 +35,7 @@ export const s2ShopRoomModule:RoomModule<S2ShopRoomCtx>={
      try{await slice.step(true);}catch(e){/* cancelled half-built: run it out so dispose() frees what was made */let q=it.next();while(!q.done)q=it.next();q.value.dispose();throw e;}}
     if(dead){scene.dispose();scene=null;throw new Error('shop room disposed');}
     slice.progress(.75);await slice.step(true);
-    await scene.prepareGpu(()=>slice.step(true));slice.progress(1);await slice.step();
+    await scene.prepareGpu(()=>slice.step(true),roomPieces(slice));slice.progress(1);await slice.step();
    },
    enter(){scene?.activate();},
    render(){scene?.renderNow();},

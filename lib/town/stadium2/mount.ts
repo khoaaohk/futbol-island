@@ -37,6 +37,7 @@ export {inS2Bowl} from './layout';/* CAM-P0f: the camera views' stadium zone (th
 import {setStadium2Mounted} from '../stadium2Lazy';
 import {setStadiumView,setStadiumPrepare} from '../stadium2Gate';
 import {STADIUM2} from '../westParkLayout';
+import {s2PlazaJointsFrom} from './landscape';import {PLAZA_JOINTS} from './plazaJoints';
 import {conductor} from '../../conductor';
 import {S2_STADIUM,S2_ARRIVAL} from '../stadium2Land';
 import {setLastSpotGuard,startPointNow} from '../lastSpot';
@@ -720,7 +721,7 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
   if(deferredNow&&!why)why=drv.why();const mb=()=>beacon('s2:mounted '+m.stats.draws+' draws'+(why?' late '+why+' '+st().slices+' '+Math.round(st().longest)+'ms':''));
   if(deferredNow)setTimeout(mb,0);else mb();/* w2b: deferred = after this (last) slice ends, so its count and longest slice include it *//* w2b: why = idle | cover | map | ask | approach | near | dispose */};
  const deferred=s2DeferWanted(startPointNow(),typeof location!=='undefined'?location.search:'',typeof window!=='undefined'&&typeof setTimeout==='function');
- const turns=conductor.on?conductor:null,run=s2Slicer(heavy()),st=run.stats,drv=s2SliceDriver(run,S2_BROWSER_CLOCK,turns);/* w2b: the slice driver (frame + timer; S2_COVER_SLICE_MS doc) */
+ s2PlazaJointsFrom(PLAZA_JOINTS);const turns=conductor.on?conductor:null,run=s2Slicer(heavy()),st=run.stats,drv=s2SliceDriver(run,S2_BROWSER_CLOCK,turns);/* w2b: the slice driver (frame + timer; S2_COVER_SLICE_MS doc) */
  const finish=(w:string)=>{if(run.done)return;why=w;run.finish();};
  /* O5: the concourse (its sign atlas + meshes) let go far away and made again on the way back (a task after the frame); its warm re-armed */
  /* w2b: the make on the way back is sliced too (it was one ~20 ms Node / ~50 ms phone task at 230 m): mountConcourse__steps, S2_SLICE_MS a

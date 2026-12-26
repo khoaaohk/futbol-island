@@ -94,6 +94,10 @@ export const ESS_SOFT=/^(beach-finds|beach-sparkles|backpack-flame|stadium-|gash
  *  island-shore-water` in the game:interactive frame, 629-827 ms): skips until complete, polled, the 2 s timeout still bounds it. */
 export const FV2_SOFT=/^island-shore-water$/;
 export function fv2SoftEssential(o:any):boolean{if(softEssential(o))return true;for(let a=o,i=0;a&&i<24;a=a.parent,i++)if(a.name&&FV2_SOFT.test(a.name))return true;return false;}
+/** calm-start (Dec 26 2026): behind the loading card an essential draw waits for its program, so that frame 0 is whole. A mesh spread over the sea counts as essential there (the camera stands inside its sphere): the
+ *  mantas' shadows kept the card up for 270 to 1050 ms. These come a moment later, like the rest of the soft things; the sea's own sheets still wait. */
+export const PRIME_SOFT=/^(manta-|clear-window-|comic-fx-|beach-sparkles|backpack-flame|jetpack-|pickup-)/;
+const primeSoft=(o:any):boolean=>{let soft=false;for(let a=o,i=0;a&&i<24;a=a.parent,i++){if(a.name==='main-character')return false;/* what the player wears is whole at once */soft||=!!a.name&&PRIME_SOFT.test(a.name);}return soft;};
 export function softEssential(o:any):boolean{
  if(!o)return false;let inPlayer=false;
  for(let a=o,i=0;a&&i<24;a=a.parent,i++){if(a.name&&ESS_SOFT.test(a.name))return true;if(a.name==='main-character')inPlayer=true;}
@@ -246,7 +250,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   }
   remember(S,t);
   if(m==='soft'&&t-S.lastPoll>=POLL_GAP_MS&&t-S.born>=FRESH_MS&&pollOk(t)&&poll(S,t)){finish(S,t);return;}// rooms prepare with the island loop paused: their own gap-limited read
-  if(m==='prime'&&essentialDraw(cObj,cCam,cScene,cGeo,cMat)){finish(S,t);return;}// noblock3: behind the card an ESSENTIAL draw links now (hidden, as OFF does), so frame 0 is whole and the card drops at once
+  if(m==='prime'&&essentialDraw(cObj,cCam,cScene,cGeo,cMat)&&!(ess2&&primeSoft(cObj))){finish(S,t);return;}// noblock3: behind the card an ESSENTIAL draw links now (hidden, as OFF does), so frame 0 is whole and the card drops at once
   if(m==='soft'||m==='prime'){pendingHit=S;throw PENDING;}// warm draws, feeds, the frames behind the loading card: never wait, never block
   if(standIn(S)){pendingHit=S;throw PENDING;}// drawn with the stand-in meanwhile: no timeout needed (it is on screen)
   if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=(ess2&&m==='frame'&&(!essentialDraw(cObj,cCam,cScene,cGeo,cMat)||lastBySize||softEssential(cObj))?SOFT_WAIT_MS:MAX_WAIT_MS)){finish(S,t);noteBlock(S,'timeout');return;}
@@ -288,7 +292,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
    if(m==='soft'){stats.softSkips++;return;}// a warm / feed draw: nothing on screen depends on it
    if(m==='prime')stats.primeSkips++;else stats.skippedDraws++;
    frameMisses++;
-   if(m==='prime'&&essentialDraw(object,camera,scene,geometry,material))frameEss++;
+   if(m==='prime'&&essentialDraw(object,camera,scene,geometry,material)&&!(ess2&&primeSoft(object)))frameEss++;
    if(S&&log&&scene!==null){const ss=screenShare(object,camera,geometry);if(ss&&(S.maxFrac===undefined||ss[0]>S.maxFrac)){S.maxFrac=ss[0];S.obj=object&&object.name||material&&material.name||'';}if(ss&&(S.minDist===undefined||ss[1]<S.minDist))S.minDist=ss[1];}
    if(S&&S.firstSkip>=0&&t-S.lastSkip>EPISODE_GAP_MS)S.firstSkip=t;// a new episode (the object was out of view meanwhile)
    if(S)S.lastSkip=t;

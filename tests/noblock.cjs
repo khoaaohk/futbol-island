@@ -14,7 +14,7 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'./firstVisit3':tsLoad('lib/graphics/firstVisit3.ts',{'../lagSwitches':L}),'../loadBeacon':{beacon(){}},'../lagSwitches':L});
-function fake(parallel=true,near=false,withGl=false,/** as the browsers: a program that was never linked is "complete" */liar=false){
+function fake(parallel=true,near=false,withGl=false,/** as the browsers: a program that was never linked is "complete" */liar=false,/** &lag_essready=2, the default */ess2=false){
  let clock=0,idN=0;const programs=[],props=new WeakMap(),draws=[],firstUses=[],beacons=[];
  const r={info:{programs,render:{frame:0}},extensions:{has:()=>parallel},debug:{checkShaderErrors:true},rt:null,getRenderTarget:()=>r.rt,
   properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},lightsKey:'day',polls:0,draws,firstUses,beacons,programs,
@@ -29,7 +29,7 @@ function fake(parallel=true,near=false,withGl=false,/** as the browsers: a progr
    const p=mp.currentProgram;p.getUniforms();p.getAttributes();draws.push({obj:obj.name,key:p.cacheKey});},
   render(list,cam,scene){r.info.render.frame++;for(const o of list)r.renderBufferDirect(cam,scene===undefined?r.scene:scene,o.geometry,o.material,o,null);}};
  r.scene=new T.Scene();r.cam=new T.PerspectiveCamera(50,1,.1,1000);r.cam.updateMatrixWorld();
- r.nb=NB.installNoBlock(r,{now:r.now,beacon:s=>beacons.push(s),parallel,production:false,on:true,near});
+ r.nb=NB.installNoBlock(r,{now:r.now,beacon:s=>beacons.push(s),parallel,production:false,on:true,near,...(ess2?{ess:true,ess2:true}:{})});
  r.frame=(list,cam,scene)=>{r.nb.begin();try{r.render(list,cam||r.cam,scene);}finally{r.nb.end();}};
  return r;}
 const far=(name,mat)=>{const m=new T.Mesh(new T.BoxGeometry(1,1,1),mat||new T.MeshStandardMaterial({name}));m.name=name;m.position.set(0,0,-200);m.updateMatrixWorld();return m;};
@@ -154,4 +154,11 @@ ok('wiring pins: Town frame begin/try/finally end around renderer.render; Town +
  const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),warm=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8'),fps=fs.readFileSync(path.join(base,'lib/perf/fpsReadout.ts'),'utf8'),ls=fs.readFileSync(path.join(base,'lib/lagSwitches.ts'),'utf8');
  assert.ok(town.includes('noBlockBegin(renderer);try{renderer.render(scene,camera);}finally{noBlockEnd(renderer);}'));assert.ok(town.includes('installNoBlock(renderer);'));
  assert.match(warm,/installNoBlock\(r\);[^\n]*\n bindCanvasRelease\(r\)/);assert.ok(fps.includes('noBlockStats()'));assert.ok(ls.includes("'noblock'")&&ls.includes('lag_noblock=1'));});
+ok('calm-start (Dec 26 2026): behind the card (essready 2) a sheet of the sea\'s decor whose sphere holds the camera (the mantas\' shadows: 0.27 to 1.05 s of card) is skipped and does not hold the card; the sea, the ground and the player still wait; in play it comes with its program',()=>{
+ const wide=n=>{const m=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({name:n}),2);m.name=n;m.boundingSphere=new T.Sphere(new T.Vector3(),500);m.frustumCulled=true;m.updateMatrixWorld();return m;};
+ for(const [n,soft] of [['manta-shadows-main-north',true],['clear-window-seabed',true],['comic-fx-hit-star',true],['sea-swell',false],['ocean',false],['island-chunk-2:-1',false],['grass-tufts',false],['tree-crowns',false]]){
+  const r=fake(true,false,false,false,true),m=wide(n);r.nb.prime(true);r.frame([m]);assert.equal(drawn(r,n).length,soft?0:1,n);assert.equal(r.nb.clean(),true,n+': the card may drop');assert.equal(blocking(r).length,soft?0:1,n);
+  if(soft){r.nb.prime(false);r.programs[0].link();for(let i=0;i<8;i++){r.tick(33);r.frame([m]);}assert.equal(drawn(r,n).length>0,true,n+' comes');assert.equal(blocking(r).length,0);}}
+ const r=fake(true,false,false,false,true),me=new T.Group();me.name='main-character';const f=wide('backpack-flame');me.add(f);me.updateMatrixWorld(true);r.nb.prime(true);r.frame([f]);assert.equal(drawn(r,'backpack-flame').length,1,'what the player wears is whole at once');
+ const q=fake(),m=wide('manta-shadows-main-north');q.nb.prime(true);q.frame([m]);assert.equal(drawn(q,'manta-shadows-main-north').length,1,'&lag_essready=0: as before');});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('noblock: all ok');

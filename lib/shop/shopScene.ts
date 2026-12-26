@@ -1,4 +1,4 @@
-import {noBlockSoft} from '../graphics/noBlockPrograms';import * as T from 'three';
+import {noBlockSoft} from '../graphics/noBlockPrograms';import * as T from 'three';import type {RoomPieces} from '../rooms/roomPieces';
 import {warmCompileAsync} from '@/lib/graphics/warmQueue';import {keepRoomPrograms} from '@/lib/graphics/roomKeep';import {lagOn} from '@/lib/lagSwitches';
 import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -103,9 +103,9 @@ export function createShopScene(canvas:HTMLCanvasElement,callbacks:ShopSceneCall
  const g=shopSceneBody(canvas,callbacks,opts);for(;;){const r=g.next();if(r.done)return r.value;}
 }
 /** Rooms R4: the SAME build in slices: `step()` runs between the build's parts (the room host's 30 ms idle slices). */
-export async function createShopSceneSliced(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,opts:ShopSceneOptions,step:()=>Promise<void>,cancelled?:()=>boolean){
+export async function createShopSceneSliced(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,opts:ShopSceneOptions,step:()=>Promise<void>,cancelled?:()=>boolean,/** calm-start (lib/rooms/roomEnd.ts): the rest of a broken-off build in turns */end?:(g:Iterator<unknown,{dispose():void},void>)=>void){
  const g=shopSceneBody(canvas,callbacks,opts);
- const finish=()=>{/* run the rest so dispose() frees what was built (a cancelled prepare) */for(;;){const q=g.next();if(q.done){q.value.dispose();return;}}};
+ const finish=()=>{/* run the rest so dispose() frees what was built (a cancelled prepare) */if(end){end(g);return;}for(;;){const q=g.next();if(q.done){q.value.dispose();return;}}};
  for(;;){const r=g.next();if(r.done)return r.value;try{await step();}catch(e){finish();throw e;}if(cancelled?.()){finish();return null;}}
 }
 /** The build, as a generator: each `yield` is a slice boundary (no effect on the standalone page: createShopScene runs it through). */
@@ -571,7 +571,7 @@ function* shopSceneBody(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,op
   /** Compile every program and upload every texture / buffer on the island renderer without touching the canvas: compileAsync from
    *  inside the island renderer's render() (so the comic look's chunks are patched exactly as at a real draw), with the room's render
    *  state and an XR-flagged offscreen target (the canvas path's program keys), then one offscreen draw = programs + uploads. */
-  async prepareGpu(){if(!hosted||disposed)return;renderer.getSize(sizeTmp);const w=Math.max(1,sizeTmp.x*.25|0),h=Math.max(1,sizeTmp.y*.25|0);
+  async prepareGpu(/** calm-start (lib/rooms/roomPieces.ts): the warm draw below in pieces first */pieces?:RoomPieces){if(!hosted||disposed)return;renderer.getSize(sizeTmp);const w=Math.max(1,sizeTmp.x*.25|0),h=Math.max(1,sizeTmp.y*.25|0);
    resize();placeCamera();const warm=new T.WebGLRenderTarget(w,h,{depthBuffer:true,colorSpace:T.SRGBColorSpace});warm.texture.internalFormat='RGBA8';(warm as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;
    let pending:Promise<unknown>|null=null;const shell=new T.Scene();
    shell.onBeforeRender=()=>{try{pending=typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null);}catch{pending=null;}};
@@ -579,7 +579,8 @@ function* shopSceneBody(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,op
    else{applyRoomState();const prev=renderer.getRenderTarget();
    try{renderer.setRenderTarget(warm);keepRoomPrograms(renderer,()=>noBlockSoft(renderer,()=>renderer.render(shell,camera)));/* lag_roomkeep (lib/graphics/roomKeep.ts) */}finally{renderer.setRenderTarget(prev);restoreIslandState();}}
    if(pending)await (pending as Promise<unknown>).catch(()=>{});if(disposed){warm.dispose();return;}
-   applyRoomState();const prev2=renderer.getRenderTarget();try{renderer.setRenderTarget(warm);keepRoomPrograms(renderer,()=>noBlockSoft(renderer,()=>renderer.render(scene,camera)));}finally{renderer.setRenderTarget(prev2);restoreIslandState();warm.dispose();}},
+   const draw=()=>{applyRoomState();const prev2=renderer.getRenderTarget();try{renderer.setRenderTarget(warm);keepRoomPrograms(renderer,()=>noBlockSoft(renderer,()=>renderer.render(scene,camera)));}finally{renderer.setRenderTarget(prev2);restoreIslandState();}};
+   try{if(pieces)await pieces(scene,renderer,()=>{if(!disposed)draw();});if(!disposed)draw();}finally{warm.dispose();}},
   /** The shop becomes the page's view: its render state, listeners, party seam and loop; a fresh arrival at the door. */
   activate(){if(!hosted||disposed)return;applyRoomState();listen(true);covered=false;arriveVisit();wake();},
   /** Back to the island: loop and listeners stop, the island's render state comes back; the scene stays built for the next visit. */

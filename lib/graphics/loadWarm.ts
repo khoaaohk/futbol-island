@@ -43,7 +43,7 @@ export const LW_CALM_SPEED=15,LW_CALM_FLIGHT=2,LW_K=3,LW_K_PLAY=1,LW_K_PLAY_FAST
 
 type Prog={name?:string;cacheKey?:string;isReady?:()=>boolean};
 type DepthState=ReturnType<typeof depthStateOf>;
-type Proxy={isScene:true;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
+type Proxy={isScene:true;/** lib/graphics/sceneLights.ts: whose lights */lightsOf?:T.Object3D|null;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
 export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean};
 type Track={p:Prog;issuedAt:number;tick:number;lastPoll:number;polls:number;tierA:boolean;probe:boolean;dest?:boolean};
 export type LwStats={items:number;issued:number;complete:number;tierA:number;tierADone:number;polls:number;pollMaxMs:number;slowPolls:number;inFlight:number;
@@ -105,7 +105,7 @@ export const LW_A_NAMES=/^(comic-fx-arrival|comic-fx-jet|jetpack-downwash|charac
 /** Shadow twins: tier A when their caster is, or when a visible caster stands within this many metres of the camera (frame 0's shadow box). */
 export const LW_SHADOW_A_M=90;
 
-export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;idle?:(fn:()=>void)=>void;first?:((o:T.Object3D)=>boolean)|null;pace?:WarmPace|null;frontMs?:number;capMs?:number;essA?:boolean;trim?:WarmTrim|null;wtBudget?:number}={}):LoadWarm|null{
+export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;idle?:(fn:()=>void)=>void;first?:((o:T.Object3D)=>boolean)|null;pace?:WarmPace|null;frontMs?:number;capMs?:number;essA?:boolean;trim?:WarmTrim|null;wtBudget?:number;/** calm-start: no front after a capped wait (default lag_calm) */calm?:boolean}={}):LoadWarm|null{
  const renderer=rendererIn as unknown as R;
  const now=opts.now??(()=>performance.now()),beacon=opts.beacon??((s:string)=>{try{loadBeacon(s);}catch{}});
  let parallel=opts.parallel;
@@ -149,7 +149,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const near=(o:T.Object3D,c:T.Vector3)=>{const e=o.matrixWorld.elements,dx=e[12]-c.x,dy=e[13]-c.y,dz=e[14]-c.z;return dx*dx+dy*dy+dz*dz<LW_SHADOW_A_M*LW_SHADOW_A_M;};
  let rt:T.WebGLRenderTarget|null=null;const plainTarget=()=>rt??(rt=new T.WebGLRenderTarget(1,1,{depthBuffer:false}));
  const one=(o:T.Object3D)=>({traverse:(cb:(x:T.Object3D)=>void)=>cb(o),traverseVisible:()=>{}}) as unknown as T.Object3D;
- const proxyOf=(scene:T.Scene,lights:T.Object3D[]|null,depth:boolean):Proxy=>({isScene:true,get fog(){return depth?null:scene.fog;},get environment(){return depth?null:scene.environment;},get background(){return depth?null:scene.background;},
+ const proxyOf=(scene:T.Scene,lights:T.Object3D[]|null,depth:boolean):Proxy=>({isScene:true,lightsOf:lights?null:scene,get fog(){return depth?null:scene.fog;},get environment(){return depth?null:scene.environment;},get background(){return depth?null:scene.background;},
   traverseVisible:cb=>{if(lights){for(const l of lights)cb(l);return;}scene.traverseVisible(o=>{if((o as T.Light).isLight)cb(o);});}} as Proxy);
  const ready=(p:Prog)=>known.has(p as object);
  const watchProg=(p:Prog|undefined|null,tierA:boolean,isNew:boolean)=>{
@@ -174,7 +174,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   if(!it.screen){for(const m of matsOf(it.o)){let cp:Prog|undefined;try{cp=renderer.properties.get(m)?.currentProgram;}catch{}if(cp&&!made.includes(cp))watchProg(cp,it.tierA,false);}}
   return made.length;
  };
- const fv3Dep=fv3On('dep');
+ const fv3Dep=fv3On('dep');const calmOn=opts.calm??lagOn('calm');
  const twinFor=(o:T.Mesh&{customDepthMaterial?:T.Material;isSkinnedMesh?:boolean;isInstancedMesh?:boolean;isBatchedMesh?:boolean;instanceColor?:unknown;skeleton?:T.Skeleton;bindMatrix?:T.Matrix4},m:T.Material,tierA:boolean):LwItem|null=>{
   if(!W||o.isBatchedMesh)return null;if(fv3Dep&&fv3ClassOf(o as never))return null;/* lag_fv3 dep: drawn with a shared depth class (made on the title by early) */const depth=depthStateOf(m as never),custom=o.customDepthMaterial;
   const key='D'+[o.isSkinnedMesh?'S':'',o.isInstancedMesh?'I'+(o.instanceColor?'c':''):'',o.morphTargetInfluences?'M'+o.morphTargetInfluences.length:'',custom?custom.uuid:'d',depth.side,depth.map?1:0,depth.alphaMap?1:0,depth.alphaTest>0?1:0,depth.displacementMap&&depth.displacementScale!==0?1:0,W.lights?'t':'s'].join('|');
@@ -277,7 +277,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    const why=aLeft===0?'clean':stats.warm===1?'warm':t-holdStart>=capMs?'cap':'';
    if(!why)return true;
    // lag_warmtrim=2: tier A is done (or capped): keep the card up while class a is issued, for up to wt_budget ms
-   if((trim==='2'||trim==='3')&&why!=='warm'&&!wtFrontSaid){/* =3: the same front with a small budget (WT_BUDGET3_MS 400): class a was linked on the title */if(wtFrontStart<0){wtFrontStart=t;wtFrontI0=stats.issued;}const left=qF.length+qB.length+inFlight.length+(scanStack.length?1:0);
+   if((trim==='2'||trim==='3')&&why!=='warm'&&!wtFrontSaid&&!(trim==='3'&&why==='cap'&&calmOn)/* calm-start: the card has waited its two seconds; the rest comes in play, one at a time */){/* =3: the same front with a small budget (WT_BUDGET3_MS 400): class a was linked on the title */if(wtFrontStart<0){wtFrontStart=t;wtFrontI0=stats.issued;}const left=qF.length+qB.length+inFlight.length+(scanStack.length?1:0);
     /* ROUND 3 (real XS: `wt:front 903-1113 0 671-813`): class a was linked on the title, so the front often has nothing NEW to issue (cache
      hits, or the in-flight cap full of title links still compiling) while `left` still counts the unsifted class b / c items it will
      park: with =3 the front ends once WT_FRONT_IDLE_MS pass with no new program (beacon gets a 4th token ` idle`) */

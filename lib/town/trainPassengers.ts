@@ -24,7 +24,7 @@
  * are re-uploaded only when a rider, pose or gaze changes. No allocation per frame.
  */
 import * as T from 'three';
-import {comicTrim2,BORE_HIDE} from '../graphics/comicHeatTrim';
+import {comicTrim2,BORE_HIDE} from '../graphics/comicHeatTrim';import {conductor,inTurns} from '../conductor';
 import {CAR_LENGTH,TRAIN_COUNT,TRAIN_CARS,TRAIN_STOPS,HEADWAY,LAP,DOOR_DELAY,DOOR_MOVE,type TrainState} from './trainSchedule';
 import {SEAT_TABLE,NPC_SEATS,SEATS_PER_CAR,RIDER_ROOT_X,CAR_FLOOR_Y} from './trainRunning';
 /** Near-camera fade (m): a passenger whose body column is this close to the camera is not drawn (hysteresis). AAA 2 (RIDE 3's
@@ -221,7 +221,11 @@ export function createTrainPassengers(scene:T.Scene,ports:Ports){
  type Idle={requestIdleCallback?:(cb:(d:{timeRemaining():number})=>void,o?:{timeout:number})=>number;cancelIdleCallback?:(id:number)=>void};
  const g=globalThis as Idle;
  const slice=(d:{timeRemaining():number})=>{idleId=0;if(parts)return;while(!step()&&d.timeRemaining()>6){/* one pose per step */}if(!baked)idleId=g.requestIdleCallback!(slice,{timeout:4000});};
- if(typeof g.requestIdleCallback==='function')idleId=g.requestIdleCallback(slice,{timeout:6000});
+ // calm-start (Dec 26 2026): the poses in the conductor's turns, in every browser. Safari has no idle callback: its whole bake (0.3 s on a phone) used to run in the picture that first showed a train.
+ // A train on screen before they are done asks for more at once and shows its riders when they are ready; the train I ride has them at once, as before.
+ const calm=conductor.on;let wanted=false,over=false;
+ if(calm)void inTurns('passengers',{next:()=>({done:over||!!parts||step()})},{rank:5,now:()=>wanted?8:0});
+ else if(typeof g.requestIdleCallback==='function')idleId=g.requestIdleCallback(slice,{timeout:6000});
  function build(){while(!step()){/* finish the bake now */}if(idleId)g.cancelIdleCallback?.(idleId);idleId=0;parts=createPassengerMesh(MAX,looks,baked!);scene.add(parts.group);}
  /** Instance n: car matrix × the local spot (x, z on the floor, yaw), the car-frame tilt (lon: about the car's x, the lurch; lat:
   *  about its z, the curve sway), the rider's bake (+ a blend), scale (kid, fade), gaze. */
@@ -239,7 +243,7 @@ export function createTrainPassengers(scene:T.Scene,ports:Ports){
  return {
   /** Every frame (after the trains moved). ridingK: the train I ride (-1); tier: effectiveTier; reduced: prefers-reduced-motion. */
   update(run:Run|null,now:number,camera:T.Camera,ridingK:number,tier:number,reduced:boolean){
-   nTalk=0;shown=0;const dt=Number.isFinite(lastNow)?Math.max(0,Math.min(.1,now-lastNow)):0;lastNow=now;
+   nTalk=0;shown=0;wanted=false;const dt=Number.isFinite(lastNow)?Math.max(0,Math.min(.1,now-lastNow)):0;lastNow=now;
    if(!run){parts?.commit(0,0);return;}
    camera.updateMatrixWorld();pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fr.setFromProjectionMatrix(pm);
    const cx=camera.matrixWorld.elements[12],cy=camera.matrixWorld.elements[13],cz=camera.matrixWorld.elements[14],cap=TIER_CAP[Math.max(0,Math.min(4,tier))];let n=0;
@@ -360,7 +364,7 @@ export function createTrainPassengers(scene:T.Scene,ports:Ports){
        // RIDE 3: near-camera fade in the ridden train (first person walks right past them): not drawn within FADE_NEAR m of the
        // camera, back past FADE_FAR (the same rule as me and Kenji in Town)
        if(k===ridingK){p3.set(x,CAR_FLOOR_Y,z).applyMatrix4(cm);const yy2=Math.max(p3.y+.25,Math.min(p3.y+1.35,cy)),d=Math.hypot(cx-p3.x,cy-yy2,cz-p3.z),hid=nearHid[gi]?d<FADE_FAR:d<FADE_NEAR;nearHid[gi]=hid?1:0;if(hid)continue;}
-       if(!parts)build();put(n,who.cast,cm,x,y,z,yaw,lon*tl,lat*(walking?.3:1),bake,sc*Math.max(.05,fade),gazeP[gi],gazeY[gi],b2,w);
+       if(!parts){if(calm&&!baked&&k!==ridingK){wanted=true;continue;}build();}put(n,who.cast,cm,x,y,z,yaw,lon*tl,lat*(walking?.3:1),bake,sc*Math.max(.05,fade),gazeP[gi],gazeY[gi],b2,w);
        if(!walking&&mode!==2&&n<talk.length){p3.set(x,CAR_FLOOR_Y,z).applyMatrix4(cm);const t=talk[nTalk++];t.cast=who.cast;t.x=p3.x;t.y=p3.y;t.z=p3.z;t.k=k;t.standing=!seated;t.kid=kid;t.fx=t.x;t.fz=t.z;if(seated&&k===ridingK){p3.set(x*.45,CAR_FLOOR_Y,z).applyMatrix4(cm);t.fx=p3.x;t.fz=p3.z;}}
        n++;if(full)nNear=n;}}}}
    shown=n;parts?.commit(n,nNear,tier<HAT_TIER);
@@ -382,7 +386,7 @@ export function createTrainPassengers(scene:T.Scene,ports:Ports){
   get shown(){return shown;},roster(k:number){return rosters[k];},get parts(){return parts;},
   /** Checks only (probe-aaa4): slot i's resting spot in its car (z) and the door it walks through. */
   restZ(i:number,standing:boolean,seat:number){const z=standing?strapSpot(i%SLOTS_PER_CAR-SEATED_SLOTS,strap).z:SEAT_TABLE[seat].z;let dz=DOORS[0];for(const dd of DOORS)if(Math.abs(dd-z)<Math.abs(dz-z))dz=dd;return {z,door:dz};},
-  dispose(){if(idleId)g.cancelIdleCallback?.(idleId);idleId=0;if(!parts)baker.return(undefined as never);parts?.dispose();parts=null;},
+  dispose(){over=true;if(idleId)g.cancelIdleCallback?.(idleId);idleId=0;if(!parts)baker.return(undefined as never);parts?.dispose();parts=null;},
  };
 }
 export type TrainPassengers=ReturnType<typeof createTrainPassengers>;

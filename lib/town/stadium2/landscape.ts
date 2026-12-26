@@ -275,6 +275,9 @@ export function s2LandscapePlan():LandscapePlan{
  *  Ends are refined to 1 cm (clipJoint). Rects in world x / z. */
 let jointMemo:{x0:number;x1:number;z0:number;z1:number}[]|null=null;
 export function s2PlazaJoints(){if(jointMemo)return jointMemo;const g=s2PlazaJoints__steps();let r=g.next();while(!r.done)r=g.next();return r.value;}
+/** calm-start (Dec 26 2026): the browser's build takes them from a table (plazaJoints.ts, made by scripts/gen-plaza-joints.cjs): the ends' search cost 258 ms of small steps on a slow phone, in every visit's first
+ *  seconds. Node (the bakes, the tests) computes them as before, and tests/stadium2-joints-baked.cjs compares the two. */
+export function s2PlazaJointsFrom(t:readonly number[]){if(!jointMemo){jointMemo=[];for(let i=0;i+3<t.length;i+=4)jointMemo.push({x0:t[i],x1:t[i+1],z0:t[i+2],z1:t[i+3]});}}
 /** night-E (BUILD 2 measured: this first, memoised call was ONE ~100 ms step of the deferred bowl build on WebKit, the only task > 50 ms
  *  after control): the same grid as a generator, a yield between the joint lines (W2b's rule: the steps only gain yields; the output is
  *  the same, s2PlazaJoints drains it; dress.ts yield*s it inside s2Dress__steps). */

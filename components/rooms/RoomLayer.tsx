@@ -3,7 +3,7 @@ import {useEffect,useRef,useState,type ComponentType,type MutableRefObject,type 
 import {Vector3,type Camera,type WebGLRenderer} from 'three';
 import {createRoomHost,type RoomDef,type RoomHost,type RoomPhase} from '@/lib/rooms/roomHost';
 import type {RoomPlugin,RoomUiProps} from './roomPlugins';
-import {konbiniRoomDef,proximityPick,roomNow,ROOM_NOW_MS} from '@/lib/rooms/rooms';import {conductor} from '@/lib/conductor';
+import {konbiniRoomDef,proximityPick,roomNow,ROOM_NOW_MS,ROOM_PASS_MS} from '@/lib/rooms/rooms';import {conductor} from '@/lib/conductor';import {roomEnding} from '@/lib/rooms/roomEnd';
 import type {KonbiniRoomCtx,KonbiniRoomInstance} from '@/lib/rooms/konbiniRoomModule';
 import {holdIslandCover} from '@/lib/videoPlayback';
 import {KONBINI_DOORS,type KonbiniDoor} from '@/lib/konbini/konbiniDoors';
@@ -40,7 +40,7 @@ const prepOn=()=>{try{return new URLSearchParams(window.location.search).get('ro
 const reducedMotion=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches;}catch{return false;}};
 
 export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini=true,plugins,request=null,onRequestFallback,onRequestDone}:{bridge:RefObject<RoomBridge|null>;door:KonbiniDoor|null;
- onFallback:(door:KonbiniDoor)=>void;onDone:()=>void;nearRef:MutableRefObject<((x:number,z:number)=>void)|null>;
+ onFallback:(door:KonbiniDoor)=>void;onDone:()=>void;nearRef:MutableRefObject<((x:number,z:number,/** up in the air */air?:boolean)=>void)|null>;
  /** R4: false = the Konbini keeps its page (room_inpage names other rooms only): no Konbini proximity preparation. */konbini?:boolean;
  /** R4: further in-page rooms (roomPlugins.ts); `request` = a door tap on one of them (Town's museumOpen, ...). */plugins?:readonly RoomPlugin[];
  request?:{room:string;door?:string}|null;onRequestFallback?:(room:string)=>void;onRequestDone?:()=>void}){
@@ -58,7 +58,7 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
  const host=()=>hostRef.current??(hostRef.current=createRoomHost({
   now:()=>performance.now(),blocked:waits,beacon,
   yieldTask:urgent=>new Promise<void>(res=>{const w=window as unknown as {requestIdleCallback?:(fn:()=>void,o:{timeout:number})=>number};if(urgent)setTimeout(res,0);else if(waits())setTimeout(res,250);else if(conductor.on)void conductor.turn('room',{rank:doorWant.current?1:5,now:()=>doorNow.current}).then(ms=>{turnMs.current=Math.max(ms,1);res();});else if(w.requestIdleCallback)w.requestIdleCallback(()=>res(),{timeout:400});else setTimeout(res,40);}),
-  /* calm-start (lib/conductor.ts): small pieces in calm pictures, longer ones when the player is at the door or on the way to it */...(conductor.on?{sliceMs:()=>turnMs.current}:{}),
+  /* calm-start (lib/conductor.ts): small pieces in calm pictures, longer ones when the player is at the door or on the way to it */...(conductor.on?{sliceMs:()=>turnMs.current,ending:roomEnding}:{}),
   onProgress:setProgress,onPhase:(p,key)=>setHostPhase({p,key}),
  }));
  /** The Konbini def + its UI chunk (both on demand; nothing at island load). */
@@ -157,7 +157,9 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
  // R3 groundwork: proximity preparation + release (one room held).
  useEffect(()=>{
   if(!prepOn())return;let next=0,hiddenAt=0,startAt=-1,warming:string|null=null;const warmOn=lagOn('warmmiss')||load2On('b'),warmDone=new Set<string>();
-  nearRef.current=(x,z)=>{const t=performance.now();if(t<next)return;next=t+NEAR_EVERY_MS;if(startAt<0)startAt=t;
+  let at:{x:number;z:number;t:number}|null=null;
+  nearRef.current=(x,z,air)=>{const t=performance.now();if(t<next)return;next=t+NEAR_EVERY_MS;if(startAt<0)startAt=t;
+   const passing=conductor.on&&!!air&&!!at&&Math.hypot(x-at.x,z-at.z)/Math.max(.1,(t-at.t)/1000)>ROOM_PASS_MS;at={x,z,t};
    const b=bridge.current,h=host();if(!b||h.phase==='inside'||h.entering||document.hidden)return;
    // every in-page door by host key (R4: the Konbini's two + each plugin's), one room held
    const doors:Record<string,{x:number;front:number}>={};if(konbini)for(const d of Object.keys(KONBINI_DOORS) as KonbiniDoor[])doors[`konbini:${d}`]=KONBINI_DOORS[d];
@@ -165,8 +167,8 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
    const held=h.key&&doors[h.key]?h.key:null;
    // R4: the held room was dressed for another outfit / time of day (or the museum's cases changed): build it again in the background
    if(held&&h.phase==='prepared'&&h.instance?.stale?.()){h.release('stale');return;}
-   const pick=proximityPick(x,z,held,doors);
-   if(conductor.on){const w=pick.want,p=w?doors[w]:null,d=p?Math.hypot(p.x-x,p.front-z):0,was=doorWas.current;doorWant.current=!!w;doorNow.current=w&&roomNow(d,was&&was.key===w?(was.d-d)/Math.max(.1,(t-was.t)/1000):0)?ROOM_NOW_MS:0;doorWas.current=w?{key:w,d,t}:null;
+   const pick=proximityPick(x,z,held,doors,passing);
+   if(conductor.on){const w=pick.want,p=w?doors[w]:null,d=p?Math.hypot(p.x-x,p.front-z):0,was=doorWas.current;doorWant.current=!!w;doorNow.current=w&&!passing&&roomNow(d,was&&was.key===w?(was.d-d)/Math.max(.1,(t-was.t)/1000):0)?ROOM_NOW_MS:0;doorWas.current=w?{key:w,d,t}:null;
     if(conductor.quiet&&!doorNow.current)return;/* the first seconds after control: only the room the player walks up to */}
    // lag_warmmiss (lib/rooms/roomWarm.ts): the background room warm's own preparation is not released as 'far'
    if(roomWarmHolds(warming,h.key,h.phase,pick.want))return;

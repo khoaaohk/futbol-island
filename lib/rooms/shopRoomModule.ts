@@ -1,7 +1,7 @@
 import type * as T from 'three';
 import {createShopSceneSliced,type ShopScene} from '@/lib/shop/shopScene';
 import type {RoomInstance,RoomModule,RoomSlice} from './roomHost';
-import {roomLookSig} from './roomStale';
+import {roomLookSig} from './roomStale';import {finishRoom} from './roomEnd';import {roomPieces} from './roomPieces';
 /**
  * Rooms R4: the Kit Shop as an in-page room module (lib/rooms/roomHost.ts). The SAME scene code as the /shop page
  * (lib/shop/shopScene.ts: createShopScene runs the build generator in one go; createShopSceneSliced runs it with the host's idle slices
@@ -30,7 +30,7 @@ export const shopRoomModule:RoomModule<ShopRoomCtx>={
     if(!built){throw new Error('shop build cancelled');}
     const d=performance.now()-t;buildMs+=d;longest=Math.max(longest,d);scene=built;
     slice.progress(.7);await slice.step();
-    await scene.prepareGpu();slice.progress(1);await slice.step();
+    await scene.prepareGpu(roomPieces(slice));slice.progress(1);await slice.step();
    },
    enter(){scene?.activate();},
    render(){scene?.renderNow();},

@@ -18,13 +18,13 @@ const LW=tsLoad('lib/graphics/loadWarm.ts',{/* prime-order (off) */'./primeOrder
 
 const box=(name,z,x=0,mat=name)=>{const m=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial());m.material.name=mat;m.name=name;m.position.set(x,0,z);return m;};
 // tier B: 10 class a (bean-*), 10 class b by place (stadium-* visible at x=2000), 10 class b by mode (swim-pool-* hidden), 10 class c (junk-* hidden)
-function fakeLw(trim,latency=200,budget){
+function fakeLw(trim,latency=200,budget,calm=false/* the front's own rules, as with &lag_calm=0; calm-start's rule has its own case below */){
  let clock=0;const programs=[],props=new WeakMap(),beacons=[],used=[];
  const gl={useProgram(p){used.push(p);}};
  const r={info:{programs},extensions:{has:()=>true},shadowMap:{enabled:false},rt:null,beacons,programs,getContext:()=>gl,getRenderTarget:()=>r.rt,setRenderTarget:t=>{r.rt=t;},
   properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},now:()=>clock,tick(ms){clock+=ms;},gl,used,
   compile(target){target.traverse(o=>{const ms=o.material?[o.material]:[];for(const m of ms){const key=m.uuid;let p=programs.find(x=>x.cacheKey===key);if(!p){const born=clock;p={name:m.name,cacheKey:key,program:{k:key},isReady(){return clock-born>=latency;}};programs.push(p);}r.properties.get(m).currentProgram=p;}});}};
- r.lw=LW.createLoadWarm(r,{now:r.now,beacon:s=>beacons.push(s),parallel:true,idle:()=>{},pace:null,trim,wtBudget:budget??(trim==='2'?WT.WT_BUDGET_MS:0)});
+ r.lw=LW.createLoadWarm(r,{now:r.now,beacon:s=>beacons.push(s),parallel:true,idle:()=>{},pace:null,trim,calm,wtBudget:budget??(trim==='2'?WT.WT_BUDGET_MS:0)});
  const sc=new T.Scene();sc.add(new T.DirectionalLight());const cam=new T.PerspectiveCamera(50,1,.1,1000);cam.updateMatrixWorld();
  sc.add(box('inview',-10,0,'comic-fx-x-inview'));
  for(let i=0;i<10;i++)sc.add(box('a'+i,200+i,0,'bean-'+i));
@@ -103,6 +103,14 @@ ok('3 (night-fixes Dec 6, XS `wt:front 869-1003 0 .. idle`): on SLOW card frames
  // fast (16 ms) card frames after a first frame that was not yet clean: the 150 ms clock as in round 3 (unchanged)
  const q=fakeLw('3',5000,1000);holdOut(q);const g=q.beacons.find(b=>/^wt:front /.test(b));
  assert.ok(/ idle$/.test(g)&&+g.split(' ')[1]>=WT.WT_FRONT_IDLE_MS&&+g.split(' ')[1]<=WT.WT_FRONT_IDLE_MS+16,'16 ms frames: ~150 ms: '+g);
+});
+ok('calm-start (Dec 26 2026): =3 with lag_calm: a card that waited its whole cap ends there (no front); one whose tier A is complete keeps its front; =2 is unchanged',()=>{
+ const line=r=>r.beacons.find(b=>/^wt:front /.test(b)),cap=r=>r.beacons.some(b=>/^lw:hold \d+ \S+ cap$/.test(b));
+ const a=fakeLw('3',5000,1000,true),na=holdOut(a),b=fakeLw('3',5000,1000,false),nb=holdOut(b);assert.ok(cap(a)&&cap(b));assert.equal(line(a),undefined);assert.ok(line(b));assert.ok(na*16<=LW.LW_CAP_MS+64,'the card: '+na*16+' ms');assert.ok(nb-na>=8,'shorter by '+(nb-na)*16+' ms');
+ const c=fakeLw('3',200,1000,true);holdOut(c);assert.ok(!cap(c)&&line(c),'complete in time: the front as before');
+ const d=fakeLw('2',5000,250,true);holdOut(d);assert.ok(cap(d)&&line(d),'=2');
+ // what the front would have issued is not lost: it comes in play
+ const left=names(a).length;for(let i=0;i<4000;i++){a.tick(16);if(a.lw.pending())a.lw.tick('play',16,undefined,1);}for(let i=0;i<10;i++)assert.ok(names(a).includes('bean-'+i),'bean-'+i);assert.ok(names(a).length>=left);
 });
 ok('wiring: Town passes the player place + mode flags only with the switch; the beacon keeps wt lines late (72 chars)',()=>{
  const t=src('components/Town.tsx');assert.match(t,/const wtOn=!!lwH&&!!warmTrim\(\);/);

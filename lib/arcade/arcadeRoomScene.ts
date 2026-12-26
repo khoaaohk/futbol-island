@@ -48,9 +48,9 @@ export function createArcadeRoomScene(canvas:HTMLCanvasElement,onNear:(id:Arcade
 }
 /** Rooms R5: the SAME build in slices (the room host's 30 ms idle slices run between its parts); callbacks come later (setCallbacks).
  *  A cancelled / throwing step finishes the build and disposes it (nothing half-built stays on the island renderer). */
-export async function createArcadeRoomSceneSliced(canvas:HTMLCanvasElement,opts:ArcadeRoomOptions,step:()=>Promise<void>,cancelled?:()=>boolean,onPart?:(ms:number)=>void){
+export async function createArcadeRoomSceneSliced(canvas:HTMLCanvasElement,opts:ArcadeRoomOptions,step:()=>Promise<void>,cancelled?:()=>boolean,onPart?:(ms:number)=>void,/** calm-start (lib/rooms/roomEnd.ts): the rest of a broken-off build in turns */end?:(g:Iterator<unknown,{dispose():void},void>)=>void){
  const g=arcadeSceneBody(canvas,()=>{},undefined,undefined,undefined,undefined,undefined,undefined,opts);
- const finish=()=>{for(;;){const q=g.next();if(q.done){q.value.dispose();return;}}};
+ const finish=()=>{if(end){end(g);return;}for(;;){const q=g.next();if(q.done){q.value.dispose();return;}}};
  for(;;){const t0=performance.now(),r=g.next();onPart?.(performance.now()-t0);if(r.done)return r.value;try{await step();}catch(e){finish();throw e;}if(cancelled?.()){finish();return null;}}
 }
 export type ArcadeRoomScene=ReturnType<typeof createArcadeRoomScene>;

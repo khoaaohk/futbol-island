@@ -3,7 +3,7 @@ import {lagOn} from './lagSwitches';
  * THE CONDUCTOR (calm-start, Dec 26 2026; `&lag_calm=0` = every job at its own pace, as before). Measured on 72a6b9bf5: in the first five seconds after control the stadium's slices, two rooms, the shore's
  * pictures, the crest columns, the free passes and the warm-ups all ran on their own timers, several inside one picture (50 to 270 ms frames on a phone that draws the island in 12). Now every background
  * job asks here for each small piece of its work: `const ms=await conductor.turn('stadium',{rank:3,now})` comes back when it may work, with how long it may take (-1 = the island is gone: stop).
- *  - before control: the card's waiting pictures (`card`, the main thread is idle there) or a small piece between other tasks on the title: never a wait for the player.
+ *  - before control: the card's waiting pictures (`card`, the main thread is idle there), or small pieces on a title that has nothing left to prepare (`title`): never a wait for the player.
  *  - HOLD_MS after control: only what is needed now (`now` answers the milliseconds it needs: a door the player walks up to, the sea in view, the stadium on the flight's way).
  *  - then ONE turn per drawn picture, in the task after it, lowest rank first, one job to its end before the next of its rank; only after CALM_PICTURES pictures on time; TURN_MS while the view moves,
  *    STILL_MS when it stands. After STARVE_MS without a calm moment a small turn comes in any picture, then sooner and sooner (down to STARVE_MIN_MS): everything is made in the end, also on a phone that is
@@ -18,7 +18,7 @@ export type ConductorDeps={now?:()=>number;setTimer?:(fn:()=>void,ms:number)=>Ti
 export type Conductor=ReturnType<typeof createConductor>;
 export function createConductor(d:ConductorDeps={}){
  const clock=d.now??(()=>performance.now()),setT=d.setTimer??((fn:()=>void,ms:number)=>setTimeout(fn,ms)),clearT=d.clearTimer??((t:Timer)=>clearTimeout(t as ReturnType<typeof setTimeout>)),hidden=d.hidden??(()=>typeof document!=='undefined'&&document.hidden);
- let asks:Ask[]=[],control=-1,pic=-1e9,card=-1e9,on:boolean|undefined,given=false,calm=0,last='',timer:Timer|null=null,fed=-1e9,hunger=STARVE_MS,isle=0;const gaps:number[]=[],stats:Record<string,{n:number;first:number;last:number;now:number}>={};
+ let asks:Ask[]=[],control=-1,pic=-1e9,card=-1e9,on:boolean|undefined,given=false,calm=0,last='',timer:Timer|null=null,fed=-1e9,hunger=STARVE_MS,isle=0,idle=false,tapped=false;const gaps:number[]=[],stats:Record<string,{n:number;first:number;last:number;now:number}>={};
  const quiet=()=>control>=0&&clock()-control<HOLD_MS;
  /** One turn, in its own task (after the picture, never inside it). */
  const give=(a:Ask,ms:number,now=false)=>{asks.splice(asks.indexOf(a),1);given=true;last=a.name;const t=clock();if(!now)fed=t;const s=stats[a.name]??={n:0,first:t,last:t,now:0};s.n++;s.last=t;if(now)s.now++;const of=isle;setT(()=>{given=false;a.go(of===isle?ms:-1);if(asks.length)arm();},0);};
@@ -29,7 +29,7 @@ export function createConductor(d:ConductorDeps={}){
    if(control<0){if(t-card>100)give(pick()!,TITLE_MS);}
    else if(t-pic>=ASLEEP_MS){const u=urgent();if(u)give(u.a,u.ms,true);else if(!quiet())give(pick()!,AWAY_MS);}}
   arm();};
- const arm=()=>{if(timer!==null||!asks.length)return;timer=setT(tick,hidden()?1000:control<0?TITLE_GAP_MS:clock()-pic>=ASLEEP_MS?AWAY_GAP_MS:ASLEEP_MS);};
+ const arm=()=>{if(timer!==null||!asks.length||control<0&&!idle)return;/* (before control only a title at rest ticks: the card gives its turns itself) */timer=setT(tick,hidden()?1000:control<0?TITLE_GAP_MS:clock()-pic>=ASLEEP_MS?AWAY_GAP_MS:ASLEEP_MS);};
  return {
   /** false: `&lag_calm=0` (the jobs then keep their own pace) */
   get on(){return on??=d.on?d.on():true;},
@@ -39,10 +39,12 @@ export function createConductor(d:ConductorDeps={}){
   hold(){return control<0?HOLD_MS:Math.max(0,control+HOLD_MS-clock());},
   get waiting(){return asks.map(a=>a.name);},stats,
   turn(name:string,o:TurnAsk={}):Promise<number>{return new Promise(go=>{asks.push({...o,name,at:clock(),go});arm();});},
+  /** The title has nothing left to prepare (true), or the player tapped Play (false; it stays so for this island): from the tap to the card's wait the main thread belongs to the loading. */
+  title(free:boolean){if(!free)tapped=true;idle=free&&!tapped;if(idle)arm();else if(control<0&&timer!==null){clearT(timer);timer=null;}},
   /** The loading card waits and nothing is drawn: one long turn per waiting picture. */
   card(){card=clock();const a=!given&&!hidden()&&pick();if(a)give(a,CARD_MS);},
   /** `game:interactive`. */
-  control(){if(control<0)control=clock();},
+  control(){if(control<0)control=clock();if(asks.length)arm();},
   /** At the end of each drawn island picture. `stands`: the view did not move in it. */
   frame(stands:boolean){const t=clock(),gap=t-pic;pic=t;if(gap<ASLEEP_MS){gaps.push(gap);if(gaps.length>15)gaps.shift();const usual=[...gaps].sort((a,b)=>a-b)[gaps.length>>1];calm=gap<=usual*LATE_X+2?calm+1:0;}else calm=0;
    if(!asks.length||given||control<0||hidden())return;
@@ -50,7 +52,7 @@ export function createConductor(d:ConductorDeps={}){
    const a=pick()!;if(calm>=CALM_PICTURES){hunger=STARVE_MS;give(a,stands?STILL_MS:TURN_MS);}
    else if(t-Math.max(fed,Math.min(...asks.map(x=>x.at)),control+HOLD_MS)>=hunger){hunger=Math.max(STARVE_MIN_MS,hunger/2);give(a,TURN_MS);}},
   /** The island goes (or a new one is made): every waiting job is told so. */
-  reset(){isle++;const w=asks;asks=[];control=-1;pic=card=-1e9;calm=0;last='';fed=-1e9;hunger=STARVE_MS;gaps.length=0;if(timer!==null)clearT(timer);timer=null;for(const a of w)a.go(-1);},
+  reset(){isle++;idle=tapped=false;const w=asks;asks=[];control=-1;pic=card=-1e9;calm=0;last='';fed=-1e9;hunger=STARVE_MS;gaps.length=0;if(timer!==null)clearT(timer);timer=null;for(const a of w)a.go(-1);},
  };
 }
 /** The island's own. */
