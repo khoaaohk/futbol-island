@@ -104,13 +104,19 @@ ok('3 (night-fixes Dec 6, XS `wt:front 869-1003 0 .. idle`): on SLOW card frames
  const q=fakeLw('3',5000,1000);holdOut(q);const g=q.beacons.find(b=>/^wt:front /.test(b));
  assert.ok(/ idle$/.test(g)&&+g.split(' ')[1]>=WT.WT_FRONT_IDLE_MS&&+g.split(' ')[1]<=WT.WT_FRONT_IDLE_MS+16,'16 ms frames: ~150 ms: '+g);
 });
-ok('calm-start (Dec 26 2026): =3 with lag_calm: a card that waited its whole cap ends there (no front); one whose tier A is complete keeps its front; =2 is unchanged',()=>{
- const line=r=>r.beacons.find(b=>/^wt:front /.test(b)),cap=r=>r.beacons.some(b=>/^lw:hold \d+ \S+ cap$/.test(b));
- const a=fakeLw('3',5000,1000,true),na=holdOut(a),b=fakeLw('3',5000,1000,false),nb=holdOut(b);assert.ok(cap(a)&&cap(b));assert.equal(line(a),undefined);assert.ok(line(b));assert.ok(na*16<=LW.LW_CAP_MS+64,'the card: '+na*16+' ms');assert.ok(nb-na>=8,'shorter by '+(nb-na)*16+' ms');
- const c=fakeLw('3',200,1000,true);holdOut(c);assert.ok(!cap(c)&&line(c),'complete in time: the front as before');
- const d=fakeLw('2',5000,250,true);holdOut(d);assert.ok(cap(d)&&line(d),'=2');
- // what the front would have issued is not lost: it comes in play
- const left=names(a).length;for(let i=0;i<4000;i++){a.tick(16);if(a.lw.pending())a.lw.tick('play',16,undefined,1);}for(let i=0;i<10;i++)assert.ok(names(a).includes('bean-'+i),'bean-'+i);assert.ok(names(a).length>=left);
+ok('calm-start (Dec 26 2026): =3 with lag_calm: before the first picture only what it draws, then the street\'s people and the waves; no front; the rest comes in play, one at a time, and nothing is lost; =2 is unchanged',()=>{
+ const line=r=>r.beacons.find(b=>/^wt:front /.test(b)),cap=r=>r.beacons.some(b=>/^lw:hold \d+ \S+ cap$/.test(b)),late=['nearby-prop'];
+ const a=fakeLw('3',200,1000,true),b=fakeLw('3',200,1000,false),na=holdOut(a),nb=holdOut(b);assert.ok(!cap(a)&&!cap(b));assert.equal(line(a),undefined);assert.ok(line(b));assert.ok(na<nb,'the card is shorter: '+na+' / '+nb);
+ assert.equal(names(a)[0],'comic-fx-x-inview');for(let i=0;i<10;i++)assert.ok(names(a).includes('bean-'+i),'the street has its people '+i);assert.deepEqual(names(a).filter(n=>!/^bean-|inview/.test(n)),[]);for(const n of late)assert.ok(names(b).includes(n),'before: '+n);
+ let most=0;for(let i=0;i<4000;i++){a.tick(16);const w=names(a).length;if(a.lw.pending())a.lw.tick('play',16,undefined,1);most=Math.max(most,names(a).length-w);}for(const n of names(b))assert.ok(names(a).includes(n),'lost: '+n);assert.ok(most<=1,'one at a time');
+ const c=fakeLw('3',5000,1000,true),nc=holdOut(c);assert.ok(cap(c));assert.equal(line(c),undefined);assert.ok(nc*16<=LW.LW_CAP_MS+64,'the card: '+nc*16+' ms');
+ const d=fakeLw('2',5000,250,true);holdOut(d);assert.ok(cap(d)&&line(d)&&names(d).some(n=>late.includes(n)),'=2');
+});
+ok('calm-start: the shorter list holds from the island\'s files on (few), never on the title that waits for its tap',()=>{
+ const t=fakeLw('3',50,1000,true);t.lw.few();for(let i=0;i<200;i++){t.tick(16);t.lw.tick('title');}assert.ok(names(t).includes('nearby-prop'),'the title goes on with its list');
+ const u=fakeLw('3',50,1000,true);u.lw.few();for(let i=0;i<200;i++){u.tick(16);u.lw.tick('load');}assert.ok(!names(u).includes('nearby-prop')&&names(u).includes('bean-3'),names(u).join());
+ const v=fakeLw('3',50,1000,false);v.lw.few();for(let i=0;i<200;i++){v.tick(16);v.lw.tick('load');}assert.ok(names(v).includes('nearby-prop'),'&lag_calm=0: as before');
+ assert.match(src('lib/town/islandWarm.ts'),/bootMark\('warm:upload-start'\);[^\n]{0,200}lw\?\.few\(\);/);
 });
 ok('wiring: Town passes the player place + mode flags only with the switch; the beacon keeps wt lines late (72 chars)',()=>{
  const t=src('components/Town.tsx');assert.match(t,/const wtOn=!!lwH&&!!warmTrim\(\);/);

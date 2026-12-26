@@ -44,7 +44,9 @@ export const LW_CALM_SPEED=15,LW_CALM_FLIGHT=2,LW_K=3,LW_K_PLAY=1,LW_K_PLAY_FAST
 type Prog={name?:string;cacheKey?:string;isReady?:()=>boolean};
 type DepthState=ReturnType<typeof depthStateOf>;
 type Proxy={isScene:true;/** lib/graphics/sceneLights.ts: whose lights */lightsOf?:T.Object3D|null;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
-export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean};
+export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean;soon?:boolean};
+/** calm-start: not in the first picture, but in the first second after it: the people in the street and the waves (`few`). */
+const SOON=/^(D:)?(bean|sea)-/;
 type Track={p:Prog;issuedAt:number;tick:number;lastPoll:number;polls:number;tierA:boolean;probe:boolean;dest?:boolean};
 export type LwStats={items:number;issued:number;complete:number;tierA:number;tierADone:number;polls:number;pollMaxMs:number;slowPolls:number;inFlight:number;
  warm:-1|0|1;holdMs:number;holdWhy:string;late:number;doneMs:number;startedAt:number;tapComplete:number;tapIssued:number};
@@ -59,6 +61,9 @@ export type LoadWarm={
  tick(mode?:'title'|'load'|'play',dt?:number,still?:boolean,calm?:number):void;
  /** coldfreeze lag_essready: no new issues while on (polls continue): Town's essential wait behind the card wants a quiet GPU process. */
  pause(on:boolean):void;
+ /** calm-start (Dec 26 2026): the island's files are down. From here to the first picture (not while the title still waits for its tap) only what that picture draws, then the street's people and the waves;
+  *  the rest comes in play, one at a time in calm pictures. The other 30 programs of the list stood in the driver's queue before the first picture's own draws: the card stayed 0.7 to 0.9 s longer for them. */
+ few():void;
  /** Town, each frame before frame 0: true = keep the loading card up. The first call re-walks Town's real scene and fixes tier A. */
  hold(scene:T.Scene,camera:T.Camera,isTierA?:(o:T.Object3D)=>boolean):boolean;
  /** The Play tap (lib/loadProgress.ts startLoadProgress): logs how much was complete. */
@@ -142,7 +147,8 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   if(rule){parkedL.push({it,trig:rule,place:null});wtParkedN++;return false;}wtDropped++;return false;};
  /** =3: a title-time tier-B item of class a (by name; before the hold only). */
  const titleA=(it:LwItem):boolean=>trim==='3'&&holdStart<0&&wtRule(wtKey(it))==='a';
- const nextB=():LwItem|undefined=>{for(;;){const it=qF.shift()??qTA.shift()??qB.shift();if(!it||!trimOn||holdStart<0)return it;if(wtKeep(it))return it;}};
+ let fewOnly=false;const soonNext=():LwItem|undefined=>{for(const q of [qF,qTA,qB]){const i=q.findIndex(x=>x.soon??=SOON.test(wtName(x.o,x.src)));if(i>=0)return q.splice(i,1)[0];}return undefined;};
+ const nextB=():LwItem|undefined=>{if(fewOnly&&holdEnd<0&&curMode!=='title')return soonNext();for(;;){const it=qF.shift()??qTA.shift()??qB.shift();if(!it||!trimOn||holdStart<0)return it;if(wtKeep(it))return it;}};
  /** trim: classify the queues ahead of issuing (a time budget per tick), so tier B holds only what will be issued (=2's front ends when class a is done). */
  const wtSift=(until:number)=>{for(const q of [qF,qB]){let w=0;for(let i=0;i<q.length;i++){const it=q[i];if(!it.wt&&now()<until&&!wtKeep(it))continue;q[w++]=it;}q.length=w;}};
  let W:{scene:T.Scene;camera:T.Camera;proxy:Proxy;depthProxy:Proxy;lights:T.Object3D[]|null;tierRule:((o:T.Object3D)=>boolean)|null;camPos?:T.Vector3}|null=null;
@@ -264,7 +270,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   },
   hold(scene,camera,isTierA){
    if(disposed||holdEnd>=0)return false;const t=now();const holdGap=wtHoldPrev>=0?t-wtHoldPrev:0;wtHoldPrev=t;/* night-fixes: the last card frame's length */
-   if(holdStart<0){holdStart=t;if(qTA.length){qB.unshift(...qTA);qTA.length=0;}/* =3: class a left over from the title goes first */
+   if(holdStart<0){holdStart=t;lw.few();if(qTA.length){qB.unshift(...qTA);qTA.length=0;}/* =3: class a left over from the title goes first */
     // Town's real scene, real lights, its spawn camera: what frame 0 draws is tier A (anything already issued under the same key is a cache hit)
     try{scene.updateMatrixWorld();}catch{}camera.updateMatrixWorld();const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)),cp=new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
     const rule=isTierA??((o:T.Object3D)=>tierAOf(o,fr)||essA&&essTierA(o));
@@ -277,7 +283,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    const why=aLeft===0?'clean':stats.warm===1?'warm':t-holdStart>=capMs?'cap':'';
    if(!why)return true;
    // lag_warmtrim=2: tier A is done (or capped): keep the card up while class a is issued, for up to wt_budget ms
-   if((trim==='2'||trim==='3')&&why!=='warm'&&!wtFrontSaid&&!(trim==='3'&&why==='cap'&&calmOn)/* calm-start: the card has waited its two seconds; the rest comes in play, one at a time */){/* =3: the same front with a small budget (WT_BUDGET3_MS 400): class a was linked on the title */if(wtFrontStart<0){wtFrontStart=t;wtFrontI0=stats.issued;}const left=qF.length+qB.length+inFlight.length+(scanStack.length?1:0);
+   if((trim==='2'||trim==='3')&&why!=='warm'&&!wtFrontSaid&&!fewOnly&&!(trim==='3'&&why==='cap'&&calmOn)/* calm-start: the card has waited its two seconds; the rest comes in play, one at a time */){/* =3: the same front with a small budget (WT_BUDGET3_MS 400): class a was linked on the title */if(wtFrontStart<0){wtFrontStart=t;wtFrontI0=stats.issued;}const left=qF.length+qB.length+inFlight.length+(scanStack.length?1:0);
     /* ROUND 3 (real XS: `wt:front 903-1113 0 671-813`): class a was linked on the title, so the front often has nothing NEW to issue (cache
      hits, or the in-flight cap full of title links still compiling) while `left` still counts the unsifted class b / c items it will
      park: with =3 the front ends once WT_FRONT_IDLE_MS pass with no new program (beacon gets a 4th token ` idle`) */
@@ -295,7 +301,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    beacon(`lw:hold ${stats.holdMs} ${stats.tierADone}/${stats.tierA} ${why}`);
    return false;
   },
-  pause(on){paused=on;},
+  pause(on){paused=on;},few(){fewOnly=calmOn&&trim==='3';},
   tap(){if(stats.tapIssued>=0)return;stats.tapComplete=stats.complete;stats.tapIssued=stats.issued;beacon(`lw:tap ${stats.complete}/${stats.issued} q ${qA.length+qF.length+qB.length}`);},
   frameStart(){frameLen=holdEnd>=0&&now()-holdEnd<=LW_LATE_WINDOW_MS?progsOf(renderer).length:-1;},
   frameEnd(){if(frameLen<0)return;const list=progsOf(renderer);if(list.length>frameLen)for(const p of list.slice(frameLen)){stats.late++;const n=(p.name||String(p.cacheKey??'').slice(0,24)).slice(0,40);
