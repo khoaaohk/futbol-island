@@ -182,12 +182,14 @@ let early:{of:T.WebGLRenderer;job:Promise<Paints>}|null=null;
 const paints=(renderer:T.WebGLRenderer,calm:boolean):Promise<Paints>=>Promise.all([import('../surf/surfPaint'),import('./seaSurfPaint')]).then(([a,b])=>{const p=a.paintSea(renderer),q=b.paintSeaPictures(renderer),w=calm?wait:undefined,first=q.softly(w);return {p,q,first,all:first.then(()=>p.softly(w))};});
 /** calm-start (Dec 26 2026): the four pictures need nothing but the renderer, so the title makes them (islandWarm.ts): their programs were linked, waited for and drawn in the first seconds of play. */
 export function seaAhead(renderer:T.WebGLRenderer){if(early?.of===renderer)return;const job=paints(renderer,true);job.catch(()=>{if(early?.job===job)early=null;});early={of:renderer,job};}
+/** calm-start: the island nobody took goes (islandWarm.ts disposeWarmIsland: the title was left without Play), or Town made a renderer of its own: its early pictures go too, and what still waited for a turn paints nothing any more. */
+export function seaDrop(){const e=early;early=null;void e?.job.then(({p,q,all})=>{all.catch(()=>{/* its renderer is gone */});p.dispose();q.dispose();},()=>{/* never made */});}
 /** The pictures, made once, softly, on the title or after the island stands: the surf's ripples and reef (surfPaint.ts), the open sea and the froth (seaSurfPaint.ts; the froth takes the place of the castle's tile in every shore program). */
 export function paintSeaSurf(renderer:T.WebGLRenderer,shore?:Pick<CrestSource,'field'|'tiles'>&{group:T.Group;/** the field's own numbers */cells?:Uint16Array}):()=>void{
  let gone=false,crest:ReturnType<typeof createSeaCrest>|null=null,swell:ReturnType<typeof createSeaSwell>|null=null,floor:(()=>void)|null=null;const made:{dispose():void}[]=[],U=SEA_SURF_UNIFORMS;
  // the field's array comes from the caller: on a fast start its texture is uploaded, and its source let go, before anything here could read it (Dec 24: no floor was painted, and the raw noise at the map's rim ran out to sea as stripes)
  let map:T.Texture|null=null,cells=shore?.cells??null;if(shore)void Promise.resolve().then(()=>{map=WATER_UNIFORMS.uIsleTex.value as T.Texture;});
- const calm=conductor.on,mine=early?.of===renderer?early.job:paints(renderer,calm);early=null;
+ if(early&&early.of!==renderer)seaDrop();const calm=conductor.on,mine=early?early.job:paints(renderer,calm);early=null;
  void mine.then(async({p,q,first,all})=>{made.push(p,q);if(gone){p.dispose();q.dispose();return;}await first;if(gone)return;U.uSfSea.value=q.swell;FROTH.value=q.foam;
   if(shore&&map&&cells){const m=await import('./seaFloorPaint');if(gone)return;floor=m.paintSeaFloor(shore.field,map,cells,calm?seaTurn:undefined);cells=null;}
   if(shore){crest=createSeaCrest({field:shore.field,tiles:shore.tiles,water:WATER_UNIFORMS,sea:ISLAND_SEA_UNIFORMS,surf:SEA_SURF_UNIFORMS,foam:FROTH},{turn:calm?seaTurn:undefined});shore.group.add(crest.mesh);}

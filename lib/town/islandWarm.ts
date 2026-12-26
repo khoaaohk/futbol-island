@@ -251,6 +251,7 @@ function disposeSceneOnly(sc:T.Scene){const textures=new Set<T.Texture>();
 export function disposeWarmIsland(){
  if(phase==='taken'||phase==='idle'&&!scene)return;
  phase='disposed';build=null;prog?.dispose();prog=null;lw?.dispose();lw=null;
+ SEA_SURF.m?.seaDrop();conductor.reset();/* calm-start: its sea pictures and everything that waits for a turn go with it (nobody else waits now: Town holds no island) */
  try{vending?.dispose();}catch{/* best effort */}
  try{world?.dispose();}catch{/* best effort */}
  const textures=new Set<T.Texture>();
