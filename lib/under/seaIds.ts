@@ -12,7 +12,7 @@ export const SEA_IDS=['turtle','clownfish','angelfish','parrotfish','snapper','f
  'orca','manatee','sea-lion','flying-fish','tuna','grouper','blue-tang','boxfish','trumpetfish','sea-dragon','tiger-shark','sawfish','giant-squid','dumbo','mantis-shrimp','hermit-crab','sea-slug','giant-clam','sea-urchin','oarfish'] as const;
 export type SeaId=(typeof SEA_IDS)[number];
 /** Their pages are written, but nobody can meet them yet: not in the book, not in "Seen 7 of 31". Take an id out as soon as its animal swims in the sea. */
-export const COMING:readonly SeaId[]=['orca','manatee','sea-lion','flying-fish','tuna','grouper','blue-tang','boxfish','trumpetfish','sea-dragon','tiger-shark','sawfish','giant-squid','dumbo','mantis-shrimp','hermit-crab','sea-slug','giant-clam','sea-urchin','oarfish'];
+export const COMING:readonly SeaId[]=[];
 /** Who swims in the sea today: the pages of the book. */
 export const BOOK:readonly SeaId[]=SEA_IDS.filter(id=>!COMING.includes(id));
 export const LIVING:ReadonlySet<SeaId>=new Set(BOOK);

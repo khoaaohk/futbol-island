@@ -80,7 +80,7 @@ const MANNER:Record<FishKind,{n:[number,number,number];size:number;speed:number;
  clown:{n:[5,4,3],size:.30,speed:.5,r:[.55,.28,.55],from:3.5,see:18,flee:1.1},lantern:{n:[32,22,12],size:.26,speed:.8,r:[2.3,.9,1.6],from:3.5,see:34,flee:2.6}};
 export function createSchool(o:LifeOptions&{kind:FishKind;/** How far round `at` the school goes (m); clownfish stay at home. */range?:number}):Life{
  const k=o.kind,W=MANNER[k],tier=o.tier??0,n=o.n??W.n[tier],at=o.at??[0,-5,0],R=o.range??(k==='clown'?.25:9),size=o.scale??W.size,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'fish-'+k,built:once('fish-'+k,()=>fishModel(k)),material:lifeMaterial(o.U,{name:'fish-'+k,pose:POSE(k),paint:PAINT[k],step:.01,side:2}),n,U:o.U,tier,r:size*.6,from:W.from,to:W.from*1.5,see:W.see});
+ const h=herd({name:'fish-'+k,built:once('fish-'+k,()=>fishModel(k)),material:lifeMaterial(o.U,{name:'fish-'+k,pose:POSE(k),paint:PAINT[k],step:.01,side:2}),n,U:o.U,floor:o.floor,tier,r:size*.6,from:W.from,to:W.from*1.5,see:W.see});
  // per fish: place x y z, speed x y z, yaw, turn, beat, own place in the school x y z, pitch, where it last asked for the floor (x z) and what it heard
  const N=16,F=new Float32Array(n*N),fit=Math.cbrt(n/W.n[0]);for(let i=0;i<n;i++){const j=i*N,a=i*2.39996+seed,y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y),c=Math.cbrt(.25+.75*hash(i*1.3+seed));F[j+9]=Math.cos(a)*r*W.r[0]*c*fit;F[j+10]=y*W.r[1]*c*fit;F[j+11]=Math.sin(a)*r*W.r[2]*c*fit;F[j]=at[0]+F[j+9]+R;F[j+1]=at[1]+F[j+10];F[j+2]=at[2]+F[j+11];F[j+8]=hash(i)*6.28;F[j+13]=1e9;}
  const c0=o.U.uCam;

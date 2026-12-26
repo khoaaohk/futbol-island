@@ -1,6 +1,6 @@
 /** A honeycomb moray eel in its hole: it breathes with an open mouth, leans out, follows you with its head, and pulls back when you come too close.
  *  Football idea: the goalkeeper on the line: stay in the goal, watch the ball, come out only when you will win it. */
-import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,spread,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
+import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,spread,square,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
 const UPPER=[[.935,.003,.003,.003,1,.004],[.925,.026,.028,.010,1,.004],[.893,.043,.050,.012,1,.004],[.845,.055,.068,.018,1,.004],[.785,.064,.082,.030,1,.004],[.700,.075,.100,.055,1,.004],[.560,.084,.112,.088,1,.002],[.350,.088,.112,.102,1,0],[.050,.088,.108,.106,1,0],[-.350,.080,.100,.100,1,0]] as const;
 const LOWER=[[.905,.003,.002,.003,1,-.012],[.893,.024,.005,.018,1,-.012],[.855,.038,.007,.030,1,-.012],[.785,.050,.010,.044,1,-.014],[.700,.054,.020,.052,1,-.022],[.620,.050,.020,.050,1,-.030],[.580,.030,.010,.030,1,-.035]] as const;
 /** The rocks round the hole: a lumpy ring and three stones beside it. */
@@ -10,7 +10,7 @@ export function morayModel(den=true){
  const ring:Patch={part:6,S:(u,v)=>{const a=u*Math.PI*2,b=v*Math.PI*2,k=1+.24*lump(Math.cos(a)*2,Math.sin(a)*2+Math.cos(b)*.6,1.3),R=.265+.02*Math.sin(a*3),r=(.125+.03*Math.sin(a*2+1))*k;return [Math.cos(a)*(R+Math.cos(b)*r),.26+Math.sin(a)*(R*.92+Math.cos(b)*r),-.10+Math.sin(b)*r*1.25];},us:spread(0,1,18),vs:spread(0,1,9),fu:spread(0,1,7),fv:[0,1/3,2/3,1],skin:()=>[1,0,0]};
  return build([loft(0,UPPER,[0,1,1.6,2.2,3,3.6,4.3,5,5.6,6.3,7,7.6,8.3,9],14,[0,2,4,5.5,7,9],6),loft(1,LOWER,[0,1,2,3,4,5,6],10,[0,2,4,6],4,{flex:z=>clamp((.62-z)/-.35,0,1)}),
   leaf(4,[[0,.100,.66],[0,.110,.42],[0,.106,.10],[0,.098,-.30]],[[0,.122,.62],[0,.182,.40],[0,.186,.10],[0,.170,-.32]],14,2,1,true),
-  ...both(s=>ball(2,[.051*s,.044,.846],[.010,.0165,.0175],5,8,0,[.03*s,.03,.84])),...both(s=>ball(3,[.016*s,.026,.928],[.005,.006,.014],3,5,0,[0,0,.91])),
+  ...both(s=>square(ball(2,[.051*s,.044,.846],[.010,.0165,.0175],5,8,0,[.03*s,.03,.84]))),...both(s=>ball(3,[.016*s,.026,.928],[.005,.006,.014],3,5,0,[0,0,.91])),
   ...(den?[ring,stone([.44,.10,-.02],[.24,.20,.22],2),stone([-.46,.07,-.06],[.22,.17,.24],5),stone([-.16,.02,.16],[.20,.10,.12],8),ball(5,[0,.26,-.16],[.24,.24,.03],4,10)]:[])]);}
 const POSE=/* glsl */`
 // iA: seed, how far it is in, head turn, head nod. iB: mouth, size of the sway

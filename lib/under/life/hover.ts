@@ -115,7 +115,7 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'hover',pose:POSE
 /** The puffer: pokes about in one place; come close and it is a ball, wait and it lets the water out again. */
 export function createPuffers(o:LifeOptions):Life{
  const tier=o.tier??0,n=o.n??[2,1,1][tier],at=o.at??[0,-5,0],size=o.scale??1.6,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'puffer',built:once('puffer',pufferModel),material:look(o,0),n,U:o.U,tier,r:.42*size,from:8,to:12.5,see:44}),P=h.P,wide=.42*size,gap=.95*size;
+ const h=herd({name:'puffer',built:once('puffer',pufferModel),material:look(o,0),n,U:o.U,floor:o.floor,tier,r:.42*size,from:8,to:12.5,see:44}),P=h.P,wide=.42*size,gap=.95*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*3.1)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*1.2,at[1],at[2]+Math.sin(a)*1.2,a),floor,.5*size),q:i*2,amp:.5,big:0,want:0,calm:0,dash:0,next:1+hash(seed+i)*3,gx:0,gy:0,gz:0,s:seed+i*4.7};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all){c.want=1;c.calm=1.1;}},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
@@ -130,7 +130,7 @@ const HERE={x:0,y:0,z:0};
 /** The lionfish: hangs by its rock. Near you it turns its side to you, opens its fans and gives ground a little at a time. */
 export function createLionfish(o:LifeOptions):Life{
  const tier=o.tier??0,n=o.n??[2,1,1][tier],at=o.at??[0,-5,0],size=o.scale??1.55,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'lionfish',built:once('lionfish',lionfishModel),material:look(o,1),n,U:o.U,tier,r:.45*size,from:8,to:12.5,see:44}),P=h.P,wide=.42*size,gap=1.05*size;
+ const h=herd({name:'lionfish',built:once('lionfish',lionfishModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.45*size,from:8,to:12.5,see:44}),P=h.P,wide=.42*size,gap=1.05*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2.3)*6.283;return {x:Math.cos(a)*.9*i,y:i*.35,z:Math.sin(a)*.9*i,vx:0,vz:0,yaw:a,turn:0,open:.35,q:i*2,side:hash(seed+i)<.5?1:-1,ask:0,low:-1e3,s:seed+i*5.3};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],px=at[0]+c.x,pz=at[2]+c.z;let py=at[1]+c.y+.10*Math.sin(t*.55+c.s);const dx=p.x-px,dy=p.y-py,dz=p.z-pz,d=len(dx,dy,dz),near=1-ease(3,5.8,d),hi=clamp(1-(t-heard)/3,0,1);

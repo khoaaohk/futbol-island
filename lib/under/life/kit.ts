@@ -33,7 +33,7 @@ export function through(rows:readonly (readonly number[])[],u:number):number[]{
 export type Surface=(u:number,v:number)=>V3;
 /** a, b: the paint's two measures; flex: what `pose` makes of it. */
 export type Skin=(u:number,v:number,p:V3)=>[a:number,b:number,flex:number];
-export type Patch={part:number;S:Surface;us:number[];vs:number[];/** The coarse mesh's rows and columns (none = gone from afar, drawn into `to`). */fu?:number[];fv?:number[];to?:V3;skin:Skin;/** Which way is out, for a surface that is not closed. */out?:1|-1};
+export type Patch={part:number;S:Surface;us:number[];vs:number[];/** The coarse mesh's rows and columns (none = gone from afar, drawn into `to`). */fu?:number[];fv?:number[];to?:V3;skin:Skin;/** Which way is out, for a surface that is not closed. */out?:1|-1;/** Another surface for the coarse mesh alone. */coarse?:{S:Surface;skin:Skin;out:1|-1}};
 const sgnPow=(v:number,e:number)=>Math.sign(v)*Math.abs(v)**e;
 /** A body along z: rows [z, half width, height over the axis, depth under it, squareness, height of the axis]. a = metres down from the spine, b = the same from the belly. */
 export function loft(part:number,rows:readonly (readonly number[])[],us:number[],nv:number,fu:number[]|undefined,fnv:number,o:{flex?:(z:number)=>number;shape?:(p:V3,co:number,u:number)=>void;skin?:Skin;to?:V3}={}):Patch{
@@ -51,8 +51,13 @@ export function tube(part:number,rows:readonly (readonly number[])[],us:number[]
  return {part,S,us,vs:spread(0,1,nv),...(fu?{fu,fv:spread(0,1,fnv)}:{to:o.to??S(us[0],0)}),skin:o.skin??((u,v)=>[u/n,Math.min(v,1-v)*2,0])};}
 /** A thin leaf between two edges (seen from both sides). a = along, b = 0 at the first edge .. 1 at the second. */
 export const leaf=(part:number,A:V3[],B:V3[],nu:number,nv:number,flex=1,far=false):Patch=>({part,S:(u,v)=>{const p=through(A,u*(A.length-1)),q=through(B,u*(B.length-1));return [0,1,2].map(k=>p[k]+(q[k]-p[k])*v) as V3;},us:spread(0,1,nu),vs:spread(0,1,nv),...(far?{fu:[0,1],fv:[0,1]}:{to:[0,1,2].map(k=>(A[0][k]+A[A.length-1][k])/2) as V3}),skin:(u,v)=>[u,v,v*flex],out:1});
-/** An eye, a knob. a = metres ahead of its middle, b = metres over it. */
-export const ball=(part:number,at:V3,r:V3,nu=5,nv=8,flex=0,to?:V3):Patch=>({part,S:(u,v)=>{const a=u*Math.PI,b=v*Math.PI*2;return [at[0]+r[0]*Math.sin(a)*Math.cos(b),at[1]+r[1]*Math.cos(a),at[2]+r[2]*Math.sin(a)*Math.sin(b)];},us:spread(0,1,nu),vs:spread(0,1,nv),to:to??[at[0]*.8,at[1],at[2]],skin:(_u,_v,p)=>[p[2]-at[2],p[1]-at[1],flex]});
+/** An eye from afar: a flat hexagon with the eye painted on it (four triangles); without it the animals of the weakest phones had no eyes at all. (tx, tz) = the way that counts as ahead on it. */
+export const glance=(at:V3,r:V3,side:1|-1,tx:number,tz:number,flex=0)=>{const fx=tz*side,fz=-tx*side,o=.5*len(fx*r[0],0,fz*r[2]),w=1.1*len(tx*r[0],0,tz*r[2]),h=.93*r[1],k=(u:number,v:number)=>(side>0?4*v:2-4*v)*(1-Math.abs(u-.5))*w;
+ return {fu:[0,.5,1],fv:side>0?[-.25,.25]:[.25,.75],coarse:{S:(u:number,v:number)=>[at[0]+fx*o+tx*k(u,v),at[1]+(1-2*u)*h,at[2]+fz*o+tz*k(u,v)] as V3,skin:((u,v)=>[k(u,v),(1-2*u)*h,flex]) as Skin,out:-1 as const}};};
+/** The same with two triangles, for those whose coarse mesh has no room: a square inside the eye. */export const square=(p:Patch):Patch=>({...p,fu:[.15,.85]});
+/** An eye, a knob. a = metres ahead of its middle, b = metres over it. An eye (part 2, beside the middle) looks a little forward from afar. */
+export const ball=(part:number,at:V3,r:V3,nu=5,nv=8,flex=0,to?:V3):Patch=>({part,S:(u,v)=>{const a=u*Math.PI,b=v*Math.PI*2;return [at[0]+r[0]*Math.sin(a)*Math.cos(b),at[1]+r[1]*Math.cos(a),at[2]+r[2]*Math.sin(a)*Math.sin(b)];},us:spread(0,1,nu),vs:part===2&&at[0]>0?spread(-.5,.5,nv):spread(0,1,nv),...(part===2&&at[0]?glance(at,r,at[0]>0?1:-1,at[0]>0?-.25:.25,.97,flex):{}),to:to??[at[0]*.8,at[1],at[2]],skin:(_u,_v,p)=>[p[2]-at[2],p[1]-at[1],flex]});
+/** An eye on a stalk is seen from every side: a whole little ball from afar too. */export const round=(p:Patch):Patch=>({...p,coarse:undefined,fu:[0,.5,1],fv:[0,.25,.5,.75,1].map(v=>v+p.vs[0])});
 export const mirror=(p:V3):V3=>[-p[0],p[1],p[2]];
 export const both=(f:(side:1|-1,m:(p:V3)=>V3)=>Patch):Patch[]=>[f(1,p=>p),f(-1,mirror)];
 const dist=(a:V3,b:V3)=>len(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
@@ -67,7 +72,7 @@ function put(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean){
  us.forEach((u0,i)=>vs.forEach((v,j)=>{
   const q=P[i][j],u=clamp(u0,U0+e*2,U1-e*2),a=S(u-e,v),b=S(u+e,v),c=S(u,v-ev),d=S(u,v+ev),x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],X=d[0]-c[0],Y=d[1]-c[1],Z=d[2]-c[2];let nx=(y*Z-z*Y)*o,ny=(z*X-x*Z)*o,nz=(x*Y-y*X)*o;const l=len(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
   out.pos.push(...q);out.nor.push(nx,ny,nz);
-  if(toFar&&p.fu&&p.fv){const at=(L:number[],w:number)=>{let k=0;while(k<L.length-2&&L[k+1]<w-1e-9)k++;return [k,clamp((w-L[k])/(L[k+1]-L[k]),0,1)] as const;},[ku,f]=at(p.fu,u0),[kv,g]=at(p.fv,v),A=S(p.fu[ku],p.fv[kv]),B=S(p.fu[ku+1],p.fv[kv]),C=S(p.fu[ku+1],p.fv[kv+1]),D=S(p.fu[ku],p.fv[kv+1]);
+  if(toFar&&p.fu&&p.fv){const at=(L:number[],w:number)=>{let k=0;while(k<L.length-2&&L[k+1]<w-1e-9)k++;return [k,clamp((w-L[k])/(L[k+1]-L[k]),0,1)] as const;},[ku,f]=at(p.fu,u0),[kv,g]=at(p.fv,v),G=p.coarse?.S??S,A=G(p.fu[ku],p.fv[kv]),B=G(p.fu[ku+1],p.fv[kv]),C=G(p.fu[ku+1],p.fv[kv+1]),D=G(p.fu[ku],p.fv[kv+1]);
    for(let k=0;k<3;k++)out.far.push((A[k]*(1-f)+B[k]*f)*(1-g)+(D[k]*(1-f)+C[k]*f)*g);}
   else out.far.push(...(toFar&&p.to?p.to:q));
   const s=p.skin(u0,v,q);out.skin.push(p.part,s[0],s[1],s[2]);}));
@@ -86,7 +91,7 @@ export const twin=(g:T.BufferGeometry)=>{const t=new T.BufferGeometry();for(cons
 export const untwin=(t:T.BufferGeometry,own:readonly string[])=>{for(const k in t.attributes)if(!own.includes(k))t.deleteAttribute(k);t.setIndex(null);t.dispose();};
 /** While set, `build` gives back empty shapes and leaves the work here, a patch a step (`ahead`). */
 let later:Generator<void,void>[]|null=null;
-function* grow(patches:Patch[],b:Built):Generator<void,void>{const n=sink(),f=sink();for(const p of patches){put(n,p,p.us,p.vs,true);yield;if(p.fu&&p.fv){put(f,p,p.fu,p.fv,false);yield;}}geometry(n,b.near);yield;geometry(f,b.far);}
+function* grow(patches:Patch[],b:Built):Generator<void,void>{const n=sink(),f=sink();for(const p of patches){put(n,p,p.us,p.vs,true);yield;if(p.fu&&p.fv){put(f,p.coarse?{...p,...p.coarse}:p,p.fu,p.fv,false);yield;}}geometry(n,b.near);yield;geometry(f,b.far);}
 export function build(patches:Patch[]):Built{const b={near:new T.BufferGeometry(),far:new T.BufferGeometry()},w=grow(patches,b);if(later)later.push(w);else whole(w);return b;}
 /** A shape before anybody asks for it, a patch a step: `once` finds it ready. */
 export function* ahead(name:string,make:()=>Built):Generator<void,void>{if(kept.has(name))return;later=[];let b:Built,l:Generator<void,void>[];try{b=make();}finally{l=later;later=null;}yield;for(const w of l){yield* w;yield;}if(!kept.has(name))kept.set(name,b);}
@@ -104,10 +109,10 @@ float lfDot(vec2 q,float r,float jit){vec2 i=floor(q),f=fract(q)-.5-(vec2(lfH(i)
 float lfLine(float v,float at,float r){float w=fwidth(v);return smoothstep(r+w,r-w*.2,abs(v-at));}
 /** A round living eye: pupil, iris, lid, spark. d = metres from its middle (ahead, up). */
 vec3 lfEye(vec2 d,float r,vec3 iris,vec3 lid){float l=length(d)/r;vec3 c=mix(vec3(.004,.007,.014),iris*(.75+.5*smoothstep(-.6,.6,-d.y/r)),smoothstep(.56,.64,l));c=mix(c,vec3(.01),smoothstep(.80,.86,l));c=mix(c,lid,smoothstep(.93,1.,l));return mix(c,vec3(1.6),smoothstep(.25,.17,length(d/r-vec2(.24,.34)))+.6*smoothstep(.13,.07,length(d/r+vec2(.26,.30))));}`;
-export type Look={/** GLSL: vec3 pose(vec3 p,vec4 s); may read iA, iB, uTime, uMelt. */pose:string;/** GLSL: writes `a` (its colour) from S (part, a, b, flex), P, M (place and light direction on the still body), n, V, vA, vB; may write wet, rim, ao, add. */paint:string;head?:string;/** Size of a step for the light's direction (m). */step?:number;rays?:number;side?:T.Side;uniforms?:Record<string,T.IUniform>;name:string};
+export type Look={/** GLSL: vec3 pose(vec3 p,vec4 s); may read iA, iB, uTime, uMelt, uDiver, uCam. Those are declared below for everybody: declared once more here or in `head` the shader is refused, and in the game the animal is simply not there (tests/under-shaders.cjs). */pose:string;/** GLSL after the corner has its place in the sea (w; may write w, vN) and on the glass (gl_Position). */world?:string;clip?:string;/** GLSL: writes `a` (its colour) from S (part, a, b, flex), P, M (place and light direction on the still body), n, V, vA, vB; may write wet, rim, ao, add. */paint:string;head?:string;/** Size of a step for the light's direction (m). */step?:number;rays?:number;side?:T.Side;uniforms?:Record<string,T.IUniform>;name:string};
 export function lifeMaterial(U:WaterUniforms,o:Look){
  const uMelt={value:0},m=new T.ShaderMaterial({name:'life-'+o.name,uniforms:{...U,...o.uniforms,uMelt},side:o.side??T.FrontSide,vertexShader:/* glsl */`
-attribute vec3 aFar;attribute vec4 aSkin,iA,iB;uniform float uTime,uMelt;uniform vec3 uDiver;${o.head??''}
+attribute vec3 aFar;attribute vec4 aSkin,iA,iB;uniform float uTime,uMelt;uniform vec3 uDiver,uCam;${o.head??''}
 varying vec3 vP,vN,vQ,vM;varying vec4 vS,vA,vB;
 ${o.pose}
 void main(){vec3 p=mix(position,aFar,uMelt<0.?iB.w:uMelt),n=normal,t=normalize(abs(n.y)<.8?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),b=cross(n,t);float e=${(o.step??.01).toFixed(4)};
@@ -117,7 +122,7 @@ void main(){vec3 p=mix(position,aFar,uMelt<0.?iB.w:uMelt),n=normal,t=normalize(a
  #else
  mat4 W=modelMatrix;
  #endif
- vec4 w=W*vec4(q,1.);vP=w.xyz;vN=mat3(W)*N;vQ=p;vM=n;vS=aSkin;vA=iA;vB=iB;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ vec4 w=W*vec4(q,1.);vN=mat3(W)*N;${o.world??''}vP=w.xyz;vQ=p;vM=n;vS=aSkin;vA=iA;vB=iB;gl_Position=projectionMatrix*viewMatrix*w;${o.clip??''}}`,
  fragmentShader:WATER_GLSL(o.rays??0)+HELP+/* glsl */`
 varying vec3 vP,vN,vQ,vM;varying vec4 vS,vA,vB;${o.head??''}
 void main(){vec3 n=normalize(vN),P=vQ,M=normalize(vM),V=normalize(uCam-vP);if(!gl_FrontFacing)n=-n;vec4 S=vS;float part=S.x,wet=.25,rim=.35,ao=1.,far=distance(uCam,vP);vec3 a=vec3(.5),add=vec3(0.);
@@ -131,7 +136,7 @@ ${o.paint}
 export type LifeMaterial=ReturnType<typeof lifeMaterial>;
 
 /** All animals of a kind: one draw. `put` one, then `show` once a frame: near or far shape by the nearest one's distance, hidden past `see`. */
-export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U:WaterUniforms;tier:Tier;/** How big one is (m, half). */r:number;/** Melting distance (m). */from?:number;to?:number;see?:number;/** Lives on the floor: it does not make room for the lens (the lens goes round it, cast.ts). */firm?:boolean}){
+export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U:WaterUniforms;tier:Tier;/** How big one is (m, half). */r:number;/** Melting distance (m). */from?:number;to?:number;see?:number;/** Lives on the floor: it does not make room for the lens (the lens goes round it, cast.ts). */firm?:boolean;/** It may leave the water. */air?:boolean;/** Making room for the lens it does not go into the floor. */floor?:(x:number,z:number)=>number}){
  const near=twin(o.built.near),far=twin(o.built.far),shy=2+o.r*.9,off=new Float32Array(o.n*3),when=new Float32Array(o.n).fill(-9);
  const iA=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4),iB=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4);for(const a of [iA,iB])a.setUsage(T.DynamicDrawUsage);for(const g of [near,far]){g.setAttribute('iA',iA);g.setAttribute('iB',iB);}
  const mesh=new T.InstancedMesh(near,o.material,o.n);mesh.name='life-'+o.name;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.boundingSphere=new T.Sphere(new T.Vector3(),1);mesh.castShadow=mesh.receiveShadow=false;
@@ -140,8 +145,8 @@ export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U
  // No garbage: numbers go through P, because a number handed to a function that is not compiled into its caller is wrapped up and thrown away (x, y, z, pitch, yaw, roll, size)
  const P=new Float64Array(7),part=(i:number)=>{const c=o.U.uCam.value,j=i*3,t=o.U.uTime.value,gone=t-when[i],dt=gone>.1?.1:gone>0?gone:0,fresh=gone>.5;when[i]=t;const dx=P[0]-c.x,dy=P[1]-c.y+.35,dz=P[2]-c.z,D=dx*dx+dy*dy+dz*dz;let w=0;
   if(D<shy*shy*9){const d=Math.sqrt(D)||.01;w=(Math.sqrt(Math.sqrt(D*D+shy*shy*shy*shy))-d)/d;}else if(!off[j]&&!off[j+1]&&!off[j+2])return;const k=fresh?1:1-Math.exp(-dt*5),top=2.6*dt;
-  for(let n=0;n<3;n++){let g=((n===0?dx:n===1?dy*.8:dz)*w-off[j+n])*k;if(!fresh)g=g>top?top:g<-top?-top:g;off[j+n]+=g;if(w===0&&Math.abs(off[j+n])<1e-3)off[j+n]=0;}
-  const y=P[1],lid=y>-.3?y:-.3;P[0]+=off[j];P[1]=Math.min(y+off[j+1],Math.min(lid,-.12));P[2]+=off[j+2];const X=P[0]-c.x,Y=P[1]-c.y,Z=P[2]-c.z,q=Math.sqrt(X*X+Y*Y+Z*Z);if(q<shy)P[6]*=.15+.85*ease(shy*.35,shy*.8,q);},
+  for(let n=0;n<3;n++){let g=((n===0?dx:n===1?dy*.8:dz)*w-off[j+n])*k;if(!fresh)g=Math.min(top,Math.max(-top,g));const v=off[j+n]+g;off[j+n]=w===0&&v<1e-3&&v>-1e-3?0:v;}
+  const y=P[1],lid=y>-.3?y:-.3;P[0]+=off[j];P[1]=o.air&&y>-.3?y:Math.min(y+off[j+1],Math.min(lid,-.12));P[2]+=off[j+2];/* no rare branches here: the first time one is taken the engine drops its fast version of this for all animals */if(o.floor)P[1]=Math.max(P[1],o.floor(P[0],P[2])+o.r*.2);const X=P[0]-c.x,Y=P[1]-c.y,Z=P[2]-c.z,q=Math.sqrt(X*X+Y*Y+Z*Z),m=Math.min(1,Math.max(0,(q/shy-.35)/.45));P[6]*=.15+.85*m*m*(3-2*m);},
  /** Turned as three.js does it for YXZ (first the roll, then the pitch, then the yaw), written straight into the row of matrices. */
  place=(i:number)=>{if(!o.firm)part(i);const j=i*16,s=P[6],a=Math.cos(P[3]),b=-Math.sin(P[3]),c=Math.cos(P[4]),d=Math.sin(P[4]),e=Math.cos(P[5]),f=Math.sin(P[5]);
   M[j]=(c*e+d*f*b)*s;M[j+1]=a*f*s;M[j+2]=(c*f*b-d*e)*s;M[j+3]=0;M[j+4]=(d*e*b-c*f)*s;M[j+5]=a*e*s;M[j+6]=(d*f+c*e*b)*s;M[j+7]=0;M[j+8]=a*d*s;M[j+9]=-b*s;M[j+10]=a*c*s;M[j+11]=0;M[j+12]=P[0];M[j+13]=P[1];M[j+14]=P[2];M[j+15]=1;};
