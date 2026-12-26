@@ -13,9 +13,11 @@ const COVER_RADIUS=1,RIM_OUTER=1.22,COVER_Y=.034,OPEN_TIME=.6,OPEN_DISTANCE=2.35
 const TEXTURE_SIZE=128;
 
 /** Cast-iron covers, baked side by side: the football panel relief (a brass centre pentagon, five hexagons and a studded rim)
- *  and a plain street cover (concentric grooves and a diamond grip pattern inside the same studded rim). */
-function bakeCoverTextures(){
- const size=TEXTURE_SIZE,width=size*2,color=new Uint8Array(width*size*4),height=new Uint8Array(width*size*4);
+ *  and a plain street cover (concentric grooves and a diamond grip pattern inside the same studded rim). Painted once per page: the shader
+ *  warm-up (progWarm.ts) and the coin hunt both build covers. */
+let painted:{color:Uint8Array;height:Uint8Array}|null=null;
+function paintCovers(size:number,width:number){
+ const color=new Uint8Array(width*size*4),height=new Uint8Array(width*size*4);
  const polar=(r:number,a:number)=>[.5+Math.cos(a)*r,.5+Math.sin(a)*r] as const;
  const vertex=(i:number,r:number,offset=0)=>polar(r,-Math.PI/2+(i+offset)*Math.PI*2/5);
  const pentagon=[0,1,2,3,4].map(i=>vertex(i,.13)),spoke=[0,1,2,3,4].map(i=>vertex(i,.27)),outer=[0,1,2,3,4].map(i=>vertex(i,.33,.5));
@@ -46,6 +48,10 @@ function bakeCoverTextures(){
   const i=(py*width+px+cell*size)*4;color[i]=Math.max(0,Math.min(255,rgb[0]+grain));color[i+1]=Math.max(0,Math.min(255,rgb[1]+grain));color[i+2]=Math.max(0,Math.min(255,rgb[2]+grain));color[i+3]=255;
   height[i]=height[i+1]=height[i+2]=h;height[i+3]=255;
  }
+ return {color,height};
+}
+function bakeCoverTextures(){
+ const size=TEXTURE_SIZE,width=size*2,{color,height}=painted??=paintCovers(size,width);
  // Each cover samples one cell (repeat .5); the per-instance `plain` attribute adds .5 to x (see the material below).
  const texture=(data:Uint8Array,srgb:boolean)=>{const t=new T.DataTexture(data,width,size,T.RGBAFormat);t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.repeat.set(.5,1);if(srgb)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;return t;};
  return {map:texture(color,true),bump:texture(height,false)};
