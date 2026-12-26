@@ -6,10 +6,16 @@
 // FI_TS_CACHE=0 turns it off. The `typescript` export object is frozen-ish (non-configurable getters), so the cached
 // module entry is swapped for a Proxy that forwards everything except the two wrapped functions (and, until TypeScript
 // is really needed, a snapshot of its enums).
+// Clean-up (Dec 25 2026): a changed source never asks for its old entry again, so the folder only grew (one night of nine
+// worktrees: 205,000 files, 4 GB, the disk nearly full). An entry's mtime now says when it was last used (to half a day), and a
+// process that ADDS an entry also tidies that one of the 256 folders, at most once in 30 minutes: out goes what nobody used for
+// three days, then the longest unused until the folder is under its share of 512 MB (a whole run needs about 120 MB). A warm
+// run adds nothing and so tidies nothing. An entry deleted under another process is a miss: it transpiles again.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), Module = require('module');
 const root = path.join(__dirname, '..');
 const DIR = process.env.FI_TS_CACHE_DIR || path.join(root, 'node_modules', '.cache', 'fi-ts-transpile');
+const HOUR = 3600e3, TOUCH_AFTER = 12 * HOUR, KEEP_FOR = 72 * HOUR, SWEEP_EVERY = HOUR / 2, FOLDER_MAX = Number(process.env.FI_TS_CACHE_MB || 512) * 2 ** 20 / 256;
 
 // Enums tests read on every call (ts.ModuleKind.CommonJS ...): served from a per-version snapshot so a warm run never
 // loads the 9 MB typescript.js (~100 ms per process). Any other property loads the real module on first touch.
@@ -33,6 +39,7 @@ function install() {
   const mem = new Map();
   const keyOf = (kind, input, opts) => {
     let o;
+    if (kind === 'm' && opts && typeof opts.fileName === 'string') opts = { ...opts, fileName: nameFor(opts) };
     try { o = JSON.stringify(opts === undefined ? null : opts); } catch { return null; }
     if (o === undefined) return null;
     return crypto.createHash('sha1').update(kind + '\0' + tag + '\0' + o + '\0').update(input).digest('hex');
@@ -40,11 +47,11 @@ function install() {
   const load = key => {
     if (mem.has(key)) return mem.get(key);
     try {
-      const v = JSON.parse(fs.readFileSync(path.join(DIR, key.slice(0, 2), key + '.json'), 'utf8'));
-      mem.set(key, v); return v;
+      const f = path.join(DIR, key.slice(0, 2), key + '.json'), v = JSON.parse(fs.readFileSync(f, 'utf8'));
+      mem.set(key, v); touch(f); return v;
     } catch { return null; }
   };
-  const save = (key, v) => { mem.set(key, v); writeAtomic(path.join(DIR, key.slice(0, 2), key + '.json'), JSON.stringify(v)); };
+  const save = (key, v) => { const dir = path.join(DIR, key.slice(0, 2)); mem.set(key, v); writeAtomic(path.join(dir, key + '.json'), JSON.stringify(v)); sweep(dir); };
   const plain = o => o == null || (typeof o === 'object' && !o.transformers && !o.reportDiagnostics);
   function transpileModule(input, options) {
     if (typeof input !== 'string' || !plain(options)) return real().transpileModule.apply(real(), arguments);
@@ -87,9 +94,43 @@ function writeAtomic(f, text) {
   } catch { /* cache is best effort */ }
 }
 
+/** What the file name decides: only which parser runs, so the ending is enough and two worktrees share an entry. The whole name
+ *  stays where the output holds it: source maps, declarations and the dev JSX transform (jsx 5). */
+function nameFor({ fileName, compilerOptions: c }) {
+  if (c && (c.sourceMap || c.inlineSourceMap || c.declaration || c.jsx === 5)) return fileName;
+  const end = /(?:\.d)?\.[cm]?[jt]sx?$/.exec(fileName); return end ? end[0] : fileName;
+}
+
+/** A used entry counts as fresh again; one write per entry in half a day. */
+function touch(f) {
+  try { const now = Date.now(); if (now - fs.statSync(f).mtimeMs > TOUCH_AFTER) fs.utimesSync(f, now / 1000, now / 1000); } catch { /* best effort */ }
+}
+
+/** Tidies one folder of the cache (see the top). Only this file's own names are ever deleted: <sha1>.json and the .tmp of a
+ *  process that died while writing. Returns how many it deleted, or -1 when it was not due. */
+function sweep(dir, now = Date.now()) {
+  const stamp = path.join(dir, '.swept');
+  try { if (now - fs.statSync(stamp).mtimeMs < SWEEP_EVERY) return -1; } catch { /* never swept */ }
+  let gone = 0;
+  try {
+    fs.writeFileSync(stamp, ''); fs.utimesSync(stamp, now / 1000, now / 1000);// first, so that processes beside this one skip it
+    const drop = f => { try { fs.unlinkSync(f); gone++; } catch { /* another process was faster */ } };
+    const kept = []; let bytes = 0;
+    for (const name of fs.readdirSync(dir)) {
+      const tmp = /^[0-9a-f]{40}\.json\.\d+\.[a-z0-9]+\.tmp$/.test(name);
+      if (!tmp && !/^[0-9a-f]{40}\.json$/.test(name)) continue;
+      const f = path.join(dir, name); let st; try { st = fs.statSync(f); } catch { continue; }
+      if (now - st.mtimeMs > (tmp ? HOUR : KEEP_FOR)) drop(f);
+      else if (!tmp) { kept.push([st.mtimeMs, st.size, f]); bytes += st.size; }
+    }
+    if (bytes > FOLDER_MAX) for (const [, size, f] of kept.sort((a, b) => a[0] - b[0])) { drop(f); bytes -= size; if (bytes <= FOLDER_MAX * .75) break; }
+  } catch { /* best effort */ }
+  return gone;
+}
+
 const enabled = process.env.FI_TS_CACHE !== '0';
 const installed = enabled ? install() : null;
-module.exports = { installed, DIR };
+module.exports = { installed, DIR, sweep };
 
 // Self-check: transpile every lib/**/*.ts(x) with the real call and through the cache (cold then warm), compare bytes.
 if (require.main === module && process.argv.includes('--verify')) {
@@ -98,10 +139,11 @@ if (require.main === module && process.argv.includes('--verify')) {
   const files = [];
   (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.tsx?$/.test(e.name)) files.push(p); } })(path.join(root, 'lib'));
   const opts = [{ compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, sourceMap: true } }];
+  const named = f => ({ fileName: f, compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } });
   let n = 0, bad = 0;
   for (const f of files.slice(0, Number(process.env.VERIFY_MAX || 400))) {
     const src = fs.readFileSync(f, 'utf8');
-    for (const o of opts) {
+    for (const o of [...opts, named(f)]) {
       const a = real.transpileModule(src, o), b = proxy.transpileModule(src, o), c = proxy.transpileModule(src, o);
       if (a.outputText !== b.outputText || a.outputText !== c.outputText || a.sourceMapText !== c.sourceMapText) { bad++; console.log('MISMATCH', f); }
       n++;
