@@ -1,5 +1,5 @@
 /**
- * When an animal counts as seen: it is in your picture, near enough to know it, no land between you and it, for half a second. page.ts asks a few
+ * When an animal counts as seen: it is in your picture, near enough to know it (or you are right beside it), no land between you and it, for half a second. page.ts asks a few
  * times a second (never in a frame of its own); only the animals that are awake anyway are looked at (cast.ts), and nothing is made for it.
  * The lens decides, so it is the same swimming, in the submarine, with the racer and inside the Current.
  */
@@ -10,15 +10,15 @@ import type {CastEntry} from './castList';
 import type {Life} from './life/kit';
 import type {Shoal} from './life/shoal';
 /** What it reads of the world (underWorld.ts has all of it). */
-export interface Sight{camera:T.PerspectiveCamera;scene:T.Object3D;floor(x:number,z:number):number;uniforms:{uTime:{value:number}};flow:{sealed:boolean;inside:number}|null;cast:{live:ReadonlyMap<string,{e:Pick<CastEntry,'kind'>;a:Pick<Life,'group'>}>;shoals:readonly {s:Shoal;mesh:T.Mesh}[];giants:ReadonlyMap<string,{kind:string;on:boolean;mesh:T.Mesh}>}}
+export interface Sight{camera:T.PerspectiveCamera;/** You, or what you ride. */state:{x:number;y:number;z:number};scene:T.Object3D;floor(x:number,z:number):number;uniforms:{uTime:{value:number}};flow:{sealed:boolean;inside:number}|null;cast:{live:ReadonlyMap<string,{e:Pick<CastEntry,'kind'>;a:Pick<Life,'group'>}>;shoals:readonly {s:Shoal;mesh:T.Mesh}[];giants:ReadonlyMap<string,{kind:string;on:boolean;mesh:T.Mesh}>}}
 /** So long it must be there (s), and the part of the picture that counts: what only touches the edge is not seen yet. */
-export const HOLD=.5,WIDE=.88,HIGH=.8;
+export const HOLD=.5,WIDE=.88,HIGH=.8,/** You have swum up to it (m): then it counts, too, however far behind you the lens hangs (5 m behind a swimmer, more behind the submarine). */CLOSE=4;
 /** So much of the way to it must be over the ground (eye.ts overFloor: 1 = all of it). */
 const FREE=.8;
 export function createSeen(has:(id:SeaId)=>boolean,found:(id:SeaId)=>void){
  const at=new Map<string,number>(BOOK.map((id,i)=>[id,i])),held=new Float32Array(BOOK.length),here=new Uint8Array(BOOK.length),VP=new T.Matrix4(),E=VP.elements,P=new T.Vector3();
  let w:Sight,c:T.Vector3,now=-1,near=0,mates:T.Object3D|null=null;
- const there=(x:number,y:number,z:number)=>{const dx=x-c.x,dy=y-c.y,dz=z-c.z;if(dx*dx+dy*dy+dz*dz>near*near)return false;const q=E[3]*x+E[7]*y+E[11]*z+E[15];/* behind you q is below nothing: then both are true */if(Math.abs(E[0]*x+E[4]*y+E[8]*z+E[12])>WIDE*q||Math.abs(E[1]*x+E[5]*y+E[9]*z+E[13])>HIGH*q)return false;return overFloor(c,P.set(x,y,z),0,w.floor)>=FREE;};
+ const there=(x:number,y:number,z:number)=>{const dx=x-c.x,dy=y-c.y,dz=z-c.z;if(dx*dx+dy*dy+dz*dz>near*near){const s=w.state,a=x-s.x,b=y-s.y,e=z-s.z;if(a*a+b*b+e*e>CLOSE*CLOSE)return false;}const q=E[3]*x+E[7]*y+E[11]*z+E[15];/* behind you q is below nothing: then both are true */if(Math.abs(E[0]*x+E[4]*y+E[8]*z+E[12])>WIDE*q||Math.abs(E[1]*x+E[5]*y+E[9]*z+E[13])>HIGH*q)return false;return overFloor(c,P.set(x,y,z),0,w.floor)>=FREE;};
  /** From here on the question is about this animal; false = it is in the book, or was found in this look already. */
  const about=(kind:string)=>{const id=idOf(kind),i=id===null?undefined:at.get(id);if(id===null||i===undefined||here[i]||has(id))return false;now=i;near=NEAR[id];return true;};
  const each=(o:T.Object3D)=>{const m=o as T.InstancedMesh;if(!m.visible||here[now])return;if(!m.isInstancedMesh){for(let i=0;i<m.children.length;i++)each(m.children[i]);return;}

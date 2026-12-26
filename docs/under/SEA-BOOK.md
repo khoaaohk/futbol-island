@@ -23,7 +23,7 @@ Its places ("Lives at ...", the hint on the dark card, "Show me the way") are re
 
 ## When an animal counts as seen
 
-`lib/under/seen.ts`, asked every 150 ms while you are under water, only over animals that are awake: inside the picture (not at its very edge), within `NEAR` of the lens, no land in between, for half a second. A stingray under the sand and a garden eel down its hole do not count. It is the lens that sees, so it is the same swimming, in the submarine, with the racer and inside the Current (there: the two turtles that travel along).
+`lib/under/seen.ts`, asked every 150 ms while you are under water, only over animals that are awake: inside the picture (not at its very edge), within `NEAR` of the lens or within 4 metres of you (the lens hangs some 5 m behind a swimmer: whoever has swum up to a clownfish has seen it), no land in between, for half a second. A stingray under the sand and a garden eel down its hole do not count. It is the lens that sees, so it is the same swimming, in the submarine, with the racer and inside the Current (there: the two turtles that travel along).
 
 What is seen, and whose page you have looked at, is kept on the device under `fi2-under-book`. It does not travel with the save code yet (`fi2-under-sea`, the found footballs, does not either).
 
