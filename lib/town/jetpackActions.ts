@@ -7,6 +7,8 @@ type Point={x:number;z:number};
 // Heat (code review Sep 29 2026, finding 2): the glide re-aims its landing spot only after moving PARACHUTE_REAIM_METRES or
 // every PARACHUTE_REAIM_SECONDS, not every frame (findLanding can scan far rings over open sea).
 export const PARACHUTE_REAIM_METRES=2,PARACHUTE_REAIM_SECONDS=.25;
+/** An open canopy sets its rider down softly in the sea: the splash and the dip of a drop this high (m; under BELLY_FALL_HEIGHT: feet first). */
+export const CANOPY_DROP=2;
 export const PARACHUTE_SETTLE_ASSIST=1,PARACHUTE_SETTLE_LIMIT=2.5,PARACHUTE_MAX_AGE=60;
 // Smooth descent (Oct 14 2026, user: "parachuting down is glitchy. it shakes"). The canopy's sink rate eases in over
 // PARACHUTE_SINK_EASE s after the blast (the blast ends at rest; it used to drop at the full 9 m/s from one tick to the next), and
@@ -34,14 +36,14 @@ export function jetpackTakeoffHeight(start:number,top:number,time:number,reduced
 export function boostPress(phase:string,queued:boolean,kick:boolean){if(phase==='idle')return {fire:kick||queued,queued:false};return {fire:false,queued:phase==='dash'&&(queued||kick)};}
 export function createJetpackActions(){
  const state={phase:'idle' as 'idle'|'dash'|'charge'|'blast'|'parachute'|'fall',age:0,scanAge:-1,scanYaw:0,scanSpeed:0,scanRadius:0,scanIntensity:0,juggleAge:-1,startHeight:0,yaw:0,target:null as Point|null};
- let canopyCut=false,aimX=NaN,aimZ=NaN,aimAge=0,fallSpeed=0,glideVX=0,glideVZ=0,spiralX=0,spiralZ=0,spiralRadius=0,settleAge=0,bestD=Infinity,bestH=Infinity,assistAge=-1;
+ let canopyCut=false,overSea=false,aimX=NaN,aimZ=NaN,aimAge=0,fallSpeed=0,glideVX=0,glideVZ=0,spiralX=0,spiralZ=0,spiralRadius=0,settleAge=0,bestD=Infinity,bestH=Infinity,assistAge=-1;
  const clearTricks=()=>{state.scanAge=-1;state.scanSpeed=0;state.scanRadius=0;state.scanIntensity=0;spiralX=spiralZ=spiralRadius=0;state.juggleAge=-1;};
  const parachuteAction=(action:number,yaw:number)=>{if(state.phase!=='parachute')return false;if(action===0){if(state.scanAge<0){state.scanAge=0;state.scanYaw=yaw;state.scanSpeed=.7;}}else{state.juggleAge=state.juggleAge<0?0:-1;}return true;};
  /** `height`: where the canopy was cut (a splash-down's entry style reads the drop). */
  const cut=(height=state.startHeight)=>{if(state.phase==='parachute'){clearTricks();state.phase='fall';state.age=0;fallSpeed=0;state.startHeight=height;canopyCut=true;}};
  /** `height`: where the fall starts (the splash size and entry style read it; it was unused before Oct 15 2026). */
  const crash=(height=state.startHeight)=>{clearTricks();state.phase='fall';state.age=0;state.target=null;fallSpeed=0;glideVX=glideVZ=0;state.startHeight=height;canopyCut=false;};
- const reset=()=>{clearTricks();aimX=aimZ=NaN;aimAge=0;settleAge=0;bestD=bestH=Infinity;assistAge=-1;state.phase='idle';state.age=0;state.target=null;glideVX=glideVZ=0;};
+ const reset=()=>{clearTricks();overSea=false;aimX=aimZ=NaN;aimAge=0;settleAge=0;bestD=bestH=Infinity;assistAge=-1;state.phase='idle';state.age=0;state.target=null;glideVX=glideVZ=0;};
  function start(action:number,height:number,yaw:number,target:Point|null){if(state.phase!=='idle'||action===1&&!target)return;state.phase=action===0?'dash':'charge';state.age=0;state.startHeight=height;state.yaw=yaw;state.target=target;}
  /** `env.splash` (decision 4, Oct 15 2026; lib/town/water/waterDepth.ts canSplashDown): a fall that reaches the floor over water
   *  within 60 m of land lands there (`splash:true`) instead of being moved to the nearest beach with `crashed:true`. */
@@ -78,8 +80,9 @@ export function createJetpackActions(){
    if(state.scanAge<0&&spiralRadius<.001){state.scanRadius=spiralRadius=0;spiralX=spiralZ=0;}
 
    // Never retarget to a roof above the canopy: that used to snap the rider upward and could oscillate at roof edges.
-   aimAge+=dt;if(env.findLanding&&(aimAge>=PARACHUTE_REAIM_SECONDS||!(Math.hypot(p.x-aimX,p.z-aimZ)<PARACHUTE_REAIM_METRES))){aimX=p.x;aimZ=p.z;aimAge=0;const next=env.findLanding(p.x,p.z);if(next&&env.floor(next.x,next.z)<=height)state.target=next;}
-   let dx=state.target.x-p.x,dz=state.target.z-p.z,d=Math.hypot(dx,dz);const floor=env.floor(state.target.x,state.target.z);
+   aimAge+=dt;if(env.findLanding&&(aimAge>=PARACHUTE_REAIM_SECONDS||!(Math.hypot(p.x-aimX,p.z-aimZ)<PARACHUTE_REAIM_METRES))){aimX=p.x;aimZ=p.z;aimAge=0;/* over water one can swim in the canopy comes down where it is (Dec 26 2026: it used to carry the rider to the nearest land, up to 700 m) */overSea=!!env.splash?.(p.x,p.z);const next=overSea?{x:p.x,z:p.z}:env.findLanding(p.x,p.z);if(next&&env.floor(next.x,next.z)<=height)state.target=next;}
+   if(overSea&&env.splash){state.target.x=p.x;state.target.z=p.z;}/* with the stick held the spot goes along: it would hover over the water otherwise */
+  let dx=state.target.x-p.x,dz=state.target.z-p.z,d=Math.hypot(dx,dz);const floor=env.floor(state.target.x,state.target.z);
    // The approach starts within 8 m of the landing spot's floor or of whatever the canopy is crossing (a roof it must
    // leave to reach a lower spot), so holding height over a roof can never hold the approach off.
    if(height-Math.max(floor,env.floor(p.x,p.z))<8&&d>.05){const step=Math.min(d,dt*8),x=p.x+dx/d*step,z=p.z+dz/d*step;
@@ -100,7 +103,7 @@ export function createJetpackActions(){
    settleAge=d>.2&&!progressed?settleAge+dt:0;
    // The assist latches until touchdown, so a stalled approach cannot flicker between assisted and blocked frames.
    if(assistAge>=0)assistAge+=dt;else if(settleAge>=PARACHUTE_SETTLE_ASSIST)assistAge=0;
-   if(height<=floor&&d<.2||assistAge>=0&&settleAge>=PARACHUTE_SETTLE_LIMIT||state.age>=PARACHUTE_MAX_AGE){p.x=state.target.x;p.z=state.target.z;reset();return{height:floor,landed:true};}
+   if(height<=floor&&d<.2||assistAge>=0&&settleAge>=PARACHUTE_SETTLE_LIMIT||state.age>=PARACHUTE_MAX_AGE){p.x=state.target.x;p.z=state.target.z;reset();return env.splash?.(p.x,p.z)?{height:floor,landed:true,splash:true,drop:floor+CANOPY_DROP,canopy:false/* feet first */}:{height:floor,landed:true};}
 
   }
   return {height,landed:false};
