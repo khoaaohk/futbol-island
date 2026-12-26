@@ -115,11 +115,11 @@ function lay(out:Pre,w:Wall,poly:readonly (readonly [number,number,number?])[],s
 /** The cast shade (sunny walls) or the soft shade under it (walls turned away) of everything the pen noted on these walls. */
 function shades(notes:readonly Note[],walls:readonly Wall[]):{near:Pre;far:Pre}{const near=pre(),far=pre();
  for(const [ox,oy,oz,ux,uz,x0,x1,y0,y1,z,win] of notes){const k=-(SUN[0]*-uz+SUN[2]*ux),ym=(y0+y1)/2;
-  for(const w of walls){if(Math.abs(w.ox-ox)+Math.abs(w.oz-oz)+Math.abs(w.oy-oy)>2e-3||w.ux!==ux||w.uz!==uz||ym<w.y0-.2||ym>w.y1+.4)continue;const out=z>.3?far:near;
+  for(const w of walls){if(Math.abs(w.ox-ox)+Math.abs(w.oz-oz)+Math.abs(w.oy-oy)>2e-3||w.ux!==ux||w.uz!==uz||ym<w.y0-.2||ym>w.y1+.4)continue;const out=z>.5?far:near;
    if(k>.06){const sx=(SUN[0]*ux+SUN[2]*uz)/k*z,sy=SUN[1]/k*z,e=sx>0?x1:x0;
     lay(out,w,[[e,y1],[e+sx,y1+sy],[e+sx,y0+sy],[e,y0]],false);if(!win)lay(out,w,[[x0,y0],[x1,y0],[x1+sx,y0+sy],[x0+sx,y0+sy]],false);}
    else if(!win&&z>.09&&x1-x0>.4){const D=Math.min(1.6,z*2.6),s=Math.min(.35,z*.9);
-    lay(out,w,[[x0,y0,0],[x1,y0,0],[x1,y0-D,4],[x0,y0-D,4]],true);lay(out,w,[[x0-s,y0,4],[x0,y0,0],[x0,y0-D,4],[x0-s,y0-D,4]],true);lay(out,w,[[x1,y0,0],[x1+s,y0,4],[x1+s,y0-D,4],[x1,y0-D,4]],true);}
+    lay(out,w,[[x0,y0,0],[x1,y0,0],[x1,y0-D,4],[x0,y0-D,4]],true);if(out===near){lay(out,w,[[x0-s,y0,4],[x0,y0,0],[x0,y0-D,4],[x0-s,y0-D,4]],true);lay(out,w,[[x1,y0,0],[x1+s,y0,4],[x1+s,y0-D,4],[x1,y0-D,4]],true);}}
    break;}}
  return {near,far};}
 const ahead=(s:Soup,q:Pre)=>{s.p=q.p.concat(s.p);s.n=q.n.concat(s.n);s.t=q.t.concat(s.t);};

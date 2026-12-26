@@ -39,8 +39,8 @@
  *                   shallows that clear by depth and colour, the sand's wind lines as strong as in the castle view (lib/graphics/islandSea.ts)
  *   sea_surf=0      (its own name, not lag_; ON since Dec 24 2026) off = the sea before it; on = the whole ocean and the shore strip in the surf game's water: swell with a lit and a shaded side, its colours by time of day,
  *                   the reef under the surf deck (lib/graphics/seaSurf.ts seaSurfWanted; the text is a lazy piece, seaSurfText.ts); needs lag_islandsea
- *   lag_walls=0     (Dec 25 2026) off = the buildings' walls and glass as before; on = shade painted under every ledge, a warm foot, plaster, the sky in the glass (lib/town/wallArt.ts); with &prebuilt=0 the
- *                   whole old island (the ready-made one carries the new wall tones either way)
+ *   lag_walls=0     (Dec 25 2026) off = the buildings' walls and glass as before; on = shade painted under every ledge, a warm foot, plaster, the sky in the glass (lib/town/wallArt.ts). Off also
+ *                   builds the island on the device (lib/prebuiltPath.ts: the ready-made one carries the new walls); &prebuilt=1 = the ready-made one without the light's shader
  *   lag_notch=0     (Dec 22 2026) on foot, held between two things, the slide shakes the player to and fro as before; on = they go round where a
  *                   side leads out, else they rest (lib/town/notchWalk.ts, tests/walk-notches.cjs)
  *   lag_field=0     (Dec 2) the lag field sends nothing (lib/perf/frameStats.ts: smoothness totals from real players' devices)
