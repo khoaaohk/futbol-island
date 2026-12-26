@@ -113,7 +113,7 @@ export function act(K:Knock,k:number,P:Float64Array,t:number,r:number){const A=K
  let m=1;if(mode===BACK){const a=P[0]-x,b=P[1]-y,c=P[2]-z;m=clamp((Math.sqrt(a*a+b*b+c*c)-.1)/1.7,0,1);m=m*m*(3-2*m);}
  P[0]=x;P[1]=y;P[2]=z;P[4]=P[4]+wrap(A[j+YAW]-P[4])*m;if(!w.hangs)P[3]+=(A[j+PITCH]-P[3])*m;P[5]+=(A[j+ROLL]-P[5])*m*(w.hangs?.3:1)-side*A[j+TURNED];}
 /** Somebody else is in its way: so far aside. */
-export function pushed(K:Knock,k:number,x:number,y:number,z:number){const j=k*AROW;if(K.act[j+MODE]>WAIT){K.act[j+X]+=x;K.act[j+Y]+=y*.4;K.act[j+Z]+=z;}}
+export function pushed(K:Knock,k:number,x:number,y:number,z:number){const j=k*AROW;if(K.act[j+MODE]>WAIT){K.act[j+X]+=x;K.act[j+Y]+=y;K.act[j+Z]+=z;}}
 /** Whether the k-th is acting, and what it is at (tests, pictures). */
 export const acting=(K:Knock,k:number)=>K.act[k*AROW];
 /** Where the tail and the wings are ahead of its own mind, for `show`. */
