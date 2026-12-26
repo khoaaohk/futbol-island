@@ -26,7 +26,7 @@ const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?
 const SOURCES=['lib','components','app'].flatMap(walk).map(f=>[f,read(f)]);
 let passed=0;const ok=(name,fn)=>Promise.resolve().then(fn).then(r=>{if(r!=='skip')passed++;},e=>{console.error('FAIL',name);throw e;});
 
-const IDS=load('lib/analytics/islandIds.ts'),CID=load('lib/analytics/countIds.ts'),C=load('lib/analytics/core.ts'),P=load('lib/analytics/islandPlaces.ts');
+const IDS=load('lib/analytics/islandIds.ts'),LABELS=load('lib/analytics/islandLabels.ts'),CID=load('lib/analytics/countIds.ts'),C=load('lib/analytics/core.ts'),P=load('lib/analytics/islandPlaces.ts');
 const ARCADE=load('lib/arcade/arcadeCatalog.ts');
 
 // The LATEST analytics_ingest: its three allow-lists (area, place, activity, in that order) and its counts regex.
@@ -78,7 +78,7 @@ const CLIENT_COUNTS=new Set([...CID.FIXED_COUNT_IDS,...lessonIds,...BUILT_COUNTS
 (async()=>{
 
 await ok('latest migration parsed',()=>{
- assert.equal(LATEST,'20261216_analytics_popup.sql','the newest analytics_ingest (update this when a newer one lands; Nov 22 2026: Pop-Up Shot\'s arcade_popup activity, a superset of FootGolf Island\'s (20261214; was 20261212 on its own branch); Nov 22 2026: FootGolf Island\'s arcade_footgolf activity, a superset of Flick It\'s (20261212); Nov 21 2026: Flick It\'s arcade_flickit activity, a superset of Hold the Line\'s (20261210); Nov 21 2026: Hold the Line\'s arcade_holdtheline activity, a superset of Keepy-Uppy Beat\'s (20261208; was 20261208 on its own branch, renumbered to 20261210); Nov 21 2026: Keepy-Uppy Beat\'s arcade_keepyuppy activity, a superset of Ball Blaster\'s (20261204); Nov 17 2026: Roll It In\'s arcade_rollball activity, a superset of Street Dash\'s arcade_streetdash (20261130); Nov 17 2026: Ball Blaster\'s arcade_ballblaster activity, a superset of Street Dash\'s (20261130); Nov 17 2026: Street Dash\'s arcade_streetdash activity, a superset of Clear the Box\'s arcade_clearbox (20261128); Nov 17 2026: Clear the Box\'s arcade_clearbox activity, a superset of Trophy Drop\'s arcade_trophydrop (20261126) and Line Up!\'s arcade_lineup (20261124); Nov 12 2026: West Stadium places + west cells; Nov 11 2026: Air Futbol\'s arcade_airhockey activity; Nov 10 2026: Squad Snake\'s arcade_snake activity)');
+ assert.equal(LATEST,'20261226_analytics_sea.sql','the newest analytics_ingest (update this when a newer one lands; Dec 26 2026: the surf deck, its sea, surfing and diving, a superset of Pop-Up Shot\'s (20261216); Nov 22 2026: Pop-Up Shot\'s arcade_popup activity, a superset of FootGolf Island\'s (20261214; was 20261212 on its own branch); Nov 22 2026: FootGolf Island\'s arcade_footgolf activity, a superset of Flick It\'s (20261212); Nov 21 2026: Flick It\'s arcade_flickit activity, a superset of Hold the Line\'s (20261210); Nov 21 2026: Hold the Line\'s arcade_holdtheline activity, a superset of Keepy-Uppy Beat\'s (20261208; was 20261208 on its own branch, renumbered to 20261210); Nov 21 2026: Keepy-Uppy Beat\'s arcade_keepyuppy activity, a superset of Ball Blaster\'s (20261204); Nov 17 2026: Roll It In\'s arcade_rollball activity, a superset of Street Dash\'s arcade_streetdash (20261130); Nov 17 2026: Ball Blaster\'s arcade_ballblaster activity, a superset of Street Dash\'s (20261130); Nov 17 2026: Street Dash\'s arcade_streetdash activity, a superset of Clear the Box\'s arcade_clearbox (20261128); Nov 17 2026: Clear the Box\'s arcade_clearbox activity, a superset of Trophy Drop\'s arcade_trophydrop (20261126) and Line Up!\'s arcade_lineup (20261124); Nov 12 2026: West Stadium places + west cells; Nov 11 2026: Air Futbol\'s arcade_airhockey activity; Nov 10 2026: Squad Snake\'s arcade_snake activity)');
  assert.equal(LISTS.length,3,'three allow-lists: area, place, activity');
  assert(COUNT_RE_SRC,'the counts regex is found');
  assert.equal(COUNT_RE_SRC,CID.COUNT_KEY_RE.source,'SQL counts regex = lib/analytics/countIds.ts COUNT_KEY_RE');
@@ -116,12 +116,12 @@ await ok('every count id the client can send matches the SQL regex and the allow
 });
 
 await ok('admin shows and labels every id (no raw ids, no unshown counters)',()=>{
- for(const p of IDS.PLACE_IDS)assert(IDS.PLACE_LABEL[p],'place label '+p);
- for(const a of IDS.ACTIVITY_IDS)assert(IDS.ACTIVITY_LABEL[a],'activity label '+a);
+ for(const p of IDS.PLACE_IDS)assert(LABELS.PLACE_LABEL[p],'place label '+p);
+ for(const a of IDS.ACTIVITY_IDS)assert(LABELS.ACTIVITY_LABEL[a],'activity label '+a);
  const dash=read('app/admin/AnalyticsDashboard.tsx');for(const a of C.AREAS)assert(new RegExp(`\\b${a}:\\s*'`).test(dash),'area label '+a);
  // Every Summit Isle / Kit Shop / Sandbar / beach / tutorial counter is read by the report and rendered somewhere.
  const section=read('app/admin/SummitKitSection.tsx');
- for(const [e] of CID.SUMMIT_COUNT_EVENTS)assert(section.includes(`'su:${e}'`)||e.startsWith('fish_')&&section.includes(`'su:fish_'`),'Summit Isle counter not shown in /admin: su:'+e);
+ for(const [e] of load('lib/analytics/countNames.ts').SUMMIT_COUNT_EVENTS)assert(section.includes(`'su:${e}'`)||e.startsWith('fish_')&&section.includes(`'su:fish_'`),'Summit Isle counter not shown in /admin: su:'+e);
  assert(/shopRows\.filter/.test(section)&&/sandbarRows/.test(section)&&/beachRows/.test(section)&&/fruitRows/.test(section));
  const ov=read('lib/analytics/overview.ts');for(const g of ['SHOP_COUNT_EVENTS','SANDBAR_COUNT_EVENTS','SUMMIT_COUNT_EVENTS','BEACH_COUNT_EVENTS','FORAGE_FRUIT_KINDS'])assert(ov.includes(g+'.map('),'overview reads '+g);
  const L=load('lib/analytics/learning.ts').buildLearning({'tu:open':9,'tu:finish':4},{'tu:open':7,'tu:finish':3},{});
@@ -169,8 +169,8 @@ await ok('sql round trip: nothing the client sends is dropped',async()=>{
   ingest({type:'start',session:'coveragepre000000001',path:'/',day,visitor_hash:'c'.repeat(32),device:'phone',source:'direct',is_returning:true,has_code:false,player_id:'d'.repeat(32)});
   ingest({type:'beat',session:'coveragepre000000001',engaged_ms:20000,area_ms:{shop:20000},activity_ms:{kit_shop:12000,swim:8000}});
   assert.equal(psql(`select area_ms::text||'|'||activity_ms::text from analytics_beats where session_id='coveragepre000000001'`),'{"shop": 20000}|{"swim": 8000, "kit_shop": 12000}','before the newest ingest: starts and beats count as before');
-  assert.equal(runFile(path.join('supabase/migrations',LATEST)),'OK, Pop-Up Shot activity installed','self-check row');/* Nov 22 2026: was 'OK, FootGolf Island activity installed' (20261214) *//* Nov 22 2026: was 'OK, Flick It activity installed' (20261212) *//* Nov 21 2026: was 'OK, Hold the Line activity installed' (20261210) *//* Nov 21 2026: was 'OK, Ball Blaster activity installed' (20261204) *//* Nov 17 2026: was 'OK, Street Dash activity installed' (20261130) *//* Nov 17 2026: was 'OK, Street Dash activity installed' (20261130), 'OK, Clear the Box activity installed' (20261128), 'OK, arcade_trophydrop activity installed' (20261126), 'OK, Line Up! activity installed' (20261124), before that 'OK, stadium places and cells installed' (20261119) */
-  assert.equal(runFile(path.join('supabase/migrations',LATEST)),'OK, Pop-Up Shot activity installed','idempotent');
+  assert.equal(runFile(path.join('supabase/migrations',LATEST)),'OK, surf and sea analytics installed','self-check row');/* Dec 26 2026: was 'OK, Pop-Up Shot activity installed' (20261216) *//* Nov 22 2026: was 'OK, FootGolf Island activity installed' (20261214) *//* Nov 22 2026: was 'OK, Flick It activity installed' (20261212) *//* Nov 21 2026: was 'OK, Hold the Line activity installed' (20261210) *//* Nov 21 2026: was 'OK, Ball Blaster activity installed' (20261204) *//* Nov 17 2026: was 'OK, Street Dash activity installed' (20261130) *//* Nov 17 2026: was 'OK, Street Dash activity installed' (20261130), 'OK, Clear the Box activity installed' (20261128), 'OK, arcade_trophydrop activity installed' (20261126), 'OK, Line Up! activity installed' (20261124), before that 'OK, stadium places and cells installed' (20261119) */
+  assert.equal(runFile(path.join('supabase/migrations',LATEST)),'OK, surf and sea analytics installed','idempotent');
   // Nov 12 2026 (West Stadium): west places and the appended cells 1612..1890 are kept, the cap is exactly CELL_COUNT.
   start('coveragewest00000001');
   ingest({type:'beat',session:'coveragewest00000001',engaged_ms:20000,place_ms:{stadium:9000,stadium_plaza:3000,stadium_park:2000,west_beach:1000,town:1000},cells:{5:4,[IDS.GRID_CELLS]:6,[IDS.CELL_COUNT-1]:3,[IDS.CELL_COUNT]:2}});

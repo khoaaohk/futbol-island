@@ -5,7 +5,8 @@
  * date-range picker above scopes it like every other card. Same cards, bars, tooltips and Table twins as the rest.
  */
 import type {Report} from '@/lib/analytics/core';
-import {ACTIVITY_LABEL,GRID,PLACE_LABEL,cellCenter} from '@/lib/analytics/islandIds';
+import {GRID,cellCenter} from '@/lib/analytics/islandIds';
+import {ACTIVITY_LABEL,PLACE_LABEL} from '@/lib/analytics/islandLabels';
 import {BarList,ChartCard,fmtDuration,fmtInt,fmtPct} from './charts';
 import IslandHeatmap,{cellPlace} from './IslandHeatmap';
 import styles from './admin.module.css';

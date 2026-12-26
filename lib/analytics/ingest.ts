@@ -8,6 +8,7 @@ import type {AnalyticsStore} from './store';
 import {ACTIVITY_IDS,PLACE_IDS} from './islandIds';
 import {MAX_BEAT_COUNTS,checkFlags,playModeId} from './countIds';
 import {pageCountId,pageKeyOf} from './pageKeys';
+import {beforeSeaStep,needsSeaStep} from './seaStep';
 import {derivePlayerId,type PlayerSecrets} from './playerId';
 import {addVisitGeo} from './marketingVisitGeo';
 import {MAX_BEAT_PAGEVIEWS,MAX_BODY_BYTES,clampCells,clampCounts,clampEngaged,clampSplit,classifySource,deviceClass,isBot,sanitizeCountry,sanitizeHost,sanitizePath,sanitizeRegion,sanitizeUtm,dayIn,validateEvent,type CleanEvent} from './core';
@@ -97,6 +98,7 @@ export async function handleIngest({body,headers,store,limiter,now=new Date(),ve
  // area already says island). Also never makes an empty beat worth writing.
  const pg=start?null:pageKeyOf(ev.p);
  if(pg&&pg!=='play'&&Object.keys(clean.counts).length<MAX_BEAT_COUNTS)clean.counts={...clean.counts,[pageCountId(pg)]:1};
- await store.track(clean,now);
+ // Dec 26 2026: the surf deck, surfing and diving under their old names until the database knows the new ones (seaStep.ts).
+ await store.track(needsSeaStep(clean)&&!await store.seaStep()?beforeSeaStep(clean):clean,now);
  return {status:204,reason:'ok'};
 }

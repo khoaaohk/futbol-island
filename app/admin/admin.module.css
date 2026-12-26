@@ -98,9 +98,13 @@
 .bar:hover,.bar:focus-visible{background:var(--a-ring)}
 .bar:focus-visible{outline:var(--btn-focus);outline-offset:1px}
 .barLabel{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--a-ink)}
+.bars[data-wrap] .barLabel{white-space:normal;line-height:1.3;padding:4px 0}
+.lead{margin:0;font-size:15px;line-height:1.45;color:var(--a-ink);max-width:66ch;text-wrap:pretty}
 .barTrack{display:flex;align-items:center;gap:8px;min-width:0}
 .barFill{height:12px;min-width:2px;background:var(--s1);border-radius:0 4px 4px 0}
 .barValue{flex:none;font-size:13px;font-weight:700;color:var(--a-ink-2);font-variant-numeric:tabular-nums}
+
+@media (max-width:600px){.bars[data-wrap] .bar{grid-template-columns:minmax(0,1fr);row-gap:2px;padding:4px 6px}.bars[data-wrap] .barLabel{padding:0}}
 
 /* Column chart (session-length distribution) */
 .cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));align-items:end;gap:2px;height:180px;border-bottom:1px solid var(--a-axis);padding-top:18px}

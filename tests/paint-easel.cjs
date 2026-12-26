@@ -433,7 +433,7 @@ await ok('heat and UI wiring: drawing on the board only on pointer events, no Ba
  assert(/@media \(prefers-reduced-motion:reduce\)\{[^@]*animation:none[^@]*transition:none/.test(css),'reduced motion: no animation or transition');
  assert(!/backdrop-filter/.test(css),'no backdrop blur over the live view');
  assert(/html\[data-easel=on\] \.town-app>:not\(\.town-scene\):not\(\[data-easel-ui\]\)\{visibility:hidden!important;pointer-events:none!important\}/.test(read('app/globals.css')),'the island HUD steps aside while painting');
- const ids=load('lib/analytics/countIds.ts');for(const e of ['easel_open','easel_save'])assert(ids.SUMMIT_COUNT_EVENTS.some(([k])=>k===e),'count id su:'+e);
+ const ids=load('lib/analytics/countIds.ts');for(const e of ['easel_open','easel_save'])assert(load('lib/analytics/countNames.ts').SUMMIT_COUNT_EVENTS.some(([k])=>k===e),'count id su:'+e);
  assert(/countEaselOpen\(\)/.test(read('lib/graphics/paintEasel.ts'))&&/countEaselSave\(\)/.test(ui),'counted where it happens');
  assert(/paintSound\.seaStart\(\)/.test(ui)&&/paintSound\.seaStop\(\)/.test(ui)&&/paintSound\.brush\(/.test(ui),'the sea and the brush sounds');
  const town=read('components/Town.tsx')+read('lib/town/frame/focusFrame.ts');// Nov 10 2026 split: focus mode is a frame step there
