@@ -23,13 +23,18 @@ export const NIGHT_GLSL='clamp((1.-uWaterNight.y)/.225-1.,0.,1.)';
 const n=(v:number)=>v.toFixed(2);
 export const LAMP_LIGHT=`{float nk=${NIGHT_GLSL};if(nk>.02){vec3 sum=vec3(0.),q;${LAMPS.map(l=>`q=vDeck-vec3(${l.at.map(n).join(',')});sum.x+=${n(l.k)}/(1.+1.05*dot(q,q));`).join('')}
  float up=vDeck.y>1.9&&vDeck.z<${n(-HZ+.8)}?.55:0.;outgoingLight*=mix(vec3(1.),vec3(.58,.62,.80),nk);outgoingLight+=diffuseColor.rgb*vec3(1.,.66,.32)*(min(sum.x*1.25,1.6)+up)*nk;}}`;
-/** Every light that is seen itself: middle (deck metres), half size (m), colour, kind: 0 = the halo of a bulb, 1 = gold ripples on the water by the hull, 2 = a bulb's reflection, drawn out towards you.
+/** The water is clear: the lamps light it from above, turquoise near the hull and gone after so many metres. */
+export const POOL=9;
+/** Lamps that light the water: x, z (deck metres), strength. */
+const WET:readonly P3[]=[...STAIRS.map((s):P3=>[s.x,s.z,1]),[-HX,-HZ,.45],[-HX,HZ,.6],[HX,HZ,.6],[-1.6,-HZ,.7],[3.6,-HZ,.7],[HX,-HZ,.4]];
+/** Every light that is seen itself: middle (deck metres), half size (m), colour, kind: 0 = the halo of a bulb, 1 = the lit water round the hull, with fine gold lines, 2 = a bulb's reflection, drawn out towards you.
  *  (Until Dec 25 2026 soft discs of light lay on the sea. The owner: "the lights at night doesn't look great": orange added to blue is grey, they looked like fog.) */
 export function glows():{at:P3;r:number;c:P3;kind:0|1|2}[]{const warm:P3=[1,.46,.12],out:{at:P3;r:number;c:P3;kind:0|1|2}[]=[],put=(at:P3,r:number,k:number,kind:0|1|2=0,c=warm)=>out.push({at,r,c:[c[0]*k,c[1]*k,c[2]*k],kind}),both=(at:P3,r:number,k:number,m:number)=>{put(at,r,k);put(at,m,1,2);};
  for(const x of [-1.6,3.6])both([x,3.6,-HZ+.45],1.15,1,1);for(const s of STRINGS)for(let i=1;i<s.n;i++)both(onString(s,i/s.n),.55,.95,.5);
  for(const s of [-1,1]){both([6+s*1.6,1.03,HZ-.25],.85,1,.9);both([-HX+.25,1.03,2+s*1.35],.85,1,.9);both([HX-.25,1.03,1+s*1.35],.85,1,.9);}
  for(const [x,z] of [[-HX+.3,-HZ+.35],[-HX+.3,HZ-.35],[HX-.3,HZ-.35]] as const)both([x,.56,z],.75,1,.8);put([SPOT.x,3.28,SPOT.z],.6,.9);put([HX-.6,6.85,-HZ+.5],.6,1,0,[1,.30,.12]);
- const sea=SEA-POINT.y;for(const s of STAIRS){const o=Math.abs(s.x)>HX?Math.sign(s.x)*.6:0,p=s.z>HZ?.6:0;put([s.x+o,sea,s.z+p],3.6,1,1);}for(const x of [-HX,HX])put([x,sea,HZ],2.8,.9,1);put([1,sea,-HZ],4.2,.9,1);return out;}
+ /* the lit water round the hull: tiles side by side, one picture (it is painted by place, not by tile), none wholly under the deck */
+ const sea=SEA-POINT.y,q=2.5,X=HX+POOL,Z=HZ+POOL;for(let x=-X+q;x<X+q;x+=2*q)for(let z=-Z+q;z<Z+q;z+=2*q)if(Math.abs(x)+q>HX||Math.abs(z)+q>HZ)put([x,sea,z],q,1,1);return out;}
 /** The water's height beside the deck (world). */
 const SEA=-.36;
 const SPOT={x:-7.3,z:2.6};
@@ -48,9 +53,13 @@ void main(){vNight=${NIGHT_GLSL};vQ=aQuad.xy;vC=aGlow;vec4 w=modelMatrix*vec4(po
 /* the ripples' small slopes: -1..1 */float rip(vec2 p){float t=uWaterTime;p+=.35*vec2(sin(p.y*1.3+t*.7),sin(p.x*1.1-t*.6));return .40*sin(p.x*2.3+p.y*3.1+t*1.9)+.34*sin(p.x*-3.7+p.y*2.2-t*1.5)+.26*sin(p.x*5.3+p.y*4.6+t*2.6);}
 void main(){float a,near_=1.;vec3 c=vC;
  if(vS.z<.5){float r=length(vQ);if(r>=1.)discard;float s=1.-r,core=pow(s,6.);a=min(1.,.46*s*s*s+1.6*core);c=mix(c,vec3(1.,.86,.58),min(1.,core*1.6));}
- else{/* no water under the deck */vec2 in_=abs(vS.xy-vec2(${n(POINT.x)},${n(POINT.z)}));if(in_.x<${n(HX+.1)}&&in_.y<${n(HZ+.1)})discard;near_=smoothstep(2.5,11.,distance(cameraPosition,vec3(vS.x,${n(-.36)},vS.y)));float g=rip(vS.xy*2.3)*.75+rip(vS.yx*4.7+7.)*.35;
+ else{/* no water under the deck */vec2 in_=abs(vS.xy-vec2(${n(POINT.x)},${n(POINT.z)}));if(in_.x<${n(HX+.1)}&&in_.y<${n(HZ+.1)})discard;near_=smoothstep(5.,19.,distance(cameraPosition,vec3(vS.x,${n(-.36)},vS.y)));float g=rip(vS.xy*2.3)*.75+rip(vS.yx*4.7+7.)*.35;
   if(vS.z>1.5){float x=vQ.x+.55*g,y=vQ.y;a=exp(-x*x*5.)*smoothstep(1.,.2,abs(y))*smoothstep(-.05,.28,g+.12-.35*abs(y))*(.55+.4*vS.w);c=mix(vec3(.95,.27,.03),vec3(1.,.66,.22),smoothstep(.25,.85,a));}
-  else{float r=length(vQ);if(r>=1.)discard;float s=1.-r;a=smoothstep(0.,.75,s)*.58*smoothstep(.36,.66,g+.22*s);c=mix(vec3(.95,.27,.03),vec3(1.,.62,.20),smoothstep(.2,.75,a));}}
+  else{/* metres from the hull; the light of the lamps over this water */vec2 o=vS.xy-vec2(${n(POINT.x)},${n(POINT.z)}),e=max(abs(o)-vec2(${n(HX)},${n(HZ)}),0.);float d=length(e),sum=0.;vec2 q;${WET.map(l=>`q=o-vec2(${n(l[0])},${n(l[1])});sum+=${n(l[2])}/(1.+.16*dot(q,q));`).join('')}
+   float fall=smoothstep(${n(POOL)},0.,d+.5*g);fall*=fall;float lit=min(1.,sum*.95+.12)*fall;
+   /* light in ripples: thin lines that close to a net, finer and rarer further out */float r1=rip(vS.xy*1.15+.4*g),r2=rip(vS.yx*1.7-3.),net=pow(1.-min(1.,abs(r1+.35*r2)*1.6),5.);float gold=net*smoothstep(.16,.85,lit)*(.55+.45*r2);
+   /* the hull's own shadow on the water: it lies in the sea, not on a picture of it */float dark=(1.-smoothstep(.0,.75,d))*.55;
+   c=mix(vec3(.015,.16,.27),vec3(.05,.50,.50),smoothstep(.05,.8,lit));a=lit*.62;c=mix(c,vec3(.008,.035,.09),dark);a=max(a,dark);c=mix(c,vec3(1.,.70,.30),clamp(gold,0.,1.));a=max(a,clamp(gold,0.,1.)*.92);}}
  a*=vNight;if(vS.z>1.5)a*=near_;if(a<.004)discard;gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
  gl_FragColor=vec4(gl_FragColor.rgb*a,a);}`}));m.blendSrc=T.OneFactor;m.name='surf-lamp-glow';
