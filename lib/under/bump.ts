@@ -44,7 +44,7 @@ export const BOUNCE={most:6.5,least:.35,back:.95,take:1.1,again:.3,/** How quick
 /** You, a line for each way to travel: half your length along your nose (l) and across (w), how round (r), how heavy (m); your middle lies so far behind and over the point you steer; `tip` = how much shorter you are at the ends across.
  *  `by`: which number of the swim's state says how far it is out (0..1); without it: what closes round you, by its name (the state's `hull`, else the submarine). A new ride is one line here. */
 export type Ride={l:number;w:number;r:number;back:number;up:number;m:number;tip?:number;by?:string};
-export const YOU={swim:{l:.72,w:0,r:.44,back:.11,up:0,m:1},jet:{l:.74,w:0,r:.44,back:.11,up:0,m:1.15,by:'jet'},manta:{l:.78,w:1.25,r:.46,back:-.13,up:-.08,m:2.8,tip:.72,by:'wing'},sub:{l:.22,w:.38,r:1.2,back:.1,up:.27,m:6},sailfish:{l:1.7,w:0,r:.46,back:-.2,up:0,m:4}} as const satisfies Record<string,Ride>;
+export const YOU={swim:{l:.72,w:0,r:.44,back:.11,up:0,m:1},jet:{l:.74,w:0,r:.44,back:.11,up:0,m:1.15,by:'jet'},manta:{l:.80,w:1.22,r:.49,back:-.17,up:-.12,m:2.8,tip:.72,by:'wing'},sub:{l:.22,w:.38,r:1.2,back:.1,up:.27,m:6},sailfish:{l:1.7,w:0,r:.46,back:-.2,up:0,m:4}} as const satisfies Record<string,Ride>;
 /** Hanging still you are upright: so far lies your middle under the point you steer. */
 const HANG=.45;
 const RIDES:readonly Ride[]=Object.values(YOU).filter(r=>'by' in r),HULLS:Readonly<Record<string,Ride>>=YOU;
