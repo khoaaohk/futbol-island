@@ -66,8 +66,8 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const tell=(best:Visit|null)=>{hush();const text=bestLine(best);if(!text||gone)return;line=document.createElement('p');line.className=styles.best;line.setAttribute('role','status');line.setAttribute('data-surf-best','');line.textContent=text;(document.querySelector('.town-app')??document.body).appendChild(line);lineOff=setTimeout(hush,5200);};
  const count=()=>{let n=0;for(const c of scene.children)n+=1+c.children.length;return n;};
  // --- the people who teach here (deckPeople.ts): a chunk of its own, fetched when you come near or look at the map
- let people:DeckPeople|null=null,asked=false,wanted=false;
- const fetchPeople=()=>{if(asked||!ports.npcs)return;asked=true;void retryImport(()=>import('./deckPeople')).then(m=>{if(!gone)people=m.createDeckPeople({ports,slot,sway,place,mat,still});},()=>{setTimeout(()=>{asked=false;},8000);});};
+ let people:DeckPeople|null=null,peopleAsked=false,wanted=false;
+ const fetchPeople=()=>{if(peopleAsked||!ports.npcs)return;peopleAsked=true;void retryImport(()=>import('./deckPeople')).then(m=>{if(!gone)people=m.createDeckPeople({ports,slot,sway,place,mat,still});},()=>{setTimeout(()=>{peopleAsked=false;},8000);});};
  // --- the pills
  let surf:HTMLButtonElement|null=null,board:HTMLButtonElement|null=null;const at=new T.Vector3();
  const label=()=>{if(surf)surf.textContent=opening&&!room?.inside?performance.now()-since<250&&load==='ready'?'Surf':'Getting your board…':load==='fail'?'Try again':'Surf';};
