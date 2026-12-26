@@ -15,7 +15,7 @@ import type {SurfUniforms} from './surfLight';
 import type {RideSim} from './rideSim';
 import {floorOf} from './duckSim';
 import {createBelly,createClouds,createDeep,createFizz,createVeil,duckUniforms,setDuckMood} from './duckWater';
-import {SHOT_MOOD,hourOf} from './duckLight';
+import {SHOT_MOOD,hourOf,sunny} from './duckLight';
 import {REEF_TILE} from './surfPaint';
 import {peelZ} from './waveShape';
 import {createDeepSkin} from '../under/deepLight';
@@ -34,6 +34,8 @@ const RGB=(i:number)=>{const c=new T.Color(HUES[i]);return[c.r,c.g,c.b] as [numb
 const nearest=(c:readonly number[])=>{const m=Math.max(c[0],c[1],c[2],.01);let o=CORAL[0],d=9;for(const h of CORAL){const n=Math.max(h[0],h[1],h[2]),q=Math.hypot(h[0]/n-c[0]/m,h[1]/n-c[1]/m,h[2]/n-c[2]/m);if(q<d){d=q;o=h;}}return o;};
 /** The floor's two crusts here, as the big sea wears them under the surf deck (looks.ts dye; tests/surf-duck.cjs holds them to it). */
 export const CRUSTS=[[156,73,91],[114,51,128]] as const;
+/** Its sand: there 159. This floor lies two metres higher than the sea's shelves, in stronger light: a shade darker it looks the same and does not burn out. */
+const SAND=[116,115,121] as const;
 /** Metres a side of the picture of soft shade under the corals. */
 const SHADE=34,TEXELS=136;
 const MAP=48;// texels a side of the small copy: half a metre each
@@ -54,7 +56,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
  if(!surf)throw new Error('duck: no wave');const SU=surf,U=duckUniforms(SU);
  const hemi=new T.HemisphereLight('#c9f6ff','#1f7f92',1.9),key=new T.DirectionalLight('#eafff6',1.7),fog=new T.Fog('#1590b8',2.5,34),box=new T.Group();scene.fog=fog;scene.add(hemi,key,key.target,box);
  const gone:{dispose():void}[]=[],field=new T.Group();scene.add(field);
- let paint:SeaPaint|null=null,painter:ReturnType<typeof seaPainter>|null=null,heads:Head[]|null=null,ready=false,busy=false,dead=false,step=0,sky='',ax=0,az=0,clock=0,puff=0,floor=-4,turtle:ReturnType<typeof createTurtle>|null=null,/* when this dive began, which way the wave breaks, how deep you are; the last picture's moment */began=0,side_=1,sunk=1,drawn=0;
+ let paint:SeaPaint|null=null,painter:ReturnType<typeof seaPainter>|null=null,heads:Head[]|null=null,ready=false,busy=false,dead=false,step=0,sky='',ax=0,az=0,clock=0,puff=0,floor=-4,turtle:ReturnType<typeof createTurtle>|null=null,/* when this dive began, which way the wave breaks, how deep you are; the last picture's moment */began=0,side_=1,sunk=1,drawn=0,dives=0;
  let belly:ReturnType<typeof createBelly>|null=null,fizz:ReturnType<typeof createFizz>|null=null,veil:ReturnType<typeof createVeil>|null=null,overVeil:T.Mesh|null=null,ground:T.Mesh|null=null;
  const dark=new Uint8Array(TEXELS*TEXELS),shade=new T.DataTexture(dark,TEXELS,TEXELS,T.RedFormat);shade.minFilter=shade.magFilter=T.LinearFilter;U.uShadeMap.value=shade;gone.push(shade);const shadeAt=new T.Vector2();(U as Record<string,unknown>).uShadeAt={value:shadeAt};
  const plants:Record<string,Batch>={},shoals:{e:ReturnType<typeof createShoal>;m:ReturnType<typeof shoalMaterial>}[]=[];let plain:T.ShaderMaterial|null=null,lace:T.ShaderMaterial|null=null;
@@ -78,7 +80,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
   ()=>{fizz=createFizz(U,tier===2?170:360,tier===2?60:120);veil=createVeil(U);overVeil=new T.Mesh(veil.mesh.geometry,veil.mesh.material);overVeil.frustumCulled=false;overVeil.renderOrder=99;overVeil.visible=false;overVeil.name='duck-veil-over';const copy=()=>veil!.copy(renderer);veil.mesh.onAfterRender=overVeil.onAfterRender=copy;scene.add(fizz.points,veil.mesh);world.scene.add(overVeil);gone.push(fizz,veil);},
   ()=>{// the ground: the big sea's own floor (lib/under/ground.ts): its sand, its living crust on the ridges. Fine where you are, wide and coarse to where the water has swallowed it
    const g=new T.PlaneGeometry(2,2,36,30);g.rotateX(-Math.PI/2);g.deleteAttribute('uv');const p=g.getAttribute('position'),n=p.count,byte=(name:string)=>{const a=new Uint8Array(n*4);g.setAttribute(name,new T.BufferAttribute(a,4,true));return a;},G=byte('aG'),L=byte('aL'),A=byte('aC'),B=byte('aD'),bend=(k:number,far:number)=>k*10+Math.sign(k)*(far-10)*Math.pow(Math.abs(k),2.5);
-   for(let i=0;i<n;i++){const x=-4+bend(p.getX(i),p.getX(i)<0?46:18),z=bend(p.getZ(i),46),y=hill(x,z);p.setXYZ(i,x,y,z);G[i*4+1]=255*reefAt(x,z);G[i*4+2]=70*soft(.02,.3,y)*(1-soft(.3,.7,y));L.set([159,159,159,0],i*4);A.set([...CRUSTS[0],0],i*4);B.set([...CRUSTS[1],85],i*4);}g.computeVertexNormals();
+   for(let i=0;i<n;i++){const x=-4+bend(p.getX(i),p.getX(i)<0?46:18),z=bend(p.getZ(i),46),y=hill(x,z);p.setXYZ(i,x,y,z);G[i*4+1]=255*reefAt(x,z);G[i*4+2]=70*soft(.02,.3,y)*(1-soft(.3,.7,y));L.set([...SAND,0],i*4);A.set([...CRUSTS[0],0],i*4);B.set([...CRUSTS[1],85],i*4);}g.computeVertexNormals();
    // soft shade where a coral meets the sand, and the surfer's own, thrown down along the light
    const m=groundMaterial(U,0,'near',{head:`uniform sampler2D uShadeMap;uniform vec2 uShadeAt;uniform vec3 uReefAt,uNose;float shaded(vec3 p){vec2 w=p.xz-uSlant*(p.y-uDiver.y)-uDiver.xz,o=normalize(uNose.xz+1e-4),e=vec2(dot(w,o)/1.25,dot(w,vec2(-o.y,o.x))/.55);return(1.-texture2D(uShadeMap,(p.xz-uShadeAt)/${SHADE}.+.5).r)*(1.-.62*exp(-dot(e,e)));}`,
     shade:'shaded(vP)',top:'texture2D(uReefTop,(q+uReefAt.xy)*uReefAt.z)',show:'smoothstep(8.,17.,distance(vP,uCam))'});ground=new T.Mesh(g,m);ground.frustumCulled=false;ground.name='duck-ground';ground.renderOrder=3;scene.add(ground);gone.push(g,m);},
@@ -99,7 +101,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
  /** One coral's soft shade on the sand: a round that leans away from the light. */
  const shadow=(x:number,z:number,r:number)=>{const k=TEXELS/SHADE,s=U.uSlant.value,X=(x-shadeAt.x-s.x*r*.30)*k+TEXELS/2,Z=(z-shadeAt.y-s.y*r*.30)*k+TEXELS/2,R=r*1.55*k;for(let j=Math.max(1,Math.floor(Z-R));j<=Math.min(TEXELS-2,Z+R);j++)for(let i=Math.max(1,Math.floor(X-R));i<=Math.min(TEXELS-2,X+R);i++){const d=Math.hypot(i-X,j-Z)/R;if(d>=1)continue;const q=d<.5?1:1-(d-.5)/.5,v=205*q*q*(3-2*q),n=j*TEXELS+i;dark[n]=Math.max(dark[n],v);}};
  const put=(b:Batch,x:number,y:number,z:number,s:number,yaw:number,st:number,a:readonly number[],c:readonly number[],/** It may duck out of the way between the eye and the surfer. */low=false)=>{if(b.n>=b.max)return false;const i=b.n++,g=b.geo.attributes,e=.3,u=(hill(x+e,z)-hill(x-e,z))/e/2,v=(hill(x,z+e)-hill(x,z-e))/e/2,k=.55/Math.max(1,Math.hypot(u,v)/.6);/* what grows on a slope leans out from it; field.ts says how the numbers lie */
-  (g.iP.array as Float32Array).set([x,y,z,s],i*4);(g.iR.array as Float32Array).set([yaw+(reefAt(x,z)>.3?100:0),-v*k,u*k,low?-st:st],i*4);(g.iA.array as Uint8Array).set([...a.map(v=>v*255),255],i*4);(g.iB.array as Uint8Array).set([...c.map(v=>v*255),255],i*4);if(b!==plants.grass)shadow(x,z,s*(b===plants.fan?.25:b===plants.garden?.95:.80));return true;};
+  (g.iP.array as Float32Array).set([x,y,z,s],i*4);(g.iR.array as Float32Array).set([yaw+100/* no sand drifted against it (field.ts): these are small */,-v*k,u*k,low?-st:st],i*4);(g.iA.array as Uint8Array).set([...a.map(v=>v*255),255],i*4);(g.iB.array as Uint8Array).set([...c.map(v=>v*255),255],i*4);if(b!==plants.grass)shadow(x,z,s*(b===plants.fan?.25:b===plants.garden?.95:.80));return true;};
  /** Sets the corals round the place of this dive. */
  const plantReef=(H:number,dir:number,reach=5)=>{for(const k in plants)plants[k].n=0;dark.fill(0);shadeAt.set(reach>5?-1:-9,0);const tile=SU.uBig.value.z>1.5?REEF_TILE/.75:REEF_TILE/* the scale the sea over it is drawn with */,r=dice(5),near:(Head&{d:number})[]=[];const X0=ax+SU.uFloorAt.value.x,Z0=az+SU.uFloorAt.value.y;/* where the ride's own floor lies (surfWorld.ts layReef) */U.uReefAt.value.set(X0,Z0,1/tile);
   for(let gx=-2;gx<=2;gx++)for(let gz=-2;gz<=2;gz++)for(const h of heads!){const x=(Math.floor(X0/tile)+gx+h.x)*tile-X0,z=(Math.floor(Z0/tile)+gz+h.z)*tile-Z0;if(x>reach||x<-40||Math.abs(z)>19)continue;near.push({...h,c:nearest(h.c),x,z,d:Math.hypot(x+2,z*1.15)});}
@@ -117,7 +119,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
     const order=lane?['brain','lettuce','brain']:q<.24?['table','brain','lettuce']:q<.44?['stag','table','brain']:q<.60?['fan','lettuce','stag']:q<.80?['lettuce','brain','table']:['brain','stag','lettuce'];for(const k of order)if(put(plants[k],h.x,y,h.z,s*(k==='brain'?1.15:k==='stag'?1.15:1),k==='fan'?yaw*.12:yaw,k==='brain'||k==='lettuce'?Math.min(1.15,tall):Math.min(tall,(k==='fan'?1.35:1.9)/s)/* never up to the surface */,h.c,b)){ok=true;break;}}
    if(!ok&&h.d>7)ok=put(plants.garden,h.x,y,h.z,h.r*(1.0+.7*r()),yaw,1,h.c,b);if(ok)kept.push(h);}
   // sea grass in small groups on the sand, where the ridges begin
-  for(let k=0;k<7;k++){const X=1.6-2.6*k-1.2*r(),e=k%2?1:-1,Z=e*(1.35+1.5*r());for(let j=0;j<3;j++){const x=X+.55*(r()-.5)+.3*j,z=Z+.7*(r()-.5);if(reefAt(x,z)<.4)put(plants.grass,x,floor+hill(x,z)-.03,z,.62+.4*r(),r()*6.283,1,GRASS[0],GRASS[1],true);}}
+  for(let k=0;k<7;k++){const X=1.6-2.6*k-1.2*r(),e=k%2?1:-1,Z=e*(1.35+1.5*r());for(let j=0;j<3;j++){const x=X+.55*(r()-.5)+.3*j,z=Z+.7*(r()-.5);if(reefAt(x,z)<.4)put(plants.grass,x,floor+hill(x,z)-.03,z,.62+.4*r(),r()*6.283,1,GRASS[r()<.6?1:0],GRASS[1],true);}}
   shade.needsUpdate=true;for(const k in plants){const b=plants[k];b.geo.instanceCount=b.n;b.mesh.visible=b.n>0;for(const n of ['iP','iR','iA','iB'])b.geo.attributes[n].needsUpdate=true;}};
  let home:T.Object3D|null=null,outward=false;const drops=surfer.getObjectByName('surf-spray');
  let skin:ReturnType<typeof createDeepSkin>|null=null;const enter=()=>{if(home)return;home=surfer.parent;box.add(surfer);skin?.put();if(drops)drops.visible=false;},leave=()=>{if(!home)return;skin?.off();home.add(surfer);home=null;if(drops)drops.visible=true;};
@@ -154,7 +156,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
    if(!built)built=(renderer.info.programs as unknown as {isReady():boolean}[]).every(p=>p.isReady());if(!built)return;
    if(warm()){step++;ready=true;this.through(false);}},
   /** A dive begins here. */
-  dive(S:State,out=false){const H=S.spec.H;ax=(out?S.pos.x+4/* the flight looks out towards the beach: the garden lies there */:S.x)+S.seaX;az=out?S.pos.z+S.spec.dir*3:S.z;outward=out;sky='';/* the wave may break the other way now: the sun is asked again */U.uSight.value=out?15.5:44;/* the ground ends at 18 m on the beach side */if(out)U.uShaft.value.set(.62,.86,-.10*S.spec.dir).normalize();floor=-floorOf(H);U.uFloor.value=floor;if(ground)ground.position.y=floor;belly?.size(H);if(heads)plantReef(H,S.spec.dir,out?15:5);puff=0;want();began=drawn=clock;side_=S.spec.dir;sunk=S.duck.deep;for(const q of shoals)q.m.uniforms.uShift.value=clock-1.2;},
+  dive(S:State,out=false){const H=S.spec.H;ax=(out?S.pos.x+4/* the flight looks out towards the beach: the garden lies there */:S.x)+S.seaX;az=out?S.pos.z+S.spec.dir*3:S.z;outward=out;sky='';/* the wave may break the other way now: the sun is asked again */U.uSight.value=out?15.5:44;/* the ground ends at 18 m on the beach side */if(out)U.uShaft.value.set(.62,.86,-.10*S.spec.dir).normalize();floor=-floorOf(H);U.uFloor.value=floor;if(ground)ground.position.y=floor;belly?.size(H);if(heads)plantReef(H,S.spec.dir,out?15:5);puff=0;want();clock=began=drawn=sunny(U.uSlant.value,floor,17*(dives++%19));fizz?.clear();side_=S.spec.dir;sunk=S.duck.deep;for(const q of shoals)q.m.uniforms.uShift.value=clock-1.2;},
   /** Bubbles leave the surfer: call while under. */
   bubbles(S:State,dt:number){if(!fizz)return;puff+=dt*(S.duck.t<1||S.duck.rolled>.1?46:S.duck.rise>=0?30:11);while(puff>1){puff--;const r=Math.random,k=r();const back=k<.45?.35:k<.8?-.15:-.95;fizz.drop(S.pos.x+S.seaX-ax+S.nose.x*back+(r()-.5)*.35,S.pos.y+S.nose.y*back+(k<.45?.12:.34)+(r()-.5)*.14,S.pos.z-az+(r()-.5)*.5,clock);}},
   /** Bubbles round the lens, while it flies through the wall (rideShot.ts). */

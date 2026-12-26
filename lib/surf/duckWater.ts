@@ -15,19 +15,19 @@ import {dice} from '../under/shapes';
 
 const lin=(h:string,v:T.Vector3)=>{const c=new T.Color(h);return v.set(c.r,c.g,c.b);};
 
-export type DuckUniforms=WaterUniforms&Record<string,{value:unknown}>&{uOff:{value:T.Vector3};uFoamC:{value:T.Vector3};uShadeC:{value:T.Vector3};uSkyK:{value:number};uReefAt:{value:T.Vector3};/** The board in the shot: its tail, where it points, the way out of the water. */uTail:{value:T.Vector3};uNose:{value:T.Vector3};uOut:{value:T.Vector3};/** Where the shot's shafts of light come from. */uShaft:{value:T.Vector3};/** The sky in the window turned to where the shafts come from. */uTurn:{value:T.Vector2};/** Soft shade where the corals stand, and where that picture lies. */uShadeMap:{value:T.Texture|null}};
+export type DuckUniforms=WaterUniforms&Record<string,{value:unknown}>&{uOff:{value:T.Vector3};uFoamC:{value:T.Vector3};uShadeC:{value:T.Vector3};uSkyK:{value:number};/** The low sky along the window's rim. */uRim:{value:T.Vector3};uReefAt:{value:T.Vector3};/** The board in the shot: its tail, where it points, the way out of the water. */uTail:{value:T.Vector3};uNose:{value:T.Vector3};uOut:{value:T.Vector3};/** Where the shot's shafts of light come from. */uShaft:{value:T.Vector3};/** The sky in the window turned to where the shafts come from. */uTurn:{value:T.Vector2};/** Soft shade where the corals stand, and where that picture lies. */uShadeMap:{value:T.Texture|null}};
 /** The under-water set of numbers, sharing the wave's own (tables, pictures, sky). */
 export function duckUniforms(surf:SurfUniforms):DuckUniforms{
  const U=waterUniforms() as DuckUniforms;
  for(const n of ['uWaveTab','uWaveArc','uForm','uWave','uRun','uFlow','uRipple','uReefTop','uReefBed','uSun','uSunCol','uLow','uMid','uZenith','uSunH','uGem','uLeaf','uGold','uLean'] as const)(U as Record<string,unknown>)[n]=surf[n];
  (U as Record<string,unknown>).uSkyGlow=surf.uGlow;
- U.uOff={value:new T.Vector3()};U.uFoamC={value:new T.Vector3(1,1,1)};U.uShadeC={value:new T.Vector3()};U.uSkyK={value:1};U.uFloor.value=-4;U.uReefAt={value:new T.Vector3(0,0,1/24)};U.uSight.value=44;U.uTail={value:new T.Vector3()};U.uNose={value:new T.Vector3(0,0,1)};U.uOut={value:new T.Vector3(1,0,0)};U.uShaft={value:new T.Vector3(.5,.8,.2)};U.uTurn={value:new T.Vector2(1,0)};U.uShadeMap={value:null};
+ U.uOff={value:new T.Vector3()};U.uFoamC={value:new T.Vector3(1,1,1)};U.uShadeC={value:new T.Vector3()};U.uSkyK={value:1};U.uRim={value:new T.Vector3()};U.uFloor.value=-4;U.uReefAt={value:new T.Vector3(0,0,1/24)};U.uSight.value=44;U.uTail={value:new T.Vector3()};U.uNose={value:new T.Vector3(0,0,1)};U.uOut={value:new T.Vector3(1,0,0)};U.uShaft={value:new T.Vector3(.5,.8,.2)};U.uTurn={value:new T.Vector2(1,0)};U.uShadeMap={value:null};
  return U;}
 /** How far (radians). */
 const TURN=1.;
 /** The hour's water and light (duckLight.ts setWater: the big sea's), foam, shafts and the sky in the window, and where the light comes from. */
 export function setDuckMood(U:DuckUniforms,surf:SurfUniforms,sky:string,shot=false){
- const m=(shot?SHOT_MOOD:OWN)[hourOf(sky)];setWater(U,sky,shot);lin(m.foam,U.uFoamC.value);lin(m.shade,U.uShadeC.value);U.uSkyK.value=m.sky;U.uRay.value=m.ray;U.uBio.value=m.bio;
+ const m=(shot?SHOT_MOOD:OWN)[hourOf(sky)];setWater(U,sky,shot);lin(m.foam,U.uFoamC.value);lin(m.shade,U.uShadeC.value);U.uSkyK.value=m.sky;U.uRay.value=m.ray;U.uBio.value=m.bio;{const c=surf.uLow.value;if(hourOf(sky)==='day')U.uRim.value.set(.46,.96,1.12).multiplyScalar(c.r*.3+c.g*.5+c.b*.2);/* by day its cream was a khaki line through green water (as in lib/under/surface.ts) */else U.uRim.value.set(c.r,c.g,c.b);}
  // the sun (or the moon) bends down at the surface: however low it stands, its beams come from high up
  // It stands a little further into the picture (the lens looks out to sea, -x) than over the water, so its light is seen and not only felt; the window's sky turns with it.
  const s=surf.uSun.value,h=Math.hypot(s.x,s.z)||1,q=Math.min(.66,h/1.33),a=Math.atan2(s.z,-s.x),k=shot?0:Math.sign(a)*Math.min(Math.abs(a)*.6,TURN),c=Math.cos(k),n=Math.sin(k),x=(s.x*c-s.z*n)/h,z=(s.x*n+s.z*c)/h;U.uTurn.value.set(c,n);U.uSunDir.value.set(x*q,Math.sqrt(1-q*q),z*q);U.uSlant.value.set(U.uSunDir.value.x/U.uSunDir.value.y,U.uSunDir.value.z/U.uSunDir.value.y);}
@@ -65,7 +65,7 @@ void main(){// the same curve as surfWave.ts, without the small life of the lip
  float flow=t>.525?q.x*H+e:P.x;vK=vec4(uRun.z+P.z,flow+uRun.y,D,q.y*H);
  vP=vec3(P.x-uOff.x,P.y,P.z+uOff.z);vN=N;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
  fragmentShader:`${WATER}${SKY}
-varying vec3 vP,vN;varying vec4 vK,vF;uniform sampler2D uRipple,uFlow,uReefBed;uniform vec4 uWave;uniform vec3 uGem,uLeaf,uFoamC,uShadeC,uReefAt;uniform float uSkyK,uLean;uniform vec2 uTurn;
+varying vec3 vP,vN;varying vec4 vK,vF;uniform sampler2D uRipple,uFlow,uReefBed;uniform vec4 uWave;uniform vec3 uGem,uLeaf,uFoamC,uShadeC,uReefAt,uRim;uniform float uSkyK,uLean;uniform vec2 uTurn;
 void main(){
  vec3 v=vP-uCam;float L=length(v);v/=L;float H=uWave.x,far=smoothstep(3.,20.,L),up=smoothstep(.02,.62,vF.z);
  // ripples with long backs that run in with the swell, and a shorter set across them. Slopes read from one painted picture of heights: round by themselves, and its small copies keep them quiet far away
@@ -87,7 +87,7 @@ void main(){
   vec3 o=(v-N*c)*1.33+N*sqrt(max(1.-1.77*(1.-c*c),0.));o=normalize(vec3(o.x*uTurn.x+o.z*uTurn.y,max(o.y,.02),o.z*uTurn.x-o.x*uTurn.y));
   vec3 sky=skyAt(o);float ss=max(dot(o,uSun),0.);sky=mix(vec3(dot(sky,vec3(.3,.5,.2))),sky,1.16)*uSkyK;ss*=ss;float s8=ss*ss;s8*=s8;
   float cl=textureLod(uRipple,o.xz/(o.y+.45)*.24+uTime*.002,1.).b;sky=mix(sky,sky*.42+uFoamC*uSkyK*.56,smoothstep(.50,.62,cl)*smoothstep(.05,.35,o.y));
-  sky+=uSunCol*(s8*.55+pow(s8,9.)*3.2);sky*=.86+.28*lit;col=mix(col+(pale*.55+uGlow*(.10+.45*k))*open.g*(1.-open.g)*2.8,sky,open*(1.-.40*up));}
+  sky+=uSunCol*(s8*.55+pow(s8,9.)*3.2);sky*=.86+.28*lit;col=mix(col+(pale*.40+uRim*(.20+.36*k)+uGlow*.30*k)*open.g*(1.-open.g)*2.8,sky,open*(1.-.40*up));}
  // white water from below: bright where it is thin, blue in its depth, torn at its edge
  float m=0.,fo=vF.x;if(fo>.02){/* read only where there is foam, so the size of the picture is worked out by hand */vec2 o=vK.xy,w=vec2(o.x-uWave.z*uLean*o.y,o.y);lod=log2(1.+.45*L);vec4 e1=textureLod(uFlow,w*vec2(1./4.,1./9.),lod),e2=textureLod(uFlow,w*vec2(1./1.7,1./4.)+.37,lod+.8);float roll=textureLod(uFlow,o*vec2(1./9.,1./7.)+s*.05,max(0.,lod-1.)).b,bill=roll*.50+e1.b*.28+e2.b*.22;// billows upon billows, their hollows blue
  float web=e1.g*.48+e2.g*.34+(roll-.5)*.55+.12;m=smoothstep(1.-fo-.24,1.-fo+.26,web)*smoothstep(.02,.22,fo);
@@ -148,7 +148,7 @@ void main(){if(gl_InstanceID>=${puffs}){float i=float(gl_InstanceID-${puffs})+.5
  fragmentShader:`${WATER}varying vec2 q;varying vec4 vI;varying vec3 vP;uniform sampler2D uFlow;uniform vec3 uFoamC,uShadeC;uniform float uThru;
 void main(){if(vI.x<0.){// a shaft: finer rays inside it that wander sideways, brightest under the surface, gone before the sand
   float t=max(q.y,0.),x=q.x/(1.+.13*(q.y+3.)),u=x/vI.w,L=distance(vP,uCam),e=1.-u*u,a=e*e*(.35+.65*vI.z)*exp(-t*.13)*smoothstep(1.0,5.0,L)*exp(-L*.05)*smoothstep(-.1,.9,vP.y-uFloor)*smoothstep(.06,-.44,vP.y)*uRay;if(a<.012)discard;
-  float f=texture2D(uTex,vec2(x*.075+vI.y*5.,uTime*.010+vI.y),1.).g*.62+texture2D(uTex,vec2(x*.21-uTime*.010,vI.y*3.+uTime*.016),1.).g*.38;a*=smoothstep(.37,.66,f);vec3 warm=mix(uKey,uGlow,.45);warm*=warm*1.45;/* its own hue, not white */gl_FragColor=vec4(mix(warm,uUp,.62*smoothstep(.3,5.,t)),1.);${FINISH}gl_FragColor=vec4(gl_FragColor.rgb*a,0.);return;}
+  float f=texture2D(uTex,vec2(x*.075+vI.y*5.,uTime*.010+vI.y),1.).g*.62+texture2D(uTex,vec2(x*.21-uTime*.010,vI.y*3.+uTime*.016),1.).g*.38;a*=smoothstep(.37,.66,f);/* the colour of the big sea's rays */gl_FragColor=vec4(mix(uRayC*1.5,uUp,.34*smoothstep(.3,5.,t)),1.);${FINISH}gl_FragColor=vec4(gl_FragColor.rgb*a,0.);return;}
  float r=length(q);if(r>1.)discard;float c=cos(vI.w),s=sin(vI.w);vec2 u=vec2(q.x*c-q.y*s,q.x*s+q.y*c)*.115+vI.yz*vec2(3.7,.05);
  float b=texture2D(uFlow,u,1.).b,b2=texture2D(uFlow,u*2.6+.3,1.).b,lump=b*.62+b2*.38,edge=1.-r+(lump-.52)*(.95+.75*uThru);
  float a=smoothstep(.08,.34,edge)*(1.-smoothstep(.62,.98,r))*vI.x;if(a<.012)discard;
@@ -173,6 +173,7 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;vec3 t=
  gl_FragColor=vec4(vB>.5?mix(t*1.4+.10,uFoamC,clamp(hi+ring*.6,0.,1.)):t*1.15+.22+uBio*vec3(.10,1.1,1.2),vB>.5?(ring*.8+hi+.16)*vA:vA*(1.-r*r));${FINISH}}`});
  const e=new T.Points(g,m);e.frustumCulled=false;e.renderOrder=22;e.name='duck-fizz';let next=0;const b0=n+specks;
  return{points:e,px(h:number,fov:number){m.uniforms.uPx.value=h/(2*Math.tan(fov*Math.PI/360));},
+  /** None of the last dive's own bubbles. */clear(){for(let j=b0;j<all;j++)k[j*4]=-99;K.clearUpdateRanges();K.addUpdateRange(b0*4,TRAIL*4);K.needsUpdate=true;},
   drop(x:number,y:number,z:number,t:number){const j=b0+next;next=(next+1)%TRAIL;p[j*3]=x;p[j*3+1]=y;p[j*3+2]=z;k[j*4]=t;P.clearUpdateRanges();P.addUpdateRange(b0*3,TRAIL*3);P.needsUpdate=true;K.clearUpdateRanges();K.addUpdateRange(b0*4,TRAIL*4);K.needsUpdate=true;},
   dispose(){g.dispose();m.dispose();}};}
 /** The endless blue behind everything. */
