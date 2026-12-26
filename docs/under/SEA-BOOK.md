@@ -442,7 +442,7 @@ Our tip: Juggle with your foot, your thigh and your head. How many touches can y
 ### Flying fish (`flying-fish`): not in the sea yet
 
 The animal:
-- A flying fish shoots out of the water and glides on its wide fins. Most flights are about 50 metres long. The longest one on film took 45 seconds. [Wikipedia](https://en.wikipedia.org/wiki/Flying_fish)
+- A flying fish shoots out of the water and glides on its wide fins. Most flights are about 50 metres long. The longest one on film lasted 45 seconds. [Wikipedia](https://en.wikipedia.org/wiki/Flying_fish)
 
 Football, "An own goal on purpose":
 - Barbados is called the land of the flying fish. [Wikipedia](https://en.wikipedia.org/wiki/Flying_fish)
@@ -453,7 +453,7 @@ Our tip: Time your jump. Take off just before the ball is there, and the header 
 ### Tuna (`tuna`): not in the sea yet
 
 The animal:
-- The bluefin tuna can keep its muscles warm, so it finds food even where the sea is cold. It hunts in schools. The heaviest ones weigh up to 680 kilos. [Wikipedia](https://en.wikipedia.org/wiki/Atlantic_bluefin_tuna)
+- The yellowfin tuna has two long yellow fins, curved like sickles. Unlike most fish it has warm blood. When it swims fast, its fins fold away into grooves. It even catches flying fish. [Wikipedia](https://en.wikipedia.org/wiki/Yellowfin_tuna)
 
 Football, "The Tuna Fishers":
 - Manta is a port in Ecuador where a lot of tuna is caught. [Wikipedia](https://es.wikipedia.org/wiki/Manta_(Ecuador))
@@ -477,7 +477,7 @@ Our tip: Pass to a teammate, run past the defender, and ask for the ball back.
 ### Blue tang (`blue-tang`): not in the sea yet
 
 The animal:
-- The blue tang belongs to the surgeonfish. On each side of its tail it has a sharp spine, like a surgeon’s knife. At night its blue gets a little paler. [Wikipedia](https://en.wikipedia.org/wiki/Paracanthurus)
+- The blue tang is a surgeonfish. On each side of its tail it has a sharp spine, like a surgeon’s knife. At night its blue gets a little paler. [Wikipedia](https://en.wikipedia.org/wiki/Paracanthurus)
 
 Football, "The striker and doctor":
 - Nadia Nadim was 11 when she had to flee from Afghanistan. In Denmark she became a striker of the national team. She studied as well, and in 2022 she became a doctor. She speaks eight languages. [Wikipedia](https://en.wikipedia.org/wiki/Nadia_Nadim)

@@ -47,7 +47,7 @@ export function createArt(o:{renderer:T.WebGLRenderer;/** The sea's own light on
  const sand=new T.Mesh(new T.PlaneGeometry(40,40).rotateX(-Math.PI/2),new T.ShaderMaterial({side:T.DoubleSide,vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(0.);}'}));sand.renderOrder=-1;
  /** A picture whose colours are written as the screen's are (three.js makes the same program for it as for the screen, only for this flag). */
  const sheet=(w:number,h:number,samples:number)=>{const t=new T.WebGLRenderTarget(w,h,{samples,colorSpace:T.SRGBColorSpace,generateMipmaps:false,minFilter:T.LinearFilter});t.texture.internalFormat='RGBA8';(t as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;return t;};
- const small=sheet(LOOK[0],LOOK[1],0),dots=new Uint8Array(LOOK[0]*LOOK[1]*4),sheets=new Map<string,T.WebGLRenderTarget>();
+ const small=sheet(LOOK[0],LOOK[1],4),dots=new Uint8Array(LOOK[0]*LOOK[1]*4),sheets=new Map<string,T.WebGLRenderTarget>();
  const shoot=(t:T.WebGLRenderTarget)=>{const was=R.getRenderTarget(),a=R.getClearAlpha();R.getClearColor(clear);R.setClearColor(0,0);R.setRenderTarget(t);try{R.render(scene,cam);}finally{R.setRenderTarget(was);R.setClearColor(clear,a);}};
  /** Clear water at noon, two metres down: no haze, no sheets of sunlight between you and the animal. */
  const water=(y:number)=>{setMood(U,2,NOON);U.uFog.value.setScalar(0);U.uRay.value=0;U.uFloor.value=y-3;U.uSight.value=1e4;};
@@ -67,11 +67,13 @@ export function createArt(o:{renderer:T.WebGLRenderer;/** The sea's own light on
   mid.divideScalar(n);for(const b of l){const M=b.instanceMatrix.array;for(let i=0;i<b.count;i++)wide=Math.max(wide,mid.distanceTo(P.fromArray(M as unknown as number[],i*16+12)));}return{it:life.group,at:mid,yaw,r:wide+1.4*size,floor:v.up?null:low,done:()=>life.dispose()};}
  async function draw(id:SeaId,w:number,h:number):Promise<Drawing|null>{if(gone)return null;let box:[number,number]=[1,1];const v=VIEWS[id]??FROM,s=await pose(id);if(!s)return null;const t=sheets.get(w+'x'+h)??sheet(w,h,4);sheets.set(w+'x'+h,t);let read:Promise<unknown>;const b=new Uint8Array(w*h*4);
   try{scene.add(s.it);if(s.floor!==null){sand.position.set(s.at.x,s.floor,s.at.z);scene.add(sand);}
-   const a=s.yaw+v.turn*DEG,[W,H]=LOOK;let d=s.r/Math.sin(cam.fov*DEG/2),x0=0,x1=0,y0=0,y1=0;
+   const a=s.yaw+v.turn*DEG,b0=v.over*DEG,[W,H]=LOOK,to=s.at.clone();let d=s.r/Math.sin(cam.fov*DEG/2),x0=0,x1=0,y0=0,y1=0;
    // where is it in the picture, and how large? The lens goes nearer or further until all of it is there and fills a good part
-   for(let i=0;i<5;i++){cam.clearViewOffset();cam.position.set(s.at.x+Math.sin(a)*Math.cos(v.over*DEG)*d,s.at.y+Math.sin(v.over*DEG)*d,s.at.z+Math.cos(a)*Math.cos(v.over*DEG)*d);cam.near=Math.max(.05,d*.2);cam.far=d*3;cam.lookAt(s.at);cam.updateProjectionMatrix();cam.updateMatrixWorld();U.uCam.value.copy(cam.position);
+   for(let i=0;i<5;i++){cam.clearViewOffset();cam.position.set(to.x+Math.sin(a)*Math.cos(b0)*d,to.y+Math.sin(b0)*d,to.z+Math.cos(a)*Math.cos(b0)*d);cam.near=Math.max(.05,d*.2);cam.far=d*3;cam.lookAt(to);cam.updateProjectionMatrix();cam.updateMatrixWorld();U.uCam.value.copy(cam.position);
     shoot(small);R.readRenderTargetPixels(small,0,0,W,H,dots);x0=y0=1e9;x1=y1=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(dots[(y*W+x)*4+3]>8){x0=Math.min(x0,x);x1=Math.max(x1,x+1);y0=Math.min(y0,H-1-y);y1=Math.max(y1,H-y);}
-    if(x1<0)return null;const k=Math.max((x1-x0)/W,(y1-y0)/H);if(x0===0||y0===0||x1===W||y1===H)d*=1.7;else if(k<.5)d*=Math.max(.4,k/.75);else break;}
+    if(x1<0)return null;const k=Math.max((x1-x0)/W,(y1-y0)/H),cut=x0===0||y0===0||x1===W||y1===H;if(!cut&&k>.5)break;
+    /* the middle of what was seen into the middle of the picture (many an animal has its own middle at its feet), then as near as it fills three quarters */
+    const m=cam.matrixWorld.elements,q=2*d*Math.tan(cam.fov*DEG/2)/H,x=((x0+x1)/2-W/2)*q,y=(H/2-(y0+y1)/2)*q;to.x+=m[0]*x+m[4]*y;to.y+=m[1]*x+m[5]*y;to.z+=m[2]*x+m[6]*y;d*=cut?1.7:Math.max(.2,k/.75);}
    // the lens is trimmed to it, with a little room all round
    {const k=w/h,mx=(x0+x1)/2,my=(y0+y1)/2;let bw=(x1-x0+1.5)*1.06,bh=(y1-y0+1.5)*1.08;if(bw/bh<k)bw=bh*k;else bh=bw/k;box=[(x1-x0)/bw,(y1-y0)/bh];const f=w/bw;cam.setViewOffset(W*f,H*f,(mx-bw/2)*f,(my-bh/2)*f,w,h);}
    shoot(t);read=R.readRenderTargetPixelsAsync(t,0,0,w,h,b);
