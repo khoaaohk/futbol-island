@@ -10,7 +10,7 @@ import {lagOn} from './lagSwitches';
  *    never calm and for a player who never stands still.
  *  - no pictures for ASLEEP_MS (the map, the settings, a quiz: the island's loop sleeps): turns from a timer. A hidden page: nothing.
  */
-export const HOLD_MS=4000,TURN_MS=4,STILL_MS=9,CARD_MS=12,TITLE_MS=5,TITLE_GAP_MS=12,AWAY_MS=8,AWAY_GAP_MS=34,CALM_PICTURES=3,LATE_X=1.5,STARVE_MS=1500,STARVE_MIN_MS=100,ASLEEP_MS=250;
+export const HOLD_MS=4000,TURN_MS=4,STILL_MS=9,CARD_MS=12,TITLE_MS=5,TITLE_GAP_MS=12,AWAY_MS=8,AWAY_GAP_MS=16,CALM_PICTURES=3,LATE_X=1.5,STARVE_MS=1500,STARVE_MIN_MS=100,ASLEEP_MS=250;
 type Timer=unknown;
 export type TurnAsk={/** lower first (default 5) */rank?:number;/** milliseconds needed at once: ahead of all others, in any picture; 0 = it can wait */now?:()=>number};
 type Ask=TurnAsk&{name:string;at:number;go:(ms:number)=>void};
