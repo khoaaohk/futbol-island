@@ -8,7 +8,7 @@ import * as T from 'three';
 import {NOON,setMood,waterUniforms} from './water';
 import {LIFE} from './life';
 import {createShoal,shoalMaterial} from './life/shoal';
-import {giantSteps,type GiantKind} from './life/giants';
+import type {GiantKind} from './life/giants';
 import type {Life,LifeOptions,V3} from './life/kit';
 import type {SeaId} from './seaIds';
 /** How an animal is shown. */
@@ -41,7 +41,7 @@ export function createArt(o:{renderer:T.WebGLRenderer;/** The sea's own light on
  /** Clear water at noon, two metres down: no haze, no sheets of sunlight between you and the animal. */
  const water=(y:number)=>{setMood(U,2,NOON);U.uFog.value.setScalar(0);U.uRay.value=0;U.uFloor.value=y-3;U.uSight.value=1e4;};
  async function pose(id:SeaId):Promise<Sitter|null>{const v=VIEWS[id]??FROM,at:V3=[0,v.deep?-16:v.low?-4:-3,0],mid=new T.Vector3(...at),low=v.low?at[1]:null;water(at[1]);U.uTime.value=40;
-  if(GIANT.has(id)){/* built a few milliseconds a picture */const w=giantSteps(U,id as GiantKind,0);let g=w.next();while(!g.done){const a=performance.now();while(!g.done&&performance.now()-a<6)g=w.next();if(!g.done)await frame();if(gone)return null;}
+  if(GIANT.has(id)){/* built a few milliseconds a picture */const {giantSteps}=await import('./life/giants');if(gone)return null;const w=giantSteps(U,id as GiantKind,0);let g=w.next();while(!g.done){const a=performance.now();while(!g.done&&performance.now()-a<6)g=w.next();if(!g.done)await frame();if(gone)return null;}
    const big=g.value,m=big.mesh as T.InstancedMesh,M=new T.Matrix4().makeTranslation(0,at[1],0),q=(m.material as T.ShaderMaterial).uniforms;m.visible=true;if(m.isInstancedMesh){m.count=1;m.setMatrixAt(0,M);m.matrix.identity();}else m.matrix.copy(M);m.matrixWorldNeedsUpdate=true;q.uBeat.value.set(1.1,.85,0,0);q.uCr.value.set(40,0,22,0);
    return{it:m,at:mid,/* built along x, the others along z */yaw:Math.PI/2,r:9,floor:null,done:()=>big.dispose()};}
   if(SHOAL.has(id)){const m=shoalMaterial(U,id as 'snapper'),X=v.seed??13,s=createShoal(m,{kind:id as 'snapper',/* the place throws the dice: here five of them lie well */x:X,y:at[1],z:0,rx:2,rz:1,ry:.06,turn:0,n:5,fill:.11,w:1.15,speed:1,size:.9},1,0);/* so far along its round that it is in front of you, side on */U.uTime.value=(Math.PI/2-.11*Math.PI)*1.5;mid.x=X;s.look({x:X,y:at[1],z:3},1e3);return{it:s.mesh,at:mid,yaw:0,r:2.4,floor:null,done(){s.dispose();m.dispose();}};}
