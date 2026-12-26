@@ -5,7 +5,7 @@
  *
  * Everything but the lure and the Fishbook button rides the fishing session's Event API (lib/town/fishing/fishingSession.ts,
  * docs/fishing.md "Event API"): `wireFishingAnalytics` listens once per page (kept across hot updates) for hook / catch / escape.
- * Ids: lib/analytics/countIds.ts FISHING_COUNT_EVENTS. Shown in /admin by app/admin/FishingSection.tsx.
+ * Ids: lib/analytics/countIds.ts FISHING_IDS. Shown in /admin by app/admin/FishingSection.tsx.
  *
  * Privacy: totals only. Which lure (one of four fixed football techniques), landed / escaped / missed, a slip
  * count bucket, runs stopped vs spun through, an average-spin-rate bucket. Never which fish, which spot, a size, a time or a

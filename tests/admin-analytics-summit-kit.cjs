@@ -28,7 +28,7 @@ const read=f=>fs.readFileSync(f,'utf8');
 const J=x=>JSON.parse(JSON.stringify(x));
 let passed=0;const ok=(name,fn)=>Promise.resolve().then(fn).then(()=>passed++,e=>{console.error('FAIL',name);throw e;});
 
-const IDS=load('lib/analytics/islandIds.ts'),CID=load('lib/analytics/countIds.ts'),C=load('lib/analytics/core.ts'),P=load('lib/analytics/islandPlaces.ts');
+const IDS=load('lib/analytics/islandIds.ts'),LABELS=load('lib/analytics/islandLabels.ts'),CID=load('lib/analytics/countIds.ts'),C=load('lib/analytics/core.ts'),P=load('lib/analytics/islandPlaces.ts');
 const SUMMIT=load('lib/town/summitIsle.ts');
 const OV=load('lib/analytics/overview.ts');
 const KICK=load('lib/arcade/kickAdminMetrics.ts');
@@ -38,7 +38,7 @@ const KICK=load('lib/arcade/kickAdminMetrics.ts');
 // 1. The three new places: fixed ids, labelled, reachable at known Summit Isle coordinates (the island's own landmarks, so
 // this tracks any future reshaping of the island instead of a frozen x/z snapshot).
 await ok('new places',()=>{
- for(const id of ['summit_sandbar','summit_pitch','summit_isle'])assert(IDS.PLACE_IDS.includes(id)&&IDS.PLACE_LABEL[id],id);
+ for(const id of ['summit_sandbar','summit_pitch','summit_isle'])assert(IDS.PLACE_IDS.includes(id)&&LABELS.PLACE_LABEL[id],id);
  assert.equal(new Set(IDS.PLACE_IDS).size,IDS.PLACE_IDS.length,'no duplicate place ids');
  const L=SUMMIT.SUMMIT_LANDMARKS;
  assert.equal(P.placeAt(L.pitch.x,L.pitch.z),'summit_pitch','the Summit 5s pitch');
@@ -65,7 +65,7 @@ await ok('shop area',()=>{
 // on the fixed allowlist, and matches the SQL's counts regex (lib/analytics/countIds.ts COUNT_KEY_RE).
 await ok('new count ids',()=>{
  const prefixed=[...CID.SHOP_COUNT_EVENTS.map(([e])=>'sh:'+e),...CID.SANDBAR_COUNT_EVENTS.map(([e])=>'sb:'+e),
-  ...CID.SUMMIT_COUNT_EVENTS.map(([e])=>'su:'+e),...CID.FRUIT_SHAKE_IDS.map(id=>'su:'+id),...CID.BEACH_COUNT_EVENTS.map(([e])=>'bc:pickup_'+e)];
+  ...load('lib/analytics/countNames.ts').SUMMIT_COUNT_EVENTS.map(([e])=>'su:'+e),...CID.FRUIT_SHAKE_IDS.map(id=>'su:'+id),...CID.BEACH_COUNT_EVENTS.map(([e])=>'bc:pickup_'+e)];
  assert(prefixed.length>0);
  for(const id of prefixed){
   assert(CID.COUNT_KEY_RE.test(id),id+' matches the counts shape');

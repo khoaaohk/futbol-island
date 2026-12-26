@@ -6001,6 +6001,14 @@ Hidden ones are not drawn. Canvas textures (dash, flag, 4 intent glyphs) are mad
 - **Validation:** tests/admin-analytics-places.cjs (wiring and heat-budget group), tests/heat-*.cjs and device-guards pass. Desktop/headless only; no iPhone thermal claim.
 - **Deployment status:** not yet deployed.
 
+## Surf and underwater counters (Dec 26 2026)
+- **Added runtime cost:** one look a second while you dive or surf, nothing per frame. Under water it hangs on the page's own slow beat (`lib/under/page.ts`, 150 ms), of which it uses one in seven; on the surf deck it is one `setInterval` of a second that lives from the Surf button to Done. Nothing on land. The time by place, depth and way of travel is added up in a small Map and handed over in units of 5 s just before a beat leaves (`lib/analytics/seaTime.ts`).
+- **Idle fault closed:** the island's frame sleeps while you are in the sea or on a wave, so a thumb resting on the stick for a minute was booked as `idle`. The same look now gives the visit counter its sample (`islandFrame`).
+- **Network:** counters on the existing beats, no request of their own. Measured on the fake browser of the test, ten minutes under water through every place: 6 requests (6 without), 4,046 bytes (830 without), largest beat 884 bytes, at most 34 ids in one.
+- **First download:** the id lists (`surfCountIds.ts`, `diveCountIds.ts`) come with the sea and the deck; `countIds.ts` only holds `LATER`, the door they register at. The admin's words for the island's places and activities left it (`islandLabels.ts`).
+- **Privacy:** squares of 80 m and named places as totals; no way, order or time of day. The days for "do they come back" stay on the device (`fi2-sea-days-v1`), none with Do Not Track.
+- **Validation:** tests/admin-analytics-sea.cjs (the real tracker on a fake browser). No measurement on a phone yet.
+
 ## Learning analytics counters (Oct 9 2026)
 
 `lib/analytics/learnEvents.ts` adds one map increment (`tracker.count`) at moments that already happen: a lesson opens, the play
@@ -8185,6 +8193,19 @@ turtles, fish and jellies keep their shapes and get the same water over them. Th
 - **Validation.** This Mac's graphics chip, phone picture @3, water only. The crest and foam, new / old: deck 1.01, beach 1.01, right at the wave 1.07 (limit 1.05: over it there), open 1.03, air 1.01. The swell on / off: low 0.95, mid 0.95, low flight 1.03, by the deck 1.09, beach 1.04, 30 m off the shore 1.07. All +-5 %. One draw each. CPU height 0.2-1 microsecond a call.
 - **Tradeoffs.** Moored boats, the dive buoys, sharks' fins, whales and rays keep a round of calm water instead of riding the swell. More flicker on the open sea by `shimmer.py` (share of pixels jumping by more than 24: 0.06 -> 0.44 %), from moving crest lines.
 - **Not deployed.** No iPhone was measured: these figures say nothing about its heat.
+## Surf deck: four teachers and a balance board (Dec 25 2026, branch surf-npcs, not deployed)
+
+Owner's wish: people on the surf platform who teach surfing and what it has in common with football. Football purpose (AGENTS.md): every line is told as surfing first, then as the football that is the same (`lib/surf/deckTalk.ts`; balance = the first touch, patience = waiting for the right pass, taking turns = fair play, several sports = good for you). Measured on a Mac in a real build, not on a phone: nothing here says anything about heat.
+
+- **Nothing of it at the start.** The first download stays at 2,643 KB gzip. The people, their words and the drill's rules are one file (14.0 KB gzip), asked for within 190 m of the deck or when The Point is tapped on the map; the drill's buttons are a second one (2.4 KB and 1.6 KB of styles), asked for within 9 m of the goalkeeper. On arrival on foot by map the four stood there 0.16 s after the player (local server).
+- **They are the island's own townsfolk**, added late (`islandNpcs.add`): same sleep, same drawing distance, same name tag, same heat rules (tier 3 and Battery saver draw them only near). One rig is made a picture, 0.7 to 3.8 ms each, before they can be seen.
+- **Drawing**: with all four in view 10 to 11 draws and 17,000 triangles more on a phone (21 to 32 draws, 46,000 to 63,000 triangles in the main pass); none when you look the other way, none during the ride (the surf game does not draw the island, and its first picture of the island leaves them out).
+- **Processor**: 0.013 ms a picture for what the deck adds (balancing, swinging legs, eyes), only within 42 m, nothing with reduced motion beyond the eyes. No timers.
+- **The lamps' light costs nothing.** The first try was a glow (`emissive`) on their paint: it lay on dark hair and skin like a veil. A lamp multiplies: so the light is written into the bean's own table of colours (`BD` in `libraryBeanSkin.ts`, floats, may go over 1) once when night comes, and again when a new face has written the plain colours. One number is compared a picture. No new program, no texture. Use the same for other lamps that people stand under.
+- **The two boards** are drawn with the deck's own paint (one draw each); the rollers and the bag are part of the deck's mesh.
+- **Camera of a close-up**: the island's views have different lenses (40 to about 57 degrees). A camera placed by hand must take `camera.fov` into account (`drillView`), or people come out a third smaller on a phone.
+- **Tests**: `tests/surf-npcs.cjs` (17 checks: the words, the sources, the places kept free, the drill played by slow hands, its picture on seven screens, the loading).
+
 ## Surf water: one wave, four shader lengths (Dec 23 2026)
 
 - **What:** `surf-wave` is one mesh with four groups, each with the shader cut to what can show there (`PART` in `lib/surf/surfWave.ts`: 1 inside of the tunnel, 0 lip, 3 wall and floor, 2 open sea and back). Fewer columns (64 near instead of 104 on tier 0), texture reads only where they are seen, the lip's beads as an own draw with 4 corners each, hidden mist clouds moved out of the picture.

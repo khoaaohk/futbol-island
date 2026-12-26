@@ -240,7 +240,7 @@ ok('Town wiring: the dive frame replaces the island frame, disposes on unmount a
 
 ok('analytics: wa:dive_* ids kept (deep retired, kept for old data), new ones (crest, fly, wreck visit / find) registered and on the admin tile (no migration: TS registry)',()=>{
  const C=load('lib/analytics/countIds.ts'),ev=read('lib/analytics/waterEvents.ts'),admin=read('app/admin/WaterSection.tsx');
- for(const id of ['dive_start','dive_surface','dive_find','dive_breath_out','dive_lesson','dive_deep','dive_crest','dive_fly','dive_wreck_visit','dive_wreck_find']){assert(C.WATER_COUNT_EVENTS.some(([e])=>e===id),id);assert.equal(C.isCountId('wa:'+id),true,id);assert(ev.includes(`'wa:${id}'`),id);assert(admin.includes(`'wa:${id}'`),'admin '+id);}
+ for(const id of ['dive_start','dive_surface','dive_find','dive_breath_out','dive_lesson','dive_deep','dive_crest','dive_fly','dive_wreck_visit','dive_wreck_find']){assert(load('lib/analytics/countNames.ts').WATER_COUNT_EVENTS.some(([e])=>e===id),id);assert.equal(C.isCountId('wa:'+id),true,id);assert(ev.includes(`'wa:${id}'`),id);assert(admin.includes(`'wa:${id}'`),'admin '+id);}
 });
 
 ok('saves: the finds are a SYNC key (with its docs row), the lesson flag a DEVICE key',()=>{

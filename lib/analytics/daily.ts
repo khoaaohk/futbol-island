@@ -19,9 +19,10 @@
  */
 import type {DailyRollup,Point,TimeZoneMode} from './core';
 import {AREAS,DIMS,TRACKING_START,dayList} from './core';
-import {ACTIVITIES,PLACES} from './islandIds';
-import {COACH_COUNT_EVENTS,SCAN_COUNT_EVENTS,STAMP_COUNT_EVENTS,BEACH_COUNT_EVENTS,EMOTE_COUNT_EVENTS,ENGAGE_CARD_NUMBER_RE,FISHING_COUNT_EVENTS,FIXED_COUNT_IDS,IDP_COUNT_EVENTS,LESSON_STAGES,LIVE_MATCH_FORMATS,
- PARTY_COUNT_EVENTS,PARTY_RETENTION_EVENTS,SANDBAR_COUNT_EVENTS,SHOP_COUNT_EVENTS,STABILITY_COUNT_ROWS,DEVICE_FAMILY_ROWS,SUMMIT_COUNT_EVENTS,TUTORIAL_COUNT_EVENTS,WATER_COUNT_EVENTS,lmId,type LiveMatchFormat} from './countIds';
+import {ACTIVITIES,PLACES} from './islandLabels';
+import {COACH_COUNT_EVENTS,SCAN_COUNT_EVENTS,STAMP_COUNT_EVENTS,BEACH_COUNT_EVENTS,EMOTE_COUNT_EVENTS,ENGAGE_CARD_NUMBER_RE,FIXED_COUNT_IDS,IDP_COUNT_EVENTS,LESSON_STAGES,LIVE_MATCH_FORMATS,
+ PARTY_RETENTION_EVENTS,SANDBAR_COUNT_EVENTS,SHOP_COUNT_EVENTS,DEVICE_FAMILY_ROWS,TUTORIAL_COUNT_EVENTS,lmId,type LiveMatchFormat} from './countIds';
+import {FISHING_COUNT_EVENTS,PARTY_COUNT_EVENTS,STABILITY_COUNT_ROWS,SUMMIT_COUNT_EVENTS,WATER_COUNT_EVENTS} from './countNames';
 import {COUNT_SINCE} from './countSince.generated';
 import {SF_SECTIONS,sfId} from './siteFunnelIds';
 import {GP_GAMES,gpId} from './gamePlayIds';
@@ -29,6 +30,9 @@ import {SPONSOR_DEFS} from './sponsor';
 import {LM_FORMAT_LABEL,lmSeconds} from './liveMatchReport';
 import {SAND_NAME,SAND_SINCE,sandSeconds} from './sandReport';
 import {SAND_LEN_BANDS,SAND_PLACES,sandId,type SandPlace} from './countIds';
+import {BACK_IDS,SEA_SINCE,SEA_UNIT_S,SURF_COUNT_IDS} from './surfCountIds';
+import {DIVE_COUNT_IDS,DIVE_PLACES,SQUARE,squareAt} from './diveCountIds';
+import {SEA_LABELS,divePlaceName} from './seaReport';
 import {mmSeconds} from './marketingVisitReport';
 import {WEEKDAYS,hourId,isGeo} from './marketingVisitGeo';
 import {MK_CLICKS} from './marketingIds';
@@ -80,6 +84,11 @@ export const DYNAMIC_FAMILIES:readonly {family:string;re:RegExp;sample:string;si
  {family:'en:cardn_<n>',re:ENGAGE_CARD_NUMBER_RE,sample:'en:cardn_1',since:'2026-10-20',exported:'engagement.cards_by_number.<n> (numbers with data)'},
  {family:'mm:g_/gm_/gx_<place> (server-added)',re:/^mm:g[mx]?_/,sample:'mm:g_us_ca',since:'2026-11-05',exported:'marketing.investor_visits_by_place / investor_stay_seconds_by_place'},
  {family:'mm:h_<weekday>_<hour> (server-added)',re:/^mm:h_/,sample:'mm:h_0_00',since:'2026-11-05',exported:'hours.investor (weekday × hour grid, the whole range)'},
+ // Dec 26 2026: the sea. Their lists are not in countIds.ts (first download), so they are no fixed ids; every one with data is exported raw.
+ {family:'wv:<event> (surfing)',re:/^wv:/,sample:'wv:open',since:SEA_SINCE,exported:'surf.* and counters.wv:<event> (events with data)'},
+ {family:'uw:c<column>_<row> (diving, squares of 80 m)',re:/^uw:c\d/,sample:'uw:c23_22',since:SEA_SINCE,exported:'counters.uw:c<column>_<row> (squares with time)'},
+ {family:'uw:<event> (diving)',re:/^uw:/,sample:'uw:dive',since:SEA_SINCE,exported:'dive.* and counters.uw:<event> (events with data)'},
+ {family:'bk:<event> (coming back)',re:/^bk:/,sample:'bk:n',since:SEA_SINCE,exported:'counters.bk:<event> (events with data)'},
 ];
 /** Families on the allowlist that the daily CSV does not carry one by one (documented in the Definitions sheet). */
 export const NOT_EXPORTED:readonly {family:string;why:string}[]=[
@@ -116,7 +125,8 @@ for(const [id,l] of [['st:view','Title screen seen (every /play title view, retu
  ['st:new','Start shown (the new-player buttons were on screen: the base for Pressed Start, from Nov 14 2026)'],['st:start','Pressed Start'],
  ['st:created','Save code made'],['st:play_ready','Went to the island (Play after a new code)'],
  ['st:back','Title screen: pressed Back (to the tour at /)'],['st:guides','Title screen: pressed Guides (to /learn/lessons)']] as const)LABELS.set(id,l);
-export const counterLabel=(id:string)=>LABELS.get(id)??id;
+for(const [id,l] of SEA_LABELS)LABELS.set(id,l);
+export const counterLabel=(id:string)=>{const q=id.startsWith('uw:c')?squareAt(id):null;return q?`Diving: square x ${SQUARE.x0+(q.c-SQUARE.off)*SQUARE.size}, z ${SQUARE.z0+(q.r-SQUARE.off)*SQUARE.size}`:LABELS.get(id)??id;};
 
 // ---- the catalog ------------------------------------------------------------------------------------------------------
 type X={r:DailyRollup;c:Record<string,number>;s:Record<string,number>};
@@ -246,6 +256,20 @@ function catalog(rollups:DailyRollup[]):Def[]{
   );
  }
 
+ // Surfing and diving (Dec 26 2026), exact; the tab "Surf and underwater" (seaReport.ts) shows the same counters over the range.
+ const sea=(section:'surf'|'dive',pre:'wv:'|'uw:',what:string,who:string,visit:string,open:string)=>{const secs=(x:X)=>add(x.c,pre+'t')*SEA_UNIT_S,visits=(x:X)=>add(x.c,pre+open);defs.push(
+  {section,metric:'people',part:'all',label:`${what}: ${who}`,unit:'sessions',agg:'sum',since:SEA_SINCE,need:'counts',source:`sessions with ${pre}${open}`,how:'Tab sessions that did it at least once, like Players in Live matches (over days: session-days, so someone who comes back counts again).',value:x=>add(x.s,pre+open)},
+  {section,metric:'visits',part:'all',label:`${what}: ${visit}`,unit:'visits',agg:'sum',since:SEA_SINCE,need:'counts',source:pre+open,how:`Every one counts, also the second of the same player.`,value:visits},
+  {section,metric:'minutes',part:'all',label:`${what}: minutes`,unit:'minutes',agg:'sum',since:SEA_SINCE,need:'counts',source:`${SEA_UNIT_S}·${pre}t / 60`,how:'Foreground minutes (a hidden tab and more than a minute without a hand on the glass or the keys are left out). Also part of total play time.',value:x=>secs(x)/60},
+  {section,metric:'avg_seconds',part:'all',label:`${what}: time per ${visit.replace(/s$/,'')}`,unit:'seconds',agg:'ratio',since:SEA_SINCE,need:'counts',source:`${SEA_UNIT_S}·${pre}t / ${pre}${open}`,how:`Seconds ÷ ${visit}.`,num:secs,den:visits});};
+ sea('surf','wv:','Surfing','surfers','surf visits','open');sea('dive','uw:','Diving','divers','dives','dive');
+ defs.push(
+  {section:'surf',metric:'rides',part:'all',label:'Surfing: rides',unit:'rides',agg:'sum',since:SEA_SINCE,need:'counts',source:'wv:up',how:'Times somebody stood up on a wave.',value:x=>add(x.c,'wv:up')},
+  {section:'surf',metric:'on_deck',part:'all',label:'Surfing: players on the surf deck',unit:'sessions',agg:'sum',since:SEA_SINCE,need:'counts',source:'sessions with wv:deck',how:'Tab sessions that stood on the deck at The Point.',value:x=>add(x.s,'wv:deck')},
+  {section:'dive',metric:'share_of_swimmers',part:'all',label:'Diving: share of swimmers who dive',unit:'share',agg:'ratio',since:SEA_SINCE,need:'counts',source:'sessions with uw:dive / sessions with wa:swim_start',how:'Tab sessions that dived ÷ tab sessions that swam.',num:x=>add(x.s,'uw:dive'),den:x=>Math.max(add(x.s,'wa:swim_start'),add(x.s,'uw:dive'))},
+ );
+ for(const p of [...DIVE_PLACES,'open'])if(rollups.some(r=>(r.counts?.['uw:p_'+p]||0)>0))defs.push({section:'dive',metric:'place_minutes',part:p,label:`Diving, minutes at ${divePlaceName(p)}`,unit:'minutes',agg:'sum',since:SEA_SINCE,need:'counts',source:`${SEA_UNIT_S}·uw:p_${p} / 60`,how:p==='open'?'Foreground minutes under water between the named places (and in the Current).':'Foreground minutes under water inside this place.',value:x=>add(x.c,'uw:p_'+p)*SEA_UNIT_S/60});
+
  // Marketing: the tour page `/` (mk:) and the investor page /marketing (mm:), exact.
  const PLAY_TAPS=MK_CLICKS.filter(c=>c[1]==='Play').map(c=>'mk:c_'+c[0]),mkS=introducedOn('mk:view')||'2026-11-03',mmS=introducedOn('mm:view')||'2026-11-05';
  defs.push(
@@ -265,7 +289,8 @@ function catalog(rollups:DailyRollup[]):Def[]{
    {section:'marketing',metric:'investor_stay_seconds_by_place',part:g,label:`Investor page stay from ${g}`,unit:'seconds',agg:'sum',since:'2026-11-05',need:'counts',source:`60·mm:gm_${g} + 10·mm:gx_${g}`,how:'Stay seconds from that place (±5 s per beat).',value:x=>60*add(x.c,'mm:gm_'+g)+10*add(x.c,'mm:gx_'+g)});}
 
  // Every fixed counter, raw: its total and the sessions that carried it (so a new counter always shows up here).
- for(const id of FIXED_COUNT_IDS){const since=INTRO.get(id)||TRACKING_START,label=counterLabel(id);
+ const SEA=new Set([...SURF_COUNT_IDS,...DIVE_COUNT_IDS,...BACK_IDS]);
+ for(const id of [...FIXED_COUNT_IDS,.../* the sea's: only those with data */keysOf(r=>r.counts).filter(k=>SEA.has(k)||!!squareAt(k))]){const since=introducedOn(id)||TRACKING_START,label=counterLabel(id);
   defs.push({section:'counters',metric:id,part:'total',label:`${label} (total)`,unit:'events',agg:'sum',since,need:'counts',source:id,how:`Sum of ${id} over the day’s sessions.`,value:x=>add(x.c,id)},
    {section:'counters',metric:id,part:'sessions',label:`${label} (sessions)`,unit:'sessions',agg:'sum',since,need:'counts',source:`sessions with ${id}`,how:`Tab sessions that sent ${id} at least once (over days: session-days).`,value:x=>add(x.s,id)});}
  return defs;

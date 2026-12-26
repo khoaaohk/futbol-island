@@ -47,6 +47,8 @@ export default function NpcConversation({npc,open,onOpenChange,actions,practice=
  const learned=useRef<{npc:NpcDefinition;topics:string}|null>(null);
  if(open&&npc&&(exchanges.some(exchange=>exchange.id.endsWith(':follow-up'))||won.current===npc.id))learned.current={npc,topics:exchanges.map(exchange=>`${exchange.question} ${exchange.answer??''}`).join(' ')};
  useEffect(()=>{if(open)return;const done=learned.current;learned.current=null;if(done)earnForNpc(done.npc,done.topics);},[open]);
+ /* The teachers on the surf deck (lib/surf/deckTalk.ts, ids surf-...): a talk begun, and one heard to the end (as for the card above), for /admin "Surf and underwater". */
+ useEffect(()=>{const id=npc?.id;if(!open||!id?.startsWith('surf-'))return;const log=import('@/lib/analytics/surfWatch').catch(()=>null);void log.then(m=>m?.surfTalk(id));return()=>{if(learned.current?.npc.id===id)void log.then(m=>m?.surfTalk(id,true));};},[open,npc?.id]);
  // Fresh chats (lib/town/npcFreshPicker.ts): one plan per visit (opener or returning line, unseen topics, a challenge), remembered on device.
  // Y1 (Dec 15 2026): this islander's pool comes as its own small file (lib/town/npcFreshLoad.ts), fetched from the moment the sheet
  // mounts (closed, during the Talk wait); the frame opens at once and the first line + replies show when the pool is in (or failed).
@@ -92,8 +94,9 @@ export default function NpcConversation({npc,open,onOpenChange,actions,practice=
      {plan?.topics.map(item=>item.followUp&&asked.has(item.id)&&!asked.has(`${item.id}:follow-up`)&&<button type="button" key={`${item.id}:follow-up`} onClick={()=>send({id:`${item.id}:follow-up`,question:item.followUp!.question,answer:item.followUp!.answer})}>{item.followUp.question}<Icon name="arrow"/></button>)}
      {plan?.topics.filter(item=>!asked.has(item.id)).map(item=><button type="button" key={item.id} onClick={()=>send({id:item.id,question:item.question,answer:item.answer,seen:item.id})}>{item.question}<Icon name="arrow"/></button>)}
 
+     {npc?.actions?.map(a=><button type="button" key={a.label} data-npc-action={a.label} onClick={()=>{onOpenChange(false);a.go();}}>{a.label} <Icon name="arrow"/></button>)}
      {actions?.map(a=><button type="button" key={a.label} data-npc-action={a.label} onClick={a.onClick}>{a.label} <Icon name="arrow"/></button>)}
-     {practice&&<button type="button" onClick={()=>{onOpenChange(false);launchLearning(readLearning().active??'support',`npc:${npc?.id??'island'}`);}}>{npc?.ranking?'Learn the game behind the rankings':`Practise with ${npc?.name??'a teammate'}`} <Icon name="arrow"/></button>}
+     {practice&&!npc?.actions&&<button type="button" onClick={()=>{onOpenChange(false);launchLearning(readLearning().active??'support',`npc:${npc?.id??'island'}`);}}>{npc?.ranking?'Learn the game behind the rankings':`Practise with ${npc?.name??'a teammate'}`} <Icon name="arrow"/></button>}
      <button type="button" className={styles.goodbye} onClick={()=>onOpenChange(false)}>Thanks, see you around.</button></>}
     </div>}
    </div>

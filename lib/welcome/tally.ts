@@ -33,7 +33,7 @@ export function interestOf(a:ActivityId|string|null|undefined):Interest|null{
  if(a==='fishing')return 'fishing';
  if(a==='lesson'||a==='quiz'||a==='paths'||a==='coaches')return 'lessons';
  if(a.startsWith('arcade_'))return 'arcade';
- if(a==='walk'||a==='ride'||a==='fly'||a==='swim'||a==='boat')return 'roam';
+ if(a==='walk'||a==='ride'||a==='fly'||a==='swim'||a==='surf'||a==='dive'||a==='boat')return 'roam';
  if(a==='kit_shop'||a==='kit_studio')return 'kit';
  return null;
 }

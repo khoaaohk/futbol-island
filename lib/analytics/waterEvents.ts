@@ -2,7 +2,7 @@
  * Water analytics call sites (Oct 15 2026; wading, swimming, splash-downs: lib/town/water, docs/swimming-research.md "P0
  * implemented"): one line at the moment an event already happens, like summitEvents.ts / shopEvents.ts. Each is a map
  * increment in the tracker (lib/analytics/tracker.ts count) and nothing else: no state, no re-render, no timer, no request.
- * Off (dev, DNT/GPC, bots, preview, labs, admin, localhost): a no-op. Ids: lib/analytics/countIds.ts WATER_COUNT_EVENTS.
+ * Off (dev, DNT/GPC, bots, preview, labs, admin, localhost): a no-op. Ids: lib/analytics/countIds.ts WATER_IDS.
  *
  * Privacy: totals only. Where a splash-down came from (a fall, a roof, a ride launch, the jetpack) and how long a swim lasted
  * (a bucket), never a position, a beach or a route. The two "first time" ids are per device (one localStorage flag) so the

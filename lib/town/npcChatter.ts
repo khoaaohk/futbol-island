@@ -12,7 +12,7 @@ import type {NpcThoughtBook,NpcBanter} from './npcChatterTypes';
 
 export const CHATTER={RANGE:16,NEAR:5,SLOW_SPEED:1.2,SLOW_HOLD:.6,NPC_COOLDOWN:20,GLOBAL_COOLDOWN:4,LIFE:3.6,BANTER_LINE:2.8,MAX:2,SCAN:.2,IDLE_CHANCE:.006} as const;
 /** Structural: lib/graphics/islandNpcs entries satisfy this as they are (no copy). */
-export type ChatterActor={id:string;position:{x:number;y:number;z:number};routine:{mode:string;partner:string|null};definition:{area?:string}};
+export type ChatterActor={id:string;position:{x:number;y:number;z:number};routine:{mode:string;partner:string|null};definition:{area?:string;thoughts?:import('./npcChatterTypes').NpcThoughts}};
 /** The player's travel state. Only walk / scooter / bike / moped (on land, not flying, swimming or diving) can trigger a `near` thought. */
 export type ChatterInput={x:number;y:number;z:number;speed:number;canTrigger:boolean;
  /** a lesson, quiz, menu, chat, match, arcade... : every bubble hides and nothing starts */
@@ -30,7 +30,7 @@ export const createChatterOut=():ChatterOut=>({n:0,cmds:Array.from({length:CHATT
 export function seededRng(seed:number){let s=seed>>>0;return ()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
 
 export function poolFor(book:NpcThoughtBook,actor:ChatterActor,kind:'near'|'idle'):readonly string[]|null{
- const own=book.byNpc[actor.id]?.[kind];if(own&&own.length)return own;
+ const own=(book.byNpc[actor.id]??actor.definition.thoughts)?.[kind];if(own&&own.length)return own;
  const area=actor.definition.area,shared=area?book.byArea[area]?.[kind]:undefined;return shared&&shared.length?shared:null;
 }
 

@@ -9,13 +9,15 @@ import {addDays,dayBounds,dayList,type DailyRollup} from './core';
 import {loadDailyLayer} from './dailyAdmin';
 import {buildDailyLayer,type DailyLayer} from './daily';
 import {COUNT_SINCE} from './countSince.generated';
+import {SEA_SINCE} from './surfCountIds';
 import {wantSeries,type DashSeries,type DashboardData,type PeopleStatus,type CohortRow,type SameTime} from './dashboard';
 
 /** Feature launches the charts annotate: the first day a counter family was sent (countSince.generated.ts, from git). */
 const RELEASES:[RegExp,string][]=[[/^en:/,'Engagement cards'],[/^su:/,'Summit Isle'],[/^wa:/,'Water and swimming'],[/^sh:/,'Kit Shop'],[/^mp:/,'Play with friends'],
  [/^em:/,'Emotes'],[/^mk:/,'Tour page at /'],[/^lm:/,'Live matches'],[/^mm:/,'Investor page'],[/^fi:start$/,'Fishing funnel'],[/^sc:/,'Sand castles']];
 export function releasesFrom(since:Record<string,readonly string[]>,from:string,to:string):{day:string;label:string}[]{
- const first=new Map<string,string>();
+ // Dec 26 2026: the sea's ids are not in the generated list (daily.ts DYNAMIC_FAMILIES has their day).
+ const first=new Map<string,string>([['Surfing and diving',SEA_SINCE]]);
  for(const [day,ids] of Object.entries(since))for(const id of ids)for(const [re,label] of RELEASES)if(re.test(id)&&(!first.has(label)||day<first.get(label)!))first.set(label,day);
  const firstDay=Object.keys(since).sort()[0];
  return [...first.entries()].filter(([,day])=>day>firstDay&&day>=from&&day<=to).map(([label,day])=>({day,label})).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:a.label.localeCompare(b.label));

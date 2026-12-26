@@ -75,14 +75,14 @@ export function LineChart({labels,tipLabels,series,values,ariaLabel}:{labels:str
 /** `text` replaces the printed value (e.g. "<5" for a cell withheld by small-number suppression, drawn as an empty track). */
 export type BarRow={key:string;label:string;value:number;detail?:string;text?:string};
 /** Horizontal bars, one series in slot 1. Value at the bar tip; the row is the hover/focus target. */
-/** `share` adds "· 12%" of the column total to the tooltip (off for averages, where a share means nothing). */
-export function BarList({rows,format=fmtInt,unit,limit=10,share=true}:{rows:BarRow[];format?:(n:number)=>string;unit:string;limit?:number;share?:boolean}){
+/** `share` adds "· 12%" of the column total to the tooltip (off for averages, where a share means nothing). `wrap`: whole labels, on a phone above their bar. */
+export function BarList({rows,format=fmtInt,unit,limit=10,share=true,wrap:whole=false}:{rows:BarRow[];format?:(n:number)=>string;unit:string;limit?:number;share?:boolean;wrap?:boolean}){
  const [wrap,width]=useWidth<HTMLDivElement>();const [tip,setTip]=useState<TipState>(null);
  const shown=rows.slice(0,limit),max=Math.max(1,...shown.map(r=>r.value)),total=rows.reduce((a,r)=>a+r.value,0);
  const show=(el:HTMLElement,r:BarRow)=>{const box=wrap.current!.getBoundingClientRect(),b=el.getBoundingClientRect();
   setTip({x:b.left-box.left+b.width/2,y:b.top-box.top,content:<><strong>{r.text??format(r.value)}</strong> {unit}{share&&r.text===undefined?` · ${total?fmtPct(r.value/total):'0%'}`:''}<br/><span>{r.label}{r.detail?` · ${r.detail}`:''}</span></>});};
  return <div className={styles.plot} ref={wrap}>
-  <ul className={styles.bars}>
+  <ul className={styles.bars} data-wrap={whole||undefined}>
    {shown.map(r=><li key={r.key} className={styles.bar} tabIndex={0} aria-label={`${r.label}: ${r.text??format(r.value)} ${unit}`}
     onPointerEnter={e=>show(e.currentTarget,r)} onPointerLeave={()=>setTip(null)} onFocus={e=>show(e.currentTarget,r)} onBlur={()=>setTip(null)}>
     <span className={styles.barLabel}>{r.label}</span>
@@ -115,18 +115,19 @@ export function Columns({rows,unit}:{rows:{label:string;value:number}[];unit:str
 }
 
 export type TableSpec={columns:string[];rows:(string|number)[][]};
-/** A chart card: title, subtitle, Table toggle (chip family, pink when on) and the chart or its table twin. */
-export function ChartCard({title,subtitle,table,children,wide=false,empty=false,emptyText='No visits in this range yet.'}:{title:string;subtitle?:string;table:TableSpec;children:ReactNode;wide?:boolean;empty?:boolean;emptyText?:string}){
+/** A chart card: title, subtitle, Table toggle (chip family, pink when on) and the chart or its table twin. `lead` = the finding in one sentence; without a `table` (the card is one) no toggle. */
+export function ChartCard({title,subtitle,lead,table,children,wide=false,empty=false,emptyText='No visits in this range yet.'}:{title:string;subtitle?:string;lead?:string;table?:TableSpec;children:ReactNode;wide?:boolean;empty?:boolean;emptyText?:string}){
  const [asTable,setAsTable]=useState(false);
- const body=useMemo(()=>empty?<p className={styles.empty}>{emptyText}</p>:asTable?<div className={styles.tableScroll}><table className={styles.table}>
+ const body=useMemo(()=>empty?<p className={styles.empty}>{emptyText}</p>:asTable&&table?<div className={styles.tableScroll}><table className={styles.table}>
   <thead><tr>{table.columns.map(c=><th key={c} scope="col">{c}</th>)}</tr></thead>
   <tbody>{table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=>j===0?<th key={j} scope="row" style={{fontWeight:400,fontSize:14,color:'inherit'}}>{c}</th>:<td key={j}>{typeof c==='number'?fmtInt(c):c}</td>)}</tr>)}</tbody>
  </table></div>:children,[asTable,children,empty,table,emptyText]);
  return <section className={`${styles.card} ${wide?styles.wide:''}`} aria-label={title}>
   <div className={styles.cardHead}>
    <div><h2>{title}</h2>{subtitle&&<p>{subtitle}</p>}</div>
-   {!empty&&<button type="button" className={styles.tableToggle} aria-pressed={asTable} onClick={()=>setAsTable(v=>!v)}>Table</button>}
+   {!empty&&table&&<button type="button" className={styles.tableToggle} aria-pressed={asTable} onClick={()=>setAsTable(v=>!v)}>Table</button>}
   </div>
+  {lead&&!empty&&<p className={styles.lead}>{lead}</p>}
   {body}
  </section>;
 }

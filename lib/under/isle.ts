@@ -10,6 +10,7 @@ import {batterySaverOn} from '../graphics/heatTier';
 import {retryImport} from '../retryImport';
 import {seaHere} from './isleSeam';
 import {tapHaptic} from '../town/haptics';
+import {islandDay} from '../analytics/seaDays';
 import {DIVE_SPOTS} from '../town/water/diveSpots';
 import type {SeaPorts} from '../town/sandLazy';
 import type {UnderRoom} from './isleRoom';
@@ -32,6 +33,6 @@ export function mountUnder(ports:SandPorts,slot:SandSlot):()=>void{
  slot.d=ask=>{if(room?.inside)return true;if(!swims()||!seaHere(sea.at.x,sea.at.z))return false;if(ask)return true;
   if(sea.water.diveActive&&want){want=false;room?.wait(false);return false;/* pressed again while waiting: up, as always */}
   tapHaptic();if(room?.dive()){want=false;return true;}/* not ready yet: the island's own dive meanwhile */want=true;room?.wait(true);void make();if(!sea.water.diveActive)duck(sea);return true;};
- const end=waterStore.subscribe(water);water();if(typeof window!=='undefined')Object.defineProperty(window,'__underIsle',{configurable:true,get:()=>({room,making})});
+ islandDay();const end=waterStore.subscribe(water);water();if(typeof window!=='undefined')Object.defineProperty(window,'__underIsle',{configurable:true,get:()=>({room,making})});
  return()=>{gone=true;end();clearTimeout(off);slot.d=()=>false;room?.dispose();room=null;delete (window as unknown as {__underIsle?:unknown}).__underIsle;};
 }

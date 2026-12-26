@@ -1,7 +1,7 @@
 'use client';
 /**
  * "Fishing" (Oct 15 2026, the spin reel; the funnel Nov 6 2026): what players do at the water. The funnel and every counter come
- * from report.fishingFunnel (lib/analytics/fishingFunnel.ts: the fi: counters in lib/analytics/countIds.ts FISHING_COUNT_EVENTS,
+ * from report.fishingFunnel (lib/analytics/fishingFunnel.ts: the fi: counters in lib/analytics/countNames.ts FISHING_COUNT_EVENTS,
  * EXACT counts, owner rule Nov 5 2026 "dont show <5, show exact"; report.overview.fishing is the fallback for an older report),
  * plus fights per fishing session from report.fishing (lib/analytics/fishingAdminMetrics.ts: supabase/migrations/
  * 20261106_analytics_fishing_sessions.sql, which also counts the sessions that never hooked a fish, or the Oct 17 summary; a banner

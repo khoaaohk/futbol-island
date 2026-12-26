@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Fills a local analytics file with FAKE sessions so the /admin dashboard can be previewed without Supabase.
- *   node scripts/seed-analytics-local.cjs <file.json> [days=35]
+ *   node scripts/seed-analytics-local.cjs <file.json> [days=35]        (SEED_NOW=2027-01-14T20:00:00Z: as if it were that day; SEED_SEA_STEP=0: before the sea's database step)
  *   ANALYTICS_LOCAL_FILE=<file.json> ADMIN_PASSWORD=<12+ chars> npx next start -p 8093
  * ANALYTICS_LOCAL_FILE is ignored on Vercel (lib/analytics/store.ts). Nothing here is real visitor data.
  */
@@ -9,6 +9,7 @@
 const fs=require('fs'),crypto=require('crypto');
 const file=process.argv[2];if(!file){console.error('usage: seed-analytics-local.cjs <file.json> [days]');process.exit(1);}
 const DAYS=Number(process.argv[3]||35);
+const {seaCounts}=require('./seed-sea-counts.cjs');
 let seed=7;const rnd=()=>((seed=(seed*1103515245+12345)%2147483648)/2147483648);
 const pick=list=>{const total=list.reduce((a,[,w])=>a+w,0);let r=rnd()*total;for(const [v,w] of list){if((r-=w)<0)return v;}return list[0][0];};
 const id=()=>crypto.randomBytes(16).toString('base64url').slice(0,22);
@@ -18,7 +19,7 @@ const devices=[['phone',48],['tablet',30],['desktop',22]];
 // The title screen is at `/` since Oct 9 2026 (/start was removed): about a third of `/` entries are title-screen sessions.
 const entries=[['/',122],['/arcade',8],['/museum',5],['/konbini',2],['/controller',3]];
 const lengths=[[[2,9],18],[[10,30],10],[[30,60],9],[[60,180],15],[[180,600],22],[[600,1800],19],[[1800,3600],5],[[3600,5400],2]];
-const now=Date.now(),data={salts:{},starts:{},beats:[],rollups:{},ptRollups:{}};
+const now=process.env.SEED_NOW?Date.parse(process.env.SEED_NOW):Date.now(),data={salts:{},starts:{},beats:[],rollups:{},ptRollups:{}};
 // Oct 12 2026: days are Pacific days (America/Los_Angeles, DST included), like the dashboard and the ingest's salt day.
 const PT=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const ptParts=ms=>Object.fromEntries(PT.formatToParts(new Date(ms)).filter(p=>p.type!=='literal').map(p=>[p.type,Number(p.value)]));
@@ -77,6 +78,7 @@ for(let d=DAYS-1;d>=0;d--){
   data.starts[sid]={id:sid,day,visitorHash:hash,startedAt:new Date(start).toISOString(),entryPath:entry,
    country,region:country?region:null,device:pick(devices),source,referrerHost:ref,utmSource:utm?utm[0]:null,utmMedium:utm?utm[1]:null,utmCampaign:utm?utm[2]:null,flags:startFlags()};
   const lc=learningCounts();if((entry==='/'&&rnd()<0.33)||rnd()<0.05)startCounts(lc);
+  const sea=areaMs.island?seaCounts(lc,{rnd,pick,day,phone:data.starts[sid].device!=='desktop',engaged}):{surf:0,dive:0};// Dec 26 2026: FAKE surfing and diving
   // Where on the island (Oct 8 2026): FAKE place / activity / heat-map splits for the island share of each beat.
 const GRID={x0:-160,z0:-320,size:20,cols:52,rows:31};
 const SPOTS=[['island_square',85,-35,18,14],['arcade',103,-48,6,6],['konbini',71,-55,6,5],['field_11v11',135,100,28,13],['field_7v7',11,-80,16,8],['field_9v9',160,-110,20,7],
@@ -101,11 +103,12 @@ function islandSplit(ms){
 // Beats as the tracker sends them: a safety beat every ~3 min, then the hide beat; page views ride along.
   let t=start,e=engaged,pv=pages-1;const share=Object.entries(areaMs);
   while(e>0){const step=Math.min(e,180_000);t+=step;if(t>now)break;const a={};for(const [k,v] of share)a[k]=Math.round(v*step/engaged);
-   const sp=islandSplit(a.island||0);
+   const sp=islandSplit(a.island||0);if(e===engaged&&sea.surf+sea.dive>0){const s=Math.min(step*.8,sea.surf),d=Math.min(step*.95-s,sea.dive);if(s>0){sp.ac.surf=Math.round(s);sp.pl.surf_sea=Math.round(s*.85);sp.pl.surf_platform=Math.round(s*.15);}if(d>0){sp.ac.dive=Math.round(d);sp.pl.sea=(sp.pl.sea||0)+Math.round(d);}}
    data.beats.push({sessionId:sid,ts:new Date(t).toISOString(),engagedMs:step,pageviews:pv,areaMs:a,placeMs:sp.pl,activityMs:sp.ac,cells:sp.c,counts:e<=180_000?lc:{}});pv=0;e-=step;}
  }
 }
 // A few tabs "on now".
 for(let i=0;i<4;i++){const s=Object.values(data.starts).slice(-1-i)[0];if(s)data.beats.push({sessionId:s.id,ts:new Date(now-45_000*i).toISOString(),engagedMs:30_000,pageviews:0,areaMs:{island:30_000}});}
+if(process.env.SEED_SEA_STEP==='0')data.seaStep=false;
 fs.writeFileSync(file,JSON.stringify(data));
 console.log(`seeded ${Object.keys(data.starts).length} fake sessions over ${DAYS} days → ${file}`);

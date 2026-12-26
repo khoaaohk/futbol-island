@@ -9,6 +9,7 @@ import SummitKitSection from './SummitKitSection';
 import FishingSection from './FishingSection';
 import WaterSection from './WaterSection';
 import SandSection from './SandSection';
+import SeaSection from './SeaSection';
 import FriendsSection from './FriendsSection';
 import LiveMatchesSection from './LiveMatchesSection';
 import EmoteSection from './EmoteSection';
@@ -395,6 +396,9 @@ export default function AnalyticsDashboard({initial,initialDash,initialRange,sav
      {report.holdout&&report.holdout.status!=='off'&&<div className={dd.mx}><HoldoutCard h={report.holdout}/></div>}
      <p className={styles.note}>Fishing has its own tab now (Fishing).</p>
     </section>}
+
+    {tab==='sea'&&<SeaSection report={report} surf={strip('Surfing trends',[{key:K.surfDeck,label:'Players on the surf deck'},{key:K.surfPeople,label:'Players who surfed'},{key:K.surfRides,label:'Rides'},{key:K.surfMinutes,label:'Minutes surfing'}])}
+     dive={strip('Underwater trends',[{key:K.divePeople,label:'Players who dived'},{key:K.diveVisits,label:'Dives'},{key:K.diveMinutes,label:'Minutes under water'},{key:K.diveAvg,label:'Time per dive'}])}/>}
 
     {tab==='players'&&    <section className={styles.island} aria-labelledby="sec-health" data-metric="players.save_health">
      <div className={styles.sectionHead}><h2 id="sec-health">Save health and operations</h2>

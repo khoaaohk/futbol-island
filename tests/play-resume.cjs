@@ -189,8 +189,8 @@ assert.match(town,/const selectRide=\(mode:TravelMode\)=>\{if\(!Object\.hasOwn\(
 assert.match(cfg,/process\.env\.FI_LOCAL_BUILD_ID = `local-/,'one local build id for the client bundle and /api/build-id');
 assert.doesNotMatch(cfg,/\|\| `local-\$\{Date\.now\(\)/,'no per-worker Date.now() build id');
 const cid=read('lib/analytics/countIds.ts');
-assert.match(cid,/\.\.\.STABILITY_COUNT_ROWS\.map\(\(\[e\]\)=>'ks:'\+e\)/,'ks: ids are in FIXED_COUNT_IDS');
-for(const e of ['reload','update','back','ctxlost','ctxback','ctxcard'])assert.match(cid,new RegExp(`\\['${e}',`),`event ${e}`);
+assert(cid.includes('...STABILITY_IDS.flatMap(e=>STABILITY_DEVICES.map(d=>`ks:${e}_${d}`))'),'ks: ids are in FIXED_COUNT_IDS');
+for(const e of ['reload','update','back','ctxlost','ctxback','ctxcard']){assert.match(read('lib/analytics/countNames.ts'),new RegExp(`\\['${e}',`),`event ${e}`);assert.match(cid,new RegExp(`STABILITY_IDS:readonly string\\[\\]='[^']*\\b${e}\\b`),`id ${e}`);}
 assert.match(cid,/STABILITY_DEVICES=\['iphone','ipad','phone','tablet','desktop'\]/);
 assert.match(read('lib/analytics/daily.ts'),/addLabels\('ks:',STABILITY_COUNT_ROWS\)/,'labels');
 assert.doesNotMatch(read('lib/analytics/stabilityEvents.ts'),/userAgent\)?\s*\)?\s*\+|sessionStorage|localStorage/,'no identifiers in the counter');

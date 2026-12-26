@@ -158,6 +158,12 @@ async function game(b, v) {
   await tryState('cafe-sit', async () => { await p.evaluate(() => window.__fi2.teleport(711.6, -90.4, 0)); await p.waitForTimeout(2500); return !!(await p.$('[data-cafe-sit]:not([hidden])')); });
   await tryState('cafe-seated', async () => { await p.click('[data-cafe-sit]', { timeout: 3000 }); await p.waitForTimeout(1500); return !!(await p.$('[data-cafe-sit]:not([hidden])')); });
   await p.click('[data-cafe-sit]', { timeout: 2000 }).catch(() => {}); await p.waitForTimeout(800);
+  // the balance board on the surf deck (Dec 25 2026): the pill beside it, then the drill's plate and its buttons
+  await tryState('surf-board-pill', async () => { await p.evaluate(() => window.__fi2.teleport(80.3, -424.7, 0)); await p.waitForFunction(() => window.__surfIsle?.people?.ready, null, { timeout: 30000 }); await p.waitForTimeout(2500); return !!(await p.$('[data-surf-board]:not([hidden])')); });
+  await tryState('surf-board-ready', async () => { await p.evaluate(() => document.querySelector('[data-surf-board]').click()); await p.waitForSelector('[data-deck-drill=ready]', { timeout: 9000 }); await p.waitForTimeout(500); return true; });
+  await tryState('surf-board-run', async () => { await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(300); return !!(await p.$('[data-deck-drill=run]')); });
+  await tryState('surf-board-fell', async () => { await p.keyboard.down('ArrowRight'); await p.waitForSelector('[data-deck-drill=fell]', { timeout: 9000 }); await p.keyboard.up('ArrowRight'); await p.waitForTimeout(700); return true; });
+  await p.click('[data-drill-done]', { timeout: 2000 }).catch(() => {}); await p.waitForTimeout(1200);
   // ---- the Island Line: Board pill at South, the ride HUD at the stop (Get off pill, toasts), Talk, moving, the next arrival
   const setLap = (k, T) => p.evaluate(({ k, T }) => { const s = window.__fi2.trains.sched, P = s.trainPhase(k, s.clock()); window.__skew += (((T - P) % 360) + 360) % 360 * 1000; }, { k, T });
   await tryState('train-board', async () => {

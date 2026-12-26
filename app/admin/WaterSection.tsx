@@ -3,7 +3,7 @@
  * "Water" (Oct 15 2026): wading, swimming and splash-downs on the island (lib/town/water, docs/swimming-research.md "P0
  * implemented"). Time in the sea shows in "What they're doing" (the 'swim' activity) once
  * supabase/migrations/20261017_analytics_water.sql has run; this section is the discrete actions, from report.overview.water
- * (lib/analytics/overview.ts, lib/analytics/countIds.ts WATER_COUNT_EVENTS, small-number suppressed like the rest of /admin).
+ * (lib/analytics/overview.ts, lib/analytics/countNames.ts WATER_COUNT_EVENTS, small-number suppressed like the rest of /admin).
  */
 import type {Report} from '@/lib/analytics/core';
 import type {Cell} from '@/lib/analytics/learning';
