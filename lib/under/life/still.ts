@@ -42,7 +42,7 @@ export function seaDragonModel(){const n=DRAGON.length-1,p:Patch[]=[tube(0,DRAGO
  for(const s of [1,-1]){one([.022*s,.040,.250],[.055*s,-.030,.262],[.085*s,-.100,.215],.036,[.2*s,.3,.93]);one([.020*s,.090,.150],[.085*s,.155,.150],[.150*s,.225,.085],.042,[-.3*s,.4,.86]);one([.040*s,.120,.000],[.120*s,.215,-.010],[.180*s,.320,-.095],.056,[-.3*s,.35,.89]);one([.042*s,-.005,.010],[.120*s,-.090,.010],[.180*s,-.195,-.070],.056,[.3*s,.35,.89]);one([.018*s,.020,-.235],[.080*s,.090,-.260],[.130*s,.170,-.345],.044,[-.3*s,.45,.84]);}
  one([0,.140,-.060],[0,.250,-.080],[0,.350,-.180],.058,[0,.35,.94]);one([0,-.032,-.020],[0,-.130,-.030],[0,-.245,-.110],.056,[0,-.35,.94]);one([0,.060,-.190],[0,.140,-.215],[0,.215,-.310],.046,[0,.45,.89]);one([0,-.050,-.300],[0,-.120,-.325],[0,-.190,-.405],.044,[0,-.45,.89]);one([0,-.052,-.385],[0,.030,-.420],[0,.095,-.505],.042,[0,.5,.86]);one([0,-.020,-.585],[0,.020,-.630],[0,.085,-.665],.036,[0,.6,.8]);
  p.push(leaf(3,v3([0,.108,-.095],[0,.060,-.180]),v3([0,.158,-.140],[0,.112,-.225]),5,1),...sides(4,v3([.030,.070,.190],[.030,.040,.180]),v3([.072,.096,.160],[.076,.050,.150]),3,1));return build(p);}
-/** iA: beat, how hard, turn of the head, own number. iB: bend of the body in a turn, the act (mouth open, bubbles), shade, nod. uSkin: 0 grouper, 1 boxfish, 2 trumpetfish, 3 sea dragon. */
+/** The sea dragon's leaves have a faint light of their own (`add`): at night it stood unseen in the kelp. iA: beat, how hard, turn of the head, own number. iB: bend of the body in a turn, the act (mouth open, bubbles), shade, nod. uSkin: 0 grouper, 1 boxfish, 2 trumpetfish, 3 sea dragon. */
 const POSE=/* glsl */`${RISE}
 vec3 pose(vec3 p,vec4 s){float A=iA.y,sx=sign(p.x),w=iA.w*21.;
  if(s.x>8.5)return rise(p,s,iB.y,.8);
@@ -97,6 +97,7 @@ else if(uSkin<.5){vec3 tan_=${col('#cb9f62')},bro=${col('#46291a')},bel=${col('#
   a=mix(a,wh,smoothstep(.022,.010,abs(t-.335))*.35);a=mix(a,ora,smoothstep(.10,.03,t)*.6);a=mix(a,ink,smoothstep(.006,.002,abs(t-.050))*step(.35,c)*.7);
  }else if(part>6.5){float u=fract(S.y*.5)*2.,c=abs(S.z-.5)*2.;a=mix(oli,gold,smoothstep(.05,.45,u));a=mix(a,ora,smoothstep(.45,.80,u));a=mix(a,ros,smoothstep(.80,1.,u)*.6);a=mix(a,wh,smoothstep(.16,.04,c)*.45*smoothstep(1.,.7,u));a=mix(a,oli*.75,smoothstep(.70,1.,c)*.55);a=mix(a,ink,lfDot(vec2(u*9.,S.z*3.),.16,.5)*.45);a+=a*uKey*.22;}
  else{a=mix(gold,wh,.5+.3*sin(S.y*40.));a+=a*uKey*.3;wet=.1;}
+ if(part<1.5||part>2.5){add=a*(part>6.5?.20:.12);rim=.5;}
 }`;
 const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'still',pose:POSE,paint:PAINT.replaceAll('tan_','tn'),head:'uniform float uSkin;',uniforms:{uSkin:{value:skin}},step:.006,side:2});
 /** The grouper: comes over like a curious dog, stands beside you, changes its shade and has to yawn. */

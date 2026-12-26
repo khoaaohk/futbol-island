@@ -38,8 +38,8 @@ const LEASH:Partial<Record<CastKind,number>>={turtle:18,dolphin:24,eagle:20,ange
 /** The most animals (of all sorts) that are awake at once, by quality. */
 export const AWAKE=[12,9,6] as const;
 const FISH={angel:{scale:.78,n:9},parrot:{scale:.98,n:11},clown:{scale:.36,n:6},lantern:{scale:.31,n:38}} as const;
-/** How large those of the third cast are that may be made smaller (`big`), as in life/. */
-const SIZE:Partial<Record<CastKind,number>>={manatee:1.42,sawfish:1.62};
+/** Those of the third cast that are not made in their own size (life/): how large in the sea. The small ones are a fifth larger here than in the book: on a phone they are seen from seven metres off. `big` goes on top. */
+const SIZE:Partial<Record<CastKind,number>>={manatee:1.42,sawfish:1.62,'blue-tang':.64,boxfish:1.2,'sea-dragon':1.14,'flying-fish':.76,'mantis-shrimp':1.34,'sea-slug':1.16};
 /** The colour of the sand a stingray hides in (linear). */
 const SAND:V3=[.70,.57,.37];
 /** The shapes by the names their makers ask for (`once`): made ahead, a patch a step, so that no picture on the island waits for a whole animal. */
@@ -61,7 +61,7 @@ export function createCast(o:CastHost){
    if(e.by==='rock'){const p=o.find('rock',x,z,9),q=o.free(p?p.x+1.5*p.s+.4:x,p?p.z+.5*p.s:z,1);at=[q.x,over(o.floor(q.x,q.z)),q.z];}
    lastAt=at;return second(e.kind,e,{...base,at,...scale(1)});}
   if(isThird(e.kind)){if(goal)at=goal;else if(e.by==='rock'){const p=o.find('rock',x,z,9),q=o.free(p?p.x+1.5*p.s+.9:x,p?p.z+.5*p.s:z,1.6);at=[q.x,over(o.floor(q.x,q.z)),q.z];}
-   lastAt=at;const rocks=lastRocks=[] as number[],clear=OFF[e.kind];hard(e,at,rocks);return third!.CREATE[e.kind]({...base,at,rocks,off,...(clear?{clear}:{}),...(e.big?{scale:e.big*(SIZE[e.kind]??1)}:{})});}
+   lastAt=at;const rocks=lastRocks=[] as number[],clear=OFF[e.kind];hard(e,at,rocks);return third!.CREATE[e.kind]({...base,at,rocks,off,...(clear?{clear}:{}),...(e.big||SIZE[e.kind]?{scale:(e.big??1)*(SIZE[e.kind]??1)}:{})});}
   if(goal)at=goal;lastAt=at;switch(e.kind){
    case'turtle':return createTurtle({...base,at,...scale(1.2)});case'dolphin':return createDolphins({...base,at});case'octopus':return createOctopus({...base,at,range:e.range??3.4,...scale(1.5)});
    case'jelly':{const n=Math.max(2,Math.round((e.n??6)*[1,.8,.5][tier])),w=e.wide??9,spots=Array.from({length:n},(_,i):JellySpot=>{const s=base.seed+i*3,X=x+(hash(s)-.5)*w,Z=z+(hash(s+1)-.5)*w;return [X,Math.min(-1.6,o.floor(X,Z)+(e.up??5)*.55+hash(s+2)*(e.tall??4)),Z,(.55+.75*hash(s+7))*(e.big??1),(Math.floor(hash(s+11)*3.99)) as 0|1|2|3];});o.shine(e.id,spots.map(q=>[q[0],q[1],q[2],JELLY_SHINE[q[4]].clone().multiplyScalar(.62)]));return createJellies({U,tier,spots,fine:3});}
