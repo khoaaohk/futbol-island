@@ -41,7 +41,7 @@ ok('no loops, timers, targets, audio contexts, pools or materials in the water c
  assert.match(town,/if\(waterTintUntil&&now>=waterTintUntil\)\{waterTintUntil=0;const tint=uiElement<HTMLElement>\('\[data-water-under\]'\);if\(tint\)\{tint\.hidden=true;/);
  // Decorative ripples obey the fishingLife-style gate (reduced / static ambience / governor slow / tier ≥ 2); splash rings never do.
  assert.match(town,/const waterFxOn=\(\)=>!\(reduced\|\|heat\.staticAmbience\|\|heat\.governor\.last\.state==='slow'\)&&heat\.tier<2;/);
- assert.match(town,/else if\(ev\.ripple>0&&!animalRides\.riding\/\* riding: the ride's own wake on the animal \*\/&&!\(waterProbe\.pond&&water\.state\.phase==='wade'\)\/\* the pond's own footstep splashes \(parkPond\.ts\) \*\/&&\(ev\.surfaced\|\|waterFxOn\(\)&&water\.state\.phase!=='swim'\)\)\{ballEffects\.ripple/);
+ assert.match(town,/else if\(ev\.ripple>0&&!animalRides\.riding\/\* riding: the ride's own wake on the animal \*\/&&!\(waterProbe\.pond&&water\.state\.phase==='wade'\)\/\* the pond's own footstep splashes \(parkPond\.ts\) \*\/&&\(ev\.surfaced\|\|waterFxOn\(\)&&water\.state\.phase!=='swim'\)\)\{if\(ev\.surfaced&&!waterProbe\.pond\)swimFx\.ring\(location\.x,location\.z,1\.5,1\.1,1\.1\);else ballEffects\.ripple/);
 });
 
 ok('treading water for 4 s with no input engages the 20 fps idle cap; input restores it; wading never caps',()=>{
