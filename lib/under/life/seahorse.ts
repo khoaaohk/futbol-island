@@ -1,6 +1,6 @@
 /** Seahorses holding on to a blade of sea grass: bony rings, a small crown, a tail that curls, a back fin that beats too fast to see. They sway with the water and turn their heads after you.
  *  Football idea: hold your position; stay anchored and let the game move round you. */
-import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,tube,wrap,type Life,type LifeOptions,type V3,once,len} from './kit';
+import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,square,tube,wrap,type Life,type LifeOptions,type V3,once,len} from './kit';
 /** y, z, half width, half depth: neck, chest, belly, and the tail curled forward round the grass. One unit tall. */
 const BODY=[[.905,-.050,.040,.040],[.84,-.075,.050,.055],[.76,-.080,.060,.070],[.66,-.050,.084,.102],[.55,-.005,.102,.132],[.45,.012,.094,.122],[.355,-.006,.066,.080],[.265,-.034,.046,.052],[.175,-.040,.036,.040],[.095,-.012,.030,.031],[.050,.040,.025,.025],[.056,.100,.021,.021],[.108,.128,.017,.017],[.150,.098,.013,.013],[.138,.058,.010,.010],[.108,.060,.004,.004]] as const;
 const HEAD=[[-.125,.010,.012,.012,1,.905],[-.10,.036,.045,.050,1,.905],[-.045,.054,.062,.064,1,.908],[.015,.056,.060,.058,1,.904],[.070,.042,.040,.044,1,.893],[.115,.025,.023,.028,1,.880],[.175,.019,.018,.020,1,.868],[.245,.019,.019,.020,1,.857],[.285,.026,.025,.024,1,.852],[.302,.019,.017,.017,1,.851],[.304,.002,.002,.002,1,.851]] as const;
@@ -11,7 +11,7 @@ export function seahorseModel(){
   tube(3,[[.955,-.050,.026,.026],[.985,-.056,.014,.014],[1.015,-.060,.026,.026],[1.030,-.062,.034,.034],[1.022,-.061,.004,.004]],[0,1,2,3,4],10,undefined,0,{to:[0,.95,-.05],wob:(u,a)=>1+(u>1.5?.30:0)*Math.cos(a*5)}),
   leaf(4,[[0,.600,-.145],[0,.520,-.125],[0,.440,-.100]],[[0,.660,-.255],[0,.540,-.275],[0,.415,-.220]],8,2,1),
   ...both((_s,m)=>leaf(5,([[.045,.895,-.075],[.048,.870,-.082],[.046,.845,-.080]] as V3[]).map(m),([[.085,.915,-.135],[.098,.868,-.150],[.082,.822,-.135]] as V3[]).map(m),4,1,1)),
-  ...both(s=>ball(1,[.043*s,.918,.010],[.024,.027,.027],4,8,1,[.04*s,.91,.01])),...both(s=>ball(2,[.053*s,.919,.013],[.018,.021,.021],5,9,0,[.04*s,.91,.01])),
+  ...both(s=>ball(1,[.043*s,.918,.010],[.024,.027,.027],4,8,1,[.04*s,.91,.01])),...both(s=>square(ball(2,[.053*s,.919,.013],[.018,.021,.021],5,9,0,[.04*s,.91,.01]))),
   grass(0,.088,1.15,.5),grass(-.03,.115,.82,-1),grass(.035,.120,.66,1.2)]);}
 const POSE=/* glsl */`
 // iA: seed, head turn, head nod, how far up the blade. iB: colour, flutter

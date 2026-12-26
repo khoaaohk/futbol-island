@@ -49,7 +49,7 @@ export type SharkKind=keyof typeof KIND;
 export type SharkOptions=LifeOptions&{kind:SharkKind;/** Half size of the round they swim (m). */range?:number};
 export function createSharks(o:SharkOptions):Life{
  const k_=KIND[o.kind],tier=o.tier??0,n=o.n??k_.n[tier],at=o.at??[0,-5,0],R=o.range??k_.R,size=(o.scale??1)*k_.size,floor=o.floor??(()=>-1e3),seed=o.seed??1,turnTo=hash(seed*1.9)<.5?1:-1;
- const h=herd({name:o.kind,built:once(o.kind,k_.model),material:lifeMaterial(o.U,{name:'sharks',pose:POSE,paint:PAINT,head:'uniform float uSkin;',uniforms:{uSkin:{value:k_.skin}},step:.007}),n,U:o.U,tier,r:1.1*size,from:12,to:18}),P=h.P,near_=k_.keep*.55,wide=1.2*size;
+ const h=herd({name:o.kind,built:once(o.kind,k_.model),material:lifeMaterial(o.U,{name:'sharks',pose:POSE,paint:PAINT,head:'uniform float uSkin;',uniforms:{uSkin:{value:k_.skin}},step:.007}),n,U:o.U,floor:o.floor,tier,r:1.1*size,from:12,to:18}),P=h.P,near_=k_.keep*.55,wide=1.2*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed)*6.283-turnTo*i*.30;return {m:wake(mover(at[0]+Math.cos(a)*R,at[1]-i*.5,at[2]+Math.sin(a)*R*.82,-a+(turnTo>0?0:Math.PI)),floor,.8*size),a,q:i*2.1,amp:.7,look:0,nod:0,s:seed+i*2.3};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);

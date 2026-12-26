@@ -404,7 +404,7 @@ Our comparison: An anglerfish shows you one thing and does another. So does a go
 
 Our tip: Show the ball, wait until the defender comes for it, and then take it away.
 
-### Orca (`orca`): not in the sea yet
+### Orca (`orca`)
 
 The animal:
 - The orca is the largest dolphin of all. Orcas live in groups called pods, and they work as a team to catch their food. [NOAA Fisheries](https://www.fisheries.noaa.gov/species/killer-whale)
@@ -415,7 +415,7 @@ Football, "The orca of Nagoya":
 
 Our tip: Hunt the ball as a pod. One goes to the player who has it, and the others close the ways out.
 
-### Manatee (`manatee`): not in the sea yet
+### Manatee (`manatee`)
 
 The animal:
 - A manatee eats plants for up to eight hours a day. That wears its teeth down, so new ones keep moving up from the back. It is related to the elephant. [Wikipedia](https://en.wikipedia.org/wiki/West_Indian_manatee)
@@ -426,7 +426,7 @@ Football, "Marta and her 17 goals":
 
 Our tip: Be as calm as a manatee. When nobody is near you, you have time to look up with the ball.
 
-### Sea lion (`sea-lion`): not in the sea yet
+### Sea lion (`sea-lion`)
 
 The animal:
 - Sea lions are playful and clever, and the males bark like dogs. You can see their ears, two small flaps. [NOAA Fisheries](https://www.fisheries.noaa.gov/species/california-sea-lion)
@@ -439,7 +439,7 @@ Our comparison: This trick looks as if a sea lion had taught it.
 
 Our tip: Juggle with your foot, your thigh and your head. How many touches can you do?
 
-### Flying fish (`flying-fish`): not in the sea yet
+### Flying fish (`flying-fish`)
 
 The animal:
 - A flying fish shoots out of the water and glides on its wide fins. Most flights are about 50 metres long. The longest one on film lasted 45 seconds. [Wikipedia](https://en.wikipedia.org/wiki/Flying_fish)
@@ -450,7 +450,7 @@ Football, "An own goal on purpose":
 
 Our tip: Time your jump. Take off just before the ball is there, and the header is yours.
 
-### Tuna (`tuna`): not in the sea yet
+### Tuna (`tuna`)
 
 The animal:
 - The yellowfin tuna has two long yellow fins, curved like sickles. Unlike most fish it has warm blood. When it swims fast, its fins fold away into grooves. It even catches flying fish. [Wikipedia](https://en.wikipedia.org/wiki/Yellowfin_tuna)
@@ -461,7 +461,7 @@ Football, "The Tuna Fishers":
 
 Our tip: Pass, and swim on at once. Whoever stands still after a pass is easy to mark.
 
-### Grouper (`grouper`): not in the sea yet
+### Grouper (`grouper`)
 
 The animal:
 - When a grouper opens its mouth, its prey is sucked in. [Wikipedia](https://en.wikipedia.org/wiki/Grouper)
@@ -474,7 +474,7 @@ Our comparison: A grouper and an eel hunt as a pair. So did two famous strikers.
 
 Our tip: Pass to a teammate, run past the defender, and ask for the ball back.
 
-### Blue tang (`blue-tang`): not in the sea yet
+### Blue tang (`blue-tang`)
 
 The animal:
 - The blue tang is a surgeonfish. On each side of its tail it has a sharp spine, like a surgeon’s knife. At night its blue gets a little paler. [Wikipedia](https://en.wikipedia.org/wiki/Paracanthurus)
@@ -486,7 +486,7 @@ Our comparison: A surgeon is a doctor who operates. One striker wants to be one.
 
 Our tip: Learn something new every week: a turn, a trick, a pass with your weaker foot.
 
-### Boxfish (`boxfish`): not in the sea yet
+### Boxfish (`boxfish`)
 
 The animal:
 - The yellow boxfish really is a box: hard armour covers its head and its body. Young ones are bright yellow with black spots. In danger it lets out a poison. [Wikipedia](https://en.wikipedia.org/wiki/Yellow_boxfish)
@@ -498,7 +498,7 @@ Our comparison: Football has a box, too.
 
 Our tip: In the box you have little time. Shoot early, and aim for a corner of the goal.
 
-### Trumpetfish (`trumpetfish`): not in the sea yet
+### Trumpetfish (`trumpetfish`)
 
 The animal:
 - A trumpetfish stands upright in the water, so it looks like a part of the coral. Or it swims along with big fish that eat plants, until it is close to its prey. [Wikipedia](https://en.wikipedia.org/wiki/Aulostomus_maculatus)
@@ -508,7 +508,7 @@ Football, "The sound of 2010":
 
 Our tip: Let your team hear you. Call “Mine!” or “Time!”, short and loud.
 
-### Sea dragon (`sea-dragon`): not in the sea yet
+### Sea dragon (`sea-dragon`)
 
 The animal:
 - The leafy seadragon lives off the south and west of Australia. With its leaves of skin it looks like seaweed. The father carries the eggs, up to 250, on his tail. [Wikipedia](https://en.wikipedia.org/wiki/Leafy_seadragon)
@@ -518,7 +518,7 @@ Football, "The red dragon":
 
 Our tip: Be hard to see. Start behind the defender’s back, and then run into the free space.
 
-### Tiger shark (`tiger-shark`): not in the sea yet
+### Tiger shark (`tiger-shark`)
 
 The animal:
 - A young tiger shark has dark stripes, and they fade when it grows up. It hunts alone, mostly at night, and it eats almost anything. A big one is over five metres long. [Wikipedia](https://en.wikipedia.org/wiki/Tiger_shark)
@@ -528,7 +528,7 @@ Football, "The Bengal Tigresses":
 
 Our tip: Be hungry for the second ball. Follow every shot, because the keeper may drop it.
 
-### Sawfish (`sawfish`): not in the sea yet
+### Sawfish (`sawfish`)
 
 The animal:
 - A sawfish is a ray, and it can grow six metres long. Its saw feels the weak electricity that other animals give off. All five kinds are in great danger of dying out. [Wikipedia](https://en.wikipedia.org/wiki/Sawfish)
@@ -538,7 +538,7 @@ Football, "A slice for every goal":
 
 Our tip: Cut inside. Run along the line, turn sharply to the middle, and shoot.
 
-### Giant squid (`giant-squid`): not in the sea yet
+### Giant squid (`giant-squid`)
 
 The animal:
 - The giant squid has eight arms and two long tentacles. Its eyes are up to 27 centimetres wide. Only in 2004 was a living one photographed at home in the deep. [Wikipedia](https://en.wikipedia.org/wiki/Giant_squid)
@@ -550,7 +550,7 @@ Our comparison: A football is about 22 centimetres wide. The eye of a giant squi
 
 Our tip: Make big eyes. Watch the ball until your foot touches it.
 
-### Dumbo octopus (`dumbo`): not in the sea yet
+### Dumbo octopus (`dumbo`)
 
 The animal:
 - Its name comes from Dumbo, the elephant with the big ears. The two fins on its head look just like them, and it swims with them. No other octopus lives so deep. [Wikipedia](https://en.wikipedia.org/wiki/Grimpoteuthis)
@@ -561,7 +561,7 @@ Football, "The Elephants":
 
 Our tip: A bad match is over when the whistle blows. The next one starts at 0-0.
 
-### Mantis shrimp (`mantis-shrimp`): not in the sea yet
+### Mantis shrimp (`mantis-shrimp`)
 
 The animal:
 - A mantis shrimp hits with two clubs, and they are as fast as a car: more than 80 kilometres an hour. So it cracks the shells of crabs and snails. [Wikipedia](https://en.wikipedia.org/wiki/Mantis_shrimp)
@@ -572,7 +572,7 @@ Football, "The country of shrimps":
 
 Our tip: A short, quick swing of the leg is enough. Then the keeper sees the shot too late.
 
-### Hermit crab (`hermit-crab`): not in the sea yet
+### Hermit crab (`hermit-crab`)
 
 The animal:
 - The back of a hermit crab is soft, so it lives in an empty snail shell. When it grows, it needs a bigger one. Sometimes many of them stand in a row and all swap shells. [Wikipedia](https://en.wikipedia.org/wiki/Hermit_crab)
@@ -585,7 +585,7 @@ Our comparison: A hermit crab moves into a new shell. A footballer moves to a ne
 
 Our tip: Try another position now and then. You will understand your teammates better.
 
-### Sea slug (`sea-slug`): not in the sea yet
+### Sea slug (`sea-slug`)
 
 The animal:
 - There are about 3,000 kinds of these sea slugs, in wonderful colours. When they are grown up, they have no shell. Some take the stings of what they eat and use them themselves. [Wikipedia](https://en.wikipedia.org/wiki/Nudibranch)
@@ -595,7 +595,7 @@ Football, "The brightest shirts":
 
 Our tip: Play in your own style. Be brave, and try the trick you have practised.
 
-### Giant clam (`giant-clam`): not in the sea yet
+### Giant clam (`giant-clam`)
 
 The animal:
 - A giant clam can weigh more than 200 kilos and live for more than 100 years. A grown one never moves away. By day it opens, so that the sun shines on the tiny algae that feed it. [Wikipedia](https://en.wikipedia.org/wiki/Giant_clam)
@@ -608,7 +608,7 @@ Our comparison: This team shut its goal better than a giant clam shuts its shell
 
 Our tip: Goalkeepers, come out a few steps. Then the goal looks small to the striker.
 
-### Sea urchin (`sea-urchin`): not in the sea yet
+### Sea urchin (`sea-urchin`)
 
 The animal:
 - A sea urchin is a ball full of spines, and it walks on hundreds of tiny tube feet. It eats mostly algae. There are about 950 kinds. [Wikipedia](https://en.wikipedia.org/wiki/Sea_urchin)
@@ -620,7 +620,7 @@ Our comparison: Spines under your feet? Football has them, too: the studs.
 
 Our tip: Check your boots before you play: the right studs for the grass, and both laces tied.
 
-### Oarfish (`oarfish`): not in the sea yet
+### Oarfish (`oarfish`)
 
 The animal:
 - The giant oarfish is the longest bony fish in the world, seven to eight metres and perhaps more. Sometimes it swims upright. Another name for it is king of herrings. [Wikipedia](https://en.wikipedia.org/wiki/Giant_oarfish)

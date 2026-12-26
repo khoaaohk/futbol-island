@@ -76,7 +76,7 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'blue',pose:POSE,
 /** Barracuda: they hang in the water, all with the same heading; on one signal they turn and shoot off together, a wave through the school. */
 export function createBarracuda(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[11,8,5][tier],at=o.at??[0,-5,0],R=o.range??9,size=o.scale??1.3,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'barracuda',built:once('barracuda',barracudaModel),material:look(o,0),n,U:o.U,tier,r:.65*size,from:7,to:11,see:46}),P=h.P;
+ const h=herd({name:'barracuda',built:once('barracuda',barracudaModel),material:look(o,0),n,U:o.U,floor:o.floor,tier,r:.65*size,from:7,to:11,see:46}),P=h.P;
  // the school: middle, heading, speed; each fish: its place in it (x y z), its own heading, beat, roll, offset aside (x y z), when the turn reaches it, its size, the floor under it. Numbers are worked out here and not handed to small helpers: that would throw some away in every picture
  const N=12,F=new Float32Array(n*N);let yaw=hash(seed)*6.283,to=yaw,/* how the school lies: each turns where it is, the whole comes round slowly after */lay=yaw,since=9,rest=5,speed=.3,lastD=99,ask=0;const m={x:at[0]+R*.6,y:at[1],z:at[2],yaw,fx:1e9,fz:0,fy:-1e3};
  for(let i=0;i<n;i++){const j=i*N,a=i*2.39996+seed,v=1-2*(i+.5)/n,r=Math.sqrt(1-v*v),c=.55+.45*hash(i*1.7+seed);F[j]=Math.cos(a)*r*2.5*c;F[j+1]=v*1.05*c;F[j+2]=Math.sin(a)*r*2.0*c;F[j+3]=yaw;F[j+4]=i*1.3;F[j+9]=.16+.085*(F[j+2]+2)+.10*hash(i+seed);F[j+10]=size*(.80+.36*hash(i*3.1+seed));F[j+11]=floor(m.x+F[j]*Math.cos(yaw)+F[j+2]*Math.sin(yaw),m.z+F[j+2]*Math.cos(yaw)-F[j]*Math.sin(yaw));h.iA[i*4+3]=hash(i*5.3+seed);}
@@ -102,7 +102,7 @@ export function createBarracuda(o:LifeOptions&{range?:number}):Life{
 /** The sailfish: long loops at a walk, then a streak past you, then the sail goes up and it brakes. */
 export function createSailfish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-5,0],R=o.range??22,size=o.scale??1.2,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'sailfish',built:once('sailfish',sailfishModel),material:look(o,1),n,U:o.U,tier,r:1.25*size,from:12,to:18}),P=h.P;
+ const h=herd({name:'sailfish',built:once('sailfish',sailfishModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:1.25*size,from:12,to:18}),P=h.P;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*R,at[1]-i*.8,at[2]+Math.sin(a)*R*.8,-a),floor,1.3),a,q:i*2,amp:.6,sail:.2,mood:0,left:3+i*2+hash(seed)*4,s:seed+i*3.7};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all)if(c.mood===0)c.left=Math.min(c.left,.3);},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
@@ -118,7 +118,7 @@ export function createSailfish(o:LifeOptions&{range?:number}):Life{
 /** The sunfish: it rows along slowly, comes up to the light and lies down on its side for a while. */
 export function createSunfish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-5,0],R=o.range??8,size=o.scale??1.4,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'sunfish',built:once('sunfish',sunfishModel),material:look(o,2),n,U:o.U,tier,r:1.05*size,from:11,to:17}),P=h.P;
+ const h=herd({name:'sunfish',built:once('sunfish',sunfishModel),material:look(o,2),n,U:o.U,floor:o.floor,tier,r:1.05*size,from:11,to:17}),P=h.P;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*R,at[1]-i*.7,at[2]+Math.sin(a)*R*.8,-a),floor,1.4*size),a,q:i*1.7,amp:.8,lie:0,sun:18+hash(seed+i)*14,s:seed+i*2.9};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
