@@ -51,7 +51,7 @@ export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},
   /** The manta: nose up and out of the water. false = too slow, or too deep for it. */
   leap():boolean{if(s.wing<.9||s.air||s.speed<MANTA.leap||s.y<-9||place.mayLeap&&!place.mayLeap())return false;rising=1.6;return true;},
   /** While something else carries you. */
-  still(){mine=0;trick=null;rising=0;plunge=nod=0;heave=back=0;s.air=false;s.spin=s.loop=0;s.boost=0;s.kx=s.ky=s.kz=0;},
+  still(){mine=0;trick=null;rising=0;plunge=nod=0;heave=back=0;s.air=false;s.spin=s.loop=0;s.boost=0;/* (what a bump gives you, kx ky kz, belongs to whatever you ride: the hulls spend it, drive.ts) */},
   /** Fast = small steps, so nothing is jumped over. */
   step(dt:number,i:SwimInput){dt=Math.min(dt,.1);const n=Math.max(1,Math.ceil(dt*s.speed/.2));for(let k=0;k<n;k++)this.one(dt/n,i);return s;},
   one(dt:number,i:SwimInput){s.time+=dt;mine=Math.min(1,mine+dt/2);if(nod>0){const q=Math.min(1,dt/nod);nod-=dt;s.pitch+=(-.7-s.pitch)*q;s.speed+=(Math.max(2.2,s.speed)-s.speed)*q;}const M=MANTA,G=s.wing,m=(a:number,c:number)=>a+(c-a)*G,rush=!!i.boost&&G>.5,up=Math.max(-1,Math.min(1,i.rise??0));let th=rush||rising>0?1:onward(i);if(plunge>0){plunge-=dt;if(up>0||G>.5||s.lifting||s.y<-LIFT.plunge||s.y-place.floor(s.x,s.z)<1.15)plunge=0;}const sink=plunge>0,go=th>.02;s.boost=ease(s.boost,rush?1:0,rush?6:1.7,dt);if(s.boost<.001)s.boost=0;
