@@ -143,7 +143,7 @@ export type LifeMaterial=ReturnType<typeof lifeMaterial>;
 
 /** What a bump does to the animals of a herd: bump.ts writes the blow, `place` carries it out, the mind reads `hit` (0 nothing .. 1 the height of its answer) and `news` (1 = hit just now; it sets it back).
  *  A row each: 0..2 moved aside by (m) | 3..5 that fast (m/s) | 6 when it was hit (uTime) | 7 how hard 0..1 | 8 to which of its sides it was pushed (its left = 1) | 9 along its nose (forwards = 1) | 10 when it was moved last | 11 when it was last touched | 12..14 which way it was pushed (in the sea) | 15..18 where its middle was when it was last near you, and when */
-export const ROW=19;
+export const ROW=20;
 /** How a kind shakes: seconds its answer takes; whole turns about its long axis; rocking, turned aside, nose up and down (rad); soft as jelly 0..1; `floor`: it stands there and is never lifted, `fixed`: nor moved, `bend`: rooted, it leans aside (its own mind reads how far, rows 0..2). */
 export type Shake={last:number;spin:number;rock:number;veer:number;nod:number;soft:number;floor:boolean;fixed:boolean;bend:boolean};
 export type Knock={n:number;row:Float32Array;hit:Float32Array;news:Uint8Array;live:Uint8Array;way:Shake;/** Less motion: it is moved and answers, it does not tumble. */calm:boolean;/** What it does then (act.ts): how its kind is, a row of numbers each, the stones round it, whether anybody ever did, the middle of its round. */trait:Trait|null;act:Float64Array;stones:Float64Array;acts:boolean;home:readonly number[]|null;/** The great ones write their beat here (rad): so a fluke is solid where it is drawn. */beat:Float32Array};
