@@ -347,7 +347,7 @@ export function installLoadWarm(renderer:object,on=lagOn('loadwarm')):LoadWarm|n
 /** Town's main island render (around warmQ.frameStart / frameEnd): `lw:late` in the first 2 s of play and the background tier-B tick. */
 const frameAt=new WeakMap<object,number>();
 /** `calm`: 0 = as before, 1 = one program at a time, 2 = none (the first seconds after control; an approach at speed still counts). */
-export function loadWarmFrameStart(renderer:object,still?:boolean,pos?:{x:number;y:number;z:number},flags=0,speed=0,calm=0){const lw=registry.get(renderer);if(!lw)return;try{const t=performance.now(),p=frameAt.get(lw);frameAt.set(lw,t);if(lw.stats.holdMs>=0&&lw.pending())lw.tick('play',p===undefined?undefined:t-p,still,calm);if(pos&&lw.stats.holdMs>=0&&(calm<2||speed>LW_CALM_SPEED))lw.where(pos,flags,speed,p===undefined?undefined:t-p);lw.frameStart();}catch{}}
+export function loadWarmFrameStart(renderer:object,still?:boolean,pos?:{x:number;y:number;z:number},flags=0,speed=0,calm=0){const lw=registry.get(renderer);if(!lw)return;try{const t=performance.now(),p=frameAt.get(lw);frameAt.set(lw,t);if(lw.stats.holdMs>=0&&lw.pending())lw.tick('play',p===undefined?undefined:t-p,still,calm);if(pos&&lw.stats.holdMs>=0&&(calm!==2||speed>LW_CALM_SPEED)/* 3 = a first draw waits for the driver: no background program, but what the player comes near goes on */)lw.where(pos,flags,speed,p===undefined?undefined:t-p);lw.frameStart();}catch{}}
 /**
  * round 2 (=3, item 3): map travel to (x, z). The trim parks a place's programs until the player is within WT_NEAR_M; map travel
  * arrives at once (13 Pro Max push 14: the first stadium arrival linked 3-12 programs, 0.8-1.6 s of freezes in 3 of 5 trim runs). The

@@ -114,7 +114,7 @@ ok('calm-start (Dec 26 2026): =3 with lag_calm: a card that waited its whole cap
 });
 ok('wiring: Town passes the player place + mode flags only with the switch; the beacon keeps wt lines late (72 chars)',()=>{
  const t=src('components/Town.tsx');assert.match(t,/const wtOn=!!lwH&&!!warmTrim\(\);/);
- assert.match(t,/loadWarmFrameStart\(renderer,warmSpeed<\.2,wtOn\?player\.root\.position:undefined,wtF,warmSpeed,conductor\.on\?conductor\.quiet\|\|conductor\.drawing\?2:1:0\);/);
+ assert.match(t,/loadWarmFrameStart\(renderer,warmSpeed<\.2,wtOn\?player\.root\.position:undefined,wtF,warmSpeed,conductor\.on\?conductor\.quiet\?2:conductor\.drawing\?3:1:0\);/);
  assert.match(t,/const wtF=wtOn\?\(water\.inWater\?WT_SWIM:0\)\|/);
  const b=src('lib/loadBeacon.ts');assert.match(b,/\|cj\|wt[|)]/);assert.match(b,/\(pb\|sharp\|fl\|warm\|wt[|)]/);
  assert.match(src('lib/graphics/loadWarm.ts'),/const it=qA\.shift\(\)\?\?\(poTierAOnly\(\)\?undefined:nextB\(\)\);/);

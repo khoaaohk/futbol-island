@@ -483,9 +483,10 @@ function createRuntime(){
   mountButton();
   {const pb=document.querySelector<HTMLElement>('[data-party-open] [data-public-badge]');if(pb){const n=+(pb.parentElement?.dataset.publicCount||0),t='"'+(n>30?'30+':n)+'"';if(pb.style.getPropertyValue('--fi-cv-n')!==t)pb.style.setProperty('--fi-cv-n',t);}}
   // CAM-P0d: the ball marker sits above the thumb stick's top (phone) or 24 px up (desktop)
-  {const j=document.querySelector('.touch-controls .joystick')?.getBoundingClientRect();document.documentElement.style.setProperty('--fi-cv-ball-b',(j&&j.height?Math.max(24,Math.round(innerHeight-j.top+10)):24)+'px');}
+  const j=document.querySelector('.touch-controls .joystick')?.getBoundingClientRect(),ballB=(j&&j.height?Math.max(24,Math.round(innerHeight-j.top+10)):24)+'px';/* set below: a write between two reads makes the page lay out twice */
   // tags: the safe area under the HUD rows (the top buttons, the coins bar, the talk pill) and above the bottom controls
   let top=60;for(const el of document.querySelectorAll('nav[data-hud-triggers],[data-job-wallet],.hud-stack'))top=Math.max(top,el.getBoundingClientRect().bottom);
+   {const st=document.documentElement.style;if(st.getPropertyValue('--fi-cv-ball-b')!==ballB)st.setProperty('--fi-cv-ball-b',ballB);}
   tagState.top=Math.min(innerHeight*.3,top+8);tagState.bottom=phone?(innerWidth>innerHeight?TAG.bottomLand:TAG.bottomPhone):TAG.bottom;
   // the townsfolk (their name tags carry userData.npcId; the tag's parent is the townsperson) and the sprites' class for the tag hook:
   // one scene walk every 4 s (switch on only; townsfolk far away arrive after the first frames)

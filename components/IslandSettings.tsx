@@ -114,7 +114,7 @@ export default function IslandSettings({voiceEnabled,onVoiceChange,coachVoice,on
   const picks=usePendingPicks();
   useEffect(()=>{if(new URLSearchParams(location.search).get('panel')==='about'){setTab('about');onOpenChange(true);}},[]);
   const body=useRef<HTMLDivElement>(null);
-  useEffect(()=>{if(body.current)body.current.scrollTop=0;close.current?.focus({preventScroll:true});},[tab]);
+  useEffect(()=>{if(!open)return;/* closed: opening does both (below); here it cost a layout of the whole page when the HUD came */if(body.current)body.current.scrollTop=0;close.current?.focus({preventScroll:true});},[tab]);// eslint-disable-line react-hooks/exhaustive-deps
   const dialog=useRef<HTMLDialogElement>(null),close=useRef<HTMLButtonElement>(null),restoreFocus=useRef<HTMLElement|null>(null);
   useEffect(()=>{
     const element=dialog.current;if(!element)return;
