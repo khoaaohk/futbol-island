@@ -88,11 +88,11 @@ export function buildDivePreview(spot:DiveSpot,bedAt?:(x:number,z:number)=>numbe
  const KELP=new T.Color(SHOAL_KELP_TOP),TURF=new T.Color(PITCH_TURF).lerp(TEAL,DIVE_PREVIEW_MUTE.turfMute),comic=comicOn(),hues=spot.theme.coral.map((h,i)=>comic?sea(comicCoral(new T.Color(h))).lerp(TEAL,.12)/* comic look: the reef kit's palette, round shading below */:previewCoralColor(spot,i).lerp(TEAL,DIVE_PREVIEW_MUTE.coral)),rocks=ROCK.map((c,i)=>REEF_ON.m?new T.Color(i%2?'#a893b4':'#bd98a4')/* the new sea's stones: rose and violet grey, a teal one glowed */:comic?comicRock(c).lerp(TEAL,.15):c.clone().lerp(TEAL,DIVE_PREVIEW_MUTE.rock));
  const push=(x:number,y:number,z:number,c:T.Color)=>{P.push(x,y,z);C.push(c.r,c.g,c.b);};
  // 1. The sand shelf: a polar grid bent to the blob, out to `reach` × the outline, painted with the layout.
- const {rings,segs,reach}=DIVE_PREVIEW,V:{x:number;y:number;z:number;c:T.Color}[][]=[];
+ const wet=REEF_ON.m?0:1/* the new sea's light makes the depth (reefTropical.ts SHOAL_F): painted on as well it was a dark field with an edge */,{rings,segs,reach}=DIVE_PREVIEW,V:{x:number;y:number;z:number;c:T.Color}[][]=[];
  for(let r=0;r<=rings;r++){const row:typeof V[number]=[];const t=r/rings*reach,sd=shoalD(t);
   for(let s=0;s<(r?segs:1);s++){const a=s/segs*Math.PI*2,R=diveBlobR(spot,a)*t,x=spot.x+Math.cos(a)*R,z=spot.z+Math.sin(a)*R,dp=depthAt(x,z,t),[rx,rz]=toRoom(x,z);
    const n=sm(.3,.75,clearWinNoise(x,z,.21,.47,spot.blob)*.6+clearWinNoise(x,z,.09,.33,spot.blob+3)*.5)*.85+.15*diveRipple(x*.6,z*.6),m=diveCrestMask(rx,rz,spot.floor),cv=diveLayoutCover(L,rx,rz),inside=1-sm(.95,1.1,t);
-   col.setRGB(.72+.14*n,.68+.14*n,.52+.14*n).lerp(TEAL,sm(1.5,9,sd)*.75*(1-.4*m)).lerp(DEEP,sm(9,24,sd));
+   col.setRGB(.72+.14*n,.68+.14*n,.52+.14*n).lerp(TEAL,sm(1.5,9,sd)*.75*(1-.4*m)*wet).lerp(DEEP,sm(9,24,sd)*wet);
    col.lerp(LANE,cv.lane*.4*inside);if(cv.hue>=0)col.lerp(hues[cv.hue],cv.coral*.6*inside);col.lerp(GRASS[0],cv.grass*.5*inside).lerp(KELP,cv.kelp*.45*inside).lerp(TURF,cv.turf*DIVE_PREVIEW_MUTE.turf*inside);
    row.push({x,y:UNDER_SURFACE_Y-dp,z,c:col.clone()});}
   V.push(row);}
@@ -101,7 +101,7 @@ export function buildDivePreview(spot:DiveSpot,bedAt?:(x:number,z:number)=>numbe
  // sky's clear colour showed through the water as a warm khaki band beyond the far edge. Two more rings sink into the deep
  // (DIVE_PREVIEW.skirt × the outline, skirtDepth m), deep teal, so every ray through the fringe ends on dark sea floor.
  DIVE_PREVIEW.skirt.forEach((t,j)=>{const row:typeof V[number]=[];for(let s=0;s<segs;s++){const a=s/segs*Math.PI*2,R=diveBlobR(spot,a)*t,x=spot.x+Math.cos(a)*R,z=spot.z+Math.sin(a)*R;
-  const b=bedAt?bedAt(x,z):Infinity,dp=Math.max(DIVE_PREVIEW.skirtDepth[j],Number.isFinite(b)?b+.4:0);row.push({x,y:UNDER_SURFACE_Y-dp,z,c:DEEP.clone().multiplyScalar(.8-.15*j)});}V.push(row);});
+  const b=bedAt?bedAt(x,z):Infinity,dp=Math.max(DIVE_PREVIEW.skirtDepth[j],Number.isFinite(b)?b+.4:0);row.push({x,y:UNDER_SURFACE_Y-dp,z,c:wet?DEEP.clone().multiplyScalar(.8-.15*j):new T.Color(.79,.75,.59)});}V.push(row);});
  const vtx=(v:{x:number;y:number;z:number;c:T.Color})=>push(v.x,v.y,v.z,v.c);
  for(let r=1;r<V.length;r++)for(let s=0;s<segs;s++){const s1=(s+1)%segs,a=V[r][s],b=V[r][s1];
   if(r===1){vtx(V[0][0]);vtx(b);vtx(a);continue;}const c=V[r-1][s],d=V[r-1][s1];vtx(c);vtx(d);vtx(a);vtx(d);vtx(b);vtx(a);}

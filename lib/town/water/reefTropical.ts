@@ -133,19 +133,20 @@ float dusk(){float c=uSf[12].x;return c*2.*(1.-smoothstep(.54,.68,c));} float DK
 float net(vec2 p){if(uWaterDetail<.5)return .12;vec2 q=p*.27;float t=uWaterTime,g=texture2D(uFroth,vec2(q.y,-q.x)*.43+t*vec2(-.010,.012)).g,a=texture2D(uFroth,q+(g-.5)*vec2(.16,-.12)+t*vec2(.012,.008)).a;return smoothstep(.36,.72,a)*(.55+.7*g);}
 /** What h metres of clear water leave of a colour, and the sea's own light in it. */
 vec3 under(vec3 c,vec3 p,float h){vec3 v=normalize(cameraPosition-p);float L=h*(1.+.5*(1.-clamp(v.y*1.4,0.,1.)));vec3 k=exp(-mix(vec3(.26,.050,.030),vec3(.15,.062,.040),DK)*L);return c*k+mix(uSf[2],uSf[1],smoothstep(1.5,6.,h))*(1.-k)*mix(vec3(.75,.95,1.25),vec3(1.,.95,1.1),DK);}
+vec3 sandAt(float h){return mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*(vec3(1.10,1.,.90)+DK*vec3(.24,-.02,.14)),.7*smoothstep(.2,2.,h));}
+/** The bare floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): d, k = metres offshore, even and uneven, y = by day, from the air. */
+vec3 seaOver(vec3 col,float c,float on,float h,float d,float k,float y){return mix(col,mix(uSf[21],uSf[2],min(d*.04,1.)),max(max(smoothstep(5.,24.,k)*.92,y-on),(.66-.45*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));}
 vec3 lamp(vec3 alb,vec3 n,float n2,float ao){float s=dot(n,normalize(uSf[11]+vec3(0.,.75,0.))),b=smoothstep(-.35,.95,s);
  vec3 amb=mix(uSf[1]*.32+.05,uSf[10]*.50,n.y*.5+.5);float w=DK;return alb*(amb*ao*mix(vec3(1.),vec3(1.55,1.12,1.12),w)+uSf[6]*uSf[10]*(b*(.50+n2*1.1))*mix(ao,1.,.4)*mix(vec3(1.),vec3(1.60,1.44,1.95),w));}
 `;
-const BED_V=(floor:number)=>/* glsl */`
-uniform sampler2D uIsleTex;uniform vec4 uIsleBox;uniform float uIsle;uniform vec3 uSf[23];varying vec3 vP;/** by day, from the air: the light net goes, the sea's own colour comes */varying vec2 vD;
-vec4 isle(vec2 xz){vec2 uv=(xz-uIsleBox.xy)/uIsleBox.zw;vec4 s=texture2D(uIsleTex,clamp(uv,0.,1.));return mix(vec4(40.,.5,.5,1.),s,uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));}
-void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;if(position.y>-.01)p.y-=.05+${floor.toFixed(2)}*(1.-exp(-max(isle(p.xz).r,0.)/3.4));vP=p;{float far=distance(cameraPosition,p),day=1.-min(uSf[12].x*2.,1.);vD=vec2(1.-.9*day*smoothstep(9.,26.,far),day*(.22+.40*smoothstep(8.,40.,far))*clamp((RYV-p.y)*1.2,0.,1.));}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace(/RYV/g,`(${UW_SURFACE.toFixed(3)})`);
+const ISLE='uniform sampler2D uIsleTex;uniform vec4 uIsleBox;uniform float uIsle;uniform vec3 uSf[23];varying vec3 vP;/** by day, from the air: the light net goes, the sea\'s own colour comes */varying vec2 vD;\nvec4 isle(vec2 xz){vec2 uv=(xz-uIsleBox.xy)/uIsleBox.zw;vec4 s=texture2D(uIsleTex,clamp(uv,0.,1.));return mix(vec4(40.,.5,.5,1.),s,uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));}\n',VEIL=`{float far=distance(cameraPosition,p),day=1.-min(uSf[12].x*2.,1.);vD=vec2(1.-.9*day*smoothstep(9.,26.,far),day*(.22+.40*smoothstep(8.,40.,far))*clamp((RYV-p.y)*1.2,0.,1.));}`.replace(/RYV/g,`(${UW_SURFACE.toFixed(3)})`),DEEP=(floor:number)=>`(.05+${floor.toFixed(2)}*(1.-exp(-max(f.r,0.)/3.4)))`;
+const BED_V=(floor:number)=>ISLE+/* glsl */`void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;if(position.y>-.01){vec4 f=isle(p.xz);p.y-=${DEEP(floor)};}vP=p;${VEIL}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
 const BED_F=(floor:number)=>LIGHT+REEF_WIN_GLSL+/* glsl */`
 uniform sampler2D uIsleTex,uReefMap,uSkin;uniform vec4 uIsleBox;uniform vec2 uReefAt;uniform float uIsle;varying vec3 vP;varying vec2 vD;
 void main(){DK=dusk();
  vec2 q=vP.xz,uv=(q-uIsleBox.xy)/uIsleBox.zw;vec4 f=mix(vec4(40.,.5,.5,0.),texture2D(uIsleTex,clamp(uv,0.,1.)),uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))));
  float d=f.r,h=min(RY-vP.y,.05+${floor.toFixed(2)}*(1.-exp(-max(d,0.)/3.4))),c=net(q)*smoothstep(.1,1.,h)*vD.x;/* from the air the net shrank to rows of white ticks (owner's pictures, Dec 25 2026) */
- vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*(vec3(1.10,1.,.90)+DK*vec3(.24,-.02,.14)),.7*smoothstep(.2,2.,h))*(.81+.16*f.g+.12*f.b);
+ vec3 sand=sandAt(h)*(.81+.16*f.g+.12*f.b);
  vec4 m=texture2D(uReefMap,(q-uReefAt)*${(1/REEF.map).toFixed(8)});vec2 gx=dFdx(q),gy=dFdy(q);vec3 alb=sand;float on=0.;
  // the living rock of a patch (two reads, only there): crusts in two colours, small cups, an edge that breaks up into crumbs on the sand
  if(m.a>.02){vec4 w=textureGrad(uSkin,q*.13,gx*.13,gy*.13),w2=textureGrad(uSkin,q.yx*.36+.3,gx.yx*.36,gy.yx*.36);float a=m.a+(w.b-.5)*.62+(w2.a-.5)*.42;on=smoothstep(.32,.74,a);
@@ -154,9 +155,9 @@ void main(){DK=dusk();
  vec3 col=lamp(alb,vec3(0.,1.,0.),c*(1.-.45*on-.5*DK),1.);
  col=under(col,vP,h)+DK*c*.05*uSf[7]*vec3(.82,1.,1.);/* the low sun's gold turned yellow green under turquoise: there the net is pale (owner's pictures, Dec 24 2026) */
  // out to sea the floor goes over into the sea's own colour (seaSurfText.ts SURF_BASE, the same ramp): no rim where the window ends
- float k=clearWinD(q,d);vec3 sea=mix(uSf[21],uSf[2],min(d*.04,1.));/* no shade for a patch further out: it lay on the sand like a grey stain (Dec 24) */
+ /* no shade for a patch further out: it lay on the sand like a grey stain (Dec 24) */
  // at sunset the bare sand lay as a brown bar (at night a grey one) behind the waves: there it takes the sea's own pale colour too, the light net and the corals stay (Dec 24)
- /* by day the sand under it came through as milky green: vD.y */col=mix(col,sea,max(max(smoothstep(5.,24.,k)*.92,vD.y-on),(.66-.45*c)*min(uSf[12].x*2.,1.)*(1.-on)*min(h*1.3,1.)));
+ /* by day the sand under it came through as milky green: vD.y */col=seaOver(col,c,on,h,d,clearWinD(q,d),vD.y);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;
@@ -197,15 +198,22 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
 }`;
 /** The floor of the seven dive spots seen from above (divePreview.ts paints it on the corners: sand, reef, pitch lines, wreck). It still had the old
  *  material, grey with a net of cracks beside the turquoise sea (Dec 24): now the same sand, sun, light net and water as the bed round it. */
-const SHOAL_V=`varying vec3 vP,vC;void main(){vec4 p=modelMatrix*vec4(position,1.);vP=p.xyz;vC=color;gl_Position=projectionMatrix*viewMatrix*p;}`;
-const SHOAL_F=LIGHT+/* glsl */`
-varying vec3 vP,vC;
-void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59);float h=max(RY-vP.y,0.),c=mix(.16,net(vP.xz)*.72,smoothstep(75.,28.,distance(cameraPosition,vP)))*smoothstep(.1,1.,h)/* from far off the net repeated like fish scales */,on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333)))));
- vec3 sand=mix(uSf[20],vec3(dot(uSf[20],vec3(.35,.45,.2)))*(vec3(1.10,1.,.90)+DK*vec3(.24,-.02,.14)),.7*smoothstep(.2,2.,h))*.90;
- // what is painted keeps its own colour, a little rosier (a yellow or a green under water reads olive), and a stone its lit and its dark side
- vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));n*=n.y<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
- vec3 col=under(lamp(mix(sand*min(r,vec3(1.25)),own,on),normalize(mix(vec3(0.,1.,0.),n,on*.8)),c*(1.-.45*on),1.),vP,h);
- gl_FragColor=vec4(mix(col,uSf[2],(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-.45*on)*min(h,1.)),1.);
+/** Where the shelf lies on the sea bed it is the bed: the same sand, light and veil (w = 1 at the crossing, 0 from a metre above it). It had a dark painted rim that ended in a hard edge, a stain on the
+ *  floor beside every spot one swims to (Dec 26 2026). vK: metres offshore even and uneven, the sand's patchy tone, w. */
+const SHOAL_V=(floor:number)=>REEF_WIN_GLSL+ISLE+/* glsl */`varying vec3 vC;varying vec4 vK;
+void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;vP=p;vC=color;vec4 f=isle(p.xz);vK=vec4(f.r,clearWinD(p.xz,f.r),.81+.16*f.g+.12*f.b,1.-smoothstep(.1,1.1,${DEEP(floor)}-RYV+p.y));${VEIL}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace(/RYV/g,`(${UW_SURFACE.toFixed(3)})`);
+const SHOAL_F=(floor:number)=>LIGHT+/* glsl */`
+varying vec3 vP,vC;varying vec4 vK;varying vec2 vD;
+void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59),col=vec3(0.);float h=max(RY-vP.y,0.),g=net(vP.xz)*smoothstep(.1,1.,h),on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333))))),w=vK.w*(1.-on);
+ if(w<1.){float c=mix(.16*smoothstep(.1,1.,h),g*.72,smoothstep(75.,28.,distance(cameraPosition,vP)))/* from far off the net repeated like fish scales */;vec3 sand=sandAt(h)*.90;
+  // what is painted keeps its own colour, a little rosier (a yellow or a green under water reads olive), and a stone its lit and its dark side
+  vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));n*=n.y<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
+  col=under(lamp(mix(sand*min(r,vec3(1.25)),own,on),normalize(mix(vec3(0.,1.,0.),n,on*.8)),c*(1.-.45*on),1.),vP,h);
+  col=mix(col,uSf[2],(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-.45*on)*min(h,1.));}
+ if(w>0.){float c=g*vD.x;vec4 f=vK;h=min(h,${DEEP(floor)});
+  vec3 a=under(lamp(mix(sandAt(h)*vK.z,uSf[2],.30*smoothstep(2.4,.4,h)),vec3(0.,1.,0.),c*(1.-.5*DK),1.),vP,h)+DK*c*.05*uSf[7]*vec3(.82,1.,1.);
+  col=mix(col,seaOver(a,c,0.,h,vK.x,vK.y,vD.y),w);}
+ gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
 }`;
 /** The small animals keep their loops (clearWindow.ts LIFE_GLSL); their light is this file's: clear two-tone bodies, no veil. */
@@ -221,7 +229,7 @@ export function createTropicalReef(H:ReefHost){
  const share={uSf:S.uSf,uFroth:froth(),uWaterTime:W.uWaterTime,uWaterDetail:W.uWaterDetail,uClearWin:CLEAR_WIN_UNIFORMS.uClearWin,uShore:W.uShore,uShoreBox:W.uShoreBox},uReefAt={value:new T.Vector2()},uSkin={value:reefSkin()};
  const bed=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle,uReefMap:{value:map},uReefAt,uSkin},vertexShader:BED_V(REEF.floor),fragmentShader:BED_F(REEF.floor)});bed.name='reef-bed';
  const grown={value:0},coral=new T.ShaderMaterial({uniforms:{...share,uGrow:grown,uSkin,uSwimXZ:{get value(){return swimmer?.uSwimXZ.value??NOBODY;}},uSwimClear:{get value(){return swimmer?.uSwimClear?.value??0;}}},vertexShader:CORAL_V,fragmentShader:CORAL_F,vertexColors:true,side:T.DoubleSide});coral.name='reef-coral';
- const shoal=new T.ShaderMaterial({uniforms:share,vertexShader:SHOAL_V,fragmentShader:SHOAL_F,vertexColors:true});shoal.name='reef-shoal';
+ const shoal=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle},vertexShader:SHOAL_V(REEF.floor),fragmentShader:SHOAL_F(REEF.floor),vertexColors:true});shoal.name='reef-shoal';
  const meshes={} as Record<ReefKind,T.InstancedMesh>,tris={} as Record<ReefKind,number>,tall={} as Record<ReefKind,number>;
  for(const k of REEF_KINDS){const g=MAKE[k]().geometry(),m=new T.InstancedMesh(g,coral,REEF.maxPieces);g.computeBoundingBox();tall[k]=g.boundingBox!.max.y;tris[k]=g.index!.count/3;g.setAttribute('aB',new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*4),4));
   m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*3),3);m.name='clear-window-reef-'+k;m.count=0;m.castShadow=m.receiveShadow=false;m.raycast=()=>{};m.matrixAutoUpdate=false;meshes[k]=m;H.group.add(m);}
