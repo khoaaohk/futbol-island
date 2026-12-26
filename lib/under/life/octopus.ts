@@ -50,7 +50,7 @@ export function createOctopus(o:LifeOptions&{range?:number}):Life{
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i];const dx=c.x-p.x,dz=c.z-p.z,d=len(dx,p.y-c.y-.3,dz),low=floor(c.x,c.z);
    if(dt>0){c.ch=Math.min(1,c.ch+dt*(c.run>=0?2.6:.7));c.next-=dt;c.calm-=dt;
-    if(c.run<0&&d<1.9&&c.calm<0){// away: mantle first, so it looks at you as it goes
+    const hurt=h.news[i]>0;h.news[i]=0;if(c.run<0&&(hurt||d<1.9&&c.calm<0)){// away: mantle first, so it looks at you as it goes
      c.run=0;c.calm=7;paint(c,4);const l=len(dx,dz)||1,a=Math.atan2(dx/l+(at[0]-c.x)*.25,dz/l+(at[2]-c.z)*.25);c.vx=Math.sin(a)*3.4;c.vz=Math.cos(a)*3.4;c.vy=1.5;}
     if(c.run>=0){c.run+=dt;const pulse=Math.max(0,Math.sin(c.run*6.5));c.puff=pulse*(c.run<1.7?1:0);const jet=c.run<1.75?1:0;c.jet+=(jet-c.jet)*(1-Math.exp(-dt*(jet?9:3)));c.air+=((c.y>low+.12?1:0)-c.air)*(1-Math.exp(-dt*4));
      const drag=Math.exp(-dt*(jet?.35:1.5));c.vx=c.vx*drag;c.vz=c.vz*drag;c.vy+=((jet?.9:-.55)-c.vy)*(1-Math.exp(-dt*1.6));c.x+=c.vx*dt*(jet?.6+.8*pulse:1);c.z+=c.vz*dt*(jet?.6+.8*pulse:1);c.y=Math.min(-.6,c.y+c.vy*dt);

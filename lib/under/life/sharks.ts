@@ -55,9 +55,9 @@ export function createSharks(o:SharkOptions):Life{
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
    // a wide round, always the same way about; is somebody near, the round is laid round them, a good way off
    const near=(1-ease(9,17,d))*.55,cx=at[0]+(p.x-at[0])*near,cz=at[2]+(p.z-at[2])*near,r=R*(1-near)+Math.max(6.5,R*.6)*near-i*1.5;c.a+=turnTo*dt*k_.speed/Math.max(4,R);
-   let tx=cx+Math.cos(c.a+turnTo*.55)*r,tz=cz+Math.sin(c.a+turnTo*.55)*r*.82,ty=at[1]+.9*Math.sin(t*.12+c.s)-i*.6;const shy=1-ease(k_.keep*.6,k_.keep*1.5,d);if(shy>0){const w=shy*6/Math.max(d,.4);tx-=dx*w;tz-=dz*w;ty-=dy*shy*.3;}
-   bank(o,m);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*22;tz+=BANK.z*wet*wet*22;}sound(m,floor,3.2);const low=m.fy+.55*size;ty=Math.min(-.75,Math.max(ty,low+.25));TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=k_.speed*(1+.5*shy);TO[4]=.46;TO[5]=.55;TO[6]=dt;go(m);yieldTo(m,p,near_,dt);ashore(m,dt);past(m,o.rocks,wide,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));if(m.y>-.55)m.y=-.55;
+   let tx=cx+Math.cos(c.a+turnTo*.55)*r,tz=cz+Math.sin(c.a+turnTo*.55)*r*.82,ty=at[1]+.9*Math.sin(t*.12+c.s)-i*.6;const hit=h.hit[i],shy=Math.max(hit,1-ease(k_.keep*.6,k_.keep*1.5,d));h.news[i]=0;/* bumped into it turns off, without haste and without a bite */if(shy>0){const w=shy*6/Math.max(d,.4);tx-=dx*w;tz-=dz*w;ty-=dy*shy*.3;}
+   bank(o,m);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*22;tz+=BANK.z*wet*wet*22;}sound(m,floor,3.2);const low=m.fy+.55*size;ty=Math.min(-.75,Math.max(ty,low+.25));TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=k_.speed*(1+.5*shy+.8*hit);TO[4]=.46+.6*hit;TO[5]=.55;TO[6]=dt;go(m);yieldTo(m,p,near_,dt);ashore(m,dt);past(m,o.rocks,wide,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));if(m.y>-.55)m.y=-.55;
    const see=1-ease(5,11,d),k=1-Math.exp(-dt*1.6),hi=clamp(1-(t-heard)/2.4,0,1);c.look+=(clamp(wrap(Math.atan2(dx,dz)-m.yaw),-.7,.7)*see-c.look)*k;c.nod+=(clamp(dy/Math.max(d,.5),-.5,.5)*see*.7-c.nod)*k;
-   c.amp+=((.62+.30*Math.sin(t*.23+c.s)+shy*.5)-c.amp)*(1-Math.exp(-dt*1.2));c.q=(c.q+dt*(k_.beat+shy*1.6))%12.56637061436;
+   c.amp+=((.62+.30*Math.sin(t*.23+c.s)+shy*.5+.35*hit)-c.amp)*(1-Math.exp(-dt*(1.2+7*hit)));c.q=(c.q+dt*(k_.beat+shy*1.6+5*hit))%12.56637061436;
    P[0]=m.x;P[1]=m.y;P[2]=m.z;P[3]=m.pitch;P[4]=m.yaw;P[5]=m.roll+Math.sin(hi*9.4)*hi*.28;P[6]=size*(1-.07*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;}
   h.show();}};}

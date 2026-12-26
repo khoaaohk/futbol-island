@@ -138,16 +138,16 @@ export type LifeMaterial=ReturnType<typeof lifeMaterial>;
 /** What a bump does to the animals of a herd: bump.ts writes the blow, `place` carries it out, the mind reads `hit` (0 nothing .. 1 the height of its answer) and `news` (1 = hit just now; it sets it back).
  *  A row each: 0..2 moved aside by (m) | 3..5 that fast (m/s) | 6 when it was hit (uTime) | 7 how hard 0..1 | 8 to which of its sides it was pushed (its left = 1) | 9 along its nose (forwards = 1) | 10 when it was moved last | 11 when it was last touched | 12..14 which way it was pushed (in the sea) | 15..18 where its middle was when it was last near you, and when */
 export const ROW=19;
-/** How a kind shakes: seconds its answer takes; whole turns about its long axis; rocking, turned aside, nose up and down (rad); soft as jelly 0..1; `floor`: it stands there and is never lifted, `fixed`: nor moved. */
-export type Shake={last:number;spin:number;rock:number;veer:number;nod:number;soft:number;floor:boolean;fixed:boolean};
+/** How a kind shakes: seconds its answer takes; whole turns about its long axis; rocking, turned aside, nose up and down (rad); soft as jelly 0..1; `floor`: it stands there and is never lifted, `fixed`: nor moved, `bend`: rooted, it leans aside (its own mind reads how far, rows 0..2). */
+export type Shake={last:number;spin:number;rock:number;veer:number;nod:number;soft:number;floor:boolean;fixed:boolean;bend:boolean};
 export type Knock={n:number;row:Float32Array;hit:Float32Array;news:Uint8Array;live:Uint8Array;way:Shake;/** Less motion: it is moved and answers, it does not tumble. */calm:boolean};
-export const knocks=(n:number):Knock=>({n,row:Float32Array.from({length:n*ROW},(_,i)=>[6,10,11,18].includes(i%ROW)?-99:0),hit:new Float32Array(n),news:new Uint8Array(n),live:new Uint8Array(n),way:{last:1.4,spin:0,rock:.2,veer:0,nod:0,soft:0,floor:false,fixed:false},calm:false});
+export const knocks=(n:number):Knock=>({n,row:Float32Array.from({length:n*ROW},(_,i)=>[6,10,11,18].includes(i%ROW)?-99:0),hit:new Float32Array(n),news:new Uint8Array(n),live:new Uint8Array(n),way:{last:1.4,spin:0,rock:.2,veer:0,nod:0,soft:0,floor:false,fixed:false,bend:false},calm:false});
 /** A herd's mesh carries them, so the step that finds who is near needs no list of its own. `who`: whose row belongs to the n-th of the draw (jellies change places). */
 export type Bumped=T.InstancedMesh&{knock:Knock;who:Int16Array};
 /** Bumped into: pushed aside and softly back to its own way, rocking, until its answer is over. `P` as `place` reads it: x y z, pitch, yaw, roll, size, squash. Only for those that were (`live`). */
 export function jolt(K:Knock,k:number,P:Float64Array,t:number,r=0,air=false,floor?:(x:number,z:number)=>number){
  const j=k*ROW,R=K.row,w=K.way,s=t-R[j+6],g=t-R[j+10],dt=g>.1?.1:g>0?g:0,top=P[1];R[j+10]=t;let far=0;
- for(let n=0;n<3;n++){const v=(R[j+3+n]-R[j+n]*5*dt)/(1+3.2*dt),x=w.fixed||w.floor&&n===1?0:R[j+n]+v*dt;R[j+3+n]=v;R[j+n]=x;far+=(x<0?-x:x)+(v<0?-v:v)*.3;P[n]+=x;}
+ for(let n=0;n<3;n++){const v=(R[j+3+n]-R[j+n]*5*dt)/(1+3.2*dt),x=w.fixed||w.floor&&n===1?0:R[j+n]+v*dt;R[j+3+n]=v;R[j+n]=x;far+=(x<0?-x:x)+(v<0?-v:v)*.3;if(!w.bend)P[n]+=x;}
  if(floor&&!w.floor){const f=floor(P[0],P[2])+r*.25;if(P[1]<f)P[1]=f;}if(!air&&P[1]>-.3&&P[1]>top)P[1]=top>-.3?top:-.3;
  if(s>=w.last||s<0){K.hit[k]=0;if(far<.02){K.live[k]=0;R.fill(0,j,j+6);}return;}
  let up=s/.09,down=(s/w.last-.42)/.58;up=up>1?1:up;down=down<0?0:down;const e=up*up*(3-2*up)*(1-down*down*(3-2*down)),p=R[j+7],a=R[j+8],b=R[j+9];K.hit[k]=e*(.55+.45*p);if(K.calm)return;

@@ -1,6 +1,6 @@
 /** Seahorses holding on to a blade of sea grass: bony rings, a small crown, a tail that curls, a back fin that beats too fast to see. They sway with the water and turn their heads after you.
  *  Football idea: hold your position; stay anchored and let the game move round you. */
-import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,square,tube,wrap,type Life,type LifeOptions,type V3,once,len} from './kit';
+import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,square,tube,wrap,type Life,type LifeOptions,type V3,once,len,ROW} from './kit';
 /** y, z, half width, half depth: neck, chest, belly, and the tail curled forward round the grass. One unit tall. */
 const BODY=[[.905,-.050,.040,.040],[.84,-.075,.050,.055],[.76,-.080,.060,.070],[.66,-.050,.084,.102],[.55,-.005,.102,.132],[.45,.012,.094,.122],[.355,-.006,.066,.080],[.265,-.034,.046,.052],[.175,-.040,.036,.040],[.095,-.012,.030,.031],[.050,.040,.025,.025],[.056,.100,.021,.021],[.108,.128,.017,.017],[.150,.098,.013,.013],[.138,.058,.010,.010],[.108,.060,.004,.004]] as const;
 const HEAD=[[-.125,.010,.012,.012,1,.905],[-.10,.036,.045,.050,1,.905],[-.045,.054,.062,.064,1,.908],[.015,.056,.060,.058,1,.904],[.070,.042,.040,.044,1,.893],[.115,.025,.023,.028,1,.880],[.175,.019,.018,.020,1,.868],[.245,.019,.019,.020,1,.857],[.285,.026,.025,.024,1,.852],[.302,.019,.017,.017,1,.851],[.304,.002,.002,.002,1,.851]] as const;
@@ -14,15 +14,16 @@ export function seahorseModel(){
   ...both(s=>ball(1,[.043*s,.918,.010],[.024,.027,.027],4,8,1,[.04*s,.91,.01])),...both(s=>square(ball(2,[.053*s,.919,.013],[.018,.021,.021],5,9,0,[.04*s,.91,.01]))),
   grass(0,.088,1.15,.5),grass(-.03,.115,.82,-1),grass(.035,.120,.66,1.2)]);}
 const POSE=/* glsl */`
-// iA: seed, head turn, head nod, how far up the blade. iB: colour, flutter
-vec3 sway(vec3 p,float y){float t=uTime*.75+iA.x*6.;p.x+=y*y*(.10*sin(t)+.04*sin(t*2.3+1.));p.z+=y*y*(.07*sin(t*.8+2.)+.05);return p;}
+// iA: seed, head turn, head nod, how far up the blade. iB: colour, curled up (bumped into), leaned aside x, z
+vec3 sway(vec3 p,float y){float t=uTime*.75+iA.x*6.;p.xz+=min(y*y,1.3)*iB.zw;p.y-=.35*min(y*y,1.3)*dot(iB.zw,iB.zw);p.x+=y*y*(.10*sin(t)+.04*sin(t*2.3+1.));p.z+=y*y*(.07*sin(t*.8+2.)+.05);return p;}
 vec3 pose(vec3 p,vec4 s){
  if(s.x>5.5)return sway(p,p.y*.9);
  if(s.x>3.5&&s.x<4.5){p.x+=s.w*.030*sin(uTime*21.-s.y*8.+iA.x*9.);}
  if(s.x>4.5&&s.x<5.5){p.z+=s.w*.022*sin(uTime*24.+s.y*5.);}
  float k=smoothstep(.72,.90,p.y);if(k>0.){vec3 o=vec3(0.,.85,-.06),d=p-o;float a=iA.y*k,c=cos(a),i=sin(a);d=vec3(d.x*c+d.z*i,d.y,d.z*c-d.x*i);a=iA.z*k;c=cos(a);i=sin(a);d=vec3(d.x,d.y*c+d.z*i,d.z*c-d.y*i);p=o+d;}
  float b=1.+.02*sin(uTime*1.3+iA.x*5.);if(p.y>.3&&p.y<.75)p.x*=b;
- p.y+=iA.w;vec3 q=sway(p,p.y*.9);float lean=smoothstep(.12,.6,p.y);q.z-=lean*.04*sin(uTime*.6+iA.x*3.);return q;}`;
+ if(iB.y>0.){float a=iB.y*1.15*smoothstep(.26,.95,p.y),c=cos(a),i=sin(a);vec3 d=p-vec3(0.,.28,0.);p=vec3(0.,.28,0.)+vec3(d.x,d.y*c-d.z*i,d.z*c+d.y*i);}
+ p.y+=iA.w-.16*iB.y;vec3 q=sway(p,p.y*.9);float lean=smoothstep(.12,.6,p.y);q.z-=lean*.04*sin(uTime*.6+iA.x*3.);return q;}`;
 const PAINT=/* glsl */`
 float kind=vB.x;vec3 c1=kind<.5?${col('#f2a51f')}:kind<1.5?${col('#d8486a')}:kind<2.5?${col('#8a5fd0')}:${col('#3aa68c')},c2=kind<.5?${col('#ffe08a')}:kind<1.5?${col('#ffb3a6')}:kind<2.5?${col('#e3b8ff')}:${col('#c9f5c0')},c3=kind<.5?${col('#a8480f')}:kind<1.5?${col('#7a1b46')}:kind<2.5?${col('#3a2478')}:${col('#14524f')};
 wet=.45;rim=.4;
@@ -43,4 +44,4 @@ export function createSeahorses(o:LifeOptions&{spots?:readonly HorseSpot[]}):Lif
  const h=herd({name:'seahorse',firm:true,built:once('seahorse',seahorseModel),material:lifeMaterial(o.U,{name:'seahorse',pose:POSE,paint:PAINT,step:.004,side:2}),n,U:o.U,tier,r:.6*size,from:4.5,to:7,see:22}),look=new Float32Array(n*2);
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){for(let i=0;i<n;i++){const [x,z,yaw,kind]=spots[i],y=floor(x,z)-.02,dx=p.x-x,dy=p.y-y-.85*size,dz=p.z-z,d=len(dx,dy,dz),see=1-ease(2.5,6,d),b=wrap(Math.atan2(dx,dz)-yaw),k=1-Math.exp(-dt*1.6),own=.35*Math.sin(t*.37+i*2);
   look[i*2]+=((Math.abs(b)<2?clamp(b,-.8,.8):0)*see+own*(1-see)-look[i*2])*k;look[i*2+1]+=(clamp(dy/Math.max(d,.3),-.35,.4)*see-.05-look[i*2+1])*k;
-  h.put(i,x,y,z,0,yaw,0,size*(.88+.24*hash(i+seed)));const j=i*4;h.iA[j]=hash(i*3+seed);h.iA[j+1]=look[i*2];h.iA[j+2]=look[i*2+1];h.iA[j+3]=.07+.06*Math.sin(t*.29+i*1.7);h.iB[j]=kind;}h.show();}};}
+  h.put(i,x,y,z,0,yaw,0,size*(.88+.24*hash(i+seed)));const j=i*4;h.iA[j]=hash(i*3+seed);h.iA[j+1]=look[i*2];h.iA[j+2]=look[i*2+1];h.iA[j+3]=.07+.06*Math.sin(t*.29+i*1.7);h.iB[j]=kind;const l=i*ROW,X=h.blow[l],Z=h.blow[l+2],c=Math.cos(yaw),s=Math.sin(yaw);h.news[i]=0;h.iB[j+1]=h.hit[i];h.iB[j+2]=clamp((X*c-Z*s)/size,-.9,.9);h.iB[j+3]=clamp((X*s+Z*c)/size,-.9,.9);}h.show();}};}

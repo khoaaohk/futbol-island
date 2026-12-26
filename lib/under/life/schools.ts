@@ -93,7 +93,8 @@ function band(o:LifeOptions&{range?:number},k:Band):Life{
   // nobody wakes in a stone (they stand where they woke until you are near)
   HERE.x=F[j];HERE.y=F[j+1];HERE.z=F[j+2];for(let q=0;q<4;q++)past(HERE,o.rocks,size*.62,1);F[j]=HERE.x;F[j+1]=Math.min(-.6,Math.max(HERE.y,floor(HERE.x,HERE.z)+k.low));F[j+2]=HERE.z;}
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(k.dead){if(act<0)act=0;}else dash=2.6;},update(t,dt,p){
-  if(dt>0){dash=Math.max(0,dash-dt);a+=turn*dt*k.speed*(1+k.rush*Math.min(1,dash))/Math.max(R,1);if(a>6.28318530718)a-=6.28318530718;else if(a<-6.28318530718)a+=6.28318530718;if(act>=0){act+=dt;if(act>5.2){act=-1;rest=9+hash(t)*8;}}else rest-=dt;}
+  if(dt>0){/* bumped into one of them: tuna put on speed together, the tang play dead */for(let i=0;i<n;i++)if(h.news[i]){h.news[i]=0;if(!k.dead)dash=2.6;else if(act<0)act=.05;}
+   dash=Math.max(0,dash-dt);a+=turn*dt*k.speed*(1+k.rush*Math.min(1,dash))/Math.max(R,1);if(a>6.28318530718)a-=6.28318530718;else if(a<-6.28318530718)a+=6.28318530718;if(act>=0){act+=dt;if(act>5.2){act=-1;rest=9+hash(t)*8;}}else rest-=dt;}
   let cx=at[0]+Math.cos(a)*R,cz=at[2]+Math.sin(a)*R*.78;const cy=at[1]+Math.sin(a*1.7+seed)*.6,gx=-Math.sin(a)*turn,gz=Math.cos(a)*.78*turn,gl=Math.sqrt(gx*gx+gz*gz)||1,fx=gx/gl,fz=gz/gl,ax=cx-c0.x,ay=cy-c0.y,az=cz-c0.z;
   // out of sight: they stand still and nothing is worked out
   if(ax*ax+ay*ay+az*az>(k.see+R)*(k.see+R)&&dt>0){h.mesh.visible=false;return;}
@@ -126,7 +127,7 @@ export function createFlyingFish(o:LifeOptions&{range?:number}):Life{
  const N=17,F=new Float32Array(n*N);let next=2+hash(seed)*4;const a0=hash(seed+3)*6.283;for(let i=0;i<n;i++){const j=i*N;F[j]=a0-turn*((i+1)>>1)*.72/R-turn*i*.12/R;F[j+1]=(i%2?1:-1)*((i+1)>>1)*.62+(hash(i+seed)-.5)*.2;F[j+2]=-.16*(i%3);F[j+3]=-99;F[j+4]=i*1.7;F[j+8]=1;F[j+9]=-1.2;F[j+11]=hash(i*3.7+seed);F[j+14]=1e9;}
  const go_=(late:number)=>{next=11+hash(seed+late)*7;for(let i=0;i<n;i++)F[i*N+3]=-(((i+1)>>1)*.30+i*.06);};
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){if(F[3]<-50)go_(t);},update(t,dt,p){
-  if(dt>0&&(next-=dt)<0&&F[3]<-50)go_(t);
+  if(dt>0){/* bumped into one of them, all of them run up and fly */for(let i=0;i<n;i++)if(h.news[i]){h.news[i]=0;if(F[3]<-50)go_(t);}if((next-=dt)<0&&F[3]<-50)go_(t);}
   for(let i=0;i<n;i++){const j=i*N,s=F[j+11];let f=F[j+3],v=1.7,y=-1.05+F[j+2]+.10*Math.sin(t*.9+i*1.7),pitch=0,wing=0;
    if(f>-50){if(dt>0)F[j+3]=f+=dt;if(f>=0){const T_=GLIDE+.35*s;
      if(f<RUN){const u=f/RUN,q=u*u;v=1.7+4.7*u;y+=(-.02-y)*q;pitch=.34*u;}
@@ -134,7 +135,7 @@ export function createFlyingFish(o:LifeOptions&{range?:number}):Life{
      else if(f<RUN+T_+SINK){const u=(f-RUN-T_)/SINK,q=u*(2-u);v=5.2-3.5*q;y=y*q-.02*(1-q);pitch=-.34*(1-u);}
      else F[j+3]=-99;
      const over=F[j+9]>0;if(y>0!==over&&dt>0){F[j+8]=0;}}}
-   if(dt>0){F[j]+=turn*dt*v/R;F[j+4]=(F[j+4]+dt*(2.4+v*3.4)*(y>0?.15:1))%6.28318530718;F[j+5]+=(wing-F[j+5])*(1-Math.exp(-dt*14));F[j+8]=Math.min(1,F[j+8]+dt/1.15);F[j+10]+=(pitch-F[j+10])*(1-Math.exp(-dt*9));}
+   if(h.hit[i]>wing)wing=h.hit[i];if(dt>0){F[j]+=turn*dt*v/R;F[j+4]=(F[j+4]+dt*(2.4+v*3.4)*(y>0?.15:1))%6.28318530718;F[j+5]+=(wing-F[j+5])*(1-Math.exp(-dt*14));F[j+8]=Math.min(1,F[j+8]+dt/1.15);F[j+10]+=(pitch-F[j+10])*(1-Math.exp(-dt*9));}
    const a=F[j],ca=Math.cos(a),sa=Math.sin(a),r=R+F[j+1];let X=at[0]+ca*r,Z=at[2]+sa*r*.80;const hx=-sa*turn,hz=ca*.80*turn;
    // room for you, and back
    if(dt>0){const ax=X+F[j+12]-p.x,az=Z+F[j+13]-p.z,ay=y-p.y,e=Math.sqrt(ax*ax+ay*ay+az*az)||1,g=1-Math.exp(-dt*3);if(e<1.7){const q=(1.7-e)/e*1.6*g;F[j+12]+=ax*q;F[j+13]+=az*q;}else{F[j+12]-=F[j+12]*g*.4;F[j+13]-=F[j+13]*g*.4;}}

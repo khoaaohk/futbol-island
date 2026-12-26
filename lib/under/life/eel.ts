@@ -27,6 +27,6 @@ export function createEels(o:LifeOptions&{/** Half the width of the field (m). *
  const X=new Float32Array(n),Z=new Float32Array(n),Y=new Float32Array(n),out=new Float32Array(n).fill(1),big=new Float32Array(n),shy=new Float32Array(n),yaw=hash(seed*2.3)*6.283;let still=false;
  for(let i=0;i<n;i++){const a=i*2.39996+seed,q=R*Math.sqrt((i+.5)/n);X[i]=at[0]+Math.cos(a)*q*1.18+(hash(i*3.1+seed)-.5)*.38;Z[i]=at[2]+Math.sin(a)*q*.86+(hash(i*4.7+seed)-.5)*.38;Y[i]=floor(X[i],Z[i]);big[i]=size*(.72+.46*hash(i*5.3+seed));shy[i]=.5*(hash(i*7.7+seed)-.5);}
  return{group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){
-  const down=1-Math.exp(-dt*6),up=1-Math.exp(-dt*.55);for(let i=0;i<n;i++){const dx=p.x-X[i],dy=(p.y-Y[i]-.5)*.8,dz=p.z-Z[i],q=Math.max(0,Math.min(1,(Math.sqrt(dx*dx+dy*dy+dz*dz)+shy[i]-1.7)/2.7)),to=q*q*(3-2*q);out[i]+=(to-out[i])*(to<out[i]?down:up);
+  const down=1-Math.exp(-dt*6),up=1-Math.exp(-dt*.55);for(let i=0;i<n;i++){const dx=p.x-X[i],dy=(p.y-Y[i]-.5)*.8,dz=p.z-Z[i],q=Math.max(0,Math.min(1,(Math.sqrt(dx*dx+dy*dy+dz*dz)+shy[i]-1.7)/2.7)),to=q*q*(3-2*q);out[i]+=(to-out[i])*(to<out[i]?down:up);/* gone in, nobody can bump into it */h.who[i]=out[i]>.4?i:-1;if(h.news[i]){h.news[i]=0;out[i]*=.3;}
    const j=i*4;h.iA[j+1]=out[i];h.iA[j+2]=.4*Math.sin(t*.23+i*1.9);if(!still){h.iA[j]=hash(i*1.3+seed);h.iA[j+3]=kind;h.put(i,X[i],Y[i],Z[i],0,yaw+(hash(i*2.9+seed)-.5)*.5,0,big[i]);}}
   still=true;h.show();}};}

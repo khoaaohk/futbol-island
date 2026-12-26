@@ -42,13 +42,13 @@ export function createDolphins(o:LifeOptions&{/** How far round its home it roam
    if(mood==='roam'&&left<0&&d0<24&&len(p.x-at[0],p.z-at[2])<R*2.2){mood='visit';left=16;a=Math.atan2(all[0].m.x-p.x,all[0].m.z-p.z);}
    else if(mood==='visit'&&(left<0&&t>stay||d0>34)){mood='dash';left=3.2;}else if(mood==='dash'&&left<0){mood='roam';left=14+hash(t+3)*10;}
    a+=dt*(mood==='visit'?(d0<7?.52:.1):2.3/R);}
-  for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);let tx,ty,tz,sp:number;
+  for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);let tx,ty,tz,sp:number;const hit=h.hit[i];if(h.news[i]){/* bumped into: right round it goes (kit.ts), and it stays to play */h.news[i]=0;if(mood!=='visit'){mood='visit';left=9;a=Math.atan2(m.x-p.x,m.z-p.z);}}
    if(mood==='visit'){const r=2.9+i*.9,b=a+.75+i*(n>1?2.4:0);tx=p.x+Math.sin(b)*r;tz=p.z+Math.cos(b)*r;ty=p.y+.15*Math.sin(t*.5+i*2);sp=d>8?4:1.9;}
    else if(mood==='dash'){tx=m.x+Math.sin(m.yaw)*9-dx*.8;tz=m.z+Math.cos(m.yaw)*9-dz*.8;ty=at[1]+.6;sp=5.4;}
    else{const b=a+.7-i*.16;tx=at[0]+Math.cos(b)*R*(1-i*.09);tz=at[2]+Math.sin(b)*R*(.8-i*.07);ty=at[1]+Math.sin(t*.22+i*.5)*1.4-i*.35;sp=2.4+.5*Math.sin(t*.31+i);}
    if(breath<0&&mood!=='visit')ty=-.22;const near=1-ease(1.3,2.4,d);if(near>0){tx-=dx*near*6;tz-=dz*near*6;}
    const low=floor(m.x,m.z)+.6;ty=Math.min(-.2,Math.max(ty,low+.3));steer(m,tx,ty,tz,sp,mood==='dash'?1.5:1.15,.62,dt);aside(m,dx,dy,dz,d,1.35,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));m.y=Math.min(m.y,-.16);
-   c.q=(c.q+dt*(2.2+m.speed*1.55))%6.28318530718;c.amp+=(clamp(.42+m.speed*.13,.4,1.05)-c.amp)*(1-Math.exp(-dt*2));
+   c.q=(c.q+dt*(2.2+m.speed*1.55+7*hit))%6.28318530718;c.amp+=(clamp(.42+m.speed*.13+.7*hit,.4,1.15)-c.amp)*(1-Math.exp(-dt*(2+8*hit)));
    const see=1-ease(5,11,d),b=wrap(Math.atan2(dx,dz)-m.yaw),k=1-Math.exp(-dt*3);c.look+=(clamp(b,-.55,.55)*see-c.look)*k;c.nod+=(clamp(dy/Math.max(d,.5),-1,1)*.5*see-c.nod)*k;
    const side=mood==='visit'?see*.38*Math.sign(b):0;// it rolls a little, one eye on you
    h.put(i,m.x,m.y,m.z,m.pitch,m.yaw,m.roll+side,size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;}

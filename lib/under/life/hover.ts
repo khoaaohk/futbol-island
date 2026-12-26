@@ -119,12 +119,12 @@ export function createPuffers(o:LifeOptions):Life{
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*3.1)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*1.2,at[1],at[2]+Math.sin(a)*1.2,a),floor,.5*size),q:i*2,amp:.5,big:0,want:0,calm:0,dash:0,next:1+hash(seed+i)*3,gx:0,gy:0,gz:0,s:seed+i*4.7};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all){c.want=1;c.calm=1.1;}},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
-   if(d<2.8){c.want=1;c.calm=2.4;}else if(d>3.5&&(c.calm-=dt)<0&&c.want){c.want=0;c.dash=.8;}
+   const hit=h.hit[i];h.news[i]=0;if(d<2.8||hit>0){c.want=1;c.calm=2.4;}else if(d>3.5&&(c.calm-=dt)<0&&c.want){c.want=0;c.dash=.8;}
    if((c.next-=dt)<0){c.next=3+hash(t+c.s)*4;const a=hash(t*1.3+c.s)*6.283,r=.5+hash(t*1.7+c.s)*1.3;c.gx=Math.cos(a)*r;c.gz=Math.sin(a)*r;c.gy=(hash(t*2.1+c.s)-.45)*.7;}
-   c.big+=(c.want-c.big)*(1-Math.exp(-dt*(c.want?5.5:1.7)));c.dash=Math.max(0,c.dash-dt);sound(m,floor);const low=m.fy+(.24+.16*c.big)*size,ty=Math.min(-.6,Math.max(at[1]+c.gy+c.big*.25,low+.06));
+   c.big+=(c.want-c.big)*(1-Math.exp(-dt*(c.want?5.5+14*hit:1.7)));c.dash=Math.max(0,c.dash-dt);sound(m,floor);const low=m.fy+(.24+.16*c.big)*size,ty=Math.min(-.6,Math.max(at[1]+c.gy+c.big*.25,low+.06));
    TO[0]=at[0]+c.gx-dx*c.big*.5;TO[1]=ty;TO[2]=at[2]+c.gz-dz*c.big*.5;TO[3]=c.big>.3?.22:c.dash>0?1.1:.38;TO[4]=c.big>.3?.7:1.7;TO[5]=.3;TO[6]=dt;go(m);yieldTo(m,p,1.45,dt);past(m,o.rocks,wide,dt);if(i)apart(m,all[i-1].m,gap,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*6));if(m.y>-.45)m.y=-.45;
    c.q=(c.q+dt*(3.2+m.speed*7+c.dash*9))%6.28318530718;c.amp+=((c.big>.3?.25:.6+c.dash)-c.amp)*(1-Math.exp(-dt*3));const w=c.big*(1-c.big*.45);
-   P[0]=m.x;P[1]=m.y+.02*Math.sin(t*1.5+c.s);P[2]=m.z;P[3]=m.pitch*.5+.10*c.big*Math.sin(t*1.7+c.s);P[4]=m.yaw;P[5]=m.roll+.22*w*Math.sin(t*2.6+c.s);P[6]=size*(1-.12*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.big;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
+   P[0]=m.x;P[1]=m.y+.02*Math.sin(t*1.5+c.s);P[2]=m.z;P[3]=m.pitch*.5+.10*c.big*Math.sin(t*1.7+c.s);P[4]=m.yaw;P[5]=m.roll+.22*w*Math.sin(t*2.6+c.s);P[6]=size*(1-.12*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.big*(1+.24*hit);/* rounder still when you knock against it: a ball that rolls away */h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
   h.show();}};}
 const HERE={x:0,y:0,z:0};
 /** The lionfish: hangs by its rock. Near you it turns its side to you, opens its fans and gives ground a little at a time. */
@@ -133,12 +133,12 @@ export function createLionfish(o:LifeOptions):Life{
  const h=herd({name:'lionfish',built:once('lionfish',lionfishModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.45*size,from:8,to:12.5,see:44}),P=h.P,wide=.42*size,gap=1.05*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2.3)*6.283;return {x:Math.cos(a)*.9*i,y:i*.35,z:Math.sin(a)*.9*i,vx:0,vz:0,yaw:a,turn:0,open:.35,q:i*2,side:hash(seed+i)<.5?1:-1,ask:0,low:-1e3,s:seed+i*5.3};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
-  for(let i=0;i<all.length;i++){const c=all[i],px=at[0]+c.x,pz=at[2]+c.z;let py=at[1]+c.y+.10*Math.sin(t*.55+c.s);const dx=p.x-px,dy=p.y-py,dz=p.z-pz,d=len(dx,dy,dz),near=1-ease(3,5.8,d),hi=clamp(1-(t-heard)/3,0,1);
+  for(let i=0;i<all.length;i++){const c=all[i],px=at[0]+c.x,pz=at[2]+c.z;let py=at[1]+c.y+.10*Math.sin(t*.55+c.s);const dx=p.x-px,dy=p.y-py,dz=p.z-pz,d=len(dx,dy,dz),near=1-ease(3,5.8,d),hi=clamp(1-(t-heard)/3,0,1),hit=h.hit[i];h.news[i]=0;
    const to=near>.05?Math.atan2(dx,dz)+c.side*(1.25-.45*near):Math.sin(t*.09+c.s)*2.6+c.s,g=wrap(to-c.yaw)*(1-Math.exp(-dt*1.5)),lim=1.5*dt,step=clamp(g,-lim,lim);c.yaw=wrap(c.yaw+step);c.turn+=((dt>0?clamp(step/dt*.6,-1,1):0)-c.turn)*(1-Math.exp(-dt*3));
    // it gives ground slowly, never further than two and a half metres from its rock, and comes back when you leave
    const f=Math.max(0,2.3-d)*.9,l=len(dx,dz)||1,home=len(c.x,c.z),back=home>2.4?1.4:.12;c.vx+=((-dx/l*f-c.x*back*(f>0&&home<2.4?.1:1))-c.vx)*(1-Math.exp(-dt*2));c.vz+=((-dz/l*f-c.z*back*(f>0&&home<2.4?.1:1))-c.vz)*(1-Math.exp(-dt*2));c.x+=c.vx*dt;c.z+=c.vz*dt;HERE.x=at[0]+c.x;HERE.y=py;HERE.z=at[2]+c.z;past(HERE,o.rocks,wide,dt);c.x=HERE.x-at[0];c.z=HERE.z-at[2];if(i)apart(c,all[i-1],gap,dt);
    if(--c.ask<0){c.ask=5;c.low=floor(at[0]+c.x,at[2]+c.z)+.32*size;}const low=c.low;if(py<low)py=low;if(py>-.5)py=-.5;
-   c.open+=(Math.max(near,hi,.30+.20*Math.sin(t*.35+c.s))-c.open)*(1-Math.exp(-dt*2.2));c.q=(c.q+dt*(1.5+len(c.vx,c.vz)*5))%6.28318530718;
+   c.open+=(Math.max(near,hi,1.25*hit,.30+.20*Math.sin(t*.35+c.s))-c.open)*(1-Math.exp(-dt*(2.2+14*hit)));c.q=(c.q+dt*(1.5+len(c.vx,c.vz)*5))%6.28318530718;
    P[0]=at[0]+c.x;P[1]=py;P[2]=at[2]+c.z;P[3]=.10+.05*Math.sin(t*.4+c.s);P[4]=c.yaw;P[5]=c.turn*.16+.05*Math.sin(t*.7+c.s);P[6]=size*(1-.14*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=.5;h.iA[j+2]=c.open;h.iA[j+3]=hash(c.s);h.iB[j]=c.turn*.6;h.iB[j+1]=near;}
   h.show();}};}
 /** The angler: its lamp hangs still in the dark, the fish swings about behind it and looks at you. (The lamp stays at `at`, so the glow round it can stand still, cast.ts.) */
@@ -147,6 +147,7 @@ export function createAngler(o:LifeOptions):Life{
  const h=herd({name:'angler',built:once('angler',anglerModel),material:look(o,2),n,U:o.U,tier,r:.52*size,from:9,to:13.5,see:52,firm:true}),P=h.P;
  let yaw=hash(seed)*6.283,turn=0,q=0,lamp=.7,swing=0,heard=-9,ask=0,low=-1e3;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
+  if(h.news[0]){/* its lamp flutters */h.news[0]=0;heard=t;}
   const bx=at[0]-Math.sin(yaw)*LAMP_AT[2]*size,bz=at[2]-Math.cos(yaw)*LAMP_AT[2]*size,dx=p.x-bx,dy=p.y-at[1],dz=p.z-bz,d=len(dx,dy,dz),near=1-ease(3.5,8,d),hi=clamp(1-(t-heard)/2.2,0,1);
   // looks at you from behind its lamp; you come round, it comes round
   const to=near>.05&&d>.9?Math.atan2(p.x-at[0],p.z-at[2]):Math.sin(t*.07+seed)*2.4+seed,g=clamp(wrap(to-yaw)*(1-Math.exp(-dt*1.3)),-1.1*dt,1.1*dt);yaw=wrap(yaw+g);turn+=((dt>0?clamp(g/dt*.8,-1,1):0)-turn)*(1-Math.exp(-dt*3));swing+=(clamp(-turn*.7+.35*Math.sin(t*.8+seed),-1,1)-swing)*(1-Math.exp(-dt*2));

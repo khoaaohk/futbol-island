@@ -35,6 +35,6 @@ export function createMoray(o:LifeOptions&{yaw?:number;/** false: no rocks of it
  const tier=o.tier??0,at=o.at??[0,-6,0],size=o.scale??1.15,yaw=o.yaw??0,y=(o.floor??(()=>at[1]))(at[0],at[2]),seed=o.seed??1;
  const h=herd({name:'moray',firm:true,built:once('moray'+(o.den!==false),()=>morayModel(o.den!==false)),material:lifeMaterial(o.U,{name:'moray',pose:POSE,paint:PAINT,step:.005,side:2}),n:1,U:o.U,tier,r:1*size,from:7,to:11,see:36});let back=.3,look=0,nod=0,gape=.12;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){const dx=p.x-at[0],dy=p.y-y-.3*size,dz=p.z-at[2],d=len(dx,dy,dz),b=wrap(Math.atan2(dx,dz)-yaw),see=(1-ease(4,8,d))*(Math.abs(b)<1.9?1:0),k=1-Math.exp(-dt*1.5);
-  const want=d<1.5?.62:.16+.14*Math.sin(t*.23+seed)+(d<4?-.12:.12);back+=(want-back)*(1-Math.exp(-dt*(want>back+.2?7:1)));look+=(clamp(b,-1,1)*see+.45*Math.sin(t*.31+seed)*(1-see)-look)*k;nod+=(clamp(dy/Math.max(d,.5),-.4,.7)*see+.12*Math.sin(t*.27)-nod)*k;
+  const hit=h.hit[0];h.news[0]=0;const want=hit>0?.62+.30*hit:d<1.5?.62:.16+.14*Math.sin(t*.23+seed)+(d<4?-.12:.12);back+=(want-back)*(1-Math.exp(-dt*(hit>.3?16:want>back+.2?7:1)));look+=(clamp(b,-1,1)*see+.45*Math.sin(t*.31+seed)*(1-see)-look)*k;nod+=(clamp(dy/Math.max(d,.5),-.4,.7)*see+.12*Math.sin(t*.27)-nod)*k;
   gape+=((.05+.055*Math.sin(t*1.25)+(d<2.2?.20:0)+.28*ease(.93,1,Math.sin(t*.19+hash(seed)*6)))-gape)*(1-Math.exp(-dt*5));
   h.put(0,at[0],y,at[2],0,yaw,0,size);h.iA[0]=hash(seed);h.iA[1]=back;h.iA[2]=look;h.iA[3]=nod;h.iB[0]=gape;h.iB[1]=1;h.show();}};}
