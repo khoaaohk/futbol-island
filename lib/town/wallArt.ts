@@ -15,11 +15,12 @@
  */
 import * as T from 'three';
 import type {softPrism,Corners} from './buildingShapes';
-import {WALLS} from './walls';
 import type {Fac,FacadeBuild,FacadePaint,FacadeRow,Soup} from './comicFacades';
 
 // ---- the marks -------------------------------------------------------------------------------------------------------------------
 /** uv.y of a wall (+ metres above the ground), of glass (+ metres below the pane's head) and of glass that also lights at night (the warm machine glow's own range, machineNightGlow.ts). */
+/** walls.ts puts its WALLS in here: the two files do not import each other in a ring (Dec 26 2026). */
+export const own:{w:Walls|null}={w:null};
 export const WALL_UV=330,GLASS_UV=421,GLASS_NIGHT_UV=2002,/** a wall (or pale trim: + PAINT_UV - WALL_UV) that also glows at night, warm / in its own colour (machineNightGlow.ts flags 2000 / 1000): + metres above the ground, its glow weight stays in uv.x */WALL_NIGHT_UV=2060,WALL_OWN_UV=1060;
 /** The pale stone and trim of a building: light and colour back after the film curve, nothing else (the accents, awnings and roofs keep the paint they had: "too colorful", owner Nov 28). */
 export const PAINT_UV=395;/* cloth in the wind (clothWind.ts) uses 256 to 384 too, with an x of a million and more: never a wall */
@@ -131,7 +132,7 @@ export function gardenPlants(G:Record<'blob'|'stem'|'blade'|'cone',T.BufferGeome
 export function patchWalls<M extends T.Material>(m:M,summit?:1):M{
  if(m.userData.walls)return m;m.userData.walls=1;
  const previous=m.onBeforeCompile,previousKey=m.customProgramCacheKey.bind(m);
- m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);const g=WALLS.g;/* the ground's own noise tile and its switch (lib/graphics/groundTint.ts): no texture of its own */s.uniforms.uWallTile=g?g[0]():{value:null};s.uniforms.uWallGrain=g?g[1]:{value:0};
+ m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);const g=own.w!.g;/* the ground's own noise tile and its switch (lib/graphics/groundTint.ts): no texture of its own */s.uniforms.uWallTile=g?g[0]():{value:null};s.uniforms.uWallGrain=g?g[1]:{value:0};
   // two numbers a corner: how far under a ledge (a crown: how far the wind has moved it), and what it is. The place itself comes from the pixel's own view position: every number a corner sends is written to memory on a phone.
   const wind=s.vertexShader.includes('vec3 islandWind(')?'if(vWall.y>450.)vWall.x=islandWind((modelMatrix*vec4(position,1.)).xyz,uv.x).x;':'';
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;')
