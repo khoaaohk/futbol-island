@@ -1,5 +1,5 @@
 /**
- * The manta racer you see: a flat glider with soft wings and a football's panels on its back; you lie on it behind a low glass. Two draws, made
+ * The manta you see: a smooth, flat glider with soft wings and a football's panels on its back; you lie on it behind a low glass. Two draws, made
  * here from shapes.ts, nothing to download. The wings are one sheet each that the vertex shader bends: rolled up it is a scroll on your back,
  * open it beats slowly, fast it lies flat. Its numbers are the swimmer's own (swim.ts, `wing`). Nose = +z, your body = the middle.
  */

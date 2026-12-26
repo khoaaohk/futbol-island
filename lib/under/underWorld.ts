@@ -343,7 +343,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    cast.warmed();cast.warmedMore();cast.warmedThird();
    if(diver&&!gone){diver.face('happy');renderer.render(scene,camera);diver.face('neutral');renderer.render(scene,camera);}
   },
-  /** On the island, after what the first metres need: submarine, racer, the animals, the great ones. The way down waits for them (isleRoom.ts); only when a file does not come this goes on below. */
+  /** On the island, after what the first metres need: submarine, manta, the animals, the great ones. The way down waits for them (isleRoom.ts); only when a file does not come this goes on below. */
   async later(){/* asked for together, in the order they are used */for(const f of [()=>import('./manta'),()=>import('./current'),()=>import('./life/giants'),()=>import('./life/more'),()=>import('./life/third'),()=>seaFile(base+'sea.bin')])void f().catch(()=>{});
    /* above the water the programs of one thing are built beside the making of the next; once you are below one waits for the other: an even picture first */const all:Promise<void>[]=[],on=async()=>{const p=part();all.push(p);if(running)await p;};
    await on();await world.addCraft();if(gone)return;await on();await world.addCurrent();if(gone)return;await on();await cast.load(w=>isle!.chew(w,'great ones')).catch(e=>console.warn(e));if(gone)return;const life=await isle!.chew(cast.warming(),'animals');await isle!.bite(()=>{for(const m of life){m.visible=false;scene.add(m);}census=true;},'animals in');if(gone)return;await on();
