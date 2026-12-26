@@ -80,7 +80,7 @@ export const DEVICE_KEYS:readonly string[]=['fi2-sand-v1'/* sand castles (Dec 22
  // Ball Studio (Oct 26 2026): the once-per-device "how to draw on the ball" intro (components/shop/BallStudio.tsx DRAW_INTRO_KEY).
  'fi2-ball-draw-intro',
  // The sea (Oct 15 2026): the once-per-device swim lesson toast, and the analytics "first wade / first swim" device flags.
- 'fi2-swim-lesson-v1','fi2-water-firsts-v1',
+ 'fi2-swim-lesson-v1','fi2-water-firsts-v1','fi2-sea-days-v1'/* Dec 26 2026, lib/analytics/seaDays.ts: this device's days, for "do surfers and divers come back" */,
  // Play with friends (Oct 22 2026): the analytics "first party / first hosted party on this device" flags (lib/analytics/partyFirsts.ts).
  'fi2-mp-firsts-v1',
  // Party rejoin (Oct 22 2026): the active party's {code, resume token, host key, time} so a player who closed the tab can get back

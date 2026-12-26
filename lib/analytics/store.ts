@@ -131,7 +131,7 @@ export function createMemoryStore(file?:string,{tz='pacific'}:{tz?:TimeZoneMode}
    save();return {frozen:done};
   },
   async schemaVersion(){return SCHEMA_VERSION;},
-  async seaStep(){return true;},
+  async seaStep(){return (data as {seaStep?:boolean}).seaStep!==false;},// scripts/seed-analytics-local.cjs can show the dashboard before the step
  };
 }
 
