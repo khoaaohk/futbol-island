@@ -51,9 +51,11 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
  // after each Back) and who Back reports to.
  const [hostPhase,setHostPhase]=useState<{p:RoomPhase;key:string|null}>({p:'idle',key:null}),[visit,setVisit]=useState(0);
  const plugUi=useRef(new Map<string,ComponentType<RoomUiProps>>()),backTo=useRef<()=>void>(onDone);
+ /** A preparation may not go on now (a ride, a lesson, a dive): it looks four times a second, not in every picture. */
+ const waits=()=>{try{return document.hidden||!!bridge.current?.blocked();}catch{return true;}};
  const host=()=>hostRef.current??(hostRef.current=createRoomHost({
-  now:()=>performance.now(),blocked:()=>{try{return document.hidden||!!bridge.current?.blocked();}catch{return true;}},beacon,
-  yieldTask:urgent=>new Promise<void>(res=>{const w=window as unknown as {requestIdleCallback?:(fn:()=>void,o:{timeout:number})=>number};if(!urgent&&w.requestIdleCallback)w.requestIdleCallback(()=>res(),{timeout:400});else setTimeout(res,urgent?0:40);}),
+  now:()=>performance.now(),blocked:waits,beacon,
+  yieldTask:urgent=>new Promise<void>(res=>{const w=window as unknown as {requestIdleCallback?:(fn:()=>void,o:{timeout:number})=>number};if(urgent)setTimeout(res,0);else if(waits())setTimeout(res,250);else if(w.requestIdleCallback)w.requestIdleCallback(()=>res(),{timeout:400});else setTimeout(res,40);}),
   onProgress:setProgress,onPhase:(p,key)=>setHostPhase({p,key}),
  }));
  /** The Konbini def + its UI chunk (both on demand; nothing at island load). */

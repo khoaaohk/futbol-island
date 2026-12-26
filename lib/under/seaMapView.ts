@@ -2,7 +2,7 @@
  *  signs. North is up, you are the dot in the middle, its nose shows where you look. */
 import {apart,paintPiece,roomFor,SEA_PLACES_MARKED,type SeaMark} from './seaMap';
 import {PING} from './actions';
-import {CHART_AT,paintChart,paintLand} from './seaChart';
+import {CHART_AT,paintChart,paintLand,shoreSteps} from './seaChart';
 import {streamLines} from './currentLine';
 import type {Piece} from './tile';
 export const MAP_CSS=`.ud-map{position:absolute;z-index:3;width:var(--m);height:var(--m);box-sizing:border-box;border:4px solid #fdfaf0;border-radius:50%;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;cursor:pointer;-webkit-tap-highlight-color:transparent;transform-origin:calc(100% - 29px) 100%;transition:opacity .2s,scale .2s,translate .2s,visibility 0s}
@@ -39,7 +39,7 @@ export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};pi
   /** The whole sea under the pieces and the land over them, from the big map's file: a piece that is not there (all land, or still on its way) is never a dark hole.
    *  A list of small jobs, a few a picture. */
   base(file:ArrayBuffer):(()=>void)[]{const v=new DataView(file),w=v.getUint16(0,true),h=v.getUint16(2,true),b=new Uint8Array(file,4),PX=4,sheet=(px:number)=>{const c=document.createElement('canvas');c.width=w*px;c.height=h*px;return{c,x:CHART_AT.x-o.origin.x,z:CHART_AT.z-o.origin.z,w:CHART_AT.w,h:CHART_AT.h};},put_=(c:HTMLCanvasElement,m:{w:number;h:number;data:Uint8ClampedArray},y:number)=>c.getContext('2d')!.putImageData(new ImageData(m.data as unknown as ImageData["data"],m.w,m.h),0,y);
-   const over=sheet(PX),n=h*PX,step=16,jobs:(()=>void)[]=[()=>{const c=sheet(1);put_(c.c,paintChart(b,w,h,1),0);deep=c;dirty=true;}];for(let y=0;y<n;y+=step)jobs.push(()=>put_(over.c,paintLand(b,w,h,PX,y,Math.min(n,y+step)),y));jobs.push(()=>{land=over;dirty=true;});return jobs;},
+   const over=sheet(PX),under=sheet(1),n=h*PX,step=16,rows=20,jobs:(()=>void)[]=[];/* some rows at a time: the coast's line and all of the far water in one step was the longest one while you swim (8 ms here, 15 on a slow phone's processor) */const shore=shoreSteps(b,w,h,rows);for(let y=-2*rows;y<h*1.5+rows;y+=rows)jobs.push(()=>{shore.next();});for(let y=0;y<h;y+=rows)jobs.push(()=>put_(under.c,paintChart(b,w,h,1,y,Math.min(h,y+rows)),y));jobs.push(()=>{deep=under;dirty=true;});for(let y=0;y<n;y+=step)jobs.push(()=>put_(over.c,paintLand(b,w,h,PX,y,Math.min(n,y+step)),y));jobs.push(()=>{land=over;dirty=true;});return jobs;},
   /** Far away now: forgotten. */
   drop(key:string){const q=sheets.get(key);if(q){q.c.width=q.c.height=0;sheets.delete(key);dirty=true;}},
   /** The shores, for the way home: from the same file, in a bite of its own (a third of a millisecond). */

@@ -117,7 +117,9 @@ export function createSeaBook(el:HTMLElement,o:{world:UnderWorld;/** The animals
  shelf.addEventListener('click',e=>{const s=(e.target as Element).closest<HTMLElement>('.ub-card')?.dataset.id as Stop|undefined;if(s&&performance.now()-swiped>350){go(s);leaf.focus({preventScroll:true});}});shelf.addEventListener('scroll',()=>{if(on&&!page&&!busy)void run();},{passive:true});
  bar.addEventListener('click',e=>{const k=tabs.indexOf((e.target as Element).closest('.ub-tab') as HTMLButtonElement);if(k>=0)show(k);});back.addEventListener('click',()=>home(page));turns.addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('button');if(b)turn(Number(b.dataset.way));});
  const fit=()=>{if(on){rows();void run();}};addEventListener('resize',fit);
- const key=(e:KeyboardEvent):boolean=>{const k=e.key,a=document.activeElement as HTMLElement|null,yes=()=>{e.preventDefault();return true;};if(k==='Escape'){if(page)home(page);else o.close(true);return yes();}
+ /** The sea's page stands in a tree of its own (isleRoom.ts, `shell`): the document only knows that tree, not the button in it. */
+ const focused=()=>(el.getRootNode() as Document|ShadowRoot).activeElement as HTMLElement|null;
+ const key=(e:KeyboardEvent):boolean=>{const k=e.key,a=focused(),yes=()=>{e.preventDefault();return true;};if(k==='Escape'){if(page)home(page);else o.close(true);return yes();}
   if(k==='Tab'){/* the keyboard stays in the book */const l=[...el.querySelectorAll<HTMLElement>('button')].filter(b=>b.offsetParent&&b.tabIndex>=0&&getComputedStyle(b).visibility!=='hidden'),i=l.indexOf(a!),to=e.shiftKey?i<=0?l[l.length-1]:null:i===l.length-1?l[0]:null;if(to){e.preventDefault();to.focus();}return true;}
   const side=k==='ArrowRight'?1:k==='ArrowLeft'?-1:0,up=k==='ArrowDown'?1:k==='ArrowUp'?-1:0;if(page){if(!side)return false;turn(side);return yes();}
   const t=tabs.indexOf(a as HTMLButtonElement),leap=k==='PageDown'?1:k==='PageUp'?-1:0,N=TEAMS.length;if(leap){if(panels[at+leap])show(at+leap,t>=0?'tab':a?.dataset.id?'card':undefined);return yes();}

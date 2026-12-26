@@ -47,9 +47,11 @@ export function seaFile(url:string){let p=files.get(url);if(!p){p=fetch(url).the
 /** The coast as a line instead of the stairs of 8 m cells. The file knows how deep each cell is, only not how high the land stands: land gets a height of its own, the whole is
  *  softened once, and no cell changes sides (a bridge one cell wide stays). Under 0 = land; it crosses 0 at the water's edge. Worked out once a file (1 ms). */
 const SHORES=new WeakMap<ArrayBufferLike,Float32Array>();
-export function shoreOf(b:Uint8Array,w:number,h:number):Float32Array{const had=SHORES.get(b.buffer);if(had)return had;const f=new Float32Array(w*h),t=new Float32Array(w*h),o=new Float32Array(w*h),dry=(k:number)=>b[k]===255;for(let k=0;k<f.length;k++)f[k]=dry(k)?-10:Math.min(14,b[k]);
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i;t[k]=(f[i?k-1:k]+2*f[k]+f[i<w-1?k+1:k])/4;}
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i,v=(t[j?k-w:k]+2*t[k]+t[j<h-1?k+w:k])/4;/* thin: water on both sides of it */o[k]=dry(k)?Math.min(v,i&&i<w-1&&!dry(k-1)&&!dry(k+1)||j&&j<h-1&&!dry(k-w)&&!dry(k+w)?-4.5:-1.2):Math.max(v,1.2);}
+export function shoreOf(b:Uint8Array,w:number,h:number):Float32Array{const g=shoreSteps(b,w,h);let r=g.next();while(!r.done)r=g.next();return r.value;}
+/** The same some rows a step: it is worked out while you swim. */
+export function* shoreSteps(b:Uint8Array,w:number,h:number,rows=24):Generator<void,Float32Array>{const had=SHORES.get(b.buffer);if(had)return had;const f=new Float32Array(w*h),t=new Float32Array(w*h),o=new Float32Array(w*h),dry=(k:number)=>b[k]===255;for(let k=0;k<f.length;k++)f[k]=dry(k)?-10:Math.min(14,b[k]);yield;
+ for(let j=0;j<h;j++){for(let i=0;i<w;i++){const k=j*w+i;t[k]=(f[i?k-1:k]+2*f[k]+f[i<w-1?k+1:k])/4;}if(j%(rows*2)===rows*2-1)yield;}yield;
+ for(let j=0;j<h;j++){for(let i=0;i<w;i++){const k=j*w+i,v=(t[j?k-w:k]+2*t[k]+t[j<h-1?k+w:k])/4;/* thin: water on both sides of it */o[k]=dry(k)?Math.min(v,i&&i<w-1&&!dry(k-1)&&!dry(k+1)||j&&j<h-1&&!dry(k-w)&&!dry(k+w)?-4.5:-1.2):Math.max(v,1.2);}if(j%rows===rows-1)yield;}
  SHORES.set(b.buffer,o);return o;}
 /** How much of a point is land and not sand, and sand (or land) and not water: soft over one point, so the line stays smooth when it is drawn larger. `px` = points a cell. */
 const SANDY=3.6,share=(f:number,px:number)=>Math.max(0,Math.min(1,.5-f*px*.1));
