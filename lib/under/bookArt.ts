@@ -25,10 +25,10 @@ const DEG=Math.PI/180,/** The first, tiny drawing: only to see where the animal 
 /** What one animal needs to be drawn: the thing itself, its middle, the way it looks, about how large it is. */
 type Sitter={it:T.Object3D;at:T.Vector3;yaw:number;r:number;floor:number|null;done():void};
 export type Drawing=HTMLCanvasElement;
-/** Written once and then only looked at: kept in plain memory, not one more surface for the graphics chip each. */const PLAIN={willReadFrequently:true} as const;
+/** Written once and then only looked at: kept in plain memory, not one more surface for the graphics chip each. */const plain=(c:HTMLCanvasElement):CanvasRenderingContext2D=>c.getContext('2d',{willReadFrequently:true})!;
 export interface Art{/** The animal in colour, `w` points wide (4 to 3), trimmed to it. null = the book was shut meanwhile. */draw(id:SeaId,w:number,h:number):Promise<Drawing|null>;dispose():void}
 /** The same shape, all in one colour. */
-export function shade(from:Drawing,ink:string,to=document.createElement('canvas')):Drawing{to.width=from.width;to.height=from.height;const c=to.getContext('2d',PLAIN)!;c.drawImage(from,0,0);c.globalCompositeOperation='source-in';c.fillStyle=ink;c.fillRect(0,0,to.width,to.height);return to;}
+export function shade(from:Drawing,ink:string,to=document.createElement('canvas')):Drawing{to.width=from.width;to.height=from.height;const c=plain(to);c.drawImage(from,0,0);c.globalCompositeOperation='source-in';c.fillStyle=ink;c.fillRect(0,0,to.width,to.height);return to;}
 export function createArt(o:{renderer:T.WebGLRenderer;/** The sea's own light on things (paint.ts). */tex:T.Texture|null;/** The sea: its lights are counted, or every program would be made a second time. */scene?:T.Scene}):Art{
  const R=o.renderer,U=waterUniforms(),scene=new T.Scene(),cam=new T.PerspectiveCamera(20,4/3,.1,200),clear=new T.Color(),frame=()=>new Promise<void>(ok=>requestAnimationFrame(()=>ok()));let gone=false,busy:Promise<unknown>=Promise.resolve();
  U.uTex.value=o.tex;
@@ -68,6 +68,6 @@ export function createArt(o:{renderer:T.WebGLRenderer;/** The sea's own light on
   }finally{scene.remove(s.it,sand);s.done();}
   await read;if(gone)return null;
   // upside down, and its edges were laid over nothing: their own colour again
-  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',PLAIN)!,q=g.createImageData(w,h),e=q.data;for(let y=0;y<h;y++){let i=(h-1-y)*w*4,j=y*w*4;for(let x=0;x<w;x++,i+=4,j+=4){const A=b[i+3];if(!A)continue;const k=A<255?255/A:1;e[j]=b[i]*k;e[j+1]=b[i+1]*k;e[j+2]=b[i+2]*k;e[j+3]=A;}}g.putImageData(q,0,0);return c;}
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=plain(c),q=g.createImageData(w,h),e=q.data;for(let y=0;y<h;y++){let i=(h-1-y)*w*4,j=y*w*4;for(let x=0;x<w;x++,i+=4,j+=4){const A=b[i+3];if(!A)continue;const k=A<255?255/A:1;e[j]=b[i]*k;e[j+1]=b[i+1]*k;e[j+2]=b[i+2]*k;e[j+3]=A;}}g.putImageData(q,0,0);return c;}
  return{draw(id,w,h){const r=busy.then(()=>draw(id,w,h)).catch(e=>{console.warn('sea book',id,e);return null;});busy=r;return r;},dispose(){gone=true;small.dispose();sand.geometry.dispose();(sand.material as T.Material).dispose();for(const t of sheets.values())t.dispose();sheets.clear();}};
 }
