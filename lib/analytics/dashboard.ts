@@ -49,6 +49,8 @@ export const K={
  lmPlayers:'live_matches.players.all',lmGoals:'live_matches.goals.all',lmReplays:'live_matches.replays.all',lmBots:'live_matches.bot_slots.all',lmHumans:'live_matches.human_slots.all',
  fishTapped:'fishing.funnel_sessions.start',fishLanded:'fishing.funnel_events.land',
  sandMinutes:'sand.minutes.all',sandVisits:'sand.visits.all',sandPeople:'sand.people.all',sandAvg:'sand.avg_seconds.all',
+ surfPeople:'surf.people.all',surfRides:'surf.rides.all',surfMinutes:'surf.minutes.all',surfDeck:'surf.on_deck.all',
+ divePeople:'dive.people.all',diveVisits:'dive.visits.all',diveMinutes:'dive.minutes.all',diveAvg:'dive.avg_seconds.all',diveShare:'dive.share_of_swimmers.all',
  tourViews:'marketing.tour_views',tourPlay:'marketing.tour_play_sessions',investorVisits:'marketing.investor_visits',investorAvg:'marketing.investor_avg_stay_seconds',
  firstTries:'learning.first_try.tries',firstRight:'learning.first_try.share',
  titleView:'counters.st:view.sessions',titleNew:'counters.st:new.sessions',titleStart:'counters.st:start.sessions',titleCreated:'counters.st:created.sessions',titlePlay:'counters.st:play_ready.sessions',

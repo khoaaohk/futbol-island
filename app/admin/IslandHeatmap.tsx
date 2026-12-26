@@ -36,6 +36,12 @@ const SANDBAR_PTS=SANDBARS.map(s=>pts(s.outline));
 const SUMMIT=pts(Array.from({length:180},(_,i)=>{const a=i/180*Math.PI*2,r=coastRadius(a);return {x:SUMMIT_CENTER.x+Math.cos(a)*r,z:SUMMIT_CENTER.z+Math.sin(a)*r};}));
 const SUMMIT_BAR=pts(SANDBAR_PATH,3);
 const LABELS=[{x:STADIUM.x,z:STADIUM.z,text:'Stadium'},{x:(STADIUM_PLAZA.minX+STADIUM_PLAZA.maxX)/2,z:STADIUM_PLAZA.minZ-6,text:'Plaza'},{x:-300,z:-165,text:'West Beach'},{x:85,z:-35,text:'Island Square'},{x:600,z:-240,text:'Coral Cay'},{x:343,z:28,text:'East Jetty'},{x:380,z:-145,text:'Causeway'},{x:SUMMIT_CENTER.x,z:SUMMIT_CENTER.z+70,text:'Summit Isle'},{x:182,z:-180,text:'Kit Shop'},{x:(ZIP_TOWER.x+ZIP_LAND.x)/2+14,z:(ZIP_TOWER.z+ZIP_LAND.z)/2,text:'Zipline'}];
+/** The land and its coastline, in island metres; the map of the sea draws the same (SeaHeatmap.tsx). */
+export const IslandLand=()=><g className={styles.heatLand}>
+ <polygon points={SHORE}/><polygon points={CAY}/><polygon points={SUMMIT}/>{SANDBAR_PTS.map((p,i)=><polygon key={i} points={p}/>)}
+ <polyline points={SUMMIT_BAR} fill="none" strokeWidth={8} strokeLinejoin="round"/>
+</g>;
+export const IslandCoast=()=><g className={styles.heatCoast} fill="none"><polygon points={SHORE}/><polygon points={CAY}/><polygon points={SUMMIT}/></g>;
 export const HEAT_BINS=5;
 /** Legend edges, rounded so the scale reads at a glance ("16 min", "1.1 h"); the tooltip keeps exact times. */
 export function fmtEdge(seconds:number):string{
@@ -96,10 +102,7 @@ export default function IslandHeatmap({cells}:{cells:[number,number][]}){
     aria-label={`Heat map of play time on the island. ${valid.length} squares with time; busiest: ${busiest}. Use the arrow keys to step through the busiest squares.`}
     onPointerMove={pick} onPointerDown={pick} onPointerLeave={()=>setActive(null)} onFocus={()=>{if(ranked.length)setActive(ranked[0][0]);}} onBlur={()=>setActive(null)} onKeyDown={key}>
     <rect x={box[0]} y={box[1]} width={box[2]} height={box[3]} className={styles.heatSea}/>
-    <g className={styles.heatLand}>
-     <polygon points={SHORE}/><polygon points={CAY}/><polygon points={SUMMIT}/>{SANDBAR_PTS.map((p,i)=><polygon key={i} points={p}/>)}
-     <polyline points={SUMMIT_BAR} fill="none" strokeWidth={8} strokeLinejoin="round"/>
-    </g>
+    <IslandLand/>
     <g className={styles.heatPitch} fill="none"><line x1={ZIP_TOWER.x} y1={ZIP_TOWER.z} x2={ZIP_LAND.x} y2={ZIP_LAND.z} strokeWidth={1.5} strokeDasharray="6 4"/>
      <polyline points={CAUSEWAY} fill="none" strokeWidth={10} strokeLinejoin="round"/>
      <polyline points={JETTY} fill="none" strokeWidth={6} strokeLinejoin="round"/>
@@ -108,7 +111,7 @@ export default function IslandHeatmap({cells}:{cells:[number,number][]}){
     <g className={styles.heatPitch}><rect x={STADIUM.x-STADIUM.pitchW/2} y={STADIUM.z-STADIUM.pitchL/2} width={STADIUM.pitchW} height={STADIUM.pitchL}/><rect x={STADIUM_PLAZA.minX} y={STADIUM_PLAZA.minZ} width={STADIUM_PLAZA.maxX-STADIUM_PLAZA.minX} height={STADIUM_PLAZA.maxZ-STADIUM_PLAZA.minZ}/>{VENUES.map(v=><rect key={v.id} x={v.x-v.width/2} y={v.z-v.length/2} width={v.width} height={v.length}/>)}<rect x={SUMMIT_PITCH.x-SUMMIT_PITCH.length/2} y={SUMMIT_PITCH.z-SUMMIT_PITCH.width/2} width={SUMMIT_PITCH.length} height={SUMMIT_PITCH.width}/></g>
     <g>{valid.map(([i,s])=>{const c=cellCenter(i),b=heatBin(s,max);return <rect key={i} x={c.x-GRID.size/2+.8} y={c.z-GRID.size/2+.8} width={GRID.size-1.6} height={GRID.size-1.6} rx={2}
      style={{fill:`var(--h${b})`}}/>;})}</g>
-    <g className={styles.heatCoast} fill="none"><polygon points={SHORE}/><polygon points={CAY}/><polygon points={SUMMIT}/></g>
+    <IslandCoast/>
     {active!==null&&(()=>{const c=cellCenter(active);return <rect x={c.x-GRID.size/2} y={c.z-GRID.size/2} width={GRID.size} height={GRID.size} className={styles.heatFocus}/>;})()}
     <g className={styles.heatLabels} style={{fontSize:font}}>{LABELS.filter(l=>{const half=l.text.length*font*.32;return l.x-half>=box[0]&&l.x+half<=box[0]+box[2]&&l.z-font>=box[1]&&l.z<=box[1]+box[3];}).map(l=><text key={l.text} x={l.x} y={l.z} textAnchor="middle" strokeWidth={3/scale}>{l.text}</text>)}</g>
    </svg>

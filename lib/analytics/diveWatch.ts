@@ -11,7 +11,7 @@ import {count,islandFrame} from './tracker';
 import {placeAt} from './islandPlaces';
 import {DIVE_BALL,DIVE_DEPTHS,DIVE_DID,DIVE_STREAM,seaKey,squareOf} from './diveCountIds';
 import {seaDay} from './seaDays';
-import {onPhone,seaTime,type SeaTime} from './seaTime';
+import {onPhone,quiet,seaTime,type SeaTime} from './seaTime';
 import {NAMES,ORIGIN} from '../under/stretch';
 import {SEA_NAMES} from '../under/seaFinds';
 import {NOOKS} from '../under/seaPlaces';
@@ -39,15 +39,15 @@ export function diveLog(world:()=>SeaSeen|null){
   if(S.lifting)air=now();
   if(on){if(!stream){stream=1;far=0;say('s_in');}else far+=Math.hypot(S.x-x0,S.z-z0);}else if(stream)out(S.x,S.z);x0=S.x;z0=S.z;
   const d=Math.max(0,band(-S.y)),here=near(PLACES,S.x,S.z);deep=Math.max(deep,d);if(!on){/* carried past at 50 metres a second is not a visit */arrive(here);arrive(near(HIDDEN,S.x,S.z));if(to&&here===to){to='';say('there');}}
-  sort=['t','w_'+(on?'stream':w.travel.now),'z_'+DIVE_DEPTHS[d][0],'p_'+(here&&!on?here:'open'),squareOf(x,z)??'p_open'];if(sort[4]==='p_open')sort.pop();if(first)sort.push('first_t');if(phone)sort.push('phone_t');};
- let phone=false;const close=()=>{look();animals();const w=world();if(stream&&w)out(w.state.x,w.state.z);say('m_'+DIVE_DEPTHS[deep][0]);};let closed=false;const closing=()=>{if(!closed){closed=true;close();}};
- return{
+  sort=['t','w_'+(on?'stream':w.travel.now),'z_'+DIVE_DEPTHS[d][0],'p_'+(here&&!on?here:'open')];const q=squareOf(x,z);if(q)sort.push(q);if(first)sort.push('first_t');if(phone)sort.push('phone_t');};
+ let phone=false,closed=false;/** Once a dive, however it ends. */const closing=()=>{if(closed)return;closed=true;look();animals();const w=world();if(stream&&w)out(w.state.x,w.state.z);say('m_'+DIVE_DEPTHS[deep][0]);};
+ return quiet({
   /** The water is over you. */
   start(){if(time)return;const book=readBook().seen,kept=readKept(),n=seaDay('dive');met=new Set(book);been=new Set();found=new Set();air=-1e9;deep=stream=0;to='';closed=false;phone=onPhone();
    /* the first dive of this device in the big sea: nothing seen, nothing found, no place kept */first=n===1&&!book.length&&!kept.places.length&&!kept.balls.length;
    say('dive');if(n)say('d'+n);if(first)say('first');if(phone)say('phone');sort=['t'];time=seaTime('uw:',()=>sort,closing);last=0;look();},
-  /** You are up again. */
-  stop(){if(!time)return;closing();const why=now()-air<AFTER?'air':'up';say('end_'+why);if(first)say('first_'+why);time.stop();time=null;},
+  /** You are up again; or (`up` false) the island goes away with you still down there. */
+  stop(up=true){if(!time)return;closing();if(up){const why=now()-air<AFTER?'air':'up';say('end_'+why);if(first)say('first_'+why);}time.stop();time=null;},
   /** Now and then while you dive. */
   beat(){const t=now();if(time&&t-last>=1){last=t;look();}},
   /** Everything the sea tells its page (underWorld.ts UnderEvent). */
@@ -56,6 +56,6 @@ export function diveLog(world:()=>SeaSeen|null){
    else if(o.find&&!found.has(o.find)){found.add(o.find);say('find');if(o.ball)say('ball');const at=o.find.includes(':')?seaKey(o.find.split(':')[0]):HIDDEN.some(h=>h.id===o.find)?o.find:near(PLACES,world()?.state.x??1e9,world()?.state.z??1e9);if(at)say('f_'+at);}}},
   /** The large map is open; a place was chosen on it (null = let go of). */
   map(){if(time)say('map');},pick(id:string|null){to=id===null?'':id==='ball-crate'?'reef':seaKey(id);if(time&&to){say('pick');say('g_'+to);}},
-  book(){if(time)say('book');}};
+  book(){if(time)say('book');}});
 }
 export type DiveLog=ReturnType<typeof diveLog>;

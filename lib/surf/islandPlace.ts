@@ -22,6 +22,7 @@ import {SEA_SURF} from '../graphics/seaSurf';
 import type {SandPorts,SandPromptArgs,SandSlot} from '../town/sandLazy';
 import type {SurfRoom} from './islandRoom';
 import type {SurfLog} from '../analytics/surfWatch';
+import {islandDay} from '../analytics/seaDays';
 
 /** The Surf button stands beside you, not on your head. */
 const PILL={x:SPOTS.gate.x+2.1,z:SPOTS.gate.z} as const;
@@ -61,7 +62,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  async function enter(){if(opening||room?.inside)return;hush();opening=true;since=performance.now();label();const m=await fetchGame();if(gone)return;if(m){ready();try{if(room){ports.onOpen();await room.open();log?.start(room);}}catch(e){console.error('surf: open',e);room?.dispose();room=null;load='fail';}}opening=false;label();}
  // --- back on the deck: the best ride of this visit, for a few seconds
  let line:HTMLElement|null=null,lineOff:ReturnType<typeof setTimeout>|undefined;
- /** The visit counter (lib/analytics/surfWatch.ts), from the first step on the deck on. */let log:SurfLog|null=null,asked=false;const listen=()=>{asked=true;void import('../analytics/surfWatch').then(m=>{if(!gone){log=m.surfLog();if(room?.inside)log.start(room);}}).catch(()=>{});};
+ /** The visit counter (lib/analytics/surfWatch.ts), from the first step on the deck on. */let log:SurfLog|null=null,asked=false;islandDay();const listen=()=>{asked=true;void import('../analytics/surfWatch').then(m=>{if(!gone){log=m.surfLog();if(room?.inside)log.start(room);}}).catch(()=>{});};
  const hush=()=>{clearTimeout(lineOff);line?.remove();line=null;};
  const tell=(best:Visit|null)=>{hush();const text=bestLine(best);if(!text||gone)return;line=document.createElement('p');line.className=styles.best;line.setAttribute('role','status');line.setAttribute('data-surf-best','');line.textContent=text;(document.querySelector('.town-app')??document.body).appendChild(line);lineOff=setTimeout(hush,5200);};
  const count=()=>{let n=0;for(const c of scene.children)n+=1+c.children.length;return n;};

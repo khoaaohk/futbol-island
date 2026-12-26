@@ -20,9 +20,10 @@ const today=()=>{const t=new Date();return new Date(Date.UTC(t.getFullYear(),t.g
 const quiet=()=>{try{const n=navigator as Navigator&{globalPrivacyControl?:boolean};return n.doNotTrack==='1'||n.globalPrivacyControl===true;}catch{return true;}};
 const read=():SeaDays|null=>{try{const o=JSON.parse(localStorage.getItem(SEA_DAYS_KEY)??'{}') as SeaDays;return o&&typeof o==='object'?o:{};}catch{return null;}};
 const keep=(m:SeaDays)=>{try{localStorage.setItem(SEA_DAYS_KEY,JSON.stringify(m));return true;}catch{return false;}};
-/** Once per visit to the island, when it stands (lib/under/isle.ts). */
+let told=false;
+/** The island stands: once a page load, whichever of the two comes first (lib/under/isle.ts, lib/surf/islandPlace.ts). */
 export function islandDay():void{
- count('bk:i');if(quiet())return;const m=read(),t=today();if(!m)return;
+ if(told)return;told=true;count('bk:i');if(quiet())return;const m=read(),t=today();if(!m)return;
  if(!m.f||!DAY.test(m.f)){let last:string|null=null,old=true;try{last=localStorage.getItem('fi2-last-visit-day-v1');old=hasProgress(localStorage as unknown as Record<string,string>);}catch{/* no storage: not counted */}
   if(old||last!==null&&last!==t)return;/* it played here before this was counted */m.f=t;if(keep(m))count('bk:n');return;}
  if(m.b||m.f===t)return;m.b=1;if(!keep(m))return;

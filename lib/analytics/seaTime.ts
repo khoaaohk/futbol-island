@@ -11,5 +11,7 @@ export function seaTime(prefix:'uw:'|'wv:',sort:()=>readonly string[],closing:()
  return{/** The time up to now goes where `sort` says. */settle(){clock.settle();},get ms(){return total;},stop(){clock.stop();offBeat();offHide();hand(true);band();}};
 }
 export type SeaTime=ReturnType<typeof seaTime>;
+/** The hooks lie in the middle of the sea's and the ride's own work: whatever goes wrong in counting stays here. */
+export function quiet<T extends object>(o:T):T{for(const k of Object.keys(o) as (keyof T)[]){const f=o[k];if(typeof f==='function')o[k]=((...a:unknown[])=>{try{return f(...a);}catch{/* one visit counted wrong, nobody's game stopped */}}) as typeof f;}return o;}
 /** A finger-first device: phone or tablet. */
 export const onPhone=()=>{try{return matchMedia('(pointer: coarse)').matches;}catch{return false;}};

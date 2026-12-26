@@ -8,22 +8,22 @@
  */
 import {count,islandFrame} from './tracker';
 import {placeAt} from './islandPlaces';
-import {SURF_POINTS,SURF_TEACHERS} from './surfCountIds';
+import {SURF_POINTS} from './surfCountIds';
 import {seaDay} from './seaDays';
-import {onPhone,seaTime,type SeaTime} from './seaTime';
+import {onPhone,quiet,seaTime,type SeaTime} from './seaTime';
 /** What it reads of lib/surf/islandRoom.ts. */
 export interface SurfSeen{readonly state:{phase:string};ride:{input:{hold:boolean;touch?:boolean};state:{phase:string;stands:number;missed:number;level:number;turns:number;cuts:number;slides:number;result:{no:number;points:number;cause:string;tube:number;airs:number;giant:boolean}}}}
-/** Beside the deck, in the water the ride starts from. */
-const SEA={x:66,z:-444};
+/** Beside the deck, in the water the ride starts from; how often (ms) the counter is told of it. */
+const SEA={x:66,z:-444},TELL=5200;
 const say=(id:string)=>count('wv:'+id);
 export function surfLog(){
- let room:SurfSeen|null=null,time:SeaTime|null=null,timer:ReturnType<typeof setInterval>|undefined,phone=false,seen=new Set<string>(),step=0,playing=0,paddled=false;
+ let room:SurfSeen|null=null,time:SeaTime|null=null,timer:ReturnType<typeof setInterval>|undefined,phone=false,seen=new Set<string>(),side=.8,told=-1e9,busy=false,playing=0,paddled=false;
  let was={stands:0,missed:0,no:0,level:0,turns:0,cuts:0,slides:0},fell=false;
  /** Once a visit. */
  const once=(id:string)=>{if(!seen.has(id)){seen.add(id);say(id);}};
  const look=()=>{const r=room;if(!r)return;const S=r.ride.state,R=S.result,I=r.ride.input;
-  /* a hand on the stick is somebody playing: a metre and a bit from side to side is what the counter takes for moving */if(I.hold||I.touch)step=1.2-step;
-  islandFrame(SEA.x+step,SEA.z,'surf',placeAt);time?.settle();
+  /* a hand on the stick is somebody playing: a metre and a half from side to side is what the counter takes for moving */if(I.hold||I.touch)busy=true;
+  const now=performance.now();if(now-told>=TELL){told=now;if(busy){busy=false;side=-side;}islandFrame(SEA.x+side,SEA.z,'surf',placeAt);}time?.settle();
   if(r.state.phase==='play'){once('play');/* the first look still sees the strokes of the way out */if(playing++&&(S.phase==='paddle'||S.phase==='lift'))paddled=true;}
   if(paddled||S.stands)once('try');
   if(S.missed>was.missed&&paddled)say('miss');/* it goes back to 0 with the next ride */if(S.missed!==was.missed){was.missed=S.missed;paddled=false;}
@@ -34,13 +34,14 @@ export function surfLog(){
   /* the next bigger wave comes when a ride is over: the last look before that knew its size */was.level=S.level;};
  const stop=(done=true)=>{if(!room)return;look();clearInterval(timer);time?.stop();time=null;room=null;if(done)say('left');};
  say('deck');
- return{
-  start(r:SurfSeen){if(room)return;room=r;seen=new Set();fell=paddled=false;playing=0;was={stands:0,missed:0,no:0,level:r.ride.state.level,turns:0,cuts:0,slides:0};phone=onPhone();once('open');if(phone)say('phone');const d=seaDay('surf');if(d)say('d'+d);
+ return quiet({
+  /** The game is open. */
+  start(r:SurfSeen|null){if(room||!r)return;room=r;seen=new Set();fell=paddled=busy=false;playing=0;told=-1e9;was={stands:0,missed:0,no:0,level:r.ride.state.level,turns:0,cuts:0,slides:0};phone=onPhone();once('open');if(phone)say('phone');const d=seaDay('surf');if(d)say('d'+d);
    time=seaTime('wv:',()=>{const p=room?.ride.state.phase;return p==='ride'||p==='popup'||p==='air'?['t','r']:['t'];},look);timer=setInterval(look,1000);},
-  /** Back on the deck (`done`), or the island goes away. */stop};
+  /** Back on the deck (`done`), or the island goes away. */stop});
 }
 export type SurfLog=ReturnType<typeof surfLog>;
-/** The teachers on the deck: `n` = which of them (1 ..), `end` = heard to the end. One call when a talk starts, one when it is over. */
-export function surfTalk(n:number,end=false){if(end)say('talk_end');else{say('talk');if(n>=1&&n<=SURF_TEACHERS)say('talk_'+n);}}
+/** The teachers on the deck: `id` as in lib/surf/deckTalk.ts DECK_CAST ('surf-keola'). One call when a talk starts, one with `end` when it was heard to its end. */
+export function surfTalk(id:string,end=false){if(end)say('talk_end');else{say('talk');say('talk_'+id.replace(/^surf-/,''));}}
 /** The balance drill: tried, done. */
 export function surfDrill(done=false){say(done?'drill_ok':'drill');}

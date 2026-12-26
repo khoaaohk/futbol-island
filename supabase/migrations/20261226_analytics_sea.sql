@@ -6,9 +6,9 @@
 -- 4. It changes no numbers that are there, adds no table, and may be run twice. It contains every earlier change to the same function.
 -- 5. All other numbers of the tab "Surf and sea" work without it. The last line of the result must say: OK, surf and sea analytics installed
 --
--- For developers: analytics_ingest is 20261216_analytics_popup.sql with 'surf_platform', 'surf_sea' (place_ms), 'surf', 'dive' (activity_ms) and heat-map
--- squares up to 2622 (room for a north block after 1890, not sent today). analytics_sea_version() is what lib/analytics/store.ts seaStep() asks; without
--- it the server books the four under the old names (lib/analytics/seaStep.ts). Counters (wv:, uw:, bk:) need no step: the shape check takes them.
+-- For developers: analytics_ingest is 20261216_analytics_popup.sql plus 'surf_platform', 'surf_sea' (place_ms) and 'surf', 'dive' (activity_ms), nothing else.
+-- analytics_sea_version() is what lib/analytics/store.ts seaStep() asks; without it the server books the four under the old names (lib/analytics/seaStep.ts).
+-- Counters (wv:, uw:, bk:) need no step: the shape check of analytics_ingest takes them. So does the map of the sea: its squares are counters (uw:c<column>_<row>).
 
 create or replace function public.analytics_ingest(p jsonb) returns void
 language plpgsql security invoker set search_path = public as $$
@@ -50,7 +50,7 @@ begin
            (select coalesce(jsonb_object_agg(key, v), '{}'::jsonb) from (
               select key, least(value::integer, v_e / 1000) v
                 from jsonb_each_text(case when jsonb_typeof(p->'cells') = 'object' then p->'cells' else '{}'::jsonb end)
-               where key ~ '^(0|[1-9][0-9]{0,3})$' and key::integer < 2623 and value ~ '^[0-9]{1,4}$' and value::integer > 0
+               where key ~ '^(0|[1-9][0-9]{0,3})$' and key::integer < 1891 and value ~ '^[0-9]{1,4}$' and value::integer > 0
                order by value::integer desc, key::integer limit 64) c where v > 0),
            (select coalesce(jsonb_object_agg(key, v), '{}'::jsonb) from (
               select key, least(value::integer, 50) v
