@@ -10,7 +10,8 @@ import {createMoray} from './moray';
 import {createSchool} from './fish';
 import {createCrabs} from './crab';
 import {createSharks} from './sharks';
+import {createBarracuda,createSailfish,createSunfish} from './blue';
 import type {LifeOptions} from './kit';
 export const LIFE={turtle:createTurtle,dolphin:createDolphins,octopus:createOctopus,jelly:createJellies,'eagle-ray':createEagleRays,stingray:createStingray,seahorse:createSeahorses,eel:createEels,moray:createMoray,crab:createCrabs,
  angelfish:(o:LifeOptions)=>createSchool({...o,kind:'angel'}),parrotfish:(o:LifeOptions)=>createSchool({...o,kind:'parrot'}),clownfish:(o:LifeOptions)=>createSchool({...o,kind:'clown'}),lanternfish:(o:LifeOptions)=>createSchool({...o,kind:'lantern'}),
- 'reef-shark':(o:LifeOptions)=>createSharks({...o,kind:'reef-shark'}),hammerhead:(o:LifeOptions)=>createSharks({...o,kind:'hammerhead'})};
+ 'reef-shark':(o:LifeOptions)=>createSharks({...o,kind:'reef-shark'}),hammerhead:(o:LifeOptions)=>createSharks({...o,kind:'hammerhead'}),barracuda:createBarracuda,sailfish:createSailfish,sunfish:createSunfish};
