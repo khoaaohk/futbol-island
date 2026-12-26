@@ -21,6 +21,7 @@ import {retryImport} from '../retryImport';
 import {SEA_SURF} from '../graphics/seaSurf';
 import type {SandPorts,SandPromptArgs,SandSlot} from '../town/sandLazy';
 import type {SurfRoom} from './islandRoom';
+import type {SurfLog} from '../analytics/surfWatch';
 
 /** The Surf button stands beside you, not on your head. */
 const PILL={x:SPOTS.gate.x+2.1,z:SPOTS.gate.z} as const;
@@ -56,10 +57,11 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  type RoomModule=typeof import('./islandRoom');let mod:Promise<RoomModule|null>|null=null,code:RoomModule|null=null;
  const fetchGame=()=>mod??=(load='loading',marks.want??=performance.now(),retryImport(()=>import('./islandRoom')).then(async m=>{await m.preload();code=m;load='ready';marks.ready=performance.now();return m;},e=>{console.error('surf: download',e);load='fail';mod=null;return null;}));
  const slow=()=>{try{const c=(navigator as unknown as {connection?:{saveData?:boolean;effectiveType?:string}}).connection;return !!c&&(!!c.saveData||/2g/.test(c.effectiveType??''));}catch{return false;}};
- const ready=()=>{if(room||!code||gone)return;try{retakes=0;room=code.createSurfRoom({...ports,deck:place,ball,start:deckToWorld(SPOTS.start.x,SPOTS.start.z),onClosed:best=>{room=null;next=0;rested=0;tell(best);}});}catch(e){console.error('surf: get ready',e);load='fail';mod=null;}};
- async function enter(){if(opening||room?.inside)return;hush();opening=true;since=performance.now();label();const m=await fetchGame();if(gone)return;if(m){ready();try{if(room){ports.onOpen();await room.open();}}catch(e){console.error('surf: open',e);room?.dispose();room=null;load='fail';}}opening=false;label();}
+ const ready=()=>{if(room||!code||gone)return;try{retakes=0;room=code.createSurfRoom({...ports,deck:place,ball,start:deckToWorld(SPOTS.start.x,SPOTS.start.z),onClosed:best=>{log?.stop();room=null;next=0;rested=0;tell(best);}});}catch(e){console.error('surf: get ready',e);load='fail';mod=null;}};
+ async function enter(){if(opening||room?.inside)return;hush();opening=true;since=performance.now();label();const m=await fetchGame();if(gone)return;if(m){ready();try{if(room){ports.onOpen();await room.open();log?.start(room);}}catch(e){console.error('surf: open',e);room?.dispose();room=null;load='fail';}}opening=false;label();}
  // --- back on the deck: the best ride of this visit, for a few seconds
  let line:HTMLElement|null=null,lineOff:ReturnType<typeof setTimeout>|undefined;
+ /** The visit counter (lib/analytics/surfWatch.ts), from the first step on the deck on. */let log:SurfLog|null=null,asked=false;const listen=()=>{asked=true;void import('../analytics/surfWatch').then(m=>{if(!gone){log=m.surfLog();if(room?.inside)log.start(room);}}).catch(()=>{});};
  const hush=()=>{clearTimeout(lineOff);line?.remove();line=null;};
  const tell=(best:Visit|null)=>{hush();const text=bestLine(best);if(!text||gone)return;line=document.createElement('p');line.className=styles.best;line.setAttribute('role','status');line.setAttribute('data-surf-best','');line.textContent=text;(document.querySelector('.town-app')??document.body).appendChild(line);lineOff=setTimeout(hush,5200);};
  const count=()=>{let n=0;for(const c of scene.children)n+=1+c.children.length;return n;};
@@ -73,7 +75,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const hooks=ports.rt?.hooks;let theirs=hooks?.edge;if(hooks)Object.defineProperty(hooks,'edge',{configurable:true,enumerable:true,get:()=>edgeRule,set:f=>{theirs=f;}});
  const edgeRule:NonNullable<typeof theirs>=(p,v,mode,floor)=>edge.off(p,v,mode,ports.rt!.state.height)??theirs?.(p,v,mode,floor)??null;
  slot.s=c=>{if(room?.inside)return null;feet=c.onFoot||!!c.wading;edge.at(c.x,c.z,ports.rt!.state.height<.02);const t=performance.now();const dt=(t-seen)/1000,moved=Math.hypot(c.x-px,c.z-pz);
-  if(t>=next){next=t+CHECK_MS;seen=t;px=c.x;pz=c.z;near=Math.hypot(px-POINT.x,pz-POINT.z);standing=c.onFoot&&Math.abs(px-POINT.x)<=POINT.w/2&&Math.abs(pz-POINT.z)<=POINT.d/2;place.visible=near<SEE||pz<-150;deck.visible=ball.visible=near<SEE;lamps.visible=lampsLit();
+  if(t>=next){next=t+CHECK_MS;seen=t;px=c.x;pz=c.z;near=Math.hypot(px-POINT.x,pz-POINT.z);standing=c.onFoot&&Math.abs(px-POINT.x)<=POINT.w/2&&Math.abs(pz-POINT.z)<=POINT.d/2;if(standing&&!asked)listen();place.visible=near<SEE||pz<-150;deck.visible=ball.visible=near<SEE;lamps.visible=lampsLit();
    if(load==='idle'&&want(px,pz,dt,onLand(px,pz)&&!standing)&&!slow())void fetchGame();
    /* the programs and the water are made while you walk about the deck, so the tap answers at once; given back when you are gone */
    if(code&&code.islandTime()!==time){/* the light goes over in about 3 s: the island's picture waits for it */time=code.islandTime();if(room&&!opening){room.dispose();room=null;}lit=t+(started?3300:0);started=true;}
@@ -87,7 +89,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
   show(c,surf,opening||!!key&&c.focusKey===key,PILL,1.25);if(key&&!opening)label();
   return key?{key,distance:dg}:null;};
  const hook={get load(){return load;},get room(){return room;},enter,marks,fetchGame,ready};(window as unknown as {__surfIsle?:unknown}).__surfIsle=hook;
- return()=>{gone=true;hush();newSea?.set(0,0,0,0);slot.s=undefined;room?.dispose();room=null;surf?.remove();offDeck();for(const f of offStairs)f();swimWall.f=undefined;if(hooks)Object.defineProperty(hooks,'edge',{configurable:true,enumerable:true,writable:true,value:theirs});delete places.surf;if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea,lamps])m.geometry.dispose();mat.dispose();(lamps.material as T.Material).dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};
+ return()=>{gone=true;log?.stop(false);hush();newSea?.set(0,0,0,0);slot.s=undefined;room?.dispose();room=null;surf?.remove();offDeck();for(const f of offStairs)f();swimWall.f=undefined;if(hooks)Object.defineProperty(hooks,'edge',{configurable:true,enumerable:true,writable:true,value:theirs});delete places.surf;if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea,lamps])m.geometry.dispose();mat.dispose();(lamps.material as T.Material).dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};
 }
 /** Further away than this the made water and programs are given back (m). */
 const TIDY=140;

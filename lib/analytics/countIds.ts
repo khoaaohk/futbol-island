@@ -504,10 +504,13 @@ export function lessonInfo(id:string):LessonInfo|undefined{
 }
 export const lessonsOf=(format:LearnFormat)=>LESSON_TABLE.filter(l=>l[0]===format).map(l=>l[1]);
 
+/** Dec 26 2026: allowlists that come later than this file (it is in the first download): surfing and the sea, surfCountIds.ts and diveCountIds.ts.
+ *  Each adds its own test when it is loaded; the server loads both (core.ts). */
+export const LATER:((id:string)=>boolean)[]=[];
 /** True only for an id on the allowlist (lesson, question and option indices included). */
 export function isCountId(id:string):boolean{
  if(typeof id!=='string'||!COUNT_KEY_RE.test(id))return false;
- if(FIXED.has(id)||ENGAGE_CARD_NUMBER_RE.test(id))return true;
+ if(FIXED.has(id)||ENGAGE_CARD_NUMBER_RE.test(id)||LATER.some(f=>f(id)))return true;
  // se:<landing>:<engine> (Nov 10 2026, searchIds.ts): a search or AI-assistant arrival on a public page; engine names are a fixed list.
  if(id.startsWith('se:'))return isSearchId(id);
  // fs:<row>:<metric> (Dec 2 2026, lib/perf/frameStatIds.ts): the lag field's smoothness totals, coarse rows only.

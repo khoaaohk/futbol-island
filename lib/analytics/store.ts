@@ -43,6 +43,8 @@ export interface AnalyticsStore{
  finalize(now:Date):Promise<{frozen:string[]}>;
  /** The installed analytics SQL version (public.analytics_schema_version(); < 3 when 20261009_analytics_counts.sql is missing). */
  schemaVersion():Promise<number>;
+ /** Dec 26 2026: does the database take the names of the sea (seaStep.ts)? Cached: yes for good, no for ten minutes. */
+ seaStep():Promise<boolean>;
 }
 
 /** The oldest day whose raw rows are complete and can be computed live: 14 UTC days back, or 13 Pacific days (a Pacific day
@@ -129,6 +131,7 @@ export function createMemoryStore(file?:string,{tz='pacific'}:{tz?:TimeZoneMode}
    save();return {frozen:done};
   },
   async schemaVersion(){return SCHEMA_VERSION;},
+  async seaStep(){return true;},
  };
 }
 
@@ -144,7 +147,7 @@ export function createSupabaseStore(url:string,serviceKey:string,fetchImpl:typeo
  const base=url.replace(/\/+$/,'')+'/rest/v1';
  const headers={apikey:serviceKey,Authorization:`Bearer ${serviceKey}`,'Content-Type':'application/json'};
  const saltCache=new Map<string,string>();
- let mode:{v:TimeZoneMode;at:number}|null=null;
+ let mode:{v:TimeZoneMode;at:number}|null=null,sea:{v:boolean;at:number}|null=null;
  async function call(path:string,init:RequestInit={}){
   const res=await fetchImpl(base+path,{...init,headers:{...headers,...(init.headers as Record<string,string>||{})},cache:'no-store'});
   if(!res.ok)throw new Error(`analytics store ${res.status}`);
@@ -194,6 +197,12 @@ export function createSupabaseStore(url:string,serviceKey:string,fetchImpl:typeo
   },
   // A missing function (migration not run) answers 404, which reads as version 2 (the places migration).
   async schemaVersion(){try{return Number(await rpc('analytics_schema_version',{}))||2;}catch{return 2;}},
+  async seaStep(){
+   if(sea&&(sea.v||Date.now()-sea.at<TIME_MODE_TTL_MS))return sea.v;
+   // Missing (404) or any other failure: the old names, which every version of the database takes.
+   try{sea={v:Number(await rpc('analytics_sea_version',{}))>=1,at:Date.now()};}catch{sea={v:false,at:Date.now()};}
+   return sea.v;
+  },
  };
 }
 

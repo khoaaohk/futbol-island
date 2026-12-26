@@ -7,7 +7,8 @@
  * and the time. Arrow keys walk the busiest cells. Totals only: there is no path or order in the data to draw.
  */
 import {useMemo,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent} from 'react';
-import {CELL_COUNT,GRID,PLACE_LABEL,WEST_GRID,cellCenter,cellOf} from '@/lib/analytics/islandIds';
+import {CELL_COUNT,GRID,WEST_GRID,cellCenter,cellOf} from '@/lib/analytics/islandIds';
+import {PLACE_LABEL} from '@/lib/analytics/islandLabels';
 import {placeAt} from '@/lib/analytics/islandPlaces';
 import {ISLAND_SHORE} from '@/lib/town/shoreline';
 import {CAY_SHORE,CAUSEWAY_PATH,SANDBARS} from '@/lib/town/coralCay';

@@ -26,7 +26,7 @@ const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?
 const SOURCES=['lib','components','app'].flatMap(walk).map(f=>[f,read(f)]);
 let passed=0;const ok=(name,fn)=>Promise.resolve().then(fn).then(r=>{if(r!=='skip')passed++;},e=>{console.error('FAIL',name);throw e;});
 
-const IDS=load('lib/analytics/islandIds.ts'),CID=load('lib/analytics/countIds.ts'),C=load('lib/analytics/core.ts'),P=load('lib/analytics/islandPlaces.ts');
+const IDS=load('lib/analytics/islandIds.ts'),LABELS=load('lib/analytics/islandLabels.ts'),CID=load('lib/analytics/countIds.ts'),C=load('lib/analytics/core.ts'),P=load('lib/analytics/islandPlaces.ts');
 const ARCADE=load('lib/arcade/arcadeCatalog.ts');
 
 // The LATEST analytics_ingest: its three allow-lists (area, place, activity, in that order) and its counts regex.
@@ -116,8 +116,8 @@ await ok('every count id the client can send matches the SQL regex and the allow
 });
 
 await ok('admin shows and labels every id (no raw ids, no unshown counters)',()=>{
- for(const p of IDS.PLACE_IDS)assert(IDS.PLACE_LABEL[p],'place label '+p);
- for(const a of IDS.ACTIVITY_IDS)assert(IDS.ACTIVITY_LABEL[a],'activity label '+a);
+ for(const p of IDS.PLACE_IDS)assert(LABELS.PLACE_LABEL[p],'place label '+p);
+ for(const a of IDS.ACTIVITY_IDS)assert(LABELS.ACTIVITY_LABEL[a],'activity label '+a);
  const dash=read('app/admin/AnalyticsDashboard.tsx');for(const a of C.AREAS)assert(new RegExp(`\\b${a}:\\s*'`).test(dash),'area label '+a);
  // Every Summit Isle / Kit Shop / Sandbar / beach / tutorial counter is read by the report and rendered somewhere.
  const section=read('app/admin/SummitKitSection.tsx');

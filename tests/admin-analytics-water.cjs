@@ -9,7 +9,7 @@ const ROOT=path.resolve(__dirname,'..');process.chdir(ROOT);
 const {createLoader}=require('./summit-harness.cjs');const load=createLoader();
 const read=f=>fs.readFileSync(f,'utf8');
 let passed=0;const ok=(name,fn)=>{try{fn();passed++;}catch(e){console.error('FAIL',name);throw e;}};
-const CID=load('lib/analytics/countIds.ts'),IDS=load('lib/analytics/islandIds.ts');
+const CID=load('lib/analytics/countIds.ts'),IDS=load('lib/analytics/islandIds.ts'),LABELS=load('lib/analytics/islandLabels.ts');
 
 ok('wa: ids are fixed, well-formed and on the allowlist',()=>{
  const ids=CID.WATER_COUNT_EVENTS.map(([e])=>'wa:'+e);
@@ -30,7 +30,7 @@ ok('the overview and the admin section carry the rows',()=>{
  const dash=read('app/admin/AnalyticsDashboard.tsx');assert(dash.includes("import WaterSection from './WaterSection'")&&dash.includes('<WaterSection report={report}/>'));
 });
 ok("the 'swim' activity: client list, Town's frame, the newest analytics_ingest",()=>{
- assert(IDS.ACTIVITY_IDS.includes('swim'));assert(IDS.ACTIVITY_LABEL.swim);
+ assert(IDS.ACTIVITY_IDS.includes('swim'));assert(LABELS.ACTIVITY_LABEL.swim);
  const town=read('components/Town.tsx');assert.match(town,/islandFrame\(location\.x[^\n]*water\.inWater\?'swim':'walk'/);
  const files=fs.readdirSync('supabase/migrations').filter(f=>f.endsWith('.sql')&&/create or replace function public\.analytics_ingest/.test(read('supabase/migrations/'+f))).sort();
  const latest='20261017_analytics_water.sql',at=files.indexOf(latest);assert(at>0,'the water migration replaces analytics_ingest');

@@ -44,6 +44,7 @@ import type {LiveMatchReport} from './liveMatchReport';
 import type {MarketingVisitReport} from './marketingVisitReport';
 import type {WelcomeReport} from './welcomeReport';
 import {PLAYER_HASH_RE} from './playerHash';
+import './surfCountIds';import './diveCountIds';// Dec 26 2026: both put their allowlist into countIds.ts LATER (the browser loads them with the surf deck and the sea)
 import {COUNT_KEY_RE,MAX_BEAT_COUNTS,MAX_COUNT_VALUE,checkFlags,flagTallyKeys,isCountId,isPlayMode,type PlayMode,type StartFlags} from './countIds';
 
 /** The analytics SQL this code expects: 3 = 20261009_analytics_counts.sql, 4 = 20261009_analytics_start.sql (the start-page
