@@ -189,9 +189,9 @@ ok('calmsplit: calm queue timing = cj:<name> <sync> <total> per job; off = no cj
   cq.admit('train-warm',0,()=>{clock+=700;});cq.open();timers.shift()();
   if(timing)assert.ok(b.includes('cj:train-warm 700 700'),b.join('|'));else assert.ok(!b.some(x=>/^cj:/.test(x)));}
 });
-ok('calmsplit wiring: Town routes train-warm + splash-warm through splitCompile only when on; timing when set',()=>{
+ok('calmsplit wiring: Town routes train-warm + splash-warm through splitCompile when on (calm-start: with the conductor, a step a turn); timing when set',()=>{
  const t=src('components/Town.tsx');assert.match(t,/timing:calmSplitMode\(\)!==null/);
- assert.match(t,/job=calmSplitMode\(\)==='on'\?splitCompile\(renderer,tr\.root,camera,scene,\{name:'train-warm'/);
- assert.match(t,/job=calmSplitMode\(\)==='on'\?splitCompile\(renderer,m,camera,scene,\{name:'splash-warm'/);
+ assert.match(t,/job=conductor\.on\|\|calmSplitMode\(\)==='on'\?splitCompile\(renderer,tr\.root,camera,scene,\{\.\.\.calmStep,name:'train-warm'/);
+ assert.match(t,/job=conductor\.on\|\|calmSplitMode\(\)==='on'\?splitCompile\(renderer,m,camera,scene,\{\.\.\.calmStep,name:'splash-warm'/);
 });
 if(failed){console.log(`cold-freeze: ${failed} FAILED`);process.exit(1);}console.log('cold-freeze: all ok');

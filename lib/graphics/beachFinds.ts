@@ -31,7 +31,8 @@ type Ports={
  reward?:(id:string,coins:number,reason:string)=>void;
  /** The character's crouch-and-pick (or a look and a head shake for a look-only find) toward the find. */
  pose:(kind:'gpick'|'headshake',at:{x:number;z:number})=>void;
- busy?:()=>boolean;dismount?:()=>boolean;cue?:(kind:string)=>void;haptic?:()=>void;
+ /** calm-start (lib/conductor.ts): the first seconds after control: the spot checks wait. */
+ quiet?:()=>boolean;busy?:()=>boolean;dismount?:()=>boolean;cue?:(kind:string)=>void;haptic?:()=>void;
  now?:()=>number;read?:()=>string|null;write?:(v:string)=>void;
 };
 export type BeachUpdate={
@@ -200,7 +201,7 @@ export function createBeachFinds(scene:T.Scene,ports:Ports){
    let work=false,best:typeof near=null,bestD:number=BEACHCOMB.reach;
    const taken=takenToday(save,now());
    for(const isle of isles){const d=boxDist(isle.box,c.x,c.z);
-    if(!isle.day){if(d<NEAR_BUILD){step(isle);work=true;}continue;}
+    if(!isle.day){if(d<NEAR_BUILD&&!ports.quiet?.()){step(isle);work=true;}continue;}
     const show=d<NEAR_DRAW;if(isle.mesh&&isle.mesh.visible!==show)isle.mesh.visible=show;
     if(d>BEACHCOMB.sparkle)continue;
     if(c.onFoot&&c.canEnter&&!anims.some(a=>a.mode==='basket'))for(const s of isle.spots){const dx=s.x-c.x,dz=s.z-c.z;if(Math.abs(dx)>bestD||Math.abs(dz)>bestD||!available(s,taken))continue;const e=Math.hypot(dx,dz);if(e<bestD){bestD=e;best={isle,spot:s};}}}

@@ -223,8 +223,8 @@ export function createTrainPassengers(scene:T.Scene,ports:Ports){
  const slice=(d:{timeRemaining():number})=>{idleId=0;if(parts)return;while(!step()&&d.timeRemaining()>6){/* one pose per step */}if(!baked)idleId=g.requestIdleCallback!(slice,{timeout:4000});};
  // calm-start (Dec 26 2026): the poses in the conductor's turns, in every browser. Safari has no idle callback: its whole bake (0.3 s on a phone) used to run in the picture that first showed a train.
  // A train on screen before they are done asks for more at once and shows its riders when they are ready; the train I ride has them at once, as before.
- const calm=conductor.on;let wanted=false,over=false;
- if(calm)void inTurns('passengers',{next:()=>({done:over||!!parts||step()})},{rank:5,now:()=>wanted?8:0});
+ let calm=conductor.on,wanted=false,over=false;
+ if(calm)void inTurns('passengers',{next:()=>({done:over||!!parts||step()})},{rank:5,now:()=>wanted?8:0}).then(done=>{if(!done)calm=false;/* no more turns: at first sight, as before */});
  else if(typeof g.requestIdleCallback==='function')idleId=g.requestIdleCallback(slice,{timeout:6000});
  function build(){while(!step()){/* finish the bake now */}if(idleId)g.cancelIdleCallback?.(idleId);idleId=0;parts=createPassengerMesh(MAX,looks,baked!);scene.add(parts.group);}
  /** Instance n: car matrix × the local spot (x, z on the floor, yaw), the car-frame tilt (lon: about the car's x, the lurch; lat:

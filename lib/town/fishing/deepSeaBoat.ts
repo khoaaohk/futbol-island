@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three';import type {Conductor} from '../../conductor';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {registerLandableDeck,type LandableDeck} from '../landableDecks';
 import {BOAT_DECK_Y,BOAT_HULL,DEEP_SEA_BOATS,SEA_Y,type BoatLook,type DeepSeaBoat} from './deepSeaBoatData';
@@ -252,7 +252,7 @@ function releaseShared(look:BoatLook){
 }
 /** Live cached boat geometries (tests). */
 export const boatGeometryCount=()=>geometries.size;
-export function createDeepSeaBoat(scene:T.Scene,boat:DeepSeaBoat=DEEP_SEA_BOATS[0]){
+export function createDeepSeaBoat(scene:T.Scene,boat:DeepSeaBoat=DEEP_SEA_BOATS[0],/** calm-start (Dec 26 2026, lib/conductor.ts): the model (20 to 30 ms on a slow phone) is made in a turn, usually while the loading card waits; a boat the player is close to does not wait. Null: at first need. */turns:Pick<Conductor,'turn'>|null=null){
  const M=boat.mooring,YAW=boat.yaw,look=boat.look,deckY=boat.deckY;
  let group:T.Group|null=null,unregister:(()=>void)|null=null,bobbing=false;
  // The ride (./boatMotion.ts): fishing on this boat, a cast kick this frame, the fight's lean; the last pose (for the camera).
@@ -276,6 +276,8 @@ export function createDeepSeaBoat(scene:T.Scene,boat:DeepSeaBoat=DEEP_SEA_BOATS[
   deck.height=deckY;unregister=registerLandableDeck(deck);
   if(rock)setBoatRing(slot,ringC.x,ringC.z,YAW,(boat.hull.x1-boat.hull.x0)/2,boat.hull.halfBeam*.92,1);
  }
+ let asked=false,gone=false;
+ const ask=()=>{if(asked||!turns||gone||geometries.has(look.key))return;asked=true;void turns.turn('boat',{rank:2}).then(ms=>{asked=false;if(ms<0)turns=null;/* no more turns, but this sea is still there: at need */else if(!gone&&!geometries.has(look.key))geometries.set(look.key,{geometry:boatGeometry(look),users:0});});};ask();
  function drop(){if(rock)setBoatRing(slot,0,0,0,1,1,0);unregister?.();unregister=null;if(group){group.removeFromParent();releaseShared(look);}group=null;bobbing=false;}
  return {
   boat,
@@ -284,7 +286,7 @@ export function createDeepSeaBoat(scene:T.Scene,boat:DeepSeaBoat=DEEP_SEA_BOATS[
   get built(){return !!group;},
   update(c:DeepSeaBoatUpdate){
    const d=Math.hypot(c.x-M.x,c.z-M.z);
-   if(!group){if(d<BUILD_RANGE)build();else return;}
+   if(!group){if(d>=BUILD_RANGE)return;if(turns&&d>BUILD_RANGE*.6&&!geometries.has(look.key)){ask();return;}build();}
    if(d>DROP_RANGE){drop();return;}
    // Moves while the player fishes on it, or while it is near and on screen; otherwise one distance check (and settled: no work).
    let bob=riding||d<BOB_RANGE;
@@ -308,6 +310,6 @@ export function createDeepSeaBoat(scene:T.Scene,boat:DeepSeaBoat=DEEP_SEA_BOATS[
   lean(side:number){lean=side;},
   /** The current pose (heave m, angles rad), for the fishing camera. */
   get motion():Readonly<BoatMotion>{return motion;},
-  dispose:drop,
+  dispose(){gone=true;drop();const g=geometries.get(look.key);if(g&&!g.users){g.geometry.dispose();geometries.delete(look.key);}/* made ahead, never used */},
  };
 }

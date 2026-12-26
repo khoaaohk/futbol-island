@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three';import type {Conductor} from '../../conductor';
 import {comicOn} from '../../graphics/comicLook';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createBuildingGlow} from '../../graphics/buildingGlow';
@@ -96,7 +96,7 @@ export function signTexture(){
  * `player` + `session` enable live fishing in the island view (docs/fishing.md): the HUD starts a session, this module
  * steps it each frame, drives the rig (camera, rod, float, shadow) and places the in-world catch label.
  */
-export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:FishingSessionApi,renderer?:T.WebGLRenderer){
+export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:FishingSessionApi,renderer?:T.WebGLRenderer,/** calm-start (lib/conductor.ts): the boats' models in turns; null = at first need */turns:Pick<Conductor,'turn'>|null=null){
  // The fight's look for the visuals (one object, rewritten in place) and the last values written onto the HUD's arc.
  let lookSeen=-1;
  const fightLook={tension:0,lateral:{x:0,z:0},running:false,stun:0},arcShown={t:-1,p:-1};
@@ -249,7 +249,7 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
  let discoverSpot=-1,glowSpot=-1,hoverKind='',hoverSpot=-1,hoverUntil=0,bobbing=false,lastHover=-1;
  const rippleAge={t:0};
  // The moored Deep Sea Boats: each built only near it (one shared merged mesh), registering its aft deck as a landable floor.
- const boats=DEEP_SEA_BOATS.map(b=>createDeepSeaBoat(scene,b)),boatOf=new Map(boats.map(b=>[b.boat.spotId as string,b]));
+ const boats=DEEP_SEA_BOATS.map(b=>createDeepSeaBoat(scene,b,turns)),boatOf=new Map(boats.map(b=>[b.boat.spotId as string,b]));
 
  function update(c:FishingUpdate){
   for(const b of boats)b.update(c);

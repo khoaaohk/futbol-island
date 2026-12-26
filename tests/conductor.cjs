@@ -51,5 +51,8 @@ await ok('a failing `now` can wait; inTurns works a generator off within its mil
  const p=page();p.c.control();const a=p.job('a',3,{now(){throw new Error('gone');}});await p.play(4500);assert.ok(a.done>0);
  let i=0,given=0;const g={next(){i++;const t=performance.now();while(performance.now()-t<1);return {done:i>=12};}};assert.equal(await C.inTurns('g',g,{},{turn:async()=>{given++;return 3;}}),true);assert.equal(i,12);assert.ok(given>=3&&given<=6,'turns '+given);
  assert.equal(await C.inTurns('g',{next(){throw new Error('never');}},{},{turn:async()=>-1}),false);});
+await ok('two pictures before the first turn ran (its timer came late): still one job at a time; a page hidden while its pictures still come (a window behind another): nothing',async()=>{
+ const p=page();p.c.control();await p.play(5000);p.c.turn('a',{rank:1}).then(()=>p.log.push('a'));p.c.turn('b',{rank:2}).then(()=>p.log.push('b'));for(let i=0;i<4;i++)p.c.frame(false);assert.deepEqual(p.c.waiting,['b'],'b waits until a had its turn');await p.play(p.now+80);assert.deepEqual(p.log,['a','b']);
+ p.hidden=true;p.c.turn('c').then(()=>p.log.push('c'));p.c.turn('d',{now:()=>9}).then(()=>p.log.push('d'));await p.play(p.now+3000);assert.equal(p.log.length,2,'hidden');p.hidden=false;await p.play(p.now+200);assert.equal(p.log.length,4);});
 console.log(`conductor: ${n} passed`);
 })().catch(e=>{console.error(e);process.exit(1);});
