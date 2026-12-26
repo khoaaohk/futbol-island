@@ -56,9 +56,11 @@ function clear(lx:number,lz:number,gap:number){
  for(const b of LOST)if(Math.hypot(lx-b.x,lz-b.z)<.7+gap)return false;for(const b of REEF_FINDS)if(b.id!=='coral'&&Math.hypot(lx-b.x,lz-b.z)<1.0+gap)return false;for(const v of VENTS)if(Math.hypot(lx-v.x,lz-v.z)<.6+gap)return false;
  return true;}
 
+/** A piece that throws its dice once more: here the first throw put so much beside the Kelp Forest's lane that a weak phone had no triangles left for the near stems (tests/under-morph.cjs). */
+const AGAIN:Readonly<Record<string,number>>={'10_-4':5};
 /** Everything in the piece (i, j), in piece metres. */
 export function placeThings(i:number,j:number):Thing[]{
- const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,r=dice(((i+50)*7919+(j+50)*104729)>>>0),out:Thing[]=[],big:P2[]=[],nor:[number,number,number]=[0,1,0];
+ const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,r=dice(((i+50)*7919+(j+50)*104729+(AGAIN[i+'_'+j]??0))>>>0),out:Thing[]=[],big:P2[]=[],nor:[number,number,number]=[0,1,0];
  const inside=(x:number,z:number)=>x>=x0&&x<x0+PIECE&&z>=z0&&z<z0+PIECE;
  /** Whose look a thing here has, by dice; the garden number n of the open sea, or the place's own; one of a list, or the place's own colours. */
  const near=looksNear(x0-12,z0-12,PIECE+24),whose=(x:number,z:number,dice:number)=>near.length?lookAt(near,x,z,dice):null,garden=(n:number,x:number,z:number,dice:number)=>{const l=whose(x,z,dice);return l&&!l.all?ownGarden(l,n):GARDENS[n%GARDENS.length];},bare=(x:number,z:number,dice:number)=>whose(x,z,dice)?.bare??0,hash=(a:number,b:number,c:number)=>{let h=Math.imul(a+400,374761393)^Math.imul(b+400,668265263)^Math.imul(c,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
@@ -190,9 +192,11 @@ export function firmReef(x0:number,z0:number,st:number,n:number){const R=Math.ce
 const bends=(i:number,j:number):[number,number]=>{const l:number[]=[],e=PIECE/56,x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE;for(let b=2.5;b<PIECE;b+=5)for(let a=2.5;a<PIECE;a+=5){const x=x0+a,z=z0+b,h=seaDepthAt(x,z);l.push(Math.max(Math.abs(seaDepthAt(x+e,z)+seaDepthAt(x-e,z)-2*h),Math.abs(seaDepthAt(x,z+e)+seaDepthAt(x,z-e)-2*h))/2);}l.sort((p,q)=>p-q);return[l[Math.floor(l.length*.9)],l[l.length-1]];};
 /** Each piece's own once. */
 const once=<V,>(f:(i:number,j:number)=>V)=>{const m=new Map<string,V>();return(i:number,j:number)=>{const k=i+'_'+j;let v=m.get(k);if(v===undefined)m.set(k,v=f(i,j));return v;};};
-/** Steps along a side of a piece: finer where the floor has shape. Never one twice as fine as another (tile.ts halfway). */
+/** The most that a piece's sides climb over half a step of a grid of `n`. */
+const climbs=(i:number,j:number,n:number)=>{const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n;let m=0;for(const far of [0,PIECE])for(let t=0;t<n;t++)m=Math.max(m,Math.abs(seaDepthAt(x0+far,z0+t*st)-seaDepthAt(x0+far,z0+(t+1)*st)),Math.abs(seaDepthAt(x0+t*st,z0+far)-seaDepthAt(x0+(t+1)*st,z0+far)));return m/2;};
+/** Steps along a side of a piece: finer where the floor has shape, and where a side climbs more in half a step than a finer neighbour can be told (ground.ts: 2.25 m). Never one twice as fine as another (tile.ts halfway). */
 const ownSteps=once((i,j)=>{if((i===3||i===4)&&j===2)return 50;/* steep: its corner by the first reef */if(j===-1&&(i===6||i===7))return 44;/* and the sill of the strait runs through their side */const x=PIECE_X0+i*80+40,z=PIECE_Z0+j*80+40;if(SEA_PLACES.some(p=>p.kind!=='dunes'&&Math.hypot(x-p.x,z-p.z)<Math.max(p.rx,p.rz)+30))return 44;
- const [b,m]=bends(i,j),n=b>.38||m>.86?44:b>.22||m>.62?40:b>.09||m>.44?34:28;return DIVE_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<74)||i>=2&&i<=4&&j>=1&&j<=3?Math.max(40,n):n;});
+ const [b,m]=bends(i,j);let n=b>.38||m>.86?44:b>.22||m>.62?40:b>.09||m>.44?34:28;while(n<44&&climbs(i,j,n)>2.2)n=STEPS[STEPS.indexOf(n)+1];return DIVE_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<74)||i>=2&&i<=4&&j>=1&&j<=3?Math.max(40,n):n;});
 /** ... and never more than one step coarser than a neighbour: where 28 met 44 the floor folded along the side. */
 const STEPS=[28,34,40,44];
 export function stepsOf(i:number,j:number){let n=ownSteps(i,j);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])if(hasPiece(i+a,j+b))n=Math.max(n,STEPS[Math.max(0,STEPS.findIndex(s=>s>=Math.min(44,ownSteps(i+a,j+b)))-1)]);return n;}
