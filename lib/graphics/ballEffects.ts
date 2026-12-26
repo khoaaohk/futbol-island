@@ -51,7 +51,7 @@ export function createBallEffects(){
   /** A ball landing in the sea (ballSea.ts): two pooled rings, one lying flat on the water and one small upright burst. */
   /** A ripple ring on the water (wading, swimming, surfacing; lib/town/water): one pooled flat ring, `power` its size. */
   ripple(x:number,y:number,z:number,power:number,size=1){const ring=rings[cursor++%rings.length];ring.age=0;ring.power=power;ring.flat=true;ring.size=size;ring.material.color.set('#dffbff');ring.mesh.position.set(x,y+.03,z);ring.mesh.geometry=rippleGeometry;ring.roll=fxRoll(cursor);},
-  splash(x:number,y:number,z:number){for(const [flat,power] of [[true,1.1],[false,.2]] as const){const ring=rings[cursor++%rings.length];ring.age=0;ring.power=power;ring.flat=flat;ring.size=1;ring.material.color.set('#e8fbff');ring.mesh.position.set(x,y+(flat?.03:.25),z);ring.mesh.geometry=flat?ringGeometry:crownGeometry;ring.roll=flat?fxRoll(cursor):0;}},
+  splash(x:number,y:number,z:number){for(const [flat,power] of [[true,1.1],[false,.2]] as const){const ring=rings[cursor++%rings.length];ring.age=0;ring.power=power;ring.flat=flat;ring.size=fx&&flat?.42:1/* Dec 25 2026: blown up to 4 m the drawn ring was striped blocks; a ball makes one thin ripple */;ring.material.color.set('#e8fbff');ring.mesh.position.set(x,y+(flat?.03:.25),z);ring.mesh.geometry=flat?rippleGeometry:crownGeometry;ring.roll=flat?fxRoll(cursor):0;}},
   /**
    * A splash-down (a fall, a roof jump, a ride launch, the jetpack "Drop in" hitting the sea): the whole ring pool as the crown
    * (a wide foam ring on the water, two upright crown rings lifted above it, two later foam rings spreading out), plus the spray
