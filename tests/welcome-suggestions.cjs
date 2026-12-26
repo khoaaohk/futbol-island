@@ -24,7 +24,7 @@ ok(T.interestOf('fishing')==='fishing'&&T.interestOf('lesson')==='lessons'&&T.in
 ok(T.interestOf('arcade_puzzle')==='arcade'&&T.interestOf('arcade_lobby')==='arcade'&&T.interestOf('walk')==='roam'&&T.interestOf('swim')==='roam'&&T.interestOf('kit_studio')==='kit','arcade / roam / kit');
 ok(T.interestOf('menu')===null&&T.interestOf('idle')===null&&T.interestOf(null)===null,'menus and idle are no interest');
 ok(T.cabinetOf('arcade_live')==='kitrush'&&T.cabinetOf('arcade_lobby')===null&&T.cabinetOf('arcade_snake')==='snake','cabinets');
-const islandIds=read('lib/analytics/islandIds.ts');for(const a of ['fishing','lesson','quiz','paths','walk','kit_shop','kit_studio','arcade_puzzle'])ok(islandIds.includes(`['${a}',`),`${a} is a real beat activity`);
+const islandIds=require('../lib/analytics/islandIds.ts').ACTIVITY_IDS,islandNames=read('lib/analytics/islandLabels.ts');/* ids and names live in two files since Dec 26 2026 */for(const a of ['fishing','lesson','quiz','paths','walk','kit_shop','kit_studio','arcade_puzzle'])ok(islandIds.includes(a)&&islandNames.includes(`['${a}',`),`${a} is a real beat activity`);
 
 // ---- 2. Scoring and recency decay ----
 {let t=T.emptyTally();t=T.addMinutes(t,'fishing',8,D);t=T.addAction(t,'fishing',D);t=T.addMinutes(t,'lessons',2,D);
