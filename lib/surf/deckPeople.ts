@@ -19,6 +19,7 @@ import {comicTimeOverride} from '../graphics/comicLook';
 import {readTimeOfDay} from '../town/fishing/timeOfDay';
 import {EMOTE} from '../town/emoteReact';
 import {npcDress} from '../town/beanLooks';
+import {BD} from '../graphics/libraryBeanSkin';
 import {createLearnCoins,LEARN_COINS_EARNED} from '../town/learnCoins';
 import {creditOnce} from '../arcade/arcadeWallet';
 import {tapHaptic} from '../town/haptics';
@@ -26,14 +27,14 @@ import type {SandPorts,SandSlot} from '../town/sandLazy';
 import type {Visit} from './islandSeam';
 import type {DrillHud} from '../../components/surf/DeckDrill';
 
-const VASCO='surf-vasco',ALIVE=30,/** m from Vasco: the buttons are fetched */CLOSE=9,SEEN_KEY='fi-surf-deck-v1';
+const VASCO='surf-vasco',/** the paint table's colours: rgba from the shirt to the hat; one of them tells whether it was written again */COLOURS=BD.shape0*4,MARK=BD.body*4,WARM=[1,.66,.32] as const,ALIVE=30,/** m from Vasco: the buttons are fetched */CLOSE=9,SEEN_KEY='fi-surf-deck-v1';
 const smooth=(u:number)=>u<=0?0:u>=1?1:u*u*(3-2*u),wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=T.MathUtils.clamp;
 const coins=createLearnCoins({creditOnce:(id,game,amount,reason)=>creditOnce(id,game,amount,reason),notify:detail=>{if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent(LEARN_COINS_EARNED,{detail}));}});
 
 export type DeckPeople=ReturnType<typeof createDeckPeople>;
-export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;place:T.Group;mat:T.Material;still:{readonly matches:boolean}}){
+export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;place:T.Group;mat:T.Material;still:{readonly matches:boolean};/** the surf game */surf:()=>unknown}){
  const {ports,slot,sway,still}=o,npcs=ports.npcs!,hour=():Hour=>{const h=comicTimeOverride()??readTimeOfDay();return h==='night'||h==='sunset'?h:'day';};
- const talk=deckTalkers({now:()=>performance.now(),hour,floor:id=>{const s=DECK_SPOTS[id];return POINT.y+s.lift+(id===VASCO?PLANK.top:0)+swayAt(sway,POINT.x+s.x,POINT.z+s.z);},actions:{[VASCO]:[{label:'Try the balance board',go:()=>void start()}]}});
+ const talk=deckTalkers({now:()=>performance.now(),hour,floor:id=>{const s=DECK_SPOTS[id];return POINT.y+s.lift+(id===VASCO?PLANK.top:0)+swayAt(sway,POINT.x+s.x,POINT.z+s.z);},actions:{[VASCO]:[{label:'Try the balance board',go:()=>void start()}],'surf-keola':[{label:'Let’s go surfing',go:()=>void o.surf()}]}});
  type Entry=ReturnType<typeof npcs.add>;const queue=[...talk.npcs],made:Entry[]=[],by=new Map<string,Entry>(),rest=new Map<string,TrickPose>();
  // --- the two boards: one geometry each way of lying, the deck's own paint
  const planks=[0,1].map(i=>{const m=new T.Mesh(plankGeometry(i),o.mat);m.name='surf-board-'+i;m.castShadow=true;m.matrixAutoUpdate=false;o.place.add(m);return m;}),tilts=[0,BOARD.rest];
@@ -42,10 +43,14 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
  function make(){const d=queue.shift()!,e=npcs.add(d),k=npcDress(d),own=DECK_CAST.find(c=>c.id===d.id)!.dress;e.rig.setBeanLook({...k.look,...own.look},{...k.outfit,...own.outfit});made.push(e);by.set(d.id,e);roots.push(e.rig.root);
   if(d.id===VASCO){e.seat=boardPose(createTrickPose(),0,0,1/e.rig.profileScale);e.worker=true;}
   if(e.seat)rest.set(d.id,copyTrickPose(createTrickPose(),e.seat));lamp=-1;}
- /* the lamps' light on a body: the bean's paint takes it as its own glow, a little warm, more near a lamp */
- const NIGHT=new T.Color(1,.66,.32);function light(){const n=clamp((1-(WATER_UNIFORMS.uWaterNight.value as T.Vector3).y)/.225-1,0,1);if(Math.abs(n-lamp)<.02)return;lamp=n;
-  for(const e of made){const s=DECK_SPOTS[e.id];let sum=0;for(const l of LAMPS)sum+=l.k/(1+1.05*((s.x-l.at[0])**2+(1.1-l.at[1])**2+(s.z-l.at[2])**2));const k=n*(.05+.16*Math.min(1,sum*1.6));
-   e.rig.root.traverse(m=>{const q=(m as T.Mesh).material as (T.MeshStandardMaterial&{isBeanMaterial?:boolean})|undefined;if(q?.isBeanMaterial)q.emissive.copy(NIGHT).multiplyScalar(k);});}}
+ /* The lamps' light on a body multiplies the paint itself (the bean's own table of colours, libraryBeanSkin.ts BD), a little warm, more near a lamp:
+  * dark hair stays dark. (A glow added on top laid a veil over hair and skin.) A new face writes the plain colours again: then it is laid on again. */
+ const paint=new Map<Entry,{row:Float32Array;plain:Float32Array;mark:number}>();
+ function light(){const n=clamp((1-(WATER_UNIFORMS.uWaterNight.value as T.Vector3).y)/.225-1,0,1),same=n===lamp||Math.abs(n-lamp)<.02&&n>0&&n<1;if(same&&lamp===0)return;if(!same)lamp=n;
+  for(const e of made){let r=paint.get(e);if(!r){let row:Float32Array|undefined;e.rig.root.traverse(m=>{row??=((m as T.Mesh).material as unknown as {beanUniforms?:{beanRowU:{value:Float32Array}}}|undefined)?.beanUniforms?.beanRowU.value;});if(!row||!row[MARK])continue;paint.set(e,r={row,plain:row.slice(0,COLOURS),mark:-1});}
+   const fresh=r.row[MARK]!==r.mark;if(same&&!fresh)continue;if(fresh)r.plain.set(r.row.subarray(0,COLOURS));
+   const s=DECK_SPOTS[e.id];let sum=0;for(const l of LAMPS)sum+=l.k/(1+1.05*((s.x-l.at[0])**2+(1.1-l.at[1])**2+(s.z-l.at[2])**2));const k=lamp*(.35+1.25*Math.min(1,sum*1.6));
+   for(let i=0;i<COLOURS;i++)if((i&3)<3)r.row[i]=r.plain[i]*(1+k*WARM[i&3]);r.mark=r.row[MARK];}}
  /** Eyes to you when you are near, else round the sea. */
  const eyes=(e:Entry,p:{x:number;z:number},yaw:number,round:number,dt:number)=>{const s=e.seat!,near=e.distance<7,want=near?clamp(wrap(Math.atan2(p.x-e.position.x,p.z-e.position.z)-yaw),-1.15,1.15):Math.sin(t*.31+round)*.5+Math.sin(t*.13+round*2)*.25;s.headYaw+=(want-s.headYaw)*(1-Math.exp(-dt*(near?5:1.6)));};
  function live(dt:number,p:{x:number;z:number}){
@@ -82,7 +87,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
    const fall=phase==='fell'?sink*.7*Math.sign(tilt||1):0,out=phase==='out',x=out?from.x+(bx+sin*1.15-from.x)*(1-w):from.x+(bx-from.x)*w+cos*fall,z=out?from.z+(bz+cos*1.15-from.z)*(1-w):from.z+(bz-from.z)*w-sin*fall;
    for(const q of [sea.at,sea.prev,sea.seen]){q.x=x;q.z=z;}sea.v.x=sea.v.z=0;body.position.x=x;body.position.z=z;body.rotation.y=out?BOARD_SPOT.yaw:fromYaw+wrap(BOARD_SPOT.yaw-fromYaw)*w;}
   for(const e of made)if(e.label.visible)e.label.material.opacity=0;/* no name tag in the lesson's picture; it eases back by itself */
-  const c=ports.camera;drillView(c.aspect,view);cam.position.copy(view.p);cam.lookAt(view.look);c.position.lerp(view.p,w);c.quaternion.slerp(cam.quaternion,w);sea.wake();}
+  const c=ports.camera;drillView(c.aspect,c.fov,view);cam.position.copy(view.p);cam.lookAt(view.look);c.position.lerp(view.p,w);c.quaternion.slerp(cam.quaternion,w);sea.wake();}
  return {
   /** Every picture while you are near the deck (islandPlace.ts). `true` = you are on the board: no prompt now. */
   tick(c:{x:number;z:number;distance:number}):boolean{const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;if(gone)return false;if(queue.length){make();return false;}t+=dt;if(cheer>0)cheer-=dt;light();

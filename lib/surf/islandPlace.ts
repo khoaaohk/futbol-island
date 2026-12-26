@@ -26,7 +26,7 @@ import type {DeckPeople} from './deckPeople';
 
 /** The Surf button stands beside you, not on your head. */
 const PILL={x:SPOTS.gate.x+2.1,z:SPOTS.gate.z} as const,BOARD_PILL={x:BOARD_SPOT.x+2.5,z:BOARD_SPOT.z} as const;
-const CHECK_MS=250,/** m from the deck: its people are fetched and made, before they can be seen (72 m on a phone, 96 m) */PEOPLE=190,/** ... and this near they live (every picture) */LIVE=110,/** m from the free balance board */BOARD_NEAR=1.7,SEE=370,/** m round a pill's spot */REACH=4.2,SEA_Y=-.43,/** m */FLYER_SHORT=46,/** the arrival camera looks this way (Town: from x + 18, z + 30) */FLYER_X=.51,FLYER_Z=.86;
+const CHECK_MS=250,/** m from the deck: its people are fetched and made, before they can be seen (72 m on a phone, 96 m) */PEOPLE=190,/** ... and this near they live (every picture) */LIVE=110,/** m from the free balance board */BOARD_NEAR=2.2,SEE=370,/** m round a pill's spot */REACH=4.2,SEA_Y=-.43,/** m */FLYER_SHORT=46,/** the arrival camera looks this way (Town: from x + 18, z + 30) */FLYER_X=.51,FLYER_Z=.86;
 /** Where a deck point is in the world. */
 export const deckToWorld=(x:number,z:number)=>({x:POINT.x+x,z:POINT.z+z});
 /** How far (m) the sheet goes past the place one may fly to, on every side: more than the camera sees (about 1020 m), and what a camera hangs back. Dec 24: from the far west, looking down, the sky showed past its corner. */
@@ -67,7 +67,7 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const count=()=>{let n=0;for(const c of scene.children)n+=1+c.children.length;return n;};
  // --- the people who teach here (deckPeople.ts): a chunk of its own, fetched when you come near or look at the map
  let people:DeckPeople|null=null,peopleAsked=false,wanted=false;
- const fetchPeople=()=>{if(peopleAsked||!ports.npcs)return;peopleAsked=true;void retryImport(()=>import('./deckPeople')).then(m=>{if(!gone)people=m.createDeckPeople({ports,slot,sway,place,mat,still});},()=>{setTimeout(()=>{peopleAsked=false;},8000);});};
+ const fetchPeople=()=>{if(peopleAsked||!ports.npcs)return;peopleAsked=true;void retryImport(()=>import('./deckPeople')).then(m=>{if(!gone)people=m.createDeckPeople({ports,slot,sway,place,mat,still,surf:enter});},()=>{setTimeout(()=>{peopleAsked=false;},8000);});};
  // --- the pills
  let surf:HTMLButtonElement|null=null,board:HTMLButtonElement|null=null;const at=new T.Vector3();
  const label=()=>{if(surf)surf.textContent=opening&&!room?.inside?performance.now()-since<250&&load==='ready'?'Surf':'Getting your board…':load==='fail'?'Try again':'Surf';};

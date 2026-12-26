@@ -94,7 +94,7 @@ export default function NpcConversation({npc,open,onOpenChange,actions,practice=
 
      {npc?.actions?.map(a=><button type="button" key={a.label} data-npc-action={a.label} onClick={()=>{onOpenChange(false);a.go();}}>{a.label} <Icon name="arrow"/></button>)}
      {actions?.map(a=><button type="button" key={a.label} data-npc-action={a.label} onClick={a.onClick}>{a.label} <Icon name="arrow"/></button>)}
-     {practice&&<button type="button" onClick={()=>{onOpenChange(false);launchLearning(readLearning().active??'support',`npc:${npc?.id??'island'}`);}}>{npc?.ranking?'Learn the game behind the rankings':`Practise with ${npc?.name??'a teammate'}`} <Icon name="arrow"/></button>}
+     {practice&&!npc?.actions&&<button type="button" onClick={()=>{onOpenChange(false);launchLearning(readLearning().active??'support',`npc:${npc?.id??'island'}`);}}>{npc?.ranking?'Learn the game behind the rankings':`Practise with ${npc?.name??'a teammate'}`} <Icon name="arrow"/></button>}
      <button type="button" className={styles.goodbye} onClick={()=>onOpenChange(false)}>Thanks, see you around.</button></>}
     </div>}
    </div>
