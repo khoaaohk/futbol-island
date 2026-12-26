@@ -4,7 +4,7 @@
  * sea outside is drawn (the wall hides it), so the ride is the cheapest picture of the dive.
  */
 import * as T from 'three';
-import type {SubState} from './drive';
+import {HULLS,type SubState} from './drive';
 import {createCurrentEye} from './currentEye';
 import {createCurrentLife} from './currentLife';
 import {POOLS} from './currentLine';
@@ -12,7 +12,7 @@ import {createCurrentLook} from './currentLook';
 import {createRide,type RideInput,type RideSpot} from './currentRide';
 import type {EyeView} from './isleViews';
 import {createTurtle} from './life/turtle';
-import type {SwimState} from './swim';
+import {MANTA,SWIM,type SwimState} from './swim';
 import type {HourMix,WaterUniforms} from './water';
 export type CurrentEvent='stream-in'|'stream-out'|'stream-pool'|/** You came too near the end of one: it threw you back. */'stream-push';
 export type CurrentHost={renderer:T.WebGLRenderer;scene:T.Scene;camera:T.PerspectiveCamera;U:WaterUniforms;tier:0|1|2;reduced:boolean;S:SwimState;H:SubState;
@@ -34,7 +34,7 @@ export function* currentSteps(h:CurrentHost){
   /** 1 = it carries you, 2 = you glide out of it. */get mode(){return r.mode;},get boost(){return r.mode===1?r.boost:0;},/** You are in the tunnel and nothing of the sea outside is drawn. */get sealed(){return sealed;},/** 0..1: how much the tunnel is round the lens. */get inside(){return share;},/** Triangles the plants do without while the tube is in the picture, so that no view gets dearer. */get dear(){return group.visible&&!sealed?shut?14000:9000:0;},/** Metres from the lens to the middle of the nearest stream. */get off(){return spot.off;},
   /** Before the swim and the submarine: true = it moves you now. */
   step(dt:number,i:RideInput,travel:string):boolean{const sub=H.mode==='sub',b=sub?H:S;if(travel!==way){way=travel;if(r.mode===1)anew=1.5;if(r.mode)ride.drop();}const may=sub||H.mode==='swim'&&S.under>.55&&!S.air;/* you changed what you ride: the water stands still for you till that is done, then it takes you along again */if(anew>0&&may&&(anew-=dt)<=0)ride.again();
-   const x=b.x,y=b.y,z=b.z,wing=S.wing>.5;if(!ride.step(dt,i,b,sub?1.35:wing?1.5:.5,sub?8:4.3+1.7*S.jet+8.7*S.wing,may)){/* thrown back: the water bursts round you */if(hit){hit=0;const f=ride.frame;life.burst(b.x,b.y,b.z,f.tx*9,f.ty*9+2,f.tz*9);}return false;}
+   const x=b.x,y=b.y,z=b.z,wing=S.wing>.5;if(!ride.step(dt,i,b,sub?1.35:wing?1.5:.5,sub?HULLS[H.hull].top:SWIM.top+(MANTA.top-SWIM.top)*S.wing,may)){/* thrown back: the water bursts round you */if(hit){hit=0;const f=ride.frame;life.burst(b.x,b.y,b.z,f.tx*9,f.ty*9+2,f.tz*9);}return false;}
    const e=1-Math.exp(-dt*4);if(sub){H.power+=(.35+.6*r.boost-H.power)*e;H.boost+=(r.boost-H.boost)*e;H.blocked=0;S.x=H.x;S.y=H.y;S.z=H.z;S.yaw=H.yaw;S.pitch=H.pitch;S.yawV=H.yawV;S.speed=H.speed;S.roll=0;}
    S.time+=dt;if(dt>0){S.vx=(b.x-x)/dt;S.vy=(b.y-y)/dt;S.vz=(b.z-z)/dt;}if(gone_){gone_=0;life.burst(b.x,b.y,b.z,S.vx*.35+ride.frame.ux*3,S.vy+ride.frame.uy*3,S.vz*.35+ride.frame.uz*3);}S.under=Math.max(0,Math.min(1,(-S.y-.12)/.75));S.atTop=false;S.lifting=false;S.edge=0;S.effort+=((sub?H.power:.16)-S.effort)*e;/* it does the work: you get your breath back */S.breath=Math.min(1,S.breath+dt/11);return true;},
   /** After the sea's own lens. */

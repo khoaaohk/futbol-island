@@ -8,8 +8,8 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const root = path.join(__dirname, '..'), { pathToRegexp } = require('next/dist/compiled/path-to-regexp');
 (async () => {
   const rules = (await (await import(path.join(root, 'next.config.mjs'))).default('phase-production-build').headers()).filter(r => !r.has && !r.missing)
-    .map(r => ({ re: pathToRegexp(r.source, [], { strict: true, sensitive: false, delimiter: '/' }), cc: r.headers.filter(h => h.key === 'Cache-Control').map(h => h.value) })).filter(r => r.cc.length);
-  const cache = u => { let v = ''; for (const r of rules) if (r.re.test(u)) v = r.cc[0]; return v; };// the last matching rule wins, as in Next
+    .map(r => ({ re: pathToRegexp(r.source, [], { strict: true, sensitive: false, delimiter: '/' }), cc: r.headers.filter(h => h.key === 'Cache-Control').map(h => h.value), type: r.headers.find(h => h.key === 'Content-Type')?.value })), types = rules.filter(r => r.type);
+  const cache = u => { let v = ''; for (const r of rules) if (r.cc.length && r.re.test(u)) v = r.cc[0]; return v; };// the last matching rule wins, as in Next
   const ofBytes = (b, hex) => ['sha256', 'sha1', 'md5'].some(a => crypto.createHash(a).update(b).digest('hex').startsWith(hex));
   const byContent = (file, hex) => { const b = fs.readFileSync(file); if (ofBytes(b, hex)) return true; try { return ofBytes(zlib.gunzipSync(b), hex); } catch { return false; } };
 
@@ -35,5 +35,10 @@ const root = path.join(__dirname, '..'), { pathToRegexp } = require('next/dist/c
     assert.match(cache(u), /max-age=(?:86400|604800), stale-while-revalidate/, u);
   for (const u of ['/', '/play', '/games', '/games/air-futbol-air-hockey-soccer-game', '/books', '/books/baggio', '/moves', '/tools/soccer-beep-test', '/learn', '/learn/home', '/cards/10/og.png', '/fish/tuna/art.png', '/exhibits/var/og.png', '/learn/soccer-skill-moves/og.png'])
     assert.equal(cache(u), '', 'a page or a picture drawn on the server: ' + u);
+  // the sea (Dec 26 2026): what is not packed yet must be of a type that Vercel packs on the way (its list, vercel.com/docs/how-vercel-cdn-works/compression); what is packed already must not be
+  const packs = t => /^(?:application\/(?:json|wasm|javascript|xml|tar)|font\/[ot]tf|image\/(?:bmp|svg\+xml)|text\/)/.test(t || ''), type = u => types.filter(r => r.re.test(u)).at(-1)?.type;
+  let plain = 0; for (const f of fs.readdirSync(path.join(root, 'public/under'))) { const b = fs.readFileSync(path.join(root, 'public/under', f)), gz = b[0] === 0x1f && b[1] === 0x8b; assert.equal(packs(type('/under/' + f)), !gz, '/under/' + f + ' ' + type('/under/' + f)); if (!gz) plain++; }
+  assert(plain > 500, 'the pieces of the sea floor: ' + plain);
+
   console.log(`cache rules: ${named} files named by their content are kept for a year, none forgotten`);
 })().catch(e => { console.error(e); process.exit(1); });

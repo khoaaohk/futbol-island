@@ -45,6 +45,9 @@ const cacheAssets = [
   // shore field (above: 0.8 MB, a phone waits for the answer before it may use its copy), the camera views' far layer, the surf's
   // pictures of the island and the welcome music. tests/cache-headers.cjs finds the next one.
   { source: '/island/far/:file([0-9a-f]{16}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  // the pieces of the sea floor are plain numbers: 4.1 MB, 1.7 with gzip. Vercel packs only the types on its list
+  // (vercel.com/docs/how-vercel-cdn-works/compression) and what a .bin gets by itself is not on it; wasm is, and the game reads bytes
+  { source: '/under/:file(sea\\.bin|-?[0-9]+_-?[0-9]+\\.bin)', headers: [{ key: 'Content-Type', value: 'application/wasm' }] },
   { source: '/surf/:file([a-z-]+-[0-9a-f]{12}\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   { source: '/music/:file([a-z0-9-]+\\.[a-z0-9]+-[0-9a-f]{8}\\.(?:m4a|webm|ogg))', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   // tex-load (Dec 1 2026, lib/town/islandTextures.ts, `&pb_tex=1`): the picture atlases (KTX2 UASTC) + their runtime manifest, named by

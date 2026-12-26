@@ -289,7 +289,7 @@ t('codec: the owner\'s trick / power shot / slip ride the snapshot (one packed v
   assert.equal(buf.hands,(out[4]&N.SNAP_FLAG.hands)!==0,'the keeper\'s hands flag');
   const fr=fs.readFileSync(path.join(ROOT,'lib/town/fieldRuntime.ts'),'utf8');
   assert.equal((fr.match(/\(e\.puppet\?e\.puppet\.hands:e\.sim\.keeperHands\)/g)||[]).length,2,'the keeper\'s hands pose (reach + ball in his hands) follows the owner\'s flag on a friend\'s screen');
-  const rt=fs.readFileSync(path.join(ROOT,'lib/town/liveJoinRuntime.ts'),'utf8');assert.match(rt,/get timeScale\(\)\{return format&&games\.shared\(format\)\?1:sideways\?\.matches&&state\.phase==='joined'\?0:timeScale;\}/,'slow motion stays off on a shared field');
+  const rt=fs.readFileSync(path.join(ROOT,'lib/town/liveJoinRuntime.ts'),'utf8');assert.match(rt,/get timeScale\(\)\{return format&&games\.shared\(format\)\?1:portraitCardShown\(sideways\)&&state\.phase==='joined'\?0:timeScale;\}/,'slow motion stays off on a shared field');
 });
 t('a party friend NOT in the match watches the real one (puppet, friends on their slots, no controls); back to their own match when it ends',()=>{
   const w=world(),A=w.client('Ana',CAPS_ALL,w.r.hostKey),B=w.client('Ben'),Cc=w.client('Cai'),D=w.client('Dee');D.awake=false;
