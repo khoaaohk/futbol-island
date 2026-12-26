@@ -2,6 +2,7 @@ import {REEF_PLAN_GLSL} from './reefPlan';
 import * as T from 'three';
 import {FOAM_M,ISLAND_SEA_UNIFORMS,ISLAND_SEA_TONE,ROLL} from './islandSea';
 import {SEA_SURF} from './seaSurf';
+import {conductor,TURN_MS} from '../conductor';
 import {createSeaSwell} from './seaSwell';
 import {CREST_LAG,LACE_M,createSeaCrest,type CrestSource} from './seaCrest';
 import {WATER_UNIFORMS} from './waterSurface';
@@ -169,16 +170,24 @@ waterC*=1.-.22*smoothstep(.0,.25,wd)*(1.-smoothstep(.25,.9,wd))*act*(1.-foam);
 export function seaSurfStrip(src:string):string{let out=src;for(const [a,b] of STRIP){if(!out.includes(a))throw new Error('seaSurf strip: '+a);out=out.replace(a,()=>b);}
  for(const [a,b,to] of [['float lump=.35+wide','cau=uSunGlitter',STRIP_FOAM],['#include <specularmap_fragment>','#include <aomap_fragment>',''],['vec3 outgoingLight =','#include <envmap_fragment>','vec3 outgoingLight=diffuseColor.rgb;'],['#include <tonemapping_fragment>','#include <colorspace_fragment>','']]){const i=out.indexOf(a),j=out.indexOf(b,i+1);if(i<0||j<0)throw new Error('seaSurf strip: '+a);out=out.slice(0,i)+to+'\n'+out.slice(j);}
  return out.replace('void main() {',()=>'uniform vec3 uSf[24];\nvoid main() {');}
-/** The pictures, made once, softly, after the island stands: the surf's ripples and reef (surfPaint.ts), the open sea and the froth (seaSurfPaint.ts; the froth takes the place of the castle's tile in every shore program). */
+/** The sea's turns (lib/conductor.ts): first of all, and also in the first seconds after control when the title was too short for them: its look is in every view over the shore. */
+const SEA_TURN={rank:0,now:()=>TURN_MS},seaTurn=(go:(ms:number)=>void)=>void conductor.turn('sea',SEA_TURN).then(go),wait=()=>conductor.turn('sea',SEA_TURN);
+type Paints={p:ReturnType<typeof import('../surf/surfPaint').paintSea>;q:ReturnType<typeof import('./seaSurfPaint').paintSeaPictures>;/** the open sea and the froth, then the ripples and the bed */first:Promise<void>;all:Promise<void>};
+let early:{of:T.WebGLRenderer;job:Promise<Paints>}|null=null;
+const paints=(renderer:T.WebGLRenderer,calm:boolean):Promise<Paints>=>Promise.all([import('../surf/surfPaint'),import('./seaSurfPaint')]).then(([a,b])=>{const p=a.paintSea(renderer),q=b.paintSeaPictures(renderer),w=calm?wait:undefined,first=q.softly(w);return {p,q,first,all:first.then(()=>p.softly(w))};});
+/** calm-start (Dec 26 2026): the four pictures need nothing but the renderer, so the title makes them (islandWarm.ts): their programs were linked, waited for and drawn in the first seconds of play. */
+export function seaAhead(renderer:T.WebGLRenderer){if(early?.of===renderer)return;const job=paints(renderer,true);job.catch(()=>{if(early?.job===job)early=null;});early={of:renderer,job};}
+/** The pictures, made once, softly, on the title or after the island stands: the surf's ripples and reef (surfPaint.ts), the open sea and the froth (seaSurfPaint.ts; the froth takes the place of the castle's tile in every shore program). */
 export function paintSeaSurf(renderer:T.WebGLRenderer,shore?:Pick<CrestSource,'field'|'tiles'>&{group:T.Group;/** the field's own numbers */cells?:Uint16Array}):()=>void{
  let gone=false,crest:ReturnType<typeof createSeaCrest>|null=null,swell:ReturnType<typeof createSeaSwell>|null=null,floor:(()=>void)|null=null;const made:{dispose():void}[]=[],U=SEA_SURF_UNIFORMS;
  // the field's array comes from the caller: on a fast start its texture is uploaded, and its source let go, before anything here could read it (Dec 24: no floor was painted, and the raw noise at the map's rim ran out to sea as stripes)
  let map:T.Texture|null=null,cells=shore?.cells??null;if(shore)void Promise.resolve().then(()=>{map=WATER_UNIFORMS.uIsleTex.value as T.Texture;});
- void Promise.all([import('../surf/surfPaint'),import('./seaSurfPaint')]).then(async([a,b])=>{if(gone)return;const p=a.paintSea(renderer),q=b.paintSeaPictures(renderer);made.push(p,q);await q.softly();if(gone)return;U.uSfSea.value=q.swell;FROTH.value=q.foam;
-  if(shore&&map&&cells){const m=await import('./seaFloorPaint');if(gone)return;floor=m.paintSeaFloor(shore.field,map,cells);cells=null;}
-  if(shore){crest=createSeaCrest({field:shore.field,tiles:shore.tiles,water:WATER_UNIFORMS,sea:ISLAND_SEA_UNIFORMS,surf:SEA_SURF_UNIFORMS,foam:FROTH});shore.group.add(crest.mesh);}
-  await p.softly();if(gone)return;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;
-  if(shore&&typeof location!=='undefined'&&!/[?&]sea_wave=0(&|$)/.test(location.search)){let top:T.Object3D=shore.group;while(top.parent)top=top.parent;const ocean=top.getObjectByName('surrounding-ocean') as T.Mesh|undefined;if(ocean){const pixels=await q.read();if(gone)return;
+ const calm=conductor.on,mine=early?.of===renderer?early.job:paints(renderer,calm);early=null;
+ void mine.then(async({p,q,first,all})=>{made.push(p,q);if(gone){p.dispose();q.dispose();return;}await first;if(gone)return;U.uSfSea.value=q.swell;FROTH.value=q.foam;
+  if(shore&&map&&cells){const m=await import('./seaFloorPaint');if(gone)return;floor=m.paintSeaFloor(shore.field,map,cells,calm?seaTurn:undefined);cells=null;}
+  if(shore){crest=createSeaCrest({field:shore.field,tiles:shore.tiles,water:WATER_UNIFORMS,sea:ISLAND_SEA_UNIFORMS,surf:SEA_SURF_UNIFORMS,foam:FROTH},{turn:calm?seaTurn:undefined});shore.group.add(crest.mesh);}
+  await all;if(gone)return;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;
+  if(shore&&typeof location!=='undefined'&&!/[?&]sea_wave=0(&|$)/.test(location.search)){let top:T.Object3D=shore.group;while(top.parent)top=top.parent;const ocean=top.getObjectByName('surrounding-ocean') as T.Mesh|undefined;if(ocean){const pixels=await q.read();if(calm)await wait();if(gone)return;
    swell=createSeaSwell({ocean,water:WATER_UNIFORMS,surf:U,coords:swellVert(),distance:shore.field.distance,pixels,phone:matchMedia('(pointer:coarse)').matches});shore.group.add(swell.mesh);SEA_SURF.lift=swell.lift;}}shore=undefined;/* done with the shore's tiles and numbers: the clean-up below would keep them for the whole visit */}).catch(()=>{/* the flat texels stay: a sea without ripples */});
  return()=>{gone=true;floor?.();crest?.dispose();swell?.dispose();SEA_SURF.lift=undefined;U.uSfRip.value=half;U.uSfBed.value=bare;U.uSfSea.value=calmTile;FROTH.value=half;for(const m of made)m.dispose();};
 }

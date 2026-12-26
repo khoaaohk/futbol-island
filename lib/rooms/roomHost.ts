@@ -43,12 +43,12 @@ export interface RoomHostEnv{
  beacon?(line:string):void;
  onPhase?(phase:RoomPhase,key:string|null):void;
  onProgress?(p:number):void;
- /** Slice budget in ms (default 30). */
- sliceMs?:number;
+ /** Slice budget in ms (default 30); calm-start: what the island's conductor gave for this turn. */
+ sliceMs?:number|(()=>number);
 }
 export type EnterResult='entered'|'fallback'|'ignored';
 export function createRoomHost(env:RoomHostEnv){
- const budget=env.sliceMs??30;
+ const budget=()=>typeof env.sliceMs==='function'?env.sliceMs():env.sliceMs??30;
  let phase:RoomPhase='idle',key:string|null=null,inst:RoomInstance|null=null,token:{cancelled:boolean;urgent:boolean}|null=null,
   preparing:Promise<boolean>|null=null,entering=false,lastError='',readyMs=0,enterAt=0;
  const set=(p:RoomPhase)=>{phase=p;env.onPhase?.(p,key);};
@@ -56,7 +56,7 @@ export function createRoomHost(env:RoomHostEnv){
  function makeSlice(t:{cancelled:boolean;urgent:boolean}):RoomSlice{
   let start=env.now();
   return {get cancelled(){return t.cancelled;},get urgent(){return t.urgent;},progress(p){env.onProgress?.(Math.max(0,Math.min(1,p)));},
-   async step(force?:boolean){if(t.cancelled)throw new RoomCancelled();if(!force&&env.now()-start<budget)return;// R4: force = yield now (a sliced builder whose next piece may not fit the budget)
+   async step(force?:boolean){if(t.cancelled)throw new RoomCancelled();if(!force&&env.now()-start<(t.urgent?Math.max(30,budget()):budget()))return;// R4: force = yield now (a sliced builder whose next piece may not fit the budget)
     do{await env.yieldTask(t.urgent);if(t.cancelled)throw new RoomCancelled();}while(!t.urgent&&env.blocked());start=env.now();}};
  }
  /** Release the held / preparing room (dispose; a preparing one is disposed when its prepare settles). */

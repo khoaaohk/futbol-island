@@ -54,7 +54,8 @@ export const NB_THREE_REVISION='169';
    less than FRESH_MS ago, at most POLL_BUDGET_MS of status reads per frame); MAX_WAIT_MS only for an object with no stand-in. */
 export const MAX_WAIT_MS=2000,POLL_GAP_MS=50,FRESH_MS=50,EPISODE_GAP_MS=500,POLLS_PER_RENDER=4,PRIME_POLLS=24,POLL_BUDGET_MS=3,SPREAD_MS=250,ESSENTIAL_SPAN=.6,BLOCK_BEACONS=24,FIRST_BEACONS=16,SLOW_FIRST_MS=20,FIRST_PER_FRAME=2,SIZE_WAIT_MS=400,TOUCH_PER_FRAME=2,PRIME_TOUCH=8,TOUCH_BUDGET_MS=6,SKIP_BEACON_GAP_MS=5000,NEAR_M=40,NEAR_MIN_R=3,NEAR_SCREEN=.04,
  /* noblock3 batch rules (real iPhone 13 Pro Max, Dec 3: ONE COMPLETION_STATUS poll waited 2.5 s right after night fall issued dozens of links) */
- ESS_STARVE_MS=250,ISSUE_PER_FRAME=2,ISSUE_PER_FAST_FRAME=4,FAST_FRAME_MS=20,ISSUE_QUIET_MS=100,SLOW_POLL_MS=4,SLOW_POLL_WINDOW_MS=1000,SLOW_POLL_BACKOFF_MS=250,POLL_BEACON_MS=10000;
+ ESS_STARVE_MS=250,/** calm-start (Dec 26 2026): with essready=2 a thing that may come late (ESS_SOFT, or only big on the screen) never makes a picture wait while the driver works through a full queue: the sea's
+  swell stood in the way for 0.35 to 0.39 s in each cold run, the stadium's flags for 1.1 s. After this long it is drawn at any price, as before. */SOFT_WAIT_MS=8000,ISSUE_PER_FRAME=2,ISSUE_PER_FAST_FRAME=4,FAST_FRAME_MS=20,ISSUE_QUIET_MS=100,SLOW_POLL_MS=4,SLOW_POLL_WINDOW_MS=1000,SLOW_POLL_BACKOFF_MS=250,POLL_BEACON_MS=10000;
 
 type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUniforms:()=>unknown;getAttributes:()=>unknown;destroy?:()=>void};
 type PState={gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog;inv?:boolean;maxFrac?:number;minDist?:number;obj?:string};
@@ -75,11 +76,11 @@ export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void
    (~100-200 us at the game's stack depth: 2.3-6.7k skips over load + 10 s = 0.5-1.3 s); an Error carries its own stack, so the throw is
    plain again: gate self time 0.9-1.1 s -> 0 in m2e (x3/m2*.json). WebKit / JSC: 1.7 us a throw either way (m5). NB_ERROR_SENTINEL=false = the old object. */
 const NB_ERROR_SENTINEL=true,PENDING:object=NB_ERROR_SENTINEL?Error('nb'):{nbPending:true};
-/** coldfreeze `&lag_essready=1|2` (2 = round 2, COLD-FREEZE-DEC4.md "ROUND 2"): 0 off, 1 = round 1, 2 = v2 (named list, early start,
+/** coldfreeze `lag_essready` (2 = round 2, COLD-FREEZE-DEC4.md "ROUND 2"; the DEFAULT in the browser since Dec 26 2026, `&lag_essready=0` = off): 0 off, 1 = round 1, 2 = v2 (named list, early start,
  *  decor demoted to the non-blocking path). Parsed here (the lowest module) so noblock, the load warm and the room warm share it. */
 export function essMode(q?:string):0|1|2{
- let s='';try{s=q!==undefined?q:typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}
- try{const p=new URLSearchParams(s);if(p.get('lag')==='0')return 0;const v=p.get('lag_essready');return v==='1'?1:v==='2'?2:0;}catch{return 0;}
+ let s='';if(q!==undefined)s=q;else{try{if(typeof window==='undefined'||!window.location)return 0;s=window.location.search;}catch{return 0;}}
+ try{const p=new URLSearchParams(s);if(p.get('lag')==='0')return 0;const v=p.get('lag_essready');return v===null||v==='2'?2:v==='1'?1:0;}catch{return 0;}
 }
 /** essready=2 (1d): what an essential draw may SKIP after interactive instead of blocking (a few frames late, never a freeze). The real
  *  iPhone 13 Pro Max blockers (live push 14, nb_log): beach-finds-main (camera inside the beach's instanced sphere), backpack-flame (the
@@ -88,7 +89,7 @@ export function essMode(q?:string):0|1|2{
  *  wrong; the sky, the sea, the ground chunks, the player's own body, the full-screen passes stay essential. */
 /* ROUND 3 (Dec 5 night, real XS 3/4 runs: `nb:block clear-window-seabed essential` 306-316 ms at the tour's landing ~f0+51 s): the
  *  clear-window seabed / water (a swim-mode or by-place parked item, not warmed before a boost landing) skips until complete too. */
-export const ESS_SOFT=/^(beach-finds|beach-sparkles|backpack-flame|stadium-|gashapon-|pickup-|plaza-flags|vending-|comic-fx-|jetpack-|lantern-|train-|clear-window-)/;
+export const ESS_SOFT=/^(beach-finds|beach-sparkles|backpack-flame|stadium-|gashapon-|pickup-|plaza-flags|vending-|comic-fx-|jetpack-|lantern-|train-|clear-window-|surrounding-ocean-swell|island-sea-crest|island-shore-water)/;
 /** lag_fv2 pre (lib/graphics/firstVisit2.ts): softEssential + the shore sheet made at the bake (island-shore-water: XS `BLOCK essential
  *  island-shore-water` in the game:interactive frame, 629-827 ms): skips until complete, polled, the 2 s timeout still bounds it. */
 export const FV2_SOFT=/^island-shore-water$/;
@@ -248,7 +249,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   if(m==='prime'&&essentialDraw(cObj,cCam,cScene,cGeo,cMat)){finish(S,t);return;}// noblock3: behind the card an ESSENTIAL draw links now (hidden, as OFF does), so frame 0 is whole and the card drops at once
   if(m==='soft'||m==='prime'){pendingHit=S;throw PENDING;}// warm draws, feeds, the frames behind the loading card: never wait, never block
   if(standIn(S)){pendingHit=S;throw PENDING;}// drawn with the stand-in meanwhile: no timeout needed (it is on screen)
-  if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=MAX_WAIT_MS){finish(S,t);noteBlock(S,'timeout');return;}
+  if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=(ess2&&m==='frame'&&(!essentialDraw(cObj,cCam,cScene,cGeo,cMat)||lastBySize||softEssential(cObj))?SOFT_WAIT_MS:MAX_WAIT_MS)){finish(S,t);noteBlock(S,'timeout');return;}
   // essready=2 (1d): decor / gear / instanced props skip until complete (polled meanwhile; the 2 s timeout above still bounds them), and a
   // draw essential only by its size on screen keeps skipping (no SIZE_WAIT_MS block: the stadium flags / sponsor ring on the phone)
   if(ess2&&m==='frame'&&essentialDraw(cObj,cCam,cScene,cGeo,cMat)&&(lastBySize||softEssential(cObj))){pendingHit=S;throw PENDING;}
@@ -260,7 +261,11 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  };
  const wrap=(p:Prog)=>{
   if(!p||states.has(p))return;const S:PState={born:now(),done:false,ready:false,dead:false,lastPoll:-1e9,firstSkip:-1,lastSkip:-1e9,hitRender:-1,kind:-1,p};states.set(p,S);stats.pending++;
-  const gu=p.getUniforms,ga=p.getAttributes,de=p.destroy;S.gu=gu;S.ga=ga;waiting.add(S);/* every new program is polled in the background from birth (issue now, use when complete) */
+  const gu=p.getUniforms,ga=p.getAttributes,de=p.destroy,ir=p.isReady;S.gu=gu;S.ga=ga;
+  /* Dec 26 2026: a program whose links still wait in `deferred` answered "complete" to every other poller (the load warm, the warm queue, compileAsync): COMPLETION_STATUS of a program that was never linked is TRUE, in Chrome
+     and in WebKit, and three keeps the answer. The next frame then took it for ready, linked it and waited for the whole compile behind everything in the queue: 0.4 to 2.5 s in the cold model. Not ready until it is issued, whoever asks. */
+  if(typeof ir==='function')p.isReady=function(this:Prog){return deferred.has((S.p as any).program)?false:ir.call(this);};
+  waiting.add(S);/* every new program is polled in the background from birth (issue now, use when complete) */
   p.getUniforms=function(this:Prog){if(!S.done){gate(S);const m=mode();if(m==='frame')firstLeft--;const t0=now(),u=gu.call(this),dt=now()-t0;stats.firstUseMs+=dt;if(dt>stats.firstUseMaxMs)stats.firstUseMaxMs=dt;
     if(dt>=SLOW_FIRST_MS){stats.slowFirst++;if(log&&log.length<600){let st='';try{st=String(new Error().stack||'').split('\n').slice(2,20).map(x=>x.trim().slice(-70)).join(' < ');}catch{}log.push([Math.round(t0),'FIRST',S.p.name||'',Math.round(dt),m,cObj&&cObj.name||'',st]);}
      if(firstBeacons<FIRST_BEACONS){firstBeacons++;beacon(`nb:first ${S.p.name||'?'} ${Math.round(dt)} ${m}`);}}

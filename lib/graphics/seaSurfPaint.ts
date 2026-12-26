@@ -36,9 +36,9 @@ export function paintSeaPictures(renderer:T.WebGLRenderer){
  const cam=new T.Camera(),geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));let gone=false;
  const target=()=>{const t=new T.WebGLRenderTarget(512,512,{depthBuffer:false,stencilBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping});t.texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t;};
  const swell=target(),foam=target();
- const softly=async()=>{const jobs=([[swell,SWELL],[foam,FOAM]] as const).map(([to,fs])=>{const mat=new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false}),scene=new T.Scene(),tri=new T.Mesh(geo,mat);tri.frustumCulled=false;scene.add(tri);return {to,mat,scene};});
+ /** `wait`: asked before each picture (the island's conductor: one per drawn picture). */const softly=async(wait?:()=>Promise<unknown>)=>{const jobs=([[swell,SWELL],[foam,FOAM]] as const).map(([to,fs])=>{const mat=new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false}),scene=new T.Scene(),tri=new T.Mesh(geo,mat);tri.frustumCulled=false;scene.add(tri);return {to,mat,scene};});
   const was=renderer.getRenderTarget();renderer.setRenderTarget(swell);const built=jobs.map(j=>renderer.compileAsync(j.scene,cam));renderer.setRenderTarget(was);await Promise.all(built);
-  for(const j of jobs){if(gone)break;const now=renderer.getRenderTarget();renderer.setRenderTarget(j.to);renderer.render(j.scene,cam);renderer.setRenderTarget(now);await new Promise(go=>setTimeout(go,0));}
+  for(const j of jobs){await wait?.();if(gone)break;const now=renderer.getRenderTarget();renderer.setRenderTarget(j.to);renderer.render(j.scene,cam);renderer.setRenderTarget(now);await new Promise(go=>setTimeout(go,0));}
   for(const j of jobs)j.mat.dispose();};
  const again=()=>setTimeout(()=>{if(!gone)void softly();},60);/* the graphics chip lost its memory */
  renderer.domElement.addEventListener('webglcontextrestored',again);

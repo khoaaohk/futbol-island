@@ -14,13 +14,16 @@ import * as T from 'three';
 import {SAND_SPOTS,SAND_REACH,PREVIEW,type PreviewField,previewSteps,forgetCastles,spotToWorld,type SandSpot} from './sandSpots';
 import type {SandSlot,SandPorts,SandPromptArgs} from '../town/sandLazy';
 import {retryImport} from '../retryImport';
+import {conductor} from '../conductor';
 import {towerSize} from './sandSim';
 import {islandSunOffset} from '../graphics/comicLook';
 import {watchSand} from '../analytics/sandEvents';
 
 /** The same a little at a time, so that a castle that comes near never holds up a frame (coral-cay's moat was 50 ms in one piece). null = not wanted any more. */
 const frame=()=>new Promise<void>(f=>{if(document.hidden)setTimeout(f,16);else requestAnimationFrame(()=>f());});
-async function soon<R>(g:Iterator<unknown,R,undefined>,wanted:()=>boolean,ms=3):Promise<R|null>{for(;;){const t=performance.now();do{const r=g.next();if(r.done)return r.value;}while(performance.now()-t<ms);await frame();if(!wanted())return null;}}
+/** The next piece may run now, for so many milliseconds (calm-start: a turn of the island's conductor, never beside another job's piece; 0 = the island is gone). */
+const turn=async(ms:number)=>{if(conductor.on)return Math.max(0,await conductor.turn('sand',{rank:3}));await frame();return ms;};
+async function soon<R>(g:Iterator<unknown,R,undefined>,wanted:()=>boolean,ms=3):Promise<R|null>{if(conductor.on)ms=await turn(ms);for(;;){if(!wanted())return null;const t=performance.now();do{const r=g.next();if(r.done)return r.value;}while(performance.now()-t<ms);ms=await turn(ms);}}
 const PREVIEW_NEAR=170,CHECK_MS=250,/** the castle throws the island's own shadow only while the player is this near (one more draw in the shadow pass) */SHADOW_NEAR=42;
 /** SAND-9: the GPU sand + water engine, its own chunk, is the main one (owner, Dec 21); `&sand_engine=1` = the classic one, which also steps in where the new one cannot run. */
 export const WIDE=(()=>{try{return new URLSearchParams(window.location.search).get('sand_engine')!=='1';}catch{return false;}})();
@@ -56,7 +59,7 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
  const warm=(m:T.Mesh)=>ready??=compiled(m),compiled=(m:T.Object3D)=>new Promise<void>(done=>{let off=false;const sc=ports.scene,was=sc.onBeforeRender,/* GROUND-4: only off the scene while it is the last one put on: a hook that came after it (the camera's plane behind the player) must not go with it */drop=()=>{off=true;if(sc.onBeforeRender===once)sc.onBeforeRender=was;},end=()=>{clearTimeout(late);drop();done();},late=setTimeout(()=>end(),2500);
   const once:typeof sc.onBeforeRender=function(this:unknown,...a){was.apply(sc,a);if(off||a[2]!==ports.camera)return;drop();try{ports.renderer.compileAsync(m,ports.camera,sc).then(end,end);}catch{end();}};sc.onBeforeRender=once;});
  const ensure=(s:SandSpot)=>{if(previews.has(s.id)||making.has(s.id))return;const token={};making.set(s.id,token);const mine=()=>!gone&&making.get(s.id)===token;
-  void retryImport(()=>import('./sandPreview')).then(async V=>{if(!mine())return;const f=await soon(previewSteps(s),mine);if(!f||!mine())return;const phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,g=await V.previewSoon(s,f,islandSunOffset(),phone?V.PREVIEW_PHONE:V.PREVIEW_WIDE,mine);if(!g)return;const m=new T.Mesh(g,mat??=V.previewMaterial());m.name='sand-castle-'+s.id;m.matrixAutoUpdate=false;V.previewMatrix(s,m.matrix);m.receiveShadow=true;V.shadowWithoutNet(m);const obs=previewObstacles(s,f,V.hasBucket(f));if(!s.bar)obs.push(...V.goalObstacles(s));m.userData.obs=obs;
+  void retryImport(()=>import('./sandPreview')).then(async V=>{if(!mine())return;const f=await soon(previewSteps(s),mine);if(!f||!mine())return;const phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,g=await V.previewSoon(s,f,islandSunOffset(),phone?V.PREVIEW_PHONE:V.PREVIEW_WIDE,mine,conductor.on?()=>turn(4):undefined);if(!g)return;const m=new T.Mesh(g,mat??=V.previewMaterial());m.name='sand-castle-'+s.id;m.matrixAutoUpdate=false;V.previewMatrix(s,m.matrix);m.receiveShadow=true;V.shadowWithoutNet(m);const obs=previewObstacles(s,f,V.hasBucket(f));if(!s.bar)obs.push(...V.goalObstacles(s));m.userData.obs=obs;
     await warm(m);if(!mine()){m.geometry.dispose();return;}making.delete(s.id);m.visible=openId!==s.id;ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);block(m.userData.obs as Ob[]);dressUp(s,m);})
    .catch(e=>{/* its token stays: not tried again and again */console.error('sand castle preview failed',e);});};
  /* the code of the building view: fetched once, when someone first stands at a castle (nothing is made or drawn yet) */

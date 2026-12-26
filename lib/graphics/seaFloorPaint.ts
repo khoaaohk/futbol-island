@@ -38,11 +38,12 @@ export function floorSteps(data:Uint16Array,w:number,h:number,x0:number,z0:numbe
    const a=mix(wide),b=mix(fine),bar=sm(.35,1,Math.sin(d*.17+a*9+b*2.2))*sm(.25,.6,b),c=Math.min(1,Math.max(0,.5+rim*((a-.5)*.75+(b-.5)*.35+bar*.42-.06)));
    data[o+2]=to(from(data[o+2])*(1-k)+c*k);data[o+1]=to(from(data[o+1])*(1-k)+H[n]*k);}}]];
  let job=0,at=0;return()=>{if(job<jobs.length){jobs[job][1](at);if(++at>=jobs[job][0]){job++;at=0;}}return job>=jobs.length;};}
-/** Paints `data` (the live field's own array, taken before its upload let it go) in slices of 4 ms and swaps the new field in, one upload. Returns the clean-up. */
-export function paintSeaFloor(field:Field,was:T.Texture,data:Uint16Array):()=>void{
+/** Paints `data` (the live field's own array, taken before its upload let it go) in slices of 4 ms and swaps the new field in, one upload. `turn`: when the next slice may run, with its milliseconds (the island's
+ *  conductor). Returns the clean-up. */
+export function paintSeaFloor(field:Field,was:T.Texture,data:Uint16Array,turn:(go:(ms:number)=>void)=>void=go=>{setTimeout(go,12,4);}):()=>void{
  const U=WATER_UNIFORMS.uIsleTex,B=WATER_UNIFORMS.uIsleBox.value as T.Vector4,{width:w,height:h}=was.image as {width:number;height:number};let gone=false,made:T.DataTexture|null=null;
  // both are let go when the floor is painted: with them went 5 MB of work arrays that the clean-up below kept for the whole visit
  let own:Uint16Array|null=data.slice(),step:(()=>boolean)|null=floorSteps(own,w,h,B.x,B.y,B.z/w,field);
- const go=()=>{if(gone||!step||!own||U.value!==was){own=step=null;return;}const t=performance.now();let done=false;while(!done&&performance.now()-t<4)done=step();if(!done){setTimeout(go,12);return;}
+ const go=(ms:number)=>{if(gone||ms<0||!step||!own||U.value!==was){own=step=null;return;}const t=performance.now();let done=false;while(!done&&performance.now()-t<ms)done=step();if(!done){turn(go);return;}
   const n=made=new T.DataTexture(own,w,h,T.RGBAFormat,T.HalfFloatType);n.magFilter=n.minFilter=T.LinearFilter;n.generateMipmaps=false;n.name='island-shore-field-floor';n.needsUpdate=true;releaseAfterUpload(n);U.value=n;was.dispose();own=step=null;};
- setTimeout(go,0);return()=>{gone=true;own=step=null;made?.dispose();};}
+ turn(go);return()=>{gone=true;own=step=null;made?.dispose();};}
