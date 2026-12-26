@@ -15,7 +15,7 @@ import {SWIM_EDGE_NOTE,SWIM_EDGE_TITLE} from '../town/water/waterHud';
 import {BALLS_IN_ALL,SEA_FINDS,SEA_NAMES} from './seaFinds';
 import {nextStop,theStops} from './currentStops';
 import {AIR_SPRINGS,MAP_REACH,nextPlace,type SeaMark} from './seaMap';
-import {BALL_IDS,keep,readKept} from './saves';
+import {BALL_IDS,firstPass,keep,readKept} from './saves';
 import {createBar,createHud,HUD_BODY,HUD_CSS,HUD_LEFT,HUD_ROW} from './hud';
 import {MANTA,SWIM} from './swim';
 import {isHull,SAIL,SUB} from './drive';
@@ -80,7 +80,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
  const speak=(title:string,line:string,ms:number,weak=false,credit='')=>{const t=performance.now();if(weak&&t<upTo){if(line_.length<3)line_.push({till:t+8000,say:()=>speak(title,line,ms,true,credit)});return;}upTo=t+ms+350;if(!weak)busyUntil=t+ms;place.removeAttribute('data-on');say.toggleAttribute('data-low',line===AIR||line===SPRING);sayT.textContent=title;sayL.textContent=line;sayC.textContent=credit;say.setAttribute('data-on','');clearTimeout(sayTimer);sayTimer=window.setTimeout(()=>{say.removeAttribute('data-on');const more=turn_(),n=later;if(more)sayTimer=window.setTimeout(more,360);else if(n){later='';sayTimer=window.setTimeout(()=>name(n),350);}},ms);};
  const name=(n:string)=>{if(say.hasAttribute('data-on')){later=n;return;}place.removeAttribute('data-stop');placeN.textContent=n;{const l=lines.get(n);placeL.textContent=l&&!read_.has(n)?l:w?.reefs?.told(n)??'';if(l)read_.add(n);}place.setAttribute('data-on','');clearTimeout(placeTimer);placeTimer=window.setTimeout(()=>place.removeAttribute('data-on'),placeL.textContent?3400:2400);};
  /** When each place last wrote its name: on a quick ride you cross a reef again and again, and it stood there every ten seconds. */const named=new Map<string,number>();
- let endSaid=-1e9,metAt=-1e9;const heard=(e:UnderEvent)=>{log?.heard(e);
+ let endSaid=-1e9,metAt=-1e9,/** Somebody has passed you your ball. */given=false;const heard=(e:UnderEvent)=>{log?.heard(e);
   if(typeof e==='string'){if(e==='breath')sound.bubbles();else if(e==='low'){airLow=true;speak('',airLine(),9000);}else if(e==='full')breathe();else if(e==='empty'){airLow=false;speak('','The water lifts you up for a breath.',3000);}
    else if(e==='leap'){sound.rush(.7);if(once('leap'))speak('Up it goes','Speed first, then jump. Same for a header.',3000,true);}else if(e==='splash')sound.kick(.9);
    else if(e==='deep-end')speak('','Too deep for the manta. The submarine and the sailfish go further down.',3200);
@@ -97,7 +97,9 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
    else if((e==='sub-in'||e==='sail-in'||e==='wing-in')&&once(e)){const m=wayOf(e==='sub-in'?'sub':e==='sail-in'?'sailfish':'manta');speak(m.name,m.say,3000,true);if(e==='sub-in'&&w?.next())speak('Training balls','They rolled into the deep. The orange arrow points to the next one.',4400,true);}}
   else if('did' in e)did(e.did,e.power??0);
   else if('bump' in e)sound.bump(.3+.7*e.power);
-   else if('own' in e){if(e.own==='received')sound.kick(.15);else{const firm=e.own.firm>.55;if(e.own.pass>1&&once(firm?'firm':'soft'))speak(firm?'Firm pass':'Soft pass',firm?'It goes far, but it is harder to control.':'Easy to receive. Hold the button to pass further.',3000,true);}}
+  else if('touched' in e){sound.kick(.18+.32*e.power);if(!e.sub)given=true;door.met(e.touched);}
+  else if('passed' in e)sound.kick(.22);
+   else if('own' in e){if(e.own==='received'){sound.kick(.15);/* the first time, and never again on this device */if(given&&once('one-two')&&firstPass()){const a='That is a one-two',b="Pass to someone's feet, and you get one back.";speak(a,b,reading(a,b),true);}given=false;}else{const firm=e.own.firm>.55;if(e.own.pass>1&&once(firm?'firm':'soft'))speak(firm?'Firm pass':'Soft pass',firm?'It goes far, but it is harder to control.':'Easy to receive. Hold the button to pass further.',3000,true);}}
   else if('deep' in e){sound.find();const [a,b]=KIT[e.deep-1];speak(a,b,reading(a,b));}
   else if('met' in e){sound.find();const n=MET[e.met];if(n&&performance.now()-metAt>12000){metAt=performance.now();speak(n,once('met')?'Your call worked. Call for the ball like that, and teammates find you.':'',once('met2')?3600:1800,true);}}
   else if('note' in e){sound.find();speak(e.note,brief(e.line),reading(e.note,e.line),false,e.credit?'Real football fact. Source: '+e.credit.split(',')[0]:'');}

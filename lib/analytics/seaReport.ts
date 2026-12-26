@@ -56,7 +56,7 @@ const RIDE={r:'dives with the',rb:'boosts of the',rl:'leaps of the'} as const;
 const DEPTH:Record<string,string>={'5':'0–5 m','10':'5–10 m','20':'10–20 m','40':'20–40 m',deep:'Below 40 m'};
 const FAR:Record<string,string>={s_250:'Under 250 m',s_1000:'250 m to 1 km',s_2500:'1 to 2.5 km',s_far:'Further'};
 const LEAVE={up:'Came up',air:'Ran out of air',closed:'Left the game down there'};
-const DID={ping:'Used the sonar',boost:'Boosted',roll:'Did a roll or a loop',leap:'Leapt out of the water',bump:'Bumped into an animal',kick:'Kicked their football',ball:'Found a football',grab:'Took a deep-water ball on board',fire:'Fired a ball from the submarine',goal:'Put a ball through the sunken goal',find:'Found something',book:'Opened the Sea Book',map:'Opened the large map',pick:'Chose a place on the map',there:'Got to the place they chose'};
+const DID={ping:'Used the sonar',boost:'Boosted',roll:'Did a roll or a loop',leap:'Leapt out of the water',bump:'Bumped into an animal',kick:'Kicked their football',pass:'Passed the ball to an animal',ball:'Found a football',grab:'Took a deep-water ball on board',fire:'Fired a ball from the submarine',goal:'Put a ball through the sunken goal',find:'Found something',book:'Opened the Sea Book',map:'Opened the large map',pick:'Chose a place on the map',there:'Got to the place they chose'};
 const BACK={sea:'Surfed or dived on their first day',none:'Did neither on their first day',dive:'Dived on their first day',surf:'Surfed on their first day'};
 const PLACES=[...NAMES,...SEA_NAMES];
 /** A place by its counter id (`open` = between them). */
@@ -74,7 +74,7 @@ export const SEA_LABELS:readonly (readonly [string,string])[]=[
  ...Object.entries(DID).map(([k,l])=>['uw:'+k,'Diving: '+low(l)] as const),...[...DIVE_WAYS,...DIVE_WAYS_GONE].map(w=>['uw:w_'+w,'Diving, units of 5 s: '+low(WAY[w])] as const),...DIVE_RIDES.flatMap(w=>(['r','rb','rl'] as const).filter(k=>k!=='rl'||w!=='sub').map(k=>[`uw:${k}_${w}`,`Diving, ${RIDE[k]} ${low(WAY[w])}`] as const)),...DIVE_DEPTHS.flatMap(([d])=>[['uw:z_'+d,'Diving, units of 5 s at '+low(DEPTH[d])],['uw:m_'+d,'Diving, deepest point of a dive: '+low(DEPTH[d])]] as const),
  ...Object.entries(FAR).map(([k,l])=>['uw:'+k,'Diving, a ride in the Current: '+low(l)] as const),['uw:p_open','Diving, units of 5 s between the places'] as const,
  ...PLACES.flatMap(p=>([['p','units of 5 s at'],['v','visits to'],['f','finds at'],['g','chosen on the map:'],['o','out of the Current near']] as const).map(([k,l])=>[`uw:${k}_${seaKey(p.id)}`,`Diving, ${l} ${p.name}`] as const)),
- ...NOOKS.flatMap(n=>[[`uw:v_${seaKey(n.id)}`,`Diving, visits to the hidden place ${n.title}`],[`uw:f_${seaKey(n.id)}`,`Diving, finds at the hidden place ${n.title}`]] as const),...SEA_IDS.map(a=>['uw:a_'+seaKey(a),'Diving, met for the first time: '+ANIMALS[a]] as const),
+ ...NOOKS.flatMap(n=>[[`uw:v_${seaKey(n.id)}`,`Diving, visits to the hidden place ${n.title}`],[`uw:f_${seaKey(n.id)}`,`Diving, finds at the hidden place ${n.title}`]] as const),...SEA_IDS.flatMap(a=>[['uw:a_'+seaKey(a),'Diving, met for the first time: '+ANIMALS[a]],['uw:b_'+seaKey(a),'Diving, passed the ball to: '+ANIMALS[a]]] as const),
  ...BACK_IDS.map(i=>[i,`Coming back: ${({i:'visits to the island',n:'new devices',b:'came back within a week'} as Record<string,string>)[i[3]]}${({_sea:', surfed or dived on the first day',_dive:', dived on the first day',_surf:', surfed on the first day'} as Record<string,string>)[i.slice(4)]??''}`] as const),
 ];
 
