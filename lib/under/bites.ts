@@ -16,7 +16,7 @@ export interface BitesOptions{/** False = given up: nothing is done any more. */
 /** So many turns of waiting promises are looked through before a beat is given up as empty (an await in an await in an await needs three each). */const TURNS=12;
 export function createBites(o:BitesOptions){
  const now=o.now??(()=>performance.now()),soon=o.soon??((f:()=>void)=>queueMicrotask(f)),queue:Job[]=[],asks:{f:()=>boolean;ok:()=>void}[]=[],/** The longest step of each sort [ms, how many, ms in all]: for the checks. */took=new Map<string,[number,number,number]>();
- let full=false,beat:unknown,used=0,/** Something was done in this beat: who waited for it goes on when this script is over. */stirred=false,also:()=>boolean=()=>false;
+ let full=false,beat:unknown,/** The beat of the last picture. */pic:unknown,used=0,/** Something was done in this beat: who waited for it goes on when this script is over. */stirred=false,also:()=>boolean=()=>false;
  const bite=<R,>(f:()=>R,n='other',d=false)=>new Promise<R>((ok,no)=>{queue.push({n,d,f:()=>{try{ok(f());}catch(e){no(e as Error);}}});}),
  /** Work too large for one beat: as many of its steps as fit, the rest in the next one. A step that says true fills its picture (a new program's first drawing: the graphics chip has more to do with it than this side can see). */
  chew=<R,>(w:Generator<unknown,R>,n:string,d=false)=>new Promise<R>((ok,no)=>{queue.push({n,d,f:()=>{if(!o.alive())return;try{const r=w.next();if(!r.done){if(r.value===true)full=true;return true;}ok(r.value);}catch(e){no(e as Error);}}});}),
@@ -29,9 +29,9 @@ export function createBites(o:BitesOptions){
  return{queue,took,bite,chew,until,ask,step,
   /** Steps of somebody who keeps a list of his own: taken when nothing waits here. */also(f:()=>boolean){also=f;},
   /** Just before a whole picture is drawn: what draws into it, `lot` ms at most, but always one step. */
-  draw(lot:number,most=8){fresh();full=false;ask();const a=now();let n=0;while(n<most&&!full&&(!n||now()-a<lot)&&o.alive()&&step(true))n++;if(n)spend(now()-a);return n;},
-  /** One beat's share of all the rest. The same beat asks twice (its picture, and the one who looks for beats without one): it has only one. true = something was done. */
-  share(lot:number){fresh();ask();let dry=stirred?0:TURNS,did=false;
+  draw(lot:number,most=8){fresh();pic=beat;full=false;ask();const a=now();let n=0;while(n<most&&!full&&(!n||now()-a<lot)&&o.alive()&&step(true))n++;if(n)spend(now()-a);return n;},
+  /** One beat's share of all the rest: `lot` ms in a beat with a picture, `free` in one without. The same beat asks twice (its picture, and the one who looks for beats without one: where every beat has a picture they are the same): it has only one. true = something was done. */
+  share(lot:number,free=lot){fresh();if(pic!==beat)lot=free;ask();let dry=stirred?0:TURNS,did=false;
    /* `from`: what an await sets free runs between two of these turns; it is time of this beat too */let from=-1;
    const go=()=>{if(!o.alive())return;if(from>=0){spend(now()-from);from=-1;}if(used>=lot)return;soon(()=>{from=now();});const a=now();let n=0;while(used+now()-a<lot&&o.alive()&&(step(false)||also()))n++;if(n){spend(now()-a);dry=0;did=true;}if(dry++<TURNS)soon(go);};go();return did;},
   /** Something waits that can be done. */get waits(){return queue.length>0||asks.length>0;},clear(){queue.length=0;asks.length=0;}};}
