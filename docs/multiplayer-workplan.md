@@ -214,7 +214,7 @@ allocation, Town glue heat (no new loops). Output: a numbered findings list with
 a short Sonnet follow-up task.
 
 ## Owner checklist for Phase 1 (not tonight)
-1. Cloudflare account (khoa0aohk@gmail.com), Workers Paid $5/mo, $20 billing alert.
+1. Cloudflare account (the owner's), Workers Paid $5/mo, $20 billing alert.
 2. `npx wrangler login`, then `npx wrangler deploy` from `multiplayer/relay` (an agent can run it once you are logged in).
 3. Vercel **preview** env: `NEXT_PUBLIC_MULTIPLAYER=1`, `NEXT_PUBLIC_MULTIPLAYER_URL=https://<worker>.workers.dev`.
 4. Two phones on the preview: create, share, join, walk together; then the two-iPhone heat run.

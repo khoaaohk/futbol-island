@@ -74,6 +74,10 @@ export function townShoreReady():boolean{return !off()&&!!shore&&!townBakeCheck(
 export function townShore(w:number,h:number):Uint8Array|null{
  if(off()||!shore)return null;if(bake!.shore!.w!==w||bake!.shore!.h!==h){beacon('town:fallback shore size');return null;}once();return shore;}
 
+/** The shore stands (islandShore.ts): the planes and the unzipped file it was made from (6.5 MB) are not kept for the rest of the visit. A second
+ *  island on this page is built on the device and draws its shore there too (setTownBake again, or the GPU render). */
+export function townShoreDone(){shore=null;shoreFile=null;}
+
 /** Encode / decode one townsperson's plan code (tests, the bake). */
 export const packNpc=(c:NpcPlanCode)=>[c.s,c.m,c.t];
 export const travelCode=(dir:number,k0:number,k1:number)=>dir*256+k0*16+k1;

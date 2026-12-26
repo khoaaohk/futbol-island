@@ -7,7 +7,7 @@ import {deckContains} from '../town/landableDecks';
 import {comicOn,comicKeepTargetAlpha} from './comicLook';
 import {TRACK,TrackKind} from '../town/trainTrack';
 import {trainLayout,trestleDecks} from '../town/trainLayout';
-import {townShore,townBakeCheck,townCheck,townShoreReady,shoreFieldFile} from '../town/townBake';
+import {townShore,townBakeCheck,townCheck,townShoreReady,townShoreDone,shoreFieldFile} from '../town/townBake';
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
 import {OLD_STRIP} from './oldStrip';
@@ -576,7 +576,7 @@ export function createIslandShore(group:T.Group){
    const finish=(f:ShoreField,how:string)=>{if(disposed)return;
     // `&shore_sum=1` (verification only): the field's checksum as made, before anything is uploaded / freed (scripts/dev/shore-browser-sum.cjs)
     try{if(typeof window!=='undefined'&&/[?&]shore_sum=1/.test(window.location.search)){const sum=shoreFieldSum(f);(window as unknown as {__fiShoreSum?:unknown}).__fiShoreSum={sum,how};say('shore:sum '+sum);}}catch{/* verification only */}
-    const a=performance.now();apply(f);stats.path=how;stats.bakeMs=Math.round(performance.now()-t0);say(`shore:apply ${how} ${Math.round(performance.now()-a)}ms`);done?.(how);};
+    const a=performance.now();apply(f);townShoreDone();stats.path=how;stats.bakeMs=Math.round(performance.now()-t0);say(`shore:apply ${how} ${Math.round(performance.now()-a)}ms`);done?.(how);};
    const sync=()=>{let out:ShoreField|null=null;runShoreSync(shoreSteps(()=>sampleIslandHeights(renderer,scene),f=>{out=f;}));finish(out!,'sync');};
    if(!slicedOn()||townBakeCheck()){sync();return;}
    const gpu=()=>{if(disposed)return;const planes=townShore(NX,NZ);let out:ShoreField|null=null;

@@ -330,7 +330,7 @@ An "agent-day" means about 2–3 short build agents plus 1 fresh verify agent, u
 - Every agent uses its own port and `NEXT_DIST_DIR`, runs `wrangler dev` on its own port, kills by PID or port, and never touches 8092 or `.next-dev`.
 
 ### 6.1 Infra the user does (once)
-1. **A Cloudflare account under khoa0aohk@gmail.com.** Subscribe to Workers Paid ($5/month) and set a $20 billing alert.
+1. **A Cloudflare account under the owner's e-mail.** Subscribe to Workers Paid ($5/month) and set a $20 billing alert.
 2. **`npx wrangler login`.** The secrets are `PRESENCE_TICKET_SECRET` and `PRESENCE_KEY_SECRET`, at 32+ characters each, set in both Vercel and Cloudflare.
 3. **Vercel env:** `NEXT_PUBLIC_PRESENCE_URL`, plus the two secrets. P0 can use the `*.workers.dev` URL. A custom domain is optional.
 
@@ -403,7 +403,7 @@ An "agent-day" means about 2–3 short build agents plus 1 fresh verify agent, u
 | # | Decision | Recommended |
 | --- | --- | --- |
 | D0 | **World model:** (b) the same island in per-room instances, ghosts only, all gameplay private (§A). Or (c) a separate hub. | **(b)** |
-| D1 | **Transport:** Cloudflare Durable Objects from P0 (needs a new Cloudflare account under khoa0aohk@gmail.com, $5/month), or Ably (no new server code, ≈ $1k/month at 100 kids, no server-side safety) | **Cloudflare** |
+| D1 | **Transport:** Cloudflare Durable Objects from P0 (needs a new Cloudflare account under the owner's e-mail, $5/month), or Ably (no new server code, ≈ $1k/month at 100 kids, no server-side safety) | **Cloudflare** |
 | D2 | **Launch order:** friends/private rooms first, then public rooms after a family beta and the lawyer review? Or public first? | **Friends first** (P3 ships before public rooms go live; P1 public stays behind a flag) |
 | D3 | **Opt-in:** an opt-in card with equal "Yes / Not now", plus a Settings toggle and a grown-up lock | **Yes, opt-in** |
 | D4 | **Names:** a made-up colour + animal every visit in public rooms. In friends rooms, a stable save-code nickname? | **Session names in public. Stable names in friends rooms only.** |

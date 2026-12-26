@@ -40,7 +40,13 @@ const cacheAssets = [
   // rc-area (Dec 2 2026): the snapshot files (scripts/bake-island-snap.cjs) and the town-bake files (scripts/bake-town.cjs) are named by the
   // sha1 of their decoded bytes too: immutable like the rest of /island/p/ (they were served no-cache by the catch-all above)
   { source: '/island/p/:file((?:materials|handles|town)-[0-9a-f]{12}\\.json\\.gz)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
-  { source: '/island/p/:file((?:leftovers-[0-9a-f]{12}\\.bin|town-shore-[0-9a-f]{12}\\.bin\\.gz))', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  { source: '/island/p/:file((?:leftovers-[0-9a-f]{12}\\.bin|(?:town-shore|shore-field)-[0-9a-f]{12}\\.bin\\.gz))', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  // project review (Dec 26 2026): these too are named by a hash of their content and were asked for again on every visit: the finished
+  // shore field (above: 0.8 MB, a phone waits for the answer before it may use its copy), the camera views' far layer, the surf's
+  // pictures of the island and the welcome music. tests/cache-headers.cjs finds the next one.
+  { source: '/island/far/:file([0-9a-f]{16}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  { source: '/surf/:file([a-z-]+-[0-9a-f]{12}\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+  { source: '/music/:file([a-z0-9-]+\\.[a-z0-9]+-[0-9a-f]{8}\\.(?:m4a|webm|ogg))', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   // tex-load (Dec 1 2026, lib/town/islandTextures.ts, `&pb_tex=1`): the picture atlases (KTX2 UASTC) + their runtime manifest, named by
   // the sha256 of their bytes (scripts/tex-bake/publish.cjs, committed), and three r169's Basis transcoder under a versioned path.
   { source: '/island/p/:file([0-9a-f]{16}\\.ktx2)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'image/ktx2' }] },
@@ -119,10 +125,15 @@ const frameHeaders = dev => [
 const cacheStatic = [
   ...cacheAssets,
   { source: '/players/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+  // project review (Dec 26 2026): the pictures, clips and sounds of these folders came with max-age=0, so a second look at /games asked
+  // 29 times "still the same?" and every book 6 times. A day + SWR like the asset folders above. Files only: /games, /books and /tools
+  // are pages as well (and /learn, /cards, /fish and /exhibits draw pictures on the server: not here).
+  { source: '/:dir(books|games|moves|tools|audio|stadium)/:path*/:file([^/]+\\.(?:webp|jpg|png|mp4|webm|m4a))', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
   // /learn stills and clips (Nov 2 2026 QA): only the files, never the /learn page or /learn/lessons routes. Nov 3: a week + a
   // month of SWR so a return visit plays at once (the names are not content-hashed, so not `immutable`: a recapture under the
   // same name reaches everyone within a week).
   { source: '/learn/:file([a-z0-9_]+\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] },
+  { source: '/learn/:dir(home|sm|sections)/:file([a-z0-9_-]+\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] },
   { source: '/learn/video/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' }] },
   // robots.txt, llms.txt, llms-full.txt (Nov 8 2026, AI search): an hour fresh, a day at the CDN, a week stale while it refreshes.
   { source: '/:file(robots\\.txt|llms\\.txt|llms-full\\.txt)', headers: [{ key: 'Cache-Control', value: 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800' }] },

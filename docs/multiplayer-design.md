@@ -718,7 +718,7 @@ security review and hard sync; **Sonnet** for implementation; **Haiku** for docs
 ---
 
 ## 7. Decisions needed from the owner
-1. **Hosting:** Cloudflare Workers + Durable Objects ($5/mo Workers Paid, $20 alert, account on khoa0aohk@gmail.com). *Recommend yes.*
+1. **Hosting:** Cloudflare Workers + Durable Objects ($5/mo Workers Paid, $20 alert, on the owner's account). *Recommend yes.*
 2. **Party size cap:** *6* (host + 5).
 3. **Parent gate for joiners too** (not only hosts): *yes*, every create and join (10-min pass).
 4. **Code expiry:** *8 h* for new joins, 12 h party max (owner decision Oct 22 2026: longer than the first draft's 2 h / 4 h so friends can play across an afternoon), host can rotate.

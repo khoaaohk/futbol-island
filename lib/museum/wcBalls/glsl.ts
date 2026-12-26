@@ -29,7 +29,7 @@ vec3 rotX(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,c*p.y-s*p.z,s*
 vec3 rotZ(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x-s*p.y,s*p.x+c*p.y,p.z);}
 vec3 rotAxis(vec3 p,vec3 k,float a){float c=cos(a),s=sin(a);return p*c+cross(k,p)*s+k*dot(k,p)*(1.-c);}
 float seamLine(float edge,float w){return 1.-smoothstep(w*.35,w,edge);}
-/** A seam with the panel's puffed shoulder: a sharp groove of width w plus a soft dip over 'shoulder' (pillowed panels). */
+${/** A seam with the panel's puffed shoulder: a sharp groove of width w plus a soft dip over 'shoulder' (pillowed panels). */''}
 float panelGroove(float edge,float w,float shoulder){return max(seamLine(edge,w),.32*(1.-smoothstep(0.,shoulder,edge)));}
 `;
 
@@ -64,21 +64,21 @@ Cell ${name}Cell(vec3 p){int b=0,b2=0;float s=-9.,s2=-9.;for(int i=0;i<${n};i++)
 `;
 }
 export const BALL_GLSL_POLY=POLY_SETS.map(polyGlsl).join('\n')+/* glsl */`
-/** Stitch dashes along the nearest edge of a cell (for stitched balls): a row of short marks just inside the seam. */
+${/** Stitch dashes along the nearest edge of a cell (for stitched balls): a row of short marks just inside the seam. */''}
 float stitches(vec3 p,Cell c,float spacing,float w){vec3 e1=normalize(c.c+c.c2),e2=normalize(cross(c.c,c.c2));float along=atan(dot(p,e2),dot(p,e1));
  float dash=smoothstep(.25,.0,abs(fract(along/spacing)-.5)-.18);return dash*(1.-smoothstep(w*.6,w,abs(c.edge-w*1.6)));}
-/** Criss-cross laces on a slot centred on 'axis' (unit), the slot running along 'dir'. */
+${/** Criss-cross laces on a slot centred on 'axis' (unit), the slot running along 'dir'. */''}
 float laceSlot(vec3 p,vec3 axis,vec3 dir,float len,float w){vec3 side=normalize(cross(axis,dir));float a=dot(p,dir),b=dot(p,side);if(dot(p,axis)<.5)return 0.;
  if(abs(a)>len)return 0.;float slot=1.-smoothstep(w*.25,w*.35,abs(b));float t=a/len*5.;float x1=abs(b-(fract(t)-.5)*w*1.6),x2=abs(b+(fract(t)-.5)*w*1.6);
  float lace=(1.-smoothstep(.0,w*.18,min(x1,x2)))*step(abs(b),w*.85);return max(slot*.6,lace);}
-/** Cube-face helpers: which face (0..5 = +x,−x,+y,−y,+z,−z), and the gnomonic (u,v) on it. */
+${/** Cube-face helpers: which face (0..5 = +x,−x,+y,−y,+z,−z), and the gnomonic (u,v) on it. */''}
 int cubeFace(vec3 p){vec3 a=abs(p);if(a.x>=a.y&&a.x>=a.z)return p.x>0.?0:1;if(a.y>=a.z)return p.y>0.?2:3;return p.z>0.?4:5;}
 vec2 cubeUV(vec3 p,int f){vec3 a=abs(p);if(f<2)return p.yz/a.x;if(f<4)return p.zx/a.y;return p.xy/a.z;}
-/**
+${/**
  * The classic laced leather ball (1930s–1950s): 6 groups of 3 parallel strips (18 panels, the volleyball layout: each cube
  * face's strips turn 90° from its neighbours'), stitched seams, a laced slot on the top face, tanned leather with grain and
  * per-panel tone. 'tone' is the leather colour; 'strips' 3 for 18 panels (2 gives the 12-panel look).
- */
+ */''}
 Surf leatherStrips(vec3 p,vec3 tone,float strips,bool laces){
  int f=cubeFace(p);vec2 uv=cubeUV(p,f);float s=uv.x,t=uv.y;
  float w=2./strips,k=clamp(floor((s+1.)/w),0.,strips-1.),local=(s+1.)-k*w;
@@ -87,9 +87,9 @@ Surf leatherStrips(vec3 p,vec3 tone,float strips,bool laces){
  float id=float(f)*strips+k,h=hash3(vec3(id*1.7,id*.31,3.));
  float grain=fbm(p*38.)*.5+fbm(p*9.+id)*.5;
  vec3 col=tone*(.82+.28*h)*(.86+.28*grain);
- col*=1.-.18*smoothstep(.0,.12,.12-edge);// panels darken toward the seams (worn, oiled edges)
+ col*=1.-.18*smoothstep(.0,.12,.12-edge);${/* panels darken toward the seams (worn, oiled edges) */''}
  float g=seamLine(edge,.018);
- // Stitch marks just inside each seam.
+ ${/* Stitch marks just inside each seam. */''}
  float along=edgeCube<edgeStrip?(abs(s)>abs(t)?t:s):t;float st=smoothstep(.3,.0,abs(fract(along*22.)-.5)-.12)*(1.-smoothstep(.004,.009,abs(edge-.024)));
  col=mix(col,tone*.42,st*.7);
  if(laces&&f==2&&k==floor(strips*.5)){float a=uv.y,b=local-w*.5;if(abs(a)<.42){float slot=1.-smoothstep(.022,.03,abs(b));float tt=fract(a*9.)-.5,x1=abs(b-tt*.11),x2=abs(b+tt*.11);

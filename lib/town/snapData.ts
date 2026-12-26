@@ -52,6 +52,11 @@ export function placeLeftovers(scene:T.Object3D,h:SnapHandlesV1,chunks:ReadonlyM
  // moved: objects the kept steps made, at the place the skipped steps moved them to
  for(const r of h.leftovers){if(r.kind!=='moved')continue;const o=findByPath(scene,r.path.split('/'));if(!o)throw new Error('snap: moved object missing '+r.path);o.position.fromArray(r.pos);o.quaternion.fromArray(r.quat);o.scale.fromArray(r.scale);}
  return made;}
+/** One small array that points into the pack's unzipped block keeps all of it: 46 index lists of together 22 KB held 5.6 MB for the whole visit
+ *  (Dec 26 2026). The small ones get a copy of their own; the big ones are let go when they are on the graphics card. */
+function ownSmall(g:T.BufferGeometry):T.BufferGeometry{
+ for(const a of [...Object.values(g.attributes),g.index] as (T.BufferAttribute|null)[]){const v=a?.array as T.TypedArray|undefined;if(a&&v?.length&&v.byteLength<=16384&&v.buffer.byteLength>v.byteLength)(a as {array:T.TypedArray}).array=v.slice();}
+ return g;}
 /**
  * snap-load (P2b): the device's placement, in RECORD order under the same parents (so every objectPath name rank is the final scene's):
  * baked groups and meshes from the pack (materials by table key, plain userData values restored), LIVE records from `live(record)`
@@ -63,7 +68,7 @@ export function placeSnapLeftovers(scene:T.Object3D,h:SnapHandlesV1,chunks:Reado
  for(const r of h.leftovers){if(r.kind==='moved')continue;let o:T.Object3D;
   if(r.live){const got=live(r);if(got==='skip')continue;if(!got)throw new Error('snap: LIVE object missing '+r.path);o=got;o.removeFromParent();}
   else if(r.kind==='group')o=new T.Group();
-  else{const c=chunks.get(r.chunk!);if(!c)throw new Error('snap: leftover chunk missing '+r.chunk);const g=chunkToGeometry(c);
+  else{const c=chunks.get(r.chunk!);if(!c)throw new Error('snap: leftover chunk missing '+r.chunk);const g=ownSmall(chunkToGeometry(c));
    const m=Array.isArray(r.mat)?r.mat.map(materialByKey):materialByKey(r.mat!);
    o=r.type==='LineSegments'?new T.LineSegments(g,m as T.Material):r.type==='Line'?new T.Line(g,m as T.Material):r.type==='Points'?new T.Points(g,m as T.Material):new T.Mesh(g,m);
    o.castShadow=!!r.cast;o.receiveShadow=!!r.recv;if(r.udv)Object.assign(o.userData,r.udv);}
