@@ -45,6 +45,8 @@ const cacheAssets = [
   // shore field (above: 0.8 MB, a phone waits for the answer before it may use its copy), the camera views' far layer, the surf's
   // pictures of the island and the welcome music. tests/cache-headers.cjs finds the next one.
   { source: '/island/far/:file([0-9a-f]{16}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  // round 26 (Dec 26 2026): the shapes of the sea's animals, named by the sha256 of what they unzip to (scripts/bake-animals.cjs)
+  { source: '/under/:file(animals-[0-9a-f]{12}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
   { source: '/surf/:file([a-z-]+-[0-9a-f]{12}\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   { source: '/music/:file([a-z0-9-]+\\.[a-z0-9]+-[0-9a-f]{8}\\.(?:m4a|webm|ogg))', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   // tex-load (Dec 1 2026, lib/town/islandTextures.ts, `&pb_tex=1`): the picture atlases (KTX2 UASTC) + their runtime manifest, named by

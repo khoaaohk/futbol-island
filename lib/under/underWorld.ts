@@ -16,6 +16,7 @@ import {createField,fieldShapes,thingMaterial} from './field';
 import {distant,Shape,whole} from './shapes';
 import {createSurface} from './surface';
 import {createCast,shoalShapes} from './cast';
+import {readyFile,takeReady} from './life/ready';
 import {bareFloor,hardNear} from './bareFloor';
 import type {CastKind} from './castList';
 import {SPRINGS} from './habitats';
@@ -341,9 +342,9 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    if(diver&&!gone){diver.face('happy');renderer.render(scene,camera);diver.face('neutral');renderer.render(scene,camera);}
   },
   /** On the island, after what the first metres need: submarine, racer, the animals, the great ones. The way down waits for them (isleRoom.ts); only when a file does not come this goes on below. */
-  async later(){/* asked for together, in the order they are used */for(const f of [()=>import('./manta'),()=>import('./current'),()=>import('./life/giants'),()=>import('./life/more'),()=>import('./life/third'),()=>seaFile(base+'sea.bin')])void f().catch(()=>{});
+  async later(){/* asked for together, in the order they are used */for(const f of [()=>import('./manta'),()=>import('./current'),()=>import('./life/giants'),()=>import('./life/more'),()=>import('./life/third'),()=>seaFile(base+'sea.bin')])void f().catch(()=>{});const ready=readyFile(base);ready.catch(()=>{});
    /* above the water the programs of one thing are built beside the making of the next; once you are below one waits for the other: an even picture first */const all:Promise<void>[]=[],on=async()=>{const p=part();all.push(p);if(running)await p;};
-   await on();await world.addCraft();if(gone)return;await on();await world.addCurrent();if(gone)return;await on();await cast.load(w=>isle!.chew(w,'great ones')).catch(e=>console.warn(e));if(gone)return;const life=await isle!.chew(cast.warming(),'animals');await isle!.bite(()=>{for(const m of life){m.visible=false;scene.add(m);}census=true;},'animals in');if(gone)return;await on();
+   await on();await world.addCraft();if(gone)return;await on();await world.addCurrent();if(gone)return;await on();await takeReady(ready,w=>isle!.chew(w,'ready shapes'));if(gone)return;await cast.load(w=>isle!.chew(w,'great ones')).catch(e=>console.warn(e));if(gone)return;const life=await isle!.chew(cast.warming(),'animals');await isle!.bite(()=>{for(const m of life){m.visible=false;scene.add(m);}census=true;},'animals in');if(gone)return;await on();
    await seaFile(base+'sea.bin').then(async b=>{const l=landOf(b),s=await isle!.chew(coastSteps(l),'coast');await isle!.bite(()=>{if(gone)return;surface.addCoast(s);land=l;census=true;},'coast mesh');}).catch(e=>console.warn(e));if(gone)return;
    const first=Promise.all([...all,part()]).then(()=>gone?undefined:isle!.bite(()=>cast.warmed(),'awake'));if(running)await first;
    // the second cast after the first: whoever dives early meets the first ones no later than before
