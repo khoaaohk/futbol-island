@@ -59,7 +59,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
    if(!still.matches){const w=id==='surf-ziggy'?3.4:1.5;for(let i=0;i<2;i++){const a=Math.sin(t*w+i*Math.PI*(id==='surf-ziggy'?1:.82));e.seat.legs[i].z=r.legs[i].z+a*swing;e.seat.legs[i].y=r.legs[i].y+(1-Math.cos(a))*swing*.6;}e.seat.torsoPitch=r.torsoPitch+Math.sin(t*1.1+swing*9)*.018;}
    e.seatHeld=0;eyes(e,p,DECK_SPOTS[id].yaw,swing*30,still.matches?1:dt);}}
  // --- the drill
- let phase:'off'|'in'|'ready'|'run'|'won'|'fell'|'out'='off',u=0,hud:DrillHud|null=null,game:Balance|null=null,level=1,after=0,seed=Date.now()%9973,from={x:0,z:0},fromYaw=0,gone=false,starting=false,quit=false,wait=0,css:HTMLStyleElement|null=null,wins=0,tilt=0,sink=0;
+ let phase:'off'|'in'|'ready'|'run'|'won'|'fell'|'out'='off',u=0,hud:DrillHud|null=null,game:Balance|null=null,level=1,after=0,seed=Date.now()%9973,from={x:0,z:0},fromYaw=0,gone=false,starting=false,quit=false,wait=0,css:HTMLStyleElement|null=null,wins=0,tilt=0,sink=0,/* where you fell to: -1 | 1 */side=1;
  const pose=createTrickPose(),view={p:new T.Vector3(),look:new T.Vector3()},cam=new T.PerspectiveCamera(),hand={v:0},rnd=(l:readonly string[],n:number)=>l[n%l.length];let falls=0;
  type Hud=typeof import('../../components/surf/DeckDrill');let hudCode:Promise<Hud|null>|null=null;const fetchHud=()=>hudCode??=import('../../components/surf/DeckDrill').then(m=>m,()=>{hudCode=null;return null;});
  async function start(){if(phase!=='off'||starting||gone||!ports.sea)return;starting=true;const m=await fetchHud();starting=false;if(gone||!m)return;
@@ -70,7 +70,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
  function again(){if(phase!=='won'&&phase!=='fell')return;hand.v=0;game=null;phase='ready';after=0;hud?.show('ready');}
  function leave(){if(phase==='off'||phase==='out')return;if(phase==='in'&&!gone){quit=true;/* Done on the way in: answered as soon as you stand there */return;}from={x:ports.sea!.at.x,z:ports.sea!.at.z};phase='out';u=1;hand.v=0;slot.i=false;hud?.close();hud=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');css?.remove();css=null;}
  function end(kind:'won'|'fell'){phase=kind;after=0;tapHaptic();
-  if(kind==='fell'){hud?.show('fell',rnd(DRILL_LINES.fell,falls++));return;}
+  if(kind==='fell'){side=Math.sign(tilt)||1;hud?.show('fell',rnd(DRILL_LINES.fell,falls++));return;}
   wins++;if(level<LEVELS)level++;cheer=2.2;npcs.react(VASCO,EMOTE.Cheer,still.matches);const line=rnd(DRILL_LINES.won,wins+seed-1);hud?.show('won',line);void coins.pay('explore',DRILL_REWARD_ID,'Ten seconds on the balance board').then(n=>{if(n>0)hud?.paid(n);});}
  /** After Town has placed the player and the camera, before the picture. */
  function drill(dt:number){const sea=ports.sea!,body=ports.people?.()[0],cut=still.matches;if(phase==='in'){wait+=dt;u=Math.min(1,u+(hud&&(!ports.fly?.()||wait>3)/* down from the air first */?dt/(cut?.01:.75):0));if(u>=1){phase='ready';hud?.show('ready');if(quit)leave();}}else if(phase==='out'){u=Math.max(0,u-dt/(cut?.01:.55));if(u<=0){phase='off';slot.t=undefined;return;}}
@@ -81,13 +81,14 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
   else if(phase==='won'){tilt+=(0-tilt)*(1-Math.exp(-dt*5));hud?.set(tilt,HOLD);}
   else if(phase==='out')tilt+=(BOARD.rest-tilt)*(1-Math.exp(-dt*8));
   sink+=((phase==='fell'||phase==='out'?1:0)-sink)*(1-Math.exp(-dt*9));if(phase==='in')tilt=BOARD.rest*(1-w);tilts[1]=tilt;
+  /* after a fall one step to the low side, and a hop back onto the board */const fall=phase==='fell'||phase==='ready'?sink*.7*side:0;
   if(body){const s=body.scale.y||1,up=w*(1-sink),bx=POINT.x+BOARD_SPOT.x,bz=POINT.z+BOARD_SPOT.z,sin=Math.sin(BOARD_SPOT.yaw),cos=Math.cos(BOARD_SPOT.yaw);
    boardPose(pose,phase==='fell'?tilt*(1-sink):tilt,PLANK.top*up/s,1/s,phase==='won'&&!cut?smooth(Math.min(after*4,(2-after)*2)):0);pose.w=phase==='fell'?1-.55*sink:w*(phase==='out'?1-sink:1);slot.t=pose;
-   /* on the way: from where you stood to the board; after a fall one step to the low side; at the end one step to the front, where nothing stands */
-   const fall=phase==='fell'?sink*.7*Math.sign(tilt||1):0,out=phase==='out',x=out?from.x+(bx+sin*1.15-from.x)*(1-w):from.x+(bx-from.x)*w+cos*fall,z=out?from.z+(bz+cos*1.15-from.z)*(1-w):from.z+(bz-from.z)*w-sin*fall;
+   /* on the way: from where you stood to the board; at the end one step to the front, where nothing stands */
+   const out=phase==='out',x=out?from.x+(bx+sin*1.15-from.x)*(1-w):from.x+(bx-from.x)*w+cos*fall,z=out?from.z+(bz+cos*1.15-from.z)*(1-w):from.z+(bz-from.z)*w-sin*fall;
    for(const q of [sea.at,sea.prev,sea.seen]){q.x=x;q.z=z;}sea.v.x=sea.v.z=0;body.position.x=x;body.position.z=z;body.rotation.y=out?BOARD_SPOT.yaw:fromYaw+wrap(BOARD_SPOT.yaw-fromYaw)*w;}
   for(const e of made)if(e.label.visible)e.label.material.opacity=0;/* no name tag in the lesson's picture; it eases back by itself */
-  const c=ports.camera;drillView(c.aspect,c.fov,view);cam.position.copy(view.p);cam.lookAt(view.look);c.position.lerp(view.p,w);c.quaternion.slerp(cam.quaternion,w);sea.wake();}
+  const c=ports.camera;drillView(c.aspect,c.fov,view,fall);cam.position.copy(view.p);cam.lookAt(view.look);c.position.lerp(view.p,w);c.quaternion.slerp(cam.quaternion,w);sea.wake();}
  return {
   /** Every picture while you are near the deck (islandPlace.ts). `true` = you are on the board: no prompt now. */
   tick(c:{x:number;z:number;distance:number}):boolean{const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;if(gone)return false;if(queue.length){make();return false;}t+=dt;if(cheer>0)cheer-=dt;light();

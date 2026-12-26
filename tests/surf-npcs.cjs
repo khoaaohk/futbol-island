@@ -61,6 +61,12 @@ ok('on the planks, out of every way: arrival, gate, start mark, steps, boards, b
  assert(solid.some(o=>o.x===P.BOARD_SPOT.x&&o.z===P.BOARD_SPOT.z),'nobody walks through the free board');
  const list=Object.values(S);for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)assert(Math.hypot(list[i].x-list[j].x,list[i].z-list[j].z)>=5,'they stand apart');assert(Math.hypot(P.BOARD_SPOT.x-S['surf-vasco'].x,P.BOARD_SPOT.z-S['surf-vasco'].z)>=1.6,'room for you beside Vasco');});
 
+ok('one button at a time: in front of Vasco it is his, at the free board it is the board\'s',()=>{const v=P.DECK_SPOTS['surf-vasco'],b=P.BOARD_SPOT,near=P.boardNear;
+ /* whoever comes to talk to him, from any side he can be seen from, and at any distance the talk button is up */for(const d of [1,1.4,1.9,2.4])for(let a=-1.4;a<=1.4;a+=.1){const x=v.x+Math.sin(v.yaw+a)*d,z=v.z+Math.cos(v.yaw+a)*d,his=Math.hypot(x-v.x,z-v.z),mine=near(x,z);if(his<Math.hypot(x-b.x,z-b.z)+.3)assert.equal(mine,99,`${d} m, ${a.toFixed(1)}`);}
+ assert.equal(near(v.x+Math.sin(v.yaw)*1.9,v.z+Math.cos(v.yaw)*1.9),99,'straight in front of him');assert.equal(near(v.x,v.z-1.5),99);
+ for(const [x,z] of [[b.x+.8,b.z],[b.x,b.z+.8],[b.x,b.z-.8],[b.x+1.6,b.z],[b.x+1,b.z+1.2],[.3,5.3]]){const d=near(x,z);assert(d<2.3&&Math.abs(d-Math.hypot(x-b.x,z-b.z))<1e-9,`${x} ${z}: ${d}`);}assert.equal(near(1.5,2.5),99,'where you arrive');assert.equal(near(1,-5.5),99);
+ assert.match(read('lib/surf/islandPlace.ts'),/people\?\.ready\?boardNear\(lx,lz\):99/);});
+
 // ---- the drill
 const play=(hand,seed,level=1,dt=1/60)=>{const b=B.createBalance(seed,level);let t=0;while(b.phase==='run'&&t<15){B.stepBalance(b,dt,hand(b,t));t+=dt;assert(Math.abs(b.tilt)<=1);}return b;};
 /** Somebody who sees the ball late (.3 s) and only knows left, right, nothing. */
@@ -70,6 +76,11 @@ ok('ten seconds: nobody gets them for nothing, a child with slow hands does',()=
 ok('the same at 20, 30, 60 and 120 pictures a second; a long pause is no fall',()=>{for(const fps of [20,30,60,120]){let won=0;for(let s=1;s<=20;s++)if(play(child(),s,1,1/fps).phase==='won')won++;assert(won>=18,fps+' fps: '+won);}const b=B.createBalance(3,1);B.stepBalance(b,30,0);assert.equal(b.phase,'run');assert(b.held<.2);});
 ok('what it says: short, football in it, a kind word after a fall',()=>{const L=B.DRILL_LINES;for(const l of [...L.cues,...L.won,...L.fell,L.how,L.touch,L.keys]){str(l,'drill',120,{sent:3});}assert(L.won.length>=3&&L.fell.length>=3);for(const l of L.won)assert(/ball|keeper|touch|defender/i.test(l),l);});
 ok('the reward: five coins, once ever, like the other small tasks',()=>{const src=read('lib/surf/deckPeople.ts');assert.match(src,/createLearnCoins\(/);assert.match(src,/pay\('explore',DRILL_REWARD_ID,/);assert.equal((src.match(/\.pay\(/g)??[]).length,1);assert.equal(B.DRILL_REWARD_ID,'surf-balance');});
+
+ok('the picture of the drill: you are whole in it, on every phone, also after a fall to either side',()=>{const T=require('three'),{drillView}=load('lib/surf/deckBoards'),{POINT}=load('lib/surf/islandArea'),b=P.BOARD_SPOT,view={p:new T.Vector3(),look:new T.Vector3()};
+ for(const [w,h] of [[320,568],[360,740],[390,844],[430,932],[768,1024],[844,390],[1280,800]])for(const fov of [40,50,57])for(const side of [0,-.7,.7]){const c=new T.PerspectiveCamera(fov,w/h,.1,100);drillView(w/h,fov,view,side);c.position.copy(view.p);c.lookAt(view.look);c.updateMatrixWorld();
+  /* the arms' tips: .72 m to both sides of the body, shoulder high; the body lies .7 m beside the board after a fall */for(const arm of side?[-.62,.62]:[-.78,.78]){const at=side+arm,q=new T.Vector3(POINT.x+b.x+Math.cos(b.yaw)*at,POINT.y+1.05,POINT.z+b.z-Math.sin(b.yaw)*at).project(c);assert(Math.abs(q.x)<.99,`${w} x ${h}, lens ${fov}, step ${side}, arm ${arm}: ${q.x.toFixed(2)}`);}}
+ const src=read('lib/surf/deckPeople.ts');assert.match(src,/drillView\(c\.aspect,c\.fov,view,fall\)/);assert.match(src,/const fall=phase==='fell'\|\|phase==='ready'\?sink\*\.7\*side:0/,'back onto the board in a hop, not in one picture');});
 
 // ---- what it costs
 ok('none of it is in the first download; the deck fetches its people when you come near',()=>{const mine=/surf\/(?:deck|DeckDrill)/;for(const f of ['components/Town.tsx','lib/town/sandLazy.ts','lib/graphics/islandNpcs.ts','lib/town/npcDialogues.ts','lib/town/npcThoughtsLazy.ts','components/NpcConversation.tsx'])for(const l of read(f).split('\n'))if(/import/.test(l))assert(!mine.test(l),f+': '+l.slice(0,120));
