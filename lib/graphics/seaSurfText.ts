@@ -147,6 +147,11 @@ export function seaSurfOcean(src:string):string{
  *  a wave breaks and at the front that climbs, then round holes, a net, flecks, all from one falling number (`life`); the edge itself is a thin torn thread that comes and goes. The sand a wave has left stays dark and slowly dries. */
 const STRIP:readonly [string,string][]=[
  [/* one metre out the window is never closed by depth: its noise (eight sines) changed nothing here. The same picture, the strip 18 % cheaper (Dec 26 2026) */'clearWinMask(vWaterXZ,1.)','(uClearWin.z*(1.-smoothstep(uClearWin.w*0.70,uClearWin.w,distance(vWaterXZ,uClearWin.xy))))'],
+ // Two ways out for a pixel that shows nothing (out at sea where the strip has faded, up on dry sand; a third of a beach's strip by day, two thirds at night, more than half beside a bridge): the same picture, the strip 15 to 44 %
+ // cheaper (Dec 26 2026). After the read, never before it: with a neighbour gone the picture's sizes go wrong. `return`, not `discard`.
+ ['vec4 fo=vec4(.42,.5,.6,.06);','bool none=own<.004||outA<.004&&bandA<.004&&vBand.w>e+.25;vec4 fo=vec4(.42,.5,.6,.06);'],
+ ['if(vFar<.999){fo=mix(textureGrad(uWaterNoise,q,gx,gy),fo,vFar);}}','if(vFar<.999&&!none){fo=mix(textureGrad(uWaterNoise,q,gx,gy),fo,vFar);}}\nif(none){gl_FragColor=vec4(0.);return;}'],
+ ['wd=max(u-e,0.);','wd=max(u-e,0.);\nif(cover<=0.&&high*own*max(vSw2.x*smoothstep(vSw.w-.25,vSw.w+.15,vBand.w+gl*.3),.75*smoothstep(-1.15,-.35,vBand.w+gl*.7))<.004){gl_FragColor=vec4(0.);return;}'],
  [/* the ripples of the sea beside it go on up to the sand: cloudy patches lay there (Dec 24) */'waterC*=1.+.2*back-.14*face+.45*gl;','waterC*=1.+.2*back-.14*face;waterC+=(uSf[2]*1.1-waterC*.3)*max(gl,0.);'],
  [/* a finer lace than the castle's tile */`(vWaterXZ+vRide.xy)*${(1/FOAM_M).toFixed(5)}`,`(vWaterXZ+vRide.xy)*${(1/LACE_M).toFixed(5)}`],[`max(length(gx),length(gy))*${FOAM_M.toFixed(1)}`,`max(length(gx),length(gy))*${LACE_M.toFixed(1)}`],
  [/* the sand it lies on, as it is on the screen */`vec3 sandC=vec3(${ISLAND_SEA_TONE.sand.join(',')}),seaC=uSeaBlue.rgb*uWaterNight*(1.+.5*uSeaBlue.w)`,'vec3 sandC=uSf[9]*(1.-max(uSf[12].x-.6,0.)*vec3(4.8,.6,1.8)),seaC=uSf[21]*vec3(.90,1.0,.95)'],
