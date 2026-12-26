@@ -4,7 +4,7 @@ const ROOT=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f),'
 function world(search,surf){const cache=new Map(),box=vm.createContext({console,URLSearchParams,performance,setTimeout,clearTimeout,Math,localStorage:{getItem:k=>globalThis.localStorage?.getItem(k)??null,setItem:(k,v)=>globalThis.localStorage?.setItem(k,v)},...(search===null?{}:{location:{search}})});
  const load=rel=>{const base=path.join(ROOT,rel),file=[base,base+'.ts',base+'.tsx',path.join(base,'index.ts')].find(f=>fs.existsSync(f)&&fs.statSync(f).isFile());if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
   const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText;
-  vm.runInContext(`(function(exports,module,require){${js}\n})`,box)(m.exports,m,id=>id.startsWith('.')?load(path.relative(ROOT,path.resolve(path.dirname(file),id))):id.startsWith('@/')?load(id.slice(2)):require(id));return m.exports;};
+  vm.runInContext(`(function(exports,module,require,Math){${js}\n})`,box)(m.exports,m,id=>id.startsWith('.')?load(path.relative(ROOT,path.resolve(path.dirname(file),id))):id.startsWith('@/')?load(id.slice(2)):require(id),Math);return m.exports;};
  if(surf)box.__fiSurf=load('lib/surf/islandArea.tsx');return{load};}
 let bad=0;const ok=(name,f)=>{try{f();if(process.argv.includes('-v'))console.log('ok',name);}catch(e){bad++;console.log('FAIL',name,'\n    ',String(e.message).slice(0,400));}};
 const store={};globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=String(v);}};
