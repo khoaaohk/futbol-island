@@ -50,7 +50,7 @@ void main(){float a,near_=1.;vec3 c=vC;
  if(vS.z<.5){float r=length(vQ);if(r>=1.)discard;float s=1.-r,core=pow(s,6.);a=min(1.,.46*s*s*s+1.6*core);c=mix(c,vec3(1.,.86,.58),min(1.,core*1.6));}
  else{/* no water under the deck */vec2 in_=abs(vS.xy-vec2(${n(POINT.x)},${n(POINT.z)}));if(in_.x<${n(HX+.1)}&&in_.y<${n(HZ+.1)})discard;near_=smoothstep(2.5,11.,distance(cameraPosition,vec3(vS.x,${n(-.36)},vS.y)));float g=rip(vS.xy*2.3)*.75+rip(vS.yx*4.7+7.)*.35;
   if(vS.z>1.5){float x=vQ.x+.55*g,y=vQ.y;a=exp(-x*x*5.)*smoothstep(1.,.2,abs(y))*smoothstep(-.05,.28,g+.12-.35*abs(y))*(.55+.4*vS.w);c=mix(vec3(.95,.27,.03),vec3(1.,.66,.22),smoothstep(.25,.85,a));}
-  else{float r=length(vQ);if(r>=1.)discard;float s=1.-r;a=smoothstep(0.,.55,s)*.8*smoothstep(.30,.56,g+.22*s);c=mix(vec3(.95,.27,.03),vec3(1.,.62,.20),smoothstep(.2,.75,a));}}
+  else{float r=length(vQ);if(r>=1.)discard;float s=1.-r;a=smoothstep(0.,.75,s)*.58*smoothstep(.36,.66,g+.22*s);c=mix(vec3(.95,.27,.03),vec3(1.,.62,.20),smoothstep(.2,.75,a));}}
  a*=vNight;if(vS.z>1.5)a*=near_;if(a<.004)discard;gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
  gl_FragColor=vec4(gl_FragColor.rgb*a,a);}`}));m.blendSrc=T.OneFactor;m.name='surf-lamp-glow';

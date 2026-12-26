@@ -40,7 +40,7 @@ const MIX:Record<Hour,(c:Isle)=>T.Vector3[][]>={
 type Light={key:V3;above:[number,number,number,number,number,number];below:[number,number,number,number];fill:V3;all:V3;fog:V3;ray:number;bio:number;lit:V3;dim:V3};type V3=[number,number,number];
 export const LIGHT:Record<Hour,Light>={
  day:{key:[1.98,1.67,1.30],above:[.16,.18,.17,.36,.30,.25],below:[.06,.50,.20,.02],fill:[1.05,1.05,1.05],all:[1.22,1.22,1.22],fog:[.046,.023,.0185],ray:.98,bio:0,lit:[1.28,1.11,1.01],dim:[1.16,1.07,1.02]},
- sunset:{key:[1.98,1.17,.74],above:[.11,.27,.10,.24,.16,.125],below:[.06,.60,.20,.02],fill:[.96,.92,.92],all:[1.22,1.22,1.22],fog:[.039,.027,.021],ray:1.15,bio:.25,lit:[1.29,1.19,1.10],dim:[1.26,1.18,1.16]},
+ sunset:{key:[1.98,1.17,.74],above:[.11,.27,.10,.24,.16,.125],below:[.06,.60,.20,.02],fill:[.96,.92,.92],all:[1.22,1.22,1.22],fog:[.039,.027,.021],ray:.86,bio:.25,lit:[1.29,1.19,1.10],dim:[1.26,1.18,1.16]},
  night:{key:[1.20,1.34,1.52],above:[.30,.22,.28,.068,.080,.106],below:[.12,.40,.50,.03],fill:[.16,.25,.49],all:[.44,.60,.95],fog:[.044,.026,.0195],ray:.70,bio:.95,lit:[1.03,1.04,.98],dim:[.70,.89,1.05]},
 };
 const rowsOf=(h:Hour)=>{const I=ISLE_HOURS[h],c=Object.fromEntries(Object.entries(I).filter(([k])=>k!=='elev').map(([k,v])=>[k,lin(v as string)])) as Isle,L=LIGHT[h],[s,u,a,...e]=L.above,[S,D,A,E]=L.below,all=new T.Vector3(...L.all),add=(o:T.Vector3,v:T.Vector3,k:number)=>o.addScaledVector(v,k);
@@ -96,7 +96,7 @@ vec3 rayWeights(vec3 v,vec3 e,float L){vec3 y=uCam.y+v.y/e.z*${v3(three(0))},a=c
 `;
 /** The looks into the picture of the clouds, one for each layer. `lod`: for a corner shader, which has to say how fine. */
 const LAYERS=(rays:number,lod=false)=>/* glsl */`uniform vec2 uRayAt[3];
-float beam(vec2 t){float m=max(0.,t.y+t.x*.05-.42)*3.3;m*=m;return m/(1.+.62*m);}
+float beam(vec2 t){float m=max(0.,t.y+t.x*.05-.45)*3.5;m*=m;return m/(1.+.90*m);}
 float layers(vec2 w,vec3 k){float r=0.;
 ${RAY_LAYERS.slice(0,rays).map(([t,,s],i)=>` if(k[${i}]>.002)r+=k[${i}]*beam(${lod?'textureLod':'texture2D'}(uTex,uRayAt[${i}]+w*${(t*s).toFixed(4)}${lod?',0.':''}).rg);`).join('\n')}
  return min(r,.75);}
