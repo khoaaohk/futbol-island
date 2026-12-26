@@ -11,6 +11,7 @@ let n=0;const ok=async(name,f)=>{await f();n++;console.log('ok   '+name);};const
 const hand=(on=true)=>{const asks=[],c={on,turn:(name,o)=>new Promise(go=>asks.push({name,o,go}))};const real=load('lib/conductor.ts',{'./lagSwitches':{lagOn:()=>true}});
  return {asks,stub:{conductor:c,inTurns:(name,steps,o)=>real.inTurns(name,steps,o,c)},give:async ms=>{const a=asks.shift();a.go(ms);await soon();await soon();return a;}};};
 const build=(parts,log,bad=-1)=>{let i=0;return {next(){if(i===bad){i++;throw new Error('part');}log.push('p'+i);i++;return i>parts?{done:true,value:{dispose(){log.push('gone');}}}:{done:false,value:undefined};}};};
+let ended=false;process.on('exit',code=>{if(!ended&&!code){console.error('stopped before the last line: a promise nobody settles');process.exitCode=1;}});
 (async()=>{
 await ok('a broken-off build: nothing in the call itself, then a piece a turn, freed once at its end; asking for the next room hurries it',async()=>{
  const h=hand(),R=load('lib/rooms/roomEnd.ts',{'../conductor':h.stub}),log=[];assert.equal(R.roomEnding(),null);R.finishRoom(build(3,log));assert.deepEqual(log,[]);
@@ -48,5 +49,5 @@ await ok('every room\'s warm draw goes in pieces first, through the draw itself,
  const calls=[],P=load('lib/rooms/roomPieces.ts',{'../conductor':{conductor:{on:true}},'../loadBeacon':{beacon:s=>calls.push(s)},'./roomSlice':{roomSliceBeacon:r=>'rs:'+r,roomSliceWorst:()=>null,roomSliceStep:(u,after,busy)=>({u,after,busy}),runRoomSlices:async(ports,step)=>{ports.draw();await step.after();calls.push('urgent '+step.u());return 'r';}},'./roomSliceBusy':{roomSliceBusy:()=>false},'./roomSlicePorts':{roomSlicePorts:(s,r,draw)=>({draw})}});
  await P.roomPieces({urgent:true,step:async force=>{calls.push('step '+force);}})({},{},()=>calls.push('drawn'));assert.deepEqual(calls,['drawn','step true','urgent true','rs:r']);
  assert.equal(load('lib/rooms/roomPieces.ts',{'../conductor':{conductor:{on:false}},'../loadBeacon':{},'./roomSlice':{},'./roomSliceBusy':{},'./roomSlicePorts':{}}).roomPieces({}),undefined);});
-console.log('room-end: '+n+' passed');
+ended=true;console.log('room-end: '+n+' passed');
 })().catch(e=>{console.error(e);process.exit(1);});

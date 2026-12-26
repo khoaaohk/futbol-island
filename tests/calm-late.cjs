@@ -6,6 +6,7 @@ const assert=require('node:assert/strict'),T=require('three'),fs=require('node:f
 let n=0;const ok=async(name,f)=>{await f();n++;console.log('ok   '+name);};const soon=()=>new Promise(r=>setImmediate(r));
 const hand=()=>{const asks=[];return {asks,turn:(name,o={})=>new Promise(go=>asks.push({name,o,go})),async give(ms=9){const a=asks.shift();a.go(ms);await soon();return a;}};};
 const D=L('lib/graphics/divePreview.ts'),W=L('lib/graphics/waterSurface.ts'),B=L('lib/town/fishing/deepSeaBoat.ts');
+let ended=false;process.on('exit',code=>{if(!ended&&!code){console.error('stopped before the last line: a promise nobody settles');process.exitCode=1;}});
 (async()=>{
 await ok('dive spots: a slot\'s shoal waits for its turn; in sight it asks for one at once, then fades in; a spot seen before is there at once',async()=>{
  const c=hand(),scene=new T.Scene(),spots=D.DIVE_SPOTS??L('lib/town/water/diveSpots.ts').DIVE_SPOTS,p=D.createDivePreview(scene,()=>4,undefined,undefined,c),U=W.WATER_UNIFORMS.uDiveSpots.value;
@@ -44,5 +45,5 @@ await ok('trains are drawn once out of sight one part at a time, a few pictures 
   assert.ok(wraps,'with its pictures');c.run.prime(true);for(let i=0;i<30;i++){c.step(q.x,q.z+14,t0);assert.ok(c.parts().includes(n[0])&&low()>-100,'the train in view stays where it is, picture '+i);}}
  if(had===undefined)delete globalThis.document;else globalThis.document=had;});
 await ok('beach finds: no spot checks in the first seconds, all of them after',async()=>{const s=read('lib/graphics/beachFinds.ts');assert.ok(s.includes('if(d<NEAR_BUILD&&!ports.quiet?.()){step(isle);work=true;}'));assert.ok(read('components/Town.tsx').includes('createBeachFinds(scene,{quiet:()=>conductor.on&&conductor.quiet,'));});
-console.log('calm-late: '+n+' passed');
+ended=true;console.log('calm-late: '+n+' passed');
 })().catch(e=>{console.error(e);process.exit(1);});

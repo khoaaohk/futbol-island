@@ -17,6 +17,7 @@ function page(){let now=0,seq=0,hidden=false;const timers=[],log=[];
   /** a job of `pieces` turns */
   job(name,pieces,o={}){const j={name,left:pieces,done:-1,gone:false};(async()=>{while(j.left>0){const ms=await c.turn(name,o);if(ms<0){j.gone=true;return;}log.push({name,ms,at:now,pic:p.pic});j.left--;}j.done=now;})();return j;}};
  return p;}
+let ended=false;process.on('exit',code=>{if(!ended&&!code){console.error('stopped before the last line: a promise nobody settles');process.exitCode=1;}});
 (async()=>{
 await ok('nothing in the first HOLD_MS after control; then one turn per picture, never two jobs in one, each job to its end, lowest rank first',async()=>{
  const p=page();p.c.control();const b=p.job('b',12,{rank:4}),a=p.job('a',9,{rank:2}),d=p.job('d',5,{rank:4});
@@ -54,5 +55,5 @@ await ok('a failing `now` can wait; inTurns works a generator off within its mil
 await ok('two pictures before the first turn ran (its timer came late): still one job at a time; a page hidden while its pictures still come (a window behind another): nothing',async()=>{
  const p=page();p.c.control();await p.play(5000);p.c.turn('a',{rank:1}).then(()=>p.log.push('a'));p.c.turn('b',{rank:2}).then(()=>p.log.push('b'));for(let i=0;i<4;i++)p.c.frame(false);assert.deepEqual(p.c.waiting,['b'],'b waits until a had its turn');await p.play(p.now+80);assert.deepEqual(p.log,['a','b']);
  p.hidden=true;p.c.turn('c').then(()=>p.log.push('c'));p.c.turn('d',{now:()=>9}).then(()=>p.log.push('d'));await p.play(p.now+3000);assert.equal(p.log.length,2,'hidden');p.hidden=false;await p.play(p.now+200);assert.equal(p.log.length,4);});
-console.log(`conductor: ${n} passed`);
+ended=true;console.log(`conductor: ${n} passed`);
 })().catch(e=>{console.error(e);process.exit(1);});
