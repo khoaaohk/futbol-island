@@ -25,7 +25,7 @@ t('JS users: no width-only phone checks left in the audited files',()=>{
 });
 t('travel map: contained under max-height:500px (whole island, centred), the key in one 44 px row',()=>{
  const m=read('components/IslandTravelMap.tsx'),c=read('components/IslandTravelMap.module.css');
- assert.match(m,/MAP_FIT_QUERY='\(max-height:500px\)'/);assert.match(m,/size\.fit\?Math\.min\(size\.w\/Math\.min\(MAP_W,CONTENT_W\),size\.h\/MAP_H\):Math\.max\(size\.w\/MAP_W,size\.h\/MAP_H\)/,'contain on short screens, cover otherwise');
+ assert.match(m,/MAP_FIT_QUERY='\(max-height:500px\)'/);assert.match(m,/size\.fit\?Math\.min\(size\.w\/CONTENT_W,size\.h\/HOME_H\):Math\.max\(size\.w\/HOME_W,size\.h\/SEEN_H\)/,'contain on short screens, cover otherwise (the islands\' own frame: the map reaches out to sea since Dec 25 2026)');
  assert.match(m,/\{left:offX,top:offY,width:stageW/,'centred in the frame');assert.match(m,/data-map-fit=/);
  const block=c.slice(c.indexOf('@media(max-height:500px)'));assert.match(block,/\.legend\{display:flex;flex-wrap:wrap/);assert.match(block,/\.legendTip\{min-height:44px\}/);
 });
