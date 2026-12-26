@@ -3,6 +3,7 @@
 // by plant priority, so thinning on a warm phone is one `count` change per mesh when the heat tier changes (full at tier 0,
 // half at tiers 1–3, 30% at the lowest tier and Battery saver). No per-frame work; no shadows cast (small ground plants).
 import * as T from 'three';
+import {WALLS} from '../town/walls';
 import {subscribeHeatTier,effectiveTier,LOWEST_TIER,type HeatTier} from './heatTier';
 export type DecorKind='blob'|'stem'|'blade'|'cone';
 export type DecorPart={kind:DecorKind;x:number;y:number;z:number;sx:number;sy:number;sz:number;ry?:number;rz?:number;color:string};
@@ -11,7 +12,7 @@ export const decorFraction=(tier:HeatTier)=>tier===0?1:tier===LOWEST_TIER?.3:.5;
 export function createFarmDecor(scene:T.Scene,plants:DecorPlant[]){
  const root=new T.Group();root.name='coral-cay-farm-decor';scene.add(root);
  const geometries:Record<DecorKind,T.BufferGeometry>={blob:new T.IcosahedronGeometry(1,0),stem:new T.CylinderGeometry(1,1,1,5),blade:new T.BoxGeometry(1,1,1),cone:new T.ConeGeometry(1,1,4)};
- const material=new T.MeshStandardMaterial({roughness:.85,flatShading:true});
+ const material=new T.MeshStandardMaterial({roughness:.85,flatShading:true});WALLS.m?.gardenPlants(geometries,material);
  // Deterministic priority: every other plant first, so any fraction keeps an even spread across the farm.
  const order=plants.map((_,i)=>i).sort((a,b)=>((a*7919)%plants.length)-((b*7919)%plants.length));
  const meshes=(['blob','stem','blade','cone'] as DecorKind[]).map(kind=>{

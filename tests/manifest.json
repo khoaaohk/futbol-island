@@ -6,7 +6,8 @@
   ],
   "tests/friend-bump.cjs": [
    "--expose-gc"
-  ]
+  ],
+    "tests/walls.cjs": ["--max-old-space-size=6144"]
  },
  "env": {
   "tests/card-collection.cjs": {

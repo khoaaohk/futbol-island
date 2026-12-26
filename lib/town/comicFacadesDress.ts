@@ -17,7 +17,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {COMIC_PAINT,seedAt,type Kit} from './comicProps';
 import {comicFacade,facadePaint,Fac,windowPiece,awning,downpipe,vent,standOff,STANDOFF,PANE_SOURCE,PANE_NIGHT,type Side,type FacadeDef,type FacadeSign,type WallTone,type Accent,type RoofTone,type ShopKind,type ShapeKind,type HangKind} from './comicFacades';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
-import {comicOn} from '../graphics/comicLook';
+import {comicOn} from '../graphics/comicLook';import {WALLS} from './walls';
 import {CLOTH_HUNG} from '../graphics/clothWind';
 import {landmarkFront,type LandmarkFront} from './comicLandmarkFronts';
 import {KEEPER_HUT} from './eastPier';
@@ -286,8 +286,9 @@ export function comicWalls(dress:WallDress,o:{w:number;d:number;h:number;seed:nu
   if(F.door!==undefined){const x=F.door;f.L('mid').pl(x-.55,x+.55,.02,2.2,.03,P.door).bx(x-.7,x+.7,0,.14,0,.5,P.trim);f.L('fine').pl(x-.4,x+.4,1.35,2,.036,'#3d5160').pl(x-.025,x+.025,1.35,2,.04,P.trim);awning(f,x-.95,x+.95,2.85,.8,.36,4,P.awn[0],P.awn[1],'slope',true);vent(f,x+1.5,2.5,P.trim);}
   if(F.rows.length)/* on the flat of the wall: 35 cm from the corner, or where a round corner has only just begun (2 cm in; it stood 1.5 m free of the café) */downpipe(f,R+ins-Math.max(.35,(o.radius??0)-.4),.1,o.h-.3,P.rail);}
  const banners=dress.front?landmarkFront(f,dress.front,P,o):[];
+ const W=WALLS.m,ws=W?.dressShade(f,dress.label,o,.012);
  standOff([],[{s:f.mid,tol:STANDOFF.far},{s:f.pane,tol:STANDOFF.far},{s:f.paneN,tol:STANDOFF.far},{s:f.fine,tol:STANDOFF.fine}]);
- const mid=f.mid.done(),fine=f.fine.done(),pane=f.pane.done(),paneN=f.paneN.done();
+ const mid=f.mid.done(),fine=f.fine.done(),pane=f.pane.done(),paneN=f.paneN.done();W?.kitMarks({mid,fine,pane,paneN},ws!,PANE_NIGHT);
  const cloth=banners.map(b=>({kit:b.f.mid.done(),top:b.top,drop:b.drop})),bt=cloth.reduce((n,c)=>n+(c.kit?.triangles??0),0);
  return {mid,fine,pane,paneN,windows,cloth,far:bt+(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0),near:(mid?.triangles??0)+(pane?.triangles??0)+(paneN?.triangles??0)+(fine?.triangles??0)+bt};}
 /** Dress a landmark's blank walls (world.ts, comic look only). x, z: the footprint's centre; h: its wall height. */

@@ -1,0 +1,4 @@
+// Dev only: the first download, to the byte, by the project's own list (tests/bundle-budget.cjs). node scripts/dev/beauty/bytes.cjs [distDir]
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');process.env.BUNDLE_DIST=process.argv[2]||'.next-beauty';process.env.BUNDLE_BUDGET_PRINT='1';
+const f=path.resolve(__dirname,'../../../tests/bundle-budget.cjs');let s=fs.readFileSync(f,'utf8').replace(/^#!.*\n/,'');const i=s.indexOf("if(process.env.BUNDLE_BUDGET_PRINT==='1')process.exit(0);");
+vm.runInThisContext('(function(require,__dirname,__filename,module,exports){'+s.slice(0,i)+";console.log('gzip',J.gz,'left',BUDGET.jsGzip-J.gz,'| raw',J.raw,'left',BUDGET.jsRaw-J.raw,'| css',C.gz,'left',BUDGET.cssGzip-C.gz);})")(require('node:module').createRequire(f),path.dirname(f),f,{},{});
