@@ -187,7 +187,7 @@ export function kitShade(f:Fac,b:{prism:typeof softPrism;w:number;d:number;h:num
  for(const m of b.masses)if(m.roof){const top=m.roof.eave-.05-m.y0;walls.push(...sideWalls(f,(m.x0+m.x1)/2,(m.z0+m.z1)/2,m.x1-m.x0,m.z1-m.z0,m.y0,0,0,top-.09,CAST.eave,''));}
  const s=shades(f.B,walls.filter(q=>q.c));ahead(f.fine,s.near);ahead(f.mid,s.far);return {near:s.near.m,far:s.far.m,walls};}
 /** Pale and nearly grey = stone, trim, frames, white cloth (linear colour). */
-function trims(t:Float32Array,m:Float32Array){for(let i=0;i<t.length;i+=3)if(Math.min(t[i],t[i+1],t[i+2])>.42){m[i/3*2+1]=PAINT_UV;const w=t[i+2]/t[i];if(w>.86&&w<.93)t[i+2]*=.88;/* white cloth and frames: their shade by day was lavender */}return m;}
+function trims(t:ArrayLike<number>,m:Float32Array){for(let i=0;i<t.length;i+=3)if(Math.min(t[i],t[i+1],t[i+2])>.42)m[i/3*2+1]=PAINT_UV;return m;}
 /** A landmark's dress (comicFacadesDress.ts comicWalls): the shade under its windows and bands, on the wall its own builder made. */
 export function dressShade(f:Fac,label:string,o:{w:number;d:number;h:number},out:number):Done{const c=DRESS_WALL[label],walls=c?sideWalls(f,0,0,o.w,o.d,0,out,0,o.h,CAST.cornice,tone(c)):[],s=shades(f.B,walls);ahead(f.fine,s.near);ahead(f.mid,s.far);return {near:s.near.m,far:s.far.m,walls};}
 /** Marks of one finished layer: the shades first (as laid), then every pane of glass. night: the panes that light only at night (their glow weight stays in uv.x). */
@@ -315,4 +315,5 @@ export function finishWall(geom:T.BufferGeometry,colors:Float32Array,object:T.Me
   if(to)for(let i=0;i<colors.length;i+=3){colors[i]*=q[0]/c.r;colors[i+1]*=q[1]/c.g;colors[i+2]*=q[2]/c.b;}
   for(let i=0;i<t.length;i++)t[i]=q[i%3]*(tint&&tint.length===t.length?tint[i]:1);W=classify(geom,hex,t,at);if(!W)return;}
  for(let i=0;i<uv.count;i++){const y=W[i*2+1],o=uv.getY(i);if(!y)continue;
+  if(y===PAINT_UV){const w=colors[i*3+2]/colors[i*3];if(w>.86&&w<.93)colors[i*3+2]*=.88;}/* white cloth and frames (K.white): their shade by day was lavender. Here and not in the kit: its paints are the houses' own rule (tests/comic-facades.cjs) */
   if(o>500&&y<500){/* it glows at night: both in one mark (a pale board that glows in its own colour is a sign's board: it stays the colour of the sign's plate) */const glass=y>=GLASS_UV-1,k=o>2500||o<1500&&(glass||y===PAINT_UV)?0:o>1500?glass?GLASS_NIGHT_UV-GLASS_UV:WALL_NIGHT_UV-WALL_UV:WALL_OWN_UV-WALL_UV;if(!k)continue;uv.setY(i,y+k);}else uv.setXY(i,W[i*2],y);if(y>=WALL_UV-5&&y<PAINT_UV-5){const u=Math.min(1,(P.getY(i)-gy)*.25),f=.68+.32*u*u*(3-2*u);for(let k=0;k<3;k++)colors[i*3+k]/=f;}}}
