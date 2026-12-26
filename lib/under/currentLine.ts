@@ -2,13 +2,14 @@
  * The Current: fast streams along the outer rim of the sea, together one ring round all the islands (owner, Dec 25 2026: "a jet stream ... player can hop on like a train",
  * "the under water stream like in the movie Finding Nemo", "on the outer rim of the map"). Pure data and arithmetic, no three.js: the bake (seaFloor.ts, place.ts), the ride, the
  * look and the maps all read this one line. ISLAND metres, y from the water line down.
- * One soft closed curve, the way the water runs: east along the north, south along the ridge, west past the Trench and the gardens, north past the towers. Five calm pools cut it
+ * One soft closed curve, the way the water runs: east along the north, over the Open Blue, in between the stone towers, south past the Cleaning Station, west past the Deep Vents
+ * and the Night Garden, north between the sea mounts and in past the Starfish Flats (moved out with the rim on Dec 25 2026: 6.3 km, before 5.35). Five calm pools cut it
  * into five streams; from the end of one you see the mouth of the next.
  */
-/** The curve's own points: x, z in metres, how deep its middle lies in decimetres. Laid with under/current/band.py and heights.py; tests/under-current.cjs checks it against the real floor. */
-export const POINTS:readonly number[]=[-319,-478,49,-271,-503,83,-220,-509,67,-167,-502,75,-122,-476,71,-76,-450,73,-38,-414,72,9,-391,73,58,-374,72,112,-374,73,160,-396,72,205,-421,73,246,-455,72,295,-471,73,349,-476,72,397,-454,73,447,-442,72,501,-439,72,549,-460,73,595,-481,72,645,-501,73,696,-500,72,747,-482,73,790,-453,72,837,-430,73,889,-419,72,941,-423,73,992,-409,72,1033,-376,73,1067,-335,71,1076,-282,85,1061,-231,63,1053,-180,94,1057,-127,43,1072,-77,137,1073,-25,167,1068,27,118,1066,79,88,1061,131,48,1070,182,186,1075,235,243,1064,286,181,1054,337,94,1057,389,198,1045,442,187,998,473,202,947,480,210,895,485,195,844,493,185,794,510,226,742,513,218,690,505,166,640,494,50,587,489,100,536,501,93,485,509,197,432,512,89,384,488,65,331,495,80,280,483,70,228,474,77,177,475,72,127,494,76,74,488,69,24,505,85,-30,495,105,-66,451,70,-121,453,74,-170,467,112,-208,510,46,-260,512,157,-311,495,224,-357,472,104,-410,465,36,-461,481,175,-508,503,224,-562,500,200,-611,485,227,-650,446,241,-671,399,179,-676,346,204,-664,295,163,-682,242,35,-656,193,198,-625,154,107,-588,115,91,-556,76,64,-534,25,79,-558,-25,74,-589,-66,114,-637,-91,66,-668,-134,82,-673,-188,158,-655,-237,206,-617,-275,180,-572,-301,87,-527,-326,143,-477,-344,51,-436,-376,75,-404,-418,152,-358,-445,149];
-/** Middles of the calm pools, metres along the ring: under The Point, the outer Blue Hole, off the Trench, off the gardens, between the west towers. */
-export const POOLS:readonly number[]=[436,1696,2574,3457,4623];
+/** The curve's own points: x, z in metres, how deep its middle lies in decimetres. Laid with under/habitats/band.py, heights.py and lay.cjs; tests/under-current.cjs checks it against the real floor. */
+export const POINTS:readonly number[]=[-318,-477,45,-270,-501,118,-219,-507,119,-166,-502,129,-121,-475,69,-76,-450,118,-37,-414,87,10,-391,91,59,-374,74,112,-374,76,160,-395,77,204,-422,92,246,-454,120,295,-472,116,348,-475,109,398,-459,115,448,-448,48,501,-441,182,550,-461,242,596,-482,224,647,-497,233,699,-497,228,749,-483,231,801,-474,230,853,-479,230,904,-481,230,956,-485,230,1008,-480,230,1060,-484,230,1111,-484,230,1165,-481,231,1208,-447,228,1217,-393,233,1213,-342,224,1204,-290,223,1208,-238,106,1218,-187,139,1215,-135,109,1205,-84,194,1208,-32,238,1216,19,226,1216,72,232,1206,123,229,1204,175,230,1210,226,232,1217,278,226,1213,330,236,1205,381,151,1210,433,217,1215,485,192,1214,537,132,1203,588,236,1175,633,226,1128,658,218,1076,665,199,1024,667,169,972,661,214,920,665,206,869,669,243,817,669,185,765,663,198,713,661,145,661,666,130,610,670,180,558,669,198,506,663,238,454,661,226,402,666,226,351,670,145,299,670,103,247,666,124,195,664,157,143,668,97,91,669,127,40,665,206,-12,659,214,-64,662,216,-116,668,232,-168,669,226,-219,665,176,-271,659,213,-323,662,241,-375,668,181,-426,670,225,-478,665,230,-530,659,232,-582,662,211,-633,668,169,-685,670,223,-737,659,207,-784,636,204,-819,596,259,-834,545,143,-841,494,150,-835,442,129,-830,390,149,-831,338,248,-838,287,223,-842,235,141,-837,183,236,-831,132,226,-831,80,232,-838,28,229,-842,-24,230,-838,-75,230,-830,-127,229,-831,-179,175,-834,-231,239,-818,-282,227,-785,-323,230,-736,-345,234,-684,-344,215,-632,-339,222,-580,-338,52,-529,-340,110,-476,-345,61,-432,-374,76,-403,-418,169,-361,-450,156];
+/** Middles of the calm pools, metres along the ring: under The Point, by the lone sea mount in the east, off the Deep Vents, off the Night Garden, between the two sea mounts in the west. */
+export const POOLS:readonly number[]=[439,1922,2995,3803,5294];
 export const CURRENT={
  /** Radius of the tunnel, and of its mouths; a mouth narrows over so many metres. */r:4.5,mouth:5.8,flare:15,
  /** Half a pool (m): from here to there you drift by yourself. */pool:20,
@@ -16,7 +17,7 @@ export const CURRENT={
  /** Water that is left under it (m). */under:1.6} as const;
 /** The stream weaves (owner, Dec 25 2026: "the tunnel shape inside needs to bend more"): from the soft line it swings to the left and right and dives and rises. Waves a round,
  *  how far it swings (m), how deep it dives (m); it runs straight at the pools (measured along the soft line: `at`), and swings less where the line itself bends hard already. */
-export const WEAVE={waves:[36,17],swing:[11,3.5],dive:1.6,dives:29,at:[430,1667,2530,3390,4541],calm:30,over:60,tight:1/54,/* and all of it a little inwards, off the sea's edge (m) */in:6} as const;
+export const WEAVE={waves:[42,20],swing:[11,3.5],dive:1.6,dives:34,at:[430,1875,2925,3705,5160],calm:30,over:60,tight:1/54,/* and all of it a little inwards, off the sea's edge (m) */in:6} as const;
 const SEGS=POINTS.length/3;
 /** Samples of the ring, evenly spaced (a power of two: the way round is a mask). */
 export const RING_N=2048;
@@ -29,7 +30,7 @@ function weave(p:Float64Array,l:Float64Array,M:number){const L=l[M],W=Math.PI*2/
  for(let i=0;i<M;i++){const a=((i-9+M)%M)*3,b=i*3,c=((i+9)%M)*3,x0=p[b]-p[a],z0=p[b+2]-p[a+2],x1=p[c]-p[b],z1=p[c+2]-p[b+2],d=Math.sqrt(x1*x1+z1*z1);let s=1e9;for(const o of WEAVE.at){const v=Math.abs(((l[i]-o)%L+L*1.5)%L-L/2);if(v<s)s=v;}
   const own=Math.abs(Math.atan2(x0*z1-z0*x1,x0*x1+z0*z1))/d,k=(WEAVE.waves[0]*W)**2*WEAVE.swing[0]+(WEAVE.waves[1]*W)**2*WEAVE.swing[1];amp[i]=soft(WEAVE.calm,WEAVE.over,s)*Math.max(.05,Math.min(1,(WEAVE.tight-own)/k));q[i*2]=-(z0+z1);q[i*2+1]=x0+x1;}
  for(let r=0;r<3;r++){const was=amp.slice(),w=7;let sum=0;for(let i=-w;i<=w;i++)sum+=was[(i+M)%M];for(let i=0;i<M;i++){amp[i]=sum/(2*w+1);sum+=was[(i+w+1)%M]-was[(i-w+M)%M];}}
- for(let i=0;i<M;i++){const a=i*3,s=l[i]*W,u=q[i*2],v=q[i*2+1],h=Math.sqrt(u*u+v*v),m=amp[i]*(WEAVE.in+WEAVE.swing[0]*Math.sin(WEAVE.waves[0]*s)+WEAVE.swing[1]*Math.sin(WEAVE.waves[1]*s+1.7));p[a]+=u/h*m;p[a+2]+=v/h*m;/* under the surf the floor lies level, no room to dive */p[a+1]-=amp[i]*WEAVE.dive*soft(-290,-210,p[a+2])*(.5-.5*Math.cos(WEAVE.dives*s+.8));}
+ for(let i=0;i<M;i++){const a=i*3,s=l[i]*W,u=q[i*2],v=q[i*2+1],h=Math.sqrt(u*u+v*v),m=amp[i]*(WEAVE.in+WEAVE.swing[0]*Math.sin(WEAVE.waves[0]*s)+WEAVE.swing[1]*Math.sin(WEAVE.waves[1]*s+1.7));p[a]+=u/h*m;p[a+2]+=v/h*m;/* by the surf deck the floor lies level, no room to dive */p[a+1]-=amp[i]*WEAVE.dive*Math.max(soft(-290,-210,p[a+2]),soft(110,200,Math.abs(p[a]-85)))*(.5-.5*Math.cos(WEAVE.dives*s+.8));}
  for(let i=0;i<M;i++){const a=i*3,b=(i+1)%M*3;l[i+1]=l[i]+Math.sqrt((p[b]-p[a])**2+(p[b+1]-p[a+1])**2+(p[b+2]-p[a+2])**2);}}
 let kept:Ring|null=null;
 /** The ring, worked out once (about a millisecond). */
@@ -57,6 +58,6 @@ function over(x:number,z:number){const R=theRing(),n=RING_N,k=nearest(R,x,0,z,tr
 /** The bed it has worn into the ground: metres of water that must be here (0 = leaves the floor as it is). Level under the tunnel, banks beside it. For the bake only. */
 export function bedAt(x:number,z:number,bend=0){const o=over(x,z);if(o.d>30)return 0;const half=o.wide+1.4+bend,need=-o.y+o.wide+CURRENT.under,q=Math.max(0,o.d-half);return need-(q<4?q*q*.17:2.72+(q-4)*1.36);}
 /** What it dug out lies beside it as low sand banks (0..1), so the shallow gardens stay as shallow as they were. For the bake only. */
-export function bankAt(x:number,z:number){const o=over(x,z);return o.flow<.5?0:soft(10,14,o.d)*(1-soft(29,37,o.d));}
+export function bankAt(x:number,z:number){const o=over(x,z);return o.flow<.5?0:soft(.5,.95,o.flow)*soft(10,14,o.d)*(1-soft(29,37,o.d));}
 /** Metres from the floor's depth up to the underside of the stream over it: how high a plant may grow here (99 = no stream). For the bake only. */
 export function roomUnder(x:number,z:number,depth:number){const o=over(x,z),r=o.wide+.6;return o.d>r||o.flow<.05?99:depth+o.y-Math.sqrt(r*r-o.d*o.d);}

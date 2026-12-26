@@ -1,11 +1,12 @@
 /**
  * The places of the big sea: what each is called, its light, its one football lesson, its lost ball, what stands there. Pure data in ISLAND
  * metres (x east, z south), shared by the bake (place.ts), the world, the map and the tests. The floor under them: seaRegions.ts SEA_PLACES.
- * The seven reefs come from the island's own list (diveSpots.ts): names, finds and words stay theirs.
+ * The seven reefs come from the island's own list (diveSpots.ts): names, finds and words stay theirs. The eight habitats (habitats.ts) follow after the seven first places.
  */
+import {HABITATS,HABITAT_MARKS} from './habitats';
 export type Mood=readonly [number,number,number];
 export type BigPlace={id:string;name:string;x:number;z:number;/** From this far you are there. */r:number;/** The water's light here, times the usual one. */mood?:Mood;/** The water between walls, where little light comes: its own shine, how thick it is, how strong the rays stand in it, times the usual. */shade?:Mood;/** Said once, as you arrive. */line:string;/** The lost ball and its lesson. */ball:{x:number;z:number;up:number;title:string;line:string}};
-export const BIG_PLACES:readonly BigPlace[]=[
+export const FIRST_PLACES:readonly BigPlace[]=[
  {id:'old-ground',name:'The Old Ground',x:446,z:372,r:40,mood:[1.06,1.02,.94],line:'Two teams of fish still play here every day.',ball:{x:446,z:372,up:1.1,title:'Use the whole pitch',line:'Spread out to both side lines. Now there is room in the middle.'}},
  {id:'lantern-caves',name:'Lantern Caves',x:231,z:352,r:40,mood:[.86,.92,1.16],line:'Follow the light from hole to hole.',ball:{x:203,z:372,up:1.2,title:'Call it out',line:'Your teammate cannot see behind. Say “man on” or “time” and you are their eyes.'}},
  {id:'long-canyon',name:'Long Canyon',x:640,z:332,r:58,mood:[.94,.99,1.12],shade:[.64,.72,.80],line:'Four stone bridges. Under, over, or through.',ball:{x:671,z:334,up:1.4,title:'Between the lines',line:'Find the gap between two rows of players, and turn there.'}},
@@ -14,6 +15,7 @@ export const BIG_PLACES:readonly BigPlace[]=[
  {id:'dunes',name:'Golden Dunes',x:556,z:438,r:52,mood:[1.25,.84,1.10]/* blue, not green: gold seen through green water is khaki */,line:'Something golden sticks out of the sand.',ball:{x:571,z:446,up:.9,title:'Room to run',line:'Nobody near you? Push the ball far ahead and sprint after it.'}},
  {id:'quiet-canyon',name:'Quiet Canyon',x:906,z:86,r:46,mood:[.82,1.02,1.06],shade:[.80,.86,.92],line:'A stone gate, then a long, calm drop.',ball:{x:908,z:60,up:1.4,title:'Breathe before you shoot',line:'One slow breath before a penalty. Then pick your corner and keep to it.'}},
 ];
+export const BIG_PLACES:readonly BigPlace[]=[...FIRST_PLACES,...HABITATS];
 /** The pitch of the Old Ground: middle, half length along `yaw`, half width. */
 export const PITCH={x:446,z:372,yaw:.42,l:25,w:15} as const;
 /** Along and across the pitch at an island point. */
@@ -41,7 +43,7 @@ export function caveHill(x:number,z:number){if(Math.abs(x-233)>65||Math.abs(z-34
 /** The cut in the slope that leads from the deep bay to the main mouth, so you see it from far: 0..1. */
 export function caveCut(x:number,z:number){const ax=264,az=317.6,bx=290,bz=296,q=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2))),d=Math.hypot(x-ax-(bx-ax)*q,z-az-(bz-az)*q),v=Math.max(0,Math.min(1,(9.5-d)/4.5));return v*v*(3-2*v);}
 /** What stands in the big sea besides plants: built as you come near, taken away behind you (landmarks.ts). */
-export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor'|'drill';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number};
+export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor'|'drill'|/* the habitats' own (habitatMarks.ts) */'roots'|'boulders'|'vent'|'float'|'stars'|'pen'|'line'|'bommie';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number;/** Metres round its middle where the ground is levelled for it (0 = it stands on the ground as it is), and where no plant and no reef comes near. Not given = by its kind. */pad?:number;keep?:number};
 export const MARKS:readonly Mark[]=[
  ...[0,1,2,3,4].map(n=>({id:'ground-'+n,kind:'ground' as const,x:446,z:372,yaw:.42,s:1,r:40,n})),
  {id:'cave-main',kind:'cave',x:233,z:348,yaw:0,s:1,r:44,n:0},{id:'cave-side',kind:'cave',x:246,z:368,yaw:0,s:1,r:26,n:1},
@@ -57,6 +59,11 @@ export const MARKS:readonly Mark[]=[
  // on the deep sand: the lesson of the lost ball stands round it, as training dummies somebody left down here
  {id:'drill-1',kind:'drill',x:671,z:334,yaw:1.45,s:1,r:15,n:1},{id:'drill-2',kind:'drill',x:838,z:415,yaw:1.35,s:1,r:17,n:2},{id:'drill-3',kind:'drill',x:908,z:60,yaw:3.24,s:1,r:15,n:3},
  {id:'anchor-1',kind:'anchor',x:372,z:328,yaw:.8,s:1,r:7},{id:'anchor-2',kind:'anchor',x:600,z:392,yaw:2.4,s:1,r:7},{id:'anchor-3',kind:'anchor',x:868,z:248,yaw:1.1,s:1,r:7},
+ // on the long ways of the sea that grew on Dec 25 2026: the next thing to swim to, south, north and west
+ {id:'stack-9',kind:'stack',x:380,z:600,yaw:.7,s:1.1,r:10,n:9},{id:'stack-10',kind:'stack',x:-330,z:560,yaw:1.9,s:1.2,r:11,n:10},{id:'stack-11',kind:'stack',x:1060,z:430,yaw:2.6,s:1.15,r:10,n:11},{id:'stack-12',kind:'stack',x:-660,z:100,yaw:.3,s:1.1,r:10,n:12},
+ {id:'ribs-4',kind:'ribs',x:330,z:-425,yaw:1.4,s:1,r:14,n:4},{id:'ribs-5',kind:'ribs',x:60,z:600,yaw:.6,s:1,r:14,n:5},{id:'ribs-6',kind:'ribs',x:-380,z:-330,yaw:2.5,s:1,r:14,n:6},
+ {id:'anchor-4',kind:'anchor',x:-420,z:-250,yaw:1.7,s:1,r:7},{id:'anchor-5',kind:'anchor',x:-150,z:590,yaw:.4,s:1,r:7},
+ ...HABITAT_MARKS,
 ];
 /** Hidden places, on no map: a window in a fin of rock across a canyon, a roof of stone under a wall, a crown of leaning stones the light falls into. In each a lost football. */
 export type Nook={id:string;kind:'window'|'shelf'|'crown';x:number;z:number;/** window: along the canyon; shelf: out from the wall. */yaw:number;s:number;up:number;title:string;line:string};
