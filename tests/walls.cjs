@@ -39,7 +39,7 @@ console.log('ok 2 shader text');
  const CROWN='if(vWall.y>450.&&uWallGrain>0.){',LEAF='if(vWall.y>150.){',WALL='else if(vWall.y<85.){',HOUSE='else if(vWall.y>-5.){',drop=(s,...h)=>h.reduce(empty,s);
  const noGlass=s=>{const e=end(s,s.indexOf('{',s.indexOf(WALL))),o=s.indexOf('{',e);return s.slice(0,o+1)+s.slice(end(s,o));};
  const paths=s=>({other:cost(drop(s,CROWN,LEAF,HOUSE)),wall:cost(noGlass(drop(s,CROWN,LEAF))),glass:cost(drop(s,CROWN,LEAF,WALL)),frond:cost(drop(s,CROWN,HOUSE)),crown:cost(drop(s,HOUSE))}),off=cost(make(false).source);
- const LIMIT={other:[14,0],wall:[131,1],glass:[139,0],frond:[84,0],crown:[159,1]}/* Dec 25 2026: over the paint without the walls */,over=s=>Object.entries(paths(s)).filter(([k,c])=>c.alu-off.alu>LIMIT[k][0]||c.tex-off.tex>LIMIT[k][1]).map(([k,c])=>`${k} +${c.alu-off.alu} sums +${c.tex-off.tex} reads`);
+ const LIMIT={other:[14,0],wall:[130,1],glass:[135,0],frond:[84,0],crown:[159,1]}/* Dec 25 2026: over the paint without the walls */,over=s=>Object.entries(paths(s)).filter(([k,c])=>c.alu-off.alu>LIMIT[k][0]||c.tex-off.tex>LIMIT[k][1]).map(([k,c])=>`${k} +${c.alu-off.alu} sums +${c.tex-off.tex} reads`);
  assert.deepEqual(over(on.source),[],'a pixel costs more than on Dec 25 2026');
  assert(over(on.source.replace('reflectedLight.directDiffuse*=wt*','wt*=texture2D(uWallTile,P.xy).rgb;reflectedLight.directDiffuse*=wt*')).some(l=>/^wall/.test(l)),'one more read in the wall is not found');
  assert.equal((on.source.match(/varying vec2 vWall;/g)||[]).length,1,'two numbers a corner, no more');
