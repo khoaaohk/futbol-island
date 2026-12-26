@@ -578,7 +578,7 @@ export function comicFacade(def:FacadeDef,o:{w:number;d:number;h:number;radius:n
  for(const it of roofItems){const [kind,x,z,p=1,q=1,lift=0]=it,s=solidKit(kind,p,q,P,seed+x*3.1);
   if(s)masses.push({kit:s.kit,x0:x-s.w/2,x1:x+s.w/2,z0:z-s.d/2,z1:z+s.d/2,y0:roofY+lift,top:roofY+lift+s.top,kind});else roofDeco(f,it,roofY+lift,def,seed+x*7.3+z,spots);
   if(kind==='stairhead'){f.face('front',x,z,p+.0,q,roofY+lift);f.L('mid').pl(-.42,.42,0,1.85,.02,P.door);f.L('fine').pl(-.3,.3,1.1,1.6,.03,FACADE.glass);const lp=wallLamp(f,.72,1.75),o2=f.W(lp[0],lp[1],lp[2]);spots.push({x:o2[0],y:o2[1],z:o2[2],floor:roofY+lift+.02,r:1.8,halo:.4});}}
- const W=WALLS.m,ws=W?.kitShade(f,{w,d,h,cs,rows,skin:SKIN,P,shell,masses});
+ const W=WALLS.m,ws=W?.kitShade(f,{prism:softPrism,w,d,h,cs,rows,skin:SKIN,P,shell,masses});
  const moved=o.standoff===false?0:standOff(shell.map(q=>q.g),[{s:f.mid,tol:STANDOFF.far},{s:f.pane,tol:STANDOFF.far},{s:f.paneN,tol:STANDOFF.far},{s:f.lit,tol:STANDOFF.far},{s:f.fine,tol:STANDOFF.fine}]);
  const pane=f.pane.done(),paneN=f.paneN.done(),mid=f.mid.done(),fine=f.fine.done(),lit=f.lit.done(),st=shell.reduce((s,p)=>s+(p.g.index?p.g.index.count:p.g.getAttribute('position').count)/3,0),mt=masses.reduce((s,m)=>s+m.kit.triangles,0);
  const tris={shell:st,mid:mid?.triangles??0,fine:fine?.triangles??0,lit:lit?.triangles??0,pane:(pane?.triangles??0)+(paneN?.triangles??0),mass:mt,far:0,near:0};tris.far=tris.shell+tris.mid+tris.lit+tris.pane+tris.mass;tris.near=tris.far+tris.fine;

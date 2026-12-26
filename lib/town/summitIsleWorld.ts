@@ -115,7 +115,7 @@ attribute float aTree;uniform float uSwayTree;uniform vec3 uSwayPivot;uniform ve
    .replace('#include <begin_vertex>',`#include <begin_vertex>
 if(uSwayAngle!=0.0&&abs(aTree-uSwayTree)<.5){vec3 off=modelMatrix[3].xyz,p=transformed+off-uSwayPivot;
  float a=uSwayAngle*pow(clamp(p.y/max(.1,uSwayHeight),0.,1.),uSwayBend),c=cos(a),s=sin(a);
- p=p*c+cross(uSwayAxis,p)*s+uSwayAxis*dot(uSwayAxis,p)*(1.-c);transformed=p+uSwayPivot-off;}`);};
+ p=p*c+cross(uSwayAxis,p)*s+uSwayAxis*dot(uSwayAxis,p)*(1.-c);transformed=p+uSwayPivot-off;}`);};WALLS.m?.patchWalls(mat,1);
 }
 /** Nov 30 2026 (audit/MEMLOAD-NOV30.md, `&mem_scratch=0` = before): the builder's per-piece number[] lists (~18 MB of heap, still
  *  reachable through the build's closures after it returned) are emptied once the island is built. Same geometry, same result. */
@@ -383,10 +383,10 @@ function* buildSummitIsleNow__steps(t:SummitTools){
   for(let i=0;i<p.count;i++){A.fromBufferAttribute(p,i).applyMatrix4(m);B.fromBufferAttribute(n,i).applyMatrix3(NM).normalize();piece.vertex(A.x,A.y,A.z,c,[B.x,B.y,B.z]);}
   if(g.index)for(let i=0;i<g.index.count;i++)piece.idx.push(base+g.index.getX(i));else for(let i=0;i<p.count;i++)piece.idx.push(base+i);g.dispose();}if(paceDue())yield;
  /** A canopy with its own occlusion (broadleafTrees.ts shade, rgb per vertex) and a soft top-lit / under-dark facet light. */
- function bakeShaded(piece:Piece,g:T.BufferGeometry,hex:string,shade:Float32Array,m:T.Matrix4){const c=col(hex),p=g.getAttribute('position'),n=g.getAttribute('normal'),base=piece.pos.length/3,k=new T.Color();NM.getNormalMatrix(m);
+ function bakeShaded(piece:Piece,g:T.BufferGeometry,hex:string,shade:Float32Array,m:T.Matrix4){const c=col(hex),p=g.getAttribute('position'),n=g.getAttribute('normal'),base=piece.pos.length/3,k=new T.Color(),lf=WALLS.m?.summitLeaves(g,shade)??0;NM.getNormalMatrix(m);piece.tid+=lf;
   for(let i=0;i<p.count;i++){A.fromBufferAttribute(p,i).applyMatrix4(m);B.fromBufferAttribute(n,i).applyMatrix3(NM).normalize();const f=1.14+.2*B.y;// lit tops up to 1.34, undersides down to 0.94 (the island bake: leafUnder 0.74 / leafTop 1.22)
    k.setRGB(c.r*shade[i*3]*f,c.g*shade[i*3+1]*f,c.b*shade[i*3+2]*f);piece.vertex(A.x,A.y,A.z,k,[B.x,B.y,B.z]);}
-  if(g.index)for(let i=0;i<g.index.count;i++)piece.idx.push(base+g.index.getX(i));else for(let i=0;i<p.count;i++)piece.idx.push(base+i);g.dispose();}if(paceDue())yield;
+  piece.tid-=lf;if(g.index)for(let i=0;i<g.index.count;i++)piece.idx.push(base+g.index.getX(i));else for(let i=0;i<p.count;i++)piece.idx.push(base+i);g.dispose();}if(paceDue())yield;
  const at=(x:number,y:number,z:number,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>M.compose(VP.set(x,y,z),Q.setFromEuler(E.set(rx,ry,rz)),VS.set(sx,sy,sz));if(paceDue())yield;
  const bakeBox=(piece:Piece,w:number,h:number,d:number,hex:string,x:number,y:number,z:number,rx=0,ry=0,rz=0)=>bake(piece,new T.BoxGeometry(w,h,d),hex,at(x,y,z,rx,ry,rz));if(paceDue())yield;
  /** Leftovers B (Nov 27 2026, owner: the Summit kiosk / booth bits "inflatable"): a puffed soft box (softBox.ts puffGeo) baked with its
