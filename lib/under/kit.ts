@@ -75,9 +75,9 @@ const MAKE:Record<KindId,(l:Lod)=>Shape>={
  kelp:l=>{const s=new Shape(),n=pick(l,15,11),few=11,st=pick(l,8,4);for(const [ox,oz,H] of pick(l,[[0,0,1],[.40,.24,.8]],[[0,0,1]]) as V3[]){const d=dice(8+ox*10);
    /* the second stem peels off the first one, leaf by leaf */const own=ox>0,first=(p:V3):V3=>[.16*Math.sin(p[1]*5),p[1],.16*Math.cos(p[1]*4.2)];s.more=own&&first;
    const path=(t:number):V3=>[ox+.16*Math.sin(t*5+ox*9),t*H,oz+.16*Math.cos(t*4.2+oz*7)];s.tube(Array.from({length:st+1},(_,i)=>path(i/st)),Array.from({length:st+1},(_,i)=>.030*(1-.55*i/st)),4,{slot:.5,sway:[0,H],ao:[.5,1]});
-   for(let i=0;i<n;i++){const t=.08+.90*(i<few?i/(few-1):(i-few+.5)/(n-few)),q=path(t),a=i*2.4+d()*.6,L=(.88-.38*t)*(.8+d()*.4),y0=q[1],f=s.n,root=own?first(q):q;s.more=(own||i>=few)&&(()=>root);
+   for(let i=0;i<n;i++){const t=.08+.90*(i<few?i/(few-1):(i-few+.5)/(n-few)),q=path(t),a=i*2.4+d()*.6,L=(1.02-.44*t)*(.8+d()*.4),y0=q[1],f=s.n,root=own?first(q):q;s.more=(own||i>=few)&&(()=>root);
     // a long soft leaf: a round shoulder, a slow curl, a wavy edge, hanging to a point
-    s.sheet(pick(l,2,1),pick(l,7,5),(u,v)=>{const w=(u-.5)*(l?.30:.25)*Math.pow(Math.max(0,Math.sin(Math.PI*Math.min(1,.07+v*.93))),.6)*(1-.35*v),o=L*(v-.10*v*v),e=Math.abs(u-.5)*2;return[q[0]+Math.cos(a)*o-Math.sin(a)*w,y0+.052*v-.060*v*v*v+(e-.5)*.005*Math.sin(v*9+i),q[2]+Math.sin(a)*o+Math.cos(a)*w];},{slot:1,tip:[.05,.40],ao:[.70,1],sway:[t*H,Math.min(1,t*H+.07)]});
+    s.sheet(pick(l,2,1),pick(l,7,5),(u,v)=>{const w=(u-.5)*(l?.21:.17)*Math.pow(Math.max(0,Math.sin(Math.PI*Math.min(1,.07+v*.93))),.8)*(1-.30*v),o=L*(v-.10*v*v),e=Math.abs(u-.5)*2;return[q[0]+Math.cos(a)*o-Math.sin(a)*w,y0+.052*v-.060*v*v*v+(e-.5)*.005*Math.sin(v*9+i),q[2]+Math.sin(a)*o+Math.cos(a)*w];},{slot:1,tip:[.05,.40],ao:[.70,1],sway:[t*H,Math.min(1,t*H+.07)]});
     s.soft(f,[q[0],y0-.6,q[2]],.55);}}
   s.more=false;return s;},
  star:()=>{const s=new Shape();s.lathe([0,.0,0],[[.2,.0],[.13,.045],[.0,.075]],20,{slot:1,tip:[.05,.45],pat:.3,ps:5},{wob:(a,k)=>1-(1-k*.75)*.58*Math.pow(.5-.5*Math.cos(a*5),.8)});return s;},

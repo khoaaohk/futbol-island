@@ -25,7 +25,7 @@ ${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
  float pale=smoothstep(3.,11.,deep);vec3 g=mix(mix(vec3(.95,.82,.73),vec3(.92,.84,.76),pale),mix(vec3(1.,.90,.82),vec3(1.,.94,.88),pale),smoothstep(.2,.8,cloud*.6+rip*.25+grain*.25))*(.92+.14*grain)*mix(1.,.895+.16*rip,calm)*(vL.rgb*1.6);
  vec3 sh=vP-uShade.xyz;float ao=1.-uShade.w*exp(-dot(sh,sh)*.42);n.xz+=(rip-.5)*calm*vec2(-.12,.22);
  float bare=1.;vec3 tone=vec3(1.10,1.,.94),alive=vec3(0.);
- float lawn=vL.a>.02?smoothstep(.36,.62,vL.a+(b.g-.5)*.62+(c.a-.5)*.20):0.;
+ float lawn=vL.a>.02?smoothstep(.36,.60,vL.a+(a.b-.5)*.78+(b.g-.5)*.72+(c.a-.5)*.24):0.;/* with lanes and islands of sand in it: it was a carpet from wall to wall (Dec 25 2026) */
  // open sand is done here (three looks into a picture); all that follows is for reef, rock and lawn, and each part reads only what it shows. The same three sums decide who comes in here: whoever passes sees something
  // (it was asked of the plan alone, and half of those who came in were sand: 5 % of the drawing time)
  float sr=vG.r+(b.g-.5)*.46+(c.g-.5)*.16,sf=vG.g+(b.g-.5)*.42+(c.g-.5)*.16,st=vG.b*1.25+(b.g-.5)*.55;
@@ -39,7 +39,7 @@ ${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
   float flat_=reef*(1.-smoothstep(.015,.075,low))*(1.-rock),on=0.;vec4 t=vec4(0.);if(flat_>.01){t=texture2D(uReefTop,q*.0417);on=smoothstep(.35,.75,t.a+(b.g-.5)*.5)*flat_;}
   float turf=max(reef,smoothstep(.46,.72,st)*.62)*(1.-on),fam=a.g*.75+b.g*.25;
   /* far off, where the pebbles are gone, the patches of colour run into each other: with a sharp rim they were a soldier's coat */${near('float so=.05+.11*off;','const float so=.16;')}vec3 co=mix(vC.rgb,vD.rgb,smoothstep(.51-so,.51+so,fam));
-  float lay=.5+.5*sin(vP.y*2.7+b.g*5.+a.g*6.);co=mix(co,vC.rgb*.75+vec3(.03,.02,.06),wall*.45)*mix(1.,.62+.52*lay,wall);if(lawn>.01){co=mix(co,mix(vec3(.016,.092,.072),vec3(.058,.205,.085),clamp(vD.a*1.45-.18+(b.g-.5)*.7,0.,1.))*(.55+1.05*k.a)*mix(.82,1.75,smoothstep(4.,17.,deep)),lawn);turf=max(turf,lawn);rock*=1.-lawn;}
+  float lay=.5+.5*sin(vP.y*2.7+b.g*5.+a.g*6.);/* a wall wears the two colours mixed: in patches it was a brown smudge from afar */co=mix(co,(vC.rgb+vD.rgb)*.44+vec3(.02,.03,.06),wall*.70)*mix(1.,.72+.30*lay,wall);if(lawn>.01){co=mix(co,/* two greens in big soft patches, few hard blades, and the swell going over it in slow bright bands */mix(vec3(.040,.175,.110),vec3(.190,.380,.120),clamp(vD.a*1.1-.10+(a.g-.5)*1.5+(b.g-.5)*.5,0.,1.))*(.80+.50*k.a)*(1.+.34*smoothstep(.25,1.,sin(q.x*.33+q.y*.21-uTime*.55+(a.r-.5)*7.)))*mix(.86,1.75,smoothstep(4.,17.,deep)),lawn);turf=max(turf,lawn);rock*=1.-lawn;}
   g=mix(g,co*(.42+.85*k.a)*(.8+.5*k.b),turf);
   /* what is lime or olive in the painting turns peach and rose: nothing down here is olive */
   if(on>.01){float ol=clamp((min(t.r,t.g)-t.b)*3.2,0.,1.)*smoothstep(.72,.95,t.g/max(t.r,.05));vec3 top=mix(t.rgb,t.g*mix(vec3(1.22,.66,.52),vec3(1.12,.52,.74),smoothstep(.42,.56,fam)),ol);/* and all of it leans to the place's own colours */top=mix(top,sqrt(co)*(.25+1.15*dot(top,vec3(.45,.35,.20))),.55);g=mix(g,top*top*(.62+.5*k.a),on*.90);}
