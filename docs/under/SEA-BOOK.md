@@ -16,7 +16,7 @@ Owner, Dec 25 2026: under water the Paths button is a book button. It opens a bo
 1. It swims in the sea: a `kind` in one of the cast's lists (`castList.ts` and what `around()` hands on), a shoal (`shoals.ts`) or a great one (`life/giants.ts`), and its maker stands in `life/index.ts` under its id.
 2. `lib/under/seaIds.ts`: its id and how near you must be (`NEAR`); its name comes from the id, a longer one (14 letters at most) stands in `FULL`. If the cast calls it by another name, one line in `CALLED`. A page may be written ahead: then the id stands in `COMING`, and it is taken out of there as soon as the animal swims in the sea. That is all it takes: the book, the count, the badge and the seen rule follow.
 3. `lib/under/seaPages.ts`: its page, and its id in one of the `PARTS` (below). Then `node scripts/under/sea-book-doc.cjs` writes the list below.
-4. `lib/under/seaBook.ts`: the colour behind it (`FIELD`): one it is well seen on, and another one than its neighbours in the part have. `lib/under/bookArt.ts`: only if the usual view does not suit it, a line in `VIEWS`.
+4. `lib/under/bookArt.ts`: the colours it is well seen on (`ON`), the best first, three if you can. The book takes one of them, and never the one its neighbour has, whatever the order. In the same file, only if the usual view does not suit it, a line in `VIEWS`.
 5. `node tests/under-book.cjs` says what is missing: it fails when an animal swims in the sea while its id stands in `COMING`, and when an animal of the book cannot be met.
 
 Its places ("Lives at ...", the hint on the dark card, "Show me the way") are read from the cast itself (`seaHomes.ts`). The great ones have no home; for them the book leads to deep, open water.

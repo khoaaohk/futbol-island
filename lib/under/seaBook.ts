@@ -5,18 +5,11 @@
  * Plain DOM in the window bookDoor.ts has opened; this file, the texts (seaPages.ts), the drawings (bookArt.ts) and the homes (seaHomes.ts) are
  * fetched together when the book is opened for the first time. Only what is on the screen and a little beyond is made and drawn.
  */
-import {createArt,group,shade,type Art,type Drawing} from './bookArt';
+import {createArt,fields,group,shade,type Art,type Drawing} from './bookArt';
 import {NAMES,type SeaId} from './seaIds';
 import {credits,PAGES,PARTS,words,type Fact} from './seaPages';
 import {brief,DEEP,nearest,team,type Home} from './seaHomes';
 import type {UnderWorld} from './underWorld';
-/** What stands behind each animal: a colour it is well seen on. */
-type Field='sea'|'sand'|'coral'|'deep';
-const FIELD:Readonly<Record<SeaId,Field>>={turtle:'sea',clownfish:'deep',angelfish:'coral',parrotfish:'sand',snapper:'sea',fusilier:'coral',seahorse:'deep',crab:'sea',starfish:'coral',octopus:'coral',cuttlefish:'deep',puffer:'deep',lionfish:'deep',
- lobster:'sand',moray:'sand','garden-eel':'sea',stingray:'coral','eagle-ray':'coral',manta:'coral','reef-shark':'sand',hammerhead:'coral',barracuda:'coral',sailfish:'sea',dolphin:'sea',sunfish:'coral',
- 'whale-shark':'deep',humpback:'sand',jelly:'deep',nautilus:'sand',lanternfish:'coral',angler:'deep',orca:'sea',manatee:'sand','sea-lion':'sea','flying-fish':'deep',tuna:'sand',grouper:'sea',
- 'blue-tang':'coral',boxfish:'sea',trumpetfish:'deep','sea-dragon':'sea','tiger-shark':'sand',sawfish:'sea','giant-squid':'sea',dumbo:'sea','mantis-shrimp':'deep','hermit-crab':'sand','sea-slug':'sand',
- 'giant-clam':'deep','sea-urchin':'coral',oarfish:'sand'};
 const svg=(d:string,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const BALL=svg('<circle cx="12" cy="12" r="9"/><path d="m12 8.200 3.800 2.800-1.450 4.500h-4.700L8.200 11zM12 8.200V3.200M15.800 11l4.700-1.500M14.350 15.500l2.900 4M9.650 15.500l-2.900 4M8.200 11 3.500 9.500"/>'),PIN=svg('<path d="M12 21.500c4.500-4.700 6.800-8.300 6.800-11.400a6.800 6.800 0 0 0-13.600 0c0 3.100 2.300 6.700 6.800 11.400Z"/><circle cx="12" cy="10" r="2.300"/>'),ARROW=(turn:number)=>svg('<path d="M12 19V5M6 11l6-6 6 6"/>',2.4).replace('<svg ',`<svg style="rotate:${turn}deg" `);
 const INK='#1c4d63';
@@ -70,6 +63,7 @@ export function createSeaBook(el:HTMLElement,o:{world:UnderWorld;/** The animals
  const back=document.createElement('button');back.type='button';back.className='ud-done ub-back';back.textContent='Back';back.hidden=true;head.prepend(back);title.innerHTML='Sea book<small></small>';const count=title.querySelector('small')!;
  /** The teams, each in its order; all of them = "of 51". */
  const TEAMS=PARTS.map(p=>team(p.ids)),ALL=TEAMS.flat(),partOf=new Map<Stop,number>(TEAMS.flatMap((l,k)=>[...l,`#${k}` as Stop].map(s=>[s,k] as const)));
+ /** What stands behind each animal: worked out for a whole part when it is first asked for. */const behind=new Map<SeaId,string>(),field=(id:SeaId)=>{if(!behind.has(id)){const l=TEAMS[partOf.get(id)!];fields(l).forEach((f,i)=>behind.set(l[i],f));}return behind.get(id)!;};
  const met=(id:SeaId)=>o.seen.has(id),fresh=(id:SeaId)=>met(id)&&!o.read.has(id),full=(k:number)=>TEAMS[k].every(met);
  /** The pages of a part. Its team photo is the last one, and the first as soon as the whole team has been met. */
  const stops=(k:number):Stop[]=>full(k)?[`#${k}`,...TEAMS[k]]:[...TEAMS[k],`#${k}`];
@@ -87,7 +81,7 @@ export function createSeaBook(el:HTMLElement,o:{world:UnderWorld;/** The animals
    pose();const id=next();if(!id)break;const m=met(id),c=await a.draw(id,...SMALL);if(!on||a!==art)continue;const d=c&&!m?shade(c,INK):c;drop(id);shown.set(id,{c:d,seen:m});put(cards.get(id)?.querySelector('.ub-pic'),d);if(shown.size>KEEP)for(const i of shown.keys())if(partOf.get(i)!==partOf.get(id)){drop(i);break;}}}finally{busy=false;}if(on&&(page&&squad(page)<0&&large?.id!==page||next()))void run();};
  // ---- the shelf: one part of the sea at a time
  /** A part is made when somebody turns to it. */
- const part=(k:number)=>{const d=panels[k];if(!d.firstChild){d.innerHTML=`<h3>${PARTS[k].name}</h3><p></p><ul>${stops(k).map(s=>`<li><button type="button" class="ub-card" data-id="${s}"><span class="ub-pic" data-field="${squad(s)<0?FIELD[s as SeaId]:'team'}"></span><span class="ub-text"><b></b><span class="ub-line"></span></span></button></li>`).join('')}</ul>`;for(const b of d.querySelectorAll<HTMLButtonElement>('.ub-card'))cards.set(b.dataset.id as Stop,b);for(const i of TEAMS[k]){const s=shown.get(i);if(s)put(cards.get(i)!.querySelector('.ub-pic'),s.c);}}return d;};
+ const part=(k:number)=>{const d=panels[k];if(!d.firstChild){d.innerHTML=`<h3>${PARTS[k].name}</h3><p></p><ul>${stops(k).map(s=>`<li><button type="button" class="ub-card" data-id="${s}"><span class="ub-pic" data-field="${squad(s)<0?field(s as SeaId):'team'}"></span><span class="ub-text"><b></b><span class="ub-line"></span></span></button></li>`).join('')}</ul>`;for(const b of d.querySelectorAll<HTMLButtonElement>('.ub-card'))cards.set(b.dataset.id as Stop,b);for(const i of TEAMS[k]){const s=shown.get(i);if(s)put(cards.get(i)!.querySelector('.ub-pic'),s.c);}}return d;};
  const write=(s:Stop,met:boolean,name:string,line:string,label:string,news:boolean)=>{const b=cards.get(s)!;b.toggleAttribute('data-seen',met);b.querySelector('b')!.textContent=name;b.querySelector('.ub-line')!.innerHTML=line;b.setAttribute('aria-label',label+(news?' New page.':''));b.querySelector('.ub-new')?.remove();if(news)b.insertAdjacentHTML('beforeend','<span class="ub-new" aria-hidden="true">New</span>');};
  const fill=()=>{const n=ALL.filter(met).length,k=at,P=PARTS[k],l=TEAMS[k],q=l.filter(met).length,all=full(k),d=part(k),row=d.querySelector('ul')!;count.textContent=`Seen ${n} of ${ALL.length}`;
   tabs.forEach((t,i)=>{const m=TEAMS[i],q=m.filter(met).length,x=m.filter(fresh).length;t.setAttribute('aria-selected',String(i===k));t.tabIndex=i===k?0:-1;t.toggleAttribute('data-full',full(i));t.querySelector('span')!.textContent=`${q} of ${m.length}`;t.setAttribute('aria-label',`${PARTS[i].name}. ${q} of ${m.length} seen.${x?` ${x} new ${x>1?'pages':'page'}.`:''}`);t.querySelector('.ub-new')?.remove();if(x)t.insertAdjacentHTML('beforeend',`<i class="ub-new" aria-hidden="true">${x}</i>`);panels[i].hidden=i!==k;});
@@ -102,7 +96,7 @@ export function createSeaBook(el:HTMLElement,o:{world:UnderWorld;/** The animals
  // ---- a page
  const animal=(id:SeaId)=>{const m=met(id),P=PAGES[id],at=nearest(id,you()),deep=at[0]?.place===DEEP;
   const live=deep?'It passes through deep, open water. Wait a little and look all round you.':at.length?`Lives at ${list(at.slice(0,3).map(h=>whole(h.place)))}.`:'Lives in the open sea.';
-  return `<article class="ub-spread"${m?' data-seen':''} aria-label="${m?NAMES[id]:'Not seen yet'}"><div class="ub-one"${m?' data-seen':''}><span class="ub-pic" data-field="${FIELD[id]}"></span>${m?`<h3>${NAMES[id]}</h3><p>${tie(words(P.about))}</p><small>${tie('Source: '+credits(P.about))}</small><p class="ub-home">${PIN}<span>${tie(live)}</span></p>`:''}</div><div class="ub-two">${m
+  return `<article class="ub-spread"${m?' data-seen':''} aria-label="${m?NAMES[id]:'Not seen yet'}"><div class="ub-one"${m?' data-seen':''}><span class="ub-pic" data-field="${field(id)}"></span>${m?`<h3>${NAMES[id]}</h3><p>${tie(words(P.about))}</p><small>${tie('Source: '+credits(P.about))}</small><p class="ub-home">${PIN}<span>${tie(live)}</span></p>`:''}</div><div class="ub-two">${m
    ?football(P)
    :`<h3>???</h3><p>${deep?'Somebody large passes through the deep, open water. Swim down, wait a little and look all round you.':`Somebody lives ${at.length?'near '+whole(at[0].place):'in the open sea'}. Swim there and get close.`} Then this page fills with words and colours.</p>${at.length?'<button type="button" class="ub-go">Show me the way</button>':''}`}</div></article>`;};
  const football=(P:{title:string;like?:string;story:readonly Fact[];play:string})=>`<div class="ub-ball"><h4>${BALL}Football</h4>${P.like?`<p>${tie(P.like)}</p>`:''}<p class="ub-lead">${P.title}</p><p>${tie(words(P.story))}</p><small>${tie('True story. Source: '+credits(P.story))}</small></div><div class="ub-play"><h4>On the pitch</h4><p>${tie(P.play)}</p><small>Our own tip</small></div>`;

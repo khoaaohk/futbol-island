@@ -32,6 +32,17 @@ export type Drawing=HTMLCanvasElement&{/** How much of the picture it fills, rou
 export interface Art{/** The animal in colour, `w` points wide (4 to 3), trimmed to it. null = the book was shut meanwhile. */draw(id:SeaId,w:number,h:number):Promise<Drawing|null>;dispose():void}
 /** The same shape, all in one colour. */
 export function shade(from:Drawing,ink:string,to:Drawing=document.createElement('canvas')):Drawing{to.box=from.box;to.width=from.width;to.height=from.height;const c=plain(to);c.drawImage(from,0,0);c.globalCompositeOperation='source-in';c.fillStyle=ink;c.fillRect(0,0,to.width,to.height);return to;}
+/** The colours each is well seen on, the best first, a gap = clearly less good (s = light sea, y = sand, c = coral, d = deep water). */
+const ON:Readonly<Record<SeaId,string>>={turtle:'sc y',clownfish:'dsy',angelfish:'csy',parrotfish:'ydc',snapper:'sdc',fusilier:'cyd','reef-shark':'ycd','blue-tang':'cys',boxfish:'dsc',trumpetfish:'dsc','giant-clam':'ycd',
+ starfish:'cyd',crab:'ysd',stingray:'sc y',seahorse:'ds c','eagle-ray':'cys','garden-eel':'dsc',puffer:'sdc','hermit-crab':'sdy',manatee:'ysc','sea-dragon':'dcs',sawfish:'sc y',
+ lobster:'syd',octopus:'cy s',cuttlefish:'ysd',moray:'ysd',lionfish:'dsy',barracuda:'ycd',grouper:'s cd','sea-lion':'sdc','mantis-shrimp':'dyc','sea-slug':'cys','sea-urchin':'ysc',
+ sunfish:'cyd',hammerhead:'cyd',dolphin:'ycs',sailfish:'cys',tuna:'csy','flying-fish':'dyc','tiger-shark':'yc d',orca:'scy',manta:'cys','whale-shark':'dcy',humpback:'yc   d',
+ jelly:'d   c',nautilus:'syd',lanternfish:'cys',angler:'d sy',dumbo:'ds y','giant-squid':'dsy',oarfish:'d ys'},COLOUR:Readonly<Record<string,string>>={s:'sea',y:'sand',c:'coral',d:'deep'};
+/**
+ * What stands behind each of a part, in the order they stand in: a colour it is well seen on, and not the one beside it or above it, in two columns (phones)
+ * before four (desktops), with the team photo first or last. So nobody has to look after the colours when a home moves and the order with it.
+ */
+export function fields(l:readonly SeaId[]):string[]{let best:(readonly [string,number])[]=[['',0]];for(const id of l)best=best.flatMap(([s,c])=>[...ON[id]].flatMap((f,k)=>{const n=s.length;return f===' '?[]:[[s+f,c+k*.3+(f===s[n-1]?6:0)+(f===s[n-2]?8:0)+(f===s[n-3]?.4:0)+(f===s[n-4]?1.2:0)] as const];})).sort((a,b)=>a[1]-b[1]).slice(0,24);return [...best[0][0]].map(f=>COLOUR[f]);}
 /**
  * A team photo from the drawings that are there: the large ones stand at the back, the small ones and whoever lives on the floor in front of them, the
  * largest of a row in its middle, nobody cut off at the side. `full` = the whole team has been met: in daylight on the sand.
