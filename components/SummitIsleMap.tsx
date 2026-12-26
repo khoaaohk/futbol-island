@@ -1,7 +1,7 @@
 import {INTERIOR_GRASS_COLOR} from '@/lib/town/shoreline';
 import {COMIC_MAP,MapIcon} from './IslandMapComic';
 import {COMIC_LANDMARKS} from '@/lib/town/mapLayout';
-import {SUMMIT_SHORE,SUMMIT_LAWN,SUMMIT_TERRACE,SUMMIT_PITCH,SUMMIT_FENCE,SUMMIT_PATHS,SUMMIT_PATH_WIDTH,SANDBAR_PATH,SANDBAR_NAME,SUMMIT_NAME,SUMMIT_CENTER,sandbarHalfWidth,summitContour,type IslePoint} from '@/lib/town/summitIsle';
+import {SUMMIT_SHORE,SUMMIT_LAWN,SUMMIT_TERRACE,SUMMIT_PITCH,SUMMIT_FENCE,SUMMIT_PATHS,SUMMIT_PATH_WIDTH,SANDBAR_PATH,SANDBAR_NAME,SUMMIT_NAME,SUMMIT_CENTER,sandbarHalfWidth,summitContours,type IslePoint} from '@/lib/town/summitIsle';
 // Summit Isle on the island maps (IslandOverview: the travel map and the minimap), Oct 12 2026. Drawn like Coral Cay: sand and
 // grass, then the green peak as stepped contour tints every 8 m (they follow its spurs and gullies, packed tight near the top), the
 // summit's flat with the Summit 5s pitch on it (labelled "5v5" like the other pitches), the trails and the slim sandbar. Static
@@ -12,7 +12,7 @@ const SHORE=pts(SUMMIT_SHORE.filter((_,i)=>i%2===0)),LAWN=pts(SUMMIT_LAWN),TERRA
 // title-smooth (Dec 2 2026): the contours trace the peak's height field (6 x 144 rays): ~30 ms Chrome / ~80 ms WebKit phone at import,
 // inside the game module's one evaluation on the title. Built on the first map render instead (same strings; the map is never on the title).
 let contours:{h:number;fill:string;points:string}[]|null=null;
-const CONTOURS_LAZY=()=>contours??=[8,16,24,32,40,48].map((h,i)=>({h,fill:['#73a07a','#6e9b74','#68956d','#638f67','#5f8a63','#7d8f74'][i],points:pts(summitContour(h,144))}));
+const HEIGHTS=[8,16,24,32,40,48],CONTOURS_LAZY=()=>contours??=summitContours(HEIGHTS,144).map((line,i)=>({h:HEIGHTS[i],fill:['#73a07a','#6e9b74','#68956d','#638f67','#5f8a63','#7d8f74'][i],points:pts(line)}));
 const PATHS=SUMMIT_PATHS.map(p=>pts(p.filter((_,i)=>i%2===0||i===p.length-1)));
 const SANDBAR=(()=>{const side=(sign:number)=>SANDBAR_PATH.map((p,i)=>{const q=SANDBAR_PATH[Math.min(SANDBAR_PATH.length-1,i+1)],o=SANDBAR_PATH[Math.max(0,i-1)],tx=q.x-o.x,tz=q.z-o.z,l=Math.hypot(tx,tz)||1,w=sandbarHalfWidth(p.s)*sign;return {x:p.x+tz/l*w,z:p.z-tx/l*w};});
  return pts([...side(1),...side(-1).reverse()]);})();

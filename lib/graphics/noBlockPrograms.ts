@@ -268,14 +268,15 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  /** calm-start (Dec 26 2026; `&lag_calm=0` = as before): true = this finished program's first DRAW waits for a later picture. The first draw with a program is when the graphics process makes its
   *  pipeline (20 to 90 ms on a slow phone, not to be split): four things coming into view together stood the picture still for 100 to 266 ms. One such thing a picture, FIRST_DRAW_GAP pictures apart
   *  while few wait. Drawn at once all the same: whatever `essentialDraw` says, a wall close by, the water and beach sheets, shadows, everything outside the island's own picture. */
+ const say=(what:string,S:PState,n:number)=>{if(log&&log.length<900)log.push([Math.round(now()),what,S.p.name||'',nbObjLabel(cObj,cMat),n,...(screenShare(cObj,cCam,cGeo)??[]).map(v=>+v.toFixed(3))]);};/* &nb_log=1: how much of the view it covers (0..1), how far off (m) */
  const hold=(S:PState):boolean=>{const m=mode();
   if(!S.done)return false;/* the gate decides */
   if(!paced||m!=='frame'||cScene===null||cScene===undefined){S.drawn=true;return false;}
   let n=-1;/* (it does not wait) */
   if(!(SHEETS.test(cObj&&cObj.name||'')||essentialDraw(cObj,cCam,cScene,cGeo,cMat)||nearEssential(cObj,cCam,cScene,cGeo,cMat))){
    n=0;held.forEach(x=>{if(x.dead||x.drawn||renderNo-(x.heldAt??0)>30)held.delete(x);else if(renderNo-(x.heldAt??0)<2)n++;});
-   if(n>=FIRST_DRAW_CROWD?renderNo===firstDrawAt&&firstDraws>1:renderNo-firstDrawAt<=(n>=FIRST_DRAW_MANY?0:FIRST_DRAW_GAP)){S.heldAt=renderNo;held.add(S);stats.paced++;return true;}}
-  took();S.drawn=true;held.delete(S);if(log&&log.length<900)log.push([Math.round(now()),'DRAW1',S.p.name||'',nbObjLabel(cObj,cMat),n]);return false;};
+   if(n>=FIRST_DRAW_CROWD?renderNo===firstDrawAt&&firstDraws>1:renderNo-firstDrawAt<=(n>=FIRST_DRAW_MANY?0:FIRST_DRAW_GAP)){if(S.heldAt===undefined)say('HOLD1',S,n);S.heldAt=renderNo;held.add(S);stats.paced++;return true;}}
+  took();S.drawn=true;held.delete(S);say('DRAW1',S,n);return false;};
  const wrap=(p:Prog)=>{
   if(!p||states.has(p))return;const S:PState={born:now(),done:false,ready:false,dead:false,lastPoll:-1e9,firstSkip:-1,lastSkip:-1e9,hitRender:-1,kind:-1,p};states.set(p,S);stats.pending++;
   const gu=p.getUniforms,ga=p.getAttributes,de=p.destroy,ir=p.isReady;S.gu=gu;S.ga=ga;
