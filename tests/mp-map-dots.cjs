@@ -54,9 +54,9 @@ t('protocol: Cap.Map is a world-only bit; S.Map parses only counts in bounded ce
   assert.equal(Cap.Map, 4096); assert.ok(CAPS_WORLD & Cap.Map); assert.equal(CAPS_ALL & Cap.Map, 0, 'a party is never offered it');
   assert.equal(S.Map, 44); assert.equal(PROTOCOL_VERSION, 1, 'a cap, not a version bump: old clients keep joining');
   assert.deepEqual({ ...MAP_DOTS }, { cellM: 25, everyMs: 5000, maxCells: 32 });
-  assert.ok(P.parseServer('[44,[]]')); assert.ok(P.parseServer('[44,[[0,0,1],[-20,-24,3],[40,24,30]]]'));
-  for (const bad of ['[44]', '[44,[[0,0]]]', '[44,[[0,0,0]]]', '[44,[[0,0,31]]]', '[44,[[0.5,0,1]]]', '[44,[[0,0,"a"]]]', '[44,[[41,0,1]]]',
-    '[44,[[0,-25,1]]]', '[44,{"0":1}]', '[44,[[0,0,1,7]]]', JSON.stringify([44, Array.from({ length: 33 }, (_, i) => [i, 0, 1])])]) assert.equal(P.parseServer(bad), null, bad);
+  assert.ok(P.parseServer('[44,[]]')); assert.ok(P.parseServer('[44,[[0,0,1],[-36,-30,3],[51,28,30]]]'));
+  for (const bad of ['[44]', '[44,[[0,0]]]', '[44,[[0,0,0]]]', '[44,[[0,0,31]]]', '[44,[[0.5,0,1]]]', '[44,[[0,0,"a"]]]', '[44,[[52,0,1]]]', '[44,[[-37,0,1]]]', '[44,[[0,29,1]]]',
+    '[44,[[0,-31,1]]]', '[44,{"0":1}]', '[44,[[0,0,1,7]]]', JSON.stringify([44, Array.from({ length: 33 }, (_, i) => [i, 0, 1])])]) assert.equal(P.parseServer(bad), null, bad);
 });
 
 t('quantisation: 25 m cells with a count; the recipient and its own count are left out', () => {
