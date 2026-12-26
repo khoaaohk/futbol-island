@@ -44,7 +44,7 @@ export function createBallEffects(){
  // instances already in the pool, no allocation at the hit (the per-droplet seeds live in one typed array), nothing at rest.
  const SPLASH_BURST_S=.95,DROPS=ghosts.length+energy.length,seeds=new Float32Array(DROPS*4);/* angle, up speed, out speed, size per drop */
  const burst={age:SPLASH_BURST_S,x:0,y:0,z:0,power:0,drips:false};let burstWas=false;
- const seed=(power:number,drips:boolean)=>{for(let i=0;i<DROPS;i++){const o=i*4,crown=i<ghosts.length,u=((i*0.618034)%1),v=((i*0.381966+.17)%1);
+ const seed=(power:number,drips:boolean)=>{for(let i=0;i<DROPS;i++){const o=i*4,crown=i<ghosts.length,u=((i*0.618034)%1),v=((i*0.934+.17)%1)/* not .382: that is 1 - .618, height followed the angle and the drops stood in a '<' (Dec 25 2026) */;
    seeds[o]=u*Math.PI*2;seeds[o+1]=drips?.4+v*.5:crown?(3.2+v*1.6)*(.55+.45*power):(2+v*2.2)*(.55+.45*power);
    seeds[o+2]=drips?.15+u*.25:crown?.25+v*.55:(1.1+u*1.5)*(.6+.4*power);seeds[o+3]=drips?.1:crown?.38+v*.3:.16+v*.14;}};
  return {root,shape,impact(x:number,y:number,z:number){const ring=rings[cursor++%rings.length];ring.age=0;ring.power=0;ring.flat=false;ring.size=1;ring.material.color.set('#fff3c2');ring.mesh.position.set(x,y,z);ring.mesh.geometry=burstGeometry;ring.roll=fxRoll(cursor)*.25;},
