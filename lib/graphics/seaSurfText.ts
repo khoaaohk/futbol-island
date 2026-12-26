@@ -56,7 +56,7 @@ export const swellVert=()=>`vSeaA=vec4(${SEA_LAYERS.map((l,k)=>`${turn(k)}*p-vec
 const turn=(k:number)=>{const [m,a]=SEA_LAYERS[k],[x,z]=dir(a);return `mat2(${n5(z/m)},${n5(x/m)},${n5(-x/m)},${n5(z/m)})`;},back=(k:number)=>{const [x,z]=dir(SEA_LAYERS[k][1]);return `mat2(${n5(z)},${n5(-x)},${n5(x)},${n5(z)})`;};
 /** islandSea.ts SEA_CLEAR with clearer shallows: the sand shows through the first metres, pale aqua first, then turquoise. Read by every program that draws the shore (seaClear). */
 export const SURF_SAND_W='vec3 seaSandW(float d){return exp(-max(d+.35,0.)*vec3(1.1,.42,1.7));}';
-export const SURF_HEAD='uniform vec3 uSf[23];uniform vec4 uSfAt;uniform sampler2D uSfRip,uSfBed,uSfSea;\n';
+export const SURF_HEAD='uniform vec3 uSf[23];uniform vec4 uSfAt;uniform sampler2D uSfRip,uSfBed,uSfSea;\nfloat seaNoise(vec2 p){p*=.11;return .5+.5*sin(p.x+1.7*sin(p.y*.8))*sin(p.y*1.2+1.7*sin(p.x*.7));}\n';
 export const seaSurfVert=(src:string)=>{const a=src.indexOf('vSeaA=vec4('),b=src.indexOf('vSeaCam=',a);if(a<0||b<0)throw new Error('seaSurf: vertex');return src.slice(0,a)+swellVert()+'\n '+src.slice(b);};
 /** The froth tile, only near a shore or the surf deck. */
 const SURF_READ=`vec2 gx=dFdx(vWaterXZ),gy=dFdy(vWaterXZ),lq=(vWaterXZ+.3*sin(vWaterXZ.yx*.85+uWaterTime*.5))*${(1/LACE_M).toFixed(5)},dq=vWaterXZ-uSfAt.xy;
@@ -95,7 +95,7 @@ diffuseColor.rgb=low;
 export const SURF_CREST=`if(uWaterDetail>.5&&d<18.&&pxS<1.6){
 float nearF=1.-smoothstep(.5,1.6,pxS),t=uWaterTime,soft=.20+min(pxS*2.2,.5),life=0.;
 if(d>-.5){vec4 x=uSeaT-seaLag(vWaterXZ,s.gb)+d*${(1/ROLL).toFixed(4)},y=abs(x),k=step(y,vec4(min(min(y.x,y.y),min(y.z,y.w)))),z=x+step(x,vec4(0.))*99.;
-float sz=min(1.,.45+.6*dot(uSeaS,k))*step(.01,dot(uSeaS,k)),along=smoothstep(.12,.62,.62*s.b+.38*seaN),m=dot(x,k)*${ROLL.toFixed(2)}+.8*(lc.g-.5)*smoothstep(13.,10.,d),br=smoothstep(11.5,5.,d+3.*s.g)*(.16+.84*along),
+float sz=min(1.,.45+.6*dot(uSeaS,k))*step(.01,dot(uSeaS,k)),along=smoothstep(.12,.62,.62*s.b+.38*seaNoise(vWaterXZ)),m=dot(x,k)*${ROLL.toFixed(2)}+.8*(lc.g-.5)*smoothstep(13.,10.,d),br=smoothstep(11.5,5.,d+3.*s.g)*(.16+.84*along),
 age=min(min(z.x,z.y),min(z.z,z.w)),g=sz*smoothstep(16.,9.,d)*nearF*along;/* pieces of a wave, never a line right round the bay */
 gSea.y=g*smoothstep(-.25,.10,m)*(1.-smoothstep(.1,2.2,m));gSea.z=g*smoothstep(-1.7,-.25,m)*(1.-smoothstep(-.25,.02,m));
 /* a torn front with open froth behind it, strong here and nearly gone there: it ran along the beach as one hard white stripe (owner, Dec 24 2026) */float mr=m+1.1*(lc.g-.5);life=min(br*1.15,1.)*max(sz*.80*smoothstep(-.35,.30,mr)*(1.-smoothstep(.1,1.9,mr)),.66*exp(-age*.42)*smoothstep(-.1,.5,age));}
@@ -109,11 +109,11 @@ export const SURF_OVER=`float swimFoam=0.,sfA=0.,fo=gSea.x;
 vec3 c=outgoingLight;float shade=smoothstep(.02,-.14,face),gleam=smoothstep(0.0600,0.3200,sunny+.5*face+.125*sfH);
 c*=1.-.32*shade-.16*gSea.z;c=mix(c,uSf[17],.17*gSea.y);
 float fr=fl*fl*fl;fr=min((.03+.55*fr)*(uSf[22].x+uSf[22].y*gleam-.3*shade),.5);c=mix(c,mix(uSf[19],uSf[5],.5*el),fr);c+=uSf[17]*(gleam*.26);/* the low sun, or the day's, caught on a stroke */
-float sp=0.;if(uSunGlitter>0.){if(uSf[12].z>0.){/* by day and at night (Dec 26 2026): the ripples whose face throws the light to the eye, and no others: silver scales that lead to the moon, a few sparks of sun. q = the slope a face needs for it, and how far this one is from it; o = how far aside of the light; y = many ripples in a pixel: a lane, broken by the sea's own small waves. A fine ripple of its own: glassy water showed the moon as one white smear */vec3 h=sfV+uSf[11];vec2 q=h.xz/h.y;float o=q.x*uSf[15].y-q.y*uSf[15].x,y=max(1.-11./sfL,0.);o=exp(-o*o*uSf[12].z);q+=sfW*2.+sfR*1.6+.08*sin(vWaterXZ.yx*vec2(3.7,4.9)+9.*a.xy+17.*b2.yx)*(1.-y);
+float sp=0.;if(uSunGlitter>0.){if(uSf[12].z>0.){/* by day and at night (Dec 26 2026): the ripples whose face throws the light to the eye, and no others: silver scales that lead to the moon, a few sparks of sun. q = the slope a face needs for it, and how far this one is from it; o = how far aside of the light; y = further than 11 m, where one pixel holds many ripples: a lane, broken by the sea's own small waves; right by the lens (under 3.5 m) none, they were pale scraps there. A fine ripple of its own: glassy water showed the moon as one white smear */vec3 h=sfV+uSf[11];vec2 q=h.xz/h.y;float o=q.x*uSf[15].y-q.y*uSf[15].x,y=max(1.-11./sfL,0.);o=exp(-o*o*uSf[12].z);q+=sfW*2.+sfR*1.6+.08*sin(vWaterXZ.yx*vec2(3.7,4.9)+9.*a.xy+17.*b2.yx)*(1.-y);
 sp=min(1.8*exp(-dot(q,q)/(.0007+.03*min(pxS,.5))),1.)*o*mix(clamp(sfL*.2-.7,0.,1.),smoothstep(.72,1.1,(a.b+b2.b)*uSf[15].z)*1.5,y)*uSf[15].z;c+=uSf[6]*sp;}else{float az=dot(-sfV.xz,uSf[15].xy)/max(length(sfV.xz),.001);if(az>.55){float wide=mix(.010,.075,el),lane=exp(-(1.-az)/wide)*(1.-smoothstep(.22,.75,el));
 float gr=.50*b2.b+.10*a.b+.95*r1.b-1.2*face;sp=min(lane*1.25,1.)*mix(smoothstep(.98-.19*lane,1.34-.17*lane,gr)/* soft edges: near the eye the path lay there as scraps of paper */,.45,.7*smoothstep(150.,420.,sfL))*uSf[15].z*(1.-.7*see)*max(out0,.65);c+=uSf[6]*(sp*.4+lane*.05);}}}
 cap=smoothstep(.34,.50+min(pxS*.3,.3),cap*(.62+.76*r1.b));fo=max(fo,cap*.85);
-if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaN*9.));fo=max(fo,smoothstep(1.-l,1.12-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
+if(deck<4.){float l=.62*max(1.-deck/(.5+1.5*lc.g),0.)+.26*(1.-smoothstep(.5,4.,deck))*(.5+.5*sin(uWaterTime*.7+seaNoise(vWaterXZ)*9.));fo=max(fo,smoothstep(1.-l,1.12-l,lc.r)*smoothstep(0.,.2,l));gSea.w=lc.b;c*=1.-.35*(1.-smoothstep(0.,1.6,deck));}
 c=mix(c,mix(uSf[18],uSf[7],smoothstep(.10,.75,max(gSea.w,cap*(.15+1.2*r1.g)))),fo);
 /* the mirror stands on clear water too: near the shore it went away with the water's own body (owner, Dec 24 2026: "the reflections near the shore need to be stronger"), but thin: at most half, or it is pink paint over the corals (the owner's pictures an hour later) */sfA=max(max(max(fr,sp),.24+.45*max(gleam,shade)),max(min(abs(wv)*.12,.2),min(1.6-sfV.y*9.,1.)));
 c=mix(c,uSf[13],(1.-exp(-sfL*uSf[12].y))*(.12+.65*fl));
@@ -124,8 +124,8 @@ const SURF_ALPHA=/* round a swimmer the water has body: what is under the surfac
 /** [first words, the words after it (they stay), new text]: what goes out of the finished ocean source (islandSea.ts on) and what comes in. */
 const CUTS:readonly [string,string,string][]=[
  [/* the island's map, and past its rim the distance to it on top: the shades go on out to sea */'vec4 isleSample(vec2 xz){','\n/** Swell phase at signed distance','vec4 isleSample(vec2 xz){vec2 c=clamp(xz,uIsleBox.xy,uIsleBox.xy+uIsleBox.zw);vec4 s=mix(vec4(40.,.5,.5,0.),texture2D(uIsleTex,(c-uIsleBox.xy)/uIsleBox.zw),uIsle);s.r+=length(xz-c);return s;}\nvec4 waterField(vec2 xz){vec4 s=isleSample(xz);if(uShore>0.){float k=uShore*shoreEdge(xz);if(k>0.)s=mix(s,vec4(shoreSample(xz).rgb,s.a),k);}return s;}'],
- [/* the field's A is the reef now (seaFloorPaint.ts) */'float wp=sin(','\n    #ifdef USE_MAP','float wp=sin(vWaterXZ.x*.024+1.6*sin(vWaterXZ.y*.019-vWaterXZ.x*.008)+uWaterTime*.015),rough=.51+.49*smoothstep(-.75,.75,wp),seaN=.5;'],
- ['vec2 lq=(vWaterXZ','#endif',SURF_READ],
+ [/* the field's A is the reef now (seaFloorPaint.ts) */'float wp=sin(','\n    #ifdef USE_MAP','float wp=sin(vWaterXZ.x*.024+1.6*sin(vWaterXZ.y*.019-vWaterXZ.x*.008)+uWaterTime*.015),rough=.51+.49*smoothstep(-.75,.75,wp);'],
+ [/* with the sea's slow noise (seaNoise: only where a wave breaks and at the deck, not in every pixel) */'vec2 wq=vWaterXZ*.11;','#endif',SURF_READ],
  ['{\n     // Depth: pale','if(uWaterDetail>.5){for(int i=0;i<',SURF_BASE],
  ['diffuseColor.rgb*=uWaterNight;','float crest=0.;','diffuseColor.rgb=mix(diffuseColor.rgb,uSf[20],seaSandW(max(d,.8)));'],
  ['#include <specularmap_fragment>','#include <aomap_fragment>',''],
@@ -133,6 +133,8 @@ const CUTS:readonly [string,string,string][]=[
  ['float reachS=1.6-pxS;','\n\t#include <color_fragment>',SURF_CREST],
  ['float swimFoam=0.;','\n    if(uSwimFx.z>0.)',SURF_OVER],
  ['diffuseColor.a+=(1.-diffuseColor.a)*max(max(gSea.x','\n    #endif',SURF_ALPHA],
+ [/* the clear window's own uneven distance is eight sines: once, and only inside the window (Dec 26 2026: the see-through sea 9 to 14 % cheaper, the same picture) */'{float wm=clearWinMask(vWaterXZ,d),','swimM=uSwimClear','{float wm=uClearWin.z*(1.-smoothstep(uClearWin.w*0.70,uClearWin.w,distance(vWaterXZ,uClearWin.xy)))*smoothstep(-.6,.4,d),cd=d;if(wm>0.){cd=clearWinD(vWaterXZ,d);wm*=1.-smoothstep(16.0,26.0,cd);}float '],
+ ['clearWinAlpha(wm,clearWinD(',',mix(1.,clearWinAlpha(1.,dd)','clearWinAlpha(wm,cd))'],
  ['#include <tonemapping_fragment>','#include <colorspace_fragment>',''],
  ['#ifdef USE_FOG\n    {vec3 dv=','#include <premultiplied_alpha_fragment>',SURF_FAR]];
 export function seaSurfOcean(src:string):string{
