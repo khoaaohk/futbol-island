@@ -1123,6 +1123,13 @@ html[data-gashapon-open] .town-minimap,html[data-gashapon-open] .minimap-toggle,
    through (markers and the player dot stay solid). */
 .local-overview[data-look=comic]{background:rgba(91,143,168,.28)!important}
 .local-overview[data-look=comic] .minimap-terrain{opacity:.48}
+/* Dec 26 2026: beyond the small map's drawing its sea goes on in four plain fields, the same blue at the same .48. Before, the sea ended in a straight line, and on the west beach the sand under the map looked like land out there. */
+.minimap-layer>i{position:absolute;left:0;width:100%;height:100%;background:rgba(91,143,168,.48);will-change:transform}
+.minimap-layer>[data-sea=n]{bottom:100%}
+.minimap-layer>[data-sea=s]{top:100%}
+.minimap-layer>[data-sea=w],.minimap-layer>[data-sea=e]{top:-100%;height:300%}
+.minimap-layer>[data-sea=w]{left:-100%}
+.minimap-layer>[data-sea=e]{left:100%}
 .local-overview[data-look=comic] .minimap-terrain>g:not([data-comic-map=sea])>rect{fill-opacity:.4}
 .local-overview[data-look=comic] .minimap-player circle:first-child{fill:#2c2433}
 /* Rooms R2 (components/rooms/RoomLayer.tsx): while an in-page room is the view the island HUD hides; the scene canvas stays (the room draws into it). No layout change: the island comes back exactly as it was. */
