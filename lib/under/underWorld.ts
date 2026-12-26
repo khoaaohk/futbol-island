@@ -265,9 +265,9 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   /** Straight to the submarine or back to swimming (pictures, tests). */
   toggle(){if(!sub)return false;gather(S.x,S.z);travel.go(travel.goal==='sub'?'swim':'sub');return true;},craft,travel,own,ping,
   /** The buttons that do something right now. */
-  actions():Act[]{const s=scene_;s.way=travel.now;s.ball=own.ready;s.find=reach>=0;s.deep=reachDeep>=0;s.held=held;s.boosting=rush.on;s.pingRest=ping.rests;s.leap=!S.air&&S.speed>(s.way==='sailfish'?SAIL.top*.7:MANTA.leap)&&S.y>-7&&(!isle||mayLeap());s.under=S.under;s.friend=reefs?.near?reefs.friend:'';if((s.ride=flow?.mode===1)){s.find=s.deep=s.leap=false;s.under=0;s.friend='';}return actionsFor(s);},
+  actions():Act[]{const s=scene_;s.way=travel.now;s.next=travel.goal;s.ball=own.ready;s.find=reach>=0;s.deep=reachDeep>=0;s.held=held;s.boosting=rush.on;s.pingRest=ping.rests;s.leap=!S.air&&S.speed>(s.way==='sailfish'?SAIL.top*.7:MANTA.leap)&&S.y>-7&&(!isle||mayLeap());s.under=S.under;s.friend=reefs?.near?reefs.friend:'';if((s.ride=flow?.mode===1)){s.find=s.deep=s.leap=false;s.under=0;s.friend='';}return actionsFor(s);},
   /** A button goes down; false = it does nothing now. */
-  press(id:ActId):boolean{if(!world.actions().some(a=>a.id===id))return false;flow?.stir();const t=U.uTime.value;
+  press(id:ActId):boolean{if(!world.actions().some(a=>a.id===id&&!a.rest))return false;flow?.stir();const t=U.uTime.value;
    if(id==='boost'){rush.press();events({did:id});}
    else if(id==='kick')charge=0;
    else if(id==='leap'){if(!swim.leap()&&!craft.leap())return false;}
