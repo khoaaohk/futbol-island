@@ -51,7 +51,7 @@ L0(path.join(base,S+'dress.ts')).s2Dress();/* the land's memos (s2PlazaJoints / 
 const COST=[];{const g=M0.mountStadium2__steps({paintMaterial:new T.MeshStandardMaterial(),platform:false});let t=performance.now();for(;;){const r=g.next(),t1=performance.now();COST.push(t1-t);t=t1;if(r.done)break;}}
 const NODE_TOTAL=COST.reduce((a,b)=>a+b,0),PH=COST.map(c=>c*PHONE),BIG=PH.reduce((b,c,i)=>c>PH[b]?i:b,0);
 /** replay the recorded steps on a fake clock (each step advances it by its phone estimate) */
-function replay(clock,slow=1){return (function*(){for(const c of PH){clock.t+=c*slow;yield;}})();}
+function replay(clock,slow=1,/** the whole build in ms: the measured costs brought to this sum, so that a busy Mac changes nothing */sum=0){const k=sum?sum/PH.reduce((a,b)=>a+b,0):1;return (function*(){for(const c of PH){clock.t+=c*k*slow;yield;}})();}
 
 ok('T1 sliced = synchronous, bit for bit (meshes, materials, userData, roof lawn, stats, label atlas + fascia draw logs)',()=>{
  const a=build('sync'),b=build('steps');
@@ -179,12 +179,12 @@ async function calmRun({slow=1,f=16.7,card=300,dist=()=>308,map=()=>false,until=
  const N=M0.load?M0.load('lib/conductor.ts'):loader()(path.join(base,'lib/conductor.ts')),clock={t:0},timers=[];let seq=0;
  const setT=(fn,ms)=>{const h={at:clock.t+ms,n:seq++,fn};timers.push(h);return h;},clearT=h=>{const i=timers.indexOf(h);if(i>=0)timers.splice(i,1);};
  const c=N.createConductor({now:()=>clock.t,setTimer:setT,clearTimer:clearT,hidden:()=>false});
- const C={now:()=>clock.t,setTimeout:setT,clearTimeout:clearT,hidden:()=>false,onShow(){}},run=M0.s2Slicer(replay(clock,slow),()=>clock.t),drv=M0.s2SliceDriver(run,C,c),slices=[],s0=run.slice;let pic=0,near=null,done=NaN,asked=false;
+ const C={now:()=>clock.t,setTimeout:setT,clearTimeout:clearT,hidden:()=>false,onShow(){}},run=M0.s2Slicer(replay(clock,slow,M0.S2_BUILD_EST_MS),()=>clock.t),drv=M0.s2SliceDriver(run,C,c),slices=[],s0=run.slice;let pic=0,near=null,done=NaN,asked=false;
  run.slice=b=>{const t0=clock.t,r=s0(b);slices.push({at:t0-card,len:clock.t-t0,b,why:drv.why(),pic});if(r)done=clock.t-card;return r;};
  let next=0;while(clock.t<until&&!run.done&&!near){timers.sort((a,b)=>a.at-b.at||a.n-b.n);const tm=timers[0]?timers[0].at:Infinity,open=map(clock.t-card),fr=open?Infinity:Math.max(next,clock.t);
   if(fr===Infinity&&tm===Infinity){clock.t+=50;continue;}if(fr===Infinity&&tm>clock.t+50){clock.t+=50;continue;}
   if(tm<fr){clock.t=Math.max(clock.t,tm);timers.shift().fn();}
-  else{clock.t=fr;pic++;if(clock.t>=card)c.control();const d=dist(clock.t-card);if(drv.frame(d)){const t0=clock.t;s0(Infinity);near={at:t0-card,d,rest:clock.t-t0};break;}if(ask>=0&&!asked&&clock.t-card>=ask){asked=true;drv.hurry('ask');}c.frame(false);next=clock.t+f;}
+  else{clock.t=fr;pic++;if(clock.t>=card)c.control();const d=dist(clock.t-card);if(drv.frame(d)){const t0=clock.t;s0(Infinity);near={at:t0-card,d,rest:clock.t-t0};break;}if(ask>=0&&!asked&&clock.t-card>=ask){asked=true;drv.hurry('ask');}if(clock.t<card)c.card();/* the card waits */else c.frame(false);next=clock.t+f;}
   await settle();}
  return {slices,done,near,hold:N.HOLD_MS,turn:N.TURN_MS,N};}
 ok('T6 the square, with the conductor: nothing in the first four seconds, then one small slice a picture; the walk that is due at the station does not hurry it; mounted in the end',async()=>{
