@@ -1,0 +1,86 @@
+/**
+ * A pass to the animals of the sea, and one back (owner, Dec 26 2026: "add ability to shoot the ball at fish and have them react while swimming").
+ *   lean     the shot goes where you look. Whom it is meant for (within 18 m, in a narrow cone, nothing solid between) it leans to, softly: that is the only sign, there is no cross and no word
+ *   meet     once a picture, after the animals have moved and only while a ball is on its way: its way since the last picture against their bodies as they are drawn (bump.ts `sweep`). It never goes
+ *            through anybody; it springs off by how heavy they are. The big shoals open round it and close (life/shoal.ts `gate`)
+ *   answer   each does with it what its kind does (life/toss.ts): heads it, catches it, spits it out; so long the ball goes with it. What the animal does itself: bump.ts `knock`, act.ts, its own mind
+ *   back     then it comes to you by itself, round the stones and over who is in the way, and can be passed again at once. Whatever happens, after a few seconds it is out of your pack again (ballPlay.ts)
+ * Who has just had it rests for two seconds: then a ball only springs off. The same for the submarine's training balls: they come back before its nose and lie there, as ever.
+ * Numbers in one array, nothing allocated while a ball flies.
+ */
+import {PASS} from './actions';
+import type {BallPlace,Flying} from './ballPlay';
+import type {Bumps} from './bump';
+import type {Knock} from './life/kit';
+import {AT,gate,type ShoalMesh} from './life/shoal';
+import {PLAIN,TOSS,type Toss} from './life/toss';
+/** `far`: whom it may be meant for (m), `cone`: so far aside of where you look (rad, from the edge of its body). `help`: it may go so much harder than you meant if that is what reaches it. `turn`: it leans no quicker than this (rad/s). */
+export const AIM={far:18,cone:.2,help:1.3,turn:2.8} as const;
+/** Seconds the ball takes to where they hold it; the longest way back; the same shoal answers again after so many. */
+export const TAKE=.24,LONGEST=5,AGAIN=2;
+/** So fast it still is when it comes to somebody (m/s), at least. */
+const ARRIVE=2.2,D=PASS.drag/PASS.quad;
+/** How far a ball of this speed goes until it is that slow, and how fast it must be for so many metres: the same water as ballPlay.ts, worked out. */
+export const reachOf=(v:number)=>Math.log((v+D)/(ARRIVE+D))/PASS.quad,speedFor=(m:number)=>(ARRIVE+D)*Math.exp(PASS.quad*m)-D;
+/** Where a ball comes back to: you, or a place before the submarine's nose. */
+export type Goal={x:number;y:number;z:number;vx:number;vy:number;vz:number};
+export type GameHost={bumps:Bumps;/** The big shoals that are here. */shoals():readonly ShoalMesh[];place:BallPlace;time:{value:number};/** Less motion: no tricks, lower and straighter ways. */calm:boolean;
+ /** The n-th ball has reached somebody: whom, how hard (0..1). */touch(kind:string,power:number,n:number):void;/** It is passed back now, from there. */pass(kind:string,x:number,y:number,z:number):void;/** Somebody has touched the n-th ball: its time begins again. `has`: it keeps it for a moment. */played(n:number,has:boolean):void;/** The n-th does not find its way back. */lost(n:number):void};
+/** What a ball is at: nothing | on its way from you | an animal has it | it sprang off and goes its own way | it comes back. */
+export const OFF=0,FLY=1,HELD=2,LOOSE=3,BACK=4;
+/** Its numbers. */
+const MODE=0,SINCE=1,X=2,Y=3,Z=4,/** Where they took it (the animal's own metres). */CX=5,CY=6,CZ=7,/** For whom it is meant: 0 nobody, 1 an animal, 2 a shoal; its row; the place on it. */MEANT=8,WHOM=9,ALONG=10,/** Where that was in the last picture, how fast it goes. */MX=11,MY=12,MZ=13,UX=14,UY=15,UZ=16,/** Whose row has it, to which side it curls, how fast it comes back, how near it came and when. */ROW=17,SIDE=18,FAST=19,NEAR=20,WHEN=21,/** Whom it touched last, and when. */LAST=22,TOLD=23,N=24;
+const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v,ease=(u:number)=>{u=clamp(u,0,1);return u*u*(3-2*u);};
+/** `n` balls: the first is your own. */
+export function createBallGame(o:GameHost,n:number){
+ const A=new Float64Array(n*N),holds:(Knock|null)[]=Array(n).fill(null),meant:(Knock|null)[]=Array(n).fill(null),was:(Knock|null)[]=Array(n).fill(null),ring:(ShoalMesh|null)[]=Array(n).fill(null),toss:Toss[]=Array(n).fill(PLAIN),kinds:string[]=Array(n).fill(''),last=new Float64Array(64).fill(-99),P=new Float64Array(3),from={x:0,y:0,z:0},q={x:0,y:0,z:0},bumps=o.bumps,place=o.place,time=o.time,HIT=bumps.HIT;let turn=1;
+ /** Nothing solid on the straight way there (its last metre is its own). */
+ const free=(x:number,y:number,z:number)=>{const dx=x-from.x,dy=y-from.y,dz=z-from.z,l=Math.sqrt(dx*dx+dy*dy+dz*dz);for(let m=.8;m<l-1;m+=.8){const k=m/l;q.x=from.x+dx*k;q.y=from.y+dy*k;q.z=from.z+dz*k;if(place.floor(q.x,q.z)+.1>q.y)return false;const a=q.x,b=q.y,c=q.z;place.near?.(a,c);place.push(q,.16);if(Math.abs(q.x-a)+Math.abs(q.y-b)+Math.abs(q.z-c)>.04)return false;}return true;};
+ /** The way of its speed bends towards where the one it is meant for will be, softly; how fast it is does not change. */
+ const lean=(i:number,b:Flying,dt:number)=>{const j=i*N,w=A[j+MEANT];if(w===0)return;const v=Math.sqrt(b.vx*b.vx+b.vy*b.vy+b.vz*b.vz);let p=P;if(w===1){if(!bumps.again(meant[i],A[j+WHOM])){A[j+MEANT]=0;return;}p=bumps.line(A[j+ALONG]);}else ring[i]!.place(A[j+ALONG],P);
+  for(let k=0;k<3;k++){A[j+UX+k]+=(clamp((p[k]-A[j+MX+k])/dt,-9,9)-A[j+UX+k])*.4;A[j+MX+k]=p[k];}
+  let x=p[0]-b.x,y=p[1]-b.y,z=p[2]-b.z;const d=Math.sqrt(x*x+y*y+z*z)||1;if(v<ARRIVE*.8||(x*b.vx+y*b.vy+z*b.vz)<.35*d*v){A[j+MEANT]=0;return;}
+  const go=Math.min(1.2,d/v);x+=A[j+UX]*go*.8;y+=A[j+UY]*go*.8;z+=A[j+UZ]*go*.8;const l=Math.sqrt(x*x+y*y+z*z)||1,c=clamp((x*b.vx+y*b.vy+z*b.vz)/(l*v),-1,1),off=Math.acos(c);if(off<2e-3)return;
+  const by=Math.min(off,dt*Math.min(AIM.turn,Math.max(.7,1.7*off/Math.max(.05,go)))),s=Math.sin(off),e=Math.sin(off-by)/s,f=Math.sin(by)/s*v/l;b.vx=b.vx*e+x*f;b.vy=b.vy*e+y*f;b.vz=b.vz*e+z*f;};
+ /** Back to you from here on: `lift` = with what its kind gives it. */
+ const back=(i:number,b:Flying,to:Goal,lift:boolean)=>{const j=i*N,T=toss[i],x=to.x-b.x,y=to.y-b.y,z=to.z-b.z,d=Math.sqrt(x*x+y*y+z*z)||1,f=Math.sqrt(x*x+z*z)||1;A[j]=BACK;A[j+SINCE]=A[j+WHEN]=time.value;A[j+NEAR]=d;A[j+FAST]=Math.max(T.v,d/2);o.played(i,false);
+  if(lift){const v=T.v*.6,s=o.calm?0:(T.side??0)*A[j+SIDE];b.vx=x/d*v+z/f*s;b.vy=y/d*v+T.up*(o.calm?.45:1);b.vz=z/d*v-x/f*s;o.pass(kinds[i],b.x,b.y,b.z);}};
+ /** On its way back somebody is in its way: along it, and over it. */
+ const slide=(i:number,b:Flying,to:Goal,into:number,nx:number,ny:number,nz:number)=>{b.vx-=nx*into*1.08;b.vy-=ny*into*1.08;b.vz-=nz*into*1.08;if(A[i*N]===BACK&&(to.x-b.x)*nx+(to.y-b.y)*ny+(to.z-b.z)*nz<0)b.vy=Math.min(4,b.vy+1.1);};
+ /** Somebody was in its way, `sweep` says who and where. */
+ const met=(i:number,b:Flying,to:Goal)=>{const j=i*N,s=HIT[0],nx=HIT[4],ny=HIT[5],nz=HIT[6],m=HIT[10],first=A[j]===FLY;
+  const ux=b.vx-HIT[7],uy=b.vy-HIT[8],uz=b.vz-HIT[9],v=Math.sqrt(ux*ux+uy*uy+uz*uz)||1,into=ux*nx+uy*ny+uz*nz,t=time.value,K=bumps.whose,row=bumps.rowOf;
+  /* there it stops, just outside the skin; one that was in touch already, and leaves, goes on */if(s>0||into<0){b.x=A[j+X]+(b.x-A[j+X])*s+nx*.012;b.y=A[j+Y]+(b.y-A[j+Y])*s+ny*.012;b.z=A[j+Z]+(b.z-A[j+Z])*s+nz*.012;}bumps.out(b,b.r);if(first&&into>=-.05)return;
+  /* the same one is not pushed again in every picture it rolls along it */const same=was[i]===K&&A[j+LAST]===row&&t-A[j+TOLD]<.5;was[i]=K;A[j+LAST]=row;A[j+TOLD]=t;if(same&&!first){if(into<0)slide(i,b,to,into,nx,ny,nz);return;}
+  const kind=bumps.who,own=TOSS[kind]??PLAIN,hard=first?.36+.64*Math.min(1,v/22):.3;bumps.knock('ball',ux/v-nx,uy/v-ny,uz/v-nz,hard,first&&own.at?own.hold:0);const did=bumps.answered;if(did)o.touch(kind,hard,i);
+  if(!first){if(into<0)slide(i,b,to,into,nx,ny,nz);return;}
+  const T=toss[i]=did?own:PLAIN,e=T.e??.45;kinds[i]=kind;A[j+SINCE]=t;A[j+SIDE]=turn=-turn;o.played(i,!!T.at&&did);
+  /* it springs off: all of what drove it in, and more the springier and the heavier they are */if(into<0){const g=-into*Math.max((1+e)*m/(m+.35),1+.5*e);b.vx+=nx*g;b.vy+=ny*g;b.vz+=nz*g;}
+  if(T.at&&did){A[j]=HELD;holds[i]=bumps.whose;A[j+ROW]=bumps.rowOf;const c=bumps.local(b.x,b.y,b.z);A[j+CX]=c[0];A[j+CY]=c[1];A[j+CZ]=c[2];return;}
+  A[j]=LOOSE;b.vy=Math.max(-.5,b.vy)+T.up*(o.calm?.45:1);const x=to.x-b.x,z=to.z-b.z,f=Math.sqrt(x*x+z*z)||1,a=o.calm?0:(T.side??0)*A[j+SIDE];b.vx+=z/f*a;b.vz-=x/f*a;};
+ /** Through a shoal: it opens, a few light touches slow the ball. */
+ const through=(i:number,b:Flying)=>{const j=i*N,l=o.shoals(),t=time.value;for(let k=0;k<l.length;k++){const s=l[k];if(!s.mesh.visible||!s.seek(b,0,0,0,2)||AT[3]>s.s.w+.3)continue;const first=A[j]===FLY;if(t-last[k]>AGAIN){last[k]=t;o.touch(s.s.kind,.5,i);}if(!first)return;toss[i]=TOSS[s.s.kind]??PLAIN;kinds[i]=s.s.kind;A[j]=LOOSE;A[j+SINCE]=t;A[j+SIDE]=turn=-turn;b.vx*=.6;b.vy=b.vy*.6+toss[i].up;b.vz*=.6;o.played(i,false);return;}};
+ /** An animal has it: from where they met to where it holds a ball, there it stays, and off it goes. */
+ const carry=(i:number,b:Flying,to:Goal,dt:number)=>{const j=i*N,T=toss[i],at=T.at!,hold=T.hold??.5,s=time.value-A[j+SINCE];if(!bumps.again(holds[i],A[j+ROW])){holds[i]=null;back(i,b,to,true);return;}
+  const e=ease(s/TAKE),B=bumps.B,f=bumps.row+(T.top?6:9),k=b.r*(1-(T.into??0));let c=bumps.spot(A[j+CX],A[j+CY],A[j+CZ]);const x=c[0],y=c[1],z=c[2];c=bumps.spot(at[0],at[1],at[2]);b.x=x+(c[0]+B[f]*k-x)*e;b.y=y+(c[1]+B[f+1]*k-y)*e;b.z=z+(c[2]+B[f+2]*k-z)*e;
+  if(T.hops&&!o.calm&&s>TAKE)b.y+=T.hops[1]*Math.abs(Math.sin(Math.PI*T.hops[0]*(s-TAKE)/(hold-TAKE)));if(!T.into)bumps.out(b,b.r);const low=place.floor(b.x,b.z)+b.r*.8;if(b.y<low)b.y=low;if(b.y>-.05)b.y=-.05;b.vx=b.vy=b.vz=0;if(!o.calm)b.turn+=dt*(s<TAKE?10:T.hops?8:0);
+  if(s>=hold){holds[i]=null;back(i,b,to,true);}};
+ /** It comes to you: first the way its kind sent it, then more and more straight to where you are. */
+ const come=(i:number,b:Flying,to:Goal,dt:number)=>{const j=i*N,T=toss[i],t=time.value,s=t-A[j+SINCE],x=to.x-b.x,y=to.y-.1-b.y,z=to.z-b.z,d=Math.sqrt(x*x+y*y+z*z)||1;if(s>LONGEST){A[j]=OFF;o.lost(i);return;}
+  const V=A[j+FAST]*(d<3?.55+.15*d:1),k=1-Math.exp(-dt*(1.1+8*ease(s/.9))),over=T.skip&&d>2.4;b.vx+=(x/d*V+to.vx*.85-b.vx)*k;b.vz+=(z/d*V+to.vz*.85-b.vz)*k;
+  if(over){/* over the sand in little hops */b.vy-=4.6*dt;if(b.vy<.4&&b.y<place.floor(b.x,b.z)+b.r+.06)b.vy=o.calm?1:2;}else b.vy+=(y/d*V+to.vy*.85-b.vy)*k;
+  /* it gets no nearer: something is in the way, up and over it */if(d<A[j+NEAR]-.3){A[j+NEAR]=d;A[j+WHEN]=t;}else if(t-A[j+WHEN]>.6){A[j+WHEN]=t;b.vy+=3;}};
+ return{/** What the i-th ball is at (tests, pictures), with whom. */at:(i:number)=>A[i*N],whom:(i:number)=>kinds[i],/** For whom it is meant: 0 nobody, 1 an animal, 2 a shoal. */meant:(i:number)=>A[i*N+MEANT],
+  /** A ball sets off, with the speed it has: is it meant for somebody the way you look (yaw, pitch)? */
+  shoot(i:number,b:Flying,yaw:number,pitch:number){const j=i*N,c=Math.cos(pitch),dx=Math.sin(yaw)*c,dy=Math.sin(pitch),dz=Math.cos(yaw)*c,v=Math.sqrt(b.vx*b.vx+b.vy*b.vy+b.vz*b.vz);A.fill(0,j,j+N);holds[i]=meant[i]=was[i]=ring[i]=null;toss[i]=PLAIN;kinds[i]='';A[j]=FLY;A[j+SINCE]=time.value;A[j+X]=from.x=b.x;A[j+Y]=from.y=b.y;A[j+Z]=from.z=b.z;
+   const far=Math.min(AIM.far,reachOf(v*AIM.help));let best=1e9;if(bumps.seek(b.x,b.y,b.z,dx,dy,dz,far,AIM.cone,free)){best=HIT[0];A[j+MEANT]=1;meant[i]=bumps.whose;A[j+WHOM]=bumps.rowOf;A[j+ALONG]=bumps.along;for(let k=0;k<3;k++)A[j+MX+k]=HIT[1+k];}
+   for(const s of o.shoals()){if(!s.mesh.visible||!s.seek(b,dx,dy,dz,far))continue;const aside=Math.max(0,AT[4]-Math.atan(s.s.w/AT[3])),w=Math.max(.1,AT[3]-s.s.w)*(1+1.6*aside/AIM.cone);if(aside>AIM.cone||w>=best||!free(AT[0],AT[1],AT[2]))continue;best=w;A[j+MEANT]=2;ring[i]=s;A[j+ALONG]=AT[5];for(let k=0;k<3;k++)A[j+MX+k]=AT[k];}
+   if(A[j+MEANT]===0)return false;const x=A[j+MX]-b.x,y=A[j+MY]-b.y,z=A[j+MZ]-b.z,k=clamp(speedFor(Math.sqrt(x*x+y*y+z*z))/(v||1),1,AIM.help);b.vx*=k;b.vy*=k;b.vz*=k;return true;},
+  /** Once a picture for each ball that is on its way, after the animals have moved (bump.ts `settle`): writes where it is and how fast it goes on. */
+  step(i:number,b:Flying,to:Goal,dt:number){const j=i*N;if(A[j]===OFF||!(dt>0))return;if(A[j]===HELD)carry(i,b,to,dt);else{/* it comes out of a mouth or a shell: that one is not in its way */if(bumps.sweep(b.r,A[j+X],A[j+Y],A[j+Z],b.x,b.y,b.z)&&!(A[j]===BACK&&toss[i].into&&time.value-A[j+SINCE]<.5&&bumps.whose===was[i]&&bumps.rowOf===A[j+LAST]))met(i,b,to);else through(i,b);const m=A[j];if(m===FLY)lean(i,b,dt);else if(m===LOOSE){if(time.value-A[j+SINCE]>=(toss[i].wait??.5))back(i,b,to,false);}else if(m===BACK)come(i,b,to,dt);}
+   A[j+X]=b.x;A[j+Y]=b.y;A[j+Z]=b.z;},
+  /** It is at your feet, in your pack, or it lies: nothing more to do. */
+  stop(i:number){A[i*N]=OFF;holds[i]=meant[i]=ring[i]=null;},
+  /** The shoals make way for the ball that flies now, if one does. */
+  gate(b:Flying|null,dt:number){gate(b,dt);}};}
+export type BallGame=ReturnType<typeof createBallGame>;

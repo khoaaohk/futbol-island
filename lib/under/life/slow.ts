@@ -1,6 +1,7 @@
 /** Three that hardly move from their place, one program: sea slugs in bright skirts, the giant clam that opens and closes, sea urchins that point at you.
  *  Football idea, sea slug: the skirt move; the body stays, everything around it dances. Giant clam: the back line; closes when somebody comes, opens when they are gone. Sea urchin: all face the ball, all the time. */
 import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,once,spread,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {TOSS} from './toss';
 import {bubbles,edge,FOOTBALL,limb,RISE} from './parts';
 /** Slug: z, half width, height over the axis, depth under it. The skirt goes round it. */
 const SLUG=[[.320,.004,.004,.004,1,.044],[.312,.032,.026,.024,1,.044],[.270,.056,.054,.038,1,.044],[.180,.074,.078,.042,1,.046],[.060,.086,.090,.044,1,.048],[-.080,.086,.090,.044,1,.048],[-.200,.068,.072,.042,1,.046],[-.300,.038,.040,.034,1,.042],[-.372,.006,.008,.008,1,.036]] as const;
@@ -82,11 +83,12 @@ export function createSeaSlug(o:LifeOptions&{range?:number}):Life{
 /** The giant clam: breathes with its lip; come near and it closes in three little jerks, wait and it opens wide and shows its pearl. The ring makes it clap. */
 export function createGiantClam(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-4,0],size=o.scale??1.12,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'giant-clam',built:once('giant-clam',giantClamModel),material:look(o,1),n,U:o.U,tier,r:.7*size,from:6,to:9,see:42,firm:true}),P=h.P,all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283,x=at[0]+(i?Math.cos(a)*2.2:0),z=at[2]+(i?Math.sin(a)*2.2:0);return {x,z,y:floor(x,z),yaw:hash(seed*2+i)*6.283,open:.8,shut:0,was:99,puff:0,clap:0,s:seed+i*1.9};});
+ const h=herd({name:'giant-clam',built:once('giant-clam',giantClamModel),material:look(o,1),n,U:o.U,tier,r:.7*size,from:6,to:9,see:42,firm:true}),P=h.P,all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283,x=at[0]+(i?Math.cos(a)*2.2:0),z=at[2]+(i?Math.sin(a)*2.2:0);return {x,z,y:floor(x,z),yaw:hash(seed*2+i)*6.283,open:.8,shut:0,was:99,puff:0,clap:0,s:seed+i*1.9,/** A ball: seconds since it came (minus = none). */has:-1};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all)c.clap=2.4;},update(t,dt,p){
-  for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.y-.4,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d<1.75&&c.was>=1.75){c.shut=2.6;c.puff=1;}if(h.news[i]){/* shut, at once */h.news[i]=0;c.shut=1.95;c.puff=1;c.clap=0;}c.was=d;c.shut-=dt;c.clap=Math.max(0,c.clap-dt);
+  for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.y-.4,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d<1.75&&c.was>=1.75){c.shut=2.6;c.puff=1;}if(h.news[i]===2){/* a ball falls in */c.has=0;c.shut=0;c.clap=0;h.news[i]=0;}if(h.news[i]){/* shut, at once */h.news[i]=0;c.shut=1.95;c.puff=1;c.clap=0;}c.was=d;c.shut-=dt;c.clap=Math.max(0,c.clap-dt);
    let to=.82+.07*Math.sin(t*.7+c.s)+.11*(1-ease(3,7,d));if(c.shut>0){const q=2.6-c.shut;to=q<.16?.55:q<.42?.48:q<.58?.26:q<.85?.22:.02;}if(c.clap>0){const q=(2.4-c.clap)%.8;to=q<.34?.04:.95;if(q<.1&&c.clap>.3)c.puff=1;}
-   c.open+=(to-c.open)*(1-Math.exp(-dt*(to<c.open?13:c.clap>0?9:1.5)));c.puff=Math.max(0,c.puff-dt/1.7);
+   if(c.has>=0){/* wide open for it, shut, and with a push out it goes (toss.ts) */const q=c.has,go=TOSS['giant-clam'].hold!;c.has+=dt;to=q<.2?.98:q<go-.14?.03:1;if(q<go-.14&&c.has>=go-.14)c.puff=1;if(q>go+.7)c.has=-1;}
+   c.open+=(to-c.open)*(1-Math.exp(-dt*(to<c.open?13:c.has>=0?17:c.clap>0?9:1.5)));c.puff=Math.max(0,c.puff-dt/1.7);
    P[0]=c.x;P[1]=c.y-.115*size;P[2]=c.z;P[3]=0;P[4]=c.yaw;P[5]=0;P[6]=size*(1-.25*i);h.place(i);const j=i*4;h.iA[j]=c.open;h.iA[j+1]=0;h.iA[j+2]=c.puff;h.iA[j+3]=hash(c.s);}
   h.show();}};}
 /** Sea urchins, five in three colours: they creep a hand's breadth a minute; all their spines lean over to you, and the ring runs round them as a wave. */
