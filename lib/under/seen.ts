@@ -10,7 +10,7 @@ import type {CastEntry} from './castList';
 import type {Life} from './life/kit';
 import type {Shoal} from './life/shoal';
 /** What it reads of the world (underWorld.ts has all of it). */
-export interface Sight{camera:T.PerspectiveCamera;scene:T.Object3D;floor(x:number,z:number):number;uniforms:{uTime:{value:number}};flow:{sealed:boolean}|null;cast:{live:ReadonlyMap<string,{e:Pick<CastEntry,'kind'>;a:Pick<Life,'group'>}>;shoals:readonly {s:Shoal;mesh:T.Mesh}[];giants:ReadonlyMap<string,{kind:string;on:boolean;mesh:T.Mesh}>}}
+export interface Sight{camera:T.PerspectiveCamera;scene:T.Object3D;floor(x:number,z:number):number;uniforms:{uTime:{value:number}};flow:{sealed:boolean;inside:number}|null;cast:{live:ReadonlyMap<string,{e:Pick<CastEntry,'kind'>;a:Pick<Life,'group'>}>;shoals:readonly {s:Shoal;mesh:T.Mesh}[];giants:ReadonlyMap<string,{kind:string;on:boolean;mesh:T.Mesh}>}}
 /** So long it must be there (s), and the part of the picture that counts: what only touches the edge is not seen yet. */
 export const HOLD=.5,WIDE=.88,HIGH=.8;
 /** So much of the way to it must be over the ground (eye.ts overFloor: 1 = all of it). */
@@ -35,7 +35,7 @@ export function createSeen(has:(id:SeaId)=>boolean,found:(id:SeaId)=>void){
   /** `dt` = seconds since the last look. */
   look(world:Sight,dt:number){w=world;c=world.camera.position;let left=false;for(let i=0;i<BOOK.length;i++){here[i]=0;if(!has(BOOK[i]))left=true;}if(!left)return;
    if(c.y<-.05){VP.multiplyMatrices(w.camera.projectionMatrix,w.camera.matrixWorldInverse);
-    if(w.flow?.sealed){/* in the tunnel only the two turtles that travel with you are drawn */if(about('turtle')){mates??=w.scene.getObjectByName('current-mates')??null;if(mates)each(mates);}}
-    else{w.cast.live.forEach(life);for(let i=0;i<w.cast.shoals.length;i++)shoal(w.cast.shoals[i].s,w.cast.shoals[i].mesh);w.cast.giants.forEach(giant);}}
+    /* inside the Current: the two turtles that travel along; and through its clear wall you see who lives outside (sealed: a wall you do not see through, nobody out there is drawn) */if(w.flow&&w.flow.inside>0&&about('turtle')){mates??=w.scene.getObjectByName('current-mates')??null;if(mates)each(mates);}
+    if(!w.flow?.sealed){w.cast.live.forEach(life);for(let i=0;i<w.cast.shoals.length;i++)shoal(w.cast.shoals[i].s,w.cast.shoals[i].mesh);w.cast.giants.forEach(giant);}}
    for(let i=0;i<BOOK.length;i++){held[i]=here[i]?held[i]+dt:Math.max(0,held[i]-dt*2);if(held[i]>=HOLD&&!has(BOOK[i])){held[i]=0;found(BOOK[i]);}}}};
 }

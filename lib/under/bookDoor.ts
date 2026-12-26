@@ -28,7 +28,7 @@ export function createDoor(root:HTMLElement,o:{world():UnderWorld|null;/** You a
   void import('./seaBook').then(m=>{if(gone||el!==at)return;book??=m.createSeaBook(at,{world:w,seen,read,reduced:o.reduced,looked(id){read.add(id);badge();keep();},close,lead(to){close();o.lead(to);}});if(on)book.open();}).catch(e=>{console.warn('sea book',e);at.querySelector('footer')!.textContent='The book did not open. Close it and try again.';});};
  return{get on(){return on;},open,close,
   /** A few times a second while you swim. */
-  beat(dt:number){const w=o.world();if(!w||on)return;const now=performance.now()/1000;since||=now;eye.look(w as unknown as Sight,dt);
+  beat(dt:number){const w=o.world();if(!w||on)return;const now=performance.now()/1000;since||=now;eye.look(w,dt);
    if(news.length&&now-since>CALM&&now-told>APART&&o.quiet()){told=now;o.say('New in your sea book',namesOf(news));news.length=0;}},
   /** A key while it is open. */
   key(e:KeyboardEvent){if(e.type!=='keydown')return;if(book?.key(e))return;if(e.key==='Escape'){e.preventDefault();close(true);}},
