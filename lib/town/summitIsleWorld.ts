@@ -8,7 +8,7 @@ import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields insi
 // No animation, no per-frame work; world.ts hides the island's chunks with one frustum-box test when it is out of view.
 // Shapes: summitIsle.ts.
 import * as T from 'three';import {memOn} from '../memSwitches';
-import {hutWall,thatchRoof,hutDoor,hutTrim,onDrum} from './thatchHut';
+import {hutWall,thatchRoof,hutDoor,hutTrim,onDrum} from './thatchHut';import {WALLS} from './walls';
 import {PALM_CROWNS} from './palmCrown';
 import {softOn,softLow,puffGeo,type SoftOpts} from '../graphics/softBox';
 import {broadleafTreesOn,broadleafTree} from './broadleafTrees';
@@ -565,7 +565,7 @@ function* buildSummitIsleNow__steps(t:SummitTools){
    const dg=yAt(h.x+h.door.x*R,h.z+h.door.z*R);
    if(softOn()){// thatchHut.ts (owner shot 170): textured drum, thatch skirts on the same cone envelope (roof landing unchanged), door, window
     const low=softLow(),seed=h.x*.37+h.z*.11,tin=(t:Float32Array)=>t.map(v=>v*.86);// bakeShaded lifts lit faces ~1.14x
-    const w=hutWall(R,top-base,seed,low);bakeShaded(piece,w.geo,wallC,tin(w.tint),at(h.x,base,h.z));
+    const w=hutWall(R,top-base,seed,low);bakeShaded(piece,w.geo,WALLS.m?.SUMMIT_HUT[wallC]??wallC,tin(w.tint),at(h.x,base,h.z));
     const r=thatchRoof(R+.75,HUT_CONE,seed,low,{r:R,y:HUT_CONE/2-HUT_CONE_LIFT});bakeShaded(piece,r.geo,roofC,tin(r.tint),at(h.x,top+HUT_CONE_LIFT-HUT_CONE/2,h.z));
     for(const p of onDrum(hutDoor(1.05,1.9,low),0,R-.03))bake(piece,p.geo,p.color,at(h.x,dg,h.z,0,yaw(h.door),0));
     {const Y=yaw(h.door),ring=Math.max(dg+2.08,top-.3),port=(a:number)=>[a,Math.min(ring-.45,yAt(h.x+Math.sin(Y+a)*R,h.z+Math.cos(Y+a)*R)+1.5)] as const;

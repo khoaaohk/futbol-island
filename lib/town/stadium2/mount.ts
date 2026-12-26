@@ -151,7 +151,7 @@ export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;/** the MLS GO Sta
 /** Build the meshes. `paintMaterial`: one of the island's shared vertex-colour paints (world.ts passes it). */
 type MountOpts={paintMaterial:T.Material;platform:boolean;textures?:T.Texture[];materials?:T.Material[];gateSign?:T.Material|null};
 /** A face of the outer wall that looks away from the pitch (the rim walk's inner parapet does too, but stands inside). */
-const s2Outside=(x:number,z:number,nx:number,nz:number)=>{const c=s2Params().centre;return nx*(x-c.x)+nz*(z-c.z)>0&&!inS2Bowl(x,z,.2);};
+const s2Outside=(x:number,z:number,nx:number,nz:number,deep:number)=>{const c=s2Params().centre;return nx*(x-c.x)+nz*(z-c.z)>0&&!inS2Bowl(x,z,deep);};
 export function mountStadium2(o:MountOpts):Stadium2Mount{const g=mountStadium2__steps(o);for(;;){const r=g.next();if(r.done)return r.value;}}
 /** week-W2 O1: the same build as a generator (yields between pieces): s2World drains it in idle slices after the first frame (S2_DEFER);
  *  mountStadium2 drains it in one go (Node tests, the bake, a near start). The output is identical: only the yields were added. */

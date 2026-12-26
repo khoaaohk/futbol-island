@@ -20,7 +20,7 @@ import type {Fac,FacadeBuild,FacadePaint,FacadeRow,Soup} from './comicFacades';
 
 // ---- the marks -------------------------------------------------------------------------------------------------------------------
 /** uv.y of a wall (+ metres above the ground), of glass (+ metres below the pane's head) and of glass that also lights at night (the warm machine glow's own range, machineNightGlow.ts). */
-export const WALL_UV=330,GLASS_UV=421,GLASS_NIGHT_UV=2002,/** a wall that is also lit from its foot at night (the stadium): + metres above the ground, its glow weight in uv.x */WALL_NIGHT_UV=2060;
+export const WALL_UV=330,GLASS_UV=421,GLASS_NIGHT_UV=2002,/** a wall (or pale trim: + PAINT_UV - WALL_UV) that also glows at night, warm / in its own colour (machineNightGlow.ts flags 2000 / 1000): + metres above the ground, its glow weight stays in uv.x */WALL_NIGHT_UV=2060,WALL_OWN_UV=1060;
 /** The pale stone and trim of a building: light and colour back after the film curve, nothing else (the accents, awnings and roofs keep the paint they had: "too colorful", owner Nov 28). */
 export const PAINT_UV=395;
 /** uv.x of a wall piece the sun does not reach (a painted cast shade). */
@@ -32,7 +32,7 @@ const SUN=[.6687,-.5851,-.4597] as const;
 
 // ---- the colours (found by trying: the paint that shows the wanted colour on a sunny wall by day, scripts/dev/beauty/lab.ts fit(); the gold light and the film curve lie between the two) ------
 export const TONES:Partial<Record<string,string>>={
- white:'#fcfaf6',cream:'#fcf8dc',linen:'#f2dfdf',sand:'#e3c7b3',butter:'#fef0b9',clay:'#d29c93',blush:'#e1b6bc',mist:'#b5dcf8',sage:'#b5e6d8',stone:'#cdd5e1'};
+ white:'#fcfaf6',cream:'#fcf8dc',linen:'#f2dfdf',sand:'#e8cdbd',butter:'#fffad2',clay:'#d4a6a4',blush:'#e1b6bc',mist:'#b5dcf8',sage:'#b5e6d8',stone:'#cdd5e1'};
 
 // ---- the shader ------------------------------------------------------------------------------------------------------------------
 const f3=(n:number)=>n.toFixed(4),v3=(a:readonly number[])=>`vec3(${a.map(f3).join(',')})`;
@@ -55,7 +55,7 @@ vec2 wPop=vec2(1.);
 #if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
 if(vWall.y>-5.){
  float hNight=smoothstep(.9,1.4,comicSun.b/max(comicSun.r,1e-4)),hDay=smoothstep(.8,1.15,comicSun.b)*(1.-hNight);
- if(vWall.y<85.)reflectedLight.directDiffuse*=mix(vec3(1.),${v3(LOOK.sunDay)},hDay);
+ if(vWall.y<85.){reflectedLight.directDiffuse*=mix(vec3(1.),${v3(LOOK.sunDay)},hDay);reflectedLight.indirectDiffuse*=mix(vec3(1.),${v3(LOOK.shadeDay)},hDay);}
  if(vWall.y>55.&&vWall.y<85.)wPop=mix(vec2(${f3(LOOK.pop[0])},${f3(LOOK.rich[0])}),vec2(${f3(LOOK.pop[1])},${f3(LOOK.rich[1])}),comicLit);
  else if(vWall.y<85.){
   float e=vWall.x,h=vWall.y,sn=1.;vec4 wa=vec4(.5),wb=wa;
@@ -65,7 +65,7 @@ if(vWall.y>-5.){
   float ao=max(1.-e*.25,0.),ft=exp(-max(h+(wa.r-.5)*.5,0.)*${f3(LOOK.footFall)}),p=smoothstep(.42,.58,wa.a);ao*=ao;
   vec3 wt=mix(${v3(LOOK.patchA)},${v3(LOOK.patchB)},p)*(1.-${f3(LOOK.rim)}*(1.-abs(p*2.-1.)))*(1.+(wb.r-.5)*${f3(LOOK.stroke)})*mix(vec3(1.),${v3(LOOK.foot)},ft);
   reflectedLight.directDiffuse*=wt*sn*(1.-${f3(LOOK.ledgeSun)}*ao);
-  reflectedLight.indirectDiffuse*=wt*mix(vec3(1.),${v3(LOOK.ledge)},ao)*mix(${v3(LOOK.low)},${v3(LOOK.high)},smoothstep(0.,6.,h))*mix(vec3(1.),${v3(LOOK.shadeDay)},hDay);
+  reflectedLight.indirectDiffuse*=wt*mix(vec3(1.),${v3(LOOK.ledge)},ao)*mix(${v3(LOOK.low)},${v3(LOOK.high)},smoothstep(0.,6.,h));
   wPop=mix(vec2(${f3(LOOK.pop[0])},${f3(LOOK.rich[0])}),vec2(${f3(LOOK.pop[1])},${f3(LOOK.rich[1])}),comicLit*sn);
  }else{
   float t=vWall.y-${f3(GLASS_UV-WALL_UV)};vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix),gE=${hour('edge')};
@@ -87,7 +87,7 @@ export function patchWalls<M extends T.Material>(m:M):M{
  const previous=m.onBeforeCompile,previousKey=m.customProgramCacheKey.bind(m);
  m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);s.uniforms.uWallTile=tile();s.uniforms.uWallGrain=GROUND_DETAIL;
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec4 vWall;')
-   .replace('#include <begin_vertex>',`#include <begin_vertex>\nvWall=vec4(uv.y>${f3(WALL_NIGHT_UV-5)}?9.:uv.x,uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:-99.,position.x-position.z,position.y);`);
+   .replace('#include <begin_vertex>',`#include <begin_vertex>\nvWall=vec4(uv.y>500.?9.:uv.x,uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(WALL_OWN_UV-5)}&&uv.y<${f3(WALL_OWN_UV+90)}?uv.y-${f3(WALL_OWN_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:-99.,position.x-position.z,position.y);`);
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vWall;uniform sampler2D uWallTile;uniform float uWallGrain;').replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+FRAG())
    .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\ngl_FragColor.rgb=max(mix(vec3(dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722))),gl_FragColor.rgb,wPop.y),0.)*wPop.x;');};
  m.customProgramCacheKey=()=>previousKey()+'|walls-1';return m;
@@ -174,12 +174,16 @@ export const PLACES:readonly Place[]=[
 ];
 /** Paints of those builders that stood in the paths' own tan: the tone they wear with the walls' light on, by building. */
 export const RETONE:Record<string,Record<string,string>>={
- '*':{'eddfbb':'#f6eee2','d2bc94':'#e9dcd0'},garage:{'d6b58a':'#ece2d8'},'ROOFTOP KNOCKOUT':{'d6b58a':'sand'},'HALF-TIME CAFÉ':{'d6b58a':'clay'}};
+ '*':{'eddfbb':'#f6eee2','d2bc94':'#e9dcd0'},garage:{'d6b58a':'#ece2d8'},hut:{'d6b58a':'#ecd6bb','e2c69a':'#f0dcc0'},'ROOFTOP KNOCKOUT':{'d6b58a':'sand'},'HALF-TIME CAFÉ':{'d6b58a':'clay'}};
+/** The Summit's huts are baked into the hill's own prop pieces (summitIsleWorld.ts): their walls take the light paint, no marks. */
+export const SUMMIT_HUT:Record<string,string>={'#e7cfa4':'#f4e2cb','#d6b58a':'#ecd2b6','#e2c69a':'#f1dcc2','#cdb48c':'#e9d6bd'};
 /** Paints that are panes in those builders. */
-const PANES=new Set(['365b56','3d625c','274c48','284e50','3e5f73','759f98','3f6670','335660','5f8794']);
+const PANES=new Set(['365b56','3d625c','274c48','284e50','3e5f73','759f98','3f6670','335660','5f8794','87b1ad']);
 const tone=(v:string)=>TONES[v]??v;
 /** The wall paint a landmark's painted shades must match (its own box, retoned). */
 export const DRESS_WALL:Record<string,string>={'KONBINI':'#eee9d8','CORAL CAY KONBINI':'#f1ecdd','KIT SHOP':'#f4f2ed','HISTORY MUSEUM':'#f2efe8','HISTORY MUSEUM WEST WING':'#f2efe8','ROOFTOP KNOCKOUT':'sand','HALF-TIME CAFÉ':'clay','HALF-TIME CAFÉ NORTH WING':'clay'};
+/** The thatched huts' round walls (thatchHut.ts), Coral Cay and the Summit. */
+const HUT_PAINT=new Set(['d6b58a','e2c69a']),hexOf=(o:T.Mesh)=>(o.material as T.MeshStandardMaterial).color.getHexString();
 const place=(x:number,z:number)=>PLACES.find(p=>Math.abs(x-p.x)<=p.w&&Math.abs(z-p.z)<=p.d);
 /** The marks of a piece nobody marked: tall pale walls, panes by their paint, pale trims. P, N: world positions and normals; t: the piece's own colours by corner (its paint times its tint). */
 function classify(geom:T.BufferGeometry,hex:string,t:Float32Array,at:Place|undefined):Float32Array|null{const P=geom.getAttribute('position'),N=geom.getAttribute('normal');if(!N)return null;
@@ -200,20 +204,22 @@ function classify(geom:T.BufferGeometry,hex:string,t:Float32Array,at:Place|undef
 export const BOWL={wall:'#d9d0bc',base:'#a2977f',trim:'#f1ebdd',glass:'#2f5d62',glassLight:'#9ccdd0',steel:'#dcd8cc',slab:'#d9d1bf',cream:'#f4efe2'} as const;
 const BOWL_TO:Partial<Record<keyof typeof BOWL,string>>={wall:'#eee4d6',slab:'#eee4d6',base:'#c9baa9',trim:'#f8f4ec',cream:'#f8f4ec',steel:'#ece7de'};
 let bowlDirs:{k:keyof typeof BOWL;d:number[];m:readonly number[]|null}[]|null=null;
-export function* bowlOutside(g:T.BufferGeometry,y0:number,outside:(x:number,z:number,nx:number,nz:number)=>boolean):Generator<void,number>{
+export function* bowlOutside(g:T.BufferGeometry,y0:number,outside:(x:number,z:number,nx:number,nz:number,deep:number)=>boolean):Generator<void,number>{
  const D=bowlDirs??=(Object.keys(BOWL) as (keyof typeof BOWL)[]).map(k=>{const c=rgb(BOWL[k]),l=Math.hypot(...c),to=BOWL_TO[k],q=to?rgb(to):null;return {k,d:c.map(v=>v/l),m:q?q.map((v,i)=>v/c[i]):null};});
  const P=g.getAttribute('position').array,N=g.getAttribute('normal').array,C=g.getAttribute('color').array as Float32Array,U=g.getAttribute('uv').array as Float32Array;let n=0;
- for(let t=0;t<P.length;t+=9){if(!(t%4500))yield;if(Math.abs(N[t+1])>.5)continue;const w=U[t/3*2+1];if(w<-1||w>2001||w>500&&w<1500)continue;
-  if(!outside((P[t]+P[t+3]+P[t+6])/3,(P[t+2]+P[t+5]+P[t+8])/3,N[t],N[t+2]))continue;
+ for(let t=0;t<P.length;t+=9){if(!(t%4500))yield;if(Math.abs(N[t+1])>.5)continue;const w=U[t/3*2+1],own=w>500&&w<1500;if(w<-1||w>2001)continue;
+  if(!outside((P[t]+P[t+3]+P[t+6])/3,(P[t+2]+P[t+5]+P[t+8])/3,N[t],N[t+2],own?2:.2))continue;/* own: the back wall of an open bay, two metres in, lit with the ring at night */
   const l=Math.hypot(C[t],C[t+1],C[t+2])||1,q=D.find(q=>Math.abs(q.d[0]-C[t]/l)+Math.abs(q.d[1]-C[t+1]/l)+Math.abs(q.d[2]-C[t+2]/l)<.02);if(!q)continue;
-  const glass=q.k==='glass'||q.k==='glassLight',top=glass?Math.max(P[t+1],P[t+4],P[t+7]):0;n++;
-  for(let v=t/3;v<t/3+3;v++){const y=P[v*3+1],lit=U[v*2+1]>1500;U[v*2+1]=glass?(lit?GLASS_NIGHT_UV:GLASS_UV)+Math.min(9,top-y):(lit?WALL_NIGHT_UV:WALL_UV)+Math.max(0,y-y0);if(!lit)U[v*2]=glass?0:9;if(q.m)for(let k=0;k<3;k++)C[v*3+k]*=q.m[k];}}
+  const glass=q.k==='glass'||q.k==='glassLight';if(glass&&own)continue;const top=glass?Math.max(P[t+1],P[t+4],P[t+7]):0;n++;
+  for(let v=t/3;v<t/3+3;v++){const y=P[v*3+1],f=U[v*2+1],lit=f>1500;U[v*2+1]=glass?(lit?GLASS_NIGHT_UV:GLASS_UV)+Math.min(9,top-y):(lit?WALL_NIGHT_UV:f>500?WALL_OWN_UV:WALL_UV)+Math.max(0,y-y0);if(f<500)U[v*2]=glass?0:9;if(q.m)for(let k=0;k<3;k++)C[v*3+k]*=q.m[k];}}
  return n;}
 /** The last step of a painted piece (world.ts finishPiece): its marks go into the uv slot, and the old foot-to-4-m ramp in its corner colours comes out again (the shader's foot is the wall's foot now). */
 export function finishWall(geom:T.BufferGeometry,colors:Float32Array,object:T.Mesh,home?:string){let W=object.geometry.userData.wall as Float32Array|null|undefined;
  const uv=geom.getAttribute('uv'),P=geom.getAttribute('position');geom.computeBoundingBox();const b=geom.boundingBox!,gy=b.min.y;
- if(!W){const cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2,at=home?undefined:place(cx,cz),id=home??at?.id;if(!id||object.userData.machineGlow||object.userData.clothAt||object.userData.cloth||object.userData.swayRock||uv.getY(0)<-500)return;
-  const c=(object.material as T.MeshStandardMaterial).color,hex=c.getHexString(),to=RETONE[id]?.[hex]??RETONE['*'][hex],tint=object.userData.vertexTint as Float32Array|undefined,t=new Float32Array(P.count*3),q=to?rgb(tone(to)):[c.r,c.g,c.b];
+ if(!W){const cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2,H=b.max.y-gy,hut=!home&&HUT_PAINT.has(hexOf(object))&&H>2.4&&H<3.4&&b.max.x-b.min.x>4&&b.max.x-b.min.x<6?{id:'hut',x:0,z:0,w:0,d:0,L:1.1}:undefined,at=home?undefined:place(cx,cz)??hut,
+  id=home??at?.id??(hexOf(object) in RETONE['*']&&(H>=1.6||gy>1.8)?'*':undefined);if(!id||object.userData.clothAt||object.userData.cloth||object.userData.swayRock||uv.getY(0)<-500)return;
+  const c=(object.material as T.MeshStandardMaterial).color,hex=hexOf(object),to=RETONE[id]?.[hex]??RETONE['*'][hex],tint=object.userData.vertexTint as Float32Array|undefined,t=new Float32Array(P.count*3),q=to?rgb(tone(to)):[c.r,c.g,c.b];
   if(to)for(let i=0;i<colors.length;i+=3){colors[i]*=q[0]/c.r;colors[i+1]*=q[1]/c.g;colors[i+2]*=q[2]/c.b;}
   for(let i=0;i<t.length;i++)t[i]=q[i%3]*(tint&&tint.length===t.length?tint[i]:1);W=classify(geom,hex,t,at);if(!W)return;}
- for(let i=0;i<uv.count;i++){const y=W[i*2+1];if(!y)continue;uv.setXY(i,W[i*2],y);if(y>=WALL_UV-5&&y<PAINT_UV-5){const u=Math.min(1,(P.getY(i)-gy)*.25),f=.68+.32*u*u*(3-2*u);for(let k=0;k<3;k++)colors[i*3+k]/=f;}}}
+ for(let i=0;i<uv.count;i++){const y=W[i*2+1],o=uv.getY(i);if(!y)continue;
+  if(o>500&&y<500){/* it glows at night: both in one mark (a pale board that glows in its own colour is a sign's board: it stays the colour of the sign's plate) */const glass=y>=GLASS_UV-1,k=o>2500||o<1500&&(glass||y===PAINT_UV)?0:o>1500?glass?GLASS_NIGHT_UV-GLASS_UV:WALL_NIGHT_UV-WALL_UV:WALL_OWN_UV-WALL_UV;if(!k)continue;uv.setY(i,y+k);}else uv.setXY(i,W[i*2],y);if(y>=WALL_UV-5&&y<PAINT_UV-5){const u=Math.min(1,(P.getY(i)-gy)*.25),f=.68+.32*u*u*(3-2*u);for(let k=0;k<3;k++)colors[i*3+k]/=f;}}}
