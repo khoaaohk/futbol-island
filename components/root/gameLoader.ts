@@ -10,6 +10,7 @@ import {lagOn} from '@/lib/lagSwitches';
 import {surfEnter,surfWanted} from '@/lib/surf/islandSwitch';
 import {seaSurfEnter,seaSurfWanted} from '@/lib/graphics/seaSurf';
 import {reefEnter} from '@/lib/town/water/reefSwitch';
+import {wallsEnter} from '@/lib/town/walls.web';
 
 // Dec 5 2026: the game's lazy chunks stay on the deployment that served this page (Vercel Skew Protection, lib/gameDeployPin.ts).
 pinGameChunks();
@@ -49,7 +50,7 @@ export function loadGameModule(idle=false):Promise<GameModule|null>{
   /* island-sea-2 (Dec 23 2026): the old sea's shore text is fetched only with lag_islandsea off, BEFORE the island is built (lib/graphics/oldStrip.web.ts) */
   const math=lagOn('islandsea')?math1:(math1??Promise.resolve()).then(()=>import('@/lib/graphics/oldStrip.web')).then(m=>m.loadOldStrip());
   /* surf + sea_surf (on since Dec 24 2026): the surf sea's numbers and the ocean's shader text, before the island's modules read them; side by side, not one after the other */
-  const q=location.search,surf=surfWanted(q)&&surfEnter(),mathW=surf||seaSurfWanted(q)?(math??Promise.resolve()).then(()=>Promise.all<unknown>([surf,...(seaSurfWanted(q)?[seaSurfEnter(),reefEnter()]:[])])):math;
+  const q=location.search,surf=surfWanted(q)&&surfEnter(),walls=lagOn('walls')&&wallsEnter(),mathW=surf||walls||seaSurfWanted(q)?(math??Promise.resolve()).then(()=>Promise.all<unknown>([surf,walls,...(seaSurfWanted(q)?[seaSurfEnter(),reefEnter()]:[])])):math;
   const staged=idle&&stagesOn()?(mathW??Promise.resolve()).then(()=>import('./gameStages')).then(S=>S.runGameStages(p=>{promote=p;})).catch(()=>{/* './Game' below loads it all */}).finally(()=>{promote=null;}):null;
   promise=(staged?staged.then(()=>import('./Game')):mathW?mathW.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');logChunkWaves();loaded=m;for(const f of loadedFns.splice(0))try{f();}catch{}return m;},()=>{done();promise=null;return null;});}
  return promise;

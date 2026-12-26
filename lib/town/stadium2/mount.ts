@@ -46,7 +46,7 @@ import {S2_STANDS_SEATS} from './standsSeats';
 /** stadium-stands: the walkable stands + the seat table go live with the mounted bowl (first-frame readers: rooftopTravel.ts, stadiumSeats.ts). */
 export function installStands(){S2RT.walk=S2_STANDS_WALK;S2RT.seats=S2_STANDS_SEATS;}
 import {STADIUM_NIGHT,S2_PITCH_ON} from '../stadiumNight';
-import {S2N,r2} from './night';import {s2NightUV,s2FillIndoorUV} from './nightPaint';// N1 night core
+import {WALLS} from '../walls';import {S2N,r2} from './night';import {s2NightUV,s2FillIndoorUV} from './nightPaint';// N1 night core
 import {parkStadium2Cast,s2DeckNpcNoShadow} from './cast';
 import {s2SkyboxSeat} from './skybox';
 export {installStadium2Flight,parkStadium2Cast};
@@ -150,6 +150,8 @@ export type Stadium2Mount={meshes:T.Mesh[];labels:T.Mesh|null;/** the MLS GO Sta
 
 /** Build the meshes. `paintMaterial`: one of the island's shared vertex-colour paints (world.ts passes it). */
 type MountOpts={paintMaterial:T.Material;platform:boolean;textures?:T.Texture[];materials?:T.Material[];gateSign?:T.Material|null};
+/** A face of the outer wall that looks away from the pitch (the rim walk's inner parapet does too, but stands inside). */
+const s2Outside=(x:number,z:number,nx:number,nz:number,deep:number)=>{const c=s2Params().centre;return nx*(x-c.x)+nz*(z-c.z)>0&&!inS2Bowl(x,z,deep);};
 export function mountStadium2(o:MountOpts):Stadium2Mount{const g=mountStadium2__steps(o);for(;;){const r=g.next();if(r.done)return r.value;}}
 /** week-W2 O1: the same build as a generator (yields between pieces): s2World drains it in idle slices after the first frame (S2_DEFER);
  *  mountStadium2 drains it in one go (Node tests, the bake, a near start). The output is identical: only the yields were added. */
@@ -166,11 +168,11 @@ export function* mountStadium2__steps(o:MountOpts):Generator<void,Stadium2Mount,
  const meshes:T.Mesh[]=[],tri:Record<string,number>={},near:Record<string,number>={};
  for(const gid of groups){const mine=parts.filter(p=>p.group===gid),order=[...mine.filter(p=>!p.far),...mine.filter(p=>p.far)];if(!order.length)continue;
   const geos:T.BufferGeometry[]=[];for(const p of order){geos.push(pieceGeometry(p));yield;/* w2b: a boundary every piece (the slicer packs pieces up to its budget) */}const nearVerts=geos.slice(0,mine.filter(p=>!p.far).length).reduce((s,g)=>s+g.getAttribute('position').count,0);
-  const merged=mergeGeometries(geos)!;for(const g of geos)g.dispose();merged.computeBoundingSphere();merged.computeBoundingBox();
+  const merged=mergeGeometries(geos)!;for(const g of geos)g.dispose();merged.computeBoundingSphere();merged.computeBoundingBox();if(WALLS.m)yield* WALLS.m.bowlOutside(merged,P.baseY,s2Outside);/* Dec 25 2026: the bowl's outer walls and glass in the walls' light (wallArt.ts; marks only) */
   const mesh=new T.Mesh(merged,o.paintMaterial);mesh.name='stadium2-'+gid;mesh.castShadow=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.updateMatrix();/* F4: no live shadows from the stadium (its shading is baked in the vertex colours). stadium-decks: this statement and the s2Group tag below sat inside `//` comments, so the camera drop-out, the inner set's outside cull and the LOD never found their meshes */
   mesh.userData.skipRoofObstacle=true;mesh.userData.ownDraw=true;mesh.userData.s2Near=nearVerts;mesh.userData.s2All=merged.getAttribute('position').count;mesh.userData.s2Group=gid;/* M1: counts cached (the arrays are freed after upload: geometryCopies.ts) */
   tri[gid]=merged.getAttribute('position').count/3;near[gid]=nearVerts/3;meshes.push(mesh);yield;}
- {const e=yield* buildEntrances__steps(T,o.paintMaterial);if(e){{const eg=e.geometry,ua=eg.getAttribute('uv');if(ua)s2FillIndoorUV(eg.getAttribute('position').array as Float32Array,eg.getAttribute('normal').array as Float32Array,ua.array as Float32Array);}/* N1: its unmarked indoor faces (ring slabs, passage walls) lit with the ring */meshes.push(e);tri.entrances=e.geometry.getAttribute('position').count/3;near.entrances=tri.entrances;}}// stadium-entrances: the ways in read as ways in (entrances.ts; the same paint, +1 draw)
+ {const e=yield* buildEntrances__steps(T,o.paintMaterial);if(e){{const eg=e.geometry,ua=eg.getAttribute('uv');if(ua)s2FillIndoorUV(eg.getAttribute('position').array as Float32Array,eg.getAttribute('normal').array as Float32Array,ua.array as Float32Array);}/* N1: its unmarked indoor faces (ring slabs, passage walls) lit with the ring */if(WALLS.m)yield* WALLS.m.bowlOutside(e.geometry,P.baseY,s2Outside);meshes.push(e);tri.entrances=e.geometry.getAttribute('position').count/3;near.entrances=tri.entrances;}}// stadium-entrances: the ways in read as ways in (entrances.ts; the same paint, +1 draw)
  yield;const labelMesh=buildLabels(labels,o.textures,o.materials);if(labelMesh)s2SignInFront(labelMesh);/* SIGN-FLICKER */yield;
  // "MLS GO Stadium" (stadium-fix1; shape3): the old gate sign's MATERIAL (its canvas = the MLS GO lock-up; on the pre-built path the
  // bake's role material, its map handed in from the live builder) on ONE quad that fills the facade frame (26 x 4.4 m). The old sign
