@@ -50,7 +50,7 @@ const HANG=.45;
 const RIDES:readonly Ride[]=Object.values(YOU).filter(r=>'by' in r),HULLS:Readonly<Record<string,Ride>>=YOU;
 /** How the great ones sway, as their programs have it (seaCreaturesKit.ts): the whale's fluke up and down, the whale shark's tail from side to side, the manta's wings. In: how far along its nose (and out to its side), its beat. */
 const sway1=(z:number,q:number)=>{const t=Math.max(0,2.2-z)/9.6;return .85*(.03+.92*t*t)*Math.sin(q+z*.5)+.0425*Math.sin(q+1.5);},sway2=(z:number,q:number)=>{const t=Math.max(0,2.6-z)/9.6;return -(.85*(.06+1.02*t*t)*Math.sin(q+z*.62)+.0425*Math.sin(q+1.4));},sway3=(x:number,z:number,q:number)=>{const s=Math.abs(x),u=clamp((s-.25)/2.05,0,1),w=u*u*(3-2*u);return .7*w*w*Math.sin(q-s*.75+z*.45)+.1*w;};
-/** So close to its body (m) a fin that would press you against it does not count. */
+/** So close to its body (m) you are caught between it and a fin. */
 const WEDGE=.3;
 const NEAR=24,ST=31,COL=13,LINES=9,LN=8,clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
 /** A draw whose rows of places are read as they are. */
@@ -75,18 +75,22 @@ export function createBumps(o:BumpHost){
   if(k>0){const a=HULLS[H.hull??'sub']??YOU.sub;l+=(a.l-l)*k;w+=(a.w-w)*k;r+=(a.r-r)*k;back+=(a.back-back)*k;up+=(a.up-up)*k;m+=(a.m-m)*k;tip-=tip*k;}
   const o_=k>.5?H:S,yaw=o_.yaw??S.yaw,nose=o_.pitch??S.pitch,roll=o_.roll??S.roll,p=nose+(1.45-nose)*(1-f)*(1-k),c=Math.cos(p),e=Math.sin(p),s=Math.sin(yaw),d=Math.cos(yaw),C=Math.cos(nose),R=Math.cos(roll);
   Y[0]=s*c*l;Y[1]=e*l;Y[2]=d*c*l;Y[9]=d*R*w;Y[10]=-Math.sin(roll)*w;Y[11]=-s*R*w;Y[12]=-s*c*back;Y[13]=up-e*back;Y[14]=-d*c*back;Y[15]=tip;Y[16]=l*l;Y[17]=w*w;Y[3]=r;Y[4]=m;Y[5]=r+Math.sqrt(l*l+w*w)+Math.sqrt(back*back+up*up);Y[6]=s*C;Y[7]=Math.sin(nose);Y[8]=d*C;};
- /** A look to and fro: 0..2 a point of its body, 3..5 the nearest of yours, 6 and 7 where on your plate that is, 8..10 your middle seen from its. */
- const Q=new Float64Array(11),/** Your point nearest to Q 0..2, or (k over 0) a bit beyond it, the way it is moving: so it is found in a few looks. */mine=(V:Float64Array,k:number)=>{const x=Q[0]-Q[8],y=Q[1]-Q[9],z=Q[2]-Q[10],hh=V[16],ww=V[17],tip=V[15];let s=hh>0?(x*V[0]+y*V[1]+z*V[2])/hh:0,u=ww>0?(x*V[9]+y*V[10]+z*V[11])/ww:0;const a=s<0?-s:s,b=u<0?-u:u;
+ /** A look to and fro: 0..2 a point of its body, 3..5 the nearest of yours, 6 and 7 where on your plate that is, 8..10 your middle seen from its, 11 how round it is there. */
+ const Q=new Float64Array(12),/** Your point nearest to Q 0..2, or (k over 0) a bit beyond it, the way it is moving: so it is found in a few looks. */mine=(V:Float64Array,k:number)=>{const x=Q[0]-Q[8],y=Q[1]-Q[9],z=Q[2]-Q[10],hh=V[16],ww=V[17],tip=V[15];let s=hh>0?(x*V[0]+y*V[1]+z*V[2])/hh:0,u=ww>0?(x*V[9]+y*V[10]+z*V[11])/ww:0;const a=s<0?-s:s,b=u<0?-u:u;
   if(a>1-tip*(b<1?b:1)){/* over its slanting edge */let v=ww>0?(ww*b-hh*tip*(a-1))/(ww+hh*tip*tip):0;v=v<0?0:v>1?1:v;const e=1-tip*v;s=s<0?-e:e;u=u<0?-v:v;}else if(b>1)u=u<0?-1:1;
   const f=k/(k+3),S_=s+f*(s-Q[6]),U_=u+f*(u-Q[7]);Q[6]=s;Q[7]=u;Q[3]=Q[8]+V[0]*S_+V[9]*U_;Q[4]=Q[9]+V[1]*S_+V[10]*U_;Q[5]=Q[10]+V[2]*S_+V[11]*U_;},
  LOOKS=8;
+ /** The point of its core nearest to Q 3..5. */
+ const core=(b:number)=>{const x=Q[3],y=Q[4],z=Q[5],l=B[b+12],w=B[b+13],h=B[b+14];let a=x*B[b+9]+y*B[b+10]+z*B[b+11],e=x*B[b+3]+y*B[b+4]+z*B[b+5],f=x*B[b+6]+y*B[b+7]+z*B[b+8];a=a<-l?-l:a>l?l:a;e=e<-w?-w:e>w?w:e;f=f<-h?-h:f>h?h:f;Q[11]=B[b+15]*(a<0&&l>0?1+(1-B[b+26])*a/l:1);Q[0]=B[b+9]*a+B[b+3]*e+B[b+6]*f;Q[1]=B[b+10]*a+B[b+4]*e+B[b+7]*f;Q[2]=B[b+11]*a+B[b+5]*e+B[b+8]*f;};
  /** From the body of the j-th to V (you, or a ball), whose point is at N[0..2]: the way in 3..5 (unit), how far in 6 (its skin to V's core), where on its skin in 10..12. It is made of convex pieces: the nearest points of two such are found by looking to and fro. */
- const between=(j:number,V:Float64Array)=>{const b=j*ST,l=B[b+12],w=B[b+13],h=B[b+14];let best=1e9,bx=0,by=0,bz=0,bd=0,br=0,px=0,py=0,pz=0;Q[8]=N[0]+V[12]-B[b];Q[9]=N[1]+V[13]-B[b+1];Q[10]=N[2]+V[14]-B[b+2];
-  for(let g=-1;g<B[b+27];g++){let r=0;Q[3]=Q[8];Q[4]=Q[9];Q[5]=Q[10];Q[6]=Q[7]=0;const p=(j*LINES+g)*LN;for(let i=0;i<=LOOKS;i++){const x=Q[3],y=Q[4],z=Q[5];
-    if(g<0){let a=x*B[b+9]+y*B[b+10]+z*B[b+11],e=x*B[b+3]+y*B[b+4]+z*B[b+5],f=x*B[b+6]+y*B[b+7]+z*B[b+8];a=a<-l?-l:a>l?l:a;e=e<-w?-w:e>w?w:e;f=f<-h?-h:f>h?h:f;r=B[b+15]*(a<0&&l>0?1+(1-B[b+26])*a/l:1);Q[0]=B[b+9]*a+B[b+3]*e+B[b+6]*f;Q[1]=B[b+10]*a+B[b+4]*e+B[b+7]*f;Q[2]=B[b+11]*a+B[b+5]*e+B[b+8]*f;}
-    else{let a=((x-L[p])*L[p+3]+(y-L[p+1])*L[p+4]+(z-L[p+2])*L[p+5])*L[p+7];a=a<0?0:a>1?1:a;r=L[p+6];Q[0]=L[p]+L[p+3]*a;Q[1]=L[p+1]+L[p+4]*a;Q[2]=L[p+2]+L[p+5]*a;}
-    if(i<LOOKS){const s=Q[6],u=Q[7];mine(V,i<LOOKS-1?i:0);const c=Q[6]-s,e=Q[7]-u;if(c<.004&&c>-.004&&e<.004&&e>-.004&&i<LOOKS-1)i=LOOKS-1;/* there: once more its side, and done */}}
-   const dx=Q[3]-Q[0],dy=Q[4]-Q[1],dz=Q[5]-Q[2],d=Math.sqrt(dx*dx+dy*dy+dz*dz);/* you are between its body and a flipper that holds you against it: the flipper gives way (it bends, `YOU_THERE`), so that nobody is caught */if(g>=0&&best-V[3]<WEDGE&&bd>1e-3&&d>1e-3&&(dx*bx+dy*by+dz*bz)/(d*bd)<-.2)continue;if(d-r<best){best=d-r;bx=dx;by=dy;bz=dz;bd=d;br=r;px=Q[0];py=Q[1];pz=Q[2];}}
+ const between=(j:number,V:Float64Array)=>{const b=j*ST;let best=1e9,bx=0,by=0,bz=0,bd=0,br=0,px=0,py=0,pz=0;Q[8]=N[0]+V[12]-B[b];Q[9]=N[1]+V[13]-B[b+1];Q[10]=N[2]+V[14]-B[b+2];
+  for(let g=-1;g<B[b+27];g++){Q[3]=Q[8];Q[4]=Q[9];Q[5]=Q[10];Q[6]=Q[7]=0;const p=(j*LINES+g)*LN;
+   /* one that is thinner to its tail, and you beside it: begin where it is thickest for you, at your middle or one of your ends */if(g<0&&B[b+26]<1&&V[16]>0){let least=1e9,at=0;for(let s=-1;s<2;s++){Q[3]=Q[8]+V[0]*s;Q[4]=Q[9]+V[1]*s;Q[5]=Q[10]+V[2]*s;core(b);const x=Q[3]-Q[0],y=Q[4]-Q[1],z=Q[5]-Q[2],d=Math.sqrt(x*x+y*y+z*z)-Q[11];if(d<least){least=d;at=s;}}Q[6]=at;Q[3]=Q[8]+V[0]*at;Q[4]=Q[9]+V[1]*at;Q[5]=Q[10]+V[2]*at;}
+   let low=1e9;for(let i=0;i<=LOOKS;i++){if(g<0)core(b);else{let a=((Q[3]-L[p])*L[p+3]+(Q[4]-L[p+1])*L[p+4]+(Q[5]-L[p+2])*L[p+5])*L[p+7];a=a<0?0:a>1?1:a;Q[11]=L[p+6];Q[0]=L[p]+L[p+3]*a;Q[1]=L[p+1]+L[p+4]*a;Q[2]=L[p+2]+L[p+5]*a;}
+    let dx=Q[3]-Q[0],dy=Q[4]-Q[1],dz=Q[5]-Q[2],d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(g<0?d-Q[11]<low:i===LOOKS){
+     /* a fin that would press you back against its body (you came in under it): out to the side of the fin instead, so that nobody is caught between the two */if(g>=0&&bd>1e-3&&d-Q[11]<V[3]&&best-V[3]<WEDGE&&(dx*bx+dy*by+dz*bz)<-.1*d*bd){const ex=L[p+3],ey=L[p+4],ez=L[p+5],long=Math.sqrt(ex*ex+ey*ey+ez*ez)||1;let X=(by*ez-bz*ey)/(bd*long),Y1=(bz*ex-bx*ez)/(bd*long),Z=(bx*ey-by*ex)/(bd*long),l=Math.sqrt(X*X+Y1*Y1+Z*Z);if(l<.35){X=B[b+9];Y1=B[b+10];Z=B[b+11];l=1;}X/=l;Y1/=l;Z/=l;let t=dx*X+dy*Y1+dz*Z;if(t<.02&&t>-.02)t=((Q[8]-Q[0])*X+(Q[9]-Q[1])*Y1+(Q[10]-Q[2])*Z<0?-1:1)*.02;/* the deeper, the further aside */low=V[3]-2.5*(V[3]-d+Q[11]);dx=X*t;dy=Y1*t;dz=Z*t;d=t<0?-t:t;}else low=d-Q[11];
+     if(low<best){best=low;bx=dx;by=dy;bz=dz;bd=d;br=Q[11];px=Q[0];py=Q[1];pz=Q[2];}}
+    if(i<LOOKS){const s=Q[6],u=Q[7];mine(V,i<LOOKS-1?i:0);const c=Q[6]-s,e=Q[7]-u;if(c<.004&&c>-.004&&e<.004&&e>-.004&&i<LOOKS-1)i=LOOKS-1;/* there: once more its side, and done */}}}
   if(bd>1e-3){N[3]=bx/bd;N[4]=by/bd;N[5]=bz/bd;}else{/* through its middle: back the way you came */N[3]=-V[6];N[4]=-V[7];N[5]=-V[8];}N[6]=best;N[10]=B[b]+px+N[3]*br;N[11]=B[b+1]+py+N[4]*br;N[12]=B[b+2]+pz+N[5]*br;};
  /** The j-th begins to move, if it does not yet. */
  const stir=(j:number)=>{const K=KN[j]!,r=B[j*ST+21],i=r/ROW;if(!K.live[i]){K.live[i]=1;K.row[r+10]=time.value;}};
@@ -126,7 +130,7 @@ export function createBumps(o:BumpHost){
  const span=new Float64Array(1),touch=()=>{const dt=span[0],t=time.value,ease=1-Math.exp(-dt*14),slow=1-Math.exp(-dt*11);let any=false;
   for(let j=0;j<n;j++){const b=j*ST,x=N[0]-B[b],y=N[1]-B[b+1],z=N[2]-B[b+2],far=B[b+20]+Y[5];if(x*x+y*y+z*z>far*far)continue;between(j,Y);const deep=Y[3]-N[6];if(deep<=0)continue;
    const K=KN[j]!,R=K.row,r=B[b+21],solid=B[b+22]>0,nx=N[3],ny=N[4],nz=N[5],w=!solid?0:K.way.fixed?1:B[b+16]/(B[b+16]+Y[4]),hard=deep>SKIN?deep-SKIN:0,k=hard+(deep-hard)*ease;
-   if(solid){any=true;MEET[5]=1;N[0]+=nx*k*w;N[1]+=ny*k*(K.way.floor?1:w);N[2]+=nz*k*w;}yields(j,true);if(w<1&&!K.way.fixed){const u=-(N[7]*nx+N[8]*ny+N[9]*nz);away[0]=k*(1-w)/(u>.5?u:.5);shove(j);}
+   if(hard>.01)any=true;if(solid){MEET[5]=1;N[0]+=nx*k*w;N[1]+=ny*k*(K.way.floor?1:w);N[2]+=nz*k*w;}yields(j,true);if(w<1&&!K.way.fixed){const u=-(N[7]*nx+N[8]*ny+N[9]*nz);away[0]=k*(1-w)/(u>.5?u:.5);shove(j);}
    const c=-((MEET[1]-B[b+17])*nx+(MEET[2]-B[b+18])*ny+(MEET[3]-B[b+19])*nz);const into=-(Y[6]*nx+Y[7]*ny+Y[8]*nz)*(solid?B[b+16]/(B[b+16]+Y[4]):0);let take=into*slow;/* what drives you into it runs out while you touch; a blow takes most of it at once */
    if(c>.25&&t-R[r+11]>.3){take=Math.min(.85,into*BOUNCE.take*(t-R[r+6]<REST?BOUNCE.again:Math.min(1,c/2)));away[0]=c;strike(j);}if(c>0&&solid&&take>MEET[4])MEET[4]=take;R[r+11]=t;}return any;};
  return{all,/** The near ones and you, as numbers (tests, the wakes). */B,ST,Y,L,LINES,LN,/** What `sweep` found. */HIT,get near(){return n;},
@@ -148,7 +152,7 @@ export function createBumps(o:BumpHost){
   /** How far your skin is from the nearest body if you stood at p (m, minus = pressed in): tests. */
   nearest(p:{x:number;y:number;z:number}){let g=9;N[0]=p.x;N[1]=p.y;N[2]=p.z;for(let j=0;j<n;j++){between(j,Y);if(N[6]-Y[3]<g)g=N[6]-Y[3];}return g;},
   /** One small step of yours, however long it is: along it, out of whoever is in the way. Writes p, and MEET. */
-  meet(p:{x:number;y:number;z:number}){if(!n)return;/* in this same picture they will swim on: you keep clear of where they will be then */if(fresh){fresh=false;/* turned since then */you();const on=clamp(time.value-was[3],0,.1);for(let j=0;j<n;j++){const b=j*ST;for(let i=0;i<3;i++)B[b+i]+=B[b+17+i]*on;}}const dt=MEET[0],x=MEET[1]*dt,y=MEET[2]*dt,z=MEET[3]*dt,way=Math.sqrt(x*x+y*y+z*z),steps=way>.2?Math.min(16,Math.ceil(way/.2)):1,X=x/steps,Y_=y/steps,Z=z/steps;N[0]=p.x-x;N[1]=p.y-y;N[2]=p.z-z;for(let k=0;k<steps;k++){N[0]+=X;N[1]+=Y_;N[2]+=Z;span[0]=dt/steps;if(touch()){span[0]=0;touch();}}p.x=N[0];p.y=N[1];p.z=N[2];},
+  meet(p:{x:number;y:number;z:number}){if(!n)return;/* in this same picture they will swim on: you keep clear of where they will be then */if(fresh){fresh=false;/* turned since then */you();const on=clamp(time.value-was[3],0,.1);for(let j=0;j<n;j++){const b=j*ST;for(let i=0;i<3;i++)B[b+i]+=B[b+17+i]*on;}}const dt=MEET[0],x=MEET[1]*dt,y=MEET[2]*dt,z=MEET[3]*dt,way=Math.sqrt(x*x+y*y+z*z),steps=way>.2?Math.min(16,Math.ceil(way/.2)):1,X=x/steps,Y_=y/steps,Z=z/steps;N[0]=p.x-x;N[1]=p.y-y;N[2]=p.z-z;for(let k=0;k<steps;k++){N[0]+=X;N[1]+=Y_;N[2]+=Z;span[0]=dt/steps;/* out of one into the next: a few times over */for(let g=0;g<4&&touch();g++)span[0]=0;}p.x=N[0];p.y=N[1];p.z=N[2];},
   /** After your whole step: whoever still holds you (the wall, the floor or the water line was stronger) gives way. */
   held(){if(!n)return;N[0]=S.x;N[1]=S.y;N[2]=S.z;for(let j=0;j<n;j++){const b=j*ST,K=KN[j]!;if(!B[b+22]||K.way.fixed)continue;between(j,Y);const lack=Y[3]-N[6]-SKIN*1.15;if(lack<=0)continue;
     if(K.way.floor){/* off to the side it goes, never into the sand */const l=Math.sqrt(N[3]*N[3]+N[5]*N[5]);if(l<.25){const e=N[3]*B[b+3]+N[5]*B[b+5]<0?-1:1;N[3]=B[b+3]*e;N[5]=B[b+5]*e;}}
