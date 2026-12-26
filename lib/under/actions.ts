@@ -6,7 +6,7 @@
 import type {Travel} from './drive';
 /** Three columns, two rows, every button always in its own place; a place without anything to do stays empty (owner, Dec 24 and 25 2026).
  *  Left: Up over Down (Q, Z), over them, beside the map: `second` (J), the sonar. Middle: the travel mode (R), on the very place of the island's ride button; under it,
- *  left of the shot: `third` (K: the turn, a leap, the submarine's ball), or `hand` (F) while something is in reach. Right: the map smaller or back (M), as on the island;
+ *  left of the shot: `third` (K: the turn, a leap, the submarine's ball), or `hand` (F) while something is in reach. Right: the map smaller or back, as on the island (M is the large map, there and here);
  *  under it `main` (Space), on the place of the island's Boost. With a mouse the map's button stands under the map, `second` over `main`. */
 export type Slot='main'|'second'|'third'|'hand';
 export type ActId='kick'|'roll'|'take'|'boost'|'ping'|'grab'|'fire'|'leap'|'hi';
