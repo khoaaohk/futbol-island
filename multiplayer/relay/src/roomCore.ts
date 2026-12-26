@@ -512,20 +512,25 @@ export class RoomCore {
     const posed: Member[] = [];
     this.members.forEach((m) => { if (m.pose) posed.push(m); });
     if (posed.length) {
-      const seg = new Map<number[], string>(), live = new Map<number[], string>(), balls = new Map<number[], string>(); // each entry's JSON text is built once (relay CPU)
-      const text = (d: Member, p: PoseBody): string => {
-        let t = seg.get(p);
-        if (t === undefined) { t = ',' + d.id + ',' + p.join(','); seg.set(p, t); }
+      // Each entry's JSON text is built once (relay CPU), under its member; the one for readers who do not know the grown sea, where it differs, under the held array.
+      const seg = new Map<object, string>(), live = new Map<object, string>(), balls = new Map<object, string>();
+      const told = (d: Member, sea: boolean): PoseBody => (sea ? d.pose : d.held) as PoseBody;
+      const text = (d: Member, sea: boolean): string => {
+        const p = told(d, sea), k = p === d.pose ? d : p;
+        let t = seg.get(k);
+        if (t === undefined) { t = ',' + d.id + ',' + p.join(','); seg.set(k, t); }
         return t;
       };
-      const liveText = (d: Member, p: PoseBody): string => {
-        let t = live.get(p);
-        if (t === undefined) { t = d.id + ',' + p.join(',') + ',' + Math.min(60000, Math.max(0, now - d.poseAt)); live.set(p, t); }
+      const liveText = (d: Member, sea: boolean): string => {
+        const p = told(d, sea), k = p === d.pose ? d : p;
+        let t = live.get(k);
+        if (t === undefined) { t = d.id + ',' + p.join(',') + ',' + Math.min(60000, Math.max(0, now - d.poseAt)); live.set(k, t); }
         return t;
       };
-      const ballText = (d: Member, b: number[]): string => {
-        let t = balls.get(b);
-        if (t === undefined) { t = d.id + ',' + b.join(',') + ',' + Math.min(60000, Math.max(0, now - d.ballAt)); balls.set(b, t); }
+      const ballText = (d: Member, sea: boolean): string => {
+        const b = (sea ? d.ball : d.ballHeld) as number[], k = b === d.ball ? d : b;
+        let t = balls.get(k);
+        if (t === undefined) { t = d.id + ',' + b.join(',') + ',' + Math.min(60000, Math.max(0, now - d.ballAt)); balls.set(k, t); }
         return t;
       };
       const exts = new Map<Member, string>();
@@ -538,7 +543,6 @@ export class RoomCore {
       this.members.forEach((r) => {
         if (!r.peer) return;
         const isLive = (r.caps & Cap.Live) !== 0, isAnim = isLive && (r.caps & Cap.Anim) !== 0, sea = (r.caps & Cap.Sea) !== 0;
-        const told = (d: Member): PoseBody => (sea ? d.pose : d.held) as PoseBody;
         if (isAnim) this.fastSet(r, posed); // pose v1.3: who r hears at once until the next step
         const list = half ? (isLive ? this.nearLive(r, posed) : []) : this.interest(r, posed, beacon);
         const bl = (r.caps & Cap.Ball) !== 0 ? this.ballInterest(r, posed) : [];
@@ -546,20 +550,20 @@ export class RoomCore {
         let body: string;
         if (isLive) {
           body = '[' + S.Live + ',' + now + ',[';
-          for (let i = 0; i < list.length; i++) body += (i ? ',' : '') + liveText(list[i], told(list[i]));
+          for (let i = 0; i < list.length; i++) body += (i ? ',' : '') + liveText(list[i], sea);
           body += '],[';
-          for (let i = 0; i < bl.length; i++) body += (i ? ',' : '') + ballText(bl[i], (sea ? bl[i].ball : bl[i].ballHeld) as number[]);
+          for (let i = 0; i < bl.length; i++) body += (i ? ',' : '') + ballText(bl[i], sea);
           if (isAnim) { // pose v1.3: the 5th slot, the tails of the entries that have one (a held friend's true speed is not that of the held spot: none)
             body += '],[';
             let k = 0;
-            for (let i = 0; i < list.length; i++) if (list[i].ext && told(list[i]) === list[i].pose) body += (k++ ? ',' : '') + extText(list[i]);
+            for (let i = 0; i < list.length; i++) if (list[i].ext && (sea || list[i].held === list[i].pose)) body += (k++ ? ',' : '') + extText(list[i]);
           }
           body += ']]';
         } else {
           if (!list.length) return;
           if (!sentAny) { this.tickNo++; sentAny = true; }
           body = '[' + S.Poses + ',' + this.tickNo;
-          for (const d of list) body += text(d, told(d));
+          for (const d of list) body += text(d, sea);
           body += ']';
         }
         for (const d of list) r.seen.set(d.id, d.poseNo);

@@ -9,7 +9,8 @@ const ROOT=path.join(__dirname,'..'),OLD='72a6b9bf5'/* the site and the relay's 
 
 /** What must turn this test red: [file, the right code, the fault]. */
 const FAULTS={
-  'the old client gets the true spot in the tick':['multiplayer/relay/src/roomCore.ts',"const told = (d: Member): PoseBody => (sea ? d.pose : d.held) as PoseBody;","const told = (d: Member): PoseBody => d.pose as PoseBody;"],
+  'the old client gets the true spot in the tick':['multiplayer/relay/src/roomCore.ts',"const told = (d: Member, sea: boolean): PoseBody => (sea ? d.pose : d.held) as PoseBody;","const told = (d: Member, sea: boolean): PoseBody => d.pose as PoseBody;"],
+  'a held friend keeps the tail of the true motion':['multiplayer/relay/src/roomCore.ts',"if (list[i].ext && (sea || list[i].held === list[i].pose)) body","if (list[i].ext) body"],
   'the old client gets the true spot at once (forwardNow)':['multiplayer/relay/src/roomCore.ts',"const text = (r.caps & Cap.Sea) !== 0 || d.held === d.pose ?","const text = d.held !== null ?"],
   'the roster of a newcomer holds the true spot':['multiplayer/relay/src/roomCore.ts',"const p = sea ? m.pose : m.held, pose","const p = m.pose, pose"],
   'a new client is never told the true spot of a still friend':['multiplayer/relay/src/roomCore.ts',"if (m.caps & Cap.Sea) this.trueSpots(m);",""],
@@ -26,6 +27,9 @@ const FAULTS={
   'a ping goes wide to an old relay':['lib/multiplayer/connection.ts',"const B = caps & Cap.Sea ? WORLD_BOUNDS : OLD_BOUNDS;","const B = WORLD_BOUNDS;"],
   'the island draws a deep friend at the bottom':['lib/multiplayer/townBridge.ts',"if (b[6] === Zone.Sea && b[1] < SEA_DEEP_Y) { b = b.slice() as PoseBody; b[1] = SEA_TOP_Y; }",""],
   'a door gets the depth of the dive before it':['lib/multiplayer/presence.ts',"y = Math.max(y, -2); }","}"],
+  'the sea reports nobody':['lib/under/isleRoom.ts',"friends?.sample();}","}"],
+  'the depth goes to a relay that does not know the sea':['lib/under/isleRoom.ts',"friends&&friends.caps&Cap.Sea?Math.min(0,S.y):0","Math.min(0,S.y)"],
+  'the depth stays behind when the sea is thrown away':['lib/under/isleRoom.ts',"if(body)body.position.y=SEA_LEVEL-1;}if(inside||css)","}if(inside||css)"],
   'nobody reports the swimmer while the island sleeps':['lib/multiplayer/connection.ts',"sample() { beforeBeat?.(); },","sample() {},"],
 };
 if(process.argv.includes('--faults')){
@@ -70,6 +74,14 @@ function relay(v,kind='party'){const L=tree(REV[v]),{RoomCore}=L('multiplayer/re
 function ear(v,on){const e={all:[],unread:[],longest:0,closed:null,send(text){e.longest=Math.max(e.longest,text.length);const m=proto[v].parseServer(text);if(m)e.all.push(m);else e.unread.push(text);on&&on(text);},close(c){e.closed=c;}};return e;}
 const OFFER='[47,131072]';/** An old client may throw away one kind of packet only: the offer of the bit it does not know (nobody else's news are in it). */
 const heardAll=(e,v,R)=>{const bad=e.unread.filter(x=>!(v==='old'&&R.v==='new'&&x===OFFER));assert.deepEqual(bad.slice(0,2),[],`${v} client on the ${R.v} relay had to drop ${bad.length} packets`);assert.equal(e.closed,null);};
+/** lib/under/isleRoom.ts of a version, its own text: what it does four times a second with the island's swimmer while you are below (`below`, up to the
+ *  soundings), and when the sea is thrown away from below (`dispose`). */
+function isle(rev){const f='lib/under/isleRoom.ts',key=(rev||'')+'#'+f;let fn=code.get(key);if(fn)return fn;let s=rev?git('show',rev+':'+f):fs.readFileSync(path.join(ROOT,f),'utf8');
+  if(!rev&&fault&&fault[0]===f){assert.equal(s.split(fault[1]).length,2,'the fault still finds its place in '+f);s=s.replace(fault[1],()=>fault[2]);}
+  const cut=(a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>0&&j>i&&s.indexOf(a,i+1)<0,f+': '+a);return s.slice(i,j+b.length);};
+  const src='exports.isle=({sea,body,world,friends,Cap,ORIGIN,SEA_LEVEL}:any)=>{let played=0,bare=true,phase="play",sent=0;const rest=()=>{};'+cut('const place=(x:number,z:number)=>{','sea.v.x=sea.v.z=0;};')+cut('function below(dt:number){','\n')+'}'
+    +'return{below,thrown(){const inside=true;'+(/if\(inside\)\{[^}]*\}/.exec(cut('function dispose(){','onGone();}'))?.[0]??'')+'}};};';
+  fn=vm.runInThisContext('(function(exports){'+ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText+'\n})');code.set(key,fn);return fn;}
 /** A player: that version's connection and island bridge. `me` is what the island knows of them (metres). */
 function player(v,R,nick){const e=ear(v,text=>ws&&ws.onmessage&&ws.onmessage({data:text}));let ws=null,drawn=new Map(),first=true;
   class WS{constructor(){this.readyState=0;ws=this;}send(text){R.take(e,text);}close(){this.readyState=3;}}
@@ -79,12 +91,12 @@ function player(v,R,nick){const e=ear(v,text=>ws&&ws.onmessage&&ws.onmessage({da
   const me={x:0,y:0,z:0,vx:0,vz:0,yaw:0,ride:'walk',swim:false,activity:-1,/** under water: where the big sea has you (null: on the island) */sea:null},camera={position:{x:0,y:0,z:0}};
   const run=bridge.createPartyRuntime({scene:{add(){},remove(){}},viewGate:{addUnitRoots(){}},phone:false,reducedMotion:()=>false,
     local:()=>bridge.partyLocal({x:me.x,z:me.z},{position:{y:me.y},rotation:{y:me.yaw}},{x:me.vx,z:me.vz},me.ride,me.swim,false,false,me.activity)});
-  let sent=0;const A={v,e,conn,run,me,L,get id(){return conn.partyId??run.you;},get drawn(){return drawn;},sees:B=>{const p=drawn.get(B.id);return p?{x:p.x,y:p.y,z:p.z,zone:p.zone,mode:p.mode,speed:p.speed}:null;},
-    /** One picture. Below water it is lib/under/isleRoom.ts that runs, and the island's loop sleeps: `below` there, line for line (its text is held to this at the end). */
-    frame(dt){if(!me.sea){run.update(dt,ms,camera);return;}
-      sent-=dt;if(sent>0)return;sent=.25;const q=me.sea;me.x=q.x;me.z=q.z;me.swim=true;me.ride='walk';
-      if(v==='new'){me.vx=q.vx;me.vz=q.vz;me.y=-.43-1+(conn.caps&Cap.Sea?Math.min(0,q.y):0);me.yaw=Math.atan2(q.vx,q.vz);conn.sample();}
-      else{me.vx=me.vz=0;me.y=-.43-1;}}};
+  // Below water the island's loop sleeps and the sea moves its swimmer (the same objects: Town hands isle.ts location, velocity and the figure).
+  const sea={at:{set x(q){me.x=q;},set z(q){me.z=q;}},prev:{},seen:{},v:{set x(q){me.vx=q;},set z(q){me.vz=q;}}},body={position:{set(_x,y){me.y=y;},set y(q){me.y=q;}},rotation:{set y(q){me.yaw=q;}},updateMatrixWorld(){}},m={exports:{}};
+  isle(REV[v])(m.exports);const world={state:{get x(){return me.sea.x;},get y(){return me.sea.y;},get z(){return me.sea.z;},get vx(){return me.sea.vx;},get vz(){return me.sea.vz;},yaw:0}},under=m.exports.isle({sea,body,world,friends:conn,Cap,ORIGIN:{x:0,z:0},SEA_LEVEL:-.43});
+  const A={v,e,conn,run,me,L,under,get id(){return conn.partyId??run.you;},get drawn(){return drawn;},sees:B=>{const p=drawn.get(B.id);return p?{x:p.x,y:p.y,z:p.z,zone:p.zone,mode:p.mode,speed:p.speed}:null;},
+    /** One picture: the island's, or below water the sea's. */
+    frame(dt){if(!me.sea)return run.update(dt,ms,camera);me.swim=true;me.ride='walk';under.below(dt);}};
   conn.join('K7MQ4R',{look:LOOK,nick});ws.readyState=1;R.core.connect(e);ws.onopen&&ws.onopen();assert.equal(conn.status,'live',nick+' is in');return A;}
 /** `sec` seconds of play at 50 pictures a second. */
 function play(R,players,sec,each){const end=ms+sec*1000;while(ms<end){ms+=20;for(let i=0;i<timers.length;i++)if(timers[i].at<=ms){const q=timers.splice(i,1)[0];i=-1;q.fn();}
@@ -237,17 +249,23 @@ t('cost of a tick: not one text more than the released relay while everybody is 
   const count=(v,x0,z0,y,mix)=>{ms+=10000;seed=7;const R=relay(v),all=[];for(let i=0;i<20;i++)all.push(bare(mix&&i%2?'old':v,R));let joins=0,sent=0;const real=Array.prototype.join;
     all.forEach((x,i)=>x.pose(at(x0+i*2,z0+i,y)));steps(R,1);for(const x of all){const f=x.e.send;x.e.send=q=>{sent+=q.length;f(q);};}
     for(let k=0;k<20;k++){all.forEach((x,i)=>x.pose(at(x0+i*2+k*.3,z0+i,y,Mode.Swim,Zone.Sea,0)));Array.prototype.join=function(...q){joins++;return real.apply(this,q);};try{steps(R,.2);}finally{Array.prototype.join=real;}}
-    for(const x of all)heardAll(x.e,x.v,R);return {joins,sent};};
+    for(const x of all)heardAll(x.e,x.v,R);
+    if(process.env.MP_SEA_SHOW){for(const x of all)x.e.send=()=>{};let best=1e9;for(let g=0;g<12;g++){let ns=0;for(let k=0;k<100;k++){all.forEach((x,i)=>x.pose(at(x0+i*2+Math.abs(k%100-50)*.3,z0+i,y,Mode.Swim,Zone.Sea,0)));ms+=200;const t0=process.hrtime.bigint();R.core.halfTick();R.core.tick();ns+=Number(process.hrtime.bigint()-t0);}best=Math.min(best,ns/100/1e6);}
+      results.push([`party of 20, ${v} relay${mix?', every other one an old tab':''}${x0<-500?', far out and deep':''}:`,best.toFixed(3)+' ms a tick (best of 12 rounds of 100)']);}
+    return {joins,sent};};
   const was=count('old',-300,0,-14),is=count('new',-300,0,-14);assert.equal(is.joins,was.joins,'texts built');assert.equal(is.sent,was.sent,'bytes sent');
   const far=count('new',-850,-700,-500),mix=count('new',-850,-700,-500,true);assert.equal(far.joins,was.joins,'all new and all far out: the same');assert.ok(mix.joins<=2*was.joins&&mix.joins>was.joins,`half of them old tabs: ${mix.joins} texts, ${was.joins} before`);
 });
 
 // ---------------------------------------------------------------- the wiring
-t('the big sea reports the swimmer as this test plays it',()=>{
-  const s=fs.readFileSync(path.join(ROOT,'lib/under/isleRoom.ts'),'utf8'),has=(a,why)=>assert.ok(s.includes(a),why);
-  has("sent-=dt;if(sent<=0){sent=.25;",'four times a second');has("place(x,z);sea.v.x=S.vx;sea.v.z=S.vz;",'the true speed, after place() cleared it');
-  has("body.position.set(x,SEA_LEVEL-1+(friends&&friends.caps&Cap.Sea?Math.min(0,S.y):0),z);body.rotation.y=S.yaw;",'the true depth, only where the relay knows the sea');has("friends?.sample();}",'and the island\'s own sender runs');
-  has("const friends=multiplayerEnabled()?partyConnection():null;",'no connection is made where multiplayer is off');has("body.rotation.y=S.yaw;body.position.y=SEA_LEVEL-1;",'back at the surface the island finds its swimmer where it left them');
+t('the sea thrown away from below gives the island its swimmer back at the surface and still',()=>{
+  ms+=10000;const R=relay('new'),M=player('new',R,'Milo');M.me.sea={x:-600,y:-50,z:0,vx:22,vz:5};play(R,[M],1);assert.ok(M.me.y<-50&&M.me.vx===22,'the depth and the speed down there');M.under.thrown();assert.equal(M.me.y,-1.43);assert.equal(M.me.vx,0);assert.equal(M.me.vz,0);
+});
+t('what this test plays is what the game wires: the same objects, the same sender, no connection where multiplayer is off',()=>{
+  const s=fs.readFileSync(path.join(ROOT,'lib/under/isleRoom.ts'),'utf8'),town=fs.readFileSync(path.join(ROOT,'components/Town.tsx'),'utf8');
+  assert.ok(s.includes("const friends=multiplayerEnabled()?partyConnection():null;"));assert.ok(s.includes('body=o.people?.()[0]')&&s.includes('SEA_LEVEL')&&tree(null)('lib/under/isleSeam.ts').SEA_LEVEL===-.43,'the island\'s figure, the island\'s sea level');
+  assert.ok(/place\(at\.x,at\.z\);if\(body\)\{body\.rotation\.y=S\.yaw;body\.position\.y=SEA_LEVEL-1;/.test(s),'up again: at the surface and still (place)');
+  assert.ok(town.includes('people:()=>[player.root,')&&town.includes('sea:{at:location,prev:previousLocation,seen:visualLocation,v:velocity,')&&/sentRoot\.position\.y=player\.root\.position\.y\+standDrop;.{0,200}return partyLocal\(location,sentRoot,velocity,rideRef\.current,water\.swimming/.test(town),'Town hands the sea and the sender the same swimmer');
   assert.match(fs.readFileSync(path.join(ROOT,'lib/multiplayer/townBridge.ts'),'utf8'),/conn\.onBeforeBeat\(\(\) => \{ if \(core\.live && now\(\) - lastUpdateAt > SLEEP_SAMPLE_MS\) sendLocal\(now\(\)\); \}\);/,'which sends only while the island sleeps');
 });
 if(process.env.MP_SEA_SHOW)for(const r of results)console.log(r.join('  '));
