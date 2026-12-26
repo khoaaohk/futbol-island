@@ -239,14 +239,14 @@ function classify(geom:T.BufferGeometry,I:T.BufferAttribute|null,hex:string,t:Fl
  const b=geom.boundingBox!,H=b.max.y-b.min.y,wide=Math.max(b.max.x-b.min.x,b.max.z-b.min.z),m=new Float32Array(P.count*2),L=at?.L??.34,pane=PANES.has(hex),y0=at?.y0??b.min.y,y1=at?.y1??b.max.y;let any=false;
  const set=(i:number,u:number,v:number)=>{m[i*2]=u;m[i*2+1]=v;any=true;};
  const one=t.length<3||(()=>{for(let i=3;i<t.length;i++)if(Math.abs(t[i]-t[i%3])>1e-4)return false;return true;})();
- if(one){const low=Math.min(t[0],t[1],t[2]),pale=low>.3,broad=()=>{const n=I?I.count:P.count,v=(k:number)=>I?I.getX(k):k;for(let k=0;k+2<n;k+=3){const a=v(k),b=v(k+1),c=v(k+2),y=[P.getY(a),P.getY(b),P.getY(c)];if(Math.abs(N.getY(a))<.5&&Math.max(...y)-Math.min(...y)>.6&&Math.hypot(P.getX(a)-P.getX(b),P.getZ(a)-P.getZ(b))+Math.hypot(P.getX(c)-P.getX(b),P.getZ(c)-P.getZ(b))>.3)return true;}return false;},wall=low>.24&&H>=1.9&&wide>=1.6&&broad()/* a ladder, a rail or a goal frame is no wall */;
+ if(one){const low=Math.min(t[0],t[1],t[2]),pale=low>.3,broad=()=>{const n=I?I.count:P.count,v=(k:number)=>I?I.getX(k):k;for(let k=0;k+2<n;k+=3){const a=v(k),b=v(k+1),c=v(k+2),y=[P.getY(a),P.getY(b),P.getY(c)];if(Math.abs(N.getY(a))<.5&&Math.max(...y)-Math.min(...y)>.6&&Math.hypot(P.getX(a)-P.getX(b),P.getZ(a)-P.getZ(b))+Math.hypot(P.getX(c)-P.getX(b),P.getZ(c)-P.getZ(b))>.2)return true;}return false;},wall=low>.24&&H>=1.9&&wide>=1.6&&broad()/* a ladder, a rail or a goal frame (up to .1 m) is no wall */;
   for(let i=0;i<P.count;i++){const up=Math.abs(N.getY(i))<.5,y=P.getY(i);if(pane){if(up)set(i,0,GLASS_UV+Math.min(9,b.max.y-y));}else if(wall&&up)set(i,y>y1+.02?9:(y1-y)/L,WALL_UV+Math.max(0,y-y0));else if(pale)set(i,0,PAINT_UV);}
   return any?m:null;}
  // a whole house in one piece (the stations, the dressing kits): by triangle
- const n=(I?I.count:P.count)/3,v=(k:number)=>I?I.getX(k):k;
+ const n=(I?I.count:P.count)/3,v=(k:number)=>I?I.getX(k):k,box=!!I&&P.count===24&&wide>=1.6;/* one tinted box, such as a column of a flight of stairs (2.6 x 9 x .5 m): its narrow sides are wall too */
  for(let k=0;k<n;k++){const a=v(k*3),q=v(k*3+1),c=v(k*3+2),mn=Math.min(t[a*3],t[a*3+1],t[a*3+2]);if(mn<.3)continue;const lo=Math.min(P.getY(a),P.getY(q),P.getY(c)),hi=Math.max(P.getY(a),P.getY(q),P.getY(c));
-  const big=Math.abs(N.getY(a))<.3&&hi-lo>1.4&&Math.hypot(P.getX(a)-P.getX(q),P.getZ(a)-P.getZ(q))+Math.hypot(P.getX(c)-P.getX(q),P.getZ(c)-P.getZ(q))>1.6;
-  for(const i of [a,q,c])if(big)set(i,(hi-P.getY(i))/L,WALL_UV+P.getY(i)-b.min.y);else if(!m[i*2+1])set(i,0,PAINT_UV);}
+  const face=Math.hypot(P.getX(a)-P.getX(q),P.getZ(a)-P.getZ(q))+Math.hypot(P.getX(c)-P.getX(q),P.getZ(c)-P.getZ(q))>1.6,big=Math.abs(N.getY(a))<.3&&hi-lo>1.4&&(face||box);
+  for(const i of [a,q,c])if(big)set(i,face?(hi-P.getY(i))/L:9,WALL_UV+P.getY(i)-b.min.y);else if(!m[i*2+1])set(i,0,PAINT_UV);}
  return any?m:null;}
 /** THE STADIUM'S OUTSIDE (lib/town/stadium2/mount.ts, after its meshes are joined): the faces that look away from the pitch, by their paint: concrete = wall, glass = glass. Its corner colours keep their baked light (a ramp by height,
  *  the crown's measured green is no wall paint and stays); a face with a night mark keeps the mark's weight (uv.x) and says "wall" / "glass" in the warm glow's own range. y0: the plaza. */
