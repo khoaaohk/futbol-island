@@ -8551,3 +8551,15 @@ Owner's wish: more creatures for the sea book. Football purpose (AGENTS.md): eve
 - **Checks:** `tests/walls.cjs` (the marks never meet each other, every building and every tree has them, off = as before, sums a pixel, blossom stays pink, no wall runs past its own top; each check is proven to bite).
 - **Not known:** no iPhone was measured. Nothing is said about heat or battery.
 - **Still flat:** roads, paths and plaza stone are khaki brown by day next to the clean walls; tree trunks are one brown; market stalls and wood are untouched.
+
+## Under the sea: you bump off the animals and each answers in its own way (Dec 26 2026, branch sea-bump, not deployed)
+
+Owner: "make sure we bump off of them and there is a reaction from them", "in the next push nobody can run through the sea creatures", "make sure each have different reactions", "make sure it's smart for each type of creature".
+
+- **One contact step** (`lib/under/bump.ts`), asked by both steps (`swim.ts`, `drive.ts`) before the walls, which keep the last word. Bodies are numbers: a core and up to nine lines per kind (`BODY`), a plate for you per ride (`YOU`; a new ride is one line). It looks at what is within reach of this picture's way (at most 24 bodies), so nobody is passed through at 22 m/s and 20 pictures a second.
+- **What they do after it** (`lib/under/life/act.ts`): one table of traits per kind (temper, way of fleeing, speed, metres, shelter) and nine shared behaviours. The herds keep their one draw per kind; no new draw, no new texture, no new file.
+- **In the shaders:** every animal's corner that reaches into you goes round you (`ROUND_YOU` in `life/kit.ts`): four more vec4 for each animal's program and about twenty sums per corner, no branch in the paint program. Whoever has not been bumped into runs as before.
+- **Measured in Node on a Mac, not on a phone:** the contact step 1.9 microseconds a picture with nobody near, 4 on average and 11 at most in the middle of a herd; a herd that plays or flees up to 34 microseconds a picture instead of 11. Thrown away: 27 bytes a picture and animal, 16 of them the clock of the test.
+- **Drawn bodies against each other** (`node scripts/under/overlap.cjs all swim,manta,sub`, real corners, full speed, 20 pictures a second): 0 to 18 cm, once 30 (the giant squid between the submarine and the floor). The soft skin is 10 cm.
+- **Tests:** `under-bump` (45 s), `under-acts` (8 s), `under-bodies` (17 s); 66 faults put in one at a time, all found.
+- **Not known:** pictures a second, heat and battery on a phone; the first download (only the word `bump` was added to the list of the sea's counts).
