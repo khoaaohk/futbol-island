@@ -17,6 +17,8 @@ export const none=():Built=>({shape:new Shape(),solids:[],round:[],lights:[],net
 export const stone={c:ROCK,tip:[0,.10] as [number,number],pat:.30,ps:.5,ao:[.85,1] as [number,number]};
 /** Where stone meets the floor it spreads into a soft foot: corners near the sand move out from the middle of their stone (`mid` = its x, z), a little shade above them. */
 export const settle=(s:Shape,from:number,to:number,floor:Floor,x0:number,z0:number,r:number)=>{const k=Math.min(1,r/1.2),F=1.15*k;for(let i=from;i<to;i++){const x=s.pos[i*3],z=s.pos[i*3+2],h=s.pos[i*3+1]-floor(x,z);if(h>FOOT)continue;s.m[i*4+3]=Math.max(0,Math.min(1,1-h/FOOT));s.m[i*4+2]*=.74+.26*Math.max(0,Math.min(1,h/1.1));const t=Math.min(1.35,1-h/F);if(t<=0)continue;const dx=x-x0,dz=z-z0,l=Math.hypot(dx,dz);if(l<.05)continue;const o=.55*k*t*t;s.pos[i*3]+=dx/l*o;s.pos[i*3+2]+=dz/l*o;}};
+/** A broad foot on falling ground: whatever of it stands less than `h` over the height `g` hangs down to the ground below it, the lowest ring all the way. */
+export const drape=(s:Shape,from:number,to:number,floor:Floor,g:number,h:number)=>{for(let i=from;i<to;i++){const y=s.pos[i*3+1],k=Math.max(0,Math.min(1,(g+h-y)/(h+.4)));if(!k)continue;const over=y-floor(s.pos[i*3],s.pos[i*3+2])+.5;if(over>0)s.pos[i*3+1]-=over*k*k*(3-2*k);}};
 /** A tube of rock in the world, and the round things that keep you out of it. Its rings stand close where it bends and where it meets the floor, wide where it
  *  runs straight, and none lie deep in the sand: a round outline where the eye is, for the same triangles. */
 export function bone(b:Built,M:T.Matrix4,floor:Floor,pts:V3[],r:number[],round=16,c=ROCK,wild=.55){

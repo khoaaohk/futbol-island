@@ -5,11 +5,11 @@
 import * as T from 'three';
 import {CHIMNEYS,PASSES,PENS,PILES,RIFT,STARS,TREES} from './habitats';
 import {dice,rgb,Shape,type Paint,type V3} from './shapes';
-import {bone,none,ROCK,ROCK2,rough,settle,stone,type Built,type Floor,type Steps} from './stones';
+import {drape,bone,none,ROCK,ROCK2,rough,settle,stone,type Built,type Floor,type Steps} from './stones';
 import {frame} from './wrecks';
 import type {Mark} from './seaPlaces';
 import {ORIGIN} from './stretch';
-const BARK=rgb('#8f6244'),PALE=rgb('#dcc09a'),SPONGE=[rgb('#f5b52e'),rgb('#f2873a'),rgb('#f7d765')],ASH=rgb('#5b4c5c'),ASH2=rgb('#6d5560'),EMBER=rgb('#ff8a3c'),WHITE=rgb('#fbf6ea'),NAVY=rgb('#22406e'),STEEL=rgb('#5b7f92'),GOLD=rgb('#ffc02e'),CORAL=rgb('#ff6a45');
+const BARK=rgb('#8f6244'),PALE=rgb('#dcc09a'),SPONGE=[rgb('#f5b52e'),rgb('#f2873a'),rgb('#f7d765')],ASH=rgb('#5b4c5c'),ASH2=rgb('#6d5560'),EMBER=rgb('#ff8a3c'),WHITE=rgb('#fbf6ea'),NAVY=rgb('#22406e'),STEEL=rgb('#5b7f92'),GOLD=rgb('#ffc02e'),CORAL=rgb('#ff6a45'),/* red goes brown behind ten metres of water, this stays a colour */PINK=rgb('#ff5c9c'),/* and yellow goes olive in the distance and at night: the keeper wears violet */VIOLET=rgb('#8f6dff');
 /** Mangroves: a trunk that stands on a crown of arching roots, broken off under the waves; bark, sponges on the roots, and the thin roots that breathe stand up out of the sand round it. */
 export function* roots(m:Mark,floor:Floor):Steps{const b=none(),n=m.n??0;
  for(const [X,Z,s,turn] of TREES.slice(n*4,n*4+4)){const x=X-ORIGIN.x,z=Z-ORIGIN.z,g=floor(x,z),d=dice(Math.round(X*7+Z*3)),o=new Shape(),P:Paint={c:BARK,pat:-.42,ps:.9,ao:[.62,1],tip:[0,.10]},Q:Paint={...P,ao:[1,.62]},top=Math.max(3.1,-g-1.15-d()*.7),h=Math.min(2.7*s,top-1.5),lx=(d()-.5)*.9,lz=(d()-.5)*.9,G=(u:number,v:number)=>floor(x+u,z+v)-g;
@@ -22,24 +22,28 @@ export function* roots(m:Mark,floor:Floor):Steps{const b=none(),n=m.n??0;
   for(let i=0;i<13;i++){const a=d()*6.28,R=(1.3+3.2*d())*s,u=Math.sin(a)*R,v=Math.cos(a)*R,y=G(u,v),k=.22+.34*d();o.tube([[u,y-.12,v],[u+(d()-.5)*.08,y+k,v+(d()-.5)*.08]],[.05,.014],4,P);}
   b.shape.add(o,[x,g,z]);for(let q=h;q<top+.2;q+=.62)b.round.push(x+lx*.5,g+q,z+lz*.5,.50*s,0);yield;}
  return b;}
-/** A boulder: round, old, half sunk where it lies on the sand. */
-function boulder(b:Built,floor:Floor,x:number,y:number,z:number,r:number,c:V3,seed:number,flat=.86,low=0){const n=b.shape.n,big=r>1.6;b.shape.blob([x,y,z],[r*1.05,r*flat,r],{...stone,c},{seg:big?20:12,rings:big?13:7,rough:.085,freq:1.15,seed,low});rough(b.shape,n,Math.min(.40,r*.12));settle(b.shape,n,b.shape.n,floor,x,z,r);b.round.push(x,y,z,r*.96,0);}
+/** One stone of a pile, round and old: its middle, its half width, how flat it is, how much of its foot is cut off where it lies in the sand. */
+export type Boulder={x:number;y:number;z:number;r:number;flat:number;c:V3;seed:number;low:number};
+/** The stones of one pile (habitats.ts). Each upper one lies on those below it. The first pile is hollow: four stones in the corners, small ones in the back walls, a lintel over each door and two slabs for a roof, with a gap where the sun comes in. */
+export function pileOf(i:number,floor:Floor):Boulder[]{const [X,Z,s,w]=PILES[i],x=X-ORIGIN.x,z=Z-ORIGIN.z,d=dice(w*331),a0=i?d()*6.28:-1.32/* one door looks south, to where you come from */,l:Boulder[]=[];
+ const lie=(a:number,q:number,r:number,c:V3,seed:number,k=.42,low=.35)=>{const u=x+Math.sin(a)*q,v=z+Math.cos(a)*q;l.push({x:u,y:floor(u,v)+r*k,z:v,r,flat:.80+.12*d(),c,seed,low});};
+ /* so high that it touches the first big one below it, and a little into it, as old stones settle (`in_`) */const top=(a:number,q:number,r:number,c:V3,seed:number,flat=.78,in_=.90)=>{const u=x+Math.sin(a)*q,v=z+Math.cos(a)*q;let y=floor(u,v)+r*.5;for(const o of l){if(o.r<=1.6)continue;const h=Math.hypot(u-o.x,v-o.z)/((r+o.r)*1.03);if(h<in_)y=Math.max(y,o.y+(r*flat+o.r*o.flat)*Math.sqrt(in_*in_-h*h));}l.push({x:u,y,z:v,r,flat,c,seed,low:0});};
+ if(!i){for(let k=0;k<4;k++)lie(a0+.785+k*1.5708+(d()-.5)*.08,6.65*s,(3.25+.3*d())*s,k&1?ROCK:ROCK2,k*3+1,.61,.10);for(const k of [0,1])lie(a0+k*3.1416,7.0*s,1.35*s,ROCK,k*3+9,.5);
+  for(const k of [0,1])top(a0+1.5708+k*3.1416,5.9*s,(2.35+.2*d())*s,k?ROCK:ROCK2,k*5+2,.74,.97);for(const k of [0,1])top(a0+k*3.1416+.1,4.75*s,(3.0+.2*d())*s,k?ROCK2:ROCK,k*7+3,.72);
+  for(let k=0;k<5;k++)lie(a0+.55+k*1.33,(9.9+1.6*d())*s,(.7+.6*d())*s,ROCK,k+40,.3);}
+ else{for(let k=0;k<3;k++)lie(a0+k*2.094+(d()-.5)*.3,(3.0+.4*d())*s,(2.35+1.0*d())*s,k%2?ROCK:ROCK2,k*7+w,.5);top(a0,(d()-.5)*.8,(2.3+.5*d())*s,ROCK2,w*3,.80);for(let k=0;k<4;k++)lie(a0+1+k*1.57+(d()-.5)*.5,(6.6+2.2*d())*s,(.65+.85*d())*s,k%2?ROCK:ROCK2,k*11+w,.35);}
+ return l;}
 const HEAPS=[[0],[1,3],[2,4,5]];
-/** Piles of boulders as large as cars, with ways through between them; the first is hollow: two doors, and a gap in its roof where the sun comes in. Each upper one lies on those below it. */
+/** Piles of boulders as large as cars, with ways through between them. */
 export function* boulders(m:Mark,floor:Floor):Steps{const b=none();
- for(const i of HEAPS[m.n??0]){const [X,Z,s,w]=PILES[i],x=X-ORIGIN.x,z=Z-ORIGIN.z,d=dice(w*331),a0=i?d()*6.28:-1.32/* one door looks south, to where you come from */,low:[number,number,number,number][]=[];
-  const lie=(a:number,q:number,r:number,c:V3,seed:number,k=.42)=>{const u=x+Math.sin(a)*q,v=z+Math.cos(a)*q,y=floor(u,v)+r*k;boulder(b,floor,u,y,v,r,c,seed,.80+.12*d(),.35);if(r>1.6)low.push([u,v,y,r]);};
-  /* so high that it touches the first one below it, and a little into it, as old stones settle */const top=(a:number,q:number,r:number,c:V3,seed:number,flat=.78)=>{const u=x+Math.sin(a)*q,v=z+Math.cos(a)*q;let y=floor(u,v)+r*.5;for(const [U,V,Y,Q] of low){const L=(r+Q)*.88,h=Math.hypot(u-U,v-V);if(h<L)y=Math.max(y,Y+.80*Math.sqrt(L*L-h*h));}boulder(b,floor,u,y,v,r,c,seed,flat);low.push([u,v,y,r]);};
-  if(!i){/* four in the corners, small ones in the back walls, a lintel over each door, two slabs for a roof */for(let k=0;k<4;k++){lie(a0+.785+k*1.5708+(d()-.5)*.08,6.1*s,(3.05+.3*d())*s,k&1?ROCK:ROCK2,k*3+1,.55);if(k&1)yield;}for(const k of [0,1])lie(a0+k*3.1416,6.7*s,1.35*s,ROCK,k*3+9,.5);
-   for(const k of [0,1]){top(a0+1.5708+k*3.1416,5.9*s,(2.35+.2*d())*s,k?ROCK:ROCK2,k*5+2);yield;}for(const k of [0,1]){top(a0+k*3.1416+.1,4.75*s,(3.0+.2*d())*s,k?ROCK2:ROCK,k*7+3,.72);yield;}
-   for(let k=0;k<5;k++)lie(a0+.55+k*1.33,(9.4+1.6*d())*s,(.7+.6*d())*s,ROCK,k+40,.3);b.beams.push([x,floor(x,z),z,1.5*s,20]);}
-  else{for(let k=0;k<3;k++)lie(a0+k*2.094+(d()-.5)*.3,(3.0+.4*d())*s,(2.35+1.0*d())*s,k%2?ROCK:ROCK2,k*7+w,.5);yield;top(a0,(d()-.5)*.8,(2.3+.5*d())*s,ROCK2,w*3,.80);for(let k=0;k<4;k++)lie(a0+1+k*1.57+(d()-.5)*.5,(6.6+2.2*d())*s,(.65+.85*d())*s,k%2?ROCK:ROCK2,k*11+w,.35);}
-  yield;}
+ for(const i of HEAPS[m.n??0]){const l=pileOf(i,floor);for(const [k,o] of l.entries()){const n=b.shape.n,big=o.r>1.6,fine=i?1:/* you swim through the hollow one: rounder close by */1.32;b.shape.blob([o.x,o.y,o.z],[o.r*1.05,o.r*o.flat,o.r],{...stone,c:o.c},{seg:big?Math.round(20*fine):12,rings:big?Math.round(13*fine):7,rough:.085,freq:1.15,seed:o.seed,low:o.low});rough(b.shape,n,Math.min(.40,o.r*.12));settle(b.shape,n,b.shape.n,floor,o.x,o.z,o.r);
+   /* a flat one keeps you out with a ring of four, so that its door is as high as it looks */if(big&&o.flat<.79)for(const e of [0,1,2,3])b.round.push(o.x+Math.sin(e*1.5708+.4)*o.r*.36,o.y,o.z+Math.cos(e*1.5708+.4)*o.r*.36,o.r*.70,0);else b.round.push(o.x,o.y,o.z,o.r*.96,0);if(k%2)yield;}
+  if(!i){const [X,Z,s]=PILES[0],x=X-ORIGIN.x,z=Z-ORIGIN.z;b.beams.push([x,floor(x,z),z,1.5*s,20]);}yield;}
  return b;}
 /** Chimneys of the deep: the hot water has built them itself, ledge over ledge. Their mouths glow, side mouths stand off them like organ pipes. */
 export function* vent(m:Mark,floor:Floor):Steps{const b=none(),smoke:V3[]=b.smoke=[];void m;
- for(const [X,Z,H,w] of CHIMNEYS){const x=X-ORIGIN.x,z=Z-ORIGIN.z,g=floor(x,z),M=frame(x,g,z,0,0,0),d=dice(w*917),k=.55+.45*H/12.5,lx=(d()-.5)*2.6*k,lz=(d()-.5)*2.6*k,at=(t:number):V3=>[lx*t+.45*k*Math.sin(t*7+w),-1.2+(H+1.2)*t,lz*t+.45*k*Math.cos(t*6+w)],mouth=(p:V3,r:number)=>{const o=new Shape();o.lathe([0,0,0],[[r*.92,-.5],[r*1.22,-.05],[r*1.18,.16],[r*.80,.14],[r*.62,-.30]],9,{c:ASH,pat:.30,ps:.5,ao:[.8,1]});o.lathe([0,0,0],[[r*.70,-.16],[0,-.10]],8,{c:EMBER,tip:[1,1]});b.shape.add(o,[x+p[0],g+p[1],z+p[2]],w,1,.10*Math.sin(w*3),.10*Math.cos(w*5));b.lights.push([x+p[0],g+p[1]+.35,z+p[2],'#ff8a3c']);if(r>.5)smoke.push([x+p[0],g+p[1]+.1,z+p[2]]);};
-  bone(b,M,floor,[0,.10,.22,.36,.50,.64,.78,.90,1].map(at),[3.0,2.05,1.60,1.78,1.28,1.42,.98,1.02,.66].map(r=>r*k),14,w%2?ASH:ASH2,.50);mouth(at(1),.66*k);yield;
+ for(const [X,Z,H,w] of CHIMNEYS){const x=X-ORIGIN.x,z=Z-ORIGIN.z,g=floor(x,z),M=frame(x,g,z,0,0,0),d=dice(w*917),k=.55+.45*H/12.5,lx=(d()-.5)*2.6*k,lz=(d()-.5)*2.6*k,at=(t:number):V3=>[lx*t+.45*k*Math.sin(t*7+w),t<.10?-3.6+36*t:(H*(t-.10)/.90),lz*t+.45*k*Math.cos(t*6+w)],mouth=(p:V3,r:number)=>{const o=new Shape();o.lathe([0,0,0],[[r*.92,-.5],[r*1.22,-.05],[r*1.18,.16],[r*.80,.14],[r*.62,-.30]],9,{c:ASH,pat:.30,ps:.5,ao:[.8,1]});o.lathe([0,0,0],[[r*.70,-.16],[0,-.10]],8,{c:EMBER,tip:[1,1]});b.shape.add(o,[x+p[0],g+p[1],z+p[2]],w,1,.10*Math.sin(w*3),.10*Math.cos(w*5));b.lights.push([x+p[0],g+p[1]+.35,z+p[2],'#ff8a3c']);/* the three great ones smoke */if(r>.5&&H>8)smoke.push([x+p[0],g+p[1]+.1,z+p[2]]);};
+  const foot=b.shape.n;bone(b,M,floor,[0,.10,.22,.36,.50,.64,.78,.90,1].map(at),[4.3,2.35,1.62,1.78,1.28,1.42,.98,1.02,.66].map(r=>r*k),14,w%2?ASH:ASH2,.50);drape(b.shape,foot,b.shape.n,floor,g,2.4*k);/* no sand drifts against it: there is none down here */for(let i=foot;i<b.shape.n;i++)b.shape.m[i*4+3]=.004;mouth(at(1),.66*k);yield;
   for(let i=0;i<(H>9?3:2);i++){const a=w*1.3+i*2.25,p=at(.26+.17*i),up=(2.2+1.5*d())*k,c=(q:number,y:number):V3=>[p[0]+Math.sin(a)*q*k,p[1]+y,p[2]+Math.cos(a)*q*k],e=c(2.55,up);bone(b,M,floor,[c(.7,-.7),c(1.7,-.1),c(2.35,up*.45),e],[.85,.70,.55,.40].map(r=>r*k),10,ASH2,.30);mouth(e,.40*k);}yield;
   /* ledges, where the hot water ran along under its own roof */for(let i=0;i<3;i++){const a=w*2.1+i*1.9,p=at(.22+.21*i),r=(2.0-.32*i)*k,o=new Shape();o.lathe([0,0,0],[[r*.25,-.42],[r*.80,-.12],[r,.04],[r*.86,.17],[0,.22]],12,{...stone,c:ASH2},{wob:q=>.72+.34*Math.max(0,Math.cos(q-a))+.07*Math.sin(q*5+i)});b.shape.add(o,[x+p[0]+Math.sin(a)*.35*k,g+p[1],z+p[2]+Math.cos(a)*.35*k],0,1,(d()-.5)*.2,(d()-.5)*.2);}
   yield;}
@@ -57,11 +61,11 @@ export function* float(m:Mark,floor:Floor):Steps{const b=none(),x=m.x-ORIGIN.x,z
  b.shape.add(o,[x,0,z]);{const k=new Shape();k.pad([0,0,0],[3.4,1.7,3.4],{...stone,c:ROCK2},20,5);const f=b.shape.n;b.shape.add(k,[x,g+.35,z],m.yaw);rough(b.shape,f,.10);b.round.push(x,g+.4,z,1.9,0);}
  b.round.push(x,Y,z,R,0);/* the sun stands in the open water like pillars */for(const [u,v,r,h] of [[9,7,2.6,30],[-12,4,3.2,33],[3,-13,2.2,28]] as const)b.beams.push([x+u,-6-h,z+v,r,h]);b.lights.push([x,Y+R+.2,z,'#ffd98a']);return b;}
 /** A starfish: five round arms that taper, a row of knobs along each. */
-function star(R:number,c:V3):Shape{const s=new Shape(),arm=(a:number)=>.30+.70*Math.pow(.5+.5*Math.cos(a*5),1.5),P:Paint={c,pat:.35,ps:1.6,ao:[.62,1],tip:[0,.26]},q0=R/2.7;s.lathe([0,0,0],[[R*.97,-.14],[R,.14*q0],[R*.90,.46*q0],[R*.66,.74*q0],[R*.32,.96*q0],[0,1.04*q0]],[50,50,50,30,20,10],P,{wob:(a,k)=>k>.9?1:arm(a)});
+function star(R:number,c:V3):Shape{const s=new Shape(),arm=(a:number)=>.30+.70*Math.pow(.5+.5*Math.cos(a*5),1.5),P:Paint={c,pat:.35,ps:1.6,ao:[.62,1],tip:[.10,.46]},q0=R/2.7;s.lathe([0,0,0],[[R*.97,-.14],[R,.14*q0],[R*.90,.46*q0],[R*.66,.74*q0],[R*.32,.96*q0],[0,1.04*q0]],[50,50,50,30,20,10],P,{wob:(a,k)=>k>.9?1:arm(a)});
  for(let i=0;i<5;i++)for(let q=0;q<5;q++){const a=i*1.25664+(q%2?.07:-.07),r=R*(.18+.155*q),h=(.99-.155*q)*q0;s.blob([Math.cos(a)*r,h,Math.sin(a)*r],[(.19-.018*q)*q0,.15*q0,(.19-.018*q)*q0],{c:PALE,tip:[.1,.6]},{seg:6,rings:3,low:.6});}return s;}
 /** Five a side on the white sand: a keeper, one behind, two wide, one ahead. Lines of shells show every pass they have. */
 export function* stars(m:Mark,floor:Floor):Steps{const b=none(),d=dice(4411),at=(x:number,z:number):V3=>[x-ORIGIN.x,floor(x-ORIGIN.x,z-ORIGIN.z),z-ORIGIN.z];void m;
- for(let i=0;i<STARS.length;i++){const [X,Z,R,turn]=STARS[i],p=at(X,Z),e=1.4,sx=(at(X+e,Z)[1]-at(X-e,Z)[1])/(2*e),sz=(at(X,Z+e)[1]-at(X,Z-e)[1])/(2*e);b.shape.add(star(R,i?CORAL:GOLD),[p[0],p[1]+.02,p[2]],turn,1,Math.atan(sz)*Math.cos(turn)+Math.atan(sx)*Math.sin(turn),-Math.atan(sx)*Math.cos(turn)+Math.atan(sz)*Math.sin(turn));yield;}
+ for(let i=0;i<STARS.length;i++){const [X,Z,R,turn]=STARS[i],p=at(X,Z),e=1.4,sx=(at(X+e,Z)[1]-at(X-e,Z)[1])/(2*e),sz=(at(X,Z+e)[1]-at(X,Z-e)[1])/(2*e);b.shape.add(star(R,i?PINK:VIOLET),[p[0],p[1]+.02,p[2]],turn,1,Math.atan(sz)*Math.cos(turn)+Math.atan(sx)*Math.sin(turn),-Math.atan(sx)*Math.cos(turn)+Math.atan(sz)*Math.sin(turn));yield;}
  for(const [i,j] of PASSES){const A=STARS[i],B=STARS[j],l=Math.hypot(A[0]-B[0],A[1]-B[1]),u=(B[0]-A[0])/l,v=(B[1]-A[1])/l;for(let q=A[2]+.75;q<l-B[2]-.5;q+=1.02){const p=at(A[0]+u*q,A[1]+v*q),r=.17+.05*d();b.shape.blob([p[0]+(d()-.5)*.08,p[1]+.02,p[2]+(d()-.5)*.08],[r*1.1,r*.75,r],{c:WHITE,tip:[0,.4],ao:[.7,1]},{seg:8,rings:3,low:.7});}}
  return b;}
 /** Four sea pens as tall as houses round the bowl, like the lights of a ground: a stalk that bows inwards, leaves on both sides, a small lamp at the end of each. */
