@@ -41,5 +41,8 @@ export const AIR_SPRINGS:readonly SeaMark[]=VENTS.map((v,i)=>({id:'vent'+i,kind:
 export const MAP_REACH={swim:62,jet:62,sub:78,manta:98,/** Carried by the Current. */ride:125} as const;
 /** The place to go to next: the nearest you have not seen. It does not change its mind for a few metres: another must be clearly nearer than `was`. */
 export function nextPlace<P extends {id:string;x:number;z:number}>(list:readonly P[],seen:(p:P)=>boolean,at:{x:number;z:number},was:string|null):P|null{let best:P|null=null,m=1e9,keep:P|null=null,k=1e9;for(const p of list){if(seen(p))continue;const d=Math.hypot(p.x-at.x,p.z-at.z);if(d<m){m=d;best=p;}if(p.id===was){keep=p;k=d;}}return keep&&m>k*.62?keep:best;}
+/** Room for one more sign on the round map? `kept` = x, y (screen points from you) of the signs that stand already, you first; a sign that finds room is added. */
+export const SIGN_GAP={you:9,sign:13} as const;
+export function roomFor(kept:number[],x:number,y:number){for(let i=0;i<kept.length;i+=2)if(Math.hypot(kept[i]-x,kept[i+1]-y)<(i?SIGN_GAP.sign:SIGN_GAP.you))return false;kept.push(x,y);return true;}
 /** Signs that stay at the rim step aside for each other: angles (rad) in the order of their weight, never nearer than `gap`; each goes to the nearest free place. Writes `a`. */
 export function apart(a:number[],gap:number){const off=(p:number,q:number)=>Math.abs(Math.atan2(Math.sin(p-q),Math.cos(p-q)));for(let i=1;i<a.length;i++){const free=(v:number)=>{for(let j=0;j<i;j++)if(off(v,a[j])<gap-1e-6)return false;return true;};if(free(a[i]))continue;let best=a[i],m=9;for(let j=0;j<i;j++)for(const v of [a[j]-gap,a[j]+gap]){const d=off(v,a[i]);if(d<m&&free(v)){m=d;best=v;}}a[i]=best;}return a;}

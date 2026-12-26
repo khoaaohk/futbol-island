@@ -1,6 +1,6 @@
 /** The round map on the screen, in the island's look (cream rim, dark line): one layer that is only moved, pictures painted once, marks as small
  *  signs. North is up, you are the dot in the middle, its nose shows where you look. */
-import {apart,paintPiece,SEA_PLACES_MARKED,type SeaMark} from './seaMap';
+import {apart,paintPiece,roomFor,SEA_PLACES_MARKED,type SeaMark} from './seaMap';
 import {PING} from './actions';
 import {CHART_AT,paintChart,paintLand} from './seaChart';
 import {streamLines} from './currentLine';
@@ -48,8 +48,9 @@ export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};pi
   show(x:number,z:number,yaw:number,reach:number,now:readonly SeaMark[]){if(el.hasAttribute('data-shut'))return;const size=el.clientWidth;if(!size)return;const k=Math.round((size/2-4)/reach*200)/200;if(k!==k0){k0=k;layer.style.setProperty('--k',String(k));}const t=`scale(${k}) translate(${(-x).toFixed(1)}px,${(-z).toFixed(1)}px)`;if(!wide||wide!==glass.clientWidth){wide=glass.clientWidth;const n=Math.round(wide*Math.min(2,devicePixelRatio||1));if(n!==px_)glass.width=glass.height=px_=n;}
    if(t!==last||dirty){last=t;layer.style.transform=t;X=x;Z=z;paint();}
    const a=Math.round((180-yaw*57.2958)/5)*5,b=turned+((a-turned+540)%360+360)%360-180;if(b!==turned){turned=b;me.style.rotate=b+'deg';}
-   const R=(size/2-13)/k,here=new Set<string>(),rim:SeaMark[]=[],turn:number[]=[],one=(m:SeaMark)=>{here.add(m.id);const dx=m.x-x,dz=m.z-z;if(m.edge&&dx*dx+dz*dz>R*R){rim.push(m);turn.push(Math.atan2(dz,dx));}else at(put(m).e,m.x,m.z);};for(const m of now)one(m);
+   const R=(size/2-13)/k,here=new Set<string>(),rim:SeaMark[]=[],turn:number[]=[],inner:SeaMark[]=[],kept=[0,0],see=(e:HTMLElement,on:boolean)=>{const o=on?'':'0';if(e.style.opacity!==o)e.style.opacity=o;},one=(m:SeaMark)=>{here.add(m.id);const dx=m.x-x,dz=m.z-z;if(m.edge&&dx*dx+dz*dz>R*R){rim.push(m);turn.push(Math.atan2(dz,dx));}else inner.push(m);};for(const m of now)one(m);
    /* no land on the map: where the nearest shore lies */{let n=-1,d=1e18;for(let i=0;i<shore.length;i+=2){const a=shore[i]-x,b=shore[i+1]-z,q=a*a+b*b;if(q<d){d=q;n=i;}}if(n>=0&&d>reach*reach)one({id:'home',kind:'home',x:shore[n],z:shore[n+1],edge:true});}
-   apart(turn,17/(R*k));rim.forEach((m,i)=>at(put(m).e,x+Math.cos(turn[i])*R,z+Math.sin(turn[i])*R));
+   apart(turn,17/(R*k));rim.forEach((m,i)=>{const c=Math.cos(turn[i])*R,d=Math.sin(turn[i])*R,e=put(m).e;at(e,x+c,z+d);see(e,true);kept.push(c*k,d*k);});
+   /* no sign lies on another or on you: the weightier one stays */for(const m of inner){const e=put(m).e;at(e,m.x,m.z);see(e,roomFor(kept,(m.x-x)*k,(m.z-z)*k));}for(const m of SEA_PLACES_MARKED)see(marks.get(m.id)!.e,roomFor(kept,(m.x-x)*k,(m.z-z)*k));
    for(const [id,q] of marks)if(!here.has(id)&&!SEA_PLACES_MARKED.some(m=>m.id===id)){away(q);marks.delete(id);}},
  };}
