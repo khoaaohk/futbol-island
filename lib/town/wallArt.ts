@@ -132,7 +132,7 @@ export function gardenPlants(G:Record<'blob'|'stem'|'blade'|'cone',T.BufferGeome
 export function patchWalls<M extends T.Material>(m:M,summit?:1):M{
  if(m.userData.walls)return m;m.userData.walls=1;
  const previous=m.onBeforeCompile,previousKey=m.customProgramCacheKey.bind(m);
- m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);const g=own.w!.g;/* the ground's own noise tile and its switch (lib/graphics/groundTint.ts): no texture of its own */s.uniforms.uWallTile=g?g[0]():{value:null};s.uniforms.uWallGrain=g?g[1]:{value:0};
+ m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);const g=own.w?.g;/* `?`: a way in that forgot to hand WALLS over loses the grain, never the island (Dec 26 2026: /play?from=... did) *//* the ground's own noise tile and its switch (lib/graphics/groundTint.ts): no texture of its own */s.uniforms.uWallTile=g?g[0]():{value:null};s.uniforms.uWallGrain=g?g[1]:{value:0};
   // two numbers a corner: how far under a ledge (a crown: how far the wind has moved it), and what it is. The place itself comes from the pixel's own view position: every number a corner sends is written to memory on a phone.
   const wind=s.vertexShader.includes('vec3 islandWind(')?'if(vWall.y>450.)vWall.x=islandWind((modelMatrix*vec4(position,1.)).xyz,uv.x).x;':'';
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;')
