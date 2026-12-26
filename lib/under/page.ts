@@ -94,7 +94,8 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
    else if(e==='goal-ball'){sound.find();speak('Goal!',once('goal')?'You saw the gap and picked it out.':'',2200);}
    else if((e==='sub-in'||e==='jet-in'||e==='wing-in')&&once(e)){const m=wayOf(e==='sub-in'?'sub':e==='jet-in'?'jet':'manta');speak(m.name,m.say,3000,true);if(e==='sub-in'&&w?.next())speak('Training balls','They rolled into the deep. The orange arrow points to the next one.',4400,true);}}
   else if('did' in e)did(e.did,e.power??0);
-  else if('own' in e){if(e.own==='received')sound.kick(.15);else{const firm=e.own.firm>.55;if(e.own.pass>1&&once(firm?'firm':'soft'))speak(firm?'Firm pass':'Soft pass',firm?'It goes far, but it is harder to control.':'Easy to receive. Hold the button to pass further.',3000,true);}}
+  else if('bump' in e)sound.bump(.3+.7*e.power);
+   else if('own' in e){if(e.own==='received')sound.kick(.15);else{const firm=e.own.firm>.55;if(e.own.pass>1&&once(firm?'firm':'soft'))speak(firm?'Firm pass':'Soft pass',firm?'It goes far, but it is harder to control.':'Easy to receive. Hold the button to pass further.',3000,true);}}
   else if('deep' in e){sound.find();const [a,b]=KIT[e.deep-1];speak(a,b,reading(a,b));}
   else if('met' in e){sound.find();const n=MET[e.met];if(n&&performance.now()-metAt>12000){metAt=performance.now();speak(n,once('met')?'Your call worked. Call for the ball like that, and teammates find you.':'',once('met2')?3600:1800,true);}}
   else if('note' in e){sound.find();speak(e.note,brief(e.line),reading(e.note,e.line),false,e.credit?'Real football fact. Source: '+e.credit.split(',')[0]:'');}
