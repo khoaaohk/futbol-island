@@ -51,8 +51,8 @@ export function diveLog(world:()=>SeaSeen|null){
   /** Now and then while you dive. */
   beat(){const t=now();if(time&&t-last>=1){last=t;look();}},
   /** Everything the sea tells its page (underWorld.ts UnderEvent). */
-  heard(e:unknown){if(!time)return;if(e==='empty')air=now();else if(e==='goal-ball')say('goal');else if(e==='leap')say('leap');else if(e&&typeof e==='object'){const o=e as {did?:string;deep?:number;find?:string;ball?:boolean};
-   if(o.did&&HANDS.has(o.did))say(o.did);else if(o.deep)say('grab');
+  heard(e:unknown){if(!time)return;if(e==='empty')air=now();else if(e==='goal-ball')say('goal');else if(e==='leap')say('leap');else if(e&&typeof e==='object'){const o=e as {did?:string;deep?:number;find?:string;ball?:boolean;bump?:string};
+   if(o.did&&HANDS.has(o.did))say(o.did);else if(o.bump)say('bump');else if(o.deep)say('grab');
    else if(o.find&&!found.has(o.find)){found.add(o.find);say('find');if(o.ball)say('ball');const at=o.find.includes(':')?seaKey(o.find.split(':')[0]):HIDDEN.some(h=>h.id===o.find)?o.find:near(PLACES,world()?.state.x??1e9,world()?.state.z??1e9);if(at)say('f_'+at);}}},
   /** The large map is open; a place was chosen on it (null = let go of). */
   map(){if(time)say('map');},pick(id:string|null){to=id===null?'':id==='ball-crate'?'reef':seaKey(id);if(time&&to){say('pick');say('g_'+to);}},

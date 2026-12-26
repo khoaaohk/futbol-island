@@ -25,7 +25,7 @@ export const DIVE_DEPTHS=[['5',5],['10',10],['20',20],['40',40],['deep',1e9]] as
 /** One ride in the Current: metres up to. */
 export const DIVE_STREAM=[['s_250',250],['s_1000',1000],['s_2500',2500],['s_far',1e9]] as const;
 /** What the hands and the ride did: with the ball, and the rest. */
-export const DIVE_BALL=['kick','fire','grab','goal','ball'] as const,DIVE_DID=['ping','boost','roll','leap'] as const;
+export const DIVE_BALL=['kick','fire','grab','goal','ball'] as const,DIVE_DID=['ping','boost','roll','leap','bump'] as const;
 /** The squares: column and row = piece + 20. */
 export const SQUARE={size:PIECE,x0:PIECE_X0,z0:PIECE_Z0,off:20,n:40} as const;
 export function squareOf(x:number,z:number):string|null{const c=Math.floor((x-SQUARE.x0)/SQUARE.size)+SQUARE.off,r=Math.floor((z-SQUARE.z0)/SQUARE.size)+SQUARE.off;return c>=0&&r>=0&&c<SQUARE.n&&r<SQUARE.n?`c${c}_${r}`:null;}
