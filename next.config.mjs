@@ -47,6 +47,9 @@ const cacheAssets = [
   { source: '/island/far/:file([0-9a-f]{16}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
   // round 26 (Dec 26 2026): the shapes of the sea's animals, named by the sha256 of what they unzip to (scripts/bake-animals.cjs)
   { source: '/under/:file(animals-[0-9a-f]{12}\\.bin)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }, { key: 'Content-Type', value: 'application/octet-stream' }] },
+  // the pieces of the sea floor are plain numbers: 4.1 MB, 1.7 with gzip. Vercel packs only the types on its list
+  // (vercel.com/docs/how-vercel-cdn-works/compression) and what a .bin gets by itself is not on it; wasm is, and the game reads bytes
+  { source: '/under/:file(sea\\.bin|-?[0-9]+_-?[0-9]+\\.bin)', headers: [{ key: 'Content-Type', value: 'application/wasm' }] },
   { source: '/surf/:file([a-z-]+-[0-9a-f]{12}\\.webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   { source: '/music/:file([a-z0-9-]+\\.[a-z0-9]+-[0-9a-f]{8}\\.(?:m4a|webm|ogg))', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
   // tex-load (Dec 1 2026, lib/town/islandTextures.ts, `&pb_tex=1`): the picture atlases (KTX2 UASTC) + their runtime manifest, named by
@@ -247,7 +250,7 @@ const clientBuildIdFromRuntime = config => { let n = 0; for (const p of config.p
 // pages are all prerendered at build (dynamicParams=false or no params) and never render on a request; `/`, /admin, /api/admin/* and
 // /es/* (renders on request, reads public/learn through the Spanish hubs) keep it. Prerendered HTML is unchanged (it is rendered at build
 // time from the real public/ folder); only the function bundles shrink. A new public/ folder is traced as before until it is listed here.
-const PUBLIC_NOT_READ_AT_RUNTIME = ['voice', 'plays', 'players', 'books', 'games', 'museum', 'island', 'marketing', 'shop', 'vending', 'audio', 'tools', 'stadium', 'scan', 'coach', 'music', 'og', 'basis', 'stories/eleven', 'stories/island-tutorial', 'stories/narration', 'stories/paths'].map(d => `public/${d}/**`);
+const PUBLIC_NOT_READ_AT_RUNTIME = ['voice', 'plays', 'players', 'books', 'games', 'museum', 'island', 'marketing', 'shop', 'vending', 'audio', 'tools', 'stadium', 'scan', 'coach', 'music', 'og', 'basis', 'stories/eleven', 'stories/island-tutorial', 'stories/narration', 'stories/paths', 'under', 'surf'].map(d => `public/${d}/**`);
 // Route keys are matched anywhere in the route (picomatch `contains`); the release tool trace-excludes-check.cjs proves none of these
 // matches a request-time route.
 const PRERENDERED_ONLY_FAMILIES = ['/books', '/cards', '/exhibits', '/fish', '/games', '/learn', '/tools', '/videos', '/about', '/library', '/marketing', '/safe-football-game-for-kids', '/sitemap', '/feed.xml'];
