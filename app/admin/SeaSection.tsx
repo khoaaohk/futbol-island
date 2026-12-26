@@ -47,7 +47,7 @@ function Surfing({r}:{r:SeaReport['surf']}){
   <View title="How long they surf" v={r.time} t={table('Length of a visit','Visits',r.time.bands,visits)}><Columns rows={r.time.bands} unit="visits"/>
    <Facts rows={[['Typical visit',lasts(r.time.medianSec)],['Average visit',lasts(r.time.avgSec)],['Time standing, per ride',lasts(r.time.rideSec)],['Rides per surfer',r.time.perPlayer===null?'–':one(r.time.perPlayer)]]}/></View>
   <View title="Talks with the teachers" v={r.teachers} t={table('Teacher','Talks',r.teachers.rows,r.teachers.talks)}><BarList wrap rows={bars(r.teachers.rows,r.teachers.talks)} unit="talks" share={false}/>
-   <Facts rows={[['Balance drill tried',fmtInt(r.teachers.drill.of)],['Balance drill done',r.teachers.drill.of?ofText(r.teachers.drill):'–']]}/></View>
+   <Facts rows={[['Players on the balance board',fmtInt(r.teachers.drill.of)],['Held it for ten seconds',r.teachers.drill.of?ofText(r.teachers.drill):'–']]}/></View>
   <View title="Surfing on another day" v={r.again}><Versus columns={['','Devices']} rows={[['Surfed for the first time',fmtInt(r.again.share.of)],['Surfed on a second day',fmtInt(r.again.share.n)]]}/><p className={a.note}>Both are counted on the day they happen, so a short range shows fewer second days than there will be.</p></View>
   <View title="Surfing on a phone and on a computer" v={r.device}><Versus columns={['',...r.device.rows.map(x=>x.label)]} rows={[['Visits',...r.device.rows.map(x=>fmtInt(x.visits))],['Rides',...r.device.rows.map(x=>fmtInt(x.rides))],['Rides per visit',...r.device.rows.map(x=>x.visits?one(x.rides/x.visits):'–')]]}/></View>
  </div>;
