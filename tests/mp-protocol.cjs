@@ -197,12 +197,21 @@ t('TokenBucket',()=>{
   const c=new P.TokenBucket(8,12);let ok=0;for(let i=0;i<30;i++)if(c.take(0))ok++;assert.equal(ok,12);
 });
 
-t('WORLD_BOUNDS contains island, Cay, Summit with 100 m margin',()=>{
+/** The island's real bounds, read as the code they are (Dec 26 2026: the west edge became a condition, lag_stadium2's land, and the old all-digits pattern no
+ *  longer found it): both states of that land, because both are played. */
+function islandBounds(){
   const src=fs.readFileSync(path.join(ROOT,'lib/town/simulation.ts'),'utf8');
-  const m=src.match(/ISLAND_BOUNDS\s*=\s*\{minX:\s*(-?\d+),\s*maxX:\s*(-?\d+),\s*minZ:\s*(-?\d+),\s*maxZ:\s*(-?\d+)\}/);
+  const m=src.match(/export const ISLAND_BOUNDS\s*=\s*\{[\s\S]*?\}\s*as const/);
   assert.ok(m,'ISLAND_BOUNDS not found');
-  const [minX,maxX,minZ,maxZ]=m.slice(1).map(Number),B=P.WORLD_BOUNDS,M=100;
-  assert.ok(B.minX<=(minX-M)*10&&B.maxX>=(maxX+M)*10&&B.minZ<=(minZ-M)*10&&B.maxZ>=(maxZ+M)*10);
+  const js=ts.transpileModule(m[0],{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+  const all=[undefined,{}].map(land=>{const c={exports:{},__fiStadium2Land:land};vm.runInNewContext(js,c);return plain(c.exports.ISLAND_BOUNDS);});
+  for(const b of all){assert.deepEqual(Object.keys(b),['minX','maxX','minZ','maxZ']);for(const v of Object.values(b))assert.ok(Number.isFinite(v),JSON.stringify(b));assert.ok(b.minX<-300&&b.maxX>200&&b.minZ<-200&&b.maxZ>200,'an island, not a leftover: '+JSON.stringify(b));}
+  if(/\?[^:]*:/.test(m[0].replace(/\([^()]*\)/g,'').replace(/\/\*[\s\S]*?\*\//g,'')))assert.ok(all[1].minX<all[0].minX,'the condition is still the stadium land one (else this test reads only one of the two islands)');
+  return all;
+}
+t('WORLD_BOUNDS contains island, Cay, Summit with 100 m margin',()=>{
+  const B=P.WORLD_BOUNDS,M=100;
+  for(const {minX,maxX,minZ,maxZ} of islandBounds())assert.ok(B.minX<=(minX-M)*10&&B.maxX>=(maxX+M)*10&&B.minZ<=(minZ-M)*10&&B.maxZ>=(maxZ+M)*10,'island '+[minX,maxX,minZ,maxZ]+' + '+M+' m');
   for(const [x,z] of [[612,-160],[640,130]])assert.ok(B.minX<=(x-M)*10&&B.maxX>=(x+M)*10&&B.minZ<=(z-M)*10&&B.maxZ>=(z+M)*10,x+','+z);
 });
 
