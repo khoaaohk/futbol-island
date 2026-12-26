@@ -40,10 +40,10 @@ export function createSeaMapView(el:HTMLElement,o:{origin:{x:number;z:number};pi
    *  A list of small jobs, a few a picture. */
   base(file:ArrayBuffer):(()=>void)[]{const v=new DataView(file),w=v.getUint16(0,true),h=v.getUint16(2,true),b=new Uint8Array(file,4),PX=4,sheet=(px:number)=>{const c=document.createElement('canvas');c.width=w*px;c.height=h*px;return{c,x:CHART_AT.x-o.origin.x,z:CHART_AT.z-o.origin.z,w:CHART_AT.w,h:CHART_AT.h};},put_=(c:HTMLCanvasElement,m:{w:number;h:number;data:Uint8ClampedArray},y:number)=>c.getContext('2d')!.putImageData(new ImageData(m.data as unknown as ImageData["data"],m.w,m.h),0,y);
    const over=sheet(PX),n=h*PX,step=16,jobs:(()=>void)[]=[()=>{const c=sheet(1);put_(c.c,paintChart(b,w,h,1),0);deep=c;dirty=true;}];for(let y=0;y<n;y+=step)jobs.push(()=>put_(over.c,paintLand(b,w,h,PX,y,Math.min(n,y+step)),y));jobs.push(()=>{land=over;dirty=true;});return jobs;},
-  /** The shores, for the way home: from the same file, in a bite of its own (a third of a millisecond). */
-  shores(file:ArrayBuffer){const v=new DataView(file),w=v.getUint16(0,true),h=v.getUint16(2,true),b=new Uint8Array(file,4),wet=(k:number)=>b[k]!==255;for(let j=2;j<h-2;j+=2)for(let i=2;i<w-2;i+=2){const k=j*w+i;if(!wet(k)&&(wet(k-2)||wet(k+2)||wet(k-2*w)||wet(k+2*w)))beach.push(CHART_AT.x+(i+.5)*CHART_AT.w/w-o.origin.x,CHART_AT.z+(j+.5)*CHART_AT.h/h-o.origin.z);}},
   /** Far away now: forgotten. */
   drop(key:string){const q=sheets.get(key);if(q){q.c.width=q.c.height=0;sheets.delete(key);dirty=true;}},
+  /** The shores, for the way home: from the same file, in a bite of its own (a third of a millisecond). */
+  shores(file:ArrayBuffer){const v=new DataView(file),w=v.getUint16(0,true),h=v.getUint16(2,true),b=new Uint8Array(file,4),wet=(k:number)=>b[k]!==255;for(let j=2;j<h-2;j+=2)for(let i=2;i<w-2;i+=2){const k=j*w+i;if(!wet(k)&&(wet(k-2)||wet(k+2)||wet(k-2*w)||wet(k+2*w)))beach.push(CHART_AT.x+(i+.5)*CHART_AT.w/w-o.origin.x,CHART_AT.z+(j+.5)*CHART_AT.h/h-o.origin.z);}},
   get painted(){return done;},
   ping(x:number,z:number){ring.style.left=x+'px';ring.style.top=z+'px';ring.removeAttribute('data-go');void ring.offsetWidth;ring.setAttribute('data-go','');},
   /** A few times a second. `reach` = metres from you to the rim; `now` = the signs, the weightiest first. */
