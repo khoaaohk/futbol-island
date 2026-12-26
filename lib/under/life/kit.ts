@@ -104,10 +104,10 @@ float lfDot(vec2 q,float r,float jit){vec2 i=floor(q),f=fract(q)-.5-(vec2(lfH(i)
 float lfLine(float v,float at,float r){float w=fwidth(v);return smoothstep(r+w,r-w*.2,abs(v-at));}
 /** A round living eye: pupil, iris, lid, spark. d = metres from its middle (ahead, up). */
 vec3 lfEye(vec2 d,float r,vec3 iris,vec3 lid){float l=length(d)/r;vec3 c=mix(vec3(.004,.007,.014),iris*(.75+.5*smoothstep(-.6,.6,-d.y/r)),smoothstep(.56,.64,l));c=mix(c,vec3(.01),smoothstep(.80,.86,l));c=mix(c,lid,smoothstep(.93,1.,l));return mix(c,vec3(1.6),smoothstep(.25,.17,length(d/r-vec2(.24,.34)))+.6*smoothstep(.13,.07,length(d/r+vec2(.26,.30))));}`;
-export type Look={/** GLSL: vec3 pose(vec3 p,vec4 s); may read iA, iB, uTime, uMelt. */pose:string;/** GLSL: writes `a` (its colour) from S (part, a, b, flex), P, M (place and light direction on the still body), n, V, vA, vB; may write wet, rim, ao, add. */paint:string;head?:string;/** Size of a step for the light's direction (m). */step?:number;rays?:number;side?:T.Side;uniforms?:Record<string,T.IUniform>;name:string};
+export type Look={/** GLSL: vec3 pose(vec3 p,vec4 s); may read iA, iB, uTime, uMelt. */pose:string;/** GLSL after the corner has its place in the sea (w; may write w, vN) and on the glass (gl_Position). */world?:string;clip?:string;/** GLSL: writes `a` (its colour) from S (part, a, b, flex), P, M (place and light direction on the still body), n, V, vA, vB; may write wet, rim, ao, add. */paint:string;head?:string;/** Size of a step for the light's direction (m). */step?:number;rays?:number;side?:T.Side;uniforms?:Record<string,T.IUniform>;name:string};
 export function lifeMaterial(U:WaterUniforms,o:Look){
  const uMelt={value:0},m=new T.ShaderMaterial({name:'life-'+o.name,uniforms:{...U,...o.uniforms,uMelt},side:o.side??T.FrontSide,vertexShader:/* glsl */`
-attribute vec3 aFar;attribute vec4 aSkin,iA,iB;uniform float uTime,uMelt;uniform vec3 uDiver;${o.head??''}
+attribute vec3 aFar;attribute vec4 aSkin,iA,iB;uniform float uTime,uMelt;uniform vec3 uDiver,uCam;${o.head??''}
 varying vec3 vP,vN,vQ,vM;varying vec4 vS,vA,vB;
 ${o.pose}
 void main(){vec3 p=mix(position,aFar,uMelt<0.?iB.w:uMelt),n=normal,t=normalize(abs(n.y)<.8?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),b=cross(n,t);float e=${(o.step??.01).toFixed(4)};
@@ -117,7 +117,7 @@ void main(){vec3 p=mix(position,aFar,uMelt<0.?iB.w:uMelt),n=normal,t=normalize(a
  #else
  mat4 W=modelMatrix;
  #endif
- vec4 w=W*vec4(q,1.);vP=w.xyz;vN=mat3(W)*N;vQ=p;vM=n;vS=aSkin;vA=iA;vB=iB;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ vec4 w=W*vec4(q,1.);vN=mat3(W)*N;${o.world??''}vP=w.xyz;vQ=p;vM=n;vS=aSkin;vA=iA;vB=iB;gl_Position=projectionMatrix*viewMatrix*w;${o.clip??''}}`,
  fragmentShader:WATER_GLSL(o.rays??0)+HELP+/* glsl */`
 varying vec3 vP,vN,vQ,vM;varying vec4 vS,vA,vB;${o.head??''}
 void main(){vec3 n=normalize(vN),P=vQ,M=normalize(vM),V=normalize(uCam-vP);if(!gl_FrontFacing)n=-n;vec4 S=vS;float part=S.x,wet=.25,rim=.35,ao=1.,far=distance(uCam,vP);vec3 a=vec3(.5),add=vec3(0.);
@@ -131,7 +131,7 @@ ${o.paint}
 export type LifeMaterial=ReturnType<typeof lifeMaterial>;
 
 /** All animals of a kind: one draw. `put` one, then `show` once a frame: near or far shape by the nearest one's distance, hidden past `see`. */
-export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U:WaterUniforms;tier:Tier;/** How big one is (m, half). */r:number;/** Melting distance (m). */from?:number;to?:number;see?:number;/** Lives on the floor: it does not make room for the lens (the lens goes round it, cast.ts). */firm?:boolean}){
+export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U:WaterUniforms;tier:Tier;/** How big one is (m, half). */r:number;/** Melting distance (m). */from?:number;to?:number;see?:number;/** Lives on the floor: it does not make room for the lens (the lens goes round it, cast.ts). */firm?:boolean;/** It may leave the water. */air?:boolean}){
  const near=twin(o.built.near),far=twin(o.built.far),shy=2+o.r*.9,off=new Float32Array(o.n*3),when=new Float32Array(o.n).fill(-9);
  const iA=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4),iB=new T.InstancedBufferAttribute(new Float32Array(o.n*4),4);for(const a of [iA,iB])a.setUsage(T.DynamicDrawUsage);for(const g of [near,far]){g.setAttribute('iA',iA);g.setAttribute('iB',iB);}
  const mesh=new T.InstancedMesh(near,o.material,o.n);mesh.name='life-'+o.name;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.boundingSphere=new T.Sphere(new T.Vector3(),1);mesh.castShadow=mesh.receiveShadow=false;
@@ -141,7 +141,7 @@ export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U
  const P=new Float64Array(7),part=(i:number)=>{const c=o.U.uCam.value,j=i*3,t=o.U.uTime.value,gone=t-when[i],dt=gone>.1?.1:gone>0?gone:0,fresh=gone>.5;when[i]=t;const dx=P[0]-c.x,dy=P[1]-c.y+.35,dz=P[2]-c.z,D=dx*dx+dy*dy+dz*dz;let w=0;
   if(D<shy*shy*9){const d=Math.sqrt(D)||.01;w=(Math.sqrt(Math.sqrt(D*D+shy*shy*shy*shy))-d)/d;}else if(!off[j]&&!off[j+1]&&!off[j+2])return;const k=fresh?1:1-Math.exp(-dt*5),top=2.6*dt;
   for(let n=0;n<3;n++){let g=((n===0?dx:n===1?dy*.8:dz)*w-off[j+n])*k;if(!fresh)g=g>top?top:g<-top?-top:g;off[j+n]+=g;if(w===0&&Math.abs(off[j+n])<1e-3)off[j+n]=0;}
-  const y=P[1],lid=y>-.3?y:-.3;P[0]+=off[j];P[1]=Math.min(y+off[j+1],Math.min(lid,-.12));P[2]+=off[j+2];const X=P[0]-c.x,Y=P[1]-c.y,Z=P[2]-c.z,q=Math.sqrt(X*X+Y*Y+Z*Z);if(q<shy)P[6]*=.15+.85*ease(shy*.35,shy*.8,q);},
+  const y=P[1],lid=y>-.3?y:-.3;P[0]+=off[j];P[1]=o.air&&y>-.3?y:Math.min(y+off[j+1],Math.min(lid,-.12));P[2]+=off[j+2];const X=P[0]-c.x,Y=P[1]-c.y,Z=P[2]-c.z,q=Math.sqrt(X*X+Y*Y+Z*Z);if(q<shy)P[6]*=.15+.85*ease(shy*.35,shy*.8,q);},
  /** Turned as three.js does it for YXZ (first the roll, then the pitch, then the yaw), written straight into the row of matrices. */
  place=(i:number)=>{if(!o.firm)part(i);const j=i*16,s=P[6],a=Math.cos(P[3]),b=-Math.sin(P[3]),c=Math.cos(P[4]),d=Math.sin(P[4]),e=Math.cos(P[5]),f=Math.sin(P[5]);
   M[j]=(c*e+d*f*b)*s;M[j+1]=a*f*s;M[j+2]=(c*f*b-d*e)*s;M[j+3]=0;M[j+4]=(d*e*b-c*f)*s;M[j+5]=a*e*s;M[j+6]=(d*f+c*e*b)*s;M[j+7]=0;M[j+8]=a*d*s;M[j+9]=-b*s;M[j+10]=a*c*s;M[j+11]=0;M[j+12]=P[0];M[j+13]=P[1];M[j+14]=P[2];M[j+15]=1;};
