@@ -99,20 +99,20 @@ function band(o:LifeOptions&{range?:number},k:Band):Life{
   if(ax*ax+ay*ay+az*az>(k.see+R)*(k.see+R)&&dt>0){h.mesh.visible=false;return;}
   SPOT.x=cx;SPOT.z=cz;bank(o,SPOT);if(BANK.wet>0){const q=Math.max(0,BANK.over+k.slot[0])+BANK.wet*2;cx+=BANK.x*q;cz+=BANK.z*q;}
   const ux=p.x-cx,uy=p.y-cy,uz=p.z-cz,D=Math.sqrt(ux*ux+uy*uy+uz*uz);if(k.dead){if(act<0&&rest<0&&D<3&&was>=3)act=0;was=D;}
-  const lx=c0.x-p.x,ly=c0.y-p.y,lz=c0.z-p.z,l2=lx*lx+ly*ly+lz*lz,lens=l2>.01&&l2<81,quick=1+k.rush*Math.min(1,dash);
+  const lx=c0.x-p.x,ly=c0.y-p.y,lz=c0.z-p.z,l2=lx*lx+ly*ly+lz*lz,lens=l2>.01&&l2<81,quick=1+k.rush*Math.min(1,dash),stony=!!o.rocks?.length,own2=(.65+size*.35)**2;
   for(let i=0;i<n;i++){const j=i*N,s=F[j+17],ox=F[j+9],oy=F[j+10],oz=F[j+11];
    if(dt>0){const tx=cx+fx*oz+fz*ox+.2*k.slot[1]*Math.sin(t*.6+i*1.9),tz=cz+fz*oz-fx*ox+.2*k.slot[1]*Math.cos(t*.55+i*1.3);let ty=cy+oy+.15*k.slot[1]*Math.sin(t*.5+i*2.7);
     // a tang goes down now and then to pick at the stone
     if(k.dead){const v=Math.sin(t*.33+i*2.2);if(v>.78&&F[j+16]>-900)ty+=(F[j+16]+.26-ty)*Math.min(1,(v-.78)*7)*(ty-F[j+16]<5?1:0);}
     // playing dead: over on its side it goes, one after the other
     const w=act-.05-.55*s;let dead=act<0?0:w<0?0:w<.35?w/.35:w<3.2+.7*s?1:0;dead=F[j+13]+(dead-F[j+13])*(1-Math.exp(-dt*(dead>F[j+13]?7:4)));F[j+13]=dead;
-    let vx=(tx-F[j])*1.1+fx*k.speed*quick,vy=(ty-F[j+1])*1.1,vz=(tz-F[j+2])*1.1+fz*k.speed*quick;const m=lens?clamp(((F[j]-p.x)*lx+(F[j+1]-p.y)*ly+(F[j+2]-p.z)*lz)/l2,0,1):0,dx=F[j]-p.x-lx*m,dy=F[j+1]-p.y-ly*m,dz=F[j+2]-p.z-lz*m,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1,u=clamp((d-k.flee*.4)/(k.flee*.6),0,1),fear=(1-u*u*(3-2*u))*(1-.75*dead);
+    let vx=(tx-F[j])*1.1+fx*k.speed*quick,vy=(ty-F[j+1])*1.1,vz=(tz-F[j+2])*1.1+fz*k.speed*quick;const m=lens?Math.min(1,Math.max(0,((F[j]-p.x)*lx+(F[j+1]-p.y)*ly+(F[j+2]-p.z)*lz)/l2)):0,dx=F[j]-p.x-lx*m,dy=F[j+1]-p.y-ly*m,dz=F[j+2]-p.z-lz*m,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1,u=Math.min(1,Math.max(0,(d-k.flee*.4)/(k.flee*.6))),fear=(1-u*u*(3-2*u))*(1-.75*dead);
     if(fear>0){const q=fear*(k.dead?3.4:6)/d;vx+=dx*q;vy+=dy*q*.7;vz+=dz*q;}vx*=1-.92*dead;vz*=1-.92*dead;vy=vy*(1-.9*dead)-.10*dead;
     const lim=k.speed*quick*2+fear*3,v=Math.sqrt(vx*vx+vy*vy+vz*vz);if(v>lim){const q=lim/v;vx*=q;vy*=q;vz*=q;}
-    const e=1-Math.exp(-dt*(2+fear*5));F[j+3]+=(vx-F[j+3])*e;F[j+4]+=(vy-F[j+4])*e;F[j+5]+=(vz-F[j+5])*e;HERE.x=F[j]+F[j+3]*dt;HERE.y=Math.min(-.45,F[j+1]+F[j+4]*dt);HERE.z=F[j+2]+F[j+5]*dt;past(HERE,o.rocks,size*.62,dt*2.5);/* and nobody swims into you */yieldTo(HERE,p,.65+size*.35,dt*2);F[j]=HERE.x;F[j+1]=HERE.y;F[j+2]=HERE.z;
+    const e=1-Math.exp(-dt*(2+fear*5));F[j+3]+=(vx-F[j+3])*e;F[j+4]+=(vy-F[j+4])*e;F[j+5]+=(vz-F[j+5])*e;HERE.x=F[j]+F[j+3]*dt;HERE.y=Math.min(-.45,F[j+1]+F[j+4]*dt);HERE.z=F[j+2]+F[j+5]*dt;if(stony)past(HERE,o.rocks,size*.62,dt*2.5);/* and nobody swims into you (asked only when it is so near: numbers handed over are thrown away) */const hx=p.x-HERE.x,hy=p.y-HERE.y,hz=p.z-HERE.z;if(hx*hx+hy*hy+hz*hz<own2)yieldTo(HERE,p,.65+size*.35,dt*2);F[j]=HERE.x;F[j+1]=HERE.y;F[j+2]=HERE.z;
     const bx=F[j]-F[j+14],bz=F[j+2]-F[j+15];if(bx*bx+bz*bz>(F[j+1]-F[j+16]<1?.0036:.03)){F[j+14]=F[j];F[j+15]=F[j+2];F[j+16]=floor(F[j],F[j+2]);}const low=F[j+16]+k.low;if(F[j+1]<low)F[j+1]+=(low-F[j+1])*Math.min(1,dt*9);
-    const flat=Math.sqrt(F[j+3]*F[j+3]+F[j+5]*F[j+5]);if(flat>.08&&dead<.5){let g=Math.atan2(F[j+3],F[j+5])-F[j+6];g=(g-6.28318530718*Math.round(g/6.28318530718))*(1-Math.exp(-dt*(3.4+fear*6)));const most=5*dt;g=g>most?most:g<-most?-most:g;F[j+6]+=g;F[j+6]-=6.28318530718*Math.round(F[j+6]/6.28318530718);F[j+7]+=(clamp(g/dt*.45,-1.5,1.5)-F[j+7])*(1-Math.exp(-dt*5));}else F[j+7]*=Math.exp(-dt*4);
-    F[j+12]+=(clamp(Math.atan2(F[j+4],Math.max(flat,.35)),-.8,.6)-F[j+12])*(1-Math.exp(-dt*3));F[j+8]=(F[j+8]+dt*(k.beat*(.55+.45*flat/k.speed))*(1-.9*dead))%6.28318530718;}
+    const flat=Math.sqrt(F[j+3]*F[j+3]+F[j+5]*F[j+5]);if(flat>.08&&dead<.5){let g=Math.atan2(F[j+3],F[j+5])-F[j+6];g=(g-6.28318530718*Math.round(g/6.28318530718))*(1-Math.exp(-dt*(3.4+fear*6)));const most=5*dt;g=g>most?most:g<-most?-most:g;F[j+6]+=g;F[j+6]-=6.28318530718*Math.round(F[j+6]/6.28318530718);F[j+7]+=(Math.min(1.5,Math.max(-1.5,g/dt*.45))-F[j+7])*(1-Math.exp(-dt*5));}else F[j+7]*=Math.exp(-dt*4);
+    F[j+12]+=(Math.min(.6,Math.max(-.8,Math.atan2(F[j+4],Math.max(flat,.35))))-F[j+12])*(1-Math.exp(-dt*3));F[j+8]=(F[j+8]+dt*(k.beat*(.55+.45*flat/k.speed))*(1-.9*dead))%6.28318530718;}
    const D=F[j+13];P[0]=F[j];P[1]=F[j+1];P[2]=F[j+2];P[3]=F[j+12]*(1-D);P[4]=F[j+6];P[5]=-F[j+7]*.16+D*(s>.5?1.42:-1.42)+D*.10*Math.sin(t*2.1+i);const gx=F[j]-c0.x,gy=F[j+1]-c0.y,gz=F[j+2]-c0.z,g=Math.sqrt(gx*gx+gy*gy+gz*gz);P[6]=size*(.84+.32*s)*(g<small?.15+.85*ease(small*.35,small*.85,g):1);h.place(i);const q=i*4;h.iA[q]=F[j+8];h.iA[q+1]=k.amp*(1-.9*D)*(.8+.35*Math.min(1,dash));h.iA[q+2]=F[j+7];h.iA[q+3]=s;}
   h.show();}};}
 export const createTuna=(o:LifeOptions&{range?:number}):Life=>band(o,TUNAS);
