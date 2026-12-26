@@ -1,6 +1,6 @@
 /** Red rock crabs: they run sideways in short bursts on eight jointed legs, pick at the sand with one claw after the other, and stand tall with both claws up when you come close.
  *  Football idea: the defender's sidestep: hips low, never crossing your feet, eyes on the ball. */
-import {ball,build,clamp,col,ease,hash,herd,lifeMaterial,loft,mirror,spread,through,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
+import {ball,build,clamp,col,ease,hash,herd,lifeMaterial,loft,mirror,spread,through,round,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
 const SHELL=[[.088,.030,.006,.006,1,.080],[.082,.085,.022,.024,.9,.080],[.055,.122,.042,.040,.92,.078],[.005,.136,.056,.046,.95,.076],[-.045,.116,.050,.040,1,.074],[-.080,.076,.030,.026,1,.072],[-.096,.004,.003,.003,1,.070]] as const;
 /** A jointed limb: points with a half width at each; a = metres along, b = share along, flex = which limb. */
 function limb(part:number,pts:V3[],r:number[],nu:number,nv:number,id:number,flat=.75,far=true):Patch{const n=pts.length-1,R=r.map(v=>[v]),L=pts.slice(1).reduce((s,p,i)=>s+Math.hypot(...p.map((v,k)=>v-pts[i][k])),0);
@@ -9,11 +9,11 @@ function limb(part:number,pts:V3[],r:number[],nu:number,nv:number,id:number,flat
   us:spread(0,1,nu),vs:spread(0,1,nv),...(far?{fu:spread(0,1,n),fv:[0,1/3,2/3,1]}:{to:pts[0]}),skin:u=>[u*L,u,id]};}
 export function crabModel(){const p:Patch[]=[loft(0,SHELL,[0,.6,1,1.5,2,2.6,3.2,4,5,6],18,[0,1,3,5,6],8)];
  for(const s of [1,-1]){const m=s>0?(q:V3)=>q:mirror,o=s>0?0:4;
-  [[.046,.55],[.014,.18],[-.020,-.20],[-.052,-.62]].forEach(([z,a],i)=>{const k=1-.06*Math.abs(i-1.2),q=(x:number,y:number,f:number)=>m([.095+(x-.095)*k,y,z+a*f]);p.push(limb(3,[q(.095,.070,0),q(.205,.128,.085),q(.282,.066,.150),q(.322,.001,.185)],[.017,.018,.012,.0025],6,6,i+o,.62));});
+  [[.046,.55],[.014,.18],[-.020,-.20],[-.052,-.62]].forEach(([z,a],i)=>{const k=1-.06*Math.abs(i-1.2),q=(x:number,y:number,f:number)=>m([.095+(x-.095)*k,y,z+a*f]);p.push({...limb(3,[q(.095,.070,0),q(.205,.128,.085),q(.282,.066,.150),q(.322,.001,.185)],[.017,.018,.012,.0025],6,6,i+o,.62),/* from afar without the last joint: two centimetres, and it pays for the eyes */fu:[0,1/3,1]});});
   p.push(limb(4,([[.080,.066,.066],[.158,.070,.105],[.140,.076,.165]] as V3[]).map(m),[.018,.020,.017],4,6,o,1),
    {...ball(4,m([.118,.080,.212]),[.032,.036,.052],6,8,o,m([.12,.078,.2])),fu:[0,.5,1],fv:[0,.25,.5,.75,1],skin:()=>[.2,.8,o]},
    limb(5,([[.122,.096,.244],[.110,.106,.284],[.088,.086,.318]] as V3[]).map(m),[.016,.013,.002],4,6,o,1,false),limb(4,([[.116,.066,.244],[.106,.056,.280],[.086,.074,.314]] as V3[]).map(m),[.015,.012,.002],4,6,o,1,false),
-   limb(6,([[.040,.098,.066],[.046,.148,.074]] as V3[]).map(m),[.007,.008],1,5,0,1,false),ball(2,m([.047,.158,.076]),[.0135,.0155,.0135],5,8,0,m([.04,.1,.07])));}
+   limb(6,([[.040,.098,.066],[.046,.148,.074]] as V3[]).map(m),[.007,.008],1,5,0,1),round(ball(2,m([.047,.158,.076]),[.0135,.0155,.0135],5,8,0,m([.04,.1,.07]))));}
  return build(p);}
 const POSE=/* glsl */`
 // iA: step, which way (-1 .. 1), claws up, seed. iB: pinch, colour

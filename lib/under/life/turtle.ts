@@ -1,6 +1,6 @@
 /** A green sea turtle, 1.3 m from beak to tail: a few slow wing beats of the front flippers, then a long glide; it looks at you as it passes.
  *  Football idea (AGENTS.md): it saves its strength between strokes, as a midfielder walks when the ball is far and bursts when it counts. */
-import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type Mover,type V3,once,len} from './kit';
+import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,square,steer,wrap,type Life,type LifeOptions,type Mover,type V3,once,len} from './kit';
 // z, half width, height of the dome, depth of the belly plate, squareness, axis
 const SHELL=[[.545,.012,.008,.008,1],[.515,.15,.04,.045,.96],[.42,.30,.115,.085,.94],[.27,.405,.180,.105,.93],[.07,.445,.218,.110,.93],[-.13,.422,.212,.108,.93],[-.31,.352,.170,.098,.94],[-.45,.240,.110,.078,.95],[-.555,.105,.05,.045,.97],[-.60,.012,.008,.008,1]] as const;
 const HEAD=[[.36,.105,.075,.085,1,-.015],[.50,.092,.078,.082,1,.0],[.62,.094,.088,.080,1,.022],[.72,.112,.108,.086,.95,.038],[.81,.112,.106,.086,.93,.040],[.885,.090,.082,.078,.92,.034],[.94,.056,.046,.064,.92,.022],[.968,.022,.016,.036,1,.006],[.972,.002,.002,.004,1,-.004]] as const;
@@ -14,7 +14,7 @@ export function turtleModel(){
  return build([shell,loft(1,HEAD,[0,1,1.7,2.3,3,3.5,4,4.5,5,5.6,6.2,7,8],14,[0,1.5,3,4.5,6,8],6),
   ...both((_s,m)=>fin(3,F.map(m),B.map(m),[.05,.036,.026,.018,.008],[0,1,0],12,10,{far:3})),...both((_s,m)=>fin(4,f.map(m),b.map(m),[.032,.022,.014,.006],[0,1,0],6,8,{far:1})),
   loft(1,[[-.53,.04,.03,.03,1,-.03],[-.62,.026,.02,.02,1,-.035],[-.70,.004,.004,.004,1,-.04]],[0,1,2],6,undefined,0),
-  ...both(s=>ball(2,[.092*s,.066,.800],[.030,.034,.036],6,10))]);}
+  ...both(s=>square(ball(2,[.092*s,.066,.800],[.030,.034,.036],6,10)))]);}
 export const TURTLE={stroke:2.35,look:.55} as const;
 const POSE=/* glsl */`
 // iA: beat, how hard it beats, head turn, head nod. iB: turn, body bend

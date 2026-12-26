@@ -33,7 +33,7 @@ export function through(rows:readonly (readonly number[])[],u:number):number[]{
 export type Surface=(u:number,v:number)=>V3;
 /** a, b: the paint's two measures; flex: what `pose` makes of it. */
 export type Skin=(u:number,v:number,p:V3)=>[a:number,b:number,flex:number];
-export type Patch={part:number;S:Surface;us:number[];vs:number[];/** The coarse mesh's rows and columns (none = gone from afar, drawn into `to`). */fu?:number[];fv?:number[];to?:V3;skin:Skin;/** Which way is out, for a surface that is not closed. */out?:1|-1};
+export type Patch={part:number;S:Surface;us:number[];vs:number[];/** The coarse mesh's rows and columns (none = gone from afar, drawn into `to`). */fu?:number[];fv?:number[];to?:V3;skin:Skin;/** Which way is out, for a surface that is not closed. */out?:1|-1;/** Another surface for the coarse mesh alone. */coarse?:{S:Surface;skin:Skin;out:1|-1}};
 const sgnPow=(v:number,e:number)=>Math.sign(v)*Math.abs(v)**e;
 /** A body along z: rows [z, half width, height over the axis, depth under it, squareness, height of the axis]. a = metres down from the spine, b = the same from the belly. */
 export function loft(part:number,rows:readonly (readonly number[])[],us:number[],nv:number,fu:number[]|undefined,fnv:number,o:{flex?:(z:number)=>number;shape?:(p:V3,co:number,u:number)=>void;skin?:Skin;to?:V3}={}):Patch{
@@ -51,8 +51,13 @@ export function tube(part:number,rows:readonly (readonly number[])[],us:number[]
  return {part,S,us,vs:spread(0,1,nv),...(fu?{fu,fv:spread(0,1,fnv)}:{to:o.to??S(us[0],0)}),skin:o.skin??((u,v)=>[u/n,Math.min(v,1-v)*2,0])};}
 /** A thin leaf between two edges (seen from both sides). a = along, b = 0 at the first edge .. 1 at the second. */
 export const leaf=(part:number,A:V3[],B:V3[],nu:number,nv:number,flex=1,far=false):Patch=>({part,S:(u,v)=>{const p=through(A,u*(A.length-1)),q=through(B,u*(B.length-1));return [0,1,2].map(k=>p[k]+(q[k]-p[k])*v) as V3;},us:spread(0,1,nu),vs:spread(0,1,nv),...(far?{fu:[0,1],fv:[0,1]}:{to:[0,1,2].map(k=>(A[0][k]+A[A.length-1][k])/2) as V3}),skin:(u,v)=>[u,v,v*flex],out:1});
-/** An eye, a knob. a = metres ahead of its middle, b = metres over it. */
-export const ball=(part:number,at:V3,r:V3,nu=5,nv=8,flex=0,to?:V3):Patch=>({part,S:(u,v)=>{const a=u*Math.PI,b=v*Math.PI*2;return [at[0]+r[0]*Math.sin(a)*Math.cos(b),at[1]+r[1]*Math.cos(a),at[2]+r[2]*Math.sin(a)*Math.sin(b)];},us:spread(0,1,nu),vs:spread(0,1,nv),to:to??[at[0]*.8,at[1],at[2]],skin:(_u,_v,p)=>[p[2]-at[2],p[1]-at[1],flex]});
+/** An eye from afar: a flat hexagon with the eye painted on it (four triangles); without it the animals of the weakest phones had no eyes at all. (tx, tz) = the way that counts as ahead on it. */
+export const glance=(at:V3,r:V3,side:1|-1,tx:number,tz:number,flex=0)=>{const fx=tz*side,fz=-tx*side,o=.5*len(fx*r[0],0,fz*r[2]),w=1.1*len(tx*r[0],0,tz*r[2]),h=.93*r[1],k=(u:number,v:number)=>(side>0?4*v:2-4*v)*(1-Math.abs(u-.5))*w;
+ return {fu:[0,.5,1],fv:side>0?[-.25,.25]:[.25,.75],coarse:{S:(u:number,v:number)=>[at[0]+fx*o+tx*k(u,v),at[1]+(1-2*u)*h,at[2]+fz*o+tz*k(u,v)] as V3,skin:((u,v)=>[k(u,v),(1-2*u)*h,flex]) as Skin,out:-1 as const}};};
+/** The same with two triangles, for those whose coarse mesh has no room: a square inside the eye. */export const square=(p:Patch):Patch=>({...p,fu:[.15,.85]});
+/** An eye, a knob. a = metres ahead of its middle, b = metres over it. An eye (part 2, beside the middle) looks a little forward from afar. */
+export const ball=(part:number,at:V3,r:V3,nu=5,nv=8,flex=0,to?:V3):Patch=>({part,S:(u,v)=>{const a=u*Math.PI,b=v*Math.PI*2;return [at[0]+r[0]*Math.sin(a)*Math.cos(b),at[1]+r[1]*Math.cos(a),at[2]+r[2]*Math.sin(a)*Math.sin(b)];},us:spread(0,1,nu),vs:part===2&&at[0]>0?spread(-.5,.5,nv):spread(0,1,nv),...(part===2&&at[0]?glance(at,r,at[0]>0?1:-1,at[0]>0?-.25:.25,.97,flex):{}),to:to??[at[0]*.8,at[1],at[2]],skin:(_u,_v,p)=>[p[2]-at[2],p[1]-at[1],flex]});
+/** An eye on a stalk is seen from every side: a whole little ball from afar too. */export const round=(p:Patch):Patch=>({...p,coarse:undefined,fu:[0,.5,1],fv:[0,.25,.5,.75,1].map(v=>v+p.vs[0])});
 export const mirror=(p:V3):V3=>[-p[0],p[1],p[2]];
 export const both=(f:(side:1|-1,m:(p:V3)=>V3)=>Patch):Patch[]=>[f(1,p=>p),f(-1,mirror)];
 const dist=(a:V3,b:V3)=>len(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
@@ -67,7 +72,7 @@ function put(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean){
  us.forEach((u0,i)=>vs.forEach((v,j)=>{
   const q=P[i][j],u=clamp(u0,U0+e*2,U1-e*2),a=S(u-e,v),b=S(u+e,v),c=S(u,v-ev),d=S(u,v+ev),x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],X=d[0]-c[0],Y=d[1]-c[1],Z=d[2]-c[2];let nx=(y*Z-z*Y)*o,ny=(z*X-x*Z)*o,nz=(x*Y-y*X)*o;const l=len(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
   out.pos.push(...q);out.nor.push(nx,ny,nz);
-  if(toFar&&p.fu&&p.fv){const at=(L:number[],w:number)=>{let k=0;while(k<L.length-2&&L[k+1]<w-1e-9)k++;return [k,clamp((w-L[k])/(L[k+1]-L[k]),0,1)] as const;},[ku,f]=at(p.fu,u0),[kv,g]=at(p.fv,v),A=S(p.fu[ku],p.fv[kv]),B=S(p.fu[ku+1],p.fv[kv]),C=S(p.fu[ku+1],p.fv[kv+1]),D=S(p.fu[ku],p.fv[kv+1]);
+  if(toFar&&p.fu&&p.fv){const at=(L:number[],w:number)=>{let k=0;while(k<L.length-2&&L[k+1]<w-1e-9)k++;return [k,clamp((w-L[k])/(L[k+1]-L[k]),0,1)] as const;},[ku,f]=at(p.fu,u0),[kv,g]=at(p.fv,v),G=p.coarse?.S??S,A=G(p.fu[ku],p.fv[kv]),B=G(p.fu[ku+1],p.fv[kv]),C=G(p.fu[ku+1],p.fv[kv+1]),D=G(p.fu[ku],p.fv[kv+1]);
    for(let k=0;k<3;k++)out.far.push((A[k]*(1-f)+B[k]*f)*(1-g)+(D[k]*(1-f)+C[k]*f)*g);}
   else out.far.push(...(toFar&&p.to?p.to:q));
   const s=p.skin(u0,v,q);out.skin.push(p.part,s[0],s[1],s[2]);}));
@@ -86,7 +91,7 @@ export const twin=(g:T.BufferGeometry)=>{const t=new T.BufferGeometry();for(cons
 export const untwin=(t:T.BufferGeometry,own:readonly string[])=>{for(const k in t.attributes)if(!own.includes(k))t.deleteAttribute(k);t.setIndex(null);t.dispose();};
 /** While set, `build` gives back empty shapes and leaves the work here, a patch a step (`ahead`). */
 let later:Generator<void,void>[]|null=null;
-function* grow(patches:Patch[],b:Built):Generator<void,void>{const n=sink(),f=sink();for(const p of patches){put(n,p,p.us,p.vs,true);yield;if(p.fu&&p.fv){put(f,p,p.fu,p.fv,false);yield;}}geometry(n,b.near);yield;geometry(f,b.far);}
+function* grow(patches:Patch[],b:Built):Generator<void,void>{const n=sink(),f=sink();for(const p of patches){put(n,p,p.us,p.vs,true);yield;if(p.fu&&p.fv){put(f,p.coarse?{...p,...p.coarse}:p,p.fu,p.fv,false);yield;}}geometry(n,b.near);yield;geometry(f,b.far);}
 export function build(patches:Patch[]):Built{const b={near:new T.BufferGeometry(),far:new T.BufferGeometry()},w=grow(patches,b);if(later)later.push(w);else whole(w);return b;}
 /** A shape before anybody asks for it, a patch a step: `once` finds it ready. */
 export function* ahead(name:string,make:()=>Built):Generator<void,void>{if(kept.has(name))return;later=[];let b:Built,l:Generator<void,void>[];try{b=make();}finally{l=later;later=null;}yield;for(const w of l){yield* w;yield;}if(!kept.has(name))kept.set(name,b);}

@@ -1,6 +1,6 @@
 /** Two that live on the floor and have a trick, one program: the hermit crab whose house is half an old football, and the mantis shrimp with the fastest punch of the sea.
  *  Football idea, hermit crab: shield the ball; everything of you between it and the others, and out again as soon as they are gone. Mantis shrimp: the shot without a run-up; look, look, hit. */
-import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,once,spread,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,once,round,spread,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
 import {edge,flip,FOOTBALL,limb} from './parts';
 const v3=(...l:number[][])=>l as V3[];
 /** Which way the ball's opening looks, where its middle lies, how big it is. */
@@ -18,7 +18,7 @@ export function hermitCrabModel(){
  return build([house,loft(1,[[.205,.006,.006,.006,1,.112],[.198,.034,.030,.026,.9,.112],[.170,.056,.046,.040,.9,.114],[.110,.068,.056,.050,1,.122],[.040,.070,.058,.052,1,.140],[-.040,.060,.050,.046,1,.160],[-.080,.010,.010,.010,1,.170]],[0,1,2,3,4,5,6],12,[0,2,4,6],5),
  ...claw(1,1.30),...claw(-1,.92),...[1,-1].flatMap(s=>[leg(s>0?0:1,s as 1|-1,[.055,.095,.115],[.165,.165,.150],[.240,.090,.215],[.262,.000,.250]),leg(s>0?2:3,s as 1|-1,[.060,.095,.070],[.190,.170,.070],[.272,.090,.095],[.300,.000,.110])]),
  // stalks with an eye on each, feelers, mouth feet
- ...both((s,m)=>limb(10,[m([.022,.140,.165]),m([.031,.185,.180]),m([.036,.222,.186])],[[.010,.010],[.009,.009],[.011,.011]],3,6,undefined,{to:[0,.13,.15],skin:(u,v)=>[u,v,.4]})),...both(s=>{const at:V3=[.037*s,.240,.188];return {...ball(2,at,[.026,.031,.026],7,12,0,[0,.14,.15]),skin:(_u,_v,p:V3)=>[(p[0]-at[0])*-s*.45+(p[2]-at[2])*.89,p[1]-at[1],0]} as Patch;}),
+ ...both((s,m)=>limb(10,[m([.022,.140,.165]),m([.031,.185,.180]),m([.036,.222,.186])],[[.010,.010],[.009,.009],[.011,.011]],3,6,[1,3],{skin:(u,v)=>[u,v,.4]})),...both(s=>{const at:V3=[.037*s,.240,.188];return {...round(ball(2,at,[.026,.031,.026],7,12)),skin:(_u,_v,p:V3)=>[(p[0]-at[0])*-s*.45+(p[2]-at[2])*.89,p[1]-at[1],0]} as Patch;}),
  ...both((s,m)=>limb(11,[m([.012,.130,.192]),m([.060,.200,.290]),m([.150,.255,.360]),m([.235,.245,.390])],[[.0055,.0055],[.0045,.0045],[.0035,.0035],[.0015,.0015]],7,4,undefined,{to:[0,.13,.15],skin:(u,v)=>[u,v,u]})),...both((s,m)=>limb(11,[m([.012,.090,.195]),m([.020,.064,.220]),m([.014,.044,.214])],[[.008,.008],[.007,.007],[.002,.002]],3,5,undefined,{to:[0,.1,.15],skin:(u,v)=>[u,v,0]}))]);}
 /** Mantis shrimp: z, half width, height over the axis, depth under it, squareness, height of the axis. */
 const BODY=[[.300,.006,.006,.006,1,.128],[.292,.032,.024,.022,.9,.126],[.250,.048,.040,.034,.9,.122],[.170,.060,.050,.042,.9,.118],[.080,.066,.052,.044,.9,.112],[.000,.068,.050,.042,.85,.104],[-.100,.072,.048,.040,.8,.096],[-.200,.074,.046,.038,.8,.088],[-.290,.068,.040,.034,.8,.080],[-.350,.050,.030,.026,.85,.074],[-.372,.008,.008,.008,1,.072]] as const;
@@ -31,7 +31,7 @@ export function mantisShrimpModel(){const n=BODY.length-1,p:Patch[]=[loft(1,BODY
   // blue paddles beside its feelers, the feelers
   p.push(leaf(12,[m([.020,.116,.270]),m([.050,.118,.290]),m([.080,.120,.305])],[m([.040,.106,.345]),m([.078,.112,.375]),m([.112,.120,.350])],4,1),limb(11,[m([.014,.134,.285]),m([.045,.215,.350]),m([.110,.275,.395]),m([.185,.290,.405])],[[.005,.005],[.0045,.0045],[.0035,.0035],[.0015,.0015]],6,4,undefined,{to:[0,.12,.25],skin:(u,v)=>[u,v,u]}),limb(11,[m([.018,.128,.288]),m([.075,.170,.360]),m([.150,.185,.430]),m([.215,.165,.470])],[[.005,.005],[.0045,.0045],[.0035,.0035],[.0015,.0015]],6,4,undefined,{to:[0,.12,.25],skin:(u,v)=>[u,v,u]}));
   // stalk and eye
-  p.push(limb(10,[m([.024,.142,.262]),m([.038,.176,.286]),m([.046,.200,.300])],[[.012,.012],[.010,.010],[.012,.012]],3,7,undefined,{to:[0,.13,.24],skin:(u,v)=>[u,v,.5]}));const at:V3=[.050*s,.222,.306];p.push({...ball(2,at,[.034,.030,.030],7,12,0,[0,.14,.24]),skin:(_u,_v,q:V3)=>[(q[0]-at[0])*-s*.55+(q[2]-at[2])*.83,q[1]-at[1],0]});
+  p.push(limb(10,[m([.024,.142,.262]),m([.038,.176,.286]),m([.046,.200,.300])],[[.012,.012],[.010,.010],[.012,.012]],3,7,[1,3],{skin:(u,v)=>[u,v,.5]}));const at:V3=[.050*s,.222,.306];p.push({...round(ball(2,at,[.034,.030,.030],7,12)),skin:(_u,_v,q:V3)=>[(q[0]-at[0])*-s*.55+(q[2]-at[2])*.83,q[1]-at[1],0]});
   for(let i=0;i<3;i++)p.push(limb(5,[m([.052,.086,.080-.055*i]),m([.110,.108,.085-.060*i]),m([.140,.050,.095-.066*i]),m([.152,.000,.100-.070*i])],[[.009,.009],[.009,.009],[.007,.007],[.002,.002]],6,5,[2,3],{to:[0,.08,.06],skin:(u,v)=>[u+(i*2+(s>0?0:1))*2,v,u]}));
   for(let i=0;i<4;i++)p.push(leaf(6,[m([.030,.066-.006*i,-.040-.075*i]),m([.062,.066-.006*i,-.050-.075*i])],[m([.030,.018,-.070-.075*i]),m([.070,.020,-.080-.075*i])],1,1));}
  // the bang: a ring of bubbles that opens where the fist arrives

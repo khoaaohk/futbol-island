@@ -1,7 +1,7 @@
 /** Two rays. The spotted eagle ray, 2 m from tip to tip, flies: long slow wing beats, white rings on midnight blue, a duck's snout, a whip three times its length.
  *  The stingray lies under the sand with only its eyes out, lifts off when you come near, the wave running round its edge, and digs itself in again.
  *  Football idea: hide in the space between the lines, and arrive when the ball does. */
-import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,spread,steer,through,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
+import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,spread,square,steer,through,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
 /** x out, front edge, back edge (z), height over and under the middle. */
 type Rows=readonly (readonly number[])[];
 const EAGLE:Rows=[[0,.34,-.52,.125,.085],[.13,.345,-.51,.120,.080],[.25,.300,-.45,.092,.055],[.44,.215,-.335,.055,.030],[.66,.075,-.255,.034,.018],[.86,-.105,-.270,.018,.010],[1,-.300,-.325,.003,.003]];
@@ -13,7 +13,7 @@ export function eagleRayModel(){return build([disc(EAGLE,[.07,.14,.22,.31,.41,.5
  loft(1,[[.06,.150,.108,.080,1,0],[.22,.158,.116,.086,1,.004],[.34,.150,.112,.088,1,.006],[.44,.126,.078,.076,1,-.002],[.53,.102,.040,.052,1,-.018],[.60,.082,.018,.026,1,-.032],[.645,.052,.010,.012,1,-.040],[.660,.003,.002,.002,1,-.042]],[0,1,1.7,2.4,3,3.6,4.2,5,6,7],14,[0,2,4,7],6),
  ...both((_s,m)=>fin(3,([[.075,-.01,-.44],[.125,-.012,-.55],[.110,-.014,-.655]] as V3[]).map(m),([[.012,-.01,-.52],[.035,-.012,-.62],[.090,-.014,-.665]] as V3[]).map(m),[.018,.012,.004],[0,1,0],3,8,{far:false})),
  fin(3,[[0,.025,-.52],[0,.075,-.60],[0,.092,-.665]],[[0,.012,-.66],[0,.045,-.675],[0,.088,-.685]],[.012,.008,.003],[1,0,0],3,6,{far:false}),
- whip(-.48,.008,2.3,.021,18),...both(s=>ball(2,[.146*s,.030,.385],[.020,.029,.030],5,8))]);}
+ whip(-.48,.008,2.3,.021,18),...both(s=>square(ball(2,[.146*s,.030,.385],[.020,.029,.030],5,8)))]);}
 export function stingrayModel(){return build([disc(STING,[.055,.11,.17,.24,.31,.39,.47,.54,.60,.64,.665],14,[.24,.47,.665],.62),
  ...both(s=>ball(1,[.088*s,.080,.205],[.036,.036,.055],5,8,0,[.08*s,.07,.2])),...both(s=>ball(2,[.106*s,.094,.222],[.021,.022,.029],5,8,0,[.08*s,.07,.2])),
  ...both((_s,m)=>fin(3,([[.09,-.01,-.38],[.150,-.012,-.46],[.140,-.014,-.55]] as V3[]).map(m),([[.015,-.01,-.43],[.050,-.012,-.52],[.115,-.014,-.565]] as V3[]).map(m),[.018,.012,.004],[0,1,0],3,8,{far:false})),
