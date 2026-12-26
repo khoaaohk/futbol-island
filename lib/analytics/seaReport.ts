@@ -14,7 +14,7 @@ import {lasts,one,pct,type Share} from './seaShare';
 import {NAMES,ORIGIN} from '../under/stretch';
 import {SEA_NAMES} from '../under/seaFinds';
 import {NOOKS} from '../under/seaPlaces';
-import {BOOK,NAMES as ANIMALS} from '../under/seaIds';
+import {BOOK,NAMES as ANIMALS,SEA_IDS} from '../under/seaIds';
 
 /** Under this many of whatever a view is about, its sentence says that it is too early to judge. */
 export const FEW=20;
@@ -71,7 +71,7 @@ export const SEA_LABELS:readonly (readonly [string,string])[]=[
  ...Object.entries(DID).map(([k,l])=>['uw:'+k,'Diving: '+low(l)] as const),...DIVE_WAYS.map(w=>['uw:w_'+w,'Diving, units of 5 s: '+low(WAY[w])] as const),...DIVE_DEPTHS.flatMap(([d])=>[['uw:z_'+d,'Diving, units of 5 s at '+low(DEPTH[d])],['uw:m_'+d,'Diving, deepest point of a dive: '+low(DEPTH[d])]] as const),
  ...Object.entries(FAR).map(([k,l])=>['uw:'+k,'Diving, a ride in the Current: '+low(l)] as const),['uw:p_open','Diving, units of 5 s between the places'] as const,
  ...PLACES.flatMap(p=>([['p','units of 5 s at'],['v','visits to'],['f','finds at'],['g','chosen on the map:'],['o','out of the Current near']] as const).map(([k,l])=>[`uw:${k}_${seaKey(p.id)}`,`Diving, ${l} ${p.name}`] as const)),
- ...NOOKS.flatMap(n=>[[`uw:v_${seaKey(n.id)}`,`Diving, visits to the hidden place ${n.title}`],[`uw:f_${seaKey(n.id)}`,`Diving, finds at the hidden place ${n.title}`]] as const),...BOOK.map(a=>['uw:a_'+seaKey(a),'Diving, met for the first time: '+ANIMALS[a]] as const),
+ ...NOOKS.flatMap(n=>[[`uw:v_${seaKey(n.id)}`,`Diving, visits to the hidden place ${n.title}`],[`uw:f_${seaKey(n.id)}`,`Diving, finds at the hidden place ${n.title}`]] as const),...SEA_IDS.map(a=>['uw:a_'+seaKey(a),'Diving, met for the first time: '+ANIMALS[a]] as const),
  ...BACK_IDS.map(i=>[i,`Coming back: ${({i:'visits to the island',n:'new devices',b:'came back within a week'} as Record<string,string>)[i[3]]}${({_sea:', surfed or dived on the first day',_dive:', dived on the first day',_surf:', surfed on the first day'} as Record<string,string>)[i.slice(4)]??''}`] as const),
 ];
 
