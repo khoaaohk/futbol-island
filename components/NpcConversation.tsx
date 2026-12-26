@@ -92,6 +92,7 @@ export default function NpcConversation({npc,open,onOpenChange,actions,practice=
      {plan?.topics.map(item=>item.followUp&&asked.has(item.id)&&!asked.has(`${item.id}:follow-up`)&&<button type="button" key={`${item.id}:follow-up`} onClick={()=>send({id:`${item.id}:follow-up`,question:item.followUp!.question,answer:item.followUp!.answer})}>{item.followUp.question}<Icon name="arrow"/></button>)}
      {plan?.topics.filter(item=>!asked.has(item.id)).map(item=><button type="button" key={item.id} onClick={()=>send({id:item.id,question:item.question,answer:item.answer,seen:item.id})}>{item.question}<Icon name="arrow"/></button>)}
 
+     {npc?.actions?.map(a=><button type="button" key={a.label} data-npc-action={a.label} onClick={()=>{onOpenChange(false);a.go();}}>{a.label} <Icon name="arrow"/></button>)}
      {actions?.map(a=><button type="button" key={a.label} data-npc-action={a.label} onClick={a.onClick}>{a.label} <Icon name="arrow"/></button>)}
      {practice&&<button type="button" onClick={()=>{onOpenChange(false);launchLearning(readLearning().active??'support',`npc:${npc?.id??'island'}`);}}>{npc?.ranking?'Learn the game behind the rankings':`Practise with ${npc?.name??'a teammate'}`} <Icon name="arrow"/></button>}
      <button type="button" className={styles.goodbye} onClick={()=>onOpenChange(false)}>Thanks, see you around.</button></>}

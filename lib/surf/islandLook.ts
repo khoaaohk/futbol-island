@@ -9,6 +9,7 @@ import {comicKeepTargetAlpha} from '../graphics/comicLook';
 import {WATER_UNIFORMS,SWIM_CLEAR_UNIFORMS} from '../graphics/waterSurface';
 import {LAMP_LIGHT,STRINGS,onString} from './islandLamps';
 import {SWAY_GLSL,type Sway} from './islandSway';
+import {BOARD_ROLLER,BOARD_SPOT,DECK_SPOTS} from './deckSpots';
 
 /** Deck metres: x east, z south, y above the deck floor; the middle of the deck is 0, 0. */
 const HX=POINT.w/2,HZ=POINT.d/2;
@@ -17,11 +18,11 @@ export const SPOTS={gate:{x:1,z:-HZ+1.5},ball:{x:-6.2,z:2.6},/** in the water: w
 /** What stops feet, deck metres. */
 export const SOLID:readonly {x:number;z:number;w:number;d:number;r?:number}[]=[
  {x:-1.6,z:-HZ+.45,w:.4,d:.4,r:.2},{x:3.6,z:-HZ+.45,w:.4,d:.4,r:.2},{x:6.7,z:-HZ+.6,w:5.2,d:.7},{x:-6.4,z:-HZ+2.7,w:3,d:.7},
- {x:-8.4,z:-HZ+.6,w:.3,d:.3,r:.15},{x:-4.4,z:-HZ+.6,w:.3,d:.3,r:.15},{x:SPOTS.ball.x-1.1,z:SPOTS.ball.z,w:.36,d:.36,r:.18},{x:HX-.7,z:HZ-.9,w:.3,d:.3,r:.15}];
+ {x:-8.4,z:-HZ+.6,w:.3,d:.3,r:.15},{x:-4.4,z:-HZ+.6,w:.3,d:.3,r:.15},{x:SPOTS.ball.x-1.1,z:SPOTS.ball.z,w:.36,d:.36,r:.18},{x:HX-.7,z:HZ-.9,w:.3,d:.3,r:.15},/* the free balance board (BOARD_SPOT) */{x:-.9,z:4.7,w:1,d:.5,r:.25}];
 
 type Rot={x?:number;y?:number;z?:number};
 /** Collects parts into one mesh. */
-class Parts{
+export class Parts{
  private P:number[]=[];private N:number[]=[];private C:number[]=[];private W:number[]=[];private c=new T.Color();private m=new T.Matrix4();private e=new T.Euler();private v=new T.Vector3();private n=new T.Matrix3();
  add(g:T.BufferGeometry,x:number,y:number,z:number,colour:string|((i:number,p:T.Vector3)=>string),r:Rot={},/** what the wind does to a corner, aWave: 0 nothing, up to 3 = flag, m from its pole, under 0 = a string of bulbs, 10 to 11 = the shade's front */wave?:(p:T.Vector3)=>number){const q=g.index?g.toNonIndexed():g,p=q.getAttribute('position'),nr=q.getAttribute('normal');
   this.m.makeRotationFromEuler(this.e.set(r.x??0,r.y??0,r.z??0)).setPosition(x,y,z);this.n.setFromMatrix4(this.m);
@@ -80,6 +81,11 @@ export function pointGeometry(){const p=new Parts();
  for(const x of [-8.4,-4.4])p.rod(x,1.35,-HZ+.6,.08,2.7,CREAM);
  for(let i=0;i<5;i++)p.box(-8.24+i*.92,2.62,-HZ+1.35,.92,.07,2.1,i%2?'#ffffff':CORAL,{x:.2},p=>p.z>0?11:0);
  p.box(-6.4,.48,-HZ+2.7,3,.1,.6,WOOD[0]);p.box(-6.4,.95,-HZ+2.42,3,.4,.08,WOOD[2],{x:-.15});for(const x of [-7.6,-5.2])p.box(x,.22,-HZ+2.7,.12,.44,.5,INK);
+ // the teachers' things (deckPeople.ts, Dec 25 2026): the rollers under the two balance boards; on the bench Ziggy's bag of games, a racket in it, swimming goggles on it, a basketball beside it
+ for(const s of [DECK_SPOTS['surf-vasco'],BOARD_SPOT]){const r={x:Math.PI/2,z:-s.yaw};p.rod(s.x,BOARD_ROLLER,s.z,BOARD_ROLLER,.4,CORAL,r,BOARD_ROLLER,12);p.rod(s.x,BOARD_ROLLER,s.z,.035,.46,CREAM,r);}
+ {const x=-7.02,z=-4.3,y=.53,q={z:Math.PI/2};p.box(x,y+.15,z,.66,.3,.36,GREEN);p.rod(x,y+.29,z,.178,.66,GREEN,q,.178,12);for(const s of [-1,1]){p.box(x+s*.18,y+.15,z,.07,.31,.375,CREAM);p.rod(x+s*.18,y+.29,z,.186,.07,CREAM,q,.186,12);p.add(new T.CircleGeometry(.062,10),x+s*.07,y+.2,z+.186,INK);p.add(new T.CircleGeometry(.045,10),x+s*.07,y+.2,z+.19,SEA);}
+  p.rod(x-.27,y+.55,z,.02,.34,CORAL,{z:.22});p.add(new T.TorusGeometry(.135,.02,5,14),x-.345,y+.84,z,CORAL,{z:.22});p.add(new T.CircleGeometry(.13,12),x-.345,y+.84,z,CREAM,{z:.22});p.add(new T.CircleGeometry(.13,12),x-.345,y+.84,z-.004,CREAM,{y:Math.PI,z:-.22});
+  p.add(new T.IcosahedronGeometry(.135,2),x+.52,y+.135,z+.04,'#e8842f');for(const r of [{},{y:Math.PI/2},{x:Math.PI/2}])p.add(new T.TorusGeometry(.135,.006,4,14),x+.52,y+.135,z+.04,INK,r);}
  // the football's post and arm
  {const b=SPOTS.ball;p.rod(b.x-1.1,1.6,b.z,.1,3.2,CREAM);p.box(b.x-.5,3.1,b.z,1.4,.12,.12,CREAM);p.box(b.x-.75,2.78,b.z,.8,.11,.11,CORAL,{z:.8});p.rod(b.x-1.1,.05,b.z,.42,.08,INK);p.rod(b.x-1.1,.2,b.z,.2,.3,CORAL);for(const y of [1.2,1.5])p.rod(b.x-1.1,y,b.z,.115,.12,CORAL);p.add(new T.SphereGeometry(.16,8,6),b.x-1.1,3.28,b.z,GOLD);p.box(b.x+.24,3.1,b.z,.12,.2,.2,CORAL);p.add(new T.TorusGeometry(.07,.025,5,10),b.x,3.0,b.z,INK);p.add(new T.RingGeometry(1.25,1.4,28),b.x,.014,b.z,'#ffffff',{x:-Math.PI/2});}
  // the way home: an arrow to the beach

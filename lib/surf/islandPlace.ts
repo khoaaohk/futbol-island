@@ -21,10 +21,12 @@ import {retryImport} from '../retryImport';
 import {SEA_SURF} from '../graphics/seaSurf';
 import type {SandPorts,SandPromptArgs,SandSlot} from '../town/sandLazy';
 import type {SurfRoom} from './islandRoom';
+import {BOARD_SPOT} from './deckSpots';
+import type {DeckPeople} from './deckPeople';
 
 /** The Surf button stands beside you, not on your head. */
 const PILL={x:SPOTS.gate.x+2.1,z:SPOTS.gate.z} as const;
-const CHECK_MS=250,SEE=370,/** m round a pill's spot */REACH=4.2,SEA_Y=-.43,/** m */FLYER_SHORT=46,/** the arrival camera looks this way (Town: from x + 18, z + 30) */FLYER_X=.51,FLYER_Z=.86;
+const CHECK_MS=250,/** m from the deck: its people are fetched and made, before they can be seen (72 m on a phone, 96 m) */PEOPLE=190,/** ... and this near they live (every picture) */LIVE=110,/** m from the free balance board */BOARD_NEAR=1.7,SEE=370,/** m round a pill's spot */REACH=4.2,SEA_Y=-.43,/** m */FLYER_SHORT=46,/** the arrival camera looks this way (Town: from x + 18, z + 30) */FLYER_X=.51,FLYER_Z=.86;
 /** Where a deck point is in the world. */
 export const deckToWorld=(x:number,z:number)=>({x:POINT.x+x,z:POINT.z+z});
 /** How far (m) the sheet goes past the place one may fly to, on every side: more than the camera sees (about 1020 m), and what a camera hangs back. Dec 24: from the far west, looking down, the sky showed past its corner. */
@@ -39,7 +41,7 @@ export function stretchOcean(scene:T.Object3D):boolean{const o=scene.getObjectBy
 
 export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const sway={value:new T.Vector3()},over=(x:number,z:number)=>{const y=stairY(x,z);return y+swayAt(sway,x,z)*Math.min(1,(y-FOOT_END)/.5);/* the end of the steps meets the sea, not the deck */};let feet=true;const edge=createEdge(),{scene,obs}=ports,offDeck=registerLandableDeck({id:'surf-point',x:POINT.x,z:POINT.z,w:POINT.w,d:POINT.d,yaw:0,height:POINT.y,heightAt:(x,z)=>POINT.y+swayAt(sway,x,z),floating:true}),offStairs=STAIRS.map(s=>registerLandableDeck({id:'surf-stair-'+s.id,...deckToWorld(s.x,s.z),w:s.w,d:s.d,yaw:0,height:POINT.y,heightAt:over,contains:(x,z)=>feet||stairY(x,z)>-.1/* a ride goes no further than the water: there it splashes down as at any shore */,floating:true})),places=DISTRICTS as unknown as Record<string,{name:string;subtitle:string;x:number;z:number}>;
- places.surf={name:'The Point',subtitle:'',/* a flyer stays in the air (travelArrival.ts): short of the deck, so it lies in the middle of the view and not under the feet */get x(){return POINT_ARRIVAL.x+(ports.fly?.()?FLYER_SHORT*FLYER_X:0);},get z(){return POINT_ARRIVAL.z+(ports.fly?.()?FLYER_SHORT*FLYER_Z:0);}};
+ places.surf={/* the map is open: somebody may come */get name(){wanted=true;return 'The Point';},subtitle:'',/* a flyer stays in the air (travelArrival.ts): short of the deck, so it lies in the middle of the view and not under the feet */get x(){return POINT_ARRIVAL.x+(ports.fly?.()?FLYER_SHORT*FLYER_X:0);},get z(){return POINT_ARRIVAL.z+(ports.fly?.()?FLYER_SHORT*FLYER_Z:0);}};
  const mine=SOLID.map(s=>({...deckToWorld(s.x,s.z),w:s.w,d:s.d,...(s.r?{cornerRadius:s.r}:{})}));obs?.push(...mine);
  stretchOcean(scene);const newSea=SEA_SURF.m?.SEA_SURF_UNIFORMS.uSfAt.value;newSea?.set(POINT.x,POINT.z,POINT.w/2,POINT.d/2);/* sea_surf: the reef, the lace round the deck and the swell are drawn by the ocean itself: no sheet of its own, one draw less */
  // --- what is seen
@@ -56,15 +58,18 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  type RoomModule=typeof import('./islandRoom');let mod:Promise<RoomModule|null>|null=null,code:RoomModule|null=null;
  const fetchGame=()=>mod??=(load='loading',marks.want??=performance.now(),retryImport(()=>import('./islandRoom')).then(async m=>{await m.preload();code=m;load='ready';marks.ready=performance.now();return m;},e=>{console.error('surf: download',e);load='fail';mod=null;return null;}));
  const slow=()=>{try{const c=(navigator as unknown as {connection?:{saveData?:boolean;effectiveType?:string}}).connection;return !!c&&(!!c.saveData||/2g/.test(c.effectiveType??''));}catch{return false;}};
- const ready=()=>{if(room||!code||gone)return;try{retakes=0;room=code.createSurfRoom({...ports,deck:place,ball,start:deckToWorld(SPOTS.start.x,SPOTS.start.z),onClosed:best=>{room=null;next=0;rested=0;tell(best);}});}catch(e){console.error('surf: get ready',e);load='fail';mod=null;}};
+ const ready=()=>{if(room||!code||gone)return;try{retakes=0;room=code.createSurfRoom({...ports,people:()=>[...(ports.people?.()??[]),...(people?.roots??[])],deck:place,ball,start:deckToWorld(SPOTS.start.x,SPOTS.start.z),onClosed:best=>{room=null;next=0;rested=0;people?.surfed(best);tell(best);}});}catch(e){console.error('surf: get ready',e);load='fail';mod=null;}};
  async function enter(){if(opening||room?.inside)return;hush();opening=true;since=performance.now();label();const m=await fetchGame();if(gone)return;if(m){ready();try{if(room){ports.onOpen();await room.open();}}catch(e){console.error('surf: open',e);room?.dispose();room=null;load='fail';}}opening=false;label();}
  // --- back on the deck: the best ride of this visit, for a few seconds
  let line:HTMLElement|null=null,lineOff:ReturnType<typeof setTimeout>|undefined;
  const hush=()=>{clearTimeout(lineOff);line?.remove();line=null;};
  const tell=(best:Visit|null)=>{hush();const text=bestLine(best);if(!text||gone)return;line=document.createElement('p');line.className=styles.best;line.setAttribute('role','status');line.setAttribute('data-surf-best','');line.textContent=text;(document.querySelector('.town-app')??document.body).appendChild(line);lineOff=setTimeout(hush,5200);};
  const count=()=>{let n=0;for(const c of scene.children)n+=1+c.children.length;return n;};
+ // --- the people who teach here (deckPeople.ts): a chunk of its own, fetched when you come near or look at the map
+ let people:DeckPeople|null=null,asked=false,wanted=false;
+ const fetchPeople=()=>{if(asked||!ports.npcs)return;asked=true;void retryImport(()=>import('./deckPeople')).then(m=>{if(!gone)people=m.createDeckPeople({ports,slot,sway,place,mat,still});},()=>{setTimeout(()=>{asked=false;},8000);});};
  // --- the pills
- let surf:HTMLButtonElement|null=null;const at=new T.Vector3();
+ let surf:HTMLButtonElement|null=null,board:HTMLButtonElement|null=null;const at=new T.Vector3();
  const label=()=>{if(surf)surf.textContent=opening&&!room?.inside?performance.now()-since<250&&load==='ready'?'Surf':'Getting your board…':load==='fail'?'Try again':'Surf';};
  const pill=(c:SandPromptArgs,name:string,text:string,aria:string,go:()=>void)=>{const host=c.ui<HTMLElement>('[data-cafe-go]')?.parentElement;if(!host)return null;const b=document.createElement('button');b.type='button';b.className='store-enter-prompt';b.setAttribute(name,'');b.setAttribute('aria-label',aria);b.textContent=text;b.hidden=true;b.addEventListener('click',go);host.appendChild(b);return b;};
  const show=(c:SandPromptArgs,b:HTMLButtonElement|null,on:boolean,s:{x:number;z:number},up:number)=>{if(!b)return;let hidden=!on;if(on){const w=deckToWorld(s.x,s.z);at.set(w.x,POINT.y+up,w.z).project(c.camera);hidden=at.z<-1||at.z>1;if(!hidden)c.place(b,Math.max(75,Math.min(c.width-75,(at.x+1)*c.width/2)),Math.max(90,Math.min(c.height-160,(1-at.y)*c.height/2)));}c.hide(b,hidden);};
@@ -74,20 +79,23 @@ export function mountSurf(ports:SandPorts,slot:SandSlot):()=>void{
  const edgeRule:NonNullable<typeof theirs>=(p,v,mode,floor)=>edge.off(p,v,mode,ports.rt!.state.height)??theirs?.(p,v,mode,floor)??null;
  slot.s=c=>{if(room?.inside)return null;feet=c.onFoot||!!c.wading;edge.at(c.x,c.z,ports.rt!.state.height<.02);const t=performance.now();const dt=(t-seen)/1000,moved=Math.hypot(c.x-px,c.z-pz);
   if(t>=next){next=t+CHECK_MS;seen=t;px=c.x;pz=c.z;near=Math.hypot(px-POINT.x,pz-POINT.z);standing=c.onFoot&&Math.abs(px-POINT.x)<=POINT.w/2&&Math.abs(pz-POINT.z)<=POINT.d/2;place.visible=near<SEE||pz<-150;deck.visible=ball.visible=near<SEE;lamps.visible=lampsLit();
+   if(near<PEOPLE||wanted)fetchPeople();
    if(load==='idle'&&want(px,pz,dt,onLand(px,pz)&&!standing)&&!slow())void fetchGame();
    /* the programs and the water are made while you walk about the deck, so the tap answers at once; given back when you are gone */
    if(code&&code.islandTime()!==time){/* the light goes over in about 3 s: the island's picture waits for it */time=code.islandTime();if(room&&!opening){room.dispose();room=null;}lit=t+(started?3300:0);started=true;}
    rested=standing&&moved<1.5?rested+dt:0;if(rested>.3&&t>=lit&&load==='ready')ready();if(room&&near>TIDY&&!opening){room.dispose();room=null;}if(opening)label();}
   else if(standing){px=c.x;pz=c.z;}
+  const busy=!!people&&near<LIVE&&people.tick({x:c.x,z:c.z,distance:near});
   if(room&&!opening&&t>=lit){if(!room.seenIsland){room.picture();if(room.seenIsland){taken=t;parts=count();}}
    else if(retakes<4&&t-taken>4000){taken=t-3000;/* once a second: did a part of the island come in later (the stadium is built when you are near it)? */if(count()!==parts){retakes++;room.retake();}}}
-  if(!standing||!c.canEnter){surf&&c.hide(surf,!opening);return null;}
+  if(!standing||!c.canEnter||busy){surf&&c.hide(surf,!opening);board&&c.hide(board,true);return null;}
   surf??=pill(c,'data-surf-go','Surf','Surf at The Point',()=>void enter());
-  const lx=c.x-POINT.x,lz=c.z-POINT.z,dg=Math.hypot(lx-SPOTS.gate.x,lz-SPOTS.gate.z),key=dg<REACH?'surf:gate':null;
-  show(c,surf,opening||!!key&&c.focusKey===key,PILL,1.25);if(key&&!opening)label();
-  return key?{key,distance:dg}:null;};
- const hook={get load(){return load;},get room(){return room;},enter,marks,fetchGame,ready};(window as unknown as {__surfIsle?:unknown}).__surfIsle=hook;
- return()=>{gone=true;hush();newSea?.set(0,0,0,0);slot.s=undefined;room?.dispose();room=null;surf?.remove();offDeck();for(const f of offStairs)f();swimWall.f=undefined;if(hooks)Object.defineProperty(hooks,'edge',{configurable:true,enumerable:true,writable:true,value:theirs});delete places.surf;if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea,lamps])m.geometry.dispose();mat.dispose();(lamps.material as T.Material).dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};
+  const lx=c.x-POINT.x,lz=c.z-POINT.z,dg=Math.hypot(lx-SPOTS.gate.x,lz-SPOTS.gate.z),db=people?.ready?Math.hypot(lx-BOARD_SPOT.x,lz-BOARD_SPOT.z):99,key=dg<REACH?'surf:gate':db<BOARD_NEAR?'surf:board':null;
+  if(db<BOARD_NEAR)board??=pill(c,'data-surf-board','Balance','Balance on the board for ten seconds',()=>void people?.start());show(c,board,key==='surf:board'&&c.focusKey===key,BOARD_SPOT,1.95);
+  show(c,surf,opening||key==='surf:gate'&&c.focusKey===key,PILL,1.25);if(key==='surf:gate'&&!opening)label();
+  return key?{key,distance:key==='surf:gate'?dg:db}:null;};
+ const hook={get load(){return load;},get room(){return room;},get people(){return people;},enter,marks,fetchGame,ready};(window as unknown as {__surfIsle?:unknown}).__surfIsle=hook;
+ return()=>{gone=true;hush();newSea?.set(0,0,0,0);slot.s=undefined;room?.dispose();room=null;people?.dispose();people=null;surf?.remove();board?.remove();offDeck();for(const f of offStairs)f();swimWall.f=undefined;if(hooks)Object.defineProperty(hooks,'edge',{configurable:true,enumerable:true,writable:true,value:theirs});delete places.surf;if(obs)for(const o of mine){const k=obs.indexOf(o);if(k>=0)obs.splice(k,1);}place.removeFromParent();for(const m of [deck,ball,sea,lamps])m.geometry.dispose();mat.dispose();(lamps.material as T.Material).dispose();(sea.material as T.Material).dispose();delete (window as unknown as {__surfIsle?:unknown}).__surfIsle;};
 }
 /** Further away than this the made water and programs are given back (m). */
 const TIDY=140;

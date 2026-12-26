@@ -12,3 +12,5 @@ export const DECK_SPOTS:Readonly<Record<string,DeckSpot>>={
  /* on the bench in the shade: its seat is .53 high */'surf-ziggy':{x:-5.7,z:-4.25,yaw:0,pose:'bench',lift:.535-SEAT}};
 /** The free balance board beside Vasco: yours. */
 export const BOARD_SPOT={x:-.9,z:4.7,yaw:.5} as const;
+/** m: how thick the rollers under the two boards are, half of it. */
+export const BOARD_ROLLER=.085;
