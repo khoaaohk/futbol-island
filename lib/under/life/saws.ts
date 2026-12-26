@@ -60,7 +60,7 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'saws',pose:POSE,
 /** The tiger shark: alone, a very wide round; a light runs over its bars when it has seen you or the ring has reached it. */
 export function createTigerShark(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-7,0],size=o.scale??1.72,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*1.9)<.5?1:-1;
- const h=herd({name:'tiger-shark',built:once('tiger-shark',tigerSharkModel),material:look(o,0),n:1,U:o.U,floor:o.floor,tier,r:1.1*size,from:13,to:19}),P=h.P,K:Round={R:o.range??15,speed:1.3,turn,size,low:.55*size,top:.9,keep:4.6,see:18,rate:.42,lean:.55,wide:1.15*size,ahead:4,over:.5,sway:1},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let run=-1,rest=3;
+ const h=herd({name:'tiger-shark',built:once('tiger-shark',tigerSharkModel),material:look(o,0),n:1,U:o.U,floor:o.floor,tier,r:1.1*size,from:13,to:19}),P=h.P,K:Round={R:o.range??15,speed:1.3,turn,size,low:.55*size,top:.9,keep:3.9,see:19,rate:.42,lean:.55,wide:1.15*size,ahead:4,over:.72,sway:1},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let run=-1,rest=3;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(run<0)run=0;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;cruise(c,K,o,at,p,floor);
   if(run>=0){run+=dt/2.1;if(run>1){run=-1;rest=9+hash(t)*8;}}else if((rest-=dt)<0&&c.d<9)run=0;
   c.amp+=((.60+.28*Math.sin(t*.23+c.s))-c.amp)*(1-Math.exp(-dt*1.2));c.q=(c.q+dt*1.75)%12.56637061436;
