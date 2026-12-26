@@ -111,10 +111,10 @@ float lfLine(float v,float at,float r){float w=fwidth(v);return smoothstep(r+w,r
 /** A round living eye: pupil, iris, lid, spark. d = metres from its middle (ahead, up). */
 vec3 lfEye(vec2 d,float r,vec3 iris,vec3 lid){float l=length(d)/r;vec3 c=mix(vec3(.004,.007,.014),iris*(.75+.5*smoothstep(-.6,.6,-d.y/r)),smoothstep(.56,.64,l));c=mix(c,vec3(.01),smoothstep(.80,.86,l));c=mix(c,lid,smoothstep(.93,1.,l));return mix(c,vec3(1.6),smoothstep(.25,.17,length(d/r-vec2(.24,.34)))+.6*smoothstep(.13,.07,length(d/r+vec2(.26,.30))));}`;
 export type Look={/** GLSL: vec3 pose(vec3 p,vec4 s); may read iA, iB, uTime, uMelt, uDiver, uCam. Those are declared below for everybody: declared once more here or in `head` the shader is refused, and in the game the animal is simply not there (tests/under-shaders.cjs). */pose:string;/** GLSL after the corner has its place in the sea (w; may write w, vN) and on the glass (gl_Position). */world?:string;clip?:string;/** GLSL: writes `a` (its colour) from S (part, a, b, flex), P, M (place and light direction on the still body), n, V, vA, vB; may write wet, rim, ao, add. */paint:string;head?:string;/** Size of a step for the light's direction (m). */step?:number;rays?:number;side?:T.Side;uniforms?:Record<string,T.IUniform>;name:string};
-/** You as something solid, for every animal's corners (written once a picture by bump.ts): your middle and how round you are (0 = nobody there), half your length, half your width, each with 1 / its length squared. */
-export const YOU_THERE={value:[new T.Vector4(0,0,0,0),new T.Vector4(),new T.Vector4()]};
-/** Whatever thin part of an animal reaches into you is bent out round you: a fin, a wing tip, a tentacle never shows through you. */
-const ROUND_YOU=/* glsl */`uniform vec4 uYou[3];vec3 roundYou(vec3 w){vec3 d=w-uYou[0].xyz;d-=uYou[1].xyz*clamp(dot(d,uYou[1].xyz)*uYou[1].w,-1.,1.);d-=uYou[2].xyz*clamp(dot(d,uYou[2].xyz)*uYou[2].w,-1.,1.);float l=length(d);return l<uYou[0].w?w+d*(uYou[0].w/max(l,.03)-1.):w;}`;
+/** You as something solid, for every animal's corners (written once a picture by bump.ts): your middle and how round you are (0 = nobody there), half your length, half your width, each with 1 / its length squared; how much shorter you are at the ends across. */
+export const YOU_THERE={value:[new T.Vector4(0,0,0,0),new T.Vector4(),new T.Vector4(),new T.Vector4()]};
+/** Whatever thin part of an animal reaches into you is bent out round you: a fin, a wing tip, a tentacle never shows through you. `o` = the height of its own middle: what lies right across you goes over or under you as a whole, to the side it is on. */
+export const ROUND_YOU=/* glsl */`uniform vec4 uYou[4];vec3 roundYou(vec3 w,float o){vec3 d=w-uYou[0].xyz;float a=clamp(dot(d,uYou[2].xyz)*uYou[2].w,-1.,1.),e=1.-uYou[3].x*abs(a);d-=uYou[1].xyz*clamp(dot(d,uYou[1].xyz)*uYou[1].w,-e,e)+uYou[2].xyz*a;d.y+=o<uYou[0].y?-.12:.12;float l=length(d);return l<uYou[0].w?w+d*(uYou[0].w/max(l,.03)-1.):w;}`;
 export function lifeMaterial(U:WaterUniforms,o:Look){
  const uMelt={value:0},m=new T.ShaderMaterial({name:'life-'+o.name,uniforms:{...U,...o.uniforms,uMelt,uYou:YOU_THERE},side:o.side??T.FrontSide,vertexShader:/* glsl */`
 attribute vec3 aFar;attribute vec4 aSkin,iA,iB;uniform float uTime,uMelt;uniform vec3 uDiver,uCam;${o.head??''}
@@ -128,7 +128,7 @@ void main(){vec3 p=mix(position,aFar,uMelt<0.?iB.w:uMelt),n=normal,t=normalize(a
  #else
  mat4 W=modelMatrix;
  #endif
- vec4 w=W*vec4(q,1.);vN=mat3(W)*N;${o.world??''}w.xyz=roundYou(w.xyz);vP=w.xyz;vQ=p;vM=n;vS=aSkin;vA=iA;vB=iB;gl_Position=projectionMatrix*viewMatrix*w;${o.clip??''}}`,
+ vec4 w=W*vec4(q,1.);vN=mat3(W)*N;${o.world??''}w.xyz=roundYou(w.xyz,W[3].y);vP=w.xyz;vQ=p;vM=n;vS=aSkin;vA=iA;vB=iB;gl_Position=projectionMatrix*viewMatrix*w;${o.clip??''}}`,
  fragmentShader:WATER_GLSL(o.rays??0)+HELP+/* glsl */`
 varying vec3 vP,vN,vQ,vM;varying vec4 vS,vA,vB;${o.head??''}
 void main(){vec3 n=normalize(vN),P=vQ,M=normalize(vM),V=normalize(uCam-vP);if(!gl_FrontFacing)n=-n;vec4 S=vS;float part=S.x,wet=.25,rim=.35,ao=1.,far=distance(uCam,vP);vec3 a=vec3(.5),add=vec3(0.);
