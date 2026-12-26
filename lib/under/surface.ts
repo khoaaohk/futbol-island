@@ -49,7 +49,8 @@ export function createSurface(U:WaterUniforms,rays:number,isle=false){const tops
 uniform sampler2D uSwell;uniform vec4 uFloat;uniform vec3 uTop[10];
 vec2 slope(vec2 q,float d){vec2 a=texture2D(uSwell,q*.021+uTime*vec2(.0052,.0031)).rg-.5,b=texture2D(uSwell,q*.063-uTime*vec2(.010,-.007)).rg-.5;return(a+b*.7)*(.30+1.0/(1.+d*.05));}`;
  const uTop={value:TOPS.day.map(v=>v.clone())},/* how much swell, its clock, how light the floor below is, how rough the small waves */uWave={value:new T.Vector4(0,0,0,1)},uSkyK={value:1.25},V={...U,uTop,uWave,uSkyK},below=new T.ShaderMaterial({uniforms:V,side:T.BackSide,
-  vertexShader:`uniform vec4 uWave;varying vec3 vP,vW;${SWELL_GLSL}void main(){vec4 p=modelMatrix*vec4(position,1.);vW=swell(p.xz,uWave.y);p.y+=vW.z*uWave.x;vW*=.75+.25*uWave.x;vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+  /* Right under the top the water hung between the lens and your head: a swimmer without one, on every way up (Dec 25 2026). There the ceiling is held to be up to 2.9 times as far off as it is, in the depth only: what is close behind it shows. */
+  vertexShader:`uniform vec3 uCam;uniform vec4 uWave;varying vec3 vP,vW;${SWELL_GLSL}void main(){vec4 p=modelMatrix*vec4(position,1.);vW=swell(p.xz,uWave.y);p.y+=vW.z*uWave.x;vW*=.75+.25*uWave.x;vP=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;gl_Position.z-=projectionMatrix[3][2]*.65*smoothstep(-1.3,-.6,uCam.y);}`,
   fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vP,vW;uniform sampler2D uSwell;uniform vec4 uWave;uniform vec3 uTop[10];uniform float uSkyK;
 // The surf's duck dive (lib/surf/duckWater.ts createBelly) over an open sea: the same ripples, mirror, window and sky, its own numbers. There a wave leans over
 // you and lets the sky in; here the skin itself leans a little towards the eye (lean), more on the backs of the swell, so the sky breaks through ahead of you too.
