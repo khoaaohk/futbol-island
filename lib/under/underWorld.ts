@@ -35,7 +35,7 @@ import {createTravel,type TravelEvent} from './travel';
 import type {ReefHost,ReefLife} from './reefLife';
 import type {Current,CurrentEvent} from './current';
 import {nextStop,STOPS,stopWords} from './currentStops';
-import {actionsFor,createPing,createRush,passPower,type Act,type ActId,type ActScene} from './actions';
+import {actionsFor,createPing,createRush,passPower,PING,type Act,type ActId,type ActScene} from './actions';
 import {createOwnBall,flyBall,type Flying,type OwnEvent} from './ballPlay';
 import {type SeaMark} from './seaMap';
 import {seaFile} from './seaChart';
@@ -124,6 +124,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  // ---- The submarine: its numbers (drive.ts) are always here, what you see of it (sub.ts) comes with the diver.
  const craft:Submarine=createSubmarine({floor:mineAt,push:(p,r)=>push(p,r,false,true),limit:LIMIT,...(isle?{top:topAt}:{})},S,e=>{if(e==='sub-tight')travel.refused();events(e);},!!o.reduced),H=craft.state;let sub:Sub|null=null,manta:Manta|null=null,rayWake=0,inSub=0,wake=0,held=0,heavy=0,poolD=9;const aboard=DEEP.map(()=>-1),pt=new T.Vector3(),ray=new T.Vector3(),wheel={v:0},puppet={...S};
  // ---- How you travel (travel.ts), what you can do in it (actions.ts), your own ball and balls on their way (ballPlay.ts).
+ /** Animals the sonar's ring has still to reach, the nearest first. */let echoes:{x:number;y:number;z:number;d:number}[]=[];
  const travel=createTravel(craft,S,e=>events(e),!!o.reduced),rush=createRush(),ping=createPing(),/** The whistle: the same ring of light, in the colour of a brass whistle. */cry=createPing(),solid={floor,push:(p:{x:number;y:number;z:number},r:number)=>push(p,r),near:gather},own=createOwnBall(solid,S,e=>events({own:e})),lie:(Flying&{live:boolean}|null)[]=DEEP.map(()=>null),won=DEEP.map(()=>false),sides=[0,0,0,0,0,0,0],scene_:ActScene={way:'swim',ball:false,find:false,deep:false,held:0,boosting:false,pingRest:false,under:0};
  let lamp:boolean|null=null,charge=-1,reach=-1,reachDeep=-1,wayWas='swim';const seat=new T.Vector3();
  // ---- The rest of the scene: small parts first, the far ones when their floor is there.
@@ -247,7 +248,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    else if(id==='leap'){if(!swim.leap())return false;}
    else if(id==='hi'){if(!reefs?.hi())return false;}
    else if(id==='take'){const c=catches[reach];if(!c)return false;c.take();}
-   else if(id==='ping'){if(!ping.fire(S.x,S.y,S.z))return false;events({did:id});}
+   else if(id==='ping'){if(!ping.fire(S.x,S.y,S.z))return false;echoes=cast.nearby(S.x,S.z,PING.reach).slice(0,8);events({did:id});}
    else if(id==='call'){if(!cry.fire(S.x,S.y,S.z))return false;cast.come(S,t);events({did:id});}
    else if(id==='grab'){if(reachDeep<0)return false;grab(reachDeep);}
    else if(id==='fire'){if(!fire())return false;events({did:id});}
@@ -260,10 +261,12 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   nextView(){return eyes.view=nextView(eyes.view);},setView(v:EyeView){eyes.view=v;},/** Double tap: the look-round is undone. */resetView:eyes.reset,/** The way the lens looks (yaw). */get heading(){return eyes.heading;},get view(){return eyes.view;},get within(){return eyes.within;},orbit:eyes.orbit,
   /** A named place lies far below: the Down button calls. */get deepBelow(){return below_.step(where,S.y,mineAt(S.x,S.z),S.under);},
   /** The way to a place picked on the large map (null = none). */guide(p:{x:number;z:number}|null){aim_=p?{x:p.x,z:p.z}:null;/* behind the map you turn to face it (the submarine turns by itself, slowly) */if(p&&H.mode!=='sub'&&!craft.busy&&Math.hypot(p.x-S.x,p.z-S.z)>LEAD.there){S.yaw=Math.atan2(p.x-S.x,p.z-S.z);S.yawV=0;eyes.cut();}},
+  /** The kinds of animals near you, the nearest first. */
+  nearKinds():string[]{return [...new Set(cast.nearby(S.x,S.z,PING.reach).map(q=>q.kind as string))];},
   /** What the map shows besides its places: the next ball to look for, and what the sonar has passed. */
   marks():SeaMark[]{const l:SeaMark[]=[];if(aim_){if(Math.hypot(aim_.x-S.x,aim_.z-S.z)<16)aim_=null;else l.push({id:'flag',kind:'flag',x:aim_.x,z:aim_.z,edge:true});}if(reefs)l.push(...reefs.marks());const inSub_=travel.goal==='sub';let m=1e9,n=-1;if(inSub_)DEEP.forEach((b,i)=>{const d=Math.hypot(b.x-S.x,b.z-S.z);if(!won[i]&&d<m){m=d;n=i;}});else catches.forEach((c,i)=>{const d=Math.hypot(c.x-S.x,c.z-S.z);if(!got.has(c.id)&&d<m){m=d;n=i;}});
    if(n>=0){const c=inSub_?DEEP[n]:catches[n];l.push({id:'next',kind:inSub_?'deep':'ball',x:c.x,z:c.z,edge:true});}
-   if(ping.r<200){for(const c of catches)if(!got.has(c.id)&&ping.shows(c.x,c.z)&&!(n>=0&&!inSub_&&catches[n]===c))l.push({id:c.id,kind:'ball',x:c.x,z:c.z,found:true});for(const h of SEASPEAK)if(!got.has(h.id)&&ping.shows(h.x,h.z))l.push({id:h.id,kind:'find',x:h.x,z:h.z,found:true});for(const h of REEF_FINDS)if(!PICKED.has(h.id)&&!got.has(h.id)&&ping.shows(h.x,h.z))l.push({id:h.id,kind:'find',x:h.x,z:h.z,found:true});DEEP.forEach((_,i)=>{const p=lies(i);if(aboard[i]<0&&!(n===i&&inSub_)&&ping.shows(p.x,p.z))l.push({id:'deep'+i,kind:'deep',x:p.x,z:p.z,found:true});});}return l;},
+   if(ping.r<200){for(const c of catches)if(!got.has(c.id)&&ping.shows(c.x,c.z)&&!(n>=0&&!inSub_&&catches[n]===c))l.push({id:c.id,kind:'ball',x:c.x,z:c.z,found:true});/* the animals: the nearest few, where each is now; more would cover the round map */{let k=0;for(const q of cast.nearby(S.x,S.z,PING.reach)){if(k===8)break;if(ping.shows(q.x,q.z)){l.push({id:'life-'+q.id,kind:'life',x:q.x,z:q.z,found:true});k++;}}}for(const h of SEASPEAK)if(!got.has(h.id)&&ping.shows(h.x,h.z))l.push({id:h.id,kind:'find',x:h.x,z:h.z,found:true});for(const h of REEF_FINDS)if(!PICKED.has(h.id)&&!got.has(h.id)&&ping.shows(h.x,h.z))l.push({id:h.id,kind:'find',x:h.x,z:h.z,found:true});DEEP.forEach((_,i)=>{const p=lies(i);if(aboard[i]<0&&!(n===i&&inSub_)&&ping.shows(p.x,p.z))l.push({id:'deep'+i,kind:'deep',x:p.x,z:p.z,found:true});});}return l;},
   /** The pieces that are here (the map is painted from them). */
   pieces,bite,/** Told as each piece of the floor comes (and goes: null). */watch(f:(p:Piece|null,key:string)=>void){watchers.push(f);},/** Lately the screen had a beat to spare between two pictures. */get roomy(){return beats_>.5;},/** Pictures and tests: everything near is here. */get ready(){return hole>=REACH[tier]&&!coming.size&&!building.size&&sightNow>REACH[tier]-4;},get coming(){return coming.size;},get hole(){return hole;},get streamed(){return streamed;},landmarks:marks,
   /** The next training ball on the screen (-1..1, up is plus; `ahead` false = behind you), or null when there is none or you swim. */
@@ -271,7 +274,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   /** Pictures and tests: sit in it at once. */
   sit(){travel.cut('sub');H.here=true;H.mode='sub';world.put(S.x,S.y,S.z,S.yaw,S.pitch);inSub=1;},
   floor:mineAt,get reefs(){return reefs;},
-  step(dt:number){dt=Math.min(dt,.1);U.uTime.value+=dt;const t=U.uTime.value;if(dt>0){atEnd(dt);if(flow?.mode!==1)lead(dt);stream(dt);if(caved&&(input.rise??0)>0&&S.y>ceiling-.5&&travel.now!=='sub'){const w=wayOut(S.x+ORIGIN.x,S.z+ORIGIN.z);S.x+=w.x*2.6*dt;S.z+=w.z*2.6*dt;}gather(S.x,S.z);if(travel.goal!==wayWas){wayWas=travel.goal;rush.off();charge=-1;lamp=null;}if(charge>=0)charge+=dt;ping.step(dt);cry.step(dt);
+  step(dt:number){dt=Math.min(dt,.1);U.uTime.value+=dt;const t=U.uTime.value;if(dt>0){atEnd(dt);if(flow?.mode!==1)lead(dt);stream(dt);if(caved&&(input.rise??0)>0&&S.y>ceiling-.5&&travel.now!=='sub'){const w=wayOut(S.x+ORIGIN.x,S.z+ORIGIN.z);S.x+=w.x*2.6*dt;S.z+=w.z*2.6*dt;}gather(S.x,S.z);if(travel.goal!==wayWas){wayWas=travel.goal;rush.off();charge=-1;lamp=null;}if(charge>=0)charge+=dt;ping.step(dt);cry.step(dt);/* the ring reaches an animal: it sparkles there */while(echoes.length&&echoes[0].d<=ping.r){const h=echoes.shift()!;motes.puff(h.x,h.y+.5,h.z,t,9,1.6);}
     input.boost=rush.step(dt)&&(travel.goal!=='swim'||flow?.mode===1);input.aim=eyes.turned;input.tilt=eyes.tilted;travel.step(dt);const was=craft.busy;if(flow?.step(dt,input,travel.goal)){swim.still();S.boost=flow.boost;}else{craft.step(dt,input);if(!was&&!craft.busy)swim.step(dt,input);else{swim.still();S.boost=H.boost;}}lagging+=(S.boost-lagging)*(1-Math.exp(-dt*2.4));{const was=S.surge;S.surge=Math.max(0,Math.min(1,(S.boost-lagging)*1.9));if(S.surge>.12&&was<=.12&&S.under>.4)burst(t);}motes.rush(o.reduced||S.air?0:S.boost);
     own.step(dt,travel.now==='swim'&&S.under>.3,(eyes.within>.5?2.3:1.12)+(flow?.mode===1?1.5+S.speed/9:0)/* in the Current the ball does the running */);const b=own.state;balls.own(b.x,b.y,b.z,b.r*b.k,S.yaw,b.turn);if(b.at==='free'){if(through(1,b.x,b.y,b.z))scored(b.x,b.y,b.z);const v=Math.hypot(b.vx,b.vy,b.vz);if(v>1.6){wash-=dt*v*2.6;if(wash<0){wash=Math.max(0,wash+1);motes.puff(b.x,b.y,b.z,t,v>7?3:1,1.5,v>4?2:1);}}}
     {const w=cry.live&&cry.r<ping.r,p=w?cry:ping;U.uPing.value.set(p.x,p.y,p.z,p.r);if(w)U.uPingCol.value.set(2.8,2.1,.9);else U.uPingCol.value.set(1.1,2.7,2.6);U.uPingCol.value.multiplyScalar(p.live?Math.min(1,p.glow*1.6):0);}}
