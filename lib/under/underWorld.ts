@@ -173,7 +173,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   const want=Math.max(13,Math.min(base,hole-4));sightNow+=(want-sightNow)*(1-Math.exp(-dt*(want<sightNow?7:1.1)));U.uSight.value=sightNow;
   // nothing there at all (no net): it holds you gently until the floor is here
   if(hole<9){const k=Math.exp(-dt*4);S.speed*=k;H.speed*=k;}};
- /** Not in the picture of the first metres: drawn for the first time when the way down is open (later). */const rare=()=>[shield.root,proto,shafts.mesh,mesh,balls.group,lost.mesh];
+ /** Not in the picture of the first metres (the last three: only with the lens above the water, or with the jetpack on): drawn for the first time when the way down is open (later). */const rare=()=>[shield.root,proto,shafts.mesh,mesh,balls.group,lost.mesh,...['under-top','under-sky','diver-jets'].flatMap(n=>scene.getObjectByName(n)??[])];
  glows.set('deep',DEEP.map(deepY).map(b=>[b.x,b.y,b.z,new T.Color('#ffb04a')]));
  /** A taken ball leaves no shine behind. */
  const shine=()=>{glows.set('deep',DEEP.flatMap((b,i)=>won[i]?[]:[[b.x,deepY(b).y,b.z,new T.Color('#ffb04a')] as [number,number,number,T.Color]]));relight();};

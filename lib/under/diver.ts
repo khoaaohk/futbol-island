@@ -18,8 +18,8 @@ export const createDiver=()=>whole(diverSteps());
 /** The same a step a picture: on the island it is made while you walk about. */
 export function* diverSteps(){
  const rig=createPlayer('diver','home'),look=ownLook(),root=new T.Group();yield;rig.setAppearance(look);yield;rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
- /* What the bean's skin hides (the old body under it, a hat you do not wear) is never seen on the diver, whose look is made once: out of the tree. It was 39 of the 67 things in here, four shader programs and their first drawings. The rig still gives them back. */
- const under:T.Object3D[]=[];rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;if(!m.visible&&!m.children.length)under.push(m);}});for(const m of under)m.removeFromParent();root.add(rig.root);root.name='diver';
+ /* What the bean's skin hides (the old body under it, a hat you do not wear) is never seen on the diver, whose look is made once: out of the tree. It was 39 of the 67 things in here, five shader programs and their first drawings. The rig still gives them back. */
+ const under:T.Object3D[]=[],/* no joint hangs on it */bare=(m:T.Object3D):boolean=>m instanceof T.Mesh&&m.children.every(bare);rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;if(!m.visible&&bare(m))under.push(m);}});for(const m of under)m.removeFromParent();root.add(rig.root);root.name='diver';
  const joint=(n:string)=>{const o=rig.root.getObjectByName(n);if(!o)throw new Error('diver: no joint '+n);return o;};
  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),glass=new T.MeshLambertMaterial({color:'#a8f0ff',transparent:true,opacity:.30,depthWrite:false,emissive:'#2a9ec0',emissiveIntensity:.35}),gone:{dispose():void}[]=[mat,glass];
  const mask=new T.Group(),worn:T.Object3D[]=[mask];

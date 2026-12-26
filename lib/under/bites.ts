@@ -5,7 +5,7 @@
  *  a step after an await went on in the NEXT picture (its script starts again only when this one is over), 33 ms each on a phone, some 90 times
  *   ->  what is left of a beat's share is offered again as soon as this script is over;
  *  the island draws every second beat on a phone; the beat between carried nothing
- *   ->  it carries the same share as the one with a picture;
+ *   ->  it carries a share too, the larger one: nothing else is done in it;
  *  programs and files were waited for one after the other
  *   ->  `until` asks once a beat beside the rest.
  *
