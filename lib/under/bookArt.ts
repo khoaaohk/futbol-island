@@ -10,7 +10,7 @@ import {LIFE} from './life';
 import {createShoal,shoalMaterial} from './life/shoal';
 import type {GiantKind} from './life/giants';
 import type {Life,LifeOptions,V3} from './life/kit';
-import type {SeaId} from './seaIds';
+import {NEAR,type SeaId} from './seaIds';
 /** How an animal is shown. */
 type View={/** How far it looks away from you (degrees: 0 = at you, 90 = to the left), how far the lens stands over it. */turn:number;over:number;/** How many, how big, how wide they stand; or each one's place (jellies, seahorses). */n?:number;scale?:number;range?:number;spots?:readonly (readonly number[])[];seed?:number;/** Seconds it lives before it is drawn (its pose). */live?:number;/** Numbers of its own set after that: [which of iA (0-3) or iB (4-7), value]. */set?:readonly (readonly [number,number])[];/** It lives on the floor: what is under the sand is not drawn. */low?:boolean;/** ... but it is up over the sand now, all of it. */up?:boolean;/** From so deep that its own lamps shine (paint.ts lights them with the depth). */deep?:boolean;/** It keeps the slant it has as it swims (else it lies level). */free?:boolean};
 const FROM:View={turn:62,over:12},VIEWS:Partial<Record<SeaId,View>>={
@@ -24,11 +24,18 @@ const MAKER:Partial<Record<SeaId,string>>={'garden-eel':'eel'};
 const DEG=Math.PI/180,/** The first, tiny drawing: only to see where the animal is in the picture. */LOOK=[96,72] as const;
 /** What one animal needs to be drawn: the thing itself, its middle, the way it looks, about how large it is. */
 type Sitter={it:T.Object3D;at:T.Vector3;yaw:number;r:number;floor:number|null;done():void};
-export type Drawing=HTMLCanvasElement;
+export type Drawing=HTMLCanvasElement&{/** How much of the picture it fills, round the middle: across, up (0..1). */box?:readonly [number,number]};
 /** Written once and then only looked at: kept in plain memory, not one more surface for the graphics chip each. */const plain=(c:HTMLCanvasElement):CanvasRenderingContext2D=>c.getContext('2d',{willReadFrequently:true})!;
 export interface Art{/** The animal in colour, `w` points wide (4 to 3), trimmed to it. null = the book was shut meanwhile. */draw(id:SeaId,w:number,h:number):Promise<Drawing|null>;dispose():void}
 /** The same shape, all in one colour. */
-export function shade(from:Drawing,ink:string,to=document.createElement('canvas')):Drawing{to.width=from.width;to.height=from.height;const c=plain(to);c.drawImage(from,0,0);c.globalCompositeOperation='source-in';c.fillStyle=ink;c.fillRect(0,0,to.width,to.height);return to;}
+export function shade(from:Drawing,ink:string,to:Drawing=document.createElement('canvas')):Drawing{to.box=from.box;to.width=from.width;to.height=from.height;const c=plain(to);c.drawImage(from,0,0);c.globalCompositeOperation='source-in';c.fillStyle=ink;c.fillRect(0,0,to.width,to.height);return to;}
+/**
+ * A team photo from the drawings that are there: the large ones stand at the back, the small ones and whoever lives on the floor in front of them, the
+ * largest of a row in its middle, nobody cut off at the side. `full` = the whole team has been met: in daylight on the sand.
+ */
+export function group(c:HTMLCanvasElement,W:number,ids:readonly SeaId[],pic:(id:SeaId)=>{c:Drawing|null;seen:boolean}|undefined,full:boolean){const H=W*.75;if(c.width!==W||c.height!==H){c.width=W;c.height=H;}const g=plain(c);g.fillStyle=full?'#a5d8e2':'#3a7f98';g.fillRect(0,0,W,H);g.fillStyle=full?'#f3da90':'#33738b';g.fillRect(0,H*.56,W,H*.44);
+ const l=[...ids].sort((a,b)=>Number(!!VIEWS[a]?.low)-Number(!!VIEWS[b]?.low)||NEAR[b]-NEAR[a]),n=l.length,row=(from:number,to:number,line:number,dark=1)=>{const r=l.slice(from,to).sort((a,b)=>NEAR[b]-NEAR[a]),m=r.length,mid=(m-1)/2,step=W/(m+.1),place=r.map((_,i)=>i).sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid));for(let i=m-1;i>=0;i--){const q=pic(r[i]),p=q?.c;if(!p)continue;/* dark shapes: the further back, the paler, so that you can tell one from the other */g.globalAlpha=q.seen?1:dark;const [w,h]=p.box??[1,1],s=Math.min(1.02*step*(NEAR[r[i]]/14)**.25/Math.sqrt(w*h*.75),1.55*step/w,Math.min(.5,line-.03)*H/(h*.75)),half=w*s/2+W*.02,x=Math.max(half,Math.min(W-half,W/2+(place[i]-mid)*step));g.drawImage(p,x-s/2,line*H-(h+1)*s*.375,s,s*.75);}g.globalAlpha=1;};
+ if(n>8){const a=Math.ceil(n/3),b=Math.ceil((n-a)/2);row(0,a,.47,.45);row(a,a+b,.73,.7);row(a+b,n,.97);}else{const a=Math.ceil(n/2);row(0,a,.57,.5);row(a,n,.95);}}
 export function createArt(o:{renderer:T.WebGLRenderer;/** The sea's own light on things (paint.ts). */tex:T.Texture|null;/** The sea: its lights are counted, or every program would be made a second time. */scene?:T.Scene}):Art{
  const R=o.renderer,U=waterUniforms(),scene=new T.Scene(),cam=new T.PerspectiveCamera(20,4/3,.1,200),clear=new T.Color(),frame=()=>new Promise<void>(ok=>requestAnimationFrame(()=>ok()));let gone=false,busy:Promise<unknown>=Promise.resolve();
  U.uTex.value=o.tex;
@@ -55,7 +62,7 @@ export function createArt(o:{renderer:T.WebGLRenderer;/** The sea's own light on
   const yaw=Math.atan2(m[8],m[10]),size=Math.hypot(m[0],m[1],m[2]);let n=0,wide=0;mid.set(0,0,0);for(const b of l){const M=b.instanceMatrix.array;for(let i=0;i<b.count;i++,n++)mid.add(P.fromArray(M as unknown as number[],i*16+12));for(const [k,x] of v.set??[]){const a=b.geometry.getAttribute(k<4?'iA':'iB') as T.BufferAttribute;for(let i=0;i<b.count;i++)a.array[i*4+k%4]=x;a.needsUpdate=true;}
    if(!v.low&&!v.free&&!v.spots)for(let i=0;i<b.count;i++){const M4=new T.Matrix4().fromArray(M as unknown as number[],i*16),q=Math.atan2(M4.elements[8],M4.elements[10]),s=Math.hypot(M4.elements[0],M4.elements[1],M4.elements[2]);P.setFromMatrixPosition(M4);b.setMatrixAt(i,M4.makeRotationY(q).scale(new T.Vector3(s,s,s)).setPosition(P));}}
   mid.divideScalar(n);for(const b of l){const M=b.instanceMatrix.array;for(let i=0;i<b.count;i++)wide=Math.max(wide,mid.distanceTo(P.fromArray(M as unknown as number[],i*16+12)));}return{it:life.group,at:mid,yaw,r:wide+1.4*size,floor:v.up?null:low,done:()=>life.dispose()};}
- async function draw(id:SeaId,w:number,h:number):Promise<Drawing|null>{if(gone)return null;const v=VIEWS[id]??FROM,s=await pose(id);if(!s)return null;const t=sheets.get(w+'x'+h)??sheet(w,h,4);sheets.set(w+'x'+h,t);let read:Promise<unknown>;const b=new Uint8Array(w*h*4);
+ async function draw(id:SeaId,w:number,h:number):Promise<Drawing|null>{if(gone)return null;let box:[number,number]=[1,1];const v=VIEWS[id]??FROM,s=await pose(id);if(!s)return null;const t=sheets.get(w+'x'+h)??sheet(w,h,4);sheets.set(w+'x'+h,t);let read:Promise<unknown>;const b=new Uint8Array(w*h*4);
   try{scene.add(s.it);if(s.floor!==null){sand.position.set(s.at.x,s.floor,s.at.z);scene.add(sand);}
    const a=s.yaw+v.turn*DEG,[W,H]=LOOK;let d=s.r/Math.sin(cam.fov*DEG/2),x0=0,x1=0,y0=0,y1=0;
    // where is it in the picture, and how large? The lens goes nearer or further until all of it is there and fills a good part
@@ -63,11 +70,11 @@ export function createArt(o:{renderer:T.WebGLRenderer;/** The sea's own light on
     shoot(small);R.readRenderTargetPixels(small,0,0,W,H,dots);x0=y0=1e9;x1=y1=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(dots[(y*W+x)*4+3]>8){x0=Math.min(x0,x);x1=Math.max(x1,x+1);y0=Math.min(y0,H-1-y);y1=Math.max(y1,H-y);}
     if(x1<0)return null;const k=Math.max((x1-x0)/W,(y1-y0)/H);if(x0===0||y0===0||x1===W||y1===H)d*=1.7;else if(k<.5)d*=Math.max(.4,k/.75);else break;}
    // the lens is trimmed to it, with a little room all round
-   {const k=w/h,mx=(x0+x1)/2,my=(y0+y1)/2;let bw=(x1-x0+1.5)*1.06,bh=(y1-y0+1.5)*1.08;if(bw/bh<k)bw=bh*k;else bh=bw/k;const f=w/bw;cam.setViewOffset(W*f,H*f,(mx-bw/2)*f,(my-bh/2)*f,w,h);}
+   {const k=w/h,mx=(x0+x1)/2,my=(y0+y1)/2;let bw=(x1-x0+1.5)*1.06,bh=(y1-y0+1.5)*1.08;if(bw/bh<k)bw=bh*k;else bh=bw/k;box=[(x1-x0)/bw,(y1-y0)/bh];const f=w/bw;cam.setViewOffset(W*f,H*f,(mx-bw/2)*f,(my-bh/2)*f,w,h);}
    shoot(t);read=R.readRenderTargetPixelsAsync(t,0,0,w,h,b);
   }finally{scene.remove(s.it,sand);s.done();}
   await read;if(gone)return null;
   // upside down, and its edges were laid over nothing: their own colour again
-  const c=document.createElement('canvas');c.width=w;c.height=h;const g=plain(c),q=g.createImageData(w,h),e=q.data;for(let y=0;y<h;y++){let i=(h-1-y)*w*4,j=y*w*4;for(let x=0;x<w;x++,i+=4,j+=4){const A=b[i+3];if(!A)continue;const k=A<255?255/A:1;e[j]=b[i]*k;e[j+1]=b[i+1]*k;e[j+2]=b[i+2]*k;e[j+3]=A;}}g.putImageData(q,0,0);return c;}
+  const c:Drawing=document.createElement('canvas');c.width=w;c.height=h;c.box=box;const g=plain(c),q=g.createImageData(w,h),e=q.data;for(let y=0;y<h;y++){let i=(h-1-y)*w*4,j=y*w*4;for(let x=0;x<w;x++,i+=4,j+=4){const A=b[i+3];if(!A)continue;const k=A<255?255/A:1;e[j]=b[i]*k;e[j+1]=b[i+1]*k;e[j+2]=b[i+2]*k;e[j+3]=A;}}g.putImageData(q,0,0);return c;}
  return{draw(id,w,h){const r=busy.then(()=>draw(id,w,h)).catch(e=>{console.warn('sea book',id,e);return null;});busy=r;return r;},dispose(){gone=true;small.dispose();sand.geometry.dispose();(sand.material as T.Material).dispose();for(const t of sheets.values())t.dispose();sheets.clear();}};
 }

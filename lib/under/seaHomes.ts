@@ -6,7 +6,7 @@ import {around} from './castList';
 import {SHOALS} from './shoals';
 import {SEA_NAMES} from './seaFinds';
 import {ORIGIN} from './stretch';
-import {idOf,type SeaId} from './seaIds';
+import {BOOK,idOf,type SeaId} from './seaIds';
 export type Home={x:number;z:number;/** Its name on the sea's map. */place:string};
 /** The places by the names of the large map. */
 const PLACES=[{name:'Ball Crate Reef',x:0,z:0,r:44},...SEA_NAMES],/** So far round a place still counts as there (m). */ROUND=20;
@@ -21,4 +21,6 @@ export function homesOf(id:SeaId):readonly Home[]{if(!all){all=new Map();const b
 /** Its homes, the nearest to you first, each place once. */
 export function nearest(id:SeaId,you:{x:number;z:number}):Home[]{const far=(h:Home)=>Math.hypot(h.x-you.x,h.z-you.z),out:Home[]=[];for(const h of [...homesOf(id)].sort((a,b)=>far(a)-far(b)))if(!out.some(o=>o.place===h.place))out.push(h);return out;}
 /** The name for a small card. */
-export const brief=(place:string)=>place.replace(/ Wreck$/,'');
+export const brief=(place:string)=>place.replace(/^The (?=.{12})| Wreck$/g,'');
+/** Who of them swims in the sea, in the order of the book: whose home is nearest to the first reef comes first, for that one you find soon. The great ones only pass now and then: last. */
+export function team(ids:readonly SeaId[]):SeaId[]{const far=(id:SeaId)=>GREAT.includes(id)?1e6:Math.min(1e5,...homesOf(id).map(h=>Math.hypot(h.x,h.z)));return ids.filter(id=>BOOK.includes(id)).map(id=>({id,d:far(id)})).sort((a,b)=>a.d-b.d).map(q=>q.id);}
