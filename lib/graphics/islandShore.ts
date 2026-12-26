@@ -7,7 +7,7 @@ import {deckContains} from '../town/landableDecks';
 import {comicOn,comicKeepTargetAlpha} from './comicLook';
 import {TRACK,TrackKind} from '../town/trainTrack';
 import {trainLayout,trestleDecks} from '../town/trainLayout';
-import {townShore,townBakeCheck,townCheck,townShoreReady,townShoreDone,shoreFieldFile} from '../town/townBake';
+import {townShore,townShoreLoad,townBakeCheck,townCheck,townShoreReady,townShoreDone,shoreFieldFile} from '../town/townBake';
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
 import {OLD_STRIP} from './oldStrip';
@@ -554,8 +554,8 @@ export function createIslandShore(group:T.Group){
   const file=shoreFieldFile(),planesIn=townShoreReady();
   if(!file&&!planesIn){prepState='off';return;}
   prepState='run';
-  const fromPlanes=()=>{if(disposed)return;const p=townShoreReady()?townShore(NX,NZ):null;if(!p){prepDone(null);return;}
-   let out:ShoreField|null=null;sliced(shoreStepsFromPlanes(p,f=>{out=f;}),'pre',prepDone,()=>out);};
+  const fromPlanes=()=>{if(disposed)return;void (townShoreReady()?townShoreLoad(NX,NZ):Promise.resolve(null)).then(p=>{if(disposed)return;if(!p){prepDone(null);return;}
+   let out:ShoreField|null=null;sliced(shoreStepsFromPlanes(p,f=>{out=f;}),'pre',prepDone,()=>out);}).catch(()=>{if(!disposed)prepDone(null);});};
   if(!file){fromPlanes();return;}
   const t0=performance.now();
   file.then(bytes=>{if(disposed)return;if(!bytes){say('shore:file none');fromPlanes();return;}
@@ -570,8 +570,9 @@ export function createIslandShore(group:T.Group){
   stats,
   /** The baked field on the CPU (null before the bake). */
   get field(){return cpu;},
-  /** `done` runs when the strip and the field are in (at once for `&lag_shore=0` / a field made ahead; later while it is still being made). */
-  bake(renderer:T.WebGLRenderer,scene:T.Scene,done?:(how:string)=>void){
+  /** `done` runs when the strip and the field are in (at once for `&lag_shore=0` / a field made ahead; later while it is still being made). `hold` (areaShoreHold): neither
+   *  the field's file nor the planes came, so the ground itself is drawn from above, once every piece of it is there: true = it calls back then. */
+  bake(renderer:T.WebGLRenderer,scene:T.Scene,done?:(how:string)=>void,hold?:(again:()=>void)=>boolean){
    if(stats.baked)return;stats.baked=true;painter=renderer;const t0=performance.now();
    const finish=(f:ShoreField,how:string)=>{if(disposed)return;
     // `&shore_sum=1` (verification only): the field's checksum as made, before anything is uploaded / freed (scripts/dev/shore-browser-sum.cjs)
@@ -579,7 +580,7 @@ export function createIslandShore(group:T.Group){
     const a=performance.now();apply(f);townShoreDone();stats.path=how;stats.bakeMs=Math.round(performance.now()-t0);say(`shore:apply ${how} ${Math.round(performance.now()-a)}ms`);done?.(how);};
    const sync=()=>{let out:ShoreField|null=null;runShoreSync(shoreSteps(()=>sampleIslandHeights(renderer,scene),f=>{out=f;}));finish(out!,'sync');};
    if(!slicedOn()||townBakeCheck()){sync();return;}
-   const gpu=()=>{if(disposed)return;const planes=townShore(NX,NZ);let out:ShoreField|null=null;
+   const gpu=()=>{if(disposed)return;const planes=townShore(NX,NZ);if(!planes&&hold?.(gpu))return;let out:ShoreField|null=null;
     // the top-down render must happen now (the scene as it is); the CPU work after it is sliced
     const src=planes?{b:planes,i:false}:{b:islandPixels(renderer,scene),i:true};
     sliced(shoreStepsFromPlanes(src.b,f=>{out=f;},{interleaved:src.i}),planes?'planes':'gpu',f=>{if(f)finish(f,planes?'planes':'gpu');else sync();},()=>out);};

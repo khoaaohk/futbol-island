@@ -880,7 +880,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // mem_slices: ground the bake would upload in ONE task (Play tapped before the warm upload finished, or no warm build) goes up
     // first in budgeted slices behind the loading fill (the animate loop's ground gate); the bake runs after it, before Town's gate.
     const shoreWait=memOn('upload')&&memPhoneOn('slices')?shorePendingBytes(scene):0;
-    const bakeShore=()=>{if(areaShoreHold(bakeShore))return;/* area-load: waits for every ground chunk (see areaResidency.ts) */beacon('shore:bake');world.islandShore.bake(renderer,scene,how=>{beacon('shore:baked '+how);if(freeup)beacon(`free:bake ${fmb(freeChunksAfterUpload(scene))}MB`);});};
+    const bakeShore=()=>{if(areaShoreHold(bakeShore))return;/* area-load: waits for every ground chunk (see areaResidency.ts) */beacon('shore:bake');world.islandShore.bake(renderer,scene,how=>{beacon('shore:baked '+how);if(freeup)beacon(`free:bake ${fmb(freeChunksAfterUpload(scene))}MB`);},areaShoreHold);};
     // fastload-1 fl_shore: the shore bake (a top-down GPU render + distance transforms, 0.5 s WebKit / 1.1 s Chrome 4x) runs in the frame
     // after frame 0 (FL_LATE_MS on): every reader of the field takes null until it is in. (It was meant to run while the loading card is
     // still up; on a real iPhone XS the card is gone 0.3-0.6 s before it: lag_shore, islandShore.ts, now makes the field ahead, from the
