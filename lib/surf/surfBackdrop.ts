@@ -38,9 +38,10 @@ void main(){float e=vD.y*inversesqrt(dot(vD,vD)),eu=max(e,0.);vec3 col=mix(mix(u
 /** The island's sky over the surf, drawn last and only where nothing covers it. `clouds` = the cloud picture (the island's own texture, or the page's download). */
 export class SurfSkyDome {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private sun = new T.Vector3(1, 0, 0); private u; private view = new T.Vector3();
-  constructor(pix: { value: number }) {
+  /** `clock`: the island sky's own `uTime`. The clouds drift by it: with a clock each they stood in two places while one sea gave way to the other (Dec 26 2026). */
+  constructor(pix: { value: number }, clock: { value: number } = { value: 0 }) {
     const V = () => ({ value: new T.Vector3() });
-    this.u = { uHorizon: V(), uMidSky: V(), uZenith: V(), uGlow: V(), uTop: V(), uLit: V(), uBodyC: V(), uUnder: V(), uDiscCol: V(), uSunPl: { value: new T.Vector4() }, uFrame: { value: new T.Vector4() }, uSunXZ: { value: new T.Vector2() }, uTime: { value: 0 }, uTurn: { value: 0 }, uLowGlow: { value: 0 }, uPix: pix, uAtlas: { value: null as T.Texture | null } };
+    this.u = { uHorizon: V(), uMidSky: V(), uZenith: V(), uGlow: V(), uTop: V(), uLit: V(), uBodyC: V(), uUnder: V(), uDiscCol: V(), uSunPl: { value: new T.Vector4() }, uFrame: { value: new T.Vector4() }, uSunXZ: { value: new T.Vector2() }, uTime: clock, uTurn: { value: 0 }, uLowGlow: { value: 0 }, uPix: pix, uAtlas: { value: null as T.Texture | null } };
     this.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ uniforms: this.u, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, defines: { NIGHT: 0 }, depthWrite: false, side: T.DoubleSide }));
     this.mesh.name = 'sky-dome'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 1e6;
     // a drum up to 45 degrees (the bearing runs evenly along its flat sides), a cone above it

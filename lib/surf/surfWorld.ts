@@ -34,6 +34,8 @@ export interface SurfOptions {
   renderer?: T.WebGLRenderer;
   /** The island's cloud picture, already on that renderer: createComicSky(...).mesh.material.uniforms.uAtlas.value. */
   clouds?: T.Texture | null;
+  /** The island sky's own clock (comicSky.ts uTime): one drift for the clouds of both. */
+  skyClock?: { value: number };
   /** The island's picture of its sea's ripples (seaSurfText.ts uSfRip): the flat water of the ride moves like the sea you came from. Left out: the ride's own ripples. */
   ripples?: T.Texture | null;
   /** Land on the horizon: 'card' = the picture of the real island (default), 'none' = nothing (the real island is there itself). */
@@ -66,6 +68,8 @@ export interface SurfWorld {
   nextWave(more?: number): number;
   /** A ring on the water at x, z (the wave's frame, like waveAt), strength 0..1: a hand, a board, a landing. The 8 newest are drawn. */
   ripple(x: number, z: number, strength?: number): void;
+  /** Moves the reef under the water by x, z metres (over the ground: seaward, along the crest). For the way out from the island, so that its corals lie under those of the island's own bank; then it stays. */
+  layReef(x: number, z: number): void;
   /** The board's wake: trail.push(D, t, strength) in an onFrame hook while it is on the water, trail.lift() when it leaves it. */
   readonly trail: SurfTrailInput;
   readonly stats: { ms: number; fps: number; worst: number; draws: number; triangles: number; ratio: number };
@@ -89,7 +93,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
   let spec: WaveSpec = { ...DEFAULT_WAVE, ...options.spec }, sky: SurfSky = options.sky ?? readTimeOfDay(), view: SurfView = options.view ?? 'tunnel';
   setSurfLight(U, sky, spec.dir); let sea = seaOf(spec, 0), ripAt = 0, clock = 0, lamps = '';
   const water = (t: SurfTier) => ({ wave: new SurfWave(U, t, spec, SURF_LIGHT[sky].through), foam: new SurfFoam(U, t, spec), mist: new SurfMist(U, t, spec) });
-  let { wave, foam, mist } = water(tier); const backdrop = new SurfBackdrop(), trail = new SurfTrail(U, spec), dome = new SurfSkyDome(U.uPix);
+  let { wave, foam, mist } = water(tier); const backdrop = new SurfBackdrop(), trail = new SurfTrail(U, spec), dome = new SurfSkyDome(U.uPix, options.skyClock);
   dome.set(sky, spec.dir); backdrop.setDir(spec.dir);
   scene.add(wave.mesh, foam.group, mist.mesh, trail.mesh, backdrop.mesh, dome.mesh);
   const hooks = new Set<SurfFrame>(), stats = { ms: 0, fps: 0, worst: 0, draws: 0, triangles: 0, ratio: 1 };
@@ -119,6 +123,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
     get sea() { return sea; },
     nextWave(more) { const g = sea.gap; sea.was = spec.H; sea.no++; sea.heights.shift(); sea.heights.push(more ?? spec.H * SET_PATTERN[(sea.no + 8) % 7]); sea.lag = 1; setWaveForm(spec.H, sea.no, clock, 1); return g; },
     ripple(x, z, strength = .5) { U.uRip.value[ripAt].set(x, z, 0, strength); ripAt = (ripAt + 1) % 8; U.uRipN.value = 8; },
+    layReef(x, z) { const w = (v: number) => ((v % WRAP) + WRAP) % WRAP; U.uFloorAt.value.set(w(x), w(z)); },
     setSpec(change) { const was = spec; spec = { ...spec, ...change }; if (spec.H !== was.H || spec.peelSpeed !== was.peelSpeed) { const n = seaOf(spec, 0, sea.no); if (sea.lag > .98) n.heights = sea.heights; n.lag = sea.lag; n.was = sea.was; sea = n; } if (spec.dir !== was.dir) { setSurfLight(U, sky, spec.dir); dome.set(sky, spec.dir); } wave.setSpec(spec, SURF_LIGHT[sky].through); foam.setSpec(spec); mist.setSpec(spec); trail.setSpec(spec); setWaveForm(spec.H, sea.no, clock, sea.lag); backdrop.setDir(spec.dir); },
     setTier(t) {
       if (t === tier) return; tier = t; paint.need(t); const mine = ++swaps;

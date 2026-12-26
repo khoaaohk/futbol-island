@@ -53,6 +53,7 @@ export const surfUniforms = () => ({
   /** colour of the light that comes through 0 .. 6 metres of water; A = its share */ uGlowTab: { value: glowTab() },
   uFlow: { value: null as T.Texture | null }, uSkin: { value: null as T.Texture | null }, uRipple: { value: null as T.Texture | null }, /** the ripples of flat water: the island's own picture where there is an island, else the one above */ uSeaRip: { value: null as T.Texture | null }, uReefTop: { value: null as T.Texture | null }, uReefBed: { value: null as T.Texture | null },
   /** Depth of the sea floor (m), height of the coral heads (m), size of the big patterns (1, giants 2), lumps of the lip along WRAP. */ uBig: { value: new T.Vector4(1.6, .4, 1, 18) },
+  /** m the floor is moved, so that its corals lie where those of the island's bank lie as you paddle out (islandRoom.ts) */ uFloorAt: { value: new T.Vector2() },
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
   uLean: { value: 1 },
   /** the open sea (waveShape.ts Sea): gap, no, lag, run | first, each, clock, was | heights */ uSea: { value: new T.Vector4(40, 0, 0, 0) }, uSeaD: { value: new T.Vector4(40, 40, 0, 1) }, uSet: { value: [1, 1, 1, 1, 1, 1, 1, 1] },
