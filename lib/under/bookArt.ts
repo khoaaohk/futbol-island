@@ -17,7 +17,10 @@ const FROM:View={turn:62,over:12},VIEWS:Partial<Record<SeaId,View>>={
  turtle:{turn:48,over:30,free:true},dolphin:{turn:66,over:8},octopus:{turn:18,over:14,low:true},jelly:{turn:0,over:0,spots:[[-.95,-3.2,0,.9,2],[.05,-2.85,.3,1.1,0],[1.1,-3.35,.1,.8,1]]},'eagle-ray':{turn:28,over:54,free:true},stingray:{turn:30,over:52,low:true,up:true,set:[[2,0],[3,.5],[1,.8]]},
  seahorse:{turn:-90,over:4,low:true,spots:[[-.27,0,Math.PI/2,0],[.27,.05,-Math.PI/2,1]]},'garden-eel':{turn:50,over:10,n:6,range:.8,low:true},moray:{turn:40,over:8,low:true},crab:{turn:18,over:26,low:true},angelfish:{turn:76,over:4},parrotfish:{turn:74,over:5},clownfish:{turn:70,over:5},lanternfish:{turn:68,over:5,deep:true},
  snapper:{turn:0,over:6,seed:13},fusilier:{turn:0,over:6,seed:21},'whale-shark':{turn:52,over:16},humpback:{turn:58,over:8},manta:{turn:24,over:50},
- starfish:{turn:10,over:62,low:true},lobster:{turn:40,over:26,low:true},hammerhead:{turn:40,over:26},nautilus:{turn:80,over:4},angler:{turn:58,over:8,deep:true}};
+ starfish:{turn:10,over:62,low:true},lobster:{turn:40,over:26,low:true},hammerhead:{turn:40,over:26},nautilus:{turn:80,over:4},angler:{turn:58,over:8,deep:true},
+ orca:{turn:50,over:16},manatee:{turn:48,over:24},/* no bubbles */'sea-lion':{turn:44,over:24,set:[[6,0]]},/* wings spread, as over the water */'flying-fish':{turn:38,over:46,set:[[2,1]]},'blue-tang':{turn:74,over:4},boxfish:{turn:50,over:12},trumpetfish:{turn:44,over:14},'sea-dragon':{turn:76,over:6},
+ 'tiger-shark':{turn:50,over:18},sawfish:{turn:56,over:44},/* its arms a little open */'giant-squid':{turn:44,over:24,set:[[5,.5]]},dumbo:{turn:16,over:4},oarfish:{turn:34,over:12},
+ 'mantis-shrimp':{turn:44,over:18,low:true},'hermit-crab':{turn:24,over:16,low:true},'sea-slug':{turn:52,over:32,low:true},'giant-clam':{turn:20,over:46,low:true},'sea-urchin':{turn:0,over:26,low:true,n:3,range:.62}};
 const GIANT:ReadonlySet<string>=new Set<GiantKind>(['whale-shark','humpback','manta']),SHOAL:ReadonlySet<string>=new Set(['snapper','fusilier']);
 /** Its name in life/index.ts where that is another one. */
 const MAKER:Partial<Record<SeaId,string>>={'garden-eel':'eel'};
