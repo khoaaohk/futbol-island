@@ -38,7 +38,7 @@ const SUN=[.6687,-.5851,-.4597] as const;
 
 // ---- the colours (found by trying: the paint that shows the wanted colour on a sunny wall by day, scripts/dev/beauty/lab.ts fit(); the gold light and the film curve lie between the two) ------
 export const TONES:Partial<Record<string,string>>={
- white:'#fcfaf6',cream:'#fcf8dc',linen:'#f2dfdf',sand:'#e8cdbd',butter:'#fffad2',clay:'#d4a6a4',blush:'#e1b6bc',mist:'#b5dcf8',sage:'#b5e6d8',stone:'#cdd5e1'};
+ white:'#fcfaf6',cream:'#fcf8dc',linen:'#f2dfdf',sand:'#e8cdbd',butter:'#fffad2',clay:'#d4a6a4',blush:'#e1b6bc',mist:'#bcdaee',sage:'#b5e6d8',stone:'#cdd5e1'};
 
 /** The hand-over (walls.ts, walls.web.ts): m = this file or nothing (`?lag_walls=0`); g = the ground's noise tile and its on / off uniform, put there by groundTint.ts. */
 export type Walls={m:typeof import('./wallArt')|null;g?:readonly [()=>{value:T.Texture|null},{value:number}]};
@@ -55,8 +55,8 @@ export const LOOK={
  /** The sea writes its colours straight to the screen; the land goes through the film curve (AgX), which greys what is bright. So a wall gets back, after the curve, some light where the sun is on it and some colour: [in the shade, in the sun]. */
  pop:[.97,1.26],rich:[1.05,1.16],
  /** Leaves: the vein, the lighter half, the brush dabs, the light that comes through a leaf seen against the sun; light and colour back after the curve; and the crown's own light, painted into its corner colours (round, not a heap of flat faces): [in its shade, in its sun], the heart of the crown, a blade's foot and tip. */
- leaf:{vein:.20,half:.09,through:1.1,glow:[1.1,1.15,.3],pop:[1,1.13],rich:[1.06,1.12],shade:[.50,.74,.98],sun:[1.02,1.10,1.0],heart:.6,/* the gold sun is taken back from the green by day, or it turns to lime and olive */day:[.90,1.10,1.55],dusk:[.80,1.04,1.02],blade:[.88,1.1],
-  /** leaves a metre (across, down), their tilt, tip to root, one leaf to the next; how much of the round normal and of the crown's one colour the corners take */size:[3.4,3.0],tilt:1.15,root:.36,vary:.30,round:.85,even:.6},
+ leaf:{vein:.20,half:.09,through:1.1,glow:[1.1,1.15,.3],pop:[1,1.13],rich:[1.06,1.12],shade:[.50,.74,.98],sun:[1.02,1.10,1.0],heart:.6,/* the gold sun is taken back from the green by day, or it turns to lime and olive */day:[.90,1.10,1.55],dusk:[.80,1.04,1.02],/* blossom (more red than green) keeps its pink: its red and green */petal:[1.06,1.03],petalShade:[.80,.56,.68],blade:[.88,1.1],
+  /** leaves a metre (across, down), their tilt, tip to root, one leaf to the next; how much of the crown's one colour the corners take */size:[3.4,3.0],tilt:1.15,root:.36,vary:.30,even:.6},
  /** the dark of the room behind the glass, as a share of the sky in it */room:.17,
  day:{sky:[.10,.36,.66],edge:[.62,.84,.92]},
  dusk:{sky:[.22,.20,.46],edge:[1,.52,.30]},
@@ -66,14 +66,14 @@ const hour=(k:'sky'|'edge')=>`mix(mix(${v3(LOOK.dusk[k])},${v3(LOOK.day[k])},hDa
 const CROWN=()=>/* glsl */`
 float wLeaf=1.;
 if(vWall.y>450.&&uWallGrain>0.){
- vec3 P=(cameraPosition-vViewPosition*mat3(viewMatrix))-vWall.x*vec3(1.,0.,.675)/* the leaves stay on a crown that sways */,g=abs(cross(dFdx(P),dFdy(P)));
- vec2 q=(g.y>max(g.x,g.z)*1.3?P.xz:g.x>g.z?P.zy:P.xy)*vec2(${f3(LOOK.leaf.size[0])},${f3(LOOK.leaf.size[1])});
+ vec3 V=vViewPosition*mat3(viewMatrix),g=abs(cross(dFdx(V),dFdy(V)))/* from the camera: small numbers, or their rounding speckles a face that looks half way between two sides; 1.1 breaks the tie of a regular ball */,P=cameraPosition-V-vWall.x*vec3(1.,0.,.675)/* the leaves stay on a crown that sways */;
+ vec2 q=(g.y>max(g.x,g.z)*1.3?P.xz:g.x*1.1>g.z?P.zy:P.xy)*vec2(${f3(LOOK.leaf.size[0])},${f3(LOOK.leaf.size[1])});
  float nr=1.-smoothstep(.2,.55,max(fwidth(q.x),fwidth(q.y)));
  if(nr>0.){
   q+=(texture2D(uWallTile,P.xy*.11+P.z*.07).ra-.5)*1.1;
-  float r=floor(q.y);vec2 f=vec2(fract(q.x+.5*mod(r,2.)),q.y-r);
-  if(f.y<abs(f.x-.5)*1.2){r-=1.;f=vec2(fract(q.x+.5*mod(r,2.)),f.y+1.);}
-  vec3 h=fract(fract(sin(dot(vec2(floor(q.x+.5*mod(r,2.)),r),vec2(12.9898,78.233)))*43758.5453)*vec3(1.,17.3,91.7));
+  float r=floor(q.y),o=q.x+.5*mod(r,2.);vec2 f=vec2(fract(o),q.y-r);
+  if(f.y<abs(f.x-.5)*1.2){r-=1.;o=q.x+.5*mod(r,2.);f=vec2(fract(o),f.y+1.);}
+  vec3 h=fract(fract(sin(dot(vec2(floor(o),r),vec2(12.9898,78.233)))*43758.5453)*vec3(1.,17.3,91.7));
   wLeaf=1.+nr*(${f3(LOOK.leaf.root*2)}*(.52-min(f.y*.667,1.))+${f3(LOOK.leaf.vary)}*(h.x-.5));
   normal=normalize(normal+(viewMatrix*vec4((h-.5)*(nr*${f3(LOOK.leaf.tilt)}),0.)).xyz);
  }
@@ -89,7 +89,7 @@ if(vWall.y>150.){
  th=max(-dot(geometryViewDir,directionalLights[0].direction),0.);
 #endif
  float hN=smoothstep(.9,1.4,comicSun.b/max(comicSun.r,1e-4)),hD=smoothstep(.8,1.15,comicSun.b)*(1.-hN);
- vec3 lf=mix(mix(${v3(LOOK.leaf.dusk)},vec3(1.),hN),${v3(LOOK.leaf.day)},hD)*(wLeaf+nr*(${f3(LOOK.leaf.vein)}*(1.-smoothstep(.05,.05+fw*1.5+.02,abs(v)))+${f3(LOOK.leaf.half)}*clamp(v/(fw+.02),-1.,1.)));
+ vec3 lf=mix(mix(${v3(LOOK.leaf.dusk)},vec3(1.),hN),${v3(LOOK.leaf.day)},hD);if(diffuseColor.r>diffuseColor.g)lf.rg=vec2(${f3(LOOK.leaf.petal[0])},${f3(LOOK.leaf.petal[1])});lf*=(wLeaf+nr*(${f3(LOOK.leaf.vein)}*(1.-smoothstep(.05,fw*1.5+.07,abs(v)))+${f3(LOOK.leaf.half)}*clamp(v/(fw+.02),-1.,1.)));
  reflectedLight.directDiffuse=reflectedLight.directDiffuse*lf+diffuseColor.rgb*RECIPROCAL_PI*comicSun*${v3(LOOK.leaf.glow)}*(${f3(LOOK.leaf.through)}*th*th*th*(1.-comicLit)*lf);
  reflectedLight.indirectDiffuse*=lf;
  wPop=mix(vec2(${f3(LOOK.leaf.pop[0])},${f3(LOOK.leaf.rich[0])}),vec2(${f3(LOOK.leaf.pop[1])},${f3(LOOK.leaf.rich[1])}),comicLit);
@@ -187,7 +187,7 @@ export function kitShade(f:Fac,b:{prism:typeof softPrism;w:number;d:number;h:num
  for(const m of b.masses)if(m.roof){const top=m.roof.eave-.05-m.y0;walls.push(...sideWalls(f,(m.x0+m.x1)/2,(m.z0+m.z1)/2,m.x1-m.x0,m.z1-m.z0,m.y0,0,0,top-.09,CAST.eave,''));}
  const s=shades(f.B,walls.filter(q=>q.c));ahead(f.fine,s.near);ahead(f.mid,s.far);return {near:s.near.m,far:s.far.m,walls};}
 /** Pale and nearly grey = stone, trim, frames, white cloth (linear colour). */
-function trims(t:ArrayLike<number>,m:Float32Array){for(let i=0;i<t.length;i+=3)if(Math.min(t[i],t[i+1],t[i+2])>.42)m[i/3*2+1]=PAINT_UV;return m;}
+function trims(t:Float32Array,m:Float32Array){for(let i=0;i<t.length;i+=3)if(Math.min(t[i],t[i+1],t[i+2])>.42){m[i/3*2+1]=PAINT_UV;const w=t[i+2]/t[i];if(w>.86&&w<.93)t[i+2]*=.88;/* white cloth and frames: their shade by day was lavender */}return m;}
 /** A landmark's dress (comicFacadesDress.ts comicWalls): the shade under its windows and bands, on the wall its own builder made. */
 export function dressShade(f:Fac,label:string,o:{w:number;d:number;h:number},out:number):Done{const c=DRESS_WALL[label],walls=c?sideWalls(f,0,0,o.w,o.d,0,out,0,o.h,CAST.cornice,tone(c)):[],s=shades(f.B,walls);ahead(f.fine,s.near);ahead(f.mid,s.far);return {near:s.near.m,far:s.far.m,walls};}
 /** Marks of one finished layer: the shades first (as laid), then every pane of glass. night: the panes that light only at night (their glow weight stays in uv.x). */
@@ -217,7 +217,7 @@ export function kitMarks(b:Pick<FacadeBuild,'mid'|'fine'|'pane'|'paneN'>&{masses
  *  several stacked pieces, the height of its foot and of the ledge over it. L: the length of the cast shade under the eave. */
 type Place={id:string;x:number;z:number;w:number;d:number;y0?:number;y1?:number;L?:number};
 export const PLACES:readonly Place[]=[
- {id:'garage',x:11,z:20,w:24,d:33},{id:'lighthouse',x:343,z:68,w:3.2,d:3.2,y0:.9,y1:11.4,L:1.5},{id:'knock-stair',x:55,z:178,w:14,d:4},{id:'cafe-stair',x:211,z:150,w:4,d:12},{id:'school-ramps',x:135,z:10,w:52,d:12},
+ {id:'garage',x:11,z:20,w:24,d:33},{id:'lighthouse',x:343,z:68,w:3.2,d:3.2,y0:.9,y1:11.4,L:.4/* the sun reaches the wall under the gallery */},{id:'knock-stair',x:55,z:178,w:14,d:4},{id:'cafe-stair',x:211,z:150,w:4,d:12},{id:'school-ramps',x:135,z:10,w:52,d:12},
  {id:'station-north',x:15,z:-199,w:17,d:9,L:.7},{id:'station-west',x:-397,z:-53,w:8,d:17,L:.7},{id:'station-south',x:161,z:216,w:17,d:9,L:.7},{id:'station-summit',x:505,z:195,w:14,d:14,L:.7},{id:'station-cay',x:588,z:-80,w:16,d:10,L:.7},
 ];
 /** Paints of those builders that stood in the paths' own tan: the tone they wear with the walls' light on, by building. */
@@ -238,8 +238,8 @@ function classify(geom:T.BufferGeometry,hex:string,t:Float32Array,at:Place|undef
  const b=geom.boundingBox!,H=b.max.y-b.min.y,wide=Math.max(b.max.x-b.min.x,b.max.z-b.min.z),m=new Float32Array(P.count*2),L=at?.L??.34,pane=PANES.has(hex),y0=at?.y0??b.min.y,y1=at?.y1??b.max.y;let any=false;
  const set=(i:number,u:number,v:number)=>{m[i*2]=u;m[i*2+1]=v;any=true;};
  const one=t.length<3||(()=>{for(let i=3;i<t.length;i++)if(Math.abs(t[i]-t[i%3])>1e-4)return false;return true;})();
- if(one){const low=Math.min(t[0],t[1],t[2]),pale=low>.3,wall=low>.24&&H>=1.9&&wide>=1.6;
-  for(let i=0;i<P.count;i++){const up=Math.abs(N.getY(i))<.5,y=P.getY(i);if(pane){if(up)set(i,0,GLASS_UV+Math.min(9,b.max.y-y));}else if(wall&&up)set(i,(y1-y)/L,WALL_UV+Math.max(0,y-y0));else if(pale)set(i,0,PAINT_UV);}
+ if(one){const low=Math.min(t[0],t[1],t[2]),pale=low>.3,broad=()=>{const I=geom.index,n=I?I.count:P.count,v=(k:number)=>I?I.getX(k):k;for(let k=0;k+2<n;k+=3){const a=v(k),b=v(k+1),c=v(k+2),y=[P.getY(a),P.getY(b),P.getY(c)];if(Math.abs(N.getY(a))<.5&&Math.max(...y)-Math.min(...y)>.6&&Math.hypot(P.getX(a)-P.getX(b),P.getZ(a)-P.getZ(b))+Math.hypot(P.getX(c)-P.getX(b),P.getZ(c)-P.getZ(b))>.3)return true;}return false;},wall=low>.24&&H>=1.9&&wide>=1.6&&broad()/* a ladder, a rail or a goal frame is no wall */;
+  for(let i=0;i<P.count;i++){const up=Math.abs(N.getY(i))<.5,y=P.getY(i);if(pane){if(up)set(i,0,GLASS_UV+Math.min(9,b.max.y-y));}else if(wall&&up)set(i,y>y1+.02?9:(y1-y)/L,WALL_UV+Math.max(0,y-y0));else if(pale)set(i,0,PAINT_UV);}
   return any?m:null;}
  // a whole house in one piece (the stations, the dressing kits): by triangle
  const I=geom.index,n=(I?I.count:P.count)/3,v=(k:number)=>I?I.getX(k):k;
@@ -270,15 +270,17 @@ const SHRUBS:ReadonlySet<string>=new Set(['739568','477c6a','5b8c5c','5b895e','8
  *  hub (a palm's frond, by itself): the crown's middle; every leaflet darker at its foot than at its tip, its vein marked. Otherwise a crown of clusters: every cluster gets round normals and the dark where it meets its neighbour. */
 export function paintLeaves(P:Float32Array,C:Float32Array,N:Float32Array|null,U:Float32Array|null,hub?:readonly [number,number],pull=true){
  const n=P.length/3,L=LOOK.leaf,box=(a:number,b:number)=>{const m=[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(let i=a;i<b;i++)for(let q=0;q<3;q++){const v=P[i*3+q];if(v<m[q])m[q]=v;if(v>m[q+3])m[q+3]=v;}return m;},m=box(0,n),half=(q:number)=>Math.max(.05,(m[q+3]-m[q])/2);
- const cx=hub?hub[0]:(m[0]+m[3])/2,cy=hub?m[4]-.9:m[1]+(m[4]-m[1])*.42,cz=hub?hub[1]:(m[2]+m[5])/2,hx=hub?2.8:half(0),hy=hub?1.5:Math.max(.05,m[4]-cy),hz=hub?2.8:half(2),mean=[0,0,0];
+ const cx=hub?hub[0]:(m[0]+m[3])/2,cy=hub?m[4]-.9:m[1]+(m[4]-m[1])*.42,cz=hub?hub[1]:(m[2]+m[5])/2,hx=hub?2.8:half(0),hy=hub?1.5:Math.max(.05,m[4]-cy),hz=hub?2.8:half(2);
  // the clusters: the builders (comicTrees.ts) draw four faces a step and begin each with the cluster's own top corner
  const G:number[][]=[];if(!hub){let a=0;for(let i=12;i<=n;i+=12)if(i>=n||Math.abs(P[i*3]-P[a*3])+Math.abs(P[i*3+1]-P[a*3+1])+Math.abs(P[i*3+2]-P[a*3+2])>1e-3){const b=box(a,i);G.push([a,i,(b[0]+b[3])/2,b[1]+(b[4]-b[1])*.4,(b[2]+b[5])/2,Math.max(.05,(b[3]-b[0]+b[5]-b[2])/4),Math.max(.05,(b[4]-b[1])*.6)]);a=i;}
   if(G.length>n/36){/* closed masses (comicSummit.ts dome): every mass is one connected run */G.length=0;let a=0;const close=(i:number)=>{const b=box(a,i);G.push([a,i,(b[0]+b[3])/2,b[1]+(b[4]-b[1])*.4,(b[2]+b[5])/2,Math.max(.05,(b[3]-b[0]+b[5]-b[2])/4),Math.max(.05,(b[4]-b[1])*.6)]);a=i;};
    for(let t=3;t<n;t+=3){let hit=false;for(let i=t;i<t+3&&!hit;i++)for(let j=t-1;j>=a&&!hit;j--)hit=Math.abs(P[i*3]-P[j*3])+Math.abs(P[i*3+1]-P[j*3+1])+Math.abs(P[i*3+2]-P[j*3+2])<1e-4;if(!hit)close(t);}close(n);}
-  if(!G.length||G.length>n/36)G.splice(0,1e6,[0,n,cx,cy,cz,Math.max(hx,hz),hy]);for(let i=0;i<n*3;i++)mean[i%3]+=C[i]/n;}
+  if(!G.length||G.length>n/36)G.splice(0,1e6,[0,n,cx,cy,cz,Math.max(hx,hz),hy]);}
  // Corners that share a place must come out equal (normal, tone, mark): the island's packs store equal corners once, so a round crown is a smaller download than a faceted one. Hence the cluster's own
  // mean instead of a tint per face; a face of another paint (a flower) keeps it.
  const M=G.map(g=>{const c=[0,0,0];for(let i=g[0];i<g[1];i++)for(let q=0;q<3;q++)c[q]+=C[i*3+q]/(g[1]-g[0]);return c;}),step=(v:number,k:number)=>Math.round(v*k)/k;
+ // the crown's one colour: its blossom and its green each by themselves, or pink and green make grey
+ const one=[[0,0,0,0],[0,0,0,0]],pink=(c:number[])=>one[c[0]>c[1]?1:0];M.forEach((c,i)=>{const o=pink(c),w=G[i][1]-G[i][0];o[3]+=w;for(let q=0;q<3;q++)o[q]+=c[q]*w;});
  let g=0;for(let t=0;t+2<n;t+=3){while(g+1<G.length&&t>=G[g][1])g++;const K=G[g],B=M[g],k=hub?(P[t*3+1]<=P[t*3+4]&&P[t*3+1]<=P[t*3+7]?0:P[t*3+4]<=P[t*3+7]?1:2):3;
   for(let j=0;j<3;j++){const i=t+j,x=P[i*3],y=P[i*3+1],z=P[i*3+2],dx=(x-cx)/hx,dy=(y-cy)/hy,dz=(z-cz)/hz,r=Math.hypot(dx,dy,dz)||1;let nx=dx/r,ny=dy/r,nz=dz/r,f=1;
    if(K){const ex=(x-K[2])/K[5],ey=(y-K[3])/K[6],ez=(z-K[4])/K[5],e=Math.hypot(ex,ey,ez)||1;const w=hx>4.5||hz>4.5?0:.45;nx=nx*w+ex/e*(1-w);ny=ny*w+ey/e*(1-w);nz=nz*w+ez/e*(1-w);const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
@@ -287,8 +289,8 @@ export function paintLeaves(P:Float32Array,C:Float32Array,N:Float32Array|null,U:
     if(e>1&&pull){const q=(1+(e-1)*.15)/e;P[i*3]=K[2]+(x-K[2])*q;P[i*3+1]=K[3]+(y-K[3])*q;P[i*3+2]=K[4]+(z-K[4])*q;}
    }else f=j===k?L.blade[1]:L.blade[0];
    const s=.5-.5*(nx*SUN[0]+ny*SUN[1]+nz*SUN[2]),e=step(s*s*(3-2*s),16),h=Math.min(1,Math.max(0,(r-.2)/.7));f=step(f*(L.heart+(1-L.heart)*h*h*(3-2*h)),24);
-    const own=K&&C[i*3]>C[i*3+1]!==B[0]>B[1];
-   for(let q=0;q<3;q++){const b=own?C[i*3+q]:K?B[q]:C[i*3+q],c=K?b+(mean[q]-b)*(own?L.even*.5:L.even):b;C[i*3+q]=c*f*(L.shade[q]+(L.sun[q]-L.shade[q])*e);}
+    const own=K&&C[i*3]>C[i*3+1]!==B[0]>B[1],mean=K?pink(B):null;
+   for(let q=0;q<3;q++){const b=own||!K?C[i*3+q]:B[q],c=mean&&!own?b+(mean[q]/mean[3]-b)*L.even:b,d=(K&&B[0]>B[1]!==own?L.petalShade:L.shade)[q];C[i*3+q]=c*f*(d+(L.sun[q]-d)*e);}
    if(U){U[i*2]=0;U[i*2+1]=K?CROWN_UV:LEAF_UV+(j===k?0:j===(k+1)%3?100:-100);}}}
 }
 /** Summit Isle merges its own props (summitIsleWorld.ts bakeShaded): a crown or a palm's frond is painted before it goes in; what is added to its tree number marks its leaves for the shader (.25 a crown, .4 a frond, without its veins; the sway compares tree numbers to the half). */
