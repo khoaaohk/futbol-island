@@ -400,7 +400,8 @@ export const RATE: { pose: [8, 12]; emote: [0.5, 2]; ping: [0.33, 2]; control: [
 // frame, none left -> S.Error RateLimited + close 4002 (was a fixed 1 s window of 30 frames). Per-kind buckets still apply inside it.
 export const FLOOD_BURST: 120;
 export const MATCH_OWNER_SILENT_MS: 6000; // relay v1.8 fields: a silent owner (no C.Match frame) with a live friend is moved on (join-live-game-design.md)
-export const WORLD_BOUNDS: { minX: -4000; maxX: 10000; minZ: -6000; maxZ: 6000; minY: -400; maxY: 2000 }; // dm; must contain main, Cay (612,-160), Summit (640,130) + flight margins
+export const WORLD_BOUNDS: { minX: -9000; maxX: 12800; minZ: -7400; maxZ: 7200; minY: -650; maxY: 2000 }; // dm; the islands and the whole grown sea (Dec 26 2026, "The grown sea" below)
+export const OLD_BOUNDS: { minX: -5000; maxX: 10000; minZ: -6000; maxZ: 6000; minY: -400; maxY: 2000 };  // what every client without Cap.Sea holds: never change it
 export const MAX_SPEED_MS: Record<Mode, number>;  // walk 3.7*1.7 sprint, scooter 14, bike 20, moped 28, jetpack 34, swim 3, others 6
 ```
 **Sizes:** a pose up ~40 B; a batched `Poses` with 5 friends ~200 B (19 friends ~0.9 KB; interest management caps a tick at the nearest 12, see 2.9). At 5 Hz: **~0.2 KB/s up, ~1 KB/s down**, ~3.6 MB/h with
@@ -757,3 +758,27 @@ Plan: `docs/multiplayer-public-island-plan-2026-11-11.md`. Contract for the clie
 - **Rate limits.** The world routes and party joins use the Workers Rate Limiting bindings (`WORLD_RL` 60/min, `JOIN_RL` 10/min per IP hash) and fall back to the in-isolate buckets. Party creation stays in memory.
 - **Load (dev relay, Nov 11 2026; M-series Mac, Node 20).** 4 processes × 24 bots for 60 s, wandering 300 m × 300 m at 1.5 m/s, one wave every 7 s per bot. The 96 bots filled shards 1-5 in order (20/20/20/20/16). The relay took about 360 frames/s in and 755 frames/s out (about 107 KB/s). The largest frame was 427 B. World tick work averaged 2.5 ms per 100 ms step for all five worlds together (worst case 10.9 ms). The 97th bot joined shard 5 (16 → 17, still under the soft cap). With all worlds at 20 (a further 100 bots), new shards 6-10 opened in order and the 101st bot went to the fullest one under 20.
 - **Not exercised on real Cloudflare.** This covers the rate-limit binding syntax, `WebSocketPair.accept()` in the worker for the closed-socket answer, hibernation restore of world rooms (`restoredWorld`), and lobby eviction (it loses counts and holds; the worlds re-report every 30 s).
+
+## The grown sea: friends far out and deep (Dec 26 2026, `Cap.Sea`; built, not deployed)
+
+A client checks every body of a packet against its box and drops the **whole** packet for one outside. So positions beyond the old box go
+only to clients that say they know them.
+
+- **Capability** `Cap.Sea` = 131072. After Welcome the relay sends `[47,65536]` as before and then `[47,131072]` in a frame of its own (a client
+  of Nov 27 2026 refuses an S.CapsX with any bit it does not know, and would lose `Cap.Anim` with it). A client ORs the S.CapsX frames it knows and
+  answers in C.Caps. From this build on unknown bits in S.CapsX are ignored, so the next bit can ride in the second frame. S.Caps to a party stays 255.
+- **The relay takes the wide box and the sea's speeds from everybody** (`SEA_SPEED_MS` 30, zone Sea only: sailfish 22 m/s, the Current 28). What
+  differs is what each **reader** is told (`relay/src/seaHold.ts`, `Member.held`): without `Cap.Sea` a friend out there is held at the old border on
+  their side, at the surface, without the tail of their motion. Not left out: a friend missing from the packets would freeze where last seen, and
+  be nowhere for somebody who joins later. Held, they swim along the border, which is what old tabs have always seen. The same for S.Joined,
+  Welcome, pings, balls and the map cells (S.Map). A client that has just agreed gets the true spots at once (`trueSpots`).
+- **The client stays in the old box until its relay offered `Cap.Sea`** (`governPose`, pings). Below water the island's loop sleeps, so the big sea
+  itself (`lib/under/isleRoom.ts`) runs the bridge's sender four times a second: true place, depth and speed.
+- **Rooms and divers share heights** (rooms use y -40 .. -30 m). The zone tells them apart: a room pose is Indoors, a diver is Sea. Always ask `roomOf`,
+  never the height. A pose at a door never keeps the depth of the dive before it (`fillLocalBody`).
+- **The island draws** a friend deeper than 3.2 m as a swimmer at the surface over the spot (`townBridge.ts` admit). The big sea does not draw
+  friends yet; the true depth is in the poses for whoever builds that.
+- **A larger sea later** needs a new bit and a new box: the numbers of this one are then as fixed as OLD_BOUNDS.
+- **Tests** `tests/mp-sea-friends.cjs` (released and new client on released and new relay, the released side read from git; `--faults` puts every
+  fault in and wants red), `multiplayer/bots/sea.mjs` (the same over real sockets round the whole sea, and what a tick costs).
+- **Deploy** the relay first, then the site: `cd multiplayer/relay && npx wrangler deploy` (no migration, no new binding). Back: `npx wrangler rollback <version-id>`.

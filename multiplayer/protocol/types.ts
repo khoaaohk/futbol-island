@@ -55,7 +55,11 @@ export const Cap = { Live: 1, Ball: 2, Rename: 4, EmoteAsk: 8, NameLock: 16, Hit
   /** Pose v1.3 (Nov 27 2026, multiplayer/protocol/anim.ts): poses carry a POSE_EXT_LEN tail (heading 16-bit, pitch, velocity, gait phase,
    *  action layer) and the relay forwards near poses at once (no tick wait). Offered ONLY in S.CapsX (never in S.Caps / S.CapsHi, whose
    *  old parsers stop at 0xffff), answered in C.Caps like every other bit. */
-  Anim: 65536 } as const;
+  Anim: 65536,
+  /** The grown sea (Dec 26 2026): positions in today's WORLD_BOUNDS (limits.ts), the true depth of a diver and the speeds of the rides down there.
+   *  A client without it holds OLD_BOUNDS and drops a WHOLE packet for one body outside them, so the relay gives it such a friend held at its
+   *  old border, at the surface (relay/src/seaHold.ts: what it has always been shown). Offered in an S.CapsX of its own (CAPS_X_ALL). */
+  Sea: 131072 } as const;
 /** What a PARTY socket is offered (S.Caps): exactly 255, as before relay v2.0, so every old client keeps parsing S.Caps. */
 export const CAPS_ALL = 255;
 /** Relay v2.0 (public worlds, Nov 11 2026; docs/multiplayer/WORLD-HANDOFF.md). Only a WORLD socket (/world/:shard/ws) is offered
@@ -77,11 +81,15 @@ export const CAPS_ALL = 255;
  *  room 41..47, counts only) joins CAPS_WORLD. A client ANDs with S.Caps, so an old relay never offers it and the client keeps its
  *  friends-only count; an old client never answers Cap.Reef, so it is never sent S.Reef (and would drop the unknown type anyway). */
 export const CAPS_WORLD = Cap.Live | Cap.Ball | Cap.EmoteAsk | Cap.Kit | Cap.Match | Cap.World | Cap.Quiet | Cap.Report | Cap.Goal | Cap.Map | Cap.KitClub | Cap.KitClubColor | Cap.Reef;
-/** Nov 27 2026: 0x1ffff (Cap.Anim). Only C.Caps (a new relay parses it) and S.CapsX ever carry bit 16; S.Caps stays <= 0xffff. */
-export const CAPS_MAX = 0x1ffff;
+/** Dec 26 2026: 0x3ffff (Cap.Sea; 0x1ffff since Cap.Anim). Only C.Caps (a new relay parses it) and S.CapsX ever carry bit 16 and up; S.Caps stays <= 0xffff. */
+export const CAPS_MAX = 0x3ffff;
 /** Pose v1.3: the caps a relay offers in S.CapsX [47, bits], to party AND world sockets, right before S.Caps. Old clients drop the
  *  unknown type; a new client ORs (S.CapsX & CAPS_X) into its C.Caps answer. An old relay never sends it (so never sees bit 16). */
 export const CAPS_X = 65536;
+/** Everything this build knows above 0xffff (Dec 26 2026: + Cap.Sea). The parser of Nov 27 2026 drops an S.CapsX that holds ANY bit but CAPS_X, and
+ *  Cap.Anim with it: so a relay keeps sending [47, CAPS_X] as it was and offers each later bit in an S.CapsX of its own; a client ORs them.
+ *  From this build on an S.CapsX may hold bits a client does not know (they are ignored): a later bit can ride along in the second one. */
+export const CAPS_X_ALL = 0x30000;
 /** Party Drip FC kits (Nov 16 2026, docs/dripfc-colors.md): Cap.KitClub + Cap.KitClubColor for PARTY sockets too. S.Caps to a party stays
  *  exactly CAPS_ALL (255): a client built before relay v2.0 (Nov 11 2026) parses S.Caps 0..255 only and would drop a larger S.Caps,
  *  losing every party cap (Live, Ball, Kit...). So a party relay first sends S.CapsHi [45, CAPS_PARTY_HI] (every older client drops the

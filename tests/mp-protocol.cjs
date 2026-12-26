@@ -13,7 +13,9 @@ t('constants',()=>{
   assert.equal(P.Mode.Idle,13);assert.equal(P.Mode.Swim,8);assert.equal(P.Zone.Indoors,4);assert.equal(P.Emote.WellPlayed,5);assert.equal(P.ErrorCode.Kicked,8);
   assert.equal(P.PoseFlag.Warp,1);assert.equal(P.PoseFlag.Hidden,2);assert.equal(P.C.Beat,9);assert.equal(P.S.Welcome,20);assert.equal(P.S.Beat,30);
   assert.deepEqual(plain(P.RATE),{pose:[17,24],ball:[12,16],emote:[0.5,2],ping:[0.33,2],control:[1,3],closeAbovePerSec:45,emotePerMin:10});
-  assert.deepEqual(plain(P.WORLD_BOUNDS),{minX:-5000/* West Stadium land, Nov 12 2026 */,maxX:10000,minZ:-6000,maxZ:6000,minY:-400,maxY:2000});
+  assert.deepEqual(plain(P.WORLD_BOUNDS),{minX:-9000,maxX:12800,minZ:-7400,maxZ:7200,minY:-650,maxY:2000}/* the grown sea, Dec 26 2026 */);
+  assert.deepEqual(plain(P.OLD_BOUNDS),{minX:-5000/* West Stadium land, Nov 12 2026 */,maxX:10000,minZ:-6000,maxZ:6000,minY:-400,maxY:2000},'what every client before Cap.Sea holds for good: never change it');
+  assert.equal(P.Cap.Sea,131072);assert.equal(P.CAPS_X,65536,'the frame a Nov 27 client takes, unchanged');assert.equal(P.CAPS_X_ALL,65536|131072);assert.equal(P.CAPS_MAX,0x3ffff);assert.equal(P.CAPS_ALL,255);assert.equal((P.CAPS_WORLD|P.CAPS_PARTY)&P.CAPS_X_ALL,0,'S.Caps / S.CapsHi never carry a bit above 0xffff');
   const sp=P.MAX_SPEED_MS;assert.equal(sp[P.Mode.Scooter],14);assert.equal(sp[P.Mode.Bike],20);assert.equal(sp[P.Mode.Moped],28);assert.equal(sp[P.Mode.Jetpack],34);assert.equal(sp[P.Mode.Swim],3);assert.equal(sp[P.Mode.Idle],6);
   assert.ok(Math.abs(sp[P.Mode.Walk]-3.7*1.7)<1e-9);
 });
@@ -134,10 +136,10 @@ t('malformed inputs rejected (client)',()=>{
     j([0,1.5,look,null,null]), j([0,1,look.slice(1),null,null]), j([0,1,[...look.slice(0,11),64],null,null]), j([0,1,[...look.slice(0,11),-1],null,null]),
     j([0,1,[...look.slice(0,11),1.5],null,null]), j([0,1,look,'short',null]), j([0,1,look,'has space 123456789012',null]), j([0,1,look,tok+tok,null]), j([0,1,look,null,5]),
     j([0,1,look,{a:1},null]),
-    j([1,1,...body.slice(0,7)]), j([1,1,...body,0]), pose(...bodyWith(0,'100')), pose(...bodyWith(0,1.5)), pose(...bodyWith(0,10001)), pose(...bodyWith(2,-6001)),
+    j([1,1,...body.slice(0,7)]), j([1,1,...body,0]), pose(...bodyWith(0,'100')), pose(...bodyWith(0,1.5)), pose(...bodyWith(0,12801)), pose(...bodyWith(2,-7401)), pose(...bodyWith(0,-9001)), pose(...bodyWith(2,7201)), pose(...bodyWith(1,-651)),
     pose(...bodyWith(1,2001)), pose(...bodyWith(3,256)), pose(...bodyWith(3,-1)), pose(...bodyWith(4,256)), pose(...bodyWith(5,14)), pose(...bodyWith(6,5)), pose(...bodyWith(7,4)),
     pose(...bodyWith(0,{x:1})), pose(...bodyWith(0,[1])), pose(...bodyWith(0,null)), '[1,1,100,0,-200,128,12,0,0,NaN]', j([1,-1,...body]), j([1,'1',...body]),
-    j([2,10]), j([2,-1]), j([2]), j([2,1,1]), j([3,2,0,0]), j([3,0,10001,0]), j([3,0,0,6001]), j([3,0,0.5,0]), j([4]), j([4,32]), j([4,'1']), j([5,2]), j([5]), j([6,1]), j([7,0]), j([8,0]),
+    j([2,10]), j([2,-1]), j([2]), j([2,1,1]), j([3,2,0,0]), j([3,0,12801,0]), j([3,0,0,7201]), j([3,0,-9001,0]), j([3,0,0,-7401]), j([3,0,0.5,0]), j([4]), j([4,32]), j([4,'1']), j([5,2]), j([5]), j([6,1]), j([7,0]), j([8,0]),
     j([9]), j([9,-1]), j([9,1.5]), j([9,'x']),
     '['+'1,'.repeat(300)+'1]', j([0,1,look,null,null,'x'.repeat(600)]), j([2,{emote:1}]), j([20,1]), j([23,1]), j([1,1,...body]).replace('1,1','1e0,1.0e0').replace(/\]$/,',0]'),
   ];
@@ -170,8 +172,8 @@ t('encode asserts size',()=>{
 t('clampPose',()=>{
   assert.deepEqual(plain(P.clampPose(body)),body);assert.notEqual(P.clampPose(body),body);
   const mut=(i,v)=>{const b=[...body];b[i]=v;return P.clampPose(b);};
-  assert.equal(mut(0,-5001),null);assert.equal(mut(0,10001),null);assert.equal(mut(2,6001),null);assert.equal(mut(1,-401),null);assert.equal(mut(1,2001),null);
-  assert.ok(mut(0,-5000)&&mut(0,10000)&&mut(2,-6000)&&mut(1,2000));
+  assert.equal(mut(0,-9001),null);assert.equal(mut(0,12801),null);assert.equal(mut(2,7201),null);assert.equal(mut(2,-7401),null);assert.equal(mut(1,-651),null);assert.equal(mut(1,2001),null);
+  assert.ok(mut(0,-9000)&&mut(0,12800)&&mut(2,-7400)&&mut(2,7200)&&mut(1,-650)&&mut(1,2000));
   assert.equal(mut(3,256),null);assert.equal(mut(3,-1),null);assert.equal(mut(4,256),null);assert.equal(mut(5,14),null);assert.equal(mut(6,5),null);assert.equal(mut(7,4),null);
   assert.equal(mut(0,1.5),null);assert.equal(mut(0,NaN),null);assert.equal(mut(0,Infinity),null);assert.equal(mut(0,'5'),null);
   assert.equal(P.clampPose([1,2,3]),null);assert.ok(mut(7,3));
@@ -197,12 +199,21 @@ t('TokenBucket',()=>{
   const c=new P.TokenBucket(8,12);let ok=0;for(let i=0;i<30;i++)if(c.take(0))ok++;assert.equal(ok,12);
 });
 
-t('WORLD_BOUNDS contains island, Cay, Summit with 100 m margin',()=>{
+/** The island's real bounds, read as the code they are (Dec 26 2026: the west edge became a condition, lag_stadium2's land, and the old all-digits pattern no
+ *  longer found it): both states of that land, because both are played. */
+function islandBounds(){
   const src=fs.readFileSync(path.join(ROOT,'lib/town/simulation.ts'),'utf8');
-  const m=src.match(/ISLAND_BOUNDS\s*=\s*\{minX:\s*(-?\d+),\s*maxX:\s*(-?\d+),\s*minZ:\s*(-?\d+),\s*maxZ:\s*(-?\d+)\}/);
+  const m=src.match(/export const ISLAND_BOUNDS\s*=\s*\{[\s\S]*?\}\s*as const/);
   assert.ok(m,'ISLAND_BOUNDS not found');
-  const [minX,maxX,minZ,maxZ]=m.slice(1).map(Number),B=P.WORLD_BOUNDS,M=100;
-  assert.ok(B.minX<=(minX-M)*10&&B.maxX>=(maxX+M)*10&&B.minZ<=(minZ-M)*10&&B.maxZ>=(maxZ+M)*10);
+  const js=ts.transpileModule(m[0],{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
+  const all=[undefined,{}].map(land=>{const c={exports:{},__fiStadium2Land:land};vm.runInNewContext(js,c);return plain(c.exports.ISLAND_BOUNDS);});
+  for(const b of all){assert.deepEqual(Object.keys(b),['minX','maxX','minZ','maxZ']);for(const v of Object.values(b))assert.ok(Number.isFinite(v),JSON.stringify(b));assert.ok(b.minX<-300&&b.maxX>200&&b.minZ<-200&&b.maxZ>200,'an island, not a leftover: '+JSON.stringify(b));}
+  if(/\?[^:]*:/.test(m[0].replace(/\([^()]*\)/g,'').replace(/\/\*[\s\S]*?\*\//g,'')))assert.ok(all[1].minX<all[0].minX,'the condition is still the stadium land one (else this test reads only one of the two islands)');
+  return all;
+}
+t('WORLD_BOUNDS contains island, Cay, Summit with 100 m margin',()=>{
+  const B=P.WORLD_BOUNDS,M=100;
+  for(const {minX,maxX,minZ,maxZ} of islandBounds())assert.ok(B.minX<=(minX-M)*10&&B.maxX>=(maxX+M)*10&&B.minZ<=(minZ-M)*10&&B.maxZ>=(maxZ+M)*10,'island '+[minX,maxX,minZ,maxZ]+' + '+M+' m');
   for(const [x,z] of [[612,-160],[640,130]])assert.ok(B.minX<=(x-M)*10&&B.maxX>=(x+M)*10&&B.minZ<=(z-M)*10&&B.maxZ>=(z+M)*10,x+','+z);
 });
 
@@ -238,7 +249,7 @@ t('20 players: ids to 31, a 19-friend Poses frame parses and fits, a 21st roster
   const over=[23,1,...new Array(P.WORLD_HARD+1).fill(0).flatMap((_,i)=>[i,1000,0,500,0,12,8,0,0])];assert.equal(P.parseServer(j(over)),null,'WORLD_HARD+1 (31) entries are refused (relay v2.0: WORLD_HARD 30 since Nov 12 2026, was 24)');
   const w24=[23,1,...new Array(P.WORLD_HARD).fill(0).flatMap((_,i)=>[i,1000,0,500,0,12,8,0,0])];assert.ok(P.parseServer(j(w24)),'WORLD_HARD (30) entries parse (a full world)');
   const hello=j([0,1,[1,2,3,4,5,6,7,8,9,10,11,12],null,null,null,'Abcdefghijkl']);assert.ok(hello.length<=P.MAX_INBOUND_BYTES);
-  const poseMsg=j([1,2147483647,-5000,-400,-6000,255,255,13,4,3]);assert.ok(poseMsg.length<=80,'client frames stay far below 512 B');
+  const poseMsg=j([1,2147483647,P.WORLD_BOUNDS.maxX,P.WORLD_BOUNDS.minY,P.WORLD_BOUNDS.minZ,255,255,13,4,3]);assert.ok(P.parseClient(poseMsg),'the longest pose parses');assert.ok(poseMsg.length<=80,'client frames stay far below 512 B');
   assert.equal(P.NAME_COLOURS.length,P.PARTY_MAX,'a unique colour name for every seat');
   for(const n of ['Red','Teal','Brown','Maroon','White','Black'])assert.ok(P.NAME_COLOURS.includes(n),n);
 });
