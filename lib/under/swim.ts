@@ -82,7 +82,7 @@ export function createSwim(place:SwimPlace,start:{x:number;z:number;yaw:number},
    if(G>.5&&s.speed>3){const r=s.speed*.32,g2=place.floor(p.x+Math.sin(s.yaw)*r,p.z+Math.cos(s.yaw)*r)+M.floorGap,up=Math.min(g2,rest)-p.y;if(up>0){p.y+=Math.min(up,2)*(1-Math.exp(-dt*3.2));s.speed*=Math.exp(-dt*Math.min(3,up*1.1));}}
    if(p.y<f){p.y=ease(p.y,f,14,dt);if(p.y<f-.25)p.y=f-.25;if(s.pitch<0)s.pitch=ease(s.pitch,0,5,dt);}
    // fast enough and nose up: out it flies
-   const flies=G>.9&&vy>3&&s.speed>M.leap&&(!place.mayLeap||place.mayLeap()),line=flies&&place.top?S.rest:rest;if(flies&&p.y>-.25){s.air=true;rising=0;s.x=p.x;s.y=p.y;s.z=p.z;s.vx=vx;s.vz=vz;s.vy=Math.min(M.up,vy);s.atTop=true;on('leap');return s;}
+   const flies=G>.9&&/* (not because a whale lifted it) */vy-s.ky>3&&s.speed>M.leap&&(!place.mayLeap||place.mayLeap()),line=flies&&place.top?S.rest:rest;if(flies&&p.y>-.25){s.air=true;rising=0;s.x=p.x;s.y=p.y;s.z=p.z;s.vx=vx;s.vz=vz;s.vy=Math.min(M.up,vy);s.atTop=true;on('leap');return s;}
    const was=s.atTop;if(p.y>=line-.02&&vy>=-.02){p.y=ease(p.y,line,6,dt);s.atTop=true;if(s.pitch>0)s.pitch=ease(s.pitch,0,7,dt);}else if(p.y<rest-.44)s.atTop=false;
    if(p.y>line+.05)p.y=place.top?Math.max(line+.05,p.y-3*dt-Math.max(0,vy*dt)):line+.05;
    s.x=p.x;s.y=p.y;s.z=p.z;s.vx=(s.x-x0)/dt;s.vy=(s.y-y0)/dt;s.vz=(s.z-z0)/dt;const d=Math.max(0,-s.y);s.under=Math.max(0,Math.min(1,(d-.12)/.75));

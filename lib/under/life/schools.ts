@@ -127,7 +127,7 @@ export function createFlyingFish(o:LifeOptions&{range?:number}):Life{
  const N=17,F=new Float32Array(n*N);let next=2+hash(seed)*4;const a0=hash(seed+3)*6.283;for(let i=0;i<n;i++){const j=i*N;F[j]=a0-turn*((i+1)>>1)*.72/R-turn*i*.12/R;F[j+1]=(i%2?1:-1)*((i+1)>>1)*.62+(hash(i+seed)-.5)*.2;F[j+2]=-.16*(i%3);F[j+3]=-99;F[j+4]=i*1.7;F[j+8]=1;F[j+9]=-1.2;F[j+11]=hash(i*3.7+seed);F[j+14]=1e9;}
  const go_=(late:number)=>{next=11+hash(seed+late)*7;for(let i=0;i<n;i++)F[i*N+3]=-(((i+1)>>1)*.30+i*.06);};
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){if(F[3]<-50)go_(t);},update(t,dt,p){
-  if(dt>0){/* bumped into one of them, all of them run up and fly */for(let i=0;i<n;i++)if(h.news[i]){h.news[i]=0;if(F[3]<-50)go_(t);}if((next-=dt)<0&&F[3]<-50)go_(t);}
+  if(dt>0){/* bumped into one of them, all of them run up and fly */for(let i=0;i<n;i++)if(h.news[i]){h.news[i]=0;if(F[3]<-50){go_(t);/* the touched one first, the others after it */for(let k=0;k<n;k++){const a=F[k*N+14]-F[i*N+14],b=F[k*N+15]-F[i*N+15];F[k*N+3]=-.02-.13*Math.sqrt(a*a+b*b);}}}if((next-=dt)<0&&F[3]<-50)go_(t);}
   for(let i=0;i<n;i++){const j=i*N,s=F[j+11];let f=F[j+3],v=1.7,y=-1.05+F[j+2]+.10*Math.sin(t*.9+i*1.7),pitch=0,wing=0;
    if(f>-50){if(dt>0)F[j+3]=f+=dt;if(f>=0){const T_=GLIDE+.35*s;
      if(f<RUN){const u=f/RUN,q=u*u;v=1.7+4.7*u;y+=(-.02-y)*q;pitch=.34*u;}
