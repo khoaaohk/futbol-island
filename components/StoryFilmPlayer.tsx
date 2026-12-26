@@ -16,6 +16,8 @@ type Touch={x:number;y:number;at:number;seed:number};
 const TOUCH_LIFE=.8,MAX_TOUCHES=6;
 /** Reduced motion draws one still per chapter: the clock is checked ten times a second (dt stays under the 0.15 s cap). */
 const REDUCED_POLL_MS=100;
+/** Story players on the page (one, for a moment two): the body carries data-story-open while there is one. */
+let stories=0;
 /** The riso story player: one canvas, one Audio, 24 fps cap, DPR ≤ 1.5, sleeps when paused / hidden / offscreen. */
 export default function StoryFilmPlayer({story,onClose,onComplete,origin}:{story:RisoStory;onClose:()=>void;onComplete?:()=>void;origin?:StoryOrigin}){
  const completion=useRef(onComplete),reported=useRef(false);completion.current=onComplete;
@@ -31,6 +33,8 @@ export default function StoryFilmPlayer({story,onClose,onComplete,origin}:{story
  // Every story gets the same segmented chapter bar: single-track stories segment by their visual chapters, not their caption paragraphs.
  const segments=playbackChapters(story),segmentStarts=chapterStarts(visualStory(story));
  useLayoutEffect(()=>{const rect=root.current?.getBoundingClientRect();if(rect)setOffset({x:rect.left,y:rect.top});},[]);
+ // The page's style rules ask the body whether a story owns the screen: a :has() for it is looked up again for every element that comes or goes (Dec 26 2026).
+ useLayoutEffect(()=>{stories++;document.body.setAttribute('data-story-open','');return()=>{if(!--stories)document.body.removeAttribute('data-story-open');};},[]);
  useEffect(()=>{
   const el=canvas.current,node=root.current;if(!el||!node)return;const ctx=el.getContext('2d');if(!ctx)return;
   const releaseWorld=holdVideoPlayback(),previous=document.activeElement as HTMLElement|null;

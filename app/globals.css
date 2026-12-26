@@ -683,7 +683,7 @@ button:is([aria-label^="Close" i],[aria-label^="Dismiss" i],[aria-label="Collaps
 @media(prefers-reduced-motion:reduce){.island-revealing .town-scene{animation:none}}
 
 /* The covered field invitation sleeps while a story owns the screen. */
-body:has([data-riso-story]) .field-learn-card:not([hidden]){animation-play-state:paused}
+body[data-story-open] .field-learn-card:not([hidden]){animation-play-state:paused}
 /* Behind a full-screen menu the prompt is covered; its box-shadow pulse over a backdrop blur would repaint every frame. */
 body:has(dialog[open]) .field-learn-card:not([hidden]){animation-play-state:paused}
 /* The pulse rests with the HUD loops 6 s after the last input (IslandSettings useSceneryRest); the entry fade keeps running. */
@@ -940,18 +940,19 @@ html[data-catch-stage] .town-app>*:not(.town-scene):not([data-job-skip]):not([da
  .controls-flipped .travel-actions[data-emote-grid]{grid-template-columns:calc(var(--action-size) + var(--keepup-shoot-extra,8px)) var(--action-size) var(--action-size)}
  .controls-flipped .travel-actions[data-emote-grid] .touch-actions .touch-shoot,.controls-flipped .travel-actions[data-emote-grid] .minimap-toggle{justify-self:center}
  .controls-flipped .travel-actions[data-emote-grid] .touch-actions .touch-juggle,.controls-flipped .travel-actions[data-emote-grid] .travel-mode{justify-self:start}
- /* the open map: a small calm disc, 14 px above the grid, folds out of the toggle (right-aligned over it) */
- .town-app:not(.in-lesson):has(.travel-actions[data-emote-grid]) .town-minimap:not(.is-collapsed){bottom:calc(var(--control-bottom) + 142px);border:1px solid #fff2cdb3;box-shadow:0 2px 10px #203d332e;transform-origin:calc(100% - 29px) 100%}
- .town-app:not(.in-lesson):has(.travel-actions[data-emote-grid]) .town-minimap.is-minimized{scale:.4;translate:0 28px;transition-duration:.2s}
- .town-app:not(.in-lesson):has(.travel-actions[data-emote-grid]) .town-minimap .minimap-terrain text:not(.map-vending-markers *),.town-app:not(.in-lesson):has(.travel-actions[data-emote-grid]) .town-minimap :is(.map-place-label,.minimap-terrain>circle){display:none}
+ /* the open map: a small calm disc, 14 px above the grid, folds out of the toggle (right-aligned over it). The action grid is always there with the map (Town.tsx renders both
+    together), so nothing asks with :has() for it (Dec 26 2026: that made the map's 200 parts be worked out again for every element that came or went); .town-app three times = the weight it had */
+ .town-app.town-app.town-app:not(.in-lesson) .town-minimap:not(.is-collapsed){bottom:calc(var(--control-bottom) + 142px);border:1px solid #fff2cdb3;box-shadow:0 2px 10px #203d332e;transform-origin:calc(100% - 29px) 100%}
+ .town-app.town-app.town-app:not(.in-lesson) .town-minimap.is-minimized{scale:.4;translate:0 28px;transition-duration:.2s}
+ .town-app.town-app.town-app:not(.in-lesson) .town-minimap .minimap-terrain text:not(.map-vending-markers *),.town-app.town-app.town-app:not(.in-lesson) .town-minimap :is(.map-place-label,.minimap-terrain>circle){display:none}
  .town-app:not(.in-lesson):has(.travel-actions[data-emote-grid] .emote-wheel) .town-minimap{opacity:0;visibility:hidden;pointer-events:none}
 }
 @media(max-width:380px){
  .town-app .travel-actions[data-emote-grid]{gap:8px;--keepup-shoot-extra:12px}
- .town-app:not(.in-lesson):has(.travel-actions[data-emote-grid]) .town-minimap:not(.is-collapsed){bottom:calc(var(--control-bottom) + 138px)}
+ .town-app.town-app.town-app:not(.in-lesson) .town-minimap:not(.is-collapsed){bottom:calc(var(--control-bottom) + 138px)}
 }
 @media(max-width:350px){
- .town-app:not(.in-lesson):has(.travel-actions[data-emote-grid]) .town-minimap:not(.is-collapsed){bottom:calc(var(--control-bottom) + 126px)}
+ .town-app.town-app.town-app:not(.in-lesson) .town-minimap:not(.is-collapsed){bottom:calc(var(--control-bottom) + 126px)}
 }
 @media(min-width:601px) and (pointer:fine){
  .town-app .travel-actions[data-emote-grid]{grid-template-columns:repeat(2,var(--action-size));grid-template-rows:repeat(2,var(--action-size));gap:12px;right:calc(24px + env(safe-area-inset-right,0px));bottom:24px}

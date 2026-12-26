@@ -3,8 +3,9 @@
    itself lives in VendingFace.module.css. No backdrop blur over the island; one-shot animations only. */
 .root{position:fixed;inset:0;z-index:40;pointer-events:none;color:#1c1f25;font-family:inherit}
 .root>*{pointer-events:auto}
-/* While the machine is in use the rest of the island HUD steps aside (the old modal's backdrop used to cover it). */
-:global(.town-app):has(> .root)>:not(.root):not(:global(.town-scene)){visibility:hidden!important;pointer-events:none!important}
+/* While the machine is in use the rest of the island HUD steps aside (the old modal's backdrop used to cover it). VendingMachine.tsx tells the app: a :has() that
+   ends in :not() was worked out again for every element that came or went, for the rest of the visit (Dec 26 2026). */
+:global(.town-app[data-vending-open])>:not(.root):not(:global(.town-scene)){visibility:hidden!important;pointer-events:none!important}
 .hudDone{position:fixed;z-index:3;right:max(24px,env(safe-area-inset-right,0px));top:calc(20px + env(safe-area-inset-top,0px))}
 .hudCoins small{font-size:12px}
 .hudCoins{position:fixed!important;z-index:3;top:calc(18px + env(safe-area-inset-top,0px))!important;right:auto!important;left:calc(16px + env(safe-area-inset-left,0px))!important}
