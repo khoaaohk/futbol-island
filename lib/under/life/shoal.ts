@@ -6,7 +6,7 @@ import type {WaterUniforms} from '../water';
 import {lifeMaterial,once,triangles,twin,untwin,type Tier,len} from './kit';
 import {PAINT,POSE,shoalModel,type ShoalKind} from './fish';
 export type Shoal={kind:ShoalKind;/** Middle of the loop (local metres). */x:number;y:number;z:number;/** Half sizes of the loop, how much it rises and falls, which way it is turned. */rx:number;rz:number;ry:number;turn:number;n:number;/** How much of the loop it fills (1 = a full ring). */fill:number;/** Half thickness of the ribbon. */w:number;speed:number;size:number};
-const PATH=/* glsl */`attribute vec4 fA,fB,fC;attribute vec2 fD;uniform float uShift;uniform vec3 uCam;
+const PATH=/* glsl */`attribute vec4 fA,fB,fC;attribute vec2 fD;uniform float uShift;
 // fA middle + turn | fB rx rz ry speed | fC phase, across, up, seed | fD size, side
 vec3 part_(vec3 q,vec3 c,float R,float up){vec3 d=q-c;d.y+=up;float l=max(length(d),.02);return l>R*3.?q:q+d/l*(pow(l*l*l*l+R*R*R*R,.25)-l);}
 vec3 at(float t){float a=fC.x+(t-uShift)*fB.w,w=1.+.12*sin(a*3.+fA.w*5.);vec3 q=vec3(cos(a)*fB.x*w,sin(a*2.+fA.w*3.)*fB.z,sin(a)*fB.y*w),r=normalize(vec3(cos(a)*fB.y,0.,sin(a)*fB.x));
