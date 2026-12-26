@@ -99,7 +99,8 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
  //   branch on three's receiveShadow: the sea and every non-receiver skip it); not on the ground (its #ifdef branch). Honest normals
  //   change nothing: a face that far from the sun is already in the shade band (cNL < .06 even with 22-30 degree smooth-normal bends).
  // - Warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour.
- const band=/* glsl */`
+ // the bounce: by day the sunny ground warms every wall: they stood grey purple beside the turquoise sea (owner's pictures, Dec 25 2026)
+    const band=/* glsl */`
 		#ifndef COMIC_SKIP
 		{float cNL=saturate(dot(geometryNormal,directLight.direction));
 		 float cSh=dot(directLight.color,vec3(1.))/max(dot(comicSun,vec3(1.)),1e-5);
@@ -115,7 +116,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 		 float cB=.45*smoothstep(.06-cW,.06+cW,cL)+.55*smoothstep(.26-cW,.26+cW,cL);
 		 comicLit=min(comicLit,cB);
 		 float cUp=dot(geometryNormal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz);
-		 comicBounce+=comicSun*vec3(1.,.72,.45)*(mix(.075*(1.-cB),.36-.16*cB,smoothstep(.8,1.15,comicSun.b))/* by day the sunny ground warms every wall: they stood grey purple beside the turquoise sea (owner's pictures, Dec 25 2026) */*saturate(1.-abs(cUp)*1.4));
+		 comicBounce+=comicSun*vec3(1.,.72,.45)*(mix(.075*(1.-cB),.36-.16*cB,smoothstep(.8,1.15,comicSun.b))*saturate(1.-abs(cUp)*1.4));
 		 directLight.color=comicSun*cB/max(cNL,.25);}
 		#endif
 		`;

@@ -198,6 +198,7 @@ export function drawArcadeNeonHalo(strokes:ReturnType<typeof arcadeNeonStrokes>)
   trace(40,.28,48);trace(18,.5,26);trace(8,.7,10);
   return canvas;
 }
+const townPaint=(shared:T.Material)=>{patchMachineGlowPaint(patchIslandWind(shared));if(comicOn())patchClothWind(shared);};
 /** snap-load: the picture loader (tex-load `bakedTexture(atlasId)`), injected by its owner; null = snapshot mode's standalone drawers only. */
 let snapTexSource:((atlasId:string)=>T.Texture|null)|null=null;// snap-next: set to tex-load's atlasTexture below (tests may inject another)
 export function setSnapTextureSource(f:((atlasId:string)=>T.Texture|null)|null){snapTexSource=f;}
@@ -217,6 +218,7 @@ export function* buildTownSteps(scene:T.Scene):Generator<unknown,BuiltTown,unkno
 }
 type BuiltTown=ReturnType<typeof buildTownStepsInner> extends Generator<unknown,infer R,unknown>?R:never;
 function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) {
+  if(!comicOn())WALLS.m=null;// the walls' light belongs to the comic look: the classic island stays as shipped (tests/comic-inert.cjs)
   const existingRoots=new Set(scene.children);if(paceDue())yield;
   const memSlices=memOn('scratch');
   wBeacon('w:begin');
@@ -2079,7 +2081,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // These are painted light, not extra real-time lights or shadow passes.
   const windowSources=['#365b56','#3d625c','#274c48','#3e5f73'].map(color=>mat(color));if(paceDue())yield; // + the museum's cooler glass (museumExterior.ts)
   for(const material of windowSources){if(paceDue())yield;material.emissive.set('#ffd294');material.emissiveIntensity=0;}
-  const windowPaint=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.85,emissive:'#ffd294',emissiveIntensity:0});materials.push(windowPaint);patchMachineGlowPaint(patchIslandWind(windowPaint));
+  const windowPaint=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.85,emissive:'#ffd294',emissiveIntensity:0});materials.push(windowPaint);townPaint(windowPaint);/* the same chain as the walls': one program */
   const lampLens=mat('#ffe8ae');lampLens.emissive.set('#ffd294');lampLens.emissiveIntensity=0;
   // Four inward-facing floodlights fixed to the shop/arcade walls.
   // Shared emissive lenses and baked floor washes avoid shadow-casting lights.
@@ -2478,7 +2480,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const settings=m.toJSON();
     const key=JSON.stringify({...settings,uuid:undefined,metadata:undefined,color:undefined});
     let shared=paintBatches.get(key);
-    if(!shared){shared=m.clone();shared.color.set(0xffffff);shared.vertexColors=true;patchMachineGlowPaint(patchIslandWind(shared));if(comicOn())patchClothWind(shared);/* cloth in the wind (clothWind.ts, comic look only): only marked vertices move *//* island wind (islandWind.ts): only marked vertices sway; night glow (machineNightGlow.ts): only marked vertices glow */paintBatches.set(key,shared);materials.push(shared);}
+    if(!shared){shared=m.clone();shared.color.set(0xffffff);shared.vertexColors=true;townPaint(shared);/* cloth in the wind (clothWind.ts, comic look only): only marked vertices move *//* island wind (islandWind.ts): only marked vertices sway; night glow (machineNightGlow.ts): only marked vertices glow */paintBatches.set(key,shared);materials.push(shared);}
     paintMaterials.set(m,shared);
   }if(paceDue())yield;
   // Three original glass colors still appear by day, carried in vertex colors;
