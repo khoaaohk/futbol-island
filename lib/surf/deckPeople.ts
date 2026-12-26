@@ -81,6 +81,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
    /* on the way: from where you stood to the board; after a fall one step to the low side; at the end one step to the front, where nothing stands */
    const fall=phase==='fell'?sink*.7*Math.sign(tilt||1):0,out=phase==='out',x=out?from.x+(bx+sin*1.15-from.x)*(1-w):from.x+(bx-from.x)*w+cos*fall,z=out?from.z+(bz+cos*1.15-from.z)*(1-w):from.z+(bz-from.z)*w-sin*fall;
    for(const q of [sea.at,sea.prev,sea.seen]){q.x=x;q.z=z;}sea.v.x=sea.v.z=0;body.position.x=x;body.position.z=z;body.rotation.y=out?BOARD_SPOT.yaw:fromYaw+wrap(BOARD_SPOT.yaw-fromYaw)*w;}
+  for(const e of made)if(e.label.visible)e.label.material.opacity=0;/* no name tag in the lesson's picture; it eases back by itself */
   const c=ports.camera;drillView(c.aspect,view);cam.position.copy(view.p);cam.lookAt(view.look);c.position.lerp(view.p,w);c.quaternion.slerp(cam.quaternion,w);sea.wake();}
  return {
   /** Every picture while you are near the deck (islandPlace.ts). `true` = you are on the board: no prompt now. */
