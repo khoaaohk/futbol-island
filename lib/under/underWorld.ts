@@ -199,7 +199,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  const rest=async()=>{const ps=await Promise.allSettled(STRETCH_PIECES.slice(1).map(async([i,j])=>{const p=await load(i,j);await bite(()=>add(p));}));for(const r of ps)if(r.status==='rejected')console.warn(r.reason);await bite(settle);};
  if(isle)await pause();
  // ---- The eye: all of it is in eye.ts.
- const eyes=createEye(camera,S,{floor:mineAt,push:(p,r)=>{push(p,r,true);cast.keepOff(p,r<.3);},sight,roof:(x,z)=>{const h=headroom(x+ORIGIN.x,z+ORIGIN.z);return h>50?99:mineAt(x,z)+h;},sealed:()=>world_.sealed}),world_={sealed:false},follow=(dt:number)=>{gather(S.x,S.z);eyes.frame(dt,{hold:input.hold,changing:craft.busy&&H.mode!=='sub',craft:inSub,reduced:!!o.reduced,seat:H.here&&mine()?seat.copy(mine()!.eye).applyMatrix4(mine()!.body.root.matrixWorld):null});};
+ const eyes=createEye(camera,S,{floor:mineAt,push:(p,r)=>{push(p,r,true);cast.keepOff(p,r<.3);},sight,roof:(x,z)=>{const h=headroom(x+ORIGIN.x,z+ORIGIN.z);return h>50?99:mineAt(x,z)+h;},sealed:()=>world_.sealed}),world_={sealed:false},follow=(dt:number)=>{gather(S.x,S.z);eyes.frame(dt,{hold:input.hold,changing:craft.busy&&H.mode!=='sub',craft:inSub,slim:+(H.hull==='sailfish'),reduced:!!o.reduced,seat:H.here&&mine()?seat.copy(mine()!.eye).applyMatrix4(mine()!.body.root.matrixWorld):null});};
  /** The Current round the outer rim (current.ts): made after the way down is open. */let flow:Current|null=null;
  /** The named water nearest to where the Current lets you out, in a word or two. */
  /** The stop that was called out last. */let called='';

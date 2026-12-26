@@ -11,7 +11,7 @@ import type {SwimState} from './swim';
 import {BEHIND,CLOSE_K,EYE,FOLLOW,ORBIT,PORTRAIT_DROP,portraitK,TURN,VIEW_LABEL,VIEWS,type EyeView} from './isleViews';
 export type {EyeView};
 export type EyePlace={floor(x:number,z:number):number;/** Out of rocks and wrecks (writes p); soft plants do not count. */push(p:{x:number;y:number;z:number},r:number):void;/** 0..1: how far you see from a toward b. *//** The highest the lens may be here (under a cave's roof). */roof?(x:number,z:number):number;/** Joined to the island: the lens may not leave the water (only a leap takes it out). */sealed?():boolean;sight(a:T.Vector3,b:T.Vector3,r:number,/** More room at a's end: all of you must show, not a tip. */wide:number):number};
-export type EyeNow={/** Steered now. */hold:boolean;/** Neither swimming freely nor driving. */changing:boolean;/** 0 swimming .. 1 in the submarine. */craft:number;reduced:boolean;/** In the submarine: where your eyes are (world). */seat?:T.Vector3|null};
+export type EyeNow={/** Steered now. */hold:boolean;/** Neither swimming freely nor driving. */changing:boolean;/** 0 swimming .. 1 in the submarine. */craft:number;/** 1 = a slim one (the sailfish): from as far off as the submarine you saw a small drop with a line down its middle; nearer and a little higher you see its back and its sail. */slim?:number;reduced:boolean;/** In the submarine: where your eyes are (world). */seat?:T.Vector3|null};
 /** In the island's order, with its names. */
 export const EYE_VIEWS:readonly {id:EyeView;name:string}[]=VIEWS.map(id=>({id,name:VIEW_LABEL[id]}));
 /** The view after this one. */
@@ -58,7 +58,7 @@ export function createEye(camera:T.PerspectiveCamera,S:SwimState,place:EyePlace)
    {const d=wrap(S.yaw+ox-h),m=TURN.max*dt;h=k1?wrap(h+Math.max(-m,Math.min(m,d*(1-Math.exp(-TURN.rate*dt))))):S.yaw+ox;}
    // a big thing unfolds round you or folds away: room for it first, whatever the view; the room goes slowly
    bulk=N.changing?(k1?E(bulk,1,14,dt):1):E(bulk,0,1.6,dt);
-   const rush=N.reduced?0:S.boost,B=Math.max(w,bulk),/* a larger thing under you: the length it adds, no more */more=(V.back+1.9*B+1.5*g)/V.back*(1+.16*rush);back=k1?E(back,V.back*more,7,dt):V.back*more;high=k1?E(high,V.up*more+.25*B,7,dt):V.up*more+.25*B;aim=k1?E(aim,V.aim,7,dt):V.aim;
+   const rush=N.reduced?0:S.boost,B=Math.max(w,bulk),/* a larger thing under you: the length it adds, no more */slim=(N.slim??0)*B,more=(V.back+1.9*B-1.4*slim+1.5*g)/V.back*(1+(.16-.07*slim)*rush);back=k1?E(back,V.back*more,7,dt):V.back*more;high=k1?E(high,V.up*more+.25*B+.6*slim,7,dt):V.up*more+.25*B+.6*slim;aim=k1?E(aim,V.aim,7,dt):V.aim;
    const own=S.pitch-(within>.5?-oy:oy)*Math.min(1,S.effort);tilt=k1&&!far?E(tilt,own,10,dt):own;pt=tilt*.45+oy;
    // at the surface the eye floats over the water; under it, under the ceiling: in between it goes straight through
    /* over a way of 1.8 m where there is that much water (all of it in one metre dropped the lens through the surface with a kick) */const deep=Math.max(0,Math.min(1,(-S.y-.25-.45*w)/Math.max(1,Math.min(1.8,-place.floor(S.x,S.z)-1.1)))),k0=deep*deep*(3-2*deep),k=1-(1-k0)*out,over=.72+.75*w;
