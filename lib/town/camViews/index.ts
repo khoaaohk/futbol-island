@@ -13,7 +13,7 @@ import {createFarLayer,farComic,type FarLayer} from './far';
 import {createTierCtl,tierClass,tierInputs,tierQuery,tierMem,MID} from './tier';/* REL-10: pure, no imports of its own */
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
 import {propCamBoxes,carPieces,CAR_CAM,carAxis,vendingCamBoxes,splitEaves,type CarBox} from './props';/* CAM-FIX-6 (C), CAM-FIX-7 */
-import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
+import {installRoofSlope} from '../roofSlope';import {conductor} from '../../conductor';/* ROOF-1: no imports of its own (nothing first-load) */
 import {awningBoxes} from './awnings';/* CTL-2 (1): the comic facades' awnings as camera boxes */
 import {light2Wanted,light2Look} from './light2';/* LIGHT-2: the round-2 character light values (DARK, ?lag_light2=1) */
 import {gaitFrame} from './gait';/* WALK-1/2: the smooth boot plant + touch accent (player.ts GaitSlot on the local rig) + the ball as drawn, switch on only */
@@ -144,7 +144,7 @@ type Fi2={vehicle?:{root:{visible:boolean}};shadowFit?:{areaCap:number;setAreaCa
  emoteTest?:{moveFx?:{s:unknown}};dive?:{diving?:boolean};
  world?:{walls?:Box[];roofObstacles?:Box[];obstacles?:Box[];canopies?:{x:number;z:number;w:number;d:number;height:number}[];assets?:{kind:string;x:number;z:number;w?:number;visualW?:number;canopyHeight?:number;/** trees on a hill: their canopyHeight counts from sea level */baseY?:number}[]};
  trains?:{roofAt(x:number,z:number,out:{k:number;x:number;u:number;y:number},pad?:number):boolean};water?:{swimming?:boolean;state?:{phase?:string;eyeY?:number}};waterProbe?:{level?:number};rideSplash?:{mesh?:{visible:boolean}}};
-export type CX={c:number;s:number;/** REL-7 (h): the heading a standing body faces after a drag (Town: motion facing) */y?:number;/** BOOST-2: the heading a dash goes along (flying, Behind you / Eye level) */b?:number;/** BOOST-2: Town's velocity (window.__fi2.velocity is dev-only) */v?:{x:number;z:number};/** RING-2: the party's 'do not draw my colour ring' flag (lib/multiplayer: meRingOff), handed over by Town */m?:{on:boolean};f?:(c:never,p:number)=>void;/** calm-start: a turn of the one conductor (lib/conductor.ts, first-load: handed over by Town, not imported) */turn?:(name:string,o?:{rank?:number})=>Promise<number>;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt;/** LIGHT-1: the beans' low-view light switch (lib/graphics/beanLow.ts, first-load: handed over by Town, not imported) */l?:(on:boolean,look?:{A:readonly number[];B:readonly number[];C?:readonly number[];D?:readonly number[]})=>boolean};
+export type CX={c:number;s:number;/** REL-7 (h): the heading a standing body faces after a drag (Town: motion facing) */y?:number;/** BOOST-2: the heading a dash goes along (flying, Behind you / Eye level) */b?:number;/** BOOST-2: Town's velocity (window.__fi2.velocity is dev-only) */v?:{x:number;z:number};/** RING-2: the party's 'do not draw my colour ring' flag (lib/multiplayer: meRingOff), handed over by Town */m?:{on:boolean};f?:(c:never,p:number)=>void;/** ROOF-1: Town's rooftop surfaces (never on window off localhost: debug-hooks rule) */r?:RoofRt;/** LIGHT-1: the beans' low-view light switch (lib/graphics/beanLow.ts, first-load: handed over by Town, not imported) */l?:(on:boolean,look?:{A:readonly number[];B:readonly number[];C?:readonly number[];D?:readonly number[]})=>boolean};
 type RoofRt={/** ONE-ARM: the bare ground (Town: venues.ts fieldSurfaceHeight; no import here) */soil?(x:number,z:number):number;/** CONTACT-1: how far the player is drawn under the walk height (Town: drawnFloor.ts standing; no import here) */standing?:{drop:number};surface(x:number,z:number,from:number):number;L?:{x:number;z:number;w:number;d:number;height:number}[]};
 /** ROOF-1: the walkable surface: __fi2.rooftop (dev hosts) or Town's own (CX.r, every host: on futbolisland.app __fi2.rooftop is absent,
  *  so the views had no ground / floor there before ROOF-1). */
@@ -755,7 +755,7 @@ export function boot(cx:CX){
  RT=cx.r??null;LS=cx.l??null;slopeDone=false;/* ROOF-1: pitched roofs as planes (lib/town/roofSlope.ts, installed by the frame once the world is there; &lag_roofslope=0 off) */
  css();const r=rt();r.setCx(cx);cx.f=r.frame as (c:never,p:number)=>void;mountButton();
  /* calm-start (Dec 26 2026, lib/conductor.ts): the roof planes take 70 ms on a slow phone in one go: in a turn while the loading card waits (or on a title at rest); without a turn the frame does it, as before */
- void cx.turn?.('roofs',{rank:0}).then(ms=>{if(ms>=0&&!slopeDone&&RT===(cx.r??null))slopeDone=installRoofSlope(RT,g.__fi2?.world as never)!==false;});
+ if(conductor.on)void conductor.turn('roofs',{rank:0}).then(ms=>{if(ms>=0&&!slopeDone&&RT===(cx.r??null))slopeDone=installRoofSlope(RT,g.__fi2?.world as never)!==false;});
  if(booted)return;booted=true;
  addEventListener('keydown',e=>{if((e.key!=='c'&&e.key!=='C')||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return;const t=e.target as HTMLElement|null;
   if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))||busyKeys())return;cycle();});
