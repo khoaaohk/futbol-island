@@ -80,6 +80,7 @@ else if(uSkin<.5){vec3 tan_=${col('#cb9f62')},bro=${col('#46291a')},bel=${col('#
  if(part>1.5&&part<2.5){a=lfEye(S.yz,.0435,${col('#5cc4d8')},sun);wet=1.;rim=0.;}
  else if(part<.5){a=mix(sun,gr,smoothstep(.09,.16,y)*.35);a=mix(a,pale,smoothstep(-.07,-.15,y)*.8);float e=max(abs(M.x),abs(M.y));a=mix(a,pale,smoothstep(.90,.72,e)*.5*step(-.2,z)*step(z,.2));a*=.95+.10*lfN(vec2(z,y)*60.+P.x*30.);
   vec2 q=(abs(M.x)>abs(M.y)?vec2(z,y+sx*1.7):vec2(z,P.x+5.))*vec2(12.4,12.4);float on=smoothstep(.25,.215,z)*smoothstep(-.33,-.29,z)*(1.-smoothstep(.0,1.,abs(M.z)*1.25-.25));float so=step(.45,on);a=mix(a,wh,lfDot(q,.33*on,.45)*so*.9);a=mix(a,ink,lfDot(q,.215*on,.45)*so);
+  float mo=length(vec2(P.x,y+.030)),fr=smoothstep(.22,.50,M.z)*step(z,.262);a=mix(a,gr,fr*.62*smoothstep(.135,.045,mo));a=mix(a,pale,fr*.40*smoothstep(.02,.10,y));fr*=smoothstep(.058,.072,mo);a=mix(a,wh,lfDot(vec2(P.x,y)*23.,.27,.45)*fr*.55);a=mix(a,ink,lfDot(vec2(P.x,y)*23.,.165,.45)*fr);
   float lp=smoothstep(.258,.272,z);a=mix(a,${col('#ff7a62')},lp*.9);a=mix(a,ink,smoothstep(.0165,.0125,length(vec2(P.x*.9,(y+.030)*1.1)))*step(.280,z));
   a=mix(a,gr*.8,smoothstep(.005,.002,abs(z-.098+.35*(y+.01)*(y+.01)*3.))*smoothstep(.060,.045,abs(y+.01))*step(.12,abs(P.x))*.75);
  }else{float r=abs(fract(S.y*7.)-.5)*2.;a=mix(sun,pale,.25+.5*r);a=mix(a,gr,smoothstep(.85,.97,S.z)*.6);if(part>4.5)a=mix(a,ink,lfDot(S.yz*vec2(7.,3.6),.20,.3));a+=a*uKey*.20;wet=.2;}
