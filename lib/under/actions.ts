@@ -5,9 +5,9 @@
  */
 import type {Travel} from './drive';
 /** Three columns, two rows, every button always in its own place; a place without anything to do stays empty (owner, Dec 24 and 25 2026).
- *  Left: Up over Down (Q, Z). Middle: the travel mode (R), on the very place of the island's ride button; under it `second` (J), the sonar.
- *  Right: the map smaller or back (M), as on the island; under it `main` (Space), on the place of the island's Boost. Over Up, beside the map:
- *  `third` (K: the turn, a leap, the submarine's ball), or `hand` (F) while something is in reach. With a mouse the map's button stands under the map, `second` over `main`, `third` in the middle. */
+ *  Left: Up over Down (Q, Z), over them, beside the map: `second` (J), the sonar. Middle: the travel mode (R), on the very place of the island's ride button; under it,
+ *  left of the shot: `third` (K: the turn, a leap, the submarine's ball), or `hand` (F) while something is in reach. Right: the map smaller or back, as on the island (M is the large map, there and here);
+ *  under it `main` (Space), on the place of the island's Boost. With a mouse the map's button stands under the map, `second` over `main`. */
 export type Slot='main'|'second'|'third'|'hand';
 export type ActId='kick'|'roll'|'take'|'boost'|'ping'|'grab'|'fire'|'leap'|'hi';
 export type Act={id:ActId;slot:Slot;icon:string;label:string;key:string;/** Works for as long as it is held (kick: fills up while held). */hold?:boolean;/** On now. */on?:boolean;/** Wants to be seen: something is in reach. */call?:boolean;/** Rests for a moment. */rest?:boolean};
@@ -17,7 +17,7 @@ export type ActScene={/** null = changing right now. */way:Travel|null;/** Your 
 export const RISE=[{dir:'up',icon:'up',label:'Up (hold)',key:'Q'},{dir:'down',icon:'down',label:'Down (hold)',key:'Z'}] as const;
 const act=(id:ActId,slot:Slot,icon:string,label:string,more:Partial<Act>={}):Act=>({id,slot,icon,label,key:SLOT_KEY[slot],...more});
 export function actionsFor(s:ActScene):Act[]{const o:Act[]=[];if(!s.way)return o;const boost=()=>act('boost','main','boost','Boost',{hold:true,on:s.boosting}),roll=(label:string)=>{if(s.under>.6)o.push(act('roll','third','spin',label));};
- /* the same button in all four ways (owner, Dec 25 2026: "that will allow to see creatures nearby"); the turn moved over Up. It calls them too: there is no whistle (owner, Dec 25 2026: "just the sonar and that should call nearby creatures") */o.push(act('ping','second','ping','Sonar: find the animals near you and call them over',{rest:s.pingRest}));
+ /* the same button in all four ways (owner, Dec 25 2026: "that will allow to see creatures nearby"); beside the map it writes on. It calls them too: there is no whistle (owner, Dec 25 2026: "just the sonar and that should call nearby creatures") */o.push(act('ping','second','ping','Sonar: find the animals near you and call them over',{rest:s.pingRest}));
  if(s.way==='swim'){if(s.ride)o.push(boost());else if(s.ball)o.push(act('kick','main','shoot','Pass the ball. Hold for a longer pass',{hold:true}));if(s.friend)o.push(act('hi','third','wave',`Say hi to ${s.friend}: tap to wave, tap again for a high five`,{call:true}));else roll('Roll to the side');}
  else if(s.way==='jet'){o.push(boost());roll('Barrel roll. With Up: a loop');}
  else if(s.way==='manta'){o.push(boost());if(s.leap)o.push(act('leap','third','leap','Leap out of the water'));else roll('Barrel roll');}
