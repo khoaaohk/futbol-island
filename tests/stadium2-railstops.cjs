@@ -47,7 +47,12 @@ function tables(L){
  ok('spacing round the north shore: Coral Cay -> North -> Kick-about Sands -> West (m)',()=>{const d=(a,b)=>((by(b).s-by(a).s)%Ln+Ln)%Ln;
   const g=[d('cay','north'),d('north','sands'),d('sands','west')];console.log('     gaps',g.map(v=>v.toFixed(0)).join(' / '));assert(g.every(v=>v>=250),'every gap >= 250 m');});
  ok('mixed clients: no station index on the wire (protocol untouched); a switch-off friend at a platform we do not have fails closed (Town.tsx rsOurs)',()=>{
-  const diff=execSync('git diff --stat 946c1f553 -- multiplayer/protocol multiplayer/relay',{cwd:ROOT}).toString().trim();assert.equal(diff,'','protocol / relay unchanged');
+  // Protocol and relay are as the halts found them (946c1f553), but for the grown sea (Dec 26 2026, Cap.Sea): these files, not a word of a station in any
+  // changed line. The contents are pinned: whatever changes next is asked here again (a new sum only while the line above it still holds).
+  const git=a=>execSync(`git ${a} multiplayer/protocol multiplayer/relay`,{cwd:ROOT,maxBuffer:1<<26}).toString().trim().split('\n'),sum=require('node:crypto').createHash('sha256');
+  deq(git('diff --name-only 946c1f553 --'),['protocol/limits.ts','protocol/rooms.ts','protocol/types.ts','protocol/validate.ts','relay/src/roomCore.ts','relay/src/seaHold.ts'].map(f=>'multiplayer/'+f),'protocol / relay: only the grown sea');
+  deq(git('diff -U0 946c1f553 --').filter(l=>/^[+-]/.test(l)&&/station|train|rail|rider|platform|\bhalt/i.test(l)),[],'nothing about a station came onto the wire');
+  for(const f of git('ls-files --')){sum.update(f+'\n');sum.update(fs.readFileSync(path.join(ROOT,f)));}assert.equal(sum.digest('hex'),'663bf85bba60f7379d5f3a0bb32df7fa5c3bdc125413e48e1ad0e9cbbad30f4a','protocol / relay unchanged');
   assert(/return !L\|\|L\.s2RiderOurs\(p\.x,p\.z\)/.test(src('components/Town.tsx'))&&/k>=TRAIN_COUNT\|\|!rsOurs\(p\)\)return 0/.test(src('components/Town.tsx')),'fail-closed rule wired');
   for(const st of tt.TRAIN_STATIONS){const q=tt.trackAt(st.s);assert(G.S2_STATION_XZ.some(([a,b])=>Math.hypot(a-q.x,b-q.z)<2),`S2_STATION_XZ pins ${st.id} (${q.x.toFixed(1)}, ${q.z.toFixed(1)})`);}
   const ours=G.s2RiderOurs;
