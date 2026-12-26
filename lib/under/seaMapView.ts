@@ -5,7 +5,7 @@ import {PING} from './actions';
 import {CHART_AT,paintChart,paintLand,shoreSteps} from './seaChart';
 import {streamLines} from './currentLine';
 import type {Piece} from './tile';
-export const MAP_CSS=`.ud-map{position:absolute;z-index:3;width:var(--m);height:var(--m);box-sizing:border-box;border:4px solid #fdfaf0;border-radius:50%;box-shadow:0 0 0 2.5px #2c2433,0 5px 0 2.5px #2c243338;cursor:pointer;-webkit-tap-highlight-color:transparent;transform-origin:calc(100% - 29px) 100%;transition:opacity .2s,scale .2s,translate .2s,visibility 0s}
+export const MAP_CSS=`.ud-map{position:absolute;z-index:3;width:var(--m);height:var(--m);box-sizing:border-box;border:4px solid #fdfaf0;border-radius:50%;box-shadow:0 5px 0 #2c243338;cursor:pointer;-webkit-tap-highlight-color:transparent;transform-origin:calc(100% - 29px) 100%;transition:opacity .2s,scale .2s,translate .2s,visibility 0s}
 .ud-map[data-shut]{opacity:0;scale:.4;translate:0 28px;visibility:hidden;transition:opacity .2s,scale .2s,translate .2s,visibility 0s .2s}
 .ud-map>div{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:rgba(91,143,168,.28)}
 .ud-sea{position:absolute;left:50%;top:50%;width:0;height:0;transform-origin:0 0}

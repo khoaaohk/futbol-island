@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+// What the walls and leaves cost in the REAL build: draws, triangles and picture time of the game's own frames, on and off in turns in one run (the waiting page stands still).
+//   node scripts/dev/beauty/cost.cjs PORT view,view,... [phone] [rounds=4] [frames=20] [q=&x=1]        off = &lag_walls=0; both sides &prebuilt=0 (the same device-built island)
+// Time = bursts: the settled view drawn 20 times in a row, then one pixel read back (waits for the graphics card); the best of 6 bursts a round, because other work on the machine only ever adds. This Mac, not a phone: only the difference counts.
+const L=require('../release/lib.cjs'),V=require('./views.cjs');
+const [PORT,LIST,...rest]=process.argv.slice(2),has=k=>rest.includes(k),opt=(k,d)=>{const r=rest.find(a=>a.startsWith(k+'='));return r?r.slice(k.length+1):d;};
+const phone=has('phone'),size=phone?{width:393,height:760}:{width:1440,height:900},names=LIST.split(',').filter(n=>V[n]),rounds=+opt('rounds',4),frames=+opt('frames',20),best=a=>Math.min(...a);
+(async()=>{const b=await L.launch('chrome');try{const P={};
+ for(const mode of ['on','off']){const c=await b.newContext({viewport:size,deviceScaleFactor:2,isMobile:phone,hasTouch:phone});
+  await c.addInitScript(()=>{try{localStorage.setItem('fi-staff','1');localStorage.setItem('fi2-welcome-v1','completed');}catch{}const R=window.requestAnimationFrame.bind(window);let q=[];window.__hold=false;window.requestAnimationFrame=f=>window.__hold?(q.push(f),0):R(f);window.__go=()=>{window.__hold=false;const l=q;q=[];l.forEach(f=>R(f));};});
+  const p=P[mode]=await c.newPage();await L.openTitle(p,'http://127.0.0.1:'+PORT,'time=day&prebuilt=0'+(mode==='off'?'&lag_walls=0':'')+opt('q',''));await L.play(p);await p.waitForFunction(()=>!!window.__fi2,null,{timeout:120000});await p.waitForTimeout(4000);
+  await p.evaluate(()=>{const F=window.__fi2,cam=F.camera,o=cam.updateMatrixWorld;cam.updateMatrixWorld=function(f){const w=window.__cam;if(w){cam.position.set(w[0],w[1],w[2]);cam.up.set(0,1,0);if(w[6]&&cam.fov!==w[6]){cam.fov=w[6];cam.updateProjectionMatrix();}cam.lookAt(w[3],w[4],w[5]);}return o.call(this,f);};
+   const r=F.renderer,gl=r.getContext(),px=new Uint8Array(4),render=r.render.bind(r);window.__t=[];let acc=0,frame=-1;window.__last=null;r.render=(s,c)=>{if(r.getRenderTarget()===null)window.__last=[s,c];render(s,c);};window.__burst=(n,k)=>{const [s,c]=window.__last,o=[],m=r.shadowMap.autoUpdate,u=r.shadowMap.needsUpdate;r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=false;for(let j=0;j<k;j++){const t=performance.now();for(let i=0;i<n;i++)render(s,c);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);o.push((performance.now()-t)/n);}r.shadowMap.autoUpdate=m;r.shadowMap.needsUpdate=u;return o;};void acc;void frame;});
+  await p.evaluate(()=>{window.__hold=true;});}
+ const T={};for(let k=0;k<rounds;k++)for(const n of names)for(const mode of k%2?['off','on']:['on','off']){const p=P[mode],v=V[n];
+  await p.evaluate(v=>{window.__go();const F=window.__fi2;window.__cam=null;F.selectRide('walk');const dx=v[0]-v[3],dz=v[2]-v[5],l=Math.hypot(dx,dz)||1;F.teleport(v[0]+dx/l*4,v[2]+dz/l*4,Math.PI);window.__cam=v;},[...v.slice(0,6),v[6]]);
+  await p.waitForTimeout(k?1500:4000);  const r=await p.evaluate(n=>{window.__hold=true;const i=window.__fi2.renderer.info.render,q={calls:i.calls,tris:i.triangles,progs:window.__fi2.renderer.info.programs.length};q.t=window.__burst(n,6);return q;},frames);
+  const e=(T[n]??={on:{t:[]},off:{t:[]}})[mode];e.t.push(Math.min(...r.t));Object.assign(e,{calls:r.calls,tris:r.tris,progs:r.progs});}
+ let a=0,z=0;for(const n of names){const {on,off}=T[n],x=best(off.t),y=best(on.t);a+=x;z+=y;console.log(`${n.padEnd(11)} draws ${off.calls} -> ${on.calls}  triangles ${off.tris} -> ${on.tris}  programs ${off.progs} -> ${on.progs}  picture ${x.toFixed(2)} -> ${y.toFixed(2)} ms  (rounds off ${off.t.map(v=>v.toFixed(2)).join(' ')} | on ${on.t.map(v=>v.toFixed(2)).join(' ')})`);}
+ console.log(`all ${names.length} views: picture ${(a/names.length).toFixed(2)} -> ${(z/names.length).toFixed(2)} ms (${phone?'phone 393 x 760':'desktop 1440 x 900'} at 2x)`);
+}catch(e){console.log('STOP',e.message.slice(0,300));}finally{await b.close();}})();

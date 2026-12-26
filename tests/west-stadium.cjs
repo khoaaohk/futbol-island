@@ -347,7 +347,7 @@ for(const mode of ['scooter','bike']){const z=S.z-39,back=S.x-Q.standBack(W);con
  const pc=new T.PerspectiveCamera(40,.5,1,500);sit.applyCamera(pc,1/60);assert(pc.position.y>c.position.y-1e-6,'portrait: from the raised view');}
 // The map and travel: a Stadium destination like the other places.
 assert(/id:'stadium',label:STADIUM_NAME_CAPS,point:STADIUM_ARRIVAL/.test(map)&&!/STADIUM GATE/.test(map)&&/id==='stadium'\?STADIUM_NAME:/.test(map)&&/\|'summit'\|'stadium'(;|\|`station-)/.test(map),'the map has a Stadium destination');
-{const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert(/travel\.current==='stadium'\?STADIUM_ARRIVAL/.test(town)&&/destination==='stadium'\)go\(destination\)/.test(town),'travel lands at the stadium gate');
+{const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert(/travel\.current==='stadium'\?STADIUM_ARRIVAL/.test(town)&&/\/\^\(station-\|surf\$\|store\$\|square\$\|coaches\$\|cay\$\|museum\$\|summit\$\|shop\$\|stadium\$\)\/\.test\(to\)\)go\(/.test(town),'travel lands at the stadium gate');
  assert(L.STADIUM_ARRIVAL.x>L.STADIUM_GATE.x&&onIsland(L.STADIUM_ARRIVAL.x,L.STADIUM_ARRIVAL.z)&&!blocked(L.STADIUM_ARRIVAL.x,L.STADIUM_ARRIVAL.z),'the arrival is open plaza outside the gate');}
 console.log('west stadium phase 3a: ok');
 // ---- Phase 3b: the crowd, goal frames that stop the ball, portrait framing, exhibitions, the crowd sound -------------------------

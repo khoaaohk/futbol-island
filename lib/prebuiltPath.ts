@@ -60,7 +60,7 @@ export type PbDecision={on:boolean;why:PbWhy};
 /** The pure rule (unit-tested: tests/prebuilt-path.cjs). */
 export function resolvePrebuilt(i:PbInputs):PbDecision{
  if(i.classic)return {on:false,why:'classic'};
- let v:string|null=null;try{v=new URLSearchParams(i.search).get('prebuilt');}catch{v=null;}
+ let v:string|null=null;try{const p=new URLSearchParams(i.search);v=p.get('prebuilt')??p.get('lag_walls');/* the ready-made island carries the walls' light (Dec 25 2026) */}catch{v=null;}
  if(v==='1')return {on:true,why:'forced'};
  if(v==='0')return {on:false,why:'param'};
  const env=(i.env??'').trim();

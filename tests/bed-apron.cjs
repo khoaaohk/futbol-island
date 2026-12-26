@@ -16,7 +16,7 @@ function world(query,phone){
  // coasts: straight, a bay, a headland
  let coast=0;const field={distance:(x,z)=>coast===0?x:coast===1?90-Math.hypot(x-90,z):Math.hypot(x+60,z)-60,lift(x,z){return this.distance(x,z)<=0?.6:-.5;}};
  const win=CW.createClearWindow(scene,()=>field),cam=new T.PerspectiveCamera(55,1.8,.1,4000);
- return {WS,CW,SC,UW,scene,ocean,win,cam,field,setCoast:c=>{coast=c;}};
+ return {WS,CW,SC,UW,scene,ocean,win,cam,field,load,setCoast:c=>{coast=c;}};
 }
 /** What the GPU draws: the index range, with the vertex shader's drop on the sheet. */
 function drawn(w){const g=w.win.bed.geometry,p=g.getAttribute('position'),o=w.win.bed.position,n=p.count,v=[];
@@ -38,6 +38,13 @@ for(const [name,q,phone] of [['desktop','',false],['phone (tier-1 window)','',tr
  ok('no line of sight through the clear water meets nothing: '+name,()=>{const s=seed,on=shoot(world(q,phone),false);assert(on.rays>2000,'rays '+on.rays);assert.equal(on.miss,0,on.miss+' of '+on.rays+' rays miss');
   seed=s;const off=shoot(world(q+(q?'&':'?')+'lag_bedapron=0',phone),false);assert(off.miss>50,'the old fault shows with the switch off: '+off.miss);console.log('     '+on.rays+' rays, 0 miss; switch off: '+off.miss+' miss');});
 ok('swimming (the swim disc is part of the hole)',()=>{const r=shoot(world('',true),true);assert(r.rays>2000);assert.equal(r.miss,0,r.miss+' of '+r.rays);});
+// Dec 26 2026: phones throw away the numbers of a shape twelve seconds after its upload if nobody has written to it since (geometryCopies.ts). Whoever stood near the
+// coast for twelve seconds before the first clear water was drawn lost the apron's numbers for good: it stayed where it was, and a pale bar (at sunset an orange one)
+// with a straight edge lay on the sea off the west beach again.
+ok('the phones\' memory pass leaves the sheet and its apron their numbers',()=>{const w=world('',true),G=w.load('lib/graphics/geometryCopies.ts');G.installUploadMarks();
+ w.scene.traverse(o=>{const g=o.geometry;if(g)for(const x of [...Object.values(g.attributes),g.index])if(x&&x.onUploadCallback)x.onUploadCallback();});
+ G.freeGeometryCopies(w.scene,[],performance.now()+13000);assert(G.geometryFreeStats.freedAttributes>0,'the pass freed something else');
+ const r=shoot(w,false);assert(r.rays>2000);assert.equal(r.miss,0,r.miss+' of '+r.rays);});
 ok('cost: 16 triangles in the sheet\'s own mesh, buffers written only when the drawn cells change; drawn between frame and hole; gone under water and when shut',()=>{
  const w=world('',true),g=w.win.bed.geometry,step=(x,z,n=1,t=0)=>{for(let i=0;i<n;i++)w.win.update(1/30,x,z,t,false,w.cam);};
  w.cam.position.set(0,4,0);w.cam.lookAt(20,SY,20);w.cam.updateMatrixWorld(true);step(5,3,200);

@@ -42,3 +42,5 @@ docs/story-production
 # Dec 5 2026: next.config.mjs imports the chunk-wave plugin (lag_chunkwave: the game's chunk list written at build time); the first
 # push of it failed on Vercel with "Cannot find module scripts/chunk-wave-plugin.mjs" because scripts/* is ignored.
 !scripts/chunk-wave-plugin.mjs
+# next.config.mjs loads this build step (Dec 25 2026: no comment lines in the shipped player shader).
+!scripts/shader-comments.cjs

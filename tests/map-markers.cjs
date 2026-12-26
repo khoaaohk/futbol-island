@@ -129,4 +129,8 @@ assert.equal(M.legendTipText('dive'),'Reefs to explore: swim out to the flag and
  const map=read('lib/town/mapMarkers.ts');assert(map.includes(`{mark:'jet',fill:'#f4cc7c',label:'Fly there',tip:'far'}`),'"Fly there" in the key with a tooltip');
  // Oct 23 2026 (4fdb298c): the Nearest reef line left the travel map (the map grows into the space).
  assert(!/NearestReef/.test(read('components/IslandTravelMap.tsx')),'no nearest reef line under the key');}
+// 9. The map is for looking (owner, Dec 26 2026: "remove the ability to teleport ... make the player go there and explore by themselves"): nothing on it is a button that moves you.
+{const r=f=>require('node:fs').readFileSync(require('node:path').join(__dirname,'..',f),'utf8'),town=r('components/Town.tsx'),all=['components/IslandOverview.tsx','components/IslandTravelMap.tsx','components/MovingIslandMap.tsx','components/SummitIsleMap.tsx','components/TrainMapMarks.tsx','lib/surf/islandArea.tsx'].map(r).join('\n').replace(/\/\*[^]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
+ assert(!/onSelect|Travel to|map-destination/.test(all),'no travel from a place on the map');const use=town.match(/<MovingIslandTravelMap [^\n]*/)[0];assert(!/onSelect|\bgo\(|goField|mapGo/.test(use),'Town gives the map nothing to travel with');
+ assert.equal((town.match(/mapGo\.current\(/g)||[]).length,1);assert(/if\(debugMove\)[^;]*\.mapTravel=\(to:string\)=>mapGo\.current\(to\);/.test(town),'only the tests jump, never on the live site');}
 console.log('map markers ok');

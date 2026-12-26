@@ -3,10 +3,9 @@ import {releaseAfterUpload} from './releaseAfterUpload';
 import {SHORE_FOAM_GLSL,SHORE_FOAM_UNIFORMS} from './shoreFoamFx';
 import {WATER_UNIFORMS,CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SEA_STATE,SHORE_GLSL,SEA_GLSL,SHORE_PULL_GLSL,SHORE_LAND_LIFT,SHORE_VIS_LIFT,SHORE_VIS_SLOPE,SHORE_HIGH,setIsleField,shoreDrape,shoreRoughRows} from './waterSurface';
 import {onFixedLand} from '../town/landmass';
-import {deckContains} from '../town/landableDecks';
 import {comicOn,comicKeepTargetAlpha} from './comicLook';
 import {TRACK,TrackKind} from '../town/trainTrack';
-import {trainLayout,trestleDecks} from '../town/trainLayout';
+import {trainLayout} from '../town/trainLayout';
 import {townShore,townShoreLoad,townBakeCheck,townCheck,townShoreReady,townShoreDone,shoreFieldFile} from '../town/townBake';
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
@@ -152,10 +151,9 @@ function liftFrom(pixels:Uint8Array){
  * Every water cell (landmass onLand false) under the line's sea rows and bridge heads goes back to open sea, then each pier
  * column's cell is a small island again: a soft foam ring at every pier foot instead of a stripe. Land cells are untouched.
  */
-/** The land the train-line clean-up keeps (lag_shore, Dec 3 2026): fixed ground and fixed decks, plus the trestle decks Town registers at
- *  mount (taken from the layout itself, so the answer is the same whether the field is made at the bake, ahead of it or by the island
- *  bake). It was onLand: a moored deep-sea boat built near the camera at that moment counted as land, so the field differed run to run. */
-function shoreLandTest(){let T0:ReturnType<typeof trestleDecks>=[];try{T0=trestleDecks();}catch{T0=[];}return (x:number,z:number)=>onFixedLand(x,z)||T0.some(d=>deckContains(d,x,z));}
+/** The land the train-line clean-up keeps (lag_shore, Dec 3 2026): fixed ground and fixed decks. Not onLand: a moored deep-sea boat built near the camera at that moment counted as land, so the field differed run to run.
+ *  Not the bridges themselves either (Dec 26 2026): they were asked for among the land, so the clean-up kept the very cells it is for, and a beach with wet sand, foam and a hard straight rim lay under every bridge. */
+const shoreLandTest=()=>onFixedLand;
 function clearTrainLine(lift:Float32Array){
  let L:ReturnType<typeof trainLayout>;try{L=trainLayout();}catch{return;}const onLand=shoreLandTest();
  const K=L.profile.kind,n=TRACK.n,cell=(x:number,z:number)=>{const i=Math.floor(x-MIN_X),k=Math.floor(z-MIN_Z);return i>=0&&k>=0&&i<NX&&k<NZ?k*NX+i:-1;};

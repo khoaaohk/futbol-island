@@ -251,7 +251,6 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   press(id:ActId):boolean{if(!world.actions().some(a=>a.id===id))return false;const t=U.uTime.value;
    if(id==='boost'){rush.press();events({did:id});}
    else if(id==='kick')charge=0;
-   else if(id==='roll'){const loop=travel.now==='jet'&&(input.rise??0)>0&&S.y<-2.4&&S.y-floor(S.x,S.z)>1.2;if(!swim.trick(loop?'loop':'roll',input.x))return false;motes.puff(S.x,S.y,S.z,t,12,3);events({did:id});}
    else if(id==='leap'){if(!swim.leap())return false;}
    else if(id==='hi'){if(!reefs?.hi())return false;}
    else if(id==='take'){const c=catches[reach];if(!c)return false;c.take();}

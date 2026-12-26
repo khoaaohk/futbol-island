@@ -14,6 +14,7 @@ import {FISH_PALETTE,REEF_PALETTE,comicCoral,comicGreen} from '../comicReef';
 import {lagOn} from '../../lagSwitches';
 import {budgetPhone,shallowsTier} from '../../graphics/detailBudget';
 import {oceanFrameFor,type OceanFrame} from '../../graphics/oceanFrame';
+import {keepCpu} from '../../graphics/geometryCopies';
 import {seeRect,rectAdd,diveSeeR} from './seeRect';
 import {DIVE_SLOTS} from './diveSpots';
 import {APRON,APRON_INDEX,writeApron} from './bedApron';
@@ -262,6 +263,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null){
  {// room for the apron (bedApron.ts) in the sheet's own buffers: 12 vertices, 16 triangles
   const p=new Float32Array((sheetV+APRON.verts)*3),q=new Float32Array(p.length),ix=new Uint16Array(sheetIdx.length+APRON_INDEX.length);p.set(bedGeo.getAttribute('position').array);for(let i=1;i<q.length;i+=3)q[i]=1;ix.set(sheetIdx);
   bedGeo.setAttribute('position',new T.BufferAttribute(p,3));bedGeo.setAttribute('normal',new T.BufferAttribute(q,3));bedGeo.setIndex(new T.BufferAttribute(ix,1));bedGeo.setDrawRange(0,sheetIdx.length);}
+ keepCpu(bedGeo);// written again whenever the drawn cells change: a phone's memory pass took the numbers of whoever stood near the coast for 12 s first, and the apron stayed behind (a pale bar in the sea, Dec 26 2026)
  const reef=REEF_ON.m?.createTropicalReef({group,boostAt:reefBoostAt,west:(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land?S2_CLEAR_WEST:null})??null;// reef-tropical (sea_surf): its own bed, corals and scatter
  const bedMat:T.Material=reef?.bed??underMaterial('bed',uniforms),bed=new T.Mesh(bedGeo,bedMat);bed.name='clear-window-seabed';
  bed.frustumCulled=false;bed.castShadow=bed.receiveShadow=false;bed.matrixAutoUpdate=false;bed.raycast=()=>{};group.add(bed);

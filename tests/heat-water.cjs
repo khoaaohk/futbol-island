@@ -26,7 +26,7 @@ ok('no loops, timers, targets, audio contexts, pools or materials in the water c
  // The splash-down's instance budget: the pool's own 5 rings, 14 ghost spheres and 8 charge spheres, the same 6 materials as
  // before, a burst that ends itself after SPLASH_BURST_S (< 1 s) and leaves nothing visible; reduced motion: one ring.
  assert.match(fx,/ghosts=Array\.from\(\{length:14\}/);assert.match(fx,/energy=Array\.from\(\{length:8\}/);assert.equal((fx.match(/new T\.MeshBasicMaterial/g)||[]).length,6,'no new materials for the splash (the same five MeshBasicMaterial literals as before and the live-match kick ribbon\'s one shared material, Nov 5 2026; the swim-ripple pool literal of Oct 19 2026 is gone, Nov 17 2026: the ocean shader draws the rings)');
- assert.match(fx,/const SPLASH_BURST_S=\.95,/);assert.match(fx,/if\(k>=1\)burst\.age=SPLASH_BURST_S;\n  \}else if\(burstWas\)\{burstWas=false;burst\.age=SPLASH_BURST_S;lastColor='';for\(const mesh of ghosts\)mesh\.visible=false;for\(const mesh of energy\)mesh\.visible=false;\}/,'the burst hides everything when it ends');
+ assert.match(fx,/const SPLASH_BURST_S=\.95,/);assert.match(fx,/if\(k>=1\)burst\.age=SPLASH_BURST_S;\n  \}else if\(burstWas\)\{burstWas=false;burst\.age=SPLASH_BURST_S;lastColor='';for\(const mesh of ghosts\)mesh\.visible=false;for\(const mesh of energy\)\{mesh\.visible=false;mesh\.geometry=energyGeometry;\}\}/,'the burst hides everything when it ends');
  assert.match(fx,/if\(burst\.age<SPLASH_BURST_S&&!shot&&charging<0&&!reduced\)\{/,'no burst with reduced motion, never over the ball trail');
  assert(!/splashDown\([^)]*\)\{[\s\S]*?new (T\.|Float32Array|Array)/.test(fx.split('splashDown(')[1].split('drips(')[0]),'splashDown allocates nothing');
  // The splash cues: ≤ 5 short setTimeouts per splash (the only timers the sea runs), all cleared on unmount.
@@ -41,7 +41,7 @@ ok('no loops, timers, targets, audio contexts, pools or materials in the water c
  assert.match(town,/if\(waterTintUntil&&now>=waterTintUntil\)\{waterTintUntil=0;const tint=uiElement<HTMLElement>\('\[data-water-under\]'\);if\(tint\)\{tint\.hidden=true;/);
  // Decorative ripples obey the fishingLife-style gate (reduced / static ambience / governor slow / tier ≥ 2); splash rings never do.
  assert.match(town,/const waterFxOn=\(\)=>!\(reduced\|\|heat\.staticAmbience\|\|heat\.governor\.last\.state==='slow'\)&&heat\.tier<2;/);
- assert.match(town,/else if\(ev\.ripple>0&&!animalRides\.riding\/\* riding: the ride's own wake on the animal \*\/&&!\(waterProbe\.pond&&water\.state\.phase==='wade'\)\/\* the pond's own footstep splashes \(parkPond\.ts\) \*\/&&\(ev\.surfaced\|\|waterFxOn\(\)&&water\.state\.phase!=='swim'\)\)\{ballEffects\.ripple/);
+ assert.match(town,/else if\(ev\.ripple>0&&!animalRides\.riding\/\* riding: the ride's own wake on the animal \*\/&&!\(waterProbe\.pond&&water\.state\.phase==='wade'\)\/\* the pond's own footstep splashes \(parkPond\.ts\) \*\/&&\(ev\.surfaced\|\|waterFxOn\(\)&&water\.state\.phase!=='swim'\)\)\{if\(ev\.surfaced&&!waterProbe\.pond\)swimFx\.ring\(location\.x,location\.z,1\.5,1\.1,1\.1\);else ballEffects\.ripple/);
 });
 
 ok('treading water for 4 s with no input engages the 20 fps idle cap; input restores it; wading never caps',()=>{

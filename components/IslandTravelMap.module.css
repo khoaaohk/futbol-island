@@ -36,9 +36,6 @@
 /* X5: "NEW" on the stadium pin until the first visit (static: no animation) */
 .newPin{position:absolute;z-index:1;translate:6px -170%;padding:2px 6px;border-radius:8px;background:#ffd451;color:#294f43;font:800 11px/1.1 var(--font-body);pointer-events:none}
 .stage :global(.island-overview){display:block;width:100%;height:100%;min-height:0;max-height:none;border:0;border-radius:0;margin:0}
-.map :global(.map-destination){cursor:pointer;outline:none}
-.map :global(.map-destination:hover>rect),.map :global(.map-destination:focus-visible>rect),.map :global(.map-destination:hover>circle:not([fill=transparent])),.map :global(.map-destination:focus-visible>circle:not([fill=transparent])){stroke:#25483e;stroke-width:3;filter:brightness(1.08)}
-.map :global(.map-destination:focus-visible>rect:not(.map-place-label)){stroke:#ffd451}
 
 /* The key's V / F / J tooltip: the island's dark see-through bubble (toast / HUD pill look) with a down arrow at the mark. It
    fades and rises 6 px in 160 ms, CSS only; the layout effect only sets --tip-shift (edge clamp) and data-below (flip). */
@@ -103,5 +100,3 @@
 .dialog[data-look=comic] .legend svg [stroke="#294f43"]{stroke:#2c2433}
 .dialog[data-look=comic] .legend svg [fill="#294f43"]{fill:#2c2433}
 .dialog[data-look=comic] .frame{border-color:#fdfaf0;background:#5b8fa8;outline:3px solid #2c2433;outline-offset:-1px;box-shadow:0 8px 0 #24364a}
-.dialog[data-look=comic] .map :global(.map-destination:hover>rect),.dialog[data-look=comic] .map :global(.map-destination:focus-visible>rect),.dialog[data-look=comic] .map :global(.map-destination:hover>circle:not([fill=transparent])),.dialog[data-look=comic] .map :global(.map-destination:focus-visible>circle:not([fill=transparent])){stroke:#2c2433;stroke-width:3}
-.dialog[data-look=comic] .map :global(.map-destination:focus-visible>rect:not(.map-place-label)){stroke:#ffd451}

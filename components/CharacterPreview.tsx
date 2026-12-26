@@ -139,9 +139,9 @@ function buildStage(light=false):Stage|null{
   const hemi=new T.HemisphereLight(),sun=new T.DirectionalLight();sun.position.set(-3,6,4);sun.castShadow=fullLook;sun.shadow.mapSize.set(512,512);Object.assign(sun.shadow.camera,{left:-2.2,right:2.2,top:2.2,bottom:-2.2,near:.1,far:15});sun.shadow.bias=-.001;scene.add(hemi,sun);
   createIslandLighting(scene,hemi,sun,renderer).update('sunset',0,true);
   const turntable=new T.Group();
-  // `?look=comic` (lib/graphics/comicPreviewLook.ts): the island's banded shading, studio lights, the ink pass (this is the one hero
-  // canvas) and a display stand; the backdrop becomes a CSS halftone stage behind a transparent scene. Null without the switch.
-  const comic=installComicPreviewLook(renderer,scene,{ink:fullLook?'pass':'none',lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element?element.clientHeight:0});
+  // `?look=comic` (lib/graphics/comicPreviewLook.ts): the island's banded shading, studio lights
+  // and a display stand, no ink; the backdrop becomes a CSS halftone stage behind a transparent scene. Null without the switch.
+  const comic=installComicPreviewLook(renderer,scene,{ink:'none'/* no black lines round the character (owner Dec 26 2026) */,lights:{hemi,key:sun},plinth:{radius:STAND_R,height:.16,y:-.012,parent:turntable},height:()=>element?element.clientHeight:0});
   if(comic)scene.background=null;
   let rig=createPlayer('you','home');let pack:ReturnType<typeof wearBackpack>=null;rig.setShirtNumber(MAIN_PLAYER_NUMBER);rig.setExpression('neutral');turntable.add(rig.root);scene.add(turntable);
   // No coloured ground (user, Sep 26 2026): the bean stands on the plain background. An invisible shadow catcher keeps

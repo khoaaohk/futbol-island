@@ -17,7 +17,8 @@ p.on('close', code => {
   const shown = [...keep].sort((a, b) => a - b).map(i => lines[i]).filter(l => l.trim());
   if (shown.length) console.log(shown.slice(0, 80).join('\n'));
   if (full && route >= 0) console.log(lines.slice(route).join('\n'));
-  if (code !== 0 && !shown.length) console.log(lines.filter(l => l.trim()).slice(-40).join('\n'));
+  // What stopped it stands last in the build's own words; the 80 lines above can all be lint warnings (Dec 26 2026: a type error was cut off).
+  if (code !== 0) console.log('\n--- the end of the build:\n' + lines.filter(l => l.trim() && !/^\d+:\d+\s+Warning:/.test(l)).slice(-25).join('\n'));
   console.log(`\nnext build ${code === 0 ? 'OK' : `FAILED (exit ${code})`} in ${Math.round((Date.now() - t0) / 1000)}s${process.env.NEXT_DIST_DIR ? ` → ${process.env.NEXT_DIST_DIR}` : ''}.`);
   process.exit(code);
 });

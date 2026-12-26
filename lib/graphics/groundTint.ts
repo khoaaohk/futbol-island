@@ -4,6 +4,7 @@ import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {comicOn,comicDevFlag,COMIC_GROUND_MARK} from './comicLook';
 import {comicGroundTile,comicTileUv,comicGrassToneGlsl,comicFlatGlsl,COMIC_GRASS,COMIC_TRAIL,comicTileBias} from './comicGround';
 import {gfxFlag} from './gfxFlags';
+import {WALLS} from '../town/walls';
 import {sunHighlightGlsl,ggxA2} from './sunHighlight';
 import {STADIUM,STADIUM_OLD,STADIUM_PLAZA} from '../town/westParkLayout';
 import {surfOn,EDGE as LAWN_EDGE,WEAR,WEAR_BASE} from '../town/surfaceEdges';
@@ -115,6 +116,7 @@ function groundTile(){
   t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;GROUND_TILE_UNIFORM.value=t;}
  return GROUND_TILE_UNIFORM;
 }
+WALLS.g=[groundTile,GROUND_DETAIL];// the walls and leaves read the same tile (lib/town/wallArt.ts)
 /** How each kind reads the tile: brightness weights for (R clumps, G ripples, B speckle), scaled by the kind's `grain`. */
 export const GROUND_DETAIL_MIX:Record<GroundKind,readonly [number,number,number]>={
  grass:[2.2,0,.5],sand:[.5,1.3,1],beach:[.5,1.3,1],land:[.5,1.3,1],path:[1.1,0,1],trail:[1.1,0,1],mixed:[2,0,.6],asphalt:[.9,0,1.6]};

@@ -96,10 +96,10 @@ const load=(path,extra={})=>{const m={exports:{}};vm.runInNewContext(ts.transpil
   assert(!/button\.disabled=true;button\.tabIndex=-1;/.test(town),'no unconditional per-frame disabled/tabindex writes');
   // F10: no matchMedia per frame in the learning view.
   assert(!/learningView\.update\([^\n]*matchMedia/.test(town),'the learning view uses the cached coarse flag');
-  // F3: the closed travel map keeps its last position and a stable onSelect, behind memo.
+  // F3: the closed travel map keeps its last position, behind memo (no onSelect since Dec 26 2026: the map does not travel).
   const moving=read('components/MovingIslandMap.tsx');
   assert.match(moving,/const TravelMap=memo\(IslandTravelMap\);/);assert.match(moving,/const shown=useRef\(live\);if\(props\.open\)shown\.current=live;/);
-  assert.match(moving,/<TravelMap \{\.\.\.props\} onSelect=\{select\} position=\{shown\.current\}\/>/);
+  assert.match(moving,/<TravelMap \{\.\.\.props\} position=\{shown\.current\}\/>/);
   assert.match(read('components/IslandOverview.tsx'),/if\(!mounted\)return null;/,'IslandOverview keeps its client-only mounted gate');
   // F4: closed dialog hosts are memoized with stable callbacks.
   for(const host of ['IslandSettings','Museum','FerryPreview'])assert.match(town,new RegExp(`\\b${host}=stableMemo\\(${host}Host\\)`),`${host} is memoized`);

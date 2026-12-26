@@ -4,7 +4,7 @@ import {DoneButton} from './DoneButton';
 import shell from './ModalShell.module.css';
 import {useCallback,useEffect,useLayoutEffect,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent} from 'react';
 import {Icon} from './Icon';
-import IslandOverview,{JETPACK_GLYPH,type MapDestination,type MapFootprint} from './IslandOverview';
+import IslandOverview,{JETPACK_GLYPH,type MapFootprint} from './IslandOverview';
 import {FLIGHT_BOUNDS,HOME_BOUNDS as HOME} from '@/lib/town/simulation';
 import {surfArea} from '@/lib/surf/islandSwitch';
 import {CAY_SHORE} from '@/lib/town/coralCay';
@@ -24,7 +24,7 @@ const STAD=MAP_PLACES[5].point;export const STADIUM_SEEN_KEY='fi2-stadium-seen-v
  *  player then stays `m` px inside the right edge; else centred as before. Pure (tests/x5-first-visit.cjs). */
 export const stadiumPan=(px:number,sx:number,w:number,m=56)=>sx-m>=px+m-w?Math.min(px-w/2,sx-m):px-w/2;
 import {comicOn} from '@/lib/graphics/comicLook';
-type Props={position:{x:number;z:number};open:boolean;onOpenChange:(open:boolean)=>void;onSelect:(destination:MapDestination)=>void;roads:MapFootprint[];buildings:MapFootprint[]};
+type Props={position:{x:number;z:number};open:boolean;onOpenChange:(open:boolean)=>void;roads:MapFootprint[];buildings:MapFootprint[]};
 type Direction='up'|'right'|'down'|'left';
 // The overview's viewBox (flight bounds plus its 8-unit rim). The map is drawn to cover the frame, so it overflows on one axis and pans.
 const MAP_X=FLIGHT_BOUNDS.minX-8,MAP_Z=FLIGHT_BOUNDS.minZ-8,MAP_W=FLIGHT_BOUNDS.maxX-FLIGHT_BOUNDS.minX+16,MAP_H=FLIGHT_BOUNDS.maxZ-FLIGHT_BOUNDS.minZ+16,/* the island is drawn as large as ever: a frame is filled by the islands and their own water; the open sea round them and the surf's in the north are panned to */HOME_X=HOME.minX-8,HOME_Z=HOME.minZ-8,HOME_W=HOME.maxX-HOME.minX+16,HOME_H=HOME.maxZ-HOME.minZ+16,SEEN_H=HOME_H-(surfArea()?.SURF_NORTH??0);
@@ -49,7 +49,7 @@ type Tip={kind:MapMarkKind;x:number;top:number;bottom:number;
  /** A friend's dot (kind 'friend' from the map, not the key): their name and where they are, keyed by their id. */
  friend?:{id:number;name:string;text:string}};
 const TIP_GAP=10,TIP_PAD=8;
-export default function IslandTravelMap({position,open,onOpenChange,onSelect,roads,buildings}:Props){
+export default function IslandTravelMap({position,open,onOpenChange,roads,buildings}:Props){
  const dialog=useRef<HTMLDialogElement>(null),close=useRef<HTMLButtonElement>(null),restore=useRef<HTMLElement|null>(null);
  useEffect(()=>{const el=dialog.current;if(!el)return;let timer:ReturnType<typeof setTimeout>|undefined;if(open&&!el.open){restore.current=document.activeElement instanceof HTMLElement?document.activeElement:null;el.showModal();close.current?.focus({preventScroll:true});}else if(!open&&el.open){const finish=()=>{el.close();restore.current?.focus({preventScroll:true});};if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();else timer=setTimeout(finish,240);}return()=>clearTimeout(timer);},[open]);
  // Pan state. Heat: no animation loop — arrows/keys set one CSS transform that eases on the compositor; drags write the transform
@@ -100,9 +100,6 @@ export default function IslandTravelMap({position,open,onOpenChange,onSelect,roa
   const next=e.type==='pointerup'?clamp(d.x-(e.clientX-d.sx),d.y-(e.clientY-d.sy)):clamp(d.last.x,d.last.y);
   stage.current?.removeAttribute('data-dragging');swallowClick.current=true;setEased(false);panRef.current=next;setPan(next);
   if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);};
- // Keep a keyboard-focused place in view (the frame uses overflow:clip so the browser never scrolls it behind the transform).
- const onFocus=(e:React.FocusEvent<HTMLDivElement>)=>{const el=view.current,target=e.target as Element;if(!el||target===el||!target.closest('.map-destination'))return;el.scrollTop=el.scrollLeft=0;const v=el.getBoundingClientRect(),r=target.getBoundingClientRect();
-  if(r.left>=v.left&&r.right<=v.right&&r.top>=v.top&&r.bottom<=v.bottom)return;const p=panRef.current;setEased(true);setPan(clamp(p.x+(r.left+r.width/2)-(v.left+v.width/2),p.y+(r.top+r.height/2)-(v.top+v.height/2)));};
  // Keep the bubble on screen: clamp it sideways (its arrow still points at the mark) and flip it below the mark when there
  // is no room above. One measurement per tap; no loop.
  useLayoutEffect(()=>{const el=tipEl.current;if(!el||!tip)return;el.style.setProperty('--tip-shift','0px');el.removeAttribute('data-below');
@@ -119,11 +116,11 @@ export default function IslandTravelMap({position,open,onOpenChange,onSelect,roa
  // X5 (Dec 15 2026): the off-screen station chips (off since the owner's Nov 27 ruling) and their unused builder are gone (first-load bytes).
  const stageStyle:CSSProperties=scale?{left:offX,top:offY,width:stageW,height:stageH,transform:`translate3d(${-pan.x}px,${-pan.y}px,0)`}:{visibility:'hidden'};
  return <dialog ref={dialog} data-look={comicOn()?'comic':undefined} className={`${styles.dialog} ${open?styles.entering:styles.leaving}`} aria-labelledby="town-dialog-title" onCancel={e=>{e.preventDefault();if(tip){setTip(null);return;}onOpenChange(false);}} onClose={()=>{if(open)onOpenChange(false);/* rc-lag6: native close (Escape without activation skips `cancel`) syncs the state */}} onClick={e=>{if(e.target===e.currentTarget)onOpenChange(false);}} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'&&tip){e.preventDefault();setTip(null);}}} onKeyUp={e=>e.stopPropagation()}>
- <section className={`${styles.panel} ${shell.shell} ${shell.white}`}><header className={shell.header}><div><h2 id="town-dialog-title">Pick your patch</h2></div><DoneButton ref={close} onDone={()=>onOpenChange(false)}/></header>
+ <section className={`${styles.panel} ${shell.shell} ${shell.white}`}><header className={shell.header}><div><h2 id="town-dialog-title">Find your way</h2></div><DoneButton ref={close} onDone={()=>onOpenChange(false)}/></header>
  <div className={`${shell.body} ${styles.body}`}><ul className={styles.legend} aria-label="Map key" data-map-legend data-legend-count={legend.length}>{legend.map(({tip:kind,...item})=><li key={item.label}>{kind?<button type="button" className={styles.legendTip} data-legend-tip={kind} aria-label={legendTipText(kind)} onClick={e=>showTip(kind,e.currentTarget)} onFocus={e=>showTip(kind,e.currentTarget)} onBlur={onTipBlur}><LegendMark {...item}/><span>{item.label}</span></button>:<><LegendMark {...item}/><span>{item.label}</span></>}</li>)}</ul>
     <div className={styles.frame} onKeyDown={onKeyDown}>
-<div ref={view} className={styles.map} data-map-fit={size.fit?'true':undefined} tabIndex={0} role="region" aria-label="Island map. Tap a place to travel there; use the arrow keys to move the map." onFocus={onFocus} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag} onClickCapture={e=>{if(swallowClick.current&&e.detail!==0){swallowClick.current=false;e.preventDefault();e.stopPropagation();}}}>
-   <div ref={stage} className={styles.stage} data-eased={eased?'true':undefined} style={stageStyle}><IslandOverview markerPosition={position} roads={roads} buildings={buildings} onSelect={onSelect} friends={open} onFriendTip={friendTip} labelScale={scale?mapLabelScale(scale):1}/>{open&&!seen()&&<b className={styles.newPin} style={{left:(STAD.x-MAP_X)*scale,top:(STAD.z-MAP_Z)*scale}} aria-hidden="true">NEW</b>}</div>
+<div ref={view} className={styles.map} data-map-fit={size.fit?'true':undefined} tabIndex={0} role="region" aria-label="Island map. It shows where every place is; use the arrow keys to move the map." onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag} onClickCapture={e=>{if(swallowClick.current&&e.detail!==0){swallowClick.current=false;e.preventDefault();e.stopPropagation();}}}>
+   <div ref={stage} className={styles.stage} data-eased={eased?'true':undefined} style={stageStyle}><IslandOverview markerPosition={position} roads={roads} buildings={buildings} friends={open} onFriendTip={friendTip} labelScale={scale?mapLabelScale(scale):1}/>{open&&!seen()&&<b className={styles.newPin} style={{left:(STAD.x-MAP_X)*scale,top:(STAD.z-MAP_Z)*scale}} aria-hidden="true">NEW</b>}</div>
   </div>
   {ARROWS.map(({dir,label,rotate})=><button key={dir} type="button" className={styles.arrow} data-dir={dir} hidden={!scale||hidden(dir)} disabled={!can[dir]} aria-label={label} data-tip={label} onClick={()=>move(dir)}><Icon name="up" size={22} style={rotate?{transform:`rotate(${rotate}deg)`}:undefined}/></button>)}
  </div></div></section>

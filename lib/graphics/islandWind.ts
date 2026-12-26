@@ -34,7 +34,7 @@ export function stepIslandWind(dt:number,still:boolean){
 /** Mark one prop piece (a world-space geometry with a uv attribute) as swaying: weight ((y - base) / height)² × amp per vertex. */
 export function markSway(g:T.BufferGeometry,baseY:number,height:number,amp:number){
  const p=g.getAttribute('position'),uv=g.getAttribute('uv');if(!p||!uv)return;const h=Math.max(.5,height);
- for(let i=0;i<p.count;i++){const k=Math.max(0,Math.min(1,(p.getY(i)-baseY)/h));uv.setXY(i,k*k*amp,SWAY_FLAG);}
+ for(let i=0;i<p.count;i++){const k=Math.max(0,Math.min(1,(p.getY(i)-baseY)/h));uv.setXY(i,k*k*amp,Math.min(uv.getY(i),SWAY_FLAG));}/* a leaf keeps its own mark below the flag (lib/town/wallArt.ts LEAF_UV) */
  uv.needsUpdate=true;
 }
 
