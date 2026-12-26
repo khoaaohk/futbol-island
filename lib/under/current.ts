@@ -4,7 +4,7 @@
  * sea outside is drawn (the wall hides it), so the ride is the cheapest picture of the dive.
  */
 import * as T from 'three';
-import {SUB,type SubState} from './drive';
+import {HULLS,type SubState} from './drive';
 import {createCurrentEye} from './currentEye';
 import {createIdle,type IdleWay} from './currentIdle';
 import {createCurrentLife} from './currentLife';
@@ -13,7 +13,7 @@ import {createCurrentLook} from './currentLook';
 import {createRide,glide,type RideInput,type RideSpot} from './currentRide';
 import type {EyeView} from './isleViews';
 import {createTurtle} from './life/turtle';
-import {JET,MANTA,SWIM,type SwimState} from './swim';
+import {MANTA,SWIM,type SwimState} from './swim';
 import type {HourMix,WaterUniforms} from './water';
 export type CurrentEvent='stream-in'|'stream-out'|'stream-pool'|/** You came too near the end of one: it threw you back. */'stream-push';
 export type CurrentHost={renderer:T.WebGLRenderer;scene:T.Scene;camera:T.PerspectiveCamera;U:WaterUniforms;tier:0|1|2;reduced:boolean;S:SwimState;H:SubState;
@@ -32,13 +32,13 @@ export function* currentSteps(h:CurrentHost){
  function bring(){for(const o of h.with())o?.traverse(q=>{q.layers.mask=q.layers.mask&1?3:0;});}
  const seal=(v:boolean)=>{if(v===sealed)return;sealed=v;if(v)bring();camera.layers.set(v?1:0);};
  return{group,look,life,ride,eye,state:r,/** What you do in it when you do nothing. */idle,/** Where the turtle is that comes beside you. */friend,/** A button was pressed: you swim again. */stir(){stirred=true;},
-  /** 1 = it carries you, 2 = you glide out of it. */get mode(){return r.mode;},/** It runs on from what it was, in and out: at one stroke the lens leapt by six degrees. */get boost(){return r.mode?r.boost:0;},/** How much further ahead your ball rolls (m): the ball does the running in here; it goes there and comes back with the one movement. */get ahead(){return r.grip>0?1.5*r.grip+Math.max(0,S.speed-4.3)/9*Math.min(1,r.grip*4):0;},/** How the water round you runs (m/s). */water:ride.water,/** You are in the tunnel and nothing of the sea outside is drawn. */get sealed(){return sealed;},/** 0..1: how much the tunnel is round the lens. */get inside(){return share;},/** Triangles the plants do without while the tube is in the picture, so that no view gets dearer. */get dear(){return group.visible&&!sealed?shut?14000:9000:0;},/** Metres from the lens to the middle of the nearest stream. */get off(){return spot.off;},
+  /** 1 = it carries you, 2 = you glide out of it. */get mode(){return r.mode;},/** It runs on from what it was, in and out: at one stroke the lens leapt by six degrees. */get boost(){return r.boost;},/** How much further ahead your ball rolls (m): the ball does the running in here; it goes there and comes back with the one movement. */get ahead(){return r.grip>0?1.5*r.grip+Math.max(0,S.speed-4.3)/9*Math.min(1,r.grip*4):0;},/** How the water round you runs (m/s). */water:ride.water,/** You are in the tunnel and nothing of the sea outside is drawn. */get sealed(){return sealed;},/** 0..1: how much the tunnel is round the lens. */get inside(){return share;},/** Triangles the plants do without while the tube is in the picture, so that no view gets dearer. */get dear(){return group.visible&&!sealed?shut?14000:9000:0;},/** Metres from the lens to the middle of the nearest stream. */get off(){return spot.off;},
   /** Before the swim and the submarine: true = it moves you now. */
   step(dt:number,i:RideInput,travel:string):boolean{const sub=H.mode==='sub',b=sub?H:S;if(travel!==way){way=travel;if(r.mode===1)anew=1.5;if(r.mode)ride.drop();}const push=sub?H.boost:S.boost,free=r.mode===0,may=sub||H.mode==='swim'&&S.under>.55&&!S.air;/* you changed what you ride: the water stands still for you till that is done, then it takes you along again */if(anew>0&&may&&(anew-=dt)<=0)ride.again();
-   const x=b.x,y=b.y,z=b.z,wing=S.wing>.5,go=ride.step(dt,i,b,sub?1.35:wing?1.5:.5,sub?SUB.top:SWIM.top+(JET.top-SWIM.top)*S.jet+(MANTA.top-SWIM.top)*S.wing,may,sub?SUB.coast:SWIM.drag+(JET.drag-SWIM.drag)*S.jet+(MANTA.drag-SWIM.drag)*S.wing);
+   const x=b.x,y=b.y,z=b.z,wing=S.wing>.5,go=ride.step(dt,i,b,sub?1.35:wing?1.5:.5,sub?HULLS[H.hull].top:SWIM.top+(MANTA.top-SWIM.top)*S.wing,may,sub?HULLS[H.hull].coast:SWIM.drag+(MANTA.drag-SWIM.drag)*S.wing);
    {/* four seconds without a finger on anything: you turn round and wave, lie back, spin ... */const c=camera.position,p=idle.step(dt,go&&r.mode===1&&r.grip>.9&&seen,stirred||!!i.boost||!!i.rise||Math.hypot(i.x,i.y)>.12,travel as IdleWay,!!h.ball?.(),size>=1&&lead<16,Math.atan2(c.x-x,c.z-z)-b.yaw,r.left/Math.max(12,r.ds));stirred=false;if(near.x<.02)side=r.u<-.8?1:-1;glide(near,p.near?1:0,2.6,dt);}if(!go)return false;if(free)r.boost=push;
-   const e=1-Math.exp(-dt*4);if(sub){H.power+=(.35+.6*r.boost-H.power)*e;H.boost+=(r.boost-H.boost)*e;H.blocked=0;S.x=H.x;S.y=H.y;S.z=H.z;S.yaw=H.yaw;S.pitch=H.pitch;S.yawV=H.yawV;S.speed=H.speed;S.roll=0;}
-   S.time+=dt;if(dt>0){S.vx=(b.x-x)/dt;S.vy=(b.y-y)/dt;S.vz=(b.z-z)/dt;}S.under=Math.max(0,Math.min(1,(-S.y-.12)/.75));S.atTop=false;S.lifting=false;S.edge=0;S.effort+=((sub?H.power:.16)-S.effort)*e;/* it does the work: you get your breath back */S.breath=Math.min(1,S.breath+dt/11);return true;},
+   const e=1-Math.exp(-dt*4);if(sub){H.power+=(.35+.6*r.boost-H.power)*e;H.boost=r.boost;/* (one and the same: your own craft goes on from here) */H.blocked=0;S.x=H.x;S.y=H.y;S.z=H.z;S.yaw=H.yaw;S.pitch=H.pitch;S.yawV=H.yawV;S.speed=H.speed;S.roll=0;}
+   S.time+=dt;if(dt>0){S.vx=(b.x-x)/dt;S.vy=(b.y-y)/dt;S.vz=(b.z-z)/dt;if(sub){H.vx=S.vx;H.vy=S.vy;H.vz=S.vz;}}S.under=Math.max(0,Math.min(1,(-S.y-.12)/.75));S.atTop=false;S.lifting=false;S.edge=0;S.effort+=((sub?H.power:.16)-S.effort)*e;/* it does the work: you get your breath back */S.breath=Math.min(1,S.breath+dt/11);return true;},
   /** After the sea's own lens. */
   lens(dt:number,view:EyeView,turned:number,tilted:number,upright:number){seen=view!=='eye';/* you feel the water: the picture trembles where a stream shoots out (not where it draws you in: that is to be soft) */{const k=r.mode===0&&!reduced?r.shove:0;shake+=(k-shake)*(1-Math.exp(-dt*5));if(shake>.004){const t=S.time;camera.rotateZ(shake*(.020*Math.sin(t*11.3)+.013*Math.sin(t*17.9+1)));camera.rotateX(shake*.011*Math.sin(t*14.1+2));camera.updateMatrixWorld();}}if(r.mode===0){if(eye.share===0&&r.grip<.0001)return;/* where you are after your own stroke, not before it */ride.locate(S.x,S.y,S.z,r);}eye.frame(dt,view,S.x,S.y,S.z,turned,tilted,H.k>.5?1:S.wing,upright,reduced);},
   /** After the colours of the water are set. */

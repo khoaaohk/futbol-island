@@ -12,10 +12,11 @@ import {localDate,markSparkle,SPARKLE,sparkleCardTitle,sparkleDone,sparkleRunId,
 import {Shape,rgb,type V3} from './shapes';
 import {FINISH,WATER_GLSL,type WaterUniforms} from './water';
 import {ORIGIN} from './stretch';
+import {jolt,knocks} from './life/kit';
 import type {SeaMark} from './seaMap';
 import type {CastKind} from './castList';
 /** What the sea lends to this file. */
-export type ReefHost={scene:T.Scene;U:WaterUniforms;/** The material of things that stand on the floor. */solid:T.Material;floor(x:number,z:number):number;here(x:number,z:number):boolean;free(x:number,z:number,r:number):{x:number;z:number};shine(id:string,l:[number,number,number,T.Color][]|null):void;puff(x:number,y:number,z:number,n:number,wide?:number):void;cheer():void;/** The diver's own arm. */greet(kind:DiveEmote):void;changed():void;/** The nearest animal of a kind (null = none within reach), and how it answers: `tilt` rad, `s` size. */animal(kind:CastKind,x:number,z:number):Animal|null;say(title:string,line:string,credit?:string):void};
+export type ReefHost={scene:T.Scene;U:WaterUniforms;/** The material of things that stand on the floor. */solid:T.Material;floor(x:number,z:number):number;here(x:number,z:number):boolean;free(x:number,z:number,r:number):{x:number;z:number};shine(id:string,l:[number,number,number,T.Color][]|null):void;puff(x:number,y:number,z:number,n:number,wide?:number):void;cheer():void;/** The diver's own arm. */greet(kind:DiveEmote):void;changed():void;/** The nearest animal of a kind (null = none within reach), and how it answers: `tilt` rad, `s` size. */animal(kind:CastKind,x:number,z:number):Animal|null;say(title:string,line:string,credit?:string):void;/** Somebody you can bump into (bump.ts). */join?(kind:string,m:T.Object3D):void};
 export type Animal={x:number;y:number;z:number;act(tilt:number,s:number):void};
 export type Who={x:number;y:number;z:number;yaw:number;under:number};
 /** A reef wakes this near (m), a pickup is reached this near, friends greet this near (they are bigger here than in the old rooms). */
@@ -58,6 +59,7 @@ export function createReefLife(h:ReefHost,sea:SeaPorts,calm:boolean){
  let look=0,time=0,first=true,lastHi=-1e9,mine={x:0,z:0},hi='' as ''|DiveEmote,hiT=0,rest=0,met=false,dust=0,today='';const whale={at:-1,t:-1,stamped:false,cx:0,cz:0,yaw:0},wp={x:0,z:0,k:0},heart={n:0,done:false},greeted=new Set<string>();
  const whaleMat=whaleMaterial(h.U),whaleGeo=new T.PlaneGeometry(9,19).rotateX(-Math.PI/2),over=new T.Mesh(whaleGeo,whaleMat);over.name='under-reef-whale';over.visible=false;over.renderOrder=6;h.scene.add(over);
  const puffMesh=new T.Mesh(pufferShape().geometry(),h.solid);puffMesh.name='under-reef-friend';puffMesh.visible=false;puffMesh.geometry.computeBoundingSphere();h.scene.add(puffMesh);
+ /** You can bump into it like any animal of the sea (bump.ts): it rolls away like a ball, rounder than ever. */const K=knocks(1),Q=new Float64Array(8);h.join?.('friend',Object.assign(puffMesh,{knock:K,who:Int16Array.of(0)}));
  const warm=new T.Color('#ffd98a'),cool=new T.Color('#bff4ff'),found=(s:DiveSpot)=>D.saved().spots[s.id]??[],count=(s:DiveSpot)=>reefCount(s,save,found(s));
  const lights=()=>{h.shine('reef',spot?[...picks.filter(p=>!p.got).map(p=>[p.x,p.y+.35,p.z,(p.p.kind==='litter'?cool:warm).clone().multiplyScalar(.42)] as [number,number,number,T.Color]),...(spark?[[spark.x,spark.y+.5,spark.z,new T.Color('#fff2b0')],[spark.x+.35,spark.y+.25,spark.z+.2,warm],[spark.x-.3,spark.y+.8,spark.z-.15,cool]] as [number,number,number,T.Color][]:[])]:null);};
  const away=()=>{if(things){h.scene.remove(things);things.geometry.dispose();things=null;}puffMesh.visible=over.visible=false;spot=null;picks=[];spark=null;animal=null;near=false;hi='';whale.t=-1;h.shine('reef',null);h.changed();};
@@ -94,7 +96,8 @@ export function createReefLife(h:ReefHost,sea:SeaPorts,calm:boolean){
    // the friend: knows you when you come near, answers a wave, puffs up for a high five
    {const a=animal,d=a?Math.hypot(a.x-who.x,a.y-who.y,a.z-who.z):99;near=slow&&who.under>.4&&d<REEF_AT.greet;if(!friendKnown&&d<REEF_AT.see&&d>REEF_AT.greet&&(save.hearts?.[spot.id]??0)<EMOTE.hearts&&time>4){friendKnown=true;h.say(F().name,friendFarNote(F()));}
     let k=0;if(hi){hiT+=dt;k=emoteAmount(hiT);if(hi==='five'&&!met&&hiT>=EMOTE.meet&&a){met=true;h.puff((a.x+who.x)/2,(a.y+who.y)/2+.2,(a.z+who.z)/2,14,2.4);ports.emote?.('five','meet',false);}if(hiT>EMOTE.dur)hi='';}
-    const wag=calm?0:Math.sin(hiT*10)*k;if(puffMesh.visible&&a){const b=calm?0:Math.sin(h.U.uTime.value*1.1),t=Math.atan2(who.x-home.x,who.z-home.z),turn=puffMesh.rotation.y;let e=t-turn;while(e>Math.PI)e-=6.2832;while(e<-Math.PI)e+=6.2832;puffMesh.position.set(home.x,home.y+.14*b,home.z);puffMesh.rotation.set(0,turn+e*(1-Math.exp(-dt*(d<9?2.4:.4))),wag*.30);puffMesh.scale.setScalar(1.15*(1+.42*k));}else a?.act(wag*.26,1+.10*k);}
+    const wag=calm?0:Math.sin(hiT*10)*k;if(puffMesh.visible&&a){const b=calm?0:Math.sin(h.U.uTime.value*1.1),t=Math.atan2(who.x-home.x,who.z-home.z),turn=puffMesh.rotation.y;let e=t-turn;while(e>Math.PI)e-=6.2832;while(e<-Math.PI)e+=6.2832;puffMesh.position.set(home.x,home.y+.14*b,home.z);puffMesh.rotation.set(0,turn+e*(1-Math.exp(-dt*(d<9?2.4:.4))),wag*.30);puffMesh.scale.setScalar(1.15*(1+.42*k));
+    if(K.live[0]){Q.fill(0);Q[0]=puffMesh.position.x;Q[1]=puffMesh.position.y;Q[2]=puffMesh.position.z;Q[3]=puffMesh.rotation.x;Q[4]=puffMesh.rotation.y;Q[5]=puffMesh.rotation.z;K.news[0]=0;jolt(K,0,Q,h.U.uTime.value,.5);puffMesh.position.set(Q[0],Q[1],Q[2]);puffMesh.rotation.set(Q[3],Q[4],Q[5]);puffMesh.scale.multiplyScalar(1+.34*K.hit[0]);}}else a?.act(wag*.26,1+.10*k);}
    // the whale goes over, once in a visit
    if(whale.at>=0&&whale.t<0&&time>whale.at&&!hi&&who.under>.5&&!whale.stamped){whale.t=0;whale.cx=who.x+Math.sin(who.yaw)*9;whale.cz=who.z+Math.cos(who.yaw)*9;whale.yaw=who.yaw+Math.PI/2;ports.whale?.('pass');h.changed();}
    if(whale.t>=0){whale.t+=dt;const u=whale.t/WHALE.dur;whalePose(u,whale.cx,whale.cz,whale.yaw,wp);over.visible=u<1;over.position.set(wp.x,-.42,wp.z);over.rotation.y=whale.yaw;whaleMat.uniforms.uK.value=wp.k;

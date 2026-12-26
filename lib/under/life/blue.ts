@@ -82,7 +82,7 @@ export function createBarracuda(o:LifeOptions&{range?:number}):Life{
  for(let i=0;i<n;i++){const j=i*N,a=i*2.39996+seed,v=1-2*(i+.5)/n,r=Math.sqrt(1-v*v),c=.55+.45*hash(i*1.7+seed);F[j]=Math.cos(a)*r*2.5*c;F[j+1]=v*1.05*c;F[j+2]=Math.sin(a)*r*2.0*c;F[j+3]=yaw;F[j+4]=i*1.3;F[j+9]=.16+.085*(F[j+2]+2)+.10*hash(i+seed);F[j+10]=size*(.80+.36*hash(i*3.1+seed));F[j+11]=floor(m.x+F[j]*Math.cos(yaw)+F[j+2]*Math.sin(yaw),m.z+F[j+2]*Math.cos(yaw)-F[j]*Math.sin(yaw));h.iA[i*4+3]=hash(i*5.3+seed);}
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(rest>.6)rest=.25;},update(t,dt,p){
   const dx=m.x-p.x,dy=m.y-p.y,dz=m.z-p.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);
-  if(dt>0){since+=dt;rest-=dt;const hx=at[0]-m.x,hz=at[2]-m.z,close=d<3.8&&lastD>=3.8;lastD=d;
+  if(dt>0){since+=dt;rest-=dt;/* bumped into one of them the whole school swings round and streaks off */for(let i=0;i<n;i++)if(h.news[i]){h.news[i]=0;to=wrap(Math.atan2(dx,dz)+(hash(t)-.5)*.9);since=0;rest=7;}const hx=at[0]-m.x,hz=at[2]-m.z,close=d<3.8&&lastD>=3.8;lastD=d;
    if(rest<0||close&&since>1.6){to=wrap(close||d<4.6?Math.atan2(dx,dz)+(hash(t)-.5)*.8:hx*hx+hz*hz>R*R*.49?Math.atan2(hx,hz)+(hash(t)-.5)*1.1:yaw+(hash(t+1)<.5?-1:1)*(1.3+hash(t+2)*1.5));since=0;rest=7+hash(t+3)*7;}
    yaw=wrap(yaw+wrap(to-yaw)*(1-Math.exp(-dt*3.4)));lay=wrap(lay+clamp(wrap(yaw-lay)*.7,-.42,.42)*dt);const go=since<.35?.3:since<1.9?4.2:.30;speed+=(go-speed)*(1-Math.exp(-dt*(go>speed?3.2:1.3)));m.x+=Math.sin(yaw)*speed*dt;m.z+=Math.cos(yaw)*speed*dt;
    // at the bank of the Current they turn back, all at once
@@ -110,9 +110,9 @@ export function createSailfish(o:LifeOptions&{range?:number}):Life{
    if((c.left-=dt)<0){if(c.mood===0){c.mood=1;c.left=3.4;}else if(c.mood===1){c.mood=2;c.left=4.5;}else{c.mood=0;c.left=8+hash(t+c.s)*8;}}
    c.a+=dt*(c.mood===1?6:1.9)/R;let tx=at[0]+Math.cos(c.a+.6)*R,tz=at[2]+Math.sin(c.a+.6)*R*.8,ty=at[1]+1.1*Math.sin(t*.17+c.s);
    if(c.mood===1&&len(p.x-at[0],p.z-at[2])<R*1.5){/* past you, not at you: four metres to one side, a little ahead */const l=len(dx,dz)||1,e=hash(c.s)<.5?1:-1;tx=p.x+dz/l*4.4*e+dx/l*9;tz=p.z-dx/l*4.4*e+dz/l*9;ty=p.y+.5;}
-   const near=1-ease(1.8,3.6,d);if(near>0){tx-=dx*near*8;tz-=dz*near*8;}
-   bank(o,m);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*30;tz+=BANK.z*wet*wet*30;if(c.mood===1&&wet>.4){c.mood=2;c.left=3;}}sound(m,floor,5);const low=m.fy+1;ty=Math.min(-.9,Math.max(ty,low+.3));TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=c.mood===1?8.6:c.mood===2?1.3:2.3;TO[4]=c.mood===1?1.1:.7;TO[5]=.55;TO[6]=dt;go(m);yieldTo(m,p,1.7,dt);ashore(m,dt);past(m,o.rocks,1.2,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*4));if(m.y>-.6)m.y=-.6;
-   const up=c.mood===2?1:c.mood===1?0:d<7?.85:.16+.16*Math.sin(t*.4+c.s);c.sail+=(up-c.sail)*(1-Math.exp(-dt*(c.mood===1?6:2.6)));c.q=(c.q+dt*(2.4+m.speed*1.75))%6.28318530718;c.amp+=(clamp(.45+m.speed*.075,.4,1.1)-c.amp)*(1-Math.exp(-dt*2));
+   const hit=h.hit[i],near=Math.max(hit,1-ease(1.8,3.6,d));h.news[i]=0;if(near>0){tx-=dx*near*8;tz-=dz*near*8;}
+   bank(o,m);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*30;tz+=BANK.z*wet*wet*30;if(c.mood===1&&wet>.4){c.mood=2;c.left=3;}}sound(m,floor,5);const low=m.fy+1;ty=Math.min(-.9,Math.max(ty,low+.3));TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=(c.mood===1?8.6:c.mood===2?1.3:2.3)+3.2*hit;TO[4]=c.mood===1?1.1:.7;TO[5]=.55;TO[6]=dt;go(m);yieldTo(m,p,1.7,dt);ashore(m,dt);past(m,o.rocks,1.2,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*4));if(m.y>-.6)m.y=-.6;
+   const up=hit>.1?1.15:c.mood===2?1:c.mood===1?0:d<7?.85:.16+.16*Math.sin(t*.4+c.s);c.sail+=(up-c.sail)*(1-Math.exp(-dt*(hit>.1?16:c.mood===1?6:2.6)));c.q=(c.q+dt*(2.4+m.speed*1.75))%6.28318530718;c.amp+=(clamp(.45+m.speed*.075,.4,1.1)-c.amp)*(1-Math.exp(-dt*2));
    P[0]=m.x;P[1]=m.y;P[2]=m.z;P[3]=m.pitch;P[4]=m.yaw;P[5]=m.roll;P[6]=size;h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.sail;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
   h.show();}};}
 /** The sunfish: it rows along slowly, comes up to the light and lies down on its side for a while. */
@@ -123,8 +123,8 @@ export function createSunfish(o:LifeOptions&{range?:number}):Life{
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
    c.sun-=dt;if(c.sun<-11)c.sun=26+hash(t+c.s)*18;const bask=c.sun<0&&at[1]>-14;c.a+=dt*.52/R;let tx=at[0]+Math.cos(c.a+.7)*R,tz=at[2]+Math.sin(c.a+.7)*R*.8,ty=bask?-1.15:at[1]+.7*Math.sin(t*.10+c.s);
-   const near=1-ease(1.6,3.2,d);if(near>0){tx-=dx*near*4;tz-=dz*near*4;}
+   const hit=h.hit[i],near=Math.max(hit,1-ease(1.6,3.2,d));h.news[i]=0;if(near>0){tx-=dx*near*4;tz-=dz*near*4;}
    bank(o,m);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*14;tz+=BANK.z*wet*wet*14;}sound(m,floor,2);const low=m.fy+1.2*size;ty=Math.min(-1.05,Math.max(ty,Math.min(-1.05,low+.2)));TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=bask?.22:.52+near*.5;TO[4]=.30;TO[5]=.25;TO[6]=dt;go(m);yieldTo(m,p,1.55,dt);ashore(m,dt);past(m,o.rocks,1.3,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*2));if(m.y>-1)m.y=-1;
-   c.lie+=((bask&&m.y>-2.2?1:0)-c.lie)*(1-Math.exp(-dt*.7));const hi=clamp(1-(t-heard)/2.6,0,1);c.amp+=((bask?.28:.85+near*.3)-c.amp)*(1-Math.exp(-dt));c.q=(c.q+dt*(1.35+near*.9+hi*2.2))%12.56637061436;
+   /* bumped into it leans over, broad side up, and rows itself upright again */c.lie+=((bask&&m.y>-2.2?1:.62*hit)-c.lie)*(1-Math.exp(-dt*(.7+7*hit)));const hi=clamp(1-(t-heard)/2.6,0,1);c.amp+=((bask?.28:.85+near*.3+.3*hit)-c.amp)*(1-Math.exp(-dt*(1+6*hit)));c.q=(c.q+dt*(1.35+near*.9+hi*2.2+4.5*hit))%12.56637061436;
    P[0]=m.x;P[1]=m.y;P[2]=m.z;P[3]=m.pitch*.7;P[4]=m.yaw;P[5]=m.roll+c.lie*1.28+.05*Math.sin(c.q);P[6]=size;h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.lie;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
   h.show();}};}

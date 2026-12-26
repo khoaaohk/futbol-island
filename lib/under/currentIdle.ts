@@ -6,14 +6,14 @@
  */
 export type IdleAct='wave'|'back'|'spin'|'ball'|'point'|'dip';
 /** The sailfish is on its way (another job): its pilot lies back under the glass, legs in the nose, and cannot turn round on the seat. */
-export type IdleWay='swim'|'jet'|'sub'|'manta'|'sailfish';
+export type IdleWay='swim'|'sub'|'manta'|'sailfish';
 /** `k` = how much of it is on you (0..1); the shoulder's or hip's turn (rad, x y z); `b` = elbow or knee; `a` = ankle. */
 export type Limb={k:number;x:number;y:number;z:number;b:number;a:number};
 export type IdlePose={act:IdleAct|'';/** Seconds into it. */t:number;/** Turned round (as yaw), rolled round your long axis, tipped (+ = head down), how upright you are (0 = flat in the water). */turn:number;roll:number;nod:number;up:number;/** In the order of the rig: 0 = its left, 1 = its right. */arms:[Limb,Limb];legs:[Limb,Limb];head:Limb;
  /** The ball: 0 = at your feet .. 1 = on you; where on you: 0 = in one hand .. .5 = on your chest .. 1 = in the other. */ball:number;at:number;/** 0..1: an arm points at the turtle; you look at it. */point:number;look:number;/** The turtle comes beside you. */near:boolean;/** A happy face. */glad:boolean;/** You were called back: you swim again. */leaving:boolean};
 export const IDLE={/** So long you have to be still first (s); between two acts at least, and at most so much more. */after:4,calm:3.2,more:3.4,/** Back to swimming in (s). */back:.25,/** How long each act is (s). */long:{wave:5.6,back:7.8,spin:3.6,ball:7.2,point:6.0,dip:3.2}} as const;
 /** What each way of travelling can do; the first one comes first. */
-export const ACTS:Record<IdleWay,readonly IdleAct[]>={swim:['wave','back','spin','ball','point'],jet:['wave','spin','back','point'],sub:['wave','dip'],manta:['dip','wave'],sailfish:['dip','wave']};
+export const ACTS:Record<IdleWay,readonly IdleAct[]>={swim:['wave','back','spin','ball','point'],sub:['wave','dip'],manta:['dip','wave'],sailfish:['dip','wave']};
 const TAU=Math.PI*2,one=(a:number,b:number,v:number)=>Math.max(0,Math.min(1,(v-a)/(b-a))),/** From rest to rest, soft at both ends. */S=(a:number,b:number,v:number)=>{const t=one(a,b,v);return t*t*t*(t*(t*6-15)+10);},/** There at b, gone again from c to d. */E=(a:number,b:number,c:number,d:number,v:number)=>S(a,b,v)*(1-S(c,d,v)),wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
 /** How you lie on your back: rolled a little towards the lens, across the stream, feet low. */
 export const BACK={roll:-.6,turn:1.15,nod:-.28};
