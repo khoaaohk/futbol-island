@@ -87,7 +87,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
  /** A piece that takes several turns: a little of it each time. */let walk:Generator<void,void>|null=null;
  const STEPS:(()=>void|Promise<void>|Generator<void,void>)[]=[
   ()=>{belly=createBelly(U);belly.size(world.spec.H);scene.add(belly.mesh,belly.skin);gone.push(belly);},
-  ()=>{const c=createClouds(U,tier===2?54:96,tier===2?11:14);scene.add(c.mesh);gone.push(c);},()=>{const d=createDeep(U);scene.add(d.mesh);gone.push(d);},
+  ()=>{const c=createClouds(U,tier===2?54:96,tier===2?8:14);scene.add(c.mesh);gone.push(c);},()=>{const d=createDeep(U);scene.add(d.mesh);gone.push(d);},
   ()=>{fizz=createFizz(U,tier===2?170:360,tier===2?60:120);veil=createVeil(U);overVeil=new T.Mesh(veil.mesh.geometry,veil.mesh.material);overVeil.frustumCulled=false;overVeil.renderOrder=99;overVeil.visible=false;overVeil.name='duck-veil-over';const copy=()=>veil!.copy(renderer);veil.mesh.onAfterRender=overVeil.onAfterRender=copy;scene.add(fizz.points,veil.mesh);world.scene.add(overVeil);gone.push(fizz,veil);},
   ()=>{const g=floorShape(),m=floorPaint(U);ground=new T.Mesh(g,m);ground.frustumCulled=false;ground.name='duck-ground';ground.renderOrder=3;scene.add(ground);gone.push(g,m);},
   ()=>{plain=thingMaterial(U,0);lace=thingMaterial(U,0,{lace:true});gone.push(plain,lace);},()=>{kit('table',5);},()=>{kit('brain',14);},

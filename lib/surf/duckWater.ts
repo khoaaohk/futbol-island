@@ -158,7 +158,7 @@ void main(){if(gl_InstanceID>=${puffs}){float i=float(gl_InstanceID-${puffs})+.5
  fragmentShader:`${WATER}varying vec2 q;varying vec4 vI;varying vec3 vP;uniform sampler2D uFlow;uniform vec3 uFoamC,uShadeC;uniform float uThru;
 void main(){if(vI.x<0.){// a shaft: finer rays inside it that wander sideways
   float e=1.-q.x*q.x,a=e*e*vI.z-.012;if(a<.002)discard;
-  float x=q.x*vI.w,t=q.y;float f=texture2D(uTex,vec2(x*.075+vI.y*5.,uTime*.010+vI.y),1.).g*.62+texture2D(uTex,vec2(x*.21-uTime*.010,vI.y*3.+uTime*.016),1.).g*.38;a=min(.8,1.75*a)*smoothstep(.37,.66,f);/* it takes a share away of what is behind it, or it burns out the bright sand at its foot */gl_FragColor=vec4(vP*a,a*.72);return;}
+  float x=q.x*vI.w,t=q.y;float f=texture2D(uTex,vec2(x*.075+vI.y*5.,uTime*.010+vI.y),1.).g*.62+texture2D(uTex,vec2(x*.21-uTime*.010,vI.y*3.+uTime*.016),1.).g*.38;a=1.75*a/(1.+1.4*a)*smoothstep(.37,.66,f);/* it takes a share away of what is behind it, or it burns out the bright sand at its foot */gl_FragColor=vec4(vP*a,a*.72);return;}
  float r=length(q);if(r>1.)discard;float c=cos(vI.w),s=sin(vI.w);vec2 u=vec2(q.x*c-q.y*s,q.x*s+q.y*c)*.115+vI.yz*vec2(3.7,.05);
  float b=texture2D(uFlow,u,1.).b,b2=texture2D(uFlow,u*2.6+.3,1.).b,lump=b*.62+b2*.38,edge=1.-r+(lump-.52)*(.95+.75*uThru);
  float a=smoothstep(.08,.34,edge)*(1.-smoothstep(.62,.98,r))*vI.x;if(a<.012)discard;
