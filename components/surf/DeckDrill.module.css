@@ -1,0 +1,32 @@
+/* The balance drill on the surf deck: the island's own cream plate and gold buttons (globals.css --btn-*). The plate stands at the top, both thumbs work at the bottom, the person on
+   the board has the middle of the screen. */
+.root{position:fixed;inset:0;z-index:41;overflow:hidden;color:var(--btn-ink,#244d40);font-family:var(--btn-font,Arial,Helvetica,sans-serif);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.top{position:absolute;z-index:2;right:calc(var(--island-hud-edge,18px) + env(safe-area-inset-right,0px));top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px))}
+.top .done.done.done{height:44px!important;min-height:44px!important;font-size:16px;line-height:1;font-weight:800}
+.plate{position:absolute;z-index:1;left:50%;top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px) + 58px);translate:-50% 0;box-sizing:border-box;width:min(380px,calc(100% - 32px));padding:16px 18px 18px;border-radius:22px;background:#fff1d3;text-align:center;pointer-events:none;animation:in .2s ease-out}
+.title{margin:0;font:inherit;font-size:24px;line-height:1.15;font-weight:900;text-wrap:balance}
+.clock{margin:0;font-size:18px;line-height:1;font-weight:700}
+.clock b{font-size:44px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+/* a spirit level: the ball rolls to the low side */
+.glass{position:relative;height:46px;margin:14px 0 12px;border-radius:23px;background:#244d40;overflow:hidden}
+.glass i{position:absolute;top:0;bottom:0;left:50%;width:34%;translate:-50% 0;background:#8fd3a0}
+.glass span{position:absolute;left:0;right:0;top:4px;height:38px;transform:translateX(calc(var(--at,0)*50%))}
+.glass svg{position:absolute;left:50%;top:0;width:38px;height:38px;margin-left:-19px;transform:rotate(calc(var(--at,0)*480deg))}
+.line{margin:0;font-size:17px;line-height:1.35;font-weight:600;text-wrap:balance}
+.coins{display:block;margin-top:8px;font-size:18px;line-height:1.2;font-weight:900}
+.sides{position:absolute;inset:0;display:flex}
+.sides button{flex:1;position:relative;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:none}
+.round{position:absolute;bottom:max(34px,calc(env(safe-area-inset-bottom) + 20px));display:grid;place-items:center;box-sizing:border-box;width:92px;height:92px;border:3px solid var(--btn-rim,#fff2cd);border-radius:50%;background:var(--btn-gold,#e9c16b) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;box-shadow:0 5px 0 var(--btn-gold-edge,#a8863d),0 0 0 4px #fff2cd40;pointer-events:none}
+.left .round{left:max(26px,calc(env(safe-area-inset-left) + 18px))}.right .round{right:max(26px,calc(env(safe-area-inset-right) + 18px))}
+.round svg{width:44px;height:44px}
+.sides button:active .round{translate:0 3px;box-shadow:0 2px 0 var(--btn-gold-edge,#a8863d),0 0 0 4px #fff2cd40}
+.choice{position:absolute;z-index:1;left:0;right:0;bottom:max(46px,calc(env(safe-area-inset-bottom) + 30px));display:flex;justify-content:center;animation:in .2s .25s ease-out backwards}
+.choice button{display:grid;place-items:center;box-sizing:border-box;min-width:190px;height:58px;padding:0 28px;border:3px solid var(--btn-rim,#fff2cd);border-radius:999px;background:var(--btn-gold,#e9c16b) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink,#244d40);box-shadow:0 5px 0 var(--btn-gold-edge,#a8863d),0 0 0 4px #fff2cd40;font:inherit;font-size:18px;line-height:1;font-weight:800;text-align:center;cursor:pointer}
+.choice button:active{translate:0 3px;box-shadow:0 2px 0 var(--btn-gold-edge,#a8863d),0 0 0 4px #fff2cd40}
+.choice button:focus-visible,.top button:focus-visible{outline:3px solid #2a6fdb;outline-offset:3px}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+/* small phones: everything on the plate smaller, so the rider's head stays in view */
+@media (max-height:640px){.plate{padding:10px 16px 12px}.title{font-size:19px}.clock b{font-size:32px}.glass{height:38px;margin:8px 0;border-radius:19px}.glass span{height:30px}.glass svg{width:30px;height:30px;margin-left:-15px}.line{font-size:15px;line-height:1.3}.coins{margin-top:4px;font-size:16px}.round{width:78px;height:78px;bottom:max(20px,env(safe-area-inset-bottom))}.choice{bottom:max(22px,env(safe-area-inset-bottom))}}
+/* a phone on its side: the plate beside Done */
+@media (max-height:480px){.plate{top:calc(var(--island-hud-row-top,16px) + env(safe-area-inset-top,0px));width:min(330px,calc(100% - 240px))}}
+@media (prefers-reduced-motion:reduce){.plate,.choice{animation:none}}
