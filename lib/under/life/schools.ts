@@ -1,7 +1,7 @@
 /** Three that go in company, one program: tuna that never stop, blue tang that play dead when you come close, flying fish that leave the water one after the other and glide.
  *  Football idea, tuna: the whole line runs at one speed; whoever wants the ball is already moving. Blue tang: the dummy; lie still, let them go by, up again. Flying fish: the long
  *  pass over the press: a run-up, out of the crowd, down again where there is room. */
-import {bank,BANK,build,clamp,col,ease,fin,hash,herd,leaf,len,lifeMaterial,loft,once,past,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {bank,BANK,build,clamp,col,ease,fin,hash,herd,leaf,len,lifeMaterial,loft,once,past,wrap,yieldTo,type Life,type LifeOptions,type Patch,type V3} from './kit';
 import {edge,flip} from './parts';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis. */
 const TUNA=[[.606,.003,.005,.005,1,-.010],[.590,.021,.020,.022,1,-.010],[.535,.049,.052,.054,1,-.006],[.440,.078,.092,.092,1,-.002],[.310,.103,.130,.128,1,0],[.140,.115,.148,.144,1,0],[-.040,.108,.138,.134,1,0],[-.200,.083,.106,.104,1,0],[-.340,.050,.066,.066,1,0],[-.450,.024,.034,.034,1,0],[-.520,.018,.015,.015,1,0],[-.560,.005,.018,.018,1,0]] as const;
@@ -86,7 +86,7 @@ const HERE={x:0,y:0,z:0},SPOT={x:0,z:0};
 /** A company on its round: each has its own place in it and its own momentum; they part before you and close again. Tuna put on speed together when the ring reaches them; the tang all lie down on their side and play dead, then pop up again. */
 function band(o:LifeOptions&{range?:number},k:Band):Life{
  const tier=o.tier??0,n=o.n??k.n[tier],at=o.at??[0,-5,0],R=o.range??k.R,size=o.scale??k.size,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*2.3)<.5?1:-1;
- const h=herd({name:k.name,built:once(k.name,k.model),material:look(o,k.skin),n,U:o.U,tier,r:.72*size,from:k.from,to:k.from*1.5,see:k.see}),P=h.P,c0=o.U.uCam.value;
+ const h=herd({name:k.name,built:once(k.name,k.model),material:look(o,k.skin),n,U:o.U,tier,r:.72*size,from:k.from,to:k.from*1.5,see:k.see,/* the school parts before the lens by itself (`fear`): pushed aside once more it would end up in a stone */firm:true}),P=h.P,c0=o.U.uCam.value,small=.8+size*.9;
  // per fish: place x y z, speed x y z, yaw, bend, beat, own place in the company x y z, pitch, how dead it plays, floor: asked at x z, what it heard, own number
  const N=18,F=new Float32Array(n*N);let a=hash(seed)*6.283,dash=0,rest=3,act=-1,was=99;
  for(let i=0;i<n;i++){const j=i*N,b=i*2.39996+seed,y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y),c=Math.cbrt(.30+.70*hash(i*1.3+seed));F[j+9]=Math.cos(b)*r*k.slot[0]*c;F[j+10]=y*k.slot[1]*c;F[j+11]=Math.sin(b)*r*k.slot[2]*c;const X=at[0]+Math.cos(a)*R,Z=at[2]+Math.sin(a)*R*.78;F[j]=X+F[j+9];F[j+2]=Z+F[j+11];F[j+1]=Math.min(-.6,Math.max(at[1]+F[j+10],floor(F[j],F[j+2])+k.low*1.3));F[j+6]=-a+(turn>0?0:Math.PI);F[j+8]=hash(i)*6.28;F[j+14]=1e9;F[j+17]=hash(i*5.1+seed);}
@@ -107,11 +107,11 @@ function band(o:LifeOptions&{range?:number},k:Band):Life{
     let vx=(tx-F[j])*1.1+fx*k.speed*quick,vy=(ty-F[j+1])*1.1,vz=(tz-F[j+2])*1.1+fz*k.speed*quick;const m=lens?clamp(((F[j]-p.x)*lx+(F[j+1]-p.y)*ly+(F[j+2]-p.z)*lz)/l2,0,1):0,dx=F[j]-p.x-lx*m,dy=F[j+1]-p.y-ly*m,dz=F[j+2]-p.z-lz*m,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1,u=clamp((d-k.flee*.4)/(k.flee*.6),0,1),fear=(1-u*u*(3-2*u))*(1-.75*dead);
     if(fear>0){const q=fear*(k.dead?3.4:6)/d;vx+=dx*q;vy+=dy*q*.7;vz+=dz*q;}vx*=1-.92*dead;vz*=1-.92*dead;vy=vy*(1-.9*dead)-.10*dead;
     const lim=k.speed*quick*2+fear*3,v=Math.sqrt(vx*vx+vy*vy+vz*vz);if(v>lim){const q=lim/v;vx*=q;vy*=q;vz*=q;}
-    const e=1-Math.exp(-dt*(2+fear*5));F[j+3]+=(vx-F[j+3])*e;F[j+4]+=(vy-F[j+4])*e;F[j+5]+=(vz-F[j+5])*e;HERE.x=F[j]+F[j+3]*dt;HERE.y=Math.min(-.45,F[j+1]+F[j+4]*dt);HERE.z=F[j+2]+F[j+5]*dt;past(HERE,o.rocks,size*.45,dt);F[j]=HERE.x;F[j+1]=HERE.y;F[j+2]=HERE.z;
+    const e=1-Math.exp(-dt*(2+fear*5));F[j+3]+=(vx-F[j+3])*e;F[j+4]+=(vy-F[j+4])*e;F[j+5]+=(vz-F[j+5])*e;HERE.x=F[j]+F[j+3]*dt;HERE.y=Math.min(-.45,F[j+1]+F[j+4]*dt);HERE.z=F[j+2]+F[j+5]*dt;past(HERE,o.rocks,size*.62,dt*2.5);/* and nobody swims into you */yieldTo(HERE,p,.65+size*.35,dt*2);F[j]=HERE.x;F[j+1]=HERE.y;F[j+2]=HERE.z;
     const bx=F[j]-F[j+14],bz=F[j+2]-F[j+15];if(bx*bx+bz*bz>(F[j+1]-F[j+16]<1?.0036:.03)){F[j+14]=F[j];F[j+15]=F[j+2];F[j+16]=floor(F[j],F[j+2]);}const low=F[j+16]+k.low;if(F[j+1]<low)F[j+1]+=(low-F[j+1])*Math.min(1,dt*9);
     const flat=Math.sqrt(F[j+3]*F[j+3]+F[j+5]*F[j+5]);if(flat>.08&&dead<.5){let g=Math.atan2(F[j+3],F[j+5])-F[j+6];g=(g-6.28318530718*Math.round(g/6.28318530718))*(1-Math.exp(-dt*(3.4+fear*6)));const most=5*dt;g=g>most?most:g<-most?-most:g;F[j+6]+=g;F[j+6]-=6.28318530718*Math.round(F[j+6]/6.28318530718);F[j+7]+=(clamp(g/dt*.45,-1.5,1.5)-F[j+7])*(1-Math.exp(-dt*5));}else F[j+7]*=Math.exp(-dt*4);
     F[j+12]+=(clamp(Math.atan2(F[j+4],Math.max(flat,.35)),-.8,.6)-F[j+12])*(1-Math.exp(-dt*3));F[j+8]=(F[j+8]+dt*(k.beat*(.55+.45*flat/k.speed))*(1-.9*dead))%6.28318530718;}
-   const D=F[j+13];P[0]=F[j];P[1]=F[j+1];P[2]=F[j+2];P[3]=F[j+12]*(1-D);P[4]=F[j+6];P[5]=-F[j+7]*.16+D*(s>.5?1.42:-1.42)+D*.10*Math.sin(t*2.1+i);P[6]=size*(.84+.32*s);h.place(i);const q=i*4;h.iA[q]=F[j+8];h.iA[q+1]=k.amp*(1-.9*D)*(.8+.35*Math.min(1,dash));h.iA[q+2]=F[j+7];h.iA[q+3]=s;}
+   const D=F[j+13];P[0]=F[j];P[1]=F[j+1];P[2]=F[j+2];P[3]=F[j+12]*(1-D);P[4]=F[j+6];P[5]=-F[j+7]*.16+D*(s>.5?1.42:-1.42)+D*.10*Math.sin(t*2.1+i);const gx=F[j]-c0.x,gy=F[j+1]-c0.y,gz=F[j+2]-c0.z,g=Math.sqrt(gx*gx+gy*gy+gz*gz);P[6]=size*(.84+.32*s)*(g<small?.15+.85*ease(small*.35,small*.85,g):1);h.place(i);const q=i*4;h.iA[q]=F[j+8];h.iA[q+1]=k.amp*(1-.9*D)*(.8+.35*Math.min(1,dash));h.iA[q+2]=F[j+7];h.iA[q+3]=s;}
   h.show();}};}
 export const createTuna=(o:LifeOptions&{range?:number}):Life=>band(o,TUNAS);
 export const createBlueTang=(o:LifeOptions&{range?:number}):Life=>band(o,TANGS);
@@ -119,7 +119,7 @@ export const createBlueTang=(o:LifeOptions&{range?:number}):Life=>band(o,TANGS);
 const RUN=1.05,GLIDE=2.5,SINK=1.5;
 export function createFlyingFish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[7,5,3][tier],at=o.at??[0,-1.4,0],R=o.range??13,size=o.scale??.66,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*2.7)<.5?1:-1;
- const h=herd({name:'flying-fish',built:once('flying-fish',flyingFishModel),material:look(o,2),n,U:o.U,tier,r:.75*size,from:6,to:9.5,see:46,air:true}),P=h.P;
+ const h=herd({name:'flying-fish',built:once('flying-fish',flyingFishModel),material:look(o,2),n,U:o.U,floor:o.floor,tier,r:.75*size,from:6,to:9.5,see:46,air:true}),P=h.P;
  // per fish: its place on the round, offset aside, offset in depth, since when it runs up (below 0: waits), beat, wings, where it broke the water x z, how long ago, height, pitch, own number, pushed aside x z, the floor: asked at x z, heard
  const N=17,F=new Float32Array(n*N);let next=2+hash(seed)*4;const a0=hash(seed+3)*6.283;for(let i=0;i<n;i++){const j=i*N;F[j]=a0-turn*((i+1)>>1)*.72/R-turn*i*.12/R;F[j+1]=(i%2?1:-1)*((i+1)>>1)*.62+(hash(i+seed)-.5)*.2;F[j+2]=-.16*(i%3);F[j+3]=-99;F[j+4]=i*1.7;F[j+8]=1;F[j+9]=-1.2;F[j+11]=hash(i*3.7+seed);F[j+14]=1e9;}
  const go_=(late:number)=>{next=11+hash(seed+late)*7;for(let i=0;i<n;i++)F[i*N+3]=-(((i+1)>>1)*.30+i*.06);};

@@ -91,22 +91,22 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'great',pose:POSE
 /** The orca and its calf: a wide calm round in deep open water; once it has seen you it rolls over beside you, white side up. Whales' rules: twenty metres off the Current, never near a beach (castThird.ts). */
 export function createOrca(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[2,2,1][tier],at=o.at??[0,-8,0],size=o.scale??2.6,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*1.9)<.5?1:-1;
- const h=herd({name:'orca',built:once('orca',orcaModel),material:look(o,0),n,U:o.U,tier,r:1.15*size,from:15,to:22}),P=h.P;
+ const h=herd({name:'orca',built:once('orca',orcaModel),material:look(o,0),n,U:o.U,floor:o.floor,tier,r:1.15*size,from:15,to:22}),P=h.P;
  const K:Round={R:o.range??17,speed:1.75,turn,size,low:.62*size,top:1.3,keep:5.4,see:21,rate:.40,lean:.6,wide:1.15*size,ahead:5,over:.55,sway:1.3};
- const all=Array.from({length:n},(_,i)=>({...cruiser(at,K.R,i,hash(seed)*6.283-turn*i*.16,seed+i*2.3,K.low,floor,turn),roll:0,rest:2+i*.9,big:i?.56:1}));let heard=-9;
- return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;for(const c of all)if(c.roll<=0)c.rest=Math.min(c.rest,.2+c.i*.7);},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
+ const all=Array.from({length:n},(_,i)=>({...cruiser(at,K.R,i,hash(seed)*6.283-turn*i*.16,seed+i*2.3,K.low,floor,turn),/* how far it has rolled over, 0..1 (its `roll` is the lean of go()) */over:0,rest:2+i*.9,big:i?.56:1}));let heard=-9;
+ return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;for(const c of all)if(c.over<=0)c.rest=Math.min(c.rest,.2+c.i*.7);},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
   for(let i=0;i<all.length;i++){const c=all[i];
    // the calf keeps to its mother's side
    if(i){const m=all[0],a=m.yaw,X=m.x+Math.cos(a)*1.9*turn-Math.sin(a)*.7,Z=m.z-Math.sin(a)*1.9*turn-Math.cos(a)*.7,e=Math.max(0,len(X-c.x,m.y-.2-c.y,Z-c.z)-.3);TO[0]=X+Math.sin(a)*2.4;TO[1]=Math.min(-1.1,m.y+.25);TO[2]=Z+Math.cos(a)*2.4;TO[3]=K.speed+Math.min(1.2,e*.6);TO[4]=.9;TO[5]=.5;TO[6]=dt;go(c);yieldTo(c,p,2.2,dt);bank(o,c);ashore(c,dt);sound(c,floor,3);if(c.y<c.fy+.9)c.y+=(c.fy+.9-c.y)*(1-Math.exp(-dt*4));if(c.y>-.9)c.y=-.9;c.d=all[0].d;c.look+=(m.look*.6-c.look)*(1-Math.exp(-dt));}
    else cruise(c,K,o,at,p,floor);
-   if(c.roll>0){c.roll+=dt/3.4;if(c.roll>=1){c.roll=0;c.rest=15+hash(t+c.s)*10;}}else if((c.rest-=dt)<0&&(c.d<11||t-heard<6))c.roll=.001;
-   const r=c.roll,go_=r>0?r*r*(3-2*r):0;c.amp+=((.72+.22*Math.sin(t*.21+c.s))*(r>0?.55:1)-c.amp)*(1-Math.exp(-dt*1.5));c.q=(c.q+dt*(i?2.7:1.95))%12.56637061436;
-   P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=c.pitch;P[4]=c.yaw;P[5]=c.roll>0?0:c.roll;P[6]=size*c.big;h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=hash(c.s);h.iB[j]=c.turn;h.iB[j+1]=-c.turn*.45+go_*6.28318530718*turn;h.iB[j+2]=r>0?Math.sin(r*3.14159):0;h.iB[j+3]=c.nod;}
+   if(c.over>0){c.over+=dt/3.4;if(c.over>=1){c.over=0;c.rest=15+hash(t+c.s)*10;}}else if((c.rest-=dt)<0&&(c.d<11||t-heard<6))c.over=.001;
+   const r=c.over,go_=r>0?r*r*(3-2*r):0;c.amp+=((.72+.22*Math.sin(t*.21+c.s))*(r>0?.55:1)-c.amp)*(1-Math.exp(-dt*1.5));c.q=(c.q+dt*(i?2.7:1.95))%12.56637061436;
+   P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=c.pitch;P[4]=c.yaw;P[5]=c.roll*(1-Math.sin(r*3.14159));P[6]=size*c.big;h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=hash(c.s);h.iB[j]=c.turn;h.iB[j+1]=-c.turn*.45+go_*6.28318530718*turn;h.iB[j+2]=r>0?Math.sin(r*3.14159):0;h.iB[j+3]=c.nod;}
   h.show();}};}
 /** The manatee: head down in the grass, chewing; now and then up for air. Come near and it lifts its head, and after a while it lies on its back. */
 export function createManatee(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-4,0],R=o.range??4.5,size=o.scale??1.42,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'manatee',built:once('manatee',manateeModel),material:look(o,1),n,U:o.U,tier,r:1.15*size,from:10,to:16}),P=h.P,wide=.62*size;
+ const h=herd({name:'manatee',built:once('manatee',manateeModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:1.15*size,from:10,to:16}),P=h.P,wide=.62*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*R*.6,at[1],at[2]+Math.sin(a)*R*.6,a),floor,.5*size),tx:at[0],tz:at[2],left:4+hash(seed+i)*5,mood:0,q:i*2,amp:.6,eat:0,look:0,lie:0,flip:0,rest:6,air:22+hash(seed+i*3)*14,s:seed+i*3.1};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;for(const c of all){c.rest=Math.min(c.rest,1.2);c.mood=0;c.left=4;}},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz),near=1-ease(3.4,7,d);sound(m,floor,.8);
@@ -114,7 +114,7 @@ export function createManatee(o:LifeOptions&{range?:number}):Life{
    c.left-=dt;c.air-=dt;if(c.air<-7)c.air=34+hash(t+c.s)*18;const up=c.air<0;if(c.left<0){if(c.mood===0){c.mood=1;c.left=9+hash(t+c.s)*7;}else{c.mood=0;c.left=7;const a=hash(t*1.7+c.s)*6.283,r=R*Math.sqrt(hash(t*2.3+c.s));c.tx=at[0]+Math.cos(a)*r;c.tz=at[2]+Math.sin(a)*r;}}
    const called=t-heard<9,eat=c.mood===1&&!up&&near<.75&&!called&&c.lie<=0;c.eat+=((eat?1:0)-c.eat)*(1-Math.exp(-dt*1.2));let tx=c.tx,tz=c.tz,v=.55;if(called&&d>3.6){tx=p.x;tz=p.z;v=1.1;}else if(len(tx-m.x,tz-m.z)<1.3){if(c.mood===0)c.left=Math.min(c.left,.1);v=.06;}
    if(c.lie>0)v=.05;const low=m.fy+(.40-.03*c.eat)*size,ty=up?-.62:Math.min(-.55,Math.max(low+.04,m.fy+(eat?.42:.80)*size+near*.3));bank(o,m);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*14;tz+=BANK.z*wet*wet*14;}
-   TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=eat?.05:v;TO[4]=.45;TO[5]=.25;TO[6]=dt;go(m);if(eat||c.lie>0||v<.1)m.y+=clamp(ty-m.y,-.35*dt,.35*dt);yieldTo(m,p,1.9,dt);ashore(m,dt);past(m,o.rocks,wide,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));if(m.y>-.5)m.y=-.5;
+   TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=eat?.05:v;TO[4]=.45;TO[5]=.25;TO[6]=dt;go(m);if(eat||c.lie>0||v<.1)m.y+=clamp(ty-m.y,-.35*dt,.35*dt);yieldTo(m,p,1.9,dt);ashore(m,dt);past(m,o.rocks,wide,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));if(m.y<m.fy+.2*size)m.y=m.fy+.2*size;if(m.y>-.5)m.y=-.5;
    // on its back: once you have been beside it a little
    if(c.lie>0){c.lie+=dt/7.5;if(c.lie>=1){c.lie=0;c.rest=16+hash(t+c.s)*10;}}else if(near>.5&&!up&&(c.rest-=dt)<0)c.lie=.001;const k=c.lie,over=k>0?ease(0,.28,k)-ease(.72,1,k):0;
    c.look+=(clamp(wrap(Math.atan2(dx,dz)-m.yaw),-.8,.8)*near*(1-c.eat)-c.look)*(1-Math.exp(-dt*1.6));c.amp+=((eat||c.lie>0?.22:.45+m.speed*.75)-c.amp)*(1-Math.exp(-dt));c.q=(c.q+dt*(1.1+m.speed*1.7))%12.56637061436;
@@ -123,7 +123,7 @@ export function createManatee(o:LifeOptions&{range?:number}):Life{
 /** The sea lion: a playmate. Far off it loops about its bay and goes up for air; near you it goes round you, over and under, and rolls as it goes. */
 export function createSeaLion(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-4,0],R=o.range??8,size=o.scale??1.05,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'sea-lion',built:once('sea-lion',seaLionModel),material:look(o,2),n,U:o.U,tier,r:1.0*size,from:9,to:14}),P=h.P;
+ const h=herd({name:'sea-lion',built:once('sea-lion',seaLionModel),material:look(o,2),n,U:o.U,floor:o.floor,tier,r:1.0*size,from:9,to:14}),P=h.P;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*R,at[1],at[2]+Math.sin(a)*R*.8,-a),floor,.6),a,w:hash(seed+i)<.5?1:-1,q:i*2,amp:.8,look:0,nod:0,roll:0,spin:0,rest:3+i,air:16+hash(seed+i*3)*12,glad:0,s:seed+i*3.3};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;for(const c of all)c.rest=Math.min(c.rest,.3);},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz),hx=p.x-at[0],hz=p.z-at[2],play=(1-ease(9,15,d))*(1-ease(R+8,R+14,len(hx,hz)));sound(m,floor,1.6);
@@ -131,7 +131,7 @@ export function createSeaLion(o:LifeOptions&{range?:number}):Life{
    // round you: a ring that tips over and back, so it comes by before you, over you and below you
    const e=c.a,r=2.9+.5*Math.sin(t*.37+c.s),X=p.x+Math.cos(e)*r,Z=p.z+Math.sin(e)*r,Y=p.y+.2+1.15*Math.sin(e*1.0+t*.21+c.s),x=at[0]+Math.cos(e+c.w*.5)*R,z=at[2]+Math.sin(e+c.w*.5)*R*.8,y=c.air<0?-.62:at[1]+.9*Math.sin(t*.31+c.s);let tx=x+(X-x)*play,tz=z+(Z-z)*play,ty=y+(Y-y)*play;
    if(play>.3){/* always a little ahead of itself on the ring */const g=Math.atan2(m.z-p.z,m.x-p.x)+c.w*.85;tx=p.x+Math.cos(g)*r;tz=p.z+Math.sin(g)*r;c.a=g;}
-   bank(o,m);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*16;tz+=BANK.z*wet*wet*16;}const low=m.fy+.5;ty=Math.min(-.55,Math.max(ty,low+.15));TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=play>.3?3.0+.7*Math.sin(t*.8+c.s):1.9;TO[4]=play>.3?2.3:1.1;TO[5]=.42;TO[6]=dt;go(m);yieldTo(m,p,1.7,dt);ashore(m,dt);past(m,o.rocks,.6,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*5));if(m.y>-.5)m.y=-.5;
+   bank(o,m);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*16;tz+=BANK.z*wet*wet*16;}const low=m.fy+.5;ty=Math.min(-.55,Math.max(ty,low+.15));TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=play>.3?3.0+.7*Math.sin(t*.8+c.s):1.9;TO[4]=play>.3?2.3:1.1;TO[5]=.42;TO[6]=dt;go(m);yieldTo(m,p,1.7,dt);ashore(m,dt);past(m,o.rocks,.7,dt*2.5);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*5));if(m.y<m.fy+.25)m.y=m.fy+.25;if(m.y>-.5)m.y=-.5;
    if(c.spin>0){c.spin+=dt/1.5;if(c.spin>=1){c.spin=0;c.rest=(play>.3?3.2:9)+hash(t+c.s)*4;}}else if((c.rest-=dt)<0)c.spin=.001;const k=c.spin,over=k>0?k*k*(3-2*k)*6.28318530718*c.w:0,see=1-ease(5,10,d),f=1-Math.exp(-dt*4);
    c.look+=(clamp(wrap(Math.atan2(dx,dz)-m.yaw),-1,1)*see-c.look)*f;c.nod+=(clamp(dy/Math.max(d,.6),-.6,.6)*see-c.nod)*f;c.amp+=((.55+m.speed*.16)-c.amp)*(1-Math.exp(-dt*2));c.q=(c.q+dt*(1.9+m.speed*.85))%6.28318530718;
    P[0]=m.x;P[1]=m.y;P[2]=m.z;P[3]=m.pitch;P[4]=m.yaw;P[5]=0;P[6]=size*(1-.12*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn*.55;h.iB[j+1]=-m.turn*.42+over;h.iB[j+2]=k>0?1:c.air<0&&m.y>-1?1:t-heard<2?.8:0;h.iB[j+3]=c.nod;}

@@ -54,7 +54,7 @@ else{float nz=lfN(P.xz*7.),f=lfN(P.xz*26.);vec3 t=mix(top,lt,smoothstep(.45,.85,
  float cov=vA.z*1.35-.45+.55*smoothstep(.25,.95,S.w)*step(part,.5)+(nz-.5)*.7+(f-.5)*.35-(part>.5&&part<1.5?.8:0.)-.6*smoothstep(.13,.05,length(vec2(abs(P.x)-.09,P.z-.19)));float sand=smoothstep(.0,.10,cov)*smoothstep(.0,.25,vA.z)*smoothstep(-.1,.3,M.y);a=mix(a,uSand*(.70+.26*lfN(P.xz*60.)),sand);wet*=1.-sand;rim*=1.-sand;}`;
 export function createEagleRays(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??(tier>1?1:2),at=o.at??[0,-4,0],R=o.range??15,size=o.scale??1.15,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'eagle-ray',built:once('eagle-ray',eagleRayModel),material:lifeMaterial(o.U,{name:'eagle-ray',pose:FLY,paint:EAGLE_PAINT,step:.008}),n,U:o.U,tier,r:1.6*size,from:11,to:17});
+ const h=herd({name:'eagle-ray',built:once('eagle-ray',eagleRayModel),material:lifeMaterial(o.U,{name:'eagle-ray',pose:FLY,paint:EAGLE_PAINT,step:.008}),n,U:o.U,floor:o.floor,tier,r:1.6*size,from:11,to:17});
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed)*6.28-i*.22;return {m:mover(at[0]+Math.cos(a)*R,at[1]-i*.7,at[2]+Math.sin(a)*R*.8,-a),a,q:i*2.3,amp:.8,s:seed+i,look:0,nod:0};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);c.a+=dt*1.5/R;
    let tx=at[0]+Math.cos(c.a+.5)*(R-i*1.6),tz=at[2]+Math.sin(c.a+.5)*(R-i*1.6)*.8,ty=at[1]+1.2*Math.sin(t*.13+i)-i*.6;const mid=1-ease(6,14,d);tx+=dx*mid*.6;tz+=dz*mid*.6;const near=1-ease(1.6,3.2,d);tx-=dx*near*5;tz-=dz*near*5;ty+=near*1.4;

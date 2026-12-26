@@ -16,7 +16,7 @@ import {createField,fieldShapes,thingMaterial} from './field';
 import {distant,Shape,whole} from './shapes';
 import {createSurface} from './surface';
 import {createCast,shoalShapes} from './cast';
-import {bareFloor,stonesNear} from './bareFloor';
+import {bareFloor,hardNear} from './bareFloor';
 import type {CastKind} from './castList';
 import {SPRINGS} from './habitats';
 import {createHalos,createMotes} from './motes';
@@ -133,7 +133,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  let lamp:boolean|null=null,charge=-1,reach=-1,reachDeep=-1,wayWas='swim';const seat=new T.Vector3();
  // ---- The rest of the scene: small parts first, the far ones when their floor is there.
  if(isle)await pause();
- await steps_(shoalShapes(),'shoal shapes');const cast=await part_(()=>createCast({U,tier,floor:bed,here,find:(k,x,z,m)=>field.nearest(kindOf(k),x,z,m),free:(x,z,r)=>bareFloor(field.solids,boxes,bed,x,z,r),stones:()=>field.version,rocks:(x,z,m,low,out)=>stonesNear(field.solids,x,z,m,low,out),changed(){census=true;},shine(id,l){if(l)glows.set('life-'+id,l);else if(!glows.delete('life-'+id))return;relight();},met(kind,x,y,z){motes.puff(x,y,z,U.uTime.value,14,2.2);diver?.cheer();events({met:kind});}}),'cast');const roomAt=(x:number,z:number,r:number)=>{const V=field.solids,ok=(X:number,Z:number)=>{for(let i=0;i<V.length;i+=5){const R=V[i+3]+r;if(!V[i+4]&&Math.abs(V[i]-X)<R&&Math.hypot(V[i]-X,V[i+2]-Z)<R)return false;}return true;};for(let k=0;k<40;k++){const a=k*2.4,q=.75*Math.sqrt(k),X=x+Math.cos(a)*q,Z=z+Math.sin(a)*q;if(ok(X,Z))return{x:X,z:Z};}return{x,z};};scene.add(cast.group);
+ await steps_(shoalShapes(),'shoal shapes');const cast=await part_(()=>createCast({U,tier,floor:bed,here,find:(k,x,z,m)=>field.nearest(kindOf(k),x,z,m),free:(x,z,r)=>bareFloor(field.solids,boxes,bed,x,z,r),stones:()=>field.version,rocks:(x,z,m,low,out)=>hardNear(field.solids,boxes,x,z,m,low,out),changed(){census=true;},shine(id,l){if(l)glows.set('life-'+id,l);else if(!glows.delete('life-'+id))return;relight();},met(kind,x,y,z){motes.puff(x,y,z,U.uTime.value,14,2.2);diver?.cheer();events({met:kind});}}),'cast');const roomAt=(x:number,z:number,r:number)=>{const V=field.solids,ok=(X:number,Z:number)=>{for(let i=0;i<V.length;i+=5){const R=V[i+3]+r;if(!V[i+4]&&Math.abs(V[i]-X)<R&&Math.hypot(V[i]-X,V[i+2]-Z)<R)return false;}return true;};for(let k=0;k<40;k++){const a=k*2.4,q=.75*Math.sqrt(k),X=x+Math.cos(a)*q,Z=z+Math.sin(a)*q;if(ok(X,Z))return{x:X,z:Z};}return{x,z};};scene.add(cast.group);
  // ---- The time of day: it glides from one to the next.
  const hour:HourMix={from:o.hour??'day',to:o.hour??'day',k:1};/** The hour asked for, and how far the light is on its way there: a good three seconds, as on the island. Another wish in between waits for its turn: never a jump. */let asked:Hour=hour.to,turn=1;
  let skin:ReturnType<typeof createDeepSkin>|null=null,diver:Diver|null=null,reefs:ReefLife|null=null;

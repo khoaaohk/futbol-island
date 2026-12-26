@@ -101,7 +101,7 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'still',pose:POSE
 /** The grouper: comes over like a curious dog, stands beside you, changes its shade and has to yawn. */
 export function createGrouper(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-5,0],size=o.scale??1.72,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'grouper',built:once('grouper',grouperModel),material:look(o,0),n:1,U:o.U,tier,r:.75*size,from:9,to:13.5}),P=h.P,K:Stay={R:o.range??3,tall:.8,speed:.95,rate:.75,lean:.3,low:.42*size,top:.8,keep:2.3,see:12,wide:.6*size,ahead:1.6,rest:7,fond:.9},c=idler(at,K.R,seed,K.low,floor);let yawn=0,rest=2.5,shade=.2;
+ const h=herd({name:'grouper',built:once('grouper',grouperModel),material:look(o,0),n:1,U:o.U,floor:o.floor,tier,r:.75*size,from:9,to:13.5}),P=h.P,K:Stay={R:o.range??3,tall:.8,speed:.95,rate:.75,lean:.3,low:.42*size,top:.8,keep:2.3,see:12,wide:.6*size,ahead:1.6,rest:7,fond:.9},c=idler(at,K.R,seed,K.low,floor);let yawn=0,rest=2.5,shade=.2;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(yawn<=0)yawn=.001;rest=6;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;stay(c,K,o,at,p,floor);
   if(yawn>0){yawn+=dt/2.9;if(yawn>=1){yawn=0;rest=8+hash(t)*7;}}else if(c.near>.35&&(rest-=dt)<0)yawn=.001;const y=yawn>0?ease(0,.38,yawn)*(1-ease(.62,1,yawn)):0;shade+=((c.near>.5?.15+.7*(.5+.5*Math.sin(t*.55+c.s)):.15)-shade)*(1-Math.exp(-dt*.9));
   c.amp+=((.30+c.speed*.65)-c.amp)*(1-Math.exp(-dt*1.6));c.q=(c.q+dt*(1.7+c.speed*2.6))%6.28318530718;
@@ -109,7 +109,7 @@ export function createGrouper(o:LifeOptions&{range?:number}):Life{
 /** The boxfish: two or three about one spot; turns once about itself on the spot and blows you a bubble. */
 export function createBoxfish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[2,2,1][tier],at=o.at??[0,-4,0],size=o.scale??.98,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'boxfish',built:once('boxfish',boxfishModel),material:look(o,1),n,U:o.U,tier,r:.42*size,from:5.5,to:8.5,see:36}),P=h.P,K:Stay={R:o.range??1.9,tall:.7,speed:.42,rate:1.7,lean:.1,low:.34*size,top:.6,keep:1.15,see:7,wide:.34*size,ahead:.5,rest:4.5,fond:.75};
+ const h=herd({name:'boxfish',built:once('boxfish',boxfishModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.42*size,from:5.5,to:8.5,see:36}),P=h.P,K:Stay={R:o.range??1.9,tall:.7,speed:.42,rate:1.7,lean:.1,low:.34*size,top:.6,keep:1.15,see:7,wide:.34*size,ahead:.5,rest:4.5,fond:.75};
  const all=Array.from({length:n},(_,i)=>({c:idler([at[0]+(i?Math.cos(i*2.4)*1.2:0),at[1]+i*.25,at[2]+(i?Math.sin(i*2.4)*1.2:0)],K.R,seed+i*3.7,K.low,floor),spin:0,rest:1.5+i*1.1,w:i%2?-1:1,home:[at[0]+(i?Math.cos(i*2.4)*1.1:0),at[1]+i*.25,at[2]+(i?Math.sin(i*2.4)*1.1:0)] as V3}));
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const f of all){if(f.spin<=0)f.rest=.1+hash(f.c.s)*.7;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
   for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+(i?Math.cos(i*2.4)*1.1:0);f.home[1]=at[1]+i*.25;f.home[2]=at[2]+(i?Math.sin(i*2.4)*1.1:0);stay(c,K,o,f.home,p,floor);
@@ -120,7 +120,7 @@ export function createBoxfish(o:LifeOptions&{range?:number}):Life{
 /** The trumpetfish: hangs head down among the corals like one more stalk; then it tips level, is a fish, shoots a little way, and is a stalk again. */
 export function createTrumpetfish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[2,2,1][tier],at=o.at??[0,-4,0],size=o.scale??1.12,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'trumpetfish',built:once('trumpetfish',trumpetfishModel),material:look(o,2),n,U:o.U,tier,r:.72*size,from:7,to:10.5,see:44}),P=h.P,K:Stay={R:o.range??2.4,tall:.5,speed:.16,rate:.7,lean:.1,low:.78*size,top:.75,keep:1.5,see:8,wide:.30*size,ahead:.6,rest:10,fond:0},G:Stay={...K,speed:1.7,rate:1.8,low:.40*size};
+ const h=herd({name:'trumpetfish',built:once('trumpetfish',trumpetfishModel),material:look(o,2),n,U:o.U,floor:o.floor,tier,r:.72*size,from:7,to:10.5,see:44}),P=h.P,K:Stay={R:o.range??2.4,tall:.5,speed:.16,rate:.7,lean:.1,low:.78*size,top:.75,keep:1.5,see:8,wide:.30*size,ahead:.6,rest:10,fond:0},G:Stay={...K,speed:1.7,rate:1.8,low:.40*size};
  const all=Array.from({length:n},(_,i)=>({c:idler([at[0]+i*.8,at[1],at[2]+i*.7],K.R,seed+i*3.1,K.low,floor),flat:0,act:0,rest:3+i*2.3,home:[at[0]+i*.8,at[1],at[2]+i*.7] as V3}));
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const f of all){if(f.act<=0)f.rest=.05+hash(f.c.s)*.6;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
   for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+i*.8;f.home[1]=at[1];f.home[2]=at[2]+i*.7;
@@ -132,7 +132,7 @@ export function createTrumpetfish(o:LifeOptions&{range?:number}):Life{
 /** Two sea dragons, each the other's mirror: they sway like weed, bow to one another and go once about their middle. */
 export function createSeaDragon(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[2,2,1][tier],at=o.at??[0,-4,0],size=o.scale??.95,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'sea-dragon',built:once('sea-dragon',seaDragonModel),material:look(o,3),n,U:o.U,tier,r:.62*size,from:6,to:9,see:36}),P=h.P,K:Stay={R:o.range??1.6,tall:.4,speed:.13,rate:.3,lean:0,low:.42*size,top:.75,keep:1.7,see:7,wide:1.0*size,ahead:.5,rest:12,fond:.25},c=idler(at,K.R,seed,K.low,floor);let a=hash(seed)*6.283,bow=0,rest=2.5,w=1;
+ const h=herd({name:'sea-dragon',built:once('sea-dragon',seaDragonModel),material:look(o,3),n,U:o.U,floor:o.floor,tier,r:.62*size,from:6,to:9,see:36}),P=h.P,K:Stay={R:o.range??1.6,tall:.4,speed:.13,rate:.3,lean:0,low:.42*size,top:.75,keep:1.7,see:7,wide:1.0*size,ahead:.5,rest:12,fond:.25},c=idler(at,K.R,seed,K.low,floor);let a=hash(seed)*6.283,bow=0,rest=2.5,w=1;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(bow<=0)bow=.001;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;stay(c,K,o,at,p,floor);
   if(bow>0){bow+=dt/6;if(bow>=1){bow=0;rest=7+hash(t)*8;w=-w;}}else if(c.near>.3&&(rest-=dt)<0)bow=.001;const nod=bow>0?Math.sin(Math.min(1,bow/.36)*3.14159):0,round=bow>.30?Math.sin((bow-.30)/.70*3.14159):0;a+=dt*w*(.10+.62*round);
   const gap=(n>1?.62:0)*size+.07*Math.sin(t*.5);for(let i=0;i<n;i++){const b=a+i*3.14159,x=c.x+Math.cos(b)*gap,z=c.z+Math.sin(b)*gap;

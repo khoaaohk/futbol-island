@@ -55,7 +55,7 @@ else{// skin: dark plates with pale lines between, big ones on the crown and alo
  wet=.35;}`;
 export function createTurtle(o:LifeOptions&{/** Half size of the round it swims (m). */range?:number;/** Something else moves it (the Current): sets where it is and how it lies, gives its size (1 = its own, below 0 = it swims by itself). */carry?:(i:number,t:number,dt:number,m:Mover)=>number}):Life{
  const n=o.n??1,tier=o.tier??0,at=o.at??[0,-4,0],R=o.range??9,size=o.scale??1.05,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'turtle',built:once('turtle',turtleModel),material:lifeMaterial(o.U,{name:'turtle',pose:POSE,paint:PAINT,step:.006}),n,U:o.U,tier,r:1.1*size});
+ const h=herd({name:'turtle',built:once('turtle',turtleModel),material:lifeMaterial(o.U,{name:'turtle',pose:POSE,paint:PAINT,step:.006}),n,U:o.U,floor:o.floor,tier,r:1.1*size});
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*3)*6.283;return {m:mover(at[0]+Math.cos(a)*R*.8,at[1],at[2]+Math.sin(a)*R*.8,a+Math.PI),a,q:0,amp:1,left:3+i,look:0,nod:0,up:0,wait:0,s:seed+i};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);

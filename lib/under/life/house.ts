@@ -46,7 +46,6 @@ vec3 pose(vec3 p,vec4 s){float A=iA.y,w=iA.w*20.,sx=sign(p.x),in_=iA.z;
   if(s.x>10.5){float u=s.w*s.w;p.x+=u*.050*sin(uTime*2.1+w+sx*1.3);p.y+=u*.045*sin(uTime*2.7+w+sx);p.z+=u*.03*sin(uTime*1.6+w);}
   bool e=s.x>9.5&&s.x<10.5||s.x>1.5&&s.x<2.5;float bob=.006*sin(iA.x*2.)*A;
   if(s.x>.5){if(e){float u=s.x<3.?1.:s.y;p.x+=u*iB.w*.022;p.y+=u*.008*sin(uTime*1.3+w+sx);}
-   // in it goes: legs and claws first, the eyes last and only half
    vec3 c=vec3(0.,.150,-.02);if(e)p+=in_*vec3(sx*.006,-.070,-.106);else p=c+(p-c)*mix(1.,.02,in_*in_*(3.-2.*in_));}
   float a=.05*sin(iA.x)*A;p.xy=vec2(p.x-a*p.y,p.y+a*p.x);p.y+=bob;if(s.x<.5||in_>.01){p=mix(p,turnX(p,vec3(0.,.0,-.02),.33),in_);p.y-=in_*.012;}
  }else{float r=in_;
@@ -57,7 +56,6 @@ vec3 pose(vec3 p,vec4 s){float A=iA.y,w=iA.w*20.,sx=sign(p.x),in_=iA.z;
   else if(s.x>11.5)p.y+=s.w*.02*sin(uTime*3.+w+sx);
   else if(s.x>2.5&&s.x<4.5)p.y+=s.w*(.010*sin(uTime*1.7+w)+.03*r);
   if(s.x>6.5&&s.x<8.5){float o=iB.y*s.w;p.z+=o*.190;p.y+=o*.085;p.x-=sx*o*.050;}
-  // its eyes look each on their own
   if(s.x>9.5&&s.x<10.5||s.x>1.5&&s.x<2.5){float u=s.x<3.?1.:s.y;p.x+=u*(iB.w*.03+.010*sin(uTime*1.7+w+sx*2.));p.z+=u*.014*sin(uTime*1.2+w*2.+sx*1.4);p.y+=u*.008*sin(uTime*2.3+w+sx*3.);}
   p.y+=.007*sin(uTime*1.4+w+p.z*6.)*step(.02,p.y)+.006*A*sin(iA.x*2.+p.z*9.)*step(.05,p.y);
   if(p.z>-.05&&(s.x<4.5||s.x>5.5)){float k=smoothstep(-.05,.18,p.z);p=mix(p,turnX(p,vec3(0.,.09,-.05),-r*.66),k);}

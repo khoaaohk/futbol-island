@@ -58,7 +58,7 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'ink',pose:POSE,p
 /** The cuttlefish: hangs over the sand, turns its face to you and gives way backwards; the bands on its skin run faster the nearer you are. */
 export function createCuttlefish(o:LifeOptions):Life{
  const tier=o.tier??0,n=o.n??[2,1,1][tier],at=o.at??[0,-5,0],size=o.scale??1.6,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'cuttlefish',built:once('cuttlefish',cuttlefishModel),material:look(o,0),n,U:o.U,tier,r:.55*size,from:8,to:12.5,see:46}),P=h.P,wide=.5*size,gap=1.05*size;
+ const h=herd({name:'cuttlefish',built:once('cuttlefish',cuttlefishModel),material:look(o,0),n,U:o.U,floor:o.floor,tier,r:.55*size,from:8,to:12.5,see:46}),P=h.P,wide=.5*size,gap=1.05*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2.7)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*(.5+i),at[1]+i*.2,at[2]+Math.sin(a)*(.5+i),a),floor,.4*size),vx:0,vy:0,vz:0,turn:0,wild:0,up:0,flash:0,q:i*2.2,gx:0,gz:0,next:hash(seed+i)*3,s:seed+i*6.1};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz),near=1-ease(3,7,d),hi=clamp(1-(t-heard)/2.8,0,1);
@@ -73,7 +73,7 @@ export function createCuttlefish(o:LifeOptions):Life{
 /** The nautilus: a push, a glide, a rock; shell first, so it sees where it has been. Near you it drops back with its face to you. */
 export function createNautilus(o:LifeOptions):Life{
  const tier=o.tier??0,n=o.n??[3,2,1][tier],at=o.at??[0,-5,0],size=o.scale??1.9,floor=o.floor??(()=>-1e3),seed=o.seed??1,R=2.6;
- const h=herd({name:'nautilus',built:once('nautilus',nautilusModel),material:look(o,1),n,U:o.U,tier,r:.36*size,from:8,to:12.5,see:46}),P=h.P,wide=.4*size,gap=.95*size;
+ const h=herd({name:'nautilus',built:once('nautilus',nautilusModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.36*size,from:8,to:12.5,see:46}),P=h.P,wide=.4*size,gap=.95*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*1.9)*6.283;return {x:at[0]+Math.cos(a)*(1+i*.7),y:at[1]+(i-1)*.8,z:at[2]+Math.sin(a)*(1+i*.7),yaw:a,vx:0,vy:0,vz:0,rock:0,spin:0,beat:hash(seed+i*4)*2,open:.4,a,s:seed+i*3.9,fx:1e9,fz:0,fy:-1e3};});let heard=-9;for(const c of all){const y=floor(c.x,c.z)+.6*size;if(c.y<y)c.y=Math.min(-1,y);}
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.y,dz=p.z-c.z,d=len(dx,dy,dz),near=1-ease(2.4,5,d),hi=clamp(1-(t-heard)/3,0,1);

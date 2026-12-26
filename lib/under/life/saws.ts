@@ -60,7 +60,7 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'saws',pose:POSE,
 /** The tiger shark: alone, a very wide round; a light runs over its bars when it has seen you or the ring has reached it. */
 export function createTigerShark(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-7,0],size=o.scale??1.72,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*1.9)<.5?1:-1;
- const h=herd({name:'tiger-shark',built:once('tiger-shark',tigerSharkModel),material:look(o,0),n:1,U:o.U,tier,r:1.1*size,from:13,to:19}),P=h.P,K:Round={R:o.range??15,speed:1.3,turn,size,low:.55*size,top:.9,keep:4.6,see:18,rate:.42,lean:.55,wide:1.15*size,ahead:4,over:.5,sway:1},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let run=-1,rest=3;
+ const h=herd({name:'tiger-shark',built:once('tiger-shark',tigerSharkModel),material:look(o,0),n:1,U:o.U,floor:o.floor,tier,r:1.1*size,from:13,to:19}),P=h.P,K:Round={R:o.range??15,speed:1.3,turn,size,low:.55*size,top:.9,keep:4.6,see:18,rate:.42,lean:.55,wide:1.15*size,ahead:4,over:.5,sway:1},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let run=-1,rest=3;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(run<0)run=0;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;cruise(c,K,o,at,p,floor);
   if(run>=0){run+=dt/2.1;if(run>1){run=-1;rest=9+hash(t)*8;}}else if((rest-=dt)<0&&c.d<9)run=0;
   c.amp+=((.60+.28*Math.sin(t*.23+c.s))-c.amp)*(1-Math.exp(-dt*1.2));c.q=(c.q+dt*1.75)%12.56637061436;
@@ -68,7 +68,7 @@ export function createTigerShark(o:LifeOptions&{range?:number}):Life{
 /** The sawfish: low over the sand, the saw going slowly from side to side; the ring makes it lift the saw like a salute. */
 export function createSawfish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-7,0],size=o.scale??1.62,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*1.9)<.5?1:-1;
- const h=herd({name:'sawfish',built:once('sawfish',sawfishModel),material:look(o,1),n:1,U:o.U,tier,r:1.2*size,from:12,to:18}),P=h.P,K:Round={R:o.range??9,speed:.85,turn,size,low:.26*size,top:.9,keep:3.4,see:14,rate:.42,lean:.25,wide:1.1*size,ahead:3,over:.45,sway:.25},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let act=0,rest=3,lift=0,heard=-9,sw=0;
+ const h=herd({name:'sawfish',built:once('sawfish',sawfishModel),material:look(o,1),n:1,U:o.U,floor:o.floor,tier,r:1.2*size,from:12,to:18}),P=h.P,K:Round={R:o.range??9,speed:.85,turn,size,low:.26*size,top:.9,keep:3.4,see:14,rate:.42,lean:.25,wide:1.1*size,ahead:3,over:.45,sway:.25},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let act=0,rest=3,lift=0,heard=-9,sw=0;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;cruise(c,K,o,at,p,floor);
   // quick wide sweeps, now and then, and when you are beside it
   if(act>0){act+=dt/3.2;if(act>1){act=0;rest=7+hash(t)*7;}}else if((rest-=dt)<0)act=.001;const w=act>0?Math.sin(act*3.14159):0,to=.16*Math.sin(t*.8+c.s)+w*.52*Math.sin(act*18.85);sw+=(to-sw)*(1-Math.exp(-dt*8));const up=clamp(1-Math.abs(t-heard-1.6)/1.6,0,1);lift+=(up-lift)*(1-Math.exp(-dt*3));

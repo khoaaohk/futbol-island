@@ -59,7 +59,6 @@ if(uSkin<.5){vec3 red=${col('#d2452c')},deep=${col('#7a1c33')},pale=${col('#ffc0
   if(part<.5){a=mix(a,ink,smoothstep(.014,.0,abs(z+.052))*.75);a=mix(a,pale,smoothstep(.020,.006,abs(z+.018))*.45);a=mix(a,deep,smoothstep(-.29,-.35,z)*.6);}
   else if(part<3.5){a=mix(red,pale,.20+.45*smoothstep(.5,1.,S.w));a*=.82+.25*g;a=mix(a,deep,smoothstep(.10,.0,S.z)*.5);sp=lfDot(P.xz*20.,.14,.6);}
   else if(part<5.5){float i=floor(S.y*.5),u=S.y-2.*i,in_=smoothstep(.27,.38,abs(fract(S.z+.5)-.5)<.0?0.:.5-abs(S.z-.5));a=mix(red,deep,.25+.35*u);a=mix(a,pale,in_*.92);float su=smoothstep(.34,.22,abs(fract(u*(part<4.5?18.:30.))-.5))*smoothstep(.40,.44,.5-abs(S.z-.5));a=mix(a,mix(vec3(1.),pale,.2),su*in_);a=mix(a,deep,su*in_*smoothstep(.17,.10,abs(fract(u*(part<4.5?18.:30.))-.5))*.6);if(part>4.5)a=mix(a,pale,smoothstep(.70,.80,u)*.6);sp=0.;}
-  // small lamps in its skin: a soft wave of light runs along
   float at=mix(1.3,-2.0,run),e=(z-at)*2.6,lit=.16+.10*sin(uTime*1.1+z*4.+vA.w*9.)+1.7*exp(-e*e)*step(0.,run);add=(vec3(.10,.62,.75)*sp*1.3+vec3(.42,.12,.05)*.22)*lit;}
 }else if(uSkin<1.5){vec3 cor=${col('#ff8674')},ros=${col('#d8466a')},cre=${col('#ffe3cb')},ink=${col('#3a1430')};float g=lfN(vec2(S.z*22.,S.y*1.6+3.));wet=.5;rim=.55;
  if(part>1.5&&part<2.5){a=lfEye(S.yz,.0475,${col('#8a4fd0')},cor);wet=1.;rim=0.;}
@@ -74,7 +73,6 @@ if(uSkin<.5){vec3 red=${col('#d2452c')},deep=${col('#7a1c33')},pale=${col('#ffc0
 }else{vec3 si=${col('#dfeaf2')},ste=${col('#7fa0bb')},blu=${col('#1f57c9')},red=${col('#ff2f3c')},ora=${col('#ff7a45')},ink=${col('#101a33')};wet=1.;rim=.6;
  if(part>1.5&&part<2.5){a=lfEye(S.yz,.0450,${col('#ffe27a')},si);wet=1.;rim=0.;}
  else if(part<.5){float h=mix(.034,.185,smoothstep(-3.3,.3,z)),v=y/h;a=mix(si,ste,smoothstep(.35,.95,abs(v))*.65);a*=.90+.16*lfN(vec2(z*26.,y*30.));a=mix(a,vec3(1.),smoothstep(.35,.0,abs(v-.10))*.35);
-  // blue dashes, slanted, and dark dots
   float k=z*7.5+y*2.6,d=abs(fract(k)-.5),on=smoothstep(2.25,2.05,z)*smoothstep(-3.0,-2.4,z);a=mix(a,blu,smoothstep(.15,.09,d+.06*abs(v))*smoothstep(.86,.62,abs(v))*on*.90*step(.18,lfH(vec2(floor(k),3.))));a=mix(a,ink,lfDot(vec2(z*15.,y*17.),.13,.7)*on*.75);
   a=mix(a,blu,smoothstep(2.30,2.52,z)*.30);float q=2.64-z,my=-.010-.28*q+.9*q*q;a=mix(a,ink,lfLine(y,my,.0065)*smoothstep(.125,.105,q)*.9);a=mix(a,ste*.6,smoothstep(.012,.005,abs(z-2.36+1.1*y*y))*smoothstep(.15,.12,abs(y))*.8);
   float at=mix(2.9,-3.8,run),e=(z-at)*1.5;add=vec3(.12,.55,.95)*(.10+smoothstep(.15,.09,d))*exp(-e*e)*step(0.,run)*1.1+a*.06;
@@ -84,7 +82,7 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'deep',pose:POSE,
 /** The giant squid: alone in the deep, a slow round, mantle first; it opens its ten arms like a flower and a wave of small lamps runs through it. */
 export function createGiantSquid(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-40,0],size=o.scale??1.95,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*1.9)<.5?1:-1;
- const h=herd({name:'giant-squid',built:once('giant-squid',giantSquidModel),material:look(o,0),n:1,U:o.U,tier,r:1.5*size,from:15,to:22}),P=h.P,K:Round={R:o.range??10,speed:.85,turn,size,low:.75*size,top:9,keep:5.2,see:19,rate:.30,lean:.25,wide:1.2*size,ahead:4,over:.45,sway:.9},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let open=0,rest=3,run=-1;
+ const h=herd({name:'giant-squid',built:once('giant-squid',giantSquidModel),material:look(o,0),n:1,U:o.U,floor:o.floor,tier,r:1.5*size,from:15,to:22}),P=h.P,K:Round={R:o.range??10,speed:.85,turn,size,low:.75*size,top:9,keep:5.2,see:19,rate:.30,lean:.25,wide:1.2*size,ahead:4,over:.45,sway:.9},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let open=0,rest=3,run=-1;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(open<=0){open=.001;run=0;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;cruise(c,K,o,at,p,floor);
   if(open>0){open+=dt/6.4;if(open>=1){open=0;rest=8+hash(t)*8;}}else if(c.d<12&&(rest-=dt)<0){open=.001;run=0;}if(run>=0){run+=dt/2.8;if(run>1)run=-1;}const w=open>0?ease(0,.34,open)*(1-ease(.62,1,open)):0;
   c.amp+=((.75-.35*w)-c.amp)*(1-Math.exp(-dt));c.q=(c.q+dt*1.7)%6.28318530718;P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=c.pitch*.7+.05*Math.sin(t*.5);P[4]=c.yaw;P[5]=c.roll*.4+.05*Math.sin(t*.43);P[6]=size;h.place(0);
@@ -92,7 +90,7 @@ export function createGiantSquid(o:LifeOptions&{range?:number}):Life{
 /** Dumbos: two over the sea bed, up and down on their ears; near you, or when the ring comes, one flaps faster, rises and turns once about itself with its skirt spread. */
 export function createDumbo(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[2,2,1][tier],at=o.at??[0,-34,0],size=o.scale??1.15,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'dumbo',built:once('dumbo',dumboModel),material:look(o,1),n,U:o.U,tier,r:.5*size,from:7,to:10.5,see:40}),P=h.P,K:Stay={R:o.range??2.2,tall:1,speed:.40,rate:1.1,lean:.1,low:.55*size,top:3,keep:1.6,see:9,wide:.45*size,ahead:.6,rest:6,fond:.7};
+ const h=herd({name:'dumbo',built:once('dumbo',dumboModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.5*size,from:7,to:10.5,see:40}),P=h.P,K:Stay={R:o.range??2.2,tall:1,speed:.40,rate:1.1,lean:.1,low:.55*size,top:3,keep:1.6,see:9,wide:.45*size,ahead:.6,rest:6,fond:.7};
  const all=Array.from({length:n},(_,i)=>({c:idler([at[0]+i*1.3,at[1]+i*.4,at[2]+i*1.1],K.R,seed+i*3.3,K.low,floor),up:0,rest:1.5+i*1.7,w:i%2?-1:1,home:[at[0]+i*1.3,at[1]+i*.4,at[2]+i*1.1] as V3}));
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const f of all)if(f.up<=0)f.rest=.1+hash(f.c.s)*.8;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
   for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+i*1.3;f.home[1]=at[1]+i*.4;f.home[2]=at[2]+i*1.1;stay(c,K,o,f.home,p,floor);
@@ -103,7 +101,7 @@ export function createDumbo(o:LifeOptions&{range?:number}):Life{
 /** The oarfish: stands upright in the deep, head up; only the red seam of its back works. When it has seen you the crown spreads and a blue light runs down its whole length. */
 export function createOarfish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-36,0],size=o.scale??1,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'oarfish',built:once('oarfish',oarfishModel),material:look(o,2),n:1,U:o.U,tier,r:2.6*size,from:13,to:19}),P=h.P,K:Stay={R:o.range??3.2,tall:1.2,speed:.22,rate:.28,lean:0,low:3.75*size,top:6,keep:2.4,see:14,wide:.8*size,ahead:.5,rest:11,fond:0},c=idler(at,K.R,seed,K.low,floor);let act=0,rest=2.5,run=-1;
+ const h=herd({name:'oarfish',built:once('oarfish',oarfishModel),material:look(o,2),n:1,U:o.U,floor:o.floor,tier,r:2.6*size,from:13,to:19}),P=h.P,K:Stay={R:o.range??3.2,tall:1.2,speed:.22,rate:.28,lean:0,low:3.75*size,top:6,keep:2.4,see:14,wide:.8*size,ahead:.5,rest:11,fond:0},c=idler(at,K.R,seed,K.low,floor);let act=0,rest=2.5,run=-1;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(act<=0){act=.001;run=0;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;stay(c,K,o,at,p,floor);
   if(act>0){act+=dt/5.2;if(act>=1){act=0;rest=7+hash(t)*8;}}else if(c.near>.25&&(rest-=dt)<0){act=.001;run=0;}if(run>=0){run+=dt/2.6;if(run>1)run=-1;}const w=act>0?ease(0,.22,act)*(1-ease(.72,1,act)):0;
   c.amp+=((.62+.2*Math.sin(t*.2+c.s)+.35*w)-c.amp)*(1-Math.exp(-dt));c.q=(c.q+dt*1.15)%62.8318530718;P[0]=c.x;P[1]=c.y+.10*Math.sin(t*.4+c.s);P[2]=c.z;P[3]=1.5+.07*Math.sin(t*.33+c.s);P[4]=c.yaw+.9;P[5]=0;P[6]=size;h.place(0);

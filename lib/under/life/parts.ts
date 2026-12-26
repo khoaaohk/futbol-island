@@ -18,7 +18,7 @@ export function cruise(c:Cruiser,k:Round,o:LifeOptions,at:V3,p:Who,floor:(x:numb
  const r=k.R*(1-n_)+Math.max(k.keep*2.1,k.R*.6)*n_-c.i*1.4,cx=at[0]+(p.x-at[0])*n_,cz=at[2]+(p.z-at[2])*n_;c.a+=k.turn*dt*k.speed/Math.max(4,k.R);const a=c.a+k.turn*.55;let tx=cx+Math.cos(a)*r,tz=cz+Math.sin(a)*r*.82,ty=at[1]+k.sway*Math.sin(t*.12+c.s)-c.i*.6;
  const shy=1-ease(k.keep*.6,k.keep*1.5,d);if(shy>0){const w=shy*6/Math.max(d,.4);tx-=dx*w;tz-=dz*w;ty-=dy*shy*.3;}
  bank(o,c);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*24;tz+=BANK.z*wet*wet*24;}sound(c,floor,k.ahead);const low=c.fy+k.low;ty=Math.min(-k.top,Math.max(ty,low+.25));
- TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=k.speed*(1+.5*shy);TO[4]=k.rate;TO[5]=k.lean;TO[6]=dt;go(c);yieldTo(c,p,k.keep*.62,dt);ashore(c,dt);past(c,o.rocks,k.wide,dt);if(c.y<low)c.y+=(low-c.y)*(1-Math.exp(-dt*3));if(c.y>-k.top)c.y=-k.top;
+ TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=k.speed*(1+.5*shy);TO[4]=k.rate;TO[5]=k.lean;TO[6]=dt;go(c);yieldTo(c,p,k.keep*.62,dt);ashore(c,dt);past(c,o.rocks,k.wide,dt);if(c.y<low)c.y+=(low-c.y)*(1-Math.exp(-dt*3));/* along a wall it has to rise as fast as the wall does */if(c.y<c.fy+k.low*.5)c.y=c.fy+k.low*.5;if(c.y>-k.top)c.y=-k.top;
  const see=1-ease(k.see*.35,k.see*.75,d),e=1-Math.exp(-dt*1.6);c.look+=(clamp(wrap(Math.atan2(dx,dz)-c.yaw),-.7,.7)*see-c.look)*e;c.nod+=(clamp(dy/Math.max(d,.5),-.5,.5)*see*.7-c.nod)*e;}
 /** One who stays about its spot: goes slowly from place to place, stands, looks; the curious come over. */
 export type Idler=Mover&{tx:number;ty:number;tz:number;left:number;q:number;amp:number;look:number;nod:number;s:number;near:number;d:number;/** Metres still to go. */far:number};
@@ -33,7 +33,7 @@ export function stay(c:Idler,k:Stay,o:LifeOptions,at:V3,p:Who,floor:(x:number,z:
  const shy=1-ease(k.keep*.55,k.keep,d);if(shy>0){const w=shy*3/Math.max(d,.3);tx-=dx*w;tz-=dz*w;ty-=dy*shy*.4;}
  bank(o,c);const wet=BANK.wet;if(wet>0){tx+=BANK.x*wet*wet*14;tz+=BANK.z*wet*wet*14;}sound(c,floor,k.ahead);const low=c.fy+k.low;ty=Math.min(-k.top,Math.max(ty,low+.08));
  const X=tx-c.x,Z=tz-c.z,l=Math.sqrt(X*X+Z*Z);c.far=l;let v=l<.3?0:k.speed*Math.min(1,l*.8)*(1+shy);if(v===0&&c.near>.2){tx=p.x;tz=p.z;}else if(v===0){tx=c.x+Math.sin(c.yaw)*2;tz=c.z+Math.cos(c.yaw)*2;}
- TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=v<.02?.02:v;TO[4]=k.rate;TO[5]=k.lean;TO[6]=dt;go(c);const up=ty-c.y,most=k.speed*.5*dt;c.y+=up>most?most:up<-most?-most:up;yieldTo(c,p,k.keep*.6,dt);ashore(c,dt);past(c,o.rocks,k.wide,dt);if(c.y<low)c.y+=(low-c.y)*(1-Math.exp(-dt*4));if(c.y>-k.top)c.y=-k.top;
+ TO[0]=tx;TO[1]=ty;TO[2]=tz;TO[3]=v<.02?.02:v;TO[4]=k.rate;TO[5]=k.lean;TO[6]=dt;go(c);const up=ty-c.y,most=k.speed*.5*dt;c.y+=up>most?most:up<-most?-most:up;yieldTo(c,p,k.keep*.6,dt);ashore(c,dt);past(c,o.rocks,k.wide,dt);if(c.y<low)c.y+=(low-c.y)*(1-Math.exp(-dt*4));if(c.y<c.fy+k.low*.5)c.y=c.fy+k.low*.5;if(c.y>-k.top)c.y=-k.top;
  const e=1-Math.exp(-dt*2);c.look+=(clamp(wrap(Math.atan2(dx,dz)-c.yaw),-.8,.8)*c.near-c.look)*e;c.nod+=(clamp(dy/Math.max(d,.5),-.5,.5)*c.near-c.nod)*e;}
 /** A row of points as a fin's edge: from z0 to z1, height by a rule. */
 export const edge=(n:number,f:(u:number,i:number)=>V3):V3[]=>Array.from({length:n+1},(_,i)=>f(i/n,i));
