@@ -19,7 +19,7 @@ export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** A 
 attribute vec3 color,aP;attribute vec4 aM;
 ${o.one?'uniform vec3 uA,uB;':'attribute vec4 iP,iR,iA,iB;uniform float uReach;'+(lies?'attribute vec4 aQ,aT,aK;attribute vec2 aU;uniform float uFine;':'')}
 uniform float uTime,uPush;uniform vec3 uDiver;varying vec3 vP,vN,vC,vT;varying vec4 vS;
-${o.bare?'uniform vec3 uCam;':o.one?LIGHT_CORNER:plantCorner(rays)}void main(){
+${o.bare?'uniform vec3 uCam;uniform float uSight;':o.one?LIGHT_CORNER:plantCorner(rays)}void main(){
  vec3 p=position,n=normal;${lies?'vec3 own=color;vec2 pat=aP.xy;vec4 m=aM;':''}
  ${o.one?'vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;vec3 cA=uA,cB=uB;':`
  /* nothing is seen to arrive: over the last third of its range (iA.w, in half metres) it grows out of the haze, by its distance in this very picture */vec3 cA=iA.rgb,cB=iB.rgb;vec4 I=iP;{float e=(iA.w>.999?uSight*(1.+.5*smoothstep(.85,1.,uReach)):iA.w*127.5)*uReach;I.w*=1.-smoothstep(e*.70,e,distance(iP.xyz,uCam));}
