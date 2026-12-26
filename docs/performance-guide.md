@@ -8551,3 +8551,13 @@ Owner's wish: more creatures for the sea book. Football purpose (AGENTS.md): eve
 - **Checks:** `tests/walls.cjs` (the marks never meet each other, every building and every tree has them, off = as before, sums a pixel, blossom stays pink, no wall runs past its own top; each check is proven to bite).
 - **Not known:** no iPhone was measured. Nothing is said about heat or battery.
 - **Still flat:** roads, paths and plaza stone are khaki brown by day next to the clean walls; tree trunks are one brown; market stalls and wood are untouched.
+
+## Under the sea: in and out of the Current in one movement, small acts while it carries you (Dec 26 2026, branch `flow-smooth`, not deployed)
+- **One value.** `grip` (`currentRide.ts`) goes from 0 to 1 and back with an easing whose PUSH also starts at nothing (`swell`, three poles). Your speed, the turn of your body, the lens (`currentEye.ts`), its width, the wall (`current.ts`) and the bubbles follow it. A plain easing (`x += (to-x)*k`) starts at full speed: that was the kick at every join.
+- **What the ride takes over** is measured, not assumed: your real speed of the last picture and how it was changing, seen along the stream. What is left when it hands you back goes on as the water's drift and runs out.
+- **Corners you do not see but feel.** The ring's way and width were read between two points: a corner every 3 m shook the lens. Now four points (Catmull-Rom); the nearest point is exact in a bend.
+- **`tests/under-flow.cjs`** runs the real vehicles, lens and Current picture by picture (60 and 30 a second) and measures every step: push, lens, turn, width, wall, six ways in and out, four views, phone and desktop, less motion, any speed up to 22 m/s. `node tests/under-flow.cjs table` prints the numbers, `UNDER_BASE=<folder>` measures older code: 9 of its first 10 checks fail on the code before.
+- **Cheaper, not dearer.** The streaks are gone; fish, bubbles and torn water are one draw of 3,196 triangles (4,750 before). The specks of the water (`motes.ts`) run with the stream by one uniform.
+- **Idle acts** (`currentIdle.ts`, in the Current's own later chunk): pure numbers, one object that is written over, no extra draw; the diver only bends joints it already has. They never touch where you are: `tests/under-idle.cjs` compares the ride with and without them to the last digit.
+- **Processor** (plain Node, the Current's own three calls): riding 4.7 to 6.2 -> 6.5 to 6.7 microseconds a picture, beside the tube 4 to 5 -> 18, far off 3 -> 4.
+- **Not known:** no iPhone was measured. Nothing is said about heat or battery.
