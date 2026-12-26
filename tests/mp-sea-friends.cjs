@@ -23,11 +23,12 @@ const FAULTS={
   'the client holds itself to the old speeds':['lib/multiplayer/presence.ts',"sea && out[6] === Zone.Sea ? SEA_SPEED_MS : 0","0"],
   'the client sends wide spots to an old relay':['lib/multiplayer/presence.ts',"const B = sea ? WORLD_BOUNDS : OLD_BOUNDS","const B = WORLD_BOUNDS"],
   'the client stays in the old box on a new relay':['lib/multiplayer/presence.ts',"const B = sea ? WORLD_BOUNDS : OLD_BOUNDS","const B = OLD_BOUNDS"],
+  'the last relay\'s offer still counts on the next one':['lib/multiplayer/connection.ts',"caps = 0; capsHi = 0; capsX = 0; lastAct = 0;","caps = 0; capsHi = 0; lastAct = 0;"],
   'only the last S.CapsX counts':['lib/multiplayer/connection.ts',"capsX |= m[1] & CAPS_X_ALL;","capsX = m[1] & CAPS_X_ALL;"],
   'a ping goes wide to an old relay':['lib/multiplayer/connection.ts',"const B = caps & Cap.Sea ? WORLD_BOUNDS : OLD_BOUNDS;","const B = WORLD_BOUNDS;"],
   'the island draws a deep friend at the bottom':['lib/multiplayer/townBridge.ts',"if (b[6] === Zone.Sea && b[1] < SEA_DEEP_Y) { b = b.slice() as PoseBody; b[1] = SEA_TOP_Y; }",""],
   'a door gets the depth of the dive before it':['lib/multiplayer/presence.ts',"y = Math.max(y, -2); }","}"],
-  'the sea reports nobody':['lib/under/isleRoom.ts',"friends?.sample();}","}"],
+  'the sea reports nobody':['lib/under/isleRoom.ts',"friends?.sample();",""],
   'the depth goes to a relay that does not know the sea':['lib/under/isleRoom.ts',"friends&&friends.caps&Cap.Sea?Math.min(0,S.y):0","Math.min(0,S.y)"],
   'the depth stays behind when the sea is thrown away':['lib/under/isleRoom.ts',"if(body)body.position.y=SEA_LEVEL-1;}if(inside||css)","}if(inside||css)"],
   'nobody reports the swimmer while the island sleeps':['lib/multiplayer/connection.ts',"sample() { beforeBeat?.(); },","sample() {},"],
@@ -41,7 +42,7 @@ const fault=process.env.MP_SEA_FAULT?FAULTS[process.env.MP_SEA_FAULT]:null;
 
 // ---------------------------------------------------------------- two versions of the code
 const git=(...a)=>execFileSync('git',a,{cwd:ROOT,encoding:'utf8',maxBuffer:64<<20});
-const oldFiles=new Set(git('ls-tree','-r','--name-only',OLD,'--','lib','multiplayer').split('\n')),code=new Map();
+const oldFiles=new Set((()=>{try{return git('ls-tree','-r','--name-only',OLD,'--','lib','multiplayer');}catch(e){throw Error(`this test reads the released code from git: commit ${OLD} is not here (a shallow checkout? git fetch --unshallow)`);}})().split('\n')),code=new Map();
 const has=(rev,f)=>rev?oldFiles.has(f):fs.existsSync(path.join(ROOT,f))&&fs.statSync(path.join(ROOT,f)).isFile();
 function compiled(rev,f){const key=(rev||'')+':'+f;let fn=code.get(key);if(fn)return fn;
   let src=rev?git('show',rev+':'+f):fs.readFileSync(path.join(ROOT,f),'utf8');
@@ -83,8 +84,8 @@ function isle(rev){const f='lib/under/isleRoom.ts',key=(rev||'')+'#'+f;let fn=co
     +'return{below,thrown(){const inside=true;'+(/if\(inside\)\{[^}]*\}/.exec(cut('function dispose(){','onGone();}'))?.[0]??'')+'}};};';
   fn=vm.runInThisContext('(function(exports){'+ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText+'\n})');code.set(key,fn);return fn;}
 /** A player: that version's connection and island bridge. `me` is what the island knows of them (metres). */
-function player(v,R,nick){const e=ear(v,text=>ws&&ws.onmessage&&ws.onmessage({data:text}));let ws=null,drawn=new Map(),first=true;
-  class WS{constructor(){this.readyState=0;ws=this;}send(text){R.take(e,text);}close(){this.readyState=3;}}
+function player(v,R,nick){const e=ear(v,text=>ws&&ws.onmessage&&ws.onmessage({data:text}));let ws=null,drawn=new Map(),again=false;
+  class WS{constructor(){this.readyState=0;ws=this;if(again)G.setTimeout(()=>{this.readyState=1;R.core.connect(e);this.onopen&&this.onopen();},5);}send(text){R.take(e,text);}close(){this.readyState=3;}}
   const avatars=new Proxy({root:{visible:true,add(){}},labels:{},riders:{n:0},update(_dt,poses){drawn=poses;}},{get:(o,k)=>k in o?o[k]:k==='fading'?false:()=>false});
   const L=tree(REV[v],{WebSocket:WS},{'lib/graphics/remoteAvatars.ts':{createRemoteAvatars:()=>avatars,remoteCap:()=>8}});
   const bridge=L('lib/multiplayer/townBridge.ts'),conn=L('lib/multiplayer/roomParty.ts').partyConnection(),P=proto[v];
@@ -94,9 +95,11 @@ function player(v,R,nick){const e=ear(v,text=>ws&&ws.onmessage&&ws.onmessage({da
   // Below water the island's loop sleeps and the sea moves its swimmer (the same objects: Town hands isle.ts location, velocity and the figure).
   const sea={at:{set x(q){me.x=q;},set z(q){me.z=q;}},prev:{},seen:{},v:{set x(q){me.vx=q;},set z(q){me.vz=q;}}},body={position:{set(_x,y){me.y=y;},set y(q){me.y=q;}},rotation:{set y(q){me.yaw=q;}},updateMatrixWorld(){}},m={exports:{}};
   isle(REV[v])(m.exports);const world={state:{get x(){return me.sea.x;},get y(){return me.sea.y;},get z(){return me.sea.z;},get vx(){return me.sea.vx;},get vz(){return me.sea.vz;},yaw:0}},under=m.exports.isle({sea,body,world,friends:conn,Cap,ORIGIN:{x:0,z:0},SEA_LEVEL:-.43});
-  const A={v,e,conn,run,me,L,under,get id(){return conn.partyId??run.you;},get drawn(){return drawn;},sees:B=>{const p=drawn.get(B.id);return p?{x:p.x,y:p.y,z:p.z,zone:p.zone,mode:p.mode,speed:p.speed}:null;},
+  const A={v,e,conn,run,me,L,under,get R(){return R;},get id(){return conn.partyId??run.you;},get drawn(){return drawn;},sees:B=>{const p=drawn.get(B.id);return p?{x:p.x,y:p.y,z:p.z,zone:p.zone,mode:p.mode,speed:p.speed}:null;},
     /** One picture: the island's, or below water the sea's. */
-    frame(dt){if(!me.sea)return run.update(dt,ms,camera);me.swim=true;me.ride='walk';under.below(dt);}};
+    frame(dt){if(!me.sea)return run.update(dt,ms,camera);me.swim=true;me.ride='walk';under.below(dt);},
+    /** The relay is replaced under the open page: the socket drops, the connection finds its way back by itself. */
+    swap(Q){R=Q;again=true;e.unread.length=0;ws.readyState=3;ws.onclose&&ws.onclose({code:1006});}};
   conn.join('K7MQ4R',{look:LOOK,nick});ws.readyState=1;R.core.connect(e);ws.onopen&&ws.onopen();assert.equal(conn.status,'live',nick+' is in');return A;}
 /** `sec` seconds of play at 50 pictures a second. */
 function play(R,players,sec,each){const end=ms+sec*1000;while(ms<end){ms+=20;for(let i=0;i<timers.length;i++)if(timers[i].at<=ms){const q=timers.splice(i,1)[0];i=-1;q.fn();}
@@ -154,6 +157,13 @@ t('up again and home: no trace of the depth is left, on any pair',()=>{
     M.me.sea=null;M.me.x=-250;M.me.z=20;M.me.y=.2;M.me.swim=false;M.me.vx=M.me.vz=0;play(R,[V,M],8);near(V.sees(M),{x:-250,z:20},.2,'on the beach');assert.ok(Math.abs(V.sees(M).y-.2)<.06);assert.notEqual(V.sees(M).zone,Zone.Sea);heardAll(V.e,vw,R);}
 });
 
+t('the relay is replaced under open pages (a deploy, a roll-back, a deploy again): all come back by themselves, each time in the box that relay takes',()=>{
+  ms+=10000;const V=player('new',relay('old'),'Vera'),M=player('new',V.R,'Milo'),N=player('old',V.R,'Nora'),all=[V,M,N];M.me.sea={x:1240,y:DEEP,z:-700,vx:0,vz:0};play(V.R,all,12);near(V.sees(M),hold(M.me.sea),.2,'before');
+  for(const v of ['new','old','new']){const Q=relay(v);for(const p of all)p.swap(Q);play(Q,all,25);
+    for(const p of all){assert.equal(p.conn.status,'live');heardAll(p.e,p.v,Q);assert.equal(Q.member(p.id).bad,0);assert.equal(p.conn.caps&131072,v==='new'&&p.v==='new'?131072:0,`${p.v} client, now on a ${v} relay`);}
+    near(V.sees(M),v==='new'?M.me.sea:hold(M.me.sea),.2,'a new client, now on a '+v+' relay');near(N.sees(M),hold(M.me.sea),.2,'an old one');}
+});
+
 // ---------------------------------------------------------------- rooms and divers
 const ROOMS=[5,6,7,8,32,41,42,43,44,45,46,47];
 t('a diver is never read as in a room, a friend in a room never as a diver: by either version, as it is or held for an old client',()=>{
@@ -200,6 +210,12 @@ t('the public island: two strangers out in a far corner see each other; an old t
   steps(R,6);assert.ok(cells(shore).some(c=>c[0]===cell(-860,0)[0]&&c[1]===-28),'a new map shows the true cells: '+JSON.stringify(cells(shore)));assert.ok(!PO.parseServer(JSON.stringify([S.Map,cells(shore)])),'(which an old client could not read)');
   assert.equal(cells(old).reduce((n,c)=>n+c[2],0),4,'the old map counts everybody too, the far ones at its border: '+JSON.stringify(cells(old)));assert.ok(cells(old).some(c=>c[0]===-20&&c[1]===-24));
   for(const x of [a,b,far,old,shore])heardAll(x.e,x.v,R);
+});
+t('the tail of a motion (lean, stride) goes with the true spot only: never with one held at the border, where it would swim on the spot',()=>{
+  ms+=10000;const R=relay('new'),far=bare('new',R),by=bare('new',R),n=bare('new',R),old=bare('old',R),tail=PN.encodeExt({yaw:1,pitch:.2,vx:20,vy:-3,vz:5,gait:2,act:0,actT:0,actF:0},new Array(PN.POSE_EXT_LEN).fill(0));
+  const tails=(x,id)=>x.of(S.Live).filter(m=>{const e=m[4]??[];for(let i=0;i<e.length;i+=1+PN.POSE_EXT_LEN)if(e[i]===id)return true;return false;}).length,row=(x,id)=>x.of(S.Live).filter(m=>{for(let i=0;i<m[2].length;i+=10)if(m[2][i]===id)return true;return false;}).length;
+  n.pose(at(-505,300));old.pose(at(-495,300));for(let k=0;k<20;k++){far.say([C.Pose,++far.seq,...at(-510-k*.5,300,-200,Mode.Swim,Zone.Sea,k?0:1),...tail]);by.say([C.Pose,++by.seq,...at(-490+k*.1,300+k*.3,-14,Mode.Swim,Zone.Sea,k?0:1),...tail]);steps(R,.2);}
+  assert.ok(row(old,far.id)>3&&row(old,by.id)>10,'the old client hears of both');assert.ok(tails(old,by.id)>10,'with the tail inside its box');assert.equal(tails(old,far.id),0,'without it beyond');assert.ok(tails(n,far.id)>10&&tails(n,by.id)>10,'a new client gets both');heardAll(old.e,'old',R);heardAll(n.e,'new',R);
 });
 t('pings and balls from far out: true for new clients, on the old border for old ones, and from a new client to an old relay',()=>{
   ms+=10000;const R=relay('new'),a=bare('new',R),n=bare('new',R),old=bare('old',R);for(const [x,i] of [[a,0],[n,1],[old,2]])x.pose(at(i*2,0,0,Mode.Walk,Zone.Main));steps(R,1);
