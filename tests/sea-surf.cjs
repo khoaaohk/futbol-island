@@ -37,6 +37,8 @@ ok('the swell (seaSwell.ts): flat near a shore, at its rim, round boats and the 
  const sw=S.createSeaSwell({ocean,water,surf,coords:X.swellVert(),distance:(x,z)=>-240-z,pixels:px,phone:true}),cam=new T.PerspectiveCamera(),clock={t:performance.now()},r=()=>{const w=performance.now;performance.now=()=>clock.t+=200;try{for(let i=0;i<40;i++)sw.mesh.onBeforeRender(null,null,cam);}finally{performance.now=w;}};
  cam.position.set(80,3,-360);cam.lookAt(80,0,-420);cam.updateMatrixWorld(true);r();let top=0;for(let i=0;i<4000;i++)top=Math.max(top,sw.height(40+i%80,-330-(i/80|0)));assert(top>.4&&top<1.8,'top '+top);
  for(let i=0;i<200;i++){assert.equal(sw.height(i,-255),0);assert.equal(sw.height(80+(i%10)-5,-441),0);assert.equal(sw.height(300+i,-400),0);}
+ // the way out from the deck (Dec 26 2026): no rim of the grid before the lens, the board's wake (2 cm over the sea) is never cut off along a straight line
+ for(let z=-437;z>-447.5;z-=.5)for(let x=74;x<90;x+=2)assert(sw.height(x,z)<.015,`${x} ${z} ${sw.height(x,z)}`);assert(/\*smoothstep\(0\.,\.25\*uSwAt\.w,swH\.y\)/.test(require('node:fs').readFileSync(require('node:path').join(__dirname,'../lib/graphics/seaSwell.ts'),'utf8')),'its own light begins from nothing at its rims');
  // where the program and the CPU agree: the same height from the one formula, and it moves without a jump
  let was=sw.height(70,-350),jump=0;for(let i=0;i<600;i++){water.uWaterTime.value+=1/60;const h=sw.height(70,-350);jump=Math.max(jump,Math.abs(h-was));was=h;}assert(jump<.04,'jump '+jump);
  // from high in the air, hot or with little detail: it sinks away and is not drawn
