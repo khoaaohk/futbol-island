@@ -18,6 +18,7 @@ import {SEAM,RATIOS,onLeave,visitOf,type Visit,ease,firstRatio,lateGuard,part,to
 import {BACK,HOME,LAND,OUT,createMove,lens,planBack,planOut,type Lens,type Root} from './paddleOut';
 import {createPaddleActor} from './paddleActor';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
+import {SEA_SURF} from '../graphics/seaSurf';
 import {horizonShift,type IslandTime} from './islandNight';
 import {surfTurn} from './surfLight';
 import {waveSpeed} from './waveShape';
@@ -61,7 +62,7 @@ export function createSurfRoom(o:SurfRoomPorts){
  const face=Object.create(renderer,{render:{value:(s:T.Object3D,c:T.Camera)=>{if(hold&&s===surfScene)return;const tone=renderer.toneMapping,auto=renderer.autoClear,sh=renderer.shadowMap.autoUpdate;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;try{plain(s,c);}finally{renderer.toneMapping=tone;renderer.autoClear=auto;renderer.shadowMap.autoUpdate=sh;}}},
   /* the target stays: programs are made for the picture they will be drawn into */compile:{value:(...a:unknown[])=>{const tone=renderer.toneMapping;renderer.toneMapping=T.NoToneMapping;try{return (plainCompile(renderer) as unknown as (...a:unknown[])=>unknown).apply(renderer,a);}finally{renderer.toneMapping=tone;}}},setPixelRatio:{value:()=>{}},setSize:{value:()=>{}},toneMapping:{value:T.NoToneMapping,writable:true},dispose:{value:()=>{}}}) as T.WebGLRenderer;
  let api:RoomApi|undefined=undefined,linked=false;const made=performance.now();
- const ride:RideHost=createRideHost(renderer.domElement,{live:()=>api?.inside??false,world:{renderer:face,clouds:islandClouds(island),sky:time,backdrop:'none',phone,...(old?{tier:1 as const}:{})}});
+ const ride:RideHost=createRideHost(renderer.domElement,{live:()=>api?.inside??false,world:{renderer:face,clouds:islandClouds(island),ripples:SEA_SURF.m?.SEA_SURF_UNIFORMS.uSfRip.value,sky:time,backdrop:'none',phone,...(old?{tier:1 as const}:{})}});
  const world=ride.world;surfScene=world.scene;world.stop();
  /** The break lies on the island as surfLight.ts SURF_PLACE says: sun, sky and the real island agree with it. */
  const lay=()=>-surfTurn(world.spec.dir)*Math.PI/180;

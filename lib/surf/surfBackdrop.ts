@@ -4,7 +4,7 @@
  */
 import * as T from 'three';
 import { COMIC_SKY } from '../graphics/comicSky';
-import { SURF_LIGHT, sunAt, surfTurn, type SurfSky } from './surfLight';
+import { HORIZON, sunAt, surfTurn, type SurfSky } from './surfLight';
 import { CARD } from './surfPictures';
 
 const DOME_VERT = `attribute vec3 aSky;uniform vec2 uSunXZ;varying vec3 vD,vA;
@@ -52,7 +52,7 @@ export class SurfSkyDome {
   get clouds() { return this.u.uAtlas.value; } set clouds(t: T.Texture | null) { this.u.uAtlas.value = t; }
   set(sky: SurfSky, dir: 1 | -1) {
     const L = COMIC_SKY[sky], c = new T.Color(), put = (u: { value: T.Vector3 }, hex: string | number) => { c.set(hex as string).getRGB(c, T.SRGBColorSpace); u.value.set(c.r, c.g, c.b); }, u = this.u;
-    put(u.uHorizon, SURF_LIGHT[sky].low); put(u.uMidSky, L.mid); put(u.uZenith, L.zenith); put(u.uGlow, L.glow); put(u.uTop, L.top); put(u.uLit, L.lit); put(u.uBodyC, L.body); put(u.uUnder, L.under); put(u.uDiscCol, L.disc);
+    put(u.uHorizon, HORIZON[sky]); put(u.uMidSky, L.mid); put(u.uZenith, L.zenith); put(u.uGlow, L.glow); put(u.uTop, L.top); put(u.uLit, L.lit); put(u.uBodyC, L.body); put(u.uUnder, L.under); put(u.uDiscCol, L.disc);
     const [x, y, z] = sunAt(sky, dir), h = Math.hypot(x, z), sx = x / h, sz = z / h, turn = surfTurn(dir) / 360; this.sun.set(x, y, z); { const m = this.mesh.material, night = L.stars > .5 ? 1 : 0; if (m.defines.NIGHT !== night) { m.defines.NIGHT = night; m.needsUpdate = true; } } u.uTurn.value = turn * Math.PI * 2; u.uLowGlow.value = L.low; u.uSunPl.value.z = 1 / L.discSize;
     const p = this.mesh.geometry.attributes.position, a = this.mesh.geometry.attributes.aSky as T.BufferAttribute, N = 73;
     for (let i = 0; i < p.count; i++) { const az = -Math.PI + ((i % N) / (N - 1)) * Math.PI * 2, dx = Math.cos(az), dz = Math.sin(az), s = Math.min(1, Math.max(0, (dx * sz - dz * sx + .3) / .6)), f = Math.max(0, dx * sx + dz * sz); a.setXYZ(i, (i % N) / (N - 1) + turn + 1, s * s * (3 - 2 * s), f * f * f); } a.needsUpdate = true;

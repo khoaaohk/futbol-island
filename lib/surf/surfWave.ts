@@ -117,7 +117,7 @@ export function waveGeometry(tier: SurfTier, spec: Pick<WaveSpec, 'H' | 'tunnelL
 }
 
 const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}${EDGE_GLSL}
-uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm;uniform vec3 uLow,uMid;uniform mediump vec3 uDeep,uBody;varying mediump vec4 vAir;
+uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm;uniform vec3 uLow;uniform mediump vec3 uIsle[8];varying mediump vec4 vAir;
 varying vec3 vP,vN,vFl,vI,vT,vBd;varying vec4 vFo;uniform sampler2D uRipple;
 void main(){
  float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=0.,t=position.x/96.,sink=0.,tuck=0.,out_=0./* metres of open sea behind the wave */;int k=int(position.x+.01);bool net=position.z>0.;
@@ -160,14 +160,14 @@ vI=vec3(t,b,q.y*H);if(!net){vFo.w*=1.-.2*uForm[2].w;vI.z=mix(vI.z,.7*H,uForm[2].
   float foam=swell.w>0.?max(brk*exp(-pow((v-.12)/.34,2.))*1.05,smoothstep(-1.,-7.,swell.y)*smoothstep(-60.,-14.,swell.y)*exp(-pow((v+.75)/.5,2.))*.55):smoothstep(-1.5,-6.,swell.y)*exp(-pow((v-.1)/.55,2.))*.3;
   vFo.x=max(vFo.x*(1.-swell.x),foam*smoothstep(1.,.75,abs(v)));/* nothing of a swell may begin with a step at its edge */}vT=vec3(net?normalize(vec2(1.,-N.x/N.y)):normalize(tt),D);vN=N;
  vec4 wp=modelMatrix*vec4(P,1.);vP=wp.xyz;
- {float dist=distance(cameraPosition,vP);vec3 air=mix(uLow,uBody,.45);air=mix(air,mix(mix(uLow,uMid,.55),uDeep,.58),min(uCalm*2.,1.));air=mix(air,uLow,smoothstep(250.,1500.,dist)*.8);vAir=vec4(air,(1.-exp(-dist*mix(.0021,.0034,uCalm)))*mix(.75,.96,smoothstep(150.,1200.,dist)));}{// Round everybody on a board the water counts as lying up to half a metre further off: it is drawn as flat pieces, which reach over the round true surface and cut the board (owner, Dec 23). Nothing moves on the screen.
+ {/* the air over the sea: the island's own colour and density (seaSurfText.ts SURF_OVER), the horizon's at the very end */float dist=distance(cameraPosition,vP),low_=1.-clamp((cameraPosition.y-vP.y)/dist,0.,1.),end=smoothstep(500.,2600.,dist)*.6;vAir=vec4(mix(uIsle[6],uLow,end),max((1.-exp(-dist*uIsle[7].z))*(.12+.65*low_),end));}{// Round everybody on a board the water counts as lying up to half a metre further off: it is drawn as flat pieces, which reach over the round true surface and cut the board (owner, Dec 23). Nothing moves on the screen.
   vec4 e=viewMatrix*wp;gl_Position=projectionMatrix*e;float off=0.;for(int i=0;i<3;i++){vec3 g=wp.xyz-uNear[i].xyz;off=max(off,uNear[i].w*smoothstep(36.,6.,dot(g,g)));}
   if(off>0.&&e.z<-.2){e.z-=min(off,-e.z*.25);vec4 f=projectionMatrix*e;gl_Position.z=f.z/f.w*gl_Position.w;}}}
 `;
 
 const FRAG = `precision highp float;
 varying vec3 vP,vN,vFl,vI,vT,vBd;varying vec4 vFo;varying mediump vec4 vAir;
-uniform vec4 uWave,uRun,uBig;uniform float uLean,uPix,uCalm;uniform sampler2D uGlowTab,uFlow,uSkin,uRipple,uReefTop,uReefBed;uniform vec4 uRip[8];uniform int uRipN;uniform mediump vec3 uDeep,uBody,uShallow,uFoam,uShade,uGem,uLeaf,uGold,uRose,uReef;
+uniform vec4 uWave,uRun,uBig;uniform float uLean,uPix,uCalm;uniform sampler2D uGlowTab,uFlow,uSkin,uRipple,uSeaRip,uReefTop,uReefBed;uniform vec4 uRip[8];uniform int uRipN;uniform mediump vec3 uDeep,uBody,uShallow,uFoam,uShade,uGem,uLeaf,uGold,uRose,uReef,uIsle[8];
 ${SKY_GLSL}${FOAM_FIELD}
 float reach_(float b){return smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b));}
 void main(){
@@ -184,7 +184,7 @@ void main(){
  // are drawn out along that way (uLean = the two speeds' ratio), so they slide along themselves: they sweep out of the exit and over your head and never flicker, at 30 pictures a second too
  vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y);
  float calm0=smoothstep(.30,.55,vN.y);mediump vec4 a=vec4(.4),r=texture2D(uRipple,o.yx*vec2(1./6.,1./8.)*K),r2=r.grab;
- if(PART==0||PART!=4&&vFo.x>.012||(PART==1||calm0>.01)&&dist<62.)a=texture2D(uFlow,w*vec2(1./4.,1./12.)*K);/* only foam and the bright streaks on the water use it */mediump vec4 a2=a.garb;
+ if(PART==0||PART!=4&&vFo.x>.012||(PART==1||TWO==0&&calm0>.01)&&dist<62.)a=texture2D(uFlow,w*vec2(1./4.,1./12.)*K);/* only foam, the tunnel's streaks and tier 2's net of light use it: flat water saves the read since Dec 26 2026 */mediump vec4 a2=a.garb;
  // the relief of the wall: three sizes with no common tile, each bent by the same slow large noise in another way and each at its own speed up the wall.
  // calm glassy places lie beside busy ones; all of it is a height and a slope: what you see is the light on it, there are no painted lines
  mediump float wet=max(max(face,in1)*1.06-.06,0.)/* the last hint of it shows nothing and cost its reads */,h=.5,busy=0.;mediump vec2 sl=vec2(0.);
@@ -212,7 +212,7 @@ void main(){
 #endif
 
 #if TWO
- float rough=calm*smoothstep(36.,20.,dist);if(rough>.06){vec2 q=o/96.;vec4 k=texture2D(uRipple,vec2(dot(q,vec2(9.,4.)),dot(q,vec2(-4.,9.)))+uRun.x*vec2(.055,.07));r=mix(r,k,.5*rough);}
+ float rough=calm*smoothstep(36.,20.,dist);if(rough>.06){/* near the lens the island's own ripples (short and round, 6 m a picture, its own drift): the surf's long strokes are drawn for a tall wall; lying flat they catch the low sun as pink hair (Dec 26 2026) */mediump vec4 k=texture2D(uSeaRip,vec2(vP.x+run,vFl.x)/6.+uRun.x*vec2(.055,.07));r=mix(r,k,rough);}
 #endif
  mediump float hush=1.-smoothstep(25.,170.,dist);
  mediump vec2 rp=((r.yx-.5)*(.7+.6*calm)+(r2.xy-.5)*(.8-.45*calm))*(1.-.65*far)*(.12+.88*hush)*(1.-.8*wet)+sl.yx*2.6;
@@ -237,7 +237,7 @@ void main(){
  mediump float hgt=clamp(vP.y/H,0.,1.2);mediump vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.35*(h-.5)));
  // the clear water: the view bends at the surface and goes down to the reef. The long way through the wall draws the reef out and up into it, and hides it by and by
  mediump float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
- mediump vec3 low=mix(uShallow,uBody,.30+.55*far);low=mix(low,uDeep,(.25+.35*uCalm)*smoothstep(12.,60.,dist));float clear=1.-smoothstep(10.,40.,dist/(.6+.4*uBig.z)),foot=smoothstep(.28,.0,hgt);clear*=smoothstep(.03,.40,max(flat_,foot*(1.-.5*in1)));/* up on the wall there is no reef to see: a third of the picture saves its three reads */
+ /* flat water is the island's sea (surfLight.ts isleWater): its bank, its body, its deep. It had its own, paler numbers: pale mint one second after the deck's teal (owner, Dec 26 2026: "you can see the water is different") */mediump vec3 low=mix(mix(uIsle[0],uIsle[1],max(.42*smoothstep(10.,4.,dist),smoothstep(24.,85.,dist))),uIsle[2],smoothstep(100.,240.,dist));float clear=1.-smoothstep(10.,40.,dist/(.6+.4*uBig.z)),foot=smoothstep(.28,.0,hgt);clear*=smoothstep(.03,.40,max(flat_,foot*(1.-.5*in1)));/* up on the wall there is no reef to see: a third of the picture saves its three reads */
  clear=max(0.,clear*1.17-.17);/* what would hardly show is not drawn: it ends softly here, not with an edge */
  if(clear>.01&&V.y>-.3){
   vec3 dn=refract(-V,normalize(mix(vec3(0.,1.,0.),N,.35))/* a third of the lean of the wall: the normal changes its course from one piece of the mesh to the next, and with all of it every coral at the foot of the wave was cut along those pieces */+lean*mix(.15,.08,in1)*(1.-.85*wet)/* the streaks of the wall do not bend the reef: they cut the corals under its foot into blocks */,.752);dn.y-=.42*(1.-flat_)*smoothstep(1.,.1,hgt);/* the wall bends the view down more than real water does: the reef climbs into it */
@@ -257,10 +257,11 @@ void main(){
   mediump float net0=a.a;
 #endif
   // red goes first, then the rest: the water's own colour takes over
-  g=mix(g,vec3(dot(g,vec3(.3,.55,.15))),.10*uCalm*(1.-c.a));g*=g;/* pale sand in shallow water, as round the island's surf deck, and corals that keep their pink, gold and violet at a low sun (the owner, Dec 24 2026: "sandy and shallow like that") */g*=uReef*(mix(vec3(.98,.95,.88),vec3(1.),c.a)+uSunCol*smoothstep(.10,.85,net0)*(.55+.45*c.a))*(mix(vec3(1.13,1.38,1.42),vec3(1.25+.7*uCalm,1.05,1.12),c.a)*exp(-vec3(.22-.10*c.a,.03,.02)*d1));g/=1.+.30*g*g;/* pale sand in the sun stays sand, not white */low=mix(low,g+uShallow*(.05+.12*uCalm),clear*(1.-.12*uCalm));}else clear=0.;
+  // the floor lies under THIS water: sand and corals take its colour and keep a little of their own, the corals more (pink, gold and violet at every hour; the owner, Dec 24 2026: "sandy and shallow like that")
+   g*=g;g*=(vec3(.86)+uSunCol*smoothstep(.10,.85,net0)*(.34+.30*c.a))*(low*mix(vec3(1.18,1.30,1.86)/* without the sand's own yellow: with it the teal went green */,vec3(.6),c.a)+uReef*mix(vec3(.05,.08,.12),vec3(1.,.62,.72),c.a)*exp(-vec3(.22,.05,.04)*d1));low=mix(low,g,clear);}else clear=0.;
  }else clear=0.;
- body=mix(body,low*(.5+.5*shade),flat_*mix(.96,.55,far));
- mediump vec3 col=body*(.66+.3*max(nl,0.)+.12*N.y),glow=body;mediump float wall=vFo.w*(1.-flat_)*smoothstep(-.02,.30,hgt+.3*in1);
+ body=mix(body,low,flat_);
+ mediump vec3 col=body*mix(.66+.3*max(nl,0.)+.12*N.y,1.,flat_)/* the island's colours are what the hour's light has made of them already */,glow=body;mediump float wall=vFo.w*(1.-flat_)*smoothstep(-.02,.30,hgt+.3*in1);
  if(max(wall,in1)>.004){
   glow=lit.rgb;// thick: deep blue green, thinner: emerald, green, amber; thinnest of all the sky behind burns through (surfLight.ts glowTab)
   col=mix(col,glow*(.82+.3*to),wall);
@@ -270,12 +271,13 @@ void main(){
  if(wet>.004){float up=dot(n-N,vec3(.25,.80,.55*dir));col*=1.+wet*clamp(1.15*up+.55*(h-.5),-.45,.75);
   if(in1>.004)col*=1.-(in1*vec3(.26,.14,.12)+vec3(.34,.27,.20)*in1*smoothstep(-.9,-4.6,D))*(1.-.6*flat_);}
  col+=uBody*.28*in1*flat_;
- // every slope takes its own light: this is what makes the moving surface visible over the clear water
- if(calm>.02){vec2 tip2=mix(N.xz,n.xz,.45);col*=clamp(1.+calm*(1.75*dot(tip2,uSunH)-1.25*dot(tip2,normalize(V.xz+1e-4))),.55,1.6);}
+ // flat water takes its light and its sky as the island's sea does (seaSurfText.ts SURF_OVER, the same sums): a side that leans to the eye shows the water, one that leans away the low bright sky, one that turns to the sun catches it: rose at sunset, silver at night
+ mediump float still=calm*smoothstep(.34,.06,hgt);/* the wave itself keeps its own light */if(still>.02){mediump vec2 tip2=mix(N.xz,n.xz,.75);mediump float fa=-dot(tip2,V.xz),el=clamp(V.y-fa*2.2,0.,1.),fl=1.-el,sh=smoothstep(.02,-.14,fa),gl=smoothstep(.09,.36,abs(dot(tip2,uSunH))+.5*fa)*smoothstep(-.45,.75,sin((vP.x+run)*.1308997+2.*sin(vFl.x*.1308997)+.3*uRun.x))/* in groups that wander, with calm water between them */;
+  col=mix(col,mix(col*(1.-.32*sh),mix(uIsle[3],uIsle[4],.5*el),min((.03+.55*fl*fl*fl)*(uIsle[7].x+uIsle[7].y*gl-.3*sh),.5))+uIsle[5]*gl,still);}
  // the sky on the water; in the tunnel what it mirrors is the bright way out and the green roof
  vec3 R=reflect(-V,n);float gz=1.-nv,g4=gz*gz;g4*=g4;mediump float fr=(.02+.75*g4*(.42+.58*gz))*(1.-.38*max(face,in1));
- float skin=max(calm,.8*in1*flat_)*(1.-smoothstep(12.,42.,dist));if(skin>.02){// the skin of the water near the lens: soft patches of sky and thin bright streaks run over the reef with it
-  float pat=smoothstep(.25,.85,r.b*.5+r.a*.4+(n.x*V.x+n.z*V.z)*.9),streak=smoothstep(.44,.92,a.r*.62+r.a*.5)*smoothstep(.30,.75,r.b);fr=max(fr,skin*(.03+mix(.14,.06,uCalm)*pat+mix(.12,.05,uCalm)*streak+.5*ring));}
+ fr*=1.-still;/* it has its sky already */float skin=.8*in1*flat_*(1.-smoothstep(12.,42.,dist));if(skin>.02){// the skin of the water in the tunnel: soft patches of sky and thin bright streaks run over the reef with it
+  float pat=smoothstep(.25,.85,r.b*.5+r.a*.4+(n.x*V.x+n.z*V.z)*.9),streak=smoothstep(.44,.92,a.r*.62+r.a*.5)*smoothstep(.30,.75,r.b);fr=max(fr,skin*(.03+mix(.14,.06,uCalm)*pat+mix(.12,.05,uCalm)*streak));}if(ring>.02)fr=max(fr,.5*ring*calm);
  fr*=1.-uCalm*1.1*(1.-.45*face)*(1.-in1)*(1.-.5*smoothstep(60.,300.,dist));/* a low sun paints its own path (below); the rest of the sea keeps its teal */
  mediump vec3 mir=mix(uMid,uZenith,.5);if(fr>.07&&in1<.99)mir=mix(mir,skyAt(vec3(R.x,abs(R.y),R.z)),smoothstep(.07,.12,fr));
  if(in1>.004)mir=mix(mir,mix(mix(glow,uBody,.4),mix(uLow,uShallow,.45)*1.1,smoothstep(.80,.99,R.z*dir)),in1);

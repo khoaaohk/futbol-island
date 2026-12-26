@@ -34,6 +34,8 @@ export interface SurfOptions {
   renderer?: T.WebGLRenderer;
   /** The island's cloud picture, already on that renderer: createComicSky(...).mesh.material.uniforms.uAtlas.value. */
   clouds?: T.Texture | null;
+  /** The island's picture of its sea's ripples (seaSurfText.ts uSfRip): the flat water of the ride moves like the sea you came from. Left out: the ride's own ripples. */
+  ripples?: T.Texture | null;
   /** Land on the horizon: 'card' = the picture of the real island (default), 'none' = nothing (the real island is there itself). */
   backdrop?: 'card' | 'none';
   /** Where the pictures are. */
@@ -83,7 +85,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
   const renderer = options.renderer ?? new T.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'low-power' });
   const toneMapping = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = true; if (!options.renderer && process.env.NODE_ENV === 'production') renderer.debug.checkShaderErrors = false; // asking for the messages makes the page wait for the graphics chip at each shader's first use
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(64, 1, .08, 4000), U = surfUniforms(), paint = paintSurf(renderer, tier);
-  U.uFlow.value = paint.flow; U.uSkin.value = paint.skin; U.uRipple.value = paint.ripple; U.uReefTop.value = paint.reefTop; U.uReefBed.value = paint.reefBed;
+  U.uFlow.value = paint.flow; U.uSkin.value = paint.skin; U.uRipple.value = paint.ripple; U.uSeaRip.value = options.ripples ?? paint.ripple; U.uReefTop.value = paint.reefTop; U.uReefBed.value = paint.reefBed;
   let spec: WaveSpec = { ...DEFAULT_WAVE, ...options.spec }, sky: SurfSky = options.sky ?? readTimeOfDay(), view: SurfView = options.view ?? 'tunnel';
   setSurfLight(U, sky, spec.dir); let sea = seaOf(spec, 0), ripAt = 0, clock = 0, lamps = '';
   const water = (t: SurfTier) => ({ wave: new SurfWave(U, t, spec, SURF_LIGHT[sky].through), foam: new SurfFoam(U, t, spec), mist: new SurfMist(U, t, spec) });
