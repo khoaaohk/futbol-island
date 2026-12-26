@@ -58,13 +58,15 @@ export const MAX_WAIT_MS=2000,POLL_GAP_MS=50,FRESH_MS=50,EPISODE_GAP_MS=500,POLL
   swell stood in the way for 0.35 to 0.39 s in each cold run, the stadium's flags for 1.1 s. After this long it is drawn at any price, as before. */SOFT_WAIT_MS=8000,ISSUE_PER_FRAME=2,ISSUE_PER_FAST_FRAME=4,FAST_FRAME_MS=20,ISSUE_QUIET_MS=100,SLOW_POLL_MS=4,SLOW_POLL_WINDOW_MS=1000,SLOW_POLL_BACKOFF_MS=250,POLL_BEACON_MS=10000;
 
 type Prog={name?:string;id?:number;cacheKey?:string;isReady?:()=>boolean;getUniforms:()=>unknown;getAttributes:()=>unknown;destroy?:()=>void};
-type PState={/** its first draw is done */drawn?:boolean;/** the picture that last held it back */heldAt?:number;gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog;inv?:boolean;maxFrac?:number;minDist?:number;obj?:string};
+type PState={/** its first draw is done */drawn?:boolean;/** when a picture first asked for that draw */wantAt?:number;/** the picture that last held it back */heldAt?:number;gu?:()=>unknown;ga?:()=>unknown;born:number;done:boolean;ready:boolean;dead:boolean;lastPoll:number;firstSkip:number;lastSkip:number;hitRender:number;kind:number;p:Prog;inv?:boolean;maxFrac?:number;minDist?:number;obj?:string};
 type R={info:{programs:Prog[];render?:{frame:number}};renderBufferDirect:(...a:any[])=>void;properties:{get:(m:object)=>any};compile?:(s:any,c:any,t?:any)=>unknown;
  extensions:{has?:(n:string)=>boolean;get?:(n:string)=>unknown};getRenderTarget:()=>unknown;debug?:{checkShaderErrors:boolean};render?:unknown};
 export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;production?:boolean;revision?:string;on?:boolean;near?:boolean;ess?:boolean;ess2?:boolean;fv2Soft?:boolean;/** calm-start: first draws one at a time (default: with essready=2 and the conductor) */paced?:boolean};
 export type NbStats={slowPolls:number;issued:number;deferred:number;queueMax:number;ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;polls:number;touches:number;touchMs:number;touchMaxMs:number;firstUseMs:number;firstUseMaxMs:number;slowFirst:number;softSkips:number;primeSkips:number;/** first draws held back for a later picture */paced:number};
 export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void;isEssential:(o:T.Object3D,cam:T.Camera,scene:unknown,geo?:T.BufferGeometry)=>boolean;
  prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;primeSoft:<X>(fn:()=>X)=>X;waiting:()=>number;
+ /** calm-start (lib/conductor.ts): how many programs, whoever asked for them, the driver has and has not reported complete; whether something in view waits for its program or its first draw. */
+ linking:()=>number;wanted:()=>boolean;
  /** round 2: true while noblock has not first-used this program (ess:left names). */
  pendingOf:(p:object)=>boolean;
  /** coldfreeze lag_essready (lib/graphics/coldFreeze.ts): behind the card, poll (up to `polls`) and first-use (up to `touches`) these
@@ -95,7 +97,7 @@ export const ESS_SOFT=/^(beach-finds|beach-sparkles|backpack-flame|stadium-|gash
 export const FV2_SOFT=/^island-shore-water$/;
 export function fv2SoftEssential(o:any):boolean{if(softEssential(o))return true;for(let a=o,i=0;a&&i<24;a=a.parent,i++)if(a.name&&FV2_SOFT.test(a.name))return true;return false;}
 /** calm-start: pictures between two first draws while few things wait; from so many on, one in every picture; from so many, two (nightfall: every program of the island is new); the sheets under and around the player, which are never held back. */
-export const FIRST_DRAW_GAP=2,FIRST_DRAW_MANY=4,FIRST_DRAW_CROWD=12,SHEETS=/^(surrounding-ocean|island-shore|continuous-sandy|fishing-shore|dive-surface|sea-swell)/;
+export const /** a first draw waits this long at most while the driver still compiles: it would stand behind all of that, and the picture with it */DRAW_LINK_MS=250,FIRST_DRAW_GAP=2,FIRST_DRAW_MANY=4,FIRST_DRAW_CROWD=12,SHEETS=/^(surrounding-ocean|island-shore|continuous-sandy|fishing-shore|dive-surface|sea-swell)/;
 /** calm-start (Dec 26 2026): behind the loading card an essential draw waits for its program, so that frame 0 is whole. A mesh spread over the sea counts as essential there (the camera stands inside its sphere): the
  *  mantas' shadows kept the card up for 270 to 1050 ms. These come a moment later, like the rest of the soft things; the sea's own sheets still wait. */
 export const PRIME_SOFT=/^(manta-|clear-window-|comic-fx-|beach-sparkles|backpack-flame|jetpack-|pickup-)/;
@@ -269,13 +271,15 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   *  pipeline (20 to 90 ms on a slow phone, not to be split): four things coming into view together stood the picture still for 100 to 266 ms. One such thing a picture, FIRST_DRAW_GAP pictures apart
   *  while few wait. Drawn at once all the same: whatever `essentialDraw` says, a wall close by, the water and beach sheets, shadows, everything outside the island's own picture. */
  const say=(what:string,S:PState,n:number)=>{if(log&&log.length<900)log.push([Math.round(now()),what,S.p.name||'',nbObjLabel(cObj,cMat),n,...(screenShare(cObj,cCam,cGeo)??[]).map(v=>+v.toFixed(3))]);};/* &nb_log=1: how much of the view it covers (0..1), how far off (m) */
+ const linking=()=>{let n=0;waiting.forEach(S=>{if(!S.ready&&!S.done&&!S.dead&&!knownReady.has(S.p)&&!deferred.has((S.p as any).program))n++;});return n;};
  const hold=(S:PState):boolean=>{const m=mode();
   if(!S.done)return false;/* the gate decides */
   if(!paced||m!=='frame'||cScene===null||cScene===undefined){S.drawn=true;return false;}
   let n=-1;/* (it does not wait) */
   if(!(SHEETS.test(cObj&&cObj.name||'')||essentialDraw(cObj,cCam,cScene,cGeo,cMat)||nearEssential(cObj,cCam,cScene,cGeo,cMat))){
    n=0;held.forEach(x=>{if(x.dead||x.drawn||renderNo-(x.heldAt??0)>30)held.delete(x);else if(renderNo-(x.heldAt??0)<2)n++;});
-   if(n>=FIRST_DRAW_CROWD?renderNo===firstDrawAt&&firstDraws>1:renderNo-firstDrawAt<=(n>=FIRST_DRAW_MANY?0:FIRST_DRAW_GAP)){if(S.heldAt===undefined)say('HOLD1',S,n);S.heldAt=renderNo;held.add(S);stats.paced++;return true;}}
+   const t=now();S.wantAt??=t;
+   if((n>=FIRST_DRAW_CROWD?renderNo===firstDrawAt&&firstDraws>1:renderNo-firstDrawAt<=(n>=FIRST_DRAW_MANY?0:FIRST_DRAW_GAP))||t-S.wantAt<DRAW_LINK_MS&&linking()>0){if(S.heldAt===undefined)say('HOLD1',S,n);S.heldAt=renderNo;held.add(S);stats.paced++;return true;}}
   took();S.drawn=true;held.delete(S);say('DRAW1',S,n);return false;};
  const wrap=(p:Prog)=>{
   if(!p||states.has(p))return;const S:PState={born:now(),done:false,ready:false,dead:false,lastPoll:-1e9,firstSkip:-1,lastSkip:-1e9,hitRender:-1,kind:-1,p};states.set(p,S);stats.pending++;
@@ -345,7 +349,8 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   /** Draws whose picture nobody sees this frame (warm prepare draws, a feed refreshed every frame): a pending program is skipped, never waited for. */
   soft<X>(fn:()=>X):X{soft++;try{return fn();}finally{soft--;}},
   primeSoft<X>(fn:()=>X):X{soft++;l2p++;try{return fn();}finally{soft--;l2p--;}},
-  waiting:()=>waiting.size,
+  waiting:()=>waiting.size,linking,
+  wanted(){let w=false;held.forEach(x=>{if(!x.dead&&!x.drawn&&renderNo-(x.heldAt??0)<3)w=true;});waiting.forEach(S=>{if(!S.done&&!S.dead&&S.hitRender>=renderNo-2)w=true;});return w;},
   pendingOf:(p:object)=>{const S=states.get(p as Prog);return !!S&&!S.done&&!S.dead;},
   settle(list,maxPolls,maxTouch,budgetMs){const t0=now();let polls=0,touches=0,left=0;
    for(const p of list){const S=states.get(p as Prog);if(!S||S.done||S.dead)continue;

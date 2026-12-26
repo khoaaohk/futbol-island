@@ -49,5 +49,18 @@ await ok('every room\'s warm draw goes in pieces first, through the draw itself,
  const calls=[],P=load('lib/rooms/roomPieces.ts',{'../conductor':{conductor:{on:true}},'../loadBeacon':{beacon:s=>calls.push(s)},'./roomSlice':{roomSliceBeacon:r=>'rs:'+r,roomSliceWorst:()=>null,roomSliceStep:(u,after,busy)=>({u,after,busy}),runRoomSlices:async(ports,step)=>{ports.draw();await step.after();calls.push('urgent '+step.u());return 'r';}},'./roomSliceBusy':{roomSliceBusy:()=>false},'./roomSlicePorts':{roomSlicePorts:(s,r,draw)=>({draw})}});
  await P.roomPieces({urgent:true,step:async force=>{calls.push('step '+force);}})({},{},()=>calls.push('drawn'));assert.deepEqual(calls,['drawn','step true','urgent true','rs:r']);
  assert.equal(load('lib/rooms/roomPieces.ts',{'../conductor':{conductor:{on:false}},'../loadBeacon':{},'./roomSlice':{},'./roomSliceBusy':{},'./roomSlicePorts':{}}).roomPieces({}),undefined);});
+await ok('a room\'s pieces, with the real runner: one new program a piece; only the pieces that draw say so before they wait (they wait for the driver); the island asks for them that way',async()=>{
+ const RS=load('lib/rooms/roomSlice.ts',{}),B=load('lib/rooms/roomSliceBusy.ts',{}),P=load('lib/rooms/roomPieces.ts',{'../conductor':{conductor:{on:true}},'../loadBeacon':{beacon(){}},'./roomSlice':RS,'./roomSliceBusy':B,'./roomSlicePorts':{}});
+ const ports=P.calmPorts();assert.equal(ports.progsPerSlice,1);const seen=[],objs=['a','b','c'].map(n=>({n,visible:true}));let what='';
+ await RS.runRoomSlices({textures:[1,2],upload(){what='t';},bytes:()=>3e6,groups:objs.map(o=>[o]),draw(){what='d'+objs.filter(o=>o.visible).length;},now:()=>0,...ports},async()=>{seen.push(what+(B.roomDraws?'>draw':'>'));});
+ assert.deepEqual(seen,['t>','t>draw','d1>draw','d1>draw','d1>draw']);assert.equal(B.roomDraws,false,'and what follows the pieces waits for nobody');
+ assert.deepEqual(load('lib/rooms/roomPieces.ts',{'../conductor':{conductor:{on:false}},'../loadBeacon':{},'./roomSlice':{},'./roomSliceBusy':{},'./roomSlicePorts':{}}).calmPorts(),{});
+ assert.ok(read('components/rooms/RoomLayer.tsx').includes("conductor.turn('room',{rank:doorWant.current?1:5,now:()=>doorNow.current,draws:roomDraws})"));assert.ok(read('components/rooms/RoomLayer.tsx').includes('conductor.rush=doorNow.current>0;'));
+ assert.ok(read('lib/arcade/arcadeRoomScene.ts').includes('{urgent:slices.urgent,progress:slices.progress},calmPorts()'));});
+await ok('the driver\'s queue: the island\'s renderer tells the conductor what is on its way and what in view waits; the rooms\' queue keeps one program on its way, none while a first draw waits, four for the door the player walks up to; off with the conductor',async()=>{
+ const got={};const D=(on,c={})=>load('lib/graphics/driverQueue.ts',{'../conductor':{conductor:Object.assign(c,{on,driver:(a,b)=>{got.links=a;got.seen=b;}})},'./noBlockPrograms':{noBlockFor:r=>r&&r.nb},'./warmQueue':{warmFlight:f=>{got.flight=f;}}});
+ D(false).driverQueue({});assert.deepEqual(got,{});const c={rush:false,drawing:false},r={nb:{linking:()=>3,wanted:()=>true}};D(true,c).driverQueue(r);assert.equal(got.links(),3);assert.equal(got.seen(),true);r.nb=null;assert.equal(got.links(),0,'a renderer that is gone has nothing on its way');assert.equal(got.seen(),false);
+ assert.equal(got.flight(),1);c.drawing=true;assert.equal(got.flight(),0);c.rush=true;assert.equal(got.flight(),4);
+ assert.match(read('lib/town/islandWarm.ts'),/installNoBlock\(r\);driverQueue\(r\);/);assert.match(read('components/Town.tsx'),/installNoBlock\(renderer\);[^\n]{0,120}driverQueue\(renderer\);/);});
 ended=true;console.log('room-end: '+n+' passed');
 })().catch(e=>{console.error(e);process.exit(1);});

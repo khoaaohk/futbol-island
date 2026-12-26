@@ -10,24 +10,27 @@ import {lagOn} from './lagSwitches';
  *    never calm and for a player who never stands still.
  *  - no pictures for ASLEEP_MS (the map, the settings, a quiz: the island's loop sleeps): turns from a timer. A hidden page: nothing.
  */
-export const HOLD_MS=4000,TURN_MS=4,STILL_MS=9,CARD_MS=12,TITLE_MS=5,TITLE_GAP_MS=12,AWAY_MS=8,AWAY_GAP_MS=16,CALM_PICTURES=3,LATE_X=1.5,STARVE_MS=1500,STARVE_MIN_MS=100,ASLEEP_MS=250;
+export const HOLD_MS=4000,TURN_MS=4,STILL_MS=9,CARD_MS=12,TITLE_MS=5,TITLE_GAP_MS=12,AWAY_MS=8,AWAY_GAP_MS=16,CALM_PICTURES=3,LATE_X=1.5,STARVE_MS=1500,STARVE_MIN_MS=100,ASLEEP_MS=250,/** a first draw waits this long at most for the driver to be done with everybody's programs */DRIVER_MS=2000;
 type Timer=unknown;
-export type TurnAsk={/** lower first (default 5) */rank?:number;/** milliseconds needed at once: ahead of all others, in any picture; 0 = it can wait */now?:()=>number};
-type Ask=TurnAsk&{name:string;at:number;go:(ms:number)=>void};
+export type TurnAsk={/** lower first (default 5) */rank?:number;/** milliseconds needed at once: ahead of all others, in any picture; 0 = it can wait */now?:()=>number;
+ /** The piece draws something for the first time. The driver builds its pipeline behind every program it still compiles, whoever asked for them (real iPhone XS, Dec 6: the Arcade's glass, 26 ms alone, stood
+  *  0.75 to 1.7 s in that queue, and the picture with it): the turn comes when none is on its way (DRIVER_MS at most), and the background hands over no new one meanwhile (`drawing`). */draws?:boolean};
+type Ask=TurnAsk&{name:string;at:number;/** passed over since: the driver is busy */held?:number;go:(ms:number)=>void};
 export type ConductorDeps={now?:()=>number;setTimer?:(fn:()=>void,ms:number)=>Timer;clearTimer?:(t:Timer)=>void;hidden?:()=>boolean;on?:()=>boolean};
 export type Conductor=ReturnType<typeof createConductor>;
 export function createConductor(d:ConductorDeps={}){
  const clock=d.now??(()=>performance.now()),setT=d.setTimer??((fn:()=>void,ms:number)=>setTimeout(fn,ms)),clearT=d.clearTimer??((t:Timer)=>clearTimeout(t as ReturnType<typeof setTimeout>)),hidden=d.hidden??(()=>typeof document!=='undefined'&&document.hidden);
- let asks:Ask[]=[],control=-1,pic=-1e9,card=-1e9,on:boolean|undefined,given=false,calm=0,last='',timer:Timer|null=null,fed=-1e9,hunger=STARVE_MS,isle=0,idle=false,tapped=false;const gaps:number[]=[],stats:Record<string,{n:number;first:number;last:number;now:number}>={};
+ let asks:Ask[]=[],control=-1,pic=-1e9,card=-1e9,on:boolean|undefined,given=false,calm=0,last='',timer:Timer|null=null,fed=-1e9,hunger=STARVE_MS,isle=0,idle=false,tapped=false,links:()=>number=()=>0,seen:()=>boolean=()=>false,rush=false;const gaps:number[]=[],stats:Record<string,{n:number;first:number;last:number;now:number}>={};
  const quiet=()=>control>=0&&clock()-control<HOLD_MS;
  /** One turn, in its own task (after the picture, never inside it). */
  const give=(a:Ask,ms:number,now=false)=>{asks.splice(asks.indexOf(a),1);given=true;last=a.name;const t=clock();if(!now)fed=t;const s=stats[a.name]??={n:0,first:t,last:t,now:0};s.n++;s.last=t;if(now)s.now++;const of=isle;setT(()=>{given=false;a.go(of===isle?ms:-1);if(asks.length)arm();},0);};
- const pick=()=>{let b:Ask|null=null;for(const a of asks){if(!b||(a.rank??5)<(b.rank??5)||a.rank===b.rank&&b.name!==last&&(a.name===last||a.at<b.at))b=a;}return b;};
+ const compiling=()=>{try{return links()>0;}catch{return false;}};
+ const pick=()=>{let b:Ask|null=null,c:boolean|undefined;const t=clock();for(const a of asks){if(a.draws&&(c??=compiling())&&t-(a.held??=t)<DRIVER_MS)continue;if(!b||(a.rank??5)<(b.rank??5)||a.rank===b.rank&&b.name!==last&&(a.name===last||a.at<b.at))b=a;}return b;};
  const urgent=()=>{let b:Ask|null=null,m=0;for(const a of asks){let n=0;try{n=a.now?.()??0;}catch{/* it can wait */}if(n>0&&(!b||(a.rank??5)<(b.rank??5))){b=a;m=n;}}return b&&{a:b,ms:m};};
  /** No picture gave a turn: the title, or a sleeping island. */
  const tick=()=>{timer=null;if(!asks.length)return;const t=clock();if(!given&&!hidden()){
-   if(control<0){if(t-card>100)give(pick()!,TITLE_MS);}
-   else if(t-pic>=ASLEEP_MS){const u=urgent();if(u)give(u.a,u.ms,true);else if(!quiet())give(pick()!,AWAY_MS);}}
+   if(control<0){const a=t-card>100&&pick();if(a)give(a,TITLE_MS);}
+   else if(t-pic>=ASLEEP_MS){const u=urgent();if(u)give(u.a,u.ms,true);else if(!quiet()){const a=pick();if(a)give(a,AWAY_MS);}}}
   arm();};
  const arm=()=>{if(timer!==null||!asks.length||control<0&&!idle)return;/* (before control only a title at rest ticks: the card gives its turns itself) */timer=setT(tick,hidden()?1000:control<0?TITLE_GAP_MS:clock()-pic>=ASLEEP_MS?AWAY_GAP_MS:ASLEEP_MS);};
  return {
@@ -38,6 +41,12 @@ export function createConductor(d:ConductorDeps={}){
   /** milliseconds of them still to go (all of them before control) */
   hold(){return control<0?HOLD_MS:Math.max(0,control+HOLD_MS-clock());},
   get waiting(){return asks.map(a=>a.name);},stats,
+  /** The island's renderer tells (lib/graphics/driverQueue.ts): how many programs the driver still compiles; whether something in view waits for its own. */
+  driver(compiles:()=>number,inView:()=>boolean=()=>false){links=compiles;seen=inView;},
+  /** The player is about to stand at a door (components/rooms/RoomLayer.tsx): its room's programs go to the driver at full pace. */
+  get rush(){return rush;},set rush(v:boolean){rush=v;},
+  /** A first draw waits for the driver: the load warm and the rooms' queue hand over nothing new. */
+  get drawing(){return asks.some(a=>a.draws)||seen();},
   turn(name:string,o:TurnAsk={}):Promise<number>{return new Promise(go=>{asks.push({...o,name,at:clock(),go});arm();});},
   /** The title has nothing left to prepare (true), or the player tapped Play (false; it stays so for this island): from the tap to the card's wait the main thread belongs to the loading. */
   title(free:boolean){if(!free)tapped=true;idle=free&&!tapped;if(idle)arm();else if(control<0&&timer!==null){clearT(timer);timer=null;}},
@@ -49,10 +58,10 @@ export function createConductor(d:ConductorDeps={}){
   frame(stands:boolean){const t=clock(),gap=t-pic;pic=t;if(gap<ASLEEP_MS){gaps.push(gap);if(gaps.length>15)gaps.shift();const usual=[...gaps].sort((a,b)=>a-b)[gaps.length>>1];calm=gap<=usual*LATE_X+2?calm+1:0;}else calm=0;
    if(!asks.length||given||control<0||hidden())return;
    const u=urgent();if(u){give(u.a,u.ms,true);return;}if(quiet())return;
-   const a=pick()!;if(calm>=CALM_PICTURES){hunger=STARVE_MS;give(a,stands?STILL_MS:TURN_MS);}
+   const a=pick();if(!a)return;if(calm>=CALM_PICTURES){hunger=STARVE_MS;give(a,stands?STILL_MS:TURN_MS);}
    else if(t-Math.max(fed,Math.min(...asks.map(x=>x.at)),control+HOLD_MS)>=hunger){hunger=Math.max(STARVE_MIN_MS,hunger/2);give(a,TURN_MS);}},
   /** The island goes (or a new one is made): every waiting job is told so. */
-  reset(){isle++;idle=tapped=false;const w=asks;asks=[];control=-1;pic=card=-1e9;calm=0;last='';fed=-1e9;hunger=STARVE_MS;gaps.length=0;if(timer!==null)clearT(timer);timer=null;for(const a of w)a.go(-1);},
+  reset(){isle++;idle=tapped=rush=false;const w=asks;asks=[];control=-1;pic=card=-1e9;calm=0;last='';fed=-1e9;hunger=STARVE_MS;gaps.length=0;if(timer!==null)clearT(timer);timer=null;for(const a of w)a.go(-1);},
  };
 }
 /** The island's own. */

@@ -48,6 +48,15 @@ await ok('before control: small pieces from a timer on the title; under the card
 await ok('the island goes during a job: every waiting job is told (-1), also one whose turn was on its way; the next island begins quiet',async()=>{
  const p=page();p.c.control();const a=p.job('a',500),b=p.job('b',500);await p.play(5000);p.c.frame(false);p.c.reset();await p.run(p.now+50);assert.ok(a.gone&&b.gone);assert.deepEqual([...p.c.waiting],[]);const k=p.log.length;
  const d=p.job('d',5);p.c.control();const t=p.now;await p.play(t+C.HOLD_MS-20);assert.equal(p.log.length,k);await p.play(t+C.HOLD_MS+400);assert.ok(d.done>0);});
+await ok('a first draw waits until the driver has nothing left to compile and the others go on meanwhile; DRIVER_MS at most; needed now it goes at once; title, card and a sleeping island bear that nobody may have a turn',async()=>{
+ const p=page();let links=1;p.c.driver(()=>links);p.c.control();const d=p.job('draw',2,{rank:1,draws:true}),o=p.job('other',4000,{rank:5});await p.play(5500);assert.ok(p.log.length>20&&p.log.every(x=>x.name==='other'),'the others go on');assert.equal(p.c.drawing,true);
+ links=0;let k=p.log.length;await p.play(p.now+100);assert.equal(p.log[k].name,'draw');assert.equal(p.log[k+1].name,'draw');assert.ok(d.done>0);assert.equal(p.c.drawing,false);
+ links=1;const e=p.job('late',1,{rank:1,draws:true}),t0=p.now;await p.play(t0+C.DRIVER_MS-60);assert.equal(e.done,-1,'still compiling');await p.play(t0+C.DRIVER_MS+200);assert.ok(e.done>0,'not for ever');
+ const q=page();q.c.driver(()=>9);q.c.control();const f=q.job('door',2,{rank:1,draws:true,now:()=>30});await q.play(300);assert.ok(f.done>0&&q.log.every(x=>x.ms===30));
+ const r=page();r.c.driver(()=>{throw new Error('lost');});r.c.control();const g=r.job('x',1,{draws:true});await r.play(4400);assert.ok(g.done>0,'a driver that cannot be asked counts as free');
+ const s=page();s.c.driver(()=>1);const h=s.job('x',1,{draws:true});s.c.title(true);await s.run(400);s.c.title(false);for(let i=0;i<5;i++){s.c.card();await s.run(s.now+16);}assert.equal(s.log.length,0);s.c.control();await s.play(s.now+500);await s.run(s.now+C.HOLD_MS+400);assert.ok(h.done>0,'asleep');
+ const u=page();u.c.driver(()=>1);u.c.control();u.job('only',1,{draws:true});await u.play(C.HOLD_MS+1200);assert.equal(u.log.length,0,'nobody else to go: the pictures go on');
+ const v=page();let seen=true;v.c.driver(()=>0,()=>seen);assert.equal(v.c.drawing,true,'something in view waits');seen=false;assert.equal(v.c.drawing,false);v.c.rush=true;v.c.reset();assert.equal(v.c.rush,false);});
 await ok('a failing `now` can wait; inTurns works a generator off within its milliseconds and stops when the island is gone',async()=>{
  const p=page();p.c.control();const a=p.job('a',3,{now(){throw new Error('gone');}});await p.play(4500);assert.ok(a.done>0);
  let i=0,given=0;const g={next(){i++;const t=performance.now();while(performance.now()-t<1);return {done:i>=12};}};assert.equal(await C.inTurns('g',g,{},{turn:async()=>{given++;return 3;}}),true);assert.equal(i,12);assert.ok(given>=3&&given<=6,'turns '+given);

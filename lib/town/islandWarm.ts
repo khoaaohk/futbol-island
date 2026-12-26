@@ -1,6 +1,6 @@
 import {startPointNow} from './lastSpot';
 import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
-import {lagOn} from '../lagSwitches';import {conductor} from '../conductor';import {SEA_SURF} from '../graphics/seaSurf';import {poOn,poLoadTap,poTownPhase} from '../graphics/primeOrder';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss,warmMissOn} from '../graphics/warmMiss';import {load2On} from '../graphics/load2';
+import {lagOn} from '../lagSwitches';import {conductor} from '../conductor';import {driverQueue} from '../graphics/driverQueue';import {SEA_SURF} from '../graphics/seaSurf';import {poOn,poLoadTap,poTownPhase} from '../graphics/primeOrder';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss,warmMissOn} from '../graphics/warmMiss';import {load2On} from '../graphics/load2';
 import {buildTownSteps,runSteps,type TownWorld} from './world';
 import {gashaponGlassMaterial} from '@/lib/graphics/gashaponMesh';import {installUploadMarks} from '@/lib/graphics/geometryCopies';import {bindCanvasRelease} from '@/lib/graphics/canvasRelease';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
@@ -105,7 +105,7 @@ function standInLights(shadowSize:number):T.Object3D[]{
 /** Town's renderer settings (components/Town.tsx), applied before the compile so the program keys match. */
 export function configureIslandRenderer(r:T.WebGLRenderer){
  installShaderSalt();// ?shader_salt=<n> only (phone cold tests, lib/graphics/shaderSalt.ts); nothing without the parameter
- installNoBlock(r);// lag_noblock: gate every program this renderer makes from its first one (lib/graphics/noBlockPrograms.ts)
+ installNoBlock(r);driverQueue(r);// lag_noblock: gate every program this renderer makes from its first one (lib/graphics/noBlockPrograms.ts)
  bindCanvasRelease(r);// mem_canvas: this renderer's uploads release their canvases (before anything captures r.render)
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0;
  applyGfxDevSwitches(r);// dev-only ?gfx= A/B switches (tone curve, shadow filter); a no-op without a flag and in production
