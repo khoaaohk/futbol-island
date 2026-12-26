@@ -14,7 +14,7 @@ import type {UnderWorld} from './underWorld';
 type Field='sea'|'sand'|'coral'|'deep';
 const FIELD:Readonly<Record<SeaId,Field>>={turtle:'sea',clownfish:'deep',angelfish:'coral',parrotfish:'sand',snapper:'sea',fusilier:'coral',seahorse:'deep',crab:'sea',starfish:'coral',octopus:'coral',cuttlefish:'deep',puffer:'deep',lionfish:'deep',
  lobster:'sand',moray:'sand','garden-eel':'sea',stingray:'coral','eagle-ray':'coral',manta:'coral','reef-shark':'sand',hammerhead:'coral',barracuda:'coral',sailfish:'sea',dolphin:'sea',sunfish:'coral',
- 'whale-shark':'deep',humpback:'sand',jelly:'deep',nautilus:'sand',lanternfish:'deep',angler:'deep',orca:'sea',manatee:'sand','sea-lion':'sea','flying-fish':'deep',tuna:'sand',grouper:'sea',
+ 'whale-shark':'deep',humpback:'sand',jelly:'deep',nautilus:'sand',lanternfish:'coral',angler:'deep',orca:'sea',manatee:'sand','sea-lion':'sea','flying-fish':'deep',tuna:'sand',grouper:'sea',
  'blue-tang':'coral',boxfish:'sea',trumpetfish:'deep','sea-dragon':'sea','tiger-shark':'sand',sawfish:'sea','giant-squid':'sea',dumbo:'sea','mantis-shrimp':'deep','hermit-crab':'sand','sea-slug':'sand',
  'giant-clam':'deep','sea-urchin':'coral',oarfish:'sand'};
 const svg=(d:string,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
