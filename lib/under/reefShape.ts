@@ -10,7 +10,7 @@
 import {reefLaneAt,reefPlanAt} from '../graphics/reefPlan';
 import {BEACHES,OFFING} from './beachCast';
 import {MARKS,NOOKS} from './seaPlaces';
-import {PIECE,PIECE_X0,PIECE_Z0} from './seaRegions';
+import {PIECE,PIECE_X0,PIECE_Z0,SURF_Z} from './seaRegions';
 
 export const WALLS={/** Half the width of the narrowest canyon floor (m). */lane:3.4,/** How much a wall bends at most, a metre high and wide: tall ones (9 m), low ones (5 m). */bend:[.048,.092] as const,tall:[5,9] as const,/** From here (m off the shore) the reefs stand at their full height. */from:[40,58] as const,};
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -37,7 +37,7 @@ export function reefInside(x:number,z:number){const i=Math.floor(x/T),j=Math.flo
 function wallAt(x:number,z:number,H:number){const i=Math.floor(x/T),j=Math.floor(z/T),t=tile(i,j),u=x-i*T+FAR,v=z-j*T+FAR,a=Math.floor(u),b=Math.floor(v),w=(f:number)=>[(1-f)**3/6,(3*f**3-6*f*f+4)/6,(-3*f**3+3*f*f+3*f+1)/6,f**3/6],X=w(u-a),Z=w(v-b),m=sm(WALLS.tall[0],WALLS.tall[1],H);let r=0;
  for(let e=0;e<4;e++)for(let c=0;c<4;c++){const k=(b+e-1)*n1+a+c-1;r+=X[c]*Z[e]*(t.low[k]+(t.tall[k]-t.low[k])*m);}return r;}
 /** The big things that stand in open water keep sand round them. */
-const clearing=(x:number,z:number)=>{let k=1;for(const m of MARKS){const r=(m.kind==='arch'||m.kind==='gate'?17:m.kind==='stack'?8:m.kind==='cave'?0:12)*(m.s??1);if(r<=0)continue;const d=Math.hypot(x-m.x,z-m.z);if(d<r+12)k=Math.min(k,sm(r*.8,r+12,d));}for(const n of NOOKS)if(n.kind==='crown'){const d=Math.hypot(x-n.x,z-n.z);if(d<20)k=Math.min(k,sm(8,20,d));}return k;};
+const clearing=(x:number,z:number)=>{let k=1;for(const m of MARKS){const r=m.keep??(m.kind==='arch'||m.kind==='gate'?17:m.kind==='stack'?8:m.kind==='cave'?0:12)*(m.s??1);if(r<=0)continue;const d=Math.hypot(x-m.x,z-m.z);if(d<r+12)k=Math.min(k,sm(r*.8,r+12,d));}for(const n of NOOKS)if(n.kind==='crown'){const d=Math.hypot(x-n.x,z-n.z);if(d<20)k=Math.min(k,sm(8,20,d));}return k;};
 
 // ---- Patch reefs: random places on the sand off the shores, no two steps between them alike.
 export type Patch={x:number;z:number;/** half width */r:number;/** how high */up:number;seed:number};
@@ -51,6 +51,8 @@ export function patchReefs(depth:(x:number,z:number)=>number,shore:(x:number,z:n
   for(const [list,k] of [[BEACHES,0],[OFFING,1]] as const)for(let i=0;i<list.length;i+=2){const x=list[i],z=list[i+1],s=Math.round(x*3+z*7);if(reefInside(x,z)>-1)continue;let left=2-k;for(let n=0;n<34&&left>0;n++){const a=hash(s,n,5)*6.283,q=1.5+n*.34;if(add(x+Math.cos(a)*q,z+Math.sin(a)*q,(left>1||k?4.6:3.6)+2.0*hash(s,n,6),Math.floor(hash(s,n,7)*250)+k,1.2))left--;}}
   // and at random elsewhere: many tries, wide gaps of any size, thinning out to sea
   for(let n=0;n<7400;n++){const x=-730+1840*hash(n,1,41),z=-330+880*hash(n,2,42),d=shore(x,z);if(d<14||d>330)continue;const gap=6+26*hash(n,3,43)**1.6+d*.05;add(x,z,3.6+4.2*hash(n,4,44)**1.4,Math.floor(hash(n,5,45)*250),gap);}
+  // the sea won on Dec 25 2026: the north off the surf, and 160 m more in the west, the south and the east; the further out and the deeper, the wider apart
+  for(let n=0;n<9000;n++){const x=-880+2140*hash(n,1,46),z=-552+1254*hash(n,2,47);if(z>-330&&z<550&&x>-730&&x<1110)continue;const d=shore(x,z);if(d<40)continue;const y=depth(x,z);if(y>42&&hash(n,6,48)>.35)continue;add(x,z,4.0+4.4*hash(n,4,44)**1.3,Math.floor(hash(n,5,45)*250),9+34*hash(n,3,43)**1.5+Math.max(0,y-26)*.6);}
   return patches=l;}
 const near=new Map<string,Patch[]>();
 /** 0 .. 1: how much of a patch reef a point is, and which. */
@@ -58,6 +60,6 @@ export function patchAt(l:readonly Patch[],x:number,z:number):{k:number;p:Patch|
 
 /** What the reefs do to a floor `y` metres deep, `d` metres off the shore: how much higher it lies (m), and how much of it is reef (0..1). */
 export function reefRise(x:number,z:number,y:number,d:number,roll:(x:number,z:number,size:number,seed:number)=>number,l:readonly Patch[],out:{up:number;reef:number}){out.up=0;out.reef=0;
- /* near the beach the reef lies flat on the sand; from 40 m out it stands up in walls */if(d>12){const s=reefInside(x,z);if(s>-3){const open=clearing(x,z),k=sm(WALLS.from[0],WALLS.from[1],d)*open,deep=s>8?sm(8,14,s):0,/* how high it stands over the ground there: low heads in the shallow gardens, tall walls from 14 m on, never nearer to the water line than 2.7 m; its top rolls, with hollows in the wide ones */H=Math.max(0,Math.min(y-2.7,.5+2.2*sm(4.5,8,y)+4*sm(8,17,y)-.7*roll(x,z,15,301)*sm(6,12,y)-.3*roll(x,z,7,302)-deep*1.1*sm(.10,1,roll(x,z,13,303))*sm(6,12,y)))*k;if(H>.05)out.up=H*wallAt(x,z,H);out.reef=Math.max(0,Math.min(1,.5+s*.55))*Math.min(1,sm(12,20,d)*open*1.6);}}
+ /* near the beach the reef lies flat on the sand; from 40 m out it stands up in walls */if(d>12&&(z>SURF_Z||x<-306)/* off the surf coast the plan has none */){const s=reefInside(x,z);if(s>-3){const open=clearing(x,z),k=sm(WALLS.from[0],WALLS.from[1],d)*open,deep=s>8?sm(8,14,s):0,/* how high it stands over the ground there: low heads in the shallow gardens, tall walls from 14 m on, never nearer to the water line than 2.7 m; its top rolls, with hollows in the wide ones */H=Math.max(0,Math.min(y-2.7,.5+2.2*sm(4.5,8,y)+4*sm(8,17,y)-.7*roll(x,z,15,301)*sm(6,12,y)-.3*roll(x,z,7,302)-deep*1.1*sm(.10,1,roll(x,z,13,303))*sm(6,12,y)))*k;if(H>.05)out.up=H*wallAt(x,z,H);out.reef=Math.max(0,Math.min(1,.5+s*.55))*Math.min(1,sm(12,20,d)*open*1.6);}}
  const q=patchAt(l,x,z);if(q.p&&q.k>0){out.up+=q.p.up*sm(0,1,q.k)*sm(12,15.5,d);out.reef=Math.max(out.reef,Math.min(1,q.k*3.2));}
  return out;}

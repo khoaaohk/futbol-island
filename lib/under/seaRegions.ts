@@ -7,14 +7,15 @@ export const SEA_LEVEL=-.43;
 /** Pieces of 80 x 80 m. The grid is laid so that Ball Crate Reef sits in the middle of one piece (3_2). */
 export const PIECE=80,PIECE_X0=69,PIECE_Z0=22;
 export const pieceOf=(x:number,z:number)=>({i:Math.floor((x-PIECE_X0)/PIECE),j:Math.floor((z-PIECE_Z0)/PIECE)});
-/** Deep water north of this line belongs to the surf coast: one plain flat floor. */
-export const SURF_Z=-340,SURF_DEPTH=14;
+/** North of this line lies the surf coast: a level terrace SURF_DEPTH deep, some thirty metres wide, and a level disc under the surf deck (its middle, its radius). The sea beyond them has a landscape
+ *  of its own (relief.ts; owner, Dec 25 2026: "grow it more"), but nowhere off the surf coast is there less water than SURF_DEPTH (tests/sea-floor.cjs). */
+export const SURF_Z=-340,SURF_DEPTH=14,SURF_DECK={x:80,z:-430,r:46} as const;
 
 /** The whole grid: pieces i, j from .. to (the ones that hold water are in seaPieces.ts). */
-export const GRID={i0:-11,i1:13,j0:-9,j1:7} as const;
-/** How far the sea goes: a box with round corners, x -730 .. 1110, z -560 .. 550: the very same as in the air and on the big map (simulation.ts FLIGHT_BOUNDS; tests/under-dive-anywhere.cjs
+export const GRID={i0:-13,i1:15,j0:-9,j1:9} as const;
+/** How far the sea goes: a box with round corners, x -890 .. 1270, z -560 .. 710 (Dec 25 2026: 160 m further west, east and south than before): the very same as in the air and on the big map (simulation.ts FLIGHT_BOUNDS; tests/under-dive-anywhere.cjs
  *  holds them equal), so wherever the map shows sea one can swim, fly and dive. Past it the water turns you round. Island metres: its middle, its half widths, its corners. */
-export const SEA_EDGE={x:190,z:-5,rx:920,rz:555,corner:60} as const;
+export const SEA_EDGE={x:190,z:75,rx:1080,rz:635,corner:60} as const;
 export type SeaPlaceKind='bay'|'canyon'|'kelp'|'flat'|'dunes';
 /** A named place of the deep floor: an ellipse (rx along yaw, rz across) whose floor goes to `depth` metres under the surface. */
 export type SeaPlace={id:string;name:string;kind:SeaPlaceKind;x:number;z:number;rx:number;rz:number;yaw:number;depth:number};

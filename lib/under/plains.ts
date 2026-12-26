@@ -7,7 +7,7 @@
  */
 import {H,type KindId} from './kinds';
 import {PIECE,SEA_EDGE} from './seaRegions';
-import {BIG_PLACES,NOOKS} from './seaPlaces';
+import {BIG_PLACES,NOOKS,MARKS} from './seaPlaces';
 import {DIVE_SPOTS} from '../town/water/diveSpots';
 import {lookAt,looksNear} from './looks';
 export const ran=(i:number,j:number,s:number)=>{let h=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(s,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
@@ -15,7 +15,7 @@ const sm=(a:number,b:number,v:number)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a
 /** A soft field, 0 to 1. */
 const soft=(x:number,z:number,size:number,s:number)=>{const u=x/size,v=z/size,i=Math.floor(u),j=Math.floor(v),a=sm(0,1,u-i),b=sm(0,1,v-j);return(ran(i,j,s)*(1-a)+ran(i+1,j,s)*a)*(1-b)+(ran(i,j+1,s)*(1-a)+ran(i+1,j+1,s)*a)*b;};
 /** Island metres: rocks, ribs and anchors of the open sea that stand in no named place. */
-const STONES:readonly (readonly [number,number,number])[]=[[404,318,9],[505,340,10],[736,356,11],[640,432,9],[872,300,10],[912,-96,9],[330,404,9],[894,182,9],[390,276,12],[706,404,12],[900,-170,12],[372,328,5],[600,392,5],[868,248,5]];
+const STONES=MARKS.filter(m=>m.kind==='stack'||m.kind==='ribs'||m.kind==='anchor').map(m=>[m.x,m.z,m.kind==='stack'?Math.round(9*m.s):m.kind==='ribs'?12:5] as const);
 /** Is this sand nobody has a plan for? */
 export function openSand(x:number,z:number,/** Room round it. */r=0){return Math.abs(x-SEA_EDGE.x)<SEA_EDGE.rx+70&&Math.abs(z-SEA_EDGE.z)<SEA_EDGE.rz+70&&!BIG_PLACES.some(p=>Math.hypot(p.x-x,p.z-z)<p.r+4+r)&&!NOOKS.some(p=>Math.hypot(p.x-x,p.z-z)<9+r)&&!DIVE_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<30+r)&&!STONES.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]+r);}
 const MEADOWS:readonly (readonly [number,number,number])[]=[[-46,348,27],[124,381,20]];
