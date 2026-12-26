@@ -6,15 +6,15 @@
  * Pure numbers, no three.js: the minds read `hold` here, so that hand and ball move together.
  */
 export type Toss={/** In a word. */how:string;
- /** There on its skin it takes the ball: its left, up, nose, in its own metres (as bump.ts BODY). */at?:readonly [number,number,number];/** So many seconds. */hold?:number;/** The ball lies ON that place; without it, before it. */top?:true;/** So deep in it: 1 = the ball's middle is at the place, 2 = all of it is inside. */into?:number;/** Meanwhile it plays it up: how often, how high (m). */hops?:readonly [number,number];
+ /** There on its skin it takes the ball: its left, up, nose, in its own metres (as bump.ts BODY). */at?:readonly [number,number,number];/** So many seconds. */hold?:number;/** The ball lies ON that place; without it, before it. */top?:true;/** So deep in it: 1 = the ball's middle is at the place, 2 = all of it is inside. */into?:number;/** One that would go by so close (m from its skin) it still gets, and it takes it again at once, while it rests from the last: a pass at the first touch. */grab?:number;/** Meanwhile it plays it up: how often, how high (m). */hops?:readonly [number,number];
  /** How it comes off: up (m/s), aside (m/s), how springy (0..1). */up:number;side?:number;e?:number;
  /** So long the ball goes its own way before it turns to you (s), and then so fast (m/s). */wait?:number;v:number;/** Over the sand in little hops. */skip?:true};
 /** By the names of the cast, the great ones, the reef's friend and the two shoals. */
 export const TOSS:Readonly<Record<string,Toss>>={
  // they play: the ball on the nose, up once more, and back to you
- dolphin:{how:'heads',at:[0,-.03,1.24],hold:.85,hops:[1,.42],up:3.4,v:10},
- 'sea-lion':{how:'juggles',at:[0,.05,.95],hold:1.55,hops:[3,.38],up:3,v:9},
- orca:{how:'nudges',at:[0,-.02,1.00],hold:.75,up:2.4,v:12},
+ dolphin:{how:'heads',at:[0,-.03,1.24],hold:.85,grab:.6,hops:[1,.42],up:3.4,v:10},
+ 'sea-lion':{how:'juggles',at:[0,.05,.95],hold:1.55,grab:.6,hops:[3,.38],up:3,v:9},
+ orca:{how:'nudges',at:[0,-.02,1.00],hold:.75,grab:.8,up:2.4,v:12},
  // curious: each in its own way
  turtle:{how:'header off the shell',up:3.8,e:.9,wait:.28,v:8},
  octopus:{how:'catches and throws',at:[0,.26,.24],hold:1.3,up:3.2,v:8.5},
@@ -31,7 +31,7 @@ export const TOSS:Readonly<Record<string,Toss>>={
  'giant-squid':{how:'ten arms, a long throw',at:[0,-.02,-.86],hold:1.15,into:1,up:3.6,v:14},nautilus:{how:'rocks it off the shell',up:2.4,e:.8,wait:.5,v:7},dumbo:{how:'bounces it on its ears',at:[0,.45,0],hold:.95,top:true,hops:[2,.34],up:3.2,v:6.5},jelly:{how:'like off a trampoline',at:[0,.35,0],hold:.42,top:true,into:.7,up:5.4,v:6.5},
  // calm: aside, in no hurry
  'reef-shark':{how:'turns, it rolls off',up:.5,e:.45,wait:.7,v:7.5},hammerhead:{how:'flat header',at:[0,.02,.87],hold:.18,up:1.1,v:11.5},'tiger-shark':{how:'leans it aside',up:.4,side:-1.4,e:.35,wait:.8,v:7.5},sawfish:{how:'bats it with the saw',at:[0,.02,1.02],hold:.22,up:1.4,side:3.6,v:12},
- 'whale-shark':{how:'soft and slow, an eye on you',up:.9,e:.25,wait:.9,v:6.5},humpback:{how:'soft and slow, an eye on you',up:1.2,e:.22,wait:1,v:6.5},manta:{how:'lifts it on a great wing',at:[0,.22,0],hold:.55,top:true,up:6.2,v:9},
+ 'whale-shark':{how:'soft and slow, an eye on you',up:.9,e:.1,wait:.9,v:6.5},humpback:{how:'soft and slow, an eye on you',up:1.2,e:.1,wait:1,v:6.5},manta:{how:'lifts it on a great wing',at:[0,.22,0],hold:.55,top:true,up:6.2,v:9},
  // they stay where they are
  lionfish:{how:'fans out, off it slips',up:1.5,e:.3,wait:.6,v:6.5},seahorse:{how:'sways and lets it by',up:1.5,side:1,e:.25,wait:.65,v:6},clown:{how:'the soft arms toss it back',up:2.2,e:.3,wait:.5,v:6.5},moray:{how:'pulls in, noses it out',at:[0,.28,.74],hold:.8,up:1.7,v:8.5},eel:{how:'all down, all up',up:1.6,e:.2,wait:.8,v:6.5},
  crab:{how:'kicks it with a claw',at:[.10,.14,.27],hold:.34,up:1.5,v:8,skip:true},lobster:{how:'kicks it on',at:[-.08,.14,.34],hold:.26,up:1.5,v:9.5,skip:true},'hermit-crab':{how:'into its house, then a push',at:[0,.22,.40],hold:.9,up:1.4,v:7,skip:true},'mantis-shrimp':{how:'the hardest shot of all',at:[0,.33,.36],hold:.74,up:.9,v:16},

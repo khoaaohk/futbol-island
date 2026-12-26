@@ -278,7 +278,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    else if(id==='fire'){if(!fire())return false;events({did:id});}
    return true;},
   /** ... and up again. */
-  release(id:ActId){if(id==='boost')rush.release();else if(id==='kick'&&charge>=0){const p=passPower(charge),/* it goes where you look */yaw=S.yaw+eyes.turned,up=S.pitch+eyes.tilted*(1-Math.min(1,S.effort));charge=-1;if(own.kick(p,yaw,up)){diver?.kick();sides[1]=0;const b=own.state;game.shoot(0,b,yaw,up,!atGoal(b.x,b.y,b.z,yaw,up));motes.puff(b.x,b.y,b.z,U.uTime.value,8,1.6);events({did:id,power:p});}}},
+  release(id:ActId){if(id==='boost')rush.release();else if(id==='kick'&&charge>=0){const p=passPower(charge),/* it goes where you look */yaw=S.yaw+eyes.turned,up=S.pitch+eyes.tilted*(1-Math.min(1,S.effort));charge=-1;if(own.kick(p,yaw,up)){diver?.kick();sides[1]=0;const b=own.state;game.shoot(0,b,yaw,up,!atGoal(b.x,b.y,b.z,yaw,up),S);motes.puff(b.x,b.y,b.z,U.uTime.value,8,1.6);events({did:id,power:p});}}},
   /** 0..1: how far a pass is filled while the button is held; -1 = not. */
   get charge(){return charge<0?-1:passPower(charge);},
   /** The camera button. The choice holds for the whole dive. */

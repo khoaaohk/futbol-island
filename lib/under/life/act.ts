@@ -102,6 +102,7 @@ export function act(K:Knock,k:number,P:Float64Array,t:number,r:number){const A=K
   const gx=hx+ex*along+fx*across-x,gz=hz+ez*along+fz*across-z,gl=Math.sqrt(gx*gx+gz*gz)||1,pull=Math.min(still?V:V*.9,gl*(still?2.4:2.2)),own=still?0:1;W[0]=gx/gl*pull+(ex*tx+fx*tz)*own+HERE[3];W[2]=gz/gl*pull+(ez*tx+fz*tz)*own+HERE[5];W[1]=clamp((hy+.12-y)*1.7,-1.5,1.5);/* it keeps up as fast as it can and no faster: whoever rushes off leaves it behind */const g=Math.sqrt(W[0]*W[0]+W[2]*W[2]),max=w.v*1.35;if(g>max){W[0]*=max/g;W[2]*=max/g;}if(still&&gl<.8)amp=.5;}
  else{/* back to its place: its own mind swims on, it swims after it */const ox=P[0]-x,oy=P[1]-y,oz=P[2]-z,o=Math.sqrt(ox*ox+oy*oy+oz*oz),home=Math.max(.7,w.v*(w.t==='play'?.75:.42))*(1+.12*s),v=Math.min(home,o*1.7+.12);W[0]=ux+(o>1e-4?ox/o*v:0);W[1]=uy+(o>1e-4?oy/o*v:0);W[2]=uz+(o>1e-4?oz/o*v:0);W[3]=o<1.5?14:4;W[5]=4;amp=.6;
   if(o<.07&&s>.2){/* there: the rest is taken by the soft spring of the bump (kit.ts) */const R=K.row,q=k*(R.length/K.n);R[q]-=ox;R[q+1]-=oy;R[q+2]-=oz;A[j+MODE]=0;A[j+AMP]=0;return;}}
+ if(COMES.K===K&&COMES.k===k&&w.t==='play'&&t-COMES.t<.2&&t>=COMES.t){/* there comes the ball: it swims to meet it */const a=COMES.x-x,b=COMES.y-y,c=COMES.z-z,l=Math.sqrt(a*a+b*b+c*c)||1;if(l<12){W[0]=a/l*V;W[1]=b/l*V*.8;W[2]=c/l*V;W[3]=7;W[4]=0;W[5]=9;W[6]=0;W[7]=9;amp=1.1;level=false;}}
  // you are not in its way: it goes round you (its nose may touch you)
  if(mode!==NUDGE){const keep=reach*.72+r*.42+.35;if(d<keep){const q=(keep-d)*3.2;W[0]+=dx/d*q;W[1]+=dy/d*q*(level?.1:.5);W[2]+=dz/d*q;}}
  const q=1-Math.exp(-dt*W[3]);let vx=A[j+VX]+(W[0]-A[j+VX])*q,vy=A[j+VY]+(W[1]-A[j+VY])*q,vz=A[j+VZ]+(W[2]-A[j+VZ])*q;x+=vx*dt;y+=vy*dt;z+=vz*dt;
@@ -119,6 +120,8 @@ export function act(K:Knock,k:number,P:Float64Array,t:number,r:number){const A=K
  // out: near its own place its own mind has more and more to say
  let m=1;if(mode===BACK){const a=P[0]-x,b=P[1]-y,c=P[2]-z;m=clamp((Math.sqrt(a*a+b*b+c*c)-.1)/1.7,0,1);m=m*m*(3-2*m);}
  P[0]=x;P[1]=y;P[2]=z;P[4]=P[4]+wrap(A[j+YAW]-P[4])*m;if(!w.hangs)P[3]+=(A[j+PITCH]-P[3])*m;P[5]+=(A[j+ROLL]-P[5])*m*(w.hangs?.3:1)-side*A[j+TURNED];}
+/** The ball that is on its way to somebody: to whom (its knock, its row), where it is, since when nobody has said so (ballGame.ts writes it). Who likes to play goes for it. */
+export const COMES={K:null as Knock|null,k:-1,x:0,y:0,z:0,t:-9};
 /** Somebody is in its way: so far aside (PUSHED 0..2, m). */
 export function pushed(K:Knock,k:number){const j=k*AROW;if(K.act[j+MODE]>WAIT){K.act[j+X]+=W[0];K.act[j+Y]+=W[1];K.act[j+Z]+=W[2];}}
 /** Whether the k-th is acting, and what it is at (tests, pictures). */
