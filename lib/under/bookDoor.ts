@@ -25,12 +25,12 @@ export function createDoor(root:HTMLElement,o:{world():UnderWorld|null;/** You a
    el.querySelector('.ud-done')!.addEventListener('click',()=>close());/* fingers in the book are not for the sea under it, and its pages may be moved up and down */for(const n of ['pointerdown','pointermove','pointerup','pointercancel','touchmove'] as const)el.addEventListener(n,e=>e.stopPropagation(),{passive:true});void el.offsetWidth;}
   el.setAttribute('data-on','');o.rest(true);el.querySelector<HTMLElement>('.ud-done')!.focus({preventScroll:true});
   if(book){book.open();return;}const w=o.world()!,at=el;
-  void import('./seaBook').then(m=>{if(gone)return;book??=m.createSeaBook(at,{world:w,seen,read,reduced:o.reduced,looked(id){read.add(id);badge();keep();},close,lead(to){close();o.lead(to);}});if(on)book.open();}).catch(e=>{console.warn('sea book',e);at.querySelector('footer')!.textContent='The book did not open. Close it and try again.';});};
+  void import('./seaBook').then(m=>{if(gone||el!==at)return;book??=m.createSeaBook(at,{world:w,seen,read,reduced:o.reduced,looked(id){read.add(id);badge();keep();},close,lead(to){close();o.lead(to);}});if(on)book.open();}).catch(e=>{console.warn('sea book',e);at.querySelector('footer')!.textContent='The book did not open. Close it and try again.';});};
  return{get on(){return on;},open,close,
   /** A few times a second while you swim. */
   beat(dt:number){const w=o.world();if(!w||on)return;const now=performance.now()/1000;since||=now;eye.look(w as unknown as Sight,dt);
    if(news.length&&now-since>CALM&&now-told>APART&&o.quiet()){told=now;o.say('New in your sea book',namesOf(news));news.length=0;}},
   /** A key while it is open. */
   key(e:KeyboardEvent){if(e.type!=='keydown')return;if(book?.key(e))return;if(e.key==='Escape'){e.preventDefault();close(true);}},
-  /** You came up. */
-  leave(){close();since=0;},dispose(){gone=true;book?.dispose();el?.remove();}};}
+  /** You came up: on land nothing of the book is kept in memory, the next dive draws it again. */
+  leave(){close();since=0;book?.dispose();el?.remove();book=null;el=null;},dispose(){gone=true;book?.dispose();el?.remove();}};}
