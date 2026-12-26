@@ -6,7 +6,8 @@
  */
 import {DIVE_SPOTS} from '../town/water/diveSpots';
 import {H,type KindId} from './kinds';
-import {BIG_PLACES,onPitch,PITCH,type Mood} from './seaPlaces';
+import {HABITATS} from './habitats';
+import {FIRST_PLACES,onPitch,PITCH,type Mood} from './seaPlaces';
 import {NAMES,ORIGIN} from './stretch';
 export type RGB=readonly [number,number,number];
 export type Look={id:string;/** Its number: which patches are its own (never its place in a list: two pieces side by side see different lists). */no?:number;/** Three words. */idea:string;x:number;z:number;/** Wholly itself up to here (m); from here on it mixes. */r:number;
@@ -41,10 +42,19 @@ const OWN:Record<string,Own>={
  'eel-garden':of('Eels, rose sand',[1.10,.88,.88],[1.01,.79,.84],[.78,.34,.38],[.80,.44,.34],['buds','anemone','brain'],[H.peach,H.rose,H.pink],{ripple:.2,bare:.8,mood:[1.10,.97,1]}),
  nursery:of('Sea grass hill',[1,1,.95],[.80,.94,.86],[.62,.30,.34],[.42,.30,.52],['stag','buds','brain'],[H.lilac,H.peach,H.pink],{lawn:.62,bare:.5,mood:[.93,1.08,.94]}),
  'sand-waves':of('White rippled waves',[1.14,1.13,1.12],[.96,1.02,1.08],[.62,.50,.62],[.50,.42,.62],['fan','buds','brain'],[H.cream,H.bone,H.lilac],{ripple:3,bare:1,crest:2.2,mood:[1.02,1.08,1.10]}),
+ // the habitats (habitats.ts)
+ 'mangrove-roots':of('Sunken roots, sponges',[1.05,.95,.86],[.84,.93,.80],[.62,.30,.10],[.40,.20,.24],['tubes','anemone','buds'],[H.gold,H.peach,H.lemon],{lawn:.7,bare:.45,ripple:.5}),
+ 'drop-off':of('Fans on walls',[.90,.94,1.05],[.72,.80,1.02],[.36,.16,.52],[.74,.24,.36],['fan','table','tubes'],[H.gold,H.violet,H.rose],{ripple:.7}),
+ 'starfish-flats':of('White bars, pools',[1.24,1.19,1.13],[1.04,1.12,1.18],[.80,.46,.40],[.50,.54,.78],['buds','anemone','brain'],[H.rose,H.peach,H.cream],{ripple:1.9,bare:.9,crest:1.7}),
+ 'lobster-rocks':of('Boulders, crimson crust',[.98,.92,.95],[.82,.80,.90],[.52,.10,.16],[.30,.22,.42],['anemone','tubes','table'],[H.red,H.orange,H.rose],{bare:.45,ripple:.9}),
+ 'open-blue':of('Only blue water',[.62,.80,1.12],[.52,.70,1.06],[.16,.22,.52],[.22,.32,.62],['fan','buds','tubes'],[H.sky,H.lilac,H.teal],{bare:.95,ripple:1.2}),
+ 'night-garden':of('Rows of lamps',[.46,.48,.92],[.36,.34,.82],[.34,.10,.50],[.10,.26,.54],['glow','lettuce','anemone'],[H.pink,H.teal,H.violet],{lamp:H.glowViolet,alive:.9,ripple:.4,bare:.3}),
+ 'deep-vents':of('Black chimneys, embers',[.60,.50,.54],[.52,.43,.52],[.66,.20,.06],[.17,.12,.22],['tubes','anemone','fan'],[H.red,H.cream,H.orange],{alive:.45,bare:.82,ripple:.4}),
+ 'cleaning-station':of('Round heads, queue',[1.02,1.02,1.04],[.90,.96,1.05],[.56,.32,.64],[.26,.48,.60],['brain','table','anemone'],[H.sky,H.lilac,H.peach],{lawn:.2}),
 };
 const at=(id:string,x:number,z:number,r:number,own=id,mood?:Mood,shade?:Mood):Look=>({...OWN[own],id,x,z,r,mood:mood??OWN[own].mood??[1,1,1],shade});
-/** The three plains stand here by number (seaFinds.ts reads the plains' own words; tests/under-looks.cjs holds the two together). */
-export const LOOKS:readonly Look[]=[...NAMES.filter(n=>n.id!=='reef').map(n=>at(n.id==='glow'?'glow-corner':n.id==='stern'?'stern-bay':'kelp-steps',n.x+ORIGIN.x,n.z+ORIGIN.z,n.r)),...DIVE_SPOTS.map(s=>at(s.id,s.x,s.z,24)),...BIG_PLACES.map(p=>at(p.id,p.x,p.z,p.r,p.id,p.mood,p.shade)),at('eel-garden',386,444,22),at('nursery',-46,348,30),at('sand-waves',186,-300,30)].map((l,no)=>({...l,no}));
+/** The three plains stand here by number (seaFinds.ts reads the plains' own words; tests/under-looks.cjs holds the two together). What is new comes last: the number picks the patches, and the places that were there keep theirs. */
+export const LOOKS:readonly Look[]=[...NAMES.filter(n=>n.id!=='reef').map(n=>at(n.id==='glow'?'glow-corner':n.id==='stern'?'stern-bay':'kelp-steps',n.x+ORIGIN.x,n.z+ORIGIN.z,n.r)),...DIVE_SPOTS.map(s=>at(s.id,s.x,s.z,24)),...FIRST_PLACES.map(p=>at(p.id,p.x,p.z,p.r,p.id,p.mood,p.shade)),at('eel-garden',386,444,22),at('nursery',-46,348,30),at('sand-waves',186,-300,30),...HABITATS.map(p=>at(p.id,p.x,p.z,p.r,p.id,p.mood,p.shade))].map((l,no)=>({...l,no}));
 
 const hash=(i:number,j:number,s:number)=>{let h=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(s,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const sm=(a:number,b:number,v:number)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};

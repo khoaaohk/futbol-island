@@ -8,6 +8,9 @@ import {diveLayout,laneDist} from '../town/water/diveLayout';
 import {onLand} from '../town/landmass';
 import {edgeAt,floorNormalAt,hills,patchList,placeMask,reefShare,seaDepthAt,shoreDistance} from './seaFloor';
 import {roomUnder} from './currentLine';
+import {CHIMNEYS,PILES,SPRINGS} from './habitats';
+import {plantHabitats} from './habitatPlants';
+import {homeAt} from './relief';
 import {hasPiece} from './seaPieces';
 import {PIECE,PIECE_X0,PIECE_Z0,SEA_PLACES,SURF_Z} from './seaRegions';
 import {H,kindOf,KINDS,type KindId} from './kinds';
@@ -45,6 +48,7 @@ const KELP=SEA_PLACES.find(p=>p.id==='kelp-forest')!,CANYONS=SEA_PLACES.filter(p
 /** Free of the paths, the wrecks, the goal: `gap` metres round a thing. Local metres. */
 function clear(lx:number,lz:number,gap:number){
  for(const m of MARKS){const X=lx+ORIGIN.x-m.x,Z=lz+ORIGIN.z-m.z,c=Math.cos(m.yaw),s=Math.sin(m.yaw);if(m.kind==='ship'&&Math.abs(X*s+Z*c)<9.4+gap&&Math.abs(X*c-Z*s)<4.2+gap)return false;if(m.kind==='columns'&&Math.hypot(X,Z)<10.5+gap)return false;if(m.kind==='cup'&&Math.hypot(X,Z)<7+gap)return false;if(m.kind==='stack'&&Math.hypot(X,Z)<4.6*m.s+gap)return false;if(m.kind==='anchor'&&Math.hypot(X,Z)<3.4+gap)return false;if(m.kind==='drill'&&Math.abs(X*c-Z*s)<7.5+gap&&X*s+Z*c>-11-gap&&X*s+Z*c<(m.n===1?6:15)+gap)return false;if(m.kind==='ribs'&&Math.abs(X*s+Z*c)<12+gap&&Math.abs(X*c-Z*s)<4.6+gap)return false;if((m.kind==='arch'||m.kind==='gate')&&Math.abs(X*s+Z*c)<3*m.s+gap&&Math.abs(X*c-Z*s)<(m.kind==='arch'?18:10)*m.s+gap)return false;}
+ for(const [X,Z,s] of PILES)if(Math.hypot(lx+ORIGIN.x-X,lz+ORIGIN.z-Z)<3.4*s+gap)return false;for(const [X,Z] of CHIMNEYS)if(Math.hypot(lx+ORIGIN.x-X,lz+ORIGIN.z-Z)<1.8+gap)return false;for(const q of SPRINGS)if(Math.hypot(lx+ORIGIN.x-q.x,lz+ORIGIN.z-q.z)<1.3+gap)return false;
  for(const p of BIG_PLACES)if(Math.hypot(lx+ORIGIN.x-p.ball.x,lz+ORIGIN.z-p.ball.z)<1.2+gap)return false;
  const box=(o:{x:number;z:number;yaw:number},hu:number,hv:number)=>{const c=Math.cos(o.yaw),s=Math.sin(o.yaw),dx=lx-o.x,dz=lz-o.z;return Math.abs(dx*s+dz*c)<hu+gap&&Math.abs(dx*c-dz*s)<hv+gap;};
  if(box(BOW,6.2,1.9)||box(STERN,9.4,4.2)||box(GOAL,2.4,3))return false;
@@ -52,9 +56,11 @@ function clear(lx:number,lz:number,gap:number){
  for(const b of LOST)if(Math.hypot(lx-b.x,lz-b.z)<.7+gap)return false;for(const b of REEF_FINDS)if(b.id!=='coral'&&Math.hypot(lx-b.x,lz-b.z)<1.0+gap)return false;for(const v of VENTS)if(Math.hypot(lx-v.x,lz-v.z)<.6+gap)return false;
  return true;}
 
+/** A piece that throws its dice once more: here the first throw put so much beside the Kelp Forest's lane that a weak phone had no triangles left for the near stems (tests/under-morph.cjs). */
+const AGAIN:Readonly<Record<string,number>>={'10_-4':5};
 /** Everything in the piece (i, j), in piece metres. */
 export function placeThings(i:number,j:number):Thing[]{
- const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,r=dice(((i+50)*7919+(j+50)*104729)>>>0),out:Thing[]=[],big:P2[]=[],nor:[number,number,number]=[0,1,0];
+ const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,r=dice(((i+50)*7919+(j+50)*104729+(AGAIN[i+'_'+j]??0))>>>0),out:Thing[]=[],big:P2[]=[],nor:[number,number,number]=[0,1,0];
  const inside=(x:number,z:number)=>x>=x0&&x<x0+PIECE&&z>=z0&&z<z0+PIECE;
  /** Whose look a thing here has, by dice; the garden number n of the open sea, or the place's own; one of a list, or the place's own colours. */
  const near=looksNear(x0-12,z0-12,PIECE+24),whose=(x:number,z:number,dice:number)=>near.length?lookAt(near,x,z,dice):null,garden=(n:number,x:number,z:number,dice:number)=>{const l=whose(x,z,dice);return l&&!l.all?ownGarden(l,n):GARDENS[n%GARDENS.length];},bare=(x:number,z:number,dice:number)=>whose(x,z,dice)?.bare??0,hash=(a:number,b:number,c:number)=>{let h=Math.imul(a+400,374761393)^Math.imul(b+400,668265263)^Math.imul(c,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
@@ -104,10 +110,10 @@ export function placeThings(i:number,j:number):Thing[]{
  // at the foot of both walls of a canyon, the colours changing along the way; the lane in the middle stays free to swim
  CANYONS.forEach((p,n)=>{const c=Math.cos(p.yaw),s=Math.sin(p.yaw),step=p.id==='trench'?19:12.5;for(let k=0,u=-p.rx*.84;u<p.rx*.84;u+=step,k++)for(const side of [-1,1]){if(ran(k,side,n+11)<.18)continue;const v=side*(9.6+2.4*ran(k,side,n+21))+9*Math.sin(u*.045+p.x),U=u+(ran(k,side,n+31)-.5)*5,x=p.x+U*s+v*c,z=p.z+U*c-v*s;if(inside(x,z)&&seaDepthAt(x,z)>13)islet(x,z,Math.floor(ran(k,side,n+41)*64),Math.floor(k/3)+(side>0?0:2));}});
  // on the plains: in loose groups, with wide bare sand between them
- const FAR=27;for(let J=Math.floor(z0/FAR);J<=Math.floor((z0+PIECE)/FAR);J++)for(let I=Math.floor(x0/FAR);I<=Math.floor((x0+PIECE)/FAR);I++){if(ran(I,J,1)>.52)continue;const x=(I+.18+.64*ran(I,J,2))*FAR,z=(J+.18+.64*ran(I,J,3))*FAR;if(!inside(x,z)||z<SURF_Z+30||hills(x,z,88,141)<-.12)continue;const d=seaDepthAt(x,z);if(d<9.5||d>34)continue;floorNormalAt(x,z,nor);if(1-nor[1]>.06||placeMask(DUNES,x,z)>.08||placeMask(KELP,x,z)>.05||CANYONS.some(p=>placeMask(p,x,z)>.03))continue;const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+12&&Math.abs(P.v)<PITCH.w+24)continue;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.5)continue;islet(x,z,Math.floor(ran(I,J,4)*64),Math.floor(ran(I,J,5)*60));}
+ const FAR=27;for(let J=Math.floor(z0/FAR);J<=Math.floor((z0+PIECE)/FAR);J++)for(let I=Math.floor(x0/FAR);I<=Math.floor((x0+PIECE)/FAR);I++){if(ran(I,J,1)>.52)continue;const x=(I+.18+.64*ran(I,J,2))*FAR,z=(J+.18+.64*ran(I,J,3))*FAR;if(!inside(x,z)||z<SURF_Z+30&&z>SURF_Z-26||hills(x,z,88,141)<-.12)continue;const d=seaDepthAt(x,z);if(d<9.5||d>34)continue;floorNormalAt(x,z,nor);if(1-nor[1]>.06||placeMask(DUNES,x,z)>.08||placeMask(KELP,x,z)>.05||CANYONS.some(p=>placeMask(p,x,z)>.03))continue;const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+12&&Math.abs(P.v)<PITCH.w+24)continue;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.5)continue;islet(x,z,Math.floor(ran(I,J,4)*64),Math.floor(ran(I,J,5)*60));}
 
  // 2. The slopes and the open floor: rocks in families, plants thinning out with depth, stars on bare sand.
- const cell=2.4;for(let gz=0;gz<PIECE;gz+=cell)for(let gx=0;gx<PIECE;gx+=cell){const x=x0+gx+r()*cell*.9,z=z0+gz+r()*cell*.9,a=r(),b=r(),c=r();if(z<SURF_Z+16)continue;const d=seaDepthAt(x,z);if(d<2.2||beach.length&&nearBeach(x,z)||plots.length&&inPlot(x,z,6.4))continue;
+ const cell=2.4;for(let gz=0;gz<PIECE;gz+=cell)for(let gx=0;gx<PIECE;gx+=cell){const x=x0+gx+r()*cell*.9,z=z0+gz+r()*cell*.9,a=r(),b=r(),c=r();if(z<SURF_Z+16&&(z0>-400||z>SURF_Z-60&&x>-330&&x<900))continue;/* the terrace off the surf stays bare; north of it the sea is planted since Dec 25 2026 */const d=seaDepthAt(x,z);if(d<2.2||beach.length&&nearBeach(x,z)||plots.length&&inPlot(x,z,6.4))continue;
   const lx=x-ORIGIN.x,lz=z-ORIGIN.z;let q=9;for(const s of DIVE_SPOTS)q=Math.min(q,Math.hypot(x-s.x,z-s.z)/diveBlobR(s,Math.atan2(z-s.z,x-s.x)));if(q<1.24)continue;const share=reefShare(x,z);if(share>.30)continue;/* the reefs grow by themselves (gardens.ts) */
   floorNormalAt(x,z,nor);const steep=1-nor[1],pt=hills(x,z,12,5),wood=placeMask(KELP,x,z),lane=hills(x,z,11,61),kelp=(Math.hypot(x-CLEARING.x,z-CLEARING.z)<11?0:wood*sm(-.40,-.14,lane)*1.5)+sm(24,12,Math.hypot(lx-44,(lz-9)*.8)),glow=Math.max(sm(19,9,Math.hypot(lx-GLOW.x,lz-GLOW.z)),.62*sm(25,33,d)*sm(-.1,.35,hills(x,z,14,44))),near=sm(2.3,1.2,q);
   {const P=onPitch(x,z);if(Math.abs(P.u)<PITCH.l+3&&Math.abs(P.v)<PITCH.w+15){if(Math.abs(P.v)<PITCH.w+1.5){if(a<.02)put('star',x,z,1+b,H.orange,0);else if(a>.955&&Math.abs(P.v)>PITCH.w-2)put('grass',x,z,.8+b*.6,H.lime,H.kelp);}continue;}}
@@ -121,7 +127,7 @@ export function placeThings(i:number,j:number):Thing[]{
    if(l&&a<.52*(1-l.bare)){const id=b<.62?l.kinds[0]:b<.80?l.kinds[1]:b<.90?l.kinds[2]:'rock',h=c<.62?l.hues[0]:c<.88?l.hues[1]:l.hues[2];put(id,x,z,id==='fan'?1.3+c*1.1:id==='table'?1.2+c*.8:.95+c*.7,id==='glow'?l.lamp||H.glow:h,l.hues[1],{lean:id==='table'?.2:.85});}
    else if(!l)put(b<.50?'fan':b<.64?'tubes':b<.75?'table':b<.84?'stag':b<.92?'rock':'heap',x,z,b<.50?1.3+c*1.:.95+c*.7,band>.15?of([H.rose,H.pink,H.red]):band>-.2?of([H.violet,H.lilac]):of([H.gold,H.orange]),H.lilac,{lean:.85});}continue;}
   if(kelp>.25&&a<(wood>.3?.93:.62)*Math.min(1,kelp)&&free(x,z,.5)){const h=Math.min(d-.9,8.5+c*5.5);{const w=wood>.3?1.30+b*.6:1.25+b*.5;put('kelp',x,z,w,H.kelp,H.kelp,{st:h/w,lean:0});}continue;}
-  if(glow>.2){if(a<.60*glow&&free(x,z,.15)){put(b<.62?'glow':b<.8?'lettuce':'fan',x,z,.9+c*.95,b<.62?(c<.55?H.glow:H.glowViolet):of([H.pink,H.lilac,H.sky,H.violet]),H.lilac);}continue;}
+  if(glow>.2){if(a<.60*glow&&/* the habitats have lamps of their own, or none */homeAt(x,z).k<.5&&free(x,z,.15)){put(b<.62?'glow':b<.8?'lettuce':'fan',x,z,.9+c*.95,b<.62?(c<.55?H.glow:H.glowViolet):of([H.pink,H.lilac,H.sky,H.violet]),H.lilac);}continue;}
   // slopes and floor: small groups with room between them; one colour family a place
   /* the plains: flat sand, bare as the owner asked; a shell, a star, now and then a ribbon of sea grass */if(near<.05&&steep<.10&&wood<.1){/* round a garden the sand is not bare at once: a few tufts, a fan, a stone run out from it */if(plots.length&&a>.015&&a<.21&&inPlot(x,z,11.5)&&free(x,z,.3)){const G=garden(Math.floor((x+z)/16)&7,x,z,c);put(b<.60?'grass':b<.80?'fan':'rock',x,z,b<.60?1.1+c*.9:b<.80?.8+c*.6:.4+c*.7,b<.60?(c<.6?H.kelp:H.lime):b<.80?warm(G):G.ha,b<.60?H.kelp:G.hb,b<.80?undefined:{sink:.2});}else if(a<.012){/* shells, stars and meadows grow by themselves now, in families (plains.ts): a lone one everywhere was seen by nobody and left no sand bare. The dice are thrown as before, so all the rest stays where it was */const h=b<.62?(c<.5?H.bone:H.peach):of([H.orange,H.rose]);if(a<.003)put(b<.62?'shell':'star',x,z,1+c*.7,h,H.rose);}else if(d<23&&Math.abs(hills(x,z,34,91))<.06&&hills(x,z,60,17)>-.06&&a<.5&&share<.02){const h=r()<.6?H.kelp:H.lime;if(hills(x,z,60,17)>.30)put('grass',x,z,1.4+c*.8,h,H.kelp);}else if(a>.9988)put('spar',x,z,.9+c*.6,0,0,{sink:.12});continue;}
   const u=Math.floor(x/15),v=Math.floor(z/15),w0=Math.sin(u*91.7+v*47.3)*9631.7,sq=whose(u*15+7.5,v*15+7.5,hash(u,v,72)),G=sq&&!sq.all?ownGarden(sq,Math.floor((w0-Math.floor(w0))*7.99)):GARDENS[Math.floor((w0-Math.floor(w0))*7.99)],dens=(1-(sq?.bare??0))*(.045+.12*sm(19,24,d)*(1-.7*sm(32,46,d))+.17*near+.06*sm(.04,.16,steep)*(1-.6*sm(.30,.9,steep))+.29*sm(.25,.75,pt))*(1-.72*sm(-.5,-1.5,edgeAt(x,z)))/* sand lies in the hollows */;if(a>dens*.62||!free(x,z,.5)){if(wood>.4&&b<.26)put(b<.18?'grass':b<.22?G.a:G.b,x,z,.9+c*.7,b<.18?(c<.5?H.lime:H.kelp):b<.22?G.ca:G.cb,b<.18?H.kelp:G.hb);
@@ -171,6 +177,8 @@ export function placeThings(i:number,j:number):Thing[]{
  /* The Ball Crate's own: a stack of crates one sees from afar. */
  {const X=360.8,Z=233.4,s=1.12;if(inside(X,Z)){const d=seaDepthAt(X,Z)+.12;for(const [u,v,up,yaw] of [[-1.18,-.1,0,.1],[.02,.05,0,-.06],[1.2,-.12,0,.2],[-.55,1.12,0,-.25],[.66,1.18,0,.05],[-.56,.22,1,.35],[.62,.12,1,-.12],[.05,.25,2,.6]] as const)put('crate',X+u*s,Z+v*s,s,0,0,{y:-d+up*.93*s,sink:0,lean:0,yaw});}}
  {const s=BIG_PLACES.find(q=>q.id==='trench')!;if(Math.abs(x0+40-s.x)<120&&Math.abs(z0+40-s.z)<120){const R=dice(5566);for(let q=0;q<46;q++){const a=R()*6.283,f=6+R()*50,cx=s.x+Math.cos(a)*f,cz=s.z+Math.sin(a)*f*.8,n0=2+Math.floor(R()*4),h=R()<.62?H.glow:H.glowViolet;for(let n=0;n<n0;n++){const x=cx+(R()-.5)*3.4,z=cz+(R()-.5)*3.4;if(inside(x,z)&&seaDepthAt(x,z)>34&&free(x,z,.2)&&apart(x,z,.7))put('glow',x,z,.8+R()*1.1,h,H.lilac,{lean:.5});}}}}
+ // 7. The eight habitats (habitatPlants.ts), with dice of their own.
+ plantHabitats({x0,z0,inside,put,free,apart,depth:seaDepthAt,steep(x,z){floorNormalAt(x,z,nor);return 1-nor[1];},dice});
  // 9. A garden by hand, beside the meadow at 120, 380: colour behind the green. Last of all, and what stood there makes room: the rest of the piece stays as it is.
  for(const [x,z,seed,look] of BY_HAND){const n=out.length;islet(x,z,seed,look);if(out.length>n){const own=out.pop()!;for(let k=out.length-1;k>=0;k--)if(out[k].kind!==GARDEN&&Math.hypot(out[k].x+x0-x,out[k].z+z0-z)<REACH)out.splice(k,1);out.push(own);}}
  return out;}
@@ -184,9 +192,11 @@ export function firmReef(x0:number,z0:number,st:number,n:number){const R=Math.ce
 const bends=(i:number,j:number):[number,number]=>{const l:number[]=[],e=PIECE/56,x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE;for(let b=2.5;b<PIECE;b+=5)for(let a=2.5;a<PIECE;a+=5){const x=x0+a,z=z0+b,h=seaDepthAt(x,z);l.push(Math.max(Math.abs(seaDepthAt(x+e,z)+seaDepthAt(x-e,z)-2*h),Math.abs(seaDepthAt(x,z+e)+seaDepthAt(x,z-e)-2*h))/2);}l.sort((p,q)=>p-q);return[l[Math.floor(l.length*.9)],l[l.length-1]];};
 /** Each piece's own once. */
 const once=<V,>(f:(i:number,j:number)=>V)=>{const m=new Map<string,V>();return(i:number,j:number)=>{const k=i+'_'+j;let v=m.get(k);if(v===undefined)m.set(k,v=f(i,j));return v;};};
-/** Steps along a side of a piece: finer where the floor has shape. Never one twice as fine as another (tile.ts halfway). */
+/** The most that a piece's sides climb over half a step of a grid of `n`. */
+const climbs=(i:number,j:number,n:number)=>{const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n;let m=0;for(const far of [0,PIECE])for(let t=0;t<n;t++)m=Math.max(m,Math.abs(seaDepthAt(x0+far,z0+t*st)-seaDepthAt(x0+far,z0+(t+1)*st)),Math.abs(seaDepthAt(x0+t*st,z0+far)-seaDepthAt(x0+(t+1)*st,z0+far)));return m/2;};
+/** Steps along a side of a piece: finer where the floor has shape, and where a side climbs more in half a step than a finer neighbour can be told (ground.ts: 2.25 m). Never one twice as fine as another (tile.ts halfway). */
 const ownSteps=once((i,j)=>{if((i===3||i===4)&&j===2)return 50;/* steep: its corner by the first reef */if(j===-1&&(i===6||i===7))return 44;/* and the sill of the strait runs through their side */const x=PIECE_X0+i*80+40,z=PIECE_Z0+j*80+40;if(SEA_PLACES.some(p=>p.kind!=='dunes'&&Math.hypot(x-p.x,z-p.z)<Math.max(p.rx,p.rz)+30))return 44;
- const [b,m]=bends(i,j),n=b>.38||m>.86?44:b>.22||m>.62?40:b>.09||m>.44?34:28;return DIVE_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<74)||i>=2&&i<=4&&j>=1&&j<=3?Math.max(40,n):n;});
+ const [b,m]=bends(i,j);let n=b>.38||m>.86?44:b>.22||m>.62?40:b>.09||m>.44?34:28;while(n<44&&climbs(i,j,n)>2.2)n=STEPS[STEPS.indexOf(n)+1];return DIVE_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<74)||i>=2&&i<=4&&j>=1&&j<=3?Math.max(40,n):n;});
 /** ... and never more than one step coarser than a neighbour: where 28 met 44 the floor folded along the side. */
 const STEPS=[28,34,40,44];
 export function stepsOf(i:number,j:number){let n=ownSteps(i,j);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])if(hasPiece(i+a,j+b))n=Math.max(n,STEPS[Math.max(0,STEPS.findIndex(s=>s>=Math.min(44,ownSteps(i+a,j+b)))-1)]);return n;}

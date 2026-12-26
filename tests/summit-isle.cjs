@@ -92,9 +92,9 @@ assert.equal(S.summitCameraPull(103,-8,0,121,23,22),1,'no change away from the i
 // ---- Flight: the island and ~45 m of sea round it are flyable; the border stays inside the maps' extent and heat-map grid.
 for(const p of S.SUMMIT_SHORE)assert(!flightBlocked(p.x,p.z),'the coast is flyable');
 for(let a=0;a<Math.PI*2;a+=.1){const r=S.coastRadius(a),x=C.x+Math.cos(a)*(r+40),z=C.z+Math.sin(a)*(r+40);assert(!flightBlocked(x,z),`40 m off the beach (${x.toFixed(0)},${z.toFixed(0)}) is flyable`);}
-/* the open sea (owner, Dec 25 2026): what was the border is water now, the new one lies 250 m further out; the island's own frame stays */for(const [x,z] of [[870,140],[820,305],[650,302],[862,260]])assert(!flightBlocked(x,z),`open sea (${x},${z})`);
-for(const [x,z] of [[1114,140],[820,553],[650,552],[1108,546]])assert(flightBlocked(x,z),`beyond the new border (${x},${z})`);
-assert(FLIGHT_BOUNDS.maxX===1110&&FLIGHT_BOUNDS.maxZ===550,'the open sea');assert(HOME_BOUNDS.maxX<=864&&HOME_BOUNDS.maxZ<=300,'map frame unchanged');
+/* the open sea (owner, Dec 25 2026): what was the border is water now, the new one lies 410 m further out; the island's own frame stays */for(const [x,z] of [[870,140],[820,305],[650,302],[862,260]])assert(!flightBlocked(x,z),`open sea (${x},${z})`);
+for(const [x,z] of [[1274,140],[820,713],[650,712],[1268,706]])assert(flightBlocked(x,z),`beyond the new border (${x},${z})`);
+assert(FLIGHT_BOUNDS.maxX===1270&&FLIGHT_BOUNDS.maxZ===710,'the open sea');assert(HOME_BOUNDS.maxX<=864&&HOME_BOUNDS.maxZ<=300,'map frame unchanged');
 assert(GRID.x0+GRID.cols*GRID.size>=HOME_BOUNDS.maxX&&GRID.z0+GRID.rows*GRID.size>=HOME_BOUNDS.maxZ,'the heat-map grid still covers the flyable world');
 
 // ---- Wiring and heat: one ground material, its own region gate, shore bake bounds, maps.

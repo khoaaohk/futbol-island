@@ -73,8 +73,8 @@ for(const [x,z] of [[450,150],[560,60],[620,60],[300,200],[520,280],[700,140],[8
 // Oct 12 2026 (Summit Isle, the user's third red line): the sea grows south and east round the new island, so the old line's
 // far side is flyable now; the border runs ~45 m past the island's beaches, inside x ≤ 864 and z ≤ 300.
 for(const [x,z] of [[750,250],[740,165],[640,250],[820,120],[790,270],[480,270],[611,-26]])assert(!flightBlocked(x,z),`Summit Isle's sea at (${x},${z}) is flyable`);
-/* and since Dec 25 2026 open sea to x 1110 and z 550, some 300 m past the coasts (tests/under-dive-anywhere.cjs) */for(const [x,z] of [[870,111],[600,305],[430,315],[868,200],[858,296],[500,306],[-600,0],[-700,300]])assert(!flightBlocked(x,z),`open sea (${x},${z}) is flyable`);
-for(const [x,z] of [[1114,111],[600,554],[430,553],[1113,200],[1108,546],[500,556],[-734,0]])assert(flightBlocked(x,z),`past the map's edge (${x},${z}) is blocked`);
+/* and since Dec 25 2026 open sea to x 1270 and z 710, some 460 m past the coasts (tests/under-dive-anywhere.cjs) */for(const [x,z] of [[870,111],[600,305],[430,315],[868,200],[858,296],[500,306],[-600,0],[-700,300],[1114,111],[600,554],[430,553],[1108,546],[-734,0]])assert(!flightBlocked(x,z),`open sea (${x},${z}) is flyable`);
+for(const [x,z] of [[1274,111],[600,714],[430,713],[1273,200],[1268,706],[500,716],[-894,0]])assert(flightBlocked(x,z),`past the map's edge (${x},${z}) is blocked`);
 {const sea=cay.SOUTH_EAST_SEA;let near=0;for(const [x,z] of [[855,111],[712,152],[597,270]])near+=sea.some(p=>Math.hypot(p.x-x,p.z-z)<1)?1:0;assert(near===3,'the fill passes through the red line points');}
 {let blockedIn=0;for(let x=300;x<=760;x+=6)for(let z=-44;z<=110;z+=6)if(flightBlocked(x,z)&&!onLand(x,z))blockedIn++;assert(blockedIn===0,`no notches between the old pieces (${blockedIn} blocked water points)`);}
 // The corridor is a broad smoothed band: ≥70 m south and ≥38 m north of the road everywhere, no pinch at the bends.
@@ -84,7 +84,7 @@ for(let x=240;x<=520;x+=4){const e=cay.corridorEdges(x),road=P.reduce((b,p)=>Mat
  // Since the south-east sea (Sep 29 2026) the flight carries on past the old band edge to the fill's south edge.
  assert(!flightBlocked(p.x,p.z)&&flightBlocked(p.x,p.z+1.5)&&p.z>FLIGHT_BOUNDS.maxZ-2,`flying south from the Starfish bend stops at the map's south edge (z ${p.z.toFixed(0)})`);}
 // All sea inside the one box is open (Dec 25 2026): the old margins of 50 and 80 m are inside it.
-assert(!flightBlocked(292,0)&&!flightBlocked(-405,0)&&!flightBlocked(-420,0)&&!flightBlocked(-725,0)&&flightBlocked(-734,0),'50 m main margin on the east, open sea some 300 m off the West Beach (Dec 25 2026)');
+assert(!flightBlocked(292,0)&&!flightBlocked(-405,0)&&!flightBlocked(-420,0)&&!flightBlocked(-885,0)&&flightBlocked(-894,0),'50 m main margin on the east, open sea some 460 m off the West Beach (Dec 25 2026)');
 
 // The maps' flight outline is traced from flightBlocked: re-trace and compare, then sample both sides of it.
 {const {trace,render}=require('../scripts/generate-flight-outline.cjs'),t=trace(),stored=fs.readFileSync('lib/town/flightOutline.data.ts','utf8');

@@ -7,7 +7,7 @@ function load(f){f=path.resolve(base,f);if(mods.has(f))return mods.get(f).export
 const T=require('three'),M=load('lib/under/castMore.ts'),C=load('lib/under/castList.ts'),K=load('lib/under/cast.ts'),W=load('lib/under/water.ts'),F=load('lib/under/seaFloor.ts'),L=load('lib/town/landmass.ts'),R=load('lib/under/currentLine.ts'),S=load('lib/under/seaRegions.ts'),H=load('lib/under/seaPieces.ts'),Pl=load('lib/under/seaPlaces.ts'),Fi=load('lib/under/field.ts'),Ti=load('lib/under/tile.ts'),Lm=load('lib/under/landmarks.ts'),Wr=load('lib/under/wrecks.ts'),B=load('lib/under/bareFloor.ts'),Be=load('lib/under/beachCast.ts'),O=load('lib/under/stretch.ts').ORIGIN;
 const read=f=>fs.readFileSync(path.join(base,f),'utf8'),KINDS=[...M.MORE_KINDS],only=process.argv[2];let n=0,red=0;
 const ok=async(t,f)=>{if(only&&!t.includes(only))return;const s=Date.now();try{await f();n++;console.log('ok   '+t+' ('+((Date.now()-s)/1000).toFixed(1)+' s)');}catch(e){red++;console.log('BAD  '+t+'\n       '+String(e.message).slice(0,500));}};
-const wild=[];for(let i=M.MAP.i;i<M.MAP.i+31;i++)for(let j=M.MAP.j;j<M.MAP.j+19;j++)for(const e of C.wild(i,j))if(M.isMore(e.kind))wild.push(e);
+const wild=[];for(let i=M.MAP.i;i<M.MAP.i+M.MAP.low[0].length;i++)for(let j=M.MAP.j;j<M.MAP.j+M.MAP.low.length;j++)for(const e of C.wild(i,j))if(M.isMore(e.kind))wild.push(e);
 const ALL=[...M.MORE,...M.SHORE_MORE,...wild],BIG=['reef-shark','hammerhead','sunfish','sailfish','barracuda'];
 const inSea=(x,z)=>Math.abs(x-S.SEA_EDGE.x)<S.SEA_EDGE.rx&&Math.abs(z-S.SEA_EDGE.z)<S.SEA_EDGE.rz&&H.hasPiece(Math.floor((x-S.PIECE_X0)/S.PIECE),Math.floor((z-S.PIECE_Z0)/S.PIECE)),beach=(x,z)=>{let d=1e9;for(let i=0;i<Be.BEACHES.length;i+=2)d=Math.min(d,Math.hypot(Be.BEACHES[i]-x,Be.BEACHES[i+1]-z));return d;};
 
