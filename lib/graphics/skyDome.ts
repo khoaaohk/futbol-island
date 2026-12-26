@@ -90,8 +90,8 @@ void main(){
  gl_FragColor=vec4(e<0.?uHorizon:col,1.);}`;
 /** The shipped sky's fragment source (tests/comic-look.cjs compares its cost with the comic sky's). */
 export const SKY_FRAG=FRAG;
-export function createSkyDome(background:T.Color){
- const comic=comicOn();if(comic)return createComicSky(background,new T.Vector3(...ISLAND_SUN_POSITION).normalize());
+export function createSkyDome(background:T.Color,/** Another picture of the clouds (the shader warm-up: a dot). */clouds?:T.Texture){
+ const comic=comicOn();if(comic)return createComicSky(background,new T.Vector3(...ISLAND_SUN_POSITION).normalize(),clouds);
  const sun=new T.Vector3(...ISLAND_SUN_POSITION).normalize(),V3=()=>new T.Vector3();
  const u={uHorizon:{value:V3()},uZenith:{value:V3()},uGlow:{value:V3()},uLit:{value:V3()},uShade:{value:V3()},uRim:{value:V3()},uSunDir:{value:sun},
   uTime:{value:0},uDisc:{value:1},uStars:{value:0},uCamY:{value:0},uCam:{value:new T.Vector2()},uCloud:{value:cloudNoise()}};

@@ -106,16 +106,22 @@ export function comicSkyAtlas():Uint8Array{
   for(const [x,y,r,,g] of c.lobes)if(g>0&&!seen[g]){seen[g]=1;gx[g]=x;gy[g]=y;gr[g]=r;}
   const P=new Float32Array(n*7);c.lobes.forEach(([x,y,r,ax,g],i)=>{P.set([x,y,r,1/ax,g],i*7);[-1,1].forEach((sd,j)=>{P[i*7+5+j]=g>0?gr[g]*(.14+.5*Math.max(0,Math.min(1,.5+sd*.8*(gx[g]-mx)/hw+.35*(gy[g]-my)/hh))):0;});});
   const sg=new Float32Array(G),la=new Float32Array(G),lb=new Float32Array(G);
-  for(let ty=Math.max(rowMin,Math.floor(y0-soft-1));ty<=Math.min(rowMax,Math.ceil(y0+y1+soft+1));ty++)for(let tx=Math.floor(cx+(x0-soft)/sx-1);tx<=Math.ceil(cx+(x1+soft)/sx+1);tx++){
-   const ux=(tx+.5-cx)*sx,uy=ty+.5-y0;let sil=1e9,sh=1e9,cl=1e9,cr=1e9;sg.fill(1e9);la.fill(1e9);lb.fill(1e9);
-   for(let i=0;i<P.length;i+=7){const r=P[i+2],k=P[i+3],g=P[i+4],dx=(ux-P[i])*k,dy=uy-P[i+1],d=Math.sqrt(dx*dx+dy*dy)-r;if(d<sil)sil=d;if(wisp||d>r+soft+up)continue;
+  // Dec 26 2026: a lobe changes nothing further than `soft` from itself and from its pushed copies, so each row looks only at the lobes that reach
+  // it: the same picture to the byte (tests/sky-atlas.cjs) in a third of the time (it is worked out on the phone's main thread behind the loading screen)
+  const reach=new Float64Array(n),near=new Int32Array(n);for(let i=0;i<n;i++){const q=i*7,shift=Math.hypot(.8*P[q+3],.6);reach[i]=P[q+2]+soft+Math.max(P[q+2]*.5,up,P[q+5]*shift,P[q+6]*shift)+.01;}
+  for(let ty=Math.max(rowMin,Math.floor(y0-soft-1));ty<=Math.min(rowMax,Math.ceil(y0+y1+soft+1));ty++){
+  const uy=ty+.5-y0;let m=0,xa=1e9,xb=-1e9;for(let i=0;i<n;i++)if(Math.abs(uy-P[i*7+1])<reach[i]){near[m++]=i;const w2=reach[i]/P[i*7+3];xa=Math.min(xa,P[i*7]-w2);xb=Math.max(xb,P[i*7]+w2);}
+  if(m)for(let tx=Math.floor(cx+(x0-soft)/sx-1);tx<=Math.ceil(cx+(x1+soft)/sx+1);tx++){
+   const ux=(tx+.5-cx)*sx;if(ux<xa||ux>xb)continue;let sil=1e9,sh=1e9,cl=1e9,cr=1e9;for(let g=1;g<G;g++)sg[g]=la[g]=lb[g]=1e9;
+   for(let q=0;q<m;q++){const i=near[q]*7,r=P[i+2],k=P[i+3],g=P[i+4],dx=(ux-P[i])*k;if(dx>reach[near[q]]||dx<-reach[near[q]])continue;const dy=uy-P[i+1],d=Math.sqrt(dx*dx+dy*dy)-r;if(d<sil)sil=d;if(wisp||d>r+soft+up)continue;
     const dy2=dy-Math.max(r*.5,up);sh=Math.min(sh,Math.sqrt(dx*dx+dy2*dy2)-r);if(g<1)continue;if(d<sg[g])sg[g]=d;
     const a=P[i+5],b=P[i+6],xa=dx-.8*a*k,ya=dy+.6*a,xb=dx+.8*b*k,yb=dy+.6*b;la[g]=Math.min(la[g],Math.sqrt(xa*xa+ya*ya)-r);lb[g]=Math.min(lb[g],Math.sqrt(xb*xb+yb*yb)-r);}
+   if(sil>=soft)continue;// outside: A would be 0
    for(let g=1;g<G;g++){cl=Math.min(cl,Math.max(sg[g],-la[g]));cr=Math.min(cr,Math.max(sg[g],-lb[g]));}
    sil=Math.max(sil,c.wob*(1+Math.sin(ux*.11+cx))-uy);if(wisp&&sil<0)sil*=3;/* a wisp's field climbs fast inside: no room for a rim, it is lit all over */const A=Math.max(0,Math.min(1,.5-sil/(2*soft)))*255;if(A<=0)continue;
    const o=(ty*w+((tx%w)+w)%w)*4;if(A<data[o+3])continue;// nearer / later clouds overwrite where they are more solid
    const f=(d:number)=>Math.max(0,Math.min(1,.5-d/(2*soft)))*255;
-   data[o]=wisp?A:f(cl);data[o+1]=wisp?COMIC_SKY_WISP_MARK:f(Math.max(sil,-sh));data[o+2]=wisp?A:f(cr);data[o+3]=A;}};
+   data[o]=wisp?A:f(cl);data[o+1]=wisp?COMIC_SKY_WISP_MARK:f(Math.max(sil,-sh));data[o+2]=wisp?A:f(cr);data[o+3]=A;}}};
  const H=h/2,NS=1.27,FS=1.31;// row units per texel along x: near layer, far layer (so lobes come out round on screen)
  // ---- near layer (rows H .. h-1): 1 row ~ 0.14 deg, 1 texel ~ 0.18 deg. A tower, three heroes, medium clouds, puffs, cirrus.
  {const W=COMIC_SKY_TOWER;paint(tower(rand,W.width,W.height,1),W.x,H+W.y0,H,h-2,NS,3);}
