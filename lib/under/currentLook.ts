@@ -18,6 +18,9 @@ export const STREAM_LIGHT={
  night:{deep:'#103a78',body:'#1f7cb0',gem:'#14638f',leaf:'#3a93b4',gold:'#7fbede',rose:'#8fb4ea',shallow:'#4aa3c8',foam:'#c9d8f8',shade:'#5a70b4',low:'#28306a',mid:'#171e58',core:'#a9cdfb',halo:'#4f86cf'},
 } as const;
 
+/** From outside: the light the fast water carries itself, and how much of it (owner, Dec 25 2026: "improve this current view from the outside": at night it was blue on blue, a curtain and no tube). */
+export const LIVE={day:['#d2fff2',.98],sunset:['#ffb585',.98],night:['#52dcea',.85]} as const;
+
 /** The water's skin, painted once on the chip (512 x 512, own formula): RG = its slope across and along the way it runs, B = its height, A = torn foam. Long silky ropes that join, part, bend and die out. */
 const SILK=`${HEAD}
 float soft_(vec2 u,vec2 n,float s){vec2 p=u*n,i=floor(p),f=p-i,q=f*f*f*(f*(f*6.-15.)+10.);vec4 a=vec4(hash(mod(i,n)+s),hash(mod(i+vec2(1.,0.),n)+s),hash(mod(i+vec2(0.,1.),n)+s),hash(mod(i+1.,n)+s))*6.2831853;
@@ -59,7 +62,7 @@ vec3 wallAt(float a,float d){vec3 o=vec3(1.,0.,0.);for(int i=0;i<5;i++){float w=
 type Side='in'|'clear'|'far'|'skin';
 /** The ends of a stream (m). Where it comes out the water shoots on past the mouth, fans out and falls into strands (`out`: how far); where it goes in a wide funnel gathers it (`in`). From `from` metres before a mouth on it starts to come apart. The two are not alike, so you see which way it runs. */
 const FRAY={out:17,in:14,from:15} as const;
-const VERT=(k:Side)=>/* glsl */`${WALL}${k==='in'||k==='clear'?'':'uniform vec2 uPools;uniform vec3 uSunDir,uFog;uniform float uSight;varying vec3 vHz;varying vec4 vHk;'+(k==='skin'?'varying vec3 vBent;':'')+HAZY}
+const VERT=(k:Side)=>/* glsl */`${WALL}${k==='in'||k==='clear'?'':'uniform vec2 uPools;uniform vec3 uSunDir,uFog;uniform float uSight;varying vec3 vHz;varying vec4 vHk;'+(k==='skin'?'varying vec3 vBent;varying float vRun;':'')+HAZY}
 varying vec3 vP,vN,vT;varying vec4 vC;varying vec3 vBd;
 void main(){float u0=position.x,d=u0*(${(k==='in'||k==='clear'?NET:NET_OUT).near.toFixed(1)}+${(k==='in'||k==='clear'?NET:NET_OUT).far.toFixed(1)}*u0*u0),a=position.y*6.2831853,e=d,f=1.;
 ${k==='in'?' e=clamp(d,uCaps.x,uCaps.y);float over=abs(d-e),open=max(0.,1.-over/7.)*min(1.,(1.-abs(u0))*24.);open=sqrt(open*(2.-open));f=over;'
@@ -70,7 +73,7 @@ ${k==='in'?'':` f=jet>.5?(dp+${FRAY.out.toFixed(1)})/${(FRAY.out+FRAY.from).toFi
  vec3 out_=cos(a)*side+sin(a)*up,round_=cos(a)*up-sin(a)*side;vP=A.xyz+out_*(A.w*w.x*open)${k==='in'?'+to*(d-e)*.35':''};vN=${k==='skin'?'':'-'}normalize(out_-round_*w.y/w.x-to*w.z*A.w);vT=to;vC=vec4(d,position.y,f,B.w);
  vec4 D=uDrift*e+uDriftAt;float g=a+${(WIND*Math.PI*2).toFixed(5)}*e;vBd=vec3(sin(g*2.+1.1*sin(D.x)+1.6*sin(D.y)),cos(g+D.z+1.2*sin(g+D.y)),sin(g*3.+1.9*sin(D.w)+1.3*sin(g-D.x)))*.5;
 ${k==='in'||k==='clear'?'':` vec3 see=vP-cameraPosition;float L=length(see);see/=L;${k==='far'?'L*=1.-.28*smoothstep(.45,.98,abs(dot(see,to)));':''}vHk.rgb=exp(-max(0.,L-2.)*uFog);vHz=waterTint(see)*(1.-vHk.rgb);vHk.a=sqrt(vHk.g)*(1.-smoothstep(uSight*.60,uSight*.95,L));
-${k==='skin'?' float edge=1.-abs(dot(vN,see));vBent=waterTint(normalize(see-vN*(.35+.4*edge*edge)));\n':''}`} gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
+${k==='skin'?' float edge=1.-abs(dot(vN,see));vBent=waterTint(normalize(see-vN*(.35+.4*edge*edge)));float w4=uLobe[4].z*e+uLobeAt[4];vRun=pow(.5+.5*sin(w4+.5*sin(a)),5.)*.7+pow(.5+.5*sin(w4*2.-a+1.3),7.)*.3;\n':''}`} gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
 const COLOURS='uniform vec3 uDeep,uBody,uGem,uLeaf,uGold,uRose,uShallow,uFoam,uShade,uLow,uMid;';
 /** The sea's own haze, for what is seen from outside: it also fades there, so its far end never stands before the water like a wall. */
 const HAZY=`uniform vec3 uAhead,uUp,uDown,uGlow,uSide,uOutCol;uniform vec2 uOutDir;
@@ -102,15 +105,18 @@ ${far?` ${ENDS}float along=abs(dot(V,to)),deep=smoothstep(.45,.98,along);col=mix
  ${clear?ENDS:'float cap=smoothstep(.0,3.,vC.z);col=mix(col,mix(uHalo,uCore,.45+.5*vC.z/7.),cap*.9);'}float keep=min(uFeel.x,max(smoothstep(8.,34.,dist),smoothstep(0.,7.,min(vC.x-uCaps.x,uCaps.y-vC.x))));${clear?`foam_=smoothstep(.60,.80,s2.a*.62+s1.a*.38+.22*(h-.5)+.10*vBd.x)*smoothstep(30.,9.,dist)*busy;col=mix(col,mix(uShade,uFoam,clamp(.30+.6*h,0.,1.)),foam_*.42);float see=.05+.47*smoothstep(.46,.90,h)+.34*gz*gz+.45*k+.5*foam_;see=mix(see,.90,g*(.52+.40*smoothstep(.34,.70,h)))*ends;`:''}${clear?'':`if(keep<.999){float torn=mix(s2.a*.55+(1.-s1.b)*.45,.10+.12*vC.z+(.05-.007*vC.z)*(vBd.x*5.+s2.b*3.),cap),edge=keep*1.5-.25-torn;if(edge<0.)discard;col=mix(uFoam,col,smoothstep(0.,.16,edge));}`}
  col=mix(vec3(dot(col,vec3(.25,.62,.13))),col,1.+.26*uFeel.y)*uDim;vec3 rt=sqrt(max(col,0.));gl_FragColor=vec4(rt*(1.138-.138*rt),${clear?'min(see,1.)*keep*smoothstep(.2,1.4,dist)':'1.'});`}}`;
 /** From outside: clear fast water. Its colour is the sea's own, looked up a little to one side (bent light); long streaks run along it, its edge is bright where you look along its skin, and it goes into the haze as everything does. */
+// A round body (light from over it, its own shade below), then the light it carries (uLive): a lit edge, thin threads on the crests (whole bands looked like cloth) and surges (vRun) that show
+// which way it runs. That light is painted in, not added: orange added to blue water is grey.
 const SKIN_=/* glsl */`precision highp float;
-varying vec3 vP,vN,vT;varying vec4 vC;varying vec3 vBd;uniform sampler2D uSilk;uniform vec4 uSkinL[3];uniform vec2 uSkinAt[3];uniform vec3 uSunDir,uKey,uLeaf,uCore,uFoam,uShade,uBody,uGold,uRose;uniform float uDim,uShow;
-#define SKIN(i,k) texture2D(uSilk,vec2(vC.y*uSkinL[i].x+vC.x*uSkinL[i].y,vC.x*uSkinL[i].z)+uSkinAt[i]+vBd.xy*k,.7)
-varying vec3 vHz,vBent;varying vec4 vHk;void main(){if(vC.z<.0)discard;vec3 d=vP-cameraPosition;float dist=length(d);d/=dist;vec3 N=normalize(vN),to=normalize(vT),round_=cross(N,to);vec4 s1=SKIN(0,vec2(.20,.05)),s2=vec4(.5);if(dist<20.)s2=mix(SKIN(1,vec2(.15,-.06)),s2,smoothstep(12.,20.,dist));
+varying vec3 vP,vN,vT;varying vec4 vC;varying vec3 vBd;uniform sampler2D uSilk;uniform vec4 uSkinL[3];uniform vec2 uSkinAt[3];uniform vec3 uSunDir,uKey,uLeaf,uCore,uFoam,uShade,uBody,uGold,uRose;uniform float uDim,uShow;uniform vec3 uLive;
+#define SKIN(i,k) texture2D(uSilk,vec2(vC.y*uSkinL[i].x+vC.x*uSkinL[i].y,vC.x*uSkinL[i].z)+uSkinAt[i]+vBd.xy*k,.25)
+varying float vRun;varying vec3 vHz,vBent;varying vec4 vHk;void main(){if(vC.z<.0)discard;vec3 d=vP-cameraPosition;float dist=length(d);d/=dist;vec3 N=normalize(vN),to=normalize(vT),round_=cross(N,to);vec4 s1=SKIN(0,vec2(.20,.05)),s2=vec4(.5);if(dist<38.)s2=mix(SKIN(1,vec2(.15,-.06)),s2,smoothstep(24.,38.,dist));float fine=.5;if(dist<30.)fine=mix(SKIN(2,vec2(-.1,.07)).b,.5,smoothstep(16.,30.,dist));
  vec2 sl=(s1.rg-.5)+(s2.rg-.5)*.8;float h=.5+(s1.b-.5)*.95+(s2.b-.5)*.6;vec3 n=normalize(N-(${ACROSS})*sl.x*1.3+(${ALONG})*sl.y*.4);
  float rim=1.-abs(dot(n,d));rim*=rim;float glint=max(dot(reflect(d,n),uSunDir),0.);glint*=glint;glint*=glint;float streak=smoothstep(.52,.90,h);
- ${ENDS}float web=s1.a*.45+s2.a*.55,lace=smoothstep(.62,.95,web+.40*(h-.5)+.25*vBd.x)*smoothstep(26.,9.,dist),soft=smoothstep(.03,.36,abs(dot(N,d)));
+ ${ENDS}float web=s1.a*.45+s2.a*.55,lace=smoothstep(.62,.95,web+.40*(h-.5)+.25*vBd.x)*smoothstep(26.,9.,dist),face=abs(dot(N,d)),soft=smoothstep(.0,.15,face);
  vec3 col=mix(vBent*(1.05+.45*(h-.5)),uBody*uDim,.22)+(uLeaf*(.34*streak+.24*rim)+mix(uGold,uRose,vBd.y+.5)*.55*streak*streak*(.35+.65*max(n.y,0.)))*uDim+uCore*(.45*glint*glint+(.05+.20*streak)*max(n.y,0.))*uDim;col=mix(col,mix(uShade,uFoam,clamp(.35+.7*h,0.,1.))*uDim,lace*.55);
- gl_FragColor=vec4(col,min(.30+.34*rim+.44*streak+.25*glint+.30*lace,.94)*soft*ends*uShow*smoothstep(.4,2.4,dist));${HAZE}
+ col*=.74+.34*smoothstep(-.7,.8,n.y);float edge=pow(1.-face,3.),crest=smoothstep(.50,.84,h),thread=crest*smoothstep(.46,.70,fine*.62+s2.b*.38);float live=.34*edge+thread*(.38+.85*vRun)+crest*(.07+.16*vRun);col=mix(col,uLive*(.86+.3*vRun),min(live*1.15,.94));
+ gl_FragColor=vec4(col,min(.22+.26*rim+.24*streak+.25*glint+.28*lace+.42*edge+.34*thread+.12*vRun*crest,.92)*soft*ends*uShow*smoothstep(.4,2.4,dist));${HAZE}
  ${FINISH}}`;
 
 const TAB=256;
@@ -124,7 +130,7 @@ export function createCurrentLook(renderer:T.WebGLRenderer,U:WaterUniforms,tier:
  const col=(c:string)=>({value:new T.Color(c)}),L=STREAM_LIGHT.day,turns=(k:number)=>Math.round(k*R.length)/R.length;
  const full=Math.PI*2,lobes=LOBES.map(([h,m,k])=>new T.Vector4(h,m,(m*WIND+turns(k))*full,turns(k)*full)),skins=SKINS.map(([m,w,k])=>new T.Vector4(m,m*w*WIND,turns(k),0)),drift=new T.Vector4(...DRIFT.map(k=>turns(k)*full) as [number,number,number,number]);
  const own={uRing:{value:ring},uAt:{value:new T.Vector4(0,1/R.step,0,0)},uCaps:{value:new T.Vector4(-1e3,1e3,0,0)},uPools:{value:new T.Vector2(-1e3,1e3)},uLobe:{value:lobes},uLobeAt:{value:new Float32Array(5)},uSilk:{value:silk.texture},uGlowTab:{value:tab},uSkinL:{value:skins},uSkinAt:{value:SKINS.map(()=>new T.Vector2())},uFeel:{value:new T.Vector4(1,0,0,1)},/** How much of the tube's far side is seen through it. */uThin:{value:1},/** How much of its outside, while the lens goes out through the wall. */uShow:{value:1},uDrift:{value:drift},uDriftAt:{value:new T.Vector4()},uEnd:{value:new T.Vector3()},
-  uDeep:col(L.deep),uBody:col(L.body),uGem:col(L.gem),uLeaf:col(L.leaf),uGold:col(L.gold),uRose:col(L.rose),uShallow:col(L.shallow),uFoam:col(L.foam),uShade:col(L.shade),uLow:col(L.low),uMid:col(L.mid),uCore:col(L.core),uHalo:col(L.halo),uDim:{value:1}};
+  uDeep:col(L.deep),uBody:col(L.body),uGem:col(L.gem),uLeaf:col(L.leaf),uGold:col(L.gold),uRose:col(L.rose),uShallow:col(L.shallow),uFoam:col(L.foam),uShade:col(L.shade),uLow:col(L.low),uMid:col(L.mid),uCore:col(L.core),uHalo:col(L.halo),uLive:col('#fff'),uDim:{value:1}};
  const shared={...own,uSunDir:U.uSunDir,uReefTop:U.uReefTop,uTex:U.uTex,uTime:U.uTime,uDiver:U.uDiver},hazy={...shared,uKey:U.uKey,uAhead:U.uAhead,uUp:U.uUp,uDown:U.uDown,uGlow:U.uGlow,uSide:U.uSide,uFog:U.uFog,uOutCol:U.uOutCol,uOutDir:U.uOutDir,uSight:U.uSight};
  // the net
  const lay=(rows:number,round:number)=>{const P=new Float32Array(rows*(round+1)*3),I=new Uint16Array((rows-1)*round*6),g=new T.BufferGeometry();for(let j=0,o=0;j<rows;j++)for(let i=0;i<=round;i++){P[o++]=j/(rows-1)*2-1;P[o++]=i/round;P[o++]=0;}
@@ -137,7 +143,7 @@ export function createCurrentLook(renderer:T.WebGLRenderer,U:WaterUniforms,tier:
  function hour(h:HourMix){for(const k of Object.keys(L) as (keyof typeof L)[]){const u=(own as unknown as Record<string,{value:T.Color}>)['u'+k[0].toUpperCase()+k.slice(1)];u.value.set(STREAM_LIGHT[h.from][k]).lerp(c1.set(STREAM_LIGHT[h.to][k]),h.k);}
   names.forEach((k,i)=>shown[i].copy((own as unknown as Record<string,{value:T.Color}>)['u'+k[0].toUpperCase()+k.slice(1)].value));const d=tab.image.data as unknown as Uint16Array;
   for(let i=0;i<TAB;i++){const thr=Math.exp(-(((i+.5)/TAB)*6)*.72);c1.copy(shown[0]);steps.forEach(([a,b],k)=>c1.lerp(shown[k+1],T.MathUtils.smoothstep(thr,a,b)*(k===3?.8:1)));d[i*4]=T.DataUtils.toHalfFloat(c1.r);d[i*4+1]=T.DataUtils.toHalfFloat(c1.g);d[i*4+2]=T.DataUtils.toHalfFloat(c1.b);d[i*4+3]=T.DataUtils.toHalfFloat(thr);}tab.needsUpdate=true;
-  const calm={day:0,sunset:.5,night:.75},dim={day:1,sunset:.97,night:.66};own.uFeel.value.y=calm[h.from]+(calm[h.to]-calm[h.from])*h.k;own.uDim.value=dim[h.from]+(dim[h.to]-dim[h.from])*h.k;}
+  const calm={day:0,sunset:.5,night:.75},dim={day:1,sunset:.97,night:.66};own.uFeel.value.y=calm[h.from]+(calm[h.to]-calm[h.from])*h.k;own.uDim.value=dim[h.from]+(dim[h.to]-dim[h.from])*h.k;own.uLive.value.set(LIVE[h.from][0]).multiplyScalar(LIVE[h.from][1]).lerp(c1.set(LIVE[h.to][0]).multiplyScalar(LIVE[h.to][1]),h.k);}
  const wrap=(v:number)=>v-Math.floor(v);
  /** Where the net lies (metres along the ring), the time, and whether the lens looks on or back along the stream. */
  function place(s:number,t:number,lens:T.Vector3,on=1){own.uAt.value.x=s;own.uAt.value.z=t;for(let i=0;i<5;i++)own.uLobeAt.value[i]=(s*lobes[i].w+LOBES[i][3]*t+i*1.9)%full;const q=s-9*t,D=own.uDriftAt.value;D.set(q*drift.x%full,q*drift.y%full,q*drift.z%full,q*drift.w%full);
