@@ -20,16 +20,16 @@ export type ConductorDeps={now?:()=>number;setTimer?:(fn:()=>void,ms:number)=>Ti
 export type Conductor=ReturnType<typeof createConductor>;
 export function createConductor(d:ConductorDeps={}){
  const clock=d.now??(()=>performance.now()),setT=d.setTimer??((fn:()=>void,ms:number)=>setTimeout(fn,ms)),clearT=d.clearTimer??((t:Timer)=>clearTimeout(t as ReturnType<typeof setTimeout>)),hidden=d.hidden??(()=>typeof document!=='undefined'&&document.hidden);
- let asks:Ask[]=[],control=-1,pic=-1e9,card=-1e9,on:boolean|undefined,given=false,calm=0,last='',timer:Timer|null=null,fed=-1e9,hunger=STARVE_MS,isle=0,idle=false,tapped=false,links:()=>number=()=>0,seen:()=>boolean=()=>false,rush=false;const gaps:number[]=[],stats:Record<string,{n:number;first:number;last:number;now:number}>={};
+ let asks:Ask[]=[],control=-1,pic=-1e9,card=-1e9,on:boolean|undefined,given=false,calm=0,last='',timer:Timer|null=null,fed=-1e9,hunger=STARVE_MS,isle=0,idle=false,tapped=false,most=Infinity,links:()=>number=()=>0,seen:()=>boolean=()=>false,rush=false;const gaps:number[]=[],stats:Record<string,{n:number;first:number;last:number;now:number}>={};
  const quiet=()=>control>=0&&clock()-control<HOLD_MS;
  /** One turn, in its own task (after the picture, never inside it). */
  const give=(a:Ask,ms:number,now=false)=>{asks.splice(asks.indexOf(a),1);given=true;last=a.name;const t=clock();if(!now)fed=t;const s=stats[a.name]??={n:0,first:t,last:t,now:0};s.n++;s.last=t;if(now)s.now++;const of=isle;setT(()=>{given=false;a.go(of===isle?ms:-1);if(asks.length)arm();},0);};
  const compiling=()=>{try{return links()>0;}catch{return false;}};
- const pick=()=>{let b:Ask|null=null,c:boolean|undefined;const t=clock();for(const a of asks){if(a.draws&&(c??=compiling())&&t-(a.held??=t)<DRIVER_MS)continue;if(!b||(a.rank??5)<(b.rank??5)||a.rank===b.rank&&b.name!==last&&(a.name===last||a.at<b.at))b=a;}return b;};
+ const pick=(upTo=Infinity)=>{let b:Ask|null=null,c:boolean|undefined;const t=clock();for(const a of asks){if((a.rank??5)>upTo)continue;if(a.draws&&(c??=compiling())&&t-(a.held??=t)<DRIVER_MS)continue;if(!b||(a.rank??5)<(b.rank??5)||a.rank===b.rank&&b.name!==last&&(a.name===last||a.at<b.at))b=a;}return b;};
  const urgent=()=>{let b:Ask|null=null,m=0;for(const a of asks){let n=0;try{n=a.now?.()??0;}catch{/* it can wait */}if(n>0&&(!b||(a.rank??5)<(b.rank??5))){b=a;m=n;}}return b&&{a:b,ms:m};};
  /** No picture gave a turn: the title, or a sleeping island. */
  const tick=()=>{timer=null;if(!asks.length)return;const t=clock();if(!given&&!hidden()){
-   if(control<0){const a=t-card>100&&pick();if(a)give(a,TITLE_MS);}
+   if(control<0){const a=t-card>100&&pick(most);if(a)give(a,TITLE_MS);}
    else if(t-pic>=ASLEEP_MS){const u=urgent();if(u)give(u.a,u.ms,true);else if(!quiet()){const a=pick();if(a)give(a,AWAY_MS);}}}
   arm();};
  const arm=()=>{if(timer!==null||!asks.length||control<0&&!idle)return;/* (before control only a title at rest ticks: the card gives its turns itself) */timer=setT(tick,hidden()?1000:control<0?TITLE_GAP_MS:clock()-pic>=ASLEEP_MS?AWAY_GAP_MS:ASLEEP_MS);};
@@ -48,8 +48,9 @@ export function createConductor(d:ConductorDeps={}){
   /** A first draw waits for the driver: the load warm and the rooms' queue hand over nothing new. */
   get drawing(){return asks.some(a=>a.draws)||seen();},
   turn(name:string,o:TurnAsk={}):Promise<number>{return new Promise(go=>{asks.push({...o,name,at:clock(),go});arm();});},
-  /** The title has nothing left to prepare (true), or the player tapped Play (false; it stays so for this island): from the tap to the card's wait the main thread belongs to the loading. */
-  title(free:boolean){if(!free)tapped=true;idle=free&&!tapped;if(idle)arm();else if(control<0&&timer!==null){clearT(timer);timer=null;}},
+  /** The title is at rest (true), or the player tapped Play (false; it stays so for this island): from the tap to the card's wait the main thread belongs to the loading. `upTo`: the title still prepares
+   *  the island; only jobs up to this rank take turns between its own steps (0 = what the first picture shows: the sea; under the card its pictures stand in the driver's queue in front of everything else). */
+  title(free:boolean,upTo=Infinity){if(!free)tapped=true;most=upTo;idle=free&&!tapped;if(idle)arm();else if(control<0&&timer!==null){clearT(timer);timer=null;}},
   /** The loading card waits and nothing is drawn: one long turn per waiting picture. */
   card(){card=clock();const a=!given&&!hidden()&&pick();if(a)give(a,CARD_MS);},
   /** `game:interactive`. */

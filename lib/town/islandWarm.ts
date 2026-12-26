@@ -125,7 +125,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  try{const g=(n:string)=>{const e=performance.getEntriesByName(n);return e.length?(e[0].startTime/1000).toFixed(1):'-';},nv=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
   bootMark(`wat ${(performance.now()/1000).toFixed(1)} L${nv&&nv.loadEventStart>0?(nv.loadEventStart/1000).toFixed(1):'-'} P${g('fi:prefetch:start')} G${g('fi:game-chunk:done')} D${g('fi:pb:prefetch-done')} F${g('first-contentful-paint')}`);}catch{/* a mark only */}
  const quality=graphicsQuality();antialias=quality.antialias;
- installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);lw=installLoadWarm(renderer);if(poOn('log'))poLoadTap(renderer);/* prime-order log: the GL tap from the title on (off: skipped) */if(conductor.on){SEA_SURF.m?.seaAhead(renderer);const g=globalThis as {__fiLwTap?:()=>void},was=g.__fiLwTap;g.__fiLwTap=()=>{conductor.title(false);was?.();};/* the tap (lib/loadProgress.ts) */}/* calm-start: the sea's four pictures */}catch{renderer=null;}
+ installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);lw=installLoadWarm(renderer);if(poOn('log'))poLoadTap(renderer);/* prime-order log: the GL tap from the title on (off: skipped) */if(conductor.on){SEA_SURF.m?.seaAhead(renderer);conductor.title(paceIdle(),0);const g=globalThis as {__fiLwTap?:()=>void},was=g.__fiLwTap;g.__fiLwTap=()=>{conductor.title(false);was?.();};/* the tap (lib/loadProgress.ts) */}/* calm-start: the sea's four pictures */}catch{renderer=null;}
  slices++;yield;
  // fl_prog: Town's own programs start compiling now (before the island exists), stepped once per warm slice below
  if(renderer&&!lw&&flOn('prog')&&(paceIdle()||prebuiltPathPacks()))try{const bg=new T.Color('#e8b98b'),tmp=new T.Scene();tmp.background=bg;const fog=attachHorizonHaze(tmp);
@@ -201,7 +201,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  }
  // fl_prog: a warm that finished on the title keeps preparing programs in its idle slices; Play (an eager slice) ends this at once
  while(prog&&prog.pending()&&paceIdle()&&(phase as Phase)==='compiling'){progStep();slices++;yield;}
- phase='ready';bootMark('warm:ready');conductor.title(paceIdle());/* calm-start: a title with nothing left to prepare makes the sea's pictures */
+ phase='ready';bootMark('warm:ready');conductor.title(paceIdle());/* calm-start: a title with nothing left to prepare gives everybody turns (from its first step on it gave the sea some) */
  // lag_warmmiss part 2 (lib/rooms/titleRoomWarm.ts): the Arcade room's programs behind the title (kept by lag_roomkeep), cancelled by Play
  if(warmMissOn()&&lagOn('roomkeep')&&renderer){const r=renderer,l2=load2On('b');
   // load2 b: the room warm starts only once the title's program queue is drained (the load warm's set first: Town's tier A is in it),

@@ -21,7 +21,7 @@ let ended=false;process.on('exit',code=>{if(!ended&&!code){console.error('stoppe
 (async()=>{
 await ok('the return page runs the title\'s own warm-up, and everything the calm start prepares ahead is inside it: nothing in the title\'s or the loader\'s own files',()=>{
  const back=read('components/IslandReturnWarm.tsx'),w=read('lib/town/islandWarm.ts'),steps=w.slice(w.indexOf('function* warmIslandSteps'),w.indexOf('export const L2_ROOM_POLL_MS'));assert.ok(back.includes('const steps=warmIslandSteps();')&&steps.length>4000);
- for(const call of ['.seaAhead(renderer)','world.islandShore.early(renderer,scene)','conductor.title(paceIdle())','essTitleFirst()','installLoadWarm(renderer)'])assert.ok(steps.includes(call),call);
+ for(const call of ['.seaAhead(renderer)','world.islandShore.early(renderer,scene)','conductor.title(paceIdle(),0)','conductor.title(paceIdle())','essTitleFirst()','installLoadWarm(renderer)'])assert.ok(steps.includes(call),call);
  for(const f of [...fs.readdirSync(path.join(base,'components/root')).map(x=>'components/root/'+x),'components/IslandReturnWarm.tsx'])assert.ok(!/seaAhead|islandShore\.early|conductor|loadWarm'/.test(read(f)),f+' prepares something by itself: the other way in would miss it');});
 await ok('no title at rest (the return page, a quick tap): the sea\'s pictures wait for the card\'s waiting pictures, one in each, and Town takes them over: painted once',async()=>{
  const p=page(),r={};p.S.seaAhead(r);await soon();await p.run(3000);assert.deepEqual(p.made(),[],'the loading has the main thread to itself');p.c.title(false);/* its warm-up is done */await p.run(1000);assert.deepEqual(p.made(),[]);
