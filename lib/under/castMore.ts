@@ -13,6 +13,8 @@ export const isMore=(k:string):k is MoreKind=>(MORE_KINDS as readonly string[]).
 /** The large ones keep so many metres off the middle of the Current, whatever they do (its tunnel is 4.5 m, 6 at the mouths; then half their own length). */
 export const CLEAR:Partial<Record<MoreKind,number>>={'reef-shark':11,hammerhead:12,sunfish:11,sailfish:12,barracuda:10};
 type One=Omit<CastEntry,'id'>;
+/** Who may come by where nobody new is to be seen: from which depth to which (m), how wide its round; `up` = near the floor, else it comes at your own height. The large ones only where it is deep: never near the beaches. */
+export const PASS:readonly {kind:MoreKind;from:number;to:number;range:number;up?:number;n?:number}[]=[{kind:'barracuda',from:11,to:46,range:7},{kind:'cuttlefish',from:3.6,to:22,range:3,up:1.4,n:2},{kind:'reef-shark',from:12,to:46,range:8},{kind:'puffer',from:3.4,to:16,range:3,up:1.2},{kind:'sunfish',from:12,to:52,range:7},{kind:'nautilus',from:18,to:64,range:4,n:3},{kind:'sailfish',from:13,to:46,range:13},{kind:'lionfish',from:4,to:20,range:2.4,up:1.2,n:2},{kind:'hammerhead',from:18,to:52,range:10,n:2}];
 const at=(place:string,l:readonly One[]):CastEntry[]=>l.map((e,i)=>({...e,id:place+'+'+i}));
 /** Beside the Current, near enough to be seen by whoever rides in it: x, z, metres under the surface, which kind. */
 const BESIDE_KINDS:readonly One[]=[{kind:'barracuda',x:0,z:0,range:4},{kind:'reef-shark',x:0,z:0,range:6},{kind:'sunfish',x:0,z:0,range:4},{kind:'sailfish',x:0,z:0,range:12},{kind:'hammerhead',x:0,z:0,range:8,n:2}];

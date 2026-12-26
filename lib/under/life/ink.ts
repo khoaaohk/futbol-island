@@ -74,7 +74,7 @@ export function createCuttlefish(o:LifeOptions):Life{
 export function createNautilus(o:LifeOptions):Life{
  const tier=o.tier??0,n=o.n??[3,2,1][tier],at=o.at??[0,-5,0],size=o.scale??1.9,floor=o.floor??(()=>-1e3),seed=o.seed??1,R=2.6;
  const h=herd({name:'nautilus',built:once('nautilus',nautilusModel),material:look(o,1),n,U:o.U,tier,r:.36*size,from:8,to:12.5,see:46}),P=h.P,wide=.4*size,gap=.95*size;
- const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*1.9)*6.283;return {x:at[0]+Math.cos(a)*(1+i*.7),y:at[1]+(i-1)*.8,z:at[2]+Math.sin(a)*(1+i*.7),yaw:a,vx:0,vy:0,vz:0,rock:0,spin:0,beat:hash(seed+i*4)*2,open:.4,a,s:seed+i*3.9,fx:1e9,fz:0,fy:-1e3};});let heard=-9;
+ const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*1.9)*6.283;return {x:at[0]+Math.cos(a)*(1+i*.7),y:at[1]+(i-1)*.8,z:at[2]+Math.sin(a)*(1+i*.7),yaw:a,vx:0,vy:0,vz:0,rock:0,spin:0,beat:hash(seed+i*4)*2,open:.4,a,s:seed+i*3.9,fx:1e9,fz:0,fy:-1e3};});let heard=-9;for(const c of all){const y=floor(c.x,c.z)+.6*size;if(c.y<y)c.y=Math.min(-1,y);}
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.y,dz=p.z-c.z,d=len(dx,dy,dz),near=1-ease(2.4,5,d),hi=clamp(1-(t-heard)/3,0,1);
    c.a+=dt*.10;let gx=at[0]+Math.cos(c.a+i*2.1)*R-c.x,gz=at[2]+Math.sin(c.a+i*2.1)*R-c.z;if(near>0){gx-=dx*near*3;gz-=dz*near*3;}const l=len(gx,gz)||1,gy=Math.min(-1,at[1]+(i-1)*.8+.6*Math.sin(t*.16+c.s))-c.y;
