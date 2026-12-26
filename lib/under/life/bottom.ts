@@ -1,6 +1,6 @@
 /** Two that live on the floor, one program: the reef lobster with its long feelers, that walks forward and leaves backward, and starfish in six colours, a handful to a draw.
  *  Football idea, lobster: back-pedal with your face to the ball; only when it gets tight, one quick burst to get away. Starfish: five arms, one body, like a five-a-side team that opens out and closes together. */
-import {aside,ball,build,clamp,col,ease,go,hash,herd,len,lifeMaterial,loft,once,past,spread,through,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {aside,ball,build,clamp,col,ease,glance,go,hash,herd,len,lifeMaterial,loft,once,past,spread,through,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis: the shield, then the tail. */
 const SHIELD=[[.176,.003,.004,.004,1,.098],[.150,.012,.010,.012,1,.092],[.118,.030,.026,.028,1,.080],[.075,.043,.040,.038,1,.074],[.020,.050,.049,.042,1,.071],[-.040,.051,.050,.042,1,.070],[-.085,.046,.045,.038,1,.069],[-.108,.034,.034,.030,1,.068]] as const;
 const TAIL=[[-.088,.040,.040,.032,1,.068],[-.110,.044,.043,.034,1,.067],[-.150,.043,.042,.033,1,.064],[-.195,.040,.039,.031,1,.059],[-.240,.036,.035,.028,1,.053],[-.280,.031,.030,.024,1,.046],[-.306,.022,.020,.018,1,.041],[-.312,.006,.008,.008,1,.040]] as const;
@@ -21,9 +21,9 @@ export function lobsterModel(){const n=SHIELD.length-1,m=TAIL.length-1,p:Patch[]
   // four walking legs, two joints each: part 20..27
   for(let i=0;i<4;i++){const z=.052-.036*i,o=[.052,.014,-.026,-.066][i];p.push(limb(20+i+(s<0?4:0),x([[.030,.050,z],[.086,.078,z+o*.5],[.122,.046,z+o*.9],[.140,.000,z+o*1.15]]),[[.0075,.0075],[.0062,.0062],[.0048,.0048],[.0012,.0012]],5,3,i%3?undefined:[2,3]));}
   // the long feelers, and a short pair
-  p.push(limb(s>0?14:15,x([[.018,.092,.146],[.050,.128,.215],[.105,.190,.270],[.175,.232,.262],[.250,.244,.200],[.318,.236,.108]]),[[.0062,.0062],[.0050,.0050],[.0038,.0038],[.0030,.0030],[.0022,.0022],[.0008,.0008]],11,3,[4,3]));
+  p.push(limb(s>0?14:15,x([[.018,.092,.146],[.050,.128,.215],[.105,.190,.270],[.175,.232,.262],[.250,.244,.200],[.318,.236,.108]]),[[.0062,.0062],[.0050,.0050],[.0038,.0038],[.0030,.0030],[.0022,.0022],[.0008,.0008]],11,3,[4,2]));
   p.push(limb(s>0?16:17,x([[.010,.096,.158],[.020,.112,.205],[.030,.140,.236]]),[[.0034,.0034],[.0026,.0026],[.0008,.0008]],3,3));
-  p.push(limb(3,x([[.018,.098,.122],[.026,.112,.128],[.031,.121,.131]]),[[.0062,.0062],[.0055,.0055],[.0060,.0060]],2,5),ball(4,[.033*s,.128,.133],[.0155,.0165,.0160],6,10,0,[.026*s,.108,.124]));}
+  p.push(limb(3,x([[.018,.098,.122],[.026,.112,.128],[.031,.121,.131]]),[[.0062,.0062],[.0055,.0055],[.0060,.0060]],2,5,[1,3]),{...ball(4,[.033*s,.128,.133],[.0155,.0165,.0160],6,10,0,[.026*s,.108,.124]),vs:s>0?spread(-.5,.5,10):spread(0,1,10),...glance([.033*s,.128,.133],[.0155,.0165,.0160],s>0?1:-1,-.5*s,.87)});}
  return build(p);}
 /** The star: a round middle and five arms, puffed up like a cushion. a = metres out, b = 0 on the ridge of an arm .. 1 in the notch, flex = share of the arm. */
 export function starfishModel(){const step=Math.PI*2/5,out=.150,notch=.047,edge=(d:number)=>{/* straight from tip to notch, with a round tip */const c=Math.cos(d),s=Math.abs(Math.sin(d)),h=step/2,x=notch*Math.cos(h),y=notch*Math.sin(h),line=(out*1.14)*y/(y*c+((out*1.14)-x)*s);return Math.min(line,.128*c+Math.sqrt(Math.max(1e-5,.0215**2-(.128*s)**2)));};

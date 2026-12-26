@@ -1,7 +1,7 @@
 /** Two rays. The spotted eagle ray, 2 m from tip to tip, flies: long slow wing beats, white rings on midnight blue, a duck's snout, a whip three times its length.
  *  The stingray lies under the sand with only its eyes out, lifts off when you come near, the wave running round its edge, and digs itself in again.
  *  Football idea: hide in the space between the lines, and arrive when the ball does. */
-import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,spread,steer,through,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
+import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,spread,square,steer,through,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
 /** x out, front edge, back edge (z), height over and under the middle. */
 type Rows=readonly (readonly number[])[];
 const EAGLE:Rows=[[0,.34,-.52,.125,.085],[.13,.345,-.51,.120,.080],[.25,.300,-.45,.092,.055],[.44,.215,-.335,.055,.030],[.66,.075,-.255,.034,.018],[.86,-.105,-.270,.018,.010],[1,-.300,-.325,.003,.003]];
@@ -13,7 +13,7 @@ export function eagleRayModel(){return build([disc(EAGLE,[.07,.14,.22,.31,.41,.5
  loft(1,[[.06,.150,.108,.080,1,0],[.22,.158,.116,.086,1,.004],[.34,.150,.112,.088,1,.006],[.44,.126,.078,.076,1,-.002],[.53,.102,.040,.052,1,-.018],[.60,.082,.018,.026,1,-.032],[.645,.052,.010,.012,1,-.040],[.660,.003,.002,.002,1,-.042]],[0,1,1.7,2.4,3,3.6,4.2,5,6,7],14,[0,2,4,7],6),
  ...both((_s,m)=>fin(3,([[.075,-.01,-.44],[.125,-.012,-.55],[.110,-.014,-.655]] as V3[]).map(m),([[.012,-.01,-.52],[.035,-.012,-.62],[.090,-.014,-.665]] as V3[]).map(m),[.018,.012,.004],[0,1,0],3,8,{far:false})),
  fin(3,[[0,.025,-.52],[0,.075,-.60],[0,.092,-.665]],[[0,.012,-.66],[0,.045,-.675],[0,.088,-.685]],[.012,.008,.003],[1,0,0],3,6,{far:false}),
- whip(-.48,.008,2.3,.021,18),...both(s=>ball(2,[.146*s,.030,.385],[.020,.029,.030],5,8))]);}
+ whip(-.48,.008,2.3,.021,18),...both(s=>square(ball(2,[.146*s,.030,.385],[.020,.029,.030],5,8)))]);}
 export function stingrayModel(){return build([disc(STING,[.055,.11,.17,.24,.31,.39,.47,.54,.60,.64,.665],14,[.24,.47,.665],.62),
  ...both(s=>ball(1,[.088*s,.080,.205],[.036,.036,.055],5,8,0,[.08*s,.07,.2])),...both(s=>ball(2,[.106*s,.094,.222],[.021,.022,.029],5,8,0,[.08*s,.07,.2])),
  ...both((_s,m)=>fin(3,([[.09,-.01,-.38],[.150,-.012,-.46],[.140,-.014,-.55]] as V3[]).map(m),([[.015,-.01,-.43],[.050,-.012,-.52],[.115,-.014,-.565]] as V3[]).map(m),[.018,.012,.004],[0,1,0],3,8,{far:false})),
@@ -54,7 +54,7 @@ else{float nz=lfN(P.xz*7.),f=lfN(P.xz*26.);vec3 t=mix(top,lt,smoothstep(.45,.85,
  float cov=vA.z*1.35-.45+.55*smoothstep(.25,.95,S.w)*step(part,.5)+(nz-.5)*.7+(f-.5)*.35-(part>.5&&part<1.5?.8:0.)-.6*smoothstep(.13,.05,length(vec2(abs(P.x)-.09,P.z-.19)));float sand=smoothstep(.0,.10,cov)*smoothstep(.0,.25,vA.z)*smoothstep(-.1,.3,M.y);a=mix(a,uSand*(.70+.26*lfN(P.xz*60.)),sand);wet*=1.-sand;rim*=1.-sand;}`;
 export function createEagleRays(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??(tier>1?1:2),at=o.at??[0,-4,0],R=o.range??15,size=o.scale??1.15,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'eagle-ray',built:once('eagle-ray',eagleRayModel),material:lifeMaterial(o.U,{name:'eagle-ray',pose:FLY,paint:EAGLE_PAINT,step:.008}),n,U:o.U,tier,r:1.6*size,from:11,to:17});
+ const h=herd({name:'eagle-ray',built:once('eagle-ray',eagleRayModel),material:lifeMaterial(o.U,{name:'eagle-ray',pose:FLY,paint:EAGLE_PAINT,step:.008}),n,U:o.U,floor:o.floor,tier,r:1.6*size,from:11,to:17});
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed)*6.28-i*.22;return {m:mover(at[0]+Math.cos(a)*R,at[1]-i*.7,at[2]+Math.sin(a)*R*.8,-a),a,q:i*2.3,amp:.8,s:seed+i,look:0,nod:0};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);c.a+=dt*1.5/R;
    let tx=at[0]+Math.cos(c.a+.5)*(R-i*1.6),tz=at[2]+Math.sin(c.a+.5)*(R-i*1.6)*.8,ty=at[1]+1.2*Math.sin(t*.13+i)-i*.6;const mid=1-ease(6,14,d);tx+=dx*mid*.6;tz+=dz*mid*.6;const near=1-ease(1.6,3.2,d);tx-=dx*near*5;tz-=dz*near*5;ty+=near*1.4;
