@@ -154,7 +154,7 @@ export type Bumped=T.InstancedMesh&{knock:Knock;who:Int16Array};
 export function jolt(K:Knock,k:number,P:Float64Array,t:number,r=0,air=false,floor?:(x:number,z:number)=>number){
  const j=k*ROW,R=K.row,w=K.way,busy=K.act[k*AROW]>0;if(busy)act(K,k,P,t,r);const s=t-R[j+6],g=t-R[j+10],dt=g>.1?.1:g>0?g:0,top=P[1];R[j+10]=t;let far=0;
  for(let n=0;n<3;n++){const v=(R[j+3+n]-R[j+n]*5*dt)/(1+3.2*dt),x=w.fixed||w.floor&&n===1?0:R[j+n]+v*dt;R[j+3+n]=v;R[j+n]=x;far+=(x<0?-x:x)+(v<0?-v:v)*.3;if(!w.bend)P[n]+=x;}
- if(floor&&!w.floor){const f=floor(P[0],P[2])+r*.25;if(P[1]<f)P[1]=f;}if(!air&&P[1]>-.3&&P[1]>top)P[1]=top>-.3?top:-.3;
+ if(floor&&!w.floor){/* not shoved into the floor (its own way may lie lower) */const f=Math.min(top,floor(P[0],P[2])+r*.25);if(P[1]<f)P[1]=f;}if(!air&&P[1]>-.3&&P[1]>top)P[1]=top>-.3?top:-.3;
  if(s>=w.last||s<0){K.hit[k]=0;if(far<.02&&!(K.act[k*AROW]>0)){K.live[k]=0;R.fill(0,j,j+6);}return;}
  let up=s/.09,down=(s/w.last-.42)/.58;up=up>1?1:up;down=down<0?0:down;const e=up*up*(3-2*up)*(1-down*down*(3-2*down)),p=R[j+7],a=R[j+8],b=R[j+9];K.hit[k]=e*(.55+.45*p);if(K.calm)return;
  /* a firm bump turns the playful ones right round; the end of a whole turn is its beginning */const L=w.last<1.5?w.last:1.5,u=s<L?s/L:1,turn=w.spin&&p>.42?w.spin*6.28318530718*u*u*(3-2*u)*(a<0?-1:1):0,q=(.45+.55*p)*Math.exp(-s*2.3);
