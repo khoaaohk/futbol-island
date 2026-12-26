@@ -25,8 +25,8 @@ export const isHull=(w:Travel):w is Hull=>w==='sub'||w==='sailfish';
 /** What it is doing: 'in' = it unfolds, 'out' = it folds, 'sub' = you drive. */
 export type SubMode='swim'|'in'|'sub'|'out';
 export type SubState={mode:SubMode;/** Which one it is (was, while you swim). */hull:Hull;/** Out of the water after a leap. */air:boolean;/** There is something of it to see. */here:boolean;/** 0 in the pack .. 1 whole. */k:number;x:number;y:number;z:number;yaw:number;pitch:number;roll:number;yawV:number;speed:number;power:number;/** 0..1, eased: it builds up in half a second and lets go softly. */boost:number;vx:number;vy:number;vz:number;/** How your body sits: 0 swimming .. 1 seated; 0 flat .. 1 upright; how far it is on its way to the seat. */body:{seat:number;up:number;on:number};/** 0..1 how much something is in the way. */blocked:number};
-export type SubPlace={floor(x:number,z:number):number;/** Push the point out of everything solid (writes p). */push(p:{x:number;y:number;z:number},r:number):void;limit:Limit;/** Joined to the island: where its middle floats, given the floor: `ceil` where it is deep enough (under the bright ceiling), never over `rest`. */top?(x:number,z:number,gap:number,rest?:number,ceil?:number):number;/** May it leap here? */mayLeap?():boolean;/** The round things within some 13 m of a point, five numbers each: x, y, z, radius, soft. Seen in time they are flown over, or round. */stones?(x:number,z:number):{readonly v:ArrayLike<number>;readonly n:number}};
-export type SubEvent='sub-come'|'sub-in'|'sub-out'|'sub-tight'|'sub-bump'|'sail-come'|'sail-in'|'sail-out'|'sail-tight'|'sail-bump'|'leap'|'splash';
+export type SubPlace={floor(x:number,z:number):number;/** Push the point out of everything solid (writes p). */push(p:{x:number;y:number;z:number},r:number):void;limit:Limit;/** Joined to the island: where its middle floats, given the floor: `ceil` where it is deep enough (under the bright ceiling), never over `rest`. */top?(x:number,z:number,gap:number,rest?:number,ceil?:number):number;/** May it leap here? */mayLeap?():boolean;/** false: what you would see of it is still on its way; you swim until it is there. */made?(w:Hull):boolean;/** The round things within some 13 m of a point, five numbers each: x, y, z, radius, soft. Seen in time they are flown over, or round. */stones?(x:number,z:number):{readonly v:ArrayLike<number>;readonly n:number}};
+export type SubEvent='sub-come'|'sub-in'|'sub-out'|'sub-tight'|'sub-bump'|'sail-come'|'sail-in'|'sail-out'|'sail-tight'|'sail-bump'|/** Its file did not come. */'sail-late'|'leap'|'splash';
 type P3={x:number;y:number;z:number};
 const smooth=(k:number)=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k);},ease=(a:number,b:number,k:number,dt:number)=>a+(b-a)*(1-Math.exp(-dt*k)),turnTo=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a)),mix=(a:number,b:number,k:number)=>a+(b-a)*k,one=(v:number)=>Math.max(-1,Math.min(1,v));
 /** The room it needs when it is open by k: the panels are out before the glass shuts. */
@@ -108,9 +108,12 @@ export function createSubmarine(place:SubPlace,s:SwimState,on:(e:SubEvent)=>void
   get spec(){return S;},
   /** Travel this way from now on. false = not now: no room here, or the other one is still round you and folds first (ask again). */
   go(way:Travel):boolean{quick=way!=='swim';if(!isHull(way)){if(h.mode==='in'||h.mode==='sub')fold();return way==='swim';}
+   if(place.made?.(way)===false){if(h.mode==='in'||h.mode==='sub')fold();return false;}
    if(h.mode==='swim'){h.hull=way;S=HULLS[way];open();return this.goal===way;}if(h.hull!==way){if(h.mode!=='out')fold();return false;}if(h.mode==='out')again();return true;},
   /** Swim <-> the one you last had. */
   toggle(){quick=false;if(h.mode==='swim')open();else if(h.mode==='out')again();else fold();},
+  /** You sit in it at once (pictures and tests). */
+  cut(way:Hull){h.hull=way;S=HULLS[way];h.here=true;h.mode='sub';h.k=1;size(1);},
   /** Where the last press is taking you. */
   get goal():Travel{return h.mode==='in'||h.mode==='sub'?h.hull:'swim';},
   /** true = it has something to do with where you are; the swim rests. */

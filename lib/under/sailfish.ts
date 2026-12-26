@@ -31,8 +31,8 @@ const curve=(l:readonly (readonly [number,number])[],x:number)=>{let i=0;while(i
 /** Eyes (they are its lamps), where the light leaves, where the water does. */
 const EYE:V3=[.262,.052,1.115];
 export const LAMP_AT:V3=[0,-.10,1.45],TAIL_AT:V3=[0,.02,-1.98];
-/** Where you sit: your middle, and how far you lean back (rad). */
-export const SEAT_AT:V3=[0,SAIL.seat,.05],LEAN=.42;
+/** Where you sit: your middle, how far you lean back (rad); your eye when you look out from inside, over the long nose. */
+export const SEAT_AT:V3=[0,SAIL.seat,.05],LEAN=.42,EYE_AT:V3=[0,.62,.02];
 /** A thin blade: `f(u, v, e)` for u across (0 = its front edge), v along, e = which side. */
 const blade=(s:Shape,nu:number,nv:number,f:(u:number,v:number,e:number)=>V3,P:Paint,part:number)=>{const b=s.n;for(const e of [1,-1])s.sheet(nu,nv,(u,v)=>f(e>0?u:1-u,v,e),P);s.weld(b);for(let i=b,e=1;e>=-1;e-=2)for(let j=0;j<=nv;j++)for(let q=0;q<=nu;q++,i++){s.p[i*3]=part;s.p[i*3+1]=e>0?q/nu:1-q/nu;s.p[i*3+2]=FIN;}};
 /** Along the ring's number the ball's skin is unrolled: how far round a ball as thick as the hull one has come. */
