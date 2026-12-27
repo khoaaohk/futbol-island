@@ -8,7 +8,7 @@ import {CREST_LAG,LACE_M,createSeaCrest,type CrestSource} from './seaCrest';
 import {WATER_UNIFORMS} from './waterSurface';
 import {easeSandTone,GRASS_DAY,GRASS_NIGHT,GRASS_SUNSET} from './groundTint';
 import {DUSK_TONE,seaColours} from './seaTone';
-import {MOON_GLSL,MOON_SEA,MOON_STRIP} from './moonPath';
+import {MOON_GLSL,MOON_POINT,MOON_SEA,MOON_STRIP} from './moonPath';
 export {DUSK_TONE,NIGHT_TONE} from './seaTone';
 /**
  * SEA-SURF (Dec 23 2026, on since Dec 24 2026, `?sea_surf=0` = off; _recovery-nov20/ISLAND-SURF-WATER.md): the island's ocean drawn like the water of the surf game. Owner: "fix the entire island water to make it more like the surf, the look is
@@ -170,7 +170,7 @@ waterC*=1.-.22*smoothstep(.0,.25,wd)*(1.-smoothstep(.25,.9,wd))*act*(1.-foam);
 `;
 export function seaSurfStrip(src:string):string{let out=src;for(const [a,b] of STRIP){if(!out.includes(a))throw new Error('seaSurf strip: '+a);out=out.replace(a,()=>b);}
  for(const [a,b,to] of [['float lump=.35+wide','cau=uSunGlitter',STRIP_FOAM],['#include <specularmap_fragment>','#include <aomap_fragment>',''],['vec3 outgoingLight =','#include <envmap_fragment>','vec3 outgoingLight=diffuseColor.rgb;'],['#include <tonemapping_fragment>','#include <colorspace_fragment>','']]){const i=out.indexOf(a),j=out.indexOf(b,i+1);if(i<0||j<0)throw new Error('seaSurf strip: '+a);out=out.slice(0,i)+to+'\n'+out.slice(j);}
- return out.replace('void main() {',()=>'uniform vec3 uSf[24];'+MOON_GLSL+'void main() {');}
+ return out.replace('void main() {',()=>'uniform vec3 uSf[24];'+MOON_GLSL+'void main() {'+MOON_POINT);}
 /** The sea's turns (lib/conductor.ts): first of all, and also in the first seconds after control when the title was too short for them: its look is in every view over the shore. */
 const SEA_TURN={rank:0,now:()=>TURN_MS},seaTurn=(name:string,go:(ms:number)=>void)=>void conductor.turn(name,SEA_TURN).then(go),wait=()=>conductor.turn('sea',SEA_TURN);
 type Paints={p:ReturnType<typeof import('../surf/surfPaint').paintSea>;q:ReturnType<typeof import('./seaSurfPaint').paintSeaPictures>;/** the open sea and the froth, then the ripples and the bed */first:Promise<void>;all:Promise<void>};
