@@ -87,7 +87,8 @@ export class ClothTrack{
  /** Append another kit's records (count vertices starting at v0), with fresh ids; amp scales with the placement. */
  append(src:Float32Array|undefined,v0:number,count:number,scale=1){if(!src)return;this.pad(v0);const ids=new Map<number,number>();
   for(let i=0;i<count*CLOTH_STRIDE;i+=CLOTH_STRIDE){let id=src[i+2];if(id){let n=ids.get(id);if(!n){n=newClothId();ids.set(id,n);}id=n;}this.d.push(src[i],src[i+1],id,src[i+3]*scale,src[i+4]);}}
- done(nv:number):Float32Array|undefined{if(!this.d.length)return undefined;this.pad(nv);return new Float32Array(this.d);}
+ /** The rest of the kit is no cloth = zeros, which a new list already holds (no 170,000 pushes for a shop with one hanging shirt). */
+ done(nv:number):Float32Array|undefined{if(!this.d.length)return undefined;const out=new Float32Array(Math.max(nv*CLOTH_STRIDE,this.d.length));out.set(this.d);return out;}
 }
 
 /** Cloth records for a piece already in WORLD space (world.ts, `userData.clothAt=[kind, amp, wa]`): one flag, `wa` from world x, y, z. */

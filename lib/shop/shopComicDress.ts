@@ -70,7 +70,9 @@ function scarf(b:KitBuilder,x:number,y:number,z:number,yaw:number,a:string,c:str
 export type KitShopDress={dress:ShopDress;obstacles:Box[];light:ShopRoomLight;placed:Record<string,number>};
 /** Where the comic floor's station ring lies (the scene skips its own unlit ring under the look and lifts the near-you ring to this). */
 export const SHOP_COMIC_RING_Y=FY+.006;
-export function dressKitShop(time:TimeOfDay):KitShopDress{
+export function dressKitShop(time:TimeOfDay):KitShopDress{const it=dressKitShopSteps(time);for(;;){const r=it.next();if(r.done)return r.value;}}
+/** play-lag (Dec 27 2026): built in pieces (each `yield` = a slice of the room's background build), like the Museum and the Arcade. */
+export function* dressKitShopSteps(time:TimeOfDay):Generator<undefined,KitShopDress,void>{
  const D=new ShopDresser(),obstacles:Box[]=[],placed:Record<string,number>={},seed=23,day=time==='day',night=time==='night';
  const count=(k:string,n=1)=>{placed[k]=(placed[k]??0)+n;};
  const put=(name:string,k:Kit,x:number,y:number,z:number,yaw=0,s=1)=>{D.put(k,x,y,z,yaw,s);count(name);};
@@ -84,12 +86,14 @@ export function dressKitShop(time:TimeOfDay):KitShopDress{
   b.add(new RingGeometry(.95,1.04,10,1,0,H),C.line,-W,y,front,-H).add(new RingGeometry(.95,1.04,10,1,H,H),C.line,W,y,front,-H);count('pitchLines');}
  // the wall's shade on the boards (a hard band, as the look draws shade)
  {const y=FY+.002,c='#c39662';floorQuad(b,[[-W,back],[W,back],[W,back+.7],[-W,back+.7]],y,c);floorQuad(b,[[-W,back+.7],[-W+.45,back+.7],[-W+.45,front],[-W,front]],y,c);floorQuad(b,[[W-.45,back+.7],[W,back+.7],[W,front],[W-.45,front]],y,c);}
+ yield;
  // ---- stations: an inlaid ring (orange with a cream inner line), a navy foot, an orange band and a timber lip on each pedestal,
  // a warm rim round its screen and the screen's glow on the boards in front
  for(const s of SHOP_STATIONS){const p=PODIUMS[s],yaw=Math.atan2(-p.x,11-p.z),sn=Math.sin(yaw),cs=Math.cos(yaw);
   b.add(new RingGeometry(.93,1.07,40),C.orange,p.x,SHOP_COMIC_RING_Y,p.z,-H).add(new RingGeometry(.84,.88,40),C.line,p.x,SHOP_COMIC_RING_Y,p.z,-H);
   b.box(.98,.14,.78,C.navy,p.x,.07,p.z,0,yaw).box(.93,.05,.73,C.orange,p.x,.8,p.z,0,yaw).box(.96,.04,.76,C.wood,p.x,.985,p.z,0,yaw);
   g.box(.8,.02,.035,C.glow,p.x+sn*.3,.94,p.z+cs*.3,0,yaw);lightPool(pool,p.x+sn*.95,p.z+cs*.95,.6,.38,night?'#22170a':'#0e0904',FY+.012);count('pedestal');}
+ yield;
  // ---- walls: navy skirting, a panelled navy feature wall behind the jerseys and boots (battens + rails), a navy dado with an
  // orange line on the side walls' front halves, a timber picture rail above it
  {b.box(W*2,.24,.05,C.navy,0,.12,back+.03).box(W*2,.03,.06,C.orange,0,.255,back+.035);
@@ -100,23 +104,27 @@ export function dressKitShop(time:TimeOfDay):KitShopDress{
   for(const e of [-1,1]){const za=z0[e],len=front-za,zc=(front+za)/2,x=e*(W-.012);b.box(.02,1.15,len,C.feature,x,.82,zc).box(.03,.06,len,C.orange,x-e*.004,1.43,zc).box(.05,.07,len,C.woodDark,x-e*.012,3.3,zc);
    for(let z=za+.5;z<front;z+=1)b.box(.03,1.0,.05,C.featureLine,x-e*.006,.8,z);}
   count('wallTrim');}
+ yield;
  // track spots: a rail above the back wall and one over each side display, small heads with warm lenses, and their pools on the boards
  {b.box(W*2-1,.05,.07,C.graphite,0,ROOM.h-.08,back+.75);for(const x of [-6.3,-4,-1.7,1.5,3.95,6.4]){b.box(.03,.14,.03,C.graphite,x,ROOM.h-.17,back+.75).add(new CylinderGeometry(.07,.1,.2,8),C.graphite,x,ROOM.h-.3,back+.68,.7);
    g.add(new CylinderGeometry(.085,.085,.02,8),S.lampWarm,x,ROOM.h-.375,back+.612,.7);lightPool(pool,x,back+1.5,1.05,.75,night?'#261a0a':'#120c05',FY+.012);count('trackSpot');}
   for(const e of [-1,1]){b.box(.07,.05,6,C.graphite,e*(W-.8),ROOM.h-.08,-3.1);for(const z of [-5.3,-3.1,-.9]){b.add(new CylinderGeometry(.07,.1,.2,8),C.graphite,e*(W-.73),ROOM.h-.3,z,0,0,e*-.7);g.add(new CylinderGeometry(.085,.085,.02,8),S.lampWarm,e*(W-.662),ROOM.h-.375,z,0,0,e*-.7);
     lightPool(pool,e*(W-1.45),z,.7,.95,night?'#261a0a':'#120c05',FY+.012);count('trackSpot');}}}
+ yield;
  // ---- jersey wall: each niche a shadow box: a hanger bar across the shoulders, a hook, a brass plate under the shirt
  for(const y of [1.45,3.15])for(const x of [-6.3,-4,-1.7]){b.beam([x-.4,y+.6,back+.2],[x,y+.7,back+.2],.025,.025,C.woodDark).beam([x+.4,y+.6,back+.2],[x,y+.7,back+.2],.025,.025,C.woodDark).box(.3,.09,.02,C.brass,x,y-.62,back+.3).box(.22,.02,.024,S.ink,x,y-.62,back+.302);
   g.box(1.7,.03,.03,C.glow,x,y+.66,back+.27);count('shadowBox');}
  // ---- boot wall: a name / price ticket under every boot on the shelf lip (the odd one an orange offer ticket)
  [.82,1.57,2.32,3.07].forEach((y,r)=>{for(let i=0;i<4;i++){const offer=(i*3+r*5)%7===0;b.box(offer?.26:.2,.075,.012,offer?C.orange:S.cream,1.5+i*1.62+.05,y-.075,back+.556).box(.1,.012,.014,offer?S.cream:S.ink,1.5+i*1.62+.05,y-.085,back+.557);count('bootTicket');}});
  D.print(PR.talker[3],2.3,3.5,back+.26,.9,.225);D.print(PR.talker[4],5.6,3.5,back+.26,.9,.225);
+ yield;
  // ---- ball wall: a ticket under each ball, the two sizes named
  for(const y of [1.05,2.05,3.05])for(const z of [-5.6,-4.3,-3,-1.7,-.4]){b.box(.012,.07,.22,S.cream,W-.505,y-.44,z).box(.014,.012,.1,C.orange,W-.506,y-.45,z);count('ballTicket');}
  D.print(PR.talker[5],W-.51,3.52,-4.3,.8,.2,-H);D.print(PR.talker[6],W-.51,3.52,-1.7,.8,.2,-H);
  // ---- west shelves: a size tag on every stack, kit names on the shelf edge, shin pads named on the top
  [.85,1.55,2.25].forEach((y,r)=>{for(let i=0;i<6;i++){b.box(.012,.06,.1,S.cream,-W+.405,y+.13,-5.6+i*.88+.18).box(.36,.008,.63,S.cut,-W+.22,y+.062+.07,-5.6+i*.88);count('sizeTag');}
   D.print(PR.talker[r],-W+.432,y-.0,-3.4+(r-1)*1.76,.62,.155,H);});
+ yield;
  // ---- the counter: till, card reader, bell, a bowl of pin badges, a small trophy, pennants along the front, the shop's roundel and
  // two notices on its face, Femi's stool, three pendants over it
  {const cz=COUNTER.z,top=.98,fz=cz+COUNTER.d/2;
@@ -129,6 +137,7 @@ export function dressKitShop(time:TimeOfDay):KitShopDress{
   b.add(new CylinderGeometry(.36,.36,.02,18).rotateX(H),C.orange,0,.44,fz+.008);D.print(PR.mark,0,.44,fz+.022,.68,.68);
   b.box(1.1,.6,.012,C.woodDark,-1.2,.42,fz+.006);D.print(PR.menu,-1.2,.42,fz+.016,1.02,.51);b.box(.44,.6,.012,S.cream,1.3,.42,fz+.006);D.print(PR.poster[3],1.3,.42,fz+.016,.41,.547);
   for(const [i,x] of [[0,-1.25],[1,0],[2,1.25]] as const){const L=pendantLamp(seed+i*5,.85);put('pendant',L.body,x,3.75,cz-.05);D.lit(L.glow,x,3.75,cz-.05);lightPool(pool,x,fz+.75,.85,.55,night?'#2a1d0b':'#150e05',FY+.012);}}
+ yield;
  // ---- try-on corner (west): the bench as a boot-fitting bench (timber frame, navy cushion, an open box, a foot gauge on a striped
  // rug), a fitting room against the wall with a half-drawn curtain, a mirror beside it
  {const x=BENCH.x,z=BENCH.z,w=BENCH.w,d=BENCH.d;
@@ -138,6 +147,7 @@ export function dressKitShop(time:TimeOfDay):KitShopDress{
   {const rz=z+1.0;b.box(2.3,.012,1.0,C.navy,x,FY+.007,rz).box(2.16,.014,.86,'#fff0d0',x,FY+.008,rz);for(const e of [-1,1])b.box(2.16,.016,.07,C.orange,x,FY+.008,rz+e*.28);for(let i=0;i<12;i++)for(const e of [-1,1])b.box(.05,.01,.012,'#fff0d0',x+e*(1.15+.03),FY+.006,rz-.44+i*.08);count('rug');
    b.box(.36,.02,.15,S.ink,x-.15,FY+.026,rz,0,.25).box(.3,.012,.11,S.steel,x-.15,FY+.04,rz,0,.25).box(.03,.05,.13,C.orange,x-.29,FY+.05,rz+.035,0,.25).box(.05,.03,.03,C.orange,x-.02,FY+.05,rz-.02,0,.25);count('footGauge');
    D.print(PR.label[3],x+.7,FY+.016,rz,.5,.25,0,-H);}
+  yield;
   // fitting room: x -8 .. -6.95, z .55 .. 2.05 (one collider)
   const fx=-W+.52,z0=.55,z1=2.05,hgt=2.3;
   for(const zz of [z0,z1])b.box(1.04,hgt,.06,C.fixture,fx,hgt/2,zz).box(1.06,.05,.08,C.woodDark,fx,hgt+.025,zz);
@@ -150,6 +160,7 @@ export function dressKitShop(time:TimeOfDay):KitShopDress{
   {const mz=2.75,mx=-W+.03;b.box(.04,1.86,.78,C.woodDark,mx,1.25,mz).box(.045,1.72,.64,C.mirror,mx+.004,1.25,mz);for(const [o,wd] of [[-.12,.1],[.06,.04]] as const)b.box(.05,1.2,wd,C.mirrorHi,mx+.006,1.3,mz+o,.35);count('mirror');}
   D.print(PR.poster[2],fx,1.35,z1+.045,.54,.72);b.box(.6,.78,.014,S.cream,fx,1.35,z1+.036);D.print(PR.label[0],fx,2.0,z1+.045,.6,.3);
   D.print(PR.poster[1],-W+.025,2.2,-.05,.46,.613,H);b.box(.014,.67,.52,S.cream,-W+.012,2.2,-.05);}
+ yield;
  // ---- east wall front: scarves on a rail, a trophy shelf, new stock in open boxes below
  {const x=W-.03;b.beam([x-.05,2.75,.6],[x-.05,2.75,2.7],.03,.03,C.brass);const pairs=[[C.orange,'#fff6dc'],[C.navy,'#f2c230'],['#1f8a5b','#fff6dc'],['#e4322b','#1f2a44'],['#2a5bd7','#fff6dc'],['#7b4fd6','#f2c230'],[C.orange,C.navy]] as const;
   pairs.forEach(([a,c],i)=>scarf(b,x-.06,2.75,.78+i*.29,-H,a,c,.8+(i%3)*.08));count('scarves',pairs.length);
@@ -158,6 +169,7 @@ export function dressKitShop(time:TimeOfDay):KitShopDress{
   put('stockBox',stockBox(seed+1,.56,.26,.38),W-.5,0,2.05,-H+.15);put('stockBox',stockBox(seed+4,.5,.22,.34),W-.48,0,2.62,-H-.3);b.box(.5,.24,.36,S.kraft,W-.46,.12,1.5,0,.1).box(.5,.24,.36,C.navy,W-.44,.36,1.52,0,-.12).box(.52,.03,.38,S.cream,W-.44,.495,1.52,0,-.12);
   D.print(PR.burst,W-.72,.36,2.05,.22,.22,-H);D.print(PR.label[2],W-.7,.36,1.5,.4,.2,-H);solid(W-.47,2.05,.36,.82);
   D.print(PR.poster[0],x-.005,2.0,3.6,.5,.667,-H);b.box(.014,.73,.56,S.cream,x+.008,2.0,3.6);}
+ yield;
  // ---- the floor in front: a round table of folded kits with a bust wearing today's kit, a rail of shirts, a ball bin, the chalk board
  {const tx=3.5,tz=2.3;b.cyl(.72,.72,.05,C.wood,tx,.72,tz,16).cyl(.68,.68,.03,C.woodDark,tx,.68,tz,16).cyl(.09,.12,.66,C.navy,tx,.34,tz,8).cyl(.4,.44,.05,C.navy,tx,.025,tz,12);
   for(let i=0;i<5;i++){const a=i/5*Math.PI*2+.3;D.put(foldedStack(seed+i*3,3+(i%2),.36,.3),tx+Math.cos(a)*.44,.745,tz+Math.sin(a)*.44,-a+H);}put('kitTable',torso(C.orange,C.navy,.95),tx,.745,tz,-.25);
@@ -165,8 +177,10 @@ export function dressKitShop(time:TimeOfDay):KitShopDress{
  {const rx=-2.9,rz=3.55;put('shirtRail',shirtRail(seed,1.6),rx,0,rz);solid(rx,rz,.9,.27);}
  {const x=5.7,z=3.45;put('ballBin',ballBin(seed,C.navy),x,0,z,-.2);solid(x,z,.36,.3);}
  {const x=1.95,z=3.55,yaw=-.35;put('chalkBoard',aFrame(.56,.56,C.woodDark),x,0,z,yaw);D.print(PR.chalk,x+Math.sin(yaw)*.19,.13+.28,z+Math.cos(yaw)*.19,.56,.56,yaw,-A_FRAME_TILT);solid(x,z,.36,.3);}
+ yield;
  // ---- plants from the comic kit in the two front corners (the room's own cones are skipped under the look)
  PLANTS.forEach(([x,z],i)=>put('planter',planter(seed+i*7,{pot:i?'glazed':'tall',plant:'bushy',scale:1.8}),x,0,z,i*1.3));
+ yield;
  // ---- shopfront: door posts and a header with the OPEN plate, a coir mat in the shop's colours, pavement outside, daylight in
  {const fz=front+.05;for(const e of [-1,1])b.box(.1,2.5,.14,C.graphite,DOOR.x+e*(DOOR.half+.05),1.25,fz);b.box(DOOR.half*2+.3,.07,.14,C.graphite,DOOR.x,2.5,fz).box(DOOR.half*2+.3,.025,.16,C.orange,DOOR.x,2.45,fz);
   b.box(.5,.26,.03,C.navy,DOOR.x-DOOR.half-.45,1.25,fz);D.print(PR.open,DOOR.x-DOOR.half-.45,1.25,fz+.02,.46,.23);
@@ -177,4 +191,5 @@ export function dressKitShop(time:TimeOfDay):KitShopDress{
   for(let i=0;i<posts.length-1;i++){const x0=posts[i]+.08,x1=posts[i+1]-.08;if(night)windowPatch(pool,x0,x1,front+.3,-1.4,.2,'#3a2c12',-.118);else windowPatch(pool,x0,x1,front-.05,day?1.3:2.4,day?.35:1.1,day?'#1c170b':'#33200b',FY+.01);count('windowLight');}}
  // ceiling panels as their reflections in the polished boards
  {const c=night?'#201a0e':day?'#120f09':'#17110a';for(const z of [2.9,-3.2])for(let x=-5.6;x<=5.7;x+=3.7){floorReflection(pool,x,z,1.4,.26,c,FY+.012);count('panelReflection');}}
- return {dress:D.done(),obstacles,light:SHOP_COMIC_LIGHT[time],placed};}
+ yield;
+ return {dress:yield* D.doneSteps(),obstacles,light:SHOP_COMIC_LIGHT[time],placed};}

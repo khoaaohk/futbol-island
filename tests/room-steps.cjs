@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+// play-lag (Dec 27 2026): the rooms are built while the player walks to their door, so no piece of a room's comic dressing may be long.
+// The Kit Shop, the Konbinis and the Museum: the dressing built in steps is the one built in one go, corner for corner (with the builder
+// players get, mem_kit); it has many steps; the join of the merged props stops at least every 2400 corners; the scenes use the steps.
+// usage: node tests/room-steps.cjs
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f),'utf8');
+(async()=>{const {L}=await require('../scripts/island-world-load.cjs').loadIslandWorld(base,{search:'?mem_kit=1'});
+ const S=L('lib/shop/shopComicDress.ts'),K=L('lib/konbini/konbiniComicDress.ts'),V=L('lib/konbini/konbiniVariants.ts').KONBINI_VARIANTS,M=L('lib/museum/museumComicDress.ts'),C=L('lib/town/comicProps.ts'),rows=[];
+ /* every build takes fresh flag numbers (column 2 of 5): compared by their order */const flags=c=>{const o=Float32Array.from(c),m=new Map();for(let i=2;i<o.length;i+=5)if(o[i]){if(!m.has(o[i]))m.set(o[i],m.size+1);o[i]=m.get(o[i]);}return o;};
+ const bytes=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength),kit=(a,b,n)=>{assert.equal(!a,!b,n);if(!a)return;for(const k of ['position','normal'])assert.ok(bytes(a.geometry.getAttribute(k).array).equals(bytes(b.geometry.getAttribute(k).array)),n+' '+k);assert.ok(bytes(a.tint).equals(bytes(b.tint)),n+' tint');assert.equal(!!a.cloth,!!b.cloth,n);if(a.cloth)assert.ok(bytes(flags(a.cloth)).equals(bytes(flags(b.cloth))),n+' cloth');assert.equal(a.triangles,b.triangles);};
+ const check=(name,once,steps,least)=>{const a=once(),it=steps();let n=0,r;for(;;){r=it.next();n++;if(r.done)break;}const b=r.value;for(const t of ['body','glow','pool','glass'])kit(a.dress[t],b.dress[t],name+' '+t);assert.deepEqual(b.dress.prints,a.dress.prints,name);assert.deepEqual(b.obstacles,a.obstacles,name);assert.deepEqual(b.placed,a.placed,name);assert.ok(n>=least,`${name}: ${n} steps`);rows.push(`${name} ${n}`);};
+ for(const t of ['day','sunset','night']){check('kit shop '+t,()=>S.dressKitShop(t),()=>S.dressKitShopSteps(t),24);for(const s of ['main','cay'])check(`konbini ${s} ${t}`,()=>K.dressKonbini(V[s],t),()=>K.dressKonbiniSteps(V[s],t),28);check('museum '+t,()=>M.dressMuseum(t),()=>M.dressMuseumSteps(t),36);}
+ // the join itself: 60 parts of 36 corners, a stop after every 360
+ {const make=()=>{const b=new C.KitBuilder();for(let i=0;i<60;i++)b.box(1,1,1,'#ffffff',i,0,0);return b;},it=make().doneSteps(360);let n=0,r;for(;;){r=it.next();if(r.done)break;n++;}assert.ok(n>=5&&n<=7,'stops '+n);kit(make().done(),r.value,'joined');let one=0;const w=make().doneSteps(Infinity);while(!w.next().done)one++;assert.equal(one,0,'in one go: no stop');}
+ for(const [f,s] of [['lib/shop/shopScene.ts','yield* dressKitShopSteps('],['lib/konbini/konbiniScene.ts','yield* dressKonbiniSteps('],['lib/museum/museumScene.ts','yield* dressMuseumSteps('],['lib/arcade/arcadeRoomScene.ts','yield* dressArcadeSteps(']])assert.ok(read(f).includes(s),f);
+ for(const f of ['lib/shop/shopComicDress.ts','lib/konbini/konbiniComicDress.ts','lib/museum/museumComicDress.ts','lib/arcade/arcadeComicDress.ts'])assert.ok(read(f).includes('dress:yield* D.doneSteps()'),f+': the last piece in steps too');
+ console.log('room-steps: ok ('+rows.filter(r=>/day/.test(r)).join(', ')+')');process.exit(0);})().catch(e=>{console.error(e);process.exit(1);});
