@@ -35,6 +35,7 @@ import type {EsRoute} from '../routes';
 import styles from '@/app/(site)/site.module.css';
 import HubQuizLinks,{HUB_QUIZ_ID} from '@/components/site/quiz/HubQuizLinks';
 import {HUB_QUIZ_WORDS,HUB_QUIZZES} from '@/lib/site/quizzes';
+import KidsQuiz,{KIDS_QUIZ_WORDS} from '@/components/site/quiz/KidsQuiz';
 /**
  * Spanish round D (Nov 16 2026): the five lesson hubs (components/site/LessonHub.tsx), the three size charts
  * (app/(site)/learn/ChartView.tsx) and the parents' guide (app/(site)/safe-football-game-for-kids), same sections, markup and
@@ -178,8 +179,9 @@ export function hubsEsRoute(enPath:string):EsRoute|null{
  if(ES_LESSON_HUB_PATHS.includes(enPath)){
   const slug=enPath.replace(/^\/learn\//,''),h=esHub(slug)!;
   const own=slug!=='7v7-9v9-11v11'?esExample(slug):null;/* Dec 4 2026 (not-indexed pass b5): a lesson hub's own worked example */
-  const extra=slug==='futsal-for-kids'?<FutsalExtra/>:slug==='7v7-9v9-11v11'?<><TeamSizesEs/><TeamSizesExampleEs/></>:own?<RuleExtraSection x={own}/>:null;
-  return {meta:()=>esMeta(h.title,h.description,enPath),render:()=><LessonHubEs hub={h} extra={slug==='futsal-for-kids'?[sec('futsal-more','Reglas y formaciones')]:slug==='7v7-9v9-11v11'?[sec('compare','Comparados')]:[]}>{extra}</LessonHubEs>};
+  const quiz=slug==='soccer-quiz-for-kids';/* Dec 27 2026: the mixed quiz, as English */
+  const extra=slug==='futsal-for-kids'?<FutsalExtra/>:slug==='7v7-9v9-11v11'?<><TeamSizesEs/><TeamSizesExampleEs/></>:<>{quiz&&<KidsQuiz lang="es" path={h.path}/>}{own?<RuleExtraSection x={own}/>:null}</>;
+  return {meta:()=>esMeta(h.title,h.description,enPath),render:()=><LessonHubEs hub={h} extra={slug==='futsal-for-kids'?[sec('futsal-more','Reglas y formaciones')]:slug==='7v7-9v9-11v11'?[sec('compare','Comparados')]:quiz?[sec('play',KIDS_QUIZ_WORDS.es.play),sec('all-answers',KIDS_QUIZ_WORDS.es.rail)]:[]}>{extra}</LessonHubEs>};
  }
  const chart=CHART_BY_PATH.get(enPath);
  if(chart){const c=chartBySlug(chart)!,e=CHARTS_ES[chart];

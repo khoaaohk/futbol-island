@@ -1,0 +1,22 @@
+/* "Which one are you?" (components/site/WhichOne.tsx, Dec 27 2026). The page's tint panel, the quiz pages' pitch colours, two equal
+   answer buttons. Flat tones, no outline, no shadow at rest. The gold player steps across the drawing once per answer. */
+.panel{display:grid;gap:16px;max-width:760px;background:var(--surface,#ecefdf);border-radius:var(--r-lg,24px);padding:16px;margin-top:16px}
+@media(min-width:720px){.panel{padding:24px}}
+.pitch{display:block;width:100%;height:auto;border-radius:var(--r-md,16px)}
+.word text{font:800 4px/1 var(--sans);text-anchor:middle;fill:#14221d}
+.you{transition:transform .45s cubic-bezier(.34,1.3,.64,1)}
+.youWord{font:800 3px/1 var(--sans);text-anchor:middle;fill:#14221d}
+.step,.end{display:grid;gap:10px;min-height:236px;align-content:start}
+@media(min-width:560px){.step,.end{min-height:164px}}
+.panel p{margin:0}
+.count{font-size:var(--t-cap,15px);font-weight:700;color:var(--ink-soft,#5b675f)}
+.panel .q{margin:0;font-size:22px;line-height:1.25;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+.choices{display:grid;gap:10px}
+@media(min-width:560px){.choices{grid-template-columns:1fr 1fr}}
+.choice{min-height:64px;padding:12px 18px;border:0;border-radius:var(--r-md,16px);background:var(--paper,#fbf7ee);color:var(--ink,#14221d);font:800 17px/1.3 var(--sans);text-align:left;cursor:pointer;touch-action:manipulation}
+.again{justify-self:start;min-height:48px;padding:0 22px;border:0;border-radius:var(--r-pill,999px);background:var(--ink,#14221d);color:var(--paper,#fbf7ee);font:800 16px/1.2 var(--sans);cursor:pointer}
+.choice:active,.again:active{translate:0 1px}
+.choice:focus-visible,.again:focus-visible{outline:3px solid #ffd451;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.you{transition:none}}
+/* Shared button hover (owner, Nov 23 2026; tokens in app/globals.css --btn-hover-*): mouse only */
+@media(hover:hover) and (pointer:fine){.choice.choice:hover,.again.again:hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}}

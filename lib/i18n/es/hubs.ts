@@ -1,6 +1,7 @@
 import {HUBS,type Hub} from '@/lib/site/hubs';
 import {FORMAT_LABEL,FORMAT_ORDER,LESSONS,type SiteLesson} from '@/lib/site/lessons';
 import {TEAM_SIZES} from '@/lib/site/comparisons';
+import {MIX_COUNT} from '@/lib/site/quizMix';
 import {CATEGORY_ES,CHAPTER_ES,esLesson,type EsLesson} from './lessons';
 import {DEFINITION_ES,HUB_COMMON_FAQ_ES} from './safety';
 import type {Faq,HubEs} from './types';
@@ -51,14 +52,15 @@ function words(h:Hub):HubEs{
     {q:'¿Puede haber fuera de juego en 7v7?',a:conceptEs('next7_offsideboundary')},
     {q:'¿Qué reanudaciones cubren las lecciones?',a:`${RULES_GROUPS_ES.map((x,i)=>`${x.title} (${g[i].lessons.length})`).join('; ')}. Cada lección termina con una prueba corta.`}),video};
   case 'soccer-quiz-for-kids':{const Q=qs(ls),groups=g.map(x=>{const f=label(x.title.replace(' quizzes',''));return {f,title:`Pruebas de ${f}`,line:`${x.lessons.length} ${x.lessons.length===1?'prueba':'pruebas'} con ${qs(x.lessons)} preguntas.`};});
-   return {crumb:'Pruebas de fútbol',blurb:`${n} pruebas con ${Q} preguntas`,title:'Pruebas de fútbol para niños: preguntas gratis',
-   description:`${n} pruebas gratis de fútbol para niños con ${Q} preguntas sobre posiciones, pases, defensa y reglas en 7v7, 9v9, 11v11 y futsal.`,
-   h1:'Pruebas de fútbol para niños',
-   lead:`Las pruebas de fútbol para niños de Futbol Island son ${n} pruebas gratis de opción múltiple con ${Q} preguntas en total, una al final de cada lección. ${DEFINITION_ES} Las pruebas están agrupadas aquí por tipo de partido. Cada una muestra su primera pregunta; abre una lección para leerlas todas.`,
+   /* Dec 27 2026: "pruebas de fútbol" also means try-outs, so the page now says trivia; it opens with the mixed quiz (components/site/quiz/KidsQuiz.tsx). Was "Pruebas de fútbol para niños: preguntas gratis" */
+   return {crumb:'Trivia de fútbol',blurb:`${n} pruebas con ${Q} preguntas`,title:`Trivia de fútbol para niños: ${MIX_COUNT} preguntas y respuestas`,
+   description:`Juega una trivia de fútbol para niños: ${MIX_COUNT} preguntas con respuestas sobre reglas, posiciones y Mundiales. Y ${Q} más en las pruebas de las lecciones.`,
+   h1:`Trivia de fútbol para niños: ${MIX_COUNT} preguntas y respuestas`,
+   lead:`Esta trivia de fútbol para niños tiene ${MIX_COUNT} preguntas sobre reglas, posiciones, palabras del fútbol, Mundiales y jugadores famosos: juégala aquí mismo y mira por qué cada respuesta es la correcta. Debajo están todas las respuestas, para leer en voz alta, y ${n} pruebas más con ${Q} preguntas, una al final de cada lección. ${DEFINITION_ES}`,
    groups:groups.map(({title,line})=>({title,line})),
    faq:one({q:'¿Cuántas preguntas hay?',a:`${Q} preguntas en ${n} pruebas de lecciones: ${andEs(groups.map((x,i)=>`${g[i].lessons.length} de ${x.f}`))}.`},
     {q:'¿Cómo funciona una prueba en el juego?',a:'Cada idea se muestra en una cancha con jugadores que se mueven, la explica la voz de un entrenador paso a paso y se repasa con una prueba rápida. Una lección solo cuenta cuando todas las respuestas son correctas.'},
-    {q:'¿Las páginas de las lecciones dan las respuestas?',a:'No. El sitio muestra cada pregunta con sus opciones en orden de la A a la Z y la explicación del entrenador, pero nunca marca la respuesta correcta. Los niños responden en la cancha, dentro del juego.'}),video};}
+    {q:'¿Las pruebas muestran las respuestas?',a:'Sí. Después de cada pregunta ves si acertaste y por qué. Cada página de lección también tiene las respuestas debajo de su prueba, con la correcta de cada pregunta.'}),video};}
   case 'passing-and-support':return {crumb:'Pases y apoyo',blurb:`${n} lecciones para desmarcarte, hacer paredes y cambiar el juego`,
    title:'Lecciones de pases y apoyo para niños',
    description:`Cómo desmarcarte, recibir, hacer una pared y cambiar el juego: ${n} lecciones gratis de fútbol para niños, cada una con su prueba.`,

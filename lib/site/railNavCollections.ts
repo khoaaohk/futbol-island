@@ -40,7 +40,7 @@ export const toolsHubRail=(es=false):Rail=>hub(L(es,'Coach tools on this page','
 /** `rules` (round 4D, fútbol 8): the page has a rules table and its sources instead of a formation's roles */
 export const lineupRail=(format:boolean,es=false,rules=false):Rail=>page(onPage(es),toolsBack(es),[['how',L(es,'How to build it','Cómo armarla')],['about',L(es,'About lineups','Sobre las alineaciones')],
  ...(rules?[['rules',L(es,'Fútbol 8 rules','Reglas del fútbol 8')],['sources',L(es,'Sources','Fuentes')]] as const:[format?['roles',L(es,'Who plays where','Quién juega dónde')] as const:['shapes',L(es,'Every formation','Todas las formaciones')] as const]),qa(es),more(es,L(es,'More tools','Más herramientas'))],es);
-export const plannerRail=(format:boolean,es=false):Rail=>page(onPage(es),toolsBack(es),[['plan',L(es,'Your plan','Tu plan')],...(format?[]:[['how-it-works',L(es,'How it works','Cómo funciona')]] as const),['about',L(es,'Why plan','Por qué planear')],
+export const plannerRail=(format:boolean,es=false):Rail=>page(onPage(es),toolsBack(es),[...(es&&!format?[['minutos-jugados','Minutos jugados']] as const:[]),['plan',L(es,'Your plan','Tu plan')],...(es&&!format?[['a-que-hora-termina','A qué hora termina']] as const:[])/* Dec 27 2026: the Spanish page opens with the minutes left */,...(format?[]:[['how-it-works',L(es,'How it works','Cómo funciona')]] as const),['about',L(es,'Why plan','Por qué planear')],
  ['why',L(es,'Equal playing time','Minutos iguales')],['lengths',L(es,'Game lengths','Duración de los partidos')],['method',L(es,'How the plan is made','Cómo se hace el plan')],
  ...(es?(format?[]:[['example','Un ejemplo'],['game-day','Durante el partido']] as const):format?[['game-day','Game day'] as const]:[['example','A worked example'],['game-day','During the game'],['uk','In the UK'],['sources','Sources'],['excel','Excel or Sheets']] as const),
  qa(es),more(es,L(es,'More tools','Más herramientas'))],es);
@@ -52,7 +52,7 @@ export const printableRail=(o:{versions:boolean;compare:boolean},es=false):Rail=
 export const scanFrontRail=(es=false):Rail=>page(onPage(es),toolsBack(es),[['what',L(es,'What it is','Qué es')],['how',L(es,'How to use it','Cómo se usa')],['speed',L(es,'Speed by age','Velocidad por edad')],
  ['settings',L(es,'Settings','Ajustes')],['drills',L(es,'Drills','Ejercicios')],['tips',L(es,'Tips','Consejos')],qa(es),more(es)],es);
 /* the game-day and practice tools (Nov 22 2026; components/site/tools/NewToolPage.tsx): the tool, how to use it, the page's own sections, sources */
-export const newToolRail=(o:{tool:string;how:string;sections:readonly Sec[]},es=false):Rail=>page(onPage(es),toolsBack(es),[['tool',o.tool],['how',o.how],...o.sections,['sources',L(es,'Sources','Fuentes')],qa(es),more(es)],es);
+export const newToolRail=(o:{tool:string;how:string;sections:readonly Sec[];/** a section shown before the tool */first?:Sec},es=false):Rail=>page(onPage(es),toolsBack(es),[...(o.first?[o.first]:[]),['tool',o.tool],['how',o.how],...o.sections,['sources',L(es,'Sources','Fuentes')],qa(es),more(es)],es);
 
 /* the tactics board's front door (Nov 22 2026, app/(site)/tools/soccer-tactics-board) */
 export const boardFrontRail=(es=false):Rail=>page(onPage(es),toolsBack(es),[['what',L(es,'What it does','Qué hace')],['how',L(es,'How to draw a play','Cómo dibujar')],
