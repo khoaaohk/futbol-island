@@ -8189,12 +8189,14 @@ Owner: "we need to take a look at sea creatures from above, it still looks like 
 - **Parts of the animal's own mesh, no draw of their own:** the ring of foam, ripples and wake round a whale's back (part 9: 144 triangles near, 28 far), a school's soft shadow on ground nearer than 70 m from the shore (part 8: 2), the water round the
   back fin of a shark that has come up to a swimmer (part 9: 2, near only). Triangles near / far: whale shark 2760 / 236, humpback 3040 / 212, manta 1286 / 72, reef shark 652 / 102. A whale and six sharks: + 5 678 at most (limit 6 000).
 - **Whales come and go** over 2.5 s (`uCr.y`); every animal goes into the haze with the distance (whales 170 to 235 m, schools 150 to 205 m, small ones 120 to 155 m). The humpback cruises .6 m lower between its breaths and comes up for each.
+- **A body must be darker than the water round it by day and at sunset** (at night lighter): with skin of the sea's own brightness a whale shark 50 m off was a net of dots without a body. The other kinds are dimmed as a whole (x .64 under water); the whale shark only between its dots.
+  The dots' rule on a manta or a humpback turned them into flat black shapes from close up.
 - **Cost, measured on a Mac's graphics chip** (`_recovery-nov20/above/gl/gputime.py`, the game's sea and animals alone, 11.9 million points a picture; of the same family as an iPhone's, several times as fast): from the jetpack with two whales and a shark in the
   picture 6.1 -> 7.2 ms (+ 18 %; the sea alone 6.1). A whale that fills the picture beside a swimmer 6.9 -> 12.4 ms (+ 78 %; the plain sea 7.8): the sea under a solid animal was left out by the chip, under a see-through one it is worked out too. Roughly 2 to 3 ms on an
   iPhone XS for those seconds: worked out from this, not measured on a phone.
   Tried and not kept: near whales solid, with the water's colour worked out by the whale (a quarter cheaper, but the sun's glints and the foam no longer pass over the body); only what stands out of the water solid (saves nothing). Kept: what lies flat on the water
   (the band round a whale is as wide as the whale) goes before the sums of the sea's surface, and dry skin skips them: 13.5 -> 12.4 ms.
-- **Bytes:** + 25 in the first download, + 3.8 KB in the kit (it loads later), + .06 KB in the sea's own later piece. Notes inside shader text are shipped to every player: write them as `${''/* note */}`, the build drops them.
+- **Bytes:** + 25 in the first download, + 3.9 KB in the kit (it loads later), + .06 KB in the sea's own later piece. Notes inside shader text are shipped to every player: write them as `${''/* note */}`, the build drops them.
 - **Tools:** `scripts/surf/above-lab.ts` (the animals in the game's own sea; run without a browser by `_recovery-nov20/above/gl`).
 
 ## Detailed animals for the underwater world (Dec 24 2026, branch `creatures-2`, not placed anywhere yet, not deployed, no phone test)
