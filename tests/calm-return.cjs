@@ -5,19 +5,19 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript'),T=req('three'),read=f=>fs.readFileSync(path.join(base,f),'utf8');
 /** a fresh copy of the modules, `stubs` by path from the root */
-const loader=stubs=>{const seen=new Map();const load=f=>{if(f in stubs)return stubs[f];if(seen.has(f))return seen.get(f).exports;const m={exports:{}};seen.set(f,m);
+const loader=(stubs,asked=[])=>{const seen=new Map();const load=f=>{asked.push(f);if(f in stubs)return stubs[f];if(seen.has(f))return seen.get(f).exports;const m={exports:{}};seen.set(f,m);
  const at=id=>{const b=id.startsWith('@/')?id.slice(2):path.join(path.dirname(f),id);for(const e of ['.ts','.tsx','/index.ts'])if(b+e in stubs||fs.existsSync(path.join(base,b+e)))return b+e;throw new Error('no '+id+' from '+f);};
  new Function('exports','module','require',ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,id=>/^[.@]\/|^\.\./.test(id)?load(at(id)):req(id));return m.exports;};return load;};
 let n=0;const ok=async(name,f)=>{await f();n++;console.log('ok   '+name);};const soon=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r));};
 /** the island's sea with a real conductor on a clock of its own; the painters write down what they do */
-function page(parts){let now=0;const timers=[],log=[],C=loader({'lib/lagSwitches.ts':{lagOn:()=>true}})('lib/conductor.ts');
+function page(parts){let now=0;const timers=[],log=[],asked=[],C=loader({'lib/lagSwitches.ts':{lagOn:()=>true}})('lib/conductor.ts');
  const c=C.createConductor({now:()=>now,setTimer:(fn,ms)=>{const t={fn,at:now+ms};timers.push(t);return t;},clearTimer:t=>{t.fn=null;},hidden:()=>false});
  const painter=(who,names)=>r=>{let gone=false;const own=log.filter(x=>x.startsWith(who+' made')).length+1;log.push(who+' made');return {swell:who+own+'.swell',foam:who+own+'.foam',ripple:who+own+'.ripple',bed:who+own+'.bed',
   softly:async wait=>{for(const k of names){await wait?.();if(gone)break;if(r.dead)throw new Error('painted on a dead renderer');log.push(k);await null;}},read:async()=>null,dispose(){gone=true;log.push(who+' gone');}};};
  const chain=(name,turn)=>{let k=parts[name];const go=ms=>{if(ms<0)return;log.push(name);if(--k)turn(go);};turn(go);},L=loader({...parts&&{'lib/graphics/seaFloorPaint.ts':{paintSeaFloor:(_f,_m,_c,turn)=>{chain('floor',turn);return()=>{};}},
-  'lib/graphics/seaCrest.ts':{CREST_LAG:'float seaLag(vec2 xz,vec2 gb){return 1.;}',LACE_M:4,createSeaCrest:(_s,o)=>{chain('crest',o.turn);return {mesh:new T.Object3D(),dispose(){}};}}},'lib/conductor.ts':{conductor:c,TURN_MS:C.TURN_MS},'lib/surf/surfPaint.ts':{paintSea:painter('surf',['ripple','bed 1','bed 2'])},'lib/graphics/seaSurfPaint.ts':{paintSeaPictures:painter('sea',['swell','foam'])}}),S=L('lib/graphics/seaSurfText.ts'),H=L('lib/graphics/seaSurf.ts').SEA_SURF,W=L('lib/graphics/waterSurface.ts').WATER_UNIFORMS;W.uIsleTex.value??={};
+  'lib/graphics/seaCrest.ts':{CREST_LAG:'float seaLag(vec2 xz,vec2 gb){return 1.;}',LACE_M:4,createSeaCrest:(_s,o)=>{chain('crest',o.turn);return {mesh:new T.Object3D(),dispose(){}};}}},'lib/conductor.ts':{conductor:c,TURN_MS:C.TURN_MS},'lib/surf/surfPaint.ts':{paintSea:painter('surf',['ripple','bed 1','bed 2'])},'lib/graphics/seaSurfPaint.ts':{paintSeaPictures:painter('sea',['swell','foam'])}},asked),S=L('lib/graphics/seaSurfText.ts'),H=L('lib/graphics/seaSurf.ts').SEA_SURF,W=L('lib/graphics/waterSurface.ts').WATER_UNIFORMS;W.uIsleTex.value??={};
  const run=async ms=>{const end=now+ms;for(;;){const t=timers.filter(x=>x.fn&&x.at<=end).sort((a,b)=>a.at-b.at)[0];if(!t)break;now=Math.max(now,t.at);const f=t.fn;t.fn=null;f();await soon();}now=end;await soon();};
- return {c,S,H,log,run,made:()=>log.filter(x=>!/made|gone/.test(x))};}
+ return {c,S,H,log,asked,run,made:()=>log.filter(x=>!/made|gone/.test(x))};}
 let ended=false;process.on('exit',code=>{if(!ended&&!code){console.error('stopped before the last line: a promise nobody settles');process.exitCode=1;}});
 (async()=>{
 await ok('the return page runs the title\'s own warm-up, and everything the calm start prepares ahead is inside it: nothing in the title\'s or the loader\'s own files',()=>{
@@ -25,7 +25,7 @@ await ok('the return page runs the title\'s own warm-up, and everything the calm
  for(const call of ['.seaAhead(renderer)','world.islandShore.early(renderer,scene)','conductor.title(paceIdle(),0)','conductor.title(paceIdle())','essTitleFirst()','installLoadWarm(renderer)'])assert.ok(steps.includes(call),call);
  for(const f of [...fs.readdirSync(path.join(base,'components/root')).map(x=>'components/root/'+x),'components/IslandReturnWarm.tsx'])assert.ok(!/seaAhead|islandShore\.early|conductor|loadWarm'/.test(read(f)),f+' prepares something by itself: the other way in would miss it');});
 await ok('no title at rest (the return page, a quick tap): the sea\'s pictures wait for the card\'s waiting pictures, one in each, and Town takes them over: painted once',async()=>{
- const p=page(),r={};p.S.seaAhead(r);await soon();await p.run(3000);assert.deepEqual(p.made(),[],'the loading has the main thread to itself');p.c.title(false);/* its warm-up is done */await p.run(1000);assert.deepEqual(p.made(),[]);
+ const p=page(),r={};p.S.seaAhead(r);await soon();await p.run(3000);assert.deepEqual(p.made(),[],'the loading has the main thread to itself');assert.ok(p.asked.includes('lib/graphics/seaFloorPaint.ts'),'the file of the floor\'s painter is fetched ahead');p.c.title(false);/* its warm-up is done */await p.run(1000);assert.deepEqual(p.made(),[]);
  for(let i=1;i<=5;i++){p.c.card();await p.run(16);assert.equal(p.made().length,i,'one picture of the sea in one picture of the card');}
  p.S.paintSeaSurf(r);await p.run(50);assert.equal(p.S.FROTH.value,'sea1.foam');assert.deepEqual(p.log.filter(x=>/made/.test(x)),['surf made','sea made']);});
 await ok('a card that hardly waits (a warm shader cache): all of them in the first pictures of play, one in each, also in the quiet seconds',async()=>{
