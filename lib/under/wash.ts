@@ -20,17 +20,16 @@ void main(){float t=uTime-wA.w,u=t/wB.w;if(u<0.||u>=1.){gl_Position=vec4(2.,2.,2
  vec2 q=position.xy;vP=c+(X*q.x+Y*q.y)*s;if(k>.5&&k<1.5)vP.y+=s*.42;
  float near=smoothstep(.35,1.5,L)*(1.-smoothstep(13.,19.,L));vQ=vec4(q,u,abs(wD.w));vK=vec4(k,wC.z*near,sign(wD.w),t);gl_Position=near<=.002?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);}`;
 const FRAGMENT=/* glsl */`varying vec4 vQ,vK;varying vec3 vP;
+/* colours are laid on as they are seen (a colour that is first thinned out and then made ready for the screen comes out far too light) */vec3 seen(vec3 c){return linearToOutputTexel(vec4(max(c,0.),1.)).rgb;}
 void main(){vec2 q=vQ.xy;float r=length(q);if(r>1.)discard;float u=vQ.z,k=vK.x,t=vK.w,n=vQ.w;vec3 v=vP-uCam;float L=length(v),haze=exp(-L*.05);vec3 w=waterTint(v/L);vec4 o=vec4(0.);
- if(k<1.5){/* a cloud: billows that turn into one another, thin at the edge */vec2 p=q*.17+vec2(n*3.7,n*5.1);vec4 a=texture2D(uTex,p+t*.012),b=texture2D(uTex,p*2.3-t*.02);float f=a.g*.65+b.g*.35,d=(1.-smoothstep(.15,1.,r+(.5-f)*.9))*smoothstep(0.,.05,u)*pow(1.-u,1.35);
-  vec3 c=k<.5?mix(vec3(.018,.016,.030),w*.55,clamp(L*.02+u*.45,0.,.85)):mix(uSandLit*(.62+.30*f),w,clamp(L*.035+u*.30,0.,.9));o=vec4(c,1.)*clamp(d*vK.y*(k<.5?1.15:.9),0.,.92);}
+ if(k<1.5){/* a cloud: billows that turn into one another, thin at the edge */vec2 p=q*.17+vec2(n*3.7,n*5.1);vec4 a=texture2D(uTex,p+t*.012),b=texture2D(uTex,p*2.3-t*.02);float f=a.g*.65+b.g*.35,d=(1.-smoothstep(.15,1.,r+(.5-f)*.9))*(1.-smoothstep(.62,1.,r))*smoothstep(0.,.05,u)*pow(1.-u,1.35);
+  vec3 c=k<.5?mix(vec3(.018,.016,.030),w*.55,clamp(L*.02+u*.45,0.,.85)):mix(uSandLit*(uFill*.55+dot(uKey,vec3(.10,.11,.08)))*(.44+.56*f),w,clamp(L*.035+u*.30,0.,.9));o=vec4(seen(c),1.)*clamp(d*vK.y*(k<.5?1.25:1.15),0.,.92);}
  else{float a=atan(q.y,q.x),l=log(r+.09),e,h;vec2 g=texture2D(uTex,q*.11+vec2(n,n*1.7)+t*.015).gb-.5;
   if(k<2.5){/* a curl: two arms that wind up while it fades */float ph=a*vK.z*2.-l*3.1-t*2.6+g.x*3.2;h=sin(ph);e=smoothstep(.04,.30,r)*(1.-smoothstep(.42,1.,r+g.y*.35));}
   else if(k<3.5){/* a ring that widens */float R=.72+g.x*.16,x=(r-R)/(.13+.10*u);h=-x*1.4;e=exp(-x*x);}
   else{/* a push: a soft head and what follows it */float x=q.x*1.1,y=q.y;h=sin(y*5.+g.x*4.+x*2.);e=(1.-smoothstep(.2,1.,r+g.y*.3));}
-  e*=vK.y*smoothstep(0.,.14,u)*(1.-u)*(1.-u)*haze;float up=max(h,0.),dn=max(-h,0.);/* a little more light here, a little less there */o=vec4((w*.55+.10*uRayC)*up*e,dn*e*.30);}
- if(o.a+o.r+o.g+o.b<.002)discard;gl_FragColor=o;
-#include <colorspace_fragment>
-}`;
+  e*=vK.y*smoothstep(0.,.14,u)*(1.-u)*(1.-u)*haze;float up=max(h,0.),dn=max(-h,0.);/* a little more light here, a little less there */o=vec4(seen(w*.55+.10*uRayC)*up*e*.5,dn*e*.30);}
+ if(o.a+o.r+o.g+o.b<.002)discard;gl_FragColor=o;}`;
 export function createWash(U:WaterUniforms,tier:Tier,sand:readonly [number,number,number]=[.70,.57,.37]){
  const n=POOL[tier],g=new T.InstancedBufferGeometry(),names=['wA','wB','wC','wD'] as const,rows=names.map(()=>new Float32Array(n*4)),marks=rows.map(a=>new T.InstancedBufferAttribute(a,4).setUsage(T.DynamicDrawUsage));
  g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,-1,0,1,-1,0,1,1,0,-1,1,0]),3));g.setIndex([0,1,2,0,2,3]);names.forEach((k,i)=>g.setAttribute(k,marks[i]));g.instanceCount=n;for(let i=0;i<n;i++)rows[0][i*4+3]=-999;
