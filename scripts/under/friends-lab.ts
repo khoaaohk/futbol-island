@@ -11,6 +11,9 @@ import {createMotes} from '../../lib/under/motes';
 import {paintSea} from '../../lib/under/paint';
 import {createPals} from '../../lib/under/pals';
 import {ORIGIN} from '../../lib/under/stretch';
+import {kitOutfit} from '../../lib/multiplayer/kit';
+import {wireToLook} from '../../lib/multiplayer/look';
+import {playerOutfit,type CharacterCustomization} from '../../lib/town/customization';
 import {createSurface} from '../../lib/under/surface';
 import {createSwim} from '../../lib/under/swim';
 import {NOON,waterUniforms,setMood,setBeams,WATER_GLSL,FINISH,type Hour,type HourMix} from '../../lib/under/water';
@@ -33,11 +36,13 @@ type One={conn:PartyConnection;swim:ReturnType<typeof createSwim>;thumb:{x:numbe
 const one=(conn:PartyConnection,at:{x:number;y:number;z:number;yaw?:number}):One=>{const swim=createSwim(place,{x:at.x,z:at.z,yaw:at.yaw??0} as Parameters<typeof createSwim>[1],()=>{});Object.assign(swim.state,{y:at.y,atTop:at.y>-.3,under:at.y>-.3?0:1});return{conn,swim,thumb:{x:0,y:0,hold:false,rise:0},flags:0,due:0,ride:0,land:false};};
 const all=new Map<string,One>(),me=one(partyConnection(),{x:0,y:-6,z:0});
 const send=(o:One)=>{const s=o.swim.state,v=o.ride||Math.hypot(s.vx,s.vy,s.vz);o.conn.sendPose([Math.round((s.x+ORIGIN.x)*10),Math.round((-1.43+Math.min(0,s.y))*10),Math.round((s.z+ORIGIN.z)*10),Math.round(s.yaw/Math.PI*128)&255,Math.min(120,Math.round(v*4)),o.land?Mode.Walk:s.y<-.5?Mode.Dive:Mode.Swim,o.land?Zone.Main:Zone.Sea,o.flags|(o.known?0:PoseFlag.Warp)] as unknown as PoseBody,clock.ms);o.known||=o.conn.status==='live';};
-const own=createDiver(),skin=createDeepSkin(own.root,{...U,uKey:U.uSkinKey});skin.put();scene.add(own.root);own.gear(1);
+let own=createDiver(),skin=createDeepSkin(own.root,{...U,uKey:U.uSkinKey});skin.put();scene.add(own.root);own.gear(1);
 const run=<Q,>(w:Generator<void,Q>):Q=>{let r=w.next();while(!r.done)r=w.next();return r.value;};
 let pals:ReturnType<typeof createPals>|null=null,beat=0,spent=0,frames=0;
-const lab={T,R,U,scene,cam,me,all,own,get pals(){return pals;},hour(h:Hour){mix={from:h,to:h,k:1};},tier(n:number){tier=n;},sealed(b:boolean){sealed=b;},/** Your own diver, to compare with; not drawn unless asked for. */mine(on:boolean){own.root.visible=on;},
+const lab={T,R,U,scene,cam,me,all,get own(){return own;},get pals(){return pals;},hour(h:Hour){mix={from:h,to:h,k:1};},tier(n:number){tier=n;},sealed(b:boolean){sealed=b;},/** Your own diver, to compare with; not drawn unless asked for. */mine(on:boolean){own.root.visible=on;},
  async start(){own.root.visible=false;partyConnection().join('K7MQ4R',{look:partyLook(),nick:'Ada'});await clock.rest();pals=createPals({scene,U,camera:cam,S:me.swim.state,motes,phone,reduced:false,tier:()=>tier,sealed:()=>sealed,floor:()=>FLOOR,push(){},steps:run,added(){}});return partyConnection().status;},
+ /** Your own diver in a friend's clothes, drawn the way yours is: what the friend's one drawing has to look like. */
+ twin(name:string){const e=pals!.list.find(e=>e.name.startsWith(name))!,look={...wireToLook(e.look),costume:'none'} as CharacterCustomization,on=own.root.visible;own.root.removeFromParent();skin.dispose();own.dispose();own=createDiver({look,outfit:kitOutfit(playerOutfit(look),e.kit)});skin=createDeepSkin(own.root,{...U,uKey:U.uSkinKey});skin.put();scene.add(own.root);own.gear(1);own.root.visible=on;},
  /** Somebody joins; `look` = 'mine' or twelve numbers (multiplayer/protocol Look). */
  async friend(name:string,at:{x:number;y:number;z:number;yaw?:number},look:'mine'|number[]='mine'){const conn=createPartyConnection({WebSocketImpl:Sock as unknown as typeof WebSocket,storage:null,locks:null,tabStorage:null,pageExit:null,beacon:null,fetch:null});conn.join('K7MQ4R',{look:look==='mine'?partyLook():look as unknown as Look,nick:name});await clock.rest();all.set(name,one(conn,at));return conn.status;},
  camera(eye:number[],to:number[],fov=50){cam.fov=fov;cam.updateProjectionMatrix();cam.position.set(...(eye as [number,number,number]));cam.lookAt(...(to as [number,number,number]));cam.updateMatrixWorld();},
