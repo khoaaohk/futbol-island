@@ -1,6 +1,7 @@
 /** Two long flat-out swimmers, one program: the tiger shark on its wide round and the sawfish that goes low over the sand and sweeps its saw. Both calm, both keep their distance.
  *  Football idea, tiger shark: scan before you play; it looks at you once with each eye as it goes by, and has seen everything. Sawfish: a wide, low sweep wins the ball without a foul. */
 import {ball,both,build,clamp,col,fin,hash,herd,lifeMaterial,loft,once,spread,through,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import type {Swims} from './body';
 import {cruise,cruiser,NOW,type Round} from './parts';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis. */
 const TIGER=[[.900,.004,.004,.004,1,-.010],[.891,.080,.032,.034,.86,-.010],[.845,.130,.062,.062,.86,-.008],[.765,.164,.094,.090,.92,-.004],[.640,.184,.126,.120,1,0],[.460,.188,.154,.146,1,0],[.220,.176,.168,.158,1,0],[-.060,.144,.148,.136,1,0],[-.320,.098,.106,.096,1,.004],[-.540,.058,.068,.060,1,.012],[-.700,.036,.044,.039,1,.022],[-.800,.023,.037,.033,1,.030],[-.850,.006,.010,.010,1,.034]] as const;
@@ -28,7 +29,7 @@ export function sawfishModel(){const n=SAW.length-1,us:number[]=[];for(let i=0;i
 const POSE=/* glsl */`
 vec3 pose(vec3 p,vec4 s){float A=iA.y,t=max(0.,.62-p.z),q=iA.x+p.z*2.6,saw=uSkin;
  if(s.x>3.5&&s.x<4.5){float x=sign(p.x),k=s.w;p.y+=mix(k*(.030*sin(iA.x*.5+.6)*A-.030),k*k*(.10*sin(iA.x*1.0-p.z*5.)*A+.02),saw)+k*k*x*iB.x*.10;p.z-=k*k*.03;}
- float bend=iB.x*.115*t*t;p.x+=A*(.012+.074*t*t)*sin(q)-bend;
+ /* its back follows the way it turns: nose and tail to the inside */p.x+=A*(.012+.074*t*t)*sin(q)+iB.x*.115*t*t;
  if(s.x>5.5&&s.x<7.5)p.x+=A*.060*s.w*sin(q-1.1);
  float k=max(0.,p.z-mix(.30,.36,saw));p.x+=iA.z*k*k*mix(.95,.52,saw)-A*.020*k*sin(iA.x+.9);p.y+=iA.w*k*k*mix(.80,.70,saw);
  if(saw>.5){float a=iB.y*smoothstep(.34,.80,p.z),c=cos(a),n=sin(a);vec2 h=vec2(p.x,p.z-.40);p.xz=vec2(h.x*c+h.y*n,h.y*c-h.x*n+.40);}
@@ -56,21 +57,23 @@ if(uSkin<.5){vec3 back=${col('#264a5e')},flank=${col('#6f979e')},bel=${col('#fdf
   if(part>2.5){a=mix(a,gold,smoothstep(.70,1.,S.w)*.55);a=mix(a,gold,smoothstep(.86,.98,S.z)*.5);}
   else{a=mix(a,ink,smoothstep(.013,.006,length(vec2((z-.438)*.8,abs(P.x)-.118)))*step(.02,y)*.8);float e=abs(z-.462-.30*x_*x_*2.);a=mix(a,dark,lfLine(e,0.,.0045)*step(y,-.02)*step(x_,.085)*.9);for(int i=0;i<5;i++)a=mix(a,dark,smoothstep(.0055,.002,abs(z-.365+float(i)*.030))*smoothstep(.040,.030,abs(x_-.110))*step(y,-.02)*.75);}
  }}`.replaceAll('x_','abs(P.x)');
+/** How such bodies swim (body.ts). */
+const TIGER_SWIMS:Swims={cruise:1.3,push:2,brake:1.1,turn:.7,quick:1.6,climb:.45,nod:.42,lean:.6,most:.45,slip:.06,hold:1.5,bend:2.5,bent:1.4,beat:8,pace:.6},SAW_SWIMS:Swims={cruise:.85,push:1.8,brake:1.1,turn:.75,quick:1.7,climb:.4,nod:.45,lean:.35,most:.3,slip:.06,hold:1.6,bend:2.3,bent:1.3,beat:8,pace:.6};
 const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'saws',pose:POSE,paint:PAINT,head:'uniform float uSkin;',uniforms:{uSkin:{value:skin}},step:.007});
 /** The tiger shark: alone, a very wide round; a light runs over its bars when it has seen you or the ring has reached it. */
 export function createTigerShark(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-7,0],size=o.scale??1.72,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*1.9)<.5?1:-1;
- const h=herd({name:'tiger-shark',built:once('tiger-shark',tigerSharkModel),material:look(o,0),n:1,U:o.U,floor:o.floor,tier,r:1.1*size,from:13,to:19}),P=h.P,K:Round={R:o.range??15,speed:1.3,turn,size,low:.55*size,top:.9,keep:3.9,see:19,rate:.42,lean:.55,wide:1.15*size,ahead:4,over:.72,sway:1},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let run=-1,rest=3;
+ const h=herd({name:'tiger-shark',built:once('tiger-shark',tigerSharkModel),material:look(o,0),n:1,U:o.U,floor:o.floor,tier,r:1.1*size,from:13,to:19,swim:{...TIGER_SWIMS,rocks:o.rocks,wide:1.15*size,low:.5*size}}),P=h.P,K:Round={R:o.range??15,speed:1.3,turn,size,low:.55*size,top:.9,keep:3.9,see:19,rate:.42,lean:.55,wide:1.15*size,ahead:4,over:.72,sway:1},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let run=-1,rest=3;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(run<0)run=0;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;cruise(c,K,o,at,p,floor);const hit=h.hit[0];if(h.news[0]){/* light runs over its bars and it turns off, in no hurry */h.news[0]=0;run=.12;}
   if(run>=0){run+=dt/2.1;if(run>1){run=-1;rest=9+hash(t)*8;}}else if((rest-=dt)<0&&c.d<9)run=0;
   c.amp+=((.60+.28*Math.sin(t*.23+c.s))+.4*hit-c.amp)*(1-Math.exp(-dt*(1.2+6*hit)));c.q=(c.q+dt*(1.75+3.5*hit))%12.56637061436;
-  P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=c.pitch;P[4]=c.yaw;P[5]=c.roll+(run>=0?Math.sin(run*6.283)*.22:0);P[6]=size;h.place(0);h.iA[0]=c.q;h.iA[1]=c.amp;h.iA[2]=c.look;h.iA[3]=c.nod;h.iB[0]=c.turn;h.iB[1]=run;h.show();}};}
+  P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=0;P[4]=c.yaw;P[5]=run>=0?Math.sin(run*6.283)*.22:0;P[6]=size;h.place(0);h.iA[0]=c.q;h.iA[1]=c.amp;h.iA[2]=c.look;h.iA[3]=c.nod;h.iB[1]=run;h.show();}};}
 /** The sawfish: low over the sand, the saw going slowly from side to side; the ring makes it lift the saw like a salute. */
 export function createSawfish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-7,0],size=o.scale??1.62,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*1.9)<.5?1:-1;
- const h=herd({name:'sawfish',built:once('sawfish',sawfishModel),material:look(o,1),n:1,U:o.U,floor:o.floor,tier,r:1.2*size,from:12,to:18}),P=h.P,K:Round={R:o.range??9,speed:.85,turn,size,low:.26*size,top:.9,keep:3.4,see:14,rate:.42,lean:.25,wide:1.1*size,ahead:3,over:.45,sway:.25},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let act=0,rest=3,lift=0,heard=-9,sw=0;
+ const h=herd({name:'sawfish',built:once('sawfish',sawfishModel),material:look(o,1),n:1,U:o.U,floor:o.floor,tier,r:1.2*size,from:12,to:18,swim:{...SAW_SWIMS,rocks:o.rocks,wide:1.1*size,low:.26*size}}),P=h.P,K:Round={R:o.range??9,speed:.85,turn,size,low:.26*size,top:.9,keep:3.4,see:14,rate:.42,lean:.25,wide:1.1*size,ahead:3,over:.45,sway:.25},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let act=0,rest=3,lift=0,heard=-9,sw=0;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;cruise(c,K,o,at,p,floor);const hit=h.hit[0];if(h.news[0]){/* up with the saw, like a salute */h.news[0]=0;act=.05;}
   // quick wide sweeps, now and then, and when you are beside it
   if(act>0){act+=dt/3.2;if(act>1){act=0;rest=7+hash(t)*7;}}else if((rest-=dt)<0)act=.001;const w=act>0?Math.sin(act*3.14159):0,to=.16*Math.sin(t*.8+c.s)+w*.52*Math.sin(act*18.85);sw+=(to-sw)*(1-Math.exp(-dt*8));const up=clamp(1-Math.abs(t-heard-1.6)/1.6,0,1);lift+=(Math.max(up,hit)-lift)*(1-Math.exp(-dt*(3+12*hit)));
   c.amp+=((.62+.22*Math.sin(t*.27+c.s))+.4*hit-c.amp)*(1-Math.exp(-dt*(1.2+6*hit)));c.q=(c.q+dt*(1.9+3.5*hit))%12.56637061436;
-  P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=c.pitch*.7+lift*.16;P[4]=c.yaw;P[5]=c.roll*1.1+lift*.18*Math.sin(t*7);P[6]=size;h.place(0);h.iA[0]=c.q;h.iA[1]=c.amp;h.iA[2]=c.look*.6;h.iA[3]=c.nod*.4+lift*.75;h.iB[0]=c.turn;h.iB[1]=sw*(1-lift);h.show();}};}
+  P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=lift*.16;P[4]=c.yaw;P[5]=lift*.18*Math.sin(t*7);P[6]=size;h.place(0);h.iA[0]=c.q;h.iA[1]=c.amp;h.iA[2]=c.look*.6;h.iA[3]=c.nod*.4+lift*.75;h.iB[1]=sw*(1-lift);h.show();}};}
