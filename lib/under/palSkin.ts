@@ -1,15 +1,16 @@
 /** A friend below as ONE drawing: body, limbs, hair, hat, mask and fins in one mesh and one shader. It is the island's own bean, not another one: the same corners (beanSkin.ts beanGeometries), the
  *  same shader texts (BEAN_GLSL), the same row of numbers its rig writes each picture; and our own diver's mask and fins (diver.ts). Put together because the sea counts its drawings
- *  (underWorld.ts: 42 at most, and a full reef takes 38): as separate parts a friend would be seven of them, this way one. The glass of the mask is a tint on the face under it. */
+ *  (underWorld.ts: 42 at most, and a full reef takes 38): as separate parts a friend would be seven of them, this way one. The glass of the mask is a film over the face under it. */
 import * as T from 'three';
 import {BD,BEAN_GLSL as G,BeanMaterial,beanBodyDims,beanFarGeometry,beanGeometries} from '../graphics/beanSkin';
 import {styleIndexRange} from '../graphics/playerBatch';
-import {finShape,maskShape} from './diver';
+import {GLASS,finShape,maskShape} from './diver';
 type Build=Parameters<typeof maskShape>[0];
 /** What a corner belongs to (palC.z). */
 const BODY=0,LIMBS=1,HAIR=2,HAT=3,MASK=4,FIN=5;
 /** The chest joint's height in the body, the body's foot and how high the glass is, as beanSkin.ts has them. */
 const D=beanBodyDims(),n=(v:number)=>v.toFixed(5),CHEST=n(D.attach.headTop.y-D.attach.chest.headTop.y),Y0=n(D.y0),TALL=n(Math.max(.085,D.faceRY*.62)),UP=n(D.faceRY*.10);
+const rgb=(hex:string,k=1)=>{const c=new T.Color(hex);return`vec3(${n(c.r*k)},${n(c.g*k)},${n(c.b*k)})`;};
 const strip=(s:string)=>s.split('\n').filter(l=>!/^\s*(attribute |flat varying |varying )/.test(l)).join('\n'),
  named=(s:string,n:string)=>{const o=strip(s);if(!o.includes('void beanShape(){'))throw new Error('palSkin: beanShape');return o.replace('void beanShape(){','void beanShape'+n+'(){');};
 const VERTEX=()=>G.COMMON+`
@@ -31,14 +32,24 @@ void beanShape(){int k=int(palC.z+.5);vPal=palC.z;vBeanU=0.;vBeanSC=vec4(0.);vBe
  if(k==${BODY})beanShapeBody();else if(k==${LIMBS})beanShapeLimb();else if(k<${MASK})beanShapeHead();else beanShapeGear(k);
  if(k!=${LIMBS}&&k<${FIN}){beanP=(palTorso*vec4(beanP,1.)).xyz;beanN=mat3(palTorso)*beanN;}}
 `;
-const FRAGMENT=`{int palK=int(vPal+.5);
+const FRAGMENT=`float palPane=0.;{int palK=int(vPal+.5);
  if(palK==${BODY}){${G.BODY_FRAG}
-  /* the glass: the oval of maskShape, seen through */
+  /* the glass: the oval of maskShape */
   vec4 pm=bt(${BD.misc}),ps=bt(${BD.shape0});float pa=atan(vBeanSC.x,vBeanSC.y)/.92,py=(vBeanSC.w-(${Y0}+pm.x*(ps.x-(${Y0})))-${UP})/${TALL};
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.392,.871,1.),.30*palGear*(1.-smoothstep(.86,1.04,pow(abs(pa),3.4)+pow(abs(py),3.4))));}
+  palPane=${n(GLASS.opacity)}*palGear*(1.-smoothstep(.86,1.04,pow(abs(pa),3.4)+pow(abs(py),3.4)));}
  else if(palK==${LIMBS})${G.LIMB_FRAG}
  else if(palK<${MASK})${G.HEAD_FRAG}
  else diffuseColor.rgb=vBeanS;}`,
+ /** The glass of the mask lies over the finished face, in the lights of the scene, as our own diver's pane does. Mixed into the skin it was lit with it: a white face with pale eyes. */
+ PANE=`if(palPane>0.){vec3 pl=ambientLightColor;
+#if NUM_HEMI_LIGHTS>0
+ pl+=getHemisphereLightIrradiance(hemisphereLights[0],normal);
+#endif
+#if NUM_DIR_LIGHTS>0
+ pl+=directionalLights[0].color*max(0.,dot(normal,directionalLights[0].direction));
+#endif
+ pl=inWater(${rgb(GLASS.color)}*RECIPROCAL_PI*pl+${rgb(GLASS.emissive,GLASS.emissiveIntensity)},cameraPosition-vViewPosition*mat3(viewMatrix));
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(pl,1.)).rgb,palPane*(1.-smoothstep(0.,.7,palVeil)));}`,
  /** Coming and going: into the colour of the water that lies behind them, and at the end grain by grain (they may be in front of a reef, not of open water). deepLight.ts brings waterTint. */
  VEIL=`if(palVeil>0.){vec3 pt=waterTint(normalize(-vViewPosition*mat3(viewMatrix)));gl_FragColor.rgb=mix(gl_FragColor.rgb,pt*(1.+pt*.12)/(1.+pt*.30),smoothstep(0.,.7,palVeil));
  if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<1.01*smoothstep(.35,1.,palVeil))discard;}`;
@@ -64,6 +75,6 @@ export function palMaterial(row:Float32Array){const base=new BeanMaterial('body'
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+VERTEX()).replace('#include <beginnormal_vertex>','beanShape();vec3 objectNormal=beanN;').replace('#include <begin_vertex>','vec3 transformed=beanP;')
    .replace('#include <project_vertex>',`#include <project_vertex>
 if(palC.z<.5)vBeanPx=beanPxPerMetre(gl_Position);else if(beanCollapse||palC.z<1.5&&beanDetail>.5&&beanPxPerMetre(gl_Position)*1.7<34.)gl_Position=vec4(0.,0.,2.,1.);`);
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+G.FRAG_COMMON+G.BODY_FRAG_PARS+'\nflat varying float vBeanPaint;varying vec3 vBeanS;flat varying float vPal;uniform float palGear,palVeil;').replace('#include <color_fragment>',FRAGMENT).replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+VEIL);};
- m.customProgramCacheKey=()=>'pal-v1';
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+G.FRAG_COMMON+G.BODY_FRAG_PARS+'\nflat varying float vBeanPaint;varying vec3 vBeanS;flat varying float vPal;uniform float palGear,palVeil;').replace('#include <color_fragment>',FRAGMENT).replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+VEIL).replace('#include <colorspace_fragment>','#include <colorspace_fragment>\n'+PANE);};
+ m.customProgramCacheKey=()=>'pal-v2';
  return{material:m,uniforms:own,dispose(){base.dispose();m.dispose();}};}

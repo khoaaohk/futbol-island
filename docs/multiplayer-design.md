@@ -796,11 +796,16 @@ A drawing job only: the wire, the relay and its bounds are as they were.
 - **Where they are now, not where they were**: smoothed reports are half a second old. That was 2 m behind a swimmer, 7 behind a manta and 13 in the Current: two who
   rode it side by side were out of each other's picture. They are carried on by three quarters of it the way they face, kept out of the ground, and in the Current,
   whose way is known (`currentLine.ts`), by all of it. Measured on the real relay room: .3 m off on average for a swimmer, 1.4 m at most along the Current at 24 m/s.
+  In two real windows on one clock the smoothed report is .32 to .36 s late, the friend is drawn .10 to .16 s late.
+- **Hanging still is not a slow stream** (`interp.ts`, for everybody): a diver who glides out or sways by a hand's width is told of about once a second. The smoothing
+  took that for the pace of their reports and drew them 1.2 s late: 3 m behind when they swam off again, 10 on the Sailfish. A gap between two reports counts only when
+  they went faster than half a metre a second in it. Their sway then came as small jumps: `palSwim.ts` follows whoever hangs still more softly.
 - **The ride is not on the wire.** `Mode` knows Swim and Dive, no manta, submarine or Sailfish. Whoever is faster than a swimmer (5.6 m/s) is drawn stretched out
   with a string of bubbles. Showing the ride needs one new value from the sender, agreed like `Cap.Sea`: not done.
 - **Emotes** that arrive are shown (bubble, wave, high five, cheer). Below there is no button that sends one: the wheel belongs to the island and the rooms.
-- **One of each**: while the two pictures are one (you go down or come up), the island's stand-in over a deep friend goes as the water clears (`clearSea` in
-  `roomParty.ts`), and a friend at the top has one name.
+- **One of each**: the island keeps a swimmer at the top over a friend who is deep below. When you go down that one is gone (.42 s) before the water grows clear
+  (from .5 s) and shows where they are; when you come up it is back after the last of the sea has left the glass (`clearSea` in `roomParty.ts`, set by `isleRoom.ts`).
+  A friend at the top is in both pictures at one place, as you are, with one name.
 - **The maps** (`seaMap.ts`, `seaChart.ts`): friends as on the island's maps, by `friendDots` (nobody hidden, no strangers).
 - **Tests**: `tests/under-pals.cjs` (real connections, bridge and relay room on one clock; `--faults` puts every fault in and wants red);
   pictures without a build: `node scripts/under/friends-lab.cjs`.

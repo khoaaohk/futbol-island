@@ -21,6 +21,8 @@ function merged(parts:{g:T.BufferGeometry;c:string}[]){const pos:number[]=[],nor
  const o=new T.BufferGeometry();o.setAttribute('position',new T.Float32BufferAttribute(pos,3));o.setAttribute('normal',new T.Float32BufferAttribute(nor,3));o.setAttribute('color',new T.Float32BufferAttribute(col,3));o.setIndex(ix);return o;}
 type Build=Parameters<typeof beanBodyDims>[0];
 /** The mask follows the bean's own face: a rounded frame round both eyes, a strap round the back, the snorkel at the side; and its pane. Both hang on the chest joint. */
+/** The glass of the mask: a thin film, and a little light of its own. A friend's mask has the same (palSkin.ts). */
+export const GLASS={color:'#a8f0ff',opacity:.30,emissive:'#2a9ec0',emissiveIntensity:.35} as const;
 export function maskShape(build:Build='regular'){const d=beanBodyDims(build),yc=d.attach.headTop.y-d.attach.chest.headTop.y,span=d.H-d.y0,v=new T.Vector3();
   const on=(a:number,y:number,out:number)=>{const u=Math.max(.05,Math.min(.98,(y-d.y0)/span));d.point(u,a,v);const l=Math.hypot(v.x,v.z)||1;return new T.Vector3(v.x*(1+out/l),v.y-yc,v.z*(1+out/l));};
   const yF=d.faceY+d.faceRY*.10,ha=.92,hh=Math.max(.085,d.faceRY*.62),oval=(t:number,k:number,out:number)=>{const c=Math.cos(t),s=Math.sin(t),q=2/3.4;return on(Math.sign(c)*Math.abs(c)**q*ha*k,yF+Math.sign(s)*Math.abs(s)**q*hh*k,out);};
@@ -43,7 +45,7 @@ export function* diverSteps(who?:Who){
  /* What the bean's skin hides (the old body under it, a hat you do not wear) is never seen on the diver, whose look is made once: out of the tree. It was 39 of the 67 things in here, five shader programs and their first drawings. The rig still gives them back. */
  const under:T.Object3D[]=[],/* no joint hangs on it */bare=(m:T.Object3D):boolean=>m instanceof T.Mesh&&m.children.every(bare);rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;if(!m.visible&&bare(m))under.push(m);}});for(const m of under)m.removeFromParent();root.add(rig.root);root.name='diver';
  const joint=(n:string)=>{const o=rig.root.getObjectByName(n);if(!o)throw new Error('diver: no joint '+n);return o;};
- const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),glass=new T.MeshLambertMaterial({color:'#a8f0ff',transparent:true,opacity:.30,depthWrite:false,emissive:'#2a9ec0',emissiveIntensity:.35}),gone:{dispose():void}[]=[mat,glass];
+ const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),glass=new T.MeshLambertMaterial({...GLASS,transparent:true,depthWrite:false}),gone:{dispose():void}[]=[mat,glass];
  const mask=new T.Group(),worn:T.Object3D[]=[mask],fins:T.Object3D[]=[];
  yield;const build=(look as {build?:Build}).build??'regular',chest=joint('player-chest');if(!who){const {frame,pane:g}=maskShape(build),pane=new T.Mesh(g,glass);pane.renderOrder=12;mask.add(new T.Mesh(frame,mat),pane);chest.add(mask);gone.push(frame,g);
   yield;const fin=finShape();gone.push(fin);for(const n of ['left-ankle','right-ankle']){const f=new T.Mesh(fin,mat);worn.push(f);fins.push(f);joint(n).add(f);}}
