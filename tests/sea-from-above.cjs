@@ -68,6 +68,13 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
   for(const k of ['manta','reef-shark']){const m=K.schoolOf(k).model,a=m.geometry.getAttribute('aSkin'),i=m.geometry.index.array,at=[8,18].map(p=>[...Array(i.length).keys()].filter(n=>a.getX(i[n])===p));assert.deepEqual(at.map(q=>q.length),[6,6],k+': two triangles near, two far');assert.ok(at[1].every(n=>n<m.far)&&at[0].every(n=>n>=m.far),k+': each with its own body');
    assert.equal([...i].filter(n=>a.getX(n)===9).length,k==='manta'?0:6,k+': the water round a shark\'s back fin, two triangles, near only');}});
 
+ // from the jetpack the whale shark, up for eight seconds of its round, lay ON the sea (Dec 26 2026, seen in the real game at 45 m): a third of a metre of dry back, no line where the water cuts it, and a dark hole in its head
+ ok('a whale that is up lies in the water, not on it: little of its back is dry, foam where the surface cuts it, dry skin covers what is under it',()=>{
+  const a=K.whaleActor('whale-shark',1,new T.Mesh(),.9,.1);let out=-9;for(let t=0;t<44;t+=.1){a.step(.1,0,1,1,0,false);out=Math.max(out,-a.pose.depth);}a.dispose();assert.ok(out>.08&&out<.26,'its back comes '+out.toFixed(2)+' m out');
+  for(const k of ['whale-shark','humpback']){const g=K.whaleModel(k),s=built(kinds[k]);let n=0;for(const shape of [g.near,g.far]){const q=shape.getAttribute('aSkin');for(let i=0;i<q.count;i++)if(q.getX(i)===9){n++;assert.ok(q.getW(i)>=.6&&q.getW(i)<=1,k+': the band knows how square the body is; a round cut hid the foam inside it');}}assert.ok(n>40);
+   assert.match(s.fragmentShader,/abs\(VEIL_SEA-vVeilY\)[\s\S]{0,260}textureLod\(uSeaFoam/,k+': foam on its skin along the line');}
+  for(const [k,m] of Object.entries(kinds))if(!m.isMeshLambertMaterial)assert.match(built(m).vertexShader,/else if\(cameraPosition\.y>VEIL_SEA\+\.005\)\{vec4 q=[^;]*SEA_DEPTH_NEAR/,k+': dry skin comes as far toward the eye as what is under water, or the inside of the mouth shows through the head');});
+
  ok('one program for each kind, as before: nothing new to prepare during play',()=>{
   const keys=['whale-shark','humpback','manta','reef-shark'].map(k=>{const a=K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey();assert.equal(a,K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey());return a;});assert.equal(new Set(keys).size,4);
   assert.equal(new Set(Object.values(open.zoneLife.meshes).map(m=>m.material)).size,1,'turtles, fish and jellies share one');
