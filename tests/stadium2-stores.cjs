@@ -56,8 +56,15 @@ ok('Town wiring: lazy only, behind the live lag_stadium2 switch (land handed ove
  assert.ok(!/stadium2\/StoreHud/.test(t),'stadium-merge2: the HUD is mounted by the lazy chunk (mount.ts s2Stores), not by Town');
  assert.ok(!/s2DemoOn/.test(t));assert.match(read('lib/town/stadium2/mount.ts'),/mounts:\[\.\.\.m\.contractMounts\(\),\.\.\.concourseMounts\(\)\]/);/* stadium-concourse: + the ground ring's windows / lesson spots */assert.ok(!/s2_demo'\)/.test(t));
  assert.match(t,/const s2Stores=S2G\(\)\?\.st\?\.\(\{scene,renderer,onOpen:\(\)=>resetInputs\(\)\}\)\?\?null;/);assert.match(read('lib/town/stadium2/mount.ts'),/import\('\.\/storeFronts'\)/);assert.match(read('lib/town/stadium2/mount.ts'),/import\('\.\.\/\.\.\/\.\.\/components\/stadium2\/StoreHud'\)/);
- 
- assert.match(read('lib/lagSwitches.ts'),/'primeorder',\/\*[^*]*\*\/'stadium2',\]/);
+ // The stadium switch must remain opt-in even as other switches are added.
+ const switches={exports:{}};
+ vm.runInNewContext(ts.transpileModule(read('lib/lagSwitches.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,
+  {module:switches,exports:switches.exports,URLSearchParams,require:n=>{assert.equal(n,'./graphics/pxClass');return {strongIphonePage:()=>false,xsClassPage:()=>false};}});
+ const {LAG_DEFAULT_OFF,lagOn}=switches.exports;
+ for(const key of ['primeorder','stadium2'])assert.ok(LAG_DEFAULT_OFF.includes(key),key+' must default off');
+ for(const [query,on] of [['',false],['?lag_stadium2=1',true],['?lag_stadium2=0',false],['?lag_stadium2=2',false],['?lag_stadium2=1&lag=0',false]]){
+  assert.equal(lagOn('stadium2',query),on,'stadium2 switch '+query);
+ }
 });
 ok('store fronts: one merged mesh, opaque, no shadow casting, a reused linked program; the anchor contract is documented',()=>{
  const s=read('lib/town/stadium2/storeFronts.ts');
