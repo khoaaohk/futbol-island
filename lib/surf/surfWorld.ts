@@ -151,7 +151,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
       { // the sea round the wave: the clock and the way over the ground may be the ride's own (it writes uRun)
         const t = U.uRun.value.x, dt = Math.min(.1, Math.max(0, t - clock)); clock = t; if (sea.lag > 0) sea.lag = Math.max(0, sea.lag - dt / 6); sea.clock = t; const ran = ((U.uRun.value.y - sea.run + WRAP * 2.5) % WRAP) - WRAP / 2; sea.run = U.uRun.value.y;
         U.uSea.value.set(sea.gap, sea.no, sea.lag, sea.run); U.uSeaD.value.set(sea.first, sea.each, t, sea.was ?? spec.H); for (let i = 0; i < 8; i++) U.uSet.value[i] = sea.heights[i];
-        const g = 2.2, z0 = peelZ(world.time, spec); U.uLens.value.set(Math.round(camera.position.x / g) * g, Math.round(camera.position.z / g) * g - z0);
+        U.uLens.value.set(camera.position.x, camera.position.z - peelZ(world.time, spec));/* no steps: surfWave.ts seaNet */
         let live = 0; for (const r of U.uRip.value) { r.z += dt; r.x -= ran; /* a ring stays on its piece of sea */ if (r.z < 3.2) live = 8; else r.w = 0; } U.uRipN.value = live; }
       backdrop.mesh.position.set(camera.position.x, 0, camera.position.z);
       trail.update(time); camera.updateMatrixWorld(); dome.update(camera, d, renderer.domElement.width, renderer.domElement.height);

@@ -66,7 +66,7 @@ export const surfUniforms = () => ({
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
   uLean: { value: 1 },
   /** the open sea (waveShape.ts Sea): gap, no, lag, run | first, each, clock, was | heights */ uSea: { value: new T.Vector4(40, 0, 0, 0) }, uSeaD: { value: new T.Vector4(40, 40, 0, 1) }, uSet: { value: [1, 1, 1, 1, 1, 1, 1, 1] },
-  /** the lens in the wave's frame, x and z from the breaking point, on a grid */ uLens: { value: new T.Vector2() },
+  /** the lens in the wave's frame, x and z from the breaking point */ uLens: { value: new T.Vector2() },
   /** who lies on the water here: x, y, z, metres the water stands back from the board (surfWave.ts) */ uNear: { value: [0, 1, 2].map(() => new T.Vector4(0, -99, 0, 0)) },
   /** rings on the water: x, z (world), age, strength; how many */ uRip: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 9, 0)) }, uRipN: { value: 0 },
   uCalm: { value: 0 },
