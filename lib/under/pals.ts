@@ -66,7 +66,7 @@ export function createPals(at:PalsPlace){
  // ---- who gets a body
  const order:Pal[]=[],dist=(e:Pal)=>e.d-(e.want?3:0),nearer=(a:Pal,b:Pal)=>dist(a)-dist(b);
  const choose=(sight:number)=>{const cap=palCap(at.tier(),at.phone,batterySaverOn());order.length=0;for(const e of list)if(e.here&&e.eye<sight+14)order.push(e);order.sort(nearer);for(const e of list)e.want=false;for(let i=0;i<order.length&&i<cap;i++)order[i].want=true;
-  let spare=0;for(const e of list)if(e.body&&!e.want&&(e.unused>KEEP||e.veil>=1&&++spare>1&&e.unused>1))undress(e);if(!making)for(const e of order)if(e.want&&(!e.body||e.stale)&&e.bad<2){void build(e);break;}};
+  /* as many again are kept for a while: with six friends swimming round you on a phone one was made anew every four seconds, the nearest three change so often */let spare=0;for(const e of list)if(e.body&&!e.want&&(e.unused>KEEP||e.veil>=1&&++spare>cap&&e.unused>1))undress(e);if(!making)for(const e of order)if(e.want&&(!e.body||e.stale)&&e.bad<2){void build(e);break;}};
  const box=new T.Frustum(),PV=new T.Matrix4(),ball=new T.Sphere(new T.Vector3(),1.7),bf:BubbleFrame={visible:false,dx:0,dy:0,scale:1,opacity:0},inv=new T.Matrix4(),near:Pal[]=[];
  /** Where a name hangs: over the head, but under the body of whoever floats at the top (over it there is no water); -1..1, its strength in between. */const high=(s:SwimState)=>{const k=Math.max(0,Math.min(1,(-s.y-.95)/.8));return k*k*(3-2*k)*2-1;};
  const pals={root,core,signs,list:list as readonly Pal[],/** Drawings nobody else counts (underWorld.ts weigh: sprites). */get tags(){return tags;},/** Friends whose body is drawn. */get drawn(){return drawn;},
