@@ -474,7 +474,7 @@ export function creatureMaterial(kind:CreatureKind,u:CreatureUniforms,/** a whal
  const own=many?'attribute float aPhase;':'',more=manta?'vCrUp=normal.y;':shark||reef?'':'vCrUnder=normal.y<0.?1.:0.;';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u,{uCore:{value:part==='core'?1:0},uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;uniform float uRun,uCore;uniform vec3 uSf[24];uniform sampler2D uSfBed;'+SEA_VEIL_VERTEX_HEAD+SEA_VERT_HEAD+VERT_HEAD+extra+deep+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:reef?REEF_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+(manta?'\nfloat crSize=1.;\n#ifdef USE_INSTANCING\ncrSize=length(instanceMatrix[0].xyz);\n#endif\n':'')+seaVert('vCrN',manta?'.04*crSize*step(vCrS.x,.5)'/* bodies only: a tail or a fin made thicker was a stick with a cut end */:(reef?'.05':'.16')+'*step(vCrS.x,.5)',many?[150,205]:[170,235],many?'1.':'uCr.y',many?SHADE[kind as 'manta']:'ring')+(many?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':'')).replace('void main() {',crestHead);
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;uniform float uRun,uCore;uniform vec3 uSf[24];uniform sampler2D uSfBed;'+SEA_VEIL_VERTEX_HEAD+SEA_VERT_HEAD+VERT_HEAD+extra+deep+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:reef?REEF_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+(manta?'\nfloat crSize=1.;\n#ifdef USE_INSTANCING\ncrSize=length(instanceMatrix[0].xyz);\n#endif\n':'')+seaVert('vCrN',manta?'.04*crSize*step(vCrS.x,.5)'/* bodies only: a tail or a fin made thicker was a stick with a cut end */:(reef?'.05':'.16')+'*step(vCrS.x,.5)',many?[150,205]:WHALE_HAZE,many?'1.':'uCr.y',many?SHADE[kind as 'manta']:'ring')+(many?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':'')).replace('void main() {',crestHead);
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;uniform float uCore,uSunGlitter;${SEA_LINKS}uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}${deep}\n${spotFn}${many?'':SEA_SURF.m!.SURF_FN.replace(/uWaterTime/g,'uVeilTime')/* what the sea's words call; one clock */}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:reef?REEF_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:reef?`.034,${C('rsFlank')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,many?'.06':shark?'.18':'.07',manta?shadePaint('abs(S.y)*1.05+abs(S.z)*.95'):reef?`if(part>8.5){${FIN_PAINT}}else{${shadePaint('length(vec2(S.y,S.z*(1.+.5*max(-S.y,0.))))')}}`:RING_PAINT,many));
  };
  m.customProgramCacheKey=()=>'sea-creature-3-'+kind;/* the core is mixed like the skin (its alpha is 1): on Apple's chips the blending is part of what is prepared, without it the core had to be prepared anew (70 to 80 ms) just when a whale has come close */if(part==='skin'&&!many)m.depthFunc=T.LessDepth;/* where the core stands (the very same depth) the skin is not drawn */if(part==='ring')m.depthWrite=false;return m;
@@ -522,6 +522,8 @@ export function whaleModel(kind:'whale-shark'|'humpback'){
 }
 const ease=(a:number,b:number,v:number)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
+/** A whale goes into the haze between these distances (m from the camera). In it there is no solid core: further off than this and the whale's own half length it is not even sent to the chip. */
+const WHALE_HAZE=[170,235];
 /** Melting distance (m from the camera): the near mesh is the far one from MELT.to on. */
 export const MELT={from:48,to:70} as const;
 /** The whales' day, in seconds of their own clock. Whale shark: comes up until back and fin are out, cruises there, sinks again.
@@ -532,14 +534,14 @@ export type WhalePose={/** how deep the back lies under the water line (m) */dep
 export function whaleActor(kind:'whale-shark'|'humpback',seed:number,mesh:T.Mesh,mean:number,bob:number){
  const u=creatureUniforms(),material=creatureMaterial(kind,u),model=whaleModel(kind),hump=kind==='humpback',day=hump?HUMP_DAY.length:SHARK_DAY.length;
  const pose:WhalePose={depth:mean,yaw:0,pitch:0,roll:0,splash:false,blow:false};
- let t=(seed*.618%1)*day,clock=seed*7.3,age=99,first=true,wasUp=false,turn=0,depth=mean,seen=0;
+ let t=(seed*.618%1)*day,clock=seed*7.3,age=99,first=true,wasUp=false,turn=0,depth=mean,seen=0,close=true;
  const ring=creatureMaterial(kind,u,'ring'),solid=creatureMaterial(kind,u,'core'),core=new T.Mesh(model.near,[solid]);core.name='swim-sea-core';/* prepared with the whale (warmTrim.ts), and not a name the swell looks for (seaSwell.ts quiet) */core.renderOrder=.38;/* before the sea (seaSwell.ts .39, ocean .4): the chip need not work out the sea behind it */core.matrixAutoUpdate=false;core.visible=false;core.raycast=()=>{};/* only a drawing: a tap is for the whale's own mesh */mesh.add(core);
  mesh.geometry=model.near;mesh.material=[material,ring];const mist=hump?blowMist():null;if(mist)mesh.add(mist.mesh);
  // the camera's distance is known when it is drawn: the melt follows it at once, the exchange a frame later (they look the same then)
- mesh.onBeforeRender=core.onBeforeRender=(_r,_s,camera)=>{const e=camera.matrixWorld.elements,m=mesh.matrixWorld.elements,d=Math.hypot(e[12]-m[12],e[13]-m[13],e[14]-m[14]),weak=effectiveTier()>1;u.uCr.value.w=weak?1:clamp((d-MELT.from)/(MELT.to-MELT.from),0,1);const g=weak||d>MELT.to+1?model.far:model.near;if(mesh.geometry!==g)mesh.geometry=core.geometry=g;};
+ mesh.onBeforeRender=core.onBeforeRender=(_r,_s,camera)=>{const e=camera.matrixWorld.elements,m=mesh.matrixWorld.elements,d=Math.hypot(e[12]-m[12],e[13]-m[13],e[14]-m[14]),weak=effectiveTier()>1;close=d<WHALE_HAZE[0]+12;u.uCr.value.w=weak?1:clamp((d-MELT.from)/(MELT.to-MELT.from),0,1);const g=weak||d>MELT.to+1?model.far:model.near;if(mesh.geometry!==g)mesh.geometry=core.geometry=g;};
  return {pose,uniforms:u,material,model,
   /** Comes out of the haze and goes back into it in two and a half seconds (openSeaLife.ts lets only the nearest few show). false = nothing left to draw. */
-  show(on:boolean,dt:number){seen=clamp(seen+(on?dt:-dt)/2.5,0,1);u.uCr.value.y=ease(0,1,seen);core.visible=seen>=1;return seen>0||on;},
+  show(on:boolean,dt:number){seen=clamp(seen+(on?dt:-dt)/2.5,0,1);u.uCr.value.y=ease(0,1,seen);core.visible=seen>=1&&close;return seen>0||on;},
   /** the day's clock (tests, the lab) */get t(){return t;},set t(v:number){t=v;first=true;},
   /** dt 0 = just stand there. rise: 0 .. 1 how far it has come up under a rider. yaw: where its way leads; held: a rider or the swim back owns the pose. */
   step(dt:number,yaw:number,speed:number,boost:number,rise:number,held:boolean){
