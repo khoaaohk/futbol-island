@@ -294,7 +294,7 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
   let drawnCb: ((id: MemberId, p: RemotePose) => void) | null = null, drawnHid: ReadonlySet<number> = hiddenFriends();
   let drawnWorld = false;
   // One sample adapter (no closure per frame): stadium seats first, then Island Line riders (drawn seated in their moving seat).
-  const adaptFriend = (id: MemberId, p: RemotePose) => { if (clearSea.k && p.zone === Zone.Sea && (memoPoses().get(id)?.[1] ?? 0) < SEA_DEEP_Y) p.fade *= 1 - clearSea.k; seatFriend(id, p); const code = p.train ?? -1; if (code >= 0) { const r = ctx.trainSeat?.(id, code, p) ?? 0; if (r === 1) { p.seated = true; p.fade = 1; } else if (r === 2 || r === 3) { p.seated = false; p.fade = 1; } else p.train = -1; p.roof = r === 3; } else p.roof = false; };
+  const adaptFriend = (id: MemberId, p: RemotePose) => { seatFriend(id, p); if (clearSea.k && p.zone === Zone.Sea && (memoPoses().get(id)?.[1] ?? 0) < SEA_DEEP_Y) p.fade *= 1 - clearSea.k; const code = p.train ?? -1; if (code >= 0) { const r = ctx.trainSeat?.(id, code, p) ?? 0; if (r === 1) { p.seated = true; p.fade = 1; } else if (r === 2 || r === 3) { p.seated = false; p.fade = 1; } else p.train = -1; p.roof = r === 3; } else p.roof = false; };
   const eachDrawnOne = (p: RemotePose, id: MemberId) => { if (drawnCb && p.zone !== Zone.Indoors && !drawnHid.has(id) && !(drawnWorld && isHiddenStranger(id))) drawnCb(id, p); };
 
   return {

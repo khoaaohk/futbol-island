@@ -2,7 +2,7 @@
  *  Nothing goes out to a network. node scripts/under/friends-lab.cjs */
 import * as T from 'three';
 import {RoomCore} from '../../multiplayer/relay/src/roomCore';
-import {Mode,Zone,type Look,type PoseBody} from '../../multiplayer/protocol';
+import {Mode,PoseFlag,Zone,type Look,type PoseBody} from '../../multiplayer/protocol';
 import {createPartyConnection,type PartyConnection} from '../../lib/multiplayer/connection';
 import {partyConnection,partyLook} from '../../lib/multiplayer/roomParty';
 import {createDeepSkin} from '../../lib/under/deepLight';
@@ -29,10 +29,10 @@ const room=new RoomCore({code:'K7MQ4R',createdAt:Date.now(),clock:{now:()=>Date.
 class Sock{readyState=0;onopen:(()=>void)|null=null;onmessage:((e:{data:string})=>void)|null=null;onclose:(()=>void)|null=null;onerror=null;e:Wire={send:d=>this.onmessage?.({data:d}),close:()=>{this.readyState=3;this.onclose?.();}};
  constructor(){void Promise.resolve().then(()=>{this.readyState=1;room.connect(this.e);this.onopen?.();});}send(d:string){room.message(this.e,d);}close(){this.readyState=3;}}
 (window as unknown as {WebSocket:unknown}).WebSocket=Sock;
-type One={conn:PartyConnection;swim:ReturnType<typeof createSwim>;thumb:{x:number;y:number;hold:boolean;rise:number};flags:number;due:number;/** Carried (m/s along their heading). */ride:number;land:boolean};
+type One={conn:PartyConnection;swim:ReturnType<typeof createSwim>;thumb:{x:number;y:number;hold:boolean;rise:number};flags:number;due:number;/** Carried (m/s along their heading). */ride:number;land:boolean;/** The relay knows where they are: the first report says so itself, as the island's does. */known?:boolean};
 const one=(conn:PartyConnection,at:{x:number;y:number;z:number;yaw?:number}):One=>{const swim=createSwim(place,{x:at.x,z:at.z,yaw:at.yaw??0} as Parameters<typeof createSwim>[1],()=>{});Object.assign(swim.state,{y:at.y,atTop:at.y>-.3,under:at.y>-.3?0:1});return{conn,swim,thumb:{x:0,y:0,hold:false,rise:0},flags:0,due:0,ride:0,land:false};};
 const all=new Map<string,One>(),me=one(partyConnection(),{x:0,y:-6,z:0});
-const send=(o:One)=>{const s=o.swim.state,v=o.ride||Math.hypot(s.vx,s.vy,s.vz);o.conn.sendPose([Math.round((s.x+ORIGIN.x)*10),Math.round((-1.43+Math.min(0,s.y))*10),Math.round((s.z+ORIGIN.z)*10),Math.round(s.yaw/Math.PI*128)&255,Math.min(120,Math.round(v*4)),o.land?Mode.Walk:s.y<-.5?Mode.Dive:Mode.Swim,o.land?Zone.Main:Zone.Sea,o.flags] as unknown as PoseBody,clock.ms);};
+const send=(o:One)=>{const s=o.swim.state,v=o.ride||Math.hypot(s.vx,s.vy,s.vz);o.conn.sendPose([Math.round((s.x+ORIGIN.x)*10),Math.round((-1.43+Math.min(0,s.y))*10),Math.round((s.z+ORIGIN.z)*10),Math.round(s.yaw/Math.PI*128)&255,Math.min(120,Math.round(v*4)),o.land?Mode.Walk:s.y<-.5?Mode.Dive:Mode.Swim,o.land?Zone.Main:Zone.Sea,o.flags|(o.known?0:PoseFlag.Warp)] as unknown as PoseBody,clock.ms);o.known||=o.conn.status==='live';};
 const own=createDiver(),skin=createDeepSkin(own.root,{...U,uKey:U.uSkinKey});skin.put();scene.add(own.root);own.gear(1);
 const run=<Q,>(w:Generator<void,Q>):Q=>{let r=w.next();while(!r.done)r=w.next();return r.value;};
 let pals:ReturnType<typeof createPals>|null=null,beat=0,spent=0,frames=0;
