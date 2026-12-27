@@ -397,10 +397,10 @@ float back=2.2-x,v=abs(d-.2-.26*back),life=vCrP.y*(.86*exp(-d*4.2)+.30*exp(-d*.9
 float f=smoothstep(1.-life,1.24-life,F.r*.94+.06*F.g)*smoothstep(.02,.45,life),w=sin(d*7.5-t*2.3+1.3*sin(x*.9+.4*t)),q=vCrS.y*exp(-d*1.15)*smoothstep(3.3,2.,d)*(.55+.45*sin(x*1.3+t*.5));
 vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w)),mix(uSf[18],uSf[7],smoothstep(.10,.75,F.b)),f);float A=max(f*.78,w*w*q*.26)*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(c,A);`;
 /** finWater: P = metres before (+) and behind the fin, how far it stands out (0 .. 1), metres aside. */
-const FIN_PAINT=`float x=vCrP.x,z=abs(vCrP.z),back=max(-x,0.),t=uCr.x,d=length(vec2(max(abs(x)-.22,0.),z));vec4 F=texture2D(uSeaFoam,p*.9+vec2(.02,-.03)*t);
-float life=vCrP.y*(.95*exp(-d*8.)+(.85*smoothstep(.05+.035*back,0.,abs(z-.04-.24*back))*exp(-back*.75)+.35*exp(-z*9.-back*.9))*smoothstep(.05,.4,back)*smoothstep(3.8,2.9,back));life*=.7+.3*sin(x*5.+2.*sin(x*2.3-t*1.3));
-float f=smoothstep(1.-life,1.24-life,F.r*.94+.06*F.g)*smoothstep(.02,.4,life),w=sin(d*15.-t*4.),q=vCrP.y*exp(-d*2.2)*smoothstep(.7,.3,d);
-vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w)),mix(uSf[18],uSf[7],smoothstep(.10,.75,F.b)),f);float A=max(f*.8,w*w*q*.22)*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(c,A);`;
+const FIN_PAINT=`float x=vCrP.x,z=abs(vCrP.z),back=max(-x,0.),t=uCr.x,d=length(vec2(max(abs(x)-.22,0.),z)),arm=.05+.25*back,out1=abs(z-arm),end=smoothstep(3.8,2.4,back)*smoothstep(.05,.45,back);vec4 F=texture2D(uSeaFoam,p*.9+vec2(.02,-.03)*t);
+float life=vCrP.y*(.95*exp(-d*8.)+(.95*smoothstep(.09+.05*back,0.,out1)*exp(-back*.5)+.4*exp(-z*8.-back*.8))*end);life*=.78+.22*sin(x*5.+2.*sin(x*2.3-t*1.3));
+float f=smoothstep(1.-life,1.24-life,F.r*.94+.06*F.g)*smoothstep(.02,.4,life),w=sin((back+z*z*1.4)*13.+t*1.5),q=vCrP.y*end*exp(-back*.7)*smoothstep(arm+.12,arm-.12,z),l1=vCrP.y*end*exp(-back*.55)*smoothstep(.10+.05*back,0.,out1);
+vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w)),mix(uSf[18],uSf[7],smoothstep(.10,.75,F.b)),max(f,l1*.5));float A=max(f*.8,max(w*w*q*.20,l1*.26))*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(c,A);`;
 /** A school's shadow on the ground: soft at its rim, softer the higher they swim. */
 const shadePaint=(far:string)=>`${throughSea().replace('vec3 kD','vec3 col=vec3(0.),n=vec3(0.,1.,0.);float skin=0.;vec3 kD')}float A=vCrP.x*.52*smoothstep(.05,.45,V.y)*smoothstep(1.,.1,${far})*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(low*vec3(.10,.30,.42),A);`;
 /** Marks, light, water, foam; the picture's own colours, after the tone mapping (as the sea's). */
