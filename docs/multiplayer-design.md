@@ -793,6 +793,9 @@ A drawing job only: the wire, the relay and its bounds are as they were.
   phone 3 / 2 / 1, wide 5 / 3 / 1 by the sea's own load steps, none with the Battery saver; whoever is over it keeps the name (25 m, eight at most, as on land).
 - **How**: the island's own figure in their look and kit, with the mask and fins of our own diver, in one mesh and one draw (`palSkin.ts`); the pose is our own
   diver's (`diver.ts`), fed by `palSwim.ts`, which follows the few reports a second on a damped spring and works out tilt, effort and the stretched-out glide from the way.
+- **Where they are now, not where they were**: smoothed reports are half a second old. That was 2 m behind a swimmer, 7 behind a manta and 13 in the Current: two who
+  rode it side by side were out of each other's picture. They are carried on by three quarters of it the way they face, kept out of the ground, and in the Current,
+  whose way is known (`currentLine.ts`), by all of it. Measured on the real relay room: .3 m off on average for a swimmer, 1.4 m at most along the Current at 24 m/s.
 - **The ride is not on the wire.** `Mode` knows Swim and Dive, no manta, submarine or Sailfish. Whoever is faster than a swimmer (5.6 m/s) is drawn stretched out
   with a string of bubbles. Showing the ride needs one new value from the sender, agreed like `Cap.Sea`: not done.
 - **Emotes** that arrive are shown (bubble, wave, high five, cheer). Below there is no button that sends one: the wheel belongs to the island and the rooms.

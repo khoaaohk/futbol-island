@@ -22,18 +22,19 @@ import type {createMotes} from './motes';
 import {palMaterial,palSteps} from './palSkin';
 import {CARRIED,palStep,palSwim,type PalSwim} from './palSwim';
 import {ORIGIN} from './stretch';
-import type {SwimState} from './swim';
+import {SWIM,type SwimState} from './swim';
 import type {waterUniforms} from './water';
 /** Bodies at once, nearest first, by how hard the sea is on this device (its `tier`); the others keep their name. Battery saver: names only, as on land. */
 export const PAL_CAP={phone:[3,2,1],desk:[5,3,1]} as const;
 export const palCap=(tier:number,phone:boolean,saver:boolean)=>saver?0:PAL_CAP[phone?'phone':'desk'][Math.max(0,Math.min(2,tier))];
 /** As on land: names to 25 m from you, eight at most; status lines to 70 m. Written on the glass as large as through the island's lens (40 degrees). */
 export const TAG={range:25,most:8,status:70,land:Math.tan(20*Math.PI/180)} as const;
+/** How late the island's smoothing shows somebody who reports four times a second, as every diver does (s; multiplayer/interp.ts: one interval, the relay's step and a little). */const LATE=.32;
 /** The simpler body from here on (m), and back; a friend who hides behind the edge of your sight; bubbles you can still make out. */
 const FAR=8.5,NEAR=7,BREATH=35,/** Appear, go (s). */IN=.7,OUT=.5,/** A body nobody needs is kept so long (s). */KEEP=20;
 type Body={d:Diver;row:Float32Array;sync():void;mesh:T.Mesh;torso:T.Object3D;m:ReturnType<typeof palMaterial>;deep:ReturnType<typeof createDeepSkin>;key:string;far:boolean};
 type Pal={id:MemberId;look:Look;lookKey:string;kit:Kit|null;name:string;hex:string;/** Still in the party. */known:boolean;/** In the sea now, and not hidden. */here:boolean;o:PalSwim;veil:number;shown:number;/** From you, from the lens (m). */d:number;eye:number;want:boolean;body:Body|null;making:boolean;stale:boolean;unused:number;/** Times their body could not be made. */bad:number;tag:T.Sprite|null;status:T.Sprite|null;bubble:T.Sprite|null;line:string;pr:string;act:number;em:number;age:number;greeted:number;breath:number;trail:number;owed:number;lx:number;ly:number;lz:number};
-export type PalsPlace={scene:T.Scene;U:ReturnType<typeof waterUniforms>;camera:T.PerspectiveCamera;/** You. */S:SwimState;motes:Pick<ReturnType<typeof createMotes>,'puff'>;phone:boolean;reduced:boolean;tier():number;/** The Current's wall is all round you. */sealed():boolean;/** A step a picture. */steps<R>(w:Generator<void,R>,name:string):R|Promise<R>;/** Something new hangs in the scene: its program is built beside the game. */added():Promise<void>|void};
+export type PalsPlace={scene:T.Scene;U:ReturnType<typeof waterUniforms>;camera:T.PerspectiveCamera;/** You. */S:SwimState;motes:Pick<ReturnType<typeof createMotes>,'puff'>;phone:boolean;reduced:boolean;tier():number;/** The Current's wall is all round you. */sealed():boolean;/** y of the ground, and out of the rocks near you (writes p). */floor(x:number,z:number):number;push(p:{x:number;y:number;z:number},r:number):void;/** A step a picture. */steps<R>(w:Generator<void,R>,name:string):R|Promise<R>;/** Something new hangs in the scene: its program is built beside the game. */added():Promise<void>|void};
 export function createPals(at:PalsPlace){
  const {U,S,camera}=at,root=new T.Group();root.name='pals';at.scene.add(root);
  const by=new Map<MemberId,Pal>(),list:Pal[]=[],gone=new Set<MemberId>(),shapes=new Map<string,T.BufferGeometry>(),scratch=[0,0,0,0,0,0,0,0] as unknown as PoseBody;let muted:ReadonlySet<MemberId>=new Set(),lag=0,next=0,making=false,dead=false,drawn=0,tags=0,beat=0;
@@ -60,6 +61,7 @@ export function createPals(at:PalsPlace){
   dispose(){for(const e of list.slice())drop(e);root.removeFromParent();blank.dispose();for(const s of signs)(s.material as T.SpriteMaterial).dispose();for(const g of shapes.values())g.dispose();shapes.clear();}};
  const core=createFriendCore({scene:at.scene,phone:at.phone,layer:()=>layer,admit(id,b){if(b[6]!==Zone.Sea||roomOf(b)>=0){gone.add(id);return null;}if(gone.delete(id))core.interp.drop(id);/* they were on land in between */for(let k=0;k<8;k++)scratch[k]=b[k];/* a copy: the tail of the pose is made for the island's swimmer at the top */return scratch;}});
  /* who was down here before this was loaded: from what the page remembers, as a room does */for(const [id,b] of memoPoses())if(id!==core.you&&core.ids.includes(id)){if(b[6]!==Zone.Sea)gone.add(id);else if(seedable(b as PoseBody))core.interp.push(id,b.slice() as PoseBody,performance.now());}
+ const keep=(p:{x:number;y:number;z:number})=>{p.y=Math.max(p.y,at.floor(p.x,p.z)+SWIM.floorGap);at.push(p,.4);};
  // ---- who gets a body
  const order:Pal[]=[],dist=(e:Pal)=>e.d-(e.want?3:0),nearer=(a:Pal,b:Pal)=>dist(a)-dist(b);
  const choose=(sight:number)=>{const cap=palCap(at.tier(),at.phone,batterySaverOn());order.length=0;for(const e of list)if(e.here&&e.eye<sight+14)order.push(e);order.sort(nearer);for(const e of list)e.want=false;for(let i=0;i<order.length&&i<cap;i++)order[i].want=true;
@@ -71,7 +73,7 @@ export function createPals(at:PalsPlace){
   frame(dt:number,t:number){drawn=tags=0;if(!list.length)return;const now=performance.now(),sight=U.uSight.value,c=camera.position,hidden=hiddenFriends(),party=core.live&&core.conn.kind!=='world',sealed=at.sealed();core.sample(now);
    PV.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);box.setFromProjectionMatrix(PV);const wide=Math.tan(camera.fov*Math.PI/360)/TAG.land;near.length=0;let trailing:Pal|null=null;
    for(let i=list.length-1;i>=0;i--){const e=list[i],s=e.o.s,p=party&&e.known?core.poses.get(e.id):undefined,pr=p?presenceOf(p.mode,p.zone,p.flags??0):'';let came=1;
-    e.here=!!p&&p.zone===Zone.Sea&&!gone.has(e.id)&&!hidden.has(e.id);if(e.here){came=p!.fade;if(palStep(e.o,p!,dt))e.veil=1;/* somewhere else at once: they come out of the haze there */const act=p!.activity??0;if(pr!==e.pr||act!==e.act){e.pr=pr;e.act=act;e.line=pr==='active'?'':presenceIconAt(pr as 'busy',act,p!.x,p!.z)+' '+presenceTextAt(pr as 'busy',act,p!.x,p!.z);}}else{s.time+=dt;s.effort*=Math.exp(-3*dt);}
+    e.here=!!p&&p.zone===Zone.Sea&&!gone.has(e.id)&&!hidden.has(e.id);if(e.here){came=p!.fade;if(palStep(e.o,p!,dt,Math.max(LATE,lag),keep))e.veil=1;/* somewhere else at once: they come out of the haze there */const act=p!.activity??0;if(pr!==e.pr||act!==e.act){e.pr=pr;e.act=act;e.line=pr==='active'?'':presenceIconAt(pr as 'busy',act,p!.x,p!.z)+' '+presenceTextAt(pr as 'busy',act,p!.x,p!.z);}}else{s.time+=dt;s.effort*=Math.exp(-3*dt);}
     e.d=Math.hypot(s.x-S.x,s.y-S.y,s.z-S.z);e.eye=Math.hypot(s.x-c.x,s.y-c.y,s.z-c.z);
     const see=e.here&&e.eye<sight+2&&(!sealed||offStream(s.x+ORIGIN.x,s.z+ORIGIN.z)<5.5),to=see&&e.want&&e.body&&!e.stale?1-came:1;e.veil=Math.max(e.here?1-came:0,e.veil+Math.max(-dt/IN,Math.min(dt/OUT,to-e.veil)));
     ball.center.set(s.x,s.y,s.z);const view=box.intersectsSphere(ball),b=e.body;e.unused=e.want?0:e.unused+dt;
@@ -89,7 +91,7 @@ export function createPals(at:PalsPlace){
     const line=e.pr!=='active'&&!!e.line&&e.d<TAG.status;if(line){if(!e.status){e.status=sprite('pal-status',{depthTest:false,sizeAttenuation:false});e.status.renderOrder=4;}const m=e.status.material as T.SpriteMaterial,map=statusTexture(e.line);if(m.map!==map){m.map=map;m.needsUpdate=true;}const k=.21*wide;e.status.scale.set(k,k*.2,1);e.status.position.set(s.x,s.y+up+Math.sign(up)*(.05*e.eye*wide*TAG.land*2+.06),s.z);m.opacity=e.shown;tags++;}if(e.status)e.status.visible=line;
     let pop=false;if(e.em>=0&&e.age>=0&&e.d<TAG.status){const f=cycleFrame(e.age,emoteSeconds(e.em),at.reduced,bf);if(f.visible){pop=true;const b=e.bubble??=sprite('pal-emote'),m=b.material as T.SpriteMaterial,map=iconTexture(e.em);if(m.map!==map){m.map=map;m.needsUpdate=true;}b.position.set(s.x+f.dx,s.y+(q>0?1.85+f.dy:-1.7+f.dy*.4),s.z);b.scale.setScalar(.6*f.scale);m.opacity=f.opacity*e.shown;tags++;}}if(e.bubble)e.bubble.visible=pop;}
    if(beat++%12===0)choose(sight);},
-  /** You swim at the top and may dive here: their bodies are made meanwhile, in the island's pictures. */near(){const party=core.live&&core.conn.kind!=='world',hidden=hiddenFriends();core.sample(performance.now());for(const e of list){const p=party&&e.known?core.poses.get(e.id):undefined;if(e.here=!!p&&p.zone===Zone.Sea&&!gone.has(e.id)&&!hidden.has(e.id)){palStep(e.o,p!,0);e.d=e.eye=Math.hypot(e.o.s.x-S.x,e.o.s.y-S.y,e.o.s.z-S.z);}}choose(U.uSight.value);},
+  /** You swim at the top and may dive here: their bodies are made meanwhile, in the island's pictures. */near(){const party=core.live&&core.conn.kind!=='world',hidden=hiddenFriends();core.sample(performance.now());for(const e of list){const p=party&&e.known?core.poses.get(e.id):undefined;if(e.here=!!p&&p.zone===Zone.Sea&&!gone.has(e.id)&&!hidden.has(e.id)){palStep(e.o,p!,0,Math.max(LATE,lag),keep);e.d=e.eye=Math.hypot(e.o.s.x-S.x,e.o.s.y-S.y,e.o.s.z-S.z);}}choose(U.uSight.value);},
   dispose(){if(dead)return;dead=true;core.dispose();}};
  return pals;}
 export type Pals=ReturnType<typeof createPals>;
