@@ -3,6 +3,7 @@ import {useEffect,useRef,useState,useSyncExternalStore,type PointerEvent} from '
 import {DoneButton} from '../DoneButton';
 import type {RideHost} from '@/lib/surf/rideHost';
 import {points} from '@/lib/surf/rideCoach';
+import {paintRing} from './ringPicture';
 import styles from './SurfHud.module.css';
 /**
  * The surf ride's controls (Dec 23 2026). One thumb: before the ride a finger ANYWHERE paddles (hold) and stands you up (let go); on the
@@ -35,7 +36,8 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
    if(t.closest('[data-surf-button]')){state.finger=e.changedTouches[0].identifier;hold();}};
   const gone=(e:TouchEvent)=>{if(state.finger===null)return;for(const f of Array.from(e.touches))if(f.identifier===state.finger)return;state.finger=null;hold();};
   el.addEventListener('touchstart',keep,{passive:false});addEventListener('touchend',gone,true);addEventListener('touchcancel',gone,true);return()=>{el.removeEventListener('touchstart',keep);removeEventListener('touchend',gone,true);removeEventListener('touchcancel',gone,true);};},[]);// eslint-disable-line react-hooks/exhaustive-deps
- useEffect(()=>{const at={x:0,y:0,k:1,now:false};let was='',seen=-1,named=-1,off=0,gone=0,shown='',held=0,count=0,drawn=-1,beat=0;const still=matchMedia('(prefers-reduced-motion: reduce)');
+ useEffect(()=>{const c=ring.current?.querySelectorAll('canvas');(['closing','closingNow','still','now'] as const).forEach((k,i)=>paintRing(c?.[i]??null,k,devicePixelRatio));},[]);
+ useEffect(()=>{const at={x:0,y:0,k:1,now:false};let was='',seen=-1,named=-1,off=0,gone=0,shown='',held=0,count=0,drawn=-1,beat=0,ringed='';const still=matchMedia('(prefers-reduced-motion: reduce)');
   const slam=(e:Element,wait:number)=>{if(!still.matches)e.animate?.([{transform:'scale(.3) rotate(-14deg)',opacity:0},{transform:'scale(1.28) rotate(-1deg)',opacity:1,offset:.5},{transform:'scale(.94) rotate(-5deg)',offset:.75},{transform:'rotate(-3deg)',opacity:1}],{duration:300,delay:wait,easing:'ease-out',fill:'backwards'});};
   const pop=()=>{held=0;if(!still.matches)score.current?.animate?.([{transform:'rotate(-3deg)'},{transform:'scale(1.42) rotate(2deg)',offset:.35},{transform:'scale(.94) rotate(-5deg)',offset:.7},{transform:'rotate(-3deg)'}],{duration:340,easing:'ease-out'});};
   /** A copy of the points flies up into the total, which then pops. */
@@ -52,7 +54,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
      slam(e.firstElementChild!,0);slam(e.lastElementChild!,110);}}
     if(off&&(S.time>off||S.phase==='fall'||S.phase==='sit')){off=0;if(held)fly(e.lastElementChild!.firstElementChild);e.style.opacity='0';}}
    if(say.current)say.current.dataset.under=S.phase==='fall'||S.phase==='back'?'yes':'';if(say.current)say.current.dataset.air=S.phase==='air'?'yes':'';if(say.current)say.current.style.opacity=off||gone||held?'0':'1';// one message at a time
-   const r=ring.current;if(r){const on=ride.ring(at);r.style.opacity=on?'1':'0';if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;r.style.setProperty('--k',(1+1.9*at.k).toFixed(3));r.dataset.now=at.now?'':'no';}}
+   const r=ring.current;if(r){const on=ride.ring(at),is=on?at.now?'now':'yes':'';if(is!==ringed){ringed=is;r.dataset.on=is;}if(on){r.style.transform=`translate(${(at.x*100).toFixed(2)}vw,${(at.y*100).toFixed(2)}dvh)`;(r.firstElementChild as HTMLElement).style.transform=`scale(${(1+1.9*at.k).toFixed(3)})`;}}
    // the total counts up; what a trick won joins it when its points have flown up there
    if(score.current){const e=score.current,want=Math.max(0,S.score-held);if(S.score<=0){count=0;held=0;}else if(want<count)count=want;else count+=Math.max(0,want-count)*Math.min(1,.16);if(want-count<1)count=want;
     if(count!==drawn&&(++beat%3===0||count===want)){drawn=count;const now=count>0?points(Math.round(count)):'';if(now!==shown){shown=now;e.textContent=now;e.style.opacity=now?'1':'0';}}}
@@ -71,7 +73,7 @@ export default function SurfHud({ride,onDone}:{ride:RideHost;/** Return false wh
   <div data-surf-hold="" className={styles.surface} role="application" aria-label="Surfing. Hold to paddle, let go to stand up, then slide to steer" data-surf-surface=""
    onPointerDown={e=>{if(e.button!==0||state.thumb!==null)return;ride.skip();state.thumb=e.pointerId;state.ox=state.px=e.clientX;state.oy=state.py=e.clientY;state.fresh=!before();try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* a made-up pointer */}hold();}}
    onPointerMove={e=>{if(e.pointerId===state.thumb)steer(e);}} onPointerUp={lift} onPointerCancel={lift} onContextMenu={e=>e.preventDefault()}/>
-  <div ref={ring} className={styles.ring} aria-hidden="true" data-surf-ring=""><i/><b/></div>
+  <div ref={ring} className={styles.ring} aria-hidden="true" data-surf-ring=""><i><canvas/><canvas/></i><b><canvas/><canvas/></b></div>
   <div ref={knob} className={styles.stick} aria-hidden="true"><i/><b/></div>
   <div ref={foam} className={styles.foam} aria-hidden="true"/>
   <header className={styles.top}>
