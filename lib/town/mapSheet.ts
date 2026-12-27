@@ -60,14 +60,16 @@ export const QUIET_LINE=11,twoLines=(n:string,most=15):string[]=>{const m=n.leng
 type Box=readonly number[];
 /** Where the sheet lies when it opens: as wished, or the nearest place to that where the buttons, which lie on the map, cover no sign (a sign cannot step aside as a name does). All in screen
  *  points: `want` = which point of the sheet stands in the window's corner; `w`, `h` = the window, `max` = how far the sheet can go; `keep` = you, and what else has to stay in the picture: a quarter
- *  of the window from its edges, or as near to them as wished; `signs` = left, top, right, bottom on the sheet and how many points of way it is worth not to cover one; `holes` = the buttons. */
-export function clearOf(want:readonly [number,number],o:{w:number;h:number;max:readonly [number,number];keep:readonly (readonly [number,number])[];signs:readonly Box[];holes:readonly Box[]},far=170,step=10):readonly [number,number]{
+ *  of the window from its edges, or as near to them as wished; `signs` = left, top, right, bottom on the sheet and how many points of way it is worth not to cover one; `holes` = the buttons;
+ *  `show` = of these at least one stands whole and free in the picture if it can be done: the quiet marks with their names, for whoever opens the map has to see that there is another world. */
+export function clearOf(want:readonly [number,number],o:{w:number;h:number;max:readonly [number,number];keep:readonly (readonly [number,number])[];signs:readonly Box[];holes:readonly Box[];show:readonly Box[]},far=170,step=10):readonly [number,number]{
  const n=far/step,row=2*n+1,cost=new Float32Array(row*row),room=(q:readonly [number,number],x:number,y:number)=>Math.min(q[0]-x,o.w-q[0]+x,q[1]-y,o.h-q[1]+y),least=o.keep.map(q=>Math.min(o.w/4,o.h/4,room(q,want[0],want[1])));
  /* from each sign and button to the positions at which they meet; it costs more the more of the sign is covered: half of one reads as a fault, a sliver does not */
  for(const s of o.signs)for(const h of o.holes){const X=s[0]-h[2]-want[0],Y=s[1]-h[3]-want[1],W=s[2]-s[0]+h[2]-h[0],H=s[3]-s[1]+h[3]-h[1],area=(s[2]-s[0])*(s[3]-s[1]);
   for(let i=Math.max(-n,Math.floor(X/step)+1);i<=n&&i*step<X+W;i++)for(let j=Math.max(-n,Math.floor(Y/step)+1);j<=n&&j*step<Y+H;j++){const a=i*step-X,b=j*step-Y,part=Math.min(a,W-a,s[2]-s[0],h[2]-h[0])*Math.min(b,H-b,s[3]-s[1],h[3]-h[1])/area;cost[(i+n)*row+j+n]+=s[4]*(.8+1.2*Math.min(1,part*2));}}
- let best=want,low=cost[n*row+n];
- for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++){const d=Math.hypot(i,j)*step,x=want[0]+i*step,y=want[1]+j*step,c=cost[(i+n)*row+j+n]+d;if(c>=low||d>far||x<0||y<0||x>o.max[0]||y>o.max[1]||o.keep.some((q,k)=>room(q,x,y)<least[k]))continue;low=c;best=[x,y];}
+ const none=(x:number,y:number)=>o.show.some(s=>s[0]>=x&&s[1]>=y&&s[2]<=x+o.w&&s[3]<=y+o.h&&!o.holes.some(h=>s[0]-x<h[2]&&s[2]-x>h[0]&&s[1]-y<h[3]&&s[3]-y>h[1]))?0:90;
+ let best=want,low=cost[n*row+n]+none(want[0],want[1]);
+ for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++){const d=Math.hypot(i,j)*step,x=want[0]+i*step,y=want[1]+j*step,c=cost[(i+n)*row+j+n]+d;if(c>=low||d>far||x<0||y<0||x>o.max[0]||y>o.max[1]||o.keep.some((q,k)=>room(q,x,y)<least[k]))continue;const m=c+none(x,y);if(m<low){low=m;best=[x,y];}}
  return best;}
 type Pt={x:number;z:number};
 /** Turning the sheet over. `at` = the middle of the window you came from (it stays the middle); while the sea's map lies under the island's, `you` = where you swim and
