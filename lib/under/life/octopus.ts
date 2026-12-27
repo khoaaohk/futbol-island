@@ -1,6 +1,7 @@
 /** A reef octopus: eight arms that feel their way over the sand, skin that changes colour in a wave from mantle to arm tips, slit eyes; too close and it flashes pale and jets away, mantle first, arms trailing, then sinks like an open umbrella.
  *  A ball it catches with its front arms, has a look at you and throws it back (toss.ts).
  *  Football idea: change your look to lose your marker; and leave before the tackle comes. */
+import type {Swims} from './body';
 import {ball,both,build,clamp,col,ease,hash,herd,lifeMaterial,spread,wrap,through,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
 import {escape} from './act';
 import {TOSS} from './toss';
@@ -47,9 +48,11 @@ if(part>1.5&&part<2.5){// a gold eye with a lying slit
   a=mix(a,mix(mix(dk,pl,.75),vec3(.90,.66,.56),.45),under);float sz=max(.010,r*.62);vec2 g=vec2(fract(S.y/sz+step(0.,x)*.5)-.5,(abs(x)-.48)*1.15);float l=length(g);float px=fwidth(S.y)/sz;a=mix(a,mix(vec3(.45,.20,.18),vec3(1.,.93,.86),smoothstep(.16,.24,l)),smoothstep(.42,.34,l)*under*(1.-smoothstep(.4,1.,px)));ao=mix(1.,.8,under);}
  if(part>5.5){a=mix(a,mix(dk,pl,.25),.5);if(!gl_FrontFacing)a=mix(mix(dk,pl,.6),vec3(.80,.52,.45),.4);}
 }`;
+/** It goes any way on its arms and by its breath, mantle first (body.ts). */
+const OCTO_SWIMS:Swims={cruise:.5,push:12,brake:5,turn:5,quick:5,climb:0,nod:2,lean:0,most:.1,hover:7,hold:6,bend:0,beat:12};
 export function createOctopus(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-6,0],R=o.range??4,size=o.scale??1.5,floor=o.floor??(()=>at[1]),seed=o.seed??1;
- const h=herd({name:'octopus',firm:true,floor:o.floor,built:once('octopus',octopusModel),material:lifeMaterial(o.U,{name:'octopus',pose:POSE,paint:PAINT,step:.004,side:2}),n,U:o.U,tier,r:.8*size,from:7,to:11,see:40});
+ const h=herd({name:'octopus',firm:true,floor:o.floor,built:once('octopus',octopusModel),material:lifeMaterial(o.U,{name:'octopus',pose:POSE,paint:PAINT,step:.004,side:2}),n,U:o.U,tier,r:.8*size,from:7,to:11,see:40,swim:{...OCTO_SWIMS,rocks:o.rocks,wide:.36*size,low:-.03}});
  const all=Array.from({length:n},(_,i)=>{const x=at[0]+(hash(seed+i*5)-.5)*R,z=at[2]+(hash(seed+i*5+2)-.5)*R;return {x,z,y:floor(x,z),yaw:hash(seed+i)*6.28,step:0,go:0,jet:0,run:-1,puff:0,air:0,vx:0,vy:0,vz:0,tx:x,tz:z,wait:2,from:i%4,to:i%4,ch:1,next:3+i,tilt:0,calm:0,k:i,/** Seconds it still has the ball; how far its arms are round it. */has:-1,arms:0};});
  const paint=(c:typeof all[number],to:number)=>{if(to===c.to)return;c.from=c.to;c.to=to;c.ch=0;};
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){

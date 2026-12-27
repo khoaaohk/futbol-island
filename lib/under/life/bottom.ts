@@ -40,7 +40,7 @@ vec3 pose(vec3 p,vec4 s){float ph=iA.w*6.283,sx=sign(p.x);
  if((s.x>.5&&s.x<2.5)){float b=max(0.,-.100-p.z),c=k*4.6+.35*(1.-k)*sin(uTime*.8+ph)*.4,g=min(b,.30)*c;vec2 o=vec2(.055,-.100);float r=p.y-(.068-.10*b);float t=g,cs=cos(t),sn=sin(t);float w=c*c>1e-4?(1.-cs)/max(c,1e-3)*sign(c):0.,l=abs(c)>1e-2?sn/c:b;p.y=o.x+.013-w-.10*b*(1.-k)+r*cs;p.z=o.y-l-r*sn;if(s.x>1.5)p.x*=1.+.12*k;}
  else if(s.x>9.5&&s.x<13.5){float f=clamp(s.y,0.,1.),up=iB.x;p.y+=f*(.060*up+.010*sin(uTime*1.3+ph+sx)*(.4+up));p.x+=sx*f*(.016*up);if(s.x>11.5){float g=s.y-1.3;p.x+=sx*g*(.012+.016*sin(uTime*2.2+ph+sx*1.4)*(.3+up));}p.y+=A*.004*sin(iA.x+sx);}
  else if(s.x>13.5&&s.x<17.5){float f=s.w*s.w;p.x+=f*(.090*iB.y+.050*sin(uTime*.9+ph+sx*.8));p.y+=f*.040*sin(uTime*1.3+ph+sx*1.9);p.z+=f*(.060*sin(uTime*.7+ph+sx*2.4)+.050*iB.x);}
- else if(s.x>19.5){float i=s.x-20.,q=iA.x+(mod(i,2.)<.5?0.:3.1416)+(i>3.5?1.57:0.),f=smoothstep(.1,1.,s.y);p.z+=f*A*.026*sin(q);p.y+=f*A*.020*max(0.,cos(q));p.y+=k*f*.030;p.x-=sx*k*f*.050;}
+ else if(s.x>19.5){float i=s.x-20.,q=iA.x+(mod(i,2.)<.5?0.:3.1416)+(i>3.5?1.57:0.),f=smoothstep(.1,1.,s.y);p.z+=f*A*.032*sin(q);p.y+=f*A*.020*max(0.,cos(q));p.y+=k*f*.030;p.x-=sx*k*f*.050;}
  if(s.x<4.5||s.x>9.5&&s.x<19.5)p.y+=.004*sin(uTime*1.5+ph)+A*.0025*sin(iA.x*2.);
  return p;}`;
 const PAINT=/* glsl */`
@@ -77,10 +77,10 @@ export function createLobsters(o:LifeOptions&{range?:number}):Life{
     else if(near>.25){turnTo=Math.atan2(dx,dz);rate=2.6;go=home<R*1.9?-.42*ease(.25,.8,near):0;}
     else{const gx=c.tx-c.x,gz=c.tz-c.z,g=len(gx,gz);if(g>.15&&c.wait<=0){turnTo=Math.atan2(gx,gz);rate=1.8;go=.24*Math.max(0,Math.cos(wrap(turnTo-c.yaw)));}else{c.wait-=dt;if(g<=.15&&c.wait<=0){const a=hash(t*1.3+c.s)*6.283,r=R*Math.sqrt(hash(t*2.7+c.s));c.tx=at[0]+Math.sin(a)*r;c.tz=at[2]+Math.cos(a)*r;c.wait=.01;}}if(g<=.15&&c.v>.02)c.wait=1.5+hash(t*.7+c.s)*4;}
     if(rate)c.yaw=wrap(c.yaw+clamp(wrap(turnTo-c.yaw)*(1-Math.exp(-dt*rate*1.6)),-rate*dt,rate*dt));c.v+=(go-c.v)*(1-Math.exp(-dt*6));const drag=Math.exp(-dt*2.6);c.vx*=drag;c.vz*=drag;if(Math.abs(c.vx)+Math.abs(c.vz)<.02)c.vx=c.vz=0;
-    c.x+=(Math.sin(c.yaw)*c.v+c.vx)*dt;c.z+=(Math.cos(c.yaw)*c.v+c.vz)*dt;HERE.x=c.x;HERE.y=c.y+.2;HERE.z=c.z;past(HERE,o.rocks,wide,dt);c.x=HERE.x;c.z=HERE.z;c.q=(c.q+dt*c.v*21.5)%6283.18530718;
+    c.x+=(Math.sin(c.yaw)*c.v+c.vx)*dt;c.z+=(Math.cos(c.yaw)*c.v+c.vz)*dt;HERE.x=c.x;HERE.y=c.y+.2;HERE.z=c.z;past(HERE,o.rocks,wide,dt);c.x=HERE.x;c.z=HERE.z;/* 28 rad a metre: a foot on the floor goes back as fast as the body goes on */c.q=(c.q+dt*c.v*28)%6283.18530718;
     c.tuck+=((c.clap>0?.55+.45*Math.sin((.62-c.clap)*20):.10)-c.tuck)*(1-Math.exp(-dt*(c.clap>0?18:5)));c.lift+=((c.clap>0?.16:0)-c.lift)*(1-Math.exp(-dt*(c.clap>0?7:4)));c.up+=(Math.max(near,1.3*hit,hi*(.5+.5*Math.sin(hi*20)))-c.up)*(1-Math.exp(-dt*(4+14*hit)));c.feel+=(clamp(wrap(Math.atan2(dx,dz)-c.yaw),-1,1)*(1-ease(3,6,d))-c.feel)*(1-Math.exp(-dt*3));}
    if(Math.abs(c.x-c.ax)+Math.abs(c.z-c.az)+Math.abs(c.yaw-c.aw)*.25>.01){c.ax=c.x;c.az=c.z;c.aw=c.yaw;const a=Math.cos(c.yaw)*.25,b=Math.sin(c.yaw)*.25;c.y=floor(c.x,c.z);c.fx=(floor(c.x+a,c.z-b)-floor(c.x-a,c.z+b))/.5;c.fz=(floor(c.x+b,c.z+a)-floor(c.x-b,c.z-a))/.5;}
-   P[0]=c.x;P[1]=c.y+c.lift;P[2]=c.z;P[3]=-Math.atan(clamp(c.fz,-1.2,1.2))-c.lift*1.1;P[4]=c.yaw;P[5]=Math.atan(clamp(c.fx,-1.2,1.2));P[6]=size*(1-.14*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=clamp(Math.abs(c.v)*4,0,1);h.iA[j+2]=c.tuck;h.iA[j+3]=hash(c.s);h.iB[j]=c.up;h.iB[j+1]=c.feel;}
+   P[0]=c.x;P[1]=c.y+c.lift;P[2]=c.z;P[3]=Math.atan(clamp(c.fz,-1.2,1.2))-c.lift*1.1;P[4]=c.yaw;P[5]=Math.atan(clamp(c.fx,-1.2,1.2));P[6]=size*(1-.14*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=clamp(Math.abs(c.v)*4,0,1);h.iA[j+2]=c.tuck;h.iA[j+3]=hash(c.s);h.iB[j]=c.up;h.iB[j+1]=c.feel;}
   h.show();}};}
 /** Starfish on the sand: they creep so slowly that you only see it when you come back; swim close and one lifts an arm. spots = where each one lies (x, z). */
 export type StarOptions=LifeOptions&{range?:number;spots?:[number,number][]};
@@ -90,7 +90,7 @@ export function createStarfish(o:StarOptions):Life{
  const all=Array.from({length:n},(_,i)=>{const a=i*2.39996+seed,r=R*Math.sqrt((i+.5)/n),q=o.spots?.[i];return {x:q?q[0]:at[0]+Math.cos(a)*r,z:q?q[1]:at[2]+Math.sin(a)*r,yaw:hash(seed+i*5)*6.283,size:size*(.68+.55*hash(seed+i*9)),tone:(Math.floor(hash(seed*1.7)*6)+i)%6,hi:0,arm:0,y:0,p:0,r:0,ax:1e9,s:seed+i*2.9};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],w=t*.05+c.s,x=c.x+.16*Math.sin(w),z=c.z+.16*Math.cos(w*.8),dx=p.x-x,dz=p.z-z,d=len(dx,p.y-c.y-.3,dz),near=Math.max(1-ease(1.2,2.6,d),t-heard<2.4?.5+.5*Math.sin((t-heard)*5+i):0);
-   if(Math.abs(x-c.ax)>.004||c.ax>1e8){c.ax=x;const e=.14;c.y=floor(x,z);const sx=(floor(x+e,z)-floor(x-e,z))/(2*e),sz=(floor(x,z+e)-floor(x,z-e))/(2*e),a=Math.cos(c.yaw),b=Math.sin(c.yaw);c.p=-Math.atan(clamp(sx*b+sz*a,-1.4,1.4));c.r=Math.atan(clamp(sx*a-sz*b,-1.4,1.4));}
+   if(Math.abs(x-c.ax)>.004||c.ax>1e8){c.ax=x;const e=.14;c.y=floor(x,z);const sx=(floor(x+e,z)-floor(x-e,z))/(2*e),sz=(floor(x,z+e)-floor(x,z-e))/(2*e),a=Math.cos(c.yaw),b=Math.sin(c.yaw);c.p=Math.atan(clamp(sx*b+sz*a,-1.4,1.4));c.r=Math.atan(clamp(sx*a-sz*b,-1.4,1.4));}
    if(c.hi<.05)c.arm=((Math.round(wrap(Math.atan2(dx,dz)-c.yaw)/1.2566371)%5)+5)%5;c.hi+=(near-c.hi)*(1-Math.exp(-dt*2.2));
    P[0]=x;P[1]=c.y;P[2]=z;P[3]=c.p;P[4]=c.yaw;P[5]=c.r;P[6]=c.size;h.place(i);const j=i*4;h.iA[j]=t*.45%6283;h.iA[j+1]=.35+.65*hash(c.s);h.iA[j+2]=c.hi;h.iA[j+3]=(c.tone+.5)/6;h.iB[j]=c.arm;h.iB[j+1]=h.hit[i];h.news[i]=0;}
   h.show();}};}

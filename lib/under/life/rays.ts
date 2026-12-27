@@ -1,6 +1,7 @@
 /** Two rays. The spotted eagle ray, 2 m from tip to tip, flies: long slow wing beats, white rings on midnight blue, a duck's snout, a whip three times its length.
  *  The stingray lies under the sand with only its eyes out, lifts off when you come near, the wave running round its edge, and digs itself in again.
  *  Football idea: hide in the space between the lines, and arrive when the ball does. */
+import type {Swims} from './body';
 import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,spread,square,steer,through,wrap,type Life,type LifeOptions,type Patch,type V3,once,len,ROW} from './kit';
 import {escape} from './act';
 /** x out, front edge, back edge (z), height over and under the middle. */
@@ -23,14 +24,14 @@ const FLY=/* glsl */`
 // iA: beat, how hard, head turn, head nod. iB: turn
 vec3 pose(vec3 p,vec4 s){float x=abs(p.x),w=smoothstep(.10,1.,x),q=iA.x-x*1.15+p.z*.55,A=iA.y;
  if(s.x<3.5){float a=.44*A*w*(.35+.65*x),y=a*sin(q)+.055*w;p.y+=y-.030*A*sin(iA.x-.5);p.x*=1.-.12*w*A*abs(sin(q));p.z-=w*w*.07*A*cos(q);}
- else{float k=s.w*2.3;p.x+=.10*k*sin(uTime*.9-k*1.3)*min(1.,k)-iB.x*k*k*.12;p.y+=-.030*A*sin(iA.x-.5)+.06*k*sin(uTime*.7-k*1.7+1.)-.03*k*k;}
+ else{float k=s.w*2.3;p.x+=.10*k*sin(uTime*.9-k*1.3)*min(1.,k)+iB.x*k*k*.12;p.y+=-.030*A*sin(iA.x-.5)+.06*k*sin(uTime*.7-k*1.7+1.)-.03*k*k;}
  if(p.z>.15&&x<.2){float k=smoothstep(.2,.6,p.z);p.x+=iA.z*k*(p.z-.15);p.y+=iA.w*k*(p.z-.15);}
  return p;}`;
 const SLIDE=/* glsl */`
 // iA: beat, how hard, dug in 0..1, lift. iB: turn
 vec3 pose(vec3 p,vec4 s){float x=abs(p.x),w=smoothstep(.10,.62,length(vec2(p.x,(p.z+.02)*.9))),A=iA.y;
  if(s.x<3.5){float q=iA.x+p.z*6.2+x*1.5;p.y+=w*A*.105*sin(q)*(1.-.35*smoothstep(.2,.5,p.z))-iA.z*.035*w*w;if(p.x*iB.x>0.)p.y-=abs(iB.x)*x*.05;}
- else{float k=s.w*1.15;p.x+=(.06*sin(uTime*1.1-k*2.)*(1.-.8*iA.z))*k-iB.x*k*k*.18;p.y+=.03*A*k*sin(iA.x-k*3.)-iA.z*.02*k;}
+ else{float k=s.w*1.15;p.x+=(.06*sin(uTime*1.1-k*2.)*(1.-.8*iA.z))*k+iB.x*k*k*.18;p.y+=.03*A*k*sin(iA.x-k*3.)-iA.z*.02*k;}
  return p;}`;
 const EAGLE_PAINT=/* glsl */`
 vec3 top=${col('#16233f')},edge=${col('#34527a')},bel=${col('#f7f5ee')},spot=${col('#f1f6f4')};wet=.65;rim=.5;
@@ -53,18 +54,20 @@ else{float nz=lfN(P.xz*7.),f=lfN(P.xz*26.);vec3 t=mix(top,lt,smoothstep(.45,.85,
  a=part>3.5?mix(t,dk,S.w*.6):part>.5&&part<1.5?t:mix(b,t,smoothstep(-.14,.10,M.y));
  // sand over its back: thick at the edge, none on the eyes, slides off in patches as it lifts
  float cov=vA.z*1.35-.45+.55*smoothstep(.25,.95,S.w)*step(part,.5)+(nz-.5)*.7+(f-.5)*.35-(part>.5&&part<1.5?.8:0.)-.6*smoothstep(.13,.05,length(vec2(abs(P.x)-.09,P.z-.19)));float sand=smoothstep(.0,.10,cov)*smoothstep(.0,.25,vA.z)*smoothstep(-.1,.3,M.y);a=mix(a,uSand*(.70+.26*lfN(P.xz*60.)),sand);wet*=1.-sand;rim*=1.-sand;}`;
+/** How they swim (body.ts): the eagle ray like a bird, leaning far into its bows, its whip follows its way; the stingray low over the sand. */
+const EAGLE_SWIMS:Swims={cruise:1.45,push:2,brake:1.2,turn:.8,quick:1.9,climb:.5,nod:.6,lean:.8,most:.65,slip:.07,hold:1.7,bend:1.6,bent:1.3,beat:9},STING_SWIMS:Swims={cruise:1.05,push:3.2,brake:2.2,turn:1.7,quick:2.8,climb:.4,nod:1.2,lean:.22,most:.35,slip:.12,hold:3,bend:.9,bent:1.4,beat:16};
 export function createEagleRays(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??(tier>1?1:2),at=o.at??[0,-4,0],R=o.range??15,size=o.scale??1.15,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'eagle-ray',built:once('eagle-ray',eagleRayModel),material:lifeMaterial(o.U,{name:'eagle-ray',pose:FLY,paint:EAGLE_PAINT,step:.008}),n,U:o.U,floor:o.floor,tier,r:1.6*size,from:11,to:17});
+ const h=herd({name:'eagle-ray',built:once('eagle-ray',eagleRayModel),material:lifeMaterial(o.U,{name:'eagle-ray',pose:FLY,paint:EAGLE_PAINT,step:.008}),n,U:o.U,floor:o.floor,tier,r:1.6*size,from:11,to:17,swim:{...EAGLE_SWIMS,rocks:o.rocks,wide:1.1*size,low:.55}});
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed)*6.28-i*.22;return {m:mover(at[0]+Math.cos(a)*R,at[1]-i*.7,at[2]+Math.sin(a)*R*.8,-a),a,q:i*2.3,amp:.8,s:seed+i,look:0,nod:0};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);c.a+=dt*1.5/R;
    let tx=at[0]+Math.cos(c.a+.5)*(R-i*1.6),tz=at[2]+Math.sin(c.a+.5)*(R-i*1.6)*.8,ty=at[1]+1.2*Math.sin(t*.13+i)-i*.6;const mid=1-ease(6,14,d);tx+=dx*mid*.6;tz+=dz*mid*.6;const hit=h.hit[i],near=Math.max(hit,1-ease(1.6,3.2,d));tx-=dx*near*5;tz-=dz*near*5;ty+=near*1.4;if(hit>0)m.y+=dt*1.1*hit;/* bumped into: up it goes with big strokes */
    const low=floor(m.x,m.z)+.6;ty=Math.min(-.7,Math.max(ty,low+.2));steer(m,tx,ty,tz,1.45+near*.9,.55,1.0,dt);aside(m,dx,dy,dz,d,1.4,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));
    const glide=ease(.35,.75,.5+.5*Math.sin(t*.31+c.s*2));c.amp+=((1-.72*glide*(1-hit)+near*.4+.25*hit)-c.amp)*(1-Math.exp(-dt*(1.4+9*hit)));c.q=(c.q+dt*(1.7+near*1.4+5.5*hit))%6.28318530718;const see=1-ease(3,8,d),k=1-Math.exp(-dt*2);c.look+=(clamp(wrap(Math.atan2(dx,dz)-m.yaw),-.6,.6)*see-c.look)*k;c.nod+=(clamp(dy/Math.max(d,.5),-.6,.6)*see-c.nod)*k;
-   h.put(i,m.x,m.y,m.z,m.pitch,m.yaw,m.roll,size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;}h.show();}};}
+   h.put(i,m.x,m.y,m.z,0,m.yaw,0,size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;}h.show();}};}
 export function createStingray(o:LifeOptions&{range?:number;/** The colour of the sand it lies in (linear). */sand?:V3}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-6,0],R=o.range??6,size=o.scale??1.25,floor=o.floor??(()=>at[1]),seed=o.seed??1,sand=o.sand??[.50,.42,.29];
- const h=herd({name:'stingray',firm:true,floor:o.floor,built:once('stingray',stingrayModel),material:lifeMaterial(o.U,{name:'stingray',pose:SLIDE,paint:STING_PAINT,head:'uniform vec3 uSand;',uniforms:{uSand:{value:sand}},step:.006}),n,U:o.U,tier,r:1*size,from:8,to:13,see:44});
+ const h=herd({name:'stingray',firm:true,floor:o.floor,built:once('stingray',stingrayModel),material:lifeMaterial(o.U,{name:'stingray',pose:SLIDE,paint:STING_PAINT,head:'uniform vec3 uSand;',uniforms:{uSand:{value:sand}},step:.006}),n,U:o.U,tier,r:1*size,from:8,to:13,see:44,swim:{...STING_SWIMS,low:-.05*size}});
  const all=Array.from({length:n},(_,i)=>{const x=at[0]+(hash(seed+i*3)-.5)*R,z=at[2]+(hash(seed+i*3+1)-.5)*R;return {m:mover(x,floor(x,z),z,hash(seed+i)*6.28),q:0,amp:0,dug:1,up:0,go:-1,tx:x,tz:z,wait:14+i*5,shake:0};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dz=p.z-m.z,d=len(dx,p.y-m.y,dz),low=floor(m.x,m.z),hit=h.hit[i];
    if(dt>0){if(h.news[i]){/* off out of the sand, away from you, in a cloud of it (bump.ts); after a ball only a little way */const far=h.news[i]===2?.5:1;h.news[i]=0;const l=len(dx,0,dz)||1,a=escape(h.mesh.knock,i,m.x,m.y+.4,m.z,size,-dx/l,-dz/l),r=R*(.8+.35*h.blow[i*ROW+7])*far;c.go=0;c.shake=0;c.tx=m.x+Math.sin(a)*r;c.tz=m.z+Math.cos(a)*r;c.wait=0;}
@@ -73,4 +76,4 @@ export function createStingray(o:LifeOptions&{range?:number;/** The colour of th
     else{c.go+=dt;const l=len(c.tx-m.x,c.tz-m.z),land=l<1.1||c.go>14;c.dug+=(0-c.dug)*(1-Math.exp(-dt*(2.4+12*hit)));/* bumped into it shoots off low over the sand, not up into you */c.up+=((land&&hit<=0?.02:.55+.15*Math.sin(t*.8)-.22*hit)-c.up)*(1-Math.exp(-dt*(land?1.6:1.1+2.5*hit)));c.amp+=((d<3?1.05:.8)+.35*hit-c.amp)*(1-Math.exp(-dt*(3+8*hit)));c.q=(c.q+dt*((d<3?8.5:6)+6*hit))%6.28318530718;
      const y=m.y;steer(m,c.tx,y,c.tz,land?.25:d<3?1.7:1.05,1.1,.45,dt);m.y=y;m.pitch=0;if(land&&c.up<.10){c.go=-1;c.wait=16+hash(t)*16;c.shake=1.6;}}
     m.y+=(low-m.y)*(1-Math.exp(-dt*5));}
-   h.put(i,m.x,m.y+(.012+c.up*.9)*size-.030*size*c.dug,m.z,.10*Math.min(1,c.up*2)*Math.min(1,m.speed),m.yaw,m.roll,size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.dug;h.iA[j+3]=c.up;h.iB[j]=m.turn;}h.show();}};}
+   h.put(i,m.x,m.y+(.012+c.up*.9)*size-.030*size*c.dug,m.z,0,m.yaw,0,size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.dug;h.iA[j+3]=c.up;}h.show();}};}

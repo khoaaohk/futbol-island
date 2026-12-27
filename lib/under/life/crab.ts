@@ -16,9 +16,9 @@ export function crabModel(){const p:Patch[]=[loft(0,SHELL,[0,.6,1,1.5,2,2.6,3.2,
    limb(6,([[.040,.098,.066],[.046,.148,.074]] as V3[]).map(m),[.007,.008],1,5,0,1),round(ball(2,m([.047,.158,.076]),[.0135,.0155,.0135],5,8,0,m([.04,.1,.07]))));}
  return build(p);}
 const POSE=/* glsl */`
-// iA: step, which way (-1 .. 1), claws up, seed. iB: pinch, colour
+// iA: step, which way (-1 .. 1), claws up, seed. iB: pinch, colour. A foot on the floor goes back as fast as the body goes on (17 rad a metre): it holds the ground
 vec3 pose(vec3 p,vec4 s){float A=abs(iA.y);
- if(s.x>2.5&&s.x<3.5){float side=s.w<3.5?1.:-1.,i=mod(s.w,4.),ph=iA.x+i*3.1416*.95+(side>0.?0.:1.57),k=smoothstep(.0,1.,s.z);p.y+=max(0.,sin(ph))*.050*k*A;p.x+=cos(ph)*.045*k*iA.y;p.z+=sin(ph*.5+i)*.006*k*A;}
+ if(s.x>2.5&&s.x<3.5){float side=s.w<3.5?1.:-1.,i=mod(s.w,4.),ph=iA.x+i*3.1416*.95+(side>0.?0.:1.57),k=smoothstep(.0,1.,s.z);p.y+=max(0.,sin(ph))*.050*k*A;p.x-=cos(ph)*.054*k*iA.y;p.z+=sin(ph*.5+i)*.006*k*A;}
  else{p.y+=.006*sin(iA.x*2.)*A+.004*sin(uTime*1.3+iA.w*6.)+iA.z*.016;
   if(s.x>3.5&&s.x<5.5){float side=s.w<3.5?1.:-1.,k=length(p.xz-vec2(side*.08,.066)),own=(1.-iA.z)*max(0.,sin(uTime*1.5+(side>0.?0.:3.1416)+iA.w*6.))*(1.-A),up=iA.z*(.95+.15*sin(uTime*3.+side));p.y+=k*up*.75-k*own*.24;p.z-=k*up*.16;p.x+=side*k*up*.20-side*k*own*.10;if(s.x>4.5)p.y+=(p.z-.235)*(.18+.45*iB.x);}
   if(s.x<2.5&&s.x>1.5||s.x>5.5){float k=(p.y-.09);p.x+=k*.22*sin(uTime*.9+p.x*20.+iA.w*4.);}}

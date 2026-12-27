@@ -42,7 +42,7 @@ const POSE=/* glsl */`
 vec3 turnX(vec3 p,vec3 c,float a){vec2 q=p.yz-c.yz;float s=sin(a),k=cos(a);return vec3(p.x,c.y+q.x*k-q.y*s,c.z+q.x*s+q.y*k);}
 vec3 pose(vec3 p,vec4 s){float A=iA.y,w=iA.w*20.,sx=sign(p.x),in_=iA.z;
  if(uSkin<.5){
-  if(s.x>4.5&&s.x<5.5){float i=floor(s.y*.5),u=s.w,f=iA.x+mod(i,2.)*3.14159+floor(i*.5)*1.6,k=smoothstep(.25,1.,u)*A;p.y+=max(0.,sin(f))*.055*k;p.z+=cos(f)*.050*k;p.x+=sx*.010*u*sin(uTime*.8+w+i);}
+  if(s.x>4.5&&s.x<5.5){float i=floor(s.y*.5),u=s.w,f=iA.x+mod(i,2.)*3.14159+floor(i*.5)*1.6,k=smoothstep(.25,1.,u)*A;p.y+=max(0.,sin(f))*.055*k;p.z-=cos(f)*.041*k;p.x+=sx*.010*u*sin(uTime*.8+w+i);}
   if(s.x>5.5&&s.x<9.5){vec3 h=vec3(sx*.150,.095,.250);float side=s.x<6.5?step(1.5,s.y):step(1.,s.w),u=s.x<6.5?s.w:1.,sn=max(0.,sin(uTime*3.1+w+side*2.2));sn=pow(sn,6.);if(s.x>7.5){float o=(s.x<8.5?-.12:.46)*(sn+iB.x);vec2 q=p.xz-h.xz-vec2(0.,.055);float c=cos(o*sx),n=sin(o*sx);p.xz=h.xz+vec2(0.,.055)+vec2(q.x*c-q.y*n,q.x*n+q.y*c);}p.y+=u*(.016*sin(uTime*1.1+w+side*2.)+.10*iB.x*(1.-side*.4));p.z+=u*.012*sin(uTime*.9+w+side);}
   if(s.x>10.5){float u=s.w*s.w;p.x+=u*.050*sin(uTime*2.1+w+sx*1.3);p.y+=u*.045*sin(uTime*2.7+w+sx);p.z+=u*.03*sin(uTime*1.6+w);}
   bool e=s.x>9.5&&s.x<10.5||s.x>1.5&&s.x<2.5;float bob=.006*sin(iA.x*2.)*A;
@@ -51,7 +51,7 @@ vec3 pose(vec3 p,vec4 s){float A=iA.y,w=iA.w*20.,sx=sign(p.x),in_=iA.z;
   float a=.05*sin(iA.x)*A;p.xy=vec2(p.x-a*p.y,p.y+a*p.x);p.y+=bob;if(s.x<.5||in_>.01){p=mix(p,turnX(p,vec3(0.,.0,-.02),.33),in_);p.y-=in_*.012;}
  }else{float r=in_;
   if(s.x>12.5){float b=iB.z,k=b<0.?0.:.022+.125*sqrt(b);p=vec3(0.,.138,.520+.10*max(0.,b))+p*k*vec3(1.,1.,1.2*(1.-.6*b));return turnX(p,vec3(0.,.09,-.05),-r*.66);}
-  if(s.x>4.5&&s.x<5.5){float i=floor(s.y*.5),u=s.w,f=iA.x+i*1.05*1.6+mod(i,2.)*3.14159,k=smoothstep(.2,1.,u)*A;p.y+=max(0.,sin(f))*.034*k;p.z+=cos(f)*.034*k;}
+  if(s.x>4.5&&s.x<5.5){float i=floor(s.y*.5),u=s.w,f=iA.x+i*1.05*1.6+mod(i,2.)*3.14159,k=smoothstep(.2,1.,u)*A;p.y+=max(0.,sin(f))*.034*k;p.z-=cos(f)*.040*k;}
   else if(s.x>5.5&&s.x<6.5)p.z+=s.w*.022*sin(uTime*6.+p.z*22.+w);
   else if(s.x>10.5&&s.x<11.5){float u=s.w*s.w;p.x+=u*.05*sin(uTime*2.2+w+sx);p.y+=u*.05*sin(uTime*2.9+w+sx*1.5+p.z*4.);}
   else if(s.x>11.5)p.y+=s.w*.02*sin(uTime*3.+w+sx);
@@ -92,7 +92,7 @@ type Walker={x:number;z:number;y:number;yaw:number;tx:number;tz:number;left:numb
 function walk(c:Walker,k:{R:number;speed:number;rate:number;stand:number},o:LifeOptions,at:V3,t:number,dt:number,floor:(x:number,z:number)=>number,hold:boolean){
  c.left-=dt;if(c.left<0){const a=hash(t*1.7+c.s)*6.283,r=k.R*Math.sqrt(hash(t*2.3+c.s));c.tx=at[0]+Math.cos(a)*r;c.tz=at[2]+Math.sin(a)*r;c.left=k.stand*(.8+hash(t+c.s))+Math.sqrt((c.tx-c.x)*(c.tx-c.x)+(c.tz-c.z)*(c.tz-c.z))/k.speed;if(o.rocks)for(let i=0;i<o.rocks.length;i+=4){const dx=c.tx-o.rocks[i],dz=c.tz-o.rocks[i+2];if(dx*dx+dz*dz<(o.rocks[i+3]+.4)*(o.rocks[i+3]+.4)){c.tx=c.x;c.tz=c.z;}}}
  const X=c.tx-c.x,Z=c.tz-c.z,l=Math.sqrt(X*X+Z*Z),go=hold||l<.12?0:k.speed;c.v+=(go-c.v)*(1-Math.exp(-dt*6));if(go>0){const g=wrap(Math.atan2(X,Z)-c.yaw),m=k.rate*dt;c.yaw+=clamp(g,-m,m);}
- c.x+=Math.sin(c.yaw)*c.v*dt;c.z+=Math.cos(c.yaw)*c.v*dt;const fx=c.x-c.fx,fz=c.z-c.fz;if(fx*fx+fz*fz>.0009){c.fx=c.x;c.fz=c.z;c.gy=floor(c.x,c.z);}c.y+=(c.gy-c.y)*(1-Math.exp(-dt*12));c.q=(c.q+dt*(2+c.v*34))%6.28318530718;}
+ c.x+=Math.sin(c.yaw)*c.v*dt;c.z+=Math.cos(c.yaw)*c.v*dt;const fx=c.x-c.fx,fz=c.z-c.fz;if(fx*fx+fz*fz>.0009){c.fx=c.x;c.fz=c.z;c.gy=floor(c.x,c.z);}c.y+=(c.gy-c.y)*(1-Math.exp(-dt*12));/* 34 rad a metre: a foot on the floor goes back as fast as the body goes on */c.q=(c.q+dt*c.v*34)%6.28318530718;}
 const walker=(at:V3,s:number,floor:(x:number,z:number)=>number,r:number):Walker=>{const a=hash(s)*6.283,x=at[0]+Math.cos(a)*r,z=at[2]+Math.sin(a)*r,y=floor(x,z);return {x,z,y,gy:y,yaw:hash(s*3)*6.283,tx:x,tz:z,left:1+hash(s*2)*2,q:hash(s)*6,v:0,s,fx:x,fz:z};};
 /** Hermit crabs, two or three: walk about under their half footballs; come close and in they go, two eyes look out, and by and by they come again. */
 export function createHermitCrab(o:LifeOptions&{range?:number}):Life{

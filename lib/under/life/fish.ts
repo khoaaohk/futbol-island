@@ -1,6 +1,7 @@
 /** Schools of real reef fish: emperor angelfish, parrotfish, clownfish round their anemone, and the lantern fish of the deep. Every fish keeps its own place in the school and its own
  *  momentum: they part round a swimmer and close again behind. A few sums per fish, no lists made while running; a school that is out of sight costs nothing.
  *  Football idea: keep your distances; when one moves, all shift. */
+import type {Swims} from './body';
 import {build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,wrap,type Life,type LifeOptions,type Patch,type V3,once,len,room,ROOM} from './kit';
 export type FishKind='angel'|'parrot'|'clown'|'lantern';
 /** The kinds of the big shoals (shoal.ts). */
@@ -25,11 +26,11 @@ export function shoalModel(kind:ShoalKind){const s=SHAPE[kind],n=s.rows.length-1
 export function fishModel(kind:FishKind){const s=SHAPE[kind],n=s.rows.length-1,m=(q:V3[])=>q.map(p=>[-p[0],p[1],p[2]] as V3),p:Patch[]=[loft(0,s.rows,s.us,10,[0,Math.ceil(n*.4),Math.ceil(n*.72),n],4),leaf(3,s.tail[0],s.tail[1],6,2,1,true)];
  for(const [a,b] of s.fins)p.push(leaf(4,a,b,8,1,1,true));p.push(leaf(5,s.chest[0],s.chest[1],3,1,1),leaf(5,m(s.chest[0]),m(s.chest[1]),3,1,1));return build(p);}
 export const POSE=(k:ShoalKind)=>/* glsl */`
-// iA: beat, how hard, turn, seed. iB: own size of marks
+// iA: beat, how hard, -, seed. iB: bend in a turn
 vec3 pose(vec3 p,vec4 s){float A=iA.y,t=.40-p.z,q=iA.x+p.z*4.6;
  if(s.x>4.5){float x=sign(p.x),f=${SHAPE[k].flap.toFixed(2)}*sin(uTime*${k==='parrot'?'6.5':'9.'}+iA.w*20.);p.x+=x*s.w*(.02-.05*max(0.,f));p.y+=s.w*.075*f;p.z+=s.w*.04*f;}
  else if(s.x>3.5)p.x+=s.w*.016*sin(uTime*7.+p.z*22.+iA.w*9.);else if(s.x>2.5)p.x-=s.w*.07*A*cos(q-.9)*${SHAPE[k].wave.toFixed(2)};
- p.x+=${(.17*SHAPE[k].wave).toFixed(4)}*A*t*t*sin(q)-${(.02*SHAPE[k].wave).toFixed(4)}*A*sin(iA.x+1.)+iA.z*.16*(p.z-.1)*(p.z-.1);return p;}`;
+ p.x+=${(.17*SHAPE[k].wave).toFixed(4)}*A*t*t*sin(q)-${(.02*SHAPE[k].wave).toFixed(4)}*A*sin(iA.x+1.)+iB.x*.16*(p.z-.1)*(p.z-.1);return p;}`;
 const EYE=(z:number,y:number,r:number,iris:string)=>`{vec2 d=vec2(P.z-${z.toFixed(3)},P.y-${y.toFixed(3)});if(part<.5&&length(d)<${(r*1.15).toFixed(4)}){a=lfEye(d,${r.toFixed(3)},${col(iris)},a);wet=1.;}}`;
 const RAYS=`float fr=abs(fract(S.y*13.)-.5)*2.;`;
 export const PAINT:Record<ShoalKind,string>={
@@ -78,9 +79,12 @@ export const PAINT:Record<ShoalKind,string>={
 const MANNER:Record<FishKind,{n:[number,number,number];size:number;speed:number;r:V3;from:number;see:number;flee:number}>={
  angel:{n:[7,5,3],size:.62,speed:.75,r:[2.2,.9,1.6],from:6,see:34,flee:2.2},parrot:{n:[9,7,4],size:.80,speed:1.0,r:[2.8,.8,2.0],from:7,see:38,flee:2.4},
  clown:{n:[5,4,3],size:.30,speed:.5,r:[.55,.28,.55],from:3.5,see:18,flee:1.1},lantern:{n:[32,22,12],size:.26,speed:.8,r:[2.3,.9,1.6],from:3.5,see:34,flee:2.6}};
+/** How they swim (body.ts): the small ones dart, a parrotfish rows along, a clownfish is anywhere in its anemone at once. */
+const SWIMS:Record<FishKind,Swims>={angel:{cruise:.75,push:5,brake:3,turn:2.8,quick:4.2,climb:.6,nod:1.9,lean:.1,most:.25,slip:.2,hold:3.2,bend:.45,bent:1.5,beat:13},parrot:{cruise:1,push:5,brake:3,turn:2.4,quick:3.8,climb:.7,nod:1.7,lean:.15,most:.3,slip:.2,hold:3,bend:.45,bent:1.5,beat:13},
+ clown:{cruise:.4,push:6,brake:5,turn:4.5,quick:5.5,climb:.8,nod:3,lean:.06,most:.2,slip:.18,hold:4,bend:.4,bent:1.5,beat:16},lantern:{cruise:.8,push:7,brake:5,turn:3.3,quick:5,climb:.7,nod:2.5,lean:.1,most:.2,slip:.18,hold:4,bend:.45,bent:1.5,beat:18}};
 export function createSchool(o:LifeOptions&{kind:FishKind;/** How far round `at` the school goes (m); clownfish stay at home. */range?:number}):Life{
  const k=o.kind,W=MANNER[k],tier=o.tier??0,n=o.n??W.n[tier],at=o.at??[0,-5,0],R=o.range??(k==='clown'?.25:9),size=o.scale??W.size,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'fish-'+k,built:once('fish-'+k,()=>fishModel(k)),material:lifeMaterial(o.U,{name:'fish-'+k,pose:POSE(k),paint:PAINT[k],step:.01,side:2}),n,U:o.U,floor:o.floor,tier,r:size*.6,from:W.from,to:W.from*1.5,see:W.see});
+ const h=herd({name:'fish-'+k,built:once('fish-'+k,()=>fishModel(k)),material:lifeMaterial(o.U,{name:'fish-'+k,pose:POSE(k),paint:PAINT[k],step:.01,side:2}),n,U:o.U,floor:o.floor,tier,r:size*.6,from:W.from,to:W.from*1.5,see:W.see,swim:{...SWIMS[k],rocks:k==='clown'?undefined:o.rocks,wide:size*.35,low:size*.3}});
  // per fish: place x y z, speed x y z, yaw, turn, beat, own place in the school x y z, pitch, where it last asked for the floor (x z) and what it heard
  const N=16,F=new Float32Array(n*N),fit=Math.cbrt(n/W.n[0]);for(let i=0;i<n;i++){const j=i*N,a=i*2.39996+seed,y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y),c=Math.cbrt(.25+.75*hash(i*1.3+seed));F[j+9]=Math.cos(a)*r*W.r[0]*c*fit;F[j+10]=y*W.r[1]*c*fit;F[j+11]=Math.sin(a)*r*W.r[2]*c*fit;F[j]=at[0]+F[j+9]+R;F[j+1]=at[1]+F[j+10];F[j+2]=at[2]+F[j+11];F[j+8]=hash(i)*6.28;F[j+13]=1e9;}
  const roomy=k==='angel'?.62*size:k==='parrot'?.88*size:0;const c0=o.U.uCam;/** One of them was bumped into: they all burst apart, and come together again. */let fright=0;
@@ -94,11 +98,11 @@ export function createSchool(o:LifeOptions&{kind:FishKind;/** How far round `at`
    const wob=.25*W.r[1];let tx=cx+(home?ox:fx*oz+fz*ox)+wob*Math.sin(t*.6+i*1.9),ty=cy+oy+wob*.7*Math.sin(t*.5+i*2.7),tz=cz+(home?oz:fz*oz-fx*ox)+wob*Math.cos(t*.55+i*1.3);
    // a parrotfish goes down now and then to bite the coral
    if(k==='parrot'){const nib=ease(.80,.95,Math.sin(t*.35+i*2.2));if(nib>0){const low=floor(tx,tz);if(low>-900)ty+=(low+.28-ty)*nib*(ty-low<6?1:0);}}
-   if(dt>0){let vx=(tx-F[j])*1.1+(home?0:fx*W.speed),vy=(ty-F[j+1])*1.1,vz=(tz-F[j+2])*1.1+(home?0:fz*W.speed);const u=lens?clamp(((F[j]-p.x)*lx+(F[j+1]-p.y)*ly+(F[j+2]-p.z)*lz)/l2,0,1):0,dx=F[j]-p.x-lx*u,dy=F[j+1]-p.y-ly*u,dz=F[j+2]-p.z-lz*u,d=len(dx,dy,dz)||1,flee=W.flee*(1+(home?0:1.2*fright)),fear=1-ease(flee*.35,flee,d);
+   if(dt>0){let vx=(tx-F[j])*1.1+(home?0:fx*W.speed),vy=home?(ty-F[j+1])*1.1:/* up and down no steeper than it can swim */clamp((ty-F[j+1])*1.1,-W.speed*.65,W.speed*.65),vz=(tz-F[j+2])*1.1+(home?0:fz*W.speed);const u=lens?clamp(((F[j]-p.x)*lx+(F[j+1]-p.y)*ly+(F[j+2]-p.z)*lz)/l2,0,1):0,dx=F[j]-p.x-lx*u,dy=F[j+1]-p.y-ly*u,dz=F[j+2]-p.z-lz*u,d=len(dx,dy,dz)||1,flee=W.flee*(1+(home?0:1.2*fright)),fear=1-ease(flee*.35,flee,d);
     if(fear>0){const q=fear*(home?1.6:5)/d;vx+=dx*q;vy+=dy*q*.7;vz+=dz*q;}
     const lim=W.speed*(home?1.6+3*fright:2)+fear*(3.4+2*fright),v=len(vx,vy,vz);if(v>lim){const q=lim/v;vx*=q;vy*=q;vz*=q;}
     const e=1-Math.exp(-dt*(2.2+fear*6+7*fright));F[j+3]+=(vx-F[j+3])*e;F[j+4]+=(vy-F[j+4])*e;F[j+5]+=(vz-F[j+5])*e;F[j]+=F[j+3]*dt;F[j+1]=Math.min(-.35,F[j+1]+F[j+4]*dt);F[j+2]+=F[j+5]*dt;if(roomy>0){ROOM[0]=roomy;ROOM[1]=dt;room(F,N,n,i);}/* the floor under it: asked again every 15 cm (sooner where it is close), not in every picture */const ax=F[j]-F[j+13],az=F[j+2]-F[j+14];if(ax*ax+az*az>(F[j+1]-F[j+15]<.8?.0025:.0225)){F[j+13]=F[j];F[j+14]=F[j+2];F[j+15]=floor(F[j],F[j+2]);}const low=F[j+15]+size*.32;if(F[j+1]<low)F[j+1]=low;
     const flat=len(F[j+3],F[j+5]),sp=len(flat,F[j+4]);if(flat>.06){const g=wrap(Math.atan2(F[j+3],F[j+5])-F[j+6])*(1-Math.exp(-dt*(4+fear*6)));F[j+6]=wrap(F[j+6]+g);F[j+7]+=(clamp(g/dt*.45,-1.6,1.6)-F[j+7])*(1-Math.exp(-dt*6));}else F[j+7]*=Math.exp(-dt*4);
     F[j+12]+=(clamp(Math.atan2(F[j+4],Math.max(flat,.35)),-.8,.7)-F[j+12])*(1-Math.exp(-dt*3));F[j+8]=(F[j+8]+dt*(3.5+sp*5.5/Math.sqrt(size)))%6.28318530718;}
-   h.put(i,F[j],F[j+1],F[j+2],F[j+12],F[j+6],-F[j+7]*.12,size*(.82+.36*s));const sp=len(F[j+3],F[j+5]);h.iA[i*4]=F[j+8];h.iA[i*4+1]=clamp(.45+sp*.5,.4,1.5);h.iA[i*4+2]=F[j+7];h.iA[i*4+3]=s;}
+   h.put(i,F[j],F[j+1],F[j+2],0,F[j+6],0,size*(.82+.36*s));const sp=len(F[j+3],F[j+5]);h.iA[i*4]=F[j+8];h.iA[i*4+1]=clamp(.45+sp*.5,.4,1.5);h.iA[i*4+3]=s;}
   h.show();}};}

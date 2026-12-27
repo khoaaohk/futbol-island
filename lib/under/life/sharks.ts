@@ -24,7 +24,7 @@ export function hammerheadModel(){const n=HAMMER.length-1,X=WING.map(r=>r[0]),ro
  small(-.470,.085,.066),small(-.450,-.090,-.056),...both((_s,m)=>pec(m,-.03,.92)),...both((_s,m)=>pelvic(m)),...TAIL(1.10),
  ...both(s=>ball(2,[.352*s,.014,.742],[.020,.027,.028],6,10))]);}
 /** How such bodies swim (body.ts). */
-const SWIMS:Record<'reef-shark'|'hammerhead',Swims>={'reef-shark':{cruise:1.05,push:2.2,brake:1.3,turn:1,quick:2.2,climb:.5,nod:.6,lean:.5,most:.5,slip:.06,hold:1.8,bend:2.1,bent:1.5,beat:10,pace:.6},hammerhead:{cruise:1.35,push:2.2,brake:1.3,turn:.85,quick:1.9,climb:.45,nod:.5,lean:.55,most:.5,slip:.06,hold:1.7,bend:2.3,bent:1.5,beat:9,pace:.6}};
+const SWIMS:Record<'reef-shark'|'hammerhead',Swims>={'reef-shark':{cruise:1.05,fast:2.3,push:2.2,brake:1.3,turn:1,quick:2.2,climb:.5,nod:.6,lean:.5,most:.5,slip:.06,hold:1.8,bend:2.1,bent:1.5,beat:10,pace:.6},hammerhead:{cruise:1.35,fast:2.8,push:2.2,brake:1.3,turn:.85,quick:1.9,climb:.45,nod:.5,lean:.55,most:.5,slip:.06,hold:1.7,bend:2.3,bent:1.5,beat:9,pace:.6}};
 /** iA: beat, how hard, turn of the head, nod. iB: bend of the body in a turn. */
 const POSE=/* glsl */`
 vec3 pose(vec3 p,vec4 s){float A=iA.y,t=max(0.,.62-p.z),q=iA.x+p.z*2.7;

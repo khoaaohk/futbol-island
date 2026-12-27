@@ -1,6 +1,7 @@
 /** Three that go in company, one program: tuna that never stop, blue tang that play dead when you come close, flying fish that leave the water one after the other and glide.
  *  Football idea, tuna: the whole line runs at one speed; whoever wants the ball is already moving. Blue tang: the dummy; lie still, let them go by, up again. Flying fish: the long
  *  pass over the press: a run-up, out of the crowd, down again where there is room. */
+import type {Swims} from './body';
 import {bank,BANK,build,clamp,col,ease,fin,hash,herd,leaf,len,lifeMaterial,loft,once,past,wrap,yieldTo,type Life,type LifeOptions,type Patch,type V3,room,ROOM} from './kit';
 import {edge,flip} from './parts';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis. */
@@ -28,7 +29,7 @@ export function flyingFishModel(){const n=WINGS.length-1;return build([loft(0,WI
  ...sides(8,v3([.036,-.044,-.050],[.030,-.040,-.140]),v3([.262,-.056,-.120],[.236,-.056,-.215],[.120,-.050,-.262]),5,1),
  // where it breaks the water: a crown of drops and a ring of foam, drawn at the spot itself
  {part:12,S:(u,v)=>{const a=v*Math.PI*2;return [Math.cos(a),u,Math.sin(a)];},us:[0,1],vs:Array.from({length:19},(_,i)=>i/18),to:[0,0,0],skin:(u,v)=>[u,v,0],out:1},{part:13,S:(u,v)=>{const a=v*Math.PI*2,r=.55+.45*u;return [Math.cos(a)*r,0,Math.sin(a)*r];},us:[0,1],vs:Array.from({length:19},(_,i)=>i/18),to:[0,0,0],skin:(u,v)=>[u,v,0],out:-1}]);}
-/** iA: beat, how hard, bend (flying fish: wings open 0..1), own number. iB: flying fish: where it broke the water last (x, y, z in the sea) and how long ago (0..1, 1 = over). uSkin: 0 tuna, 1 blue tang, 2 flying fish. */
+/** iA: beat, how hard, - (flying fish: wings open 0..1), own number. iB: bend in a turn; flying fish: where it broke the water last (x, y, z in the sea) and how long ago (0..1, 1 = over). uSkin: 0 tuna, 1 blue tang, 2 flying fish. */
 const HEAD='uniform float uSkin;';
 const POSE=/* glsl */`
 vec3 pose(vec3 p,vec4 s){float A=iA.y,sx=sign(p.x),fly=step(1.5,uSkin),t=max(0.,mix(.10,.36,step(.5,uSkin)*(1.-fly)+fly*.8)-p.z),q=iA.x+p.z*mix(3.6,4.6,step(.5,uSkin));
@@ -39,7 +40,7 @@ vec3 pose(vec3 p,vec4 s){float A=iA.y,sx=sign(p.x),fly=step(1.5,uSkin),t=max(0.,
   p.x+=A*.55*t*t*sin(q);if(s.x>2.5&&s.x<3.5)p.x+=A*.07*s.w*sin(q-1.);return p;}
  if(s.x>5.5&&s.x<6.5){float tang=step(.5,uSkin),f=sin(uTime*7.5+iA.w*20.);p.x+=sx*s.w*(tang*(.03-.07*max(0.,f))+(1.-tang)*.015*sin(uTime*1.3+iA.w*9.));p.y+=s.w*tang*.085*f;p.z+=s.w*tang*.05*f;}
  else if(s.x>3.5&&s.x<4.5)p.x+=s.w*.014*sin(uTime*6.+p.z*20.+iA.w*9.);
- p.x+=A*mix(.42,.17,step(.5,uSkin))*t*t*sin(q)-iA.z*mix(.10,.16,step(.5,uSkin))*(p.z-.1)*(p.z-.1);
+ p.x+=A*mix(.42,.17,step(.5,uSkin))*t*t*sin(q)+iB.x*mix(.10,.16,step(.5,uSkin))*(p.z-.1)*(p.z-.1);
  if(s.x>2.5&&s.x<3.5)p.x+=A*mix(.085,.055,step(.5,uSkin))*s.w*sin(q-1.05);
  return p;}`;
 /** Out of the water it is still to be seen from below: drawn as if it lay in the water's skin, a little unsteady; the crown and the ring stand where it went through. */
@@ -79,14 +80,14 @@ if(uSkin<.5){vec3 night=${col('#0f2350')},blue=${col('#2f6fd0')},si=${col('#e6ef
 }`;
 const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'schools',pose:POSE,paint:PAINT.replaceAll('iK','vB.w'),head:HEAD,world:WORLD,clip:CLIP,uniforms:{uSkin:{value:skin}},step:.007,side:2});
 /** speed: m/s; slot: the school's half size (side, height, length); flee: from here on they part before you. */
-type Band={name:string;model:()=>ReturnType<typeof tunaModel>;skin:number;n:readonly [number,number,number];size:number;R:number;speed:number;slot:V3;flee:number;from:number;see:number;beat:number;amp:number;rush:number;low:number;dead:boolean};
-const TUNAS:Band={name:'tuna',model:tunaModel,skin:0,n:[7,5,3],size:1.42,R:12,speed:2.6,slot:[2.5,.8,2.6],flee:3.2,from:9,see:62,beat:5.2,amp:.75,rush:1.5,low:1.1,dead:false};
-const TANGS:Band={name:'blue-tang',model:blueTangModel,skin:1,n:[8,6,3],size:.50,R:3.2,speed:.62,slot:[1.15,.62,.95],flee:1.7,from:5.5,see:34,beat:3.6,amp:.7,rush:.5,low:.30,dead:true};
+type Band={name:string;model:()=>ReturnType<typeof tunaModel>;skin:number;n:readonly [number,number,number];size:number;R:number;speed:number;slot:V3;flee:number;from:number;see:number;beat:number;amp:number;rush:number;low:number;dead:boolean;/** Its body (body.ts). */swim:Swims};
+const TUNAS:Band={name:'tuna',model:tunaModel,skin:0,n:[7,5,3],size:1.42,R:12,speed:2.6,slot:[2.5,.8,2.6],flee:3.2,from:9,see:62,beat:5.2,amp:.75,rush:1.5,low:1.1,dead:false,swim:{cruise:2.6,push:6.4,brake:3.5,turn:1.9,quick:3.2,climb:.5,nod:1.1,lean:.32,most:.6,slip:.14,hold:3,bend:.45,bent:1.5,beat:18}};
+const TANGS:Band={name:'blue-tang',model:blueTangModel,skin:1,n:[8,6,3],size:.50,R:3.2,speed:.62,slot:[1.15,.62,.95],flee:1.7,from:5.5,see:34,beat:3.6,amp:.7,rush:.5,low:.30,dead:true,swim:{cruise:.62,push:4.5,brake:3,turn:3,quick:4.5,climb:.6,nod:2,lean:.2,most:.35,whirl:4.2,slip:.13,hold:3.6,bend:.45,bent:1.5,beat:15}};
 const HERE={x:0,y:0,z:0},SPOT={x:0,z:0};
 /** A company on its round: each has its own place in it and its own momentum; they part before you and close again. Tuna put on speed together when the ring reaches them; the tang all lie down on their side and play dead, then pop up again. */
 function band(o:LifeOptions&{range?:number},k:Band):Life{
  const tier=o.tier??0,n=o.n??k.n[tier],at=o.at??[0,-5,0],R=o.range??k.R,size=o.scale??k.size,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*2.3)<.5?1:-1;
- const h=herd({name:k.name,floor:o.floor,built:once(k.name,k.model),material:look(o,k.skin),n,U:o.U,tier,r:.72*size,from:k.from,to:k.from*1.5,see:k.see,/* the school parts before the lens by itself (`fear`): pushed aside once more it would end up in a stone */firm:true}),P=h.P,c0=o.U.uCam.value,small=.8+size*.9;
+ const h=herd({name:k.name,floor:o.floor,built:once(k.name,k.model),material:look(o,k.skin),n,U:o.U,tier,r:.72*size,from:k.from,to:k.from*1.5,see:k.see,swim:{...k.swim,rocks:o.rocks,wide:.6*size,low:k.low*.85},/* the school parts before the lens by itself (`fear`): pushed aside once more it would end up in a stone */firm:true}),P=h.P,c0=o.U.uCam.value,small=.8+size*.9;
  // per fish: place x y z, speed x y z, yaw, bend, beat, own place in the company x y z, pitch, how dead it plays, floor: asked at x z, what it heard, own number
  const N=18,F=new Float32Array(n*N);let a=hash(seed)*6.283,dash=0,rest=3,act=-1,was=99;
  for(let i=0;i<n;i++){const j=i*N,b=i*2.39996+seed,y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y),c=Math.cbrt(.30+.70*hash(i*1.3+seed));F[j+9]=Math.cos(b)*r*k.slot[0]*c;F[j+10]=y*k.slot[1]*c;F[j+11]=Math.sin(b)*r*k.slot[2]*c;const X=at[0]+Math.cos(a)*R,Z=at[2]+Math.sin(a)*R*.78;F[j]=X+F[j+9];F[j+2]=Z+F[j+11];F[j+1]=Math.min(-.6,Math.max(at[1]+F[j+10],floor(F[j],F[j+2])+k.low*1.3));F[j+6]=-a+(turn>0?0:Math.PI);F[j+8]=hash(i)*6.28;F[j+14]=1e9;F[j+17]=hash(i*5.1+seed);
@@ -98,7 +99,7 @@ function band(o:LifeOptions&{range?:number},k:Band):Life{
   let cx=at[0]+Math.cos(a)*R,cz=at[2]+Math.sin(a)*R*.78;const cy=at[1]+Math.sin(a*1.7+seed)*.6,gx=-Math.sin(a)*turn,gz=Math.cos(a)*.78*turn,gl=Math.sqrt(gx*gx+gz*gz)||1,fx=gx/gl,fz=gz/gl,ax=cx-c0.x,ay=cy-c0.y,az=cz-c0.z;
   // out of sight: they stand still and nothing is worked out
   if(ax*ax+ay*ay+az*az>(k.see+R)*(k.see+R)&&dt>0){h.mesh.visible=false;return;}
-  SPOT.x=cx;SPOT.z=cz;bank(o,SPOT);if(BANK.wet>0){const q=Math.max(0,BANK.over+k.slot[0])+BANK.wet*2;cx+=BANK.x*q;cz+=BANK.z*q;}
+  SPOT.x=cx;SPOT.z=cz;bank(o,SPOT);if(BANK.wet>0){const q=Math.max(0,BANK.over+k.slot[0])+BANK.wet*3.6/* (they swing wider than their middle does) */;cx+=BANK.x*q;cz+=BANK.z*q;}
   const ux=p.x-cx,uy=p.y-cy,uz=p.z-cz,D=Math.sqrt(ux*ux+uy*uy+uz*uz);if(k.dead){if(act<0&&rest<0&&D<3&&was>=3)act=0;was=D;}
   const lx=c0.x-p.x,ly=c0.y-p.y,lz=c0.z-p.z,l2=lx*lx+ly*ly+lz*lz,lens=l2>.01&&l2<81,quick=1+k.rush*Math.min(1,dash),stony=!!o.rocks?.length,own2=(.65+size*.35)**2;
   for(let i=0;i<n;i++){const j=i*N,s=F[j+17],ox=F[j+9],oy=F[j+10],oz=F[j+11];
@@ -107,22 +108,22 @@ function band(o:LifeOptions&{range?:number},k:Band):Life{
     if(k.dead){const v=Math.sin(t*.33+i*2.2);if(v>.78&&F[j+16]>-900)ty+=(F[j+16]+.26-ty)*Math.min(1,(v-.78)*7)*(ty-F[j+16]<5?1:0);}
     // playing dead: over on its side it goes, one after the other
     const w=act-.05-.55*s;let dead=act<0?0:w<0?0:w<.35?w/.35:w<3.2+.7*s?1:0;dead=F[j+13]+(dead-F[j+13])*(1-Math.exp(-dt*(dead>F[j+13]?7:4)));F[j+13]=dead;
-    let vx=(tx-F[j])*1.1+fx*k.speed*quick,vy=(ty-F[j+1])*1.1,vz=(tz-F[j+2])*1.1+fz*k.speed*quick;const m=lens?Math.min(1,Math.max(0,((F[j]-p.x)*lx+(F[j+1]-p.y)*ly+(F[j+2]-p.z)*lz)/l2)):0,dx=F[j]-p.x-lx*m,dy=F[j+1]-p.y-ly*m,dz=F[j+2]-p.z-lz*m,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1,u=Math.min(1,Math.max(0,(d-k.flee*.4)/(k.flee*.6))),fear=(1-u*u*(3-2*u))*(1-.75*dead);
+    let vx=(tx-F[j])*1.1+fx*k.speed*quick,vy=Math.min(k.speed*.6,Math.max(-k.speed*.6,(ty-F[j+1])*1.1)),vz=(tz-F[j+2])*1.1+fz*k.speed*quick;const m=lens?Math.min(1,Math.max(0,((F[j]-p.x)*lx+(F[j+1]-p.y)*ly+(F[j+2]-p.z)*lz)/l2)):0,dx=F[j]-p.x-lx*m,dy=F[j+1]-p.y-ly*m,dz=F[j+2]-p.z-lz*m,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1,u=Math.min(1,Math.max(0,(d-k.flee*.4)/(k.flee*.6))),fear=(1-u*u*(3-2*u))*(1-.75*dead);
     if(fear>0){const q=fear*(k.dead?3.4:6)/d;vx+=dx*q;vy+=dy*q*.7;vz+=dz*q;}vx*=1-.92*dead;vz*=1-.92*dead;vy=vy*(1-.9*dead)-.10*dead;
     const lim=k.speed*quick*2+fear*3,v=Math.sqrt(vx*vx+vy*vy+vz*vz);if(v>lim){const q=lim/v;vx*=q;vy*=q;vz*=q;}
     const e=1-Math.exp(-dt*(2+fear*5));F[j+3]+=(vx-F[j+3])*e;F[j+4]+=(vy-F[j+4])*e;F[j+5]+=(vz-F[j+5])*e;HERE.x=F[j]+F[j+3]*dt;HERE.y=Math.min(-.45,F[j+1]+F[j+4]*dt);HERE.z=F[j+2]+F[j+5]*dt;if(stony)past(HERE,o.rocks,size*.62,dt*2.5);/* and nobody swims into you (asked only when it is so near: numbers handed over are thrown away) */const hx=p.x-HERE.x,hy=p.y-HERE.y,hz=p.z-HERE.z;if(hx*hx+hy*hy+hz*hz<own2)yieldTo(HERE,p,.65+size*.35,dt*2);F[j]=HERE.x;F[j+1]=HERE.y;F[j+2]=HERE.z;ROOM[0]=.76*size;ROOM[1]=dt;room(F,N,n,i);
     const bx=F[j]-F[j+14],bz=F[j+2]-F[j+15];if(bx*bx+bz*bz>(F[j+1]-F[j+16]<1?.0036:.03)){F[j+14]=F[j];F[j+15]=F[j+2];F[j+16]=floor(F[j],F[j+2]);}const low=F[j+16]+k.low;if(F[j+1]<low)F[j+1]+=(low-F[j+1])*Math.min(1,dt*9);
     const flat=Math.sqrt(F[j+3]*F[j+3]+F[j+5]*F[j+5]);if(flat>.08&&dead<.5){let g=Math.atan2(F[j+3],F[j+5])-F[j+6];g=(g-6.28318530718*Math.round(g/6.28318530718))*(1-Math.exp(-dt*(3.4+fear*6)));const most=5*dt;g=g>most?most:g<-most?-most:g;F[j+6]+=g;F[j+6]-=6.28318530718*Math.round(F[j+6]/6.28318530718);F[j+7]+=(Math.min(1.5,Math.max(-1.5,g/dt*.45))-F[j+7])*(1-Math.exp(-dt*5));}else F[j+7]*=Math.exp(-dt*4);
     F[j+12]+=(Math.min(.6,Math.max(-.8,Math.atan2(F[j+4],Math.max(flat,.35))))-F[j+12])*(1-Math.exp(-dt*3));F[j+8]=(F[j+8]+dt*(k.beat*(.55+.45*flat/k.speed))*(1-.9*dead))%6.28318530718;}
-   const D=F[j+13];P[0]=F[j];P[1]=F[j+1];P[2]=F[j+2];P[3]=F[j+12]*(1-D);P[4]=F[j+6];P[5]=-F[j+7]*.48+D*(s>.5?1.42:-1.42)+D*.10*Math.sin(t*2.1+i);const gx=F[j]-c0.x,gy=F[j+1]-c0.y,gz=F[j+2]-c0.z,g=Math.sqrt(gx*gx+gy*gy+gz*gz);P[6]=size*(.84+.32*s)*(g<small?.15+.85*ease(small*.35,small*.85,g):1);h.place(i);const q=i*4;h.iA[q]=F[j+8];h.iA[q+1]=k.amp*(1-.9*D)*(.8+.35*Math.min(1,dash));h.iA[q+2]=F[j+7];h.iA[q+3]=s;}
+   const D=F[j+13];P[0]=F[j];P[1]=F[j+1];P[2]=F[j+2];P[3]=0;P[4]=F[j+6];P[5]=D*(s>.5?1.42:-1.42)+D*.10*Math.sin(t*2.1+i);const gx=F[j]-c0.x,gy=F[j+1]-c0.y,gz=F[j+2]-c0.z,g=Math.sqrt(gx*gx+gy*gy+gz*gz);P[6]=size*(.84+.32*s)*(g<small?.15+.85*ease(small*.35,small*.85,g):1);h.place(i);const q=i*4;h.iA[q]=F[j+8];h.iA[q+1]=k.amp*(1-.9*D)*(.8+.35*Math.min(1,dash));h.iA[q+3]=s;}
   h.show();}};}
 export const createTuna=(o:LifeOptions&{range?:number}):Life=>band(o,TUNAS);
 export const createBlueTang=(o:LifeOptions&{range?:number}):Life=>band(o,TANGS);
 /** Flying fish: close under the surface on a wide round; every now and then, and when the ring reaches them, they put on speed, spread their wings and leave the water one after the other. */
-const RUN=1.05,GLIDE=2.5,SINK=1.5;
+const RUN=1.05,GLIDE=2.5,SINK=1.5,FLYER:Swims={cruise:1.7,push:9,brake:4.5,turn:2.2,quick:3.6,climb:.9,nod:2.5,lean:.25,most:.4,slip:.25,hold:6,bend:0,beat:26,low:.3};
 export function createFlyingFish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[7,5,3][tier],at=o.at??[0,-1.4,0],R=o.range??13,size=o.scale??.66,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*2.7)<.5?1:-1;
- const h=herd({name:'flying-fish',built:once('flying-fish',flyingFishModel),material:look(o,2),n,U:o.U,floor:o.floor,tier,r:.75*size,from:6,to:9.5,see:46,air:true}),P=h.P;
+ const h=herd({name:'flying-fish',built:once('flying-fish',flyingFishModel),material:look(o,2),n,U:o.U,floor:o.floor,tier,r:.75*size,from:6,to:9.5,see:46,air:true,swim:FLYER}),P=h.P;
  // per fish: its place on the round, offset aside, offset in depth, since when it runs up (below 0: waits), beat, wings, where it broke the water x z, how long ago, height, pitch, own number, pushed aside x z, the floor: asked at x z, heard
  const N=17,F=new Float32Array(n*N);let next=2+hash(seed)*4;const a0=hash(seed+3)*6.283;for(let i=0;i<n;i++){const j=i*N;F[j]=a0-turn*((i+1)>>1)*.72/R-turn*i*.12/R;F[j+1]=(i%2?1:-1)*((i+1)>>1)*.62+(hash(i+seed)-.5)*.2;F[j+2]=-.16*(i%3);F[j+3]=-99;F[j+4]=i*1.7;F[j+8]=1;F[j+9]=-1.2;F[j+11]=hash(i*3.7+seed);F[j+14]=1e9;}
  const go_=(late:number)=>{next=11+hash(seed+late)*7;for(let i=0;i<n;i++)F[i*N+3]=-(((i+1)>>1)*.30+i*.06);};
@@ -140,5 +141,5 @@ export function createFlyingFish(o:LifeOptions&{range?:number}):Life{
    // room for you, and back
    if(dt>0){const ax=X+F[j+12]-p.x,az=Z+F[j+13]-p.z,ay=y-p.y,e=Math.sqrt(ax*ax+ay*ay+az*az)||1,g=1-Math.exp(-dt*3);if(e<1.7){const q=(1.7-e)/e*1.6*g;F[j+12]+=ax*q;F[j+13]+=az*q;}else{F[j+12]-=F[j+12]*g*.4;F[j+13]-=F[j+13]*g*.4;}}
    X+=F[j+12];Z+=F[j+13];const bx=X-F[j+14],bz=Z-F[j+15];if(bx*bx+bz*bz>.04){F[j+14]=X;F[j+15]=Z;F[j+16]=floor(X,Z);}const low=F[j+16]+.35;if(y<low)y=Math.min(low,-.15);F[j+9]=y;if(F[j+8]===0){F[j+6]=X;F[j+7]=Z;}
-   P[0]=X;P[1]=y;P[2]=Z;P[3]=F[j+10];P[4]=Math.atan2(hx,hz);P[5]=turn*.22*F[j+5];P[6]=size*(.86+.28*s);h.place(i);const q=i*4;h.iA[q]=F[j+4];h.iA[q+1]=y>0?.12:Math.min(1.1,.42+v*.12);h.iA[q+2]=F[j+5];h.iA[q+3]=s;h.iB[q]=F[j+6];h.iB[q+1]=0;h.iB[q+2]=F[j+7];h.iB[q+3]=F[j+8];}
+   P[0]=X;P[1]=y;P[2]=Z;P[3]=0;P[4]=Math.atan2(hx,hz);P[5]=0;P[6]=size*(.86+.28*s);h.place(i);const q=i*4;h.iA[q]=F[j+4];h.iA[q+1]=y>0?.12:Math.min(1.1,.42+v*.12);h.iA[q+2]=F[j+5];h.iA[q+3]=s;h.iB[q]=F[j+6];h.iB[q+1]=0;h.iB[q+2]=F[j+7];h.iB[q+3]=F[j+8];}
   h.show();}};}

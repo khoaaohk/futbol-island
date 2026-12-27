@@ -2,6 +2,7 @@
  *  the little angler of the deep with a lamp of its own on a rod.
  *  Football idea, puffer: the keeper who comes out and makes themself big leaves the least goal to shoot at. Lionfish: jockey; stay side on, look wide, give ground slowly and do not dive in.
  *  Angler: show the ball, let the press come to it, then pass it round them. */
+import type {Swims} from './body';
 import {apart,aside,ball,both,build,clamp,col,ease,go,hash,herd,leaf,len,lifeMaterial,loft,mover,once,past,sound,spread,TO,tube,wake,wrap,yieldTo,type Life,type LifeOptions,type Patch,type V3} from './kit';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis. */
 const PUFF=[[.318,.004,.008,.008,1,-.012],[.314,.027,.022,.021,1,-.012],[.300,.036,.032,.031,1,-.012],[.262,.062,.060,.056,1,-.010],[.205,.094,.092,.090,1,-.006],[.120,.120,.114,.120,1,-.002],[.020,.126,.120,.134,1,0],[-.080,.108,.104,.118,1,0],[-.160,.076,.078,.084,1,.002],[-.225,.044,.050,.052,1,.004],[-.272,.026,.037,.035,1,.006],[-.296,.006,.033,.031,1,.006]] as const;
@@ -70,7 +71,7 @@ vec3 pose(vec3 p,vec4 s){float A=iA.y,k=iA.z,ph=iA.w*6.283,sx=sign(p.x),t=max(0.
   else if(s.x>3.5&&s.x<4.5){float f=sin(uTime*6.4+ph+s.y*1.8);p.z+=s.w*.050*f;p.x+=sx*s.w*(.020-.040*f*f);p.y+=s.w*.022*cos(uTime*6.4+ph);}
   else if(s.x<.5||s.x>12.5){float b=.5+.5*sin(uTime*1.3+ph);p*=1.+.012*b*smoothstep(-.1,.1,p.z);}
  }
- float q=iA.x+p.z*8.;p.x+=A*(.55*t*t+.01*t)*sin(q)-iB.x*.9*t*t;if(s.x>4.5&&s.x<5.5)p.x+=A*.040*s.w*sin(q-1.2);
+ float q=iA.x+p.z*8.;p.x+=A*(.55*t*t+.01*t)*sin(q)+iB.x*.9*t*t;if(s.x>4.5&&s.x<5.5)p.x+=A*.040*s.w*sin(q-1.2);
  return p;}`;
 /* Puffer: four saddles over the back, narrower towards the belly, with a paler rim; blue lines running out from the eye; the small beak and its smile. Lionfish: stripes, wide, thin, wide, thin. Angler: a row of small lights along the flank. */
 const PAINT=/* glsl */`
@@ -111,11 +112,13 @@ if(uSkin<.5){vec3 cream=${col('#fff3e2')},plum=${col('#4a2a4e')},coral=${col('#f
   else{float r=abs(fract(S.y*6.)-.5)*2.;a=mix(plum,rose,.25+.55*S.z);a*=.84+.24*r;}
   vec3 to=L-P;float q=dot(to,to);add+=a*mint*lit*(.085/(.028+q))*max(0.,.35+.65*dot(M,normalize(to)))*.55;}
 }`;
+/** They hang on their fins and go any way, slowly (body.ts). */
+const PUFF_SWIMS:Swims={cruise:.5,fast:2,push:2,brake:1.6,turn:1.9,quick:3,climb:.3,nod:1.2,lean:.06,most:.12,hover:1.1,hold:3,bend:.5,bent:.8,beat:14},LION_SWIMS:Swims={cruise:.4,push:3.4,turn:1.5,quick:2.2,climb:.1,nod:.6,lean:.08,most:.12,hover:1,hold:5,bend:.36,bent:.6,beat:9},LAMP_SWIMS:Swims={cruise:.5,push:2.4,turn:1.3,quick:3,climb:0,nod:.8,lean:.03,most:.05,hover:1.7,hold:5,bend:.8,bent:1,beat:9};
 const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'hover',pose:POSE,paint:PAINT,head:HEAD,uniforms:{uSkin:{value:skin}},step:.005,side:2});
 /** The puffer: pokes about in one place; come close and it is a ball, wait and it lets the water out again. */
 export function createPuffers(o:LifeOptions):Life{
  const tier=o.tier??0,n=o.n??[2,1,1][tier],at=o.at??[0,-5,0],size=o.scale??1.6,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'puffer',built:once('puffer',pufferModel),material:look(o,0),n,U:o.U,floor:o.floor,tier,r:.42*size,from:8,to:12.5,see:44}),P=h.P,wide=.42*size,gap=.95*size;
+ const h=herd({name:'puffer',built:once('puffer',pufferModel),material:look(o,0),n,U:o.U,floor:o.floor,tier,r:.42*size,from:8,to:12.5,see:44,swim:{...PUFF_SWIMS,rocks:o.rocks,wide:.42*size,low:.20*size}}),P=h.P,wide=.42*size,gap=.95*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*3.1)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*1.2,at[1],at[2]+Math.sin(a)*1.2,a),floor,.5*size),q:i*2,amp:.5,big:0,want:0,calm:0,dash:0,next:1+hash(seed+i)*3,gx:0,gy:0,gz:0,s:seed+i*4.7};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all){c.want=1;c.calm=1.1;}},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
@@ -124,13 +127,13 @@ export function createPuffers(o:LifeOptions):Life{
    c.big+=(c.want-c.big)*(1-Math.exp(-dt*(c.want?5.5+14*hit:1.7)));c.dash=Math.max(0,c.dash-dt);sound(m,floor);const low=m.fy+(.24+.16*c.big)*size,ty=Math.min(-.6,Math.max(at[1]+c.gy+c.big*.25,low+.06));
    TO[0]=at[0]+c.gx-dx*c.big*.5;TO[1]=ty;TO[2]=at[2]+c.gz-dz*c.big*.5;TO[3]=c.big>.3?.22:c.dash>0?1.1:.38;TO[4]=c.big>.3?.7:1.7;TO[5]=.3;TO[6]=dt;go(m);yieldTo(m,p,1.45,dt);past(m,o.rocks,wide,dt);if(i)apart(m,all[i-1].m,gap,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*6));if(m.y>-.45)m.y=-.45;
    c.q=(c.q+dt*(3.2+m.speed*7+c.dash*9))%6.28318530718;c.amp+=((c.big>.3?.25:.6+c.dash)-c.amp)*(1-Math.exp(-dt*3));const w=c.big*(1-c.big*.45);
-   P[0]=m.x;P[1]=m.y+.02*Math.sin(t*1.5+c.s);P[2]=m.z;P[3]=m.pitch*.5+.10*c.big*Math.sin(t*1.7+c.s);P[4]=m.yaw;P[5]=m.roll+.22*w*Math.sin(t*2.6+c.s);P[6]=size*(1-.12*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.big*(1+.24*hit);/* rounder still when you knock against it: a ball that rolls away */h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;}
+   P[0]=m.x;P[1]=m.y+.02*Math.sin(t*1.5+c.s);P[2]=m.z;P[3]=.10*c.big*Math.sin(t*1.7+c.s);P[4]=m.yaw;P[5]=.22*w*Math.sin(t*2.6+c.s);P[6]=size*(1-.12*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.big*(1+.24*hit);/* rounder still when you knock against it: a ball that rolls away */h.iA[j+3]=hash(c.s);}
   h.show();}};}
 const HERE={x:0,y:0,z:0};
 /** The lionfish: hangs by its rock. Near you it turns its side to you, opens its fans and gives ground a little at a time. */
 export function createLionfish(o:LifeOptions):Life{
  const tier=o.tier??0,n=o.n??[2,1,1][tier],at=o.at??[0,-5,0],size=o.scale??1.55,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'lionfish',built:once('lionfish',lionfishModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.45*size,from:8,to:12.5,see:44}),P=h.P,wide=.42*size,gap=1.05*size;
+ const h=herd({name:'lionfish',built:once('lionfish',lionfishModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.45*size,from:8,to:12.5,see:44,swim:{...LION_SWIMS,rocks:o.rocks,wide:.42*size,low:.30*size}}),P=h.P,wide=.42*size,gap=1.05*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2.3)*6.283;return {x:Math.cos(a)*.9*i,y:i*.35,z:Math.sin(a)*.9*i,vx:0,vz:0,yaw:a,turn:0,open:.35,q:i*2,side:hash(seed+i)<.5?1:-1,ask:0,low:-1e3,s:seed+i*5.3};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],px=at[0]+c.x,pz=at[2]+c.z;let py=at[1]+c.y+.10*Math.sin(t*.55+c.s);const dx=p.x-px,dy=p.y-py,dz=p.z-pz,d=len(dx,dy,dz),near=1-ease(3,5.8,d),hi=clamp(1-(t-heard)/3,0,1),hit=h.hit[i];h.news[i]=0;
@@ -139,20 +142,20 @@ export function createLionfish(o:LifeOptions):Life{
    const f=Math.max(0,2.3-d)*.9,l=len(dx,dz)||1,home=len(c.x,c.z),back=home>2.4?1.4:.12;c.vx+=((-dx/l*f-c.x*back*(f>0&&home<2.4?.1:1))-c.vx)*(1-Math.exp(-dt*2));c.vz+=((-dz/l*f-c.z*back*(f>0&&home<2.4?.1:1))-c.vz)*(1-Math.exp(-dt*2));c.x+=c.vx*dt;c.z+=c.vz*dt;HERE.x=at[0]+c.x;HERE.y=py;HERE.z=at[2]+c.z;past(HERE,o.rocks,wide,dt);c.x=HERE.x-at[0];c.z=HERE.z-at[2];if(i)apart(c,all[i-1],gap,dt);
    if(--c.ask<0){c.ask=5;c.low=floor(at[0]+c.x,at[2]+c.z)+.32*size;}const low=c.low;if(py<low)py=low;if(py>-.5)py=-.5;
    c.open+=(Math.max(near,hi,1.25*hit,.30+.20*Math.sin(t*.35+c.s))-c.open)*(1-Math.exp(-dt*(2.2+14*hit)));c.q=(c.q+dt*(1.5+len(c.vx,c.vz)*5))%6.28318530718;
-   P[0]=at[0]+c.x;P[1]=py;P[2]=at[2]+c.z;P[3]=.10+.05*Math.sin(t*.4+c.s);P[4]=c.yaw;P[5]=c.turn*.16+.05*Math.sin(t*.7+c.s);P[6]=size*(1-.14*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=.5;h.iA[j+2]=c.open;h.iA[j+3]=hash(c.s);h.iB[j]=c.turn*.6;h.iB[j+1]=near;}
+   P[0]=at[0]+c.x;P[1]=py;P[2]=at[2]+c.z;P[3]=.10+.05*Math.sin(t*.4+c.s);P[4]=c.yaw;P[5]=.05*Math.sin(t*.7+c.s);P[6]=size*(1-.14*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=.5;h.iA[j+2]=c.open;h.iA[j+3]=hash(c.s);h.iB[j+1]=near;}
   h.show();}};}
 /** The angler: its lamp hangs still in the dark, the fish swings about behind it and looks at you. (The lamp stays at `at`, so the glow round it can stand still, cast.ts.) */
 export function createAngler(o:LifeOptions):Life{
  const tier=o.tier??0,n=1,at=o.at??[0,-5,0],size=o.scale??1.8,seed=o.seed??1,floor=o.floor??(()=>-1e3);
- const h=herd({name:'angler',floor:o.floor,built:once('angler',anglerModel),material:look(o,2),n,U:o.U,tier,r:.52*size,from:9,to:13.5,see:52,firm:true}),P=h.P;
- let yaw=hash(seed)*6.283,turn=0,q=0,lamp=.7,swing=0,heard=-9,ask=0,low=-1e3;
+ const h=herd({name:'angler',floor:o.floor,built:once('angler',anglerModel),material:look(o,2),n,U:o.U,tier,r:.52*size,from:9,to:13.5,see:52,firm:true,swim:{...LAMP_SWIMS,low:.20*size}}),P=h.P;
+ let yaw=hash(seed)*6.283,/** How quickly it turns now (rad/s). */going=0,turn=0,q=0,lamp=.7,swing=0,heard=-9,ask=0,low=-1e3;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){
   if(h.news[0]){/* its lamp flutters */h.news[0]=0;heard=t;}
   const bx=at[0]-Math.sin(yaw)*LAMP_AT[2]*size,bz=at[2]-Math.cos(yaw)*LAMP_AT[2]*size,dx=p.x-bx,dy=p.y-at[1],dz=p.z-bz,d=len(dx,dy,dz),near=1-ease(3.5,8,d),hi=clamp(1-(t-heard)/2.2,0,1);
   // looks at you from behind its lamp; you come round, it comes round
-  const to=near>.05&&d>.9?Math.atan2(p.x-at[0],p.z-at[2]):Math.sin(t*.07+seed)*2.4+seed,g=clamp(wrap(to-yaw)*(1-Math.exp(-dt*1.3)),-1.1*dt,1.1*dt);yaw=wrap(yaw+g);turn+=((dt>0?clamp(g/dt*.8,-1,1):0)-turn)*(1-Math.exp(-dt*3));swing+=(clamp(-turn*.7+.35*Math.sin(t*.8+seed),-1,1)-swing)*(1-Math.exp(-dt*2));
+  const to=near>.05&&d>.9?Math.atan2(p.x-at[0],p.z-at[2]):Math.sin(t*.07+seed)*2.4+seed,want=clamp(wrap(to-yaw)*1.3,-1.1,1.1);/* its lamp hangs still, a heavy body swings behind it: it gathers way and loses it again */going+=(want-going)*(1-Math.exp(-dt*2.6));yaw=wrap(yaw+going*dt);turn+=(clamp(going*.8,-1,1)-turn)*(1-Math.exp(-dt*3));swing+=(clamp(-turn*.7+.35*Math.sin(t*.8+seed),-1,1)-swing)*(1-Math.exp(-dt*2));
   lamp+=((.55+.45*near+(hi>0?.5*Math.sign(Math.sin(hi*22)):0))-lamp)*(1-Math.exp(-dt*(hi>0?14:3)));q=(q+dt*(2.2+Math.abs(turn)*4))%6.28318530718;
   const pitch=clamp(-dy/Math.max(d,1)*.35*near,-.3,.3)+.05*Math.sin(t*.6+seed),s=Math.sin(yaw),c=Math.cos(yaw),lx=swing*.16*size,ly=(LAMP_AT[1]+.014*Math.sin(t*1.1+hash(seed)*6.283)-Math.abs(swing)*.03)*size,lz=LAMP_AT[2]*size,cp=Math.cos(pitch),sp=Math.sin(pitch),Y=ly*cp-lz*sp,Z=ly*sp+lz*cp;
   let y=at[1]-Y;if(--ask<0){ask=5;low=floor(at[0]-s*lz,at[2]-c*lz)+.24*size;}if(y<low)y=low;
-  P[0]=at[0]-(lx*c+Z*s);P[1]=y;P[2]=at[2]-(-lx*s+Z*c);P[3]=pitch;P[4]=yaw;P[5]=0;P[6]=size;h.place(0);h.iA[0]=q;h.iA[1]=.35+Math.abs(turn)*.5;h.iA[2]=clamp(lamp,0,1.4);h.iA[3]=hash(seed);h.iB[0]=turn;h.iB[1]=swing;
+  P[0]=at[0]-(lx*c+Z*s);P[1]=y;P[2]=at[2]-(-lx*s+Z*c);P[3]=pitch;P[4]=yaw;P[5]=0;P[6]=size;h.place(0);h.iA[0]=q;h.iA[1]=.35+Math.abs(turn)*.5;h.iA[2]=clamp(lamp,0,1.4);h.iA[3]=hash(seed);h.iB[1]=swing;
   h.show();}};}

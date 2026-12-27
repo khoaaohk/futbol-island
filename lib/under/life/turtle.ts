@@ -1,5 +1,6 @@
 /** A green sea turtle, 1.3 m from beak to tail: a few slow wing beats of the front flippers, then a long glide; it looks at you as it passes.
  *  Football idea (AGENTS.md): it saves its strength between strokes, as a midfielder walks when the ball is far and bursts when it counts. */
+import type {Swims} from './body';
 import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,square,steer,wrap,type Life,type LifeOptions,type Mover,type V3,once,len} from './kit';
 // z, half width, height of the dome, depth of the belly plate, squareness, axis
 const SHELL=[[.545,.012,.008,.008,1],[.515,.15,.04,.045,.96],[.42,.30,.115,.085,.94],[.27,.405,.180,.105,.93],[.07,.445,.218,.110,.93],[-.13,.422,.212,.108,.93],[-.31,.352,.170,.098,.94],[-.45,.240,.110,.078,.95],[-.555,.105,.05,.045,.97],[-.60,.012,.008,.008,1]] as const;
@@ -23,7 +24,7 @@ vec3 pose(vec3 p,vec4 s){
   float q=iA.x-k*.85,f=A*.78*sin(q)*(.62+.5*k)-.10-.20*G*k-.10*G,w=-A*.80*cos(q)*(.30+.70*k)+.10*G,sw=A*.30*sin(iA.x+1.5)+.42*G+iB.x*x*.35*(1.-T)+.88*T;
   float c=cos(w),i=sin(w),m=-.55*k*k*.8;d=vec3(d.x,d.y*c-(d.z-m)*i,d.y*i+(d.z-m)*c+m);// the blade turns: front edge down on the way down
   c=cos(sw);i=sin(sw);d=vec3(d.x*c+d.z*i,d.y,d.z*c-d.x*i);c=cos(f);i=sin(f);d=vec3(d.x*c-d.y*i,d.x*i+d.y*c,d.z);d+=o;return vec3(d.x*x,d.yz);}
- if(s.x>3.5){float x=sign(p.x),k=s.w;p.y+=k*(.10*iA.y*sin(iA.x+2.2)-.02+.04*sin(uTime*.9+x));p.x+=k*(-iB.x*.22+x*.03*sin(uTime*.7));p.z+=.20*iB.z*k;p.x*=1.-.42*iB.z*k;return p;}
+ if(s.x>3.5){float x=sign(p.x),k=s.w;p.y+=k*(.10*iA.y*sin(iA.x+2.2)-.02+.04*sin(uTime*.9+x));p.x+=k*(iB.x*.22+x*.03*sin(uTime*.7));p.z+=.20*iB.z*k;p.x*=1.-.42*iB.z*k;return p;}
  if(s.x>.5&&p.z>.30){float T=iB.z*smoothstep(.30,.44,p.z);p.z=mix(p.z,.36+(p.z-.36)*.42,T);p.xy*=1.-.14*T;p.y-=.012*T;float k=smoothstep(.38,.78,p.z);vec3 d=p-vec3(0.,0.,.40);float a=iA.z*k,c=cos(a),i=sin(a);d=vec3(d.x*c+d.z*i,d.y,d.z*c-d.x*i);a=iA.w*k;c=cos(a);i=sin(a);d=vec3(d.x,d.y*c+d.z*i,d.z*c-d.y*i);p=d+vec3(0.,0.,.40);}
  return p;}`;
 const PLATES:readonly [number,number][]=[[0,.385],[0,.175],[0,-.050],[0,-.270],[0,-.455],[.235,.275],[.285,.065],[.270,-.155],[.185,-.350]];
@@ -53,9 +54,11 @@ else{// skin: dark plates with pale lines between, big ones on the crown and alo
  if(head){a=mix(a,mix(a*.55+.25*pale,${col('#8a7338')},.4),smoothstep(.885,.925,P.z)*.8);// the horn of the beak, the mouth, the nostrils
   float my=-.012+.16*(.95-P.z)*(.95-P.z)*4.*.25+.010*smoothstep(.90,.79,P.z);a=mix(a,vec3(.035,.026,.012),lfLine(P.y,my,.0045)*smoothstep(.785,.80,P.z)*step(.004,abs(P.x))*.9);a=mix(a,vec3(.02),smoothstep(.009,.004,length(vec2(abs(P.x)-.018,P.y-.052)))*step(.9,P.z));}
  wet=.35;}`;
+/** How it swims (body.ts): it rows itself round slowly, on its long glides it hardly turns. */
+const TURTLE_SWIMS:Swims={cruise:.75,push:1.1,brake:.7,turn:.75,quick:1.7,climb:.45,nod:.55,lean:.5,most:.45,slip:.08,hold:1.5,bend:1.4,bent:1.2,beat:6};
 export function createTurtle(o:LifeOptions&{/** Half size of the round it swims (m). */range?:number;/** Something else moves it (the Current): sets where it is and how it lies, gives its size (1 = its own, below 0 = it swims by itself). */carry?:(i:number,t:number,dt:number,m:Mover)=>number}):Life{
  const n=o.n??1,tier=o.tier??0,at=o.at??[0,-4,0],R=o.range??9,size=o.scale??1.05,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'turtle',built:once('turtle',turtleModel),material:lifeMaterial(o.U,{name:'turtle',pose:POSE,paint:PAINT,step:.006}),n,U:o.U,floor:o.floor,tier,r:1.1*size});
+ const h=herd({name:'turtle',built:once('turtle',turtleModel),material:lifeMaterial(o.U,{name:'turtle',pose:POSE,paint:PAINT,step:.006}),n,U:o.U,floor:o.floor,tier,r:1.1*size,/* (what the Current carries does not swim) */swim:o.carry?undefined:{...TURTLE_SWIMS,rocks:o.rocks,wide:.9*size,low:.6}});
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*3)*6.283;return {m:mover(at[0]+Math.cos(a)*R*.8,at[1],at[2]+Math.sin(a)*R*.8,a+Math.PI),a,q:0,amp:1,left:3+i,look:0,nod:0,up:0,wait:0,s:seed+i};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
@@ -69,5 +72,5 @@ export function createTurtle(o:LifeOptions&{/** Half size of the round it swims 
    const low=floor(m.x,m.z)+.7;ty=Math.min(-.7,Math.max(ty,low+.2));
    const push=.42+.42*c.amp*(.6+.4*Math.max(0,-Math.cos(c.q)));steer(m,tx,ty,tz,push*size,.42,.75,dt);aside(m,dx,dy,dz,d,1.2,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));}
    const see=(1-ease(3.5,8,d))*TURTLE.look,b=wrap(Math.atan2(dx,dz)-m.yaw),k=1-Math.exp(-dt*2);c.look+=((Math.abs(b)<2.2?clamp(b,-1,1)*see:0)-c.look)*k;c.nod+=(clamp(dy/Math.max(d,.5),-1,1)*see*.8-m.pitch*.3-c.nod)*k;c.up=.03*c.amp*Math.sin(c.q+.6);
-   h.put(i,m.x,m.y-c.up,m.z,m.pitch+.05*c.amp*Math.sin(c.q+1.9),m.yaw,m.roll,own<0?size:size*own);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;h.iB[j+2]=Math.min(1,hit*1.15);}
+   const free=!o.carry;h.put(i,m.x,m.y-c.up,m.z,(free?0:m.pitch)+.05*c.amp*Math.sin(c.q+1.9),m.yaw,free?0:m.roll,own<0?size:size*own);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;if(o.carry)h.iB[j]=m.turn;h.iB[j+2]=Math.min(1,hit*1.15);}
   h.show();}};}
