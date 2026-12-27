@@ -14,7 +14,7 @@ import type {SurfWorld} from './surfWorld';
 import type {SurfUniforms} from './surfLight';
 import type {RideSim} from './rideSim';
 import {floorOf} from './duckSim';
-import {createBelly,createClouds,createDeep,createFizz,createVeil,duckUniforms,setDuckMood,type DuckUniforms} from './duckWater';
+import {createBelly,createClouds,createDeep,createFizz,duckUniforms,setDuckMood,type DuckUniforms} from './duckWater';
 import {SHOT_MOOD,hourOf,sunny} from './duckLight';
 import {REEF_TILE} from './surfPaint';
 import {peelZ} from './waveShape';
@@ -60,14 +60,14 @@ export function floorShape(){const g=new T.PlaneGeometry(2,2,36,30);g.rotateX(-M
 export const floorPaint=(U:DuckUniforms)=>groundMaterial(U,0,'near',{head:`uniform sampler2D uShadeMap;uniform vec2 uShadeAt;uniform vec3 uReefAt;uniform vec4 uUnder;float shaded(vec3 p){vec2 w=vNetQ.xy-uUnder.xy,e=vec2(dot(w,uUnder.zw),dot(w,vec2(-uUnder.w,uUnder.z))*2.27);return(1.-texture2D(uShadeMap,(p.xz-uShadeAt)/${SHADE}.+.5).r)*(1.-.62*exp(-dot(e,e)));}`,
  shade:'shaded(vP)',top:'texture2D(uReefTop,(q+uReefAt.xy)*uReefAt.z)',show:'smoothstep(8.,17.,distance(vP,uCam))'});
 
-export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2}={}){
+export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2;/** asks for the two programs of the glass (duckGlass.ts), beside the others */glass?:()=>void}={}){
  const scene=new T.Scene(),renderer=world.renderer,tier=o.tier??world.tier;scene.name='duck';
  let surf:SurfUniforms|undefined;world.scene.traverse(m=>{const k=(m as T.Mesh).material as T.ShaderMaterial|undefined;if(k?.uniforms?.uWaveTab&&k.uniforms.uFlow)surf=k.uniforms as unknown as SurfUniforms;});
  if(!surf)throw new Error('duck: no wave');const SU=surf,U=duckUniforms(SU);
  const hemi=new T.HemisphereLight('#c9f6ff','#1f7f92',1.9),key=new T.DirectionalLight('#eafff6',1.7),fog=new T.Fog('#1590b8',2.5,34),box=new T.Group();scene.fog=fog;scene.add(hemi,key,key.target,box);
  const gone:{dispose():void}[]=[],field=new T.Group();scene.add(field);
  let paint:SeaPaint|null=null,painter:ReturnType<typeof seaPainter>|null=null,heads:Head[]|null=null,ready=false,busy=false,dead=false,step=0,sky='',ax=0,az=0,clock=0,puff=0,floor=-4,turtle:ReturnType<typeof createTurtle>|null=null,/* when this dive began, which way the wave breaks, how deep you are; the last picture's moment */began=0,side_=1,sunk=1,drawn=0,dives=0;
- let belly:ReturnType<typeof createBelly>|null=null,fizz:ReturnType<typeof createFizz>|null=null,veil:ReturnType<typeof createVeil>|null=null,overVeil:T.Mesh|null=null,ground:T.Mesh|null=null;
+ let belly:ReturnType<typeof createBelly>|null=null,fizz:ReturnType<typeof createFizz>|null=null,ground:T.Mesh|null=null;
  const dark=new Uint8Array(TEXELS*TEXELS),shade=new T.DataTexture(dark,TEXELS,TEXELS,T.RedFormat);shade.minFilter=shade.magFilter=T.LinearFilter;U.uShadeMap.value=shade;gone.push(shade);const shadeAt=U.uShadeAt.value;
  const plants:Record<string,Batch>={},shoals:{e:ReturnType<typeof createShoal>;m:ReturnType<typeof shoalMaterial>}[]=[];let plain:T.ShaderMaterial|null=null,lace:T.ShaderMaterial|null=null;
  const batch=(name:string,max:number,geo:T.InstancedBufferGeometry,m:T.Material)=>{for(const [n,s,b] of [['iP',4,0],['iR',4,0],['iA',4,1],['iB',4,1]] as const)geo.setAttribute(n,b?new T.InstancedBufferAttribute(new Uint8Array(max*s),s,true):new T.InstancedBufferAttribute(new Float32Array(max*s),s));geo.instanceCount=1;const mesh=new T.Mesh(geo,m);mesh.frustumCulled=false;mesh.name='duck-'+name;field.add(mesh);plants[name]={mesh,geo,max,n:0};gone.push(geo);};
@@ -88,7 +88,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
  const STEPS:(()=>void|Promise<void>|Generator<void,void>)[]=[
   ()=>{belly=createBelly(U);belly.size(world.spec.H);scene.add(belly.mesh,belly.skin);gone.push(belly);},
   ()=>{const c=createClouds(U,tier===2?54:96,tier===2?8:14);scene.add(c.mesh);gone.push(c);},()=>{const d=createDeep(U);scene.add(d.mesh);gone.push(d);},
-  ()=>{fizz=createFizz(U,tier===2?170:360,tier===2?60:120);veil=createVeil(U);overVeil=new T.Mesh(veil.mesh.geometry,veil.mesh.material);overVeil.frustumCulled=false;overVeil.renderOrder=99;overVeil.visible=false;overVeil.name='duck-veil-over';const copy=()=>veil!.copy(renderer);veil.mesh.onAfterRender=overVeil.onAfterRender=copy;scene.add(fizz.points,veil.mesh);world.scene.add(overVeil);gone.push(fizz,veil);},
+  ()=>{fizz=createFizz(U,tier===2?170:360,tier===2?60:120);scene.add(fizz.points);gone.push(fizz);},
   ()=>{const g=floorShape(),m=floorPaint(U);ground=new T.Mesh(g,m);ground.frustumCulled=false;ground.name='duck-ground';ground.renderOrder=3;scene.add(ground);gone.push(g,m);},
   ()=>{plain=thingMaterial(U,0);lace=thingMaterial(U,0,{lace:true});gone.push(plain,lace);},()=>{kit('table',5);},()=>{kit('brain',14);},
   ()=>{kit('stag',5);},()=>{kit('lettuce',tier===2?6:5);},()=>{kit('fan',6);},()=>{kit('bouquet',2);},()=>{kit('grass',20);},
@@ -134,13 +134,13 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
  /** What belongs to this scene, also what is hidden now; of the surfer only what is seen down here (drops, leash and landing mark asked for in this light would be new ones up there). */
  const inHere=(f:(o:T.Object3D)=>void)=>{for(const c of scene.children)if(c===box){c.traverseVisible(f);c.traverse(o=>{if(!o.visible&&((o as T.Mesh).material as T.MeshStandardMaterial|undefined)?.isMeshStandardMaterial)f(o);});/* leash and seaweed of a fall: they have a skin of their own for down here */}else c.traverse(f);};
  /** Everything is on the graphics chip before it is needed: one piece a picture, drawn into one corner point of the canvas before the real picture goes over it. */
- let queue:T.Mesh[]|null=null;const warm=()=>{enter();veil!.mesh.visible=true;
+ let queue:T.Mesh[]|null=null;const warm=()=>{enter();
   if(!queue){queue=[];const skins=new Set<unknown>();inHere(m=>{const k=(m as T.Mesh).material;if(box.getObjectById(m.id)){if(skins.has(k))return;skins.add(k);}/* of the surfer one piece for each skin: the shapes are on the chip since the first picture */if((m as T.Mesh).isMesh||(m as unknown as T.Points).isPoints)queue!.push(m as T.Mesh);});}
-  const one=queue.pop();if(!one)veil!.copy(renderer,true);/* its picture has its place before it is needed */if(one){
+  const one=queue.pop();if(one){
    // layers, not visibility: a hidden body would hide its own arms
    one.layers.set(9);const cull=one.frustumCulled,seen=one.visible;one.frustumCulled=false;one.visible=true;const c=world.camera.layers.mask;world.camera.layers.set(9);hemi.layers.enable(9);key.layers.enable(9);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);
    try{renderer.render(scene,world.camera);}finally{renderer.setScissorTest(false);world.camera.layers.mask=c;one.layers.set(0);one.frustumCulled=cull;one.visible=seen;}}
-  veil!.mesh.visible=false;leave();return !queue.length;};
+  leave();return !queue.length;};
  /** Things whose shader nobody has asked for yet: one at a time, all at once they stopped the picture. */
  const asked=new Set<T.Material>(),alone=new T.Object3D();let built=false,only:T.Object3D|null=null;alone.traverse=f=>{if(only)f(only);};alone.traverseVisible=()=>{};
  const fresh=()=>{let m:T.Mesh|null=null;inHere(o=>{const k=(o as T.Mesh).material as T.Material|undefined;if(!m&&k&&!asked.has(k))m=o as T.Mesh;});return m as T.Mesh|null;},ask=(m:T.Mesh,into:T.Scene)=>{asked.add(m.material as T.Material);only=m;try{renderer.compile(alone,world.camera,into);}finally{only=null;}};
@@ -160,7 +160,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
    if(this.make())return;
    if(step===STEPS.length){step++;want();this.dive(S);return;}
    if(step===STEPS.length+1){step++;skin=createDeepSkin(surfer,{...U,uKey:U.uSkinKey});gone.push(skin);return;}
-   if(step===STEPS.length+2){enter();const m=fresh();if(m)ask(m,scene);leave();if(!m){step++;ask(overVeil!,world.scene);}return;}
+   if(step===STEPS.length+2){enter();const m=fresh();if(m)ask(m,scene);leave();if(!m){step++;o.glass?.();}return;}
    if(!built)built=(renderer.info.programs as unknown as {isReady():boolean}[]).every(p=>p.isReady());if(!built)return;
    if(warm()){step++;ready=true;this.through(false);}},
   /** A dive begins here. */
@@ -169,8 +169,6 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
   bubbles(S:State,dt:number){if(!fizz)return;puff+=dt*(S.duck.t<1||S.duck.rolled>.1?46:S.duck.rise>=0?30:11);while(puff>1){puff--;const r=Math.random,k=r();const back=k<.45?.35:k<.8?-.15:-.95;fizz.drop(S.pos.x+S.seaX-ax+S.nose.x*back+(r()-.5)*.35,S.pos.y+S.nose.y*back+(k<.45?.12:.34)+(r()-.5)*.14,S.pos.z-az+(r()-.5)*.5,clock);}},
   /** Bubbles round the lens, while it flies through the wall (rideShot.ts). */
   fizzAt(S:State,dt:number){if(!fizz)return;puff+=dt*34;const C=world.camera,r=Math.random;while(puff>1){puff--;C.getWorldDirection(ahead);const far=.9+1.6*r(),q=(r()-.5)*1.5;fizz.drop(C.position.x+S.seaX-ax+ahead.x*far-ahead.z*q,C.position.y+ahead.y*far-.75+.9*r(),C.position.z-az+ahead.z*far+ahead.x*q,clock);}},
-  /** The water line over the glass, in whichever scene is drawn: duckWater.ts createVeil. */
-  wash(k:number,way:number,sx:number,sy:number,under:boolean,last:boolean){if(!veil||!overVeil)return;veil.set(k,way,sx,sy,world.camera.aspect,last);const on=k<1||last;overVeil.visible=!under&&on;veil.mesh.visible=under&&on;},
   /** The wave's skin lets you see the surfer on its other side (rideShot.ts). */
   through(on:boolean){if(!belly)return;U.uThru.value=on?1:0;belly.mesh.visible=!on;belly.skin.visible=on;},
   tick(dt:number){clock+=dt;U.uTime.value=clock;},
@@ -183,7 +181,7 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
    renderer.render(scene,cam);const i=renderer.info.render;world.stats.draws=i.calls;world.stats.triangles=i.triangles;},
   /** Back over the water. */
   leave,
-  dispose(){dead=true;leave();overVeil?.removeFromParent();for(const g of gone)g.dispose();paint?.dispose();scene.clear();},
+  dispose(){dead=true;leave();for(const g of gone)g.dispose();paint?.dispose();scene.clear();},
  };
 }
 export type DuckWorld=ReturnType<typeof createDuckWorld>;

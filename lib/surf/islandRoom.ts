@@ -18,7 +18,7 @@ import {createRideHost} from './rideHost';
 import {SEAM,RATIOS,onLeave,visitOf,type Visit,ease,firstRatio,lateGuard,part,toIsland,toRide,yawOf} from './islandSeam';
 import {BACK,HOME,LAND,OUT,SIGN,WASH,lens,moveBack,moveOut,planBack,planOut,type Lens,type Root} from './paddleOut';
 import {createPaddleActor} from './paddleActor';
-import {createWaterline,LASTS,type Pane} from '../under/waterline';
+import {createWaterline,GLASS,LASTS,type Pane} from '../under/waterline';
 import {seaColours} from '../graphics/seaTone';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
 import {SEA_SURF} from '../graphics/seaSurf';
@@ -94,7 +94,7 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat),flat=new T.Scene(),flatCam=new T.OrthographicCamera(-1,1,1,-1,0,1);quad.frustumCulled=false;flat.add(quad);
  let shot:T.FramebufferTexture|null=null;const zero=new T.Vector2();
  // the water on the lens: the wave home, its bubbles, what runs off the glass
- const glass=createWaterline(renderer,plain,calm),pane:Pane={y:0,f:0,r:0,u:1,tx:1,ty:1},soak=()=>{const c=seaColours(now);glass.tint(c[2],c[1].lerp(c[2],.5));};soak();
+ const glass=createWaterline(renderer,plain,calm),pane:Pane={y:0,f:0,r:0,u:1,tx:1,ty:1},soak=()=>{const c=seaColours(now);glass.tint(c[2],c[1].lerp(c[2],.5));};soak();GLASS.set(face,glass);/* the ride's duck dive draws its line with it too (duckGlass.ts) */
  const p=new T.Vector3(),q=new T.Quaternion(),qy=new T.Quaternion(),up=new T.Vector3(0,1,0),cam=new T.PerspectiveCamera(),e0=new T.Euler(),me=ride.state.pos,S=ride.state;
  const body=o.people?.()[0],vehicle=o.people?.()[1],actor=body?createPaddleActor(body,island,ride.surfer.board):null,mount=ride.surfer.root.getObjectByName('surfer-mount')!;
  /** The way out to the waves, in the island. */
@@ -204,7 +204,7 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
    host=document.createElement('div');host.setAttribute('data-surf-host','');document.body.appendChild(host);root=Dom.createRoot(host) as unknown as typeof root;const again=outings++>0;way=planOut(stood,faced,out.yaw,again,going?Math.hypot(going.x,going.z):0);move=moveOut(from,stood,way.land,again,going);rideNow();if(!plainWay)actor!.begin();set({phase:'in'});root!.render(React.createElement(H.default,{room,mute:o.mute}));ride.audio.wake();run();},
   close(){const w=onLeave(state.phase);if(w==='later')leaving=tapped=true;if(w!=='now')return;if(state.paused)set({paused:false});ride.input.hold=false;tapped=false;dry=false;
    home=planBack(stood,faced,out.yaw,outings>1);move=moveBack({...rest_,x:HOME.x+restAt.x,z:HOME.z+restAt.z},home.total);
-   if(plainWay){setRatio(ratioWas);inner(0);still=grab(T.LinearFilter,still);fade=0;t=0;}else{fade=-1;t=-WASH.up-WASH.full/2;}set({phase:'out'});ride.audio.event(plainWay?'paddle':'fall',plainWay?1:.6,S);world.start();},
+   if(plainWay){setRatio(ratioWas);inner(0);still=grab(T.LinearFilter,still);fade=0;t=0;}else{fade=-1;t=-WASH.up-WASH.full/2;soak();}set({phase:'out'});ride.audio.event(plainWay?'paddle':'fall',plainWay?1:.6,S);world.start();},
   resume(){if(!state.paused)return;set({paused:false});lastDraw=0;world.start();},
   dispose(){if(state.phase==='gone')return;const open=room.inside;gate.value=0;set({phase:'gone'});world.stop();if(open){back();give();const c=cover;cover=null;c?.();}drop();}};
  api=room;return room;}

@@ -85,7 +85,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   if(shot.on){view.button='none';view.line='';view.tunnel=false;}// SHOT hook
   if(view.line!==shown.line||view.button!==shown.button||view.tunnel!==shown.tunnel||view.camera!==shown.camera||view.film!==shown.film||view.riding!==shown.riding){shown={...view};watchers.forEach(f=>f());}
   if(near){near[0].set(S.pos.x,S.pos.y,S.pos.z,S.phase==='air'?0:.5);for(let i=1;i<3;i++){const m=sim.mates.all[i-1];if(m&&m.seen>.5)near[i].set(m.pos.x,m.pos.y,m.pos.z,.5);else near[i].w=0;}}
-  frames.forEach(f=>f());if(!duck.draw(S,dt*slow,real))draw(dt);// DUCK hook
+  frames.forEach(f=>f());if(!duck.draw(S,dt*slow,real))draw(dt);duck.over(real);// DUCK hook
  };
  {// Friends and legs once, near and far, before the shaders are asked for: their first drawing finishes their materials and meshes, and that was in the first picture and in later ones.
   for(const L of TUNNELS)waveParts(world.tier,L);sim.step(NOTHING);Object.assign(now,world.sea);now.clock=now.run=0;const M=sim.mates,here=S.pos as unknown as T.Vector3,away=new T.Vector3(0,99,0);
