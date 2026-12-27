@@ -97,6 +97,8 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   onDraw(f:()=>void){frames.add(f);return()=>{frames.delete(f);};},
   /** A tap skips what only needs watching. */
   skip(){sim.skip();shot.skip();/* SHOT hook */},
+  /** The words on the screen: seconds left, whether they ask for something at once, whether they came this very moment, a little longer, and away with them. */
+  get wordsLeft(){return coach.left;},get wordsUrgent(){return coach.urgent;},get wordsFresh(){return coach.fresh;},wordsStay(s:number){coach.stay(s);},hush(){coach.hush();},
   /** For films: a fall, now, for this reason. */
   wipe:sim.fall,
   /** The camera button: the next of the four views, kept for the next visit. In the tunnel the lens gets there in slow motion, through the wall of the wave (true); pressed again meanwhile, that is over. */

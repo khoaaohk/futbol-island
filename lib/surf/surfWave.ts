@@ -118,7 +118,7 @@ export function waveParts(tier: SurfTier, L: number): WaveParts {
   // beach side first: what is near hides what is behind before that is drawn
   for (let r = rows.length - 2; r >= 0; r--) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1, k0 = rows[r][0], k1 = rows[r + 1][0], D0 = cols[c], D1 = cols[c + 1];
     const part = k0 >= 70 && D0 > AHEAD ? 4 : k1 <= 38 || D0 > 1 || D1 < -L - 4.2 ? 2 : L > 2.5 /* a short tunnel is nowhere full: its inside fades */ && k0 >= 70 && k1 <= 92 && D1 < -1.55 && D0 > -L - 1.35 ? 0 : k0 >= 70 ? 3 : 1;
-    if (part === 4 && tier < 2 && k0 < 86) {// ahead of the break nothing runs over the wall that would show it: two rows in one, and at the edge to the full rows the point between them is kept, so no slit opens
+    if (part === 4 && tier < 2 && k0 < (tier ? 84 : 86)/* weight 1 has half rows from 85 on: across them a strip was left out, a slit of 14 cm along the foot of the wave (found Dec 27 2026 by tests/surf-mesh.cjs) */) {// ahead of the break nothing runs over the wall that would show it: two rows in one, and at the edge to the full rows the point between them is kept, so no slit opens
       if (k0 % 2) continue; const m = d, f = a + 2 * C, g = f + 1; if (cols[c - 1] > AHEAD) parts[4].push(a, b, f, b, g, f); else parts[4].push(a, b, m, b, g, m, m, g, f); continue; }
     parts[part].push(a, b, d, b, e, d); }
   const thin = (i: number) => i < net.full[0] || i > net.full[1];
