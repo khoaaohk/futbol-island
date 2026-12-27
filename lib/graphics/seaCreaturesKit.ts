@@ -310,7 +310,7 @@ col*=vCrT;`;
  *  and mixed a turquoise of their own, so on the dark sunset sea they were green stickers with cut-out edges. One layer: what is nearer the eye comes first in the index and writes its depth, the rest behind it is not drawn.
  *  No program or draw more than before. vSeaK: x metres offshore, y how see-through the sea is here (there an animal hides the corals under it; round a swimmer only as far out as waterSurface.ts swimClearAlpha lets one see the ground), z what the distance and `uCr.y` leave of it (0 .. 1: never there or gone at once). */
 export const seaBlend=<M extends T.Material>(m:M):M=>{m.blending=T.CustomBlending;m.blendSrc=T.OneFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;return m;};
-const SEA_LINKS='uniform vec3 uSf[24];uniform sampler2D uSfSea,uSfRip,uSeaFoam;varying vec3 vSeaK;';
+const SEA_LINKS='uniform vec3 uSf[24];uniform sampler2D uSfSea,uSfRip,uSeaFoam;uniform float uSwimClear;uniform vec2 uSwimXZ;varying vec3 vSeaK;';
 const SEA_VERT_HEAD=`varying vec3 vSeaK;uniform sampler2D uIsleTex;uniform vec4 uIsleBox,uClearWin;uniform float uSwimClear;uniform vec2 uSwimXZ;`;
 /** The depth trick of seaVeil.ts with room for a soft edge: under water a corner stands out along its normal by a tenth of its depth, `room` m at most. gone = metres from the eye where the last of it is lost in the haze. */
 const seaVert=(normal:string,room:string,gone:readonly [number,number],here:string,flat='')=>`
@@ -378,7 +378,9 @@ if(part<.5){
 const waterRound=`float path=.12*l+dw*.25;vec3 sea=mix(uSf[1],uSf[16],clamp(.2+dw*.12+l*.003,0.,.85));c*=exp(-path*vec3(.30,.05,.035));c=mix(c,sea,min(1.-exp(-path*.25),.86));c=mix(c,sea,inw*smoothstep(.6,1.,1.-abs(dot(n,V)))*min(.12+dw*.12,.55));`;
 /** What comes out: the surface's shade, mirror and gleam lie over the animal as over the sea beside it, foam hides it; where the sea is see-through (vSeaK.y) it stands solid in the water's own colour. */
 const SEA_OUT=`c*=1.-.32*shade*inw;c=mix(c,mix(uSf[19],uSf[5],.5*el),fr*inw);c+=uSf[17]*(gleam*.26*inw);c=mix(c,uSf[13],(1.-exp(-l*uSf[12].y))*(.12+.65*(1.-el)));
-float A=mix(1.,T*(1.-cap),inw);{float B=A+(1.-A)*vSeaK.y*.92;c=mix(low,c,A/max(B,.001));A=B;}A*=edge;`;
+float A=mix(1.,T*(1.-cap),inw);{float B=A+(1.-A)*vSeaK.y*.92;c=mix(low,c,A/max(B,.001));A=B;}A*=edge;
+${''/* what hangs under a swimmer (it stands in the picture already, seen through the sea) is not painted over by an animal further along the same line of sight: z = how deep that line comes closest to the swimmer, from the hip to the feet */}
+if(uSwimClear>0.){vec2 q=p-uSwimXZ,s=V.xz/max(V.y,.06);float z=clamp(dot(q,s)/max(dot(s,s),.01),0.,1.35);A*=1.-uSwimClear*smoothstep(z-.1,z+.35,dw)*(1.-smoothstep(.26,.62,length(q-s*z)));}`;
 /** The same water for animals with a material of their own (zoneLife.ts: turtles, fish, jellies), in place of seaVeil.ts's flat tint, which left one dull shape. Call after patchSeaVeil, in the material's own onBeforeCompile. */
 export function waterFor(s:{uniforms:Record<string,T.IUniform>;vertexShader:string;fragmentShader:string},m?:T.Material):void{
  const flat=seaVeilFragment(false);if(!s.fragmentShader.includes(flat))return;Object.assign(s.uniforms,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});if(m)seaBlend(m);
