@@ -2,7 +2,7 @@ import * as T from 'three';
 import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';import {poIssueBlocked,poTierAOnly} from './primeOrder';
 import {lagOn} from '../lagSwitches';
-import {nbMarkReady} from './noBlockPrograms';import {fv2DlBudget,fv2Log,FV2_LOG_SC} from './firstVisit2';import {fv3On,fv3ClassOf} from './firstVisit3';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_FRONT_IDLE_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtLater,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
+import {nbMarkReady,essentialDraw} from './noBlockPrograms';import {fv2DlBudget,fv2Log,FV2_LOG_SC} from './firstVisit2';import {fv3On,fv3ClassOf} from './firstVisit3';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_FRONT_IDLE_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtLater,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
 
 /**
  * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
@@ -44,10 +44,10 @@ export const LW_CALM_SPEED=15,LW_CALM_FLIGHT=2,LW_K=3,LW_K_PLAY=1,LW_K_PLAY_FAST
 type Prog={name?:string;cacheKey?:string;isReady?:()=>boolean};
 type DepthState=ReturnType<typeof depthStateOf>;
 type Proxy={isScene:true;/** lib/graphics/sceneLights.ts: whose lights */lightsOf?:T.Object3D|null;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
-export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean;soon?:boolean};
+export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean;soon?:boolean;lead?:boolean};
 /** calm-start: not in the first picture, but in the first second after it: the people in the street and the waves (`few`). Their four programs are the longest of all (half a second each on a phone with an empty shader
- *  cache), so before the first picture only on a driver that has nothing else to do, or that did QUICK_N programs so far in QUICK_MS each: there they stand in the street when the card goes. */
-const SOON=/^(D:)?(bean|sea)-/,QUICK_N=12,QUICK_MS=60;
+ *  cache; the waves' own sheet is not one of them: the first picture draws it), so before the first picture only on a driver that has nothing else to do, or that did QUICK_N programs so far in QUICK_MS each: there they stand in the street when the card goes. */
+const SOON=/^(D:)?(bean-|sea-(?!swell))/,QUICK_N=12,QUICK_MS=60;
 type Track={p:Prog;issuedAt:number;tick:number;lastPoll:number;polls:number;tierA:boolean;probe:boolean;dest?:boolean};
 export type LwStats={items:number;issued:number;complete:number;tierA:number;tierADone:number;polls:number;pollMaxMs:number;slowPolls:number;inFlight:number;
  warm:-1|0|1;holdMs:number;holdWhy:string;late:number;doneMs:number;startedAt:number;tapComplete:number;tapIssued:number};
@@ -199,16 +199,20 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   else{twin=new T.Mesh(o.geometry,dm);if(o.morphTargetInfluences){twin.morphTargetInfluences=o.morphTargetInfluences;twin.morphTargetDictionary=o.morphTargetDictionary;}}
   twin.name='lw-depth';return {o:twin,proxy:W.depthProxy,camera:W.camera,depth,tierA,src:o};
  };
+ /** calm-start: what can stop a picture while its program is missing (the player, the sky, the sea's sheets, a wall close by: never held back) is handed over before the rest of the first picture. The waves' sheet came as no. 18
+  *  of 40 and stopped frame 0 for 160 to 510 ms in the model of a phone with an empty shader cache. */
+ const putA=(it:LwItem)=>{let stops=false;if(calmOn&&trim==='3'&&holdStart>=0&&W&&!it.screen&&!it.depth)try{stops=essentialDraw(it.o,W.camera,W.scene);}catch{/* as before: in its turn */}
+  if(!stops){qA.push(it);return;}it.lead=true;let i=0;while(i<qA.length&&qA[i].lead)i++;qA.splice(i,0,it);};
  /** Queue one object (+ its shadow twins) if its key is new under the current light set. */
  const enqueue=(o:T.Object3D,tierA:boolean,first=false)=>{
   if(!W||!drawable(o))return;const k=itemKey(o)+(W.lights?'|t':'|s');
   if(seen.has(k)){if(tierA&&!later(o))promote(o);return;}seen.add(k);
   const lt=later(o);if(lt)tierA=false;const fq=!lt&&!tierA&&(first||(!!firstRule&&firstRule(o)));const q=tierA?qA:fq?qF:qB;
-  const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined};(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;
+  const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;
   const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);stats.items++;}}
  };
  /** An object already queued in tier B (title walk) that Town's hold finds in view moves to tier A. */
- const promote=(o:T.Object3D)=>{for(const q of [qF,qB]){const i=q.findIndex(x=>x.o===o);if(i>=0){const it=q.splice(i,1)[0];it.tierA=true;qA.push(it);return;}}};
+ const promote=(o:T.Object3D)=>{for(const q of [qF,qB]){const i=q.findIndex(x=>x.o===o);if(i>=0){const it=q.splice(i,1)[0];it.tierA=true;putA(it);return;}}};
  const scan=(until:number)=>{
   if(!W)return;
   if(!scanStack.length){if(curMode==='play'||now()-scanAt<LW_RESCAN_MS)return;scanStack.push(W.scene);}// in play: no new passes (heat): the hold's walk is the set
