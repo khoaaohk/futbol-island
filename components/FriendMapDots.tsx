@@ -5,7 +5,9 @@
 // place as poses arrive; the relay's 1 Hz beacon keeps far friends fresh). Nothing runs while the dots are not live (map closed /
 // minimap collapsed / no party): when live, a pose, roster or Hide change only arms ONE timer, and the dots re-render at most every
 // `everyMs` and only if a friend appeared, left, changed state or moved `minMove` m. No frame loop, no per-frame allocation.
-import {memo,useEffect,useState} from 'react';
+import {memo,useContext,useEffect,useState} from 'react';
+import {MapLive} from './mapLive';
+import {PAPER} from '@/lib/town/mapSheet';
 import {multiplayerEnabled} from '@/lib/multiplayer/config';
 import {onPoses,partyStore} from '@/lib/multiplayer';
 import {hiddenFriends,onFriendFilters} from '@/lib/multiplayer/roomParty';
@@ -55,9 +57,9 @@ type Props={mode:'full'|'mini';live:boolean;
 function FriendMapDots({mode,live,onTip}:Props){
  const full=mode==='full';
  // Full map (only while open): ~3 Hz, half-metre steps. Minimap: 2 Hz at most, and only for a step of 1 m or more.
- const dots=useFriendDots(live,full?.5:1,full?300:500);
+ const dots=useFriendDots(live,full?.5:1,full?300:500),{size,hit}=useContext(MapLive);
  if(!dots.length)return null;
- const r=full?8.5:5,k=r/7.5; // full map: just under You (r 9 + its halo); minimap: about a V / E mark
+ const r=full?8.5*size:5,k=r/7.5; // full map: just under You (r 9 + its halo), as large as the signs at that step; minimap: about a V mark
  return <g className="map-friend-dots" data-friend-dots={mode}>{dots.map(d=>{const text=friendDotText(d,d.indoors&&d.room>=0?roomText(d.room).replace(/^In /,'in '):undefined);
   const tap=full&&onTip?{role:'button',tabIndex:0,'aria-label':`${d.name}: ${text}`,'data-legend-tip':'friend',style:{cursor:'pointer',outline:'none'/* the name bubble is the focus cue (a g's outline is a square) */},
    onClick:(e:React.MouseEvent<SVGGElement>)=>{e.stopPropagation();onTip(d,text,e.currentTarget);},
@@ -66,9 +68,9 @@ function FriendMapDots({mode,live,onTip}:Props){
    onPointerLeave:(e:React.PointerEvent<SVGGElement>)=>{if(e.pointerType==='mouse'&&document.activeElement!==e.currentTarget)onTip(d,text,null);},
    onKeyDown:(e:React.KeyboardEvent<SVGGElement>)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();onTip(d,text,e.currentTarget);}}}:{pointerEvents:'none' as const};
   return <g key={d.id} data-friend-dot={d.id} data-friend-presence={d.presence} transform={`translate(${Math.round(d.x*10)/10} ${Math.round(d.z*10)/10})`} opacity={d.dim?.5:undefined} {...tap}>
-   {full&&<circle r={r*1.9} fill="transparent"/>/* a finger-sized hit area */}
-   <circle r={r+1.3*k} fill="#294f43"/>
-   <circle r={r} fill={d.hex} stroke="#fff7db" strokeWidth={1.8*k}/>
+   {full&&<circle r={hit} fill="transparent"/>/* as wide as a thumb: 44 screen points */}
+   {/* paper, as every sign: a soft shadow, a cream rim, no dark line */}<circle cy={1.5*k} r={r+1.1*k} fill={PAPER.shade} opacity={PAPER.see}/>
+   <circle r={r} fill={d.hex} stroke="#fdfaf0" strokeWidth={1.8*k}/>
    <text y={4.4*k} textAnchor="middle" fill="#ffffff" stroke="#294f43" strokeWidth={2.2*k} paintOrder="stroke" fontSize={12*k} fontWeight="900" style={{fontFamily:'Arial,Helvetica,sans-serif'}}>{d.initial}</text>
    {d.indoors&&<g data-friend-door="" transform={`translate(${r*.8} ${r*.55})`}><rect x={-3*k} y={-4*k} width={6*k} height={8*k} rx={1.2*k} fill="#8b5a3c" stroke="#fff7db" strokeWidth={.9*k}/><circle cx={1.4*k} cy={.4*k} r={.7*k} fill="#f4cc7c"/></g>}
   </g>;})}</g>;

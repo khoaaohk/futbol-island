@@ -10,9 +10,9 @@ import {createUnderSound} from './sound';
 import type {ActId} from './actions';
 import {HOURS,type Hour} from './water';
 import {readTimeOfDay,SET_TIME_EVENT} from '../town/fishing/timeOfDay';
-import {ORIGIN,REEF_FINDS,REEF_STORY} from './stretch';
+import {ORIGIN,REEF_STORY} from './stretch';
 import {SWIM_EDGE_NOTE,SWIM_EDGE_TITLE} from '../town/water/waterHud';
-import {BALLS_IN_ALL,SEA_FINDS,SEA_NAMES} from './seaFinds';
+import {SEA_NAMES} from './seaFinds';
 import {nextStop,theStops} from './currentStops';
 import {AIR_SPRINGS,MAP_REACH,nextPlace,type SeaMark} from './seaMap';
 import {BALL_IDS,firstPass,keep,readKept} from './saves';
@@ -21,6 +21,8 @@ import {MANTA,SWIM} from './swim';
 import {isHull,SAIL,SUB} from './drive';
 import {createSeaMapView} from './seaMapView';
 import {CHART_CSS,createChart,seaFile,type ChartMate} from './seaChart';
+import {chartPlaces,chartTally,lessonOf} from './chartPlaces';
+import {turn} from '../town/mapSheet';
 import {createDoor} from './bookDoor';
 import {diveLog} from '../analytics/diveWatch';
 import {EYE_VIEWS,type EyeView} from './eye';
@@ -59,7 +61,7 @@ const CSS=`.ud{position:fixed;inset:0;overflow:hidden;background:#1aa9c9;color:#
 @media(min-width:900px){.ud:not(.ud-isle) .ud-say{top:16px;left:220px;right:220px}.ud:not(.ud-isle) .ud-place{top:20px}}
 @media(prefers-reduced-motion:reduce){.ud *{transition:none!important}}
 `+HUD_CSS+CHART_CSS;
-export type Panel='settings'|'friends';
+export type Panel='settings'|'friends'|'map';
 /** What the island asks of this page. */
 export interface PageOnIsle{on:OnIsle;canvas:HTMLCanvasElement;hour:Hour;tier?:Tier;/** Footballs found on the island's own dives. */had:readonly string[];/** Swim up and back (Escape). */up():void;/** One of the island's own panels over the water; `shut` when it is closed again. */open(which:Panel,shut:()=>void):void;/** Its energy, 0 to 100. */energy():{n:number;low:boolean};/** The number on its Friends button ('' = none); null = there is no such button. */friends():string|null;/** Your party on the maps, the nearest to `you` first (island metres). */mates(you:{x:number;z:number}):readonly ChartMate[];/** The hour set there. */now():Hour;/** A find: coins it paid. */found(id:string):number}
 /** The first line, for a finger or for keys. */
@@ -112,11 +114,12 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
   if(id==='kick')sound.kick(.35+.65*power);else if(id==='fire'){sound.kick(1);tell('Into the space','Aim where a teammate will be, not where they are.');}else if(id==='boost')sound.rush();
   else if(id==='ping'){sound.ping();const s=w!.state;map.ping(s.x,s.z);const l=w!.nearKinds().slice(0,3).map(k=>KIN[k]??k),who=l.length>1?l.slice(0,-1).join(', ')+' and '+l[l.length-1]:l[0];if(who)speak('Near you',who[0].toUpperCase()+who.slice(1)+'. '+(once('did-ping')?'They heard you and come over.':'Your map shows where.'),3400);else tell('Nobody near yet','Somebody may hear you. Swim on and try again.');}};
  // ---- Buttons, stick, look-round finger, map, camera button (hud.ts).
- /** One of the island's own panels over the water. */const panel=(which:Panel)=>{if(!w||!isle||rests||!root.hasAttribute('data-dive'))return;/* they cover the whole screen: the sea rests, your breath too */const back=root.querySelector<HTMLElement>('.ud-top .ud-b:focus-visible');rests=true;hud_.drop();keys.clear();read();w.stop();root.toggleAttribute('data-rest',which==='friends');isle.open(which,()=>{rests=false;root.removeAttribute('data-rest');/* opened by keyboard: the keyboard is on the same button again */back?.focus({preventScroll:true});if(!gone&&root.hasAttribute('data-dive'))w?.start();});};
+ /** One of the island's own panels over the water. */const panel=(which:Panel)=>{if(!w||!isle||rests||!root.hasAttribute('data-dive'))return;/* they cover the whole screen: the sea rests, your breath too */const back=root.querySelector<HTMLElement>('.ud-top .ud-b:focus-visible');rests=true;hud_.drop();keys.clear();read();w.stop();root.toggleAttribute('data-rest',which==='friends');isle.open(which,()=>{rests=false;root.removeAttribute('data-rest');/* If the island map failed to open, its own close handler never handed the sea map back. */if(which==='map')turn.back?.(turn.at);/* opened by keyboard: the keyboard is on the same button again */back?.focus({preventScroll:true});if(!gone&&!chart.on&&root.hasAttribute('data-dive'))w?.start();});};
  const keys=new Set<string>(),touch=root.querySelector('.ud-map') as HTMLElement,map=createSeaMapView(touch,{origin:ORIGIN,piece:PIECE}),hud_=createHud(root,{mode(){return w!.nextWay();},view(){if(w)o.isle?.on.view?.(w.nextView());},views:()=>{const v=w?.view??'behind';return EYE_VIEWS.map(e=>({id:e.id,name:e.name,on:e.id===v}));},pick(id){w?.setView(id as EyeView);o.isle?.on.view?.(id as EyeView);},
   press:id=>!!w&&w.press(id),release(id){w?.release(id);},steer(x,y,hold){if(!w)return;if(hold&&(x||y))taught=true;w.input.x=x;w.input.y=y;w.input.hold=hold;if(!hold)read();},rise(v){if(w)w.input.rise=v;},look(a,b){w?.orbit(a,b);},reset:()=>!!w?.resetView(),wake(){if(!w)return false;sound.wake();if(!root.hasAttribute('data-dive'))go();return root.hasAttribute('data-dive');},map(){},chart(){if(w&&root.hasAttribute('data-dive'))void chart.open();},settings:()=>panel('settings'),book:()=>door.open(),friends:()=>panel('friends')},m=>wayOf(m).name);
- /** What the lost football of a place teaches. */const lessonOf=(id:string)=>SEA_FINDS.find(f=>f.ball&&f.id.startsWith(id+':'))?.title,kept=readKept(),visited=new Set<string>(SEA_NAMES.filter(p=>kept.places.includes(p.id)).map(p=>p.name)),store=()=>keep(w?.got??[],SEA_NAMES.filter(p=>visited.has(p.name)).map(p=>p.id)),
-  chart=createChart(root,{tally:()=>({places:[1+SEA_NAMES.filter(p=>visited.has(p.name)).length,1+SEA_NAMES.length],balls:[found,BALLS_IN_ALL]}),next:()=>ahead,mates:isle&&(()=>isle.mates({x:w!.state.x+ORIGIN.x,z:w!.state.z+ORIGIN.z})),file:(o.base??'/under/')+'sea.bin',places:()=>[{id:'ball-crate',name:'Ball Crate Reef',x:ORIGIN.x,z:ORIGIN.z,seen:true,ball:!!w?.got.has('hidden-ball'),lesson:REEF_FINDS.find(f=>f.id==='hidden-ball')?.title},...SEA_NAMES.map(p=>({id:p.id,name:p.name,x:p.x+ORIGIN.x,z:p.z+ORIGIN.z,seen:visited.has(p.name),ball:!!(w?.got.has(p.id+':ball')||w?.got.has(p.id+':hidden-ball')),lesson:lessonOf(p.id)}))],you:()=>{const s=w!.state;return{x:s.x+ORIGIN.x,z:s.z+ORIGIN.z,yaw:s.yaw};},go(id){log?.pick(id);w?.guide(id===null?null:id==='ball-crate'?{x:0,z:0}:SEA_NAMES.find(p=>p.id===id)!);},open(on){if(on)log?.map();hud_.drop();keys.clear();if(on)w?.stop();else w?.start();}}),
+ const kept=readKept(),visited=new Set<string>(SEA_NAMES.filter(p=>kept.places.includes(p.id)).map(p=>p.name)),store=()=>keep(w?.got??[],SEA_NAMES.filter(p=>visited.has(p.name)).map(p=>p.id)),
+  been_=(id:string)=>visited.has(SEA_NAMES.find(p=>p.id===id)?.name??''),here_=()=>({x:w!.state.x+ORIGIN.x,z:w!.state.z+ORIGIN.z}),
+  chart=createChart(root,{tally:()=>chartTally(been_,found),next:()=>ahead,mates:isle&&(()=>isle.mates(here_())),file:(o.base??'/under/')+'sea.bin',places:()=>chartPlaces(been_,id=>!!w?.got.has(id)),/* the island's own map over this one (lib/town/mapSheet.ts turn): back to here, or both go */turn:isle&&(at=>{turn.at=at;turn.you=here_();turn.back=to=>{turn.back=turn.at=turn.you=null;if(to)chart.look(to);else chart.close(true);};panel('map');}),you:here_,go(id){log?.pick(id);w?.guide(id===null?null:id==='ball-crate'?{x:0,z:0}:SEA_NAMES.find(p=>p.id===id)!);},open(on){if(on)log?.map();hud_.drop();keys.clear();if(on)w?.stop();else w?.start();}}),
   /** The sea book: the animals you have met. */door=createDoor(root,{world:()=>w,may:()=>!!w&&!rests&&!chart.on&&root.hasAttribute('data-dive'),quiet:()=>performance.now()>=busyUntil&&!airLow&&!say.hasAttribute('data-on')&&!place.hasAttribute('data-on'),say(a,b){sound.find();speak(a,b,reading(a,b),true);},rest(on){if(on)log?.book();hud_.drop();keys.clear();read();if(on)w?.stop();else if(!gone&&root.hasAttribute('data-dive'))w?.start();},lead(to){const s=w!.state,far=Math.hypot(to.x-s.x,to.z-s.z)>26;chart.reached();if(far)w!.guide(to);speak('',far?`Follow the flag on your round map to ${to.place}.`:'It lives right here. Look around you.',4200);},reduced:calm});
  /** The round map's signs, the weightiest first: the flag (the place you picked, else the nearest you have not seen), what the sea has to show, the places round you, and bubbles to breathe while you need them. */
  let ahead:string|null=null,flagged=false;const seen_=(p:{name:string})=>visited.has(p.name),far_=(m:{x:number;z:number})=>Math.hypot(m.x-w!.state.x,m.z-w!.state.z),

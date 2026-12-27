@@ -58,6 +58,18 @@
 .arrow[data-dir=left]{left:12px;top:72%;margin-top:-22px}/* not half way up: there stands the West station's name on a wide screen (Dec 25 2026: the sea goes on past it, so these two show there now) */
 .arrow[data-dir=right]{right:12px;top:72%;margin-top:-22px}
 
+/* Turns the sheet over (Dec 27 2026, lib/town/mapSheet.ts): on both sides at the same place (lib/under/seaChart.ts .ud-turn). */
+.turn{position:absolute;z-index:2;top:12px;left:12px;display:flex;align-items:center;gap:6px;box-sizing:border-box;height:44px;padding:0 13px 0 10px;border:var(--btn-rim-width) solid var(--btn-rim);border-radius:999px;background:var(--btn-gold) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink);box-shadow:var(--btn-shadow-gold);font:800 14px/1.1 var(--btn-font,Arial),sans-serif;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.turn svg{width:20px;height:20px}
+.turn:active{translate:0 var(--btn-press);box-shadow:var(--btn-shadow-gold-pressed)}
+.turn:focus-visible{outline:var(--btn-focus);outline-offset:var(--btn-focus-offset)}
+/* the sea's side lies over this one: once it is there, this one is not drawn (and Done does not show it again) */
+.dialog[data-side=sea] .panel{visibility:hidden;transition:visibility 0s .2s}
+/* laid over the sea's own map: one picture fades into the other, nothing moves */
+.dialog[data-turned]::backdrop,.dialog[data-turned][data-look]::backdrop{background:none}
+.dialog[data-turned]{animation-name:turnIn;animation-duration:.2s}.dialog[data-turned].leaving{animation-name:turnOut}
+@keyframes turnIn{from{opacity:0}}@keyframes turnOut{to{opacity:0}}
+
 .entering{animation:arrive .26s ease-out}.leaving{animation:leave .2s ease-in both;pointer-events:none}
 @keyframes arrive{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}@keyframes leave{to{opacity:0;transform:translateY(12px)}}
 
@@ -70,10 +82,19 @@
  .dialog .panel>.body{padding:0 var(--phone-gutter) calc(10px + env(safe-area-inset-bottom,0px))}
  .frame{border-width:4px;border-radius:26px 34px 24px 28px}
 }
+/* very small phones: the title keeps its line, the key its margins (it ran off both edges), as on the sea's side */
+@media(max-width:350px){
+ .dialog .panel>header{grid-template-columns:0 minmax(0,1fr) 76px}.dialog .panel>header>div{justify-content:start;text-align:left}
+ .legend,.legend[data-legend-count="7"],.legend[data-legend-count="8"]{grid-template-columns:repeat(3,max-content);column-gap:9px;font-size:11px}
+ .legend li,.legendTip{gap:4px}
+ .turn{padding:0 11px;font-size:13px}.turn svg{display:none}
+}
 @media(max-height:500px){
  .dialog .panel>.body{padding:0 max(var(--phone-gutter),env(safe-area-inset-right,0px)) 10px max(var(--phone-gutter),env(safe-area-inset-left,0px))}
  .frame{border-width:4px;border-radius:24px 30px 22px 26px}
- .arrow[data-dir=up]{top:8px}.arrow[data-dir=down]{bottom:10px}
+ /* a column at the right edge (Dec 27 2026): in the middle the lower one lay on the 11v11 pitch and the History Museum */
+ .arrow[data-dir=up],.arrow[data-dir=down]{left:auto;right:12px;margin-left:0}.arrow[data-dir=up]{top:8px}.arrow[data-dir=down]{bottom:10px}.arrow[data-dir=left],.arrow[data-dir=right]{top:50%;bottom:auto;margin-top:-22px}
+ @media(max-width:700px){.turn{padding:0 11px;font-size:13px}.turn svg{display:none}}
  /* Landscape phones (Oct 23 2026, landscape audit batch 3): the map is CONTAINED here (MAP_FIT_QUERY in IslandTravelMap.tsx), so the
     whole island and every pin (History Museum) show without panning. The key stays ONE row when it fits (6 or 7 entries; flex
     wrap keeps it balanced as 4 + 3 only when it cannot), and its V / F / J buttons are 44 px tall boxes, not 22 px + ::before. */
@@ -86,17 +107,16 @@
 
 /* Shared button hover (owner, Nov 23 2026; tokens in app/globals.css --btn-hover-*): mouse only, brighten + gold ring outline. Hover only. */
 @media(hover:hover) and (pointer:fine){
- .arrow.arrow:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
+ .turn.turn:hover,.arrow.arrow:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
 
 /* Comic look (`?look=comic`; map restyle, Nov 28 2026, owner: "fix the visual for the map to match more with the new comic style").
-   The page behind is one flat field of the comic sea's deep blue (no coast drawing), the frame a cream card with the ink line, and
-   the key's marks take the same ink. Colours only: the layout, sizes, motion and tap targets are the shipped ones. */
+   The page behind is one flat field of the comic sea's deep blue (no coast drawing), the frame a cream card, and
+   the key's letters take the comic ink. Colours only: the layout, sizes, motion and tap targets are the shipped ones. */
 .dialog[data-look=comic]{background:#3a5670;color:#2c2433}
 .dialog[data-look=comic]::backdrop{background:#2b4257}
 .dialog[data-look=comic] .panel.panel{background:#3a5670!important}
 .dialog[data-look=comic] .panel>header{color:#fdfaf0}
 .dialog[data-look=comic] .legend{color:#fdfaf0}
-.dialog[data-look=comic] .legend svg [stroke="#294f43"]{stroke:#2c2433}
 .dialog[data-look=comic] .legend svg [fill="#294f43"]{fill:#2c2433}
 .dialog[data-look=comic] .frame{border-color:#fdfaf0;background:#5b8fa8;box-shadow:0 8px 0 #24364a}

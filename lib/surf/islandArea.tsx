@@ -22,15 +22,12 @@ export const whaleLoop=(i:number,n=96)=>Array.from({length:n},(_,k)=>({x:WHALE_R
 export const inSurfSea=(z:number)=>z<-322;
 /** The travel map: the frame it opens on is today's; the extra sea is panned to. */
 type PinProps=SVGProps<SVGGElement>;
-/** The pin: a small wave with the place's name. `go` = IslandOverview's own button properties. */
-export function pointPin(go:PinProps,small:boolean,ink:string,k=1):ReactNode{const r=small?5.4:11*k,w=small?34:78*k,h=small?11:22*k,y=r+(small?3:5*k);
+/** The pin: a small wave, paper like every sign of the map (lib/town/mapSheet.ts PAPER: the same numbers, not imported; tests/two-maps.cjs holds them to it), `r` round; its name lies with the others' (mapLayout.ts). `go` = IslandOverview's own button properties. */
+export function pointPin(go:PinProps,small:boolean,r=9.5):ReactNode{const u=r/9.5;
  // on the small map: the deck is a small deck in its pale water, not a sign
  if(small)return <g key="surf-point" data-surf-pin="" {...go} transform={`translate(${POINT.x} ${POINT.z})`}>
   <ellipse rx="30" ry="24" fill="#7fb2bd"/><ellipse rx="19" ry="15" fill="#b5d6cc"/><rect x={-POINT.w/2} y={-POINT.d/2} width={POINT.w} height={POINT.d} rx="1.5" fill="#dba76c" stroke="#fff7db" strokeWidth="1.6"/>
   <path d="M-5-7V7M0-7V7M5-7V7" stroke="#a9744a" strokeWidth=".6"/><path d="M-5.5-7H7.5" stroke="#ee7b52" strokeWidth="2.4"/></g>;
  return <g key="surf-point" data-surf-pin="" {...go} transform={`translate(${POINT.x} ${POINT.z})`}>
-  <rect x={-w/2-2} y={-r-4} width={w+4} height={y+h+r+8} fill="transparent"/>
-  <circle r={r} fill="#2f9fc4" stroke="#fff7db" strokeWidth={small?1:2*k}/>
-  <path d="M-7 4C-3 4-1 0 0-3c1-4 6-5 8-1-3-1-4 1-3 3 1 3 3 4 4 4-2 3-6 4-9 4-4 0-6-1-7-3Z" transform={`scale(${r/11})`} fill="#fff"/>
-  <rect x={-w/2} y={y} width={w} height={h} rx={h/2} fill="#fff7db" stroke={ink} strokeWidth={small?.6:1.4*k}/>
-  <text y={y+h*.7} textAnchor="middle" fontSize={small?7:12*k} fontWeight="800" fill={ink}>{small?'SURF':'THE POINT'}</text></g>;}
+  <circle cy={1.9*u} r={r+.6*u} fill="#1b3247" opacity=".3"/><circle r={r} fill="#2f9fc4" stroke="#fdfaf0" strokeWidth={1.8*u}/>
+  <path d="M-7 4C-3 4-1 0 0-3c1-4 6-5 8-1-3-1-4 1-3 3 1 3 3 4 4 4-2 3-6 4-9 4-4 0-6-1-7-3Z" transform={`scale(${r/11})`} fill="#fff"/></g>;}

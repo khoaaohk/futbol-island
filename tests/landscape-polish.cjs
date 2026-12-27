@@ -25,7 +25,7 @@ t('JS users: no width-only phone checks left in the audited files',()=>{
 });
 t('travel map: contained under max-height:500px (whole island, centred), the key in one 44 px row',()=>{
  const m=read('components/IslandTravelMap.tsx'),c=read('components/IslandTravelMap.module.css');
- assert.match(m,/MAP_FIT_QUERY='\(max-height:500px\)'/);assert.match(m,/size\.fit\?Math\.min\(size\.w\/CONTENT_W,size\.h\/HOME_H\):Math\.max\(size\.w\/HOME_W,size\.h\/SEEN_H\)/,'contain on short screens, cover otherwise (the islands\' own frame: the map reaches out to sea since Dec 25 2026)');
+ assert.match(m,/MAP_FIT_QUERY='\(max-height:500px\)'/);assert.match(m,/sheetScale\(size\.w,size\.h,size\.fit\)/,'contain on short screens, cover otherwise');/* Dec 27 2026: the rule moved to mapSheet.ts, for both sides of the sheet; the islands themselves are the frame again, not the surf\'s sea too (this line had been red since that joined the map) */assert.match(read('lib/town/mapSheet.ts'),/short\?Math\.min\(w\/ISLES\.w,h\/ISLES\.h\)/);
  assert.match(m,/\{left:offX,top:offY,width:stageW/,'centred in the frame');assert.match(m,/data-map-fit=/);
  const block=c.slice(c.indexOf('@media(max-height:500px)'));assert.match(block,/\.legend\{display:flex;flex-wrap:wrap/);assert.match(block,/\.legendTip\{min-height:44px\}/);
 });

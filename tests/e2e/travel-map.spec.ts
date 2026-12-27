@@ -86,9 +86,9 @@ test('map key: V / F / J explain themselves; one J per job; no flight-area text;
   for (const job of JOBS) await expect(dialog.locator(`[data-job-marker="${job.id}"]`)).toHaveCount(1);
   expect(await dialog.locator('[data-job-marker],[data-vending-marker],[data-fishing-marker]').evaluateAll(gs =>
     gs.filter(g => g.getAttribute('role') || g.hasAttribute('tabindex') || getComputedStyle(g).pointerEvents !== 'none').length)).toBe(0);
-  // The key: V, F, J and You only.
+  // The key: V, F, J, the gashapon machines, what waits under water and You.
   const legend = dialog.locator('[data-map-legend]');
-  await expect(legend.locator('li')).toHaveText(['VVending', 'FFishing', 'JJobs', 'You']);
+  await expect(legend.locator('li')).toHaveText(['VVending', 'FFishing', 'JJobs', 'Gashapon', 'Under water', 'You']);
   await expect(legend).not.toContainText('Rosa');
   await expect(legend).not.toContainText('Places');
   expect(await legend.locator('li').evaluateAll(li => new Set(li.map(l => Math.round(l.getBoundingClientRect().top))).size)).toBeLessThanOrEqual(2);
