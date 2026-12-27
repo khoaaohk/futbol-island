@@ -88,9 +88,13 @@ export function installUploadMarks(){
   const gl=created;if(gl){created=null;const a=this as T.BufferAttribute;if(a.itemSize===3&&a.array instanceof Float32Array){const b=gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer|null;if(b)glBuffers.set(this,{gl,buffer:b});}}};
  (T.InterleavedBuffer.prototype as unknown as {onUploadCallback:()=>void}).onUploadCallback=function(this:object){created=null;if((this as {solo?:boolean}).solo&&!uploadedAt.has(this)){uploadedAt.set(this,performance.now());geometryFreeStats.uploads++;}};
  const G=T.BufferGeometry.prototype,box=G.computeBoundingBox,sphere=G.computeBoundingSphere;
- G.computeBoundingBox=function(this:T.BufferGeometry){if(this.boundingBox&&freed.has(this.attributes.position))return;box.call(this);};
- G.computeBoundingSphere=function(this:T.BufferGeometry){if(this.boundingSphere&&freed.has(this.attributes.position))return;sphere.call(this);};
+ // A shape made later that shares freed corners (a copy of a mesh's geometry) has no bounds of its own and nothing to work them out from: it gets those of the corners (Dec 27: NaN before)
+ G.computeBoundingBox=function(this:T.BufferGeometry){const p=this.attributes.position;if(freed.has(p)){if(this.boundingBox)return;const b=bounds.get(p)?.[0];if(b){this.boundingBox=b.clone();return;}}box.call(this);};
+ G.computeBoundingSphere=function(this:T.BufferGeometry){const p=this.attributes.position;if(freed.has(p)){if(this.boundingSphere)return;const b=bounds.get(p)?.[1];if(b){this.boundingSphere=b.clone();return;}}sphere.call(this);};
 }
+/** The bounds of corners that were given back, kept with the corners themselves: several shapes can share them. */
+const bounds=new WeakMap<object,[T.Box3,T.Sphere]>();
+const keepBounds=(g:T.BufferGeometry,going:readonly object[])=>{const p=g.attributes.position;if(p&&g.boundingBox&&g.boundingSphere&&going.includes(p))bounds.set(p,[g.boundingBox,g.boundingSphere]);};
 /** Coarse pointer (phones, tablets) under the comic look: on unless `&geofree=0`; `&geofree=1` forces it on anywhere. */
 export function geometryFreeDefault(o:{comic:boolean;coarse:boolean}):boolean{return o.comic&&o.coarse;}
 export function geometryFreeEnabled(search=typeof location==='undefined'?'':location.search,device:{comic:boolean;coarse:boolean}={comic:false,coarse:false}):boolean{
@@ -179,7 +183,7 @@ export function* freeGeometryCopiesJob(scene:T.Object3D,exclude:readonly T.Objec
  }
  for(const [g,u] of users){for(const fn of hooks){try{fn(g,u.objects);}catch{/* a reader's snapshot failed: it falls back to its own path */}}if(++n%8===0)yield;}
  for(const [g,u] of users){
-  const label=(u.objects[0]?.name||'(unnamed)')+':';
+  keepBounds(g,u.list);const label=(u.objects[0]?.name||'(unnamed)')+':';
   // a later slice re-checks: an attribute changed (version bump) or newly kept since the walk is left alone
   for(const a of u.list)if(!freed.has(a)&&a.version===0&&!kept.has(a))free(a,label+(a===g.index?'index':Object.keys(g.attributes).find(k=>own(g.attributes[k])===a)??'?'));
   if(++n%JOB_CHUNK===0)yield;
@@ -205,7 +209,7 @@ export function freeUploadedNow(meshes:readonly T.Object3D[],keepShape=false):nu
   if(!keepShape&&eligible(g.index as Attr,Infinity,none))list.push(g.index as Attr);
   if(!list.length)continue;
   if(g.attributes.position&&!freed.has(g.attributes.position)){if(!g.boundingBox)g.computeBoundingBox();if(!g.boundingSphere)g.computeBoundingSphere();}
-  for(const fn of hooks){try{fn(g,[o]);}catch{/* reader falls back */}}
+  keepBounds(g,list);for(const fn of hooks){try{fn(g,[o]);}catch{/* reader falls back */}}
   const label=(o.name||'(unnamed)')+':';
   for(const a of list)free(a,label+(a===g.index?'index':Object.keys(g.attributes).find(k=>own(g.attributes[k])===a)??'?'));
  }
