@@ -56,7 +56,7 @@ const disabled=():StaticShadowBatches=>({stats:{groups:0,casters:0,savedCalls:0}
 const IDENTITY=new T.Matrix4();
 /** `fast` (pack-place, lag_packfast): memcpy path for identity-matrix Float32 chunks (see addChunk). */
 export function beginStaticShadowBatches(plan:StaticShadowPlan,fast=false){
- const groups=plan.groups.map(g=>({positions:new Float32Array(g.vertexCount*3),indices:new Uint32Array(g.indexCount),members:new Array<Chunk|undefined>(g.members.length),left:g.members.length}));
+ const groups=plan.groups.map(g=>({positions:new Float32Array(g.vertexCount*3),indices:new Uint32Array(g.indexCount),members:new Array<Chunk|undefined>(g.members.length),counts:new Int32Array(g.members.length)/* corners each chunk really brought */,left:g.members.length}));
  const slots=new Map<number|string,{group:number;member:number}>();
  plan.groups.forEach((g,gi)=>g.members.forEach((m,mi)=>slots.set(m.id,{group:gi,member:mi})));
  let pending=slots.size;
@@ -77,13 +77,10 @@ export function beginStaticShadowBatches(plan:StaticShadowPlan,fast=false){
    // scene origin) is copied as is (one memcpy), and the index read straight from its array: the same numbers, no per-vertex Vector3 work
    if(fast&&pa instanceof Float32Array&&p.itemSize===3&&!p.normalized&&!(p as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute&&mesh.matrixWorld.equals(IDENTITY)&&pa.length>=p.count*3)out.set(pa.subarray(0,p.count*3),pm.vertex*3);
    else for(let i=0,o=pm.vertex*3;i<p.count;i++,o+=3){v.fromBufferAttribute(p as T.BufferAttribute,i).applyMatrix4(mesh.matrixWorld);out[o]=v.x;out[o+1]=v.y;out[o+2]=v.z;}
-   // WELD-1 (lag_weld): a welded chunk (fewer vertices, same triangles) fills less than its planned slot: the rest repeat its last vertex
-   // (unreferenced; the batch's bounds stay the chunks')
-   for(let o=(pm.vertex+p.count)*3;o<(pm.vertex+pm.vertexCount)*3;o++)out[o]=out[o-3];
    const ix=group.indices;
    if(fast&&ia&&(ia instanceof Uint16Array||ia instanceof Uint32Array)){const b=pm.vertex;for(let i=0,k=pm.index;i<n;i++)ix[k++]=b+ia[i];}
    else for(let i=0,k=pm.index;i<n;i++)ix[k++]=pm.vertex+(idx?idx.getX(i):i);
-   group.members[slot.member]=mesh as Chunk;group.left--;pending--;return true;
+   group.counts[slot.member]=p.count;group.members[slot.member]=mesh as Chunk;group.left--;pending--;return true;
   },
   /** Builds the proxies and wraps the shadow render: the same object `createStaticShadowBatches` returns. Throws if a chunk is missing. */
   finish(renderer:T.WebGLRenderer,scene:T.Scene,enabled=true):StaticShadowBatches{
@@ -91,9 +88,13 @@ export function beginStaticShadowBatches(plan:StaticShadowPlan,fast=false){
    if(pending)throw new Error('static shadow batches: '+pending+' planned chunks never added');
    const stats={groups:0,casters:0,savedCalls:0};
    const built:{members:Chunk[];proxy:T.Mesh;material:T.MeshBasicMaterial;geometry:T.BufferGeometry}[]=[];
-   for(const {positions,indices,members:m} of groups){
-    const members=m as Chunk[];
-    const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(positions,3));geometry.setIndex(new T.BufferAttribute(indices,1));geometry.computeBoundingSphere();
+   for(let gi=0;gi<groups.length;gi++){
+    const g=groups[gi],members=g.members as Chunk[],{positions,indices}=g,to=plan.groups[gi].members;let used=0;
+    // PLAY (Dec 27 2026): a welded chunk (WELD-1: fewer corners, same triangles) fills less than its planned slot. The spare room goes, in plan
+    // order (so the result does not depend on the order in which the chunks came), and up to 65,535 corners the index takes 2 bytes, not 4:
+    // the whole island's copies 23.4 -> 14.1 MB (tests/static-shadow-batches.cjs).
+    for(let k=0;k<to.length;k++){const {vertex,index,indexCount}=to[k],n=g.counts[k],d=vertex-used;if(d){positions.copyWithin(used*3,vertex*3,(vertex+n)*3);for(let i=index,e=index+indexCount;i<e;i++)indices[i]-=d;}used+=n;}
+    const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(used*3<positions.length?positions.slice(0,used*3):positions,3));geometry.setIndex(new T.BufferAttribute(used<65536?new Uint16Array(indices):indices,1));geometry.computeBoundingSphere();
     const material=new T.MeshBasicMaterial({side:members[0].material.side});material.shadowSide=members[0].material.shadowSide;
     const proxy=new T.Mesh(geometry,material);proxy.name='static-shadow-batch';proxy.castShadow=true;proxy.visible=false;proxy.matrixAutoUpdate=false;scene.add(proxy);proxy.updateMatrixWorld(true);proxy.matrixWorldAutoUpdate=false;
     built.push({members,proxy,material,geometry});stats.casters+=members.length;
