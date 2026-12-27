@@ -71,7 +71,7 @@ ok('4. grain off from tier 1; decals and macro detail hidden from tier 2 (restor
 
 ok('5. Town wiring: one quiet flag feeds the deep rest, the rest shadows and the soft resolution',()=>{
  const town=read('components/Town.tsx');
- assert(town.includes("const restNear=!paused&&games.stats.visiblePlayers===0&&streetTraffic.rider.index<0&&!streetTraffic.cars.some("),'rest gate: no field players, no carried truck, no car near');
+ assert(town.includes("const restNear=!paused&&games.stats.visiblePlayers===0&&streetTraffic.rider.index<0&&!carKeepsAwake(streetTraffic.cars,location.x,location.z,camera)"),'rest gate: no field players, no carried truck, no car driving in the picture within 45 m (the rule CHANGED on Dec 27 2026, coordinator: parked cars and those outside the picture no longer count; tests/rest-cars.cjs)');
  assert(town.includes(",quietNear=restNear&&islandNpcs.stats.moving===0;"),'quiet = rest gate + no townsfolk moving near');
  assert(town.includes("!fishing.focused&&!heat.focused&&(coarse?restNear:quietNear);"),'foot rest: phones accept walking townsfolk, desktop keeps the quiet gate');
  assert(town.includes("footRest?IDLE_FOOT_AFTER_MS:undefined,quietNear);heat.setRest(idleFrame>0&&quietNear,idleFrame);"),"deep rest + rest shadows + the governor pacing");

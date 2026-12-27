@@ -201,7 +201,10 @@ export class ShopDresser{
  /** Direct access for loose parts (returns the builder after counting it as used). */
  use(t:'body'|'glow'|'pool'|'glass'){this.n[t]++;return this[t];}
  print(r:ShopRect,x:number,y:number,z:number,w:number,h:number,yaw=0,tilt=0){this.prints.push({r,x,y,z,w,h,yaw,tilt});return this;}
- done():ShopDress{const f=(t:'body'|'glow'|'pool'|'glass')=>this.n[t]?this[t].done():null,body=f('body'),glow=f('glow'),pool=f('pool'),glass=f('glass');
+ done():ShopDress{const it=this.doneSteps(Infinity);for(;;){const r=it.next();if(r.done)return r.value;}}
+ /** done() in pieces (KitBuilder.doneSteps), for a room that is built while the player walks. */
+ *doneSteps(most?:number):Generator<undefined,ShopDress,void>{const n=this.n,part=function*(b:KitBuilder,used:number):Generator<undefined,Kit|null,void>{return used?yield* b.doneSteps(most):null;};
+  const body=yield* part(this.body,n.body),glow=yield* part(this.glow,n.glow),pool=yield* part(this.pool,n.pool),glass=yield* part(this.glass,n.glass);
   return {body,glow,pool,glass,prints:this.prints,kits:this.kits,triangles:[body,glow,pool,glass].reduce((a,k)=>a+(k?.triangles??0),0)+this.prints.length*2};}
 }
 /** A Kit as a mesh geometry: its tint becomes the vertex colour. */

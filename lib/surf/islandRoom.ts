@@ -176,14 +176,13 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
  /* the player's board, splash and wake: their programs beside the others, then one picture of the island with them in it */let actorMade=!actor,actorAsked=false,actorLinked=false;const soft=new T.WebGLRenderTarget(4,4);
  const warmActor=()=>{if(!actorAsked){actorAsked=true;const was=renderer.getRenderTarget();actor!.show(true);/* the island draws onto the screen or into its own picture first, by turns: a program for each */try{const jobs=[soft,null].map(w=>{renderer.setRenderTarget(w);return renderer.compileAsync(actor!.group,town,island);});void Promise.allSettled(jobs).then(()=>{actorLinked=true;});}catch{actorLinked=true;}finally{renderer.setRenderTarget(was);actor!.show(false);}return;}
   if(!actorLinked)return;actor!.show(true);try{renderer.setRenderTarget(null);renderer.render(island,town);}finally{actor!.show(false);}actorMade=true;};
- let warm:T.Object3D[]|null=null,small:T.FramebufferTexture|null=null;
- const piece=()=>{if(!linked)return false;warm??=[...world.scene.children.filter(c=>!(c as T.Light).isLight&&c!==isle.group),quad];const c=warm.shift();if(!c){if(!actorMade){warmActor();return false;}return isle.step();}
-  const target=renderer.getRenderTarget();renderer.setRenderTarget(null);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);
-  try{if(c===quad){small=new T.FramebufferTexture(8,8);renderer.copyFramebufferToTexture(small,zero);const was=mat.uniforms.t.value;mat.uniforms.t.value=small;face.render(flat,flatCam);mat.uniforms.t.value=was;glass.practise(small);}
-   else{const seen=world.scene.children.map(k=>k.visible),culled:T.Object3D[]=[];for(const k of world.scene.children)if(!(k as T.Light).isLight)k.visible=k===c&&seen[world.scene.children.indexOf(k)];c.traverse(k=>{if(k.frustumCulled){k.frustumCulled=false;culled.push(k);}});
-    try{face.render(world.scene,world.camera);}finally{world.scene.children.forEach((k,i)=>{k.visible=seen[i];});for(const k of culled)k.frustumCulled=true;}}}
-  catch(e){console.error('surf: warm',e);}finally{renderer.setScissorTest(false);renderer.setRenderTarget(target);}
-  if(!warm.length){small?.dispose();small=null;}return false;};
+ let laid=false,small:T.FramebufferTexture|null=null;
+ const piece=()=>{if(!linked)return false;
+  /* the ride's own things, a few before each picture. On the way out `hold` keeps the ride's picture off the screen; these few points are not that picture */const held=hold;hold=false;try{if(!world.warm(state.phase==='ready'?5:12))return false;}finally{hold=held;}
+  if(laid){if(!actorMade){warmActor();return false;}return isle.step();}
+  laid=true;const target=renderer.getRenderTarget();renderer.setRenderTarget(null);renderer.setScissor(0,0,2,2);renderer.setScissorTest(true);
+  try{small=new T.FramebufferTexture(8,8);renderer.copyFramebufferToTexture(small,zero);const was=mat.uniforms.t.value;mat.uniforms.t.value=small;face.render(flat,flatCam);mat.uniforms.t.value=was;glass.practise(small);}
+  catch(e){console.error('surf: warm',e);}finally{renderer.setScissorTest(false);renderer.setRenderTarget(target);small?.dispose();small=null;}return false;};
  let lastDraw=0,leaving=false;
  const visit=():Visit|null=>visitOf(ride.best());
  /** Another time of day while riding: sky, water, lamps and the island's picture follow at once. */

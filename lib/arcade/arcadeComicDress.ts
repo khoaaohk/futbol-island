@@ -124,4 +124,4 @@ export function* dressArcadeSteps(cabinets:readonly ArcadeDressCabinet[],time:Ti
  {const C={x:-12,z:8,yaw:Math.PI/3},f=at(C,0,1.8);machinePool(pool,f.x,f.z,1.5,1.3,dimPaint(A.pink,L.pool*.34),C.yaw);}
  for(const g of gasha)machinePool(pool,g.x,g.z+.9,.8,.9,dimPaint(g.color,L.pool*.36));
  yield;
- return {dress:D.done(),light:L,placed,standing};}
+ return {dress:yield* D.doneSteps(),light:L,placed,standing};}

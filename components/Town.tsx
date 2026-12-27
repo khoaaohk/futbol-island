@@ -79,14 +79,14 @@ import {registerIslandTeardown} from '@/lib/memUnload';
 import {HEARTBEAT_MS,markLeft,markPlaying,markVisible,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS,takeDeath,firstThisSession,graphicsCrashLevel as crashLevel,stepUpPinned} from '@/lib/playSession';
 import {countStability,countStabilityOnce,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
 import {writeRecord,clearRecord,sendCrash,sendPendingCrash,frameBucket,peopleBucket,screenClass,type CrashRecord} from '@/lib/crashRecord';import {BUILD_ID} from '@/lib/buildUpdate';import {currentDeviceFamily} from '@/lib/analytics/deviceFamily';
-import {freeGeometryCopies,freedAny as geometryFreedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks,isFreed,gpuReadbackOn,gpuVertexAccess} from '@/lib/graphics/geometryCopies';
+import {freeGeometryCopies,freedAny as geometryFreedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks,isFreed,gpuReadbackOn,gpuVertexAccess,freeUploadedAttribute} from '@/lib/graphics/geometryCopies';
 import {texturesReleasedAny} from '@/lib/graphics/releaseAfterUpload';
 /** A lost context cannot be restored once geometry copies are freed OR a texture source is released (releaseAfterUpload.ts): resume path. */
 const freedAny=()=>geometryFreedAny()||texturesReleasedAny()||canvasReleasedAny();
 import {isChunk,sharedBackdropReady} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';import {beacon,startAlivePlus} from '@/lib/loadBeacon';import {frameSettle,settleFlags,markInteractive,interactiveSince,lateRun,LATE_MS} from '@/lib/graphics/settle';
-import {takeWarmIsland,townGone,warmOneGoNeeded} from '@/lib/town/islandWarm';import {beforeOneGoBuild} from '@/lib/town/pocketBridges';import {dlMark} from '@/lib/town/dlArea';import {areaUploadMsTake,areaFrame,areaHoldTravel,areaHoldPoint,areaShoreHold,stopAreaResidency,areaFilling} from '@/lib/town/areaResidency';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn} from '@/lib/town/prebuiltIsland';
+import {takeWarmIsland,townGone,warmOneGoNeeded} from '@/lib/town/islandWarm';import {beforeOneGoBuild} from '@/lib/town/pocketBridges';import {dlMark} from '@/lib/town/dlArea';import {areaUploadMsTake,areaFrame,areaHoldTravel,areaHoldPoint,areaShoreHold,stopAreaResidency,areaFilling} from '@/lib/town/areaResidency';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn,onOwnRuns} from '@/lib/town/prebuiltIsland';
 import {createTownDisposers,disposeTownSceneResources} from '@/lib/town/townCleanup';
 import {placeEntryPrompt,placeUI,setUIHidden} from '@/lib/town/townDom';import {SAND,sandBoot} from '@/lib/town/sandLazy';/* sand castle game (Dec 21 2026, DARK lag_sand) */
 import {stepFocusMode,type FocusFrame} from '@/lib/town/frame/focusFrame';
@@ -216,7 +216,7 @@ import {stallKickNote,stallLessonStorage} from '@/lib/town/market/stallKick';
 import {MARKET_STAND,FISH_SPOTS} from '@/lib/town/fishing/fishSpots';
 import {GO_FISHING_EVENT,goFishingTarget,type GoFishingDetail} from '@/lib/town/fishing/fishingReach';
 import {forageStore} from '@/lib/town/summitForage';
-import {createStreetTraffic} from '@/lib/graphics/streetTraffic';
+import {createStreetTraffic} from '@/lib/graphics/streetTraffic';import {carKeepsAwake} from '@/lib/town/restCars';
 import {createFlightTrail,FLIGHT_TRAIL_COLORS} from '@/lib/graphics/flightTrail';
 import { createRideTrail } from '@/lib/graphics/rideTrail';
 import {createRideSplash,rideSplashMode,nearestRiders,RIDE_SPLASH} from '@/lib/graphics/rideSplash';
@@ -819,7 +819,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>treeDebris.dispose());
     // Kicked props sway, rustle, jolt or ripple for <1 s with a soft cue (lib/graphics/propReactions.ts); idle = one check.
     // kick-react3: comic dressing props keep no CPU position copy; a hit reads its run back from the GPU (geometryCopies gpuVertexAccess)
-    yield;const propSpecs=[...world.propSpecs,...fields.propSpecs],propReactions=createPropReactions(propSpecs,{gpu:gpuReadbackOn()?{...gpuVertexAccess,freed:isFreed}:null});
+    yield;const propSpecs=[...world.propSpecs,...fields.propSpecs],propReactions=createPropReactions(propSpecs,{gpu:gpuReadbackOn()?{...gpuVertexAccess,freed:isFreed,drop:a=>freeUploadedAttribute(a as T.BufferAttribute,'prop-own')}:null});disposers.add(onOwnRuns(scene,propReactions.thin));/* PLAY (Dec 27 2026): only the kicked things' own corners stay in the page */
     // kick-react3 (audit 2): seats with a townsperson on them (pose bench / sit / lie) never slide out from under the sitter
     propReactions.occupy(NPC_DIALOGUES.filter(d=>d.pose==='bench'||d.pose==='sit'||d.pose==='lie'));
     disposers.add(()=>propReactions.dispose());
@@ -1547,6 +1547,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // and the ball hunt sleeps; ?matchfocus=0 turns it off (A/B runs).
     const matchFocus=createMatchFocus(new URLSearchParams(window.location.search).get('matchfocus')!=='0');(window as unknown as {__fi2:Record<string,unknown>}).__fi2.matchFocus=matchFocus;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.waterClock=()=>WATER_UNIFORMS.uWaterTime.value;
     const MATCH_HOLD={x:0,z:0,r:-1,still:true};
+    if(lagOn('behind')){const t=window.setTimeout(()=>{void import('@/lib/graphics/behindHouses').then(m=>{if(disposed)return;const b=m.createBehindHouses({renderer,scene,camera,busy:()=>propReactions.active||areaFilling()});disposers.add(()=>b.dispose());Object.assign((window as unknown as {__fi2?:object}).__fi2??{},{behind:b});}).catch(()=>{});},25_000);disposers.add(()=>window.clearTimeout(t));}/* DARK: what houses hide is not drawn while the camera stands still */
     yield;seg('heat');const heat=createIslandHeat({renderer,sun,resolution:motionResolution,npcs:islandNpcs,traffic:streetTraffic,governed:quality.phone,shadowFixed:comicOn()&&forcedShadowSize()!==null});(window as unknown as {__fi2:Record<string,unknown>}).__fi2.heat=heat;const stadLag=lagOn('stadheat')||lagOn('stadres');let stadArea=false;/* lag_stadheat / lag_stadres (lib/town/stadiumLag.ts): the stadium area each frame */const shadowSkipState={x:0,y:0,z:0,q:new T.Quaternion(),ok:false};(window as unknown as {__fi2:Record<string,unknown>}).__fi2.shadowSkip={get on(){return heat.skipping;},mode:shadowSkipMode(),limits:SHADOW_SKIP_LIMITS};(window as unknown as {__fi2:Record<string,unknown>}).__fi2.propReactions=propReactions;/* probe: kick reactions (leftovers B fence strip) */(window as unknown as {__fi2:Record<string,unknown>}).__fi2.chatter={slots:npcChatter.slots,where:(id:string)=>islandNpcs.entries.find(e=>e.id===id)?.position};(window as unknown as {__fi2:Record<string,unknown>}).__fi2.focus=focus;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.islandWater=world.islandShore;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.clearWin=clearWin;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.propReactions=propReactions;(window as unknown as {__fi2:Record<string,unknown>}).__fi2.propSpecs=propSpecs;if(quality.phone&&heatOptions().lambertScenery)applyLambertScenery(scene);// visible option, off by default
     disposers.add(()=>heat.dispose());
     sharpenSceneTextures(scene,renderer.capabilities.getMaxAnisotropy());// quality pass: crisp textures at grazing angles
@@ -2459,9 +2460,9 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         if(stickPaint.current){paintJoystick(joystick.current,stickPaint.current.x,stickPaint.current.y,stickTravelPx.current);stickPaint.current=null;}return;}
       const waterIdle=water.resting();
       // Heat audit Oct 17 2026: standing still on foot for 3 s (no input, nothing moving near or on screen) rests at 20 fps like an idle ride.
-      // Heat offsets Oct 19 2026: "quiet" = nothing moving near or on screen (townsfolk within 35 m, field players, a carried truck, cars within 45 m).
-      // On a phone the 20 fps foot rest also accepts walking townsfolk (as an idle ride always has); field players and near cars still block it.
-      const restNear=!paused&&games.stats.visiblePlayers===0&&streetTraffic.rider.index<0&&!streetTraffic.cars.some(c=>c.group.visible&&Math.hypot(c.group.position.x-location.x,c.group.position.z-location.z)<45),quietNear=restNear&&islandNpcs.stats.moving===0;
+      // Heat offsets Oct 19 2026: "quiet" = nothing moving near or on screen (townsfolk within 35 m, field players, a carried truck, and since Dec 27 2026 only cars that DRIVE in the picture within 45 m: lib/town/restCars.ts).
+      // On a phone the 20 fps foot rest also accepts walking townsfolk (as an idle ride always has); field players and cars driving in the picture still block it.
+      const restNear=!paused&&games.stats.visiblePlayers===0&&streetTraffic.rider.index<0&&!carKeepsAwake(streetTraffic.cars,location.x,location.z,camera)/* one that drives, in the picture or about to be (restCars.ts) */,quietNear=restNear&&islandNpcs.stats.moving===0;
       const footRest=rideRef.current==='walk'&&!waterIdle&&!(trainSmooth&&trainRide.active)/* lag_trainsmooth (TRAIN-SMOOTH-DEC4.md): seated / standing on a train is a ride, not a foot rest: no 20 fps rest while it dwells at a station */&&!(fishActive&&fishing.live)/* lag_fishactive (GAME-SMALLS-DEC4.md): the rod out is play, not a foot rest */&&!paused&&!pendingRide.current&&!rooftop.state.air&&!rooftop.state.falling&&walkBall.state.mode==='attached'&&jetActions.state.phase==='idle'&&!zipline.active&&!jobMoves.busy&&!jobMoves.kicking&&summitFun.kickPhase!=='playing'&&!practice.busy&&!fishing.focused&&!heat.focused&&(coarse?restNear:quietNear);
       // A quiet rest also refreshes shadows at half rate, and after 30 s without input drops to 15 fps (idleRide IDLE_DEEP_*).
       const idleFrame=idleRide.interval(now,rideRef.current!=='walk'||waterIdle||footRest,footRest?IDLE_FOOT_AFTER_MS:undefined,quietNear);heat.setRest(idleFrame>0&&quietNear,idleFrame);

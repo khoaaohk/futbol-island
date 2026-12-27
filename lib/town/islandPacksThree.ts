@@ -22,9 +22,10 @@ function strayCut(g:T.BufferGeometry,box:readonly number[]){const P=g.getAttribu
    if(I){I.setX(t+1,a);I.setX(t+2,a);}else{P.setXYZ(c,P.getX(a),P.getY(a),P.getZ(a));P.setXYZ(d,P.getX(a),P.getY(a),P.getZ(a));}}}
  return n;}
 export function chunkToGeometry(c:PackChunk,m?:unknown):T.BufferGeometry{
- if(c.w)c=packWeld.f!(c,m);/* WELD-1 (lag_weld): weld with the slot's meta, else expand (islandPackWeld.ts) */
+ if(c.w)c=packWeld.f!(c,m);/* WELD-1 (lag_weld): weld with the slot's meta, else expand (islandPackWeld.ts) */if(packWeld.u&&(!m||(m as {neon?:unknown}).neon))c=packWeld.u(c);/* lag_vfmt: a reader of the lists gets floats (the fishing backdrop, the arcade neon) */
  const g=new T.BufferGeometry();
- for(const name in c.attributes){const a=c.attributes[name];const attr=new T.BufferAttribute(a.array as unknown as T.TypedArray,a.itemSize,a.normalized);
+ for(const name in c.attributes){const a=c.attributes[name];if(a.step){const b=new T.InterleavedBuffer(a.array as unknown as T.TypedArray,a.step) as T.InterleavedBuffer&{isFloat16BufferAttribute?:boolean;solo?:boolean};b.solo=true;if(a.type==='f16')b.isFloat16BufferAttribute=true;g.setAttribute(name,new T.InterleavedBufferAttribute(b,a.itemSize,0,a.normalized));continue;}
+  const attr=new T.BufferAttribute(a.array as unknown as T.TypedArray,a.itemSize,a.normalized);
   if(a.type==='f16')(attr as T.BufferAttribute&{isFloat16BufferAttribute:boolean}).isFloat16BufferAttribute=true;
   g.setAttribute(name,attr);}
  if(c.index)g.setIndex(new T.BufferAttribute(c.index.array,1));

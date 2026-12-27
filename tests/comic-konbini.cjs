@@ -60,7 +60,7 @@ const base=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(base,f
  assert.match(look,/COMIC_COMPOSITE_FRAG/);assert.match(look,/src\.includes\(PERSP_LIN\)\?src\.replace\(PERSP_LIN,ORTHO_LIN\):null/,'the island composite, one line swapped');
  assert.ok(!/toneMapping\s*=|ACESFilmic|NeutralToneMapping|uInk:\{value:new T\.Vector3\((?!0x23\/255,0x1a\/255,0x2e\/255)/.test(look),'no second tone curve, the house ink');
  assert.match(look,/passOn=inkOn&&effectiveTier\(\)<2/,'the ink pass is dropped first on a hot phone (and off by default: outlines off Dec 6 2026, &lag_ink=1 restores)');assert.match(look,/const inkOn=comicInkOn\(\);/,'rooms follow the island outline switch');
- assert.match(scene,/const roomLook=installComicRoomLook\(renderer\),comic=!!roomLook/);assert.match(scene,/const comicDress=comic\?dressKonbini\(V,comicTime\):null/);
+ assert.match(scene,/const roomLook=installComicRoomLook\(renderer\),comic=!!roomLook/);assert.match(scene,/const comicDress=comic\?yield\* dressKonbiniSteps\(V,comicTime\):null/);
  assert.equal((scene.match(/new T\.DirectionalLight\(/g)||[]).length,1,'still one directional light');assert.equal((scene.match(/new T\.(Point|Spot|RectArea)Light\(/g)||[]).length,0,'no real-time lamp lights');
  assert.ok(!/shadowMap\.enabled=true/.test(scene),'no shadow maps');
  assert.match(scene,/if\(!comic\)for\(let x=-7\.5;x<=7\.5;x\+=1\)/,'the shipped floor is untouched without the look');assert.match(scene,/if\(comicDress\)for\(const o of comicDress\.obstacles\)obstacles\.push/);

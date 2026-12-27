@@ -111,14 +111,16 @@ export class KitBuilder{
   if(this.direct&&plainPart(k.geometry)&&!k.geometry.index){c=k.geometry.getAttribute('position').count;this.desc.push({g:k.geometry,m:m.clone(),flip:false,n:c,keep:true,ver:verOf(k.geometry)});}
   else{const g=k.geometry.clone();g.applyMatrix4(m);if(this.direct)this.desc.push({g,m,flip:false,n:g.getAttribute('position').count,baked:true});else this.parts.push(g);c=g.getAttribute('position').count;}
   for(let i=0;i<k.tint.length;i++)this.tints.push(k.tint[i]);this.cl.append(k.cloth,this.nv,c,s);this.nv+=c;return this;}
- done():Kit{const geometry=this.direct?this.write():mergeGeometries(this.parts)!;this.parts.forEach(p=>p.dispose());this.parts=[];const cloth=this.cl.done(this.nv);return {geometry,tint:new Float32Array(this.tints),triangles:geometry.getAttribute('position').count/3,...(cloth?{cloth}:{})};}
+ done():Kit{const it=this.doneSteps(Infinity);for(;;){const r=it.next();if(r.done)return r.value;}}
+ /** done() in pieces for a room that is built while the player walks (play-lag, Dec 27 2026): a stop after every `most` corners. Nothing may be added in between. */
+ *doneSteps(most=2400):Generator<undefined,Kit,void>{const geometry=this.direct?yield* this.write(most):mergeGeometries(this.parts)!;this.parts.forEach(p=>p.dispose());this.parts=[];if(most<this.nv)yield;const cloth=this.cl.done(this.nv);return {geometry,tint:new Float32Array(this.tints),triangles:geometry.getAttribute('position').count/3,...(cloth?{cloth}:{})};}
  /** done() for described parts: one Float32 position + normal array each, every part transformed straight in. */
- private write():T.BufferGeometry{const D=this.desc;this.desc=[];
+ private *write(most:number):Generator<undefined,T.BufferGeometry,void>{const D=this.desc;this.desc=[];
   const odd=D.some(d=>d.baked&&(Object.keys(d.g.attributes).some(k=>k!=='position'&&k!=='normal')||!(d.g.attributes.position.array instanceof Float32Array)||!(d.g.attributes.normal?.array instanceof Float32Array)||(d.g.attributes.position as T.BufferAttribute).normalized||(d.g.attributes.normal as T.BufferAttribute).normalized));
   if(odd||!D.length)return mergeGeometries(D.map(d=>d.baked?d.g:this.bake(d)))!;// a baked part with other attributes: the old merge decides
   if(typeof process==='undefined'||process.env.NODE_ENV!=='production')for(const d of D)if(d.ver!==undefined&&verOf(d.g)!==d.ver)console.error('KitBuilder (mem_kit): a part changed after it was added; set &mem_kit=0 and fix the caller');
-  let V=0;for(const d of D)V+=d.n;const P=new Float32Array(V*3),N=new Float32Array(V*3);let o=0;
-  for(const d of D){const G=d.g,sp=G.attributes.position as T.BufferAttribute,sn=G.attributes.normal as T.BufferAttribute;
+  let V=0;for(const d of D)V+=d.n;const P=new Float32Array(V*3),N=new Float32Array(V*3);let o=0,rest=most;
+  for(const d of D){if(o>=rest){rest=o+most;yield;}const G=d.g,sp=G.attributes.position as T.BufferAttribute,sn=G.attributes.normal as T.BufferAttribute;
    if(d.baked){P.set((sp.array as Float32Array).subarray(0,d.n*3),o*3);N.set((sn.array as Float32Array).subarray(0,d.n*3),o*3);o+=d.n;G.dispose();continue;}
    _kn.getNormalMatrix(d.m);const s=d.flip?-1:1;
    for(let k=0;k<d.n;k++,o++){const j=this.src(d,k);_kv.fromBufferAttribute(sp,j).applyMatrix4(d.m);P[o*3]=_kv.x;P[o*3+1]=_kv.y;P[o*3+2]=_kv.z;

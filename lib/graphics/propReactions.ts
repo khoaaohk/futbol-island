@@ -166,7 +166,9 @@ export const untaggedProp:PropTagger=(_kind,build)=>build();
 /** A run of vertices of one prop inside a (merged) position buffer, in that buffer's coordinate space. */
 export type PropPart={attribute:T.BufferAttribute;start:number;count:number;
  /** Motion scale for this part (a goal's net billows, its frame barely shivers). Default 1. */
- gain?:number};
+ gain?:number;
+ /** This run's own corners at rest, once its piece's array has left the page (thin). */
+ rest?:Float32Array};
 export type PropSpec={
  kind:PropReactionKind;parts:PropPart[];
  /** A comic dressing kit (lib/town/dressReact.ts, Dec 6 2026); its row comes after the island's own. It plays dressStyle(). */
@@ -198,13 +200,19 @@ const MAX_PARTS=16,PAD=.35,CELL=8;
  * kick-react3 (Dec 6 2026, the dress props' memory job: keeping their chunks' CPU position arrays cost +4.8 MiB on phones): a comic
  * dressing prop's buffers are NOT kept. When its run's array has been freed, a hit reads just that run back from the GPU buffer (one
  * getBufferSubData per part, once per hit) into the slot's rest copy, each frame writes the moved run straight to the GPU buffer
- * (bufferSubData of the range) and the restore writes the rest copy back, bit for bit. Island props keep the CPU path unchanged.
+ * (bufferSubData of the range) and the restore writes the rest copy back, bit for bit.
+ *
+ * Own corners (Dec 27 2026, lane PLAY): the island's own props held the positions of every piece they stand in in the page (17.9 MB for the
+ * whole island) though only their own corners (3.4 MB) are ever read. `thin` takes those out and lets the piece's array go; a hit starts from them
+ * (no readback, so nothing waits for the chip) and writes the same ranges to the buffer as before. The capsule machines' pieces stay whole.
  */
 export type PropGpuAccess={
  read(a:object,first:number,dst:Float32Array,dstOffset:number,n:number):boolean;
  write(a:object,first:number,src:Float32Array,srcOffset:number,n:number):boolean;
  /** this attribute's CPU array is gone (geometryCopies isFreed) */
  freed(a:object):boolean;
+ /** let this uploaded attribute's CPU array go now; the bytes freed, 0 = it is not on the chip yet (geometryCopies freeUploadedAttribute) */
+ drop?(a:object):number;
 };
 export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpuAccess|null}={}){
  const gpu=opts.gpu??null;
@@ -223,14 +231,16 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
  props.forEach((p,i)=>{for(let cx=Math.floor((p.min.x-PAD)/CELL);cx<=Math.floor((p.max.x+PAD)/CELL);cx++)for(let cz=Math.floor((p.min.z-PAD)/CELL);cz<=Math.floor((p.max.z+PAD)/CELL);cz++){const k=key(cx,cz);const list=grid.get(k);if(list)list.push(i);else grid.set(k,[i]);}});
  let capacity=props.reduce((n,p)=>p.animatable?Math.max(n,p.verts):n,0);
  type Slot={prop:number;age:number;strength:number;gentle:boolean;ux:number;uz:number;hx:number;hz:number;orig:Float32Array|null;lo:Int32Array;hi:Int32Array;light0:number;light2:number;
-  /** kick-react3: this reaction runs on the GPU buffer (the run's CPU array is freed) */gpu:boolean};
- const slots:Slot[]=Array.from({length:MAX_ACTIVE},()=>({prop:-1,age:0,strength:0,gentle:false,ux:0,uz:1,hx:0,hz:0,orig:null,lo:new Int32Array(MAX_PARTS),hi:new Int32Array(MAX_PARTS),light0:1,light2:1,gpu:false}));
+  /** kick-react3: 1 = this part moves on the GPU buffer (its CPU array is gone) */gpu:Uint8Array};
+ const slots:Slot[]=Array.from({length:MAX_ACTIVE},()=>({prop:-1,age:0,strength:0,gentle:false,ux:0,uz:1,hx:0,hz:0,orig:null,lo:new Int32Array(MAX_PARTS),hi:new Int32Array(MAX_PARTS),light0:1,light2:1,gpu:new Uint8Array(MAX_PARTS)}));
  // GPU path: one shared scratch run (moved vertices of one part, uploaded at once), made on the first GPU hit
  let work:Float32Array|null=null;
  let clock=0,active=0,lastStart:{kind:PropReactionKind;x:number;y:number;z:number;dress:boolean;puff:boolean;/** the prop's height, m (audit 3: a pot's puff is smaller) */h:number}|null=null;
  const stats={hits:0,started:0,reducedHits:0,dropped:0,idleUpdates:0,activeUpdates:0,vertexWrites:0,uploads:0,
   /** kick-react3: GPU readbacks (one per part per hit), their total / worst time (ms), GPU writes, hits dropped for no buffer */
   readbacks:0,readbackMs:0,readbackMaxMs:0,gpuWrites:0,gpuMissing:0,
+  /** thin: pieces whose array has gone, bytes that went, bytes of own corners kept */
+  thinned:0,thinnedBytes:0,ownBytes:0,
   /** stall-freeze (Dec 20 2026): reactions stopped by an error (the prop then plays its sound only), hits refused because a CPU run
    *  no longer fits its array (freed geometry) */
   errors:0,unfit:0};
@@ -238,7 +248,25 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
  /** The part's run lies inside its attribute's CPU array (a freed array is empty: lib/graphics/geometryCopies.ts). */
  const fits=(part:PropPart)=>((part.attribute.array as Float32Array|undefined)?.length??0)>=(part.start+part.count)*3;
  let gpuWarmed=false;const warmRun=new Float32Array(3);
- const onGpu=(p:{dress?:true;parts:PropPart[]})=>!!(gpu&&p.dress&&p.parts.some(q=>gpu.freed(q.attribute)));
+ const partOnGpu=(p:{dress?:true},q:PropPart)=>!!gpu&&(!!q.rest||!!p.dress&&gpu.freed(q.attribute));
+ /** Its piece is in the scene (area-load gives pieces back: the count is 0 then and the buffer gone, so nothing may be written to it). */
+ const there=(q:PropPart)=>q.attribute.count>=q.start+q.count;
+ const onGpu=(p:{dress?:true;parts:PropPart[]})=>p.parts.some(q=>partOnGpu(p,q));
+ let owners:Map<object,PropPart[]>|null=null;
+ /**
+  * `list`: positions of pieces that are kept in the page only for these props' sake. Takes the own corners of the things that can move out of each
+  * and lets the array go. One that is not on the chip yet is left as it was; one that came again (area-load) only goes again: the bake's corners
+  * are the same each time. Returns the bytes freed.
+  */
+ function thin(list:readonly PropPart['attribute'][]){
+  if(!gpu?.drop)return 0;let bytes=0;
+  if(!owners){owners=new Map();for(const p of props)if(p.animatable)for(const q of p.parts){const l=owners.get(q.attribute);if(l)l.push(q);else owners.set(q.attribute,[q]);}}
+  for(const a of list){
+   if(active>0&&slots.some(s=>s.prop>=0&&props[s.prop].parts.some(q=>q.attribute===a)))continue;
+   if(gpu.freed(a)){bytes+=gpu.drop(a);continue;}
+   const all=a.array as Float32Array,n=gpu.drop(a);if(!n)continue;
+   bytes+=n;stats.thinned++;for(const q of owners.get(a)??[]){q.rest=all.slice(q.start*3,(q.start+q.count)*3);stats.ownBytes+=q.rest.byteLength;}}
+  stats.thinnedBytes+=bytes;return bytes;}
 
  /** Which prop (index) a ball at (x,y,z) is touching, or -1: inside its padded bounds, nearest base wins. */
  function find(x:number,y:number,z:number){
@@ -255,7 +283,7 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
   // that no longer fits its array is skipped rather than thrown on.
   try{
    for(let k=0;k<p.parts.length;k++){const part=p.parts[k],a=part.attribute;
-    if(s.gpu){gpu!.write(a,part.start*3,s.orig!,o,part.count*3);stats.gpuWrites++;}
+    if(s.gpu[k]){if(there(part)){gpu!.write(a,part.start*3,s.orig!,o,part.count*3);stats.gpuWrites++;}}
     else if(fits(part)){(a.array as Float32Array).set(s.orig!.subarray(o,o+part.count*3),part.start*3);upload(part,0,part.count);}
     o+=part.count*3;}
    if(p.light&&p.style.flicker){const m=p.light.mesh.instanceMatrix.array,b=p.light.index*16;m[b]=s.light0;m[b+10]=s.light2;p.light.mesh.instanceMatrix.addUpdateRange(b,16);p.light.mesh.instanceMatrix.needsUpdate=true;}
@@ -296,18 +324,22 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
   if(!p.animatable){stats.dropped++;return style.cue;}
   let s=p.slot>=0?slots[p.slot]:undefined;
   if(!s){const free=slots.findIndex(s=>s.prop<0);if(free<0){stats.dropped++;return style.cue;}
-   const g=onGpu(p);let o=0;
+   let o=0,g=false,cpu=true,here=true;s=slots[free];
+   for(let k=0;k<p.parts.length;k++){const q=p.parts[k];if(s.gpu[k]=partOnGpu(p,q)?1:0){g=true;if(!there(q))here=false;}else if(!fits(q))cpu=false;}
    // stall-freeze: a CPU run whose array was freed cannot be copied, moved or put back: the sound only, for the session
-   if(!g&&!p.parts.every(fits)){p.animatable=false;stats.unfit++;stats.dropped++;return style.cue;}
-   s=slots[free];s.orig??=new Float32Array(capacity*3);
-   if(g){// kick-react3: the rest copy comes back from the GPU buffer (once per hit), straight into the slot's buffer
-    const t0=performance.now();let ok=true;
-    for(const part of p.parts){if(!gpu!.read(part.attribute,part.start*3,s.orig,o,part.count*3)){ok=false;break;}stats.readbacks++;o+=part.count*3;}
-    const ms=performance.now()-t0;stats.readbackMs+=ms;if(ms>stats.readbackMaxMs)stats.readbackMaxMs=ms;
-    if(!ok){stats.gpuMissing++;stats.dropped++;return style.cue;}// no live buffer (chunk not resident): the sound only
-    work??=new Float32Array(capacity*3);}
-   else for(const part of p.parts){s.orig.set((part.attribute.array as Float32Array).subarray(part.start*3,(part.start+part.count)*3),o);o+=part.count*3;}
-   s.gpu=g;s.prop=i;p.slot=free;active++;
+   if(!cpu){p.animatable=false;stats.unfit++;stats.dropped++;return style.cue;}
+   if(!here){stats.gpuMissing++;stats.dropped++;return style.cue;}// the piece is not in the scene: the sound only
+   s.orig??=new Float32Array(capacity*3);
+   const t0=g?performance.now():0,r0=stats.readbacks;
+   for(let k=0;k<p.parts.length;k++){const part=p.parts[k],n=part.count*3;
+    if(part.rest)s.orig.set(part.rest,o);
+    else if(s.gpu[k]){// kick-react3: the rest copy comes back from the GPU buffer (once per hit), straight into the slot's buffer
+     if(!gpu!.read(part.attribute,part.start*3,s.orig,o,n)){stats.gpuMissing++;stats.dropped++;return style.cue;}stats.readbacks++;}// no live buffer: the sound only
+    else s.orig.set((part.attribute.array as Float32Array).subarray(part.start*3,part.start*3+n),o);
+    o+=n;}
+   if(stats.readbacks>r0){const ms=performance.now()-t0;stats.readbackMs+=ms;if(ms>stats.readbackMaxMs)stats.readbackMaxMs=ms;}
+   if(g)work??=new Float32Array(capacity*3);
+   s.prop=i;p.slot=free;active++;
    if(p.light&&style.flicker){const m=p.light.mesh.instanceMatrix.array,b=p.light.index*16;s.light0=m[b];s.light2=m[b+10];}
   }
   const l=speed||1;s.ux=vx/l;s.uz=vz/l;s.age=0;s.gentle=reduced;s.strength=Math.min(1,Math.max(.4,speed/28))*(reduced?REDUCED_GAIN:1);
@@ -338,7 +370,7 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
    const jolt=st.jolt*env*osc,bob=st.bob*env*Math.sin(phase+.6),ux=s.ux,uz=s.uz,px=p.pivot.x,py=p.pivot.y,pz=p.pivot.z,invH=1/p.height;
    const invR2=st.radius>0?1/(st.radius*st.radius):0,orig=s.orig!,anchor=!!st.anchor,exp=Math.exp,planted=!!st.planted,wave=st.wave??0,amp=st.tilt*env,sag=st.sag??.06,still=st.still??0;
    let o=0;
-   for(let k=0;k<p.parts.length;k++){const part=p.parts[k],lo=s.lo[k],hi=s.hi[k],onG=s.gpu;
+   for(let k=0;k<p.parts.length;k++){const part=p.parts[k],lo=s.lo[k],hi=s.hi[k],onG=!!s.gpu[k];
     // CPU path: the merged array itself; GPU path: the scratch run (index from 0 = this part's vertex lo), then one range write
     const arr=onG?work!:part.attribute.array as Float32Array;
     const gain=part.gain??1;
@@ -362,7 +394,7 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
      arr[out]=x;arr[out+1]=y;arr[out+2]=z;
     }
     stats.vertexWrites+=hi-lo;
-    if(onG){if(hi>lo){gpu!.write(part.attribute,(part.start+lo)*3,work!,0,(hi-lo)*3);stats.gpuWrites++;}}else upload(part,lo,hi);
+    if(onG){if(hi>lo&&there(part)){gpu!.write(part.attribute,(part.start+lo)*3,work!,0,(hi-lo)*3);stats.gpuWrites++;}}else upload(part,lo,hi);
     o+=part.count*3;
    }
    if(p.followers){mTheta=theta;mShake=shakeA;mA=sA;mB=sB;mJolt=jolt;mBob=bob;mUx=ux;mUz=uz;mPx=px;mPy=py;mPz=pz;mInvH=invH;mOx=p.off.x;mOy=p.off.y;mOz=p.off.z;for(const f of p.followers)f(move);}
@@ -372,7 +404,7 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
   }
  }
  return {
-  hit,find,update,stats,
+  hit,find,update,stats,thin,
   /** play-snags (Dec 7 2026, real XS: one 427 ms GPU-side frame at the session's first dress hit): pay the driver's first-use cost of
    *  the GPU path early, in an idle moment: one 3-float read-back (getBufferSubData: the first sync point) and the same 3 floats
    *  written back (bufferSubData of a range) on the first GPU-path dress prop whose buffer is live. The data written is the data

@@ -27,7 +27,7 @@ import {emoteSeconds} from '../town/emoteReact';
 import type {EmoteBubbles} from '../graphics/emoteBubbles';
 import {roomArrivalSpread} from '../town/roomArrival';
 import {installComicRoomLook,comicRoomTime,comicRoomCanvasAntialias,markRoomHostRenderer} from '../graphics/comicRoomLook';
-import {dressKonbini,konbiniPrintSpec,KONBINI_COMIC_PAINT,KONBINI_AISLE_PAINT} from './konbiniComicDress';
+import {dressKonbiniSteps,konbiniPrintSpec,KONBINI_COMIC_PAINT,KONBINI_AISLE_PAINT} from './konbiniComicDress';
 import {kitGeometry,printGeometry,paintShopPrint,SHOP_PRINT_W,SHOP_PRINT_H} from '../town/comicShopInterior';
 
 /** The party friend layer a room hosts (lib/multiplayer/roomParty.ts createRoomParty; docs/multiplayer-rooms-design.md 3.2). The scene
@@ -88,7 +88,7 @@ opts:{renderer?:T.WebGLRenderer}={}){
  // Comic look: warmer fitting paints (the shipped greys go flat under the look's lavender shade); the shipped palette is untouched.
  const P=comic?{...V.palette,...KONBINI_COMIC_PAINT[shop]}:V.palette;
  // The comic dressing (lib/konbini/konbiniComicDress.ts): props, print, light by time of day. Null without the switch.
- const comicDress=comic?dressKonbini(V,comicTime):null,CL=comicDress?.light;
+ const comicDress=comic?yield* dressKonbiniSteps(V,comicTime):null,CL=comicDress?.light;
  const scene=new T.Scene();scene.background=new T.Color(CL?.sky??P.sky);if(CL&&!hosted)renderer.toneMappingExposure=CL.exposure;
  // Hosted: the render state a standalone room page has (its own renderer: no shadow map, exposure 1 / the comic light's, tone mapping
  // none / the comic curve that installComicLook just set) is applied while the room is active and the island's is put back after.

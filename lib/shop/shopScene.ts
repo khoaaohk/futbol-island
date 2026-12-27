@@ -14,7 +14,7 @@ import {tierSettings} from '../graphics/heatTier';
 import {installComicLook} from '../graphics/comicLook';
 import {comicRoomTime,comicRoomCanvasAntialias} from '../graphics/comicRoomLook';
 import {kitGeometry,printGeometry,paintShopPrint,SHOP_PRINT_W,SHOP_PRINT_H} from '../town/comicShopInterior';
-import {dressKitShop,shopPrintSpec,SHOP_COMIC_PAINT,SHOP_COMIC_RING_Y} from './shopComicDress';
+import {dressKitShopSteps,shopPrintSpec,SHOP_COMIC_PAINT,SHOP_COMIC_RING_Y} from './shopComicDress';
 import {ROOM,DOOR,COUNTER,CLERK,CLERK_ZONE,PODIUMS,BENCH,PLANTS,SHOP_STATIONS,shopObstacles,shopBlocked,shopCollide,findShopPath,stationPois,clerkPoi,segPoint,
  NEAR_STATION,NEAR_NPC,WALL_SIGNS,type ShopPoi,type ShopStation} from './shopLayout';
 import type {NpcDefinition} from '../town/npcDialogues';
@@ -118,7 +118,7 @@ function* shopSceneBody(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,op
  // The comic look (`?look=comic`, Nov 29 2026): this room has a PERSPECTIVE camera, so the island's own installer does all of it
  // (banded light, tinted shade, tone curve, the ink pass); the dressing is lib/shop/shopComicDress.ts. Without the switch
  // installComicLook returns false and nothing below changes: comic=false, Q is the shipped palette.
- const comic=installComicLook(renderer),comicTime=comic?comicRoomTime():null,comicDress=comicTime?dressKitShop(comicTime):null,CL=comicDress?.light,CP=SHOP_COMIC_PAINT;
+ const comic=installComicLook(renderer),comicTime=comic?comicRoomTime():null,comicDress=comicTime?yield* dressKitShopSteps(comicTime):null,CL=comicDress?.light,CP=SHOP_COMIC_PAINT;
  const Q=CL?{...P,floor:CP.seam,floorDark:CP.seam,joint:CP.seam,wall:CP.wall,wallLow:CP.wallLow,white:CP.fixture,wood:CP.wood,woodDark:CP.woodDark,glow:CP.glow,glowCool:CP.glowCool,graphite:CP.graphite}:P;
  if(CL&&!hosted)renderer.toneMappingExposure=CL.exposure;
  // Hosted: the render state the standalone page's own renderer has (no shadow map; exposure 1 / the comic light's; tone mapping none /
@@ -303,7 +303,7 @@ function* shopSceneBody(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,op
  const merged:T.Mesh[]=[];
  for(const [list,mat,name] of [[solid,solidMat,'shop-solid'],[kit,kitMat,'shop-kits'],[glow,glowMat,'shop-glow'],[print,printMat,'shop-print']] as const){
   const g=mergeGeometries(list as T.BufferGeometry[]);list.forEach(x=>x.dispose());if(!g)continue;g.computeBoundingSphere();
-  const mesh=new T.Mesh(g,mat);mesh.name=name;mesh.matrixAutoUpdate=false;scene.add(mesh);merged.push(mesh);
+  const mesh=new T.Mesh(g,mat);mesh.name=name;mesh.matrixAutoUpdate=false;scene.add(mesh);merged.push(mesh);yield;
  }
  // Comic dressing, the rest: its prints (one 512 px atlas) and its additive light pools: two draws, nothing animates.
  const dressOwned:{geo:T.BufferGeometry[];mat:T.Material[];tex:T.Texture[]}={geo:[],mat:[],tex:[]};
@@ -333,7 +333,7 @@ function* shopSceneBody(canvas:HTMLCanvasElement,callbacks:ShopSceneCallbacks,op
  const so=new T.Object3D();
  function placeShadow(i:number,px:number,pz:number,s:number){so.position.set(px,.02,pz);so.scale.set(s,1,s*.75);so.updateMatrix();shadows.setMatrixAt(i,so.matrix);shadows.instanceMatrix.needsUpdate=true;}
  const progress=getQuizProgress(),custom=loadCustomization(progress.completed,progress.total);
- const player=createPlayer('you','home',true,true);player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),hosted?gearOutfit(playerOutfit(custom),readIslandGear()):playerOutfit(custom));/* rooms-all: the Kit Shop gear worn, as on the island, ONLY in the in-page room (hosted = room_inpage on); the standalone page = live (rc-rooms dark rule) */const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='shop-player';scene.add(player.root);
+ const player=createPlayer('you','home',true,true);yield;player.setAppearance(custom);player.setBeanLook(beanLookFor(custom),hosted?gearOutfit(playerOutfit(custom),readIslandGear()):playerOutfit(custom));/* rooms-all: the Kit Shop gear worn, as on the island, ONLY in the in-page room (hosted = room_inpage on); the standalone page = live (rc-rooms dark rule) */yield;const pack=wearBackpack(player.root,playerOutfit(custom));/* Oct 21 2026: the always-worn pack, folded (docs/backpack.md) */player.root.name='shop-player';scene.add(player.root);
  type Actor={id:string;name:string;rig:PlayerRig;clerk:boolean;spots:ShopSpot[];spot:number;x:number;z:number;facing:number;mode:'hold'|'walk';holdUntil:number;speed:number;
   motion:PlayerMotion;settle:number;wave:number;nearYou:boolean;elapsed:number;bucket:number;slot:number;leader:Actor|null;follower:Actor|null;height:number;expr:string;shadow:number;poi:ShopPoi|null;
   /** Stepped out for a party friend (rooms Phase 4: friends replace shoppers): hidden, not posed, not solid, not a prompt. */

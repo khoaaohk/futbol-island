@@ -64,6 +64,7 @@ export function* dressMuseumSteps(time:TimeOfDay):Generator<undefined,MuseumDres
  put('floor',galleryFloor(W*2,Dp*2,{a:M.tile,b:'#e1c69a',accent:'#cf8163',border:'#a97c58',seed}),0,FY,0);
  put('floor',plankFloor(WX1-WX0,WZ1+Dp,{paints:['#c99a66','#b47f4c','#dbb07c','#bd8a55','#d0a06a','#a9764a'],border:'#7a5238',board:.6,len:3,seed}),WCX,FY,WCZ);
  {const b=D.use('body');b.box(.36,.012,WING.open*2,'#7a5238',WX1,FY+.004,0).box(.06,.016,WING.open*2,G.brass,WX1-.2,FY+.006,0).box(.06,.016,WING.open*2,G.brass,WX1+.2,FY+.006,0);}
+ yield;
  {const g=night?['#3a4160','#444c6e']:day?['#b9b3a2','#aaa594']:['#c9a184','#bb9478'];put('forecourt',forecourt(60,44,{a:g[0],b:g[1],slab:4,seed}),-4.5,-.125,6);
   const b=D.use('body');b.box(3.4,.02,5,night?'#565e86':day?'#d8d0bc':'#e2bd9c',0,-.11,Dp+2.7);put('mat',doorMat(2.2,1,'#b98a5a','#2f7a62'),ROOM.doorX,FY,Dp-.75);
   const lawn=night?'#3d5a5c':day?'#8fc46a':'#b3b56c',hedge=night?'#2f4a4c':day?'#5f9f58':'#7f9a52',hedgeL=night?'#3b5c5a':day?'#7dbb68':'#a2b266';
@@ -159,6 +160,6 @@ export function* dressMuseumSteps(time:TimeOfDay):Generator<undefined,MuseumDres
  {const ex=WX0+.95,ez=-.55,b=D.use('body'),yaw=.35,sx=Math.sin(yaw),cz=Math.cos(yaw);for(const s of [-1,1])b.beam([ex+s*.36*cz,0,ez-s*.36*sx],[ex+s*.1*cz-sx*.12,1.75,ez-s*.1*sx-cz*.12],.045,.04,K.wood);
   b.beam([ex-sx*.75,0,ez-cz*.75],[ex-sx*.14,1.7,ez-cz*.14],.045,.04,K.woodD).box(.8,.04,.09,K.wood,ex+sx*.02,.72,ez+cz*.02,0,yaw).box(.76,1.0,.03,K.woodD,ex,1.24,ez,-.1,yaw);
   D.print(PR.portrait[3],ex+sx*.03,1.24,ez+cz*.03,.7,.93,yaw,-.1);b.kit(football(.11),ex+.55,.11,ez+.3);count('easel');solid(ex,ez-.2,.5,.5);}
- return {dress:D.done(),obstacles,light:MUSEUM_COMIC_LIGHT[time],placed,tris};
+ return {dress:yield* D.doneSteps(),obstacles,light:MUSEUM_COMIC_LIGHT[time],placed,tris};
 }
 export function dressMuseum(time:TimeOfDay):MuseumDress{const it=dressMuseumSteps(time);let r=it.next();while(!r.done)r=it.next();return r.value;}

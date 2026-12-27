@@ -17,7 +17,7 @@ const F=1000/30,still={x:0,y:0,z:0},cam={x:0,y:6,z:-8};
 {const r=createIdleRide();let t=0;for(;t<3500;t+=F)r.sample(t,still,cam);assert.equal(r.interval(t,true),0,'a ride still waits 4 s');}
 // Wiring.
 const town=fs.readFileSync('components/Town.tsx','utf8'),npcs=fs.readFileSync('lib/graphics/islandNpcs.ts','utf8');
-for(const need of ["rideRef.current==='walk'&&!waterIdle","walkBall.state.mode==='attached'","islandNpcs.stats.moving===0","games.stats.visiblePlayers===0","streetTraffic.cars.some(","!heat.focused","!zipline.active","!fishing.focused"])assert.ok(town.includes(need),'Town gate: '+need);
+for(const need of ["rideRef.current==='walk'&&!waterIdle","walkBall.state.mode==='attached'","islandNpcs.stats.moving===0","games.stats.visiblePlayers===0","!carKeepsAwake(streetTraffic.cars,location.x,location.z,camera)","!heat.focused","!zipline.active","!fishing.focused"])assert.ok(town.includes(need),'Town gate: '+need);
 assert.match(npcs,/stats\.moving=0;[\s\S]*stats\.moving\+\+/,'islandNpcs counts visibly moving townsfolk');
 assert.match(npcs,/MOVING_RANGE=35/,'only townsfolk within 35 m count (farther ones already pose at 10 Hz)');
 console.log('HEAT_FOOT_REST_PASS 3 s still on foot -> 20 fps; moving townsfolk/cars/ball/input/travel keep 30');
