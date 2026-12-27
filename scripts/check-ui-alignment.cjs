@@ -8,6 +8,7 @@
 // Needs a dev or production server: NEXT_DIST_DIR=.next-align npx next dev -p 9189   (never 8092 / 9160)
 // Run: npm run check:ui-align -- --port=9189 | --url=https://futbolisland.app [--only=site|game] [--vp=phone|desktop] [--json=<file>] [--shots=<dir>] [--report]
 //      [--paths=/marketing,/marketing/overview]: measure only these site pages (no discovery, no game rooms; use with --only=site).
+//      [--states=map]: only the game's screens whose name matches (a look while fixing; the whole list before a release; use with --only=game).
 //      --report: print and exit 0 even with offenders. ONE headless Chrome (--mute-audio), closed at the end.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -20,7 +21,7 @@ const urlArg = arg('url', '').replace(/\/$/, '');
 if (!urlArg && (!port || ['8092', '9160', '8800'].includes(port))) { console.error('give --port=<n> (not 8092 / 9160 / 8800) or --url=<origin>'); process.exit(2); }
 if (shots) fs.mkdirSync(shots, { recursive: true });
 const url = urlArg || `http://localhost:${port}`;
-const gameQs = arg('qs', '');// --qs=look=comic: extra query for the game room (/play), e.g. the comic look (Nov 29 2026)
+const statesOnly = arg('states', ''), gameQs = arg('qs', '');// --qs=look=comic: extra query for the game room (/play), e.g. the comic look (Nov 29 2026)
 const allow = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'ui-align-allowlist.json'), 'utf8')); } catch { return []; } })();
 const VIEWPORTS = [{ name: 'phone', vp: { width: 390, height: 844 }, mobile: true }, { name: 'desktop', vp: { width: 1280, height: 800 }, mobile: false }, { name: 'tablet', vp: { width: 820, height: 1180 }, mobile: true, opt: true },
   // LANDSCAPE (Dec 21 2026): the island plays sideways too: --vp=land (844x390) / --vp=land2 (932x430), on request like the tablet
@@ -132,7 +133,7 @@ async function site(b, v) {
 
 async function game(b, v) {
   const { ctx, p } = await newPage(b, v); const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 160)));
-  const tryState = async (name, fn, root) => { try { const ok = await fn(); if (ok === false) { missed.push(`${name}/${v.name}: not reached`); return; } await measure(p, name, v.name, root); } catch (e) { missed.push(`${name}/${v.name}: ${e.message.slice(0, 70)}`); } };
+  const tryState = async (name, fn, root) => { if (statesOnly && !new RegExp(statesOnly).test(name)) return; try { const ok = await fn(); if (ok === false) { missed.push(`${name}/${v.name}: not reached`); return; } await measure(p, name, v.name, root); } catch (e) { missed.push(`${name}/${v.name}: ${e.message.slice(0, 70)}`); } };
   const esc = async () => { for (let i = 0; i < 3; i++) { if (!(await p.locator('dialog[open]').count())) break; await p.keyboard.press('Escape'); await p.waitForTimeout(500); } };
   await p.goto(url + '/play?from=arcade' + (gameQs ? '&' + gameQs : ''), { timeout: 300000 }); await p.waitForTimeout(3000);
   for (let i = 0; i < 90 && !(await p.evaluate(() => !!window.__fi2)); i++) {
