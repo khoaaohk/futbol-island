@@ -43,10 +43,11 @@ export function createPals(at:PalsPlace){
   const row=skin.data,key=[(look as {build?:string}).build??'regular',Math.round(row[BD.hair*4+3]),Math.round(row[BD.hat1*4+3])].join(' '),near=shape(key,false);yield;shape(key,true);yield;
   const m=palMaterial(row),mesh=new T.Mesh(near,m.material),box=new T.Group();mesh.name='pal';mesh.matrixAutoUpdate=false;mesh.visible=false;mesh.layers.enable(1);/* the Current has a layer of its own (current.ts) */box.add(mesh);const deep=createDeepSkin(box,{...U,uKey:U.uSkinKey});deep.put();
   return{d,row,sync:d.rig.root.userData.beanSync as ()=>void,mesh,torso:skin.meshes[0].parent!,m,deep,key,far:false};}
- const undress=(e:Pal)=>{const b=e.body;if(!b)return;e.body=null;b.mesh.removeFromParent();b.deep.dispose();b.m.dispose();b.d.dispose();for(const [k,g] of shapes)if(!list.some(q=>q.body&&k.startsWith(q.body.key))){g.dispose();shapes.delete(k);}};
+ const undress=(e:Pal)=>{const b=e.body;if(!b)return;e.body=null;b.mesh.visible=false;b.mesh.removeFromParent();b.deep.dispose();b.m.dispose();b.d.dispose();for(const [k,g] of shapes)if(!list.some(q=>q.body&&k.startsWith(q.body.key))){g.dispose();shapes.delete(k);}};
  const build=async(e:Pal)=>{making=e.making=true;e.stale=false;try{const b=await at.steps(make(e),'friend');if(!b)return;if(dead||!by.has(e.id)||by.get(e.id)!==e){b.deep.dispose();b.m.dispose();b.d.dispose();return;}undress(e);root.add(b.mesh);await at.added();if(dead||by.get(e.id)!==e){b.mesh.removeFromParent();b.deep.dispose();b.m.dispose();b.d.dispose();return;}e.body=b;e.veil=1;e.unused=0;}catch(x){console.warn(x);e.bad++;}finally{making=e.making=false;}};
  // ---- names, status lines, emotes: the island's own pictures
  const sprite=(name:string,o:T.SpriteMaterialParameters={})=>{const s=solidPlate(new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:!comicPlates(),...o})));s.name=name;s.visible=false;s.raycast=()=>{};s.renderOrder=3;s.layers.enable(1);root.add(s);return s;};
+ /** What names and signs are drawn with (one keeps its size on the glass, the other shrinks with distance): never seen, so that both programs are built before the first of them is (underWorld.ts addPals). */const blank=new T.DataTexture(new Uint8Array(4),1,1),signs=[sprite('pal-sign',{map:blank}),sprite('pal-sign',{map:blank,sizeAttenuation:false})];
  const bare=(e:Pal)=>{for(const s of [e.tag,e.status,e.bubble])if(s){s.removeFromParent();(s.material as T.SpriteMaterial).dispose();}(e.tag?.material as T.SpriteMaterial|undefined)?.map?.dispose();e.tag=e.status=e.bubble=null;};
  const drop=(e:Pal)=>{undress(e);bare(e);by.delete(e.id);list.splice(list.indexOf(e),1);};
  const layer:FriendLayer={
@@ -56,7 +57,7 @@ export function createPals(at:PalsPlace){
   remove(id){const e=by.get(id);if(e)e.known=false;},
   emote(id,x){const e=by.get(id);if(!e||!e.here||e.pr!=='active'||muted.has(id))return false;e.em=x;e.age=-lag;e.greeted=-9;return true;},
   /* who is drawn in another place just now (roomParty.ts setMatchFriends: the island hides who swims below) is not hidden here: only your own Hide counts */setHidden(){},setMuted(ids){muted=ids;},setEmoteLag(s){lag=s;},
-  dispose(){for(const e of list.slice())drop(e);root.removeFromParent();for(const g of shapes.values())g.dispose();shapes.clear();}};
+  dispose(){for(const e of list.slice())drop(e);root.removeFromParent();blank.dispose();for(const s of signs)(s.material as T.SpriteMaterial).dispose();for(const g of shapes.values())g.dispose();shapes.clear();}};
  const core=createFriendCore({scene:at.scene,phone:at.phone,layer:()=>layer,admit(id,b){if(b[6]!==Zone.Sea||roomOf(b)>=0){gone.add(id);return null;}if(gone.delete(id))core.interp.drop(id);/* they were on land in between */for(let k=0;k<8;k++)scratch[k]=b[k];/* a copy: the tail of the pose is made for the island's swimmer at the top */return scratch;}});
  /* who was down here before this was loaded: from what the page remembers, as a room does */for(const [id,b] of memoPoses())if(id!==core.you&&core.ids.includes(id)){if(b[6]!==Zone.Sea)gone.add(id);else if(seedable(b as PoseBody))core.interp.push(id,b.slice() as PoseBody,performance.now());}
  // ---- who gets a body
@@ -65,7 +66,7 @@ export function createPals(at:PalsPlace){
   let spare=0;for(const e of list)if(e.body&&!e.want&&(e.unused>KEEP||e.veil>=1&&++spare>1&&e.unused>1))undress(e);if(!making)for(const e of order)if(e.want&&(!e.body||e.stale)&&e.bad<2){void build(e);break;}};
  const box=new T.Frustum(),PV=new T.Matrix4(),ball=new T.Sphere(new T.Vector3(),1.7),bf:BubbleFrame={visible:false,dx:0,dy:0,scale:1,opacity:0},inv=new T.Matrix4(),near:Pal[]=[];
  /** Where a name hangs: over the head, but under the body of whoever floats at the top (over it there is no water); -1..1, its strength in between. */const high=(s:SwimState)=>{const k=Math.max(0,Math.min(1,(-s.y-.95)/.8));return k*k*(3-2*k)*2-1;};
- const pals={root,core,list:list as readonly Pal[],/** Drawings nobody else counts (underWorld.ts weigh: sprites). */get tags(){return tags;},/** Friends whose body is drawn. */get drawn(){return drawn;},
+ const pals={root,core,signs,list:list as readonly Pal[],/** Drawings nobody else counts (underWorld.ts weigh: sprites). */get tags(){return tags;},/** Friends whose body is drawn. */get drawn(){return drawn;},
   frame(dt:number,t:number){drawn=tags=0;if(!list.length)return;const now=performance.now(),sight=U.uSight.value,c=camera.position,hidden=hiddenFriends(),party=core.live&&core.conn.kind!=='world',sealed=at.sealed();core.sample(now);
    PV.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);box.setFromProjectionMatrix(PV);const wide=Math.tan(camera.fov*Math.PI/360)/TAG.land;near.length=0;let trailing:Pal|null=null;
    for(let i=list.length-1;i>=0;i--){const e=list[i],s=e.o.s,p=party&&e.known?core.poses.get(e.id):undefined,pr=p?presenceOf(p.mode,p.zone,p.flags??0):'';let came=1;
