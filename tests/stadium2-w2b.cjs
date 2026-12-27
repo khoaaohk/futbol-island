@@ -141,6 +141,7 @@ ok('T3 approach: a jetpack flight from the square (0 -> 34 m/s at 5 m/s2, from r
  // "by 150 m at flight speed there are several seconds": the square is 308 m from the wall; the jetpack needs (34/5)/2*... to cover 158 m
  let x=0,v=0,t=0;while(x<308-M0.S2_MOUNT_NOW_M){v=Math.min(34,v+5*.01);x+=v*.01;t+=.01;}console.log('     the jetpack needs '+t.toFixed(1)+' s from the square to 150 m');assert.ok(t>5);});
 
+const settle=async()=>{for(let i=0;i<5;i++)await null;};
 // ---------- T5 end to end: s2World deferred (S2_DEFER on, and off for the one built at once, in THIS test's copies only), fake clock / timers / page ----------
 /** a module set where mount.ts sees fake browser globals and S2_DEFER as asked, lastSpot's start point = the square */
 function worldRun(defer,clock,timers,vis){const cache=new Map();const fakeWin={};const doc={visibilityState:'visible',_ls:[],addEventListener(t,f){this._ls.push(f);},removeEventListener(t,f){this._ls=this._ls.filter(x=>x!==f);},createElement(){return {getContext(){return null;}};}};
@@ -148,32 +149,32 @@ function worldRun(defer,clock,timers,vis){const cache=new Map();const fakeWin={}
  const glob={window:fakeWin,location:{search:''},document:doc,performance:{now:()=>{const r=performance.now();if(clock.r!==undefined)clock.t+=(r-clock.r)*PHONE;clock.r=r;return clock.t;}},/* the fake clock runs at the phone estimate while code runs */setTimeout:(fn,ms)=>{const h={id:++id,at:clock.t+(ms||0),fn};timers.push(h);return h;},clearTimeout:h=>{const i=timers.indexOf(h);if(i>=0)timers.splice(i,1);}};
  const load=file=>{for(const c of [file,file+'.ts'])if(fs.existsSync(c)&&fs.statSync(c).isFile()){file=c;break;}if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
   if(/lib\/town\/lastSpot\.ts$/.test(file)){m.exports={setLastSpotGuard(){},startPointNow:()=>({x:103,z:-20})};return m.exports;}
-  let src=fs.readFileSync(file,'utf8');const isMount=/stadium2\/mount\.ts$/.test(file);if(isMount){const as=src.replace(/export const S2_DEFER=(?:true|false);/,`export const S2_DEFER=${!!defer};`);assert.ok(as.includes(`export const S2_DEFER=${!!defer};`));src=as;}
+  let src=fs.readFileSync(file,'utf8');const isMount=/stadium2\/mount\.ts$/.test(file),onClock=isMount||/lib\/conductor\.ts$/.test(file);if(isMount){const as=src.replace(/export const S2_DEFER=(?:true|false);/,`export const S2_DEFER=${!!defer};`);assert.ok(as.includes(`export const S2_DEFER=${!!defer};`));src=as;}
   const out=ts.transpileModule(src,{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
-  vm.runInNewContext(out,{...box,...(isMount?glob:{}),module:m,exports:m.exports,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});return m.exports;};
+  vm.runInNewContext(out,{...box,...(onClock?glob:{}),module:m,exports:m.exports,require:id=>id.startsWith('.')||id.startsWith('@/')?load(id.startsWith('@/')?path.join(base,id.slice(2)):path.join(path.dirname(file),id)):require(require.resolve(id,{paths:[base]}))});return m.exports;};
  const M=load(path.join(base,S+'mount.ts'));{const r=clock.r;clock.r=undefined;load(path.join(base,S+'dress.ts')).s2Dress();clock.t=0;clock.r=r;}/* the land's memos (Node-only cost: the browser's land built them) */const scene=new T.Scene(),town=new T.Group();town.name='town';scene.add(town);const paint=new T.MeshStandardMaterial(),beacons=[],roofs={roofs:[],update(){}},obstacles=[];
- M.s2World(town,new Map([['p',paint]]),[],[],null,roofs,obstacles,b=>beacons.push(b),{baked:true});return {M,town,roofs,beacons,obstacles};}
-ok('T5 end to end: the deferred s2World (square start) builds the whole bowl from the frame + timer driver; the town then equals the synchronous s2World\'s, child for child; beacons',()=>{
+ M.s2World(town,new Map([['p',paint]]),[],[],null,roofs,obstacles,b=>beacons.push(b),{baked:true});return {M,town,roofs,beacons,obstacles,C:load(path.join(base,'lib/conductor.ts')).conductor};}
+ok('T5 end to end: the deferred s2World (square start) builds the whole bowl from the frame + timer driver; the town then equals the synchronous s2World\'s, child for child; beacons',async()=>{
  const sync=(()=>{const c={t:0},tm=[];return worldRun(false,c,tm,{});})();
  const clock={t:0},timers=[],vis={},w=worldRun(true,clock,timers,vis);assert.ok(w.beacons.includes('s2:defer 308'),'deferred at build: '+w.beacons.join(' | '));
  const before=w.town.children.length;assert.ok(sync.town.children.length>before,'sync built at once: '+sync.town.children.length+' vs '+before);
- // 30 fps frames standing at the square; timers run between frames in time order
- let frames=0;const px=103,pz=-20;while(clock.t<20000&&!w.beacons.some(b=>b.startsWith('s2:mounted'))){const next=clock.t+33;
-  for(;;){const due=timers.filter(h=>h.at<=next).sort((a,b)=>a.at-b.at)[0];if(!due)break;timers.splice(timers.indexOf(due),1);clock.t=Math.max(clock.t,due.at);clock.r=undefined;due.fn();}
-  clock.t=Math.max(clock.t,next);clock.r=undefined;frames++;w.roofs.update(.033,px,0,pz,px+16,23,pz+33,false);}
- for(const h of timers.filter(h=>h.at<=clock.t+1).sort((a,b)=>a.at-b.at)){timers.splice(timers.indexOf(h),1);h.fn();}/* the beacon (a task after the last slice) */
+ // 30 fps frames standing at the square; timers run between frames in time order. The island's conductor (calm-start, Dec 26 2026) hands out the slices, on the same fake clock: control now, told of each picture.
+ w.C.control();let frames=0;const px=103,pz=-20;while(clock.t<20000&&!w.beacons.some(b=>b.startsWith('s2:mounted'))){const next=clock.t+33;
+  for(;;){const due=timers.filter(h=>h.at<=next).sort((a,b)=>a.at-b.at)[0];if(!due)break;timers.splice(timers.indexOf(due),1);clock.t=Math.max(clock.t,due.at);clock.r=undefined;due.fn();await settle();}
+  clock.t=Math.max(clock.t,next);clock.r=undefined;frames++;w.roofs.update(.033,px,0,pz,px+16,23,pz+33,false);w.C.frame(false);await settle();}
+ for(const h of timers.filter(h=>h.at<=clock.t+1).sort((a,b)=>a.at-b.at)){timers.splice(timers.indexOf(h),1);h.fn();await settle();}/* the beacon (a task after the last slice) */
  const mounted=w.beacons.find(b=>b.startsWith('s2:mounted'));assert.ok(mounted,'mounted');assert.match(mounted,/^s2:mounted \d+ draws late idle \d+ \d+ms$/);
  for(let k=0;k<3;k++){sync.roofs.update(.033,px,0,pz,px+16,23,pz+33,false);w.roofs.update(.033,px,0,pz,px+16,23,pz+33,false);}/* the same frames after the mount on both (LOD draw ranges, the O5 keeper drops the concourse at the square) */
  const sig=t=>t.children.map(c=>c.isMesh?JSON.stringify(meshSig(c)):c.type+':'+c.name);assert.deepEqual(sig(w.town),sig(sync.town),'the same town, child for child');
+ for(const end=clock.t+2000;;){const due=timers.filter(h=>h.fn.name==='tick'&&h.at<=end).sort((a,b)=>a.at-b.at)[0];if(!due)break;timers.splice(timers.indexOf(due),1);clock.t=Math.max(clock.t,due.at);clock.r=undefined;due.fn();await settle();}/* the conductor's last look: nobody waits, it sets no other */assert.equal(w.C.waiting.length,0,'nobody waits for a turn');
  assert.equal(timers.filter(h=>h.fn.name==='tick').length,0,'no driver timer left once mounted (others: '+timers.map(h=>(h.fn.name||'anon')+'@'+Math.round(h.at-clock.t)+'ms').join(',')+')');// O5 on the way back: the concourse (dropped at the square) is made again under 230 m in slices (w2b), joins the town in its last step
  const cc=()=>w.town.children.filter(c=>c.name==='stadium2-concourse').length;assert.equal(cc(),0,'dropped at the square');const back0=w.M.s2Rel.ccBack;
- const qx=-205+82.5+200,qz=-53.5;let k=0;for(;k<200&&cc()===0;k++){const next=clock.t+33;for(;;){const due=timers.filter(h=>h.at<=next).sort((a,b)=>a.at-b.at)[0];if(!due)break;timers.splice(timers.indexOf(due),1);clock.t=Math.max(clock.t,due.at);clock.r=undefined;due.fn();}
-  clock.t=Math.max(clock.t,next);clock.r=undefined;w.roofs.update(.033,qx-120,0,qz,qx-120+16,23,qz+33,false);}
+ const qx=-205+82.5+200,qz=-53.5;let k=0;for(;k<200&&cc()===0;k++){const next=clock.t+33;for(;;){const due=timers.filter(h=>h.at<=next).sort((a,b)=>a.at-b.at)[0];if(!due)break;timers.splice(timers.indexOf(due),1);clock.t=Math.max(clock.t,due.at);clock.r=undefined;due.fn();await settle();}
+  clock.t=Math.max(clock.t,next);clock.r=undefined;w.roofs.update(.033,qx-120,0,qz,qx-120+16,23,qz+33,false);w.C.frame(false);await settle();}
  assert.equal(cc(),1,'made again on approach');assert.equal(w.M.s2Rel.ccBack,back0+1);console.log('     concourse made again at '+w.M.s2WallDist(qx-120,qz).toFixed(0)+' m from the wall in '+k+' frames (sliced)');
  console.log('     '+mounted+' at frame '+frames+' (fake clock: frames every 33 ms + the code\'s own Node time x'+PHONE+')');});
 // ---------- T4 source pins ----------
 // ---------- T6 the driver with the island's conductor (calm-start, Dec 26 2026) ----------
-const settle=async()=>{for(let i=0;i<5;i++)await null;};
 /** pictures every `f` ms from the first one; control comes `card` ms after it; `dist(t)`: metres to the wall t ms after control */
 async function calmRun({slow=1,f=16.7,card=300,dist=()=>308,map=()=>false,until=40000,ask=-1}={}){
  const N=M0.load?M0.load('lib/conductor.ts'):loader()(path.join(base,'lib/conductor.ts')),clock={t:0},timers=[];let seq=0;
