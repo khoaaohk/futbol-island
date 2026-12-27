@@ -101,7 +101,7 @@ assert(!fs.existsSync(path.join(root,'public/llms.txt')),'no static public/llms.
   assert(PATHS.includes(h.path)&&fs.existsSync(path.join(root,'app/(site)',h.path,'page.tsx')),`${h.path}: a page in the sitemap`);
   assert(h.groups.length>0&&h.groups.every(g=>g.lessons.length>0&&g.lessons.every(l=>lessons.lessonById(l.id))),`${h.path}: groups of real lessons`);
   assert(h.faq.length>=3&&h.faq.length<=6,`${h.path}: 3-6 FAQs`);
-  assert(h.title.length+' · Futbol Island'.length<=60&&h.description.length>=70&&h.description.length<=155,`${h.path}: title and description fit`);}
+  assert((h.title.length+' · Futbol Island'.length<=60||h.slug==='soccer-quiz-for-kids'&&h.title.length<=60/* Dec 27 2026: the longer title is worth more than the site name, which Google prints above it */)&&h.description.length>=70&&h.description.length<=155,`${h.path}: title and description fit`);}
  assert(PATHS.includes(hubs.SAFE_GUIDE.path),'the parents\' guide is in the sitemap');
  const futsal=hubs.hubBySlug('futsal-for-kids');assert.equal(futsal.groups.reduce((a,g)=>a+g.lessons.length,0),lessons.LESSONS.filter(l=>l.format==='futsal').length,'the futsal hub lists every futsal lesson');
  const quiz=hubs.hubBySlug('soccer-quiz-for-kids');assert.equal(quiz.groups.reduce((a,g)=>a+g.lessons.length,0),lessons.LESSONS.filter(l=>l.questions.length).length,'the quiz hub lists every lesson quiz');
@@ -159,8 +159,9 @@ const text=h=>h.replace(/<script[\s\S]*?<\/script>/g,' ').replace(/<style[\s\S]*
 const sitemap=require('./lib/builtSitemap.cjs')(app);/* Nov 21 2026: /sitemap.xml is an index of family sitemaps */
 const locs=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
 /* Spanish pages (/es, docs/i18n/HANDOFF.md) render on demand, so they are not in the build output: the sitemap lists exactly ES_PAGES for them. */
-const esP=L('lib/i18n/esPaths.ts'),isEs=p=>p==='/es'||p.startsWith('/es/');
-assert.deepEqual(locs.map(u=>u.slice(SITE.length)||'/').filter(p=>!isEs(p)).sort(),[...PATHS].sort(),'the sitemap lists every page');
+const esP=L('lib/i18n/esPaths.ts'),ptP=L('lib/i18n/ptPaths.ts'),isEs=p=>p==='/es'||p.startsWith('/es/'),isPt=p=>p.startsWith('/pt/');/* Dec 27 2026: this built-site part did not know the Portuguese pages of Dec 21 */
+assert.deepEqual(locs.map(u=>u.slice(SITE.length)||'/').filter(p=>!isEs(p)&&!isPt(p)).sort(),[...PATHS].sort(),'the sitemap lists every page');
+assert.deepEqual(locs.map(u=>u.slice(SITE.length)).filter(isPt).sort(),[...ptP.PT_PAGES].map(p=>ptP.toPt(p)).sort(),'the sitemap lists every Portuguese page');
 assert.deepEqual(locs.map(u=>u.slice(SITE.length)).filter(isEs).sort(),[...esP.ES_PAGES].filter(p=>!paths.noindexMovePaths().includes(p))/* Nov 26 2026: the noindex skill-moves pair is out until SKILL_MOVES_PUBLIC */.map(p=>esP.toEs(p)).sort(),'the sitemap lists every Spanish page');
 assert(locs.every(u=>u.startsWith(SITE+'/')),'absolute https URLs');
 // Personal data: emails, phone numbers, IPs, secrets, storage keys must never be in a page.

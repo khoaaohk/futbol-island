@@ -14,6 +14,10 @@ import {comicPlates,drawJobPin} from '../../graphics/comicPlates';
 import {bakedTex} from '../texSource';
 export type BadgeSpot={id:string;x:number;y:number;z:number};
 const RANGE=75,BASE_W=1.75,BASE_H=.875;
+/** Owner, Dec 27 2026 (flying over the palm island): "hide the job from above view". Measured from the PLAYER's height over the sign's
+ *  floor, not the camera's: the walking camera itself stands 23 m up. Full size up to `from` m, gone at `to` m, shrinking in between. */
+export const BADGE_ABOVE={lift:3.25,from:6,to:10};
+export function badgeSeen(playerY:number|undefined,spotY:number){if(playerY===undefined)return 1;const u=Math.max(0,Math.min(1,(playerY-(spotY-BADGE_ABOVE.lift)-BADGE_ABOVE.from)/(BADGE_ABOVE.to-BADGE_ABOVE.from)));return 1-u*u*(3-2*u);}
 /** tex-more (Dec 2 2026): baked as `tex:job-badge:pin` (comic); drawn only on a miss. */
 export function badgeTexture(){
  if(typeof document==='undefined')return null;const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');if(!g)return null;
@@ -57,19 +61,19 @@ export function createJobBadges(root:T.Object3D,spots:BadgeSpot[]){
  const put=(i:number,mm:T.Matrix4)=>{const e=mm.elements,o=i*16;let changed=false;for(let k=0;k<16;k++)if(arr[o+k]!==Math.fround(e[k])){changed=true;break;}if(changed)mesh.setMatrixAt(i,mm);return changed;};
  /** Per frame after the camera is placed. `player`: the character's position (the wake range is measured from it; the camera
   *  is used when it is omitted). Returns how many badges were drawn (0 = idle: nothing animated). */
- function update(camera:T.PerspectiveCamera,dt:number,reduced:boolean,visible:boolean,player?:{x:number;z:number}){
+ function update(camera:T.PerspectiveCamera,dt:number,reduced:boolean,visible:boolean,player?:{x:number;y?:number;z:number}){
   if(!visible){if(mesh.visible)mesh.visible=false;return 0;}
-  const px=player?player.x:camera.position.x,pz=player?player.z:camera.position.z;let any=false;
-  for(let i=0;i<spots.length;i++){const p=spots[i];if(p.id!==active&&Math.hypot(p.x-px,p.z-pz)<RANGE+40){any=true;break;}}
+  const px=player?player.x:camera.position.x,pz=player?player.z:camera.position.z,py=player?.y;let any=false;
+  for(let i=0;i<spots.length;i++){const p=spots[i];if(p.id!==active&&Math.hypot(p.x-px,p.z-pz)<RANGE+40&&badgeSeen(py,p.y)>0){any=true;break;}}
   if(!any){if(mesh.visible)mesh.visible=false;return 0;}
   time+=dt;if(cameraMoved(camera)){pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(pv);}
   let shown=0,changed=false;const q=camera.quaternion,fov=Math.tan(camera.fov*Math.PI/360);
-  for(let i=0;i<spots.length;i++){const p=spots[i];v.set(p.x,p.y,p.z);const d=camera.position.distanceTo(v);
-   if(p.id===active||d>RANGE+40||!frustum.containsPoint(v)){if(put(i,hidden))changed=true;continue;}
+  for(let i=0;i<spots.length;i++){const p=spots[i];v.set(p.x,p.y,p.z);const d=camera.position.distanceTo(v),seen=badgeSeen(py,p.y);
+   if(p.id===active||seen<=0||d>RANGE+40||!frustum.containsPoint(v)){if(put(i,hidden))changed=true;continue;}
    const bob=reduced?0:Math.sin(time*1.6+i*1.3)*.06;// no pulse: the badge stays quiet
    // At least ~5 % of the view height on screen, so a far sign still reads; never smaller than its base size.
    const k=Math.max(1,d*fov*2*.045/BASE_H);
-   v.y+=bob+(k-1)*BASE_H*.5;m.compose(v,comic&&!reduced?sq.copy(q).multiply(roll.setFromAxisAngle(zAxis,Math.sin(time*1.3+i*1.7)*.045)):q,s.set(k,k,k));if(put(i,m))changed=true;shown++;}
+   v.y+=bob+(k-1)*BASE_H*.5;m.compose(v,comic&&!reduced?sq.copy(q).multiply(roll.setFromAxisAngle(zAxis,Math.sin(time*1.3+i*1.7)*.045)):q,s.setScalar(k*seen));if(put(i,m))changed=true;shown++;}
   mesh.visible=shown>0;
   // Upload only what changed: with none shown the hidden matrices go up once (the frame the last badge leaves), then never again.
   if(changed)mesh.instanceMatrix.needsUpdate=true;return shown;

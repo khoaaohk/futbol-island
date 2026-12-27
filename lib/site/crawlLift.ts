@@ -98,6 +98,7 @@ export const CRAWL_NEAR:Readonly<Record<string,NearTarget>>={
  '/learn/soccer-positions/wingback':{near:[P+'striker-vs-winger',T+'cutback']},
  '/learn/soccer-drills/follow-the-shot':{near:[T+'near-post',T+'far-post']},
  '/learn/soccer-drills/gates-dribbling':{near:[T+'types-of-dribbling',T+'dummy']},
+ '/learn/soccer-drills/numbers-game':{near:[T+'types-of-dribbling',T+'two-v-one',T+'dummy']},/* Dec 27 2026: named, because a new title on a strong page moved the automatic pick */
  '/learn/soccer-drills/pressure-and-cover-2v2':{near:[T+'jockeying',T+'two-v-one']},
  '/learn/soccer-drills/rondo-3v1':{near:[T+'possession',T+'two-v-one']},
  '/learn/soccer-drills/shoulder-check-colors':{near:[T+'possession',T+'through-ball']},

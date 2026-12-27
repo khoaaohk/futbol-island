@@ -129,7 +129,7 @@ export const RULES:readonly Rule[]=([
   scenes:[{title:'A throw-in',who:'2@0,62 7@16,74 8@22,58 4@14,48 !11@9,66 !6@26,66',ball:[1,63],zone:[0,58,6,66],passes:['2,62>20,58'],
    caption:'Number 2 takes the throw-in from the touchline, at the place where the ball went out. Three teammates offer a throw up the line, inside and back. The nearest opponent, number 11, stands at least 2 yards from the thrower.'}],
   refs:['The place: the throw is taken where the ball left the field.','Feet: part of each foot is on the touchline or on the ground outside it when the ball is released.',
-   'Hands: both hands, and the ball comes from behind and over the head.','Opponents: at least 2 m (2 yards) from the place of the throw.','A second touch: the thrower may not touch the ball again until another player has touched it.'],
+   'Hands: both hands, and the ball comes from behind and over the head.','Opponents: at least 2 m (2 yards) from the place of the throw.','A second touch: the thrower may not touch the ball again until another player has touched it.','Time: if a team delays the throw, the referee counts down five seconds with a raised hand. Too late, and the other team gets the throw-in (new in the 2026/27 Laws).'/* Law 15, theifab.com, read Dec 27 2026 */],
   mixups:[
    {said:'“Both feet must stay flat on the ground.”',truth:'The Law asks for part of each foot on the touchline or on the ground outside it at the moment of the throw. It does not say the feet must be flat.'},
    {said:'“You can score straight from a throw-in.”',truth:'You cannot. If the ball goes straight into the other team’s goal, it is a goal kick.'},
@@ -153,7 +153,7 @@ export const RULES:readonly Rule[]=([
    caption:'The goalkeeper takes the goal kick from inside the goal area. Two defenders stand wide inside the penalty area to receive a short pass. The three opponents wait outside the shaded penalty area until the ball is kicked and clearly moves.'}],
   refs:['Who touched it last: an attacker, so it is a goal kick and not a corner.','The ball is still, and inside the goal area (the small box).',
    'Opponents are outside the penalty area until the ball is in play.','The ball is in play as soon as it is kicked and clearly moves. It does not have to leave the penalty area.',
-   'The kicker does not touch it twice before someone else does.'],
+   'The kicker does not touch it twice before someone else does.','Time: if a team delays the kick, the referee counts down five seconds with a raised hand. Too late, and the other team gets a corner kick (new in the 2026/27 Laws).'/* Law 16, theifab.com, read Dec 27 2026 */],
   mixups:[
    {said:'“The ball has to leave the penalty area.”',truth:'Not any more. Teammates may receive a goal kick inside their own penalty area, which is why defenders stand next to the goal.'},
    {said:'“Only the goalkeeper can take it.”',truth:'Any player on the defending team may take a goal kick.'},
@@ -187,7 +187,7 @@ export const RULES:readonly Rule[]=([
   faq:[{q:'Can you score directly from a corner kick?',a:'Yes. Law 17 allows a goal to be scored directly from a corner kick, but only against the other team.'},
    {q:'Can you be offside from a corner kick?',a:'No. There is no offside when a player receives the ball directly from a corner kick.'},
    {q:'What is a short corner?',a:'A corner passed to a teammate close by instead of crossed toward the goal. It pulls a defender out and changes the angle of the next pass.'},
-   {q:'Why did the referee give a corner when the goalkeeper held the ball?',a:'In the current Laws, a goalkeeper who holds the ball in the hands for more than eight seconds gives away a corner kick. The referee counts down the last five seconds with a raised hand.'},
+   {q:'Why did the referee give a corner when the goalkeeper held the ball?',a:'In the current Laws, a goalkeeper who holds the ball in the hands for more than eight seconds gives away a corner kick. The referee counts down the last five seconds with a raised hand. Since the 2026/27 Laws a delayed goal kick can also become a corner, after the same five-second count.'/* Laws 12, 16 and 17, theifab.com, read Dec 27 2026 */},
    {q:'What if a corner kick goes straight into your own goal?',a:'It is not a goal. Law 17 says that if the ball goes directly into the kicker’s own goal, the other team gets a corner kick.'}],
   lessonIds:['next9_shortcornerbudget','expf_cornercutback','expf_defendcorner','learn11_cutback'],cta:'next9_shortcornerbudget',links:[L.wg,L.cb,L.gk]},
  // ---- handball -----------------------------------------------------------------------------------------------------------

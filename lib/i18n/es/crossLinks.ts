@@ -17,7 +17,7 @@ function esCross(x:XLink):XLink|null{
  const r=ES_RULES().find(y=>y.path===x.path);if(r)return {path:r.esPath,name:r.h1,line:`${r.law}, con diagrama`};
  const t=ES_TERMS().find(y=>y.path===x.path);if(t)return {path:t.esPath,name:`${t.name} (término de fútbol)`,line:t.short};
  const l=LINEUP_PAGES.find(y=>y.path===x.path),le=l&&LINEUP_PAGES_ES[l.slug];if(le)return {path:toEs(x.path),name:le.h1,line:le.blurb};
- const p=PLANNER_PAGES.find(y=>y.path===x.path),pe=p&&PLANNER_PAGES_ES[p.slug];if(pe)return {path:toEs(x.path),name:pe.h1,line:pe.blurb};
+ const p=PLANNER_PAGES.find(y=>y.path===x.path),pe=p&&PLANNER_PAGES_ES[p.slug];if(pe)return {path:toEs(x.path),name:pe.linkName??pe.h1,line:pe.blurb};
  const nt=({...NEW_TOOLS_ES,...MORE_TOOLS_ES})[x.path.replace('/tools/','')];if(nt&&x.path.startsWith('/tools/'))return {path:toEs(x.path),name:nt.h1,line:nt.blurb};/* Nov 22 2026 */
  if(x.path===PRINTABLES_HUB_PATH){const h=PRINTABLES_HUB_ES(PRINT_FILES.length);return {path:toEs(x.path),name:h.h1,line:h.blurb};}
  return null;
