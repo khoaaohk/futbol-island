@@ -10,7 +10,7 @@ import { SKY_GLSL, type SurfUniforms } from './surfLight';
 import type { SurfTier } from './surfWave';
 
 const VERT = `${WAVE_GLSL}${ROLL_GLSL}
-uniform highp sampler2D uWaveTab;uniform vec4 uWave,uRun,uBig;attribute vec4 aKind;varying vec4 vM;varying vec3 vP;varying vec2 vU;varying float vE;
+uniform highp sampler2D uWaveTab;uniform vec4 uWave,uRun,uBig;attribute vec4 aKind;varying vec4 vM;varying vec3 vP;varying vec2 vU;varying vec3 vA;
 void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78);vec3 p,across=vec3(0.);
  if(aKind.x<.5){// the veil: v = position.x 0 at the crest, 1 at its upper end
   float v=position.x,D=position.y,b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f);int s=int(i+.5),k=int(mix(43.,46.,smoothstep(.8,1.4,b)*(1.-smoothstep(1.7,2.4,b)))+.5)/* the highest row of each stage: from the nose of the lip its lower edge ran across the water as a pale ribbon */;vec4 c=mix(texelFetch(uWaveTab,ivec2(k,s),0),texelFetch(uWaveTab,ivec2(k,s+1),0),g);
@@ -26,14 +26,14 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,vp=uWave.w*sqrt(9.81*H/.78);ve
   vU=position.xy;vM=vec4(h,smoothstep(.02,.34,u)*smoothstep(-2.,-3.4,D)/* where the lip lands the heaps of surfFoam stand: a cloud there was cut by the water in one level line */*(1.-u)*(1.-u)*1.5*smoothstep(1.,2.2,far/H),1.,h2);
   // seen from under the roof a round cloud would stand on the clear floor like a ball, cut off by the wall: there the churning ridge is the spray
   float cD=(cameraPosition.z-(modelMatrix*vec4(0.,0.,0.,1.)).z)*dir/H;vM.y*=1.-smoothstep(1.8,1.,cD)*smoothstep(3.8,3.,cameraPosition.x/H)*step(-.3,cameraPosition.x)*smoothstep(1.05,.9,cameraPosition.y/H);}
- vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vE=aKind.x<.5?abs(dot(across,normalize(cameraPosition-vP))):1.;gl_Position=aKind.x>.5&&vM.y<.012?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*w;}`;
-const FRAG = `precision highp float;varying vec4 vM;varying vec3 vP;varying vec2 vU;varying float vE;uniform vec4 uRun,uWave;uniform sampler2D uFlow,uRipple;uniform vec3 uFoam,uShade;
+ vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vA=across;gl_Position=aKind.x>.5&&vM.y<.012?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*w;}`;
+const FRAG = `precision highp float;varying vec4 vM;varying vec3 vP;varying vec2 vU;varying vec3 vA;uniform vec4 uRun,uWave;uniform sampler2D uFlow,uRipple;uniform vec3 uFoam,uShade;
 ${SKY_GLSL}
 void main(){float a,n;if(vM.y<.01)discard;
  if(vM.z<.5){float v=vM.x;vec4 f=texture2D(uFlow,vec2(vU.x/8.+uRun.x*.02,v*.42-uRun.x*.11)),g=texture2D(uRipple,vec2(vU.x/3.-uRun.x*.05,v*.55-uRun.x*.17));n=f.b*.65+g.b*.5;
   a=smoothstep(.22+.55*v,.85+.25*v,n+.18*(1.-v))*(1.-v)*smoothstep(0.,.16,v)*.95;}
  else{float q=length(vU);vec4 f=texture2D(uFlow,vU*.13+vM.xw+vec2(0.,-uRun.x*.02)),g=texture2D(uRipple,vU*.22+vM.wx);n=f.b*.6+g.b*.55;a=smoothstep(1.,.25,q+.55*(.62-n))*smoothstep(1.,.72,q)*smoothstep(0.,.14*uWave.x,vP.y)*.62;}/* the corner of the card and the line where it meets the water never show */
- vec3 V=normalize(cameraPosition-vP);a*=vM.y;a*=smoothstep(.02,.40,vE);/* seen along its edge the veil would be a line */if(a<.012)discard;float to=max(dot(-V,uSun),0.);
+ vec3 V=cameraPosition-vP;float far=length(V);V/=far;a*=vM.y;if(vM.z<.5)a*=smoothstep(.02,.40,abs(dot(normalize(vA),V)))/* seen along its edge the veil would be a line */*smoothstep(.35,1.1,far/uWave.x);/* and it melts before it reaches the lens: a crest that passes under you from the side drew a bright strip over the whole picture */if(a<.012)discard;float to=max(dot(-V,uSun),0.);
  vec3 c=mix(uShade,uFoam,smoothstep(.25,.7,n+.25*to))*mix(vec3(1.),uSunCol,.25)+uGlow*.5*to*to*to;gl_FragColor=vec4(c,a);
  #include <colorspace_fragment>
 }`;
