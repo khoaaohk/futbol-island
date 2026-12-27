@@ -34,10 +34,23 @@ ok('the dive room loads by distance and a dive never starts without it',()=>{
  const rt=read('lib/town/water/diveRuntime.ts');
  assert(rt.includes("import type {DiveRoom} from '../../graphics/diveRoom';"));
  assert(rt.includes("import('../../graphics/diveRoom').then(m=>{roomModule=m;},()=>{roomLoading=null;roomRetry.fail();})"),'a failed load is forgotten (retried after a pause, lib/retryGate.ts)');
- assert(/slots\(x:number,z:number\)\{nearestDiveSpots\(x,z,near\);if\(!roomModule&&near\[0\]/.test(rt),'prefetch from the HUD tick near a zone');
+ // The ocean owns Dive by default. Only the original rooms (under=0) should prefetch a room.
+ const methods=['slots','want'].map(name=>rt.split('\n').find(line=>line.trimStart().startsWith(name+'('))).join('\n');
+ const js=require('typescript').transpile('({'+methods+'})',{target:9});
+ const spot={id:'reef',x:0,z:0,radius:12},session={state:{near:spot},diving:false};
+ const state={SAND:{},roomModule:null,near:[],session,slotKey:'',setDiveSpots:()=>{},
+  nearestDiveSpots:(_x,_z,l)=>{l[0]=spot;},DIVE_ROOM_PREFETCH:120,loadDiveRoom:()=>loads++};
+ let loads=0;
+ const hooks=require('node:vm').runInNewContext(js,state);
+ hooks.slots(133,0);assert.equal(loads,0,'outside the prefetch radius');
+ hooks.slots(131,0);assert.equal(loads,1,'inside the prefetch radius');
+ assert.equal(hooks.want(),null,'the room still has to load');
+ state.SAND.d=()=>true;hooks.slots(0,0);assert.equal(loads,1,'the sea does not also need the old room');
+ assert.equal(hooks.want().key,'dive');
+ delete state.SAND.d;state.roomModule={};hooks.slots(0,0);assert.equal(loads,1);
+ assert.equal(hooks.want().key,'dive');session.diving=true;assert.equal(hooks.want(),null);
  assert(rt.includes('start(){if(!roomModule){void loadDiveRoom();return false;}'),'tap Dive: refused until the room is here');
  assert.equal(rt.split('if(!roomModule){void loadDiveRoom();return false;}').length,3,'tap and edge entry both refused until loaded');
- assert(/want\(\)\{[^}]*roomModule\?/.test(rt),'no Dive focus slot before the room is here');
  assert.match(read('lib/graphics/diveWreckTop.ts'),/from '\.\/diveWreck';/,'the island wreck tops use the light builders');
 });
 ok('FishingHost mounts near the water, on a cast or on a stand request, and fails soft',()=>{
