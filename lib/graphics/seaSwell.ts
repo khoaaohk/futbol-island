@@ -13,10 +13,12 @@ export const SWELL={/** metres at the highest crest */height:1.45,/** a crest st
  /** So far round a swimmer (m) the water is a plane with the swimmer's own height and the wave's slope (a level disc of 9 m was a round table with a rim, Dec 26 2026), and never lower than `keep` m
   *  (or than the swimmer): next to the lens the lifted sheet and the see-through flat one do not meet in a line. */you:7,keep:.14,calm:9} as const;
 const f1=(v:number)=>v.toFixed(3),CALM=SWELL.calm;
+/** Where the waves stand, for what lies under them (seaCreaturesKit.ts: a body behind a crest sinks softly into it). The grid's own numbers from the moment it is made. */
+export const SWELL_SEEN={uSwAt:{value:new T.Vector4()},uSwCalm:{value:Array.from({length:CALM},()=>new T.Vector4())},uSwYou:{value:new T.Vector4()},uSwTip:{value:new T.Vector4()}};
 /** The light knows the real wave (Dec 24 2026, the owner swimming: "needs better surface reflections to tell which wave, this feels flat"): the sheet rose and fell, but light and mirror came from the picture's
  *  small slopes alone. Slope and height of the lifted sheet, worked out at the corners (three heights each), go to the ocean's own light; only this grid's pixels pay for it (a handful of sums, no read). */
 const LIGHT_AT=',sfR=(r1.xy-.5)*rk;',LIGHT='sfW+=vSwS.xy*1.25;sfH+=vSwS.z*.34;';
-const HEAD=(coords:string)=>/* glsl */`uniform sampler2D uSwPic,uSwIsle;uniform vec4 uSwAt,uSwIsleBox,uSwDeck,uSwYou,uSwTip,uSwCalm[${CALM}];
+export const HEAD=(coords:string)=>/* glsl */`uniform sampler2D uSwPic,uSwIsle;uniform vec4 uSwAt,uSwIsleBox,uSwDeck,uSwYou,uSwTip,uSwCalm[${CALM}];
 vec2 swellAt(vec2 p){float t=uWaterTime;vec4 A;${coords.replace('vSeaA=','A=')}
  float wp=sin(p.x*.024+1.6*sin(p.y*.019-p.x*.008)+t*.015);vec2 q=p*.11;float n=.5+.5*sin(q.x+1.7*sin(q.y*.8))*sin(q.y*1.2+1.7*sin(q.x*.7));
  vec2 iu=(p-uSwIsleBox.xy)/uSwIsleBox.zw;float inside=smoothstep(0.,.03,min(min(iu.x,iu.y),min(1.-iu.x,1.-iu.y))),d=mix(60.,texture2D(uSwIsle,clamp(iu,0.,1.)).r,inside);
@@ -43,6 +45,7 @@ export function createSeaSwell(src:SwellSource){
  const nums=[...src.coords.matchAll(/mat2\(([^)]*)\)\*p-vec2\(0\.,fract\(t\*([\d.]+)\)\)/g)].map(m=>[...m[1].split(',').map(Number),+m[2]]);
  /** metres offshore as the program reads them: 60 off the island's map, blended in over its edge */
  const off=(x:number,z:number)=>{const B=W.uIsleBox.value as T.Vector4,u=(x-B.x)/B.z,v=(z-B.y)/B.w,k=step(0,.03,Math.min(u,v,1-u,1-v));return k<=0?60:60*(1-k)+src.distance(x,z)*k;};
+ SWELL_SEEN.uSwAt.value=at;SWELL_SEEN.uSwCalm.value=calm;SWELL_SEEN.uSwYou.value=you;SWELL_SEEN.uSwTip.value=tip;
  let youX=1e9,youZ=1e9,youAt=-1e9;
  /** The height of the drawn water over the flat sea (m) at xz; 0 where there is no swell. */
  const height=(x:number,z:number)=>{if(at.w<=0)return 0;let e=step(half,half*.62,Math.max(Math.abs(x-at.x),Math.abs(z-at.y)))*step(SWELL.shore[0],SWELL.shore[1],off(x,z))*at.w;if(e<=0)return 0;

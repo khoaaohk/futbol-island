@@ -313,6 +313,11 @@ col*=vCrT;`;
 export const seaBlend=<M extends T.Material>(m:M):M=>{m.blending=T.CustomBlending;m.blendSrc=T.OneFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;return m;};
 const SEA_LINKS='uniform vec3 uSf[24];uniform sampler2D uSfSea,uSfRip,uSeaFoam;varying vec3 vSeaK;';
 const SEA_VERT_HEAD=`varying vec3 vSeaK;uniform sampler2D uIsleTex;uniform vec4 uIsleBox,uClearWin;uniform float uSwimClear;uniform vec2 uSwimXZ;`;
+/** A wave between the eye and a body (Dec 27 2026). Belly and tail were cut off in one hard line for a swimmer: they are put just before the FLAT sea, and where the line of sight is that low a wave of two centimetres at the rim of the
+ *  animal's calm water stood in front of them. Now they are put where the line of sight goes into the wave (R = how high that is over the flat sea, looked for from .7 m down); the longer the way through the wave, the less is seen.
+ *  The sea's own waves (seaSwell.ts), read at the corners; nothing where there are none. */
+const crestHead=()=>SEA_SURF.m!.swellHead(SEA_SURF.m!.swellVert()).replace('uWaterTime','uVeilTime')+'void main() {';
+const CREST='if(uSwAt.w>0.){float h=cameraPosition.y-VEIL_SEA,R=0.,r=.7;vec2 to=(cameraPosition.xz-vlS.xz)/h;for(int i=0;i<7;i++){if(r<h*.9)R=max(R,r*smoothstep(.6,1.,swellAt(vlS.xz+to*r).x/r));r*=.57;}R=R*1.7+.016;vSeaK.z*=1.-smoothstep(.8,4.,R*distance(cameraPosition,vlS)/h);vlS+=(cameraPosition-vlS)*min(R/h,.5);}';
 /** The depth trick of seaVeil.ts with room for a soft edge: under water a corner stands out along its normal by a tenth of its depth, `room` m at most. gone = metres from the eye where the last of it is lost in the haze. */
 const seaVert=(normal:string,room:string,gone:readonly [number,number],here:string,flat='')=>`
 {vec4 vlP=vec4(transformed,1.);
@@ -333,7 +338,7 @@ const seaVert=(normal:string,room:string,gone:readonly [number,number],here:stri
   float vlD=max(VEIL_SEA-vlW.y,0.);vlW.xyz+=normalize(${normal})*min(vlD*.10,${room})${flat[0]==='v'?'*(flat8?0.:1.)':''};
   vlW.xz+=vec2(sin(uVeilTime*.9+vlW.x*.55+vlW.y),cos(uVeilTime*.8+vlW.z*.5))*.04*min(vlD,2.);
   gl_Position=projectionMatrix*viewMatrix*vlW;
-  vec3 vlS=cameraPosition+(vlW.xyz-cameraPosition)*((cameraPosition.y-VEIL_SEA)/(cameraPosition.y-min(vlW.y,VEIL_SEA)));
+  vec3 vlS=cameraPosition+(vlW.xyz-cameraPosition)*((cameraPosition.y-VEIL_SEA)/(cameraPosition.y-min(vlW.y,VEIL_SEA)));${CREST}
   float vlNear=projectionMatrix[3][2]/(projectionMatrix[2][2]-1.)*1.05,vlV=-(viewMatrix*vec4(vlS,1.)).z;
   if(vlV<vlNear)vlS=cameraPosition+(vlS-cameraPosition)*(vlNear/max(vlV,1e-4));
   vec3 vlDir=normalize(cameraPosition-vlS);
@@ -386,7 +391,7 @@ float A=mix(1.,T*(1.-cap),inw);{float B=A+(1.-A)*vSeaK.y*.92;c=mix(low,c,A/max(B
 /** The same water for animals with a material of their own (zoneLife.ts: turtles, fish, jellies), in place of seaVeil.ts's flat tint, which left one dull shape. Call after patchSeaVeil, in the material's own onBeforeCompile. */
 export function waterFor(s:{uniforms:Record<string,T.IUniform>;vertexShader:string;fragmentShader:string}):void{
  const flat=seaVeilFragment(false);if(!s.fragmentShader.includes(flat))return;Object.assign(s.uniforms,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
- s.vertexShader=s.vertexShader.replace(SEA_VEIL_VERTEX,()=>'\nvVeilN=normal;\n#ifdef USE_INSTANCING\nvVeilN=mat3(instanceMatrix)*vVeilN;\n#endif\nvVeilN=mat3(modelMatrix)*vVeilN;'+seaVert('vVeilN','0.'/* flat faces, each with its own normal: room pulled them apart (cracks in the jelly's bell) */,[120,155],'1.')).replace('#include <common>',()=>'#include <common>\n'+SEA_VERT_HEAD);
+ s.vertexShader=s.vertexShader.replace(SEA_VEIL_VERTEX,()=>'\nvVeilN=normal;\n#ifdef USE_INSTANCING\nvVeilN=mat3(instanceMatrix)*vVeilN;\n#endif\nvVeilN=mat3(modelMatrix)*vVeilN;'+seaVert('vVeilN','0.'/* flat faces, each with its own normal: room pulled them apart (cracks in the jelly's bell) */,[120,155],'1.')).replace('#include <common>',()=>'#include <common>\n'+SEA_VERT_HEAD).replace('void main() {',crestHead);
  s.fragmentShader=s.fragmentShader.replace(flat,()=>'').replace('#include <common>',()=>'#include <common>\n'+SEA_LINKS).replace('#include <colorspace_fragment>',()=>`float seaA=1.;{${surfaceOver(.2)}
 vec3 col=gl_FragColor.rgb,n=normalize(vVeilN);float skin=1.,edge=mix(1.,smoothstep(.0,.35,dot(n,V)),min(dw,1.)*(1.-under));
 if(under>.5){vec3 c=col;${waterRound}gl_FragColor.rgb=c;}else{${throughSea(true)}
@@ -398,7 +403,7 @@ seaA*=vSeaK.z;if(seaA<.02)discard;}
 #include <colorspace_fragment>
 gl_FragColor=vec4(gl_FragColor.rgb*seaA,seaA);`);
 }
-const seaUniforms=()=>{const u=SEA_SURF.m!.SEA_SURF_UNIFORMS;return {uSf:u.uSf,uSfSea:u.uSfSea,uSfRip:u.uSfRip,uSeaFoam:SEA_SURF.m!.FROTH,uIsleTex:WATER_UNIFORMS.uIsleTex,uIsleBox:WATER_UNIFORMS.uIsleBox,...CLEAR_WIN_UNIFORMS,uSwimClear:SWIM_CLEAR_UNIFORMS.uSwimClear,uSwimXZ:SWIM_CLEAR_UNIFORMS.uSwimXZ};};
+const seaUniforms=()=>{const u=SEA_SURF.m!.SEA_SURF_UNIFORMS;return {uSf:u.uSf,uSfSea:u.uSfSea,uSfRip:u.uSfRip,uSeaFoam:SEA_SURF.m!.FROTH,uIsleTex:WATER_UNIFORMS.uIsleTex,uIsleBox:WATER_UNIFORMS.uIsleBox,...CLEAR_WIN_UNIFORMS,uSwimClear:SWIM_CLEAR_UNIFORMS.uSwimClear,uSwimXZ:SWIM_CLEAR_UNIFORMS.uSwimXZ,...SEA_SURF.m!.SWELL_SEEN,uSwPic:u.uSfSea,uSwIsle:WATER_UNIFORMS.uIsleTex,uSwIsleBox:WATER_UNIFORMS.uIsleBox,uSwDeck:u.uSfAt};};
 /** The band on the water: torn froth by the skin, small ripples running out from it, two long lines behind one that swims fast. P = place along the body, how far it stands out, metres from the skin; S.y how near under the line, S.w speed. */
 const RING_PAINT=`float d=max(vCrP.z,0.)/(1.+.028*l)${''/* wider from afar: a hand's breadth of foam is lost there */},x=vCrP.x,t=uCr.x,run=vCrS.w,tail=smoothstep(3.,-6.,x);vec4 F=texture2D(uSeaFoam,p*.55+vec2(.013,-.02)*t);
 float back=2.2-x,v=abs(d-.2-.26*back),life=vCrP.y*(.86*exp(-d*4.2)+.30*exp(-d*.9)*tail)+run*(.75*smoothstep(.5+.05*back,.0,v)+.45*tail*smoothstep(1.3,.0,d))*smoothstep(0.,2.,back)*exp(-max(back-4.,0.)*.13);life*=.72+.28*sin(x*1.9+2.*sin(x*.7-t*.4));
@@ -445,7 +450,7 @@ export function creatureMaterial(kind:CreatureKind,u:CreatureUniforms):T.MeshBas
  const own=many?'attribute float aPhase;':'',more=manta?'vCrUp=normal.y;':shark||reef?'':'vCrUnder=normal.y<0.?1.:0.;';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;uniform float uRun;uniform vec3 uSf[24];'+SEA_VEIL_VERTEX_HEAD+SEA_VERT_HEAD+VERT_HEAD+extra+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:reef?REEF_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+(manta?'\nfloat crSize=1.;\n#ifdef USE_INSTANCING\ncrSize=length(instanceMatrix[0].xyz);\n#endif\n':'')+seaVert('vCrN',manta?'.04*crSize*step(vCrS.x,.5)'/* bodies only: a tail or a fin made thicker was a stick with a cut end */:(reef?'.05':'.16')+'*step(vCrS.x,.5)',many?[150,205]:[170,235],many?'1.':'uCr.y',many?SHADE[kind as 'manta']:'ring')+(many?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':''));
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;uniform float uRun;uniform vec3 uSf[24];'+SEA_VEIL_VERTEX_HEAD+SEA_VERT_HEAD+VERT_HEAD+extra+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:reef?REEF_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+(manta?'\nfloat crSize=1.;\n#ifdef USE_INSTANCING\ncrSize=length(instanceMatrix[0].xyz);\n#endif\n':'')+seaVert('vCrN',manta?'.04*crSize*step(vCrS.x,.5)'/* bodies only: a tail or a fin made thicker was a stick with a cut end */:(reef?'.05':'.16')+'*step(vCrS.x,.5)',many?[150,205]:[170,235],many?'1.':'uCr.y',many?SHADE[kind as 'manta']:'ring')+(many?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':'')).replace('void main() {',crestHead);
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;${SEA_LINKS}uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}\n${spotFn}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:reef?REEF_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:reef?`.034,${C('rsFlank')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,many?'.06':shark?'.18':'.07',manta?shadePaint('abs(S.y)*1.05+abs(S.z)*.95'):reef?`if(part>8.5){${FIN_PAINT}}else{${shadePaint('length(vec2(S.y,S.z*(1.+.5*max(-S.y,0.))))')}}`:RING_PAINT,many));
  };
  m.customProgramCacheKey=()=>'sea-creature-2-'+kind;return m;

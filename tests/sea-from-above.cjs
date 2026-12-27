@@ -98,6 +98,17 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
   assert.ok(hi>.04&&hi<.16,'the top of the shell is a hand out of the water: '+hi.toFixed(2));assert.ok(lo<-.1,'its belly is under the line: '+lo.toFixed(2));assert.ok(head>.03,'its head is out: '+head.toFixed(2));assert.ok(dry/shell<.7,'most of its shell is not dry');
   const f=built(Z.meshes.turtle.material).fragmentShader,w=/q=smoothstep\((\.?\d*\.?\d+),0\.,h\+/.exec(f);assert.ok(w&&+w[1]<=.04,'the line of froth is thin: a hand of it painted the whole shell white');assert.match(f,/c=mix\(c,uSf\[7\],q\)/);});
 
+ // Dec 27 2026: for a swimmer belly and tail were cut off in one hard line: a wave of two centimetres at the rim of the calm water stood in front of them, the line of sight is that low
+ ok('a wave between a swimmer and a body does not cut it: every kind knows the sea\'s own waves and is put where the line of sight goes into them, never far in front; behind much wave it fades',()=>{
+  const W=G('seaSwell'),sheet=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshStandardMaterial());sheet.material.onBeforeCompile=()=>{};const grid=W.createSeaSwell({ocean:sheet,water:{uWaterTime:{value:3},uWaterDetail:{value:1},uIsleTex:{value:null},uIsleBox:{value:new T.Vector4(-700,-900,2000,1700)}},surf:{uSfSea:{value:null},uSfAt:{value:new T.Vector4()}},coords:X.swellVert(),distance:()=>200,pixels:new Uint8Array(512*512*4),phone:true}),gs={uniforms:{},vertexShader:'void main() {\n#include <project_vertex>\n}',fragmentShader:'void main() {}'};
+  grid.mesh.material.onBeforeCompile(gs,null);
+  for(const [k,m] of Object.entries(kinds)){const s=built(m),v=s.vertexShader;assert.equal(v.split('vec2 swellAt(vec2 p)').length,2,k+': the sea\'s own waves, once');assert.ok(v.indexOf('uniform float uVeilTime')<v.indexOf('vec2 swellAt(vec2 p)')&&!/uWaterTime/.test(v),k+': one clock');
+   for(const u of ['uSwAt','uSwCalm','uSwYou','uSwTip'])assert.equal(s.uniforms[u].value,gs.uniforms[u].value,`${k}: ${u} is the grid's own`);
+   const n=/r=(\.\d+);vec2 to=.*?i<(\d);.*?smoothstep\((\.\d+),1\.,swellAt\(.*?\)\.x\/r\)\);r\*=(\.\d+);\}R=R\*(\d\.\d+)\+(\.\d+);vSeaK\.z\*=1\.-smoothstep\((\.\d+),(\d)\.,/.exec(v);assert.ok(n,k+': the search is gone');const [,top,count,from,by,more,plus]=n.map(Number);
+   const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+   for(let h=.004;h<.6;h*=1.07){let R=0,r=top;for(let i=0;i<count;i++){R=Math.max(R,r*sm(from,1,h/r));r*=by;}R=R*more+plus;assert.ok(R>=h,`${k}: a wave of ${h.toFixed(3)} m stands in front of it (${R.toFixed(3)})`);assert.ok(R<h*2+.03,`${k}: too far in front of a wave of ${h.toFixed(3)} m (${R.toFixed(3)})`);}}
+  grid.dispose();});
+
  ok('one program for each kind, as before: nothing new to prepare during play',()=>{
   const keys=['whale-shark','humpback','manta','reef-shark'].map(k=>{const a=K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey();assert.equal(a,K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey());return a;});assert.equal(new Set(keys).size,4);
   assert.equal(new Set(Object.values(open.zoneLife.meshes).map(m=>m.material)).size,1,'turtles, fish and jellies share one');
