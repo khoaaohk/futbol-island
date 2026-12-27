@@ -61,7 +61,8 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
  ok('foam round a back that breaks the surface and a shadow under a school are part of the animal: no draw of their own, near and far',()=>{
   const part=(g,p)=>{const a=g.getAttribute('aSkin'),i=g.index.array;let n=0;for(let k=0;k<i.length;k+=3)if(Math.floor(a.getX(i[k]))===p)n++;return n;};
   for(const k of ['whale-shark','humpback']){const m=K.whaleModel(k);assert.ok(part(m.near,9)>=100&&part(m.near,9)<=160,k+' near '+part(m.near,9));assert.ok(part(m.far,9)>=12&&part(m.far,9)<=40,k+' far '+part(m.far,9));}
-  for(const k of ['manta','reef-shark']){const m=K.schoolOf(k).model,a=m.geometry.getAttribute('aSkin'),i=m.geometry.index.array,at=[8,18].map(p=>[...Array(i.length).keys()].filter(n=>a.getX(i[n])===p));assert.deepEqual(at.map(q=>q.length),[6,6],k+': two triangles near, two far');assert.ok(at[1].every(n=>n<m.far)&&at[0].every(n=>n>=m.far),k+': each with its own body');}});
+  for(const k of ['manta','reef-shark']){const m=K.schoolOf(k).model,a=m.geometry.getAttribute('aSkin'),i=m.geometry.index.array,at=[8,18].map(p=>[...Array(i.length).keys()].filter(n=>a.getX(i[n])===p));assert.deepEqual(at.map(q=>q.length),[6,6],k+': two triangles near, two far');assert.ok(at[1].every(n=>n<m.far)&&at[0].every(n=>n>=m.far),k+': each with its own body');
+   assert.equal([...i].filter(n=>a.getX(n)===9).length,k==='manta'?0:6,k+': the water round a shark\'s back fin, two triangles, near only');}});
 
  ok('one program for each kind, as before: nothing new to prepare during play',()=>{
   const keys=['whale-shark','humpback','manta','reef-shark'].map(k=>{const a=K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey();assert.equal(a,K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey());return a;});assert.equal(new Set(keys).size,4);

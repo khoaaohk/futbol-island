@@ -164,6 +164,8 @@ export function mantaModel(make=twoInOne):TwoInOne{
 }
 /** The soft shadow of one of a school on the ground of the shallows (part 8): four corners, drawn last; the vertex text lays them where the light that is bent into the water throws them, SHADE m long and wide. */
 const shade=(o:Sink,band:number):void=>{const b=o.pos.length/3;for(const [x,z] of [[1,1],[1,-1],[-1,-1],[-1,1]]){o.pos.push(x,0,z);o.nor.push(0,1,0);o.far.push(x,0,z);o.skin.push(8+band,x,z,0);}o.idx.push(b,b+1,b+2,b,b+2,b+3);};
+/** The water round the back fin of a shark that has come up to a swimmer (part 9, two triangles, only near): froth at the fin, the two lines it draws. */
+const finWater=(o:Sink,band:number):void=>{shade(o,band);if(band)return;const b=o.pos.length/3;for(const [x,z] of [[.55,.85],[.55,-.85],[-2.3,-.85],[-2.3,.85]]){o.pos.push(x,0,z);o.nor.push(0,1,0);o.far.push(x,0,z);o.skin.push(9,x,z,0);}o.idx.push(b,b+1,b+2,b,b+2,b+3);};
 const SHADE={manta:'vec3(2.,0.,2.6)','reef-shark':'vec3(2.,0.,.75)'} as const;
 export type TwoInOne={geometry:T.BufferGeometry;far:number;all:number};
 function twoInOne(p:Patch[],sphere:T.Sphere,last?:(o:Sink,band:number)=>void):TwoInOne{const o=sink();p=topDown(p);for(const q of p)if(q.fu&&q.fv)put(o,q,q.fu,q.fv,false,10);last?.(o,10);const far=o.idx.length;for(const q of p)put(o,q,q.us,q.vs,true,0);last?.(o,0);return {geometry:geometry(o,sphere),far,all:o.idx.length};}
@@ -181,7 +183,7 @@ export function reefSharkModel(make=twoInOne):TwoInOne{
  p.push(fin([[-1.5,.02,0],[-1.8,.29,0],[-2.14,.64,0]],[[-1.82,-.03,0],[-1.92,.2,0],[-2.17,.63,0]],[.045,.028,.01],[0,0,1],3,8,{flex:.8,fu:1}));
  p.push(fin([[-1.5,-.01,0],[-1.74,-.2,0],[-1.98,-.4,0]],[[-1.82,.03,0],[-1.83,-.12,0],[-2,-.395,0]],[.04,.024,.01],[0,0,1],3,8,{flex:.6,fu:1}));
  p.push(...both(s=>ball(PART.eye,[1.03,.035,.205*s],[.036,.036,.022],3,6,s)));
- return make(p,new T.Sphere(new T.Vector3(-.35,0,0),2.2),shade);
+ return make(p,new T.Sphere(new T.Vector3(-.35,0,0),2.2),finWater);
 }
 
 // ------------------------------------------------------------------ programs
@@ -320,12 +322,13 @@ const seaVert=(normal:string,room:string,gone:readonly [number,number],here:stri
  vec2 iC=clamp(vlW.xz,uIsleBox.xy,uIsleBox.xy+uIsleBox.zw);vSeaK.x=textureLod(uIsleTex,(iC-uIsleBox.xy)/uIsleBox.zw,0.).r+length(vlW.xz-iC);
  vSeaK.y=max(uClearWin.z*(1.-smoothstep(uClearWin.w*.7,uClearWin.w,distance(vlW.xz,uClearWin.xy)))*(1.-smoothstep(16.,26.,vSeaK.x)),uSwimClear*(1.-smoothstep(4.,9.5,distance(vlW.xz,uSwimXZ))));
  vSeaK.z=${here}*(1.-smoothstep(${gone[0].toFixed(1)},${gone[1].toFixed(1)},distance(vlW.xyz,cameraPosition)));
- ${flat[0]==='v'?`bool flat8=vCrS.x>7.5;if(flat8){vec3 at=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz,d=mat3(modelMatrix)*(mat3(instanceMatrix)*(position*${flat}));vec2 L=uSf[11].xz*.75;float up=max(at.y-VEIL_SEA+min(.05+4.2*(1.-exp(-max(vSeaK.x,0.)/3.4)),3.),0.);
+ ${flat[0]==='v'?`bool flat8=vCrS.x>7.5;if(flat8){vec3 at=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz,d=mat3(modelMatrix)*(mat3(instanceMatrix)*(position*(vCrS.x>8.5?vec3(1.):${flat})));vec2 L=uSf[11].xz*.75;float up=max(at.y-VEIL_SEA+min(.05+4.2*(1.-exp(-max(vSeaK.x,0.)/3.4)),3.),0.);
  vCrP=vec3(uSf[10].g*(1.-smoothstep(28.,70.,vSeaK.x))*smoothstep(.15,.8,up),0.,0.);vlW.xyz=vec3(at.x+d.x,at.y-up,at.z+d.z);vlW.xz-=L*up/sqrt(1.-dot(L,L));vVeilW=vlW.xyz;vVeilY=vlW.y;vCrN=vec3(0.,1.,0.);
- if(vCrP.x<.02||cameraPosition.y<VEIL_SEA+.05)crGone=true;}`:''}${flat==='ring'?`bool flat9=aSkin.x>8.5;if(flat9){float h=VEIL_SEA-vlW.y,ht=max(normal.y,0.),q=clamp(h/max(ht,.01),0.,1.),k=1.;vec2 sd=normalize((mat3(modelMatrix)*vec3(0.,0.,1.)).xz);float ex=abs(aSkin.y)-1.;
+ if(vCrS.x>8.5){vCrP=vec3(position.x*1.7,smoothstep(.02,.24,at.y+1.1-VEIL_SEA)*(1.-crK),position.z*1.7);vVeilY=VEIL_SEA;vlW.xyz=vVeilW=vec3(at.x+d.x,VEIL_SEA,at.z+d.z);}
+ if((vCrS.x>8.5?vCrP.y:vCrP.x)<.02||cameraPosition.y<VEIL_SEA+.05)crGone=true;}`:''}${flat==='ring'?`bool flat9=aSkin.x>8.5;if(flat9){float h=VEIL_SEA-vlW.y,ht=max(normal.y,0.),q=clamp(h/max(ht,.01),0.,1.),k=1.;vec2 sd=normalize((mat3(modelMatrix)*vec3(0.,0.,1.)).xz);float ex=abs(aSkin.y)-1.;
  vCrS.y=k*smoothstep(.8,.05,h-normal.z);vCrS.w=k*uRun;vCrP=vec3(position.x-ex,k*smoothstep(.20,-.04,h-normal.z)*smoothstep(-1.3*ht-.25,-.8*ht,h),aSkin.z);
  vlW.xz+=sd*sign(aSkin.y)*(normal.x*sqrt(1.-q*q)+.05+aSkin.z)-vec2(sd.y,-sd.x)*ex;vlW.y=vVeilY=VEIL_SEA;vVeilW=vlW.xyz;}
- if(flat9&&(cameraPosition.y<VEIL_SEA+.05||VEIL_SEA-modelMatrix[3].y>2.7))gl_Position=vec4(2.,2.,2.,1.);else `:''}if(${flat==='ring'?'flat9||':''}vlW.y<VEIL_SEA&&cameraPosition.y>VEIL_SEA+.005){
+ if(flat9&&(cameraPosition.y<VEIL_SEA+.05||VEIL_SEA-modelMatrix[3].y>2.7))gl_Position=vec4(2.,2.,2.,1.);else `:''}if((${flat==='ring'?'flat9||':flat[0]==='v'?'flat8||':''}vlW.y<VEIL_SEA)&&cameraPosition.y>VEIL_SEA+.005){
   float vlD=max(VEIL_SEA-vlW.y,0.);vlW.xyz+=normalize(${normal})*min(vlD*.10,${room})${flat[0]==='v'?'*(flat8?0.:1.)':''};
   vlW.xz+=vec2(sin(uVeilTime*.9+vlW.x*.55+vlW.y),cos(uVeilTime*.8+vlW.z*.5))*.04*min(vlD,2.);
   gl_Position=projectionMatrix*viewMatrix*vlW;
@@ -335,7 +338,7 @@ const seaVert=(normal:string,room:string,gone:readonly [number,number],here:stri
   vec3 vlDir=normalize(cameraPosition-vlS);
   vec4 vlA=projectionMatrix*viewMatrix*vec4(vlS,1.),vlB=projectionMatrix*viewMatrix*vec4(vlS-vlDir,1.);
   float vlZ=vlA.z/vlA.w,vlSt=vlB.z/vlB.w-vlZ;
-  gl_Position.z=(vlZ+vlSt*(min(vlD,SEA_DEPTH_SPAN)*SEA_DEPTH_STEP-SEA_DEPTH_NEAR${flat==='ring'?'-(flat9?.03:0.)':''}))*gl_Position.w;}}`;
+  gl_Position.z=(vlZ+vlSt*(min(vlD,SEA_DEPTH_SPAN)*SEA_DEPTH_STEP-SEA_DEPTH_NEAR${flat==='ring'?'-(flat9?.03:0.)':flat[0]==='v'?'-(vCrS.x>8.5?.03:0.)':''}))*gl_Position.w;}}`;
 /** The sea's surface where the eye's ray goes through it: the ocean's own waves (seaSurfText.ts SURF_BASE / SURF_OVER: the same pictures, places, clock and sums). Out: V, l, dw (metres under the line), inw, under;
  *  face, el, shade, gleam, fr, cap as there; o = how far aside (in points of the picture) the bent ray meets the animal. */
 function surfaceOver(bend=1):string{
@@ -393,6 +396,11 @@ const RING_PAINT=`float d=max(vCrP.z,0.),x=vCrP.x,t=uCr.x,run=vCrS.w,tail=smooth
 float back=2.2-x,v=abs(d-.2-.26*back),life=vCrP.y*(.86*exp(-d*4.2)+.30*exp(-d*.9)*tail)+run*(.75*smoothstep(.5+.05*back,.0,v)+.45*tail*smoothstep(1.3,.0,d))*smoothstep(0.,2.,back)*exp(-max(back-4.,0.)*.13);life*=.72+.28*sin(x*1.9+2.*sin(x*.7-t*.4));
 float f=smoothstep(1.-life,1.24-life,F.r*.94+.06*F.g)*smoothstep(.02,.45,life),w=sin(d*7.5-t*2.3+1.3*sin(x*.9+.4*t)),q=vCrS.y*exp(-d*1.15)*smoothstep(3.3,2.,d)*(.55+.45*sin(x*1.3+t*.5));
 vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w)),mix(uSf[18],uSf[7],smoothstep(.10,.75,F.b)),f);float A=max(f*.78,w*w*q*.26)*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(c,A);`;
+/** finWater: P = metres before (+) and behind the fin, how far it stands out (0 .. 1), metres aside. */
+const FIN_PAINT=`float x=vCrP.x,z=abs(vCrP.z),back=max(-x,0.),t=uCr.x,d=length(vec2(max(abs(x)-.22,0.),z));vec4 F=texture2D(uSeaFoam,p*.9+vec2(.02,-.03)*t);
+float life=vCrP.y*(.95*exp(-d*8.)+(.85*smoothstep(.05+.035*back,0.,abs(z-.04-.24*back))*exp(-back*.75)+.35*exp(-z*9.-back*.9))*smoothstep(.05,.4,back)*smoothstep(3.8,2.9,back));life*=.7+.3*sin(x*5.+2.*sin(x*2.3-t*1.3));
+float f=smoothstep(1.-life,1.24-life,F.r*.94+.06*F.g)*smoothstep(.02,.4,life),w=sin(d*15.-t*4.),q=vCrP.y*exp(-d*2.2)*smoothstep(.7,.3,d);
+vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w)),mix(uSf[18],uSf[7],smoothstep(.10,.75,F.b)),f);float A=max(f*.8,w*w*q*.22)*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(c,A);`;
 /** A school's shadow on the ground: soft at its rim, softer the higher they swim. */
 const shadePaint=(far:string)=>`${throughSea().replace('vec3 kD','vec3 col=vec3(0.),n=vec3(0.,1.,0.);float skin=0.;vec3 kD')}float A=vCrP.x*.52*smoothstep(.05,.45,V.y)*smoothstep(1.,.1,${far})*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(low*vec3(.10,.30,.42),A);`;
 /** Marks, light, water, foam; the picture's own colours, after the tone mapping (as the sea's). */
@@ -412,7 +420,8 @@ ${/* a manta's wing is one thin blade */paint===MANTA_PAINT?'if(part<.5)edge=mix
 vec3 cS;{${throughSea()}
 ${''/* wet skin over the line: the high sky in it (a back looks up: with the pale horizon it was a grey patch, and grey beside so much blue is seen as brown), the sun on it */}
 float dry=1.-inw,f=1.-max(k,0.),cool=min(abs(uSf[12].x-.5)*4.,1.);c=mix(c*mix(vec3(1.),vec3(.84,.98,1.16),dry*cool),mix(uSf[4],mix(uSf[5],uSf[3],f*f),.45),dry*(.07+.6*f*f*f));c+=mix(uSf[6],vec3(dot(uSf[6],vec3(.3,.55,.15))),(.5+.4*smoothstep(.5,.0,uSf[12].x))*smoothstep(.75,.5,uSf[12].x))*uSf[10].g*pow(max(dot(reflect(-V,n),normalize(uSf[11]+vec3(0.,.35,0.))),0.),80.)*(${gloss}*3.4)*dry*skin;
-${SEA_OUT}cS=c;gl_FragColor.a=A;}c=cS;A=gl_FragColor.a;}
+${SEA_OUT}cS=c;gl_FragColor.a=A;}c=cS;A=gl_FragColor.a;}${many?`
+${''/* froth where the surface cuts a fin or the tip of a wing: as thick on a steep side as on a flat one */}{float h=abs(VEIL_SEA-vVeilY)/max(sqrt(max(1.-n.y*n.y,0.)),.2),q=smoothstep(.09,0.,h+.03*sin(vVeilW.x*23.+vVeilW.z*19.+uVeilTime*3.))*smoothstep(45.,15.,l)*(1.-under)*.75;c=mix(c,uSf[7],q);A=max(A,q);}`:''}
 A*=vSeaK.z;if(A<.02)discard;gl_FragColor=vec4(c,A);}}
 #include <colorspace_fragment>`;
 /** For lib/under/life/giants.ts: the same movement and marks in the under-water world's own light. */
@@ -426,7 +435,7 @@ export function creatureMaterial(kind:CreatureKind,u:CreatureUniforms):T.MeshBas
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;uniform float uRun;uniform vec3 uSf[24];'+SEA_VEIL_VERTEX_HEAD+SEA_VERT_HEAD+VERT_HEAD+extra+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:reef?REEF_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+seaVert('vCrN',(manta||reef?'.05':'.16')+'*step(1.5,abs(vCrS.x-3.))',many?[150,205]:[170,235],many?'1.':'uCr.y',many?SHADE[kind as 'manta']:'ring')+(many?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':''));
-  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;${SEA_LINKS}uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}\n${spotFn}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:reef?REEF_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:reef?`.034,${C('rsFlank')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,many?'.06':shark?'.18':'.07',many?shadePaint(manta?'abs(S.y)*1.05+abs(S.z)*.95':'length(vec2(S.y,S.z*(1.+.5*max(-S.y,0.))))'):RING_PAINT,many));
+  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;${SEA_LINKS}uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}\n${spotFn}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:reef?REEF_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:reef?`.034,${C('rsFlank')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,many?'.06':shark?'.18':'.07',manta?shadePaint('abs(S.y)*1.05+abs(S.z)*.95'):reef?`if(part>8.5){${FIN_PAINT}}else{${shadePaint('length(vec2(S.y,S.z*(1.+.5*max(-S.y,0.))))')}}`:RING_PAINT,many));
  };
  m.customProgramCacheKey=()=>'sea-creature-2-'+kind;return m;
 }
