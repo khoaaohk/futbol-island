@@ -2,7 +2,7 @@
  * How everybody lies on the open sea. Pure (tested in node), nothing allocated. The water is swellAt, exactly what is drawn: a board of two
  * metres rests on the chop at nose, tail and rails, its deck a hand's width over it.
  */
-import {swellAt,type Sea,type SwellPoint,type Vec3Like} from './waveShape';
+import {dOfZ,sideView,swellAt,type Sea,type SwellPoint,type Vec3Like} from './waveShape';
 import type {RideSim} from './rideSim';
 type State=RideSim['state'];
 /** Sitting on the open sea (not on the wave, not under it). */
@@ -10,7 +10,16 @@ type State=RideSim['state'];
 export const sunkBy=(S:Pick<State,'below'>)=>S.below<=0?0:.75*Math.min(1,S.below/.48);
 export const onOpenSea=(S:{phase:string;t:number})=>S.t<0&&(S.phase==='sit'||S.phase==='paddle'||S.phase==='back'||S.phase==='kickout');
 const o:SwellPoint={y:0,sx:0,sz:0,D:0,k:0,v:0},L=.8,W=.22;
-export const seaHeight=(x:number,z:number,S:Pick<State,'waveTime'|'spec'>,sea:Sea)=>swellAt(x,z,S.waveTime,S.spec,sea,o).y;
+const edge=[0,0,0,0];
+/** Next to the wave the sea is not level yet: the wave's own edge stands a hand over it behind and a little under it in front, and the drawn water runs out from there (surfWave.ts, `fall`). Without it whoever sat
+ *  there fell by 3 to 8 cm in one picture when the wave let go of them (up to 8 points of the picture, once a wave; owner, Dec 27 2026: "a small glitch at times"). */
+const edgeTail=(x:number,z:number,S:Pick<State,'waveTime'|'spec'>)=>{const H=S.spec.H;if(Math.abs(x)>10*H)return 0;const D=dOfZ(z,S.waveTime,S.spec);sideView(D,0,S.spec,edge);const back=edge[0]*H;if(x<=back)return edge[1]*H*Math.exp((x-back)/(1.2*H));
+ sideView(D,1,S.spec,edge);const front=edge[0]*H;return x>=front?edge[1]*H*Math.exp((front-x)/(1.2*H)):0;};
+export const seaHeight=(x:number,z:number,S:Pick<State,'waveTime'|'spec'>,sea:Sea)=>swellAt(x,z,S.waveTime,S.spec,sea,o).y+edgeTail(x,z,S);
+/** Waiting, the lens floats on the chop of its own place. How much of it counts comes and goes by and by: it was switched off in the one picture in which the foot of a wave reached you, and the whole picture
+ *  dropped or rose by up to 4.5 cm (4 to 5 points) just as the wave came. */
+export function createLensFloat(){let k=1;const waits=(p:string)=>p==='sit'||p==='paddle'||p==='back'||p==='kickout'||p==='duck';
+ return{step(S:Pick<State,'phase'>,dt:number){k+=((waits(S.phase)?1:0)-k)*(1-Math.exp(-dt*2.2));},at:(x:number,z:number,S:Pick<State,'waveTime'|'spec'>,sea:Sea)=>k<.003?0:.7*k*swellAt(x,z,S.waveTime,S.spec,sea,o).y};}
 /** Height and slope for somebody whose sim put them on a flat sea (y = 0: once per step). The slope is the one between nose and tail, rail and rail. */
 export function floatOn(b:{pos:Vec3Like;normal:Vec3Like;nose?:Vec3Like},S:Pick<State,'waveTime'|'spec'>,sea:Sea){
  if(b.pos.y!==0)return;const {x,z}=b.pos;let fx=b.nose?.x??1,fz=b.nose?.z??0;const l=Math.hypot(fx,fz)||1;fx/=l;fz/=l;
