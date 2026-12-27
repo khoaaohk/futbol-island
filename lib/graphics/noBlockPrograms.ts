@@ -65,8 +65,8 @@ export type NbOpts={now?:()=>number;beacon?:(s:string)=>void;parallel?:boolean;p
 export type NbStats={slowPolls:number;issued:number;deferred:number;queueMax:number;ext:number;waited:number;maxWaitMs:number;skippedDraws:number;standIns:number;blocks:number;timeouts:number;pending:number;pollMs:number;pollMaxMs:number;polls:number;touches:number;touchMs:number;touchMaxMs:number;firstUseMs:number;firstUseMaxMs:number;slowFirst:number;softSkips:number;primeSkips:number;/** first draws held back for a later picture */paced:number};
 export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void;isEssential:(o:T.Object3D,cam:T.Camera,scene:unknown,geo?:T.BufferGeometry)=>boolean;
  prime:(on:boolean)=>void;clean:()=>boolean;soft:<X>(fn:()=>X)=>X;primeSoft:<X>(fn:()=>X)=>X;waiting:()=>number;
- /** calm-start (lib/conductor.ts): how many programs, whoever asked for them, the driver has and has not reported complete; whether something in view waits for its program or its first draw. */
- linking:()=>number;wanted:()=>boolean;
+ /** calm-start (lib/conductor.ts): how many programs, whoever asked for them, the driver has and has not reported complete; whether something in view waits for its program or its first draw (`wanted(true)`: for its first draw only, its program is there). */
+ linking:()=>number;wanted:(ready?:boolean)=>boolean;
  /** round 2: true while noblock has not first-used this program (ess:left names). */
  pendingOf:(p:object)=>boolean;
  /** coldfreeze lag_essready (lib/graphics/coldFreeze.ts): behind the card, poll (up to `polls`) and first-use (up to `touches`) these
@@ -350,7 +350,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   soft<X>(fn:()=>X):X{soft++;try{return fn();}finally{soft--;}},
   primeSoft<X>(fn:()=>X):X{soft++;l2p++;try{return fn();}finally{soft--;l2p--;}},
   waiting:()=>waiting.size,linking,
-  wanted(){let w=false;held.forEach(x=>{if(!x.dead&&!x.drawn&&renderNo-(x.heldAt??0)<3)w=true;});waiting.forEach(S=>{if(!S.done&&!S.dead&&S.hitRender>=renderNo-2)w=true;});return w;},
+  wanted(ready=false){let w=false;held.forEach(x=>{if(!x.dead&&!x.drawn&&renderNo-(x.heldAt??0)<3)w=true;});if(!ready)waiting.forEach(S=>{if(!S.done&&!S.dead&&S.hitRender>=renderNo-2)w=true;});return w;},
   pendingOf:(p:object)=>{const S=states.get(p as Prog);return !!S&&!S.done&&!S.dead;},
   settle(list,maxPolls,maxTouch,budgetMs){const t0=now();let polls=0,touches=0,left=0;
    for(const p of list){const S=states.get(p as Prog);if(!S||S.done||S.dead)continue;

@@ -3,7 +3,7 @@
  * The card went after two pictures. The eight that followed took 70 to 150 ms each on a phone (the code of a picture runs for the first time, things draw for the first time), then it was smooth: the player
  * saw exactly those. Now the island goes on drawing behind the card until SETTLE_PICTURES pictures in a row came in time, SETTLE_MS at most: a phone that is ready loses 50 ms.
  * Pictures in time are no proof alone: the driver works 2 or 3 pictures behind the page. So none counts while something in view still waits for its program or its first draw (`waiting`: the people in the
- * street came a third of a second after the card, 117 ms in one picture), and the driver has to be done with the first of them (`fence`).
+ * street came a third of a second after the card, 117 ms in one picture; on a slow driver only what is ready and not drawn yet counts, its programs take too long), and the driver has to be done with the first of them (`fence`).
  * The driver needs its time for the first draws of the island's programs however they come, about SETTLE_DRAWS_MS from the first one on. Most often the card waits for programs meanwhile. When all of them were
  * ready before (a longer stay on the title), the first picture came at once and all those draws with it: 500 and 667 ms of frozen pictures after control in the 2 runs of 35 where it happened, 0 to 400 in the others.
  * Such a start may take longer, but only as long as the driver IS behind (`behind`, a fence right after the first picture): SETTLE_MS after it has caught up the card goes, also on a phone that never makes a
