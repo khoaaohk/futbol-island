@@ -104,19 +104,44 @@ ok('3 (night-fixes Dec 6, XS `wt:front 869-1003 0 .. idle`): on SLOW card frames
  const q=fakeLw('3',5000,1000);holdOut(q);const g=q.beacons.find(b=>/^wt:front /.test(b));
  assert.ok(/ idle$/.test(g)&&+g.split(' ')[1]>=WT.WT_FRONT_IDLE_MS&&+g.split(' ')[1]<=WT.WT_FRONT_IDLE_MS+16,'16 ms frames: ~150 ms: '+g);
 });
-ok('calm-start (Dec 26 2026): =3 with lag_calm: before the first picture only what it draws, then the street\'s people and the waves; no front; the rest comes in play, one at a time, and nothing is lost; =2 is unchanged',()=>{
+ok('calm-start (Dec 26 2026): =3 with lag_calm: before the first picture only what it draws; no front; the rest comes in play, one at a time, and nothing is lost; =2 is unchanged',()=>{
  const line=r=>r.beacons.find(b=>/^wt:front /.test(b)),cap=r=>r.beacons.some(b=>/^lw:hold \d+ \S+ cap$/.test(b)),late=['nearby-prop'];
  const a=fakeLw('3',200,1000,true),b=fakeLw('3',200,1000,false),na=holdOut(a),nb=holdOut(b);assert.ok(!cap(a)&&!cap(b));assert.equal(line(a),undefined);assert.ok(line(b));assert.ok(na<nb,'the card is shorter: '+na+' / '+nb);
- assert.equal(names(a)[0],'comic-fx-x-inview');for(let i=0;i<10;i++)assert.ok(names(a).includes('bean-'+i),'the street has its people '+i);assert.deepEqual(names(a).filter(n=>!/^bean-|inview/.test(n)),[]);for(const n of late)assert.ok(names(b).includes(n),'before: '+n);
+ assert.deepEqual(names(a),['comic-fx-x-inview']);for(const n of late)assert.ok(names(b).includes(n),'before: '+n);
  let most=0;for(let i=0;i<4000;i++){a.tick(16);const w=names(a).length;if(a.lw.pending())a.lw.tick('play',16,undefined,1);most=Math.max(most,names(a).length-w);}for(const n of names(b))assert.ok(names(a).includes(n),'lost: '+n);assert.ok(most<=1,'one at a time');
  const c=fakeLw('3',5000,1000,true),nc=holdOut(c);assert.ok(cap(c));assert.equal(line(c),undefined);assert.ok(nc*16<=LW.LW_CAP_MS+64,'the card: '+nc*16+' ms');
  const d=fakeLw('2',5000,250,true);holdOut(d);assert.ok(cap(d)&&line(d)&&names(d).some(n=>late.includes(n)),'=2');
 });
-ok('calm-start: the shorter list holds from the island\'s files on (few), never on the title that waits for its tap',()=>{
- const t=fakeLw('3',50,1000,true);t.lw.few();for(let i=0;i<200;i++){t.tick(16);t.lw.tick('title');}assert.ok(names(t).includes('nearby-prop'),'the title goes on with its list');
- const u=fakeLw('3',50,1000,true);u.lw.few();for(let i=0;i<200;i++){u.tick(16);u.lw.tick('load');}assert.ok(!names(u).includes('nearby-prop')&&names(u).includes('bean-3'),names(u).join());
- const v=fakeLw('3',50,1000,false);v.lw.few();for(let i=0;i<200;i++){v.tick(16);v.lw.tick('load');}assert.ok(names(v).includes('nearby-prop'),'&lag_calm=0: as before');
- assert.match(src('lib/town/islandWarm.ts'),/bootMark\('warm:upload-start'\);[^\n]{0,200}lw\?\.few\(\);/);
+/** the title's own kinds: ground-* = the first picture's (issued first), and the ones no early picture shows, handed over as the title does */
+const early=(r,k=3)=>{r.lw.add(Array.from({length:k},(_,i)=>box('ground-'+i,0,0)),false,true);r.lw.add([box('match-fx-rings',0,0,'comic-fx-match-ring'),box('player-foot-ring',0,0),box('player-jersey',0,0)],true);r.lw.add([box('manhole-glints',0,0)],false,true);};
+const LATE=['comic-fx-match-ring','player-foot-ring','player-jersey','manhole-glints'],people=r=>names(r).filter(n=>/^bean-/.test(n)).length,run=(r,n,mode,each)=>{for(let i=0;i<n;i++){r.tick(16);r.lw.tick(mode);each?.();}};
+ok('calm-start: a title that waits for its tap goes through the whole list, the kinds no early picture shows at its end',()=>{
+ const t=fakeLw('3',50,1000,true);early(t);run(t,400,'title');const n=names(t);for(const x of [...LATE,'nearby-prop','ground-0','bean-9'])assert.ok(n.includes(x),x);
+ for(const x of LATE)for(const y of ['ground-2','bean-9'])assert.ok(n.indexOf(x)>n.indexOf(y),x+' before '+y);
+ const m=fakeLw('3',50,1000,true);m.lw.add([box('row',0,0,'bean-row'),box('ground-9',0,0)],false,true);run(m,400,'title');assert.ok(names(m).indexOf('ground-9')<names(m).indexOf('bean-row'),'the first picture\'s kinds before the people, whatever the order they come in');
+ const v=fakeLw('3',50,1000,false);early(v);run(v,400,'title');assert.ok(names(v).indexOf('player-jersey')<names(v).indexOf('ground-0'),'&lag_calm=0: as before');
+});
+ok('calm-start: from the tap on, whatever the tick calls itself: what is left of the first picture, then the people one at a time while the driver has nothing to do; nothing else. A busy driver gets no people',()=>{
+ for(const mode of ['title','load']){
+  const u=fakeLw('3',50,1000,true);early(u);u.lw.tap();let most=0;run(u,400,mode,()=>{const open=u.programs.filter(p=>/^bean-/.test(p.name)&&!p.isReady()).length;most=Math.max(most,open);});
+  assert.ok(names(u).includes('ground-2')&&people(u)===10,mode+' '+names(u).join());assert.equal(most,1,'one at a time');assert.deepEqual(names(u).filter(n=>!/^(bean|ground)-/.test(n)),[]);
+  const w=fakeLw('3',4000,1000,true);early(w,40);w.lw.tap();run(w,900,mode);assert.ok(names(w).filter(n=>/^ground/.test(n)).length>=36&&people(w)===0,'busy: '+names(w).length);}
+ const v=fakeLw('3',50,1000,false);early(v);v.lw.tap();run(v,400,'load');assert.ok(names(v).includes('nearby-prop'),'&lag_calm=0: as before');
+});
+ok('calm-start: quick = 12 programs and more, 60 ms each or less over all the time the driver had work; then the people come before the first picture too, together',()=>{
+ for(const [latency,yes] of [[200,true],[2500,false]]){const r=fakeLw('3',latency,1000,true);early(r,30);assert.equal(r.lw.quick(),false,'nothing known yet');run(r,1200,'title',()=>{if(names(r).length>=24)r.lw.tap();});assert.equal(r.lw.quick(),yes,latency+' ms');}
+ const r=fakeLw('3',200,1000,true);early(r,30);let most=0;run(r,30,'title');r.lw.tap();run(r,200,'load',()=>{most=Math.max(most,r.programs.filter(p=>/^bean-/.test(p.name)&&!p.isReady()).length);});assert.equal(people(r),10);assert.ok(most>1,'not one by one');
+});
+ok('calm-start: what the player wears is part of the first picture when it is seen, hidden parts of it are not; what stands in view is, whatever its name',()=>{
+ const r=fakeLw('3',50,1000,true),you=new T.Group();you.name='main-character';const glow=box('character-selection-glow',300,0),shirt=box('player-jersey',300,0),ferry=box('matchday-ferry-body',-12,0);const arm=box('left-shoulder',300,0),fire=box('backpack-flame',300,0);glow.visible=arm.visible=fire.visible=false;you.add(glow,shirt,arm,fire);r.sc.add(you,ferry);r.sc.updateMatrixWorld();
+ holdOut(r);assert.deepEqual(names(r).sort(),['backpack-flame','comic-fx-x-inview','matchday-ferry-body','player-jersey']);
+ const b=fakeLw('3',50,1000,false),me=new T.Group();me.name='main-character';const arm2=box('left-shoulder',300,0);arm2.visible=false;me.add(arm2);b.sc.add(me);b.sc.updateMatrixWorld();holdOut(b);assert.ok(names(b).includes('left-shoulder'),'&lag_calm=0: as before');
+ const z=fakeLw('3',1500,1000,true),me3=new T.Group();me3.name='main-character';const arm3=box('left-shoulder',300,0);arm3.visible=false;me3.add(arm3);z.sc.add(me3);z.sc.updateMatrixWorld();assert.ok(holdOut(z)*16>1200,'the scene is looked at a second time');assert.ok(!names(z).includes('left-shoulder'),'nor when the scene is looked at again');
+ for(const k of ['pickup-glint beach-sparkles/beach-finds','shirt-number player-shirt-number/player-jersey/armor-torso','D:player-jersey player-jersey/armor-torso','train-glass train-glass/island-line-trains','comic-fx-stroke ball-trail-ribbon','selection-orbit character-orbit-aura/main-character'])assert.ok(WT.WT_LATER.test(k),k);
+ for(const k of ['train-catenary train-catenary/train-tunnel','bean-body bean-body/armor-torso/player-pelvis','manhole-rims manhole-rims/manhole-covers','beach-finds-main beach-finds-main/beach-finds','backpack-flame backpack-flame/backpack-nozzle-left/player-backpack','comic-fx-jet jetpack-downwash','backpack-mesh backpack-mesh/player-backpack','comic-fx-hit-star ball-hit-stars','sky-dome sky-dome'])assert.ok(!WT.WT_LATER.test(k),k);
+});
+ok('calm-start: the player waits from the tap on (loadWarm\'s own), or from the start on a page without a title; the title itself never says so',()=>{
+ const t=src('lib/town/islandWarm.ts');assert.match(t,/lw=installLoadWarm\(renderer\);[^\n]*if\(conductor\.on\)\{if\(!paceIdle\(\)\)lw\?\.few\(\);/);assert.equal(t.split('.few()').length,2);assert.match(src('lib/graphics/loadWarm.ts'),/tap\(\)\{if\(stats\.tapIssued>=0\)return;lw\.few\(\);/);
 });
 ok('wiring: Town passes the player place + mode flags only with the switch; the beacon keeps wt lines late (72 chars)',()=>{
  const t=src('components/Town.tsx');assert.match(t,/const wtOn=!!lwH&&!!warmTrim\(\);/);

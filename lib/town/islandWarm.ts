@@ -12,7 +12,7 @@ import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
 import {bootMark} from '@/lib/boot/perfMarks';import {flOn,flFast,paceIdle} from '@/lib/fastload';import {PACE_PHONE,PACE_DESKTOP,paceSliceBytes,runPaced,webglFence} from '@/lib/graphics/paceBudget';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from '@/lib/graphics/beanLook';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
-import {createUploadGate,uploadOverride} from '@/lib/graphics/uploadBudget';import {WARM_MISS_RECIPES} from '@/lib/graphics/warmMiss';import {createBackpack} from '@/lib/graphics/backpack';import {essReadyMode} from '@/lib/graphics/coldFreeze';import {fv3On} from '@/lib/graphics/firstVisit3';import {fv3DiveRecipe} from './fv3Recipes';import {createProgWarm,PROG_RECIPES,type ProgWarm} from '@/lib/graphics/progWarm';import {installLoadWarm,loadWarmFor,type LoadWarm} from '@/lib/graphics/loadWarm';import {installShaderSalt} from '@/lib/graphics/shaderSalt';import {setIslandTexturesRenderer} from './islandTextures';
+import {createUploadGate,uploadOverride} from '@/lib/graphics/uploadBudget';import {WARM_MISS_RECIPES} from '@/lib/graphics/warmMiss';import {createBackpack,wornBackpackKind} from '@/lib/graphics/backpack';import {essReadyMode} from '@/lib/graphics/coldFreeze';import {fv3On} from '@/lib/graphics/firstVisit3';import {fv3DiveRecipe} from './fv3Recipes';import {createProgWarm,PROG_RECIPES,type ProgWarm} from '@/lib/graphics/progWarm';import {installLoadWarm,loadWarmFor,type LoadWarm} from '@/lib/graphics/loadWarm';import {installShaderSalt} from '@/lib/graphics/shaderSalt';import {setIslandTexturesRenderer} from './islandTextures';
 import {memOn} from '@/lib/memSwitches';
 import {comicFx,fxMaterial,fxQuad,fxStrokeMaterial} from '@/lib/graphics/comicFx';
 import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail,prebuiltReleaseWarm} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
@@ -73,7 +73,7 @@ const progStep=()=>{if(lw)try{lw.tick(paceIdle()?'title':'load');}catch{/* best 
  */
 function essTitleFirst():T.Object3D[]{const out:T.Object3D[]=[];
  try{const bf=WARM_MISS_RECIPES.find(r=>r.id==='beach-finds');if(bf)out.push(...bf.make());}catch{/* links later */}
- try{const b=createBackpack() as unknown as {root?:T.Object3D};if(b&&b.root)out.push(b.root);}catch{/* links later */}
+ try{const b=createBackpack();if(b&&b.root){out.push(b.root);if(conductor.on)out.push(wornBackpackKind(b));/* calm-start: this one is empty until a rig wears it, and an empty one has another program */}}catch{/* links later */}
  try{const g=new T.Mesh(new T.BoxGeometry(1,1,1),gashaponGlassMaterial());g.name='gashapon-glass';out.push(g);}catch{/* links later */}// ROUND 3: the Arcade street's gashapon glass (XS: 1.4-2.4 s first use on the walk)
  out.push(...essTitleFx());// night-fixes (Dec 6): the comic effects of the first walk (XS: 1.2-1.35 s LATE first draw, both arms)
  for(const o of out)o.updateMatrixWorld(true);return out;}
@@ -125,7 +125,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  try{const g=(n:string)=>{const e=performance.getEntriesByName(n);return e.length?(e[0].startTime/1000).toFixed(1):'-';},nv=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
   bootMark(`wat ${(performance.now()/1000).toFixed(1)} L${nv&&nv.loadEventStart>0?(nv.loadEventStart/1000).toFixed(1):'-'} P${g('fi:prefetch:start')} G${g('fi:game-chunk:done')} D${g('fi:pb:prefetch-done')} F${g('first-contentful-paint')}`);}catch{/* a mark only */}
  const quality=graphicsQuality();antialias=quality.antialias;
- installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);lw=installLoadWarm(renderer);if(poOn('log'))poLoadTap(renderer);/* prime-order log: the GL tap from the title on (off: skipped) */if(conductor.on){SEA_SURF.m?.seaAhead(renderer);conductor.title(paceIdle(),0);const g=globalThis as {__fiLwTap?:()=>void},was=g.__fiLwTap;g.__fiLwTap=()=>{conductor.title(false);was?.();};/* the tap (lib/loadProgress.ts) */}/* calm-start: the sea's four pictures */}catch{renderer=null;}
+ installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);lw=installLoadWarm(renderer);if(poOn('log'))poLoadTap(renderer);/* prime-order log: the GL tap from the title on (off: skipped) */if(conductor.on){if(!paceIdle())lw?.few();/* no title, or its tap came first */SEA_SURF.m?.seaAhead(renderer);conductor.title(paceIdle(),0);const g=globalThis as {__fiLwTap?:()=>void},was=g.__fiLwTap;g.__fiLwTap=()=>{conductor.title(false);was?.();};/* the tap (lib/loadProgress.ts) */}/* calm-start: the sea's four pictures */}catch{renderer=null;}
  slices++;yield;
  // fl_prog: Town's own programs start compiling now (before the island exists), stepped once per warm slice below
  if(renderer&&!lw&&flOn('prog')&&(paceIdle()||prebuiltPathPacks()))try{const bg=new T.Color('#e8b98b'),tmp=new T.Scene();tmp.background=bg;const fog=attachHorizonHaze(tmp);
@@ -190,7 +190,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
    // behind a WebGL2 fence (nothing new until the GPU has drained the previous frame's), instead of one slice per 60 ms preload gate.
    // Slices on the title (idle) stay one per gate (no rAF on the title); a Play mid-way switches the rest to paced frames.
    const paceOk=flOn('pace')&&typeof window!=='undefined',pb=flFast()?PACE_DESKTOP:PACE_PHONE;
-   const gate=createUploadGate(r,r.render,sc,null,startPointNow()/* lastspot: the decided start (resume spot or the square) */,{textures:false,view:null},paceOk?paceSliceBytes(pb):undefined,freeup?m=>freeChunksAfterUpload(sc,m,true):undefined);bootMark('warm:upload-start');if(lagOn('primeorder'))poTownPhase(true);/* prime-order lwq: tier A only from the warm gate to frame 0 (off: skipped) */lw?.few();/* calm-start: the same as a rule, with the people and the waves */
+   const gate=createUploadGate(r,r.render,sc,null,startPointNow()/* lastspot: the decided start (resume spot or the square) */,{textures:false,view:null},paceOk?paceSliceBytes(pb):undefined,freeup?m=>freeChunksAfterUpload(sc,m,true):undefined);bootMark('warm:upload-start');if(lagOn('primeorder'))poTownPhase(true);/* prime-order lwq: tier A only from the warm gate to frame 0 (off: skipped) */
    while(gate.pending()){
     if(paceOk&&!paceIdle()){let fence:ReturnType<typeof webglFence>=null;try{fence=webglFence(r.getContext());}catch{fence=null;}
      yield runPaced(gate,pb,{now:()=>performance.now(),frame:fn=>{requestAnimationFrame(()=>fn());},fence,cancelled:()=>currentPhase()!=='compiling',onFrame:()=>{progStep();slices++;}})

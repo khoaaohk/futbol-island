@@ -292,6 +292,10 @@ ok('P6 chooser arithmetic (choosePackPath all): arrival bytes / downlink or the 
  assert.equal(c({cpu:4,conn:{effectiveType:'3g',downlink:1.35,rtt:550}}).packs,false,'Slow 4G: device');
  // Chrome's no-sample answer (headless: 1.5 Mbps, rtt 100, 4g) says nothing: the measured prefetch decides
  assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.5,rtt:100}),true);assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.75,rtt:100}),true,'Chrome noise (seen 1.75)');assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.5,rtt:150}),false);assert.equal(L.noSampleEstimate({effectiveType:'3g',downlink:1.5,rtt:100}),false);
+ // Dec 26 2026: 1 start of 4 says 1.75 Mbps, rtt 150: the same answer, the noise in the other number. Its neighbours are real answers.
+ for(const [downlink,rtt,want] of [[1.75,150,true],[1.7,150,true],[1.8,150,true],[1.65,150,false],[1.85,150,false],[1.75,200,false],[1.75,50,false],[4.15,150,false]])assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink,rtt}),want,downlink+' / '+rtt);
+ assert.equal(L.noSampleEstimate({effectiveType:'3g',downlink:1.75,rtt:150}),false);{const n2={effectiveType:'4g',downlink:1.75,rtt:150},r=c({cpu:1,conn:n2});assert.deepEqual([r.packs,r.sure],[true,false]);assert.match(r.reason,/^nosample/);
+  assert.equal(c({cpu:1,conn:n2,meter:{bytes:1048576,ms:2000}}).packs,false,'a line that is slow is measured slow: device');}
  {const ns={effectiveType:'4g',downlink:1.45,rtt:100};const r=c({cpu:1,conn:ns});assert.deepEqual([r.packs,r.sure],[true,false]);assert.match(r.reason,/^nosample/);
   assert.equal(c({cpu:1,conn:ns,meter:{bytes:4*1048576,ms:100}}).packs,true,'fast measured: packs');assert.equal(c({cpu:1,conn:ns,meter:{bytes:1048576,ms:2000}}).packs,false,'slow measured: device');}
  // the title prefetch's throughput when the API says nothing (Safari / Firefox: no conn; Chrome at its 10 Mbps cap)
@@ -319,6 +323,8 @@ ok('P6 chooser arithmetic (choosePackPath all): arrival bytes / downlink or the 
  assert.match(E({conn:{effectiveType:'4g',downlink:3.65,rtt:150}})||'',/^est eta 2\d\.\ds dl 3\.65 a10\.4$/,'Fast 4G 4x: device early');
  assert.equal(E({conn:{effectiveType:'4g',downlink:3.65,rtt:150},warm:true}),null,'a warm cache: ask the manifest');
  assert.equal(E({conn:{effectiveType:'4g',downlink:1.5,rtt:100}}),null,'no-sample answer: measure');assert.equal(E({conn:{effectiveType:'4g',downlink:10,rtt:50}}),null,'at the cap: measure');
+ assert.equal(E({conn:{effectiveType:'4g',downlink:1.75,rtt:150}}),null,'the no-sample answer with the noise in the other number (Dec 26 2026): measure');assert.match(E({conn:{effectiveType:'4g',downlink:1.5,rtt:150}})||'',/^est eta /,'1.5 / 150 is a real answer: device early');
+ for(const ect of ['4g','3g'])for(let d=10;d<=60;d++)for(const rtt of [0,50,100,150,200]){const x={effectiveType:ect,downlink:d/20,rtt};assert.equal(S.noSampleEstimate(x),L.noSampleEstimate(x),'the same rule in both modules: '+JSON.stringify(x));}
  assert.equal(E({conn:null}),null,'Safari / Firefox: measure');assert.equal(E({all:false,conn:{effectiveType:'4g',downlink:3.65,rtt:150}}),null,'pb_all off: unchanged');
  assert.equal(E({cpu:8,conn:{effectiveType:'4g',downlink:9,rtt:50}}),null,'a slow CPU on a 9 Mbps line: packs possible');
  assert.match(src('lib/town/prebuiltSignals.ts'),/if\(memory\)return null;[^\n]*\n \{let e=null;try\{e=pbAllEarly\(c\);\}catch\{e=null;\}if\(e\)return e;\}/,'after Save-Data / 2g / 3g and the memory rule');

@@ -425,7 +425,7 @@ export function createClearWindow(scene:T.Scene,field:()=>IsleCpuField|null,/** 
    if(seaOn||bedOn){// A1 / A2: the see-through rectangle (window x shallows band, + the dive shoals the blended sea also clears)
     if(!(Math.abs(lx-rcx)<=SEE_TOL&&Math.abs(lz-rcz)<=SEE_TOL&&Math.abs(winR-rcr)<=SEE_TOL)){rcx=lx;rcz=lz;rcr=winR;baseOk=seeRect((x,z)=>f.distance(x,z),lx,lz,winR+3*SEE_TOL,base);}
     let ok=baseOk;if(ok){rect.x0=base.x0;rect.x1=base.x1;rect.z0=base.z0;rect.z1=base.z1;}else{rect.x0=rect.z0=Infinity;rect.x1=rect.z1=-Infinity;}
-    const framed=!!frame&&frame.set(ok&&opening>=OPENED?rect:EMPTY,'win');
+    const open=ok;if(opening<OPENED)ok=false;/* the first time the see-through part comes last */const framed=!!frame&&frame.set(ok?rect:EMPTY,'win');ok=open;
     // the bed also under the dive shoals' see-through (the dive preview frames those in the ocean itself: divePreview.ts)
     const DS=WATER_UNIFORMS.uDiveSpots.value,DC=WATER_UNIFORMS.uDiveClear.value;for(let i=0;i<DIVE_SLOTS;i++){const sp=DS[i];if(sp.w>0&&DC[i]>0){rectAdd(rect,sp.x,sp.y,diveSeeR(sp.z));ok=true;}}
     // swim-hole (lag_swimhole, swimClear.ts): the swim disc frames its own part instead of blending the whole sea: the bed under it too

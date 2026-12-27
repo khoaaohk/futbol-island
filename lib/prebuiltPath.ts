@@ -254,8 +254,9 @@ export const PB_WARM_KEY='fi2-pb-warm-v1';
 export const notePacksWarm=(later?:boolean)=>{try{const l=local();l?.setItem(PB_WARM_KEY,later||l.getItem(PB_WARM_KEY)?.[0]==='b'?'b'+BUILD:String(Date.now()));}catch{/* private mode: the manifest decides */}};
 export const packsWarmSeen=()=>{try{const v=local()?.getItem(PB_WARM_KEY);return !!v&&(v[0]!=='b'||v==='b'+BUILD);}catch{return false;}};
 export const pbAllAfford=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
-/** Chrome's answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps, rtt 100, '4g'). */
-export const noSampleEstimate=(c:{effectiveType?:string;downlink?:number;rtt?:number}|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1&&c.downlink<=2.5;
+/** Chrome's answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps, rtt 100, '4g'; Dec 26 2026: in 1 start of 4 it says 1.75 Mbps, rtt 150 instead: taken for a slow line, the
+ *  island was built on the device, 200 MB more and a long start). */
+export const noSampleEstimate=(c:{effectiveType?:string;downlink?:number;rtt?:number}|null|undefined)=>!!c&&c.effectiveType==='4g'&&typeof c.downlink==='number'&&(c.rtt===100?c.downlink>=1&&c.downlink<=2.5:c.rtt===150&&c.downlink>=1.7&&c.downlink<=1.8);
 /** P6 (measured Fast 4G, Pixel 4x: choosing the device build only after current.json + the manifest cost ~3-7 s against the dark
  *  device path): a first visit whose connection estimate (trusted: below Chrome's 10 Mbps cap, not the no-sample answer) cannot download
  *  the first-visit bytes within the CPU-scaled saving takes the device build AT ONCE, before any island request. Pure + page reader. */
