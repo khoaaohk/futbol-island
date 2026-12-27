@@ -523,7 +523,7 @@ export function whaleModel(kind:'whale-shark'|'humpback'){
 const ease=(a:number,b:number,v:number)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
 /** A whale goes into the haze between these distances (m from the camera). In it there is no solid core: further off than this and the whale's own half length it is not even sent to the chip. */
-const WHALE_HAZE=[170,235];
+const WHALE_HAZE=[170,235] as const;
 /** Melting distance (m from the camera): the near mesh is the far one from MELT.to on. */
 export const MELT={from:48,to:70} as const;
 /** The whales' day, in seconds of their own clock. Whale shark: comes up until back and fin are out, cruises there, sinks again.
