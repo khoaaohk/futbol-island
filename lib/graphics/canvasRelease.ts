@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {memOn} from '../memSwitches';
 import {isReleaseManaged} from './releaseAfterUpload';
+import {freeShaderTexts} from './shaderTexts';
 /**
  * mem_canvas (Nov 30 2026; proven as `&cx=texfree` on a 4 GB iPhone 13 at full sharpness; audit/LIVE-CANVASES-NOV30.md and
  * COMIC-TEXTURES-NOV30.md). On iOS the cost that killed the page at frame 0 was the 2D canvases KEPT behind uploaded textures (151 canvases,
@@ -111,6 +112,7 @@ const BOUND=new WeakSet<object>();
 /** Mark `renderer` as the island's: its render / initTexture calls release what they upload. Call right after creating it, before anything
  *  captures `renderer.render`. No-op when mem_canvas is off or for a renderer already bound. */
 export function bindCanvasRelease(renderer:T.WebGLRenderer){
+ if(renderer)freeShaderTexts(renderer);/* lag_shtext: the same for its finished programs */
  if(!renderer||BOUND.has(renderer)||!canvasReleaseEnabled())return;BOUND.add(renderer);install();
  const R=renderer as unknown as Record<string,unknown>;
  for(const k of ['render','initTexture']){const f=R[k];if(typeof f!=='function')continue;
