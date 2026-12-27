@@ -101,6 +101,9 @@ export const /** a first draw waits this long at most while the driver still com
 /** calm-start (Dec 26 2026): behind the loading card an essential draw waits for its program, so that frame 0 is whole. A mesh spread over the sea counts as essential there (the camera stands inside its sphere): the
  *  mantas' shadows kept the card up for 270 to 1050 ms. These come a moment later, like the rest of the soft things; the sea's own sheets still wait. */
 export const PRIME_SOFT=/^(manta-|clear-window-|comic-fx-|beach-sparkles|backpack-flame|jetpack-|pickup-)/;
+/** See-through things never count as essential, but the first picture is not whole without the shore waves: behind the card they wait for their program like the swell. Mostly it is ready long before (asked for by name in the
+ *  hold); a hold that ended before their mesh existed asked nobody, and they came .39 s after control (1 start of 22, the processor 6 x slower, Dec 26 2026). */
+export const PRIME_HARD=/^island-sea-crest/;
 const primeSoft=(o:any):boolean=>{let soft=false;for(let a=o,i=0;a&&i<24;a=a.parent,i++){if(a.name==='main-character')return false;/* what the player wears is whole at once */soft||=!!a.name&&PRIME_SOFT.test(a.name);}return soft;};
 export function softEssential(o:any):boolean{
  if(!o)return false;let inPlayer=false;
@@ -188,6 +191,8 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
  const deferred=new Map<any,any[]>();// gl program -> its shaders, compile + link not issued yet (issued a few per frame at the frame start)
  let glc:any=null,compile0:any=null,link0:any=null;
  const mode=()=>soft?'soft':!active?'out':prime?'prime':'frame';
+ /** behind the loading card: a draw the picture is not whole without */
+ const needed=(o:any,cam:any,scene:unknown,geo:any,mat:any):boolean=>ess2&&scene!==null&&PRIME_HARD.test(o?.name||'')||essentialDraw(o,cam,scene,geo,mat)&&!(ess2&&primeSoft(o));
  const noteBlock=(S:PState,why:string)=>{stats.blocks++;if(log&&log.length<600)log.push([Math.round(now()),'BLOCK',S.p.name||'',why,Math.round(now()-S.born),cObj&&cObj.name||'']);if(why==='timeout')stats.timeouts++;if(blockBeacons<BLOCK_BEACONS){blockBeacons++;/* round 2 (1a): the drawn object's name too (the phone's '? essential' was unnamed: most materials have no name) */const ol=cObj?nbObjLabel(cObj,cMat):'';const pn=S.p.name||cMat&&cMat.name||'?';beacon(`nb:block ${pn} ${why}${ol&&ol!==pn?' '+ol:''}`);}};
  const finish=(S:PState,t:number)=>{
   if(S.done)return;if(S.p&&deferred.has((S.p as any).program))issue((S.p as any).program);S.done=true;waiting.delete(S);stats.pending=Math.max(0,stats.pending-1);if(cObj)S.kind=kindOf(cObj,cGeo,renderer.getRenderTarget());
@@ -254,7 +259,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   }
   remember(S,t);
   if(m==='soft'&&t-S.lastPoll>=POLL_GAP_MS&&t-S.born>=FRESH_MS&&pollOk(t)&&poll(S,t)){finish(S,t);return;}// rooms prepare with the island loop paused: their own gap-limited read
-  if(m==='prime'&&essentialDraw(cObj,cCam,cScene,cGeo,cMat)&&!(ess2&&primeSoft(cObj))){finish(S,t);return;}// noblock3: behind the card an ESSENTIAL draw links now (hidden, as OFF does), so frame 0 is whole and the card drops at once
+  if(m==='prime'&&needed(cObj,cCam,cScene,cGeo,cMat)){finish(S,t);return;}// noblock3: behind the card an ESSENTIAL draw links now (hidden, as OFF does), so frame 0 is whole and the card drops at once
   if(m==='soft'||m==='prime'){pendingHit=S;throw PENDING;}// warm draws, feeds, the frames behind the loading card: never wait, never block
   if(standIn(S)){pendingHit=S;throw PENDING;}// drawn with the stand-in meanwhile: no timeout needed (it is on screen)
   if(S.firstSkip>=0&&t-S.lastSkip<=EPISODE_GAP_MS&&t-S.firstSkip>=(ess2&&m==='frame'&&(!essentialDraw(cObj,cCam,cScene,cGeo,cMat)||lastBySize||softEssential(cObj))?SOFT_WAIT_MS:MAX_WAIT_MS)){finish(S,t);noteBlock(S,'timeout');return;}
@@ -318,7 +323,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
    if(m==='soft'){stats.softSkips++;return;}// a warm / feed draw: nothing on screen depends on it
    if(m==='prime')stats.primeSkips++;else stats.skippedDraws++;
    frameMisses++;
-   if(m==='prime'&&essentialDraw(object,camera,scene,geometry,material)&&!(ess2&&primeSoft(object)))frameEss++;
+   if(m==='prime'&&needed(object,camera,scene,geometry,material))frameEss++;
    if(S&&log&&scene!==null){const ss=screenShare(object,camera,geometry);if(ss&&(S.maxFrac===undefined||ss[0]>S.maxFrac)){S.maxFrac=ss[0];S.obj=object&&object.name||material&&material.name||'';}if(ss&&(S.minDist===undefined||ss[1]<S.minDist))S.minDist=ss[1];}
    if(S&&S.firstSkip>=0&&t-S.lastSkip>EPISODE_GAP_MS)S.firstSkip=t;// a new episode (the object was out of view meanwhile)
    if(S)S.lastSkip=t;
