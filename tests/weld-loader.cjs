@@ -39,18 +39,42 @@ t('synthetic: segments apart, keep ranges, index width',()=>{const Wd=loadWeld()
  const small={...c,count:n,attributes:{position:{array:pos,type:'f32',itemSize:3,normalized:false}},index:{array:Uint32Array.from({length:n},(_,i)=>i),type:'u32'},w:Int32Array.from({length:n},(_,i)=>i%3)};
  const sw=Wd.weldWith(small,new Int32Array(0),new Int32Array(0));assert.equal(sw.chunk.index.type,'u16');assert.ok(sw.chunk.index.array instanceof Uint16Array);assert.equal(sw.f.W,3);
 });
-t('switch registered default OFF',()=>{const S=loadTs('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>false}});
+t('welding defaults on and honours both off switches',()=>{const S=loadTs('lib/lagSwitches.ts',{'./graphics/pxClass':{strongIphonePage:()=>false,xsClassPage:()=>false}});
  /* REL-8: ON by default */assert.ok(!S.LAG_DEFAULT_OFF.includes('weld'));assert.equal(S.lagOn('weld',''),true);assert.equal(S.lagOn('weld','?lag_weld=0'),false);assert.equal(S.lagOn('weld','?lag_weld=1'),true);assert.equal(S.lagOn('weld','?lag_weld=1&lag=0'),false);});
 t('first-load hooks are inert while off (packWeld empty)',()=>{assert.deepEqual(Object.keys(L.packWeld),[]);
  const src=fs.readFileSync(path.join(base,'lib/town/prebuiltData.ts'),'utf8');assert.match(src,/function weldRun<R>\(q:R,ref:unknown\):R\{packWeld\.r\?\.\(/);
  assert.match(fs.readFileSync(path.join(base,'lib/town/islandPacksThree.ts'),'utf8'),/if\(c\.w\)c=packWeld\.f!\(c,m\);/);
  assert.match(fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8'),/const g=chunkToGeometry\(c,s\.meta\),old=s\.mesh\.geometry;/);});
 
+t('a capsule machine can use the same vertices for a prop reaction and its hide/show swap',()=>{
+ const W=loadWeld(),ref={c:'machine'},meta={pieces:{starts:[0,4]}};
+ const c={key:ref.c,count:8,w:Int32Array.from([0,1,2,0,0,1,1,2]),attributes:{position:{array:new Float32Array(9),itemSize:3}}};
+ const run=()=>({start:4,count:4}),prop=run(),swap=run(),want={start:3,count:3};
+ DATA={};W.installPackWeld();
+ W.register(prop,ref);W.register(swap,ref);W.finishChunk(c,meta);
+ assert.deepEqual(prop,want);assert.deepEqual(swap,want);
+ // A refill after prebuiltDone still needs both registrations. Registering the same object twice
+ // must never reinterpret an already welded range as an expanded one.
+ DATA=null;W.register(prop,ref);
+ W.finishChunk(c,{...meta,neon:true});assert.deepEqual(prop,run());assert.deepEqual(swap,run());
+ W.finishChunk(c,meta);assert.deepEqual(prop,want);assert.deepEqual(swap,want);
+ const late=run();W.register(late,ref);assert.deepEqual(late,want);
+ DATA={};const next=run();W.register(next,ref);assert.deepEqual(next,run());
+ W.finishChunk(c,meta);assert.deepEqual(next,want);
+ W.finishChunk(c,{...meta,neon:true});assert.deepEqual(next,run());
+ for(const old of [prop,swap,late])assert.deepEqual(old,want,'the previous island must no longer be updated');
+ L.packWeld.release();DATA=null;
+ W.finishChunk(c,meta);assert.deepEqual(next,run(),'a discarded warm island keeps no registrations');
+ assert.equal(W.weldStats.runMiss,0);
+ DATA=null;
+});
+
 // ---- real bakes ---------------------------------------------------------------------------------------------------------------------
-const SRC=path.resolve(arg('src',path.join(base,'../camp0-wt')));
+const SRC=path.resolve(arg('src',fs.existsSync(path.join(base,'public/island/current.json'))?base:path.join(base,'../camp0-wt')));
 const rd=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return b;};
-const BAKES={comic:'comic-4c16d2b515',s2:'comics2-e16988cc6c'},want=arg('bake','comic,s2').split(','),maxPacks=+arg('packs','0');
-if(!fs.existsSync(path.join(SRC,'public/island'))){console.log('SKIP real bakes: no',path.join(SRC,'public/island'),'(--src=<worktree whose prebuild ran>)');}
+const current=suffix=>{const f=path.join(SRC,'public/island/current'+suffix+'.json');return fs.existsSync(f)?JSON.parse(rd(f)).comic:null;};
+const BAKES={comic:current(''),s2:current('-s2')},want=arg('bake',BAKES.s2?'comic,s2':'comic').split(','),maxPacks=+arg('packs','0');
+if(!BAKES.comic&&!arg('bake','')){console.log('SKIP real bakes: no',path.join(SRC,'public/island'),'(--src=<worktree whose prebuild ran>)');}
 else for(const which of want){const id=BAKES[which]??which,dir=path.join(SRC,'public/island',id,'packs');
  const man=JSON.parse(rd(dir+'/manifest.json')),cm=JSON.parse(rd(dir+'/chunks-meta.json')),gd=JSON.parse(rd(dir+'/gameplay.json'));
  const meta=new Map(cm.chunks.map(c=>[c.key,c]));DATA=gd;SLOTS=new Map();
@@ -58,6 +82,39 @@ else for(const which of want){const id=BAKES[which]??which,dir=path.join(SRC,'pu
  // run objects as prebuiltData makes them: half registered before any weld, half after (both orders happen on the device)
  const runRows=[];for(const sp of gd.propSpecs){const parts=sp.parts||[],tot=parts.reduce((a,p)=>a+p.n,0);for(const p of parts)if(p.r&&p.r.c)runRows.push({key:p.r.c,s:p.s,n:p.n,big:tot>MAXV||sp.kind==='stall',kind:'prop:'+sp.kind});}
  for(const [gid,rs] of gd.gashapon)for(const r of rs)if(r.r&&r.r.c)runRows.push({key:r.r.c,s:r.s,n:r.n,big:false,kind:'gashapon:'+gid});
+ // Reproduce the real load order as well as the alternating registrations below. A
+ // machine can be far from spawn when both its prop and its hide/show swap are created.
+ if(!maxPacks&&man.arrival?.spawn)t(which+': capsule machine ranges agree after the remaining packs arrive',()=>{
+  const W=loadWeld(),near=new Set(man.arrival.spawn.packs),keys=new Set(),parts=new Map(),pairs=[];
+  const key=r=>[r.key,r.s,r.n].join('|');
+  for(const r of runRows)if(r.kind==='prop:gashapon')parts.set(key(r),r);
+  for(const r of runRows)if(r.kind.startsWith('gashapon:')){
+   const prop=parts.get(key(r));assert(prop,r.kind+' has no matching prop');
+   keys.add(r.key);pairs.push({prop,swap:r});
+  }
+  assert(pairs.length>0);
+  const fill=first=>{
+   for(const p of man.packs)if(near.has(p.id)===first&&p.chunks.some(k=>keys.has(k))){
+    const b=rd(path.join(SRC,'public',p.file));
+    for(const c of L.decodePack(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),p.id))
+     if(c.w&&keys.has(c.key))W.finishChunk(c,meta.get(c.key));
+   }
+  };
+  const registered=new Map();
+  try{
+   fill(true);
+   for(const r of runRows)if(keys.has(r.key)){
+    const run={start:r.s,count:r.n};W.register(run,{c:r.key});registered.set(r,run);
+   }
+   DATA=null; // prebuiltDone frees the gameplay file before phase two
+   fill(false);
+   const bad=pairs.filter(({prop,swap})=>{const a=registered.get(prop),b=registered.get(swap);return a.start!==b.start||a.count!==b.count;});
+   assert.deepEqual(bad.map(x=>x.swap.kind),[],'stale machine ranges: '+bad.length);
+   assert.equal(W.weldStats.runMiss,0);
+   assert(pairs.some(({prop})=>registered.get(prop).count<prop.n),'test must include a compacted prop');
+   console.log('     matching prop and swap ranges:',pairs.length);
+  }finally{DATA=gd;}
+ });
  const runObj=runRows.map(r=>({attribute:null,start:r.s,count:r.n}));runObj.forEach((o,i)=>{if(i%2===0)Wd.register(o,{c:runRows[i].key});});
  const rowsOf=new Map();runRows.forEach((r,i)=>{(rowsOf.get(r.key)||rowsOf.set(r.key,[]).get(r.key)).push(i);});
  const tot={chunks:0,remapped:0,welded:0,vIn:0,vOut:0,aIn:0,aOut:0,iIn:0,iOut:0,u32In:0,u32Out:0,msOld:0,msNew:0,msFinish:0,packs:0,runs:0,keepRunsSame:0,neon:0,shadowExp:0};

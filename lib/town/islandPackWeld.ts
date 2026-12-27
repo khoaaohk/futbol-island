@@ -31,7 +31,8 @@ type KeyPlan={bounds:number[];keep:number[]};
 /** Diagnostics + tests: chunks welded / expanded, vertices before -> after, bytes of the welded attributes + index, ms spent. */
 export const weldStats={welded:0,expanded:0,vertsIn:0,vertsOut:0,bytesIn:0,bytesOut:0,idxIn:0,idxOut:0,ms:0,runsMoved:0,runMiss:0,late:false};
 
-let planData:unknown=null,plans=new Map<string,KeyPlan>();
+let planData=new WeakSet<object>();
+const plans=new Map<string,KeyPlan>();
 /** One weld's boundary table: welded position of each cut (fv[i] at cuts[i]), 0 at 0, W at n. */
 export type Moved={cuts:Int32Array;fv:Int32Array;n:number;W:number};
 /** chunk key -> its last weld's boundary table */
@@ -46,8 +47,10 @@ const chunkRef=(ref:unknown):string|null=>ref&&typeof ref==='object'&&typeof (re
  *  object is dropped by prebuiltDone while area-load phase 2 still fills chunks). */
 function dataPlans():Map<string,KeyPlan>{
  const d=prebuiltWorldData() as {propSpecs?:{kind?:unknown;parts?:DataRun[]}[];gashapon?:[string,DataRun[]][]}|null;
- if(!d||d===planData)return plans;
- planData=d;plans=new Map();
+ if(!d||planData.has(d))return plans;
+ // A new bake replaces the whole registration set. A null data pointer after prebuiltDone
+ // is different: distant chunks can still be filled. Keep the plans without pinning the bake.
+ releaseWeld();planData.add(d);
  const add=(k:string,s:number,n:number,keep:boolean)=>{let p=plans.get(k);if(!p)plans.set(k,p={bounds:[],keep:[]});p.bounds.push(s,s+n);if(keep)p.keep.push(s,s+n);};
  for(const sp of d.propSpecs??[]){const parts=sp.parts;if(!Array.isArray(parts))continue;
   const keep=parts.reduce((a,p)=>a+p.n,0)>MAX_PROP_VERTICES||sp.kind==='stall';
@@ -60,20 +63,26 @@ export function posOf(f:Moved,x:number):number|undefined{
  if(x===0)return 0;if(x===f.n)return f.W;let lo=0,hi=f.cuts.length-1;
  while(lo<=hi){const mid=(lo+hi)>>1,v=f.cuts[mid];if(v===x)return f.fv[mid];if(v<x)lo=mid+1;else hi=mid-1;}
  return undefined;}
+function releaseWeld(){
+ runsOf.clear();moved.clear();plans.clear();planData=new WeakSet();
+}
+function moveRun(run:Run,s:number,n:number,f:Moved|undefined){
+ if(!f){run.start=s;run.count=n;return;}
+ const a=posOf(f,s),b=posOf(f,s+n);if(a===undefined||b===undefined){weldStats.runMiss++;return;}
+ run.start=a;run.count=b-a;weldStats.runsMoved++;
+}
 function moveRuns(key:string){
  const list=runsOf.get(key);if(!list)return;const f=moved.get(key);
- for(const [run,[s,n]] of list){
-  if(!f){run.start=s;run.count=n;continue;}
-  const a=posOf(f,s),b=posOf(f,s+n);if(a===undefined||b===undefined){weldStats.runMiss++;continue;}
-  run.start=a;run.count=b-a;weldStats.runsMoved++;}
+ for(const [run,[s,n]] of list)moveRun(run,s,n,f);
 }
-/** prebuiltData weldRun: one vertex run of the baked data (a prop part or a gashapon run) on the chunk `ref` names. */
+/** A prop reaction and a machine's hide/show swap can own the same expanded range.
+ * Keep both objects in sync on every refill. A late registration needs only its own remap. */
 export function register(run:Run,ref:unknown){
- const key=chunkRef(ref);if(!key)return;let list=runsOf.get(key);if(!list)runsOf.set(key,list=new Map());
- // a rebuilt world (island return) hands new run objects for the same ranges: the old world's go
- for(const [old,[s,n]] of list)if(s===run.start&&n===run.count&&old!==run)list.delete(old);
+ const key=chunkRef(ref);if(!key)return;dataPlans();
+ let list=runsOf.get(key);if(!list)runsOf.set(key,list=new Map());
+ if(list.has(run))return;
  list.set(run,[run.start,run.count]);
- if(moved.has(key))moveRuns(key);
+ const f=moved.get(key);if(f)moveRun(run,run.start,run.count,f);
 }
 
 /** Today's expansion (islandPacks.ts expandRemap), the index untouched. Touches no run (a reader's own copy, e.g. the lazy backdrop). */
@@ -143,5 +152,5 @@ export function finishChunk(c:PackChunk,m?:unknown):PackChunk{
 export function installPackWeld(){
  if(packWeld.on)return;
  try{late=prebuiltChunkMap().size>0;}catch{late=true;}weldStats.late=late;
- packWeld.f=finishChunk;packWeld.r=register;packWeld.on=true;
+ packWeld.f=finishChunk;packWeld.r=register;packWeld.release=releaseWeld;packWeld.on=true;
 }

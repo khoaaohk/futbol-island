@@ -45,7 +45,7 @@ export type PackChunk={key:string;packId:string;count:number;attributes:Record<s
  /** WELD-1 (lag_weld): the remap of a chunk left unexpanded (attributes = its stored vertices); chunkToGeometry finishes it */w?:Int32Array|null|false};
 /** WELD-1 (lag_weld, DARK; _recovery-nov20/WELD-1.md): islandPackWeld.ts sets `on` (a remapped chunk is then left unexpanded), `f`
  *  (finish one: weld or expand) and `r` (prebuiltData hands it each prop / gashapon vertex run to re-point). Empty = today. */
-export const packWeld:{on?:boolean;f?:(c:PackChunk,meta?:unknown)=>PackChunk;r?:(run:{start:number;count:number},ref:unknown)=>void;/** lag_vfmt (islandPackSmall.ts): decodes a normal / colour section straight to its compact form (null = decode as floats); u undoes it for a reader of floats */v?:(u8:Uint8Array,start:number,name:string,a:SmallSection,id:string)=>ChunkAttribute|null;u?:(c:PackChunk)=>PackChunk}={};
+export const packWeld:{on?:boolean;release?:()=>void;f?:(c:PackChunk,meta?:unknown)=>PackChunk;r?:(run:{start:number;count:number},ref:unknown)=>void;/** lag_vfmt (islandPackSmall.ts): decodes a normal / colour section straight to its compact form (null = decode as floats); u undoes it for a reader of floats */v?:(u8:Uint8Array,start:number,name:string,a:SmallSection,id:string)=>ChunkAttribute|null;u?:(c:PackChunk)=>PackChunk}={};
 export type SmallSection={s:number;o:number;l:number;q:AttrCodec};
 export type Pack={id:string;bytes:number;raw:number;chunks:PackChunk[];/** area-load pool: call once nothing views the decode buffer any more */done?:()=>void};
 export type FetchLike=(url:string,init?:RequestInit)=>Promise<Response>;

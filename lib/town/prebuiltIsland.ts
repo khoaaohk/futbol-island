@@ -3,7 +3,7 @@ import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packP
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,prebuiltSlowWhy,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {lagOn} from '../lagSwitches';import {updateWatch} from '../buildUpdate';import {machineTris} from './machineTris';
-import {packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
+import {packWeld,packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,startAreaPhase2,CALM_MS,areaPolicy,areaViewer,areaStats,packDistance,KEEP_R,FILL_R,type AreaSlotApi} from './areaResidency';/* stadium-fix1: not from './areaPacks' (keeps it concatenated into areaResidency) */
 import {chunkToGeometry} from './islandPacksThree';
 import {snapWanted,startSnapLoad} from './snapLoad';import {dlOn,dlAfterCritical,dlMark} from './dlArea';
@@ -432,7 +432,7 @@ export function takePrebuiltShadows(){const s=shadowB;shadowB=null;return s;}
  *  next build on this page use the packs again (they are cached) instead of a device build. Not while a stream still fills its slots. */
 export function prebuiltReleaseWarm(){
  shadowB=null;slotByKey=null;machineBoxes.length=0;renderer=null;
- if(streaming)return;slots=[];meta=[];data=null;streamDone=null;if(phase==='done'){phase=null;why='';}
+ if(streaming)return;packWeld.release?.();slots=[];meta=[];data=null;streamDone=null;if(phase==='done'){phase=null;why='';}
 }
 /** End of the build: drop this module's references (the meshes stay in the scene). */
 export function prebuiltDone(){
