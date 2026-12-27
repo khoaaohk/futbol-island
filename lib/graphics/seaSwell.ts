@@ -17,10 +17,12 @@ export const SWELL={/** metres at the highest crest */height:1.45,/** a crest st
  /** So far round a swimmer (m) the water is a plane with the swimmer's own height and the wave's slope (a level disc of 9 m was a round table with a rim, Dec 26 2026), and never lower than `keep` m
   *  (or than the swimmer): next to the lens the lifted sheet and the see-through flat one do not meet in a line. */you:7,keep:.14,calm:9} as const;
 const f1=(v:number)=>v.toFixed(3),CALM=SWELL.calm;
+/** Where the waves stand, for what lies under them (seaCreaturesKit.ts: a body behind a crest sinks softly into it). The grid's own numbers from the moment it is made. */
+export const SWELL_SEEN={uSwAt:{value:new T.Vector4()},uSwCalm:{value:Array.from({length:CALM},()=>new T.Vector4())},uSwYou:{value:new T.Vector4()},uSwTip:{value:new T.Vector4()}};
 /** The light knows the real wave (Dec 24 2026, the owner swimming: "needs better surface reflections to tell which wave, this feels flat"): the sheet rose and fell, but light and mirror came from the picture's
  *  small slopes alone. Slope and height of the lifted sheet, worked out at the corners (three heights each), go to the ocean's own light; only this grid's pixels pay for it (a handful of sums, no read). */
 const LIGHT_AT=',sfR=(r1.xy-.5)*rk;',LIGHT='sfW+=vSwS.xy*1.25;sfH+=vSwS.z*.34;';
-const HEAD=(coords:string)=>/* glsl */`uniform sampler2D uSwPic,uSwIsle;uniform vec4 uSwAt,uSwIsleBox,uSwDeck,uSwYou,uSwTip,uSwCalm[${CALM}];
+export const HEAD=(coords:string)=>/* glsl */`uniform sampler2D uSwPic,uSwIsle;uniform vec4 uSwAt,uSwIsleBox,uSwDeck,uSwYou,uSwTip,uSwCalm[${CALM}];
 vec2 swellAt(vec2 p){float t=uWaterTime;vec4 A;${coords.replace('vSeaA=','A=')}
  float wp=sin(p.x*.024+1.6*sin(p.y*.019-p.x*.008)+t*.015);vec2 q=p*.11;float n=.5+.5*sin(q.x+1.7*sin(q.y*.8))*sin(q.y*1.2+1.7*sin(q.x*.7));
  vec2 iu=(p-uSwIsleBox.xy)/uSwIsleBox.zw;float inside=smoothstep(0.,.03,min(min(iu.x,iu.y),min(1.-iu.x,1.-iu.y))),d=mix(60.,texture2D(uSwIsle,clamp(iu,0.,1.)).r,inside);
@@ -56,6 +58,7 @@ export function createSeaSwell(src:SwellSource){
  const nums=[...src.coords.matchAll(/mat2\(([^)]*)\)\*p-vec2\(0\.,fract\(t\*([\d.]+)\)\)/g)].map(m=>[...m[1].split(',').map(Number),+m[2]]);
  /** metres offshore as the program reads them: 60 off the island's map, blended in over its edge */
  const off=(x:number,z:number)=>{const B=W.uIsleBox.value as T.Vector4,u=(x-B.x)/B.z,v=(z-B.y)/B.w,k=step(0,.03,Math.min(u,v,1-u,1-v));return k<=0?60:60*(1-k)+src.distance(x,z)*k;};
+ SWELL_SEEN.uSwAt.value=at;SWELL_SEEN.uSwCalm.value=calm;SWELL_SEEN.uSwYou.value=you;SWELL_SEEN.uSwTip.value=tip;
  let youX=1e9,youZ=1e9,youAt=-1e9;
  /** The height of the drawn water over the flat sea (m) at xz; 0 where there is no swell. */
  const height=(x:number,z:number)=>{if(at.w<=0)return 0;let e=step(half,half*.62,Math.max(Math.abs(x-at.x),Math.abs(z-at.y)))*step(SWELL.shore[0],SWELL.shore[1],off(x,z))*at.w;if(e<=0)return 0;
@@ -63,13 +66,14 @@ export function createSeaSwell(src:SwellSource){
   const t=W.uWaterTime.value as number,wp=Math.sin(x*.024+1.6*Math.sin(z*.019-x*.008)+t*.015),qx=x*.11,qz=z*.11,k=.5+.5*Math.sin(qx+1.7*Math.sin(qz*.8))*Math.sin(qz*1.2+1.7*Math.sin(qx*.7)),r=t*nums[0][4],q=t*nums[1][4],[A,B]=nums;
   const a=pic(A[0]*x+A[2]*z+k*.10+wp*.05,A[1]*x+A[3]*z-(r-Math.floor(r))+k*.06),b=pic(B[0]*x+B[2]*z+.37+wp*.04,B[1]*x+B[3]*z-(q-Math.floor(q))+k*.09);
   return Math.max((a-SWELL.from)*1.15+(b-.4)*.42,0)*(.35+.65*(.25+.75*step(-.75,.75,wp)))*SWELL.height*e;};
- // calm water round what floats there and does not ride: moored boats, whales and rays near the surface [x, z, swell again from here on, none up to here]; and over a dive spot's whole window: the lifted sheet is
+ // calm water round what floats there and does not ride: moored boats and every animal near the surface (Dec 26 2026: the swimming rays, the sharks since body and fins are one, fish and jellies had none: the lifted sheet cut slices out of them) [x, z, swell again from here on, none up to here]; and over a dive spot's whole window: the lifted sheet is
  // closed, the flat one beside it shows the sea floor, so where the two met a hard-edged triangle lay on the water (Dec 26 2026), and six of the seven spots had their floor covered up
  type Still=[number,number,number,number];const still:Still[]=[...BOAT_AFLOATS.map(b=>[(b.x0+b.x1)/2,(b.z0+b.z1)/2,30,10.5] as Still),...DIVE_SPOTS.map(s=>[s.x,s.z,s.radius*DIVE_BLOB_MAX*1.1+24,s.radius*DIVE_BLOB_MAX*1.1] as Still)];
  let first=0,big:T.Object3D[]|null=null,next=0,found=0,was=performance.now();const v=new T.Vector3(),pick:[number,number,number,number,number][]=[];
- const quiet=(x:number,z:number,now:number)=>{if(!big||found===1&&now>first+2e4){found++;first=first||now;big=[];let top:T.Object3D=ocean;while(top.parent)top=top.parent;top.traverse(o=>{if((o as T.Mesh).isMesh&&/whale|humpback|^open-sea-|manta-surf|shark-fin|coin-buoy/.test(o.name)&&!/shadow/.test(o.name))big!.push(o);});}
-  pick.length=0;for(const [a,b,r,q] of still)pick.push([a,b,r,q,Math.hypot(a-x,b-z)-r]);for(const o of big)if(o.visible){const I=o as T.InstancedMesh;if(I.isInstancedMesh){const a=I.instanceMatrix.array;for(let i=0;i<I.count&&i<12;i++)pick.push([a[i*16+12],a[i*16+14],9,3.2,Math.hypot(a[i*16+12]-x,a[i*16+14]-z)-9]);continue;}v.setFromMatrixPosition(o.matrixWorld);pick.push([v.x,v.z,22,7.7,Math.hypot(v.x-x,v.z-z)-22]);}
-  /* by its rim, not its middle: one came in after the grid had reached it */pick.sort((a,b)=>a[4]-b[4]);for(let i=0;i<CALM;i++){const c=pick[i];if(c&&c[4]<half*1.9)calm[i].set(c[0],c[1],c[2],c[3]);else calm[i].set(0,0,0,0);}};
+ const near=(x:number,z:number,a:number,b:number,r:number,q:number,deep=false)=>{/* the far ones make no row at all (thirty times a second) */const d=Math.hypot(a-x,b-z)-r;if(d<half*1.9&&(!deep||off(a,b)>SWELL.shore[0]-r))pick.push([a,b,r,q,d]);};
+ const quiet=(x:number,z:number,now:number)=>{if(!big||found===1&&now>first+2e4){found++;first=first||now;big=[];let top:T.Object3D=ocean;while(top.parent)top=top.parent;top.traverse(o=>{if((o as T.Mesh).isMesh&&/whale|humpback|^open-sea-|manta-s|shark-bod|zone-life|coin-buoy/.test(o.name)&&!/bed-shadow|-blow/.test(o.name))big!.push(o);});}
+  pick.length=0;for(const [a,b,r,q] of still)near(x,z,a,b,r,q);for(const o of big)if(o.visible){const I=o as T.InstancedMesh;if(I.isInstancedMesh){/* not where no swell can reach it; a line of fish shares: every fifth */const a=I.instanceMatrix.array;for(let i=0,k=/fish/.test(o.name)?5:1;i<I.count&&i<14;i+=k)if(a[i*16+15]&&a[i*16]!==0)near(x,z,a[i*16+12],a[i*16+14],9,3.2,true);continue;}v.setFromMatrixPosition(o.matrixWorld);near(x,z,v.x,v.z,22,7.7);}
+  /* by its rim, not its middle: one came in after the grid had reached it */pick.sort((a,b)=>a[4]-b[4]);for(let i=0;i<CALM;i++){const c=pick[i];if(c)calm[i].set(c[0],c[1],c[2],c[3]);else calm[i].set(0,0,0,0);}};
  mesh.onBeforeRender=(_r,_s,cam)=>{const e=cam.matrixWorld.elements,now=performance.now(),l=Math.hypot(e[8],e[10])||1,up=e[13]+.43,x=Math.round((e[12]-e[8]/l*half*.55)/cell)*cell,z=Math.round((e[14]-e[10]/l*half*.55)/cell)*cell;
   const on=(W.uWaterDetail.value as number)>.5&&(W.uSunGlitter?.value as number??1)>0&&up>0?Math.min(1,Math.max(0,1.5-up/30)):0,dt=Math.min((now-was)/1000,.1);was=now;
   at.set(x,z,half,on>at.w?Math.min(on,at.w+dt*.5):Math.max(on,at.w-dt*.8));if(up<=.02)at.w=0;mesh.matrix.makeTranslation(x,-.43,z);mesh.matrixWorld.copy(mesh.matrix);mesh.matrixWorldNeedsUpdate=false;

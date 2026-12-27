@@ -43,7 +43,7 @@ export function createZoneLife(scene:T.Scene,options:{phone?:boolean}={}){
  const turtleCtl={value:new T.Vector2(1,0)};
  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.FrontSide});
  const comic=comicSea();
- /* sea_surf: the detailed animals' water over them (seaCreaturesKit.ts waterFor) */let kit:CreatureKit|null=null;withCreatures(k=>{if(k){kit=k;material.needsUpdate=true;}});
+ /* sea_surf: the detailed animals' water over them (seaCreaturesKit.ts waterFor) */let kit:CreatureKit|null=null;withCreatures(k=>{if(k){kit=k;k.seaBlend(material).needsUpdate=true;}});
  material.onBeforeCompile=shader=>{patchSeaVeil(shader,time,comic?{vertexHead:'attribute float aCsWag;varying float vCsWag;',fragmentHead:'varying float vCsWag;',colorBody:COMIC_ZONE_FRAG}:{});patchSeaTurtle(shader,time,turtleCtl);
   // Comic look (comicSeaLife.ts): the fish wag their tails, the jellies pulse, each out of phase; after the turtle's pose.
   if(comic)shader.vertexShader=shader.vertexShader.replace('transformed=stP;','transformed=stP;\n'+COMIC_ZONE_VERTEX);kit?.waterFor(shader);};
@@ -74,7 +74,7 @@ export function createZoneLife(scene:T.Scene,options:{phone?:boolean}={}){
   const yaw=Math.atan2(Math.cos(pt.yaw),-Math.sin(pt.yaw));// the shapes face -X; loopPoint's yaw is atan2(dx, dz)
   let x=pt.x,z=pt.z,y=SEA_LEVEL-look.depth,pitch=0,s=look.size,sy=s;
   if(kind==='fish'){const side=(k%2?1:-1)*(.35+.25*(k%3));x+=Math.cos(pt.yaw)*side;z-=Math.sin(pt.yaw)*side;y-=.12*(k%3);euler.set(0,yaw+.18*Math.sin(clockT*3+k),0);}
-  else if(kind==="turtle"){const lift=breathLift(clockT,hash(k+loop.id.length)*BREATH.period);y+=lift*(look.depth+.06);pitch=-.2*lift;euler.set(0,yaw,pitch);}
+  else if(kind==="turtle"){const lift=breathLift(clockT,hash(k+loop.id.length)*BREATH.period);y+=lift*(look.depth-.1);/* its head and the top of its shell are out: higher, and it stood on the sea */pitch=-.2*lift;euler.set(0,yaw,pitch);}
   else{const pulse=Math.sin(clockT*1.6+k*2.1);y+=.08*pulse;sy=s*(1+.1*pulse);euler.set(0,k*1.3,0);}
   pos.set(x,y,z);quat.setFromEuler(euler);scl.set(s,sy,s);mat.compose(pos,quat,scl);mesh.setMatrixAt(used[kind]++,mat);
  }

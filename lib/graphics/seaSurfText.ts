@@ -3,7 +3,7 @@ import * as T from 'three';
 import {FOAM_M,ISLAND_SEA_UNIFORMS,ISLAND_SEA_TONE,ROLL} from './islandSea';
 import {SEA_SURF} from './seaSurf';
 import {conductor,TURN_MS} from '../conductor';
-import {createSeaSwell} from './seaSwell';
+import {createSeaSwell} from './seaSwell';export {HEAD as swellHead,SWELL_SEEN} from './seaSwell';
 import {CREST_LAG,LACE_M,createSeaCrest,type CrestSource} from './seaCrest';
 import {WATER_UNIFORMS} from './waterSurface';
 import {easeSandTone,GRASS_DAY,GRASS_NIGHT,GRASS_SUNSET} from './groundTint';
