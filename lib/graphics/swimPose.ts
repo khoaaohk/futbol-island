@@ -48,7 +48,7 @@ export type SwimJoints={pelvis:T.Group;torso:T.Group;head:T.Group;legs:{hip:T.Gr
 /** The water line above the rig root while swimming (= waterDepth.ts SWIM_ROOT_DEPTH; tests pin them equal). */
 export const WATER_LINE=1.0;
 /** How fast a new swim shape blends in (per second: ~.25 s to 90 %), and the fade-out when swimming ends. */
-export const SWIM_SETTLE=9,SWIM_FADE=.2;
+export const SWIM_SETTLE=9,/** with less motion */SWIM_SETTLE_CALM=14,SWIM_FADE=.2;
 /** Treading water (user, Oct 15 2026: "wade in the water more with the arm movements"): one sculling cycle in seconds; with
  *  reduced motion the sculling runs at TREAD_REDUCED of that speed and nothing else moves. */
 export const TREAD_CYCLE=1.1,TREAD_REDUCED=.55;
@@ -180,7 +180,7 @@ export function createSwimPoser(j:SwimJoints){
    const want=swim&&swim.w>0?Math.min(1,swim.w):0;
    if(want>0){
     if(!active){capture();active=true;}
-    const k=reduced?1:1-Math.exp(-dt*SWIM_SETTLE);
+    const k=1-Math.exp(-dt*(reduced?SWIM_SETTLE_CALM:SWIM_SETTLE));/* less motion: no bob, no roll, but a body that changes its pose in one picture is a jump (Dec 27 2026: at the press on Dive it stood up out of the water) */
     // The sculling clock is the poser's own (the water state's clock stands still with reduced motion; the sculling does not).
     tread=(tread+dt*TAU/TREAD_CYCLE*(reduced?TREAD_REDUCED:1))%TAU;
     roll+=((reduced?0:Math.max(-.35,Math.min(.35,-turn*.18)))-roll)*k;

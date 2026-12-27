@@ -1,5 +1,6 @@
 /** Our bean as a diver: the island's own rig and swim poses, plus mask, snorkel and fins made here. Loaded as its own part: on the island the
  *  rig is already there. */
+import {plungeAt,type Plunge} from './plunge';
 import * as T from 'three';
 import {createPlayer} from '../graphics/player';
 import {beanBodyDims} from '../graphics/beanSkin';
@@ -58,13 +59,14 @@ export function* diverSteps(who?:Who){
  let idle:IdlePose|null=null,mate:{x:number;y:number;z:number}|null=null;const aim={arm:0,x:0,z:0,look:0,k:1},onMe=new T.Vector3(),over=[new T.Vector3(),new T.Vector3()],mid=new T.Vector3(),dir=new T.Vector3(),pelvis=joint('player-pelvis'),torso=joint('armor-torso');
  const lay=(p:number,s:SwimState)=>{const [L,R]=over;arms[0].hand.getWorldPosition(L);arms[1].hand.getWorldPosition(R);head.localToWorld(mid.set(0,.065,0));dir.set(0,0,1).transformDirection(head.matrixWorld);/* along both arms, and between them down in front of the chest */const q=1-p,w=16*p*p*q*q;onMe.copy(L).multiplyScalar(q*(q-p)).addScaledVector(mid,4*p*q).addScaledVector(R,p*(p-q)).addScaledVector(dir,.53*w);onMe.x-=s.x;onMe.y+=.30-.34*w-s.y;onMe.z-=s.z;};
  /** Upright, treading water: the shape of swimPose.ts 'tread', but it comes as softly as you ask (k), and slower: the water carries you. */
+ const DEG=Math.PI/180,PL:Plunge={tip:0,leg:0,knee:0,arm:0,wide:0,elbow:0,chin:0,lift:0,k:0};let /** s since you began to fold, -1 = not. */tuck=-1,/** s since you broke through the top. */bobs=-1;
  const stand=(k:number,t:number)=>{const a=t*3.9,w=Math.sin(a),c=Math.cos(a);pelvis.position.y+=(.73+.02*Math.sin(2*a)-pelvis.position.y)*k;pelvis.position.z*=1-k;bend(pelvis,-.04,0,0,k);bend(torso,-.06,-.09*w,.05*c,k);bend(head,-.32,.06*w,-.03*c,k);for(let i=0;i<2;i++){const e=i?1:-1,n=-e*w;bend(hips[i],-.55+.08*n,-.3*c,e*.42,k);bend(knees[i],1.25+.32*n,0,0,k);bend(ankles[i],.5,0,0,k);bend(arms[i].shoulder,-.35,-e*(.25+.5*n),e*(1.25+.1*Math.sin(2*a)),k);bend(arms[i].elbow,-.95-.3*n,0,0,k);}};
  const pose:SwimRigPose={w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'clean',shake:0,under:0,tilt:0,glide:0,bank:0,bob:0},motion={facing:0,swim:pose,turnSmoothing:5};
  const hips=['left-hip','right-hip'].map(joint),knees=['left-knee','right-knee'].map(joint),ankles=['left-ankle','right-ankle'].map(joint),head=chest;let phase=0,joy=0,calm=0,/** s of calm before you rest: longer after a dive. */wait=.5,rest=0,gaze=0,face:'happy'|'neutral'='neutral';
  const mouth=new T.Vector3(),MOUTH=new T.Vector3();{const d=beanBodyDims(build);MOUTH.set(.05,d.faceY-d.faceRY*.55-(d.attach.headTop.y-d.attach.chest.headTop.y),.36);}
  const show=(e:'happy'|'neutral')=>{if(e!==face){face=e;rig.setExpression(e);}};
  return{root,rig,/** Shirt and shorts: the submarine wears them too. */colours:{colour:playerOutfit(look).shirt,second:playerOutfit(look).shorts},/** The backpack: its model and where it is. */pack,packMesh,/** Where the bubbles come from (world). */mouth,face:show,
-  /** Mask and fins: 0 = still in the backpack .. 1 = on you. */gear(k:number){for(const m of worn){m.visible=k>.02;m.scale.setScalar(Math.max(.02,k));}},/** You just dived: you glide on, and only rest after a while. */dived(){wait=4.5;calm=0;},
+  /** Mask and fins: 0 = still in the backpack .. 1 = on you. */gear(k:number){for(const m of worn){m.visible=k>.02;m.scale.setScalar(Math.max(.02,k));}},/** You just dived: you glide on, and only rest after a while. `folds`: from the top of the water, seen all the way: head first, the legs after you (plunge.ts). */dived(folds=false){wait=4.5;calm=0;tuck=folds?0:-1;bobs=-1;},/** Head down, on your way under. */get folds(){return tuck>=0&&tuck<1;},/** Up through the top of the water: it carries you a hand's breadth too far, and back. */breach(){bobs=0;},
   /** A pass: one leg swings through. */
   kick(){kicked=0;},
   /** The kick is being held: you turn to where it will go, and stay turned while the ball is away (at rest you hang there with your face to the lens, and would play behind your own back). */aim(on:boolean){aims=on;},
@@ -91,6 +93,10 @@ export function* diverSteps(who?:Who){
     const low=ride.low===true;    const m=(o:T.Object3D,x:number,y:number,z:number)=>{o.rotation.x+=(x-o.rotation.x)*seat;o.rotation.y+=(y-o.rotation.y)*seat;o.rotation.z+=(z-o.rotation.z)*seat;};for(let i=0;i<2;i++){const e=i?1:-1;m(hips[i],low?-1.22:-1.35,0,e*(low?.05:.16));m(knees[i],low?.30:1.75,0,0);m(ankles[i],.2,0,0);m(arms[i].shoulder,(low?-.66:-1.02)+e*ride.wheel*(low?.12:.22),0,e*(low?-.12:.20));m(arms[i].elbow,low?-.40:-.62,0,0);if(low)fins[i].scale.setScalar(Math.max(.02,1-seat*1.6));}
     m(head,-.04-s.pitch*.25,-ride.wheel*.42+.06*Math.sin(s.time*.8),0);}else{root.scale.setScalar(1);mask.visible=true;mask.scale.setScalar(1);}
    if(s.under>.2&&!reduced&&up<.5){const k=s.under*(.45+.55*s.effort)*(1-.55*rest)*(1-.95*lie);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.17*w*k-.10)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
+   if(bobs>=0){bobs+=dt;root.position.y+=.24*Math.exp(-3.4*bobs)*Math.sin(7.6*bobs);if(bobs>1.6)bobs=-1;}
+  // head first through the top of the water: the trunk leads, the legs follow
+   if(tuck>=0){tuck+=dt;if(ride||lie>0||!plungeAt(tuck,PL))tuck=-1;else{const k=PL.k,q=PL;root.rotation.x*=1-k;root.position.y+=q.lift*k;bend(pelvis,q.tip*DEG,0,0,k);bend(torso,.10,0,0,k);bend(head,q.chin*DEG,0,0,k);
+    for(let i=0;i<2;i++){const e=i?1:-1;bend(hips[i],(q.leg-q.tip)*DEG,0,e*.07,k);bend(knees[i],q.knee*DEG,0,0,k);bend(ankles[i],.9,0,0,k);bend(arms[i].shoulder,-q.arm*DEG,0,e*q.wide*DEG,k);bend(arms[i].elbow,-q.elbow*DEG,0,0,k);}}}
    // on the manta: flat, legs long, both hands on the handles, the head up and into the turn
    if(lie>0){const m=(o:T.Object3D,x:number,y:number,z:number)=>{o.rotation.x+=(x-o.rotation.x)*lie;o.rotation.y+=(y-o.rotation.y)*lie;o.rotation.z+=(z-o.rotation.z)*lie;};for(let i=0;i<2;i++){const e=i?1:-1;m(arms[i].shoulder,-1.95,0,e*.13);m(arms[i].elbow,-.5,0,0);m(hips[i],.06,0,e*.07);m(knees[i],.05,0,0);}m(head,-.40-s.pitch*.2,gaze*.25,0);}
    if(kicked<.5){const u=kicked/.5,a=u<.35?.55*Math.sin(u/.35*1.571):.55-1.95*Math.sin(Math.min(1,(u-.35)/.3)*1.571)*(u<.65?1:Math.max(0,1-(u-.65)/.35)),q=Math.sin(Math.min(1,u*5)*1.571);hips[1].rotation.x+=(a-hips[1].rotation.x)*q;knees[1].rotation.x+=((u<.4?1.1:.1)-knees[1].rotation.x)*q;}
