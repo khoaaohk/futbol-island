@@ -111,8 +111,8 @@ function strapParts(s:BeanShape,centre:T.Vector3):Part[]{
   return parts;
 }
 
-/** Bake parts into one non-indexed geometry: base = folded positions, morph target 0 = open positions. */
-function bake(parts:Part[]){
+/** Bake parts into one non-indexed set of corners: base = folded positions, morph target 0 = open positions. */
+function bake(parts:Part[]):Baked{
   const pos:number[]=[],nor:number[]=[],mpos:number[]=[],mnor:number[]=[],roles:number[]=[],v=new T.Vector3(),nm=new T.Matrix3();
   for(const part of parts){
     const g=part.geometry.index?part.geometry.toNonIndexed():part.geometry;if(!g.attributes.normal)g.computeVertexNormals();
@@ -124,13 +124,21 @@ function bake(parts:Part[]){
     for(let i=0;i<p.count;i++)roles.push(part.role);
     if(g!==part.geometry)g.dispose();part.geometry.dispose();
   }
-  const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
-  geometry.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(roles.length*3),3));
-  geometry.morphAttributes.position=[new T.Float32BufferAttribute(mpos,3)];geometry.morphAttributes.normal=[new T.Float32BufferAttribute(mnor,3)];
-  geometry.morphTargetsRelative=false;geometry.computeBoundingSphere();geometry.computeBoundingBox();
-  return {geometry,roles:Uint8Array.from(roles)};
+  const f=(a:number[])=>Float32Array.from(a);return {pos:f(pos),nor:f(nor),mpos:f(mpos),mnor:f(mnor),roles:Uint8Array.from(roles)};
 }
+type Baked={pos:Float32Array;nor:Float32Array;mpos:Float32Array;mnor:Float32Array;roles:Uint8Array;box?:T.Box3|null;ball?:T.Sphere|null};
+/** One pack's own geometry: copies of the corners (its colours are its own; a geometry that goes takes its buffers with it). */
+function shapeOf(b:Baked):T.BufferGeometry{
+  const geometry=new T.BufferGeometry(),own=(a:Float32Array)=>new T.BufferAttribute(a.slice(),3);
+  geometry.setAttribute('position',own(b.pos));geometry.setAttribute('normal',own(b.nor));
+  geometry.setAttribute('color',new T.BufferAttribute(new Float32Array(b.roles.length*3),3));
+  geometry.morphAttributes.position=[own(b.mpos)];geometry.morphAttributes.normal=[own(b.mnor)];geometry.morphTargetsRelative=false;
+  if(!b.box){geometry.computeBoundingSphere();geometry.computeBoundingBox();b.box=geometry.boundingBox;b.ball=geometry.boundingSphere;}
+  geometry.boundingBox=b.box!.clone();geometry.boundingSphere=b.ball!.clone();return geometry;
+}
+/** The corners of the last body. The player's pack is made anew for every shop, room, portrait, dive and ride, always round the same body, 4 ms on a Mac and three times that on a phone, each time in the picture in
+ *  which the figure appears (Dec 27 2026). About 230 KB. */
+let last:{key:string;at:T.Vector3;baked:Baked}|null=null;
 
 /** Read the rig's live bean shape into `out` without allocating; false when it shows no bean body. */
 function readShape(rig:T.Object3D,out:BeanShape):boolean{
@@ -148,7 +156,7 @@ export function createBackpack(){
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.04});
   const flameMaterial=new T.MeshBasicMaterial({color:'#6fb8ff',toneMapped:false});
   const mesh=new T.Mesh(new T.BufferGeometry(),material);mesh.name='backpack-mesh';mesh.castShadow=true;mesh.receiveShadow=true;mesh.morphTargetInfluences=[0];mesh.userData.rigGear=true;root.add(mesh);
-  let roles=new Uint8Array(0);
+  let roles:Uint8Array=new Uint8Array(0);
   const sockets:Record<'sideLeft'|'sideRight'|'nozzleLeft'|'nozzleRight',T.Object3D>={sideLeft:new T.Object3D(),sideRight:new T.Object3D(),nozzleLeft:new T.Object3D(),nozzleRight:new T.Object3D()};
   for(const k of Object.keys(sockets) as (keyof typeof sockets)[]){sockets[k].name=BACKPACK_SOCKETS[k];root.add(sockets[k]);}
   sockets.sideLeft.position.set(...BACKPACK_SIDE_OFFSET.left);sockets.sideRight.position.set(...BACKPACK_SIDE_OFFSET.right);
@@ -167,12 +175,14 @@ export function createBackpack(){
   };
   const shape:BeanShape={...DEFAULT_BEAN_SHAPE},built:BeanShape={...DEFAULT_BEAN_SHAPE,H:-1};const centre=new T.Vector3();
   const rebuild=()=>{
-    Object.assign(built,shape);
-    // Centre ~44% up the shell (upper back, under the head's brim), flush on the deepest back point of its band.
-    const yC=BEAN_Y0+.44*(shape.H-BEAN_Y0),zBack=beanBackExtent(shape,yC-PACK_SIZE.h*.45,yC+PACK_SIZE.h*.45);
-    centre.set(0,yC,zBack-PACK_SIZE.d/2+.012);root.position.copy(centre);
-    const parts=[...packParts(true),...jetParts(),...strapParts(shape,centre)],next=bake(parts);
-    mesh.geometry.dispose();mesh.geometry=next.geometry;roles=next.roles;mesh.updateMorphTargets();mesh.morphTargetInfluences=[morph];paint();
+    Object.assign(built,shape);const key=[shape.H,shape.W,shape.D,shape.taper,shape.belly,shape.leanX,shape.leanZ].join();
+    if(last?.key!==key){
+      // Centre ~44% up the shell (upper back, under the head's brim), flush on the deepest back point of its band.
+      const yC=BEAN_Y0+.44*(shape.H-BEAN_Y0),zBack=beanBackExtent(shape,yC-PACK_SIZE.h*.45,yC+PACK_SIZE.h*.45),at=new T.Vector3(0,yC,zBack-PACK_SIZE.d/2+.012);
+      last={key,at,baked:bake([...packParts(true),...jetParts(),...strapParts(shape,at)])};
+    }
+    centre.copy(last!.at);root.position.copy(centre);
+    mesh.geometry.dispose();mesh.geometry=shapeOf(last!.baked);roles=last!.baked.roles;mesh.updateMorphTargets();mesh.morphTargetInfluences=[morph];paint();
   };
   let rig:T.Object3D|undefined,torso:T.Object3D|undefined,progress=0,morph=0,clock=0,shown=true;
   const ease=(t:number)=>t*t*(3-2*t);
