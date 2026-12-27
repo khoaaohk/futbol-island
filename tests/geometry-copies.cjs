@@ -44,6 +44,10 @@ const tw=seenBefore.find(r=>r[0]===twice);assert.ok(tw&&tw[1]===2&&tw[2]>0,'the 
 assert.equal(G.isFreed(a.attributes.position),true);assert.equal(G.geometryFreeStats.keptBytes,4*2000*3*4,'keptBytes: what the keep marks and the player exclusion held back (player, rig, kept geometry, kept attribute; the shared one once)');assert.equal(G.isFreed(rg.attributes.position),false);
 // bounds survive a later recompute (culling and bounds-only picks keep working)
 const r0=a.boundingSphere.radius,readsPre=G.geometryFreeStats.reads;a.computeBoundingSphere();a.computeBoundingBox();assert.equal(a.boundingSphere.radius,r0,'sphere kept');assert.ok(!a.boundingBox.isEmpty(),'box kept');
+// a shape made after the corners were given back, sharing them (Dec 27 2026: its box and sphere were NaN and three complained in the console): the bounds of the corners, its own copies of them
+{const later=new T.BufferGeometry();later.setAttribute('position',a.attributes.position);later.computeBoundingBox();later.computeBoundingSphere();
+ assert.ok(later.boundingBox.equals(a.boundingBox)&&later.boundingBox!==a.boundingBox,'a later shape on the same corners has their box');assert.ok(later.boundingSphere.equals(a.boundingSphere)&&later.boundingSphere!==a.boundingSphere,'and their sphere');
+ const m=new T.Mesh(later);m.position.x=5;m.updateMatrixWorld(true);const all=new T.Box3().expandByObject(m);assert.ok(Number.isFinite(all.min.x)&&all.min.x===a.boundingBox.min.x+5,'a box over it is a real one');}
 const reads0=G.geometryFreeStats.reads;assert.equal(reads0,readsPre,'the recompute guard did not read the freed array');
 // the trap: a read, a clone and a raycast of a freed geometry are counted, with a place; a later needsUpdate is dropped (no throw in three)
 void a.attributes.position.array;a.clone();
