@@ -16,8 +16,9 @@ import {formationImage,positionImage} from './guides';
  * small-sided standards and US Youth Soccer's playing rules for the team sizes, the same sources as lib/site/sizes.ts and
  * lib/site/rules.ts (copied from those pages, so the numbers match).
  */
+export type PickEnd={name:string;say:string;link:{path:string;name:string}};
 export type Comparison={slug:string;path:string;kind:'position'|'formation';hub:{name:string;path:string};a:string;b:string;title:string;h1:string;desc:string;
- answer:string;head:[string,string,string];rows:[string,string,string][];fit:string[];switching:string[];/** SEO batch C (Nov 25 2026): 3 questions */faq:Faq[];links:{path:string;name:string;line:string}[];images:string[]};
+ answer:string;head:[string,string,string];rows:[string,string,string][];fit:string[];switching:string[];/** Dec 27 2026: "which one are you?", five quick choices played on the page (components/site/WhichOne.tsx); each answer leans to a or b */pick?:{title:string;intro:string;qs:{q:string;a:string;b:string}[];a:PickEnd;b:PickEnd;both:PickEnd};/** SEO batch C (Nov 25 2026): 3 questions */faq:Faq[];links:{path:string;name:string;line:string}[];images:string[]};
 export const COMPARISONS_UPDATED='2026-11-15';
 const pos=(slug:string):Position=>{const p=positionBySlug(slug);if(!p)throw new Error(`comparisons: position ${slug}`);return p;};
 const form=(slug:string):Formation=>{const f=formationBySlug(slug);if(!f)throw new Error(`comparisons: formation ${slug}`);return f;};
@@ -47,8 +48,19 @@ export const COMPARISONS:readonly Comparison[]=[
   links:[{path:FB.path,name:FB.h1,line:FB.short},{path:WB.path,name:WB.h1,line:WB.short},{path:form('11v11-3-5-2').path,name:'The 3-5-2 formation',line:'The shape with two wingbacks'},{path:F433.path,name:'The 4-3-3 formation',line:'The shape with two fullbacks'},{path:POSITIONS_HUB.path,name:'All soccer positions',line:'Every position by number, 1 to 11'}],
   images:[positionImage(FB.slug),positionImage(WB.slug)]},
  {slug:'striker-vs-winger',path:`${POSITIONS_HUB.path}/striker-vs-winger`,kind:'position',hub:PH,a:ST.slug,b:WG.slug,
-  title:'Striker vs Winger: What Is the Difference in Soccer?',h1:'Striker vs winger: what is the difference?',
-  desc:'Striker vs winger in soccer: where each forward plays, the job with and without the ball, shirt numbers and which one suits you, side by side in one table.',
+  /* Dec 27 2026 (click rate): was "Striker vs Winger: What Is the Difference in Soccer?" / "Striker vs winger: what is the difference?"; Google's own
+     answer explains the difference, so the page now adds a five-question "which one are you?". Review Jan 17 2027. */
+  title:'Striker vs Winger: The Difference, and Which One Are You?',h1:'Striker vs winger: the difference, and which one are you?',
+  desc:'Striker or winger? Answer five quick questions to see which one you are, then compare the two football (soccer) positions side by side.',
+  pick:{title:'Striker or winger: which one are you?',intro:'Five quick choices, no wrong answers. Pick what sounds most like you on the field.',
+   qs:[{q:'The ball is on the other side of the field. Where do you want to be?',a:'In the middle, close to the goal',b:'Out by the sideline, with space in front of me'},
+    {q:'A defender stands in front of you. What do you do?',a:'Hold the ball with my back to goal and lay it off',b:'Run at them and try to dribble past'},
+    {q:'What makes you smile most?',a:'Scoring, even a messy tap-in',b:'A cross that a teammate scores from'},
+    {q:'Which run do you like best?',a:'A short, sharp run behind the center backs',b:'A long sprint down the side of the field'},
+    {q:'Your team loses the ball. What is your job?',a:'Press the center backs from the front',b:'Run back and help the fullback'}],
+   a:{name:'You play like a striker',say:'You like the middle, the box and the last touch. Practice quick shots, and runs that start just as the pass is played.',link:{path:ST.path,name:'What a striker does'}},
+   b:{name:'You play like a winger',say:'You like space, speed and beating a defender. Practice dribbling at pace and crossing with both feet.',link:{path:WG.path,name:'What a winger does'}},
+   both:{name:'You are a bit of both',say:'Good news: many forwards play both jobs. A winger who cuts inside to shoot is already half a striker.',link:{path:F433.path,name:'The 4-3-3, with both on the field'}}},
   answer:'Both are forwards. The striker plays in the middle, closest to the other team’s goal, and the main job is to score. A winger plays wide on the left or right, stretches the other team and makes chances from the side by dribbling, crossing or cutting inside to shoot.',
   head:['Topic',ST.name,WG.name],rows:posRows(ST,WG),
   fit:['If you love scoring, are brave in a crowded box and clever about when to run, try striker.','If you are quick, love to dribble at a defender and enjoy crossing, try winger.'],

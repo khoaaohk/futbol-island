@@ -97,6 +97,18 @@
 .cheer{margin:0;text-align:center;font:800 clamp(24px,7vw,34px)/1.1 var(--sans);color:var(--gold)}
 @media(prefers-reduced-motion:reduce){.party{animation:none}}
 a.linkBtn,a.linkBtn:visited{color:var(--paper);text-decoration:none}
+/* the goals at one scale (components/site/tools/GoalSizes.tsx, Dec 27 2026): one metre = 1em of the drawings; the goals of a row stand on one ground line */
+.goals{margin:0 0 20px;max-width:736px}
+.goalRow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:22px 20px;background:#2f7d4a;color:#fbf7ee;border-radius:var(--r-lg,24px);padding:22px 18px 18px;box-sizing:border-box}
+.goalItem{flex:0 0 auto;min-width:118px}
+/* 7.56 em (the full goal) = the panel's inside on a phone */
+.goalItem svg{display:block;height:auto;font-size:calc((100vw - 76px)/7.6)}
+@media(min-width:720px){.goalItem svg{font-size:50px}}
+.goalItem .goalWords{display:grid;gap:2px;margin:10px 0 0;line-height:1.25;color:#fbf7ee}
+.goalWords b{font-size:19px}
+.goalWords span{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.goalWords small{font-size:15px}
+.goals figcaption{margin-top:10px;font-size:15px;line-height:1.45;color:var(--ink-soft,#5b675f)}
 .fieldLayout{display:grid;gap:16px;min-width:0}
 @media(min-width:1000px){.fieldLayout{grid-template-columns:minmax(300px,380px) minmax(0,1fr);align-items:start}.fieldLayout .seg button{font-size:15px}}
 .tiles div{align-content:start}

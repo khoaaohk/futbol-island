@@ -28,9 +28,8 @@ export const FAR_UNITS=['island-townsfolk','island-street-cars','matchday-coin-h
 /** Roots skipped whole when no part of them is near the angler (matches' players and effects, groups, finds, fruit). */
 export const FAR_ROOTS=['match-futsal','match-7v7','match-9v9','match-11v11','match-beach','pier-volleyball-game','coaches-wall-practice','live-rooftop-knockout','beach-finds','summit-fruit-trees','coin-buoy-scenery','east-pier-target'];
 /** Small props spread over the whole island in one mesh (no unit to keep near), and overworld markers: never drawn behind a fishing
- *  shot. The ferry's padlock ("matchday-ferry-locked", a translucent green lock floating 9 m over the ferry, Town.tsx showFerryLock)
- *  read as a floating green shopping bag from the boats (user report Oct 15 2026). */
-export const ALWAYS_HIDDEN=['island-jobs','manhole-covers','matchday-ferry-locked','ferry-lock-particles'];
+ *  shot. */
+export const ALWAYS_HIDDEN=['island-jobs','manhole-covers'];
 
 type Entry={object:T.Object3D;x:number;z:number;r:number};
 export function createFocusMode(scene:T.Scene,renderer?:{render:(scene:T.Scene,camera:T.Camera)=>void},camera?:T.Camera){

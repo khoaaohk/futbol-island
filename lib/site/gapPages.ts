@@ -187,9 +187,10 @@ const FUTSAL:GapPage={key:'futsal-vs-soccer',path:'/learn/soccer-rules/futsal-vs
 
 /* 6. Types of dribbling ----------------------------------------------------------------------------------------------- */
 const DRIB:GapPage={key:'types-of-dribbling',path:`${T}/types-of-dribbling`,hub:{name:'Soccer terms',path:T},crumb:'Types of dribbling',rail:'Types of dribbling',
- title:'Types of Dribbling in Soccer: the 5 Kinds, for Kids',
- desc:'The types of dribbling in soccer for kids: close control, speed dribbling, shielding, turns and cuts, and feints, with pictures and when to use each one.',
- h1:'Types of dribbling in soccer: the 5 kinds and when to use them',
+ /* Dec 27 2026: the two biggest named searches are "types of dribbling (skills) in football"; was "Types of Dribbling in Soccer: the 5 Kinds, for Kids". Review Jan 17 2027. */
+ title:'5 Types of Dribbling in Football (Soccer), With Pictures',
+ desc:'The 5 types of dribbling in football (soccer): close control, speed dribbling, shielding, turns and feints. A picture of each one and when to use it.',
+ h1:'5 types of dribbling in football (soccer), and when to use them',
  answer:'Coaches usually sort dribbling into five types: close control dribbling in tight spaces, speed dribbling into open space, shielding the ball from a defender, turns and cuts to change direction, and feints that fake one way to go the other. Each one fits a different moment in a game.',
  facts:[{icon:'ball',label:'Types',value:'5',href:'#types'},{icon:'steps',label:'Best for',value:'Ages 6 to 12'},{icon:'link',label:'Moves',value:'Step-over, dummy, nutmeg',href:'#moves'},{icon:'quiz',label:'Quick quiz',value:'3 questions',href:'#quiz'}],
  blocks:[

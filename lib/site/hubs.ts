@@ -1,6 +1,7 @@
 import {FORMAT_LABEL,FORMAT_ORDER,LESSONS,lessonById,type SiteLesson} from './lessons';
 import paths from '@/lib/paths/formatPaths.json';
 import {HUB_COMMON_FAQ,type Faq} from './safety';
+import {MIX_COUNT} from './quizMix';
 /**
  * Topic hubs (SEO, Nov 8 2026: organic discovery for "football rules for kids", "soccer quiz for kids", "futsal for kids" …).
  * Server-rendered reading pages built ONLY from the lesson catalog (public/lessons via lib/site/lessons.ts): every group is a
@@ -60,15 +61,17 @@ export const HUBS:readonly Hub[]=[
    {q:'Which restarts do the lessons cover?',a:`${RULES_GROUPS.map(g=>`${g.title} (${g.lessons.length})`).join('; ')}. Each lesson ends with a short quiz.`},
    ...HUB_COMMON_FAQ]},
  {slug:'soccer-quiz-for-kids',path:'/learn/soccer-quiz-for-kids',crumb:'Soccer quizzes',blurb:`${QUIZ_LESSONS.length} quizzes with ${QUIZ_QS} questions`,showQuestion:true,
-  title:'Soccer Quiz for Kids: Questions With Answers',
-  description:`${QUIZ_LESSONS.length} free football (soccer) quizzes for kids with ${QUIZ_QS} questions on positions, passing, defending and rules in 7v7, 9v9, 11v11 and futsal.`,
-  h1:'Soccer quizzes for kids',
-  lead:`Futbol Island’s soccer quizzes for kids are ${QUIZ_LESSONS.length} free multiple-choice quizzes with ${QUIZ_QS} questions in all, one at the end of every lesson. ${DEFINITION} The quizzes are grouped here by format. Each one shows a first question; open a lesson to read them all.`,
+  /* Dec 27 2026 (click rate, ~/Desktop/SEO/click-rate-2026-12-27.md): the title promised answers and the page had none to play or read; it now opens with a mixed quiz (components/site/quiz/KidsQuiz.tsx).
+     Was "Soccer Quiz for Kids: Questions With Answers", h1 "Soccer quizzes for kids". Review Jan 17 2027. */
+  title:`Soccer Quiz for Kids: Play ${MIX_COUNT} Questions, With Answers`,
+  description:`Play a free soccer quiz for kids: ${MIX_COUNT} questions with answers on rules, positions and the World Cup. Then try ${QUIZ_QS} more in our lesson quizzes.`,
+  h1:`Soccer quiz for kids: play ${MIX_COUNT} questions, with answers`,
+  lead:`Futbol Island’s free soccer quiz for kids has ${MIX_COUNT} questions on rules, positions, football words, the World Cup and famous players: play it right here and see why each answer is right. Below are all the answers, to read aloud, and ${QUIZ_LESSONS.length} more quizzes with ${QUIZ_QS} questions, one at the end of every lesson. ${DEFINITION}`,
   groups:QUIZ_GROUPS,
   faq:[
    {q:'How many quiz questions are there?',a:`${QUIZ_QS} questions across ${QUIZ_LESSONS.length} lesson quizzes: ${QUIZ_GROUPS.map(g=>`${g.lessons.length} in ${g.title.replace(' quizzes','')}`).join(', ')}.`},
    {q:'How does a quiz work in the game?',a:'Every idea is shown on a pitch with moving players, explained by a coach voice step by step, and checked with a quick quiz. A lesson only counts once every question is right.'},
-   {q:'Do the lesson pages give the answers away?',a:'No. The website lists each question with its options in A to Z order and the coach’s explanation, but never marks the right answer. Kids answer on the pitch in the game.'},
+   {q:'Do the quizzes show the answers?',a:'Yes. After every question you see if you were right and why. Each lesson page also has an answer key under its quiz, with the right answer to every question.'},
    ...HUB_COMMON_FAQ]},
  {slug:'passing-and-support',path:'/learn/passing-and-support',crumb:'Passing and support',blurb:`${n(PASS_GROUPS)} lessons on getting open, wall passes and switching play`,
   title:'Passing and Support Lessons for Kids',

@@ -49,10 +49,10 @@ function asStd(f:FieldFormat,std:Std):FieldFormat{if(std!=='fa'||!f.alt)return f
  return {id:f.id,unit:a.unit,ages:{en:a.ages},length:a.length,width:a.width,recommended:a.recommended,goal:a.goal,ball:a.ball,keepers:true,sources:['fa']};}
 export default function FieldSizeGuide({lang}:{lang?:'es'}){
  const L=lang==='es'?'es':'en',w=W[L];
- const [id,setId]=useState<FormatId>('7v7'),[std,setStd]=useState<Std>('us'),[unit,setUnit]=useState<Unit>('yd'),[cones,setCones]=useState(true);
+ const [id,setId]=useState<FormatId>('7v7'),[std,setStd]=useState<Std>('us'),[unit,setUnit]=useState<Unit>(L==='es'?'m':'yd')/* Dec 27 2026: metres first in Spanish */,[cones,setCones]=useState(true);
  const base=FORMATS.find(x=>x.id===id)!,f=asStd(base,std);
  const [size,setSize]=useState(()=>defaultSize(f)),[touched,setTouched]=useState(false);
- const pick=(nid:FormatId,nstd:Std=std)=>{const nf=asStd(FORMATS.find(x=>x.id===nid)!,nstd);setId(nid);setStd(nstd);setSize(defaultSize(nf));setUnit(nf.unit);setTouched(true);};
+ const pick=(nid:FormatId,nstd:Std=std)=>{const nf=asStd(FORMATS.find(x=>x.id===nid)!,nstd);setId(nid);setStd(nstd);setSize(defaultSize(nf));if(L==='en')setUnit(nf.unit);setTouched(true);};
  const {length:Lx,width:Wx}=clampSize(f,size.length,size.width);
  const fu=f.unit,num=(v:number)=>{const x=show(v,fu,unit);return L==='es'?String(x).replace('.',','):String(x);},fmt=(v:number)=>`${num(v)} ${unit}`;
  const goalW=showGoal(f.goalRec?.w??f.goal.w,f.goal.u,unit),goalH=showGoal(f.goalRec?.h??f.goal.h,f.goal.u,unit),gU=unit==='yd'?w.ft:'m';
@@ -109,7 +109,7 @@ export default function FieldSizeGuide({lang}:{lang?:'es'}){
   </figure>
   </div>
   <dl className={m.specs}>
-   <div><dt>{w.range}</dt><dd>{num(f.length[0])}-{num(f.length[1])} x {num(f.width[0])}-{num(f.width[1])} {unit}</dd></div>
+   <div><dt>{w.range}</dt><dd>{unit==='m'&&f.metric?`${f.metric.length.join('-')} x ${f.metric.width.join('-')} m`:<>{num(f.length[0])}-{num(f.length[1])} x {num(f.width[0])}-{num(f.width[1])} {unit}</>}</dd></div>
    <div><dt>{w.goal}</dt><dd>{goalTxt}{f.goalRec?` (${w.goalRec}; ${w.goalMax} ${nf(showGoal(f.goal.w,f.goal.u,unit))} x ${nf(showGoal(f.goal.h,f.goal.u,unit))} ${gU})`:''}</dd></div>
    <div><dt>{w.ball}</dt><dd>{w.size(f.ball)}</dd></div>
    <div><dt>{w.keepers}</dt><dd>{f.keepers?w.yes:w.no}</dd></div>
