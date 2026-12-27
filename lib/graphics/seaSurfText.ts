@@ -3,13 +3,14 @@ import * as T from 'three';
 import {FOAM_M,ISLAND_SEA_UNIFORMS,ISLAND_SEA_TONE,ROLL} from './islandSea';
 import {SEA_SURF} from './seaSurf';
 import {conductor,TURN_MS} from '../conductor';
-import {createSeaSwell} from './seaSwell';export {HEAD as swellHead,SWELL_SEEN} from './seaSwell';
+import {createSeaSwell,swellProgram} from './seaSwell';export {HEAD as swellHead,SWELL_SEEN} from './seaSwell';
 import {CREST_LAG,LACE_M,createSeaCrest,type CrestSource} from './seaCrest';
 import {WATER_UNIFORMS} from './waterSurface';
 import {easeSandTone,GRASS_DAY,GRASS_NIGHT,GRASS_SUNSET} from './groundTint';
 import {DUSK_TONE,seaColours} from './seaTone';
 import {MOON_GLSL,MOON_POINT,MOON_SEA,MOON_STRIP} from './moonPath';
 import {SEE_FLAT,SEE_GLSL} from './seaSee';
+import {loadWarmFor} from './loadWarm';
 export {DUSK_TONE,NIGHT_TONE} from './seaTone';
 /**
  * SEA-SURF (Dec 23 2026, on since Dec 24 2026, `?sea_surf=0` = off; _recovery-nov20/ISLAND-SURF-WATER.md): the island's ocean drawn like the water of the surf game. Owner: "fix the entire island water to make it more like the surf, the look is
@@ -191,11 +192,13 @@ export function paintSeaSurf(renderer:T.WebGLRenderer,shore?:Pick<CrestSource,'f
  // the field's array comes from the caller: on a fast start its texture is uploaded, and its source let go, before anything here could read it (Dec 24: no floor was painted, and the raw noise at the map's rim ran out to sea as stripes)
  let map:T.Texture|null=null,cells=shore?.cells??null;if(shore)void Promise.resolve().then(()=>{map=WATER_UNIFORMS.uIsleTex.value as T.Texture;});
  if(early&&early.of!==renderer)seaDrop();const calm=conductor.on,mine=early?early.job:paints(renderer,calm);early=null;SEA_SURF.busy=()=>!gone&&making>0;
+ /** the island's sea, when the waves are wanted */const oceanOf=(g?:T.Object3D)=>{if(!g||typeof location==='undefined'||/[?&]sea_wave=0(&|$)/.test(location.search))return undefined;let top=g;while(top.parent)top=top.parent;return top.getObjectByName('surrounding-ocean') as T.Mesh|undefined;};
+ if(calm){const o=oceanOf(shore?.group);if(o)loadWarmFor(renderer)?.add([swellProgram(o,swellVert())],false,true);}
  void mine.then(async({p,q,first,all})=>{all.catch(()=>{/* `first` failed: told below */});made.push(p,q);if(gone){p.dispose();q.dispose();return;}await first;if(gone)return;U.uSfSea.value=q.swell;FROTH.value=q.foam;
   if(shore&&map&&cells){const m=await import('./seaFloorPaint');if(gone)return;floor=m.paintSeaFloor(shore.field,map,cells,calm?part('sea floor'):undefined);cells=null;}
   if(shore){crest=createSeaCrest({field:shore.field,tiles:shore.tiles,water:WATER_UNIFORMS,sea:ISLAND_SEA_UNIFORMS,surf:SEA_SURF_UNIFORMS,foam:FROTH},{turn:calm?part('sea waves')/* a name of its own: the floor first, to its end */:undefined});shore.group.add(crest.mesh);}
   const rest=all.then(()=>{if(gone)return;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;});rest.catch(()=>{/* told below */});
-  if(shore&&typeof location!=='undefined'&&!/[?&]sea_wave=0(&|$)/.test(location.search)){let top:T.Object3D=shore.group;while(top.parent)top=top.parent;const ocean=top.getObjectByName('surrounding-ocean') as T.Mesh|undefined;if(ocean){const pixels=await q.read();if(calm)await conductor.turn('sea swell',SWELL_TURN);if(gone)return;
+  if(shore){const ocean=oceanOf(shore.group);if(ocean){const pixels=await q.read();if(calm)await conductor.turn('sea swell',SWELL_TURN);if(gone)return;
    swell=createSeaSwell({ocean,water:WATER_UNIFORMS,surf:U,coords:swellVert(),distance:shore.field.distance,pixels,phone:matchMedia('(pointer:coarse)').matches});shore.group.add(swell.mesh);SEA_SURF.lift=swell.lift;}}shore=undefined;/* done with the shore's tiles and numbers: the clean-up below would keep them for the whole visit */await rest;}).catch(()=>{/* the flat texels stay: a sea without ripples */}).then(()=>{making--;});
  return()=>{gone=true;floor?.();crest?.dispose();swell?.dispose();SEA_SURF.lift=undefined;U.uSfRip.value=half;U.uSfBed.value=bare;U.uSfSea.value=calmTile;FROTH.value=half;for(const m of made)m.dispose();};
 }

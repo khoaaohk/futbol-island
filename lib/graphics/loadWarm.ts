@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
+import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst,L2_NOT_YET} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';import {poIssueBlocked,poTierAOnly} from './primeOrder';
 import {lagOn} from '../lagSwitches';
 import {nbMarkReady,essentialDraw} from './noBlockPrograms';import {fv2DlBudget,fv2Log,FV2_LOG_SC} from './firstVisit2';import {fv3On,fv3ClassOf} from './firstVisit3';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_FRONT_IDLE_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtLater,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
@@ -155,7 +155,9 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const kindF=():LwItem|undefined=>{const i=qF.findIndex(x=>!soon(x));return i>=0?qF.splice(i,1)[0]:undefined;},
   fewNext=():LwItem|undefined=>(holdStart<0?kindF():undefined)??(lw.quick()||holdStart<0&&!inFlight.length?soonNext():undefined);
  /** calm-start: not before the first picture. In Town's own scene only what is hidden there, and then the player's hidden parts too (the classic body under the bean: one program of the longest kind), but for the pack's flames */
- const later=(o:T.Object3D)=>calmOn&&trim==='3'&&(holdStart<0?wtLater(o):!visibleChain(o)&&(wtLater(o)||underNamed(o,'main-character')&&!/^backpack-/.test(wtName(o))));
+ const later=(o:T.Object3D)=>calmOn&&trim==='3'&&(holdStart<0?wtLater(o):!visibleChain(o)&&(wtLater(o)||underNamed(o,'main-character')&&!/^backpack-/.test(wtName(o)))||notYet(o));
+ /** short card (Dec 27 2026): groups that stand in the scene while Town is built and in none of its first pictures (load2.ts: Town's first step puts them away). The card waited for seven of their programs, one after the other in WebKit (0.3 to 0.6 s). */
+ const notYet=(o:T.Object3D)=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(L2_NOT_YET.test(x.name))return true;return false;};
  const nextB=():LwItem|undefined=>{if(fewOnly&&holdEnd<0)return fewNext();for(;;){const it=(calmOn&&trim==='3'?holdStart<0?kindF():soonNext():undefined)??qF.shift()??qTA.shift()??qB.shift();if(!it||!trimOn||holdStart<0)return it;if(wtKeep(it))return it;}};
  /** trim: classify the queues ahead of issuing (a time budget per tick), so tier B holds only what will be issued (=2's front ends when class a is done). */
  const wtSift=(until:number)=>{for(const q of [qF,qB]){let w=0;for(let i=0;i<q.length;i++){const it=q[i];if(!it.wt&&now()<until&&!wtKeep(it))continue;q[w++]=it;}q.length=w;}};
@@ -207,9 +209,9 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const enqueue=(o:T.Object3D,tierA:boolean,first=false)=>{
   if(!W||!drawable(o))return;if(o.name==='island-sea-crest'&&calmOn&&trim==='3'&&holdStart>=0)tierA=true;/* the shore waves: hidden until their columns are made, and part of the first picture (half a second after the card in two cold starts of four) */const k=itemKey(o)+(W.lights?'|t':'|s');
   if(seen.has(k)){if(tierA&&!later(o))promote(o);return;}seen.add(k);
-  const lt=later(o);if(lt)tierA=false;const fq=!lt&&!tierA&&(first||(!!firstRule&&firstRule(o)));const q=tierA?qA:fq?qF:qB;
+  const lt=later(o),away=lt&&holdStart>=0&&notYet(o);if(lt)tierA=false;if(away&&(o as T.InstancedMesh).isInstancedMesh&&!(o as T.InstancedMesh).count)return;/* rings and force fields of players who are not here: made when somebody comes */const fq=!lt&&!tierA&&(first||(!!firstRule&&firstRule(o)));const q=tierA?qA:fq?qF:qB;
   const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;
-  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);stats.items++;}}
+  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled&&!away/* or the first picture's shadow of the same kind would count as asked for */)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);stats.items++;}}
  };
  /** An object already queued in tier B (title walk) that Town's hold finds in view moves to tier A. */
  const promote=(o:T.Object3D)=>{for(const q of [qF,qB]){const i=q.findIndex(x=>x.o===o);if(i>=0){const it=q.splice(i,1)[0];it.tierA=true;putA(it);return;}}};
@@ -224,7 +226,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const pollRound=(t:number)=>{
   if(!inFlight.length)return;
   const bo=backoff(t);if(bo&&t-lastIssueAt<LW_QUIET_MS)return;
-  const cap=bo?1:LW_POLLS,t1=now();let n=0;
+  const free=calmOn&&trim==='3',cap=bo&&!free?1:LW_POLLS;let t1=now(),n=0,slow=0;/* the first answer waits for all that the driver still has to do; asked again right after it, the driver is free: the other finished programs were not seen for up to a second */
   const due=inFlight.filter(x=>x.tick<tickNo&&t-x.lastPoll>=LW_POLL_GAP_MS).sort((a,b)=>(a.tierA===b.tierA?0:a.tierA?-1:1)||a.lastPoll-b.lastPoll||a.issuedAt-b.issuedAt);
   for(const x of due){if(n>=cap||now()-t1>=LW_POLL_BUDGET_MS)break;n++;
    const a=now();let ok=true;try{ok=!x.p.isReady||!!x.p.isReady();}catch{ok=true;}const d=now()-a;
@@ -232,7 +234,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    if(x.probe&&x.polls===1&&warmSamples<LW_WARM_N){warmSamples++;if(ok&&(a-x.issuedAt<=LW_WARM_MS||x.tick===tickNo-1&&a-x.issuedAt<=LW_WARM_TICK_MS))warmHits++;/* complete at the very next tick: warm (slow frames: Chrome 4x ticks are 50+ ms apart) */if(warmSamples===LW_WARM_N&&stats.warm<0)stats.warm=warmHits===LW_WARM_N?1:0;}
    x.lastPoll=a;
    if(ok){known.add(x.p as object);nbMarkReady(x.p as object);stats.complete++;if(x.tierA)stats.tierADone++;inFlight.splice(inFlight.indexOf(x),1);}
-   if(d>LW_SLOW_POLL_MS){stats.slowPolls++;backoffUntil=now()+LW_BACKOFF_MS;break;}}
+   if(d>LW_SLOW_POLL_MS){stats.slowPolls++;backoffUntil=now()+LW_BACKOFF_MS;if(free&&!slow++){t1=now();continue;}break;}}
   stats.inFlight=inFlight.length;
  };
  const issueRound=(t:number,k:number,sliceMs:number,capIn?:number)=>{
