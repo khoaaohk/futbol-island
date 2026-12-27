@@ -104,7 +104,7 @@ export const CHART_FIELDS_ES={title:'Una cancha de 7v7 junto a una cancha de tam
 /** Spanish names and lines of the English pages the charts and hubs link to (keyed by English path; shown only when hasEs). */
 export const LINKS_ES:Readonly<Record<string,LinkEs>>={
  '/tools/soccer-match-timer':{name:'Reloj y marcador de fútbol',line:'Un reloj de partido con los tiempos o cuartos de cada categoría'},/* Nov 22 2026 */
- '/tools/youth-soccer-field-size-guide':{name:'Guía de medidas de canchas de fútbol infantil',line:'Cada modalidad a escala, con un plan de conos para marcarla'},
+ '/tools/youth-soccer-field-size-guide':{name:'Medidas de arcos y canchas de fútbol para niños',line:'Cada edad a escala y en metros, con un plan de conos para marcar la cancha'},
  '/tools/soccer-juggling-challenge':{name:'Reto de dominadas de fútbol',line:'Niveles de 5 a 100 toques y un registro de récords'},
  '/tools/soccer-team-name-generator':{name:'Generador de nombres de equipos de fútbol',line:'Nombres para un equipo infantil nuevo'},
  '/tools/8v8-lineup-builder':{name:'Creador de alineaciones de fútbol 8',line:'El fútbol 8 de España: portero y siete, con su cancha y sus reglas'},/* round 4D */

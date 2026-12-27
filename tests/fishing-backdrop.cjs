@@ -49,16 +49,15 @@ function world(cells){
  const jobs=new T.Group();jobs.name='island-jobs';scene.add(jobs);jobs.add(Object.assign(new T.Mesh(box(2.9,.7,.1,0,1.7,0),mats.wall),{name:'job-signs'}));
  const venue=new T.Group();venue.name='venue-11v11';scene.add(venue);venue.add(Object.assign(new T.Mesh(box(60,.1,40,135,0,100),mats.leaf),{name:'pitch-surface'}));
  const town=new T.Group();scene.add(town);
- // The ferry stays (a landmark); its padlock (the "floating green bag" of the report) is an overworld marker.
+ // The ferry stays (a landmark); its padlock (the "floating green bag" of the report) is gone from the game since Dec 27 2026.
  const ferry=new T.Group();ferry.name='southeast-ferry';town.add(ferry);ferry.position.set(246,0,199);ferry.add(Object.assign(new T.Mesh(box(9,2,18,0,1,0),mats.wall),{name:'ferry-hull'}));
- const lock=new T.Mesh(box(1,1.4,.3,0,8.8,0),mats.leaf);lock.name='matchday-ferry-locked';ferry.add(lock);
  for(const [cx,cz] of cells){const x=cx*50+25,z=cz*50+25;
   const coin=new T.Group();coin.name='coin-spot-'+cx+':'+cz;coin.position.set(x+5,0,z-5);coin.add(new T.Mesh(box(.5,.5,.5,0,.25,0),mats.metal));coins.add(coin);
   const npc=new T.Group();npc.position.set(x-4,0,z-4);npc.add(new T.Mesh(box(.5,1.6,.4,0,.8,0),mats.wall));folk.add(npc);
   const umbrella=new T.Mesh(new T.ConeGeometry(2,1,8),mats.roof);umbrella.position.set(x+12,3,z+12);umbrella.userData.umbrellaAnimated=true;town.add(umbrella);}
  const sun=new T.DirectionalLight('#ffffff',2.5);sun.position.set(-288,252,198);scene.add(sun,sun.target);scene.add(new T.HemisphereLight('#ffffff','#336633',1.5));
  scene.updateMatrixWorld(true);
- return {scene,record,coins,folk,jobs,venue,town,ferry,lock};
+ return {scene,record,coins,folk,jobs,venue,town,ferry};
 }
 const isVisible=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
 /** Run one focused session at (x, z) and capture what the colour pass draws. */
@@ -128,7 +127,7 @@ const cells=[];for(let cx=-8/* West Stadium land since Nov 12 2026 (was -2) */;c
  ok([...w.folk.children].filter(c=>Math.hypot(c.position.x-boat.x,c.position.z-boat.z)>NEAR_M+5).every(c=>!s.drawn.seen.has(c)),'far townsfolk skipped whole');
  ok(!s.drawn.seen.has(w.jobs),'job signs never drawn behind a fishing shot');
  ok(s.drawn.seen.has(w.venue.children[0]),'pitches (landmarks) stay');
- ok(s.drawn.seen.has(w.ferry.children[0])&&!s.drawn.seen.has(w.lock),'the ferry stays, its floating padlock marker does not');
+ ok(s.drawn.seen.has(w.ferry.children[0]),'the ferry stays');
  ok([...w.town.children].filter(u=>u.userData.umbrellaAnimated).every(u=>{const k=Math.floor(u.position.x/50)+':'+Math.floor(u.position.z/50);return s.focus.plan.near.has(k)===s.drawn.seen.has(u);}),'umbrellas: real near, backdrop far');
  // Other renders (shore field capture, previews) and exit see the normal scene.
  const other=new T.OrthographicCamera();

@@ -24,6 +24,7 @@ import { SurfTrail, type SurfTrailInput } from './surfTrail';
 import { SurfBackdrop, SurfSkyDome } from './surfBackdrop';
 import { loadPicture, ISLAND_PICTURES, SKY_PICTURE } from './surfPictures';
 import { surfHeat } from './surfHeat';
+import { createWarm } from './surfWarm';
 
 export type SurfView = 'beach' | 'chase' | 'tunnel';
 export interface SurfOptions {
@@ -62,6 +63,8 @@ export interface SurfWorld {
   setTier(tier: SurfTier): void;
   /** All pictures and shaders are there. */
   readonly ready: Promise<void>;
+  /** With the island's renderer: after `ready`, before each picture of the island, until it says true: uses the shaders for the first time, as many as fit into `ms` (surfWarm.ts). */
+  warm(ms: number): boolean;
   /** The waves that come after this one (waveShape.ts Sea; swellAt(x, z, time, spec, sea) is what is drawn). `lag` runs down by itself, `run` and `clock` are filled in each frame. */
   readonly sea: Sea;
   /** The next wave of the sea becomes the wave: call it together with setSpec({ H: sea.heights[0], ... }) and x += the returned gap for everything that floats. `more` = height of the new last one. */
@@ -116,7 +119,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
 
   const world: SurfWorld = {
     renderer, scene, camera, time: 0, pace: 1, autoCamera: true, stats, trail,
-    get tier() { return tier; }, get ready() { return prepare(); },
+    get tier() { return tier; }, get ready() { return prepare(); }, warm: createWarm(renderer, scene, camera),
     get spec() { return spec; },
     get sky() { return sky; }, set sky(v) { world.setSky(v); },
     get view() { return view; }, set view(v) { if (v !== view) { if (blend < 1) { eye0.copy(camera.position); eye0.z -= peelZ(world.time, spec); } view = v; blend = 0; } },
@@ -149,7 +152,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
       { // the sea round the wave: the clock and the way over the ground may be the ride's own (it writes uRun)
         const t = U.uRun.value.x, dt = Math.min(.1, Math.max(0, t - clock)); clock = t; if (sea.lag > 0) sea.lag = Math.max(0, sea.lag - dt / 6); sea.clock = t; const ran = ((U.uRun.value.y - sea.run + WRAP * 2.5) % WRAP) - WRAP / 2; sea.run = U.uRun.value.y;
         U.uSea.value.set(sea.gap, sea.no, sea.lag, sea.run); U.uSeaD.value.set(sea.first, sea.each, t, sea.was ?? spec.H); for (let i = 0; i < 8; i++) U.uSet.value[i] = sea.heights[i];
-        const g = 2.2, z0 = peelZ(world.time, spec); U.uLens.value.set(Math.round(camera.position.x / g) * g, Math.round(camera.position.z / g) * g - z0);
+        U.uLens.value.set(camera.position.x, camera.position.z - peelZ(world.time, spec));/* no steps: surfWave.ts seaNet */
         let live = 0; for (const r of U.uRip.value) { r.z += dt; r.x -= ran; /* a ring stays on its piece of sea */ if (r.z < 3.2) live = 8; else r.w = 0; } U.uRipN.value = live; }
       backdrop.mesh.position.set(camera.position.x, 0, camera.position.z);
       trail.update(time); camera.updateMatrixWorld(); dome.update(camera, d, renderer.domElement.width, renderer.domElement.height);
@@ -179,7 +182,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
       const come = Promise.all([options.clouds ? null : loadPicture(at + SKY_PICTURE, false).then(t => { if (t && !gone) { renderer.initTexture(t); dome.clouds = t; } }), island()]);
       await paint.softly().catch(() => {}); if (gone) return;
       await meanwhile(renderer.compileAsync(scene, camera).catch(() => {}));
-      if (gone) return; everything();
+      if (gone) return; if (!options.renderer) world.warm(Infinity); // on the island a few before each of its pictures
       await meanwhile(Promise.race([come, new Promise(go => setTimeout(go, 2500))]));
     })();
   }
@@ -188,12 +191,6 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
     let on = true; void what.then(() => { on = false; });
     while (on && !gone && options.spare?.()) await new Promise(go => setTimeout(go, 0));
     await what;
-  }
-  /** Every shader is used once before the first picture, also of what is hidden now (spray, trail, legs): a phone finishes a shader at its first drawing, and that was in the middle of a ride. One corner point. */
-  function everything() {
-    const shy: T.Object3D[] = [], cut: T.Object3D[] = []; scene.traverse(o => { if (!o.visible) { shy.push(o); o.visible = true; } if (o.frustumCulled) { cut.push(o); o.frustumCulled = false; } });
-    renderer.setScissor(0, 0, 2, 2); renderer.setScissorTest(true);
-    try { renderer.render(scene, camera); } finally { renderer.setScissorTest(false); for (const o of shy) o.visible = false; for (const o of cut) o.frustumCulled = true; }
   }
   const halt = () => { running = false; heat.pause(); cancelAnimationFrame(raf); };
   const seen = () => { if (document.hidden) halt(); else if (wanted) world.start(); };
