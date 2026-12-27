@@ -345,7 +345,7 @@ function surfaceOver(bend=1):string{
  const m=SEA_SURF.m,back=(k:number)=>{const a=m!.SEA_LAYERS[k][1]*Math.PI/180,x=Math.sin(a).toFixed(5),z=Math.cos(a).toFixed(5);return `mat2(${z},-(${x}),${x},${z})`;};
  return `float under=step(cameraPosition.y,VEIL_SEA),dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition),inw=smoothstep(0.,.22,dw),hC=max(cameraPosition.y-VEIL_SEA,.01),face=0.,el=1.,shade=0.,gleam=0.,fr=0.,cap=0.;
 vec3 V=(cameraPosition-vVeilW)/l;vec2 p=cameraPosition.xz+(vVeilW.xz-cameraPosition.xz)*hC/(hC+dw),pX=dFdx(p),pY=dFdy(p),o=vec2(0.);
-${m?.SEA_LAYERS&&m.swellVert&&m.SEA_SURF_UNIFORMS.uSfSea?`{float t=uVeilTime,px=max(length(pX),length(pY));vec4 vSeaA;${m.swellVert()}
+${m?.SEA_LAYERS&&m.swellVert&&m.SEA_SURF_UNIFORMS.uSfSea?`${''/* dry skin needs none of it */}if(dw>0.){float t=uVeilTime,px=max(length(pX),length(pY));vec4 vSeaA;${m.swellVert()}
 float wp=sin(p.x*.024+1.6*sin(p.y*.019-p.x*.008)+t*.015),far=clamp(vSeaK.x*.009-2.07,0.,1.),keep=(.51+.49*smoothstep(-.75,.75,wp))*min(.72+.024*vSeaK.x,1.)*(.42+.58*far);
 bool wade=px<.038&&vSeaK.x>10.&&cameraPosition.y<9.;${''/* low by the water the sea has ripples in place of its small layer and its whitecaps */}
 vec4 a=texture2D(uSfSea,vSeaA.xy+vec2(.05+wp*.05,.03)),b2=mix(vec4(.5,.5,.4,0.),texture2D(uSfSea,vSeaA.zw+vec2(.37+wp*.04,.045)),wade?0.:clamp(1.3-px*.9,0.,1.)*clamp(vSeaK.x*.125-1.6,0.,1.));
@@ -404,9 +404,9 @@ vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w+l1*9.)),mix(uSf[18],u
 /** A school's shadow on the ground: soft at its rim, softer the higher they swim. */
 const shadePaint=(far:string)=>`${throughSea().replace('vec3 kD','vec3 col=vec3(0.),n=vec3(0.,1.,0.);float skin=0.;vec3 kD')}float A=vCrP.x*.52*smoothstep(.05,.45,V.y)*smoothstep(1.,.1,${far})*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(low*vec3(.10,.30,.42),A);`;
 /** Marks, light, water, foam; the picture's own colours, after the tone mapping (as the sea's). */
-const finish=(paint:string,lid:string,gloss:string,flat:string,many:boolean)=>`{${surfaceOver(many?.4:1)}
+const finish=(paint:string,lid:string,gloss:string,flat:string,many:boolean)=>`if(vCrS.x>7.5){${''/* what lies flat on the water (foam, ripples, a shadow) needs nothing of the surface's sums: the band round a whale is as wide as the whale */}float l=distance(vVeilW,cameraPosition),dw=max(VEIL_SEA-vVeilY,0.),inw=smoothstep(0.,.22,dw),part=vCrS.x;vec3 V=(cameraPosition-vVeilW)/l;vec2 p=vVeilW.xz,o=vec2(0.),pX=o,pY=o;vec4 S=vCrS;
+${flat}}else{${surfaceOver(many?.4:1)}
 vec4 S=vCrS+dFdx(vCrS)*o.x+dFdy(vCrS)*o.y;vec3 P=vCrP+dFdx(vCrP)*o.x+dFdy(vCrP)*o.y,n=normalize(vCrN+dFdx(vCrN)*o.x+dFdy(vCrN)*o.y),col=vec3(.5);float part=vCrS.x,A=1.;
-if(part>7.5){${flat}}else{
 ${paint}
 if(part>1.5&&part<2.5)col=crEye(S.yz,${lid});
 float skin=part<.5&&S.w>.3?0.:1.;vec3 c;
@@ -425,7 +425,7 @@ ${''/* wet skin over the line: the high sky in it (a back looks up: with the pal
 float dry=1.-inw,f=1.-max(k,0.),cool=min(abs(uSf[12].x-.5)*4.,1.);c=mix(c*mix(vec3(1.),vec3(.84,.98,1.16),dry*cool),mix(uSf[4],mix(uSf[5],uSf[3],f*f),.45),dry*(${many?'.04+.16':'.07+.6'}*f*f*f));${''/* the pink evening sky in a dark skin is seen as maroon beside so much blue */}c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(.92,.98,1.22),.65*dry*(1.-cool));c+=mix(uSf[6],vec3(dot(uSf[6],vec3(.3,.55,.15))),(.5+.4*smoothstep(.5,.0,uSf[12].x))*smoothstep(.75,.5,uSf[12].x))*uSf[10].g*pow(max(dot(reflect(-V,n),normalize(uSf[11]+vec3(0.,.35,0.))),0.),80.)*(${gloss}*3.4)*dry*skin;
 ${SEA_OUT}cS=c;gl_FragColor.a=A;}c=cS;A=gl_FragColor.a;}${many?`
 ${''/* froth where the surface cuts a fin or the tip of a wing: as thick on a steep side as on a flat one */}{float h=abs(VEIL_SEA-vVeilY)/max(sqrt(max(1.-n.y*n.y,0.)),.2),q=smoothstep(.09,0.,h+.03*sin(vVeilW.x*23.+vVeilW.z*19.+uVeilTime*3.))*smoothstep(45.,15.,l)*(1.-under)*.75;c=mix(c,uSf[7],q);A=max(A,q);}`:''}
-A*=vSeaK.z;if(A<.02)discard;gl_FragColor=vec4(c,A);}}
+A*=vSeaK.z;if(A<.02)discard;gl_FragColor=vec4(c,A);}
 #include <colorspace_fragment>`;
 /** For lib/under/life/giants.ts: the same movement and marks in the under-water world's own light. */
 export const CREATURE_TEXT={head:VERT_HEAD,shark:SHARK_VERT,hump:HUMP_VERT,manta:MANTA_VERT,help:spotFn,sharkPaint:SHARK_PAINT,humpPaint:HUMP_PAINT,mantaPaint:MANTA_PAINT,lid:{shark:C('wsFlank'),hump:C('hbBack'),manta:C('mtTop')}} as const;
