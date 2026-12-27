@@ -162,7 +162,7 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
   else{if(was<0){/* the glass is covered: from here on it is the island, and you lie on your board by the ramp */setRatio(ratioWas);actor!.begin();for(let i=0;i<14;i++)actor!.update(home!.at(0),.05,true);}
    gate.value=SIGN.under(from)?1-ease(part(t,[home!.total-SIGN.shuts[0],home!.total-SIGN.shuts[1]])):0;const r=home!.at(t);actor!.update(r,dt,true);beside.x=from.x-stood.x;beside.z=from.z-stood.z;aim(move!(t,r,from,beside.x,beside.z),false);actor!.near(cam.position);drawIsland(dt,t>home!.swim);if(t>home!.total-.3&&!veiled)veil(false);}
   if(off<LASTS.drops){const c=t<0?world.camera:cam,E=c.matrixWorld.elements,h=Math.tan(c.fov*Math.PI/360);pane.f=-E[9];pane.r=E[1]+.16*Math.sin(T_*7+1);pane.u=E[5];pane.tx=h*c.aspect;pane.ty=h;
-   pane.y=off>=0?WASH.high+off*2:washed(T_);glass.copy();if(off<0)glass.wash(pane,1,T_,T_);else glass.drain(pane,off,T_);}else if(!dry){dry=true;glass.rest();}
+   pane.y=off>=0?WASH.high+off*2:washed(T_);if(off<0)glass.wash(pane,1,T_,T_);else glass.drain(pane,off,T_);}else if(!dry){dry=true;glass.rest();}
   if(tapped&&off>0){startFade();back();return;}if(t>=home!.total)finish();};
  world.step=dt=>{const now=performance.now();stats.frames++;
   if(state.phase==='in'||state.phase==='out')stats.worstIn=Math.max(stats.worstIn,lastAt?now-lastAt:0);lastAt=now;

@@ -20,6 +20,31 @@ ok('going down it takes bubbles along: from the first picture of the line on, th
 ok('coming up the line falls over the kept picture, then film and drops run off: gone after a little more than a second',()=>{const f=film({way:-1,side:[0,1]}).slice(3),l=f.filter(q=>q.k<1);assert(l.every(q=>named(q,'line').length===1&&!named(q,'drain').length),'the kept picture is still needed: no other copy yet');const g=l.map(q=>named(q,'line')[0][1]);assert(corners.every(([x,y])=>height(g[0],x,y)<-.03));assert(g.every((q,i)=>!i||q.y>g[i-1].y));
  const d=f.map(q=>named(q,'drain')[0]?.[2]),first=d.findIndex(v=>v!==undefined),last=d.findLastIndex(v=>v!==undefined);assert(d[first]>=.24&&d[first]<LASTS.film,'the film is still running when the line has left: '+d[first]);assert(last*P<LASTS.drops+.02);assert(f.slice(last+1).every(q=>!q.calls.length),'then the glass costs nothing');});
 ok('less motion: one picture fades into the other, nothing runs and nothing rises',()=>{for(const way of [1,-1]){const f=film({way,side:[0,-way],calm:true}).slice(3),l=f.filter(q=>q.k<1),a=l.map(q=>named(q,'line')[0][5]);assert(l.every(q=>!named(q,'cross').length&&!named(q,'bubbles').length));assert(a[0]===1&&a.every((v,i)=>v>=0&&(!i||v<a[i-1])));if(way>0)assert(f.every(q=>!named(q,'bubbles').length));}});
+ok('a slow frame cannot carry an old wave across the lens on a dive or a fall',()=>{
+ // Use the actual ride, camera and host. Only drawing and audio are stubbed.
+ const noop=()=>{};
+ loaded.set(path.join(base,'lib/surf/duckWorld.ts'),{exports:{createDuckWorld:()=>({ready:true,prepare:noop,through:noop,dive:noop,tick:noop,bubbles:noop,draw:noop,leave:noop,uniforms:{uUp:{value:L},uAhead:{value:L}}})}});
+ loaded.set(path.join(base,'lib/surf/duckAudio.ts'),{exports:{createDuckAudio:()=>({})}});
+ const {createDuckHost}=load('lib/surf/duckHost.ts'),{createRideSim}=load('lib/surf/rideSim.ts'),{createRideCamera}=load('lib/surf/rideCamera.ts');
+ for(const fall of [false,true])for(const rate of [20,10,30,60]){
+  const renderer={},aspect=390/844,cam=createRideCamera(),sim=createRideSim({seed:4}),S=sim.state,dt=1/rate;
+  let frame=0,saved=-1,wet=false,changes=0;
+  GLASS.set(renderer,{copy(){saved=frame;},tint:noop,cross:noop,line:noop,drain:noop,bubbles:noop});
+  const host=createDuckHost({renderer,camera:{aspect}},{wash:{mesh:{layers:{set:noop}}}});
+  for(;frame<rate*16&&changes<2;frame++){
+   if(fall&&frame===rate)sim.fall('lip');
+   sim.update(dt,{x:0,y:0,hold:false,dive:!fall&&(S.phase==='duck'||S.duck.lead>0&&S.duck.lead<1.1)});
+   cam.update(S,dt,aspect,false);host.move(cam.view,S,dt,aspect,false);
+   const now=host.draw(S,dt);
+   if(now!==wet){
+    assert.equal(saved,frame-1,(fall?'fall':'dive')+' at '+rate+' fps, '+(now?'down':'up')+' uses a frame '+(frame-saved)+' frames old');
+    wet=now;changes++;
+   }
+   host.over(dt);
+  }
+  assert.equal(changes,2,'missing waterline crossing');
+ }
+});
 ok('one pair of programs: the room makes it and lends it to the ride; the old ones are gone; the ride draws it after every picture, whoever drew that',()=>{const r=read('lib/surf/islandRoom.ts'),h=read('lib/surf/duckHost.ts');assert(/GLASS\.set\(face,glass\)/.test(r));assert(!fs.existsSync(path.join(base,'lib/surf/shotDrops.ts'))&&!/createVeil/.test(read('lib/surf/duckWater.ts')+read('lib/surf/duckWorld.ts')));assert(/if\(!duck\.draw\(S,dt\*slow,real\)\)draw\(dt\);duck\.over\(real\);/.test(read('lib/surf/rideHost.ts')));
  /* made and used once before the first dive, not in it */assert(/if\(under\.ready&&!kept\)\{kept=true;glass\.ready\(\);\}/.test(h)&&/\{glass:glass\.ask\}/.test(h));});
 if(bad){console.log(bad+' failed');process.exit(1);}console.log('surf-glass: all good');

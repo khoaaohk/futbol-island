@@ -37,9 +37,10 @@ export function createDuckHost(world:SurfWorld,surfer:ReturnType<typeof createSu
   draw(S:State,dt:number,real=dt){if(!under)return false;const s=shot?.busy&&(shot.on||!lens.under)?shot:null,v=s??lens,wet=v.under;easy=s?.on?.45:1;under.tick(s?.on?real*.45:dt);
    if(after(S)){under.through(false);const sunk=below(S),t=WIPE.below-S.below;if(sunk&&!fell){fell=true;under.dive(S);}if(!sunk)fell=false;
     // the water line crosses the glass twice: over the picture kept from the moment before
-    if(S.phase==='fall')glass.set(1,1,0,-1,S.cover>.4);else if(!sunk)glass.set(Math.min(1,S.pt/.3),-1,0,1,false);else glass.set(Math.min(1,t/.2),1,0,-1,S.below<.06);
+    // The ride can advance .1 s in one frame. Save the last picture on both sides of the .15 s splash.
+    if(S.phase==='fall')glass.set(1,1,0,-1,S.cover>=.3);else if(!sunk)glass.set(Math.min(1,S.pt/.3),-1,0,1,false);else glass.set(Math.min(1,t/.2),1,0,-1,S.below<=.101);
     was=true;if(sunk){under.bubbles({...S,pos:{x:S.pos.x,y:S.pos.y-1.3-sunkBy(S),z:S.pos.z+.68}},dt*16);under.draw(S);return true;}under.leave();return false;}
-   fell=false;/* every picture, also when nothing runs: a line that is through takes itself away */glass.set(s?s.line:lens.line,v.way,s?s.side.x:0,s?s.side.y:-lens.way,!v.clearing&&v.veil>.5);
+   fell=false;/* every picture, also when nothing runs: a line that is through takes itself away */glass.set(s?s.line:lens.line,v.way,s?s.side.x:0,s?s.side.y:-lens.way,!v.clearing&&v.veil>=.5);
    under.through(!!s&&wet);
    if(wet){was=true;if(s)under.fizzAt(S,real);else under.bubbles(S,dt);surfer.wash.mesh.layers.set(9);/* the foam along the board is painted for the eye above it */under.draw(S);surfer.wash.mesh.layers.set(0);return true;}if(was){was=v.veil>0;under.leave();}return false;},
   /** After every picture, whoever drew it: what is on the glass. */

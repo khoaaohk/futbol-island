@@ -53,6 +53,21 @@ ok('home: the wave covers the whole glass when the worlds change, and has left i
  for(const [fov,asp] of [[66,.46],[60,2.17],[60,1.78],[66,.75]]){const ty=Math.tan(fov*Math.PI/360),tx=ty*asp,span=.16*tx*D+ty*D,mid=-.067*D;assert(W.low+mid+span<-.02,'covered at '+asp+': '+(W.low+mid+span));assert(W.high+mid-span>.0,'free at '+asp+': '+(W.high+mid-span));}
  assert(W.up+W.full+W.down<1);const out=/const stepOut=[\s\S]*?\n world\.step=/.exec(room)[0];assert(/if\(t<0\)inner\(dt\);\s*else\{/.test(out),'the ride until the glass is covered, the island after');assert(!/BACK\.dry/.test(room));assert(/if\(plainWay\)\{[^}]*fade=0;t=0;\}else\{fade=-1;t=-WASH\.up-WASH\.full\/2;soak\(\);\}/.test(room),'less motion: one plain fade');});
 ok('home: the wave comes and goes softly: no picture of 30 a second covers or clears more than a seventh of the glass',()=>{const W=P.WASH,all=W.up+W.full+W.down,tall=2*Math.tan(33*Math.PI/180)*load('lib/under/isleSeam.ts').DIP.glass;assert.equal(P.washed(0),W.high);assert(Math.abs(P.washed(W.up)-W.low)<1e-9&&Math.abs(P.washed(W.up+W.full)-W.low)<1e-9&&Math.abs(P.washed(all)-W.high)<1e-9);let y=W.high,most=0,first=0;for(let t=1/30;t<all+1/30;t+=1/30){const v=P.washed(t);most=Math.max(most,Math.abs(v-y));if(t<.05)first=Math.abs(v-y);y=v;}assert(most<tall/6.5,'largest step '+most.toFixed(3)+' of '+tall.toFixed(2));assert(first<most*.6,'soft start '+first);assert(/pane\.y=off>=0\?WASH\.high\+off\*2:washed\(T_\);/.test(room));});
+ok('home: one copy per frame at the waterline, then one per three frames for drops',()=>{
+ const out=/const stepOut=[\s\S]*?\n world\.step=/.exec(room)[0];
+ assert(!out.includes('glass.copy('),'the waterline owns the frame copy');
+ let copies=0;
+ const renderer={getContext:()=>({drawingBufferWidth:390,drawingBufferHeight:844}),setRenderTarget(){},copyFramebufferToTexture(){copies++;}};
+ const glass=load('lib/under/waterline.ts').createWaterline(renderer,()=>{},false);
+ const pane={y:0,r:0,f:0,u:1,tx:.3,ty:.65};
+ for(let i=0;i<6;i++)glass.wash(pane,1,i/30,i/30);
+ assert.equal(copies,6);
+ for(let i=0;i<6;i++)glass.drain(pane,i/30,1+i/30);
+ assert.equal(copies,12);
+ for(let i=0;i<6;i++)glass.drain(pane,.6+i/30,1.6+i/30);
+ assert.equal(copies,14);
+ glass.dispose();
+});
 ok('home: the island\'s first picture does not wait for what the ride gives back: silence at once, the rest in parts',()=>{const fin=/function finish\(\)\{[\s\S]*?\n  const c=cover;cover=null;c\?\.\(\);drop\(true\);o\.onClosed\(best\);\}/.exec(room);assert(fin,'the island wakes before anything is given back');const d=/function drop\(gently=false\)\{([\s\S]*?)\n  const |function drop\(gently=false\)\{([\s\S]*?setTimeout\(next,80\);)\}/.exec(room)[0];assert(/unhook\(\);hideRide\(\);const parts=/.test(d)&&/if\(!gently\)\{for\(const f of parts\)f\(\);return;\}ride\.end\(\);/.test(d));const n=(d.match(/\(\)=>/g)||[]).length-1;assert(80+40*(n-1)<300,'gone before the next ride is made ready (islandPlace.ts: .3 s of standing)');for(const k of ['still','small','soft','shot','mat','quad.geometry','glass','actor','isle','ride'])assert(new RegExp(k.replace('.','\\.')+'\\??\\.dispose\\(\\)').test(d),k+' is given back');});
 ok('the sign goes once: it opens like a gate as you set off, and the lens on its way under it never brings it back',()=>{const look=read('lib/surf/islandLook.ts');assert(/float off=board\?0\.:6\.\*uGate;/.test(look)&&/if\(smoothstep\(6\.4,7\.4,vNear\.y\+off\)<=d\+\.03\|\|board&&uGate>d\*\.96\+\.02\)discard;/.test(look));const soft=(a,b,x)=>{const k=Math.max(0,Math.min(1,(x-a)/(b-a)));return k*k*(3-2*k);};
  {const g=load('lib/surf/islandLook.ts').pointGeometry(),w=g.getAttribute('aWave'),q=g.getAttribute('position');let sign=0;for(let i=0;i<w.count;i++)if(Math.abs(w.getX(i)-6)<.5){sign++;assert(q.getY(i)>2.25&&q.getY(i)<3.86&&Math.abs(q.getX(i)-1)<2.86,'only the board, its two beams and the letters go; the posts stay');}assert(sign>=36*4,'corners of the sign '+sign);}
