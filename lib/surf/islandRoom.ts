@@ -132,7 +132,7 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
   /* the corals under you stay where they are while the seas change: the ride's floor lies under the island's bank, which shows the same picture turned the same way (seaSurfText.ts DECK_REEF) */
   if(over<1){const c=Math.cos(lay()),s=Math.sin(lay());world.layReef(at.x*c-at.z*s-(me.x+S.seaX),at.x*s+at.z*c-me.z);world.shelf(shelf=1);}
   {const u=part(t-late,[way!.blend,way!.blend+way!.over]);over=u*u*(3-2*u);}
-  if(over<1){actor!.update(r,dt,false,ran>0?{joints:ride.surfer.pose.joints,mount:rideMount(),k:ease(ran/.35),paddling:Math.min(1,S.paddling*1.2)}:undefined);if(!readyNow())piece();drawIsland(dt,wet<.1);if(over>0)shot=grab(T.NearestFilter,shot);}};
+  if(over<1){actor!.update(r,dt,false,ran>0?{joints:ride.surfer.pose.joints,mount:rideMount(),k:ease(ran/.35),paddling:Math.min(1,S.paddling*1.2)}:undefined);actor!.near(cam.position);if(!readyNow())piece();drawIsland(dt,wet<.1);if(over>0)shot=grab(T.NearestFilter,shot);}};
  let stepDt=0,ran=0/* s the ride has moved since the landing */,shelf=0/* 1..0: how much of the island's bank the ride's floor still shows */;
  /** The ride's own first lens, before anything moves. While its programs are still being made: the same numbers by hand (upright, on its side). */
  const rideNow=()=>{if(linked){hold=true;inner(0);rideLens(rest_,restAt);}else{const tall=world.camera.aspect<1;Object.assign(rest_,{y:REST.y,yaw:out.yaw+Math.PI,pitch:REST.pitch,roll:0,fov:tall?REST.fov[0]:REST.fov[1]});restAt.x=-out.x*(tall?REST.far[0]:REST.far[1]);restAt.z=-out.z*(tall?REST.far[0]:REST.far[1]);}};
@@ -155,8 +155,8 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
   if(fade>=0){if(!veiled)veil(false);fade+=dt;aim(from,false);drawIsland(dt,false);overlay(still!,ease(fade/(calm?OUT.calm:OUT.fade)),false);if(fade>=(calm?OUT.calm:OUT.fade))finish();return;}
   const was=t;t+=dt;const T_=t+WASH.up+WASH.full/2,off=T_-WASH.up-WASH.full-WASH.down/* s since the glass came out of the wave */;
   if(t<0)inner(dt);
-  else{if(was<0){/* the glass is covered: from here on it is the island, and you lie on your board by the ramp */setRatio(ratioWas);gate.value=0;actor!.begin();for(let i=0;i<14;i++)actor!.update(home!.at(0),.05,true);}
-   const r=home!.at(t);actor!.update(r,dt,true);beside.x=from.x-stood.x;beside.z=from.z-stood.z;aim(move!(t,r,from,beside.x,beside.z),false);drawIsland(dt,t>home!.swim);if(t>home!.total-.3&&!veiled)veil(false);}
+  else{if(was<0){/* the glass is covered: from here on it is the island, and you lie on your board by the ramp */setRatio(ratioWas);actor!.begin();for(let i=0;i<14;i++)actor!.update(home!.at(0),.05,true);}
+   gate.value=SIGN.under(from)?1-ease(part(t,[home!.total-.5,home!.total-.05])):0;const r=home!.at(t);actor!.update(r,dt,true);beside.x=from.x-stood.x;beside.z=from.z-stood.z;aim(move!(t,r,from,beside.x,beside.z),false);actor!.near(cam.position);drawIsland(dt,t>home!.swim);if(t>home!.total-.3&&!veiled)veil(false);}
   if(off<LASTS.drops){const c=t<0?world.camera:cam,E=c.matrixWorld.elements,h=Math.tan(c.fov*Math.PI/360);pane.f=-E[9];pane.r=E[1]+.16*Math.sin(T_*7+1);pane.u=E[5];pane.tx=h*c.aspect;pane.ty=h;
    pane.y=off>=0?WASH.high+off*2:T_<WASH.up?WASH.high+(WASH.low-WASH.high)*Math.pow(T_/WASH.up,1.25):WASH.low+(WASH.high-WASH.low)*part(T_,[WASH.up+WASH.full,WASH.up+WASH.full+WASH.down]);glass.copy();if(off<0)glass.wash(pane,1,T_,T_);else glass.drain(pane,off,T_);}else if(!dry){dry=true;glass.rest();}
   if(tapped&&off>0){startFade();back();return;}if(t>=home!.total)finish();};

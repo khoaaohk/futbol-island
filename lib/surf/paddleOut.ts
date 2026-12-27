@@ -52,20 +52,25 @@ export function planBack(stood:{x:number;y:number;z:number},faced:number,out:num
    return o;}};}
 export type Lens={x:number;y:number;z:number;yaw:number;pitch:number;roll:number;fov:number};
 export const lens=():Lens=>({x:0,y:0,z:0,yaw:0,pitch:0,roll:0,fov:60});
+/** m: nearer than this a lens looks out of your own eyes; so much higher it goes over your head. */
+export const OWN=1.2,OVER=.8;
 /**
  * One camera move from lens A to lens B, told round the surfer: the way round, the distance, the height and the look each go over softly.
  * A is where the lens stood beside `at0`; B is given anew in every picture (it floats with the ride). A run is followed a little late.
  */
 export function createMove(A:Lens,at0:P2,/** s: from, to */span:readonly [number,number],/** the height at `t` between the first lens's and the last one's; without it both go over together */tall?:(t:number,a:number,b:number)=>number,/** from this part of the span on the lens stands where the surfer is, not a little behind */late=.25,/** rad/s of the follower */quick=4.6,/** m/s: how the surfer moves already */going:P2={x:0,z:0}){
- const f={x:at0.x-going.x*2/quick,z:at0.z-going.z*2/quick/* as far behind a runner as it always is: it neither brakes nor jumps */,vx:going.x,vz:going.z},a=Math.hypot(A.x-f.x,A.z-f.z),az=yawOf(A.x-f.x,A.z-f.z),o=lens();let t0=0;
+ const f={x:at0.x-going.x*2/quick,z:at0.z-going.z*2/quick/* as far behind a runner as it always is: it neither brakes nor jumps */,vx:going.x,vz:going.z},ax=A.x-f.x,ay=A.z-f.z,/* out of one's own eyes the lens does not go round the body but up and back, over the head */inA=Math.hypot(A.x-at0.x,A.z-at0.z)<OWN,az=inA?A.yaw:yawOf(ax,ay),a=ax*Math.sin(az)+ay*Math.cos(az),rx=ax-a*Math.sin(az),rz=ay-a*Math.cos(az),o=lens();let t0=0;
  return(t:number,at:P2,B:Lens,bx:number,bz:number/* B beside the surfer */):Lens=>{let dt=Math.max(0,Math.min(.1,t-t0));t0=t;while(dt>1e-6){const h=Math.min(dt,.01);dt-=h;for(const k of ['x','z'] as const){const v=k==='x'?'vx':'vz';f[v]+=((at[k]-f[k])*quick*quick-2*quick*f[v])*h;f[k]+=f[v]*h;}}
-  const k=ease(part(t,span)),b=Math.hypot(bx,bz),round=turnFor(A.yaw,B.yaw),bz_=yawOf(bx,bz);/* the way round goes with the look, so the surfer stays in the picture */let da=turnFor(az,bz_);if(Math.abs(round)>1.6&&da*round<0)da+=Math.sign(round)*2*Math.PI;
-  const c=az+da*k,r=mix(a,b,k),hold=ease(part(t,[mix(span[0],span[1],late),span[1]]))/* the steps and the leap reach the lens only through the follower: no jolt */,cx=mix(f.x,at.x,hold),cz=mix(f.z,at.z,hold);o.x=cx+Math.sin(c)*r;o.z=cz+Math.cos(c)*r;o.y=tall?tall(t,A.y,B.y):mix(A.y,B.y,k);o.yaw=A.yaw+round*k;o.pitch=mix(A.pitch,B.pitch,k);o.roll=mix(A.roll,B.roll,k);o.fov=mix(A.fov,B.fov,k);return o;};}
+  const k=ease(part(t,span)),round=turnFor(A.yaw,B.yaw),inB=Math.hypot(bx,bz)<OWN,bz_=inB?B.yaw:yawOf(bx,bz),b=bx*Math.sin(bz_)+bz*Math.cos(bz_),qx=bx-b*Math.sin(bz_),qz=bz-b*Math.cos(bz_);/* the way round goes with the look, so the surfer stays in the picture */let da=turnFor(az,bz_);if(Math.abs(round)>1.6&&da*round<0)da+=Math.sign(round)*2*Math.PI;
+  const c=az+da*k,r=inB?mix(mix(a,Math.min(a,4.4),k),b,ease(part(t,[span[1]-1.15,span[1]])))/* into your own eyes only when you stand again */:mix(a,b,k),hold=ease(part(t,[mix(span[0],span[1],late),span[1]]))/* the steps and the leap reach the lens only through the follower: no jolt */,cx=mix(f.x,at.x,hold),cz=mix(f.z,at.z,hold);o.x=cx+Math.sin(c)*r+rx*(1-k)+qx*k;o.z=cz+Math.cos(c)*r+rz*(1-k)+qz*k;o.y=tall?tall(t,A.y,B.y):mix(A.y,B.y,k);
+  if(inA||inB){const d=(o.x-at.x)*Math.sin(c)+(o.z-at.z)*Math.cos(c);o.y+=OVER*(1-ease(part(d,[.9,5.4])))*(inA?ease(part(t,[0,Math.max(.45,.15*(span[1]-span[0]))])):ease(part(span[1]+.05-t,[0,.36])));}o.yaw=A.yaw+round*k;o.pitch=mix(A.pitch,B.pitch,k);o.roll=mix(A.roll,B.roll,k);o.fov=mix(A.fov,B.fov,k);return o;};}
 /** The lens over the deck's edge (m): under the sign of the gate (its lower edge is 3.03), and high enough that the edge never hides who lands behind it. */
-export const EDGE={y:2.45,/** ... and on the way home, before you reach the ramp */back:2.9} as const;
+export const EDGE={y:2.45,/** ... and on the way home, until it is well inside the gate */back:2.35} as const;
+/** However far back the lens still is (the Original view comes from 33 m), the edge of the deck never hides who is in the water behind it. */
+const inSight=(move:ReturnType<typeof createMove>)=>(t:number,at:P2,B:Lens,bx:number,bz:number):Lens=>{const o=move(t,at,B,bx,bz),d=o.z-RAMP.top,s=RAMP.top-at.z;if(d>-.5&&s>.3){const need=RAMP.high+.3+(RAMP.high-.3-SEAM.sea)*Math.max(0,d)/4.4/* m from the edge to them */,e=o.y-need;o.y+=ease(part(t,[0,.6]))*ease(part(s,[.3,4.4]))*ease(part(d,[-.5,.8]))*.5*(Math.sqrt(e*e+.09)-e);}return o;};
 /** The gate's sign: a lens that starts on the deck's side of it goes under it; one that already hangs in it sees it dissolve as anything near a lens does. */
 export const SIGN={z:-435.9,low:3.03,under:(A:P2)=>A.z>-434.2} as const;
 /** The lens on the way out: close behind over the boards, through the gate, and down to the ride's own lens only when the deck lies behind it (Dec 27 2026: it sank while they leapt, and the edge hid the landing). */
-export const moveOut=(A:Lens,stood:P2,land:number,again:boolean,going?:P2)=>createMove(A,stood,[.15,land+(again?.75:1.35)],(t,a,b)=>a+(EDGE.y-a)*ease(part(t,[.15,land+.05]))+(b-EDGE.y)*ease(part(t,[land+(again?.05:.15),land+(again?.95:1.55)])),.6,6.4,going);
+export const moveOut=(A:Lens,stood:P2,land:number,again:boolean,going?:P2)=>inSight(createMove(A,stood,[.15,land+(again?.75:1.35)],(t,a,b)=>a+(EDGE.y-a)*ease(part(t,[.15,land+.05]))+(b-EDGE.y)*ease(part(t,[land+(again?.05:.15),land+(again?.95:1.55)])),.6,6.4,going));
 /** ... and home: from the ride's lens at the board round to where it stood on the deck. */
-export const moveBack=(A:Lens,total:number)=>createMove(A,HOME,[.05,total-.05],(t,a,b)=>{const m=Math.min(b,EDGE.back);return a+(m-a)*ease(part(t,[.05,.90]))+(b-m)*ease(part(t,[.75,total-.05]));});
+export const moveBack=(A:Lens,total:number)=>inSight(createMove(A,HOME,[.05,total-.05],(t,a,b)=>{const m=Math.min(b,EDGE.back);return a+(m-a)*ease(part(t,[.05,.90]))+(b-m)*ease(part(t,[total*.36,total-.05]));}));
