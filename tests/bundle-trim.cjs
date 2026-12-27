@@ -108,7 +108,12 @@ ok('trim-dec22: texts and tables the first frame does not read stay out of the f
  const R=load('lib/town/fishing/fishChapters.ts'),W=load('lib/town/fishing/fishChapters.web.ts');assert.deepEqual(Object.keys(W).sort(),Object.keys(R).sort());assert.deepEqual(W.SPECIES_CHAPTER_AT,R.SPECIES_CHAPTER_AT);assert.deepEqual(W.LEGEND_CHAPTER_AT,R.LEGEND_CHAPTER_AT);
  assert.deepEqual(staticImporters(/^import '@\/lib\/town\/fishing\/fishTales'/m).sort(),['components/FishbookExtras.tsx','components/FishingHost.tsx']);
  // the browser's order of events: empty tables, then fishTales.ts fills every one of them
- const FISH=[{id:'shrimp'},{id:'x',story:'own'}],m={exports:{}};new Function('exports','module','require',ts.transpileModule(read('lib/town/fishing/fishTales.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,id=>({'./fishCatalog':{FISH},'./fishStories':load('lib/town/fishing/fishStories.ts'),'./fishChapters':R,'./fishChapters.web':W})[id]);
+ const signatures=load('lib/town/fishing/shoreSignatures.ts');
+ const shore=[...signatures.SIGNATURE_FISH_WAVE1,...signatures.SIGNATURE_FISH_WAVE2,...signatures.SIGNATURE_FISH_WAVE3];
+ assert(shore.length>=77&&shore.every(f=>!f.story),'signature stories stay out of the initial species data');
+ const FISH=[{id:'shrimp'},{id:'x',story:'own'},...shore],m={exports:{}};new Function('exports','module','require',ts.transpileModule(read('lib/town/fishing/fishTales.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,id=>({'./fishCatalog':{FISH},'./fishStories':load('lib/town/fishing/fishStories.ts'),'./fishChapters':R,'./fishChapters.web':W})[id]);
+ const stories=load('lib/town/fishing/fishStories.ts').FISH_STORIES;
+ for(const fish of shore)assert(fish.story?.length>=60&&fish.story===stories[fish.id],fish.id+' is readable on the catch card and in the book');
  assert.equal(FISH[0].story,load('lib/town/fishing/fishStories.ts').FISH_STORIES.shrimp);assert.equal(FISH[1].story,'own');assert.deepEqual(W.SPECIES_CHAPTERS,R.SPECIES_CHAPTERS);assert.deepEqual(W.LEGEND_CHAPTERS,R.LEGEND_CHAPTERS);
 });
 Promise.all(pending).then(()=>{if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('bundle-trim ok');});
