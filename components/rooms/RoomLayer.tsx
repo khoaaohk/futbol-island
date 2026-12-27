@@ -35,7 +35,7 @@ export type RoomBridge={renderer:WebGLRenderer;camera:Camera;party:IslandPartyBr
 type View={kind:'idle'}|{kind:'ring';x:number;y:number;label?:string}|{kind:'slow';label?:string}|{kind:'opening';door:KonbiniDoor}|{kind:'inside';door:KonbiniDoor}|{kind:'back'}
  // R4 plugin rooms (roomPlugins.ts): the door slide during the swap, then inside (the pre-mounted UI shown)
  |{kind:'p-opening';room:string}|{kind:'p-inside';room:string};
-const RING_CAP_MS=2000,DEPART_SAFETY_MS=10_000,BACK_MS=320,HIDDEN_RELEASE_MS=60_000,NEAR_EVERY_MS=500;
+const RING_CAP_MS=2000,DEPART_SAFETY_MS=10_000,BACK_MS=320,HIDDEN_RELEASE_MS=60_000,NEAR_EVERY_MS=500,/** while the player flies past: the room begins as soon as they brake or come down */NEAR_PASS_MS=100;
 const prepOn=()=>{try{return new URLSearchParams(window.location.search).get('room_prep')!=='0';}catch{return true;}};
 const reducedMotion=()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches;}catch{return false;}};
 
@@ -159,7 +159,7 @@ export default function RoomLayer({bridge,door,onFallback,onDone,nearRef,konbini
   if(!prepOn())return;let next=0,hiddenAt=0,startAt=-1,warming:string|null=null;const warmOn=lagOn('warmmiss')||load2On('b'),warmDone=new Set<string>();
   let at:{x:number;z:number;t:number}|null=null;
   nearRef.current=(x,z,air)=>{const t=performance.now();if(t<next)return;next=t+NEAR_EVERY_MS;if(startAt<0)startAt=t;
-   const passing=conductor.on&&!!air&&!!at&&Math.hypot(x-at.x,z-at.z)/Math.max(.1,(t-at.t)/1000)>ROOM_PASS_MS;at={x,z,t};
+   const passing=conductor.on&&!!air&&!!at&&Math.hypot(x-at.x,z-at.z)/Math.max(.1,(t-at.t)/1000)>ROOM_PASS_MS;at={x,z,t};if(passing)next=t+NEAR_PASS_MS;
    const b=bridge.current,h=host();if(!b||h.phase==='inside'||h.entering||document.hidden)return;
    // every in-page door by host key (R4: the Konbini's two + each plugin's), one room held
    const doors:Record<string,{x:number;front:number}>={};if(konbini)for(const d of Object.keys(KONBINI_DOORS) as KonbiniDoor[])doors[`konbini:${d}`]=KONBINI_DOORS[d];
