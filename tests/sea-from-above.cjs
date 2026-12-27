@@ -1,0 +1,64 @@
+// The sea creatures seen from above the water (Dec 26 2026, owner: "it still looks like they are flat and just floating"; lib/graphics/seaCreaturesKit.ts, seaSwell.ts, switch sea_surf).
+// 1 calm water over every animal near the surface: the lifted sheet cut slices out of the rays, the sharks, fish and jellies, or hid them. 2 they are laid over the finished sea and let through by it, in the
+// hour's own colours (it was one fixed teal at every hour: green animals on a purple sea). 3 they come out of the haze and go back into it. 4 the foam ring of a whale and the shadow of a school are parts of the
+// animal's own mesh: no extra draw. 5 one program for each kind, as before.
+//    usage: node tests/sea-from-above.cjs
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
+const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/three'));
+(async()=>{
+ const utils=await import(path.join(base,'node_modules/three/examples/jsm/utils/BufferGeometryUtils.js'));
+ const clock={t:1e5},perf={now:()=>clock.t+=.02},search='?look=comic&sea_surf=1',storage={getItem:()=>null,setItem(){},removeItem(){}},cache=new Map();
+ const sandbox={console:{log(){},warn(){},error:console.error,info(){}},Math,URLSearchParams,performance:perf,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Uint8ClampedArray,Float64Array,Map,Set,WeakMap,WeakSet,Date,JSON,Array,Object,Promise,Number,String,Symbol,Error,
+  window:{matchMedia:()=>({matches:false}),location:{search},localStorage:storage,addEventListener(){},devicePixelRatio:1},location:{search},localStorage:storage,navigator:{userAgent:'node'},document:{createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>({data:new Uint8ClampedArray(4),addColorStop(){}})}),style:{}}),addEventListener(){}},setTimeout,clearTimeout,queueMicrotask,process:{env:{}}};
+ const resolve=(from,id)=>{const p=id.startsWith('@/')?path.join(base,id.slice(2)):path.resolve(path.dirname(from),id);for(const c of [p+'.ts',p+'.tsx',path.join(p,'index.ts'),p])if(fs.existsSync(c)&&fs.statSync(c).isFile())return c;throw new Error('cannot resolve '+id+' from '+from);};
+ const load=file=>{if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);if(file.endsWith('.json')){m.exports=JSON.parse(fs.readFileSync(file,'utf8'));return m.exports;}
+  const out=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{esModuleInterop:true,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2021,jsx:ts.JsxEmit.React}}).outputText;
+  vm.runInNewContext(out,{...sandbox,module:m,exports:m.exports,require:id=>id==='three'?T:id.includes('BufferGeometryUtils')?utils:(id.startsWith('.')||id.startsWith('@/'))?load(resolve(file,id)):require(require.resolve(id,{paths:[base]}))});return m.exports;};
+ const G=n=>load(path.join(base,'lib/graphics',n+'.ts'));let checks=0,bad=0;const ok=(name,fn)=>{try{fn();checks++;console.log('ok   '+name);}catch(e){bad++;console.log('FAIL '+name+'\n     '+String(e.message).split('\n')[0]);}};
+ const X=G('seaSurfText');G('seaSurf').SEA_SURF.m=X;const K=G('seaCreaturesKit');G('seaCreatures').CREATURES.kit=K;
+ const every={intersectsSphere:()=>true},scene=new T.Scene(),ocean=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshStandardMaterial());ocean.name='surrounding-ocean';ocean.renderOrder=.4;scene.add(ocean);
+ const sharks=G('caySharks').createCaySharks(scene,{phone:true}),mantas=G('cayMantas').createCayMantas(scene,{phone:true}),open=G('openSeaLife').createOpenSeaLife(scene,{phone:true}),cam=new T.PerspectiveCamera(60,.6,1,500);
+ const {distanceToLand}=load(path.join(base,'lib/town/landmass.ts')),far=new Map(),off=(x,z)=>{/* the game reads a table; the coast itself is slow */const k=Math.round(x)*1e4+Math.round(z);let d=far.get(k);if(d===undefined)far.set(k,d=distanceToLand(Math.round(x),Math.round(z)));return d;},step=(dt,p)=>{sharks.update(dt,false,cam,p);mantas.update(dt,false,every,p,cam);open.update(dt,false,every,p);scene.updateMatrixWorld(true);};
+ const look=(x,z)=>{cam.position.set(x,5,z+15);cam.lookAt(x,0,z);cam.updateMatrixWorld(true);};
+
+ ok('no wave cuts into an animal: the sea lies flat over every kind, wherever it is on its way and wherever the open sea rises',()=>{
+  const swell=o=>G('seaSwell').createSeaSwell({ocean:o,water:{uWaterTime:{value:3},uWaterDetail:{value:1},uSunGlitter:{value:1},uIsleTex:{value:null},uIsleBox:{value:new T.Vector4(-700,-900,2000,1700)}},surf:{uSfSea:{value:null},uSfAt:{value:new T.Vector4(0,0,0,0)}},coords:X.swellVert(),distance:off,pixels:new Uint8Array(512*512*4).fill(230),phone:true});
+  const bare=new T.Mesh(ocean.geometry,ocean.material);new T.Scene().add(bare);const sea=swell(ocean),none=swell(bare),seen={},e=new T.Matrix4();
+  // every way, at six places along it (the short ones of the small animals: twenty): whatever swims there then
+  const L=load(path.join(base,'lib/town/seaLifeAreas.ts')),ways=[...L.OPEN_SEA_WHALE_LOOPS,...L.OPEN_SEA_RAY_GROUPS.flatMap(g=>g.loops),...sharks.regions.flatMap(r=>r.tracks.map(t=>t.loop)),...open.zoneLife.tracks.map(t=>t.loop)];
+  look(0,0);for(const s of [sea,none])for(let i=0;i<30;i++){clock.t+=200;s.mesh.onBeforeRender(null,null,cam);}// it rises
+  for(const w of ways)for(let n=0,N=/turtle|fish|jelly/.test(w.kind)?20:6;n<N;n++){const p=w.points[Math.floor(n*w.points.length/N)];look(p.x,p.z);for(let i=0;i<2;i++)step(.4,p);
+   const at=[];scene.traverse(o=>{if(!o.isMesh||!o.visible||!/whale|humpback|manta-s|shark-bod|zone-life|^open-sea-/.test(o.name)||/bed-shadow|-blow/.test(o.name))return;for(let q=o.parent;q;q=q.parent)if(!q.visible)return;
+    if(o.isInstancedMesh)for(let i=0;i<o.count;i++){o.getMatrixAt(i,e);if(Math.abs(e.determinant())>1e-9)at.push([o.name.replace(/-(causeway|summit|main|jetty|cay|ray|kelp|ball).*$/,''),e.elements[12],e.elements[14]]);}else at.push([/humpback/.test(o.name)?'humpback':'whale-shark',o.matrixWorld.elements[12],o.matrixWorld.elements[14]]);});
+   for(const s of [sea,none])for(let i=0;i<2;i++){clock.t+=200;s.mesh.onBeforeRender(null,null,cam);}
+   for(const [k,x,z] of at){if(Math.hypot(x-p.x,z-p.z)>45)continue;const was=none.height(x,z);if(was<.03)continue;const h=sea.height(x,z);assert.ok(h<=.02/* they are drawn 12 cm in front of the line */,`${k}: ${h.toFixed(2)} m of water stands over it at ${x.toFixed(0)}, ${z.toFixed(0)}`);seen[k]=(seen[k]||0)+1;}}
+  console.log('     '+Object.entries(seen).map(([k,n])=>k+' '+n).join(', '));for(const k of ['whale-shark','humpback','manta-shadows','shark-bodies','zone-life-fish','zone-life-jelly']/* the turtles keep to the calm water of a dive spot */)assert.ok(seen[k]>=5,k+' was not seen in the swell: '+seen[k]);
+  // and the sea still rises beside them
+  let up=0;for(let a=0;a<40;a++)if(sea.height(cam.position.x+Math.cos(a)*30,cam.position.z-15+Math.sin(a)*30)>.1)up++;assert.ok(up>8,'waves beside them '+up);sea.dispose();none.dispose();});
+
+ const stock=()=>({uniforms:{},vertexShader:T.ShaderLib.basic.vertexShader,fragmentShader:T.ShaderLib.basic.fragmentShader}),built=m=>{const s=stock();m.onBeforeCompile(s,null);return s;};
+ const kinds={};for(const k of ['whale-shark','humpback','manta','reef-shark'])kinds[k]=K.creatureMaterial(k,K.creatureUniforms());for(const [k,m] of Object.entries(open.zoneLife.meshes))kinds[k]=m.material;
+
+ ok('they are laid over the finished sea and let through by it: after every sheet of water, before what is see-through, none of them a second time',()=>{
+  for(const [k,m] of Object.entries(kinds)){built(m);assert.equal(m.blending,T.CustomBlending,k+' covers the sea up');assert.deepEqual([m.blendSrc,m.blendDst,m.blendSrcAlpha,m.blendDstAlpha],[T.OneFactor,T.OneMinusSrcAlphaFactor,T.ZeroFactor,T.OneFactor],k);assert.ok(!m.transparent&&m.depthWrite&&m.depthTest,k+': one layer, in the row of the solid things');}
+  scene.traverse(o=>{if(o.isMesh&&/manta-s|shark-bod|zone-life|whale|humpback/.test(o.name)&&!/shadow|blow/.test(o.name))assert.ok(o.renderOrder>=1,o.name+' is drawn after the sea and the crests');});});
+
+ ok('the hour lies on them, not one teal for every hour: the water\'s colour, light and mirror are the sea\'s own numbers',()=>{
+  for(const [k,m] of Object.entries(kinds)){const f=built(m).fragmentShader;assert.ok(!f.includes('VEIL_COLOR*'),k+' still has the fixed teal');for(const n of [0,1,2,4,5,6,12,13,17,19])assert.ok(f.includes(`uSf[${n}]`),`${k} does not read uSf[${n}]`);assert.ok(/exp\(-path\*/.test(f),k+': deeper is weaker');}
+  for(const k in kinds){const u=built(kinds[k]).uniforms;assert.equal(u.uSf,X.SEA_SURF_UNIFORMS.uSf,k+': the very numbers of the sea, no copy');}});
+
+ ok('never popping: a whale comes out of the haze and goes back into it over two and a half seconds, and is drawn until nothing of it is left',()=>{
+  const loop={points:Array.from({length:96},(_,i)=>({x:Math.cos(i/96*Math.PI*2)*40,z:Math.sin(i/96*Math.PI*2)*14})),speed:.8},w=G('whaleShark').createWhaleShark(new T.Scene(),{loop,id:'t'}),y=()=>w.actor.uniforms.uCr.value.y,go=()=>w.update(1/30,false,every,{x:0,z:0});
+  for(let i=0;i<120;i++)go();assert.equal(y(),1);w.state.enabled=false;let last=1,n=0;while(w.mesh.parent.visible&&n<200){go();n++;assert.ok(y()<=last+1e-9&&last-y()<.03,'a jump of '+(last-y()));last=y();}assert.ok(n>70&&n<80,'gone after '+(n/30).toFixed(2)+' s');assert.ok(last<1e-6);
+  w.state.enabled=true;n=0;while(y()<1&&n<200){go();n++;assert.ok(w.mesh.parent.visible&&y()-last<.03);last=y();}assert.ok(n>70&&n<80,'there after '+(n/30).toFixed(2)+' s');w.dispose();});
+
+ ok('foam round a back that breaks the surface and a shadow under a school are part of the animal: no draw of their own, near and far',()=>{
+  const part=(g,p)=>{const a=g.getAttribute('aSkin'),i=g.index.array;let n=0;for(let k=0;k<i.length;k+=3)if(Math.floor(a.getX(i[k]))===p)n++;return n;};
+  for(const k of ['whale-shark','humpback']){const m=K.whaleModel(k);assert.ok(part(m.near,9)>=100&&part(m.near,9)<=160,k+' near '+part(m.near,9));assert.ok(part(m.far,9)>=12&&part(m.far,9)<=40,k+' far '+part(m.far,9));}
+  for(const k of ['manta','reef-shark']){const m=K.schoolOf(k).model,a=m.geometry.getAttribute('aSkin'),i=m.geometry.index.array,at=[8,18].map(p=>[...Array(i.length).keys()].filter(n=>a.getX(i[n])===p));assert.deepEqual(at.map(q=>q.length),[6,6],k+': two triangles near, two far');assert.ok(at[1].every(n=>n<m.far)&&at[0].every(n=>n>=m.far),k+': each with its own body');}});
+
+ ok('one program for each kind, as before: nothing new to prepare during play',()=>{
+  const keys=['whale-shark','humpback','manta','reef-shark'].map(k=>{const a=K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey();assert.equal(a,K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey());return a;});assert.equal(new Set(keys).size,4);
+  assert.equal(new Set(Object.values(open.zoneLife.meshes).map(m=>m.material)).size,1,'turtles, fish and jellies share one');});
+ console.log(bad?`sea-from-above: ${bad} of ${bad+checks} FAILED`:`sea-from-above: ${checks} checks ok`);process.exit(bad?1:0);
+})().catch(e=>{console.error(e);process.exit(1);});
