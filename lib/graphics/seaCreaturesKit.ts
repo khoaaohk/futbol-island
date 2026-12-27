@@ -249,18 +249,18 @@ if(part<.5){
  float x=S.y,g=S.z,line=2.16+.1*sin(x*1.7)+.05*sin(x*4.3),head=smoothstep(3.3,4.3,x);line=mix(line,1.95,head)*mix(1.,.36,smoothstep(1.2,-5.2,x));
  float belly=smoothstep(line-.16,line+.16,g);
  col=mix(${C('wsBack')},${C('wsFlank')},smoothstep(.1,1.,g/line));
- // three ridges along each side: a lit upper edge over a dark one
+ ${''/* three ridges along each side: a lit upper edge over a dark one */}
  float rr=0.;for(int i=0;i<3;i++){float at=line*(.24+.25*float(i)),k=smoothstep(3.9,2.8,x)*smoothstep(-5.2,-4.,x)*(1.-smoothstep(.02,.12,fwidth(g)));rr+=k*(crLine(g,at-.035,.03)*.5-crLine(g,at+.03,.035)*.55);}
  col*=1.+rr;
- // the checkerboard: pale bars across, a row of spots between two bars; small close spots on the head
+ ${''/* the checkerboard: pale bars across, a row of spots between two bars; small close spots on the head */}
  vec2 q=vec2(x/.56,g/.34);float spots=crDot(q+vec2(0.,.15),.27,vec2(.16,.2)),bar=crLine(fract(q.x+.5),.5,.045)*smoothstep(.02,.2,g)*(.62+.38*sin(floor(q.x+.5)*2.4+g*3.));
  float small=crDot(vec2(x,g)/.21,.25,vec2(.5));
  float mark=mix(max(spots,bar*.6),small,head)*(1.-belly)*smoothstep(6.32,6.2,x);
  col=mix(col,${C('wsMark')},mark*.9);
  col=mix(col,${C('wsBelly')},belly);
- // five gill slits over the root of the side fin
+ ${''/* five gill slits over the root of the side fin */}
  for(int i=0;i<5;i++){float at=3.5-float(i)*.23,c=at+.1*cos((P.y-.1)*2.),k=smoothstep(-.62,-.45,P.y)*smoothstep(.62-.05*float(i),.45-.05*float(i),P.y)*step(.8,abs(P.z));col=mix(col,${C('wsMouth')},crLine(x,c,.026)*k*.85);col*=1.+.25*crLine(x,c-.06,.03)*k;}
- // the mouth, its corner and the pale lip
+ ${''/* the mouth, its corner and the pale lip */}
  float lip=smoothstep(6.16,6.28,x);col=mix(col,mix(${C('wsFlank')},${C('wsBelly')},.55),lip*(1.-belly)*.8);
  col=mix(col,mix(${C('wsMouth')},${lin('#6b4a5c')},smoothstep(5.6,6.3,x)*.55),smoothstep(.35,.6,S.w));
 }else if(part<1.5){
@@ -272,16 +272,16 @@ if(part<.5||part>3.5&&part<4.5){
  float x=S.y,g=part<.5?S.z:0.,line=1.95+.16*sin(x*1.9+.6)+.08*sin(x*5.1)+.05*sin(x*11.);line*=mix(1.,.5,smoothstep(1.5,-5.,x));line=mix(line,1.2,smoothstep(4.2,6.6,x));
  float belly=smoothstep(line-.07,line+.09,g);
  col=mix(${C('hbBack')},${C('hbFlank')},smoothstep(.2,1.5,g/line));
- // pale scratches and barnacle spots
+ ${''/* pale scratches and barnacle spots */}
  col=mix(col,${C('hbKnob')}*1.7,crDot(vec2(x,g)/.6,.09,vec2(.9))*.8);
- // throat grooves: from the chin to the navel, close together, each with a lit and a dark side
+ ${''/* throat grooves: from the chin to the navel, close together, each with a lit and a dark side */}
  float gr=smoothstep(.1,.9,x)*(part<.5?1.:0.),k=-S.w/.17,fw=fwidth(k);
  vec3 bel=${C('hbBelly')};float low=smoothstep(line-.55,line-.4,g);
  col=mix(col,bel,belly);float fr=fract(k);col=mix(col,mix(${C('hbGroove')},col*.6,1.-belly),gr*low*(1.-smoothstep(.3,.9,fw))*smoothstep(.34,.14,abs(fr-.5))*.85);
- // the line of the mouth, bending down in front of the eye
+ ${''/* the line of the mouth, bending down in front of the eye */}
  float my=.02-.05*(6.8-x)-.32*smoothstep(4.9,4.1,x);col=mix(col,${lin('#0d141f')},crLine(P.y,my,.022)*step(4.05,x)*(part<.5?1.:0.)*.9);
  if(part>3.5)col=mix(${C('hbKnob')},${C('hbBack')},step(.5,S.w));
- // two nostrils
+ ${''/* two nostrils */}
  col=mix(col,${lin('#070b12')},smoothstep(.05,.02,length(vec2((x-4.25)*.35,abs(P.z)-.09)))*step(.2,P.y));
 }else if(part>5.5&&part<6.5){
  float up=smoothstep(-.2,.3,n.y),m=crDot(vec2(S.y,S.z*1.3)/.5,.3,vec2(.8));col=mix(${C('hbBelly')},${C('hbFlank')},up*clamp(smoothstep(.45,.75,S.z)*.7+m*.35,0.,.85));col=mix(col,${C('hbBack')},up*smoothstep(1.1,.2,S.y));
@@ -293,7 +293,7 @@ const MANTA_PAINT=`
 if(part<.5){
  float x=S.y,s=S.z;vec2 q=vec2(x,s);
  vec3 top=mix(${C('mtTop')},${C('mtTip')},smoothstep(.5,2.2,s));
- // the pale hooks on the shoulders: a band along the front of each wing, its back edge torn, black between them
+ ${''/* the pale hooks on the shoulders: a band along the front of each wing, its back edge torn, black between them */}
  float c1=.66-.52*s,m=smoothstep(.5,.58,s)*smoothstep(1.62,1.2,s)*smoothstep(c1-.34+.13*sin(s*7.),c1-.2+.13*sin(s*7.),x)*smoothstep(c1+.17,c1+.06,x);
  top=mix(top,${C('mtMark')},m*.92);top=mix(top,${C('mtMark')},smoothstep(2.05,2.25,s)*.45);
  vec3 bel=mix(${C('mtBelly')},${C('mtRim')},smoothstep(.2,-.45,x+.25*s)*smoothstep(.5,1.4,s)*.75+smoothstep(1.7,2.3,s)*.6);
@@ -344,19 +344,19 @@ function surfaceOver(bend=1):string{
 vec3 V=(cameraPosition-vVeilW)/l;vec2 p=cameraPosition.xz+(vVeilW.xz-cameraPosition.xz)*hC/(hC+dw),pX=dFdx(p),pY=dFdy(p),o=vec2(0.);
 ${m?.SEA_LAYERS&&m.swellVert&&m.SEA_SURF_UNIFORMS.uSfSea?`{float t=uVeilTime,px=max(length(pX),length(pY));vec4 vSeaA;${m.swellVert()}
 float wp=sin(p.x*.024+1.6*sin(p.y*.019-p.x*.008)+t*.015),far=clamp(vSeaK.x*.009-2.07,0.,1.),keep=(.51+.49*smoothstep(-.75,.75,wp))*min(.72+.024*vSeaK.x,1.)*(.42+.58*far);
-bool wade=px<.038&&vSeaK.x>10.&&cameraPosition.y<9.;/* low by the water the sea has ripples in place of its small layer and its whitecaps */
+bool wade=px<.038&&vSeaK.x>10.&&cameraPosition.y<9.;${''/* low by the water the sea has ripples in place of its small layer and its whitecaps */}
 vec4 a=texture2D(uSfSea,vSeaA.xy+vec2(.05+wp*.05,.03)),b2=mix(vec4(.5,.5,.4,0.),texture2D(uSfSea,vSeaA.zw+vec2(.37+wp*.04,.045)),wade?0.:clamp(1.3-px*.9,0.,1.)*clamp(vSeaK.x*.125-1.6,0.,1.));
-vec2 rp=(texture2D(uSfRip,.16*p+t*vec2(.055143,.07)).xy-.5)*smoothstep(.12,.04,px),w2=(${back(0)}*(a.xy-.5)*${m.SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${m.SEA_LAYERS[1][3]})*keep,r=rp*(vSeaK.x>50.?wade?.47*clamp(1.6-px*42.,0.,1.):0.:.71)/* further out the sea keeps its small ripples to patches, but for those right by a low lens: they glittered all over the whale and not beside it */*smoothstep(12.,5.,cameraPosition.y);
+vec2 rp=(texture2D(uSfRip,.16*p+t*vec2(.055143,.07)).xy-.5)*smoothstep(.12,.04,px),w2=(${back(0)}*(a.xy-.5)*${m.SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${m.SEA_LAYERS[1][3]})*keep,r=rp*(vSeaK.x>50.?wade?.47*clamp(1.6-px*42.,0.,1.):0.:.71)${''/* further out the sea keeps its small ripples to patches, but for those right by a low lens: they glittered all over the whale and not beside it */}*smoothstep(12.,5.,cameraPosition.y);
 face=dot(w2+r*.6,V.xz);el=clamp(V.y-face*2.2,0.,1.);float fl=1.-el;shade=smoothstep(.02,-.14,face);gleam=smoothstep(.06,.32,abs(dot(w2*.45+r,uSf[15].xy))+.5*face+.125*((a.b-.42)*.85+(b2.b-.4)*.5)*keep);
 fr=clamp((.03+.55*fl*fl*fl)*(uSf[22].x+uSf[22].y*gleam-.3*shade),0.,.5);cap=smoothstep(.34,.5+min(px*.3,.3),b2.a*smoothstep(.55,.82,a.b)*far);
 vec2 q=-(w2*${(1.2*bend).toFixed(2)}+rp*${(.1*bend).toFixed(3)})*min(dw,3.);float d=pX.x*pY.y-pX.y*pY.x;o=clamp(vec2(q.x*pY.y-q.y*pY.x,q.y*pX.x-q.x*pX.y)/(abs(d)<1e-9?1e-9:d),-40.,40.)*(1.-under);}`:''}`;
 }
 /** Colour c of an animal's skin at normal n -> what is laid over the picture: light from above, the water's own loss, the surface over it. `edge` 0 .. 1 = its soft outline. */
 const throughSea=(own=false)=>`vec3 kD=smoothstep(vec3(5.,30.,225.),vec3(26.,120.,320.),vec3(vSeaK.x)),low=mix(mix(mix(uSf[21],uSf[2],kD.x),uSf[1],kD.y),uSf[0],kD.z),hue=low/max(low.g,low.b),c,Lw=normalize(mix(uSf[11],vec3(0.,1.,0.),.30+.35*inw)),sunL=uSf[6]*uSf[10].g,amb=uSf[3]*.18+uSf[4]*.36+uSf[5]*.30;
-// under water the light comes from the water all round, and what is left of the sun has lost its gold (gold on a grey back was olive)
+${''/* under water the light comes from the water all round, and what is left of the sun has lost its gold (gold on a grey back was olive) */}
 amb=mix(amb,amb*.35+hue*(.19+.23*uSf[10].g),inw);sunL=mix(sunL,dot(sunL,vec3(.3,.55,.15))*vec3(1.,.96,1.10),(.55+.3*inw)*smoothstep(.75,.5,uSf[12].x));
 {${own?'c=col;':'float w=smoothstep(-.35,1.,dot(n,Lw));c=mix(col,max(col,vec3(.30,.34,.42)),.55*smoothstep(.5,.75,uSf[12].x)*smoothstep(-.2,.8,n.y))/* moonlight on a dark back: black on a black sea was not to be seen */*(amb*(.60+.40*n.y)+sunL*(.06+w*w))*(1.3+.6*uSf[12].x+.15*smoothstep(.5,.75,uSf[12].x));'}
-// a faint net of light on the back
+${''/* a faint net of light on the back */}
 if(dw>.05&&l<60.){vec2 q=(vVeilW.xz+.3*o*vec2(length(pX),length(pY)))*1.25+vVeilY*.5;float t=uVeilTime*.55;q+=.42*sin(q.yx*1.7+vec2(t,-t*.8));float a=abs(sin(q.x+t*.4)+sin(q.y*1.13-t*.5))*.5,b=1.-a;b*=b;b*=b;c+=col*sunL*b*b*1.3*skin*smoothstep(.1,.8,n.y)*exp(-dw*.32)*smoothstep(60.,30.,l);}}
 float path=dw/sqrt(1.-(1.-V.y*V.y)*.565)+l*.0035,T=exp(-path*.23${own?'-.45*inw':''});c*=1.25/(1.+.8*max(c.r,max(c.g,c.b)));c*=exp(-path*vec3(.24,.03,.0))${own?'':'*mix(vec3(1.),hue,.42*(1.-exp(-dw*1.4)))'};${own?/* brown times blue is olive: the shell goes over to a grey of the water's own */'c=mix(c,dot(c,vec3(.3,.55,.15))*(.45+1.1*hue),.55*inw);':''}`;
 const REEF_PAINT=`
@@ -365,7 +365,7 @@ if(part<.5){
  col=mix(${C('rsBack')},${C('rsFlank')},smoothstep(.02,.9,g/line));
  col=mix(col,${C('rsBelly')},belly);
  for(int i=0;i<5;i++){float at=.80-float(i)*.062;col=mix(col,${C('rsTip')},crLine(x+.03*cos(P.y*9.),at,.007)*smoothstep(-.13,-.09,P.y)*smoothstep(.11,.07,P.y)*step(.12,abs(P.z))*.85);}
- // the mouth under the snout
+ ${''/* the mouth under the snout */}
  float my=1.17-3.6*P.z*P.z;col=mix(col,${C('rsTip')},crLine(x,my,.012)*step(P.y,-.03)*smoothstep(.17,.14,abs(P.z))*.8);
 }else{
  float reach=S.y,tip=0.,edge=0.;if(P.y>.2&&P.x>-.5){tip=smoothstep(.36,.40,reach);edge=smoothstep(.29,.33,reach);}else if(P.x<-1.4){tip=max(smoothstep(P.y>0.?.74:.44,P.y>0.?.80:.5,reach),smoothstep(.90,.95,S.z)*step(P.y,.1));edge=0.;}else{tip=P.x>-.35?smoothstep(.62,.68,reach):smoothstep(.14,.18,reach);}
@@ -405,12 +405,12 @@ float skin=part<.5&&S.w>.3?0.:1.;vec3 c;
 if(under>.5){vec3 L=normalize(mix(uSf[11],vec3(0.,1.,0.),.35+.4*inw));float w=dot(n,L)*.5+.5,lit=.42+.5*smoothstep(.12,.8,w)+.1*smoothstep(.72,.8,w);
 c=col*mix(vec3(.72,.86,1.1)*lit,vec3(lit),smoothstep(.5,1.,lit))*1.12;c+=col*uSf[1]*.35*smoothstep(.3,-.8,n.y);c*=mix(uSf[10],vec3(1.),.12);${waterRound}}
 else{
-// the outline: gone where the skin turns away, softer the deeper it lies; a fin's edges and tip thin out
+${''/* the outline: gone where the skin turns away, softer the deeper it lies; a fin's edges and tip thin out */}
 float m=min(dw*${many?'.8':'.5'},1.),k=dot(n,V),edge=mix(1.,smoothstep(.0,.12+.55*m,k)*smoothstep(0.,.12,dot(normalize(vCrN),V)),min(dw*4.,1.));
 if(part>.5&&part<1.5||part>5.5){float r=min(S.z,1.-S.z);edge=mix(1.,smoothstep(.0,.10,k)*smoothstep(-.02,.05+.22*m,r),min(dw*4.,1.));}
 ${/* a manta's wing is one thin blade */paint===MANTA_PAINT?'if(part<.5)edge=mix(1.,smoothstep(.0,.10,k)*mix(1.,smoothstep(.0,.06+.34*m,-S.w),smoothstep(.5,.95,S.z))*smoothstep(2.33,2.3-.45*m,S.z),min(dw*4.,1.));':''}
 vec3 cS;{${throughSea()}
-// wet skin over the line: the high sky in it (a back looks up: with the pale horizon it was a grey patch, and grey beside so much blue is seen as brown), the sun on it
+${''/* wet skin over the line: the high sky in it (a back looks up: with the pale horizon it was a grey patch, and grey beside so much blue is seen as brown), the sun on it */}
 float dry=1.-inw,f=1.-max(k,0.),cool=min(abs(uSf[12].x-.5)*4.,1.);c=mix(c*mix(vec3(1.),vec3(.84,.98,1.16),dry*cool),mix(uSf[4],mix(uSf[5],uSf[3],f*f),.45),dry*(.07+.6*f*f*f));c+=mix(uSf[6],vec3(dot(uSf[6],vec3(.3,.55,.15))),(.5+.4*smoothstep(.5,.0,uSf[12].x))*smoothstep(.75,.5,uSf[12].x))*uSf[10].g*pow(max(dot(reflect(-V,n),normalize(uSf[11]+vec3(0.,.35,0.))),0.),80.)*(${gloss}*3.4)*dry*skin;
 ${SEA_OUT}cS=c;gl_FragColor.a=A;}c=cS;A=gl_FragColor.a;}
 A*=vSeaK.z;if(A<.02)discard;gl_FragColor=vec4(c,A);}}
@@ -445,16 +445,16 @@ void main(){vec3 o=(modelMatrix*vec4(${BLOWHOLE.map(v=>v.toFixed(2)).join(',')},
 float h1(vec2 p){p=fract(p*vec2(.1031,.1130)+uBlow.y);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),f.x),f.y);}
 void main(){float t=uBlow.x,l=clamp(t/${BLOW.length.toFixed(1)},0.,1.),y=q.y,top=3.9*(1.-exp(-4.6*t))-.35*l*l;
- // two breaths side by side at the root (a whale has two nostrils), one cloud above
+ ${''/* two breaths side by side at the root (a whale has two nostrils), one cloud above */}
  float w=.14+(.25+.26*l)*max(y,0.)+.34*sqrt(l)*smoothstep(0.,1.2,y),fork=.10+.16*y;vec2 p=vec2(q.x,y);
  float up=3.4*(1.-exp(-2.6*t));vec2 c=vec2(p.x*1.15,(p.y-up)*.95);float a=ns(c*1.9+vec2(0.,3.)),b=ns(c*4.3+a*1.3),d=ns(c*9.5+b*1.7);float n=a*.52+b*.31+d*.17;
  float x=(q.x+(a-.5)*.55*smoothstep(.2,2.,y))/w,core=exp(-x*x*1.5)*.62+.38*(exp(-pow((q.x-fork)/(w*.55),2.))+exp(-pow((q.x+fork)/(w*.55),2.)));
  float head=smoothstep(top+.15,top-1.05,y+(n-.5)*1.1),foot=smoothstep(-.12,.10,y)*smoothstep(-.7,1.1,y-(t-.55)*1.7);
  float k=core*head*foot,thin=mix(.08,.50,l*l*(3.-2.*l));float mist=smoothstep(thin,thin+.75,k+(n-.5)*.75)*mix(.80,.36,l)*(1.-smoothstep(.66,1.,l))*smoothstep(0.,.07,t);
- // light: the sun's side of the cloud, brighter against the sun, the sea's own shade below
+ ${''/* light: the sun's side of the cloud, brighter against the sun, the sea's own shade below */}
  vec3 V=normalize(cameraPosition-vW),N=normalize(vR*clamp(x,-1.3,1.3)*.8+V*.55+vec3(0.,.45+(b-.5)*1.4,0.)),L=normalize(uSf[11]);
  float lit=smoothstep(-.35,.85,dot(N,L)),glow=pow(max(dot(-V,L),0.),6.);vec3 col=mix(mix(uSf[8],uSf[7],.45),uSf[7],lit)*(1.+.35*glow);
- // drops: thrown out of the crown, falling back
+ ${''/* drops: thrown out of the crown, falling back */}
  float dr=0.;for(int i=0;i<9;i++){float s=float(i)+uBlow.y*7.,r=fract(s*.618),r2=fract(s*.367+.21),u=max(0.,t-.12-.2*r2);vec2 o=vec2((r-.5)*2.3*u,(3.9+2.2*r2)*u-3.6*u*u+.1);vec2 e=(q-o)*vec2(1.,.62);dr=max(dr,smoothstep(.034,.014,length(e))*step(.001,u)*step(.05,o.y));}
  float al=max(mist,dr*.75);if(al<.008)discard;gl_FragColor=vec4(mix(col,uSf[7]*1.05,dr),al);
 #include <colorspace_fragment>
