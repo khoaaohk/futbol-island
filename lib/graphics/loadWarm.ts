@@ -201,11 +201,11 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  };
  /** calm-start: what can stop a picture while its program is missing (the player, the sky, the sea's sheets, a wall close by: never held back) is handed over before the rest of the first picture. The waves' sheet came as no. 18
   *  of 40 and stopped frame 0 for 160 to 510 ms in the model of a phone with an empty shader cache. */
- const putA=(it:LwItem)=>{let stops=false;if(calmOn&&trim==='3'&&holdStart>=0&&W&&!it.screen&&!it.depth)try{stops=wtName(it.o)==='sea-crest'/* small, and part of the first picture: last of 49 it came half a second after the card */||essentialDraw(it.o,W.camera,W.scene);}catch{/* as before: in its turn */}
+ const putA=(it:LwItem)=>{let stops=false;if(calmOn&&trim==='3'&&holdStart>=0&&W&&!it.screen&&!it.depth)try{stops=it.o.name==='island-sea-crest'||essentialDraw(it.o,W.camera,W.scene);}catch{/* as before: in its turn */}
   if(!stops){qA.push(it);return;}it.lead=true;let i=0;while(i<qA.length&&qA[i].lead)i++;qA.splice(i,0,it);};
  /** Queue one object (+ its shadow twins) if its key is new under the current light set. */
  const enqueue=(o:T.Object3D,tierA:boolean,first=false)=>{
-  if(!W||!drawable(o))return;const k=itemKey(o)+(W.lights?'|t':'|s');
+  if(!W||!drawable(o))return;if(o.name==='island-sea-crest'&&calmOn&&trim==='3'&&holdStart>=0)tierA=true;/* the shore waves: hidden until their columns are made, and part of the first picture (half a second after the card in two cold starts of four) */const k=itemKey(o)+(W.lights?'|t':'|s');
   if(seen.has(k)){if(tierA&&!later(o))promote(o);return;}seen.add(k);
   const lt=later(o);if(lt)tierA=false;const fq=!lt&&!tierA&&(first||(!!firstRule&&firstRule(o)));const q=tierA?qA:fq?qF:qB;
   const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;

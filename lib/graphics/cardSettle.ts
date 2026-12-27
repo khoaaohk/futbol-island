@@ -9,14 +9,14 @@
  * Such a start may take longer, but only as long as the driver IS behind (`behind`, a fence right after the first picture): SETTLE_MS after it has caught up the card goes, also on a phone that never makes a
  * picture in time.
  * `sea`: a part of the first picture is still being made (the sea's floor, its swell and shore waves, lib/graphics/seaSurf.ts `busy`): SETTLE_SEA_MS more at most, and the pictures that draw it for the first
- * time are the card's too. Without it the shore waves came 1.1 s after the card in one start of three.
+ * time are the card's too (the swell's program is asked for when its mesh is made: on the way back from a shop 0.4 s before it can be drawn). Without it the shore waves came 1.1 s after the card in one start of three.
  */
-export const SETTLE_SEA_MS=400,SETTLE_MS=350,SETTLE_PICTURES=3,SETTLE_GAP_MS=40,SETTLE_DRAWS_MS=2000;
+export const SETTLE_SEA_MS=600,SETTLE_MS=350,SETTLE_PICTURES=3,SETTLE_GAP_MS=40,SETTLE_DRAWS_MS=2000;
 /** The longest wait. `since` = ms since the island was first drawn behind the card. */
 export function settleMax(search:string,since=Infinity):number{const usual=Math.max(SETTLE_MS,SETTLE_DRAWS_MS-since);try{const v=new URLSearchParams(search).get('settle_ms');return v&&/^\d{1,4}$/.test(v)?+v:usual;}catch{return usual;}}
 /** Asked once at the start of each picture, from the first one after which the card could go: true = let it go. */
 type Fence={insert():void;busy():boolean;dispose():void}|null;
 export function createSettle(max:number,now:()=>number=()=>performance.now(),fence:Fence=null,behind:Fence=null):(waiting?:boolean,sea?:boolean)=>boolean{let from=-1,last=0,good=0,caught=-1,fresh=0;
  return (waiting=false,sea=false)=>{const t=now();if(from<0){from=last=t;if(max>0)behind?.insert();return max<=0;}if(caught<0&&!behind?.busy())caught=t;
-  fresh=sea?SETTLE_PICTURES:Math.max(0,fresh-1);const more=fresh?SETTLE_SEA_MS:0;if(waiting||sea||t-last>SETTLE_GAP_MS){good=0;fence?.dispose();}else if(++good===1)fence?.insert();last=t;
+  fresh=sea?SETTLE_PICTURES:waiting&&fresh?fresh:Math.max(0,fresh-1);const more=fresh?SETTLE_SEA_MS:0;if(waiting||sea||t-last>SETTLE_GAP_MS){good=0;fence?.dispose();}else if(++good===1)fence?.insert();last=t;
   const go=t-from>=max+more||caught>=0&&t-caught>=SETTLE_MS+more||good>=SETTLE_PICTURES&&!fence?.busy();if(go){fence?.dispose();behind?.dispose();}return go;};}
