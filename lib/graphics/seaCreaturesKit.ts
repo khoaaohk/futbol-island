@@ -400,9 +400,9 @@ float f=smoothstep(1.-life,1.24-life,F.r*.94+.06*F.g)*smoothstep(.02,.45,life),w
 vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w)),mix(uSf[18],uSf[7],smoothstep(.10,.75,F.b)),f);float A=max(f*.78,w*w*q*.26)*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(c,A);`;
 /** finWater: P = metres before (+) and behind the fin, how far it stands out (0 .. 1), metres aside. */
 const FIN_PAINT=`float x=vCrP.x,z=abs(vCrP.z),back=max(-x,0.),t=uCr.x,d=length(vec2(max(abs(x)-.22,0.),z)),arm=.05+.25*back,out1=abs(z-arm),end=smoothstep(3.8,2.4,back)*smoothstep(.05,.45,back);vec4 F=texture2D(uSeaFoam,p*.9+vec2(.02,-.03)*t);
-float life=vCrP.y*(.95*exp(-d*8.)+(.95*smoothstep(.09+.05*back,0.,out1)*exp(-back*.5)+.4*exp(-z*8.-back*.8))*end);life*=.78+.22*sin(x*5.+2.*sin(x*2.3-t*1.3));
+float life=vCrP.y*(.95*exp(-d*8.)+(1.2*smoothstep(.10+.06*back,0.,out1)*exp(-back*.38)+.6*exp(-z*7.-back*.7))*end);life*=.78+.22*sin(x*5.+2.*sin(x*2.3-t*1.3));
 float f=smoothstep(1.-life,1.24-life,F.r*.94+.06*F.g)*smoothstep(.02,.4,life),w=sin((back+z*z*1.4)*13.+t*1.5),q=vCrP.y*end*exp(-back*.7)*smoothstep(arm+.12,arm-.12,z),l1=vCrP.y*end*exp(-back*.55)*smoothstep(.10+.05*back,0.,out1);
-vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w)),mix(uSf[18],uSf[7],smoothstep(.10,.75,F.b)),max(f,l1*.5));float A=max(f*.8,max(w*w*q*.20,l1*.26))*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(c,A);`;
+vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w+l1*9.)),mix(uSf[18],uSf[7],smoothstep(.10,.75,F.b)),max(f,l1*.85));float A=max(f*.85,max(w*w*q*.26,l1*.46))*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(c,A);`;
 /** A school's shadow on the ground: soft at its rim, softer the higher they swim. */
 const shadePaint=(far:string)=>`${throughSea().replace('vec3 kD','vec3 col=vec3(0.),n=vec3(0.,1.,0.);float skin=0.;vec3 kD')}float A=vCrP.x*.52*smoothstep(.05,.45,V.y)*smoothstep(1.,.1,${far})*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(low*vec3(.10,.30,.42),A);`;
 /** Marks, light, water, foam; the picture's own colours, after the tone mapping (as the sea's). */
@@ -418,10 +418,13 @@ else{
 ${''/* the outline: gone where the skin turns away, softer the deeper it lies; a fin's edges and tip thin out */}
 float m=min(dw*${many?'.8':'.5'},1.),k=dot(n,V),edge=mix(1.,smoothstep(.0,.12+.55*m,k)*smoothstep(0.,.12,dot(normalize(vCrN),V)),min(dw*4.,1.));
 if(part>.5&&part<1.5||part>5.5){float r=min(S.z,1.-S.z);edge=mix(1.,smoothstep(.0,.10,k)*smoothstep(-.02,.05+.22*m,r),min(dw*4.,1.));}
+${''/* a fin on the back stands before the back, not before the sea: soft there it left a hole round itself */}if(part>.5&&part<1.5&&P.y>0.&&${paint===REEF_PAINT?'abs(P.z)<.06&&P.x>-1.4':paint===MANTA_PAINT?'abs(P.z)<.05':paint===SHARK_PAINT?'abs(P.z)<.2&&P.x>-4.5':'abs(P.z)<.2'})edge=1.;
 ${/* a manta's wing is one thin blade */paint===MANTA_PAINT?'if(part<.5)edge=mix(1.,smoothstep(.0,.10,k)*mix(1.,smoothstep(.0,.06+.34*m,-S.w),smoothstep(.5,.95,S.z))*smoothstep(2.33,2.3-.45*m,S.z),min(dw*4.,1.));':''}
+${''/* a thin upright blade is lit through, not black against the back it stands on */}
+if(part>.5&&part<1.5)n=normalize(n+vec3(0.,.8,0.));
 vec3 cS;{${throughSea()}
 ${''/* wet skin over the line: the high sky in it (a back looks up: with the pale horizon it was a grey patch, and grey beside so much blue is seen as brown), the sun on it */}
-float dry=1.-inw,f=1.-max(k,0.),cool=min(abs(uSf[12].x-.5)*4.,1.);c=mix(c*mix(vec3(1.),vec3(.84,.98,1.16),dry*cool),mix(uSf[4],mix(uSf[5],uSf[3],f*f),.45),dry*(.07+.6*f*f*f));c+=mix(uSf[6],vec3(dot(uSf[6],vec3(.3,.55,.15))),(.5+.4*smoothstep(.5,.0,uSf[12].x))*smoothstep(.75,.5,uSf[12].x))*uSf[10].g*pow(max(dot(reflect(-V,n),normalize(uSf[11]+vec3(0.,.35,0.))),0.),80.)*(${gloss}*3.4)*dry*skin;
+float dry=1.-inw,f=1.-max(k,0.),cool=min(abs(uSf[12].x-.5)*4.,1.);c=mix(c*mix(vec3(1.),vec3(.84,.98,1.16),dry*cool),mix(uSf[4],mix(uSf[5],uSf[3],f*f),.45),dry*(${many?'.04+.16':'.07+.6'}*f*f*f));${''/* the pink evening sky in a dark skin is seen as maroon beside so much blue */}c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(.92,.98,1.22),.65*dry*(1.-cool));c+=mix(uSf[6],vec3(dot(uSf[6],vec3(.3,.55,.15))),(.5+.4*smoothstep(.5,.0,uSf[12].x))*smoothstep(.75,.5,uSf[12].x))*uSf[10].g*pow(max(dot(reflect(-V,n),normalize(uSf[11]+vec3(0.,.35,0.))),0.),80.)*(${gloss}*3.4)*dry*skin;
 ${SEA_OUT}cS=c;gl_FragColor.a=A;}c=cS;A=gl_FragColor.a;}${many?`
 ${''/* froth where the surface cuts a fin or the tip of a wing: as thick on a steep side as on a flat one */}{float h=abs(VEIL_SEA-vVeilY)/max(sqrt(max(1.-n.y*n.y,0.)),.2),q=smoothstep(.09,0.,h+.03*sin(vVeilW.x*23.+vVeilW.z*19.+uVeilTime*3.))*smoothstep(45.,15.,l)*(1.-under)*.75;c=mix(c,uSf[7],q);A=max(A,q);}`:''}
 A*=vSeaK.z;if(A<.02)discard;gl_FragColor=vec4(c,A);}}
