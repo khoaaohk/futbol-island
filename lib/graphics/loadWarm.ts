@@ -240,16 +240,19 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   if(!stops){qA.push(it);return;}it.lead=true;let i=0;while(i<qA.length&&qA[i].lead)i++;qA.splice(i,0,it);};
  /** short card (Dec 27 2026): what the title's camera sees when it stands where Town's first picture is taken from (islandWarm.ts): a chunk that only shows on the horizon was no thing "near the start", and the card waited for it. */
  let ahead:T.Frustum|null=null;
- /** The kinds queued on the title of which nothing in that picture was met yet. A kind is asked for once, for the first thing of it that the walk comes to, wherever that stands: when a thing in the picture follows, the kind moves
-  *  up (the far half of the island and the ground chunks came only when Town stood, 1.8 s on the way in a slowed Chrome). */
- const unseen=new Map<string,LwItem[]>(),toFront=(x:LwItem)=>{x.near=undefined;if(x.f)return;for(const q of [qTA,qB]){const i=q.indexOf(x);if(i>=0){q.splice(i,1);x.f=true;qF.push(x);return;}}};
+ /** The kinds (and kinds of shadow) queued on the title of which nothing in that picture was met yet. A kind is asked for once, for the first thing of it that the walk comes to, wherever that stands: when a thing in the picture
+  *  follows, the kind moves up (the far half of the island and the ground chunks came only when Town stood, 1.8 s on the way in a slowed Chrome). */
+ const unseen=new Map<string,LwItem>(),looked=new WeakSet<T.Object3D>(),
+  toFront=(k:string)=>{const x=unseen.get(k);if(!x)return;unseen.delete(k);x.near=undefined;if(!x.f)for(const q of [qTA,qB]){const i=q.indexOf(x);if(i>=0){q.splice(i,1);x.f=true;qF.push(x);return;}}},
+  met=(o:T.Object3D,k:string)=>{const c=o as T.Mesh,casts=c.castShadow&&renderer.shadowMap.enabled;if(!ahead||holdStart>=0||!unseen.has(k)&&!casts||looked.has(o)||later(o)||!tierAOf(o,ahead))return;looked.add(o);toFront(k);
+   if(casts)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,false);if(t){t.f=true;qF.push(t);stats.items++;}else toFront(twinKey(c as never,depthStateOf(m as never)));}};
  /** Queue one object (+ its shadow twins) if its key is new under the current light set. */
  const enqueue=(o:T.Object3D,tierA:boolean,first=false)=>{
   if(!W||!drawable(o))return;if(o.name==='island-sea-crest'&&calmOn&&trim==='3'&&holdStart>=0)tierA=true;/* the shore waves: hidden until their columns are made, and part of the first picture (half a second after the card in two cold starts of four) */const k=itemKey(o)+(W.lights?'|t':'|s');
-  if(seen.has(k)){const b=ahead&&holdStart<0?unseen.get(k):undefined;if(b&&!later(o)&&tierAOf(o,ahead!)){unseen.delete(k);b.forEach(toFront);}if(tierA&&!later(o))promote(o);if(!later(o))again(o,tierA);return;}seen.add(k);
+  if(seen.has(k)){met(o,k);if(tierA&&!later(o))promote(o);if(!later(o))again(o,tierA);return;}seen.add(k);
   const lt=later(o),away=lt&&holdStart>=0&&notYet(o);if(lt)tierA=false;if(away&&(o as T.InstancedMesh).isInstancedMesh&&!(o as T.InstancedMesh).count)return;/* rings and force fields of players who are not here: made when somebody comes */const seen_=first||!!ahead&&holdStart<0&&tierAOf(o,ahead),fq=!lt&&!tierA&&(seen_||!!firstRule&&firstRule(o)),near_=fq&&!seen_&&!!ahead||undefined;const q=tierA?qA:fq?qF:qB;
-  const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined,near:near_};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;const wait=ahead&&holdStart<0&&!tierA&&!seen_&&!lt?[it0]:null;if(wait)unseen.set(k,wait);
-  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled&&!away/* or the first picture's shadow of the same kind would count as asked for */)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;t.near=near_;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);wait?.push(t);stats.items++;}}
+  const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined,near:near_};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;const wait=!!ahead&&holdStart<0&&!tierA&&!seen_&&!lt;if(wait)unseen.set(k,it0);
+  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled&&!away/* or the first picture's shadow of the same kind would count as asked for */)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;t.near=near_;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);if(wait)unseen.set(twinKey(c as never,t.depth!),t);stats.items++;}else if(seen_)toFront(twinKey(c as never,depthStateOf(m as never)));}
  };
  /** An object already queued in tier B (title walk) that Town's hold finds in view moves to tier A. */
  const promote=(o:T.Object3D)=>{for(const q of [qF,qB]){const i=q.findIndex(x=>x.o===o);if(i>=0){const it=q.splice(i,1)[0];it.tierA=true;putA(it);return;}}};
