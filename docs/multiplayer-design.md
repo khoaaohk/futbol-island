@@ -776,9 +776,28 @@ only to clients that say they know them.
   itself (`lib/under/isleRoom.ts`) runs the bridge's sender four times a second: true place, depth and speed.
 - **Rooms and divers share heights** (rooms use y -40 .. -30 m). The zone tells them apart: a room pose is Indoors, a diver is Sea. Always ask `roomOf`,
   never the height. A pose at a door never keeps the depth of the dive before it (`fillLocalBody`).
-- **The island draws** a friend deeper than 3.2 m as a swimmer at the surface over the spot (`townBridge.ts` admit). The big sea does not draw
-  friends yet; the true depth is in the poses for whoever builds that.
+- **The island draws** a friend deeper than 3.2 m as a swimmer at the surface over the spot (`townBridge.ts` admit). The big sea draws them where
+  they really are: next section.
 - **A larger sea later** needs a new bit and a new box: the numbers of this one are then as fixed as OLD_BOUNDS.
 - **Tests** `tests/mp-sea-friends.cjs` (released and new client on released and new relay, the released side read from git; `--faults` puts every
   fault in and wants red), `multiplayer/bots/sea.mjs` (the same over real sockets round the whole sea, and what a tick costs).
 - **Deploy** the relay first, then the site: `cd multiplayer/relay && npx wrangler deploy` (no migration, no new binding). Back: `npx wrangler rollback <version-id>`.
+
+## Friends see each other below (Dec 26 2026, branch `under-friends`, not deployed)
+
+A drawing job only: the wire, the relay and its bounds are as they were.
+
+- **When** (`lib/under/palWatch.ts`): a few times a second the dive room looks at the poses the page remembers. The first party friend in `Zone.Sea` within
+  160 m fetches the drawing (`lib/under/pals.ts`, its own part). Nobody below: nothing is fetched, built or drawn.
+- **Who**: your party, without those you hid. Not drawn: strangers of the public island. Muted friends make no emotes. A cap on bodies, nearest first:
+  phone 3 / 2 / 1, wide 5 / 3 / 1 by the sea's own load steps, none with the Battery saver; whoever is over it keeps the name (25 m, eight at most, as on land).
+- **How**: the island's own figure in their look and kit, with the mask and fins of our own diver, in one mesh and one draw (`palSkin.ts`); the pose is our own
+  diver's (`diver.ts`), fed by `palSwim.ts`, which follows the few reports a second on a damped spring and works out tilt, effort and the stretched-out glide from the way.
+- **The ride is not on the wire.** `Mode` knows Swim and Dive, no manta, submarine or Sailfish. Whoever is faster than a swimmer (5.6 m/s) is drawn stretched out
+  with a string of bubbles. Showing the ride needs one new value from the sender, agreed like `Cap.Sea`: not done.
+- **Emotes** that arrive are shown (bubble, wave, high five, cheer). Below there is no button that sends one: the wheel belongs to the island and the rooms.
+- **One of each**: while the two pictures are one (you go down or come up), the island's stand-in over a deep friend goes as the water clears (`clearSea` in
+  `roomParty.ts`), and a friend at the top has one name.
+- **The maps** (`seaMap.ts`, `seaChart.ts`): friends as on the island's maps, by `friendDots` (nobody hidden, no strangers).
+- **Tests**: `tests/under-pals.cjs` (real connections, bridge and relay room on one clock; `--faults` puts every fault in and wants red);
+  pictures without a build: `node scripts/under/friends-lab.cjs`.

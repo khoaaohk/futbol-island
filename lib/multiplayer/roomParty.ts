@@ -42,6 +42,9 @@ export function hiddenFriends(): ReadonlySet<MemberId> { return hiddenIds; }
  *  island avatar is hidden meanwhile (not a user choice: hiddenFriends() stays the party sheet's Hide list). */
 let matchIds: ReadonlySet<MemberId> = new Set();
 export function setMatchFriends(ids: ReadonlySet<MemberId>): void { matchIds = ids; for (const f of Array.from(filterSubs)) f(); }
+/** The moment the big sea's picture and the island's are one (lib/under/isleRoom.ts: you go down or come up), 0..1: how clear the top of the water is. For the island a friend
+ *  deep below is a swimmer over the spot (townBridge.ts admit); that one goes as the water clears, for then their own body shows through it: one friend, not two. */
+export const clearSea = { k: 0 };
 /** Hide / Mute changed (the island's door hints recount). */
 export function onFriendFilters(fn: () => void): () => void { filterSubs.add(fn); return () => { filterSubs.delete(fn); }; }
 export function mutedFriends(): ReadonlySet<MemberId> { return mutedIds; }

@@ -8618,3 +8618,12 @@ Owner: "make sure we bump off of them and there is a reaction from them", "in th
 - **Drawn bodies against each other** (`node scripts/under/overlap.cjs all swim,manta,sub`, real corners, full speed, 20 pictures a second): 0 to 18 cm, twice more: the manta's tail in the submarine 22, the giant squid between the submarine and the floor 30. The soft skin is 10 cm.
 - **Tests:** `under-bump` (45 s), `under-acts` (8 s), `under-bodies` (17 s); 67 faults put in one at a time, 66 found (the one left: a touch that takes all of your speed).
 - **Not known:** pictures a second, heat and battery on a phone; the first download (only the word `bump` was added to the list of the sea's counts).
+
+## Under the sea: friends of your party swim there too (Dec 26 2026, branch `under-friends`, not deployed)
+
+- **Nothing without a friend below:** a look at the remembered poses every 400 ms. The drawing is a part of its own, fetched when a party friend in the water is within 160 m.
+- **One draw per friend.** Body, limbs, the one hair and the one hat they wear, mask and fins are one geometry (6404 triangles near, 2452 from 8.5 m on), posed in one vertex program from the island's own figure row. Hair and hat styles nobody wears are not in it. Shapes are shared by friends who dress alike and are given back.
+- **Cap:** 3 bodies on a phone, 2 and 1 when the sea takes its load down, none with the Battery saver. Names and signs are sprites; `underWorld.ts` takes them out of its own count of draws.
+- **Made a part at a time,** in the same steps as the rest of the sea. Put together in one go a body was a step of up to 22 ms (Node on a Mac).
+- **Measured in Node on a Mac, not on a phone:** see the hand-off for pictures and draws in a browser. Script about .1 ms a picture and friend; from 16 m on the pose is worked out every second picture.
+- **Not known:** pictures a second, heat and battery on a phone with three friends in view.

@@ -18,7 +18,7 @@ import {readTimeOfDay} from '../town/fishing/timeOfDay';
 import {distanceToLandableDeck} from '../town/landableDecks';
 import {requestAnyOrientation} from '../orientationMode';
 import {multiplayerEnabled} from '../multiplayer/config';
-import {partyConnection} from '../multiplayer/roomParty';
+import {clearSea,partyConnection} from '../multiplayer/roomParty';
 import {createPalWatch} from './palWatch';
 import {Cap} from '../../multiplayer/protocol';
 import {mountUnder as mountPage} from './page';
@@ -72,7 +72,7 @@ export function createUnderRoom(o:SandPorts,slot:SandSlot,onGone:()=>void){
     /* its end is just under the ceiling, wherever the sea's own eye still is: on the way down that one first floats over the water */const low=Math.max(Math.min(own,phase==='out'?-.42:DIP.low),world!.floor(c.position.x,c.position.z)+.6);p.y=from.p.y+((phase==='out'?low:own+(low-own)*(1-k**8))-from.p.y)*k;c.position.copy(p);
     /* it looks as far beside you as the two do: you stay in your place in the picture (out of your own eyes: just the way between the two) */if(b0.r>.8&&b1.r>.8){aim(p,e2.set(0,0,0),b2);e0.set(b0.b+(b1.b-b0.b)*k-b2.b,b0.a+near(b0.a,b1.a)*k-b2.a,e0.z+near(e0.z,e1.z)*k,'YXZ');}else e0.set(e0.x+(e1.x-e0.x)*k,e0.y+near(e0.y,e1.y)*k,e0.z+near(e0.z,e1.z)*k,'YXZ');
     c.quaternion.setFromEuler(e0);const f=from.fov+(c.fov-from.fov)*k;moved=c.fov;c.fov=f;c.updateProjectionMatrix();}}
-  if(phase==='in'||phase==='out'){const ty=Math.tan(c.fov*Math.PI/360),tx=ty*c.aspect;c.getWorldDirection(F);R.set(1,0,0).applyQuaternion(c.quaternion);V.set(0,1,0).applyQuaternion(c.quaternion);glassNow=calm?fade<=0?0:fade>=1?1:.5:shown(glass(c.position.y,F.y,R.y,V.y,tx,ty));veil=calm?0:phase==='in'?ease((t-DIP.veil)/DIP.veilIn):glassNow>0?1:Math.max(0,veil-dt/DIP.veilOut);hold=glassNow===0&&veil<=0;}
+  if(phase==='in'||phase==='out'){const ty=Math.tan(c.fov*Math.PI/360),tx=ty*c.aspect;c.getWorldDirection(F);R.set(1,0,0).applyQuaternion(c.quaternion);V.set(0,1,0).applyQuaternion(c.quaternion);glassNow=calm?fade<=0?0:fade>=1?1:.5:shown(glass(c.position.y,F.y,R.y,V.y,tx,ty));clearSea.k=veil=calm?0:phase==='in'?ease((t-DIP.veil)/DIP.veilIn):glassNow>0?1:Math.max(0,veil-dt/DIP.veilOut);hold=glassNow===0&&veil<=0;}
   else if(phase==='play'||phase==='rise')below(dt);if(world){mates?.look(world);if(world.pals)world.pals.over=glassNow<1&&c.position.y>0;}};
  /** The sea's own lens keeps its opening for itself (eye.ts): given back after each picture. */let moved=0;
  // ---- The water line on the glass: the picture of the sea laid over the island's, below the line only.
@@ -190,10 +190,10 @@ const hook=()=>{const was=r.render,mine=(s:T.Object3D,c:T.Camera)=>{if(probing){
  const none=new T.Scene(),dot=new T.WebGLRenderTarget(1,1),sure=()=>{const was=renderer.getRenderTarget();renderer.setRenderTarget(dot);probing=true;try{r.render(none,flatCam);}finally{renderer.setRenderTarget(was);}if(probing){probing=false;hook();}};
  /** While both worlds take turns nothing may come between: looked at every picture, not five times a second. */
  const watch=()=>{let n=calls,still=0;const f=()=>{if(phase!=='in'&&phase!=='out')return;still=calls===n?still+1:0;n=calls;if(still>1&&r.render!==mineNow){hook();still=0;}requestAnimationFrame(f);};requestAnimationFrame(f);};
- function finish(){if(world){world.input.rise=0;world.diver?.gear(1);}home();phase='ready';hold=false;shot?.dispose();shot=null;moving=0;}
+ function finish(){clearSea.k=0;if(world){world.input.rise=0;world.diver?.gear(1);}home();phase='ready';hold=false;shot?.dispose();shot=null;moving=0;}
  /** The island's Explore button hangs over the dive spot: not on the glass while you go down and come up. */
  let crossing=false;/** An explore ball earns a card: its window (it takes every touch) waits until you are up again. */const cards=cardHoldId('under');function cross(on:boolean){crossing=on;holdCardOffers(cards,on);/* nor the breath of the island's own short dive */for(const b of document.querySelectorAll<HTMLElement>('[data-dive-go],[data-dive-breath]'))b.style.visibility=on?'hidden':'';}
- function dispose(){if(phase==='gone')return;cross(false);dim(false,0);for(const n of PRESS)removeEventListener(n,thumb as EventListener,true);removeEventListener('keydown',keyed,true);removeEventListener('keyup',keyed,true);const inside=phase==='play'||phase==='rise';phase='gone';after.length=0;removeEventListener('resize',turned);if(inside){/* below() left the depth and the speed down there in the island's swimmer */sea.v.x=sea.v.z=0;if(body)body.position.y=SEA_LEVEL-1;}if(inside||css){setRatio(ratioWas);home();const c=cover;cover=null;c?.();}slot.i=false;delete slot.w;clearInterval(guard);hands(false);unhook();page.dispose();shell.remove();shot?.dispose();dot.dispose();mat.dispose();quad.geometry.dispose();work.clear();onGone();}
+ function dispose(){if(phase==='gone')return;clearSea.k=0;cross(false);dim(false,0);for(const n of PRESS)removeEventListener(n,thumb as EventListener,true);removeEventListener('keydown',keyed,true);removeEventListener('keyup',keyed,true);const inside=phase==='play'||phase==='rise';phase='gone';after.length=0;removeEventListener('resize',turned);if(inside){/* below() left the depth and the speed down there in the island's swimmer */sea.v.x=sea.v.z=0;if(body)body.position.y=SEA_LEVEL-1;}if(inside||css){setRatio(ratioWas);home();const c=cover;cover=null;c?.();}slot.i=false;delete slot.w;clearInterval(guard);hands(false);unhook();page.dispose();shell.remove();shot?.dispose();dot.dispose();mat.dispose();quad.geometry.dispose();work.clear();onGone();}
  return{dive,/** Dive as soon as the sea is there. */wait(on_:boolean){waiting=on_;},dispose,stats,slow,took,up,get world(){return world;},get phase(){return phase;},get glass(){return glassNow;},get k(){return k;},get inside(){return phase!=='making'&&phase!=='ready'&&phase!=='gone';}};
 }
 export type UnderRoom=ReturnType<typeof createUnderRoom>;
