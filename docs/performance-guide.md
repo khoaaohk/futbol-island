@@ -8618,7 +8618,9 @@ Owner's wish: more creatures for the sea book. Football purpose (AGENTS.md): eve
 - **One draw per friend.** Body, limbs, the one hair and the one hat they wear, mask and fins are one geometry (6404 triangles near, 2452 from 8.5 m on), posed in one vertex program from the island's own figure row. Hair and hat styles nobody wears are not in it. Shapes are shared by friends who dress alike and are given back.
 - **Cap:** 3 bodies on a phone, 2 and 1 when the sea takes its load down, none with the Battery saver. Names and signs are sprites; `underWorld.ts` takes them out of its own count of draws.
 - **Made a part at a time,** in the same steps as the rest of the sea. Put together in one go a body was a step of up to 22 ms (Node on a Mac).
-- **Measured in Node on a Mac, not on a phone:** see the hand-off for pictures and draws in a browser. Script about .1 ms a picture and friend; from 16 m on the pose is worked out every second picture.
+- **As many bodies as are drawn are kept** for twenty seconds more (330 KB each at most). With one spare a phone made 14 bodies a minute while six friends swam round you: the nearest three change every few seconds.
+- **Measured in two windows of a build on a Mac (headless Chrome, relay of this checkout), not on a phone:** a friend is one draw, their name one more. The sea's whole picture with one friend in it: 33 to 38 draws, 42,000 to 60,000 triangles; with six friends round a phone-sized window 40 draws and 63,000. It kept its 30 pictures a second (the sea's own limit on phones) with one friend and with six.
+- **Script (Node on a Mac):** three friends .06 ms a picture; .23 ms in the picture they come into view, when their pose is brought to its end; from 16 m on the pose is worked out every second picture.
 - **Not known:** pictures a second, heat and battery on a phone with three friends in view.
 
 ## Under the sea: you bump off the animals and each answers in its own way (Dec 26 2026, branch sea-bump, not deployed)

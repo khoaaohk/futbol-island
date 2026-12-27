@@ -791,6 +791,7 @@ A drawing job only: the wire, the relay and its bounds are as they were.
   160 m fetches the drawing (`lib/under/pals.ts`, its own part). Nobody below: nothing is fetched, built or drawn.
 - **Who**: your party, without those you hid. Not drawn: strangers of the public island. Muted friends make no emotes. A cap on bodies, nearest first:
   phone 3 / 2 / 1, wide 5 / 3 / 1 by the sea's own load steps, none with the Battery saver; whoever is over it keeps the name (25 m, eight at most, as on land).
+  As many bodies again are kept for twenty seconds, so that a crowd does not have them made anew all the time.
 - **How**: the island's own figure in their look and kit, with the mask and fins of our own diver, in one mesh and one draw (`palSkin.ts`); the pose is our own
   diver's (`diver.ts`), fed by `palSwim.ts`, which follows the few reports a second on a damped spring and works out tilt, effort and the stretched-out glide from the way.
 - **Where they are now, not where they were**: smoothed reports are half a second old. That was 2 m behind a swimmer, 7 behind a manta and 13 in the Current: two who

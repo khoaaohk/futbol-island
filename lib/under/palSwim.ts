@@ -35,7 +35,7 @@ export function palStep(o:PalSwim,p:RemotePose,dt:number,late=.25,keep?:(p:{x:nu
   o.flow=new_?w:to(o.flow,w,w>o.flow?2:1.3,dt);const k=m*o.flow,g=(m-k)*AHEAD,e=new_?1e3:EASE;o.gx=to(o.gx,Math.sin(p.yaw)*g,e,dt||1);o.gz=to(o.gz,Math.cos(p.yaw)*g,e,dt||1);x+=o.ax*k+o.gx;y=Math.min(SWIM.rest,y+o.ay*k);z+=o.az*k+o.gz;yaw+=o.at*k;if(keep&&o.flow<.5&&g>.15){led.x=x;led.y=y;led.z=z;keep(led);x=led.x;y=Math.min(SWIM.rest,led.y);z=led.z;}}
  const far=(x-s.x)**2+(y-s.y)**2+(z-s.z)**2;
  const leap=!o.set||p.fade<.05||far>LEAP*LEAP;
- if(leap){const first=!o.set;o.set=true;s.x=x;s.y=y;s.z=z;s.vx=s.vy=s.vz=0;s.yaw=yaw;s.yawV=s.roll=s.pitch=0;s.speed=0;s.atTop=y>-.3;if(first)o.gear=y<-.6?1:0;}
+ if(leap){const first=!o.set,v=p.mode===Mode.Busy?0:p.speed;o.set=true;s.x=x;s.y=y;s.z=z;/* on their way already, if they swim */s.vx=Math.sin(yaw)*v;s.vy=0;s.vz=Math.cos(yaw)*v;s.yaw=yaw;s.yawV=s.roll=s.pitch=0;s.speed=0;s.atTop=y>-.3;if(first)o.gear=y<-.6?1:0;}
  else if(dt>0){/* a soft spring (critically damped, exact for any dt) draws them to where the reports say: whatever those do from one to the next, their speed never jumps. It keeps them another fifth of a second behind, which nobody sees */
   const idle=p.speed<.4&&far<.1,w=o.pull=to(o.pull,idle?REST:PULL,idle?1.5:12,dt),h=Math.exp(-w*dt),a=s.x-x,b=s.y-y,c=s.z-z,u=(s.vx+w*a)*dt,q=(s.vy+w*b)*dt,r=(s.vz+w*c)*dt;s.vx=(s.vx-w*u)*h;s.vy=(s.vy-w*q)*h;s.vz=(s.vz-w*r)*h;s.x=x+(a+u)*h;s.y=Math.min(SWIM.rest,y+(b+q)*h);s.z=z+(c+r)*h;
   const e=near(s.yaw-yaw),g=(s.yawV+PULL*e)*dt,i=Math.exp(-PULL*dt);s.yawV=(s.yawV-PULL*g)*i;s.yaw=near(yaw+(e+g)*i);}
@@ -45,6 +45,6 @@ export function palStep(o:PalSwim,p:RemotePose,dt:number,late=.25,keep?:(p:{x:nu
  const deep=-s.y;s.under=hold((deep-.12)/.75,0,1);if(s.atTop?deep>.44:deep<.09)s.atTop=!s.atTop;
  o.carried=leap?(v>CARRIED?1:0):to(o.carried,s.speed>CARRIED?1:s.speed<CARRIED-1.2?0:o.carried>.5?1:0,3,dt);
  /* legs: what the speed asks for; carried, they are long and still. Setting off shows more than going on (as with your own diver, whose effort is your thumb) */
- const work=s.speed<.35?0:hold(.35+s.speed/5,0,1)*(1-.9*o.carried);s.effort=to(s.effort,work,work>s.effort?6:3,dt);
+ const work=s.speed<.35?0:hold(.35+s.speed/5,0,1)*(1-.9*o.carried);s.effort=leap?work:to(s.effort,work,work>s.effort?6:3,dt);
  const on=deep>.75?1:deep<.35?0:o.gear>.5?1:0;o.gear=leap&&on===1&&deep>1.5?1:hold(o.gear+(on>o.gear?1:-1)*(on===o.gear?0:dt/.45),0,1);
  return leap;}
