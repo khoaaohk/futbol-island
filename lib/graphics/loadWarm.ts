@@ -62,7 +62,7 @@ export type LoadWarm={
  tick(mode?:'title'|'load'|'play',dt?:number,still?:boolean,calm?:number):void;
  /** coldfreeze lag_essready: no new issues while on (polls continue): Town's essential wait behind the card wants a quiet GPU process. */
  pause(on:boolean):void;
- /** calm-start (Dec 26 2026): the player waits: the tap (it calls this itself), or a page without a title. From here to the first picture only what that picture draws, then the street's people and the waves (SOON);
+ /** calm-start (Dec 26 2026): the player waits: the tap (it calls this itself), or a page without a title. From here to the first picture only what that picture draws, then the people in the street (SOON);
   *  the rest comes in play, one at a time in calm pictures. The other 30 programs of the list stood in the driver's queue before the first picture's own draws: the card stayed 0.7 to 0.9 s longer for them. */
  few():void;
  /** calm-start: the driver is fast, or has this version's programs in its cache (QUICK_MS). */

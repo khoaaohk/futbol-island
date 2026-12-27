@@ -10,7 +10,7 @@ import {lagOn} from './lagSwitches';
  *    never calm and for a player who never stands still.
  *  - no pictures for ASLEEP_MS (the map, the settings, a quiz: the island's loop sleeps): turns from a timer. A hidden page: nothing.
  */
-export const HOLD_MS=4000,TURN_MS=4,STILL_MS=9,CARD_MS=12,TITLE_MS=5,TITLE_GAP_MS=12,AWAY_MS=8,AWAY_GAP_MS=16,CALM_PICTURES=3,LATE_X=1.5,STARVE_MS=1500,STARVE_MIN_MS=100,ASLEEP_MS=250,/** a first draw waits this long at most for the driver to be done with everybody's programs */DRIVER_MS=2000;
+export const HOLD_MS=4000,TURN_MS=4,STILL_MS=9,CARD_MS=12,/** behind the drawn island, while the card waits for the sea only: nobody sees these pictures */CARD_SEA_MS=40,TITLE_MS=5,TITLE_GAP_MS=12,AWAY_MS=8,AWAY_GAP_MS=16,CALM_PICTURES=3,LATE_X=1.5,STARVE_MS=1500,STARVE_MIN_MS=100,ASLEEP_MS=250,/** a first draw waits this long at most for the driver to be done with everybody's programs */DRIVER_MS=2000;
 type Timer=unknown;
 export type TurnAsk={/** lower first (default 5) */rank?:number;/** milliseconds needed at once: ahead of all others, in any picture; 0 = it can wait */now?:()=>number;
  /** The piece draws something for the first time. The driver builds its pipeline behind every program it still compiles, whoever asked for them (real iPhone XS, Dec 6: the Arcade's glass, 26 ms alone, stood
@@ -52,7 +52,7 @@ export function createConductor(d:ConductorDeps={}){
    *  the island; only jobs up to this rank take turns between its own steps (0 = what the first picture shows: the sea; under the card its pictures stand in the driver's queue in front of everything else). */
   title(free:boolean,upTo=Infinity){if(!free)tapped=true;most=upTo;idle=free&&!tapped;if(idle)arm();else if(control<0&&timer!==null){clearT(timer);timer=null;}},
   /** The loading card waits: one long turn per waiting picture. `upTo`: the island is being drawn behind it already: only jobs up to this rank (0 = what the first picture shows). */
-  card(upTo?:number){card=clock();const a=!given&&!hidden()&&pick(upTo);if(a)give(a,CARD_MS);},
+  card(upTo?:number,ms=CARD_MS){card=clock();const a=!given&&!hidden()&&pick(upTo);if(a)give(a,ms);},
   /** `game:interactive`. */
   control(){if(control<0)control=clock();if(asks.length)arm();},
   /** At the end of each drawn island picture. `stands`: the view did not move in it. */
