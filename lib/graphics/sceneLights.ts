@@ -20,5 +20,7 @@ export function holdSceneLights(renderer:object,scene:T.Object3D):number{
   try{return raw.call(r,object,camera,target);}finally{delete (s as {traverseVisible?:unknown}).traverseVisible;}
  };
  return list.length;}
+/** The lights that shine now, in the walk's own order; null: nobody has looked them up (behindHouses.ts asks its question under the same light state). */
+export const shiningLights=(scene:T.Object3D):T.Object3D[]|null=>held.get(scene)?.filter(l=>shines(l,scene))??null;
 /** The island goes: its compiles walk the scene again. */
 export const dropSceneLights=(scene:T.Object3D)=>{held.delete(scene);};

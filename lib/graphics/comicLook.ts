@@ -395,6 +395,9 @@ export function comicWarmScenes(renderer:T.WebGLRenderer){return warmScenes.get(
 /** Rooms R4 (lib/shop/studioRenderer.ts): the renderer's render() as it was before the look wrapped it (no banded chunks, no ink
  *  pass). The Kit Shop studios draw a design's exact colours on the island renderer through it. Unwrapped renderers: their render(). */
 const plainRenders=new WeakMap<T.WebGLRenderer,(scene:T.Object3D,camera:T.Camera)=>void>();
+const lastTargets=new WeakMap<T.WebGLRenderer,()=>T.WebGLRenderTarget|null>();
+/** What the island's last picture was drawn into (null: straight onto the screen): a question about the picture is asked in its own size and format (behindHouses.ts). */
+export function comicTarget(renderer:T.WebGLRenderer):T.WebGLRenderTarget|null{return lastTargets.get(renderer)?.()??null;}
 export function plainRender(renderer:T.WebGLRenderer):(scene:T.Object3D,camera:T.Camera)=>void{return plainRenders.get(renderer)??renderer.render.bind(renderer);}
 /** The renderer's compile WITHOUT the comic chunks (arcade games in-page: lib/arcade/islandGameRenderer.ts compiles a game's programs as
  * its plain render draws them; the comic-patched compile would cache comic programs under the same keys). */
@@ -549,7 +552,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
   renderer.info.render.calls+=calls;renderer.info.render.triangles+=tris;// Town's heat feed reads the frame's totals
   comicStats.pass=true;comicStats.width=w;comicStats.height=h;lastTarget=target;
  }
- let lastTarget:T.WebGLRenderTarget|null=null;
+ let lastTarget:T.WebGLRenderTarget|null=null;lastTargets.set(renderer,()=>passOn?lastTarget:null);
  const aaStill=()=>comicMotion.force?comicMotion.force==='still':comicMotion.still;
  // dev-only measuring hook (heat A/B scripts: time the composite alone against the last frame's target)
  if(devHooks()){const dev=comicStats as ComicStats&{quad?:()=>void;target?:()=>T.WebGLRenderTarget|null};dev.quad=()=>{if(target)baseRender(quadScene,quadCam);};dev.target=()=>lastTarget??target;(dev as {motion?:typeof comicMotion}).motion=comicMotion;(dev as {setPass?:(on:boolean)=>void}).setPass=on=>{passOn=on;};(dev as {rt?:()=>unknown}).rt=()=>rt?{...rtStats,keys:rt.keys(),misses:rt.misses,allocs:rt.allocs,frees:rt.frees}:null;try{(window as unknown as {__fiComic?:ComicStats}).__fiComic=comicStats;}catch{}}
