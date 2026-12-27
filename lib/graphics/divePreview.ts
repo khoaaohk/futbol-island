@@ -162,9 +162,10 @@ export function buildDiveTells(spot:DiveSpot){
  if(L.tell.kind==='balls')L.tell.pts.forEach((p,i)=>{const [x,z]=I(p.x,p.z);// footballs afloat, bobbing like the buoys
   M.compose(new T.Vector3(x,WATER_Y+.06,z),Q.setFromEuler(new T.Euler(i,i*2,0)),new T.Vector3(L.tell.r,L.tell.r,L.tell.r));
   add(new T.IcosahedronGeometry(1,1),M,(_,l)=>{const k=Math.abs(l.x)+Math.abs(l.y)*1.3+Math.abs(l.z)*.7;return Math.sin(k*6)>.55?dark:white;},[1,i*2.17,0,0]);});
- if(L.tell.kind==='turtle'){const p=L.tell.pts[0],[x,z]=I(p.x,p.z),b=L.bowl!,[bx,bz]=I(b.x,b.z),yaw=Math.atan2(z-bz,x-bx)+Math.PI/2,t={geometry:seaTurtleBand('low')};// a turtle coming up to breathe (seaTurtle.ts low band, 160 triangles)
+ // the new sea's own turtles and rays swim round these two spots (zoneLife.ts, cayMantas.ts): these two stood in for them, one went up and down like a lift, dry and olive, the other was cut out of three triangles
+ if(L.tell.kind==='turtle'&&!REEF_ON.m){const p=L.tell.pts[0],[x,z]=I(p.x,p.z),b=L.bowl!,[bx,bz]=I(b.x,b.z),yaw=Math.atan2(z-bz,x-bx)+Math.PI/2,t={geometry:seaTurtleBand('low')};// a turtle coming up to breathe (seaTurtle.ts low band, 160 triangles)
   M.compose(new T.Vector3(x,WATER_Y-.08,z),Q.setFromEuler(new T.Euler(0,-yaw,0)),new T.Vector3(1.3,1.3,1.3));add(t.geometry,M,()=>new T.Color(1,1,1),[2,(spot.blob%7)*3,0,0]);}
- if(L.tell.kind==='ray'){const p=L.tell.pts[0],[cx,cz]=I(p.x,p.z),R=L.tell.r*sc,g=new T.BufferGeometry();// a ray silhouette gliding a loop over the shoal
+ if(L.tell.kind==='ray'&&!REEF_ON.m){const p=L.tell.pts[0],[cx,cz]=I(p.x,p.z),R=L.tell.r*sc,g=new T.BufferGeometry();// a ray silhouette gliding a loop over the shoal
   const s=1.1,wing=[0,0,1.1*s, 1.2*s,0,-.1*s, 0,0,-.5*s, 0,0,1.1*s, 0,0,-.5*s, -1.2*s,0,-.1*s, 0,0,-.5*s, .08*s,0,-.5*s, 0,0,-1.6*s];
   g.setAttribute('position',new T.Float32BufferAttribute(wing,3));M.makeTranslation(cx+R,UNDER_SURFACE_Y-.4,cz);add(g,M,()=>new T.Color(SHOAL_RAY),[3,0,cx,cz]);}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('normal',new T.Float32BufferAttribute(N,3));

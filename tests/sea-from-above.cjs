@@ -109,6 +109,35 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
    for(let h=.004;h<.6;h*=1.07){let R=0,r=top;for(let i=0;i<count;i++){R=Math.max(R,r*sm(from,1,h/r));r*=by;}R=R*more+plus;assert.ok(R>=h,`${k}: a wave of ${h.toFixed(3)} m stands in front of it (${R.toFixed(3)})`);assert.ok(R<h*2+.03,`${k}: too far in front of a wave of ${h.toFixed(3)} m (${R.toFixed(3)})`);}}
   grid.dispose();});
 
+ // Dec 27 2026, in the real game: a hole in the snout of a shark and a humpback that came towards the player (the end of the body was open by 3 cm, the room for a soft edge made it 15 to 36), and of a shark
+ // seen from in front or behind no more than fins and a haze: the soft edge went by the angle of the skin, and along a body seen lengthwise all of it turns away
+ ok('a body is closed at both ends, with its room for a soft edge too, and seen from in front or behind it is as whole as from the side',()=>{
+  const open=(g,part,room)=>{const p=g.getAttribute('position'),n=g.getAttribute('normal'),q=g.getAttribute('aSkin'),i=g.index.array,ids=new Map(),edges=new Map();let some=0;
+   const id=v=>{const k=[0,1,2].map(c=>Math.round((p.getComponent(v,c)+n.getComponent(v,c)*room)*2e3)).join();if(!ids.has(k))ids.set(k,ids.size);return ids.get(k);};
+   for(let t=0;t<i.length;t+=3){if(q.getX(i[t])!==part)continue;some++;const w=[0,1,2].map(c=>id(i[t+c]));for(let c=0;c<3;c++){const e=[w[c],w[(c+1)%3]].sort((x,y)=>x-y).join();if(w[c]!==w[(c+1)%3])edges.set(e,(edges.get(e)||0)+1);}}
+   assert.ok(some>40,'no body found');return [...edges.values()].filter(c=>c===1).length;};
+  for(const k of ['whale-shark','humpback']){const m=K.whaleModel(k);assert.deepEqual([open(m.near,0,.16),open(m.far,0,.16)],[0,0],k+': open edges near, far');}
+  const g=K.schoolOf('reef-shark').model.geometry;assert.deepEqual([open(g,0,.05),open(g,10,.05)],[0,0],'reef-shark: open edges near, far');
+  const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);},num='(\\.?\\d*\\.?\\d+)';
+  for(const [k,long,wide] of [['whale-shark',6,1.5],['humpback',6.3,1.3],['reef-shark',2.6,.48]]){const f=built(kinds[k]).fragmentShader,n=new RegExp(`max\\(smoothstep\\(\\.0,${num}\\+${num}\\*m,k\\)\\*smoothstep\\(0\\.,${num},k0\\),smoothstep\\(\\.0,${num}\\+${num}\\*m,rim\\)\\*smoothstep\\(0\\.,${num},k0\\)\\)`).exec(f);assert.ok(n,k+': the rim in metres is gone');const [,A,B,C,D,E,F]=n.map(Number);
+   // an egg of its measures, 12 and 90 degrees from its long axis, two metres down: how much of what is seen has more than half its colour
+   const share=(deg,metres)=>{const c=Math.cos(deg*Math.PI/180),s=Math.sin(deg*Math.PI/180),N=60,R=Math.hypot(long*s,wide*c),k0=(u,v)=>{/* the point of the egg under u (across), v (up) */const M=1/long**2,W=1/wide**2,a=c*c*M+s*s*W,b=u*s*c*(W-M),d=u*u*(s*s*M+c*c*W)+v*v*W-1,q=b*b-a*d;if(q<0)return -1;const w=(b+Math.sqrt(q))/a,x=(w*c+u*s)*M,z=(w*s-u*c)*W,y=v*W;return (x*c+z*s)/Math.hypot(x,y,z);};
+    let all=0,seen=0;for(let i=-N;i<=N;i++)for(let j=-N;j<=N;j++){const u=i/N*R,v=j/N*wide,h=1e-4,a=k0(u,v);if(a<0)continue;const gx=(a-Math.max(0,k0(u-Math.sign(u)*h,v)))/h,gy=(a-Math.max(0,k0(u,v-Math.sign(v)*h)))/h,rim=a/Math.max(2*Math.hypot(gx,gy),1e-6);all++;if(Math.max(sm(0,A+B,a)*sm(0,C,a),metres?sm(0,D+E,rim)*sm(0,F,a):0)>.5)seen++;}return seen/all;};
+   const side=share(90,true),front=share(12,true);console.log(`     ${k}: ${Math.round(side*100)} % of it from the side, ${Math.round(front*100)} % from in front (by the angle alone ${Math.round(share(12,false)*100)} %)`);assert.ok(side>.75&&front>.7,`${k}: ${side.toFixed(2)} / ${front.toFixed(2)}`);}});
+
+ // Dec 27 2026: two dive spots had a stand-in of their own from the days before the real animals: a turtle that went up and down like a lift, dry and olive at sunset, and a ray cut out of three flat triangles
+ ok('no cut-outs among them: a dive spot draws no turtle and no ray of its own where the real ones swim; the gold fish of the shallows is not olive in evening water, and blue leads in it at night',()=>{
+  const on=load(path.join(base,'lib/town/water/reefSwitch.ts')).REEF_ON,R=load(path.join(base,'lib/town/water/reefTropical.ts')),P=G('divePreview'),L=load(path.join(base,'lib/town/seaLifeAreas.ts')),spots=load(path.join(base,'lib/town/water/diveSpots.ts')).DIVE_SPOTS,was=on.m;on.m=R;
+  const own=[...spots].map(d=>[d.id,P.buildDiveTells(d).getAttribute('position').count]).filter(q=>q[1]).map(q=>q[0]);on.m=was;assert.deepEqual(own.filter(id=>/turtle|ray/.test(id)),[]);assert.equal(own.length,1,'the footballs of the ball crates stay: '+own);
+  const near=(id,loops)=>{const d=spots.find(q=>q.id===id);return loops.filter(l=>l.points.some(q=>Math.hypot(q.x-d.x,q.z-d.z)<30)).length;};
+  assert.ok(near('turtle-pool',open.zoneLife.tracks.map(t=>t.loop).filter(l=>l.kind==='turtle'))>=1,'a real turtle at Turtle Pool');assert.ok(near('ray-meadow',L.OPEN_SEA_RAY_GROUPS.flatMap(g=>g.loops))>=1,'real rays at Ray Meadow');
+  const s={uniforms:{},fragmentShader:T.ShaderLib.lambert.fragmentShader};R.reefLife(s);const n=/outgoingLight\.b=max\(outgoingLight\.b,mix\(outgoingLight\.b,min\(outgoingLight\.r,outgoingLight\.g\),(\S+?)\*smoothstep\((\S+?),(\S+?),uSf\[12\]\.x\)\)\);outgoingLight=mix\(outgoingLight,dot\(outgoingLight,vec3\((\S+?)\)\)\*vec3\((\S+?)\),(\S+?)\*smoothstep\((\S+?),(\S+?),uSf\[12\]\.x\)\);/.exec(s.fragmentShader);assert.ok(n,'the evening and the night of the small fish are gone');
+  const v=t=>t.split(',').map(Number),sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);},U=X.SEA_SURF_UNIFORMS.uSf.value,said=[];
+  for(const hour of ['day','sunset','night']){X.setSeaSurf(hour);X.stepSeaSurf(99);const late=U[12].x;for(const c of ['#f0c43c','#ef8f3a'])for(const deep of [.4,1.5]){const o=new T.Color(c).toArray().map((q,i)=>{const k=Math.exp(-[.2,.035,.022][i]*deep);return q*U[10].getComponent(i)*(.8+.3*U[6].getComponent(i))*k+U[1].getComponent(i)*(1-k)*.5;});
+    o[2]=Math.max(o[2],o[2]+(Math.min(o[0],o[1])-o[2])*n[1]*sm(+n[2],+n[3],late));const lum=v(n[4]).reduce((a,w,i)=>a+w*o[i],0),k=n[6]*sm(+n[7],+n[8],late),e=o.map((q,i)=>q+(lum*v(n[5])[i]-q)*k);
+    if(hour==='sunset')assert.ok(e[2]>.55*Math.min(e[0],e[1]),`${hour} ${c}: olive`);if(hour==='night')assert.ok(e[2]>e[1]&&e[2]>e[0],`${hour} ${c}: ${e.map(q=>q.toFixed(3))}: grey or olive beside deep blue`);said.push(hour+' '+new T.Color(...e.map(q=>Math.min(1,q))).getHexString());}}
+  console.log('     '+said.join(', '));X.setSeaSurf('sunset');X.stepSeaSurf(99);});
+
  ok('one program for each kind, as before: nothing new to prepare during play',()=>{
   const keys=['whale-shark','humpback','manta','reef-shark'].map(k=>{const a=K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey();assert.equal(a,K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey());return a;});assert.equal(new Set(keys).size,4);
   assert.equal(new Set(Object.values(open.zoneLife.meshes).map(m=>m.material)).size,1,'turtles, fish and jellies share one');

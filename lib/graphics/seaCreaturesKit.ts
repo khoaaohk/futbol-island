@@ -24,7 +24,7 @@ type V3=[number,number,number];
 type Surface=(u:number,v:number)=>V3;
 /** part: what the paint makes of it. a, b: the paint's two measures. flex: how loosely it follows (0 stiff .. 1 a fin's tip). */
 type Skin=(u:number,v:number,p:V3)=>[a:number,b:number,flex:number];
-export type Patch={part:number;S:Surface;us:number[];vs:number[];/** the coarse mesh's rows and columns (none = gone from afar, drawn into `to`) */fu?:number[];fv?:number[];to?:V3;skin:Skin;ring?:boolean};
+export type Patch={part:number;S:Surface;us:number[];vs:number[];/** the coarse mesh's rows and columns (none = gone from afar, drawn into `to`) */fu?:number[];fv?:number[];to?:V3;skin:Skin;ring?:boolean;/** both ends close in one point */ends?:boolean};
 export const PART={body:0,fin:1,eye:2,mouth:3,knob:4,flipper:6,fluke:7} as const;
 
 const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
@@ -66,7 +66,11 @@ export function* putting(out:Sink,p:Patch,us:number[],vs:number[],toFar:boolean,
    for(let k=0;k<3;k++)out.far.push((A[k]*(1-fu)+B[k]*fu)*(1-fv)+(D[k]*(1-fu)+C[k]*fu)*fv);
   }else if(toFar&&p.to)out.far.push(...p.to);else out.far.push(...q);
   const s=p.skin(u0,v,q);out.skin.push(p.part+band,s[0],s[1],s[2]);
- });}yield;
+ });
+ // an end left open (3 cm) grew to a hole in the snout with the room for a soft edge (seaVert): one point there, looking straight ahead
+ if(p.ends&&(i===0||i===us.length-1)){const w=vs.length,at=(base+i*w)*3,m=[0,0,0,0,0,0];for(let j=0;j<w-1;j++)for(let k=0;k<3;k++){m[k]+=out.pos[at+j*3+k]/(w-1);m[k+3]+=out.nor[at+j*3+k];}
+  const l=Math.hypot(m[3],m[4],m[5])||1;for(let j=0;j<w;j++)for(let k=0;k<3;k++){out.pos[at+j*3+k]=out.far[at+j*3+k]=m[k];out.nor[at+j*3+k]=m[k+3]/l;}}
+ }yield;
  const w=vs.length;for(let i=0;i+1<us.length;i++)for(let j=0;j+1<w;j++){const a=base+i*w+j,b=a+w,c=b+1,d=a+1,flat=(m:number,n:number)=>length([out.pos[m*3],out.pos[m*3+1],out.pos[m*3+2]],[out.pos[n*3],out.pos[n*3+1],out.pos[n*3+2]])<1e-5;
   const t=(x:number,y:number,z:number)=>{if(!(flat(x,y)||flat(y,z)||flat(z,x)))out.idx.push(...(o>0?[x,y,z]:[x,z,y]));};t(a,b,c);t(a,c,d);}
 }
@@ -97,7 +101,7 @@ function body(rows:readonly (readonly number[])[],us:number[],nv:number,fu:numbe
  const S:Surface=(u,v)=>{const [x,w,ht,hb,e]=through(rows,u),a=v*Math.PI*2,co=Math.cos(a),s=Math.sin(a),p:V3=[x,sgnPow(co,e)*(co>=0?ht:hb),sgnPow(s,e)*w];bend?.(p,co);return p;};
  const girth=new Map<number,number[]>(),N=48;
  const down=(u:number,v:number)=>{let g=girth.get(u);if(!g){g=[0];for(let i=1;i<=N;i++)g.push(g[i-1]+length(S(u,(i-1)/N/2),S(u,i/N/2)));girth.set(u,g);}const k=Math.min(v,1-v)*2*N,i=Math.min(N-1,Math.floor(k));return g[i]+(g[i+1]-g[i])*(k-i);};
- return {part:PART.body,S,us,vs:spread(0,1,nv),fu,fv:spread(0,1,fnv),/* flex: minus the metres up from the middle of the belly (the humpback's grooves run along it) */skin:(u,v,p)=>[p[0],down(u,v),down(u,v)-down(u,.5)]};
+ return {part:PART.body,ends:true,S,us,vs:spread(0,1,nv),fu,fv:spread(0,1,fnv),/* flex: minus the metres up from the middle of the belly (the humpback's grooves run along it) */skin:(u,v,p)=>[p[0],down(u,v),down(u,v)-down(u,.5)]};
 }
 function fin(front:V3[],back:V3[],thick:number[],face:V3,nu:number,nv:number,o:{far?:boolean;flex?:number;part?:number;shape?:(s:number,p:V3)=>void;fu?:number}={}):Patch{
  const S=finSurface(front,back,thick,face,o.shape),reach=length(front[0],front[front.length-1]);
@@ -427,7 +431,7 @@ if(under>.5){vec3 L=normalize(mix(uSf[11],vec3(0.,1.,0.),.35+.4*inw));float w=do
 c=col*mix(vec3(.72,.86,1.1)*lit,vec3(lit),smoothstep(.5,1.,lit))*1.12;c+=col*uSf[1]*.35*smoothstep(.3,-.8,n.y);c*=mix(uSf[10],vec3(1.),.12);${waterRound}}
 else{
 ${''/* the outline: gone where the skin turns away, softer the deeper it lies; a fin's edges and tip thin out */}
-float m=min(dw*${many?'.8':'.5'},1.),k=dot(n,V),edge=mix(1.,smoothstep(.0,.12+.55*m,k)*smoothstep(0.,.12,dot(normalize(vCrN),V)),min(dw*4.,1.));
+float m=min(dw*${many?'.8':'.5'},1.),k=dot(n,V),k0=dot(normalize(vCrN),V),rim=k0*length(dFdx(V))*l/max(length(vec2(dFdx(k0),dFdy(k0)))*2.,1e-6),edge=mix(1.,max(smoothstep(.0,.12+.55*m,k)*smoothstep(0.,.12,k0),smoothstep(.0,${many?'.03+.12':'.05+.22'}*m,rim)*smoothstep(0.,.05,k0)),min(dw*4.,1.));
 if(part>.5&&part<1.5||part>5.5){float r=min(S.z,1.-S.z);edge=mix(1.,smoothstep(.0,.10,k)*(.55+.45*smoothstep(-.02,.05+${many?'.12':'.2'}*m,r)),min(dw*4.,1.));}
 ${''/* a fin on the back stands before the back, not before the sea: soft there it left a hole round itself */}if(part>.5&&part<1.5&&P.y>0.&&${paint===REEF_PAINT?'abs(P.z)<.06&&P.x>-1.4':paint===MANTA_PAINT?'abs(P.z)<.05':paint===SHARK_PAINT?'abs(P.z)<.2&&P.x>-4.5':'abs(P.z)<.2'})${paint===REEF_PAINT?'{if(P.y<.285-.16*max(-P.x,0.))discard;edge=1.;}'/* its foot inside the body showed through the back's soft edge */:'edge=1.;'}
 ${/* a manta's wing is one thin blade */paint===MANTA_PAINT?'if(part<.5)edge=mix(1.,smoothstep(-.02,.07,k)*(1.-.45*m*smoothstep(.10*m,.0,-.5*S.w*max(2.05-.9*S.z,.05)))*smoothstep(2.32,2.29-.12*m,S.z),min(dw*4.,1.));else if(P.x<-1.)edge*=mix(1.,smoothstep(-2.86,-1.9,P.x),min(dw*4.,1.));else if(part<1.5)edge=mix(1.,edge,.35);if(edge<.15)discard;':''}
