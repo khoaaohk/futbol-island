@@ -361,7 +361,7 @@ amb=mix(amb,amb*.35+hue*(.19+.23*uSf[10].g),inw);sunL=mix(sunL,dot(sunL,vec3(.3,
 {${own?'c=col;':'float w=smoothstep(-.35,1.,dot(n,Lw));c=mix(col,max(col,vec3(.30,.34,.42)),.55*smoothstep(.5,.75,uSf[12].x)*smoothstep(-.2,.8,n.y))'/* moonlight on a dark back: black on a black sea was not to be seen */+'*(amb*(.60+.40*n.y)+sunL*(.06+w*w))*(1.3+.6*uSf[12].x+.15*smoothstep(.5,.75,uSf[12].x));'}
 ${''/* a faint net of light on the back */}
 if(dw>.05&&l<60.){vec2 q=(vVeilW.xz+.3*o*vec2(length(pX),length(pY)))*1.25+vVeilY*.5;float t=uVeilTime*.55;q+=.42*sin(q.yx*1.7+vec2(t,-t*.8));float a=abs(sin(q.x+t*.4)+sin(q.y*1.13-t*.5))*.5,b=1.-a;b*=b;b*=b;c+=col*sunL*b*b*1.3*skin*smoothstep(.1,.8,n.y)*exp(-dw*.32)*smoothstep(60.,30.,l);}}
-float path=dw/sqrt(1.-(1.-V.y*V.y)*.565)+l*.0035,T=exp(-path*.23${own?'-.45*inw':''});c*=1.25/(1.+.8*max(c.r,max(c.g,c.b)));c*=exp(-path*vec3(.24,.03,.0))${own?'':'*mix(vec3(1.),hue,.42*(1.-exp(-dw*1.4)))'};${own?/* brown times blue is olive: the shell goes over to a grey of the water's own */'c=mix(c,dot(c,vec3(.3,.55,.15))*(.45+1.1*hue),.55*inw);':''}`;
+${own?'':'c*=mix(1.,.64+.22*smoothstep(.5,.75,uSf[12].x),inw);'}float path=dw/sqrt(1.-(1.-V.y*V.y)*.565)+l*.0035,T=exp(-path*${own?'.23-.45*inw':'.18'});c*=1.25/(1.+.8*max(c.r,max(c.g,c.b)));c*=exp(-path*vec3(.24,.03,.0))${own?'':'*mix(vec3(1.),hue,.42*(1.-exp(-dw*1.4)))'};${own?/* brown times blue is olive: the shell goes over to a grey of the water's own */'c=mix(c,dot(c,vec3(.3,.55,.15))*(.45+1.1*hue),.55*inw);':''}`;
 const REEF_PAINT=`
 if(part<.5){
  float x=S.y,g=S.z,line=(.40+.035*sin(x*4.+.6)+.012*sin(x*13.))*mix(1.,.36,smoothstep(.2,-1.6,x));line=mix(line,.27,smoothstep(.9,1.35,x));float belly=smoothstep(line-.018,line+.022,g);
