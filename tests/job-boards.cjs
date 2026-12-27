@@ -94,7 +94,14 @@ scene.dispose();
  // Far from every sign: idle, hidden, no upload.
  cam.position.set(-400,20,-400);cam.lookAt(-400,0,-430);cam.updateMatrixWorld();const v3=bb.mesh.instanceMatrix.version;
  assert.equal(bb.update(cam,DT,false,true,{x:-400,z:-420}),0);assert.equal(bb.mesh.visible,false);bb.update(cam,DT,false,true,{x:-400,z:-420});
- assert(bb.mesh.instanceMatrix.version<=v3+1,'at most one upload (the hide) when leaving');a.dispose();bb.dispose();}
+ assert(bb.mesh.instanceMatrix.version<=v3+1,'at most one upload (the hide) when leaving');
+ // Owner, Dec 27 2026: "hide the job from above view": whoever flies (or stands on a roof) sees no badge, walkers see them as before.
+ {cam.position.set(j.board.x,30,j.board.z+20);cam.lookAt(j.board.x,2,j.board.z);cam.updateMatrixWorld();const ground=spots[0].y-3.25,e=new T.Matrix4();
+  const at=y=>{const n=bb.update(cam,DT,true,true,{x:j.board.x,y:ground+y,z:j.board.z+6});bb.mesh.getMatrixAt(0,e);return [n,new T.Vector3().setFromMatrixScale(e).x];};
+  const [n0,s0]=at(0);assert(n0>0&&s0>0,'on the ground: shown');assert.equal(at(5.9)[1],s0,'a jump or a low hover changes nothing');
+  let last=s0;for(let y=6;y<=10;y+=.25){const q=at(y)[1];assert(q<=last+1e-6&&last-q<s0*.12,'it shrinks smoothly, no pop');last=q;}
+  assert.equal(at(12)[0],0,'from above: none');assert.equal(bb.mesh.visible,false,'and nothing is drawn');assert.equal(at(1)[1],s0,'back down: full size');}
+ a.dispose();bb.dispose();}
 
 // 4. Heat audit #8: the panel view is compared field by field (no JSON round trip per call) and the frame key is not a string.
 {const src=fs.readFileSync(path.join(base,'lib/town/jobs/jobScene.ts'),'utf8');
