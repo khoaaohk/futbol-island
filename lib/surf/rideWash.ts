@@ -43,8 +43,8 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
   white=sheet>.5?l*smoothstep(0.,.22,u-3.)*(1.-smoothstep(.25,.95,u-3.+.35*(l-.5)))*(1.-smoothstep(.15,.75,back))*smoothstep(0.,.10,back)*.85:mix(l,1.,smoothstep(.3,.0,back)*(1.-abs(q.y)))*(1.-smoothstep(.3,1.,abs(q.y)))*(1.-smoothstep(.2,.8,back));c=mix(foam,sun,.25*sheet);}
  else if(u<.001){// lying on the water
   float behind=smoothstep(.75,-1.,a),tail=smoothstep(-.8,-1.1,a),turn=max(0.,s*side)*carve,wide=(.035+.13*speed)*(.35+behind)+turn*.34*behind+tail*(.05+.1*speed+.1*stall+.05*(-1.-a))*narrow;
-  float far=1.-smoothstep(-2.2,-3.1,a),d=mix(max(0.,sd),max(0.,abs(out_)-.16),tail);vec2 p=vec2(a*4.4+run*1.9,out_*10.5+.5*sin(a*2.3+run)+.3*sin(a*7.1-run*1.3));
-  float near_=1.-smoothstep(wide*.25,wide*(.7+.6*vn(vec2(a*3.+run*1.9,s*4.))),d),l=lace(p+.6*vec2(sin(p.y*.7+run),sin(p.x*.9)),.05+.3*near_*near_)*(.45+.55*lace(p*vec2(1.9,2.3)+5.,.34)),torn=streak(vec2(a*1.7+run*1.2,out_*13.)),f=near_*mix(mix(l*(.35+.65*vn(p*.31+run*.2)),torn,.62),1.,smoothstep(.8,1.,near_)*.45*(1.-tail*.8));
+  float far=smoothstep(-2.5,-1.4,a)/* the long track (surfTrail.ts) takes over */,d=mix(max(0.,sd),max(0.,abs(out_)-.16),tail);vec2 p=vec2(a*5.2+run*2.3,out_*7.4+.5*sin(a*2.3+run)+.3*sin(a*7.1-run*1.3));
+  float near_=1.-smoothstep(wide*.25,wide*(.7+.6*vn(vec2(a*3.+run*1.9,s*4.))),d),l=lace(p+.6*vec2(sin(p.y*.7+run),sin(p.x*.9)),.05+.3*near_*near_)*(.45+.55*lace(p*vec2(1.9,2.3)+5.,.34)),torn=streak(vec2(a*3.4+run*1.6,out_*6.2)+.8*l),f=near_*mix(mix(l*(.35+.65*vn(p*.31+run*.2)),torn,.34),1.,smoothstep(.8,1.,near_)*.45*(1.-tail*.8));
   f*=smoothstep(.95,.55,a)*far*smoothstep(.04,.3,speed);
   // the bow wave: a thin curl that leaves the front third and runs back along the rails
   float bow=abs(sd-.05-.2*clamp(.62-a,0.,1.)*(.5+speed)),b=(1.-smoothstep(.012,.05+.03*speed,bow))*smoothstep(.98,.55,a+.25*(vn(vec2(a*7.+run*1.9,s*5.))-.5))*smoothstep(-.7,.4,a)*speed*(.45+.55*lace(p*1.3,.3));
@@ -57,7 +57,7 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
  }else{// a sheet of water standing on the rail, torn at its top
   float t=u;vec4 A=texture2D(tex,vec2(a*.42+run*.12,t*.16-time*.05)),B=texture2D(tex,vec2(a*1.15+run*.33,t*.42-time*.12)+(A.xy-.5)*.1);float hh=A.b*.5+B.b*.5,web=A.a*.45+B.a*.55;
   // whole at the rail, torn into fingers above it, and gone before the tail: there the sheet would end in one flat corner
-  float end_=smoothstep(-1.0,-.30,a+.30*(hh-.5))*smoothstep(.60,.05,a+.30*(web-.5));white=smoothstep(-.04,.38,(hh-.5)*1.3+(web-.45)*.7+.52*end_-.62*t+.06)*end_*end_*(1.-smoothstep(.45,.95,t+.25*(hh-.5)))*smoothstep(-.02,.10,t)*.88;c=mix(foam,mix(shade,sun,.55),.25+.45*t);}
+  float end_=smoothstep(-1.0,-.30,a+.30*(hh-.5))*smoothstep(.60,.05,a+.30*(web-.5));white=smoothstep(-.04,.38,(hh-.5)*1.3+(web-.45)*.7+.52*end_-.62*t+.06)*end_*end_*(1.-smoothstep(.45,.95,t+.25*(hh-.5)))*smoothstep(-.02,.10,t)*.90;float glass=(1.-smoothstep(.08,.60,t+.35*(hh-.5)))*(1.-.65*max(0.,s*side)*carve);white*=mix(1.,.50,glass);c=mix(mix(foam,mix(shade,sun,.55),.20+.35*t),mix(shade,sun,.30),.7*glass);}
  white*=on;dark*=on;float A=white+dark*(1.-white);if(A<.01)discard;gl_FragColor=vec4((c*white+deep*dark*(1.-white))/A,A);
  #include <colorspace_fragment>
 }`;
@@ -91,7 +91,7 @@ export function createWash(water:Water,tex:T.Texture/** the foam's picture */){
    /* seen flat over the water, a large offset would draw the shade on the deck */mesh.material.polygonOffsetFactor=mesh.material.polygonOffsetUnits=afloat?-.4:-2;calm+=((quiet?1:s.phase==='paddle'?.5:0)-calm)*(1-Math.exp(-dt*3));turn+=(clamp(s.carve*1.25,0,1)-turn)*(1-Math.exp(-dt*10));
    U.run.value=(U.run.value+dt*(quiet?.15:s.phase==='paddle'?1.6*s.paddling+.2:s.v*.62))%600;U.speed.value+=(v-U.speed.value)*(1-Math.exp(-dt*6));U.carve.value=turn;U.still.value=calm;U.stall.value+=(s.stall-U.stall.value)*(1-Math.exp(-dt*8));U.show.value=show;U.afloat.value=afloat?1:0;U.hand.value=hand.on*show;U.narrow.value=1-.45*s.tube;
    f.set(s.nose.x,s.nose.y,s.nose.z);n0.set(s.normal.x,s.normal.y,s.normal.z);r.crossVectors(n0,f).normalize();// r = +x of the board
-   lean+=(clamp(s.thRate*1.2,-1,1)*-s.spec.dir-lean)*(1-Math.exp(-dt*9));U.side.value=Math.abs(lean)>.05?Math.sign(lean):0;
+   lean+=(clamp(s.thRate*1.2,-1,1)*-s.spec.dir-lean)*(1-Math.exp(-dt*9));U.side.value=lean;
    const spec:WaveSpec=s.spec,flat=s.t<0,H=spec.H,W=s.waveTime;
    // the two ways to go on the surface, per t and per D: any step in metres is solved in them
    let a11=0,a12=0,a22=0,det=1;if(!flat){waveAt(s.D,s.t,W,spec,o);const h=s.t>.97?-.012:.012;waveAt(s.D,s.t+h,W,spec,p);eT.set(p.pos.x-o.pos.x,p.pos.y-o.pos.y,p.pos.z-o.pos.z).multiplyScalar(1/h);waveAt(s.D+.03,s.t,W,spec,p);eD.set(p.pos.x-o.pos.x,p.pos.y-o.pos.y,p.pos.z-o.pos.z).multiplyScalar(1/.03);a11=eT.dot(eT);a12=eT.dot(eD);a22=eD.dot(eD);det=a11*a22-a12*a12||1;}

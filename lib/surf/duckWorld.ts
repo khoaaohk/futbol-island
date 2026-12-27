@@ -13,6 +13,7 @@ import * as T from 'three';
 import type {SurfWorld} from './surfWorld';
 import type {SurfUniforms} from './surfLight';
 import type {RideSim} from './rideSim';
+import {finTip,FINS} from './boardFins';
 import {floorOf} from './duckSim';
 import {createBelly,createClouds,createDeep,createFizz,duckUniforms,setDuckMood,type DuckUniforms} from './duckWater';
 import {SHOT_MOOD,hourOf,sunny} from './duckLight';
@@ -129,6 +130,8 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
   for(let k=0;k<7;k++){const X=1.6-2.6*k-1.2*r(),e=k%2?1:-1,Z=e*(1.35+1.5*r());for(let j=0;j<3;j++){const x=X+.55*(r()-.5)+.3*j,z=Z+.7*(r()-.5);if(reefAt(x,z)<.4)put(plants.grass,x,floor+hill(x,z)-.03,z,.62+.4*r(),r()*6.283,1,GRASS[r()<.6?1:0],GRASS[1],true);}}
   shade.needsUpdate=true;for(const k in plants){const b=plants[k];b.geo.instanceCount=b.n;b.mesh.visible=b.n>0;for(const n of ['iP','iR','iA','iB'])b.geo.attributes[n].needsUpdate=true;}};
  let home:T.Object3D|null=null,outward=false;const drops=surfer.getObjectByName('surf-spray');
+ const mount=surfer.getObjectByName('surfer-mount'),tip=new T.Vector3();
+ let nextFin=0;
  let skin:ReturnType<typeof createDeepSkin>|null=null;const enter=()=>{if(home)return;home=surfer.parent;box.add(surfer);skin?.put();if(drops)drops.visible=false;},leave=()=>{if(!home)return;skin?.off();home.add(surfer);home=null;if(drops)drops.visible=true;};
  const place=(S:State)=>{box.position.set(S.seaX-ax,0,-az);U.uOff.value.set(ax-S.seaX,0,peelZ(S.waveTime,S.spec)-az);};
  /** What belongs to this scene, also what is hidden now; of the surfer only what is seen down here (drops, leash and landing mark asked for in this light would be new ones up there). */
@@ -164,9 +167,16 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
    if(!built)built=(renderer.info.programs as unknown as {isReady():boolean}[]).every(p=>p.isReady());if(!built)return;
    if(warm()){step++;ready=true;this.through(false);}},
   /** A dive begins here. */
-  dive(S:State,out=false){const H=S.spec.H;ax=(out?S.pos.x+4/* the flight looks out towards the beach: the garden lies there */:S.x)+S.seaX;az=out?S.pos.z+S.spec.dir*3:S.z;outward=out;sky='';/* the wave may break the other way now: the sun is asked again */U.uSight.value=out?15.5:44;/* the ground ends at 18 m on the beach side */if(out)U.uShaft.value.set(.62,.86,-.10*S.spec.dir).normalize();floor=-floorOf(H);U.uFloor.value=floor;if(ground)ground.position.y=floor;belly?.size(H);if(heads)plantReef(H,S.spec.dir,out?15:5);puff=0;want();clock=began=drawn=sunny(U.uSlant.value,floor,17*(dives++%19));fizz?.clear();side_=S.spec.dir;sunk=S.duck.deep;for(const q of shoals)q.m.uniforms.uShift.value=clock-1.2;},
+  dive(S:State,out=false){const H=S.spec.H;ax=(out?S.pos.x+4/* the flight looks out towards the beach: the garden lies there */:S.x)+S.seaX;az=out?S.pos.z+S.spec.dir*3:S.z;outward=out;sky='';/* the wave may break the other way now: the sun is asked again */U.uSight.value=out?15.5:44;/* the ground ends at 18 m on the beach side */if(out)U.uShaft.value.set(.62,.86,-.10*S.spec.dir).normalize();floor=-floorOf(H);U.uFloor.value=floor;if(ground)ground.position.y=floor;belly?.size(H);if(heads)plantReef(H,S.spec.dir,out?15:5);puff=0;nextFin=0;want();clock=began=drawn=sunny(U.uSlant.value,floor,17*(dives++%19));fizz?.clear();side_=S.spec.dir;sunk=S.duck.deep;for(const q of shoals)q.m.uniforms.uShift.value=clock-1.2;},
   /** Bubbles leave the surfer: call while under. */
-  bubbles(S:State,dt:number){if(!fizz)return;puff+=dt*(S.duck.t<1||S.duck.rolled>.1?46:S.duck.rise>=0?30:11);while(puff>1){puff--;const r=Math.random,k=r();const back=k<.45?.35:k<.8?-.15:-.95;fizz.drop(S.pos.x+S.seaX-ax+S.nose.x*back+(r()-.5)*.35,S.pos.y+S.nose.y*back+(k<.45?.12:.34)+(r()-.5)*.14,S.pos.z-az+(r()-.5)*.5,clock);}},
+  bubbles(S:State,dt:number){if(!fizz)return;puff+=dt*(S.duck.t<1||S.duck.rolled>.1?46:S.duck.rise>=0?30:11);while(puff>1){puff--;const r=Math.random,k=r();
+   // Reuse the current emission rate and bubble pool. A wipeout keeps its
+   // separate burst around the rider as the board comes loose.
+   if(mount&&S.phase==='duck'&&k>=.6){
+    finTip(tip,mount,nextFin);nextFin=(nextFin+1)%FINS.length;
+    fizz.drop(tip.x+S.seaX-ax,tip.y,tip.z-az,clock);continue;
+   }
+   const back=k<.45?.35:k<.8?-.15:-.95;fizz.drop(S.pos.x+S.seaX-ax+S.nose.x*back+(r()-.5)*.35,S.pos.y+S.nose.y*back+(k<.45?.12:.34)+(r()-.5)*.14,S.pos.z-az+(r()-.5)*.5,clock);}},
   /** Bubbles round the lens, while it flies through the wall (rideShot.ts). */
   fizzAt(S:State,dt:number){if(!fizz)return;puff+=dt*34;const C=world.camera,r=Math.random;while(puff>1){puff--;C.getWorldDirection(ahead);const far=.9+1.6*r(),q=(r()-.5)*1.5;fizz.drop(C.position.x+S.seaX-ax+ahead.x*far-ahead.z*q,C.position.y+ahead.y*far-.75+.9*r(),C.position.z-az+ahead.z*far+ahead.x*q,clock);}},
   /** The wave's skin lets you see the surfer on its other side (rideShot.ts). */
@@ -175,7 +185,13 @@ export function createDuckWorld(world:SurfWorld,surfer:T.Object3D,o:{tier?:0|1|2
   /** Draws the under-water picture instead of the surf's. */
   draw(S:State){
    const C=world.camera;enter();if(drops)drops.visible=false;place(S);want();cam.copy(C,false);cam.position.set(C.position.x+S.seaX-ax,C.position.y,C.position.z-az);cam.updateMatrixWorld();
-   U.uCam.value.copy(cam.position);{const x=S.pos.x+S.seaX-ax,z=S.pos.z-az,n=S.normal,o=S.nose;U.uDiver.value.set(x,S.pos.y,z);U.uTail.value.set(x-o.x*.8,S.pos.y-o.y*.8,z-o.z*.8);U.uNose.value.set(o.x,o.y,o.z);U.uOut.value.set(n.x,n.y,n.z);const s=U.uSlant.value,l=1.25*Math.max(.05,Math.hypot(o.x,o.z));U.uUnder.value.set(x-s.x*S.pos.y,z-s.y*S.pos.y,o.x/l,o.z/l);}(SU.uRun.value as T.Vector4).z=((peelZ(S.waveTime,S.spec)%96)+96)%96;(SU.uRun.value as T.Vector4).y=((S.seaX%96)+96)%96;(SU.uRun.value as T.Vector4).x=S.time%3600;
+   U.uCam.value.copy(cam.position);{const x=S.pos.x+S.seaX-ax,z=S.pos.z-az,n=S.normal,o=S.nose;U.uDiver.value.set(x,S.pos.y,z);
+   if(outward&&mount){
+    U.uNose.value.set(0,0,1).applyQuaternion(mount.quaternion);
+    U.uOut.value.set(0,1,0).applyQuaternion(mount.quaternion);
+    U.uTail.value.set(mount.position.x+S.seaX-ax,mount.position.y,mount.position.z-az);
+   }else{U.uTail.value.set(x,S.pos.y,z);U.uNose.value.set(o.x,o.y,o.z);U.uOut.value.set(n.x,n.y,n.z);}
+   const s=U.uSlant.value,l=1.25*Math.max(.05,Math.hypot(o.x,o.z));U.uUnder.value.set(x-s.x*S.pos.y,z-s.y*S.pos.y,o.x/l,o.z/l);}(SU.uRun.value as T.Vector4).z=((peelZ(S.waveTime,S.spec)%96)+96)%96;(SU.uRun.value as T.Vector4).y=((S.seaX%96)+96)%96;(SU.uRun.value as T.Vector4).x=S.time%3600;
    key.intensity=1.75+.45*Math.sin(clock*3.1)*Math.sin(clock*1.9+S.pos.x);fizz!.px(renderer.domElement.height,cam.fov);
    {const dt=Math.min(.1,Math.max(0,clock-drawn));drawn=clock;sunk+=(S.duck.deep-sunk)*(1-Math.exp(-dt*1.2));const D=U.uDiver.value;turtle?.update(clock,dt,{x:D.x,y:D.y,z:D.z,yaw:0});for(const q of shoals)q.e.look(U.uCam.value,40);}
    renderer.render(scene,cam);const i=renderer.info.render;world.stats.draws=i.calls;world.stats.triangles=i.triangles;},
