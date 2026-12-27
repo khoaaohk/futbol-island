@@ -124,3 +124,29 @@ test('map key: V / F / J explain themselves; one J per job; no flight-area text;
   await expect(map).not.toBeVisible();
   expectNoErrors(issues, info);
 });
+
+test('turn the map both ways, close from the sea and reopen without a stale chart', async ({ page }, info) => {
+  const issues = await openIsland(page, { storage: MUTED });
+  const dialog = page.locator('dialog[open]');
+  const sea = dialog.getByRole('button', { name: 'Sea map', exact: true });
+  const host = page.locator('[data-sea-side]');
+  const land = host.getByRole('button', { name: 'Island map', exact: true });
+  await page.keyboard.press('m');
+  await expect(sea).toBeVisible();
+  await press(sea, info);
+  await expect(land).toBeVisible();
+  await expect(host).toHaveCount(1);
+  await press(land, info);
+  await expect(host).toHaveCount(0);
+  await expect(sea).toBeFocused();
+
+  await press(sea, info);
+  await expect(land).toBeVisible();
+  await press(host.getByRole('button', { name: 'Done', exact: true }), info);
+  await expect(dialog).toHaveCount(0);
+  await expect(host).toHaveCount(0);
+  await page.keyboard.press('m');
+  await expect(sea).toBeVisible();
+  await expect(host).toHaveCount(0);
+  expectNoErrors(issues, info);
+});

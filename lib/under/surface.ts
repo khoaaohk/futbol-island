@@ -93,6 +93,10 @@ void main(){vec3 d=normalize(vD);vec3 c;
  c=rayed(waterTint(d),sunRays(d*uSight));
  gl_FragColor=vec4(c,1.);${FINISH}}`});
  const a=new T.Mesh(net,below),b=new T.Mesh(plane,above),s=new T.Mesh(new T.IcosahedronGeometry(1,2),back);
+ // The backdrop shader cancels camera translation. Its unit sphere fills the
+ // screen even far from the origin. Deferring it exposes the clear colour
+ // between the seabed and ceiling while the two views overlap on a dive.
+ s.userData.nbEssential=true;
  for(const m of [a,b,s]){m.frustumCulled=false;group.add(m);}a.name='under-ceiling';b.name='under-top';s.name='under-water';a.renderOrder=5;s.renderOrder=10;b.renderOrder=20;b.scale.set(900,1,900);
  let sky:ReturnType<typeof createComicSky>|null=null,coast:ReturnType<typeof createCoast>|null=null,apart=false;const rim=new T.Color(ISLAND_SKY.horizon);
  return{group,
