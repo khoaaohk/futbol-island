@@ -21,7 +21,7 @@
 import * as T from 'three';
 import {MANTA_ISLANDS,mantaLoopsFor,type RayLoop} from '../town/mantaLoops';
 import type {HeatTier} from './heatTier';
-import {dynamicResolutionEnabled} from './quality';
+import {dynamicResolutionEnabled} from './quality';import {progsOn,whiteInstanceColor} from './progMerge';
 import {subscribeHeatTier,effectiveTier} from './heatTier';
 import {summitSeaLifeCounts} from '../town/summitSeaLife';
 import {RIDE_BACK,RIDE_BANK,RIDE_RISE,type RideFriend} from '../town/water/animalRides';
@@ -111,7 +111,7 @@ export function createCayMantas(scene:T.Scene,options:RayGroupsOptions={}){
   under.name=`manta-shadows-${island}`;surface.name=`manta-surfacing-${island}`;under.renderOrder=1;surface.visible=false;
   for(const m of [under,surface]){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=true;}
   // Eagle / sting rays: a per-instance multiply tint on the shared palette (no texture); white for a manta in the same group.
-  if(loops.some(l=>l.tint)){tracks.forEach((t,i)=>under.setColorAt(i,t.loop.tint?tintC.set(t.loop.tint):white));surface.setColorAt(0,white);}
+  if(loops.some(l=>l.tint)){tracks.forEach((t,i)=>under.setColorAt(i,t.loop.tint?tintC.set(t.loop.tint):white));surface.setColorAt(0,white);}else if(progsOn()){whiteInstanceColor(under);whiteInstanceColor(surface);}/* white = the same picture and ONE program for every group: the open sea's rays come into view 2 s after control and need the one the title has made */
   // A fixed bound over every loop (plus breach height): culling needs no per-frame bounds work.
   const box=new T.Box3();for(const l of loops)for(const p of l.points)box.expandByPoint(new T.Vector3(p.x,WATER,p.z));box.expandByScalar(4);box.max.y+=3;
   const sphere=box.getBoundingSphere(new T.Sphere());under.boundingSphere=sphere.clone();surface.boundingSphere=sphere.clone();

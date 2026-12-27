@@ -69,6 +69,8 @@ export type NbHandle={begin:()=>void;end:()=>void;stats:NbStats;dispose:()=>void
  linking:()=>number;wanted:(ready?:boolean)=>boolean;
  /** round 2: true while noblock has not first-used this program (ess:left names). */
  pendingOf:(p:object)=>boolean;
+ /** first-draw (lib/graphics/firstDraw.ts): its pipeline is made: nothing of it waits for a turn. */
+ drawn:(p:object)=>void;/** the loading card is still up: frame 0 and the pictures behind it */behind:()=>boolean;
  /** coldfreeze lag_essready (lib/graphics/coldFreeze.ts): behind the card, poll (up to `polls`) and first-use (up to `touches`) these
   *  programs within `budgetMs`; returns how many are not first-used yet. */
  settle:(progs:readonly object[],polls:number,touches:number,budgetMs:number)=>number};
@@ -357,6 +359,7 @@ export function installNoBlock(rendererIn:object,opts:NbOpts={}):NbHandle|null{
   waiting:()=>waiting.size,linking,
   wanted(ready=false){let w=false;held.forEach(x=>{if(!x.dead&&!x.drawn&&renderNo-(x.heldAt??0)<3)w=true;});if(!ready)waiting.forEach(S=>{if(!S.done&&!S.dead&&S.hitRender>=renderNo-2)w=true;});return w;},
   pendingOf:(p:object)=>{const S=states.get(p as Prog);return !!S&&!S.done&&!S.dead;},
+  drawn(p){const S=states.get(p as Prog);if(S){S.drawn=true;held.delete(S);}},behind:()=>prime,
   settle(list,maxPolls,maxTouch,budgetMs){const t0=now();let polls=0,touches=0,left=0;
    for(const p of list){const S=states.get(p as Prog);if(!S||S.done||S.dead)continue;
     const glp=(S.p as any).program;if(deferred.has(glp))issue(glp);
