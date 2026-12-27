@@ -182,9 +182,9 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
   const step=Math.min(dt,.1);state.clock=(state.clock+step)%(2*Math.PI/1.15*400);if(own)time.value=state.clock;place(step);stats.updated=1;
   // Near the player only (pooled rings, <= ~2 a second): small trail ripples over the back, and a V wake while the fin cuts the surface.
   if(fx&&!reduced&&!state.ridden/* ridden: the ride's own wake (Town.tsx RIDE_WAKE_AT) */&&Math.hypot(mesh.position.x-player.x,mesh.position.z-player.z)<70){
-   if((state.bubbleT-=step)<=0){state.bubbleT=1.1;wakeAt.set(2.6,0,(Math.sin(state.clock*2.3))*.6).applyMatrix4(mesh.matrix);fx.ripple(wakeAt.x,WATER,wakeAt.z,.07,.5);}
+   if(!actor/* it has a wake of its own (seaCreaturesKit.ts ring) */&&(state.bubbleT-=step)<=0){state.bubbleT=1.1;wakeAt.set(2.6,0,(Math.sin(state.clock*2.3))*.6).applyMatrix4(mesh.matrix);fx.ripple(wakeAt.x,WATER,wakeAt.z,.07,.5);}
    state.finUp=mesh.position.y+DEP.finTop>WATER-.04;
-   if(state.finUp&&(state.finT-=step)<=0){state.finT=.45;finAt.set(DEP.finX,DEP.finTop,0).applyMatrix4(mesh.matrix);fx.ripple(finAt.x,WATER,finAt.z,.12,.8);}
+   if(!actor&&state.finUp&&(state.finT-=step)<=0){state.finT=.45;finAt.set(DEP.finX,DEP.finTop,0).applyMatrix4(mesh.matrix);fx.ripple(finAt.x,WATER,finAt.z,.12,.8);}
    if(actor){const p=actor.pose;if(p.splash&&fx.splash){finAt.set(-6.7,0,0).applyMatrix4(mesh.matrix);fx.splash(finAt.x,WATER,finAt.z);}if(p.blow){finAt.set(4.2,0,0).applyMatrix4(mesh.matrix);fx.ripple(finAt.x,WATER,finAt.z,.14,1);}}
    else if(comicSplash&&fx.splash){const c=time.value%HUMP_LIFT.cycle,up=c>1.6&&c<12.5?1:0;if(liftWas>=0&&up!==liftWas){finAt.set(-6.7,0,0).applyMatrix4(mesh.matrix);fx.splash(finAt.x,WATER,finAt.z);}liftWas=up;}
   }
