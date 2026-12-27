@@ -34,7 +34,7 @@ export type FormatId='4v4'|'5v5'|'7v7'|'9v9'|'11v11'|'futsal';
 export type Unit='yd'|'m';
 export type Area={depth:number;width:number};
 export type FieldFormat={id:FormatId;unit:Unit;ages:{us?:string;en?:string};length:readonly [number,number];width:readonly [number,number];
- recommended?:{length:number;width:number};goal:{w:number;h:number;u:'ft'|'m'};goalRec?:{w:number;h:number};ball:string;keepers:boolean;
+ recommended?:{length:number;width:number};/** the range as the Laws print it in metres (Law 1), where that is not the plain conversion */metric?:{length:readonly [number,number];width:readonly [number,number]};goal:{w:number;h:number;u:'ft'|'m'};goalRec?:{w:number;h:number};ball:string;keepers:boolean;
  goalArea?:Area;penaltyArea?:Area;penaltyMark?:number;secondMark?:number;circle?:number;buildOut?:boolean;sources:readonly string[];
  alt?:{label:'fa';unit:Unit;length:readonly [number,number];recommended:{length:number;width:number};width:readonly [number,number];goal:{w:number;h:number;u:'ft'};ball:string;ages:string}};
 export const FORMATS:readonly FieldFormat[]=[
@@ -46,7 +46,7 @@ export const FORMATS:readonly FieldFormat[]=[
  {id:'9v9',unit:'yd',ages:{us:'U11 and U12',en:'U12 and U13'},length:[70,80],width:[45,55],goal:{w:21,h:7,u:'ft'},goalRec:{w:18.5,h:6.5},ball:'4',keepers:true,
   goalArea:{depth:5,width:12},penaltyArea:{depth:14,width:36},penaltyMark:10,circle:8,sources:['ussf','lijsl','fa'],
   alt:{label:'fa',unit:'m',length:[64,73],width:[37,46],recommended:{length:73,width:46},goal:{w:16,h:7,u:'ft'},ball:'4',ages:'U12 and U13'}},
- {id:'11v11',unit:'yd',ages:{us:'U13 and up'},length:[100,130],width:[50,100],goal:{w:24,h:8,u:'ft'},ball:'5',keepers:true,
+ {id:'11v11',unit:'yd',ages:{us:'U13 and up'},length:[100,130],width:[50,100],metric:{length:[90,120],width:[45,90]},goal:{w:24,h:8,u:'ft'},ball:'5',keepers:true,
   goalArea:{depth:6,width:20},penaltyArea:{depth:18,width:44},penaltyMark:12,circle:10,sources:['ifab','usys']},
  {id:'futsal',unit:'m',ages:{},length:[25,42],width:[16,25],goal:{w:3,h:2,u:'m'},ball:'futsal',keepers:true,
   penaltyArea:{depth:6,width:15.16},penaltyMark:6,secondMark:10,circle:3,sources:['futsal']},
