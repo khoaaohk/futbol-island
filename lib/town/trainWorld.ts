@@ -270,10 +270,12 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
  // out overhead. With ?look=comic the catenary is drawn as a real one: the level contact wire plus a messenger wire that SAGS from
  // support to support with droppers, both kept at least ~1.6 px wide at any distance (the vertex shader widens the section round
  // its centre line `catC`), and thinned to nothing close to the camera instead of the dotted dither. Same single draw.
- const comic=comicOn(),cw={p:[] as number[],n:[] as number[],c:[] as number[],r:[] as number[]},catPoles:number[]=[];if(paceDue())yield;
+ const comic=comicOn(),catPoles:number[]=[];if(paceDue())yield;
  const wireRing=(i:number,lift:number,f=0)=>{const p=pt(i),q=pt(i+1),x=p.x+(q.x-p.x)*f,z=p.z+(q.z-p.z)*f,y=p.bed+(q.bed-p.bed)*f+WIRE_Y+lift,nx=p.tz,nz=-p.tx,r=WIRE_R;return {c:[x,y,z],o:[[nx*r,0,nz*r],[0,r,0],[-nx*r,0,-nz*r],[0,-r,0]]};};if(paceDue())yield;
  type WR=ReturnType<typeof wireRing>;if(paceDue())yield;
- const wireSeg=(A:WR,B:WR,row:number)=>{for(let k=0;k<4;k++){const m=(k+1)%4;for(const [R,j] of [[A,k],[B,k],[B,m],[A,k],[B,m],[A,m]] as [WR,number][]){const o=R.o[j],l=Math.hypot(o[0],o[1],o[2])||1;cw.r.push(row);cw.p.push(R.c[0]+o[0],R.c[1]+o[1],R.c[2]+o[2]);cw.n.push(o[0]/l,o[1]/l,o[2]/l);cw.c.push(R.c[0],R.c[1],R.c[2]);}}};if(paceDue())yield;
+ // Dec 27 2026 (lane PLAY): the comic wire keeps its pieces (ring to ring, on one track row) until buildCatenary, which gives each ring corner ONCE and an index:
+ // it was six corners for every side of every piece, 98,000 of them, 7 MB on the chip for a wire. Same triangles in the same order (tests/train-wire.cjs).
+ let cw:{A:WR;B:WR;row:number}[]=[];const wireSeg=(A:WR,B:WR,row:number)=>{cw.push({A,B,row});};if(paceDue())yield;
  if(!lite&&comic){let A=wireRing(0,0);for(let i=0;i<n;i++){if(paceDue())yield;const B=wireRing(i+1,0);wireSeg(A,B,i);A=B;}}
  else if(!lite){const r=WIRE_R,ring=(i:number)=>{const p=pt(i),y=p.bed+WIRE_Y,nx=p.tz,nz=-p.tx;return [[p.x+nx*r,y,p.z+nz*r],[p.x,y+r,p.z],[p.x-nx*r,y,p.z-nz*r],[p.x,y-r,p.z]];};
   let A=ring(0);for(let i=0;i<n;i++){if(paceDue())yield;const B=ring(i+1),c=[(A[0][0]+A[2][0])/2,A[0][1],(A[0][2]+A[2][2])/2];for(let k=0;k<4;k++)catWire.quad(A[k],B[k],B[(k+1)%4],A[(k+1)%4],c);A=B;}}if(paceDue())yield;
@@ -587,10 +589,10 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
   let A=wireRing(i0,lift(0));for(let j=1;j<=rows;j++){if(paceDue())yield;const B=wireRing(i0+j,lift(j));wireSeg(A,B,i0+j-1);A=B;
    if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi,i0+j);}}}if(paceDue())yield;
  if(comic&&!lite&&!liveOnly&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}if(paceDue())yield;
- const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();if(paceDue())yield;
+ const cat=catArm.empty&&catWire.empty&&!cw.length?null:buildCatenary();if(paceDue())yield;
  // Nov 30 2026 (audit/MEMLOAD-NOV30.md, `&mem_scratch=0` = before): the comic wire's number[] lists (~6.6 MB) are copied into the
  // catenary's typed arrays above and never read again; the returned closures kept them alive.
- if(memOn('scratch')){cw.p=[];cw.n=[];cw.c=[];cw.r=[];}if(paceDue())yield;
+ if(memOn('scratch'))cw=[];if(paceDue())yield;
  // Heat trim 2 (Nov 30 2026, comicHeatTrim.ts comicTiles; comic look): the wire was ONE mesh round the whole loop (~33k triangles drawn at
  // every spot). As tiles (same attributes, same material) frustum culling drops the stretches off screen; the bounds take the comic
  // shader's widening (up to 80 x WIRE_R). Deep in the Summit bore (boreDepth > BORE_HIDE.depth, the island chunks' rule, world.ts) the
@@ -635,14 +637,19 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
   const pos:number[]=[],nor:number[]=[],col:number[]=[],wire:number[]=[],tmp=new T.Color(),up=skyOn()&&!comic;
   for(const [g,c] of [[catWire,C.wire],[catArm,C.pole]] as const){tmp.set(c);/* stadium2-land (Dec 10 2026): element loops, not push(...g.p): the switch-on line's longer wire overflowed the call stack (argument spread over ~10^5 numbers; JavaScriptCore caps arguments lower still). Same arrays. */for(let k=0;k<g.p.length;k++)pos.push(g.p[k]);for(let k=0;k<g.n.length;k++)nor.push(g.n[k]);for(let k=0;k<g.p.length;k+=3){col.push(tmp.r,tmp.g,tmp.b);wire.push(g===catWire?1:0);}}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
-  if(comic){tmp.set(C.wire);const join=(a:number[],b:number[])=>{const o=new Float32Array(a.length+b.length);o.set(a);o.set(b,a.length);return o;},wc=new Float32Array(cw.p.length);for(let k=0;k<wc.length;k+=3){wc[k]=tmp.r;wc[k+1]=tmp.g;wc[k+2]=tmp.b;}
-   const cc=new Float32Array(col.length+wc.length);cc.set(col);cc.set(wc,col.length);
-   geo.setAttribute('position',new T.BufferAttribute(join(pos,cw.p),3));geo.setAttribute('normal',new T.BufferAttribute(join(nor,cw.n),3));geo.setAttribute('color',new T.BufferAttribute(cc,3));geo.setAttribute('catC',new T.BufferAttribute(join(pos,cw.c),3));
+  if(comic){tmp.set(C.wire);
     // Listed fix A (Nov 28, owner shots 275 / 276: "a thin wire still rises / curls into the sky from a pole ahead"): each wire vertex
     // carries its SPAN (the two supports' spots), so the shader hides a whole span, pole to pole, when the camera is under it.
-    const sp=new Float32Array((pos.length+cw.p.length)/3*4),base=pos.length/3;for(let v=0;v<cw.r.length;v++){const r=((cw.r[v]%n)+n)%n;let k=catPoles.length-1;for(let q=0;q<catPoles.length;q++)if(catPoles[q]<=r)k=q;else break;
-     const i0=catPoles[k],i1=k+1<catPoles.length?catPoles[k+1]:catPoles[0]+n,rows=((i1-i0)%n+n)%n||n;if(!catPoles.length||rows*TRACK_DS>70)continue;const a=pt(i0),b=pt(i1);sp.set([a.x,a.z,b.x,b.z],(base+v)*4);}
-    geo.setAttribute('catSpan',new T.BufferAttribute(sp,4));}
+    const spots=catPoles.map((i0,k)=>{const i1=k+1<catPoles.length?catPoles[k+1]:catPoles[0]+n,rows=((i1-i0)%n+n)%n||n;if(rows*TRACK_DS>70)return null;const a=pt(i0),b=pt(i1);return [a.x,a.z,b.x,b.z];});
+    const spanOf=(row:number)=>{const r=((row%n)+n)%n;let k=catPoles.length-1;for(let q=0;q<catPoles.length;q++)if(catPoles[q]<=r)k=q;else break;return k>=0&&spots[k]?k:-1;};
+    // the rings in the order of the pieces: one that ends a piece and begins the next is there once, unless a new span begins at it
+    const arms=pos.length/3,rings:{R:WR;k:number}[]=[],from:number[]=[];{let last:WR|null=null,lastK=-2;for(const {A,B,row} of cw){const k=spanOf(row);if(A!==last||k!==lastK)rings.push({R:A,k});from.push(rings.length-1);rings.push({R:B,k});last=B;lastK=k;}}
+    const total=arms+rings.length*4,P=new Float32Array(total*3),N=new Float32Array(total*3),K=new Float32Array(total*3),M=new Float32Array(total*3),S=new Float32Array(total*4);
+    P.set(pos);N.set(nor);K.set(col);M.set(pos);
+    rings.forEach(({R,k},i)=>{for(let j=0;j<4;j++){const o=R.o[j],l=Math.hypot(o[0],o[1],o[2])||1,v=arms+i*4+j,q=v*3;for(let x=0;x<3;x++){P[q+x]=R.c[x]+o[x];N[q+x]=o[x]/l;M[q+x]=R.c[x];}K[q]=tmp.r;K[q+1]=tmp.g;K[q+2]=tmp.b;if(k>=0)S.set(spots[k]!,v*4);}});
+    const ix=total>65535?new Uint32Array(arms+from.length*24):new Uint16Array(arms+from.length*24);let w=0;for(;w<arms;w++)ix[w]=w;
+    for(const f of from){const A=arms+f*4,B=A+4;for(let k=0;k<4;k++){const m=(k+1)%4;ix[w++]=A+k;ix[w++]=B+k;ix[w++]=B+m;ix[w++]=A+k;ix[w++]=B+m;ix[w++]=A+m;}}
+    geo.setAttribute('position',new T.BufferAttribute(P,3));geo.setAttribute('normal',new T.BufferAttribute(N,3));geo.setAttribute('color',new T.BufferAttribute(K,3));geo.setAttribute('catC',new T.BufferAttribute(M,3));geo.setAttribute('catSpan',new T.BufferAttribute(S,4));geo.setIndex(new T.BufferAttribute(ix,1));}
   if(up)geo.setAttribute('catWire',new T.Float32BufferAttribute(wire,1));geo.computeBoundingSphere();
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.85});
   // Nov 26 2026 (owner shots 129 / 132 / 133: "a black line shoots up into the sky"): it was the contact wire itself, seen from the
