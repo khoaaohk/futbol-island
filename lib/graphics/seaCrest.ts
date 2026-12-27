@@ -22,28 +22,31 @@ const HILL=[[-2.7,0],[-1.9,.10],[-1.25,.34],[-.75,.68],[-.35,.93],[-.05,1],[.2,.
  LIP=[[-2.3,0],[-1.5,.16],[-.95,.42],[-.5,.74],[-.17,.96],[.08,1.03],[.30,.97],[.44,.78],[.30,.46],[.36,.16],[.78,0]],
  BANK=[[-2.5,0],[-1.7,.20],[-1.1,.46],[-.62,.72],[-.25,.90],[.06,.97],[.32,.88],[.54,.66],[.68,.42],[.78,.18],[.90,0]];
 export const CREST_ROWS=HILL.length;
+/** Points of the outline, and columns traced to the beach and out to sea (up to 80 looks at the shore field each), in one step of crestColumns. */
+const WALK=256,TRACE=24;
 
-/** The columns of the whole coast: loops of points MID m offshore, 1 m apart, each traced in to the beach and out to sea. Pure; about 3000 columns. In steps (a generator), so no frame waits for it. */
+/** The columns of the whole coast: loops of points MID m offshore, 1 m apart, each traced in to the beach and out to sea. Pure; about 3000 columns. In steps (a generator), so no frame waits for it:
+ *  the island is ONE loop of the coast, so the steps go through the loop as well (in one piece it was a picture of 83 ms on a slowed Mac, a third of a second after the way back from the Arcade). */
 export function* crestColumns(f:CrestField,strip:(x:number,z:number)=>number):Generator<void,{data:Float32Array;join:Uint8Array;n:number}>{
  const [x0,z0,x1,z1]=BOX,W=Math.ceil((x1-x0)/2),H=Math.ceil((z1-z0)/2),seen=new Uint8Array(W*H),d=f.distance,out:number[]=[],join:number[]=[],g=[0,0];
  const grad=(x:number,z:number)=>{g[0]=(d(x+1.5,z)-d(x-1.5,z))/3;g[1]=(d(x,z+1.5)-d(x,z-1.5))/3;const l=Math.hypot(g[0],g[1]);if(l>1e-4){g[0]/=l;g[1]/=l;}return l;};
  const mark=(x:number,z:number)=>{const i=Math.floor((x-x0)/2),k=Math.floor((z-z0)/2);for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const q=i+a,w=k+b;if(q>=0&&w>=0&&q<W&&w<H)seen[w*W+q]=1;}};
  const settle=(p:number[],to:number)=>{for(let k=0;k<3;k++){const l=grad(p[0],p[1]);if(l<.25)return false;const e=(to-d(p[0],p[1]))/l;if(Math.abs(e)>4)return false;p[0]+=g[0]*e;p[1]+=g[1]*e;}return true;};
- const walk=(sx:number,sz:number,dir:number)=>{const line:number[][]=[],p=[sx,sz];for(let k=0;k<6000;k++){line.push([p[0],p[1]]);if(grad(p[0],p[1])<.25)break;p[0]+=-g[1]*dir;p[1]+=g[0]*dir;if(!settle(p,MID))break;if(p[0]<x0+4||p[1]<z0+4||p[0]>x1-4||p[1]>z1-4)break;if(k>8&&Math.hypot(p[0]-sx,p[1]-sz)<.8)return {line,ring:true};}return {line,ring:false};};
- for(let k=2;k<H-2;k++){if(k%24===0)yield;for(let i=2;i<W-2;i++){if(seen[k*W+i])continue;const x=x0+i*2+1,z=z0+k*2+1;if(Math.abs(d(x,z)-MID)>1.2)continue;const p=[x,z];if(!settle(p,MID)||Math.abs(d(p[0],p[1])-MID)>.3||seen[Math.floor((p[1]-z0)/2)*W+Math.floor((p[0]-x0)/2)]){seen[k*W+i]=1;continue;}
-  const a=walk(p[0],p[1],1);let L=a.line;if(!a.ring){const b=walk(p[0],p[1],-1).line;b.reverse();b.pop();L=b.concat(L);}
+ const walk=function*(sx:number,sz:number,dir:number):Generator<void,{line:number[][];ring:boolean}>{const line:number[][]=[],p=[sx,sz];for(let k=0;k<6000;k++){if(k%WALK===WALK-1)yield;line.push([p[0],p[1]]);if(grad(p[0],p[1])<.25)break;p[0]+=-g[1]*dir;p[1]+=g[0]*dir;if(!settle(p,MID))break;if(p[0]<x0+4||p[1]<z0+4||p[0]>x1-4||p[1]>z1-4)break;if(k>8&&Math.hypot(p[0]-sx,p[1]-sz)<.8)return {line,ring:true};}return {line,ring:false};};
+ for(let k=2;k<H-2;k++){if(k%12===0)yield;for(let i=2;i<W-2;i++){if(seen[k*W+i])continue;const x=x0+i*2+1,z=z0+k*2+1;if(Math.abs(d(x,z)-MID)>1.2)continue;const p=[x,z];if(!settle(p,MID)||Math.abs(d(p[0],p[1])-MID)>.3||seen[Math.floor((p[1]-z0)/2)*W+Math.floor((p[0]-x0)/2)]){seen[k*W+i]=1;continue;}
+  const a=yield* walk(p[0],p[1],1);let L=a.line;if(!a.ring){const b=(yield* walk(p[0],p[1],-1)).line;b.reverse();b.pop();L=b.concat(L);}
   seen[k*W+i]=1;for(const q of L)mark(q[0],q[1]);
   if(L.length<46)continue;/* a ring round a rock or a post: no wave */
   yield;const n=L.length,ring=a.ring,A=L.map(q=>q.slice()),B=L.map(q=>q.slice()),far=new Float32Array(n).fill(1),hard=new Float32Array(n),sand=new Uint8Array(n);
   const trace=(q:number[],to:number,s:number)=>{let left=0;for(let m=0;m<40&&(d(q[0],q[1])-to)*s<0;m++){const l=grad(q[0],q[1]);if(l<.45){left=Math.abs(to-d(q[0],q[1]));break;}const w=Math.min(.6,Math.abs(to-d(q[0],q[1])));q[0]+=g[0]*w*s;q[1]+=g[1]*w*s;}return left;};
-  for(let m=0;m<n;m++){const l=trace(A[m],NEAR,-1),o=trace(B[m],FAR,1);far[m]=Math.max(0,1-Math.max(l,o)/5);grad(A[m][0],A[m][1]);/* a beach has land behind it, a bridge's post has water again: there no wave breaks (Dec 26 2026) */sand[m]=d(A[m][0]-g[0]*4,A[m][1]-g[1]*4)<-1.5?1:0;hard[m]=Math.max(f.lift(A[m][0]-g[0]*1.2,A[m][1]-g[1]*1.2),f.lift(A[m][0],A[m][1]))>.45?1:0;}
+  for(let m=0;m<n;m++){if(m%TRACE===TRACE-1)yield;const l=trace(A[m],NEAR,-1),o=trace(B[m],FAR,1);far[m]=Math.max(0,1-Math.max(l,o)/5);grad(A[m][0],A[m][1]);/* a beach has land behind it, a bridge's post has water again: there no wave breaks (Dec 26 2026) */sand[m]=d(A[m][0]-g[0]*4,A[m][1]-g[1]*4)<-1.5?1:0;hard[m]=Math.max(f.lift(A[m][0]-g[0]*1.2,A[m][1]-g[1]*1.2),f.lift(A[m][0],A[m][1]))>.45?1:0;}
   const at=(m:number)=>ring?(m+n)%n:Math.max(0,Math.min(n-1,m)),soft=(P:number[][],times:number)=>{for(let t=0;t<times;t++){const O=P.map(q=>q.slice());for(let m=0;m<n;m++)for(let c=0;c<2;c++)P[m][c]=(O[at(m-2)][c]+2*O[at(m-1)][c]+3*O[m][c]+2*O[at(m+1)][c]+O[at(m+2)][c])/9;}};
-  soft(A,3);soft(L,1);soft(B,6);
+  yield;soft(A,3);yield;soft(L,1);soft(B,3);yield;soft(B,3);yield;
   // where the columns run together (a cove's corner) or the far shore is near, the wave dies away
   const q0=new Float32Array(n);for(let m=0;m<n;m++){const i0=at(m-1),i1=at(m+1),tx=L[i1][0]-L[i0][0],tz=L[i1][1]-L[i0][1],tl=Math.hypot(tx,tz)||1,s=(P:number[][])=>((P[i1][0]-P[i0][0])*tx+(P[i1][1]-P[i0][1])*tz)/tl/2;
    q0[m]=Math.min(far[m],Math.max(0,Math.min(1,(Math.min(s(A),s(B))-.12)/.4)))*(1-.55*hard[m]);if(!ring)q0[m]*=Math.min(1,Math.min(m,n-1-m)/8);for(let c=-8;c<=8;c++)if(!sand[at(m+c)])q0[m]=Math.min(q0[m],Math.abs(c)/8);}
-  let q=q0;for(let t=0;t<3;t++){const o=q;q=new Float32Array(n);for(let m=0;m<n;m++){let s=0;for(let c=-3;c<=3;c++)s+=o[at(m+c)];q[m]=sand[m]?Math.min(o[m]*.5+s/14,o[m]*1.6+.02):0;}}
-  const last=ring?n:n-1;for(let m=0;m<=last;m++){const i2=m%n,a2=A[i2],l2=L[i2],b2=B[i2];
+  yield;let q=q0;for(let t=0;t<3;t++){const o=q;q=new Float32Array(n);for(let m=0;m<n;m++){let s=0;for(let c=-3;c<=3;c++)s+=o[at(m+c)];q[m]=sand[m]?Math.min(o[m]*.5+s/14,o[m]*1.6+.02):0;}}
+  yield;const last=ring?n:n-1;for(let m=0;m<=last;m++){if(m%WALK===WALK-1)yield;const i2=m%n,a2=A[i2],l2=L[i2],b2=B[i2];
    const p2=(D:number)=>{const k0=(D-MID)*(D-FAR)/(MID*FAR),k1=D*(D-FAR)/(MID*(MID-FAR)),k2=D*(D-MID)/(FAR*(FAR-MID));return strip(a2[0]*k0+l2[0]*k1+b2[0]*k2,a2[1]*k0+l2[1]*k1+b2[1]*k2);};
    out.push(a2[0],a2[1],l2[0],l2[1],b2[0],b2[1],q[i2],/* metres along the coast: the painted froth must meet itself where the ring closes */ring?m*Math.round(n/LACE_M)*LACE_M/n:m,p2(-1.2),p2(0),p2(1.5),p2(3));join.push(m<last?1:0);}
  }}
