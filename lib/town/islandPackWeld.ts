@@ -79,7 +79,7 @@ export function register(run:Run,ref:unknown){
 /** Today's expansion (islandPacks.ts expandRemap), the index untouched. Touches no run (a reader's own copy, e.g. the lazy backdrop). */
 export function expandChunk(c:PackChunk):PackChunk{
  const map=c.w as Int32Array,attributes:Record<string,ChunkAttribute>={};
- for(const name in c.attributes){const a=c.attributes[name],src=a.array,s=a.itemSize,n=map.length,out=new (src.constructor as {new(n:number):ViewArray})(n*s);
+ for(const name in c.attributes){const a=c.attributes[name],src=a.array,s=a.step??a.itemSize,n=map.length,out=new (src.constructor as {new(n:number):ViewArray})(n*s);
   if(s===3){for(let i=0;i<n;i++){const f=map[i]*3,o=i*3;out[o]=src[f];out[o+1]=src[f+1];out[o+2]=src[f+2];}}
   else for(let i=0;i<n;i++){const f=map[i]*s;for(let j=0;j<s;j++)out[i*s+j]=src[f+j];}
   attributes[name]={...a,array:out};}
@@ -90,7 +90,7 @@ export function expandChunk(c:PackChunk):PackChunk{
 /** Pure weld of one unexpanded chunk: `cuts` = sorted expanded vertex positions where a new segment starts, `keep` = sorted [a, b)
  *  pairs kept one vertex per corner. Returns the welded chunk, f (the boundary table) and nw (expanded vertex -> welded vertex). */
 export function weldWith(c:PackChunk,cuts:Int32Array,keep:Int32Array):{chunk:PackChunk;f:Moved;nw:Int32Array}{
- const map=c.w as Int32Array,n=map.length,names=Object.keys(c.attributes),a0=c.attributes[names[0]],u=a0.array.length/a0.itemSize;
+ const map=c.w as Int32Array,n=map.length,names=Object.keys(c.attributes),a0=c.attributes[names[0]],u=a0.array.length/(a0.step??a0.itemSize);
  const segOf=new Int32Array(u),idOf=new Int32Array(u),src=new Int32Array(n),nw=new Int32Array(n),fv=new Int32Array(cuts.length);
  let W=0,seg=1,ci=0,ki=0;// segments count from 1: segOf 0 = not seen yet
  for(let i=0;i<n;i++){
@@ -101,7 +101,7 @@ export function weldWith(c:PackChunk,cuts:Int32Array,keep:Int32Array):{chunk:Pac
   if(segOf[s]!==seg){segOf[s]=seg;idOf[s]=W;src[W]=s;nw[i]=W++;}else nw[i]=idOf[s];}
  const f:Moved={cuts,fv,n,W};
  const attributes:Record<string,ChunkAttribute>={};
- for(const name of names){const a=c.attributes[name],from=a.array,s=a.itemSize,out=new (from.constructor as {new(n:number):ViewArray})(W*s);
+ for(const name of names){const a=c.attributes[name],from=a.array,s=a.step??a.itemSize,out=new (from.constructor as {new(n:number):ViewArray})(W*s);
   if(s===3){for(let k=0;k<W;k++){const q=src[k]*3,o=k*3;out[o]=from[q];out[o+1]=from[q+1];out[o+2]=from[q+2];}}
   else for(let k=0;k<W;k++){const q=src[k]*s,o=k*s;for(let j=0;j<s;j++)out[o+j]=from[q+j];}
   attributes[name]={...a,array:out};}
@@ -132,7 +132,7 @@ export function finishChunk(c:PackChunk,m?:unknown):PackChunk{
   if(meta.neon||eagerBackdrop()||(late&&plan)){if(moved.delete(c.key))moveRuns(c.key);return expandChunk(c);}
   const {cuts,keep}=cutsFor(c.count,meta.pieces.starts,plan,runsOf.get(c.key)?.values());
   const {chunk,f}=weldWith(c,cuts,keep);
-  weldStats.welded++;weldStats.vertsIn+=c.count;weldStats.vertsOut+=f.W;for(const k in c.attributes){const x=c.attributes[k];weldStats.bytesIn+=x.array.BYTES_PER_ELEMENT*x.itemSize*c.count;}
+  weldStats.welded++;weldStats.vertsIn+=c.count;weldStats.vertsOut+=f.W;for(const k in c.attributes){const x=c.attributes[k];weldStats.bytesIn+=x.array.BYTES_PER_ELEMENT*(x.step??x.itemSize)*c.count;}
   weldStats.bytesOut+=bytesOf(chunk);weldStats.idxIn+=c.index?.array.byteLength??0;weldStats.idxOut+=chunk.index!.array.byteLength;
   moved.set(c.key,f);moveRuns(c.key);
   return chunk;}

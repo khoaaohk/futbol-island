@@ -4,11 +4,13 @@
  * `import.meta` below). `decodeOffThread` resolves the chunks, rejects with PrebuiltUnavailable for a bad pack (the stream's integrity
  * handling as before), or resolves null when no worker can run here (the caller decodes on the main thread).
  */
-import {PrebuiltUnavailable,type PackChunk,type UnavailableReason} from './islandPacks';
+import {PrebuiltUnavailable,packWeld,type PackChunk,type UnavailableReason} from './islandPacks';import {decodeSmall,plainChunk} from './islandPackSmall';
 import {lagOn} from '../lagSwitches';import {installPackWeld} from './islandPackWeld';
 /** WELD-1 (lag_weld, DARK; _recovery-nov20/WELD-1.md): with the switch on the weld comes on here, before this module's first decode
  *  (the main stream's first pack), on this thread and in the workers (`w` in each job: a remapped chunk comes back unexpanded). */
 const WELD=lagOn('weld');if(WELD)installPackWeld();
+/** lag_vfmt (islandPackSmall.ts): on from this module's first decode too, here (a page without the worker) and in the worker. */
+const SMALL=lagOn('vfmt');if(SMALL){packWeld.v=decodeSmall;packWeld.u=plainChunk;}
 
 type Job={res:(c:PackChunk[]|null)=>void;rej:(e:unknown)=>void;w:Worker};
 let pool:Worker[]|null=null,dead=false,next=0,seq=0;const jobs=new Map<number,Job>();const busy=new Map<Worker,number>();
@@ -33,5 +35,5 @@ export function decodeOffThread(gz:Uint8Array,raw:number,pack:string):Promise<Pa
  let w=ws[next++%ws.length];for(const x of ws)if((busy.get(x)??0)<(busy.get(w)??0))w=x;// the least busy worker
  const id=++seq,copy=gz.slice();// a copy: the caller's bytes may be shared (prefetch / Cache Storage readers)
  return new Promise<PackChunk[]|null>((res,rej)=>{jobs.set(id,{res,rej,w});busy.set(w,(busy.get(w)??0)+1);
-  try{w.postMessage({id,gz:copy.buffer,raw,pack,w:WELD},[copy.buffer]);}catch{jobs.delete(id);res(null);}});
+  try{w.postMessage({id,gz:copy.buffer,raw,pack,w:WELD,v:SMALL},[copy.buffer]);}catch{jobs.delete(id);res(null);}});
 }

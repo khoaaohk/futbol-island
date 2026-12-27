@@ -93,20 +93,28 @@ const COVER={
   const g=['position','normal','color','uv'].includes(k)?k:'other';
   if(g==='normal'){for(let i=0;i<x.length;i+=3){const l=Math.hypot(x[i],x[i+1],x[i+2]);if(l<1e-6)continue;const d=Math.acos(Math.min(1,(x[i]*y[i]+x[i+1]*y[i+1]+x[i+2]*y[i+2])/l))*180/Math.PI;if(d>qErr.normal)qErr.normal=d;}return qErr.normal<0.3;}
   const lim={position:2**-10+1e-6,color:2**-13+1e-9,uv:2**-15+1e-9,other:2**-17+1e-9}[g];for(let i=0;i<x.length;i++){const d=Math.abs(x[i]-y[i]);if(d>qErr[g])qErr[g]=d;}return qErr[g]<=lim;};
- const dbad=[];let nMesh=0,nVerts=0;
+ const dbad=[],tileVerts=[0,0];let nMesh=0,nVerts=0,nTile=0;
  for(const rec of h.leftovers){if(!rec.chunk)continue;nMesh++;const dev=r.PD.findByPath(r.scene,rec.path.split('/')),c=lchunks.get(rec.chunk),g=dev&&dev.geometry;if(!dev||!c){dbad.push(rec.path+' missing');continue;}nVerts+=c.count;
-  for(const k of Object.keys(g.attributes)){const a=g.attributes[k],b=c.attributes[k];if(!b||b.itemSize!==a.itemSize||!!b.normalized!==!!a.normalized||!attrEq(a.array,b.array,k))dbad.push(rec.path+' attr '+k);}
+  /* PLAY (Dec 27 2026): a tile of a bigger mesh (comicTiles: the contact shade) shares one vertex list with its neighbours on the device and
+   * holds only its own vertices in the pack: compared corner by corner in the device's triangle order, and no vertex without a triangle */
+  if(g.userData.tileOf&&c.count!==g.attributes.position.count){nTile++;const I=g.index.array,J=c.index.array,seen=new Uint8Array(c.count);if(I.length!==J.length){dbad.push(rec.path+' tile index');continue;}
+   for(const j of J)seen[j]=1;if(seen.includes(0))dbad.push(rec.path+' tile: a vertex no triangle uses');tileVerts[0]+=g.attributes.position.count;tileVerts[1]+=c.count;
+   for(const k of Object.keys(g.attributes)){const a=g.attributes[k],b=c.attributes[k],n=a.itemSize;if(!b||b.itemSize!==n||!!b.normalized!==!!a.normalized||b.array.length!==c.count*n){dbad.push(rec.path+' tile attr '+k);continue;}
+    const x=new a.array.constructor(I.length*n),y=new b.array.constructor(I.length*n);for(let i=0;i<I.length;i++)for(let q=0;q<n;q++){x[i*n+q]=a.array[I[i]*n+q];y[i*n+q]=b.array[J[i]*n+q];}if(!attrEq(x,y,k))dbad.push(rec.path+' tile corners '+k);}
+   const bb=new T.Box3();for(const i of I)bb.expandByPoint(new T.Vector3().fromBufferAttribute(g.attributes.position,i));if([...bb.min.toArray(),...bb.max.toArray()].some((v,i)=>Math.abs(v-c.box[i])>2**-10))dbad.push(rec.path+' tile box');}
+  else for(const k of Object.keys(g.attributes)){const a=g.attributes[k],b=c.attributes[k];if(!b||b.itemSize!==a.itemSize||!!b.normalized!==!!a.normalized||!attrEq(a.array,b.array,k))dbad.push(rec.path+' attr '+k);}
   if(Object.keys(c.attributes).length!==Object.keys(g.attributes).length)dbad.push(rec.path+' attr count');
-  if(!!g.index!==!!c.index||(g.index&&Buffer.compare(bytesOf(g.index.array),bytesOf(c.index.array))!==0))dbad.push(rec.path+' index');
+  if(!!g.index!==!!c.index||(g.index&&c.count===g.attributes.position.count&&Buffer.compare(bytesOf(g.index.array),bytesOf(c.index.array))!==0))dbad.push(rec.path+' index');
   if(JSON.stringify(g.groups)!==JSON.stringify(c.groups||[]))dbad.push(rec.path+' groups');
   const dr=c.draw||[0,Infinity];if(g.drawRange.start!==dr[0]||g.drawRange.count!==dr[1])dbad.push(rec.path+' drawRange');
   if(diff(rec.pos,dev.position.toArray()).length||diff(rec.quat,dev.quaternion.toArray()).length||diff(rec.scale,dev.scale.toArray()).length||diff(rec.world,Array.from(dev.matrixWorld.elements)).length)dbad.push(rec.path+' transform');
   if(rec.mat!==s.keys.get(dev.material))dbad.push(rec.path+' material');}
  check(!dbad.length&&nMesh>0,`(d) ${nMesh} leftover meshes (${nVerts} vertices) decode ${lq1?'within the q1 codec bounds (max position '+(qErr.position*1000).toFixed(3)+' mm, normal '+qErr.normal.toFixed(3)+' deg; index, groups, draw range, transforms, material key exact)':'bit-identical to the device build (attributes, index, groups, draw range, transforms, material key)'}${dbad.length?' BAD '+dbad.slice(0,4).join(' | '):''}`);
+ check(nTile>=15&&tileVerts[1]<tileVerts[0]*.08,`(d) ${nTile} tiles of one mesh hold only their own vertices (${tileVerts[0]} -> ${tileVerts[1]}); the same corners in the same order`);
  {const sc=new T.Scene(),town=new T.Group();sc.add(town);const devTown=r.PD.findByPath(r.scene,['#0']);town.position.copy(devTown.position);town.quaternion.copy(devTown.quaternion);town.scale.copy(devTown.scale);
   const made=SD.placeLeftovers(sc,h,lchunks,k=>rebuilt.get(k));sc.updateMatrixWorld(true);const pbad=[];
   for(const rec of h.leftovers){if(!rec.chunk)continue;const o=made.get(rec.path);if(!o){pbad.push(rec.path+' not made');continue;}if(diff(Array.from(o.matrixWorld.elements),rec.world).length)pbad.push(rec.path+' world');
-   const dev=r.PD.findByPath(r.scene,rec.path.split('/'));for(const k of Object.keys(dev.geometry.attributes))if(!attrEq(dev.geometry.attributes[k].array,o.geometry.attributes[k].array,k))pbad.push(rec.path+' '+k);
+   const dev=r.PD.findByPath(r.scene,rec.path.split('/')),same=o.geometry.attributes.position.count===dev.geometry.attributes.position.count,I=dev.geometry.index,J=o.geometry.index,corners=(at,ix)=>{if(same||!ix)return at.array;const n=at.itemSize,x=new at.array.constructor(ix.count*n);for(let i=0;i<ix.count;i++)for(let q=0;q<n;q++)x[i*n+q]=at.array[ix.getX(i)*n+q];return x;};if(!same&&!dev.geometry.userData.tileOf)pbad.push(rec.path+' vertices');for(const k of Object.keys(dev.geometry.attributes))if(!attrEq(corners(dev.geometry.attributes[k],I),corners(o.geometry.attributes[k],J),k))pbad.push(rec.path+' '+k);
    if(r.PM.materialSignature(o.material)!==r.PM.materialSignature(dev.material))pbad.push(rec.path+' material');}
   check(!pbad.length,`(d) reference consumer placeLeftovers rebuilds them (world matrices, geometry, materials from the table)${pbad.length?' BAD '+pbad.slice(0,3).join(' | '):''}`);}
  const liveIds=h.live.map(l=>l.id+(l.objects.length?' '+l.objects.length:''));console.log(`       LIVE: ${liveIds.join(', ')}`);

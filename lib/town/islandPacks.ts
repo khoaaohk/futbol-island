@@ -37,7 +37,7 @@ export type IslandManifest={format:string;v:number;bakeId:string;look:string;spa
  /** area-load (`&pb_area=1`): this object is the PHASE-1 view (arrival packs only); `full` = the whole manifest, `areaPoint` = the baked point used (null = by rule) */full?:IslandManifest;areaPoint?:string|null};
 export type ElemType='f32'|'f16'|'u16'|'u32'|'i16'|'u8'|'i8'|'i32';
 export type ViewArray=Float32Array|Uint16Array|Uint32Array|Int16Array|Uint8Array|Int8Array|Int32Array;
-export type ChunkAttribute={array:ViewArray;type:ElemType;itemSize:number;normalized:boolean};
+export type ChunkAttribute={array:ViewArray;type:ElemType;itemSize:number;normalized:boolean;/** lag_vfmt: numbers from one vertex to the next in `array` (a spare 4th keeps every vertex on a 4 byte step); none = itemSize */step?:number};
 export type PackChunk={key:string;packId:string;count:number;attributes:Record<string,ChunkAttribute>;index:{array:Uint16Array|Uint32Array;type:'u16'|'u32'}|null;
  drawRange:{start:number;count:number}|null;groups:{start:number;count:number;materialIndex?:number}[]|null;
  /** [cx,cy,cz,r] and [minX,minY,minZ,maxX,maxY,maxZ] from the bake: no bounds compute on the device. */ sphere:[number,number,number,number];box:[number,number,number,number,number,number];
@@ -45,7 +45,8 @@ export type PackChunk={key:string;packId:string;count:number;attributes:Record<s
  /** WELD-1 (lag_weld): the remap of a chunk left unexpanded (attributes = its stored vertices); chunkToGeometry finishes it */w?:Int32Array|null|false};
 /** WELD-1 (lag_weld, DARK; _recovery-nov20/WELD-1.md): islandPackWeld.ts sets `on` (a remapped chunk is then left unexpanded), `f`
  *  (finish one: weld or expand) and `r` (prebuiltData hands it each prop / gashapon vertex run to re-point). Empty = today. */
-export const packWeld:{on?:boolean;f?:(c:PackChunk,meta?:unknown)=>PackChunk;r?:(run:{start:number;count:number},ref:unknown)=>void}={};
+export const packWeld:{on?:boolean;f?:(c:PackChunk,meta?:unknown)=>PackChunk;r?:(run:{start:number;count:number},ref:unknown)=>void;/** lag_vfmt (islandPackSmall.ts): decodes a normal / colour section straight to its compact form (null = decode as floats); u undoes it for a reader of floats */v?:(u8:Uint8Array,start:number,name:string,a:SmallSection,id:string)=>ChunkAttribute|null;u?:(c:PackChunk)=>PackChunk}={};
+export type SmallSection={s:number;o:number;l:number;q:AttrCodec};
 export type Pack={id:string;bytes:number;raw:number;chunks:PackChunk[];/** area-load pool: call once nothing views the decode buffer any more */done?:()=>void};
 export type FetchLike=(url:string,init?:RequestInit)=>Promise<Response>;
 type CacheLike={match(url:string):Promise<Response|undefined>;put(url:string,r:Response):Promise<void>;delete(url:string|Request):Promise<boolean>;keys?():Promise<readonly (Request|{url:string})[]>};
@@ -76,13 +77,13 @@ function unfilterIndex(u8:Uint8Array,off:number,n:number,k:number,out:Uint16Arra
 // ---- v2 'q1' codec (pb-size, Nov 30 2026): mirror of scripts/island-pack-codec.cjs decodeAttr / expand (tests/pack-codec.cjs checks
 // both, bit for bit). A section holds `ncomp` streams of u16 codes, byte-planar, 0xFFFF = escape to the next u32 of the exception
 // list after the streams; signed streams are zig-zag deltas. Decodes to the same Float32 attributes as v1 (see the codec file).
-type AttrCodec={k:'g';e:number;b:number[];x:number}|{k:'o';bits:number;x:number}|{k:'p';x:number;pl:{o:number;l:number}};
-type Streams={u8:Uint8Array;o:number;e:number;end:number;n:number};
-const streams=(u8:Uint8Array,off:number,ncomp:number,n:number,x:number,id:string):Streams=>{
+export type AttrCodec={k:'g';e:number;b:number[];x:number}|{k:'o';bits:number;x:number}|{k:'p';x:number;pl:{o:number;l:number}};
+export type Streams={u8:Uint8Array;o:number;e:number;end:number;n:number};
+export const streams=(u8:Uint8Array,off:number,ncomp:number,n:number,x:number,id:string):Streams=>{
  const end=off+ncomp*n*2+x*4;if(!Number.isInteger(n)||n<0||off<0||end>u8.length)throw new PrebuiltUnavailable('integrity',id+' q1 section');
  return {u8,o:off,e:off+ncomp*n*2,end,n};};
 /** Next component stream -> out (n values). */
-function readStream(st:Streams,signed:boolean,out:Float64Array|Int32Array,id:string){
+export function readStream(st:Streams,signed:boolean,out:Float64Array|Int32Array,id:string){
  const {u8,o,n}=st;let e=st.e,p=0;
  for(let i=0;i<n;i++){let z=u8[o+i]|(u8[o+n+i]<<8);
   if(z===0xffff){if(e+4>st.end)throw new PrebuiltUnavailable('integrity',id+' q1 escapes');z=(u8[e]|(u8[e+1]<<8)|(u8[e+2]<<16))+u8[e+3]*16777216;e+=4;
@@ -157,11 +158,11 @@ function* decodePackSteps(buffer:ArrayBuffer,id:string,len:number=buffer.byteLen
  for(const c of head.chunks){const attributes:Record<string,ChunkAttribute>={};
   if((c.r||Object.values(c.a).some(a=>a.q))&&head.v<2)throw new PrebuiltUnavailable('integrity',id+' q1 in v'+head.v);
   const map=c.r?readRemap(u8,start,c.r,c.count,id):null,W=packWeld.on&&map;
-  for(const name in c.a){const a=c.a[name];let arr:ViewArray;
-   if(a.q){if(a.t!=='f32')throw new PrebuiltUnavailable('integrity',id+' q1 type');arr=decodeQ1Attr(u8,start,a as Parameters<typeof decodeQ1Attr>[2],id);}
+  for(const name in c.a){const a=c.a[name],sm=a.q&&packWeld.v?packWeld.v(u8,start,name,a as SmallSection,id):null;let arr:ViewArray;
+   if(sm)arr=sm.array;else if(a.q){if(a.t!=='f32')throw new PrebuiltUnavailable('integrity',id+' q1 type');arr=decodeQ1Attr(u8,start,a as Parameters<typeof decodeQ1Attr>[2],id);}
    else{check(a.o,a.l,a.t);arr=view(buffer,a.t,start+a.o,a.l);}
-   if(map&&!W)arr=expandRemap(arr,a.s,map,c.r!.u,id);
-   attributes[name]={array:arr,type:a.t,itemSize:a.s,normalized:!!a.n};}
+   if(map&&!W)arr=expandRemap(arr,sm?4:a.s,map,c.r!.u,id);
+   attributes[name]=sm?{...sm,array:arr}:{array:arr,type:a.t,itemSize:a.s,normalized:!!a.n};}
   let index:PackChunk['index']=null;
   if(c.x){const x=c.x;check(x.o,x.l,x.t);const arr=view(buffer,x.t,start+x.o,x.l) as Uint16Array|Uint32Array;if(x.f==='d')unfilterIndex(u8,start+x.o,x.l,ELEM[x.t],arr);index={array:arr,type:x.t};}
   yield {key:c.key,packId:id,count:c.count,attributes,index,drawRange:c.draw?{start:c.draw[0],count:c.draw[1]}:null,groups:c.groups??null,sphere:c.sphere,box:c.box,meta:c.m??null,w:W};}

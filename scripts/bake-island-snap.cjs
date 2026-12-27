@@ -182,9 +182,16 @@ function assemble(r,cap,look){
  for(const g of [...groups].sort((a,b)=>depthOf(a)-depthOf(b))){const live=liveOf(g);if(live&&!liveSeen.has(live.id))liveSeen.set(live.id,{id:live.id,why:live.why,ctor:live.ctor,objects:[]});if(live)liveSeen.get(live.id).objects.push(pathOf(g));
   handles.leftovers.push({kind:'group',path:pathOf(g),type:g.type,name:g.name,parent:g.parent===scene?'':pathOf(g.parent),...tf(g),vis:g.visible,ro:g.renderOrder,fc:g.frustumCulled,ud:Object.keys(g.userData||{}),...(live?{live:live.id}:{})});}
  for(const o of moved)handles.leftovers.push({kind:'moved',path:pathOf(o),type:o.type,name:o.name,parent:o.parent===scene?'':pathOf(o.parent),...tf(o),vis:o.visible,ro:o.renderOrder,fc:o.frustumCulled,ud:[]});
- for(const o of left){const p=pathOf(o),live=liveOf(o),g=o.geometry,mats=[].concat(o.material).map(m=>keys.get(m));
+ /* PLAY (Dec 27 2026): the tiles of one mesh (comicHeatTrim.ts comicTiles: the contact shade, 20 tiles) share ONE vertex list on the device.
+  * A pack has no shared lists, so every tile carried all 25,428 vertices of the island: 1.14 of the pack's 1.21 MB on the wire and 11 MB
+  * more on the graphics chip. A tile now keeps only the vertices its triangles use, in their old order (the same corners, triangles and
+  * triangle order; tests/snap-bake.cjs (d)); its box is its own box, as on the device. */
+ const ownVertices=g=>{if(!g||!g.index||!(g.userData&&g.userData.tileOf))return g;const I=g.index,n=g.attributes.position.count,to=new Int32Array(n).fill(-1);let c=0;for(let i=0;i<I.count;i++)to[I.getX(i)]=0;for(let v=0;v<n;v++)if(to[v]===0)to[v]=c++;if(c===n)return g;
+  const t=new T.BufferGeometry();for(const k in g.attributes){const a=g.attributes[k],s=a.itemSize,out=new a.array.constructor(c*s);for(let v=0;v<n;v++)if(to[v]>=0)for(let j=0;j<s;j++)out[to[v]*s+j]=a.array[v*s+j];t.setAttribute(k,new T.BufferAttribute(out,s,a.normalized));}
+  const ix=c>65535?new Uint32Array(I.count):new Uint16Array(I.count);for(let i=0;i<I.count;i++)ix[i]=to[I.getX(i)];t.setIndex(new T.BufferAttribute(ix,1));t.groups=g.groups;t.drawRange=g.drawRange;t.morphAttributes=g.morphAttributes;t.boundingSphere=g.boundingSphere;return t;};
+ for(const o of left){const p=pathOf(o),live=liveOf(o),g=live?o.geometry:ownVertices(o.geometry),mats=[].concat(o.material).map(m=>keys.get(m));
   const rec={kind:'mesh',path:p,type:o.type,name:o.name,parent:o.parent===scene?'':pathOf(o.parent),...tf(o),
-   cast:o.castShadow,recv:o.receiveShadow,vis:o.visible,ro:o.renderOrder,fc:o.frustumCulled,ud:Object.keys(o.userData||{}),made:gphase(g)};
+   cast:o.castShadow,recv:o.receiveShadow,vis:o.visible,ro:o.renderOrder,fc:o.frustumCulled,ud:Object.keys(o.userData||{}),made:gphase(o.geometry)};
   {const v={};for(const [k,x] of Object.entries(o.userData||{}))if(['boolean','number','string'].includes(typeof x))v[k]=x;if(Object.keys(v).length)rec.udv=v;}/* snap-load: plain userData values (ownDraw, depthOwn ...) */
   if(live){rec.live=live.id;if(!liveSeen.has(live.id))liveSeen.set(live.id,{id:live.id,why:live.why,ctor:live.ctor,objects:[]});liveSeen.get(live.id).objects.push(p);handles.leftovers.push(rec);continue;}
   rec.mat=Array.isArray(o.material)?mats:mats[0];

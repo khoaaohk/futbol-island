@@ -86,6 +86,7 @@ export function installUploadMarks(){
   P.bufferData=function(this:WebGL2RenderingContext,...a:unknown[]){created=this;return bd.apply(this,a);};gpuCapture=true;}
  proto.onUploadCallback=function(this:object){if(!uploadedAt.has(this)){uploadedAt.set(this,performance.now());geometryFreeStats.uploads++;}
   const gl=created;if(gl){created=null;const a=this as T.BufferAttribute;if(a.itemSize===3&&a.array instanceof Float32Array){const b=gl.getParameter(gl.ARRAY_BUFFER_BINDING) as WebGLBuffer|null;if(b)glBuffers.set(this,{gl,buffer:b});}}};
+ (T.InterleavedBuffer.prototype as unknown as {onUploadCallback:()=>void}).onUploadCallback=function(this:object){created=null;if((this as {solo?:boolean}).solo&&!uploadedAt.has(this)){uploadedAt.set(this,performance.now());geometryFreeStats.uploads++;}};
  const G=T.BufferGeometry.prototype,box=G.computeBoundingBox,sphere=G.computeBoundingSphere;
  G.computeBoundingBox=function(this:T.BufferGeometry){if(this.boundingBox&&freed.has(this.attributes.position))return;box.call(this);};
  G.computeBoundingSphere=function(this:T.BufferGeometry){if(this.boundingSphere&&freed.has(this.attributes.position))return;sphere.call(this);};
@@ -97,8 +98,11 @@ export function geometryFreeEnabled(search=typeof location==='undefined'?'':loca
  return v==='1'?true:v==='0'?false:geometryFreeDefault(device);
 }
 type Attr=T.BufferAttribute&{isInstancedBufferAttribute?:boolean;isInterleavedBufferAttribute?:boolean};
+/** lag_vfmt (Dec 27 2026): a piece's colours lie in a list of their own with a 4th spare number per vertex (islandPacksThree.ts: an
+ *  InterleavedBuffer with ONE attribute, `solo`): that list is what is uploaded, marked and freed. Any other interleaved list stays. */
+const own=(a:unknown):Attr|null|undefined=>{const d=(a as {data?:{solo?:boolean}}|null|undefined)?.data;return (d&&d.solo&&(a as Attr).isInterleavedBufferAttribute?d:a) as Attr|null|undefined;};
 function eligible(a:Attr|null|undefined,now:number,keep:Set<object>|null):a is Attr{
- if(!a||freed.has(a)||keep&&(kept.has(a)||keep.has(a))||a.isInterleavedBufferAttribute||a.isInstancedBufferAttribute||!(a as T.BufferAttribute).isBufferAttribute)return false;
+ if(!a||freed.has(a)||keep&&(kept.has(a)||keep.has(a))||a.isInterleavedBufferAttribute||a.isInstancedBufferAttribute||!((a as T.BufferAttribute).isBufferAttribute||(a as {solo?:boolean}).solo))return false;
  if(a.usage!==T.StaticDrawUsage||a.version!==0||!a.array||a.array.byteLength<MIN_BYTES)return false;
  if(Object.prototype.hasOwnProperty.call(a,'onUploadCallback'))return false;
  const t=uploadedAt.get(a);return t!==undefined&&now-t>=SETTLE_MS;
@@ -167,7 +171,7 @@ export function* freeGeometryCopiesJob(scene:T.Object3D,exclude:readonly T.Objec
  yield;
  // 3. Which attributes go (all users of a geometry are known before anything is freed), the readers' hooks, then the free.
  for(const [g,u] of users){
-  for(const k in g.attributes){const a=g.attributes[k] as Attr;if(eligible(a,now,keep))u.list.push(a);}
+  for(const k in g.attributes){const a=own(g.attributes[k]) as Attr;if(eligible(a,now,keep))u.list.push(a);}
   if(eligible(g.index as Attr,now,keep))u.list.push(g.index as Attr);
   if(!u.list.length){users.delete(g);continue;}
   if(!g.boundingBox)g.computeBoundingBox();if(!g.boundingSphere)g.computeBoundingSphere();
@@ -177,7 +181,7 @@ export function* freeGeometryCopiesJob(scene:T.Object3D,exclude:readonly T.Objec
  for(const [g,u] of users){
   const label=(u.objects[0]?.name||'(unnamed)')+':';
   // a later slice re-checks: an attribute changed (version bump) or newly kept since the walk is left alone
-  for(const a of u.list)if(!freed.has(a)&&a.version===0&&!kept.has(a))free(a,label+(a===g.index?'index':Object.keys(g.attributes).find(k=>g.attributes[k]===a)??'?'));
+  for(const a of u.list)if(!freed.has(a)&&a.version===0&&!kept.has(a))free(a,label+(a===g.index?'index':Object.keys(g.attributes).find(k=>own(g.attributes[k])===a)??'?'));
   if(++n%JOB_CHUNK===0)yield;
  }
  return geometryFreeStats.freedBytes-before;
@@ -197,13 +201,13 @@ export function freeUploadedNow(meshes:readonly T.Object3D[],keepShape=false):nu
   const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;
   if(!g?.isBufferGeometry||o.userData.keepCpu===true||g.userData.keepCpu===true||(o as T.SkinnedMesh).isSkinnedMesh||Object.keys(g.morphAttributes).length)continue;
   const list:Attr[]=[];
-  for(const k in g.attributes){if(keepShape&&k==='position')continue;const a=g.attributes[k] as Attr;if(eligible(a,Infinity,none))list.push(a);}
+  for(const k in g.attributes){if(keepShape&&k==='position')continue;const a=own(g.attributes[k]) as Attr;if(eligible(a,Infinity,none))list.push(a);}
   if(!keepShape&&eligible(g.index as Attr,Infinity,none))list.push(g.index as Attr);
   if(!list.length)continue;
   if(g.attributes.position&&!freed.has(g.attributes.position)){if(!g.boundingBox)g.computeBoundingBox();if(!g.boundingSphere)g.computeBoundingSphere();}
   for(const fn of hooks){try{fn(g,[o]);}catch{/* reader falls back */}}
   const label=(o.name||'(unnamed)')+':';
-  for(const a of list)free(a,label+(a===g.index?'index':Object.keys(g.attributes).find(k=>g.attributes[k]===a)??'?'));
+  for(const a of list)free(a,label+(a===g.index?'index':Object.keys(g.attributes).find(k=>own(g.attributes[k])===a)??'?'));
  }
  const n=geometryFreeStats.freedBytes-before;geometryFreeStats.freedAtUpload+=n;return n;
 }
