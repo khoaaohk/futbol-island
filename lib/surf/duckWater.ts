@@ -189,28 +189,3 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;vec3 t=
 /** The endless blue behind everything. */
 export function createDeep(U:DuckUniforms){const g=new T.IcosahedronGeometry(1,2),m=new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',
  fragmentShader:`${WATER}${SHAFTS}uniform float uThru;varying vec3 vD;void main(){vec3 d=normalize(vD),c=waterTint(d);if(uThru>.5){float z=max(dot(d,uShaft),0.)*smoothstep(-.12,.35,d.y);c+=uUp*.30*z*z+uGlow*.30*pow(z,6.)+(uGlow*.62+uUp*.12)*shafts(d)*.85;}gl_FragColor=vec4(c,1.);${FINISH}}`}),mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=8;mesh.name='duck-deep';return{mesh,dispose(){g.dispose();m.dispose();}};}
-/**
- * The water line over the glass. The moment the lens changes sides (one scene is drawn, never two) a line sweeps across from the side the new one lies on:
- * behind it the new picture, in front of it the last one from before, kept in one copy of the screen, bent along the line. A bright rim, bubbles behind it.
- */
-export function createVeil(U:DuckUniforms){
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));const size=new T.Vector2();let old:T.FramebufferTexture|null=null,keep=false,has=false;
- const u={...U,/** how far the line is, into the water (1) or out of it (-1), draws at all, width over height */uVeil:{value:new T.Vector4(0,1,0,.6)},/** the side the new picture comes from */uSide:{value:new T.Vector2(0,-1)},uOld:{value:null as T.Texture|null}};
- const m=new T.ShaderMaterial({uniforms:u,transparent:true,depthTest:false,depthWrite:false,vertexShader:'uniform vec4 uVeil;varying vec2 q;void main(){q=position.xy;gl_Position=uVeil.z>.5?vec4(position.xy,0.,1.):vec4(2.,2.,2.,1.);}',
- fragmentShader:`uniform vec4 uVeil;uniform vec2 uSide;uniform float uTime;uniform sampler2D uSwell,uFlow,uOld;uniform vec3 uAhead,uUp,uFoamC;varying vec2 q;
-vec3 hash(vec2 p){vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));h+=dot(h,h.yzx+33.33);return fract((h.xxy+h.yzz)*h.zyx);}
-vec3 enc(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(.0031)),vec3(1./2.4))-.055,step(.0031,c));}
-/** Round bubbles: how much, and their light. */
-vec2 bubbles(vec2 p,float n,float dense){p*=n;vec2 i=floor(p),f=fract(p)-.5;vec3 h=hash(i);if(h.z>dense)return vec2(0.);float r=.14+.30*h.x*h.x,d=length(f-(h.xy-.5)*(1.-2.*r)*.9)/r;if(d>1.)return vec2(0.);vec2 k=(f-(h.xy-.5)*(1.-2.*r)*.9)/r;return vec2(smoothstep(1.,.80,d)*(.22+.55*smoothstep(.45,.95,d)),smoothstep(.5,.1,length(k-vec2(-.35,.4)))+.75*smoothstep(.5,.95,d));}
-void main(){float k=uVeil.x,asp=uVeil.w,ext=abs(uSide.x)*asp+abs(uSide.y);vec2 p=vec2(q.x*asp,q.y);float c=.5-.5*dot(p,uSide)/ext,w=dot(p,vec2(-uSide.y,uSide.x)),lump=texture2D(uSwell,vec2(w*.23,uTime*.35+c*.12)).b*1.7;
- float line=mix(-.16,1.20,k)+.045*sin(w*2.1+1.+uTime*2.)+.022*sin(w*5.3-uTime*7.)+(lump-.5)*.13,e=(line-c)*ext;// > 0: the new picture
- vec3 rim=mix(uFoamC,uUp,.35);if(e<0.){float n=exp(e*9.)*min(1.,(1.-c)*5.);vec2 to=(q-uSide*vec2(1./asp,1.)*n*.16)*.5+.5;vec3 o=texture2D(uOld,clamp(to,.002,.998)).rgb;o=mix(o,enc(uAhead*.55),exp(e*26.)*.55);gl_FragColor=vec4(mix(o,enc(rim),smoothstep(-.016,.0,e)),1.);return;}
- float edge=exp(-e*30.),film=exp(-e*5.5),dense=clamp(.95-e*1.7,0.,1.),froth=smoothstep(.50,.72,texture2D(uFlow,vec2(w,c*ext)*.55+uTime*.05).b*.6+texture2D(uFlow,vec2(w,c*ext)*1.5+.3).b*.4+.16-e*2.6);vec2 z=vec2(w,c*ext*2.);vec2 a=bubbles(z,9.,dense*.8),b=bubbles(z+3.7,19.,dense),d=bubbles(z+9.1,38.,dense);
- float al=max(max(a.x,b.x),d.x*.9)*smoothstep(0.,.12,dense);vec3 col=mix(uAhead*1.15,rim,clamp(edge+.25*film,0.,1.));col=mix(col,rim*1.05,clamp(max(froth*.8,max(max(a.y*a.x,b.y*b.x),d.x)),0.,1.));
- gl_FragColor=vec4(enc(col),clamp(max(edge*.96,max(max(film*(uVeil.y>0.?.52:.30),froth*.62),al*.85)),0.,1.)*(1.-smoothstep(.92,1.,k)));}`});
- const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=99;mesh.name='duck-veil';mesh.visible=false;
- return{mesh,/** `k` 0..1 the line on its way (>= 1: none). `last` = this picture is needed as "the one before": it is copied once it is drawn. */
-  set(k:number,way:number,sx:number,sy:number,aspect:number,last:boolean){const on=k<1;keep=last&&!on;mesh.visible=on||keep;const l=Math.hypot(sx,sy);u.uVeil.value.set(k,way,on?1:0,aspect);if(l>1e-3)u.uSide.value.set(sx/l,sy/l);},
-  /** Right after the picture is drawn (the mesh is its last piece). */
-  copy(r:T.WebGLRenderer,now=keep){if(!now)return;r.getDrawingBufferSize(size);if(!old||old.image.width!==size.x||old.image.height!==size.y){old?.dispose();old=new T.FramebufferTexture(size.x,size.y);old.minFilter=old.magFilter=T.LinearFilter;u.uOld.value=old;}r.copyFramebufferToTexture(old);has=true;},
-  get has(){return has;},dispose(){g.dispose();m.dispose();old?.dispose();}};}

@@ -58,7 +58,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
  const relight=()=>{const t=world.sky as string;if(t===lit)return;lit=t;const f=FIGURES[t]??FIGURES.sunset;sky.color.set(f[0]);sky.groundColor.set(f[1]);sky.intensity=f[2];sun.color.set(f[3]);sun.intensity=f[4];sun.position.set(...f[5]);{const w=waterColours(world);const glow=t==='day'?1:t==='night'?.5:.8;if(w)surfer.relight(w,glow);friends.relight(w,glow);}/* the light in the two curves the waves of a visit have: not in the picture a wave comes */const [x,y]=SURF_LIGHT[world.sky].through;for(const h of HOLLOWS)sunPaths(h,{x,y});};relight();
  const target=new T.Vector3(),screen=new T.Vector3();
  // The ride moves first, then the water is drawn at that very moment: no frame of delay between the board and the wave.
- const draw=world.step;world.pace=0;world.autoCamera=false;
+ const draw=world.step;world.pace=0;world.autoCamera=false;/** m: how high the island's swell lifts you on the way out */const raise={y:0},seat=surfer.root.getObjectByName('surfer-mount')!;
  let slow=1,pace=1,ringUp=.5;/** 0..1: the top of a jump hangs in the air. */const topOf=(u:number)=>{const k=Math.max(0,Math.min(1,(u-.14)/.2,(.8-u)/.26));return k*k*(3-2*k);};
  world.step=dt=>{
   // Time itself breathes: half a second of slow water as the tunnel lets you go, a little of it at the top of a jump.
@@ -76,6 +76,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   ringUp+=((S.phase==='sit'?.5:.2)-ringUp)*(1-Math.exp(-dt*3.2));const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
   mood(S.phase==='duck'?duck.face(S)/* DUCK hook */:S.phase==='fall'?'surprised':S.phase==='back'||S.joy>.1||S.phase==='kickout'?'happy':S.lipNear>.2||S.foamNear>.2||S.wobble>.5?'surprised':S.inTunnel?'focused':S.phase==='paddle'||S.phase==='lift'?'determined':S.phase==='ride'?'happy':'neutral');
   surfer.update(S,dt*slow,calm,/* hidden only while the lens is really in your head: seen from outside you are always whole, also when the view changes on the way */c.first>.9||S.phase==='duck'&&c.first>.5&&Math.hypot(c.x-S.pos.x,c.y-S.pos.y,c.z-S.pos.z)<1.6||Math.hypot(c.x-S.pos.x-S.normal.x*1.1,c.y-S.pos.y-S.normal.y*1.1,c.z-S.pos.z-S.normal.z*1.1)<.9);
+  if(raise.y)seat.position.y+=raise.y;/* the swell of the way out (islandRoom.ts), before the friends' draw takes your body along: straps and board went up without it */
   // The long white line you draw on the wave (surf water's own trail): not in the tunnel, there it would lie under the lens.
   if((S.phase==='ride'||S.phase==='popup')&&!S.inTunnel&&S.D>-.5)world.trail.push(S.D-.5/S.spec.H,S.t,.4+.6*S.carve);else world.trail.lift();friends.update(S,sim.mates,dt*slow,calm,world.camera.position,under.together(S,sim.mates,c.first>.3));under.update(S,sim.mates,dt*slow,world.camera.position);audio.update(S,real);duck.sound(S,audio.running,real);/* DUCK hook */
   coach.update(S,input.x,input.y,input.hold);
@@ -85,13 +86,13 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   if(shot.on){view.button='none';view.line='';view.tunnel=false;}// SHOT hook
   if(view.line!==shown.line||view.button!==shown.button||view.tunnel!==shown.tunnel||view.camera!==shown.camera||view.film!==shown.film||view.riding!==shown.riding){shown={...view};watchers.forEach(f=>f());}
   if(near){near[0].set(S.pos.x,S.pos.y,S.pos.z,S.phase==='air'?0:.5);for(let i=1;i<3;i++){const m=sim.mates.all[i-1];if(m&&m.seen>.5)near[i].set(m.pos.x,m.pos.y,m.pos.z,.5);else near[i].w=0;}}
-  frames.forEach(f=>f());if(!duck.draw(S,dt*slow,real))draw(dt);// DUCK hook
+  frames.forEach(f=>f());if(!duck.draw(S,dt*slow,real))draw(dt);duck.over(real);// DUCK hook
  };
  {// Friends and legs once, near and far, before the shaders are asked for: their first drawing finishes their materials and meshes, and that was in the first picture and in later ones.
   for(const L of TUNNELS)waveParts(world.tier,L);sim.step(NOTHING);Object.assign(now,world.sea);now.clock=now.run=0;const M=sim.mates,here=S.pos as unknown as T.Vector3,away=new T.Vector3(0,99,0);
   friends.update(S,M,0,false,here,null);friends.update(S,M,0,false,away,null);friends.update(S,M,0,false,away,under.together(S,M,false));under.update(S,M,0,here);under.together(S,M,true);}
  const unhook=world.onFrame(()=>{if(run){run.x=S.time%3600;run.y=((S.seaX%WRAP)+WRAP)%WRAP;}});
- return{world,sim,state:S,input,rig,surfer,camera:cam.view,
+ return{world,sim,state:S,input,rig,surfer,raise,camera:cam.view,
   subscribe(f:()=>void){watchers.add(f);return()=>{watchers.delete(f);};},get view(){return shown;},
   /** Called every frame after the ride moved (the HUD's ring and clock: written straight to the page, no React). */
   onDraw(f:()=>void){frames.add(f);return()=>{frames.delete(f);};},

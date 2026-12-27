@@ -39,8 +39,12 @@ export const waveLight = (sky: SurfSky): SurfLight => sky === 'night' ? { ...SUR
 /** The horizon as the island shows it now (islandLighting.ts): the sky over the ride, its haze and what its water mirrors. `low` above is the first download's older number, which the sea's own tables are tied to: at sunset the horizon jumped from orange to yellow as you paddled out (Dec 26 2026). */
 export const HORIZON: Record<SurfSky, string> = { day: ISLAND_DAY.sky, sunset: ISLAND_SUNSET.sky, night: ISLAND_NIGHT.sky };
 /** One sea: the flat water of the ride has the colours of the island's sea round the surf deck. */
+/** The water over the bank: by the deck, a little further out, and how much of the second there is by the deck. */
+const banks = new Map<SurfSky, { by: T.Vector3; out: T.Vector3; k: number }>();
+/** `shelf` 1 = as the island draws it 15 to 40 m from its deck, where you paddle out (surfLight uShelf). */
+export function isleBank(sky: SurfSky, shelf: number, goal: T.Vector3) { const b = banks.get(sky); if (b) goal.copy(b.by).lerp(b.out, b.k + (1 - b.k) * shelf); }
 export function isleWater(sky: SurfSky, out: T.Vector3[]) {
-  const c = seaColours(sky), bank = T.MathUtils.smoothstep(c[22].z, 5, 26);
+  const c = seaColours(sky), bank = T.MathUtils.smoothstep(c[22].z, 5, 26); banks.set(sky, { by: c[21].clone(), out: c[2].clone(), k: bank });
   out[0].copy(c[21]).lerp(c[2], bank); out[1].copy(c[1]); out[2].copy(c[0]); out[3].copy(c[19]); out[4].copy(c[5]); out[5].copy(c[17]).multiplyScalar(.26); out[6].copy(c[13]); out[7].set(c[22].x, c[22].y, c[12].y);
 }
 const TAB = 256;
@@ -58,6 +62,7 @@ export const surfUniforms = () => ({
   uFlow: { value: null as T.Texture | null }, uSkin: { value: null as T.Texture | null }, uRipple: { value: null as T.Texture | null }, /** the ripples of flat water: the island's own picture where there is an island, else the one above */ uSeaRip: { value: null as T.Texture | null }, uReefTop: { value: null as T.Texture | null }, uReefBed: { value: null as T.Texture | null },
   /** Depth of the sea floor (m), height of the coral heads (m), size of the big patterns (1, giants 2), lumps of the lip along WRAP. */ uBig: { value: new T.Vector4(1.6, .4, 1, 18) },
   /** m the floor is moved, so that its corals lie where those of the island's bank lie as you paddle out (islandRoom.ts) */ uFloorAt: { value: new T.Vector2() },
+  /** 1 = the floor close by is drawn as the island draws its bank round the deck: even sand, a soft net of light; it goes over into the surf's own while you wait out there (islandRoom.ts) */ uShelf: { value: 0 },
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
   uLean: { value: 1 },
   /** the open sea (waveShape.ts Sea): gap, no, lag, run | first, each, clock, was | heights */ uSea: { value: new T.Vector4(40, 0, 0, 0) }, uSeaD: { value: new T.Vector4(40, 40, 0, 1) }, uSet: { value: [1, 1, 1, 1, 1, 1, 1, 1] },
