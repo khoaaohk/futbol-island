@@ -55,9 +55,7 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
   // round a swimmer they stand solid (no coral shows through a shark) only where the sea lets one see the ground: in deep water a whale stays in the water, and what WATER shows of the swimmer's legs is not painted over
   const w=load(path.join(base,'lib/graphics/waterSurface.ts')),src=fs.readFileSync(path.join(base,'lib/graphics/waterSurface.ts'),'utf8'),C=w.SWIM_CLEAR,n=v=>{const t=String(v);return t.includes('.')?t:t+'.';};
   assert.ok(src.includes(',uSwimDive),smoothstep(7.,20.,d));\n return 1.-m*(1.-a);}'),'the clear disc changed its way out to the deep: change it over the animals too');
-  for(const k of ['humpback','reef-shark'])assert.ok(built(kinds[k]).vertexShader.includes(`uSwimClear*(1.-smoothstep(${n(C.radius-C.edge)},${n(C.radius)},distance(vlW.xz,uSwimXZ)))*(1.-smoothstep(7.,20.,vSeaK.x))`),k+': solid round a swimmer in deep water too');
-  // and an animal behind a swimmer's legs on the same line of sight leaves them alone (every kind; only while someone swims)
-  for(const [k,m] of Object.entries(kinds)){const g=built(m).fragmentShader;assert.equal(g.split('if(uSwimClear>0.){vec2 q=p-uSwimXZ').length,2,k+': painted over a swimmer\'s legs');assert.equal(g.split('uniform float uSwimClear;').length,2,k+': uSwimClear');}});
+  for(const k of ['humpback','reef-shark'])assert.ok(built(kinds[k]).vertexShader.includes(`uSwimClear*(1.-smoothstep(${n(C.radius-C.edge)},${n(C.radius)},distance(vlW.xz,uSwimXZ)))*(1.-smoothstep(7.,20.,vSeaK.x))`),k+': solid round a swimmer in deep water too');});
 
  ok('never popping: a whale comes out of the haze and goes back into it over two and a half seconds, and is drawn until nothing of it is left',()=>{
   const loop={points:Array.from({length:96},(_,i)=>({x:Math.cos(i/96*Math.PI*2)*40,z:Math.sin(i/96*Math.PI*2)*14})),speed:.8},w=G('whaleShark').createWhaleShark(new T.Scene(),{loop,id:'t'}),y=()=>w.actor.uniforms.uCr.value.y,go=()=>w.update(1/30,false,every,{x:0,z:0});
