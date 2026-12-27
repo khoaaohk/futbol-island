@@ -8168,9 +8168,25 @@ turtles, fish and jellies keep their shapes and get the same water over them. Th
 - **Fragment cost:** more maths per pixel than the old paint and three texture reads under water, on the few pixels an animal covers. A whale beside a swimmer can fill half a phone: that is the case to measure.
 - **Round 2 (branch `creatures-2`):** the humpback's blow is one see-through card (2 triangles, no texture) that hangs on the whale and is a draw of its own only while there is breath in the air (2.3 s, three times in 62 s); the 11 puffs it replaces were 396 triangles of every near humpback, so the whale is now 2896 / 184.
   Mantas come up to about .7 m and lean over to a swimmer nearer than 11-22 m (a few sums per manta, `GREET`). A whale and the causeway's six sharks in one view: + 5 168 (whale shark) or + 5 498 (humpback) triangles against the old models, pinned under 6 000.
-  Mantas and sharks get no shadow on the bed: it would need a draw of its own, or see-through blending for the whole school plus the bed's depth under each animal.
+  Mantas and sharks got no shadow on the bed then (it would have needed see-through blending for the whole school); since Dec 26 2026 they have one, see the next section.
 - **Not known:** heat on an iPhone. All numbers are from a Mac.
 - **Tools:** `scripts/surf/creature-lab.cjs` (close-ups, no Next build), `scripts/surf/creature-game.cjs` (these animals laid into a running game).
+
+## Sea creatures seen from above (Dec 26 2026, branch `creatures-above`, inside `sea_surf`, not deployed, no phone test)
+
+Owner: "we need to take a look at sea creatures from above, it still looks like they are flat and just floating" (green whales with cut-out edges on the purple evening sea).
+- **Why it looked so:** the animals were solid and mixed a fixed teal over themselves, the same at every hour. Now they are drawn over the finished sea and let it through (`seaBlend`: one, one minus alpha; still in the row of the solid things, so
+  one layer, no sorting, the canvas keeps its alpha). What already stands in the picture IS the water over them: this hour's colour, its waves, glints and foam. No program, draw or picture more than before.
+- **The sums of the sea's surface are repeated over an animal** (`surfaceOver` / `SEA_OUT` in `seaCreaturesKit.ts`: shade, mirror, lit crests, air). Whoever changes them in `seaSurfText.ts` changes them there: `tests/sea-from-above.cjs` says which.
+- **Waves cut into the animals:** the lifted sheet (`seaSwell.ts`) keeps flat over whatever is on its list of nine places. The swimming rays (called `manta-shadows-*`), the sharks (since body and fins are one mesh), the fish and the jellies were not on
+  it: slices of them, or all, were under a wave from 31 m offshore outward. Now every kind is; a line of fish shares places, and an animal where no swell can reach asks for none. At most 7 of the 9 were wanted at 240 000 random places.
+- **Parts of the animal's own mesh, no draw of their own:** the ring of foam, ripples and wake round a whale's back (part 9: 144 triangles near, 28 far), a school's soft shadow on ground nearer than 70 m from the shore (part 8: 2), the water round the
+  back fin of a shark that has come up to a swimmer (part 9: 2, near only). Triangles near / far: whale shark 2760 / 236, humpback 3040 / 212, manta 1286 / 72, reef shark 652 / 102. A whale and six sharks: + 5 678 at most (limit 6 000).
+- **Whales come and go** over 2.5 s (`uCr.y`); every animal goes into the haze with the distance (whales 170 to 235 m, schools 150 to 205 m, small ones 120 to 155 m). The humpback cruises .6 m lower between its breaths and comes up for each.
+- **Cost of a pixel of an animal's body seen from above** (`tests/glsl-program-cost.cjs`, sums / picture reads): whale shark 1 334 / 3 -> 1 507 / 3, humpback 981 -> 1 154, manta 895 -> 1 103, reef shark 860 -> 1 033, turtles, fish and jellies 345 -> 523.
+  **And the sea under it is worked out too now (2 049 / 11):** a phone's graphics chip could leave it out while the animals were solid. A few percent of the picture from the jetpack; a whale that fills half the screen beside a swimmer is the case to measure.
+- **Bytes:** + 25 in the first download, + 3.6 KB in the kit (it loads later), + .06 KB in the sea's own later piece. Notes inside shader text are shipped to every player: write them as `${''/* note */}`, the build drops them.
+- **Tools:** `scripts/surf/above-lab.ts` (the animals in the game's own sea; run without a browser by `_recovery-nov20/above/gl`, 12 pictures in about 15 s).
 
 ## Detailed animals for the underwater world (Dec 24 2026, branch `creatures-2`, not placed anywhere yet, not deployed, no phone test)
 
