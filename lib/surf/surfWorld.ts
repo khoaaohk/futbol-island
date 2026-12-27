@@ -15,7 +15,7 @@
 import * as T from 'three';
 import { readTimeOfDay, SET_TIME_EVENT } from '../town/fishing/timeOfDay';
 import { DEFAULT_WAVE, SET_PATTERN, peelZ, seaOf, setWaveForm, type Sea, waveSpeed, zOfD, type WaveSpec } from './waveShape';
-import { SURF_LIGHT, setSurfLight, surfUniforms, tintLamps, type SurfSky } from './surfLight';
+import { isleBank, SURF_LIGHT, setSurfLight, surfUniforms, tintLamps, type SurfSky } from './surfLight';
 import { paintSurf } from './surfPaint';
 import { SurfWave, WRAP, type SurfTier } from './surfWave';
 import { SurfFoam } from './surfFoam';
@@ -70,6 +70,7 @@ export interface SurfWorld {
   ripple(x: number, z: number, strength?: number): void;
   /** Moves the reef under the water by x, z metres (over the ground: seaward, along the crest). For the way out from the island, so that its corals lie under those of the island's own bank; then it stays. */
   layReef(x: number, z: number): void;
+  /** 0..1: the floor close by looks as the island's bank does (surfLight.ts uShelf). */ shelf(k: number): void;
   /** The board's wake: trail.push(D, t, strength) in an onFrame hook while it is on the water, trail.lift() when it leaves it. */
   readonly trail: SurfTrailInput;
   readonly stats: { ms: number; fps: number; worst: number; draws: number; triangles: number; ratio: number };
@@ -124,6 +125,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
     nextWave(more) { const g = sea.gap; sea.was = spec.H; sea.no++; sea.heights.shift(); sea.heights.push(more ?? spec.H * SET_PATTERN[(sea.no + 8) % 7]); sea.lag = 1; setWaveForm(spec.H, sea.no, clock, 1); return g; },
     ripple(x, z, strength = .5) { U.uRip.value[ripAt].set(x, z, 0, strength); ripAt = (ripAt + 1) % 8; U.uRipN.value = 8; },
     layReef(x, z) { const w = (v: number) => ((v % WRAP) + WRAP) % WRAP; U.uFloorAt.value.set(w(x), w(z)); },
+    shelf(k) { U.uShelf.value = k; isleBank(sky, k, U.uIsle.value[0]); },
     setSpec(change) { const was = spec; spec = { ...spec, ...change }; if (spec.H !== was.H || spec.peelSpeed !== was.peelSpeed) { const n = seaOf(spec, 0, sea.no); if (sea.lag > .98) n.heights = sea.heights; n.lag = sea.lag; n.was = sea.was; sea = n; } if (spec.dir !== was.dir) { setSurfLight(U, sky, spec.dir); dome.set(sky, spec.dir); } wave.setSpec(spec, SURF_LIGHT[sky].through); foam.setSpec(spec); mist.setSpec(spec); trail.setSpec(spec); setWaveForm(spec.H, sea.no, clock, sea.lag); backdrop.setDir(spec.dir); },
     setTier(t) {
       if (t === tier) return; tier = t; paint.need(t); const mine = ++swaps;

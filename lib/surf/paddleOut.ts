@@ -15,9 +15,11 @@ export type P2={x:number;z:number};
 export const OUT={take:[.8,.45],run:[4.3,5.4]/* m/s, middle */,leap:[.46,.4],/** after the landing: the seas change */blend:[.95,.4],over:[1.1,.85],/** hands off the water */rest:[1.85,.8],/** the ride begins */play:[3.22,1.5],/** m the leap carries over the water; s from the first picture of the ride to its first wave, at least */glide:1.9,/** m the swell lifts you */swell:.24,calmSea:4.5,/** a tap from here on skips */skip:1,fade:.4,calm:.5} as const;
 /** The way back. `dry` = the picture of the ride fades. */
 export const BACK={dry:.45,turn:.5,swim:.55,climb:.5,walk:4.4/* m/s */,away:.38} as const;
+/** The wave that takes you home. s: it runs up the glass, covers it, runs off. m: how high the lens stands over it (the glass is .7 m off: lib/under/isleSeam.ts DIP.glass). */
+export const WASH={up:.26,full:.12,down:.34,high:.66,low:-.68} as const;
 /** The ramp off the deck's north edge (islandLook.ts: 3 m long, down to the water) and the places on it. */
 export const RAMP={x:81,top:-436.87,foot:-439.7,high:.86,slope:.3096,off:-439.45} as const;
-/** Where the belly lands, and the way out to the waves from there: SURF_PLACE's own bearing. The board that waits in the water is a metre east of it. */
+/** Where the belly lands, and the way out to the waves from there: SURF_PLACE's own bearing. The board that waits in the water lies beside the ramp. */
 export const LAND={x:81.05,z:-441.9} as const,HOME={x:80.95,z:-442.5} as const;
 export function floorAt(z:number){if(z>=RAMP.top)return mix(RAMP.high,POINT.y,ease((z-RAMP.top)/.35));return Math.max(RAMP.high-RAMP.slope*(RAMP.top-z),SEAM.sea);}
 /** The way over the deck: from where you stand to the middle of the gate, down the ramp; the corner is walked round. */
@@ -29,9 +31,11 @@ const root=():Root=>({x:0,y:0,z:0,yaw:0,gone:0,speed:0,part:'take',u:0,wet:-9});
 /** The board goes under as you land on it, comes up, rocks out. m, rad. */
 export const dip=(t:number)=>t<=0?0:-.42*Math.exp(-5.2*t)*Math.sin(8.5*t),nod=(t:number)=>t<=0?0:-.32*Math.exp(-4.6*t)*Math.sin(7.4*t+.35)*ease(t/.08);
 const near=(a:number,b:number,k:number)=>a+turnFor(a,b)*k;
+/** s it takes at least to get the board out of the backpack on the run. */
+const ROLL=.62;
 /** In: where you are at `t` until the landing; from there the ride's own place takes over (islandRoom.ts). `out` = yaw of the way to the waves. */
-export function planOut(stood:{x:number;y:number;z:number},faced:number,out:number,again:boolean){const i=again?1:0,way=deckWay(stood),take=OUT.take[i],run=clamp(way.len/OUT.run[i],again?.55:.7,again?1.8:2.3),leap=OUT.leap[i],land=take+run+leap,o=root(),b:P2={x:0,z:0},v=way.len/run,early=.22/* s: the first step is taken while the board comes down */;
- const go=(t:number)=>{const T=run+early,u=clamp((t-take+early)/T,0,1);/* one step to get going, then an even run */const g=.35,s=u<g?u*u/(2*g):u-g/2;return way.len*s/(1-g/2);};
+export function planOut(stood:{x:number;y:number;z:number},faced:number,out:number,again:boolean,/** m/s: they come running, through the gate: no stop, the board comes out on the way */running=0){const i=again?1:0,way=deckWay(stood),rolls=running>1,all=Math.max(ROLL,way.len/clamp(running,3.6,7)),take=rolls?all*.72:OUT.take[i],run=rolls?all*.28:clamp(way.len/OUT.run[i],again?.55:.7,again?1.8:2.3),leap=OUT.leap[i],land=take+run+leap,o=root(),b:P2={x:0,z:0},v=way.len/run,early=rolls?take:.22/* s: the first step is taken while the board comes down */;
+ const go=(t:number)=>{const T=run+early,u=clamp((t-take+early)/T,0,1);/* one step to get going, then an even run; who comes running keeps their speed */const g=.35,q=rolls?Math.min(1,running/3.6):0,s=u<g?q*u+(1-q)*u*u/(2*g):u-(1-q)*g/2;return way.len*s/(1-(1-q)*g/2);};
  return{take,run,leap,land,blend:land+OUT.blend[i],over:OUT.over[i],rest:land+OUT.rest[i],play:land+OUT.play[i],
   at(t:number):Root{o.wet=t-land;const s=go(t);way.at(s,o);o.gone=s;o.speed=(go(t+.02)-go(t-.02))/.04;way.at(Math.min(way.len,s+.3),b);const d=Math.hypot(b.x-o.x,b.z-o.z),want=d>.05?yawOf(b.x-o.x,b.z-o.z):Math.PI;o.yaw=near(faced,want,ease(part(t,[take-.45,take+.15])));o.y=mix(stood.y,floorAt(o.z),ease(s/.3));
    if(t<take){o.part='take';o.u=t/take;}else if(t<take+run){o.part='run';o.u=(t-take)/run;}
@@ -52,8 +56,16 @@ export const lens=():Lens=>({x:0,y:0,z:0,yaw:0,pitch:0,roll:0,fov:60});
  * One camera move from lens A to lens B, told round the surfer: the way round, the distance, the height and the look each go over softly.
  * A is where the lens stood beside `at0`; B is given anew in every picture (it floats with the ride). A run is followed a little late.
  */
-export function createMove(A:Lens,at0:P2,/** s: from, to; the height is down (or up) at `high` of it */span:readonly [number,number],high=1,/** from this part of the span on the lens stands where the surfer is, not a little behind */late=.25,/** rad/s of the follower */quick=4.6){
- const f={x:at0.x,z:at0.z,vx:0,vz:0},a=Math.hypot(A.x-at0.x,A.z-at0.z),az=yawOf(A.x-at0.x,A.z-at0.z),o=lens();let last=at0,t0=0;void last;
+export function createMove(A:Lens,at0:P2,/** s: from, to */span:readonly [number,number],/** the height at `t` between the first lens's and the last one's; without it both go over together */tall?:(t:number,a:number,b:number)=>number,/** from this part of the span on the lens stands where the surfer is, not a little behind */late=.25,/** rad/s of the follower */quick=4.6,/** m/s: how the surfer moves already */going:P2={x:0,z:0}){
+ const f={x:at0.x-going.x*2/quick,z:at0.z-going.z*2/quick/* as far behind a runner as it always is: it neither brakes nor jumps */,vx:going.x,vz:going.z},a=Math.hypot(A.x-f.x,A.z-f.z),az=yawOf(A.x-f.x,A.z-f.z),o=lens();let t0=0;
  return(t:number,at:P2,B:Lens,bx:number,bz:number/* B beside the surfer */):Lens=>{let dt=Math.max(0,Math.min(.1,t-t0));t0=t;while(dt>1e-6){const h=Math.min(dt,.01);dt-=h;for(const k of ['x','z'] as const){const v=k==='x'?'vx':'vz';f[v]+=((at[k]-f[k])*quick*quick-2*quick*f[v])*h;f[k]+=f[v]*h;}}
-  const k=ease(part(t,span)),ky=ease(part(t,[span[0],span[0]+(span[1]-span[0])*high])),b=Math.hypot(bx,bz),round=turnFor(A.yaw,B.yaw),bz_=yawOf(bx,bz);/* the way round goes with the look, so the surfer stays in the picture */let da=turnFor(az,bz_);if(Math.abs(round)>1.6&&da*round<0)da+=Math.sign(round)*2*Math.PI;
-  const c=az+da*k,r=mix(a,b,k),hold=ease(part(t,[mix(span[0],span[1],late),span[1]]))/* the steps and the leap reach the lens only through the follower: no jolt */,cx=mix(f.x,at.x,hold),cz=mix(f.z,at.z,hold);o.x=cx+Math.sin(c)*r;o.z=cz+Math.cos(c)*r;o.y=mix(A.y,B.y,ky);o.yaw=A.yaw+round*k;o.pitch=mix(A.pitch,B.pitch,k);o.roll=mix(A.roll,B.roll,k);o.fov=mix(A.fov,B.fov,k);return o;};}
+  const k=ease(part(t,span)),b=Math.hypot(bx,bz),round=turnFor(A.yaw,B.yaw),bz_=yawOf(bx,bz);/* the way round goes with the look, so the surfer stays in the picture */let da=turnFor(az,bz_);if(Math.abs(round)>1.6&&da*round<0)da+=Math.sign(round)*2*Math.PI;
+  const c=az+da*k,r=mix(a,b,k),hold=ease(part(t,[mix(span[0],span[1],late),span[1]]))/* the steps and the leap reach the lens only through the follower: no jolt */,cx=mix(f.x,at.x,hold),cz=mix(f.z,at.z,hold);o.x=cx+Math.sin(c)*r;o.z=cz+Math.cos(c)*r;o.y=tall?tall(t,A.y,B.y):mix(A.y,B.y,k);o.yaw=A.yaw+round*k;o.pitch=mix(A.pitch,B.pitch,k);o.roll=mix(A.roll,B.roll,k);o.fov=mix(A.fov,B.fov,k);return o;};}
+/** The lens over the deck's edge (m): under the sign of the gate (its lower edge is 3.03), and high enough that the edge never hides who lands behind it. */
+export const EDGE={y:2.45,/** ... and on the way home, before you reach the ramp */back:2.9} as const;
+/** The gate's sign: a lens that starts on the deck's side of it goes under it; one that already hangs in it sees it dissolve as anything near a lens does. */
+export const SIGN={z:-435.9,low:3.03,under:(A:P2)=>A.z>-434.2} as const;
+/** The lens on the way out: close behind over the boards, through the gate, and down to the ride's own lens only when the deck lies behind it (Dec 27 2026: it sank while they leapt, and the edge hid the landing). */
+export const moveOut=(A:Lens,stood:P2,land:number,again:boolean,going?:P2)=>createMove(A,stood,[.15,land+(again?.75:1.35)],(t,a,b)=>a+(EDGE.y-a)*ease(part(t,[.15,land+.05]))+(b-EDGE.y)*ease(part(t,[land+(again?.05:.15),land+(again?.95:1.55)])),.6,6.4,going);
+/** ... and home: from the ride's lens at the board round to where it stood on the deck. */
+export const moveBack=(A:Lens,total:number)=>createMove(A,HOME,[.05,total-.05],(t,a,b)=>{const m=Math.min(b,EDGE.back);return a+(m-a)*ease(part(t,[.05,.90]))+(b-m)*ease(part(t,[.75,total-.05]));});

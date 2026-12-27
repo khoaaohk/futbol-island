@@ -15,19 +15,23 @@ export const LASTS={bubbles:1.05,drops:1.15,/** the film */film:.45} as const;
 const VERT='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 /* `y`: the height of the middle of the glass over the water, how it goes up to the right and to the top (m); the last = metres across.
    `w`: the lens over the water (m), how clear its top is, how far off the glass is, how high the waves on the line.
-   `m`: 0 the line, 1 one picture faded over the other (`k`), 2 the film that runs off (`k` = s since the glass came out; `w.y` = how many streaks). */
+   `m`: 0 the line (`k` > 0: what stands under it is a wave's own water, that thick), 1 one picture faded over the other (`k`), 2 the film that runs off (`k` = s since the glass came out; `w.y` = how many streaks). */
 const FULL=/* glsl */`uniform sampler2D s;uniform vec4 y,w;uniform float t,m,k;uniform vec3 c,d;varying vec2 v;
 vec3 at(vec2 p){return texture2D(s,clamp(p,.002,.998)).rgb;}
 float wave(float x){float i=floor(x),f=x-i;return mix(fract(sin(i*91.7)*43.31),fract(sin((i+1.)*91.7)*43.31),f*f*(3.-2.*f))*2.-1.;}
 void main(){if(m>.5&&m<1.5){gl_FragColor=vec4(at(v),k);return;}
  vec2 q=v*2.-1.;float x=q.x*y.w,g=y.x+y.y*q.x+y.z*q.y,h=g+w.w*(.030*sin(x*3.4+t*4.1)+.017*sin(x*8.1-t*6.3)+.006*sin(x*21.+t*10.));
- if(m>1.5){/* the film: it lets go from the top down, in tongues; what is left of it runs down in streaks and bends the picture, least in the middle */float a=(v.x+.008*sin(v.y*11.-k*9.))*w.y,n=.62*wave(a*7.)+.38*wave(a*19.+5.),z=wave(a*13.+9.+v.y*.8),b=smoothstep(.26,-.12,v.y*1.15-1.30+k*3.3+.22*n)*(1.-smoothstep(.26,.44,k))*smoothstep(-.01,.05,h)*mix(.45,1.,smoothstep(.1,.9,length(q*vec2(.9,.7))));if(b<.01)discard;
-  vec3 r=at(v+b*vec2(.016*z,.030+.034*n));gl_FragColor=vec4(r+c*(.20*b*smoothstep(.45,.9,n)),min(1.,b*2.4));return;}
+ if(m>1.5){/* the film: a sheet that lets go from the top down, its edge in tongues, and the streaks it leaves for a moment; each bends the picture sideways, as a round rod of water does. Up and down it hardly moves it: a wavy horizon looks like a fault, not like water. Least in the middle */
+  float a=v.x*w.y,n=.55*wave(a*6.+k*2.)+.45*wave(a*15.+5.-k*3.),p=v.y-(1.20-k*3.4+.085*n),e=smoothstep(.012,-.030,p),l=exp(-(p+.016)*(p+.016)*2600.)*(.35+.65*smoothstep(.2,-.6,n))/* its light sits in the tongues that hang down */,j=a*8.,i=floor(j),r0=fract(sin(i*91.7)*43.31),r1=fract(sin(i*37.3+2.)*71.7),
+   x0=(j-i-.5-.24*(r0-.5)-.05*sin(v.y*8.+i*3.+k*4.))/mix(.10,.24,r1),b=(1.-smoothstep(.62,1.,abs(x0)))*step(.3,r0)*smoothstep(-.02,.06,p)*smoothstep(mix(.25,1.,r1),.02,p),f=smoothstep(-.01,.05,h)*(1.-smoothstep(.30,.44,k))*mix(.40,1.,smoothstep(.1,.9,length(q*vec2(.9,.7)))),A=max(max(e*.85,l),b)*f;if(A<.01)discard;
+  vec3 r=at(v+f*(vec2(-.030*x0*b,.008*b)+e*vec2(.007*wave(a*8.+v.y*5.),.009+.005*wave(a*4.+v.y*3.+3.))+l*vec2(0.,.014)));gl_FragColor=vec4(r*(1.-.10*b*smoothstep(.2,1.,x0)-.05*e*f)+c*f*(.045*e+.09*l+.14*b*smoothstep(-.35,-.75,x0)),1.)/* whole, never half: half a picture beside itself is a ghost */;return;}
  vec2 up=normalize(vec2(y.y/y.w*2.,y.z)+1e-5);const float E=.018;
  if(h>E){/* over the line: the island. What is under the water shows through its top where one looks down into it, not where one looks along it */float a=(w.x-g)/w.z,e=a>0.?w.x/a:1e3,u=w.x>0.&&a>0.?w.y*smoothstep(.12,.55,a)*(1.-smoothstep(3.,10.,e)):0.;if(u<.004)discard;
   vec2 p=vec2(q.x*y.w*e/w.z*.5,e);gl_FragColor=vec4(at(v+min(.9/e,.45)*.018*vec2(sin(p.y*7.3+t*2.3+sin(p.x*5.1)),sin(p.x*6.7-t*1.9+p.y*3.))),u);return;}
  if(h>0.){/* the edge: water climbs the glass a little, and the light comes through it */float l=h/E;gl_FragColor=vec4(mix(at(v-up*(.020+.030*(1.-l))),c,.80*smoothstep(.05,.80,l)),1.-smoothstep(.78,1.,l));return;}
- /* under it the sea, pressed together towards the edge, and a dark seam */float b=-h;gl_FragColor=vec4(mix(at(v-up*.050*exp(-b*11.)),d,.62*exp(-b*30.)*smoothstep(-.004,.016,b)),1.);}`;
+ /* under it the sea, pressed together towards the edge, and a dark seam */float b=-h;vec3 o=mix(at(v-up*.050*exp(-b*11.)),d,.62*exp(-b*30.)*smoothstep(-.004,.016,b));
+ if(k>0.){/* a wave over the lens: light where its top is near, deeper below, and the light comes through it in soft shafts */float n=sin(x*5.+b*3.-t*5.)*.5+sin(x*11.-b*2.+t*7.)*.3,e=smoothstep(0.,.80,b);o=mix(o,mix(c,d*1.35,e)*(1.+.13*n*(1.-.5*e)),k*smoothstep(.01,.30,b));}
+ gl_FragColor=vec4(o,1.);}`;
 /* Bubbles (`k.y` 0), drops (1) and drops that do not run (2), one square each, from one row of dice. `k.x` = s since the line came onto the glass, `k.z` = the picture's width over its height, `k.w` = how many of them count (0..1). */
 const BEADS=/* glsl */`attribute vec4 a;uniform vec4 y,k;varying vec2 u,o;varying vec4 e;
 void main(){u=position.xy;float g=k.x,n=0.,X,Y,S;vec2 z=vec2(1.);e=vec4(0.);
@@ -59,6 +63,8 @@ export function createWaterline(renderer:T.WebGLRenderer,plain:(s:T.Object3D,c:T
   tint(light:{x:number;y:number;z:number},deep:{x:number;y:number;z:number}){u.c.value.setRGB(light.x*.55+.36,light.y*.55+.36,light.z*.55+.36).convertLinearToSRGB();u.d.value.setRGB(deep.x*.55,deep.y*.55,deep.z*.55).convertLinearToSRGB();},
   /** The kept picture of the sea over the island's, below the line; `clear` = how far one sees through the top, `fade` >= 0: less motion, one picture over the other. `age` = s since the line came: its bubbles (< 0: none). */
   line(g:Pane,clear:number,time:number,rough:number,fade=-1,age=-1){stand(g);u.w.value.set(g.y,clear,DIP.glass,rough);u.t.value=time;u.m.value=fade>=0?1:0;u.k.value=fade;quad.visible=true;if(age>=0&&age<LASTS.bubbles)row(0,age,g,1);else beads.visible=false;draw();},
+  /** A wave runs up the glass and off it again (home from the surf, lib/surf/islandRoom.ts): under its edge stands its own water, `thick` 0..1, not the picture of another place. `age` = s since it came: its bubbles. */
+  wash(g:Pane,thick:number,time:number,age:number){stand(g);u.w.value.set(g.y,0,DIP.glass,1.5);u.t.value=time;u.m.value=0;u.k.value=Math.max(.001,thick);quad.visible=true;if(age>=0&&age<LASTS.bubbles)row(0,age,g,1);else beads.visible=false;draw();},
   /** Under water: the bubbles you took down. */
   bubbles(g:Pane,age:number){stand(g);quad.visible=false;row(0,age,g,1);draw();},
   /** Out of the water: the film (it needs a fresh copy, as the drops do) and the drops. */

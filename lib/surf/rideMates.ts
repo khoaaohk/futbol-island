@@ -35,6 +35,8 @@ export function createMates(rnd:()=>number,say:(e:RideEvent,k:number)=>void,assi
  return{all,ball,
   /** The wave jumped (the next one was taken): the frame moved, the friends stay where they are. */
   jump(dx:number){for(const m of all)m.x+=dx;if(ax!==null)ax+=dx;},
+  /** You paddle out from the deck: they come after you, from behind the lens, to their places in the line. */
+  follow(S:{x:number;z:number;spec:WaveSpec}){for(let i=0;i<MATES;i++){const m=all[i];m.x=S.x+6.5+2*i;m.z=S.z+S.spec.dir*(6.5+2.5*i);m.seen=1;m.th=Math.PI/2;m.paddling=1;glide[i].x=-1.8;glide[i].z=0;phase(m,'paddle');}},
   /** The one button gives the ball now. True = it was used up. */
   press(S:MateHost):boolean{if(ball.place!=='yours'||S.phase!=='ride'||S.inTunnel)return false;
    const m=all[ball.who];ofYours=true;if(ball.open>0){const off=Math.abs(PASS.open-PASS.best-ball.open);ball.given++;go('toMate');ball.carried=false;m.joy=1;say('give',off<PASS.perfect?1:.6);}

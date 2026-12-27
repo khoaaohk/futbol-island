@@ -167,7 +167,7 @@ vI=vec3(t,b,q.y*H);if(!net){vFo.w*=1.-.2*uForm[2].w;vI.z=mix(vI.z,.7*H,uForm[2].
 
 const FRAG = `precision highp float;
 varying vec3 vP,vN,vFl,vI,vT,vBd;varying vec4 vFo;varying mediump vec4 vAir;
-uniform vec4 uWave,uRun,uBig;uniform float uLean,uPix,uCalm;uniform vec2 uFloorAt;uniform sampler2D uGlowTab,uFlow,uSkin,uRipple,uSeaRip,uReefTop,uReefBed;uniform vec4 uRip[8];uniform int uRipN;uniform mediump vec3 uDeep,uBody,uShallow,uFoam,uShade,uGem,uLeaf,uGold,uRose,uReef,uIsle[8];
+uniform vec4 uWave,uRun,uBig;uniform float uLean,uPix,uCalm,uShelf;uniform vec2 uFloorAt;uniform sampler2D uGlowTab,uFlow,uSkin,uRipple,uSeaRip,uReefTop,uReefBed;uniform vec4 uRip[8];uniform int uRipN;uniform mediump vec3 uDeep,uBody,uShallow,uFoam,uShade,uGem,uLeaf,uGold,uRose,uReef,uIsle[8];
 ${SKY_GLSL}${FOAM_FIELD}
 float reach_(float b){return smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b));}
 void main(){
@@ -258,7 +258,7 @@ void main(){
 #endif
   // red goes first, then the rest: the water's own colour takes over
   // the floor lies under THIS water: sand and corals take its colour and keep a little of their own, the corals more (pink, gold and violet at every hour; the owner, Dec 24 2026: "sandy and shallow like that")
-   g*=g;g*=(vec3(.86)+uSunCol*smoothstep(.10,.85,net0)*(.34+.30*c.a))*(low*mix(vec3(1.05,1.32,2.05)/* without the sand's own yellow: with it the teal went green */,vec3(.6),c.a)+uReef*mix(vec3(.035,.08,.14),vec3(1.,.62,.72),c.a)*exp(-vec3(.22,.05,.04)*d1));low=mix(low,g,clear);}else clear=0.;
+   g*=g;g=mix(g,vec3(.79,.79,.65),.9*uShelf*(1.-c.a));/* as the island's bank round the deck, on the way out from there (seaSurfText.ts bed) */g*=(vec3(.86)+uSunCol*smoothstep(.10,.85,net0)*(.34+.30*c.a)*(1.-.55*uShelf))*(low*mix(vec3(1.05,1.32,2.05)-uShelf*vec3(.18,0.,.44)/* without the sand's own yellow: with it the teal went green */,vec3(.6),c.a)+uReef*mix(vec3(.035,.08,.14),vec3(1.,.62,.72)-uShelf*vec3(.26,.07,.06),c.a)*exp(-vec3(.22,.05,.04)*d1));low=mix(low,g,clear);}else clear=0.;
  }else clear=0.;
  body=mix(body,low,flat_);
  mediump vec3 col=body*mix(.66+.3*max(nl,0.)+.12*N.y,1.,flat_)/* the island's colours are what the hour's light has made of them already */,glow=body;mediump float wall=vFo.w*(1.-flat_)*smoothstep(-.02,.30,hgt+.3*in1);
@@ -272,7 +272,7 @@ void main(){
   if(in1>.004)col*=1.-(in1*vec3(.26,.14,.12)+vec3(.34,.27,.20)*in1*smoothstep(-.9,-4.6,D))*(1.-.6*flat_);}
  col+=uBody*.28*in1*flat_;
  // flat water takes its light and its sky as the island's sea does (seaSurfText.ts SURF_OVER, the same sums): a side that leans to the eye shows the water, one that leans away the low bright sky, one that turns to the sun catches it: rose at sunset, silver at night
- mediump float still=calm*max(smoothstep(.34,.06,hgt),smoothstep(45.,90.,dist));/* the wave itself keeps its own light */if(still>.02){mediump vec2 tip2=mix(N.xz,n.xz,.62);mediump float fa=-dot(tip2,V.xz),el=clamp(V.y-fa*2.2,0.,1.),fl=1.-el,sh=smoothstep(.02,-.14,fa),gl=smoothstep(.09,.36,abs(dot(tip2,uSunH))+.5*fa)*smoothstep(-.45,.75,sin((vP.x+run)*.1308997+2.*sin(vFl.x*.1308997)+.3*uRun.x))/* in groups that wander, with calm water between them */;
+ mediump float still=calm*max(smoothstep(.34,.06,hgt),smoothstep(45.,90.,dist));/* the wave itself keeps its own light */if(still>.02){mediump vec2 tip2=mix(N.xz,n.xz,.62*(1.-uShelf*(.35+.50*smoothstep(4.,13.,dist))));mediump float fa=-dot(tip2,V.xz),el=clamp(V.y-fa*2.2,0.,1.),fl=1.-el,sh=smoothstep(.02,-.14,fa),gl=smoothstep(.09,.36,abs(dot(tip2,uSunH))+.5*fa)*smoothstep(-.45,.75,sin((vP.x+run)*.1308997+2.*sin(vFl.x*.1308997)+.3*uRun.x))/* in groups that wander, with calm water between them */;
   col=mix(col,mix(col*(1.-.26*sh),mix(uIsle[3],uIsle[4],.5*el),min((.03+.55*fl*fl*fl)*(uIsle[7].x+uIsle[7].y*gl-.3*sh),.5))+uIsle[5]*gl,still);}
  // the sky on the water; in the tunnel what it mirrors is the bright way out and the green roof
  vec3 R=reflect(-V,n);float gz=1.-nv,g4=gz*gz;g4*=g4;mediump float fr=(.02+.75*g4*(.42+.58*gz))*(1.-.38*max(face,in1));
