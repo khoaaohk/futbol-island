@@ -75,6 +75,19 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
    assert.match(s.fragmentShader,/abs\(VEIL_SEA-vVeilY\)[\s\S]{0,260}textureLod\(uSeaFoam/,k+': foam on its skin along the line');}
   for(const [k,m] of Object.entries(kinds))if(!m.isMeshLambertMaterial)assert.match(built(m).vertexShader,/else if\(cameraPosition\.y>VEIL_SEA\+\.005\)\{vec4 q=[^;]*SEA_DEPTH_NEAR/,k+': dry skin comes as far toward the eye as what is under water, or the inside of the mouth shows through the head');});
 
+ // in the real game no whale was to be seen after the first seconds (Dec 27 2026): the camera views leave out far things by where they were last drawn, and one that was never drawn stood at 0, 0 for them, for good
+ ok('a whale nobody has seen yet is drawn where it swims, also by the views that leave out far things',()=>{
+  const sc=new T.Scene(),w=G('whaleShark').createWhaleShark(sc,{loop:{points:Array.from({length:32},(_,i)=>({x:Math.cos(i/16*Math.PI)*30,z:-540+Math.sin(i/16*Math.PI)*8})),speed:.8},id:'t'}),gate=G('hiddenTransformGate').createHiddenTransformGate(sc),far=load(path.join(base,'lib/town/camViews/content.ts')).createContentGate({inStadium:()=>false,bowl:()=>null}),eye=new T.PerspectiveCamera(60,1,.1,3000);let drawn=false;
+  const frame=(x,z)=>{clock.t+=33;eye.position.set(x,15,z);eye.updateMatrixWorld();w.update(1/30,false,every,{x,z});far.frame(sc,eye,true,220,3000,1/30);const back=far.before(sc,eye);assert.ok(back,'the view did not draw');drawn=w.root.visible;sc.updateMatrixWorld();back();};
+  for(let i=0;i<150;i++)frame(0,0);assert.equal(drawn,false,'half a kilometre away it needs no drawing');for(let i=0;i<60;i++)frame(0,-500);const e=w.mesh.matrixWorld.elements;
+  assert.ok(drawn,'left out as a far thing, 40 m from the eye');assert.ok(Math.hypot(e[12]-w.mesh.position.x,e[14]-w.mesh.position.z)<.1,`it swims at ${w.mesh.position.x.toFixed(0)}, ${w.mesh.position.z.toFixed(0)} and is drawn at ${e[12].toFixed(0)}, ${e[14].toFixed(0)}`);gate.dispose();w.dispose();});
+
+ // zoomed in on the rays (Dec 27 2026): the room for a soft edge made a stick with a cut end of the thin tail, most of all on the small rays; the soft edge ate holes into the wings
+ ok('a ray is one whole body under water: a thin tail that fades out, a soft edge without holes, its size reckoned with',()=>{
+  const s=built(kinds.manta),room=/min\(vlD\*\.10,([^;]*?)\);/.exec(s.vertexShader.replace(/\*\(flat8\?0\.:1\.\)/g,''))[1],grow=(part,size)=>new Function('vCrS','crSize','step','return '+room)({x:part},size,(a,b)=>b<a?0:1);
+  assert.match(s.vertexShader,/crSize=length\(instanceMatrix\[0\]\.xyz\)/);assert.equal(grow(1,1),0,'tail and head fins stay as thin as they are');for(const size of [1,.62,.5])assert.ok(grow(0,size)>0&&grow(0,size)<=.05*size,'the disc grows by '+grow(0,size));
+  const rim=/\(1\.-(\.\d+)\*m\*smoothstep\((\.\d+)\*m,/.exec(s.fragmentShader);assert.ok(rim&&+rim[1]<=.5&&+rim[2]<=.12,'the edge of a wing keeps half its colour, over a hand of its width');assert.match(s.fragmentShader,/P\.x<-1\.\)edge\*=mix\(1\.,smoothstep\(-2\.86,-1\.\d+,P\.x\),min\(dw\*4\.,1\.\)\)/,'the whip fades out toward its end, only under water');});
+
  ok('one program for each kind, as before: nothing new to prepare during play',()=>{
   const keys=['whale-shark','humpback','manta','reef-shark'].map(k=>{const a=K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey();assert.equal(a,K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey());return a;});assert.equal(new Set(keys).size,4);
   assert.equal(new Set(Object.values(open.zoneLife.meshes).map(m=>m.material)).size,1,'turtles, fish and jellies share one');

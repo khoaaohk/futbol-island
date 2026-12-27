@@ -127,7 +127,7 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
  const lengths=new Float64Array(n+1);for(let i=1;i<=n;i++){const a=pts[i-1],b=pts[i%n];lengths[i]=lengths[i-1]+Math.hypot(b.x-a.x,b.z-a.z);}
  const own=!options.shared,res=options.shared??createWhaleSharkShared(options.kind),DEP=res.depth,total=lengths[n],time=res.time,geometry=res.geometry,material=res.material;
  const mesh=new T.Mesh(geometry,material);mesh.name=options.name??'summit-whale-shark';mesh.renderOrder=1;/* opaque, after the sea like the sharks */mesh.castShadow=mesh.receiveShadow=false;mesh.frustumCulled=true;mesh.matrixAutoUpdate=false;
- const root=new T.Group();root.name=mesh.name+'-root';root.add(mesh);scene.add(root);
+ const root=new T.Group();root.name=mesh.name+'-root';root.userData.landmark=true;/* camViews/content.ts leaves out far things by where they were last drawn: a whale not drawn yet stood at 0,0 for it, was left out for that, and so stayed at 0,0: never seen (Dec 27 2026). It has its own distance rule below. */root.add(mesh);scene.add(root);
  // A soft translucent shadow on the seabed (ONE mesh): only while the clear water window is open over a bed (setClearBed from
  // Town.tsx); hidden otherwise, so tiers 3-4 and the open sea pay nothing. Oct 20 2026: the whale shark's own outline seen from above
  // (fishSilhouette.ts, its geometry rasterized once into a soft alpha texture; was a round disc), turned and placed with the body.
