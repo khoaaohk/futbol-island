@@ -18,6 +18,8 @@ const VERT='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);
    `m`: 0 the line, 1 one picture faded over the other (`k`), 2 the film that runs off (`k` = s since the glass came out; `w.y` = how many streaks). */
 const FULL=/* glsl */`uniform sampler2D s;uniform vec4 y,w;uniform float t,m,k;uniform vec3 c,d;varying vec2 v;
 vec3 at(vec2 p){return texture2D(s,clamp(p,.002,.998)).rgb;}
+/* how far it may bend: at the lower edge there is nothing further down to show (it smeared its last row into stripes) */
+float foot(){return smoothstep(0.,.11,v.y);}
 float wave(float x){float i=floor(x),f=x-i;return mix(fract(sin(i*91.7)*43.31),fract(sin((i+1.)*91.7)*43.31),f*f*(3.-2.*f))*2.-1.;}
 void main(){if(m>.5&&m<1.5){gl_FragColor=vec4(at(v),k);return;}
  vec2 q=v*2.-1.;float x=q.x*y.w,g=y.x+y.y*q.x+y.z*q.y,h=g+w.w*(.030*sin(x*3.4+t*4.1)+.017*sin(x*8.1-t*6.3)+.006*sin(x*21.+t*10.));
@@ -28,8 +30,8 @@ void main(){if(m>.5&&m<1.5){gl_FragColor=vec4(at(v),k);return;}
  vec2 up=normalize(vec2(y.y/y.w*2.,y.z)+1e-5);const float E=.018;
  if(h>E){/* over the line: the island. What is under the water shows through its top where one looks down into it, not where one looks along it */float a=(w.x-g)/w.z,e=a>0.?w.x/a:1e3,u=w.x>0.&&a>0.?w.y*smoothstep(.12,.55,a)*(1.-smoothstep(3.,10.,e)):0.;if(u<.004)discard;
   vec2 p=vec2(q.x*y.w*e/w.z*.5,e);gl_FragColor=vec4(at(v+min(.9/e,.45)*.018*vec2(sin(p.y*7.3+t*2.3+sin(p.x*5.1)),sin(p.x*6.7-t*1.9+p.y*3.))),u);return;}
- if(h>0.){/* the edge: water climbs the glass a little, and the light comes through it */float l=h/E;gl_FragColor=vec4(mix(at(v-up*(.020+.030*(1.-l))),c,.80*smoothstep(.05,.80,l)),1.-smoothstep(.78,1.,l));return;}
- /* under it the sea, pressed together towards the edge, and a dark seam */float b=-h;gl_FragColor=vec4(mix(at(v-up*.050*exp(-b*11.)),d,.62*exp(-b*30.)*smoothstep(-.004,.016,b)),1.);}`;
+ if(h>0.){/* the edge: water climbs the glass a little, and the light comes through it */float l=h/E;gl_FragColor=vec4(mix(at(v-up*(.020+.030*(1.-l))*foot()),c,.80*smoothstep(.05,.80,l)),1.-smoothstep(.78,1.,l));return;}
+ /* under it the sea, pressed together towards the edge, and a dark seam */float b=-h;gl_FragColor=vec4(mix(at(v-up*.050*exp(-b*11.)*foot()),d,.62*exp(-b*30.)*smoothstep(-.004,.016,b)),1.);}`;
 /* Bubbles (`k.y` 0), drops (1) and drops that do not run (2), one square each, from one row of dice. `k.x` = s since the line came onto the glass, `k.z` = the picture's width over its height, `k.w` = how many of them count (0..1). */
 const BEADS=/* glsl */`attribute vec4 a;uniform vec4 y,k;varying vec2 u,o;varying vec4 e;
 void main(){u=position.xy;float g=k.x,n=0.,X,Y,S;vec2 z=vec2(1.);e=vec4(0.);
@@ -54,11 +56,11 @@ export function createWaterline(renderer:T.WebGLRenderer,plain:(s:T.Object3D,c:T
  const draw=()=>{const tone=renderer.toneMapping,auto=renderer.autoClear;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=false;renderer.setRenderTarget(null);try{plain(scene,camera);}finally{renderer.toneMapping=tone;renderer.autoClear=auto;}};
  const stand=(g:Pane)=>{const d=DIP.glass;u.y.value.set(g.y+g.f*d,g.r*g.tx*d,g.u*g.ty*d,g.tx*d*2);};
  const row=(kind:0|1|2,age:number,g:Pane,n:number)=>{many.instanceCount=kind?34:MOST;b.k.value.set(age,kind,g.tx/g.ty,n);beads.visible=true;};
- return{scene,camera,
+ return{scene,camera,/** The light in white water at this hour (linear). */froth:new T.Color('#f4ffff'),
   /** What is on the canvas now, kept to lay over or to look through. */
   copy(){const gl=renderer.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;if(!shot||shot.image.width!==W||shot.image.height!==H){shot?.dispose();shot=new T.FramebufferTexture(W,H);shot.minFilter=shot.magFilter=T.LinearFilter;}u.s.value=shot;renderer.setRenderTarget(null);renderer.copyFramebufferToTexture(shot,zero);},
   /** The colour of the light just under the top of the water, and of the water itself. */
-  tint(light:{x:number;y:number;z:number},deep:{x:number;y:number;z:number}){const w=.36*Math.min(1,.26+2.4*(.21*light.x+.72*light.y+.07*light.z))/* froth is only as white as its hour: at night it glared */;u.c.value.setRGB(light.x*.55+w,light.y*.55+w,light.z*.55+w).convertLinearToSRGB();u.d.value.setRGB(deep.x*.55,deep.y*.55,deep.z*.55).convertLinearToSRGB();},
+  tint(light:{x:number;y:number;z:number},deep:{x:number;y:number;z:number}){const w=.36*Math.min(1,.26+2.4*(.21*light.x+.72*light.y+.07*light.z))/* froth is only as white as its hour: at night it glared */;u.c.value.setRGB(light.x*.55+w,light.y*.55+w,light.z*.55+w);this.froth.copy(u.c.value);u.c.value.convertLinearToSRGB();u.d.value.setRGB(deep.x*.55,deep.y*.55,deep.z*.55).convertLinearToSRGB();},
   /** The kept picture of the sea over the island's, below the line; `clear` = how far one sees through the top, `fade` >= 0: less motion, one picture over the other. `age` = s since the line came: its bubbles (< 0: none). */
   line(g:Pane,clear:number,time:number,rough:number,fade=-1,age=-1){stand(g);u.w.value.set(g.y,clear,DIP.glass,rough);u.t.value=time;u.m.value=fade>=0?1:0;u.k.value=fade;quad.visible=true;if(age>=0&&age<LASTS.bubbles)row(0,age,g,1);else beads.visible=false;draw();},
   /** Under water: the bubbles you took down. */
