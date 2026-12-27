@@ -235,7 +235,7 @@ export function labelsIn(L:MapLayout,v:MapWindow,/** further marks the names kee
   const spots:Pt[]=[{x:X(l.x),z:Z(l.z)}],r=(l.style==='quiet'?L.pinAt[l.id].r:L.dotR)+4;
   if(own){const dx=l.w/2+r,dz=l.h/2+r;/* beside its sign, then a little further off at the end of its line */for(const f of l.style==='quiet'?[1]:[1,1.7,2.5])for(const [x,z] of [[0,1],[0,-1],[1,0],[-1,0],[.6,1],[-.6,1],[.6,-1],[-.6,-1]])spots.push({x:X(own.x+x*dx*(z?1:f)),z:Z(own.z+z*dz*f)});}
   else for(const h of v.holes){const [a]=spots;if(rectsTouch(at(l,a.x,a.z),h,0))spots.push({x:X(h.x0-l.w/2-1),z:a.z},{x:X(h.x1+l.w/2+1),z:a.z},{x:a.x,z:Z(h.z0-l.h/2-1)},{x:a.x,z:Z(h.z1+l.h/2+1)});}
-  return spots.find(c=>{const b=at(l,c.x,c.z);return free(b)&&(own||Math.abs(c.x-l.x)<=l.w/2&&Math.abs(c.z-l.z)<=l.h/2+r)&&!taken.some(t=>rectsTouch(b,t,2))&&!L.pins.some(p=>!p.hidden&&circleTouchesRect(p,p.r+1,b))&&!L.dots.some(d=>d.of!==l.id&&circleTouchesRect(d,d.r+1,b))&&!more.some(c=>circleTouchesRect(c,c.r,b))&&!lineHits(b,RAIL,2.1);});};
+  return spots.find(c=>{const b=at(l,c.x,c.z);return free(b)&&(own||Math.abs(c.x-l.x)<=l.w/2&&Math.abs(c.z-l.z)<=l.h/2+r)&&!taken.some(t=>rectsTouch(b,t,2))&&!L.pins.some(p=>!p.hidden&&circleTouchesRect(p,p.r+1,b))&&!L.dots.some(d=>circleTouchesRect(d,d.of===l.id?d.r-1:d.r+1,b))&&!more.some(c=>circleTouchesRect(c,c.r,b))&&!lineHits(b,RAIL,2.1);});};
  for(const l of late)for(const q of l.less?[l,{...l,...l.less}]:[l]){const c=step(q);if(c){out.push({...q,x:round(c.x),z:round(c.z)});taken.push(at(q,c.x,c.z));break;}}
  return out;
 }

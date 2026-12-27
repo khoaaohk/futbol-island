@@ -25,9 +25,9 @@ export default function SummitIsleMap({localMap,pitchProps,labels=true,comic=fal
  if(comic)return <g aria-label={SUMMIT_NAME} data-summit-isle="island">
   <polygon aria-label={SANDBAR_NAME} data-summit-isle="sandbar" points={SANDBAR} fill={COMIC_MAP.sand}/>
   <polygon data-summit-isle="shore" points={SHORE} fill={COMIC_MAP.sand}/>
-  <polygon aria-label="Summit Isle grass" points={LAWN} fill={COMIC_MAP.grass} stroke={COMIC_MAP.grove} strokeWidth="1.4"/>
+  <polygon aria-label="Summit Isle grass" points={LAWN} fill={COMIC_MAP.grass}/>
   <g aria-label="Summit Isle mountain (50 m)" data-summit-isle="mountain">
-   {CONTOURS_LAZY().map((c,i)=><polygon key={c.h} points={c.points} fill={COMIC_CONTOURS[i]} stroke={COMIC_MAP.grove} strokeWidth={localMap?.5:.9} strokeLinejoin="round"/>)}
+   {CONTOURS_LAZY().map((c,i)=><polygon key={c.h} points={c.points} fill={COMIC_CONTOURS[i]}/>)}
    <polygon aria-label="Summit" points={TERRACE_PTS} fill="#b5df92" stroke={COMIC_MAP.edge} strokeWidth={localMap?.8:1.2} strokeLinejoin="round"/></g>
   {PATHS.map((p,i)=><polyline key={'summit-path'+i} points={p} fill="none" stroke={COMIC_MAP.paving} strokeWidth={SUMMIT_PATH_WIDTH} strokeLinejoin="round" strokeLinecap="round"/>)}
   <g aria-label="Summit 5s open practice pitch" data-summit-isle="pitch" {...pitchProps}>
