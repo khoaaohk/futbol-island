@@ -44,7 +44,7 @@ const SIZE:Partial<Record<CastKind,number>>={manatee:1.42,sawfish:1.62,'blue-tan
 /** The colour of the sand a stingray hides in (linear). */
 const SAND:V3=[.70,.57,.37];
 /** The shapes by the names their makers ask for (`once`): made ahead, a patch a step, so that no picture on the island waits for a whole animal. */
-const MODELS:readonly (readonly [string,()=>Built])[]=[['turtle',turtleModel],['dolphin',dolphinModel],['octopus',octopusModel],['jelly',jellyModel],['eagle-ray',eagleRayModel],['stingray',stingrayModel],['seahorse',seahorseModel],['moraytrue',()=>morayModel(true)],['morayfalse',()=>morayModel(false)],['crab',crabModel],['eel',eelModel],...(['angel','parrot','clown','lantern'] as const).map(k=>['fish-'+k,()=>fishModel(k)] as const)];
+export const MODELS:readonly (readonly [string,()=>Built])[]=[['turtle',turtleModel],['dolphin',dolphinModel],['octopus',octopusModel],['jelly',jellyModel],['eagle-ray',eagleRayModel],['stingray',stingrayModel],['seahorse',seahorseModel],['moraytrue',()=>morayModel(true)],['morayfalse',()=>morayModel(false)],['crab',crabModel],['eel',eelModel],...(['angel','parrot','clown','lantern'] as const).map(k=>['fish-'+k,()=>fishModel(k)] as const)];
 /** The shoals' own shapes: they are there from the first picture. */
 export function* shoalShapes():Generator<void,void>{for(const k of new Set([...SHOALS,BESIDE,COMPANY].map(s=>s.kind)))yield* ahead('shoal-'+k,()=>shoalModel(k));}
 /** The sonar calls them: how far it is heard (m), how many come, for how long they stay (s), how near they come (m); from far off they hurry (so many times as fast). */

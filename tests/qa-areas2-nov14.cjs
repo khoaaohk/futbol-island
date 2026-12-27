@@ -17,8 +17,8 @@ ok('Cay gashapon views match the machine data and no palm stands in them',()=>{
   assert(Math.abs(m.yaw-Math.atan2(16,33))<1e-9,`${id} faces the island camera`);
   // The camera side of the machine is in the view; the back is not.
   assert(W.inGashaponView(m.x+Math.sin(m.yaw)*10,m.z+Math.cos(m.yaw)*10)&&!W.inGashaponView(m.x-Math.sin(m.yaw)*10,m.z-Math.cos(m.yaw)*10));}
- const T=require('three'),palms=[],mesh=()=>new T.Mesh(),noop=()=>{};
- W.buildCoralCay({box:mesh,cylinder:mesh,put:mesh,line:mesh,sign:mesh,palm:(x,z)=>palms.push([x,z]),house:noop,table:noop,planter:noop,path:noop,districtSign:noop,obstacles:[],buildings:[],assets:[],surfaceAreas:[]});
+ const T=require('three'),palms=[],mesh=()=>new T.Mesh(),plane=()=>new T.Mesh(new T.PlaneGeometry(1,1))/* a sign is a plane: its back is made from its size */,noop=()=>{};
+ W.buildCoralCay({box:mesh,cylinder:mesh,put:mesh,line:mesh,sign:plane,palm:(x,z)=>palms.push([x,z]),house:noop,table:noop,planter:noop,path:noop,districtSign:noop,obstacles:[],buildings:[],assets:[],surfaceAreas:[]});
  assert(palms.length>40,'the cay still has its palms ('+palms.length+')');
  for(const [x,z] of palms)assert(!W.inGashaponView(x,z),`palm at (${x.toFixed(1)}, ${z.toFixed(1)}) stands in a gashapon's camera view`);
 });

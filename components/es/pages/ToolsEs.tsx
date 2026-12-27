@@ -29,11 +29,14 @@ import {BOARD_APP_PATH,BOARD_ES,BOARD_PATH,BOARD_RELATED} from '@/lib/site/tools
 import BoardPage from '@/components/site/tools/BoardPage';
 import {SCAN_ES} from '@/lib/i18n/es/scanTrainer';
 import NewToolPage from '@/components/site/tools/NewToolPage';
+import GoalSizes from '@/components/site/tools/GoalSizes';
 import MatchTimer from '@/components/site/tools/MatchTimer';
 import TournamentScheduler from '@/components/site/tools/TournamentScheduler';
 import BeepTest from '@/components/site/tools/BeepTest';
 import {NEW_TOOLS_EN,newToolImage,newToolPath,type NewToolSlug} from '@/lib/site/tools/newTools';
 import {timerPresets} from '@/lib/site/tools/newToolTables';
+import {ADULT,endRows} from '@/lib/site/tools/gameEnd';
+import GameEndClock,{type EndPreset} from '@/components/site/tools/GameEndClock';
 import {NEW_TOOLS_ES} from '@/lib/i18n/es/newTools';
 import {CREDIT,dotItems,fieldItems,INK,LETTER,LICENCE,wrapText,type Item,type Sheet} from '@/lib/site/tools/sheet';
 import {hasEs,toEs} from '@/lib/i18n/esPaths';
@@ -88,7 +91,7 @@ function esLink(enPath:string,o:{name?:string;line?:string;key?:boolean}={}):Lin
 }
 function toolLink(enPath:string):Link|null{
  const l=LINEUP_PAGES.find(x=>x.path===enPath);if(l){const e=lineupEs(l);return {path:toEs(l.path),name:e.h1,line:e.blurb};}
- const r=PLANNER_PAGES.find(x=>x.path===enPath);if(r){const e=plannerEs(r);return {path:toEs(r.path),name:e.h1,line:e.blurb};}
+ const r=PLANNER_PAGES.find(x=>x.path===enPath);if(r){const e=plannerEs(r);return {path:toEs(r.path),name:e.linkName??e.h1,line:e.blurb};}
  if(enPath===PRINTABLES_HUB_PATH)return {path:toEs(enPath),name:PRINT_HUB.h1,line:PRINT_HUB.blurb};
  if(enPath===SCAN_PATH)return {path:toEs(SCAN_PATH),name:SCAN_ES.h1,line:SCAN_ES.blurb};
  if(enPath===BOARD_PATH)return {path:toEs(BOARD_PATH),name:BOARD_ES.h1,line:BOARD_ES.blurb};
@@ -99,12 +102,13 @@ function toolLink(enPath:string):Link|null{
 const links=(xs:(Link|null)[])=>xs.filter((x):x is Link=>!!x);
 
 // ---- shared parts ----
-function EsToolIntro({crumbs,h1,lead,headingFormat,app,facts,fmt:fmtHint}:{crumbs:readonly Crumb[];h1:string;lead:string;headingFormat?:GuideFormat;fmt?:string;/** the coach tool to open (Nov 22 2026: /coach#tool=…) */app?:'lineup'|'minutes'|'subs';facts?:readonly Fact[]}){
+function EsToolIntro({crumbs,h1,lead,headingFormat,app,facts,fmt:fmtHint,first}:{crumbs:readonly Crumb[];h1:string;lead:string;headingFormat?:GuideFormat;fmt?:string;/** right under the h1, before the lead (Dec 27 2026, as ToolIntro) */first?:React.ReactNode;/** the coach tool to open (Nov 22 2026: /coach#tool=…) */app?:'lineup'|'minutes'|'subs';facts?:readonly Fact[]}){
  /* round 4A: the link keeps the page's format (/coach#tool=subs&format=9v9) */
  const fq=headingFormat??fmtHint;
  return <header className={`${site.intro} ${t.head}`} id="top">
   <EsBreadcrumbs crumbs={crumbs}/>
   {headingFormat?<LineupHeading format={headingFormat} className={site.title} lang="es"/>:<h1 className={site.title}>{h1}</h1>}
+  {first}
   <QuickAnswer lead={lead} facts={facts}/>
   {app&&<AppLink href={`/coach?lang=es#tool=${app}${fq?`&format=${fq}`:''}`} label="Abrir la app del entrenador" line="La misma herramienta como app para el día del partido: reloj de cambios en vivo, funciona sin conexión, sin cuenta."/>}
   <p className={site.caption}>{TOOL_NAMES_ES}</p>
@@ -282,18 +286,29 @@ function PlannerEs({p}:{p:PlannerPage}){
  const ex=planRotation(PLANNER_EXAMPLE);
  const facts:Fact[]=[{icon:'lineup',label:'Modalidades',value:p.format??'7v7, 9v9, 11v11'},{icon:'clock',label:'Minutos',value:'Iguales para cada jugador'},
   {icon:'share',label:'Compártelo',value:'Imprimir, texto o enlace'},{icon:'lock',label:'Cuenta',value:'Ninguna, los nombres se quedan en tu dispositivo'}];
+ /* Dec 27 2026: the main calculator opens with "how many minutes are left" (what its searches ask), then the substitution plan */
+ const timeFacts:Fact[]=[{icon:'clock',label:'Juego',value:'2 tiempos de 45 minutos'},{icon:'bars',label:'Descanso',value:'15 minutos como máximo'},
+  {icon:'law',label:'Tiempo añadido',value:'Lo decide el árbitro'},{icon:'lock',label:'Cuenta',value:'Ninguna, sin registro'}];
+ const endPresets:EndPreset[]=[{id:'adult',label:'Adultos: 2 tiempos de 45 min',half:45},...timerPresets('es').filter(x=>x.periods===2&&x.periodMin<45).map(x=>({id:x.id,label:`${x.ages}: 2 tiempos de ${x.periodMin} min`,half:x.periodMin}))];
  return <>
   <JsonLd data={breadcrumbLd(crumbs)}/>
-  <JsonLd data={webAppEs({name:e.h1,path:toEs(p.path),description:e.description,image:plannerImage(p),
-   features:['Minutos iguales para un plantel de cualquier tamaño','Portero fijo o que rota','Tabla para imprimir','Copiar como texto para el chat del equipo','Compartir por enlace','Sin cuenta; los nombres se quedan en el dispositivo']})}/>
+  <JsonLd data={webAppEs({name:e.linkName??e.h1,path:toEs(p.path),description:e.description,image:plannerImage(p),
+   features:[...(p.format?[]:['Minutos que faltan, minuto del partido y hora del final a partir de la hora de inicio']),'Minutos iguales para un plantel de cualquier tamaño','Portero fijo o que rota','Tabla para imprimir','Copiar como texto para el chat del equipo','Compartir por enlace','Sin cuenta; los nombres se quedan en el dispositivo']})}/>
   <JsonLd data={faqLd(e.faq.map(x=>({...x})))}/>
   <PrintStyle/>
   <RailNav rail={plannerRail(!!p.format,true)} current="#top"/>
-  <Screen><EsToolIntro crumbs={crumbs} h1={e.h1} lead={e.lead} app={p.format?'subs':'minutes'} fmt={p.format} facts={facts}/></Screen>
+  <Screen><EsToolIntro crumbs={crumbs} h1={e.h1} lead={e.lead} app={p.format?'subs':'minutes'} fmt={p.format} facts={p.format?facts:timeFacts} first={p.format?undefined:<GameEndClock presets={endPresets}/>}/>
+   {e.second&&<Section id="minutos-jugados" title={e.second.title}><p>{e.second.text}</p></Section>}</Screen>
   <RotationPlanner presets={presetsEs} initial={initial} lockKey={p.format} lang="es"/>
   <Screen>
    {/* SEO wave 2 (Nov 24 2026): the main calculator says how it works, the rule with numbers and a worked example, like the English page.
        The numbers come from planRotation() itself, so the page can never disagree with the tool. */}
+   {!p.format&&<Section id="a-que-hora-termina" title="¿A qué hora termina el partido?">
+    <p>Cuenta 90 minutos de juego, 15 de descanso y el tiempo añadido: aquí, {ADULT.added[0]} minutos en el primer tiempo y {ADULT.added[1]} en el segundo. El tiempo añadido cambia en cada partido, así que la hora del final es aproximada.</p>
+    <DataTable label="A qué hora termina un partido de fútbol según la hora de inicio" head={['Empieza','Acaba el primer tiempo','Empieza el segundo','Termina']} rows={endRows(ADULT)}/>
+    <p>Si es una eliminatoria y hay empate, puede haber <a href={toEs('/learn/soccer-terms/extra-time')}>tiempo extra</a>: dos periodos más de hasta 15 minutos. Los partidos de niños son más cortos: mira <a href={toEs('/learn/soccer-rules/substitutions-and-game-length')}>cuánto duran según la edad</a>. Para llevar tú el reloj, usa el <a href={toEs('/tools/soccer-match-timer')}>cronómetro de partido</a>.</p>
+    <p className={site.caption}>Fuente: IFAB, Reglas de Juego, <a href="https://www.theifab.com/laws/latest/the-duration-of-the-match/" rel="noopener">Regla 7, La duración del partido</a> (en inglés). Revisado el {longDateEs('2026-12-27')}.</p>
+   </Section>}
    {!p.format&&<Section id="how-it-works" title="Cómo funciona la calculadora de minutos, en 3 pasos">
     <ol>
      <li><b>Escribe tus números.</b> Cuántos jugadores vinieron, cuántos juegan a la vez (7 en 7v7, 9 en 9v9, 11 en 11v11) y el partido: tiempos o cuartos, y cuánto dura cada uno.</li>
@@ -442,7 +457,7 @@ const NEW_LINKS_ES=()=>ALL_NEW_EN.map(t=>{const e=ALL_NEW_ES[t.slug];return {pat
 function NewToolEs({slug}:{slug:NewToolSlug}){
  const e=ALL_NEW_ES[slug],path=toEs(newToolPath(slug)),crumbs=toolCrumbsEs({name:e.crumb,path});
  const tool=moreToolElement(slug,'es')??(slug==='soccer-match-timer'?<MatchTimer presets={timerPresets('es')} initialPreset="7v7-2x25" lang="es"/>:slug==='soccer-tournament-schedule-maker'?<TournamentScheduler lang="es"/>:<BeepTest lang="es"/>);
- return <NewToolPage p={e} path={path} crumbs={crumbs} lang="es" related={e.related.map(l=>({...l,path:hasEs(l.path)?toEs(l.path):l.path}))} tool={tool}
+ return <NewToolPage p={e} path={path} crumbs={crumbs} lang="es" top={slug==='youth-soccer-field-size-guide'?{id:'sizes',figure:<GoalSizes/>}:undefined} related={e.related.map(l=>({...l,path:hasEs(l.path)?toEs(l.path):l.path}))} tool={tool}
   intro={<EsToolIntro crumbs={crumbs} h1={e.h1} lead={e.lead}/>} end={<EsToolEnd/>}/>;
 }
 const BOARD_RELATED_ES:readonly [string,string][]=[['Formaciones de fútbol','Cada formación de 7v7, 9v9, 11v11 y futsal, con un diagrama'],['Posiciones de fútbol','Qué hace cada posición y los números del 1 al 11'],

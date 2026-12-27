@@ -100,7 +100,7 @@ export default function VendingMachine({open,machineId,onOpenChange,value,onChan
  useEffect(()=>()=>{if(trayNoteTimer.current)clearTimeout(trayNoteTimer.current);},[]);
  const [dispense,setDispense]=useState<{item:VendingItem;key:number;packId?:string}|null>(null),[coinDrop,setCoinDrop]=useState<{n:number;key:number}|null>(null),[vendingSlot,setVendingSlot]=useState<string|null>(null);
  const exitButton=useRef<HTMLButtonElement>(null);
- const visit=useRef(0),busy=useRef(false),timers=useRef<ReturnType<typeof setTimeout>[]>([]),restore=useRef<HTMLElement|null>(null),faceEl=useRef<HTMLDivElement>(null);
+ const visit=useRef(0),busy=useRef(false),timers=useRef<ReturnType<typeof setTimeout>[]>([]),restore=useRef<HTMLElement|null>(null),faceEl=useRef<HTMLDivElement>(null),rootEl=useRef<HTMLDivElement>(null);
  const later=(fn:()=>void,ms:number)=>{const t=setTimeout(()=>{timers.current=timers.current.filter(x=>x!==t);fn();},ms);timers.current.push(t);};
  const fresh=useStorePreviews(open&&!book&&!gearCache,undefined,true,comicOn());if(!gearCache&&Object.keys(fresh).length)gearCache=fresh;const gear=gearCache??fresh;
  const costumes=useCostumePreviews(open&&!book,value,comicOn());
@@ -142,6 +142,7 @@ export default function VendingMachine({open,machineId,onOpenChange,value,onChan
   setArmedId(item.id);setLed(null);if(p>=0){setPageIndex(p);setCursor(pages[p].findIndex(i=>i.id===item.id));}},[itemRequest,open,all]);// eslint-disable-line react-hooks/exhaustive-deps
  const focusSlot=(index:number)=>requestAnimationFrame(()=>faceEl.current?.querySelector<HTMLButtonElement>(`[data-slot-index="${index}"]`)?.focus({preventScroll:true}));
  const placed=Boolean(placement);
+ useLayoutEffect(()=>{const app=open?rootEl.current?.parentElement:null;if(!app?.classList.contains('town-app'))return;app.setAttribute('data-vending-open','');return()=>app.removeAttribute('data-vending-open');},[open]);/* the island's own buttons step aside (VendingMachine.module.css) */
  useLayoutEffect(()=>{if(open&&placed&&!faceEl.current?.contains(document.activeElement))focusSlot(cursor);},[open,placed]);// eslint-disable-line react-hooks/exhaustive-deps
 
  // ---- Rules: what a press means for this item (wallet, ledger, specials, unlocks). ----
@@ -286,7 +287,7 @@ export default function VendingMachine({open,machineId,onOpenChange,value,onChan
   </section>
   :club&&!preview?<button type="button" className={styles.storyChip} onClick={()=>setStory(armed!.costume!)}>Read the {club.club} club story</button>:null;
 
- return <div className={styles.root} data-preview={preview||undefined} data-reading-book={book||undefined} data-vending-machine={machine.id} data-vending-phase={phase} data-card-reveal={phase==='reward'&&Boolean(receipt)||undefined}>
+ return <div ref={rootEl} className={styles.root} data-preview={preview||undefined} data-reading-book={book||undefined} data-vending-machine={machine.id} data-vending-phase={phase} data-card-reveal={phase==='reward'&&Boolean(receipt)||undefined}>
   <div className={styles.hudDone}><DoneButton ref={exitButton} onDone={()=>onOpenChange(false)}/></div>
   <div className={`${jobStyles.wallet} ${styles.hudCoins}`} aria-live="polite" data-vending-coins={vending.balance}><span className={jobStyles.coin} aria-hidden="true"/><b>{vending.balance}</b><small>{preview?'coins · Preview':'coins'}</small></div>
   {phase==='reward'&&receipt&&<VendingCardReveal key={dispense?.key} cards={receipt.cards??[receipt.player]} preview={preview} origin={pickupOrigin} onClose={dismissReward}/>}

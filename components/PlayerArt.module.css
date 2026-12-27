@@ -37,7 +37,7 @@
 .stage{position:absolute;left:0;top:0;width:240px;height:240px;transform-origin:0 0}
 .pieceArt{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
 /* A playing card film covers the window: the scenery under it sleeps. */
-.layers:has(~canvas[data-card-film]) .live *{animation-play-state:paused}
+div[data-filming]>.layers .live *{animation-play-state:paused}
 .cloud{animation:cloudDrift 50s linear infinite}
 @keyframes cloudDrift{from{transform:translateX(-90px)}to{transform:translateX(280px)}}
 .bob{animation:bob 6s ease-in-out infinite alternate}

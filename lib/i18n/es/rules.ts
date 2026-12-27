@@ -47,7 +47,7 @@ export const RULES_ES:Readonly<Record<string,RuleEs>>={
   scenes:[{title:'Un saque de banda',
    caption:'El número 2 hace el saque de banda desde la línea de banda, en el lugar por donde salió el balón. Tres compañeros se ofrecen para recibir: hacia adelante por la banda, hacia adentro y hacia atrás. El rival más cercano, el número 11, está al menos a 2 yardas del que saca.'}],
   refs:['El lugar: el saque se hace donde el balón salió de la cancha.','Los pies: parte de cada pie está sobre la línea de banda o en el suelo por fuera de ella cuando se suelta el balón.',
-   'Las manos: las dos manos, y el balón viene desde atrás y por encima de la cabeza.','Los rivales: al menos a 2 m (2 yardas) del lugar del saque.','Un segundo toque: el que saca no puede volver a tocar el balón hasta que lo toque otro jugador.'],
+   'Las manos: las dos manos, y el balón viene desde atrás y por encima de la cabeza.','Los rivales: al menos a 2 m (2 yardas) del lugar del saque.','Un segundo toque: el que saca no puede volver a tocar el balón hasta que lo toque otro jugador.','El tiempo: si un equipo retrasa el saque, el árbitro cuenta cinco segundos con la mano en alto. Si no se saca a tiempo, el saque pasa al otro equipo (nuevo en las Reglas 2026/27).'/* Regla 15, theifab.com, leída el 27 dic 2026 */],
   mixups:[
    {said:'“Los dos pies tienen que estar planos en el suelo.”',truth:'La Regla pide parte de cada pie sobre la línea de banda o en el suelo por fuera de ella al momento del saque. No dice que los pies deban estar planos.'},
    {said:'“Se puede meter gol directo de un saque de banda.”',truth:'No se puede. Si el balón entra directo en el arco del otro equipo, es saque de meta.'},
@@ -76,7 +76,7 @@ export const RULES_ES:Readonly<Record<string,RuleEs>>={
    caption:'El portero hace el saque de meta desde dentro del área chica. Dos defensas se abren dentro del área penal para recibir un pase corto. Los tres rivales esperan fuera del área penal sombreada hasta que el balón se patea y se mueve claramente.'}],
   refs:['Quién lo tocó por último: un atacante, así que es saque de meta y no saque de esquina.','El balón está quieto y dentro del área chica (el cuadro pequeño).',
    'Los rivales están fuera del área penal hasta que el balón está en juego.','El balón está en juego en cuanto se patea y se mueve claramente. No tiene que salir del área penal.',
-   'El que patea no lo toca dos veces antes de que lo toque otro jugador.'],
+   'El que patea no lo toca dos veces antes de que lo toque otro jugador.','El tiempo: si un equipo retrasa el saque, el árbitro cuenta cinco segundos con la mano en alto. Si no se saca a tiempo, el otro equipo saca de esquina (nuevo en las Reglas 2026/27).'/* Regla 16, theifab.com, leída el 27 dic 2026 */],
   mixups:[
    {said:'“El balón tiene que salir del área penal.”',truth:'Ya no. Los compañeros pueden recibir un saque de meta dentro de su propia área penal, por eso los defensas se paran junto al arco.'},
    {said:'“Solo el portero puede hacerlo.”',truth:'Cualquier jugador del equipo que defiende puede hacer un saque de meta.'},
@@ -114,7 +114,7 @@ export const RULES_ES:Readonly<Record<string,RuleEs>>={
   faq:[{q:'¿Se puede meter gol directo de un saque de esquina?',a:'Sí. La Regla 17 permite meter gol directamente de un saque de esquina, pero solo contra el otro equipo.'},
    {q:'¿Puedes estar en fuera de juego en un saque de esquina?',a:'No. No hay fuera de juego cuando un jugador recibe el balón directamente de un saque de esquina.'},
    {q:'¿Qué es un saque de esquina corto?',a:'Un saque de esquina que se pasa a un compañero cercano en lugar de centrarlo hacia el arco. Saca a un defensa de su lugar y cambia el ángulo del siguiente pase.'},
-   {q:'¿Por qué el árbitro dio saque de esquina cuando el portero tenía el balón?',a:'En las Reglas actuales, un portero que tiene el balón en las manos más de ocho segundos le da un saque de esquina al otro equipo. El árbitro cuenta los últimos cinco segundos con la mano levantada.'},
+   {q:'¿Por qué el árbitro dio saque de esquina cuando el portero tenía el balón?',a:'En las Reglas actuales, un portero que tiene el balón en las manos más de ocho segundos le da un saque de esquina al otro equipo. El árbitro cuenta los últimos cinco segundos con la mano levantada. Desde las Reglas 2026/27, un saque de meta retrasado también puede acabar en saque de esquina, tras la misma cuenta de cinco segundos.'/* Reglas 12, 16 y 17, theifab.com, leídas el 27 dic 2026 */},
    {q:'¿Qué pasa si un saque de esquina entra directo en tu propio arco?',a:'No es gol. La Regla 17 dice que si el balón entra directamente en el arco del que patea, el otro equipo saca un saque de esquina.'}],
   notes:{
    coach:'Dale a cada jugador una tarea para los saques de esquina antes del partido: quién lo hace, quién se para cerca del primer poste y quién espera en el borde del área por un balón despejado.',

@@ -8,7 +8,7 @@ import {beginAreaResidency,startAreaPhase2,CALM_MS,areaPolicy,areaViewer,areaSta
 import {chunkToGeometry} from './islandPacksThree';
 import {snapWanted,startSnapLoad} from './snapLoad';import {dlOn,dlAfterCritical,dlMark} from './dlArea';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
-import type {WorldDataV1} from './prebuiltData';import {townBakeOn,setTownBake,setShoreFieldFile} from './townBake';import {uploadOverride,releaseUploadOverride} from '../graphics/uploadBudget';
+import type {WorldDataV1} from './prebuiltData';import {townBakeCheck,townBakeOn,setTownBake,setShoreFieldFile} from './townBake';import {uploadOverride,releaseUploadOverride} from '../graphics/uploadBudget';
 import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
 import {beginFishingBackdrop,planFishingBackdrop,backdropSources,backdropSourceInfo,setSharedBackdrop,createLazyBackdrop,primeBackdropColors,type BackdropSourceInfo,type FishingBackdrop} from '../graphics/fishingBackdrop';
 import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr,earlyKeptTris,gpuReadbackOn,freeUploadedAttribute} from '../graphics/geometryCopies';import {VENDING_MACHINES} from './vendingCatalog';
@@ -164,19 +164,24 @@ export function startPrebuiltManifest(){
    // for them at the static region, bounded by their watchdog; any failure there = today's image mode, counted as 'snap')
    if(snapWanted())startSnapLoad(m.base,idx.files,io0);
    // town-bake (pb_town, lib/town/townBake.ts): the optional `town` block + `town-shore` planes; a failure only means today's computation
-   const town=townBakeOn()?(idx.files.town?Promise.all([gzJson<unknown>(m.base,idx.files.town,io0),idx.files['town-shore']?(async()=>{const e=idx.files['town-shore'];return new Uint8Array(await gunzipExact(await fetchIslandFile(e.file.startsWith('/')?e.file:m.base+e.file,io0),e.raw,e.file));})():null]).catch(()=>null):Promise.resolve(null)):null;
-   const [cm,gd,tb]=await io(()=>Promise.all([gzJson<{chunks:ChunkMetaV1[]}>(m.base,idx.files['chunks-meta'],io0),gzJson<WorldDataV1>(m.base,idx.files.gameplay,io0),town]));
-   if(town)setTownBake(tb?.[0]??null,(idx.files.gameplay as unknown as {sha1?:string}|undefined)?.sha1,tb?.[1]??null);
+   const town=townBakeOn(),url=(f:string)=>f.startsWith('/')?f:m.base+f,ts=idx.files['town-shore'] as {file:string;raw:number;sha1?:string}|undefined,slow:LoadOptions={retries:1,timeoutMs:15000,stallMs:6000,backoffMs:300};
+   const planes=async(o:LoadOptions)=>new Uint8Array(await gunzipExact(await fetchIslandFile(url(ts!.file),o),ts!.raw,ts!.file));let field:(()=>void)|null=null;
    // lag_shore (_recovery-nov20/SHORE-PREBAKE-DEC3.md): the pre-built shore field starts now, beside the packs, never awaited here
    // (lib/graphics/islandShore.ts decodes it in slices behind the cover; missing / failed / wrong = the field computed in slices from the
    // town-shore planes). It must belong to these planes (`src` = their sha1).
-   if(town&&lagOn('shore')){const e=idx.files['shore-field'] as {file:string;raw:number;src?:string}|undefined,ts=(idx.files['town-shore'] as unknown as {sha1?:string}|undefined)?.sha1;
+   if(town&&lagOn('shore')){const e=idx.files['shore-field'] as {file:string;raw:number;src?:string}|undefined;
     // dl-area (`&lag_dlarea=1`, DARK): the bake that reads this file runs after frame 0, so its 0.8 MB starts once the spawn packs are in
     // (lib/town/dlArea.ts dlAfterCritical: title prefetch done / phase 1 in / frame 0); the consumer awaits the promise (no fallback)
-    if(e&&e.src&&ts&&e.src===ts){const t0=Date.now();const get=()=>fetchIslandFile(e.file.startsWith('/')?e.file:m.base+e.file,{retries:1,timeoutMs:15000,stallMs:6000,backoffMs:300});
-     setShoreFieldFile((dlOn()?dlAfterCritical().then(get):get())
-     .then(b=>gunzipExact(b,e.raw,e.file)).then(b=>{beacon(`shore:file in ${Date.now()-t0}ms`);return new Uint8Array(b);}));}
+    if(e&&e.src&&e.src===ts?.sha1){const get=()=>fetchIslandFile(url(e.file),slow);
+     field=()=>{const t0=Date.now();setShoreFieldFile((dlOn()?dlAfterCritical().then(get):get())
+     .then(b=>gunzipExact(b,e.raw,e.file)).then(b=>{beacon(`shore:file in ${Date.now()-t0}ms`);return new Uint8Array(b);}));};}
     else if(e)beacon('shore:file src');}
+   // The planes are only what the field is made from: while the field is on its way they stay where they are (170 KB gzip, 3.4 MB unzipped, of every first
+   // visit until Dec 26 2026); townBake.ts asks for them if it does not come.
+   const later=!!field&&!townBakeCheck(),townIn=town?(idx.files.town?Promise.all([gzJson<unknown>(m.base,idx.files.town,io0),ts&&!later?planes(io0):null]).catch(()=>null):Promise.resolve(null)):null;
+   const [cm,gd,tb]=await io(()=>Promise.all([gzJson<{chunks:ChunkMetaV1[]}>(m.base,idx.files['chunks-meta'],io0),gzJson<WorldDataV1>(m.base,idx.files.gameplay,io0),townIn]));
+   if(town)setTownBake(tb?.[0]??null,(idx.files.gameplay as unknown as {sha1?:string}|undefined)?.sha1,tb?.[1]??null,later?()=>planes(slow):null);
+   (field as (()=>void)|null)?.();
    if(manifestAbort===ac)manifestAbort=null;
    if(!Array.isArray(cm.chunks)||cm.chunks.some((c,i)=>c.i!==i))throw new PrebuiltUnavailable('version-mismatch','chunks-meta order');
    const keys=new Set(wholeManifest(m).packs.flatMap(p=>p.chunks));/* area-load: a phase-1 view holds only the arrival packs */if(keys.size!==cm.chunks.length||cm.chunks.some(c=>!keys.has(String(c.i))&&!keys.has(c.key)/* packs-stable: v3 packs key chunks by their stable key */))throw new PrebuiltUnavailable('version-mismatch','packs vs meta');

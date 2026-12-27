@@ -33,25 +33,26 @@ type NpcDefLike={id:string;x:number;z:number;travel?:unknown;pose?:unknown;swim?
 /** What the placement depends on in each definition (ids, spots, the kinds that skip the search / the wander route). */
 export function npcSig(defs:readonly NpcDefLike[]):string{return fnv(defs.map(d=>[d.id,d.x,d.z,String(d.travel??''),d.pose?1:0,d.swim?1:0,d.floor?1:0,d.activity?1:0,d.freestyle===undefined?'':String(d.freestyle)].join(',')).join(';'));}
 
-let bake:TownBakeV1|null=null,shore:Uint8Array|null=null,used=false;
-/** prebuiltIsland.ts (manifest step): the block and the shore planes as fetched, with the gameplay file they must belong to. */
-export function setTownBake(b:unknown,gameplaySha:string|undefined,shoreBytes:Uint8Array|null){
- bake=null;shore=null;
+let bake:TownBakeV1|null=null,shore:Uint8Array|null=null,later:(()=>Promise<Uint8Array>)|null=null,used=false;
+/** prebuiltIsland.ts (manifest step): the block and the shore planes as fetched, with the gameplay file they must belong to. `get`: the planes were
+ *  left where they are, the finished field is on its way; this fetches them if it does not come. */
+export function setTownBake(b:unknown,gameplaySha:string|undefined,shoreBytes:Uint8Array|null,get:typeof later=null){
+ bake=null;shore=null;later=null;
  try{const t=b as TownBakeV1;if(!t||typeof t!=='object'){beacon('town:fallback all missing');return;}
   if(t.v!==TOWN_BAKE_V){beacon('town:fallback all v'+t.v);return;}
   if(!gameplaySha||t.gameplay!==gameplaySha){beacon('town:fallback all bake-id');return;}
   bake=t;
-  if(t.shore&&shoreBytes&&shoreBytes.length===t.shore.w*t.shore.h*4)shore=shoreBytes;else if(t.shore)beacon('town:fallback shore bytes');
+  if(t.shore&&shoreBytes&&shoreBytes.length===t.shore.w*t.shore.h*4)shore=shoreBytes;else if(t.shore&&get)later=get;else if(t.shore)beacon('town:fallback shore bytes');
  }catch{bake=null;shore=null;}
 }
 /** Tests only. */
-export function _townReset(){bake=null;shore=null;used=false;shoreFile=null;}
+export function _townReset(){bake=null;shore=null;later=null;used=false;shoreFile=null;}
 let shoreFile:Promise<Uint8Array|null>|null=null;
 /** lag_shore (Dec 3 2026): the pre-built shore field file (`shore-field` in world-index.json, lib/graphics/shoreFieldCodec.ts), its
  *  download started by prebuiltIsland.ts beside the arrival set (never awaited there); islandShore.ts decodes it. */
 export function setShoreFieldFile(p:Promise<Uint8Array|null>|null){shoreFile=p;if(p)p.catch(()=>{});}
-/** The file's bytes (a promise), or null: only with the baked shore planes in use (the field was made from them). */
-export function shoreFieldFile():Promise<Uint8Array|null>|null{return off()||!shore||townBakeCheck()?null:shoreFile;}
+/** The file's bytes (a promise), or null: only with the baked shore planes in use or within reach (the field was made from them). */
+export function shoreFieldFile():Promise<Uint8Array|null>|null{return townShoreReady()?shoreFile:null;}
 const off=()=>!townBakeOn()||!bake;
 function once(){if(!used){used=true;beacon('town:baked');}}
 
@@ -68,15 +69,22 @@ export function townRamps(seen:{obstacles:number;roads:number;paths:number;build
  try{const s=b.rampSig;if(!s||s.obstacles!==seen.obstacles||s.roads!==seen.roads||s.paths!==seen.paths||s.buildings!==seen.buildings){beacon(`town:fallback ramps ${seen.obstacles}/${s?.obstacles}`);return null;}
   once();return JSON.parse(JSON.stringify(b.ramps)) as TownRamp[];}catch{return null;}
 }
-/** area-load: the baked shore planes are in and will be used (pb_town on, not the check mode): the GPU shore bake needs no ground chunks. */
-export function townShoreReady():boolean{return !off()&&!!shore&&!townBakeCheck();}
+/** area-load: the baked shore planes are in and will be used (pb_town on, not the check mode), or the finished field is on its way and they can still be
+ *  fetched: the GPU shore bake needs no ground chunks. */
+export function townShoreReady():boolean{return !off()&&!!(shore||later)&&!townBakeCheck();}
+/** The raster (townShore), fetched first if it was left out. Null when it does not come either; townShoreReady() says no from then on. */
+export async function townShoreLoad(w:number,h:number):Promise<Uint8Array|null>{
+ const get=later,of=bake;
+ if(get&&!shore&&of?.shore){let b:Uint8Array|null=null;try{b=await get();}catch{/* said below */}
+  if(bake===of&&later===get){later=null;if(b?.length===of.shore.w*of.shore.h*4)shore=b;beacon(shore?'town:shore late':'town:fallback shore late');}}
+ return townShore(w,h);}
 /** The shore raster (w*h*4 bytes, 4 planes R,G,B,A in readback row order), or null. */
 export function townShore(w:number,h:number):Uint8Array|null{
  if(off()||!shore)return null;if(bake!.shore!.w!==w||bake!.shore!.h!==h){beacon('town:fallback shore size');return null;}once();return shore;}
 
 /** The shore stands (islandShore.ts): the planes and the unzipped file it was made from (6.5 MB) are not kept for the rest of the visit. A second
  *  island on this page is built on the device and draws its shore there too (setTownBake again, or the GPU render). */
-export function townShoreDone(){shore=null;shoreFile=null;}
+export function townShoreDone(){shore=later=null;shoreFile=null;}
 
 /** Encode / decode one townsperson's plan code (tests, the bake). */
 export const packNpc=(c:NpcPlanCode)=>[c.s,c.m,c.t];

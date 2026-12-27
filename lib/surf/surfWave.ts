@@ -4,7 +4,7 @@
  * up the face and round the lip at the speed of the sea. No reflections, no copies of the screen, no second pass, nothing see-through.
  */
 import * as T from 'three';
-import { TROUGH_T, SWELL_GLSL, WAVE_BEND_GLSL, WAVE_GLSL, WAVE_ROWS, WAVE_STAGES, waveSpeed, waveTable, type WaveSpec } from './waveShape';
+import { TROUGH_T, SWELL_GLSL, SWELL_ROWS_GLSL, WAVE_BEND_GLSL, WAVE_GLSL, WAVE_ROWS, WAVE_STAGES, waveSpeed, waveTable, type WaveSpec } from './waveShape';
 import { REEF_TILE } from './surfPaint';
 import { EDGE_GLSL, FOAM_FIELD } from './foamShaders'; // foam hook 1 of 3
 import { SKY_GLSL, type SurfUniforms } from './surfLight';
@@ -60,15 +60,47 @@ export function columns(tier: SurfTier, H: number): number[] {
 }
 
 /** How the sea net is tucked under the edge of the wave (tests/surf-wave.cjs lays it out with the same numbers): the rows nearer to the edge than their own step and `wide` more (H; room must be left for one that dives), so far under (H, more per metre from the lens), down the slope of the wave's floor and a hair lower. */
-export const TUCK = { wide: 1.4, reach: .1, per: .035, most: .55, slope: .052, under: .004 };
+export const TUCK = { wide: 1.4, reach: .24, per: .042, most: .55, slope: .05, under: .007 };
 const T3 = (v: number) => v.toFixed(4);
+/** The way along a wave's surface counts from here (H): so flat water before a wave that does not break yet has the same number as the open sea there, x. */
+const ARC0 = (() => { const t = waveTable(1), k = WAVE_ROWS - 1; return t.data[k * 4] - t.arc[k]; })();
 
-/** Places of the sea net from the lens, metres: x (towards the sea first) with the wider of the two steps beside each, and z. */
+/**
+ * THE ROWS OF THE OPEN SEA COME IN WITH THE SWELLS (Dec 27 2026, owner: "the waves coming in are not smooth, there is a small glitch at times"). They were laid out from the lens alone, up to 7 m apart where the
+ * swells come from, and moved on by 2.2 m whenever the lens had: two or three times a second every coming swell was cut at other places and its face jumped, by 2 points of a phone's picture as a rule, by up to 9,
+ * and its light with it. Now a row belongs to one place of one swell (its crest, its feet, a place between them) for as long as that swell is there: nothing of a coming wave moves but the wave. As a swell becomes the
+ * next one (or the wave itself) it gets more rows: they lie so close that the straight pieces leave its true curve by about half a point of the picture at that distance. Round the lens lies a net that goes with
+ * the lens without any steps: the short waves run through it anyway.
+ *
+ * A corner of the net is [a, metres along the crest from the lens, kind]:
+ *  kind < 100    a row of the lens's net: a = metres from the lens, kind = the wider of the two steps beside it (never beyond the front foot of the first swell)
+ *  ROW.TO        between the lens's net and the front edge of the wave, when the wave is further off than the net reaches: a 0..1; 2 = deep under the middle of the wave
+ *  ROW.SWELL     a = k + u: swell number k (0 = the wave itself), u 0..0.5 from its front foot over the crest (.25) to its back foot, .5..1 over the flat behind it
+ *  ROW.FAR       a = metres behind the last swell with rows of its own: from there to the horizon the sea is level (waveShape.ts swellAt)
+ * netRow is the shader's rule in words a test can read (tests/surf-edge.cjs, tests/surf-rows.cjs): keep the two alike.
+ */
+export const ROW = { TO: 100, SWELL: 200, FAR: 300 }, NET = { /** The lens's net ends so far before the place where the rows of the swells may begin, metres from the lens. */ reach: 32, swells: 6 };
+/** Places on the face of a swell (0 crest, 1 foot) so that every straight piece leaves the curve by the same: .042, .021, .017, .0095 and .0057 of its height with 3, 4, 5, 6 and 8 pieces; and on its back, 1 to 3 pieces. */
+const FACE: Record<number, number[]> = { 3: [.218, .636], 4: [.15, .594, .805], 5: [.133, .302, .557, .737], 6: [.099, .208, .53, .663, .811], 8: [.076, .156, .249, .496, .601, .705, .825] }, BACK = [[1], [.466, 1], [.212, .613, 1]];
 export function seaNet(tier: SurfTier) {
-  const near = [1.1, 1.4, 2.4][tier], line = (grow: number, most: number, until: number, rest: number[]) => { const out = [near / 2]; let s: number = near; while (out[out.length - 1] < until) { if (out[out.length - 1] > 7) s = Math.min(most, s * grow); out.push(out[out.length - 1] + s); } let last = out[out.length - 1]; for (const f of rest) out.push(last *= f); return out; };
-  const sea = line(1.26, 7, 90, [1.09, 1.11, 1.13, 1.16, 1.2, 1.3, 1.5, 1.9, 2.4]), land = line(1.28, 6, 50, [1.15, 1.25, 1.4, 1.7, 2.3, 3, 4]), side = line(1.36, 16, 85, [1.25, 1.4, 1.7, 2.2, 2.6, 2.6]);
-  const x = [...sea.slice().reverse().map(v => -v), ...land], z = [...side.slice().reverse().map(v => -v), ...side];
-  return { x, z, step: x.map((v, i) => Math.max(v - (x[i - 1] ?? v), (x[i + 1] ?? v) - v)) };
+  const near = [1.1, 1.4, 2.4][tier], low = tier === 2, last = (v: number[]) => v[v.length - 1], as = (kind: number, list: number[]) => list.map(v => [v, kind] as const);
+  const line = (from: number, grow: number, most: number, until: number, rest: number[]) => { const out = [near / 2]; let s = near; while (last(out) < until) { if (last(out) > from) s = Math.min(most, s * grow); out.push(last(out) + s); } for (const f of rest) out.push(last(out) * f); return out; };
+  const lens = line(4.5, 1.26, 9, 21, []), side = low ? line(8, 1.3, 7.5, 50, [1.25, 1.35, 1.5, 1.9, 2.5, 2.9, 2.9]) : line(8.5, 1.3, 5.5, 50, [1.16, 1.2, 1.3, 1.5, 1.9, 2.4, 2.6, 2.6]);
+  // from the lens out to sea: [pieces of the face, pieces of the back] of the six swells; the back of a coming swell hardly anybody sees
+  const swells = as(ROW.SWELL, (low ? [[6, 2], [5, 1], [4, 1], [3, 1], [3, 1], [3, 1]] : [[8, 3], [6, 2], [5, 2], [4, 1], [3, 1], [3, 1]]).flatMap(([face, back], i) => [1, ...FACE[face].slice().reverse(), 0, ...BACK[back - 1].map(v => -v)].map(q => i + 1 + (1 - q) / 4).concat(i ? [] : [1.75])));
+  const far = as(ROW.FAR, [30, 160, 500, 1700]), between = [...as(ROW.TO, [.5, 1, 2]), ...as(ROW.SWELL, [.5, .75])], beach = [6.5, 14, 23, 34, 52, 85, 160, 420, 1250, 5000];
+  const land = [...lens, ...beach.map(v => last(lens) + v)], step = (v: number[], i: number) => Math.min(99, Math.max(v[i] - (v[i - 1] ?? -v[0]), (v[i + 1] ?? v[i]) - v[i]));
+  const rows = [...[...between, ...swells, ...far].reverse(), ...lens.map((v, i) => [-v, step(lens, i)] as const).reverse(), ...land.map((v, i) => [v, step(land, i)] as const)];
+  return { rows, z: [...side.slice().reverse().map(v => -v), ...side], /** The rows from here to there (first, last) are drawn with all columns, those further out on both sides with every second one: far from the lens the near columns lie closer than anybody can see. */ full: [swells.length + far.length, rows.length - beach.length] as const };
+}
+/** Where a row of the net lies at one place along the crest, metres in the wave's frame. lens = as in uLens; back, front = the edges of the wave there; crest, foot, tail = of swell k: its crest, its front foot and its back foot. */
+export function netRow(a: number, kind: number, at: { lens: number; back: number; front: number; H: number; gap: number; crest(k: number): number; foot(k: number): number; tail(k: number): number }): number {
+  const first = at.foot(1), last = Math.max(at.lens - NET.reach, first), mix = (p: number, q: number, k: number) => p + (q - p) * k;
+  if (kind < ROW.TO) return a < 0 ? Math.max(at.lens + a, first) : at.lens + a;
+  if (kind === ROW.TO) return Math.min(last, a > 1.5 ? .5 * (at.front + at.back) : mix(last, at.front - .02 * at.H, a));
+  if (kind === ROW.FAR) return -(NET.swells + .55) * at.gap - a;
+  const k = Math.floor(a + 1e-4), u = a - k; if (!k) return mix(Math.max(Math.min(at.back + .02 * at.H, last), first), first, (u - .5) * 2);
+  const v = 1 - 4 * u, c = at.crest(k); return Math.min(at.back, u < .501 ? (v > 0 ? mix(c, at.foot(k), v) : mix(c, at.tail(k), -v)) : mix(at.tail(k), at.foot(k + 1), (u - .5) * 2));
 }
 
 /**
@@ -86,10 +118,12 @@ export function waveParts(tier: SurfTier, L: number): WaveParts {
   // beach side first: what is near hides what is behind before that is drawn
   for (let r = rows.length - 2; r >= 0; r--) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1, k0 = rows[r][0], k1 = rows[r + 1][0], D0 = cols[c], D1 = cols[c + 1];
     const part = k0 >= 70 && D0 > AHEAD ? 4 : k1 <= 38 || D0 > 1 || D1 < -L - 4.2 ? 2 : L > 2.5 /* a short tunnel is nowhere full: its inside fades */ && k0 >= 70 && k1 <= 92 && D1 < -1.55 && D0 > -L - 1.35 ? 0 : k0 >= 70 ? 3 : 1;
-    if (part === 4 && tier < 2 && k0 < 86) {// ahead of the break nothing runs over the wall that would show it: two rows in one, and at the edge to the full rows the point between them is kept, so no slit opens
+    if (part === 4 && tier < 2 && k0 < (tier ? 84 : 86)/* weight 1 has half rows from 85 on: across them a strip was left out, a slit of 14 cm along the foot of the wave (found Dec 27 2026 by tests/surf-mesh.cjs) */) {// ahead of the break nothing runs over the wall that would show it: two rows in one, and at the edge to the full rows the point between them is kept, so no slit opens
       if (k0 % 2) continue; const m = d, f = a + 2 * C, g = f + 1; if (cols[c - 1] > AHEAD) parts[4].push(a, b, f, b, g, f); else parts[4].push(a, b, m, b, g, m, m, g, f); continue; }
     parts[part].push(a, b, d, b, e, d); }
-  for (let i = net.x.length - 2; i >= 0; i--) for (let c = 0; c < N - 1; c++) { const a = first + i * N + c, b = a + 1, d = a + N, e = d + 1; parts[2].push(a, b, d, b, e, d); }
+  const thin = (i: number) => i < net.full[0] || i > net.full[1];
+  for (let i = net.rows.length - 2; i >= 0; i--) for (let c = 0; c < N - 1;) { const t0 = thin(i), t1 = thin(i + 1), by = t0 || t1 ? Math.min(2, N - 1 - c) : 1, a = first + i * N + c, b = a + by, d = a + N, e = d + by; c += by;
+    if (by === 1 || t0 && t1) parts[2].push(a, b, d, b, e, d); else if (t0) parts[2].push(a, d + 1, d, a, b, d + 1, b, e, d + 1); else parts[2].push(a, a + 1, d, a + 1, e, d, a + 1, b, e); }/* where thin rows meet full ones the point between is kept: no slit */
   const index = new Uint16Array(parts.reduce((n, p) => n + p.length, 0)), groups: WaveParts['groups'] = []; let at = 0;
   for (const p of [0, 1, 3, 4, 2]) { groups.push({ start: at, count: parts[p].length, materialIndex: p }); index.set(parts[p], at); at += parts[p].length; }
   const made = { index, groups }; cuts.set(key, made); return made;
@@ -106,25 +140,34 @@ function waveRows(tier: SurfTier): [number, number][] {
   return rows;
 }
 export function waveGeometry(tier: SurfTier, spec: Pick<WaveSpec, 'H' | 'tunnelLen'>): T.BufferGeometry {
-  const cols = columns(tier, spec.H), rows = waveRows(tier), net = seaNet(tier), N = net.z.length, C = cols.length, first = rows.length * C, pos = new Float32Array((first + net.x.length * N) * 3);
+  const cols = columns(tier, spec.H), rows = waveRows(tier), net = seaNet(tier), N = net.z.length, C = cols.length, first = rows.length * C, pos = new Float32Array((first + net.rows.length * N) * 3);
   if (pos.length / 3 > 65535) throw new Error('surf wave: too many points for its index');
   rows.forEach(([k, e], r) => cols.forEach((D, c) => pos.set([k, D, e], (r * C + c) * 3)));
-  // the open sea: a net that goes with the lens (close by it is fine, far off wide); where the wave stands it dives under it
-  net.x.forEach((o, i) => net.z.forEach((z, c) => pos.set([o, z, net.step[i]], (first + i * N + c) * 3)));
+  // the open sea: where the wave stands it dives under it
+  net.rows.forEach(([a, kind], i) => net.z.forEach((z, c) => pos.set([a, z, kind], (first + i * N + c) * 3)));
   const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.userData.wall = first;
   geo.setIndex(new T.BufferAttribute(new Uint16Array(waveParts(tier, spec.tunnelLen).index.length), 1)); partWave(geo, tier, spec.tunnelLen);
   return geo;
 }
 
-const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}${EDGE_GLSL}
+const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}${SWELL_ROWS_GLSL}${EDGE_GLSL}
 uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm;uniform vec3 uLow;uniform mediump vec3 uIsle[8];varying mediump vec4 vAir;
-varying vec3 vP,vN,vFl,vI,vT,vBd;varying vec4 vFo;uniform sampler2D uRipple;
+varying vec3 vP,vN,vFl,vT,vBd;varying vec4 vFo,vI;uniform sampler2D uRipple;
 void main(){
  float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=0.,t=position.x/96.,sink=0.,tuck=0.,out_=0./* metres of open sea behind the wave */;int k=int(position.x+.01);bool net=position.z>0.;
  if(net){// a corner of the sea net: on the seaward or on the beach side of the wave, else under it
   D=(uLens.y*dir+position.y)/H;/* mirrored with the wave: else its triangles turn their backs and the sea is gone */float b0=waveStage(D,L),i0=min(floor(b0),3.),f0=b0-i0;int s0=int(i0+.5);f0=f0*f0*(3.-2.*f0);
-  float ox=uLens.x+position.x,back=mix(texelFetch(uWaveTab,ivec2(0,s0),0).x,texelFetch(uWaveTab,ivec2(0,s0+1),0).x,f0)*H,front=mix(texelFetch(uWaveTab,ivec2(96,s0),0).x,texelFetch(uWaveTab,ivec2(96,s0+1),0).x,f0)*H;
-  if(ox<=back){k=0;e=ox-back;}else if(ox>=front){k=96;e=ox-front;}else if(ox-back<position.z){k=0;e=.04*H;sink=.001*H;}else if(front-ox<position.z+${T3(TUCK.wide)}*H){k=96;e=-min(${T3(TUCK.reach)}+${T3(TUCK.per)}*abs(position.y),${T3(TUCK.most)})*H;sink=-${T3(TUCK.slope)}*e+${T3(TUCK.under)}*H;tuck=1.;}/* the edge of the wave bends along the crest and the net has straight pieces: tucked under by a hand's width only, slits opened between them and showed the bare reef, a reddish band with a dark edge. It reaches far under now, down the slope of the wave's own floor; and more than one row of the net is tucked: next to a corner that was dropped deep the cell fell away and left a wedge *//* the two meet almost edge to edge: deeper under it one looked into the step from low over the water, a dark line right across the sea */else{k=ox-back<front-ox?0:96;e=ox-(k==0?back:front);sink=1.4*H;}
+  float ox,wide=position.z,back=mix(texelFetch(uWaveTab,ivec2(0,s0),0).x,texelFetch(uWaveTab,ivec2(0,s0+1),0).x,f0)*H,front=mix(texelFetch(uWaveTab,ivec2(96,s0),0).x,texelFetch(uWaveTab,ivec2(96,s0+1),0).x,f0)*H;
+  {// the rows (netRow above, in the same order)
+   float z0=(uRun.z+dir*D*H)*.06544985,way=D*H,foot1=swellFoot(1.,z0,way),last=max(uLens.x-${T3(NET.reach)},foot1),a=position.x;
+   if(wide<${ROW.TO}.){ox=uLens.x+a;if(a<0.)ox=max(ox,foot1);}
+   else if(wide<${ROW.SWELL}.){ox=min(last,a>1.5?.5*(front+back):mix(last,front-.02*H,a));wide=1.;}
+   else if(wide<${ROW.FAR}.){float k0=floor(a+.0001),u=a-k0;wide=.1*H;
+    if(k0<.5)ox=mix(max(min(back+.02*H,last),foot1),foot1,(u-.5)*2.);
+    else if(u<.501){float v=1.-4.*u,c=swellTop(k0,z0);ox=min(back,v>0.?mix(c,swellFoot(k0,z0,way),v):mix(c,c-4.1*swellOwn(k0),-v));}
+    else ox=min(back,mix(swellTop(k0,z0)-4.1*swellOwn(k0),swellFoot(k0+1.,z0,way),(u-.5)*2.));}
+   else{ox=-${T3(NET.swells + .55)}*uSea.x-a;wide=.1*H;}}
+  if(ox<=back){k=0;e=ox-back;}else if(ox>=front){k=96;e=ox-front;}else if(ox-back<wide){k=0;e=.04*H;sink=.001*H;}else if(front-ox<wide+${T3(TUCK.wide)}*H){k=96;e=-min(${T3(TUCK.reach)}+${T3(TUCK.per)}*abs(position.y),${T3(TUCK.most)})*H;sink=-${T3(TUCK.slope)}*e+${T3(TUCK.under)}*H;tuck=1.;}/* the edge of the wave bends along the crest and the net has straight pieces: tucked under by a hand's width only, slits opened between them and showed the bare reef, a reddish band with a dark edge. It reaches far under now, down the slope of the wave's own floor; and more than one row of the net is tucked: next to a corner that was dropped deep the cell fell away and left a wedge *//* the two meet almost edge to edge: deeper under it one looked into the step from low over the water, a dark line right across the sea */else{k=ox-back<front-ox?0:96;e=ox-(k==0?back:front);sink=1.4*H;}
   out_=back-ox;
   t=float(k)/96.;}
  float b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f),hi=waveCrest(D,L);int s=int(i+.5);
@@ -135,16 +178,15 @@ void main(){
  vec2 tt=vec2(c.z,c.w*hi);vec3 N=normalize(vec3(-tt.y,tt.x,zz.x*tt.y-zz.y*tt.x)),P=vec3(c.x*H,c.y*hi*H,dir*D*H);
  vec4 swell=vec4(0.);
  if(net){P.x+=e;
-  {// one row of the net stands exactly on the crest of each coming swell: the rows are metres apart far out and step with the lens, and the crest cut between them rose and sank by some points of the picture at every step, and once more where the swell became the wave
-   float n0=floor(-P.x/uSea.x+.5);if(n0>0.&&out_>.5*position.z){float n=uSea.y+n0,free=smoothstep(1.,3.5,n0+uSea.z),z0=(uRun.z+P.z)*.06544985,top=-n0*uSea.x-free*(3.2*sin(z0+n*2.4)+1.1*sin(z0*2.+n*4.1))+swellPlace(free)*uSet[int(mod(n0-1.,8.)+.5)];if(abs(P.x-top)<.5*position.z)P.x=top;}}
-  float away=length(vec2(P.x-uLens.x,P.z-uLens.y)),fall=max(tuck,exp(-abs(e)/(1.2*H)));swellAt(P.x,uRun.z+P.z,D*H,H,L,dir,1.-smoothstep(25.,45.,away));
-  P.y=P.y*fall+swY-sink;N=normalize(mix(vec3(0.,1.,0.),N,fall)+vec3(-swX,0.,-swZ));float cap=1.-smoothstep(.15,1.,abs(swV));if(swK==0.)cap=0.;swell=vec4(cap,swD,swV,swK);}
+  float away=length(vec2(P.x-cameraPosition.x,uRun.z+P.z-cameraPosition.z)),fall=max(tuck,exp(-abs(e)/(1.2*H)));swellAt(P.x,uRun.z+P.z,D*H,H,L,dir,1.-smoothstep(25.,45.,away));
+  P.y=P.y*fall+swY-sink;float dim=1.-.9*smoothstep(72.,140.,cameraPosition.x-P.x);/* the swells far out are thinner than a line of the picture: with their whole slope they were bright green dashes that came and went under the horizon. By metres out to sea only: a swell that becomes the wave is nearer than that */N=normalize(mix(vec3(0.,1.,0.),N,fall)+vec3(-swX,0.,-swZ)*dim);float cap=(1.-smoothstep(.15,1.,abs(swV)))*dim;if(swK==0.)cap=0.;swell=vec4(cap,swD,swV,swK);}
  float z=uRun.z+P.z,tip=q.w*H,w6=6.2831853/${WRAP}.;
  // the lip is alive: it swells, thins and tears along the crest (only near the tip, where nobody rides)
  float nose=(t*96.-59.)/10.;// the edge of the lip runs in long tongues and tears, deeper the farther it has fallen: its whole nose (rows 50 to 68; from the tunnel one sees row 62 to 66 as the edge) moves back, so it stays round and thick; never finer than three columns of the mesh (.1 H)
  if(!net&&abs(nose)<2.4&&b>1.05)P.xy-=lipOut(b)*exp(-nose*nose)*lipBack(z,uBig.w,uRun.x,b)*H;P.xy+=vec2(1.25,-1.)*q.z*H;/* outwards as it falls: who lies in the water under it keeps the room */
  // where the water of this place is on its way: up the face and round the lip to the tip; behind the wave the open sea slides away
- float front=q.x*H+e+1.6*H*(exp(-max(P.x-1.5*H,0.)/(4.*H))-1.)/* before the wave the water is drawn seawards, faster the nearer; on the wall nothing is added: at the tip both sides must read the same place *//* before broken water plain metres: the length along the curve jumps there and folded the ripples into chevrons */,sea=P.x,ahead=P.x-.1*H+1.6*H*(exp(-max(P.x-1.5*H,0.)/(4.*H))-1.),flow=t>.525?mix(front,ahead,smoothstep(3.02,3.4,b)*smoothstep(1.2,2.4,P.x/H)):mix(sea,q.x*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
+ float drawn=1.6*H*exp(-max(P.x-1.5*H,0.)/(4.*H))/* before the wave the water is drawn seawards, faster the nearer; all the wall and the lip have the same: at the tip both sides must read the same place */,front=q.x*H+e+drawn,sea=P.x,ahead=P.x+${T3(ARC0 - .1)}*H+drawn/* before broken water plain metres: the length along the curve jumps there and folded the ripples into chevrons */,flow=t>.525?mix(front,ahead,smoothstep(3.02,3.4,b)*smoothstep(1.2,2.4,P.x/H)):mix(sea,q.x*H+1.6*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
+ flow=mix(flow,sea,uSea.z*uSea.z*(3.-2.*uSea.z));/* A swell that is the wave from this picture on: the whole sea keeps its pattern where it lay and glides into the wave's. All of it, close to the lens too, jumped by 13 m in one picture whenever the next wave took its turn (owner, Dec 27 2026: "a small glitch at times"). */
  float x=P.x/H,xb=max(-x,0.),back=smoothstep(.47,.36,t),rl=smoothstep(L+1.5,L+3.2,-D);
  float Db=D+xb*uWave.w;
  float trail=back*smoothstep(-1.5,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.014)*smoothstep(-90.,-30.,Db*1.);
@@ -154,7 +196,11 @@ void main(){
  vFl=vec3(z,flow,tip);vBd=vec3(0.);
  if(!net){// the slow large noise that bends the relief of the wall: so slow that a place every column is enough
   vec2 o=vec2(z,flow+uRun.y)/96.;vec4 g=textureLod(uRipple,o*vec2(3.,2.)+uRun.x*vec2(.004,-.013),3.)-.5,g2=textureLod(uRipple,o+uRun.x*vec2(-.003,.006)+.4,2.)-.5;/* only what is wider than the mesh: anything finer bent the long lines of light at every corner */vBd=vec3(vec2(g.a+g2.a*1.6,g.b)*(.8+.2*uBig.z),g2.b*.8+g.a*.45);}
-vI=vec3(t,b,q.y*H);if(!net){vFo.w*=1.-.2*uForm[2].w;vI.z=mix(vI.z,.7*H,uForm[2].w);}// a swell a moment ago: it keeps a swell's light at first
+vI=vec4(t,b,q.y*H,H);// (w: the height the light of this place counts by: a swell has its own; flat water none of the wave's, else the whole sea near a small first wave changed its colour as a big one took its turn)
+ if(net)vI.w=mix(max(H,2.8),swell.w>0.?uSet[int(mod(swell.w-1.,8.)+.5)]:uSeaD.w,smoothstep(0.,.3,swell.x));
+ else if(uForm[2].w>0.){// a swell a moment ago: it has just the light the open sea gave it, and grows into the wave's own by and by (its face went from rose to blue in one picture, Dec 27 2026)
+  float s=clamp((4.8-D)/4.2,0.,1.),v=x<-.024?(x+.024)/-4.1:(x+.024)/(3.75*(1.-.8*s*s*(3.-2.*s))),cap=1.-smoothstep(.15,1.,v),y=uForm[2].w*smoothstep(0.,2.,D);
+  vFo.w=mix(vFo.w,cap*(.35+.6*(1.-smoothstep(1.5,7.,D))),y);vI.z=mix(vI.z,.7*H,y*cap);vBd*=1.-y;}
  if(swell.w!=0.){// a swell: light comes through its crest as it steepens; it tears white where it breaks (off to the side) and leaves a line of foam
   float steep=1.-smoothstep(1.5,7.,swell.y),brk=(1.-smoothstep(-.6,1.1,swell.y))*smoothstep(-16.,-5.,swell.y),v=swell.z;vFo.w=swell.x*(.35+.6*steep);vI.z=mix(vI.z,.7*(swell.w>0.?uSet[int(mod(swell.w-1.,8.)+.5)]:H)/* as thick as ITS wave, not as the one in the middle */,swell.x);
   float foam=swell.w>0.?max(brk*exp(-pow((v-.12)/.34,2.))*1.05,smoothstep(-1.,-7.,swell.y)*smoothstep(-60.,-14.,swell.y)*exp(-pow((v+.75)/.5,2.))*.55):smoothstep(-1.5,-6.,swell.y)*exp(-pow((v-.1)/.55,2.))*.3;
@@ -166,7 +212,7 @@ vI=vec3(t,b,q.y*H);if(!net){vFo.w*=1.-.2*uForm[2].w;vI.z=mix(vI.z,.7*H,uForm[2].
 `;
 
 const FRAG = `precision highp float;
-varying vec3 vP,vN,vFl,vI,vT,vBd;varying vec4 vFo;varying mediump vec4 vAir;
+varying vec3 vP,vN,vFl,vT,vBd;varying vec4 vFo,vI;varying mediump vec4 vAir;
 uniform vec4 uWave,uRun,uBig;uniform float uLean,uPix,uCalm;uniform vec2 uFloorAt;uniform sampler2D uGlowTab,uFlow,uSkin,uRipple,uSeaRip,uReefTop,uReefBed;uniform vec4 uRip[8];uniform int uRipN;uniform mediump vec3 uDeep,uBody,uShallow,uFoam,uShade,uGem,uLeaf,uGold,uRose,uReef,uIsle[8];
 ${SKY_GLSL}${FOAM_FIELD}
 float reach_(float b){return smoothstep(1.05,1.7,b)*(1.-smoothstep(3.3,3.9,b));}
@@ -233,8 +279,8 @@ void main(){
  // round the nose of the lip water runs together from both sides: no lines there, they would meet in chevrons
  if(lip)h=mix(h,.5+.5*(r.b-.5),Rb*(1.-smoothstep(.08*H,.30*H,dt)));
  // light through the water: thin water is gold and green, thicker emerald, thick deep blue green (through = the share that comes out)
- mediump float to=.5-.5*dot(V,uSun),path=(vI.z+in1*1.2*smoothstep(.70,.86,t))*clamp(1.75-1.5*h,.3,1.7)*(1.3-.5*to)+(.35*(1.-h)+.95*smoothstep(.62,.04,vP.y/H))*wet+.85*smoothstep(.55,.12,to)*(1.-in1);/* with the sun behind you nothing shines through: the thrown lip was brown from the front */mediump vec4 lit=texture2D(uGlowTab,vec2(path/6.,.5));mediump float thr=lit.a;
- mediump float hgt=clamp(vP.y/H,0.,1.2);mediump vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.35*(h-.5)));
+ mediump float to=.5-.5*dot(V,uSun),path=(vI.z+in1*1.2*smoothstep(.70,.86,t))*clamp(1.75-1.5*h,.3,1.7)*(1.3-.5*to)+(.35*(1.-h)+.95*smoothstep(.62,.04,vP.y/vI.w))*wet+.85*smoothstep(.55,.12,to)*(1.-in1);/* with the sun behind you nothing shines through: the thrown lip was brown from the front */mediump vec4 lit=texture2D(uGlowTab,vec2(path/6.,.5));mediump float thr=lit.a;
+ mediump float hgt=clamp(vP.y/vI.w,0.,1.2);mediump vec3 body=mix(uDeep,uBody,smoothstep(-.05,.75,hgt+.35*(h-.5)));
  // the clear water: the view bends at the surface and goes down to the reef. The long way through the wall draws the reef out and up into it, and hides it by and by
  mediump float flat_=smoothstep(.45,.98,N.y)*(1.-smoothstep(.12,.45,hgt)),shade=mix(.66,1.,thr);
  /* flat water is the island's sea (surfLight.ts isleWater): its bank, its body, its deep. It had its own, paler numbers: pale mint one second after the deck's teal (owner, Dec 26 2026: "you can see the water is different") */mediump vec3 low=mix(mix(uIsle[0],uIsle[1],max(.42*smoothstep(10.,4.,dist),smoothstep(24.,85.,dist))),uIsle[2],smoothstep(100.,240.,dist));float clear=1.-smoothstep(10.,40.,dist/(.6+.4*uBig.z)),foot=smoothstep(.28,.0,hgt);clear*=smoothstep(.03,.40,max(flat_,foot*(1.-.5*in1)));/* up on the wall there is no reef to see: a third of the picture saves its three reads */
@@ -369,7 +415,7 @@ export class SurfWave {
     for (let s = 0; s < WAVE_STAGES; s++) { const o = s * WAVE_ROWS, at = table.arc[o + k0] * (1 - f) + table.arc[o + k0 + 1] * f; for (let k = 0; k < WAVE_ROWS; k++) {
       // the fallen lip goes INTO the sea: the bare curve ends a hand above it, in one straight edge that cut off the white water behind (nobody rides there: waveAt keeps the bare curve)
       const away = table.arc[o + k] - at, w = Math.max(0, 1 - Math.abs(away) / .62), low = s === 3 ? table.data[(o + k0) * 4 + 1] + .10 : 0;
-      A.set([table.arc[o + k], sun[o + k], low * w * w * (3 - 2 * w), away], (o + k) * 4);
+      A.set([table.arc[o + k] + ARC0, sun[o + k], low * w * w * (3 - 2 * w), away], (o + k) * 4);
     } }
     this.tab.needsUpdate = this.arc.needsUpdate = true;
   }

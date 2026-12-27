@@ -79,7 +79,7 @@ for (let D = -5; D < 4; D += 0.5) {
 {
   const js = plain(W.WAVE_GLSL)
     + W.SWELL_GLSL.replace(/uniform .*\n/, "").replace(/#define swellPlace\(free\) (.*)\n/, "const swellPlace = free => $1;\n").replace(/float swY.*\n/, "").replace("void swellAt(float x, float z, float way, float H, float L, float dir, float near)", "function swellAt(x, z, way, H, L, dir, near)").replace(/\bfloat /g, "let ").replace("int(mod(k - 1.0, 8.0) + 0.5)", "(k - 1) % 8");
-  const S = new Function("uSea", "uSeaD", "uSet", "clamp", "smoothstep", "uForm", `const {floor,sin,cos,max,abs,sign}=Math;let swY,swX,swZ,swD,swV,swK;${js};return (...a)=>{swellAt(...a);return {y:swY,sx:swX,sz:swZ,D:swD,v:swV,k:swK};}`);
+  const S = new Function("uSea", "uSeaD", "uSet", "clamp", "smoothstep", "uForm", `const {floor,sin,cos,max,abs,sign,exp}=Math;let swY,swX,swZ,swD,swV,swK;${js};return (...a)=>{swellAt(...a);return {y:swY,sx:swX,sz:swZ,D:swD,v:swV,k:swK};}`);
   const cl = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const q = cl((v - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); }, wrap = v => ((v % 96) + 96) % 96;
   let worst = 0, top = 0;
   for (const name of ["puddle", "green", "huge"]) for (const dir of [1, -1]) {
@@ -96,9 +96,9 @@ for (let D = -5; D < 4; D += 0.5) {
     // the next wave becomes the wave: its neighbours stay where they are, and it is the clean swell the wave draws at D > 5
     const next = { ...spec, H: sea.heights[0] }, after = { ...sea, no: sea.no + 1, lag: 1, heights: [...sea.heights.slice(1), 1], first: sea.each }; sea.lag = 0;
     const t2 = (spec.peelSpeed * time - sea.first) / spec.peelSpeed;
-    for (let x = -300; x < -1.6 * sea.gap; x += 3) for (let z = -90; z < 200; z += 11) assert(Math.abs(W.swellAt(x, z, time, spec, sea).y - W.swellAt(x + sea.gap, z, t2, next, { ...after, run: sea.run - sea.gap }).y) < .25, "change of wave: swells behind");
+    for (let x = -300; x < -1.6 * sea.gap; x += 3) for (let z = -90; z < 200; z += 11) assert(Math.abs(W.swellAt(x, z, time, spec, sea).y - W.swellAt(x + sea.gap, z, t2, next, { ...after, run: sea.run - sea.gap }).y) < .02, "change of wave: swells behind");
     W.setWaveForm(next.H, 1, time, 1); // right after the change the lumps far ahead are not there yet
-    for (let D = 9; D < 30; D += 2) for (let t = .05; t < .95; t += .05) { const p = W.waveAt(D, t, t2, next).pos, y = W.swellAt(p.x - sea.gap, p.z, time, spec, sea).y; assert(Math.abs(y - p.y) < .06 * next.H + .27, `change of wave: the wave, D ${D} t ${t.toFixed(2)}: ${y.toFixed(2)} ${p.y.toFixed(2)}`); }
+    for (let D = 9; D < 30; D += 2) for (let t = .05; t < .95; t += .05) { const p = W.waveAt(D, t, t2, next).pos, y = W.swellAt(p.x - sea.gap, p.z, time, spec, sea).y; assert(Math.abs(y - p.y) < .012 * next.H + .02 /* was .06 H + .27 m: a jump of the whole face passed for none, Dec 27 2026 */, `change of wave: the wave, D ${D} t ${t.toFixed(2)}: ${y.toFixed(2)} ${p.y.toFixed(2)}`); }
     W.setWaveForm(9);
   }
   assert(top > .8);
@@ -108,11 +108,12 @@ for (let D = -5; D < 4; D += 0.5) {
 {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../lib/surf/surfWave.ts'), 'utf8'), vert = src.slice(src.indexOf('const VERT'), src.indexOf('const FRAG')), frag = src.slice(src.indexOf('const FRAG'), src.indexOf('export class SurfWave'));
   for (const text of [vert, frag]) assert(!/step\((?:t,\.\d+|\.\d+,t)\)/.test(text.replace(/smoothstep/g, 'soft')), 'a hard switch along the way up the wave');
-  const line = vert.split('\n').find(l => l.includes('float front=')).replace(/\/\*.*?\*\//g, '').replace('float front=', 'const front=').replace(/q\.x/g, 'qx').replace(/P\.x/g, 'Px').replace(/(\d)\.(?!\d)/g, '$1');
+  const t0 = W.waveTable(1), ARC0 = t0.data[(W.WAVE_ROWS - 1) * 4] - t0.arc[W.WAVE_ROWS - 1]; // the way along the surface counts from there (surfWave.ts)
+  const line = vert.split('\n').find(l => l.includes('float drawn=')).replace(/\/\*.*?\*\//g, '').replace('float drawn=', 'const drawn=').replace('${T3(ARC0 - .1)}', (ARC0 - .1).toFixed(4)).replace(/q\.x/g, 'qx').replace(/P\.x/g, 'Px').replace(/(\d)\.(?!\d)/g, '$1');
   const flow = new Function('qx', 'Px', 'H', 'e', 't', 'tip', 'b', 'exp', 'max', 'mix', 'smoothstep', line + ';return flow'), mix = (a, b, k) => a + (b - a) * k, soft = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
   for (const H of [2.8, 5.8, 9]) for (const hollow of [.9, 1]) for (const s of [0, 1]) {
     const T = W.waveTable(hollow), N = W.WAVE_ROWS, o = s * N, tipAt = .525 * (N - 1), k0 = Math.floor(tipAt), at = mix(T.arc[o + k0], T.arc[o + k0 + 1], tipAt - k0);
-    let was = null; for (let k = Math.ceil(.36 * N); k < .9 * N; k++) { const q = o + k, f = flow(T.arc[q], T.data[q * 4] * H, H, 0, k / (N - 1), (T.arc[q] - at) * H, s, Math.exp, Math.max, mix, soft);
+    let was = null; for (let k = Math.ceil(.36 * N); k < .9 * N; k++) { const q = o + k, f = flow(T.arc[q] + ARC0, T.data[q * 4] * H, H, 0, k / (N - 1), (T.arc[q] - at) * H, s, Math.exp, Math.max, mix, soft);
       if (was) { const way = Math.hypot(T.data[q * 4] - T.data[q * 4 - 4], T.data[q * 4 + 1] - T.data[q * 4 - 3]) * H; assert(Math.abs(f - was.f) < 3.2 * way + .02, `painting jumps at row ${k}, H ${H}, stage ${s}: ${(f - was.f).toFixed(2)} m on ${way.toFixed(2)} m`); } was = { f }; }
   }
 }

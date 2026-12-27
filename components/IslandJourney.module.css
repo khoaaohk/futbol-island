@@ -117,7 +117,7 @@
 @media(max-width:600px){.arrival.arrival{min-height:calc(556px + max(0px,100vw - 430px) * .62)}}
 
 /* Covered artwork must stop animating while a story owns the screen. */
-:global(body:has([data-riso-story])) .arrivalArt,:global(body:has([data-riso-story])) .arrivalArt *{animation-play-state:paused!important}
+:global(body[data-story-open]) .arrivalArt,:global(body[data-story-open]) .arrivalArt *{animation-play-state:paused!important}
 
 .chapterArt{position:absolute;left:0;width:100%;pointer-events:none}.chapterArt img{display:block;width:100%;height:100%}.journey{touch-action:pan-y pinch-zoom}.levelMap{overflow-anchor:none}
 

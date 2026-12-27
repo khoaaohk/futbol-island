@@ -53,7 +53,7 @@ const read=rel=>fs.readFileSync(path.join(root,rel),'utf8');
  const labsProd=world({nodeEnv:'production'}).load('lib/dev/labRoutes.ts'),labsDev=world({nodeEnv:'development'}).load('lib/dev/labRoutes.ts');
  assert.throws(()=>labsProd.guardLabRoute(),/NEXT_NOT_FOUND/,'production: notFound()');
  assert.doesNotThrow(()=>labsDev.guardLabRoute(),'dev keeps the labs');
- for(const route of labsProd.LAB_ROUTES){const page=read(`app${route}/page.tsx`);assert(/export default function \w+\(\)\{guardLabRoute\(\);/.test(page),route+' calls guardLabRoute first');}
+ for(const route of labsProd.LAB_ROUTES){const page=read(`app${route}/page.tsx`);assert(/export default function \w+\((?:\{searchParams\}:\{searchParams:Record<string,string\|undefined>\})?\)\{guardLabRoute\(\);/.test(page),route+' calls guardLabRoute first');}
  const appRoutes=fs.readdirSync(path.join(root,'app')).filter(d=>/-lab$/.test(d));
  same([...appRoutes].sort(),labsProd.LAB_ROUTES.map(r=>r.slice(1)).sort(),'every *-lab route is listed and guarded');
  // Donations sit behind the shared grown-up check.

@@ -556,7 +556,7 @@ await ok('heat: a few short tube pieces in the static batches, nothing animated 
  assert(!/TelescopeView|scopeHidPlayer|telescope'/.test(town),'the telescope is gone from Town');
  assert(/buildZiplineProps\(/.test(read('lib/town/world.ts'))&&/ziplineRails/.test(read('lib/town/world.ts')),'world.ts builds the props and their rails');
  assert(/<ZiplineMapMark/.test(read('components/IslandOverview.tsx'))&&/strokeDasharray/.test(read('components/ZiplineMapMark.tsx')),'a dashed line and a start badge on the maps');
- assert(/count\('su:zipline_ride'\)/.test(read('lib/analytics/summitEvents.ts'))&&/'zipline_ride'/.test(read('lib/analytics/countIds.ts')),'analytics: su:zipline_ride');
+ assert(/count\('su:zipline_ride'\)/.test(read('lib/analytics/summitEvents.ts'))&&/SUMMIT_IDS:readonly string\[\]='[^']*\bzipline_ride\b/.test(read('lib/analytics/countIds.ts'))&&/\['zipline_ride','/.test(read('lib/analytics/countNames.ts')),'analytics: su:zipline_ride');
  assert(!fs.existsSync(path.join(ROOT,'lib/town/telescope.ts'))&&!fs.existsSync(path.join(ROOT,'components/TelescopeView.tsx')),'the telescope files are gone');
  assert(/node tests\/zipline\.cjs/.test(read('package.json'))&&!/tests\/telescope\.cjs/.test(read('package.json')),'npm test runs this, not the telescope test');
  const fuel=read('lib/graphics/zipline.ts');assert(!/fuel/i.test(fuel.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm,'')),'free: gravity, no fuel');

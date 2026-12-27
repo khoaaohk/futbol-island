@@ -126,8 +126,6 @@ export const COMIC_POOL_PEAK=.55;
 const POOL_VARY:[number,number]=[0,0];
 export function comicPoolVary(x:number,z:number){const a=Math.sin(x*12.9898+z*78.233)*43758.5453,b=Math.sin(x*39.346+z*11.135)*24634.6345;POOL_VARY[0]=a-Math.floor(a);POOL_VARY[1]=b-Math.floor(b);return POOL_VARY;}
 export const SOUTH_STATION_RAIL_GAPS:[number,number][]=[[146.5,155.2],[164.8,173.5]];
-/** The ferry's lock marker (matchday-ferry-locked + its particles) is seen only near the dock: full to [0] m, faded out by [1] m. */
-export const FERRY_LOCK_FADE=[55,90] as const;
 // rc-28: the pocket-bridge rows' lazy chunk starts as soon as the game code is evaluated (browser only; Node already has them).
 if(typeof window!=='undefined')startPocketBridges();
 if(typeof window!=='undefined')startColliderFixes();
@@ -798,35 +796,11 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   }if(paceDue())yield;
   // Newly added rails are converted to the ferry's local coordinates.
   for(const child of ferry.children){if(paceDue())yield;if(child.position.x>200){child.position.x-=246;child.position.z-=199;}}
-  // Translucent future-route marker; bounded particles, no light or shadow pass.
-  const lockBody=new T.Shape();if(paceDue())yield;
-  lockBody.moveTo(-.9,-.85);lockBody.lineTo(.9,-.85);lockBody.quadraticCurveTo(1.1,-.85,1.1,-.65);lockBody.lineTo(1.1,.5);lockBody.quadraticCurveTo(1.1,.7,.9,.7);lockBody.lineTo(-.9,.7);lockBody.quadraticCurveTo(-1.1,.7,-1.1,.5);lockBody.lineTo(-1.1,-.65);lockBody.quadraticCurveTo(-1.1,-.85,-.9,-.85);
-  const keyhole=new T.Path();keyhole.absarc(0,.05,.21,0,Math.PI*2,true);lockBody.holes.push(keyhole);
-  const bodyGeometry=new T.ExtrudeGeometry(lockBody,{depth:.38,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.06,bevelThickness:.06,curveSegments:6});bodyGeometry.translate(0,0,-.19);
-  const shackleGeometry=new T.TorusGeometry(.73,.17,5,14,Math.PI).toNonIndexed();shackleGeometry.translate(0,.65,0);if(paceDue())yield;
-  const lockGeometry=mergeGeometries([bodyGeometry,shackleGeometry])!;bodyGeometry.dispose();shackleGeometry.dispose();
-  const lockMaterial=new T.MeshBasicMaterial({color:'#65ffab',transparent:true,opacity:.48,depthWrite:false,toneMapped:false});materials.push(lockMaterial);
-  // Nov 28 2026 (owner, on the lock showing as a pale green shape in distant vistas: "yes hidden from far away"): a pure distance fade in
-  // the shader, both looks: full within FERRY_LOCK_FADE[0] m of the camera, gone by FERRY_LOCK_FADE[1] m. No per-frame work.
-  lockMaterial.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vLockD;').replace('#include <project_vertex>','#include <project_vertex>\nvLockD=distance((modelMatrix*vec4(transformed,1.0)).xyz,cameraPosition);');
-   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLockD;').replace('#include <premultiplied_alpha_fragment>',`gl_FragColor.a*=1.0-smoothstep(${FERRY_LOCK_FADE[0].toFixed(1)},${FERRY_LOCK_FADE[1].toFixed(1)},vLockD);\n#include <premultiplied_alpha_fragment>`);};if(paceDue())yield;
-  lockMaterial.customProgramCacheKey=()=>'ferry-lock-far';
-  const ferryLock=new T.Mesh(lockGeometry,lockMaterial);ferryLock.name='matchday-ferry-locked';ferryLock.position.set(0,8.8,0);ferryLock.scale.setScalar(1.7);ferry.add(ferryLock);
-  const lockParticleGeometry=new T.BufferGeometry(),lockSeeds=new Float32Array(36);
-  for(let i=0;i<12;i++){if(paceDue())yield;const angle=i*2.399;lockSeeds.set([Math.cos(angle)*2.4,i/12*4,Math.sin(angle)*2.4],i*3);}if(paceDue())yield;
-  lockParticleGeometry.setAttribute('position',new T.BufferAttribute(lockSeeds,3));lockParticleGeometry.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),5);
-  const lockParticleMaterial=new T.ShaderMaterial({transparent:true,depthWrite:false,toneMapped:false,uniforms:{time:{value:0},tint:{value:new T.Color('#65ffab')}},
-    vertexShader:'uniform float time; varying float alpha; void main(){float angle=time*.65+position.y*1.570796;float radius=2.6+.25*sin(position.y*3.0);vec3 p=vec3(cos(angle)*radius,.5+sin(angle+position.y)*1.5,sin(angle)*radius);alpha=.65*(1.0-smoothstep('+FERRY_LOCK_FADE[0].toFixed(1)+','+FERRY_LOCK_FADE[1].toFixed(1)+',distance((modelMatrix*vec4(p,1.0)).xyz,cameraPosition)));vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(130.0/max(1.0,-mv.z),2.5,8.0);}',
-    fragmentShader:'uniform vec3 tint; varying float alpha; void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(tint,alpha*(1.0-smoothstep(.12,.5,r)));}'});materials.push(lockParticleMaterial);if(paceDue())yield;
-  const lockParticles=new T.Points(lockParticleGeometry,lockParticleMaterial);lockParticles.name='ferry-lock-particles';lockParticles.position.copy(ferryLock.position);ferry.add(lockParticles);
-  let ferryTime=0,lockReduced=false;const ferrySwell={heave:0,pitch:0,roll:0};
+  // Owner, Dec 27 2026: the green lock that floated over the ferry, its particles and its tap are gone ("keep the boat, remove the lock").
+  let ferryTime=0;const ferrySwell={heave:0,pitch:0,roll:0};
   // its water ring (foam + lapping ripples round the hull, the ocean shader's slot 0): the hull's plan centre and half sizes
   if(ferryRound)setBoatRing(0,246,199+(FERRY_SHAPE.noseZ+FERRY_SHAPE.transomZ)/2,Math.PI/2,(FERRY_SHAPE.transomZ-FERRY_SHAPE.noseZ)/2,FERRY_SHAPE.hb*.96,1);if(paceDue())yield;
-  lockParticles.onBeforeRender=()=>{lockParticleMaterial.uniforms.time.value=ferryTime;};
-  // Renderer calls this only for a visible marker; no second animation loop or frustum scan.
-  ferryLock.onBeforeRender=()=>{if(lockReduced)return;const angle=ferryTime*.45;if(ferryLock.rotation.y!==angle){ferryLock.rotation.y=angle;ferryLock.updateMatrixWorld(true);}};
   function updateFerry(dt:number,reduced:boolean){
-    lockParticles.visible=!reduced&&ferryLock.visible;lockReduced=reduced;if(reduced&&ferryLock.rotation.y!==0){ferryLock.rotation.y=0;ferryLock.updateMatrix();}
     if(reduced){ferryDeckSurface.height=1.5;ferry.position.set(246,0,199);ferry.rotation.set(0,0,0);return;}
     ferryTime+=Math.min(dt,.05);
     if(ferryRound){// Nov 26 2026: tied at the pier it rocks with the same long swell as the boats at sea (boatSwell.ts), much less;
@@ -840,7 +814,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     ferry.rotation.set(Math.sin(ferryTime*.57)*.012,Math.sin(ferryTime*.32)*.008,Math.sin(ferryTime*.71)*.016);}
     ferryDeckSurface.height=1.5+ferry.position.y;
   }if(paceDue())yield;
-  return {ferry,lockMaterial,updateFerry};};
+  return {ferry,updateFerry};};
   const staticRegion=function*(){
   for(const x of [272,328]){if(paceDue())yield;for(const z of [-270,-250,-229,-207]){if(paceDue())yield;tree(x,z);}}
   // benches3 (Dec 6 2026): the four benches by the house fronts sat across the street from the 9v9 (27 m, houses and the road between):
@@ -1547,7 +1521,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   for(const x of [216,228]){if(paceDue())yield;cylinder(.1,4.4,'#9d805b',x,2.2,190);}
   for(const z of [196,202]){if(paceDue())yield;bench(213,z===202?200:z,'S',z===202?[213,202]:undefined);planter(216,z);}/* benches3: Seo-yeon's bench 2 m back from the Dockside Kick cage (her knees were 0.5-1 m from its net) */
   // Moored passenger ferry, animated by the existing island frame loop.
-  const {ferry,lockMaterial,updateFerry}=yield* ferryBlock();
+  const {ferry,updateFerry}=yield* ferryBlock();
   for(const z of [193,205]){if(paceDue())yield;line(new T.Vector3(237,.7,z),new T.Vector3(242,1,z),.045,'#9d805b');}
   // Keep wide routes from both the beach and the school to the pier.
   // Path to deck (owner, Nov 26 2026: "connect the path to the walking board area"): the 4 m path ended at z 209 beside the boardwalk's
@@ -2336,7 +2310,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   });if(paceDue())yield;
   const canopies=bakedData?[] as ReturnType<typeof canopyCollector.finish>:canopyCollector.finish();if(!bakedData)canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
   yield;
-  return {ar,ferry,lockMaterial,updateFerry,destinations,gardenPlantMaterials,coralCay,cafe,westPark,plazaFlags,stadium,stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth,signalHeads,squareArrival,arcadeDoor,windowSources,windowPaint,lampLens,lampSites,signStates,roofObstacles,bakedData,canopies};};
+  return {ar,ferry,updateFerry,destinations,gardenPlantMaterials,coralCay,cafe,westPark,plazaFlags,stadium,stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth,signalHeads,squareArrival,arcadeDoor,windowSources,windowPaint,lampLens,lampSites,signStates,roofObstacles,bakedData,canopies};};
   type RegionOut=ReturnType<typeof staticRegion> extends Generator<unknown,infer R,unknown>?R:never;
   // Snapshot decision, BEFORE anything is skipped (no side effect yet): the files are in (or their watchdog fired), every picture can
   // be made and every recipe rebuilds with its fingerprint. Any failure here = today's image mode for this load (snap:fallback).
@@ -2382,7 +2356,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     arcadeNeonGlass=(M.role('arcadeNeonGlass')[0]??null) as T.MeshBasicMaterial|null;arcadeNeonGlow=(M.role('arcadeNeonGlow')[0]??null) as T.MeshBasicMaterial|null;
     if(!arcadeNeonGlass||!arcadeNeonGlow)bail('neon');
     // the moored ferry (LIVE: swell, lock marker), today's block as is
-    const {ferry,lockMaterial,updateFerry}=yield* ferryBlock();
+    const {ferry,updateFerry}=yield* ferryBlock();
     const ferrySigns=nightSigns.slice(signs0);
     CAY_ARCH_LANTERNS.length=0;STATION_LANTERNS.length=0;
     // LIVE constructors. For now each runs WHOLE (its static pieces are dropped below; the live parts are placed with the leftovers):
@@ -2401,10 +2375,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     if(train)train.addMoved(h.trainMoved-train.movedProps());tl.push(performance.now());if(paceDue())yield;
     // what the LIVE constructors made that is static (it is in the chunks / leftovers): out of the scene, never batched
     const liveByName=new Map<string,T.Object3D>();
-    const dropped=new Set<T.Object3D>();
-    for(const o of [...town.children]){if(paceDue())yield;if(!before.has(o)&&o!==ferry){o.removeFromParent();if(o.name)liveByName.set(o.name,o);o.traverse(x=>{dropped.add(x);});}}
-    // nothing keeps the dropped pieces alive (elevation's piece list held them: the drape step that reads it is skipped)
-    {const P=elevBuild.pieces as {mesh:T.Object3D}[];let w=0;for(let r=0;r<P.length;r++){if(paceDue())yield;if(!dropped.has(P[r].mesh))P[w++]=P[r];}P.length=w;}
+    for(const o of [...town.children]){if(paceDue())yield;if(!before.has(o)&&o!==ferry){o.removeFromParent();if(o.name)liveByName.set(o.name,o);}}
+    // nothing keeps the dropped pieces alive: elevation's piece list goes whole, as it does after the drape step that is skipped here (Dec 26
+    // 2026: 624 pieces had stayed in it, and 2600 in a set of the dropped ones that lived on in the scope of a kept function; 34 MB of a phone's page)
+    elevBuild.pieces.length=0;
     liveByName.set('plaza-flags',plazaFlags.mesh);snapLive=liveByName;
     // their pictures into the table's materials (placeholders until now)
     const fromLive=(id:string,info:SnapTexInfo):T.Texture|null=>{
@@ -2443,13 +2417,13 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const registerDepth=()=>setDepthStreets({roads,junctions:roadJunctions,crossings:depthCrossings,joins:[{x:CAUSEWAY.roadStart,z:CAUSEWAY.z}],hard:[...surfaceAreas.filter(a=>a.kind!=='garden'&&a.kind!=='grass'),...VENUES.map(v=>({kind:'pitch',x:v.x,z:v.z,w:v.width+6,d:v.length+6}))],
       keep:[...roadJunctions.flatMap(j=>[[-5.3,-5.3],[5.3,5.3]].map(([dx,dz])=>({x:j.x+dx,z:j.z+dz,w:.5,d:.5}))),...obstacles.filter(o=>o.w<4&&o.d<4)]});
     {const d=(i:number)=>Math.round(tl[i+1]-tl[i]);beacon(`snap:region ${Math.round(performance.now()-t0)}ms cafe${d(0)} flags${d(1)} stadium${d(2)} train${d(3)}`);}
-    return {ar:KNOCKOUT_ROOF,ferry,lockMaterial,updateFerry,destinations:[] as RegionOut['destinations'],gardenPlantMaterials,coralCay:{farmDecor:h.farmDecor} as unknown as RegionOut['coralCay'],cafe,
+    return {ar:KNOCKOUT_ROOF,ferry,updateFerry,destinations:[] as RegionOut['destinations'],gardenPlantMaterials,coralCay:{farmDecor:h.farmDecor} as unknown as RegionOut['coralCay'],cafe,
       westPark:h.westPark as unknown as RegionOut['westPark'],plazaFlags,stadium:h.stadium as unknown as RegionOut['stadium'],stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth:null as RegionOut['depth'],
       signalHeads:[] as RegionOut['signalHeads'],squareArrival:{x:0,z:0},arcadeDoor:{x:0,z:0},windowSources,windowPaint,lampLens,lampSites:h.lampSites.slice() as unknown as RegionOut['lampSites'],signStates,
       roofObstacles:[] as RegionOut['roofObstacles'],bakedData:prebuiltWorldData(),canopies:[] as RegionOut['canopies']} as RegionOut;
   };
   const glow0=COMIC_GLOW_SPOTS.length;let regionGlow:typeof COMIC_GLOW_SPOTS|null=null;
-  const {ar,ferry,lockMaterial,updateFerry,destinations,gardenPlantMaterials,coralCay,cafe,westPark,plazaFlags,stadium,stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth,signalHeads,squareArrival,arcadeDoor,windowSources,windowPaint,lampLens,lampSites,signStates,roofObstacles,bakedData,canopies}=snapIn?yield* snapRegion(snapIn):yield* staticRegion();
+  const {ar,ferry,updateFerry,destinations,gardenPlantMaterials,coralCay,cafe,westPark,plazaFlags,stadium,stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth,signalHeads,squareArrival,arcadeDoor,windowSources,windowPaint,lampLens,lampSites,signStates,roofObstacles,bakedData,canopies}=snapIn?yield* snapRegion(snapIn):yield* staticRegion();
   // night-glow (Dec 6 2026, kick audit 2: on the default pre-built path 0 of 53 comic dress lamps glowed at night, 26 spots vs 170 on the
   // device path): the static builders the snapshot skips register their comic glow spots (comicProps.glowSpot) while they run. The bake
   // records the region's spots (handles.glowSpots, from nightRoot.userData.regionGlowSpots below); snapshot mode puts them back here, in
@@ -2969,7 +2943,7 @@ diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'n
   const updateCoralCay=(dt:number,reduced:boolean,camera:T.Camera,player:{x:number;z:number})=>{if(s2F1Step()){if(!westShown){westShown=true;applyCayVisibility();}return;}train?.update(camera);sharks.update(dt,reduced,camera,player);mantas.update(dt,reduced,sharks.frustum,player);whaleShark.update(dt,reduced,sharks.frustum,player);const show=sharks.frustum.intersectsBox(cayRegion),isle=sharks.frustum.intersectsBox(isleRegion),west=sharks.frustum.intersectsBox(westRegion);if(show!==cayShown||isle!==isleShown||west!==westShown){cayShown=show;isleShown=isle;westShown=west;applyCayVisibility();}
     if(trimBore){const deep=train!.boreDepth>BORE_HIDE.depth;if(deep!==boreHide){boreHide=deep;for(const m of boreHidden)if(!cayChunks.has(m)&&!isleChunks.has(m)&&!westChunks.has(m))m.visible=sceneryShown&&!deep;applyCayVisibility();}}};
   const noTrainFrame:TrainFrameResult={nudgeX:0,nudgeZ:0,walkInTrain:-1,walkInCar:-1,walkInDoor:-1,note:null,say:null,sayTrain:-1,cabX:0,cabY:0,cabZ:0,knock:null,knockX:0,knockZ:0,dirX:0,dirZ:0,knockV:0,knockTrain:-1};
-  wBeacon('w:return');const townOut={train,trainRun,updateTrains:(f:TrainFrame)=>trainRun?trainRun.update(f):noTrainFrame,signalHeads,sharks,mantas,railAudit,cafe,whaleShark,farmDecor,updateSharks:updateCoralCay,updateLighthouse:lighthouseBeam.update,cayChunkCount:cayChunks.size,westChunkCount:westChunks.size,westPark,plazaFlags,stadium,stadiumRoofs,stadiumLights,stadiumGateSign,get westShown(){return westShown;},get cayShown(){return cayShown;},ferry,ferryBounds:new T.Box3(new T.Vector3(241.5,-.4,190),new T.Vector3(250.5,5.1,208)),ferryLockBounds:new T.Box3(new T.Vector3(243,6.8,196),new T.Vector3(249,12.4,202)),setFerryLockHovered:(hovered:boolean)=>{lockMaterial.opacity=hovered?1:.48;},setVisible:(visible:boolean)=>{sceneryShown=visible;for(const root of sceneryRoots)root.visible=visible&&boreOk(root)&&(!cayChunks.has(root as T.Mesh)||cayShown)&&(!isleChunks.has(root as T.Mesh)||isleShown)&&(!westChunks.has(root as T.Mesh)||westShown);},dynamicScenery:town,umbrellaReaction,propSpecs,gashaponStatic,arenaBounds:new T.Box3(new T.Vector3(ar.x-ar.w/2,0,ar.z-ar.d/2),new T.Vector3(ar.x+ar.w/2,ar.height+5,ar.z+ar.d/2)),updateFerry,museumBounds:new T.Box3(new T.Vector3(152.7,0,176.2),new T.Vector3(183.3,MUSEUM_ACCENT.h+.2,185.5+MUSEUM_CANOPY.depth+.1)),museumWingBounds:new T.Box3(new T.Vector3(MUSEUM_WING.x-MUSEUM_WING.w/2-.3,0,MUSEUM_WING.z-MUSEUM_WING.d/2-.3),new T.Vector3(MUSEUM_WING.x+MUSEUM_WING.w/2,8,MUSEUM_WING.z+MUSEUM_WING.d/2+.3)),walkSurfaces,canopies,landingExclusions,updateWater:(dt:number,still:boolean)=>{stepWaterTime(dt,still);stepIslandWind(dt,still);stepClothWind(dt,still);},updateTrafficSignals:(mode:string)=>{const night=mode==='night',dusk=duskLights(mode);/* owner Dec 9 2026: artificial lights are night-only; Sunset = Day for them unless &sunsetlights=1 (sunsetLights.ts) */const glow=night?1.3:dusk?.26:0;const windowColor=night?'#ffc176':'#ffd294';windowPaint.emissive.set(windowColor);windowPaint.emissiveIntensity=glow;setWaterNight(mode);windowSources.forEach((material,i)=>{material.emissive.set(night?NIGHT_WINDOW_TONES[i%NIGHT_WINDOW_TONES.length]:windowColor);material.emissiveIntensity=glow;});lampLens.emissive.set(night?'#ffbd6a':'#ffd294');lampLens.emissiveIntensity=night?2.7:dusk?.6:0;for(const state of signStates)state.material.emissiveIntensity=Math.max(state.intensity,night?((state.material.userData.nightGlow as number|undefined)??.75)*1.2:dusk?.16:0);for(const material of gardenPlantMaterials.values())material.emissiveIntensity=night?.09:0;nightPools.visible=night;{const duskLanterns=dusk&&comicLookOn();lanternPools.visible=night||duskLanterns;lanternGlowMaterial.opacity=night?.8:.8*DUSK_LIT;LANTERN_DUSK.value=duskLanterns?DUSK_LIT:0;}{const cd=comicOn()&&dusk;COMIC_DUSK.value=cd?.9:0;duskGlows.visible=comicOn()&&(night||dusk)&&duskGlows.children.length>0;duskGlowMaterial.opacity=night?.8:.5;}arcadeNeonMode=lightMode(mode);arcadeNeonHaloBase=night?1:dusk?.9:.8;applyArcadeNeon(false);},coachesBounds:new T.Box3(new T.Vector3(149.7,0,-49.3),new T.Vector3(172.3,11,-36.4)),arcadeBounds:new T.Box3(new T.Vector3(95.7,0,-65.3),new T.Vector3(110.3,9.45,-52.3)),storeBounds:new T.Box3(new T.Vector3(77.7,0,-65.3),new T.Vector3(92.3,10.5,-52.4)),storeDoor:{x:85,z:-50},walls:[...buildings.map(b=>({...b,top:b.height,floor:0})),...roofObstacles,{x:156,z:-29.5,w:26,d:.35,top:2.4,floor:0}],obstacles,roofObstacles,oceanMat,islandShore,squareArrival,arcadeDoor,buildings,roads,roadJunctions,assets,surfaceAreas,destinations,// The roof neon is static (heat): kept as a no-op so callers need no change.
+  wBeacon('w:return');const townOut={train,trainRun,updateTrains:(f:TrainFrame)=>trainRun?trainRun.update(f):noTrainFrame,signalHeads,sharks,mantas,railAudit,cafe,whaleShark,farmDecor,updateSharks:updateCoralCay,updateLighthouse:lighthouseBeam.update,cayChunkCount:cayChunks.size,westChunkCount:westChunks.size,westPark,plazaFlags,stadium,stadiumRoofs,stadiumLights,stadiumGateSign,get westShown(){return westShown;},get cayShown(){return cayShown;},ferry,ferryBounds:new T.Box3(new T.Vector3(241.5,-.4,190),new T.Vector3(250.5,5.1,208)),setVisible:(visible:boolean)=>{sceneryShown=visible;for(const root of sceneryRoots)root.visible=visible&&boreOk(root)&&(!cayChunks.has(root as T.Mesh)||cayShown)&&(!isleChunks.has(root as T.Mesh)||isleShown)&&(!westChunks.has(root as T.Mesh)||westShown);},dynamicScenery:town,umbrellaReaction,propSpecs,gashaponStatic,arenaBounds:new T.Box3(new T.Vector3(ar.x-ar.w/2,0,ar.z-ar.d/2),new T.Vector3(ar.x+ar.w/2,ar.height+5,ar.z+ar.d/2)),updateFerry,museumBounds:new T.Box3(new T.Vector3(152.7,0,176.2),new T.Vector3(183.3,MUSEUM_ACCENT.h+.2,185.5+MUSEUM_CANOPY.depth+.1)),museumWingBounds:new T.Box3(new T.Vector3(MUSEUM_WING.x-MUSEUM_WING.w/2-.3,0,MUSEUM_WING.z-MUSEUM_WING.d/2-.3),new T.Vector3(MUSEUM_WING.x+MUSEUM_WING.w/2,8,MUSEUM_WING.z+MUSEUM_WING.d/2+.3)),walkSurfaces,canopies,landingExclusions,updateWater:(dt:number,still:boolean)=>{stepWaterTime(dt,still);stepIslandWind(dt,still);stepClothWind(dt,still);},updateTrafficSignals:(mode:string)=>{const night=mode==='night',dusk=duskLights(mode);/* owner Dec 9 2026: artificial lights are night-only; Sunset = Day for them unless &sunsetlights=1 (sunsetLights.ts) */const glow=night?1.3:dusk?.26:0;const windowColor=night?'#ffc176':'#ffd294';windowPaint.emissive.set(windowColor);windowPaint.emissiveIntensity=glow;setWaterNight(mode);windowSources.forEach((material,i)=>{material.emissive.set(night?NIGHT_WINDOW_TONES[i%NIGHT_WINDOW_TONES.length]:windowColor);material.emissiveIntensity=glow;});lampLens.emissive.set(night?'#ffbd6a':'#ffd294');lampLens.emissiveIntensity=night?2.7:dusk?.6:0;for(const state of signStates)state.material.emissiveIntensity=Math.max(state.intensity,night?((state.material.userData.nightGlow as number|undefined)??.75)*1.2:dusk?.16:0);for(const material of gardenPlantMaterials.values())material.emissiveIntensity=night?.09:0;nightPools.visible=night;{const duskLanterns=dusk&&comicLookOn();lanternPools.visible=night||duskLanterns;lanternGlowMaterial.opacity=night?.8:.8*DUSK_LIT;LANTERN_DUSK.value=duskLanterns?DUSK_LIT:0;}{const cd=comicOn()&&dusk;COMIC_DUSK.value=cd?.9:0;duskGlows.visible=comicOn()&&(night||dusk)&&duskGlows.children.length>0;duskGlowMaterial.opacity=night?.8:.5;}arcadeNeonMode=lightMode(mode);arcadeNeonHaloBase=night?1:dusk?.9:.8;applyArcadeNeon(false);},coachesBounds:new T.Box3(new T.Vector3(149.7,0,-49.3),new T.Vector3(172.3,11,-36.4)),arcadeBounds:new T.Box3(new T.Vector3(95.7,0,-65.3),new T.Vector3(110.3,9.45,-52.3)),storeBounds:new T.Box3(new T.Vector3(77.7,0,-65.3),new T.Vector3(92.3,10.5,-52.4)),storeDoor:{x:85,z:-50},walls:[...buildings.map(b=>({...b,top:b.height,floor:0})),...roofObstacles,{x:156,z:-29.5,w:26,d:.35,top:2.4,floor:0}],obstacles,roofObstacles,oceanMat,islandShore,squareArrival,arcadeDoor,buildings,roads,roadJunctions,assets,surfaceAreas,destinations,// The roof neon is static (heat): kept as a no-op so callers need no change.
     updateArcade:(now:number,steady:boolean,camera:T.Camera)=>{
       if(!arcadeFlicker.due(now))return;
       let on=!steady&&!!arcadeNeonTubes;

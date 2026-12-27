@@ -9,7 +9,7 @@ import {gearOutfit,readIslandGear} from '../shop/islandGear';
 import {BEAN_PRESETS,DEFAULT_CUSTOMIZATION,beanLookFor,playerOutfit,sanitizeCustomization,type CharacterCustomization} from '../town/customization';
 import type {BeanExpression} from '../graphics/beanLook';
 import type {Sea} from './waveShape';
-import {floatOn,onOpenSea,seaHeight} from './rideFloat';
+import {createLensFloat,floatOn,onOpenSea} from './rideFloat';
 import {createUnder} from './rideUnder';
 import {createSurfWorld,type SurfOptions,type SurfWorld} from './surfWorld';
 import {WRAP,sunPaths,waveParts} from './surfWave';
@@ -36,7 +36,7 @@ const VIEW_KEY='futbol-island-surf-view';
 /** The light on everybody who surfs, by the time of day: sky, water from below, its strength, sun or moon, its strength, where it stands. */
 const FIGURES:Record<string,readonly [string,string,number,string,number,readonly [number,number,number]]>={day:['#f4fbff','#4fa7ad',2.1,'#fff1d2',2.3,[6,9,5]],sunset:['#ffe4da','#8a86b4',2.05,'#ffc48c',2.3,[8,6.5,2]],night:['#c4d2ff','#4a6aa8',1.8,'#dbe6ff',1.75,[6,9,-3]]};
 export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
- const world:SurfWorld=createSurfWorld(canvas,{...o.world,spare:()=>duck.spare()/* DUCK hook */}),coach=createCoach(),now={} as Sea,/** The sea as it is about to be drawn: the ride has moved on, world.sea is still the last picture's. */sea=()=>now,cam=createRideCamera((x,z,S)=>onOpenSea(S)?seaHeight(x,z,S,now)*.7:0),input:RideInput={x:0,y:0,hold:false,touch:false};
+ const world:SurfWorld=createSurfWorld(canvas,{...o.world,spare:()=>duck.spare()/* DUCK hook */}),coach=createCoach(),now={} as Sea,/** The sea as it is about to be drawn: the ride has moved on, world.sea is still the last picture's. */sea=()=>now,afloat=createLensFloat(),cam=createRideCamera((x,z,S)=>afloat.at(x,z,S,now)),input:RideInput={x:0,y:0,hold:false,touch:false};
  const rig=createPlayer('surfer','home'),look={...ownLook(),...o.seedLook} as CharacterCustomization;rig.setAppearance(look);/* out of The Point: the shirt and boots worn on the island, and no number, as the island draws your back */const outfit=o.live?{...gearOutfit(playerOutfit(look),readIslandGear()),number:null}:{...playerOutfit(look),number:10};rig.setBeanLook(beanLookFor(look),outfit);
  rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;}});
  /* the player's own backpack, as on the island: closed, in the kit's colours */const pack=wearBackpack(rig.root,outfit);
@@ -70,7 +70,7 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
    if(big){const go=(a:number,b:number)=>a+Math.max(-.5*real,Math.min(.5*real,b-a)),H=spec.H;deep.x=deep.x?go(deep.x,Math.max(1.4,.8*H)):Math.max(1.4,.8*H);deep.y=go(deep.y||.25*H,Math.min(1.8,Math.max(.5,.25*H)));big.x=deep.x;big.y=deep.y;big.z=deep.z;}}/* the floor of the sea sinks and rises slowly, it does not jump with the wave */
   world.time=S.waveTime;const calm=!!still?.matches;
   Object.assign(now,world.sea);now.clock=S.time%3600;now.run=((S.seaX%WRAP)+WRAP)%WRAP;if(onOpenSea(S))floatOn(S,S,now);for(const m of sim.mates.all)if(m.seen>0&&m.pos.y===0&&(m.phase==='sit'||m.phase==='paddle'))floatOn(m,S,now);
-  cam.setView(shot.view(camera,S)/* SHOT hook */);cam.update(S,dt*slow,world.camera.aspect,calm);
+  afloat.step(S,dt*slow);cam.setView(shot.view(camera,S)/* SHOT hook */);cam.update(S,dt*slow,world.camera.aspect,calm);
   duck.move(cam.view,S,dt*slow,world.camera.aspect,calm);duck.sink(cam.view,S,world.camera.aspect<.8);// DUCK hook
   if(shot.look(S,cam.view.inside,real,!calm&&duck.canPass))duck.arrive(S);shot.update(cam.view,S,real,dt*slow,world.camera.aspect);duck.pass(shot);// SHOT hook
   ringUp+=((S.phase==='sit'?.5:.2)-ringUp)*(1-Math.exp(-dt*3.2));const c=cam.view;world.camera.position.set(c.x,c.y,c.z);world.camera.up.set(0,1,0);world.camera.lookAt(target.set(c.lx,c.ly,c.lz));if(c.roll)world.camera.rotateZ(c.roll);if(Math.abs(world.camera.fov-c.fov)>.01){world.camera.fov=c.fov;world.camera.updateProjectionMatrix();}
@@ -97,6 +97,8 @@ export function createRideHost(canvas:HTMLCanvasElement,o:RideHostOptions={}){
   onDraw(f:()=>void){frames.add(f);return()=>{frames.delete(f);};},
   /** A tap skips what only needs watching. */
   skip(){sim.skip();shot.skip();/* SHOT hook */},
+  /** The words on the screen: seconds left, whether they ask for something at once, whether they came this very moment, a little longer, and away with them. */
+  get wordsLeft(){return coach.left;},get wordsUrgent(){return coach.urgent;},get wordsFresh(){return coach.fresh;},wordsStay(s:number){coach.stay(s);},hush(){coach.hush();},
   /** For films: a fall, now, for this reason. */
   wipe:sim.fall,
   /** The camera button: the next of the four views, kept for the next visit. In the tunnel the lens gets there in slow motion, through the wall of the wave (true); pressed again meanwhile, that is over. */
