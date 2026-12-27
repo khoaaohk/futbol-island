@@ -58,7 +58,7 @@ export function createWaterline(renderer:T.WebGLRenderer,plain:(s:T.Object3D,c:T
   /** What is on the canvas now, kept to lay over or to look through. */
   copy(){const gl=renderer.getContext(),W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;if(!shot||shot.image.width!==W||shot.image.height!==H){shot?.dispose();shot=new T.FramebufferTexture(W,H);shot.minFilter=shot.magFilter=T.LinearFilter;}u.s.value=shot;renderer.setRenderTarget(null);renderer.copyFramebufferToTexture(shot,zero);},
   /** The colour of the light just under the top of the water, and of the water itself. */
-  tint(light:{x:number;y:number;z:number},deep:{x:number;y:number;z:number}){u.c.value.setRGB(light.x*.55+.36,light.y*.55+.36,light.z*.55+.36).convertLinearToSRGB();u.d.value.setRGB(deep.x*.55,deep.y*.55,deep.z*.55).convertLinearToSRGB();},
+  tint(light:{x:number;y:number;z:number},deep:{x:number;y:number;z:number}){const w=.36*Math.min(1,.26+2.4*(.21*light.x+.72*light.y+.07*light.z))/* froth is only as white as its hour: at night it glared */;u.c.value.setRGB(light.x*.55+w,light.y*.55+w,light.z*.55+w).convertLinearToSRGB();u.d.value.setRGB(deep.x*.55,deep.y*.55,deep.z*.55).convertLinearToSRGB();},
   /** The kept picture of the sea over the island's, below the line; `clear` = how far one sees through the top, `fade` >= 0: less motion, one picture over the other. `age` = s since the line came: its bubbles (< 0: none). */
   line(g:Pane,clear:number,time:number,rough:number,fade=-1,age=-1){stand(g);u.w.value.set(g.y,clear,DIP.glass,rough);u.t.value=time;u.m.value=fade>=0?1:0;u.k.value=fade;quad.visible=true;if(age>=0&&age<LASTS.bubbles)row(0,age,g,1);else beads.visible=false;draw();},
   /** Under water: the bubbles you took down. */
