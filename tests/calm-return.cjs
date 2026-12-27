@@ -5,9 +5,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),ts=req('typescript'),T=req('three'),read=f=>fs.readFileSync(path.join(base,f),'utf8');
 /** a fresh copy of the modules, `stubs` by path from the root */
+const js=new Map(),text=f=>{if(!js.has(f))js.set(f,ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText);return js.get(f);};
 const loader=(stubs,asked=[])=>{const seen=new Map();const load=f=>{asked.push(f);if(f in stubs)return stubs[f];if(seen.has(f))return seen.get(f).exports;const m={exports:{}};seen.set(f,m);
  const at=id=>{const b=id.startsWith('@/')?id.slice(2):path.join(path.dirname(f),id);for(const e of ['.ts','.tsx','/index.ts'])if(b+e in stubs||fs.existsSync(path.join(base,b+e)))return b+e;throw new Error('no '+id+' from '+f);};
- new Function('exports','module','require',ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(m.exports,m,id=>/^[.@]\/|^\.\./.test(id)?load(at(id)):req(id));return m.exports;};return load;};
+ new Function('exports','module','require',text(f))(m.exports,m,id=>/^[.@]\/|^\.\./.test(id)?load(at(id)):req(id));return m.exports;};return load;};
 let n=0;const ok=async(name,f)=>{await f();n++;console.log('ok   '+name);};const soon=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r));};
 /** the island's sea with a real conductor on a clock of its own; the painters write down what they do */
 function page(parts){let now=0;const timers=[],log=[],asked=[],C=loader({'lib/lagSwitches.ts':{lagOn:()=>true}})('lib/conductor.ts');
@@ -48,7 +49,7 @@ await ok('whatever the pictures do behind the card, the sea is drawn before it g
   const draw=()=>{last=p.now;if(lifted>=0)return;p.c.card(0,p.H.busy()?p.C.CARD_SEA_MS:undefined);if((whole||p.now-hold>1500)&&(settle??=D.createSettle(D.settleMax('',p.now-hold),()=>p.now,null,null,late))(false,p.H.busy(),whole)){lifted=p.now;by='rule';return;}
    whole=true;for(const m of group.children){if(!m.visible)continue;wanted[m.name]??=p.now;if(p.now-wanted[m.name]>=link)seen[m.name]??=p.now;else whole=false;}};
   const raf=()=>{const b=beat(k++);if(b<Infinity)p.at(()=>{draw();if(lifted<0)raf();},b);};raf();D.watchCard({held:()=>lifted<0,hidden:()=>false,last:()=>last,draw:()=>{hand++;draw();},lift:()=>{lifted=p.now;by='watch';}},5000,true,p.at);
-  while(lifted<0&&p.now<90000)await p.run(20);p.c.reset();await soon();return {lifted:lifted-hold,swell:seen.swell-hold,waves:seen.waves-hold,hand,by,made:p.made().length};};
+  while(lifted<0&&p.now<90000)await p.run(250);p.c.reset();await soon();return {lifted:lifted-hold,swell:seen.swell-hold,waves:seen.waves-hold,hand,by,made:p.made().length};};
  const cases={'16 ms':{beat:()=>16},'60 ms':{beat:()=>60},'no pictures at all':{beat:()=>Infinity},'each takes 1.5 s':{beat:()=>1500},'one stands still for 4.5 s':{beat:i=>i===1?4500:60},'one stands still for 7 s':{beat:i=>i===2?7000:30},'none after the third':{beat:i=>i<3?16:Infinity},'none for 9 s, then all':{beat:i=>i?16:9000}};
  for(const [name,c] of Object.entries(cases))for(const link of [0,80,1700])for(const title of [0,4000]){const r=await start({...c,link,title}),say=`${name}, its last program after ${link} ms, title ${title} ms: ${JSON.stringify(r)}`;assert.ok(r.swell<=r.lifted&&r.waves<=r.lifted,'the card went without the sea: '+say);assert.equal(r.by,'rule',say);
   const drawn=Math.max(r.swell,r.waves);assert.ok(r.lifted-drawn<=(/1.5 s/.test(name)?3*1500:/pictures at all|none/.test(name)?1600:700),'and soon after it: '+say);if(name==='no pictures at all')assert.ok(r.hand>0&&r.lifted<=5000+link+2600,say);if(name==='16 ms'&&title)assert.ok(r.lifted<=2100+link,say);}
