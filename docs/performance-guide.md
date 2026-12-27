@@ -8191,13 +8191,16 @@ Owner: "we need to take a look at sea creatures from above, it still looks like 
 - **Whales come and go** over 2.5 s (`uCr.y`); every animal goes into the haze with the distance (whales 170 to 235 m, schools 150 to 205 m, small ones 120 to 155 m). The humpback cruises .6 m lower between its breaths and comes up for each.
 - **A body must be darker than the water round it by day and at sunset** (at night lighter): with skin of the sea's own brightness a whale shark 50 m off was a net of dots without a body. The other kinds are dimmed as a whole (x .64 under water); the whale shark only between its dots.
   The dots' rule on a manta or a humpback turned them into flat black shapes from close up.
+- **Where the sea cuts a back there must be a line, from afar too.** The whale shark, up for eight seconds of its round, lay on the sea when seen from the jetpack (45 m): .36 m of dry back, a foam band a hand wide that a small picture averages away, and laid round an oval
+  while the body is squarer (the foam was inside it). Now .16 m at most, the band knows the body's squareness (`aSkin.w`), foam on the skin itself along the line, wider with distance; not over a flat head that is just coming up.
+- **Dry skin is drawn 12 cm nearer, like everything under water** (`seaVert`). Before, the inside of the mouth (under the line, moved forward) was drawn over the dry skin above it: a dark hole in the head, in the released game too.
 - **Cost, measured on a Mac's graphics chip** (`_recovery-nov20/above/gl/gputime.py`, the game's sea and animals alone, 11.9 million points a picture; of the same family as an iPhone's, several times as fast): from the jetpack with two whales and a shark in the
   picture 6.1 -> 7.2 ms (+ 18 %; the sea alone 6.1). A whale that fills the picture beside a swimmer 6.9 -> 12.4 ms (+ 78 %; the plain sea 7.8): the sea under a solid animal was left out by the chip, under a see-through one it is worked out too. Roughly 2 to 3 ms on an
   iPhone XS for those seconds: worked out from this, not measured on a phone.
   Tried and not kept: near whales solid, with the water's colour worked out by the whale (a quarter cheaper, but the sun's glints and the foam no longer pass over the body); only what stands out of the water solid (saves nothing). Kept: what lies flat on the water
   (the band round a whale is as wide as the whale) goes before the sums of the sea's surface, and dry skin skips them: 13.5 -> 12.4 ms.
 - **The blending belongs to three's key for a program.** Set it before the program is made (`seaBlend` as soon as the kit is there), never in `onBeforeCompile`: the program of the turtles, fish and jellies was kept under the old key, and the next change of the lights would have made it a second time in play.
-- **Bytes:** + 35 in the first download, + 3.9 KB in the kit (it loads later), + .06 KB in the sea's own later piece. Notes inside shader text are shipped to every player: write them as `${''/* note */}`, the build drops them.
+- **Bytes:** + 35 in the first download, + 4.1 KB in the kit (it loads later), + .06 KB in the sea's own later piece. Notes inside shader text are shipped to every player: write them as `${''/* note */}`, the build drops them.
 - **Tools:** `scripts/surf/above-lab.ts` (the animals in the game's own sea; run without a browser by `_recovery-nov20/above/gl`).
 
 ## Detailed animals for the underwater world (Dec 24 2026, branch `creatures-2`, not placed anywhere yet, not deployed, no phone test)
