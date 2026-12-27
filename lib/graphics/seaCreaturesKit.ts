@@ -345,7 +345,7 @@ function surfaceOver(bend=1):string{
  const m=SEA_SURF.m,back=(k:number)=>{const a=m!.SEA_LAYERS[k][1]*Math.PI/180,x=Math.sin(a).toFixed(5),z=Math.cos(a).toFixed(5);return `mat2(${z},-(${x}),${x},${z})`;};
  return `float under=step(cameraPosition.y,VEIL_SEA),dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition),inw=smoothstep(0.,.22,dw),hC=max(cameraPosition.y-VEIL_SEA,.01),face=0.,el=1.,shade=0.,gleam=0.,fr=0.,cap=0.;
 vec3 V=(cameraPosition-vVeilW)/l;vec2 p=cameraPosition.xz+(vVeilW.xz-cameraPosition.xz)*hC/(hC+dw),pX=dFdx(p),pY=dFdy(p),o=vec2(0.);
-${m?.SEA_LAYERS&&m.swellVert&&m.SEA_SURF_UNIFORMS.uSfSea?`${''/* dry skin needs none of it */}if(dw>0.){float t=uVeilTime,px=max(length(pX),length(pY));vec4 vSeaA;${m.swellVert()}
+${m?.SEA_LAYERS&&m.SEA_SURF_UNIFORMS.uSfSea?`${''/* dry skin needs none of it */}if(dw>0.){float t=uVeilTime,px=max(length(pX),length(pY));vec4 vSeaA;${m.swellVert()}
 float wp=sin(p.x*.024+1.6*sin(p.y*.019-p.x*.008)+t*.015),far=clamp(vSeaK.x*.009-2.07,0.,1.),keep=(.51+.49*smoothstep(-.75,.75,wp))*min(.72+.024*vSeaK.x,1.)*(.42+.58*far);
 bool wade=px<.038&&vSeaK.x>10.&&cameraPosition.y<9.;${''/* low by the water the sea has ripples in place of its small layer and its whitecaps */}
 vec4 a=texture2D(uSfSea,vSeaA.xy+vec2(.05+wp*.05,.03)),b2=mix(vec4(.5,.5,.4,0.),texture2D(uSfSea,vSeaA.zw+vec2(.37+wp*.04,.045)),wade?0.:clamp(1.3-px*.9,0.,1.)*clamp(vSeaK.x*.125-1.6,0.,1.));
