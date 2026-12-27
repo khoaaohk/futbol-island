@@ -12,6 +12,9 @@
 .step,.end{display:grid;gap:10px;min-height:236px;align-content:start}
 @media(min-width:560px){.step,.end{min-height:164px}}
 .panel p{margin:0}
+/* the page's own link look (site.module.css) */
+.end a{color:var(--ink,#14221d);font-weight:600;text-decoration:underline;text-decoration-color:var(--gold,#e6b84f);text-decoration-thickness:2px;text-underline-offset:.2em}
+@media(hover:hover){.end a:hover{text-decoration-color:var(--ink,#14221d)}}
 .count{font-size:var(--t-cap,15px);font-weight:700;color:var(--ink-soft,#5b675f)}
 .panel .q{margin:0;font-size:22px;line-height:1.25;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
 .choices{display:grid;gap:10px}

@@ -11,7 +11,8 @@
 .keyOpts [data-right]{color:var(--ink,#14221d)}
 .keyList p{margin:0;line-height:1.5}
 .lessonKey{margin-top:20px}/* a lesson page's answer key, under its quiz (components/site/lessons/LessonQuiz.tsx) */
-/* Dec 27 2026: the mixed quiz's questions and answers in the open, by round (components/site/quiz/KidsQuiz.tsx) */
+/* Dec 27 2026: the mixed quiz under the h1, and its questions and answers in the open, by round (components/site/quiz/KidsQuiz.tsx) */
+.first{margin:22px 0 28px}
 .round{max-width:var(--col,736px);margin-top:22px}
 .readList{display:grid;gap:14px;margin:0;padding-left:34px;line-height:1.5}
 .readList b{display:block}

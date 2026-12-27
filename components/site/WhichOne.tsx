@@ -24,7 +24,7 @@ export default function WhichOne({pick}:{pick:NonNullable<Comparison['pick']>}){
    <g className={s.you} data-lean={lean}><circle r="3.3" fill="#f7cb69" stroke="#8a6a1f" strokeWidth=".6"/><text className={s.youWord} y="1.2">You</text></g>
   </svg>
   {done?<div className={s.end} role="status">
-    <h3 className={s.q}>{end.name}</h3><p>{end.say} <a href={end.link.path}>{end.link.name}</a></p>
+    <h3 className={s.q}>{end.name}</h3><p>{end.say}</p><p><a href={end.link.path}>{end.link.name}</a></p>
     <button type="button" className={s.again} onClick={()=>setAns([])}>Play again</button></div>
    :<div className={s.step} aria-live="polite"><p className={s.count}>Question {i+1} of {n}</p><h3 className={s.q}>{q.q}</h3>
     <div className={s.choices}>{(['a','b'] as const).map(k=><button key={k} type="button" className={s.choice} onClick={()=>setAns(v=>v.length<n?[...v,k]:v)}>{q[k]}</button>)}</div></div>}

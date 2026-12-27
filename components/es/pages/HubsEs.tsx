@@ -35,7 +35,7 @@ import type {EsRoute} from '../routes';
 import styles from '@/app/(site)/site.module.css';
 import HubQuizLinks,{HUB_QUIZ_ID} from '@/components/site/quiz/HubQuizLinks';
 import {HUB_QUIZ_WORDS,HUB_QUIZZES} from '@/lib/site/quizzes';
-import KidsQuiz,{KIDS_QUIZ_WORDS} from '@/components/site/quiz/KidsQuiz';
+import KidsQuizAnswers,{KidsQuizPlay,KIDS_QUIZ_WORDS} from '@/components/site/quiz/KidsQuiz';
 /**
  * Spanish round D (Nov 16 2026): the five lesson hubs (components/site/LessonHub.tsx), the three size charts
  * (app/(site)/learn/ChartView.tsx) and the parents' guide (app/(site)/safe-football-game-for-kids), same sections, markup and
@@ -72,26 +72,28 @@ function MoreToLearnEs({except}:{except?:string}){
 }
 
 // ---- lesson hubs ------------------------------------------------------------------------------------------------------------------
-function LessonHubEs({hub,children,extra=[]}:{hub:EsHub;children?:React.ReactNode;extra?:readonly RailItem[]}){
+function LessonHubEs({hub,children,extra=[],first}:{hub:EsHub;children?:React.ReactNode;extra?:readonly RailItem[];/** as English: the quiz right under the h1, then the clip after the page's own sections */first?:React.ReactNode}){
  const crumbs=hubCrumbsEs(hub),items=hub.groups.flatMap(g=>g.lessons);
  /* the side nav, as English (components/site/LessonHub.tsx): Back to the Biblioteca, Resumen, the page's own section, each group, Preguntas, Más para aprender */
- const rail=hubRail(`${hub.crumb} en esta página`,[{items:[...(guideVideo(hub.enPath)&&hub.video?[sec(`clip-${guideVideo(hub.enPath)!.key}`,'Míralo en el juego')]:[]),...extra,...(HUB_QUIZZES[hub.enPath.replace(/^\/learn\//,'')]?[sec(HUB_QUIZ_ID,HUB_QUIZ_WORDS.es.rail)]:[]),...hub.groups.map((g,i)=>sec(`g-${i}`,hubGroupLabel(g.title))),sec('faq','Preguntas'),sec('more','Más para aprender')]}],true);
+ const clip=guideVideo(hub.enPath)&&hub.video?<GuideVideoEs enPath={hub.enPath} words={hub.video}/>:null,clipRail=clip?[sec(`clip-${guideVideo(hub.enPath)!.key}`,'Míralo en el juego')]:[];
+ const rail=hubRail(`${hub.crumb} en esta página`,[{items:[...(first?[...extra,...clipRail]:[...clipRail,...extra]),...(HUB_QUIZZES[hub.enPath.replace(/^\/learn\//,'')]?[sec(HUB_QUIZ_ID,HUB_QUIZ_WORDS.es.rail)]:[]),...hub.groups.map((g,i)=>sec(`g-${i}`,hubGroupLabel(g.title))),sec('faq','Preguntas'),sec('more','Más para aprender')]}],true);
  return <>
   <RailNav rail={rail} current="#top"/>
   <JsonLd data={breadcrumbLd(crumbs)}/>
   <JsonLd data={esLd(collectionLd({name:hub.h1,path:hub.path,description:hub.description,published:SITE_UPDATED.hubs,modified:SITE_UPDATED.hubs,
    items:items.map(l=>({name:`${l.title} (${l.formatLabel})`,path:l.esPath}))}))}/>
   <JsonLd data={faqLd(hub.faq)}/>
-  <Hero video={guideVideo(hub.enPath)&&hub.video?<GuideVideoEs enPath={hub.enPath} words={hub.video}/>:null}>{/* batch 3, as English (components/site/LessonHub.tsx) */}
+  <Hero video={first?null:clip}>{/* batch 3, as English (components/site/LessonHub.tsx) */}
   <header className={`${styles.intro} ${rtEs.target}`} id="top">
    <EsBreadcrumbs crumbs={crumbs}/>
    <h1 className={styles.title}>{hub.h1}</h1>
+   {first}
    <p className={styles.lead} data-answer="">{hub.lead}</p>
    <p className={styles.caption}>{SAFE_TRUST_LINE_ES} <a href={ES_SAFE_GUIDE.path}>Lee la guía para padres</a>.</p>
    <a className={styles.cta} href={PLAY_PATH}>{ES_UI.playIsland}</a>
   </header>
   </Hero>
-  {children}<HubQuizLinks slug={hub.enPath.replace(/^\/learn\//,'')} lang="es"/>{/* SEO batch E */}
+  {children}{first&&clip}<HubQuizLinks slug={hub.enPath.replace(/^\/learn\//,'')} lang="es"/>{/* SEO batch E */}
   {hub.groups.map((g,i)=><Band key={g.title} id={`g-${i}`} title={g.title} line={g.line} tone={i%2?'paper':'tint'} icon={groupIcon(g.lessons)}
    count={hub.showQuestion?`${g.lessons.length} ${g.lessons.length===1?'cuestionario':'cuestionarios'}`:`${g.lessons.length} ${g.lessons.length===1?'lección':'lecciones'}`}>
    <CardGrid lang="es" cards={g.lessons.map(l=>({path:hub.showQuestion?`${l.esPath}#quiz`:l.esPath,name:l.title,icon:lessonIcon(l.category),
@@ -180,8 +182,8 @@ export function hubsEsRoute(enPath:string):EsRoute|null{
   const slug=enPath.replace(/^\/learn\//,''),h=esHub(slug)!;
   const own=slug!=='7v7-9v9-11v11'?esExample(slug):null;/* Dec 4 2026 (not-indexed pass b5): a lesson hub's own worked example */
   const quiz=slug==='soccer-quiz-for-kids';/* Dec 27 2026: the mixed quiz, as English */
-  const extra=slug==='futsal-for-kids'?<FutsalExtra/>:slug==='7v7-9v9-11v11'?<><TeamSizesEs/><TeamSizesExampleEs/></>:<>{quiz&&<KidsQuiz lang="es" path={h.path}/>}{own?<RuleExtraSection x={own}/>:null}</>;
-  return {meta:()=>esMeta(h.title,h.description,enPath),render:()=><LessonHubEs hub={h} extra={slug==='futsal-for-kids'?[sec('futsal-more','Reglas y formaciones')]:slug==='7v7-9v9-11v11'?[sec('compare','Comparados')]:quiz?[sec('play',KIDS_QUIZ_WORDS.es.play),sec('all-answers',KIDS_QUIZ_WORDS.es.rail)]:[]}>{extra}</LessonHubEs>};
+  const extra=slug==='futsal-for-kids'?<FutsalExtra/>:slug==='7v7-9v9-11v11'?<><TeamSizesEs/><TeamSizesExampleEs/></>:<>{quiz&&<KidsQuizAnswers lang="es"/>}{own?<RuleExtraSection x={own}/>:null}</>;
+  return {meta:()=>esMeta(h.title,h.description,enPath),render:()=><LessonHubEs hub={h} first={quiz?<KidsQuizPlay lang="es" path={h.path}/>:undefined} extra={slug==='futsal-for-kids'?[sec('futsal-more','Reglas y formaciones')]:slug==='7v7-9v9-11v11'?[sec('compare','Comparados')]:quiz?[sec('play',KIDS_QUIZ_WORDS.es.play),sec('all-answers',KIDS_QUIZ_WORDS.es.rail)]:[]}>{extra}</LessonHubEs>};
  }
  const chart=CHART_BY_PATH.get(enPath);
  if(chart){const c=chartBySlug(chart)!,e=CHARTS_ES[chart];

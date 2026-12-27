@@ -18,13 +18,13 @@ const dur=(m:number)=>m<60?`${m} min`:`${Math.floor(m/60)} h${m%60?` ${m%60} min
 const local=(m:number)=>{const x=((Math.round(m)%1440)+1440)%1440;try{return new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'}).format(new Date(2026,0,1,Math.floor(x/60),x%60));}catch{return clock24(x);}};
 const STAGE={before:'Antes del partido',first:'Primer tiempo',rest:'Descanso',second:'Segundo tiempo',over:'Final'} as const;
 function words(r:Reading,g:GameSetup,set:boolean){
- const added=r.toEnd-r.play-(r.stage==='first'?g.rest:0);
+ const added=r.toEnd-r.play-(r.stage==='first'?g.rest:0),list=(x:readonly (string|false)[])=>{const y=x.filter(Boolean);return `${y.length>1?`${y.slice(0,-1).join(', ')} y ${y[y.length-1]}`:y[0]}.`;};
  if(r.stage==='before')return {top:'Empieza en',big:dur(r.toNext),under:`Dura unos ${whistles(g).end} minutos, con el descanso y el tiempo añadido.`};
  if(r.stage==='over')return {top:'Según la hora de inicio',big:'Ya terminó',under:'Si hay tiempo extra, son 30 minutos más y su tiempo añadido.'};
  const top=!set?'Si empezó a esa hora, faltan unos':r.toEnd===1?'Falta':'Faltan unos',big=`${r.toEnd} min`;
  if(r.stage==='rest')return {top,big,under:`El segundo tiempo empieza en unos ${r.toNext} min.`};
- if(r.stage==='first')return {top,big,under:`${r.play} de juego, ${g.rest} de descanso y ${added} de tiempo añadido.`};
- return {top,big,under:r.play>0?`${r.play} de juego y ${added} de tiempo añadido.`:'Solo queda el tiempo añadido.'};
+ if(r.stage==='first')return {top,big,under:list([`${r.play} de juego`,g.rest>0&&`${g.rest} de descanso`,added>0&&`${added} de tiempo añadido`])};
+ return {top,big,under:r.play>0?list([`${r.play} de juego`,added>0&&`${added} de tiempo añadido`]):'Solo queda el tiempo añadido.'};
 }
 export default function GameEndClock({presets}:{presets:readonly EndPreset[]}){
  const [start,setStart]=useState(EXAMPLE.start),[set,setSet]=useState(false),[now,setNow]=useState<number|null>(null);
