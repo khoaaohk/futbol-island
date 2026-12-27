@@ -5,7 +5,7 @@
  */
 import {getSoundVolume,isSoundEnabled} from '../games/sound';
 export function createUnderSound(){
- let ctx:AudioContext|null=null,out:GainNode,low:BiquadFilterNode,hush:GainNode,hum:GainNode,motor:GainNode|null=null,folds:GainNode|null=null,tone:OscillatorNode[]=[],gone=false,checked=0,touched=false;
+ let ctx:AudioContext|null=null,out:GainNode,low:BiquadFilterNode,hush:GainNode,hum:GainNode,motor:GainNode|null=null,folds:GainNode|null=null,tone:OscillatorNode[]=[],gone=false,checked=0,touched=false,wetted=false;
  const volume=()=>isSoundEnabled()?getSoundVolume():0;
  const build=()=>{const c=ctx=new AudioContext();out=c.createGain();out.gain.value=0;const soft=c.createDynamicsCompressor();out.connect(soft).connect(c.destination);
   // brown noise, four seconds, its ends eased into each other
@@ -27,6 +27,8 @@ export function createUnderSound(){
   wake(){if(gone||volume()===0)return;touched=true;try{if(!ctx)build();if(ctx!.state!=='running')void ctx!.resume();}catch{ctx=null;}},
   bubbles(n=6){if(!on())return;const t=ctx!.currentTime;for(let i=0;i<n;i++)blip(t+i*.075+Math.random()*.05,260+Math.random()*420,.05);},
   splash(){if(!on())return;const t=ctx!.currentTime;low.frequency.cancelScheduledValues(t);low.frequency.setValueAtTime(3200,t);low.frequency.exponentialRampToValueAtTime(360,t+1.3);this.bubbles(14);},
+  /** How much of the glass is under water (0..1), told while you go through: the sea is heard as far as it is seen, bright at the line and dull below it, and the bubbles are those one sees. */
+  wet(k:number){if(!on())return;const t=ctx!.currentTime;if(k>.02&&!wetted){wetted=true;this.bubbles(14);}else if(k<=0)wetted=false;low.frequency.setTargetAtTime(3200*Math.pow(.1125,k),t,.03);out.gain.setTargetAtTime(volume()*.9*k,t,.04);},
   /** Something comes out of the backpack (or goes back in): the pack pops, a row of soft panel clicks upward (or down), a round knock as it shuts. */
   fold(out_:boolean){if(!on())return;const c=ctx!,t=c.currentTime;if(folds){const f=folds;f.gain.cancelScheduledValues(t);f.gain.setTargetAtTime(0,t,.02);}const g=folds=c.createGain();g.gain.value=1;g.connect(out);
    const tap=(at:number,f:number,v:number,len:number)=>{const o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.setValueAtTime(f*1.3,at);o.frequency.exponentialRampToValueAtTime(f,at+.04);a.gain.setValueAtTime(0,at);a.gain.linearRampToValueAtTime(v,at+.006);a.gain.exponentialRampToValueAtTime(.0004,at+len);a.gain.linearRampToValueAtTime(0,at+len+.01);o.connect(a).connect(g);o.start(at);o.stop(at+len+.02);};

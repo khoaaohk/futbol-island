@@ -377,7 +377,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
   /** One waiting bite of work; false = there was none. */
   work:one,took,
   /** "Dive in": the welcome school starts its run now. */
-  dive(soft=false,level=false){cast.meet(U.uTime.value,S);swim.dive(soft,level);diver?.dived();stats.worst=0;},
+  dive(soft=false,level=false){cast.meet(U.uTime.value,S);swim.dive(soft,level);diver?.dived(soft&&!level);stats.worst=0;},
   /** A cloud of bubbles round you: on the way through the surface. */
   fizz(n:number){motes.puff(S.x,S.y+.2,S.z,U.uTime.value,n,8,1.5);},
   /** What the first picture below would have to make, a bite each, while you still float on the island: the things of this reef, the plants round the lens, and once everything the sea does for the first time. Nothing is drawn (the island holds the drawing), nobody is told, and you are put back where you were. */
