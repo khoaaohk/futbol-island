@@ -9,6 +9,7 @@ import * as T from 'three';
 import {WAVE_GLSL,WAVE_ROWS} from './waveShape';
 import {SKY_GLSL,type SurfUniforms} from './surfLight';
 import {columns} from './surfWave';
+import {LANDING_GLSL} from './foamShaders';
 import {FINISH,TINT,waterUniforms,type WaterUniforms} from '../under/water';
 import {NET_GLSL} from '../under/deepLight';
 import {DIVE_GLSL as WATER,hourOf,OWN,setWater,SHOT_MOOD} from './duckLight';
@@ -54,7 +55,7 @@ const CORNER=`uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uSide,uOutCol;uni
 ${TINT}
 ${NET_GLSL.slice(NET_GLSL.indexOf('float field('))}`;
 export function createBelly(U:DuckUniforms){
- const mat=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:`${WAVE_GLSL}${WAVE_IN}${CORNER}
+ const mat=new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:`${WAVE_GLSL}${LANDING_GLSL}${WAVE_IN}${CORNER}
 varying vec3 vP,vN;varying vec4 vK,vF;
 void main(){// the same curve as surfWave.ts, without the small life of the lip
  float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=position.z,t=position.x/96.;int k=int(position.x+.5);
@@ -62,6 +63,7 @@ void main(){// the same curve as surfWave.ts, without the small life of the lip
  vec4 A=texelFetch(uWaveTab,ivec2(k,s),0),B=texelFetch(uWaveTab,ivec2(k,s+1),0),c=mix(A,B,g),q=mix(texelFetch(uWaveArc,ivec2(k,s),0),texelFetch(uWaveArc,ivec2(k,s+1),0),g);
  vec2 zz=(B.xy-A.xy)*6.*f*(1.-f)*waveStageSlope(D,L)*dir;zz.y=zz.y*hi+c.y*waveCrestSlope(D,L)*dir;
  vec2 tt=vec2(c.z,c.w*hi);vec3 N=normalize(vec3(-tt.y,tt.x,zz.x*tt.y-zz.y*tt.x)),P=vec3(c.x*H,c.y*hi*H,dir*D*H);
+ P.xy+=lipLanding(b,g,q.z)*H;
  if(e!=0.){float fall=exp(-abs(e)/(1.2*H));P.x+=e;P.y*=fall;N=normalize(mix(vec3(0.,1.,0.),N,fall));}
  float x=P.x/H,xb=max(-x,0.),Db=D+xb*uWave.w,back=step(t,.4),rl=smoothstep(L+1.5,L+3.2,-D);
  float trail=back*smoothstep(-1.2,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.03);
