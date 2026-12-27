@@ -4,9 +4,11 @@
 // one two-legged board as they stood before it: their soft contact shade is up to 0.3 m wider (the board's lies under both legs). Everybody with the
 // snapshot has the device build's shades. Seating in the fallback too would cost a phone seconds for that. Nothing else may differ.
 const FEET=[[109,-129],[108,-88.5],[210,-86],[187,-51],[226.5,-50],[226.5,-40],[60,-44],[60,-24],[113,-30],[63,-49],[75,34],[78,-29],[216,202],[-70,55],[516.83,-179.42],[531.8,-176.6],[585.74,-117.44],[577.92,-249.17],[661.99,-242.16],[593.53,-68.2],[555.43,-76.16],[524.96,-205.26],[604.01,-208.82],[531.17,-118.08],[625.97,-172.83],[646.17,-146.07],[-124,-45],[-124,-15],[-110.7,29.9],[-168.55,-192.86],[-148.08,-188.72],[-311.97,-123.82],[111,-46.8]/* Dec 23 2026: the arcade planter that reaches the paving since look-fixes-2; its shade is 4 cm off in image mode */];
-const isShade=x=>x.startsWith('Mesh,island-grounding,'),counts=l=>{const s=l.filter(isShade).map(x=>x.split(',').slice(-3,-1).map(Number));return {tiles:s.length,vertices:s[0]?.[0],indices:s.reduce((a,b)=>a+b[1],0)};};
+const isShade=x=>x.startsWith('Mesh,island-grounding,'),counts=(l,referenced)=>{const s=l.filter(isShade).map(x=>x.split(',').slice(-3,-1).map(Number));return {tiles:s.length,vertices:referenced??s[0]?.[0],indices:s.reduce((a,b)=>a+b[1],0)};};
 /** Object lists (tests/prebuilt-image.cjs `objList`) of a seated island and of image mode: '' when only those shades differ, else what is wrong. */
-exports.seatDifference=(seated,image)=>{const a=counts(seated),b=counts(image);
+// Shared arrays have one vertex count for the entire mesh. For compact snapshots, snap-load
+// supplies the number of vertices referenced across tiles for each side of the comparison.
+exports.seatDifference=(seated,image,referenced)=>{const a=counts(seated,referenced?.seated),b=counts(image,referenced?.image);
  if(a.tiles!==b.tiles)return `shade tiles ${a.tiles} vs ${b.tiles}`;if(b.vertices-a.vertices!==24||b.indices-a.indices!==120)return `shades: ${b.vertices-a.vertices} vertices and ${b.indices-a.indices} indices more in image mode (known: 24 and 120)`;
  const rest=l=>l.filter(x=>!isShade(x)).sort(),ra=rest(seated),rb=rest(image);if(ra.length!==rb.length)return `${ra.length} vs ${rb.length} other objects`;const i=ra.findIndex((x,k)=>x!==rb[k]);return i<0?'':`other object: ${ra[i].slice(0,120)} vs ${rb[i].slice(0,120)}`;};
 /** The feet themselves (groundingStats.feet of both): only the 33 above differ, each by a foot in the same place (the board: the leg against its middle). */

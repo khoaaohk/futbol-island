@@ -25,7 +25,11 @@ ok('landmarks: small, sound numbers, and what you see keeps you out',()=>{const 
 ok('a cave you can swim through from end to end, also with the submarine',()=>{const floor=(x,z)=>-F.seaDepthAt(x+349,z+222),b=L.LANDMARKS.filter(l=>/^cave/.test(l.id)).map(l=>l.build(floor));const c=Pl.CAVES[0];for(let i=0;i<=60;i++){const p=Pl.wayAt(c,i/60),x=p.x-349,z=p.z-222,y=floor(x,z)+2.2;for(const q of b)for(let k=0;k<q.round.length;k+=5){const d=Math.hypot(q.round[k]-x,q.round[k+1]-y,q.round[k+2]-z)-q.round[k+3];assert(d>1.15,'shut at '+i+' '+d.toFixed(2));}}});
 ok('the shore stops you, the edge turns you round, in every way of swimming',()=>{for(const wing of [0,1]){const s=W.createSwim({floor:(x)=>-Math.max(0,8-x*.2),push(){},vents:[],limit:{x:0,z:0,rx:400,rz:400,box:true}},{x:0,z:0,yaw:Math.PI/2});s.dive();s.state.wing=wing;for(let i=0;i<900;i++){s.step(1/30,{x:0,y:1,hold:true});assert(8-s.state.x*.2>.6,'on land '+s.state.x);}const e=W.createSwim({floor:()=>-20,push(){},vents:[],limit:{x:0,z:0,rx:100,rz:100,box:true}},{x:0,z:0,yaw:.7});e.dive();e.state.wing=wing;for(let i=0;i<1500;i++){e.step(1/30,{x:0,y:1,hold:true,boost:!!wing});assert(Math.max(Math.abs(e.state.x),Math.abs(e.state.z))<104,'over the edge '+e.state.x+' '+e.state.z);}}});
 ok('the racer’s wing tips stay out of rocks',()=>{const rocks=[[2.6,-6,20,1.6],[-2.4,-6,45,1.5]],push=(p,r)=>{for(const b of rocks){const dx=p.x-b[0],dy=p.y-b[1],dz=p.z-b[2],R=b[3]+r,d=Math.hypot(dx,dy,dz);if(d<R&&d>1e-3){const k=1+(R/d-1)*.65;p.x=b[0]+dx*k;p.y=b[1]+dy*k;p.z=b[2]+dz*k;}}},s=W.createSwim({floor:()=>-20,push,vents:[],limit:{x:0,z:0,rx:400,rz:400}},{x:0,z:0,yaw:0});s.dive();s.state.y=-6;s.state.wing=1;let in_=0;for(let i=0;i<200;i++){s.step(1/30,{x:0,y:1,hold:true,boost:true});for(const e of [-1,1])for(const b of rocks){const x=s.state.x-Math.cos(s.state.yaw)*e*1.55,z=s.state.z+Math.sin(s.state.yaw)*e*1.55;in_=Math.max(in_,b[3]-Math.hypot(x-b[0],s.state.y-b[1],z-b[2]));}}assert(in_<.25,'tip in the rock '+in_);assert(s.state.z>50);});
-ok('nothing of it in the island’s first download; the map file is small and fetched once, with the dive',()=>{assert(zlib.gzipSync(fs.readFileSync(path.join(base,'public/under/sea.bin'))).length<20e3);const c=fs.readFileSync(path.join(base,'lib/under/seaChart.ts'),'utf8');assert(/if\(!painted\)\{painted=true;try\{const b=await seaFile\(o\.file\)/.test(c)&&(c.match(/fetch\(/g)||[]).length===1,'one download for the big map, the round map and the coast');assert.deepEqual(c.match(/[^;{]*IslandBrush/g),['font:400 clamp(24px,3vw,38px)/1.15 IslandBrush'],'the brush only in the title, as on the island\'s map');});
+ok('the sea map uses one small file for the chart, round map and coast',()=>{
+ assert(zlib.gzipSync(fs.readFileSync(path.join(base,'public/under/sea.bin'))).length<20e3);
+ const read=name=>fs.readFileSync(path.join(base,'lib/under',name+'.ts'),'utf8'),c=read('seaChart');
+ assert(c.includes('await seaFile(o.file)')&&['page','underWorld'].every(name=>/seaFile\([^;]*?['"]sea\.bin['"]\)/.test(read(name))),'all three use the shared loader');
+ assert.deepEqual(c.match(/[^;{]*IslandBrush/g),['font:400 clamp(24px,3vw,38px)/1.15 IslandBrush'],'the brush only in the title, as on the island\'s map');});
 ok('the big map wears the island map\'s colours and draws the whole coast (owner, Dec 25 2026)',()=>{const C=load('lib/under/seaChartLines.ts'),src=fs.readFileSync(path.join(base,'components/IslandMapComic.tsx'),'utf8');for(const [k,v] of Object.entries(C.CHART_INK))assert(src.includes(`${k}:'${v}'`),k+' as on the island map');const b=fs.readFileSync(path.join(base,'public/under/sea.bin')),w=b.readUInt16LE(0),h=b.readUInt16LE(2),t=C.chartSvg(new Uint8Array(b.buffer,b.byteOffset+4,w*h),w,h,8,[]);assert(!/NaN|undefined|Infinity/.test(t)&&t.length<220e3,'svg '+t.length);assert.equal(C.lineRound(Float32Array.from([-1]),1,1,0,8).match(/M/g).length,1,'one closed line round one cell');});
 ok('bubbles lead to the place you picked, always in the picture, never in the floor; Down calls over a deep place until you went down',()=>{const Q=load(path.join(base,'lib/under/lead.ts')),o={x:0,y:0,z:0},f=(x,z)=>-6+Math.sin(x*.3);
  for(const to of [{x:90,z:0},{x:-90,z:20},{x:0,z:-90},{x:0,z:90}])for(let n=0;n<9;n++){const s={x:0,y:-5,z:0,yaw:0};assert(Q.leadAt(n,s,to,o,f));const a=Math.atan2(o.x,o.z),r=Math.hypot(o.x,o.z);assert(Math.abs(a)<=Q.LEAD.side+1e-9&&r>=Q.LEAD.near-1e-9&&r<=Q.LEAD.far+1e-9);assert(o.y>=f(o.x,o.z)+.59&&o.y<=-1);if(Math.abs(to.x)>9)assert(Math.sign(o.x)===Math.sign(to.x),'the right side');}
@@ -35,3 +39,24 @@ ok('the edge answers a swimmer who comes at it, from every side and speed, and n
  assert.deepEqual(faces({x:99.5,z:0,yaw:-Math.PI/2,edge:1},L),[true,false],'going home');assert(/Math\.sin\(S\.yaw\)\*end_\.nx\+Math\.cos\(S\.yaw\)\*end_\.nz>\.1/.test(fs.readFileSync(path.join(base,'lib/under/underWorld.ts'),'utf8')));});
 ok('the end of the sea shows itself as the island\'s border does, in the same words',()=>{const u=fs.readFileSync(path.join(base,'lib/under/underWorld.ts'),'utf8'),p=fs.readFileSync(path.join(base,'lib/under/page.ts'),'utf8');assert(/shield\.hit\(/.test(u)&&/events\('edge'\)/.test(u)&&/e==='edge'\)\{sound\.rush\(\.6\);.*SWIM_EDGE_TITLE,SWIM_EDGE_NOTE/.test(p));});
 if(bad){console.log(bad+' failed');process.exit(1);}
+
+// The chart can open from land before the first dive. The coastline draws immediately,
+// and the depths arrive separately. Multiple readers must share a request even during a retry.
+async function checkSeaFile(){
+ const realFetch=globalThis.fetch,url='/under/sea.bin',bytes=new ArrayBuffer(4);let requests=0;
+ try{
+  globalThis.fetch=async file=>{assert.equal(file,url);requests++;return requests===1?{ok:false,status:503}:{ok:true,arrayBuffer:async()=>bytes};};
+  const {seaFile}=load('lib/under/seaChart.ts');
+  assert.equal(requests,0,'loading the module should not fetch the sea');
+  const first=seaFile(url);
+  assert.equal(seaFile(url),first);
+  await assert.rejects(first,/503/);
+  assert.equal(requests,1);
+  const retry=seaFile(url);
+  assert.equal(seaFile(url),retry);
+  assert.equal(await retry,bytes);
+  assert.equal(await seaFile(url),bytes);
+  assert.equal(requests,2,'one failure and one shared successful download');
+ }finally{globalThis.fetch=realFetch;}
+}
+checkSeaFile().then(()=>console.log('ok   the chart shares the request, retries after failure and keeps the result'),e=>{console.error(e);process.exitCode=1;});

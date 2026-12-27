@@ -56,7 +56,18 @@ function load(name){
  const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('island-chunk-'))chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
  const data={};for(const k of DATA)data[k]=JSON.stringify(W[k]);
  // final scene: every object that is not an island chunk (path, type, name, transform, geometry counts) + the prop specs by value
+ // The image tiles share an island-wide attribute. The packed tiles have one attribute each.
+ // Count each tile's referenced vertices on both paths, keeping the original scene hashes for fallback tests.
+ const packed=steps.includes('snap:placed');let sharedShade=null;data.shadeVertices=0;
  const rnd=v=>Math.round(v*1e4)/1e4,objs=[];scene.traverse(o=>{if(o.name.startsWith('island-chunk-')||o.name.startsWith('fishing-backdrop-'))return;/* the backdrop: made during the stream in image mode, at Town's idle time otherwise */const g=o.geometry,p=g&&g.getAttribute&&g.getAttribute('position');
+  if(o.isMesh&&o.name==='island-grounding'){
+   assert(p&&g.index,'contact shade geometry');
+   const used=new Set(g.index.array);
+   for(const i of used)assert(i>=0&&i<p.count,'contact shade index out of bounds');
+   if(packed)assert.equal(used.size,p.count,'packed shade tile has unreferenced vertices');
+   else {sharedShade??=p;assert.equal(p,sharedShade,'image tiles must share their position buffer');}
+   data.shadeVertices+=used.size;
+  }
   objs.push([o.type,o.name,o.visible,...o.matrixWorld.elements.map(rnd),p?p.count:-1,g&&g.index?g.index.count:-1,o.material&&!Array.isArray(o.material)?o.material.type:''].join(','));});
  data.sceneObjects=objs.length;data.objList=objs;data.scene=require('node:crypto').createHash('md5').update(objs.join('\n')).digest('hex');
  // pieces the builders took out of the scene again: elevation's list may not keep them alive (Dec 26 2026: 624 of them, 17 MB with their objects)
@@ -99,7 +110,8 @@ check(S.chunks===B.chunks,`(1) chunk count ${S.chunks} = ${B.chunks}`);
  check(!bad.length,`(1) every chunk: same key, merge index, material fingerprint, program cache key, onBeforeCompile, flags${bad.length?' BAD '+bad.length+': '+bad.slice(0,3).join(' | '):''}`);}
 // (2)
 {const a=B.data.objList.slice().sort(),b=S.data.objList.slice().sort(),sa=new Set(a),sb=new Set(b);const onlyB=a.filter(x=>!sb.has(x)),onlyS=b.filter(x=>!sa.has(x));
- const seat=require('./lib/seat-difference.cjs').seatDifference(b,a);/* '' = only the 32 contact shades image mode measures unseated (Dec 22 2026) */
+ assert(S.data.shadeVertices&&B.data.shadeVertices,'both islands have contact shades');
+ const seat=require('./lib/seat-difference.cjs').seatDifference(b,a,{seated:S.data.shadeVertices,image:B.data.shadeVertices});
  check(a.length===b.length&&!seat,`(2) final scene: ${a.length} vs ${b.length} non-chunk objects, multiset equal but for the known contact shades${seat?' BAD '+seat:''}${seat&&onlyB.length+onlyS.length?' ONLY image: '+onlyB.slice(0,4).map(x=>x.slice(0,70)).join(' ; ')+' ONLY snap: '+onlyS.slice(0,4).map(x=>x.slice(0,70)).join(' ; '):''}`);
  console.log('       scene hash (traversal ORDER included): '+(B.data.scene===S.data.scene?'equal':'differs (order only: the ferry group is made before the leftovers)'));
  const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(kk=>[kk,x[kk]])):x);
