@@ -12,11 +12,13 @@ import {POINT} from './islandArea';
 const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v,mix=(a:number,b:number,k:number)=>a+(b-a)*k;
 export type P2={x:number;z:number};
 /** Seconds. [first time in a session, after that]. */
-export const OUT={take:[.8,.45],run:[4.3,5.4]/* m/s, middle */,leap:[.46,.4],/** after the landing: the seas change */blend:[.95,.4],over:[1.1,.85],/** hands off the water */rest:[1.85,.8],/** the ride begins */play:[3.22,1.5],/** m the leap carries over the water; s from the first picture of the ride to its first wave, at least */glide:1.9,/** m the swell lifts you */swell:.24,calmSea:4.5,/** a tap from here on skips */skip:1,fade:.4,calm:.5} as const;
+export const OUT={take:[.8,.45],run:[4.3,5.4]/* m/s, middle */,leap:[.46,.4],/** after the landing: the seas change */blend:[.95,.4],over:[1.1,.85],/** hands off the water */rest:[1.85,.8],/** the ride begins: as the glide ends (you lay there for a second and nothing answered; Dec 27 2026) */play:[2.35,1.35],/** m the leap carries over the water; s from the first picture of the ride to its first wave, at least */glide:1.9,/** m the swell lifts you */swell:.24,calmSea:4.5,/** a tap from here on skips */skip:1,fade:.4,calm:.5} as const;
 /** The way back. `dry` = the picture of the ride fades. */
 export const BACK={dry:.45,turn:.5,swim:.55,climb:.5,walk:4.4/* m/s */,away:.38} as const;
 /** The wave that takes you home. s: it runs up the glass, covers it, runs off. m: how high the lens stands over it (the glass is .7 m off: lib/under/isleSeam.ts DIP.glass). */
-export const WASH={up:.26,full:.12,down:.34,high:.66,low:-.68} as const;
+export const WASH={up:.42,full:.1,down:.46,high:.66,low:-.68} as const;
+/** ... and that height `t` s after it began. It comes and goes softly: at one speed it stood in the picture from one frame to the next (Dec 27 2026). */
+export function washed(t:number){const u=t<WASH.up+WASH.full?clamp(t/WASH.up,0,1):1-clamp((t-WASH.up-WASH.full)/WASH.down,0,1);return mix(WASH.high,WASH.low,.65*u+.35*ease(u));}
 /** The ramp off the deck's north edge (islandLook.ts: 3 m long, down to the water) and the places on it. */
 export const RAMP={x:81,top:-436.87,foot:-439.7,high:.86,slope:.3096,off:-439.45} as const;
 /** Where the belly lands, and the way out to the waves from there: SURF_PLACE's own bearing. The board that waits in the water lies beside the ramp. */
@@ -68,8 +70,13 @@ export function createMove(A:Lens,at0:P2,/** s: from, to */span:readonly [number
 export const EDGE={y:2.45,/** ... and on the way home, until it is well inside the gate */back:2.35} as const;
 /** However far back the lens still is (the Original view comes from 33 m), the edge of the deck never hides who is in the water behind it. */
 const inSight=(move:ReturnType<typeof createMove>)=>(t:number,at:P2,B:Lens,bx:number,bz:number):Lens=>{const o=move(t,at,B,bx,bz),d=o.z-RAMP.top,s=RAMP.top-at.z;if(d>-.5&&s>.3){const need=RAMP.high+.3+(RAMP.high-.3-SEAM.sea)*Math.max(0,d)/4.4/* m from the edge to them */,e=o.y-need;o.y+=ease(part(t,[0,.6]))*ease(part(s,[.3,4.4]))*ease(part(d,[-.5,.8]))*.5*(Math.sqrt(e*e+.09)-e);}return o;};
-/** The gate's sign: a lens that starts on the deck's side of it goes under it; one that already hangs in it sees it dissolve as anything near a lens does. */
-export const SIGN={z:-435.9,low:3.03,under:(A:P2)=>A.z>-434.2} as const;
+/** The gate's sign: a lens that starts on the deck's side of it goes under it; one that already hangs in it sees it dissolve as anything near a lens does. It opens like a gate while the board comes out of the backpack: with the lens on its way below it, its letters filled a third of the picture (main, Dec 27 2026). s, out and home. */
+export const SIGN={z:-435.9,low:3.03,under:(A:P2)=>A.z>-434.2,opens:[.2,.8],shuts:[.75,.1]} as const;
+/** The football: your first step sends it ahead, it rolls to a post of the gate and waits there: the right one, or the left one if you come from the right (never across your way). */
+export const POST={right:82.75,left:79.25,z:-435.75,/** from nearer than this (m): further off it would be a shot */from:5} as const;
+export const postFor=(stood:P2)=>stood.x>81.3?POST.left:POST.right;
+/** `u` 0..1 of its way to the post at `x`; gives how far it has rolled (m). */
+export function roll(from:P2,x:number,u:number,o:P2){const k=1-Math.pow(1-clamp(u,0,1),2.6);o.x=mix(from.x,x,k);o.z=mix(from.z,POST.z,k);return k*Math.hypot(x-from.x,POST.z-from.z);}
 /** The lens on the way out: close behind over the boards, through the gate, and down to the ride's own lens only when the deck lies behind it (Dec 27 2026: it sank while they leapt, and the edge hid the landing). */
 export const moveOut=(A:Lens,stood:P2,land:number,again:boolean,going?:P2)=>inSight(createMove(A,stood,[.15,land+(again?.75:1.35)],(t,a,b)=>a+(EDGE.y-a)*ease(part(t,[.15,land+.05]))+(b-EDGE.y)*ease(part(t,[land+(again?.05:.15),land+(again?.95:1.55)])),.6,6.4,going));
 /** ... and home: from the ride's lens at the board round to where it stood on the deck. */

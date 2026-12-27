@@ -16,9 +16,10 @@ import * as T from 'three';
 import type {RideHost} from './rideHost';
 import {createRideHost} from './rideHost';
 import {SEAM,RATIOS,onLeave,visitOf,type Visit,ease,firstRatio,lateGuard,part,toIsland,toRide,yawOf} from './islandSeam';
-import {BACK,HOME,LAND,OUT,SIGN,WASH,lens,moveBack,moveOut,planBack,planOut,type Lens,type Root} from './paddleOut';
+import {BACK,HOME,LAND,OUT,POST,SIGN,WASH,lens,moveBack,moveOut,planBack,planOut,postFor,roll,washed,type Lens,type Root} from './paddleOut';
 import {createPaddleActor} from './paddleActor';
 import {createWaterline,GLASS,LASTS,type Pane} from '../under/waterline';
+import {inked} from '../under/isleSeam';
 import {seaColours} from '../graphics/seaTone';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
 import {SEA_SURF} from '../graphics/seaSurf';
@@ -114,7 +115,10 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
   const tone=renderer.toneMapping,auto=renderer.autoClear;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=false;try{plain(flat,flatCam);}finally{renderer.toneMapping=tone;renderer.autoClear=auto;}};
  // --- the player leaves the deck and is back at the same spot
  const gate=o.gate??{value:0},stood=new T.Vector3(),from=lens();let faced=0,/** plain fades only: reduced motion, or nobody on foot to show */plainWay=calm;
- const back=()=>actor?.restore();
+ const back=()=>{actor?.restore();if(ball&&rolled>=0){ball.position.copy(ballAt);ball.quaternion.copy(ballQ);ball.updateMatrixWorld(true);rolled=-1;}};
+ /** Your football: it rolls ahead to the gate as you run. The island asleep, nobody else moves it; `back` puts it where it lay. */const ball=o.people?.()[2],ballAt=new T.Vector3(),ballQ=new T.Quaternion(),spot={x:0,z:0},axis=new T.Vector3();let rolled=-1,mayRoll=false,ahead=0/* s: when it starts */,postX=0,still_=false;
+ const rolls=(u:number)=>{if(!ball||!mayRoll||u<=0&&rolled<0)return;if(rolled<0){ballAt.copy(ball.position);ballQ.copy(ball.quaternion);rolled=0;}const was=rolled;rolled=roll(ballAt,postX,u,spot);ball.position.x=spot.x;ball.position.z=spot.z;const dx=postX-ballAt.x,dz=POST.z-ballAt.z,l=Math.hypot(dx,dz)||1;ball.quaternion.premultiply(q.setFromAxisAngle(axis.set(dz/l,0,-dx/l),(rolled-was)/.19));ball.updateMatrixWorld(true);};
+ /** What the last touches threw up would hang still in the air as long as the island sleeps (stars round the ball, after a run through the gate). The island's own next step shows what is left of it. */const settle=()=>{still_=true;for(const c of island.children)for(const m of [c,...c.children])if(/^(ball-sparkle-trail|ball-trail-ribbon|ride-dust-trail|landing-dust)$/.test(m.name))m.visible=false;for(const m of inked(island))m.visible=false;};
 
  const setRatio=(r:number)=>{if(Math.abs(renderer.getPixelRatio()-r)<.01)return;const s=new T.Vector2();renderer.getSize(s);renderer.setPixelRatio(r);renderer.setViewport(0,0,s.x,s.y);};
  const guard=lateGuard(phone?1000/30:1000/60);let level=0,lastAt=0;
@@ -126,9 +130,9 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
  /** 0..1: the swell that brings the ride's sea is under you. */
  const over_=(s:number)=>{const q=(s-way!.blend-.66*way!.over)/(.3*way!.over);return Math.abs(q)<2.4?Math.exp(-q*q)-.00315:0;};
  /** Where everything is `t` seconds into the way out. Called when the ride has set its surfer and lens (or before it runs), and draws the island if it is to be seen. */
- const outward=(dt:number)=>{const r:Root=way!.at(t),wet=t-way!.land;gate.value=SIGN.under(from)?ease(t/.3):0;
-  if(wet>=0){const x=S.x+S.seaX,z=S.z,c=Math.cos(lay()),s=Math.sin(lay()),g=OUT.glide*(1-Math.exp(-2.4*wet))/* the leap carries on over the water */;if(!wet0){wet0=true;goneX=x;goneZ=z;glide=0;/* the friends come after you, from behind the lens: they were not there from the deck */if(linked)ride.mates.follow(S);}const dx=x-goneX,dz=z-goneZ,d=g-glide;glide=g;goneX=x;goneZ=z;at.x+=dx*c+dz*s+out.x*d;at.z+=-dx*s+dz*c+out.z*d;if(!ran){at.x+=out.x*2*dt;at.z+=out.z*2*dt;}r.x=at.x;r.z=at.z;r.y=SEAM.sea;r.yaw=out.yaw;}
-  if(ran)rideLens(want,beside);else{Object.assign(want,rest_);beside.x=restAt.x;beside.z=restAt.z;}const lift=over_(t-late);if(lift){mount.position.y+=OUT.swell*lift;want.y+=OUT.swell*.65*lift;}const L=move!(t,r,want,beside.x,beside.z);aim(L,true);
+ const outward=(dt:number)=>{const r:Root=way!.at(t),wet=t-way!.land;gate.value=SIGN.under(from)?ease(part(t,SIGN.opens)):0;rolls(part(t,[ahead,ahead+1.62]));if(t>.1&&!still_)settle();
+  if(wet>=0){const x=S.x+S.seaX,z=S.z,c=Math.cos(lay()),s=Math.sin(lay()),g=OUT.glide*(1-Math.exp(-2.4*wet))/* the leap carries on over the water */;if(!wet0){wet0=true;goneX=x;goneZ=z;glide=0;/* the friends come after you, from behind the lens: they were not there from the deck */if(linked)ride.mates.follow(S,Math.tan(world.camera.fov*Math.PI/360)*world.camera.aspect);}const dx=x-goneX,dz=z-goneZ,d=g-glide;glide=g;goneX=x;goneZ=z;at.x+=dx*c+dz*s+out.x*d;at.z+=-dx*s+dz*c+out.z*d;if(!ran){at.x+=out.x*2*dt;at.z+=out.z*2*dt;}r.x=at.x;r.z=at.z;r.y=SEAM.sea;r.yaw=out.yaw;}
+  if(ran)rideLens(want,beside);else{Object.assign(want,rest_);beside.x=restAt.x;beside.z=restAt.z;}want.y+=OUT.swell*.65*over_(t-late);const L=move!(t,r,want,beside.x,beside.z);aim(L,true);
   /* the corals under you stay where they are while the seas change: the ride's floor lies under the island's bank, which shows the same picture turned the same way (seaSurfText.ts DECK_REEF) */
   if(over<1){const c=Math.cos(lay()),s=Math.sin(lay());world.layReef(at.x*c-at.z*s-(me.x+S.seaX),at.x*s+at.z*c-me.z);world.shelf(shelf=1);}
   {const u=part(t-late,[way!.blend,way!.blend+way!.over]);over=u*u*(3-2*u);}
@@ -141,13 +145,13 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
  // after the ride has set its camera, before the water is drawn
  const unhook=world.onFrame(()=>{isle.place(me,lay());if(state.phase==='in'&&fade<0&&way)outward(stepDt);});
  const startFade=()=>{still=grab(T.LinearFilter,still);fade=0;tapped=false;};
- const begin=()=>{/* the ride has the picture, and its own lens from the first drawing on */way=null;back();shot?.dispose();shot=null;still?.dispose();still=null;fade=-1;hold=false;ride.input.hold=false;level=firstRatio(phone,old,effectiveTier(),devicePixelRatio||1,ratioWas);setRatio(level);stats.ratio=level;inner(0);set({phase:'play'});if(leaving)room.close();};
+ const begin=()=>{/* the ride has the picture, and its own lens from the first drawing on */way=null;back();shot?.dispose();shot=null;still?.dispose();still=null;fade=-1;hold=false;ride.input.hold=false;ride.raise.y=0;level=firstRatio(phone,old,effectiveTier(),devicePixelRatio||1,ratioWas);setRatio(level);stats.ratio=level;inner(0);set({phase:'play'});if(leaving)room.close();};
  const stepIn=(dt:number)=>{
-  if(fade>=0){/* a tap (or reduced motion): the picture as it was fades over the ride */fade+=dt;hold=false;ride.input.hold=false;inner(dt);const T_=calm?OUT.calm:OUT.fade;overlay(still!,ease(fade/T_),false);if(fade>=T_)begin();return;}
+  if(fade>=0){/* a tap (or reduced motion): the picture as it was fades over the ride */fade+=dt;hold=false;ride.input.hold=false;ride.raise.y=0;inner(dt);const T_=calm?OUT.calm:OUT.fade;overlay(still!,ease(fade/T_),false);if(fade>=T_)begin();return;}
   t+=dt;const wet=t-way!.land;if(plainWay){aim(from,false);if(!readyNow())piece();drawIsland(dt,false);if(readyNow())startFade();return;}
   if(t-late>=way!.blend&&t-late-dt<way!.blend&&!readyNow())late+=dt;
   hold=t-late<way!.blend;stepDt=dt;
-  if(wet>=0){const paddle=t-late<way!.rest;if(!wet0){ride.audio.event('fall',.5,S);ride.audio.event('land',.3,S);}ride.input.hold=paddle;if(linked){/* the first wave comes when you have sat up and looked round, not before */const far=way!.play-(t-late)+OUT.calmSea;if(over===0&&S.eta<far){const m=(far-S.eta)*waveSpeed(S.spec.H);S.x+=m;S.pos.x+=m;S.seaX-=m;ride.mates.jump(m);}ran+=dt;inner(dt);}else outward(dt);}else outward(dt);
+  if(wet>=0){const paddle=t-late<way!.rest;if(!wet0){ride.audio.event('fall',.5,S);ride.audio.event('land',.3,S);}ride.input.hold=paddle;if(linked){/* the first wave comes when you have sat up and looked round, not before */const far=way!.play-(t-late)+OUT.calmSea;if(over===0&&S.eta<far){const m=(far-S.eta)*waveSpeed(S.spec.H);S.x+=m;S.pos.x+=m;S.seaX-=m;ride.mates.jump(m);}ran+=dt;ride.raise.y=OUT.swell*over_(t-late);inner(dt);}else outward(dt);}else outward(dt);
   if(over>0&&over<1)overlay(shot!,over,true);
   if(tapped&&t>=OUT.skip&&readyNow()){startFade();return;}
   if(t-late>=way!.play)begin();};
@@ -156,9 +160,9 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
   const was=t;t+=dt;const T_=t+WASH.up+WASH.full/2,off=T_-WASH.up-WASH.full-WASH.down/* s since the glass came out of the wave */;
   if(t<0)inner(dt);
   else{if(was<0){/* the glass is covered: from here on it is the island, and you lie on your board by the ramp */setRatio(ratioWas);actor!.begin();for(let i=0;i<14;i++)actor!.update(home!.at(0),.05,true);}
-   gate.value=SIGN.under(from)?1-ease(part(t,[home!.total-.5,home!.total-.05])):0;const r=home!.at(t);actor!.update(r,dt,true);beside.x=from.x-stood.x;beside.z=from.z-stood.z;aim(move!(t,r,from,beside.x,beside.z),false);actor!.near(cam.position);drawIsland(dt,t>home!.swim);if(t>home!.total-.3&&!veiled)veil(false);}
+   gate.value=SIGN.under(from)?1-ease(part(t,[home!.total-SIGN.shuts[0],home!.total-SIGN.shuts[1]])):0;const r=home!.at(t);actor!.update(r,dt,true);beside.x=from.x-stood.x;beside.z=from.z-stood.z;aim(move!(t,r,from,beside.x,beside.z),false);actor!.near(cam.position);drawIsland(dt,t>home!.swim);if(t>home!.total-.3&&!veiled)veil(false);}
   if(off<LASTS.drops){const c=t<0?world.camera:cam,E=c.matrixWorld.elements,h=Math.tan(c.fov*Math.PI/360);pane.f=-E[9];pane.r=E[1]+.16*Math.sin(T_*7+1);pane.u=E[5];pane.tx=h*c.aspect;pane.ty=h;
-   pane.y=off>=0?WASH.high+off*2:T_<WASH.up?WASH.high+(WASH.low-WASH.high)*Math.pow(T_/WASH.up,1.25):WASH.low+(WASH.high-WASH.low)*part(T_,[WASH.up+WASH.full,WASH.up+WASH.full+WASH.down]);glass.copy();if(off<0)glass.wash(pane,1,T_,T_);else glass.drain(pane,off,T_);}else if(!dry){dry=true;glass.rest();}
+   pane.y=off>=0?WASH.high+off*2:washed(T_);glass.copy();if(off<0)glass.wash(pane,1,T_,T_);else glass.drain(pane,off,T_);}else if(!dry){dry=true;glass.rest();}
   if(tapped&&off>0){startFade();back();return;}if(t>=home!.total)finish();};
  world.step=dt=>{const now=performance.now();stats.frames++;
   if(state.phase==='in'||state.phase==='out')stats.worstIn=Math.max(stats.worstIn,lastAt?now-lastAt:0);lastAt=now;
@@ -188,9 +192,11 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
  const seen=()=>{if(document.hidden&&state.phase==='play'){world.stop();set({paused:true});}};
  const resize=()=>{requestAnimationFrame(()=>{if(state.phase==='gone'||state.phase==='ready')return;world.resize();shot?.dispose();shot=null;if(state.phase==='play')inner(0);});};
  function give(){/* the renderer, the page and the keys are the island's again */restore?.();restore=null;clearTimeout(veilT);css?.remove();css=null;document.querySelector('.town-app')?.classList.remove('room-inpage-inside');SAND.i=false;freeTurn?.();freeTurn=null;removeEventListener('pointerdown',tap,true);removeEventListener('keydown',tap,true);removeEventListener('resize',resize);removeEventListener(SET_TIME_EVENT,timeEvent);document.removeEventListener('visibilitychange',seen);root?.unmount();root=null;host?.remove();host=null;}
- function drop(){glass.dispose();still?.dispose();still=null;small?.dispose();soft.dispose();actor?.dispose();unhook();isle.dispose();ride.dispose();shot?.dispose();shot=null;mat.dispose();quad.geometry.dispose();hideRide();}
+ /** What the ride held is given back. `gently`: a part every 40 ms, with the island already drawn again; all in one go, its first picture stood still for 60 ms until the graphics chip had let go of it (Dec 27 2026). */
+ function drop(gently=false){unhook();hideRide();const parts=[()=>{still?.dispose();still=null;small?.dispose();soft.dispose();shot?.dispose();shot=null;mat.dispose();quad.geometry.dispose();},()=>{glass.dispose();actor?.dispose();},()=>isle.dispose(),()=>ride.dispose()];
+  if(!gently){for(const f of parts)f();return;}ride.end();const next=()=>{parts.shift()?.();if(parts.length)setTimeout(next,40);};setTimeout(next,80);}
  function finish(){if(state.phase==='gone')return;gate.value=0;set({phase:'gone'});world.stop();const best=visit();back();give();/* the last picture is the island's own, from its own camera */try{renderer.setRenderTarget(null);renderer.render(island,town);}catch(e){console.error('surf: last picture',e);}
-  const c=cover;cover=null;c?.();drop();o.onClosed(best);}
+  const c=cover;cover=null;c?.();drop(true);o.onClosed(best);}
  const room={state,stats,ride,time,/** One piece of the island's picture, inside the island's frame before it draws. */get seenIsland(){return isle.fresh;},picture:piece,retake(){isle.again();},get view(){return view;},subscribe(f:()=>void){listeners.add(f);return()=>{listeners.delete(f);};},
   /** For films and tests: where lens and player are, how far the seas have changed. */probe:()=>({t:+t.toFixed(3),over:+over.toFixed(3),fade:+fade.toFixed(2),cam:[...cam.position.toArray(),cam.rotation.x,cam.rotation.y,cam.rotation.z,cam.fov],you:body?.position.toArray(),at:[at.x,at.z],ride:S.phase,eta:+S.eta.toFixed(2),up:+me.y.toFixed(3),off:[restAt.x,rest_.y,restAt.z,rest_.yaw,rest_.pitch,rest_.fov]}),
   get inside(){return state.phase==='in'||state.phase==='play'||state.phase==='out';},
@@ -199,9 +205,9 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
    veil(true);
    shadowWas=renderer.shadowMap.autoUpdate;ratioWas=renderer.getPixelRatio();const target=renderer.getRenderTarget(),viewport=renderer.getViewport(new T.Vector4());renderer.shadowMap.autoUpdate=false;
    restore=()=>{renderer.shadowMap.autoUpdate=shadowWas;renderer.setRenderTarget(target);setRatio(ratioWas);renderer.setViewport(viewport);};
-   town.updateMatrixWorld();town.getWorldPosition(cam.position);town.getWorldQuaternion(q);e0.setFromQuaternion(q,'YXZ');from.x=cam.position.x;from.y=cam.position.y;from.z=cam.position.z;from.yaw=e0.y;from.pitch=e0.x;from.roll=e0.z;from.fov=town.fov;if(body){stood.copy(body.position);faced=body.rotation.y;}plainWay=calm||!actor||!!vehicle?.visible;
+   town.updateMatrixWorld();town.getWorldPosition(cam.position);town.getWorldQuaternion(q);e0.setFromQuaternion(q,'YXZ');from.x=cam.position.x;from.y=cam.position.y;from.z=cam.position.z;from.yaw=e0.y;from.pitch=e0.x;from.roll=e0.z;from.fov=town.fov;if(body){stood.copy(body.position);faced=body.rotation.y;}plainWay=calm||!actor||!!vehicle?.visible;/* only a ball that lies on the deck near you, not behind you: it would roll through your legs */postX=postFor(stood);mayRoll=!!ball?.visible&&!plainWay&&Math.hypot(ball.position.x-stood.x,ball.position.z-stood.z)<4&&ball.position.z<stood.z+.25&&Math.hypot(ball.position.x-postX,ball.position.z-POST.z)<POST.from&&Math.abs(ball.position.y-stood.y-.19)<.35;still_=false;
    world.resize();world.camera.aspect=town.aspect;t=0;late=0;over=0;ran=0;fade=-1;tapped=false;wet0=false;at.x=LAND.x;at.z=LAND.z;freeTurn=requestAnyOrientation();addEventListener('pointerdown',tap,true);addEventListener('keydown',tap,true);addEventListener('resize',resize);addEventListener(SET_TIME_EVENT,timeEvent);document.addEventListener('visibilitychange',seen);
-   host=document.createElement('div');host.setAttribute('data-surf-host','');document.body.appendChild(host);root=Dom.createRoot(host) as unknown as typeof root;const again=outings++>0;way=planOut(stood,faced,out.yaw,again,going?Math.hypot(going.x,going.z):0);move=moveOut(from,stood,way.land,again,going);rideNow();if(!plainWay)actor!.begin();set({phase:'in'});root!.render(React.createElement(H.default,{room,mute:o.mute}));ride.audio.wake();run();},
+   host=document.createElement('div');host.setAttribute('data-surf-host','');document.body.appendChild(host);root=Dom.createRoot(host) as unknown as typeof root;const again=outings++>0;way=planOut(stood,faced,out.yaw,again,going?Math.hypot(going.x,going.z):0);move=moveOut(from,stood,way.land,again,going);ahead=going?0:way.take-.12/* the first step plays it; who comes running plays it aside at once */;rideNow();if(!plainWay)actor!.begin();set({phase:'in'});root!.render(React.createElement(H.default,{room,mute:o.mute}));ride.audio.wake();run();},
   close(){const w=onLeave(state.phase);if(w==='later')leaving=tapped=true;if(w!=='now')return;if(state.paused)set({paused:false});ride.input.hold=false;tapped=false;dry=false;
    home=planBack(stood,faced,out.yaw,outings>1);move=moveBack({...rest_,x:HOME.x+restAt.x,z:HOME.z+restAt.z},home.total);
    if(plainWay){setRatio(ratioWas);inner(0);still=grab(T.LinearFilter,still);fade=0;t=0;}else{fade=-1;t=-WASH.up-WASH.full/2;soak();}set({phase:'out'});ride.audio.event(plainWay?'paddle':'fall',plainWay?1:.6,S);world.start();},
