@@ -8196,7 +8196,8 @@ Owner: "we need to take a look at sea creatures from above, it still looks like 
   iPhone XS for those seconds: worked out from this, not measured on a phone.
   Tried and not kept: near whales solid, with the water's colour worked out by the whale (a quarter cheaper, but the sun's glints and the foam no longer pass over the body); only what stands out of the water solid (saves nothing). Kept: what lies flat on the water
   (the band round a whale is as wide as the whale) goes before the sums of the sea's surface, and dry skin skips them: 13.5 -> 12.4 ms.
-- **Bytes:** + 25 in the first download, + 3.9 KB in the kit (it loads later), + .06 KB in the sea's own later piece. Notes inside shader text are shipped to every player: write them as `${''/* note */}`, the build drops them.
+- **The blending belongs to three's key for a program.** Set it before the program is made (`seaBlend` as soon as the kit is there), never in `onBeforeCompile`: the program of the turtles, fish and jellies was kept under the old key, and the next change of the lights would have made it a second time in play.
+- **Bytes:** + 35 in the first download, + 3.9 KB in the kit (it loads later), + .06 KB in the sea's own later piece. Notes inside shader text are shipped to every player: write them as `${''/* note */}`, the build drops them.
 - **Tools:** `scripts/surf/above-lab.ts` (the animals in the game's own sea; run without a browser by `_recovery-nov20/above/gl`).
 
 ## Detailed animals for the underwater world (Dec 24 2026, branch `creatures-2`, not placed anywhere yet, not deployed, no phone test)
