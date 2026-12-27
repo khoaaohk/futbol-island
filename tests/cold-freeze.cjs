@@ -111,7 +111,7 @@ ok('1 wiring: Town makes the wait in the nb hold (card up), pauses the load warm
  const t=src('components/Town.tsx');
  assert.match(t,/if\(essOn&&!essW\)\{try\{essW=createEssWait\(renderer,scene,camera,\{beacon,extra:lwComicScenes\(renderer\)[^}]*\}\);\/\*[^*]*\*\/loadWarmPause\(renderer,true\);\}/);
  assert.match(t,/const essHold=!!essW&&essW\.step\(\);\s*if\(!essHold&&\(noBlockClean\(renderer\)\|\|performance\.now\(\)-nbHold>NB_HOLD_MS\)\)/);
- assert.match(t,/NB_HOLD_MS\+1500\+\(essOn\?ESS_CAP_MS:0\)\)/);assert.match(t,/essOn=essReadyOn\(\)/);
+ assert.match(t,/\},NB_HOLD_MS\+1500\+\(essOn\?ESS_CAP_MS:0\),conductor\.on\);/);assert.match(t,/essOn=essReadyOn\(\)/);
  assert.match(src('lib/graphics/comicRoomLook.ts'),/if\(essMode\(\)>0\)noBlockSoft\(renderer,\(\)=>inner\(sc,cam\)\);[^]*?else inner\(sc,cam\);/);
  assert.match(src('lib/graphics/noBlockPrograms.ts'),/const essOn=opts\.ess\?\?essMode\(\)>0/);
  assert.match(src('lib/graphics/loadWarm.ts'),/if\(ok\)\{known\.add\(x\.p as object\);nbMarkReady\(x\.p as object\);/);
