@@ -18,6 +18,37 @@ ok('what a stroke leaves is born at the tail, the flukes, the wing tips, where t
   const prog=vertex(e.material,{many,text:s=>s.replace(/N=cross\(pose\([^;]*;/,'N=n;')});w.run(14,1/60,()=>{const news=w.born.splice(0).filter(b=>b.k==='swirl');if(!news.length||seen>5)return;const g=e.geometry,n=g.getAttribute('position').count,to=new Float32Array(n*3),c=many?e.count:1;prog.uniforms();
    for(const b of news){/* a stroke, not a turn: about its up, its side or its nose */let best=9,size=1,his=0;for(let i=0;i<c;i++){const M=many?e.instanceMatrix.array.slice(i*16,i*16+16):Float32Array.from(e.matrix.elements),s=len(M[8],M[9],M[10]);if(s<.05||len(M[12]-b.N[0],M[13]-b.N[1],M[14]-b.N[2])>9*s)continue;prog.all(g,i,M,to,0);for(let q=0;q<n;q++){const d=len(to[q*3]-b.N[0],to[q*3+1]-b.N[1],to[q*3+2]-b.N[2])/s;if(d<best){best=d;size=s;his=i;}}}worst=Math.max(worst,best);seen++;
      /* and on the side where its tail is just then */if((W.by==='side'||W.by==='up')&&!w.great&&!W.tall){const M=e.instanceMatrix.array.slice(his*16,his*16+16),s=len(M[8],M[9],M[10]),q=W.by==='up'?4:0,I=W.by==='up'?1:0,own=(x,y,z,h)=>((x-M[12])*M[h]+(y-M[13])*M[h+1]+(z-M[14])*M[h+2])/s/s;prog.all(g,his,M,to,0);let end=0;for(let i=0;i<n;i++)end=Math.min(end,own(to[i*3],to[i*3+1],to[i*3+2],8));let sum=0,k=0;for(let i=0;i<n;i++)if(own(to[i*3],to[i*3+1],to[i*3+2],8)<end*.88){sum+=own(to[i*3],to[i*3+1],to[i*3+2],q);k++;}const at=own(b.N[0],b.N[1],b.N[2],q);if(own(b.N[0],b.N[1],b.N[2],8)<end*.6)assert(Math.abs(sum/k-at)<.24,kind+': the tail is at '+(sum/k).toFixed(2)+', the curl at '+at.toFixed(2));told.add(kind);}const out=Math.hypot(b.N[0]-(e.isInstancedMesh?1e9:e.matrix.elements[12]),b.N[2]-(e.isInstancedMesh?1e9:e.matrix.elements[14]));assert(best<(w.great?(Math.abs(out-W.fin[0]*size)<.8*size?1.05/* the fin tip of a turn: it swings a metre and a half up and down */:.75):W.by==='wing'?.52/* (in a turn: where the wing is on the whole) */:.42),kind+': a curl '+best.toFixed(2)+' of its metres away from it');}});assert(seen>=2,kind+' left only '+seen);}});
+ok('bending either way moves the wake with the flukes but leaves the outer fin alone',()=>{
+ const {BROW,BEND}=load('lib/under/life/body.ts');
+ // Same path, with and without the bend drawn by dolphin.ts / great.ts.
+ const size=1.4;
+ for(const [kind,gain,pivot] of [['dolphin',.13,.15],['orca',.14,.42],['manatee',.16,.10]])for(const sign of [-1,1]){
+  const bend=sign*.7,straight=puppet(kind,size),curved=puppet(kind,size);
+  const body=new Float64Array(BROW);body[BEND]=bend;
+  Object.assign(curved.O.knock,{swim:{},body});
+  const offset=size*bend*gain*(K.WAKE[kind].p[2]-pivot)**2;
+  const check=(v,turn,time,rate,kindOfWake)=>{
+   const start=straight.U.uTime.value;
+   for(const p of [straight,curved]){p.born.length=0;p.go(v,turn,time,rate);}
+   const a=straight.born,b=curved.born;
+   assert.equal(a.length,b.length,kind+' changed wake count');
+   let moved=0;
+   for(let i=0;i<a.length;i++){
+    if(a[i].k!==kindOfWake)continue;
+    // The outer fin is the second swirl of a turn.
+    const fin=turn&&a[i-1]?.t===a[i].t;
+    const yaw=turn*(a[i].t-start),dx=b[i].N[0]-a[i].N[0],dz=b[i].N[2]-a[i].N[2];
+    const shift=fin?0:offset;
+    assert(Math.hypot(dx-shift*Math.cos(yaw),dz+shift*Math.sin(yaw))<.003,kind+' misplaced '+kindOfWake);
+    if(!fin)moved++;
+   }
+   assert(moved>0,kind+' left no '+kindOfWake);
+  };
+  check(1,0,2,5,'swirl');
+  check(4,0,1,0,'jet');
+  check(2,sign*.6,3,0,'swirl');
+ }
+});
 ok('what it left stays where it was left: the wake lies along the way it swam, straight or bent',()=>{const run=om=>{const p=puppet('reef-shark',1.3),way=[];for(let i=0;i<20;i++){p.go(1.05,om,.1,2.3);way.push(p.place());}p.born.length=0;for(let i=0;i<70;i++){p.go(1.05,om,.1,2.3);way.push(p.place());}const b=p.born.filter(b=>b.k==='swirl');assert(b.length>4,'only '+b.length);let off=0;for(const c of b){/* after its whole life */const f=(1-Math.exp(-c.N[9]*1.9))/1.9,X=c.N[0]+c.N[3]*f,Z=c.N[2]+c.N[5]*f;off=Math.max(off,Math.min(...way.map(q=>len(q[0]-X,q[2]-Z))));}
   /* how much the chain of them bends */const f=b.filter(c=>Math.abs(c.N[11])>.9),A=f.slice(0,3),Z=f.slice(-3),dir=L=>Math.atan2(L[2].N[0]-L[0].N[0],L[2].N[2]-L[0].N[2]);let d=dir(Z)-dir(A);d-=2*Math.PI*Math.round(d/2/Math.PI);return{off,bend:Math.abs(d)};};
  const a=run(0),b=run(.42);assert(a.off<.75,'straight on, a curl drifts '+a.off.toFixed(2)+' m off the way');assert(b.off<1,'in a turn, a curl lies '+b.off.toFixed(2)+' m off the way');assert(a.bend<.5&&b.bend>1,'the wake bends '+a.bend.toFixed(2)+' straight on and '+b.bend.toFixed(2)+' in a turn');});

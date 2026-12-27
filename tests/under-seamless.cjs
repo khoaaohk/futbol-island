@@ -51,5 +51,24 @@ ok('the splash is water: no dark rim, nothing of it before the feet slip in or t
 ok('what stands there to read goes with the touch, on both ways, and is not back before you float; the football comes out of the pack once you lie level; with less motion the body eases into its pose',()=>{const r=read('lib/under/isleRoom.ts'),p=src('lib/under/page.ts');assert(/style\.transition='opacity \.2s';s\.style\.opacity=away\?'0':'';/.test(r)&&/script,\.hud-stack,'\+PILLS/.test(r),'the island’s card has a clock of its own');assert(/if\(\(phase!=='ready'&&phase!=='making'\)!==crossing\)cross\(!crossing\);/.test(r));
  assert(/function surface\(\)\{for\(const f of after\.splice\(0\)\)f\(\);page\.hush\(\);/.test(r)&&/hush\(\)\{mum=true;/.test(p)&&/weak=false,credit=''\)=>\{if\(mum\)return;/.test(p)&&/enter\(held\)\{if\(!w\)return;mum=false;/.test(p),'the sea’s card too, and nothing new comes on the way');
  assert(/S\.under>\.3&&!diver\?\.folds/.test(src('lib/under/underWorld.ts'))&&/get folds\(\)\{return tuck>=0&&tuck<1;\}/.test(read('lib/under/diver.ts')));const s=src('lib/graphics/swimPose.ts'),q=+/SWIM_SETTLE_CALM=(\d+)/.exec(s)[1];assert(q>=9&&1-Math.exp(-q*P)<.45&&/reduced\?SWIM_SETTLE_CALM:SWIM_SETTLE\)/.test(s),'never the whole way in one picture');});
-ok('the hands never stop: the sea’s stick goes only when the line is on the glass, the island’s has the same thumb a beat later; the speed is kept',()=>{const r=read('lib/under/isleRoom.ts'),h=read('lib/under/hud.ts'),p=read('lib/under/page.ts');assert(/thumb/.test(h)&&/leave\(\)/.test(p));assert(/for\(const \[n,x,y\] of \[\['pointerdown',f\.x,f\.y\],\['pointermove',f\.nowX,f\.nowY\]\]/.test(r));assert(/S\.speed=Math\.max\(S\.speed,Math\.min\(4,Math\.hypot\(sea\.v\.x,sea\.v\.z\)\)\)/.test(r));/* the sounds go with the line, not with a clock */assert(/page\.wet\(under_\)/.test(r)&&/under_=calm\?fade:share\(g\)/.test(r));});
+ok('the hands never stop: the sea’s stick goes only when the line is on the glass, the island’s has the same thumb a beat later; the speed is kept',()=>{const r=read('lib/under/isleRoom.ts'),h=read('lib/under/hud.ts'),p=read('lib/under/page.ts');assert(/thumb/.test(h)&&/leave\(\)/.test(p));assert(/for\(const \[n,x,y\] of \[\['pointerdown',f\.x,f\.y\],\['pointermove',live\.x,live\.y\]\]/.test(r));assert(/S\.speed=Math\.max\(S\.speed,Math\.min\(4,Math\.hypot\(sea\.v\.x,sea\.v\.z\)\)\)/.test(r));/* the sounds go with the line, not with a clock */assert(/page\.wet\(under_\)/.test(r)&&/under_=calm\?fade:share\(g\)/.test(r));});
+ok('surfacing only restores a still-held stick, at its latest position',()=>{
+ const r=src('lib/under/isleRoom.ts');
+ const listen=r.slice(r.indexOf('const thumb=(e:PointerEvent)'),r.indexOf(',keyed=(e:KeyboardEvent)'));
+ const home=r.slice(r.indexOf('function home(){'),r.indexOf('\n',r.indexOf('function home(){')));
+ const js=ts.transpileModule(listen+';'+home,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+ for(const phase of ['out','gone'])for(const action of ['pointermove','pointerup','pointercancel','pointerdown']){
+  const sent=[],noop=()=>{},id=-12;
+  const ctx={phase,touches:new Map(),thumb_:null,dim:noop,requestAnimationFrame:noop,css:{remove:noop},slot:{},freeTurn:null,
+   document:{querySelector:()=>null},renderer:{domElement:{dispatchEvent:e=>sent.push([e.type,e.pointerId,e.clientX,e.clientY])}},
+   PointerEvent:class{constructor(type,o){Object.assign(this,o,{type});}}};
+  const event=(type,x,y)=>({pointerType:'touch',pointerId:id,type,clientX:x,clientY:y});
+  const {thumb,home:restore}=vm.runInNewContext(js+';({thumb,home})',ctx);
+  thumb(event('pointerdown',50,650));
+  ctx.thumb_={id,x:50,y:650,nowX:60,nowY:620};
+  thumb({...event('pointerup',0,0),pointerId:7});
+  thumb(event(action,72,605));restore();
+  assert.deepEqual(sent,phase==='out'&&action==='pointermove'?[['pointerdown',id,50,650],['pointermove',id,72,605]]:[],phase+' '+action);
+ }
+});
 console.log(bad?'\n'+bad+' failed':'under-seamless: all good');process.exit(bad?1:0);
