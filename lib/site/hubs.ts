@@ -66,7 +66,7 @@ export const HUBS:readonly Hub[]=[
   title:`Soccer Quiz for Kids: Play ${MIX_COUNT} Questions, With Answers`,
   description:`Play a free soccer quiz for kids: ${MIX_COUNT} questions with answers on rules, positions and the World Cup. Then try ${QUIZ_QS} more in our lesson quizzes.`,
   h1:`Soccer quiz for kids: play ${MIX_COUNT} questions, with answers`,
-  lead:`This free soccer quiz for kids has ${MIX_COUNT} questions on rules, positions, football words, the World Cup and famous players: play it right here and see why each answer is right. Below it are all the answers, to read aloud, and ${QUIZ_LESSONS.length} more quizzes with ${QUIZ_QS} questions, one at the end of every lesson. ${DEFINITION}`,
+  lead:`Futbol Island’s free soccer quiz for kids has ${MIX_COUNT} questions on rules, positions, football words, the World Cup and famous players: play it right here and see why each answer is right. Below it are all the answers, to read aloud, and ${QUIZ_LESSONS.length} more quizzes with ${QUIZ_QS} questions, one at the end of every lesson. ${DEFINITION}`,
   groups:QUIZ_GROUPS,
   faq:[
    {q:'How many quiz questions are there?',a:`${QUIZ_QS} questions across ${QUIZ_LESSONS.length} lesson quizzes: ${QUIZ_GROUPS.map(g=>`${g.lessons.length} in ${g.title.replace(' quizzes','')}`).join(', ')}.`},

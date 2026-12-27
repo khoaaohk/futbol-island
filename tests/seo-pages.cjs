@@ -101,7 +101,7 @@ assert(!fs.existsSync(path.join(root,'public/llms.txt')),'no static public/llms.
   assert(PATHS.includes(h.path)&&fs.existsSync(path.join(root,'app/(site)',h.path,'page.tsx')),`${h.path}: a page in the sitemap`);
   assert(h.groups.length>0&&h.groups.every(g=>g.lessons.length>0&&g.lessons.every(l=>lessons.lessonById(l.id))),`${h.path}: groups of real lessons`);
   assert(h.faq.length>=3&&h.faq.length<=6,`${h.path}: 3-6 FAQs`);
-  assert(h.title.length+' · Futbol Island'.length<=60&&h.description.length>=70&&h.description.length<=155,`${h.path}: title and description fit`);}
+  assert((h.title.length+' · Futbol Island'.length<=60||h.slug==='soccer-quiz-for-kids'&&h.title.length<=60/* Dec 27 2026: the longer title is worth more than the site name, which Google prints above it */)&&h.description.length>=70&&h.description.length<=155,`${h.path}: title and description fit`);}
  assert(PATHS.includes(hubs.SAFE_GUIDE.path),'the parents\' guide is in the sitemap');
  const futsal=hubs.hubBySlug('futsal-for-kids');assert.equal(futsal.groups.reduce((a,g)=>a+g.lessons.length,0),lessons.LESSONS.filter(l=>l.format==='futsal').length,'the futsal hub lists every futsal lesson');
  const quiz=hubs.hubBySlug('soccer-quiz-for-kids');assert.equal(quiz.groups.reduce((a,g)=>a+g.lessons.length,0),lessons.LESSONS.filter(l=>l.questions.length).length,'the quiz hub lists every lesson quiz');

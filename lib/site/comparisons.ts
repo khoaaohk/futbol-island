@@ -51,7 +51,7 @@ export const COMPARISONS:readonly Comparison[]=[
   /* Dec 27 2026 (click rate): was "Striker vs Winger: What Is the Difference in Soccer?" / "Striker vs winger: what is the difference?"; Google's own
      answer explains the difference, so the page now adds a five-question "which one are you?". Review Jan 17 2027. */
   title:'Striker vs Winger: The Difference, and Which One Are You?',h1:'Striker vs winger: the difference, and which one are you?',
-  desc:'Striker or winger? Answer five quick questions to see which one you are, then compare the two football (soccer) positions side by side: job, place, numbers.',
+  desc:'Striker or winger? Answer five quick questions to see which one you are, then compare the two football (soccer) positions side by side.',
   pick:{title:'Striker or winger: which one are you?',intro:'Five quick choices, no wrong answers. Pick what sounds most like you on the field.',
    qs:[{q:'The ball is on the other side of the field. Where do you want to be?',a:'In the middle, close to the goal',b:'Out by the sideline, with space in front of me'},
     {q:'A defender stands in front of you. What do you do?',a:'Hold the ball with my back to goal and lay it off',b:'Run at them and try to dribble past'},

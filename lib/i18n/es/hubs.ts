@@ -56,7 +56,7 @@ function words(h:Hub):HubEs{
    return {crumb:'Trivia de fútbol',blurb:`${n} pruebas con ${Q} preguntas`,title:`Trivia de fútbol para niños: ${MIX_COUNT} preguntas y respuestas`,
    description:`Juega una trivia de fútbol para niños: ${MIX_COUNT} preguntas con respuestas sobre reglas, posiciones y Mundiales. Y ${Q} más en las pruebas de las lecciones.`,
    h1:`Trivia de fútbol para niños: ${MIX_COUNT} preguntas y respuestas`,
-   lead:`Esta trivia de fútbol para niños tiene ${MIX_COUNT} preguntas sobre reglas, posiciones, palabras del fútbol, Mundiales y jugadores famosos: juégala aquí mismo y mira por qué cada respuesta es la correcta. Debajo están todas las respuestas, para leer en voz alta, y ${n} pruebas más con ${Q} preguntas, una al final de cada lección. ${DEFINITION_ES}`,
+   lead:`La trivia de fútbol para niños de Futbol Island tiene ${MIX_COUNT} preguntas sobre reglas, posiciones, palabras del fútbol, Mundiales y jugadores famosos: juégala aquí mismo y mira por qué cada respuesta es la correcta. Debajo están todas las respuestas, para leer en voz alta, y ${n} pruebas más con ${Q} preguntas, una al final de cada lección. ${DEFINITION_ES}`,
    groups:groups.map(({title,line})=>({title,line})),
    faq:one({q:'¿Cuántas preguntas hay?',a:`${Q} preguntas en ${n} pruebas de lecciones: ${andEs(groups.map((x,i)=>`${g[i].lessons.length} de ${x.f}`))}.`},
     {q:'¿Cómo funciona una prueba en el juego?',a:'Cada idea se muestra en una cancha con jugadores que se mueven, la explica la voz de un entrenador paso a paso y se repasa con una prueba rápida. Una lección solo cuenta cuando todas las respuestas son correctas.'},
