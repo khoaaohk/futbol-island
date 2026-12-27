@@ -1,0 +1,28 @@
+/* "Which one are you?" (components/site/WhichOne.tsx, Dec 27 2026). The page's tint panel, the quiz pages' pitch colours, two equal
+   answer buttons. Flat tones, no outline, no shadow at rest. The gold player steps across the drawing once per answer. */
+.panel{display:grid;gap:16px;max-width:760px;background:var(--surface,#ecefdf);border-radius:var(--r-lg,24px);padding:16px;margin-top:16px}
+@media(min-width:720px){.panel{padding:24px}}
+.pitch{display:block;width:100%;height:auto;border-radius:var(--r-md,16px)}
+.word text{font:800 4px/1 var(--sans);text-anchor:middle;fill:#14221d}
+/* data-lean: -5 (five "striker" answers) to 5 (five "winger" answers); a tie waits between the two places, five the same stands on one */
+.you{transform:translate(68px,29px);transition:transform .45s cubic-bezier(.34,1.3,.64,1)}
+.you[data-lean="-1"]{transform:translate(64.4px,28.1px)}.you[data-lean="-2"]{transform:translate(60.8px,27.2px)}.you[data-lean="-3"]{transform:translate(57.2px,26.3px)}.you[data-lean="-4"]{transform:translate(53.6px,25.4px)}.you[data-lean="-5"]{transform:translate(50px,24.5px)}
+.you[data-lean="1"]{transform:translate(71.6px,28.1px)}.you[data-lean="2"]{transform:translate(75.2px,27.2px)}.you[data-lean="3"]{transform:translate(78.8px,26.3px)}.you[data-lean="4"]{transform:translate(82.4px,25.4px)}.you[data-lean="5"]{transform:translate(86px,24.5px)}
+.youWord{font:800 3px/1 var(--sans);text-anchor:middle;fill:#14221d}
+.step,.end{display:grid;gap:10px;min-height:236px;align-content:start}
+@media(min-width:560px){.step,.end{min-height:164px}}
+.panel p{margin:0}
+/* the page's own link look (site.module.css) */
+.end a{color:var(--ink,#14221d);font-weight:600;text-decoration:underline;text-decoration-color:var(--gold,#e6b84f);text-decoration-thickness:2px;text-underline-offset:.2em}
+@media(hover:hover){.end a:hover{text-decoration-color:var(--ink,#14221d)}}
+.count{font-size:var(--t-cap,15px);font-weight:700;color:var(--ink-soft,#5b675f)}
+.panel .q{margin:0;font-size:22px;line-height:1.25;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+.choices{display:grid;gap:10px}
+@media(min-width:560px){.choices{grid-template-columns:1fr 1fr}}
+.choice{min-height:64px;padding:12px 18px;border:0;border-radius:var(--r-md,16px);background:var(--paper,#fbf7ee);color:var(--ink,#14221d);font:800 17px/1.3 var(--sans);text-align:left;cursor:pointer;touch-action:manipulation}
+.again{justify-self:start;min-height:48px;padding:0 22px;border:0;border-radius:var(--r-pill,999px);background:var(--ink,#14221d);color:var(--paper,#fbf7ee);font:800 16px/1.2 var(--sans);cursor:pointer}
+.choice:active,.again:active{translate:0 1px}
+.choice:focus-visible,.again:focus-visible{outline:3px solid #ffd451;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.you{transition:none}}
+/* Shared button hover (owner, Nov 23 2026; tokens in app/globals.css --btn-hover-*): mouse only */
+@media(hover:hover) and (pointer:fine){.choice.choice:hover,.again.again:hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}}
