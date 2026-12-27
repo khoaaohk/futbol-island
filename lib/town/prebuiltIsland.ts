@@ -209,15 +209,23 @@ export const prebuiltWorldData=()=>data;
  * identity, area-load refills) but not its CPU array: freed after each upload; propReactions reads the hit prop's run back from the GPU.
  * Empty (= keep everything, as before) until the world data is in.
  */
-let gpuOnly:Set<string>|null=null;
+let gpuOnly:Set<string>|null=null,swapKeys:Set<string>|null=null;
 function gpuOnlyKeys():ReadonlySet<string>{
  if(gpuOnly)return gpuOnly;if(!data||!gpuReadbackOn())return new Set();
  const dress=new Set<string>(),other=new Set<string>(),key=(r:unknown)=>(r as {c?:string}).c;
  for(const sp of data.propSpecs as unknown as {dress?:boolean;parts:{r:unknown}[]}[])for(const p of sp.parts){const c=key(p.r);if(c)(sp.dress?dress:other).add(c);}
- for(const [,runs] of data.gashapon)for(const r of runs){const c=key(r.r);if(c)other.add(c);}
+ swapKeys=new Set();for(const [,runs] of data.gashapon)for(const r of runs){const c=key(r.r);if(c){other.add(c);swapKeys.add(c);}}
  gpuOnly=new Set([...dress].filter(k=>!other.has(k)));return gpuOnly;}
 /** After an upload: drop the CPU array of each GPU-only position (first fill and area-load refills alike). */
 function freeGpuOnly(meshes:readonly T.Mesh[]){for(const m of meshes)if(m.geometry.userData.gpuPos){const pos=m.geometry.getAttribute('position');if(pos)freeUploadedAttribute(pos as T.BufferAttribute,'prop-gpu:'+m.name);}}
+/**
+ * PLAY (Dec 27 2026): the other kept positions, for the island's own kicked things (a lamp, a palm, a bench): `fn` (propReactions.thin) takes
+ * their own corners out and lets the piece's array go. It gets the pieces that are in now and each one that arrives later, always after its upload.
+ * Not the pieces with a capsule machine (swapKeys): the swap folds the machine in the array itself.
+ */
+let ownRuns:((list:T.BufferAttribute[])=>void)|null=null;
+const ownRunsOf=(list:readonly T.Object3D[])=>{const out:T.BufferAttribute[]=[];for(const o of list){const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;if(g?.userData.ownRuns)out.push(g.getAttribute('position') as T.BufferAttribute);}return out;};
+export function onOwnRuns(scene:T.Scene,fn:(list:T.BufferAttribute[])=>void):()=>void{ownRuns=fn;fn(ownRunsOf(scene.children));return ()=>{if(ownRuns===fn)ownRuns=null;};}
 
 /**
  * Image mode: frees a geometry's arrays (bounding box / sphere computed first; counts, types and item sizes kept, so the batching
@@ -334,7 +342,7 @@ function fillSlot(s:Slot,c:PackChunk,sp:{addChunk(m:T.Mesh):boolean}|null,fp:{ad
  if(!g.getAttribute('uv')){const m=s.mesh.material as T.Material&{defaultAttributeValues?:Record<string,number[]>};m.defaultAttributeValues??={};m.defaultAttributeValues.uv??=[0,0];}// the uv the bake dropped (all zero)
  // prop reactions / gashapon swap read only the POSITION of these chunks (on the device createPropReactions keepCpu's just that
  // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.
- if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos){if(gpuOnlyKeys().has(s.meta.key))g.userData.gpuPos=true;else keepCpuAttr(pos as T.BufferAttribute);g.userData.areaPos=pos;}}
+ if(s.neon)g.userData.keepCpu=true;else if(s.keepCpu){const pos=g.getAttribute('position');if(pos){if(gpuOnlyKeys().has(s.meta.key))g.userData.gpuPos=true;else{keepCpuAttr(pos as T.BufferAttribute);if(swapKeys&&!swapKeys.has(s.meta.key))g.userData.ownRuns=true;}g.userData.areaPos=pos;}}
  s.mesh.updateMatrixWorld(true);if(sp){const t=performance.now();sp.addChunk(s.mesh);packSteps.shadow+=performance.now()-t;packSteps.geom-=performance.now()-t;}fp?.addChunk(s.mesh);s.filled=true;return g;
 }
 /** Copies out every array still held that is a VIEW into a pack's decoded buffer (one survivor keeps the whole pack alive). */
@@ -348,7 +356,7 @@ function areaSlotApi(list:Slot[],r:T.WebGLRenderer|null):AreaSlotApi{
  return {spheres,filled:k=>!!byKey.get(k)?.filled,gone(){void updateWatch()?.check(true);}/* area-net (Dec 22 2026): a 404 = a newer release: "New update ready. Tap to refresh." */,
   fill(c){const s=byKey.get(c.key);if(!s||s.filled)return -1;const n=arrBytesOf(c);fillSlot(s,c,null,null);batch.push(s.mesh);return n;},
   flush(){const meshes=batch;batch=[];if(!meshes.length)return;keepMachineTris(meshes);const prev=renderer;renderer=r;
-   try{if(upload(meshes)){freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));freeGpuOnly(meshes);}}catch{/* a lost context: drawn (uploaded) at first use */}finally{renderer=prev;}
+   try{if(upload(meshes)){freeUploadedNow(meshes.filter(m=>!m.geometry.userData.keepCpu));freeGpuOnly(meshes);ownRuns?.(ownRunsOf(meshes));}}catch{/* a lost context: drawn (uploaded) at first use */}finally{renderer=prev;}
    unview(meshes);},
   release(k){const s=byKey.get(k);if(!s||!s.filled)return 0;const old=s.mesh.geometry;let n=old.index?.count?(old.index.array.byteLength):0;for(const a in old.attributes)n+=(old.attributes[a] as T.BufferAttribute).count*(old.attributes[a] as T.BufferAttribute).itemSize*4;
    const kept=old.userData.areaPos as T.BufferAttribute|undefined;const ph=placeholder(s.meta,kept??null);if(kept)ph.userData.areaPos=kept;
