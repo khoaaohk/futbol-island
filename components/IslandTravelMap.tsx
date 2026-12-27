@@ -58,7 +58,10 @@ export default function IslandTravelMap({position:stands,open,onOpenChange,roads
  // where you swim, and every way of closing it closes both.
  const from=useRef<{open:boolean;at:Pt|null;you:Pt|null}>({open:false,at:null,you:null});if(open!==from.current.open)from.current=open?{open,at:turn.at,you:turn.you}:{...from.current,open};
  const position=from.current.you??stands,sea=useRef<{gone():void}|null>(null),[over,setOver]=useState(false);
- useEffect(()=>{if(open)return;turn.back?.(null);const t=setTimeout(()=>{sea.current?.gone();sea.current=null;setOver(false);},260);return()=>clearTimeout(t);},[open]);
+ useEffect(()=>{const clear=()=>{sea.current?.gone();sea.current=null;setOver(false);};
+  if(open){if(sea.current)clear();return;} // Reopened before the closing animation finished.
+  turn.back?.(null);const t=setTimeout(clear,260);return()=>clearTimeout(t);},[open]);
+ useEffect(()=>()=>{sea.current?.gone();sea.current=null;},[]);
  const dialog=useRef<HTMLDialogElement>(null),close=useRef<HTMLButtonElement>(null),restore=useRef<HTMLElement|null>(null);
  /* before the first paint: the effect that lays the map out measures the window, and at the second opening its size is known already */
  useLayoutEffect(()=>{const el=dialog.current;if(!el)return;let timer:ReturnType<typeof setTimeout>|undefined;if(open&&!el.open){restore.current=document.activeElement instanceof HTMLElement?document.activeElement:null;el.showModal();(from.current.at?turnButton:close).current?.focus({preventScroll:true});}else if(!open&&el.open){const finish=()=>{el.close();restore.current?.focus({preventScroll:true});};if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();else timer=setTimeout(finish,240);}return()=>clearTimeout(timer);},[open]);
@@ -76,7 +79,7 @@ export default function IslandTravelMap({position:stands,open,onOpenChange,roads
  const friendTip=useCallback((dot:FriendDot,text:string,el:Element|null)=>{if(!el){setTip(t=>t?.friend?.id===dot.id?null:t);return;}
   const r=el.getBoundingClientRect(),d=dialog.current?.getBoundingClientRect();tipAnchor.current=el as HTMLElement;
   setTip(t=>t?.friend?.id===dot.id&&t.friend.text===text?t:{kind:'friend',x:r.left+r.width/2-(d?.left??0),top:r.top-(d?.top??0),bottom:r.bottom-(d?.top??0),friend:{id:dot.id,name:dot.name,text}});},[]);
- const legend=mapLegend(usePartyHasFriends(open),usePlayersOnMap(open));// "Players": public world, other players on the map (Nov 13 2026)
+ const live=open&&!over,legend=mapLegend(usePartyHasFriends(live),usePlayersOnMap(live));// "Players": public world, other players on the map (Nov 13 2026)
  const needsCenter=useRef(true),drag=useRef<{id:number;sx:number;sy:number;x:number;y:number;last:{x:number;y:number};moved:boolean}|null>(null),swallowClick=useRef(false);
  useEffect(()=>{if(open)return;const d=drag.current;drag.current=null;swallowClick.current=false;stage.current?.removeAttribute('data-dragging');if(d&&view.current?.hasPointerCapture(d.id))view.current.releasePointerCapture(d.id);},[open]);
  const scale=size.w&&size.h?sheetScale(size.w,size.h,size.fit):0,stageW=MAP_W*scale,stageH=MAP_H*scale;
@@ -87,22 +90,27 @@ export default function IslandTravelMap({position:stands,open,onOpenChange,roads
  const [holes,setHoles]=useState<number[][]>([]),clamp=(x:number,y:number,home=false)=>{const hx=home?(HOME_X-MAP_X)*scale:0,hy=home?(HOME_Z-MAP_Z)*scale:0,held=(v:number,a:number,b:number)=>Math.max(a,Math.min(Math.max(a,b),v));return{x:Math.round(held(x,hx,home?Math.min(maxX,hx+CONTENT_W*scale-size.w):maxX)),y:Math.round(held(y,hy,home?Math.min(maxY,hy+HOME_H*scale-size.h):maxY))};};
  useEffect(()=>{if(!open){needsCenter.current=true;return;}const el=view.current;if(!el)return;const measure=()=>{const w=el.clientWidth,h=el.clientHeight,fit=matchMedia(MAP_FIT_QUERY).matches;setSize(s=>s.w===w&&s.h===h&&s.fit===fit?s:{w,h,fit});};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[open]);
  // Open centred on the player (a tall window shows a little more of the north: there wait the wave and the first signs under water), before the first visit with the stadium in the picture too, and a little
- // to one side where a button would lie on a sign (mapSheet.ts clearOf); or where the other side was looked at. After a resize just keep the view inside the map.
+ // to one side where a button would lie on a sign (mapSheet.ts clearOf); or where the other side was looked at. A turned phone or a resized window keeps the middle of the map in the middle.
  useLayoutEffect(()=>{const el=view.current;if(!open||!scale||!el||el.clientWidth!==size.w||el.clientHeight!==size.h/* turned or resized while it was closed: the measure above brings it back here */)return;/* the names keep clear of the buttons too: where they lie, read once a size */const still=Array.from(el.parentElement!.querySelectorAll('button'),b=>[b.offsetLeft-4,b.offsetTop-4,b.offsetLeft+b.offsetWidth+4,b.offsetTop+b.offsetHeight+8]).filter(b=>b[2]-b[0]>8);setHoles(still);
-  if(!needsCenter.current){setPan(p=>{const c=clamp(p.x,p.y);return c.x===p.x&&c.y===p.y?p:c;});return;}
-  needsCenter.current=false;setEased(false);const P=position,at=from.current.at,home=P.x>=HOME.minX&&P.x<=HOME.maxX&&P.z>=HOME.minZ&&P.z<=HOME.maxZ,tall=HOME_H*scale<=size.h;
-  if(at){setPan(around(at));return;}/* a short screen opens on all the islands; from out at sea on where you are */if(size.fit&&home){setPan(clamp((ISLES.x-MAP_X+ISLES.w/2)*scale-size.w/2,(ISLES.z-MAP_Z+ISLES.h/2)*scale-size.h/2));return;}
+  const P=position,at=from.current.at,home=P.x>=HOME.minX&&P.x<=HOME.maxX&&P.z>=HOME.minZ&&P.z<=HOME.maxZ,tall=HOME_H*scale<=size.h,/* a short screen shows all the islands; from out at sea where you are */isles=size.fit&&home?around({x:ISLES.x+ISLES.w/2,z:ISLES.z+ISLES.h/2}):null;setEased(false);
+  if(!needsCenter.current){setPan(isles??around(eye.current));return;}
+  needsCenter.current=false;if(at){lay(around(at));return;}if(isles){lay(isles);return;}
   const onSheet=(b:number[])=>[(b[0]-MAP_X)*scale,(b[1]-MAP_Z)*scale,(b[2]-MAP_X)*scale,(b[3]-MAP_Z)*scale,b[4]],comic=comicOn(),you=[(P.x-MAP_X)*scale,(P.z-MAP_Z)*scale] as const,bowl=[(STAD.x-MAP_X)*scale,(STAD.z-MAP_Z)*scale] as const,top=you[1]-size.h*(tall?.56:.5),L=layoutMap({k:mapLabelScale(scale),names:comic?comicMapNames(buildings):CLASSIC_MAP_NAMES,comic}),want=seen()?clamp(you[0]-size.w/2,top,home&&!tall):clamp(stadiumPan((position.x-MAP_X)*scale,(STAD.x-MAP_X)*scale,size.w),top,home&&!tall);
-  const [x,y]=clearOf([want.x,want.y],{w:size.w,h:size.h,max:[maxX,maxY],keep:!seen()&&bowl[0]>want.x&&bowl[0]<want.x+size.w?[you,bowl]:[you],holes:still,signs:[...signBoxes(L),...castleMarks(L).map(c=>[c.x-c.r,c.z-c.r,c.x+c.r,c.z+c.r,20])].map(onSheet),show:quietBoxes(L).map(onSheet)});setPan({x:Math.round(x),y:Math.round(y)});
+  const [x,y]=clearOf([want.x,want.y],{w:size.w,h:size.h,max:[maxX,maxY],keep:!seen()&&bowl[0]>want.x&&bowl[0]<want.x+size.w?[you,bowl]:[you],holes:still,signs:[...signBoxes(L),...castleMarks(L).map(c=>[c.x-c.r,c.z-c.r,c.x+c.r,c.z+c.r,20])].map(onSheet),show:quietBoxes(L).map(onSheet)});lay({x:Math.round(x),y:Math.round(y)});
  },[open,scale,size.w,size.h]);// eslint-disable-line react-hooks/exhaustive-deps
  /** What the window shows, metres: the names fit themselves into it each time the map has come to rest (mapLayout.ts labelsIn). */
  const win=useMemo(()=>{if(!scale||!holes.length)return null;const X=(px:number)=>MAP_X+(px+pan.x-offX)/scale,Z=(py:number)=>MAP_Z+(py+pan.y-offY)/scale;return{x0:X(5),z0:Z(5),x1:X(size.w-5),z1:Z(size.h-5),holes:holes.map(([a,b,c,d])=>({x0:X(a),z0:Z(b),x1:X(c),z1:Z(d)}))};},[pan,holes,scale,size,offX,offY]);
  const around=(p:Pt)=>clamp((p.x-MAP_X)*scale-size.w/2,(p.z-MAP_Z)*scale-size.h/2),turnButton=useRef<HTMLButtonElement>(null);
+ /** What lies in the middle of the window; `eye` = where the map was laid last, by its opening or by somebody's hand (not by a window that changed its size). */
+ const mid=(p:{x:number;y:number}):Pt=>({x:MAP_X+(p.x-offX+size.w/2)/scale,z:MAP_Z+(p.y-offY+size.h/2)/scale}),eye=useRef<Pt>({x:0,z:0}),lay=(p:{x:number;y:number})=>{eye.current=mid(p);setPan(p);};
  /** The sheet turns over, the middle of the window stays the middle. */
- const turnOver=()=>{const at={x:MAP_X+(panRef.current.x-offX+size.w/2)/scale,z:MAP_Z+(panRef.current.y-offY+size.h/2)/scale};if(turn.back){turn.back(at);onOpenChange(false);return;}
-  void import('@/lib/under/chartOnLand').then(m=>{const el=dialog.current;if(!el?.open||sea.current)return;setOver(true);sea.current=m.seaSide(el,{you:position,at,shut:()=>onOpenChange(false),turn:p=>{sea.current=null;setOver(false);setEased(false);setPan(around(p));}});}).catch(()=>{/* no network: the island's side stays */});};
+ // The island may be resized while the sea is on top. Use the current scale on return.
+ const restoreCentre=useRef<(at:Pt)=>void>(()=>{});
+ restoreCentre.current=p=>{setEased(false);lay(around(p));};
+ const turnOver=()=>{if(!scale)return;const request=from.current,at=mid(panRef.current);if(turn.back){turn.back(at);onOpenChange(false);return;}
+  void import('@/lib/under/chartOnLand').then(m=>{const el=dialog.current;if(!el?.open||sea.current||from.current!==request)return;sea.current=m.seaSide(el,{you:position,at,shut:()=>onOpenChange(false),turn:p=>{sea.current=null;setOver(false);restoreCentre.current(p);}});setOver(true);}).catch(()=>{/* no network: the island's side stays */});};
  /* back from the sea's side: the button one turned it with is in hand again (it could not take the focus while its side was away) */const away=useRef(false);useEffect(()=>{if(away.current&&!over&&open)turnButton.current?.focus({preventScroll:true});away.current=over;},[over]);// eslint-disable-line react-hooks/exhaustive-deps
- const move=(dir:Direction)=>{const p=panRef.current,dx=dir==='left'?-1:dir==='right'?1:0,dy=dir==='up'?-1:dir==='down'?1:0;const next=clamp(p.x+dx*size.w*STEP,p.y+dy*size.h*STEP);if(next.x===p.x&&next.y===p.y)return;setEased(true);setPan(next);
+ const move=(dir:Direction)=>{const p=panRef.current,dx=dir==='left'?-1:dir==='right'?1:0,dy=dir==='up'?-1:dir==='down'?1:0;const next=clamp(p.x+dx*size.w*STEP,p.y+dy*size.h*STEP);if(next.x===p.x&&next.y===p.y)return;setEased(true);lay(next);
   // An arrow that is about to disable itself would drop focus to the page: hand it to the map so arrow keys keep working.
   const atEdge=dir==='up'?next.y<=0:dir==='left'?next.x<=0:dir==='down'?next.y>=maxY:next.x>=maxX,active=document.activeElement;
   if(atEdge&&active instanceof HTMLElement&&active.dataset.dir===dir)view.current?.focus({preventScroll:true});};
@@ -122,7 +130,7 @@ export default function IslandTravelMap({position:stands,open,onOpenChange,roads
  const endDrag=(e:PointerEvent<HTMLDivElement>)=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;drag.current=null;if(!d.moved)return;
   // Cancellation and lost capture may have no useful coordinates. Keep the last painted position.
   const next=e.type==='pointerup'?clamp(d.x-(e.clientX-d.sx),d.y-(e.clientY-d.sy)):clamp(d.last.x,d.last.y);
-  stage.current?.removeAttribute('data-dragging');swallowClick.current=true;setEased(false);panRef.current=next;setPan(next);
+  stage.current?.removeAttribute('data-dragging');swallowClick.current=true;setEased(false);panRef.current=next;lay(next);
   if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);};
  // Keep the bubble on screen: clamp it sideways (its arrow still points at the mark) and flip it below the mark when there
  // is no room above. One measurement per tap; no loop.
@@ -144,7 +152,7 @@ export default function IslandTravelMap({position:stands,open,onOpenChange,roads
  <div className={`${shell.body} ${styles.body}`}><ul className={styles.legend} aria-label="Map key" data-map-legend data-legend-count={legend.length}>{legend.map(({tip:kind,...item})=><li key={item.label}>{kind?<button type="button" className={styles.legendTip} data-legend-tip={kind} aria-label={legendTipText(kind)} onClick={e=>showTip(kind,e.currentTarget)} onFocus={e=>showTip(kind,e.currentTarget)} onBlur={onTipBlur}><LegendMark {...item}/><span>{item.label}</span></button>:<><LegendMark {...item}/><span>{item.label}</span></>}</li>)}</ul>
     <div className={styles.frame} onKeyDown={onKeyDown}>
 <div ref={view} className={styles.map} data-map-fit={size.fit?'true':undefined} tabIndex={0} role="region" aria-label="Island map. It shows where every place is; use the arrow keys to move the map." onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag} onClickCapture={e=>{if(swallowClick.current&&e.detail!==0){swallowClick.current=false;e.preventDefault();e.stopPropagation();}}}>
-   <div ref={stage} className={styles.stage} data-eased={eased?'true':undefined} style={stageStyle}><IslandOverview markerPosition={position} roads={roads} buildings={buildings} friends={open} onFriendTip={friendTip} labelScale={scale?mapLabelScale(scale):1} win={win}/>{open&&!seen()&&<b className={styles.newPin} style={{left:(STAD.x-MAP_X)*scale,top:(STAD.z-MAP_Z)*scale}} aria-hidden="true">NEW</b>}</div>
+   <div ref={stage} className={styles.stage} data-eased={eased?'true':undefined} style={stageStyle}><IslandOverview markerPosition={position} roads={roads} buildings={buildings} friends={live} onFriendTip={friendTip} labelScale={scale?mapLabelScale(scale):1} win={win}/>{open&&!seen()&&<b className={styles.newPin} style={{left:(STAD.x-MAP_X)*scale,top:(STAD.z-MAP_Z)*scale}} aria-hidden="true">NEW</b>}</div>
   </div>
   {ARROWS.map(({dir,label,rotate})=><button key={dir} type="button" className={styles.arrow} data-dir={dir} hidden={!scale||hidden(dir)} disabled={!can[dir]} aria-label={label} data-tip={label} onClick={()=>move(dir)}><Icon name="up" size={22} style={rotate?{transform:`rotate(${rotate}deg)`}:undefined}/></button>)}
   <button ref={turnButton} type="button" className={styles.turn} onPointerDown={()=>{if(!turn.back)void import('@/lib/under/chartOnLand').catch(()=>{});}} onClick={turnOver}><svg viewBox="-8 -8 16 16" aria-hidden="true"><path d={SEA_SIGN} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>{SIDES.sea.turn}</button>

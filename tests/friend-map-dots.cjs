@@ -48,7 +48,7 @@ eq(Array.from(M.mapLegend(false),i=>i.label),['Vending','Fishing','Jobs','Gashap
 eq(Array.from(M.mapLegend(true),i=>i.label),['Vending','Fishing','Jobs','Gashapon','Under water','You','Friends']);
 assert.equal(M.mapLegend(true)[6].tip,'friend');assert.match(M.legendTipText('friend'),/^Friends: /);
 {const map=read('components/IslandTravelMap.tsx'),css=read('components/IslandTravelMap.module.css'),dots=read('components/FriendMapDots.tsx'),o=read('components/IslandOverview.tsx');
- assert.match(map,/mapLegend\(usePartyHasFriends\(open\),usePlayersOnMap\(open\)\)/,'the key asks for Friends only while the map is open with a party');
+ assert.match(map,/live=open&&!over,legend=mapLegend\(usePartyHasFriends\(live\),usePlayersOnMap\(live\)\)/,'the key asks for Friends only while the map is open with a party');
  assert.match(css,/\.legend\[data-legend-count="7"\],\.legend\[data-legend-count="8"\]\{grid-template-columns:repeat\(4,max-content\)/,'phones: 4 + 3 with Friends');
  // 5. Heat: no loop, no interval, no network; listeners only while live; You drawn after the friends (stays on top).
  assert(!/requestAnimationFrame|setInterval|sendPose|send\(/.test(dots),'no loop, no polling, no messages');
@@ -57,7 +57,8 @@ assert.equal(M.mapLegend(true)[6].tip,'friend');assert.match(M.legendTipText('fr
  assert.match(dots,/useFriendDots\(live,full\?\.5:1,full\?300:500\)/,'full map ~3 Hz, minimap 2 Hz and 1 m');
  assert.match(o,/\{terrain\}\{friends!==undefined&&<PlayerMapDots live=\{friends\} me=\{markerPosition\}\/>\}(\{friends!==undefined&&<TrainMapDots live=\{friends\}\/>\})?\{friends!==undefined&&<FriendMapDots mode="full" live=\{friends\}[^>]*\/>\}\{labelsTop\}\{you\}/,'other players, then friends above the marks, You on top');
  assert.match(o,/<FriendMapDots mode="mini" live=\{active\}\/>/,'minimap dots sleep while the minimap is collapsed');
- assert.match(map,/friends=\{open\}/,'full map dots only while open');}
+ assert.match(map,/friends=\{live\}/,'full map dots only while open and visible');
+ assert.match(dots,/useContext\(MapLive\);\s*if\(!dots\.length\)return null;/,'the first friend appearing must not change the number of hooks');}
 
 // 6. The store keeps each member's last island spot without emitting (no re-render per pose); rooms keep the door spot.
 {const s=read('lib/multiplayer/store.ts');

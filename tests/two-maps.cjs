@@ -87,5 +87,28 @@ ok('a first visit: the stadium\'s sign (NEW) and you are both in the picture on 
   for(const [n,q] of [['stadium',bowl],['you',you]])assert(q[0]-x>=30&&q[0]-x<=w-30&&q[1]-y>=60&&q[1]-y<=h-60,`${w}x${h}: ${n} at ${(q[0]-x).toFixed(0)},${(q[1]-y).toFixed(0)}`);}});
 ok('no work while a map is closed, none while it lies still: no loops on the island\'s side, the sea\'s side is asked for at the first press and is gone afterwards',()=>{const isle=read('components/IslandTravelMap.tsx'),side=read('lib/under/chartOnLand.ts');assert(!/requestAnimationFrame|setInterval/.test(isle+read('components/IslandOverview.tsx')+side));
  assert.match(isle,/import\('@\/lib\/under\/chartOnLand'\)/);assert(!/from '@\/lib\/under\//.test(isle+read('components/IslandOverview.tsx')+read('components/IslandMapComic.tsx')),'the first download carries nothing of the sea');assert.match(side,/chart\.dispose\(\);host\.remove\(\)/);});
+ok('turning the phone and turning the map keep the centre, and only the visible side watches friends',()=>{
+ // Use createChart's actual events. At this shoreline the centre has to move in a wide window,
+ // then it should come back on rotating upright. Hold the depth download so no network is needed.
+ let short=false,resize,chart,returned,id=0;
+ const elements=new Map(),ticks=new Set(),centre={x:-580,z:230};
+ function node(){return {style:{setProperty(){}},dataset:{},events:{},offsetHeight:20,offsetWidth:50,lastElementChild:{offsetHeight:14,offsetWidth:42,style:{}},
+   addEventListener(n,f){this.events[n]=f;},setAttribute(){},removeAttribute(){},toggleAttribute(){},focus(){},append(){},remove(){},insertAdjacentHTML(){},
+   querySelector(s){if(!elements.has(s))elements.set(s,node());return elements.get(s);},querySelectorAll(){return [];}};}
+ const mocks={document:{createElement:node},fetch:()=>new Promise(()=>{}),matchMedia:()=>({matches:short}),
+  addEventListener(n,f){if(n==='resize')resize=f;},removeEventListener(n,f){if(n==='resize'&&resize===f)resize=null;},
+  clearInterval(i){ticks.delete(i);},window:{setInterval(){ticks.add(++id);return id;}}};
+ const was=Object.keys(mocks).map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]);
+ try{
+  Object.assign(globalThis,mocks);
+  chart=C.createChart(node(),{file:'/mock/map',places:()=>[],mates:()=>[],tally:()=>({places:[0,0],balls:[0,0]}),next:()=>null,you:()=>centre,open(){},go(){},turn:p=>{returned=p;}});
+  const view=elements.get('.ud-chart-view'),flip=elements.get('.ud-turn').events.click;
+  function size(side){short=side;view.clientWidth=side?800:346;view.clientHeight=side?258:660;resize();}
+  size(false);void chart.open(centre);assert.equal(ticks.size,1);
+  size(true);size(false);flip();near(returned,centre,.01,'rotation');assert.equal(ticks.size,0,'island on top');
+  const back={x:180,z:3};chart.look(back);assert.equal(ticks.size,1);flip();near(returned,back,.01,'after the turn');
+  chart.look(centre);chart.close();assert.equal(ticks.size,0);chart.dispose();assert.equal(resize,null);
+ }finally{for(const [k,d] of was)if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
+});
 ok('no travel from either side: it shows places (owner, Dec 26 2026)',()=>{const side=read('lib/under/chartOnLand.ts');assert.match(side,/go\(\)\{\}/);assert(!/mapGo|goField|teleport/i.test(side+read('lib/under/seaChart.ts').replace(/\/\*[^]*?\*\//g,'')));});
 console.log(bad?`two-maps: ${bad} failed`:'two-maps: all ok');process.exit(bad?1:0);

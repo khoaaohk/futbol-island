@@ -57,9 +57,9 @@ type Props={mode:'full'|'mini';live:boolean;
 function FriendMapDots({mode,live,onTip}:Props){
  const full=mode==='full';
  // Full map (only while open): ~3 Hz, half-metre steps. Minimap: 2 Hz at most, and only for a step of 1 m or more.
- const dots=useFriendDots(live,full?.5:1,full?300:500);
+ const dots=useFriendDots(live,full?.5:1,full?300:500),{size,hit}=useContext(MapLive);
  if(!dots.length)return null;
- const {size,hit}=useContext(MapLive),r=full?8.5*size:5,k=r/7.5; // full map: just under You (r 9 + its halo), as large as the signs at that step; minimap: about a V mark
+ const r=full?8.5*size:5,k=r/7.5; // full map: just under You (r 9 + its halo), as large as the signs at that step; minimap: about a V mark
  return <g className="map-friend-dots" data-friend-dots={mode}>{dots.map(d=>{const text=friendDotText(d,d.indoors&&d.room>=0?roomText(d.room).replace(/^In /,'in '):undefined);
   const tap=full&&onTip?{role:'button',tabIndex:0,'aria-label':`${d.name}: ${text}`,'data-legend-tip':'friend',style:{cursor:'pointer',outline:'none'/* the name bubble is the focus cue (a g's outline is a square) */},
    onClick:(e:React.MouseEvent<SVGGElement>)=>{e.stopPropagation();onTip(d,text,e.currentTarget);},
