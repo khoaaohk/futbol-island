@@ -2,7 +2,8 @@
  *  signs. North is up, you are the dot in the middle, its nose shows where you look. */
 import {apart,paintPiece,roomFor,SEA_PLACES_MARKED,type SeaMark} from './seaMap';
 import {PING} from './actions';
-import {CHART_AT,MATE,dressMate,paintChart,paintLand,shoreSteps} from './seaChart';
+import {CHART_AT,MATE,dressMate} from './seaChart';
+import {paintChart,paintLand,shoreSteps} from './seaShore';
 import {streamLines} from './currentLine';
 import type {Piece} from './tile';
 export const MAP_CSS=`.ud-map{position:absolute;z-index:3;width:var(--m);height:var(--m);box-sizing:border-box;border:4px solid #fdfaf0;border-radius:50%;box-shadow:0 5px 0 #2c243338;cursor:pointer;-webkit-tap-highlight-color:transparent;transform-origin:calc(100% - 29px) 100%;transition:opacity .2s,scale .2s,translate .2s,visibility 0s}

@@ -1,12 +1,16 @@
 /**
- * The big sea map drawn as the island's own map is (owner, Dec 25 2026: "this map needs to look like the main island ui", "simpler and better"):
- * flat colours, one ink line round the land, two pale rings at the shore, and one darker blue where the sea is really deep. Lines, not a picture: sharp at
- * every size, made once (a few milliseconds) from the same small file.
+ * The large map of the sea as lines: sharp at every size, made once (a few milliseconds). It is the island's own map turned over (owner, Dec 25 2026: "this map needs
+ * to look like the main island ui", "simpler and better"; Dec 27: "both maps need to look the same, just inverse the information"): the same water, waves and
+ * rings at the same coasts (lib/town/mapCoast.ts, mapSheet.ts), but here the depths and the streams are strong, and the land is one quiet shape.
  */
-import {CHART_AT,shoreOf} from './seaChart';
+import {CHART_AT,SHEET} from './seaChart';
 import {streamLines} from './currentLine';
+import {CAUSEWAY,COASTS,GRASS,JETTY,SUMMIT_GRASS} from '../town/mapCoast';
+import {SHORE_RINGS,WAVES} from '../town/mapSheet';
 /** The island map's colours (components/IslandMapComic.tsx COMIC_MAP; pinned equal in tests/under-sea.cjs). */
-export const CHART_INK={ink:'#2c2433',sea:'#5b8fa8',seaMid:'#7fb2bd',shallows:'#b5d6cc',foam:'#fdfaf0',sand:'#ecd0a6',grass:'#8fae74'} as const;
+export const CHART_INK={ink:'#2c2433',sea:'#5b8fa8',seaMid:'#7fb2bd',shallows:'#b5d6cc',foam:'#fdfaf0'} as const;
+/** The land here: its green and its sand, drawn back towards the water. */
+export const QUIET_LAND={green:'#8aae8e',sand:'#c6ccac'} as const;
 /** Deeper than this (m, softened over some 70 m): the dark blue. */
 export const CHART_DEEP=30;
 /** The closed lines round everything below `level`, as one SVG path. Points lie in the middle of the cells, `cell` units apart; loops smaller than `least` cells are left out. */
@@ -28,6 +32,8 @@ export function lineRound(f:Float32Array,w:number,h:number,level:number,cell:num
 export function broadDepth(b:Uint8Array,w:number,h:number,R=4):Float32Array{let v=new Float32Array(w*h),g=new Float32Array(w*h);for(let k=0;k<v.length;k++)if(b[k]!==255){v[k]=b[k]/4;g[k]=1;}
  const pass=(s:Float32Array,dx:number,dy:number)=>{const o=new Float32Array(w*h);for(let j=0;j<h;j++)for(let i=0;i<w;i++){let t=0;for(let r=-R;r<=R;r++)t+=s[Math.max(0,Math.min(h-1,j+r*dy))*w+Math.max(0,Math.min(w-1,i+r*dx))];o[j*w+i]=t;}return o;};
  for(let n=0;n<2;n++){v=pass(pass(v,1,0),0,1);g=pass(pass(g,1,0),0,1);const m=(2*R+1)**2;for(let k=0;k<v.length;k++){v[k]/=m;g[k]/=m;}}for(let k=0;k<v.length;k++)v[k]=g[k]>1e-4?v[k]/g[k]:0;return v;}
-/** The whole map as SVG, in metres from its corner; the names are the page's (seaChart.ts), they step aside for each other. */
-export function chartSvg(b:Uint8Array,w:number,h:number,cell:number):string{const C=CHART_INK,F=shoreOf(b,w,h),deep=broadDepth(b,w,h),land=lineRound(F,w,h,0,cell),W=w*cell,H=h*cell,D=lineRound(deep.map(v=>-v),w,h,-CHART_DEEP,cell,60);
- return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="ud-wave" width="92" height="76" patternUnits="userSpaceOnUse"><path d="M8 18q5-5 10 0t10 0M54 56q5-5 10 0t10 0" fill="none" stroke="${C.seaMid}" stroke-width="2.4" stroke-linecap="round"/></pattern><clipPath id="ud-land"><path d="${land}" clip-rule="evenodd"/></clipPath></defs><path fill="${C.sea}" d="M0 0h${W}v${H}H0z"/><path d="${D}" fill="#47789a" fill-rule="evenodd"/><path fill="url(#ud-wave)" d="M0 0h${W}v${H}H0z"/><g class="ud-streams" fill="none" stroke="${C.foam}" stroke-linecap="round" stroke-linejoin="round">${streamLines(CHART_AT.x,CHART_AT.z,34).map(s=>`<path d="${s.line}" stroke-width="9" opacity=".5"/><path d="${s.arrow}" stroke-width="8"/>`).join('')}</g><g stroke-linejoin="round"><path d="${land}" fill="${C.seaMid}" stroke="${C.seaMid}" stroke-width="64"/><path d="${land}" fill="${C.shallows}" stroke="${C.shallows}" stroke-width="30"/><path d="${land}" fill="${C.grass}" fill-rule="evenodd"/><path clip-path="url(#ud-land)" d="${land}" fill="none" stroke="${C.sand}" stroke-width="34"/><path d="${land}" fill="none" stroke="${C.ink}" stroke-width="4"/></g></svg>`;}
+/** The dark blue: where the sea is deep over a wide stretch, from the small file (`cell` metres a cell), island metres from the file's corner. */
+export const chartDeep=(b:Uint8Array,w:number,h:number,cell:number)=>lineRound(broadDepth(b,w,h).map(v=>-v),w,h,-CHART_DEEP,cell,60);
+/** The whole map as SVG, island metres; the names are the page's (seaChart.ts), they step aside for each other. Without the file: all but the dark blue. */
+export function chartSvg(b?:Uint8Array,w=0,h=0,cell=8):string{const C=CHART_INK,Q=QUIET_LAND,S=SHEET,all=`d="M${S.x} ${S.z}h${S.w}v${S.h}h${-S.w}z"`,way=(p:string,wide:number)=>`<polyline points="${p}" fill="none" stroke="${Q.sand}" stroke-width="${wide}" stroke-linejoin="round" stroke-linecap="round"/>`;
+ return `<svg viewBox="${S.x} ${S.z} ${S.w} ${S.h}" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="ud-wave" width="${WAVES.w}" height="${WAVES.h}" patternUnits="userSpaceOnUse"><path d="${WAVES.d}" fill="none" stroke="${C.foam}" stroke-width="${WAVES.line}" stroke-linecap="round" opacity="${WAVES.see}"/></pattern></defs><path fill="${C.sea}" ${all}/><path class="ud-deep" transform="translate(${CHART_AT.x} ${CHART_AT.z})" d="${b?chartDeep(b,w,h,cell):''}" fill="#47789a" fill-rule="evenodd"/><path fill="url(#ud-wave)" ${all}/><g class="ud-streams" fill="none" stroke="${C.foam}" stroke-linecap="round" stroke-linejoin="round">${streamLines(0,0,26,300).map(s=>`<path d="${s.line}" stroke-width="7" opacity=".5"/><path d="${s.arrow}" stroke-width="6"/>`).join('')}</g><g stroke-linejoin="round">${SHORE_RINGS.map(([tone,wide])=>`<path d="${COASTS}" fill="${C[tone]}" stroke="${C[tone]}" stroke-width="${wide}"/>`).join('')}<path d="${COASTS}" fill="${Q.sand}"/><path d="${GRASS}${SUMMIT_GRASS}" fill="${Q.green}"/></g>${way(JETTY,9)}${way(CAUSEWAY,15)}</svg>`;}

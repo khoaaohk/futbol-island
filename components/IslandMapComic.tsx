@@ -7,21 +7,22 @@
 // coasts, the sand bands, the roads, the buildings per tone), so the comic map draws FEWER nodes than the shipped one. No filters,
 // no gradients, no animation. Nothing here runs without the comic look.
 import {memo} from 'react';
-import {ISLAND_SHORE,SHORE_SAND,INTERIOR_GRASS,NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS} from '@/lib/town/shoreline';
+import {SHORE_SAND,NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS} from '@/lib/town/shoreline';
+import {poly,COASTS,GRASS,JETTY,CAUSEWAY} from '@/lib/town/mapCoast';
 import {FLIGHT_BOUNDS,HOME_BOUNDS} from '@/lib/town/simulation';
 import {CAFE,CAFE_DECKS,CAFE_GARDEN} from '@/lib/town/seasideCafe';
-import {CAY_SHORE,CAY_SAND,CAY_LAWN,CAUSEWAY_PATH,CAUSEWAY_BEACHES,SANDBARS,FARM,HOSTEL,ROUNDABOUT,CAY_HOMES,HOSTEL_PATHS,CAY_PLAZA,BEACH_COURT,COURT_BEACH,CAY_HUTS,CAY_HUT_RADIUS} from '@/lib/town/coralCay';
-import {EAST_PIER,JETTY_PATH,PIER_TARGET_SPOTS} from '@/lib/town/eastPier';
+import {CAY_SAND,SANDBARS,FARM,HOSTEL,ROUNDABOUT,CAY_HOMES,HOSTEL_PATHS,CAY_PLAZA,BEACH_COURT,CAY_HUTS,CAY_HUT_RADIUS} from '@/lib/town/coralCay';
+import {EAST_PIER,PIER_TARGET_SPOTS} from '@/lib/town/eastPier';
 import {VENUES} from '@/lib/town/venues';
 import {STADIUM2,STADIUM,STADIUM_GATE,STADIUM_PLAZA,PLAZA_ROAD,PARK_LAWNS,PARK_GROVES,BOWL_APRON,TRAIL_WIDTH,parkPathLines,s2WalkOutlinePoints,pondEdge} from '@/lib/town/westParkLayout';
 import {STANDS,standBack,standRect,standSpans} from '@/lib/town/stadiumSeats';
-import {SUMMIT_SHORE,SANDBAR_PATH,sandbarHalfWidth} from '@/lib/town/summitIsle';
 import {COMIC_FACADES,FACADE_STREETS} from '@/lib/town/comicFacadesDress';
 import {WALL_TONES,ACCENTS,ROOF_TONES} from '@/lib/town/comicFacades';
 import {BEACH_WORDS} from '@/lib/town/comicBeachDress';
 import {PARK_WORDS} from '@/lib/town/comicParkDress';
 import {HARBOUR_WORDS} from '@/lib/town/comicHarbourDress';
 import {COMIC_LANDMARKS,CLASSIC_MAP_NAMES,type MapNames} from '@/lib/town/mapLayout';
+import {RING,RING_NAME,SHORE_RINGS,softRing,WAVES} from '@/lib/town/mapSheet';
 
 /** The comic map's palette (toned down Nov 29 2026, owner: "too vibrant"; muted toward the island's Sunset tones): the comic world's own colours (comicProps COMIC_PAINT, the sign ink, the sea and sand presets). */
 export const COMIC_MAP={ink:'#2c2433',sea:'#5b8fa8',seaMid:'#7fb2bd',shallows:'#b5d6cc',foam:'#fdfaf0',sand:'#ecd0a6',sandDeep:'#dfb98a',grass:'#8fae74',grass2:'#7a9d68',grove:'#5d8660',
@@ -30,18 +31,10 @@ export const COMIC_MAP={ink:'#2c2433',sea:'#5b8fa8',seaMid:'#7fb2bd',shallows:'#
 const C=COMIC_MAP;
 type Footprint={x:number;z:number;w:number;d:number;cornerRadius?:number;name?:string};
 const f=(v:number)=>Math.round(v*100)/100;
-const poly=(pts:readonly {x:number;z:number}[])=>'M'+pts.map(p=>`${f(p.x)} ${f(p.z)}`).join('L')+'Z';
 const box=(x0:number,z0:number,w:number,d:number)=>`M${f(x0)} ${f(z0)}h${f(w)}v${f(d)}h${f(-w)}z`;
-const line=(pts:readonly {x:number;z:number}[])=>pts.map(p=>`${f(p.x)},${f(p.z)}`).join(' ');
 
 // ---- static shapes, built once
-const SUMMIT_BAR=(()=>{const side=(sign:number)=>SANDBAR_PATH.map((p,i)=>{const q=SANDBAR_PATH[Math.min(SANDBAR_PATH.length-1,i+1)],o=SANDBAR_PATH[Math.max(0,i-1)],tx=q.x-o.x,tz=q.z-o.z,l=Math.hypot(tx,tz)||1,w=sandbarHalfWidth(p.s)*sign;return {x:p.x+tz/l*w,z:p.z-tx/l*w};});return [...side(1),...side(-1).reverse()];})();
-/** Every coast as ONE path: the sea's shallows bands, the foam line and the land's ink outline are strokes of it. */
-const COASTS=[poly(ISLAND_SHORE),poly(CAY_SHORE),poly(SUMMIT_SHORE.filter((_,i)=>i%2===0)),poly(SUMMIT_BAR),...SANDBARS.map(s=>poly(s.outline)),...CAUSEWAY_BEACHES.map(poly),poly(COURT_BEACH)].join('');
 const SAND_BANDS=[...SHORE_SAND.map((p,i)=>poly([p.outer,SHORE_SAND[(i+1)%SHORE_SAND.length].outer,SHORE_SAND[(i+1)%SHORE_SAND.length].inner,p.inner])),...CAY_SAND.map((p,i)=>poly([p.outer,CAY_SAND[(i+1)%CAY_SAND.length].outer,CAY_SAND[(i+1)%CAY_SAND.length].inner,p.inner]))].join('');
-const GRASS=poly(INTERIOR_GRASS)+poly(CAY_LAWN);
-const JETTY=line(JETTY_PATH.filter((p,i)=>p.x>=EAST_PIER.wallX&&(i%3===0||i===JETTY_PATH.length-1)));
-const CAUSEWAY=line(CAUSEWAY_PATH);
 const POND=poly(Array.from({length:72},(_,k)=>pondEdge(k/72*Math.PI*2)));
 const PARK_PATHS=parkPathLines().map(l=>l.map(([x,z])=>`${f(x)},${f(z)}`).join(' '));
 /** Mown stripes across a pitch (every other band), as one path. */
@@ -82,16 +75,17 @@ export const PLACE_ICONS:Record<string,MapIconName>={square:'arcade',coaches:'wh
 export function ComicBadge({icon,x,z,r}:{icon:MapIconName;x:number;z:number;r:number}){return <><circle cx={x} cy={z} r={r} fill={icon==='train'?C.station:C.cream} stroke={C.ink} strokeWidth={r>7?1.8:1.3}/><g transform={`translate(${f(x)} ${f(z)}) scale(${f(r/13.5)})`}>{iconParts(icon)}</g></>;}
 
 /** Sea, coasts, sand and grass, the piers and the jetty, Coral Cay's ground (before Summit Isle, the zipline and the rail line). */
-export const ComicMapSea=memo(function ComicMapSea({localMap}:{localMap:boolean}){
+export const ComicMapSea=memo(function ComicMapSea({localMap,k=1}:{localMap:boolean;/** the names' size step (mapSheet.ts) */k?:number}){
  const b=localMap?HOME_BOUNDS:FLIGHT_BOUNDS,x=b.minX-8,z=b.minZ-8,w=b.maxX-b.minX+16,h=b.maxZ-b.minZ+16,PR=EAST_PIER;
  return <g data-comic-map="sea">
-  {!localMap&&<defs><pattern id="comic-map-waves" width="58" height="38" patternUnits="userSpaceOnUse"><path d="M7 9q3-2.6 6 0t6 0M36 28q3-2.6 6 0t6 0" fill="none" stroke={C.foam} strokeWidth="1.2" strokeLinecap="round" opacity=".42"/></pattern></defs>}
+  {!localMap&&<defs><pattern id="comic-map-waves" width={WAVES.w} height={WAVES.h} patternUnits="userSpaceOnUse"><path d={WAVES.d} fill="none" stroke={C.foam} strokeWidth={WAVES.line} strokeLinecap="round" opacity={WAVES.see}/></pattern></defs>}
   <rect x={x} y={z} width={w} height={h} fill={C.sea}/>
   {!localMap&&<rect x={x} y={z} width={w} height={h} fill="url(#comic-map-waves)"/>}
+  {/* where the Current runs, all round the islands: one of the quiet marks of what is under water (lib/town/mapSheet.ts) */}
+  {!localMap&&<path data-under-mark="stream" d={softRing(RING)} fill="none" stroke={C.foam} strokeWidth="5" strokeDasharray="30 16" strokeLinecap="round" opacity=".3"/>}
+  {!localMap&&<text data-under-mark="current" transform={`translate(${RING_NAME.x} ${RING_NAME.z}) rotate(${RING_NAME.turn})`} y={k*4} textAnchor="middle" fill={C.foam} stroke={C.sea} strokeWidth={k*9} strokeLinejoin="round" paintOrder="stroke" fontSize={k*11} fontWeight="700">{RING_NAME.text}</text>}
   {/* aqua, then the pale shallows, then the foam line: three strokes of the one coast path, widest first */}
-  <path d={COASTS} fill={C.seaMid} stroke={C.seaMid} strokeWidth={localMap?44:60} strokeLinejoin="round"/>
-  <path d={COASTS} fill={C.shallows} stroke={C.shallows} strokeWidth={localMap?20:26} strokeLinejoin="round"/>
-  <path d={COASTS} fill={C.foam} stroke={C.foam} strokeWidth={localMap?7:8.4} strokeLinejoin="round"/>
+  {SHORE_RINGS.map(([tone,wide],i)=><path key={tone} d={COASTS} fill={C[tone]} stroke={C[tone]} strokeWidth={localMap?[44,20,7][i]:wide} strokeLinejoin="round"/>)}
   <path data-comic-map="coast" d={COASTS} fill={C.sand} stroke={C.ink} strokeWidth={localMap?3.2:4.2} strokeLinejoin="round"/>
   <path d={COASTS} fill={C.sand}/>
   <path aria-label="Interior grass" d={GRASS} fill={C.grass} stroke={C.grove} strokeWidth="1.4" strokeLinejoin="round"/>
