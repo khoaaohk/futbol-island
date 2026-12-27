@@ -800,6 +800,9 @@ A drawing job only: the wire, the relay and its bounds are as they were.
 - **Hanging still is not a slow stream** (`interp.ts`, for everybody): a diver who glides out or sways by a hand's width is told of about once a second. The smoothing
   took that for the pace of their reports and drew them 1.2 s late: 3 m behind when they swam off again, 10 on the Sailfish. A gap between two reports counts only when
   they went faster than half a metre a second in it. Their sway then came as small jumps: `palSwim.ts` follows whoever hangs still more softly.
+- **From the first picture on**: a figure is posed only while it is in the picture. Whoever comes into it (new, or after a second out of it) has their pose brought
+  to its end first; else a friend who hangs still lies down flat and rises again whenever you meet them. The glass of their mask is a film over the finished face
+  (`palSkin.ts`), with the numbers of our own pane (`GLASS` in `diver.ts`): mixed into the skin it was lit with it and bleached the face.
 - **The ride is not on the wire.** `Mode` knows Swim and Dive, no manta, submarine or Sailfish. Whoever is faster than a swimmer (5.6 m/s) is drawn stretched out
   with a string of bubbles. Showing the ride needs one new value from the sender, agreed like `Cap.Sea`: not done.
 - **Emotes** that arrive are shown (bubble, wave, high five, cheer). Below there is no button that sends one: the wheel belongs to the island and the rooms.
