@@ -57,7 +57,7 @@ export const PROG_RECIPES:readonly ProgRecipe[]=[
  {id:'casters',make:()=>{const g=new T.BoxGeometry(),a=new T.Mesh(g,new T.MeshStandardMaterial()),b=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true}));bindFarFade(b);a.castShadow=b.castShadow=true;return [a,b];}},
  // short card (Dec 27 2026): the last things the loading card waited for: asked for only when the island was built. The land base and the lawn (fields.ts), a street car and the signals' lamps (streetTraffic.ts)
  {id:'ground',make:()=>{const g=new T.BoxGeometry();g.setAttribute('aEdge',new T.BufferAttribute(new Float32Array(g.getAttribute('position').count*2),2));return [new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1}),'land')),new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#608870',roughness:.94}),'grass'))];},first:true},
- {id:'street',make:()=>{const car=new T.Mesh(buildVehicleGeometry(CAR_STYLES[0],'#bb6857'),createVehicleMaterial()),lamps=new T.InstancedMesh(new T.CircleGeometry(.2,3),new T.MeshBasicMaterial({toneMapped:false,fog:false}),1);car.castShadow=car.receiveShadow=true;lamps.setColorAt(0,new T.Color());return [car,lamps];},first:true},
+ {id:'street',make:()=>{const car=new T.Mesh(buildVehicleGeometry(CAR_STYLES[0],'#bb6857'),createVehicleMaterial().material),lamps=new T.InstancedMesh(new T.CircleGeometry(.2,3),new T.MeshBasicMaterial({toneMapped:false,fog:false}),1);car.castShadow=car.receiveShadow=true;lamps.setColorAt(0,new T.Color());return [car,lamps];},first:true},
 ];
 export {DEPTH_SIDE,depthKey,depthTwins,applyDepthState} from './depthTwins';import {depthTwins,applyDepthState} from './depthTwins';
 
