@@ -97,7 +97,7 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'great',pose:POSE
 /** The orca and its calf: a wide calm round in deep open water; once it has seen you it rolls over beside you, white side up. Whales' rules: twenty metres off the Current, never near a beach (castThird.ts). */
 export function createOrca(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[2,2,1][tier],at=o.at??[0,-8,0],size=o.scale??2.6,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*1.9)<.5?1:-1;
- const h=herd({name:'orca',built:once('orca',orcaModel),material:look(o,0),n,U:o.U,floor:o.floor,tier,r:1.15*size,from:15,to:22,swim:ORCA_SWIMS}),P=h.P;
+ const h=herd({name:'orca',built:once('orca',orcaModel),material:look(o,0),n,U:o.U,floor:o.floor,tier,r:1.15*size,from:15,to:22,swim:{...ORCA_SWIMS,rocks:o.rocks,wide:1.15*size}}),P=h.P;
  const K:Round={R:o.range??17,speed:1.75,turn,size,low:.62*size,top:1.3,keep:5.4,see:21,rate:.40,lean:.6,wide:1.15*size,ahead:5,over:.55,sway:1.3};
  const all=Array.from({length:n},(_,i)=>({...cruiser(at,K.R,i,hash(seed)*6.283-turn*i*.16,seed+i*2.3,K.low,floor,turn),/* how far it has rolled over, 0..1 (its `roll` is the lean of go()) */over:0,rest:2+i*.9,big:i?.56:1}));/* it begins at her side, not in her wake */for(let i=1;i<n;i++){const m=all[0],c=all[i],a=m.yaw;c.x=m.x-Math.cos(a)*2*turn-Math.sin(a)*2.2;c.z=m.z+Math.sin(a)*2*turn-Math.cos(a)*2.2;c.yaw=a;}let heard=-9;const /** They breathe together. */lung={air:18+hash(seed*2.7)*20,up:0},air:Breath={top:-.75,again:44,more:24,nose:.62*size,down:Math.min(-3,at[1]+1)},AT:V3=[at[0],at[1],at[2]];
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;for(const c of all)if(c.over<=0)c.rest=Math.min(c.rest,.2+c.i*.7);},update(t,dt,p){NOW[0]=t;NOW[1]=dt;AT[0]=at[0];AT[1]=at[1];AT[2]=at[2];
@@ -114,7 +114,7 @@ export function createOrca(o:LifeOptions&{range?:number}):Life{
 /** The manatee: head down in the grass, chewing; now and then up for air. Come near and it lifts its head, and after a while it lies on its back. */
 export function createManatee(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-4,0],R=o.range??4.5,size=o.scale??1.42,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'manatee',built:once('manatee',manateeModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:1.15*size,from:10,to:16,swim:COW_SWIMS}),P=h.P,wide=.62*size;
+ const h=herd({name:'manatee',built:once('manatee',manateeModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:1.15*size,from:10,to:16,swim:{...COW_SWIMS,rocks:o.rocks,wide:.62*size,low:.2*size}}),P=h.P,wide=.62*size;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*R*.6,at[1],at[2]+Math.sin(a)*R*.6,a),floor,.5*size),tx:at[0],tz:at[2],left:4+hash(seed+i)*5,mood:0,q:i*2,amp:.6,eat:0,look:0,lie:0,flip:0,rest:6,air:22+hash(seed+i*3)*14,up:0,s:seed+i*3.1};});let heard=-9;const air:Breath={top:-.62,again:34,more:18,nose:.9*size,down:-1.6};
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;for(const c of all){c.rest=Math.min(c.rest,1.2);c.mood=0;c.left=4;}},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz),near=1-ease(3.4,7,d),hit=h.hit[i];sound(m,floor,.8);if(h.news[i]){/* up comes its head: who was that? */h.news[i]=0;c.mood=0;c.left=3.5;}
@@ -131,7 +131,7 @@ export function createManatee(o:LifeOptions&{range?:number}):Life{
 /** The sea lion: a playmate. Far off it loops about its bay and goes up for air; near you it goes round you, over and under, and rolls as it goes. */
 export function createSeaLion(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-4,0],R=o.range??8,size=o.scale??1.05,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'sea-lion',built:once('sea-lion',seaLionModel),material:look(o,2),n,U:o.U,floor:o.floor,tier,r:1.0*size,from:9,to:14,swim:SEAL_SWIMS}),P=h.P;
+ const h=herd({name:'sea-lion',built:once('sea-lion',seaLionModel),material:look(o,2),n,U:o.U,floor:o.floor,tier,r:1.0*size,from:9,to:14,swim:{...SEAL_SWIMS,rocks:o.rocks,wide:.7}}),P=h.P;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283;return {m:wake(mover(at[0]+Math.cos(a)*R,at[1],at[2]+Math.sin(a)*R*.8,-a),floor,.6),a,w:hash(seed+i)<.5?1:-1,q:i*2,amp:.8,look:0,nod:0,roll:0,spin:0,rest:3+i,air:16+hash(seed+i*3)*12,up:0,glad:0,s:seed+i*3.3};});let heard=-9;const air:Breath={top:-.45,again:24,more:16,nose:.8*size,down:-1.4};
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;for(const c of all)c.rest=Math.min(c.rest,.3);},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz),hx=p.x-at[0],hz=p.z-at[2],hit=h.hit[i],play=(1-ease(9,15,d))*(1-ease(R+8,R+14,len(hx,hz)));if(h.news[i]){/* right round it turns (kit.ts), then it plays on */h.news[i]=0;c.rest=Math.max(c.rest,3);}sound(m,floor,1.6);
