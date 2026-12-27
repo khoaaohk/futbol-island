@@ -28,6 +28,13 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
   const m=OFF('lib/graphics/cayMantas.ts').createCayMantas(new T.Scene(),{phone:false});for(const r of m.islands)assert.equal(tris(r.under.geometry),92);
   assert.ok(!askedOff.includes('seaCreaturesKit.ts'));});
 
+ ok("the title's stand-in for the humpback: the real one's program and corners, a name of the first-draw list, nothing to see",()=>{
+  const p=K.humpbackProgram(),r=ON('lib/graphics/whaleShark.ts').createWhaleShark(new T.Scene(),{loop,kind:'humpback',name:'open-sea-humpback-main-south'}).mesh,rm=[r.material].flat()[0];
+  const lay=g=>Object.entries(g.attributes).map(([n,a])=>[n,a.array.constructor.name,a.itemSize,a.normalized].join()).sort().join(' '),text=m=>{const s={uniforms:{},vertexShader:T.ShaderLib.basic.vertexShader,fragmentShader:T.ShaderLib.basic.fragmentShader};m.onBeforeCompile(s);return s.vertexShader+s.fragmentShader;};
+  assert.equal(lay(p.geometry),lay(r.geometry));assert.ok(lay(p.geometry).includes('aSkin'));assert.equal(p.material.customProgramCacheKey(),rm.customProgramCacheKey());assert.equal(text(p.material),text(rm));
+  for(const k of Object.keys(rm))if(!/^(?:uuid|id|name|version|userData|color|depthFunc|_listeners|onBeforeCompile|customProgramCacheKey)$/.test(k))assert.deepEqual(p.material[k],rm[k],k);
+  assert.equal(p.geometry.getAttribute('position').count,0);assert.match(p.name,ON('lib/graphics/loadWarm.ts').FD_KIT);});
+
  const closed=g=>{const p=g.getAttribute('position'),n=g.getAttribute('normal'),i=g.index.array;let v=0,out=0,all=0;const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),m=new T.Vector3(),q=new T.Vector3();for(let k=0;k<i.length;k+=3){a.fromBufferAttribute(p,i[k]);b.fromBufferAttribute(p,i[k+1]);c.fromBufferAttribute(p,i[k+2]);v+=a.dot(m.crossVectors(b,c))/6;const f=b.clone().sub(a).cross(c.clone().sub(a));q.fromBufferAttribute(n,i[k]).add(new T.Vector3().fromBufferAttribute(n,i[k+1])).add(new T.Vector3().fromBufferAttribute(n,i[k+2]));all++;if(f.dot(q)>=0)out++;}return {v,share:out/all};};
  ok('shapes: sizes in metres, closed, facing out',()=>{
   const box=g=>{const b=new T.Box3().setFromBufferAttribute(g.getAttribute('position'));return b.getSize(new T.Vector3());};

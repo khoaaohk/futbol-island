@@ -32,6 +32,10 @@ export function load2On(part:Load2Part,q?:string):boolean{
 export const L2_SPAWN={x:103,z:-20},L2_NEAR_M=140;
 /** lastspot (Dec 7 2026): the decided start point (a resume spot, lib/town/lastSpot.ts via its global hook: this file stays import-free), else L2_SPAWN. */
 export function l2Start():{x:number;z:number}{try{const p=(globalThis as unknown as {__fiStartHook?:{point?:()=>{x:number;z:number}}}).__fiStartHook?.point?.();if(p&&Number.isFinite(p.x)&&Number.isFinite(p.z))return p;}catch{/* none */}return L2_SPAWN;}
+/** first-draw (Dec 27 2026): where Town's first picture is taken from and what it looks at (Town.tsx, `initialFlying`): 28 m up with the jetpack; on the ground in a device's first session, at a saved spot and on the way back from
+ *  a game. A guess, for the order of the title's list only. */
+export function l2View(at:{x:number;z:number}=l2Start(),search?:string,welcome?:string|null){let foot=at.x!==L2_SPAWN.x||at.z!==L2_SPAWN.z;try{foot||=/[?&]from=/.test(search??location.search)||(welcome===undefined?localStorage.getItem('fi2-welcome-v1'):welcome)===null;}catch{foot=true;}
+ const h=foot?0:28;return {from:[at.x+(foot?18:16),23+h,at.z+(foot?30:33)] as const,to:[at.x+(foot?2:0),h,at.z-(foot?3:0)] as const};}
 /** load2 a: the title queue's order rule: a drawable whose bounds come within L2_NEAR_M of the spawn goes first (qF: never holds). */
 export function nearSpawnFirst(o:T.Object3D,at:{x:number;z:number}=l2Start()):boolean{
  try{const e=o.matrixWorld.elements;const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined,s=g?.boundingSphere;

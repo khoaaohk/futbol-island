@@ -178,6 +178,21 @@ function checkLimb(P0,P1,P2,h,sgn,spec,label,opts={}){
  r.dispose();r2.dispose();console.log('FACE_ATLAS_PASS');
 }
 
+// ---- first-draw (Dec 27 2026): hair and hat draw with ONE program; the texel of the worn style is a uniform. With the number put back in its place the text is the one from before.
+{
+ const made=m=>{const sh={uniforms:{},vertexShader:T.ShaderLib.standard.vertexShader,fragmentShader:T.ShaderLib.standard.fragmentShader};m.onBeforeCompile(sh);return sh;};
+ const styles={hair:ROW.hair,hat:ROW.hat1},shader={};assert.deepEqual({...styles},{hair:10,hat:11});
+ for(const [kind,texel] of Object.entries(styles))for(const m of [new B.BeanMaterial(kind),new B.BeanMaterial(kind).clone(),new B.BeanMaterial(kind,new T.DataTexture(new Float32Array(4),1,1))]){
+  const sh=shader[kind]=made(m);assert.equal(sh.uniforms.beanStyleU.value,texel,kind);assert.equal(m.customProgramCacheKey(),'bean-hair-v3');
+  const old=sh.vertexShader.replace('uniform int beanStyleU;','').replace('bt(beanStyleU)','bt('+texel+')');
+  assert.ok(old.includes(B.BEAN_GLSL.HEAD_VERTEX.replace('BEAN_STYLE_TEXEL',String(texel))),kind+': the shape as before');assert.ok(!/beanStyleU|BEAN_STYLE_TEXEL/.test(old),'nothing else changed');}
+ assert.equal(shader.hair.vertexShader,shader.hat.vertexShader);assert.equal(shader.hair.fragmentShader,shader.hat.fragmentShader);
+ for(const kind of ['body','limbs']){const m=new B.BeanMaterial(kind);assert.ok(!made(m).vertexShader.includes('beanStyleU'),kind);assert.equal(m.customProgramCacheKey(),'bean-'+kind+'-v3');}
+ const shade=new B.BeanDepthMaterial('hat'),d={uniforms:{},vertexShader:T.ShaderLib.depth.vertexShader,fragmentShader:T.ShaderLib.depth.fragmentShader};shade.onBeforeCompile(d);
+ assert.ok(d.vertexShader.includes('bt(11).w')&&!d.vertexShader.includes('beanStyleU'),'the hat\'s shadow as before');
+ console.log('HAIR_HAT_ONE_PROGRAM_PASS');
+}
+
 // ---- Looks, kits and numbers: a team's kit is identical on every player (only body/face/hair vary).
 {
  const kit={kind:'kit',shirt:'#ffc83d',shirt2:'#23315e',shorts:'#23315e',socks:'#ffc83d',socks2:'#23315e',boots:'#23315e'};

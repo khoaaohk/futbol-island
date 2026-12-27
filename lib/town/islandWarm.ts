@@ -1,6 +1,6 @@
 import {startPointNow} from './lastSpot';
-import * as T from 'three';import '../graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
-import {lagOn} from '../lagSwitches';import {conductor} from '../conductor';import {driverQueue} from '../graphics/driverQueue';import {SEA_SURF} from '../graphics/seaSurf';import {poOn,poLoadTap,poTownPhase} from '../graphics/primeOrder';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss,warmMissOn} from '../graphics/warmMiss';import {load2On} from '../graphics/load2';
+import * as T from 'three';import {installSafeCompileAsync} from '../graphics/safeCompileAsync';
+import {lagOn} from '../lagSwitches';import {conductor} from '../conductor';import {driverQueue} from '../graphics/driverQueue';import {withCreatures} from '../graphics/seaCreatures';import {firstDraws} from '../graphics/firstDraw';import {SEA_SURF} from '../graphics/seaSurf';import {poOn,poLoadTap,poTownPhase} from '../graphics/primeOrder';import {nightWarmOn,installSpotGuard} from '../graphics/nightWarm';import {installNoBlock} from '../graphics/noBlockPrograms';import {addWarmMiss,warmMissOn} from '../graphics/warmMiss';import {load2On,l2View} from '../graphics/load2';
 import {buildTownSteps,runSteps,type TownWorld} from './world';
 import {gashaponGlassMaterial} from '@/lib/graphics/gashaponMesh';import {installUploadMarks} from '@/lib/graphics/geometryCopies';import {bindCanvasRelease} from '@/lib/graphics/canvasRelease';
 import {attachHorizonHaze} from '@/lib/graphics/horizonHaze';
@@ -107,6 +107,7 @@ export function configureIslandRenderer(r:T.WebGLRenderer){
  installShaderSalt();// ?shader_salt=<n> only (phone cold tests, lib/graphics/shaderSalt.ts); nothing without the parameter
  installNoBlock(r);driverQueue(r);// lag_noblock: gate every program this renderer makes from its first one (lib/graphics/noBlockPrograms.ts)
  bindCanvasRelease(r);// mem_canvas: this renderer's uploads release their canvases (before anything captures r.render)
+ installSafeCompileAsync(r);
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0;
  applyGfxDevSwitches(r);// dev-only ?gfx= A/B switches (tone curve, shadow filter); a no-op without a flag and in production
 }
@@ -125,7 +126,7 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  try{const g=(n:string)=>{const e=performance.getEntriesByName(n);return e.length?(e[0].startTime/1000).toFixed(1):'-';},nv=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
   bootMark(`wat ${(performance.now()/1000).toFixed(1)} L${nv&&nv.loadEventStart>0?(nv.loadEventStart/1000).toFixed(1):'-'} P${g('fi:prefetch:start')} G${g('fi:game-chunk:done')} D${g('fi:pb:prefetch-done')} F${g('first-contentful-paint')}`);}catch{/* a mark only */}
  const quality=graphicsQuality();antialias=quality.antialias;
- installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);lw=installLoadWarm(renderer);if(poOn('log'))poLoadTap(renderer);/* prime-order log: the GL tap from the title on (off: skipped) */if(conductor.on){if(!paceIdle())lw?.few();/* no title, or its tap came first */SEA_SURF.m?.seaAhead(renderer);conductor.title(paceIdle(),0);const g=globalThis as {__fiLwTap?:()=>void},was=g.__fiLwTap;g.__fiLwTap=()=>{conductor.title(false);was?.();};/* the tap (lib/loadProgress.ts) */}/* calm-start: the sea's four pictures */}catch{renderer=null;}
+ installUploadMarks();try{renderer=new T.WebGLRenderer({antialias,powerPreference:'default'});configureIslandRenderer(renderer);lw=installLoadWarm(renderer);if(poOn('log'))poLoadTap(renderer);/* prime-order log: the GL tap from the title on (off: skipped) */lw?.first(firstDraws(renderer));if(conductor.on){if(!paceIdle())lw?.few();/* no title, or its tap came first */SEA_SURF.m?.seaAhead(renderer);conductor.title(paceIdle(),0);const g=globalThis as {__fiLwTap?:()=>void},was=g.__fiLwTap;g.__fiLwTap=()=>{conductor.title(false);was?.();};/* the tap (lib/loadProgress.ts) */}/* calm-start: the sea's four pictures */}catch{renderer=null;}
  slices++;yield;
  // fl_prog: Town's own programs start compiling now (before the island exists), stepped once per warm slice below
  if(renderer&&!lw&&flOn('prog')&&(paceIdle()||prebuiltPathPacks()))try{const bg=new T.Color('#e8b98b'),tmp=new T.Scene();tmp.background=bg;const fog=attachHorizonHaze(tmp);
@@ -133,9 +134,9 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  scene=new T.Scene();scene.background=new T.Color('#e8b98b');attachHorizonHaze(scene);// compiled with the haze Town uses (no recompile)
  // lag_loadwarm: the world's materials join as the build makes them, under the stand-in lights (Town's frame-0 keys); Town's own object
  // kinds through their real factories (progWarm's recipes) first
- if(lw)try{const lc=new T.PerspectiveCamera(40,1,1,500);lc.updateMatrixWorld();lw.watch(scene,lc,standInLights(quality.shadowSize).filter(o=>(o as T.Light).isLight));
+ if(lw)try{const v=l2View(),lc=new T.PerspectiveCamera(70,window.innerWidth/window.innerHeight*.52,1,2000);lc.position.set(...v.from);lc.lookAt(...v.to);/* short card: what Town's first pictures see: as wide as its camera (40 degrees), but up to the horizon: it comes down behind the player before the card goes */lw.watch(scene,lc,standInLights(quality.shadowSize).filter(o=>(o as T.Light).isLight),true);
   if(essReadyMode()===2){try{essUploadKey(renderer!);}catch{}lw.add(essTitleFirst(),true);bootMark('ess:title');}/* essready=2 (1c): first on the title */
-  for(const r of PROG_RECIPES){try{const objs=r.make({scene});for(const o of objs)o.updateMatrixWorld(true);lw.add(objs,r.id==='bean-rig'||r.id==='sky'||r.id==='arrival'||r.id==='jet');}catch{/* that kind links at its first draw */}}if(fv3On('pre2'))try{const d=fv3DiveRecipe();lw.add(d,false);bootMark(`fv3:pre2 ${d.length}`);}catch{/* after frame 0 as before */}/* lag_fv3 pre2: the dive kinds on the title */if(fv3On('early')){const fr=renderer!,fl=standInLights(quality.shadowSize);void import('@/lib/graphics/fv3Early').then(m=>m.fv3EarlyStart(fr,fl,bootMark)).catch(()=>{});}/* rc-27: its own chunk (bundle budget; only lag_fv3 loads it) *//* lag_fv3 early: the depth programs on the title */if(!load2On('b'))addWarmMiss(lw);/* load2 b: after the world (warm:built) *//* lag_warmmiss: kinds made after the hold (shore sheet, beach finds, crowd bean rows, truck indicator) */lw.tick('title');}catch{/* today's path */}
+  for(const r of PROG_RECIPES){try{const objs=r.make({scene});for(const o of objs)o.updateMatrixWorld(true);lw.add(objs,r.id==='bean-rig'||r.id==='sky'||r.id==='arrival'||r.id==='jet',r.first);}catch{/* that kind links at its first draw */}}if(fv3On('pre2'))try{const d=fv3DiveRecipe();lw.add(d,false);bootMark(`fv3:pre2 ${d.length}`);}catch{/* after frame 0 as before */}/* lag_fv3 pre2: the dive kinds on the title */if(fv3On('early')){const fr=renderer!,fl=standInLights(quality.shadowSize);void import('@/lib/graphics/fv3Early').then(m=>m.fv3EarlyStart(fr,fl,bootMark)).catch(()=>{});}/* rc-27: its own chunk (bundle budget; only lag_fv3 loads it) *//* lag_fv3 early: the depth programs on the title */if(!load2On('b'))addWarmMiss(lw);/* load2 b: after the world (warm:built) *//* lag_warmmiss: kinds made after the hold (shore sheet, beach finds, crowd bean rows, truck indicator) */if(lagOn('firstdraw'))withCreatures(k=>{if(k)lw?.add([k.humpbackProgram()],false);});/* first-draw */lw.tick('title');}catch{/* today's path */}
  setPrebuiltRenderer(renderer);setIslandTexturesRenderer(renderer);build=buildTownSteps(scene);
  // ?prebuilt=1 (lib/town/prebuiltIsland.ts): the build may yield the pack stream's promise (it waits for the last pack); any prebuilt
  // failure throws PrebuiltFallback: the half-built scene is disposed and the island is built on the device as before.
@@ -230,7 +231,7 @@ export function takeWarmIsland():WarmIsland|null{
  if(!world||!vending){disposeWarmIsland();return null;}
  // compiling: the in-flight compile's stand-in lights are removed when it settles; Town's own lights match them, so the programs
  // being compiled are the ones its first frame uses.
- dropStandIns();phase='taken';bootMark('warm:taken');lw=null;/* lag_loadwarm: Town takes it with the renderer (loadWarmFor) */
+ dropStandIns();phase='taken';bootMark('warm:taken');lw?.drive();/* first-draw */lw=null;/* lag_loadwarm: Town takes it with the renderer (loadWarmFor) */
  // fl_prog: what is still queued is left to Town's link gate (it compiles the real objects); compiled programs stay cached
  if(prog){if(prog.pending())bootMark(`prog:taken ${prog.stats.done}/${prog.stats.items}`);prog.dispose();prog=null;}
  // A renderer made with another antialias setting than Town would choose now (quality changed in between) is not reused.

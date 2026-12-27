@@ -19,7 +19,9 @@
   "field-lines",
   "sand",
   "manhole",
-  "casters"
+  "casters",
+  "ground",
+  "street"
  ],
  "keys": [
   {

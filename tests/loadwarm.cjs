@@ -40,6 +40,10 @@ ok('set builder: hidden objects too, a shared material once, shadow twins for ca
  assert.equal(r.lw.stats.items,4,'a/b once + hidden + caster + its depth twin');assert.ok(r.beacons.some(b=>/^lw:start/.test(b)));assert.ok(r.beacons.includes('lw:ext 1'));
  const n=fake({parallel:false});assert.equal(n.lw,null);assert.ok(n.beacons.includes('lw:ext 0'));
 });
+ok('a shadow\'s kind is told by the shape\'s own morph targets, not by the weights: the pack that nobody wears has a weight and no target, and stood for the worn one\'s shadow (the card then waited for that one, Dec 27 2026)',()=>{
+ const target=()=>new T.Float32BufferAttribute(72,3),pack=worn=>{const m=mesh(worn?'worn':'empty',{cast:true});if(worn){m.geometry.morphAttributes.position=[target()];m.geometry.morphAttributes.normal=[target()];}m.morphTargetInfluences=[0];return m;};
+ for(const order of [[false,true,true],[true,false,true],[true,true]]){const r=fake();r.lw.watch(scene(...order.map(pack)),cam(),null);frames(r,60);assert.equal(r.programs.filter(p=>p.name==='MeshDepthMaterial').length,new Set(order).size,order.join());}
+});
 ok('issue: never more than K (3) new programs per tick; in flight capped at 12 (no big batch)',()=>{
  const objs=[];for(let i=0;i<40;i++)objs.push(mesh('m'+i));const r=fake({latency:1e9});r.lw.watch(scene(...objs),cam(),null);
  let prev=0;for(let i=0;i<10;i++){r.tick(16);r.lw.tick('load',16);const d=r.programs.length-prev;prev=r.programs.length;assert.ok(d<=LW.LW_K,`tick ${i}: ${d}`);}

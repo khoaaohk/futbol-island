@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst} from './load2';
+import {itemKey,depthStateOf} from './warmQueue';import {load2On,nearSpawnFirst,L2_NOT_YET} from './load2';
 import {beacon as loadBeacon} from '../loadBeacon';import {poIssueBlocked,poTierAOnly} from './primeOrder';
 import {lagOn} from '../lagSwitches';
-import {nbMarkReady,essentialDraw} from './noBlockPrograms';import {fv2DlBudget,fv2Log,FV2_LOG_SC} from './firstVisit2';import {fv3On,fv3ClassOf} from './firstVisit3';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_FRONT_IDLE_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtLater,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
+import {nbMarkReady,essentialDraw,noBlockFor} from './noBlockPrograms';import type {FirstDraw} from './firstDraw';import {fv2DlBudget,fv2Log,FV2_LOG_SC} from './firstVisit2';import {fv3On,fv3ClassOf} from './firstVisit3';import {warmTrim,wtBudgetMs,WT_BUDGET3_MS,WT_FRONT_IDLE_MS,WT_TELEPORT_SPEED,WT_DEST_MS,WT_DEST_PER_FRAME,WT_DEST_IN_FLIGHT,wtName,wtPath,wtRule,wtLater,wtPlace,wtModeHit,wtNear,WT_A_MS,WT_LOG_MS,WT_CHECK_MS,WT_SIFT_MS,WT_SIFT_PLAY_MS,WT_BEAT_MS,WT_IN_FLIGHT,WT_GAP_FRAMES,type WarmTrim,type WtTrigger} from './warmTrim';import {warmPace,WP_SLOW_EVERY,WP_SLOW_BEAT_MS,WP_SLOW_IN_FLIGHT,WP_IDLE_STILL_MS,WP_LOG_MS,warmPaceFrontMs,essTierA,lwCapQuery,essReadyOn,type WarmPace} from './coldFreeze';
 
 /**
  * lag_loadwarm (Dec 3 2026, _recovery-nov20/LOADWARM-DEC3.md; lib/lagSwitches.ts, DEFAULT OFF, `&lag_loadwarm=1` = on).
@@ -38,22 +38,32 @@ import {nbMarkReady,essentialDraw} from './noBlockPrograms';import {fv2DlBudget,
  * `lw:poll max <ms> slow <n>`. `loadWarmStats()` feeds the ?fps=1 readout.
  */
 export const LW_CALM_SPEED=15,LW_CALM_FLIGHT=2,LW_K=3,LW_K_PLAY=1,LW_K_PLAY_FAST=2,LW_FAST_MS=20,LW_PLAY_BUSY_MS=34,LW_SLICE_MS=8,LW_TITLE_SLICE_MS=6,LW_PLAY_SLICE_MS=4,LW_TICK_MS=10,
+ /* first-draw, a turn on the title: names asked for, and the driver's time for the draws */FD_ASK_MS=3,FD_TURN_MS=90,
  LW_POLLS=8,LW_POLL_GAP_MS=16,LW_POLL_BUDGET_MS=4,LW_SLOW_POLL_MS=4,LW_QUIET_MS=100,LW_BACKOFF_MS=1000,LW_MAX_IN_FLIGHT=12,LW_BACKOFF_IN_FLIGHT=4,
  LW_WARM_N=8,LW_WARM_MS=40,LW_WARM_TICK_MS=100,LW_CAP_MS=2000,LW_LATE_WINDOW_MS=2000,LW_LATE_MAX=16,LW_SCAN_MS=2,LW_IDLE_GAP_MS=50,LW_RESCAN_MS=400;
 
 type Prog={name?:string;cacheKey?:string;isReady?:()=>boolean};
 type DepthState=ReturnType<typeof depthStateOf>;
 type Proxy={isScene:true;/** lib/graphics/sceneLights.ts: whose lights */lightsOf?:T.Object3D|null;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
-export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean;soon?:boolean;lead?:boolean};
+export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean;soon?:boolean;lead?:boolean;kit?:boolean;/** near the start, but not in the first picture (`ahead`) */near?:boolean};
 /** calm-start: not in the first picture, but in the first second after it: the people in the street and the waves (`few`). Their four programs are the longest of all (half a second each on a phone with an empty shader
  *  cache; the waves' own sheet is not one of them: the first picture draws it), so before the first picture only on a driver that has nothing else to do, or that did QUICK_N programs so far in QUICK_MS each: there they stand in the street when the card goes. */
-const SOON=/^(D:)?(bean-|sea-(?!swell|crest))/,QUICK_N=12,QUICK_MS=60;
+const SOON=/^(?:(?:D:)?(?:bean-|sea-(?!swell|crest))|D:.*npc-shadow-batch|job-badges|manta-shadows|train-(?:glass|a$))/,/** without first-draw */SOON_OFF=/^(D:)?(bean-|sea-(?!swell|crest))/,QUICK_N=12,QUICK_MS=60,/* so many programs on their way at the most when one of them is handed over: from the tap on, and while the card waits */SOON_TAP=6,SOON_HOLD=4;
+/** first-draw (Dec 27 2026): the sea creatures' kit (seaCreaturesKit.ts): each of its programs stopped a picture for 80 to 130 ms when its animal came into view for the first time (the rays 2 s after control, the first whale 8 s).
+ *  Their pipelines are made before control (firstDraw.ts); they are handed over after the people. Not the zones' turtles and fish: the nearest swim 349 m from the start and are drawn within 160 m. */
+export const FD_KIT=/^(?:(?:open-sea|summit)-(?:whale|humpback)(?!.*-shadow$)|swim-sea-core|humpback-blow|manta-(?:shadows|surfacing)|shark-bodies)/;
 type Track={p:Prog;issuedAt:number;tick:number;lastPoll:number;polls:number;tierA:boolean;probe:boolean;dest?:boolean};
 export type LwStats={items:number;issued:number;complete:number;tierA:number;tierADone:number;polls:number;pollMaxMs:number;slowPolls:number;inFlight:number;
  warm:-1|0|1;holdMs:number;holdWhy:string;late:number;doneMs:number;startedAt:number;tapComplete:number;tapIssued:number};
 export type LoadWarm={
  /** The scene whose materials join the set (re-walked incrementally every LW_RESCAN_MS while it builds); `lights`: the light set to compile under (a proxy; null = the scene's own visible lights). */
- watch(scene:T.Scene,camera:T.Camera,lights?:T.Object3D[]|null):void;
+ /** `spawn`: the camera stands where Town's first picture is taken from: what it sees comes first on the title. */
+ watch(scene:T.Scene,camera:T.Camera,lights?:T.Object3D[]|null,spawn?:boolean):void;
+ /** first-draw (lib/graphics/firstDraw.ts): who makes the pipelines of finished programs before control; asked once. */
+ first(make:()=>FirstDraw|null):void;
+ /** first-draw: the page builds the island now, about a second, and asks the driver nothing: the pipelines that are ready are made in that time. Not at the tap: behind them stood the textures that the card waits for
+  *  (0.6 s longer), and a name asked for there waits for these textures (0.2 s). */
+ drive():void;
  /** Lazily made object kinds (stand-ins): compiled under the watched scene's lights. `tierA`: the first frames need them. */
  add(objects:readonly T.Object3D[],tierA:boolean,first?:boolean):void;
  /** Full-screen / render-target programs (comic ink): compiled with their own scene + camera. */
@@ -91,6 +101,7 @@ type R={getContext?:()=>unknown;compile:(s:any,c:any,t?:any)=>unknown;getRenderT
 const progsOf=(r:R):Prog[]=>(r.info.programs as Prog[]|null|undefined)??[];
 const drawable=(o:T.Object3D)=>{const m=o as T.Mesh&{isPoints?:boolean;isLine?:boolean;isSprite?:boolean};return !!(m.isMesh||m.isPoints||m.isLine||m.isSprite)&&!!m.material;};
 const matsOf=(o:T.Object3D):T.Material[]=>{const m=(o as T.Mesh).material;return !m?[]:Array.isArray(m)?m:[m];};
+const frustumOf=(c:T.Camera)=>{c.updateMatrixWorld();return new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));};
 const visibleChain=(o:T.Object3D)=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(!x.visible)return false;return true;};
 const underNamed=(o:T.Object3D,name:string)=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(x.name===name)return true;return false;};
 
@@ -150,12 +161,15 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   if(rule){parkedL.push({it,trig:rule,place:null});wtParkedN++;return false;}wtDropped++;return false;};
  /** =3: a title-time tier-B item of class a (by name; before the hold only). */
  const titleA=(it:LwItem):boolean=>trim==='3'&&holdStart<0&&wtRule(wtKey(it))==='a';
- let fewOnly=false,busyMs=0;const soon=(x:LwItem)=>x.soon??=SOON.test(wtName(x.o,x.src)),soonNext=():LwItem|undefined=>{for(const q of [qF,qTA,qB]){const i=q.findIndex(soon);if(i>=0)return q.splice(i,1)[0];}return undefined;};
+ let fewOnly=false,busyMs=0;const soon=(x:LwItem)=>x.soon??=(fd?SOON:SOON_OFF).test(wtName(x.o,x.src)),pick=(is:(x:LwItem)=>boolean):LwItem|undefined=>{for(const q of [qF,qTA,qB]){const i=q.findIndex(is);if(i>=0)return q.splice(i,1)[0];}return undefined;},soonNext=()=>pick(soon);
  /** calm-start: the player waits (`few`): what is left of the first picture's own kinds, until Town looks for itself (`hold`); then the people and the waves, when they cost the card nothing */
- const kindF=():LwItem|undefined=>{const i=qF.findIndex(x=>!soon(x));return i>=0?qF.splice(i,1)[0]:undefined;},
-  fewNext=():LwItem|undefined=>(holdStart<0?kindF():undefined)??(lw.quick()||holdStart<0&&!inFlight.length?soonNext():undefined);
+ const kindF=():LwItem|undefined=>{let i=-1;/* first-draw: what the first picture sees before what only stands near the start, beside it or behind the camera: in a slow start three such programs stood in front of a third of the wait */if(fd)i=qF.findIndex(x=>!soon(x)&&!x.near);if(i<0&&(!fd||!fewOnly))i=qF.findIndex(x=>!soon(x));return i>=0?qF.splice(i,1)[0]:undefined;},
+  nearNext=()=>{const i=holdStart<0?qF.findIndex(x=>!!x.near&&!soon(x)):-1;return i>=0?qF.splice(i,1)[0]:undefined;},
+  fewNext=():LwItem|undefined=>(holdStart<0?kindF():undefined)??(lw.quick()||inFlight.length<(fd?holdStart<0?SOON_TAP:SOON_HOLD:+(holdStart<0))?soonNext()??(fd?nearNext()??kitNext():undefined):undefined);
  /** calm-start: not before the first picture. In Town's own scene only what is hidden there, and then the player's hidden parts too (the classic body under the bean: one program of the longest kind), but for the pack's flames */
- const later=(o:T.Object3D)=>calmOn&&trim==='3'&&(holdStart<0?wtLater(o):!visibleChain(o)&&(wtLater(o)||underNamed(o,'main-character')&&!/^backpack-/.test(wtName(o))));
+ const later=(o:T.Object3D)=>calmOn&&trim==='3'&&(holdStart<0?wtLater(o):!visibleChain(o)&&(wtLater(o)||underNamed(o,'main-character')&&!/^backpack-/.test(wtName(o)))||notYet(o));
+ /** short card (Dec 27 2026): groups that stand in the scene while Town is built and in none of its first pictures (load2.ts: Town's first step puts them away). The card waited for seven of their programs, one after the other in WebKit (0.3 to 0.6 s). */
+ const notYet=(o:T.Object3D)=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(L2_NOT_YET.test(x.name))return true;return false;};
  const nextB=():LwItem|undefined=>{if(fewOnly&&holdEnd<0)return fewNext();for(;;){const it=(calmOn&&trim==='3'?holdStart<0?kindF():soonNext():undefined)??qF.shift()??qTA.shift()??qB.shift();if(!it||!trimOn||holdStart<0)return it;if(wtKeep(it))return it;}};
  /** trim: classify the queues ahead of issuing (a time budget per tick), so tier B holds only what will be issued (=2's front ends when class a is done). */
  const wtSift=(until:number)=>{for(const q of [qF,qB]){let w=0;for(let i=0;i<q.length;i++){const it=q[i];if(!it.wt&&now()<until&&!wtKeep(it))continue;q[w++]=it;}q.length=w;}};
@@ -172,6 +186,23 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   if(!isNew&&!p.isReady){known.add(p as object);stats.complete++;if(tierA)stats.tierADone++;return;}
   inFlight.push({p,issuedAt:now(),tick:tickNo,lastPoll:-1e9,polls:0,tierA,probe:isNew&&curMode!=='title'});};
  let curMode:'title'|'load'|'play'='load';
+ /* first-draw (lib/graphics/firstDraw.ts): the pipelines of what is drawn first are made before control. `shows`: what a program will draw, until it is finished; at the hold every object of the first picture once more
+  * (`own`: its own corners may be other ones than those of the first object with this material) */
+ let fd:FirstDraw|null=null;const shows=new Map<Prog,[T.Object3D,T.Material,boolean,boolean][]>(),own=new WeakSet<T.Object3D>(),fin:Prog[]=[],kit=(x:LwItem)=>x.kit??=FD_KIT.test(wtName(x.o,x.src));
+ /** the ones that stand far away or hidden, and so were put aside until the player comes near (wtKeep) */
+ const kitNext=():LwItem|undefined=>{const i=parkedL.findIndex(x=>kit(x.it));return pick(kit)??(i>=0?parkedL.splice(i,1)[0].it:undefined);};
+ const offer=(p:Prog)=>{const w=shows.get(p);if(!w||!fd)return;shows.delete(p);for(const x of w)try{fd.offer(p,...x);}catch{/* its first real draw makes it, as before */}};
+ const wants=(p:Prog,o:T.Object3D,m:T.Material,shadow:boolean,sure:boolean)=>{const w=shows.get(p)??[];w.push([o,m,shadow,sure]);shows.set(p,w);if(ready(p)&&w.length===1)fin.push(p);};
+ const fdEnd=()=>{shows.clear();twins.clear();views.length=fin.length=0;fd?.dispose();fd=null;},fdDone=()=>{if(fd)beacon(`fd:made ${fd.made} ${Math.round(fd.factor*100)}`);fdEnd();};/* the card goes */
+ /** The page has work of its own (the title's pictures, the island's build after the tap) while the driver makes them: ask nothing, the answer would stand behind them and the page with it. */
+ const making=(t:number)=>!!fd&&holdStart<0&&fd.busy(t);
+ /** Finished programs get their corners (their names are asked for, a few ms each: about FD_ASK_MS a turn on the title, all behind the card), then about `ms` of the driver's time goes into drawing them. */
+ const fdTurn=(title:boolean,ms:number)=>{view();const t=now();while(fin.length){offer(fin.shift()!);if(title&&now()-t>=FD_ASK_MS)break;}if(ms>0)fd!.step(ms,title);};
+ /** The first picture's own corners: [object, material, in the shadow pass], until the material has its program. */
+ let views:[T.Object3D,T.Material,boolean][]=[];
+ const view=()=>{if(views.length)views=views.filter(([o,m,shadow])=>{const p=renderer.properties.get(m)?.currentProgram;if(p)wants(p,o,m,shadow,true);return !p;});};
+ const again=(o:T.Object3D,inView:boolean)=>{if(!fd||holdStart<0||own.has(o))return;own.add(o);const c=o as Caster,shade=c.castShadow&&renderer.shadowMap.enabled&&(inView||!!W?.camPos&&visibleChain(o)&&near(o,W.camPos));
+  for(const m of matsOf(o)){if(inView)views.push([o,m,false]);const d=shade?twins.get(twinKey(c,depthStateOf(m as never))):undefined;if(d)views.push([o,d,true]);}};
  /** Compile one item (cache hits make no program); returns the number of NEW programs. */
  const compileItem=(it:LwItem):number=>{
   const list=progsOf(renderer),b=list.length,prev=renderer.getRenderTarget();
@@ -185,31 +216,43 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   for(const p of made){stats.issued++;watchProg(p,it.tierA,true);}
   if(made.length&&lwpLog&&curMode==='play'&&lwpSaid<FV2_LOG_SC){lwpSaid++;beacon(`lwp:${made.map(p=>p.name||'?').join(',').slice(0,48)} ${(it.o.name||'-').slice(0,24)}`);}/* lag_fv2 / fv2_log: names the play-time background links (labels only) */
   if(trim&&made.length)wtNote(made,it);
-  if(!it.screen){for(const m of matsOf(it.o)){let cp:Prog|undefined;try{cp=renderer.properties.get(m)?.currentProgram;}catch{}if(cp&&!made.includes(cp))watchProg(cp,it.tierA,false);}}
+  if(!it.screen){for(const m of matsOf(it.o)){let cp:Prog|undefined,all:Map<string,Prog>|undefined;try{const mp=renderer.properties.get(m);cp=mp?.currentProgram;all=mp?.programs;}catch{}if(cp&&!made.includes(cp))watchProg(cp,it.tierA,false);
+   if(fd&&holdEnd<0&&(it.tierA||it.f||soon(it)||kit(it)||titleA(it)))all?.forEach(p=>{if(p===cp||made.includes(p))wants(p,it.o,m,!!it.depth,it.tierA||soon(it)||kit(it)||m.name==='sea-swell');});}}
   return made.length;
  };
  const fv3Dep=fv3On('dep');const calmOn=opts.calm??lagOn('calm');
- const twinFor=(o:T.Mesh&{customDepthMaterial?:T.Material;isSkinnedMesh?:boolean;isInstancedMesh?:boolean;isBatchedMesh?:boolean;instanceColor?:unknown;skeleton?:T.Skeleton;bindMatrix?:T.Matrix4},m:T.Material,tierA:boolean):LwItem|null=>{
-  if(!W||o.isBatchedMesh)return null;if(fv3Dep&&fv3ClassOf(o as never))return null;/* lag_fv3 dep: drawn with a shared depth class (made on the title by early) */const depth=depthStateOf(m as never),custom=o.customDepthMaterial;
-  const key='D'+[o.isSkinnedMesh?'S':'',o.isInstancedMesh?'I'+(o.instanceColor?'c':''):'',o.morphTargetInfluences?'M'+o.morphTargetInfluences.length:'',custom?custom.uuid:'d',depth.side,depth.map?1:0,depth.alphaMap?1:0,depth.alphaTest>0?1:0,depth.displacementMap&&depth.displacementScale!==0?1:0,W.lights?'t':'s'].join('|');
+ type Caster=T.Mesh&{customDepthMaterial?:T.Material;isSkinnedMesh?:boolean;isInstancedMesh?:boolean;isBatchedMesh?:boolean;instanceColor?:unknown;skeleton?:T.Skeleton;bindMatrix?:T.Matrix4};
+ /** first-draw: the depth material of each kind of shadow */
+ const twins=new Map<string,T.Material>();
+ const twinKey=(o:Caster,depth:DepthState)=>{const custom=o.customDepthMaterial;return 'D'+[o.isSkinnedMesh?'S':'',o.isInstancedMesh?'I'+(o.instanceColor?'c':''):'','M'+Object.values(o.geometry?.morphAttributes??{}).map(a=>a.length)/* the shape's own targets decide the program (not the weights: a pack that nobody wears has one too, and stood for the worn one's shadow) */,custom?custom.uuid:'d',depth.side,depth.map?1:0,depth.alphaMap?1:0,depth.alphaTest>0?1:0,depth.displacementMap&&depth.displacementScale!==0?1:0,W?.lights?'t':'s'].join('|');};
+ const twinFor=(o:Caster,m:T.Material,tierA:boolean):LwItem|null=>{
+  if(!W||o.isBatchedMesh)return null;if(fv3Dep&&fv3ClassOf(o as never))return null;/* lag_fv3 dep: drawn with a shared depth class (made on the title by early) */const depth=depthStateOf(m as never),custom=o.customDepthMaterial,key=twinKey(o,depth);
   if(seen.has(key))return null;seen.add(key);
   const dm=(custom??new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})) as T.MeshDepthMaterial;let twin:T.Mesh;
   if(o.isSkinnedMesh&&o.skeleton){const s=new T.SkinnedMesh(o.geometry,dm);s.bind(o.skeleton,o.bindMatrix);twin=s;}
   else if(o.isInstancedMesh){const im=new T.InstancedMesh(o.geometry,dm,1);if(o.instanceColor)im.setColorAt(0,new T.Color(1,1,1));twin=im;}
   else{twin=new T.Mesh(o.geometry,dm);if(o.morphTargetInfluences){twin.morphTargetInfluences=o.morphTargetInfluences;twin.morphTargetDictionary=o.morphTargetDictionary;}}
-  twin.name='lw-depth';return {o:twin,proxy:W.depthProxy,camera:W.camera,depth,tierA,src:o};
+  twin.name='lw-depth';if(fd)twins.set(key,dm);return {o:twin,proxy:W.depthProxy,camera:W.camera,depth,tierA,src:o};
  };
  /** calm-start: what can stop a picture while its program is missing (the player, the sky, the sea's sheets, a wall close by: never held back) is handed over before the rest of the first picture. The waves' sheet came as no. 18
   *  of 40 and stopped frame 0 for 160 to 510 ms in the model of a phone with an empty shader cache. */
  const putA=(it:LwItem)=>{let stops=false;if(calmOn&&trim==='3'&&holdStart>=0&&W&&!it.screen&&!it.depth)try{stops=it.o.name==='island-sea-crest'||essentialDraw(it.o,W.camera,W.scene);}catch{/* as before: in its turn */}
   if(!stops){qA.push(it);return;}it.lead=true;let i=0;while(i<qA.length&&qA[i].lead)i++;qA.splice(i,0,it);};
+ /** short card (Dec 27 2026): what the title's camera sees when it stands where Town's first picture is taken from (islandWarm.ts): a chunk that only shows on the horizon was no thing "near the start", and the card waited for it. */
+ let ahead:T.Frustum|null=null;
+ /** The kinds (and kinds of shadow) queued on the title of which nothing in that picture was met yet. A kind is asked for once, for the first thing of it that the walk comes to, wherever that stands: when a thing in the picture
+  *  follows, the kind moves up (the far half of the island and the ground chunks came only when Town stood, 1.8 s on the way in a slowed Chrome). */
+ const unseen=new Map<string,LwItem>(),looked=new WeakSet<T.Object3D>(),
+  toFront=(k:string)=>{const x=unseen.get(k);if(!x)return;unseen.delete(k);x.near=undefined;if(!x.f)for(const q of [qTA,qB]){const i=q.indexOf(x);if(i>=0){q.splice(i,1);x.f=true;qF.push(x);return;}}},
+  met=(o:T.Object3D,k:string)=>{const c=o as T.Mesh,casts=c.castShadow&&renderer.shadowMap.enabled;if(!ahead||holdStart>=0||!unseen.has(k)&&!casts||looked.has(o)||later(o)||!tierAOf(o,ahead))return;looked.add(o);toFront(k);
+   if(casts)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,false);if(t){t.f=true;qF.push(t);stats.items++;}else toFront(twinKey(c as never,depthStateOf(m as never)));}};
  /** Queue one object (+ its shadow twins) if its key is new under the current light set. */
  const enqueue=(o:T.Object3D,tierA:boolean,first=false)=>{
   if(!W||!drawable(o))return;if(o.name==='island-sea-crest'&&calmOn&&trim==='3'&&holdStart>=0)tierA=true;/* the shore waves: hidden until their columns are made, and part of the first picture (half a second after the card in two cold starts of four) */const k=itemKey(o)+(W.lights?'|t':'|s');
-  if(seen.has(k)){if(tierA&&!later(o))promote(o);return;}seen.add(k);
-  const lt=later(o);if(lt)tierA=false;const fq=!lt&&!tierA&&(first||(!!firstRule&&firstRule(o)));const q=tierA?qA:fq?qF:qB;
-  const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;
-  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);stats.items++;}}
+  if(seen.has(k)){met(o,k);if(tierA&&!later(o))promote(o);if(!later(o))again(o,tierA);return;}seen.add(k);
+  const lt=later(o),away=lt&&holdStart>=0&&notYet(o);if(lt)tierA=false;if(away&&(o as T.InstancedMesh).isInstancedMesh&&!(o as T.InstancedMesh).count)return;/* rings and force fields of players who are not here: made when somebody comes */const seen_=first||!!ahead&&holdStart<0&&tierAOf(o,ahead),fq=!lt&&!tierA&&(seen_||!!firstRule&&firstRule(o)),near_=fq&&!seen_&&!!ahead||undefined;const q=tierA?qA:fq?qF:qB;
+  const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined,near:near_};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;const wait=!!ahead&&holdStart<0&&!tierA&&!seen_&&!lt;if(wait)unseen.set(k,it0);
+  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled&&!away/* or the first picture's shadow of the same kind would count as asked for */)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;t.near=near_;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);if(wait)unseen.set(twinKey(c as never,t.depth!),t);stats.items++;}else if(seen_)toFront(twinKey(c as never,depthStateOf(m as never)));}
  };
  /** An object already queued in tier B (title walk) that Town's hold finds in view moves to tier A. */
  const promote=(o:T.Object3D)=>{for(const q of [qF,qB]){const i=q.findIndex(x=>x.o===o);if(i>=0){const it=q.splice(i,1)[0];it.tierA=true;putA(it);return;}}};
@@ -222,17 +265,17 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  };
  const backoff=(t:number)=>t<backoffUntil;
  const pollRound=(t:number)=>{
-  if(!inFlight.length)return;
+  if(!inFlight.length||making(t))return;
   const bo=backoff(t);if(bo&&t-lastIssueAt<LW_QUIET_MS)return;
-  const cap=bo?1:LW_POLLS,t1=now();let n=0;
+  const free=calmOn&&trim==='3',cap=bo&&!free?1:LW_POLLS;let t1=now(),n=0,slow=0;/* the first answer waits for all that the driver still has to do; asked again right after it, the driver is free: the other finished programs were not seen for up to a second */
   const due=inFlight.filter(x=>x.tick<tickNo&&t-x.lastPoll>=LW_POLL_GAP_MS).sort((a,b)=>(a.tierA===b.tierA?0:a.tierA?-1:1)||a.lastPoll-b.lastPoll||a.issuedAt-b.issuedAt);
   for(const x of due){if(n>=cap||now()-t1>=LW_POLL_BUDGET_MS)break;n++;
-   const a=now();let ok=true;try{ok=!x.p.isReady||!!x.p.isReady();}catch{ok=true;}const d=now()-a;
+   const a=now();let ok=true;try{ok=!x.p.isReady||!!x.p.isReady();}catch{ok=true;}const d=now()-a,ours=!!fd?.answered(a,d);if(ours)t1=now();
    stats.polls++;if(d>stats.pollMaxMs)stats.pollMaxMs=d;if(d>pwMax)pwMax=d;x.polls++;
    if(x.probe&&x.polls===1&&warmSamples<LW_WARM_N){warmSamples++;if(ok&&(a-x.issuedAt<=LW_WARM_MS||x.tick===tickNo-1&&a-x.issuedAt<=LW_WARM_TICK_MS))warmHits++;/* complete at the very next tick: warm (slow frames: Chrome 4x ticks are 50+ ms apart) */if(warmSamples===LW_WARM_N&&stats.warm<0)stats.warm=warmHits===LW_WARM_N?1:0;}
    x.lastPoll=a;
-   if(ok){known.add(x.p as object);nbMarkReady(x.p as object);stats.complete++;if(x.tierA)stats.tierADone++;inFlight.splice(inFlight.indexOf(x),1);}
-   if(d>LW_SLOW_POLL_MS){stats.slowPolls++;backoffUntil=now()+LW_BACKOFF_MS;break;}}
+   if(ok){known.add(x.p as object);nbMarkReady(x.p as object);stats.complete++;if(x.tierA)stats.tierADone++;inFlight.splice(inFlight.indexOf(x),1);if(shows.has(x.p))fin.push(x.p);}
+   if(d>LW_SLOW_POLL_MS&&!ours){stats.slowPolls++;backoffUntil=now()+LW_BACKOFF_MS;if(free&&!slow++){t1=now();continue;}break;}}
   stats.inFlight=inFlight.length;
  };
  const issueRound=(t:number,k:number,sliceMs:number,capIn?:number)=>{
@@ -254,18 +297,20 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    if(w&&w.requestIdleCallback)w.requestIdleCallback(run,{timeout:120});else setTimeout(run,LW_IDLE_GAP_MS);}
  };
  const lw:LoadWarm={stats,
-  watch(scene,camera,lights=null){if(disposed)return;W={scene,camera,lights,proxy:proxyOf(scene,lights,false),depthProxy:proxyOf(scene,lights,true),tierRule:W?.tierRule??null};scanStack=[];scanAt=-1e9;
+  first(make){if(!fd&&!disposed&&holdEnd<0)try{fd=make();}catch{fd=null;}},
+  drive(){if(!fd)return;for(const p of shows.keys())if(!fin.includes(p))try{if(!p.isReady||p.isReady())fin.push(p);}catch{/* later */}fdTurn(false,Infinity);},
+  watch(scene,camera,lights=null,spawn=false){if(disposed)return;if(spawn&&calmOn&&trim==='3')ahead=frustumOf(camera);W={scene,camera,lights,proxy:proxyOf(scene,lights,false),depthProxy:proxyOf(scene,lights,true),tierRule:W?.tierRule??null};scanStack=[];scanAt=-1e9;
    if(!started){started=true;beacon(`lw:start ${stats.items}`);if(pace)beacon(`wp:mode ${pace}`);}idleKick();},
   add(objects,tierA,first=false){if(disposed||!W)return;for(const o of objects)o.traverse(x=>enqueue(x,tierA,first));idleKick();},
   addScreen(scenes,camera,rtFirst){if(disposed)return;scenes.forEach((s,i)=>{const k='screen:'+s.uuid;if(seen.has(k))return;seen.add(k);qA.push({o:s,proxy:null,camera,screen:true,tierA:true});stats.items++;
    if(rtFirst&&i===0){qA.push({o:s,proxy:null,camera,screen:true,rt:true,tierA:true});stats.items++;}});},
   tick(mode='load',dt,still,calm=0){
-   if(disposed)return;const t=now();if(t-lastTick<LW_TICK_MS)return;
+   if(disposed)return;const t=now();if(t-lastTick<LW_TICK_MS)return;const card=mode==='play'&&!!fd&&!!noBlockFor(renderer)?.behind();if(mode==='play'&&fd&&!card)fdDone();
    if(mode==='play'&&pace){playFrames++;if(still===true){if(stillSince<0)stillSince=t;}else if(still===false)stillSince=-1;
     if(p5At<0){p5At=t;p5I=stats.issued;p5C=stats.complete;}
     else if(t-p5At>=WP_LOG_MS){beacon(`lw:p5 +${Math.round((t-(holdEnd>=0?holdEnd:t0))/1000)} i${stats.issued-p5I} c${stats.complete-p5C} q${qA.length+qF.length+qB.length+inFlight.length}`);p5At=t;p5I=stats.issued;p5C=stats.complete;}}
-   if(mode==='play'&&dt!==undefined&&dt>LW_PLAY_BUSY_MS&&pace!=='idle'){return;}// a heavy frame: issue in a lighter one
-   if(inFlight.length)busyMs+=Math.min(250,t-lastTick);lastTick=t;tickNo++;curMode=mode;
+   if(mode==='play'&&!card&&dt!==undefined&&dt>LW_PLAY_BUSY_MS&&pace!=='idle'){return;}// a heavy frame: issue in a lighter one
+   if(inFlight.length&&!making(t)/* that is not the time of a program */)busyMs+=Math.min(250,t-lastTick);lastTick=t;tickNo++;curMode=mode;
    if(W)scan(t+(mode==='play'?.5:LW_SCAN_MS));
    pollRound(t);
    if(trimOn&&holdStart>=0&&(qF.length||qB.length))wtSift(now()+(mode==='play'?WT_SIFT_PLAY_MS:WT_SIFT_MS));
@@ -278,13 +323,14 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    if(dl&&k>0){if(!dlSaid){dlSaid=true;beacon(`fv2:dl ${stats.complete}/${stats.issued} q ${qA.length+qF.length+qB.length}`);}issueRound(now(),dl.k,dl.sliceMs,dl.cap);}
    else if(k>0)issueRound(now(),k,mode==='title'?LW_TITLE_SLICE_MS:mode==='play'?LW_PLAY_SLICE_MS:LW_SLICE_MS);
    if(t-pwAt>10000&&pwMax>0){pwAt=t;beacon(`lw:poll max ${Math.round(pwMax)} slow ${stats.slowPolls} n ${stats.polls}`);pwMax=0;}
+   if(fd&&!making(now())&&(holdStart>=0||!fewOnly))fdTurn(holdStart<0,holdStart>=0?Infinity:fd.title?FD_TURN_MS:0);/* first-draw: on the title in short turns; from the tap to the build (drive) nothing, not even a name asked for; behind the card all that are ready, until it goes */
    maybeDone();
   },
   hold(scene,camera,isTierA){
    if(disposed||holdEnd>=0)return false;const t=now();const holdGap=wtHoldPrev>=0?t-wtHoldPrev:0;wtHoldPrev=t;/* night-fixes: the last card frame's length */
    if(holdStart<0){holdStart=t;lw.few();if(qTA.length){qB.unshift(...qTA);qTA.length=0;}/* =3: class a left over from the title goes first */
     // Town's real scene, real lights, its spawn camera: what frame 0 draws is tier A (anything already issued under the same key is a cache hit)
-    try{scene.updateMatrixWorld();}catch{}camera.updateMatrixWorld();const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)),cp=new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    try{scene.updateMatrixWorld();}catch{}const fr=frustumOf(camera),cp=new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
     const rule=isTierA??((o:T.Object3D)=>tierAOf(o,fr)||essA&&essTierA(o));
     const tierRule=(o:T.Object3D)=>{try{return rule(o);}catch{return false;}};
     W={scene,camera,lights:null,proxy:proxyOf(scene,null,false),depthProxy:proxyOf(scene,null,true),tierRule,camPos:cp};
@@ -313,7 +359,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    beacon(`lw:hold ${stats.holdMs} ${stats.tierADone}/${stats.tierA} ${why}`);
    return false;
   },
-  pause(on){paused=on;},few(){fewOnly=calmOn&&trim==='3';},quick:()=>stats.complete>=QUICK_N&&busyMs/stats.complete<=QUICK_MS,
+  pause(on){paused=on;if(!on&&holdEnd>=0)fdDone();},few(){fewOnly=calmOn&&trim==='3';},quick:()=>stats.complete>=QUICK_N&&busyMs/stats.complete<=QUICK_MS,
   tap(){if(stats.tapIssued>=0)return;lw.few();stats.tapComplete=stats.complete;stats.tapIssued=stats.issued;beacon(`lw:tap ${stats.complete}/${stats.issued} q ${qA.length+qF.length+qB.length}`);},
   frameStart(){frameLen=holdEnd>=0&&now()-holdEnd<=LW_LATE_WINDOW_MS?progsOf(renderer).length:-1;},
   frameEnd(){if(frameLen<0)return;const list=progsOf(renderer);if(list.length>frameLen)for(const p of list.slice(frameLen)){stats.late++;const n=(p.name||String(p.cacheKey??'').slice(0,24)).slice(0,40);
@@ -346,7 +392,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
     wtLines.push(`wt:sum a${a} b${b} c${c} park${parkedL.length} drop${wtDropped} rel${wtReleased} r${wtIssuedR}`);}
   },
   progress(){const a=stats.tierA+qA.length;return [Math.min(stats.tierADone,a),a];},
-  dispose(){if(disposed)return;disposed=true;qA.length=0;qF.length=0;qTA.length=0;qB.length=0;qR.length=0;parkedL.length=0;inFlight.length=0;scanStack=[];W=null;try{rt?.dispose();}catch{}if(registry.get(rendererIn)===lw)registry.delete(rendererIn);if(last===lw)last=null;void lateNames;lateNames=new Set();},
+  dispose(){if(disposed)return;disposed=true;qA.length=0;qF.length=0;qTA.length=0;qB.length=0;qR.length=0;parkedL.length=0;inFlight.length=0;fdEnd();scanStack=[];W=null;try{rt?.dispose();}catch{}if(registry.get(rendererIn)===lw)registry.delete(rendererIn);if(last===lw)last=null;void lateNames;lateNames=new Set();},
  };
  return lw;
 }

@@ -479,6 +479,8 @@ export function creatureMaterial(kind:CreatureKind,u:CreatureUniforms,/** a whal
  };
  m.customProgramCacheKey=()=>'sea-creature-3-'+kind;/* the core is mixed like the skin (its alpha is 1): on Apple's chips the blending is part of what is prepared, without it the core had to be prepared anew (70 to 80 ms) just when a whale has come close */if(part==='skin'&&!many)m.depthFunc=T.LessDepth;/* where the core stands (the very same depth) the skin is not drawn */if(part==='ring')m.depthWrite=false;return m;
 }
+/** first-draw: an animal with the humpback's program and no body, for the title: Town makes the humpback itself, and then its program came too late to be made ready while the island is built. */
+export const humpbackProgram=()=>{const m=new T.Mesh(geometry(sink(),new T.Sphere()),creatureMaterial('humpback',creatureUniforms()));m.name='open-sea-humpback-program';return m;};
 /** How long a blow hangs in the air (s) and the way the wind takes it (m/s, world x and z). */
 export const BLOW={length:2.3,wind:[.62,.34]} as const;
 /** The humpback's breath: warm air that shoots up as a bushy cone some 3 m high, opens, leans with the wind and is gone in two seconds. ONE upright card

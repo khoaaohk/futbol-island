@@ -697,9 +697,11 @@ if(beanUnder>0.){
 export type BeanKind='body'|'limbs'|'hair'|'hat';
 const viewport={value:800};
 const _size=new T.Vector2();
-function vertexFor(kind:BeanKind){return kind==='body'?BODY_VERTEX:kind==='limbs'?LIMB_VERTEX:HEAD_VERTEX.replace('BEAN_STYLE_TEXEL',String(kind==='hair'?BD.hair:BD.hat1));}
+/** Hair and hat differ in one number, the texel of the row that says which style is worn: with that number as a uniform both draw with ONE program (first-draw, Dec 27 2026: a program of the longest kind less for the player and one less for the street). The hat's shadow keeps the number in its text. */
+function vertexFor(kind:BeanKind,depth:boolean){return kind==='body'?BODY_VERTEX:kind==='limbs'?LIMB_VERTEX:(depth?'':'uniform int beanStyleU;')+HEAD_VERTEX.replace('BEAN_STYLE_TEXEL',depth?String(styleTexel(kind)):'beanStyleU');}
+const styleTexel=(kind:BeanKind)=>kind==='hair'?BD.hair:BD.hat1;
 function patchVertex(src:string,kind:BeanKind,depth:boolean){
- src=src.replace('#include <common>','#include <common>\n'+COMMON+vertexFor(kind));
+ src=src.replace('#include <common>','#include <common>\n'+COMMON+vertexFor(kind,depth));
  if(depth)src=src.replace('#include <begin_vertex>','beanShape();vec3 transformed=beanP;');
  else src=src.replace('#include <beginnormal_vertex>','beanShape();vec3 objectNormal=beanN;').replace('#include <begin_vertex>','vec3 transformed=beanP;');
  const lod=kind==='body'?(depth?'':LOD_BODY):kind==='limbs'?LOD_LIMB:LOD_HEAD;
@@ -738,12 +740,12 @@ export class BeanMaterial extends T.MeshStandardMaterial{
  beanSetup(){
   const kind=this.beanKind;
   this.onBeforeCompile=shader=>{
-   Object.assign(shader.uniforms,this.beanUniforms);
+   Object.assign(shader.uniforms,this.beanUniforms,{beanStyleU:{value:styleTexel(kind)}});
    shader.vertexShader=patchVertex(shader.vertexShader,kind,false);
    const pars=kind==='body'?BODY_FRAG_PARS:kind==='limbs'?LIMB_FRAG_PARS:HEAD_FRAG_PARS,body=kind==='body'?BODY_FRAG:kind==='limbs'?LIMB_FRAG:HEAD_FRAG;
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+FRAG_COMMON+pars+BEAN_UNDER_PARS).replace('#include <color_fragment>',body).replace('#include <opaque_fragment>',CLAY+BEAN_UNDER+'\n#include <opaque_fragment>');
   };
-  this.customProgramCacheKey=()=>'bean-'+kind+'-v3';
+  this.customProgramCacheKey=()=>'bean-'+(kind==='hat'?'hair':kind)+'-v3';
   this.onBeforeRender=(renderer:T.WebGLRenderer)=>{viewport.value=renderer.getSize(_size).y||800;};
  }
  copy(source:T.MeshStandardMaterial){

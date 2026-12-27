@@ -36,10 +36,10 @@ ok('3 feature off = no writes: only the lazy camera views call beanLowSet (Town 
  assert.doesNotMatch(src('lib/graphics/beanLow.ts'),/^import /m);
  assert.match(src('components/Town.tsx'),/camViews/,'Town loads the views lazily (the only writer)');});
 
-ok('4 +0 programs / +0 materials: every bean material shares the ONE uniform pair; the four program keys are unchanged (bean-<kind>-v3, no define added); the fragment gets one uniform-branch block',()=>{
+ok('4 +0 programs / +0 materials: every bean material shares the ONE uniform pair; the program keys are unchanged (bean-<kind>-v3, the hat with the hair\'s since first-draw, Dec 27 2026; no define added); the fragment gets one uniform-branch block',()=>{
  const B=load('lib/graphics/beanSkin.ts');const kinds=['body','limbs','hair','hat'],mats=kinds.map(k=>new B.BeanMaterial(k)),clones=mats.map(m=>m.clone());
  for(const m of [...mats,...clones]){assert.equal(m.beanUniforms.beanLowA,BL.BEAN_LOW.beanLowA);assert.equal(m.beanUniforms.beanLowB,BL.BEAN_LOW.beanLowB);}
- assert.deepEqual(mats.map(m=>m.customProgramCacheKey()),kinds.map(k=>'bean-'+k+'-v3'));assert.deepEqual(clones.map(m=>m.customProgramCacheKey()),kinds.map(k=>'bean-'+k+'-v3'));
+ const keys=['bean-body-v3','bean-limbs-v3','bean-hair-v3','bean-hair-v3'];assert.deepEqual(mats.map(m=>m.customProgramCacheKey()),keys);assert.deepEqual(clones.map(m=>m.customProgramCacheKey()),keys);
  for(const m of mats){assert.deepEqual(Object.keys(m.defines||{}),['STANDARD'],'no define added (three\'s own STANDARD only)');
   const sh={uniforms:{},vertexShader:T.ShaderLib.standard.vertexShader,fragmentShader:T.ShaderLib.standard.fragmentShader};m.onBeforeCompile(sh);
   assert.equal(sh.uniforms.beanLowA,BL.BEAN_LOW.beanLowA);assert.equal((sh.fragmentShader.match(/if\(beanLowA\.x>0\.\)\{/g)||[]).length,1);
