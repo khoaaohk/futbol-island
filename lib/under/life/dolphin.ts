@@ -1,6 +1,6 @@
 /** Bottlenose dolphins, 2.6 m, in twos: the tail beats up and down, they come over to look at you, go round you on their side with one eye on you, dash off, and rise for a breath.
  *  Football idea: partners who always know where the other one is; look up before you move. */
-import {aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3,once,len} from './kit';
+import {abreast,aside,ball,both,build,clamp,col,ease,fin,hash,herd,lifeMaterial,loft,mover,steer,wrap,type Life,type LifeOptions,type V3,once,len} from './kit';
 const BODY=[[1.230,.004,.003,.003,1,-.056],[1.212,.036,.021,.024,.95,-.054],[1.155,.054,.033,.040,.92,-.048],[1.075,.066,.043,.052,.93,-.038],[1.005,.090,.070,.072,.96,-.022],[.935,.134,.134,.102,.98,-.004],[.80,.182,.184,.162,.98,0],[.55,.232,.222,.228,1,0],[.20,.258,.242,.254,1,0],[-.18,.234,.220,.222,1,0],[-.56,.160,.166,.160,1,.004],[-.86,.082,.108,.100,1,.010],[-1.08,.044,.062,.056,1,.012],[-1.24,.008,.012,.012,1,.010]] as const;
 export function dolphinModel(){
  const D=(m:(p:V3)=>V3)=>[([[.150,-.125,.56],[.265,-.225,.44],[.375,-.315,.21]] as V3[]).map(m),([[.140,-.135,.33],[.232,-.222,.255],[.365,-.318,.185]] as V3[]).map(m)] as const;
@@ -47,7 +47,7 @@ export function createDolphins(o:LifeOptions&{/** How far round its home it roam
    else if(mood==='dash'){tx=m.x+Math.sin(m.yaw)*9-dx*.8;tz=m.z+Math.cos(m.yaw)*9-dz*.8;ty=at[1]+.6;sp=5.4;}
    else{const b=a+.7-i*.16;tx=at[0]+Math.cos(b)*R*(1-i*.09);tz=at[2]+Math.sin(b)*R*(.8-i*.07);ty=at[1]+Math.sin(t*.22+i*.5)*1.4-i*.35;sp=2.4+.5*Math.sin(t*.31+i);}
    if(breath<0&&mood!=='visit')ty=-.22;const near=1-ease(1.3,2.4,d);if(near>0){tx-=dx*near*6;tz-=dz*near*6;}
-   const low=floor(m.x,m.z)+.6;ty=Math.min(-.2,Math.max(ty,low+.3));steer(m,tx,ty,tz,sp,mood==='dash'?1.5:1.15,.62,dt);aside(m,dx,dy,dz,d,1.35,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));m.y=Math.min(m.y,-.16);
+   const low=floor(m.x,m.z)+.6;ty=Math.min(-.2,Math.max(ty,low+.3));steer(m,tx,ty,tz,sp,mood==='dash'?1.5:1.15,.62,dt);aside(m,dx,dy,dz,d,1.35,dt);/* room between them: to the side only, nobody bobs up and down */for(let k=0;k<i;k++){const o=all[k].m,y=(m.y-o.y)/size,room=1.1-y*y;if(room>.01&&!h.busy(i)&&!h.busy(k))abreast(m,o,Math.sqrt(room)*size,.95*size,dt,.5,true);}if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));m.y=Math.min(m.y,-.16);
    c.q=(c.q+dt*(2.2+m.speed*1.55+7*hit))%6.28318530718;c.amp+=(clamp(.42+m.speed*.13+.7*hit,.4,1.15)-c.amp)*(1-Math.exp(-dt*(2+8*hit)));
    const see=1-ease(5,11,d),b=wrap(Math.atan2(dx,dz)-m.yaw),k=1-Math.exp(-dt*3);c.look+=(clamp(b,-.55,.55)*see-c.look)*k;c.nod+=(clamp(dy/Math.max(d,.5),-1,1)*.5*see-c.nod)*k;
    const side=mood==='visit'?see*.38*Math.sign(b):0;// it rolls a little, one eye on you
