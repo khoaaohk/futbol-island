@@ -840,12 +840,13 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     const characterRay=new T.Raycaster();let hoverPoint:T.Vector2|null=null,characterHovered=false;
     const ferryGlow=createBuildingGlow(world.ferry,8.3,17.3,4.8,'ferry');
     disposers.add(()=>ferryGlow.dispose());
-    // Lane 2: the ferry's lock (and its sparkles) leave once all four paths graduate; one visibility write per change, no loop.
-    let ferryLocked=false;const showFerryLock=()=>{const locked=!ferryUnlocked(readGraduations());ferryLocked=locked;for(const name of ['matchday-ferry-locked','ferry-lock-particles']){const lock=world.ferry.getObjectByName(name);if(lock&&lock.visible!==locked){lock.visible=locked;wakeLoopRef.current?.();}}};
-    showFerryLock();window.addEventListener(GRADUATIONS_CHANGED,showFerryLock);
-    disposers.add(()=>window.removeEventListener(GRADUATIONS_CHANGED,showFerryLock));
+    // Owner, Dec 27 2026: no lock over the ferry and nothing to tap on it. Only who has graduated all four paths taps the boat: it is
+    // the way to their Matchday final (FerryPreview.tsx).
+    let ferryOpenTo=false;const readFerry=()=>{ferryOpenTo=ferryUnlocked(readGraduations());};
+    readFerry();window.addEventListener(GRADUATIONS_CHANGED,readFerry);
+    disposers.add(()=>window.removeEventListener(GRADUATIONS_CHANGED,readFerry));
     let ferryWasHovered=false;
-    const ferryHit=new T.Vector3(),pointsAtFerry=()=>characterRay.ray.intersectBox(world.ferryLockBounds,ferryHit)!==null||characterRay.ray.intersectBox(world.ferryBounds,ferryHit)!==null;
+    const ferryHit=new T.Vector3(),pointsAtFerry=()=>ferryOpenTo&&characterRay.ray.intersectBox(world.ferryBounds,ferryHit)!==null;
     const characterTapPoint=new T.Vector2(),characterFoot=new T.Vector3(),characterHead=new T.Vector3();
     const nearCharacter=(point:T.Vector2,touch=false)=>{
       if(!player.root.visible)return false;
@@ -3032,7 +3033,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       sun.position.set(sun.target.position.x+SUN_OFFSET[0],sun.target.position.y+SUN_OFFSET[1],sun.target.position.z+SUN_OFFSET[2]);}
       // (else: the box follows the view in islandShadowFit.update just before the render, after every camera writer: see there)
       const inspectEnabled=active&&!fieldSession.current&&!lessonRef.current&&!quizView.blocksSelection()&&!liveJoin.joined;
-      let ferryHovered=false;if(inspectEnabled&&hoverPoint){characterRay.setFromCamera(hoverPoint,camera);ferryHovered=pointsAtFerry();}world.setFerryLockHovered(ferryHovered);ferryGlow.update(ferryHovered,dt,reduced,ferryLocked?'locked':'hover');if(ferryHovered&&!ferryWasHovered)sound.sceneHover(rideRef.current==='jetpack');ferryWasHovered=ferryHovered;if(ferryHovered)renderer.domElement.style.cursor='pointer';
+      let ferryHovered=false;if(inspectEnabled&&hoverPoint){characterRay.setFromCamera(hoverPoint,camera);ferryHovered=pointsAtFerry();}ferryGlow.update(ferryHovered,dt,reduced,'hover');if(ferryHovered&&!ferryWasHovered)sound.sceneHover(rideRef.current==='jetpack');ferryWasHovered=ferryHovered;if(ferryHovered)renderer.domElement.style.cursor='pointer';
       livePlayerHover=inspectEnabled&&hoverPoint?games.pickPlayer(hoverPoint,camera,fullWidth,fullHeight,learning):null;
       games.setHoverPaused(positionSelectionRef.current?.format??livePlayerHover?.format??null);
       livePlayerGlow.update(livePlayerHover?{id:livePlayerHover.format+':'+livePlayerHover.id,x:livePlayerHover.x,y:livePlayerHover.y,z:livePlayerHover.z}:null,dt,reduced);

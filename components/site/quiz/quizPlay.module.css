@@ -29,8 +29,9 @@
 /* the question */
 .stage{padding:18px 0 8px;animation:slideIn .28s cubic-bezier(.2,.8,.3,1) both}
 @keyframes slideIn{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
-.count{margin:0 0 6px;font-size:15px;font-weight:700;color:var(--q-soft)}
-.q{margin:0 0 20px;font-size:clamp(22px,2.2vw + 14px,30px);line-height:1.2;font-weight:800;letter-spacing:-.02em;outline:none;text-wrap:balance}
+/* .quiz in front of .count and .q (Dec 27 2026): site.module.css `.main p, .main h3{margin:0}` took their space away, and the question sat on the first answer */
+.quiz .count{margin:0 0 6px;font-size:15px;font-weight:700;color:var(--q-soft)}
+.quiz .q{margin:0 0 20px;font-size:clamp(22px,2.2vw + 14px,30px);line-height:1.2;font-weight:800;letter-spacing:-.02em;outline:none;text-wrap:balance}
 .pic{display:block;width:100%;height:auto;margin:0 0 16px;border-radius:18px;background:#fff}
 .list{display:grid;gap:12px}
 .grid{display:grid;gap:12px;grid-template-columns:1fr 1fr}
