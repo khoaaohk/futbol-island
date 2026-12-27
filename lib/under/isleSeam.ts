@@ -17,7 +17,7 @@ const bend=(u:number,a:number,b:number,p:number,q:number,m:number,n:number)=>{co
 export function fall(t:number,y0:number,low:number,drop=0){const {speed:v,over,under}=LINE;if(t<=0)return y0;if(y0<over+.25)return Math.max(low,y0-Math.max(0,drop));
  const off=Math.min(.8,LINE.off+(y0-2)*(y0>2?.2:.03));if(t<off)return bend(t,0,off,y0,over,0,-v);const b=off+(over-under)/v;if(t<b)return over-(t-off)*v;const d=under-low,T=Math.min(.42,2.7*d/v);return t<b+T?bend(t,b,b+T,under,low,-v,0):low;}
 /** ... and on the way up: it goes on as fast as it was (`v0`), is pushed out, and gets slower and slower to where the island's own lens is. */
-export function climb(t:number,y0:number,y1:number,v0=0,up=0,all=0){const {speed:v}=LINE;/* your own eyes come up with you (`up` of `all` m so far): from rest they stood still for two pictures first */if(y1<LINE.over+.25)return y0+up+(y1-y0-all)*ease(t/.8);if(t<=0)return y0;
+export function climb(t:number,y0:number,y1:number,v0=0,up=0,all=0){const {speed:v}=LINE;/* your own eyes come up with you (`up` of `all` m so far): from rest they stood still for two pictures first */if(y1<LINE.over+.25)return y0+up+(y1-y0-all)*ease(t/.8)+Math.max(0,all-up)*ease((t-.55)/.7)/* the sea lets you float 5 cm lower than the island does: made up softly, it was made up in one picture at the end */;if(t<=0)return y0;
  v0=Math.max(0,Math.min(v*.9,v0));const a=LINE.push*(1-.6*Math.min(1,v0/2)),on=(v-v0)/a,s=y0+(v0+v)*on/2;if(t<on)return y0+v0*t+a*t*t/2;const top=.6,b=on+Math.max(0,top-s)/v;if(t<b)return s+(t-on)*v;const from=Math.max(top,s),T=Math.min(DIP.out-b,2.1*(y1-from)/v);return t<b+T?bend(t,b,b+T,from,y1,v,0):y1;}
 /** On the way up the lens trails a little. Its own place is well over you: it came to the ceiling first and stood there for .35 s until you were near enough (real film, Dec 27 2026). So with Up held it goes just as fast as it needs to be `LOW` when you are `DIP.soon` under the top (`me` m, rising at `rise` m/s), and you break through one after the other. Never over its own place, never down. */
 export const LOW=-1;
@@ -28,6 +28,11 @@ export function createTrail(){let on=false,y=0,v=0,was=0;return{get on(){return 
  /** `own` = where the lens would be, `up` = Up is held and you are on your way. Gives where it is. */
  step(dt:number,own:number,me:number,rise:number,up:boolean){if(dt<=0)return on?y:own;const mine=(own-was)/dt;was=own;if(!on){if(!up)return own;on=true;y=own;v=Math.max(0,Math.min(3,mine));return own;}
   const left=(-DIP.soon-me)/Math.max(.6,rise),to=up?left>.15?Math.max(0,Math.min(3,(LOW-y)/left)):v/* nearly there: it does not brake for the last hand */:Math.max(0,mine)+(own-y)*4;v+=(to-v)*(1-Math.exp(-dt*9));y=Math.min(own,y+v*dt);if(!up&&own-y<.004)on=false;return y;}};}
+type Node={name:string;visible:boolean;parent:Node|null;children:Node[];material?:unknown};
+/** The island's own splash: white drops with a dark rim and striped rings, meshes of its ball (lib/graphics/ballEffects.ts). There is more than one set of them (the match's flying ball has its own, and that one comes
+ *  first): all of them, those of a set that is seen before the others. */
+export function inked(island:Node):Node[]{const sets:Node[]=[],look=(o:Node,deep:number)=>{for(const c of o.children){if(c.name==='ball-trail-ribbon')sets.push(o);else if(deep)look(c,deep-1);}},seen=(o:Node|null):boolean=>!o||o.visible&&seen(o.parent);look(island,3);
+ return sets.sort((a,b)=>+seen(b)-+seen(a)).flatMap(s=>s.children.filter(o=>/^comic-fx-ball-(ghost|energy|ring)$/.test((o.material as {name?:string}|undefined)?.name??'')));}
 /** How clear the top of the water is for a lens so high over it: one looks into it from close by, and hardly from two metres up. By height, not by time: so it is the same on both ways and stands still when you do. */
 export const clearAt=(y:number)=>{const u=Math.max(0,Math.min(1,(1.3-y)/1.05));return .82*u*u*(3-2*u);};
 /** How much of the glass is under water: 0 .. 1. Sound and light go by it. */
