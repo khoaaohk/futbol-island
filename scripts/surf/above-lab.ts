@@ -18,6 +18,7 @@ import {createWhaleShark} from '../../lib/graphics/whaleShark';
 import {createCaySharks} from '../../lib/graphics/caySharks';
 import {createZoneLife} from '../../lib/graphics/zoneLife';
 import {createCayMantas} from '../../lib/graphics/cayMantas';
+import {RAY_SPECIES} from '../../lib/town/seaLifeAreas';
 type Any=any;// eslint-disable-line
 const G=globalThis as Any;SEA_SURF.m=text;if(G.LAB_OLD)CREATURES.wait=Promise.resolve();else CREATURES.kit=kit;
 const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setPixelRatio(devicePixelRatio);R.setSize(innerWidth,innerHeight);installComicLook(R);
@@ -32,9 +33,9 @@ let swell:ReturnType<typeof createSeaSwell>|null=null;
 const loop=(rx:number,rz:number,cx=0,cz=-400)=>({id:'lab',speed:.8,points:Array.from({length:96},(_,i)=>({x:cx+Math.cos(i/96*Math.PI*2)*rx,z:cz+Math.sin(i/96*Math.PI*2)*rz}))});
 type One={kind:string;mesh:T.Object3D;step:(dt:number)=>void;at:()=>T.Matrix4;raw:Any;dispose:()=>void};
 const all=()=>{const f=new T.Frustum();f.intersectsSphere=()=>true;return f;},list:One[]=[];
-const clear=()=>{for(const o of list.splice(0))o.dispose();};
+const clear=()=>{for(const o of list.splice(0))o.dispose();swell?.dispose();swell=null;/* it looks for the animals once */};
 function add(kind:string,cx=0,cz=-400,start=.1){const at=new T.Matrix4();let o:One;
- if(kind==='manta'||kind==='eagle-ray'||kind==='stingray'){const L={...loop(14,8,cx,cz),speed:1.35,island:'lab',id:'lab'+list.length},m=createCayMantas(scene,{phone:false,groups:[{island:'lab',loops:[L],...(kind==='manta'?{}:{look:kind})}] as Any,name:'lab'}),r=m.islands[0];r.under.frustumCulled=false;r.next=1e9;o={kind,mesh:m.root,raw:m,step:dt=>{m.update(dt,false,all(),{x:cx,z:cz},cam as Any);r.under.updateMatrixWorld();},at:()=>{r.under.getMatrixAt(0,at);return at;},dispose:()=>m.dispose()};}
+ if(kind==='manta'||kind==='eagle-ray'||kind==='stingray'){const y=RAY_SPECIES[kind==='manta'?'manta':kind==='stingray'?'sting':'eagle'],L={...loop(14,8,cx,cz),speed:y.speed,scale:y.scale,tint:kind==='manta'?undefined:y.tint,island:'lab',id:'lab'+list.length},m=createCayMantas(scene,{phone:false,groups:[{island:'lab',loops:[L]}] as Any,name:'lab'}),r=m.islands[0];r.under.frustumCulled=false;r.next=1e9;o={kind,mesh:m.root,raw:m,step:dt=>{m.update(dt,false,all(),{x:cx,z:cz},cam as Any);r.under.updateMatrixWorld();},at:()=>{r.under.getMatrixAt(0,at);return at;},dispose:()=>m.dispose()};}
  else if(kind==='reef-shark'){const c=createCaySharks(scene,{loops:[{...loop(16,9,cx,cz),speed:1.5,region:'causeway'}] as never}),r=c.regions[0];r.bodies.frustumCulled=false;o={kind,mesh:c.root,raw:c,step:dt=>{const cm=cam.clone();cm.position.set(cx,60,cz+1);cm.lookAt(cx,0,cz);cm.updateMatrixWorld();c.update(dt,false,cm,{x:cx,z:cz});},at:()=>{r.bodies.getMatrixAt(0,at);return at;},dispose:()=>c.dispose()};}
  else if(kind==='turtle'||kind==='fish'||kind==='jelly'){const z=createZoneLife(scene),q=z.tracks.find(t=>t.loop.kind===kind)!.loop.points[0];o={kind,mesh:z.meshes[kind],raw:z,step:dt=>z.update(dt,false,q),at:()=>{z.meshes[kind].getMatrixAt(0,at);return at;},dispose:()=>z.dispose()};}
  else{const w=createWhaleShark(scene,{loop:loop(40,14,cx,cz),id:'lab'+list.length,kind:kind as 'humpback',start});w.mesh.frustumCulled=false;o={kind,mesh:w.mesh,raw:w,step:dt=>w.update(dt,false,all(),{x:cx,z:cz}),at:()=>w.mesh.matrix,dispose:()=>w.dispose()};}
