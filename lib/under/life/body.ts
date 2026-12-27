@@ -18,8 +18,8 @@ export const HERE=new Float64Array(15);
 export const BROW=32;
 export const X=0,Y=1,Z=2;
 export const /** What of its way is not along its nose. */SLIP=4,/** When it was moved last. */TIME=16,/** Where its mind had it last. */MIND=17;
-export const /** How fast it goes along its nose, and where its nose points. */GO_=3,NX=7,NZ=9;
-const S=GO_,LX=4,LY=5,LZ=6,NY=8,YAW=10,TURN=11,PITCH=12,NOD=13,ROLL=14,SPIN=15,MX=17,MY=18,MZ=19,/** The roll it wanted last. */MR=20,/** The beat its mind counts, the one that is drawn, how strong. */Q=21,QD=22,AMP=23,/** Where it wanted to go last (yaw), and how quickly that turns. */TO=24,FF=25,ON=26,BEND=27,/** Where the floor was looked at last, and how high it is there. */FX=28,FZ=29,FY=30,FW=31;
+export const /** How fast it goes along its nose, and where its nose points. */GO_=3,NX=7,NZ=9,/** How far its back is bent (iB.x). */BEND=27;
+const S=GO_,LX=4,LY=5,LZ=6,NY=8,YAW=10,TURN=11,PITCH=12,NOD=13,ROLL=14,SPIN=15,MX=17,MY=18,MZ=19,/** The roll it wanted last. */MR=20,/** The beat its mind counts, the one that is drawn, how strong. */Q=21,QD=22,AMP=23,/** Where it wanted to go last (yaw), and how quickly that turns. */TO=24,FF=25,ON=26,/** Where the floor was looked at last, and how high it is there. */FX=28,FZ=29,FY=30,FW=31;
 const TAU=6.28318530718,wrap=(a:number)=>a-TAU*Math.round(a/TAU),clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
 /** What it wants now: 0..2 its way (m/s), 3 where it looks while it hardly moves or is `free`, 4 its pitch (over 5: by its way, and so much more than 9 besides), 5 what it rolls besides its lean, 6 free: it may go any way, whichever way it looks, 7 how much harder than usual it pushes, 8 how much more quickly it turns, 9 no higher than this (m), 10 no lower, 11 so much of its speed it keeps while it still turns. */
 export const GOAL=new Float64Array(12);

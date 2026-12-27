@@ -29,7 +29,7 @@ const SWIMS:Record<'reef-shark'|'hammerhead',Swims>={'reef-shark':{cruise:1.05,p
 const POSE=/* glsl */`
 vec3 pose(vec3 p,vec4 s){float A=iA.y,t=max(0.,.62-p.z),q=iA.x+p.z*2.7;
  if(s.x>3.5&&s.x<4.5){float x=sign(p.x),k=s.w;p.y+=k*(.030*sin(iA.x*.5+.6)*A-.030)+k*k*x*iB.x*.10;p.z-=k*k*.03;}
- /* its back follows the way it turns: nose and tail to the inside */p.x+=A*(.012+.074*t*t)*sin(q)+iB.x*.115*t*t;
+ p.x+=A*(.012+.074*t*t)*sin(q)+iB.x*.115*t*t;
  if(s.x>5.5)p.x+=A*.060*s.w*sin(q-1.1);
  if(p.z>.30){float k=p.z-.30;p.x+=iA.z*k*k*.95-A*.020*k*sin(iA.x+.9);p.y+=iA.w*k*k*.8;}
  return p;}`;

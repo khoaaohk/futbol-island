@@ -29,7 +29,7 @@ export function sawfishModel(){const n=SAW.length-1,us:number[]=[];for(let i=0;i
 const POSE=/* glsl */`
 vec3 pose(vec3 p,vec4 s){float A=iA.y,t=max(0.,.62-p.z),q=iA.x+p.z*2.6,saw=uSkin;
  if(s.x>3.5&&s.x<4.5){float x=sign(p.x),k=s.w;p.y+=mix(k*(.030*sin(iA.x*.5+.6)*A-.030),k*k*(.10*sin(iA.x*1.0-p.z*5.)*A+.02),saw)+k*k*x*iB.x*.10;p.z-=k*k*.03;}
- /* its back follows the way it turns: nose and tail to the inside */p.x+=A*(.012+.074*t*t)*sin(q)+iB.x*.115*t*t;
+ p.x+=A*(.012+.074*t*t)*sin(q)+iB.x*.115*t*t;
  if(s.x>5.5&&s.x<7.5)p.x+=A*.060*s.w*sin(q-1.1);
  float k=max(0.,p.z-mix(.30,.36,saw));p.x+=iA.z*k*k*mix(.95,.52,saw)-A*.020*k*sin(iA.x+.9);p.y+=iA.w*k*k*mix(.80,.70,saw);
  if(saw>.5){float a=iB.y*smoothstep(.34,.80,p.z),c=cos(a),n=sin(a);vec2 h=vec2(p.x,p.z-.40);p.xz=vec2(h.x*c+h.y*n,h.y*c-h.x*n+.40);}
