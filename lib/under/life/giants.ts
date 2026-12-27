@@ -6,9 +6,10 @@
 import * as T from 'three';
 import {CREATURE_TEXT as K,geometry,humpbackModel,mantaModel,putting,sink,whaleSharkModel,type Patch} from '../../graphics/seaCreaturesKit';
 import {FINISH,WATER_GLSL,type WaterUniforms} from '../water';
-import {jolt,knocks,ROUND_YOU,ROW,YOU_THERE,type Tier} from './kit';
+import {jolt,knocks,known,ROUND_YOU,ROW,YOU_THERE,type Tier} from './kit';
 export type GiantKind='whale-shark'|'humpback'|'manta';
 export const GIANTS:readonly GiantKind[]=['whale-shark','manta','humpback'];
+/** What their shapes are called in the file of the ready ones (ready.ts). */export const GREAT='great-';
 const OF={'whale-shark':['shark','varying vec3 vCrT;',''],humpback:['hump','varying float vCrUnder;','vCrUnder=normal.y<0.?1.:0.;'],manta:['manta','varying vec3 vCrT;varying float vCrUp;','vCrUp=normal.y;']} as const;
 export function giantMaterial(U:WaterUniforms,kind:GiantKind){
  const [k,vary,more]=OF[kind],many=kind==='manta',lid=K.lid[k],gloss=k==='shark'?'.14':k==='hump'?'.12':'.05';
@@ -31,10 +32,10 @@ ${k==='shark'?K.sharkPaint:k==='hump'?K.humpPaint:K.mantaPaint}
  gl_FragColor=vec4(c,1.);${FINISH}}`});}
 type Shapes={near:T.BufferGeometry;far:T.BufferGeometry};
 /** Its shape, a few rows a step: a whole whale in one picture was a hitch of 6 ms. */
-function* shapes(kind:GiantKind):Generator<void,Shapes>{let P:Patch[]=[],S=new T.Sphere();const hold=(p:Patch[],s:T.Sphere)=>{P=p;S=s;return null as never;};
+export function* greatShapes(kind:GiantKind):Generator<void,Shapes>{const ready=known(GREAT+kind);if(ready)return ready;let P:Patch[]=[],S=new T.Sphere();const hold=(p:Patch[],s:T.Sphere)=>{P=p;S=s;return null as never;};
  if(kind==='manta'){mantaModel(hold);yield;const o=sink();for(const q of P)if(q.fu&&q.fv)yield* putting(o,q,q.fu,q.fv,false,10);for(const q of P)yield* putting(o,q,q.us,q.vs,true,0);yield;const g=geometry(o,S);return{near:g,far:g};}
  if(kind==='humpback')humpbackModel(hold);else whaleSharkModel(hold);yield;const n=sink(),f=sink();for(const q of P){yield* putting(n,q,q.us,q.vs,true,0);if(q.fu&&q.fv)yield* putting(f,q,q.fu,q.fv,false,0);}yield;const near=geometry(n,S);yield;return{near,far:geometry(f,S)};}
-export function* giantSteps(U:WaterUniforms,kind:GiantKind,tier:Tier):Generator<void,Giant>{const s=yield* shapes(kind);yield;return createGiant(U,kind,tier,s);}
+export function* giantSteps(U:WaterUniforms,kind:GiantKind,tier:Tier):Generator<void,Giant>{const s=yield* greatShapes(kind);yield;return createGiant(U,kind,tier,s);}
 /** One pass: where it swims in from and what it does. */
 function createGiant(U:WaterUniforms,kind:GiantKind,tier:Tier,{near,far}:Shapes){
  const m=giantMaterial(U,kind),many=kind==='manta',kill:{dispose():void}[]=[m];let mesh:T.Mesh;

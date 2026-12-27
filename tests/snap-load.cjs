@@ -59,6 +59,8 @@ function load(name){
  const rnd=v=>Math.round(v*1e4)/1e4,objs=[];scene.traverse(o=>{if(o.name.startsWith('island-chunk-')||o.name.startsWith('fishing-backdrop-'))return;/* the backdrop: made during the stream in image mode, at Town's idle time otherwise */const g=o.geometry,p=g&&g.getAttribute&&g.getAttribute('position');
   objs.push([o.type,o.name,o.visible,...o.matrixWorld.elements.map(rnd),p?p.count:-1,g&&g.index?g.index.count:-1,o.material&&!Array.isArray(o.material)?o.material.type:''].join(','));});
  data.sceneObjects=objs.length;data.objList=objs;data.scene=require('node:crypto').createHash('md5').update(objs.join('\n')).digest('hex');
+ // pieces the builders took out of the scene again: elevation's list may not keep them alive (Dec 26 2026: 624 of them, 17 MB with their objects)
+ {const inScene=new Set();scene.traverse(o=>inScene.add(o));data.loosePieces=load('lib/town/elevation.ts').elevBuild.pieces.filter(p=>!inScene.has(p.mesh)).length;}
  data.propSpecs=JSON.stringify((W.propSpecs||[]).map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {scene,fb:load('lib/graphics/fishingBackdrop.ts'),chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data,W,load};
 }
 const DATA=['walls','obstacles','roofObstacles','buildings','walkSurfaces','canopies','surfaceAreas','roads','roadJunctions','destinations','landingExclusions','assets','westPark','railAudit','signalHeads'];
@@ -90,6 +92,7 @@ const S=summary(R);const neonChunk=R.chunks.find(c=>c.userData&&c.name&&c.materi
 R=null;global.gc&&global.gc();
 console.log('snap beacons: '+snapBeacons(S).join(' | '));
 check(S.state!=='failed'&&!S.steps.some(x=>x.startsWith('snap:fallback')||x.startsWith('pb:fallback'))&&S.steps.includes('snap:placed'),`snapshot mode ran to the end (${S.ms} ms vs image ${B.ms} ms)`);
+check(!S.data.loosePieces&&!B.data.loosePieces,`no piece outside the scene is kept in elevation's list (${S.data.loosePieces}; image mode ${B.data.loosePieces})`);
 // (1)
 check(S.chunks===B.chunks,`(1) chunk count ${S.chunks} = ${B.chunks}`);
 {const bad=[];for(let i=0;i<Math.min(S.sigs.length,B.sigs.length);i++){const a=B.sigs[i],b=S.sigs[i];for(const k of Object.keys(a))if(a[k]!==b[k]){bad.push(i+' '+k+' '+String(a[k]).slice(0,40)+' vs '+String(b[k]).slice(0,40));break;}}

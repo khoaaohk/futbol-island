@@ -91,7 +91,7 @@ ok('kid-safe + view-only: keeper words and room UI pass the store word checks; n
 // 5 storeFronts.update says Enter when storeDoor.enter is set; StoreHud routes the tap through storeDoor.enter before the panel
 // 6 RoomLayer reads plugin doors live (proximity prepare) and finds the plugin by id for the request (key `s2shop:<store>`)
 ok('Enter path 1-2: the bake hands the land over; the fronts load only west of x -60 and every shop door spot is west of that',()=>{
- const land=read('lib/town/stadium2Land.ts');assert.match(land,/if\(g\.on\)G\.__fiStadium2Land=m;/);assert.match(land,/S2RT\.mod&&a\.x<-60\)h=S2RT\.mod\.s2Stores\(o\)/);
+ const land=read('lib/town/stadium2Land.ts');assert.match(land,/if\(g\.on\)G\.__fiStadium2Land=m;/);assert.match(land,/S2RT\.mod&&\(a\.x<-60\|\|\(globalThis as \{__fiWhole\?:boolean\}\)\.__fiWhole===true\)\)h=S2RT\.mod\.s2Stores\(o\)/);
  assert.match(read('components/Town.tsx'),/const s2Stores=S2G\(\)\?\.st\?\.\(\{scene,renderer,onOpen:\(\)=>resetInputs\(\)\}\)\?\?null;/);
  const SF=require('./stadium2-coplanar-lib.cjs').load(path.join(ROOT,'lib/town/stadium2/storeFronts.ts'));
  const ms=SF.contractMounts();assert.equal(ms.length,2);

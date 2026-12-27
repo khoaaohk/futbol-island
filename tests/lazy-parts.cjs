@@ -70,7 +70,7 @@ const staticImports=src=>[...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s*'([^
  assert.match(world,/import\('\.\/fishingVisuals'\)/);
  const prefetch=Number(world.match(/const VISUALS_PREFETCH=(\d+);/)?.[1]);assert(prefetch>=100,'the chunk is fetched well before 45 m');
  assert.match(world,/if\(!visualsModule&&nearAnySpot\(c\.x,c\.z,VISUALS_PREFETCH\)\)void loadFishingVisuals\(\);/);
- assert.match(world,/if\(!visuals&&around\)\{visuals=makeVisuals\(\);if\(visuals&&fishing\)\{?visuals\.begin\(stand,cast,cast\.dir\);/,'a session that started first gets its visuals when the chunk lands');}
+ assert.match(world,/if\(!visuals&&around&&!SAND\.i(?:\/\*[^*]*\*\/)?\)\{visuals=makeVisuals\(\);if\(visuals&&fishing\)\{visuals\.begin\(stand,cast,cast\.dir\);/,'a session that started first gets its visuals when the chunk lands');}
 
 // 6. Konbini food art: drink layers are registered by foodArt itself; the drink machines' data module does not import it.
 {assert(!staticImports(read('lib/town/drinkMachines.ts')).some(m=>/foodArt|drinkArt/.test(m)),'drinkMachines stays free of the canvas painters');
@@ -97,5 +97,12 @@ const staticImports=src=>[...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s*'([^
   {const c=()=>{calls.push('c');return Promise.resolve();},before=idles.length;mod.exports.prefetchWhenIdle(c);assert.equal(idles.length,before+1,'a HUD trigger waits for an idle moment');assert(!calls.includes('c'));
    idles.at(-1)();await flush();assert(calls.includes('c'));mod.exports.prefetchWhenIdle(c);assert.equal(idles.length,before+1,'nothing is scheduled for a part already loaded');}
   const cancel=prefetchOnIdle([()=>{calls.push('late');return Promise.resolve();}],8000);const t=timers.at(-1);cancel();assert.equal(t[0],null,'cancel clears the start timer');
+  /* Dec 26 2026: nothing is loaded ahead of time while you dive or are in the middle of a move */
+  {let full=true;const back=mod.exports.handsFull(()=>full),d=()=>{calls.push('d');return Promise.resolve();},e=()=>{calls.push('e');return Promise.resolve();};prefetchOnIdle([d,e],0);timers.at(-1)[0]();for(let i=0;i<3;i++){const n=timers.length;idles.at(-1)();await flush();assert(!calls.includes('d'),'hands full: it waits');assert.equal(timers.length,n+1,'one timer');assert.equal(timers.at(-1)[1],500,'and is asked again twice a second');timers.at(-1)[0]();}
+   full=false;idles.at(-1)();await flush();assert.deepEqual(calls.slice(-1),['d']);full=true;idles.at(-1)();await flush();assert(!calls.includes('e'),'each part asks for itself');const stop=timers.at(-1);assert(stop[0]);full=false;stop[0]();idles.at(-1)();await flush();assert.deepEqual(calls.slice(-1),['e']);
+   full=true;const f=()=>{calls.push('f');return Promise.resolve();},off=prefetchOnIdle([f],0);timers.at(-1)[0]();idles.at(-1)();const w=timers.at(-1);off();assert.equal(w[0],null,'cancelled while it waits: the timer goes too');prefetchPart(f);assert.deepEqual(calls.slice(-1),['f'],'what the player asks for never waits');
+   back();const g=()=>{calls.push('g');return Promise.resolve();};prefetchOnIdle([g],0);timers.at(-1)[0]();idles.at(-1)();await flush();assert.deepEqual(calls.slice(-1),['g'],'the island is gone: nobody\'s hands are full');}
+  {const town=read('components/Town.tsx'),busy=town.match(/disposers\.add\(handsFull\(\(\)=>([^\n]*)\)\);\/\*/)?.[1]??'';for(const q of ['!!SAND.w','!!moveFx.s','!!rideScript.s','emoteFx.kind>=0',"jetActions.state.phase!=='idle'","walkBall.state.mode==='windup'",'walkBall.state.kick>0','!!roofJumpMotion(rooftop.jump,rideRef.current)'])assert(busy.split('||').includes(q),'the island says so: '+q);
+   assert.match(town,/calmQ\(\)\.admit\('guide',20000[^,]*,\(\)=>new Promise<void>\(res=>\{stop=prefetchOnIdle\(\[\(\)=>import\('\.\/PositionGuide'\)\.then\(\(\)=>\{read=true;\}\),async\(\)=>\{if\(read\)setGuideWarm\(true\);res\(\);\}\],0\);\}\)\);return\(\)=>\{cancel\(\);stop\(\);\};/,'the guide: its code in one idle moment, the page in the next, and only if the code came');}
   console.log('PASS lazy parts: dialogs/Paths/lessons via next/dynamic and mounted on first use, HUD buttons kept, pocket fish = FishArt sardine, fishing art by distance, food art out of the drink data, one-shot visible-only idle warm-up');
  })().catch(e=>{console.error(e);process.exit(1);});}

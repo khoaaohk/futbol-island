@@ -422,8 +422,8 @@ console.log('west stadium phase 2: ok');
  assert.equal(D.STADIUM_NAME,'Futbol Island Stadium');assert.equal(V.liveVenueById('stadium').name,'Futbol Island Stadium','the venue name the player sees');
  assert(SS.stadiumBarText(false).tag.startsWith('FUTBOL ISLAND STADIUM')&&SS.stadiumBarText(true).tag==='FUTBOL ISLAND STADIUM · EXHIBITION','pitch bar');
  const src=f=>fs.readFileSync(path.join(base,f),'utf8');
- assert(/\['stadium','DRIP FC Stadium \(bowl & pitch\)'\]/.test(src('lib/analytics/islandIds.ts')),'admin place label renamed, id kept');
- for(const f of ['lib/town/venues.ts','lib/town/stadiumSit.ts','lib/town/stadiumScreen.ts','components/IslandOverview.tsx','lib/analytics/islandIds.ts'])assert(!/West Coast Stadium|WEST COAST STADIUM/.test(src(f)),f+': old name gone');
+ assert(/\['stadium','DRIP FC Stadium \(bowl & pitch\)'\]/.test(src('lib/analytics/islandLabels.ts'))&&/'stadium'/.test(src('lib/analytics/islandIds.ts')),'admin place label renamed, id kept');
+ for(const f of ['lib/town/venues.ts','lib/town/stadiumSit.ts','lib/town/stadiumScreen.ts','components/IslandOverview.tsx','lib/analytics/islandIds.ts','lib/analytics/islandLabels.ts'])assert(!/West Coast Stadium|WEST COAST STADIUM/.test(src(f)),f+': old name gone');
  // Assets: same origin, small, no link to the club anywhere in the game code.
  let bytes=0;for(const u of [...Object.values(D.DRIP_FC_ART),D.PITCH_DROP,D.MLS_GO_ART]){assert(/^\/stadium\/(dripfc|mlsgo)\/[a-z-]+\.webp$/.test(u));bytes+=fs.statSync(path.join(base,'public',u)).size;}
  assert(bytes<150e3,'stadium + club art '+bytes+' B');

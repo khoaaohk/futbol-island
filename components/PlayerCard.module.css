@@ -160,13 +160,14 @@
    that wrapped to a different line count used to resize the window, which reallocated the film's five canvases mid-film (iPhone stalls,
    Sep 26 2026). */
 .stage .card .filmBio p{-webkit-line-clamp:4;height:5.6em}
-/* Everything under a playing film holds still (the canvas keeps its own fade-in). */
-.window:has(>canvas[data-card-film]) :not(canvas){animation-play-state:paused!important}
+/* Everything under a playing film holds still (the canvas keeps its own fade-in). PlayerCard says so on the window: a :has() that ends in * costs 0.2 ms
+   and more for every element that comes or goes anywhere on the island (Dec 26 2026). */
+div.window[data-filming] :not(canvas){animation-play-state:paused!important}
 .filmBio mark{background:#ffd451;color:#244d40;border-radius:4px;padding:0 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .filmBio mark[data-empty]{display:none}
 @media(prefers-reduced-motion:reduce){.window canvas.filmCanvas{animation:none;transition:opacity .2s linear}}
 /* The live scenery sleeps while a film covers the picture window. */
-.window:has(canvas[data-card-film]) svg *{animation-play-state:paused!important}
+div.window[data-filming] svg *{animation-play-state:paused!important}
 /* Play is a centred labelled pill ("Play Moment"); Flip keeps the left slot. */
 .controls:not([data-single]){display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
 .controls:not([data-single])>.flipButton{justify-self:start}

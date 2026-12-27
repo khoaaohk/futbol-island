@@ -24,7 +24,7 @@ ok('1 off at load (all zeros = the branch is skipped: today\'s output); on write
 
 ok('2 the camera views drive it: in the end-of-frame phase, from the views\' own "a low view draws" state (Close / Behind you / Eye level; not Original, not a claim), gated by &camlight=0',()=>{
  const s=src('lib/town/camViews/index.ts');
- assert.match(s,/if\(p===3\)\{d\.end\(cam\);tagState\.on=d\.writing&&d\.target!=='classic';tagState\.cam=cam;if\(camLightOn&&LS\)LS\(tagState\.on,L2\);return;\}/);/* LIGHT-2: + the round-2 look (undefined unless ?lag_light2=1) */
+ assert.match(s,/if\(p===3\)\{d\.end\(cam\);if\(\(d\.hides\|\|d\.gap\)&&!hooked\)hookDraw\(cam\);tagState\.on=d\.writing&&d\.target!=='classic';tagState\.cam=cam;if\(camLightOn&&LS\)LS\(tagState\.on,L2\);return;\}/);/* LIGHT-2: + the round-2 look (undefined unless ?lag_light2=1) */
  assert.equal((s.match(/LS\(/g)||[]).length,1,'one call site');assert.match(s,/LS=cx\.l\?\?null;/);assert.doesNotMatch(s,/from '[^']*beanLow'/,'not imported by the lazy chunk (CAM-P0b): Town hands it over');
  assert.match(src('components/Town.tsx'),/f:\(\)=>\{\},l:beanLowSet[,}]/,/* RING-2: + m after it */'Town passes beanLowSet in CX (only used by the lazy chunk)');
  const I=load('lib/town/camViews/index.ts');assert.equal(I.camLightFlag('?lag_camviews=1&camlight=0'),false);assert.equal(I.camLightFlag('?lag_camviews=1'),true);assert.equal(I.camLightFlag(''),true);});

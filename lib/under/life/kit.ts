@@ -86,6 +86,8 @@ export type Built={near:T.BufferGeometry;far:T.BufferGeometry};
 const kept=new Map<string,Built>();
 /** A shape is worked out once and kept: animals come and go with the places, their corners stay on the graphics chip. */
 export const once=(name:string,make:()=>Built):Built=>{let b=kept.get(name);if(!b)kept.set(name,b=make());return b;};
+/** Is it there already; and one that came ready made (ready.ts): whoever was first stays. */
+export const known=(name:string)=>kept.get(name),keep=(name:string,b:Built)=>{if(!kept.has(name))kept.set(name,b);};
 /** The same corners with room of its own for what each animal does. */
 export const twin=(g:T.BufferGeometry)=>{const t=new T.BufferGeometry();for(const k in g.attributes)t.setAttribute(k,g.attributes[k]);t.setIndex(g.index);return t;};
 /** Let go of a twin: the shared corners stay. */

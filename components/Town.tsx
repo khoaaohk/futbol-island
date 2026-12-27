@@ -111,7 +111,7 @@ import dynamic from 'next/dynamic';
 import {retryImport} from '@/lib/retryImport';
 import RoomLayer,{type RoomBridge} from './rooms/RoomLayer';import {roomInpageOn} from '@/lib/rooms/roomSwitch';import {museumPlugin} from './rooms/museumPlugin';import {shopPlugin} from './rooms/shopPlugin';import {arcadePlugin} from './rooms/arcadePlugin';// rooms R2/R4: in-page rooms on ONE RoomLayer (room_inpage, default off)
 import {stableMemo} from '@/lib/ui/stableMemo';
-import {prefetchOnIdle,prefetchPart,prefetchWhenIdle} from '@/lib/ui/idlePrefetch';
+import {handsFull,prefetchOnIdle,prefetchPart,prefetchWhenIdle} from '@/lib/ui/idlePrefetch';
 import {loadBottleLogo,loadCoaches,loadCoachLesson,loadConversation,loadCustomizer,loadFieldLearning,loadOnboarding,loadPathsPanel,loadVending} from './islandParts';
 import {ensureStarterKit} from '@/lib/town/backpackStore';
 /* First-visit diet (Dec 1 2026): the returning player's welcome card waits ARRIVE_QUIET_MS after arrival anyway, so it loads as the island becomes interactive. */const WelcomeBack=dynamic(()=>retryImport(()=>import('./WelcomeBack')),{ssr:false});
@@ -885,7 +885,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     // mem_slices: ground the bake would upload in ONE task (Play tapped before the warm upload finished, or no warm build) goes up
     // first in budgeted slices behind the loading fill (the animate loop's ground gate); the bake runs after it, before Town's gate.
     const shoreWait=memOn('upload')&&memPhoneOn('slices')?shorePendingBytes(scene):0;
-    const shoreIn=(how:string)=>{beacon('shore:baked '+how);if(freeup)beacon(`free:bake ${fmb(freeChunksAfterUpload(scene))}MB`);},bakeShore=()=>{if(world.islandShore.stats.baked){shoreIn('early');return;}/* calm-start: made on the title / under the card */if(areaShoreHold(bakeShore))return;/* area-load: waits for every ground chunk (see areaResidency.ts) */beacon('shore:bake');world.islandShore.bake(renderer,scene,shoreIn);};
+    const shoreIn=(how:string)=>{beacon('shore:baked '+how);if(freeup)beacon(`free:bake ${fmb(freeChunksAfterUpload(scene))}MB`);},bakeShore=()=>{if(world.islandShore.stats.baked){shoreIn('early');return;}/* calm-start: made on the title / under the card */if(areaShoreHold(bakeShore))return;/* area-load: waits for every ground chunk (see areaResidency.ts) */beacon('shore:bake');world.islandShore.bake(renderer,scene,shoreIn,areaShoreHold);};
     // fastload-1 fl_shore: the shore bake (a top-down GPU render + distance transforms, 0.5 s WebKit / 1.1 s Chrome 4x) runs in the frame
     // after frame 0 (FL_LATE_MS on): every reader of the field takes null until it is in. (It was meant to run while the loading card is
     // still up; on a real iPhone XS the card is gone 0.3-0.6 s before it: lag_shore, islandShore.ts, now makes the field ahead, from the
@@ -1671,6 +1671,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     let settle:((waiting?:boolean)=>boolean)|null=null,drawnAt=0/* the island first drawn behind the card */,playCompile:PlayCompile|null=null,compileHold=false,nbHold=0,seaLate=false,nbIssued=false,lwPrimed=false,essW:EssWait|null=null,essOn=essReadyOn();/* coldfreeze lag_essready (lib/graphics/coldFreeze.ts): the essential programs complete + first-used before the card drops *//* noblock2: the card stays up until frame 0's programs linked (NB_HOLD_MS cap) */// lag_compile: Town's real scene compiled behind the loading card (lib/graphics/playCompile.ts)
     let firstFrame=true,lastRendered=0,shadowElevation=0,boostLean=0,dashFace=NaN,dashTail=0,flightHeading=player.root.rotation.y;
     if(konbiniInpage||museumInpage||shopInpage||arcadeInpage){roomBridge.current={renderer,camera,party:party??null,blocked:()=>firstFrame||!!lessonRef.current||!!learningFormat.current||!!fieldSession.current||liveJoin.joined||trainRideStore.get().riding||!!SAND.w};if(conductor.on||lagOn('roomslice'))roomSliceBusySet(()=>rideRef.current==='jetpack');/* roomtex (Dec 6, DARK): room slices wait while flying (lib/rooms/roomSlice.ts) */disposers.add(()=>{roomBridge.current=null;});}sandBoot({scene,renderer,camera,people:()=>[player.root,vehicle.root,ball,...npcs.map(n=>n.root)],obs:world.obstacles,onOpen:()=>resetInputs(),walk:()=>selectRide('walk'),fly:()=>rideRef.current==='jetpack',rt:rooftop,npcs:islandNpcs,mute:m=>{setSoundMuted(m);sound.setMuted(m);},sea:{at:location,prev:previousLocation,seen:visualLocation,v:velocity,water,probe:waterProbe,allow:waterWalk.allow,heat,wake:wakeLoop,dive}},f=>disposers.add(f));// rooms R2: what the in-page room host needs (one renderer per page)
+    disposers.add(handsFull(()=>!!SAND.w||!!moveFx.s||!!rideScript.s||emoteFx.kind>=0||jetActions.state.phase!=='idle'||walkBall.state.mode==='windup'||walkBall.state.kick>0||!!roofJumpMotion(rooftop.jump,rideRef.current)));/* no part is loaded ahead of time while you dive or are in the middle of a move */
     // Summit Isle hops (lib/town/slopeHop.ts): the landing squash (strength 0…1, age s), the in-air pitch, and the camera's eased height.
     let hopSquash=0,hopAge=9,hopPitch=0,camGroundY=NaN;
     const coarse=window.matchMedia("(pointer: coarse)").matches;
@@ -3275,8 +3276,8 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
   useEffect(()=>{musicRef.current?.setDucked(Boolean(fieldCatalog||lesson));},[fieldCatalog,lesson]);
   // The card code (PlayerCard, PlayerArt, photo manifests, film registry) is no longer in the island bundle: warm it while
   // the island is idle, and the binder's own chunk when the Paths menu opens, so a first card or binder opens without a parse stall.
-  useEffect(()=>{if(!ready)return;const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number;cancelIdleCallback?:(id:number)=>void};
-   return calmQ().admit('guide',20000/* first-visit diet (Dec 1 2026): was 6 s; after the first 15 s of play */,()=>new Promise<void>(res=>{const load=()=>{import('./PositionGuide').then(()=>{setGuideWarm(true);res();},()=>res());};if(w.requestIdleCallback)w.requestIdleCallback(load,{timeout:4000});else load();}));},[ready]);
+  // Its code is read in one idle moment and it is put on the page in the next, neither while you dive or are in the middle of a move (lib/ui/idlePrefetch.ts, Dec 26 2026).
+  useEffect(()=>{if(!ready)return;let stop=()=>{},read=false;const cancel=calmQ().admit('guide',20000/* first-visit diet (Dec 1 2026): was 6 s; after the first 15 s of play */,()=>new Promise<void>(res=>{stop=prefetchOnIdle([()=>import('./PositionGuide').then(()=>{read=true;}),async()=>{if(read)setGuideWarm(true);res();}],0);}));return()=>{cancel();stop();};},[ready]);
   useEffect(()=>{if(settingsOpen){void import('./CardCollection');prefetchPart(loadFieldLearning);}},[settingsOpen]);
   // Lazy-load pass (Oct 7 2026): the island's dialogs load on first use. One idle warm-up, 20 s (first-visit diet, Dec 1 2026: was 8 s) after the island is interactive and
   // only while the tab is visible, fetches the parts one tap away from anywhere (Paths, your character, a lesson, a chat); the HUD

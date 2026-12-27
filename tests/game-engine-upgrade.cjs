@@ -53,7 +53,7 @@ for(const format of ['7v7','9v9','11v11'])for(const kind of ['cross','switch']){
  Object.assign(a,{x:35,y:kind==='cross'?90:220,vx:0,vy:0});Object.assign(b,{x:kind==='cross'?135:225,y:kind==='cross'?55:210,vx:0,vy:0});
  if(kind==='switch')for(const [i,id]of s.blueIds.slice(0,2).entries())Object.assign(s.players[id],{x:45+i*10,y:230});
  assert.equal(s.bestAerial(a.id),b.id,format+' identifies '+kind);assert.equal(s.aerialKind,kind);
- s.ball.owner=a.id;s.doLoft(a.id,b.id,kind);assert(s.ball.lofted&&s.lastKick.loft>=3);assert.equal(s.stats[kind==='cross'?'crosses':'switches'],1);assert(s.nextAerial>s.stats.time,'bounded frequency');
- s.nextAerial=0;Object.assign(s.players[s.blueIds[0]],{x:b.x,y:b.y});assert.equal(s.bestAerial(a.id),null,'covered receiving lane rejected');
+ s.ball.owner=a.id;s.doLoft(a.id,b.id,kind);assert(s.ball.lofted&&s.lastKick.loft>=3);assert.equal(s.stats[kind==='cross'?'crosses':'switches'],1);/* two clocks since Nov 5 2026: a switch of play never starves the wide play */assert((kind==='cross'?s.nextCross:s.nextAerial)>s.stats.time,'bounded frequency');assert.equal(kind==='cross'?s.nextAerial:s.nextCross,0,'the other clock is left alone');
+ s.nextAerial=s.nextCross=0;Object.assign(s.players[s.blueIds[0]],{x:b.x,y:b.y});assert.equal(s.bestAerial(a.id),null,'covered receiving lane rejected');
 }
 console.log('GAME_ENGINE_UPGRADE_PASS',{sweeps,rebounds,finishes,live});
