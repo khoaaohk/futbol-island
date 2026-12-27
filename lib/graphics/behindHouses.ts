@@ -39,8 +39,8 @@ export function createBehindHouses(o:{renderer:T.WebGLRenderer;scene:T.Scene;cam
  function moved(){const e=camera.matrixWorld.elements,p=camera.projectionMatrix.elements;let far=false;
   for(let i=0;i<16;i++)if(Math.abs(e[i]-pose[i])>(i>11?BEHIND.EPS:BEHIND.EPS_TURN)||Math.abs(p[i]-pose[16+i])>BEHIND.EPS_TURN){far=true;break;}
   if(far)for(let i=0;i<16;i++){pose[i]=e[i];pose[16+i]=p[i];}return far;}
- /** The pieces that hide the others are still what they were. */
- const holds=()=>{for(const p of proof)if(p.mesh.geometry!==p.geometry||p.mesh.material!==p.material||!p.mesh.visible||!p.material.visible||p.material.transparent||p.material.opacity!==p.opacity)return false;return true;};
+ /** A changed wall can uncover its neighbour. A replaced hidden piece can itself become visible. */
+ const holds=()=>{for(const p of proof)if(p.mesh.parent!==scene||p.mesh.geometry!==p.geometry||p.mesh.material!==p.material||!p.mesh.visible||!p.mesh.layers.test(camera.layers)||!solid(p.mesh)||p.material.opacity!==p.opacity)return false;return true;};
 
  function ask(){
   const lights=shiningLights(scene);if(!lights)return;const t0=now();
@@ -49,27 +49,29 @@ export function createBehindHouses(o:{renderer:T.WebGLRenderer;scene:T.Scene;cam
   const lay:T.Mesh[]=[],list:T.Mesh[]=[];
   if(known){for(const m of seen)lay.push(m);for(const m of known)if(!seen.has(m))list.push(m);}
   else for(const m of scene.children)if(isPiece(m)&&m.visible&&m.layers.test(camera.layers)&&m.geometry.attributes.position?.count&&solid(m)&&(!m.frustumCulled||frustum.intersectsObject(m))){lay.push(m);list.push(m);}
-  if(lay.length<2||!list.length){next=now()+BEHIND.AGAIN;return;}
+  // A recheck can have one visible wall and several pieces behind it.
+  if(lay.length<(known?1:2)||!list.length){next=now()+BEHIND.AGAIN;return;}
   const target=comicTarget(renderer),was=renderer.getRenderTarget(),children=scene.children,walk=scene.matrixWorldAutoUpdate,before=scene.onBeforeRender,after=scene.onAfterRender;
   // the piece that is drawn last asks for the others: at that moment the whole depth is there and the lights are set
   const last=lay[0],order=last.renderOrder,hook=last.onAfterRender,asked:Asked[]=[];
   const question=()=>{for(const m of list){const g=m.geometry,a=m.material as T.Material,q=pool.pop()??gl.createQuery();if(!q)continue;
     m.onBeforeRender(renderer,scene,camera,g,a,null as unknown as T.Group);m.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse,m.matrixWorld);m.normalMatrix.getNormalMatrix(m.modelViewMatrix);
-    gl.beginQuery(gl.ANY_SAMPLES_PASSED,q);try{renderer.renderBufferDirect(camera,scene as unknown as T.Fog,g,a,m,null as unknown as T.Group);}finally{gl.endQuery(gl.ANY_SAMPLES_PASSED);}
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED,q);try{renderer.renderBufferDirect(camera,scene,g,a,m,null);}finally{gl.endQuery(gl.ANY_SAMPLES_PASSED);}
     if(m!==last)m.onAfterRender(renderer,scene,camera,g,a,null as unknown as T.Group);asked.push({mesh:m,q});}};
   asking=true;
   try{scene.children=[...lay,...lights];scene.matrixWorldAutoUpdate=false;scene.onBeforeRender=scene.onAfterRender=()=>{};last.renderOrder=1e6;last.onAfterRender=function(this:T.Object3D,...a:Parameters<T.Object3D['onAfterRender']>){hook.apply(this,a);question();};
    renderer.setRenderTarget(target);plainRender(renderer)(scene,camera);}
   finally{asking=false;scene.children=children;scene.matrixWorldAutoUpdate=walk;scene.onBeforeRender=before;scene.onAfterRender=after;last.renderOrder=order;last.onAfterRender=hook;renderer.setRenderTarget(was);}
   if(asked.length!==list.length){for(const a of asked)pool.push(a.q);next=now()+BEHIND.AGAIN;return;}// not drawn after all: no answer, nothing hidden
-  known??=new Set(list);open=asked;read=0;stats.questions++;stats.asked=known.size;stats.askMs=Math.max(stats.askMs,now()-t0);
+  // Save the identities when the first query is issued. Results can arrive several frames later.
+  if(!known){known=new Set(list);proof=list.map(mesh=>({mesh,geometry:mesh.geometry,material:mesh.material as T.Material,opacity:(mesh.material as T.Material).opacity}));}
+  open=asked;read=0;stats.questions++;stats.asked=known.size;stats.askMs=Math.max(stats.askMs,now()-t0);
  }
  function answers(){
   if(!read&&!gl.getQueryParameter(open[open.length-1].q,gl.QUERY_RESULT_AVAILABLE))return;
   for(let k=0;k<BEHIND.READ&&read<open.length;k++,read++)if(gl.getQueryParameter(open[read].q,gl.QUERY_RESULT))seen.add(open[read].mesh);
   if(read<open.length)return;
   for(const a of open)pool.push(a.q);open=[];read=0;round++;next=now()+(round<BEHIND.ASKS?BEHIND.GAP:BEHIND.AGAIN);
-  proof=[...seen].map(mesh=>({mesh,geometry:mesh.geometry,material:mesh.material as T.Material,opacity:(mesh.material as T.Material).opacity}));
   hidden=round<BEHIND.ASKS?[]:[...known!].filter(m=>!seen.has(m));stats.hidden=hidden.length;
  }
  const show=()=>{for(const m of out)m.visible=true;out.length=0;};

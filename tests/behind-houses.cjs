@@ -48,6 +48,16 @@ const street=w=>{let r=11;const rnd=()=>(r=(r*16807)%2147483647)/2147483647;w.ad
  // a leaf sways: a house in front shrinks a little for one question, without anybody saying so: what shows then is drawn from then on
  const n=b.hidden.length,g=seen[0].geometry,box=g.boundingBox.clone();g.boundingBox.set(new T.Vector3(-1,-5,-1),new T.Vector3(1,5,1));w.go(60);assert.ok(b.hidden.length<n,'the next question sees it');const less=b.hidden.length;g.boundingBox.copy(box);w.go(120);assert.equal(b.hidden.length,less,'once seen, always drawn');
  w.camera.position.x+=.01;w.go();settle();assert.equal(b.hidden.length,n);console.log('PASS every change brings all pieces back in the same picture; once seen, always drawn');}
+{// A single wall can hide every other piece. It still needs a periodic check.
+ const w=world(),front=w.add('island-chunk-front',0,0,-6,5,5,1),back=w.add('island-chunk-back',0,0,-10,2,2,1),b=w.start();
+ w.go(45);assert.deepEqual(b.hidden.map(m=>m.name),[back.name]);
+ const box=front.geometry.boundingBox.clone();front.geometry.boundingBox.set(new T.Vector3(-.1,-.1,-.5),new T.Vector3(.1,.1,.5));
+ w.go(65);assert.equal(b.hidden.length,0,'periodic recheck behind one occluder');
+ front.geometry.boundingBox.copy(box);b.forget();w.go(45);assert.ok(b.hidden.includes(back));
+ back.geometry=back.geometry.clone();w.go();assert.ok(w.log.drawn.includes(back),'replacement geometry has no previous visibility result');
+ w.go(45);assert.ok(b.hidden.includes(back));front.material.depthWrite=false;w.go();assert.ok(w.log.drawn.includes(back),'a wall without depth cannot cover another piece');
+ front.material.depthWrite=true;w.go(45);assert.ok(b.hidden.includes(back));w.scene.remove(front);w.go();assert.ok(w.log.drawn.includes(back),'the covering wall left the scene');
+ b.dispose();console.log('PASS one occluder, replacement geometry, depth changes and removal');}
 {// (c) other cameras, failures, the end
  const w=world();street(w);const b=w.start();w.camera.position.set(0,1.7,20);w.camera.rotation.set(0,1.1,0);w.go(45);assert.ok(b.hidden.length>5);const other=w.camera.clone();other.position.set(40,30,40);other.updateMatrixWorld();w.r.render(w.scene,other);assert.equal(w.log.drawn.length,w.scene.children.filter(o=>o.isMesh).length,'another camera sees everything');assert.ok(b.hidden.length>5);
  const kids=w.scene.children,flags=kids.map(o=>[o.visible,o.renderOrder,o.onAfterRender]);w.go(3);kids.forEach((o,i)=>assert.deepEqual([o.visible,o.renderOrder,o.onAfterRender],flags[i]));

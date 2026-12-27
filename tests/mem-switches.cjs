@@ -36,10 +36,11 @@ ok('wiring: mem_scratch (Summit pieces released after the build; rail wire lists
  const s=r('lib/town/summitIsleWorld.ts');
  assert.match(s,/if\(!memOn\('scratch'\)\)return (?:yield\* )?buildSummitIsleNow(?:__steps)?\(t\);/);
  assert.match(s,/try\{return (?:yield\* )?buildSummitIsleNow(?:__steps)?\(t\);\}finally\{Piece\.made=was;for\(const p of made\)p\.release\(\);made\.length=0;\}/);
- const t=r('lib/town/trainWorld.ts'),cat=t.indexOf('const cat=catArm.empty&&catWire.empty&&!cw.p.length?null:buildCatenary();'),rel=t.indexOf("if(memOn('scratch')){cw.p=[];cw.n=[];cw.c=[];cw.r=[];}");
- assert.ok(cat>0&&rel>cat,'released only after the catenary copied them');
- // nothing reads the wire lists after the release except buildCatenary (defined below, called once above)
- const after=t.slice(rel+60),fn=after.indexOf('function buildCatenary(');assert.ok(fn>0);assert.doesNotMatch(after.slice(0,fn),/cw\.[pncr]\b/);});
+ const t=r('lib/town/trainWorld.ts'),release="if(memOn('scratch'))cw=[];",cat=t.indexOf('const cat=catArm.empty&&catWire.empty&&!cw.length?null:buildCatenary();'),rel=t.indexOf(release);
+ assert.ok(cat>0&&rel>cat,'released only after the catenary copied the wire segments');
+ // The indexed wire keeps a single segment list. Only the builder may read it after this point in the source.
+ const after=t.slice(rel+release.length),fn=after.indexOf('function buildCatenary(');assert.ok(fn>0);assert.doesNotMatch(after.slice(0,fn),/\bcw\b/);
+ assert.match(after.slice(fn),/for\(const \{A,B,row\} of cw\)/);assert.equal(t.match(/\bbuildCatenary\(\)/g).length,2,'one invocation and one definition');});
 ok('wiring: mem_scratch task boundaries after Summit Isle, the Island Line and the drape (only with the switch on)',()=>{
  const w=r('lib/town/world.ts');assert.match(w,/const memSlices=memOn\('scratch'\);/);assert.equal((w.match(/if\(memSlices\)yield;/g)||[]).length,3);});
 ok('wiring: mem_backdrop (the regions\' draw index is made on the first select, full size; off: at build)',()=>{

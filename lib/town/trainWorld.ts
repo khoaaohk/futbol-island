@@ -590,8 +590,8 @@ export function* buildTrainWorld__steps(tools:TrainTools){catenaryFeet.length=0;
    if(j<rows&&j%4===0){const lo=wireRing(i0+j,0),hi=wireRing(i0+j,lift(j)),q=pt(i0+j),r=WIRE_R*.6;lo.o=hi.o=[[q.tz*r,0,-q.tx*r],[q.tx*r,0,q.tz*r],[-q.tz*r,0,q.tx*r],[-q.tx*r,0,-q.tz*r]];wireSeg(lo,hi,i0+j);}}}if(paceDue())yield;
  if(comic&&!lite&&!liveOnly&&!(typeof window!=='undefined'&&/[?&]railkit=0/.test(window.location.search)))try{buildRailComic({tools,lite,poles:catPoles,dims:{ballastTop:BALLAST_TOP,sleeperTop:SLEEPER_TOP,railTop:RAIL_TOP,gauge:RAIL_HALF_GAUGE},lanterns:STATION_LANTERNS});}catch(e){console.warn('rail comic kit',e);}if(paceDue())yield;
  const cat=catArm.empty&&catWire.empty&&!cw.length?null:buildCatenary();if(paceDue())yield;
- // Nov 30 2026 (audit/MEMLOAD-NOV30.md, `&mem_scratch=0` = before): the comic wire's number[] lists (~6.6 MB) are copied into the
- // catenary's typed arrays above and never read again; the returned closures kept them alive.
+ // The catenary now owns the indexed wire. Drop the temporary segment list
+ // so the train's returned closures do not keep its ring objects alive.
  if(memOn('scratch'))cw=[];if(paceDue())yield;
  // Heat trim 2 (Nov 30 2026, comicHeatTrim.ts comicTiles; comic look): the wire was ONE mesh round the whole loop (~33k triangles drawn at
  // every spot). As tiles (same attributes, same material) frustum culling drops the stretches off screen; the bounds take the comic
