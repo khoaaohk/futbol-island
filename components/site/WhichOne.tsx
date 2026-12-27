@@ -12,7 +12,6 @@ export default function WhichOne({pick}:{pick:NonNullable<Comparison['pick']>}){
  const [ans,setAns]=useState<('a'|'b')[]>([]);
  const n=pick.qs.length,i=ans.length,done=i>=n,lean=ans.reduce((t,x)=>t+(x==='b'?1:-1),0);
  const q=pick.qs[Math.min(i,n-1)],end=Math.abs(lean)<2?pick.both:lean<0?pick.a:pick.b;
- const x=68+lean*(18/n),y=27-Math.abs(lean)*.5;
  return <div className={s.panel} data-which-one="">
   <svg className={s.pitch} viewBox="0 0 100 46" role="img" aria-label="The attacking end of the field: the striker’s place in the middle, near the goal, and the winger’s place wide, near the sideline">
    <rect width="100" height="46" fill="#a9d39b"/>
@@ -22,7 +21,7 @@ export default function WhichOne({pick}:{pick:NonNullable<Comparison['pick']>}){
    <g fill="#86b7d3" stroke="#2f5a72" strokeWidth=".6"><circle cx="50" cy="6.4" r="2.6"/><circle cx="42" cy="16" r="2.6"/><circle cx="58" cy="16" r="2.6"/><circle cx="83" cy="18" r="2.6"/></g>
    <g fill="none" stroke="#14221d" strokeWidth=".5" strokeDasharray="1.6 1.2"><circle cx="50" cy="24.5" r="4.6"/><circle cx="86" cy="24.5" r="4.6"/></g>
    <g className={s.word} aria-hidden="true"><text x="50" y="35">Striker</text><text x="86" y="35">Winger</text></g>
-   <g className={s.you} style={{transform:`translate(${x}px,${y}px)`}}><circle r="3.3" fill="#f7cb69" stroke="#8a6a1f" strokeWidth=".6"/><text className={s.youWord} y="1.2">You</text></g>
+   <g className={s.you} data-lean={lean}><circle r="3.3" fill="#f7cb69" stroke="#8a6a1f" strokeWidth=".6"/><text className={s.youWord} y="1.2">You</text></g>
   </svg>
   {done?<div className={s.end} role="status">
     <h3 className={s.q}>{end.name}</h3><p>{end.say} <a href={end.link.path}>{end.link.name}</a></p>

@@ -1,4 +1,3 @@
-import type {CSSProperties} from 'react';
 import {FORMATS,showGoal,type FormatId} from '@/lib/site/tools/fieldSizes';
 import m from './moreTools.module.css';
 /**
@@ -14,8 +13,8 @@ export default function GoalSizes(){
   <div className={m.goalRow}>{FORMATS.filter(f=>WHO[f.id]).map(f=>{
    const w=showGoal(f.goalRec?.w??f.goal.w,f.goal.u,'m'),h=showGoal(f.goalRec?.h??f.goal.h,f.goal.u,'m'),W=Math.round(w*100),H=Math.round(h*100),P=12,d=BALL[f.ball];
    const net=[...Array.from({length:Math.floor(W/30)},(_,i)=>`M${P+(i+1)*W/(Math.floor(W/30)+1)} ${P}V${P+H}`),...Array.from({length:Math.floor(H/30)},(_,i)=>`M${P} ${P+(i+1)*H/(Math.floor(H/30)+1)}H${P+W}`)].join('');
-   return <div key={f.id} className={m.goalItem} style={{'--w':(W+P*2)/100} as CSSProperties}>
-    <svg viewBox={`0 0 ${W+P*2} ${H+P}`} aria-hidden="true">
+   return <div key={f.id} className={m.goalItem}>
+    <svg width={`${(W+P*2)/100}em`} viewBox={`0 0 ${W+P*2} ${H+P}`} aria-hidden="true">{/* 1em = one metre (.goalItem svg) */}
      <path d={net} fill="none" stroke="#fbf7ee" strokeOpacity=".34" strokeWidth="2.4"/>
      <path d={`M${P/2} ${P+H}V${P/2}H${W+P*1.5}V${P+H}`} fill="none" stroke="#fbf7ee" strokeWidth={P}/>
      <circle cx={P+W*.68} cy={P+H-d/2} r={d/2} fill="#f7cb69" stroke="#14221d" strokeWidth="2"/>
