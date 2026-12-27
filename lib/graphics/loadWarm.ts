@@ -223,7 +223,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  type Caster=T.Mesh&{customDepthMaterial?:T.Material;isSkinnedMesh?:boolean;isInstancedMesh?:boolean;isBatchedMesh?:boolean;instanceColor?:unknown;skeleton?:T.Skeleton;bindMatrix?:T.Matrix4};
  /** first-draw: the depth material of each kind of shadow */
  const twins=new Map<string,T.Material>();
- const twinKey=(o:Caster,depth:DepthState)=>{const custom=o.customDepthMaterial;return 'D'+[o.isSkinnedMesh?'S':'',o.isInstancedMesh?'I'+(o.instanceColor?'c':''):'',o.morphTargetInfluences?'M'+o.morphTargetInfluences.length:'',custom?custom.uuid:'d',depth.side,depth.map?1:0,depth.alphaMap?1:0,depth.alphaTest>0?1:0,depth.displacementMap&&depth.displacementScale!==0?1:0,W?.lights?'t':'s'].join('|');};
+ const twinKey=(o:Caster,depth:DepthState)=>{const custom=o.customDepthMaterial;return 'D'+[o.isSkinnedMesh?'S':'',o.isInstancedMesh?'I'+(o.instanceColor?'c':''):'','M'+Object.values(o.geometry?.morphAttributes??{}).map(a=>a.length)/* the shape's own targets decide the program (not the weights: a pack that nobody wears has one too, and stood for the worn one's shadow) */,custom?custom.uuid:'d',depth.side,depth.map?1:0,depth.alphaMap?1:0,depth.alphaTest>0?1:0,depth.displacementMap&&depth.displacementScale!==0?1:0,W?.lights?'t':'s'].join('|');};
  const twinFor=(o:Caster,m:T.Material,tierA:boolean):LwItem|null=>{
   if(!W||o.isBatchedMesh)return null;if(fv3Dep&&fv3ClassOf(o as never))return null;/* lag_fv3 dep: drawn with a shared depth class (made on the title by early) */const depth=depthStateOf(m as never),custom=o.customDepthMaterial,key=twinKey(o,depth);
   if(seen.has(key))return null;seen.add(key);
