@@ -33,11 +33,13 @@ function linkSkipOn(){try{return new URLSearchParams(typeof location!=='undefine
 export function createLinkGate(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,from:{x:number;z:number},deps:{beacon:(s:string)=>void;gap:(fn:()=>void)=>()=>void;split?:boolean;names?:boolean;
  /** fl_pace (lib/graphics/paceBudget.ts): before frame 0, no idle gap after a link; with KHR_parallel_shader_compile up to `inflight`
   *  links at once, issued while the frame's `ms` budget lasts (without it: one at a time). After frame 0 (step(true)) unchanged. */
- pace?:{ms:number;inflight:number}}):LinkGate{
+ pace?:{ms:number;inflight:number};
+ /** short card (Dec 27 2026): groups with such a name are not entered: Town's first step puts them away (load2.ts L2_NOT_YET). The gate asked for the very seven programs that the load warm had just left out (0.13 s of card, and more behind it). */
+ away?:RegExp}):LinkGate{
  camera.updateMatrixWorld();
  const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  const seen=new Set<string>(),items:{o:Obj;d:number;v:boolean}[]=[],sphere=new T.Sphere(),p=new T.Vector3();
- const visit=(o:T.Object3D)=>{if(!o.visible)return;
+ const visit=(o:T.Object3D)=>{if(!o.visible||deps.away?.test(o.name))return;
   const r=o as Obj&{isMesh?:boolean;isPoints?:boolean;isLine?:boolean;isSprite?:boolean};
   if(r.isMesh||r.isPoints||r.isLine||r.isSprite){const mats=(Array.isArray(r.material)?r.material:[r.material]).filter(Boolean) as T.Material[];
    if(mats.length&&mats.some(m=>m.visible)){o.getWorldPosition(p);const d=Math.hypot(p.x-from.x,p.z-from.z);let inView=!o.frustumCulled;
