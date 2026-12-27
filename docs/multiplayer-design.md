@@ -805,6 +805,8 @@ A drawing job only: the wire, the relay and its bounds are as they were.
   to its end first; else a friend who hangs still lies down flat and rises again whenever you meet them. While you are still at the top they are put
   where they are by now in every picture; else they dive head first from where you first met them as you go down. The glass of their mask is a film over the finished face
   (`palSkin.ts`), with the numbers of our own pane (`GLASS` in `diver.ts`): mixed into the skin it was lit with it and bleached the face.
+- **Who has jumped does not blink.** The mark of a jump is sent once more 5.5 s later, in case the relay did not take the first one (`presence.ts`). The smoothing fades
+  somebody around every mark; below that was a friend gone for almost a second though they hung still. A mark on somebody who is where they were is no jump here.
 - **The ride is not on the wire.** `Mode` knows Swim and Dive, no manta, submarine or Sailfish. Whoever is faster than a swimmer (5.6 m/s) is drawn stretched out
   with a string of bubbles. Showing the ride needs one new value from the sender, agreed like `Cap.Sea`: not done.
 - **Emotes** that arrive are shown (bubble, wave, high five, cheer). Below there is no button that sends one: the wheel belongs to the island and the rooms.

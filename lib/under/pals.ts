@@ -2,7 +2,7 @@
  *  nobody is. The wire says where they are, which way they face and how fast; it does not say what carries them, so whoever is fast is drawn stretched out, with a string of bubbles. Names, status lines,
  *  emotes, Hide and Mute go by the island's rules (remoteAvatars.ts), with its own pictures. Friends are not solid. Strangers of the public island are not drawn below. */
 import * as T from 'three';
-import {Emote,Zone,presenceOf,roomOf,type Kit,type Look,type MemberId,type PoseBody} from '../../multiplayer/protocol';
+import {PoseFlag,Emote,Zone,presenceOf,roomOf,type Kit,type Look,type MemberId,type PoseBody} from '../../multiplayer/protocol';
 import {BD,beanSkinOf} from '../graphics/beanSkin';
 import {comicPlates,solidPlate} from '../graphics/comicPlates';
 import {batterySaverOn} from '../graphics/heatTier';
@@ -60,7 +60,8 @@ export function createPals(at:PalsPlace){
   emote(id,x){const e=by.get(id);if(!e||!e.here||e.pr!=='active'||muted.has(id))return false;e.em=x;e.age=-lag;e.greeted=-9;return true;},
   /* who is drawn in another place just now (roomParty.ts setMatchFriends: the island hides who swims below) is not hidden here: only your own Hide counts */setHidden(){},setMuted(ids){muted=ids;},setEmoteLag(s){lag=s;},
   dispose(){for(const e of list.slice())drop(e);root.removeFromParent();blank.dispose();for(const s of signs)(s.material as T.SpriteMaterial).dispose();for(const g of shapes.values())g.dispose();shapes.clear();}};
- const core=createFriendCore({scene:at.scene,phone:at.phone,layer:()=>layer,admit(id,b){if(b[6]!==Zone.Sea||roomOf(b)>=0){gone.add(id);return null;}if(gone.delete(id))core.interp.drop(id);/* they were on land in between */for(let k=0;k<8;k++)scratch[k]=b[k];/* a copy: the tail of the pose is made for the island's swimmer at the top */return scratch;}});
+ const core=createFriendCore({scene:at.scene,phone:at.phone,layer:()=>layer,admit(id,b){if(b[6]!==Zone.Sea||roomOf(b)>=0){gone.add(id);return null;}if(gone.delete(id))core.interp.drop(id);/* they were on land in between */for(let k=0;k<8;k++)scratch[k]=b[k];/* a copy: the tail of the pose is made for the island's swimmer at the top */
+  /* the mark of a jump comes once more 5.5 s after it, in case the relay did not take the first (presence.ts). Whoever still is where they were has not jumped: they would be gone from the water for almost a second */const p=core.poses.get(id);if(p&&Math.hypot(b[0]/10-p.x,b[1]/10-p.y,b[2]/10-p.z)<3+p.speed)scratch[7]&=~PoseFlag.Warp;return scratch;}});
  /* who was down here before this was loaded: from what the page remembers, as a room does */for(const [id,b] of memoPoses())if(id!==core.you&&core.ids.includes(id)){if(b[6]!==Zone.Sea)gone.add(id);else if(seedable(b as PoseBody))core.interp.push(id,b.slice() as PoseBody,performance.now());}
  const keep=(p:{x:number;y:number;z:number})=>{p.y=Math.max(p.y,at.floor(p.x,p.z)+SWIM.floorGap);at.push(p,.4);};
  // ---- who gets a body
