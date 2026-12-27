@@ -401,6 +401,8 @@ export function seaOf(spec: WaveSpec, time: number, no = 0): Sea {
 const step3 = (a: number, b: number, v: number) => { const q = clamp((v - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
 /** Where the crest of a swell stands, in H from its place: the crest of the wave at stage 0; .05 far out. */
 const SWELL_AT = -0.024;
+/** A swell's side view: height = exp(-q^2 (a + b q)), q in H from its crest: a, b behind it, a, b before it; and where its feet are counted, behind and before (there it is .01 high). */
+const SWELL_CURVE = [0.2801, -0.0029, 0.2715, 0.0218], SWELL_FEET = [4.1, 3.75];
 const W96 = (2 * Math.PI) / 96, C0 = [1, 0], C1 = [1, 0], C2 = [1, 0];
 
 /** Height and slope of the open sea at a place of the wave's frame. 0 inside the wave itself (-5 H < x < 5.4 H): there waveAt counts. */
@@ -413,17 +415,20 @@ export function swellAt(x: number, z: number, time: number, spec: WaveSpec, sea:
     const free = k > 0 ? step3(1, 3.5, q) : 0, a1 = z * W96 + n * 2.4, a2 = z * W96 * 2 + n * 4.1;
     const bend = free * (3.2 * Math.sin(a1) + 1.1 * Math.sin(a2)), bendZ = free * W96 * (3.2 * Math.cos(a1) + 2.2 * Math.cos(a2));
     const part = 1 - free * (0.22 - 0.22 * Math.sin(a1 * 2 + 1.3)), partZ = free * 0.44 * W96 * Math.cos(a1 * 2 + 1.3);
-    const steep = step3(5, 0.6, D), u = (x + k * sea.gap + bend) / own - SWELL_AT - (0.05 - SWELL_AT) * free, wide = u < 0 ? 3.9 : 3.2 - 1.1 * steep, v = u / wide, e = Math.max(0, 1 - v * v);
-    const far = 1 - step3(400, 1100, -x), low = k > 0 ? 1 : 0.06 /* a broken one runs on as a low roll */, high = 0.979 - 0.039 * free /* as it comes in its crest stands exactly where the wave will have it */, top = high * own * crestEnds(D, spec.tunnelLen) * far * low, bell = e * e * e, slope = (-6 * v * e * e) / (wide * own);
-    out.D = D; out.v = clamp(v, -1, 1); out.y = top * part * bell; out.sx = top * part * slope;
+    const u = (x + k * sea.gap + bend) / own - SWELL_AT - (0.05 - SWELL_AT) * free, back = u < 0, s5 = clamp((4.8 - D) / 4.2, 0, 1), thin = back ? 1 : 1 - 0.8 * s5 * s5 * (3 - 2 * s5)/* it steepens towards the break */, q0 = Math.abs(u) / thin, end = clamp((q0 - (back ? 3.5 : 3.9)) / 0.6, 0, 1), left = 1 - end * end * (3 - 2 * end)/* 4.1 H behind its crest and 4.5 H before it it is over */;
+    // THE WAVE'S OWN PROFILE before it steepens (stage 0 of its curves), to .004 H: a swell that becomes the wave does not change its shape in that picture (it did by .075 H, 20 cm at its foot: 6 points of a phone's picture, Dec 27 2026)
+    const A = back ? SWELL_CURVE[0] : SWELL_CURVE[2], B = back ? SWELL_CURVE[1] : SWELL_CURVE[3], body = Math.exp(-q0 * q0 * (A + B * q0)), bell = body * left, fall = body * (left * q0 * (2 * A + 3 * B * q0) + 10 * end * (1 - end));
+    const sixth = clamp((sea.lag - x / sea.gap - 5) / 1.5, 0, 1), six = 1 - sixth * sixth * (3 - 2 * sixth)/* the sea net has rows for six swells (surfWave.ts); a new one rises there by and by */, far = (1 - step3(400, 1100, sea.lag * sea.gap - x)) * six;
+    const low = k > 0 ? 1 : 0.06 /* a broken one runs on as a low roll */, high = 0.979 - 0.039 * free /* as it comes in its crest stands exactly where the wave will have it */, top = high * own * crestEnds(D, spec.tunnelLen) * far * low, slope = ((back ? 1 : -1) * fall) / (thin * own);
+    out.D = D; out.v = clamp(back ? u / SWELL_FEET[0] : q0 / SWELL_FEET[1], -1, 1); out.y = top * part * bell; out.sx = top * part * slope + (six > 0 ? (out.y / six) * 4 * sixth * (1 - sixth) / sea.gap : 0);
     out.sz = high * far * low * crestEndsSlope(D, spec.tunnelLen) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
-    const s5 = clamp((5 - D) / 4.4, 0, 1); if (u > 0) out.sz += (top * part * 6 * v * v * e * e * 1.1 * 6 * s5 * (1 - s5) * dir) / (4.4 * own * wide); // it steepens along the crest
+    if (!back) out.sz += (top * part * fall * q0 * 0.8 * 6 * s5 * (1 - s5) * dir) / (4.2 * own * thin); // it steepens along the crest
   }
   // chop: short, low, with the wind, over the ground (not with the wave)
   // and not on a wave: this one, the one before it while its chop comes back, and the next one while its own goes. Nothing of it changes in the picture in which the wave changes
   const at = (s: number, own: number, much: number, o: number[]) => { const q = clamp((Math.abs(s) / own - 5.4) / 1.6, 0, 1); o[0] = 1 - much * (1 - q * q * (3 - 2 * q)); o[1] = (much * 3.75 * q * (1 - q) * Math.sign(s)) / own; };
   at(x, H, 1, C0); at(x + sea.gap, sea.heights[0], 1 - sea.lag, C1); at(x - sea.gap, sea.was ?? H, sea.lag, C2);
-  const w = C0[0] * C1[0] * C2[0] * (1 - step3(120, 260, Math.abs(x))), t = sea.clock % 3600, X = x + sea.run;
+  const w = C0[0] * C1[0] * C2[0] * (1 - step3(120, 260, Math.abs(x - sea.lag * sea.gap))), t = sea.clock % 3600, X = x + sea.run;
   const c1 = X * W96 * 5 + z * W96 * 2 - t * 1.86, c2 = X * W96 * 2 - z * W96 * 3 - t * 1.52, c3 = X * W96 * 11 + z * W96 * 9 - t * 3, c4 = X * W96 * 15 - z * W96 * 13 - t * 3.6;
   const h = 0.09 * Math.sin(c1) + 0.1 * Math.sin(c2) + 0.03 * Math.sin(c3) + 0.02 * Math.sin(c4);
   out.y += w * h;
@@ -449,15 +454,17 @@ void swellAt(float x, float z, float way, float H, float L, float dir, float nea
     float D = (way + lead) / own, free = k > 0.0 ? smoothstep(1.0, 3.5, q) : 0.0, a1 = z * W + n * 2.4, a2 = z * W * 2.0 + n * 4.1;
     float bend = free * (3.2 * sin(a1) + 1.1 * sin(a2)), bendZ = free * W * (3.2 * cos(a1) + 2.2 * cos(a2));
     float part = 1.0 - free * (0.22 - 0.22 * sin(a1 * 2.0 + 1.3)), partZ = free * 0.44 * W * cos(a1 * 2.0 + 1.3);
-    float steep = 1.0 - smoothstep(0.6, 5.0, D), u = (x + k * uSea.x + bend) / own - swellPlace(free), wide = u < 0.0 ? 3.9 : 3.2 - 1.1 * steep, v = u / wide, e = max(0.0, 1.0 - v * v);
-    float far = 1.0 - smoothstep(400.0, 1100.0, -x), low = k > 0.0 ? 1.0 : 0.06, high = 0.979 - 0.039 * free, top = high * own * waveEnds(D, L) * far * low, bell = e * e * e, slope = -6.0 * v * e * e / (wide * own);
-    swD = D; swV = clamp(v, -1.0, 1.0); swY = top * part * bell; swX = top * part * slope;
+    float u = (x + k * uSea.x + bend) / own - swellPlace(free), s5 = clamp((4.8 - D) / 4.2, 0.0, 1.0), thin = u < 0.0 ? 1.0 : 1.0 - 0.8 * s5 * s5 * (3.0 - 2.0 * s5), q0 = abs(u) / thin, end = clamp((q0 - (u < 0.0 ? 3.5 : 3.9)) / 0.6, 0.0, 1.0), left = 1.0 - end * end * (3.0 - 2.0 * end);
+    float A = u < 0.0 ? 0.2801 : 0.2715, B = u < 0.0 ? -0.0029 : 0.0218, body = exp(-q0 * q0 * (A + B * q0)), bell = body * left, fall = body * (left * q0 * (2.0 * A + 3.0 * B * q0) + 10.0 * end * (1.0 - end));
+    float sixth = clamp((uSea.z - x / uSea.x - 5.0) / 1.5, 0.0, 1.0), six = 1.0 - sixth * sixth * (3.0 - 2.0 * sixth), far = (1.0 - smoothstep(400.0, 1100.0, uSea.z * uSea.x - x)) * six;
+    float low = k > 0.0 ? 1.0 : 0.06, high = 0.979 - 0.039 * free, top = high * own * waveEnds(D, L) * far * low, slope = (u < 0.0 ? 1.0 : -1.0) * fall / (thin * own);
+    swD = D; swV = clamp(u < 0.0 ? u / 4.1 : q0 / 3.75, -1.0, 1.0); swY = top * part * bell; swX = top * part * slope + swY / max(six, 0.001) * 4.0 * sixth * (1.0 - sixth) / uSea.x;
     swZ = high * far * low * waveEndsSlope(D, L) * dir * part * bell + top * (partZ * bell + part * slope * bendZ);
-    float s5 = clamp((5.0 - D) / 4.4, 0.0, 1.0); if (u > 0.0) swZ += top * part * 6.0 * v * v * e * e * 1.1 * 6.0 * s5 * (1.0 - s5) * dir / (4.4 * own * wide);
+    if (u >= 0.0) swZ += top * part * fall * q0 * 0.8 * 6.0 * s5 * (1.0 - s5) * dir / (4.2 * own * thin);
   }
   float s1 = x + uSea.x, s2 = x - uSea.x, g0 = clamp((abs(x) / H - 5.4) / 1.6, 0.0, 1.0), g1 = clamp((abs(s1) / uSet[0] - 5.4) / 1.6, 0.0, 1.0), g2 = clamp((abs(s2) / uSeaD.w - 5.4) / 1.6, 0.0, 1.0);
   float e0 = g0 * g0 * (3.0 - 2.0 * g0), e1 = 1.0 - (1.0 - uSea.z) * (1.0 - g1 * g1 * (3.0 - 2.0 * g1)), e2 = 1.0 - uSea.z * (1.0 - g2 * g2 * (3.0 - 2.0 * g2));
-  float w = e0 * e1 * e2 * (1.0 - smoothstep(120.0, 260.0, abs(x))), t = uSeaD.z, X = x + uSea.w;
+  float w = e0 * e1 * e2 * (1.0 - smoothstep(120.0, 260.0, abs(x - uSea.z * uSea.x))), t = uSeaD.z, X = x + uSea.w;
   float c1 = X * W * 5.0 + z * W * 2.0 - t * 1.86, c2 = X * W * 2.0 - z * W * 3.0 - t * 1.52, c3 = X * W * 11.0 + z * W * 9.0 - t * 3.0, c4 = X * W * 15.0 - z * W * 13.0 - t * 3.6;
   float h = 0.09 * sin(c1) + 0.1 * sin(c2) + near * (0.03 * sin(c3) + 0.02 * sin(c4));
   swY += w * h;
@@ -465,3 +472,16 @@ void swellAt(float x, float z, float way, float H, float L, float dir, float nea
   swZ += w * W * (0.18 * cos(c1) - 0.3 * cos(c2) + near * (0.27 * cos(c3) - 0.26 * cos(c4)));
 }
 `;
+/** For the rows of the sea net (surfWave.ts), after SWELL_GLSL: swell k at one place along the crest (z0 = z in 96ths of a turn, `way` as in swellAt): its H, the x of its crest, the x of its front foot. swellPlaces is the same for the CPU. */
+export const SWELL_ROWS_GLSL = /* glsl */ `
+float swellOwn(float k){ return uSet[int(mod(k - 1.0, 8.0) + 0.5)]; }
+float swellTop(float k, float z0){ float n = uSea.y + k, free = smoothstep(1.0, 3.5, k + uSea.z); return -k * uSea.x - free * (3.2 * sin(z0 + n * 2.4) + 1.1 * sin(z0 * 2.0 + n * 4.1)) + swellPlace(free) * swellOwn(k); }
+float swellFoot(float k, float z0, float way){ return swellTop(k, z0) + swellOwn(k) * 3.75 * (1.0 - 0.8 * (1.0 - smoothstep(0.6, 4.8, (way + uSeaD.x + (k - 1.0) * uSeaD.y) / swellOwn(k)))); }
+`;
+/** Crest, front foot and back foot of swell k at one place along the crest (metres in the wave's frame). */
+export function swellPlaces(z: number, time: number, spec: WaveSpec, sea: Sea) {
+  const own = (k: number) => sea.heights[(k - 1) % 8], a = z * W96, way = spec.dir * z - spec.peelSpeed * time;
+  const crest = (k: number) => { const n = sea.no + k, free = step3(1, 3.5, k + sea.lag); return -k * sea.gap - free * (3.2 * Math.sin(a + n * 2.4) + 1.1 * Math.sin(a * 2 + n * 4.1)) + (SWELL_AT + (.05 - SWELL_AT) * free) * own(k); };
+  return { crest, foot: (k: number) => crest(k) + own(k) * SWELL_FEET[1] * (1 - .8 * step3(4.8, .6, (way + sea.first + (k - 1) * sea.each) / own(k))), tail: (k: number) => crest(k) - SWELL_FEET[0] * own(k) };
+}
+
