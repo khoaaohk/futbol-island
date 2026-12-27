@@ -29,16 +29,18 @@ const VIEWPORTS = [{ name: 'phone', vp: { width: 390, height: 844 }, mobile: tru
 const found = new Map(); const covered = []; const missed = []; let checkedTotal = 0;
 
 // ---- the in-page measurement (no closures: runs in the page)
-function measureInPage() {
+function measureInPage(where) {
   const KIND = /(pill|chip|badge|toast|btn|button|cta)/i, TAG = /(^|[_-])tags?([_-]|$)|Tag(s)?([_-]|$)/;
-  const els = new Set(document.querySelectorAll('button,[role="button"],a,span,div,li,p,output,label'));
+  // `where` (Dec 27 2026, both sides of the map): the host of a shadow root to measure in place of the page; the names on the map's papers (drawn as SVG) are measured with it
+  const base = where ? document.querySelector(where)?.shadowRoot : document; if (!base) return { checked: 0, out: [], skip: { 'no such root': 1 } };
+  const els = new Set(base.querySelectorAll('button,[role="button"],a,span,div,li,p,output,label'));
   const out = []; let checked = 0; const skip = {};const S = (k) => { skip[k] = (skip[k] || 0) + 1; };
   const vw = innerWidth;
   const visible = (el) => { if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false; for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e); if (+c.opacity < .05) return false; if (c.transform && c.transform !== 'none') { const m = c.transform.match(/matrix\(([^,]+),([^,]+),([^,]+),([^,]+)/); if (m && (Math.abs(Math.hypot(+m[1], +m[2]) - 1) > .01 || Math.abs(Math.hypot(+m[3], +m[4]) - 1) > .01)) return false; } } return true; };
   for (const el of els) {
     const cls = typeof el.className === 'string' ? el.className : '';
     const isBtn = el.tagName === 'BUTTON' || el.getAttribute('role') === 'button';
-    if (!isBtn && !KIND.test(cls) && !TAG.test(cls)) continue;
+    if (!isBtn && !KIND.test(cls) && !TAG.test(cls) && !el.matches('.ud-spot > span')/* a name on the sea's map */) continue;
     if (el.closest('svg')) continue;
     const r = el.getBoundingClientRect();
     if (r.width < 12 || r.height < 12 || r.right <= 0 || r.left >= vw) { S('size/offscreen'); continue; }
@@ -78,13 +80,16 @@ function measureInPage() {
       out.push({ d: `${el.tagName.toLowerCase()}${tok ? '.' + tok : ''}${data ? '[' + data + ']' : ''} "${text.slice(0, 28)}"`, dy: +dy.toFixed(1), dx: +dx.toFixed(1), h: Math.round(r.height) });
     }
   }
+  if (!where) for (const g of document.querySelectorAll('dialog[open] g[data-map-label]')) { const paper = [...g.children].filter((e) => e.tagName === 'rect').pop(), t = g.querySelector('text'), withSign = [...g.children].some((e) => e.tagName === 'g' || e.tagName === 'path'); if (!paper || !t) continue;
+    const a = paper.getBoundingClientRect(), b = t.getBoundingClientRect(); if (!a.width || a.right <= 0 || a.left >= vw) continue; checked++; const dy = (b.top + b.bottom) / 2 - (a.top + a.bottom) / 2, dx = withSign ? 0 : (b.left + b.right) / 2 - (a.left + a.right) / 2;/* a station's paper holds its train and its name */
+    if (Math.abs(dy) > 1.5 || Math.abs(dx) > 2) out.push({ d: `map name "${t.textContent.slice(0, 28)}"`, dy: +dy.toFixed(1), dx: +dx.toFixed(1), h: Math.round(a.height) }); }
   return { checked, out, skip };
 }
 
-async function measure(p, state, vpName) {
-  const a = await p.evaluate(measureInPage).catch((e) => ({ checked: 0, out: [], err: e.message }));
+async function measure(p, state, vpName, root) {
+  const a = await p.evaluate(measureInPage, root).catch((e) => ({ checked: 0, out: [], err: e.message }));
   await p.waitForTimeout(400);
-  const b = await p.evaluate(measureInPage).catch(() => ({ checked: 0, out: [] }));
+  const b = await p.evaluate(measureInPage, root).catch(() => ({ checked: 0, out: [] }));
   const keep = a.out.filter((o) => b.out.some((q) => q.d === o.d && Math.abs(q.dy - o.dy) < .6 && Math.abs(q.dx - o.dx) < .6));
   checkedTotal += a.checked; if (has('debug')) console.log(state, vpName, a.checked, JSON.stringify(a.skip)); covered.push(`${state}/${vpName}(${a.checked})`);
   for (const o of keep) {
@@ -127,7 +132,7 @@ async function site(b, v) {
 
 async function game(b, v) {
   const { ctx, p } = await newPage(b, v); const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 160)));
-  const tryState = async (name, fn) => { try { const ok = await fn(); if (ok === false) { missed.push(`${name}/${v.name}: not reached`); return; } await measure(p, name, v.name); } catch (e) { missed.push(`${name}/${v.name}: ${e.message.slice(0, 70)}`); } };
+  const tryState = async (name, fn, root) => { try { const ok = await fn(); if (ok === false) { missed.push(`${name}/${v.name}: not reached`); return; } await measure(p, name, v.name, root); } catch (e) { missed.push(`${name}/${v.name}: ${e.message.slice(0, 70)}`); } };
   const esc = async () => { for (let i = 0; i < 3; i++) { if (!(await p.locator('dialog[open]').count())) break; await p.keyboard.press('Escape'); await p.waitForTimeout(500); } };
   await p.goto(url + '/play?from=arcade' + (gameQs ? '&' + gameQs : ''), { timeout: 300000 }); await p.waitForTimeout(3000);
   for (let i = 0; i < 90 && !(await p.evaluate(() => !!window.__fi2)); i++) {
@@ -140,7 +145,13 @@ async function game(b, v) {
   await ready().catch(async () => { await p.reload({ timeout: 300000 }); await p.waitForTimeout(3000); for (const t of ['I saved it', 'Get my code', 'Play']) await p.click(`button:visible:has-text("${t}")`, { timeout: 500 }).catch(() => {}); await ready(); });
   await p.waitForTimeout(3000); await esc();
   await tryState('island-hud', async () => true);
-  await tryState('travel-map', async () => { await p.click('[aria-label="View map"]', { timeout: 5000 }); await p.waitForTimeout(1500); return true; }); await esc(); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
+  // the map, and its other side (Dec 27 2026): the sheet turned over on land, turned back again
+  const seaButton = (root, sel) => p.evaluate(([r, q]) => { const e = document.querySelector(r)?.shadowRoot?.querySelector(q); e?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })); return !!e; }, [root, sel]);
+  const seaMap = (root) => p.waitForFunction((r) => { const e = document.querySelector(r)?.shadowRoot?.querySelector('.ud-chart'); return e && e.hasAttribute('data-on') && e.querySelector('.ud-spot'); }, root, { timeout: 15000 }).then(() => p.waitForTimeout(700)).then(() => true);
+  const turnOver = () => p.evaluate(() => { const e = [...document.querySelectorAll('dialog[open] button')].find((x) => x.textContent.trim() === 'Sea map'); e?.click(); return !!e; });
+  await tryState('travel-map', async () => { await p.click('[aria-label="View map"]', { timeout: 5000 }); await p.waitForTimeout(1500); return true; });
+  await tryState('travel-map-sea', async () => await turnOver() && await seaMap('[data-sea-side]'), '[data-sea-side]');
+  await tryState('travel-map-back', async () => { if (!(await seaButton('[data-sea-side]', '.ud-turn'))) return false; await p.waitForTimeout(700); return true; }); await esc(); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
   await tryState('backpack', async () => {
     const xy = await p.evaluate(() => { const f = window.__fi2, V = f.camera.position.constructor, w = new V(); f.player.root.getWorldPosition(w); w.y += .9; const s = w.project(f.camera), r = f.renderer.domElement.getBoundingClientRect(); return { x: r.left + (s.x + 1) / 2 * r.width, y: r.top + (1 - s.y) / 2 * r.height }; });
     if (v.mobile) await p.touchscreen.tap(xy.x, xy.y); else await p.mouse.click(xy.x, xy.y);
@@ -194,6 +205,14 @@ async function game(b, v) {
     if (!toasts) missed.push(`train-toast/${v.name}: no toast seen`); if (!getoff) missed.push(`train-getoff-pill/${v.name}: not seen`);
     await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^Get off/.test(x.textContent.trim())); b?.click(); }); await p.waitForTimeout(2500);
   }
+  // ---- under water (Dec 27 2026): the sea's map, a place of it with its bubble, the sheet turned over to the island; then up again
+  await tryState('sea-map', async () => { await p.evaluate(() => { window.__fi2.selectRide('walk'); window.__fi2.teleport(349, 238, Math.PI); });
+    await p.waitForFunction(() => { const r = window.__underIsle?.room; return r?.phase === 'ready' && r.world.ready && r.stats.all; }, null, { timeout: 90000 }); await p.waitForTimeout(800);
+    await p.evaluate(() => [...document.querySelectorAll('button')].find((e) => /^Dive: a quick/.test(e.getAttribute('aria-label') || '') && e.getBoundingClientRect().width)?.click()); await p.waitForTimeout(3500);
+    return await seaButton('[data-under-host]', '.ud-map') && await seaMap('[data-under-host]'); }, '[data-under-host]');
+  await tryState('sea-map-place', async () => { if (!(await seaButton('[data-under-host]', '.ud-spot[data-id]'))) return false; await p.waitForTimeout(600); return true; }, '[data-under-host]');
+  await tryState('sea-map-turned', async () => { if (!(await seaButton('[data-under-host]', '.ud-turn'))) return false; await p.waitForSelector('dialog[open] svg.island-overview', { timeout: 9000 }); await p.waitForTimeout(700); return true; });
+  for (let i = 0; i < 4; i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(900); } await p.waitForTimeout(2500);
   // ---- a live game (join the first running venue; last: it leaves the island state changed)
   await tryState('live-game-hud', async () => {
     const ok = await p.waitForFunction(() => window.__fi2.games && window.__fi2.games.entries.length > 0, null, { timeout: 60000 }).then(() => true).catch(() => false); if (!ok) return false;

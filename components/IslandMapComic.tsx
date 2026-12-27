@@ -89,7 +89,7 @@ export const ComicMapSea=memo(function ComicMapSea({localMap,k=1}:{localMap:bool
   {/* aqua, then the pale shallows, then the foam line: three strokes of the one coast path, widest first */}
   {SHORE_RINGS.map(([tone,wide],i)=><path key={tone} d={COASTS} fill={C[tone]} stroke={C[tone]} strokeWidth={localMap?[44,20,7][i]:wide} strokeLinejoin="round"/>)}
   <path data-comic-map="coast" d={COASTS} fill={C.sand}/>
-  <path aria-label="Interior grass" d={GRASS} fill={C.grass} stroke={C.grove} strokeWidth="1.4" strokeLinejoin="round"/>
+  <path aria-label="Interior grass" d={GRASS} fill={C.grass}/>
   <path d={SAND_BANDS} fill={C.sand}/>
   <g aria-label="Ferry dock"><path d={'M210 190H238L235 204L226.5 215H210Z'+box(43,207,167,8)+box(210,30,28,160)+SANDBARS.map(s=>box(s.spur.x-2,Math.min(s.spur.z0,s.spur.z1),4,Math.abs(s.spur.z1-s.spur.z0))).join('')} fill={C.wood} stroke={C.edge} strokeWidth="1.3" strokeLinejoin="round"/>
    <path d="M52 211h150M224 40v140" stroke={C.woodD} strokeWidth="1" strokeDasharray="5 5" opacity=".8"/></g>
