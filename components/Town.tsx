@@ -246,7 +246,7 @@ import {createRideRampVisuals} from '@/lib/graphics/rideRamps';
 import {createRideTricks,isHeldRideAction} from '@/lib/town/rideTricks';
 import {inBore,boreStep,boreSweep,boreResolve,trainKnock} from '@/lib/town/tunnelBall';import {createWalkBall,SHOT_WINDUP,SKY_MAX_APEX,KEEPUP_SKY,skyMarkShrink,strayAfterKeepUpPress} from '@/lib/town/walkBall';
 import {createBallEffects} from '@/lib/graphics/ballEffects';
-import {SEA_SURF} from '@/lib/graphics/seaSurf';import {createSwimRipples,type SwimRippleInput} from '@/lib/graphics/swimRipples';import {createSwimFx} from '@/lib/graphics/swimFx';
+import {createSwimRipples,type SwimRippleInput} from '@/lib/graphics/swimRipples';import {createSwimFx} from '@/lib/graphics/swimFx';
 import {NPC_SWIM} from '@/lib/town/npcSwim';
 import {createPondLife} from '@/lib/town/parkPond';import {createRemotePond} from '@/lib/town/pondRemote';import {POND_NET,pondNetAllowed,netPondDragonfly,netCafeButterfly} from '@/lib/town/pondBugs';import {POND_Y,PARK_POND,pondQ,onPondJetty,pondDepthAt,nearPond} from '@/lib/town/westParkLayout';import {pondSkipEvents,type BallPond} from '@/lib/town/pondSkip';import {travelArrival,type ArrivalFrom} from '@/lib/town/travelArrival';import {createFlagKick} from '@/lib/town/flagKick';import {createStadiumOrchard} from '@/lib/graphics/stadiumOrchardFruit';// Stadium Park pond life: koi, dragonflies, wading splashes (Nov 13 2026)
 import { createPlayer, profileFor, type PlayerMotion } from '@/lib/graphics/player';
