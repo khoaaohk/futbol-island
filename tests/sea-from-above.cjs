@@ -82,11 +82,14 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
   for(let i=0;i<150;i++)frame(0,0);assert.equal(drawn,false,'half a kilometre away it needs no drawing');for(let i=0;i<60;i++)frame(0,-500);const e=w.mesh.matrixWorld.elements;
   assert.ok(drawn,'left out as a far thing, 40 m from the eye');assert.ok(Math.hypot(e[12]-w.mesh.position.x,e[14]-w.mesh.position.z)<.1,`it swims at ${w.mesh.position.x.toFixed(0)}, ${w.mesh.position.z.toFixed(0)} and is drawn at ${e[12].toFixed(0)}, ${e[14].toFixed(0)}`);gate.dispose();w.dispose();});
 
- // zoomed in on the rays (Dec 27 2026): the room for a soft edge made a stick with a cut end of the thin tail, most of all on the small rays; the soft edge ate holes into the wings
- ok('a ray is one whole body under water: a thin tail that fades out, a soft edge without holes, its size reckoned with',()=>{
-  const s=built(kinds.manta),room=/min\(vlD\*\.10,([^;]*?)\);/.exec(s.vertexShader.replace(/\*\(flat8\?0\.:1\.\)/g,''))[1],grow=(part,size)=>new Function('vCrS','crSize','step','return '+room)({x:part},size,(a,b)=>b<a?0:1);
-  assert.match(s.vertexShader,/crSize=length\(instanceMatrix\[0\]\.xyz\)/);assert.equal(grow(1,1),0,'tail and head fins stay as thin as they are');for(const size of [1,.62,.5])assert.ok(grow(0,size)>0&&grow(0,size)<=.05*size,'the disc grows by '+grow(0,size));
-  const rim=/\(1\.-(\.\d+)\*m\*smoothstep\((\.\d+)\*m,/.exec(s.fragmentShader);assert.ok(rim&&+rim[1]<=.5&&+rim[2]<=.12,'the edge of a wing keeps half its colour, over a hand of its width');assert.match(s.fragmentShader,/P\.x<-1\.\)edge\*=mix\(1\.,smoothstep\(-2\.86,-1\.\d+,P\.x\),min\(dw\*4\.,1\.\)\)/,'the whip fades out toward its end, only under water');});
+ // zoomed in (Dec 27 2026): the room for a soft edge made sticks with a cut end of tails and fins, most of all on the small rays, and pulled the flat faces of a jelly apart; the soft edge ate holes into the wings
+ ok('thin parts stay thin and whole: only bodies get room for a soft edge, a fin keeps half its colour to its rim, a ray\'s tail fades out, nothing cracks',()=>{
+  const room=s=>/min\(vlD\*\.10,([^;]*?)\);/.exec(s.vertexShader.replace(/\*\(flat8\?0\.:1\.\)/g,''))[1],grow=(s,part,size)=>new Function('vCrS','crSize','step','return '+room(s))({x:part},size,(a,b)=>b<a?0:1);
+  for(const k of ['whale-shark','humpback','manta','reef-shark']){const s=built(kinds[k]);for(const part of [1,6,7])assert.equal(grow(s,part,1),0,`${k}: part ${part} grows`);for(const size of [1,.62,.5])assert.ok(grow(s,0,size)>0&&(k!=='manta'||grow(s,0,size)<=.05*size),k+': its body has no room, or too much for its size');
+   const fin=/part>5\.5\)\{float r=min\(S\.z,1\.-S\.z\);edge=mix\(1\.,smoothstep\(\.0,\.10,k\)\*\((\.\d+)\+/.exec(s.fragmentShader);assert.ok(fin&&+fin[1]>=.5,k+': a fin is gone at its rim');}
+  const s=built(kinds.manta),rim=/\(1\.-(\.\d+)\*m\*smoothstep\((\.\d+)\*m,/.exec(s.fragmentShader);assert.match(s.vertexShader,/crSize=length\(instanceMatrix\[0\]\.xyz\)/);assert.ok(rim&&+rim[1]<=.5&&+rim[2]<=.12,'the edge of a wing keeps half its colour, over a hand of its width');
+  assert.match(s.fragmentShader,/P\.x<-1\.\)edge\*=mix\(1\.,smoothstep\(-2\.86,-1\.\d+,P\.x\),min\(dw\*4\.,1\.\)\)/,'the whip fades out toward its end, only under water');
+  const z=open.zoneLife.meshes.jelly;assert.equal(+room(built(z.material)),0,'flat faces with a normal each: any room is a crack');});
 
  ok('one program for each kind, as before: nothing new to prepare during play',()=>{
   const keys=['whale-shark','humpback','manta','reef-shark'].map(k=>{const a=K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey();assert.equal(a,K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey());return a;});assert.equal(new Set(keys).size,4);
