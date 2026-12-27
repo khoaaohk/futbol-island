@@ -79,14 +79,14 @@ import {registerIslandTeardown} from '@/lib/memUnload';
 import {HEARTBEAT_MS,markLeft,markPlaying,markVisible,noteLostPage,resumeUrl,takeResumeKind,markLoading,markStable,clearLoading,clearCrashMark,STABLE_MS,CRASH_CLEAR_MS,markSteppingUp,clearSteppingUp,STEPUP_SAFE_MS,takeDeath,firstThisSession,graphicsCrashLevel as crashLevel,stepUpPinned} from '@/lib/playSession';
 import {countStability,countStabilityOnce,countDeviceFamilyOnce} from '@/lib/analytics/stabilityEvents';
 import {writeRecord,clearRecord,sendCrash,sendPendingCrash,frameBucket,peopleBucket,screenClass,type CrashRecord} from '@/lib/crashRecord';import {BUILD_ID} from '@/lib/buildUpdate';import {currentDeviceFamily} from '@/lib/analytics/deviceFamily';
-import {freeGeometryCopies,freedAny as geometryFreedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks,isFreed,gpuReadbackOn,gpuVertexAccess} from '@/lib/graphics/geometryCopies';
+import {freeGeometryCopies,freedAny as geometryFreedAny,geometryFreeEnabled,geometryFreeStats,installUploadMarks,isFreed,gpuReadbackOn,gpuVertexAccess,freeUploadedAttribute} from '@/lib/graphics/geometryCopies';
 import {texturesReleasedAny} from '@/lib/graphics/releaseAfterUpload';
 /** A lost context cannot be restored once geometry copies are freed OR a texture source is released (releaseAfterUpload.ts): resume path. */
 const freedAny=()=>geometryFreedAny()||texturesReleasedAny()||canvasReleasedAny();
 import {isChunk,sharedBackdropReady} from '@/lib/graphics/fishingBackdrop';
 installUploadMarks();// before any upload (also called by lib/town/islandWarm.ts, which may upload first)
 import {bootMark} from '@/lib/boot/perfMarks';import {beacon,startAlivePlus} from '@/lib/loadBeacon';import {frameSettle,settleFlags,markInteractive,interactiveSince,lateRun,LATE_MS} from '@/lib/graphics/settle';
-import {takeWarmIsland,townGone,warmOneGoNeeded} from '@/lib/town/islandWarm';import {beforeOneGoBuild} from '@/lib/town/pocketBridges';import {dlMark} from '@/lib/town/dlArea';import {areaUploadMsTake,areaFrame,areaHoldTravel,areaHoldPoint,areaShoreHold,stopAreaResidency,areaFilling} from '@/lib/town/areaResidency';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn} from '@/lib/town/prebuiltIsland';
+import {takeWarmIsland,townGone,warmOneGoNeeded} from '@/lib/town/islandWarm';import {beforeOneGoBuild} from '@/lib/town/pocketBridges';import {dlMark} from '@/lib/town/dlArea';import {areaUploadMsTake,areaFrame,areaHoldTravel,areaHoldPoint,areaShoreHold,stopAreaResidency,areaFilling} from '@/lib/town/areaResidency';import {takePrebuiltShadows,prebuiltState,prebuiltWhy,prebuiltDone,prebuiltOn,onOwnRuns} from '@/lib/town/prebuiltIsland';
 import {createTownDisposers,disposeTownSceneResources} from '@/lib/town/townCleanup';
 import {placeEntryPrompt,placeUI,setUIHidden} from '@/lib/town/townDom';import {SAND,sandBoot} from '@/lib/town/sandLazy';/* sand castle game (Dec 21 2026, DARK lag_sand) */
 import {stepFocusMode,type FocusFrame} from '@/lib/town/frame/focusFrame';
@@ -819,7 +819,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>treeDebris.dispose());
     // Kicked props sway, rustle, jolt or ripple for <1 s with a soft cue (lib/graphics/propReactions.ts); idle = one check.
     // kick-react3: comic dressing props keep no CPU position copy; a hit reads its run back from the GPU (geometryCopies gpuVertexAccess)
-    yield;const propSpecs=[...world.propSpecs,...fields.propSpecs],propReactions=createPropReactions(propSpecs,{gpu:gpuReadbackOn()?{...gpuVertexAccess,freed:isFreed}:null});
+    yield;const propSpecs=[...world.propSpecs,...fields.propSpecs],propReactions=createPropReactions(propSpecs,{gpu:gpuReadbackOn()?{...gpuVertexAccess,freed:isFreed,drop:a=>freeUploadedAttribute(a as T.BufferAttribute,'prop-own')}:null});disposers.add(onOwnRuns(scene,propReactions.thin));/* PLAY (Dec 27 2026): only the kicked things' own corners stay in the page */
     // kick-react3 (audit 2): seats with a townsperson on them (pose bench / sit / lie) never slide out from under the sitter
     propReactions.occupy(NPC_DIALOGUES.filter(d=>d.pose==='bench'||d.pose==='sit'||d.pose==='lie'));
     disposers.add(()=>propReactions.dispose());
