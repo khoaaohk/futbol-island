@@ -21,6 +21,9 @@ export function climb(t:number,y0:number,y1:number,v0=0,up=0,all=0){const {speed
  v0=Math.max(0,Math.min(v*.9,v0));const a=LINE.push*(1-.6*Math.min(1,v0/2)),on=(v-v0)/a,s=y0+(v0+v)*on/2;if(t<on)return y0+v0*t+a*t*t/2;const top=.6,b=on+Math.max(0,top-s)/v;if(t<b)return s+(t-on)*v;const from=Math.max(top,s),T=Math.min(DIP.out-b,2.1*(y1-from)/v);return t<b+T?bend(t,b,b+T,from,y1,v,0):y1;}
 /** On the way up the lens trails a little. Its own place is well over you: it came to the ceiling first and stood there for .35 s until you were near enough (real film, Dec 27 2026). So with Up held it goes just as fast as it needs to be `LOW` when you are `DIP.soon` under the top (`me` m, rising at `rise` m/s), and you break through one after the other. Never over its own place, never down. */
 export const LOW=-1;
+/** Out of your own eyes: at the surface the swimmer levels off at a stroke (19 degrees in a quarter of a second) and the look went with them, 2.6 degrees in one picture, just as your head
+ *  came out (Dec 27 2026). On the way out it goes after them slowly, with the speed it had; the island's own look takes over meanwhile. */
+export function createTilt(){let x=0,v=0;return{/** Below: this is how you look now. */is(to:number,dt:number){if(dt>.004){v+=((to-x)/dt-v)*.5;x=to;}},/** On the way out. */after(to:number,dt:number){const e=Math.exp(-3*dt),d=x-to,t=(v+3*d)*dt;v=(v-3*t)*e;return x=to+(d+t)*e;}};}
 export function createTrail(){let on=false,y=0,v=0,was=0;return{get on(){return on;},drop(){on=false;},
  /** `own` = where the lens would be, `up` = Up is held and you are on your way. Gives where it is. */
  step(dt:number,own:number,me:number,rise:number,up:boolean){if(dt<=0)return on?y:own;const mine=(own-was)/dt;was=own;if(!on){if(!up)return own;on=true;y=own;v=Math.max(0,Math.min(3,mine));return own;}
