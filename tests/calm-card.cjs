@@ -31,6 +31,7 @@ ok('a picture that stands still (0.9 to 2 s, the swell\'s first use behind all f
  {const [ms,turns]=run([83,2067,60],10,{max:1400,to:2100});assert.equal(turns,10,'the driver has caught up in that picture');assert.ok(ms<=2150+8*60+4*60,ms+'');}
  {const [ms,turns]=run([60,60,2067,60],12,{max:1400,to:50});assert.equal(turns,12,'it had caught up before: that clock stands too');assert.ok(ms<=2187+9*60+4*60,ms+'');}
  {const [ms]=run([83,2067,60],1e9);const most=83+2067+C.SETTLE_MS+C.SETTLE_SEA_MS;assert.ok(ms<=most&&ms>=most-C.SETTLE_STILL_MS-83-60,'a sea that is never done: the usual time after it, not more: '+ms);}
+ {const [ms]=run([83,2067,60],1e9,{max:1400,to:9000});const most=83+2067+1400+C.SETTLE_SEA_MS;assert.ok(ms<=most&&ms>=most-C.SETTLE_STILL_MS-83-60,'and with a driver that is still behind after it, the long wait goes on: '+ms);}
  {const [ms]=run([83,2067,60],0);assert.equal(ms,83+2067,'no sea in the making: the limit is over, as before');}
  {const [ms]=run([C.SETTLE_STILL_MS],1e9);assert.ok(ms>=C.SETTLE_MS+C.SETTLE_SEA_MS&&ms<C.SETTLE_MS+C.SETTLE_SEA_MS+C.SETTLE_STILL_MS,'slow pictures count in full: '+ms);}
  assert.ok(C.SETTLE_STILL_MS<=200&&C.SETTLE_STILL_MS>=2*70,'a slow phone\'s usual picture is no standstill');});
