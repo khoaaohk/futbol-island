@@ -1,7 +1,7 @@
 import type * as T from 'three';
 import {createArcadeRoomSceneSliced,type ArcadeRoomScene} from '@/lib/arcade/arcadeRoomScene';
 import type {RoomInstance,RoomModule,RoomSlice} from './roomHost';
-import {roomLookSig} from './roomStale';
+import {roomLookSig} from './roomStale';import {conductor} from '../conductor';import {finishRoom} from './roomEnd';
 import {lagOn} from '@/lib/lagSwitches';import {fv3On} from '@/lib/graphics/firstVisit3';
 import {beacon} from '@/lib/loadBeacon';import {firstUse6Line} from './roomFirstUse6';import {lagLevel} from '@/lib/lagSwitches';
 const welcome6=()=>lagOn('welcomeprep')&&lagLevel('welcomeprep')!>'5';/* =6, y3 =7 */
@@ -27,11 +27,12 @@ export const arcadeRoomModule:RoomModule<ArcadeRoomCtx>={
     // The build in parts (the scene's `yield`s): the host's step() between them; each part is timed (longest = the slice budget check).
     const total=26;
     const built=await createArcadeRoomSceneSliced(renderer.domElement,{renderer},async()=>{slice.progress(.05+.6*Math.min(1,parts.length/total));await slice.step(true);/* one build part per idle slice (rooms-museum step(force)) */},()=>dead,
-     ms=>{parts.push(+ms.toFixed(1));buildMs+=ms;longest=Math.max(longest,ms);});
+     ms=>{parts.push(+ms.toFixed(1));buildMs+=ms;longest=Math.max(longest,ms);},finishRoom);
     if(!built)throw new Error('arcade build cancelled');
     scene=built;slice.progress(.7);await slice.step();
     // roomslice (DARK &lag_roomslice=1, lib/rooms/roomSlice.ts): the GPU warm in slices, one per calm frame; beacon `rs:` before room:ready
-    await scene.prepareGpu(lagOn('roomslice')||fv3On('room')/* fv3-pre2: fv3's room part after frame 0 = the roomslice path */?{step:roomSliceStep(()=>!!slice.urgent,()=>slice.step(true),roomSliceBusy/* roomtex: not while flying */),done:r=>{beacon(roomSliceBeacon(r));const wl=roomSliceWorst(r);if(wl)beacon(wl);},progs:roomSliceProgs(window.location.search),urgent:()=>!!slice.urgent,progress:f=>slice.progress(.7+.3*f)/* roomslice3: the door ring moves while slicing */,...(roomSliceFineOn(window.location.search)?{fine:(r:RfResult)=>{for(const l of roomSliceFineLines(r))beacon(l);}}/* phone-prep (DARK &rs_fine=1): count-sized slices, per-slice counts */:{})}:undefined,welcome6()?{urgent:()=>!!slice.urgent,done:r=>beacon(firstUse6Line(r))}/* welcome6 (DARK &lag_welcomeprep=6): lib/rooms/roomFirstUse6.ts */:undefined);slice.progress(1);await slice.step();
+    // calm-start (Dec 26 2026): on with the conductor (roomPieces.ts says why); the Arcade keeps its own ports: the comic look's target, the glass alone
+    await scene.prepareGpu(conductor.on||lagOn('roomslice')||fv3On('room')/* fv3-pre2: fv3's room part after frame 0 = the roomslice path */?{step:roomSliceStep(()=>!!slice.urgent,()=>slice.step(true),roomSliceBusy/* roomtex: not while flying */),done:r=>{beacon(roomSliceBeacon(r));const wl=roomSliceWorst(r);if(wl)beacon(wl);},progs:roomSliceProgs(window.location.search),urgent:()=>!!slice.urgent,progress:f=>slice.progress(.7+.3*f)/* roomslice3: the door ring moves while slicing */,...(roomSliceFineOn(window.location.search)?{fine:(r:RfResult)=>{for(const l of roomSliceFineLines(r))beacon(l);}}/* phone-prep (DARK &rs_fine=1): count-sized slices, per-slice counts */:{})}:undefined,welcome6()?{urgent:()=>!!slice.urgent,done:r=>beacon(firstUse6Line(r))}/* welcome6 (DARK &lag_welcomeprep=6): lib/rooms/roomFirstUse6.ts */:undefined);slice.progress(1);await slice.step();
    },
    enter(){scene?.activate();},
    render(){scene?.renderNow();},

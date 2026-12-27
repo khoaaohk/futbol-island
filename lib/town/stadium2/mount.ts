@@ -37,6 +37,7 @@ export {inS2Bowl} from './layout';/* CAM-P0f: the camera views' stadium zone (th
 import {setStadium2Mounted} from '../stadium2Lazy';
 import {setStadiumView,setStadiumPrepare} from '../stadium2Gate';
 import {STADIUM2} from '../westParkLayout';
+import {s2PlazaJointsFrom} from './landscape';import {PLAZA_JOINTS} from './plazaJoints';
 import {conductor} from '../../conductor';
 import {S2_STADIUM,S2_ARRIVAL} from '../stadium2Land';
 import {setLastSpotGuard,startPointNow} from '../lastSpot';
@@ -643,11 +644,11 @@ export function s2Slicer(steps:Generator<unknown,unknown,unknown>,now:()=>number
  *  work already spent and `since` ms since the first frame: the work left (S2_BUILD_EST_MS - done) spread over the frames left before
  *  S2_MOUNT_NOW_M with a x1.5 margin, never under S2_SLICE_MS nor over S2_COVER_SLICE_MS (jetpack dashes: 128 m/s); `urgent` = the plain idle pace (S2_SLICE_MS a frame
  *  from S2_DEFER_WAIT_MS) would not finish in time: start now. PURE (tests/stadium2-w2b.cjs). */
-/** `pace` (calm-start): what the idle pace really is: ms still to wait, ms a frame. */
+/** `pace` (calm-start): what the idle pace really is: ms still to wait, ms a frame (also the smallest slice then: a flight from the square has 400 pictures left, 8 ms in each of them was felt). */
 export function s2ApproachBudget(d:number,v:number,f:number,done:number,since:number,pace?:{wait:number;ms:number}):{budget:number;urgent:boolean}{
- const left=Math.max(0,S2_BUILD_EST_MS-done,pace?S2_BUILD_EST_MS*.25:0/* with the conductor: a phone slower than the estimate is still building when the estimate is used up: stay in a hurry */);if(!left||!(v>.5))return {budget:S2_SLICE_MS,urgent:false};
+ const left=Math.max(0,S2_BUILD_EST_MS-done,pace?Math.max(S2_BUILD_EST_MS*.25,done*.3):0/* with the conductor: a phone slower than the estimate is still building when the estimate is used up: stay in a hurry */);if(!left||!(v>.5))return {budget:S2_SLICE_MS,urgent:false};
  const tLeft=Math.max(0,(d-S2_MOUNT_NOW_M)/v*1000),frames=Math.max(1,tLeft/Math.max(f,1)),idle=pace?pace.wait+left/pace.ms*f:Math.max(0,S2_DEFER_WAIT_MS-since)+left/S2_SLICE_MS*f;
- return {budget:Math.min(S2_COVER_SLICE_MS,Math.max(S2_SLICE_MS,left/frames*1.5)),urgent:idle*1.5>tLeft};}
+ return {budget:Math.min(S2_COVER_SLICE_MS,Math.max(pace?.ms??S2_SLICE_MS,left/frames*1.5)),urgent:idle*1.5>tLeft};}
 /** calm-start (Dec 26 2026, lib/conductor.ts): the island's conductor hands out the slices: the build waits the first seconds after control, then takes small turns in calm pictures. On a phone the bowl was built from
  *  1.2 s after the first picture at 8 to 24 ms a frame: every frame of the first five seconds was 50 ms. What is needed now still comes at once: the map's ask, a sleeping island, a flight that would arrive first. */
 export type S2Turns={/** ms of the first quiet seconds still to go */hold:()=>number;turn:(name:string,o:{rank:number;now:()=>number})=>Promise<number>};
@@ -720,7 +721,7 @@ export function s2World(town:T.Object3D,paint0:T.Material|undefined|{values:()=>
   if(deferredNow&&!why)why=drv.why();const mb=()=>beacon('s2:mounted '+m.stats.draws+' draws'+(why?' late '+why+' '+st().slices+' '+Math.round(st().longest)+'ms':''));
   if(deferredNow)setTimeout(mb,0);else mb();/* w2b: deferred = after this (last) slice ends, so its count and longest slice include it *//* w2b: why = idle | cover | map | ask | approach | near | dispose */};
  const deferred=s2DeferWanted(startPointNow(),typeof location!=='undefined'?location.search:'',typeof window!=='undefined'&&typeof setTimeout==='function');
- const turns=conductor.on?conductor:null,run=s2Slicer(heavy()),st=run.stats,drv=s2SliceDriver(run,S2_BROWSER_CLOCK,turns);/* w2b: the slice driver (frame + timer; S2_COVER_SLICE_MS doc) */
+ s2PlazaJointsFrom(PLAZA_JOINTS);const turns=conductor.on?conductor:null,run=s2Slicer(heavy()),st=run.stats,drv=s2SliceDriver(run,S2_BROWSER_CLOCK,turns);/* w2b: the slice driver (frame + timer; S2_COVER_SLICE_MS doc) */
  const finish=(w:string)=>{if(run.done)return;why=w;run.finish();};
  /* O5: the concourse (its sign atlas + meshes) let go far away and made again on the way back (a task after the frame); its warm re-armed */
  /* w2b: the make on the way back is sliced too (it was one ~20 ms Node / ~50 ms phone task at 230 m): mountConcourse__steps, S2_SLICE_MS a

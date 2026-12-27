@@ -85,7 +85,7 @@ export function installRtWatch(renderer:T.WebGLRenderer):()=>void{
 }
 /** Every frame for this many frames after frame 0 gets its own line; renderer.render calls are named in the first PASS_FRAMES. */
 export const PLAY_EVERY_FRAMES=90,PASS_FRAMES=2;
-export function startPlayBeacons(renderer:T.WebGLRenderer,scene:T.Object3D,isFreed:(a:unknown)=>boolean):()=>void{
+export function startPlayBeacons(renderer:T.WebGLRenderer,scene:T.Object3D,isFreed:(a:unknown)=>boolean,/** how many of the first pictures count the memory in one walk; calm-start: none (5 to 7 ms each on a slow phone, in the ten pictures after control): their lines say cpu0 */whole=10):()=>void{
  let stop=false,frame=0,up=0,lastBeacon=0,raf=0,lastSent=0,lastKey='';const restore:(()=>void)[]=[];
  try{
   const gl=renderer.getContext() as Gl;
@@ -104,9 +104,9 @@ export function startPlayBeacons(renderer:T.WebGLRenderer,scene:T.Object3D,isFre
  /** The same count, a few things a picture: the whole walk is 10 ms on a Mac and 50 or more on a phone, and it came twice a second for the first half minute (a hitch you feel, on the island and under water). */
  let walk:{todo:T.Object3D[];seen:Set<object>;b:number}|null=null,rest=0;
  const stroll=(n:number)=>{if(!walk&&rest-->0)return;/* asked for twice a second at most: no second round at once */const w=walk??={todo:[scene],seen:new Set(),b:0};while(n-->0){const o=w.todo.pop();if(!o){cpuLast=w.b;walk=null;rest=20;return;}for(const c of o.children)w.todo.push(c);const g=(o as T.Mesh).geometry as T.BufferGeometry|undefined;if(g?.isBufferGeometry)w.b+=weigh(g,w.seen);}};
- let prevT=performance.now(),cpuLast=0;// cpu: whole for the first 10 frames, then as the stroll finds it
- const tick=()=>{if(stop)return;frame++;const now=performance.now(),ms=now-prevT;prevT=now;if(frame>10)try{stroll(140);}catch{walk=null;}
-  if(frame<=PLAY_EVERY_FRAMES){try{const rt=renderTargetStats();beacon(`f${frame} ${Math.round(ms)} up${(up/1048576).toFixed(1)} l${renderer.info.programs?.length??0} t${renderer.info.memory.textures} rt${rt.n}/${Math.round(rt.bytes/1048576)} cpu${Math.round((cpuLast=frame<=10?cpu():cpuLast)/1048576)}`);}catch{}lastBeacon=now;}
+ let prevT=performance.now(),cpuLast=0;// cpu: whole for the first `whole` frames, then as the stroll finds it
+ const tick=()=>{if(stop)return;frame++;const now=performance.now(),ms=now-prevT;prevT=now;if(frame>whole)try{stroll(140);}catch{walk=null;}
+  if(frame<=PLAY_EVERY_FRAMES){try{const rt=renderTargetStats();beacon(`f${frame} ${Math.round(ms)} up${(up/1048576).toFixed(1)} l${renderer.info.programs?.length??0} t${renderer.info.memory.textures} rt${rt.n}/${Math.round(rt.bytes/1048576)} cpu${Math.round((cpuLast=frame<=whole?cpu():cpuLast)/1048576)}`);}catch{}lastBeacon=now;}
   else if(frame<=180?frame%10===0:now-lastBeacon>=500){lastBeacon=now;try{const c=cpuLast,key=`${Math.round(up/1048576)} ${renderer.info.programs?.length??0} ${renderer.info.memory.textures} ${Math.round(c/1048576)}`;
    if(key!==lastKey||now-lastSent>=3000){lastKey=key;lastSent=now;beacon(playLabel(frame,up,renderer.info.programs?.length??0,renderer.info.memory.textures,c));}}catch{}}// unchanged readings: one per 3 s (keeps the record's cap for named steps)
   if(now-t0>31_000){end();return;}raf=requestAnimationFrame(tick);};

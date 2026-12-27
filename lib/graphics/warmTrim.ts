@@ -56,7 +56,10 @@ export function wtPath(o:T.Object3D):string{const out:string[]=[];for(let x:T.Ob
  * every other name of the tour's first minute was in the list, stands in the scene with a place (`near`), or is linked with the sea (seaSurf.ts).
  * Matched against `<name> <path>` (wtName + ' ' + wtPath, depth twins by their caster's). Everything in neither list is class c.
  */
-export const WT_A_SRC='^(?:D:)?(?:\\?|bean-|comic-fx-(?:ride-trail|stroke|match-ring|crater-|boundary|ball-ghost|ball-ring|ball-energy|ride-change|sonic|dust|landing-pool|sparkle)|comic-highlight-|half-time-cafe-signs|train-catenary|decals-main-island|surrounding-ocean|island-grounding|vending-machine|manhole-|teaching-ground-markings|remote-force-fields|train-crossing|beach-finds|island-shore-water|train-a|train-glass|train-wraps|train-night-glow|job-offer-ring|join-compass|ride-splash|swim-seabed|dive-buoys|dive-shoal-decal|dive-tells|ocean-hole|gashapon-glass|pickup-glint|shirt-number|reef-(?:bed|coral) clear-window|clear-window-fish-life)';
+export const WT_A_SRC='^(?:D:)?(?:\\?|bean-|comic-fx-(?:ride-trail|stroke|match-ring|crater-|boundary|ball-ghost|ball-ring|ball-energy|ride-change|sonic|dust|landing-pool|sparkle)|player-foot-ring|comic-highlight-|half-time-cafe-signs|train-catenary|decals-main-island|surrounding-ocean|island-grounding|vending-machine|manhole-|teaching-ground-markings|remote-force-fields|train-crossing|beach-finds|island-shore-water|train-a|train-glass|train-wraps|train-night-glow|job-offer-ring|join-compass|ride-splash|swim-seabed|dive-buoys|dive-shoal-decal|dive-tells|ocean-hole|gashapon-glass|pickup-glint|shirt-number|reef-(?:bed|coral) clear-window|clear-window-fish-life)';
+/** calm-start (Dec 26 2026): linked early on the title, yet in no picture of the first seconds (measured with who / cost in _recovery-nov20/calm: a sixth of all compiling before control, a second of loading card on a phone with an
+ *  empty shader cache). They come last on the title, and in play by the lists here when the player did not wait for it. Seen in Town's own scene at the start (a worn jersey, a spawn beside the ferry) = part of the picture. */
+export const WT_LATER=/(?:^|[ /:])(?:beach-sparkles|match-fx-rings|ball-trail-ribbon|player-foot-ring|player-jersey|player-shirt-number|flight-trails|remote-force-fields|teaching-ground-markings|manhole-glints|parking-garage-floor|matchday-ferry|ferry-lock|stadium-roof|stadium-pitch-logo|character-selection-glow|selection-orbit|train-(?!catenary|tunnel))/;
 export type WtTrigger='near'|'swim'|'train'|'ride';
 /** Class b by MODE (pooled hidden objects with no place): [name rule, trigger]. A visible object with a place is class b by 'near'
  *  (its own position; near the spawn camera = issued as today). A hidden object in neither list is class c. */
@@ -79,6 +82,8 @@ export function wtResetForTest(){lists=null;trimCached=undefined;}
 export function wtRule(key:string):'a'|WtTrigger|null{
  const L=wtLists();if(L.a.test(key))return 'a';for(const [r,t] of L.b)if(r.test(key))return t;return null;
 }
+/** calm-start: an object of a kind that no early picture shows (the card does not wait for its program). */
+export const wtLater=(o:T.Object3D)=>WT_LATER.test(wtName(o)+' '+wtPath(o));
 /** World centre + radius of an object (bounding sphere; once per parked item). null = no place (a pool parked at the origin, hidden). */
 export function wtPlace(o:T.Object3D):{x:number;y:number;z:number;r:number}|null{
  try{

@@ -41,3 +41,6 @@ export function nearSpawnFirst(o:T.Object3D,at:{x:number;z:number}=l2Start()):bo
 }
 /** load2 c: the frame-0 prime's slices (Town): the scene's top-level children in this many groups, one group per frame behind the card. */
 export const L2_PRIME_SLICES=3;
+/** calm-start (Dec 26 2026): groups of the scene that stand there visible when Town is built and that its first step puts away (or that hold nobody yet). Those pictures behind the card drew them, and the card waited for
+ *  their five programs (half a second in the model of a phone with an empty shader cache). None of them holds a light. */
+export const L2_NOT_YET=/^(live-rooftop-knockout|lesson-cues|open-sea-rays|remote-avatars)$/;

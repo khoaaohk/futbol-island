@@ -1,4 +1,4 @@
-import {noBlockSoft} from '../graphics/noBlockPrograms';import * as T from 'three';
+import {noBlockSoft} from '../graphics/noBlockPrograms';import * as T from 'three';import type {RoomPieces} from '../rooms/roomPieces';
 import {warmCompileAsync} from '@/lib/graphics/warmQueue';import {keepRoomPrograms} from '@/lib/graphics/roomKeep';import {lagOn} from '@/lib/lagSwitches';
 import {wearBackpack} from '@/lib/graphics/backpack';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -516,14 +516,15 @@ function* museumSceneBody(track:{look:{dispose():void}|null},canvas:HTMLCanvasEl
   setCallbacks(next:typeof callbacks){callbacks=next;if(firstFrameSent&&!covered&&!disposed)next.onFirstFrame?.();},
   /** Compile every program and upload every texture / buffer on the island renderer without touching the canvas: compileAsync with
    *  the room's render state (parallel link where the GPU has it), then one draw into an offscreen target flagged like the look's. */
-  async prepareGpu(){if(!hosted||disposed)return;renderer.getSize(sizeTmp);const w=Math.max(1,sizeTmp.x*.25|0),h=Math.max(1,sizeTmp.y*.25|0);
+  async prepareGpu(/** calm-start (lib/rooms/roomPieces.ts): the warm draw below in pieces first */pieces?:RoomPieces){if(!hosted||disposed)return;renderer.getSize(sizeTmp);const w=Math.max(1,sizeTmp.x*.25|0),h=Math.max(1,sizeTmp.y*.25|0);
    resize();cameraX=camX();cameraZ=camZ();placeCamera();applyRoomState();let warm:T.WebGLRenderTarget|null=null,pending:Promise<unknown>|null=null;
    try{if(!roomLook){warm=new T.WebGLRenderTarget(w,h,{depthBuffer:true,colorSpace:T.SRGBColorSpace});(warm as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;}
     const prev=renderer.getRenderTarget();if(warm)renderer.setRenderTarget(warm);
     try{pending=keepRoomPrograms(renderer,()=>lagOn('warm')?warmCompileAsync(renderer,scene,camera,{target:warm??prev,enter:applyRoomState,exit:restoreIslandState,tag:'museum'})/* lag_warm: one program per island frame, pinned (lib/graphics/warmQueue.ts) */:typeof renderer.compileAsync==='function'?renderer.compileAsync(scene,camera):(renderer.compile(scene,camera),null))/* lag_roomkeep: the room's programs stay linked after a release (lib/graphics/roomKeep.ts) */;}finally{renderer.setRenderTarget(prev);}}
    finally{restoreIslandState();}
    if(pending)await pending.catch(()=>{});if(disposed){warm?.dispose();return;}
-   applyRoomState();try{keepRoomPrograms(renderer,()=>{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{noBlockSoft(renderer,()=>renderer.render(scene,camera));/* noblock2: a pending program is skipped, never waited for */}finally{renderer.setRenderTarget(prev);}}});}finally{restoreIslandState();warm?.dispose();}},
+   const draw=()=>{applyRoomState();try{keepRoomPrograms(renderer,()=>{if(roomLook)roomLook.warm(scene,camera,w,h);else{const prev=renderer.getRenderTarget();renderer.setRenderTarget(warm);try{noBlockSoft(renderer,()=>renderer.render(scene,camera));/* noblock2: a pending program is skipped, never waited for */}finally{renderer.setRenderTarget(prev);}}});}finally{restoreIslandState();}};
+   try{if(pieces)await pieces(scene,renderer,()=>{if(!disposed)draw();});if(!disposed)draw();}finally{warm?.dispose();}},
   /** The room becomes the page's view: its render state, listeners and loop; a fresh arrival at the door. */
   activate(){if(!hosted||disposed)return;applyRoomState();listen(true);arrive();covered=false;wake();},
   /** Back to the island: loop and listeners stop, the island's render state comes back; the scene stays built for the next visit. */

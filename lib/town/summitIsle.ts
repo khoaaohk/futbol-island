@@ -207,11 +207,15 @@ export const SUMMIT_SHORE:IslePoint[]=Array.from({length:BEARINGS/2},(_,k)=>{con
 export const SUMMIT_LAWN:IslePoint[]=Array.from({length:180},(_,k)=>beachPoint(k/180*Math.PI*2,1));
 /** The terrace's edge, for the maps. */
 export const SUMMIT_TERRACE:IslePoint[]=Array.from({length:96},(_,k)=>{const a=k/96*Math.PI*2,r=summitEdgeRadius(a);return {x:TERRACE.x+Math.cos(a)*r,z:TERRACE.z+Math.sin(a)*r};});
-/** A contour line at `height` m round the peak, for the maps (outermost crossing on each bearing, so spurs bulge and gullies dip). */
-export function summitContour(height:number,count=144):IslePoint[]{
- return Array.from({length:count},(_,k)=>{const a=k/count*Math.PI*2,rc=peakCoastRadius(a);let r=0;
-  for(let rr=rc;rr>0;rr-=1){const x=SUMMIT_PEAK.x+Math.cos(a)*rr,z=SUMMIT_PEAK.z+Math.sin(a)*rr;if(summitGround(x,z)>=height){r=rr;break;}}
-  return {x:SUMMIT_PEAK.x+Math.cos(a)*r,z:SUMMIT_PEAK.z+Math.sin(a)*r};});
+/** The contour lines at `heights` m round the peak (rising), for the maps (outermost crossing on each bearing, so spurs bulge and gullies dip). calm-start (Dec 26 2026): all of them in ONE walk up each
+ *  bearing; it was one walk per line, 0.14 s in the map's first drawing behind the loading card on a slowed Mac. The same points (tests/load-sums.cjs). */
+export function summitContours(heights:readonly number[],count=144):IslePoint[][]{
+ const out:IslePoint[][]=heights.map(()=>[]);
+ for(let k=0;k<count;k++){const a=k/count*Math.PI*2,c=Math.cos(a),s=Math.sin(a);let h=0;
+  const at=(r:number)=>out[h++].push({x:SUMMIT_PEAK.x+c*r,z:SUMMIT_PEAK.z+s*r});
+  for(let rr=peakCoastRadius(a);rr>0&&h<heights.length;rr-=1){const g=summitGround(SUMMIT_PEAK.x+c*rr,SUMMIT_PEAK.z+s*rr);while(h<heights.length&&g>=heights[h])at(rr);}
+  while(h<heights.length)at(0);}
+ return out;
 }
 const shoreBox=box(SUMMIT_SHORE);
 export const distanceToSummitShore=(x:number,z:number)=>{let best=Infinity;const P=SUMMIT_SHORE;for(let i=0;i<P.length;i++)best=Math.min(best,segmentDistance(x,z,P[i],P[(i+1)%P.length]));return best;};

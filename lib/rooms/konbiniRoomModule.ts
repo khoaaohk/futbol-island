@@ -2,7 +2,7 @@ import type * as T from 'three';
 import {buildKonbiniScene,type KonbiniScene} from '@/lib/konbini/konbiniScene';
 import type {KonbiniDoor} from '@/lib/konbini/konbiniDoors';
 import type {RoomInstance,RoomModule,RoomSlice} from './roomHost';
-import {roomLookSig} from './roomStale';
+import {roomLookSig} from './roomStale';import {roomPieces} from './roomPieces';
 /**
  * Rooms R2: the Konbini as an in-page room module (lib/rooms/roomHost.ts). The SAME scene code as the /konbini page
  * (lib/konbini/konbiniScene.ts createKonbiniScene), given the island's renderer: it draws into the island canvas, builds once per
@@ -28,7 +28,7 @@ export const konbiniRoomModule:RoomModule<KonbiniRoomCtx>={
      slice.progress(.1+Math.min(.4,i*.02));
      try{await slice.step(true);}catch(e){try{it.return(undefined as never);}catch{/* half-built: nothing on the GPU yet */}throw e;}}
     slice.progress(.55);await slice.step();
-    await scene.prepareGpu();slice.progress(1);await slice.step();
+    await scene.prepareGpu(roomPieces(slice));slice.progress(1);await slice.step();
    },
    enter(){scene?.activate();},
    render(){scene?.renderNow();},

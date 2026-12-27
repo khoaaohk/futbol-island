@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three';import type {RoomPieces} from '../roomPieces';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {noBlockSoft} from '@/lib/graphics/noBlockPrograms';
 import {warmCompileAsync} from '@/lib/graphics/warmQueue';
@@ -287,7 +287,7 @@ export function* shopRoomBody(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,
   get state(){return {x,z,yaw,near:nearKey||null,leaving,covered,sleeping:frame===0,frames,draws,poses,counts:counts(),render:{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles}};},
   threeScene:scene,counts,
   /** Programs + uploads on the island renderer without touching the canvas: the Kit Shop room's prepareGpu, step for step. */
-  async prepareGpu(step?:()=>Promise<void>){if(disposed)return;renderer.getSize(sizeTmp);const w=Math.max(1,sizeTmp.x*.25|0),h=Math.max(1,sizeTmp.y*.25|0);
+  async prepareGpu(step?:()=>Promise<void>,/** calm-start (lib/rooms/roomPieces.ts): the warm draw below in pieces first */pieces?:RoomPieces){if(disposed)return;renderer.getSize(sizeTmp);const w=Math.max(1,sizeTmp.x*.25|0),h=Math.max(1,sizeTmp.y*.25|0);
    resize();placeCamera();renderer.initTexture(atlasTex);/* the 512 px atlas: one upload, its own slice */if(step)await step();if(disposed)return;
    const warm=new T.WebGLRenderTarget(w,h,{depthBuffer:true,colorSpace:T.SRGBColorSpace});warm.texture.internalFormat='RGBA8';(warm as unknown as {isXRRenderTarget:boolean}).isXRRenderTarget=true;
    let pending:Promise<unknown>|null=null;const shell=new T.Scene();
@@ -295,7 +295,8 @@ export function* shopRoomBody(canvas:HTMLCanvasElement,renderer:T.WebGLRenderer,
    if(lagOn('warm'))pending=warmCompileAsync(renderer,scene,camera,{target:warm,enter:applyRoomState,exit:restoreIslandState,tag:'s2shop'});
    else{applyRoomState();const prev=renderer.getRenderTarget();try{renderer.setRenderTarget(warm);keepRoomPrograms(renderer,()=>noBlockSoft(renderer,()=>renderer.render(shell,camera)));}finally{renderer.setRenderTarget(prev);restoreIslandState();}}
    if(pending)await (pending as Promise<unknown>).catch(()=>{});if(disposed){warm.dispose();return;}if(step)await step();if(disposed){warm.dispose();return;}
-   applyRoomState();const prev2=renderer.getRenderTarget();try{renderer.setRenderTarget(warm);keepRoomPrograms(renderer,()=>noBlockSoft(renderer,()=>renderer.render(scene,camera)));}finally{renderer.setRenderTarget(prev2);restoreIslandState();warm.dispose();}},
+   const draw=()=>{applyRoomState();const prev2=renderer.getRenderTarget();try{renderer.setRenderTarget(warm);keepRoomPrograms(renderer,()=>noBlockSoft(renderer,()=>renderer.render(scene,camera)));}finally{renderer.setRenderTarget(prev2);restoreIslandState();}};
+   try{if(pieces)await pieces(scene,renderer,()=>{if(!disposed)draw();});if(!disposed)draw();}finally{warm.dispose();}},
   activate(){if(disposed)return;applyRoomState();listen(true);covered=false;arriveVisit();wake();},
   deactivate(){covered=true;cancelAnimationFrame(frame);frame=0;keys.clear();stick.x=stick.z=0;listen(false);restoreIslandState();},
   renderNow(){if(!disposed){draw();draws++;}},

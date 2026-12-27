@@ -13,11 +13,13 @@ export const PREPARE_M=35,RELEASE_M=80;
 /** calm-start (Dec 26 2026): is a room needed now, so also in the first seconds after control? The player is at its door, or walks to it and is there in a moment. `d` metres to the door, `closing` metres a second. */
 export const ROOM_NOW_M=14,ROOM_LEAD_S=4,ROOM_NOW_MS=12;
 export const roomNow=(d:number,closing:number)=>d<ROOM_NOW_M||closing>1&&d/closing<ROOM_LEAD_S;
-export function proximityPick<D extends string>(x:number,z:number,held:D|null,doors:Record<D,{x:number;front:number}>):{want:D|null;release:boolean}{
+/** calm-start: up in the air and faster than this (m/s) the player flies past a door: no room is begun for it (it was, and broken off three seconds later). Slower, or down on the ground: as always. */
+export const ROOM_PASS_MS=10;
+export function proximityPick<D extends string>(x:number,z:number,held:D|null,doors:Record<D,{x:number;front:number}>,passing=false):{want:D|null;release:boolean}{
  let best:D|null=null,bd=Infinity;
  for(const d of Object.keys(doors) as D[]){const p=doors[d],dist=Math.hypot(x-p.x,z-p.front);if(dist<bd){bd=dist;best=d;}}
  const heldDist=held?Math.hypot(x-doors[held].x,z-doors[held].front):Infinity;
- if(best&&bd<=PREPARE_M&&best!==held)return {want:best,release:held!==null};
+ if(!passing&&best&&bd<=PREPARE_M&&best!==held)return {want:best,release:held!==null};
  if(held&&heldDist>RELEASE_M)return {want:null,release:true};
  return {want:held,release:false};
 }

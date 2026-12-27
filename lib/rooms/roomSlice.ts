@@ -49,6 +49,7 @@ export type RsPorts<O extends RsObj,X>={
  /** roomslice3: when that program's link was issued (now() clock; undefined = before the slices) */born?(p:unknown):number|undefined;
  /** roomslice3: the door was tapped (shorter ready cap) */urgent?():boolean;
  /** roomslice3: 0..1 for the door ring */progress?(f:number):void;
+ /** calm-start: said before each wait: the piece that comes next draws something for the first time (it waits for the driver, lib/graphics/driverQueue.ts) */draws?(next:boolean):void;
  /** roomslice3: an object's short name (material name) for the worst-frame line */label?(o:O):string;
 };
 /** roomtex: one strip of a split texture (`px` = pixels uploaded by it) */
@@ -86,7 +87,7 @@ export async function runRoomSlices<O extends RsObj,X>(p:RsPorts<O,X>,step:()=>P
  const t0=p.now(),PP=p.progsPerSlice??RS_PROGS_PER_SLICE;let steps=0,max=0,s0=p.now(),kind:RsKind='p',after=-1,afterKind:RsKind|undefined,waits=0,readMax=0,capped=0,label='',afterLabel='';
  const km:Partial<Record<RsKind,number>>={};
  const end=()=>{const d=p.now()-s0;if(d>max)max=d;if(d>(km[kind]??-1))km[kind]=d;};
- const next=async()=>{end();steps++;const k=kind,l=label;label='';const f=await step();if(typeof f==='number'&&f>after){after=f;afterKind=k;afterLabel=l;}s0=p.now();};
+ const next=async(draw=false)=>{end();steps++;const k=kind,l=label;label='';p.draws?.(draw);const f=await step();p.draws?.(false);if(typeof f==='number'&&f>after){after=f;afterKind=k;afterLabel=l;}s0=p.now();};
  const lab=(o:O)=>{if(!p.label)return;let x='';try{x=p.label(o);}catch{x='';}if(x&&!label.split(',').includes(x))label=label?label+','+x:x;};
  // progress (door ring): programs 0-.3, textures .3-.6, draws .6-1 (never backwards)
  let shown=0;const prog=(f:number)=>{if(f<=shown)return;shown=f;try{p.progress?.(Math.min(1,f));}catch{/* the ring is cosmetic */}};
@@ -102,7 +103,7 @@ export async function runRoomSlices<O extends RsObj,X>(p:RsPorts<O,X>,step:()=>P
  // 2. the objects by program, one draw per slice; roomslice3: never before the slice's programs report complete (capped)
  const groups=p.groups,slices=planDrawSlices(groups,PP,p.alone),all=groups.flat();/* read after step 0: grouped by the programs it made */
  let di=0;const known=new Set<unknown>(),lastRead=new Map<unknown,number>();let backoffUntil=-1e9;
- for(const s of slices){if(n>0)await next();n++;kind='d';
+ for(const s of slices){if(n>0)await next(true);n++;kind='d';
   if(p.prog&&p.ready){const need:unknown[]=[];for(const o of s){let k:unknown=null;try{k=p.prog(o);}catch{k=null;}if(k!=null&&!known.has(k)&&!need.includes(k)){need.push(k);lab(o);}}
    const w0=p.now();
    let fr=p.now(),slow=false;/* this frame's reads: more than one only while each was fast */
@@ -117,11 +118,11 @@ export async function runRoomSlices<O extends RsObj,X>(p:RsPorts<O,X>,step:()=>P
     if(!need.length)break;
     let urgent=false;try{urgent=!!p.urgent?.();}catch{urgent=false;}
     if(p.now()-w0>=(urgent?RS_READY_URGENT_MS:RS_READY_WAIT_MS)){capped++;break;/* never invisible forever: drawn (the warm draw's own soft gate may still skip it) */}
-    kind='w';const l0=label;waits++;await next();label=l0;kind='d';fr=p.now();slow=false;}
+    kind='w';const l0=label;waits++;await next(true);label=l0;kind='d';fr=p.now();slow=false;}
    for(const k of need)known.add(k);}
   if(!label&&s.length)lab(s[0]);
   const on=new Set<O>(s);try{for(const o of all)o.visible=on.has(o);p.draw();}finally{for(const o of all)o.visible=true;}prog(.6+.4*++di/slices.length);}
- if(n>0)await next();// 3. the caller's whole-room warm draw gets a frame of its own too
+ if(n>0)await next(true);// 3. the caller's whole-room warm draw gets a frame of its own too
  end();
  return {steps,ms:p.now()-t0,max,textures:p.textures.length,programs:groups.filter(g=>g.length).length,compiled,upx,strips,kind:km,...(afterKind?{after,afterKind,afterLabel}:{}),waits,readMax,capped};
 }

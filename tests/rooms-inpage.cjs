@@ -40,7 +40,7 @@ const R=require('../lib/rooms/rooms.ts');
  assert.match(town,/\{konbiniDoor&&!konbiniInpage&&<KonbiniDoorSlide mode="enter"\/>\}/,'switch off: the island door slide as before');
  assert.match(town,/\{\(konbiniInpage\|\|museumInpage\|\|shopInpage\|\|arcadeInpage\)&&ready&&!failed&&<RoomLayer /,'the ONE RoomLayer only exists with the switch on');
  assert.match(town,/if\(konbiniInpage\|\|museumInpage\|\|shopInpage\|\|arcadeInpage\)\{roomBridge\.current=/,'the renderer bridge only with the switch on');
- assert.match(town,/roomNear\.current\?\.\(location\.x,location\.z\)/,'proximity is a no-op call while nothing listens (switch off: nearRef stays null)');
+ assert.match(town,/roomNear\.current\?\.\(location\.x,location\.z,rideRef\.current==='jetpack'&&flight\.height>4\)/,'proximity is a no-op call while nothing listens (switch off: nearRef stays null)');
  assert.match(town,/onFallback=\{door=>\{saveKonbiniDeparture\(door,rideRef\.current\);[^}]*window\.location\.assign\(withComicQuery\(konbiniUrl\(door\)\)\)/,'fallback = the same page navigation');
  // the island's keys stay off while inside (konbiniDoor stays set until Back finishes)
  assert.match(town,/settingsRef\.current=[^;]*\|\|!!konbiniDoor\|\|/,'island hotkeys blocked while a Konbini door is open');

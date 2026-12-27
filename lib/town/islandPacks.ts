@@ -639,8 +639,8 @@ export const PB_ALL_BYTES_X=2.05;/* rc-lag2: re-measured on this bake (comic-c80
 /** P6: a throughput MEASURED by the title prefetch (real requests: overhead included) affords this much more than a pure estimate. */
 export const PB_ALL_METER_X=1.4;
 /** Chrome's Network Information answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps
- *  (Chrome adds noise), rtt 100, '4g'): it says nothing about the line, so the title prefetch measures instead. */
-export const noSampleEstimate=(c:ConnInfo|null|undefined)=>!!c&&c.effectiveType==='4g'&&c.rtt===100&&typeof c.downlink==='number'&&c.downlink>=1&&c.downlink<=2.5;
+ *  (Chrome adds noise), rtt 100, '4g'; in 1 start of 4 1.75 Mbps, rtt 150): it says nothing about the line, so the title prefetch measures instead. */
+export const noSampleEstimate=(c:ConnInfo|null|undefined)=>!!c&&c.effectiveType==='4g'&&typeof c.downlink==='number'&&(c.rtt===100?c.downlink>=1&&c.downlink<=2.5:c.rtt===150&&c.downlink>=1.7&&c.downlink<=1.8);
 export const pbAllAffordMs=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
 export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean;all?:boolean;cpu?:number|null}):{packs:boolean;reason:string;sure:boolean}{
  const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??(i.all?pbAllAffordMs(i.cpu):i.area?PB_AREA_AFFORD_MS:PB_AFFORD_MS),c=i.conn??null;

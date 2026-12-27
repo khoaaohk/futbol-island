@@ -14,7 +14,7 @@ function tsLoad(file,stubs={}){const code=ts.transpileModule(fs.readFileSync(pat
 let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;console.log('FAIL '+n+'\n  '+(e&&e.stack||e));}};
 const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
 const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'./firstVisit3':tsLoad('lib/graphics/firstVisit3.ts',{'../lagSwitches':L}),'../loadBeacon':{beacon(){}},'../lagSwitches':L});
-function fake(parallel=true,near=false,withGl=false,/** as the browsers: a program that was never linked is "complete" */liar=false){
+function fake(parallel=true,near=false,withGl=false,/** as the browsers: a program that was never linked is "complete" */liar=false,/** &lag_essready=2, the default */ess2=false,/** calm-start: first draws one at a time */paced=false){
  let clock=0,idN=0;const programs=[],props=new WeakMap(),draws=[],firstUses=[],beacons=[];
  const r={info:{programs,render:{frame:0}},extensions:{has:()=>parallel},debug:{checkShaderErrors:true},rt:null,getRenderTarget:()=>r.rt,
   properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},lightsKey:'day',polls:0,draws,firstUses,beacons,programs,
@@ -29,7 +29,7 @@ function fake(parallel=true,near=false,withGl=false,/** as the browsers: a progr
    const p=mp.currentProgram;p.getUniforms();p.getAttributes();draws.push({obj:obj.name,key:p.cacheKey});},
   render(list,cam,scene){r.info.render.frame++;for(const o of list)r.renderBufferDirect(cam,scene===undefined?r.scene:scene,o.geometry,o.material,o,null);}};
  r.scene=new T.Scene();r.cam=new T.PerspectiveCamera(50,1,.1,1000);r.cam.updateMatrixWorld();
- r.nb=NB.installNoBlock(r,{now:r.now,beacon:s=>beacons.push(s),parallel,production:false,on:true,near});
+ r.nb=NB.installNoBlock(r,{now:r.now,beacon:s=>beacons.push(s),parallel,production:false,on:true,near,paced,...(ess2?{ess:true,ess2:true}:{})});
  r.frame=(list,cam,scene)=>{r.nb.begin();try{r.render(list,cam||r.cam,scene);}finally{r.nb.end();}};
  return r;}
 const far=(name,mat)=>{const m=new T.Mesh(new T.BoxGeometry(1,1,1),mat||new T.MeshStandardMaterial({name}));m.name=name;m.position.set(0,0,-200);m.updateMatrixWorld();return m;};
@@ -154,4 +154,42 @@ ok('wiring pins: Town frame begin/try/finally end around renderer.render; Town +
  const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),warm=fs.readFileSync(path.join(base,'lib/town/islandWarm.ts'),'utf8'),fps=fs.readFileSync(path.join(base,'lib/perf/fpsReadout.ts'),'utf8'),ls=fs.readFileSync(path.join(base,'lib/lagSwitches.ts'),'utf8');
  assert.ok(town.includes('noBlockBegin(renderer);try{renderer.render(scene,camera);}finally{noBlockEnd(renderer);}'));assert.ok(town.includes('installNoBlock(renderer);'));
  assert.match(warm,/installNoBlock\(r\);[^\n]*\n bindCanvasRelease\(r\)/);assert.ok(fps.includes('noBlockStats()'));assert.ok(ls.includes("'noblock'")&&ls.includes('lag_noblock=1'));});
+ok('calm-start (Dec 26 2026): behind the card (essready 2) a sheet of the sea\'s decor whose sphere holds the camera (the mantas\' shadows: 0.27 to 1.05 s of card) is skipped and does not hold the card; the sea, the ground and the player still wait; in play it comes with its program',()=>{
+ const wide=n=>{const m=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({name:n}),2);m.name=n;m.boundingSphere=new T.Sphere(new T.Vector3(),500);m.frustumCulled=true;m.updateMatrixWorld();return m;};
+ for(const [n,soft] of [['manta-shadows-main-north',true],['clear-window-seabed',true],['comic-fx-hit-star',true],['sea-swell',false],['ocean',false],['island-chunk-2:-1',false],['grass-tufts',false],['tree-crowns',false]]){
+  const r=fake(true,false,false,false,true),m=wide(n);r.nb.prime(true);r.frame([m]);assert.equal(drawn(r,n).length,soft?0:1,n);assert.equal(r.nb.clean(),true,n+': the card may drop');assert.equal(blocking(r).length,soft?0:1,n);
+  if(soft){r.nb.prime(false);r.programs[0].link();for(let i=0;i<8;i++){r.tick(33);r.frame([m]);}assert.equal(drawn(r,n).length>0,true,n+' comes');assert.equal(blocking(r).length,0);}}
+ const r=fake(true,false,false,false,true),me=new T.Group();me.name='main-character';const f=wide('backpack-flame');me.add(f);me.updateMatrixWorld(true);r.nb.prime(true);r.frame([f]);assert.equal(drawn(r,'backpack-flame').length,1,'what the player wears is whole at once');
+ const q=fake(),m=wide('manta-shadows-main-north');q.nb.prime(true);q.frame([m]);assert.equal(drawn(q,'manta-shadows-main-north').length,1,'&lag_essready=0: as before');});
+ok('calm-next (Dec 26 2026): behind the card the shore waves wait for their program although they are see-through (asked for at their first draw they came .39 s after the card); no other see-through thing does; in play they never stand a picture still',()=>{
+ const wide=n=>{const m=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({name:n,transparent:true}),2);m.name=n;m.boundingSphere=new T.Sphere(new T.Vector3(),500);m.updateMatrixWorld();return m;};
+ for(const [n,waits] of [['island-sea-crest',true],['beach-glints',false],['cloud-shadows',false]]){const r=fake(true,false,false,false,true),m=wide(n);r.nb.prime(true);r.frame([m]);
+  assert.equal(drawn(r,n).length,waits?1:0,n);assert.equal(blocking(r).length,waits?1:0,n);assert.equal(r.nb.clean(),true,n);}
+ const r=fake(true,false,false,false,true),m=wide('island-sea-crest');r.frame([m]);assert.equal(drawn(r,'island-sea-crest').length,0);r.programs[0].link();for(let i=0;i<8;i++){r.tick(33);r.frame([m]);}
+ assert.ok(drawn(r,'island-sea-crest').length>0,'comes with its program');assert.equal(blocking(r).length,0,'in play nothing waits for it');
+ const q=fake(),old=wide('island-sea-crest');q.nb.prime(true);q.frame([old]);assert.equal(drawn(q,'island-sea-crest').length,0,'&lag_essready=0: as before');});
+ok('calm-start: first DRAWS one at a time: six things whose programs are finished come into view together: one a picture, all drawn after six; two of them: with pictures between; the player, the sea\'s sheets, a wall close by and shadows never wait',()=>{
+ const ready=names=>{const r=fake(true,false,false,false,true,true),l=names.map(n=>far(n));r.frame(l);r.programs.forEach(p=>p.link());for(let i=0;i<30&&r.nb.waiting();i++){r.tick(60);r.frame([]);}assert.equal(r.nb.waiting(),0);assert.deepEqual(blocking(r),[]);r.draws.length=0;return {r,l};};
+ {const {r,l}=ready(['a','b','c','d','e','f']);const per=[];for(let i=0;i<14&&new Set(r.draws.map(d=>d.obj)).size<6;i++){const seen=new Set(r.draws.map(d=>d.obj)),b=r.draws.length;r.tick(33);r.frame(l);per.push(r.draws.slice(b).filter(d=>!seen.has(d.obj)).length);}
+  assert.ok(Math.max(...per)<=1,'new ones a picture: '+per);assert.equal(per.reduce((x,y)=>x+y,0),6);assert.ok(per.length<=6+NB.FIRST_DRAW_GAP*3,'and soon: '+per);const b=r.draws.length;r.tick(33);r.frame(l);assert.equal(r.draws.length-b,6,'from then on every picture');assert.equal(r.nb.stats.timeouts,0);assert.ok(r.nb.stats.paced>=15);assert.equal(r.nb.stats.skippedDraws,6,'counted apart from the draws skipped for a pending program');}
+ {const {r,l}=ready(['a','b']);for(let i=0;i<5;i++){r.tick(33);r.frame([]);}const at={};for(let i=0;i<9;i++){r.tick(33);r.frame(l);for(const d of r.draws)at[d.obj]??=i;}assert.equal(at.a,0,'the first one at once');assert.equal(at.b,3,'two pictures between');}
+ {const {r,l}=ready(['a','surrounding-ocean-hole','island-shore-water','b']),me=new T.Group();me.name='main-character';me.add(l[3]);const wall=far('wall');wall.geometry=new T.BoxGeometry(9,9,9);wall.position.set(0,0,-8);wall.updateMatrixWorld();
+  r.tick(33);r.frame([l[0]]);r.draws.length=0;r.tick(33);r.frame(l);assert.deepEqual(r.draws.map(d=>d.obj),['a','surrounding-ocean-hole','island-shore-water','b']);
+  const q=ready(['s1','s2','s3']);q.r.tick(33);q.r.frame(q.l,q.r.cam,null);assert.equal(q.r.draws.length,3,'shadows: the map may be kept, nothing may be missing in it');}
+ {const {r,l}=ready(['a','b','c']);r.draws.length=0;r.render(l);assert.equal(r.draws.length,3,'a room, a photo: outside the island\'s picture');}
+ {const r=fake(true,false,false,false,true,false),l=['a','b','c'].map(n=>far(n));r.frame(l);r.programs.forEach(p=>p.link());for(let i=0;i<9;i++){r.tick(60);r.frame([]);}r.draws.length=0;r.tick(33);r.frame(l);assert.equal(r.draws.length,3,'&lag_calm=0: as before');}});
+ok('calm-start: the driver\'s queue: linking counts everybody\'s programs until they are complete; a first draw in view waits for it, DRAW_LINK_MS at most, and is drawn as soon as it is empty; wanted while something in view waits',()=>{
+ const make=()=>{const r=fake(true,false,false,false,true,true),a=far('a');r.frame([a]);assert.equal(r.nb.linking(),1);assert.equal(r.nb.wanted(),true,'its program');assert.equal(r.nb.wanted(true),false,'which is not there yet');r.programs[0].link();for(let i=0;i<30&&r.nb.waiting();i++){r.tick(60);r.frame([]);}for(let i=0;i<4;i++){r.tick(33);r.frame([]);}assert.equal(r.nb.linking(),0);assert.equal(r.nb.wanted(),false);r.draws.length=0;return {r,a};};
+ {const {r,a}=make();r.acquire('other','other');assert.equal(r.nb.linking(),1,'a program of the load warm');let t=0;while(!r.draws.length&&t<1000){r.tick(33);t+=33;r.frame([a]);if(!r.draws.length){assert.equal(r.nb.wanted(),true);assert.equal(r.nb.wanted(true),true,'it is there, only not drawn');}}assert.equal(r.nb.wanted(true),false);assert.ok(t>=NB.DRAW_LINK_MS&&t<=NB.DRAW_LINK_MS+80,'waited '+t);assert.equal(r.nb.wanted(),false);assert.equal(r.nb.stats.timeouts,0);}
+ {const {r,a}=make(),p=r.acquire('other','other');r.tick(33);r.frame([a]);assert.equal(r.draws.length,0);p.link();let t=0;while(!r.draws.length&&t<1000){r.tick(33);t+=33;r.frame([a]);}assert.ok(t<=132,'as soon as it is known to be complete: '+t);}
+ {const {r,a}=make();r.tick(33);r.frame([a]);assert.equal(r.draws.length,1,'nothing on its way: at once');}
+ {const r=fake(true,false,false,false,true,true),b=far('b');r.frame([b]);assert.equal(r.nb.wanted(),true);for(let i=0;i<4;i++){r.tick(33);r.frame([]);}assert.equal(r.nb.wanted(),false,'out of view: nobody waits for it');assert.equal(r.nb.linking(),1);NB.nbMarkReady(r.programs[0]);assert.equal(r.nb.linking(),0,'the load warm saw it complete');}
+ {const r=fake(true,false,true,false,true,true);r.acquire('k','k');assert.equal(r.nb.linking(),1);r.programs[0].destroy();assert.equal(r.nb.linking(),0,'released');}});
+ok('calm-start: a crowd (24 new programs at once) goes two a picture, so nightfall does not take twice as long',()=>{
+ const r=fake(true,false,false,false,true,true),l=Array.from({length:24},(_,i)=>far('n'+i));r.frame(l);r.programs.forEach(p=>p.link());for(let i=0;i<80&&r.nb.waiting();i++){r.tick(60);r.frame([]);}r.draws.length=0;const per=[];
+ for(let i=0;i<40&&new Set(r.draws.map(d=>d.obj)).size<24;i++){const seen=new Set(r.draws.map(d=>d.obj)),b=r.draws.length;r.tick(33);r.frame(l);per.push(r.draws.slice(b).filter(d=>!seen.has(d.obj)).length);}assert.ok(Math.max(...per)<=2&&per.length<=24,'a picture: '+per);assert.ok(per.filter(x=>x===2).length>=5);});
+ok('calm-start: night falls: every thing keeps its day program until the first draw with the night one comes to its turn (nothing blinks out)',()=>{
+ const r=fake(true,false,false,false,true,true),l=['a','b','c','d','e'].map(n=>far(n));r.frame(l);r.programs.forEach(p=>p.link());for(let i=0;i<30;i++){r.tick(60);r.frame(l);}assert.equal(new Set(r.draws.map(d=>d.obj)).size,5);
+ r.lightsKey='night';r.tick(33);r.frame(l);r.programs.forEach(p=>p.link());const nights=[];for(let i=0;i<24;i++){r.tick(60);const b=r.draws.length;r.frame(l);const now=r.draws.slice(b);assert.equal(new Set(now.map(d=>d.obj)).size,5,'picture '+i+': '+JSON.stringify(now));nights.push(now.filter(d=>/night/.test(d.key)).length);}
+ assert.equal(nights.at(-1),5);nights.reduce((x,y)=>{assert.ok(y-x<=1,'one at a time: '+nights);return y;},0);});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('noblock: all ok');
