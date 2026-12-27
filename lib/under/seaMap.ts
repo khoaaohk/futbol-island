@@ -32,13 +32,13 @@ export function paintPiece(p:Piece,size:number,px=2):MapPicture{const n=Math.rou
   const t=over;over=here;here=below;below=t;}
  return{w:n,h:n,data};}
 /** Everything with a place on the map: what always stands there, and what changes (`next` = where to go now, `found` = shown by the sonar). */
-export type SeaMark={id:string;kind:'wreck'|'glow'|'goal'|'vent'|'ball'|'deep'|'find'|'flag'|'stop'|'life'|/* a place you have not seen, one you have */'new'|'been'|/* the nearest shore */'home';x:number;z:number;/** Stays at the rim when it is further away. */edge?:boolean;found?:boolean};
+export type SeaMark={id:string;kind:'wreck'|'glow'|'goal'|'vent'|'ball'|'deep'|'find'|'flag'|'stop'|'life'|/* a place you have not seen, one you have */'new'|'been'|/* the nearest shore */'home'|/* somebody of your party */'friend';x:number;z:number;/** Stays at the rim when it is further away. */edge?:boolean;found?:boolean;/** A friend's colour and letter. */mate?:{hex:string;initial:string;dim:boolean}};
 /** Local metres, as everything in stretch.ts. */
 export const SEA_PLACES_MARKED:readonly SeaMark[]=[{id:'bow',kind:'wreck',x:BOW.x,z:BOW.z},{id:'stern',kind:'wreck',x:STERN.x,z:STERN.z},{id:'glow',kind:'glow',x:GLOW.x,z:GLOW.z},{id:'goal',kind:'goal',x:GOAL.x,z:GOAL.z}];
 /** Bubbles from the sea floor fill your air: on the map while you are short of it. */
 export const AIR_SPRINGS:readonly SeaMark[]=VENTS.map((v,i)=>({id:'vent'+i,kind:'vent' as const,x:v.x,z:v.z}));
 /** How far round you the map shows (m): a little more than the sonar reaches (actions.ts PING), more when you travel fast. */
-export const MAP_REACH={swim:62,jet:62,sub:78,manta:98,/** Carried by the Current. */ride:125} as const;
+export const MAP_REACH={swim:62,manta:72,sub:84,sailfish:104,/** Carried by the Current. */ride:125} as const;
 /** The place to go to next: the nearest you have not seen. It does not change its mind for a few metres: another must be clearly nearer than `was`. */
 export function nextPlace<P extends {id:string;x:number;z:number}>(list:readonly P[],seen:(p:P)=>boolean,at:{x:number;z:number},was:string|null):P|null{let best:P|null=null,m=1e9,keep:P|null=null,k=1e9;for(const p of list){if(seen(p))continue;const d=Math.hypot(p.x-at.x,p.z-at.z);if(d<m){m=d;best=p;}if(p.id===was){keep=p;k=d;}}return keep&&m>k*.62?keep:best;}
 /** Room for one more sign on the round map? `kept` = x, y (screen points from you) of the signs that stand already, you first; a sign that finds room is added. */

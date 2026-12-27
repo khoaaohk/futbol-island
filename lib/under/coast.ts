@@ -1,5 +1,5 @@
 /**
- * The island on the horizon, for the one moment you are over the water in the big sea: the racer's leap. It stands where it really is, built from the baked map
+ * The island on the horizon, for the one moment you are over the water in the big sea: the leap of the manta and of the sailfish. It stands where it really is, built from the baked map
  * of the sea (public/under/sea.bin, 8 m steps: the outline), low and hazy as it looks from the open sea: a line of sand, green behind it, trees and houses, Summit
  * Isle's hill. One mesh, one draw, drawn only while the lens is over the water. Nearer than NEAR to land nobody leaps (`clear`): from there it would look like cardboard.
  */
@@ -8,7 +8,7 @@ import {FINISH,type WaterUniforms} from './water';
 import {GRID,PIECE,PIECE_X0,PIECE_Z0} from './seaRegions';
 import {whole} from './shapes';
 import {ORIGIN} from './stretch';
-/** m from land: from here on the racer may leap. */
+/** m from land: from here on they may leap. */
 export const NEAR=80;
 const CELL=8,X0=PIECE_X0+GRID.i0*PIECE,Z0=PIECE_Z0+GRID.j0*PIECE,/** Summit Isle's top (lib/town/summitIsle.ts): x, z, height, half width. */HILL=[632,118,50,128] as const;
 const hash=(a:number,b:number)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v);};

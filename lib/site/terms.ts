@@ -113,7 +113,7 @@ export const TERM_PAGES:readonly TermPage[]=([
   lessonIds:['gap11_runoncue','f_paralela','bld_11_throughlines'],related:['assist','give-and-go','third-man-run','counterattack','first-touch','offside-trap','hat-trick']},
 
  {slug:'switching-play',name:'Switch of Play',also:'switching play, switch',short:'Moving the ball from the crowded side of the field to the open side.',
-  title:'Switching Play in Soccer: What a Switch of Play Means',h1:'What is switching play in soccer?',
+  title:'What Is a Switch in Football (Soccer)? Switching Play',h1:'What is switching play in soccer?',
   desc:'What is switching play in soccer? Moving the ball from the crowded side to the open side before defenders shift. How to switch it fast, with a diagram.',
   answer:'Switching play in soccer means moving the ball from the crowded side of the field to the side with more space. Defenders shift toward the ball, so the far side opens up, and a quick switch gets there before they can shift back.',
   scene:{title:'A switch of play',who:'11@12,56 8@28,50 6@50,44 7@88,58 !7@16,62 !8@26,58 !6@40,56 !3@66,64',ball:[13,57],zone:[62,50,100,82],passes:['13,57>27,50','29,50>49,44','51,44>86,58'],

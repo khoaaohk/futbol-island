@@ -60,7 +60,7 @@ function fake({ groups = [1, 1, 2, 1, 3, 1, 1, 1], textures = 5, strips = 5, rea
   });
   await ok('wiring: DARK: only &rs_fine=1 on the existing roomslice path; today\'s runRoomSlices (the `room` arm) unchanged otherwise', async () => {
     const m = read('lib/rooms/arcadeRoomModule.ts'); assert.match(m, /\.\.\.\(roomSliceFineOn\(window\.location\.search\)\?\{fine:\(r:RfResult\)=>\{for\(const l of roomSliceFineLines\(r\)\)beacon\(l\);\}\}/);
-    assert.match(m, /await scene\.prepareGpu\(lagOn\('roomslice'\)\|\|fv3On\('room'\)/);
+    assert.match(m, /await scene\.prepareGpu\(conductor\.on\|\|lagOn\('roomslice'\)\|\|fv3On\('room'\)/);
     const sc = read('lib/arcade/arcadeRoomScene.ts'); assert.match(sc, /if\(slices\.fine\)\{/); assert.match(sc, /else\{const r=await runRoomSlices<T\.Object3D,T\.Texture>\(ports,slices\.step\);slices\.done\(r\);\}/);
     assert.ok(!/getProgramParameter|LINK_STATUS/.test(read('lib/rooms/roomSliceFine.ts')), 'completion is only polled through ports.ready');
   });

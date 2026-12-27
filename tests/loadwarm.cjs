@@ -66,6 +66,14 @@ ok('hold: waits ONLY for tier A (in the camera view) -> clean; tier B continues 
  assert.equal(r.lw.pending(),0);assert.ok(r.beacons.some(b=>/^lw:done 24 \d+ cold/.test(b)),r.beacons.join());
  const busy=fake();busy.lw.watch(scene(mesh('x')),cam(),null);busy.lw.hold(scene(),cam());const a=busy.programs.length;busy.tick(60);busy.lw.tick('play',60);assert.equal(busy.programs.length,a,'a heavy frame (> 34 ms) issues nothing');
 });
+ok('calm-start (Dec 26 2026): in the first seconds after control (calm 2) no new program is asked for, those on their way are read; then (calm 1) one at a time, never more than LW_CALM_FLIGHT compiling; all of them in the end',()=>{
+ const inView=[],behind=[];for(let i=0;i<4;i++)inView.push(mesh('v'+i,{pos:[i,0,-10]}));for(let i=0;i<20;i++)behind.push(mesh('b'+i,{pos:[i,0,30]}));
+ const r=fake({latency:120}),s=scene(...inView,...behind),c=cam();for(let i=0;i<200&&r.lw.hold(s,c);i++)r.tick(16);const n0=r.programs.length;
+ for(let i=0;i<240;i++){r.tick(16);r.lw.tick('play',16,undefined,2);}assert.equal(r.programs.length,n0,'quiet');assert.equal(r.lw.stats.complete,r.lw.stats.issued,'what was asked for is read');assert.ok(r.lw.pending()>0);
+ for(let i=0;i<240;i++){r.tick(16);r.lw.tick('play',16,undefined,3);}assert.equal(r.programs.length,n0,'3 = a first draw waits for the driver: nothing in the background');
+ assert.match(fs.readFileSync(path.join(__dirname,'../lib/graphics/loadWarm.ts'),'utf8'),/\(calm!==2\|\|speed>LW_CALM_SPEED\)[^\n]{0,160}lw\.where\(pos,flags,speed/,'but what the player comes near goes on');
+ let most=0,first=-1,n=0;for(let i=0;i<4000&&r.lw.pending();i++){const a=r.programs.length;r.tick(16);r.lw.tick('play',16,undefined,1);assert.ok(r.programs.length-a<=1);if(r.programs.length>a&&first<0)first=i;most=Math.max(most,r.lw.stats.issued-r.lw.stats.complete);n=i;}
+ assert.equal(r.lw.pending(),0);assert.ok(most<=LW.LW_CALM_FLIGHT,'compiling at once: '+most);assert.ok(n>=(r.programs.length-n0-2)*3,'spread out: '+(r.programs.length-n0)+' in '+n+' pictures');});
 ok('cap: tier A not complete after 2 s -> play starts (lw:cap <remaining>), the rest continues',()=>{
  const objs=[];for(let i=0;i<6;i++)objs.push(mesh('v'+i,{pos:[i*.5,0,-10]}));const r=fake({latency:1e9}),s=scene(...objs),c=cam();let n=0;
  while(r.lw.hold(s,c)){r.tick(16);n++;assert.ok(n<1000);}

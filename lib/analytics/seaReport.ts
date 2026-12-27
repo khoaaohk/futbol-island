@@ -8,7 +8,7 @@
  */
 import type {DailyRollup,Merged} from './core';
 import {BACK_IDS,SEA_LEN,SEA_SINCE,SEA_UNIT_S,SURF_LEVELS,SURF_POINTS,SURF_TEACHERS} from './surfCountIds';
-import {DIVE_DEPTHS,DIVE_STREAM,DIVE_WAYS,SQUARE,seaKey,squareAt} from './diveCountIds';
+import {DIVE_DEPTHS,DIVE_LEAPERS,DIVE_RIDES,DIVE_STREAM,DIVE_WAYS,DIVE_WAYS_GONE,SQUARE,seaKey,squareAt} from './diveCountIds';
 import {bandMedian} from './liveMatchReport';
 import {lasts,one,pct,type Share} from './seaShare';
 import {NAMES,ORIGIN} from '../under/stretch';
@@ -26,8 +26,10 @@ export type PlaceRow={id:string;name:string;x:number;z:number;r:number;seconds:n
 export type DeviceRow={label:string;visits:number;rides:number;avgSec:number|null};
 export type SurfPart={found:Said&{steps:Row[]};stops:Said&{rows:Row[]};ends:Said&{rows:Row[]};points:Said&{rows:Row[]};moves:Said&{rows:Row[];waves:Row[];rides:number};
  time:Said&{visits:number;players:number;rides:number;avgSec:number|null;medianSec:number|null;rideSec:number|null;perPlayer:number|null;bands:Row[]};again:Said&{share:Share};device:Said&{rows:DeviceRow[]};teachers:Said&{rows:Row[];talks:number;heard:number;drill:Share}};
+/** Dives, boosts and leaps are asked of the rides only (null = no ride, or it cannot). */
+export type WayRow=Row&{divers:number;dives:number|null;boosts:number|null;leaps:number|null};
 export type FirstRow={label:string;dives:number;avgSec:number|null;air:Share;places:number|null};
-export type DivePart={who:Said&{swimmers:number;divers:number;dives:number;avgSec:number|null;medianSec:number|null;bands:Row[]};leave:Said&{rows:Row[]};ways:Said&{rows:(Row&{divers:number})[]};
+export type DivePart={who:Said&{swimmers:number;divers:number;dives:number;avgSec:number|null;medianSec:number|null;bands:Row[]};leave:Said&{rows:Row[]};ways:Said&{rows:WayRow[]};
  places:Said&{rows:PlaceRow[];never:string[]};hidden:Said&{rows:{id:string;name:string;divers:number;finds:number}[]};squares:Said&{cells:[number,number,number][];seconds:number};depth:Said&{rows:(Row&{deepest:number})[]};
  stream:Said&{divers:number;rides:number;avgM:number|null;rows:Row[];out:Row[]};animals:Said&{rows:Row[];never:string[];all:number;book:Share};did:Said&{rows:(Row&{times:number})[]};
  first:Said&{rows:FirstRow[]};device:Said&{rows:DeviceRow[]};again:Said&{share:Share}};
@@ -49,11 +51,12 @@ const MOVES={m_turn:'A turn at the top',m_cut:'A cutback',m_slide:'A slide along
 const WAVES={w_0:'Small',w_1:'Middle',w_2:'Big',w_3:'Biggest'} as const;
 /** The island's own characters (lib/surf/deckTalk.ts DECK_CAST). */
 const TEACHER:Record<typeof SURF_TEACHERS[number],string>={keola:'Keola, the surf coach',vasco:'Vasco, the goalkeeper',umi:'Umi, the wave watcher',ziggy:'Ziggy, every sport'};
-const WAY:Record<typeof DIVE_WAYS[number],string>={swim:'Swimming',sub:'Submarine',jet:'Water jetpack',manta:'Manta racer',stream:'Carried by the Current'};
+const WAY:Record<typeof DIVE_WAYS[number]|typeof DIVE_WAYS_GONE[number],string>={swim:'Swimming',manta:'Manta glider',sub:'Submarine',sailfish:'Sailfish',stream:'Carried by the Current',jet:'Water jetpack (no longer in the sea)'};
+const RIDE={r:'dives with the',rb:'boosts of the',rl:'leaps of the'} as const;
 const DEPTH:Record<string,string>={'5':'0–5 m','10':'5–10 m','20':'10–20 m','40':'20–40 m',deep:'Below 40 m'};
 const FAR:Record<string,string>={s_250:'Under 250 m',s_1000:'250 m to 1 km',s_2500:'1 to 2.5 km',s_far:'Further'};
 const LEAVE={up:'Came up',air:'Ran out of air',closed:'Left the game down there'};
-const DID={ping:'Used the sonar',boost:'Boosted',roll:'Did a roll or a loop',leap:'Leapt out of the water',kick:'Kicked their football',ball:'Found a football',grab:'Took a deep-water ball on board',fire:'Fired a ball from the submarine',goal:'Put a ball through the sunken goal',find:'Found something',book:'Opened the Sea Book',map:'Opened the large map',pick:'Chose a place on the map',there:'Got to the place they chose'};
+const DID={ping:'Used the sonar',boost:'Boosted',roll:'Did a roll or a loop',leap:'Leapt out of the water',bump:'Bumped into an animal',kick:'Kicked their football',pass:'Passed the ball to an animal',ball:'Found a football',grab:'Took a deep-water ball on board',fire:'Fired a ball from the submarine',goal:'Put a ball through the sunken goal',find:'Found something',book:'Opened the Sea Book',map:'Opened the large map',pick:'Chose a place on the map',there:'Got to the place they chose'};
 const BACK={sea:'Surfed or dived on their first day',none:'Did neither on their first day',dive:'Dived on their first day',surf:'Surfed on their first day'};
 const PLACES=[...NAMES,...SEA_NAMES];
 /** A place by its counter id (`open` = between them). */
@@ -68,10 +71,10 @@ export const SEA_LABELS:readonly (readonly [string,string])[]=[
  ...SURF_POINTS.map(p=>['wv:'+p[0],'Surfing, points of a ride: '+low(p[1])] as const),...SEA_LEN.flatMap(l=>[['wv:'+l[0],'Surfing, length of a visit: '+low(l[1])],['uw:'+l[0],'Diving, length of a dive: '+low(l[1])]] as const),...SURF_TEACHERS.map(t=>['wv:talk_'+t,'Surfing, talks with '+TEACHER[t]] as const),
  ...([['dive','dives'],['first','first dives of a device'],['phone','dives on a phone or tablet'],['t','units of 5 s'],['first_t','units of 5 s on first dives'],['phone_t','units of 5 s on a phone or tablet'],['end_up','came up'],['end_air','ran out of air'],['first_up','first dives that came up'],['first_air','first dives that ran out of air'],['first_place','places seen on first dives'],
   ['d1','first day with diving'],['d2','second day with diving'],['d3','third or later day with diving'],['s_in','rides in the Current'],['s_m','metres in the Current, in hundreds']] as const).map(([k,l])=>['uw:'+k,'Diving: '+l] as const),
- ...Object.entries(DID).map(([k,l])=>['uw:'+k,'Diving: '+low(l)] as const),...DIVE_WAYS.map(w=>['uw:w_'+w,'Diving, units of 5 s: '+low(WAY[w])] as const),...DIVE_DEPTHS.flatMap(([d])=>[['uw:z_'+d,'Diving, units of 5 s at '+low(DEPTH[d])],['uw:m_'+d,'Diving, deepest point of a dive: '+low(DEPTH[d])]] as const),
+ ...Object.entries(DID).map(([k,l])=>['uw:'+k,'Diving: '+low(l)] as const),...[...DIVE_WAYS,...DIVE_WAYS_GONE].map(w=>['uw:w_'+w,'Diving, units of 5 s: '+low(WAY[w])] as const),...DIVE_RIDES.flatMap(w=>(['r','rb','rl'] as const).filter(k=>k!=='rl'||w!=='sub').map(k=>[`uw:${k}_${w}`,`Diving, ${RIDE[k]} ${low(WAY[w])}`] as const)),...DIVE_DEPTHS.flatMap(([d])=>[['uw:z_'+d,'Diving, units of 5 s at '+low(DEPTH[d])],['uw:m_'+d,'Diving, deepest point of a dive: '+low(DEPTH[d])]] as const),
  ...Object.entries(FAR).map(([k,l])=>['uw:'+k,'Diving, a ride in the Current: '+low(l)] as const),['uw:p_open','Diving, units of 5 s between the places'] as const,
  ...PLACES.flatMap(p=>([['p','units of 5 s at'],['v','visits to'],['f','finds at'],['g','chosen on the map:'],['o','out of the Current near']] as const).map(([k,l])=>[`uw:${k}_${seaKey(p.id)}`,`Diving, ${l} ${p.name}`] as const)),
- ...NOOKS.flatMap(n=>[[`uw:v_${seaKey(n.id)}`,`Diving, visits to the hidden place ${n.title}`],[`uw:f_${seaKey(n.id)}`,`Diving, finds at the hidden place ${n.title}`]] as const),...SEA_IDS.map(a=>['uw:a_'+seaKey(a),'Diving, met for the first time: '+ANIMALS[a]] as const),
+ ...NOOKS.flatMap(n=>[[`uw:v_${seaKey(n.id)}`,`Diving, visits to the hidden place ${n.title}`],[`uw:f_${seaKey(n.id)}`,`Diving, finds at the hidden place ${n.title}`]] as const),...SEA_IDS.flatMap(a=>[['uw:a_'+seaKey(a),'Diving, met for the first time: '+ANIMALS[a]],['uw:b_'+seaKey(a),'Diving, passed the ball to: '+ANIMALS[a]]] as const),
  ...BACK_IDS.map(i=>[i,`Coming back: ${({i:'visits to the island',n:'new devices',b:'came back within a week'} as Record<string,string>)[i[3]]}${({_sea:', surfed or dived on the first day',_dive:', dived on the first day',_surf:', surfed on the first day'} as Record<string,string>)[i.slice(4)]??''}`] as const),
 ];
 
@@ -101,7 +104,7 @@ export function buildSea(m:Pick<Merged,'counts'|'countSessions'>,range:{from:str
  // ---- under water
  const from=rollups.find(r=>r.countSessions?.['bk:i']||r.countSessions?.['uw:dive'])?.day,swam=from?rollups.reduce((n,r)=>n+(r.day>=from?r.countSessions?.['wa:swim_start']||0:0),0):S['wa:swim_start']||0;
  const dives=uc('dive'),divers=us('dive'),swimmers=Math.max(swam,divers),sec=secs(uc('t')),air=uc('end_air'),rose=uc('end_up'),closed=Math.max(0,dives-air-rose);
- const ways=DIVE_WAYS.map(w=>({id:w,label:WAY[w],value:secs(uc('w_'+w)),divers:us('w_'+w)})),toys=ways.filter(w=>w.id!=='swim'&&w.id!=='stream').sort((a,b)=>b.divers-a.divers);
+ const isRide:ReadonlySet<string>=new Set(DIVE_RIDES),leapers:ReadonlySet<string>=new Set(DIVE_LEAPERS),ways=[...DIVE_WAYS,...DIVE_WAYS_GONE.filter(w=>uc('w_'+w)||us('w_'+w))].map((w):WayRow=>({id:w,label:WAY[w],value:secs(uc('w_'+w)),divers:us('w_'+w),dives:isRide.has(w)?uc('r_'+w):null,boosts:isRide.has(w)?uc('rb_'+w):null,leaps:leapers.has(w)?uc('rl_'+w):null})),toys=ways.filter(w=>w.id!=='swim'&&w.id!=='stream').sort((a,b)=>b.divers-a.divers);
  const places=PLACES.map((p):PlaceRow=>{const k=seaKey(p.id);return{id:p.id,name:p.name,x:p.x+ORIGIN.x,z:p.z+ORIGIN.z,r:p.r,seconds:secs(uc('p_'+k)),visits:uc('v_'+k),divers:us('v_'+k),finds:uc('f_'+k),chosen:uc('g_'+k)};}).sort((a,b)=>b.divers-a.divers||b.seconds-a.seconds||a.name.localeCompare(b.name)),never=places.filter(p=>!p.visits).map(p=>p.name);
  const hidden=NOOKS.map(n=>({id:n.id,name:n.title,divers:us('v_'+seaKey(n.id)),finds:uc('f_'+seaKey(n.id))})).sort((a,b)=>b.divers-a.divers),opened=hidden.filter(h=>h.divers).length;
  const cells=Object.entries(C).flatMap(([id,n]):[number,number,number][]=>{const q=n>0&&id.startsWith('uw:c')?squareAt(id):null;return q?[[SQUARE.x0+(q.c-SQUARE.off)*SQUARE.size,SQUARE.z0+(q.r-SQUARE.off)*SQUARE.size,secs(n)]]:[];}).sort((a,b)=>b[2]-a[2]),cellSec=cells.reduce((n,c)=>n+c[2],0);let halfOf=0;for(let n=0;halfOf<cells.length&&n*2<cellSec;)n+=cells[halfOf++][2];

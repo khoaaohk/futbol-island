@@ -13,7 +13,7 @@ import {createFarLayer,farComic,type FarLayer} from './far';
 import {createTierCtl,tierClass,tierInputs,tierQuery,tierMem,MID} from './tier';/* REL-10: pure, no imports of its own */
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
 import {propCamBoxes,carPieces,CAR_CAM,carAxis,vendingCamBoxes,splitEaves,type CarBox} from './props';/* CAM-FIX-6 (C), CAM-FIX-7 */
-import {installRoofSlope} from '../roofSlope';/* ROOF-1: no imports of its own (nothing first-load) */
+import {installRoofSlope} from '../roofSlope';import {conductor} from '../../conductor';/* ROOF-1: no imports of its own (nothing first-load) */
 import {awningBoxes} from './awnings';/* CTL-2 (1): the comic facades' awnings as camera boxes */
 import {light2Wanted,light2Look} from './light2';/* LIGHT-2: the round-2 character light values (DARK, ?lag_light2=1) */
 import {gaitFrame} from './gait';/* WALK-1/2: the smooth boot plant + touch accent (player.ts GaitSlot on the local rig) + the ball as drawn, switch on only */
@@ -483,9 +483,10 @@ function createRuntime(){
   mountButton();
   {const pb=document.querySelector<HTMLElement>('[data-party-open] [data-public-badge]');if(pb){const n=+(pb.parentElement?.dataset.publicCount||0),t='"'+(n>30?'30+':n)+'"';if(pb.style.getPropertyValue('--fi-cv-n')!==t)pb.style.setProperty('--fi-cv-n',t);}}
   // CAM-P0d: the ball marker sits above the thumb stick's top (phone) or 24 px up (desktop)
-  {const j=document.querySelector('.touch-controls .joystick')?.getBoundingClientRect();document.documentElement.style.setProperty('--fi-cv-ball-b',(j&&j.height?Math.max(24,Math.round(innerHeight-j.top+10)):24)+'px');}
+  const j=document.querySelector('.touch-controls .joystick')?.getBoundingClientRect(),ballB=(j&&j.height?Math.max(24,Math.round(innerHeight-j.top+10)):24)+'px';/* set below: a write between two reads makes the page lay out twice */
   // tags: the safe area under the HUD rows (the top buttons, the coins bar, the talk pill) and above the bottom controls
   let top=60;for(const el of document.querySelectorAll('nav[data-hud-triggers],[data-job-wallet],.hud-stack'))top=Math.max(top,el.getBoundingClientRect().bottom);
+   {const st=document.documentElement.style;if(st.getPropertyValue('--fi-cv-ball-b')!==ballB)st.setProperty('--fi-cv-ball-b',ballB);}
   tagState.top=Math.min(innerHeight*.3,top+8);tagState.bottom=phone?(innerWidth>innerHeight?TAG.bottomLand:TAG.bottomPhone):TAG.bottom;
   // the townsfolk (their name tags carry userData.npcId; the tag's parent is the townsperson) and the sprites' class for the tag hook:
   // one scene walk every 4 s (switch on only; townsfolk far away arrive after the first frames)
@@ -754,6 +755,8 @@ let booted=false,slopeDone=false;
 export function boot(cx:CX){
  RT=cx.r??null;LS=cx.l??null;slopeDone=false;/* ROOF-1: pitched roofs as planes (lib/town/roofSlope.ts, installed by the frame once the world is there; &lag_roofslope=0 off) */
  css();const r=rt();r.setCx(cx);cx.f=r.frame as (c:never,p:number)=>void;mountButton();
+ /* calm-start (Dec 26 2026, lib/conductor.ts): the roof planes take 70 ms on a slow phone in one go: in a turn while the loading card waits (or on a title at rest); without a turn the frame does it, as before */
+ if(conductor.on)void conductor.turn('roofs',{rank:0}).then(ms=>{if(ms>=0&&!slopeDone&&RT===(cx.r??null))slopeDone=installRoofSlope(RT,g.__fi2?.world as never)!==false;});
  if(booted)return;booted=true;
  addEventListener('keydown',e=>{if((e.key!=='c'&&e.key!=='C')||e.repeat||e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented)return;const t=e.target as HTMLElement|null;
   if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))||busyKeys())return;cycle();});

@@ -2,3 +2,4 @@
 import * as art from './wallArt';
 import {lagOn} from '../lagSwitches';
 export const WALLS:art.Walls={m:lagOn('walls')?art:null};
+art.own.w=WALLS;

@@ -51,7 +51,7 @@ L0(path.join(base,S+'dress.ts')).s2Dress();/* the land's memos (s2PlazaJoints / 
 const COST=[];{const g=M0.mountStadium2__steps({paintMaterial:new T.MeshStandardMaterial(),platform:false});let t=performance.now();for(;;){const r=g.next(),t1=performance.now();COST.push(t1-t);t=t1;if(r.done)break;}}
 const NODE_TOTAL=COST.reduce((a,b)=>a+b,0),PH=COST.map(c=>c*PHONE),BIG=PH.reduce((b,c,i)=>c>PH[b]?i:b,0);
 /** replay the recorded steps on a fake clock (each step advances it by its phone estimate) */
-function replay(clock){return (function*(){for(const c of PH){clock.t+=c;yield;}})();}
+function replay(clock,slow=1,/** the whole build in ms: the measured costs brought to this sum, so that a busy Mac changes nothing */sum=0){const k=sum?sum/PH.reduce((a,b)=>a+b,0):1;return (function*(){for(const c of PH){clock.t+=c*k*slow;yield;}})();}
 
 ok('T1 sliced = synchronous, bit for bit (meshes, materials, userData, roof lawn, stats, label atlas + fascia draw logs)',()=>{
  const a=build('sync'),b=build('steps');
@@ -172,6 +172,31 @@ ok('T5 end to end: the deferred s2World (square start) builds the whole bowl fro
  assert.equal(cc(),1,'made again on approach');assert.equal(w.M.s2Rel.ccBack,back0+1);console.log('     concourse made again at '+w.M.s2WallDist(qx-120,qz).toFixed(0)+' m from the wall in '+k+' frames (sliced)');
  console.log('     '+mounted+' at frame '+frames+' (fake clock: frames every 33 ms + the code\'s own Node time x'+PHONE+')');});
 // ---------- T4 source pins ----------
+// ---------- T6 the driver with the island's conductor (calm-start, Dec 26 2026) ----------
+const settle=async()=>{for(let i=0;i<5;i++)await null;};
+/** pictures every `f` ms from the first one; control comes `card` ms after it; `dist(t)`: metres to the wall t ms after control */
+async function calmRun({slow=1,f=16.7,card=300,dist=()=>308,map=()=>false,until=40000,ask=-1}={}){
+ const N=M0.load?M0.load('lib/conductor.ts'):loader()(path.join(base,'lib/conductor.ts')),clock={t:0},timers=[];let seq=0;
+ const setT=(fn,ms)=>{const h={at:clock.t+ms,n:seq++,fn};timers.push(h);return h;},clearT=h=>{const i=timers.indexOf(h);if(i>=0)timers.splice(i,1);};
+ const c=N.createConductor({now:()=>clock.t,setTimer:setT,clearTimer:clearT,hidden:()=>false});
+ const C={now:()=>clock.t,setTimeout:setT,clearTimeout:clearT,hidden:()=>false,onShow(){}},run=M0.s2Slicer(replay(clock,slow,M0.S2_BUILD_EST_MS),()=>clock.t),drv=M0.s2SliceDriver(run,C,c),slices=[],s0=run.slice;let pic=0,near=null,done=NaN,asked=false;
+ run.slice=b=>{const t0=clock.t,r=s0(b);slices.push({at:t0-card,len:clock.t-t0,b,why:drv.why(),pic});if(r)done=clock.t-card;return r;};
+ let next=0;while(clock.t<until&&!run.done&&!near){timers.sort((a,b)=>a.at-b.at||a.n-b.n);const tm=timers[0]?timers[0].at:Infinity,open=map(clock.t-card),fr=open?Infinity:Math.max(next,clock.t);
+  if(fr===Infinity&&tm===Infinity){clock.t+=50;continue;}if(fr===Infinity&&tm>clock.t+50){clock.t+=50;continue;}
+  if(tm<fr){clock.t=Math.max(clock.t,tm);timers.shift().fn();}
+  else{clock.t=fr;pic++;if(clock.t>=card)c.control();const d=dist(clock.t-card);if(drv.frame(d)){const t0=clock.t;s0(Infinity);near={at:t0-card,d,rest:clock.t-t0};break;}if(ask>=0&&!asked&&clock.t-card>=ask){asked=true;drv.hurry('ask');}if(clock.t<card)c.card();/* the card waits */else c.frame(false);next=clock.t+f;}
+  await settle();}
+ return {slices,done,near,hold:N.HOLD_MS,turn:N.TURN_MS,N};}
+ok('T6 the square, with the conductor: nothing in the first four seconds, then one small slice a picture; the walk that is due at the station does not hurry it; mounted in the end',async()=>{
+ for(const ask of [-1,200]){const r=await calmRun({ask});assert.ok(r.done>0&&!r.near,'mounted');const play=r.slices.filter(s=>s.at>=20);assert.ok(r.slices.length>play.length,'a few under the card');assert.ok(play[0].at>=r.hold,'first slice at '+play[0].at.toFixed(0));assert.equal(new Set(play.map(s=>s.pic)).size,play.length,'one a picture');
+  assert.ok(play.every(s=>s.b===r.turn&&(s.why==='idle'||s.why==='ask')));assert.ok(r.done<r.hold+12000,'by '+r.done.toFixed(0));if(ask<0)console.log('     calm: '+play.length+' slices of '+r.turn+' ms, longest '+Math.max(...play.map(s=>s.len)).toFixed(1)+' ms est., mounted '+(r.done/1000).toFixed(1)+' s after control');}});
+ok('T6 a flight or a drive to the stadium straight after control is still built before the wall is near (150 m): the slices start at once, sized to the time left',async()=>{
+ for(const v of [12,20,34,60]){const r=await calmRun({dist:t=>Math.max(0,308-v*Math.max(0,t)/1000)});if(v<60)assert.ok(!r.near&&r.done>0,v+' m/s: '+JSON.stringify(r.near));else assert.ok(!r.near||r.near.rest<100,'faster than anything flies here from a standing start: only a small rest is left: '+JSON.stringify(r.near));const play=r.slices.filter(s=>s.at>=20/* one from under the card may still be on its way */),now=play.filter(s=>s.why==='approach');if(v>=20)assert.ok(now.length>0,v+' m/s: approach');if(v>=34)assert.ok(play[0].at<r.hold,v+' m/s: in the quiet seconds, at '+play[0].at.toFixed(0));assert.ok(play.every(s=>s.at>=r.hold||s.why==='approach'),v+' m/s: nothing else in them');if(v===20)assert.ok(play.slice(0,20).every(s=>s.b<M0.S2_SLICE_MS*.75),v+' m/s: small ones while there is time: '+play.slice(0,20).map(s=>s.b.toFixed(1)));
+  assert.ok(Math.max(...r.slices.map(s=>s.b))<=M0.S2_COVER_SLICE_MS);}
+ {const r=await calmRun({slow:1.7,f:30,dist:t=>Math.max(0,308-20*Math.max(0,t)/1000)});assert.ok(!r.near||r.near.rest<100,'a phone 1.7 x slower than the estimate, 33 pictures a second: '+JSON.stringify(r.near));}});
+ok('T6 the map opened in the first second (the island sleeps): it goes on building from the timer and is there before the pin is tapped at +4 s',async()=>{
+ const r=await calmRun({map:t=>t>=300});assert.ok(r.done>0&&r.done<4000,'at '+r.done);const late=r.slices.filter(s=>s.at>300+M0.S2_COVER_GAP_MS+20);assert.ok(late.length>5&&late.every(s=>s.why==='cover'&&s.b===2*M0.S2_SLICE_MS),JSON.stringify(late.slice(0,3)));});
+
 ok('T4 bake / Node path synchronous; S2_DEFER on; no rAF chain; hidden check; sync wrappers drain',()=>{
  const m=read(S+'mount.ts');assert.equal(M0.S2_DEFER,true,'the faster start (d67b0e532)');
  assert.equal(M0.s2DeferWanted({x:103,z:-20},'',false),false,'no browser (bake / Node) = sync');

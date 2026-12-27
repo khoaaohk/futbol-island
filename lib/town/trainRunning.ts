@@ -393,7 +393,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
  const warned=new Uint8Array(TRAIN_COUNT),sayLeft=new Float32Array(TRAIN_COUNT);let kenjiN=0,kenjiQuiet=-1e9;
  /** Seconds until train i's front (local phase runner.t) reaches `gap` m ahead of where it is now, up to `most` s (Infinity: later). */
  const eta=(i:number,front:number,gap:number,most:number)=>{for(let tau=.25;tau<=most+1e-6;tau+=.25){scheduleAt(runner.t[i]+tau,fresh);if(((fresh.s-front)%TRACK.length+TRACK.length)%TRACK.length>=gap)return tau;}return Infinity;};
- let primeLeft=0,clock=0,bellWait=0,boardWait=0,flipWait=0,xingWait=0,lastNow=0,warming=false;
+ const PRIME_PICS=4;let primeSoft=0,primeLeft=0,clock=0,bellWait=0,boardWait=0,flipWait=0,xingWait=0,lastNow=0,warming=false;
  const onPlatformSide=(s:number,side:number)=>{for(const st of TRAIN_STATIONS)if(side===st.side&&Math.abs(((s-st.s)%TRACK.length+TRACK.length*1.5)%TRACK.length-TRACK.length/2)<STATION_HALF+1)return true;return false;};
  /** Allocation-free: is person p on the line between front + from and front + to (m along)? Fills `hit` (gap along, side, distance). */
  function onLine(p:Person,front:number,from:number,to:number,reach:number){
@@ -490,7 +490,7 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
   primedAt:NaN,
   /** Town's warm-up: show everything for one compileAsync (programs ready before a train is first seen), then hide again. */
   /** Draw every train part for one frame in the real pass, 600 m under the island (never seen): pipeline set-up at load, not on first sight. */
-  prime(){primeLeft=1;},
+  prime(/** calm-start: one part at a time, a few pictures each, after the picture's own work: a train in sight goes on, and is not primed (it is drawn already) */soft=false){if(soft)primeSoft=PRIME_PICS*(TRAIN_COUNT+3);else primeLeft=1;},
   /** Debug / checks only: true hides the night glow (the draw-count A/B in check-train-aaa night). */
   glowOff:false,
   /** POLISH 3: the street lamps' light-pool material (world.ts), shared by the trains' night glow. */
@@ -646,6 +646,9 @@ export function createTrainRunning(scene:T.Scene,obstacles:Obstacle[]|null=null)
     (plateGeo.attributes.position as T.BufferAttribute).needsUpdate=true;(plateGeo.attributes.normal as T.BufferAttribute).needsUpdate=true;}
    if(doors.count!==nd)doors.count=nd;const dv=nd>0;if(doors.visible!==dv)doors.visible=dv;if(dv)doors.instanceMatrix.needsUpdate=true;
    doorLook.lamp.z=lit*2.6;doorLook.material.color.setScalar(riding>=0&&riding<TRAIN_COUNT?trains[riding].shade:1);glass.sheen.w=(f.tier??0)>=4?0:1-night*.75;glass.end();sunPatch?.end();lampPool?.end();nightGlow.end();wraps.end(night);// WRAPS
+   if(primeSoft>0){const k=Math.floor(--primeSoft/PRIME_PICS);m4.makeTranslation(0,-600,0);
+    if(k===0){if(!wraps.mesh.visible)wraps.prime(m4);}else if(k===1){if(!glass.mesh.visible)glass.prime(m4);}else if(k===2){if(!doors.visible){doors.visible=true;doors.count=1;doors.setMatrixAt(0,m4);doors.instanceMatrix.needsUpdate=true;}}
+    else{const t=trains[k-3];if(!t.mesh.visible){t.mesh.visible=true;t.mesh.count=TRAIN_CARS;for(let c=0;c<TRAIN_CARS;c++)t.mesh.setMatrixAt(c,m4);t.mesh.instanceMatrix.needsUpdate=true;}}}
    return result;
   },
   /** Phase 3: crossing ci's lamps are flashing or its arms are not up (road traffic stops at it: the causeway's cayTraffic). */

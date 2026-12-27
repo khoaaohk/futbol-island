@@ -114,4 +114,9 @@ pack.dispose();assert(!pack.root.parent,'dispose detaches');vehicle.dispose();
  r2.setBeanLook({...DEFAULT_BEAN_LOOK},{kind:'kit',shirt:'#edb957',shirt2:'#fff4cd',shorts:'#26453e',socks:'#edb957',boots:'#27342f',number:10});pk.attach(r2.root);host.add(r2.root);v2.setBackpackJet(true);
  JB.trigger(v2.root,false,pk.root);assert(JB.root.children.length>=1,'the crash throws the pack copy');JB.dispose();pk.dispose();v2.dispose();
  report.push('rooms: worn folded in the kit colours (shop, konbini, museum, arcade, customizer), refresh recolours; crash debris includes the pack');}
+{// ---- calm-start (Dec 26 2026): the title's stand-in has the program of a pack that is worn: same material, attributes and morph target (what three makes the program's text from), and it casts and takes shadows
+ const kind=m=>JSON.stringify([m.material.type,m.material.vertexColors,m.castShadow,m.receiveShadow,m.morphTargetInfluences?.length??0,Object.entries(m.geometry.attributes).map(([k,a])=>k+a.itemSize).sort(),Object.entries(m.geometry.morphAttributes).map(([k,a])=>k+a.length+'x'+a[0].itemSize).sort()]);
+ const r3=createPlayer('you','home',true,true),worn=BP.createBackpack(),fresh=BP.createBackpack();r3.setBeanLook({...DEFAULT_BEAN_LOOK},{kind:'kit',shirt:'#edb957',shirt2:'#fff4cd',shorts:'#26453e',socks:'#edb957',boots:'#27342f',number:10});assert(worn.attach(r3.root));
+ const s=BP.wornBackpackKind(fresh);assert.equal(kind(s),kind(worn.mesh));assert.notEqual(kind(fresh.mesh),kind(worn.mesh),'the empty pack is another program');assert.equal(s.name,worn.mesh.name);
+ assert(/out\.push\(b\.root\);if\(conductor\.on\)out\.push\(wornBackpackKind\(b\)\);/.test(fs.readFileSync(base+'/lib/town/islandWarm.ts','utf8')),'the title links it');worn.dispose();fresh.dispose();report.push('the title links the program of a worn pack');}
 console.log('backpack-wear ok\n  '+report.join('\n  '));

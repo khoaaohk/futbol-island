@@ -42,7 +42,7 @@ function build(load){
 }
 
 // ---- 1. the switch ----
-ok('lagOn(progs): default OFF since rc-lag2 FINAL (lag_progs=1 on), lag_progs=0 / lag=0 off',()=>{const L=world('')('lib/lagSwitches.ts');assert.equal(L.lagOn('progs',''),false);assert.equal(L.lagOn('progs','?lag_progs=0'),false);assert.equal(L.lagOn('progs','?lag=0'),false);assert.equal(L.lagOn('progs','?lag_progs=1'),true);assert(L.LAG_DEFAULT_OFF.includes('progs'));});
+ok('lagOn(progs): default ON since Dec 26 2026 (calm-start; it was OFF since rc-lag2 FINAL), lag_progs=0 / lag=0 off',()=>{const L=world('')('lib/lagSwitches.ts');assert.equal(L.lagOn('progs',''),true);assert.equal(L.lagOn('progs','?lag_progs=0'),false);assert.equal(L.lagOn('progs','?lag=0'),false);assert.equal(L.lagOn('progs','?lag_progs=1'),true);assert(!L.LAG_DEFAULT_OFF.includes('progs'));});
 
 // ---- 2. OFF pins today ----
 const loadOff=world('?look=comic&lag_progs=0'),KO=loadOff('lib/graphics/comicFx.ts'),off=build(loadOff);

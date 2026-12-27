@@ -206,7 +206,7 @@ export function createCayMantas(scene:T.Scene,options:RayGroupsOptions={}){
  /* sea_surf (Dec 23 2026): the detailed manta (seaCreaturesKit.ts schoolOf): its shape and program on the same instanced draws; without the switch nothing here runs */
  let gone=false,school:ReturnType<CreatureKit['schoolOf']>|null=null;
  applyTier();const offTier=subscribeHeatTier(applyTier);
- withCreatures(k=>{if(!k||gone)return;school=k.schoolOf('manta');for(const r of islands){for(const m of [r.under,r.surface]){m.geometry=school.dress(m.geometry.getAttribute('aPhase'));m.material=school.material as unknown as T.MeshBasicMaterial&T.MeshLambertMaterial;}r.placed=false;}});
+ withCreatures(k=>{if(!k||gone)return;school=k.schoolOf('manta');for(const r of islands){for(const m of [r.under,r.surface]){m.geometry=school.dress(m.geometry.getAttribute('aPhase'));m.material=school.material as unknown as T.MeshBasicMaterial&T.MeshLambertMaterial;m.renderOrder=1/* the one that surfaces too: it is laid over the finished sea */;}r.placed=false;}});
  return {root,stats,update,islands,time,applyTier,friends,
   /** Town.tsx, comic look only: the island's pooled ring FX for the breach splashes. */
   setFx(f:typeof fx){fx=comicSea()?f:null;},

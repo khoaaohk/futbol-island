@@ -2,6 +2,8 @@
 import * as T from 'three';
 import { waveForm } from './waveShape';
 import { COMIC_SKY } from '../graphics/comicSky';
+import { ISLAND_DAY, ISLAND_NIGHT, ISLAND_SUNSET } from '../graphics/islandLighting';
+import { seaColours } from '../graphics/seaTone';
 import type { TimeOfDay } from '../town/fishing/timeOfDay';
 /** The player's own Day / Sunset / Night setting. */
 export type SurfSky = TimeOfDay;
@@ -30,6 +32,17 @@ export const SURF_LIGHT: Record<SurfSky, SurfLight> = {
   night: { through: [-.40, .30], sunCol: 0xc4cffa, low: 0x28306a, mid: 0x171e58, zenith: 0x090d36, glow: 0xaab8f2,
     deep: 0x103a78, body: 0x1f7cb0, gem: 0x14638f, leaf: 0x3a93b4, gold: 0x7fbede, rose: 0x8fb4ea, shallow: 0x4aa3c8, foam: 0xc9d8f8, foamShade: 0x5a70b4, reef: 0x6a86c8, calm: .75 },
 };
+/** The wave's own water at night. The flat sea is the island's indigo there and its lit crests are silver blue: with the table's turquoise the wave stood in it like a strip of another sea (Dec 26 2026). The table itself stays, others are tied to it (lib/under/currentLook.ts). */
+const WAVE_NIGHT = { deep: 0x0e2f6a, body: 0x1f5f9f, shallow: 0x5790cf, gem: 0x174c8a, leaf: 0x427fbc, gold: 0x8db4ea };
+/** What the wave is drawn with at an hour. */
+export const waveLight = (sky: SurfSky): SurfLight => sky === 'night' ? { ...SURF_LIGHT.night, ...WAVE_NIGHT } : SURF_LIGHT[sky];
+/** The horizon as the island shows it now (islandLighting.ts): the sky over the ride, its haze and what its water mirrors. `low` above is the first download's older number, which the sea's own tables are tied to: at sunset the horizon jumped from orange to yellow as you paddled out (Dec 26 2026). */
+export const HORIZON: Record<SurfSky, string> = { day: ISLAND_DAY.sky, sunset: ISLAND_SUNSET.sky, night: ISLAND_NIGHT.sky };
+/** One sea: the flat water of the ride has the colours of the island's sea round the surf deck. */
+export function isleWater(sky: SurfSky, out: T.Vector3[]) {
+  const c = seaColours(sky), bank = T.MathUtils.smoothstep(c[22].z, 5, 26);
+  out[0].copy(c[21]).lerp(c[2], bank); out[1].copy(c[1]); out[2].copy(c[0]); out[3].copy(c[19]); out[4].copy(c[5]); out[5].copy(c[17]).multiplyScalar(.26); out[6].copy(c[13]); out[7].set(c[22].x, c[22].y, c[12].y);
+}
 const TAB = 256;
 const glowTab = () => { const h = new T.DataTexture(new Uint16Array(TAB * 4), TAB, 1, T.RGBAFormat, T.HalfFloatType); h.minFilter = h.magFilter = T.LinearFilter; return h; };
 /** Five steps the shader had to take for every point of the wall, taken once: deep, emerald, green, amber, and the sky behind the thinnest water. */
@@ -42,8 +55,9 @@ export const surfUniforms = () => ({
   uSun: { value: new T.Vector3() }, uSunCol: { value: new T.Color() }, uLow: { value: new T.Color() }, uMid: { value: new T.Color() }, uZenith: { value: new T.Color() }, uGlow: { value: new T.Color() },
   uDeep: { value: new T.Color() }, uBody: { value: new T.Color() }, uShallow: { value: new T.Color() }, uGem: { value: new T.Color() }, uLeaf: { value: new T.Color() }, uGold: { value: new T.Color() }, uRose: { value: new T.Color() }, uReef: { value: new T.Color() }, uSand: { value: new T.Color() }, uFoam: { value: new T.Color() }, uShade: { value: new T.Color() },
   /** colour of the light that comes through 0 .. 6 metres of water; A = its share */ uGlowTab: { value: glowTab() },
-  uFlow: { value: null as T.Texture | null }, uSkin: { value: null as T.Texture | null }, uRipple: { value: null as T.Texture | null }, uReefTop: { value: null as T.Texture | null }, uReefBed: { value: null as T.Texture | null },
+  uFlow: { value: null as T.Texture | null }, uSkin: { value: null as T.Texture | null }, uRipple: { value: null as T.Texture | null }, /** the ripples of flat water: the island's own picture where there is an island, else the one above */ uSeaRip: { value: null as T.Texture | null }, uReefTop: { value: null as T.Texture | null }, uReefBed: { value: null as T.Texture | null },
   /** Depth of the sea floor (m), height of the coral heads (m), size of the big patterns (1, giants 2), lumps of the lip along WRAP. */ uBig: { value: new T.Vector4(1.6, .4, 1, 18) },
+  /** m the floor is moved, so that its corals lie where those of the island's bank lie as you paddle out (islandRoom.ts) */ uFloorAt: { value: new T.Vector2() },
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
   uLean: { value: 1 },
   /** the open sea (waveShape.ts Sea): gap, no, lag, run | first, each, clock, was | heights */ uSea: { value: new T.Vector4(40, 0, 0, 0) }, uSeaD: { value: new T.Vector4(40, 40, 0, 1) }, uSet: { value: [1, 1, 1, 1, 1, 1, 1, 1] },
@@ -51,6 +65,8 @@ export const surfUniforms = () => ({
   /** who lies on the water here: x, y, z, metres the water stands back from the board (surfWave.ts) */ uNear: { value: [0, 1, 2].map(() => new T.Vector4(0, -99, 0, 0)) },
   /** rings on the water: x, z (world), age, strength; how many */ uRip: { value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 9, 0)) }, uRipN: { value: 0 },
   uCalm: { value: 0 },
+  /** the island's sea at this hour (lib/graphics/seaTone.ts), for all water that lies flat: over the bank, further out, the deep; the sky it mirrors low and high; a lit crest; the air far out;
+   *  7 = how much sky lies on level water, on a ripple that turns to the light, and how soon the air closes in */ uIsle: { value: Array.from({ length: 8 }, () => new T.Vector3()) },
   /** size of one picture point as an angle (radians): how fine a copy of a picture can be seen */ uPix: { value: .001 },
   /** towards the sun, level */ uSunH: { value: new T.Vector2(0, 1) },
   /** the lumps of the wave (waveShape.ts waveForm): six vec4, one shared list */ uForm: { value: waveForm.u },
@@ -59,8 +75,8 @@ export const surfUniforms = () => ({
 });
 export type SurfUniforms = ReturnType<typeof surfUniforms>;
 export function setSurfLight(U: SurfUniforms, sky: SurfSky, dir: 1 | -1) {
-  const L = SURF_LIGHT[sky], sun = sunAt(sky, dir); U.uSun.value.fromArray(sun); U.uCalm.value = L.calm; U.uSunH.value.set(sun[0], sun[2]).normalize(); fillGlow(U.uGlowTab.value, L);
-  for (const [u, c] of [[U.uSunCol, L.sunCol], [U.uLow, L.low], [U.uMid, L.mid], [U.uZenith, L.zenith], [U.uGlow, L.glow], [U.uDeep, L.deep], [U.uBody, L.body], [U.uShallow, L.shallow], [U.uGem, L.gem], [U.uLeaf, L.leaf], [U.uGold, L.gold], [U.uRose, L.rose], [U.uReef, L.reef], [U.uFoam, L.foam], [U.uShade, L.foamShade]] as const) u.value.set(c);
+  const L = waveLight(sky), sun = sunAt(sky, dir); U.uSun.value.fromArray(sun); U.uCalm.value = L.calm; U.uSunH.value.set(sun[0], sun[2]).normalize(); fillGlow(U.uGlowTab.value, L); isleWater(sky, U.uIsle.value);
+  for (const [u, c] of [[U.uSunCol, L.sunCol], [U.uLow, HORIZON[sky]], [U.uMid, L.mid], [U.uZenith, L.zenith], [U.uGlow, L.glow], [U.uDeep, L.deep], [U.uBody, L.body], [U.uShallow, L.shallow], [U.uGem, L.gem], [U.uLeaf, L.leaf], [U.uGold, L.gold], [U.uRose, L.rose], [U.uReef, L.reef], [U.uFoam, L.foam], [U.uShade, L.foamShade]] as const) u.value.set(c);
 }
 /** The sky in one direction, shared by the dome, the far sea and the light on the water. */
 export const SKY_GLSL = `uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;uniform vec2 uSunH;

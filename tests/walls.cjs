@@ -9,6 +9,8 @@
 //  6. sums and picture reads a pixel, each kind of surface on its own;
 //  5. off: the kit draws exactly what it drew (same triangles, no marks), the paint has no patch.
 const assert=require('node:assert/strict'),path=require('node:path'),base=path.resolve(__dirname,'..'),{load}=require('./lib/ts-load.cjs');
+{// both ways in (Node / server and the client's walls.web.ts) hand wallArt.ts the switch before anybody can build with it, and there is no ring of imports
+ const r=f=>require('node:fs').readFileSync(path.join(base,f),'utf8');assert.match(r('lib/town/walls.web.ts'),/then\(m=>\{m\.own\.w=WALLS;WALLS\.m=m;\}/);assert.match(r('lib/town/walls.ts'),/art\.own\.w=WALLS;/);assert.doesNotMatch(r('lib/town/wallArt.ts'),/from '\.\/walls'/);}
 const {WALLS}=load('lib/town/walls.ts'),A=WALLS.m,F=load('lib/town/comicFacades.ts'),D=load('lib/town/comicFacadesDress.ts'),T=require('node:module').createRequire(base+'/package.json')('three');
 assert(A,'on by default');
 // ---- 1. classes

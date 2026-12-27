@@ -18,7 +18,7 @@ export const SKY_BY:Record<Hour,{horizon:string;mid:string;zenith:string;near:st
 /** A colour as it is on screen (the island's sky writes screen colours). */
 const raw=(h:string)=>new T.Vector3(...[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255) as [number,number,number]),lin=(h:string)=>{const c=new T.Color(h);return new T.Vector3(c.r,c.g,c.b);};
 const TOPS=Object.fromEntries(HOURS.map(h=>{const s=SKY_BY[h];return[h,[raw(s.horizon),raw(s.mid),raw(s.zenith),lin(s.near),lin(s.far),lin(s.rim),lin(s.high),new T.Vector3(...s.disc),lin(s.horizon),lin(s.mid)]];})) as Record<Hour,T.Vector3[]>;
-/** The sea's top from the air, joined to the island: the island's own water of that hour (lib/graphics/seaSurfText.ts LOOK, as it looks from two metres up): near, far. */
+/** The sea's top from the air, joined to the island: the island's own water of that hour (lib/graphics/seaTone.ts SEA_LOOK, as it looks from two metres up): near, far. */
 export const TOP_BY:Record<Hour,readonly [string,string]>={day:['#16b0d2','#1488bd'],sunset:['#1f8a9b','#46658f'],night:['#125a88','#10245c']};
 const JOINED=Object.fromEntries(HOURS.map(h=>[h,TOPS[h].map((v,i)=>i===3||i===4?lin(TOP_BY[h][i-3]):v)])) as Record<Hour,T.Vector3[]>;
 /** The swell seen from below: [metres from crest to crest, half its height, the way it runs (degrees from south towards east, as SEA_LAYERS of lib/graphics/seaSurfText.ts: 28 and -14, so it is the same sea from above), metres a second].
@@ -40,7 +40,7 @@ function ceiling(){const {rings,round,near,far}=NET,P=new Float32Array((rings*ro
 const f4=(v:number)=>v.toFixed(5);
 /** xz -> height (z) and slope (xy). */
 const SWELL_GLSL=`vec3 swell(vec2 p,float t){vec3 o=vec3(0.);float s,w;${SWELL.map(([m,a,d,v])=>{const k=2*Math.PI/m,r=d*Math.PI/180,x=Math.sin(r)*k,z=Math.cos(r)*k;return`s=p.x*${f4(x)}+p.y*${f4(z)}-t*${f4(v*k)};w=.5+.5*sin(s);o+=vec3(vec2(${f4(x)},${f4(z)})*cos(s)*w,w*w)*${f4(2*a)};`;}).join('')}return o;}`;
-/** How bright the sky stands in the window (duckLight.ts MOOD sky). */
+/** How bright the sky stands in the window (the surf's own: duckLight.ts OWN sky). */
 const SKY_K:Record<Hour,number>={day:1.25,sunset:1.45,night:2.3};
 export function createSurface(U:WaterUniforms,rays:number,isle=false){const tops=isle?JOINED:TOPS;
  const group=new T.Group(),{net,low}=ceiling(),plane=new T.PlaneGeometry(1,1);plane.rotateX(-Math.PI/2);
@@ -83,8 +83,8 @@ void main(){vec3 v=vP-uCam;float L=length(v);v/=L;vec2 s=slope(vP.xz,L)*.8;vec3 
  vec3 sea=mix(uTop[3],uTop[4],smoothstep(4.,60.,L)),sky=mix(uTop[8],uTop[9],smoothstep(0.,.2,r.y));
  vec3 c=mix(sea,sky,min(1.,f*1.1))+uFill*smoothstep(.25,.9,net)*.20*exp(-L*.03)+uTop[7]*pow(max(0.,dot(r,normalize(uSunDir+vec3(0.,-.35,0.)))),240.)*1.6*exp(-L*.012);
  float al=clamp(.34+f*.8+smoothstep(3.,46.,L)*.62,0.,1.);
- if(uFloat.w>.01){vec2 q=vP.xz-uFloat.xy;float cs=cos(uFloat.z),sn=sin(uFloat.z);q=vec2(q.x*cs-q.y*sn,(q.x*sn+q.y*cs)*.84);float r=length(q)+(net-.4)*.16+s.x*.5,w=(smoothstep(.62,.70,r)*(1.-smoothstep(.74,.98,r))+.45*smoothstep(1.16,1.22,r)*(1.-smoothstep(1.24,1.42,r)))*uFloat.w;c=mix(c,vec3(.93,1.,1.),w);al=mix(al,1.,w*.9);}
- ${isle?/* the island's sea: its colour holds, the sky lies on it only far out, the low sun breaks into sparks (no flat sheet of light) */`float far_=smoothstep(12.,160.,L),br=texture2D(uTex,vP.xz*.031+s*.2-uTime*.004).r;c=mix(sea,sky,f*(.16+.22*far_))*(.90+.20*br)+uTop[8]*smoothstep(.55,.95,net)*.16*exp(-L*.05)+uTop[7]*pow(max(0.,dot(r,normalize(uSunDir+vec3(0.,-.35,0.)))),160.)*smoothstep(.62,.9,net)*.8*exp(-L*.02);al=clamp(.80+f+smoothstep(2.,14.,L)*.2,0.,1.);if(uFloat.w>.01){vec2 q=vP.xz-uFloat.xy;float r2=length(q)+(net-.4)*.3+s.x*.5,w=(smoothstep(.7,.9,r2)*(1.-smoothstep(1.1,1.5,r2))+.5*smoothstep(1.9,2.1,r2)*(1.-smoothstep(2.1,2.6,r2)))*uFloat.w;c=mix(c,vec3(.86,.94,.96)*(.35+.65*uTop[8]),w*.9);al=mix(al,1.,w*.9);}`:''}
+ if(abs(uFloat.w)>.01){vec2 q=vP.xz-uFloat.xy;float cs=cos(uFloat.z),sn=sin(uFloat.z);q=vec2(q.x*cs-q.y*sn,(q.x*sn+q.y*cs)*.84);/* the sailfish: only its slim dome is out */if(uFloat.w<0.)q.x*=1.5;float r=length(q)+(net-.4)*.16+s.x*.5,w=(smoothstep(.62,.70,r)*(1.-smoothstep(.74,.98,r))+.45*smoothstep(1.16,1.22,r)*(1.-smoothstep(1.24,1.42,r)))*abs(uFloat.w);c=mix(c,vec3(.93,1.,1.),w);al=mix(al,1.,w*.9);}
+ ${isle?/* the island's sea: its colour holds, the sky lies on it only far out, the low sun breaks into sparks (no flat sheet of light) */`float far_=smoothstep(12.,160.,L),br=texture2D(uTex,vP.xz*.031+s*.2-uTime*.004).r;c=mix(sea,sky,f*(.16+.22*far_))*(.90+.20*br)+uTop[8]*smoothstep(.55,.95,net)*.16*exp(-L*.05)+uTop[7]*pow(max(0.,dot(r,normalize(uSunDir+vec3(0.,-.35,0.)))),160.)*smoothstep(.62,.9,net)*.8*exp(-L*.02);al=clamp(.80+f+smoothstep(2.,14.,L)*.2,0.,1.);if(abs(uFloat.w)>.01){vec2 q=vP.xz-uFloat.xy;if(uFloat.w<0.)q=vec2((q.x*cos(uFloat.z)-q.y*sin(uFloat.z))*1.5,q.x*sin(uFloat.z)+q.y*cos(uFloat.z));float r2=length(q)+(net-.4)*.3+s.x*.5,w=(smoothstep(.7,.9,r2)*(1.-smoothstep(1.1,1.5,r2))+.5*smoothstep(1.9,2.1,r2)*(1.-smoothstep(2.1,2.6,r2)))*abs(uFloat.w);c=mix(c,vec3(.86,.94,.96)*(.35+.65*uTop[8]),w*.9);al=mix(al,1.,w*.9);}`:''}
  gl_FragColor=vec4(c,al);${FINISH}}`});
  const uSky={value:0},back=new T.ShaderMaterial({uniforms:{...U,uSky,uTop},side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}',fragmentShader:WATER_GLSL(rays)+/* glsl */`varying vec3 vD;uniform float uSky;uniform vec3 uTop[10];
 void main(){vec3 d=normalize(vD);vec3 c;

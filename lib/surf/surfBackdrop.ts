@@ -4,7 +4,7 @@
  */
 import * as T from 'three';
 import { COMIC_SKY } from '../graphics/comicSky';
-import { SURF_LIGHT, sunAt, surfTurn, type SurfSky } from './surfLight';
+import { HORIZON, sunAt, surfTurn, type SurfSky } from './surfLight';
 import { CARD } from './surfPictures';
 
 const DOME_VERT = `attribute vec3 aSky;uniform vec2 uSunXZ;varying vec3 vD,vA;
@@ -38,9 +38,10 @@ void main(){float e=vD.y*inversesqrt(dot(vD,vD)),eu=max(e,0.);vec3 col=mix(mix(u
 /** The island's sky over the surf, drawn last and only where nothing covers it. `clouds` = the cloud picture (the island's own texture, or the page's download). */
 export class SurfSkyDome {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; private sun = new T.Vector3(1, 0, 0); private u; private view = new T.Vector3();
-  constructor(pix: { value: number }) {
+  /** `clock`: the island sky's own `uTime`. The clouds drift by it: with a clock each they stood in two places while one sea gave way to the other (Dec 26 2026). */
+  constructor(pix: { value: number }, clock: { value: number } = { value: 0 }) {
     const V = () => ({ value: new T.Vector3() });
-    this.u = { uHorizon: V(), uMidSky: V(), uZenith: V(), uGlow: V(), uTop: V(), uLit: V(), uBodyC: V(), uUnder: V(), uDiscCol: V(), uSunPl: { value: new T.Vector4() }, uFrame: { value: new T.Vector4() }, uSunXZ: { value: new T.Vector2() }, uTime: { value: 0 }, uTurn: { value: 0 }, uLowGlow: { value: 0 }, uPix: pix, uAtlas: { value: null as T.Texture | null } };
+    this.u = { uHorizon: V(), uMidSky: V(), uZenith: V(), uGlow: V(), uTop: V(), uLit: V(), uBodyC: V(), uUnder: V(), uDiscCol: V(), uSunPl: { value: new T.Vector4() }, uFrame: { value: new T.Vector4() }, uSunXZ: { value: new T.Vector2() }, uTime: clock, uTurn: { value: 0 }, uLowGlow: { value: 0 }, uPix: pix, uAtlas: { value: null as T.Texture | null } };
     this.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ uniforms: this.u, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, defines: { NIGHT: 0 }, depthWrite: false, side: T.DoubleSide }));
     this.mesh.name = 'sky-dome'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 1e6;
     // a drum up to 45 degrees (the bearing runs evenly along its flat sides), a cone above it
@@ -52,7 +53,7 @@ export class SurfSkyDome {
   get clouds() { return this.u.uAtlas.value; } set clouds(t: T.Texture | null) { this.u.uAtlas.value = t; }
   set(sky: SurfSky, dir: 1 | -1) {
     const L = COMIC_SKY[sky], c = new T.Color(), put = (u: { value: T.Vector3 }, hex: string | number) => { c.set(hex as string).getRGB(c, T.SRGBColorSpace); u.value.set(c.r, c.g, c.b); }, u = this.u;
-    put(u.uHorizon, SURF_LIGHT[sky].low); put(u.uMidSky, L.mid); put(u.uZenith, L.zenith); put(u.uGlow, L.glow); put(u.uTop, L.top); put(u.uLit, L.lit); put(u.uBodyC, L.body); put(u.uUnder, L.under); put(u.uDiscCol, L.disc);
+    put(u.uHorizon, HORIZON[sky]); put(u.uMidSky, L.mid); put(u.uZenith, L.zenith); put(u.uGlow, L.glow); put(u.uTop, L.top); put(u.uLit, L.lit); put(u.uBodyC, L.body); put(u.uUnder, L.under); put(u.uDiscCol, L.disc);
     const [x, y, z] = sunAt(sky, dir), h = Math.hypot(x, z), sx = x / h, sz = z / h, turn = surfTurn(dir) / 360; this.sun.set(x, y, z); { const m = this.mesh.material, night = L.stars > .5 ? 1 : 0; if (m.defines.NIGHT !== night) { m.defines.NIGHT = night; m.needsUpdate = true; } } u.uTurn.value = turn * Math.PI * 2; u.uLowGlow.value = L.low; u.uSunPl.value.z = 1 / L.discSize;
     const p = this.mesh.geometry.attributes.position, a = this.mesh.geometry.attributes.aSky as T.BufferAttribute, N = 73;
     for (let i = 0; i < p.count; i++) { const az = -Math.PI + ((i % N) / (N - 1)) * Math.PI * 2, dx = Math.cos(az), dz = Math.sin(az), s = Math.min(1, Math.max(0, (dx * sz - dz * sx + .3) / .6)), f = Math.max(0, dx * sx + dz * sz); a.setXYZ(i, (i % N) / (N - 1) + turn + 1, s * s * (3 - 2 * s), f * f * f); } a.needsUpdate = true;

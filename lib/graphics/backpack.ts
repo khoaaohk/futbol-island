@@ -209,6 +209,12 @@ export function createBackpack(){
   };
 }
 export type Backpack=ReturnType<typeof createBackpack>;
+/** calm-start (Dec 26 2026): a stand-in with the program of a pack that is WORN (`bake`'s attributes and its one morph target). The title linked a pack nobody wears yet: no morph target, another program; the player's own
+ *  was then the last one linked under the card, and the first picture stood still for it (0.3 to 1.1 s in the model of an iPhone with an empty shader cache). */
+export function wornBackpackKind(pack:Backpack):T.Mesh{
+  const a=()=>new T.Float32BufferAttribute(9,3),g=new T.BufferGeometry();for(const k of ['position','normal','color'])g.setAttribute(k,a());g.morphAttributes.position=[a()];g.morphAttributes.normal=[a()];
+  const mesh=new T.Mesh(g,pack.mesh.material);mesh.name='backpack-mesh';mesh.castShadow=mesh.receiveShadow=true;return mesh;
+}
 /**
  * The worn pack in a room or a portrait render (Oct 21 2026, user: "Backpack: not yet in the kit shop and other rooms"): one line
  * per room after the rig's bean look is set (docs/backpack.md). Folded (morph 0, never the jet, no flames), kit colours from

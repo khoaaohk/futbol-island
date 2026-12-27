@@ -85,7 +85,7 @@ let N = 0; const ok = async (name, fn) => { await fn(); N++; console.log('ok   '
     t0 = performance.now(); await S.roomSliceStep(() => false, async () => {})(); assert.ok(performance.now() - t0 < 200, 'no busy port: as before');
     assert.equal(S.RS_BUSY_WAIT_MS, 8000);
     const town = read('components/Town.tsx'), mod = read('lib/rooms/arcadeRoomModule.ts');
-    assert.match(town, /if\(lagOn\('roomslice'\)\)roomSliceBusySet\(\(\)=>rideRef\.current==='jetpack'\);/);
+    assert.match(town, /if\(conductor\.on\|\|lagOn\('roomslice'\)\)roomSliceBusySet\(\(\)=>rideRef\.current==='jetpack'\);/);
     assert.match(mod, /roomSliceStep\(\(\)=>!!slice\.urgent,\(\)=>slice\.step\(true\),roomSliceBusy/);
     delete global.requestAnimationFrame;
   });

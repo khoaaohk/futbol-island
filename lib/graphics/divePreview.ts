@@ -1,4 +1,4 @@
-import * as T from 'three';
+import * as T from 'three';import type {Conductor} from '../conductor';
 import {DIVE_ROOM_R,DIVE_SLOTS,DIVE_SPOTS,diveBlobR,diveCrestMask,diveDepthAt,diveRipple,type DiveSpot} from '../town/water/diveSpots';
 import {diveLayout,diveLayoutCover,type DiveLayout} from '../town/water/diveLayout';
 import {clearReefKit} from '../town/fishing/underwater';
@@ -162,9 +162,10 @@ export function buildDiveTells(spot:DiveSpot){
  if(L.tell.kind==='balls')L.tell.pts.forEach((p,i)=>{const [x,z]=I(p.x,p.z);// footballs afloat, bobbing like the buoys
   M.compose(new T.Vector3(x,WATER_Y+.06,z),Q.setFromEuler(new T.Euler(i,i*2,0)),new T.Vector3(L.tell.r,L.tell.r,L.tell.r));
   add(new T.IcosahedronGeometry(1,1),M,(_,l)=>{const k=Math.abs(l.x)+Math.abs(l.y)*1.3+Math.abs(l.z)*.7;return Math.sin(k*6)>.55?dark:white;},[1,i*2.17,0,0]);});
- if(L.tell.kind==='turtle'){const p=L.tell.pts[0],[x,z]=I(p.x,p.z),b=L.bowl!,[bx,bz]=I(b.x,b.z),yaw=Math.atan2(z-bz,x-bx)+Math.PI/2,t={geometry:seaTurtleBand('low')};// a turtle coming up to breathe (seaTurtle.ts low band, 160 triangles)
+ // the new sea's own turtles and rays swim round these two spots (zoneLife.ts, cayMantas.ts): these two stood in for them, one went up and down like a lift, dry and olive, the other was cut out of three triangles
+ if(L.tell.kind==='turtle'&&!REEF_ON.m){const p=L.tell.pts[0],[x,z]=I(p.x,p.z),b=L.bowl!,[bx,bz]=I(b.x,b.z),yaw=Math.atan2(z-bz,x-bx)+Math.PI/2,t={geometry:seaTurtleBand('low')};// a turtle coming up to breathe (seaTurtle.ts low band, 160 triangles)
   M.compose(new T.Vector3(x,WATER_Y-.08,z),Q.setFromEuler(new T.Euler(0,-yaw,0)),new T.Vector3(1.3,1.3,1.3));add(t.geometry,M,()=>new T.Color(1,1,1),[2,(spot.blob%7)*3,0,0]);}
- if(L.tell.kind==='ray'){const p=L.tell.pts[0],[cx,cz]=I(p.x,p.z),R=L.tell.r*sc,g=new T.BufferGeometry();// a ray silhouette gliding a loop over the shoal
+ if(L.tell.kind==='ray'&&!REEF_ON.m){const p=L.tell.pts[0],[cx,cz]=I(p.x,p.z),R=L.tell.r*sc,g=new T.BufferGeometry();// a ray silhouette gliding a loop over the shoal
   const s=1.1,wing=[0,0,1.1*s, 1.2*s,0,-.1*s, 0,0,-.5*s, 0,0,1.1*s, 0,0,-.5*s, -1.2*s,0,-.1*s, 0,0,-.5*s, .08*s,0,-.5*s, 0,0,-1.6*s];
   g.setAttribute('position',new T.Float32BufferAttribute(wing,3));M.makeTranslation(cx+R,UNDER_SURFACE_Y-.4,cz);add(g,M,()=>new T.Color(SHOAL_RAY),[3,0,cx,cz]);}
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('normal',new T.Float32BufferAttribute(N,3));
@@ -201,14 +202,19 @@ export function buildShoalDecals(spots:readonly DiveSpot[]){
 }
 
 /** `material` is the shore seabed's look (Town passes clearWin.shoalMaterial(), owned by the window). Without one (tests) it uses a plain unlit one. */
-export function createDivePreview(scene:T.Scene,bedAt?:(x:number,z:number)=>number,material?:T.Material,spots:readonly DiveSpot[]=DIVE_SPOTS){
+export function createDivePreview(scene:T.Scene,bedAt?:(x:number,z:number)=>number,material?:T.Material,spots:readonly DiveSpot[]=DIVE_SPOTS,
+ /** calm-start (Dec 26 2026, lib/conductor.ts): who gives the turns in which a spot's shoal is built (20 to 60 ms each on a slow phone; the four nearest used to be built in the first picture, out of sight). Null: at once. */turns:Pick<Conductor,'turn'>|null=null){
  const blend=createOceanBlend(scene),own=!material,mat=material??new T.MeshBasicMaterial({vertexColors:true,fog:false});if(own)mat.name='dive-preview';
- const cache=new Map<string,{geo:T.BufferGeometry;tells:T.BufferGeometry}>(),meshes:T.Mesh[]=[],tellMeshes:T.Mesh[]=[],k:number[]=[],cur:(DiveSpot|null)[]=[],tMat=tellMaterial();
+ const cache=new Map<string,{geo:T.BufferGeometry;tells:T.BufferGeometry}>(),meshes:T.Mesh[]=[],tellMeshes:T.Mesh[]=[],k:number[]=[],cur:(DiveSpot|null)[]=[],made:boolean[]=[],tMat=tellMaterial();
  const quiet=(m:T.Mesh)=>{m.visible=false;m.castShadow=m.receiveShadow=false;m.matrixAutoUpdate=false;m.raycast=()=>{};scene.add(m);return m;};
- for(let i=0;i<DIVE_SLOTS;i++){const m=quiet(new T.Mesh(new T.BufferGeometry(),mat));m.name='dive-preview-'+i;meshes.push(m);k.push(0);cur.push(null);
+ for(let i=0;i<DIVE_SLOTS;i++){const m=quiet(new T.Mesh(new T.BufferGeometry(),mat));m.name='dive-preview-'+i;meshes.push(m);k.push(0);cur.push(null);made.push(true);
   const t=quiet(new T.Mesh(new T.BufferGeometry(),tMat));t.name='dive-tells-'+i;tellMeshes.push(t);}
  const empty=meshes[0].geometry,emptyT=tellMeshes[0].geometry;
  const geoOf=(s:DiveSpot)=>{let g=cache.get(s.id);if(!g){g={geo:buildDivePreview(s,bedAt),tells:buildDiveTells(s)};cache.set(s.id,g);}return g;};
+ const asked=new Set<string>(),inSight=new Set<string>();let gone=false;
+ /** The spot's shoal, or null while it waits for its turn (one that is in sight comes first; it fades in when it is there). */
+ const soonGeo=(s:DiveSpot)=>{if(!turns||cache.has(s.id))return geoOf(s);
+  if(!asked.has(s.id)){asked.add(s.id);void turns.turn('dive',{rank:4,now:()=>inSight.has(s.id)?30:0}).then(ms=>{asked.delete(s.id);if(gone)return;if(ms<0)turns=null;/* the turns are over but this sea is not: at once from here on */else geoOf(s);});}return null;};
  // The far shoal decals: one draw for every zone, each zone's alpha eased by uDecalK.
  const decalK=spots.map(()=>0),uDecalK={value:decalK};
  const dMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});dMat.name='dive-shoal-decal';
@@ -224,8 +230,9 @@ export function createDivePreview(scene:T.Scene,bedAt?:(x:number,z:number)=>numb
    const view=tier<3?DIVE_PREVIEW.view[Math.max(0,tier)]:0;let any=false;tris=0;
    for(let i=0;i<DIVE_SLOTS;i++){const u=U[i];let spot:DiveSpot|null=null;
     if(u.w>0)for(const s of spots)if(s.x===u.x&&s.z===u.y){spot=s;break;}
-    if(spot!==cur[i]){cur[i]=spot;k[i]=0;const g=spot?geoOf(spot):null;meshes[i].geometry=g?g.geo:empty;tellMeshes[i].geometry=g?g.tells:emptyT;}
-    const want=live&&spot&&view>0&&Math.hypot(spot.x-x,spot.z-z)<view?1:0;
+    if(spot!==cur[i]){cur[i]=spot;k[i]=0;made[i]=false;}
+    if(!made[i]){const g=spot?soonGeo(spot):null;meshes[i].geometry=g?g.geo:empty;tellMeshes[i].geometry=g?g.tells:emptyT;made[i]=!spot||!!g;}
+    const near=live&&spot&&view>0&&Math.hypot(spot.x-x,spot.z-z)<view;if(near&&!made[i])inSight.add(spot!.id);const want=near&&made[i]?1:0;
     k[i]=want>k[i]?Math.min(1,k[i]+dt/DIVE_PREVIEW.fade):want<k[i]?Math.max(0,k[i]-dt/DIVE_PREVIEW.fade):k[i];// (a full shoal holds: it no longer dips a step every other frame)
     const kk=k[i]*k[i]*(3-2*k[i]);CL[i]=kk;meshes[i].visible=kk>0;tellMeshes[i].visible=kk>.5&&(tellMeshes[i].geometry.getAttribute('position')?.count??0)>0;
     if(kk>0){any=true;tris+=(meshes[i].geometry.getAttribute('position')?.count??0)/3+(tellMeshes[i].visible?tellMeshes[i].geometry.getAttribute('position').count/3:0);}}
@@ -241,7 +248,7 @@ export function createDivePreview(scene:T.Scene,bedAt?:(x:number,z:number)=>numb
   },
   get stats(){return {draws:meshes.filter(m=>m.visible).length,tells:tellMeshes.filter(m=>m.visible).length,decals,triangles:tris,built:cache.size,clear:[...CL]};},
   meshes,tellMeshes,decal,
-  dispose(){blend.release();frame?.clear('dive');for(let i=0;i<DIVE_SLOTS;i++){CL[i]=0;meshes[i].removeFromParent();tellMeshes[i].removeFromParent();}for(const g of cache.values()){g.geo.dispose();g.tells.dispose();}cache.clear();
+  dispose(){gone=true;blend.release();frame?.clear('dive');for(let i=0;i<DIVE_SLOTS;i++){CL[i]=0;meshes[i].removeFromParent();tellMeshes[i].removeFromParent();}for(const g of cache.values()){g.geo.dispose();g.tells.dispose();}cache.clear();
    empty.dispose();emptyT.dispose();if(own)mat.dispose();tMat.dispose();decal.removeFromParent();decal.geometry.dispose();dMat.dispose();},
  };
 }

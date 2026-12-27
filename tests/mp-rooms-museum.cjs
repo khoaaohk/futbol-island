@@ -7,7 +7,7 @@ require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const R=require('../lib/multiplayer/rooms/museum.ts'),H=require('../lib/multiplayer/rooms/museumHooks.ts');
 const L=require('../lib/museum/museumLayout.ts'),X=require('../lib/endgame/museum.ts'),Dr=require('../lib/museum/museumDoors.ts');
-const {Activity}=require('../multiplayer/protocol/presence.ts'),{WORLD_BOUNDS}=require('../multiplayer/protocol/limits.ts');
+const {Activity}=require('../multiplayer/protocol/presence.ts'),{OLD_BOUNDS}=require('../multiplayer/protocol/limits.ts');
 const D=R.MUSEUM_ROOM,inR=(r,x,z)=>x>=r.minX&&x<=r.maxX&&z>=r.minZ&&z<=r.maxZ,inArea=(x,z)=>D.areas.some(a=>inR(a.rect,x,z));
 let n=0;const t=(name,fn)=>{fn();n++;console.log('PASS '+name);};
 
@@ -18,7 +18,7 @@ t('descriptor: code, shape, bounds inside the wire and relay v1.1 box',()=>{
  const b=D.bounds;assert.deepEqual([b.minX,b.maxX,b.minZ,b.maxZ],[L.FLOOR.minX,L.FLOOR.maxX,L.FLOOR.minZ,L.FLOOR.maxZ]);
  for(const a of D.areas){assert.ok(a.rect.minX>=b.minX&&a.rect.maxX<=b.maxX&&a.rect.minZ>=b.minZ&&a.rect.maxZ<=b.maxZ,a.id);}
  assert.ok(Math.max(-b.minX,b.maxX)<=25-3&&Math.max(-b.minZ,b.maxZ+1)<=22-3,'inside the relay v1.1 ROOM_BOUNDS (25 x 22 incl. 3 m margin)');
- assert.ok(b.minX*10>=WORLD_BOUNDS.minX&&b.maxX*10<=WORLD_BOUNDS.maxX&&b.minZ*10>=WORLD_BOUNDS.minZ&&(b.maxZ+1)*10<=WORLD_BOUNDS.maxZ,'x/z dm inside WORLD_BOUNDS');
+ assert.ok(b.minX*10>=OLD_BOUNDS.minX&&b.maxX*10<=OLD_BOUNDS.maxX&&b.minZ*10>=OLD_BOUNDS.minZ&&(b.maxZ+1)*10<=OLD_BOUNDS.maxZ,'x/z dm inside OLD_BOUNDS');
  assert.deepEqual(D.wake,{remote:true,remoteFpsPhone:20,settleMs:300,batterySaver:false});
  assert.ok(D.caps.max<=5&&D.caps.fieldR===.8&&D.caps.stationR===2.5);
  assert.match(read('lib/museum/museumScene.ts'),/const MUSEUM_REMOTE_FPS=20;/,'scene remote fps matches the descriptor');

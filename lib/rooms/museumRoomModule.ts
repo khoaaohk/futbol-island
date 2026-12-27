@@ -4,7 +4,7 @@ import {EXHIBITS,exhibitState} from '@/lib/endgame/museum';
 import {certificateIds,type CertificateId} from '@/lib/endgame/certificate';
 import {readGraduations} from '@/lib/endgame/graduationStore';
 import {readMuseumCounts} from '@/lib/museum/useMuseumCounts';
-import {roomLookSig} from './roomStale';
+import {roomLookSig} from './roomStale';import {roomPieces} from './roomPieces';
 import type {RoomInstance,RoomModule,RoomSlice} from './roomHost';
 /**
  * Rooms R4: the History Museum as an in-page room module (lib/rooms/roomHost.ts). The SAME scene code as the /museum page
@@ -39,7 +39,7 @@ export const museumRoomModule:RoomModule<MuseumRoomCtx>={
      try{await slice.step(true);}catch(e){try{it.return(undefined as never);}catch{/* half-built: nothing on the GPU yet */}throw e;}}
     const built=scene as MuseumScene|null;if(!built)throw new Error('museum build');
     slice.progress(.6);await slice.step(true);
-    await built.prepareGpu();slice.progress(1);await slice.step();
+    await built.prepareGpu(roomPieces(slice));slice.progress(1);await slice.step();
    },
    enter(){scene?.activate();},
    render(){scene?.renderNow();},

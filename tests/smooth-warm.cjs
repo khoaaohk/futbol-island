@@ -41,6 +41,8 @@ ok('no KHR: one compile per step, its link forced in a later step, TOUCH_GAP_MS 
  const trace=[];for(let i=0;i<60;i++){r.tick(33);const p0=r.programs.length,g0=r.getUniformsCalls;q.step(33);trace.push([r.now(),r.programs.length-p0,r.getUniformsCalls-g0]);}
  for(const [,made,touched] of trace)assert(!(made&&touched),'never compile and force a link in the same step');
  const touches=trace.filter(t=>t[2]).map(t=>t[0]);assert.equal(touches.length,4);for(let i=1;i<touches.length;i++)assert(touches[i]-touches[i-1]>=W.TOUCH_GAP_MS-33);});
+ok('calm-start: warmFlight says how many programs may be on their way: none while a first draw waits, one, or four again',()=>{const {r,q}=island(12);r.tick(W.START_MS);let n=0;W.warmFlight(()=>n);
+ const go=k=>{for(let i=0;i<k;i++){r.tick(33);q.step(33);}return r.programs.length;};assert.equal(go(8),0);n=1;assert.equal(go(8),1,'one, until it is complete');r.programs[0]._done();assert.equal(go(8),2);n=4;assert.equal(go(12),5);n=0;for(const p of r.programs)p._done();assert.equal(go(8),5);W.warmFlight(()=>W.MAX_IN_FLIGHT);assert.equal(go(8),5+W.MAX_IN_FLIGHT);});
 ok('dedupe: shared materials compile once; casters get a depth twin with a plain target bound and no fog; a changed light set re-warms',()=>{
  const r=fakeRenderer(true);const scene=new T.Scene();scene.fog=new T.Fog(0xffffff,1,2);const l=new T.DirectionalLight();scene.add(l);const mat=new T.MeshStandardMaterial({name:'shared'});
  for(let i=0;i<5;i++){const m=new T.Mesh(new T.BufferGeometry(),mat);m.castShadow=i===0;scene.add(m);}

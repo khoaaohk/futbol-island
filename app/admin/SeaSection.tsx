@@ -24,6 +24,7 @@ const share=(n:number,of:number)=>of?fmtPct(n/of):'–';
 const bars=(rows:readonly Row[],of:number,num:(n:number)=>string=fmtInt):BarRow[]=>rows.map(r=>({key:r.id,label:r.label,value:r.value,text:of?`${num(r.value)} · ${share(r.value,of)}`:num(r.value)}));
 const table=(first:string,second:string,rows:readonly Row[],of:number,num:(n:number)=>string|number=n=>n):TableSpec=>({columns:[first,second,'Share'],rows:rows.map(r=>[r.label,num(r.value),share(r.value,of)])});
 const time=(sec:number)=>fmtDuration(sec*1000);
+const many=(n:number,one:string)=>`${fmtInt(n)} ${n===1?one:one+'s'}`;
 
 /** One view: the finding, the chart, the table. With nothing behind it: only the sentence. */
 const View=({title,v,t,wide,children}:{title:string;v:Said;t?:TableSpec;wide?:boolean;children:ReactNode})=><ChartCard title={title} lead={v.say} table={t} wide={wide} empty={!v.n} emptyText={v.say}>{children}</ChartCard>;
@@ -66,7 +67,8 @@ function Underwater({r}:{r:SeaReport['dive']}){
    <Names title="No visitor in this range:" names={r.places.never}/><Names title="Hidden places found:" names={r.hidden.rows.filter(h=>h.divers).map(h=>h.name)}/><Names title="Hidden places not found:" names={r.hidden.rows.filter(h=>!h.divers).map(h=>h.name)}/></View>
   <View title="Who dives and how long" v={r.who} t={table('Length of a dive','Dives',r.who.bands,dives)}><Columns rows={r.who.bands} unit="dives"/><Facts rows={[['Typical dive',lasts(r.who.medianSec)],['Average dive',lasts(r.who.avgSec)],['Dives per diver',divers?one(dives/divers):'–']]}/></View>
   <View title="How a dive ends" v={r.leave} t={table('End','Dives',r.leave.rows,dives)}><BarList wrap rows={bars(r.leave.rows,dives)} unit="dives" share={false}/></View>
-  <View title="How they travel" v={r.ways} t={{columns:['By','Time','Share of time','Divers who did'],rows:r.ways.rows.map(w=>[w.label,time(w.value),share(w.value,sec),w.divers])}}><BarList wrap rows={r.ways.rows.map(w=>({key:w.id,label:w.label,value:w.value,text:`${time(w.value)} · ${share(w.value,sec)}`,detail:`${fmtInt(w.divers)} divers`}))} unit="under water" share={false}/></View>
+  <View title="How they travel" v={r.ways} t={{columns:['By','Time','Share of time','Divers who did','Dives with it','Boosts','Leaps'],rows:r.ways.rows.map(w=>[w.label,time(w.value),share(w.value,sec),w.divers,w.dives??'–',w.boosts??'–',w.leaps??'–'])}}><BarList wrap rows={r.ways.rows.map(w=>({key:w.id,label:w.label,value:w.value,text:`${time(w.value)} · ${share(w.value,sec)}`,detail:[many(w.divers,'diver'),w.boosts?many(w.boosts,'boost'):'',w.leaps?many(w.leaps,'leap'):''].filter(Boolean).join(', ')}))} unit="under water" share={false}/>
+   <p className={a.note}>Dives, boosts and leaps of each ride are counted since the sailfish came.</p></View>
   <View title="How deep they go" v={r.depth} t={{columns:['Depth','Time','Share of time','Deepest point of so many dives'],rows:r.depth.rows.map(d=>[d.label,time(d.value),share(d.value,sec),d.deepest])}}><BarList wrap rows={bars(r.depth.rows,sec,time)} unit="at this depth" share={false}/></View>
   <View title="The Current" v={r.stream} t={{columns:['Ride in the Current','Rides','Share'],rows:[...r.stream.rows.map(x=>[x.label,x.value,share(x.value,r.stream.rides)]),...r.stream.out.map(x=>['Out near '+x.label,x.value,share(x.value,r.stream.rides)])]}}><BarList wrap rows={bars(r.stream.rows,r.stream.rides)} unit="rides" share={false}/>
    <Names title="They get out near:" names={r.stream.out.slice(0,5).map(x=>`${x.label} (${fmtInt(x.value)})`)}/></View>

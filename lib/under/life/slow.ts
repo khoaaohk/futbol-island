@@ -1,6 +1,7 @@
 /** Three that hardly move from their place, one program: sea slugs in bright skirts, the giant clam that opens and closes, sea urchins that point at you.
  *  Football idea, sea slug: the skirt move; the body stays, everything around it dances. Giant clam: the back line; closes when somebody comes, opens when they are gone. Sea urchin: all face the ball, all the time. */
-import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,once,spread,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,once,ROW,spread,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {TOSS} from './toss';
 import {bubbles,edge,FOOTBALL,limb,RISE} from './parts';
 /** Slug: z, half width, height over the axis, depth under it. The skirt goes round it. */
 const SLUG=[[.320,.004,.004,.004,1,.044],[.312,.032,.026,.024,1,.044],[.270,.056,.054,.038,1,.044],[.180,.074,.078,.042,1,.046],[.060,.086,.090,.044,1,.048],[-.080,.086,.090,.044,1,.048],[-.200,.068,.072,.042,1,.046],[-.300,.038,.040,.034,1,.042],[-.372,.006,.008,.008,1,.036]] as const;
@@ -71,8 +72,8 @@ export function createSeaSlug(o:LifeOptions&{range?:number}):Life{
  const h=herd({name:'sea-slug',built:once('sea-slug',seaSlugModel),material:look(o,0),n,U:o.U,tier,r:.42*size,from:4.5,to:7,see:28,firm:true}),P=h.P;
  const all=Array.from({length:n},(_,i)=>{const a=hash(seed+i)*6.283,r=i?.75:.15,x=at[0]+Math.cos(a)*r,z=at[2]+Math.sin(a)*r;return {x,z,a:hash(seed+i*2.1)*6.283,turn:0,fx:1e9,fz:0,gy:0,dance:0,rest:1.4+i*1.6,up:0,wait:-1,s:seed+i*2.3};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(let i=0;i<all.length;i++)if(all[i].dance<=0)all[i].wait=.05+i*.55;},update(t,dt,p){
-  for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.gy-.3,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(c.wait>0&&(c.wait-=dt)<=0)c.dance=.001;
-   if(c.dance>0){c.dance+=dt/5.6;if(c.dance>=1){c.dance=0;c.rest=8+hash(t+c.s)*9;}}else if(d<3.2&&(c.rest-=dt)<0)c.dance=.001;const k=c.dance,to=k>0?ease(0,.22,k)*(1-ease(.66,1,k)):0;c.up+=(to-c.up)*(1-Math.exp(-dt*5));
+  for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.gy-.3,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz),hit=h.hit[i];if(c.wait>0&&(c.wait-=dt)<=0)c.dance=.001;if(h.news[i]){/* off the floor, with its skirt in waves */h.news[i]=0;if(c.dance<=0||c.dance>.5)c.dance=.06;}
+   if(c.dance>0){c.dance+=dt/(hit>0?3.6:5.6);if(c.dance>=1){c.dance=0;c.rest=8+hash(t+c.s)*9;}}else if(d<3.2&&(c.rest-=dt)<0)c.dance=.001;const k=c.dance,to=k>0?ease(0,.22,k)*(1-ease(.66,1,k)):0;c.up+=(Math.max(to,hit*.9)-c.up)*(1-Math.exp(-dt*(5+5*hit)));
    // creeps in a slow bend, back when it has gone far enough
    const X=at[0]-c.x,Z=at[2]-c.z,far=Math.sqrt(X*X+Z*Z),g=far>R?clamp(wrap(Math.atan2(X,Z)-c.a),-1,1)*.5:.28*Math.sin(t*.13+c.s*3);c.turn+=(g-c.turn)*(1-Math.exp(-dt));c.a+=c.turn*dt*(1+2.5*c.up);const v=(.045+.10*c.up)*dt;c.x+=Math.sin(c.a)*v;c.z+=Math.cos(c.a)*v;
    const fx=c.x-c.fx,fz=c.z-c.fz;if(fx*fx+fz*fz>.0009){const y=floor(c.x,c.z);if(c.fx>1e8)c.gy=y;else c.gy+=(y-c.gy)*.7;c.fx=c.x;c.fz=c.z;}
@@ -82,18 +83,21 @@ export function createSeaSlug(o:LifeOptions&{range?:number}):Life{
 /** The giant clam: breathes with its lip; come near and it closes in three little jerks, wait and it opens wide and shows its pearl. The ring makes it clap. */
 export function createGiantClam(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??1,at=o.at??[0,-4,0],size=o.scale??1.12,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'giant-clam',built:once('giant-clam',giantClamModel),material:look(o,1),n,U:o.U,tier,r:.7*size,from:6,to:9,see:42,firm:true}),P=h.P,all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283,x=at[0]+(i?Math.cos(a)*2.2:0),z=at[2]+(i?Math.sin(a)*2.2:0);return {x,z,y:floor(x,z),yaw:hash(seed*2+i)*6.283,open:.8,shut:0,was:99,puff:0,clap:0,s:seed+i*1.9};});
+ const h=herd({name:'giant-clam',built:once('giant-clam',giantClamModel),material:look(o,1),n,U:o.U,tier,r:.7*size,from:6,to:9,see:42,firm:true}),P=h.P,all=Array.from({length:n},(_,i)=>{const a=hash(seed+i*2)*6.283,x=at[0]+(i?Math.cos(a)*2.2:0),z=at[2]+(i?Math.sin(a)*2.2:0);return {x,z,y:floor(x,z),yaw:hash(seed*2+i)*6.283,open:.8,shut:0,was:99,puff:0,clap:0,s:seed+i*1.9,/** A ball: seconds since it came (minus = none). */has:-1};});
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all)c.clap=2.4;},update(t,dt,p){
-  for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.y-.4,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d<1.75&&c.was>=1.75){c.shut=2.6;c.puff=1;}c.was=d;c.shut-=dt;c.clap=Math.max(0,c.clap-dt);
+  for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.y-.4,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d<1.75&&c.was>=1.75){c.shut=2.6;c.puff=1;}if(h.news[i]===2){/* a ball falls in */c.has=0;c.shut=0;c.clap=0;h.news[i]=0;}if(h.news[i]){/* shut, at once */h.news[i]=0;c.shut=1.95;c.puff=1;c.clap=0;}c.was=d;c.shut-=dt;c.clap=Math.max(0,c.clap-dt);
    let to=.82+.07*Math.sin(t*.7+c.s)+.11*(1-ease(3,7,d));if(c.shut>0){const q=2.6-c.shut;to=q<.16?.55:q<.42?.48:q<.58?.26:q<.85?.22:.02;}if(c.clap>0){const q=(2.4-c.clap)%.8;to=q<.34?.04:.95;if(q<.1&&c.clap>.3)c.puff=1;}
-   c.open+=(to-c.open)*(1-Math.exp(-dt*(to<c.open?13:c.clap>0?9:1.5)));c.puff=Math.max(0,c.puff-dt/1.7);
+   if(c.has>=0){/* wide open for it, then its lips are round the ball, it has a taste, and with a push out it goes (toss.ts) */const q=c.has,go=TOSS['giant-clam'].hold!;c.has+=dt;to=q<.2?.98:q<go-.14?.34+.10*Math.sin(q*17):1;if(q<go-.14&&c.has>=go-.14)c.puff=1;if(q>go+.7)c.has=-1;}
+   c.open+=(to-c.open)*(1-Math.exp(-dt*(to<c.open?13:c.has>=0?17:c.clap>0?9:1.5)));c.puff=Math.max(0,c.puff-dt/1.7);
    P[0]=c.x;P[1]=c.y-.115*size;P[2]=c.z;P[3]=0;P[4]=c.yaw;P[5]=0;P[6]=size*(1-.25*i);h.place(i);const j=i*4;h.iA[j]=c.open;h.iA[j+1]=0;h.iA[j+2]=c.puff;h.iA[j+3]=hash(c.s);}
   h.show();}};}
 /** Sea urchins, five in three colours: they creep a hand's breadth a minute; all their spines lean over to you, and the ring runs round them as a wave. */
 export function createSeaUrchin(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[5,4,2][tier],at=o.at??[0,-4,0],R=o.range??1.15,size=o.scale??1,floor=o.floor??(()=>-1e3),seed=o.seed??1;
- const h=herd({name:'sea-urchin',built:once('sea-urchin',seaUrchinModel),material:look(o,2),n,U:o.U,tier,r:.32*size,from:4,to:6.5,see:28,firm:true}),P=h.P,all=Array.from({length:n},(_,i)=>{const a=i*2.39996+seed,r=R*Math.sqrt((i+.3)/n),x=at[0]+Math.cos(a)*r,z=at[2]+Math.sin(a)*r;return {x,z,y:floor(x,z),yaw:hash(seed+i)*6.283,k:0,big:.80+.45*hash(seed*3+i),c:((i+.5)/3%1)*.94+.03,s:seed+i*1.7};});let heard=-9;
+ const h=herd({name:'sea-urchin',built:once('sea-urchin',seaUrchinModel),material:look(o,2),n,U:o.U,tier,r:.32*size,from:4,to:6.5,see:28,firm:true}),P=h.P,all=Array.from({length:n},(_,i)=>{const a=i*2.39996+seed,r=R*Math.sqrt((i+.3)/n),x=at[0]+Math.cos(a)*r,z=at[2]+Math.sin(a)*r;return {x,z,y:floor(x,z),yaw:hash(seed+i)*6.283,k:0,/** All its spines lean to the ball that sprang off it, and after it: so long still (s). */ball:0,big:.80+.45*hash(seed*3+i),c:((i+.5)/3%1)*.94+.03,s:seed+i*1.7};});let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;},update(t,dt,p){const e=t-heard,w=e<3.4?ease(0,.3,e)*(1-ease(2,3.4,e)):0;
-  for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.y-.1,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1,near=1-ease(1.8,4.5,d);c.k+=(near-c.k)*(1-Math.exp(-dt*2.2));const x=c.x+.05*Math.sin(t*.05+c.s*3),z=c.z+.05*Math.cos(t*.043+c.s*2),S=Math.sin(c.yaw),C=Math.cos(c.yaw);
-   P[0]=x;P[1]=c.y+.012*size;P[2]=z;P[3]=0;P[4]=c.yaw;P[5]=0;P[6]=size*c.big;h.place(i);const j=i*4;h.iA[j]=0;h.iA[j+1]=w;h.iA[j+2]=0;h.iA[j+3]=c.c;h.iB[j]=(dx*C-dz*S)/d;h.iB[j+1]=dy/d;h.iB[j+2]=(dx*S+dz*C)/d;h.iB[j+3]=c.k*(.85+.15*Math.sin(t*3+c.s));}
+  for(let i=0;i<all.length;i++){const c=all[i];let dx=p.x-c.x,dy=p.y-c.y-.1,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;const hit=h.hit[i];let near=1-ease(1.8,4.5,d);if(h.news[i]===2)c.ball=2.8;h.news[i]=0;
+   if(c.ball>0){/* where it sprang off first, then to you: that is where it goes */c.ball-=dt;near=1.3*ease(0,.5,c.ball);const e=ease(2.3,1.5,c.ball),l=i*ROW,q=h.blow;dx=dx/d*e-q[l+12]*(1-e);dy=dy/d*e-q[l+13]*(1-e);dz=dz/d*e-q[l+14]*(1-e);d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;}
+   c.k+=(near-c.k)*(1-Math.exp(-dt*(2.2+10*hit)));const x=c.x+.05*Math.sin(t*.05+c.s*3),z=c.z+.05*Math.cos(t*.043+c.s*2),S=Math.sin(c.yaw),C=Math.cos(c.yaw);
+   P[0]=x;P[1]=c.y+.012*size;P[2]=z;P[3]=0;P[4]=c.yaw;P[5]=0;P[6]=size*c.big;h.place(i);const j=i*4;h.iA[j]=0;/* all its spines stir */h.iA[j+1]=Math.max(w,hit);h.iA[j+2]=0;h.iA[j+3]=c.c;h.iB[j]=(dx*C-dz*S)/d;h.iB[j+1]=dy/d;h.iB[j+2]=(dx*S+dz*C)/d;h.iB[j+3]=c.k*(.85+.15*Math.sin(t*3+c.s));}
   h.show();}};}

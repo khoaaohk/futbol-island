@@ -62,7 +62,7 @@ ok('gating: off at heat tier 3-4 / Battery saver, out of range and while diving;
 ok('Town wires it: per frame after the shore window with the effective tier, off while diving, the shore bed depth, disposed',()=>{
  const t=read('components/Town.tsx');
  assert(/divePreview\.update\(dt,player\.root\.position\.x,player\.root\.position\.z,heat\.tier\+\(quality\.phone&&heat\.tier>=2\?1:0\),!dive\.diving\)/.test(t));
- assert(t.includes('createDivePreview(scene,(x,z)=>{const f=world.islandShore.field;return f?clearBedDepthAt(f,x,z):Infinity;},clearWin.shoalMaterial())'),'the shore seabed material (caustic light lines, depth look)');
+ assert(t.includes('createDivePreview(scene,(x,z)=>{const f=world.islandShore.field;return f?clearBedDepthAt(f,x,z):Infinity;},clearWin.shoalMaterial(),undefined,conductor.on?conductor:null)'),'the shore seabed material (caustic light lines, depth look)');
  const cw=read('lib/town/water/clearWindow.ts');assert(cw.includes("kind==='bed'||kind==='shoal'?CLEAR_UNDER(.7,1.5,'1.,.7',.25,1)"),'the shoal seabed is shaded exactly as the shore bed');
  assert(t.includes('divePreview.dispose()'));
 });

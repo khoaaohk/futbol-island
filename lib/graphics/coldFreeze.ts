@@ -102,13 +102,13 @@ export type EssWait={programs:number;objects:number;step:()=>boolean;left:number
  * Town (lag_essready): made once when the nb hold starts (frame 0 drawn, card still up). `step()` once per hold frame: polls + touches
  * the set's programs through noblock (budgeted); true = keep the card up. Ends when every program is first-used or at ESS_CAP_MS.
  */
-export function createEssWait(rendererIn:object,scene:T.Scene,camera:T.Camera,opts:{now?:()=>number;beacon?:(s:string)=>void;extra?:{scenes:readonly T.Object3D[];camera:T.Camera}|null;mode?:1|2;capMs?:number}={}):EssWait{
+export function createEssWait(rendererIn:object,scene:T.Scene,camera:T.Camera,opts:{now?:()=>number;beacon?:(s:string)=>void;extra?:{scenes:readonly T.Object3D[];camera:T.Camera}|null;mode?:1|2;capMs?:number;/** calm-start: named, but in no early picture: not waited for */skip?:((o:T.Object3D)=>boolean)|null}={}):EssWait{
  const renderer=rendererIn as unknown as R,now=opts.now??(()=>performance.now()),beacon=opts.beacon??(()=>{});const v2=opts.mode===2,cap=opts.capMs??(v2?ESS2_CAP_MS:ESS_CAP_MS);
  const t0=now(),progs=new Set<Prog>(),list=renderer.info.programs??[],label=new Map<Prog,string>();let objects=0;
  const take=(o:T.Object3D)=>{const ms=(o as T.Mesh).material;for(const m of Array.isArray(ms)?ms:[ms]){if(!m)continue;try{const p=renderer.properties.get(m)?.currentProgram;if(p){progs.add(p);if(!label.has(p))label.set(p,nbObjLabel(o,m));}}catch{}}};
  const objs:T.Object3D[]=[];try{scene.updateMatrixWorld();camera.updateMatrixWorld();}catch{}
  const hiddenOwn:T.Object3D[]=[];
- if(v2)scene.traverse(o=>{if(objs.length<ESS_MAX_OBJECTS&&drawable(o)&&ess2Of(o))objs.push(o);});// round 2: the named list only, hidden ones too (compiled with Town's scene: the real key)
+ if(v2)scene.traverse(o=>{if(objs.length<ESS_MAX_OBJECTS&&drawable(o)&&ess2Of(o)&&!opts.skip?.(o))objs.push(o);});// round 2: the named list only, hidden ones too (compiled with Town's scene: the real key)
  else scene.traverse(o=>{if(objs.length<ESS_MAX_OBJECTS&&essObject(o,camera,scene))objs.push(o);else if(drawable(o)&&playerOwn(o))hiddenOwn.push(o);});
  for(const o of objs){const b=list.length;try{renderer.compile(o,camera,scene);}catch{}objects++;for(let i=b;i<list.length;i++){progs.add(list[i]);if(!label.has(list[i]))label.set(list[i],nbObjLabel(o));}take(o);}// a cache hit makes nothing: its existing program is taken
  for(const o of hiddenOwn)take(o);// the player's hidden parts: never compiled here, but a program they already made (the backpack flame, XS +0.2 s) is waited for

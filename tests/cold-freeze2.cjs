@@ -15,9 +15,9 @@ const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockProgr
 const WT=tsLoad('lib/graphics/warmTrim.ts');
 
 ok('essMode: 0 by default, 1 / 2 by value, lag=0 off; essReadyOn for both; =1 still means round 1',()=>{
- assert.equal(NB.essMode(''),0);assert.equal(NB.essMode('?lag_essready=1'),1);assert.equal(NB.essMode('?lag_essready=2'),2);
+ /* calm-start Dec 26 2026: 2 is the default in the browser */assert.equal(NB.essMode(''),2);assert.equal(NB.essMode('?lag_essready=0'),0);assert.equal(NB.essMode('?lag=0'),0);assert.equal(NB.essMode(),0,'no page (Node, bakes): off');assert.equal(NB.essMode('?lag_essready=1'),1);assert.equal(NB.essMode('?lag_essready=2'),2);
  assert.equal(NB.essMode('?lag_essready=2&lag=0'),0);assert.equal(NB.essMode('?lag_essready=3'),0);
- assert.equal(CF.essReadyOn('?lag_essready=2'),true);assert.equal(CF.essReadyOn(''),false);
+ assert.equal(CF.essReadyOn('?lag_essready=2'),true);assert.equal(CF.essReadyOn(''),true);assert.equal(CF.essReadyOn('?lag_essready=0'),false);
  assert.equal(CF.essCapMs(''),800);assert.equal(CF.essCapMs('?ess_cap=50'),100);assert.equal(CF.essCapMs('?ess_cap=1200'),1200);
 });
 ok('softEssential: the phone blockers are soft (beach finds, the backpack flame under the player, stadium flags / sponsor ring); the player body, sky, ground are not',()=>{
@@ -46,12 +46,12 @@ function gateRun(ess2,name){
  const cam=new T.PerspectiveCamera(60,1,.1,1000);cam.position.set(0,0,0);cam.updateMatrixWorld();const scene=new T.Scene();
  const o=new T.Mesh(new T.PlaneGeometry(40,40),new T.MeshLambertMaterial());o.name=name;o.position.set(0,0,-20);o.updateMatrixWorld();scene.add(o);
  let drawn=0;
- for(let f=0;f<80;f++){t+=33;h.begin();try{r.renderBufferDirect(cam,scene,o.geometry,o.material,o,null);drawn++;}catch(e){}h.end();if(beacons.some(b=>b.startsWith('nb:block')))break;}
+ for(let f=0;f<300;f++){t+=33;h.begin();try{r.renderBufferDirect(cam,scene,o.geometry,o.material,o,null);drawn++;}catch(e){}h.end();if(beacons.some(b=>b.startsWith('nb:block')))break;}
  return {beacons,t};
 }
-ok('item 4: a never-completing stadium-stand-flags draw (size rule): today blocks after SIZE_WAIT_MS 400 ms (the +95 s phone block); essready=2 skips until the 2 s timeout',()=>{
+ok('item 4: a never-completing stadium-stand-flags draw (size rule): today blocks after SIZE_WAIT_MS 400 ms (the +95 s phone block); essready=2 skips until SOFT_WAIT_MS (Dec 26 2026: 8 s, it was the 2 s of a thing nobody may miss)',()=>{
  const a=gateRun(false,'stadium-stand-flags');const b=a.beacons.find(x=>x.startsWith('nb:block'));assert.ok(b,'blocks');assert.match(b,/^nb:block \? essential stadium-stand-flags$/,b);assert.ok(a.t<=600,'at ~400 ms: '+a.t);
- const c=gateRun(true,'stadium-stand-flags');const d=c.beacons.find(x=>x.startsWith('nb:block'));assert.ok(d,'the timeout still bounds it');assert.match(d,/ timeout stadium-stand-flags$/);assert.ok(c.t>=2000,'not before 2 s: '+c.t);
+ const c=gateRun(true,'stadium-stand-flags');const d=c.beacons.find(x=>x.startsWith('nb:block'));assert.ok(d,'the timeout still bounds it');assert.match(d,/ timeout stadium-stand-flags$/);assert.ok(c.t>=NB.SOFT_WAIT_MS&&c.t<NB.SOFT_WAIT_MS+200,'at 8 s, drawn at any price: '+c.t);
 });
 ok('createEssWait mode 2: only the named list (hidden too), its cap, ess:set2 / ess:left names',()=>{
  let t=0;const beacons=[];const scene=new T.Scene();const cam=new T.PerspectiveCamera();
@@ -63,6 +63,19 @@ ok('createEssWait mode 2: only the named list (hidden too), its cap, ess:set2 / 
  assert.equal(w.objects,1);assert.equal(w.programs,1);assert.ok(beacons.includes('ess:set2 1 1'),beacons.join('|'));
  t=500;assert.equal(w.step(),true);t=801;assert.equal(w.step(),false);
  assert.ok(beacons.includes('ess:wait 801 1 1 cap'),beacons.join('|'));assert.ok(beacons.includes('ess:left backpack-flame'),beacons.join('|'));
+});
+ok('calm-start (Dec 26 2026): what no early picture shows is not waited for (skip = the class list WT_LATER), the rest of the list is',()=>{
+ const made=[],scene=new T.Scene(),cam=new T.PerspectiveCamera(),finds=new T.Group();finds.name='beach-finds';scene.add(finds);for(const [n,mat] of [['match-fx-rings','comic-fx-match-ring'],['player-foot-ring',''],['beach-sparkles','pickup-glint'],['ball-trail-ribbon','comic-fx-stroke'],['backpack-mesh',''],['backpack-flame',''],['jetpack-downwash','comic-fx-jet'],['beach-finds-main','']]){const m=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());m.name=n;m.material.name=mat;m.visible=false;(n==='beach-sparkles'?finds:scene).add(m);}
+ const progs=[],r={info:{programs:progs},properties:{get:m=>({currentProgram:m.__p})},compile(o){made.push(o.name);o.material.__p={name:''};progs.push(o.material.__p);}};
+ const CF2=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':{essentialDraw:NB.essentialDraw,essMode:NB.essMode,nbObjLabel:NB.nbObjLabel,noBlockFor:()=>({settle:()=>0,pendingOf:()=>false})}});
+ assert.equal(CF2.createEssWait(r,scene,cam,{now:()=>0,beacon(){},mode:2,skip:WT.wtLater}).objects,4);assert.deepEqual(made.sort(),['backpack-flame','backpack-mesh','beach-finds-main','jetpack-downwash']);
+ assert.equal(CF2.createEssWait(r,scene,cam,{now:()=>0,beacon(){},mode:2}).objects,8,'&lag_calm=0: as before');assert.match(src('components/Town.tsx'),/essCapMs\(\):undefined,skip:conductor\.on\?wtLater:null\}\);/);
+});
+ok('calm-start: one pass for a flat ring is the same picture as two: its triangles lie in one plane, the same way round, none over another, so from any side one of the two passes had nothing to draw',()=>{
+ const L=[...src('components/Town.tsx').matchAll(/new T\.RingGeometry\(([\d.]+),([\d.]+),(\d+)\),new T\.MeshBasicMaterial\(\{[^}]*forceSinglePass:true[^}]*\}\)/g)];assert.equal(L.length,4);
+ for(const [,a,b,n] of L){const g=new T.RingGeometry(+a,+b,+n),p=g.attributes.position,x=g.index;let area=0;for(let i=0;i<p.count;i++)assert.equal(p.getZ(i),0);
+  for(let i=0;i<x.count;i+=3){const [A,B,C]=[0,1,2].map(k=>x.getX(i+k)),s=((p.getX(B)-p.getX(A))*(p.getY(C)-p.getY(A))-(p.getX(C)-p.getX(A))*(p.getY(B)-p.getY(A)))/2;assert.ok(s>0,'one way round');area+=s;}
+  assert.ok(Math.abs(area-(b*b-a*a)*n*Math.sin(2*Math.PI/n)/2)<1e-5,'the area of the ring, once');}
 });
 ok('warmtrim=3: parse, 400 ms default front, boost lead 6 s at >= 35 m/s only with the flag',()=>{
  assert.equal(WT.warmTrim('?lag_warmtrim=3'),'3');assert.equal(WT.wtBudgetMs('',WT.WT_BUDGET3_MS),400);assert.equal(WT.wtBudgetMs('?wt_budget=900',400),900);
@@ -85,7 +98,7 @@ ok('night-fixes (Dec 6): the first-walk comic effects in the ESS2 list + made fi
  assert.ok(iw.includes("dash:.42,dashN:9,cut:.12,name:'comic-fx-hit-pulse'})")&&src('lib/graphics/ballReactions.ts').includes("dash:.42,dashN:9,cut:.12,name:'comic-fx-hit-pulse'})"));
  assert.ok(iw.includes("fxMaterial({color:'#ffe17b',name:'comic-fx-hit-star'})")&&src('lib/graphics/ballReactions.ts').includes("fxMaterial({color:'#ffe17b',name:'comic-fx-hit-star'})"));
  assert.ok(iw.includes("fxStrokeMaterial('#fff1b3')")&&src('lib/graphics/ballEffects.ts').includes("fxStrokeMaterial('#fff1b3')"));
- assert.ok(iw.includes("new T.MeshBasicMaterial({color:'#fff0b7',transparent:true,opacity:.8,side:T.DoubleSide})")&&src('components/Town.tsx').includes("new T.MeshBasicMaterial({color:'#fff0b7',transparent:true,opacity:.8,side:T.DoubleSide})"));
+ assert.ok(iw.includes("new T.MeshBasicMaterial({color:'#fff0b7',transparent:true,opacity:.8,side:T.DoubleSide,forceSinglePass:true})")&&src('components/Town.tsx').includes("new T.MeshBasicMaterial({color:'#fff0b7',transparent:true,opacity:.8,side:T.DoubleSide,forceSinglePass:true})"));
  assert.match(iw,/if\(essReadyMode\(\)===2\)\{try\{essUploadKey\(renderer!\);\}catch\{\}lw\.add\(essTitleFirst\(\),true\);/,'still only under essready=2');
 });
 ok('ROUND 3: gashapon-glass in the ESS2 list (+ made first on the title); clear-window-* soft with essready=2 only (default rule untouched)',()=>{

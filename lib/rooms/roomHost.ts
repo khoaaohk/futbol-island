@@ -43,26 +43,29 @@ export interface RoomHostEnv{
  beacon?(line:string):void;
  onPhase?(phase:RoomPhase,key:string|null):void;
  onProgress?(p:number):void;
- /** Slice budget in ms (default 30). */
- sliceMs?:number;
+ /** Slice budget in ms (default 30); calm-start: what the island's conductor gave for this turn. */
+ sliceMs?:number|(()=>number);
+ /** calm-start (lib/rooms/roomEnd.ts): a broken-off build that is still being freed: the next room waits for it (`atOnce`: somebody stands at the door). With it a build that is let go notices at once, not at its next turn. */
+ ending?(atOnce:boolean):Promise<void>|null;
 }
+type Token={cancelled:boolean;urgent:boolean;/** resolved when the room is let go */gone?:Promise<void>;let?:()=>void};
 export type EnterResult='entered'|'fallback'|'ignored';
 export function createRoomHost(env:RoomHostEnv){
- const budget=env.sliceMs??30;
- let phase:RoomPhase='idle',key:string|null=null,inst:RoomInstance|null=null,token:{cancelled:boolean;urgent:boolean}|null=null,
+ const budget=()=>typeof env.sliceMs==='function'?env.sliceMs():env.sliceMs??30;
+ let phase:RoomPhase='idle',key:string|null=null,inst:RoomInstance|null=null,token:Token|null=null,last:Promise<unknown>|null=null,
   preparing:Promise<boolean>|null=null,entering=false,lastError='',readyMs=0,enterAt=0;
  const set=(p:RoomPhase)=>{phase=p;env.onPhase?.(p,key);};
  const mb=(b:number)=>(b/1048576).toFixed(1);
- function makeSlice(t:{cancelled:boolean;urgent:boolean}):RoomSlice{
+ function makeSlice(t:Token):RoomSlice{
   let start=env.now();
   return {get cancelled(){return t.cancelled;},get urgent(){return t.urgent;},progress(p){env.onProgress?.(Math.max(0,Math.min(1,p)));},
-   async step(force?:boolean){if(t.cancelled)throw new RoomCancelled();if(!force&&env.now()-start<budget)return;// R4: force = yield now (a sliced builder whose next piece may not fit the budget)
-    do{await env.yieldTask(t.urgent);if(t.cancelled)throw new RoomCancelled();}while(!t.urgent&&env.blocked());start=env.now();}};
+   async step(force?:boolean){if(t.cancelled)throw new RoomCancelled();if(!force&&env.now()-start<(t.urgent?Math.max(30,budget()):budget()))return;// R4: force = yield now (a sliced builder whose next piece may not fit the budget)
+    do{await (t.gone?Promise.race([env.yieldTask(t.urgent),t.gone]):env.yieldTask(t.urgent));if(t.cancelled)throw new RoomCancelled();}while(!t.urgent&&env.blocked());start=env.now();}};
  }
  /** Release the held / preparing room (dispose; a preparing one is disposed when its prepare settles). */
  function release(why='release'){
   if(phase==='inside')return false;// leave first
-  if(token)token.cancelled=true;token=null;preparing=null;
+  if(token){token.cancelled=true;token.let?.();}token=null;preparing=null;
   const old=inst;inst=null;const was=key;key=null;
   if(old&&(phase==='prepared'||phase==='failed'))try{old.dispose();}catch{/* best effort */}
   if(was)env.beacon?.(`room:release ${was} ${why}`.slice(0,72));
@@ -70,14 +73,15 @@ export function createRoomHost(env:RoomHostEnv){
  }
  /** Load + prepare `def` in the background (no-op when it is already held / preparing). Resolves true when prepared. */
  function prepare<C>(def:RoomDef<C>,urgent=false):Promise<boolean>{
-  if(key===def.key){if(phase==='prepared'||phase==='inside')return Promise.resolve(true);if(preparing){if(urgent&&token)token.urgent=true;return preparing;}}
+  if(key===def.key){if(phase==='prepared'||phase==='inside')return Promise.resolve(true);if(preparing){if(urgent&&token){token.urgent=true;env.ending?.(true);}return preparing;}}
   if(phase==='inside')return Promise.resolve(false);
   release('switch');
-  const t={cancelled:false,urgent};token=t;key=def.key;const t0=env.now();set('loading');env.beacon?.(`room:load ${def.key}`.slice(0,72));
+  const t:Token={cancelled:false,urgent},before=last;if(env.ending)t.gone=new Promise<void>(go=>{t.let=go;});token=t;key=def.key;const t0=env.now();set('loading');env.beacon?.(`room:load ${def.key}`.slice(0,72));
   let made:RoomInstance|null=null;
   const run=(async()=>{
    try{
     const mod=await def.load();if(t.cancelled)throw new RoomCancelled();
+    if(env.ending){if(before){await Promise.race([before,env.yieldTask(true)]);if(t.cancelled)throw new RoomCancelled();}const end=env.ending(t.urgent);if(end){await end;if(t.cancelled)throw new RoomCancelled();}}
     const slice=makeSlice(t);await slice.step();
     set('preparing');made=mod.create(def.ctx);inst=made;
     await made.prepare(slice);if(t.cancelled)throw new RoomCancelled();
@@ -90,7 +94,7 @@ export function createRoomHost(env:RoomHostEnv){
     env.beacon?.(`room:fallback prepare ${lastError}`.slice(0,72));return false;
    }
   })();
-  preparing=run;return run;
+  preparing=run;last=run;return run;
  }
  /** The door tap. Prepared: swap now. Loading / preparing / idle: prepare urgently, the caller shows the ring meanwhile. Not
   *  prepared in the end (failure / cancelled): 'fallback' = navigate to the page as before. A second tap while entering: 'ignored'. */

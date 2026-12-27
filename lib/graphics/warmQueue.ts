@@ -91,6 +91,8 @@ export const URGENT_CAP_X=2;
 /** lag_warmlist: a new island scan pass 4 s after the last one (15 s off): things built on approach (the stadium's crowd / flags /
  *  sponsor boards, area meshes) are queued before they come into view more often. A pass skips what it has seen: a cheap walk. */
 export const PASS_GAP_ORDER_MS=4000;
+/** calm-start (lib/graphics/driverQueue.ts): how many of its programs may be on their way (default MAX_IN_FLIGHT). */
+let flight:()=>number=()=>MAX_IN_FLIGHT;export function warmFlight(fn:()=>number){flight=fn;}
 export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:string)=>void;parallel?:boolean;order?:boolean;blockAware?:boolean}={}):WarmQueue{
  const order=opts.order===true;
  const now=opts.now??(()=>performance.now());const beacon=opts.beacon??(()=>{});
@@ -207,7 +209,7 @@ export function createWarmQueue(renderer:R,opts:{now?:WarmClock;beacon?:(s:strin
    if(!parallel&&toTouch.length&&t-lastTouch>=TOUCH_GAP_MS){const p=toTouch.shift()!;try{p.getUniforms?.();}catch{}settled(p);lastTouch=now();stats.msWork+=lastTouch-t;stats.maxStepMs=Math.max(stats.maxStepMs,lastTouch-t);jobsReady();return;}
    const end=t+SLICE_MS;let made=0;
    if(island&&!jobs.length)scan(t+.7);
-   while(now()<end&&made<MAX_NEW&&(parallel?inFlight.length<MAX_IN_FLIGHT:toTouch.length===0)){
+   while(now()<end&&made<MAX_NEW&&(parallel?inFlight.length<flight():toTouch.length===0)){
     const it=next();if(!it)break;const m=compileItem(it);stats.compiled++;made+=m.length;noteMade(it.job,m);
    }
    const w=now()-t;stats.msWork+=w;if(w>stats.maxStepMs)stats.maxStepMs=w;

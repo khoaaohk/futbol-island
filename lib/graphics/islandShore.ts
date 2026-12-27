@@ -546,7 +546,8 @@ export function createIslandShore(group:T.Group){
  const sliced=(steps:ShoreStep[],what:string,done:(f:ShoreField|null)=>void,getField:()=>ShoreField|null)=>{const t0=performance.now();
   prepCancel=runShoreSliced(steps,{budget:SHORE_SLICE_MS,next:nextSlice,done:s=>{prepCancel=null;if(disposed)return;say(`shore:${what} ${s.tasks}t ${s.maxMs}/${s.workMs}/${Math.round(performance.now()-t0)}`);done(getField());},
    fail:e=>{prepCancel=null;if(disposed)return;say(`shore:${what} fail ${String((e as Error)?.message??e).slice(0,16)}`);done(null);}});};
- const prepDone=(f:ShoreField|null)=>{prepField=f;prepState=f?'ready':'off';const w=prepWait;prepWait=null;w?.(f);};
+ let soon:(()=>void)|null=null;
+ const prepDone=(f:ShoreField|null)=>{prepField=f;prepState=f?'ready':'off';const w=prepWait;prepWait=null;w?.(f);const s=soon;soon=null;if(f)s?.();};
  const prepare=()=>{
   if(prepState!=='idle')return;if(!slicedOn()||townBakeCheck()){prepState='off';return;}
   const file=shoreFieldFile(),planesIn=townShoreReady();
@@ -564,7 +565,7 @@ export function createIslandShore(group:T.Group){
    e=>{if(disposed)return;say(`shore:file fail ${String((e as Error)?.message??e).slice(0,16)}`);fromPlanes();});
  };
  try{prepare();}catch{prepState='off';}
- return {
+ const shore={
   stats,
   /** The baked field on the CPU (null before the bake). */
   get field(){return cpu;},
@@ -587,10 +588,16 @@ export function createIslandShore(group:T.Group){
    if(prepState==='run'){say('shore:wait');prepWait=f=>{if(f){prepField=null;finish(f,'ahead');}else gpu();};return;}
    gpu();
   },
+  /** calm-start (Dec 26 2026): a field from the pre-built file needs neither the ground nor a picture of it, so the strip, the wave's sheet and the sea's pictures are made on the title or under the card, as soon as
+   *  it is decoded; they came one second after the first picture before, in the player's first steps. No such field: nothing here, the `bake` after the first picture as before. */
+  early(renderer:T.WebGLRenderer,scene:T.Scene,done?:(how:string)=>void){
+   if(stats.baked||disposed)return;const go=()=>shore.bake(renderer,scene,done);if(prepState==='ready')go();else if(prepState==='run')soon=go;
+  },
   /** Debug A/B only (`__fi2.islandWater.enabled=false`): hides the strip and the field. */
   set enabled(on:boolean){group.visible=on;setIsleField(on?texture:null,null);},
-  dispose(){disposed=true;prepCancel?.();prepCancel=null;prepField=null;prepWait=null;setIsleField(null,null);for(const g of geometries)g.dispose();geometries.length=0;material?.dispose();texture?.dispose();noise?.dispose();foam?.();foam=null;painter=null;group.clear();},
+  dispose(){disposed=true;prepCancel?.();prepCancel=null;prepField=null;prepWait=soon=null;setIsleField(null,null);for(const g of geometries)g.dispose();geometries.length=0;material?.dispose();texture?.dispose();noise?.dispose();foam?.();foam=null;painter=null;group.clear();},
  };
+ return shore;
 }
 /** What the bake draws (mem_slices, Town): the top-level ground objects (sampleIslandHeights shows exactly these). */
 export function shoreGround(scene:T.Scene):T.Object3D[]{return scene.children.filter(isGround);}

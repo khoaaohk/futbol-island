@@ -42,8 +42,8 @@ ok('0: wiring: the comic pass sizes from the CSS viewport x ratio (never getCurr
 
 // ---- switches
 ok('switches: essready + warmpace DARK (LAG_DEFAULT_OFF); =1 on; lag=0 off; warmpace values slow|idle|front|log, =1 = slow',()=>{
- assert.ok(L.LAG_DEFAULT_OFF.includes('essready')&&L.LAG_DEFAULT_OFF.includes('warmpace'));
- assert.equal(CF.essReadyOn(''),false);assert.equal(CF.essReadyOn('?lag_essready=1'),true);assert.equal(CF.essReadyOn('?lag_essready=1&lag=0'),false);
+ assert.ok(!L.LAG_DEFAULT_OFF.includes('essready')&&L.LAG_DEFAULT_OFF.includes('warmpace'));/* essready=2 ON since Dec 26 2026 (calm-start) */
+ assert.equal(CF.essReadyOn(''),true);assert.equal(CF.essReadyOn('?lag_essready=0'),false);assert.equal(CF.essReadyOn('?lag=0'),false);assert.equal(CF.essReadyOn('?lag_essready=1'),true);assert.equal(CF.essReadyOn('?lag_essready=1&lag=0'),false);
  assert.equal(CF.warmPace(''),null);for(const v of ['slow','idle','front','log'])assert.equal(CF.warmPace('?lag_warmpace='+v),v);
  assert.equal(CF.warmPace('?lag_warmpace=1'),'slow');assert.equal(CF.warmPace('?lag_warmpace=fast'),null);assert.equal(CF.warmPace('?lag_warmpace=slow&lag=0'),null);
 });
@@ -111,7 +111,7 @@ ok('1 wiring: Town makes the wait in the nb hold (card up), pauses the load warm
  const t=src('components/Town.tsx');
  assert.match(t,/if\(essOn&&!essW\)\{try\{essW=createEssWait\(renderer,scene,camera,\{beacon,extra:lwComicScenes\(renderer\)[^}]*\}\);\/\*[^*]*\*\/loadWarmPause\(renderer,true\);\}/);
  assert.match(t,/const essHold=!!essW&&essW\.step\(\);\s*if\(!essHold&&\(noBlockClean\(renderer\)\|\|performance\.now\(\)-nbHold>NB_HOLD_MS\)\)/);
- assert.match(t,/NB_HOLD_MS\+1500\+\(essOn\?ESS_CAP_MS:0\)\)/);assert.match(t,/essOn=essReadyOn\(\)/);
+ assert.match(t,/\},NB_HOLD_MS\+1500\+\(essOn\?ESS_CAP_MS:0\),conductor\.on\);/);assert.match(t,/essOn=essReadyOn\(\)/);
  assert.match(src('lib/graphics/comicRoomLook.ts'),/if\(essMode\(\)>0\)noBlockSoft\(renderer,\(\)=>inner\(sc,cam\)\);[^]*?else inner\(sc,cam\);/);
  assert.match(src('lib/graphics/noBlockPrograms.ts'),/const essOn=opts\.ess\?\?essMode\(\)>0/);
  assert.match(src('lib/graphics/loadWarm.ts'),/if\(ok\)\{known\.add\(x\.p as object\);nbMarkReady\(x\.p as object\);/);
@@ -189,9 +189,9 @@ ok('calmsplit: calm queue timing = cj:<name> <sync> <total> per job; off = no cj
   cq.admit('train-warm',0,()=>{clock+=700;});cq.open();timers.shift()();
   if(timing)assert.ok(b.includes('cj:train-warm 700 700'),b.join('|'));else assert.ok(!b.some(x=>/^cj:/.test(x)));}
 });
-ok('calmsplit wiring: Town routes train-warm + splash-warm through splitCompile only when on; timing when set',()=>{
+ok('calmsplit wiring: Town routes train-warm + splash-warm through splitCompile when on (calm-start: with the conductor, a step a turn); timing when set',()=>{
  const t=src('components/Town.tsx');assert.match(t,/timing:calmSplitMode\(\)!==null/);
- assert.match(t,/job=calmSplitMode\(\)==='on'\?splitCompile\(renderer,tr\.root,camera,scene,\{name:'train-warm'/);
- assert.match(t,/job=calmSplitMode\(\)==='on'\?splitCompile\(renderer,m,camera,scene,\{name:'splash-warm'/);
+ assert.match(t,/job=conductor\.on\|\|calmSplitMode\(\)==='on'\?splitCompile\(renderer,tr\.root,camera,scene,\{\.\.\.calmStep,name:'train-warm'/);
+ assert.match(t,/job=conductor\.on\|\|calmSplitMode\(\)==='on'\?splitCompile\(renderer,m,camera,scene,\{\.\.\.calmStep,name:'splash-warm'/);
 });
 if(failed){console.log(`cold-freeze: ${failed} FAILED`);process.exit(1);}console.log('cold-freeze: all ok');

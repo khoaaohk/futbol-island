@@ -1,7 +1,7 @@
 /** Three of the deep, one program: the giant squid that opens its arms like a flower, the dumbo octopus that flies with its ears, the oarfish that hangs upright like a silver ribbon.
  *  Football idea, giant squid: ten arms, one plan; the whole team spreads wide with the ball and closes up without it. Dumbo: short strokes, no hurry, always balanced on the turn.
  *  Oarfish: stand tall; head up, long back, and only the edge of you works. */
-import {both,build,col,ease,fin,hash,herd,leaf,lifeMaterial,loft,once,spread,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {apart,both,build,col,ease,fin,hash,herd,leaf,lifeMaterial,loft,once,spread,type Life,type LifeOptions,type Patch,type V3} from './kit';
 import {cruise,cruiser,edge,eye,flip,idler,limb,NOW,stay,turned,type Round,type Stay} from './parts';
 const v3=(...l:number[][])=>l as V3[];
 /** Squid: z, half width, height over the axis, depth under it. The mantle's edge turns in before the head begins. */
@@ -83,9 +83,9 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'deep',pose:POSE,
 export function createGiantSquid(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-40,0],size=o.scale??1.95,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*1.9)<.5?1:-1;
  const h=herd({name:'giant-squid',built:once('giant-squid',giantSquidModel),material:look(o,0),n:1,U:o.U,floor:o.floor,tier,r:1.5*size,from:15,to:22}),P=h.P,K:Round={R:o.range??10,speed:.85,turn,size,low:.75*size,top:9,keep:5.2,see:19,rate:.30,lean:.25,wide:1.2*size,ahead:4,over:.45,sway:.9},c=cruiser(at,K.R,0,hash(seed)*6.283,seed,K.low,floor,turn);let open=0,rest=3,run=-1;
- return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(open<=0){open=.001;run=0;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;cruise(c,K,o,at,p,floor);
-  if(open>0){open+=dt/6.4;if(open>=1){open=0;rest=8+hash(t)*8;}}else if(c.d<12&&(rest-=dt)<0){open=.001;run=0;}if(run>=0){run+=dt/2.8;if(run>1)run=-1;}const w=open>0?ease(0,.34,open)*(1-ease(.62,1,open)):0;
-  c.amp+=((.75-.35*w)-c.amp)*(1-Math.exp(-dt));c.q=(c.q+dt*1.7)%6.28318530718;P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=c.pitch*.7+.05*Math.sin(t*.5);P[4]=c.yaw;P[5]=c.roll*.4+.05*Math.sin(t*.43);P[6]=size;h.place(0);
+ return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(open<=0){open=.001;run=0;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;cruise(c,K,o,at,p,floor);const hit=h.hit[0];if(h.news[0]){/* its arms fly open, light runs along them, and it is off behind a cloud (bump.ts) */h.news[0]=0;if(open<=0)open=.03;run=0;}
+  if(open>0){open+=dt/(hit>0?3.0:6.4);if(open>=1){open=0;rest=8+hash(t)*8;}}else if(c.d<12&&(rest-=dt)<0){open=.001;run=0;}if(run>=0){run+=dt/2.8;if(run>1)run=-1;}const w=open>0?ease(0,.34,open)*(1-ease(.62,1,open)):0;
+  c.amp+=((.75-.35*w)+.6*hit-c.amp)*(1-Math.exp(-dt*(1+7*hit)));c.q=(c.q+dt*(1.7+5*hit))%6.28318530718;P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=c.pitch*.7+.05*Math.sin(t*.5);P[4]=c.yaw;P[5]=c.roll*.4+.05*Math.sin(t*.43);P[6]=size;h.place(0);
   h.iA[0]=c.q;h.iA[1]=c.amp;h.iA[2]=0;h.iA[3]=hash(c.s);h.iB[0]=c.turn;h.iB[1]=w;h.iB[2]=run;h.iB[3]=0;h.show();}};}
 /** Dumbos: two over the sea bed, up and down on their ears; near you, or when the ring comes, one flaps faster, rises and turns once about itself with its skirt spread. */
 export function createDumbo(o:LifeOptions&{range?:number}):Life{
@@ -93,16 +93,16 @@ export function createDumbo(o:LifeOptions&{range?:number}):Life{
  const h=herd({name:'dumbo',built:once('dumbo',dumboModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.5*size,from:7,to:10.5,see:40}),P=h.P,K:Stay={R:o.range??2.2,tall:1,speed:.40,rate:1.1,lean:.1,low:.55*size,top:3,keep:1.6,see:9,wide:.45*size,ahead:.6,rest:6,fond:.7};
  const all=Array.from({length:n},(_,i)=>({c:idler([at[0]+i*1.3,at[1]+i*.4,at[2]+i*1.1],K.R,seed+i*3.3,K.low,floor),up:0,rest:1.5+i*1.7,w:i%2?-1:1,home:[at[0]+i*1.3,at[1]+i*.4,at[2]+i*1.1] as V3}));
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const f of all)if(f.up<=0)f.rest=.1+hash(f.c.s)*.8;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
-  for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+i*1.3;f.home[1]=at[1]+i*.4;f.home[2]=at[2]+i*1.1;stay(c,K,o,f.home,p,floor);
-   if(f.up>0){f.up+=dt/4.2;if(f.up>=1){f.up=0;f.rest=6+hash(t+c.s)*7;f.w=-f.w;}}else if((c.near>.3||f.rest<.95)&&(f.rest-=dt)<0)f.up=.001;const k=f.up,l=k>0?Math.sin(k*3.14159):0,e=ease(.10,.85,k);
-   c.amp+=((.45+.55*l+c.speed*.4)-c.amp)*(1-Math.exp(-dt*3));c.q=(c.q+dt*(2.3+3.6*l))%6.28318530718;P[0]=c.x;P[1]=c.y+.06*Math.sin(c.q-1.2)+.42*l;P[2]=c.z;P[3]=-.10*c.speed+c.nod*.25;P[4]=c.yaw+c.look*.6+e*6.28318530718*f.w;P[5]=.07*Math.sin(t*.8+c.s);P[6]=size*(1-.2*i);h.place(i);
+  for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+i*1.3;f.home[1]=at[1]+i*.4;f.home[2]=at[2]+i*1.1;stay(c,K,o,f.home,p,floor);for(let k=0;k<i;k++)apart(c,all[k].c,1.05*size,dt);const hit=h.hit[i];if(h.news[i]){/* up and round it goes on its ears */h.news[i]=0;if(f.up<=0)f.up=.05;}
+   if(f.up>0){f.up+=dt/(hit>0?2.6:4.2);if(f.up>=1){f.up=0;f.rest=6+hash(t+c.s)*7;f.w=-f.w;}}else if((c.near>.3||f.rest<.95)&&(f.rest-=dt)<0)f.up=.001;const k=f.up,l=k>0?Math.sin(k*3.14159):0,e=ease(.10,.85,k);
+   c.amp+=((.45+.55*l+c.speed*.4+.35*hit)-c.amp)*(1-Math.exp(-dt*(3+8*hit)));c.q=(c.q+dt*(2.3+3.6*l+5*hit))%6.28318530718;P[0]=c.x;P[1]=c.y+.06*Math.sin(c.q-1.2)+.42*l;P[2]=c.z;P[3]=-.10*c.speed+c.nod*.25;P[4]=c.yaw+c.look*.6+e*6.28318530718*f.w;P[5]=.07*Math.sin(t*.8+c.s);P[6]=size*(1-.2*i);h.place(i);
    const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=0;h.iA[j+3]=hash(c.s);h.iB[j]=0;h.iB[j+1]=l;h.iB[j+2]=k>0?k*1.4>1?-1:k*1.4:-1;h.iB[j+3]=0;}
   h.show();}};}
 /** The oarfish: stands upright in the deep, head up; only the red seam of its back works. When it has seen you the crown spreads and a blue light runs down its whole length. */
 export function createOarfish(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-36,0],size=o.scale??1,floor=o.floor??(()=>-1e3),seed=o.seed??1;
  const h=herd({name:'oarfish',built:once('oarfish',oarfishModel),material:look(o,2),n:1,U:o.U,floor:o.floor,tier,r:2.6*size,from:13,to:19}),P=h.P,K:Stay={R:o.range??3.2,tall:1.2,speed:.22,rate:.28,lean:0,low:3.75*size,top:6,keep:2.4,see:14,wide:.8*size,ahead:.5,rest:11,fond:0},c=idler(at,K.R,seed,K.low,floor);let act=0,rest=2.5,run=-1;
- return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(act<=0){act=.001;run=0;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;stay(c,K,o,at,p,floor);
-  if(act>0){act+=dt/5.2;if(act>=1){act=0;rest=7+hash(t)*8;}}else if(c.near>.25&&(rest-=dt)<0){act=.001;run=0;}if(run>=0){run+=dt/2.6;if(run>1)run=-1;}const w=act>0?ease(0,.22,act)*(1-ease(.72,1,act)):0;
-  c.amp+=((.62+.2*Math.sin(t*.2+c.s)+.35*w)-c.amp)*(1-Math.exp(-dt));c.q=(c.q+dt*1.15)%62.8318530718;P[0]=c.x;P[1]=c.y+.10*Math.sin(t*.4+c.s);P[2]=c.z;P[3]=1.5+.07*Math.sin(t*.33+c.s);P[4]=c.yaw+.9;P[5]=0;P[6]=size;h.place(0);
+ return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(act<=0){act=.001;run=0;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;stay(c,K,o,at,p,floor);const hit=h.hit[0];if(h.news[0]){/* the crown goes up and blue light runs down all its length */h.news[0]=0;if(act<=0)act=.06;run=0;}
+  if(act>0){act+=dt/(hit>0?3.4:5.2);if(act>=1){act=0;rest=7+hash(t)*8;}}else if(c.near>.25&&(rest-=dt)<0){act=.001;run=0;}if(run>=0){run+=dt/2.6;if(run>1)run=-1;}const w=act>0?ease(0,.22,act)*(1-ease(.72,1,act)):0;
+  c.amp+=((.62+.2*Math.sin(t*.2+c.s)+.35*w+.5*hit)-c.amp)*(1-Math.exp(-dt*(1+6*hit)));c.q=(c.q+dt*1.15)%62.8318530718;P[0]=c.x;P[1]=c.y+.10*Math.sin(t*.4+c.s);P[2]=c.z;P[3]=1.5+.07*Math.sin(t*.33+c.s);P[4]=c.yaw+.9;P[5]=0;P[6]=size;h.place(0);
   h.iA[0]=c.q;h.iA[1]=c.amp;h.iA[2]=c.look;h.iA[3]=hash(c.s);h.iB[0]=c.turn;h.iB[1]=w;h.iB[2]=run;h.iB[3]=0;h.show();}};}

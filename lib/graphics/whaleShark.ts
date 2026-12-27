@@ -127,7 +127,7 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
  const lengths=new Float64Array(n+1);for(let i=1;i<=n;i++){const a=pts[i-1],b=pts[i%n];lengths[i]=lengths[i-1]+Math.hypot(b.x-a.x,b.z-a.z);}
  const own=!options.shared,res=options.shared??createWhaleSharkShared(options.kind),DEP=res.depth,total=lengths[n],time=res.time,geometry=res.geometry,material=res.material;
  const mesh=new T.Mesh(geometry,material);mesh.name=options.name??'summit-whale-shark';mesh.renderOrder=1;/* opaque, after the sea like the sharks */mesh.castShadow=mesh.receiveShadow=false;mesh.frustumCulled=true;mesh.matrixAutoUpdate=false;
- const root=new T.Group();root.name=mesh.name+'-root';root.add(mesh);scene.add(root);
+ const root=new T.Group();root.name=mesh.name+'-root';root.userData.landmark=true;/* camViews/content.ts leaves out far things by where they were last drawn: a whale not drawn yet stood at 0,0 for it, was left out for that, and so stayed at 0,0: never seen (Dec 27 2026). It has its own distance rule below. */root.add(mesh);scene.add(root);
  // A soft translucent shadow on the seabed (ONE mesh): only while the clear water window is open over a bed (setClearBed from
  // Town.tsx); hidden otherwise, so tiers 3-4 and the open sea pay nothing. Oct 20 2026: the whale shark's own outline seen from above
  // (fishSilhouette.ts, its geometry rasterized once into a soft alpha texture; was a round disc), turned and placed with the body.
@@ -174,7 +174,7 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
  /** Called from the island's frame update with the frustum the sharks just built. */
  function update(dt:number,reduced:boolean,frustum:T.Frustum,player:{x:number;z:number}){
   const d=Math.hypot(Math.max(box.minX-player.x,0,player.x-box.maxX),Math.max(box.minZ-player.z,0,player.z-box.maxZ));
-  root.visible=stats.visible=(state.enabled||state.ridden||state.free)&&d<DRAW;stats.awake=false;stats.updated=0;if(!root.visible)return;
+  const on=state.enabled||state.ridden||state.free;root.visible=stats.visible=(actor?actor.show(on,dt):on)&&d<DRAW;stats.awake=false;stats.updated=0;if(!root.visible)return;
   if(!state.placed||state.placedReduced!==reduced){place(0);state.placed=true;state.placedReduced=reduced;}
   sphere.center.copy(mesh.position);if(!state.ridden&&!state.free&&(d>NEAR||!frustum.intersectsSphere(sphere)))return;
   // Frozen (dt 0) or static ambience / reduced motion: already placed, so nothing uploads.
@@ -182,9 +182,9 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
   const step=Math.min(dt,.1);state.clock=(state.clock+step)%(2*Math.PI/1.15*400);if(own)time.value=state.clock;place(step);stats.updated=1;
   // Near the player only (pooled rings, <= ~2 a second): small trail ripples over the back, and a V wake while the fin cuts the surface.
   if(fx&&!reduced&&!state.ridden/* ridden: the ride's own wake (Town.tsx RIDE_WAKE_AT) */&&Math.hypot(mesh.position.x-player.x,mesh.position.z-player.z)<70){
-   if((state.bubbleT-=step)<=0){state.bubbleT=1.1;wakeAt.set(2.6,0,(Math.sin(state.clock*2.3))*.6).applyMatrix4(mesh.matrix);fx.ripple(wakeAt.x,WATER,wakeAt.z,.07,.5);}
+   if(!actor/* it has a wake of its own (seaCreaturesKit.ts ring) */&&(state.bubbleT-=step)<=0){state.bubbleT=1.1;wakeAt.set(2.6,0,(Math.sin(state.clock*2.3))*.6).applyMatrix4(mesh.matrix);fx.ripple(wakeAt.x,WATER,wakeAt.z,.07,.5);}
    state.finUp=mesh.position.y+DEP.finTop>WATER-.04;
-   if(state.finUp&&(state.finT-=step)<=0){state.finT=.45;finAt.set(DEP.finX,DEP.finTop,0).applyMatrix4(mesh.matrix);fx.ripple(finAt.x,WATER,finAt.z,.12,.8);}
+   if(!actor&&state.finUp&&(state.finT-=step)<=0){state.finT=.45;finAt.set(DEP.finX,DEP.finTop,0).applyMatrix4(mesh.matrix);fx.ripple(finAt.x,WATER,finAt.z,.12,.8);}
    if(actor){const p=actor.pose;if(p.splash&&fx.splash){finAt.set(-6.7,0,0).applyMatrix4(mesh.matrix);fx.splash(finAt.x,WATER,finAt.z);}if(p.blow){finAt.set(4.2,0,0).applyMatrix4(mesh.matrix);fx.ripple(finAt.x,WATER,finAt.z,.14,1);}}
    else if(comicSplash&&fx.splash){const c=time.value%HUMP_LIFT.cycle,up=c>1.6&&c<12.5?1:0;if(liftWas>=0&&up!==liftWas){finAt.set(-6.7,0,0).applyMatrix4(mesh.matrix);fx.splash(finAt.x,WATER,finAt.z);}liftWas=up;}
   }

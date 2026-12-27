@@ -65,6 +65,9 @@ const TAU = Math.PI * 2;
 // interval (at most 800 ms). Nothing else adapts: the render delay and the snapshot times stay exactly as they were, so a 10 Hz
 // stream behaves as before (an adaptive delay + time smoothing tried in 55625b19 stuttered close take-offs and left extra lag).
 const IV_CAP = 1.3, IV_CAP_MAX_MS = 800, IV_MAX = 1500, MOVED_M = 0.05;
+// ... and by more than half a metre a second (Dec 27 2026, two windows below the water): a diver who glides out or sways by a hand's width
+// is told of about once a second. Believed as their stream, that drew them 1.2 s late: up to 3 m behind when they swam off again, 10 on the Sailfish.
+const SLOW = 0.0005; // m per ms
 // The beacon tier (overnight soak Nov 12 2026): on a full island a member outside a watcher's nearest 12 arrives about once a second,
 // and no extrapolation can bridge 1 s of jetpack flight (34 m) without overshooting every stop. A slow-stream member is drawn further
 // in the past instead (BEACON_K x its moving interval in total), so it is always INTERPOLATED between real snapshots: smooth, about a
@@ -119,7 +122,7 @@ export function createInterp(opts?: { delayMs?: number; extrapolateMs?: number }
       // a teleport is a move no mode could make in the gap: 25 m, or more for a slow (beacon-tier) stream of a fast mode (1 s of jetpack is 34 m)
       const jumpM = Math.max(JUMP_M, extrapLimit(body[5]) * (recvMs - r.d[last]) / 1000);
       if (dx * dx + dy * dy + dz * dz > jumpM * jumpM) cut = 1;
-      const moved = dx * dx + dy * dy + dz * dz > MOVED_M * MOVED_M;
+      const far = Math.max(MOVED_M, (recvMs - r.d[last]) * SLOW), moved = dx * dx + dy * dy + dz * dz > far * far;
       if (recvMs === r.d[last]) { // same instant: replace newest, but keep its cut mark (a Warp must survive a same-ms retry)
         r.head = (r.head + SLOTS - 1) % SLOTS; r.n--;
         if (r.cut[r.head]) cut = 1;

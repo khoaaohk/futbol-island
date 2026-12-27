@@ -13,4 +13,8 @@ const body=s.match(/smoothstep\(\.0,\.55,y\)\*mix\((\.\d+),(\.\d+),lip\)/);asser
  // and where a beach ends in posts the wave runs out over some metres, no wall of water
  const pier=(x,z)=>Math.min(x<150?z:99,...Array.from({length:14},(_,i)=>Math.hypot(x-156-i*7,z)-.6)),e=waves({distance:pier,lift:(x,z)=>Math.max(-.5,-pier(x,z)*.2)}).filter(q=>q.z<9&&q.x>100&&q.x<200&&q.z>0).sort((a,b)=>a.x-b.x);
  for(let i=1;i<e.length;i++)if(e[i].x-e[i-1].x<1.6)assert(Math.abs(e[i].q-e[i-1].q)<.3,'a step in the wave at '+e[i].x.toFixed(0)+': '+e[i-1].q.toFixed(2)+' '+e[i].q.toFixed(2));}
+// No picture waits for it: the island is ONE loop of the coast, about 3000 columns, and it was computed in one step (83 ms in a picture on a slowed Mac right after the way back from the Arcade, Dec 26 2026).
+{const {createLoader}=require('./summit-harness.cjs'),{crestColumns}=createLoader()('lib/graphics/seaCrest.ts');let looks=0,most=0,steps=0;
+ const isle=(x,z)=>{looks++;const a=Math.atan2(z+8,x-200),r=Math.hypot((x-200)*.5,z+8);return r-(230+9*Math.sin(a*7)+4*Math.sin(a*23));},g=crestColumns({distance:isle,lift:()=>0},()=>-.4);let r;do{looks=0;r=g.next();most=Math.max(most,looks);steps++;}while(!r.done);
+ assert(r.value.n>2000,'the test holds a coast as long as the island\'s: '+r.value.n);assert(most<=12000,'one step looks at the shore field '+most+' times');assert(steps>100&&steps<2000,'steps: '+steps);}
 console.log('sea-crest: all ok');

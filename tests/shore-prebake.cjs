@@ -94,12 +94,22 @@ test('(c) wiring: lag_shore=0 = one synchronous task; default = made ahead, bake
   // a broken file: falls back to the planes, same result
   const L3=loader('?pb_town=1&lag_shore=1',{document:{}}),TB3=L3('lib/town/townBake.ts'),S3=L3('lib/graphics/islandShore.ts');
   TB3.setTownBake({v:TB3.TOWN_BAKE_V,gameplay:'g',shore:{w:NX,h:NZ,raw:planes.length}},'g',planes);TB3.setShoreFieldFile(Promise.reject(new Error('offline')));
-  const g3=new T.Group(),o3=S3.createIslandShore(g3);await new Promise(r=>o3.bake(null,null,()=>r()));assert.equal(g3.children.length,field.tiles.length,'offline file -> computed from the planes');o3.dispose();}
- const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(town,/world\.islandShore\.bake\(renderer,scene,how=>\{beacon\('shore:baked '\+how\)/,'Town beacons shore:baked when the field is in');
+  const g3=new T.Group(),o3=S3.createIslandShore(g3);await new Promise(r=>o3.bake(null,null,()=>r()));assert.equal(g3.children.length,field.tiles.length,'offline file -> computed from the planes');o3.dispose();
+  // calm-start (Dec 26 2026): `early`, under the loading card: in as soon as the field is decoded, once; the bake after the first picture finds it done; no field ahead: nothing, the bake as before
+  const soon=async f=>{for(let i=0;i<400&&!f();i++)await new Promise(r=>setTimeout(r,5));};
+  const L4=loader('?pb_town=1&lag_shore=1',{document:{}}),TB4=L4('lib/town/townBake.ts'),S4=L4('lib/graphics/islandShore.ts'),C4=L4('lib/graphics/shoreFieldCodec.ts');
+  const file=()=>{TB4.setTownBake({v:TB4.TOWN_BAKE_V,gameplay:'g',shore:{w:NX,h:NZ,raw:planes.length}},'g',planes);TB4.setShoreFieldFile(Promise.resolve(C4.encodeShoreField(field,quads,S4.SHORE_GRID,S4.SHORE_LEVELS,'x')));};
+  {file();const hows=[],g4=new T.Group(),o4=S4.createIslandShore(g4);o4.early(null,null,h=>hows.push('early '+h));assert.equal(g4.children.length,0,'nothing in the call itself');assert(!o4.stats.baked);await soon(()=>hows.length);
+   assert.deepEqual(hows,['early ahead']);assert.equal(g4.children.length,field.tiles.length);assert(o4.field&&o4.stats.baked);o4.bake(null,null,()=>hows.push('bake'));o4.early(null,null,()=>hows.push('again'));assert.equal(hows.length,1,'made once');assert.equal(g4.children.length,field.tiles.length);o4.dispose();}
+  {file();const hows=[],g4=new T.Group(),o4=S4.createIslandShore(g4);o4.early(null,null,()=>hows.push('early'));o4.bake(null,null,h=>hows.push('bake '+h));await soon(()=>hows.length);await new Promise(r=>setTimeout(r,30));assert.deepEqual(hows,['bake ahead'],'both asked while it was decoded: made once');assert.equal(g4.children.length,field.tiles.length);o4.dispose();}
+  {file();const g4=new T.Group(),o4=S4.createIslandShore(g4);let in4=0;o4.early(null,null,()=>in4++);o4.dispose();await new Promise(r=>setTimeout(r,120));assert.equal(in4,0,'the island went meanwhile');assert.equal(g4.children.length,0);}
+  {const L5=loader('?pb_town=1&lag_shore=0',{document:{}}),TB5=L5('lib/town/townBake.ts'),S5=L5('lib/graphics/islandShore.ts');TB5.setTownBake({v:TB5.TOWN_BAKE_V,gameplay:'g',shore:{w:NX,h:NZ,raw:planes.length}},'g',planes);
+   const g5=new T.Group(),o5=S5.createIslandShore(g5);let in5='';o5.early(null,null,()=>{in5='early';});await new Promise(r=>setTimeout(r,30));assert.equal(in5,'');assert(!o5.stats.baked,'no field ahead: left to the bake');o5.bake(null,null,h=>{in5=h;});assert.equal(in5,'sync');o5.dispose();}}
+ const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(town,/shoreIn=\(how:string\)=>\{beacon\('shore:baked '\+how\)/,'Town beacons shore:baked when the field is in');assert.match(town,/world\.islandShore\.bake\(renderer,scene,shoreIn\)/);assert.match(town,/if\(world\.islandShore\.stats\.baked\)\{shoreIn\('early'\);return;\}/,'also when it was made on the title');
  const pb=fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8');assert.match(pb,/if\(town&&lagOn\('shore'\)\)/);assert.match(pb,/e\.src===ts/,'only for the planes it was made from');
  assert(!/await[^;]*shore-field/.test(pb),'never awaited in the manifest step');
  const bt=fs.readFileSync(path.join(base,'scripts/bake-town.cjs'),'utf8');assert.match(bt,/put\('shore-field'/,'the island bake writes it');
- console.log('  ok   lag_shore=0: bake() is one synchronous task; default: made ahead (planes or file), bake applies; broken file -> planes');});
+ console.log('  ok   lag_shore=0: bake() is one synchronous task; default: made ahead (planes or file), bake applies; broken file -> planes; early: once, as soon as it is decoded');});
 
 test('(d) real island (when a baked town-shore file is on disk)',async()=>{
  const dirs=[path.join(base,'public/island/p'),...fs.readdirSync(path.join(base,'..')).map(d=>path.join(base,'..',d,'public/island/p'))];let file=null;

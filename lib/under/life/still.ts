@@ -2,7 +2,7 @@
  *  and a pair of leafy sea dragons that sway like weed.
  *  Football idea, grouper: the keeper; big, calm, always where the play comes to. Boxfish: turn on the ball in the tightest space. Trumpetfish: hide your run, stand still among the others, then go.
  *  Sea dragons: mirror your partner; whoever moves with the other never loses them. */
-import {ball,both,build,col,ease,hash,herd,leaf,lifeMaterial,loft,once,tube,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {apart,ball,both,build,col,ease,hash,herd,leaf,lifeMaterial,loft,once,tube,type Life,type LifeOptions,type Patch,type V3} from './kit';
 import {bubbles,edge,flip,idler,limb,NOW,RISE,stay,type Stay} from './parts';
 const v3=(...l:number[][])=>l as V3[];
 const sides=(part:number,A:V3[],B:V3[],nu:number,nv:number,far=false):Patch[]=>[leaf(part,A,B,nu,nv,1,far),leaf(part,flip(A),flip(B),nu,nv,1,far)];
@@ -104,8 +104,8 @@ const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'still',pose:POSE
 export function createGrouper(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,at=o.at??[0,-5,0],size=o.scale??1.72,floor=o.floor??(()=>-1e3),seed=o.seed??1;
  const h=herd({name:'grouper',built:once('grouper',grouperModel),material:look(o,0),n:1,U:o.U,floor:o.floor,tier,r:.75*size,from:9,to:13.5}),P=h.P,K:Stay={R:o.range??3,tall:.8,speed:.95,rate:.75,lean:.3,low:.42*size,top:.8,keep:2.3,see:12,wide:.6*size,ahead:1.6,rest:7,fond:.9},c=idler(at,K.R,seed,K.low,floor);let yawn=0,rest=2.5,shade=.2;
- return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(yawn<=0)yawn=.001;rest=6;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;stay(c,K,o,at,p,floor);
-  if(yawn>0){yawn+=dt/2.9;if(yawn>=1){yawn=0;rest=8+hash(t)*7;}}else if(c.near>.35&&(rest-=dt)<0)yawn=.001;const y=yawn>0?ease(0,.38,yawn)*(1-ease(.62,1,yawn)):0;shade+=((c.near>.5?.15+.7*(.5+.5*Math.sin(t*.55+c.s)):.15)-shade)*(1-Math.exp(-dt*.9));
+ return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(yawn<=0)yawn=.001;rest=6;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;stay(c,K,o,at,p,floor);const hit=h.hit[0];if(h.news[0]){/* its mouth falls open, and it goes dark */h.news[0]=0;if(yawn<=0)yawn=.03;}
+  if(yawn>0){yawn+=dt/(hit>0?1.8:2.9);if(yawn>=1){yawn=0;rest=8+hash(t)*7;}}else if(c.near>.35&&(rest-=dt)<0)yawn=.001;const y=yawn>0?ease(0,.38,yawn)*(1-ease(.62,1,yawn)):0;shade+=((hit>0?.15+.8*hit:c.near>.5?.15+.7*(.5+.5*Math.sin(t*.55+c.s)):.15)-shade)*(1-Math.exp(-dt*(.9+9*hit)));
   c.amp+=((.30+c.speed*.65)-c.amp)*(1-Math.exp(-dt*1.6));c.q=(c.q+dt*(1.7+c.speed*2.6))%6.28318530718;
   P[0]=c.x;P[1]=c.y+.03*Math.sin(t*.8+c.s);P[2]=c.z;P[3]=c.pitch*.6+y*.16;P[4]=c.yaw;P[5]=c.roll*.5;P[6]=size;h.place(0);h.iA[0]=c.q;h.iA[1]=c.amp;h.iA[2]=c.look*(1-y);h.iA[3]=hash(c.s);h.iB[0]=c.turn;h.iB[1]=y;h.iB[2]=shade;h.iB[3]=c.nod;h.show();}};}
 /** The boxfish: two or three about one spot; turns once about itself on the spot and blows you a bubble. */
@@ -114,9 +114,9 @@ export function createBoxfish(o:LifeOptions&{range?:number}):Life{
  const h=herd({name:'boxfish',built:once('boxfish',boxfishModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.42*size,from:5.5,to:8.5,see:36}),P=h.P,K:Stay={R:o.range??1.9,tall:.7,speed:.42,rate:1.7,lean:.1,low:.34*size,top:.6,keep:1.15,see:7,wide:.34*size,ahead:.5,rest:4.5,fond:.75};
  const all=Array.from({length:n},(_,i)=>({c:idler([at[0]+(i?Math.cos(i*2.4)*1.2:0),at[1]+i*.25,at[2]+(i?Math.sin(i*2.4)*1.2:0)],K.R,seed+i*3.7,K.low,floor),spin:0,rest:1.5+i*1.1,w:i%2?-1:1,home:[at[0]+(i?Math.cos(i*2.4)*1.1:0),at[1]+i*.25,at[2]+(i?Math.sin(i*2.4)*1.1:0)] as V3}));
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const f of all){if(f.spin<=0)f.rest=.1+hash(f.c.s)*.7;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
-  for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+(i?Math.cos(i*2.4)*1.1:0);f.home[1]=at[1]+i*.25;f.home[2]=at[2]+(i?Math.sin(i*2.4)*1.1:0);stay(c,K,o,f.home,p,floor);
-   if(f.spin>0){f.spin+=dt/2.4;if(f.spin>=1){f.spin=0;f.rest=6+hash(t+c.s)*7;f.w=-f.w;}}else if(f.rest<1||c.near>.3){if((f.rest-=dt)<0)f.spin=.001;}
-   const k=f.spin,e=k>0?ease(0,.62,k):0,kiss=k>.55?Math.sin((k-.55)/.45*3.14159):0;c.amp+=((.25+c.speed*1.5)-c.amp)*(1-Math.exp(-dt*2));c.q=(c.q+dt*(3+c.speed*6))%6.28318530718;
+  for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+(i?Math.cos(i*2.4)*1.1:0);f.home[1]=at[1]+i*.25;f.home[2]=at[2]+(i?Math.sin(i*2.4)*1.1:0);stay(c,K,o,f.home,p,floor);for(let k=0;k<i;k++)apart(c,all[k].c,.85*size,dt);const hit=h.hit[i];if(h.news[i]){/* round and round like a top */h.news[i]=0;if(f.spin<=0)f.spin=.05;}
+   if(f.spin>0){f.spin+=dt/(hit>0?1.4:2.4);if(f.spin>=1){f.spin=0;f.rest=6+hash(t+c.s)*7;f.w=-f.w;}}else if(f.rest<1||c.near>.3){if((f.rest-=dt)<0)f.spin=.001;}
+   const k=f.spin,e=k>0?ease(0,.62,k):0,kiss=k>.55?Math.sin((k-.55)/.45*3.14159):0;c.amp+=((.25+c.speed*1.5+.7*hit)-c.amp)*(1-Math.exp(-dt*(2+8*hit)));c.q=(c.q+dt*(3+c.speed*6+12*hit))%6.28318530718;
    P[0]=c.x;P[1]=c.y+.035*Math.sin(t*1.5+c.s)+.10*Math.sin(e*3.14159);P[2]=c.z;P[3]=c.nod*.35;P[4]=c.yaw+c.look*.6+e*6.28318530718*f.w;P[5]=.06*Math.sin(t*1.9+c.s)+Math.sin(e*3.14159)*.22*f.w;P[6]=size*(1-.16*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=0;h.iA[j+3]=hash(c.s);h.iB[j]=c.turn;h.iB[j+1]=kiss;h.iB[j+2]=0;h.iB[j+3]=0;}
   h.show();}};}
 /** The trumpetfish: hangs head down among the corals like one more stalk; then it tips level, is a fish, shoots a little way, and is a stalk again. */
@@ -126,17 +126,18 @@ export function createTrumpetfish(o:LifeOptions&{range?:number}):Life{
  const all=Array.from({length:n},(_,i)=>({c:idler([at[0]+i*.8,at[1],at[2]+i*.7],K.R,seed+i*3.1,K.low,floor),flat:0,act:0,rest:3+i*2.3,home:[at[0]+i*.8,at[1],at[2]+i*.7] as V3}));
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const f of all){if(f.act<=0)f.rest=.05+hash(f.c.s)*.6;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
   for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+i*.8;f.home[1]=at[1];f.home[2]=at[2]+i*.7;
+   const hit=h.hit[i];if(h.news[i]){/* the stalk is a fish after all, and shoots away */h.news[i]=0;f.act=1.7;c.left=-1;}
    if(f.act>0){f.act-=dt;if(f.act<=0)f.rest=7+hash(t+c.s)*8;}else if((c.near>.35||f.rest<.7)&&(f.rest-=dt)<0){f.act=2.6;c.left=-1;}
-   const go=f.act>0?1:0;stay(c,go?G:K,o,f.home,p,floor);f.flat+=(go-f.flat)*(1-Math.exp(-dt*3.2));const k=f.flat;
-   c.amp+=((.22+c.speed*.55)-c.amp)*(1-Math.exp(-dt*3));c.q=(c.q+dt*(1.4+c.speed*5))%6.28318530718;
+   const go=f.act>0?1:0;stay(c,go?G:K,o,f.home,p,floor);f.flat+=(go-f.flat)*(1-Math.exp(-dt*(3.2+9*hit)));const k=f.flat;
+   c.amp+=((.22+c.speed*.55+.6*hit)-c.amp)*(1-Math.exp(-dt*(3+8*hit)));c.q=(c.q+dt*(1.4+c.speed*5+9*hit))%6.28318530718;
    P[0]=c.x+.05*Math.sin(t*.7+c.s)*(1-k);P[1]=c.y+.04*Math.sin(t*.9+c.s);P[2]=c.z;P[3]=(-1.22+.09*Math.sin(t*.8+c.s))*(1-k)+c.pitch*k;P[4]=c.yaw;P[5]=.10*Math.sin(t*.6+c.s)*(1-k);P[6]=size*(1-.14*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=0;h.iA[j+3]=hash(c.s);h.iB[j]=c.turn*k;h.iB[j+1]=0;h.iB[j+2]=0;h.iB[j+3]=0;}
   h.show();}};}
 /** Two sea dragons, each the other's mirror: they sway like weed, bow to one another and go once about their middle. */
 export function createSeaDragon(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[2,2,1][tier],at=o.at??[0,-4,0],size=o.scale??.95,floor=o.floor??(()=>-1e3),seed=o.seed??1;
  const h=herd({name:'sea-dragon',built:once('sea-dragon',seaDragonModel),material:look(o,3),n,U:o.U,floor:o.floor,tier,r:.62*size,from:6,to:9,see:36}),P=h.P,K:Stay={R:o.range??1.6,tall:.4,speed:.13,rate:.3,lean:0,low:.42*size,top:.75,keep:1.7,see:7,wide:1.0*size,ahead:.5,rest:12,fond:.25},c=idler(at,K.R,seed,K.low,floor);let a=hash(seed)*6.283,bow=0,rest=2.5,w=1;
- return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(bow<=0)bow=.001;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;stay(c,K,o,at,p,floor);
-  if(bow>0){bow+=dt/6;if(bow>=1){bow=0;rest=7+hash(t)*8;w=-w;}}else if(c.near>.3&&(rest-=dt)<0)bow=.001;const nod=bow>0?Math.sin(Math.min(1,bow/.36)*3.14159):0,round=bow>.30?Math.sin((bow-.30)/.70*3.14159):0;a+=dt*w*(.10+.62*round);
+ return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){if(bow<=0)bow=.001;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;stay(c,K,o,at,p,floor);let hit=0;for(let i=0;i<n;i++){if(h.hit[i]>hit)hit=h.hit[i];if(h.news[i]){/* they duck, both of them, and go round each other */h.news[i]=0;if(bow<=0||bow>.4)bow=.03;}}
+  if(bow>0){bow+=dt/(hit>0?2.6:6);if(bow>=1){bow=0;rest=7+hash(t)*8;w=-w;}}else if(c.near>.3&&(rest-=dt)<0)bow=.001;const nod=bow>0?Math.sin(Math.min(1,bow/.36)*3.14159):0,round=bow>.30?Math.sin((bow-.30)/.70*3.14159):0;a+=dt*w*(.10+.62*round);
   const gap=(n>1?.62:0)*size+.07*Math.sin(t*.5);for(let i=0;i<n;i++){const b=a+i*3.14159,x=c.x+Math.cos(b)*gap,z=c.z+Math.sin(b)*gap;
    P[0]=x;P[1]=c.y+.05*Math.sin(t*.8);P[2]=z;P[3]=.10+.07*Math.sin(t*.8+.8);P[4]=Math.atan2(c.x-x,c.z-z)-w*.55*round;P[5]=(i?-1:1)*.06*Math.sin(t*.7);P[6]=size*(i?.93:1);if(n<2)P[4]=a;h.place(i);const j=i*4;h.iA[j]=0;h.iA[j+1]=.5;h.iA[j+2]=0;h.iA[j+3]=hash(seed);h.iB[j]=(i?-1:1)*w*round*.5;h.iB[j+1]=nod;h.iB[j+2]=0;h.iB[j+3]=0;}
   h.show();}};}

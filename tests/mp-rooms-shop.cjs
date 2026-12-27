@@ -38,7 +38,7 @@ const RP = load('lib/multiplayer/roomPos.ts', {}, {}, cache);
 const LAY = load('lib/shop/shopLayout.ts', {}, {}, cache);
 const CAST = load('lib/shop/shopCast.ts', {}, {}, cache);
 const { Mode, Zone, S, Activity, RoomCode, PROTOCOL_VERSION } = P;
-const { WORLD_BOUNDS } = load('multiplayer/protocol/limits.ts', {}, {}, cache);
+const { OLD_BOUNDS } = load('multiplayer/protocol/limits.ts', {}, {}, cache);
 const D = SH.SHOP_ROOM, inR = (r, x, z) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
 const shopRoom = read('components/shop/ShopRoom.tsx'), scene = read('lib/shop/shopScene.ts'), hooksSrc = read('lib/multiplayer/rooms/shopHooks.ts');
 
@@ -50,7 +50,7 @@ t('descriptor: code 7 = RoomCode.Shop = Activity.Shop, shape, bounds = the room 
   const b = D.bounds; deq([b.minX, b.maxX, b.minZ, b.maxZ], [-LAY.ROOM.halfW, LAY.ROOM.halfW, LAY.ROOM.back, LAY.ROOM.front]);
   const rb = RP.ROOM_BOUNDS[RoomCode.Shop]; deq([rb.minX, rb.maxX, rb.minZ, rb.maxZ], [b.minX, b.maxX, b.minZ, b.maxZ], 'same box as roomPos ROOM_BOUNDS (what the client clamps to)');
   assert.ok(Math.max(-b.minX, b.maxX) + 3 <= 12 && Math.max(-b.minZ, b.maxZ + .6) + 3 <= 10, 'inside relay v1.1 ROOM_BOUNDS Shop 12 x 10 (incl. 3 m margin)');
-  assert.ok(b.minX * 10 >= WORLD_BOUNDS.minX && b.maxX * 10 <= WORLD_BOUNDS.maxX && b.minZ * 10 >= WORLD_BOUNDS.minZ && (b.maxZ + 1) * 10 <= WORLD_BOUNDS.maxZ, 'x/z dm inside WORLD_BOUNDS');
+  assert.ok(b.minX * 10 >= OLD_BOUNDS.minX && b.maxX * 10 <= OLD_BOUNDS.maxX && b.minZ * 10 >= OLD_BOUNDS.minZ && (b.maxZ + 1) * 10 <= OLD_BOUNDS.maxZ, 'x/z dm inside OLD_BOUNDS');
   deq(D.caps, { max: 5, fieldR: .8, stationR: 2.5 });
   deq(D.door.inside, SH.SHOP_ARRIVAL); assert.ok(D.door.z > b.maxZ - .1 && D.door.z <= b.maxZ + .6, 'door on the sill');
 });

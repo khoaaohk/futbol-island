@@ -1,5 +1,5 @@
 /**
- * The manta racer you see: a flat glider with soft wings and a football's panels on its back; you lie on it behind a low glass. Two draws, made
+ * The manta you see: a smooth, flat glider with soft wings and a football's panels on its back; you lie on it behind a low glass. Two draws, made
  * here from shapes.ts, nothing to download. The wings are one sheet each that the vertex shader bends: rolled up it is a scroll on your back,
  * open it beats slowly, fast it lies flat. Its numbers are the swimmer's own (swim.ts, `wing`). Nose = +z, your body = the middle.
  */
@@ -7,7 +7,7 @@ import * as T from 'three';
 import {Shape,rgb,whole,type V3} from './shapes';
 import {FINISH,WATER_GLSL,glColor,type WaterUniforms} from './water';
 import {ICO} from './sub';
-import type {SwimState} from './swim';
+import {MANTA,type SwimState} from './swim';
 const CREAM=rgb('#fff6e2'),NAVY=rgb('#16314f'),PALE=rgb('#d9eef0'),W0=.44,SPAN=1.72,BACK=1,JET=2,LIGHT=3;
 /** From the middle (0) to the wing tip (1): front edge, back edge, half the thickness. */
 const front=(s:number)=>1.02-1.42*Math.pow(s,1.55)+.10*Math.sin(Math.PI*Math.min(1,s*2.2)),rear=(s:number)=>-1.02+.60*Math.pow(s,.75)+.10*Math.sin(Math.PI*s),thick=(s:number)=>.035+.27*Math.pow(Math.max(0,1-s*1.25),1.7);
@@ -53,7 +53,7 @@ void main(){if(uIn>.5)discard;vec3 n=normalize(vN),v=normalize(uCam-vP);float f=
  return{root,uniforms:uni,/** Where the water leaves (world). */jets,/** The wing tips (world): two thin strings in a boost. */tips,
   /** `lie` = the diver on it: his place and turn. It comes out of the pack on his back, slips under him, and the wings roll out. */
   frame(s:SwimState,lie:T.Object3D,dt:number,reduced:boolean){const k=s.wing;a.visible=k>.02;b.visible=k>.6;if(!a.visible)return;const grow=soft(k/.5),out=soft((k-.30)/.70);
-   beat+=((reduced?.05:.34*(1-Math.min(1,s.speed/15))+.05)*(1-.7*s.boost)-beat)*(1-Math.exp(-dt*3));ph=(ph+dt*(1.5+2.6*s.effort*(1-Math.min(1,s.speed/16))))%6.283185;turn+=(s.yawV*.16-turn)*(1-Math.exp(-dt*5));
+   beat+=((reduced?.05:.34*(1-Math.min(1,s.speed/(MANTA.top*1.15)))+.05)*(1-.7*s.boost)-beat)*(1-Math.exp(-dt*3));ph=(ph+dt*(1.5+2.6*s.effort*(1-Math.min(1,s.speed/(MANTA.top*1.23)))))%6.283185;turn+=(s.yawV*.16-turn)*(1-Math.exp(-dt*5));
    /* a boost: up with both wings, down once hard, then they lie swept back */if(s.surge>.12&&was<=.12)stroke=0;was=s.surge;stroke+=dt/.62;const one=reduced||stroke>1?0:(stroke<.36?Math.sin(stroke/.36*1.571):Math.cos((stroke-.36)/.64*4.712)*(1-(stroke-.36)/.64*.8));back+=((.42+.20*(reduced?0:1))*s.boost-back)*(1-Math.exp(-dt*6));uni.uBack.value=back*out;uni.uCurl.value=5.4*(1-out)+.05-.10*s.boost+.62*one*out;uni.uBeat.value=beat*out;uni.uPh.value=ph;uni.uTurn.value=turn*out;uni.uLit.value=s.boost;
    root.quaternion.copy(lie.quaternion);{const k=.14+.86*grow,q=reduced?0:s.surge;root.scale.set(k*(1-.08*q),k,k*(1+.15*q));}down.set(0,.30+(DROP-.30)*soft(k/.62),-.12*(1-grow)).applyQuaternion(root.quaternion);root.position.copy(lie.position).add(down);b.scale.setScalar(Math.max(.01,soft((k-.6)/.4)));root.updateMatrixWorld();jets.forEach((v,i)=>root.localToWorld(v.set(...MANTA_JETS[i])));tips.forEach((v,i)=>{const e=i?1:-1,t=SPAN-W0;let c=uni.uCurl.value+uni.uBeat.value*Math.sin(ph-t*1.5)+e*uni.uTurn.value;if(Math.abs(c)<.002)c=.002;root.localToWorld(v.set(e*(W0+Math.sin(c*t)/c),(1-Math.cos(c*t))/c,-.42-uni.uBack.value*t*t));});},
   dispose(){a.geometry.dispose();b.geometry.dispose();solid.dispose();clear.dispose();}};}
