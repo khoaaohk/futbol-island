@@ -118,11 +118,39 @@ function recorder(){
   assert.equal(s.fd.answered(s.now(),20),true,'it stood behind them');assert.equal(s.fd.factor,(s.now()+20)/(3*c));s.tick(20);assert.equal(s.fd.answered(s.now(),40),false,'no draw of ours since: that is the driver itself');
   const f=s.fd.factor;add();s.fd.step();s.tick(c*f+1);assert.equal(s.fd.answered(s.now(),1),false);assert.ok(s.fd.factor<f,'no wait: it may be faster');add();s.fd.step();assert.equal(s.fd.answered(s.now(),1e4),true);assert.equal(s.fd.factor,FD.FD_FACTOR_MAX);for(let i=0;i<20;i++){add();s.fd.step();s.fd.answered(s.now(),0);}assert.equal(s.fd.factor,1);
   add();s.fd.step();assert.equal(s.renderer.__busy(),true);s.fd.dispose();assert.ok(!s.renderer.__busy?.(),'the card goes');});
- ok("(3) three's own question (compileAsync: the sea's pictures on the title) waits while the driver makes them, a second at most, and is asked as before without them",()=>{
-  tsLoad('lib/graphics/safeCompileAsync.ts');const real=globalThis.setTimeout;let todo=[];globalThis.setTimeout=f=>{todo.push(f);return 0;};
-  try{const run=busy=>{todo=[];let asked=0;const m={},self={compile:()=>new Set([m]),properties:{get:()=>({currentProgram:{isReady:()=>++asked>=2}})},extensions:{get:()=>({})},...(busy?{__busy:busy}:{})};T.WebGLRenderer.prototype.compileAsync.call(self,{},{});let n=0;const seen=[asked];while(todo.length&&n<500){n++;todo.shift()();seen.push(asked);}return {n,seen,asked};};
-   const plain=run();assert.deepEqual(plain.seen,[1,2]);let k=0;const some=run(()=>k++<5);assert.deepEqual(some.seen.slice(0,6),[0,0,0,0,0,1],'asked when they are made');assert.equal(some.asked,2);const never=run(()=>true);assert.equal(never.seen.indexOf(1),100);assert.equal(never.asked,2,'and never for ever');}
-  finally{globalThis.setTimeout=real;}});
+ const compiles=[];
+ ok('(3) compileAsync on a Three renderer waits for first draws, keeps the shadow wrapper, and survives disposal',()=>{
+  const {installSafeCompileAsync}=tsLoad('lib/graphics/safeCompileAsync.ts'),{installShadowKernel}=tsLoad('lib/graphics/shadowKernel.ts');
+  const {gl}=recorder(),canvas={width:16,height:16,addEventListener(){},removeEventListener(){}};
+  gl.getContextAttributes=()=>({alpha:false});gl.getExtension=()=>null;gl.getShaderPrecisionFormat=()=>({precision:23});
+  const r=new T.WebGLRenderer({canvas,context:gl}),native=r.compileAsync;
+  assert.ok(Object.hasOwn(r,'compileAsync'),'r169 installs its own method on the instance');
+  installSafeCompileAsync(r);assert.notEqual(r.compileAsync,native);
+  assert.ok(installShadowKernel(r,4));const wrapped=r.compileAsync;
+  installSafeCompileAsync(r);assert.equal(r.compileAsync,wrapped,'Town reuses the title renderer');
+  const real=globalThis.setTimeout,todo=[];globalThis.setTimeout=(fn,ms)=>{assert.equal(ms,10);todo.push(fn);return 0;};
+  try{const run=({busy,parallel=true,dispose,empty=false}={})=>{
+    const scene=new T.Scene(),camera=new T.Camera(),target=new T.Scene(),m=new B();let asked=0;
+    r.__busy=busy;r.extensions.get=()=>parallel?{}:null;
+    r.compile=(...args)=>{assert.deepEqual(args,[scene,camera,target]);return new Set(empty?[]:[m]);};
+    r.properties.get(m).currentProgram={isReady:()=>++asked>=2};
+    compiles.push(r.compileAsync(scene,camera,target).then(result=>assert.equal(result,scene)));
+    if(dispose==='material')r.properties.remove(m);
+    if(dispose==='renderer')r.properties.dispose();
+    const seen=[asked];while(todo.length&&seen.length<500){todo.shift()();seen.push(asked);}
+    assert.equal(todo.length,0);return seen;
+   };
+   assert.deepEqual(run(),[1,2]);assert.deepEqual(run({parallel:false}),[0,1,2]);
+   assert.deepEqual(run({busy:()=>true,empty:true}),[0],'no status queries to defer');
+   let k=0;assert.deepEqual(run({busy:()=>k++<5}),[0,0,0,0,0,1,2]);
+   const never=run({busy:()=>true});assert.equal(never.indexOf(1),100);assert.equal(never.at(-1),2);
+   for(const dispose of ['material','renderer'])assert.deepEqual(run({dispose}),[1,1]);
+  }finally{globalThis.setTimeout=real;}});
+ await Promise.all(compiles);
+ ok('(3) both island renderer paths guard compileAsync before the shadow kernel can capture it',()=>{
+  assert.match(src('lib/town/islandWarm.ts'),/function configureIslandRenderer\(r:T\.WebGLRenderer\)\{[^}]*installSafeCompileAsync\(r\);[^}]*applyGfxDevSwitches\(r\)/);
+  assert.match(src('components/Town.tsx'),/renderer=warm\?\.renderer\?\?new T\.WebGLRenderer\([^]*?installSafeCompileAsync\(renderer\);[^]*?applyGfxDevSwitches\(renderer\)/);
+ });
  ok('(5) the no-block gate hears of each one: nothing of it waits for a turn in play',()=>{nbDrawn=[];const s=stage(),o=mesh(new B()),p=s.program(ALL);s.fd.offer(p,o,o.material,false,true);assert.deepEqual(nbDrawn,[]);s.fd.step();assert.deepEqual(nbDrawn,[p]);});
 
  // ---- (4) the load warm

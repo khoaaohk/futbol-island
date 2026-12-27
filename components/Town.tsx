@@ -52,7 +52,7 @@ const SWIM_SOUND_IN:WaterSoundFrame={in:false,under:0,kind:'tread',phase:0,speed
 const SWIM_SOUND_OFF:WaterSoundFrame={in:false,under:0,kind:'tread',phase:0,speed:0,fast:false,lite:false,reduced:false};// Oct 19 2026: fed every frame the swim block is skipped, so the wash stops when a jetpack take-off returns early
 import {stopIslandNarration} from '@/lib/audio/islandNarration';
 import {createIslandMusic} from '@/lib/audio/islandMusic';
-import * as T from 'three';import '@/lib/graphics/safeCompileAsync';// guarded compileAsync poll (the intermittent 'isReady' page error)
+import * as T from 'three';import {installSafeCompileAsync} from '@/lib/graphics/safeCompileAsync';
 import TravelIcon from './TravelIcon';
 import {createSpinGesture} from '@/lib/town/spinGesture';
 import {tapHaptic} from '@/lib/town/haptics';
@@ -739,6 +739,7 @@ export default function Island({returningFromArcade=false,openArcadePacks=false}
     const warm=takeWarmIsland();disposers.add(townGone);// fastload-2 fix: one island per page (a warm never starts beside Town's own)
     try{renderer=warm?.renderer??new T.WebGLRenderer({antialias:graphicsQuality().antialias,powerPreference:'default'});}catch{setFailed(true);return;}beacon('town:renderer');if(lagOn('primeorder')){poBeacon(beacon);if(poOn('log'))poLoadTap(renderer);poTownPhase(true);}/* prime-order (lib/graphics/primeOrder.ts; off: skipped) */if(pbLine)disposers.add(installRtWatch(renderer));/* rt:<size> beacons for each render target allocation (lib/graphics/loadDiag.ts; pre-built line only, prebuilt-3) */
     installNoBlock(renderer);/* lag_noblock (idempotent; the warm path installed it at creation) */driverQueue(renderer);installShaderSalt();/* ?shader_salt=<n> only */const lwH=installLoadWarm(renderer);if(lwH)disposers.add(()=>lwH.dispose());lwH?.first(firstDraws(renderer));/* first-draw: Town's own renderer (the title's has it) */const wtOn=!!lwH&&!!warmTrim();/* lag_warmtrim (lib/graphics/warmTrim.ts): the load warm gets the player's place + mode flags each frame *//* lag_loadwarm (lib/graphics/loadWarm.ts; idempotent: the title warm installed it at the renderer's creation) */bindCanvasRelease(renderer);// mem_canvas (lib/graphics/canvasRelease.ts): the island renderer's uploads release their canvases; before baseRender is captured
+    installSafeCompileAsync(renderer);
     const baseRender=renderer.render;// three's own render, before the comic look / view gate wrap it (the budgeted upload draws with it: lib/graphics/uploadBudget.ts)
     let savedMuted=false;try{savedMuted=localStorage.getItem('fi2-sound-muted')==='true';}catch{}
     const savedVolume=(key:string,fallback:number)=>{try{const raw=localStorage.getItem(key),n=raw===null?fallback:Number(raw);return Number.isFinite(n)?Math.max(0,Math.min(1,n)):fallback;}catch{return fallback;}};

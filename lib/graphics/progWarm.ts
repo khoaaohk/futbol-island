@@ -1,4 +1,4 @@
-import * as T from 'three';import './safeCompileAsync';
+import * as T from 'three';
 import {createPlayer} from './player';import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from './beanLook';import {createSkyDome} from './skyDome';
 import {createCharacterArrival} from './characterArrival';import {createJetExhaust} from './jetExhaust';
 import {createRideTrail} from './rideTrail';import {createFlightTrail} from './flightTrail';
