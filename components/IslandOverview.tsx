@@ -1,4 +1,4 @@
-import {createContext,useContext,useEffect,useRef,useMemo,memo,useState,useSyncExternalStore} from 'react';
+import {useContext,useEffect,useRef,useMemo,memo,useState,useSyncExternalStore} from 'react';
 import {ARCADE_DOOR,COACHES_DOOR,VENUES,type Format} from '@/lib/town/venues';
 import {MUSEUM_DOOR} from '@/lib/museum/museumDoors';
 import {SHOP_DOOR} from '@/lib/shop/shopDoors';
@@ -15,10 +15,10 @@ import {CAY_SHORE,CAY_SAND,CAY_LAWN,CAUSEWAY_PATH,CAUSEWAY_BEACHES,SANDBARS,FARM
 import {VENDING_MACHINES} from '@/lib/town/vendingCatalog';
 import {FISH_SPOTS,MARKET_STAND} from '@/lib/town/fishing/fishSpots';
 import {reefStore} from '@/lib/town/water/reefDiscovery';
-import {BELOW,QUIET,QUIET_LINE,quietMark,twoLines,YOU_MARK} from '@/lib/town/mapSheet';
+import {BELOW,PAPER,QUIET,QUIET_LINE,quietMark,twoLines,YOU_MARK} from '@/lib/town/mapSheet';
 import {JOBS} from '@/lib/town/jobs/jobCatalog';
 import {EAST_PIER,JETTY_PATH,PIER_TARGET_SPOTS} from '@/lib/town/eastPier';
-import {placeJobMarkers,placeGashaponMarkers,capsuleGlyph} from '@/lib/town/mapMarkers';
+import {placeJobMarkers,placeGashaponMarkers,capsuleGlyph,SIGN_FILL} from '@/lib/town/mapMarkers';
 import {islandGashaponMachines} from '@/lib/gashapon/machines';
 import {STADIUM,STADIUM2,STADIUM_ARRIVAL,STADIUM_GATE,STADIUM_PLAZA,PLAZA_ROAD,PARK_POND,PARK_LAWNS,PARK_GROVES,BOWL_APRON,PLAZA_LABEL,TRAIL_WIDTH,parkPathLines,s2WalkOutlinePoints,pondEdge} from '@/lib/town/westParkLayout';
 import {STANDS,standBack,standRect,standSpans} from '@/lib/town/stadiumSeats';
@@ -27,13 +27,14 @@ import ZiplineMapMark from './ZiplineMapMark';
 import CastleMapMarks from './CastleMapMarks';
 import {TrainLineMarks,TrainMapDots} from './TrainMapMarks';
 import type {TrainStation} from '@/lib/town/trainTrack';
+import {MapLive} from './mapLive';
 import FriendMapDots from './FriendMapDots';
 import PlayerMapDots from './PlayerMapDots';
 import type {FriendDot} from '@/lib/town/friendMarks';
 import {labelsIn,layoutMap,CLASSIC_MAP_NAMES,type MapLabel,type MapLayout,type MapWindow} from '@/lib/town/mapLayout';
 import {comicOn} from '@/lib/graphics/comicLook';
 import {STADIUM_NAME,STADIUM_NAME_CAPS} from '@/lib/stadium/dripfc';
-import {ComicMapSea,ComicMapTown,ComicBadge,PLACE_ICONS,MapIcon,comicMapNames,COMIC_MAP} from './IslandMapComic';
+import {ComicMapSea,ComicMapTown,ComicBadge,Disc,PLACE_ICONS,MapIcon,comicMapNames,COMIC_MAP} from './IslandMapComic';
 /** lag_stadium2 (stadium-land): the west coast moved ~90.5 m west. */
 const WEST_BEACH_LABEL_X=((globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land?-90.5:0)-312;
 // East Jetty (eastPier.ts): the straight stone walkway from the market seawall curling into its spiral, drawn from the same
@@ -59,21 +60,18 @@ const VENDING_MARKERS=VENDING_MACHINES.reduce<{id:string;x:number;z:number;names
 /** Gashapon marks (Nov 9 2026, owner: "add the gashapon to the map"): the 12 island machines (the Arcade's 2 are indoors), a
  *  Konbini pair sharing one mark, nudged clear of the V / F marks (lib/town/mapMarkers.ts placeGashaponMarkers). Static. */
 const GASHA_MARKERS=placeGashaponMarkers(islandGashaponMachines(),[...VENDING_MARKERS,...FISH_SPOTS]);
-function GashaponMark({x,z,localMap,r:size,ink='#294f43'}:{x:number;z:number;localMap:boolean;r?:number;ink?:string}){const r=localMap?5.4:size??9.5,c=capsuleGlyph(x,z,r*.58);
- return <><circle cx={x} cy={z} r={r} fill="#ffe1ef" stroke={ink} strokeWidth={localMap?1.3:1.8}/><path d={c.top} fill="#e94b3c"/><path d={c.bottom} fill="#ffffff"/>
-  <circle cx={x} cy={z} r={r*.58} fill="none" stroke={ink} strokeWidth={localMap?.9:1.3}/><path d={c.seam} stroke={ink} strokeWidth={localMap?.9:1.3}/></>;}
+function GashaponMark({x,z,localMap,r:size}:{x:number;z:number;localMap:boolean;r?:number}){const r=localMap?5.4:size??9.5,c=capsuleGlyph(x,z,r*.58);
+ return <><Disc x={x} z={z} r={r} fill={SIGN_FILL.g}/><path d={c.top} fill="#e94b3c"/><path d={c.bottom} fill="#ffffff"/><path d={c.seam} stroke="#8a4a52" strokeWidth={localMap?.9:1.3}/></>;}
 const JOB_MARKERS=placeJobMarkers(JOBS,[...VENDING_MARKERS,...FISH_SPOTS,...GASHA_MARKERS],VENUES,MARKET_STAND,[{x:ARCADE_DOOR.x,z:ARCADE_DOOR.z+30,w:64,h:20},{x:MUSEUM_MAP_POINT.x,z:MUSEUM_MAP_POINT.z-28,w:74,h:20},{x:SHOP_MAP_POINT.x,z:SHOP_MAP_POINT.z+26,w:78,h:20}]);// the full map's ARCADE, MUSEUM and KIT SHOP labels
-/** What changes on the full map while its ground stands still (the ground is memoized): whether it is open, and the names as the window shows them. */
-const Live=createContext<{open:boolean;names:readonly MapLabel[];L:MapLayout|null}>({open:false,names:[],L:null});
 /** The lines from the names' chips to their signs: under every mark. */
-function NameLines({ink}:{ink:string}){const {names,L}=useContext(Live);if(!L)return null;
- return <g className="map-name-lines" pointerEvents="none">{names.filter(l=>l.anchor).map(l=>{const a=l.anchor!;return <path key={l.id} d={`M${a.x} ${a.z}L${l.x} ${l.z}`} stroke={ink} strokeWidth="1.2"/>;})}</g>;}
+function NameLines(){const {names,L}=useContext(MapLive);if(!L)return null;
+ return <g className="map-name-lines" pointerEvents="none">{names.filter(l=>l.anchor).map(l=>{const a=l.anchor!;return <path key={l.id} d={`M${a.x} ${a.z}L${l.x} ${l.z}`} stroke={COMIC_MAP.cream} strokeWidth="1.8"/>;})}</g>;}
 /** What waits under water: the quiet marks of the map's other side (Dec 27 2026, lib/town/mapSheet.ts; before, an E on each reef with a jetpack badge
  *  on the far ones). A disc one tone darker than the sea; its name lies in the label layer of the large map. A tick = you have been there, by the island's
  *  own dives (reefDiscovery.ts) or in the sea (lib/under/saves.ts; read when the map opens). Its own small component, so the memoized terrain stays put. */
 function UnderMarks({layout}:{layout?:MapLayout|null}){
  const been=useSyncExternalStore(reefStore.subscribe,()=>reefStore.get().discovered,()=>NONE);useEffect(()=>reefStore.ensure(),[]);
- const {open}=useContext(Live),sea=useMemo(()=>{try{return open&&localStorage.getItem('fi2-under-sea')||'';}catch{return '';}},[open]);
+ const {open}=useContext(MapLive),sea=useMemo(()=>{try{return open&&localStorage.getItem('fi2-under-sea')||'';}catch{return '';}},[open]);
  return <g className="map-under-marks" pointerEvents="none">{BELOW.filter(m=>!layout||layout.pinAt['u:'+m.id]).map(m=>{const done=!!layout&&(been.has(m.id)||sea.includes(`"${m.id}"`));
   return <g key={m.id} aria-label={`Under water: ${m.name}${done?' (you have been there)':''}`} data-under-mark={m.id} transform={`translate(${m.x} ${m.z}) scale(${(layout?layout.pinAt['u:'+m.id].r:5.4)/9})`} dangerouslySetInnerHTML={{__html:quietMark(m.glyph,QUIET.sea)+(done?UNDER_TICK:'')}}/>;})}</g>;
 }
@@ -193,8 +191,8 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
    <text x={(STADIUM_PLAZA.minX+STADIUM_PLAZA.maxX)/2} y={STADIUM.z+4} textAnchor="middle" fontSize={localMap?7:10} fill="#76583a" fontWeight="700">{PLAZA_LABEL}</text>
    <text x={WEST_BEACH_LABEL_X} y={STADIUM.z} textAnchor="middle" fontSize={localMap?9:11} fill="#76583a" fontWeight="700" transform={`rotate(-90 ${WEST_BEACH_LABEL_X} ${STADIUM.z})`}>WEST BEACH</text>
   </g>}
-  {!localMap&&<NameLines ink={INK}/>}
-  {surfArea()?.pointPin(destination('surf','The Point, the surf platform'),localMap,INK,labelScale)}
+  {!localMap&&<NameLines/>}
+  {surfArea()?.pointPin(destination('surf','The Point, the surf platform'),localMap,L?.dotR)}
   {placeLabels.map(({id,label,point,dx,dy,width})=>{const lx=point.x+dx,lz=point.z+dy,lw=width,lh=14;/* the full map's names, their chips and the lines to their signs lie in the top layer below */
    return <g key={id} {...destination(id,id==='coaches'?'Coaches Centre':id==='cay'?'Coral Cay':id==='museum'?'History Museum':id==='shop'?'Kit Shop':id==='stadium'?STADIUM_NAME:'Arcade')}>
     {localMap&&!plain&&<path d={`M${point.x} ${point.z} L${lx} ${lz}`} fill="none" stroke={INK} strokeWidth="1.2"/>}
@@ -206,33 +204,33 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
   {/* V / F / J are plain marks, never buttons (Sep 30 2026, user: "the legend above is enough"): the map key explains them with
       a tap tooltip (IslandTravelMap). The Island Square V used to be a "vending machines" trip; the ARCADE label goes there. */}
   <g className="map-vending-markers" pointerEvents="none">{VENDING_MARKERS.filter(m=>!L?.pinAt['v:'+m.id]?.hidden).map(m=><g key={m.id} aria-label={`${m.names.join(' and ')} vending machine${m.names.length>1?'s':''}`} data-vending-marker={m.id} data-vending-machines={m.ids.join(' ')}>
-   <circle cx={at('v',m).x} cy={at('v',m).z} r={pinR} fill="#fff8e5" stroke={INK} strokeWidth={localMap?1.3:1.8}/>
+   <Disc x={at('v',m).x} z={at('v',m).z} r={pinR} fill={SIGN_FILL.v}/>
    <text x={at('v',m).x} y={at('v',m).z+pinR*.485} textAnchor="middle" fill={INK} fontSize={pinR*1.37} fontWeight="900" style={{stroke:'none'}}>V</text>
   </g>)}</g>
   <g className="map-gashapon-markers" pointerEvents="none">{GASHA_MARKERS.filter(m=>!L?.pinAt['g:'+m.id]?.hidden).map(m=><g key={m.id} aria-label={`${m.names.join(' and ')} gashapon machine${m.names.length>1?'s':''}`} data-gashapon-marker={m.id} data-gashapon-machines={m.ids.join(' ')}>
-   <GashaponMark x={at('g',m).x} z={at('g',m).z} localMap={localMap} r={pinR} ink={INK}/>
+   <GashaponMark x={at('g',m).x} z={at('g',m).z} localMap={localMap} r={pinR}/>
   </g>)}</g>
   <g className="map-fishing-markers" pointerEvents="none">{FISH_SPOTS.map(spot=>L?.pinAt['f:'+spot.id]?.hidden?null:<g key={spot.id} aria-label={`${spot.name} fishing spot`} data-fishing-marker={spot.id}>
-   <circle cx={at('f',spot).x} cy={at('f',spot).z} r={pinR} fill="#b9e1df" stroke={INK} strokeWidth={localMap?1.3:1.8}/>
+   <Disc x={at('f',spot).x} z={at('f',spot).z} r={pinR} fill={SIGN_FILL.f}/>
    <text x={at('f',spot).x} y={at('f',spot).z+pinR*.485} textAnchor="middle" fill={INK} fontSize={pinR*1.37} fontWeight="900" style={{stroke:'none'}}>F</text>
   </g>)}</g>
   <UnderMarks layout={L}/>
-  <CastleMapMarks layout={L} ink={INK}/>
+  <CastleMapMarks layout={L}/>
   {/* Island job boards (G-13, Sep 30 2026): one "J" per JOBS board on the full travel map only (the minimap stays uncluttered). Static, in the memoized terrain. */}
   {!localMap&&<g className="map-job-markers" pointerEvents="none">{JOB_MARKERS.filter(m=>!L?.pinAt['j:'+m.id]?.hidden).map(job=><g key={job.id} aria-label={`${job.title} job`} data-job-marker={job.id}>
-   <circle cx={at('j',job).x} cy={at('j',job).z} r={pinR} fill="#f4cc7c" stroke={INK} strokeWidth="1.8"/>
+   <Disc x={at('j',job).x} z={at('j',job).z} r={pinR} fill={SIGN_FILL.j}/>
    <text x={at('j',job).x} y={at('j',job).z+pinR*.485} textAnchor="middle" fill={INK} fontSize={pinR*1.37} fontWeight="900" style={{stroke:'none'}}>J</text>
   </g>)}</g>}
   <g aria-label="Rosa’s Market · Sell fish, produce and cards" data-market-marker="rosa" pointerEvents="none">
    <title>Rosa’s Market · Sell fish, produce and cards</title>
    {localMap&&!plain&&<path d={`M${MARKET_STAND.x} ${MARKET_STAND.z}h-13`} stroke={INK} strokeWidth="1.2"/>}
-   <circle cx={MARKET_STAND.x} cy={MARKET_STAND.z} r={localMap?4:6} fill="#de9075" stroke={INK} strokeWidth="1.5"/>
+   <Disc x={MARKET_STAND.x} z={MARKET_STAND.z} r={localMap?4:6} fill="#de9075"/>
    {localMap&&!comic&&<><rect x={MARKET_STAND.x-87} y={MARKET_STAND.z-7} width={74} height={14} rx="5" fill="#f4c2a4" stroke="#294f43" strokeWidth="1"/>
    <text x={MARKET_STAND.x-50} y={MARKET_STAND.z+3} textAnchor="middle" fill="#294f43" fontSize={8} fontWeight="800">ROSA’S MARKET</text></>}
   </g>
  </>,[roads,buildings,localMap,L,comic]);
  const shown=useMemo(()=>!L?[]:win?labelsIn(L,win):L.labels.filter(l=>!l.hidden),[L,win]);
- const live=useMemo(()=>({open:!!friends,names:shown,L}),[friends,shown,L]);
+ const live=useMemo(()=>({open:!!friends,names:shown,L,size:pinR/9.5,hit:22*(L?.k??1)}),[friends,shown,L,pinR]);
  const labelsTop=useMemo(()=> <>
   {/* QA Nov 14 2026: the V / F / J / gashapon marks are drawn after the place and field names, so at phone size they sat on top of
       them (5v5 under a V, BEACH SOCCER under V / F, HOSTEL under a dot). The names are drawn once more here, above every mark
@@ -242,12 +240,12 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
   {!localMap&&<g className="map-labels-top" aria-hidden="true" pointerEvents="none">
     {/* Map restyle (Nov 28 2026): every name is drawn ONCE, here, from the layout (lib/town/mapLayout.ts): a place has one label, and none
         overlaps another, a mark, the rail line or a tap target. Dec 27 2026: its chip too, and as the window shows them (labelsIn); the line to its sign lies under the marks (NameLines). */}
-    {shown.map(l=>{const chip=l.style==='chip'||l.style==='station'||l.style==='market',glyph=comic&&l.style==='station'?l.fs*1.25:0,y=l.z+l.fs*.36;
+    {shown.map(l=>{const chip=l.style==='chip'||l.style==='station'||l.style==='market',glyph=comic&&l.style==='station'?l.fs*1.25:0,y=l.z+l.fs*.36,u=pinR/9.5;
      return <g key={l.id} data-map-label={l.id} data-label-tier={l.tier} transform={l.rot?`rotate(-90 ${l.x} ${l.z})`:undefined}>
-      {chip&&<rect x={l.x-l.w/2} y={l.z-l.h/2} width={l.w} height={l.h} rx={comic?l.h*.3:5} fill={l.style==='market'?(comic?COMIC_MAP.market:'#f4c2a4'):comic?(l.style==='station'?COMIC_MAP.station:COMIC_MAP.chip):'#fff8e5'} stroke={comic?COMIC_MAP.ink:l.style==='market'?'#294f43':'#73886b'} strokeWidth={comic?1.5:1}/>}
+      {/* paper: a soft shadow, no line round it */chip&&[PAPER.wide*u,0].map((o,i)=><rect key={i} x={l.x-l.w/2-o} y={l.z-l.h/2-o+(i?0:PAPER.down*u)} width={l.w+o*2} height={l.h+o*2} rx={l.h*.3+o} fill={i?l.style==='market'?COMIC_MAP.market:l.style==='station'?COMIC_MAP.station:COMIC_MAP.chip:PAPER.shade} opacity={i?undefined:PAPER.see}/>)}
       {glyph>0&&<MapIcon name="train" x={l.x-l.w/2+l.fs*.95} z={l.z} s={l.fs/15}/>}
       {chip?<text x={l.x+glyph/2} y={y} textAnchor="middle" fill={INK} fontSize={l.fs} fontWeight={l.style==='market'?800:700}>{l.text}</text>
-       :l.style==='field'||l.style==='ink'?<text x={l.x} y={y} textAnchor="middle" fill={comic?COMIC_MAP.cream:'#fff5d5'} stroke={INK} strokeWidth={comic?3.4:3} strokeLinejoin="round" paintOrder="stroke" fontSize={l.fs} fontWeight="700">{l.text}</text>
+       :l.style==='field'||l.style==='ink'?<text x={l.x} y={y} textAnchor="middle" fill={COMIC_MAP.cream} stroke={COMIC_MAP.halo} strokeWidth="3.4" strokeLinejoin="round" paintOrder="stroke" fontSize={l.fs} fontWeight="700">{l.text}</text>
        :l.style==='street'?<text x={l.x} y={y} textAnchor="middle" fill={COMIC_MAP.ink} stroke={COMIC_MAP.cream} strokeWidth="2.6" strokeLinejoin="round" paintOrder="stroke" fontSize={l.fs} fontWeight="800">{l.text}</text>
        :l.style==='quiet'?<text fill={QUIET.cream} stroke={comic?COMIC_MAP.sea:'#99c8bd'} strokeWidth="3" strokeLinejoin="round" paintOrder="stroke" textAnchor="middle" fontSize={l.fs} fontWeight="700">{twoLines(l.text,QUIET_LINE).map((t,i,all)=><tspan key={t} x={l.x} y={l.z+l.fs*(.36+1.08*(i-(all.length-1)/2))}>{t}</tspan>)}</text>
        :<text x={l.x} y={y} textAnchor="middle" fill={l.style==='sand'?(comic?'#7a4a1e':'#76583a'):'#294f43'} fontSize={l.fs} fontWeight="700">{l.text}</text>}
@@ -268,7 +266,8 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
   <svg className="minimap-player" viewBox={view} aria-hidden="true"><g aria-label="Your position"><circle cx={0} cy={0} r="4.5" fill="#314f43"/><circle cx={0} cy={0} r="3" fill="#fff0cf" stroke="#fff0cf" strokeWidth="1"/></g></svg>
  </div>;
  if(!mounted)return null;
- return <Live.Provider value={live}><svg className="island-overview" data-look={comic?'comic':undefined} viewBox={view} style={{background:comic?COMIC_MAP.sea:'#83b5ac'}} role={position?'img':'group'} aria-label="Island map with vending machines, fishing spots, Rosa’s Market, Arcade, Coaches Centre, football fields and Coral Cay, and what waits under water round them">{terrain}{friends!==undefined&&<PlayerMapDots live={friends} me={markerPosition}/>}{friends!==undefined&&<TrainMapDots live={friends}/>}{friends!==undefined&&<FriendMapDots mode="full" live={friends} onTip={onFriendTip}/>}{labelsTop}{you}</svg></Live.Provider>;
+ const map=<svg className="island-overview" data-look={comic?'comic':undefined} viewBox={view} style={{background:comic?COMIC_MAP.sea:'#83b5ac'}} role={position?'img':'group'} aria-label="Island map with vending machines, fishing spots, Rosa’s Market, Arcade, Coaches Centre, football fields and Coral Cay, and what waits under water round them">{terrain}{friends!==undefined&&<PlayerMapDots live={friends} me={markerPosition}/>}{friends!==undefined&&<TrainMapDots live={friends}/>}{friends!==undefined&&<FriendMapDots mode="full" live={friends} onTip={onFriendTip}/>}{labelsTop}{you}</svg>;
+ return <MapLive.Provider value={live}>{map}</MapLive.Provider>;
 }
 
 export default memo(IslandOverview,(a,b)=>a.roads===b.roads&&a.buildings===b.buildings&&a.markerPosition===b.markerPosition&&a.active===b.active&&a.frames===b.frames&&a.friends===b.friends&&a.onFriendTip===b.onFriendTip&&a.labelScale===b.labelScale&&a.win===b.win&&(b.active===false||a.position===b.position));

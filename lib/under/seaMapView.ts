@@ -16,7 +16,7 @@ export const MAP_CSS=`.ud-map{position:absolute;z-index:3;width:var(--m);height:
 .ud-me,.ud-see{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;transition:rotate .16s linear}
 .ud-ping{position:absolute;box-sizing:border-box;width:${PING.reach*2}px;height:${PING.reach*2}px;margin:-${PING.reach}px;border:1.5px solid #eafffb;border-radius:50%;opacity:0}.ud-ping[data-go]{animation:udPing ${(PING.reach/PING.speed).toFixed(2)}s linear}@keyframes udPing{from{scale:0;opacity:1}to{scale:1;opacity:.1}}
 @media(prefers-reduced-motion:reduce){.ud-mk[data-found] svg,.ud-ping[data-go]{animation:none}}`;
-const INK='#2c2433',disc=(f:string,inner:string,r=8.2)=>`<svg viewBox="-10 -10 20 20" aria-hidden="true"><circle r="${r}" fill="${f}" stroke="${INK}" stroke-width="1.6"/>${inner}</svg>`,five='<path d="M0-4.3 4.1-1.3 2.5 3.5h-5L-4.1-1.3z" fill="#2c2433"/>';
+const INK='#2c2433',/** paper signs, as on the large maps (lib/town/mapSheet.ts PAPER): a cream rim, no dark line */disc=(f:string,inner:string,r=8.2)=>`<svg viewBox="-10 -10 20 20" aria-hidden="true"><circle r="${r}" fill="${f}" stroke="#fdfaf0" stroke-width="1.6"/>${inner}</svg>`,five='<path d="M0-4.3 4.1-1.3 2.5 3.5h-5L-4.1-1.3z" fill="#2c2433"/>';
 const SIGN:Record<SeaMark['kind'],string>={
  wreck:disc('#fff2cd',`<path d="M-5 1.2h10l-1.7 3.3h-6.6zM0 .5v-5.8l4 4z" fill="${INK}" stroke="${INK}" stroke-linejoin="round"/>`),
  glow:disc('#8d6bf2','<path d="M0-5.6 1.5-1.5 5.6 0 1.5 1.5 0 5.6-1.5 1.5-5.6 0-1.5-1.5z" fill="#d9fff7"/>'),

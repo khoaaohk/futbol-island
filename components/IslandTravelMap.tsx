@@ -1,7 +1,7 @@
 'use client';
 import {DIVE_SPOTS} from '@/lib/town/water/diveSpots';
-import {onGround,QUIET,quietMark,sheetScale,SIDES,turn,YOU_MARK} from '@/lib/town/mapSheet';
-import {COMIC_MAP} from './IslandMapComic';
+import {clearOf,onGround,QUIET,quietMark,sheetScale,SIDES,turn,YOU_MARK} from '@/lib/town/mapSheet';
+import {COMIC_MAP,comicMapNames} from './IslandMapComic';
 import {DoneButton} from './DoneButton';
 import shell from './ModalShell.module.css';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type KeyboardEvent,type PointerEvent} from 'react';
@@ -16,7 +16,8 @@ import {usePartyHasFriends} from './FriendMapDots';
 import {usePlayersOnMap} from './PlayerMapDots';
 import type {FriendDot} from '@/lib/town/friendMarks';
 import styles from './IslandTravelMap.module.css';
-import {mapLabelScale,MAP_PLACES} from '@/lib/town/mapLayout';
+import {castleMarks} from '@/lib/town/castleMarks';
+import {CLASSIC_MAP_NAMES,layoutMap,mapLabelScale,MAP_PLACES,signBoxes} from '@/lib/town/mapLayout';
 /** X5 (Dec 15 2026, WEEK-AUDIT-2 #4): the stadium's pin. A first-timer's map opened with it off the left edge on a phone; the map now opens
  *  with it in view whenever the player can stay in view too (stadiumPan), and it wears "NEW" until the player has been there
  *  (STADIUM_SEEN_KEY, written once by stadium2Area.ts on the first arrival near the bowl). */
@@ -46,7 +47,7 @@ const ARROWS=(['up','right','down','left'] as Direction[]).map((dir,i)=>({dir,la
  *  The entries live in lib/town/mapMarkers.ts mapLegend: "Friends" joins them only while a party is live (Oct 23 2026). */
 const UNDER_KEY=onGround(COMIC_MAP.sea,quietMark(SIDES.sea.glyph,QUIET.sea)),SEA_SIGN=SIDES.sea.glyph.slice(1);
 type Pt={x:number;z:number};
-function LegendMark({mark,fill,ring,friend,players,quiet}:{mark:string;fill:string;ring?:boolean;friend?:boolean;players?:boolean;quiet?:boolean}){return quiet||ring?<svg viewBox={ring?'-14 -14 28 28':'-11 -11 22 22'} width="22" height="22" aria-hidden="true" dangerouslySetInnerHTML={{__html:ring?YOU_MARK:UNDER_KEY}}/>:<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">{players?<><circle cx="12" cy="12" r="10.5" fill={fill} opacity=".3"/><circle cx="12" cy="12" r="5" fill={fill} stroke="#294f43" strokeWidth="1.6"/></>:friend?<><circle cx="15.4" cy="9" r="7" fill="#0072B2" stroke="#294f43" strokeWidth="1.6"/><circle cx="9" cy="14.6" r="7.6" fill={fill} stroke="#fff7db" strokeWidth="1.8"/><circle cx="9" cy="14.6" r="8.6" fill="none" stroke="#294f43" strokeWidth="1.2"/></>:<><circle cx="12" cy="12" r="10" fill={fill} stroke="#294f43" strokeWidth="1.8"/>{mark==='gasha'?<><path d={GASHA_KEY.top} fill="#e94b3c"/><path d={GASHA_KEY.bottom} fill="#ffffff"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="#294f43" strokeWidth="1.4"/><path d={GASHA_KEY.seam} stroke="#294f43" strokeWidth="1.4"/></>:<text x="12" y="16.6" textAnchor="middle" fill="#294f43" fontSize="13" fontWeight="900">{mark}</text>}</>}</svg>;}
+function LegendMark({mark,fill,ring,friend,players,quiet}:{mark:string;fill:string;ring?:boolean;friend?:boolean;players?:boolean;quiet?:boolean}){return quiet||ring?<svg viewBox={ring?'-14 -14 28 28':'-11 -11 22 22'} width="22" height="22" aria-hidden="true" dangerouslySetInnerHTML={{__html:ring?YOU_MARK:UNDER_KEY}}/>:<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">{players?<><circle cx="12" cy="12" r="10.5" fill={fill} opacity=".4"/><circle cx="12" cy="12" r="5.4" fill={fill} stroke="#ffffff" strokeWidth="1.8"/></>:friend?<><circle cx="15.4" cy="9" r="7" fill="#0072B2" stroke="#fdfaf0" strokeWidth="1.8"/><circle cx="9" cy="14.6" r="7.6" fill={fill} stroke="#fdfaf0" strokeWidth="1.8"/></>:<><circle cx="12" cy="12" r="10" fill={fill} stroke="#fdfaf0" strokeWidth="1.9"/>{mark==='gasha'?<><path d={GASHA_KEY.top} fill="#e94b3c"/><path d={GASHA_KEY.bottom} fill="#ffffff"/><path d={GASHA_KEY.seam} stroke="#8a4a52" strokeWidth="1.4"/></>:<text x="12" y="16.6" textAnchor="middle" fill="#294f43" fontSize="13" fontWeight="900">{mark}</text>}</>}</svg>;}
 /** One key tooltip at a time, in dialog px: `x` the mark's centre, `top`/`bottom` its edges (above, or below if no room). */
 type Tip={kind:MapMarkKind;x:number;top:number;bottom:number;
  /** A friend's dot (kind 'friend' from the map, not the key): their name and where they are, keyed by their id. */
@@ -84,10 +85,15 @@ export default function IslandTravelMap({position:stands,open,onOpenChange,roads
  /* `home`: held inside the islands' own frame (what the whole map was until Dec 25 2026), so it opens on the same view as ever; the arrows go on from there, out to sea */
  const [holes,setHoles]=useState<number[][]>([]),clamp=(x:number,y:number,home=false)=>{const hx=home?(HOME_X-MAP_X)*scale:0,hy=home?(HOME_Z-MAP_Z)*scale:0,held=(v:number,a:number,b:number)=>Math.max(a,Math.min(Math.max(a,b),v));return{x:Math.round(held(x,hx,home?Math.min(maxX,hx+CONTENT_W*scale-size.w):maxX)),y:Math.round(held(y,hy,home?Math.min(maxY,hy+HOME_H*scale-size.h):maxY))};};
  useEffect(()=>{if(!open){needsCenter.current=true;return;}const el=view.current;if(!el)return;const measure=()=>{const w=el.clientWidth,h=el.clientHeight,fit=matchMedia(MAP_FIT_QUERY).matches;setSize(s=>s.w===w&&s.h===h&&s.fit===fit?s:{w,h,fit});};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[open]);
- // Open centred on the player (a tall window a little further north: there wait the wave and the first signs under water, clear of the top buttons), or where the other side was looked at; after a resize just keep the view inside the map.
- useLayoutEffect(()=>{if(!open||!scale)return;if(needsCenter.current){needsCenter.current=false;setEased(false);/* a short screen opens on all the islands, as before; from out at sea on where you are */const P=position,at=from.current.at,home=P.x>=HOME.minX&&P.x<=HOME.maxX&&P.z>=HOME.minZ&&P.z<=HOME.maxZ,tall=HOME_H*scale<=size.h;setPan(at?around(at):size.fit&&home?clamp((HOME_X-MAP_X+CONTENT_W/2)*scale-size.w/2,(HOME_Z-MAP_Z+HOME_H/2)*scale-size.h/2):clamp(stadiumPan((position.x-MAP_X)*scale,(STAD.x-MAP_X)*scale,size.w),(position.z-MAP_Z)*scale-size.h*(tall?.56:.5),home&&!tall));}else setPan(p=>{const c=clamp(p.x,p.y);return c.x===p.x&&c.y===p.y?p:c;});
-  // the names keep clear of the buttons: where they lie, read once a size
-  setHoles(Array.from(view.current!.parentElement!.querySelectorAll('button'),b=>[b.offsetLeft-4,b.offsetTop-4,b.offsetLeft+b.offsetWidth+4,b.offsetTop+b.offsetHeight+8]).filter(b=>b[2]-b[0]>8));},[open,scale,size.w,size.h]);// eslint-disable-line react-hooks/exhaustive-deps
+ // Open centred on the player (a tall window shows a little more of the north: there wait the wave and the first signs under water), before the first visit with the stadium in the picture too, and a little
+ // to one side where a button would lie on a sign (mapSheet.ts clearOf); or where the other side was looked at. After a resize just keep the view inside the map.
+ useLayoutEffect(()=>{if(!open||!scale)return;/* the names keep clear of the buttons too: where they lie, read once a size */const still=Array.from(view.current!.parentElement!.querySelectorAll('button'),b=>[b.offsetLeft-4,b.offsetTop-4,b.offsetLeft+b.offsetWidth+4,b.offsetTop+b.offsetHeight+8]).filter(b=>b[2]-b[0]>8);setHoles(still);
+  if(!needsCenter.current){setPan(p=>{const c=clamp(p.x,p.y);return c.x===p.x&&c.y===p.y?p:c;});return;}
+  needsCenter.current=false;setEased(false);const P=position,at=from.current.at,home=P.x>=HOME.minX&&P.x<=HOME.maxX&&P.z>=HOME.minZ&&P.z<=HOME.maxZ,tall=HOME_H*scale<=size.h;
+  if(at){setPan(around(at));return;}/* a short screen opens on all the islands; from out at sea on where you are */if(size.fit&&home){setPan(clamp((HOME_X-MAP_X+CONTENT_W/2)*scale-size.w/2,(HOME_Z-MAP_Z+HOME_H/2)*scale-size.h/2));return;}
+  const comic=comicOn(),you=[(P.x-MAP_X)*scale,(P.z-MAP_Z)*scale] as const,bowl=[(STAD.x-MAP_X)*scale,(STAD.z-MAP_Z)*scale] as const,top=you[1]-size.h*(tall?.56:.5),L=layoutMap({k:mapLabelScale(scale),names:comic?comicMapNames(buildings):CLASSIC_MAP_NAMES,comic}),want=seen()?clamp(you[0]-size.w/2,top,home&&!tall):clamp(stadiumPan((position.x-MAP_X)*scale,(STAD.x-MAP_X)*scale,size.w),top,home&&!tall);
+  const [x,y]=clearOf([want.x,want.y],{w:size.w,h:size.h,max:[maxX,maxY],keep:!seen()&&bowl[0]>want.x&&bowl[0]<want.x+size.w?[you,bowl]:[you],holes:still,signs:[...signBoxes(L),...castleMarks(L).map(c=>[c.x-c.r,c.z-c.r,c.x+c.r,c.z+c.r,20])].map(b=>[(b[0]-MAP_X)*scale,(b[1]-MAP_Z)*scale,(b[2]-MAP_X)*scale,(b[3]-MAP_Z)*scale,b[4]])});setPan({x:Math.round(x),y:Math.round(y)});
+ },[open,scale,size.w,size.h]);// eslint-disable-line react-hooks/exhaustive-deps
  /** What the window shows, metres: the names fit themselves into it each time the map has come to rest (mapLayout.ts labelsIn). */
  const win=useMemo(()=>{if(!scale||!holes.length)return null;const X=(px:number)=>MAP_X+(px+pan.x-offX)/scale,Z=(py:number)=>MAP_Z+(py+pan.y-offY)/scale;return{x0:X(5),z0:Z(5),x1:X(size.w-5),z1:Z(size.h-5),holes:holes.map(([a,b,c,d])=>({x0:X(a),z0:Z(b),x1:X(c),z1:Z(d)}))};},[pan,holes,scale,size,offX,offY]);
  const around=(p:Pt)=>clamp((p.x-MAP_X)*scale-size.w/2,(p.z-MAP_Z)*scale-size.h/2),turnButton=useRef<HTMLButtonElement>(null);

@@ -10,7 +10,7 @@ export default function ZiplineMapMark({localMap,label=true}:{localMap:boolean;/
   <line x1={A.x} y1={A.z} x2={B.x} y2={B.z} stroke="#c8552b" strokeWidth={w} strokeDasharray={localMap?'4 3':'7 5'} strokeLinecap="round"/>
   <circle cx={B.x} cy={B.z} r={r*.55} fill="#fff8e5" stroke="#c8552b" strokeWidth={w*.8}/>
   <g data-zipline-map="start" transform={`translate(${A.x} ${A.z})`}>
-   <circle r={r} fill="#ef7d3c" stroke="#294f43" strokeWidth={localMap?1.2:1.8}/>
+   <circle r={r} fill="#ef7d3c" stroke="#fff8e5" strokeWidth={localMap?1.2:1.6}/>
    {/* A pulley on its cable: the start of the ride. */}
    <path d={`M${-r*.62} ${-r*.12}L${r*.62} ${-r*.42}`} stroke="#fff8e5" strokeWidth={localMap?.9:1.4} strokeLinecap="round"/>
    <circle cy={-r*.2} r={r*.24} fill="#fff8e5"/>

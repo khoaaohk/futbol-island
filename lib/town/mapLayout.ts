@@ -24,6 +24,8 @@ import {CAFE_MAP} from './seasideCafe';
 import {SUMMIT_CENTER,SUMMIT_PITCH,SUMMIT_SHORE} from './summitIsle';
 import {STADIUM,STADIUM_ARRIVAL,STADIUM_PLAZA,PLAZA_ROAD,PARK_POND,PLAZA_LABEL} from './westParkLayout';
 const S2M=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land||null;
+/** The Point, the surf platform (lib/surf/islandArea.tsx, handed over before the island's files are read; without the surf sea there is none). */
+const SURF=(globalThis as {__fiSurf?:{POINT?:Pt}}).__fiSurf?.POINT;
 import {EAST_PIER} from './eastPier';
 import {TRACK,TRAIN_STATIONS,trackAt,inTunnelS} from './trainTrack';
 import {ZIP_MAP} from './zipline';
@@ -126,6 +128,7 @@ function specs(names:MapNames,comic:boolean):Spec[]{
  for(const v of VENUES)list.push({id:'venue-'+v.id,text:v.id,style:'field',tier:0,fs:22,at:{x:v.x,z:v.z-3.5},fixed:true});
  list.push({id:'summit-pitch',text:'OPEN',style:'field',tier:0,fs:16,at:{x:SUMMIT_PITCH.x,z:SUMMIT_PITCH.z},fixed:true});
  for(const p of MAP_PLACES)list.push({id:p.id,text:p.label,short:'short' in p?p.short:undefined,style:'chip',tier:0,fs:12,at:p.point,anchor:p.point,first:p.first});
+ if(SURF)list.push({id:'surf',text:'THE POINT',style:'chip',tier:0,fs:12,at:SURF,anchor:SURF,first:[0,30]});
  // tier 1: the big places
  list.push({id:'summit',text:'SUMMIT ISLE',style:'ink',tier:1,fs:13,at:{x:SUMMIT_CENTER.x-92,z:SUMMIT_CENTER.z+44},alts:[[92,54],[150,20],[92,-112],[20,-20],[60,100],[40,-150]]});
  list.push({id:'market',text:'ROSA’S MARKET',short:'MARKET',style:'market',tier:1,fs:11,at:MARKET_STAND,anchor:MARKET_STAND,first:[-75,0]});
@@ -152,7 +155,7 @@ function specs(names:MapNames,comic:boolean):Spec[]{
  return list;
 }
 /** Label size at step k: chips and names grow with k (a little less on the smallest maps, to fit); a field name is already big. */
-const sizeOf=(s:Spec,k:number)=>s.style==='field'?Math.max(s.fs,13*k):s.fs*(k<=1.5?k:k*.85);
+const sizeOf=(s:Spec,k:number)=>s.style==='field'?Math.max(s.fs,s.fs===22?16*k:13*k):s.fs*(k<=1.5?k:k*.85);
 const boxOf=(s:Spec,text:string,k:number)=>{const fs=sizeOf(s,k),chip=s.style==='chip'||s.style==='station'||s.style==='market',rows=s.style==='quiet'?twoLines(text,QUIET_LINE):[text],tw=Math.max(...rows.map(t=>mapTextWidth(t,fs)))+(s.glyph?fs*1.25:0);
  const w=round(chip?tw+CHIP_PAD*2*k:tw+INK_PAD*2),h=round(chip?fs*1.83:fs*1.08*rows.length);return s.rot?{w:h,h:w,fs}:{w,h,fs};};
 
@@ -177,31 +180,33 @@ export function layoutMap(options:MapLayoutOptions={}):MapLayout{
  const under:MapPin[]=UNDER.map(m=>({id:m.id,kind:'u' as const,x:m.x,z:m.z,ox:m.x,oz:m.z,r:round(R*QUIET_R),pad:0}));
  const list=specs(names,comic),F=MAP_FRAME;
  // tap targets and drawn landmarks: nothing sits on them
- const dots:(Circle&{of:string})[]=[...MAP_PLACES.map(p=>({x:p.point.x,z:p.point.z,r:dotR,of:p.id})),...STATION_PINS.map(s=>({x:s.x,z:s.z,r:stationR,of:'station-'+s.id})),{x:MARKET_STAND.x,z:MARKET_STAND.z,r:6*pk,of:'market'},
+ const dots:(Circle&{of:string})[]=[...MAP_PLACES.map(p=>({x:p.point.x,z:p.point.z,r:dotR,of:p.id})),...(SURF?[{x:SURF.x,z:SURF.z,r:dotR,of:'surf'}]:[]),...STATION_PINS.map(s=>({x:s.x,z:s.z,r:stationR,of:'station-'+s.id})),{x:MARKET_STAND.x,z:MARKET_STAND.z,r:6*pk,of:'market'},
   {x:ZIP_MAP.from.x,z:ZIP_MAP.from.z,r:7.5*pk,of:'zipline-start'},...under.map(e=>({x:e.x,z:e.z,r:e.r,of:'u:'+e.id})),/* the Current's name, along its line */...[-28,0,28].map(d=>({x:RING_NAME.x+Math.cos(RING_NAME.turn*Math.PI/180)*d*k,z:RING_NAME.z+Math.sin(RING_NAME.turn*Math.PI/180)*d*k,r:9*k,of:'current'})),...(comic?COMIC_LANDMARKS.map(l=>({x:l.x,z:l.z,r:l.r,of:'landmark-'+l.id})):[])];
  const fixed=list.filter(s=>s.fixed).map(s=>{const b=boxOf(s,s.text,k);return rectOf(s.at.x,s.at.z,b.w,b.h);});
  let pins:MapPin[]=[],labels:MapLabel[]=[];const evict:Rect[]=[];
  for(let round_=0;round_<5;round_++){
   pins=declutter(pinsIn,dots,[...fixed,...evict],gap);labels=[];let moved=false;
   const placed:{rect:Rect;tier:number}[]=[],/** the lines from chips to their signs */ties:Pt[]=[];
-  const score=(s:Spec,b:Rect)=>{let hard=0,soft=0;
+  const score=(s:Spec,b:Rect)=>{let hard=0,soft=0,line=0;
    if(b.x0<F.x0+4||b.x1>F.x1-4||b.z0<F.z0+4||b.z1>F.z1-4)hard+=5;
    for(const p of placed)if(rectsTouch(b,p.rect,2*k))hard+=10;
-   for(const d of dots)if(d.of!==s.id&&circleTouchesRect(d,d.r+1.5,b))hard+=6;
+   for(const d of dots)if(d.of!==s.id&&circleTouchesRect(d,d.r+1.5,b))hard+=6;else if(d.of===s.id&&s.anchor&&circleTouchesRect(d,d.r,b))soft++;/* nor over its own sign */
    hard+=lineHits(b,RAIL,RAIL_HALF+(k-1)*2.5);if(s.id!=='zipline')hard+=lineHits(b,ZIP,1.5);
    for(const p of pins)if(circleTouchesRect(p,p.r+p.pad+1.5,b))soft++;
    if(!s.anchor&&lineHits(b,ties,1.5))soft++;
-   return {hard,soft};};
+   /* the line from a name to its sign runs over no other sign, if there is a way */if(s.anchor){const A=s.anchor,bx=(b.x0+b.x1)/2-A.x,bz=(b.z0+b.z1)/2-A.z,over=(q:Circle)=>{const t=Math.max(0,Math.min(1,((q.x-A.x)*bx+(q.z-A.z)*bz)/(bx*bx+bz*bz||1)));return Math.hypot(A.x+bx*t-q.x,A.z+bz*t-q.z)<q.r;};
+    for(const d of dots)if(d.of!==s.id&&over(d))line+=2;for(const p of pins)if(over(p))line++;}
+   return {hard,soft,line};};
   for(const tier of [0,1,2] as const)for(const pass of ['fixed','free'] as const)for(const s of list){if(s.tier!==tier||(pass==='fixed')!==!!s.fixed)continue;
-   let best:{x:number;z:number;w:number;h:number;fs:number;text:string;hard:number;soft:number}|null=null;
+   let best:{x:number;z:number;w:number;h:number;fs:number;text:string;hard:number;soft:number;line:number}|null=null;
    const texts=s.short&&k>=1.5?[s.short,s.text]:s.short?[s.text,s.short]:[s.text];
    for(const text of texts){const b=boxOf(s,text,k);let cands:Pt[];
     if(s.anchor){const D=19*pk+b.h/2,sx=b.w/2+12*pk,A=s.anchor,ring:Pt[]=[{x:0,z:D},{x:0,z:-D},{x:sx,z:0},{x:-sx,z:0},{x:b.w/2+4,z:D*.85},{x:-b.w/2-4,z:D*.85},{x:b.w/2+4,z:-D*.85},{x:-b.w/2-4,z:-D*.85},{x:0,z:D*1.5},{x:0,z:-D*1.5},{x:sx*1.3,z:D*.5},{x:-sx*1.3,z:D*.5},{x:sx*1.3,z:-D*.5},{x:-sx*1.3,z:-D*.5},{x:0,z:D*2.1},{x:0,z:-D*2.1},{x:sx*1.2,z:D*1.4},{x:-sx*1.2,z:D*1.4},{x:sx*1.2,z:-D*1.4},{x:-sx*1.2,z:-D*1.4},{x:sx*1.8,z:0},{x:-sx*1.8,z:0}];
      cands=[...(s.first?[{x:s.first[0]*pk,z:s.first[1]*pk}]:[]),...ring].map(o=>({x:A.x+o.x,z:A.z+o.z}));}
     else if(s.style==='quiet'){const u=s.at,o=R*QUIET_R+3,v=o+b.h/2,q=o+b.w/2;cands=[[0,v],[0,-v],[q,0],[-q,0],[-b.w*.3,v],[b.w*.3,v],[-b.w*.3,-v],[b.w*.3,-v]].map(([x,z])=>({x:u.x+x,z:u.z+z}));}
     else cands=[s.at,...(s.fixed?[]:(s.alts??[]).map(([dx,dz])=>({x:s.at.x+dx,z:s.at.z+dz})))];
-    for(const c of cands){const sc=s.fixed?{hard:0,soft:0}:score(s,rectOf(c.x,c.z,b.w,b.h));if(!best||sc.hard<best.hard||(sc.hard===best.hard&&sc.soft<best.soft))best={x:c.x,z:c.z,...b,text,...sc};if(best.hard===0&&best.soft===0)break;}
-    if(best&&best.hard===0&&best.soft===0)break;}
+    for(const c of cands){const sc=s.fixed?{hard:0,soft:0,line:0}:score(s,rectOf(c.x,c.z,b.w,b.h));if(!best||(sc.hard-best.hard||sc.soft-best.soft||sc.line-best.line)<0)best={x:c.x,z:c.z,...b,text,...sc};if(best.hard+best.soft+best.line===0)break;}
+    if(best&&best.hard+best.soft===0)break;}
    if(!best)continue;const clean=best.hard===0&&best.soft===0,rect=rectOf(best.x,best.z,best.w,best.h);
    // a minor place needs a free spot; a tap target or major place with only marks in its way moves the marks
    const hidden=s.tier===2?!clean||(s.style==='street'&&k>=2)/* street names are the smallest: left out on the smallest maps */:best.hard>0&&!s.fixed&&s.tier===1;
@@ -234,6 +239,9 @@ export function labelsIn(L:MapLayout,v:MapWindow):MapLabel[]{
   if(c){out.push({...l,x:round(c.x),z:round(c.z)});taken.push(at(l,c.x,c.z));}}
  return out;
 }
+
+/** What the buttons should not cover when the map opens (mapSheet.ts clearOf): left, top, right, bottom in metres, and how much it matters: every sign, and half as much every name. */
+export const signBoxes=(L:MapLayout):number[][]=>[...[...L.pins.filter(p=>!p.hidden&&p.kind!=='u'),...L.dots].map(c=>[c.x-c.r,c.z-c.r,c.x+c.r,c.z+c.r,50]),...L.labels.filter(l=>!l.hidden).map(l=>[l.x-l.w/2,l.z-l.h/2,l.x+l.w/2,l.z+l.h/2,l.style==='field'?60:25])];
 
 /** What is still wrong with a layout (tests/map-layout.cjs expects none): labels on labels, marks on labels, labels on the rail,
  *  the frame or a tap target, marks on marks, two labels for one place, two places with one name. */

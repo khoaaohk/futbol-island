@@ -7,12 +7,15 @@
  * Pure: no React, no DOM, nothing imported (the first download and the sea's own files both read it). Island metres, x east, z south.
  * tests/two-maps.cjs holds every mark to the real place.
  */
-/** Screen points a metre for a window of w x h: the islands fill a wide one as ever (their own water is 1390 x 634 m); a narrow phone shows 480 m across, never under
- *  .68. (Before: 332 m across on the island's side, no sea in sight, and 824 m on the sea's, where names had no room.) */
-export const sheetScale=(w:number,h:number)=>Math.max(.68,Math.min(w/480,Math.max(w/1390,h/634)));
+/** Screen points a metre for a window of w x h: the islands fill a wide one as ever (their own water is 1390 x 634 m); a narrow phone shows 420 m across, never under
+ *  .70. (Before, at 390: 335 m across on the island's side, no sea in sight, and 824 m on the sea's, where names had no room.) */
+export const sheetScale=(w:number,h:number)=>Math.max(.7,Math.min(w/420,Math.max(w/1390,h/634)));
 /** Label size step for a frame: labels are world-sized, so a map drawn small gets bigger labels (and fewer of them). `scale` = px per
  *  world unit (IslandTravelMap). Steps, not a continuous value, so the layout is computed a handful of times at most. */
-export function mapLabelScale(scale:number):number{if(!(scale>0))return 1;const want=1/scale;return want<=1.04?1:want<=1.25?1.2:want<=1.6?1.5:want<=2.1?2:2.5;}
+export function mapLabelScale(scale:number):number{if(!(scale>0))return 1;const want=1/scale;return want<=1.04?1:want<=1.2?1.2:want<=1.6?1.5:want<=2.1?2:2.5;}
+/** Nothing on the map has a dark line round it (owner: no black strokes). A sign, and the paper a name stands on, has a cream rim and a soft shadow under it: how wide the
+ *  rim is, how far down the shadow lies, how much wider it is (metres for a sign 9.5 round), its tone. One flat shape, no blur filter: a phone pays for those. */
+export const PAPER={rim:1.8,down:1.9,wide:.6,shade:'#1b3247',see:.3} as const;
 /** The quiet marks are so much larger than the others: quiet in tone, but they stand alone, and one has to see that there is something. */
 export const QUIET_R=1.25;
 /** A mark's radius at label step k, metres: every other sign of both sides. */
@@ -50,6 +53,16 @@ export function softRing(p:readonly number[]):string{const n=p.length/2,m=(i:num
 export const WAVES={w:58,h:38,d:'M7 9q3-2.6 6 0t6 0M36 28q3-2.6 6 0t6 0',line:1.2,see:.42} as const,SHORE_RINGS=[['seaMid',60],['shallows',26],['foam',8.4]] as const;
 /** A name longer than `most` stands on two lines, broken at the space nearest its middle. The quiet names of both sides break earlier: they are to take little room. */
 export const QUIET_LINE=11,twoLines=(n:string,most=15):string[]=>{const m=n.length/2;let k=-1;if(n.length>most)for(let i=0;i<n.length;i++)if(n[i]===' '&&(k<0||Math.abs(i-m)<Math.abs(k-m)))k=i;return k<0?[n]:[n.slice(0,k),n.slice(k+1)];};
+type Box=readonly number[];
+/** Where the sheet lies when it opens: as wished, or the nearest place to that where the buttons, which lie on the map, cover no sign (a sign cannot step aside as a name does). All in screen
+ *  points: `want` = which point of the sheet stands in the window's corner; `w`, `h` = the window, `max` = how far the sheet can go; `keep` = you, and what else has to stay in the picture: a quarter
+ *  of the window from its edges, or as near to them as wished; `signs` = left, top, right, bottom on the sheet and how many points of way it is worth not to cover one; `holes` = the buttons. */
+export function clearOf(want:readonly [number,number],o:{w:number;h:number;max:readonly [number,number];keep:readonly (readonly [number,number])[];signs:readonly Box[];holes:readonly Box[]},far=170,step=10):readonly [number,number]{
+ const room=(q:readonly [number,number],x:number,y:number)=>Math.min(q[0]-x,o.w-q[0]+x,q[1]-y,o.h-q[1]+y),least=o.keep.map(q=>Math.min(o.w/4,o.h/4,room(q,want[0],want[1])));
+ const hit=(s:Box,x:number,y:number,more=0)=>o.holes.some(h=>s[0]-x<h[2]+more&&s[2]-x>h[0]-more&&s[1]-y<h[3]+more&&s[3]-y>h[1]-more),near=o.signs.filter(s=>hit(s,want[0],want[1],far));
+ const cost=(x:number,y:number)=>near.reduce((n,s)=>n+(hit(s,x,y)?s[4]:0),0);let best=want,low=cost(want[0],want[1]);
+ for(let i=-far;i<=far;i+=step)for(let j=-far;j<=far;j+=step){const d=Math.hypot(i,j),x=want[0]+i,y=want[1]+j;if(d>=low||d>far||x<0||y<0||x>o.max[0]||y>o.max[1]||o.keep.some((q,n)=>room(q,x,y)<least[n]))continue;const c=cost(x,y)+d;if(c<low){low=c;best=[x,y];}}
+ return best;}
 type Pt={x:number;z:number};
 /** Turning the sheet over. `at` = the middle of the window you came from (it stays the middle); while the sea's map lies under the island's, `you` = where you swim and
  *  `back` = turns back to it, or with null closes it too. */

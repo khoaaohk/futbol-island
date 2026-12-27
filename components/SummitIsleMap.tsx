@@ -17,7 +17,7 @@ const PATHS=SUMMIT_PATHS.map(p=>pts(p.filter((_,i)=>i%2===0||i===p.length-1)));
 const SANDBAR=(()=>{const side=(sign:number)=>SANDBAR_PATH.map((p,i)=>{const q=SANDBAR_PATH[Math.min(SANDBAR_PATH.length-1,i+1)],o=SANDBAR_PATH[Math.max(0,i-1)],tx=q.x-o.x,tz=q.z-o.z,l=Math.hypot(tx,tz)||1,w=sandbarHalfWidth(p.s)*sign;return {x:p.x+tz/l*w,z:p.z-tx/l*w};});
  return pts([...side(1),...side(-1).reverse()]);})();
 const P=SUMMIT_PITCH,F=SUMMIT_FENCE;
-/** Comic look (map restyle, Nov 28 2026): the same shapes in the comic map's colours, an ink line round the island, cleaner contours. */
+/** Comic look (map restyle, Nov 28 2026): the same shapes in the comic map's colours, cleaner contours. */
 const COMIC_CONTOURS=['#84c763','#79bd5d','#6db257','#62a652','#5b9b50','#93a58a'];
 /** `pitchProps`: the travel-map button props for the Summit 5s (IslandOverview's destination helper, Oct 13 2026: "make the 5v5
  *  field clickable to be transported there"); a transparent pad round the fence keeps the tap target generous. */
@@ -28,11 +28,11 @@ export default function SummitIsleMap({localMap,pitchProps,labels=true,comic=fal
   <polygon aria-label="Summit Isle grass" points={LAWN} fill={COMIC_MAP.grass} stroke={COMIC_MAP.grove} strokeWidth="1.4"/>
   <g aria-label="Summit Isle mountain (50 m)" data-summit-isle="mountain">
    {CONTOURS_LAZY().map((c,i)=><polygon key={c.h} points={c.points} fill={COMIC_CONTOURS[i]} stroke={COMIC_MAP.grove} strokeWidth={localMap?.5:.9} strokeLinejoin="round"/>)}
-   <polygon aria-label="Summit" points={TERRACE_PTS} fill="#b5df92" stroke={COMIC_MAP.ink} strokeWidth={localMap?.8:1.2} strokeLinejoin="round"/></g>
+   <polygon aria-label="Summit" points={TERRACE_PTS} fill="#b5df92" stroke={COMIC_MAP.edge} strokeWidth={localMap?.8:1.2} strokeLinejoin="round"/></g>
   {PATHS.map((p,i)=><polyline key={'summit-path'+i} points={p} fill="none" stroke={COMIC_MAP.paving} strokeWidth={SUMMIT_PATH_WIDTH} strokeLinejoin="round" strokeLinecap="round"/>)}
   <g aria-label="Summit 5s open practice pitch" data-summit-isle="pitch" {...pitchProps}>
    <rect data-summit-isle="pitch-tap" x={P.x-F.halfX-14} y={P.z-F.halfZ-14} width={F.halfX*2+28} height={F.halfZ*2+28} fill="transparent"/>
-   <rect x={P.x-P.length/2-2} y={P.z-P.width/2-2} width={P.length+4} height={P.width+4} rx="1.5" fill={COMIC_MAP.pitch} stroke={COMIC_MAP.ink} strokeWidth="1.5"/>
+   <rect x={P.x-P.length/2-2} y={P.z-P.width/2-2} width={P.length+4} height={P.width+4} rx="1.5" fill={COMIC_MAP.pitch} stroke={COMIC_MAP.edge} strokeWidth="1.5"/>
    <path d={[1,3,5].map(i=>`M${P.x-P.length/2-2+i*(P.length+4)/6} ${P.z-P.width/2-2}h${(P.length+4)/6}v${P.width+4}h${-(P.length+4)/6}z`).join('')} fill={COMIC_MAP.pitchStripe}/>
    <rect x={P.x-P.length/2} y={P.z-P.width/2} width={P.length} height={P.width} fill="none" stroke={COMIC_MAP.line} strokeWidth="1.2"/>
   </g>

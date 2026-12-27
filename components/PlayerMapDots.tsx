@@ -4,7 +4,8 @@
 // badge above one. Drawn under the friend dots (a world has none: party friends never share a public world) and under "You".
 // Kid safety: not tappable, no tooltip, no travel target; the cell I stand in is left out (lib/town/playerMarks.ts).
 // Heat: nothing runs while the map is closed; while it is open the dots re-render only when the cells change (at most every 5 s).
-import {memo,useEffect,useState} from 'react';
+import {memo,useContext,useEffect,useState} from 'react';
+import {MapLive} from './mapLive';
 import {multiplayerEnabled} from '@/lib/multiplayer/config';
 import {mapDots} from '@/lib/multiplayer/mapDots';
 import {publicDraw} from '@/lib/graphics/remotePublic';
@@ -30,12 +31,12 @@ export function useMapCells(live:boolean):readonly MapCell[]{
 export function usePlayersOnMap(live:boolean):boolean{return useMapCells(live).length>0;}
 
 function PlayerMapDots({live,me}:{live:boolean;me?:{x:number;z:number}}){
- const cells=useMapCells(live);
+ const cells=useMapCells(live),{size}=useContext(MapLive);
  if(!cells.length)return null;
  const dots=playerDots(cells,me??null,FLIGHT_BOUNDS);
  if(!dots.length)return null;
  return <g className="map-player-dots" data-player-dots="" pointerEvents="none" aria-hidden="true">{dots.map(d=>{const b=playerBadge(d.n);
-  return <g key={d.key} data-player-dot={d.n} transform={`translate(${d.x} ${d.z})`}>
+  return <g key={d.key} data-player-dot={d.n} transform={`translate(${d.x} ${d.z}) scale(${size})`}>
    {/* Nov 21 2026 (owner: "make the other players indicator not a white color, more visible on the map"): violet stands apart
        from the teal sea, the sand, the green land, your pink marker and the friends' gold dots */}
    <circle r="13" fill="#7a4fe0" opacity=".3"/>

@@ -22,11 +22,13 @@ export const LEGEND_TIPS:Record<MapMarkKind,{title:string;text:string}>={
 };
 /** One entry of the map key. `ring` = the You marker, `friend` = the party dots' mark, `players` = the other players' soft dot. */
 export type LegendItem={mark:string;fill:string;label:string;ring?:boolean;friend?:boolean;players?:boolean;/** a mark of the map's other side */quiet?:boolean;tip?:MapMarkKind};
+/** The signs' colours: the map (components/IslandOverview.tsx) and its key wear the same. */
+export const SIGN_FILL={v:'#fff8e5',f:'#a5d8da',j:'#f4c263',g:'#f4b9d0'} as const;
 const BASE_LEGEND:readonly LegendItem[]=[
- {mark:'V',fill:'#fff8e5',label:'Vending',tip:'vending'},{mark:'F',fill:'#b9e1df',label:'Fishing',tip:'fishing'},{mark:'J',fill:'#f4cc7c',label:'Jobs',tip:'job'},{mark:'gasha',fill:'#ffe1ef',label:'Gashapon',tip:'gashapon'},{mark:'',fill:'',label:SIDES.sea.key,quiet:true,tip:'under'},
+ {mark:'V',fill:SIGN_FILL.v,label:'Vending',tip:'vending'},{mark:'F',fill:SIGN_FILL.f,label:'Fishing',tip:'fishing'},{mark:'J',fill:SIGN_FILL.j,label:'Jobs',tip:'job'},{mark:'gasha',fill:SIGN_FILL.g,label:'Gashapon',tip:'gashapon'},{mark:'',fill:'',label:SIDES.sea.key,quiet:true,tip:'under'},
  {mark:'',fill:'#7b4fd6',label:'You',ring:true}];
 const FRIEND_LEGEND:readonly LegendItem[]=[...BASE_LEGEND,{mark:'',fill:'#D62828',label:'Friends',friend:true,tip:'friend'}];
-const PLAYERS_LEGEND:readonly LegendItem[]=[...BASE_LEGEND,{mark:'',fill:'#fff7db',label:'Players',players:true,tip:'players'}];
+const PLAYERS_LEGEND:readonly LegendItem[]=[...BASE_LEGEND,{mark:'',fill:'#7a4fe0'/* as their dots on the map (Nov 21 2026) */,label:'Players',players:true,tip:'players'}];
 /** The travel map's key (G-13): "Friends" is listed ONLY while a party is live with someone in it (no party = the key as before).
  *  Phones lay 6 entries out 3 + 3, as the sea's side does, and 7 as 4 + 3. */
 /** `players`: "Players" joins only in a public world while the map has other players' dots (a party and a world never overlap). */
