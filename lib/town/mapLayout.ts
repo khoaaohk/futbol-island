@@ -241,7 +241,7 @@ export function labelsIn(L:MapLayout,v:MapWindow,/** further marks the names kee
 }
 
 /** What the buttons should not cover when the map opens (mapSheet.ts clearOf): left, top, right, bottom in metres, and how much it matters: every sign, and half as much every name. */
-export const signBoxes=(L:MapLayout):number[][]=>[...[...L.pins.filter(p=>!p.hidden&&p.kind!=='u'),...L.dots].map(c=>[c.x-c.r,c.z-c.r,c.x+c.r,c.z+c.r,50]),...L.labels.filter(l=>!l.hidden).map(l=>[l.x-l.w/2,l.z-l.h/2,l.x+l.w/2,l.z+l.h/2,l.style==='field'?60:25])];
+export const signBoxes=(L:MapLayout):number[][]=>[...[...L.pins.filter(p=>!p.hidden),...L.dots].map(c=>[c.x-c.r,c.z-c.r,c.x+c.r,c.z+c.r,'kind' in c&&c.kind==='u'?80/* few, and the first look has to say that there is something down there */:50]),...L.labels.filter(l=>!l.hidden).map(l=>[l.x-l.w/2,l.z-l.h/2,l.x+l.w/2,l.z+l.h/2,l.style==='field'?60:25])];
 
 /** What is still wrong with a layout (tests/map-layout.cjs expects none): labels on labels, marks on labels, labels on the rail,
  *  the frame or a tap target, marks on marks, two labels for one place, two places with one name. */
