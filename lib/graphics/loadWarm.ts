@@ -48,9 +48,9 @@ type Proxy={isScene:true;/** lib/graphics/sceneLights.ts: whose lights */lightsO
 export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean;soon?:boolean;lead?:boolean;kit?:boolean};
 /** calm-start: not in the first picture, but in the first second after it: the people in the street and the waves (`few`). Their four programs are the longest of all (half a second each on a phone with an empty shader
  *  cache; the waves' own sheet is not one of them: the first picture draws it), so before the first picture only on a driver that has nothing else to do, or that did QUICK_N programs so far in QUICK_MS each: there they stand in the street when the card goes. */
-const SOON=/^(D:)?(bean-|sea-(?!swell|crest))/,QUICK_N=12,QUICK_MS=60;
+const SOON=/^(?:(?:D:)?(?:bean-|sea-(?!swell|crest))|D:.*npc-shadow-batch|job-badges|manta-shadows|train-(?:glass|a$))/,/** without first-draw */SOON_OFF=/^(D:)?(bean-|sea-(?!swell|crest))/,QUICK_N=12,QUICK_MS=60,/* so many programs on their way at the most when one of them is handed over: from the tap on, and while the card waits */SOON_TAP=6,SOON_HOLD=4;
 /** first-draw (Dec 27 2026): the sea creatures' kit (seaCreaturesKit.ts): each of its programs stopped a picture for 80 to 130 ms when its animal came into view for the first time (the rays 2 s after control, the first whale 8 s).
- *  Their pipelines are made before control (firstDraw.ts). Not the zones' turtles and fish: the nearest swim 349 m from the start and are drawn within 160 m. */
+ *  Their pipelines are made before control (firstDraw.ts); they are handed over after the people. Not the zones' turtles and fish: the nearest swim 349 m from the start and are drawn within 160 m. */
 export const FD_KIT=/^(?:(?:open-sea|summit)-(?:whale|humpback)(?!.*-shadow$)|swim-sea-core|humpback-blow|manta-(?:shadows|surfacing)|shark-bodies)/;
 type Track={p:Prog;issuedAt:number;tick:number;lastPoll:number;polls:number;tierA:boolean;probe:boolean;dest?:boolean};
 export type LwStats={items:number;issued:number;complete:number;tierA:number;tierADone:number;polls:number;pollMaxMs:number;slowPolls:number;inFlight:number;
@@ -58,6 +58,11 @@ export type LwStats={items:number;issued:number;complete:number;tierA:number;tie
 export type LoadWarm={
  /** The scene whose materials join the set (re-walked incrementally every LW_RESCAN_MS while it builds); `lights`: the light set to compile under (a proxy; null = the scene's own visible lights). */
  watch(scene:T.Scene,camera:T.Camera,lights?:T.Object3D[]|null):void;
+ /** first-draw (lib/graphics/firstDraw.ts): who makes the pipelines of finished programs before control; asked once. */
+ first(make:()=>FirstDraw|null):void;
+ /** first-draw: the page builds the island now, about a second, and asks the driver nothing: the pipelines that are ready are made in that time. Not at the tap: behind them stood the textures that the card waits for
+  *  (0.6 s longer), and a name asked for there waits for these textures (0.2 s). */
+ drive():void;
  /** Lazily made object kinds (stand-ins): compiled under the watched scene's lights. `tierA`: the first frames need them. */
  add(objects:readonly T.Object3D[],tierA:boolean,first?:boolean):void;
  /** Full-screen / render-target programs (comic ink): compiled with their own scene + camera. */
@@ -66,11 +71,6 @@ export type LoadWarm={
  tick(mode?:'title'|'load'|'play',dt?:number,still?:boolean,calm?:number):void;
  /** coldfreeze lag_essready: no new issues while on (polls continue): Town's essential wait behind the card wants a quiet GPU process. */
  pause(on:boolean):void;
- /** first-draw (lib/graphics/firstDraw.ts): who makes the pipelines of finished programs before control; asked once. */
- first(make:()=>FirstDraw|null):void;
- /** first-draw: the page builds the island now, about a second, and asks the driver nothing: the pipelines that are ready are made in that time. Not at the tap: behind them stood the textures that the card waits for
-  *  (0.6 s longer), and a name asked for there waits for these textures (0.2 s). */
- drive():void;
  /** calm-start (Dec 26 2026): the player waits: the tap (it calls this itself), or a page without a title. From here to the first picture only what that picture draws, then the people in the street (SOON);
   *  the rest comes in play, one at a time in calm pictures. The other 30 programs of the list stood in the driver's queue before the first picture's own draws: the card stayed 0.7 to 0.9 s longer for them. */
  few():void;
@@ -159,10 +159,10 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   if(rule){parkedL.push({it,trig:rule,place:null});wtParkedN++;return false;}wtDropped++;return false;};
  /** =3: a title-time tier-B item of class a (by name; before the hold only). */
  const titleA=(it:LwItem):boolean=>trim==='3'&&holdStart<0&&wtRule(wtKey(it))==='a';
- let fewOnly=false,busyMs=0;const soon=(x:LwItem)=>x.soon??=SOON.test(wtName(x.o,x.src)),pick=(is:(x:LwItem)=>boolean):LwItem|undefined=>{for(const q of [qF,qTA,qB]){const i=q.findIndex(is);if(i>=0)return q.splice(i,1)[0];}return undefined;},soonNext=()=>pick(soon);
+ let fewOnly=false,busyMs=0;const soon=(x:LwItem)=>x.soon??=(fd?SOON:SOON_OFF).test(wtName(x.o,x.src)),pick=(is:(x:LwItem)=>boolean):LwItem|undefined=>{for(const q of [qF,qTA,qB]){const i=q.findIndex(is);if(i>=0)return q.splice(i,1)[0];}return undefined;},soonNext=()=>pick(soon);
  /** calm-start: the player waits (`few`): what is left of the first picture's own kinds, until Town looks for itself (`hold`); then the people and the waves, when they cost the card nothing */
  const kindF=():LwItem|undefined=>{const i=qF.findIndex(x=>!soon(x));return i>=0?qF.splice(i,1)[0]:undefined;},
-  fewNext=():LwItem|undefined=>(holdStart<0?kindF():undefined)??(lw.quick()||holdStart<0&&!inFlight.length?soonNext()??(fd?kitNext():undefined):undefined);
+  fewNext=():LwItem|undefined=>(holdStart<0?kindF():undefined)??(lw.quick()||inFlight.length<(fd?holdStart<0?SOON_TAP:SOON_HOLD:+(holdStart<0))?soonNext()??(fd?kitNext():undefined):undefined);
  /** calm-start: not before the first picture. In Town's own scene only what is hidden there, and then the player's hidden parts too (the classic body under the bean: one program of the longest kind), but for the pack's flames */
  const later=(o:T.Object3D)=>calmOn&&trim==='3'&&(holdStart<0?wtLater(o):!visibleChain(o)&&(wtLater(o)||underNamed(o,'main-character')&&!/^backpack-/.test(wtName(o)))||notYet(o));
  /** short card (Dec 27 2026): groups that stand in the scene while Town is built and in none of its first pictures (load2.ts: Town's first step puts them away). The card waited for seven of their programs, one after the other in WebKit (0.3 to 0.6 s). */
@@ -183,17 +183,23 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   if(!isNew&&!p.isReady){known.add(p as object);stats.complete++;if(tierA)stats.tierADone++;return;}
   inFlight.push({p,issuedAt:now(),tick:tickNo,lastPoll:-1e9,polls:0,tierA,probe:isNew&&curMode!=='title'});};
  let curMode:'title'|'load'|'play'='load';
- /* first-draw (lib/graphics/firstDraw.ts): the pipelines of the kit are made before control. `shows`: what a program will draw, until it is finished */
- let fd:FirstDraw|null=null;const shows=new Map<Prog,[T.Object3D,T.Material][]>(),fin:Prog[]=[],kit=(x:LwItem)=>x.kit??=FD_KIT.test(wtName(x.o,x.src));
+ /* first-draw (lib/graphics/firstDraw.ts): the pipelines of what is drawn first are made before control. `shows`: what a program will draw, until it is finished; at the hold every object of the first picture once more
+  * (`own`: its own corners may be other ones than those of the first object with this material) */
+ let fd:FirstDraw|null=null;const shows=new Map<Prog,[T.Object3D,T.Material,boolean,boolean][]>(),own=new WeakSet<T.Object3D>(),fin:Prog[]=[],kit=(x:LwItem)=>x.kit??=FD_KIT.test(wtName(x.o,x.src));
  /** the ones that stand far away or hidden, and so were put aside until the player comes near (wtKeep) */
  const kitNext=():LwItem|undefined=>{const i=parkedL.findIndex(x=>kit(x.it));return pick(kit)??(i>=0?parkedL.splice(i,1)[0].it:undefined);};
- const offer=(p:Prog)=>{const w=shows.get(p);if(!w||!fd)return;shows.delete(p);for(const x of w)try{fd.offer(p,...x,false,true);}catch{/* its first real draw makes it, as before */}};
- const wants=(p:Prog,o:T.Object3D,m:T.Material)=>{const w=shows.get(p)??[];w.push([o,m]);shows.set(p,w);if(ready(p)&&w.length===1)fin.push(p);};
- const fdEnd=()=>{shows.clear();fin.length=0;fd?.dispose();fd=null;},fdDone=()=>{if(fd)beacon(`fd:made ${fd.made} ${Math.round(fd.factor*100)}`);fdEnd();};/* the card goes */
+ const offer=(p:Prog)=>{const w=shows.get(p);if(!w||!fd)return;shows.delete(p);for(const x of w)try{fd.offer(p,...x);}catch{/* its first real draw makes it, as before */}};
+ const wants=(p:Prog,o:T.Object3D,m:T.Material,shadow:boolean,sure:boolean)=>{const w=shows.get(p)??[];w.push([o,m,shadow,sure]);shows.set(p,w);if(ready(p)&&w.length===1)fin.push(p);};
+ const fdEnd=()=>{shows.clear();twins.clear();views.length=fin.length=0;fd?.dispose();fd=null;},fdDone=()=>{if(fd)beacon(`fd:made ${fd.made} ${Math.round(fd.factor*100)}`);fdEnd();};/* the card goes */
  /** The page has work of its own (the title's pictures, the island's build after the tap) while the driver makes them: ask nothing, the answer would stand behind them and the page with it. */
  const making=(t:number)=>!!fd&&holdStart<0&&fd.busy(t);
  /** Finished programs get their corners (their names are asked for, a few ms each: about FD_ASK_MS a turn on the title, all behind the card), then about `ms` of the driver's time goes into drawing them. */
- const fdTurn=(title:boolean,ms:number)=>{const t=now();while(fin.length){offer(fin.shift()!);if(title&&now()-t>=FD_ASK_MS)break;}if(ms>0)fd!.step(ms,title);};
+ const fdTurn=(title:boolean,ms:number)=>{view();const t=now();while(fin.length){offer(fin.shift()!);if(title&&now()-t>=FD_ASK_MS)break;}if(ms>0)fd!.step(ms,title);};
+ /** The first picture's own corners: [object, material, in the shadow pass], until the material has its program. */
+ let views:[T.Object3D,T.Material,boolean][]=[];
+ const view=()=>{if(views.length)views=views.filter(([o,m,shadow])=>{const p=renderer.properties.get(m)?.currentProgram;if(p)wants(p,o,m,shadow,true);return !p;});};
+ const again=(o:T.Object3D,inView:boolean)=>{if(!fd||holdStart<0||own.has(o))return;own.add(o);const c=o as Caster,shade=c.castShadow&&renderer.shadowMap.enabled&&(inView||!!W?.camPos&&visibleChain(o)&&near(o,W.camPos));
+  for(const m of matsOf(o)){if(inView)views.push([o,m,false]);const d=shade?twins.get(twinKey(c,depthStateOf(m as never))):undefined;if(d)views.push([o,d,true]);}};
  /** Compile one item (cache hits make no program); returns the number of NEW programs. */
  const compileItem=(it:LwItem):number=>{
   const list=progsOf(renderer),b=list.length,prev=renderer.getRenderTarget();
@@ -207,19 +213,23 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   for(const p of made){stats.issued++;watchProg(p,it.tierA,true);}
   if(made.length&&lwpLog&&curMode==='play'&&lwpSaid<FV2_LOG_SC){lwpSaid++;beacon(`lwp:${made.map(p=>p.name||'?').join(',').slice(0,48)} ${(it.o.name||'-').slice(0,24)}`);}/* lag_fv2 / fv2_log: names the play-time background links (labels only) */
   if(trim&&made.length)wtNote(made,it);
-  if(!it.screen){for(const m of matsOf(it.o)){let cp:Prog|undefined;try{cp=renderer.properties.get(m)?.currentProgram;}catch{}if(cp&&!made.includes(cp))watchProg(cp,it.tierA,false);if(cp&&fd&&holdEnd<0&&!it.depth&&kit(it))wants(cp,it.o,m);}}
+  if(!it.screen){for(const m of matsOf(it.o)){let cp:Prog|undefined,all:Map<string,Prog>|undefined;try{const mp=renderer.properties.get(m);cp=mp?.currentProgram;all=mp?.programs;}catch{}if(cp&&!made.includes(cp))watchProg(cp,it.tierA,false);
+   if(fd&&holdEnd<0&&(it.tierA||it.f||soon(it)||kit(it)||titleA(it)))all?.forEach(p=>{if(p===cp||made.includes(p))wants(p,it.o,m,!!it.depth,it.tierA||soon(it)||kit(it)||m.name==='sea-swell');});}}
   return made.length;
  };
  const fv3Dep=fv3On('dep');const calmOn=opts.calm??lagOn('calm');
- const twinFor=(o:T.Mesh&{customDepthMaterial?:T.Material;isSkinnedMesh?:boolean;isInstancedMesh?:boolean;isBatchedMesh?:boolean;instanceColor?:unknown;skeleton?:T.Skeleton;bindMatrix?:T.Matrix4},m:T.Material,tierA:boolean):LwItem|null=>{
-  if(!W||o.isBatchedMesh)return null;if(fv3Dep&&fv3ClassOf(o as never))return null;/* lag_fv3 dep: drawn with a shared depth class (made on the title by early) */const depth=depthStateOf(m as never),custom=o.customDepthMaterial;
-  const key='D'+[o.isSkinnedMesh?'S':'',o.isInstancedMesh?'I'+(o.instanceColor?'c':''):'',o.morphTargetInfluences?'M'+o.morphTargetInfluences.length:'',custom?custom.uuid:'d',depth.side,depth.map?1:0,depth.alphaMap?1:0,depth.alphaTest>0?1:0,depth.displacementMap&&depth.displacementScale!==0?1:0,W.lights?'t':'s'].join('|');
+ type Caster=T.Mesh&{customDepthMaterial?:T.Material;isSkinnedMesh?:boolean;isInstancedMesh?:boolean;isBatchedMesh?:boolean;instanceColor?:unknown;skeleton?:T.Skeleton;bindMatrix?:T.Matrix4};
+ /** first-draw: the depth material of each kind of shadow */
+ const twins=new Map<string,T.Material>();
+ const twinKey=(o:Caster,depth:DepthState)=>{const custom=o.customDepthMaterial;return 'D'+[o.isSkinnedMesh?'S':'',o.isInstancedMesh?'I'+(o.instanceColor?'c':''):'',o.morphTargetInfluences?'M'+o.morphTargetInfluences.length:'',custom?custom.uuid:'d',depth.side,depth.map?1:0,depth.alphaMap?1:0,depth.alphaTest>0?1:0,depth.displacementMap&&depth.displacementScale!==0?1:0,W?.lights?'t':'s'].join('|');};
+ const twinFor=(o:Caster,m:T.Material,tierA:boolean):LwItem|null=>{
+  if(!W||o.isBatchedMesh)return null;if(fv3Dep&&fv3ClassOf(o as never))return null;/* lag_fv3 dep: drawn with a shared depth class (made on the title by early) */const depth=depthStateOf(m as never),custom=o.customDepthMaterial,key=twinKey(o,depth);
   if(seen.has(key))return null;seen.add(key);
   const dm=(custom??new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})) as T.MeshDepthMaterial;let twin:T.Mesh;
   if(o.isSkinnedMesh&&o.skeleton){const s=new T.SkinnedMesh(o.geometry,dm);s.bind(o.skeleton,o.bindMatrix);twin=s;}
   else if(o.isInstancedMesh){const im=new T.InstancedMesh(o.geometry,dm,1);if(o.instanceColor)im.setColorAt(0,new T.Color(1,1,1));twin=im;}
   else{twin=new T.Mesh(o.geometry,dm);if(o.morphTargetInfluences){twin.morphTargetInfluences=o.morphTargetInfluences;twin.morphTargetDictionary=o.morphTargetDictionary;}}
-  twin.name='lw-depth';return {o:twin,proxy:W.depthProxy,camera:W.camera,depth,tierA,src:o};
+  twin.name='lw-depth';if(fd)twins.set(key,dm);return {o:twin,proxy:W.depthProxy,camera:W.camera,depth,tierA,src:o};
  };
  /** calm-start: what can stop a picture while its program is missing (the player, the sky, the sea's sheets, a wall close by: never held back) is handed over before the rest of the first picture. The waves' sheet came as no. 18
   *  of 40 and stopped frame 0 for 160 to 510 ms in the model of a phone with an empty shader cache. */
@@ -228,7 +238,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  /** Queue one object (+ its shadow twins) if its key is new under the current light set. */
  const enqueue=(o:T.Object3D,tierA:boolean,first=false)=>{
   if(!W||!drawable(o))return;if(o.name==='island-sea-crest'&&calmOn&&trim==='3'&&holdStart>=0)tierA=true;/* the shore waves: hidden until their columns are made, and part of the first picture (half a second after the card in two cold starts of four) */const k=itemKey(o)+(W.lights?'|t':'|s');
-  if(seen.has(k)){if(tierA&&!later(o))promote(o);return;}seen.add(k);
+  if(seen.has(k)){if(tierA&&!later(o))promote(o);if(!later(o))again(o,tierA);return;}seen.add(k);
   const lt=later(o),away=lt&&holdStart>=0&&notYet(o);if(lt)tierA=false;if(away&&(o as T.InstancedMesh).isInstancedMesh&&!(o as T.InstancedMesh).count)return;/* rings and force fields of players who are not here: made when somebody comes */const fq=!lt&&!tierA&&(first||(!!firstRule&&firstRule(o)));const q=tierA?qA:fq?qF:qB;
   const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;
   const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled&&!away/* or the first picture's shadow of the same kind would count as asked for */)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);stats.items++;}}
@@ -249,7 +259,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   const free=calmOn&&trim==='3',cap=bo&&!free?1:LW_POLLS;let t1=now(),n=0,slow=0;/* the first answer waits for all that the driver still has to do; asked again right after it, the driver is free: the other finished programs were not seen for up to a second */
   const due=inFlight.filter(x=>x.tick<tickNo&&t-x.lastPoll>=LW_POLL_GAP_MS).sort((a,b)=>(a.tierA===b.tierA?0:a.tierA?-1:1)||a.lastPoll-b.lastPoll||a.issuedAt-b.issuedAt);
   for(const x of due){if(n>=cap||now()-t1>=LW_POLL_BUDGET_MS)break;n++;
-   const a=now();let ok=true;try{ok=!x.p.isReady||!!x.p.isReady();}catch{ok=true;}const d=now()-a,ours=!!fd?.answered(a,d);
+   const a=now();let ok=true;try{ok=!x.p.isReady||!!x.p.isReady();}catch{ok=true;}const d=now()-a,ours=!!fd?.answered(a,d);if(ours)t1=now();
    stats.polls++;if(d>stats.pollMaxMs)stats.pollMaxMs=d;if(d>pwMax)pwMax=d;x.polls++;
    if(x.probe&&x.polls===1&&warmSamples<LW_WARM_N){warmSamples++;if(ok&&(a-x.issuedAt<=LW_WARM_MS||x.tick===tickNo-1&&a-x.issuedAt<=LW_WARM_TICK_MS))warmHits++;/* complete at the very next tick: warm (slow frames: Chrome 4x ticks are 50+ ms apart) */if(warmSamples===LW_WARM_N&&stats.warm<0)stats.warm=warmHits===LW_WARM_N?1:0;}
    x.lastPoll=a;
