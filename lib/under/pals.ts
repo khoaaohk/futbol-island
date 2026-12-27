@@ -19,7 +19,7 @@ import {offStream} from './currentLine';
 import {createDeepSkin} from './deepLight';
 import {diverSteps,type Diver} from './diver';
 import type {createMotes} from './motes';
-import {palMaterial,palShape} from './palSkin';
+import {palMaterial,palSteps} from './palSkin';
 import {CARRIED,palStep,palSwim,type PalSwim} from './palSwim';
 import {ORIGIN} from './stretch';
 import type {SwimState} from './swim';
@@ -38,13 +38,13 @@ export function createPals(at:PalsPlace){
  const {U,S,camera}=at,root=new T.Group();root.name='pals';at.scene.add(root);
  const by=new Map<MemberId,Pal>(),list:Pal[]=[],gone=new Set<MemberId>(),shapes=new Map<string,T.BufferGeometry>(),scratch=[0,0,0,0,0,0,0,0] as unknown as PoseBody;let muted:ReadonlySet<MemberId>=new Set(),lag=0,next=0,making=false,dead=false,drawn=0,tags=0,beat=0;
  // ---- the body of one friend, a step at a time
- const shape=(key:string,far:boolean)=>{const k=key+(far?' far':''),[build,hair,hat]=key.split(' ');let g=shapes.get(k);if(!g)shapes.set(k,g=palShape(build as Parameters<typeof palShape>[0],+hair,+hat,far));return g;};
+ /** Of whom the shapes are being made or already are, near and far: together they come and go. */let busy='';const name=(key:string,far:boolean)=>far?key+' far':key;function* shape(key:string,far:boolean):Generator<void,T.BufferGeometry>{const k=name(key,far),[build,hair,hat]=key.split(' ');let g=shapes.get(k);if(!g)shapes.set(k,g=yield* palSteps(build as Parameters<typeof palSteps>[0],+hair,+hat,far));return g;}
  function* make(e:Pal):Generator<void,Body|null>{const look={...wireToLook(e.look),costume:'none'} as CharacterCustomization,d=yield* diverSteps({look,outfit:kitOutfit(playerOutfit(look),e.kit)}),skin=beanSkinOf(d.rig);if(!skin){d.dispose();return null;}d.aim(true);/* they do not turn round to your lens at rest */yield;
-  const row=skin.data,key=[(look as {build?:string}).build??'regular',Math.round(row[BD.hair*4+3]),Math.round(row[BD.hat1*4+3])].join(' '),near=shape(key,false);yield;shape(key,true);yield;
+  const row=skin.data,key=[(look as {build?:string}).build??'regular',Math.round(row[BD.hair*4+3]),Math.round(row[BD.hat1*4+3])].join(' '),near=yield* shape(busy=key,false);yield;yield* shape(key,true);yield;
   const m=palMaterial(row),mesh=new T.Mesh(near,m.material),box=new T.Group();mesh.name='pal';mesh.matrixAutoUpdate=false;mesh.visible=false;mesh.layers.enable(1);/* the Current has a layer of its own (current.ts) */box.add(mesh);const deep=createDeepSkin(box,{...U,uKey:U.uSkinKey});deep.put();
   return{d,row,sync:d.rig.root.userData.beanSync as ()=>void,mesh,torso:skin.meshes[0].parent!,m,deep,key,far:false};}
- const undress=(e:Pal)=>{const b=e.body;if(!b)return;e.body=null;b.mesh.visible=false;b.mesh.removeFromParent();b.deep.dispose();b.m.dispose();b.d.dispose();for(const [k,g] of shapes)if(!list.some(q=>q.body&&k.startsWith(q.body.key))){g.dispose();shapes.delete(k);}};
- const build=async(e:Pal)=>{making=e.making=true;e.stale=false;try{const b=await at.steps(make(e),'friend');if(!b)return;if(dead||!by.has(e.id)||by.get(e.id)!==e){b.deep.dispose();b.m.dispose();b.d.dispose();return;}undress(e);root.add(b.mesh);await at.added();if(dead||by.get(e.id)!==e){b.mesh.removeFromParent();b.deep.dispose();b.m.dispose();b.d.dispose();return;}e.body=b;e.veil=1;e.unused=0;}catch(x){console.warn(x);e.bad++;}finally{making=e.making=false;}};
+ const undress=(e:Pal)=>{const b=e.body;if(!b)return;e.body=null;b.mesh.visible=false;b.mesh.removeFromParent();b.deep.dispose();b.m.dispose();b.d.dispose();for(const [k,g] of shapes){const wears=(key:string)=>k===key||k===name(key,true);if(!wears(busy)&&!list.some(q=>q.body&&wears(q.body.key))){g.dispose();shapes.delete(k);}}};
+ const build=async(e:Pal)=>{making=e.making=true;e.stale=false;try{const b=await at.steps(make(e),'friend');if(!b)return;if(dead||!by.has(e.id)||by.get(e.id)!==e){b.deep.dispose();b.m.dispose();b.d.dispose();return;}undress(e);root.add(b.mesh);await at.added();if(dead||by.get(e.id)!==e){b.mesh.removeFromParent();b.deep.dispose();b.m.dispose();b.d.dispose();return;}e.body=b;e.veil=1;e.unused=0;}catch(x){console.warn(x);e.bad++;}finally{making=e.making=false;busy='';}};
  // ---- names, status lines, emotes: the island's own pictures
  const sprite=(name:string,o:T.SpriteMaterialParameters={})=>{const s=solidPlate(new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:!comicPlates(),...o})));s.name=name;s.visible=false;s.raycast=()=>{};s.renderOrder=3;s.layers.enable(1);root.add(s);return s;};
  /** What names and signs are drawn with (one keeps its size on the glass, the other shrinks with distance): never seen, so that both programs are built before the first of them is (underWorld.ts addPals). */const blank=new T.DataTexture(new Uint8Array(4),1,1),signs=[sprite('pal-sign',{map:blank}),sprite('pal-sign',{map:blank,sizeAttenuation:false})];
@@ -67,14 +67,15 @@ export function createPals(at:PalsPlace){
  const box=new T.Frustum(),PV=new T.Matrix4(),ball=new T.Sphere(new T.Vector3(),1.7),bf:BubbleFrame={visible:false,dx:0,dy:0,scale:1,opacity:0},inv=new T.Matrix4(),near:Pal[]=[];
  /** Where a name hangs: over the head, but under the body of whoever floats at the top (over it there is no water); -1..1, its strength in between. */const high=(s:SwimState)=>{const k=Math.max(0,Math.min(1,(-s.y-.95)/.8));return k*k*(3-2*k)*2-1;};
  const pals={root,core,signs,list:list as readonly Pal[],/** Drawings nobody else counts (underWorld.ts weigh: sprites). */get tags(){return tags;},/** Friends whose body is drawn. */get drawn(){return drawn;},
+  /** The island is in the picture too and your lens is over the water (you go down or come up): whoever floats at the top is in the island's picture then, and not a second time in this one. */over:false,
   frame(dt:number,t:number){drawn=tags=0;if(!list.length)return;const now=performance.now(),sight=U.uSight.value,c=camera.position,hidden=hiddenFriends(),party=core.live&&core.conn.kind!=='world',sealed=at.sealed();core.sample(now);
    PV.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);box.setFromProjectionMatrix(PV);const wide=Math.tan(camera.fov*Math.PI/360)/TAG.land;near.length=0;let trailing:Pal|null=null;
    for(let i=list.length-1;i>=0;i--){const e=list[i],s=e.o.s,p=party&&e.known?core.poses.get(e.id):undefined,pr=p?presenceOf(p.mode,p.zone,p.flags??0):'';let came=1;
     e.here=!!p&&p.zone===Zone.Sea&&!gone.has(e.id)&&!hidden.has(e.id);if(e.here){came=p!.fade;if(palStep(e.o,p!,dt))e.veil=1;/* somewhere else at once: they come out of the haze there */const act=p!.activity??0;if(pr!==e.pr||act!==e.act){e.pr=pr;e.act=act;e.line=pr==='active'?'':presenceIconAt(pr as 'busy',act,p!.x,p!.z)+' '+presenceTextAt(pr as 'busy',act,p!.x,p!.z);}}else{s.time+=dt;s.effort*=Math.exp(-3*dt);}
     e.d=Math.hypot(s.x-S.x,s.y-S.y,s.z-S.z);e.eye=Math.hypot(s.x-c.x,s.y-c.y,s.z-c.z);
     const see=e.here&&e.eye<sight+2&&(!sealed||offStream(s.x+ORIGIN.x,s.z+ORIGIN.z)<5.5),to=see&&e.want&&e.body&&!e.stale?1-came:1;e.veil=Math.max(e.here?1-came:0,e.veil+Math.max(-dt/IN,Math.min(dt/OUT,to-e.veil)));
-    ball.center.set(s.x,s.y,s.z);const view=box.intersectsSphere(ball),b=e.body;e.unused=e.want?0:e.unused+dt;
-    if(b){const on=e.veil<1&&view;b.mesh.visible=on;if(on){drawn++;if(e.eye>FAR!==b.far&&(e.eye>FAR||e.eye<NEAR)){b.far=e.eye>FAR;b.mesh.geometry=shape(b.key,b.far);}
+    ball.center.set(s.x,s.y,s.z);const view=box.intersectsSphere(ball)&&!(pals.over&&s.y>-.4),b=e.body;e.unused=e.want?0:e.unused+dt;
+    if(b){const on=e.veil<1&&view;b.mesh.visible=on;if(on){drawn++;if(e.eye>FAR!==b.far&&(e.eye>FAR||e.eye<NEAR)){b.far=e.eye>FAR;b.mesh.geometry=shapes.get(name(b.key,b.far))!;}
       /* far off every second picture is enough for the legs; the place goes on in each */e.owed+=dt;const M=b.mesh.matrix.elements;if(e.eye<16||(beat+i&1)===0){b.d.frame(s,Math.min(.1,e.owed),at.reduced,0);b.sync();e.owed=0;e.lx=s.x;e.ly=s.y;e.lz=s.z;b.mesh.matrix.copy(b.d.rig.root.matrixWorld);b.m.uniforms.palTorso.value.copy(inv.copy(b.mesh.matrix).invert()).multiply(b.torso.matrixWorld);}
       else{M[12]+=s.x-e.lx;M[13]+=s.y-e.ly;M[14]+=s.z-e.lz;e.lx=s.x;e.ly=s.y;e.lz=s.z;}b.mesh.matrixWorldNeedsUpdate=true;b.m.uniforms.palGear.value=Math.max(.001,e.o.gear);b.m.uniforms.palVeil.value=e.veil;
       if(e.eye<BREATH&&s.under>.4&&e.veil<.5){e.breath-=dt*(.7+.7*s.effort);if(e.breath<0){e.breath=2.7;const m=b.d.mouth;at.motes.puff(m.x,m.y,m.z,t,7);}if(e.o.carried>.5&&(!trailing||e.eye<trailing.eye))trailing=e;}}}
