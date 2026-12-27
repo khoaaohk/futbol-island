@@ -10,7 +10,7 @@ import {lagOn} from './lagSwitches';
  *    never calm and for a player who never stands still.
  *  - no pictures for ASLEEP_MS (the map, the settings, a quiz: the island's loop sleeps): turns from a timer. A hidden page: nothing.
  */
-export const HOLD_MS=4000,TURN_MS=4,STILL_MS=9,CARD_MS=12,/** behind the drawn island, while the card waits for the sea only: nobody sees these pictures */CARD_SEA_MS=40,TITLE_MS=5,TITLE_GAP_MS=12,AWAY_MS=8,AWAY_GAP_MS=16,CALM_PICTURES=3,LATE_X=1.5,STARVE_MS=1500,STARVE_MIN_MS=100,ASLEEP_MS=250,/** a first draw waits this long at most for the driver to be done with everybody's programs */DRIVER_MS=2000;
+export const HOLD_MS=4000,TURN_MS=4,STILL_MS=9,CARD_MS=12,/** behind the drawn island, while the card waits for the sea only: nobody sees these pictures, and each costs as much as it shows (at 40 ms a turn two thirds of a slow machine went into them; the card's own bar moves without the page) */CARD_SEA_MS=300,TITLE_MS=5,TITLE_GAP_MS=12,AWAY_MS=8,AWAY_GAP_MS=16,CALM_PICTURES=3,LATE_X=1.5,STARVE_MS=1500,STARVE_MIN_MS=100,ASLEEP_MS=250,/** a first draw waits this long at most for the driver to be done with everybody's programs */DRIVER_MS=2000;
 type Timer=unknown;
 export type TurnAsk={/** lower first (default 5) */rank?:number;/** milliseconds needed at once: ahead of all others, in any picture; 0 = it can wait */now?:()=>number;
  /** The piece draws something for the first time. The driver builds its pipeline behind every program it still compiles, whoever asked for them (real iPhone XS, Dec 6: the Arcade's glass, 26 ms alone, stood
