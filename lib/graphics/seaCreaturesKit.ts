@@ -91,7 +91,8 @@ function ring(o:Sink,rows:readonly (readonly number[])[],fin:readonly (readonly 
 }
 function build(patches:Patch[],sphere:T.Sphere,last?:(o:Sink,far:boolean)=>void):Built{
  const n=sink(),f=sink();for(const p of topDown(patches)){put(n,p,p.us,p.vs,true,0);if(p.fu&&p.fv)put(f,p,p.fu,p.fv,false,0);}
- last?.(n,false);last?.(f,true);return {near:geometry(n,sphere),far:geometry(f,sphere)};
+ const at=[n.idx.length,f.idx.length];last?.(n,false);last?.(f,true);const near=geometry(n,sphere),far=geometry(f,sphere);
+ if(last)[near,far].forEach((g,i)=>{g.addGroup(0,at[i],0);g.addGroup(at[i],g.index!.count-at[i],1);});/* the body and what lies on the water are drawn with different blending */return {near,far};
 }
 /** An eye, a knob: a little ball. */
 const ball=(part:number,at:V3,r:V3,nu:number,nv:number,seed=0):Patch=>({part,S:(u,v)=>{const a=u*Math.PI,b=v*Math.PI*2;return [at[0]+r[0]*Math.sin(a)*Math.cos(b),at[1]+r[1]*Math.cos(a),at[2]+r[2]*Math.sin(a)*Math.sin(b)];},us:spread(0,1,nu),vs:spread(0,1,nv),to:[at[0],at[1]-.15*Math.sign(at[1]||1),at[2]*.8],skin:(_u,_v,p)=>[p[0]-at[0],p[1]-at[1],seed]});
@@ -245,27 +246,28 @@ vCrT=vec3(1.);
  if(vCrS.x>.5&&transformed.x>.9)transformed.y-=.10*(transformed.x-.9)*(1.+sin(uCr.x*.4+aPhase));}
 ${VERT_END}`;
 
-/** The marks. In: S (part, a, b, flex), P (place on the still body), n. Out: col, and `wet` for skin that shines. */
+/** The marks. In: S (part, a, b, flex), P (place on the still body), n. Out: col, and `wet` for skin that shines. The last number of crDot / crLine = how wide a point of the picture is there (fwidth, taken before an `if`): a whale fills the
+ *  picture beside a swimmer, so what a place cannot have (gills on the back, the dots of the head on the tail) is not worked out there (Dec 27 2026). */
 const spotFn=`float crH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float crDot(vec2 q,float r,vec2 jit){vec2 i=floor(q),f=fract(q)-.5-(vec2(crH(i),crH(i+7.3))-.5)*jit;float w=fwidth(q.x)+fwidth(q.y);r*=.72+.5*crH(i+3.1);return mix(smoothstep(r+.05+w*.5,r-.05-w*.5,length(f)),r*r*2.6,smoothstep(.5,1.1,w));}
-float crLine(float v,float at,float r){float w=fwidth(v);return smoothstep(r+w,r-w*.2,abs(v-at));}
+float crDot(vec2 q,float r,vec2 jit,float w){vec2 i=floor(q),f=fract(q)-.5-(vec2(crH(i),crH(i+7.3))-.5)*jit;r*=.72+.5*crH(i+3.1);return mix(smoothstep(r+.05+w*.5,r-.05-w*.5,length(f)),r*r*2.6,smoothstep(.5,1.1,w));}
+float crDot(vec2 q,float r,vec2 jit){return crDot(q,r,jit,fwidth(q.x)+fwidth(q.y));}
+float crLine(float v,float at,float r,float w){return smoothstep(r+w,r-w*.2,abs(v-at));}
+float crLine(float v,float at,float r){return crLine(v,at,r,fwidth(v));}
 vec3 crEye(vec2 d,float r,vec3 lid){float l=length(d)/r;vec3 c=mix(${lin('#0c1018')},${lin('#5b7f8e')},smoothstep(.6,.66,l));c=mix(c,lid,smoothstep(.84,.95,l));return mix(c,vec3(1.),smoothstep(.27,.2,length(d/r-vec2(.22,.3))));}`;
 const SHARK_PAINT=`
 if(part<.5){
- float x=S.y,g=S.z,line=2.16+.1*sin(x*1.7)+.05*sin(x*4.3),head=smoothstep(3.3,4.3,x);line=mix(line,1.95,head)*mix(1.,.36,smoothstep(1.2,-5.2,x));
- float belly=smoothstep(line-.16,line+.16,g);
+ float x=S.y,g=S.z,head=smoothstep(3.3,4.3,x),line=mix(2.16+.1*sin(x*1.7)+.05*sin(x*4.3),1.95,head)*mix(1.,.36,smoothstep(1.2,-5.2,x)),belly=smoothstep(line-.16,line+.16,g),wx=fwidth(x),wg=fwidth(g);
  col=mix(${C('wsBack')},${C('wsFlank')},smoothstep(.1,1.,g/line));
- ${''/* three ridges along each side: a lit upper edge over a dark one */}
- float rr=0.;for(int i=0;i<3;i++){float at=line*(.24+.25*float(i)),k=smoothstep(3.9,2.8,x)*smoothstep(-5.2,-4.,x)*(1.-smoothstep(.02,.12,fwidth(g)));rr+=k*(crLine(g,at-.035,.03)*.5-crLine(g,at+.03,.035)*.55);}
- col*=1.+rr;
+ ${''/* three ridges along each side: a lit upper edge over a dark one; the nearest of them */}
+ float rk=smoothstep(3.9,2.8,x)*smoothstep(-5.2,-4.,x)*(1.-smoothstep(.02,.12,wg));if(rk>0.){float at=line*(.24+.25*clamp(floor(g/line*4.-.46),0.,2.));col*=1.+rk*(crLine(g,at-.035,.03,wg)*.5-crLine(g,at+.03,.035,wg)*.55);}
  ${''/* the checkerboard: pale bars across, a row of spots between two bars; small close spots on the head */}
- vec2 q=vec2(x/.56,g/.34);float spots=crDot(q+vec2(0.,.15),.27,vec2(.16,.2)),bar=crLine(fract(q.x+.5),.5,.045)*smoothstep(.02,.2,g)*(.62+.38*sin(floor(q.x+.5)*2.4+g*3.));
- float small=crDot(vec2(x,g)/.21,.25,vec2(.5));
- float mark=mix(max(spots,bar*.6),small,head)*(1.-belly)*smoothstep(6.32,6.2,x);
- col=mix(col,${C('wsMark')},mark*.9);
+ if(belly<1.&&x<6.32){float mark=0.;
+  if(head<1.){vec2 q=vec2(x/.56,g/.34);mark=max(crDot(q+vec2(0.,.15),.27,vec2(.16,.2),wx/.56+wg/.34),.6*crLine(fract(q.x+.5),.5,.045,wx/.56)*smoothstep(.02,.2,g)*(.62+.38*sin(floor(q.x+.5)*2.4+g*3.)));}
+  if(head>0.)mark=mix(mark,crDot(vec2(x,g)/.21,.25,vec2(.5),(wx+wg)/.21),head);
+  col=mix(col,${C('wsMark')},mark*(1.-belly)*smoothstep(6.32,6.2,x)*.9);}
  col=mix(col,${C('wsBelly')},belly);
- ${''/* five gill slits over the root of the side fin */}
- for(int i=0;i<5;i++){float at=3.5-float(i)*.23,c=at+.1*cos((P.y-.1)*2.),k=smoothstep(-.62,-.45,P.y)*smoothstep(.62-.05*float(i),.45-.05*float(i),P.y)*step(.8,abs(P.z));col=mix(col,${C('wsMouth')},crLine(x,c,.026)*k*.85);col*=1.+.25*crLine(x,c-.06,.03)*k;}
+ ${''/* five gill slits over the root of the side fin; the nearest */}
+ if(x>2.3&&x<3.8&&abs(P.z)>.8){float at=3.5+.1*cos((P.y-.1)*2.),i=clamp(floor((at-x)/.23+.5),0.,4.),c=at-i*.23,k=smoothstep(-.62,-.45,P.y)*smoothstep(.62-.05*i,.45-.05*i,P.y);col=mix(col,${C('wsMouth')},crLine(x,c,.026,wx)*k*.85);col*=1.+.25*crLine(x,c-.06,.03,wx)*k;}
  ${''/* the mouth, its corner and the pale lip */}
  float lip=smoothstep(6.16,6.28,x);col=mix(col,mix(${C('wsFlank')},${C('wsBelly')},.55),lip*(1.-belly)*.8);
  col=mix(col,mix(${C('wsMouth')},${lin('#6b4a5c')},smoothstep(5.6,6.3,x)*.55),smoothstep(.35,.6,S.w));
@@ -279,13 +281,12 @@ if(part<.5||part>3.5&&part<4.5){
  float belly=smoothstep(line-.07,line+.09,g);
  col=mix(${C('hbBack')},${C('hbFlank')},smoothstep(.2,1.5,g/line));
  ${''/* pale scratches and barnacle spots */}
- col=mix(col,${C('hbKnob')}*1.7,crDot(vec2(x,g)/.6,.09,vec2(.9))*.8);
+ float k=-S.w/.17,fw=fwidth(k),wy=fwidth(P.y);col=mix(col,${C('hbKnob')}*1.7,crDot(vec2(x,g)/.6,.09,vec2(.9))*.8);
+ col=mix(col,${C('hbBelly')},belly);
  ${''/* throat grooves: from the chin to the navel, close together, each with a lit and a dark side */}
- float gr=smoothstep(.1,.9,x)*(part<.5?1.:0.),k=-S.w/.17,fw=fwidth(k);
- vec3 bel=${C('hbBelly')};float low=smoothstep(line-.55,line-.4,g);
- col=mix(col,bel,belly);float fr=fract(k);col=mix(col,mix(${C('hbGroove')},col*.6,1.-belly),gr*low*(1.-smoothstep(.3,.9,fw))*smoothstep(.34,.14,abs(fr-.5))*.85);
+ if(part<.5&&x>.1&&g>line-.55)col=mix(col,mix(${C('hbGroove')},col*.6,1.-belly),smoothstep(.1,.9,x)*smoothstep(line-.55,line-.4,g)*(1.-smoothstep(.3,.9,fw))*smoothstep(.34,.14,abs(fract(k)-.5))*.85);
  ${''/* the line of the mouth, bending down in front of the eye */}
- float my=.02-.05*(6.8-x)-.32*smoothstep(4.9,4.1,x);col=mix(col,${lin('#0d141f')},crLine(P.y,my,.022)*step(4.05,x)*(part<.5?1.:0.)*.9);
+ if(part<.5&&x>4.05)col=mix(col,${lin('#0d141f')},crLine(P.y,.02-.05*(6.8-x)-.32*smoothstep(4.9,4.1,x),.022,wy)*.9);
  if(part>3.5)col=mix(${C('hbKnob')},${C('hbBack')},step(.5,S.w));
  ${''/* two nostrils */}
  col=mix(col,${lin('#070b12')},smoothstep(.05,.02,length(vec2((x-4.25)*.35,abs(P.z)-.09)))*step(.2,P.y));
@@ -297,22 +298,23 @@ if(part<.5||part>3.5&&part<4.5){
 }else if(part>.5&&part<1.5){col=mix(${C('hbBack')},${C('hbFlank')},S.z*.4);}`;
 const MANTA_PAINT=`
 if(part<.5){
- float x=S.y,s=S.z;vec2 q=vec2(x,s);
- vec3 top=mix(${C('mtTop')},${C('mtTip')},smoothstep(.5,2.2,s));
+ float x=S.y,s=S.z,up=smoothstep(-.12,.12,vCrUp),wq=(fwidth(x)+fwidth(s))/.2,wl=fwidth(x+.35*s);vec2 q=vec2(x,s);
+ vec3 top=vec3(0.),bel=top;
+ if(up>0.){top=mix(${C('mtTop')},${C('mtTip')},smoothstep(.5,2.2,s));
  ${''/* the pale hooks on the shoulders: a band along the front of each wing, its back edge torn, black between them */}
  float c1=.66-.52*s,m=smoothstep(.5,.58,s)*smoothstep(1.62,1.2,s)*smoothstep(c1-.34+.13*sin(s*7.),c1-.2+.13*sin(s*7.),x)*smoothstep(c1+.17,c1+.06,x);
- top=mix(top,${C('mtMark')},m*.92);top=mix(top,${C('mtMark')},smoothstep(2.05,2.25,s)*.45);
- vec3 bel=mix(${C('mtBelly')},${C('mtRim')},smoothstep(.2,-.45,x+.25*s)*smoothstep(.5,1.4,s)*.75+smoothstep(1.7,2.3,s)*.6);
- bel=mix(bel,${C('mtTop')},crDot(q/.2,.2,vec2(.8))*step(x,.1)*step(s,.62)*step(-.75,x)*.9);
- for(int i=0;i<5;i++){float at=.52-float(i)*.13;bel=mix(bel,${C('mtTop')},crLine(x+.35*(s-.35),at,.018)*smoothstep(.17,.21,s)*smoothstep(.52-.03*float(i),.46-.03*float(i),s));}
- bel=mix(bel,${lin('#0a111c')},smoothstep(.84,.9,x)*smoothstep(.36,.3,s));
- col=mix(bel,top,smoothstep(-.12,.12,vCrUp));
+ top=mix(top,${C('mtMark')},m*.92);top=mix(top,${C('mtMark')},smoothstep(2.05,2.25,s)*.45);}
+ if(up<1.){${''/* its underside, not to be seen from above: a tenth of the picture's time */}bel=mix(${C('mtBelly')},${C('mtRim')},smoothstep(.2,-.45,x+.25*s)*smoothstep(.5,1.4,s)*.75+smoothstep(1.7,2.3,s)*.6);
+ bel=mix(bel,${C('mtTop')},crDot(q/.2,.2,vec2(.8),wq)*step(x,.1)*step(s,.62)*step(-.75,x)*.9);
+ for(int i=0;i<5;i++){float at=.52-float(i)*.13;bel=mix(bel,${C('mtTop')},crLine(x+.35*(s-.35),at,.018,wl)*smoothstep(.17,.21,s)*smoothstep(.52-.03*float(i),.46-.03*float(i),s));}
+ bel=mix(bel,${lin('#0a111c')},smoothstep(.84,.9,x)*smoothstep(.36,.3,s));}
+ col=mix(bel,top,up);
 }else{col=mix(${C('mtTop')},${C('mtTip')},.3);if(P.x>.9)col=mix(${C('mtBelly')},col,smoothstep(-.1,.2,n.y));}
 col*=vCrT;`;
 // ------------------------------------------------------------------ in the water (Dec 26 2026, owner: "from above it still looks like they are flat and just floating")
 /** The animals are drawn OVER the finished sea and let it through: what stands in the picture already (this hour's colour at this place, its waves, glints and foam) IS the water over them. They used to be solid
  *  and mixed a turquoise of their own, so on the dark sunset sea they were green stickers with cut-out edges. One layer: what is nearer the eye comes first in the index and writes its depth, the rest behind it is not drawn.
- *  No program or draw more than before. vSeaK: x metres offshore, y how see-through the sea is here (there an animal hides the corals under it; round a swimmer only as far out as waterSurface.ts swimClearAlpha lets one see the ground), z what the distance and `uCr.y` leave of it (0 .. 1: never there or gone at once). */
+ *  No program more than before; a near whale is drawn in three goes of its one program (CORE below). vSeaK: x metres offshore, y how see-through the sea is here (there an animal hides the corals under it; round a swimmer only as far out as waterSurface.ts swimClearAlpha lets one see the ground), z what the distance and `uCr.y` leave of it (0 .. 1: never there or gone at once). */
 /** Set before the program is made, never in onBeforeCompile: the blending is part of three's key for a program, and changed after that the same one is made a second time at the next change of the lights. */
 export const seaBlend=<M extends T.Material>(m:M):M=>{m.blending=T.CustomBlending;m.blendSrc=T.OneFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;return m;};
 const SEA_LINKS='uniform vec3 uSf[24];uniform sampler2D uSfSea,uSfRip,uSeaFoam;varying vec3 vSeaK;';
@@ -320,53 +322,65 @@ const SEA_VERT_HEAD=`varying vec3 vSeaK;uniform sampler2D uIsleTex;uniform vec4 
 /** A wave between the eye and a body (Dec 27 2026). Belly and tail were cut off in one hard line for a swimmer: they are put just before the FLAT sea, and where the line of sight is that low a wave of two centimetres at the rim of the
  *  animal's calm water stood in front of them. Now they are put where the line of sight goes into the wave (R = how high that is over the flat sea, looked for from .7 m down); the longer the way through the wave, the less is seen.
  *  The sea's own waves (seaSwell.ts), read at the corners; nothing where there are none. */
+/** A near whale is drawn as a solid CORE and round it the see-through SKIN (Dec 27 2026). All of it see-through, the sea under it was worked out as well: a whale filling a swimmer's picture cost 1.7 pictures of sea. One program for
+ *  core, skin and the band on the water; the core is put in front of the skin where the skin hides the sea beside it, and here BEHIND the sea where it does not: at the soft outline, deep down, behind a wave, in clear water, in the haze.
+ *  No `discard` in it: with one the graphics chip cannot leave out the sea under it. crPush = metres away from the eye; a skin that is not there (vSeaK.z) goes behind the sea too, it would hide what is drawn later. */
+const CORE=`float crPush=.5-.5*min(vSeaK.z*25.,1.);if(uCore>.5){vec3 v=normalize(cameraPosition-vlW.xyz);float k=dot(normalize(vCrN),v),m=min(vlD*.5,1.),r=min(vCrS.z,1.-vCrS.z),q=vCrS.x>.5&&vCrS.x<1.5||vCrS.x>5.5?clamp(r/(.1+.2*m),0.,1.)*step(.12,k)*step(vCrP.y>0.&&abs(vCrP.z)<.3?0.:.55,vCrS.y):clamp((k-.05-.45*m)*6.,0.,1.);
+ crPush=q*(1.-smoothstep(1.6,2.8,vlD))*step(.999,vSeaK.z)*step(vSeaK.y,.001)>.5?0.:4000.;}`;
 const crestHead=()=>SEA_SURF.m!.swellHead(SEA_SURF.m!.swellVert()).replace('uWaterTime','uVeilTime')+'void main() {';
 const CREST='if(uSwAt.w>0.){float h=cameraPosition.y-VEIL_SEA,R=0.,r=.7;vec2 to=(cameraPosition.xz-vlS.xz)/h;for(int i=0;i<7;i++){if(r<h*.9)R=max(R,r*smoothstep(.6,1.,swellAt(vlS.xz+to*r).x/r));r*=.57;}R=R*1.7+.016;vSeaK.z*=1.-smoothstep(.8,4.,R*distance(cameraPosition,vlS)/h);vlS+=(cameraPosition-vlS)*min(R/h,.5);}';
 /** The depth trick of seaVeil.ts with room for a soft edge: under water a corner stands out along its normal by a tenth of its depth, `room` m at most. gone = metres from the eye where the last of it is lost in the haze. */
+/** Some of the sea's OWN words (seaSurfText.ts), from `a` up to `b`: what a whale shows of the water cannot be another water than the one beside it. */
+const seaWords=(k:'SURF_BASE'|'SURF_OVER',a:string,b:string)=>{const s=SEA_SURF.m![k],i=s.indexOf(a),j=s.indexOf(b,i);return i<0||j<0?'':s.slice(i,j);};
+/** At a whale's corners: the slow noise of the waves (vCrW), the water's tint (vCrHue), and the sea's colour here (vCrLow) with its patches and, round a low lens, the pale ground seen through it (the picture of the ground at its smallest: its mean). */
+const seaHere=()=>`vCrW=sin(vlW.x*.024+1.6*sin(vlW.z*.019-vlW.x*.008)+uVeilTime*.015);{float d=vSeaK.x,D=max(d,0.);vec3 k=smoothstep(vec3(5.,30.,225.),vec3(26.,120.,320.),vec3(D)),low=mix(mix(mix(uSf[21],uSf[2],k.x),uSf[1],k.y),uSf[0],k.z);vCrHue=low/max(max(low.g,low.b),.002);
+ D*=1.-min(D*.025,1.)*(1.1*iS.b-.55-.14*vCrW);k=smoothstep(vec3(5.,30.,225.),vec3(26.,120.,320.),vec3(D));low=mix(mix(mix(uSf[21],uSf[2],k.x),uSf[1],k.y),uSf[0],k.z);low+=(uSf[21]-low)*(iS.b*iS.b*(.35-.35*k.z));
+ if(d>10.&&cameraPosition.y<9.&&cameraPosition.y>VEIL_SEA){vec3 sfV=cameraPosition-vlW.xyz;float sfL=length(sfV),see=1.,deck=99.,pxS=0.,calm=uSf[12].x,R=min(iS.a,2.);sfV/=sfL;vec2 vWaterXZ=vlW.xz,sfW=vec2(0.),sfR=sfW,gx=vec2(9.),gy=gx;vec4 lc=vec4(.6);${seaWords('SURF_BASE','see=smoothstep(44.','/* deeper: more')}}}
+ vCrLow=low;}`;
 const seaVert=(normal:string,room:string,gone:readonly [number,number],here:string,flat='')=>`
 {vec4 vlP=vec4(transformed,1.);
 #ifdef USE_INSTANCING
  vlP=instanceMatrix*vlP;
 #endif
  vec4 vlW=modelMatrix*vlP;vVeilY=vlW.y;vVeilW=vlW.xyz;
- vec2 iC=clamp(vlW.xz,uIsleBox.xy,uIsleBox.xy+uIsleBox.zw);vSeaK.x=textureLod(uIsleTex,(iC-uIsleBox.xy)/uIsleBox.zw,0.).r+length(vlW.xz-iC);
+ vec2 iC=clamp(vlW.xz,uIsleBox.xy,uIsleBox.xy+uIsleBox.zw);vec4 iS=textureLod(uIsleTex,(iC-uIsleBox.xy)/uIsleBox.zw,0.);vSeaK.x=iS.r+length(vlW.xz-iC);${flat==='ring'?seaHere():''}
  vSeaK.y=max(uClearWin.z*(1.-smoothstep(uClearWin.w*.7,uClearWin.w,distance(vlW.xz,uClearWin.xy)))*(1.-smoothstep(16.,26.,vSeaK.x)),uSwimClear*(1.-smoothstep(4.,9.5,distance(vlW.xz,uSwimXZ)))*(1.-smoothstep(7.,20.,vSeaK.x)));
  vSeaK.z=${here}*(1.-smoothstep(${gone[0].toFixed(1)},${gone[1].toFixed(1)},distance(vlW.xyz,cameraPosition)));
  ${flat[0]==='v'?`bool flat8=vCrS.x>7.5;if(flat8){vec3 at=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz,d=mat3(modelMatrix)*(mat3(instanceMatrix)*(position*(vCrS.x>8.5?vec3(1.):${flat})));vec2 L=uSf[11].xz*.75;float up=max(at.y-VEIL_SEA+min(.05+4.2*(1.-exp(-max(vSeaK.x,0.)/3.4)),3.),0.);
  vCrP=vec3(uSf[10].g*(1.-smoothstep(28.,70.,vSeaK.x))*smoothstep(.15,.8,up),0.,0.);vlW.xyz=vec3(at.x+d.x,at.y-up,at.z+d.z);vlW.xz-=L*up/sqrt(1.-dot(L,L));vVeilW=vlW.xyz;vVeilY=vlW.y;vCrN=vec3(0.,1.,0.);
  if(vCrS.x>8.5){vCrP=vec3(position.x*1.7,smoothstep(.02,.24,at.y+1.1-VEIL_SEA)*(1.-crK),position.z*1.7);vVeilY=VEIL_SEA;vlW.xyz=vVeilW=vec3(at.x+d.x,VEIL_SEA,at.z+d.z);}
  if((vCrS.x>8.5?vCrP.y:vCrP.x)<.02||cameraPosition.y<VEIL_SEA+.05)crGone=true;}`:''}${flat==='ring'?`bool flat9=aSkin.x>8.5;if(flat9){float h=VEIL_SEA-vlW.y,ht=max(normal.y,0.),q=clamp(h/max(ht,.01),0.,1.),k=1.;vec2 sd=normalize((mat3(modelMatrix)*vec3(0.,0.,1.)).xz);float ex=abs(aSkin.y)-1.;
- vCrS.y=k*smoothstep(.8,.05,h-normal.z);vCrS.w=k*uRun;vCrP=vec3(position.x-ex,k*smoothstep(.20,-.04,h-normal.z)*smoothstep(-1.3*ht-.25,-.8*ht,h),aSkin.z);
- vlW.xz+=sd*sign(aSkin.y)*(normal.x*pow(1.-pow(q,2./aSkin.w),.5*aSkin.w)+.02+aSkin.z)-vec2(sd.y,-sd.x)*ex;vlW.y=vVeilY=VEIL_SEA;vVeilW=vlW.xyz;}
+ vCrS.y=k*smoothstep(.8,.05,h-normal.z);vCrS.w=k*uRun;float wide=min(aSkin.z,mix(1.4,9.,min(uRun*50.,1.)));${''/* the long lines behind it need the whole band, a slow whale does not */}vCrP=vec3(position.x-ex,k*smoothstep(.20,-.04,h-normal.z)*smoothstep(-1.3*ht-.25,-.8*ht,h),wide);
+ vlW.xz+=sd*sign(aSkin.y)*(normal.x*pow(1.-pow(q,2./aSkin.w),.5*aSkin.w)+.02+wide)-vec2(sd.y,-sd.x)*ex;vlW.y=vVeilY=VEIL_SEA;vVeilW=vlW.xyz;}
  if(flat9&&(cameraPosition.y<VEIL_SEA+.05||VEIL_SEA-modelMatrix[3].y>2.7))gl_Position=vec4(2.,2.,2.,1.);else `:''}if((${flat==='ring'?'flat9||':flat[0]==='v'?'flat8||':''}vlW.y<VEIL_SEA)&&cameraPosition.y>VEIL_SEA+.005){
   float vlD=max(VEIL_SEA-vlW.y,0.);vlW.xyz+=normalize(${normal})*min(vlD*.10,${room})${flat[0]==='v'?'*(flat8?0.:1.)':''};
   vlW.xz+=vec2(sin(uVeilTime*.9+vlW.x*.55+vlW.y),cos(uVeilTime*.8+vlW.z*.5))*.04*min(vlD,2.);
   gl_Position=projectionMatrix*viewMatrix*vlW;
-  vec3 vlS=cameraPosition+(vlW.xyz-cameraPosition)*((cameraPosition.y-VEIL_SEA)/(cameraPosition.y-min(vlW.y,VEIL_SEA)));${CREST}
+  vec3 vlS=cameraPosition+(vlW.xyz-cameraPosition)*((cameraPosition.y-VEIL_SEA)/(cameraPosition.y-min(vlW.y,VEIL_SEA)));${flat==='ring'?'vCrW=sin(vlS.x*.024+1.6*sin(vlS.z*.019-vlS.x*.008)+uVeilTime*.015);':''}${CREST}
   float vlNear=projectionMatrix[3][2]/(projectionMatrix[2][2]-1.)*1.05,vlV=-(viewMatrix*vec4(vlS,1.)).z;
   if(vlV<vlNear)vlS=cameraPosition+(vlS-cameraPosition)*(vlNear/max(vlV,1e-4));
   vec3 vlDir=normalize(cameraPosition-vlS);
   vec4 vlA=projectionMatrix*viewMatrix*vec4(vlS,1.),vlB=projectionMatrix*viewMatrix*vec4(vlS-vlDir,1.);
   float vlZ=vlA.z/vlA.w,vlSt=vlB.z/vlB.w-vlZ;
-  gl_Position.z=(vlZ+vlSt*(min(vlD,SEA_DEPTH_SPAN)*SEA_DEPTH_STEP-SEA_DEPTH_NEAR${flat==='ring'?'-(flat9?.03:0.)':flat[0]==='v'?'-(vCrS.x>8.5?.03:0.)':''}))*gl_Position.w;}${''/* what stands out of the water comes toward the eye by the same 12 cm: the inside of the mouth, under the line, was drawn over the dry skin above it, a dark hole in the head */}
- else if(cameraPosition.y>VEIL_SEA+.005){vec4 q=projectionMatrix*viewMatrix*vec4(vlW.xyz+normalize(cameraPosition-vlW.xyz)*SEA_DEPTH_NEAR,1.);gl_Position.z=q.z/q.w*gl_Position.w;}}`;
+  ${flat==='ring'?CORE:''}gl_Position.z=(vlZ+vlSt*(min(vlD,SEA_DEPTH_SPAN)*SEA_DEPTH_STEP-SEA_DEPTH_NEAR${flat==='ring'?'-(flat9?.03:0.)+crPush':flat[0]==='v'?'-(vCrS.x>8.5?.03:0.)':''}))*gl_Position.w;}${''/* what stands out of the water comes toward the eye by the same 12 cm: the inside of the mouth, under the line, was drawn over the dry skin above it, a dark hole in the head */}
+ else if(cameraPosition.y>VEIL_SEA+.005){vec4 q=projectionMatrix*viewMatrix*vec4(vlW.xyz+normalize(cameraPosition-vlW.xyz)*SEA_DEPTH_NEAR,1.);gl_Position.z=q.z/q.w*gl_Position.w;}${flat==='ring'?'\n if(uCore>.5&&(cameraPosition.y<VEIL_SEA+.005||distance(cameraPosition,modelMatrix[3].xyz)>160.))gl_Position=vec4(2.,2.,2.,1.);':''}}`;
 /** The sea's surface where the eye's ray goes through it: the ocean's own waves (seaSurfText.ts SURF_BASE / SURF_OVER: the same pictures, places, clock and sums). Out: V, l, dw (metres under the line), inw, under;
  *  face, el, shade, gleam, fr, cap as there; o = how far aside (in points of the picture) the bent ray meets the animal. */
-function surfaceOver(bend=1):string{
+function surfaceOver(bend=1,whale=false):string{
  const m=SEA_SURF.m,back=(k:number)=>{const a=m!.SEA_LAYERS[k][1]*Math.PI/180,x=Math.sin(a).toFixed(5),z=Math.cos(a).toFixed(5);return `mat2(${z},-(${x}),${x},${z})`;};
- return `float under=step(cameraPosition.y,VEIL_SEA),dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition),inw=smoothstep(0.,.22,dw),hC=max(cameraPosition.y-VEIL_SEA,.01),face=0.,el=1.,shade=0.,gleam=0.,fr=0.,cap=0.;
+ return `float under=step(cameraPosition.y,VEIL_SEA),dw=max(VEIL_SEA-vVeilY,0.),l=distance(vVeilW,cameraPosition),inw=smoothstep(0.,.22,dw),hC=max(cameraPosition.y-VEIL_SEA,.01),face=0.,el=1.,shade=0.,gleam=0.,fr=0.,cap=0.,px=0.,far=0.,sfH=0.;vec4 a=vec4(.5),b2=vec4(.5,.5,.4,0.),r1=vec4(.5);vec2 w2=vec2(0.),r=w2,rp=w2;bool wade=false;
 vec3 V=(cameraPosition-vVeilW)/l;vec2 p=cameraPosition.xz+(vVeilW.xz-cameraPosition.xz)*hC/(hC+dw),pX=dFdx(p),pY=dFdy(p),o=vec2(0.);
-${m?.SEA_LAYERS&&m.SEA_SURF_UNIFORMS.uSfSea?`${''/* dry skin needs none of it */}if(dw>0.){float t=uVeilTime,px=max(length(pX),length(pY));vec4 vSeaA;${m.swellVert()}
-float wp=sin(p.x*.024+1.6*sin(p.y*.019-p.x*.008)+t*.015),far=clamp(vSeaK.x*.009-2.07,0.,1.),keep=(.51+.49*smoothstep(-.75,.75,wp))*min(.72+.024*vSeaK.x,1.)*(.42+.58*far);
-bool wade=px<.038&&vSeaK.x>10.&&cameraPosition.y<9.;${''/* low by the water the sea has ripples in place of its small layer and its whitecaps */}
-vec4 a=texture2D(uSfSea,vSeaA.xy+vec2(.05+wp*.05,.03)),b2=mix(vec4(.5,.5,.4,0.),texture2D(uSfSea,vSeaA.zw+vec2(.37+wp*.04,.045)),wade?0.:clamp(1.3-px*.9,0.,1.)*clamp(vSeaK.x*.125-1.6,0.,1.));
-vec2 rp=(texture2D(uSfRip,.16*p+t*vec2(.055143,.07)).xy-.5)*smoothstep(.12,.04,px),w2=(${back(0)}*(a.xy-.5)*${m.SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${m.SEA_LAYERS[1][3]})*keep,r=rp*(vSeaK.x>50.?wade?.47*clamp(1.6-px*42.,0.,1.):0.:.71)${''/* further out the sea keeps its small ripples to patches, but for those right by a low lens: they glittered all over the whale and not beside it */}*smoothstep(12.,5.,cameraPosition.y);
-face=dot(w2+r*.6,V.xz);el=clamp(V.y-face*2.2,0.,1.);float fl=1.-el;shade=smoothstep(.02,-.14,face);gleam=smoothstep(.06,.32,abs(dot(w2*.45+r,uSf[15].xy))+.5*face+.125*((a.b-.42)*.85+(b2.b-.4)*.5)*keep);
+${m?.SEA_LAYERS&&m.SEA_SURF_UNIFORMS.uSfSea?`${''/* dry skin needs none of it */}if(dw>0.){float t=uVeilTime;px=max(length(pX),length(pY));vec4 vSeaA;${m.swellVert()}
+far=clamp(vSeaK.x*.009-2.07,0.,1.);float wp=${whale?'vCrW':'sin(p.x*.024+1.6*sin(p.y*.019-p.x*.008)+t*.015)'},keep=(.51+.49*smoothstep(-.75,.75,wp))*min(.72+.024*vSeaK.x,1.)*(.42+.58*far);
+wade=px<.038&&vSeaK.x>10.&&cameraPosition.y<9.;${''/* low by the water the sea has ripples in place of its small layer and its whitecaps */}
+a=texture2D(uSfSea,vSeaA.xy+vec2(.05+wp*.05,.03));{float q=wade?0.:clamp(1.3-px*.9,0.,1.)*clamp(vSeaK.x*.125-1.6,0.,1.);vec2 at=vSeaA.zw+vec2(.37+wp*.04,.045),aX=dFdx(at),aY=dFdy(at);if(q>0.)b2=mix(b2,textureGrad(uSfSea,at,aX,aY),q);}
+r1=mix(r1,texture2D(uSfRip,.16*p+t*vec2(.055143,.07)),smoothstep(.12,.04,px));rp=r1.xy-.5;w2=(${back(0)}*(a.xy-.5)*${m.SEA_LAYERS[0][3]}+${back(1)}*(b2.xy-.5)*${m.SEA_LAYERS[1][3]})*keep;r=rp*(vSeaK.x>50.?wade?.47*clamp(1.6-px*42.,0.,1.):0.:.71)${''/* further out the sea keeps its small ripples to patches, but for those right by a low lens: they glittered all over the whale and not beside it */}*smoothstep(12.,5.,cameraPosition.y);
+face=dot(w2+r*.6,V.xz);el=clamp(V.y-face*2.2,0.,1.);float fl=1.-el;shade=smoothstep(.02,-.14,face);sfH=((a.b-.42)*.85+(b2.b-.4)*.5)*keep;gleam=smoothstep(.06,.32,abs(dot(w2*.45+r,uSf[15].xy))+.5*face+.125*sfH);
 fr=clamp((.03+.55*fl*fl*fl)*(uSf[22].x+uSf[22].y*gleam-.3*shade),0.,.5);cap=smoothstep(.34,.5+min(px*.3,.3),b2.a*smoothstep(.55,.82,a.b)*far);
 vec2 q=-(w2*${(1.2*bend).toFixed(2)}+rp*${(.1*bend).toFixed(3)})*min(dw,3.);float d=pX.x*pY.y-pX.y*pY.x;o=clamp(vec2(q.x*pY.y-q.y*pY.x,q.y*pX.x-q.x*pX.y)/(abs(d)<1e-9?1e-9:d),-40.,40.)*(1.-under);}`:''}`;
 }
 /** Colour c of an animal's skin at normal n -> what is laid over the picture: light from above, the water's own loss, the surface over it. `edge` 0 .. 1 = its soft outline. */
-const throughSea=(own=false,dots=false,wet='1.',/** how bright the skin stays under water at night */moon='.86')=>`vec3 kD=smoothstep(vec3(5.,30.,225.),vec3(26.,120.,320.),vec3(vSeaK.x)),low=mix(mix(mix(uSf[21],uSf[2],kD.x),uSf[1],kD.y),uSf[0],kD.z),hue=low/max(max(low.g,low.b),.002)${''/* before the first hour is set all is 0 */},c,Lw=normalize(mix(uSf[11],vec3(0.,1.,0.),.30+.35*inw)),sunL=uSf[6]*uSf[10].g,amb=uSf[3]*.18+uSf[4]*.36+uSf[5]*.30;
+const throughSea=(own=false,dots=false,wet='1.',/** how bright the skin stays under water at night */moon='.86',whale=false)=>`${whale?'vec3 low=vCrLow,hue=vCrHue':'vec3 kD=smoothstep(vec3(5.,30.,225.),vec3(26.,120.,320.),vec3(vSeaK.x)),low=mix(mix(mix(uSf[21],uSf[2],kD.x),uSf[1],kD.y),uSf[0],kD.z),hue=low/max(max(low.g,low.b),.002)'}${''/* before the first hour is set all is 0 */},c,Lw=normalize(mix(uSf[11],vec3(0.,1.,0.),.30+.35*inw)),sunL=uSf[6]*uSf[10].g,amb=uSf[3]*.18+uSf[4]*.36+uSf[5]*.30;
 ${''/* under water the light comes from the water all round, and what is left of the sun has lost its gold (gold on a grey back was olive) */}
 amb=mix(amb,amb*.35+hue*(.19+.23*uSf[10].g),inw);sunL=mix(sunL,dot(sunL,vec3(.3,.55,.15))*vec3(1.,.96,1.10),(.55+.3*inw)*smoothstep(.75,.5,uSf[12].x));
 {${own?'c=col;':'float w=smoothstep(-.35,1.,dot(n,Lw));c=mix(col,max(col,vec3(.30,.34,.42)),.55*smoothstep(.5,.75,uSf[12].x)*smoothstep(-.2,.8,n.y))'/* moonlight on a dark back: black on a black sea was not to be seen */+'*(amb*(.60+.40*n.y)+sunL*(.06+w*w))*(1.3+.6*uSf[12].x+.15*smoothstep(.5,.75,uSf[12].x));'}
@@ -392,6 +406,12 @@ const waterRound=`float path=.12*l+dw*.25;vec3 sea=mix(uSf[1],uSf[16],clamp(.2+d
 /** What comes out: the surface's shade, mirror and gleam lie over the animal as over the sea beside it, foam hides it; where the sea is see-through (vSeaK.y) it stands solid in the water's own colour. */
 const SEA_OUT=`c*=1.-.32*shade*inw;c=mix(c,mix(uSf[19],uSf[5],.5*el),fr*inw);c+=uSf[17]*(gleam*.26*inw);c=mix(c,uSf[13],(1.-exp(-l*uSf[12].y))*(.12+.65*(1.-el)));
 float A=mix(1.,T*(1.-cap),inw);{float B=A+(1.-A)*vSeaK.y*.92;c=mix(low,c,A/max(B,.001));A=B;}A*=edge;`;
+/** The sea beside a whale, whole, for the solid core (vec3 sea): its colour with the swell's light and dark and the look's own step for colours, then the sea's own words for all that lies on it (shade, mirror, the glints and the path of light, whitecaps, the air),
+ *  with its own numbers close to a low lens: a taller swell that leans less, calmer ripples. */
+const seaBeside=()=>`{float lo=smoothstep(12.,5.,cameraPosition.y),near=smoothstep(.05,.012,px)*lo,q=(.42+.58*max(far,near))/(.42+.58*far);sfH*=q;vec4 diffuseColor=vec4(mix(vCrLow,uSf[1],near*.42)*(1.+clamp(sfH,-.24,.30)*vec3(1.2,.50,.25)),1.);
+#include <color_fragment>
+vec3 sfV=V,outgoingLight=diffuseColor.rgb;vec4 gSea=vec4(0.);vec2 vWaterXZ=p,sfW=w2*q,sfR=rp*(wade?.465*(vSeaK.x>50.?clamp(1.6-px*42.,0.,1.):1.):vSeaK.x>50.?0.:.71)*lo;float sfL=l*hC/(hC+dw),pxS=px,out0=far,see=0.,cap=b2.a*smoothstep(.55,.82,a.b)*far;if(px<.05)sfW*=min(1.,(.04+.008*sfL)/max(length(sfW),.001));
+${seaWords('SURF_OVER','float swimFoam','if(deck<4.)')}${seaWords('SURF_OVER','c=mix(c,mix(uSf[18]','/* the mirror stands')}${seaWords('SURF_OVER','c=mix(c,uSf[13]','outgoingLight=c;')}sea=c;}}`;
 /** The same water for animals with a material of their own (zoneLife.ts: turtles, fish, jellies), in place of seaVeil.ts's flat tint, which left one dull shape. Call after patchSeaVeil, in the material's own onBeforeCompile. */
 export function waterFor(s:{uniforms:Record<string,T.IUniform>;vertexShader:string;fragmentShader:string}):void{
  const flat=seaVeilFragment(false);if(!s.fragmentShader.includes(flat))return;Object.assign(s.uniforms,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
@@ -407,12 +427,12 @@ seaA*=vSeaK.z;if(seaA<.02)discard;}
 #include <colorspace_fragment>
 gl_FragColor=vec4(gl_FragColor.rgb*seaA,seaA);`);
 }
-const seaUniforms=()=>{const u=SEA_SURF.m!.SEA_SURF_UNIFORMS;return {uSf:u.uSf,uSfSea:u.uSfSea,uSfRip:u.uSfRip,uSeaFoam:SEA_SURF.m!.FROTH,uIsleTex:WATER_UNIFORMS.uIsleTex,uIsleBox:WATER_UNIFORMS.uIsleBox,...CLEAR_WIN_UNIFORMS,uSwimClear:SWIM_CLEAR_UNIFORMS.uSwimClear,uSwimXZ:SWIM_CLEAR_UNIFORMS.uSwimXZ,...SEA_SURF.m!.SWELL_SEEN,uSwPic:u.uSfSea,uSwIsle:WATER_UNIFORMS.uIsleTex,uSwIsleBox:WATER_UNIFORMS.uIsleBox,uSwDeck:u.uSfAt};};
+const seaUniforms=()=>{const u=SEA_SURF.m!.SEA_SURF_UNIFORMS;return {uSf:u.uSf,uSfSea:u.uSfSea,uSfRip:u.uSfRip,uSeaFoam:SEA_SURF.m!.FROTH,uIsleTex:WATER_UNIFORMS.uIsleTex,uIsleBox:WATER_UNIFORMS.uIsleBox,...CLEAR_WIN_UNIFORMS,uSwimClear:SWIM_CLEAR_UNIFORMS.uSwimClear,uSwimXZ:SWIM_CLEAR_UNIFORMS.uSwimXZ,...SEA_SURF.m!.SWELL_SEEN,uSunGlitter:WATER_UNIFORMS.uSunGlitter,uSfBed:u.uSfBed,uSwPic:u.uSfSea,uSwIsle:WATER_UNIFORMS.uIsleTex,uSwIsleBox:WATER_UNIFORMS.uIsleBox,uSwDeck:u.uSfAt};};
 /** The band on the water: torn froth by the skin, small ripples running out from it, two long lines behind one that swims fast. P = place along the body, how far it stands out, metres from the skin; S.y how near under the line, S.w speed. */
-const RING_PAINT=`float d=max(vCrP.z,0.)/(1.+.028*l)${''/* wider from afar: a hand's breadth of foam is lost there */},x=vCrP.x,t=uCr.x,run=vCrS.w,tail=smoothstep(3.,-6.,x);vec4 F=texture2D(uSeaFoam,p*.55+vec2(.013,-.02)*t);
-float back=2.2-x,v=abs(d-.2-.26*back),life=vCrP.y*(.86*exp(-d*4.2)+.30*exp(-d*.9)*tail)+run*(.75*smoothstep(.5+.05*back,.0,v)+.45*tail*smoothstep(1.3,.0,d))*smoothstep(0.,2.,back)*exp(-max(back-4.,0.)*.13);life*=.72+.28*sin(x*1.9+2.*sin(x*.7-t*.4));
-float f=smoothstep(1.-life,1.24-life,F.r*.94+.06*F.g+.12*smoothstep(12.,45.,l))*smoothstep(.02,.45,life),w=sin(d*7.5-t*2.3+1.3*sin(x*.9+.4*t)),q=vCrS.y*exp(-d*1.15)*smoothstep(3.3,2.,d)*(.55+.45*sin(x*1.3+t*.5));
-vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w)),mix(uSf[18],uSf[7],smoothstep(.10,.75,F.b)),f);float A=max(f*.78,w*w*q*.26)*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(c,A);`;
+const RING_PAINT=`float d=max(vCrP.z,0.)/(1.+.028*l)${''/* wider from afar: a hand's breadth of foam is lost there */},x=vCrP.x,t=uCr.x,run=vCrS.w,tail=smoothstep(3.,-6.,x),back=2.2-x,life=vCrP.y*(.86*exp(-d*4.2)+.30*exp(-d*.9)*tail);if(run>.001){float v=abs(d-.2-.26*back);life+=run*(.75*smoothstep(.5+.05*back,.0,v)+.45*tail*smoothstep(1.3,.0,d))*smoothstep(0.,2.,back)*exp(-max(back-4.,0.)*.13);}life*=.72+.28*sin(x*1.9+2.*sin(x*.7-t*.4));
+vec2 at=p*.55+vec2(.013,-.02)*t,aX=dFdx(at),aY=dFdy(at);float f=0.;vec3 F=vec3(0.);if(life>.02){F=textureGrad(uSeaFoam,at,aX,aY).rgb;f=smoothstep(1.-life,1.24-life,F.r*.94+.06*F.g+.12*smoothstep(12.,45.,l))*smoothstep(.02,.45,life);}
+float g=min(run*50.,1.),w=sin(d*7.5-t*2.3+1.3*sin(x*.9+.4*t)),q=vCrS.y*exp(-d*1.15)*smoothstep(mix(1.4,3.3,g),mix(.8,2.,g),d)*(.55+.45*sin(x*1.3+t*.5));
+vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w)),mix(uSf[18],uSf[7],smoothstep(.10,.75,F.b)),f);float A=max(f*.78,w*w*q*.26)*vSeaK.z;gl_FragColor=A>=.012?linearToOutputTexel(vec4(c,A)):vec4(0.);`;
 /** finWater: P = metres before (+) and behind the fin, how far it stands out (0 .. 1), metres aside. */
 const FIN_PAINT=`float x=vCrP.x,z=abs(vCrP.z),back=max(-x,0.),t=uCr.x,d=length(vec2(max(abs(x)-.22,0.),z)),arm=.05+.25*back,out1=abs(z-arm),end=smoothstep(3.8,2.4,back)*smoothstep(.05,.45,back);vec4 F=texture2D(uSeaFoam,p*.9+vec2(.02,-.03)*t);
 float life=vCrP.y*(.95*exp(-d*8.)+(1.2*smoothstep(.10+.06*back,0.,out1)*exp(-back*.38)+.6*exp(-z*7.-back*.7))*end);life*=.78+.22*sin(x*5.+2.*sin(x*2.3-t*1.3));
@@ -422,7 +442,7 @@ vec3 c=mix(mix(uSf[0]*.55,mix(uSf[4],uSf[17],.5),step(0.,w+l1*9.)),mix(uSf[18],u
 const shadePaint=(far:string)=>`${throughSea().replace('vec3 kD','vec3 col=vec3(0.),n=vec3(0.,1.,0.);float skin=0.;vec3 kD')}float A=vCrP.x*.52*smoothstep(.05,.45,V.y)*smoothstep(1.,.1,${far})*vSeaK.z;if(A<.012)discard;gl_FragColor=vec4(low*vec3(.10,.30,.42),A);`;
 /** Marks, light, water, foam; the picture's own colours, after the tone mapping (as the sea's). */
 const finish=(paint:string,lid:string,gloss:string,flat:string,many:boolean)=>`if(vCrS.x>7.5){${''/* what lies flat on the water (foam, ripples, a shadow) needs nothing of the surface's sums: the band round a whale is as wide as the whale */}float l=distance(vVeilW,cameraPosition),dw=max(VEIL_SEA-vVeilY,0.),inw=smoothstep(0.,.22,dw),part=vCrS.x;vec3 V=(cameraPosition-vVeilW)/l;vec2 p=vVeilW.xz,o=vec2(0.),pX=o,pY=o;vec4 S=vCrS;
-${flat}}else{${surfaceOver(many?.4:1)}
+${flat}}else{${surfaceOver(many?.4:1,!many)}
 vec4 S=vCrS+dFdx(vCrS)*o.x+dFdy(vCrS)*o.y;vec3 P=vCrP+dFdx(vCrP)*o.x+dFdy(vCrP)*o.y,n=normalize(vCrN+dFdx(vCrN)*o.x+dFdy(vCrN)*o.y),col=vec3(.5);float part=vCrS.x,A=1.;
 ${paint}
 if(part>1.5&&part<2.5)col=crEye(S.yz,${lid});
@@ -431,33 +451,33 @@ if(under>.5){vec3 L=normalize(mix(uSf[11],vec3(0.,1.,0.),.35+.4*inw));float w=do
 c=col*mix(vec3(.72,.86,1.1)*lit,vec3(lit),smoothstep(.5,1.,lit))*1.12;c+=col*uSf[1]*.35*smoothstep(.3,-.8,n.y);c*=mix(uSf[10],vec3(1.),.12);${waterRound}}
 else{
 ${''/* the outline: gone where the skin turns away, softer the deeper it lies; a fin's edges and tip thin out */}
-float m=min(dw*${many?'.8':'.5'},1.),k=dot(n,V),k0=dot(normalize(vCrN),V),rim=k0*length(dFdx(V))*l/max(length(vec2(dFdx(k0),dFdy(k0)))*2.,1e-6),edge=mix(1.,max(smoothstep(.0,.12+.55*m,k)*smoothstep(0.,.12,k0),smoothstep(.0,${many?'.03+.12':'.05+.22'}*m,rim)*smoothstep(0.,.05,k0)),min(dw*4.,1.));
-if(part>.5&&part<1.5||part>5.5){float r=min(S.z,1.-S.z);edge=mix(1.,smoothstep(.0,.10,k)*(.55+.45*smoothstep(-.02,.05+${many?'.12':'.2'}*m,r)),min(dw*4.,1.));}
+float m=min(dw*${many?'.8':'.5'},1.),k=dot(n,V),k0=dot(normalize(vCrN),V),rim,edge=1.;${many?'':'if(uCore<.5)'/* the core ends before the outline grows soft */}{rim=k0*length(dFdx(V))*l/max(length(vec2(dFdx(k0),dFdy(k0)))*2.,1e-6);edge=mix(1.,max(smoothstep(.0,.12+.55*m,k)*smoothstep(0.,.12,k0),smoothstep(.0,${many?'.03+.12':'.05+.22'}*m,rim)*smoothstep(0.,.05,k0)),min(dw*4.,1.));
+if(part>.5&&part<1.5||part>5.5){float r=min(S.z,1.-S.z);edge=mix(1.,smoothstep(.0,.10,k)*(.55+.45*smoothstep(-.02,.05+${many?'.12':'.2'}*m,r)),min(dw*4.,1.));}${many?'':'edge*=1.-smoothstep(.1,.3,k-k0)*smoothstep(.2,.1,l*max(length(dFdx(V)),length(dFdy(V)))/max(max(length(dFdx(vVeilW)),length(dFdy(vVeilW))),1e-6))*min(dw*4.,1.);'/* on a strip of skin seen nearly from its edge the bent ray landed half a metre up the back: a row of dark dots along the belly */}}
 ${''/* a fin on the back stands before the back, not before the sea: soft there it left a hole round itself */}if(part>.5&&part<1.5&&P.y>0.&&${paint===REEF_PAINT?'abs(P.z)<.06&&P.x>-1.4':paint===MANTA_PAINT?'abs(P.z)<.05':paint===SHARK_PAINT?'abs(P.z)<.2&&P.x>-4.5':'abs(P.z)<.2'})${paint===REEF_PAINT?'{if(P.y<.285-.16*max(-P.x,0.))discard;edge=1.;}'/* its foot inside the body showed through the back's soft edge */:'edge=1.;'}
 ${/* a manta's wing is one thin blade */paint===MANTA_PAINT?'if(part<.5)edge=mix(1.,smoothstep(-.02,.07,k)*(1.-.45*m*smoothstep(.10*m,.0,-.5*S.w*max(2.05-.9*S.z,.05)))*smoothstep(2.32,2.29-.12*m,S.z),min(dw*4.,1.));else if(P.x<-1.)edge*=mix(1.,smoothstep(-2.86,-1.9,P.x),min(dw*4.,1.));else if(part<1.5)edge=mix(1.,edge,.35);if(edge<.15)discard;':''}
 ${''/* a thin upright blade is lit through, not black against the back it stands on */}
 if(part>.5&&part<1.5)n=normalize(n+vec3(0.,.8,0.));
-${paint===MANTA_PAINT?'if(part<1.5)col+=vec3(.045,.078,.105)*vCrT*pow(max(n.y,0.),40.)*smoothstep(.3,.9,vCrUp);':''}vec3 cS;{${throughSea(false,paint===SHARK_PAINT,many?'1.':paint===SHARK_PAINT?'clamp(.14+2.*dot(c,vec3(.3,.55,.15)),0.,.8)':'.7',paint===REEF_PAINT?'1.35':'.86')}${paint===MANTA_PAINT?'c=mix(c,dot(c,vec3(.3,.55,.15))*(.45+1.1*hue),(.15+.7*smoothstep(.0,.2,vCrT.r-vCrT.b))*inw);'/* a tan stingray in blue water was olive */:''}
+${paint===MANTA_PAINT?'if(part<1.5)col+=vec3(.045,.078,.105)*vCrT*pow(max(n.y,0.),40.)*smoothstep(.3,.9,vCrUp);':''}vec3 cS;{${throughSea(false,paint===SHARK_PAINT,many?'1.':paint===SHARK_PAINT?'clamp(.14+2.*dot(c,vec3(.3,.55,.15)),0.,.8)':'.7',paint===REEF_PAINT?'1.35':'.86',!many)}${paint===MANTA_PAINT?'c=mix(c,dot(c,vec3(.3,.55,.15))*(.45+1.1*hue),(.15+.7*smoothstep(.0,.2,vCrT.r-vCrT.b))*inw);'/* a tan stingray in blue water was olive */:''}
 ${''/* wet skin over the line: the high sky in it (a back looks up: with the pale horizon it was a grey patch, and grey beside so much blue is seen as brown), the sun on it */}
-float dry=1.-inw,f=1.-max(k,0.),cool=min(abs(uSf[12].x-.5)*4.,1.);c=mix(c*mix(vec3(1.),vec3(.84,.98,1.16),dry*cool),mix(uSf[4],mix(uSf[5],uSf[3],f*f),.45),dry*(${many?'.04+.16':'.07+.6'}*f*f*f));${''/* the pink evening sky in a dark skin is seen as maroon beside so much blue */}c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(.92,.98,1.22),.65*dry*(1.-cool));c+=mix(uSf[6],vec3(dot(uSf[6],vec3(.3,.55,.15))),(.5+.4*smoothstep(.5,.0,uSf[12].x))*smoothstep(.75,.5,uSf[12].x))*uSf[10].g*pow(max(dot(reflect(-V,n),normalize(uSf[11]+vec3(0.,.35,0.))),0.),80.)*(${gloss}*3.4)*dry*skin;
+float dry=1.-inw;if(dry>0.){float f=1.-max(k,0.),cool=min(abs(uSf[12].x-.5)*4.,1.);c=mix(c*mix(vec3(1.),vec3(.84,.98,1.16),dry*cool),mix(uSf[4],mix(uSf[5],uSf[3],f*f),.45),dry*(${many?'.04+.16':'.07+.6'}*f*f*f));${''/* the pink evening sky in a dark skin is seen as maroon beside so much blue */}c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(.92,.98,1.22),.65*dry*(1.-cool));c+=mix(uSf[6],vec3(dot(uSf[6],vec3(.3,.55,.15))),(.5+.4*smoothstep(.5,.0,uSf[12].x))*smoothstep(.75,.5,uSf[12].x))*uSf[10].g*pow(max(dot(reflect(-V,n),normalize(uSf[11]+vec3(0.,.35,0.))),0.),80.)*(${gloss}*3.4)*dry*skin;}
 ${SEA_OUT}cS=c;gl_FragColor.a=A;}c=cS;A=gl_FragColor.a;}
 ${''/* froth where the surface cuts a back, a fin or the tip of a wing: as thick on a steep side as on a flat one; round a whale it is broken, and wider from afar (it was lost there: the whale lay on the water) */}{float s=sqrt(max(1.-n.y*n.y,0.)),h=abs(VEIL_SEA-vVeilY)/max(s,.2),q=0.;${many?lineOf(.09,.75):'float w=.16+.007*l;if(h<w&&under<.5)q=smoothstep(0.,.6,1.-h/w+1.1*textureLod(uSeaFoam,vVeilW.xz*.55+vec2(.013,-.02)*uVeilTime,log2(max(l*.16,1.))).r-.88)*smoothstep(150.,80.,l)*(.7+.08*smoothstep(15.,45.,l))*smoothstep(.04,.28,s)/* not over a flat head that is just coming up */;'}c=mix(c,uSf[7],q);A=max(A,q);}
-A*=vSeaK.z;if(A<.02)discard;gl_FragColor=vec4(c,A);}
-#include <colorspace_fragment>`;
+A*=vSeaK.z;${many?'if(A<.02)discard;gl_FragColor=vec4(c,A);':''}${many?'}\n#include <colorspace_fragment>':`if(uCore>.5){vec3 sea=vec3(0.);if(A<.996)${''/* a dry back hides it */}${seaBeside()}gl_FragColor=vec4(mix(linearToOutputTexel(vec4(max(sea,0.),1.)).rgb,linearToOutputTexel(vec4(max(c,0.),1.)).rgb,A),1.);${''/* as the picture's own blending mixes the skin with the sea: in the screen's numbers, not in light. Below 0 (a mirror in the shade) there is no such number: the red went out, a turquoise back at sunset */}}
+else gl_FragColor=A>=.02?linearToOutputTexel(vec4(c,A)):vec4(0.);}`}`;
 /** For lib/under/life/giants.ts: the same movement and marks in the under-water world's own light. */
 export const CREATURE_TEXT={head:VERT_HEAD,shark:SHARK_VERT,hump:HUMP_VERT,manta:MANTA_VERT,help:spotFn,sharkPaint:SHARK_PAINT,humpPaint:HUMP_PAINT,mantaPaint:MANTA_PAINT,lid:{shark:C('wsFlank'),hump:C('hbBack'),manta:C('mtTop')}} as const;
 export type CreatureUniforms={uCr:{value:T.Vector4};uBeat:{value:T.Vector4};/** how strong a wake (0 .. 1) */uRun:{value:number}};
 export type CreatureKind='whale-shark'|'humpback'|'manta'|'reef-shark';
 /** One program per kind; the numbers of one animal (or of all mantas) in `u`. */
-export function creatureMaterial(kind:CreatureKind,u:CreatureUniforms):T.MeshBasicMaterial{
- const m=seaBlend(new T.MeshBasicMaterial({side:T.FrontSide,toneMapped:false,fog:false,premultipliedAlpha:true})),manta=kind==='manta',shark=kind==='whale-shark',reef=kind==='reef-shark',many=manta||reef,extra=manta?'varying vec3 vCrT;varying float vCrUp;':shark||reef?'':'varying float vCrUnder;';
+export function creatureMaterial(kind:CreatureKind,u:CreatureUniforms,/** a whale's three draws of its one program: CORE */part:'skin'|'core'|'ring'='skin'):T.MeshBasicMaterial{
+ const m=seaBlend(new T.MeshBasicMaterial({side:T.FrontSide,toneMapped:false,fog:false,premultipliedAlpha:true})),manta=kind==='manta',shark=kind==='whale-shark',reef=kind==='reef-shark',many=manta||reef,extra=manta?'varying vec3 vCrT;varying float vCrUp;':shark||reef?'':'varying float vCrUnder;',deep=many?'':'varying vec3 vCrLow,vCrHue;varying float vCrW;';
  const own=many?'attribute float aPhase;':'',more=manta?'vCrUp=normal.y;':shark||reef?'':'vCrUnder=normal.y<0.?1.:0.;';
  m.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,u,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;uniform float uRun;uniform vec3 uSf[24];'+SEA_VEIL_VERTEX_HEAD+SEA_VERT_HEAD+VERT_HEAD+extra+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:reef?REEF_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+(manta?'\nfloat crSize=1.;\n#ifdef USE_INSTANCING\ncrSize=length(instanceMatrix[0].xyz);\n#endif\n':'')+seaVert('vCrN',manta?'.04*crSize*step(vCrS.x,.5)'/* bodies only: a tail or a fin made thicker was a stick with a cut end */:(reef?'.05':'.16')+'*step(vCrS.x,.5)',many?[150,205]:[170,235],many?'1.':'uCr.y',many?SHADE[kind as 'manta']:'ring')+(many?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':'')).replace('void main() {',crestHead);
-  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;${SEA_LINKS}uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}\n${spotFn}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:reef?REEF_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:reef?`.034,${C('rsFlank')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,many?'.06':shark?'.18':'.07',manta?shadePaint('abs(S.y)*1.05+abs(S.z)*.95'):reef?`if(part>8.5){${FIN_PAINT}}else{${shadePaint('length(vec2(S.y,S.z*(1.+.5*max(-S.y,0.))))')}}`:RING_PAINT,many));
+  Object.assign(s.uniforms,u,{uCore:{value:part==='core'?1:0},uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uCr,uBeat;uniform float uRun,uCore;uniform vec3 uSf[24];uniform sampler2D uSfBed;'+SEA_VEIL_VERTEX_HEAD+SEA_VERT_HEAD+VERT_HEAD+extra+deep+own).replace('#include <begin_vertex>','#include <begin_vertex>\n'+(manta?MANTA_VERT:reef?REEF_VERT:shark?SHARK_VERT:HUMP_VERT)+more).replace('#include <project_vertex>','#include <project_vertex>'+(manta?'\nfloat crSize=1.;\n#ifdef USE_INSTANCING\ncrSize=length(instanceMatrix[0].xyz);\n#endif\n':'')+seaVert('vCrN',manta?'.04*crSize*step(vCrS.x,.5)'/* bodies only: a tail or a fin made thicker was a stick with a cut end */:(reef?'.05':'.16')+'*step(vCrS.x,.5)',many?[150,205]:[170,235],many?'1.':'uCr.y',many?SHADE[kind as 'manta']:'ring')+(many?'\nif(crGone)gl_Position=vec4(2.,2.,2.,1.);':'')).replace('void main() {',crestHead);
+  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nuniform vec4 uCr;uniform float uCore,uSunGlitter;${SEA_LINKS}uniform float uVeilTime;varying float vVeilY;varying vec3 vVeilW;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;const float VEIL_SEA=-.43;${extra}${deep}\n${spotFn}`).replace('#include <colorspace_fragment>',()=>finish(manta?MANTA_PAINT:reef?REEF_PAINT:shark?SHARK_PAINT:HUMP_PAINT,manta?`.05,${C('mtTop')}`:reef?`.034,${C('rsFlank')}`:shark?`.14,${C('wsFlank')}`:`.12,${C('hbBack')}`,many?'.06':shark?'.18':'.07',manta?shadePaint('abs(S.y)*1.05+abs(S.z)*.95'):reef?`if(part>8.5){${FIN_PAINT}}else{${shadePaint('length(vec2(S.y,S.z*(1.+.5*max(-S.y,0.))))')}}`:RING_PAINT,many));
  };
- m.customProgramCacheKey=()=>'sea-creature-2-'+kind;return m;
+ m.customProgramCacheKey=()=>'sea-creature-3-'+kind;if(part==='core')m.blending=T.NoBlending;/* same program: only `opaque` (NormalBlending) is in three's key */if(part==='skin'&&!many)m.depthFunc=T.LessDepth;/* where the core stands (the very same depth) the skin is not drawn */if(part==='ring')m.depthWrite=false;return m;
 }
 /** How long a blow hangs in the air (s) and the way the wind takes it (m/s, world x and z). */
 export const BLOW={length:2.3,wind:[.62,.34]} as const;
@@ -513,12 +533,13 @@ export function whaleActor(kind:'whale-shark'|'humpback',seed:number,mesh:T.Mesh
  const u=creatureUniforms(),material=creatureMaterial(kind,u),model=whaleModel(kind),hump=kind==='humpback',day=hump?HUMP_DAY.length:SHARK_DAY.length;
  const pose:WhalePose={depth:mean,yaw:0,pitch:0,roll:0,splash:false,blow:false};
  let t=(seed*.618%1)*day,clock=seed*7.3,age=99,first=true,wasUp=false,turn=0,depth=mean,seen=0;
- mesh.geometry=model.near;mesh.material=material;const mist=hump?blowMist():null;if(mist)mesh.add(mist.mesh);
+ const ring=creatureMaterial(kind,u,'ring'),solid=creatureMaterial(kind,u,'core'),core=new T.Mesh(model.near,[solid]);core.name='swim-sea-core';/* prepared with the whale (warmTrim.ts), and not a name the swell looks for (seaSwell.ts quiet) */core.renderOrder=.38;/* before the sea (seaSwell.ts .39, ocean .4): the chip need not work out the sea behind it */core.matrixAutoUpdate=false;core.visible=false;core.raycast=()=>{};/* only a drawing: a tap is for the whale's own mesh */mesh.add(core);
+ mesh.geometry=model.near;mesh.material=[material,ring];const mist=hump?blowMist():null;if(mist)mesh.add(mist.mesh);
  // the camera's distance is known when it is drawn: the melt follows it at once, the exchange a frame later (they look the same then)
- mesh.onBeforeRender=(_r,_s,camera)=>{const e=camera.matrixWorld.elements,m=mesh.matrixWorld.elements,d=Math.hypot(e[12]-m[12],e[13]-m[13],e[14]-m[14]),weak=effectiveTier()>1;u.uCr.value.w=weak?1:clamp((d-MELT.from)/(MELT.to-MELT.from),0,1);const g=weak||d>MELT.to+1?model.far:model.near;if(mesh.geometry!==g)mesh.geometry=g;};
+ mesh.onBeforeRender=core.onBeforeRender=(_r,_s,camera)=>{const e=camera.matrixWorld.elements,m=mesh.matrixWorld.elements,d=Math.hypot(e[12]-m[12],e[13]-m[13],e[14]-m[14]),weak=effectiveTier()>1;u.uCr.value.w=weak?1:clamp((d-MELT.from)/(MELT.to-MELT.from),0,1);const g=weak||d>MELT.to+1?model.far:model.near;if(mesh.geometry!==g)mesh.geometry=core.geometry=g;};
  return {pose,uniforms:u,material,model,
   /** Comes out of the haze and goes back into it in two and a half seconds (openSeaLife.ts lets only the nearest few show). false = nothing left to draw. */
-  show(on:boolean,dt:number){seen=clamp(seen+(on?dt:-dt)/2.5,0,1);u.uCr.value.y=ease(0,1,seen);return seen>0||on;},
+  show(on:boolean,dt:number){seen=clamp(seen+(on?dt:-dt)/2.5,0,1);u.uCr.value.y=ease(0,1,seen);core.visible=seen>=1;return seen>0||on;},
   /** the day's clock (tests, the lab) */get t(){return t;},set t(v:number){t=v;first=true;},
   /** dt 0 = just stand there. rise: 0 .. 1 how far it has come up under a rider. yaw: where its way leads; held: a rider or the swim back owns the pose. */
   step(dt:number,yaw:number,speed:number,boost:number,rise:number,held:boolean){
@@ -543,7 +564,7 @@ export function whaleActor(kind:'whale-shark'|'humpback',seed:number,mesh:T.Mesh
    depth=want;pose.depth=want;{const w=ease(.5,-.1,want)*clamp((speed*pace-1)/2.2,0,1);u.uRun.value+=(w-u.uRun.value)*(1-Math.exp(-dt*1.1));}pose.pitch=hump?pitch*calm:first?0:pitch;
    pose.roll=(clamp(-turn*1.5,-.3,.3)+.045*Math.sin(clock*.29+seed)+(hump?0:.05*Math.sin(u.uBeat.value.x)*strength))*calm;
    u.uBeat.value.y=strength*(1-.5*rise)*Math.min(1.5,.7+.3*pace);u.uBeat.value.z=clamp(turn/Math.max(speed,.3),-.05,.05)*calm;u.uBeat.value.w=arch*calm;first=false;return pose;},
-  dispose(){material.dispose();mist?.dispose();}};
+  dispose(){material.dispose();ring.dispose();solid.dispose();mist?.dispose();}};
 }
 export type WhaleActor=ReturnType<typeof whaleActor>;
 

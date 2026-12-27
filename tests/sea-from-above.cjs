@@ -1,7 +1,7 @@
 // The sea creatures seen from above the water (Dec 26 2026, owner: "it still looks like they are flat and just floating"; lib/graphics/seaCreaturesKit.ts, seaSwell.ts, switch sea_surf).
 // 1 calm water over every animal near the surface: the lifted sheet cut slices out of the rays, the sharks, fish and jellies, or hid them. 2 they are laid over the finished sea and let through by it, in the
 // hour's own colours (it was one fixed teal at every hour: green animals on a purple sea). 3 they come out of the haze and go back into it. 4 the foam ring of a whale and the shadow of a school are parts of the
-// animal's own mesh: no extra draw. 5 one program for each kind, as before.
+// animal's own mesh. 5 one program for each kind, as before. 6 a whale that fills a swimmer's picture hides the sea it covers: the sea there is not worked out a second time (Dec 27 2026).
 //    usage: node tests/sea-from-above.cjs
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/three'));
@@ -44,7 +44,8 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
   scene.traverse(o=>{if(o.isMesh&&/manta-s|shark-bod|zone-life|whale|humpback/.test(o.name)&&!/shadow|blow/.test(o.name))assert.ok(o.renderOrder>=1,o.name+' is drawn after the sea and the crests');});});
 
  ok('the hour lies on them, not one teal for every hour: the water\'s colour, light and mirror are the sea\'s own numbers',()=>{
-  for(const [k,m] of Object.entries(kinds)){const f=built(m).fragmentShader;assert.ok(!f.includes('VEIL_COLOR*'),k+' still has the fixed teal');for(const n of [0,1,2,4,5,6,12,13,17,19])assert.ok(f.includes(`uSf[${n}]`),`${k} does not read uSf[${n}]`);assert.ok(/exp\(-path\*/.test(f),k+': deeper is weaker');}
+  for(const [k,m] of Object.entries(kinds)){const s=built(m),f=s.fragmentShader,atCorners=/whale|hump/.test(k)&&f.includes('vec3 low=vCrLow,hue=vCrHue')&&/vec3 k=smoothstep\(vec3\(5\.,30\.,225\.\),vec3\(26\.,120\.,320\.\),vec3\(D\)\),low=mix\(mix\(mix\(uSf\[21\],uSf\[2\],k\.x\),uSf\[1\],k\.y\),uSf\[0\],k\.z\);vCrHue=low\//.test(s.vertexShader)&&/vCrLow=low;/.test(s.vertexShader)/* a whale has the water's colour from its corners */;
+   assert.ok(!f.includes('VEIL_COLOR*'),k+' still has the fixed teal');for(const n of [0,1,2,4,5,6,12,13,17,19])assert.ok(f.includes(`uSf[${n}]`)||n===2&&atCorners,`${k} does not read uSf[${n}]`);assert.ok(/exp\(-path\*/.test(f),k+': deeper is weaker');}
   for(const k in kinds){const u=built(kinds[k]).uniforms;assert.equal(u.uSf,X.SEA_SURF_UNIFORMS.uSf,k+': the very numbers of the sea, no copy');}});
 
  ok('the sums of the sea\'s own light are the ones repeated over an animal: whoever changes one changes the other (seaSurfText.ts SURF_BASE / SURF_OVER, seaCreaturesKit.ts surfaceOver / SEA_OUT)',()=>{
@@ -62,7 +63,7 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
   for(let i=0;i<120;i++)go();assert.equal(y(),1);w.state.enabled=false;let last=1,n=0;while(w.mesh.parent.visible&&n<200){go();n++;assert.ok(y()<=last+1e-9&&last-y()<.03,'a jump of '+(last-y()));last=y();}assert.ok(n>70&&n<80,'gone after '+(n/30).toFixed(2)+' s');assert.ok(last<1e-6);
   w.state.enabled=true;n=0;while(y()<1&&n<200){go();n++;assert.ok(w.mesh.parent.visible&&y()-last<.03);last=y();}assert.ok(n>70&&n<80,'there after '+(n/30).toFixed(2)+' s');w.dispose();});
 
- ok('foam round a back that breaks the surface and a shadow under a school are part of the animal: no draw of their own, near and far',()=>{
+ ok('foam round a back that breaks the surface and a shadow under a school are part of the animal: no mesh and no program of their own, near and far',()=>{
   const part=(g,p)=>{const a=g.getAttribute('aSkin'),i=g.index.array;let n=0;for(let k=0;k<i.length;k+=3)if(Math.floor(a.getX(i[k]))===p)n++;return n;};
   for(const k of ['whale-shark','humpback']){const m=K.whaleModel(k);assert.ok(part(m.near,9)>=100&&part(m.near,9)<=160,k+' near '+part(m.near,9));assert.ok(part(m.far,9)>=12&&part(m.far,9)<=40,k+' far '+part(m.far,9));}
   for(const k of ['manta','reef-shark']){const m=K.schoolOf(k).model,a=m.geometry.getAttribute('aSkin'),i=m.geometry.index.array,at=[8,18].map(p=>[...Array(i.length).keys()].filter(n=>a.getX(i[n])===p));assert.deepEqual(at.map(q=>q.length),[6,6],k+': two triangles near, two far');assert.ok(at[1].every(n=>n<m.far)&&at[0].every(n=>n>=m.far),k+': each with its own body');
@@ -138,7 +139,37 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
     if(hour==='sunset')assert.ok(e[2]>.55*Math.min(e[0],e[1]),`${hour} ${c}: olive`);if(hour==='night')assert.ok(e[2]>e[1]&&e[2]>e[0],`${hour} ${c}: ${e.map(q=>q.toFixed(3))}: grey or olive beside deep blue`);said.push(hour+' '+new T.Color(...e.map(q=>Math.min(1,q))).getHexString());}}
   console.log('     '+said.join(', '));X.setSeaSurf('sunset');X.stepSeaSurf(99);});
 
+ // Dec 27 2026: laid over the finished sea, a whale beside a swimmer cost 1.7 pictures of sea: the sea under it was worked out as well. A near one has a solid core now, drawn before the sea, that shows the water over itself
+ ok('a whale that fills the picture hides the sea it covers: solid where the skin is whole, drawn first, see-through round it, and what it shows of the water is the sea\'s own',()=>{
+  const num='([\\d.]+)',sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);},quiet=fs.readFileSync(path.join(base,'lib/graphics/seaSwell.ts'),'utf8').match(/isMesh&&\/(.*?)\/\.test\(o\.name\)&&!\/(.*?)\/\.test/),sea=X.SURF_OVER,W=G('warmTrim');assert.ok(quiet,'how the swell finds its animals changed');
+  for(const kind of ['whale-shark','humpback']){const scene=new T.Scene(),mesh=new T.Mesh();mesh.name='open-sea-'+kind;scene.add(mesh);const a=K.whaleActor(kind,1,mesh,.9,.1),core=mesh.children.find(o=>o.name.endsWith('sea-core')),eye=new T.PerspectiveCamera();assert.ok(core,kind+' has no solid core');
+   const [skin,ring]=mesh.material,[solid]=core.material,s=built(skin),f=s.fragmentShader,v=s.vertexShader;
+   // drawn before the sea, solid; the swell does not take it for another animal; its program is made ready with the whale's
+   assert.ok(core.renderOrder>0&&core.renderOrder<.39&&mesh.renderOrder>=0,kind+': before the grid of the swell (.39) and the ocean (.4)');assert.equal(solid.blending,T.NoBlending);assert.ok(!solid.transparent&&solid.depthWrite&&solid.depthTest);
+   assert.ok(!new RegExp(quiet[1]).test(core.name)||new RegExp(quiet[2]).test(core.name),'the swell would keep the sea calm for '+core.name);assert.equal(W.wtRule(W.wtName(core)+' '+W.wtPath(core)),W.wtRule(W.wtName(mesh)+' '+W.wtPath(mesh)),kind+': its program would be made ready at another time than the whale\'s');
+   // no point of it is taken away in the program: with that the chip cannot leave the sea out
+   assert.ok(!/\bdiscard\b/.test(f),kind+': `discard`');assert.equal(built(solid).fragmentShader,f);assert.equal(built(solid).uniforms.uCore.value,1);assert.equal(s.uniforms.uCore.value,0);
+   // core and skin lie at the very same depth: the skin has to lose there, and nothing else may move; the band on the water hides nothing
+   assert.equal(skin.depthFunc,T.LessDepth,kind+': the skin is laid over its own core');assert.equal(solid.depthFunc,T.LessEqualDepth);assert.ok(skin.depthWrite&&!ring.depthWrite);assert.match(v,/crPush=[^;]*\?0\.:4000\.;\}/,kind+': another depth than the skin\'s: the foot of its fin was cut');
+   // near and far shape together, only when it is wholly there, never in the way of a tap
+   for(const [far,shape] of [[5,a.model.near],[90,a.model.far]]){eye.position.set(0,far,0);eye.updateMatrixWorld();core.onBeforeRender(null,null,eye);assert.equal(mesh.geometry,shape);assert.equal(core.geometry,shape);assert.deepEqual([...shape.groups].map(g=>g.materialIndex),[0,1]);assert.equal(shape.groups[0].count+shape.groups[1].count,shape.index.count);}
+   for(let i=0;i<74;i++){a.show(true,1/30);assert.equal(core.visible,false,'solid while it still fades in');}for(let i=0;i<3;i++)a.show(true,1/30);assert.equal(core.visible,true);a.show(false,1/30);assert.equal(core.visible,false,'solid while it fades away');
+   core.visible=true;scene.updateMatrixWorld(true);assert.deepEqual(new T.Raycaster(new T.Vector3(0,20,0),new T.Vector3(0,-1,0)).intersectObject(core).length,0);
+   // it ends before the outline grows soft: where a corner is solid the skin has at least .94 of its colour, at every depth
+   const q=new RegExp(`clamp\\(\\(k-${num}-${num}\\*m\\)\\*${num},0\\.,1\\.\\)`).exec(v),e=new RegExp(`max\\(smoothstep\\(\\.0,${num}\\+${num}\\*m,k\\)\\*smoothstep\\(0\\.,${num},k0\\)`).exec(f);assert.ok(q&&e,kind+': the edge of the core or of the skin is worked out in another way');const [Q,E]=[q,e].map(n=>n.slice(1).map(Number));
+   for(let m=0;m<=1;m+=.05){const k=Q[0]+Q[1]*m+.5/Q[2],soft=sm(0,E[0]+E[1]*m,k)*sm(0,E[2],k);assert.ok(soft>.94,`${kind}: a step of ${((1-soft)*100).toFixed(0)} % where solid meets see-through`);}
+   assert.match(v,/step\(\.999,vSeaK\.z\)\*step\(vSeaK\.y,\.001\)/,kind+': solid behind a wave, in the haze or in clear water');assert.match(v,/if\(uCore>\.5&&\(cameraPosition\.y<VEIL_SEA\+\.005\|\|/,kind+': solid for an eye under water');
+   // the water it shows: the sea's own words, all of them there, mixed like the picture mixes: in the screen's numbers, never below 0
+   for(const [text,from,upto,inside] of [[sea,'float swimFoam','if(deck<4.)',f],[sea,'c=mix(c,mix(uSf[18]','/* the mirror stands',f],[sea,'c=mix(c,uSf[13]','outgoingLight=c;',f],[X.SURF_BASE,'see=smoothstep(44.','/* deeper: more',v]]){const i=text.indexOf(from),j=text.indexOf(upto,i);assert.ok(i>=0&&j>i+20,`the sea no longer says "${from}": a whale has to say it anew`);assert.ok(inside.includes(text.slice(i,j)),`${kind}: "${from}" is not the sea's`);}
+   assert.ok(f.includes('mix(linearToOutputTexel(vec4(max(sea,0.),1.)).rgb,linearToOutputTexel(vec4(max(c,0.),1.)).rgb,A)'),kind+': mixed in light it was paler and greener than the skin round it');assert.match(f,/#include <color_fragment>\nvec3 sfV=V/,kind+': without the look\'s own step for colours');
+   a.dispose();}
+  // the marks of a manta's underside are a tenth of the picture: only where that side is seen, with the width of a point taken before the `if`
+  assert.match(built(kinds.manta).fragmentShader,/wq=\(fwidth\(x\)\+fwidth\(s\)\)\/\.2,wl=fwidth\(x\+\.35\*s\);[\s\S]*?if\(up<1\.\)\{bel=mix[\s\S]*?crDot\(q\/\.2,\.2,vec2\(\.8\),wq\)[\s\S]*?,\.018,wl\)[\s\S]*?\}\s*col=mix\(bel,top,up\);/);});
+
  ok('one program for each kind, as before: nothing new to prepare during play',()=>{
+  // a whale's three draws have one key: of the blending three keeps only whether it is the usual one of a solid thing
+  assert.match(fs.readFileSync(path.join(base,'node_modules/three/src/renderers/webgl/WebGLPrograms.js'),'utf8'),/opaque: material\.transparent === false && material\.blending === NormalBlending/);assert.equal((fs.readFileSync(path.join(base,'node_modules/three/src/renderers/webgl/WebGLPrograms.js'),'utf8').match(/material\.blending/g)||[]).length,1,'three looks at the blending in another way now');
+  for(const k of ['whale-shark','humpback']){const three=['skin','core','ring'].map(p=>K.creatureMaterial(k,K.creatureUniforms(),p)),same=m=>[m.transparent===false&&m.blending===T.NormalBlending,m.transparent,m.premultipliedAlpha,m.alphaToCoverage,m.side,m.toneMapped,m.fog,m.customProgramCacheKey(),built(m).fragmentShader,built(m).vertexShader].join();assert.equal(new Set(three.map(same)).size,1,k+': skin, core and band are not one program');}
   const keys=['whale-shark','humpback','manta','reef-shark'].map(k=>{const a=K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey();assert.equal(a,K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey());return a;});assert.equal(new Set(keys).size,4);
   assert.equal(new Set(Object.values(open.zoneLife.meshes).map(m=>m.material)).size,1,'turtles, fish and jellies share one');
   // three keeps a program under what stands in its key when it is asked for: blending changed by onBeforeCompile makes the same program a second time, at the next change of the lights, in the middle of play
