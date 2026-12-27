@@ -32,7 +32,7 @@ export function paintPiece(p:Piece,size:number,px=2):MapPicture{const n=Math.rou
   const t=over;over=here;here=below;below=t;}
  return{w:n,h:n,data};}
 /** Everything with a place on the map: what always stands there, and what changes (`next` = where to go now, `found` = shown by the sonar). */
-export type SeaMark={id:string;kind:'wreck'|'glow'|'goal'|'vent'|'ball'|'deep'|'find'|'flag'|'stop'|'life'|/* a place you have not seen, one you have */'new'|'been'|/* the nearest shore */'home';x:number;z:number;/** Stays at the rim when it is further away. */edge?:boolean;found?:boolean};
+export type SeaMark={id:string;kind:'wreck'|'glow'|'goal'|'vent'|'ball'|'deep'|'find'|'flag'|'stop'|'life'|/* a place you have not seen, one you have */'new'|'been'|/* the nearest shore */'home'|/* somebody of your party */'friend';x:number;z:number;/** Stays at the rim when it is further away. */edge?:boolean;found?:boolean;/** A friend's colour and letter. */mate?:{hex:string;initial:string;dim:boolean}};
 /** Local metres, as everything in stretch.ts. */
 export const SEA_PLACES_MARKED:readonly SeaMark[]=[{id:'bow',kind:'wreck',x:BOW.x,z:BOW.z},{id:'stern',kind:'wreck',x:STERN.x,z:STERN.z},{id:'glow',kind:'glow',x:GLOW.x,z:GLOW.z},{id:'goal',kind:'goal',x:GOAL.x,z:GOAL.z}];
 /** Bubbles from the sea floor fill your air: on the map while you are short of it. */

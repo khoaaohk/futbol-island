@@ -372,7 +372,7 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
    // and the third after the second
    await cast.loadThird(w=>isle!.chew(w,'third shapes')).catch(e=>console.warn(e));if(gone)return;const last=await isle!.chew(cast.warmingThird(),'third cast');await isle!.bite(()=>{for(const m of last){m.visible=false;scene.add(m);}census=true;},'third in');await part();if(gone)return;await isle!.bite(()=>cast.warmedThird(),'third awake');},
   /** On the island, before the dive: the sea under the swimmer is brought and kept near (`yaw` = the way they look). */
-  near(x:number,z:number,yaw:number){if(Math.hypot(x-dealt.x,z-dealt.z)>6){dealt.x=x;dealt.z=z;field.fresh();}S.x=x;S.z=z;S.yaw=yaw;S.y=SWIM.rest;S.pitch=S.roll=S.yawV=S.speed=0;S.vx=S.vy=S.vz=0;S.atTop=true;S.breath=1;eyes.cut();flow?.drop();ask=0;stream(.25);},
+  near(x:number,z:number,yaw:number){if(Math.hypot(x-dealt.x,z-dealt.z)>6){dealt.x=x;dealt.z=z;field.fresh();}S.x=x;S.z=z;S.yaw=yaw;S.y=SWIM.rest;S.pitch=S.roll=S.yawV=S.speed=0;S.vx=S.vy=S.vz=0;S.atTop=true;S.breath=1;eyes.cut();flow?.drop();ask=0;stream(.25);pals?.near();},
   /** One waiting bite of work; false = there was none. */
   work:one,took,
   /** "Dive in": the welcome school starts its run now. */
