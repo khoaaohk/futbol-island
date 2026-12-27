@@ -4,16 +4,16 @@
 globalThis.FI_CHARACTER_STYLE='bean';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript'),{spawnSync}=require('node:child_process'),T=require('three'),ROOT=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
 const FAULTS={
- 'no smoothing between the reports':['lib/under/palSwim.ts','const w=PULL','const w=300'],
+ 'no smoothing between the reports':['lib/under/palSwim.ts','w=o.pull=to(o.pull,idle?REST:PULL,idle?1.5:12,dt)','w=300'],
  'a friend who hung there sets off a second late':['lib/multiplayer/interp.ts','(recvMs - r.d[last]) * SLOW','0'],
  'a friend who hangs there twitches':['lib/under/palSwim.ts','REST=3','REST=9'],
  'late by half a second in the Current':['lib/under/palSwim.ts','w=on?soft(4,14,v):0','w=0'],
  'late by half a second when they swim':['lib/under/palSwim.ts','AHEAD=.75','AHEAD=0'],
  'carried on into the ground':['lib/under/pals.ts','p.y=Math.max(p.y,at.floor(p.x,p.z)+SWIM.floorGap);',''],
  'a friend who is not in the sea any more stays':['lib/under/pals.ts','{gone.add(id);return null;}if(gone.delete','{return null;}if(gone.delete'],
- 'hidden friends are drawn':['lib/under/pals.ts','&&!hidden.has(e.id)',''],
+ 'hidden friends are drawn':['lib/under/pals.ts','&&!hidden.has(e.id);if(e.here){came',';if(e.here){came'],
  'muted friends still wave':['lib/under/pals.ts',"||muted.has(id))return false",")return false"],
- 'strangers of the public island are drawn':['lib/under/pals.ts',"core.live&&core.conn.kind!=='world'",'core.live'],
+ 'strangers of the public island are drawn':['lib/under/pals.ts',"core.live&&core.conn.kind!=='world',sealed",'core.live,sealed'],
  'as many bodies as there are friends':['lib/under/pals.ts','i<order.length&&i<cap;i++','i<order.length;i++'],
  'they pop up instead of coming out of the haze':['lib/under/pals.ts','e.veil+Math.max(-dt/IN,Math.min(dt/OUT,to-e.veil))','to'],
  'they lie flat however they swim':['lib/under/palSwim.ts','s.pitch=leap?want:to(s.pitch,want,5,dt)','s.pitch=0'],
@@ -36,7 +36,7 @@ const FAULTS={
  'once above and once below while you go down':['lib/under/isleRoom.ts','ease(t/.42)','veil'],
  'who really swims at the top goes as well':['lib/multiplayer/townBridge.ts','(memoPoses().get(id)?.[1] ?? 0) < SEA_DEEP_Y','true'],
 };
-if(process.argv.includes('--faults')){let missed=0;for(const name of Object.keys(FAULTS)){const r=spawnSync(process.execPath,[__filename],{env:{...process.env,PALS_FAULT:name},encoding:'utf8',maxBuffer:64<<20}),why=/FAIL (.*)/.exec(r.stderr)?.[1]??'';if(r.status===0||!why){missed++;console.log('NOT CAUGHT: '+name+' '+(r.stderr.match(/\w*Error[^\n]*/)?.[0]??''));}else console.log('caught: '+name+'  <-  '+why);}
+if(process.argv.includes('--faults')){let missed=0;for(const name of Object.keys(FAULTS)){/* a fault that is not put in is not one that was caught */if(read(FAULTS[name][0]).split(FAULTS[name][1]).length!==2){missed++;console.log('NOT PUT IN: '+name);continue;}const r=spawnSync(process.execPath,[__filename],{env:{...process.env,PALS_FAULT:name},encoding:'utf8',maxBuffer:64<<20}),why=/FAIL (.*)/.exec(r.stderr)?.[1]??'';if(r.status===0||!why){missed++;console.log('NOT CAUGHT: '+name+' '+(r.stderr.match(/\w*Error[^\n]*/)?.[0]??''));}else console.log('caught: '+name+'  <-  '+why);}
  console.log(missed?missed+' faults slipped through':Object.keys(FAULTS).length+' faults, all caught');process.exit(missed?1:0);}
 const fault=process.env.PALS_FAULT?FAULTS[process.env.PALS_FAULT]:null;let groups=0;const only=(process.argv.find(a=>a.startsWith('--only='))??'').slice(7),t=async(name,fn)=>{if(!name.includes(only))return;try{await fn();groups++;if(process.argv.includes('-v'))console.log('ok  '+name);}catch(e){console.error('FAIL',name);console.error('     '+String(e.message).slice(0,600));process.exitCode=1;}};
 // ---- one clock, one tree of modules a page
