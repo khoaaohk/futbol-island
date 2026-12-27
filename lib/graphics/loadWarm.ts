@@ -45,7 +45,7 @@ export const LW_CALM_SPEED=15,LW_CALM_FLIGHT=2,LW_K=3,LW_K_PLAY=1,LW_K_PLAY_FAST
 type Prog={name?:string;cacheKey?:string;isReady?:()=>boolean};
 type DepthState=ReturnType<typeof depthStateOf>;
 type Proxy={isScene:true;/** lib/graphics/sceneLights.ts: whose lights */lightsOf?:T.Object3D|null;fog:unknown;environment:unknown;background:unknown;traverseVisible:(cb:(o:T.Object3D)=>void)=>void};
-export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean;soon?:boolean;lead?:boolean;kit?:boolean};
+export type LwItem={o:T.Object3D;proxy:Proxy|T.Object3D|null;camera:T.Camera;depth?:DepthState;screen?:boolean;rt?:boolean;tierA:boolean;src?:T.Object3D;f?:boolean;wt?:boolean;soon?:boolean;lead?:boolean;kit?:boolean;/** near the start, but not in the first picture (`ahead`) */near?:boolean};
 /** calm-start: not in the first picture, but in the first second after it: the people in the street and the waves (`few`). Their four programs are the longest of all (half a second each on a phone with an empty shader
  *  cache; the waves' own sheet is not one of them: the first picture draws it), so before the first picture only on a driver that has nothing else to do, or that did QUICK_N programs so far in QUICK_MS each: there they stand in the street when the card goes. */
 const SOON=/^(?:(?:D:)?(?:bean-|sea-(?!swell|crest))|D:.*npc-shadow-batch|job-badges|manta-shadows|train-(?:glass|a$))/,/** without first-draw */SOON_OFF=/^(D:)?(bean-|sea-(?!swell|crest))/,QUICK_N=12,QUICK_MS=60,/* so many programs on their way at the most when one of them is handed over: from the tap on, and while the card waits */SOON_TAP=6,SOON_HOLD=4;
@@ -163,8 +163,9 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const titleA=(it:LwItem):boolean=>trim==='3'&&holdStart<0&&wtRule(wtKey(it))==='a';
  let fewOnly=false,busyMs=0;const soon=(x:LwItem)=>x.soon??=(fd?SOON:SOON_OFF).test(wtName(x.o,x.src)),pick=(is:(x:LwItem)=>boolean):LwItem|undefined=>{for(const q of [qF,qTA,qB]){const i=q.findIndex(is);if(i>=0)return q.splice(i,1)[0];}return undefined;},soonNext=()=>pick(soon);
  /** calm-start: the player waits (`few`): what is left of the first picture's own kinds, until Town looks for itself (`hold`); then the people and the waves, when they cost the card nothing */
- const kindF=():LwItem|undefined=>{const i=qF.findIndex(x=>!soon(x));return i>=0?qF.splice(i,1)[0]:undefined;},
-  fewNext=():LwItem|undefined=>(holdStart<0?kindF():undefined)??(lw.quick()||inFlight.length<(fd?holdStart<0?SOON_TAP:SOON_HOLD:+(holdStart<0))?soonNext()??(fd?kitNext():undefined):undefined);
+ const kindF=():LwItem|undefined=>{let i=-1;/* first-draw: what the first picture sees before what only stands near the start, beside it or behind the camera: in a slow start three such programs stood in front of a third of the wait */if(fd)i=qF.findIndex(x=>!soon(x)&&!x.near);if(i<0&&(!fd||!fewOnly))i=qF.findIndex(x=>!soon(x));return i>=0?qF.splice(i,1)[0]:undefined;},
+  nearNext=()=>{const i=holdStart<0?qF.findIndex(x=>!!x.near&&!soon(x)):-1;return i>=0?qF.splice(i,1)[0]:undefined;},
+  fewNext=():LwItem|undefined=>(holdStart<0?kindF():undefined)??(lw.quick()||inFlight.length<(fd?holdStart<0?SOON_TAP:SOON_HOLD:+(holdStart<0))?soonNext()??(fd?nearNext()??kitNext():undefined):undefined);
  /** calm-start: not before the first picture. In Town's own scene only what is hidden there, and then the player's hidden parts too (the classic body under the bean: one program of the longest kind), but for the pack's flames */
  const later=(o:T.Object3D)=>calmOn&&trim==='3'&&(holdStart<0?wtLater(o):!visibleChain(o)&&(wtLater(o)||underNamed(o,'main-character')&&!/^backpack-/.test(wtName(o)))||notYet(o));
  /** short card (Dec 27 2026): groups that stand in the scene while Town is built and in none of its first pictures (load2.ts: Town's first step puts them away). The card waited for seven of their programs, one after the other in WebKit (0.3 to 0.6 s). */
@@ -239,13 +240,16 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   if(!stops){qA.push(it);return;}it.lead=true;let i=0;while(i<qA.length&&qA[i].lead)i++;qA.splice(i,0,it);};
  /** short card (Dec 27 2026): what the title's camera sees when it stands where Town's first picture is taken from (islandWarm.ts): a chunk that only shows on the horizon was no thing "near the start", and the card waited for it. */
  let ahead:T.Frustum|null=null;
+ /** The kinds queued on the title of which nothing in that picture was met yet. A kind is asked for once, for the first thing of it that the walk comes to, wherever that stands: when a thing in the picture follows, the kind moves
+  *  up (the far half of the island and the ground chunks came only when Town stood, 1.8 s on the way in a slowed Chrome). */
+ const unseen=new Map<string,LwItem[]>(),toFront=(x:LwItem)=>{x.near=undefined;if(x.f)return;for(const q of [qTA,qB]){const i=q.indexOf(x);if(i>=0){q.splice(i,1);x.f=true;qF.push(x);return;}}};
  /** Queue one object (+ its shadow twins) if its key is new under the current light set. */
  const enqueue=(o:T.Object3D,tierA:boolean,first=false)=>{
   if(!W||!drawable(o))return;if(o.name==='island-sea-crest'&&calmOn&&trim==='3'&&holdStart>=0)tierA=true;/* the shore waves: hidden until their columns are made, and part of the first picture (half a second after the card in two cold starts of four) */const k=itemKey(o)+(W.lights?'|t':'|s');
-  if(seen.has(k)){if(tierA&&!later(o))promote(o);if(!later(o))again(o,tierA);return;}seen.add(k);
-  const lt=later(o),away=lt&&holdStart>=0&&notYet(o);if(lt)tierA=false;if(away&&(o as T.InstancedMesh).isInstancedMesh&&!(o as T.InstancedMesh).count)return;/* rings and force fields of players who are not here: made when somebody comes */const fq=!lt&&!tierA&&(first||(!!firstRule&&firstRule(o))||!!ahead&&holdStart<0&&tierAOf(o,ahead));const q=tierA?qA:fq?qF:qB;
-  const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;
-  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled&&!away/* or the first picture's shadow of the same kind would count as asked for */)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);stats.items++;}}
+  if(seen.has(k)){const b=ahead&&holdStart<0?unseen.get(k):undefined;if(b&&!later(o)&&tierAOf(o,ahead!)){unseen.delete(k);b.forEach(toFront);}if(tierA&&!later(o))promote(o);if(!later(o))again(o,tierA);return;}seen.add(k);
+  const lt=later(o),away=lt&&holdStart>=0&&notYet(o);if(lt)tierA=false;if(away&&(o as T.InstancedMesh).isInstancedMesh&&!(o as T.InstancedMesh).count)return;/* rings and force fields of players who are not here: made when somebody comes */const seen_=first||!!ahead&&holdStart<0&&tierAOf(o,ahead),fq=!lt&&!tierA&&(seen_||!!firstRule&&firstRule(o)),near_=fq&&!seen_&&!!ahead||undefined;const q=tierA?qA:fq?qF:qB;
+  const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined,near:near_};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;const wait=ahead&&holdStart<0&&!tierA&&!seen_&&!lt?[it0]:null;if(wait)unseen.set(k,wait);
+  const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled&&!away/* or the first picture's shadow of the same kind would count as asked for */)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;t.near=near_;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);wait?.push(t);stats.items++;}}
  };
  /** An object already queued in tier B (title walk) that Town's hold finds in view moves to tier A. */
  const promote=(o:T.Object3D)=>{for(const q of [qF,qB]){const i=q.findIndex(x=>x.o===o);if(i>=0){const it=q.splice(i,1)[0];it.tierA=true;putA(it);return;}}};

@@ -14,17 +14,17 @@ const NB=tsLoad('lib/graphics/noBlockPrograms.ts',{'./firstVisit2':tsLoad('lib/g
 const CF=tsLoad('lib/graphics/coldFreeze.ts',{'../lagSwitches':L,'./noBlockPrograms':NB});
 const WT=tsLoad('lib/graphics/warmTrim.ts');
 const WQ=tsLoad('lib/graphics/warmQueue.ts'),L2=tsLoad('lib/graphics/load2.ts');
-const LW=tsLoad('lib/graphics/loadWarm.ts',{/* prime-order (off) */'./primeOrder':{poIssueBlocked:()=>false,poTierAOnly:()=>false},'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'./firstVisit3':tsLoad('lib/graphics/firstVisit3.ts',{'../lagSwitches':L}),'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){},essentialDraw:NB.essentialDraw},'./coldFreeze':CF,'./warmTrim':WT});
+const LW=tsLoad('lib/graphics/loadWarm.ts',{/* prime-order (off) */'./primeOrder':{poIssueBlocked:()=>false,poTierAOnly:()=>false},'./firstVisit2':tsLoad('lib/graphics/firstVisit2.ts',{'../lagSwitches':L}),'./firstVisit3':tsLoad('lib/graphics/firstVisit3.ts',{'../lagSwitches':L}),'./load2':L2,'./warmQueue':WQ,'../loadBeacon':{beacon(){}},'../lagSwitches':L,'./noBlockPrograms':{nbMarkReady(){},noBlockFor:()=>null,essentialDraw:NB.essentialDraw},'./coldFreeze':CF,'./warmTrim':WT});
 
 const box=(name,z,x=0,mat=name)=>{const m=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial());m.material.name=mat;m.name=name;m.position.set(x,0,z);return m;};
 // tier B: 10 class a (bean-*), 10 class b by place (stadium-* visible at x=2000), 10 class b by mode (swim-pool-* hidden), 10 class c (junk-* hidden)
-function fakeLw(trim,latency=200,budget,calm=false/* the front's own rules, as with &lag_calm=0; calm-start's rule has its own case below */){
+function fakeLw(trim,latency=200,budget,calm=false/* the front's own rules, as with &lag_calm=0; calm-start's rule has its own case below */,first=null/* what counts as near the start */){
  let clock=0;const programs=[],props=new WeakMap(),beacons=[],used=[];
  const gl={useProgram(p){used.push(p);}};
  const r={info:{programs},extensions:{has:()=>true},shadowMap:{enabled:false},rt:null,beacons,programs,getContext:()=>gl,getRenderTarget:()=>r.rt,setRenderTarget:t=>{r.rt=t;},
   properties:{get(m){let p=props.get(m);if(!p){p={};props.set(m,p);}return p;}},now:()=>clock,tick(ms){clock+=ms;},gl,used,
   compile(target){target.traverse(o=>{const ms=o.material?[o.material]:[];for(const m of ms){const key=m.uuid;let p=programs.find(x=>x.cacheKey===key);if(!p){const born=clock;p={name:m.name,cacheKey:key,program:{k:key},isReady(){return clock-born>=latency;}};programs.push(p);}r.properties.get(m).currentProgram=p;}});}};
- r.lw=LW.createLoadWarm(r,{now:r.now,beacon:s=>beacons.push(s),parallel:true,idle:()=>{},pace:null,trim,calm,wtBudget:budget??(trim==='2'?WT.WT_BUDGET_MS:0)});
+ r.lw=LW.createLoadWarm(r,{now:r.now,beacon:s=>beacons.push(s),parallel:true,idle:()=>{},pace:null,trim,calm,first,wtBudget:budget??(trim==='2'?WT.WT_BUDGET_MS:0)});
  const sc=new T.Scene();sc.add(new T.DirectionalLight());const cam=new T.PerspectiveCamera(50,1,.1,1000);cam.updateMatrixWorld();
  sc.add(box('inview',-10,0,'comic-fx-x-inview'));
  for(let i=0;i<10;i++)sc.add(box('a'+i,200+i,0,'bean-'+i));
@@ -149,8 +149,11 @@ ok('short card: on the title what the first picture sees comes first, also far f
  const a=make(true),b=make(undefined),c=make(true,false),at=(n,k)=>n.indexOf(k);assert.ok(at(a,'far-fade')>=0&&at(a,'far-fade')<at(a,'bean-0')&&at(a,'far-fade')<at(a,'beside')&&at(a,'far-fade')<at(a,'truck-landing-indicator'),a.join());
  assert.ok(at(b,'far-fade')>at(b,'bean-9'),'without the camera\'s place: '+b.join());assert.ok(at(c,'far-fade')>at(c,'bean-9'),'&lag_calm=0: '+c.join());for(const n of [a,b,c])assert.equal(n.filter(x=>x==='far-fade').length,1);
  const town=src('components/Town.tsx'),warm=src('lib/town/islandWarm.ts');
- const p=/camera\.position\.set\(sceneSpawn\.x\+\(initialFlying\?\d+:(\d+)\),(\d+)\+initialHeight,sceneSpawn\.z\+\(initialFlying\?\d+:(\d+)\)\);[^\n]{0,160}camera\.lookAt\(camera\.position\.x-(\d+),initialHeight,camera\.position\.z-(\d+)\)/.exec(town).slice(1).map(Number);
- const q=/lc\.position\.set\(at\.x\+(\d+),(\d+),at\.z\+(\d+)\);lc\.lookAt\(at\.x\+(\d+),0,at\.z-(\d+)\)/.exec(warm).slice(1).map(Number);assert.deepEqual([q[0],q[1],q[2],q[0]-q[3],q[2]+q[4]],p,'the same place and direction as Town\'s first picture');
+ const C=/camera\.position\.set\(sceneSpawn\.x\+\(initialFlying\?(\d+):(\d+)\),(\d+)\+initialHeight,sceneSpawn\.z\+\(initialFlying\?(\d+):(\d+)\)\);[^\n]{0,160}camera\.lookAt\(camera\.position\.x-(\d+),initialHeight,camera\.position\.z-(\d+)\)/.exec(town).slice(1).map(Number),up=+/INITIAL_FLIGHT_HEIGHT=(\d+);/.exec(town)[1];
+ const from=(at,fly)=>{const h=fly?up:0,x=at.x+C[fly?0:1],z=at.z+C[fly?3:4];return {from:[x,C[2]+h,z],to:[x-C[5],h,z-C[6]]};},view=(...o)=>{const v=L2.l2View(...o);return {from:[...v.from],to:[...v.to]};},square={x:103,z:-20},spot={x:40,z:12};/* as Town computes it */
+ assert.deepEqual(view(square,'','1'),from(square,true),'with the jetpack');for(const [o,n] of [[[square,'',null],'a first session'],[[spot,'','1'],'a saved spot'],[[square,'?from=arcade','1'],'back from a game'],[[square],'no storage to ask']])assert.deepEqual(view(...o),from(o[0],false),n+': on foot');
+ assert.equal(tsLoad('lib/town/walkStart.ts').WELCOME_KEY,'fi2-welcome-v1');assert.match(src('lib/graphics/load2.ts'),/getItem\('fi2-welcome-v1'\)/);
+ assert.match(warm,/const v=l2View\(\),lc=new T\.PerspectiveCamera\(70,window\.innerWidth\/window\.innerHeight\*\.52,1,2000\);lc\.position\.set\(\.\.\.v\.from\);lc\.lookAt\(\.\.\.v\.to\);/);assert.ok(Math.abs(Math.tan(35*Math.PI/180)*.52-Math.tan(20*Math.PI/180))<.001,'as wide as Town\'s 40 degrees');
  assert.match(warm,/lw\.watch\(scene,lc,[^\n]{0,90},true\);/);assert.match(warm,/r\.id==='jet',r\.first\);/);
  /* what only Town makes: the title's stand-ins are really made here, and beside them the real things (the street with its cars and signals; the island's ground material from its own line in fields.ts): the same program and the same corners */
  const L0=require('./summit-harness.cjs').createLoader(),V=L0('lib/graphics/trafficVehicles.ts'),G=L0('lib/graphics/groundTint.ts'),none=new Proxy({},{get:()=>()=>[]}),kept={'./trafficVehicles':V,'./groundTint':G,'./depthTwins':tsLoad('lib/graphics/depthTwins.ts')};
@@ -164,6 +167,19 @@ ok('short card: on the title what the first picture sees comes first, also far f
 });
 /** in play, one program at a time, until nothing is left */
 const playOut=r=>{for(let i=0;i<4000&&r.lw.pending();i++){r.tick(16);r.lw.tick('play',16,undefined,1);}};
+ok('short card: a kind is asked for once, for the first thing of it in the scene; when that one stands elsewhere and another one is in the first picture, the kind comes with the picture, its shadow too',()=>{
+ const make=seen=>{const r=fakeLw('3',50,1000,true),m=new T.MeshBasicMaterial({name:'far-half'}),put=(x,z)=>{const b=new T.Mesh(new T.BoxGeometry(1,1,1),m);b.position.set(x,0,z);b.castShadow=true;r.sc.add(b);};r.shadowMap.enabled=true;put(900,0);put(-900,0);if(seen)put(0,-400);put(700,0);r.sc.updateMatrixWorld();r.lw.watch(r.sc,r.cam,null,true);run(r,400,'title');return names(r);};
+ const a=make(true),b=make(false);for(const k of ['far-half',''/* the shadow */]){assert.equal(a.filter(n=>n===k).length,1,k);assert.ok(a.indexOf(k)<a.indexOf('bean-0')&&a.indexOf(k)>=0,k+': '+a.join());assert.ok(b.indexOf(k)>b.indexOf('bean-9'),k+' elsewhere: '+b.join());}
+});
+ok('first-draw: what only stands near the start (beside the first picture or behind the camera) comes after what the picture sees; from the tap on after the people too, and in play when the driver had no time for it; without the engine as before',()=>{
+ const make=(tap,engine=true,latency=50,ticks=400)=>{const r=fakeLw('3',latency,1000,true,o=>/^hut-/.test(o.name));for(let i=0;i<3;i++)r.sc.add(box('hut-'+i,30+i),box('seen-'+i,-20-i));{const m=new T.MeshBasicMaterial({name:'seen-both'});for(const [n,z] of [['hut-both',40],['both',-40]]){const b=box(n,z);b.material=m;r.sc.add(b);}}r.sc.updateMatrixWorld();if(engine)eager(r);r.lw.watch(r.sc,r.cam,null,true);if(tap)r.lw.tap();run(r,ticks,'title');return r;};
+ const at=(r,k)=>{const l=names(r).map((n,i)=>new RegExp('^'+k+'-').test(n)?i:-1).filter(i=>i>=0);return [l[0],l.at(-1),l.length];};
+ {const r=make(false);assert.ok(at(r,'seen')[1]<at(r,'hut')[0]&&at(r,'hut')[1]<at(r,'bean')[0],'the title: '+names(r).join());}
+ {const r=make(true);assert.ok(at(r,'seen')[1]<at(r,'bean')[0]&&at(r,'bean')[1]<at(r,'hut')[0],'after the tap: '+names(r).join());assert.deepEqual([at(r,'seen')[2],at(r,'bean')[2],at(r,'hut')[2]],[4,10,3]);}
+ {const r=make(true,false);assert.ok(at(r,'hut')[1]<at(r,'bean')[0],'without the engine: '+names(r).join());}
+ {const r=make(true,true,50,3),c=r.compile;r.compile=t=>{c(t);for(const p of r.programs)if(p.name==='stuck')p.isReady=()=>false;};r.sc.add(box('stuck',-15));r.sc.updateMatrixWorld();holdOut(r);assert.deepEqual([at(r,'bean')[2],at(r,'hut')[2]],[10,0],'not while the card waits: '+names(r).join());}
+ {const r=make(true,true,4000);assert.equal(at(r,'hut')[2],0,'a slow driver');holdOut(r);r.latency=0;for(let i=0;i<4000;i++){r.tick(16);r.lw.tick('play',16,false);}assert.equal(at(r,'hut')[2],3,'in play: '+names(r).join());}
+});
 ok('short card (Dec 27 2026): a group that Town puts away with its first step (L2_NOT_YET) is not waited for wherever it stands, and comes in play; other things in view are; &lag_calm=0 as before',()=>{
  for(const name of ['lesson-cues','live-rooftop-knockout','open-sea-rays','remote-avatars']){assert.ok(L2.L2_NOT_YET.test(name));const r=fakeLw('3',50,1000,true),g=new T.Group(),in2=new T.Group();g.name=name;in2.add(box('cue',-12,0));g.add(in2);r.sc.add(g,box('hut',-12,2));r.sc.updateMatrixWorld();holdOut(r);
   assert.ok(names(r).includes('hut'));assert.ok(!names(r).includes('cue'),name);playOut(r);assert.ok(names(r).includes('cue'),name+' lost');}
