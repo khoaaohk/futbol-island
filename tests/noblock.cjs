@@ -130,6 +130,11 @@ ok('first-draw: with the conductor the sea\'s hole is handed over at once, what 
  assert.equal(a.waits.length,0);assert.equal(a.got.length,4);
  const b=make();NB.noBlockPreissue(b.r,b.sc,b.r.cam,b.sc,b.turns);b.waits.shift().f(4);b.waits.shift().f(-1);assert.deepEqual(b.got,['hole','shoal']);assert.equal(b.waits.length,0);
  for(const none of [null,undefined]){const c=make();NB.noBlockPreissue(c.r,c.sc,c.r.cam,c.sc,none);assert.deepEqual(c.got,['shoal','tells','hole','decal']);}
+ const off=make(),lagOn=L.lagOn;
+ try{L.lagOn=name=>lagOn(name,'?lag_firstdraw=0');NB.noBlockPreissue(off.r,off.sc,off.r.cam,off.sc,off.turns);}
+ finally{L.lagOn=lagOn;}
+ assert.deepEqual(off.got,['shoal','tells','hole','decal'],'first-draw off issues every dive program behind the card');
+ assert.equal(off.waits.length,0,'the conductor can stay on without delaying dives');
  // the real hole of the sea is not marked late: an open frame without it would be a hole in the sea
  const d=make(),sea=new T.Mesh(new T.PlaneGeometry(2100,2100),new T.MeshStandardMaterial());sea.name='surrounding-ocean';d.sc.add(sea);const O=tsLoad('lib/graphics/oceanFrame.ts');assert.equal(O.oceanFrameFor(d.sc).prepare(),true);
  NB.noBlockPreissue(d.r,d.sc,d.r.cam,d.sc,d.turns);assert.ok(d.got.includes(O.OCEAN_HOLE_NAME),d.got.join());assert.ok(!d.got.includes('shoal'));
