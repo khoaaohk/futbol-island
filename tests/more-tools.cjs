@@ -81,6 +81,12 @@ const N=load('lib/site/tools/teamNames.ts'),P=load('lib/site/tools/practicePlan.
  // the page states its sources: every source key of every format has a URL on the page
  const W=req('@/lib/site/tools/moreTools',root+'/x').FIELD_EN;for(const u of ['wiyouthsoccer.com','lijsoccer.com','futurefit.englandfootball.com','theifab.com/laws/latest/the-field-of-play','law-1---the-pitch','law-2---the-ball'])assert(W.sources.some(s=>s.url.includes(u)),`field guide cites ${u}`);}
 
+// Dec 27 2026: the Spanish size page in metres (goals first): its table and its first answer say what the data says
+{const E=req('@/lib/i18n/es/moreTools',root+'/x').FIELD_ES,rows=req('@/lib/site/tools/moreToolTables',root+'/x').moreRows('youth-soccer-field-size-guide','sizes','es'),by=Object.fromEntries(rows.map(r=>[r[0],r]));
+ for(const [id,goal,field] of [['4v4','1,83 x 1,22 m','23-32 x 14-23 m'],['5v5','3,66 x 1,83 m','27-37 x 18-27 m'],['7v7','3,66 x 1,98 m','50-59 x 32-41 m'],['9v9','5,64 x 1,98 m','64-73 x 41-50 m'],['11v11','7,32 x 2,44 m','90-120 x 45-90 m'],['Futsal','3 x 2 m','25-42 x 16-25 m']]){
+  assert(by[id][2].startsWith(goal),`${id}: goal ${by[id][2]}`);assert.equal(by[id][3],field,`${id}: field`);if(['4v4','7v7','9v9','11v11'].includes(id))assert(E.lead.includes(goal),`${id}: the first answer has its goal`);}
+ assert.equal(E.sections[0].id,'sizes');assert.equal(E.sections[0].table.head[2],'Arco (ancho x alto)');assert(!/\byd\b/.test(rows.flat().join(' ')),'no yards in the Spanish table');}
+
 // ---- 4. juggling --------------------------------------------------------------------------------------------------------------
 {let s={...J.NEW_STATE,log:[]};const D=20000;
  let r=J.logAttempt(s,{day:D,v:'feet',n:7});assert(r.newBest);assert.equal(r.passed,5);s=r.state;

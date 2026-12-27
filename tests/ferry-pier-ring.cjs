@@ -1,6 +1,6 @@
 // QA audit 4 gaps (Oct 26 2026): the ferry preview and the foot ring on the East Pier were never covered.
 // Headless check (390x844 phone + 1280x800 desktop, own dev server): tapping the framed ferry opens the Matchday Ferry
-// preview (locked: "Opening soon · finish your paths!", four path rows, Open Paths); on the East Pier the foot ring is
+// preview (since Dec 27 2026 only after all four graduations); on the East Pier the foot ring is
 // visible, flat (tilt 0) and 10 cm over the deck (walkway top 2 cm) on the straight jetty and the plaza. This test pins the
 // pieces those checks rely on. Run: node tests/ferry-pier-ring.cjs
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
@@ -14,8 +14,13 @@ const town=read('components/Town.tsx'),world=read('lib/town/world.ts'),ferry=rea
  const fb=/ferryBounds:new T\.Box3\(new T\.Vector3\(([^)]*)\),new T\.Vector3\(([^)]*)\)\)/.exec(world);assert(fb,'ferryBounds');const [x0,y0,z0]=fb[1].split(',').map(Number),[x1,y1,z1]=fb[2].split(',').map(Number);
  assert(/ferry\.position\.set\(246,0,199\)/.test(world),'the ferry sits at (246, 199)');
  assert(x0<=246-4.15-.12&&x1>=246+4.15+.12&&z0<=199-8.65-.22&&z1>=199+8.65+.22&&y0<=0&&y1>=4.6,'the tap box covers the whole bobbing hull and cabin');
- assert(/const ferryHit=new T\.Vector3\(\),pointsAtFerry=\(\)=>characterRay\.ray\.intersectBox\(world\.ferryLockBounds,ferryHit\)!==null\|\|characterRay\.ray\.intersectBox\(world\.ferryBounds,ferryHit\)!==null/.test(town),'one scratch vector, the lock and the hull boxes');
- assert(/if\(pointsAtFerry\(\)\)\{tapHaptic\(\);sound\.ui\('click'\);setFerryOpen\(true\);return;\}/.test(town),'a tap on the ferry opens the preview');
+ // Owner, Dec 27 2026: "remove this lock and also remove the ability to click it ... keep the boat": no lock is built and nothing answers a
+ // tap; only who has graduated all four paths taps the boat (the one way to the Matchday final).
+ assert(!/matchday-ferry-locked|ferry-lock-particles|ferryLockBounds|setFerryLockHovered/.test(world+town),'no lock over the ferry');
+ assert(/world\.ts|southeast-ferry/.test(world)&&/ferry\.add\(/.test(world),'the boat stays');
+ assert(/pointsAtFerry=\(\)=>ferryOpenTo&&characterRay\.ray\.intersectBox\(world\.ferryBounds,ferryHit\)!==null/.test(town),'no tap before all four paths are graduated');
+ assert(/const readFerry=\(\)=>\{ferryOpenTo=ferryUnlocked\(readGraduations\(\)\);\};/.test(town)&&/addEventListener\(GRADUATIONS_CHANGED,readFerry\)/.test(town),'the last graduation opens the boat at once');
+ assert(/if\(pointsAtFerry\(\)\)\{tapHaptic\(\);sound\.ui\('click'\);setFerryOpen\(true\);return;\}/.test(town),'a tap on the open ferry opens the preview');
  assert(/<FerryPreview open=\{ferryOpen\} onOpenChange=\{setFerryOpen\}\/>/.test(town),'the preview is mounted with its open state');
  assert(/ferryOpen\|\|playsPickerOpen\?'menu'/.test(town),'an open ferry counts as a menu (the island pauses under it)');
  assert(/data-ferry=\{unlocked\?'open':'locked'\}/.test(ferry)&&/OPENING_SOON_LABEL/.test(ferry)&&/Open Paths/.test(ferry),'locked: Opening soon, the path rows and Open Paths');

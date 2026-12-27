@@ -91,13 +91,22 @@ export const LINEUP_PAGES_ES:Readonly<Record<string,ToolPageEs>>={
 };
 
 export const PLANNER_PAGES_ES:Readonly<Record<string,ToolPageEs>>={
- 'soccer-playing-time-calculator':{crumb:'Calculadora de minutos',title:'Calculadora de minutos jugados en fútbol: gratis y justa'/* SEO wave 2, Nov 24 2026 (GSC 121 @ 6.6); was "Calculadora de minutos jugados en fútbol: cambios justos" */,h1:'Calculadora de minutos jugados en el fútbol',
-  description:'Calculadora de minutos jugados en fútbol, gratis y sin cuenta: escribe tus jugadores y la duración y obtén cambios justos, minutos iguales para cada niño.',
-  lead:'Escribe cuántos jugadores vinieron, cuántos juegan a la vez y cuánto dura el partido: esta calculadora gratis te da un plan de cambios con los mismos minutos para cada niño, con una diferencia de un cambio como máximo. También se le llama calculadora de cambios o de tiempo de juego.',
-  blurb:'Un plan de cambios justo, con los mismos minutos para cada jugador',
+ 'soccer-playing-time-calculator':{crumb:'Calculadora de minutos',
+  /* Dec 27 2026 (click-rate work, ~/Desktop/SEO/click-rate-2026-12-27.md): 507 of the 590 named searches that show this page ask how many
+     minutes are left in a game, and nobody clicked a page about fair minutes. The page now opens with that answer (GameEndClock) and keeps
+     the substitution plan under it. Was "Calculadora de minutos jugados en fútbol: gratis y justa" / "Calculadora de minutos jugados en el
+     fútbol". Review Jan 17 2027. */
+  title:'Calcula cuántos minutos faltan para que termine el partido',h1:'¿Cuántos minutos faltan para que termine el partido?',linkName:'Calculadora de minutos de fútbol',
+  description:'Pon la hora de inicio y mira en qué minuto va el partido, cuántos minutos faltan y a qué hora termina, con descanso y tiempo añadido. Gratis, sin cuenta.',
+  lead:'Un partido de fútbol termina casi dos horas después de empezar: son 90 minutos de juego, hasta 15 de descanso y el tiempo que añade el árbitro. Si empieza a las 19:00, acaba a eso de las 20:53. Pon arriba la hora de inicio y verás en qué minuto va y cuánto falta.',
+  second:{title:'Calculadora de minutos jugados: cambios justos',text:'Para entrenadores: escribe cuántos jugadores vinieron, cuántos juegan a la vez y cuánto dura el partido, y esta calculadora gratis te da un plan de cambios con los mismos minutos para cada niño, con una diferencia de un cambio como máximo. También se le llama calculadora de cambios o de tiempo de juego.'},
+  blurb:'Cuántos minutos faltan en un partido, y un plan de cambios con los mismos minutos para cada jugador',
   intro:['Repartir los minutos con justicia de memoria, con un partido en marcha delante de ti, es difícil. Nueve niños, siete lugares, dos tiempos: ¿quién ya descansó dos veces? Esta calculadora hace las cuentas antes del partido, así que al lado de la cancha solo lees la siguiente línea de la tabla.',
    'Sirve para cualquier modalidad: elige 7v7, 9v9, 11v11 o futsal, o escribe tus propios números para un torneo con partidos cortos.'],
-  faq:[{q:'¿Cómo mantiene la calculadora los minutos iguales?',a:'Corta el partido en bloques iguales, uno por cada cambio, y le da a cada jugador el mismo número de bloques. Cuando los números no se dividen exacto, algunos jugadores reciben un bloque más que otros, nunca dos.'},
+  faq:[{q:'¿Cuántos minutos faltan si va el minuto 70?',a:'Faltan 20 minutos de juego más el tiempo añadido. Resta el minuto del reloj a 90: en el minuto 60 faltan 30, en el 75 faltan 15 y en el 85 faltan 5. Si va el primer tiempo, suma también los 15 minutos de descanso.'},
+   {q:'Si un partido empieza a las 19:30, ¿a qué hora termina?',a:'A eso de las 21:23, con 15 minutos de descanso y unos 8 de tiempo añadido entre los dos tiempos. Sin tiempo añadido serían las 21:15.'},
+   {q:'¿Por qué el partido sigue después del minuto 90?',a:'Porque el árbitro suma al final de cada tiempo los minutos perdidos en cambios, lesiones, tarjetas, goles celebrados y revisiones del VAR (Regla 7). El cuarto árbitro muestra el mínimo: el árbitro puede añadir más, pero no menos.'},
+   {q:'¿Cómo mantiene la calculadora los minutos iguales?',a:'Corta el partido en bloques iguales, uno por cada cambio, y le da a cada jugador el mismo número de bloques. Cuando los números no se dividen exacto, algunos jugadores reciben un bloque más que otros, nunca dos.'},
    {q:'¿Y si un jugador no llega?',a:'Cambia el número de jugadores y el plan se rehace al instante. Toma unos segundos en el teléfono en la cancha.'},
    {q:'¿El portero también debería rotar?',a:'Con niños pequeños, sí si puedes: así cada niño prueba la posición y los minutos siguen iguales. Elige “Un portero nuevo en cada periodo” y el portero cambia en los descansos. Si un niño se queda en el arco, juega todo el partido y los demás se reparten el resto.'},
    {q:'¿Los nombres que escribo se guardan en algún lado?',a:'Solo en tu propio navegador. Nada se envía a un servidor. Los nombres son opcionales: el plan también funciona con “Jugador 1, Jugador 2”.'},

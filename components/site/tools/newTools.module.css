@@ -84,6 +84,13 @@ a.coachBtn,a.coachBtn:visited{color:var(--paper);text-decoration:none}
 .start{justify-self:start}
 .abbr{text-decoration:none}
 .summaryLine{font-size:17px;font-weight:700;margin:0}
+/* how long is left (GameEndClock.tsx, Dec 27 2026): the kick-off time, the answer on the dark board, two equal cells under it */
+.startRow{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.clockLong{font-size:clamp(44px,13vw,92px);line-height:1.05}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
+.pair div{display:grid;gap:4px;background:rgb(251 247 238 / .1);border-radius:var(--r-md);padding:12px 8px}
+.pair span{font-size:15px;font-weight:700;color:rgb(251 247 238 / .78)}
+.pair b{font:800 clamp(24px,6.6vw,36px)/1.1 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* beep test */
 .level{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
 .level div{display:grid;gap:2px;background:rgb(251 247 238 / .1);border-radius:var(--r-md);padding:12px 8px}

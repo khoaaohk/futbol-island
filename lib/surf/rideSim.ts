@@ -121,7 +121,7 @@ export function createRideSim(o:RideOptions={}){
  /** Something this ride had not seen yet. */
  const fresh=(what:string)=>{if(mixed_.has(what))return;mixed_.add(what);S.mix=mixed_.size;let m=1;for(const n of G.mixes)if(S.mix>=n)m++;if(m>S.mult){S.mult=m;say('mult',m/4);}};
  const best=()=>S.spec.H*.72;// x of the best moment: low on the face, the wave just lifting the tail
- let catchD=o.first===false?1.15:3.2;const Dcatch=()=>catchD;
+ let catchD=o.first===false?1.15:3.2,catchV=0;const Dcatch=()=>catchD;
 
  /** A giant is seen coming for longer. */
  const sets=createSets(seeded((o.seed??1)+977));
@@ -129,7 +129,7 @@ export function createRideSim(o:RideOptions={}){
  /** The next wave of the set, far out. z stays, so nothing jumps along the coast; x jumps with the frame. */
  const pick=(letGo:boolean)=>{let w=wave;if(!letGo){w=o.only??pickWave(S.level,S.stands&&o.level===undefined&&(giants||wave.kind!=='giant')/* a giant nobody rode comes again */?wave.kind:'',rnd,dir,sets.now.size);sets.next(S.level);}const guest=letGo&&S.stands+S.falls>0;/* DUCK hook: a broken wave to dive under */return{w,letGo,guest,gap:0,at:0,D:guest?GUEST_D:letGo?3.2:1.15,spec:guest?guestWave(dir):letGo?small:w.spec};};
  const take=(n:ReturnType<typeof pick>,far:number)=>{
-  const was0=S.x,letGo=n.letGo;S.seaX+=S.x-far;S.x=far;S.letGo=letGo;wave=n.w;if(!letGo){S.kind=wave.kind;S.length=wave.length;}mates.jump(far-was0);S.duck.guest=n.guest;S.spec=n.spec;measure(S.spec);catchD=n.D;ahead=null;S.sea.gone=waveForm.u[7]=waveForm.u[11]=0;S.waveNo++;passed=false;auto=!letGo&&S.missed>0;armed=false;S.grade='';
+  const was0=S.x,letGo=n.letGo;S.seaX+=S.x-far;S.x=far;S.letGo=letGo;wave=n.w;if(!letGo){S.kind=wave.kind;S.length=wave.length;}mates.jump(far-was0);S.duck.guest=n.guest;S.spec=n.spec;measure(S.spec);catchD=n.D;catchV=0;ahead=null;S.sea.gone=waveForm.u[7]=waveForm.u[11]=0;S.waveNo++;passed=false;auto=!letGo&&S.missed>0;armed=false;S.grade='';
   S.foamUp=0;approach();
  };
  let pace=1,seen=0;
@@ -138,20 +138,35 @@ export function createRideSim(o:RideOptions={}){
   * THE CHANGE OF WAVE NOBODY SEES. The next wave is chosen as soon as this one is behind you. It stands in the drawn sea already (S.sea), one gap further out: gap, height and
   * breaking point glide to what it needs, while this wave runs on to the beach and sinks (`gone`). When you lie CLEAR times its height behind it the frame moves over by exactly that gap.
   */
- let ahead:ReturnType<typeof pick>|null=null,restAt=-9;const CLEAR=7.2,/** the lens stands so far on the beach side of you: it must be clear as well */LENS=9,/** and the lens has settled (s after the ride) */SETTLE=5.4;
- const plan=()=>{const H=S.spec.H,all=6+4.6*H+farOut(),n=pick(guestNow()),q=n.spec,deep=Math.max(CLEAR*H+LENS,(restAt+SETTLE-S.time)*waveSpeed(H)-S.x),far=Math.max(all-deep,CLEAR*q.H,.72*q.H+(6.6-n.D)*q.H/q.peelSpeed*waveSpeed(q.H));n.gap=far+deep;n.at=deep;ahead=n;};
+ let ahead:ReturnType<typeof pick>|null=null,fresh_=false/* just chosen */,restAt=-9;const CLEAR=7.2,/** the lens stands so far on the beach side of you: it must be clear as well */LENS=9,/** and the lens has settled (s after the ride) */SETTLE=5.4;
+ const plan=()=>{const H=S.spec.H,all=6+4.6*H+farOut(),n=pick(guestNow()),q=n.spec,deep=Math.max(CLEAR*H+LENS,(restAt+SETTLE-S.time)*waveSpeed(H)-S.x),far=Math.max(all-deep,CLEAR*q.H,.72*q.H+(6.6-n.D)*q.H/q.peelSpeed*waveSpeed(q.H));n.gap=far+deep;n.at=deep;ahead=n;fresh_=true;};
  /** The usual way to the next wave while nobody has chosen it. */
  const lull=()=>6+4.6*S.spec.H+(S.stands?[58,72,72,70][Math.min(3,S.level)]:38);
  /** The new wave comes on as fast as it was seen to come behind the last one, and gathers its own speed from there: before, it crept and then ran from one picture to the next. */
  const PICK_UP=4.2/* m/s2 */,sea=(c:number,dt:number)=>c*(pace=Math.min(1,pace+PICK_UP*dt/c));
- let young=0;const seaOn=(dt:number,v:number/* how fast this wave leaves you, m/s */)=>{const Q=S.sea,H=S.spec.H,A=ahead,to=(a:number,b:number,m:number)=>a+clamp(b-a,-m*dt,m*dt),gap0=Q.gap,c0=waveSpeed(H)*pace;
-  if(A){const q=A.spec,k=Math.min(1,dt/Math.max(dt,(S.x+A.at)/Math.max(1,v))),u=S.x+Q.gap-.72*q.H;Q.gap=to(Q.gap,Q.gap+(A.gap-Q.gap)*k,6);Q.heights[0]+=(q.H-Q.heights[0])*k;Q.first=to(Q.first,Q.first+((A.D+(u>0?u:u*.12)/waveSpeed(q.H)*q.peelSpeed/q.H)*q.H-S.D*H-Q.first)*k,24);}
-  else{Q.gap=to(Q.gap,lull(),2.5);Q.first=to(Q.first,Q.each,6);}
-  seen=c0-(Q.gap-gap0)/dt;Q.each=to(Q.each,Q.gap/waveSpeed(H)*S.spec.peelSpeed,6);
+ /**
+  * The seas behind this one glide to where the next wave needs them. Nothing starts or stops with a jerk (Dec 27 2026: they moved at one rate from the picture in which the next wave was chosen to the picture in which
+  * it became the wave: a swell began to grow at once, stopped at once, came slower or faster by up to 5 m/s, and then ran up to its own speed within half a second). `glide` is the gentlest way to be somewhere at a
+  * given time with a given speed. The next wave arrives with its own speed, so nothing changes when it becomes the wave.
+  */
+ const glide=(left:number/* still to go */,v:number,end:number/* speed at the end */,T:number/* s */)=>(6*left-(4*v+2*end)*T)/(T*T);
+ let young=0,vGap=0,vHigh=0,vFirst=0,offFirst=0;const seaOn=(dt:number,v:number/* how fast this wave leaves you, m/s */)=>{const Q=S.sea,H=S.spec.H,A=ahead,gap0=Q.gap,c0=waveSpeed(H)*pace;
+  const ease_=(now:number,want:number,rate:number,most:number)=>rate+clamp(clamp((want-now)*.9,-most,most)-rate,-1.6*dt,1.6*dt);
+  if(A){const q=A.spec,T=Math.max(.12,(S.x+A.at)/Math.max(1,v)),own=c0-waveSpeed(q.H),u=S.x+Q.gap-.72*q.H;
+   vGap=clamp(vGap+clamp(T<1.5?(own-vGap)*2.2/T:glide(A.gap-Q.gap,vGap,own,T),-9,9)*dt,-6,6);Q.gap+=vGap*dt;
+   vHigh+=glide(q.H-Q.heights[0],vHigh,0,T)*dt;Q.heights[0]+=vHigh*dt;
+   // where it will break moves by itself while it comes: only what is wrong with it is glided away
+   const first=(A.D+wayOn(u)/waveSpeed(q.H)*q.peelSpeed/q.H)*q.H-S.D*H;if(fresh_){fresh_=false;offFirst=Q.first-first;vFirst=0;}
+   vFirst+=glide(-offFirst,vFirst,0,T)*dt;offFirst+=vFirst*dt;Q.first=first+offFirst;}
+  else{vGap=ease_(Q.gap,lull(),vGap,2.5);Q.gap+=vGap*dt;vHigh=0;vFirst=ease_(Q.first,Q.each,vFirst,6);Q.first+=vFirst*dt;}
+  seen=c0-(Q.gap-gap0)/dt;Q.each+=clamp((Q.gap/waveSpeed(H)*S.spec.peelSpeed-Q.each)*1.5,-6,6)*dt;
   const g=ease((-S.x-4.6*H)/((CLEAR-4.6)*H+LENS-2))/* not before the lens is down from it */;Q.gone=waveForm.u[7]=S.phase==='sit'||S.phase==='paddle'||S.phase==='duck'?Math.max(Q.gone,.94*g):Q.gone;};
- const shift=()=>{const Q=S.sea,n=ahead!,D=(S.D*S.spec.H+Q.first)/n.spec.H,u=S.x+Q.gap-.72*n.spec.H;n.D=D-u/waveSpeed(n.spec.H)*n.spec.peelSpeed/n.spec.H;/* it breaks where it was seen to break; the rest it makes up on its way in */Q.was=S.spec.H;Q.first=Q.each;Q.heights.shift();Q.heights.push(n.spec.H*SET_PATTERN[(Q.no+=1)%7]);take(n,S.x+Q.gap);pace=clamp(seen/waveSpeed(S.spec.H),.05,1);young=waveForm.u[11]=1;/* a swell so far: its wall and its foam grow in while it is still far out */};
+ const shift=()=>{const Q=S.sea,n=ahead!,D=(S.D*S.spec.H+Q.first)/n.spec.H,u=S.x+Q.gap-.72*n.spec.H;n.D=D-u/waveSpeed(n.spec.H)*n.spec.peelSpeed/n.spec.H;/* it breaks where it was seen to break; the rest it makes up on its way in */Q.was=S.spec.H;Q.first=Q.each;vGap=vHigh=vFirst=0;Q.heights.shift();Q.heights.push(n.spec.H*SET_PATTERN[(Q.no+=1)%7]);take(n,S.x+Q.gap);pace=clamp(seen/waveSpeed(S.spec.H),.05,1);young=waveForm.u[11]=1;/* a swell so far: its wall and its foam grow in while it is still far out */};
+ /** Metres the breaking point still has to run while the wave has `u` metres to come: all of them before it reaches you, an eighth once it is under you, and a soft bend between the two (it was a corner: the water under you, just
+  *  lifting you, changed its speed in one picture, 2 to 3 points on a phone). */
+ const wayOn=(u:number)=>u>=1.5?u:u<=-1.5?u*.12:u+.88*(1.5-u)*(1.5-u)/6;
  /** While you wait, the breaking point is wherever it must be to arrive just behind you. */
- const approach=()=>{const c=waveSpeed(S.spec.H);const u=S.x-best();S.D=Dcatch()+(u>0?u:u*.12)/c*S.spec.peelSpeed/S.spec.H;clock();};
+ const approach=()=>{const c=waveSpeed(S.spec.H);S.D=Dcatch()+wayOn(S.x-best())/c*S.spec.peelSpeed/S.spec.H;clock();};
  const clock=()=>{S.waveTime=(S.spec.dir*S.z-S.D*S.spec.H)/S.spec.peelSpeed;};
  /** t of the water at x metres (clean wave, or the back of a broken one); -1 = open flat sea. */
  const tAtX=(x:number,D=S.D)=>{const H=S.spec.H,q=x/H;sideView(D,1,S.spec,view);if(q>=view[0])return -1;sideView(D,0,S.spec,view);if(q<=view[0])return -1;
@@ -176,7 +191,7 @@ export function createRideSim(o:RideOptions={}){
  let slipT=0;/* caught late, high on a giant: the board glides down into the part you ride in, it does not snap there */
  let drift=0;/* what is left of the speed along the crest after a ride, m/s */let outward=false,outV=0;/* paddling out to sea, towards the next wave */
  function before(i:RideInput,dt:number){
-  if(S.duck.guest)catchD+=clamp(GUEST_D-catchD,-3*dt,3*dt);else/* DUCK hook */ catchD+=clamp((S.letGo||S.eta<1&&S.paddling<.06&&!armed?3.2/* not yours after all: it lifts you gently, further along */:1.15)-catchD,(S.paddling>.06&&!passed?-5:-1.4)*dt,1.4*dt);const H=S.spec.H,c=waveSpeed(H);
+  if(S.duck.guest)catchD+=clamp(GUEST_D-catchD,-3*dt,3*dt);else/* DUCK hook */{const late=S.paddling>.06&&!passed,left=(S.letGo||S.eta<1.15&&S.paddling<.06&&!armed?3.2/* not yours after all: it lifts you gently, further along */:1.15)-catchD,acc=(late?30:6)*dt;/* it turns away softly: it began and stopped in one picture */catchV+=clamp(clamp(left*(late?12:2.4),late?-5:-1.4,1.6)-catchV,-acc,acc);catchD+=catchV*dt;}const H=S.spec.H,c=waveSpeed(H);
   // DUCK hook: a swipe down at any time; the button (or any thumb) when the wave coming is one you let go
   duck.watch(S.x,S.D,H,c);if(!i.dive)swiped=false;if(i.dive&&!swiped||i.hold&&S.letGo&&S.duck.lead<DUCK.offer){swiped=!!i.dive;duck.begin(H);S.paddling=0;S.ring=0;S.grade='';armed=false;go('duck');say('duckDown',1);dive(i,dt);return;}
   const pressed=i.hold&&!was,released=!i.hold&&was;
@@ -221,7 +236,7 @@ export function createRideSim(o:RideOptions={}){
   if(!K.guest)catchD+=clamp((K.passed?1.6:K.rise>=0?3.2:K.lead<1.05?(K.grade?-1.95:-1.05)/* not before the moment is judged */:catchD)-catchD,-3.1*dt,(K.passed?1.2:5)*dt);
   {const cs=sea(c,dt);S.x+=(own-cs)*dt;S.seaX+=cs*dt;}approach();S.eta=(S.x-best())/c;turnTo(PI/2,7,dt);S.z+=drift*dt;drift*=Math.exp(-dt*1.6);seaOn(dt,c-own);
   if(K.over>.35&&!diveOver){diveOver=true;say('duckOver',K.rolled>.1?1:.7);}if(K.rolled>.3&&!diveRolled){diveRolled=true;say('duckRolled',1);}
-  const sunk=ease(Math.min(1,K.k*1.5));place(tAtX(S.x));const flat=S.pos.y,N=S.normal,V=S.nose;
+  const sunk=ease(Math.min(1,K.k*1.5));place(tAtX(S.x));if(K.t<=dt*1.5)wasFlat=S.pos.y,offFlat=0;if(Math.abs(S.pos.y-wasFlat)>.35)offFlat+=wasFlat-S.pos.y;/* as the lip is thrown the water over you is another part of the wave from one step to the next (its wall, then its back): you do not feel that down there */wasFlat=S.pos.y;offFlat*=Math.exp(-7*dt);const flat=S.pos.y+offFlat,N=S.normal,V=S.nose;
   S.pos.x=S.x;S.pos.y=flat*(1-sunk)-K.deep*K.k*(.6+.4*sunk)+.10*H*K.over*K.k;
   // the board: from the slope of the water you lie on to level, then nose down or up, then turned about by a wave that has you
   {const p=K.pitch,cp=Math.cos(p),sp=Math.sin(p),r=K.rolled*.7*Math.sin(K.t*5.3),ny=N.y+(1-N.y)*sunk,nx=N.x*(1-sunk),nl=Math.hypot(nx,ny),ax=nx/nl,ay=ny/nl,vx=-ay,vy=ax;
@@ -229,7 +244,7 @@ export function createRideSim(o:RideOptions={}){
   if(duck.end){const g=K.grade;if(S.x<goneOf(H))passed=true;if(g==='clean'||g==='good'){gain('dive',DUCK.points[g]);S.joy=g==='clean'?.7:.35;}else if(g==='early'||g==='late')S.joy=.8;
    duck.finish();diveOver=diveRolled=false;S.eta=99;go('sit');say('duckUp',g==='clean'?1:g==='good'?.7:g==='free'?.4:.2);K.grade=g;}
  }
- let diveOver=false,diveRolled=false,swiped=false;
+ let diveOver=false,diveRolled=false,swiped=false,wasFlat=0,offFlat=0;
  function lift(i:RideInput,dt:number){
   // Lying on the face, carried. Let go = stand up; hold too long and the wave stands you up anyway, a bit wobbly.
   S.eta=-S.pt;S.ring=1;S.paddling=Math.max(0,S.paddling-dt);
@@ -361,7 +376,7 @@ export function createRideSim(o:RideOptions={}){
   const H=S.spec.H,c=waveSpeed(H);S.seaX+=c*dt;S.tube*=1-dt*3;S.carve*=1-dt*4;S.stall=0;S.lipNear=0;S.foamNear=0;
   drift=S.spec.dir*S.spec.peelSpeed*(1-ease(S.pt/2.6));S.D+=(1.35-S.D)*(1-Math.exp(-dt*1.4));S.z+=drift*dt;clock();turnTo(1.45,2.4,dt,2.6);
   sideView(S.D,x0,S.spec,view);const go_=ease((S.pt-.3)/1.3),speed=(clamp(S.pt/.4,.35,1)*4.6*(1-go_)+c*go_)/H;x0-=speed/Math.max(.8,Math.hypot(view[2],view[3]))*dt;
-  if(x0<=.12||S.x<-1.7*H){S.x=at.pos.x;S.v=0;S.joy=.8;go('sit');{const u=S.x-best();catchD=S.D-(u>0?u:u*.12)/waveSpeed(S.spec.H)*S.spec.peelSpeed/S.spec.H;/* the wave goes on where it was */}restart();say('sit',1);return;}
+  if(x0<=.12||S.x<-1.7*H){S.x=at.pos.x;S.v=0;S.joy=.8;go('sit');catchD=S.D-wayOn(S.x-best())/waveSpeed(S.spec.H)*S.spec.peelSpeed/S.spec.H;/* the wave goes on where it was */restart();say('sit',1);return;}
   place(x0);S.x=S.pos.x;
  }
  const restart=()=>{

@@ -65,13 +65,13 @@ const ES_TOOLS=[/* rc-dark Dec 1 (coordinator): /es/tools/soccer-lineup-builder 
  ['7v7-substitution-rotation',esT.PLANNER_PAGES_ES,'rotación de cambios de fútbol 7v7'],['9v9-substitution-rotation',esT.PLANNER_PAGES_ES,'rotación de cambios de fútbol 9v9']];
 for(const [slug,set,subj] of ES_TOOLS){const t=set[slug];ok(t&&t.lead,`ES ${slug}: has a lead`);lead(`/es/tools/${slug}`,t.lead,subj);}
 for(const [w,subj] of [[esN.TIMER_ES,'reloj y marcador de fútbol'],[esN.SCHEDULE_ES,'creador de calendarios de torneos de fútbol'],[esM.TEAM_NAMES_ES,'generador de nombres de equipos de fútbol'],
- [esM.PRACTICE_PLAN_ES,'generador de planes de entrenamiento de fútbol'],[esM.FIELD_ES,'guía de medidas de canchas de fútbol infantil'],[esM.STATS_ES,'registro de estadísticas de fútbol infantil']])
+ [esM.PRACTICE_PLAN_ES,'generador de planes de entrenamiento de fútbol'],[esM.FIELD_ES,'arco de fútbol para niños'/* Dec 27 2026: the page answers its searches (goal sizes) first; was 'guía de medidas de canchas de fútbol infantil' */],[esM.STATS_ES,'registro de estadísticas de fútbol infantil']])
  lead(`/es/tools/${w.slug}`,w.lead,subj);
 const hubs=L('lib/site/hubs.ts');
-for(const [slug,subj] of [['football-rules-for-kids','Football rules for kids'],['soccer-quiz-for-kids','soccer quizzes for kids'],['passing-and-support','Passing and support for kids'],['futsal-for-kids','futsal lessons for kids'],['7v7-9v9-11v11','7v7, 9v9 and 11v11 lessons']])
+for(const [slug,subj] of [['football-rules-for-kids','Football rules for kids'],['soccer-quiz-for-kids','soccer quiz for kids'/* Dec 27 2026: one quiz to play on the page; was 'soccer quizzes for kids' */],['passing-and-support','Passing and support for kids'],['futsal-for-kids','futsal lessons for kids'],['7v7-9v9-11v11','7v7, 9v9 and 11v11 lessons']])
  {const h=hubs.hubBySlug(slug);lead(h.path,h.lead,subj);ok(h.lead.includes(hubs.DEFINITION),`${h.path}: still says what Futbol Island is`);}
 const esH=L('lib/i18n/es/hubs.ts').ES_LESSON_HUBS();
-for(const [i,subj] of [[0,'reglas del fútbol para niños'],[1,'pruebas de fútbol para niños'],[2,'pase y el apoyo para niños'],[3,'lecciones de futsal para niños'],[4,'lecciones de 7v7, 9v9 y 11v11']])
+for(const [i,subj] of [[0,'reglas del fútbol para niños'],[1,'trivia de fútbol para niños'/* Dec 27 2026: "pruebas" also means try-outs */],[2,'pase y el apoyo para niños'],[3,'lecciones de futsal para niños'],[4,'lecciones de 7v7, 9v9 y 11v11']])
  lead(`ES hub ${i}`,esH[i].lead,subj);
 const quizzes=L('lib/site/quizzes.ts').QUIZZES;
 for(const [slug,subj] of [['offside-quiz','offside quiz'],['soccer-positions-quiz','soccer positions quiz'],['soccer-terms-quiz','soccer terms quiz'],['famous-soccer-players-quiz','famous soccer players quiz']])
