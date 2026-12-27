@@ -1,14 +1,20 @@
 /** Shaders of the foam (surfFoam.ts says what is what). uFoamTex = foamTexture.ts, uPace = 1, or .5 for reduced motion. */
 import { WAVE_GLSL } from './waveShape';
 
-/** Middle (xy) and half sizes (zw) of the roll at D, in H; w = 0 where there is none. */
+// The table already weights drop by g as the lip pitches. Throw it forward first, then let it fall with g squared.
+// Spray and the view from below must meet the same edge as the water.
+export const LANDING_GLSL = `vec2 lipLanding(float b,float g,float drop){
+ float early=b<3.?1.-g:0.;
+ return vec2((1.25+1.5*early)*drop,(early-1.)*drop);}
+`;
 /** How far the edge of the thrown lip stays behind its longest tongues at the place z of the crest (0..1): round tongues, narrower tears between them, no two alike. n = tongues along the 96 m. */
-export const EDGE_GLSL = `float lipEdge(float z,float n,float t){float w=6.2831853/96.,m=.5+.5*sin(z*w*max(1.,floor(n*.3))+2.),a=sin(z*w*n*.5+1.3*sin(z*w*floor(n*.45+1.))),c=sin(z*w*(n+.5)+1.1*sin(z*w*(n-1.))+t*.35),e=sin(z*w*(1.5*n+1.)+.9*sin(z*w*n)-t*.5);
+export const EDGE_GLSL = `${LANDING_GLSL}float lipEdge(float z,float n,float t){float w=6.2831853/96.,m=.5+.5*sin(z*w*max(1.,floor(n*.3))+2.),a=sin(z*w*n*.5+1.3*sin(z*w*floor(n*.45+1.))),c=sin(z*w*(n+.5)+1.1*sin(z*w*(n-1.))+t*.35),e=sin(z*w*(1.5*n+1.)+.9*sin(z*w*n)-t*.5);
  return (1.-sqrt(a*a*.96+.04))*(.35+.55*m)+(1.-sqrt(c*c*.95+.05))*(.42-.26*m)+(1.-sqrt(e*e*.92+.08))*.11;}
 // where the nose of the lip points at stage b, and how far it is set back (in H); less than nothing = a tongue runs ahead
 vec2 lipOut(float b){return normalize(b<2.?mix(vec2(.45,-.89),vec2(.95,-.30),max(b-1.,0.)):mix(vec2(.95,-.30),vec2(.16,-.98),min(b-2.,1.)));}
 float lipBack(float z,float n,float t,float b){return smoothstep(1.05,1.7,b)*(1.-smoothstep(3.1,3.6,b))*(lipEdge(z,n,t)*mix(.14,.36,smoothstep(1.3,2.5,b))-.04);}
 `;
+/** Middle (xy) and half sizes (zw) of the roll at D, in H; w = 0 where there is none. */
 export const ROLL_GLSL = `float rollQ(float D,float L,float hollow){return smoothstep(mix(.5,L+1.35,hollow),mix(2.2,L+2.9,hollow),-D);}
 vec4 rollAt(float D,float L,float hollow){
  float m=clamp((-1.35-D)/(L+.35),0.,1.),q=rollQ(D,L,hollow),hi=waveCrest(D,L),pop=exp(-pow((D+L+2.9)/1.1,2.));
@@ -165,7 +171,7 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
   float b=waveStage(D,L),i=min(floor(b),3.),f=b-i,g=f*f*(3.-2.*f),hi=waveCrest(D,L);int s=int(i+.5);float nose=mix(s==2?57.:58.,s==1?57.:58.,s==0?0.:g),kf=fract(nose);int k=int(nose);if(aSeed.z<.70||h4>.30)k+=int((aSeed.z<.70?9.:5.)*fract(h2*7.7));/* also from the underside, up to row 66: that is the edge one sees from the tunnel */float at_=(float(k)-59.)/10.;
   #define ROW(T_,K_) mix(texelFetch(T_,ivec2(K_,s),0),texelFetch(T_,ivec2(K_,s+1),0),g)
   vec2 c=mix(ROW(uWaveTab,k),ROW(uWaveTab,k+1),kf).xy,out_=lipOut(b);float zs=uRun.z+dir*D*H;
-  vec3 p=vec3((c*vec2(1.,hi)-out_*exp(-at_*at_)*lipBack(zs,uBig.w,t,b)+vec2(1.25,-1.)*ROW(uWaveArc,k).z)*H,dir*D*H);
+  vec3 p=vec3((c*vec2(1.,hi)-out_*exp(-at_*at_)*lipBack(zs,uBig.w,t,b)+lipLanding(b,g,ROW(uWaveArc,k).z))*H,dir*D*H);
   float puff=step(.70,aSeed.z),tuft=puff*step(.30,h4)/* small torn white water that sits on the edge */,thread=step(.65,aSeed.z)*(1.-puff),burst=1.-steady,small=1.-h3;
   vec3 v=(vec3(out_*mix(.15,1.5,h2)*(.5+burst),0.)+vec3(0.,mix(-.5+.5*h4,.3+1.7*h4,burst*step(.4,h2)),(h-.5)*1.8*(.4+burst)))*q*(1.-.7*steady*step(.5,h4));
   if(puff>.5)v=(vec3(out_*.5,0.)*q+vec3(0.,.5+.5*h4,h-.5))*(1.-.45*tuft)-vec3(0.,.75*tuft,0.);p+=v*age;p.x-=puff>.5?0.:mix(.2,.9,small)*age*age;p.y-=mix(mix(1.2,2.6,burst),0.,puff)*age*age;

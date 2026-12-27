@@ -4,7 +4,7 @@
  * up the face and round the lip at the speed of the sea. No reflections, no copies of the screen, no second pass, nothing see-through.
  */
 import * as T from 'three';
-import { TROUGH_T, SWELL_GLSL, SWELL_ROWS_GLSL, WAVE_BEND_GLSL, WAVE_GLSL, WAVE_ROWS, WAVE_STAGES, waveSpeed, waveTable, type WaveSpec } from './waveShape';
+import { TIP_T, TROUGH_T, SWELL_GLSL, SWELL_ROWS_GLSL, WAVE_BEND_GLSL, WAVE_GLSL, WAVE_ROWS, WAVE_STAGES, waveSpeed, waveTable, type WaveSpec } from './waveShape';
 import { REEF_TILE } from './surfPaint';
 import { EDGE_GLSL, FOAM_FIELD } from './foamShaders'; // foam hook 1 of 3
 import { SKY_GLSL, type SurfUniforms } from './surfLight';
@@ -183,7 +183,7 @@ void main(){
  float z=uRun.z+P.z,tip=q.w*H,w6=6.2831853/${WRAP}.;
  // the lip is alive: it swells, thins and tears along the crest (only near the tip, where nobody rides)
  float nose=(t*96.-59.)/10.;// the edge of the lip runs in long tongues and tears, deeper the farther it has fallen: its whole nose (rows 50 to 68; from the tunnel one sees row 62 to 66 as the edge) moves back, so it stays round and thick; never finer than three columns of the mesh (.1 H)
- if(!net&&abs(nose)<2.4&&b>1.05)P.xy-=lipOut(b)*exp(-nose*nose)*lipBack(z,uBig.w,uRun.x,b)*H;P.xy+=vec2(1.25,-1.)*q.z*H;/* outwards as it falls: who lies in the water under it keeps the room */
+ if(!net&&abs(nose)<2.4&&b>1.05)P.xy-=lipOut(b)*exp(-nose*nose)*lipBack(z,uBig.w,uRun.x,b)*H;P.xy+=lipLanding(b,g,q.z)*H;/* outwards as it falls: who lies in the water under it keeps the room */
  // where the water of this place is on its way: up the face and round the lip to the tip; behind the wave the open sea slides away
  float drawn=1.6*H*exp(-max(P.x-1.5*H,0.)/(4.*H))/* before the wave the water is drawn seawards, faster the nearer; all the wall and the lip have the same: at the tip both sides must read the same place */,front=q.x*H+e+drawn,sea=P.x,ahead=P.x+${T3(ARC0 - .1)}*H+drawn/* before broken water plain metres: the length along the curve jumps there and folded the ripples into chevrons */,flow=t>.525?mix(front,ahead,smoothstep(3.02,3.4,b)*smoothstep(1.2,2.4,P.x/H)):mix(sea,q.x*H+1.6*H-2.*tip*smoothstep(.9,1.7,b),smoothstep(.2,.3,t));
  flow=mix(flow,sea,uSea.z*uSea.z*(3.-2.*uSea.z));/* A swell that is the wave from this picture on: the whole sea keeps its pattern where it lay and glides into the wave's. All of it, close to the lens too, jumped by 13 m in one picture whenever the next wave took its turn (owner, Dec 27 2026: "a small glitch at times"). */
@@ -411,11 +411,13 @@ export class SurfWave {
   private curves(spec: WaveSpec, light: readonly [number, number]) {
     const table = waveTable(spec.hollow), A = this.arc.image.data as unknown as Float32Array, sun = sunPaths(spec.hollow, { x: light[0], y: light[1] });
     (this.tab.image.data as unknown as Float32Array).set(table.data);
-    const tip = 0.525 * (WAVE_ROWS - 1), k0 = Math.floor(tip), f = tip - k0;
+    // TIP_T is the flow seam. The turning point of the falling lip lies farther round the curve.
+    const tip = TIP_T * (WAVE_ROWS - 1), k0 = Math.floor(tip), f = tip - k0;
+    const nose = 3 * WAVE_ROWS + 60, depth = Math.min(.28, table.data[nose * 4 + 1] + .10);
     for (let s = 0; s < WAVE_STAGES; s++) { const o = s * WAVE_ROWS, at = table.arc[o + k0] * (1 - f) + table.arc[o + k0 + 1] * f; for (let k = 0; k < WAVE_ROWS; k++) {
-      // the fallen lip goes INTO the sea: the bare curve ends a hand above it, in one straight edge that cut off the white water behind (nobody rides there: waveAt keeps the bare curve)
-      const away = table.arc[o + k] - at, w = Math.max(0, 1 - Math.abs(away) / .62), low = s === 3 ? table.data[(o + k0) * 4 + 1] + .10 : 0;
-      A.set([table.arc[o + k] + ARC0, sun[o + k], low * w * w * (3 - 2 * w), away], (o + k) * 4);
+      // Submerge the nose where the foam ridge starts. Pulling the seam into the sea folded the outer wall over itself.
+      const w = s === 3 ? Math.max(0, 1 - Math.abs(table.arc[o + k] - table.arc[nose]) / .62) : 0;
+      A.set([table.arc[o + k] + ARC0, sun[o + k], depth * w * w * (3 - 2 * w), table.arc[o + k] - at], (o + k) * 4);
     } }
     this.tab.needsUpdate = this.arc.needsUpdate = true;
   }
