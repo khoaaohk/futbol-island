@@ -22,7 +22,7 @@ const FAULTS={
  'the mask does not bend with the head':['lib/under/palSkin.ts','beanP=beanSpine(position*palGear+vec3(0.,${CHEST},0.),1.)','beanP=beanSpine(position*palGear+vec3(0.,${CHEST},0.),0.)'],
  'a part is read as another one':['lib/under/palSkin.ts','add(lod(base.limbs),LIMBS,','add(lod(base.limbs),BODY,'],
  'names further than on land':['lib/under/pals.ts','TAG={range:25','TAG={range:60'],
- 'two names while you go down':['lib/under/pals.ts','&&!(pals.over&&s.y>-.4)',''],
+ 'two names while you go down':['lib/under/pals.ts','&&!(over&&s.y>-.4)',''],
  'the island\'s swimmer stays over a friend you see below':['lib/multiplayer/townBridge.ts','p.fade *= 1 - clearSea.k;',''],
  'who really swims at the top goes as well':['lib/multiplayer/townBridge.ts','(memoPoses().get(id)?.[1] ?? 0) < SEA_DEEP_Y','true'],
 };
