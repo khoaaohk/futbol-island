@@ -91,6 +91,13 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
   assert.match(s.fragmentShader,/P\.x<-1\.\)edge\*=mix\(1\.,smoothstep\(-2\.86,-1\.\d+,P\.x\),min\(dw\*4\.,1\.\)\)/,'the whip fades out toward its end, only under water');
   const z=open.zoneLife.meshes.jelly;assert.equal(+room(built(z.material)),0,'flat faces with a normal each: any room is a crack');});
 
+ ok('a turtle that comes up to breathe lies in the sea, not on it: its head and the top of its shell are out, its belly is not; froth where the water cuts the shell',()=>{
+  const Z=open.zoneLife,g=Z.meshes.turtle.geometry,m=new T.Matrix4(),v=new T.Vector3(),tr=Z.tracks.find(t=>t.loop.kind==='turtle'),p=tr.loop.points[0],pos=g.attributes.position;let top=null;
+  for(let i=0;i<700;i++){Z.update(1/30,false,p);Z.meshes.turtle.getMatrixAt(0,m);if(!top||m.elements[13]>top.elements[13])top=m.clone();}
+  let hi=-9,lo=9,shell=0,dry=0,head=-9;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i);const x=v.x,z=Math.abs(v.z);v.applyMatrix4(top);const y=v.y+.43;if(z<.3){hi=Math.max(hi,y);lo=Math.min(lo,y);if(x>-.3){shell++;if(y>0)dry++;}else head=Math.max(head,y);}}
+  assert.ok(hi>.04&&hi<.16,'the top of the shell is a hand out of the water: '+hi.toFixed(2));assert.ok(lo<-.1,'its belly is under the line: '+lo.toFixed(2));assert.ok(head>.03,'its head is out: '+head.toFixed(2));assert.ok(dry/shell<.7,'most of its shell is not dry');
+  const f=built(Z.meshes.turtle.material).fragmentShader,w=/q=smoothstep\((\.?\d*\.?\d+),0\.,h\+/.exec(f);assert.ok(w&&+w[1]<=.04,'the line of froth is thin: a hand of it painted the whole shell white');assert.match(f,/c=mix\(c,uSf\[7\],q\)/);});
+
  ok('one program for each kind, as before: nothing new to prepare during play',()=>{
   const keys=['whale-shark','humpback','manta','reef-shark'].map(k=>{const a=K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey();assert.equal(a,K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey());return a;});assert.equal(new Set(keys).size,4);
   assert.equal(new Set(Object.values(open.zoneLife.meshes).map(m=>m.material)).size,1,'turtles, fish and jellies share one');

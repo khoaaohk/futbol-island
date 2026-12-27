@@ -364,6 +364,8 @@ amb=mix(amb,amb*.35+hue*(.19+.23*uSf[10].g),inw);sunL=mix(sunL,dot(sunL,vec3(.3,
 ${''/* a faint net of light on the back */}
 if(dw>.05&&l<60.){vec2 q=(vVeilW.xz+.3*o*vec2(length(pX),length(pY)))*1.25+vVeilY*.5;float t=uVeilTime*.55;q+=.42*sin(q.yx*1.7+vec2(t,-t*.8));float a=abs(sin(q.x+t*.4)+sin(q.y*1.13-t*.5))*.5,b=1.-a;b*=b;b*=b;c+=col*sunL*b*b*1.3*skin*smoothstep(.1,.8,n.y)*exp(-dw*.32)*smoothstep(60.,30.,l);}}
 ${''/* a back is darker than the water round it by day; the whale shark's skin only between its dots: dimmed as a whole it was a net without a body from the air */}${own?'':`c*=mix(mix(${wet},${dots?'clamp(.1+2.2*dot(c,vec3(.3,.55,.15)),0.,.76)':'.64'},inw),mix(1.,.86,inw),smoothstep(.5,.75,uSf[12].x));`}float path=dw/sqrt(1.-(1.-V.y*V.y)*.565)+l*.0035,T=exp(-path*${own?'.23-.45*inw':'.18'});c*=1.25/(1.+.8*max(c.r,max(c.g,c.b)));c*=exp(-path*vec3(.24,.03,.0))${own?'':'*mix(vec3(1.),hue,.42*(1.-exp(-dw*1.4)))'};${own?/* brown times blue is olive: the shell goes over to a grey of the water's own */'c=mix(c,dot(c,vec3(.3,.55,.15))*(.45+1.1*hue),.55*inw);':''}`;
+/** A thin line of froth where the surface cuts a small animal. h = metres from the line along the skin. */
+const lineOf=(w:number,k:number)=>`q=smoothstep(${w.toFixed(3)},0.,h+${(w/3).toFixed(3)}*sin(vVeilW.x*23.+vVeilW.z*19.+uVeilTime*3.))*smoothstep(45.,15.,l)*(1.-under)*${k.toFixed(2)};`;
 const REEF_PAINT=`
 if(part<.5){
  float x=S.y,g=S.z,line=(.40+.035*sin(x*4.+.6)+.012*sin(x*13.))*mix(1.,.36,smoothstep(.2,-1.6,x));line=mix(line,.27,smoothstep(.9,1.35,x));float belly=smoothstep(line-.018,line+.022,g);
@@ -387,7 +389,11 @@ export function waterFor(s:{uniforms:Record<string,T.IUniform>;vertexShader:stri
  s.vertexShader=s.vertexShader.replace(SEA_VEIL_VERTEX,()=>'\nvVeilN=normal;\n#ifdef USE_INSTANCING\nvVeilN=mat3(instanceMatrix)*vVeilN;\n#endif\nvVeilN=mat3(modelMatrix)*vVeilN;'+seaVert('vVeilN','0.'/* flat faces, each with its own normal: room pulled them apart (cracks in the jelly's bell) */,[120,155],'1.')).replace('#include <common>',()=>'#include <common>\n'+SEA_VERT_HEAD);
  s.fragmentShader=s.fragmentShader.replace(flat,()=>'').replace('#include <common>',()=>'#include <common>\n'+SEA_LINKS).replace('#include <colorspace_fragment>',()=>`float seaA=1.;{${surfaceOver(.2)}
 vec3 col=gl_FragColor.rgb,n=normalize(vVeilN);float skin=1.,edge=mix(1.,smoothstep(.0,.35,dot(n,V)),min(dw,1.)*(1.-under));
-if(under>.5){vec3 c=col;${waterRound}gl_FragColor.rgb=c;}else{${throughSea(true)}${SEA_OUT}gl_FragColor.rgb=c;seaA=A;}
+if(under>.5){vec3 c=col;${waterRound}gl_FragColor.rgb=c;}else{${throughSea(true)}
+${''/* a turtle that comes up to breathe: its wet shell has the sky in it and, once the gold of day is gone, the colour of the hour (gold in the dark is olive); a line of froth where the sea cuts it */}
+float dry=1.-inw,f=1.-max(dot(n,V),0.),h=abs(VEIL_SEA-vVeilY)/max(sqrt(max(1.-n.y*n.y,0.)),.2),q=0.;c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(.86,.98,1.34),dry*(.25*smoothstep(.0,.5,uSf[12].x)+.5*smoothstep(.5,.75,uSf[12].x)));c=mix(c,mix(uSf[4],uSf[5],.4),dry*(.02+.2*f*f*f));
+c+=uSf[6]*uSf[10].g*pow(max(dot(reflect(-V,n),normalize(uSf[11]+vec3(0.,.35,0.))),0.),60.)*.5*dry;
+${SEA_OUT}${lineOf(.03,.5)}c=mix(c,uSf[7],q);gl_FragColor.rgb=c;seaA=max(A,q);}
 seaA*=vSeaK.z;if(seaA<.02)discard;}
 #include <colorspace_fragment>
 gl_FragColor=vec4(gl_FragColor.rgb*seaA,seaA);`);
@@ -426,7 +432,7 @@ ${paint===MANTA_PAINT?'if(part<1.5)col+=vec3(.045,.078,.105)*vCrT*pow(max(n.y,0.
 ${''/* wet skin over the line: the high sky in it (a back looks up: with the pale horizon it was a grey patch, and grey beside so much blue is seen as brown), the sun on it */}
 float dry=1.-inw,f=1.-max(k,0.),cool=min(abs(uSf[12].x-.5)*4.,1.);c=mix(c*mix(vec3(1.),vec3(.84,.98,1.16),dry*cool),mix(uSf[4],mix(uSf[5],uSf[3],f*f),.45),dry*(${many?'.04+.16':'.07+.6'}*f*f*f));${''/* the pink evening sky in a dark skin is seen as maroon beside so much blue */}c=mix(c,dot(c,vec3(.3,.55,.15))*vec3(.92,.98,1.22),.65*dry*(1.-cool));c+=mix(uSf[6],vec3(dot(uSf[6],vec3(.3,.55,.15))),(.5+.4*smoothstep(.5,.0,uSf[12].x))*smoothstep(.75,.5,uSf[12].x))*uSf[10].g*pow(max(dot(reflect(-V,n),normalize(uSf[11]+vec3(0.,.35,0.))),0.),80.)*(${gloss}*3.4)*dry*skin;
 ${SEA_OUT}cS=c;gl_FragColor.a=A;}c=cS;A=gl_FragColor.a;}
-${''/* froth where the surface cuts a back, a fin or the tip of a wing: as thick on a steep side as on a flat one; round a whale it is broken, and wider from afar (it was lost there: the whale lay on the water) */}{float s=sqrt(max(1.-n.y*n.y,0.)),h=abs(VEIL_SEA-vVeilY)/max(s,.2),q=0.;${many?'q=smoothstep(.09,0.,h+.03*sin(vVeilW.x*23.+vVeilW.z*19.+uVeilTime*3.))*smoothstep(45.,15.,l)*(1.-under)*.75;':'float w=.16+.007*l;if(h<w&&under<.5)q=smoothstep(0.,.6,1.-h/w+1.1*textureLod(uSeaFoam,vVeilW.xz*.55+vec2(.013,-.02)*uVeilTime,log2(max(l*.16,1.))).r-.88)*smoothstep(150.,80.,l)*(.7+.08*smoothstep(15.,45.,l))*smoothstep(.04,.28,s)/* not over a flat head that is just coming up */;'}c=mix(c,uSf[7],q);A=max(A,q);}
+${''/* froth where the surface cuts a back, a fin or the tip of a wing: as thick on a steep side as on a flat one; round a whale it is broken, and wider from afar (it was lost there: the whale lay on the water) */}{float s=sqrt(max(1.-n.y*n.y,0.)),h=abs(VEIL_SEA-vVeilY)/max(s,.2),q=0.;${many?lineOf(.09,.75):'float w=.16+.007*l;if(h<w&&under<.5)q=smoothstep(0.,.6,1.-h/w+1.1*textureLod(uSeaFoam,vVeilW.xz*.55+vec2(.013,-.02)*uVeilTime,log2(max(l*.16,1.))).r-.88)*smoothstep(150.,80.,l)*(.7+.08*smoothstep(15.,45.,l))*smoothstep(.04,.28,s)/* not over a flat head that is just coming up */;'}c=mix(c,uSf[7],q);A=max(A,q);}
 A*=vSeaK.z;if(A<.02)discard;gl_FragColor=vec4(c,A);}
 #include <colorspace_fragment>`;
 /** For lib/under/life/giants.ts: the same movement and marks in the under-water world's own light. */
