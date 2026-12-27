@@ -179,7 +179,7 @@ void main(){
  vec4 swell=vec4(0.);
  if(net){P.x+=e;
   float away=length(vec2(P.x-cameraPosition.x,uRun.z+P.z-cameraPosition.z)),fall=max(tuck,exp(-abs(e)/(1.2*H)));swellAt(P.x,uRun.z+P.z,D*H,H,L,dir,1.-smoothstep(25.,45.,away));
-  P.y=P.y*fall+swY-sink;N=normalize(mix(vec3(0.,1.,0.),N,fall)+vec3(-swX,0.,-swZ));float cap=1.-smoothstep(.15,1.,abs(swV));if(swK==0.)cap=0.;swell=vec4(cap,swD,swV,swK);}
+  P.y=P.y*fall+swY-sink;float dim=1.-.9*smoothstep(72.,140.,cameraPosition.x-P.x);/* the swells far out are thinner than a line of the picture: with their whole slope they were bright green dashes that came and went under the horizon. By metres out to sea only: a swell that becomes the wave is nearer than that */N=normalize(mix(vec3(0.,1.,0.),N,fall)+vec3(-swX,0.,-swZ)*dim);float cap=(1.-smoothstep(.15,1.,abs(swV)))*dim;if(swK==0.)cap=0.;swell=vec4(cap,swD,swV,swK);}
  float z=uRun.z+P.z,tip=q.w*H,w6=6.2831853/${WRAP}.;
  // the lip is alive: it swells, thins and tears along the crest (only near the tip, where nobody rides)
  float nose=(t*96.-59.)/10.;// the edge of the lip runs in long tongues and tears, deeper the farther it has fallen: its whole nose (rows 50 to 68; from the tunnel one sees row 62 to 66 as the edge) moves back, so it stays round and thick; never finer than three columns of the mesh (.1 H)

@@ -9,15 +9,15 @@ function line(net,x0,z,S,sea){const H=S.spec.H,b=[0,0],f=[0,0],D=W.dOfZ(z,S.wave
  const places={lens:x0,back:b[0]*H,front:f[0]*H,H,gap:sea.gap,...W.swellPlaces(z,S.waveTime,S.spec,sea)};let last=-1e9;
  for(const [a,kind] of net.rows){const x=netRow(a,kind,places);assert(x>=last-1e-6,`rows of the net fold: ${last.toFixed(2)} ${x.toFixed(2)}, lens ${x0.toFixed(1)}, H ${H.toFixed(1)}`);last=x;if(x>places.back)continue;L.push([x,W.swellAt(x,z,S.waveTime,S.spec,sea).y+b[1]*H*Math.exp((x-places.back)/(1.2*H))]);}
  let far=places.back;for(let k=0;k<=96;k+=k<28?8:k<40||k>90?2:1){const p=W.waveAt(D,k/96,S.waveTime,S.spec).pos;if(p.x>far||!k){far=p.x;L.push([p.x,p.y]);}}return L;}
-const most={sea:0,change:0,lens:0,you:0,speed:0};
+const most={sea:0,change:0,lens:0,you:0,nod:0,speed:0};
 for(const [level,tier,secs] of [[0,1,48],[0,0,24],[2,1,36],[3,1,30],[0,2,24]]){const net=seaNet(tier),sim=createRideSim({seed:5}),S=sim.state,afloat=createLensFloat(),now={},cam=createRideCamera((x,z,s)=>afloat.at(x,z,s,now)),C=cam.view,none={x:0,y:0,hold:false};if(level===3)sim.big(true);else if(level)S.level=level;
- let no=0,lag=0,clock=0,A=null,B=null,changes=0;const got={sea:[0],change:[0],lens:[0],you:[0],speed:[0]},note=(k,q,where)=>{if(q>got[k][0])got[k]=[q,where];};
+ let no=0,lag=0,clock=0,A=null,B=null,changes=0;const got={sea:[0],change:[0],lens:[0],you:[0],nod:[0],speed:[0]},note=(k,q,where)=>{if(q>got[k][0])got[k]=[q,where];};
  for(let n=0;n<secs*60;n++){const wave=S.waveNo;W.setWaveForm(S.spec.H,no,clock,lag);S.missed=0;sim.update(1/60,none);clock=S.time;const change=S.waveNo!==wave;if(change)changes++;if(S.sea.no!==no){no=S.sea.no;lag=1;W.setWaveForm(S.spec.H,no,clock,1);}else lag=Math.max(0,lag-1/360);
   Object.assign(now,S.sea,{lag,run:((S.seaX%96)+96)%96,clock:S.time});if(onOpenSea(S))floatOn(S,S,now);afloat.step(S,1/60);cam.update(S,1/60,390/760,false);
   const F=380/Math.tan(C.fov*Math.PI/360),L=line(net,C.x,C.z,S,now),run=S.seaX,h=[],seen=[];let top=-9;for(let d=12;d<=80;d+=2){const y=at(L,C.x-d),a=y===null?null:(y-C.y)/d*F;h.push(a);seen.push(a!==null&&a>=top-.5);if(a!==null)top=Math.max(top,a);}
-  const G={h,seen,change,lens:C.y,you:S.pos.y,t:S.time,speed:[0,1,2].map(k=>[run-k*S.sea.gap,k+no])};
+  const G={h,seen,change,lens:C.y,you:S.pos.y,nod:Math.atan2(-S.normal.x,S.normal.y)*180/Math.PI,off:onOpenSea(S),t:S.time,speed:[0,1,2].map(k=>[run-k*S.sea.gap,k+no])};
   if(A&&B&&S.phase==='sit'&&n>60){const c=change||B.change,place=`t ${S.time.toFixed(2)} x ${S.x.toFixed(1)}`;for(let i=0;i<h.length;i++)if(A.h[i]!==null&&B.h[i]!==null&&h[i]!==null&&(!c||seen[i]&&B.seen[i]))note(c?'change':'sea',Math.abs(A.h[i]-2*B.h[i]+h[i]),place+` at ${12+2*i} m`);
-   note('lens',Math.abs(A.lens-2*B.lens+C.y)*100,place);note('you',Math.abs(A.you-2*B.you+S.pos.y)*100,place);
+   note('lens',Math.abs(A.lens-2*B.lens+C.y)*100,place);note('you',Math.abs(A.you-2*B.you+S.pos.y)*100,place);if(A.off||B.off||G.off)note('nod',Math.abs(A.nod-2*B.nod+G.nod),place);
    for(const [x,k] of G.speed){const b=B.speed.find(q=>q[1]===k),a=A.speed.find(q=>q[1]===k);if(a&&b&&Math.abs(x-run-S.x)<60/* further out a change of speed cannot be seen */)note('speed',Math.abs(a[0]-2*b[0]+x)*60,place+' swell '+k);}}
   A=B;B=G;}
  assert(changes>=2,'no whole sets: '+changes);if(v)console.log('  level',level,'tier',tier,'waves',changes,JSON.stringify(got,(k,q)=>typeof q==='number'?+q.toFixed(2):q));for(const k in most){most[k]=Math.max(most[k],got[k][0]);}
@@ -26,8 +26,9 @@ for(const [level,tier,secs] of [[0,1,48],[0,0,24],[2,1,36],[3,1,30],[0,2,24]]){c
  assert(got.change[0]<1.3,'the sea steps by '+got.change[0].toFixed(2)+' points as the next wave takes its turn'+where('change'));// 6 before
  assert(got.lens[0]<1,'the lens steps by '+got.lens[0].toFixed(2)+' cm'+where('lens'));// 4.5 before
  assert(got.you[0]<.9,'you step by '+got.you[0].toFixed(2)+' cm'+where('you'));// 3 to 8 before
+ assert(got.nod[0]<.5,'your board nods by '+got.nod[0].toFixed(2)+' degrees'+where('nod'));// 1.8 to 2.6 before, where the wave lets go of it
  assert(got.speed[0]<.5,'a coming sea changes its speed by '+got.speed[0].toFixed(2)+' m/s in one picture'+where('speed'));}// 5 before
-say('waiting, the sea keeps to an even way: most points off it',most.sea.toFixed(2),'as the next wave takes its turn',most.change.toFixed(2),'lens cm',most.lens.toFixed(2),'you cm',most.you.toFixed(2),'speed m/s',most.speed.toFixed(2));
+say('waiting, the sea keeps to an even way: most points off it',most.sea.toFixed(2),'as the next wave takes its turn',most.change.toFixed(2),'lens cm',most.lens.toFixed(2),'you cm',most.you.toFixed(2),'your board, degrees',most.nod.toFixed(2),'speed m/s',most.speed.toFixed(2));
 // The shader lays the rows by the very rule tested above, and at a change of wave the pattern of the water stays where it is and then glides (it moved by 13 m in one picture).
 {const src=fs.readFileSync(path.join(__dirname,'../lib/surf/surfWave.ts'),'utf8'),vert=src.slice(src.indexOf('const VERT'),src.indexOf('const FRAG')),numbers={'${T3(NET.reach)}':NET.reach,'${ROW.TO}.':ROW.TO,'${ROW.SWELL}.':ROW.SWELL,'${ROW.FAR}.':ROW.FAR,'${T3(NET.swells + .55)}':NET.swells+.55};
  const js=t=>{for(const [k,n] of Object.entries(numbers))t=t.split(k).join(String(n));return t.replace(/\/\*.*?\*\//g,'').replace(/\/\/.*$/gm,'').replace(/\bfloat (?=\w+\()/g,'function ').replace(/\(float (\w+), float (\w+), float (\w+)\)/g,'($1,$2,$3)').replace(/\(float (\w+), float (\w+)\)/g,'($1,$2)').replace(/\(float (\w+)\)/g,'($1)').replace(/\bfloat /g,'let ').replace(/(\d)\.(?!\d)/g,'$1').replace('int(mod(k - 1.0, 8.0) + 0.5)','(k - 1) % 8');};
