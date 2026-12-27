@@ -104,7 +104,7 @@ ok('wiring: every former ?prebuilt=1 check uses the resolver / the path; the out
  assert.match(pi,/phase='failed';why=reason;setPrebuiltPath\('device'\);recordPrebuiltFailure\(reason\);try\{countStability\('pb_fallback'\);\}catch\{\}/);
  assert.match(pi,/why='slow';setPrebuiltPath\('device'\);try\{countStability\('pb_choose_device'\);\}catch\{\}/);
  assert.match(pi,/phase='ready';setPrebuiltPath\('packs'\);/);assert.match(pi,/countStability\('pb_ok'\)/);
- const ids=src('lib/analytics/countIds.ts');for(const e of ['pb_ok','pb_fallback','pb_choose_device'])assert.match(ids,new RegExp(`\\['${e}',`));
+ const list=/STABILITY_IDS:readonly string\[\]='([^']+)'\.split\(' '\)/.exec(src('lib/analytics/countIds.ts'))[1].split(' '),names=src('lib/analytics/countNames.ts');for(const e of ['pb_ok','pb_fallback','pb_choose_device']){assert.ok(list.includes(e),e+' is counted');assert.match(names,new RegExp(`\\['${e}',`),e+' has a name (since Dec 2026 in a file that only the admin loads)');}
  const ps=src('lib/playSession.ts');assert.match(ps,/export function clearLoading\(.*clearPbLoading\(l\)/,'cleared with the load flag');assert.match(ps,/export function markStable[^\n]*clearLoading\(l\)/,'stable');assert.match(ps,/export function markSteppingUp[^\n]*clearLoading\(l\)/,'step-up');assert.match(ps,/function hideLoad\(\)\{[^\n]*PB_LOADING_KEY/,'hidden / pagehide: taken down (and back when shown: crashmark-fix)');
  const snap=src('lib/saves/snapshot.ts');assert.match(snap,/'fi2-pb-fail-v1','fi2-pb-loading-v1'/);
  assert.match(src('components/Town.tsx'),/const pbLine=\(prebuiltOn\(\)\|\|prebuiltState\(\)==='failed'\)&&\(!isProductionHost\(window\.location\.hostname\)\|\|/);
