@@ -51,8 +51,8 @@ export function createConductor(d:ConductorDeps={}){
   /** The title is at rest (true), or the player tapped Play (false; it stays so for this island): from the tap to the card's wait the main thread belongs to the loading. `upTo`: the title still prepares
    *  the island; only jobs up to this rank take turns between its own steps (0 = what the first picture shows: the sea; under the card its pictures stand in the driver's queue in front of everything else). */
   title(free:boolean,upTo=Infinity){if(!free)tapped=true;most=upTo;idle=free&&!tapped;if(idle)arm();else if(control<0&&timer!==null){clearT(timer);timer=null;}},
-  /** The loading card waits and nothing is drawn: one long turn per waiting picture. */
-  card(){card=clock();const a=!given&&!hidden()&&pick();if(a)give(a,CARD_MS);},
+  /** The loading card waits: one long turn per waiting picture. `upTo`: the island is being drawn behind it already: only jobs up to this rank (0 = what the first picture shows). */
+  card(upTo?:number){card=clock();const a=!given&&!hidden()&&pick(upTo);if(a)give(a,CARD_MS);},
   /** `game:interactive`. */
   control(){if(control<0)control=clock();if(asks.length)arm();},
   /** At the end of each drawn island picture. `stands`: the view did not move in it. */

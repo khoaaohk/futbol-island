@@ -181,16 +181,18 @@ export function seaAhead(renderer:T.WebGLRenderer){if(early?.of===renderer)retur
 export function seaDrop(){const e=early;early=null;void e?.job.then(({p,q,all})=>{all.catch(()=>{/* its renderer is gone */});p.dispose();q.dispose();},()=>{/* never made */});}
 /** The pictures, made once, softly, on the title or after the island stands: the surf's ripples and reef (surfPaint.ts), the open sea and the froth (seaSurfPaint.ts; the froth takes the place of the castle's tile in every shore program). */
 export function paintSeaSurf(renderer:T.WebGLRenderer,shore?:Pick<CrestSource,'field'|'tiles'>&{group:T.Group;/** the field's own numbers */cells?:Uint16Array}):()=>void{
+ /* what is still being made: this chain itself, the floor and the shore waves (each a chain of turns: it ends with the turn that asks for no other) */let making=1;
+ const part=()=>{let asks=0;making++;return(go:(ms:number)=>void)=>{asks++;seaTurn(ms=>{try{go(ms);}finally{if(!--asks)making--;}});};};
  let gone=false,crest:ReturnType<typeof createSeaCrest>|null=null,swell:ReturnType<typeof createSeaSwell>|null=null,floor:(()=>void)|null=null;const made:{dispose():void}[]=[],U=SEA_SURF_UNIFORMS;
  // the field's array comes from the caller: on a fast start its texture is uploaded, and its source let go, before anything here could read it (Dec 24: no floor was painted, and the raw noise at the map's rim ran out to sea as stripes)
  let map:T.Texture|null=null,cells=shore?.cells??null;if(shore)void Promise.resolve().then(()=>{map=WATER_UNIFORMS.uIsleTex.value as T.Texture;});
- if(early&&early.of!==renderer)seaDrop();const calm=conductor.on,mine=early?early.job:paints(renderer,calm);early=null;
- void mine.then(async({p,q,first,all})=>{made.push(p,q);if(gone){p.dispose();q.dispose();return;}await first;if(gone)return;U.uSfSea.value=q.swell;FROTH.value=q.foam;
-  if(shore&&map&&cells){const m=await import('./seaFloorPaint');if(gone)return;floor=m.paintSeaFloor(shore.field,map,cells,calm?seaTurn:undefined);cells=null;}
-  if(shore){crest=createSeaCrest({field:shore.field,tiles:shore.tiles,water:WATER_UNIFORMS,sea:ISLAND_SEA_UNIFORMS,surf:SEA_SURF_UNIFORMS,foam:FROTH},{turn:calm?seaTurn:undefined});shore.group.add(crest.mesh);}
+ if(early&&early.of!==renderer)seaDrop();const calm=conductor.on,mine=early?early.job:paints(renderer,calm);early=null;SEA_SURF.busy=()=>!gone&&making>0;
+ void mine.then(async({p,q,first,all})=>{all.catch(()=>{/* `first` failed: told below */});made.push(p,q);if(gone){p.dispose();q.dispose();return;}await first;if(gone)return;U.uSfSea.value=q.swell;FROTH.value=q.foam;
+  if(shore&&map&&cells){const m=await import('./seaFloorPaint');if(gone)return;floor=m.paintSeaFloor(shore.field,map,cells,calm?part():undefined);cells=null;}
+  if(shore){crest=createSeaCrest({field:shore.field,tiles:shore.tiles,water:WATER_UNIFORMS,sea:ISLAND_SEA_UNIFORMS,surf:SEA_SURF_UNIFORMS,foam:FROTH},{turn:calm?part():undefined});shore.group.add(crest.mesh);}
   await all;if(gone)return;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;
   if(shore&&typeof location!=='undefined'&&!/[?&]sea_wave=0(&|$)/.test(location.search)){let top:T.Object3D=shore.group;while(top.parent)top=top.parent;const ocean=top.getObjectByName('surrounding-ocean') as T.Mesh|undefined;if(ocean){const pixels=await q.read();if(calm)await wait();if(gone)return;
-   swell=createSeaSwell({ocean,water:WATER_UNIFORMS,surf:U,coords:swellVert(),distance:shore.field.distance,pixels,phone:matchMedia('(pointer:coarse)').matches});shore.group.add(swell.mesh);SEA_SURF.lift=swell.lift;}}shore=undefined;/* done with the shore's tiles and numbers: the clean-up below would keep them for the whole visit */}).catch(()=>{/* the flat texels stay: a sea without ripples */});
+   swell=createSeaSwell({ocean,water:WATER_UNIFORMS,surf:U,coords:swellVert(),distance:shore.field.distance,pixels,phone:matchMedia('(pointer:coarse)').matches});shore.group.add(swell.mesh);SEA_SURF.lift=swell.lift;}}shore=undefined;/* done with the shore's tiles and numbers: the clean-up below would keep them for the whole visit */}).catch(()=>{/* the flat texels stay: a sea without ripples */}).then(()=>{making--;});
  return()=>{gone=true;floor?.();crest?.dispose();swell?.dispose();SEA_SURF.lift=undefined;U.uSfRip.value=half;U.uSfBed.value=bare;U.uSfSea.value=calmTile;FROTH.value=half;for(const m of made)m.dispose();};
 }
 /** The sky dome (comicSky.ts): its gradient begins where the sea ends (the far plane, lower the higher the eye), not at the true horizon: a flat pale band stood between them. The sun and the clouds stay. */
