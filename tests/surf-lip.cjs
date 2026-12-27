@@ -9,6 +9,12 @@ const U = surfUniforms(), belly = createBelly(duckUniforms(U));
 // Run the vertex shader's landing offset with the same blended tables the meshes use.
 const offset = new Function('b', 'g', 'drop', 'vec2', LANDING_GLSL.slice(LANDING_GLSL.indexOf('{')).replace('float early', 'const early'));
 const vec2 = (x, y) => [x, y], mix = (a, b, f) => a + (b - a) * f;
+const drops = require('node:fs').readFileSync(require.resolve('../lib/surf/rideSurfer.ts'), 'utf8');
+const drip = new Function('d', 'vec2', 'smoothstep', drops.match(/vec2 dripEdge\(float d\)(\{[^}]*\})/)[1].replace('float rise', 'const rise'));
+const smoothstep = (a, b, v) => {
+  const f = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return f * f * (3 - 2 * f);
+};
 assert(SPRAY_VERT.includes('lipLanding(b,g,ROW(uWaveArc,k).z)'));
 assert(belly.mesh.material.vertexShader.includes('lipLanding(b,g,q.z)'));
 for (const hollow of HOLLOWS) {
@@ -31,9 +37,17 @@ for (const hollow of HOLLOWS) {
     assert(p.x >= last.x && p.y <= last.y, 'the throw never doubles back');
     last = p;
   }
+  let error = 0;
+  // Before wind and local tears, the curtain of rain should leave the visible lip.
+  for (let step = 0; step <= 180; step++) {
+    const d = (step - 10) / 100, b = d <= .5 ? 1 + (.6 + d) / 1.1 : 2 + (d - .5) / 1.2;
+    const p = point(60, b), [x, y] = drip(d, vec2, smoothstep);
+    error = Math.max(error, Math.hypot(p.x - x, p.y - y));
+  }
+  assert(error < .05, 'rain source misses the lip by ' + error.toFixed(3) + ' H');
   const line = rows.map(k => point(k)), crossings = line.slice(1).filter(({ y }, i) => (y < 0) !== (line[i].y < 0));
   const reach = Math.max(...line.map(p => p.x));
-  console.log('hollow', hollow, 'furthest reach', reach.toFixed(3), 'H, tip height', point(60).y.toFixed(3), 'H');
+  console.log('hollow', hollow, 'furthest reach', reach.toFixed(3), 'H, tip height', point(60).y.toFixed(3), 'H, max rain error', error.toFixed(3), 'H');
   assert(reach < 1.85, 'the back of the lip runs through the foam ridge');
   assert.equal(crossings.length, 2, 'one entry and one exit through sea level');
   assert(crossings.every(p => Math.abs(p.x - 1.66) < .22), 'the falling water meets the white ridge');

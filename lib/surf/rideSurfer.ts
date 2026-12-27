@@ -47,19 +47,24 @@ export function boardPicture(...boards:BoardColours[]){const k=document.createEl
 const DROPS=260,CAVE=520,mix=(a:number,b:number,k:number)=>a+(b-a)*k,ease=(v:number)=>{v=clamp(v,0,1);return v*v*(3-2*v);};
 /** Water in the air: one instanced quad per drop, drawn out along its flight and lit from above, or (soft = 1) a puff of fine mist. One draw. */
 const DROP_VERT=`attribute vec3 at,way;attribute vec3 look;varying vec2 q;varying vec2 k;varying float n,long_,at0,clear_;uniform vec4 cave,run;uniform vec3 me;
-// The tunnel's own drops (look.z = 2): cave = how much, wave height, the surfer's z and D; run = time, metres gone by, direction.
+// The tunnel's own drops (look.z = 2): cave = how much, wave height, the surfer's z and D; run = time, metres gone by, direction, speed past the lens.
+// Row 60 at the wall, the throw and the landing. Approximate both ride profiles here so these tiny drops need no wave textures.
+vec2 dripEdge(float d){
+ float rise=smoothstep(-.6,.5,d),fall=smoothstep(.5,1.7,d);
+ return vec2(.26+.37*rise+fall*(1.38-.27*fall),.81+.19*rise-fall*(.91+.19*fall));
+}
 void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;
  if(roof){float H=cave.y,kind=way.x,g=5.5,span=H*3.6,T0=sqrt(2.*.85*H/g)*mix(.95,1.25,way.y),c=run.x/T0+way.z*7.,turn=floor(c),p=fract(c),r=fract(at.x+turn*.618),r2=fract(at.y+turn*.7549);
-  float dz=mod(at.z*span-run.y+turn*.37*span,span)-span*.42,D=cave.w+dz/H,d=clamp(-D,0.,2.),t=p*T0;vec2 tip=vec2(.55+.5*d,1.03-.1*d-.36*max(0.,d-.55))*H;float z=cave.z+run.z*dz,s=(.006+.008*pow(way.y,5.))*sqrt(H/2.8),y,x,life=smoothstep(0.,.08,p);
+  float dz=mod(at.z*span-run.y+turn*.37*span,span)-span*.42,D=cave.w+dz/H,t=p*T0;vec2 tip=dripEdge(-D)*H;float z=cave.z+run.z*dz,s=(.006+.008*pow(way.y,5.))*sqrt(H/2.8),y,x,life=smoothstep(0.,.08,p);
   if(kind<.5){// the torn curtain at the lip: strings, then beads
-   x=tip.x+(r-.5)*.09*H+.25*t;y=tip.y-.03*H-.5*g*t*t-.3*t;w=vec3(.25,-g*t-1.6,-.6*run.z);s*=1.25;life*=step(-1.75,D)*smoothstep(.12,-.15,D)*(.35+.65*smoothstep(-1.7,-.6,D));}
-  else if(kind<1.5){float u=mix(.12,.9,r);x=mix(.06*H,tip.x*.92,u);y=(.60+.24*(1.-pow(abs(2.*u-1.),2.)))*H-.5*g*t*t;w=vec3(0.,-g*t-.4,-1.2*run.z);life*=smoothstep(-.1,-.5,D)*step(r2,.86);}
+   x=tip.x+(r-.5)*.09*H+.25*t;y=tip.y-.03*H-.5*g*t*t-.3*t;w=vec3(.25,-g*t-.3,-run.w*run.z);s*=1.25;life*=step(-1.75,D)*smoothstep(.12,-.15,D)*(.35+.65*smoothstep(-1.7,-.6,D));}
+  else if(kind<1.5){float u=mix(.12,.9,r);x=mix(.06*H,tip.x*.92,u);y=(.60+.24*(1.-pow(abs(2.*u-1.),2.)))*H-.5*g*t*t;w=vec3(0.,-g*t,-run.w*run.z);life*=smoothstep(-.1,-.5,D)*step(r2,.86);}
   else if(kind<2.5){// where they land: a tiny crown
-   float u=fract(c*2.2),v=u*.32;x=mix(.3*H,tip.x*.9,r)+(way.y-.5)*1.6*v;y=.03+1.5*v-4.6*v*v;w=vec3((way.y-.5)*2.,1.5-9.2*v,-.5*run.z);s*=.7;life=smoothstep(-.1,-.5,D)*(1.-u);}
+   float u=fract(c*2.2),v=u*.32;x=mix(.3*H,tip.x*.9,r)+(way.y-.5)*1.6*v;y=.03+1.5*v-4.6*v*v;w=vec3((way.y-.5)*2.,1.5-9.2*v,-run.w*run.z);s*=.7;life=smoothstep(-.1,-.5,D)*(1.-u);}
   else{x=mix(.25*H,tip.x*.8,r);y=mix(.25,.72,r2)*H+.1*t;w=vec3(0.);s=.42*H*(.35+.4*way.y);life=sin(3.14159*p)*smoothstep(.1,-.5,D)*.55*(.4+.6*smoothstep(-1.8,-.5,D));}
   a=vec3(x,y,z);if(kind<2.5&&y<0.)life=0.;L=vec3(s*step(.01,life)*step(.02,cave.x),look.y,life*cave.x);if(distance(a,cameraPosition)<.4)L.x=0.;}
- vec4 p=viewMatrix*vec4(a,1.);/* the tunnel's breath hangs behind you, never over you */clear_=L.y>.95?smoothstep(.4,2.2,-p.z+(viewMatrix*vec4(me,1.)).z):1.;bool sheet=abs(L.y-.5)<.1;vec3 v=(viewMatrix*vec4(w,0.)).xyz;float soft=L.y,s=L.x*smoothstep(mix(roof?.9:2.,.35,soft),mix(roof?2.4:5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
- float draw=mix(1.+min(l*.26,roof?1.1:2.6),1.,soft);s=min(s,(sheet?.13:mix(roof?.0026:.006,.6,soft))*-p.z);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw)*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
+ vec4 p=viewMatrix*vec4(a,1.);/* the tunnel's breath hangs behind you, never over you */clear_=L.y>.95?smoothstep(.4,2.2,-p.z+(viewMatrix*vec4(me,1.)).z):1.;bool sheet=abs(L.y-.5)<.1;vec3 v=(viewMatrix*vec4(w,0.)).xyz;if(roof)v.xy+=p.xy*v.z/max(-p.z,.6);float soft=L.y,s=L.x*smoothstep(mix(roof?.9:2.,.35,soft),mix(roof?2.4:5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
+ s=min(s,(sheet?.13:mix(roof?.0022:.006,.6,soft))*-p.z);float draw=mix(1.+(roof?min(l*.010/max(s,.0005),6.):min(l*.26,2.6)),1.,soft);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw+(roof?1.-draw:0.))*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
  long_=draw;at0=float(gl_InstanceID%13);q=position.xy;k=vec2(soft,L.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
 const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_,at0,clear_;uniform vec3 foam,shade,sun;uniform sampler2D tex;
 void main(){
@@ -179,7 +184,7 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
    /* the white water is carried along with you */const gx=s.phase==='fall'&&fellX<1e8?s.pos.x-fellX:0,gz=s.phase==='fall'&&fellX<1e8?s.pos.z-fellZ:0;fellX=s.phase==='fall'?s.pos.x:1e9;fellZ=s.pos.z;
    for(let i=0;i<DROPS;i++){const o=i*3;if(dl[i]>0&&(gx||gz)){const c=dk[o+1]===.5?1:.75;dp[o]+=gx*c;dp[o+2]+=gz*c;}if(dl[i]<=0){dk[o]=0;continue;}dl[i]-=dt;const soft=dk[o+1]>.4,slow=soft?1-dt*1.1:1-dt*.25;dv[o]*=slow;dv[o+2]*=slow;dv[o+1]-=(dk[o+1]===.5?3.4:soft?.9:8.6)*dt;dp[o]+=dv[o]*dt;dp[o+1]+=dv[o+1]*dt;dp[o+2]+=dv[o+2]*dt;const left=Math.max(0,dl[i]/dt0[i]);dk[o+2]=left;dk[o]=dl[i]<=0?0:dk[o+1]===.5?ds[i]*(1-Math.pow(1-Math.min(1,(1-left)*2.2),2))*(.85+.4*(1-left)):soft?ds[i]*(1.9-.9*left):ds[i];}
    // the tunnel drips: only its uniforms move
-   {const U=drops.material.uniforms;(U.me.value as T.Vector3).set(s.pos.x,s.pos.y,s.pos.z);const c=U.cave.value as T.Vector4,g=U.run.value as T.Vector4,want=clamp(s.tube*1.2,0,1)*(s.phase==='ride'||s.phase==='popup'?1:0),span=s.spec.H*3.6;c.x+=(want-c.x)*(1-Math.exp(-dt*3));c.y=s.spec.H;c.z=s.pos.z;c.w=s.D;g.x=(g.x+dt)%900;g.y=(g.y+dt*s.v*.8)%span;g.z=dir;dg.instanceCount=c.x<.02?DROPS:DROPS+Math.round(CAVE*(reduced?.3:lite?.5:1));
+   {const U=drops.material.uniforms;(U.me.value as T.Vector3).set(s.pos.x,s.pos.y,s.pos.z);const c=U.cave.value as T.Vector4,g=U.run.value as T.Vector4,want=clamp(s.tube*1.2,0,1)*(s.phase==='ride'||s.phase==='popup'?1:0),span=s.spec.H*3.6;c.x+=(want-c.x)*(1-Math.exp(-dt*3));c.y=s.spec.H;c.z=s.pos.z;c.w=s.D;g.x=(g.x+dt)%900;g.y=(g.y+dt*s.v*.8)%span;g.z=dir;g.w=s.v*.8;dg.instanceCount=c.x<.02?DROPS:DROPS+Math.round(CAVE*(reduced?.3:lite?.5:1));
     if(c.x>.8&&!reduced&&(gust-=dt)<0){gust=2.6+rnd()*3;breathOut(s);}}
    {let live=(drops.material.uniforms.cave.value as T.Vector4).x>.02;for(let i=0;i<DROPS&&!live;i++)live=dl[i]>0;drops.visible=live;}/* nothing in the air: no draw */
    if(primed){for(const a of [aAt,aWay,aLook]){a.clearUpdateRanges();a.addUpdateRange(0,DROPS*3);}}primed=true;
