@@ -1,6 +1,6 @@
 /** Two that live on the floor and have a trick, one program: the hermit crab whose house is half an old football, and the mantis shrimp with the fastest punch of the sea.
  *  Football idea, hermit crab: shield the ball; everything of you between it and the others, and out again as soon as they are gone. Mantis shrimp: the shot without a run-up; look, look, hit. */
-import {ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,once,round,spread,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {apart,ball,both,build,clamp,col,ease,hash,herd,leaf,lifeMaterial,loft,once,round,spread,wrap,type Life,type LifeOptions,type Patch,type V3} from './kit';
 import {TOSS} from './toss';
 import {edge,flip,FOOTBALL,limb} from './parts';
 const v3=(...l:number[][])=>l as V3[];
@@ -101,7 +101,7 @@ export function createHermitCrab(o:LifeOptions&{range?:number}):Life{
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const c of all)c.hide=1.6+hash(c.s)*1.2;},update(t,dt,p){
   for(let i=0;i<all.length;i++){const c=all[i],dx=p.x-c.x,dy=p.y-c.y-.2,dz=p.z-c.z,d=Math.sqrt(dx*dx+dy*dy+dz*dz);const hit=h.hit[i];if(d<1.5&&c.was>=1.5)c.hide=2.2;if(h.news[i]){/* bang, the door is shut; a ball: only for a moment, then the big claw pushes it (toss.ts) */const pass=h.news[i]===2;h.news[i]=0;c.hide=pass?TOSS['hermit-crab'].hold!-.36:2.6;c.ball=pass?0:9;}c.ball+=dt;c.was=d;c.hide-=dt;const inn=c.hide>0?1:0;c.in_+=(inn-c.in_)*(1-Math.exp(-dt*(inn?9+16*hit:c.ball<2?9:1.7)));
    // out again: it lifts its big claw
-   if(c.hide<=0&&c.hide>-dt*1.5&&dt>0)c.wave=1;c.wave=Math.max(0,c.wave-dt/2.6);walk(c,K,o,at,t,dt,floor,c.in_>.15||c.wave>.1);const w=c.wave>0?Math.sin(c.wave*3.14159)*(.7+.3*Math.sin(t*9)):0;c.look+=(clamp(wrap(Math.atan2(dx,dz)-c.yaw),-1,1)*(1-ease(3,6,d))-c.look)*(1-Math.exp(-dt*3));
+   if(c.hide<=0&&c.hide>-dt*1.5&&dt>0)c.wave=1;c.wave=Math.max(0,c.wave-dt/2.6);walk(c,K,o,at,t,dt,floor,c.in_>.15||c.wave>.1);for(let k=0;k<i;k++)apart(c,all[k],.95*size,dt*.2);const w=c.wave>0?Math.sin(c.wave*3.14159)*(.7+.3*Math.sin(t*9)):0;c.look+=(clamp(wrap(Math.atan2(dx,dz)-c.yaw),-1,1)*(1-ease(3,6,d))-c.look)*(1-Math.exp(-dt*3));
    P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=0;P[4]=c.yaw;P[5]=0;P[6]=size*(1-.13*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=Math.min(1,c.v/K.speed);h.iA[j+2]=c.in_;h.iA[j+3]=hash(c.s);h.iB[j]=w*.9;h.iB[j+1]=0;h.iB[j+2]=0;h.iB[j+3]=c.look;}
   h.show();}};}
 /** The mantis shrimp: about its hole; looks at you with one eye and then the other, rears up and punches, twice, too fast to see: a flash and a ring of bubbles. */

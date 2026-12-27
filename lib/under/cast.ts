@@ -8,7 +8,7 @@ import {ahead,hash,type Built,type Life,type LifeOptions,type Tier,type V3} from
 import {createTurtle,turtleModel} from './life/turtle';
 import {createDolphins,dolphinModel} from './life/dolphin';
 import {createOctopus,octopusModel} from './life/octopus';
-import {createJellies,jellyModel,type JellySpot} from './life/jelly';
+import {createJellies,jellyModel,roomy,type JellySpot} from './life/jelly';
 import {createEagleRays,createStingray,eagleRayModel,stingrayModel} from './life/rays';
 import {createSeahorses,seahorseModel} from './life/seahorse';
 import {createEels,eelModel} from './life/eel';
@@ -69,7 +69,7 @@ export function createCast(o:CastHost){
    lastAt=at;const rocks=lastRocks=[] as number[],clear=OFF[e.kind];hard(e,at,rocks);return third!.CREATE[e.kind]({...base,at,rocks,off,...(clear?{clear}:{}),...(e.big||SIZE[e.kind]?{scale:(e.big??1)*(SIZE[e.kind]??1)}:{})});}
   if(goal)at=goal;lastAt=at;switch(e.kind){
    case'turtle':return createTurtle({...base,at,...scale(1.2)});case'dolphin':return createDolphins({...base,at});case'octopus':return createOctopus({...base,at,range:e.range??3.4,...scale(1.5)});
-   case'jelly':{const n=Math.max(2,Math.round((e.n??6)*[1,.8,.5][tier])),w=e.wide??9,spots=Array.from({length:n},(_,i):JellySpot=>{const s=base.seed+i*3,X=x+(hash(s)-.5)*w,Z=z+(hash(s+1)-.5)*w;return [X,Math.min(-1.6,o.floor(X,Z)+(e.up??5)*.55+hash(s+2)*(e.tall??4)),Z,(.55+.75*hash(s+7))*(e.big??1),(Math.floor(hash(s+11)*3.99)) as 0|1|2|3];});o.shine(e.id,spots.map(q=>[q[0],q[1],q[2],JELLY_SHINE[q[4]].clone().multiplyScalar(.62)]));return createJellies({U,tier,spots,fine:3});}
+   case'jelly':{const n=Math.max(2,Math.round((e.n??6)*[1,.8,.5][tier])),w=e.wide??9,spots=Array.from({length:n},(_,i):JellySpot=>{const s=base.seed+i*3,X=x+(hash(s)-.5)*w,Z=z+(hash(s+1)-.5)*w;return [X,Math.min(-1.6,o.floor(X,Z)+(e.up??5)*.55+hash(s+2)*(e.tall??4)),Z,(.55+.75*hash(s+7))*(e.big??1),(Math.floor(hash(s+11)*3.99)) as 0|1|2|3];});roomy(spots);o.shine(e.id,spots.map(q=>[q[0],q[1],q[2],JELLY_SHINE[q[4]].clone().multiplyScalar(.62)]));return createJellies({U,tier,spots,fine:3});}
    case'eagle':return createEagleRays({...base,at});case'stingray':return createStingray({...base,at,range:e.range??6,sand:SAND});case'seahorse':return createSeahorses({...base,at});case'eel':return createEels({...base,at,sand:SAND});case'moray':return createMoray({...base,at,yaw:e.yaw??0,den:e.den});case'crab':return createCrabs({...base,at,range:e.range??2.4});
    default:return createSchool({...base,at,kind:e.kind as keyof typeof FISH,scale:FISH[e.kind as keyof typeof FISH].scale,...(e.kind==='clown'?{range:.25}:{}),...(e.n||tier?{}:{n:FISH[e.kind as keyof typeof FISH].n})});}};
  /** Stone is only in the way of those who swim low enough for it. */

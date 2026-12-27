@@ -1,6 +1,6 @@
 /** Red rock crabs: they run sideways in short bursts on eight jointed legs, pick at the sand with one claw after the other, and stand tall with both claws up when you come close.
  *  Football idea: the defender's sidestep: hips low, never crossing your feet, eyes on the ball. */
-import {ball,build,clamp,col,ease,hash,herd,lifeMaterial,loft,mirror,spread,through,round,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
+import {abreast,ball,build,clamp,col,ease,hash,herd,lifeMaterial,loft,mirror,spread,through,round,wrap,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
 const SHELL=[[.088,.030,.006,.006,1,.080],[.082,.085,.022,.024,.9,.080],[.055,.122,.042,.040,.92,.078],[.005,.136,.056,.046,.95,.076],[-.045,.116,.050,.040,1,.074],[-.080,.076,.030,.026,1,.072],[-.096,.004,.003,.003,1,.070]] as const;
 /** A jointed limb: points with a half width at each; a = metres along, b = share along, flex = which limb. */
 function limb(part:number,pts:V3[],r:number[],nu:number,nv:number,id:number,flat=.75,far=true):Patch{const n=pts.length-1,R=r.map(v=>[v]),L=pts.slice(1).reduce((s,p,i)=>s+Math.hypot(...p.map((v,k)=>v-pts[i][k])),0);
@@ -43,7 +43,7 @@ export function createCrabs(o:LifeOptions&{range?:number}):Life{
      if(c.wait<=0&&l<=.12||scared&&c.go<.1&&c.wait<.6){const a=scared?Math.atan2(dx,dz)+(hash(t+i)-.5)*1.5:hash(t*1.3+i)*6.28,r=scared?1.3:R*Math.sqrt(hash(t*2.7+i));c.tx=scared?clamp(c.x+Math.sin(a)*r,at[0]-R*1.6,at[0]+R*1.6):at[0]+Math.sin(a)*r;c.tz=scared?clamp(c.z+Math.cos(a)*r,at[2]-R*1.6,at[2]+R*1.6):at[2]+Math.cos(a)*r;c.wait=scared?0:.01;}
      else if(l<=.12&&c.wait<-.02)c.wait=1.5+hash(t*.7+i)*4;}
     c.go+=(want-c.go)*(1-Math.exp(-dt*7));if(l>.12&&c.go>.03){const v=c.go*c.dir*dt;c.x+=Math.cos(c.yaw)*v;c.z-=Math.sin(c.yaw)*v;if(l<.2)c.wait=1.5+hash(t*.7+i)*4;if(l<.2){c.tx=c.x;c.tz=c.z;}}
-    c.q=(c.q+dt*c.go*17)%6283.18530718;c.up+=(Math.max(1.15*hit,d<3?1-ease(2,3,d)*.6:0)-c.up)*(1-Math.exp(-dt*(4+16*hit)));c.pinch=.5+.5*Math.sin(hit>.2?t*17:t*2.1+i*2);}
+    for(let k=0;k<i;k++)abreast(c,all[k],.62*size,0,dt,.5,true);c.q=(c.q+dt*c.go*17)%6283.18530718;c.up+=(Math.max(1.15*hit,d<3?1-ease(2,3,d)*.6:0)-c.up)*(1-Math.exp(-dt*(4+16*hit)));c.pinch=.5+.5*Math.sin(hit>.2?t*17:t*2.1+i*2);}
    // it stands still most of the time: the floor is asked for again when it has gone a centimetre or turned
    if(Math.abs(c.x-c.ax)+Math.abs(c.z-c.az)+Math.abs(c.yaw-c.aw)*.25>.01){c.ax=c.x;c.az=c.z;c.aw=c.yaw;const a=Math.cos(c.yaw)*.25,b=Math.sin(c.yaw)*.25;c.y=floor(c.x,c.z);c.fx=(floor(c.x+a,c.z-b)-floor(c.x-a,c.z+b))/.5;c.fz=(floor(c.x+b,c.z+a)-floor(c.x-b,c.z-a))/.5;}
    h.put(i,c.x,c.y,c.z,Math.atan(clamp(c.fz,-1.2,1.2)),c.yaw,Math.atan(clamp(c.fx,-1.2,1.2)),size);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=clamp(c.go*2.2,0,1)*c.dir;h.iA[j+2]=c.up;h.iA[j+3]=hash(i+seed);h.iB[j]=c.pinch;h.iB[j+1]=i%2;}h.show();}};}

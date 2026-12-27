@@ -73,4 +73,4 @@ export function createSawfish(o:LifeOptions&{range?:number}):Life{
   // quick wide sweeps, now and then, and when you are beside it
   if(act>0){act+=dt/3.2;if(act>1){act=0;rest=7+hash(t)*7;}}else if((rest-=dt)<0)act=.001;const w=act>0?Math.sin(act*3.14159):0,to=.16*Math.sin(t*.8+c.s)+w*.52*Math.sin(act*18.85);sw+=(to-sw)*(1-Math.exp(-dt*8));const up=clamp(1-Math.abs(t-heard-1.6)/1.6,0,1);lift+=(Math.max(up,hit)-lift)*(1-Math.exp(-dt*(3+12*hit)));
   c.amp+=((.62+.22*Math.sin(t*.27+c.s))+.4*hit-c.amp)*(1-Math.exp(-dt*(1.2+6*hit)));c.q=(c.q+dt*(1.9+3.5*hit))%12.56637061436;
-  P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=c.pitch*.7+lift*.16;P[4]=c.yaw;P[5]=c.roll*.5+lift*.18*Math.sin(t*7);P[6]=size;h.place(0);h.iA[0]=c.q;h.iA[1]=c.amp;h.iA[2]=c.look*.6;h.iA[3]=c.nod*.4+lift*.75;h.iB[0]=c.turn;h.iB[1]=sw*(1-lift);h.show();}};}
+  P[0]=c.x;P[1]=c.y;P[2]=c.z;P[3]=c.pitch*.7+lift*.16;P[4]=c.yaw;P[5]=c.roll*1.1+lift*.18*Math.sin(t*7);P[6]=size;h.place(0);h.iA[0]=c.q;h.iA[1]=c.amp;h.iA[2]=c.look*.6;h.iA[3]=c.nod*.4+lift*.75;h.iB[0]=c.turn;h.iB[1]=sw*(1-lift);h.show();}};}
