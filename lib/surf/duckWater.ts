@@ -12,6 +12,7 @@ import {columns} from './surfWave';
 import {FINISH,TINT,waterUniforms,type WaterUniforms} from '../under/water';
 import {NET_GLSL} from '../under/deepLight';
 import {DIVE_GLSL as WATER,hourOf,OWN,setWater,SHOT_MOOD} from './duckLight';
+import {FINS,FIN_ROOT,FIN_SWEEP} from './boardFins';
 import {dice} from '../under/shapes';
 
 const lin=(h:string,v:T.Vector3)=>{const c=new T.Color(h);return v.set(c.r,c.g,c.b);};
@@ -134,9 +135,12 @@ vec3 plume(vec4 a,float life,out float age,out float force){float H=uWave.x,L=uW
  float curl=t*(3.2-2.*age)+a.y*6.28;x+=cos(curl)*.22*H*age*(1.-.4*age);y+=sin(curl)*.16*H*age;
  force=smoothstep(-.9,-1.9,D0)*smoothstep(-L-9.,-L-5.,D0);return vec3(x-uOff.x,y,dir*D*H+uOff.z+(a.z-.5)*.5*H);}`;
 /** In the shot the same parcels are torn off behind the board and its fins: they stream back along the skin, curl, open and thin. Place and (age, strength). */
+// The same particles start in three narrow streams, then curl, rise and disperse.
+const wakeOrigin=(i:number)=>{const [x,z,h]=FINS[i];return `vec3(${x.toFixed(3)},${(FIN_ROOT-h).toFixed(3)},${(z-FIN_SWEEP).toFixed(3)})`;};
 const WAKE=`uniform vec3 uTail,uNose,uOut;uniform float uThru;
-vec3 wake(vec4 a,float life,float wide,out float age){float n=uTime/life+a.x;age=fract(n);float j=fract(sin(floor(n)*12.989+a.y*78.233)*43758.545);vec3 side=normalize(cross(uNose,uOut));float t=age*life,turn=t*(5.5-2.*age)+a.y*6.28,r=(.03+.34*age*(.4+.9*j))*wide;
- return uTail+uNose*(.42*a.w*a.w-.08-t*(1.5+1.1*a.z))-uOut*(.10+(.16+.40*j)*age)+side*((a.z-.5)*(.30+.5*age)*wide+cos(turn)*r)+uOut*(sin(turn)*r*.8-.02)+vec3(0.,.14*t*t,0.);}`;
+vec3 wake(vec4 a,float life,float wide,out float age){float n=uTime/life+a.x;age=fract(n);float j=fract(sin(floor(n)*12.989+a.y*78.233)*43758.545);vec3 side=cross(uOut,uNose);float t=age*life,turn=t*(5.5-2.*age)+a.y*6.28,r=(.008+.34*age*(.4+.9*j))*wide;
+ vec3 fin=a.w<.4?${wakeOrigin(0)}:(a.w<.7?${wakeOrigin(1)}:${wakeOrigin(2)});
+ return uTail+uNose*(fin.z-t*(1.5+1.1*a.z))+side*(fin.x+(a.z-.5)*.5*age*wide+cos(turn)*r)+uOut*(fin.y-(.16+.40*j)*age+sin(turn)*r*.8)+vec3(0.,.14*t*t,0.);}`;
 /**
  * The clouds: soft lumps that boil. In the same draw, after them, `beams` shafts of light: long soft planes that hold the sun's direction and turn to the eye
  * round it, standing in the water round the dive, so some pass in front of the surfer and some behind. They only add light (premultiplied, no cover).
@@ -174,7 +178,7 @@ export function createFizz(U:DuckUniforms,n:number,specks:number){
  const m=new T.ShaderMaterial({uniforms:{...U,uPx:{value:900}},transparent:true,depthWrite:false,vertexShader:`uniform float uTime,uPx;uniform vec3 uCam;attribute vec4 aA;attribute float aT;varying float vA,vB;varying vec3 vP;${PLUME}${WAKE}
 void main(){vec3 p;float a,s;vB=1.;
  if(aT<.5){float age,force;p=plume(aA,1.7+.8*aA.y,age,force);p+=(vec3(aA.y,aA.z,aA.w)-.5)*vec3(.7,.42,.7)*uWave.x*(.3+age);a=force*smoothstep(0.,.06,age)*(1.-age*age)*.95;s=.012+.034*aA.w*aA.w;
-  if(uThru>.5){p=wake(aA.yzwx,1.3+1.1*aA.y,1.5,age);p+=(fract(aA.wxy*vec3(7.1,5.3,9.7))-.5)*(.10+.35*age)+vec3(0.,.20*age*age,0.);a=smoothstep(0.,.05,age)*(1.-age*age)*.9;s=.007+.026*aA.z*aA.z*aA.z;}}
+  if(uThru>.5){p=wake(aA.yzwx,1.3+1.1*aA.y,1.5,age);p+=(fract(aA.wxy*vec3(7.1,5.3,9.7))-.5)*(.018+.43*age)+vec3(0.,.20*age*age,0.);a=smoothstep(0.,.05,age)*(1.-age*age)*.9;s=.007+.026*aA.z*aA.z*aA.z;}}
  else if(aT<1.5){p=position+vec3(sin(uTime*.31+aA.y*30.)*.6,-uTime*.05,cos(uTime*.23+aA.w*30.)*.6);p=mod(p-uCam+9.,18.)-9.+uCam;a=.42;s=.008+.012*aA.y;vB=0.;if(uThru>.5){p.y+=uTime*(.10+.30*aA.z);p=mod(p-uCam+9.,18.)-9.+uCam;p=uCam+(p-uCam)*.62;s=.007+.040*aA.y*aA.y*aA.y;vB=aA.y>.4?1.:0.;a=.85;}}
  else{float t=uTime-aA.x;p=position;p.y+=t*.75+t*t*.35;p.x+=sin(aA.y*30.+t*7.)*.05;p.z+=cos(aA.z*30.+t*6.)*.05;a=t<0.||t>2.2?0.:.95*(1.-smoothstep(1.3,2.2,t));s=(.014+.040*aA.w*aA.w)*(.6+min(1.,t))*(1.+.35*uThru);}
  float L=distance(p,uCam);a*=smoothstep(.35,1.1,L)*exp(-L*.05);if(p.y>-.03+uThru*9.)a=0.;/* inside the wall the water stands higher */vP=p;vA=a;vec4 q=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position=a<.01?vec4(2.,2.,2.,1.):q;gl_PointSize=clamp(s*uPx/q.w,1.5,uPx*.045);}`,

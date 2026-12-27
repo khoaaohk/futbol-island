@@ -1,6 +1,7 @@
 /** What you see of the ride: the bean on its board, the wake it cuts into the wave and the spray of its turns. No textures but one small deck picture. */
 import * as T from 'three';
 import {boardSeat,handTouch,reachWall,seatBoard} from './rideHand';
+import {FINS,FIN_ROOT,FIN_SWEEP} from './boardFins';
 import {BOARD,DECK,createSurferPose} from './ridePose';
 import {createWash} from './rideWash';
 import {foamTexture} from './foamTexture';
@@ -26,7 +27,7 @@ export function boardGeometry(rows=20,cols=8){
  const w=cols+1,n=(last+1)*w;for(let s=0;s<2;s++)for(let r=0;r<last;r++)for(let c=0;c<cols;c++){const i=s*n+r*w+c,j=i+w,end=r===last-1;if(s===0){index.push(i,j,i+1);if(!end)index.push(i+1,j,j+1);}else{index.push(i,i+1,j);if(!end)index.push(i+1,j+1,j);}}
  const body=pos.length/3;
  // swept back, dark, big enough to read in a jump
- for(const [x,z,h] of [[0,-.84,.23],[-.16,-.64,.17],[.16,-.64,.17]] as const){const i=pos.length/3,y=DECK-BOARD.thick*.8;for(const [fx,fy,fz] of [[-.012,0,.13],[-.012,0,-.07],[-.003,-h,-.13],[.012,0,.13],[.012,0,-.07],[.003,-h,-.13]]){pos.push(x+fx,fy+y,z+fz);uv.push(.75,1-150/512);}index.push(i,i+1,i+2,i+3,i+5,i+4,i,i+2,i+3,i+3,i+2,i+5,i+1,i+4,i+2,i+4,i+5,i+2);}
+ for(const [x,z,h] of FINS){const i=pos.length/3,y=FIN_ROOT;for(const [fx,fy,fz] of [[-.012,0,.13],[-.012,0,-.07],[-.003,-h,-FIN_SWEEP],[.012,0,.13],[.012,0,-.07],[.003,-h,-FIN_SWEEP]]){pos.push(x+fx,fy+y,z+fz);uv.push(.75,1-150/512);}index.push(i,i+1,i+2,i+3,i+5,i+4,i,i+2,i+3,i+3,i+2,i+5,i+1,i+4,i+2,i+4,i+5,i+2);}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals();g.userData.body=body;
  // deck and underside have their own picture, so the rail is there twice: one round normal for both
  const N=g.getAttribute('normal'),seen=new Map<string,number[]>();for(let i=0;i<body;i++){const k=[0,1,2].map(q=>Math.round(pos[i*3+q]*1e5)).join();const same=seen.get(k);if(same)same.push(i);else seen.set(k,[i]);}
