@@ -20,7 +20,7 @@ export type ConductorDeps={now?:()=>number;setTimer?:(fn:()=>void,ms:number)=>Ti
 export type Conductor=ReturnType<typeof createConductor>;
 export function createConductor(d:ConductorDeps={}){
  const clock=d.now??(()=>performance.now()),setT=d.setTimer??((fn:()=>void,ms:number)=>setTimeout(fn,ms)),clearT=d.clearTimer??((t:Timer)=>clearTimeout(t as ReturnType<typeof setTimeout>)),hidden=d.hidden??(()=>typeof document!=='undefined'&&document.hidden);
- let asks:Ask[]=[],control=-1,pic=-1e9,card=-1e9,on:boolean|undefined,given=false,calm=0,last='',timer:Timer|null=null,fed=-1e9,hunger=STARVE_MS,isle=0,idle=false,tapped=false,most=Infinity,links:()=>number=()=>0,seen:()=>boolean=()=>false,rush=false;const gaps:number[]=[],stats:Record<string,{n:number;first:number;last:number;now:number}>={};
+ let asks:Ask[]=[],control=-1,pic=-1e9,card=-1e9,on:boolean|undefined,given=false,calm=0,last='',timer:Timer|null=null,fed=-1e9,hunger=STARVE_MS,isle=0,idle=false,tapped=false,sea=0,most=Infinity,links:()=>number=()=>0,seen:()=>boolean=()=>false,rush=false;const gaps:number[]=[],stats:Record<string,{n:number;first:number;last:number;now:number}>={};
  const quiet=()=>control>=0&&clock()-control<HOLD_MS;
  /** One turn, in its own task (after the picture, never inside it). */
  const give=(a:Ask,ms:number,now=false)=>{asks.splice(asks.indexOf(a),1);given=true;last=a.name;const t=clock();if(!now)fed=t;const s=stats[a.name]??={n:0,first:t,last:t,now:0};s.n++;s.last=t;if(now)s.now++;const of=isle;setT(()=>{given=false;a.go(of===isle?ms:-1);if(asks.length)arm();},0);};
@@ -29,10 +29,10 @@ export function createConductor(d:ConductorDeps={}){
  const urgent=()=>{let b:Ask|null=null,m=0;for(const a of asks){let n=0;try{n=a.now?.()??0;}catch{/* it can wait */}if(n>0&&(!b||(a.rank??5)<(b.rank??5))){b=a;m=n;}}return b&&{a:b,ms:m};};
  /** No picture gave a turn: the title, or a sleeping island. */
  const tick=()=>{timer=null;if(!asks.length)return;const t=clock();if(!given&&!hidden()){
-   if(control<0){const a=t-card>100&&pick(most);if(a)give(a,TITLE_MS);}
+   if(control<0){const a=sea?pick(0):t-card>100&&pick(most);if(a)give(a,sea||TITLE_MS);}
    else if(t-pic>=ASLEEP_MS){const u=urgent();if(u)give(u.a,u.ms,true);else if(!quiet()){const a=pick();if(a)give(a,AWAY_MS);}}}
   arm();};
- const arm=()=>{if(timer!==null||!asks.length||control<0&&!idle)return;/* (before control only a title at rest ticks: the card gives its turns itself) */timer=setT(tick,hidden()?1000:control<0?TITLE_GAP_MS:clock()-pic>=ASLEEP_MS?AWAY_GAP_MS:ASLEEP_MS);};
+ const arm=()=>{if(timer!==null||!asks.length||control<0&&!idle&&!(sea&&pick(0)))return;/* (before control only a title at rest ticks: the card gives its turns itself, and the sea's behind the drawn island run on) */timer=setT(tick,hidden()?1000:control<0?sea?0:TITLE_GAP_MS:clock()-pic>=ASLEEP_MS?AWAY_GAP_MS:ASLEEP_MS);};
  return {
   /** false: `&lag_calm=0` (the jobs then keep their own pace) */
   get on(){return on??=d.on?d.on():true;},
@@ -51,10 +51,12 @@ export function createConductor(d:ConductorDeps={}){
   /** The title is at rest (true), or the player tapped Play (false; it stays so for this island): from the tap to the card's wait the main thread belongs to the loading. `upTo`: the title still prepares
    *  the island; only jobs up to this rank take turns between its own steps (0 = what the first picture shows: the sea; under the card its pictures stand in the driver's queue in front of everything else). */
   title(free:boolean,upTo=Infinity){if(!free)tapped=true;most=upTo;idle=free&&!tapped;if(idle)arm();else if(control<0&&timer!==null){clearT(timer);timer=null;}},
-  /** The loading card waits: one long turn per waiting picture. `upTo`: the island is being drawn behind it already: only jobs up to this rank (0 = what the first picture shows). */
-  card(upTo?:number,ms=CARD_MS){card=clock();const a=!given&&!hidden()&&pick(upTo);if(a)give(a,ms);},
+  /** The loading card waits: one long turn per waiting picture. `upTo`: the island is being drawn behind it already: only jobs up to this rank (0 = what the first picture shows).
+   *  A longer turn than usual (CARD_SEA_MS): nothing but the sea is left, and its turns run on from here without pictures. Behind a driver that still makes the first draws none comes for 1 to 2 s (4 beside other
+   *  programs): the sea had one turn in all that time, and the card went without it. */
+  card(upTo?:number,ms=CARD_MS){card=clock();sea=ms>CARD_MS?ms:0;const a=!given&&!hidden()&&pick(upTo);if(a)give(a,ms);},
   /** `game:interactive`. */
-  control(){if(control<0)control=clock();if(asks.length)arm();},
+  control(){sea=0;if(control<0)control=clock();if(asks.length)arm();},
   /** At the end of each drawn island picture. `stands`: the view did not move in it. */
   frame(stands:boolean){const t=clock(),gap=t-pic;pic=t;if(gap<ASLEEP_MS){gaps.push(gap);if(gaps.length>15)gaps.shift();const usual=[...gaps].sort((a,b)=>a-b)[gaps.length>>1];calm=gap<=usual*LATE_X+2?calm+1:0;}else calm=0;
    if(!asks.length||given||control<0||hidden())return;
@@ -62,7 +64,7 @@ export function createConductor(d:ConductorDeps={}){
    const a=pick();if(!a)return;if(calm>=CALM_PICTURES){hunger=STARVE_MS;give(a,stands?STILL_MS:TURN_MS);}
    else if(t-Math.max(fed,Math.min(...asks.map(x=>x.at)),control+HOLD_MS)>=hunger){hunger=Math.max(STARVE_MIN_MS,hunger/2);give(a,TURN_MS);}},
   /** The island goes (or a new one is made): every waiting job is told so. */
-  reset(){isle++;idle=tapped=rush=false;const w=asks;asks=[];control=-1;pic=card=-1e9;calm=0;last='';fed=-1e9;hunger=STARVE_MS;gaps.length=0;if(timer!==null)clearT(timer);timer=null;for(const a of w)a.go(-1);},
+  reset(){isle++;sea=0;idle=tapped=rush=false;const w=asks;asks=[];control=-1;pic=card=-1e9;calm=0;last='';fed=-1e9;hunger=STARVE_MS;gaps.length=0;if(timer!==null)clearT(timer);timer=null;for(const a of w)a.go(-1);},
  };
 }
 /** The island's own. */
