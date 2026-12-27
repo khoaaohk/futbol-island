@@ -32,10 +32,9 @@ const {JOBS}=load('lib/town/jobs/jobCatalog.ts'),M=load('lib/town/mapMarkers.ts'
 assert.equal(M.legendTipText('vending'),'Vending machines: spend coins on books, packs and gear');
 assert.equal(M.legendTipText('fishing'),'Fishing spots: catch fish to sell at Rosa’s market');
 assert.equal(M.legendTipText('job'),'Jobs: help out to earn coins');
-assert.equal(M.legendTipText('dive'),'Reefs to explore: swim out to the flag and explore the shallow coral reef');
 // 3. The key: V, F, J (tap targets with a tooltip) and You; Rosa's market and "Places: tap to travel" are gone.
 {const map=read('components/IslandTravelMap.tsx'),markers=read('lib/town/mapMarkers.ts'),legend=markers.slice(markers.indexOf('const BASE_LEGEND'),markers.indexOf('export const mapLegend'));
- for(const [mark,label,kind] of [['V','Vending','vending'],['F','Fishing','fishing'],['J','Jobs','job'],['E','Explore','dive']])assert(legend.includes(`{mark:'${mark}',`)&&legend.includes(`label:'${label}',tip:'${kind}'`),`${mark} in the key with a tooltip`);
+ for(const [mark,label,kind] of [['V','Vending','vending'],['F','Fishing','fishing'],['J','Jobs','job'],['','Under water','under']/* Dec 27 2026: one entry for the map's other side instead of Explore and Fly there */])assert(legend.includes(`{mark:'${mark}',`)&&new RegExp(`label:'${label}'[^{}]*,tip:'${kind}'`).test(legend),`${mark} in the key with a tooltip`);
  assert(!/Rosa|Places: tap to travel/.test(legend),'no Rosa’s market or Places entry in the key');
  assert.match(map,/data-legend-tip=\{kind\}/,'key entries are buttons');
  assert.match(map,/legend\.map\(/,'the key is built from mapLegend');
@@ -52,7 +51,7 @@ assert.equal(M.legendTipText('dive'),'Reefs to explore: swim out to the flag and
 }
 // 6. The marks on the map are plain drawings: no role, tab stop or pointer events on V / F / J.
 {const o=read('components/IslandOverview.tsx');
- for(const cls of ['map-vending-markers','map-fishing-markers','map-dive-markers','map-job-markers']){const i=o.indexOf(`className="${cls}"`),group=o.slice(i,o.indexOf('</g>}',i)>0&&cls==='map-job-markers'?o.indexOf('</g>}',i):o.indexOf(')}</g>',i));
+ for(const cls of ['map-vending-markers','map-fishing-markers','map-under-marks','map-job-markers']){const i=o.indexOf(`className="${cls}"`),group=o.slice(i,o.indexOf('</g>}',i)>0&&cls==='map-job-markers'?o.indexOf('</g>}',i):o.indexOf(')}</g>',i));
   assert(i>0&&/pointerEvents="none"/.test(group.slice(0,60)),`${cls}: no pointer events`);
   assert(!/role:'button'|role="button"|tabIndex|destination\(/.test(group),`${cls}: not buttons`);}
  // 7. No "Light water · Flight area" text; Beach Soccer title on the court, styled like FARM / HOSTEL.
@@ -115,18 +114,17 @@ assert.equal(M.legendTipText('dive'),'Reefs to explore: swim out to the flag and
  const shopDoorsSrc=read('lib/shop/shopDoors.ts');
  assert.match(shopDoorsSrc,/name:'KIT SHOP'/,'the Kit Shop building is named "KIT SHOP"');
 }
-// 8. Dive zones (Oct 20 2026): one D per zone (lib/town/water/diveSpots.ts) at its buoy, drawn like the F marks.
-{const o=read('components/IslandOverview.tsx');
- assert.match(o,/\{DIVE_SPOTS\.map\(spot=>\{const done=discovered\.has\(spot\.id\),fly=far\.has\(spot\.id\);\s*return <g key=\{spot\.id\} aria-label=\{`\$\{spot\.name\}: a reef to explore[^`]*`\} data-dive-marker=\{spot\.id\}[^>]*>\s*<circle cx=\{spot\.x\} cy=\{spot\.z\}/,'one E mark per dive zone, at the zone');
- assert(o.slice(o.indexOf('className="map-dive-markers"')).includes('>E</text>'),'the mark reads E (Explore; was D for Dive)');
- // 9. Oct 21 2026 (reefDiscovery.ts): the jetpack badge on the zones too far to swim to (from the data: the whole outline beyond
- // SWIM_RANGE from land), an explored zone filled with a check, the key's "Fly there" entry and the travel map's nearest-reef line.
- assert.match(o,/<ExploreMarks localMap=\{localMap\}[^>]*\/>/,'the E marks are their own component (the memoized terrain stays put)');
- assert.match(o,/useSyncExternalStore\(reefStore\.subscribe,\(\)=>reefStore\.get\(\)\.discovered/,'explored zones come from the reef store');
- assert.match(o,/\{fly&&<g data-jetpack-badge="">/,'jetpack badge on far zones');assert.match(o,/\{done&&<g data-dive-check="">/,'a tiny check on explored zones');
+// 8. What waits under water (Dec 27 2026, owner: "both maps need to looks the same, just inverse the information"; before: an E with a jetpack badge on each of the
+//    seven reefs): the quiet marks of the sheet's other side, out of the one list both maps read (lib/town/mapSheet.ts; places and style: tests/two-maps.cjs).
+{const o=read('components/IslandOverview.tsx'),S=load('lib/town/mapSheet.ts'),group=o.slice(o.indexOf('className="map-under-marks"'));
+ assert(S.BELOW.length>=6&&S.BELOW.length<=8,'six to eight, not a sea full of marks');
+ assert.match(group,/data-under-mark=\{m\.id\}/);assert.match(group,/quietMark\(m\.glyph,QUIET\.sea\)/,'one drawing for both maps');
+ assert(!/>E<\/text>|data-jetpack-badge|ExploreMarks/.test(o),'no letters and no badges out at sea');
+ // Oct 21 2026 (reefDiscovery.ts): a place one has been to keeps its tick; by the island's own dives or in the sea.
+ assert.match(o,/useSyncExternalStore\(reefStore\.subscribe,\(\)=>reefStore\.get\(\)\.discovered/,'explored zones come from the reef store');assert.match(group,/done\?UNDER_TICK:''/,'a tiny tick on a place one has been to');
+ assert.match(o,/<UnderMarks layout=\{L\}\/>/,'the quiet marks are their own component (the memoized terrain stays put)');
  const R=load('lib/town/water/reefDiscovery.ts');assert.deepEqual([...R.farDiveSpotIds()].sort(),['ball-crate','kelp-trawler','moon-arch'],'the three far zones, from the data');
- assert.equal(M.legendTipText('far'),'Fly there: far out at sea, so take your jetpack to these reefs'/* Dec 24 2026: one can swim the whole sea now */);
- const map=read('lib/town/mapMarkers.ts');assert(map.includes(`{mark:'jet',fill:'#f4cc7c',label:'Fly there',tip:'far'}`),'"Fly there" in the key with a tooltip');
+ assert.equal(M.legendTipText('under'),'Under water: swim out and dive. Every lost football down there teaches you something');
  // Oct 23 2026 (4fdb298c): the Nearest reef line left the travel map (the map grows into the space).
  assert(!/NearestReef/.test(read('components/IslandTravelMap.tsx')),'no nearest reef line under the key');}
 // 9. The map is for looking (owner, Dec 26 2026: "remove the ability to teleport ... make the player go there and explore by themselves"): nothing on it is a button that moves you.

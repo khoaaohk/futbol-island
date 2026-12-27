@@ -47,7 +47,7 @@ export type MapLabelStyle='chip'|'station'|'market'|'field'|'ink'|'sand'|'dark'|
 export type MapLabel={id:string;text:string;style:MapLabelStyle;/** 0 tap target, 1 major place, 2 minor place */tier:0|1|2;
  /** centre of its box, the box, the font size (world units) */x:number;z:number;w:number;h:number;fs:number;
  /** drawn turned a quarter (reads bottom to top): w / h are already the turned box */rot?:boolean;
- /** the pin a leader line runs from */anchor?:Pt;hidden:boolean};
+ /** the pin a leader line runs from */anchor?:Pt;hidden:boolean;/** the short form for a window where the whole name has no room, and its width */less?:{text:string;w:number}};
 export type MapNames={northBeach:string;northBeachEast?:string;westBeach:string;park:string;plaza:string;jetty:string;cove?:string;streets?:readonly {name:string;x:number;z:number}[]};
 export const CLASSIC_MAP_NAMES:MapNames={northBeach:'NORTH BEACH',westBeach:'WEST BEACH',park:'STADIUM PARK',plaza:PLAZA_LABEL,jetty:'EAST JETTY'};
 export type MapLayoutOptions={k?:number;names?:MapNames;/** comic look: the tap targets wear round landmark badges and the drawn landmarks keep clear */comic?:boolean};
@@ -131,7 +131,7 @@ function specs(names:MapNames,comic:boolean):Spec[]{
  if(SURF)list.push({id:'surf',text:'THE POINT',style:'chip',tier:0,fs:12,at:SURF,anchor:SURF,first:[0,30]});
  // tier 1: the big places
  list.push({id:'summit',text:'SUMMIT ISLE',style:'ink',tier:1,fs:13,at:{x:SUMMIT_CENTER.x-92,z:SUMMIT_CENTER.z+44},alts:[[92,54],[150,20],[92,-112],[20,-20],[60,100],[40,-150]]});
- list.push({id:'market',text:'ROSA’S MARKET',short:'MARKET',style:'market',tier:1,fs:11,at:MARKET_STAND,anchor:MARKET_STAND,first:[-75,0]});
+ list.push({id:'market',text:'ROSA’S MARKET',short:'ROSA’S'/* she is somebody in the game: her name stays */,style:'market',tier:1,fs:11,at:MARKET_STAND,anchor:MARKET_STAND,first:[-75,0]});
  list.push({id:'cafe',text:CAFE_MAP.label,short:'CAFÉ',style:'chip',tier:1,fs:10,at:{x:CAFE_MAP.labelX,z:CAFE_MAP.labelZ},alts:[[0,8],[14,0],[14,10],[-14,6],[0,-34],[20,-34],[30,14],[0,18],[-30,16],[-40,4],[-20,-36],[0,-46],[-36,-30],[-50,14],[-24,24],[10,26]]});
  list.push({id:'north-beach',text:names.northBeach,style:'sand',tier:1,fs:11,at:{x:names.northBeachEast?-20:80,z:-218},alts:[[0,-5],[30,0],[-30,0],[60,0],[-60,0],[30,-5],[-30,-5],[90,0],[-90,-5],[-90,0],[-120,0],[-120,-5],[-150,0],[-150,-4],[-180,0],[-180,-3],[-60,-5],[0,-8],[-45,-7],[-75,-6],[-105,-4]]});
  list.push({id:'west-beach',text:names.westBeach,style:'sand',tier:1,fs:comic?10:11,rot:true,at:{x:comic?-322.5:-317,z:STADIUM.z},alts:[[0,60],[0,-70],[-3,0],[-3,60],[-3,-70],[0,100],[0,-110],[-3,100]]});
@@ -199,7 +199,7 @@ export function layoutMap(options:MapLayoutOptions={}):MapLayout{
    return {hard,soft,line};};
   for(const tier of [0,1,2] as const)for(const pass of ['fixed','free'] as const)for(const s of list){if(s.tier!==tier||(pass==='fixed')!==!!s.fixed)continue;
    let best:{x:number;z:number;w:number;h:number;fs:number;text:string;hard:number;soft:number;line:number}|null=null;
-   const texts=s.short&&k>=1.5?[s.short,s.text]:s.short?[s.text,s.short]:[s.text];
+   const texts=s.short&&k>=1.5&&s.id!=='market'?[s.short,s.text]:s.short?[s.text,s.short]:[s.text];
    for(const text of texts){const b=boxOf(s,text,k);let cands:Pt[];
     if(s.anchor){const D=19*pk+b.h/2,sx=b.w/2+12*pk,A=s.anchor,ring:Pt[]=[{x:0,z:D},{x:0,z:-D},{x:sx,z:0},{x:-sx,z:0},{x:b.w/2+4,z:D*.85},{x:-b.w/2-4,z:D*.85},{x:b.w/2+4,z:-D*.85},{x:-b.w/2-4,z:-D*.85},{x:0,z:D*1.5},{x:0,z:-D*1.5},{x:sx*1.3,z:D*.5},{x:-sx*1.3,z:D*.5},{x:sx*1.3,z:-D*.5},{x:-sx*1.3,z:-D*.5},{x:0,z:D*2.1},{x:0,z:-D*2.1},{x:sx*1.2,z:D*1.4},{x:-sx*1.2,z:D*1.4},{x:sx*1.2,z:-D*1.4},{x:-sx*1.2,z:-D*1.4},{x:sx*1.8,z:0},{x:-sx*1.8,z:0}];
      cands=[...(s.first?[{x:s.first[0]*pk,z:s.first[1]*pk}]:[]),...ring].map(o=>({x:A.x+o.x,z:A.z+o.z}));}
@@ -212,7 +212,7 @@ export function layoutMap(options:MapLayoutOptions={}):MapLayout{
    const hidden=s.tier===2?!clean||(s.style==='street'&&k>=2)/* street names are the smallest: left out on the smallest maps */:best.hard>0&&!s.fixed&&s.tier===1;
    if(!hidden&&!s.fixed&&best.soft>0&&!evict.some(e=>e.x0===rect.x0&&e.z0===rect.z0&&e.x1===rect.x1&&e.z1===rect.z1)){evict.push(rect);moved=true;}
    if(!hidden){placed.push({rect,tier:s.tier});if(s.anchor)for(let i=0;i<=24;i++)ties.push({x:s.anchor.x+(best.x-s.anchor.x)*i/24,z:s.anchor.z+(best.z-s.anchor.z)*i/24});}
-   labels.push({id:s.id,text:best.text,style:s.style,tier:s.tier,x:round(best.x),z:round(best.z),w:best.w,h:best.h,fs:round(best.fs),rot:s.rot,anchor:s.anchor,hidden});}
+   labels.push({id:s.id,text:best.text,style:s.style,tier:s.tier,x:round(best.x),z:round(best.z),w:best.w,h:best.h,fs:round(best.fs),rot:s.rot,anchor:s.anchor,hidden,...s.short&&best.text!==s.short?{less:{text:s.short,w:boxOf(s,s.short,k).w}}:{}});}
   if(!moved)break;
  }
  // the smallest maps: a mark still on a label or a tap target after all that is left out rather than drawn on top
@@ -230,13 +230,13 @@ export function labelsIn(L:MapLayout,v:MapWindow):MapLabel[]{
  const free=(r:Rect)=>r.x0>=v.x0-.01&&r.x1<=v.x1+.01&&r.z0>=v.z0-.01&&r.z1<=v.z1+.01&&!v.holes.some(h=>rectsTouch(r,h,0));
  for(const l of L.labels)if(!l.hidden){const r=at(l);if(!rectsTouch(r,v,0))continue;if(free(r)){out.push(l);taken.push(r);}else late.push(l);}
  const into=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
- for(const l of late){const own=l.style==='quiet'?L.pinAt[l.id]:l.anchor,X=(x:number)=>into(x,v.x0+l.w/2,v.x1-l.w/2),Z=(z:number)=>into(z,v.z0+l.h/2,v.z1-l.h/2);
-  if(own&&(own.x<v.x0||own.x>v.x1||own.z<v.z0||own.z>v.z1))continue;
+ const step=(l:MapLabel):Pt|undefined=>{const own=l.style==='quiet'?L.pinAt[l.id]:l.anchor,X=(x:number)=>into(x,v.x0+l.w/2,v.x1-l.w/2),Z=(z:number)=>into(z,v.z0+l.h/2,v.z1-l.h/2);
+  if(own&&(own.x<v.x0||own.x>v.x1||own.z<v.z0||own.z>v.z1))return;
   const spots:Pt[]=[{x:X(l.x),z:Z(l.z)}],r=(l.style==='quiet'?L.pinAt[l.id].r:L.dotR)+4;
   if(own){const dx=l.w/2+r,dz=l.h/2+r;for(const [x,z] of [[0,dz],[0,-dz],[dx,0],[-dx,0]])spots.push({x:X(own.x+x),z:Z(own.z+z)});}
   else for(const h of v.holes){const [a]=spots;if(rectsTouch(at(l,a.x,a.z),h,0))spots.push({x:X(h.x0-l.w/2-1),z:a.z},{x:X(h.x1+l.w/2+1),z:a.z},{x:a.x,z:Z(h.z0-l.h/2-1)},{x:a.x,z:Z(h.z1+l.h/2+1)});}
-  const c=spots.find(c=>{const b=at(l,c.x,c.z);return free(b)&&(own||Math.abs(c.x-l.x)<=l.w/2&&Math.abs(c.z-l.z)<=l.h/2+r)&&!taken.some(t=>rectsTouch(b,t,2))&&!L.pins.some(p=>!p.hidden&&circleTouchesRect(p,p.r+1,b))&&!L.dots.some(d=>d.of!==l.id&&circleTouchesRect(d,d.r+1,b))&&!lineHits(b,RAIL,2.1);});
-  if(c){out.push({...l,x:round(c.x),z:round(c.z)});taken.push(at(l,c.x,c.z));}}
+  return spots.find(c=>{const b=at(l,c.x,c.z);return free(b)&&(own||Math.abs(c.x-l.x)<=l.w/2&&Math.abs(c.z-l.z)<=l.h/2+r)&&!taken.some(t=>rectsTouch(b,t,2))&&!L.pins.some(p=>!p.hidden&&circleTouchesRect(p,p.r+1,b))&&!L.dots.some(d=>d.of!==l.id&&circleTouchesRect(d,d.r+1,b))&&!lineHits(b,RAIL,2.1);});};
+ for(const l of late)for(const q of l.less?[l,{...l,...l.less}]:[l]){const c=step(q);if(c){out.push({...q,x:round(c.x),z:round(c.z)});taken.push(at(q,c.x,c.z));break;}}
  return out;
 }
 

@@ -71,8 +71,8 @@ function NameLines(){const {names,L}=useContext(MapLive);if(!L)return null;
  *  own dives (reefDiscovery.ts) or in the sea (lib/under/saves.ts; read when the map opens). Its own small component, so the memoized terrain stays put. */
 function UnderMarks({layout}:{layout?:MapLayout|null}){
  const been=useSyncExternalStore(reefStore.subscribe,()=>reefStore.get().discovered,()=>NONE);useEffect(()=>reefStore.ensure(),[]);
- const {open}=useContext(MapLive),sea=useMemo(()=>{try{return open&&localStorage.getItem('fi2-under-sea')||'';}catch{return '';}},[open]);
- return <g className="map-under-marks" pointerEvents="none">{BELOW.filter(m=>!layout||layout.pinAt['u:'+m.id]).map(m=>{const done=!!layout&&(been.has(m.id)||sea.includes(`"${m.id}"`));
+ const {open,names}=useContext(MapLive),sea=useMemo(()=>{try{return open&&localStorage.getItem('fi2-under-sea')||'';}catch{return '';}},[open]);
+ return <g className="map-under-marks" pointerEvents="none">{/* a mark whose name has no room in the window is left out until the map is moved, as on the sea's side */BELOW.filter(m=>!layout||layout.pinAt['u:'+m.id]&&(!names.length||names.some(l=>l.id==='u:'+m.id))).map(m=>{const done=!!layout&&(been.has(m.id)||sea.includes(`"${m.id}"`));
   return <g key={m.id} aria-label={`Under water: ${m.name}${done?' (you have been there)':''}`} data-under-mark={m.id} transform={`translate(${m.x} ${m.z}) scale(${(layout?layout.pinAt['u:'+m.id].r:5.4)/9})`} dangerouslySetInnerHTML={{__html:quietMark(m.glyph,QUIET.sea)+(done?UNDER_TICK:'')}}/>;})}</g>;
 }
 const UNDER_TICK=`<circle cx="7" cy="7" r="4.2" fill="${QUIET.cream}"/><path d="M5 7.1l1.5 1.5 2.6-2.9" fill="none" stroke="${QUIET.sea}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -229,8 +229,9 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
    <text x={MARKET_STAND.x-50} y={MARKET_STAND.z+3} textAnchor="middle" fill="#294f43" fontSize={8} fontWeight="800">ROSA’S MARKET</text></>}
   </g>
  </>,[roads,buildings,localMap,L,comic]);
- const shown=useMemo(()=>!L?[]:win?labelsIn(L,win):L.labels.filter(l=>!l.hidden),[L,win]);
- const live=useMemo(()=>({open:!!friends,names:shown,L,size:pinR/9.5,hit:22*(L?.k??1)}),[friends,shown,L,pinR]);
+ /** Each name as the window shows it, by its place; one without room is missing. */
+ const fit=useMemo(()=>new Map((!L?[]:win?labelsIn(L,win):L.labels.filter(l=>!l.hidden)).map(l=>[l.id,l])),[L,win]);
+ const live=useMemo(()=>({open:!!friends,names:[...fit.values()],L,size:pinR/9.5,hit:22*(L?.k??1)}),[friends,fit,L,pinR]);
  const labelsTop=useMemo(()=> <>
   {/* QA Nov 14 2026: the V / F / J / gashapon marks are drawn after the place and field names, so at phone size they sat on top of
       them (5v5 under a V, BEACH SOCCER under V / F, HOSTEL under a dot). The names are drawn once more here, above every mark
@@ -240,7 +241,7 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
   {!localMap&&<g className="map-labels-top" aria-hidden="true" pointerEvents="none">
     {/* Map restyle (Nov 28 2026): every name is drawn ONCE, here, from the layout (lib/town/mapLayout.ts): a place has one label, and none
         overlaps another, a mark, the rail line or a tap target. Dec 27 2026: its chip too, and as the window shows them (labelsIn); the line to its sign lies under the marks (NameLines). */}
-    {shown.map(l=>{const chip=l.style==='chip'||l.style==='station'||l.style==='market',glyph=comic&&l.style==='station'?l.fs*1.25:0,y=l.z+l.fs*.36,u=pinR/9.5;
+    {L?.labels.filter(l=>!l.hidden).map(q=>{const l=fit.get(q.id);if(!l)return null;const chip=l.style==='chip'||l.style==='station'||l.style==='market',glyph=comic&&l.style==='station'?l.fs*1.25:0,y=l.z+l.fs*.36,u=pinR/9.5;
      return <g key={l.id} data-map-label={l.id} data-label-tier={l.tier} transform={l.rot?`rotate(-90 ${l.x} ${l.z})`:undefined}>
       {/* paper: a soft shadow, no line round it */chip&&[PAPER.wide*u,0].map((o,i)=><rect key={i} x={l.x-l.w/2-o} y={l.z-l.h/2-o+(i?0:PAPER.down*u)} width={l.w+o*2} height={l.h+o*2} rx={l.h*.3+o} fill={i?l.style==='market'?COMIC_MAP.market:l.style==='station'?COMIC_MAP.station:COMIC_MAP.chip:PAPER.shade} opacity={i?undefined:PAPER.see}/>)}
       {glyph>0&&<MapIcon name="train" x={l.x-l.w/2+l.fs*.95} z={l.z} s={l.fs/15}/>}
@@ -251,7 +252,7 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
        :<text x={l.x} y={y} textAnchor="middle" fill={l.style==='sand'?(comic?'#7a4a1e':'#76583a'):'#294f43'} fontSize={l.fs} fontWeight="700">{l.text}</text>}
      </g>;})}
    </g>}
- </>,[localMap,L,comic,INK,shown]);
+ </>,[localMap,L,comic,INK,fit,pinR]);
  // Friends on the map (Oct 23 2026): the party's dots sit above every mark and below "You" (drawn after them; only the name layer above goes over it).
  // Other players (Nov 13 2026, PlayerMapDots): soft unnamed dots from the relay's S.Map, under the friend dots; public world only.
  const you=!localMap&&markerPosition?<g aria-label="Your position" data-map-you="" pointerEvents="none" transform={`translate(${markerPosition.x} ${markerPosition.z}) scale(${pinR/9.5})`} dangerouslySetInnerHTML={{__html:YOU_MARK}}/>:null;

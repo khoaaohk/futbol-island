@@ -2,7 +2,6 @@
  * Travel-map marks (V vending, F fishing, J jobs, and since Dec 27 2026 the quiet discs of what waits under water, mapSheet.ts; before: E and a jetpack badge): the map key's tap tooltips and where the J marks sit.
  * The marks on the map are plain drawings (not buttons); the key explains them in general, not per place (tests/map-markers.cjs).
  */
-import {SIDES} from './mapSheet';
 export type MapMarkKind='vending'|'fishing'|'job'|'under'|'friend'|'players'|'gashapon';
 type Point={x:number;z:number};
 
@@ -25,7 +24,7 @@ export type LegendItem={mark:string;fill:string;label:string;ring?:boolean;frien
 /** The signs' colours: the map (components/IslandOverview.tsx) and its key wear the same. */
 export const SIGN_FILL={v:'#fff8e5',f:'#a5d8da',j:'#f4c263',g:'#f4b9d0'} as const;
 const BASE_LEGEND:readonly LegendItem[]=[
- {mark:'V',fill:SIGN_FILL.v,label:'Vending',tip:'vending'},{mark:'F',fill:SIGN_FILL.f,label:'Fishing',tip:'fishing'},{mark:'J',fill:SIGN_FILL.j,label:'Jobs',tip:'job'},{mark:'gasha',fill:SIGN_FILL.g,label:'Gashapon',tip:'gashapon'},{mark:'',fill:'',label:SIDES.sea.key,quiet:true,tip:'under'},
+ {mark:'V',fill:SIGN_FILL.v,label:'Vending',tip:'vending'},{mark:'F',fill:SIGN_FILL.f,label:'Fishing',tip:'fishing'},{mark:'J',fill:SIGN_FILL.j,label:'Jobs',tip:'job'},{mark:'gasha',fill:SIGN_FILL.g,label:'Gashapon',tip:'gashapon'},{mark:'',fill:'',label:'Under water'/* mapSheet.ts SIDES.sea.key; nothing is imported here */,quiet:true,tip:'under'},
  {mark:'',fill:'#7b4fd6',label:'You',ring:true}];
 const FRIEND_LEGEND:readonly LegendItem[]=[...BASE_LEGEND,{mark:'',fill:'#D62828',label:'Friends',friend:true,tip:'friend'}];
 const PLAYERS_LEGEND:readonly LegendItem[]=[...BASE_LEGEND,{mark:'',fill:'#7a4fe0'/* as their dots on the map (Nov 21 2026) */,label:'Players',players:true,tip:'players'}];

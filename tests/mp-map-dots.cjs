@@ -203,7 +203,7 @@ t('client: dots at cell centres, my own cell left out, counts as badges', () => 
   assert.match(read('components/party/PresenceChoice.tsx'), /world && !near\.length && onMap \? PUBLIC_ROSTER\.furtherMap : PUBLIC_ROSTER\.further/, 'the map line only when others are only far away and the map shows them');
   const M2 = createLoader()('lib/town/mapMarkers.ts');
   assert.deepEqual(Array.from(M2.mapLegend(false, true), (i) => i.label).slice(-1), ['Players']);
-  assert.equal(M2.mapLegend(false, false).length, 7); assert.match(M2.legendTipText('players'), /^Players: /);
+  assert.equal(M2.mapLegend(false, false).length, 6/* Dec 27 2026: "Under water" for Explore and Fly there */); assert.match(M2.legendTipText('players'), /^Players: /);
 });
 
 console.log(`mp-map-dots: ${n} checks passed`);
