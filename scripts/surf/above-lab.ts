@@ -9,7 +9,7 @@ import * as text from '../../lib/graphics/seaSurfText';
 import {paintSeaPictures} from '../../lib/graphics/seaSurfPaint';
 import {paintSea} from '../../lib/surf/surfPaint';
 import {createSeaSwell} from '../../lib/graphics/seaSwell';
-import {CLEAR_WIN_UNIFORMS,patchOceanMaterial,SEA_WATER_LOOK,setIsleField,setSkySeaGlow,setSunGlitter,setWaterDetail,setWaterNight,stepWaterTime,WATER_UNIFORMS} from '../../lib/graphics/waterSurface';
+import {CLEAR_WIN_UNIFORMS,SWIM_CLEAR_UNIFORMS,patchOceanMaterial,SEA_WATER_LOOK,setIsleField,setSkySeaGlow,setSunGlitter,setWaterDetail,setWaterNight,stepWaterTime,WATER_UNIFORMS} from '../../lib/graphics/waterSurface';
 import {createWaterRipples} from '../../lib/graphics/waterRipples';
 import {islandSeaFoam} from '../../lib/graphics/islandSea';
 import * as kit from '../../lib/graphics/seaCreaturesKit';
@@ -49,4 +49,4 @@ function look(time:'day'|'sunset'|'night',eye:number[],to:number[],fov=40,i=0,wo
  cam.fov=fov;cam.updateProjectionMatrix();cam.position.copy(W(eye));cam.lookAt(W(to));cam.updateMatrixWorld();sky.update(cam,time as 'day',1,false);scene.updateMatrixWorld();
  for(let k=0;k<40;k++){G.LAB_NOW+=100;swell?.mesh.onBeforeRender(R,scene,cam as Any,null as Any,null as Any,null as Any);}
  R.info.reset();R.render(scene,cam);return [R.info.render.calls,R.info.render.triangles];}
-G.lab={T,R,scene,cam,sea,field,add,clear,look,list,tick,step(s:number){for(let i=0;i<s*30;i++)tick(1/30);},clearWin:(x:number,z:number,w:number,r:number)=>CLEAR_WIN_UNIFORMS.uClearWin.value.set(x,z,w,r),/** the sea's four pictures, painted at once (the game takes turns) */async paint(){const q=paintSeaPictures(R),p=paintSea(R),U=text.SEA_SURF_UNIFORMS;await q.softly();await p.softly();U.uSfSea.value=q.swell;text.FROTH.value=q.foam;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;},seaPic:()=>text.SEA_SURF_UNIFORMS.uSfSea.value,sf:(i:number)=>(text.SEA_SURF_UNIFORMS.uSf.value as unknown as T.Vector3[])[i].toArray().map(v=>+v.toFixed(3)),kit};
+G.lab={T,R,scene,cam,sea,field,add,clear,look,list,tick,step(s:number){for(let i=0;i<s*30;i++)tick(1/30);},swim:(x:number,z:number,s:number)=>{SWIM_CLEAR_UNIFORMS.uSwimClear.value=s;SWIM_CLEAR_UNIFORMS.uSwimXZ.value.set(x,z);},clearWin:(x:number,z:number,w:number,r:number)=>CLEAR_WIN_UNIFORMS.uClearWin.value.set(x,z,w,r),/** the sea's four pictures, painted at once (the game takes turns) */async paint(){const q=paintSeaPictures(R),p=paintSea(R),U=text.SEA_SURF_UNIFORMS;await q.softly();await p.softly();U.uSfSea.value=q.swell;text.FROTH.value=q.foam;U.uSfRip.value=p.ripple;U.uSfBed.value=p.bed;},seaPic:()=>text.SEA_SURF_UNIFORMS.uSfSea.value,sf:(i:number)=>(text.SEA_SURF_UNIFORMS.uSf.value as unknown as T.Vector3[])[i].toArray().map(v=>+v.toFixed(3)),kit};

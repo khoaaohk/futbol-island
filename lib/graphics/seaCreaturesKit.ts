@@ -308,7 +308,7 @@ col*=vCrT;`;
 // ------------------------------------------------------------------ in the water (Dec 26 2026, owner: "from above it still looks like they are flat and just floating")
 /** The animals are drawn OVER the finished sea and let it through: what stands in the picture already (this hour's colour at this place, its waves, glints and foam) IS the water over them. They used to be solid
  *  and mixed a turquoise of their own, so on the dark sunset sea they were green stickers with cut-out edges. One layer: what is nearer the eye comes first in the index and writes its depth, the rest behind it is not drawn.
- *  No program or draw more than before. vSeaK: x metres offshore, y how see-through the sea is here (there an animal hides the corals under it), z what the distance and `uCr.y` leave of it (0 .. 1: never there or gone at once). */
+ *  No program or draw more than before. vSeaK: x metres offshore, y how see-through the sea is here (there an animal hides the corals under it; round a swimmer only as far out as waterSurface.ts swimClearAlpha lets one see the ground), z what the distance and `uCr.y` leave of it (0 .. 1: never there or gone at once). */
 export const seaBlend=<M extends T.Material>(m:M):M=>{m.blending=T.CustomBlending;m.blendSrc=T.OneFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;return m;};
 const SEA_LINKS='uniform vec3 uSf[24];uniform sampler2D uSfSea,uSfRip,uSeaFoam;varying vec3 vSeaK;';
 const SEA_VERT_HEAD=`varying vec3 vSeaK;uniform sampler2D uIsleTex;uniform vec4 uIsleBox,uClearWin;uniform float uSwimClear;uniform vec2 uSwimXZ;`;
@@ -320,7 +320,7 @@ const seaVert=(normal:string,room:string,gone:readonly [number,number],here:stri
 #endif
  vec4 vlW=modelMatrix*vlP;vVeilY=vlW.y;vVeilW=vlW.xyz;
  vec2 iC=clamp(vlW.xz,uIsleBox.xy,uIsleBox.xy+uIsleBox.zw);vSeaK.x=textureLod(uIsleTex,(iC-uIsleBox.xy)/uIsleBox.zw,0.).r+length(vlW.xz-iC);
- vSeaK.y=max(uClearWin.z*(1.-smoothstep(uClearWin.w*.7,uClearWin.w,distance(vlW.xz,uClearWin.xy)))*(1.-smoothstep(16.,26.,vSeaK.x)),uSwimClear*(1.-smoothstep(4.,9.5,distance(vlW.xz,uSwimXZ))));
+ vSeaK.y=max(uClearWin.z*(1.-smoothstep(uClearWin.w*.7,uClearWin.w,distance(vlW.xz,uClearWin.xy)))*(1.-smoothstep(16.,26.,vSeaK.x)),uSwimClear*(1.-smoothstep(4.,9.5,distance(vlW.xz,uSwimXZ)))*(1.-smoothstep(7.,20.,vSeaK.x)));
  vSeaK.z=${here}*(1.-smoothstep(${gone[0].toFixed(1)},${gone[1].toFixed(1)},distance(vlW.xyz,cameraPosition)));
  ${flat[0]==='v'?`bool flat8=vCrS.x>7.5;if(flat8){vec3 at=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz,d=mat3(modelMatrix)*(mat3(instanceMatrix)*(position*(vCrS.x>8.5?vec3(1.):${flat})));vec2 L=uSf[11].xz*.75;float up=max(at.y-VEIL_SEA+min(.05+4.2*(1.-exp(-max(vSeaK.x,0.)/3.4)),3.),0.);
  vCrP=vec3(uSf[10].g*(1.-smoothstep(28.,70.,vSeaK.x))*smoothstep(.15,.8,up),0.,0.);vlW.xyz=vec3(at.x+d.x,at.y-up,at.z+d.z);vlW.xz-=L*up/sqrt(1.-dot(L,L));vVeilW=vlW.xyz;vVeilY=vlW.y;vCrN=vec3(0.,1.,0.);
