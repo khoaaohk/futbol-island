@@ -31,6 +31,7 @@ import {MapLive} from './mapLive';
 import FriendMapDots from './FriendMapDots';
 import PlayerMapDots from './PlayerMapDots';
 import type {FriendDot} from '@/lib/town/friendMarks';
+import {castleMarks} from '@/lib/town/castleMarks';
 import {labelsIn,layoutMap,CLASSIC_MAP_NAMES,type MapLabel,type MapLayout,type MapWindow} from '@/lib/town/mapLayout';
 import {comicOn} from '@/lib/graphics/comicLook';
 import {STADIUM_NAME,STADIUM_NAME_CAPS} from '@/lib/stadium/dripfc';
@@ -230,7 +231,7 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
   </g>
  </>,[roads,buildings,localMap,L,comic]);
  /** Each name as the window shows it, by its place; one without room is missing. */
- const fit=useMemo(()=>new Map((!L?[]:win?labelsIn(L,win):L.labels.filter(l=>!l.hidden)).map(l=>[l.id,l])),[L,win]);
+ const fit=useMemo(()=>new Map((!L?[]:win?labelsIn(L,win,castleMarks(L)):L.labels.filter(l=>!l.hidden)).map(l=>[l.id,l])),[L,win]);
  const live=useMemo(()=>({open:!!friends,names:[...fit.values()],L,size:pinR/9.5,hit:22*(L?.k??1)}),[friends,fit,L,pinR]);
  const labelsTop=useMemo(()=> <>
   {/* QA Nov 14 2026: the V / F / J / gashapon marks are drawn after the place and field names, so at phone size they sat on top of

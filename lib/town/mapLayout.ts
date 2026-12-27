@@ -60,7 +60,7 @@ export const MAP_FRAME={x0:FLIGHT_BOUNDS.minX-8,z0:FLIGHT_BOUNDS.minZ-8,x1:FLIGH
 export const HOME_FRAME=(()=>{const b=HOME_BOUNDS,x0=b.minX-8,z0=b.minZ-8,east=Math.min(b.maxX+8,Math.max(Math.max(...CAY_SHORE.map(p=>p.x),...SUMMIT_SHORE.map(p=>p.x))+24,Math.max(...DIVE_SPOTS.map(d=>d.surface.x))+22));
  return {x0,z0,x1:east,z1:b.maxZ+8};})();
 /** px per world unit for a frame of w x h (the same rule IslandTravelMap uses: the sheet's own, mapSheet.ts, or contain under MAP_FIT_QUERY). */
-export function mapFrameScale(w:number,h:number,fit:boolean):number{const F=HOME_FRAME,mw=HOME_BOUNDS.maxX-HOME_BOUNDS.minX+16,mh=F.z1-F.z0;return fit?Math.min(w/Math.min(mw,F.x1-F.x0),h/mh):sheetScale(w,h);}
+export const mapFrameScale=(w:number,h:number,fit:boolean):number=>sheetScale(w,h,fit);
 
 /** Each station pin sits on the platform side, 7 m off the line (TrainMapMarks TRAIN_PINS: the same rule). */
 export const STATION_PINS=TRAIN_STATIONS.map(st=>{const c=trackAt(st.s),nx=c.tz*st.side,nz=-c.tx*st.side;return {id:st.id,name:st.name,x:c.x+nx*7,z:c.z+nz*7,nx,nz};});
@@ -225,7 +225,7 @@ export function layoutMap(options:MapLayoutOptions={}):MapLayout{
 
 /** The names as a window shows them. One that its edge would cut or a button would cover steps in beside its sign; where there is no room, or its sign is out of sight, it is left out until the map
  *  is moved (the sea's side does the same, lib/under/seaChart.ts). Worked out when the map has come to rest, never while it moves. */
-export function labelsIn(L:MapLayout,v:MapWindow):MapLabel[]{
+export function labelsIn(L:MapLayout,v:MapWindow,/** further marks the names keep off: the sand castles */more:readonly Circle[]=[]):MapLabel[]{
  const out:MapLabel[]=[],late:MapLabel[]=[],taken:Rect[]=[],at=(l:MapLabel,x=l.x,z=l.z)=>rectOf(x,z,l.w,l.h);
  const free=(r:Rect)=>r.x0>=v.x0-.01&&r.x1<=v.x1+.01&&r.z0>=v.z0-.01&&r.z1<=v.z1+.01&&!v.holes.some(h=>rectsTouch(r,h,0));
  for(const l of L.labels)if(!l.hidden){const r=at(l);if(!rectsTouch(r,v,0))continue;if(free(r)){out.push(l);taken.push(r);}else late.push(l);}
@@ -233,9 +233,9 @@ export function labelsIn(L:MapLayout,v:MapWindow):MapLabel[]{
  const step=(l:MapLabel):Pt|undefined=>{const own=l.style==='quiet'?L.pinAt[l.id]:l.anchor,X=(x:number)=>into(x,v.x0+l.w/2,v.x1-l.w/2),Z=(z:number)=>into(z,v.z0+l.h/2,v.z1-l.h/2);
   if(own&&(own.x<v.x0||own.x>v.x1||own.z<v.z0||own.z>v.z1))return;
   const spots:Pt[]=[{x:X(l.x),z:Z(l.z)}],r=(l.style==='quiet'?L.pinAt[l.id].r:L.dotR)+4;
-  if(own){const dx=l.w/2+r,dz=l.h/2+r;for(const [x,z] of [[0,dz],[0,-dz],[dx,0],[-dx,0]])spots.push({x:X(own.x+x),z:Z(own.z+z)});}
+  if(own){const dx=l.w/2+r,dz=l.h/2+r;/* beside its sign, then a little further off at the end of its line */for(const f of l.style==='quiet'?[1]:[1,1.7,2.5])for(const [x,z] of [[0,1],[0,-1],[1,0],[-1,0],[.6,1],[-.6,1],[.6,-1],[-.6,-1]])spots.push({x:X(own.x+x*dx*(z?1:f)),z:Z(own.z+z*dz*f)});}
   else for(const h of v.holes){const [a]=spots;if(rectsTouch(at(l,a.x,a.z),h,0))spots.push({x:X(h.x0-l.w/2-1),z:a.z},{x:X(h.x1+l.w/2+1),z:a.z},{x:a.x,z:Z(h.z0-l.h/2-1)},{x:a.x,z:Z(h.z1+l.h/2+1)});}
-  return spots.find(c=>{const b=at(l,c.x,c.z);return free(b)&&(own||Math.abs(c.x-l.x)<=l.w/2&&Math.abs(c.z-l.z)<=l.h/2+r)&&!taken.some(t=>rectsTouch(b,t,2))&&!L.pins.some(p=>!p.hidden&&circleTouchesRect(p,p.r+1,b))&&!L.dots.some(d=>d.of!==l.id&&circleTouchesRect(d,d.r+1,b))&&!lineHits(b,RAIL,2.1);});};
+  return spots.find(c=>{const b=at(l,c.x,c.z);return free(b)&&(own||Math.abs(c.x-l.x)<=l.w/2&&Math.abs(c.z-l.z)<=l.h/2+r)&&!taken.some(t=>rectsTouch(b,t,2))&&!L.pins.some(p=>!p.hidden&&circleTouchesRect(p,p.r+1,b))&&!L.dots.some(d=>d.of!==l.id&&circleTouchesRect(d,d.r+1,b))&&!more.some(c=>circleTouchesRect(c,c.r,b))&&!lineHits(b,RAIL,2.1);});};
  for(const l of late)for(const q of l.less?[l,{...l,...l.less}]:[l]){const c=step(q);if(c){out.push({...q,x:round(c.x),z:round(c.z)});taken.push(at(q,c.x,c.z));break;}}
  return out;
 }

@@ -1,6 +1,6 @@
 'use client';
 import {DIVE_SPOTS} from '@/lib/town/water/diveSpots';
-import {clearOf,onGround,QUIET,quietMark,sheetScale,SIDES,turn,YOU_MARK} from '@/lib/town/mapSheet';
+import {clearOf,ISLES,onGround,QUIET,quietMark,sheetScale,SIDES,turn,YOU_MARK} from '@/lib/town/mapSheet';
 import {COMIC_MAP,comicMapNames} from './IslandMapComic';
 import {DoneButton} from './DoneButton';
 import shell from './ModalShell.module.css';
@@ -22,9 +22,9 @@ import {CLASSIC_MAP_NAMES,layoutMap,mapLabelScale,MAP_PLACES,signBoxes} from '@/
  *  with it in view whenever the player can stay in view too (stadiumPan), and it wears "NEW" until the player has been there
  *  (STADIUM_SEEN_KEY, written once by stadium2Area.ts on the first arrival near the bowl). */
 const STAD=MAP_PLACES[5].point;export const STADIUM_SEEN_KEY='fi2-stadium-seen-v1';const seen=()=>{try{return !!localStorage.getItem(STADIUM_SEEN_KEY);}catch{return true;}};
-/** The opening pan's x: centred on the player, moved west just enough that the stadium pin + its short label (`m` px) are in view, if the
- *  player then stays `m` px inside the right edge; else centred as before. Pure (tests/x5-first-visit.cjs). */
-export const stadiumPan=(px:number,sx:number,w:number,m=56)=>sx-m>=px+m-w?Math.min(px-w/2,sx-m):px-w/2;
+/** The opening pan's x: centred on the player, moved west just enough that the stadium pin (`m` px; its label steps in beside it) is in view, if the
+ *  player then stays `m` px inside the right edge; else centred as before. Pure (tests/x5-first-visit.cjs; on every real phone tests/two-maps.cjs). */
+export const stadiumPan=(px:number,sx:number,w:number,m=44)=>sx-m>=px+m-w?Math.min(px-w/2,sx-m):px-w/2;
 import {comicOn} from '@/lib/graphics/comicLook';
 type Props={position:{x:number;z:number};open:boolean;onOpenChange:(open:boolean)=>void;roads:MapFootprint[];buildings:MapFootprint[]};
 type Direction='up'|'right'|'down'|'left';
@@ -79,7 +79,7 @@ export default function IslandTravelMap({position:stands,open,onOpenChange,roads
  const legend=mapLegend(usePartyHasFriends(open),usePlayersOnMap(open));// "Players": public world, other players on the map (Nov 13 2026)
  const needsCenter=useRef(true),drag=useRef<{id:number;sx:number;sy:number;x:number;y:number;last:{x:number;y:number};moved:boolean}|null>(null),swallowClick=useRef(false);
  useEffect(()=>{if(open)return;const d=drag.current;drag.current=null;swallowClick.current=false;stage.current?.removeAttribute('data-dragging');if(d&&view.current?.hasPointerCapture(d.id))view.current.releasePointerCapture(d.id);},[open]);
- const scale=size.w&&size.h?size.fit?Math.min(size.w/CONTENT_W,size.h/HOME_H):sheetScale(size.w,size.h):0,stageW=MAP_W*scale,stageH=MAP_H*scale;
+ const scale=size.w&&size.h?sheetScale(size.w,size.h,size.fit):0,stageW=MAP_W*scale,stageH=MAP_H*scale;
  // A frame larger than the whole sea (a very wide, short window): the map lies in its middle.
  const offX=Math.max(0,Math.round((size.w-stageW)/2)),offY=Math.max(0,Math.round((size.h-stageH)/2));
  const maxX=Math.max(0,Math.floor(stageW-size.w)),maxY=Math.max(0,Math.floor(stageH-size.h));
@@ -91,7 +91,7 @@ export default function IslandTravelMap({position:stands,open,onOpenChange,roads
  useLayoutEffect(()=>{const el=view.current;if(!open||!scale||!el||el.clientWidth!==size.w||el.clientHeight!==size.h/* turned or resized while it was closed: the measure above brings it back here */)return;/* the names keep clear of the buttons too: where they lie, read once a size */const still=Array.from(el.parentElement!.querySelectorAll('button'),b=>[b.offsetLeft-4,b.offsetTop-4,b.offsetLeft+b.offsetWidth+4,b.offsetTop+b.offsetHeight+8]).filter(b=>b[2]-b[0]>8);setHoles(still);
   if(!needsCenter.current){setPan(p=>{const c=clamp(p.x,p.y);return c.x===p.x&&c.y===p.y?p:c;});return;}
   needsCenter.current=false;setEased(false);const P=position,at=from.current.at,home=P.x>=HOME.minX&&P.x<=HOME.maxX&&P.z>=HOME.minZ&&P.z<=HOME.maxZ,tall=HOME_H*scale<=size.h;
-  if(at){setPan(around(at));return;}/* a short screen opens on all the islands; from out at sea on where you are */if(size.fit&&home){setPan(clamp((HOME_X-MAP_X+CONTENT_W/2)*scale-size.w/2,(HOME_Z-MAP_Z+HOME_H/2)*scale-size.h/2));return;}
+  if(at){setPan(around(at));return;}/* a short screen opens on all the islands; from out at sea on where you are */if(size.fit&&home){setPan(clamp((ISLES.x-MAP_X+ISLES.w/2)*scale-size.w/2,(ISLES.z-MAP_Z+ISLES.h/2)*scale-size.h/2));return;}
   const comic=comicOn(),you=[(P.x-MAP_X)*scale,(P.z-MAP_Z)*scale] as const,bowl=[(STAD.x-MAP_X)*scale,(STAD.z-MAP_Z)*scale] as const,top=you[1]-size.h*(tall?.56:.5),L=layoutMap({k:mapLabelScale(scale),names:comic?comicMapNames(buildings):CLASSIC_MAP_NAMES,comic}),want=seen()?clamp(you[0]-size.w/2,top,home&&!tall):clamp(stadiumPan((position.x-MAP_X)*scale,(STAD.x-MAP_X)*scale,size.w),top,home&&!tall);
   const [x,y]=clearOf([want.x,want.y],{w:size.w,h:size.h,max:[maxX,maxY],keep:!seen()&&bowl[0]>want.x&&bowl[0]<want.x+size.w?[you,bowl]:[you],holes:still,signs:[...signBoxes(L),...castleMarks(L).map(c=>[c.x-c.r,c.z-c.r,c.x+c.r,c.z+c.r,20])].map(b=>[(b[0]-MAP_X)*scale,(b[1]-MAP_Z)*scale,(b[2]-MAP_X)*scale,(b[3]-MAP_Z)*scale,b[4]])});setPan({x:Math.round(x),y:Math.round(y)});
  },[open,scale,size.w,size.h]);// eslint-disable-line react-hooks/exhaustive-deps

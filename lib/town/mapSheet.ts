@@ -7,9 +7,13 @@
  * Pure: no React, no DOM, nothing imported (the first download and the sea's own files both read it). Island metres, x east, z south.
  * tests/two-maps.cjs holds every mark to the real place.
  */
-/** Screen points a metre for a window of w x h: the islands fill a wide one as ever (their own water is 1390 x 634 m); a narrow phone shows 420 m across, never under
- *  .70. (Before, at 390: 335 m across on the island's side, no sea in sight, and 824 m on the sea's, where names had no room.) */
-export const sheetScale=(w:number,h:number)=>Math.max(.7,Math.min(w/420,Math.max(w/1390,h/634)));
+/** The islands with the water round them, metres (HOME_BOUNDS without the surf's sea). */
+export const ISLES={x:-518,z:-326,w:1390,h:634} as const;
+/** A phone held sideways: the window is some 250 points high. */
+export const SHORT='(max-height:500px)';
+/** Screen points a metre for a window of w x h: the islands fill a wide one as ever; a narrow phone shows 420 m across, never under .70. (Before, at 390: 335 m across on the
+ *  island's side, no sea in sight, and 824 m on the sea's, where names had no room.) `short`: all the islands lie in it, on both sides. */
+export const sheetScale=(w:number,h:number,short=false)=>short?Math.min(w/ISLES.w,h/ISLES.h):Math.max(.7,Math.min(w/420,Math.max(w/ISLES.w,h/ISLES.h)));
 /** Label size step for a frame: labels are world-sized, so a map drawn small gets bigger labels (and fewer of them). `scale` = px per
  *  world unit (IslandTravelMap). Steps, not a continuous value, so the layout is computed a handful of times at most. */
 export function mapLabelScale(scale:number):number{if(!(scale>0))return 1;const want=1/scale;return want<=1.04?1:want<=1.2?1.2:want<=1.6?1.5:want<=2.1?2:2.5;}

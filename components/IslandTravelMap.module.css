@@ -92,7 +92,9 @@
 @media(max-height:500px){
  .dialog .panel>.body{padding:0 max(var(--phone-gutter),env(safe-area-inset-right,0px)) 10px max(var(--phone-gutter),env(safe-area-inset-left,0px))}
  .frame{border-width:4px;border-radius:24px 30px 22px 26px}
- .arrow[data-dir=up]{top:8px}.arrow[data-dir=down]{bottom:10px}
+ /* a column at the right edge (Dec 27 2026): in the middle the lower one lay on the 11v11 pitch and the History Museum */
+ .arrow[data-dir=up],.arrow[data-dir=down]{left:auto;right:12px;margin-left:0}.arrow[data-dir=up]{top:8px}.arrow[data-dir=down]{bottom:10px}.arrow[data-dir=left],.arrow[data-dir=right]{top:50%;bottom:auto;margin-top:-22px}
+ @media(max-width:700px){.turn{padding:0 11px;font-size:13px}.turn svg{display:none}}
  /* Landscape phones (Oct 23 2026, landscape audit batch 3): the map is CONTAINED here (MAP_FIT_QUERY in IslandTravelMap.tsx), so the
     whole island and every pin (History Museum) show without panning. The key stays ONE row when it fits (6 or 7 entries; flex
     wrap keeps it balanced as 4 + 3 only when it cannot), and its V / F / J buttons are 44 px tall boxes, not 22 px + ::before. */
