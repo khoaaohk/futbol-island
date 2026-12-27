@@ -1,7 +1,7 @@
 /** Three that breathe air like you, one program: the orca with its calf, the manatee that grazes the meadow, the sea lion that spins round you.
  *  Football idea, orca: a family that hunts as one line; everybody knows where the other is, and they turn together. Manatee: no hurry on the ball; head up between two touches.
  *  Sea lion: first touch and turn; it goes round you before you have looked. */
-import {ashore,ball,BANK,bank,both,build,clamp,col,ease,fin,go,hash,herd,leaf,len,lifeMaterial,loft,mover,once,past,sound,TO,wake,wrap,yieldTo,type Life,type LifeOptions,type V3,ROW} from './kit';
+import {abreast,ashore,ball,BANK,bank,both,build,clamp,col,ease,fin,go,hash,herd,leaf,len,lifeMaterial,loft,mover,once,past,sound,TO,wake,wrap,yieldTo,type Life,type LifeOptions,type V3,ROW} from './kit';
 import {bubbles,cruise,cruiser,limb,NOW,RISE,type Round} from './parts';
 /** z, half width, height over the axis, depth under it, squareness, height of the axis. */
 const ORCA=[[1.000,.004,.004,.004,1,-.030],[.985,.052,.036,.040,1,-.032],[.930,.102,.082,.078,1,-.026],[.840,.150,.134,.118,1,-.016],[.700,.198,.182,.162,1,-.004],[.500,.238,.226,.206,1,0],[.250,.254,.248,.230,1,0],[0,.242,.240,.222,1,0],[-.250,.200,.206,.190,1,0],[-.480,.140,.154,.142,1,.004],[-.680,.080,.104,.096,1,.008],[-.830,.042,.064,.060,1,.012],[-.940,.024,.034,.032,1,.014],[-.990,.006,.010,.010,1,.014]] as const;
@@ -93,11 +93,11 @@ export function createOrca(o:LifeOptions&{range?:number}):Life{
  const tier=o.tier??0,n=o.n??[2,2,1][tier],at=o.at??[0,-8,0],size=o.scale??2.6,floor=o.floor??(()=>-1e3),seed=o.seed??1,turn=hash(seed*1.9)<.5?1:-1;
  const h=herd({name:'orca',built:once('orca',orcaModel),material:look(o,0),n,U:o.U,floor:o.floor,tier,r:1.15*size,from:15,to:22}),P=h.P;
  const K:Round={R:o.range??17,speed:1.75,turn,size,low:.62*size,top:1.3,keep:5.4,see:21,rate:.40,lean:.6,wide:1.15*size,ahead:5,over:.55,sway:1.3};
- const all=Array.from({length:n},(_,i)=>({...cruiser(at,K.R,i,hash(seed)*6.283-turn*i*.16,seed+i*2.3,K.low,floor,turn),/* how far it has rolled over, 0..1 (its `roll` is the lean of go()) */over:0,rest:2+i*.9,big:i?.56:1}));let heard=-9;
+ const all=Array.from({length:n},(_,i)=>({...cruiser(at,K.R,i,hash(seed)*6.283-turn*i*.16,seed+i*2.3,K.low,floor,turn),/* how far it has rolled over, 0..1 (its `roll` is the lean of go()) */over:0,rest:2+i*.9,big:i?.56:1}));/* it begins at her side, not in her wake */for(let i=1;i<n;i++){const m=all[0],c=all[i],a=m.yaw;c.x=m.x-Math.cos(a)*2*turn-Math.sin(a)*2.2;c.z=m.z+Math.sin(a)*2*turn-Math.cos(a)*2.2;c.yaw=a;}let heard=-9;
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(t){heard=t;for(const c of all)if(c.over<=0)c.rest=Math.min(c.rest,.2+c.i*.7);},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
   for(let i=0;i<all.length;i++){const c=all[i];
-   // the calf keeps to its mother's side
-   if(i){const m=all[0],a=m.yaw,X=m.x+Math.cos(a)*1.9*turn-Math.sin(a)*.7,Z=m.z-Math.sin(a)*1.9*turn-Math.cos(a)*.7,e=Math.max(0,len(X-c.x,m.y-.2-c.y,Z-c.z)-.3);TO[0]=X+Math.sin(a)*2.4;TO[1]=Math.min(-1.1,m.y+.25);TO[2]=Z+Math.cos(a)*2.4;TO[3]=K.speed+Math.min(1.2,e*.6);TO[4]=.9;TO[5]=.5;TO[6]=dt;go(c);yieldTo(c,p,2.2,dt);bank(o,c);ashore(c,dt);sound(c,floor,3);if(c.y<c.fy+.9)c.y+=(c.fy+.9-c.y)*(1-Math.exp(-dt*4));if(c.y>-.9)c.y=-.9;c.d=all[0].d;c.look+=(m.look*.6-c.look)*(1-Math.exp(-dt));}
+   // the calf keeps to its mother's side, beside her tail, on the inside of her round: the shorter way, and her body is free for whoever comes
+   if(i){const m=all[0],a=m.yaw,X=m.x-Math.cos(a)*2*turn-Math.sin(a)*2.2,Z=m.z+Math.sin(a)*2*turn-Math.cos(a)*2.2,e=(X-c.x)*Math.sin(a)+(Z-c.z)*Math.cos(a);TO[0]=X+Math.sin(a)*5;TO[1]=Math.min(-1.1,m.y+.25);TO[2]=Z+Math.cos(a)*5;TO[3]=K.speed*Math.max(.45,1+.35*Math.min(e,2));TO[4]=.9;TO[5]=.5;TO[6]=dt;go(c);yieldTo(c,p,2.2,dt);if(!h.busy(i)&&!h.busy(0))abreast(c,m,.42*size,.8*size,dt,1);bank(o,c);ashore(c,dt);sound(c,floor,3);if(c.y<c.fy+.9)c.y+=(c.fy+.9-c.y)*(1-Math.exp(-dt*4));if(c.y>-.9)c.y=-.9;c.d=all[0].d;c.look+=(m.look*.6-c.look)*(1-Math.exp(-dt));}
    else cruise(c,K,o,at,p,floor);
    const hit=h.hit[i];if(h.news[i]){/* it answers with a slow turn right round */h.news[i]=0;if(c.over<=0)c.over=.03;}
    if(c.over>0){c.over+=dt/(hit>0?2.4:3.4);if(c.over>=1){c.over=0;c.rest=15+hash(t+c.s)*10;}}else if((c.rest-=dt)<0&&(c.d<11||t-heard<6))c.over=.001;
@@ -119,7 +119,7 @@ export function createManatee(o:LifeOptions&{range?:number}):Life{
    // on its back: once you have been beside it a little
    if(c.lie>0){c.lie+=dt/7.5;if(c.lie>=1){c.lie=0;c.rest=16+hash(t+c.s)*10;}}else if(near>.5&&!up&&(c.rest-=dt)<0)c.lie=.001;const k=c.lie,over=k>0?ease(0,.28,k)-ease(.72,1,k):0;
    c.look+=(clamp(wrap(Math.atan2(dx,dz)-m.yaw),-.8,.8)*near*(1-c.eat)*(1+.5*hit)-c.look)*(1-Math.exp(-dt*(1.6+8*hit)));c.amp+=((eat||c.lie>0?.22:.45+m.speed*.75)-c.amp)*(1-Math.exp(-dt));c.q=(c.q+dt*(1.1+m.speed*1.7))%12.56637061436;
-   P[0]=m.x;P[1]=m.y;P[2]=m.z;P[3]=m.pitch*.6*(1-c.eat)-.42*c.eat+.03*Math.sin(t*.6+c.s);P[4]=m.yaw;P[5]=0;P[6]=size*(1-.22*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;h.iB[j+1]=-m.turn*.2+over*3.14159-/* and it leans over to you */.42*hit*Math.sign(h.blow[i*ROW+8]);h.iB[j+2]=up&&m.y>-1.1?1:Math.max(hit,over>.5?.7:0);h.iB[j+3]=Math.max(c.eat,over*.75);}
+   P[0]=m.x;P[1]=m.y;P[2]=m.z;P[3]=m.pitch*.6*(1-c.eat)-.42*c.eat+.03*Math.sin(t*.6+c.s);P[4]=m.yaw;P[5]=0;P[6]=size*(1-.22*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=hash(c.s);h.iB[j]=m.turn;h.iB[j+1]=-m.turn*.45+over*3.14159-/* and it leans over to you */.42*hit*Math.sign(h.blow[i*ROW+8]);h.iB[j+2]=up&&m.y>-1.1?1:Math.max(hit,over>.5?.7:0);h.iB[j+3]=Math.max(c.eat,over*.75);}
   h.show();}};}
 /** The sea lion: a playmate. Far off it loops about its bay and goes up for air; near you it goes round you, over and under, and rolls as it goes. */
 export function createSeaLion(o:LifeOptions&{range?:number}):Life{

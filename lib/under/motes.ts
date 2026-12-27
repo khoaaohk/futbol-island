@@ -1,4 +1,5 @@
 /** The small life of the water in one draw: drifting specks round the eye, bubble springs, the diver's breath; and the halos of the lamps. */
+import {PASS_GLSL,PASSING} from './life/passing';
 import * as T from 'three';
 import {WATER_GLSL,type WaterUniforms} from './water';
 import {dice} from './shapes';
@@ -11,10 +12,10 @@ export function createMotes(U:WaterUniforms,vents:readonly {x:number;y:number;z:
  /* smoke of the deep chimneys: soft dark clouds; none until one stands near (a point above the line is not drawn) */const s0=i;for(let v=0;v<stacks;v++)for(let q=0;q<PUFFS;q++,i++){p[i*3+1]=99;k.set([3,q/PUFFS,r(),r()],i*4);}
  const b0=i;for(let q=0;q<BREATH;q++,i++)k.set([2,-99,r(),r()],i*4);
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3).setUsage(T.DynamicDrawUsage));g.setAttribute('aK',new T.BufferAttribute(k,4).setUsage(T.DynamicDrawUsage));
- const m=new T.ShaderMaterial({uniforms:{...U,uPx:{value:900},uRush:{value:0},/** So far the water has carried them (m). */uDrift:{value:new T.Vector3()}},transparent:true,depthWrite:false,vertexShader:/* glsl */`
-attribute vec4 aK;uniform float uTime,uPx,uRush;uniform vec3 uCam,uDrift;varying float vA,vB;varying vec3 vD;varying vec3 vP;
+ const m=new T.ShaderMaterial({uniforms:{...U,uPx:{value:900},uRush:{value:0},/** So far the water has carried them (m). */uDrift:{value:new T.Vector3()},uPass:PASSING},transparent:true,depthWrite:false,vertexShader:/* glsl */`
+attribute vec4 aK;uniform float uTime,uPx,uRush;uniform vec3 uCam,uDrift;${PASS_GLSL}varying float vA,vB;varying vec3 vD;varying vec3 vP;
 void main(){vec3 p=position;float s,a;vB=1.;
- if(aK.x<.5){p+=vec3(sin(uTime*.21+aK.y*30.),uTime*-.05+sin(uTime*.3+aK.z*20.)*.4,cos(uTime*.17+aK.w*30.))*.9;p=mod(p+uDrift-uCam+15.,30.)-15.+uCam;float d=distance(p,uCam);s=(.018+.022*aK.y)*(1.+.9*uRush);a=min(1.,.55*(1.+.9*uRush))*(1.-smoothstep(9.,14.5,d))*smoothstep(.6,2.2,d);vB=0.;}
+ if(aK.x<.5){p+=vec3(sin(uTime*.21+aK.y*30.),uTime*-.05+sin(uTime*.3+aK.z*20.)*.4,cos(uTime*.17+aK.w*30.))*.9;p=mod(p+uDrift-uCam+15.,30.)-15.+uCam;/* somebody large goes by: they are carried round and after it (wake.ts) */if(uPass.w>.05){vec4 b=passing(p);float w=b.w*b.w*min(1.4,.25*uPass.w);p+=(b.xyz*.5+cross(b.xyz,vec3(sin(aK.y*9.),1.,cos(aK.z*7.)))*sin(uTime*1.9+aK.w*6.))*w;}float d=distance(p,uCam);s=(.018+.022*aK.y)*(1.+.9*uRush);a=min(1.,.55*(1.+.9*uRush))*(1.-smoothstep(9.,14.5,d))*smoothstep(.6,2.2,d);vB=0.;}
  else if(aK.x<1.7){float L=aK.x<1.2?1.:.45,top=-p.y,T=top/(1.15+.3*aK.z)/(aK.x<1.2?1.:1.),u=fract(aK.y+uTime/T);float h=u*top;p.y+=h;float sp=(.10+h*.045)*L;p.x+=sin(aK.z*40.+uTime*2.3+h*1.4)*sp+(aK.w-.5)*sp*2.;p.z+=cos(aK.w*40.+uTime*2.+h*1.2)*sp+(aK.z-.5)*sp*2.;s=(.05+.11*aK.w*aK.w)*(1.+h*.05)*L*1.15;a=.85*smoothstep(0.,.03,u);}
  else if(aK.x>2.5){float u=fract(aK.y+uTime*.085),h=u*13.;p.y+=h;p.x+=.9*u*u*sin(aK.z*20.+uTime*.35)*2.+u*2.2+(aK.z-.5)*u*2.4;p.z+=.9*u*u*cos(aK.w*20.+uTime*.3)*2.+(aK.w-.5)*u*2.4;s=(.95+4.6*u*(1.-.28*u))*(.85+.3*aK.z);float d=distance(p,uCam);a=.86*smoothstep(0.,.05,u)*(1.-smoothstep(.45,1.,u))*smoothstep(1.2,4.5,d);vB=2.+u;}
  else{float t=uTime-aK.y;p.y+=t*1.25+t*t*.12;p.x+=sin(aK.z*30.+t*4.)*.10*min(1.,t);p.z+=cos(aK.w*30.+t*3.4)*.10*min(1.,t);s=(.035+.075*aK.z)*(aK.z>1.?1.2+.4*min(1.,t):.6+min(1.,t));a=t<0.||t>5.?0.:.9*(1.-smoothstep(3.6,5.,t))*smoothstep(.5,1.7,distance(p,uCam));}

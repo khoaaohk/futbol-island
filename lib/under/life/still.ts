@@ -2,7 +2,7 @@
  *  and a pair of leafy sea dragons that sway like weed.
  *  Football idea, grouper: the keeper; big, calm, always where the play comes to. Boxfish: turn on the ball in the tightest space. Trumpetfish: hide your run, stand still among the others, then go.
  *  Sea dragons: mirror your partner; whoever moves with the other never loses them. */
-import {ball,both,build,col,ease,hash,herd,leaf,lifeMaterial,loft,once,tube,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {apart,ball,both,build,col,ease,hash,herd,leaf,lifeMaterial,loft,once,tube,type Life,type LifeOptions,type Patch,type V3} from './kit';
 import {bubbles,edge,flip,idler,limb,NOW,RISE,stay,type Stay} from './parts';
 const v3=(...l:number[][])=>l as V3[];
 const sides=(part:number,A:V3[],B:V3[],nu:number,nv:number,far=false):Patch[]=>[leaf(part,A,B,nu,nv,1,far),leaf(part,flip(A),flip(B),nu,nv,1,far)];
@@ -114,7 +114,7 @@ export function createBoxfish(o:LifeOptions&{range?:number}):Life{
  const h=herd({name:'boxfish',built:once('boxfish',boxfishModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.42*size,from:5.5,to:8.5,see:36}),P=h.P,K:Stay={R:o.range??1.9,tall:.7,speed:.42,rate:1.7,lean:.1,low:.34*size,top:.6,keep:1.15,see:7,wide:.34*size,ahead:.5,rest:4.5,fond:.75};
  const all=Array.from({length:n},(_,i)=>({c:idler([at[0]+(i?Math.cos(i*2.4)*1.2:0),at[1]+i*.25,at[2]+(i?Math.sin(i*2.4)*1.2:0)],K.R,seed+i*3.7,K.low,floor),spin:0,rest:1.5+i*1.1,w:i%2?-1:1,home:[at[0]+(i?Math.cos(i*2.4)*1.1:0),at[1]+i*.25,at[2]+(i?Math.sin(i*2.4)*1.1:0)] as V3}));
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const f of all){if(f.spin<=0)f.rest=.1+hash(f.c.s)*.7;}},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
-  for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+(i?Math.cos(i*2.4)*1.1:0);f.home[1]=at[1]+i*.25;f.home[2]=at[2]+(i?Math.sin(i*2.4)*1.1:0);stay(c,K,o,f.home,p,floor);const hit=h.hit[i];if(h.news[i]){/* round and round like a top */h.news[i]=0;if(f.spin<=0)f.spin=.05;}
+  for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+(i?Math.cos(i*2.4)*1.1:0);f.home[1]=at[1]+i*.25;f.home[2]=at[2]+(i?Math.sin(i*2.4)*1.1:0);stay(c,K,o,f.home,p,floor);for(let k=0;k<i;k++)apart(c,all[k].c,.85*size,dt);const hit=h.hit[i];if(h.news[i]){/* round and round like a top */h.news[i]=0;if(f.spin<=0)f.spin=.05;}
    if(f.spin>0){f.spin+=dt/(hit>0?1.4:2.4);if(f.spin>=1){f.spin=0;f.rest=6+hash(t+c.s)*7;f.w=-f.w;}}else if(f.rest<1||c.near>.3){if((f.rest-=dt)<0)f.spin=.001;}
    const k=f.spin,e=k>0?ease(0,.62,k):0,kiss=k>.55?Math.sin((k-.55)/.45*3.14159):0;c.amp+=((.25+c.speed*1.5+.7*hit)-c.amp)*(1-Math.exp(-dt*(2+8*hit)));c.q=(c.q+dt*(3+c.speed*6+12*hit))%6.28318530718;
    P[0]=c.x;P[1]=c.y+.035*Math.sin(t*1.5+c.s)+.10*Math.sin(e*3.14159);P[2]=c.z;P[3]=c.nod*.35;P[4]=c.yaw+c.look*.6+e*6.28318530718*f.w;P[5]=.06*Math.sin(t*1.9+c.s)+Math.sin(e*3.14159)*.22*f.w;P[6]=size*(1-.16*i);h.place(i);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=0;h.iA[j+3]=hash(c.s);h.iB[j]=c.turn;h.iB[j+1]=kiss;h.iB[j+2]=0;h.iB[j+3]=0;}

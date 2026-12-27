@@ -1,7 +1,7 @@
 /** Three of the deep, one program: the giant squid that opens its arms like a flower, the dumbo octopus that flies with its ears, the oarfish that hangs upright like a silver ribbon.
  *  Football idea, giant squid: ten arms, one plan; the whole team spreads wide with the ball and closes up without it. Dumbo: short strokes, no hurry, always balanced on the turn.
  *  Oarfish: stand tall; head up, long back, and only the edge of you works. */
-import {both,build,col,ease,fin,hash,herd,leaf,lifeMaterial,loft,once,spread,type Life,type LifeOptions,type Patch,type V3} from './kit';
+import {apart,both,build,col,ease,fin,hash,herd,leaf,lifeMaterial,loft,once,spread,type Life,type LifeOptions,type Patch,type V3} from './kit';
 import {cruise,cruiser,edge,eye,flip,idler,limb,NOW,stay,turned,type Round,type Stay} from './parts';
 const v3=(...l:number[][])=>l as V3[];
 /** Squid: z, half width, height over the axis, depth under it. The mantle's edge turns in before the head begins. */
@@ -93,7 +93,7 @@ export function createDumbo(o:LifeOptions&{range?:number}):Life{
  const h=herd({name:'dumbo',built:once('dumbo',dumboModel),material:look(o,1),n,U:o.U,floor:o.floor,tier,r:.5*size,from:7,to:10.5,see:40}),P=h.P,K:Stay={R:o.range??2.2,tall:1,speed:.40,rate:1.1,lean:.1,low:.55*size,top:3,keep:1.6,see:9,wide:.45*size,ahead:.6,rest:6,fond:.7};
  const all=Array.from({length:n},(_,i)=>({c:idler([at[0]+i*1.3,at[1]+i*.4,at[2]+i*1.1],K.R,seed+i*3.3,K.low,floor),up:0,rest:1.5+i*1.7,w:i%2?-1:1,home:[at[0]+i*1.3,at[1]+i*.4,at[2]+i*1.1] as V3}));
  return {group:h.mesh,cost:h.cost,dispose:h.dispose,hear(){for(const f of all)if(f.up<=0)f.rest=.1+hash(f.c.s)*.8;},update(t,dt,p){NOW[0]=t;NOW[1]=dt;
-  for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+i*1.3;f.home[1]=at[1]+i*.4;f.home[2]=at[2]+i*1.1;stay(c,K,o,f.home,p,floor);const hit=h.hit[i];if(h.news[i]){/* up and round it goes on its ears */h.news[i]=0;if(f.up<=0)f.up=.05;}
+  for(let i=0;i<all.length;i++){const f=all[i],c=f.c;f.home[0]=at[0]+i*1.3;f.home[1]=at[1]+i*.4;f.home[2]=at[2]+i*1.1;stay(c,K,o,f.home,p,floor);for(let k=0;k<i;k++)apart(c,all[k].c,1.05*size,dt);const hit=h.hit[i];if(h.news[i]){/* up and round it goes on its ears */h.news[i]=0;if(f.up<=0)f.up=.05;}
    if(f.up>0){f.up+=dt/(hit>0?2.6:4.2);if(f.up>=1){f.up=0;f.rest=6+hash(t+c.s)*7;f.w=-f.w;}}else if((c.near>.3||f.rest<.95)&&(f.rest-=dt)<0)f.up=.001;const k=f.up,l=k>0?Math.sin(k*3.14159):0,e=ease(.10,.85,k);
    c.amp+=((.45+.55*l+c.speed*.4+.35*hit)-c.amp)*(1-Math.exp(-dt*(3+8*hit)));c.q=(c.q+dt*(2.3+3.6*l+5*hit))%6.28318530718;P[0]=c.x;P[1]=c.y+.06*Math.sin(c.q-1.2)+.42*l;P[2]=c.z;P[3]=-.10*c.speed+c.nod*.25;P[4]=c.yaw+c.look*.6+e*6.28318530718*f.w;P[5]=.07*Math.sin(t*.8+c.s);P[6]=size*(1-.2*i);h.place(i);
    const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=0;h.iA[j+3]=hash(c.s);h.iB[j]=0;h.iB[j+1]=l;h.iB[j+2]=k>0?k*1.4>1?-1:k*1.4:-1;h.iB[j+3]=0;}

@@ -11,14 +11,15 @@ import {SOFT_TOP_GLSL,FINISH,LIGHT_CORNER,plantCorner,SAND_GLSL,WATER_GLSL,glCol
 import {FOOT,whole,type Shape} from './shapes';
 import {lieDown,MORPH_GLSL,PART_AT} from './morph';
 import {ORIGIN} from './stretch';
+import {PASS_GLSL,PASSING} from './life/passing';
 import {PIECE} from './seaRegions';
 
 /** The one shader of plants, rocks, wood and wrecks. `one` = a single model with a matrix (wrecks), not copies. */
 export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** A single model of grown stone: it wears the reef's living crust. */crust?:boolean;/** Sea fans: a round lace with holes. Its own shader, so that everything else stays solid (cheap on a phone). */lace?:boolean}={}){
- const lies=!o.one,m=new T.ShaderMaterial({uniforms:o.one?{...U,uA:{value:new T.Color('#fff')},uB:{value:new T.Color('#fff')}}:U,side:T.DoubleSide,vertexShader:/* glsl */`
+ const lies=!o.one,m=new T.ShaderMaterial({uniforms:o.one?{...U,uA:{value:new T.Color('#fff')},uB:{value:new T.Color('#fff')}}:{...U,uPass:PASSING},side:T.DoubleSide,vertexShader:/* glsl */`
 attribute vec3 color,aP;attribute vec4 aM;
 ${o.one?'uniform vec3 uA,uB;':'attribute vec4 iP,iR,iA,iB;uniform float uReach;'+(lies?'attribute vec4 aQ,aT,aK;attribute vec2 aU;uniform float uFine;':'')}
-uniform float uTime,uPush;uniform vec3 uDiver;varying vec3 vP,vN,vC,vT;varying vec4 vS;
+uniform float uTime,uPush;uniform vec3 uDiver;varying vec3 vP,vN,vC,vT;varying vec4 vS;${o.one?'':PASS_GLSL}
 ${o.one?LIGHT_CORNER:plantCorner(rays)}void main(){
  vec3 p=position,n=normal;${lies?'vec3 own=color;vec2 pat=aP.xy;vec4 m=aM;':''}
  ${o.one?'vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;vec3 cA=uA,cB=uB;':`
@@ -38,6 +39,8 @@ ${o.one?LIGHT_CORNER:plantCorner(rays)}void main(){
  p.xz+=sway*f*I.w;vP=p+I.xyz;
  // whoever passes bends it aside: the whole stalk in one soft bow (it had a sharp knee at your height), and never further than it is tall
  vec3 dv=vP-uDiver;float dh=length(dv.xz),dl=length(vec2(dh,dv.y*(dv.y>0.?.4:.7)));vP.xz+=dv.xz/max(dh,.05)*min((1.-smoothstep(.3*uPush,1.7*uPush,dl))*f*.7*uPush*uPush,.45*max(p.y,0.));
+ // a shark, a whale goes by: what is soft leans away and swirls after it (wake.ts)
+ if(uPass.w>.05&&k>.01){vec4 a=passing(vP);float e=a.w*a.w*f*(.35+.5*min(uPass.w*.12,1.));vec2 l=a.xz*(.7+.3*sin(uTime*1.7-a.w*4.))+vec2(-a.z,a.x)*.6*sin(uTime*2.3-a.w*5.+I.x);vP.xz+=l*min(e,.45*max(p.y,0.));}
  // leaves move out of the eye's way
  vec3 ev=vP-uCam;float el=length(ev);vP.xz+=ev.xz/max(length(ev.xz),.05)*(1.-smoothstep(.6,2.6,el))*step(.01,k)*1.7;
  vN=n;`}
