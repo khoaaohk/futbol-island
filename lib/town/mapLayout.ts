@@ -243,8 +243,10 @@ export function labelsIn(L:MapLayout,v:MapWindow,/** further marks the names kee
 /** What the buttons should not cover when the map opens (mapSheet.ts clearOf): left, top, right, bottom in metres, and how much it matters: every sign, and half as much every name. */
 export const signBoxes=(L:MapLayout):number[][]=>[...[...L.pins.filter(p=>!p.hidden),...L.dots].map(c=>[c.x-c.r,c.z-c.r,c.x+c.r,c.z+c.r,'kind' in c&&c.kind==='u'?80/* few, and the first look has to say that there is something down there */:50]),...L.labels.filter(l=>!l.hidden).map(l=>[l.x-l.w/2,l.z-l.h/2,l.x+l.w/2,l.z+l.h/2,l.style==='field'?60:25])];
 
-/** The quiet marks with their names, metres: of these the first picture is to show one. */
-export const quietBoxes=(L:MapLayout):number[][]=>L.labels.filter(l=>l.style==='quiet'&&!l.hidden).map(l=>{const p=L.pinAt[l.id];return[Math.min(p.x-p.r,l.x-l.w/2),Math.min(p.z-p.r,l.z-l.h/2),Math.max(p.x+p.r,l.x+l.w/2),Math.max(p.z+p.r,l.z+l.h/2)];});
+/** The quiet marks with their names, metres: of these the first picture is to show one. A name may stand on any side of its mark that is free (labelsIn puts it there), so each mark comes with up to five boxes. */
+export const quietBoxes=(L:MapLayout):number[][]=>L.labels.filter(l=>l.style==='quiet'&&!l.hidden).flatMap(l=>{const p=L.pinAt[l.id],r=p.r+4;
+ return[[l.x,l.z],...[[0,1],[0,-1],[1,0],[-1,0]].map(([x,z])=>[p.x+x*(l.w/2+r),p.z+z*(l.h/2+r)])].filter(([x,z],i)=>{const b=rectOf(x,z,l.w,l.h);return!i||!L.labels.some(o=>o!==l&&!o.hidden&&rectsTouch(b,rectOf(o.x,o.z,o.w,o.h),2))&&![...L.pins.filter(o=>!o.hidden),...L.dots].some(c=>circleTouchesRect(c,c.r+1,b))&&!lineHits(b,RAIL,2.1);})
+  .map(([x,z])=>[Math.min(p.x-p.r,x-l.w/2),Math.min(p.z-p.r,z-l.h/2),Math.max(p.x+p.r,x+l.w/2),Math.max(p.z+p.r,z+l.h/2)]);});
 
 /** What is still wrong with a layout (tests/map-layout.cjs expects none): labels on labels, marks on labels, labels on the rail,
  *  the frame or a tap target, marks on marks, two labels for one place, two places with one name. */
