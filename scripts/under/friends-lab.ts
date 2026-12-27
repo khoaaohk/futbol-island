@@ -11,9 +11,8 @@ import {createMotes} from '../../lib/under/motes';
 import {paintSea} from '../../lib/under/paint';
 import {createPals} from '../../lib/under/pals';
 import {ORIGIN} from '../../lib/under/stretch';
-import {kitOutfit} from '../../lib/multiplayer/kit';
 import {wireToLook} from '../../lib/multiplayer/look';
-import {playerOutfit,type CharacterCustomization} from '../../lib/town/customization';
+import type {CharacterCustomization} from '../../lib/town/customization';
 import {createSurface} from '../../lib/under/surface';
 import {createSwim} from '../../lib/under/swim';
 import {NOON,waterUniforms,setMood,setBeams,WATER_GLSL,FINISH,type Hour,type HourMix} from '../../lib/under/water';
@@ -42,7 +41,7 @@ let pals:ReturnType<typeof createPals>|null=null,beat=0,spent=0,frames=0;
 const lab={T,R,U,scene,cam,me,all,get own(){return own;},get pals(){return pals;},hour(h:Hour){mix={from:h,to:h,k:1};},tier(n:number){tier=n;},sealed(b:boolean){sealed=b;},/** Your own diver, to compare with; not drawn unless asked for. */mine(on:boolean){own.root.visible=on;},
  async start(){own.root.visible=false;partyConnection().join('K7MQ4R',{look:partyLook(),nick:'Ada'});await clock.rest();pals=createPals({scene,U,camera:cam,S:me.swim.state,motes,phone,reduced:false,tier:()=>tier,sealed:()=>sealed,floor:()=>FLOOR,push(){},steps:run,added(){}});return partyConnection().status;},
  /** Your own diver in a friend's clothes, drawn the way yours is: what the friend's one drawing has to look like. */
- twin(name:string){const e=pals!.list.find(e=>e.name.startsWith(name))!,look={...wireToLook(e.look),costume:'none'} as CharacterCustomization,on=own.root.visible;own.root.removeFromParent();skin.dispose();own.dispose();own=createDiver({look,outfit:kitOutfit(playerOutfit(look),e.kit)});skin=createDeepSkin(own.root,{...U,uKey:U.uSkinKey});skin.put();scene.add(own.root);own.gear(1);own.root.visible=on;},
+ twin(name:string){const e=pals!.list.find(e=>e.name.startsWith(name))!,look={...wireToLook(e.look),costume:'none'} as CharacterCustomization,on=own.root.visible;own.root.removeFromParent();skin.dispose();own.dispose();/* saved as yours, so that it is made as yours: with mask and fins of its own */localStorage.setItem('futbol-island-customization-v1',JSON.stringify(look));own=createDiver();skin=createDeepSkin(own.root,{...U,uKey:U.uSkinKey});skin.put();scene.add(own.root);own.gear(1);own.root.visible=on;},
  /** Somebody joins; `look` = 'mine' or twelve numbers (multiplayer/protocol Look). */
  async friend(name:string,at:{x:number;y:number;z:number;yaw?:number},look:'mine'|number[]='mine'){const conn=createPartyConnection({WebSocketImpl:Sock as unknown as typeof WebSocket,storage:null,locks:null,tabStorage:null,pageExit:null,beacon:null,fetch:null});conn.join('K7MQ4R',{look:look==='mine'?partyLook():look as unknown as Look,nick:name});await clock.rest();all.set(name,one(conn,at));return conn.status;},
  camera(eye:number[],to:number[],fov=50){cam.fov=fov;cam.updateProjectionMatrix();cam.position.set(...(eye as [number,number,number]));cam.lookAt(...(to as [number,number,number]));cam.updateMatrixWorld();},
