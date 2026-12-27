@@ -309,6 +309,7 @@ col*=vCrT;`;
 /** The animals are drawn OVER the finished sea and let it through: what stands in the picture already (this hour's colour at this place, its waves, glints and foam) IS the water over them. They used to be solid
  *  and mixed a turquoise of their own, so on the dark sunset sea they were green stickers with cut-out edges. One layer: what is nearer the eye comes first in the index and writes its depth, the rest behind it is not drawn.
  *  No program or draw more than before. vSeaK: x metres offshore, y how see-through the sea is here (there an animal hides the corals under it; round a swimmer only as far out as waterSurface.ts swimClearAlpha lets one see the ground), z what the distance and `uCr.y` leave of it (0 .. 1: never there or gone at once). */
+/** Set before the program is made, never in onBeforeCompile: the blending is part of three's key for a program, and changed after that the same one is made a second time at the next change of the lights. */
 export const seaBlend=<M extends T.Material>(m:M):M=>{m.blending=T.CustomBlending;m.blendSrc=T.OneFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;return m;};
 const SEA_LINKS='uniform vec3 uSf[24];uniform sampler2D uSfSea,uSfRip,uSeaFoam;varying vec3 vSeaK;';
 const SEA_VERT_HEAD=`varying vec3 vSeaK;uniform sampler2D uIsleTex;uniform vec4 uIsleBox,uClearWin;uniform float uSwimClear;uniform vec2 uSwimXZ;`;
@@ -380,8 +381,8 @@ const waterRound=`float path=.12*l+dw*.25;vec3 sea=mix(uSf[1],uSf[16],clamp(.2+d
 const SEA_OUT=`c*=1.-.32*shade*inw;c=mix(c,mix(uSf[19],uSf[5],.5*el),fr*inw);c+=uSf[17]*(gleam*.26*inw);c=mix(c,uSf[13],(1.-exp(-l*uSf[12].y))*(.12+.65*(1.-el)));
 float A=mix(1.,T*(1.-cap),inw);{float B=A+(1.-A)*vSeaK.y*.92;c=mix(low,c,A/max(B,.001));A=B;}A*=edge;`;
 /** The same water for animals with a material of their own (zoneLife.ts: turtles, fish, jellies), in place of seaVeil.ts's flat tint, which left one dull shape. Call after patchSeaVeil, in the material's own onBeforeCompile. */
-export function waterFor(s:{uniforms:Record<string,T.IUniform>;vertexShader:string;fragmentShader:string},m?:T.Material):void{
- const flat=seaVeilFragment(false);if(!s.fragmentShader.includes(flat))return;Object.assign(s.uniforms,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});if(m)seaBlend(m);
+export function waterFor(s:{uniforms:Record<string,T.IUniform>;vertexShader:string;fragmentShader:string}):void{
+ const flat=seaVeilFragment(false);if(!s.fragmentShader.includes(flat))return;Object.assign(s.uniforms,{uVeilTime:WATER_UNIFORMS.uWaterTime,...seaUniforms()});
  s.vertexShader=s.vertexShader.replace(SEA_VEIL_VERTEX,()=>'\nvVeilN=normal;\n#ifdef USE_INSTANCING\nvVeilN=mat3(instanceMatrix)*vVeilN;\n#endif\nvVeilN=mat3(modelMatrix)*vVeilN;'+seaVert('vVeilN','.02',[120,155],'1.')).replace('#include <common>',()=>'#include <common>\n'+SEA_VERT_HEAD);
  s.fragmentShader=s.fragmentShader.replace(flat,()=>'').replace('#include <common>',()=>'#include <common>\n'+SEA_LINKS).replace('#include <colorspace_fragment>',()=>`float seaA=1.;{${surfaceOver(.2)}
 vec3 col=gl_FragColor.rgb,n=normalize(vVeilN);float skin=1.,edge=mix(1.,smoothstep(.0,.35,dot(n,V)),min(dw,1.)*(1.-under));

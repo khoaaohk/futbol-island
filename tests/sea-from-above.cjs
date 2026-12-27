@@ -70,6 +70,10 @@ const base=path.resolve(__dirname,'..'),T=require(path.join(base,'node_modules/t
 
  ok('one program for each kind, as before: nothing new to prepare during play',()=>{
   const keys=['whale-shark','humpback','manta','reef-shark'].map(k=>{const a=K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey();assert.equal(a,K.creatureMaterial(k,K.creatureUniforms()).customProgramCacheKey());return a;});assert.equal(new Set(keys).size,4);
-  assert.equal(new Set(Object.values(open.zoneLife.meshes).map(m=>m.material)).size,1,'turtles, fish and jellies share one');});
+  assert.equal(new Set(Object.values(open.zoneLife.meshes).map(m=>m.material)).size,1,'turtles, fish and jellies share one');
+  // three keeps a program under what stands in its key when it is asked for: blending changed by onBeforeCompile makes the same program a second time, at the next change of the lights, in the middle of play
+  const key=m=>[m.blending,m.transparent,m.premultipliedAlpha,m.alphaToCoverage,m.side,m.toneMapped,m.fog,m.customProgramCacheKey()].join(),fresh=G('zoneLife').createZoneLife(new T.Scene());
+  for(const [k,m] of [...['whale-shark','humpback','manta','reef-shark'].map(k=>[k,K.creatureMaterial(k,K.creatureUniforms())]),['turtle, fish, jelly',Object.values(fresh.meshes)[0].material]]){const lib=T.ShaderLib[m.isMeshLambertMaterial?'lambert':'basic'],before=key(m);
+   m.onBeforeCompile({uniforms:{},vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader},null);assert.equal(key(m),before,k+': its key changed while the program was made');}});
  console.log(bad?`sea-from-above: ${bad} of ${bad+checks} FAILED`:`sea-from-above: ${checks} checks ok`);process.exit(bad?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});
