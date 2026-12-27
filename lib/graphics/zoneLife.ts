@@ -46,7 +46,7 @@ export function createZoneLife(scene:T.Scene,options:{phone?:boolean}={}){
  /* sea_surf: the detailed animals' water over them (seaCreaturesKit.ts waterFor) */let kit:CreatureKit|null=null;withCreatures(k=>{if(k){kit=k;material.needsUpdate=true;}});
  material.onBeforeCompile=shader=>{patchSeaVeil(shader,time,comic?{vertexHead:'attribute float aCsWag;varying float vCsWag;',fragmentHead:'varying float vCsWag;',colorBody:COMIC_ZONE_FRAG}:{});patchSeaTurtle(shader,time,turtleCtl);
   // Comic look (comicSeaLife.ts): the fish wag their tails, the jellies pulse, each out of phase; after the turtle's pose.
-  if(comic)shader.vertexShader=shader.vertexShader.replace('transformed=stP;','transformed=stP;\n'+COMIC_ZONE_VERTEX);kit?.waterFor(shader);};
+  if(comic)shader.vertexShader=shader.vertexShader.replace('transformed=stP;','transformed=stP;\n'+COMIC_ZONE_VERTEX);kit?.waterFor(shader,material);};
  material.customProgramCacheKey=()=>(comic?'zone-life-sea-turtle-comic':'zone-life-sea-turtle')+(kit?'-water':'');
  const tracks=ZONE_LIFE_LOOPS.map((loop,i)=>{const n=loop.points.length,lengths=new Float64Array(n+1);
   for(let k=1;k<=n;k++){const a=loop.points[k-1],b=loop.points[k%n];lengths[k]=lengths[k-1]+Math.hypot(b.x-a.x,b.z-a.z);}

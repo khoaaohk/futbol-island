@@ -174,7 +174,7 @@ export function createWhaleShark(scene:T.Scene,options:{loop?:{points:readonly {
  /** Called from the island's frame update with the frustum the sharks just built. */
  function update(dt:number,reduced:boolean,frustum:T.Frustum,player:{x:number;z:number}){
   const d=Math.hypot(Math.max(box.minX-player.x,0,player.x-box.maxX),Math.max(box.minZ-player.z,0,player.z-box.maxZ));
-  root.visible=stats.visible=(state.enabled||state.ridden||state.free)&&d<DRAW;stats.awake=false;stats.updated=0;if(!root.visible)return;
+  const on=state.enabled||state.ridden||state.free;root.visible=stats.visible=(actor?actor.show(on,dt):on)&&d<DRAW;stats.awake=false;stats.updated=0;if(!root.visible)return;
   if(!state.placed||state.placedReduced!==reduced){place(0);state.placed=true;state.placedReduced=reduced;}
   sphere.center.copy(mesh.position);if(!state.ridden&&!state.free&&(d>NEAR||!frustum.intersectsSphere(sphere)))return;
   // Frozen (dt 0) or static ambience / reduced motion: already placed, so nothing uploads.
