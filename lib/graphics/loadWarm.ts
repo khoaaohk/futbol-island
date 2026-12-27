@@ -57,7 +57,8 @@ export type LwStats={items:number;issued:number;complete:number;tierA:number;tie
  warm:-1|0|1;holdMs:number;holdWhy:string;late:number;doneMs:number;startedAt:number;tapComplete:number;tapIssued:number};
 export type LoadWarm={
  /** The scene whose materials join the set (re-walked incrementally every LW_RESCAN_MS while it builds); `lights`: the light set to compile under (a proxy; null = the scene's own visible lights). */
- watch(scene:T.Scene,camera:T.Camera,lights?:T.Object3D[]|null):void;
+ /** `spawn`: the camera stands where Town's first picture is taken from: what it sees comes first on the title. */
+ watch(scene:T.Scene,camera:T.Camera,lights?:T.Object3D[]|null,spawn?:boolean):void;
  /** first-draw (lib/graphics/firstDraw.ts): who makes the pipelines of finished programs before control; asked once. */
  first(make:()=>FirstDraw|null):void;
  /** first-draw: the page builds the island now, about a second, and asks the driver nothing: the pipelines that are ready are made in that time. Not at the tap: behind them stood the textures that the card waits for
@@ -100,6 +101,7 @@ type R={getContext?:()=>unknown;compile:(s:any,c:any,t?:any)=>unknown;getRenderT
 const progsOf=(r:R):Prog[]=>(r.info.programs as Prog[]|null|undefined)??[];
 const drawable=(o:T.Object3D)=>{const m=o as T.Mesh&{isPoints?:boolean;isLine?:boolean;isSprite?:boolean};return !!(m.isMesh||m.isPoints||m.isLine||m.isSprite)&&!!m.material;};
 const matsOf=(o:T.Object3D):T.Material[]=>{const m=(o as T.Mesh).material;return !m?[]:Array.isArray(m)?m:[m];};
+const frustumOf=(c:T.Camera)=>{c.updateMatrixWorld();return new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));};
 const visibleChain=(o:T.Object3D)=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(!x.visible)return false;return true;};
 const underNamed=(o:T.Object3D,name:string)=>{for(let x:T.Object3D|null=o;x;x=x.parent)if(x.name===name)return true;return false;};
 
@@ -235,11 +237,13 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
   *  of 40 and stopped frame 0 for 160 to 510 ms in the model of a phone with an empty shader cache. */
  const putA=(it:LwItem)=>{let stops=false;if(calmOn&&trim==='3'&&holdStart>=0&&W&&!it.screen&&!it.depth)try{stops=it.o.name==='island-sea-crest'||essentialDraw(it.o,W.camera,W.scene);}catch{/* as before: in its turn */}
   if(!stops){qA.push(it);return;}it.lead=true;let i=0;while(i<qA.length&&qA[i].lead)i++;qA.splice(i,0,it);};
+ /** short card (Dec 27 2026): what the title's camera sees when it stands where Town's first picture is taken from (islandWarm.ts): a chunk that only shows on the horizon was no thing "near the start", and the card waited for it. */
+ let ahead:T.Frustum|null=null;
  /** Queue one object (+ its shadow twins) if its key is new under the current light set. */
  const enqueue=(o:T.Object3D,tierA:boolean,first=false)=>{
   if(!W||!drawable(o))return;if(o.name==='island-sea-crest'&&calmOn&&trim==='3'&&holdStart>=0)tierA=true;/* the shore waves: hidden until their columns are made, and part of the first picture (half a second after the card in two cold starts of four) */const k=itemKey(o)+(W.lights?'|t':'|s');
   if(seen.has(k)){if(tierA&&!later(o))promote(o);if(!later(o))again(o,tierA);return;}seen.add(k);
-  const lt=later(o),away=lt&&holdStart>=0&&notYet(o);if(lt)tierA=false;if(away&&(o as T.InstancedMesh).isInstancedMesh&&!(o as T.InstancedMesh).count)return;/* rings and force fields of players who are not here: made when somebody comes */const fq=!lt&&!tierA&&(first||(!!firstRule&&firstRule(o)));const q=tierA?qA:fq?qF:qB;
+  const lt=later(o),away=lt&&holdStart>=0&&notYet(o);if(lt)tierA=false;if(away&&(o as T.InstancedMesh).isInstancedMesh&&!(o as T.InstancedMesh).count)return;/* rings and force fields of players who are not here: made when somebody comes */const fq=!lt&&!tierA&&(first||(!!firstRule&&firstRule(o))||!!ahead&&holdStart<0&&tierAOf(o,ahead));const q=tierA?qA:fq?qF:qB;
   const it0:LwItem={o,proxy:W.proxy,camera:W.camera,tierA,f:fq||undefined};if(q===qA)putA(it0);else(q===qB&&!lt&&titleA(it0)?qTA:q).push(it0);stats.items++;
   const c=o as T.Mesh;if(c.castShadow&&renderer.shadowMap.enabled&&!away/* or the first picture's shadow of the same kind would count as asked for */)for(const m of matsOf(o)){if(!m.visible)continue;const t=twinFor(c as never,m,tierA||(!!W.camPos&&visibleChain(o)&&near(o,W.camPos)));if(t){if(fq)t.f=true;const tq=t.tierA?qA:fq?qF:qB;(tq===qB&&!lt&&titleA(t)?qTA:tq).push(t);stats.items++;}}
  };
@@ -288,7 +292,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
  const lw:LoadWarm={stats,
   first(make){if(!fd&&!disposed&&holdEnd<0)try{fd=make();}catch{fd=null;}},
   drive(){if(!fd)return;for(const p of shows.keys())if(!fin.includes(p))try{if(!p.isReady||p.isReady())fin.push(p);}catch{/* later */}fdTurn(false,Infinity);},
-  watch(scene,camera,lights=null){if(disposed)return;W={scene,camera,lights,proxy:proxyOf(scene,lights,false),depthProxy:proxyOf(scene,lights,true),tierRule:W?.tierRule??null};scanStack=[];scanAt=-1e9;
+  watch(scene,camera,lights=null,spawn=false){if(disposed)return;if(spawn&&calmOn&&trim==='3')ahead=frustumOf(camera);W={scene,camera,lights,proxy:proxyOf(scene,lights,false),depthProxy:proxyOf(scene,lights,true),tierRule:W?.tierRule??null};scanStack=[];scanAt=-1e9;
    if(!started){started=true;beacon(`lw:start ${stats.items}`);if(pace)beacon(`wp:mode ${pace}`);}idleKick();},
   add(objects,tierA,first=false){if(disposed||!W)return;for(const o of objects)o.traverse(x=>enqueue(x,tierA,first));idleKick();},
   addScreen(scenes,camera,rtFirst){if(disposed)return;scenes.forEach((s,i)=>{const k='screen:'+s.uuid;if(seen.has(k))return;seen.add(k);qA.push({o:s,proxy:null,camera,screen:true,tierA:true});stats.items++;
@@ -319,7 +323,7 @@ export function createLoadWarm(rendererIn:object,opts:{now?:()=>number;beacon?:(
    if(disposed||holdEnd>=0)return false;const t=now();const holdGap=wtHoldPrev>=0?t-wtHoldPrev:0;wtHoldPrev=t;/* night-fixes: the last card frame's length */
    if(holdStart<0){holdStart=t;lw.few();if(qTA.length){qB.unshift(...qTA);qTA.length=0;}/* =3: class a left over from the title goes first */
     // Town's real scene, real lights, its spawn camera: what frame 0 draws is tier A (anything already issued under the same key is a cache hit)
-    try{scene.updateMatrixWorld();}catch{}camera.updateMatrixWorld();const fr=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)),cp=new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    try{scene.updateMatrixWorld();}catch{}const fr=frustumOf(camera),cp=new T.Vector3().setFromMatrixPosition(camera.matrixWorld);
     const rule=isTierA??((o:T.Object3D)=>tierAOf(o,fr)||essA&&essTierA(o));
     const tierRule=(o:T.Object3D)=>{try{return rule(o);}catch{return false;}};
     W={scene,camera,lights:null,proxy:proxyOf(scene,null,false),depthProxy:proxyOf(scene,null,true),tierRule,camPos:cp};

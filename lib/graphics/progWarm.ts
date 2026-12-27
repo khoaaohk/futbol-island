@@ -3,7 +3,7 @@ import {createPlayer} from './player';import {defaultBeanLookFor,DEFAULT_CASUAL_
 import {createCharacterArrival} from './characterArrival';import {createJetExhaust} from './jetExhaust';
 import {createRideTrail} from './rideTrail';import {createFlightTrail} from './flightTrail';
 import {createForceFields} from './forceField';import {createManholeCovers} from './manholeCovers';
-import {createTeachingGround} from '../town/teachingGround';import {bindFarFade} from './farFade';import {applyGroundTint} from './groundTint';
+import {createTeachingGround} from '../town/teachingGround';import {bindFarFade} from './farFade';import {applyGroundTint} from './groundTint';import {buildVehicleGeometry,createVehicleMaterial,CAR_STYLES} from './trafficVehicles';
 import {comicWarmScenes} from './comicLook';
 import {bootMark} from '@/lib/boot/perfMarks';
 
@@ -35,7 +35,7 @@ import {bootMark} from '@/lib/boot/perfMarks';
  */
 export const SLICE_MS=8,GAP_MS=60,DONE_WAIT_MS=8000;
 export type ProgCtx={scene:T.Scene};
-export type ProgRecipe={id:string;make:(c:ProgCtx)=>T.Object3D[]};
+export type ProgRecipe={id:string;/** the first picture draws it, and only Town makes it: in front on the title */first?:true;make:(c:ProgCtx)=>T.Object3D[]};
 /** Town's own object kinds whose programs the first frames need (link gate + frame 0 on fastload-2). Each recipe uses the real factory. */
 export const PROG_RECIPES:readonly ProgRecipe[]=[
  {id:'bean-rig',make:()=>{const rig=createPlayer('warm-prog','home',true,true);rig.setBeanLook(defaultBeanLookFor('warm-prog'),DEFAULT_CASUAL_OUTFIT);/* dressed like every rig (tests/bean-looks.cjs): the bean programs Town's dressed player links */return [rig.root];}},// BeanMaterial x4 kinds + their depth materials
@@ -55,6 +55,9 @@ export const PROG_RECIPES:readonly ProgRecipe[]=[
  // shadow casters of the frame-0 shadow pass that are not Town objects: the static shadow proxies (three's shared depth material) and
  // the far-fade batches (customDepthMaterial 'far-fade-depth'); only their depth twins are new (the main programs are the island's)
  {id:'casters',make:()=>{const g=new T.BoxGeometry(),a=new T.Mesh(g,new T.MeshStandardMaterial()),b=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true}));bindFarFade(b);a.castShadow=b.castShadow=true;return [a,b];}},
+ // short card (Dec 27 2026): the last things the loading card waited for: asked for only when the island was built. The land base and the lawn (fields.ts), a street car and the signals' lamps (streetTraffic.ts)
+ {id:'ground',make:()=>{const g=new T.BoxGeometry();g.setAttribute('aEdge',new T.BufferAttribute(new Float32Array(g.getAttribute('position').count*2),2));return [new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1}),'land')),new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#608870',roughness:.94}),'grass'))];},first:true},
+ {id:'street',make:()=>{const car=new T.Mesh(buildVehicleGeometry(CAR_STYLES[0],'#bb6857'),createVehicleMaterial()),lamps=new T.InstancedMesh(new T.CircleGeometry(.2,3),new T.MeshBasicMaterial({toneMapped:false,fog:false}),1);car.castShadow=car.receiveShadow=true;lamps.setColorAt(0,new T.Color());return [car,lamps];},first:true},
 ];
 export {DEPTH_SIDE,depthKey,depthTwins,applyDepthState} from './depthTwins';import {depthTwins,applyDepthState} from './depthTwins';
 
