@@ -14,6 +14,6 @@ assert.equal(typingTarget({tagName:'BUTTON'}),false,'a focused HUD button keeps 
 assert.equal(typingTarget({tagName:'CANVAS'}),false);
 assert.equal(typingTarget(null),false);assert.equal(typingTarget(undefined),false);
 const town=fs.readFileSync('components/Town.tsx','utf8');
-assert.match(town,/const keydown=\(e:KeyboardEvent\)=>\{sound\.unlock\(\);music\.unlock\(\);if\(settingsRef\.current\)return;if\(typingTarget\(e\.target\)\)return;/,'keydown: typing returns before any hotkey (R ride, E talk, M map, J keep-ups, Space)');
+assert.match(town,/const keydown=\(e:KeyboardEvent\)=>\{sound\.unlock\(\);music\.unlock\(\);if\(settingsRef\.current\|\|SAND\.i\)return;if\(typingTarget\(e\.target\)\)return;/,'keydown: typing returns before any hotkey (R ride, E talk, M map, J keep-ups, Space)');
 assert.match(town,/\(e:KeyboardEvent\)=>\{keys\.delete\(e\.key\.toLowerCase\(\)\);if\(typingTarget\(e\.target\)\)return;/,'keyup: a key released in a text box is only forgotten');
 console.log('typing-keys ok');
