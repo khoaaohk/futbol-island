@@ -216,7 +216,7 @@ import {stallKickNote,stallLessonStorage} from '@/lib/town/market/stallKick';
 import {MARKET_STAND,FISH_SPOTS} from '@/lib/town/fishing/fishSpots';
 import {GO_FISHING_EVENT,goFishingTarget,type GoFishingDetail} from '@/lib/town/fishing/fishingReach';
 import {forageStore} from '@/lib/town/summitForage';
-import {createStreetTraffic} from '@/lib/graphics/streetTraffic';
+import {createStreetTraffic} from '@/lib/graphics/streetTraffic';import {carKeepsAwake} from '@/lib/town/restCars';
 import {createFlightTrail,FLIGHT_TRAIL_COLORS} from '@/lib/graphics/flightTrail';
 import { createRideTrail } from '@/lib/graphics/rideTrail';
 import {createRideSplash,rideSplashMode,nearestRiders,RIDE_SPLASH} from '@/lib/graphics/rideSplash';
@@ -2458,9 +2458,9 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
         if(stickPaint.current){paintJoystick(joystick.current,stickPaint.current.x,stickPaint.current.y,stickTravelPx.current);stickPaint.current=null;}return;}
       const waterIdle=water.resting();
       // Heat audit Oct 17 2026: standing still on foot for 3 s (no input, nothing moving near or on screen) rests at 20 fps like an idle ride.
-      // Heat offsets Oct 19 2026: "quiet" = nothing moving near or on screen (townsfolk within 35 m, field players, a carried truck, cars within 45 m).
-      // On a phone the 20 fps foot rest also accepts walking townsfolk (as an idle ride always has); field players and near cars still block it.
-      const restNear=!paused&&games.stats.visiblePlayers===0&&streetTraffic.rider.index<0&&!streetTraffic.cars.some(c=>c.group.visible&&Math.hypot(c.group.position.x-location.x,c.group.position.z-location.z)<45),quietNear=restNear&&islandNpcs.stats.moving===0;
+      // Heat offsets Oct 19 2026: "quiet" = nothing moving near or on screen (townsfolk within 35 m, field players, a carried truck, and since Dec 27 2026 only cars that DRIVE in the picture within 45 m: lib/town/restCars.ts).
+      // On a phone the 20 fps foot rest also accepts walking townsfolk (as an idle ride always has); field players and cars driving in the picture still block it.
+      const restNear=!paused&&games.stats.visiblePlayers===0&&streetTraffic.rider.index<0&&!carKeepsAwake(streetTraffic.cars,location.x,location.z,camera)/* one that drives, in the picture or about to be (restCars.ts) */,quietNear=restNear&&islandNpcs.stats.moving===0;
       const footRest=rideRef.current==='walk'&&!waterIdle&&!(trainSmooth&&trainRide.active)/* lag_trainsmooth (TRAIN-SMOOTH-DEC4.md): seated / standing on a train is a ride, not a foot rest: no 20 fps rest while it dwells at a station */&&!(fishActive&&fishing.live)/* lag_fishactive (GAME-SMALLS-DEC4.md): the rod out is play, not a foot rest */&&!paused&&!pendingRide.current&&!rooftop.state.air&&!rooftop.state.falling&&walkBall.state.mode==='attached'&&jetActions.state.phase==='idle'&&!zipline.active&&!jobMoves.busy&&!jobMoves.kicking&&summitFun.kickPhase!=='playing'&&!practice.busy&&!fishing.focused&&!heat.focused&&(coarse?restNear:quietNear);
       // A quiet rest also refreshes shadows at half rate, and after 30 s without input drops to 15 fps (idleRide IDLE_DEEP_*).
       const idleFrame=idleRide.interval(now,rideRef.current!=='walk'||waterIdle||footRest,footRest?IDLE_FOOT_AFTER_MS:undefined,quietNear);heat.setRest(idleFrame>0&&quietNear,idleFrame);
