@@ -21,6 +21,8 @@ import { displayName, partyStore } from './store';
 import { attachWorldConnection } from './publicWorld';
 import { hiddenStrangers, onHiddenStrangers } from './strangers';
 import { memoPoses, startPoseMemo } from './poseMemo';
+/** For a layer that is made late and loaded late (the sea): through here, so that the memo stays in one part with this file. */
+export { memoPoses };
 
 // One connection per page, shared by the page's friend layer and its party UI (PartyHost on the island, RoomPartyChip in rooms).
 let shared: PartyConnection | null = null;
@@ -69,8 +71,12 @@ export interface FriendCore {
   sample(nowMs: number, adapt?: (id: MemberId, p: RemotePose) => void): void;
   dispose(): void;
 }
+/** What the core asks of whoever draws the friends (createRemoteAvatars on land; the sea's own layer, lib/under/pals.ts). */
+export type FriendLayer = Pick<RemoteAvatars, 'upsert' | 'setKit' | 'remove' | 'emote' | 'setHidden' | 'setMuted' | 'setEmoteLag' | 'dispose'>;
 export function createFriendCore(ctx: {
   scene: THREE.Scene; phone: boolean; fieldScale?: number;
+  /** Another drawing layer in place of createRemoteAvatars (the sea); `avatars` is that layer then. */
+  layer?: () => FriendLayer;
   /** Rigs drawn at once by heat tier (default remoteCap; Battery saver always 0). A shared reef passes reefCap (3 on phones). */
   cap?: (tier: HeatTier, phone: boolean) => number;
   /** Names keep a constant screen size up close (remoteAvatars closeLabels; the dive room's near camera). */
@@ -89,7 +95,7 @@ export function createFriendCore(ctx: {
   onSync?: (live: boolean, welcome: boolean) => void;
 }): FriendCore {
   const conn = partyConnection();
-  const avatars = createRemoteAvatars(ctx.scene, { phone: ctx.phone, maxFor: (tier, phone) => (batterySaverOn() ? 0 : ctx.cap ? ctx.cap(tier, phone) : remoteCap(tier, phone, false)), fieldScale: ctx.fieldScale, groundAt: ctx.groundAt, landAt: ctx.landAt, closeLabels: ctx.closeLabels });
+  const avatars = ctx.layer ? ctx.layer() as RemoteAvatars : createRemoteAvatars(ctx.scene, { phone: ctx.phone, maxFor: (tier, phone) => (batterySaverOn() ? 0 : ctx.cap ? ctx.cap(tier, phone) : remoteCap(tier, phone, false)), fieldScale: ctx.fieldScale, groundAt: ctx.groundAt, landAt: ctx.landAt, closeLabels: ctx.closeLabels });
   const interp = createInterp();
   // Friends' balls ride their own interpolators (the ball state in the mode slot), sampled at the same render time as the bodies,
   // so a shot leaves the friend's foot when their kick plays here.

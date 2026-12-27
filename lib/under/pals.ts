@@ -1,0 +1,92 @@
+/** Friends of your party who are down here too, each in their own look with mask and fins, swimming the way they swim. Loaded when the first of them is near (isleRoom.ts), nothing of it is drawn while
+ *  nobody is. The wire says where they are, which way they face and how fast; it does not say what carries them, so whoever is fast is drawn stretched out, with a string of bubbles. Names, status lines,
+ *  emotes, Hide and Mute go by the island's rules (remoteAvatars.ts), with its own pictures. Friends are not solid. Strangers of the public island are not drawn below. */
+import * as T from 'three';
+import {Emote,Zone,presenceOf,roomOf,type Kit,type Look,type MemberId,type PoseBody} from '../../multiplayer/protocol';
+import {BD,beanSkinOf} from '../graphics/beanSkin';
+import {comicPlates,solidPlate} from '../graphics/comicPlates';
+import {batterySaverOn} from '../graphics/heatTier';
+import {LABEL_CLOSE_MIN,LABEL_FAR_GROW,LABEL_H,LABEL_NEAR_M,LABEL_W,LABEL_WORLD_W,iconTexture,makeLabelTexture,statusTexture} from '../graphics/remoteAvatars';
+import {seedable} from '../multiplayer/interp';
+import {kitKey,kitOutfit} from '../multiplayer/kit';
+import {wireToLook} from '../multiplayer/look';
+import {presenceIconAt,presenceTextAt} from '../multiplayer/presence';
+import {createFriendCore,hiddenFriends,memoPoses,type FriendLayer} from '../multiplayer/roomParty';
+import {playerOutfit,type CharacterCustomization} from '../town/customization';
+import {cycleFrame,type BubbleFrame} from '../town/emoteBubbleMotion';
+import {emoteSeconds} from '../town/emoteReact';
+import {offStream} from './currentLine';
+import {createDeepSkin} from './deepLight';
+import {diverSteps,type Diver} from './diver';
+import type {createMotes} from './motes';
+import {palMaterial,palShape} from './palSkin';
+import {CARRIED,palStep,palSwim,type PalSwim} from './palSwim';
+import {ORIGIN} from './stretch';
+import type {SwimState} from './swim';
+import type {waterUniforms} from './water';
+/** Bodies at once, nearest first, by how hard the sea is on this device (its `tier`); the others keep their name. Battery saver: names only, as on land. */
+export const PAL_CAP={phone:[3,2,1],desk:[5,3,1]} as const;
+export const palCap=(tier:number,phone:boolean,saver:boolean)=>saver?0:PAL_CAP[phone?'phone':'desk'][Math.max(0,Math.min(2,tier))];
+/** As on land: names to 25 m from you, eight at most; status lines to 70 m. Written on the glass as large as through the island's lens (40 degrees). */
+export const TAG={range:25,most:8,status:70,land:Math.tan(20*Math.PI/180)} as const;
+/** The simpler body from here on (m), and back; a friend who hides behind the edge of your sight; bubbles you can still make out. */
+const FAR=8.5,NEAR=7,BREATH=35,/** Appear, go (s). */IN=.7,OUT=.5,/** A body nobody needs is kept so long (s). */KEEP=20;
+type Body={d:Diver;row:Float32Array;sync():void;mesh:T.Mesh;torso:T.Object3D;m:ReturnType<typeof palMaterial>;deep:ReturnType<typeof createDeepSkin>;key:string;far:boolean};
+type Pal={id:MemberId;look:Look;lookKey:string;kit:Kit|null;name:string;hex:string;/** Still in the party. */known:boolean;/** In the sea now, and not hidden. */here:boolean;o:PalSwim;veil:number;shown:number;/** From you, from the lens (m). */d:number;eye:number;want:boolean;body:Body|null;making:boolean;stale:boolean;unused:number;/** Times their body could not be made. */bad:number;tag:T.Sprite|null;status:T.Sprite|null;bubble:T.Sprite|null;line:string;pr:string;act:number;em:number;age:number;greeted:number;breath:number;trail:number;owed:number;lx:number;ly:number;lz:number};
+export type PalsPlace={scene:T.Scene;U:ReturnType<typeof waterUniforms>;camera:T.PerspectiveCamera;/** You. */S:SwimState;motes:Pick<ReturnType<typeof createMotes>,'puff'>;phone:boolean;reduced:boolean;tier():number;/** The Current's wall is all round you. */sealed():boolean;/** A step a picture. */steps<R>(w:Generator<void,R>,name:string):R|Promise<R>;/** Something new hangs in the scene: its program is built beside the game. */added():Promise<void>|void};
+export function createPals(at:PalsPlace){
+ const {U,S,camera}=at,root=new T.Group();root.name='pals';at.scene.add(root);
+ const by=new Map<MemberId,Pal>(),list:Pal[]=[],gone=new Set<MemberId>(),shapes=new Map<string,T.BufferGeometry>(),scratch=[0,0,0,0,0,0,0,0] as unknown as PoseBody;let muted:ReadonlySet<MemberId>=new Set(),lag=0,next=0,making=false,dead=false,drawn=0,tags=0,beat=0;
+ // ---- the body of one friend, a step at a time
+ const shape=(key:string,far:boolean)=>{const k=key+(far?' far':''),[build,hair,hat]=key.split(' ');let g=shapes.get(k);if(!g)shapes.set(k,g=palShape(build as Parameters<typeof palShape>[0],+hair,+hat,far));return g;};
+ function* make(e:Pal):Generator<void,Body|null>{const look={...wireToLook(e.look),costume:'none'} as CharacterCustomization,d=yield* diverSteps({look,outfit:kitOutfit(playerOutfit(look),e.kit)}),skin=beanSkinOf(d.rig);if(!skin){d.dispose();return null;}d.aim(true);/* they do not turn round to your lens at rest */yield;
+  const row=skin.data,key=[(look as {build?:string}).build??'regular',Math.round(row[BD.hair*4+3]),Math.round(row[BD.hat1*4+3])].join(' '),near=shape(key,false);yield;shape(key,true);yield;
+  const m=palMaterial(row),mesh=new T.Mesh(near,m.material),box=new T.Group();mesh.name='pal';mesh.matrixAutoUpdate=false;mesh.visible=false;mesh.layers.enable(1);/* the Current has a layer of its own (current.ts) */box.add(mesh);const deep=createDeepSkin(box,{...U,uKey:U.uSkinKey});deep.put();
+  return{d,row,sync:d.rig.root.userData.beanSync as ()=>void,mesh,torso:skin.meshes[0].parent!,m,deep,key,far:false};}
+ const undress=(e:Pal)=>{const b=e.body;if(!b)return;e.body=null;b.mesh.removeFromParent();b.deep.dispose();b.m.dispose();b.d.dispose();for(const [k,g] of shapes)if(!list.some(q=>q.body&&k.startsWith(q.body.key))){g.dispose();shapes.delete(k);}};
+ const build=async(e:Pal)=>{making=e.making=true;e.stale=false;try{const b=await at.steps(make(e),'friend');if(!b)return;if(dead||!by.has(e.id)||by.get(e.id)!==e){b.deep.dispose();b.m.dispose();b.d.dispose();return;}undress(e);root.add(b.mesh);await at.added();if(dead||by.get(e.id)!==e){b.mesh.removeFromParent();b.deep.dispose();b.m.dispose();b.d.dispose();return;}e.body=b;e.veil=1;e.unused=0;}catch(x){console.warn(x);e.bad++;}finally{making=e.making=false;}};
+ // ---- names, status lines, emotes: the island's own pictures
+ const sprite=(name:string,o:T.SpriteMaterialParameters={})=>{const s=solidPlate(new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,toneMapped:!comicPlates(),...o})));s.name=name;s.visible=false;s.raycast=()=>{};s.renderOrder=3;s.layers.enable(1);root.add(s);return s;};
+ const bare=(e:Pal)=>{for(const s of [e.tag,e.status,e.bubble])if(s){s.removeFromParent();(s.material as T.SpriteMaterial).dispose();}(e.tag?.material as T.SpriteMaterial|undefined)?.map?.dispose();e.tag=e.status=e.bubble=null;};
+ const drop=(e:Pal)=>{undress(e);bare(e);by.delete(e.id);list.splice(list.indexOf(e),1);};
+ const layer:FriendLayer={
+  upsert(id,look,name,style){let e=by.get(id);if(e&&!e.known){drop(e);e=undefined;}const hex=style?.hex??'#ffffff',key=String(look);if(!e){e={id,look,lookKey:key,kit:null,name,hex,known:true,here:false,o:palSwim((next++*2.7)%9),veil:1,shown:0,d:1e9,eye:1e9,want:false,body:null,making:false,stale:false,unused:0,bad:0,tag:null,status:null,bubble:null,line:'',pr:'active',act:-1,em:-1,age:0,greeted:-9,breath:1+(next*1.3)%2,trail:0,owed:0,lx:0,ly:0,lz:0};by.set(id,e);list.push(e);return;}
+   if(key!==e.lookKey){e.look=look;e.lookKey=key;e.stale=true;}if(name!==e.name||hex!==e.hex){e.name=name;e.hex=hex;if(e.tag){const m=e.tag.material as T.SpriteMaterial;m.map?.dispose();m.map=makeLabelTexture(name,{hex});}}},
+  setKit(id,kit){const e=by.get(id);if(e&&kitKey(kit)!==kitKey(e.kit)){e.kit=kit;e.stale=true;}},
+  remove(id){const e=by.get(id);if(e)e.known=false;},
+  emote(id,x){const e=by.get(id);if(!e||!e.here||e.pr!=='active'||muted.has(id))return false;e.em=x;e.age=-lag;e.greeted=-9;return true;},
+  /* who is drawn in another place just now (roomParty.ts setMatchFriends: the island hides who swims below) is not hidden here: only your own Hide counts */setHidden(){},setMuted(ids){muted=ids;},setEmoteLag(s){lag=s;},
+  dispose(){for(const e of list.slice())drop(e);root.removeFromParent();for(const g of shapes.values())g.dispose();shapes.clear();}};
+ const core=createFriendCore({scene:at.scene,phone:at.phone,layer:()=>layer,admit(id,b){if(b[6]!==Zone.Sea||roomOf(b)>=0){gone.add(id);return null;}if(gone.delete(id))core.interp.drop(id);/* they were on land in between */for(let k=0;k<8;k++)scratch[k]=b[k];/* a copy: the tail of the pose is made for the island's swimmer at the top */return scratch;}});
+ /* who was down here before this was loaded: from what the page remembers, as a room does */for(const [id,b] of memoPoses())if(id!==core.you&&core.ids.includes(id)){if(b[6]!==Zone.Sea)gone.add(id);else if(seedable(b as PoseBody))core.interp.push(id,b.slice() as PoseBody,performance.now());}
+ // ---- who gets a body
+ const order:Pal[]=[],dist=(e:Pal)=>e.d-(e.want?3:0),nearer=(a:Pal,b:Pal)=>dist(a)-dist(b);
+ const choose=(sight:number)=>{const cap=palCap(at.tier(),at.phone,batterySaverOn());order.length=0;for(const e of list)if(e.here&&e.eye<sight+14)order.push(e);order.sort(nearer);for(const e of list)e.want=false;for(let i=0;i<order.length&&i<cap;i++)order[i].want=true;
+  let spare=0;for(const e of list)if(e.body&&!e.want&&(e.unused>KEEP||e.veil>=1&&++spare>1&&e.unused>1))undress(e);if(!making)for(const e of order)if(e.want&&(!e.body||e.stale)&&e.bad<2){void build(e);break;}};
+ const box=new T.Frustum(),PV=new T.Matrix4(),ball=new T.Sphere(new T.Vector3(),1.7),bf:BubbleFrame={visible:false,dx:0,dy:0,scale:1,opacity:0},inv=new T.Matrix4(),near:Pal[]=[];
+ /** Where a name hangs: over the head, but under the body of whoever floats at the top (over it there is no water); -1..1, its strength in between. */const high=(s:SwimState)=>{const k=Math.max(0,Math.min(1,(-s.y-.95)/.8));return k*k*(3-2*k)*2-1;};
+ const pals={root,core,list:list as readonly Pal[],/** Drawings nobody else counts (underWorld.ts weigh: sprites). */get tags(){return tags;},/** Friends whose body is drawn. */get drawn(){return drawn;},
+  frame(dt:number,t:number){drawn=tags=0;if(!list.length)return;const now=performance.now(),sight=U.uSight.value,c=camera.position,hidden=hiddenFriends(),party=core.live&&core.conn.kind!=='world',sealed=at.sealed();core.sample(now);
+   PV.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);box.setFromProjectionMatrix(PV);const wide=Math.tan(camera.fov*Math.PI/360)/TAG.land;near.length=0;let trailing:Pal|null=null;
+   for(let i=list.length-1;i>=0;i--){const e=list[i],s=e.o.s,p=party&&e.known?core.poses.get(e.id):undefined,pr=p?presenceOf(p.mode,p.zone,p.flags??0):'';let came=1;
+    e.here=!!p&&p.zone===Zone.Sea&&!gone.has(e.id)&&!hidden.has(e.id);if(e.here){came=p!.fade;if(palStep(e.o,p!,dt))e.veil=1;/* somewhere else at once: they come out of the haze there */const act=p!.activity??0;if(pr!==e.pr||act!==e.act){e.pr=pr;e.act=act;e.line=pr==='active'?'':presenceIconAt(pr as 'busy',act,p!.x,p!.z)+' '+presenceTextAt(pr as 'busy',act,p!.x,p!.z);}}else{s.time+=dt;s.effort*=Math.exp(-3*dt);}
+    e.d=Math.hypot(s.x-S.x,s.y-S.y,s.z-S.z);e.eye=Math.hypot(s.x-c.x,s.y-c.y,s.z-c.z);
+    const see=e.here&&e.eye<sight+2&&(!sealed||offStream(s.x+ORIGIN.x,s.z+ORIGIN.z)<5.5),to=see&&e.want&&e.body&&!e.stale?1-came:1;e.veil=Math.max(e.here?1-came:0,e.veil+Math.max(-dt/IN,Math.min(dt/OUT,to-e.veil)));
+    ball.center.set(s.x,s.y,s.z);const view=box.intersectsSphere(ball),b=e.body;e.unused=e.want?0:e.unused+dt;
+    if(b){const on=e.veil<1&&view;b.mesh.visible=on;if(on){drawn++;if(e.eye>FAR!==b.far&&(e.eye>FAR||e.eye<NEAR)){b.far=e.eye>FAR;b.mesh.geometry=shape(b.key,b.far);}
+      /* far off every second picture is enough for the legs; the place goes on in each */e.owed+=dt;const M=b.mesh.matrix.elements;if(e.eye<16||(beat+i&1)===0){b.d.frame(s,Math.min(.1,e.owed),at.reduced,0);b.sync();e.owed=0;e.lx=s.x;e.ly=s.y;e.lz=s.z;b.mesh.matrix.copy(b.d.rig.root.matrixWorld);b.m.uniforms.palTorso.value.copy(inv.copy(b.mesh.matrix).invert()).multiply(b.torso.matrixWorld);}
+      else{M[12]+=s.x-e.lx;M[13]+=s.y-e.ly;M[14]+=s.z-e.lz;e.lx=s.x;e.ly=s.y;e.lz=s.z;}b.mesh.matrixWorldNeedsUpdate=true;b.m.uniforms.palGear.value=Math.max(.001,e.o.gear);b.m.uniforms.palVeil.value=e.veil;
+      if(e.eye<BREATH&&s.under>.4&&e.veil<.5){e.breath-=dt*(.7+.7*s.effort);if(e.breath<0){e.breath=2.7;const m=b.d.mouth;at.motes.puff(m.x,m.y,m.z,t,7);}if(e.o.carried>.5&&(!trailing||e.eye<trailing.eye))trailing=e;}}}
+    // the emote runs on while you look away
+    if(e.em>=0){e.age+=dt;if(e.age>=0&&b&&(e.em===Emote.Wave||e.em===Emote.Thanks?e.age-e.greeted>1.3&&e.age<2.7:e.greeted<0)){e.greeted=e.age;if(e.em===Emote.Wave||e.em===Emote.Thanks)b.d.greet('wave');else if(e.em===Emote.HighFive)b.d.greet('five');else b.d.cheer();}if(e.age>=emoteSeconds(e.em)||!e.here)e.em=-1;}
+    e.shown=Math.max(0,Math.min(1,e.shown+(see&&came>.5?dt/.3:-dt/.25)));if(e.shown>0&&view)near.push(e);else{if(e.tag)e.tag.visible=false;if(e.status)e.status.visible=false;if(e.bubble)e.bubble.visible=false;}
+    if(!e.known&&e.veil>=1&&e.shown<=0&&!e.making)drop(e);}
+   if(trailing){trailing.trail-=dt*Math.min(6,trailing.o.s.speed*.5);if(trailing.trail<0){trailing.trail+=1;if(trailing.trail<0)trailing.trail=0;const s=trailing.o.s,k=1.15/Math.max(CARRIED,s.speed);at.motes.puff(s.x-s.vx*k,s.y-s.vy*k,s.z-s.vz*k,t,2,1.5);}}
+   near.sort(nearer);let n=0;for(let i=0;i<near.length;i++){const e=near[i],s=e.o.s,q=high(s),up=q>0?1.32:-1.2,name=e.d<TAG.range&&n<TAG.most;if(name)n++;
+    if(name){if(!e.tag){e.tag=sprite('pal-name');(e.tag.material as T.SpriteMaterial).map=makeLabelTexture(e.name,{hex:e.hex});}const w=LABEL_WORLD_W*wide*Math.min(LABEL_FAR_GROW,Math.max(LABEL_CLOSE_MIN,e.eye/LABEL_NEAR_M));e.tag.scale.set(w,w*LABEL_H/LABEL_W,1);e.tag.position.set(s.x,s.y+up+(q>0?w*.06:0),s.z);const a=e.shown*Math.min(1,Math.abs(q)*1.6)*Math.min(1,(TAG.range-e.d)/2);(e.tag.material as T.SpriteMaterial).opacity=a;e.tag.visible=a>.02;if(e.tag.visible)tags++;}else if(e.tag)e.tag.visible=false;
+    const line=e.pr!=='active'&&!!e.line&&e.d<TAG.status;if(line){if(!e.status){e.status=sprite('pal-status',{depthTest:false,sizeAttenuation:false});e.status.renderOrder=4;}const m=e.status.material as T.SpriteMaterial,map=statusTexture(e.line);if(m.map!==map){m.map=map;m.needsUpdate=true;}const k=.21*wide;e.status.scale.set(k,k*.2,1);e.status.position.set(s.x,s.y+up+Math.sign(up)*(.05*e.eye*wide*TAG.land*2+.06),s.z);m.opacity=e.shown;tags++;}if(e.status)e.status.visible=line;
+    let pop=false;if(e.em>=0&&e.age>=0&&e.d<TAG.status){const f=cycleFrame(e.age,emoteSeconds(e.em),at.reduced,bf);if(f.visible){pop=true;const b=e.bubble??=sprite('pal-emote'),m=b.material as T.SpriteMaterial,map=iconTexture(e.em);if(m.map!==map){m.map=map;m.needsUpdate=true;}b.position.set(s.x+f.dx,s.y+(q>0?1.85+f.dy:-1.7+f.dy*.4),s.z);b.scale.setScalar(.6*f.scale);m.opacity=f.opacity*e.shown;tags++;}}if(e.bubble)e.bubble.visible=pop;}
+   if(beat++%12===0)choose(sight);},
+  dispose(){if(dead)return;dead=true;core.dispose();}};
+ return pals;}
+export type Pals=ReturnType<typeof createPals>;

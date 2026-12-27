@@ -216,7 +216,7 @@ export const LABEL_CLOSE_MIN=.05;
 const labelH=(_style:MemberStyle|null)=>LABEL_H;
 /** World height (m) of the name's letters (tests compare it with the townsfolk tag). */
 export const labelTextWorldHeight=()=>LABEL_FONT_PX/LABEL_W*LABEL_WORLD_W;
-function makeLabelTexture(text:string,style:MemberStyle|null){
+export function makeLabelTexture(text:string,style:MemberStyle|null){
  const H=labelH(style),W=LABEL_W,cx=W/2;
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
  const g=canvas.getContext('2d');
@@ -240,7 +240,7 @@ function makeLabelTexture(text:string,style:MemberStyle|null){
  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=2;return texture;
 }
 const iconTextures=new Map<number,T.CanvasTexture>();
-function iconTexture(e:number){
+export function iconTexture(e:number){
  let t=iconTextures.get(e);
  if(!t){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=96;const g=canvas.getContext('2d');
@@ -255,7 +255,7 @@ function hideEntry(e:Entry){e.shown=false;if(e.label)e.label.visible=false;if(e.
 // Status lines over a busy friend's name ("📖 Taking a lesson", "💤 Away"): one canvas texture per distinct line, shared by every friend.
 const STATUS_W=320,STATUS_H=64,STATUS_RANGE=70,STATUS_SCREEN=.21,FIELD_FADE=.35,DOOR_FADE=.6,SHAKE_SECONDS=.4,RIPPLE_SECONDS=.5;
 const statusTextures=new Map<string,T.CanvasTexture>();
-function statusTexture(line:string){
+export function statusTexture(line:string){
  let t=statusTextures.get(line);
  if(!t){
   const canvas=document.createElement('canvas');canvas.width=STATUS_W;canvas.height=STATUS_H;const g=canvas.getContext('2d');

@@ -19,32 +19,36 @@ const BALL_AWAY=4.5;
 const bend=(o:T.Object3D,x:number,y:number,z:number,k:number)=>{o.rotation.x+=(x-o.rotation.x)*k;o.rotation.y+=(y-o.rotation.y)*k;o.rotation.z+=(z-o.rotation.z)*k;};
 function merged(parts:{g:T.BufferGeometry;c:string}[]){const pos:number[]=[],nor:number[]=[],col:number[]=[],ix:number[]=[];for(const {g,c} of parts){const b=pos.length/3,k=new T.Color(c),p=g.getAttribute('position'),n=g.getAttribute('normal');for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));col.push(k.r,k.g,k.b);}for(const i of Array.from(g.index!.array))ix.push(i+b);g.dispose();}
  const o=new T.BufferGeometry();o.setAttribute('position',new T.Float32BufferAttribute(pos,3));o.setAttribute('normal',new T.Float32BufferAttribute(nor,3));o.setAttribute('color',new T.Float32BufferAttribute(col,3));o.setIndex(ix);return o;}
-export const createDiver=()=>whole(diverSteps());
-/** The same a step a picture: on the island it is made while you walk about. */
-export function* diverSteps(){
- const rig=createPlayer('diver','home'),look=ownLook(),root=new T.Group();yield;rig.setAppearance(look);yield;rig.setBeanLook(beanLookFor(look),{...playerOutfit(look),number:10});
- /* What the bean's skin hides (the old body under it, a hat you do not wear) is never seen on the diver, whose look is made once: out of the tree. It was 39 of the 67 things in here, five shader programs and their first drawings. The rig still gives them back. */
- const under:T.Object3D[]=[],/* no joint hangs on it */bare=(m:T.Object3D):boolean=>m instanceof T.Mesh&&m.children.every(bare);rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;if(!m.visible&&bare(m))under.push(m);}});for(const m of under)m.removeFromParent();root.add(rig.root);root.name='diver';
- const joint=(n:string)=>{const o=rig.root.getObjectByName(n);if(!o)throw new Error('diver: no joint '+n);return o;};
- const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),glass=new T.MeshLambertMaterial({color:'#a8f0ff',transparent:true,opacity:.30,depthWrite:false,emissive:'#2a9ec0',emissiveIntensity:.35}),gone:{dispose():void}[]=[mat,glass];
- const mask=new T.Group(),worn:T.Object3D[]=[mask],fins:T.Object3D[]=[];
- yield;// The mask follows the bean's own face: a rounded frame round both eyes, the glass, a strap round the back, the snorkel at the side.
- {const d=beanBodyDims((look as {build?:'regular'}).build??'regular'),chest=joint('player-chest'),yc=d.attach.headTop.y-d.attach.chest.headTop.y,span=d.H-d.y0,v=new T.Vector3();
+type Build=Parameters<typeof beanBodyDims>[0];
+/** The mask follows the bean's own face: a rounded frame round both eyes, a strap round the back, the snorkel at the side; and its pane. Both hang on the chest joint. */
+export function maskShape(build:Build='regular'){const d=beanBodyDims(build),yc=d.attach.headTop.y-d.attach.chest.headTop.y,span=d.H-d.y0,v=new T.Vector3();
   const on=(a:number,y:number,out:number)=>{const u=Math.max(.05,Math.min(.98,(y-d.y0)/span));d.point(u,a,v);const l=Math.hypot(v.x,v.z)||1;return new T.Vector3(v.x*(1+out/l),v.y-yc,v.z*(1+out/l));};
   const yF=d.faceY+d.faceRY*.10,ha=.92,hh=Math.max(.085,d.faceRY*.62),oval=(t:number,k:number,out:number)=>{const c=Math.cos(t),s=Math.sin(t),q=2/3.4;return on(Math.sign(c)*Math.abs(c)**q*ha*k,yF+Math.sign(s)*Math.abs(s)**q*hh*k,out);};
   const ring:T.Vector3[]=[];for(let i=0;i<28;i++)ring.push(oval(i/28*Math.PI*2,1,.035));
   const strap:T.Vector3[]=[];for(let i=0;i<=16;i++)strap.push(on(ha+(Math.PI*2-2*ha)*i/16,yF+.012,.012));
   const sn=[on(1.18,yF-.10,.05),on(1.22,yF+.02,.07),on(1.25,yF+.16,.07),on(1.28,yF+.30,.09)],top=sn[3].clone();top.y+=.12;sn.push(top);
   const frame=merged([{g:new T.TubeGeometry(new T.CatmullRomCurve3(ring,true),32,.022,5,true),c:'#ffc531'},{g:new T.TubeGeometry(new T.CatmullRomCurve3(strap),16,.017,4),c:'#1f3a5f'},{g:new T.TubeGeometry(new T.CatmullRomCurve3(sn),11,.027,6),c:'#ff6b4a'},{g:new T.TubeGeometry(new T.LineCurve3(top.clone().setY(top.y-.07),top.clone().setY(top.y+.005)),1,.033,7),c:'#fff4d8'}]);
-  mask.add(new T.Mesh(frame,mat));gone.push(frame);
   const p:number[]=[],ix:number[]=[];const mid=on(0,yF,.045);p.push(mid.x,mid.y,mid.z);for(const k of [.55,.97])for(let i=0;i<=28;i++){const q=oval(i/28*Math.PI*2,k,.036);p.push(q.x,q.y,q.z);}for(let i=0;i<28;i++){ix.push(0,1+i,2+i,1+i,30+i,31+i,1+i,31+i,2+i);}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();const pane=new T.Mesh(g,glass);pane.renderOrder=12;mask.add(pane);chest.add(mask);gone.push(g);}
- yield;// Fins: long soft blades with ribs, one on each foot.
- {const p:number[]=[],c:number[]=[],ix:number[]=[],A=new T.Color('#ffc531'),B=new T.Color('#ff8a2a');const nu=6,nv=6;for(const up of [1,-1]){const b=p.length/3;for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const v=j/nv,u=i/nu*2-1,w=.065+.085*Math.sin(Math.min(1,v*1.05)*1.75)-.02*v*v,rib=(i===0||i===3||i===nu)?.014:0;p.push(u*w,-.035+up*(.010+rib+.022*(1-v))-.03*v*v,-.06+.60*v-.045*u*u*v+.02*Math.cos(u*6)*v);const k=rib?A:B;c.push(k.r,k.g,k.b);}
+  const pane=new T.BufferGeometry();pane.setAttribute('position',new T.Float32BufferAttribute(p,3));pane.setIndex(ix);pane.computeVertexNormals();return{frame,pane};}
+/** A fin: a long soft blade with ribs, on the ankle. */
+export function finShape(){const p:number[]=[],c:number[]=[],ix:number[]=[],A=new T.Color('#ffc531'),B=new T.Color('#ff8a2a');const nu=6,nv=6;for(const up of [1,-1]){const b=p.length/3;for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const v=j/nv,u=i/nu*2-1,w=.065+.085*Math.sin(Math.min(1,v*1.05)*1.75)-.02*v*v,rib=(i===0||i===3||i===nu)?.014:0;p.push(u*w,-.035+up*(.010+rib+.022*(1-v))-.03*v*v,-.06+.60*v-.045*u*u*v+.02*Math.cos(u*6)*v);const k=rib?A:B;c.push(k.r,k.g,k.b);}
    for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const q=b+j*(nu+1)+i;if(up>0)ix.push(q,q+nu+1,q+nu+2,q,q+nu+2,q+1);else ix.push(q,q+nu+2,q+nu+1,q,q+1,q+nu+2);}}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();gone.push(g);for(const n of ['left-ankle','right-ankle']){const f=new T.Mesh(g,mat);worn.push(f);fins.push(f);joint(n).add(f);}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();return g;}
+/** Somebody else's body (palSkin.ts draws it, mask and fins with it, as one thing): only the rig and how it moves. */
+export type Who={look:CharacterCustomization;outfit:ReturnType<typeof playerOutfit>};
+export const createDiver=(who?:Who)=>whole(diverSteps(who));
+/** The same a step a picture: on the island it is made while you walk about. */
+export function* diverSteps(who?:Who){
+ const rig=createPlayer('diver','home'),look=who?.look??ownLook(),root=new T.Group();yield;rig.setAppearance(look);yield;rig.setBeanLook(beanLookFor(look),who?.outfit??{...playerOutfit(look),number:10});
+ /* What the bean's skin hides (the old body under it, a hat you do not wear) is never seen on the diver, whose look is made once: out of the tree. It was 39 of the 67 things in here, five shader programs and their first drawings. The rig still gives them back. */
+ const under:T.Object3D[]=[],/* no joint hangs on it */bare=(m:T.Object3D):boolean=>m instanceof T.Mesh&&m.children.every(bare);rig.root.traverse(m=>{if(m instanceof T.Mesh){m.castShadow=false;m.receiveShadow=false;m.frustumCulled=false;if(!m.visible&&bare(m))under.push(m);}});for(const m of under)m.removeFromParent();root.add(rig.root);root.name='diver';
+ const joint=(n:string)=>{const o=rig.root.getObjectByName(n);if(!o)throw new Error('diver: no joint '+n);return o;};
+ const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),glass=new T.MeshLambertMaterial({color:'#a8f0ff',transparent:true,opacity:.30,depthWrite:false,emissive:'#2a9ec0',emissiveIntensity:.35}),gone:{dispose():void}[]=[mat,glass];
+ const mask=new T.Group(),worn:T.Object3D[]=[mask],fins:T.Object3D[]=[];
+ yield;const build=(look as {build?:Build}).build??'regular',chest=joint('player-chest');if(!who){const {frame,pane:g}=maskShape(build),pane=new T.Mesh(g,glass);pane.renderOrder=12;mask.add(new T.Mesh(frame,mat),pane);chest.add(mask);gone.push(frame,g);
+  yield;const fin=finShape();gone.push(fin);for(const n of ['left-ankle','right-ankle']){const f=new T.Mesh(fin,mat);worn.push(f);fins.push(f);joint(n).add(f);}}
  yield;// The backpack you wear on the island. When something comes out of it, the pack itself goes along (sub.ts) and the straps slip off.
- const pack=foldedPack(rig.root,playerOutfit(look)),packMesh=pack?new T.Mesh(pack.geometry,mat):null;if(pack&&packMesh){packMesh.name='diver-pack';packMesh.frustumCulled=false;packMesh.position.copy(pack.at);joint('armor-torso').add(packMesh);gone.push(pack.geometry);}
+ const pack=who?null:foldedPack(rig.root,playerOutfit(look)),packMesh=pack?new T.Mesh(pack.geometry,mat):null;if(pack&&packMesh){packMesh.name='diver-pack';packMesh.frustumCulled=false;packMesh.position.copy(pack.at);joint('armor-torso').add(packMesh);gone.push(pack.geometry);}
  let kicked=9,aims=false,/** 1 = at rest you turn round to the lens, 0 = to the ball. */facing=1,hello='',helloT=0;
  const wear=(k:number)=>{if(!pack||!packMesh)return;const all=pack.geometry.getAttribute('position').count,off=Math.min(1,k/.16);packMesh.visible=off<1;if(k>0)pack.geometry.setDrawRange(pack.body,all-pack.body);else pack.geometry.setDrawRange(0,all);packMesh.scale.setScalar(1-.45*off*off);};
  const arms=['left','right'].map(n=>({shoulder:joint(n+'-shoulder'),elbow:joint(n+'-elbow'),hand:joint(n+'-hand')})),own=new T.Quaternion(),Y=new T.Vector3(0,1,0);
@@ -54,8 +58,8 @@ export function* diverSteps(){
  /** Upright, treading water: the shape of swimPose.ts 'tread', but it comes as softly as you ask (k), and slower: the water carries you. */
  const stand=(k:number,t:number)=>{const a=t*3.9,w=Math.sin(a),c=Math.cos(a);pelvis.position.y+=(.73+.02*Math.sin(2*a)-pelvis.position.y)*k;pelvis.position.z*=1-k;bend(pelvis,-.04,0,0,k);bend(torso,-.06,-.09*w,.05*c,k);bend(head,-.32,.06*w,-.03*c,k);for(let i=0;i<2;i++){const e=i?1:-1,n=-e*w;bend(hips[i],-.55+.08*n,-.3*c,e*.42,k);bend(knees[i],1.25+.32*n,0,0,k);bend(ankles[i],.5,0,0,k);bend(arms[i].shoulder,-.35,-e*(.25+.5*n),e*(1.25+.1*Math.sin(2*a)),k);bend(arms[i].elbow,-.95-.3*n,0,0,k);}};
  const pose:SwimRigPose={w:1,kind:'tread',phase:0,effort:0,fast:0,entry:'clean',shake:0,under:0,tilt:0,glide:0,bank:0,bob:0},motion={facing:0,swim:pose,turnSmoothing:5};
- const hips=['left-hip','right-hip'].map(joint),knees=['left-knee','right-knee'].map(joint),ankles=['left-ankle','right-ankle'].map(joint),head=joint('player-chest');let phase=0,joy=0,calm=0,/** s of calm before you rest: longer after a dive. */wait=.5,rest=0,gaze=0,face:'happy'|'neutral'='neutral';
- const mouth=new T.Vector3(),MOUTH=new T.Vector3();{const d=beanBodyDims((look as {build?:'regular'}).build??'regular');MOUTH.set(.05,d.faceY-d.faceRY*.55-(d.attach.headTop.y-d.attach.chest.headTop.y),.36);}
+ const hips=['left-hip','right-hip'].map(joint),knees=['left-knee','right-knee'].map(joint),ankles=['left-ankle','right-ankle'].map(joint),head=chest;let phase=0,joy=0,calm=0,/** s of calm before you rest: longer after a dive. */wait=.5,rest=0,gaze=0,face:'happy'|'neutral'='neutral';
+ const mouth=new T.Vector3(),MOUTH=new T.Vector3();{const d=beanBodyDims(build);MOUTH.set(.05,d.faceY-d.faceRY*.55-(d.attach.headTop.y-d.attach.chest.headTop.y),.36);}
  const show=(e:'happy'|'neutral')=>{if(e!==face){face=e;rig.setExpression(e);}};
  return{root,rig,/** Shirt and shorts: the submarine wears them too. */colours:{colour:playerOutfit(look).shirt,second:playerOutfit(look).shorts},/** The backpack: its model and where it is. */pack,packMesh,/** Where the bubbles come from (world). */mouth,face:show,
   /** Mask and fins: 0 = still in the backpack .. 1 = on you. */gear(k:number){for(const m of worn){m.visible=k>.02;m.scale.setScalar(Math.max(.02,k));}},/** You just dived: you glide on, and only rest after a while. */dived(){wait=4.5;calm=0;},
