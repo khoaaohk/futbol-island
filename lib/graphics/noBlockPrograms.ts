@@ -389,9 +389,12 @@ export function noBlockPrimeSoft<X>(renderer:object,fn:()=>X):X{const h=handles.
  * `scene` with `userData.nbPreissue` (dive previews, the ocean's see-through hole). With KHR_parallel_shader_compile they link in the
  * background; the gate finds them complete by the time they show. Returns the number of objects issued. No-op when not installed.
  */
-export function noBlockPreissue(rendererIn:object,scene:T.Object3D,camera:T.Camera,target:T.Object3D=scene):number{
+export function noBlockPreissue(rendererIn:object,scene:T.Object3D,camera:T.Camera,target:T.Object3D=scene,/** first-draw (Dec 27 2026): the conductor: what is marked `'late'` (the dive's own three programs) comes one a turn after the first seconds. Handed over just before the card went, they stood in Safari's one queue in
+ *  front of the people of the street. The sea's hole is not late: its frame stands open without it. Null: all at once. What shows before its turn asks for its program itself, as before. */turns:{turn(name:string,o?:{rank?:number}):Promise<number>}|null=null):number{
  const renderer=rendererIn as unknown as R;if(!handles.get(renderer)||typeof renderer.compile!=='function')return 0;
  const objs:T.Object3D[]=[];scene.traverse(o=>{if(o.userData&&o.userData.nbPreissue)objs.push(o);});
- for(const o of objs){try{renderer.compile(o,camera,target);}catch{}}
+ const late=turns?objs.filter(o=>o.userData.nbPreissue==='late'):[],next=()=>{const o=late.shift();if(o)void turns!.turn('dive programs',{rank:4}).then(ms=>{if(ms<0)return;one(o);next();});},
+  one=(o:T.Object3D)=>{try{renderer.compile!(o,camera,target);}catch{}};
+ for(const o of objs)if(!late.includes(o))one(o);next();
  return objs.length;
 }

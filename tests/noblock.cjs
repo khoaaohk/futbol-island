@@ -122,6 +122,19 @@ ok('noblock2: a program three releases (destroy) leaves the poll set; nb:first <
  const mp=r2.properties.get(s.material);mp.key=s.material.name+'|||day';mp.programs=new Map([[mp.key,p0]]);mp.currentProgram=p0;r2.render([s],r2.cam);assert.ok(r2.beacons.some(b=>/^nb:first slowfirst 4\d out$/.test(b)),r2.beacons.join());
  const sc=new T.Scene(),h=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());h.visible=false;h.userData.nbPreissue=true;sc.add(h,new T.Mesh());const got=[];r2.compile=(o)=>got.push(o);
  assert.equal(NB.noBlockPreissue(r2,sc,r2.cam),1);assert.deepEqual(got,[h]);});
+ok('first-draw: with the conductor the sea\'s hole is handed over at once, what is marked late one a turn; an island that is gone asks for nothing more; without the conductor all at once',()=>{
+ const make=()=>{const r=fake(),sc=new T.Scene(),got=[];r.compile=o=>got.push(o.name);for(const [n,mark] of [['shoal','late'],['tells','late'],['hole',true],['decal','late'],['plain']]){const m=new T.Mesh();m.name=n;if(mark)m.userData.nbPreissue=mark;sc.add(m);}
+  const waits=[],turns={turn:(name,o)=>({then(f){waits.push({name,o,f});}})};return {r,sc,got,waits,turns};};
+ const a=make();assert.equal(NB.noBlockPreissue(a.r,a.sc,a.r.cam,a.sc,a.turns),4);assert.deepEqual(a.got,['hole']);
+ for(const n of ['shoal','tells','decal']){assert.equal(a.waits.length,1,'one turn asked for at a time');assert.ok(a.waits[0].o.rank>0,'never on the title or under the card');a.waits.shift().f(4);assert.equal(a.got.at(-1),n);}
+ assert.equal(a.waits.length,0);assert.equal(a.got.length,4);
+ const b=make();NB.noBlockPreissue(b.r,b.sc,b.r.cam,b.sc,b.turns);b.waits.shift().f(4);b.waits.shift().f(-1);assert.deepEqual(b.got,['hole','shoal']);assert.equal(b.waits.length,0);
+ for(const none of [null,undefined]){const c=make();NB.noBlockPreissue(c.r,c.sc,c.r.cam,c.sc,none);assert.deepEqual(c.got,['shoal','tells','hole','decal']);}
+ // the real hole of the sea is not marked late: an open frame without it would be a hole in the sea
+ const d=make(),sea=new T.Mesh(new T.PlaneGeometry(2100,2100),new T.MeshStandardMaterial());sea.name='surrounding-ocean';d.sc.add(sea);const O=tsLoad('lib/graphics/oceanFrame.ts');assert.equal(O.oceanFrameFor(d.sc).prepare(),true);
+ NB.noBlockPreissue(d.r,d.sc,d.r.cam,d.sc,d.turns);assert.ok(d.got.includes(O.OCEAN_HOLE_NAME),d.got.join());assert.ok(!d.got.includes('shoal'));
+ const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.ok(town.includes('noBlockPreissue(renderer,scene,camera,scene,conductor.on?conductor:null)'),'Town gives it the conductor');
+});
 ok('noblock2 background: a program made outside any frame (warm compile) is polled from birth and its first use runs at a frame START (pollRound), not in a draw; a ready program drawn mid-frame before its touch waits one frame (non-essential)',()=>{
  const r=fake(),p=r.acquire('warm|||day','warm');r.frame([]);assert.equal(r.firstUses.length,0);p.link();r.tick(60);r.frame([]);assert.equal(r.firstUses.length,1,'touched at frame start');assert.equal(r.nb.stats.touches,1);assert.equal(r.nb.waiting(),0);
  const r2=fake(),progs=[];for(let i=0;i<5;i++)progs.push(r2.acquire('w'+i,'w'+i));progs.forEach(q=>q.link());r2.tick(60);r2.frame([]);assert.equal(r2.nb.stats.touches,NB.TOUCH_PER_FRAME,'TOUCH_PER_FRAME');
