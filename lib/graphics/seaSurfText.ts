@@ -102,6 +102,8 @@ life*=nearF;gSea.x=smoothstep(1.-life,1.-life+soft,lc.r*.94+.06*lc.g)*smoothstep
 }`;
 /** After the shore's waves: the light on the slope, the sky, the sun's path, foam, then the air. sfA = how much of it stands on a surface one sees through. The path: one broad lane towards the sun or moon, wide at the
  *  eye's feet, broken by the waves' own shapes into bright pieces, narrow and closed far out. */
+/** The functions SURF_OVER calls: whoever repeats its words needs them (seaCreaturesKit.ts, what a whale shows of the water). */
+export const SURF_FN=MOON_GLSL;
 export const SURF_OVER=`float swimFoam=0.,sfA=0.,fo=gSea.x;
 {/* the mirror follows the waves: a face leaning away shows the low, bright sky, one leaning to the eye the water (owner, Dec 24 2026: "the reflective surface is not that great") */float face=dot(sfW+sfR*.6,sfV.xz),el=clamp(sfV.y-face*2.2,0.,1.),fl=1.-el,sunny=abs(dot(sfW*.45+sfR,uSf[15].xy)),wv=gSea.y-gSea.z;
 vec3 c=outgoingLight;float shade=smoothstep(.02,-.14,face),gleam=smoothstep(0.0600,0.3200,sunny+.5*face+.125*sfH);
