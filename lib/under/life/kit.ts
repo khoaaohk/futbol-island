@@ -13,7 +13,7 @@ import * as T from 'three';
 import {whole} from '../shapes';
 import {FINISH,WATER_GLSL,type WaterUniforms} from '../water';
 import {act,AROW,strokes,type Trait} from './act';
-import {along,beats,BROW,type Swims} from './body';
+import {along,beats,BROW,TICK,type Swims} from './body';
 export type V3=[number,number,number];
 export type Tier=0|1|2;
 export type Who={x:number;y:number;z:number;yaw:number};
@@ -174,14 +174,14 @@ export function herd(o:{name:string;built:Built;material:LifeMaterial;n:number;U
  /** Aside with it, not through the bright line, not into the floor. */over=(i:number)=>{const j=i*3,y=P[1],lid=y>-.3?y:-.3;P[0]+=off[j];P[1]=o.air&&y>-.3?y:Math.min(y+off[j+1],Math.min(lid,-.12));P[2]+=off[j+2];/* no rare branches here: the first time one is taken the engine drops its fast version of this for all animals */if(o.floor)P[1]=Math.max(P[1],/* (its own way may lie lower) */Math.min(y,o.floor(P[0],P[2])+o.r*.2));},
  /** What cannot get away in time. */small=()=>{const c=o.U.uCam.value,X=P[0]-c.x,Y=P[1]-c.y,Z=P[2]-c.z,D=X*X+Y*Y+Z*Z;if(D>shy*shy)return;const q=Math.sqrt(D),m=Math.min(1,Math.max(0,(q/shy-.35)/.45));P[6]*=.15+.85*m*m*(3-2*m);},
  /** Turned as three.js does it for YXZ (first the roll, then the pitch, then the yaw), written straight into the row of matrices. */
- place=(i:number)=>{P[7]=0;const own=who[i];/* who swims steers round the lens; the others are eased aside */if(K.swim){const busy=K.act[own*AROW]>1;if(!o.firm&&room(i,busy)&&!busy)over(i);if(!(K.act[own*AROW]>0))along(K,own,P,o.U.uTime.value,mesh.visible);}if(K.live[own])jolt(K,own,P,o.U.uTime.value,o.r,!!o.air,o.floor);if(!o.firm){if(!K.swim&&room(i,false))over(i);small();}const j=i*16,h=P[6]*(1-P[7]),s=P[6]*(1+P[7]*.6),a=Math.cos(P[3]),b=-Math.sin(P[3]),c=Math.cos(P[4]),d=Math.sin(P[4]),e=Math.cos(P[5]),f=Math.sin(P[5]);
+ place=(i:number)=>{P[7]=0;const own=who[i];/* who swims steers round the lens; the others are eased aside */if(K.swim){const busy=K.act[own*AROW]>1;if(!o.firm&&room(i,busy)&&!busy)over(i);/* (1: it was touched and has not begun yet) */if(!(K.act[own*AROW]>1)){TICK[0]=o.U.uTime.value;along(K,own,P,mesh.visible);}}if(K.live[own])jolt(K,own,P,o.U.uTime.value,o.r,!!o.air,o.floor);if(!o.firm){if(!K.swim&&room(i,false))over(i);small();}const j=i*16,h=P[6]*(1-P[7]),s=P[6]*(1+P[7]*.6),a=Math.cos(P[3]),b=-Math.sin(P[3]),c=Math.cos(P[4]),d=Math.sin(P[4]),e=Math.cos(P[5]),f=Math.sin(P[5]);
   M[j]=(c*e+d*f*b)*s;M[j+1]=a*f*s;M[j+2]=(c*f*b-d*e)*s;M[j+3]=0;M[j+4]=(d*e*b-c*f)*h;M[j+5]=a*e*h;M[j+6]=(d*f+c*e*b)*h;M[j+7]=0;M[j+8]=a*d*s;M[j+9]=-b*s;M[j+10]=a*c*s;M[j+11]=0;M[j+12]=P[0];M[j+13]=P[1];M[j+14]=P[2];M[j+15]=1;};
  if(o.swim)K.swim={r:o.r,...o.swim};
  return {mesh:Object.assign(mesh,{knock:K,who}) as Bumped,material:o.material,/** What it was hit with (see `Knock`), and which row belongs to the i-th of the draw. */hit:K.hit,news:K.news,blow:K.row,/** It is at its answer (act.ts): its own mind only waits. */busy:(k:number)=>K.act[k*AROW]>0,who,/** For the hot loops: write P (x, y, z, pitch, yaw, roll, size), then place(i). `put` does the same with numbers handed over. */P,place,iA:iA.array as Float32Array,iB:iB.array as Float32Array,
   put(i:number,x:number,y:number,z:number,pitch:number,yaw:number,roll:number,size:number){P[0]=x;P[1]=y;P[2]=z;P[3]=pitch;P[4]=yaw;P[5]=roll;P[6]=size;place(i);},
   /** Upload and choose the shape; false = too far to be seen (nothing is uploaded or drawn). */
   show():boolean{const c=o.U.uCam.value;let d=1e9,x=0,y=0,z=0,k=0;for(let i=0;i<mesh.count;i++){const j=i*16;d=Math.min(d,len(M[j+12]-c.x,M[j+13]-c.y,M[j+14]-c.z)-o.r);x+=M[j+12];y+=M[j+13];z+=M[j+14];}x/=mesh.count;y/=mesh.count;z/=mesh.count;
-   mesh.visible=d<see;if(!mesh.visible)return false;if(K.acts)strokes(K,who,iA.array as Float32Array,mesh.count);if(K.swim){const t=o.U.uTime.value,g=t-shown;shown=t;beats(K,who,iA.array as Float32Array,iB.array as Float32Array,mesh.count,g>0&&g<.1?g:g>0?.1:0);}for(let i=0;i<mesh.count;i++){const j=i*16;k=Math.max(k,len(M[j+12]-x,M[j+13]-y,M[j+14]-z));}mesh.boundingSphere!.center.set(x,y,z);mesh.boundingSphere!.radius=k+o.r*1.6;
+   mesh.visible=d<see;if(!mesh.visible)return false;if(K.acts)strokes(K,who,iA.array as Float32Array,mesh.count);if(K.swim){const t=o.U.uTime.value,g=t-shown;shown=t;TICK[1]=g>0&&g<.1?g:g>0?.1:0;beats(K,who,iA.array as Float32Array,iB.array as Float32Array,mesh.count);}for(let i=0;i<mesh.count;i++){const j=i*16;k=Math.max(k,len(M[j+12]-x,M[j+13]-y,M[j+14]-z));}mesh.boundingSphere!.center.set(x,y,z);mesh.boundingSphere!.radius=k+o.r*1.6;
    const weak=o.tier>1;o.material.uMelt.value=weak?1:clamp((d-from)/(to-from),0,1);mesh.geometry=weak||d>=to?far:near;mesh.instanceMatrix.needsUpdate=iA.needsUpdate=iB.needsUpdate=true;return true;},
   cost:{near:triangles(o.built.near),far:triangles(o.built.far),draws:1,kB:Math.round((bytes(o.built.near)+bytes(o.built.far))/1024)},
   dispose(){mesh.dispose();for(const g of [near,far])untwin(g,['iA','iB']);o.material.dispose();}};}
