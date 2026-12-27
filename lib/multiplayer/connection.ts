@@ -2,11 +2,11 @@
 // All timers / clock / randomness / WebSocket / visibility are injectable. Design: docs/multiplayer-design.md 2.5, 4.3, 4.4, 5.1.
 import {
   C, PARTY_MAX_MS, PROTOCOL_VERSION, S, PoseFlag, TokenBucket, ErrorCode, encode, normalizeCode, normalizeNick, parseServer,
-  Cap, CAPS_ALL, CAPS_PARTY_HI, CAPS_WORLD, CAPS_X, POSE_EXT_LEN, CloseCode, WORLD_AWAY_GRACE_MS, BallState, WORLD_BOUNDS, KIT_GAP_MS, kitForCaps, type ClientMsg, type Kit, type Emote, type Look, type MemberId, type PingKind, type PoseBody, type ServerMsg,
+  Cap, CAPS_ALL, CAPS_PARTY_HI, CAPS_WORLD, CAPS_X_ALL, POSE_EXT_LEN, CloseCode, WORLD_AWAY_GRACE_MS, BallState, OLD_BOUNDS, WORLD_BOUNDS, KIT_GAP_MS, kitForCaps, type ClientMsg, type Kit, type Emote, type Look, type MemberId, type PingKind, type PoseBody, type ServerMsg,
 } from '../../multiplayer/protocol';
 import { relayWsUrl, relayLobbyUrl, relayWorldWsUrl, relayWorldLeaveUrl, validShard } from './config';
 import { admitStrangerEmote, isHiddenStranger, noteStrangerName } from './strangers';
-import { commitPose, governPose, poseGovernor, resetPoseGovernor } from './presence';
+import { clampI, commitPose, governPose, poseGovernor, resetPoseGovernor } from './presence';
 
 export type PartyStatus = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'ended' | 'error';
 /** Public island: why a world connection went back to Just me (always quietly; presenceMode.ts / publicWorld.ts decide what next).
@@ -105,6 +105,8 @@ export interface PartyConnection {
   /** Called on every 5 s beat tick before the beat is sent (the island bridge sends a Busy pose from here while the frame loop sleeps;
    *  anything it sends counts as the beat). No extra timer. */
   onBeforeBeat(fn: (() => void) | null): void;
+  /** Runs that hook now: whoever moves the player while the island's loop sleeps (the big sea, lib/under/isleRoom.ts) says so a few times a second. */
+  sample(): void;
   readonly status: PartyStatus;
   dispose(): void;
   /** Extras beyond the design API (used by index.ts bindConnection). */
@@ -501,12 +503,12 @@ export function createPartyConnection(deps: ConnectionDeps = {}): PartyConnectio
       setStatus('live');
       if (worldOn) emitWorld({ type: 'live' });
     } else if (m[0] === S.CapsX) {
-      capsX = m[1] & CAPS_X; // pose v1.3: only a new relay sends it, right before S.Caps
+      capsX |= m[1] & CAPS_X_ALL; // pose v1.3: only a new relay sends it, right before S.Caps; Dec 26 2026: in more than one frame (Cap.Anim, then Cap.Sea)
     } else if (m[0] === S.CapsHi) {
       if (!worldOn) capsHi = m[1] & CAPS_PARTY_HI; // only a new party relay sends it (an old one never sees C.Caps above 255)
     } else if (m[0] === S.Caps) {
       // never answer a bit the relay did not offer; a party: S.Caps is 255 at most, plus what S.CapsHi offered
-      caps = (worldOn ? m[1] & CAPS_WORLD : (m[1] & CAPS_ALL) | (capsHi & CAPS_PARTY_HI)) | (capsX & CAPS_X);
+      caps = (worldOn ? m[1] & CAPS_WORLD : (m[1] & CAPS_ALL) | (capsHi & CAPS_PARTY_HI)) | capsX;
       if (caps & Cap.NameLock) nameLocked = false; // a v1.5 relay re-sends every current lock right after our C.Caps
       if (caps) raw([C.Caps, caps]);
       if (renamePending && nick !== null && (caps & Cap.Rename) && !nameLocked && raw([C.Rename, nick])) renamePending = false;
@@ -775,13 +777,14 @@ export function createPartyConnection(deps: ConnectionDeps = {}): PartyConnectio
     get lapsed() { return lapsed; },
     onLocal(fn) { localSubs.add(fn); return () => { localSubs.delete(fn); }; },
     onBeforeBeat(fn) { beforeBeat = fn; },
+    sample() { beforeBeat?.(); },
     get anim() { return (caps & Cap.Anim) !== 0; },
     sendPose(body, nowMs, ext) {
       // Hidden (away) is sent like any flag change (once); while hidden, emotes and pings stay off.
       localHidden = (body[7] & 2) !== 0;
       if (!open() || status !== 'live') return;
       if (kitSet && kitSentKey !== myKitKey) flushKit(); // a kit change that waited for KIT_GAP_MS (string compare only otherwise)
-      body = governPose(gov, body, nowMs, nowMs - lastMatchSendAt < 1500); /* a joined player's match inputs flow at 2 Hz or more */ // relay-safe: in bounds, never faster than the relay keeps (presence.ts governPose)
+      body = governPose(gov, body, nowMs, nowMs - lastMatchSendAt < 1500, (caps & Cap.Sea) !== 0); /* a joined player's match inputs flow at 2 Hz or more */ // relay-safe: in bounds, never faster than the relay keeps (presence.ts governPose)
       const tail = (caps & Cap.Anim) !== 0 && ext && ext.length === POSE_EXT_LEN ? ext : null, act = tail ? tail[6] : 0;
       let send = false;
       if (!last) send = true;
@@ -800,8 +803,7 @@ export function createPartyConnection(deps: ConnectionDeps = {}): PartyConnectio
     sendBall(state, x, y, z, nowMs) {
       if (!(caps & Cap.Ball) || !open() || status !== 'live') return;
       const st = localHidden ? BallState.None : state;
-      const B = WORLD_BOUNDS, q = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round((Number.isFinite(v) ? v : 0) * 10)));
-      const qx = q(x, B.minX, B.maxX), qy = q(y, B.minY, B.maxY), qz = q(z, B.minZ, B.maxZ);
+      const B = OLD_BOUNDS, qx = clampI(x * 10, B.minX, B.maxX), qy = clampI(y * 10, B.minY, B.maxY), qz = clampI(z * 10, B.minZ, B.maxZ); // every relay takes it; no ball is played out in the grown sea
       if (nowMs - ballAt < BALL_GAP_MS) return; // a state change waits too (sendBall runs every frame, so it goes out next time)
       if (st === ballSt) {
         if (st !== BallState.Free) return;
@@ -854,9 +856,9 @@ export function createPartyConnection(deps: ConnectionDeps = {}): PartyConnectio
     },
     sendPing(kind, x, z) {
       if (worldOn || localHidden || !open() || !pingBucket.take(now())) return false;
-      // The open sea reaches past what the relay takes (WORLD_BOUNDS): like a pose, a ping out there is sent from its edge.
-      const B = WORLD_BOUNDS;
-      return raw([C.Ping, kind, Math.max(B.minX, Math.min(B.maxX, Math.round(x * 10))), Math.max(B.minZ, Math.min(B.maxZ, Math.round(z * 10)))]);
+      // Like a pose, a ping from further out than this relay takes is sent from its edge.
+      const B = caps & Cap.Sea ? WORLD_BOUNDS : OLD_BOUNDS;
+      return raw([C.Ping, kind, clampI(x * 10, B.minX, B.maxX), clampI(z * 10, B.minZ, B.maxZ)]);
     },
     host: {
       // No host tools in a world (the relay refuses them anyway): nothing is sent.

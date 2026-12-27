@@ -9,7 +9,7 @@ import * as T from 'three';
 import {DIVE_BLOB_MAX,DIVE_SPOTS} from '../town/water/diveSpots';
 import {BOAT_AFLOATS} from '../town/fishing/deepSeaBoatData';
 type U=Record<string,{value:unknown}>;
-export const SWELL={/** metres at the highest crest */height:1.45,/** a crest starts at this share of the picture's height */from:.24,phone:{cell:1.8,n:60},desk:{cell:1.5,n:92},/** metres offshore: nothing, all of it (past the see-through shallows) */shore:[31,56],
+export const SWELL={/** metres at the highest crest */height:1.45,/** a crest starts at this share of the picture's height */from:.24,phone:{cell:1.8,n:60},desk:{cell:1.5,n:92},/** metres offshore: nothing, all of it (past the see-through shallows) */shore:[31,56],/** metres from the surf deck: over its clear reef the water lies flat, and the waves grow slowly further out. It was 4 to 22 m: who paddled out had the grid's inner rim right before the lens, two straight lines in the water that cut off the board's wake (owner's picture, Dec 26 2026) */deck:[10,38],
  /** So far round a swimmer (m) the water is a plane with the swimmer's own height and the wave's slope (a level disc of 9 m was a round table with a rim, Dec 26 2026), and never lower than `keep` m
   *  (or than the swimmer): next to the lens the lifted sheet and the see-through flat one do not meet in a line. */you:7,keep:.14,calm:9} as const;
 const f1=(v:number)=>v.toFixed(3),CALM=SWELL.calm;
@@ -21,7 +21,7 @@ vec2 swellAt(vec2 p){float t=uWaterTime;vec4 A;${coords.replace('vSeaA=','A=')}
  float wp=sin(p.x*.024+1.6*sin(p.y*.019-p.x*.008)+t*.015);vec2 q=p*.11;float n=.5+.5*sin(q.x+1.7*sin(q.y*.8))*sin(q.y*1.2+1.7*sin(q.x*.7));
  vec2 iu=(p-uSwIsleBox.xy)/uSwIsleBox.zw;float inside=smoothstep(0.,.03,min(min(iu.x,iu.y),min(1.-iu.x,1.-iu.y))),d=mix(60.,texture2D(uSwIsle,clamp(iu,0.,1.)).r,inside);
  vec2 c=abs(p-uSwAt.xy);float e=smoothstep(uSwAt.z,uSwAt.z*.62,max(c.x,c.y))*smoothstep(${f1(SWELL.shore[0])},${f1(SWELL.shore[1])},d)*uSwAt.w;
- if(uSwDeck.z>0.)e*=smoothstep(4.,22.,length(max(abs(p-uSwDeck.xy)-uSwDeck.zw,0.)));
+ if(uSwDeck.z>0.)e*=smoothstep(${f1(SWELL.deck[0])},${f1(SWELL.deck[1])},length(max(abs(p-uSwDeck.xy)-uSwDeck.zw,0.)));
  for(int i=0;i<${CALM};i++)if(uSwCalm[i].z>0.)e*=smoothstep(uSwCalm[i].w,uSwCalm[i].z,distance(p,uSwCalm[i].xy));
  float a=textureLod(uSwPic,A.xy+vec2(n*.10+wp*.05,n*.06),2.).b,b=textureLod(uSwPic,A.zw+vec2(.37+wp*.04,n*.09),2.).b;
  float h=max((a-${f1(SWELL.from)})*1.15+(b-.4)*.42,0.)*(.35+.65*(.25+.75*smoothstep(-.75,.75,wp)))*${f1(SWELL.height)}*e;
@@ -33,7 +33,7 @@ export function createSeaSwell(src:SwellSource){
  const {ocean}=src,m0=ocean.material as T.MeshStandardMaterial,mat=m0.clone(),{cell,n}=src.phone?SWELL.phone:SWELL.desk,half=n*cell/2,geo=new T.PlaneGeometry(n*cell,n*cell,n,n);geo.rotateX(-Math.PI/2);
  const at=new T.Vector4(0,0,half,0),you=new T.Vector4(),tip=new T.Vector4(),calm=Array.from({length:CALM},()=>new T.Vector4()),W=src.water,S=src.surf;
  mat.onBeforeCompile=(s,r)=>{m0.onBeforeCompile(s,r);Object.assign(s.uniforms,{uSwPic:S.uSfSea,uSwIsle:W.uIsleTex,uSwIsleBox:W.uIsleBox,uSwDeck:S.uSfAt,uSwAt:{value:at},uSwCalm:{value:calm},uSwYou:{value:you},uSwTip:{value:tip}});
-  s.vertexShader=s.vertexShader.replace('void main() {',()=>HEAD(src.coords)+'varying vec3 vSwS;\nvoid main() {').replace('#include <project_vertex>',()=>/* where there is none: past the far plane at the same place on the screen, so nothing is painted under the flat sheet */'vec2 swP=(modelMatrix*vec4(transformed,1.)).xz,swH=swellAt(swP);vSwS=swH.y<.0005?vec3(0.):vec3((swellAt(swP+vec2(1.2,0.)).x-swH.x)/1.2,(swellAt(swP+vec2(0.,1.2)).x-swH.x)/1.2,swH.x);transformed.y+=swH.x+.003;\n#include <project_vertex>\nif(swH.y<.0005)gl_Position.z=gl_Position.w*2.;');
+  s.vertexShader=s.vertexShader.replace('void main() {',()=>HEAD(src.coords)+'varying vec3 vSwS;\nvoid main() {').replace('#include <project_vertex>',()=>/* where there is none: past the far plane at the same place on the screen, so nothing is painted under the flat sheet. At the grid's rims its own light (vSwS) begins from nothing, as its height does: no line where the two sheets meet (Dec 26 2026) */'vec2 swP=(modelMatrix*vec4(transformed,1.)).xz,swH=swellAt(swP);vSwS=swH.y<.0005?vec3(0.):vec3((swellAt(swP+vec2(1.2,0.)).x-swH.x)/1.2,(swellAt(swP+vec2(0.,1.2)).x-swH.x)/1.2,swH.x)*smoothstep(0.,.25*uSwAt.w,swH.y);transformed.y+=swH.x+.003;\n#include <project_vertex>\nif(swH.y<.0005)gl_Position.z=gl_Position.w*2.;');
   if(s.fragmentShader.includes(LIGHT_AT))s.fragmentShader='varying vec3 vSwS;\n'+s.fragmentShader.replace(LIGHT_AT,LIGHT_AT+LIGHT);else s.vertexShader=s.vertexShader.replace('varying vec3 vSwS;','vec3 vSwS;');};
  mat.customProgramCacheKey=()=>m0.customProgramCacheKey()+'-swell';mat.name='sea-swell';
  const mesh=new T.Mesh(geo,mat);mesh.name='surrounding-ocean-swell';mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.receiveShadow=ocean.receiveShadow;mesh.raycast=()=>{};mesh.renderOrder=ocean.renderOrder-.01;
@@ -46,7 +46,7 @@ export function createSeaSwell(src:SwellSource){
  let youX=1e9,youZ=1e9,youAt=-1e9;
  /** The height of the drawn water over the flat sea (m) at xz; 0 where there is no swell. */
  const height=(x:number,z:number)=>{if(at.w<=0)return 0;let e=step(half,half*.62,Math.max(Math.abs(x-at.x),Math.abs(z-at.y)))*step(SWELL.shore[0],SWELL.shore[1],off(x,z))*at.w;if(e<=0)return 0;
-  const D=S.uSfAt.value as T.Vector4;if(D.z>0)e*=step(4,22,Math.hypot(Math.max(Math.abs(x-D.x)-D.z,0),Math.max(Math.abs(z-D.y)-D.w,0)));for(const c of calm)if(c.z>0)e*=step(c.w,c.z,Math.hypot(x-c.x,z-c.y));if(e<=0)return 0;
+  const D=S.uSfAt.value as T.Vector4;if(D.z>0)e*=step(SWELL.deck[0],SWELL.deck[1],Math.hypot(Math.max(Math.abs(x-D.x)-D.z,0),Math.max(Math.abs(z-D.y)-D.w,0)));for(const c of calm)if(c.z>0)e*=step(c.w,c.z,Math.hypot(x-c.x,z-c.y));if(e<=0)return 0;
   const t=W.uWaterTime.value as number,wp=Math.sin(x*.024+1.6*Math.sin(z*.019-x*.008)+t*.015),qx=x*.11,qz=z*.11,k=.5+.5*Math.sin(qx+1.7*Math.sin(qz*.8))*Math.sin(qz*1.2+1.7*Math.sin(qx*.7)),r=t*nums[0][4],q=t*nums[1][4],[A,B]=nums;
   const a=pic(A[0]*x+A[2]*z+k*.10+wp*.05,A[1]*x+A[3]*z-(r-Math.floor(r))+k*.06),b=pic(B[0]*x+B[2]*z+.37+wp*.04,B[1]*x+B[3]*z-(q-Math.floor(q))+k*.09);
   return Math.max((a-SWELL.from)*1.15+(b-.4)*.42,0)*(.35+.65*(.25+.75*step(-.75,.75,wp)))*SWELL.height*e;};

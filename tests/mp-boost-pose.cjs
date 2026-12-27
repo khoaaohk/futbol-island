@@ -81,8 +81,14 @@ t('blast up, fall, land: the friend sees the walker on the ground within .3 s of
   assert.ok(hang<.3,`the friend saw the walker hang in the air for ${hang.toFixed(2)} s after the landing`);
 });
 
-t('governPose: clamps to WORLD_BOUNDS, passes slow moves, warps a big lag once per 5.3 s, else caps to the relay speed',()=>{
-  const g=pr.poseGovernor(),B=P.WORLD_BOUNDS;
+t('governPose: clamps to the box its relay takes, passes slow moves, warps a big lag once per 5.3 s, else caps to the relay speed',()=>{
+  const g=pr.poseGovernor(),B=P.OLD_BOUNDS;
+  // which box: the old one until the relay says it knows the grown sea (Cap.Sea, Dec 26 2026), then the wide one; never a spot past either
+  for(const [sea,b] of [[false,P.OLD_BOUNDS],[true,P.WORLD_BOUNDS]])for(const [i,lo,hi] of [[0,'minX','maxX'],[1,'minY','maxY'],[2,'minZ','maxZ']])for(const [v,want] of [[-99999,b[lo]],[99999,b[hi]],[b[lo],b[lo]],[b[hi],b[hi]],[NaN,Math.max(b[lo],0)]]){
+    const q=[0,0,0,0,0,Mode.Swim,Zone.Sea,0];q[i]=v;const h=pr.poseGovernor(),r=pr.governPose(h,q,0,false,sea);assert.equal(r[i],want,`${sea?'wide':'old'} box, axis ${i}, ${v}`);assert.ok(P.clampPose(r));}
+  { // and the sea's own speeds only there: 22 m/s (the sailfish) goes through whole in the sea, on land and with an older relay it is held as before
+    const step=(zone,sea)=>{const h=pr.poseGovernor();pr.commitPose(h,pr.governPose(h,[0,0,0,0,0,Mode.Swim,zone,0],0,false,sea),0);return pr.governPose(h,[55,0,0,0,0,Mode.Swim,zone,0],250,false,sea);};
+    assert.deepEqual([...step(Zone.Sea,true)].slice(0,1),[55]);const held=step(Zone.Sea,false)[0];assert.ok(held<25,'an older relay: '+held);assert.equal(step(Zone.Main,true)[0],held);assert.equal(step(Zone.Main,false)[0],held);}
   const first=pr.governPose(g,[0,99999,0,0,0,Mode.Jetpack,Zone.Main,0],0);assert.equal(first[1],B.maxY);pr.commitPose(g,first,0);
   const slow=pr.governPose(g,[200,B.maxY,0,0,0,Mode.Jetpack,Zone.Main,0],1000);assert.equal(slow[0],200);assert.equal(slow[7],0);
   const jump=pr.governPose(g,[3000,B.maxY,0,0,0,Mode.Jetpack,Zone.Main,0],100);assert.equal(jump[7]&1,1,'a 300 m lag with a Warp free: Warp');pr.commitPose(g,jump,100);

@@ -30,7 +30,7 @@ t('protocol: new frames parse, bad ones do not, old frames unchanged',()=>{
  const j=JSON.stringify;
  assert.deepEqual(P.parseClient(j([C.Caps,3])),[11,3]);
  assert.deepEqual(P.parseClient(j([C.Ball,BallState.Free,1000,5,-200])),[12,3,1000,5,-200]);
- for(const b of [[11],[11,-1],[11,0x20000]/* pose v1.3: CAPS_MAX 0x1ffff (Cap.Anim) */,[11,1.5],[12,4,0,0,0],[12,3,99999,0,0],[12,3,0,0],[12,3,0,3000,0],[12,'3',0,0,0]])assert.equal(P.parseClient(j(b)),null,j(b));
+ for(const b of [[11],[11,-1],[11,0x40000]/* CAPS_MAX 0x3ffff (Cap.Sea, Dec 26 2026; 0x1ffff since pose v1.3) */,[11,1.5],[12,4,0,0,0],[12,3,99999,0,0],[12,3,0,0],[12,3,0,3000,0],[12,'3',0,0,0]])assert.equal(P.parseClient(j(b)),null,j(b));
  assert.deepEqual(P.parseServer(j([S.Caps,3])),[32,3]);
  const live=[S.Live,1760000000000,[4,...pose(10,20),35,5,...pose(30,40),0],[4,BallState.Free,12,3,22,10]];
  assert.ok(P.parseServer(j(live)),'S.Live parses');
@@ -57,9 +57,8 @@ t('relay: S.Caps after every Welcome; an old client (no C.Caps) keeps getting ex
  const R=room(),a=R.join(),b=R.join(Cap.Live|Cap.Ball);
  assert.deepEqual(a.of(S.Caps),[[32,P.CAPS_ALL]],'the relay offers its caps right after Welcome');
  // party Drip FC kits (Nov 16 2026): S.CapsHi (dropped as unknown by every older client) sits between Welcome and S.Caps
- assert.equal(a.got.findIndex(m=>m[0]===S.CapsX),a.got.findIndex(m=>m[0]===S.Welcome)+1,'pose v1.3: S.CapsX first');
- assert.equal(a.got.findIndex(m=>m[0]===S.CapsHi),a.got.findIndex(m=>m[0]===S.Welcome)+2);
- assert.equal(a.got.findIndex(m=>m[0]===S.Caps),a.got.findIndex(m=>m[0]===S.Welcome)+3);
+ // pose v1.3: S.CapsX first, exactly as a Nov 27 2026 client takes it; Dec 26 2026: the grown sea's bit in a second one of its own (that client drops it whole)
+ const w=a.got.findIndex(m=>m[0]===S.Welcome);assert.deepEqual(a.got.slice(w+1,w+5),[[S.CapsX,65536],[S.CapsX,131072],[S.CapsHi,P.CAPS_PARTY_HI],[S.Caps,255]],'the offers, all before S.Caps (which the client answers)');
  R.clock.adv(100);R.send(b,pose(100,100));R.core.halfTick();
  assert.equal(a.of(S.Poses).length+a.of(S.Live).length,0,'half ticks never reach an old client');
  R.core.tick();assert.equal(a.of(S.Poses).length,1);assert.equal(a.of(S.Live).length,0,'an old client never gets S.Live');
@@ -132,7 +131,7 @@ t('client: sendBall needs Cap.Ball, throttles to 10 Hz, skips unchanged, clamps 
  let sent=0;for(let f=0;f<60;f++){k.adv(1000/60);k.c.sendBall(BallState.Free,f*.4,1,0,k.now);}
  sent=k.ws.sent.filter(m=>m[0]===C.Ball).length-1;assert.ok(sent>=9&&sent<=11,'a moving Free ball: ~10 a second ('+sent+')');
  k.adv(500);k.c.sendBall(BallState.Free,99999,-999,0,k.now);const last=k.ws.sent[k.ws.sent.length-1];
- assert.deepEqual(last,[12,3,P.WORLD_BOUNDS.maxX,P.WORLD_BOUNDS.minY,0],'clamped: the relay never sees a bad ball frame');
+ assert.deepEqual(last,[12,3,P.OLD_BOUNDS.maxX,P.OLD_BOUNDS.minY,0],'clamped to the box every relay takes: none ever sees a bad ball frame');
  for(const m of k.ws.sent.filter(m=>m[0]===C.Ball))assert.ok(P.parseClient(JSON.stringify(m)),'every ball frame parses');
 });
 

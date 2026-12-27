@@ -2,7 +2,7 @@
  *  glass without any blending: where the bell is clear the water behind it is worked out in the same program, so a cloud of them costs one pixel each, not ten.
  *  Football idea: rhythm; a sharp push, then a long easy release, like a one-touch passing circle. */
 import {Group} from 'three';
-import {build,col,ease,hash,herd,lifeMaterial,spread,through,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
+import {build,col,ease,hash,herd,knocks,lifeMaterial,spread,through,type Life,type LifeOptions,type Patch,type V3,once,len} from './kit';
 /** The bell from its crown over the rim and up inside (radius, height). */
 const BELL=[[0,.350],[.10,.345],[.21,.318],[.32,.262],[.415,.175],[.475,.070],[.500,-.040],[.485,-.075],[.440,-.010],[.330,.110],[.180,.190],[0,.215]] as const;
 export function jellyModel(){
@@ -40,7 +40,7 @@ export type JellySpot=[x:number,y:number,z:number,size:number,kind:0|1|2|3];
 export function createJellies(o:LifeOptions&{/** Where they hang (else a small cloud round `at`), size (radius .5 m at 1) and kind: 0 amber, 1 moon, 2 rose, 3 sea green. */spots?:readonly JellySpot[];/** How many may have the fine shape at once. */fine?:number}):Life&{settle(s:readonly JellySpot[]):void}{
  const tier=o.tier??0,at=o.at??[0,-6,0],seed=o.seed??1,spots:JellySpot[]=(o.spots??Array.from({length:o.n??6},(_,i):JellySpot=>[at[0]+(hash(seed+i*3)-.5)*9,at[1]+(hash(seed+i*3+1)-.4)*4,at[2]+(hash(seed+i*3+2)-.5)*9,.8+.7*hash(seed+i*7),(i%4) as 0|1|2|3])).map(s=>[...s] as JellySpot);
  const n=spots.length,fine=tier>1?0:Math.min(n,o.fine??(tier?2:3)),mat=()=>{const m=lifeMaterial(o.U,{name:'jelly',pose:POSE,paint:PAINT,step:.01,side:2});m.uMelt.value=-1;return m;};
- const built=once('jelly',jellyModel),H=herd({name:'jelly',built:{near:built.near,far:built.near},material:mat(),n:Math.max(1,fine),U:o.U,floor:o.floor,tier:0,r:1.5}),F=herd({name:'jelly-far',built:{near:built.far,far:built.far},material:mat(),n,U:o.U,tier:0,r:1.5});
+ /* both draws are the same animals: what bumped into one stays with it when it changes from one to the other */const K=knocks(n),built=once('jelly',jellyModel),H=herd({name:'jelly',knock:K,built:{near:built.near,far:built.near},material:mat(),n:Math.max(1,fine),U:o.U,floor:o.floor,tier:0,r:1.5}),F=herd({name:'jelly-far',floor:o.floor,knock:K,built:{near:built.far,far:built.far},material:mat(),n,U:o.U,tier:0,r:1.5});
  const root=new Group();root.name='life-jellies';root.add(F.mesh,H.mesh);H.mesh.visible=fine>0;
  const d=new Float32Array(n),order=Array.from({length:n},(_,i)=>i),lean=new Float32Array(n*2),off=new Float32Array(n*2);
  return {group:root,cost:{near:H.cost.near,far:F.cost.near,draws:2,kB:H.cost.kB},settle(s){s.forEach((q,i)=>{if(i<n)spots[i]=[...q] as JellySpot;});},dispose(){H.dispose();F.dispose();},update(t,dt,p){
@@ -53,5 +53,5 @@ export function createJellies(o:LifeOptions&{/** Where they hang (else a small c
    const dx=x+off[i*2]-p.x,dz=z+off[i*2+1]-p.z,l=len(dx,y-p.y,dz),w=1-ease(.8,2.6,l);if(dt>0){off[i*2]+=(dx/Math.max(l,.2)*w*2.2-off[i*2]*(1-w))*k*(w>0?1:.25);off[i*2+1]+=(dz/Math.max(l,.2)*w*2.2-off[i*2+1]*(1-w))*k*(w>0?1:.25);}
    lean[i*2]=.16*Math.sin(t*.21+h*20)+.10*Math.sin(t*.47+h*9);lean[i*2+1]=.16*Math.cos(t*.18+h*31);
    const lag=BEAT(b-.12),X=x+off[i*2]+.6*Math.sin(t*.11+h*17),Y=Math.min(-.5,y+.55*Math.sin(t*.16+h*40)+.10*s*lag),Z=z+off[i*2+1]+.6*Math.cos(t*.09+h*23);
-   const A=near?H:F,j=(near?f:o1-f)*4;A.put(j/4,X,Y,Z,lean[i*2+1],h*6.28,-lean[i*2],s);A.iA[j]=b%64;A.iA[j+1]=h;A.iA[j+2]=lean[i*2];A.iA[j+3]=lean[i*2+1];A.iB[j]=kind;A.iB[j+1]=.8;A.iB[j+2]=1;A.iB[j+3]=near?ease(edge*.62,edge*.97,d[i]):0;if(near)f++;}
+   const A=near?H:F,j=(near?f:o1-f)*4,hit=K.hit[i];A.who[j/4]=i;K.news[i]=0;A.put(j/4,X,Y,Z,lean[i*2+1],h*6.28,-lean[i*2],s);A.iA[j]=b%64;A.iA[j+1]=h;A.iA[j+2]=lean[i*2];A.iA[j+3]=lean[i*2+1];A.iB[j]=kind;/* touched it lights up and beats harder */A.iB[j+1]=.8+1.5*hit;A.iB[j+2]=1+.45*hit;A.iB[j+3]=near?ease(edge*.62,edge*.97,d[i]):0;if(near)f++;}
   H.mesh.count=f;F.mesh.count=n-f;if(n-f)F.show();if(f)H.show();H.mesh.visible=H.mesh.visible&&f>0;F.mesh.visible=F.mesh.visible&&n>f;H.material.uMelt.value=F.material.uMelt.value=-1;}};}

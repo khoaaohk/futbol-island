@@ -18,6 +18,7 @@ import {SEAM,RATIOS,onLeave,visitOf,type Visit,ease,firstRatio,lateGuard,part,to
 import {BACK,HOME,LAND,OUT,createMove,lens,planBack,planOut,type Lens,type Root} from './paddleOut';
 import {createPaddleActor} from './paddleActor';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
+import {SEA_SURF} from '../graphics/seaSurf';
 import {horizonShift,type IslandTime} from './islandNight';
 import {surfTurn} from './surfLight';
 import {waveSpeed} from './waveShape';
@@ -40,8 +41,8 @@ let ui:Promise<[Hud,typeof import('react'),typeof import('react-dom/client')]>|n
 /** The controls come with the ride's code: the tap waits for nothing. */
 export const preload=()=>ui??=Promise.all([import('../../components/surf/SurfIsland'),import('react'),import('react-dom/client')]).catch(e=>{ui=null;throw e;});
 
-/** The island's clouds: the picture is on the graphics chip already. */
-function islandClouds(scene:T.Scene):T.Texture|null{let t:T.Texture|null=null;scene.traverse(o=>{const u=((o as T.Mesh).material as T.ShaderMaterial|undefined)?.uniforms;if(u?.uAtlas?.value)t=u.uAtlas.value as T.Texture;});return t;}
+/** The island's clouds: the picture is on the graphics chip already; and the clock they drift by. */
+function islandClouds(scene:T.Scene){const s:{clouds:T.Texture|null;skyClock?:{value:number}}={clouds:null};scene.traverse(o=>{const u=((o as T.Mesh).material as T.ShaderMaterial|undefined)?.uniforms;if(u?.uAtlas?.value){s.clouds=u.uAtlas.value as T.Texture;s.skyClock=u.uTime as {value:number}|undefined;}});return s;}
 
 /** Where the ride's lens waits: m behind you [upright, on its side], m over the island's zero, look and opening. */
 const REST={far:[6.73,6.3],y:1.65,pitch:-.067,fov:[66,60]} as const;
@@ -61,7 +62,7 @@ export function createSurfRoom(o:SurfRoomPorts){
  const face=Object.create(renderer,{render:{value:(s:T.Object3D,c:T.Camera)=>{if(hold&&s===surfScene)return;const tone=renderer.toneMapping,auto=renderer.autoClear,sh=renderer.shadowMap.autoUpdate;renderer.toneMapping=T.NoToneMapping;renderer.autoClear=true;renderer.shadowMap.autoUpdate=false;try{plain(s,c);}finally{renderer.toneMapping=tone;renderer.autoClear=auto;renderer.shadowMap.autoUpdate=sh;}}},
   /* the target stays: programs are made for the picture they will be drawn into */compile:{value:(...a:unknown[])=>{const tone=renderer.toneMapping;renderer.toneMapping=T.NoToneMapping;try{return (plainCompile(renderer) as unknown as (...a:unknown[])=>unknown).apply(renderer,a);}finally{renderer.toneMapping=tone;}}},setPixelRatio:{value:()=>{}},setSize:{value:()=>{}},toneMapping:{value:T.NoToneMapping,writable:true},dispose:{value:()=>{}}}) as T.WebGLRenderer;
  let api:RoomApi|undefined=undefined,linked=false;const made=performance.now();
- const ride:RideHost=createRideHost(renderer.domElement,{live:()=>api?.inside??false,world:{renderer:face,clouds:islandClouds(island),sky:time,backdrop:'none',phone,...(old?{tier:1 as const}:{})}});
+ const ride:RideHost=createRideHost(renderer.domElement,{live:()=>api?.inside??false,world:{renderer:face,...islandClouds(island),ripples:SEA_SURF.m?.SEA_SURF_UNIFORMS.uSfRip.value,sky:time,backdrop:'none',phone,...(old?{tier:1 as const}:{})}});
  const world=ride.world;surfScene=world.scene;world.stop();
  /** The break lies on the island as surfLight.ts SURF_PLACE says: sun, sky and the real island agree with it. */
  const lay=()=>-surfTurn(world.spec.dir)*Math.PI/180;
@@ -117,6 +118,8 @@ void main(){float a=1.-k;if(along>.5){vec2 n=v*2.-1.;vec3 d=normalize(f+n.x*r+n.
  const outward=(dt:number)=>{const r:Root=way!.at(t),wet=t-way!.land;
   if(wet>=0){const x=S.x+S.seaX,z=S.z,c=Math.cos(lay()),s=Math.sin(lay()),g=OUT.glide*(1-Math.exp(-2.4*wet))/* the leap carries on over the water */;if(!wet0){wet0=true;goneX=x;goneZ=z;glide=0;}const dx=x-goneX,dz=z-goneZ,d=g-glide;glide=g;goneX=x;goneZ=z;at.x+=dx*c+dz*s+out.x*d;at.z+=-dx*s+dz*c+out.z*d;if(!ran){at.x+=out.x*2*dt;at.z+=out.z*2*dt;}r.x=at.x;r.z=at.z;r.y=SEAM.sea;r.yaw=out.yaw;}
   if(ran)rideLens(want,beside);else{Object.assign(want,rest_);beside.x=restAt.x;beside.z=restAt.z;}const lift=over_(t-late);if(lift){mount.position.y+=OUT.swell*lift;want.y+=OUT.swell*.65*lift;}const L=move!(t,r,want,beside.x,beside.z);aim(L,true);
+  /* the corals under you stay where they are while the seas change: the ride's floor lies under the island's bank, which shows the same picture turned the same way (seaSurfText.ts DECK_REEF) */
+  if(over<1){const c=Math.cos(lay()),s=Math.sin(lay());world.layReef(at.x*c-at.z*s-(me.x+S.seaX),at.x*s+at.z*c-me.z);}
   {const u=part(t-late,[way!.blend,way!.blend+way!.over]);over=u*u*(3-2*u);}
   if(over<1){actor!.update(r,dt,false,ran>0?{joints:ride.surfer.pose.joints,mount:rideMount(),k:ease(ran/.35),paddling:Math.min(1,S.paddling*1.2)}:undefined);if(!readyNow())piece();drawIsland(dt,wet<.1);if(over>0)shot=grab(T.NearestFilter,shot);}};
  let stepDt=0,ran=0/* s the ride has moved since the landing */;

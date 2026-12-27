@@ -1,13 +1,14 @@
 // Room poses on the v1 wire (docs/multiplayer-rooms-design.md 2.2). A friend inside a room page (Konbini, Museum, Arcade, Kit Shop)
 // sends a NORMAL pose body, so the deployed relay and old clients keep parsing every frame (no new Zone values, no version bump):
 //  - zone = Zone.Indoors (old clients: the friend fades out at the island door, as before);
-//  - y_dm in the reserved band [ROOM_Y_MIN, ROOM_Y_MAX] marks "x / z are room-local metres * 10" (island poses never go below -29 m);
+//  - y_dm in the reserved band [ROOM_Y_MIN, ROOM_Y_MAX] marks "x / z are room-local metres * 10". Since Dec 26 2026 divers of the big sea pass
+//    through the same heights (down to -61 m): the ZONE tells them apart (Sea, never Indoors), so every reader asks roomOf, never the height;
 //  - the speed byte (body[4]) carries the ROOM CODE in every mode (Konbini = 8 = Activity.Konbini, so an old client still prints
 //    "In the Konbini" while that friend is Busy). Receivers derive the walk cycle from the mode or the position delta.
 // Pure TS, no imports beyond the protocol types: shared by the client, the dev relay and (Phase 4) the worker.
 import { Mode, Zone, type PoseBody } from './types';
 
-export const ROOM_Y_MIN = -400, ROOM_Y_MAX = -300, ROOM_Y_MID = -350; // dm (WORLD_BOUNDS.minY is -400: inside today's range)
+export const ROOM_Y_MIN = -400, ROOM_Y_MAX = -300, ROOM_Y_MID = -350; // dm (inside OLD_BOUNDS, whose minY is -400: every client ever built parses it)
 /** Room-local x / z are clamped to +-ROOM_XZ_MAX dm (38 m): every room is smaller, and this sits well inside WORLD_BOUNDS. */
 export const ROOM_XZ_MAX = 380;
 

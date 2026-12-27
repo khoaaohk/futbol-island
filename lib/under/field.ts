@@ -14,12 +14,12 @@ import {ORIGIN} from './stretch';
 import {PIECE} from './seaRegions';
 
 /** The one shader of plants, rocks, wood and wrecks. `one` = a single model with a matrix (wrecks), not copies. */
-export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** A single model of grown stone: it wears the reef's living crust. */crust?:boolean;/** The surf's little reef: no sand drifted against a stone, the last value stays what the model says (how much it sways, 0..1), and the light is the text that `tinted` swaps for the surf's own: its light reads that value. */bare?:boolean;/** Sea fans: a round lace with holes. Its own shader, so that everything else stays solid (cheap on a phone). */lace?:boolean}={}){
- const lies=!o.one&&!o.bare,m=new T.ShaderMaterial({uniforms:o.one?{...U,uA:{value:new T.Color('#fff')},uB:{value:new T.Color('#fff')}}:U,side:T.DoubleSide,vertexShader:/* glsl */`
+export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** A single model of grown stone: it wears the reef's living crust. */crust?:boolean;/** Sea fans: a round lace with holes. Its own shader, so that everything else stays solid (cheap on a phone). */lace?:boolean}={}){
+ const lies=!o.one,m=new T.ShaderMaterial({uniforms:o.one?{...U,uA:{value:new T.Color('#fff')},uB:{value:new T.Color('#fff')}}:U,side:T.DoubleSide,vertexShader:/* glsl */`
 attribute vec3 color,aP;attribute vec4 aM;
 ${o.one?'uniform vec3 uA,uB;':'attribute vec4 iP,iR,iA,iB;uniform float uReach;'+(lies?'attribute vec4 aQ,aT,aK;attribute vec2 aU;uniform float uFine;':'')}
 uniform float uTime,uPush;uniform vec3 uDiver;varying vec3 vP,vN,vC,vT;varying vec4 vS;
-${o.bare?'uniform vec3 uCam;uniform float uSight;':o.one?LIGHT_CORNER:plantCorner(rays)}void main(){
+${o.one?LIGHT_CORNER:plantCorner(rays)}void main(){
  vec3 p=position,n=normal;${lies?'vec3 own=color;vec2 pat=aP.xy;vec4 m=aM;':''}
  ${o.one?'vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;vec3 cA=uA,cB=uB;':`
  /* nothing is seen to arrive: over the last third of its range (iA.w, in half metres) it grows out of the haze, by its distance in this very picture */vec3 cA=iA.rgb,cB=iB.rgb;vec4 I=iP;{float e=(iA.w>.999?uSight*(1.+.5*smoothstep(.85,1.,uReach)):iA.w*127.5)*uReach;I.w*=1.-smoothstep(e*.70,e,distance(iP.xyz,uCam));}
@@ -36,17 +36,18 @@ ${o.bare?'uniform vec3 uCam;uniform float uSight;':o.one?LIGHT_CORNER:plantCorne
  float k=aM.w,tall=max(1.,st*.12);float f=k*k*(3.-2.*k);
  vec2 sway=vec2(sin(uTime*.85+I.x*.16+I.z*.11-k*1.4),cos(uTime*.62+I.x*.09-I.z*.17-k*1.2))*vec2(.16,.10)*(1.+tall)+vec2(sin(uTime*2.1+k*7.+I.x),0.)*.03*tall;
  p.xz+=sway*f*I.w;vP=p+I.xyz;
- vec3 dv=vP-uDiver;float dl=length(dv);vP.xz+=dv.xz/max(dl,.05)*(1.-smoothstep(.3*uPush,1.7*uPush,dl))*f*.7*uPush*uPush;
+ // whoever passes bends it aside: the whole stalk in one soft bow (it had a sharp knee at your height), and never further than it is tall
+ vec3 dv=vP-uDiver;float dh=length(dv.xz),dl=length(vec2(dh,dv.y*(dv.y>0.?.4:.7)));vP.xz+=dv.xz/max(dh,.05)*min((1.-smoothstep(.3*uPush,1.7*uPush,dl))*f*.7*uPush*uPush,.45*max(p.y,0.));
  // leaves move out of the eye's way
  vec3 ev=vP-uCam;float el=length(ev);vP.xz+=ev.xz/max(length(ev.xz),.05)*(1.-smoothstep(.6,2.6,el))*step(.01,k)*1.7;
  vN=n;`}
  float slot=aM.x;vC=slot>.75?cA:slot>.25?cB:${lies?'own':'color'};${o.one?'':'if(slot>.25){float v=fract(sin(dot(I.xz,vec2(12.99,78.23)))*4375.85);vC*=mix(vec3(1.12,.93,.88),vec3(.88,1.02,1.10),v)*(.86+.24*fract(v*7.));}'}
- /* the last: metres over the sand it stands on (stones; the floor leans as the plant does; none on the reef or on a steep wall) */vS=vec4(${lies?'m.y,m.z':'aM.y,aM.z'},aP.z,${o.bare?'aM.w':o.one?`aM.w>0.?(1.-aM.w)*${FOOT.toFixed(1)}:9.`:'vP.y-I.y-.12*I.w+dot(fall,vP.xz-I.xz)+9.*max(grown,smoothstep(.12,.26,length(off)))'});vT=vec3(${lies?'pat':'aP.xy'}${o.one||o.lace?'':'*vec2(I.w,I.w*abs(iR.w))'},slot);
- ${o.bare||o.one?'':'/* old reef and stones: their two crusts are the ones of the ground round them (looks.ts); the corals on a heap lend it theirs */if(slot<.25&&aP.z>.28&&aP.z<.32){vC=cA*.62+vec3(.06,.08,.12);vec3 e=cB*.62+vec3(.06,.08,.12);vT.xy=e.rb;vS.z=.285+.03*e.g;}'}
- ${o.bare?'':o.one?'corner(vP,0.);':'corner(vP,1.);'}/* what stands close to the lens frames the picture (the duck dive) */gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-fragmentShader:WATER_GLSL(rays,o.bare?false:o.one?true:'beam')+/* glsl */`
+ /* the last: metres over the sand it stands on (stones; the floor leans as the plant does; none on the reef or on a steep wall) */vS=vec4(${lies?'m.y,m.z':'aM.y,aM.z'},aP.z,${o.one?`aM.w>0.?(1.-aM.w)*${FOOT.toFixed(1)}:9.`:'vP.y-I.y-.12*I.w+dot(fall,vP.xz-I.xz)+9.*max(grown,smoothstep(.12,.26,length(off)))'});vT=vec3(${lies?'pat':'aP.xy'}${o.one||o.lace?'':'*vec2(I.w,I.w*abs(iR.w))'},slot);
+ ${o.one?'':'/* old reef and stones: their two crusts are the ones of the ground round them (looks.ts); the corals on a heap lend it theirs */if(slot<.25&&aP.z>.28&&aP.z<.32){vC=cA*.62+vec3(.06,.08,.12);vec3 e=cB*.62+vec3(.06,.08,.12);vT.xy=e.rb;vS.z=.285+.03*e.g;}'}
+ ${o.one?'corner(vP,0.);':'corner(vP,1.);'}/* what stands close to the lens frames the picture (the duck dive) */gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+fragmentShader:WATER_GLSL(rays,o.one?true:'beam')+/* glsl */`
 uniform sampler2D uCarpet;varying vec3 vP,vN,vC,vT;varying vec4 vS;
-${o.bare?'':'uniform float uBio;'+SAND_GLSL}${SOFT_TOP_GLSL}void main(){
+uniform float uBio;${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
  vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float L=distance(vP,uCam),close=1.-smoothstep(7.,20.,L);
  ${o.lace?`float rib=1.;if(vT.z>.2){vec2 q=vT.xy;q.x+=(texture2D(uTex,q*.9).g-.5)*.10;float v=q.y,lanes=v<.5?14.:28.;float r=abs(fract(q.x*lanes)-.5)*2.,row=v*15.+step(.5,fract(q.x*lanes*.5))*.5,x=abs(fract(row)-.5)*2.;
   float hole=(1.-smoothstep(.50,.62,r))*(1.-smoothstep(.58,.72,x));rib=1.-hole;if(hole>.5&&v>.10&&v<.965&&L<15.)discard;rib=mix(rib,1.,smoothstep(15.,30.,L));}`:''}
@@ -55,18 +56,18 @@ ${o.bare?'':'uniform float uBio;'+SAND_GLSL}${SOFT_TOP_GLSL}void main(){
   /* and the ridges are round: the light runs over them */if(near>.01){vec3 e=(b*b.yzx-a*a.zxy)*sign(g);n=normalize(n-(e-n*dot(e,n))*near*.40*(1.-smoothstep(.15,.9,m)));}}
  else if(vS.z<-.01){float q=vT.y*3.,f=fract(q),w=fwidth(q),e=min(f,1.-f);alb*=1.+vS.z*.55*(1.-smoothstep(.02,.09+w,e))*close+vS.z*.16*(fract(sin(floor(q)*12.99)*437.)-.5);}
  else if(vS.z>.01){float net=texture2D(uTex,vT.xy*.21).r;alb*=1.-vS.z*.42*smoothstep(.10,.5,net)*(.35+.65*close);}
-${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:`${o.bare?'':` bool old=vT.z<.2&&vS.z>.28&&vS.z<.32;vec3 cA=vC,cB=vec3(vT.x,(vS.z-.285)*33.333,vT.y);if(old)alb=mix(vec3(.21,.215,.36),cA,.30);/* the stone under the crust */`}${o.crust?` // grown stone: broad patches of tone, layers that run round it, small hollows; not one flat colour
+${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:` bool old=vT.z<.2&&vS.z>.28&&vS.z<.32;vec3 cA=vC,cB=vec3(vT.x,(vS.z-.285)*33.333,vT.y);if(old)alb=mix(vec3(.21,.215,.36),cA,.30);/* the stone under the crust */${o.crust?` // grown stone: broad patches of tone, layers that run round it, small hollows; not one flat colour
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec4 g=texture2D(uTex,vP.xz*.045+vP.y*vec2(.033,-.027));patch_=g.g;turn_=(g.b-.5)*vec2(.9,.7);float lay=.5+.5*sin(vP.y*1.9+g.g*7.+g.b*3.);alb*=.70+.62*g.g+.20*lay;alb=mix(alb,alb*vec3(1.20,1.,.90),lay);}`:''} // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
  if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y+turn_.x>.62?vP.xz:a.x>a.z+turn_.y?vP.zy+3.7:vP.xy+7.1;vec4 k=texture2D(uCarpet,u*.52);float m=${o.crust?'patch_':'texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g'},cap=smoothstep(.10,.38,n.y*.50+k.a*.30+(m-.5)*1.5);
-  ${o.bare?'':'/* the place\'s own two, not every colour everywhere */vec3 co=mix(cA,cB,smoothstep(.46,.56,m+(k.b-.5)*.12));'}${o.bare?`vec3 co=mix(vec3(.62,.19,.36),vec3(.74,.33,.20),smoothstep(.42,.47,m+(k.b-.5)*.12));co=mix(co,vec3(.36,.25,.64),smoothstep(.53,.58,m+(k.b-.5)*.12));co=mix(co,vec3(.74,.45,.27),smoothstep(.66,.71,m+(k.b-.5)*.12));/* amber, not teal: no coral down here is the colour of the water */`:''}co*=.40+.80*k.a;alb=mix(alb*${o.crust?'(.79+.55*k.a)':'(.62+.85*k.a)'},co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*${o.crust?'(.35+.65*cap)':'cap'}*.8*close);
+  /* the place's own two, not every colour everywhere */vec3 co=mix(cA,cB,smoothstep(.46,.56,m+(k.b-.5)*.12));co*=.40+.80*k.a;alb=mix(alb*${o.crust?'(.79+.55*k.a)':'(.62+.85*k.a)'},co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*${o.crust?'(.35+.65*cap)':'cap'}*.8*close);
   // sand has drifted against its foot: a torn soft edge instead of a line
-  ${o.bare?'':`if(vS.w<.75){float f=(1.-smoothstep(.0,.42,vS.w+(k.a-.42)*.16+(m-.5)*.60))*smoothstep(-.35,.05,n.y);if(f>.01){alb=mix(alb,mix(vec3(.64,.57,.51),vec3(.63,.59,.54),smoothstep(3.,11.,-vP.y))*(.90+.20*k.b)*sandTone(-vP.y,smoothstep(.36,1.02,${o.one?'vFade.w':'vSun.g/(uKey.g*exp(vP.y*.027)*(.35+.65*vS.y))'})),f);n=normalize(n+vec3(0.,.7*f,0.));}}`}}${o.crust?`
+  if(vS.w<.75){float f=(1.-smoothstep(.0,.42,vS.w+(k.a-.42)*.16+(m-.5)*.60))*smoothstep(-.35,.05,n.y);if(f>.01){alb=mix(alb,mix(vec3(.64,.57,.51),vec3(.63,.59,.54),smoothstep(3.,11.,-vP.y))*(.90+.20*k.b)*sandTone(-vP.y,smoothstep(.36,1.02,${o.one?'vFade.w':'vSun.g/(uKey.g*exp(vP.y*.027)*(.35+.65*vS.y))'})),f);n=normalize(n+vec3(0.,.7*f,0.));}}}${o.crust?`
  else if(vS.w<.55){vec4 k=texture2D(uTex,(vP.xz+vP.y*.7)*.21);float f=(1.-smoothstep(.0,.20,vS.w+(k.a-.5)*.12+(k.g-.5)*.6))*smoothstep(-.35,.05,n.y);alb=mix(alb,mix(vec3(.64,.57,.51),vec3(.63,.59,.54),smoothstep(3.,11.,-vP.y))*(.90+.20*k.a)*sandTone(-vP.y,smoothstep(.36,1.02,vFade.w)),f);n=normalize(n+vec3(0.,.7*f,0.));}`:''}`}
  float tip=clamp(vS.x,0.,1.);alb=mix(alb,mix(alb,vec3(1.,.95,.88),.55),tip*tip*(3.-2.*tip)*.85);
  vec3 l=softTop(lightUp(alb,n,vP,vS.y),-vP.y);
  // the light that comes through and round thin things
- vec3 v=(uCam-vP)/L;float rim=1.-abs(dot(n,v));rim*=rim*rim;${o.bare?'l+=alb*uUp*rim*.55*vS.y+alb*(max(0.,-dot(n,uSunDir))*.22)*exp(vP.y*.06);':`l+=alb*(uUp*(rim*.55*vS.y)+max(0.,-gNl)*.22*${o.one?'exp(vP.y*.06)':'vBeam.y'});`}
- ${o.bare||o.one?'':'/* by night corals shine: they turn the blue light into their own colour, their tips the most (real ones do) */if(uBio>.05&&vT.z>.2)l+=vC*uBio*(.07+.34*tip*tip);'}
+ vec3 v=(uCam-vP)/L;float rim=1.-abs(dot(n,v));rim*=rim*rim;l+=alb*(uUp*(rim*.55*vS.y)+max(0.,-gNl)*.22*${o.one?'exp(vP.y*.06)':'vBeam.y'});
+ ${o.one?'':'/* by night corals shine: they turn the blue light into their own colour, their tips the most (real ones do) */if(uBio>.05&&vT.z>.2)l+=vC*uBio*(.07+.34*tip*tip);'}
  ${o.crust?'if(vS.x>.985)l=vec3(2.1,1.8,1.2);/* a lamp that still burns */':''}gl_FragColor=vec4(inWater(l,vP),1.);${FINISH}}`});
  /* the simple models have no place to lie down to: they read this */if(lies)m.defaultAttributeValues={aQ:[0,0,0,1],aT:[0,0,0,0],aK:[0,0,0,0],aU:[0,0]};return m;}
 /** The lamps of the deep: the same model, but its first colour shines by itself and breathes slowly. */

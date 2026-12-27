@@ -19,5 +19,8 @@ export const BOOK_KEY='fi2-under-book';
 export type KeptBook={seen:SeaId[];read:SeaId[]};
 export function parseBook(text:string|null):KeptBook{try{const v=text&&text.length<4000?JSON.parse(text) as {s?:unknown;r?:unknown}|null:null,seen=known(v?.s,SEA_IDS) as SeaId[];return{seen,/* only of animals you have met */read:seen.filter(i=>known(v?.r,SEA_IDS).includes(i))};}catch{return{seen:[],read:[]};}}
 export function readBook():KeptBook{try{return parseBook(localStorage.getItem(BOOK_KEY));}catch{return{seen:[],read:[]};}}
+/** The first pass that came back has been told on this device: true = not yet, and from now on it has. Where nothing is kept: true, the page itself remembers for this visit. */
+export const PASS_KEY='fi2-under-pass';
+export function firstPass():boolean{try{if(localStorage.getItem(PASS_KEY))return false;localStorage.setItem(PASS_KEY,'1');}catch{/* no storage here */}return true;}
 /** Adds to what is there; never throws. */
 export function keepBook(seen:Iterable<string>,read:Iterable<string>){try{const was=readBook(),s=new Set<string>([...was.seen,...seen]),r=new Set<string>([...was.read,...read]),next=JSON.stringify({s:SEA_IDS.filter(i=>s.has(i)),r:SEA_IDS.filter(i=>r.has(i))});if(next!==localStorage.getItem(BOOK_KEY))localStorage.setItem(BOOK_KEY,next);}catch{/* no storage here */}}

@@ -46,9 +46,21 @@ export const EMOTE_ASK = {
   rangeM: 9, slackM: 3, yM: 4,
 } as const;
 
-/** Decimetres. Contains main island, Cay (612,-160), Summit (640,130) with margin for flight. minX -500 m since the West Stadium
- *  land (Nov 12 2026: coast at x -332, map edge -416); absolute units, so old clients stay compatible, but the relay must be redeployed. */
-export const WORLD_BOUNDS = { minX: -5000, maxX: 10000, minZ: -6000, maxZ: 6000, minY: -400, maxY: 2000 } as const;
+/** Decimetres. The playable world with some margin: the islands and, since Dec 26 2026, the whole grown sea (x -890 .. 1270, z -732 .. 710 m, floor
+ *  down to -60.5 m; the tests hold it round the game's own FLIGHT_BOUNDS). Absolute units. Only Cap.Sea clients take a body outside OLD_BOUNDS. */
+export const WORLD_BOUNDS = { minX: -9000, maxX: 12800, minZ: -7400, maxZ: 7200, minY: -650, maxY: 2000 } as const;
+/** The box of every client and relay built before Cap.Sea. They hold it for good: these numbers must never change. */
+export const OLD_BOUNDS = { minX: -5000, maxX: 10000, minZ: -6000, maxZ: 6000, minY: -400, maxY: 2000 } as const;
+
+/** A diver of the big sea as people above the water see them: at the surface over the spot, a swimmer (the sea is not see-through that far down).
+ *  Decimetres. The island's own duck dive (root to -30) stays as it is; only the sea zone is touched, so a friend in a room (rooms.ts: y -400 .. -300,
+ *  Indoors) is never taken for a diver. */
+export const SEA_TOP_Y = -14, SEA_DEEP_Y = -32;
+export const seaTop = (y: number, zone: number): number => (zone === Zone.Sea && y < SEA_DEEP_Y ? SEA_TOP_Y : y);
+
+/** The fastest anyone moves in the sea (lib/under: sailfish 22 m/s, the Current 24 to 28 and a few across it). Agreed with Cap.Sea: an old relay holds a
+ *  swimmer to MAX_SPEED_MS. */
+export const SEA_SPEED_MS = 30;
 
 export const MAX_SPEED_MS: Record<Mode, number> = {
   [Mode.Walk]: 3.7 * 1.7,
@@ -110,14 +122,14 @@ export function roomBoundsOk(body: ArrayLike<number>): boolean {
   return Math.abs(body[0]) <= b.hx * 10 && Math.abs(body[2]) <= b.hz * 10;
 }
 
-/** Distance (m) <= MAX_SPEED_MS[next mode] * 1.5 * dt + 2. Always true with Warp (caller limits Warp to 1 per 5 s). */
+/** Distance (m) <= MAX_SPEED_MS[next mode] * 1.5 * dt + 2 (in the sea SEA_SPEED_MS: its rides). Always true with Warp (caller limits Warp to 1 per 5 s). */
 export function speedOk(prev: PoseBody, next: PoseBody, dtMs: number): boolean {
   if (next[7] & 1) return true;
   const dx = (next[0] - prev[0]) / 10;
   const dy = (next[1] - prev[1]) / 10;
   const dz = (next[2] - prev[2]) / 10;
   const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  const max = MAX_SPEED_MS[next[5]] ?? 6;
+  const max = Math.max(MAX_SPEED_MS[next[5]] ?? 6, next[6] === Zone.Sea ? SEA_SPEED_MS : 0);
   return dist <= max * 1.5 * (Math.max(0, dtMs) / 1000) + 2;
 }
 

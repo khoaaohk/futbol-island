@@ -6,19 +6,19 @@
 import * as T from 'three';
 import {CREATURE_TEXT as K,geometry,humpbackModel,mantaModel,putting,sink,whaleSharkModel,type Patch} from '../../graphics/seaCreaturesKit';
 import {FINISH,WATER_GLSL,type WaterUniforms} from '../water';
-import type {Tier} from './kit';
+import {jolt,knocks,ROUND_YOU,ROW,YOU_THERE,type Tier} from './kit';
 export type GiantKind='whale-shark'|'humpback'|'manta';
 export const GIANTS:readonly GiantKind[]=['whale-shark','manta','humpback'];
 const OF={'whale-shark':['shark','varying vec3 vCrT;',''],humpback:['hump','varying float vCrUnder;','vCrUnder=normal.y<0.?1.:0.;'],manta:['manta','varying vec3 vCrT;varying float vCrUp;','vCrUp=normal.y;']} as const;
 export function giantMaterial(U:WaterUniforms,kind:GiantKind){
  const [k,vary,more]=OF[kind],many=kind==='manta',lid=K.lid[k],gloss=k==='shark'?'.14':k==='hump'?'.12':'.05';
- return new T.ShaderMaterial({name:'life-'+kind,uniforms:{...U,uCr:{value:new T.Vector4()},uBeat:{value:new T.Vector4(0,1,0,0)}},vertexShader:/* glsl */`uniform vec4 uCr,uBeat;${K.head}${vary}${many?'attribute float aPhase;':''}varying vec3 vP;
+ return new T.ShaderMaterial({name:'life-'+kind,uniforms:{...U,uCr:{value:new T.Vector4()},uBeat:{value:new T.Vector4(0,1,0,0)},uYou:YOU_THERE},vertexShader:/* glsl */`uniform vec4 uCr,uBeat;${ROUND_YOU}${K.head}${vary}${many?'attribute float aPhase;':''}varying vec3 vP;
 void main(){vec3 transformed=position;${K[k]}${more}
- vec4 w=vec4(transformed,1.);
+ vec4 w=vec4(transformed,1.);float o=modelMatrix[3].y;
  #ifdef USE_INSTANCING
- w=instanceMatrix*w;
+ w=instanceMatrix*w;o+=instanceMatrix[3].y;
  #endif
- w=modelMatrix*w;vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;${many?'if(crGone)gl_Position=vec4(2.,2.,2.,1.);':''}}`,
+ w=modelMatrix*w;w.xyz=roundYou(w.xyz,o);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;${many?'if(crGone)gl_Position=vec4(2.,2.,2.,1.);':''}}`,
  fragmentShader:WATER_GLSL(2)+/* glsl */`uniform vec4 uCr;varying vec3 vP;varying vec4 vCrS;varying vec3 vCrP,vCrN;varying float vCrM;${vary}
 ${K.help}
 void main(){vec4 S=vCrS;vec3 P=vCrP,n=normalize(vCrN),V=normalize(uCam-vP),col=vec3(.5);float part=S.x;
@@ -39,9 +39,9 @@ export function* giantSteps(U:WaterUniforms,kind:GiantKind,tier:Tier):Generator<
 function createGiant(U:WaterUniforms,kind:GiantKind,tier:Tier,{near,far}:Shapes){
  const m=giantMaterial(U,kind),many=kind==='manta',kill:{dispose():void}[]=[m];let mesh:T.Mesh;
  if(many){near.setAttribute('aPhase',new T.InstancedBufferAttribute(new Float32Array([0,2.1]),1));const i=new T.InstancedMesh(near,m,tier>1?1:2);i.boundingSphere=new T.Sphere(new T.Vector3(),9);mesh=i;kill.push(i);}else mesh=new T.Mesh(near,m);
- for(const g of new Set([near,far])){if(!many)g.boundingSphere=new T.Sphere(new T.Vector3(),9);kill.push(g);}mesh.name='life-'+kind;mesh.visible=false;mesh.matrixAutoUpdate=false;
+ for(const g of new Set([near,far])){if(!many)g.boundingSphere=new T.Sphere(new T.Vector3(),9);kill.push(g);}mesh.name='life-'+kind;mesh.visible=false;mesh.matrixAutoUpdate=false;/* you can bump into it (bump.ts): x y z, nose down, yaw, roll, size, squash */const rows=many?(mesh as T.InstancedMesh).count:1,K_=knocks(rows),P=new Float64Array(8);Object.assign(mesh,{knock:K_,who:Int16Array.from({length:rows},(_,i)=>i)});
  const M=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(0,0,0,'YXZ'),at=new T.Vector3(),one=new T.Vector3(1,1,1),speed=many?3.4:kind==='humpback'?3.3:2.9,size=many?1.35:1,gap=many?3.4:8.5;
- let x=0,y=0,z=0,yaw=0,turn=0,left=0,seed=0,beat=0,lift=0,pitch=0,side=1;const cr=m.uniforms.uCr.value as T.Vector4,be=m.uniforms.uBeat.value as T.Vector4;
+ let x=0,y=0,z=0,yaw=0,turn=0,left=0,seed=0,beat=0,lift=0,pitch=0,side=1;/** How far each has turned to you after a touch: in two soft steps, for whoever is as long as a bus turns slowly. */const eased=new Float32Array(2*(many?8:1));const cr=m.uniforms.uCr.value as T.Vector4,be=m.uniforms.uBeat.value as T.Vector4;
  return{kind,mesh,get on(){return left>0;},get place(){return{x,y,z};},
   /** It comes from ahead, out of the haze on one side, and crosses in front of you to the other. */
   start(who:{x:number;y:number;z:number;yaw:number},s:number){side=s;const c=Math.cos(who.yaw),n=Math.sin(who.yaw),a=many?9:16,b=many?25:36;x=who.x+n*a+c*side*b;z=who.z+c*a-n*side*b;yaw=who.yaw-side*(Math.PI/2+(many?.35:.22));turn=side*(many?.012:.006);y=Math.min(many?-2:-4.6,who.y+(many?.7:1.3));left=many?26:42;lift=0;beat=0;seed+=1.7;},
@@ -49,13 +49,15 @@ function createGiant(U:WaterUniforms,kind:GiantKind,tier:Tier,{near,far}:Shapes)
   free(ok:(x:number,z:number)=>boolean){let X=x,Z=z,a=yaw;for(let i=0;i<=left;i++){if(!ok(X,Z))return false;a+=turn;X+=Math.sin(a)*speed;Z+=Math.cos(a)*speed;}return true;},
   frame(dt:number,t:number,who:{x:number;y:number;z:number},floor:(x:number,z:number)=>number|null){if(left<=0){mesh.visible=false;return;}left-=dt;const c=U.uCam.value,far_=Math.hypot(x-c.x,y-c.y,z-c.z);if(far_>86&&left<30)left=0;
    yaw+=turn*dt;const fx=Math.sin(yaw),fz=Math.cos(yaw);x+=fx*speed*dt;z+=fz*speed*dt;
-   // it never swims through you: it leans away while there is still room
-   for(const p of [who,c]){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)||1,across=dx*fz-dz*fx,along=-(dx*fx+dz*fz),k=Math.max(0,1-Math.abs(across)/gap)*Math.max(0,1-Math.max(0,along-6)/16)*(along>-9?1:0);if(k>0){const s=across>=0?1:-1;x+=fz*s*k*1.5*dt*2;z-=fx*s*k*1.5*dt*2;}if(d<gap*.6){x+=dx/d*(gap*.6-d)*Math.min(1,dt*3);z+=dz/d*(gap*.6-d)*Math.min(1,dt*3);}}
+   // whoever is in its way it goes round while there is still room; who comes up to its side may touch it: then it is solid and hardly moves (bump.ts). The lens it leaves a little more
+   for(const p of [who,c]){const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)||1,across=dx*fz-dz*fx,along=-(dx*fx+dz*fz),k=Math.max(0,1-Math.abs(across)/gap)*Math.max(0,1-Math.max(0,along-6)/16)*(p===who?Math.max(0,Math.min(1,(along-1)/5)):along>-9?.5:0);if(k>0){const s=across>=0?1:-1;x+=fz*s*k*3*dt;z-=fx*s*k*3*dt;}if(p===c&&d<gap*.35){x+=dx/d*(gap*.35-d)*Math.min(1,dt*2);z+=dz/d*(gap*.35-d)*Math.min(1,dt*2);}}
    let need=0;for(const a of [-9,0,9,18]){const f=floor(x+fx*a,z+fz*a);if(f!==null)need=Math.max(need,Math.min(many?-1.4:-3,f+(many?2:3.6))-y);}lift+=(need-lift)*(1-Math.exp(-dt*(need>lift?1.4:.5)));
    const Y=y+lift+.4*Math.sin(t*.4+seed);pitch+=(.05*Math.cos(t*.4+seed)-pitch)*(1-Math.exp(-dt));beat+=dt*(kind==='humpback'?1.15:1.5);
-   e.set(0,yaw-Math.PI/2,pitch);q.setFromEuler(e);at.set(x,Y,z);const d=Math.hypot(x-c.x,Y-c.y,z-c.z);
-   if(many){const i=mesh as T.InstancedMesh;for(let k=0;k<i.count;k++){at.set(x-fx*3.6*k+fz*2.8*k*side,Y-.9*k+.3*Math.sin(t*.5+k*2),z-fz*3.6*k-fx*2.8*k*side);i.setMatrixAt(k,M.compose(at,q,one.setScalar(size*(1-.14*k))));}i.instanceMatrix.needsUpdate=true;i.boundingSphere!.center.set(x,Y,z);cr.set(t%600,0,0,tier>1?1:0);}
-   else{mesh.matrix.compose(at,q,one.setScalar(size));mesh.matrixWorldNeedsUpdate=true;be.set(beat%6283.18,.85,turn*1.2,0);const k=tier>1?1:Math.max(0,Math.min(1,(d-46)/18));cr.set(t%600,0,t*.55,k);mesh.geometry=k>=1?far:near;}
+   const d=Math.hypot(x-c.x,Y-c.y,z-c.z);let felt=0;const step=dt>.1?.1:dt;
+   /** Where the k-th is, and what it does when you touch it: the side you touched comes up slowly, so that an eye looks at you, and it swims on. */
+   const lay=(k:number)=>{const T_=t%600,ph=k*2.1;K_.beat[k]=many?T_*1.55+ph+.35*Math.sin(T_*.47+ph):beat%6283.18;P[3]=-pitch;P[4]=yaw;P[5]=0;P[7]=0;if(K_.live[k]){jolt(K_,k,P,t,1);}{const h=K_.live[k]?K_.hit[k]*(K_.row[k*ROW+8]<0?1:-1):0,j=k*2,a=1-Math.exp(-step*(many?7:3.2));eased[j]+=(h-eased[j])*a;eased[j+1]+=(eased[j]-eased[j+1])*a;const f=eased[j+1];P[5]+=(many?.62:.30)*f*(K_.calm?.4:1);if(many)P[1]+=.35*(f<0?-f:f);felt=f;}at.set(P[0],P[1],P[2]);e.set(P[5],P[4]-Math.PI/2,-P[3]);q.setFromEuler(e);};
+   if(many){const i=mesh as T.InstancedMesh;for(let k=0;k<i.count;k++){P[0]=x-fx*3.6*k+fz*2.8*k*side;P[1]=Y-.9*k+.3*Math.sin(t*.5+k*2);P[2]=z-fz*3.6*k-fx*2.8*k*side;lay(k);i.setMatrixAt(k,M.compose(at,q,one.setScalar(size*(1-.14*k))));}i.instanceMatrix.needsUpdate=true;i.boundingSphere!.center.set(x,Y,z);cr.set(t%600,0,0,tier>1?1:0);}
+   else{P[0]=x;P[1]=Y;P[2]=z;lay(0);mesh.matrix.compose(at,q,one.setScalar(size));mesh.matrixWorldNeedsUpdate=true;be.set(beat%6283.18,.85,turn*1.2-/* its head turns a little to you */felt*.035,0);const k=tier>1?1:Math.max(0,Math.min(1,(d-46)/18));cr.set(t%600,0,t*.55,k);mesh.geometry=k>=1?far:near;}
    mesh.visible=true;},
   /** Pictures: here and now. */
   stop(){left=0;mesh.visible=false;},

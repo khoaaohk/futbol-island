@@ -17,14 +17,14 @@ export function turtleModel(){
   ...both(s=>square(ball(2,[.092*s,.066,.800],[.030,.034,.036],6,10)))]);}
 export const TURTLE={stroke:2.35,look:.55} as const;
 const POSE=/* glsl */`
-// iA: beat, how hard it beats, head turn, head nod. iB: turn, body bend
+// iA: beat, how hard it beats, head turn, head nod. iB: turn, body bend, drawn in under the shell (bumped into)
 vec3 pose(vec3 p,vec4 s){
- if(s.x>2.5&&s.x<3.5){float x=sign(p.x),k=s.w,A=iA.y,G=1.-A;vec3 o=vec3(.25,-.02,.32),d=vec3(p.x*x,p.yz)-o;
-  float q=iA.x-k*.85,f=A*.78*sin(q)*(.62+.5*k)-.10-.20*G*k-.10*G,w=-A*.80*cos(q)*(.30+.70*k)+.10*G,sw=A*.30*sin(iA.x+1.5)+.42*G+iB.x*x*.35;
+ if(s.x>2.5&&s.x<3.5){float x=sign(p.x),k=s.w,T=iB.z,A=iA.y*(1.-T),G=1.-A;vec3 o=vec3(.25-.05*T,-.02,.32),d=(vec3(p.x*x,p.yz)-vec3(.25,-.02,.32))*(1.-.34*T);
+  float q=iA.x-k*.85,f=A*.78*sin(q)*(.62+.5*k)-.10-.20*G*k-.10*G,w=-A*.80*cos(q)*(.30+.70*k)+.10*G,sw=A*.30*sin(iA.x+1.5)+.42*G+iB.x*x*.35*(1.-T)+.88*T;
   float c=cos(w),i=sin(w),m=-.55*k*k*.8;d=vec3(d.x,d.y*c-(d.z-m)*i,d.y*i+(d.z-m)*c+m);// the blade turns: front edge down on the way down
   c=cos(sw);i=sin(sw);d=vec3(d.x*c+d.z*i,d.y,d.z*c-d.x*i);c=cos(f);i=sin(f);d=vec3(d.x*c-d.y*i,d.x*i+d.y*c,d.z);d+=o;return vec3(d.x*x,d.yz);}
- if(s.x>3.5){float x=sign(p.x),k=s.w;p.y+=k*(.10*iA.y*sin(iA.x+2.2)-.02+.04*sin(uTime*.9+x));p.x+=k*(-iB.x*.22+x*.03*sin(uTime*.7));return p;}
- if(s.x>.5&&p.z>.30){float k=smoothstep(.38,.78,p.z);vec3 d=p-vec3(0.,0.,.40);float a=iA.z*k,c=cos(a),i=sin(a);d=vec3(d.x*c+d.z*i,d.y,d.z*c-d.x*i);a=iA.w*k;c=cos(a);i=sin(a);d=vec3(d.x,d.y*c+d.z*i,d.z*c-d.y*i);p=d+vec3(0.,0.,.40);}
+ if(s.x>3.5){float x=sign(p.x),k=s.w;p.y+=k*(.10*iA.y*sin(iA.x+2.2)-.02+.04*sin(uTime*.9+x));p.x+=k*(-iB.x*.22+x*.03*sin(uTime*.7));p.z+=.20*iB.z*k;p.x*=1.-.42*iB.z*k;return p;}
+ if(s.x>.5&&p.z>.30){float T=iB.z*smoothstep(.30,.44,p.z);p.z=mix(p.z,.36+(p.z-.36)*.42,T);p.xy*=1.-.14*T;p.y-=.012*T;float k=smoothstep(.38,.78,p.z);vec3 d=p-vec3(0.,0.,.40);float a=iA.z*k,c=cos(a),i=sin(a);d=vec3(d.x*c+d.z*i,d.y,d.z*c-d.x*i);a=iA.w*k;c=cos(a);i=sin(a);d=vec3(d.x,d.y*c+d.z*i,d.z*c-d.y*i);p=d+vec3(0.,0.,.40);}
  return p;}`;
 const PLATES:readonly [number,number][]=[[0,.385],[0,.175],[0,-.050],[0,-.270],[0,-.455],[.235,.275],[.285,.065],[.270,-.155],[.185,-.350]];
 const PAINT=/* glsl */`
@@ -61,12 +61,13 @@ export function createTurtle(o:LifeOptions&{/** Half size of the round it swims 
   for(let i=0;i<all.length;i++){const c=all[i];const m=c.m,dx=p.x-m.x,dy=p.y-m.y,dz=p.z-m.z,d=len(dx,dy,dz);
    // strokes, then a glide; the beat ends where the flippers lie level, so nothing jumps
    if(c.wait>0){c.wait-=dt;if(c.wait<=0)c.left=2+Math.floor(hash(t+c.s)*3);}else{c.q+=dt*TURTLE.stroke*(d<2.2?1.35:1);if(c.q>6.2832){c.q-=6.2832;if(--c.left<=0)c.wait=2.2+hash(t*.7+c.s)*2.4;}}
-   c.amp+=((c.wait>0?.10:1)-c.amp)*(1-Math.exp(-dt*(c.wait>0?1.5:2.6)));
+   const hit=h.hit[i];if(h.news[i]){/* in go head and flippers, and it glides on */h.news[i]=0;c.wait=Math.max(c.wait,1.9);}
+   c.amp+=((c.wait>0?.10:1)-c.amp)*(1-Math.exp(-dt*(c.wait>0?1.5+9*hit:2.6)));
    // round its home, a little up and down; gently round a swimmer who is in the way
    const own=o.carry?o.carry(i,t,dt,m):-1;if(own<0){c.a+=dt*.55/R;let tx=at[0]+Math.cos(c.a*2.0+c.s)*R,tz=at[2]+Math.sin(c.a*2.0+c.s)*R*.8,ty=at[1]+Math.sin(t*.11+c.s)*1.1;
    const near=1-ease(1.4,3.4,d);if(near>0){const w=near*5/Math.max(d,.3);tx-=dx*w;tz-=dz*w;ty+=near*1.2;}
    const low=floor(m.x,m.z)+.7;ty=Math.min(-.7,Math.max(ty,low+.2));
    const push=.42+.42*c.amp*(.6+.4*Math.max(0,-Math.cos(c.q)));steer(m,tx,ty,tz,push*size,.42,.75,dt);aside(m,dx,dy,dz,d,1.2,dt);if(m.y<low)m.y+=(low-m.y)*(1-Math.exp(-dt*3));}
    const see=(1-ease(3.5,8,d))*TURTLE.look,b=wrap(Math.atan2(dx,dz)-m.yaw),k=1-Math.exp(-dt*2);c.look+=((Math.abs(b)<2.2?clamp(b,-1,1)*see:0)-c.look)*k;c.nod+=(clamp(dy/Math.max(d,.5),-1,1)*see*.8-m.pitch*.3-c.nod)*k;c.up=.03*c.amp*Math.sin(c.q+.6);
-   h.put(i,m.x,m.y-c.up,m.z,m.pitch+.05*c.amp*Math.sin(c.q+1.9),m.yaw,m.roll,own<0?size:size*own);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;}
+   h.put(i,m.x,m.y-c.up,m.z,m.pitch+.05*c.amp*Math.sin(c.q+1.9),m.yaw,m.roll,own<0?size:size*own);const j=i*4;h.iA[j]=c.q;h.iA[j+1]=c.amp;h.iA[j+2]=c.look;h.iA[j+3]=c.nod;h.iB[j]=m.turn;h.iB[j+2]=Math.min(1,hit*1.15);}
   h.show();}};}

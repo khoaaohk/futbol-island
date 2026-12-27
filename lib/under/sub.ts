@@ -29,7 +29,7 @@ function panels(s:Shape){const from=s.n,V=FIVE.map(v=>new T.Vector3(...v).normal
 export const RESTS:readonly V3[]=[-1.02,-.51,0,.51,1.02].map(a=>{const e=.60-.16*Math.abs(a),c=Math.cos(e),d:V3=[Math.sin(a)*c,Math.sin(e),-Math.cos(a)*c],k=1.16;return[d[0]*R[0]*k,d[1]*R[1]*k,d[2]*R[2]*k];});
 export const REST_R=.21;
 /** A closed ring along `at`, flat in the plane with normal `N`. */
-const ring=(s:Shape,at:(a:number)=>V3,r:number,n:number,seg:number,P:Paint,N:V3=[0,1,0])=>{const from=s.n,t=new T.Vector3(),o=new T.Vector3(),m=new T.Vector3(...N);s.sheet(n,seg,(u,v)=>{const a=(u===1?0:u)*Math.PI*2,b=(v===1?0:v)*Math.PI*2,p=at(a),q=at(a+.01);t.set(q[0]-p[0],q[1]-p[1],q[2]-p[2]).normalize();o.crossVectors(t,m).normalize();const c=Math.cos(b)*r,d=Math.sin(b)*r;return[p[0]+o.x*c+m.x*d,p[1]+o.y*c+m.y*d,p[2]+o.z*c+m.z*d];},P);s.weld(from);};
+export const ring=(s:Shape,at:(a:number)=>V3,r:number,n:number,seg:number,P:Paint,N:V3=[0,1,0])=>{const from=s.n,t=new T.Vector3(),o=new T.Vector3(),m=new T.Vector3(...N);s.sheet(n,seg,(u,v)=>{const a=(u===1?0:u)*Math.PI*2,b=(v===1?0:v)*Math.PI*2,p=at(a),q=at(a+.01);t.set(q[0]-p[0],q[1]-p[1],q[2]-p[2]).normalize();o.crossVectors(t,m).normalize();const c=Math.cos(b)*r,d=Math.sin(b)*r;return[p[0]+o.x*c+m.x*d,p[1]+o.y*c+m.y*d,p[2]+o.z*c+m.z*d];},P);s.weld(from);};
 function solidShape(BRASS:V3){const s=new Shape();let n=0;panels(s);let q=s.n;
  // the bumper: a thick soft belt in your colour, brass bolts of light at the sides
  ring(s,a=>[Math.sin(a)*(R[0]+.015),-.10+.05*Math.cos(a),Math.cos(a)*(R[2]+.015)],.085,28,5,{slot:1,tip:[0,0]});part(s,q,PART.belt);q=s.n;
@@ -55,13 +55,13 @@ function solidShape(BRASS:V3){const s=new Shape();let n=0;panels(s);let q=s.n;
  return s;}
 function clearShape(){const s=new Shape();let n=s.n;const p:[number,number][]=[];for(let i=0;i<=7;i++){const a=.02+i/7*(Math.PI/2-.02);p.push([Math.cos(a)*GR,Math.sin(a)*GR]);}p[7][0]=0;s.lathe([0,GY,HZ],p,26,{c:CREAM});part(s,n,PART.dome);
  n=s.n;const len=9.5;s.sheet(16,4,(u,v)=>{const k=v*v,a=u*Math.PI*2,r=.18+2.5*k;return[Math.sin(a)*r,LAMP[1]-len*k*.17+Math.cos(a)*r,LAMP[2]+.2+len*k];},{c:CREAM,tip:[0,1]});mark(s,n,BEAM);part(s,n,PART.whole);return s;}
-/** The backpack's own model goes along as one more part of the hull: it ends up behind your seat. */
-function withPack(g:T.BufferGeometry,pack:Pack|null){if(!pack)return g;const n0=g.getAttribute('position').count,n=pack.body,P=pack.geometry.getAttribute('position'),N=pack.geometry.getAttribute('normal'),C=pack.geometry.getAttribute('color');
+/** The backpack's own model goes along as one more part of the hull (number `as`): it ends up behind your seat. */
+export function withPack(g:T.BufferGeometry,pack:Pack|null,as:number=PART.pack){if(!pack)return g;const n0=g.getAttribute('position').count,n=pack.body,P=pack.geometry.getAttribute('position'),N=pack.geometry.getAttribute('normal'),C=pack.geometry.getAttribute('color');
  const seen=new Map<string,number>(),pos:number[]=[],nor:number[]=[],col:number[]=[],idx:number[]=[];for(let i=0;i<n;i++){const k=[P.getX(i),P.getY(i),P.getZ(i),N.getX(i),N.getY(i),N.getZ(i),C.getX(i),C.getY(i)].map(v=>v.toFixed(3)).join();let j=seen.get(k);if(j===undefined){j=pos.length/3;seen.set(k,j);pos.push(P.getX(i),P.getY(i),P.getZ(i));nor.push(N.getX(i),N.getY(i),N.getZ(i),0);col.push(C.getX(i),C.getY(i),C.getZ(i));}idx.push(j+n0);}
  const m=pos.length/3,grow=(name:string,add:number[],k:number)=>{const a=g.getAttribute(name) as T.BufferAttribute,A=a.array as Float32Array,o=new (A.constructor as Float32ArrayConstructor)(A.length+add.length);o.set(A);add.forEach((v,i)=>{o[A.length+i]=a.normalized?Math.round(v*k):v;});g.setAttribute(name,new T.BufferAttribute(o,a.itemSize,a.normalized));};
- grow('position',pos,1);grow('normal',nor,127);grow('color',col,255);const M:number[]=[],Q:number[]=[];for(let i=0;i<m;i++){M.push(0,0,1,0);Q.push(PART.pack,0,PACK);}grow('aM',M,255);grow('aP',Q,1);
+ grow('position',pos,1);grow('normal',nor,127);grow('color',col,255);const M:number[]=[],Q:number[]=[];for(let i=0;i<m;i++){M.push(0,0,1,0);Q.push(as,0,PACK);}grow('aM',M,255);grow('aP',Q,1);
  const I=g.index!.array;g.setIndex(new T.BufferAttribute(Uint16Array.from([...Array.from(I),...idx]),1));return g;}
-const clamp=(x:number)=>Math.max(0,Math.min(1,x)),smooth=(x:number)=>{x=clamp(x);return x*x*(3-2*x);},/** Goes a little too far and settles: it snaps on. */snap=(x:number)=>{x=clamp(x)-1;return 1+2.4*x*x*x+1.4*x*x;};
+export const clamp=(x:number)=>Math.max(0,Math.min(1,x)),smooth=(x:number)=>{x=clamp(x);return x*x*(3-2*x);},/** Goes a little too far and settles: it snaps on. */snap=(x:number)=>{x=clamp(x)-1;return 1+2.4*x*x*x+1.4*x*x;};
 /** Where the pack hangs on the hull: behind the seat, over the balls' rests. */
 const PACK_AT=new T.Vector3(0,.97,-.80),PACK_SIZE=1.12,UP=new T.Vector3(0,1,0),SIDE=new T.Vector3(1,0,0),ZED=new T.Vector3(0,0,1),BACK=FIVE.reduce((m,v)=>v[2]+Math.abs(v[0])*.5-v[1]*.3<m[2]+Math.abs(m[0])*.5-m[1]*.3?v:m);
 /** When the other parts come (from, to on the way 0..1), where each has its middle. */
@@ -69,7 +69,7 @@ const COMES:readonly (readonly [number,number,number,V3])[]=[[PART.belt,.50,.76,
 const v0=new T.Vector3(),v1=new T.Vector3(),v2=new T.Vector3(),v3=new T.Vector3(),v4=new T.Vector3(),v5=new T.Vector3(),NONE=new T.Quaternion(),q1=new T.Quaternion(),q2=new T.Quaternion(),q3=new T.Quaternion(),qg=new T.Quaternion(),mg=new T.Matrix4(),mi=new T.Matrix4(),mt=new T.Matrix4(),mr=new T.Matrix4().makeScale(...R),mq=new T.Matrix4().makeScale(1/R[0],1/R[1],1/R[2]);
 /** The start of anything that comes out of the backpack, and the end of anything that goes back in: it pops, then rides to its place `to` on
  *  what it became. Writes the pack's matrix; `out` = its middle, `v0` = away from your back. */
-function leavePack(k:number,at:T.Vector3,turn:T.Quaternion,size:number,to:T.Vector3,big:number,o:T.Matrix4,mid:T.Vector3,calm:boolean){const pop=calm?0:Math.sin(Math.PI*clamp(k/.16))*.28,g=smooth((k-.10)/.42);v0.set(0,0,-1).applyQuaternion(turn);
+export function leavePack(k:number,at:T.Vector3,turn:T.Quaternion,size:number,to:T.Vector3,big:number,o:T.Matrix4,mid:T.Vector3,calm:boolean){const pop=calm?0:Math.sin(Math.PI*clamp(k/.16))*.28,g=smooth((k-.10)/.42);v0.set(0,0,-1).applyQuaternion(turn);
  mid.lerpVectors(at,to,g).addScaledVector(v0,.10*size*Math.sin(Math.PI*clamp(k/.3)));q1.copy(turn).slerp(NONE,g);o.compose(mid,q1,v1.setScalar((size+(big-size)*g)*(1+pop)));}
 /** Every part's place on its way from the pack (k = 0) to the hull (k = 1). `at`, `turn`, `size`: the pack on your back, in the hull's frame. */
 export function unfold(k:number,at:T.Vector3,turn:T.Quaternion,size:number,out:T.Matrix4[],calm=false){
@@ -95,7 +95,7 @@ export function unfold(k:number,at:T.Vector3,turn:T.Quaternion,size:number,out:T
  {const u=clamp((k-.70)/.28),f=calm?smooth(u):snap(u);if(u<=0)out[PART.dome].makeScale(0,0,0);else{q1.setFromAxisAngle(SIDE,-1.75*(1-f));out[PART.dome].compose(v3.set(...HINGE),q1,v1.setScalar(.35+.65*smooth(u*2.2))).multiply(mt.makeTranslation(-HINGE[0],-HINGE[1],-HINGE[2]));}}
 }
 /** Gold next to a gold shirt reads as one: then the metal is pale steel. */
-const metal=(club:string):V3=>{const a={h:0,s:0,l:0};new T.Color(club).getHSL(a);return a.s>.35&&a.l>.3&&a.h>.06&&a.h<.19?rgb('#d5e4e8'):BRASS;};
+export const metal=(club:string):V3=>{const a={h:0,s:0,l:0};new T.Color(club).getHSL(a);return a.s>.35&&a.l>.3&&a.h>.06&&a.h<.19?rgb('#d5e4e8'):BRASS;};
 type SubLook={colour:string;second:string;pack?:Pack|null};
 export const createSub=(U:WaterUniforms,o:SubLook)=>whole(subSteps(U,o));
 /** In steps, as everything that is made while you are on the island. */
@@ -132,11 +132,11 @@ void main(){vec3 n=normalize(vN),v=uCam-vP;float L=length(v);v/=L;float f=abs(do
  a.geometry.computeBoundingSphere();b.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,0,4),8.5);root.add(a,b);a.visible=b.visible=false;let lit=0,lampOn=false,spin=0,lastY=0,heave=0,since=9,whole=false;const at=new T.Vector3(),size=new T.Vector3(),turn=new T.Quaternion(),mw=new T.Matrix4();
  return{root,solid:a,clear:b,uniforms:uni,get lit(){return lit;},get lampOn(){return lampOn;},
   /** `depth` of the eye: under about 11 m the lamp comes on by itself. */
-  frame(h:SubState,dt:number,t:number,reduced:boolean,/** Your own choice; null = by itself. */lamp:boolean|null=null,/** The start of a boost, 0..1. */surge=0){a.visible=b.visible=h.here;if(!h.here){lit=0;return;}const still=1-Math.min(1,h.speed/2.5),calm=reduced?0:h.k;
+  frame(h:SubState,dt:number,t:number,reduced:boolean,/** Your own choice; null = by itself. */lamp:boolean|null=null,/** The start of a boost, 0..1. */surge=0,/** It dips a fin while you drift. */dip=0){a.visible=b.visible=h.here;if(!h.here){lit=0;return;}const still=1-Math.min(1,h.speed/2.5),calm=reduced?0:h.k;
    // coming up fast it bobs like a cork before it lies still (only its picture: the numbers stay under the line)
    if(dt>0){const v=(h.y-lastY)/dt;if(h.y>=SUB.rest-.02){if(v>1.2&&since>1&&h.k>=1){heave=Math.min(.34,v*.055);since=0;}}lastY=h.y;since+=dt;}const cork=calm*heave*Math.exp(-since*1.9)*Math.sin(since*5.4)*(since<4?1:0);
-   root.position.set(h.x,h.y+cork+calm*still*.05*Math.sin(t*1.25),h.z);root.rotation.set(cork*.35-h.pitch-.07*(h.power-Math.min(1,h.speed/8.4))+(reduced?0:.03*h.boost+.24*surge)+calm*still*.015*Math.sin(t*.9),h.yaw,h.roll+calm*still*.03*Math.sin(t*1.05+.6));/* off it goes: long and slim for a moment */{const q=reduced?0:surge;root.scale.set(1-.07*q,1-.07*q,1+.16*q);}root.updateMatrixWorld();
-   b.visible=h.k>.7;const on=h.k>.9&&(lamp??-h.y>(lit>.5?9.5:11.5))?1:0;lampOn=!!on;/* boosting, the fins lie flat against the hull */if(whole)for(const [n,s] of [[PART.finL,-1],[PART.finR,1]] as const){if(h.boost>.004)parts[n].makeTranslation(s*.80,-.22,-.1).multiply(mt.makeRotationY(s*.75*h.boost)).multiply(mt.makeTranslation(-s*.80,.22,.1));else parts[n].identity();}lit+=(on-lit)*(1-Math.exp(-dt*(on?4:3)));if(dt===0&&on)lit=1;uni.uLit.value=lit;spin=(spin+dt*(1.2+3.2*h.speed+10*h.power+30*h.boost))%6.283185;uni.uSpin.value=spin;},
+   root.position.set(h.x,h.y+cork+calm*still*.05*Math.sin(t*1.25),h.z);root.rotation.set(cork*.35-h.pitch-.07*(h.power-Math.min(1,h.speed/SUB.top))+(reduced?0:.03*h.boost+.24*surge)+calm*still*.015*Math.sin(t*.9),h.yaw,h.roll+dip+calm*still*.03*Math.sin(t*1.05+.6));/* off it goes: long and slim for a moment */{const q=reduced?0:surge;root.scale.set(1-.07*q,1-.07*q,1+.16*q);}root.updateMatrixWorld();
+   b.visible=h.k>.7;const on=h.k>.9&&(lamp??-h.y>(lit>.5?9.5:11.5))?1:0;lampOn=!!on;/* boosting, the fins lie flat against the hull */if(whole)for(const [n,s] of [[PART.finL,-1],[PART.finR,1]] as const){if(h.boost>.004)parts[n].makeTranslation(s*.80,-.22,-.1).multiply(mt.makeRotationY(s*.75*h.boost)).multiply(mt.makeTranslation(-s*.80,.22,.1));else parts[n].identity();}lit+=(on-lit)*(1-Math.exp(-dt*(on?4:3)));if(dt===0&&on)lit=1;uni.uLit.value=lit;spin=(spin+dt*(1.2+2.2*h.speed+10*h.power+30*h.boost))%6.283185;uni.uSpin.value=spin;},
   /** After the diver has moved: every part on its way out of the pack or back. `worn` = the pack on your back (world). */
   open(h:SubState,worn:T.Matrix4|null,reduced:boolean){if(!h.here||h.k>=1&&whole)return;if(worn)mw.copy(root.matrixWorld).invert().multiply(worn).decompose(at,turn,size);else{at.set(0,.3,-.4);turn.identity();size.setScalar(1);}unfold(h.k,at,turn,size.x,parts,reduced);whole=h.k>=1;},
   dispose(){a.geometry.dispose();b.geometry.dispose();solid.dispose();clear.dispose();}};}
