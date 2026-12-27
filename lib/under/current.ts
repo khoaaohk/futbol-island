@@ -46,7 +46,7 @@ export function* currentSteps(h:CurrentHost){
    if(hour.k!==told.k||hour.from!==told.from||hour.to!==told.to){told={from:hour.from,to:hour.to,k:hour.k};look.hour(told);}
    const at=ride.at(spot.s);camera.getWorldDirection(ways);const on=ways.x*at.tx+ways.y*at.ty+ways.z*at.tz>=0?1:-1,in_=spot.wide-spot.off;
    look.place(spot.s,t,c,on);ride.mouths(spot.s,mouth);const stream=mouth.on<1e4;own.uCaps.value.x=stream?-mouth.back:-1e3;own.uCaps.value.y=stream?mouth.on:1e3;
-   {let a=-1e4,b=1e4;for(const p of POOLS){const d=((p-spot.s)%L+L*1.5)%L-L/2;if(d<=0)a=Math.max(a,d);else b=Math.min(b,d);}own.uPools.value.set(a,b);}
+   {let a=-1e4,b=1e4;for(const p of POOLS){const d=((p-spot.s)%L+L*1.5)%L-L/2;if(d<=0)a=Math.max(a,d);else b=Math.min(b,d);}own.uPools.value.set(a,b);look.rows(ways.x*at.tx+ways.y*at.ty+ways.z*at.tz);}
    // the wall opens round you with the one movement of the ride, as far as the lens is in it; it has gone again before the lens goes out through it, however near that is in each of the four views
    const F=own.uFeel.value;let k=in_<=0?0:Math.min(ease(0,.6,in_),glide(opens,(r.mode===1?ease(.04,.90,eye.share):ease(Math.min(.93,Math.max(.3,eye.through+.24)),.995,eye.share)*ease(r.wide+1.2,r.wide-1,r.off))*ease(0,.9,in_)*ease(.5,.8,spot.flow),r.mode===1?9:13,dt));if(k>.999&&opens.x>.999)k=1;if(in_<=0)opens.x=opens.v=0;share=F.x=k;
    const g=h.floor(at.x,at.z);reef+=(Math.max(0,Math.min(1,1-(at.y-at.wide-g-2)/11))-reef)*(1-Math.exp(-dt*1.6));F.w=reef;F.z=Math.max(0,Math.min(.9,(-at.y-7.5)*.055));
