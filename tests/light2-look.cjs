@@ -34,10 +34,10 @@ ok('3 switch on: ?lag_light2=1 (and not lag=0) hands the round-2 look over; its 
  const s=src('lib/town/camViews/index.ts');assert.match(s,/const L2=light2Wanted\(\)\?light2Look\(\):undefined;/);assert.match(s,/LS\(tagState\.on,L2\)/);
  assert.doesNotMatch(src('lib/town/camViews/light2.ts'),/^import /m,'the values live in the lazy chunk, no imports');
  assert.ok(!load('lib/lagSwitches.ts').LAG_DEFAULT_OFF.includes('light2'),'REL-14: ON by default');});
-ok('4 +0 programs / materials: the four bean program keys and defines unchanged; C / D shared by every bean material and its clones',()=>{
+ok('4 +0 programs / materials: the bean program keys (the hat with the hair\'s since first-draw, Dec 27 2026) and defines unchanged; C / D shared by every bean material and its clones',()=>{
  const B=load('lib/graphics/beanSkin.ts');const kinds=['body','limbs','hair','hat'],mats=kinds.map(k=>new B.BeanMaterial(k)),cl=mats.map(m=>m.clone());
  for(const m of [...mats,...cl]){assert.equal(m.beanUniforms.beanLowC,BL.BEAN_LOW.beanLowC);assert.equal(m.beanUniforms.beanLowD,BL.BEAN_LOW.beanLowD);}
- assert.deepEqual([...mats,...cl].map(m=>m.customProgramCacheKey()),[...kinds,...kinds].map(k=>'bean-'+k+'-v3'));
+ assert.deepEqual([...mats,...cl].map(m=>m.customProgramCacheKey()),['body','limbs','hair','hair','body','limbs','hair','hair'].map(k=>'bean-'+k+'-v3'));
  for(const m of mats){assert.deepEqual(Object.keys(m.defines||{}),['STANDARD']);const sh={uniforms:{},vertexShader:T.ShaderLib.standard.vertexShader,fragmentShader:T.ShaderLib.standard.fragmentShader};m.onBeforeCompile(sh);
   assert.equal(sh.uniforms.beanLowD,BL.BEAN_LOW.beanLowD);assert.equal((sh.fragmentShader.match(/if\(beanLowC\.x>0\.\)\{/g)||[]).length,1);}});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('light2-look: ok');
