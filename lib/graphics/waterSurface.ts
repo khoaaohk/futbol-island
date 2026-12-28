@@ -571,6 +571,8 @@ const SEA_TERM_OFF:Record<string,[string,string]>={
  wind:['*(1.+.040*wp*','*(1.+0.*wp*'],skyalbedo:['if(fr>0.){','if(false){'],skyfar:['if(dist>60.){','if(false){'],
 };
 export function patchOceanMaterial(material:T.MeshStandardMaterial){
+ // The ocean already fades to the sky. Keep its shader text and horizon blend intact.
+ material.defines={...material.defines,FI_OPEN_WATER:1};
  const pbr=gfxFlag('pbr-ocean'),sky=skyOn(),rings=vehiclesOn(),seaMode=comicSeaMode(),same=seaMode==='same',comic=seaMode==='draft'||seaMode==='comic2';// owner Nov 27 (shot 260): the flat banded sea was rejected; the comic look draws the shipped water until the redesign (clear shallows, depth gradient, painted wave lines) is ready. `&sea=comic` shows the rejected draft.
  if(same){try{if(typeof window!=='undefined'&&(process.env.NODE_ENV!=='production'||!isProductionHost(window.location.hostname)))(window as unknown as {__fiSeaAB?:unknown}).__fiSeaAB={shipped(v:boolean){sameSeaDevOff=v;material.needsUpdate=true;},cut(v:boolean){sameSeaCutDevOff=!v;material.needsUpdate=true;},off(t:string){sameSeaDevTerm=t;material.needsUpdate=true;}};}catch{}}
  material.onBeforeCompile=shader=>{

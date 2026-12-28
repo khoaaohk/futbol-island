@@ -2232,7 +2232,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const roots=k instanceof T.Object3D&&!(k instanceof T.Mesh)&&k!==town?[k]:list;for(const r of roots){if(paceDue())yield;r.getWorldPosition(v);v.y+=lift;r.parent!.worldToLocal(v);r.position.copy(v);}}
    town.updateMatrixWorld(true);
    if(!image){const low=depthLowTier(),sink=new Sink(),inTown=(o:{x:number;z:number})=>o.x>depth.box.minX&&o.x<depth.box.maxX&&o.z>depth.box.minZ&&o.z<depth.box.maxZ;
-   kerbStrips(sink,low);const kerbTriangles=sink.triangles;
+   kerbStrips(sink,low,comicOn());const kerbTriangles=sink.triangles;
    const round:Record<string,number>={tree:.26,'small-tree':.3,'street-lamp':.2,'terrace-lamp':.2,'traffic-signal':.24,table:.5,palm:.3};
    const objects:GroundedObject[]=[...buildings.filter(inTown).map(b=>({kind:'building',x:b.x,z:b.z,w:b.w,d:b.d})),
     ...assets.filter(a=>inTown(a)&&!a.baseY).flatMap((a):GroundedObject[]=>round[a.kind]?[{kind:a.kind,x:a.x,z:a.z,r:round[a.kind]}]:a.kind==='bench'||a.kind==='planter'?[{kind:a.kind,x:a.x,z:a.z,w:a.visualW??a.w,d:a.visualD??a.d}]:[]),

@@ -38,12 +38,12 @@ const h2=(h:string)=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 /** A lighter (t > 0: toward white) or darker (t < 0: toward black) step of a colour; the hue stays where it is. */
 export const step=(h:string,t:number)=>'#'+h2(h).map(v=>Math.round(t>=0?v+(255-v)*t:v*(1+t)).toString(16).padStart(2,'0')).join('');
 /** Wall tones: calm, pale versions of colours already in the comic palette. */
-export const WALL_TONES={white:K.white,cream:K.cream,linen:'#efe5d0',sand:'#e7d5ae',butter:'#efdfae',clay:'#e8c7b4',blush:'#f0d6c9',mist:'#c9d5da',sage:'#cbd6c2',stone:'#dcd6cb'} as const;
+export const WALL_TONES={white:K.white,cream:K.cream,linen:'#efe5d0',sand:'#e7d5ae',butter:'#f8e4ba',clay:'#e8c7b4',blush:'#efb2a3',mist:'#c1d7e4',sage:'#bfd9d5',stone:'#cbd6df'} as const;
 /** Accents: one per building; muted steps of the comic palette's navy, teal, terracotta, leaf, yellow, metal, red and violet. */
 export const ACCENTS={navy:K.navy,teal:K.tealD,brick:'#a4522f',olive:'#5d7d58',mustard:'#c2933a',slate:'#5c7288',rose:'#b5656a',plum:'#7d6490'} as const;
 /** Roof materials (neutral): [tiles, their dark step], and the flat deck under them. */
-export const ROOF_TONES={tile:['#bd8263','#9c6850'],slate:['#74828d','#5b6872'],zinc:['#a7b2b6','#87939a'],moss:['#8a9a84','#6f7f6c']} as const;
-const DECK={tile:'#d8ccb0',slate:'#c3cac6',zinc:'#c3cac6',moss:'#cfd0bd'} as const,TRIM_PALE='#e9e2d2';
+export const ROOF_TONES={tile:['#c56d4b','#944b37'],slate:['#74828d','#5b6872'],zinc:['#a7b2b6','#87939a'],moss:['#8a9a84','#6f7f6c']} as const;
+const DECK={tile:'#dba182',slate:'#c3cac6',zinc:'#c3cac6',moss:'#cfd0bd'} as const,TRIM_PALE='#e9e2d2';
 export type WallTone=keyof typeof WALL_TONES;export type Accent=keyof typeof ACCENTS;export type RoofTone=keyof typeof ROOF_TONES;
 /** Every colour that is not a wall tone or an accent step: the shared neutrals. */
 export const NEUTRALS:readonly string[]=[K.white,K.cream,K.rope,K.stone,K.metal,K.wood,K.woodD,K.woodL,K.leaf,K.leafD,K.leafL,K.soil,K.chalk,TRIM_PALE,...Object.values(FACADE),...Object.values(ROOF_TONES).flat(),...Object.values(DECK)];
@@ -143,8 +143,9 @@ export class Fac{
   if(o.back)this.q([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],col);return this;}
  /** A sloped sheet from its lower outer edge (ya, za) up to the wall edge (yb, zb); `under` adds the underside. */
  sl(x0:number,x1:number,ya:number,za:number,yb:number,zb:number,col:string,under?:string){this.q([x0,ya,za],[x1,ya,za],[x1,yb,zb],[x0,yb,zb],col);if(under)this.q([x1,ya,za],[x0,ya,za],[x0,yb,zb],[x1,yb,zb],under);return this;}
- /** A disc (or an arc of one) facing out. */
- fan(cx:number,cy:number,z:number,r:number,n:number,col:string,a0=0,a1=Math.PI*2,ry=r){for(let i=0;i<n;i++){const p=a0+(a1-a0)*i/n,q=a0+(a1-a0)*(i+1)/n;this.t3([cx,cy,z],[cx+Math.cos(p)*r,cy+Math.sin(p)*ry,z],[cx+Math.cos(q)*r,cy+Math.sin(q)*ry,z],col);}return this;}
+ /** A full disc fans from its first rim point, saving two triangles per flower without changing its outline. Arcs still need the centre. */
+ fan(cx:number,cy:number,z:number,r:number,n:number,col:string,a0=0,a1=Math.PI*2,ry=r){const rim=a0===0&&a1===Math.PI*2?1:0,origin:V=[cx+rim*r,cy,z];
+  for(let i=rim;i<n-rim;i++){const p=a0+(a1-a0)*i/n,q=a0+(a1-a0)*(i+1)/n;this.t3(origin,[cx+Math.cos(p)*r,cy+Math.sin(p)*ry,z],[cx+Math.cos(q)*r,cy+Math.sin(q)*ry,z],col);}return this;}
  /** An upright frustum at (x, z) in the wall's frame. */
  cyl(x:number,z:number,r0:number,r1:number,y0:number,y1:number,n:number,col:string,cap?:string){const P=(k:number,r:number,y:number):V=>{const a=k/n*Math.PI*2;return [x+Math.cos(a)*r,y,z+Math.sin(a)*r];},ref:V=[x,(y0+y1)/2,z];
   for(let k=0;k<n;k++){if(r0>1e-4)this.qo(P(k,r0,y0),P(k+1,r0,y0),P(k+1,r1,y1),P(k,r1,y1),col,ref);else this.to(P(k,r0,y0),P(k+1,r1,y1),P(k,r1,y1),col,ref);if(cap&&r1>1e-4)this.to([x,y1,z],P(k,r1,y1),P(k+1,r1,y1),cap,[x,y1-9,z]);}return this;}
@@ -178,6 +179,8 @@ export type ShopKind='bakery'|'boots'|'fish'|'kit'|'cafe'|'books'|'grocer'|'none
 export type FacadeDef={label:string;name:string;sub:string;/** the colour rule: one wall tone, one accent, a roof material */wall:WallTone;accent:Accent;roofTone?:RoofTone;
  /** kind `none`: a house / office front (door, windows, a name plate). arcade: arches in front of the ground storey. */
  shop:{kind:ShopKind;awn:'slope'|'box'|'scallop'|'none';stripes:number;hang:HangKind|'none';hangAt:-1|1;riser:'tile'|'panel'|'plank';arcade?:boolean};
+ /** First street floor only. A shared supporters' balcony, a planted window row, or a planted house with a pitched porch. */
+ front?:'stand'|'garden'|'porch';
  /** storeys: given, or laid out from the shell's height in the `win` style */rows?:FacadeRow[];win?:'sash'|'shut'|'arch'|'bay'|'french';
  shape:{kind:ShapeKind;roof?:MassRoof;side?:-1|1;h?:number;h2?:number;axis?:'x'|'z'};/** extra masses beyond the shape's */masses?:FacadeMass[];
  /** roof pieces beyond the shape's own clutter (clutter:false: none of its own) */roof?:RoofItem[];clutter?:boolean;
@@ -206,7 +209,7 @@ function flowerBox(f:Fac,x:number,y:number,w:number,P:FacadePaint,seed:number){f
 export function awning(f:Fac,x0:number,x1:number,y:number,out:number,drop:number,n:number,c1:string,c2:string,style:'slope'|'box'|'scallop'='slope',arms=true){
  const sw=(x1-x0)/n,yb=y-drop,vd=style==='box'?.3:.2;f.L('mid');
  for(let i=0;i<n;i++){const a=x0+i*sw,b=a+sw,c=i%2?c2:c1;f.sl(a,b,yb,out,y,0,c,c);f.q2([a,yb-vd,out],[b,yb-vd,out],[b,yb,out],[a,yb,out],c);
-  if(style==='scallop')f.t2([a,yb-vd,out],[(a+b)/2,yb-vd-.13,out],[b,yb-vd,out],c);}
+  if(style==='scallop')f.q2([a,yb-vd,out],[a+sw*.24,yb-vd-.13,out],[b-sw*.24,yb-vd-.13,out],[b,yb-vd,out],c);}
  if(style!=='slope')for(const xx of [x0,x1])f.t2([xx,y,0],[xx,yb,0],[xx,yb,out],c1).q2([xx,yb-vd,0],[xx,yb-vd,out],[xx,yb,out],[xx,yb,0],c1);
  if(arms){f.L('fine');for(const xx of [x0+.07,x1-.07])f.beam([xx,yb-.03,out-.04],[xx,yb-.6,.02],.024,FACADE.iron).beam([xx,yb-.03,.02],[xx,yb-.03,out-.04],.02,FACADE.iron);f.beam([x0,yb,out],[x1,yb,out],.024,FACADE.iron);}}
 /** One window. Returns true when it is lit. */
@@ -277,7 +280,9 @@ export function balcony(f:Fac,x:number,y:number,w:number,P:FacadePaint,seed:numb
    for(const zz of [D*.33,D*.66])for(const xb of [x0+.025,x1-.025])f.bx(xb-.017,xb+.017,y,y+rh-.05,zz-.017,zz+.017,P.rail,{nb:true,nt:true,back:true});}
   else{const n=Math.max(2,Math.round(w/.6));for(let i=0;i<n;i++){const a=x0+w*i/n,b=x0+w*(i+1)/n;f.beam([a,y,D-.03],[b,y+rh-.05,D-.03],.016,P.rail).beam([b,y,D-.03],[a,y+rh-.05,D-.03],.016,P.rail);if(i)f.bx(a-.02,a+.02,y,y+rh-.05,D-.05,D-.01,P.rail,{nb:true,nt:true});}
    f.bx(x0,x1,y+.06,y+.1,D-.05,D-.01,P.rail);}}
- f.L('fine');const t=Math.floor(rnd(seed,42)*4),t2=(t+1+Math.floor(rnd(seed,43)*3))%4;
+ // A shared gallery wears four club pennants in a line (Palm House, The Back Four). Keep the centre clear of laundry.
+ if(w>3){const top=y+rh,z=D+.01;f.L('mid').beam([x0,top,D],[x1,top,D],.048,P.accent);for(const a of [x0,x,x1])f.beam([a,y,D],[a,top,D],.044,P.accent);for(let i=0;i<4;i++){const a=x+(i-2)*.64;f.t2([a,top,z],[a+.29,top-.74,z],[a+.58,top,z],i%2?K.white:P.accent);}}
+ f.L('fine');const t=w>3?0:Math.floor(rnd(seed,42)*4),t2=w>3?2:(t+1+Math.floor(rnd(seed,43)*3))%4;
  for(const [k,side] of [[t,-1],[t2,1]] as const){const px=x+side*(w/2-.3);
   if(k===0){f.cyl(px,D-.3,.1,.14,y,y+.24,5,pick([K.woodD,K.cream,P.accent2,K.stone],seed,44+side),K.soil);tuft(f,px,y+.22,D-.3,1.1,seed+side*3.1);}
   else if(k===1){const n=w>1.5?3:2;for(let i=0;i<n;i++){const sx=x+side*.12+(i-(n-1)/2)*.36,c=pick(CLUB,seed,50+i+side),top=y+rh+.01,z=D+.012;
@@ -300,7 +305,8 @@ function goods(f:Fac,kind:ShopKind,x0:number,x1:number,y0:number,y1:number,seed:
  if(kind==='books'){for(let r2=0;r2<2;r2++){const y=r2?mid:y0;let x=x0+.06,i=0;while(x<x1-.2){const bw=.09+.08*rnd(seed,i+r2*40),bh=.2+.12*rnd(seed,i+r2*40+9);f.bx(x,x+bw,y,y+bh,.05,.16,pick([CP.accent,K.cream,CP.accent2,K.woodD,K.stone],seed,i+r2*17),{nb:true});x+=bw+.014;i++;}}return;}
  if(kind==='cafe'){const n=Math.max(2,Math.floor(w/.42));for(let i=0;i<n;i++){const cx=x0+(i+.5)*w/n;if(i%2)f.cyl(cx,.11,.05,.07,y0,y0+.12,6,K.white,K.woodD);else f.cyl(cx,.11,.13,.13,y0,y0+.03,6,K.white,K.white).cyl(cx,.11,.1,.03,y0+.03,y0+.14,6,K.woodL,K.wood);
    f.cyl(cx,.11,.06,.08,mid,mid+.16,6,i%2?CP.accent2:K.cream,K.woodD);}return;}
- if(kind==='grocer'){const n=Math.max(2,Math.floor(w/.75));for(let i=0;i<n;i++){const cx=x0+(i+.5)*w/n,c=pick([K.leaf,CP.accent2,K.woodL,K.leafL],seed,i);f.bx(cx-.24,cx+.24,y0,y0+.14,.04,.2,K.wood,{nb:true,top:K.woodD});for(let j=0;j<3;j++)f.cyl(cx-.15+j*.15,.12,.07,.03,y0+.14,y0+.25,5,c,c);
+ // Small produce in the window crates tapers to a single tip, with no tiny cap.
+ if(kind==='grocer'){const n=Math.max(2,Math.floor(w/.75));for(let i=0;i<n;i++){const cx=x0+(i+.5)*w/n,c=pick([K.leaf,CP.accent2,K.woodL,K.leafL],seed,i);f.bx(cx-.24,cx+.24,y0,y0+.14,.04,.2,K.wood,{nb:true,top:K.woodD});for(let j=0;j<3;j++)f.cyl(cx-.15+j*.15,.12,.07,0,y0+.14,y0+.27,5,c);
    f.bx(cx-.2,cx+.2,mid,mid+.12,.04,.18,K.woodL,{nb:true,top:K.woodD});tuft(f,cx,mid+.1,.11,.7,seed+i,false);}return;}
  const n=Math.max(3,Math.floor(w/.38));f.beam([x0+.05,y1-.12,.1],[x1-.05,y1-.12,.1],.018,FACADE.iron);
  for(let i=0;i<n;i++){const cx=x0+(i+.5)*w/n,c=pick(CLUB,seed,i),c2=pick(CLUB,seed,i+5),top=y1-.14,z=.1;f.pl(cx-.13,cx+.13,top-.44,top,z,c).t3([cx-.13,top,z],[cx-.24,top-.16,z],[cx-.13,top-.2,z],c).t3([cx+.13,top,z],[cx+.13,top-.2,z],[cx+.24,top-.16,z],c);
@@ -347,6 +353,11 @@ function spanLine(f:Fac,kind:'bunting'|'laundry',x:number,y:number,len:number,se
 function shopFront(f:Fac,def:FacadeDef,L:number,R:number,H:number,doorX:number,seed:number,spots:FacadeSpot[]){const P=CP,S=def.shop,E=def.entry,run=R-L,yF=H-.82,dw=E?E.w/2:.66,r=`fascia:${CS}`;if(E)doorX=E.x;
  const plain=S.kind==='none';f.L('mid').bx(L-.05,R+.05,H-.14,H-.04,0,.22,P.trim);if(plain){if(E?.plate!==false){const px=E?Math.max(L+1.7,Math.min(R-1.7,E.x<=0?E.x+dw+2.2:E.x-dw-2.2)):doorX;f.bx(px-1.55,px+1.55,yF+.14,H-.2,0,.06,P.sign);f.sign(r,px,yF+.4,.07,2.9,2.9/8);}}else{f.bx(L,R,yF,H-.14,0,.13,P.sign);f.sign(r,(L+R)/2,yF+.34,.14,Math.min(run-.5,4.9),Math.min(run-.5,4.9)/8);}
  const piers=[L,doorX-dw-.3,doorX+dw+.02,R-.28];for(const px of piers)f.L('mid').bx(px,px+.28,.38,yF,0,.12,P.trim,{nb:true,nt:true});
+ // A little gable projecting over the house name. The braces end on the wall above the door and lamp.
+ if(def.front==='porch'&&plain&&!E){const peak:V=[doorX,H+.43,.66];for(const side of [-1,1]){
+  const x=doorX+side*Math.min(1.24,doorX-L-.02),e:V=[x,H-.04,.66];
+  f.L('mid').q2(e,peak,[doorX,H+.43,0],[x,H-.04,0],P.roof).t2(e,[doorX,H-.04,.66],peak,P.base).beam(e,peak,.055,P.trim);
+  f.L('fine').beam(e,[x,H-.16,.17],.032,P.accent);}}
  // door: reveal, leaf with panels, lit transom, step, number
  if(!E){const dt=Math.min(2.62,yF-.1),dl=dt-.54;f.L('mid').pl(doorX-dw,doorX+dw,.16,dt,.02,FACADE.glassD).bx(doorX-dw-.12,doorX+dw+.12,0,.16,0,.82,P.trim);
  f.L('fine').bx(doorX-dw+.07,doorX+dw-.07,.16,dl,.02,.07,P.door,{nb:true});for(const [a,b] of [[.3,.95],[1.08,dl-.13]])for(const s of [-1,1])f.pl(doorX+s*.08,doorX+s*(dw-.16),a,b,.074,a>1&&S.kind!=='fish'?FACADE.glass:P.accent2);
@@ -549,7 +560,12 @@ export function comicFacade(def:FacadeDef,o:{w:number;d:number;h:number;radius:n
  shell.push({g:softPrism(w-.5,d-.5,[{o:0,y:h+.195},{o:0,y:roofY}],cs.map(c=>({...c,r:Math.max(0,c.r-.25)})) as Corners,{top:true}),c:P.deck});
  // front
  const L=-a+r,R=a-r;f.face('front',0,0,w,d,0,SKIN);shopFront(f,def,L,R,H0,Math.max(L+1.1,Math.min(R-1.1,-w*.26)),seed,spots);
- {let y=H0;for(let i=1;i<rows.length;i++){f.face('front',0,0,w,d);storey(f,rows[i],L,R,y,P,seed+i*17.3);y+=rows[i].h;}}
+ {let y=H0;for(let i=1;i<rows.length;i++){f.face('front',0,0,w,d);let row=rows[i];
+   // Only the street face changes. Side walls may be narrower, or already carry their own mural.
+   if(i===1&&def.front){const n=row.win.length,stand=def.front==='stand',mid=(n-1)/2;
+    if(stand)balcony(f,0,y+.17,(R-L)/n*(n%2?2:1)+2,P,seed,2);
+    row={...row,win:row.win.map((k,j)=>stand&&Math.abs(j-mid)<=1?'french':k==='sash'||k==='shut'||k==='arch'?k+'+box':k)};}
+   storey(f,row,L,R,y,P,seed+i*17.3);y+=row.h;}}
  f.face('front',0,0,w,d);downpipe(f,R-.16,.42,h-.34,P.rail);if(def.quoins)for(const [qx,s] of [[L,1],[R,-1]] as const){f.L('fine');for(let y=H0+.2,i=0;y<h-.7;y+=.46,i++){const len=i%2?.3:.5;f.bx(Math.min(qx,qx+s*len),Math.max(qx,qx+s*len),y,y+.34,0,.04,P.trim,{nb:true,nt:true});}}
  if(def.parapet==='rail'){f.L('fine').beam([L,h+.2+.85,-.12],[R,h+.2+.85,-.12],.03,P.rail).beam([L,h+.2+.45,-.12],[R,h+.2+.45,-.12],.018,P.rail);const n=Math.round((R-L)/1.1);for(let i=0;i<=n;i++){const x=L+(R-L)*i/n;f.beam([x,h+.19,-.12],[x,h+.2+.85,-.12],.026,P.rail);}}
  else if(def.parapet!=='none'){f.L('mid').bx(L,R,h+.19,h+.5,-.26,0,P.trim,{back:true,nb:true});if(def.parapet!=='plain')crown(f,def.parapet,L,R,h+.5,P);}

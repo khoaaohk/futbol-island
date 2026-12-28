@@ -36,10 +36,10 @@ const comicPresets:typeof presets={
  *  and richer colours instead (comicLook.ts OPAQUE_PRE). Only the island: shop and character pictures keep comicPresets.day. The lawn's share is groundTint.ts GRASS_DAY. */
 /** Third look the same day ("too bright overall", "need to be warmer, even the water", "it doesn't feel together"): at sunset and at night ONE light colours sky, clouds, sea and land; by day each had its own.
  *  So one golden sun for all: cream horizon (also in the haze, the clouds and what the water mirrors), a deeper sky, less exposure. */
-export const ISLAND_DAY={sky:'#dfe0c6',upper:'#f2dfbc',lower:'#f8c674',sun:'#ffd898',hemi:1.08,direct:3.7,exposure:.95};
+export const ISLAND_DAY={sky:'#dfe0c6',upper:'#eae0ca',lower:'#f8c674',sun:'#ffd498',hemi:1.08,direct:3.7,exposure:.95};
 /** The same pass for the other two hours (owner, Dec 25 2026: "make sure everything goes well with each other"). The approved sea and sky are the anchor and unchanged; only the light on the land moved:
  *  a rosier fill and a more golden sun at sunset, a blue moon at night (its fill was lavender over a brown bounce, so the land looked grey beside the blue sea). No bluer than this: the lit rows of far buildings must stay warm (camviews-core 26a). */
-export const ISLAND_SUNSET={sky:'#f3a774',upper:'#f6b0c6',lower:'#e09a62',sun:'#ffae68',hemi:1.35,direct:3.45,exposure:1.03};
+export const ISLAND_SUNSET={sky:'#f3a774',upper:'#efb1cd',lower:'#e09a62',sun:'#ffae68',hemi:1.35,direct:3.45,exposure:1.03};
 export const ISLAND_NIGHT={sky:'#232a5a',upper:'#8c92e8',lower:'#423e67',sun:'#a7b6f4',hemi:1.164,direct:.772,exposure:1};
 /** Grade-2 proposal (`?look=comic&grade=2`, comicLook.ts comicGrade2): not on the preview without the flag. */
 const comicPresets2:typeof presets={

@@ -251,9 +251,7 @@ const BASE:Record<GroundSort,{c:readonly [number,number,number];amp:number}>={as
 export const GROUND_MATCH:Record<GroundSort,number>={asphalt:1,pave:1,lawn:.97};
 export function groundColor(sort:GroundSort,x:number,z:number,k=1,out:number[]=[]){const b=BASE[sort],n=mottle(x,z),w=n>0?n:0,f=(1+b.amp*n)*k*GROUND_MATCH[sort];
  out.push(b.c[0]*f*(1+b.amp*.5*w),b.c[1]*f,b.c[2]*f*(1-b.amp*.8*w));return out;}
-// Reviewer pass (Nov 26 2026): the kerb stone is the PAVEMENT's hue, a step lighter on its lit top edge and darker on its face. The
-// first stone ('#ddd8c8', a neutral grey) reflected the blue night light more than the warm paving and read lilac and lighter at night.
-const PAVE_LIN=lin('#eddfbb'),STONE=[PAVE_LIN[0]*.93,PAVE_LIN[1]*.945,PAVE_LIN[2]*.97] as const,STONE_EDGE=[Math.min(1,PAVE_LIN[0]*1.13),Math.min(1,PAVE_LIN[1]*1.135),Math.min(1,PAVE_LIN[2]*1.15)] as const,DUST=lin('#b9ac8c'),SOIL=lin('#4f4b30');
+const SOIL=lin('#4f4b30');
 /** How the kerb reads from the ~32 degree play camera (no more height): a joint line where the stone meets the paving, the lit top
  *  edge, the shaded face, the dark foot / gutter line. */
 export const KERB_READ={joint:.86,face:.66,foot:.6,dust:.42} as const;
@@ -294,7 +292,9 @@ export function rowPoint(s:Seg,len:number,along:number,u:number,first:boolean,la
 
 /** A: the kerb. Per asphalt edge: stone top, the bevel face, a dark foot, a dusty gutter channel fading into the asphalt colour.
  *  The asphalt mesh itself starts KERB.channel inside the edge (asphaltBand), so nothing here lies on another surface. */
-export function kerbStrips(sink:Sink,low=false){const s=S;if(!s)return;
+export function kerbStrips(sink:Sink,low=false,comic=false){const s=S;if(!s)return;
+ // The comic kerb is cooler than the paving, with enough warmth left for its lit edge to stay out of lilac in the blue night light.
+ const PAVE_LIN=lin(comic?'#ddd5c7':'#eddfbb'),STONE=[PAVE_LIN[0]*.93,PAVE_LIN[1]*.945,PAVE_LIN[2]*.97] as const,STONE_EDGE=[Math.min(1,PAVE_LIN[0]*1.13),Math.min(1,PAVE_LIN[1]*1.135),Math.min(1,PAVE_LIN[2]*1.15)] as const,DUST=lin(comic?'#afa598':'#b9ac8c');
  const FACE=-KERB.bevel+.05,rows=low?[KERB.stone,.02,-KERB.bevel,-KERB.channel]:[KERB.stone,.02,FACE,-KERB.bevel,-KERB.channel];
  for(const seg of s.asphalt.segs){const extra=s.crossings.filter(k=>k.vertical===(seg.nx!==0)).flatMap(k=>{const c=seg.nx?k.z:k.x;return low?[c-KERB.dropHalf-KERB.dropTaper,c,c+KERB.dropHalf+KERB.dropTaper]:[c-KERB.dropHalf-KERB.dropTaper,c-KERB.dropHalf,c+KERB.dropHalf,c+KERB.dropHalf+KERB.dropTaper];});
   const {len,knots}=knotsOf(seg,low?14:10,extra);

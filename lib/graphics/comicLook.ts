@@ -75,7 +75,8 @@ export const COMIC_SHADE=[.74,.77,1.32] as const;
 const f=(v:number)=>{const s=String(+v.toFixed(4));return s.includes('.')?s:s+'.';};
 
 /** Facing term (CAM-W1): a face turned this far from the sun (cosine of the true face normal and the sun direction below -x) takes no sun. */
-export const COMIC_FACING_AWAY=.35;
+// At the lower key angle this leaves a 30-degree smoothed trunk facet below the .06 shade cut.
+export const COMIC_FACING_AWAY=.38;
 const DIR_MARK='getDirectionalLightInfo( directionalLight, directLight );';
 const HEMI_LINE='irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );';
 /** three's lights_fragment_begin with the comic band and shade; null when the chunk no longer has the expected markers. */
@@ -88,7 +89,7 @@ export function comicLightsChunk(chunk:string):string|null{
 float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 `;
  // (GLSL comments live out here, not in the shipped string: CAM-W1 paid its facing line's first-load bytes with them.)
- // - cSh: one clean cut at half coverage of the filtered shadow map.
+ // - Keep the half-coverage boundary but soften both sides within the existing filtered shadow footprint.
  // - Ground (groundTint.ts, COMIC_GROUND_BAND; Nov 28 night, the "hard band on a grass hill"): the ground mesh's interpolated normals
  //   cross the band thresholds along its triangle rows, so an fwidth-wide cut drew a straight step across a slope. A fixed soft width
  //   in N.L spreads the terminator over the slope instead (and drops the fwidth: cheaper).
@@ -105,7 +106,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 		{float cNL=saturate(dot(geometryNormal,directLight.direction));
 		 float cSh=dot(directLight.color,vec3(1.))/max(dot(comicSun,vec3(1.)),1e-5);
 		 #ifndef COMIC_PAPER_OLD
-		 cSh=smoothstep(.42,.58,cSh);
+		 cSh=smoothstep(.35,.65,cSh);
 		 #endif
 		 #ifdef COMIC_GROUND_BAND
 		 float cL=cNL*cSh,cW=.05;
@@ -219,7 +220,13 @@ export function comicChunks(table:Chunks):Partial<Chunks>|null{return patched(ta
 function patched(table:Chunks):Partial<Chunks>|null{
  const g2=comicGrade2(),lights=(g2?comicLightsChunk2:comicLightsChunk)(table.lights_fragment_begin);if(!lights)return null;
  if(g2)return {common:'#define COMIC_LOOK\n#define COMIC_GRADE2\n'+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE2+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST2,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
- return {common:'#define COMIC_LOOK\n'+(comicPaperOld()?'#define COMIC_PAPER_OLD\n':'')+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
+ // Ease lit scenery into the existing sky colour before the far clip fade. Short indoor
+ // views, the sky and open water keep their own falloff. No extra pass or depth sample.
+ const fog=table.fog_fragment?.replace('float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',`$&
+ #if defined( COMIC_LIT ) && !defined( COMIC_SKIP ) && !defined( FI_OPEN_WATER )
+ fogFactor+=(1.-fogFactor)*(.18*smoothstep(30.,245.,vFogDepth)*smoothstep(180.,400.,fogFar));
+ #endif`);
+ return {...(fog?{fog_fragment:fog}:{}),common:'#define COMIC_LOOK\n'+(comicPaperOld()?'#define COMIC_PAPER_OLD\n':'')+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
 }
 
 /** Depth softness (owner Nov 27 2026). Tier 1 (every device with the ink pass): from `from` to `to` metres the picture eases toward
@@ -434,7 +441,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
  // the frame's CPU at 4x throttle); a changed source chunk (another patcher) builds it again
  let cacheSrc:string[]|null=null,cacheOut:Partial<Chunks>|null=null;
  function patchedCached(t:Chunks):Partial<Chunks>|null{
-  const src=[t.common,t.lights_fragment_begin,t.opaque_fragment,t.color_fragment,t.lights_physical_pars_fragment];
+  const src=[t.common,t.fog_fragment,t.lights_fragment_begin,t.opaque_fragment,t.color_fragment,t.lights_physical_pars_fragment];
   if(!cacheSrc||src.some((v,i)=>v!==cacheSrc![i])){cacheSrc=src;cacheOut=patched(t);}
   return cacheOut;
  }

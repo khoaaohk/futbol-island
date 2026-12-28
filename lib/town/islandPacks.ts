@@ -68,9 +68,27 @@ function view(buf:ArrayBuffer,t:ElemType,off:number,n:number):ViewArray{
   case 'f16':case 'u16':return new Uint16Array(buf,off,n);case 'i16':return new Int16Array(buf,off,n);case 'u8':return new Uint8Array(buf,off,n);case 'i8':return new Int8Array(buf,off,n);}
  throw new PrebuiltUnavailable('integrity','type '+t);
 }
-/** Undoes the bake's index filter in place: byte-planar -> interleaved, then a running sum (mod 2^bits). One section-sized temp. */
+// The scratch views overlap. Borrow them only while decoding ONE synchronous section,
+// never a returned attribute, remap, or anything kept across a yield. The compact normal
+// needs two distinct lanes. 448 KiB covers the island's largest stream. Larger sections
+// use one-off storage. Share the area pool's idle release, including on the worker.
+const LANE=56*1024;
+function makeScratch(){
+ const f=new Float64Array(LANE),b=f.buffer;
+ return {f,second:f.subarray(LANE/2),x:new Int32Array(b,0,LANE),y:new Int32Array(b,LANE*4),bytes:new Uint8Array(b)};
+}
+let scratch:ReturnType<typeof makeScratch>|undefined;
+function borrow(){
+ if(!scratch){scratch=makeScratch();if(!poolTimer)armPoolRelease();}
+ return scratch;
+}
+export function intLane(n:number,second=false){
+ return n>LANE?new Int32Array(n):second?borrow().y:borrow().x;
+}
+/** Undoes the bake's index filter in place: byte-planar -> interleaved, then a running sum (mod 2^bits). */
 function unfilterIndex(u8:Uint8Array,off:number,n:number,k:number,out:Uint16Array|Uint32Array){
- const tmp=u8.slice(off,off+n*k);let p=0;
+ const length=n*k,tmp=length>LANE*8?u8.slice(off,off+length):borrow().bytes;
+ if(length<=LANE*8)tmp.set(u8.subarray(off,off+length));let p=0;
  if(k===2){for(let i=0;i<n;i++){p=(p+(tmp[i]|(tmp[n+i]<<8)))&0xffff;out[i]=p;}}
  else{for(let i=0;i<n;i++){p=(p+((tmp[i]|(tmp[n+i]<<8)|(tmp[2*n+i]<<16))+tmp[3*n+i]*16777216))>>>0;out[i]=p;}}
 }
@@ -93,10 +111,10 @@ export function readStream(st:Streams,signed:boolean,out:Float64Array|Int32Array
 }
 /** Pure: one 'q1' attribute section -> a new Float32Array (`l` floats). Throws PrebuiltUnavailable('integrity') on bad sections. */
 export function decodeQ1Attr(u8:Uint8Array,start:number,a:{s:number;o:number;l:number;q:AttrCodec},id='?'):Float32Array{
- const q=a.q,s=a.s,n=a.l/s,out=new Float32Array(a.l),tmp=new Float64Array(n);
+ const q=a.q,s=a.s,n=a.l/s,out=new Float32Array(a.l),tmp=n>LANE?new Float64Array(n):borrow().f;
  if(q.k==='g'){const st=streams(u8,start+a.o,s,n,q.x,id),sc=2**-q.e;
   for(let c=0;c<s;c++){readStream(st,true,tmp,id);const b=q.b[c];for(let i=0;i<n;i++)out[i*s+c]=(b+tmp[i])*sc;}}
- else if(q.k==='o'){if(s!==3)throw new PrebuiltUnavailable('integrity',id+' oct');const st=streams(u8,start+a.o,2,n,q.x,id),t2=new Float64Array(n);readStream(st,true,tmp,id);readStream(st,true,t2,id);
+ else if(q.k==='o'){if(s!==3)throw new PrebuiltUnavailable('integrity',id+' oct');const st=streams(u8,start+a.o,2,n,q.x,id),t2=n>LANE/2?new Float64Array(n):borrow().second;readStream(st,true,tmp,id);readStream(st,true,t2,id);
   const m=(1<<(q.bits-1))-1;
   for(let i=0;i<n;i++){let x=tmp[i]/m,y=t2[i]/m;const z=1-Math.abs(x)-Math.abs(y);
    if(z<0){const tx=(1-Math.abs(y))*(x>=0?1:-1),ty=(1-Math.abs(x))*(y>=0?1:-1);x=tx;y=ty;}
@@ -349,7 +367,9 @@ export const areaPoolStats={taken:0,made:0,given:0};
 function poolTake(raw:number):ArrayBuffer{areaPoolStats.taken++;let best=-1;for(let i=0;i<pool.length;i++)if(pool[i].byteLength>=raw&&(best<0||pool[i].byteLength<pool[best].byteLength))best=i;
  if(best>=0)return pool.splice(best,1)[0];areaPoolStats.made++;return new ArrayBuffer(Math.ceil(raw/POOL_STEP)*POOL_STEP);}
 function poolGive(b:ArrayBuffer){areaPoolStats.given++;pool.push(b);if(pool.length>POOL_MAX){pool.sort((x,y)=>x.byteLength-y.byteLength);pool.shift();}
- clearTimeout(poolTimer);poolTimer=setTimeout(()=>{pool.length=0;},POOL_IDLE_MS);(poolTimer as unknown as {unref?:()=>void}).unref?.();/* node (tests) */}
+ armPoolRelease();}
+function armPoolRelease(){
+ clearTimeout(poolTimer);poolTimer=setTimeout(()=>{pool.length=0;scratch=poolTimer=undefined;},POOL_IDLE_MS);(poolTimer as unknown as {unref?:()=>void}).unref?.();/* node (tests) */}
 
 /** prebuilt-4 (Dec 1 2026): the FNV hash of every compressed pack (~21 MB, ~0.4 s throttled) is skipped by default: the file names are
  *  content-hashed inside a bakeId folder, the length is still checked and gunzip's CRC-32 catches a corrupt body (-> 'integrity', the

@@ -71,6 +71,19 @@ assert.ok(D.DRAWN.lawn+D.lawnRise(110,-67)<D.DRAWN.path,'the lawn stays under a 
  assert.equal(down,0,'no kerb triangle faces down');assert.ok(tris>3000&&tris<14000,'kerb triangles '+tris);
  assert.ok(D.asphaltBand(120.3,-110)&&!D.asphaltBand(120.6,-110)&&!D.asphaltBand(119.9,-110));
  const low=new D.Sink();D.kerbStrips(low,true);assert.ok(low.triangles<sink.triangles*.75,'the lowest tier uses a simpler kerb');
+ // Both tiers retain the classic kerb shape when the comic palette is selected.
+ for(const [classic,lowTier] of [[sink,false],[low,true]]){
+  const comic=new D.Sink();D.kerbStrips(comic,lowTier,true);
+  assert.equal(comic.cells.size,classic.cells.size);
+  let cooler=0;
+  for(const [key,a] of classic.cells){
+   const b=comic.cells.get(key);
+   assert.deepEqual(b.positions,a.positions);assert.deepEqual(b.indices,a.indices);
+   assert.equal(b.colors.length,a.colors.length);
+   for(let i=0;i<a.colors.length;i+=3)if(b.colors[i]<a.colors[i]&&b.colors[i+2]>a.colors[i+2])cooler++;
+  }
+  assert(cooler>100,'cooler kerb highlights across the town');
+ }
  console.log('  kerb triangles',sink.triangles,'(lowest tier',low.triangles+'), verge',lawn.patch.triangles,'(lowest tier',D.depthLawn(null,true).patch.triangles+'), kerb segments',S.asphalt.segs.length,'holes',lawn.holes.length,'blocks',lawn.blocks.length,'dead ends',S.ends.length,'zebras',crossings.length);}
 // Reviewer pass: a paving sheet laid across a carriageway is a crossing (dropped kerbs); one beside a zebra or along a street is not.
 {const sc=D.sheetCrossings(INPUT.roads,[{x:95,z:-17,w:4,d:10},{x:8,z:-41,w:8,d:3},{x:60,z:-35,w:24,d:4},{x:112,z:-104,w:10,d:3}],crossings);

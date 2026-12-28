@@ -39,7 +39,7 @@ const SUN=[.6687,-.5851,-.4597] as const;
 
 // ---- the colours (found by trying: the paint that shows the wanted colour on a sunny wall by day, scripts/dev/beauty/lab.ts fit(); the gold light and the film curve lie between the two) ------
 export const TONES:Partial<Record<string,string>>={
- white:'#fcfaf6',cream:'#fcf8dc',linen:'#f2dfdf',sand:'#e8cdbd',butter:'#fffad2',clay:'#d4a6a4',blush:'#e1b6bc',mist:'#bcdaee',sage:'#b5e6d8',stone:'#cdd5e1'};
+ white:'#fcfaf6',cream:'#fcf8dc',linen:'#f2dfdf',sand:'#e8cdbd',butter:'#ffefcd',clay:'#d4a6a4',blush:'#efaba3',mist:'#bcdaee',sage:'#b7dcd8',stone:'#c5d6e6'};
 
 /** The hand-over (walls.ts, walls.web.ts): m = this file or nothing (`?lag_walls=0`); g = the ground's noise tile and its on / off uniform, put there by groundTint.ts. */
 export type Walls={m:typeof import('./wallArt')|null;g?:readonly [()=>{value:T.Texture|null},{value:number}]};
@@ -50,7 +50,7 @@ const f3=(n:number)=>n.toFixed(4),v3=(a:readonly number[])=>`vec3(${a.map(f3).jo
 export const LOOK={
  patchA:[1.05,1.025,.985],patchB:[.945,.955,.985],stroke:.2,/** pictures of the noise tile a metre (across, up) */tile:[.17,.62],
  foot:[.72,.63,.60],footFall:.42,
- ledge:[.60,.58,.72],ledgeSun:.12,
+ ledge:[.52,.51,.67],ledgeSun:.12,
  low:[1.07,1,.93],high:[.97,1,1.05],
  sunDay:[1,1.14,1.7]/* red stays */,shadeDay:[1.17,1.36,1.95]/* a cream wall's shade came out brown beige (178,144,124) */,/* what looks up (awnings, treads, sills) already has the sky's blue in its shade: this much less of it, or white cloth is lavender */shadeUp:.34,
  /** The sea writes its colours straight to the screen; the land goes through the film curve (AgX), which greys what is bright. So a wall gets back, after the curve, some light where the sun is on it and some colour: [in the shade, in the sun]. */
@@ -60,10 +60,10 @@ export const LOOK={
   /** leaves a metre (across, down), their tilt, tip to root, one leaf to the next; how much of the crown's one colour the corners take */size:[3.4,3.0],tilt:1.15,root:.36,vary:.30,even:.6},
  /** the dark of the room behind the glass, as a share of the sky in it */room:.17,
  day:{sky:[.10,.36,.66],edge:[.62,.84,.92]},
- dusk:{sky:[.22,.20,.46],edge:[1,.52,.30]},
+ dusk:{sky:[.22,.20,.46],edge:[1,.47,.22],bounce:[.18,.09,-.025],rim:[.09,.035,-.06]},
  night:{sky:[.03,.045,.15],edge:[.10,.13,.32]},
 } as const;
-const hour=(k:'sky'|'edge')=>`mix(mix(${v3(LOOK.dusk[k])},${v3(LOOK.day[k])},hDay),${v3(LOOK.night[k])},hNight)`;
+const hour=(k:'sky'|'edge')=>`(${v3(LOOK.dusk[k])}+hDay*${v3(less(LOOK.day[k],LOOK.dusk[k]))}+hNight*${v3(less(LOOK.night[k],LOOK.dusk[k]))})`;
 const CROWN=()=>/* glsl */`
 float wLeaf=1.;
 if(vWall.y>450.&&uWallGrain>0.){
@@ -80,6 +80,11 @@ if(vWall.y>450.&&uWallGrain>0.){
  }
 }
 `;
+/** Sunset warms the ground fill lowest on the wall, and only the direct light on stone trim. The sun's blue
+ * separates midday from sunset. Only moonlight has more blue than red. P.y + t stays at the window head,
+ * so panes vary between floors without a stripe where the two halves meet. The reflected ray is already
+ * unit length. Its projection toward the setting sun (-288, 198 in XZ) picks up more of the warm horizon.
+ * Both Standard and the phone's Lambert paint carry indirectDiffuse. Leave lamp emission to the night patch. */
 const FRAG=()=>/* glsl */`
 vec2 wPop=vec2(1.);
 #if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
@@ -95,28 +100,31 @@ if(vWall.y>150.){
  reflectedLight.indirectDiffuse*=lf;
  wPop=mix(vec2(${f3(LOOK.leaf.pop[0])},${f3(LOOK.leaf.rich[0])}),vec2(${f3(LOOK.leaf.pop[1])},${f3(LOOK.leaf.rich[1])}),comicLit);
 }else if(vWall.y>-5.){
- float hNight=smoothstep(.9,1.4,comicSun.b/max(comicSun.r,1e-4)),hDay=smoothstep(.8,1.15,comicSun.b)*(1.-hNight);
- if(vWall.y<85.){reflectedLight.directDiffuse.gb*=1.+hDay*vec2(${f3(LOOK.sunDay[1]-1)},${f3(LOOK.sunDay[2]-1)});reflectedLight.indirectDiffuse*=1.+hDay*${v3(less(LOOK.shadeDay))};}
- if(vWall.y>55.&&vWall.y<85.){wPop=mix(vec2(${f3(LOOK.pop[0])},${f3(LOOK.rich[0])}),vec2(${f3(LOOK.pop[1])},${f3(LOOK.rich[1])}),comicLit);reflectedLight.indirectDiffuse.b*=1.-${f3(LOOK.shadeUp)}*hDay*max(dot(geometryNormal,viewMatrix[1].xyz),0.);}
+ float hNight=saturate(3.*(comicSun.b-comicSun.r)),hDay=saturate((comicSun.b-.8)*2.86)*(1.-hNight),dusk=1.-hDay-hNight,lit=comicLit;
+ bool matte=vWall.y<85.;
+ if(matte){reflectedLight.directDiffuse.gb*=1.+hDay*vec2(${f3(LOOK.sunDay[1]-1)},${f3(LOOK.sunDay[2]-1)});reflectedLight.indirectDiffuse*=1.+hDay*${v3(less(LOOK.shadeDay))};}
+ if(matte&&vWall.y>55.){reflectedLight.directDiffuse*=1.+dusk*${v3(LOOK.dusk.rim)};reflectedLight.indirectDiffuse.b*=1.-${f3(LOOK.shadeUp)}*hDay*max(dot(geometryNormal,viewMatrix[1].xyz),0.);}
  else if(vWall.y<85.){
   float e=vWall.x,h=vWall.y,sn=1.;vec2 w=vec2(.5);vec3 P=(cameraPosition-vViewPosition*mat3(viewMatrix));
   if(uWallGrain>0.&&vViewPosition.z<70.)w=mix(texture2D(uWallTile,vec2(P.x-P.z,P.y)*vec2(${f3(LOOK.tile[0])},${f3(LOOK.tile[1])})).ra,w,clamp(vViewPosition.z*.04-1.8,0.,1.));
-  if(e<-500.){float far=clamp(vViewPosition.z*.0625-2.125,0.,1.);if(e<${f3(-NEAR_SOFT+500)})e=mix(e+${f3(NEAR_SOFT)},9.,far);else{sn=e<${f3(-NEAR_SUN+500)}?far:0.;e+=e<${f3(-NEAR_SUN+500)}?${f3(NEAR_SUN)}:${f3(NO_SUN)};}}
+  if(e<-500.){float far=clamp(vViewPosition.z*.0625-2.125,0.,1.);if(e<${f3(-NEAR_SOFT+500)})e=mix(e+${f3(NEAR_SOFT)},9.,far);else{bool fade=e<${f3(-NEAR_SUN+500)};sn=fade?far:0.;e+=fade?${f3(NEAR_SUN)}:${f3(NO_SUN)};}}
   sn*=clamp((e+w.x*.3-1.15)/(fwidth(e)*1.4+.04)+.5,0.,1.);
   float ao=max(1.-e*.25,0.),ft=max(1.-(h+w.x*.5)*${f3(LOOK.footFall)},0.);ao*=ao;
-  vec3 wt=mix(${v3(LOOK.patchA)},${v3(LOOK.patchB)},clamp(w.y*6.-2.5,0.,1.))*(${f3(1-LOOK.stroke/2)}+w.x*${f3(LOOK.stroke)})*(1.+ft*ft*${v3(less(LOOK.foot))});
+  vec3 wt=(${v3(LOOK.patchA)}+${v3(less(LOOK.patchB,LOOK.patchA))}*saturate(w.y*6.-2.5))*(${f3(1-LOOK.stroke/2)}+w.x*${f3(LOOK.stroke)})*(1.+ft*ft*${v3(less(LOOK.foot))});
   reflectedLight.directDiffuse*=wt*(sn*(1.-${f3(LOOK.ledgeSun)}*ao));
-  reflectedLight.indirectDiffuse*=wt*(1.+ao*${v3(less(LOOK.ledge))})*(${v3(LOOK.low)}+min(h*.17,1.)*${v3(less(LOOK.high,LOOK.low))});
-  wPop=mix(vec2(${f3(LOOK.pop[0])},${f3(LOOK.rich[0])}),vec2(${f3(LOOK.pop[1])},${f3(LOOK.rich[1])}),comicLit*sn);
+  reflectedLight.indirectDiffuse*=wt*(1.+ao*${v3(less(LOOK.ledge))})*(${v3(LOOK.high)}+max(1.-h*.17,0.)*(${v3(less(LOOK.low,LOOK.high))}+dusk*${v3(LOOK.dusk.bounce)}));
+  lit*=sn;
  }else{
-  float t=vWall.y-${f3(GLASS_UV-WALL_UV)};vec3 P=(cameraPosition-vViewPosition*mat3(viewMatrix));vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix),gE=${hour('edge')};
-  vec3 gS=${hour('sky')},g=mix(mix(gE,gS,clamp(rv.y*1.6+.45,0.,1.)),gS*${f3(LOOK.room)},smoothstep(.1,1.,t*.62-rv.y*.7));
-  float b=fract((P.x-P.z)*.23+P.y*.17+(rv.x+rv.z)*.4);
-  g+=gE*(.30*clamp((.065-abs(b-.065))*83.,0.,1.)+.18*clamp((.0225-abs(b-.1925))*83.,0.,1.));
-  g*=1.-.55*smoothstep(.11,.08,t);
-  totalEmissiveRadiance+=g*(1.-.88*saturate(dot(totalEmissiveRadiance,vec3(.7))));
+  float t=vWall.y-${f3(GLASS_UV-WALL_UV)};vec3 P=cameraPosition-vViewPosition*mat3(viewMatrix),rv=reflect(-geometryViewDir,geometryNormal)*mat3(viewMatrix);
+  float x=P.x-P.z,pane=abs(fract(x*.08+(P.y+t)*.21)-.5),sheen=pane*.7+max(rv.z*.19-rv.x*.28,0.);
+  vec3 gE=${hour('edge')}*(.62+sheen),gS=${hour('sky')},g=mix(mix(gE,gS,saturate(rv.y*1.6+.8-sheen)),gS*${f3(LOOK.room)},smoothstep(.1,1.,t*.62-rv.y*.7));
+  float b=x*.23+P.y*.17+(rv.x+rv.z)*.4;
+  g+=gE*((.08+pane*.64)*saturate((.092-abs(fract(b)-.108))/(.028+fwidth(b))));
+  g*=.45+.55*saturate(t*7.-.315);
   reflectedLight.directDiffuse*=.2;reflectedLight.indirectDiffuse*=.3;wPop=vec2(1.08,1.2);
+  reflectedLight.indirectDiffuse+=g*(1.-.88*saturate(dot(totalEmissiveRadiance,vec3(.7))));
  }
+ if(matte)wPop=mix(vec2(${f3(LOOK.pop[0])},${f3(LOOK.rich[0])}),vec2(${f3(LOOK.pop[1])},${f3(LOOK.rich[1])}),lit);
 }
 #endif
 `;

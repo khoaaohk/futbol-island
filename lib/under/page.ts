@@ -141,7 +141,10 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
  const asked=q.get('time') as Hour|null,hourNow=():Hour=>asked&&HOURS.includes(asked)?asked:readTimeOfDay(),onTime=(e:Event)=>{const h=(e as CustomEvent<unknown>).detail as Hour;if(HOURS.includes(h))w?.setHour(h);};addEventListener(SET_TIME_EVENT,onTime);
  const tier=q.has('tier')?Math.max(0,Math.min(2,Number(q.get('tier'))||0)) as Tier:undefined;
  const kept0=isle?[...new Set([...kept.balls,...isle.had])]:kept.balls;if(isle)found=BALL_IDS.filter(i=>kept0.includes(i)).length;
- const born=createUnderWorld(canvas,{base:o.base,first:o.first,tier:tier??isle?.tier,onEvent:heard,reduced:calm,hour:isle?.hour??hourNow(),had:kept0,isle:isle?.on}).then(async world=>{if(gone){world.dispose();return null;}w=world;(window as unknown as {__under?:UnderWorld}).__under=world;
+ // Keep the inspection handle during a short trip ashore. When isle.ts drops the room,
+ // release its scene and streaming data even if the player never visits the sea again.
+ const debug=window as Window & {__under?:UnderWorld};
+ const born=createUnderWorld(canvas,{base:o.base,first:o.first,tier:tier??isle?.tier,onEvent:heard,reduced:calm,hour:isle?.hour??hourNow(),had:kept0,isle:isle?.on}).then(async world=>{if(gone){world.dispose();return null;}w=world;debug.__under=world;
   if(!isle){world.still();firstAt=performance.now()-t0;root.setAttribute('data-on','');}
   // The still picture stands while the rest is built; then "Dive in" comes up and nothing has to be made while you swim.
   const more=isle?null:world.rest();await world.addDiver().catch(e=>console.warn(e));if(gone)return null;await world.warm();if(gone)return null;sound.prepare();readyAt=performance.now()-t0;root.setAttribute('data-ready','');if(!isle)world.start();
@@ -149,9 +152,22 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
    if(hud){const x=world.stats;hud.textContent=`${x.fps.toFixed(0)} pictures a second, slowest ${x.worst.toFixed(0)} ms\n${x.ms.toFixed(1)} ms of script, quality ${x.tier}\n${x.draws} draws, ${(x.triangles/1000).toFixed(0)}k triangles\nfirst picture ${firstAt.toFixed(0)} ms, ready ${readyAt.toFixed(0)} ms, tap to under ${swimAt.toFixed(0)} ms`;}};pulse=on=>{clearInterval(tick);if(on){beat();tick=window.setInterval(beat,150);}};if(!isle)pulse(true);
   if(q.get('hud')==='1'){hud=document.createElement('div');hud.className='ud-hud';root.append(hud);}
   // the map: a piece at a time, between two pictures
-  await more;/* land and far water first */void seaFile((o.base??'/under/')+'sea.bin').then(async b=>{for(const f of map.base(b)){if(gone)return;await world.bite(()=>{if(!gone)f();},'chart');}await world.bite(()=>map.shores(b),'chart');}).catch(e=>console.warn(e));const paint=(p:Piece)=>void world.bite(()=>{if(!gone&&world.pieces.has(p.i+'_'+p.j))map.piece(p);},'map');for(const p of world.pieces.values())paint(p);world.watch((p,key)=>{if(p)paint(p);else map.drop(key);});return world;
+  await more;if(gone)return null;
+  /* land and far water first */void seaFile((o.base??'/under/')+'sea.bin').then(async b=>{
+   if(gone)return; // map.base allocates both canvases before returning its first job.
+   for(const f of map.base(b)){await world.bite(()=>{if(!gone)f();},'chart');if(gone)return;}
+   await world.bite(()=>{if(!gone)map.shores(b);},'chart');
+  }).catch(e=>console.warn(e));
+  const paint=(p:Piece)=>void world.bite(()=>{if(!gone&&world.pieces.has(p.i+'_'+p.j))map.piece(p);},'map');for(const p of world.pieces.values())paint(p);world.watch((p,key)=>{if(p)paint(p);else map.drop(key);});return world;
  }).catch(e=>{console.error(e);if(!gone&&!w){const p=document.createElement('p');p.className='ud-sorry';p.textContent='The sea could not open in this browser.';if(!isle)root.append(p);}return null;});
  return{world:born,wake(){sound.wake();},wet(k){sound.wet(k);},enter(held){if(!w)return;mum=false;doveAt=calmAt=performance.now();root.setAttribute('data-dive','');log?.start();if(held){for(const k of held.keys)keys.add(k);read();const f=held.finger;if(f)hud_.adopt(f.id,f.x,f.y,f.nowX,f.nowY);}(document.activeElement as HTMLElement|null)?.blur?.();sound.wake();pulse(true);if(!taught)window.setTimeout(()=>{if(!gone&&!taught&&root.hasAttribute('data-dive'))speak('',HOW,3400,true);},1200);},
   hush(){mum=true;clearTimeout(sayTimer);line_.length=0;upTo=0;later='';say.removeAttribute('data-on');place.removeAttribute('data-on');},
   leave(){line_.length=0;upTo=0;const thumb=hud_.thumb();root.removeAttribute('data-dive');log?.stop();place.removeAttribute('data-on');say.removeAttribute('data-on');airLow=false;later='';way.removeAttribute('data-on');keys.clear();hud_.drop();if(chart.on)chart.close();door.leave();pulse(false);sound.drive(0);window.setTimeout(()=>{if(!gone&&!root.hasAttribute('data-dive'))sound.rest();},900);if(w){w.input.x=w.input.y=0;w.input.hold=false;w.input.rise=0;}store();return thumb;},
-  say:(a,b,ms)=>speak(a,b,ms??3000),dispose(){log?.stop(false);gone=true;clearInterval(tick);clearTimeout(sayTimer);clearTimeout(placeTimer);removeEventListener('keydown',key);removeEventListener('keyup',key);removeEventListener('blur',blur);removeEventListener(SET_TIME_EVENT,onTime);hud_.dispose();chart.dispose();door.dispose();w?.dispose();sound.dispose();root.replaceChildren();}};}
+  say:(a,b,ms)=>speak(a,b,ms??3000),dispose(){log?.stop(false);
+   if(gone)return;gone=true;
+   if(w&&debug.__under===w)delete debug.__under;
+   clearInterval(tick);clearTimeout(sayTimer);clearTimeout(placeTimer);
+   removeEventListener('keydown',key);removeEventListener('keyup',key);removeEventListener('blur',blur);removeEventListener(SET_TIME_EVENT,onTime);
+   root.removeEventListener('contextmenu',no);root.removeEventListener('touchmove',no);
+   hud_.dispose();chart.dispose();door.dispose();w?.dispose();sound.dispose();root.replaceChildren();
+  }};}

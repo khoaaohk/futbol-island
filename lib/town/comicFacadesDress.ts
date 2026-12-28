@@ -40,64 +40,64 @@ export const BAKERY_ROW:readonly FacadeDef[]=[
  B('RUA DO SOL','STUDS & LACES','BOOT MENDERS · OPEN TILL THE FINAL WHISTLE','sand','olive','slate','boots','bay','U',{awn:'box',stripes:6,hangAt:-1,riser:'plank',parapet:'rail',lane:LANE,
   rows:[{h:3.5,win:[]},{h:2.5,win:['bay','sash+balc','bay']},{h:2.5,win:['shut','french+balc','shut'],ww:.9},{h:2.1,win:['sash','sash','sash','sash'],ww:.85,wh:1.05}],
   span:{kind:'laundry',len:6,y:6.6},words:{board:['BOOT CLINIC','New studs fitted','Fresh laces','Clean boots play better']}}),
- B('FISH MARKET','THE OFFSIDE TRAP','FRESH FISH · CAUGHT ALL DAY','stone','slate','slate','fish','shut',{kind:'tower',side:1},{stripes:10,riser:'tile',parapet:'stepped',lane:LANE,shopSides:['right'],side:{right:'mural'},
+ B('FISH MARKET','THE OFFSIDE TRAP','FRESH FISH · CAUGHT ALL DAY','stone','slate','slate','fish','shut',{kind:'tower',side:1},{front:'garden',stripes:10,riser:'tile',parapet:'stepped',lane:LANE,shopSides:['right'],side:{right:'mural'},
   rows:[{h:3.6,win:[]},{h:2.9,win:['shut','sash+balc','shut','sash'],ww:.9},{h:2.9,win:['arch','arch','arch','arch'],ww:1,wh:1.35}],
   words:{mural:['STAY ONSIDE!','level with the last defender'],board:['CATCH OF THE DAY','Sardines','Sea bream','Never caught offside']}}),
 ];
 /** Palm Street: the west side of the futsal block, a road on both sides. Family: seaside whites and one soft blue; accents navy, slate, teal. */
 export const PALM_STREET:readonly FacadeDef[]=[
- B('CAFÉ MARÉ','THE FIRST TOUCH','COFFEE THAT NEVER BOUNCES AWAY','white','navy','tile','cafe','arch',{kind:'attic',roof:'mansard'},{awn:'scallop',shopSides:['right','left'],words:{board:['FIRST TOUCH','Flat white','Short pass espresso','Iced one-two']}}),
- B('PALM HOUSE','THE BACK FOUR','ROOMS 1 TO 4 · A TIDY LINE','cream','slate','slate','none','french',{kind:'L',side:-1},{parapet:'rail',shopSides:['right','left']}),
+ B('CAFÉ MARÉ','THE FIRST TOUCH','COFFEE THAT NEVER BOUNCES AWAY','white','navy','tile','cafe','arch',{kind:'attic',roof:'mansard'},{front:'garden',awn:'scallop',shopSides:['right','left'],words:{board:['FIRST TOUCH','Flat white','Short pass espresso','Iced one-two']}}),
+ B('PALM HOUSE','THE BACK FOUR','ROOMS 1 TO 4 · A TIDY LINE','cream','slate','slate','none','french',{kind:'L',side:-1},{front:'stand',parapet:'rail',shopSides:['right','left']}),
  B('SURF & SOLE','SOLE CONTROL','BEACH BOOTS · SANDALS · STOP IT DEAD','mist','teal','tile','boots','sash',{kind:'terrace',side:1},{awn:'box',stripes:6,riser:'plank',hangAt:-1,shopSides:['right','left'],words:{board:['SOLE CONTROL','Sand studs','Flip-flops','Roll it, stop it']}}),
- B('COAST ROOMS','THE EXTRA TIME INN','ROOMS · LATE CHECK-OUT','linen','navy','slate','none','shut','twin',{shopSides:['right','left']}),
+ B('COAST ROOMS','THE EXTRA TIME INN','ROOMS · LATE CHECK-OUT','linen','navy','slate','none','shut','twin',{front:'porch',shopSides:['right','left']}),
  B('PROMENADE CAFÉ','THE NUTMEG','ICES · THROUGH THE GAP IN SECONDS','white','teal','tile','cafe','bay',{kind:'tower',side:-1},{awn:'box',stripes:1,parapet:'arched',shopSides:['right','left'],words:{board:['THE NUTMEG','Two scoops','Lemon ice','Through the legs!']}}),
 ];
-/** Stadium Road: the west road to the stadium (a road on the east side). Family: sand, pale terracotta, linen, stone; accents (Nov 30: three, one earth family) olive, brick, mustard. */
+/** Stadium Road: the west road to the stadium (a road on the east side). Family: sand, coral, linen, stone; accents (Nov 30: three, one earth family) olive, brick, mustard. */
 export const STADIUM_ROAD:readonly FacadeDef[]=[
  B('WEST END BOOKS','THE FAR POST','BOOKS · PROGRAMMES · MAPS','linen','olive','slate','books','sash',{kind:'step',roof:'hip'},{shopSides:['right'],words:{board:['THE FAR POST','Match programmes','Old maps','Read the game']}}),
- B('CASA DO SOL','NUMBER TEN','FLATS 1 TO 10 · THE PLAYMAKER\'S HOUSE','clay','brick','tile','none','french','court',{shopSides:['right']}),
+ B('CASA DO SOL','NUMBER TEN','FLATS 1 TO 10 · THE PLAYMAKER\'S HOUSE','blush','brick','tile','none','french','court',{front:'stand',shopSides:['right']}),
  B('MAKERS HOUSE','NEEDLE & NUMBER','SHIRT PRINTERS · NAMES AND NUMBERS','sand','olive','tile','kit','shut','lean',{awn:'box',stripes:1,parapet:'pediment',shopSides:['right'],words:{board:['NAMES & NUMBERS','1 keeper','9 striker','10 playmaker']}}),
- B('THE GROCER','THE ORANGE SLICE','HALF-TIME FRUIT · FRESH VEG','stone','mustard','tile','grocer','shut',{kind:'gable',axis:'z'},{awn:'scallop',riser:'plank',shopSides:['right'],words:{board:['HALF-TIME','Orange slices','Bananas','Water, lots']}}),
- B('MARÉ WORKSHOP','THE BALL PUMP','REPAIRS · PUMPS · PATCHES','clay','brick','zinc','boots','sash','flat',{awn:'none',riser:'plank',hang:'ball',parapet:'stepped',shopSides:['right'],words:{board:['THE BALL PUMP','Pumped while you wait','Patches','Right pressure, true bounce']}}),
- B('COAST APARTMENTS','THE DUGOUT','APARTMENTS · SUBS WELCOME','linen','olive','tile','none','bay','U',{parapet:'rail',shopSides:['right']}),
+ B('THE GROCER','THE ORANGE SLICE','HALF-TIME FRUIT · FRESH VEG','stone','mustard','tile','grocer','shut',{kind:'gable',axis:'z'},{front:'garden',awn:'scallop',riser:'plank',shopSides:['right'],words:{board:['HALF-TIME','Orange slices','Bananas','Water, lots']}}),
+ B('MARÉ WORKSHOP','THE BALL PUMP','REPAIRS · PUMPS · PATCHES','blush','brick','zinc','boots','sash','flat',{awn:'none',riser:'plank',hang:'ball',parapet:'stepped',shopSides:['right'],words:{board:['THE BALL PUMP','Pumped while you wait','Patches','Right pressure, true bounce']}}),
+ B('COAST APARTMENTS','THE DUGOUT','APARTMENTS · SUBS WELCOME','linen','olive','tile','none','bay','U',{front:'porch',parapet:'rail',shopSides:['right']}),
 ];
-/** Old Town Lane: the tall stucco row north of the futsal block (a road on both sides). Family: pale terracotta, blush, sand, cream; accents (Nov 30: three) plum, rose, mustard (the corner flag's yellow). */
+/** Old Town Lane: the tall stucco row north of the futsal block (a road on both sides). Family: pale terracotta, blush, butter, cream; accents (Nov 30: three) plum, rose, mustard (the corner flag's yellow). */
 export const OLD_TOWN_LANE:readonly FacadeDef[]=[
  B('RUA 90','THE NINETIETH MINUTE','CLOCKS & WATCHES · PLAY TO THE WHISTLE','clay','plum','slate','none','arch',{kind:'tower',side:1},{shopSides:['right','left']}),
- B('CASA ROSA','CASA ROSA','FLATS · QUIET AFTER FULL TIME','blush','rose','tile','none','french',{kind:'attic',roof:'hip'},{parapet:'rail',shopSides:['right','left']}),
- B('THE CORNER','THE CORNER FLAG','CAFÉ · SWUNG IN FRESH DAILY','sand','mustard','tile','cafe','shut',{kind:'terrace',side:-1},{awn:'scallop',shopSides:['right','left'],words:{board:['CORNER FLAG','Near-post toastie','Far-post cake','Short one: espresso']}}),
- B('PARK CAFÉ','THE HALF VOLLEY','PARK CAFÉ · SERVED BEFORE IT DROPS','cream','rose','tile','cafe','arch','gable',{arcade:true,awn:'none',shopSides:['right','left'],words:{board:['HALF VOLLEY','Soup of the day','Toast','Hit it early']}}),
+ B('CASA ROSA','CASA ROSA','FLATS · QUIET AFTER FULL TIME','blush','rose','tile','none','french',{kind:'attic',roof:'hip'},{front:'stand',parapet:'rail',shopSides:['right','left']}),
+ B('THE CORNER','THE CORNER FLAG','CAFÉ · SWUNG IN FRESH DAILY','butter','mustard','tile','cafe','shut',{kind:'terrace',side:-1},{front:'garden',awn:'scallop',shopSides:['right','left'],words:{board:['CORNER FLAG','Near-post toastie','Far-post cake','Short one: espresso']}}),
+ B('PARK CAFÉ','THE HALF VOLLEY','PARK CAFÉ · SERVED BEFORE IT DROPS','cream','rose','tile','cafe','arch','gable',{front:'garden',arcade:true,awn:'none',shopSides:['right','left'],words:{board:['HALF VOLLEY','Soup of the day','Toast','Hit it early']}}),
 ];
-/** Market Street: the three big fronts on the park road. Family: stone, sand, cream; accents teal, brick, navy. */
+/** Market Street: the three big fronts on the park road. Family: stone, butter, cream; accents teal, brick, navy. */
 export const MARKET_STREET:readonly FacadeDef[]=[
  B('PARK VISITOR CENTRE','PARK VISITOR CENTRE','MAPS · TRAILS · FIND SPACE','stone','teal','slate','none','sash',{kind:'step',roof:'mansard'},{parapet:'pediment',shopSides:['left']}),
- B('MERCADO','THE MIDFIELD MARKET','EVERYTHING GOES THROUGH HERE','sand','brick','tile','grocer','arch','court',{arcade:true,awn:'none',riser:'plank',words:{board:['MIDFIELD MARKET','Fruit','Bread','Win it, give it']}}),
+ B('MERCADO','THE MIDFIELD MARKET','EVERYTHING GOES THROUGH HERE','butter','brick','tile','grocer','arch','court',{front:'garden',arcade:true,awn:'none',riser:'plank',words:{board:['MIDFIELD MARKET','Fruit','Bread','Win it, give it']}}),
  B('RUA NOVA','THE CLEAN SHEET','LAUNDRY · KITS WASHED BY KICK-OFF','cream','navy','slate','kit','shut',{kind:'L',side:1},{awn:'box',stripes:1,shopSides:['right'],words:{board:['CLEAN SHEET','Kits washed','Bibs folded','Nothing gets past us']}}),
 ];
 /** Town Square corner and the park pair. Family: sage, cream, linen; accents olive, teal, brick. */
 export const SQUARE_AND_PARK:readonly FacadeDef[]=[
  B('COURTSIDE','THE GIVE & GO','SANDWICHES · PASS IT ON','linen','brick','tile','cafe','sash',{kind:'attic',roof:'mansard'},{awn:'slope',stripes:1,parapet:'arched',shopSides:['left'],words:{board:['GIVE & GO','Cheese toastie','Soup','Pass and move']}}),
- B('PARK LIBRARY','PARK LIBRARY','READ THE GAME','sage','olive','slate','none','arch','gable',{hang:'book',parapet:'pediment'}),
+ B('PARK LIBRARY','PARK LIBRARY','READ THE GAME','sage','olive','slate','none','arch','gable',{front:'garden',hang:'book',parapet:'pediment'}),
  B('COMMUNITY WORKSHOP','THE BOOT ROOM','COMMUNITY WORKSHOP · FIX IT TOGETHER','cream','teal','zinc','boots','sash','lean',{awn:'none',riser:'plank',words:{board:['THE BOOT ROOM','Bring it','Mend it','Share it']}}),
 ];
 /** The beach fronts (North Beach kitchen and surf hut, the pier pair). Family: white, soft blue, cream (the seaside cafe reference: white walls, one blue). */
 export const BEACH_FRONT:readonly FacadeDef[]=[
- B('BEACH KITCHEN','THE BEACH BALL KITCHEN','GRILLED · SERVED ON THE VOLLEY','white','navy','tile','cafe','sash','flat',{awn:'box',stripes:1,parapet:'rail',words:{board:['BEACH KITCHEN','Grilled corn','Fish wrap','Cold water']}}),
- B('SURF & REPAIR','BOARDS & BOOTS','SURF · REPAIR · BAREFOOT FIVES','mist','teal','zinc','boots','sash','lean',{riser:'plank',hangAt:-1,words:{board:['BOARDS & BOOTS','Wax','Laces','Sand in your studs?']}}),
- B('PIER BAKERY','THE CRUSTY CROSSBAR','PIES OFF THE WOODWORK','cream','navy','tile','bakery','sash','gable',{awn:'scallop',words:{board:['OFF THE BAR','Pier pie','Sea-salt roll','Warm buns']}}),
- B('COAST CAFÉ','THE LAST MINUTE','COFFEE · JUST IN TIME','white','teal','slate','cafe','sash',{kind:'attic',roof:'hip'},{awn:'box',stripes:1,hangAt:-1,parapet:'arched',words:{board:['LAST MINUTE','Coffee','Lemonade','Winner: the cake']}}),
+ B('BEACH KITCHEN','THE BEACH BALL KITCHEN','GRILLED · SERVED ON THE VOLLEY','white','navy','tile','cafe','sash','flat',{awn:'box',stripes:5,parapet:'rail',words:{board:['BEACH KITCHEN','Grilled corn','Fish wrap','Cold water']}}),
+ B('SURF & REPAIR','BOARDS & BOOTS','SURF · REPAIR · BAREFOOT FIVES','mist','teal','zinc','boots','sash','lean',{stripes:7,riser:'plank',hangAt:-1,words:{board:['BOARDS & BOOTS','Wax','Laces','Sand in your studs?']}}),
+ B('PIER BAKERY','THE CRUSTY CROSSBAR','PIES OFF THE WOODWORK','cream','navy','tile','bakery','sash','gable',{stripes:9,awn:'scallop',words:{board:['OFF THE BAR','Pier pie','Sea-salt roll','Warm buns']}}),
+ B('COAST CAFÉ','THE LAST MINUTE','COFFEE · JUST IN TIME','white','teal','slate','cafe','sash',{kind:'attic',roof:'hip'},{awn:'box',stripes:3,hangAt:-1,parapet:'arched',words:{board:['LAST MINUTE','Coffee','Lemonade','Winner: the cake']}}),
 ];
 /** Club Grounds: garden homes and the club's own rooms (roads on the inner sides). Family: sage, cream, butter, stone; accents olive, slate, brick. */
 export const CLUB_GROUNDS:readonly FacadeDef[]=[
- B('GARDEN HOUSE','GARDEN HOUSE','HOME OF THE GROUNDS TEAM','cream','olive','tile','none','shut',{kind:'gable',axis:'z'},{shopSides:['right']}),
- B('CLUB COTTAGES','CLUB COTTAGES','NUMBERS 1 TO 4','butter','slate','slate','none','sash','twin',{shopSides:['right']}),
+ B('GARDEN HOUSE','GARDEN HOUSE','HOME OF THE GROUNDS TEAM','cream','olive','tile','none','shut',{kind:'gable',axis:'z'},{front:'porch',shopSides:['right']}),
+ B('CLUB COTTAGES','CLUB COTTAGES','NUMBERS 1 TO 4','butter','slate','slate','none','sash','twin',{front:'porch',shopSides:['right']}),
  B('THE NURSERY','THE SEEDLING SQUAD','PLANTS · GROW YOUR GAME','sage','brick','tile','grocer','sash','lean',{awn:'scallop',riser:'plank',shopSides:['right'],words:{board:['SEEDLINGS','Herbs','Tomatoes','Small today, strong later']}}),
- B('CEDAR HOUSE','CEDAR HOUSE','CLUB FAMILIES','stone','olive','slate','none','french',{kind:'L',side:-1},{parapet:'rail',shopSides:['left']}),
- B('LOCAL LIBRARY','READ OF THE GAME','CLUB LIBRARY · TACTICS SHELF','cream','slate','slate','books','arch','gable',{awn:'none',parapet:'pediment',shopSides:['left'],words:{board:['THIS WEEK','Positions','Formations','Quiet, please']}}),
- B('GREEN TERRACE','GREEN TERRACE','NUMBERS 5 TO 9','butter','olive','tile','none','bay',{kind:'terrace',side:-1},{shopSides:['left']}),
+ B('CEDAR HOUSE','CEDAR HOUSE','CLUB FAMILIES','stone','olive','slate','none','french',{kind:'L',side:-1},{front:'garden',parapet:'rail',shopSides:['left']}),
+ B('LOCAL LIBRARY','READ OF THE GAME','CLUB LIBRARY · TACTICS SHELF','cream','slate','slate','books','arch','gable',{front:'garden',awn:'none',parapet:'pediment',shopSides:['left'],words:{board:['THIS WEEK','Positions','Formations','Quiet, please']}}),
+ B('GREEN TERRACE','GREEN TERRACE','NUMBERS 5 TO 9','butter','olive','tile','none','bay',{kind:'terrace',side:-1},{front:'porch',shopSides:['left']}),
  B('CLUB KITCHEN','THE THIRD HALF','CLUB KITCHEN · AFTER THE WHISTLE','cream','brick','tile','cafe','sash',{kind:'attic',roof:'hip'},{awn:'box',stripes:1,shopSides:['left'],words:{board:['THIRD HALF','Pasta','Fruit','Eat, rest, go again']}}),
- B('JUNIOR CLUB','JUNIOR CLUB','UNDER 7s TO UNDER 12s · EVERYONE PLAYS','stone','slate','zinc','none','sash',{kind:'step',roof:'mansard'},{parapet:'stepped'}),
- B('THE GARDEN CAFÉ','THE GARDEN CAFÉ','POST-MATCH TABLES','sage','brick','tile','cafe','arch','flat',{awn:'scallop',parapet:'rail',words:{board:['POST-MATCH','Tea','Scones','Talk it through']}}),
+ B('JUNIOR CLUB','JUNIOR CLUB','UNDER 7s TO UNDER 12s · EVERYONE PLAYS','stone','slate','zinc','none','sash',{kind:'step',roof:'mansard'},{front:'stand',parapet:'stepped'}),
+ B('THE GARDEN CAFÉ','THE GARDEN CAFÉ','POST-MATCH TABLES','sage','brick','tile','cafe','arch','flat',{front:'garden',awn:'scallop',parapet:'rail',words:{board:['POST-MATCH','Tea','Scones','Talk it through']}}),
 ];
 /** Eleven Park (owner Nov 28: "are these buildings not part of the buildings check?" "see here how they are just flat?"): the six
  *  school blocks round the pitch, built by world.ts building() until now (plain boxes, windows on one face). One campus family:
@@ -105,7 +105,7 @@ export const CLUB_GROUNDS:readonly FacadeDef[]=[
 export const ELEVEN_PARK:readonly FacadeDef[]=[
  B('ARTS WING','THE ARTS WING','PAINT · MUSIC · MATCHDAY BANNERS','clay','brick','tile','none','arch',{kind:'gable',axis:'z'},{parapet:'stepped',shopSides:['right'],quoins:true}),
  B('CLASSROOMS','CLASSROOMS','LEARN THE GAME · ROOMS 1 TO 12','sand','olive','slate','none','sash',{kind:'tower',side:1},{shopSides:['right'],parapet:'plain'}),
- B('DINING HALL','THE DINING HALL','FUEL UP · FRUIT, PASTA, WATER','cream','brick','tile','cafe','french',{kind:'attic',roof:'mansard'},{awn:'slope',stripes:10,shopSides:['right'],parapet:'rail',words:{board:['TODAY','Pasta and greens','Fruit','Water before kick-off']}}),
+ B('DINING HALL','THE DINING HALL','FUEL UP · FRUIT, PASTA, WATER','cream','brick','tile','cafe','french',{kind:'attic',roof:'mansard'},{front:'stand',awn:'slope',stripes:10,shopSides:['right'],parapet:'rail',words:{board:['TODAY','Pasta and greens','Fruit','Water before kick-off']}}),
  B('SCHOOL OFFICES','SCHOOL OFFICES','VISITORS REPORT HERE','linen','slate','slate','none','sash',{kind:'step',roof:'mansard'},{parapet:'pediment',shopSides:['left'],quoins:true}),
  B('LIBRARY','SCHOOL LIBRARY','LAWS OF THE GAME · QUIET STUDY','sand','slate','zinc','books','arch','U',{awn:'box',stripes:6,parapet:'arched',shopSides:['left'],words:{board:['NEW IN','Laws of the Game','Great goalkeepers','Shh: reading']}}),
  B('STUDENT CENTRE','STUDENT CENTRE','CLUBS · TEAMS · NOTICEBOARD','clay','olive','tile','none','bay','twin',{parapet:'rail',shopSides:['left']}),
@@ -133,7 +133,7 @@ export const TOWN_LANDMARKS:readonly FacadeDef[]=[
 export const CORAL_CAY:readonly FacadeDef[]=[
  B('COCONUT CAFÉ','THE COCONUT CAFÉ','COLD COCONUTS · THE MATCH ON THE RADIO','cream','mustard','tile','cafe','shut',{kind:'gable',axis:'z'},{awn:'scallop',riser:'plank',shopSides:['left'],words:{board:['COLD TODAY','Coconut water','Mango ice','Share the shade']}}),
  B('SURF SHOP','THE SURF SHOP','BOARDS · WAX · BEACH BALLS','mist','teal','zinc','kit','sash','lean',{awn:'box',stripes:6,riser:'plank',parapet:'stepped',words:{board:['BEACH RULES','Barefoot only','No slide tackles','Three periods']}}),
- B('CAY GUESTHOUSE','CAY GUESTHOUSE','ROOMS WITH A SEA VIEW','blush','navy','tile','none','french',{kind:'attic',roof:'hip'},{parapet:'rail',shopSides:['right']}),
+ B('CAY GUESTHOUSE','CAY GUESTHOUSE','ROOMS WITH A SEA VIEW','blush','navy','tile','none','french',{kind:'attic',roof:'hip'},{front:'stand',parapet:'rail',shopSides:['right']}),
  B('CORAL CAY HOSTEL','CORAL CAY HOSTEL','VISITING TEAMS WELCOME','white','navy','zinc','none','french','flat',{parapet:'none',shopSides:['left'],entry:{x:-4.68,w:1.5,plate:false},clutter:false,
   // the roof's east half is the zipline's landing deck and the east wall carries its stair (zipline.ts): the gabled dormitory stands west of them
   masses:[{x0:-8.4,x1:2.4,z0:-4.9,z1:3.6,h:3.9,roof:'gable',axis:'x'}],

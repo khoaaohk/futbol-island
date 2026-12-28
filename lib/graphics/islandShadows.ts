@@ -1,10 +1,13 @@
 import * as T from 'three';
 import {SUMMIT_BOX,summitGridGround} from '../town/summitIsle';
 import {SHADOW_EDGE_FADE} from './shadowEdgeFade';
-import {islandSunOffset} from './comicLook';
+import {comicOn,islandSunOffset} from './comicLook';
 
 /** The island sun's fixed offset from its target (Town: sun.position = target + SUN_OFFSET). */
-export const SUN_OFFSET=islandSunOffset();// [-288,252,198]; `?sun=low` comparison: lib/graphics/comicLook.ts
+// Lower the island key light from 36 to 31 degrees, lengthening street shadows by 20%.
+// Keep the sky disc and its ocean reflection in place, and preserve the low-sun comparison.
+const sun=islandSunOffset();
+export const SUN_OFFSET:readonly [number,number,number]=comicOn()&&sun[1]===252?[sun[0],210,sun[2]]:sun;
 const SUN_DISTANCE=Math.hypot(...SUN_OFFSET);
 /** Receivers stand up to this high above the ground under them (roofs, the lighthouse gallery, tree tops). */
 export const RECEIVER_HEADROOM=24;
