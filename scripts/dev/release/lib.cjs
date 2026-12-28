@@ -78,7 +78,7 @@ const PROFILES = {
   deskwk: { eng: 'webkit', viewport: { width: 1440, height: 900 } }, // desktop Safari-like (title-smooth verify: ?prebuilt=1 timings)
 };
 // WebKit has no --mute-audio: every WebKit context gets this before any page code (AGENT-MACHINE-RULES.md "Sound")
-const MUTE = () => { const P = HTMLMediaElement.prototype, play = P.play; P.play = function () { try { this.muted = true; this.volume = 0; } catch {} return play.apply(this, arguments); }; for (const K of ['AudioContext', 'webkitAudioContext']) { const C = window[K]; if (!C) continue; window[K] = class extends C { constructor(...a) { super(...a); try { const g = this.createGain(); g.gain.value = 0; g.connect(super.destination); Object.defineProperty(this, 'destination', { get: () => g }); } catch {} } }; } };
+const MUTE = require('./mute.cjs');
 async function launch(eng) {
   const P = pw();
   const b = eng === 'webkit' ? await P.webkit.launch({ headless: true })

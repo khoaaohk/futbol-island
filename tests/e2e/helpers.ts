@@ -52,6 +52,8 @@ export async function openIsland(page: Page, { query = '', storage = {} as Recor
   page.on('response', r => { if (r.status() >= 400) issues.http.push(`${r.status()} ${r.request().method()} ${r.url().slice(0, 200)}`); });
   page.on('requestfailed', r => issues.http.push(`failed (${r.failure()?.errorText ?? '?'}) ${r.url().slice(0, 200)}`));
   await freezeHmr(page);
+  // WebKit has no --mute-audio switch. Silence local preview runs before the first game script.
+  if (process.env.FI_DEVICE_CHROME === '1') await page.addInitScript(require('../../scripts/dev/release/mute.cjs'));
   await page.addInitScript(seed => {
     // `/` shows the title screen first (Oct 9 2026, lib/rootView.ts); these tests start in the game, as a tab that pressed Play.
     // This sessionStorage write is kept for anything else that still reads it, but it is NOT what decides the view: isInGame()

@@ -49,6 +49,23 @@ Input: Chromium touch projects use real CDP touches. Playwright has no touch-mov
 
 Known issues: console errors that are already reported can be listed in `KNOWN_CONSOLE` in `tests/e2e/helpers.ts`, where they become report annotations instead of failures (it is empty now). A known layout bug can be marked `test.fail(...)` with the reason, so Playwright flags the unexpected pass once it is fixed.
 
+### Local production preview
+
+Use a completed production build in this checkout. Set `NEXT_DIST_DIR` to the same directory used for the build. The default is `.next`.
+
+```sh
+node scripts/dev/release/preview-devices.cjs --list
+NEXT_DIST_DIR=.next-codex-final node scripts/dev/release/preview-devices.cjs
+```
+
+The first command discovers tests without starting a browser. The second starts the build on an unused loopback port and runs one browser at a time. It uses installed Chrome on desktop and Pixel 7, then Playwright WebKit on iPhone SE, iPhone 15, iPad 7 and iPad Pro 11. The preview selects Chrome with `FI_DEVICE_CHROME=1`. CI keeps its pinned browser. All preview profiles mute sound before play.
+
+The preview runs `island.spec.ts` and `travel-map.spec.ts`, then the Chrome alignment check and one normal flight each on desktop Chrome and WebKit’s iPhone 13 profile. Each flight includes the return trip, a train ride and an Arcade visit. The train checks locate the platform by station on the active timetable, including the extra stops on the seven-stop island. Offline flights, physical-device checks and the rest of the Playwright suite remain separate.
+
+Each run writes a new directory under `test-results/` or `FI_PREVIEW_REPORTS`. Read `Summary.txt` first. Check `results.json` for failures and local HTTP errors, the engine reports for intentional platform skips, and `alignment.json` for any missed screens. Required interactions and both sides of the map must have real coverage. The runner exits with an error if the server cannot start or any required step fails. A successful run covers desktop browser emulation only.
+
+Run `node tests/preview-devices.cjs` and `node tests/qa-train-platform.cjs` to check the runner and the boarding setup without opening browsers.
+
 ### Screenshots and baselines
 
 Every run attaches screenshots of the key screens per device to the HTML report (`test-results/devices-report`). **There are no committed baselines yet**, because the bean characters are being rebuilt. Once they land:

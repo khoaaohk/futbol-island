@@ -11,6 +11,7 @@
 //      [--states=map]: only the game's screens whose name matches (a look while fixing; the whole list before a release; use with --only=game).
 //      --report: print and exit 0 even with offenders. ONE headless Chrome (--mute-audio), closed at the end.
 const { chromium } = require('playwright');
+const { approachTrain, seekTrain } = require('./dev/release/train-platform.cjs');
 const fs = require('fs'), path = require('path');
 const arg = (k, d) => { const a = process.argv.find((s) => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
 const has = (k) => process.argv.includes(`--${k}`);
@@ -183,11 +184,10 @@ async function game(b, v) {
   await tryState('surf-board-fell', async () => { await p.keyboard.down('ArrowRight'); await p.waitForSelector('[data-deck-drill=fell]', { timeout: 9000 }); await p.keyboard.up('ArrowRight'); await p.waitForTimeout(700); return true; });
   await p.click('[data-drill-done]', { timeout: 2000 }).catch(() => {}); await p.waitForTimeout(1200);
   // ---- the Island Line: Board pill at South, the ride HUD at the stop (Get off pill, toasts), Talk, moving, the next arrival
-  const setLap = (k, T) => p.evaluate(({ k, T }) => { const s = window.__fi2.trains.sched, P = s.trainPhase(k, s.clock()); window.__skew += (((T - P) % 360) + 360) % 360 * 1000; }, { k, T });
   await tryState('train-board', async () => {
-    const T = await p.evaluate(() => window.__fi2.trains.sched.stops.find((x) => x.station.id === 'south').arrive + 3.5); await setLap(0, T); await p.waitForTimeout(500);
-    await p.evaluate(() => { const sp = window.__fi2.trainRide.stationSpot(2, 0); window.__fi2.teleport(sp.x, sp.z, sp.yaw + Math.PI); }); await p.waitForTimeout(1500);
-    return !!(await p.$('[data-train-board]')); });
+    await p.evaluate(seekTrain, 'south'); await p.waitForTimeout(500);
+    await p.waitForFunction(approachTrain, { move: true, from: 'south' }, { timeout: 5000 });
+    await p.waitForSelector('[data-train-board]', { state: 'visible', timeout: 5000 }); return true; });
   let k = -1, toasts = 0;
   const pollToast = async () => { const t = await p.evaluate(() => [...document.querySelectorAll('[class*="toast"]')].some((e) => e.getBoundingClientRect().height > 8 && getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > .5)); if (t && toasts < 3) { toasts++; await measure(p, `train-toast-${toasts}`, v.name); } };
   await tryState('train-ride-stop', async () => { await p.evaluate(() => { document.querySelector('[data-train-board]')?.click(); if (!window.__fi2.trainRide.active) window.__fi2.trainRide.board(); }); await p.waitForTimeout(1600);

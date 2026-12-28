@@ -12,6 +12,12 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const baseURL = process.env.FI_URL || 'http://localhost:8092';
 
+// Local release checks use installed Chrome, matching the flight and alignment tools.
+// Regular device runs and CI keep Playwright's pinned browser unless explicitly selected.
+const chrome = process.env.FI_DEVICE_CHROME === '1'
+  ? { channel: 'chrome', launchOptions: { args: ['--mute-audio'] } }
+  : {};
+
 export default defineConfig({
   testDir: 'tests/e2e',
   outputDir: 'test-results/devices',
@@ -41,7 +47,7 @@ export default defineConfig({
     { name: 'iphone-15', use: { ...devices['iPhone 15'] } },
     { name: 'ipad-gen7', use: { ...devices['iPad (gen 7)'] } },
     { name: 'ipad-pro-11', use: { ...devices['iPad Pro 11'] } },
-    { name: 'pixel-7', use: { ...devices['Pixel 7'] } },
-    { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+    { name: 'pixel-7', use: { ...devices['Pixel 7'], ...chrome } },
+    { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], ...chrome, viewport: { width: 1280, height: 800 } } },
   ],
 });

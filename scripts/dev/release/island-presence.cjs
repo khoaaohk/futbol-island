@@ -3,6 +3,7 @@
 // island-presence: fly around the whole island like a player and prove nothing that was there is gone (owner, Dec 3 2026: "for any release,
 // i need you to fly around the island to make sure everything is still"). Page probe: island-presence-page.js. README: "island-presence.cjs".
 const L = require('./lib.cjs'), fs = require('fs'), path = require('path'), { namedRows } = require('./presence-named.cjs');
+const { approachTrain } = require('./train-platform.cjs');
 const DEF_OUT = path.join(L.REPO, '.claude/worktrees/_recovery-nov20/island-presence');
 const BASELINE = path.join(__dirname, 'island-presence-baseline.json');
 const c = L.cli(`
@@ -222,8 +223,7 @@ async function train(p, move, from = TRAIN_FROM === 'random' ? null : TRAIN_FROM
   let how = null; const t = Date.now(); let boarded = false, lastAt = null, go = null;
   if (from) { go = await mapTravel(p, stationRe(from)); await walkMode(p); }
   while (Date.now() - t < (from ? 300000 : 120000) && !boarded) { // a forced station: wait (up to 5 min) for a train standing at THAT station
-    const at = await ev(p, ([mv, want]) => { const f = window.__fi2, s = f.trains.sched, ids = ['north', 'west', 'south', 'summit', 'cay'];
-      for (const st of f.trains.states) if (st.at >= 0) { const id = s.stops[st.at].station.id, si = ids.indexOf(id); if (si < 0 || (want && id !== want)) continue; if (mv) { const sp = f.trainRide.stationSpot(si, 0); f.teleport(sp.x, sp.z, sp.yaw + Math.PI); } return id; } return null; }, [move, from]);
+    const at = await p.evaluate(approachTrain, { move, from });
     if (at && at !== lastAt) { lastAt = at; how = (go && go.label ? 'map ' : move ? 'teleport ' : 'standing at ') + at; if (!move && !(go && go.label)) await mapTravel(p, stationRe(at)); }
     if (at) for (let i = 0; i < 6 && !boarded; i++) { await p.waitForTimeout(700); if (await shown(p, '[data-train-board]')) { await p.locator('[data-train-board]').first().click({ timeout: 2000, force: true }).catch(() => {}); await p.waitForTimeout(1500); boarded = (await ev(p, () => window.__fi2.trainRide.train)) >= 0; } }
     else await p.waitForTimeout(1000);
