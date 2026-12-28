@@ -79,7 +79,11 @@ function makeScratch(){
 }
 let scratch:ReturnType<typeof makeScratch>|undefined;
 function borrow(){
- if(!scratch){scratch=makeScratch();if(!poolTimer)armPoolRelease();}
+ if(!scratch){
+  scratch=makeScratch();
+  // The synchronous bake can decode in a timerless VM. It releases storage with the VM.
+  if(!poolTimer&&typeof setTimeout==='function'&&typeof clearTimeout==='function')armPoolRelease();
+ }
  return scratch;
 }
 export function intLane(n:number,second=false){

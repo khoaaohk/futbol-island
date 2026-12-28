@@ -2,6 +2,7 @@
 // leaks into returned geometry, even with interleaved loads and an idle release.
 const assert=require('node:assert/strict');
 const {load}=require('./lib/ts-load.cjs');
+const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript');
 const {encodePack}=require('../scripts/bake-island-packs.cjs');
 const packs=load('lib/town/islandPacks.ts');
 const {decodeSmall}=load('lib/town/islandPackSmall.ts');
@@ -35,6 +36,17 @@ async function check(){
   assert.notEqual(packs.intLane(10).buffer,x.buffer);
  }finally{global.setTimeout=t;}
  const inputs=[pack(1,59),pack(2,30001),pack(3,65538)];
+ // The bake supplies the typed arrays and a text decoder, but no browser timer APIs.
+ const js=ts.transpileModule(fs.readFileSync(require.resolve('../lib/town/islandPacks.ts'),'utf8'),{
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ const moduleExports={};
+ vm.runInNewContext(js,{exports:moduleExports,TextDecoder});
+ const baked=moduleExports.decodePack(inputs[0].buffer.slice(0),'bake');
+ assert.equal(baked.length,2);
+ for(const row of baked){
+  assert.deepEqual(Array.from(row.attributes.position.array),Array.from(inputs[0].position));
+  assert.deepEqual(Array.from(row.index.array),Array.from(inputs[0].index));
+ }
  for(const compact of [false,true]){
   packs.packWeld.v=compact?decodeSmall:undefined;
   const results=await Promise.all(inputs.map(({buffer},i)=>packs.decodePackSliced(buffer.slice(0),String(i),-1)));
@@ -53,6 +65,6 @@ async function check(){
    }
   }
  }
- console.log('Pack storage passed. Both formats, interleaved yields, oversize indices, idle release.');
+ console.log('Pack storage passed. Both formats, interleaved yields, oversize indices, idle release and timerless bake.');
 }
 check().catch(e=>{console.error(e);process.exitCode=1;});
