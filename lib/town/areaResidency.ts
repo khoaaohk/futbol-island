@@ -143,6 +143,7 @@ export function startAreaPhase2(){
 /** area-net: the device is online again / the tab is back: try now; requests still in the air get two more ticks to show a byte. */
 function wake(){if(hidden())return;S.probeAt=0;S.quiet=HANG_TICKS-2;planTick();}
 export function stopAreaResidency(){if(S.timer)clearInterval(S.timer);S.timer=null;S.cam=null;try{removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);}catch{/* no page */}try{S.unsub?.();}catch{/* listener gone */}S.unsub=null;S.paused=false;if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);S.raf=0;S.phase='off';S.queue=[];S.holds=[];S.api=null;S.m=null;
+ S.shore=null; // A deferred bake closes over Town's scene and renderer until the last area arrives.
  for(const a of S.air.values())a.abort();S.air=new Map();/* its own per session: a late answer to the last one was taken for one of the next */}
 export const areaPhase=()=>S.phase;
 export const areaActive=()=>S.phase!=='off';

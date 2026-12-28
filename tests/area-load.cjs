@@ -120,12 +120,28 @@ const setSearch=s=>{globalThis.location={search:s};};
  for(const k of keys)filled.add(k);
  let fail=true;globalThis.fetch=async u=>{if(fail)throw new Error('offline test');return fetchImpl(u);};
  setSearch('?pb_area=1&pb_area_release=0');
+ // A deferred shoreline job holds this scene, its renderer and its ground meshes.
+ // A second mount can start with every pack resident before scheduling its own bake.
+ let stale=0;
+ R.beginAreaResidency(m,m.packs.map(p=>p.id),api);
+ assert.equal(R.areaShoreHold(()=>{stale++;}),true,'defer shoreline before the last pack');
+ R.stopAreaResidency();
+ R.beginAreaResidency(m,raw.packs.map(p=>p.id),api);
+ try{
+  R.startAreaPhase2();
+  assert.equal(stale,0,'a retired world must never bake its shore on a later mount');
+  assert.equal(R.areaShoreHold(()=>{stale++;}),false,'a fully resident world can bake immediately');
+ }finally{R.stopAreaResidency();}
+ console.log('stopping an area drops the deferred shoreline work: ok');
+ let fresh=0;
  R.beginAreaResidency(m,m.packs.map(p=>p.id),api);R.areaFrame(103,-20,0,false);
+ assert.equal(R.areaShoreHold(()=>{fresh++;}),true);
  R.startAreaPhase2();await new Promise(r=>setTimeout(r,2000));
  let s=R.areaStats();assert.ok(s.fails>=1,'a failure was seen');assert.equal(R.areaPhase(),'phase2');
  assert.ok(!lines.some(l=>/pb:fallback|pb_fallback/.test(l)),'no fallback');
  fail=false;const t0=Date.now();while(R.areaStats().resident<raw.packs.length&&Date.now()-t0<60000)await new Promise(r=>setTimeout(r,100));
  await new Promise(r=>setTimeout(r,900));s=R.areaStats();R.stopAreaResidency();
+ assert.equal(fresh,1,'the active world should bake once after all retries complete');
  assert.equal(s.resident,raw.packs.length,'phase 2 completes after the retry');assert.equal(filled.size,meta.length,'every chunk filled');
  assert.ok(lines.some(l=>l.startsWith('area:phase2-done'))&&lines.some(l=>l.startsWith('area:retry')));
  console.log('7 phase 2: %d failure(s) retried with backoff, no fallback; all %d packs / %d chunks resident in %d ms (%d flushes, pop-in %d): ok',s.fails,s.resident,filled.size,Date.now()-t0,flushes,s.popin);
