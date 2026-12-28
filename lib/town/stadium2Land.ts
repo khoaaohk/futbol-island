@@ -110,11 +110,19 @@ export function inS2Allowed(x:number,z:number,margin=0){const A=S2_ALLOWED,qx=Ma
 const stadium2OnQ=(s:string)=>{try{const p=new URLSearchParams(s);return p.get('lag')!=='0'&&p.get('lag_stadium2')!=='0';}catch{return false;}};
 /** Decides once per page, BEFORE the island's modules evaluate: true = hand the west numbers over; false = ignore the switch (sets
  *  S2_OFF_KEY and returns the reason for one beacon line). `prebuilt=0` (explicit device build: dev / headless tests) skips the check. */
-export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;json:()=>Promise<unknown>}>,look='comic',q?:string):Promise<{on:boolean;why:string}>{
+export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;json:()=>Promise<unknown>}>,look='comic',q?:string,pbWanted?:()=>boolean):Promise<{on:boolean;why:string}>{
  let s=q;if(s===undefined){try{s=typeof window!=='undefined'&&window.location?window.location.search:'';}catch{s='';}}
  if(!stadium2OnQ(s))return {on:false,why:'switch off'};
  let p:URLSearchParams;try{p=new URLSearchParams(s);}catch{p=new URLSearchParams('');}
  if(p.get('prebuilt')==='0')return {on:true,why:'prebuilt=0'};
+ // The loader already chose the device path on these phones. No stadium will be built,
+ // so resolve before asking the network. An explicit prebuilt=0 above still forces it.
+ if(pbWanted)try{
+  if(!pbWanted()&&typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches){
+   (globalThis as {__fiStadium2Off?:boolean}).__fiStadium2Off=true;
+   return {on:false,why:'device phone'};
+  }
+ }catch{/* unknown device or selection, keep the normal bake check */}
  let why='no bake';
  try{const r=await fetchFn('/island/current-s2.json');if(r.ok){const j=await r.json() as Record<string,unknown>|null;if(j&&typeof j[look]==='string')return {on:true,why:'bake '+String(j[look]).slice(0,16)};why='no '+look+' bake';}else why='no pointer';}catch{why='fetch failed';}
  (globalThis as {__fiStadium2Off?:boolean}).__fiStadium2Off=true;return {on:false,why};
@@ -141,13 +149,7 @@ export const S2_RETURN_KEY='fi2-s2-on';
 export async function s2Enter(m:unknown,beacon:(s:string)=>void,pbWanted?:()=>boolean):Promise<void>{
  const G=globalThis as {__fiStadium2Off?:boolean;__fiStadium2Land?:unknown};
  let line='s2:off no bake';
- if(!G.__fiStadium2Off){const g=await stadium2BakeGate(S2_PTR_SHARE?s2PointerFetch:u=>fetch(u,{cache:'no-cache'}));line='s2:'+(g.on?'on ':'off ')+g.why;
-  /* stadium-fix2: the page's pre-built decision is made before this (gameLoader, lib/prebuiltPath.ts resolvePrebuilt). When it took the
-     device build (the early speed rule 'slow' on a busy desktop, a died / failed record), a PHONE ignores the switch: the device build of
-     the stadium is never run on a phone (iPhone / iPad and <= 4 GB devices never get 'slow'; this covers the rest). `prebuilt=0` = asked. */
-  if(g.on&&g.why!=='prebuilt=0'){let pb=true,phone=false;try{pb=pbWanted?pbWanted():true;}catch{pb=true;}/* stadium-fix3: the loader hands prebuiltWanted in (an import() here made prebuiltPath a namespace module in first-load JS: +0.47 KB gzip) */
-   try{phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;}catch{phone=false;}
-   if(!pb&&phone){g.on=false;line='s2:off device phone';G.__fiStadium2Off=true;}}
+ if(!G.__fiStadium2Off){const g=await stadium2BakeGate(S2_PTR_SHARE?s2PointerFetch:u=>fetch(u,{cache:'no-cache'}),'comic',undefined,pbWanted);line='s2:'+(g.on?'on ':'off ')+g.why;
   if(g.on)G.__fiStadium2Land=m;if(g.on)import('./stadium2/mapArt').then(a=>{S2RT.map=a;},()=>{/* no map art: the map draws no new bowl */});}
  /* CAM-P0g: the room / resume return page (/island-return: components/root/s2Return.ts) reads this page's decision synchronously */try{sessionStorage.setItem(S2_RETURN_KEY,G.__fiStadium2Land?'1':'0');}catch{/* private mode: the return takes the default world */}
  try{beacon(line.slice(0,32));}catch{/* a note only */}

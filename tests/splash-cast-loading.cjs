@@ -23,7 +23,9 @@ const groupItems=g=>{const m=cast.match(new RegExp(` ${g}:\\{w:\\d+,h:\\d+,items
 assert.deepEqual(groupItems('row').sort(),[...ROW].sort());assert.deepEqual([...groupItems('left'),...groupItems('right')].sort(),[...IDS].sort());
 
 // ---- 2. <img>: lazy (hidden group never downloads; no automatic React head preload), AVIF <source>, WebP fallback --------------
-assert.match(cast,/<img className=\{styles\.castMember\} data-cast=\{c\.id\}[^>]*src=\{src\(c\.id\)\.large\} srcSet=\{srcSet\(c\.id\)\}[^>]*loading="lazy" decoding="async" fetchPriority="high"/);
+// WebKit starts fetching when src is assigned. Keep it last even on a detached element.
+assert.match(cast,/<img className=\{styles\.castMember\} data-cast=\{c\.id\}[^>]*loading="lazy" decoding="async" fetchPriority="high"[^>]*sizes=\{sizes\(g,c\.id,c\.s\)\} srcSet=\{srcSet\(c\.id\)\}[^>]*src=\{src\(c\.id\)\.large\}\/>/);
+assert.doesNotMatch(cast,/arcadeLoadingInline\.json/,'the island loading screen should never import inline arcade art');
 assert.match(cast,/<picture key=\{c\.id\}>\{avif&&<source type="image\/avif" srcSet=\{srcSet\(c\.id,'avif'\)\} sizes=\{sizes\(g,c\.id,c\.s\)\}\/>\}\{img\}<\/picture>/);
 assert.match(cast,/backgroundImage:`var\(--inline-\$\{c\.id\}\)`/,'inline placeholder under every still');
 

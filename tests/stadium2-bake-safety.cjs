@@ -90,6 +90,29 @@ if(arg('check')){
   {const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search:''}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(true,{comic:'comics2-df2ae1cf7e'});});assert.equal(g.on,true,'default (no query) = on');assert.equal(n,1);assert.equal(G.__fiStadium2Off,undefined);}
   for(const off of ['?lag_stadium2=0','?lag=0','?look=comic&lag_stadium2=0','?lag_stadium2=1&lag=0']){const {M}=plain('lib/town/stadium2Land.ts',{window:{location:{search:off}}});let n=0;const g=await M.stadium2BakeGate(()=>{n++;return res(true,{comic:'comics2-df2ae1cf7e'});});assert.equal(g.on,false,off+' = off');assert.equal(n,0,off+': no fetch at all');}
   for(const [q2,on] of [['',true],['?look=comic',true],['?lag_stadium2=1',true],['?lag_stadium2=0',false],['?lag=0',false],['?x=1&lag=0&y=2',false],['?lag_stadium2=01',true]])assert.equal(!/[?&](lag_stadium2|lag)=0(&|$)/.test(q2),on,'page regex '+q2);});
+ await ok('stadium entry skips the pointer only on a device-built phone and honors explicit overrides',async()=>{
+  const cases=[
+   ['?pb_all=0',true,false,0,false,'device phone'],
+   ['',true,false,0,false,'device phone'],
+   ['?prebuilt=0',true,false,0,true,'prebuilt=0'],
+   ['?lag_stadium2=0',true,false,0,false,'switch off'],
+   ['',true,true,1,true,'bake comics2-demo'],
+   ['',false,false,1,true,'bake comics2-demo'],
+   ['',false,true,1,true,'bake comics2-demo'],
+  ];
+  for(const [search,phone,wanted,requests,on,why] of cases){
+   const calls=[],notes=[],saved={};
+   const {M,G}=plain('lib/town/stadium2Land.ts',{window:{location:{search}},
+    matchMedia:q=>({matches:q==='(pointer:coarse)'&&phone}),sessionStorage:{setItem:(k,v)=>{saved[k]=v;}},
+    fetch:u=>{calls.push(u);return res(true,{comic:'comics2-demo'});}});
+   await M.s2Enter(M,s=>notes.push(s),()=>wanted);
+   assert.deepEqual(calls,requests?['/island/current-s2.json']:[],search+' '+why);
+   assert.deepEqual(notes,['s2:'+(on?'on ':'off ')+why]);
+   assert.equal(G.__fiStadium2Land,on?M:undefined);
+   assert.equal(saved[M.S2_RETURN_KEY],on?'1':'0');
+   if(why==='device phone')assert.equal(G.__fiStadium2Off,true);
+  }
+ });
  await ok('loader: the numbers are fetched only after the gate says on; a beacon line names the decision',()=>{
   const s=read('components/root/gameLoader.ts');
   assert.match(s,/!\/\[\?&\]\(lag_stadium2\|lag\)=0\(&\|\$\)\/\.test\(location\.search\)\?\(math0\?\?Promise\.resolve\(\)\)\.then\(\(\)=>import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.s2Enter\(m,beacon,prebuiltWanted\)\)/);
@@ -98,7 +121,7 @@ if(arg('check')){
    * switch-on bake is missing (__fiStadium2Off) never asks the gate and beacons 's2:off no bake'; the beacon names on / off + why (<= 32). */
   const L=read('lib/town/stadium2Land.ts');
   assert.match(L,/let line='s2:off no bake';\n if\(!G\.__fiStadium2Off\)\{const g=await stadium2BakeGate\(/);
-  assert.match(L,/line='s2:'\+\(g\.on\?'on ':'off '\)\+g\.why;\n[\s\S]{0,900}?if\(!pb&&phone\)\{g\.on=false;line='s2:off device phone';G\.__fiStadium2Off=true;\}\}\n  if\(g\.on\)G\.__fiStadium2Land=m;if\(g\.on\)import\('\.\/stadium2\/mapArt'\)\.then\(a=>\{S2RT\.map=a;\},\(\)=>\{[^}]*\}\);\}/);/* merge-a: stadium-fix13 added the lazy map art's fetch on the same line, gated by the same g.on (the numbers still go over only when the gate says on) *//* stadium-fix2: a phone on the device build ignores the switch */
+  assert.match(L,/line='s2:'\+\(g\.on\?'on ':'off '\)\+g\.why;\n  if\(g\.on\)G\.__fiStadium2Land=m;if\(g\.on\)import\('\.\/stadium2\/mapArt'\)\.then\(a=>\{S2RT\.map=a;\},\(\)=>\{[^}]*\}\);\}/);
   assert.match(L,/beacon\(line\.slice\(0,32\)\)/);
   assert.equal((L.match(/__fiStadium2Land=/g)||[]).length,1,'the land object is handed over in one place only');});
  await ok('pack resolver: switch in the URL, numbers NOT handed over, no current-s2.json = the default bake (never PrebuiltUnavailable = device build); numbers handed over = still fails (no world / bake mismatch)',async()=>{

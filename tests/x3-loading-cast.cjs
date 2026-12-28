@@ -19,6 +19,14 @@ function load(rel){const file=process.env.X3_CAST_FILE||path.join(base,rel),m={e
 const Cast=load('components/LoadingBeanCast.tsx');
 const imgs=html=>[...html.matchAll(/<img ([^>]*)\/?>/g)].map(m=>[...m[1].matchAll(/([a-zA-Z-]+)="([^"]*)"/g)].map(a=>[a[1].toLowerCase(),a[2]]));
 const sources=html=>[...html.matchAll(/<source ([^>]*)\/?>/g)].map(m=>Object.fromEntries([...m[1].matchAll(/([a-zA-Z-]+)="([^"]*)"/g)].map(a=>[a[1].toLowerCase(),a[2]])));
+ok('island: all five inline placeholders on Play, no inline bytes in the static loader',()=>{
+ const html=renderToStaticMarkup(React.createElement(Cast));
+ const lite=renderToStaticMarkup(React.createElement(Cast,{lite:true}));
+ for(const [id,uri] of Object.entries(require('../components/splashInline.json'))){
+  assert.ok(html.includes('--inline-'+id+':url('+uri+')'),id+' placeholder');
+ }
+ assert.ok(!lite.includes('data:image/'));
+});
 for(const variant of ['island','arcade']){
  const html=renderToStaticMarkup(React.createElement(Cast,{variant,variation:1})),list=imgs(html),dir=variant==='arcade'?'arcade-loading':'splash';
  ok(`${variant}: ${list.length} cast imgs, src is the last attribute, after loading=lazy / sizes / srcset`,()=>{assert.ok(list.length>=8,'imgs: '+list.length);

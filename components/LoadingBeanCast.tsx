@@ -4,7 +4,7 @@ import styles from './IslandLoading.module.css';
 import CAST_SIZES from '@/public/splash/cast.json';
 import INLINE from './splashInline.json';
 import ARCADE_SIZES from '@/public/arcade-loading/cast.json';
-import ARCADE_INLINE from './arcadeLoadingInline.json';
+// The arcade transition uses its own SVG. Keep its unused placeholders out of the island startup bundle.
 /** The ids both casts have (Oct 9 2026: public/splash/cast.json also lists the title screen's trick cast, which this loader doesn't use). */
 type CastId=keyof typeof CAST_SIZES&keyof typeof ARCADE_SIZES;
 type Group={w:number;h:number;items:{id:CastId;x:number;b:number;s:number}[]};
@@ -44,7 +44,7 @@ const EXIT_DELAY=[.12,.04,.18,0,0];
  *  preloads and no inline data-URI placeholders, so a visitor who never enters the game downloads none of it; the stills come
  *  from the HTTP cache on an in-game reload. */
 export default function LoadingBeanCast({variant='island',variation=0,lite=false}:{variant?:'island'|'arcade';variation?:number;lite?:boolean}){
- const dimensions=variant==='arcade'?ARCADE_SIZES:CAST_SIZES,inline=variant==='arcade'?ARCADE_INLINE:INLINE,directory=variant==='arcade'?'arcade-loading':'splash',avif=variant==='island';
+ const dimensions=variant==='arcade'?ARCADE_SIZES:CAST_SIZES,inline=variant==='arcade'?{}:INLINE,directory=variant==='arcade'?'arcade-loading':'splash',avif=variant==='island';
  const src=(id:CastId,ext='webp')=>({small:`/${directory}/${id}-sm.${ext}`,large:`/${directory}/${id}.${ext}`});
  const srcSet=(id:CastId,ext='webp')=>{const {small,large}=src(id,ext),{width,sm}=dimensions[id];return `${small} ${sm[0]}w, ${large} ${width}w`;};
  const best=avif?'avif':'webp';
