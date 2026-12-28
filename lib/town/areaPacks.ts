@@ -85,9 +85,19 @@ export function packDistance(p:AreaPack,x:number,z:number):number{
  * needs NOW (`urgent`) go first of all.
  */
 export function phase2Order(packs:readonly AreaPack[],have:ReadonlySet<string>,px:number,pz:number,vx=0,vz=0,o:{lead?:number;urgent?:ReadonlySet<string>}={}):string[]{
- const lead=o.lead??LEAD_S,fx=px+vx*lead,fz=pz+vz*lead,urgent=o.urgent;
- return packs.filter(p=>!have.has(p.id)).map(p=>{const d0=packDistance(p,px,pz),d1=packDistance(p,fx,fz);return {id:p.id,s:(urgent?.has(p.id)?-1e6:0)+Math.min(d0,d1)+(d1<d0?-.5:0)};})
-  .sort((a,b)=>a.s-b.s||(a.id<b.id?-1:1)).map(s=>s.id);
+ return rankMissing(packs,have,px,pz,vx,vz,o).map(r=>r.p.id);
+}
+// Keep the pack with its score. A running area plan already has the packs and should never have to index them again.
+function rankMissing<T extends AreaPack>(packs:readonly T[],have:ReadonlySet<string>,px:number,pz:number,vx:number,vz:number,
+ o:{lead?:number;urgent?:ReadonlySet<string>},pending?:ReadonlySet<string>){
+ const lead=o.lead??LEAD_S,fx=px+vx*lead,fz=pz+vz*lead,still=fx===px&&fz===pz;
+ const ranked:{p:T;d:number;s:number}[]=[];
+ for(const p of packs){
+  if(have.has(p.id)||pending?.has(p.id))continue;
+  const now=packDistance(p,px,pz),ahead=still?now:packDistance(p,fx,fz),d=Math.min(now,ahead);
+  ranked.push({p,d,s:(o.urgent?.has(p.id)?-1e6:0)+d+(ahead<now?-.5:0)});
+ }
+ return ranked.sort((a,b)=>a.s-b.s||(a.p.id<b.p.id?-1:1));
 }
 /** Missing chunks (not resident) that intersect the view: their keys. */
 export function visibleMissing(missing:Iterable<AreaChunk>,pl:Float64Array):string[]{const out:string[]=[];for(const c of missing){const [x,y,z,r]=c.sphere;if(sphereInFrustum(pl,x,y,z,r))out.push(c.key);}return out;}
@@ -186,11 +196,21 @@ export const EVICT_MARGIN=20;
  */
 export function planResidency(i:ResidencyInput):{fetch:string[];release:string[]}{
  const lead=i.lead??LEAD_S,ex=i.extraR??0,fillR=(i.fillR??FILL_R)+ex,relR=(i.releaseR??RELEASE_R)+ex,keepR=i.keepR??KEEP_R,fx=i.px+(i.vx??0)*lead,fz=i.pz+(i.vz??0)*lead,pts=i.points??[];
- const dist=(p:AreaPack)=>{let d=Math.min(packDistance(p,i.px,i.pz),packDistance(p,fx,fz));for(const q of pts)d=Math.min(d,Math.max(0,packDistance(p,q.x,q.z)-q.r));return d;};
- const order=phase2Order(i.packs.filter(p=>!i.pending.has(p.id)),i.resident,i.px,i.pz,i.vx??0,i.vz??0,{lead,urgent:i.urgent});
- const byId=new Map(i.packs.map(p=>[p.id,p])),budget=i.budget??NEAR_BUDGET,urg=(id:string)=>!!i.urgent?.has(id);
- const release:string[]=[];let fetch:string[];
- if(!i.release)fetch=order;
+ const still=fx===i.px&&fz===i.pz;
+ const dist=(p:AreaPack,d?:number)=>{
+  if(d===undefined){d=packDistance(p,i.px,i.pz);if(!still)d=Math.min(d,packDistance(p,fx,fz));}
+  for(const q of pts)d=Math.min(d,Math.max(0,packDistance(p,q.x,q.z)-q.r));
+  return d;
+ };
+ const order=rankMissing(i.packs,i.resident,i.px,i.pz,i.vx??0,i.vz??0,{lead,urgent:i.urgent},i.pending);
+ const budget=i.budget??NEAR_BUDGET,urg=(id:string)=>!!i.urgent?.has(id);
+ const release:string[]=[],fetch:string[]=[],near:string[]=[];
+ // Keep travel and viewer requests first, preserving phase-2 order within each group.
+ const add=(p:AreaPack)=>{
+  if(pts.length&&pts.some(q=>packDistance(p,q.x,q.z)<=q.r))near.push(p.id);
+  else fetch.push(p.id);
+ };
+ if(!i.release){for(const {p} of order)add(p);}
  else{
   // 1 distance release (hysteresis: fill at fillR, release past relR); never a pack the view needs now
   const yng=(id:string)=>!!i.young?.has(id),all=i.packs.reduce((s,p)=>s+(i.resident.has(p.id)?(p.arr??0):0),0);
@@ -201,14 +221,12 @@ export function planResidency(i:ResidencyInput):{fetch:string[];release:string[]
   // 2 over the budget (urgent fills pushed it): the furthest resident packs beyond keepR that the view does not need
   if(used>budget)for(const r of res.filter(r=>!release.includes(r.p.id)&&r.d>keepR&&!urg(r.p.id)).sort((a,b)=>b.d-a.d)){if(used<=budget)break;release.push(r.p.id);used-=r.p.arr??0;}
   // 3 fill nearest first within fillR while the budget allows (urgent packs always): what the budget squeezed out is not refetched
-  fetch=[];for(const id of order){const p=byId.get(id)!,a=p.arr??0;if(release.includes(id)||i.skip?.(id))continue;
-   if(!p.tile||urg(id)){fetch.push(id);used+=a;continue;}const dp=dist(p);if(dp>fillR)continue;
+  for(const {p,d} of order){const id=p.id,a=p.arr??0;if(i.skip?.(id))continue;
+   if(!p.tile||urg(id)){add(p);used+=a;continue;}const dp=dist(p,d);if(dp>fillR)continue;
    if(used+a>budget&&i.evict){const take:{p:AreaPack&{arr?:number};d:number}[]=[];let free=0;
     for(const r of res.filter(r=>!release.includes(r.p.id)&&!urg(r.p.id)&&r.d>keepR&&r.d>dp+EVICT_MARGIN).sort((x,y)=>y.d-x.d)){if(used-free+a<=budget)break;take.push(r);free+=r.p.arr??0;}
     if(used-free+a<=budget)for(const r of take){release.push(r.p.id);used-=r.p.arr??0;}}
-   if(used+a<=budget){fetch.push(id);used+=a;}}
+   if(used+a<=budget){add(p);used+=a;}}
  }
- // points first (a travel hold / viewer waits on them), then the rest in phase-2 order
- if(pts.length){const near=fetch.filter(id=>{const p=byId.get(id)!;return pts.some(q=>packDistance(p,q.x,q.z)<=q.r);});const s=new Set(near);fetch=[...near,...fetch.filter(id=>!s.has(id))];}
- return {fetch,release};
+ return {fetch:near.length?near.concat(fetch):fetch,release};
 }

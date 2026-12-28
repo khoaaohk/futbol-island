@@ -18,6 +18,22 @@ const A=loadTs('lib/town/areaPacks.ts',{});
 const MB=1048576,tile=(id,x0,mb)=>({id,bytes:1,chunks:[id+':c'],tile:'t'+id,tb:[x0,0,x0+50,50],arr:mb*MB});
 // player at x=0; packs along +x: near (dist 0), a (160), b (200), far (260)
 const near=tile('near',-25,40),a=tile('a',160,30),b=tile('b',200,30),far=tile('far',260,30);
+{// The pack order is shared with the public helper. Only the running plan omits pending IDs.
+ const pending=new Set(['a']),urgent=new Set(['b']),have=new Set(['near']);
+ const packs=[near,a,b,far,tile('tied',200,5)];
+ const input={packs,px:0,pz:25,resident:have,pending,urgent,budget:200*MB,points:[{x:265,z:25,r:8}]};
+ assert.deepEqual(A.phase2Order(packs,have,0,25,0,0,input),['b','a','tied','far']);
+ for(const release of [true,false]){
+  assert.deepEqual(A.planResidency({...input,release}),{fetch:['far','b','tied'],release:[]});
+ }
+ assert.deepEqual(A.planResidency({...input,points:[],release:true}),{fetch:['b','tied'],release:[]});
+ // The leading point is the player when still. Scoring and checking the radius need just one box lookup.
+ let reads=0;const one={...a,get tb(){reads++;return a.tb;}};
+ const p={packs:[one],px:0,pz:25,resident:new Set(),pending:new Set(),release:true};
+ assert.deepEqual(A.planResidency(p).fetch,['a']);assert.equal(reads,1);
+ reads=0;assert.deepEqual(A.planResidency({...p,vx:10}).fetch,['a']);assert.equal(reads,2);
+ console.log('2b shared ranking, pending IDs, point priority and distance reuse: ok');
+}
 {// 1 urgent resident packs stay
  const packs=[near,a,b,far];const base1={packs,pending:new Set(),px:0,pz:25,release:true,budget:100*MB};
  let pl=A.planResidency({...base1,resident:new Set(['near','a','b','far'])});

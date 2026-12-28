@@ -14,6 +14,11 @@ These changes are on the local `codex/dec27-preview` branch. The production site
 - After 25 seconds ashore, dive room disposal now releases its own `window.__under` handle, removes root touch and context listeners and prevents a late chart response from allocating canvases. `node tests/under-dispose.cjs` exercises the real shore timer, quick re-entry, a second mount and delayed chart work.
 - Leaving a still-loading island clears the deferred shore bake. That callback captured the old scene, renderer and world when the baked shore file was unavailable. The remount case in `tests/area-load.cjs` reproduced an obsolete bake on the next island. It now verifies zero calls for a retired world and one call after a live world's last retry.
 
+### Area planning
+
+- `rankMissing` in `lib/town/areaPacks.ts` keeps the pack and its distance with the ordering score. The planner no longer constructs a 96- or 103-entry lookup table each tick. It skips a second box distance when standing still, reuses the measured distance for the fill radius, and keeps the order within each priority group. The public phase-2 helper orders every missing pack. Only an active plan filters pending IDs. The 20 m eviction margin, position lookahead, release cap and 100 MiB soft budget all stay the same.
+- The ordered fetch and release lists matched `344bd8199` on 25,000 seeded combinations and 1,704 sampled plans from both maps. A Node microbenchmark on the Mac took 22.01 to 15.06 microseconds per moving plan and 17.85 to 12.03 per idle plan on the budgeted path. Planning normally runs once every 400 ms. The improvement is small relative to a frame. Run `area-refill`, `area-net`, `area-ride`, `area-load`, `area-packs` and `stadium2-area` before changing the ranking.
+
 ### Drawing and first load
 
 - Only the island uses `LoadingBeanCast` at startup. The actual arcade transition renders its own SVG. Dropping the five unused arcade placeholders keeps the island's five inline WebPs, the static loader, and the media-scoped AVIF preloads intact. Keep the `src` attribute last for WebKit. Both island renders matched byte for byte before and after. Run `splash-cast-loading` and `x3-loading-cast` for layout, file selection, placeholders and attribute order.
