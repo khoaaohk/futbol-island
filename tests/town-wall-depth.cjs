@@ -61,4 +61,24 @@ assert(glass(day,0)[2]>glass(day,0)[0] && glass(sunset,0)[2]<glass(sunset,0)[0])
 assert(glass(sunset,0,west,1.4)[0]<row[0]*.6,'dark room at the sill');
 const lamp=[1,.82,.58];
 assert(glass(night,0,west,.4,lamp).every((v,i)=>v>=lamp[i] && v<lamp[i]+.1), 'night lamps dominate their reflections');
-console.log('town-wall-depth passed for day, sunset and night');
+
+// The stadium apron and its notch fills share a sand colour with plaster. The high terrace
+// should never turn that paving white at the seam. Keep the paint on vertical planes.
+for (const flat of [true,false]) {
+  const geometry=new T.PlaneGeometry(1.8,4);
+  if(flat) geometry.rotateX(-Math.PI/2);
+  geometry.translate(-205,flat?4.15:6.15,-145.92);
+  const material=new T.MeshStandardMaterial({color:'#eddfbb'});
+  const mesh=new T.Mesh(geometry,material);
+  mesh.userData.paintNoShadow=true;
+  const colors=new Float32Array(geometry.attributes.position.count*3);
+  for(let j=0;j<geometry.attributes.position.count;j++) {
+    // Vertical walls undo the legacy 68% foot tint. A raised flat is already above that ramp.
+    const foot=!flat&&geometry.attributes.position.getY(j)<6;
+    material.color.clone().multiplyScalar(foot ? .68 : 1).toArray(colors,3*j);
+  }
+  art.finishWall(geometry,colors,mesh);
+  for(let i=0;i<colors.length;i+=3)
+    assert.equal(new T.Color().fromArray(colors,i).getHexString(),flat?'eddfbb':'f6eee2');
+}
+console.log('town-wall-depth passed for day, sunset, night and elevated paving');

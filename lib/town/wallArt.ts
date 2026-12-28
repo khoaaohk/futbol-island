@@ -320,7 +320,8 @@ export function finishWall(geom:T.BufferGeometry,colors:Float32Array,object:T.Me
  let W=object.geometry.userData.wall as Float32Array|null|undefined;
  const uv=geom.getAttribute('uv'),P=geom.getAttribute('position');geom.computeBoundingBox();const b=geom.boundingBox!,gy=b.min.y;
  if(!W){const cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2,H=b.max.y-gy,hut=!home&&HUT_PAINT.has(hexOf(object))&&H>2.4&&H<3.4&&b.max.x-b.min.x>4&&b.max.x-b.min.x<6?{id:'hut',x:0,z:0,w:0,d:0,L:1.1}:undefined,at=home?undefined:place(cx,cz)??hut,
-  id=home??at?.id??(hexOf(object) in RETONE['*']&&(H>=1.6||gy>1.8)?'*':undefined);if(!id||object.userData.clothAt||object.userData.cloth||object.userData.swayRock||uv.getY(0)<-500)return;
+  // The high stadium terrace has ground panels in the same sand colour as plaster.
+  id=home??at?.id??(hexOf(object) in RETONE['*']&&(H>=1.6||gy>1.8&&!(H<.15&&object.userData.paintNoShadow&&object.geometry.type==='PlaneGeometry'))?'*':undefined);if(!id||object.userData.clothAt||object.userData.cloth||object.userData.swayRock||uv.getY(0)<-500)return;
   const c=(object.material as T.MeshStandardMaterial).color,hex=hexOf(object),to=RETONE[id]?.[hex]??RETONE['*'][hex],tint=object.userData.vertexTint as Float32Array|undefined,t=new Float32Array(P.count*3),q=to?rgb(tone(to)):[c.r,c.g,c.b];
   if(to)for(let i=0;i<colors.length;i+=3){colors[i]*=q[0]/c.r;colors[i+1]*=q[1]/c.g;colors[i+2]*=q[2]/c.b;}
   for(let i=0;i<t.length;i++)t[i]=q[i%3]*(tint&&tint.length===t.length?tint[i]:1);W=classify(geom,object.geometry.index,hex,t,at);if(!W)return;}
