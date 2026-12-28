@@ -218,7 +218,13 @@ export function layoutMap(options:MapLayoutOptions={}):MapLayout{
  // the smallest maps: a mark still on a label or a tap target after all that is left out rather than drawn on top
  {const rects=labels.filter(l=>!l.hidden).map(l=>rectOf(l.x,l.z,l.w,l.h));
   const solid=dots.filter(d=>!d.of.startsWith('u:'));
-  pins=pins.map(p=>Math.hypot(p.x-p.ox,p.z-p.oz)>64||rects.some(b=>circleTouchesRect(p,p.r,b))||solid.some(d=>Math.hypot(p.x-d.x,p.z-d.z)<p.r+d.r-.05)||under.some(e=>Math.hypot(p.x-e.x,p.z-e.z)<p.r+e.r-.05)?{...p,hidden:true}:p);pins=[...pins,...under];}
+  const bad=(p:MapPin,m:Circle)=>Math.hypot(m.x-p.ox,m.z-p.oz)>64||rects.some(b=>circleTouchesRect(m,p.r,b))||[...solid,...under].some(d=>Math.hypot(m.x-d.x,m.z-d.z)<p.r+d.r-.05);
+  // Dec 28 2026: a mark wedged between two signs takes the nearest free spot (two jobs were missing on small phones) before it is left out
+  pins.forEach((p,i)=>{if(!bad(p,p))return;
+   for(let R=3;R<=40;R+=3)for(let a=0;a<24;a++){const t=a*Math.PI/12,m={x:round(p.ox+Math.sin(t)*R),z:round(p.oz+Math.cos(t)*R),r:p.r};
+    if(!bad(p,m)&&!pins.some((o,q)=>q!==i&&!o.hidden&&Math.hypot(m.x-o.x,m.z-o.z)<p.r+o.r+gap)){pins[i]={...p,x:m.x,z:m.z};return;}}
+   pins[i]={...p,hidden:true};});
+  pins=[...pins,...under];}
  const out:MapLayout={k,pins,labels,byId:Object.fromEntries(labels.map(l=>[l.id,l])),pinAt:Object.fromEntries(pins.map(p=>[p.kind+':'+p.id,p])),dotR,stationR,dots};
  cache.set(key,out);return out;
 }

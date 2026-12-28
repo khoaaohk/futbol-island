@@ -93,7 +93,11 @@ test('map key: V / F / J explain themselves; one J per job; no flight-area text;
   await expect(legend).not.toContainText('Places');
   expect(await legend.locator('li').evaluateAll(li => new Set(li.map(l => Math.round(l.getBoundingClientRect().top))).size)).toBeLessThanOrEqual(2);
   await expect(dialog.getByText(/flight area/i)).toHaveCount(0);
-  await expect(dialog.locator('[data-coral-cay="court"] text')).toHaveText('BEACH SOCCER');
+  // Names are drawn once, in the label layer, as the window shows them (Dec 27 2026): the court is drawn, and its name appears when the map is moved to Coral Cay.
+  await expect(dialog.locator('[data-coral-cay="court"]')).toHaveCount(1);
+  const courtName = dialog.locator('[data-map-label="beach-soccer"] text').first();
+  for (let i = 0; i < 24 && !(await courtName.count()); i++) { await press(dialog.getByRole('button', { name: 'Move map right' }), info); await page.waitForTimeout(350); }
+  await expect(courtName).toHaveText('BEACH SOCCER');
   // Tooltip per kind, above its key entry and on screen; one at a time.
   const tips: [string, string][] = [['vending', 'Vending machines: spend coins on books, packs and gear'], ['fishing', 'Fishing spots: catch fish to sell at Rosa’s market'], ['job', 'Jobs: help out to earn coins']];
   const vw = page.viewportSize()!.width;
