@@ -19,7 +19,7 @@ import {comicTimeOverride} from '../graphics/comicLook';
 import {readTimeOfDay} from '../town/fishing/timeOfDay';
 import {EMOTE} from '../town/emoteReact';
 import {npcDress} from '../town/beanLooks';
-import {BD} from '../graphics/libraryBeanSkin';
+import {BD} from '../graphics/beanSkin';
 import {createLearnCoins,LEARN_COINS_EARNED} from '../town/learnCoins';
 import {creditOnce} from '../arcade/arcadeWallet';
 import {tapHaptic} from '../town/haptics';
@@ -44,7 +44,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
  function make(){const d=queue.shift()!,e=npcs.add(d),k=npcDress(d),own=DECK_CAST.find(c=>c.id===d.id)!.dress;e.rig.setBeanLook({...k.look,...own.look},{...k.outfit,...own.outfit});made.push(e);by.set(d.id,e);roots.push(e.rig.root);
   if(d.id===VASCO){e.seat=boardPose(createTrickPose(),0,0,1/e.rig.profileScale);e.worker=true;}
   if(e.seat)rest.set(d.id,copyTrickPose(createTrickPose(),e.seat));lamp=-1;}
- /* The lamps' light on a body multiplies the paint itself (the bean's own table of colours, libraryBeanSkin.ts BD), a little warm, more near a lamp:
+ /* The lamps' light on a body multiplies the paint itself (the bean's own table of colours, beanSkin.ts BD), a little warm, more near a lamp:
   * dark hair stays dark. (A glow added on top laid a veil over hair and skin.) A new face writes the plain colours again: then it is laid on again. */
  const paint=new Map<Entry,{row:Float32Array;plain:Float32Array;mark:number}>();
  function light(){const n=clamp((1-(WATER_UNIFORMS.uWaterNight.value as T.Vector3).y)/.225-1,0,1),same=n===lamp||Math.abs(n-lamp)<.02&&n>0&&n<1;if(same&&lamp===0)return;if(!same)lamp=n;
