@@ -62,8 +62,8 @@ export const areaChurnFix=()=>q('pb_area_churn')!=='0';
  *  that is the spare 60 Hz beat), never in the beat Town is about to draw in; at most AREA_FILL_MS of fills per beat plus their flush
  *  (the GPU upload, which fl_pace's cap does not count) and AREA_BEAT_BYTES; after MAX_SKIPS beats without a spare one a single chunk
  *  goes anyway (fills always finish). (2) While the player flies (AIR_Y m up) or moves faster than FAST_MS m/s, nothing is released
- *  unless resident bytes pass AIR_RELEASE_OVER x the budget (a release frees memory the next turn refills; releases are past 300 m,
- *  beyond the haze), and an over-budget release is still rate limited to RELEASE_MAX packs a tick unless past 2 x the budget. */
+ *  until resident bytes exceed AIR_RELEASE_OVER times the budget, or TRAIN_RELEASE_OVER on rails. This avoids reloading distant
+ *  scenery with every turn. Even under pressure, release at most RELEASE_MAX packs per tick through twice the budget. */
 export const lagArea=()=>q('lag')!=='0'&&q('lag_area')!=='0';
 /** area-refill (Dec 4 2026, AREA-REFILL-DEC4.md). Dec 5 2026: ON: real iPhone XS (Dec 4, 2 pairs of 8-min flights + stands on live
  *  push 11: standing fills / releases 22-24 pairs + ~3 MB per 2 min -> none) and real iPhone 13 Pro Max (Dec 5, push 12: far empties
@@ -84,7 +84,7 @@ export const areaRefill=()=>q('lag')!=='0'&&q('lag_arearefill')!=='0';
  *  Max saw no holes either way. `&lag_arearide=0` (or `&lag=0`) restores the tick-only requests. */
 export const areaRide=()=>q('lag')!=='0'&&q('lag_arearide')!=='0';
 export const URGENT_REQUESTS=4,JUMP_M=40,STUCK_MS=1000;
-export const AREA_FILL_MS=4,AREA_BEAT_BYTES=1048576,AIR_Y=8,FAST_MS=6,AIR_RELEASE_OVER=1.5;
+export const AREA_FILL_MS=4,AREA_BEAT_BYTES=1048576,AIR_Y=8,FAST_MS=6,AIR_RELEASE_OVER=1.5,TRAIN_RELEASE_OVER=1.3;
 /** Low-memory residency (release past RELEASE_R, NEAR budget): touch devices (every iPhone / iPad, Android phones); desktop keeps all.
  *  `&pb_area_release=1|0` forces it. */
 export function areaLowMemory():boolean{
@@ -292,7 +292,7 @@ export function planTick(){
   extraR:.5*Math.max(0,S.py),points:[...S.viewers.values()],urgent,release:S.low&&!S.keep&&(globalThis as {__fiWhole?:boolean}).__fiWhole!==true/* REL-10: the strong tier (camViews tier.ts) keeps what it loaded: a passed area is still there on the way back */,evict:areaRefill()&&!airborne(),skip:pol?.skip,
   young:S.churn?new Set([...youngPacks(t),...protect]):protect,...(S.churn?{pressure:PRESSURE,releaseR:CHURN_RELEASE_R}:{})});
  // release (never what a hold waits on, never a pack being filled); churn fix: rate limited unless far over the budget
- let freedArr=0,freedN=0;const cap=releaseCap(S.churn,residentArr(),t-S.lastRel,lagArea(),airborne());
+ let freedArr=0,freedN=0;const cap=releaseCap(S.churn,residentArr(),t-S.lastRel,lagArea(),airborne(),S.train);
  const relIds:string[]=[],rel=(id:string,max=RELEASE_MAX)=>{if(freedN>=max||urgent.has(id)/* Dec 22 2026: whoever asks: a pack the next tick fetches again (R8 did: 2.5 times a second, for good) */||protect.has(id)||S.pending.has(id))return;const p=S.byId.get(id);if(!p)return;
   relIds.push(id);for(const k of p.chunks)freedArr+=api.release(k);S.resident.delete(id);S.filledAt.delete(id);freedN++;};
  for(const id of plan.release){if(freedN>=cap)break;rel(id,cap);}
@@ -308,10 +308,11 @@ export function planTick(){
  if(t-S.stats.lastBeacon>5000){S.stats.lastBeacon=t;const st=areaStats();beacon(`area:resident ${st.residentMB.toFixed(1)}MB ${st.chunks} x${st.popin}`);}
 }
 /** Packs a plan tick may release. rc-on: no cap without the churn fix or past 1.2 x the budget, else RELEASE_MAX (RELEASE_GAP_MS apart).
- *  lag_area: none while airborne unless past AIR_RELEASE_OVER x the budget; the over-budget burst is capped too unless past 2 x. Pure. */
-export function releaseCap(churn:boolean,arr:number,sinceRel:number,lag:boolean,air:boolean):number{
+ *  A fast train has a predictable route. Release distant packs sooner on rails, keeping the usual flight margin for free turns.
+ *  Only lower the threshold with churn protection on. It keeps young packs and caps bursts through twice the budget. */
+export function releaseCap(churn:boolean,arr:number,sinceRel:number,lag:boolean,air:boolean,train=false):number{
  let cap=!churn||arr>1.2*NEAR_BUDGET?Infinity:sinceRel<RELEASE_GAP_MS?0:RELEASE_MAX;
- if(lag){if(air&&arr<=AIR_RELEASE_OVER*NEAR_BUDGET)cap=0;else if(cap===Infinity&&churn&&arr<=2*NEAR_BUDGET)cap=RELEASE_MAX;}
+ if(lag){if(air&&arr<=(train&&churn?TRAIN_RELEASE_OVER:AIR_RELEASE_OVER)*NEAR_BUDGET)cap=0;else if(cap===Infinity&&churn&&arr<=2*NEAR_BUDGET)cap=RELEASE_MAX;}
  return cap;
 }
 /** lag_area: the player is flying (AIR_Y m over the ground... y is the height Town reports) or moving faster than walking. */

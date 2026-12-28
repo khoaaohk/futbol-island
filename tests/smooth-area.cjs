@@ -2,7 +2,7 @@
 // smooth-15 (Dec 2 2026): lag_area (lib/town/areaResidency.ts beatPlan / releaseCap / lagArea; default ON, `&lag_area=0` = rc-on).
 // Fake 60 Hz clock with the island drawing at its 30 fps cap: area uploads never land in the beat the island draws in (unless forced
 // after MAX_SKIPS), never exceed AREA_FILL_MS of fill work (+ the one chunk that always runs) per beat, and every fill still finishes;
-// releases: none while airborne under 1.5 x the budget, the over-budget burst capped; switch off = rc-on's numbers.
+// Fast travel protects up to 1.5 times the budget in flight and 1.3 times on trains. Switching lag_area off restores rc-on.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json');
@@ -52,11 +52,27 @@ ok('releaseCap: airborne under 1.5 x budget = 0; over 1.5 x = the normal rule bu
  // off = rc-on exactly
  assert.equal(R.releaseCap(true,.9*NB,1e9,false,true),3);assert.equal(R.releaseCap(true,1.3*NB,1e9,false,true),Infinity);assert.equal(R.releaseCap(false,.5*NB,1e9,false,false),Infinity);
 });
+ok('moving train sheds distant packs earlier without changing flight, station or lag-off rules',()=>{
+ const NB=A.NEAR_BUDGET;
+ const ride=(arr,lag=true,fast=true)=>R.releaseCap(true,arr,1e9,lag,fast,true);
+ assert.equal(ride(1.3*NB),0,'keep through 130 MiB');
+ assert.equal(ride(1.3*NB+1),3,'release a bounded batch under pressure');
+ assert.equal(ride(1.5*NB),3);
+ assert.equal(ride(2*NB),3);
+ assert.equal(ride(2*NB+1),Infinity);
+ for(const n of [0.9,1.2,1.3,1.5,1.6,2.1]){
+  assert.equal(ride(n*NB,true,false),R.releaseCap(true,n*NB,1e9,true,false),'station');
+  assert.equal(R.releaseCap(false,n*NB,1e9,true,true,true),R.releaseCap(false,n*NB,1e9,true,true),'churn protection off');
+  assert.equal(ride(n*NB,false),R.releaseCap(true,n*NB,1e9,false,true),'lag off');
+  assert.equal(R.releaseCap(true,n*NB,1e9,true,true,false),R.releaseCap(true,n*NB,1e9,true,true),'other fast travel');
+ }
+ assert.equal(R.releaseCap(true,1.5*NB,1e9,true,true,false),0);
+});
 ok('wiring: frame() uses beatPlan only behind lagArea, else the rc-on line; planTick uses releaseCap; areaFrame tracks the island frame',()=>{
  const src=fs.readFileSync(path.join(base,'lib/town/areaResidency.ts'),'utf8');
  assert.ok(src.includes("if(lagArea()){const b=frameBudget(),plan=beatPlan(t-S.townAt,S.townGap,dt,S.skips,b,S.holds.length?2:S.queue.some(j=>S.urgent.has(j.pack))?1:0);"/* Dec 22 2026: pieces needed now also load on slow frames (tests/area-net.cjs rows 6, 13) */));
  assert.ok(src.includes("else if(dt>LATE_FRAME_MS&&S.skips<MAX_SKIPS){S.skips++;}else{S.skips=0;const b=frameBudget();uploadSlice(b.bytes,b.ms);}"),'off = rc-on frame()');
- assert.ok(src.includes('const cap=releaseCap(S.churn,residentArr(),t-S.lastRel,lagArea(),airborne());'));
+ assert.ok(src.includes('const cap=releaseCap(S.churn,residentArr(),t-S.lastRel,lagArea(),airborne(),S.train);'));
  assert.ok(src.includes('S.townAt=t;'));
 });
 process.exitCode=failed?1:0;console.log(failed?failed+' failed':'all ok');
