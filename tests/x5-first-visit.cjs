@@ -1,5 +1,5 @@
 // x5-first-visit (Dec 15 2026, WEEK-AUDIT-2 section 5 + fixes 4 / 9 / 11 / 12): node tests/x5-first-visit.cjs
-// 1 welcome cards: 5 cards, each field's words <= before, the map + the stadium's name (brand switch) on them, no "MLS GO"; the toast
+// 1 welcome cards: 5 cards, original per-field word limits plus the two mobile tips, the map + the stadium's name (brand switch) on them, no "MLS GO"; the toast
 // 2 travel map: the opening pan (stadiumPan) on 390 x 844 / 375 x 667 frames holds the stadium pin + its short label AND the square's pin;
 //   far east (Coral Cay) it still centres on the player; the pin is MAP_PLACES[5] at the arrival (y2: -197.6, -38.2)
 // 3 NEW on the pin: one key, read by the map, written once by stadium2Area within 120 m (the arrival spot is inside that ring)
@@ -21,10 +21,21 @@ const {STADIUM_NAME}=load(path.join(base,'lib/stadium/dripfc.ts'));
 // 1 ------------------------------------------------------------------------------------------------------------------------------
 const cards=src=>{const m=src.match(/const steps:Step\[\]=(\[[\s\S]*?\n\]);/);assert.ok(m,'steps array');return vm.runInNewContext(m[1],{COIN_QUEST:{length:129},STADIUM_NAME});};
 const words=s=>(s||'').split(/\s+/).filter(w=>/[A-Za-z0-9]/.test(w)).length;
-ok('1 welcome cards: 5, same ids, each copy / note <= its old word count; the map + the Stadium named; no MLS GO; generic wording',()=>{
+ok('1 welcome cards: 5, same ids, original word limits plus the mobile controls; the map + the Stadium named; no MLS GO; generic wording',()=>{
  const now=cards(read('components/IslandOnboarding.tsx')),was=cards(old('components/IslandOnboarding.tsx'));
  assert.equal(now.length,5);assert.equal(JSON.stringify(now.map(c=>c.id)),JSON.stringify(was.map(c=>c.id)));
- for(let i=0;i<5;i++)for(const k of ['eyebrow','title','copy','note'])assert.ok(words(now[i][k])<=words(was[i][k]),`${now[i].id}.${k}: ${words(now[i][k])} > ${words(was[i][k])}`);
+ // Dec 19 (8905fe44d) added two control tips after the Dec 15 copy budget.
+ // Require the exact tips, then count every other word against the original limit.
+ const tips=new Map([
+  ['earn','Look up before you receive: drag to look around.'],
+  ['learn','(in Eye level, pick another view first)'],
+ ]);
+ for(const [i,card] of now.entries())for(const k of ['eyebrow','title','copy','note']){
+  const tip=k==='copy'&&tips.get(card.id);
+  if(tip)assert.ok(card.copy.includes(tip),card.id+' missing mobile instruction');
+  const n=words(tip?card.copy.replace(tip,''):card[k]),limit=words(was[i][k]);
+  assert.ok(n<=limit,card.id+'.'+k+': '+n+' > '+limit);
+ }
  const all=now.map(c=>[c.copy,c.note].join(' ')).join(' ');assert.match(all,/\bopen the map\b/i);assert.ok(all.includes(STADIUM_NAME),'the switch name');
  assert.match(now.find(c=>c.id==='balls').copy,/the Stadium/);assert.match(now.find(c=>c.id==='earn').note,/watch or join a match/);assert.doesNotMatch(all,/MLS GO/);
  assert.match(read('components/IslandOnboarding.tsx'),/import \{STADIUM_NAME\} from '@\/lib\/stadium\/dripfc'/);
