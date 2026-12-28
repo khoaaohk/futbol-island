@@ -355,6 +355,8 @@ export async function fetchAreaPack(m:IslandManifest,id:string,o:LoadOptions&{ca
  const w=wholeManifest(m),p=w.packs.find(q=>q.id===id);if(!p)throw new PrebuiltUnavailable('integrity','no pack '+id);
  const cache=await openCache(cacheKey(w),o.caches);
  const gz=await packBytes(w,p,cache,{retries:1,timeoutMs:60000,stallMs:15000,backoffMs:500,...o},{priority:'low'} as RequestInit);
+ // Cache Storage reads can finish after this island closes. Cancel only this reader before borrowing a buffer or checking the pack for corruption.
+ aborted(o.signal);
  if(!areaPoolOn()){const buf=await gunzipExact(gz,p.raw,p.id);return {id:p.id,bytes:p.bytes,raw:p.raw,chunks:await decodePackSliced(buf,p.id)};}
  // churn fix (Dec 1 night): the decode buffer comes from a small pool and goes back when the caller is done (Pack.done)
  const into=poolTake(p.raw);let ok=false;

@@ -41,6 +41,40 @@ ok('beachpre alone: only beach destinations; pill only while preparing; bp: line
   assert.equal(committed, 1); assert.deepEqual(E.pills, [true, true], 'the pill stays up through the frames after the cut');
   for (let i = 0; i < 3; i++) { E.adv(20); E.A.arriveTick(E.now); } assert.deepEqual(E.pills, [true, true, false]); assert.match(E.lines[0], /^bp:station-west h\d+ p\d+ k1 m\d+ w0 l-1 f20,20,20$/);
 });
+ok('Town disposal cancels active preparation and late pack callbacks across a remount', () => {
+  for (const to of ['stadium', 'station-west']) for (const held of [true, false]) {
+    const E = load('?lag_stadpre=2&lag_beachpre=1'), dest = { x: 0, z: 0 };
+    const commits = [], compiled = [];
+    function attach(id) {
+      const scene = new T.Scene();
+      scene.add(new T.Mesh(new T.BoxGeometry(), new T.MeshBasicMaterial()));
+      E.A.arrivePorts({ scene, camera: new T.PerspectiveCamera(),
+        renderer: { properties: { get: () => ({}) }, compile: () => compiled.push(id) } });
+    }
+    const tick = () => { E.adv(16); E.A.arriveTick(E.now); };
+    attach('old');
+    const resume = E.A.wrapTravel(to, dest, () => commits.push('old'));
+    if (!held) resume();
+    E.A.arrivePorts(null);
+    assert.equal(E.pills.at(-1), false, 'dismiss the interrupted trip');
+    attach('new');
+    tick();
+    E.A.wrapTravel('station-west', dest, () => commits.push('new'))();
+    if (held) resume();
+    for (let i = 0; i <= E.A.AFTER_FRAMES; i++) tick();
+    assert.deepEqual(compiled, ['new']);
+    assert.deepEqual(commits, ['new']);
+    assert.equal(E.pills.at(-1), false);
+  }
+});
+ok('initial null ports preserve travel without a renderer', () => {
+  const E = load('?lag_beachpre=1');
+  let commits = 0;
+  E.A.wrapTravel('station-west', { x: 0, z: 0 }, () => commits++)();
+  E.A.arrivePorts(null);
+  E.A.arriveTick(16);
+  assert.equal(commits, 1);
+});
 ok('stadpre=2 (night-fixes): the stadium trip holds the pill while the destination settles (ground chunks first, plaza-flags by name), capped SP2_CAP_MS, sp: line; =1 / other trips untouched', () => {
   const c = () => {};
   const E1 = load('?lag_stadpre=1'); assert.equal(E1.A.stadPreMode(), 1); assert.equal(E1.A.wrapTravel('stadium', { x: 0, z: 0 }, c), c, '=1: no hold (the crowd prebuild only)');

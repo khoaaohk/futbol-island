@@ -123,9 +123,13 @@ type Trip={to:string;tag:'bp'|'sp'|'tp';cap:number;t0:number;tHold:number;tPrep:
  /** stadpre=2 early start: the warm options + destination for the second pass after the hold (objects that came with the packs), the
   *  slices + items done during the hold */again?:{x:number;z:number;o:WarmOpts}|null;early?:{k:number;w:number};
  /** roomtex (stadpre=2): programs left at the cut (they keep settling behind the AFTER_FRAMES frames) */tail?:number};
-let trip:Trip|null=null,ports:{renderer:R;scene:T.Scene;camera:T.Camera}|null=null;
-/** Town: the renderer / scene / camera the destination warm uses (null = none: nothing to prepare, the commit runs at the next tick). */
-export function arrivePorts(p:typeof ports){ports=p;}
+let trip:Trip|null=null,ports:{renderer:R;scene:T.Scene;camera:T.Camera}|null=null,mount=0;
+/** Town detaches its renderer on disposal. Discard the old warm jobs and invalidate callbacks
+ *  waiting for packs. With no renderer attached, trips still commit on the next tick. */
+export function arrivePorts(p:typeof ports){
+ if(ports&&!p){mount++;trip=null;lastNow=0;areaPillHold(false);}
+ ports=p;
+}
 
 /**
  * go() wraps the map trip's commit with this (before the pack hold). Default: returns `commit` unchanged. With beachpre (beach
@@ -134,17 +138,17 @@ export function arrivePorts(p:typeof ports){ports=p;}
  */
 export function wrapTravel(to:string,dest:{x:number;z:number}|null,commit:()=>void):()=>void{
  const bp=beachPreFor(to),sp2=to==='stadium'&&stadPreMode()===2,tp=!bp&&!sp2&&stationPreFor(to);if(!sp2&&!bp&&!tp)return commit;
- const t0=performance.now();areaPillHold(true);
+ const owner=mount,t0=performance.now();areaPillHold(true);
  if(sp2){/* roomslice (Dec 6 2026, real XS shift 4: `sp:stadium h1290-2740 p1202-1227 .. l2/l11/l13 .. x`): the settle started only after
    the pack hold (h), then always hit SP2_CAP_MS: pill 4-6 s. Now it starts AT THE MAP TAP and runs during the hold; the hold's commit
    then runs a short second pass (objects that came with the packs) and the cut, capped SP2_CAP_MS after the hold as before. */
   const o:WarmOpts={settle:true,names:SP2_NAMES,first:SP2_FIRST,polls:SP2_SETTLE,touches:SP2_SETTLE};const warm=dest&&ports?createDestWarm(ports.renderer,ports.scene,ports.camera,dest.x,dest.z,o):null;
   const mine:Trip={to,tag:'sp',cap:SP2_CAP_MS,t0,tHold:t0,tPrep:t0,jobs:warm?[warm]:[],k:0,max:0,commit,capped:false,after:-1,frames:[],warm,ready:false,again:dest&&ports?{x:dest.x,z:dest.z,o}:null};
   trip=mine;
-  return ()=>{if(trip!==mine){commit();return;}/* replaced by a later trip: as without the switch */
+  return ()=>{if(owner!==mount)return;if(trip!==mine){commit();return;}/* replaced by a later trip: as without the switch */
    const now=performance.now();areaPillHold(true);mine.tHold=now;mine.tPrep=now;mine.early={k:mine.k,w:mine.warm?.items??0};mine.k=0;mine.ready=true;};
  }
- return ()=>{const now=performance.now();const warm=dest&&ports?createDestWarm(ports.renderer,ports.scene,ports.camera,dest.x,dest.z,sp2?{settle:true,names:SP2_NAMES,first:SP2_FIRST}:{settle:true}):null;
+ return ()=>{if(owner!==mount)return;const now=performance.now();const warm=dest&&ports?createDestWarm(ports.renderer,ports.scene,ports.camera,dest.x,dest.z,sp2?{settle:true,names:SP2_NAMES,first:SP2_FIRST}:{settle:true}):null;
   areaPillHold(true);trip={to,tag:sp2?'sp':tp?'tp':'bp',cap:sp2?SP2_CAP_MS:PREP_CAP_MS,t0,tHold:now,tPrep:now,jobs:warm?[warm]:[],k:0,max:0,commit,capped:false,after:-1,frames:[],warm};};
 }
 /** Town, once per frame before the travel step (`now` = the frame's rAF time): one slice of the trip's jobs; the commit when they are done

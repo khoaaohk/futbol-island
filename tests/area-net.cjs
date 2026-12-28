@@ -91,6 +91,38 @@ const until = async (s, max, f) => { const t0 = s.T(); while (s.T() - t0 < max) 
     const m = { ...B.raw, base: '/island/' + B.id + '/packs/' }, o = { caches: { open: async () => cache, keys: async () => [], delete: async () => true }, fetchImpl: async () => new Response(good) };
     await assert.rejects(L.fetchAreaPack(m, p.id, o)); assert.equal(gone.length, 1, 'deleted from Cache Storage'); assert.equal(gone[0], keys[0]); assert.deepEqual((await L.fetchAreaPack(m, p.id, o)).chunks.map(c => c.key).sort(), [...p.chunks].sort()); });
 
+  await ok('14b closing an island during a valid cache read skips its decode and leaves the pack usable by another reader', async () => {
+    const p = [...B.raw.packs].sort((a, b) => a.bytes - b.bytes)[0], file = path.join(S.base, 'public', p.file.replace(/^\//, ''));
+    if (!fs.existsSync(file)) return 'skipped: no pack files here';
+    const good = fs.readFileSync(file), m = { ...B.raw, base: '/island/' + B.id + '/packs/' };
+    for (const pool of [true, false]) {
+      let reads = 0, deleted = 0, requests = 0, inflates = 0;
+      const L = S.load('lib/town/islandPacks.ts', {}, {
+        globalThis: { location: { search: pool ? '' : '?pb_area_pool=0' } },
+        DecompressionStream: class extends DecompressionStream { constructor(format) { super(format); inflates++; } },
+      });
+      const closed = new AbortController();
+      const cache = {
+        match: async () => {
+          const hit = new Response(good);
+          if (++reads > 1) return hit;
+          return { arrayBuffer() { const body = hit.arrayBuffer(); closed.abort(); return body; } };
+        },
+        delete: async () => { deleted++; return true; },
+      };
+      const options = { caches: { open: async () => cache }, fetchImpl: async () => { requests++; return new Response(good); } };
+      const [, other] = await Promise.all([
+        assert.rejects(L.fetchAreaPack(m, p.id, { ...options, signal: closed.signal }), { reason: 'aborted' }),
+        L.fetchAreaPack(m, p.id, options),
+      ]);
+      assert.deepEqual(other.chunks.map(c => c.key).sort(), [...p.chunks].sort());
+      assert.equal(inflates, 1, 'only the live reader unzips the pack');
+      assert.equal(L.areaPoolStats.taken, pool ? 1 : 0);
+      assert.equal(deleted, 0); assert.equal(requests, 0);
+      other.done?.();
+    }
+  });
+
   await ok('15 wiring: Town hands over the camera that drew the picture; a 404 asks for the newer release', () => {
     assert.ok(/areaFrame\(location\.x,location\.z,player\.root\.position\.y,!!trainRide\.active,camera\);/.test(src('components/Town.tsx'))); assert.ok(/gone\(\)\{void updateWatch\(\)\?\.check\(true\);\}/.test(src('lib/town/prebuiltIsland.ts'))); });
 

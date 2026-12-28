@@ -111,14 +111,15 @@ try{(globalThis as unknown as {__fiAreaLog?:unknown}).__fiAreaLog=(since=0)=>S.l
 const LOG_MAX=400;
 function alog(kind:string,txt:string){S.log.push([Math.round(now()),kind,txt]);if(S.log.length>LOG_MAX)S.log.splice(0,S.log.length-LOG_MAX);}
 type Hold={packs:Set<string>;all:Set<string>;until:number;commit:()=>void;name:string;t0:number};
-const S={phase:'off' as Phase,m:null as IslandManifest|null,api:null as AreaSlotApi|null,packs:[] as (AreaPack&{arr?:number})[],byId:new Map<string,{id:string;chunks:string[];arr?:number;bytes:number}>(),
+const emptySession=()=>({phase:'off' as Phase,disposePolicy:null as null|(()=>void),m:null as IslandManifest|null,api:null as AreaSlotApi|null,packs:[] as (AreaPack&{arr?:number})[],byId:new Map<string,{id:string;chunks:string[];arr?:number;bytes:number}>(),
  resident:new Set<string>(),pending:new Set<string>(),fails:new Map<string,{n:number;at:number}>(),
  queue:[] as {pack:string;chunks:PackChunk[];k:number;done?:()=>void}[],px:NaN,pz:NaN,py:0,vx:0,vz:0,lt:0,train:false,
  viewers:new Map<string,{x:number;z:number;r:number}>(),holds:[] as Hold[],popLog:[] as [string,string,number,number][],guard:{packs:new Set<string>(),until:0},shore:null as null|(()=>void),
  timer:null as ReturnType<typeof setInterval>|null,unsub:null as null|(()=>void),paused:false,raf:0,lastRaf:0,skips:0,low:false,keep:false,churn:true,filledAt:new Map<string,number>(),lastRel:-1e9,
  stats:{fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0,stuck:0,stuckMax:0},townAt:-1e9,townGap:1000/30,beats:0,
  log:[] as [number,string,string][],urgent:new Set<string>() as ReadonlySet<string>,waitSince:new Map<string,number>(),lastWait:'',lastStuckBeacon:-1e9,soon:false,
- cam:null as AreaCam|null,air:new Map<string,AbortController>(),downAt:0,probeAt:0,quiet:0,jump:false};
+ cam:null as AreaCam|null,air:new Map<string,AbortController>(),downAt:0,probeAt:0,quiet:0,jump:false});
+const S=emptySession();
 /** Town's THREE camera, as far as the view test reads it. */
 export type AreaCam={matrixWorld:{elements:ArrayLike<number>};fov:number;aspect:number};
 
@@ -127,9 +128,15 @@ export type AreaCam={matrixWorld:{elements:ArrayLike<number>};fov:number;aspect:
 export function beginAreaResidency(m:IslandManifest,have:Iterable<string>,api:AreaSlotApi){
  stopAreaResidency();const w=wholeManifest(m);
  S.m=w;S.api=api;S.packs=w.packs.map(p=>({...areaPack(p),arr:p.arr}));S.byId=new Map(w.packs.map(p=>[p.id,p]));
- S.resident=new Set(have);S.churn=areaChurnFix();S.filledAt=new Map([...S.resident].map(id=>[id,now()]));S.lastRel=-1e9;S.pending.clear();S.fails.clear();S.queue=[];S.low=areaLowMemory()&&!areaKeep();S.keep=areaKeep();S.phase='phase1';
- S.stats={fills:0,releases:0,fails:0,popin:0,bytesIn:0,lastBeacon:0,stuck:0,stuckMax:0};S.waitSince.clear();S.urgent=new Set();S.downAt=S.probeAt=S.quiet=0;
+ S.resident=new Set(have);S.churn=areaChurnFix();S.filledAt=new Map([...S.resident].map(id=>[id,now()]));S.low=areaLowMemory()&&!areaKeep();S.keep=areaKeep();S.phase='phase1';
  beacon(`area:phase1 ${S.resident.size}/${w.packs.length} ${m.areaPoint??'rule'}${S.low?' low':''}`);
+ // A title timer or a lazy stadium import can finish after a second island has mounted.
+ // Capture only the request map, whose identity already separates late pack completions.
+ const owner=S.air;
+ return {
+  start:()=>{if(owner===S.air)startAreaPhase2();},
+  install:(attach:()=>undefined|(()=>void))=>{if(owner===S.air)S.disposePolicy=attach()??null;},
+ };
 }
 export function startAreaPhase2(){
  if(S.phase!=='phase1'||!S.m)return;S.phase='phase2';beacon('area:phase2');
@@ -142,9 +149,22 @@ export function startAreaPhase2(){
 }
 /** area-net: the device is online again / the tab is back: try now; requests still in the air get two more ticks to show a byte. */
 function wake(){if(hidden())return;S.probeAt=0;S.quiet=HANG_TICKS-2;planTick();}
-export function stopAreaResidency(){if(S.timer)clearInterval(S.timer);S.timer=null;S.cam=null;try{removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);}catch{/* no page */}try{S.unsub?.();}catch{/* listener gone */}S.unsub=null;S.paused=false;if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);S.raf=0;S.phase='off';S.queue=[];S.holds=[];S.api=null;S.m=null;
- S.shore=null; // A deferred bake closes over Town's scene and renderer until the last area arrives.
- for(const a of S.air.values())a.abort();S.air=new Map();/* its own per session: a late answer to the last one was taken for one of the next */}
+export function stopAreaResidency(){
+ if(S.phase==='off')return;
+ if(S.timer)clearInterval(S.timer);
+ if(S.raf&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(S.raf);
+ try{removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake);}catch{/* no page */}
+ try{S.unsub?.();}catch{/* listener gone */}
+ try{S.disposePolicy?.();}catch{/* already detached */}policy=null;
+ // Drop the manifest, pending counts, viewers, motion and deferred shore bake before cancelling
+ // the old requests. A later camera checks pending even if this loader is off.
+ const air=S.air;
+ Object.assign(S,emptySession());
+ upMsAcc=0;
+ areaPillHold(false);
+ for(const a of air.values())a.abort();
+ air.clear();
+}
 export const areaPhase=()=>S.phase;
 export const areaActive=()=>S.phase!=='off';
 
@@ -315,14 +335,14 @@ function urgentRefill(u:ReadonlySet<string>){
 }
 /** area-ride: after the current task: a jump seen in Town's frame = the whole plan now; an upload finished = the next urgent pack of the last
  *  plan (its set: what the stadium policy took out must not come back in between, and no second sphere scan per upload). */
-function refillSoon(){if(S.soon||typeof setTimeout!=='function')return;S.soon=true;setTimeout(()=>{S.soon=false;try{if(S.jump){S.probeAt=0;planTick();}else urgentRefill(S.urgent);}catch{/* next tick */}},0);}
+function refillSoon(){if(S.soon||typeof setTimeout!=='function')return;S.soon=true;const owner=S.air;setTimeout(()=>{if(owner!==S.air)return;S.soon=false;try{if(S.jump){S.probeAt=0;planTick();}else urgentRefill(S.urgent);}catch{/* next tick */}},0);}
 /** area-ride: queue jobs not started yet, urgent first (stable); a started job keeps its place (its slots are half filled). */
 function urgentFirst(){const head=S.queue.filter(j=>j.k>0),rest=S.queue.filter(j=>j.k===0);const u=rest.filter(j=>S.urgent.has(j.pack)),o=rest.filter(j=>!S.urgent.has(j.pack));S.queue=[...head,...u,...o];}
 function youngPacks(t:number){const y=new Set<string>();for(const [id,at] of S.filledAt)if(t-at<MIN_RES_MS)y.add(id);return y;}
 function residentArr(){let n=0;for(const id of S.resident)n+=S.byId.get(id)?.arr??0;return n;}
 function startFetch(id:string,urg=false){
  const m=S.m;if(!m)return;S.pending.add(id);const t0=now(),ac=new AbortController(),air=S.air;let net=false;air.set(id,ac);alog('start',`${id}${urg?' !':''} p${S.pending.size} q${S.queue.length}`);
- fetchAreaPack(m,id,{signal:ac.signal,onBytes:()=>{net=true;S.quiet=0;}}).then((pack:Pack)=>{if(S.air!==air)return;air.delete(id);S.stats.bytesIn+=pack.bytes;S.fails.delete(id);if(net)S.downAt=0;/* it came over the network */
+ fetchAreaPack(m,id,{signal:ac.signal,onBytes:()=>{if(S.air===air){net=true;S.quiet=0;}}}).then((pack:Pack)=>{if(S.air!==air)return;air.delete(id);S.stats.bytesIn+=pack.bytes;S.fails.delete(id);if(net)S.downAt=0;/* it came over the network */
   S.queue.push({pack:id,chunks:pack.chunks,k:0,done:pack.done});beacon(`area:fill ${id} ${Math.round(now()-t0)}ms`);alog('got',`${id} ${Math.round(now()-t0)}ms ${pack.chunks.length}c q${S.queue.length}`);if(areaRide()&&S.queue.length>1)urgentFirst();kick();},
  (e:unknown)=>{if(S.air!==air)return;air.delete(id);S.pending.delete(id);S.stats.fails++;const t=now(),why=String((e as Error)?.message??e),n=failsOf(id)+1,gone=why.includes('HTTP 404');alog('fail',id+' '+why.slice(-60));
   S.fails.set(id,{n,at:gone?t+RETRY_MAX_MS:0});if(gone)S.api?.gone?.();else{if(t0>S.probeAt+2e3)S.downAt=0;/* nothing was tried for a while: a new drop, short waits first */S.downAt||=t;S.probeAt=t0+Math.min(NET_MAX_MS,Math.max(RETRY_MIN_MS,(t-S.downAt)/4));/* from the START of the request that failed: a silent one has waited already */}
