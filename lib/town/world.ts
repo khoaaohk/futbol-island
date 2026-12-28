@@ -828,8 +828,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   shift(clubStart,-140,125);
   buildKitShopExterior({box,put,town,obstacles,rails:museumRails,buildings,surfaceAreas,textures,materials,nightSigns});comicWallsOf('KIT SHOP');
   // Garden Café's east patio: a clear central aisle connects four outdoor tables.
-  box(20,.035,14,'#d2bc94',217,-.035,-45);
-  surfaceAreas.push({kind:'cafe-patio',x:217,z:-45,w:20,d:14});if(paceDue())yield;
+  const patio={kind:'cafe-patio',x:217,z:-45,w:20,d:14} as const,patioThickness=.035;
+  box(patio.w,patioThickness,patio.d,'#d2bc94',patio.x,-patioThickness,patio.z);
+  surfaceAreas.push(patio);if(paceDue())yield;
   for(const x of [213,221]){if(paceDue())yield;for(const z of [-48.5,-41.5]){if(paceDue())yield;
     table(x,z);
     for(const side of [-1,1]){if(paceDue())yield;box(.09,.55,.62,'#477c6a',x+side*1.43,.8,z);}
@@ -2182,7 +2183,14 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    // The floors above natural ground: a thing with its foot on one is never seated on the ground below it.
    const floors=[...walkSurfaces,...buildings] as (Obstacle&{height:number})[],raised=(x:number,z:number)=>parkingSurfaceHeight(x,z)||(VENUES.some(v=>v.elevation&&Math.abs(x-v.x)<=v.width/2+3&&Math.abs(z-v.z)<=v.length/2+3)?fieldSurfaceHeight(x,z):0)/* garage roof, rooftop court: walk heights that are floors */,onFloor=(x:number,z:number,y:number)=>{const top=raised(x,z);if(top&&y>top-.3&&y<top+.5)return true;for(const o of floors){const h=o.height;if(h>y+.03||h<y-.3)continue;const r=(o.w+o.d)/2;if(Math.abs(x-o.x)>r||Math.abs(z-o.z)>r)continue;if(insideObstacle(x,z,o,0)&&h>=fieldSurfaceHeight(x,z)-.02)return true;}return false;};
    if(SLOPE_SEAT.on)(elevBuild as {slope?:unknown}).slope=slopeSeat(onFloor);/* FIX-1221 item 2 */
-   if(DRAWN_SEAT.on&&!image){const drop=createGroundDrop({surfaceAreas,roads},s2LandPlaces()).raw;const drawnAt=(x:number,z:number)=>fieldSurfaceHeight(x,z)-drop(x,z);(elevBuild as {drawn?:unknown}).drawn=yield* footOnDrawn(fieldSurfaceHeight,drawnAt,paceDue,onFloor,sheets?.set);
+   if(DRAWN_SEAT.on&&!image){
+    // Before the old stadium's floor table arrives, seat the café tree on the patio, above the lawn.
+    // Match the generated plate in both groundPlaces tables. Its west edge starts one 25 cm grid step
+    // inside the slab, leaving the two west posts on the lawn. The new stadium carries this plate already.
+    const places=s2LandPlaces();
+    const floorsForProps=places.length||!comicOn()?places:[
+     (patio.x-patio.w/2)*4+1,(patio.z-patio.d/2)*4,patio.w*4-1,patio.d*4,Math.round(patioThickness/2*200)];
+    const drop=createGroundDrop({surfaceAreas,roads},floorsForProps).raw;const drawnAt=(x:number,z:number)=>fieldSurfaceHeight(x,z)-drop(x,z);(elevBuild as {drawn?:unknown}).drawn=yield* footOnDrawn(fieldSurfaceHeight,drawnAt,paceDue,onFloor,sheets?.set);
     if(SETTLE.on){const single=new Set((elevBuild.pieces as {mesh:unknown}[]).map(p=>p.mesh)),merged:T.Mesh[]=[],liftedLater=new Map<T.Object3D,number>();for(const o of town.children)for(const q of standsLater(o)??[]){const g=regionLift(q.position.x,q.position.z);if(g)liftedLater.set(q,g);}
      const liftOf=(o:T.Object3D)=>{for(let a:T.Object3D|null=o;a&&a!==town;a=a.parent){const g=liftedLater.get(a);if(g)return g;}return 0;};
      town.traverse(o=>{const m=o as T.Mesh,u=m.userData,g=m.geometry;if(!m.isMesh||(m as unknown as T.InstancedMesh).isInstancedMesh||single.has(m)||!g?.getAttribute('position')||u.train||u.shuttle||u.ownDraw||u.cloth||u.clothAt||u.umbrellaAnimated||u.gashaponId||/foundation|sand|lawn|ground|terrain|water|sea|tunnel|pond/i.test(m.name))return;merged.push(m);});(elevBuild as {settled?:unknown}).settled=yield* settleThings(merged,fieldSurfaceHeight,drawnAt,paceDue,onFloor,plateCheck(fieldSurfaceHeight,drawnAt),liftOf);}}/* CONTACT-1: baked; with the baked island there is nothing to do here */}

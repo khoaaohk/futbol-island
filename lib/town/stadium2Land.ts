@@ -116,7 +116,7 @@ export async function stadium2BakeGate(fetchFn:(u:string)=>Promise<{ok:boolean;j
  let p:URLSearchParams;try{p=new URLSearchParams(s);}catch{p=new URLSearchParams('');}
  if(p.get('prebuilt')==='0')return {on:true,why:'prebuilt=0'};
  // The loader already chose the device path on these phones. No stadium will be built,
- // so resolve before asking the network. An explicit prebuilt=0 above still forces it.
+ // so resolve before asking the network. The explicit developer override above still forces it.
  if(pbWanted)try{
   if(!pbWanted()&&typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches){
    (globalThis as {__fiStadium2Off?:boolean}).__fiStadium2Off=true;
