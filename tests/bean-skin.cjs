@@ -265,10 +265,14 @@ const jointsOf=r=>{const n=x=>r.root.getObjectByName(x);return {root:r.root,pelv
  console.log('BATCH_BUDGET_PASS',groups.length,'bean draws vs',classicDraws,'classic for 32 characters');
 }
 
-// ---- Browser: real renderer.info draw calls and GPU = CPU limb shape (skipped without Chrome/Playwright).
+// ---- Browser: real renderer.info draw calls and GPU = CPU limb shape (requires Chrome for release).
 (async()=>{
- const PW='/Users/khoado/.npm/_npx/e41f203b7505f1fb/node_modules/playwright',CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
- if(!fs.existsSync(PW)||!fs.existsSync(CHROME)||process.env.BEAN_SKIP_BROWSER){console.log('BROWSER_SKIPPED (no Chrome/Playwright)');return;}
+ const CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+ if(!fs.existsSync(CHROME)||process.env.BEAN_SKIP_BROWSER){
+  if(process.env.BEAN_REQUIRE_BROWSER==='1')throw new Error('Browser results are required for release. Check Chrome and BEAN_SKIP_BROWSER.');
+  console.log('BROWSER_SKIPPED (no Chrome or explicitly skipped)');return;
+ }
+ const {chromium}=require('playwright');
  const http=require('node:http'),root=process.cwd();
  const page=`<!doctype html><meta charset=utf-8><body style=margin:0><script type=importmap>{"imports":{"three":"/node_modules/three/build/three.module.js","three/examples/jsm/":"/node_modules/three/examples/jsm/"}}</script><script type=module>
 import * as T from 'three';import {setCharacterStyle} from '/lib/graphics/characterStyle';
@@ -301,11 +305,13 @@ out.parity={both,either,iou:both/Math.max(1,either)};window.__out=out;
   let f=path.join(root,url);if(!fs.existsSync(f)||fs.statSync(f).isDirectory())for(const ext of ['.ts','.tsx'])if(fs.existsSync(f+ext)){f+=ext;break;}
   const src=ts.transpileModule(fs.readFileSync(f,'utf8'),{fileName:f,compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText.replace(/from '@\/(.*?)'/g,"from '/$1'");
   res.writeHead(200,{'content-type':'text/javascript'});res.end(src);}catch(e){res.writeHead(404);res.end(String(e));}});
- await new Promise(r=>server.listen(0,r));
- const {chromium}=require(PW),browser=await chromium.launch({headless:true,executablePath:CHROME,args:['--use-angle=metal','--ignore-gpu-blocklist']});
+ const host='127.0.0.1';
+ let browser;
  try{
+  server.listen(0,host);await require('node:events').once(server,'listening');
+  browser=await chromium.launch({headless:true,executablePath:CHROME,args:['--mute-audio','--use-angle=metal','--ignore-gpu-blocklist']});
   const tab=await browser.newPage({viewport:{width:400,height:400}}),errors=[];tab.on('pageerror',e=>errors.push(e.message));tab.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-  await tab.goto(`http://localhost:${server.address().port}/`);await tab.waitForFunction(()=>window.__out,null,{timeout:90000});
+  await tab.goto(`http://${host}:${server.address().port}/`);await tab.waitForFunction(()=>window.__out,null,{timeout:90000});
   const out=await tab.evaluate(()=>window.__out);
   assert.deepEqual(errors.filter(e=>!/favicon|404/.test(e)),[],'no shader or page errors');
   // Colour + shadow passes: bean = 4 parts × 2 passes plus one batch per hair/hat style in use (budget pass Sep 27 2026: each style
@@ -313,5 +319,8 @@ out.parity={both,either,iou:both/Math.max(1,either)};window.__out=out;
   assert(out.bean.calls<=14,`bean: ${out.bean.calls} draw calls for 32 characters`);assert(out.classic.calls>out.bean.calls*1.5,`classic ${out.classic.calls}`);
   assert(out.parity.iou>.97,`GPU limbs match the CPU mirror (IoU ${out.parity.iou.toFixed(3)})`);
   console.log('BROWSER_PASS renderer.info 32 characters: bean',JSON.stringify(out.bean),'classic',JSON.stringify(out.classic),'limb GPU/CPU IoU',out.parity.iou.toFixed(4));
- }finally{await browser.close();server.close();}
+ }finally{
+  server.close();server.closeAllConnections();
+  await browser?.close();
+ }
 })().catch(e=>{console.error(e);process.exit(1);});
