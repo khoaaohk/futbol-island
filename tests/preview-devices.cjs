@@ -61,12 +61,21 @@ covered.pop();
 assert.throws(() => verifyAlignment(align), /sea-map-turned on phone/);
 covered.push('sea-map-turned/phone(0)');
 assert.throws(() => verifyAlignment(align), /sea-map-turned on phone/);
-const run = { profile: 'iphone', variant: 'normal', flight: { laps: 2 }, rows: [],
+const run = { profile: 'iphone', variant: 'normal', flight: { laps: 2, metres: 1200, passed: 8 }, rows: [],
   train: { boarded: true, rode: true }, room: { entered: true, left: true } };
 verifyFlight([run], 'iphone');
 assert.throws(() => verifyFlight([run], 'desktop'), /flight/);
 for (const broken of [{ rows: ['503'] }, { flight: { laps: 0 } }, { train: { boarded: true } }, { room: { entered: true } }]) {
   assert.throws(() => verifyFlight([{ ...run, ...broken }], 'iphone'));
+}
+
+const offline = { ...run, variant: 'offline' };
+verifyFlight([run, offline], 'iphone', 'offline');
+assert.throws(() => verifyFlight([run], 'iphone', 'offline'), /iphone\/offline/);
+assert.throws(() => verifyFlight([run, run], 'iphone'), /flight/);
+for (const broken of [{ flight: { ...run.flight, passed: 0 } }, { flight: { ...run.flight, metres: 0 } },
+  { train: { boarded: false } }, { room: { entered: false } }, { rows: null }]) {
+  assert.throws(() => verifyFlight([run, { ...offline, ...broken }], 'iphone', 'offline'), /iphone\/offline/);
 }
 
 // Playwright serializes the mute function, so it may not reference any enclosing variables.

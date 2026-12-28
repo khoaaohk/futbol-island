@@ -41,11 +41,14 @@ function verifyAlignment(report) {
     }
   }
 }
-function verifyFlight(data, profile) {
-  const run = data.find(row => row.profile === profile && row.variant === 'normal');
-  if (!run || !(run.flight?.laps > 0) || run.rows.length) throw Error('Missing flight or presence failures on ' + profile);
-  if (!run.train?.boarded || !run.train.rode) throw Error('Missing completed train ride on ' + profile);
-  if (!run.room?.entered || !run.room.left) throw Error('Missing Arcade visit or exit on ' + profile);
+function verifyFlight(data, profile, variant = 'normal') {
+  const runs = data.filter(row => row.profile === profile && row.variant === variant);
+  const label = profile + '/' + variant, run = runs[0], flight = run?.flight;
+  // A timed-out waypoint advances the route too. A lap counter alone can describe a stationary player.
+  if (runs.length !== 1 || ![flight?.laps, flight?.metres, flight?.passed].every(n => Number.isFinite(n) && n > 0)
+      || !Array.isArray(run.rows) || run.rows.length) throw Error('Missing flight or presence failures on ' + label);
+  if (run.train?.boarded !== true || run.train.rode !== true) throw Error('Missing completed train ride on ' + label);
+  if (run.room?.entered !== true || run.room.left !== true) throw Error('Missing Arcade visit or exit on ' + label);
 }
 
 // Use a fresh ephemeral port. Never attach to, restart or clean up an existing server.

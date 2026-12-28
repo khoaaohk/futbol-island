@@ -64,10 +64,11 @@ L.run('gate', async () => {
     if (status === 'FAIL') { console.log(res[res.length - 1].out.split('\n').map(l => '    ' + l).join('\n')); if (c.opt.stop) break; }
   }
   // the REQUIRED fly-around (island-presence.cjs): no --base = no pass
+  const stopped = () => c.opt.stop && res.some(r => r.status === 'FAIL');
   const partial = !!c.str('only', '') && !pick.includes('island-presence');
   // walk-start (Dec 7 2026): the new-player row: a fresh profile starts on the ground in walk mode at the square (desktop + iPhone);
   // returning + &walkstart=0 keep the jetpack arrival (ground-start.cjs). Needs --base like the presence flight; runs before it.
-  if ((!partial || pick.includes('ground-start')) && c.str('base', '')) {
+  if (!stopped() && (!partial || pick.includes('ground-start')) && c.str('base', '')) {
     const t = Date.now(), r = cp.spawnSync(process.execPath, [path.join(__dirname, 'ground-start.cjs'), c.str('base'), '--profiles=desktop,iphone'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 24, timeout: 30 * 60 * 1000 });
     const out = (r.stdout || '') + (r.stderr || ''), s = +((Date.now() - t) / 1000).toFixed(1), status = r.status === 0 ? 'PASS' : 'FAIL';
     res.push({ name: 'ground-start', status, s, out: status === 'FAIL' ? out.split('\n').slice(-12).join('\n') : undefined });
@@ -75,13 +76,13 @@ L.run('gate', async () => {
   }
   // lastspot (Dec 7 2026): the resume row: play to a far spot, reload warm -> starts there on the ground with nothing missing; Cache
   // Storage cleared -> the square (last-spot.cjs). The presence flight below stays deterministic: its profiles are clean (no saved spot).
-  if ((!partial || pick.includes('last-spot-row')) && c.str('base', '')) {
+  if (!stopped() && (!partial || pick.includes('last-spot-row')) && c.str('base', '')) {
     const t = Date.now(), r = cp.spawnSync(process.execPath, [path.join(__dirname, 'last-spot.cjs'), c.str('base'), '--profiles=desktop,iphone'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 24, timeout: 30 * 60 * 1000 });
     const out = (r.stdout || '') + (r.stderr || ''), s = +((Date.now() - t) / 1000).toFixed(1), status = r.status === 0 ? 'PASS' : 'FAIL';
     res.push({ name: 'lastspot', status, s, out: status === 'FAIL' ? out.split('\n').slice(-12).join('\n') : undefined });
     console.log(`${status} lastspot ${s}s`); for (const l of out.split('\n').filter(l => /^  \S+ \S+ (PASS|FAIL)/.test(l))) console.log('    ' + l.slice(0, 240));
   }
-  if (!partial) {
+  if (!stopped() && !partial) {
     const base = c.str('base', ''), t = Date.now();
     if (!base) { res.push({ name: 'island-presence', status: 'FAIL', s: 0, out: 'island-presence is required: pass --base=<served build> (e.g. http://localhost:9672)' }); console.log('FAIL island-presence 0s (no --base: the fly-around check is required)'); }
     else {
@@ -91,17 +92,32 @@ L.run('gate', async () => {
       { const os = require('os'), max = c.num('max-load', 6), until = Date.now() + c.num('load-wait', 60) * 60000; while (os.loadavg()[0] >= max && Date.now() < until) await new Promise(r => setTimeout(r, 30000));
         console.log(`island-presence starts at load ${os.loadavg().map(x => x.toFixed(1)).join(' ')}${os.loadavg()[0] >= max ? ` (STILL >= ${max}: a presence FAIL may be machine load; re-run calm)` : ''}`); }
       const pj = path.join(require('os').tmpdir(), 'fi-release', `gate-presence-${process.pid}-${Date.now()}.json`);
-      const args = [path.join(__dirname, 'island-presence.cjs'), base, '--table', '--json=' + pj, '--profiles=' + (c.opt.full ? 'desktop,bigdesk,deskwk,iphone,pixel' : 'desktop,iphone'), '--minutes=' + c.num('minutes', 4)];
+      const profiles = c.opt.full ? ['desktop', 'bigdesk', 'deskwk', 'iphone', 'pixel'] : ['desktop', 'iphone'];
+      const variants = ['normal', 'offline'];
+      const args = [path.join(__dirname, 'island-presence.cjs'), base, '--table', '--json=' + pj,
+        '--profiles=' + profiles.join(','), '--variants=' + variants.join(','), '--minutes=' + c.num('minutes', 4)];
       // rc-lag6 (Dec 3 2026): streamed, not spawnSync: each profile x variant result line shows as it finishes (rc-lag5 printed nothing for 45 min)
       const r = await new Promise(done => { const ch = cp.spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }); let buf = '', part = '';
         const kill = setTimeout(() => ch.kill('SIGTERM'), 120 * 60 * 1000);
         const eat = d => { const t = String(d); buf += t; part += t; const ls = part.split('\n'); part = ls.pop(); for (const l of ls) if (/^(island-presence|  (desktop|bigdesk|deskwk|iphone|pixel) \S+ (PASS|FAIL))/.test(l)) console.log('    ' + l); };
         ch.stdout.on('data', eat); ch.stderr.on('data', d => { buf += String(d); }); ch.on('close', code => { clearTimeout(kill); done({ status: code, stdout: buf, stderr: '' }); }); });
       const out = (r.stdout || '') + (r.stderr || ''), s = +((Date.now() - t) / 1000).toFixed(1);
-      let status = r.status === 0 ? 'PASS' : 'FAIL'; const wv = status === 'FAIL' ? waive(pj) : null;
+      let status = r.status === 0 ? 'PASS' : 'FAIL';
+      const wv = status === 'FAIL' ? waive(pj) : null;
+      let problem = '';
+      if (status === 'PASS') {
+        try {
+          const { verifyFlight } = require('./preview-devices.cjs');
+          const records = JSON.parse(fs.readFileSync(pj, 'utf8'));
+          for (const profile of profiles) for (const variant of variants) verifyFlight(records, profile, variant);
+        } catch (err) {
+          status = 'FAIL';
+          problem = '\n' + err.message;
+        }
+      }
       if (wv) { status = 'PASS'; console.log(`    WAIVED (${wv.ids.join(',')}): every presence failure is a known, dated, accepted one:`); for (const l of wv.rows) console.log('      ' + l); }
-      res.push({ name: 'island-presence', status, s, waived: wv || undefined, out: status === 'FAIL' ? out.split('\n').slice(-60).join('\n') : undefined });
-      console.log(`${status} island-presence ${s}s${wv ? ' (WAIVED: ' + wv.ids.join(',') + ')' : ''}`); if (status === 'FAIL') console.log(out.split('\n').slice(-60).map(l => '    ' + l).join('\n'));
+      res.push({ name: 'island-presence', status, s, waived: wv || undefined, out: status === 'FAIL' ? (out + problem).split('\n').slice(-60).join('\n') : undefined });
+      console.log(`${status} island-presence ${s}s${wv ? ' (WAIVED: ' + wv.ids.join(',') + ')' : ''}`); if (status === 'FAIL') console.log((out + problem).split('\n').slice(-60).map(l => '    ' + l).join('\n'));
     }
   }
   const total = +((Date.now() - t0) / 1000).toFixed(0), bad = res.filter(r => r.status === 'FAIL'), miss = res.filter(r => r.status === 'MISSING');

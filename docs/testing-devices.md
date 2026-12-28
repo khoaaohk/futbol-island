@@ -64,6 +64,8 @@ The preview runs `island.spec.ts` and `travel-map.spec.ts`, then the Chrome alig
 
 Each run writes a new directory under `test-results/` or `FI_PREVIEW_REPORTS`. Read `Summary.txt` first. Check `results.json` for failures and local HTTP errors, the engine reports for intentional platform skips, and `alignment.json` for any missed screens. Required interactions and both sides of the map must have real coverage. The runner exits with an error if the server cannot start or any required step fails. A successful run covers desktop browser emulation only.
 
+The release gate also checks the normal and offline tours for every selected profile. With `--full`, that covers ten tours. Each needs one result, a lap with measured movement and a reached waypoint, a train ride through arrival, and both entry and exit at the Arcade. A waypoint timeout can advance the lap counter without moving the player. Use `--stop` to end the gate at a failure before starting another browser step.
+
 Run `node tests/preview-devices.cjs` and `node tests/qa-train-platform.cjs` to check the runner and the boarding setup without opening browsers.
 
 ### Screenshots and baselines
