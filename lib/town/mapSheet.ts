@@ -37,9 +37,11 @@ export const BELOW:readonly Quiet[]=[
  {id:'whales',name:'Whales',x:500,z:-540,glyph:'fM0 6.6C-.5 3.4-.9 1.5-4.2.1-6.4-.8-7.2-2.8-7-5c2.9-.3 5.7.6 7 3.2C1.3-4.4 4.1-5.3 7-5c.2 2.2-.6 4.2-2.8 5.1C.9 1.5.5 3.4 0 6.6z'}];
 /** The tones a quiet mark takes on water and on land, and the cream of its picture and name. */
 export const QUIET={sea:'#3d6a88',land:'#5a8470',cream:'#fdfaf0'} as const;
+/** A picture in one colour, what is cut out of it in the tone it lies on; a part of the other kind follows after `~~`. */
+export const picture=(glyph:string,ink:string,tone:string)=>glyph.split('~~').map(g=>{const [d,cut]=g.slice(1).split('~');
+  return `<path d="${d}" transform="scale(.9)" ${g[0]==='s'?`fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"`:`fill="${ink}"`}/>${cut?`<path d="${cut}" transform="scale(.9)" fill="${tone}"/>`:''}`;}).join('');
 /** One quiet mark round (0,0): a disc 9 units round and its picture (SVG text: React sets it as it is, the sea's page too). */
-export function quietMark(glyph:string,tone:string):string{const [d,cut]=glyph.slice(1).split('~'),c=QUIET.cream;
- return `<circle r="9" fill="${tone}"/><path d="${d}" transform="scale(.9)" ${glyph[0]==='s'?`fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"`:`fill="${c}"`}/>${cut?`<path d="${cut}" transform="scale(.9)" fill="${tone}"/>`:''}`;}
+export const quietMark=(glyph:string,tone:string)=>`<circle r="9" fill="${tone}"/>${picture(glyph,QUIET.cream,tone)}`;
 /** The legend's sign for them, 22 units round (0,0): the mark on a piece of its own ground (the key lies on the dark blue, where a disc that quiet would be lost). */
 export const onGround=(ground:string,mark:string)=>`<rect x="-11" y="-11" width="22" height="22" rx="7" fill="${ground}"/>${mark}`;
 /** The two worlds: what the legend calls the quiet marks, the button that turns the sheet over to them, and one sign for both. */

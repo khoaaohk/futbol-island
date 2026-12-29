@@ -18,7 +18,7 @@ const dives=():string[]=>{try{const v=JSON.parse(localStorage.getItem(DIVE_FINDS
 export function seaSide(dialog:HTMLElement,o:{you:Pt;at:Pt;turn(at:Pt):void;shut():void}){
  const host=document.createElement('div'),own=host.attachShadow({mode:'open'}),style=document.createElement('style'),root=document.createElement('div'),kept=readKept(),got=new Set([...kept.balls,...dives()]),been=(id:string)=>kept.places.includes(id),pals=multiplayerEnabled()?createPalWatch():null;
  host.setAttribute('data-sea-side','');host.style.cssText='position:absolute;inset:0;z-index:20';style.textContent=BASE+CHART_CSS;own.append(style,root);dialog.append(host);let over=false;
- const chart=createChart(root,{dry:true,file:'/under/sea.bin',places:()=>chartPlaces(been,id=>got.has(id)),tally:()=>chartTally(been,BALL_IDS.filter(i=>got.has(i)).length),you:()=>o.you,next:()=>null,mates:pals?()=>pals.marks(o.you):undefined,go(){},
+ const chart=createChart(root,{dry:true,places:()=>chartPlaces(been,id=>got.has(id)),tally:()=>chartTally(been,BALL_IDS.filter(i=>got.has(i)).length),you:()=>o.you,next:()=>null,mates:pals?()=>pals.marks(o.you):undefined,go(){},
   open(on){if(!on&&!over)o.shut();},turn(at){over=true;o.turn(at);chart.close();window.setTimeout(gone,260);}});
- const gone=()=>{chart.dispose();host.remove();};void chart.open(o.at);
+ const gone=()=>{chart.dispose();host.remove();};chart.open(o.at);
  return{/** At once. */gone};}
