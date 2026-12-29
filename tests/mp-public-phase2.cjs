@@ -23,8 +23,8 @@ function withEnv(vals,fn){
 
 // ---- 1. default on --------------------------------------------------------------------------------------------------------
 ok('default on for everyone; the tour runs in Just me; the lock and Just me win; flag off = Just me',()=>{
- const P=createLoader()('lib/multiplayer/presenceMode.ts'),H=createLoader()('lib/multiplayer/holdout.ts');
- const base={flag:true,lock:'all',tutorialDone:true,relay:'open',party:false,choice:H.holdoutDefaultMode('on')};
+ const P=createLoader()('lib/multiplayer/presenceMode.ts');
+ const base={flag:true,lock:'all',tutorialDone:true,relay:'open',party:false,choice:'public'};
  assert.equal(base.choice,'public','nothing stored + arm on = With other players');
  assert.deepEqual({...P.resolvePresence(base)},{mode:'public',reason:null});
  assert.deepEqual({...P.resolvePresence({...base,tutorialDone:false})},{mode:'solo',reason:'tutorial'},'brand-new: the tour in Just me');
@@ -33,7 +33,7 @@ ok('default on for everyone; the tour runs in Just me; the lock and Just me win;
  assert.deepEqual({...P.resolvePresence({...base,lock:'off',party:true})},{mode:'solo',reason:'locked-off'},'Off beats a party');
  assert.deepEqual({...P.resolvePresence({...base,choice:'solo'})},{mode:'solo',reason:null},'Just me wins');
  assert.deepEqual({...P.resolvePresence({...base,flag:false})},{mode:'solo',reason:'flag'},'flag off');
- assert(/const choice: PresenceChoice = stored \?\? \(flag \? holdoutDefaultMode\(\) : 'solo'\);/.test(read('lib/multiplayer/presenceMode.ts')),'the default comes from the arm only with the flag on');
+ assert(/const choice: PresenceChoice = stored \?\? \(flag \? 'public' : 'solo'\);/.test(read('lib/multiplayer/presenceMode.ts')),'with other players for everybody, only with the flag on');
 });
 
 // ---- 2. new vs existing ---------------------------------------------------------------------------------------------------
@@ -117,13 +117,7 @@ ok('holdout reading ON: returning visit once, whole minutes in the starting arm,
  const src=code(read('lib/analytics/publicEvents.ts'));assert(!/fetch\(|setInterval|setTimeout|requestAnimationFrame|localStorage/.test(src),'no request, timer or storage');
  const town=read('components/Town.tsx');
  assert(town.includes("case 'arm':countPublicArm(e.arm,e.back)")&&/publicFrame\(t,othersNear\(\)\);holdoutFrame\(t\);/.test(town),'Town: the arm event and the existing frame');
- assert(/emitPresenceEvent\(\{ type: 'arm', arm, back: holdoutReturning\(\) \}\)/.test(read('lib/multiplayer/publicWorld.ts')));
-});
-ok('holdoutReturning: true only when the seed was already on the device',()=>{
- const H=createLoader()('lib/multiplayer/holdout.ts'),seed='0123456789abcdef0123456789abcdef';
- const mem=new Map(),st={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)};
- H.resetHoldout();H.holdoutArm(st,()=>seed);assert.equal(H.holdoutReturning(),false,'made now');
- H.resetHoldout();H.holdoutArm(st,()=>seed);assert.equal(H.holdoutReturning(),true,'found');
+ assert(/emitPresenceEvent\(\{ type: 'arm', arm: 'on', back: false \}\)/.test(read('lib/multiplayer/publicWorld.ts')));
 });
 ok('admin reading: off answers "off" and reads nothing; on gives exact per-arm totals',()=>{
  const R=createLoader()('lib/analytics/holdoutReport.ts');

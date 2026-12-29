@@ -1,6 +1,6 @@
 /**
  * The public island's holdout READING (Nov 12 2026, phase 2; docs/multiplayer/PHASE2-VERIFY.md). Built on the SERVER from the range's
- * merged daily totals, like partyReport.ts. Compares the two arms of the 10% holdout (lib/multiplayer/holdout.ts): 'on' devices start
+ * merged daily totals, like partyReport.ts. Compares the two arms of the 10% holdout (ended Dec 29 2026): 'on' devices start
  * with other players shown by default, 'hold' devices start as Just me. Intent to treat: a tab counts in the arm it STARTED in, even
  * if the player then switched. Pure and client-safe (the admin card imports the types only).
  *

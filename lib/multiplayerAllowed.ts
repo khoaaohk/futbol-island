@@ -41,8 +41,7 @@ export function subscribeMultiplayerAllowed(fn: () => void): () => void {
 }
 
 // ---- the player's own presence choice (the people button: "Just me" / "With other players") ----
-// Device key, already classified in lib/saves/snapshot.ts by Agent E. 'others' | 'solo'; nothing stored = the holdout default
-// (lib/multiplayer/holdout.ts). Read by lib/multiplayer/presenceMode.ts, which never names localStorage itself.
+// Device key, already classified in lib/saves/snapshot.ts by Agent E. 'others' | 'solo'; nothing stored = with other players. Read by lib/multiplayer/presenceMode.ts, which never names localStorage itself.
 export const PRESENCE_KEY = 'fi2-presence-mode-v1';
 export type PresenceChoiceWire = 'others' | 'solo';
 export function readPresenceChoice(): 'public' | 'solo' | null {
