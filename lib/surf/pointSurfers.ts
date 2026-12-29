@@ -13,7 +13,7 @@ import {Mode} from '../../multiplayer/protocol';
 import {npcSeatPose,BENCH} from '../graphics/npcSeatPose';
 import {SEA_SURF} from '../graphics/seaSurf';
 import type {TrickPose} from '../graphics/trickPose';
-import {onThePoint,SURFING} from '../multiplayer/presence';
+import {onThePoint,presenceIconAt,presenceTextAt} from '../multiplayer/presence';
 import {elsewhere} from '../multiplayer/roomParty';
 import {POINT} from './islandArea';
 import {boardShape,Parts,SPOTS} from './islandLook';
@@ -21,7 +21,7 @@ import {swayAt,type Sway} from './islandSway';
 /** The places in the line-up, from the spot where a ride begins (m): beside it and further out, never in the way from the ramp to it. */
 export const LINE_UP:readonly (readonly [x:number,z:number,/** how far they look round from straight out */turn:number])[]=[[-5.5,-1.5,.35],[5.5,-1,-.3],[-11,-3,.5],[11,-2.5,-.45],[-16,-5,.3],[16,-4.5,-.5]];
 export const SIT={/** m: the deck of the board over the water with somebody on it */board:.06,/** s to go here and to come there */go:.35,/** what a remote body is drawn at (remoteAvatars.ts BODY_SCALE) */size:1.12} as const;
-const SEA=-.43,PAINT=[['#ee7b52','#fff2cd'],['#2f9fc4','#ffffff'],['#f0c04e','#ee7b52'],['#5fa777','#fff2cd'],['#ffffff','#2f9fc4'],['#fff2cd','#ee7b52']] as const;
+const /** the line they had on the deck */SURFING=presenceIconAt('busy',0,POINT.x,POINT.z)+' '+presenceTextAt('busy',0,POINT.x,POINT.z),SEA=-.43,PAINT=[['#ee7b52','#fff2cd'],['#2f9fc4','#ffffff'],['#f0c04e','#ee7b52'],['#5fa777','#fff2cd'],['#ffffff','#2f9fc4'],['#fff2cd','#ee7b52']] as const;
 /** Astride: the island's bench seat with the legs either side of the board, in the water. */
 export function astride(){const p=npcSeatPose('bench');p.w=1;p.headPitch=-.04;p.torsoPitch=.05;p.legs.forEach((l,i)=>{l.x=i?.34:-.34;l.y=p.pelvisY-.40;l.z=p.pelvisZ+.24;l.toe=.35;});return p;}
 export type Seated={x:number;y:number;z:number;yaw:number;fade:number;speed:number;mode:number;zone:number;flags?:number;activity?:number;seated?:boolean;sit?:TrickPose|null;say?:string};

@@ -76,7 +76,8 @@ export function createPals(at:PalsPlace){
  const keep=(p:{x:number;y:number;z:number})=>{p.y=Math.max(p.y,at.floor(p.x,p.z)+SWIM.floorGap);at.push(p,.4);};
  // ---- who gets a body
  const order:Pal[]=[],dist=(e:Pal)=>e.d-(e.want?3:0),nearer=(a:Pal,b:Pal)=>dist(a)-dist(b);
- const choose=(sight:number)=>{const cap=palCap(at.tier(),at.phone,batterySaverOn());order.length=0;for(const e of list)if(e.here&&e.eye<sight+14)order.push(e);order.sort(nearer);for(const e of list)e.want=false;for(let i=0;i<order.length&&i<cap;i++)order[i].want=true;
+ /** For measuring only: so many bodies, whatever the rule says (0 = the rule). */const lab={cap:0};
+ const choose=(sight:number)=>{const cap=lab.cap||palCap(at.tier(),at.phone,batterySaverOn());order.length=0;for(const e of list)if(e.here&&e.eye<sight+14)order.push(e);order.sort(nearer);for(const e of list)e.want=false;for(let i=0;i<order.length&&i<cap;i++)order[i].want=true;
   /* as many again are kept for a while: with six friends swimming round you on a phone one was made anew every four seconds, the nearest three change so often */let spare=0;for(const e of list)if(e.body&&!e.want&&(e.unused>KEEP||e.veil>=1&&++spare>cap&&e.unused>1))undress(e);for(const e of order)if(e.tag&&nameOf(e)!==e.called)paint(e);if(!making)for(const e of order)if(e.want&&(!e.body||e.stale)&&e.bad<2){void build(e);break;}};
  /** Nobody is in your place, however close the reports put them (you feel nothing of it, nor do they): who swims through you is drawn going round you on the side they come from, who hangs in you beside
   *  you. The way round is a wave: from `long` before you to `long` behind you, the wider the nearer; a spring without a swing follows it. */
@@ -89,7 +90,7 @@ export function createPals(at:PalsPlace){
  /** Between your lens and you, no further off the line than on land in a room (m): your own picture is behind them. */const between=(x:number,y:number,z:number)=>{const c=camera.position,ux=S.x-c.x,uy=S.y-c.y,uz=S.z-c.z,L=ux*ux+uy*uy+uz*uz;if(L<.04)return false;const x0=x-c.x,y0=y-c.y,z0=z-c.z,u=(x0*ux+y0*uy+z0*uz)/L;if(u<-.1||u>1)return false;const a=x0-ux*u,b=y0-uy*u,d=z0-uz*u;return a*a+b*b+d*d<OCCLUDE_HALF_W*OCCLUDE_HALF_W;};
  const box=new T.Frustum(),PV=new T.Matrix4(),ball=new T.Sphere(new T.Vector3(),1.7),bf:BubbleFrame={visible:false,dx:0,dy:0,scale:1,opacity:0},inv=new T.Matrix4(),near:Pal[]=[];
  /** Where a name hangs: over the head, but under the body of whoever floats at the top (over it there is no water); -1..1, its strength in between. */const high=(s:SwimState)=>{const k=Math.max(0,Math.min(1,(-s.y-.95)/.8));return k*k*(3-2*k)*2-1;};
- const pals={root,core,signs,list:list as readonly Pal[],/** Drawings nobody else counts (underWorld.ts weigh: sprites). */get tags(){return tags;},/** Friends whose body is drawn. */get drawn(){return drawn;},
+ const pals={root,core,signs,lab,list:list as readonly Pal[],/** Drawings nobody else counts (underWorld.ts weigh: sprites). */get tags(){return tags;},/** Friends whose body is drawn. */get drawn(){return drawn;},
   /** The island is in the picture too and your lens is over the water (you go down or come up): whoever floats at the top has their name from the island then. Their body is in both, at one place, as yours is. */get over(){return over;},set over(v:boolean){over=v;},
   frame(dt:number,t:number){drawn=tags=0;if(!list.length)return;const now=performance.now(),sight=U.uSight.value,c=camera.position,strangers=publicDraw.isPublic(),sealed=at.sealed();core.sample(now);
    PV.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);box.setFromProjectionMatrix(PV);const wide=Math.tan(camera.fov*Math.PI/360)/TAG.land;near.length=0;let trailing:Pal|null=null;

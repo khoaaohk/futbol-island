@@ -69,7 +69,6 @@ export function presenceText(p: Presence, activity: number): string {
 const STAND_R2 = 7 * 7;
 export const atRosaStand = (x: number, z: number): boolean => (x - MARKET_STAND.x) ** 2 + (z - MARKET_STAND.z) ** 2 <= STAND_R2;
 /** SURF-ISLE: busy on The Point's deck (lib/surf/islandArea.tsx POINT) = out surfing. Nothing new on the wire. */
-export const SURFING = '\u{1F3C4} Surfing';
 export const onThePoint = (p: Presence, a: number, x: number, z: number): boolean => p === 'busy' && a === Activity.None && Math.abs(x - 80) <= 11 && Math.abs(z + 430) <= 8;
 /** Somebody deep under the sea, seen from the island: it draws no swimmer over them (townBridge.ts), it says where they are. */
 export const DIVING = '\u{1F93F} Diving';
