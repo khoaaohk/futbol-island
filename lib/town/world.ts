@@ -1820,6 +1820,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // station). Paint-batch kits (0 draws) + one small signs mesh a beach on one shared atlas. The shipped look's beaches are untouched.
   // Heat trim 1 (comicHeatTrim.ts): every piece the comic dressers place is marked, so the batching pass can keep the small ones out of the shadow pass.
   const cput:typeof put=(...a)=>{const m=put(...a);m.userData.comicDress=true;return m;};if(paceDue())yield;
+  // Late planting on a finished cell (roof life, lawn life): a GUEST joins a batch its cell has already and never opens one of its own for its shadow (batchObject).
+  const gput:typeof put=(...a)=>{const m=cput(...a);m.userData.guest=true;return m;};
   if(comicOn()&&comicDevFlag('beach')!=='0')try{town.userData.comicBeaches=(yield* dressBeachesComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools}));}catch(error){console.error('Comic beach dressing failed to build',error);}
   // Comic look: the town square dressed by data (comicPlazaDress.ts: fountain, kiosk, lamps, bunting, kick wall...). Its own benches, tables and planters stay.
   imgFree('comic-facades');wBeacon('w:comic-facades');if(comicOn())try{town.userData.comicFacades=(yield* finishComicFacades__steps({put:cput,lit,town,textures,materials,nightSigns}));}catch(error){console.error('Comic facade signs failed to build',error);}
@@ -1827,7 +1829,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   if(comicOn()&&comicDevFlag('bunting')!=='0')try{town.userData.comicStreetBunting=(yield* dressStreetBunting__steps({put:cput}));}catch(error){console.error('Comic street bunting failed to build',error);}if(paceDue())yield;
   // Roof life (Dec 28 2026, roofLife.ts, comic look only): painted courts, furniture and planters on the bare roofs, the mural by the Rooftop Knockout stairs. Paint batch only (0 draws); what stands up is in the roof list.
   if(comicOn()&&!oneGo){TOWN_DRESS.enter();while(TOWN_DRESS.wait&&!oneGo)yield;}/* a device that builds the island itself fetches these builders now; the ready-made island holds what they made */
-  if(comicOn()&&TOWN_DRESS.m)try{const dress=TOWN_DRESS.m;town.userData.roofLife=unlifted(()=>dress.buildRoofLife({put:cput,rails:museumRails}));/* roof heights are final heights: Coral Cay's hill is in them already */}catch(error){console.error('Roof life failed to build',error);}if(paceDue())yield;
+  if(comicOn()&&TOWN_DRESS.m)try{const dress=TOWN_DRESS.m;town.userData.roofLife=unlifted(()=>dress.buildRoofLife({put:gput,rails:museumRails}));/* roof heights are final heights: Coral Cay's hill is in them already */}catch(error){console.error('Roof life failed to build',error);}if(paceDue())yield;
   if(comicOn())try{town.userData.comicPlazas=(yield* dressPlazasComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools}));}catch(error){console.error('Comic plaza dressing failed to build',error);}
   // Comic look: the stadium approach dressed by data (comicMatchdayDress.ts: club arch, matchday stalls, the Wall of Legends, the stadium wall's mural and ticket windows...). The plaza's own props stay.
   if(comicOn())try{town.userData.comicMatchday=(yield* dressMatchdayComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools}));}catch(error){console.error('Comic matchday dressing failed to build',error);}
@@ -2270,7 +2272,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   town.updateMatrixWorld(true);
   // Lawn life (Dec 28 2026, lawnLife.ts, comic look only): groups of palms and trees, flower beds, stepping stones to the doors and tufts along the paving, on the lawn that everything above leaves free. Paint batches only (0 draws); its colliders do not move the scatter passes.
   if(comicOn()&&TOWN_DRESS.m)try{const before=obstacles.length,late=(from:number)=>{for(const o of obstacles.splice(from))obstacles.push(withScatterFootprint(o,null));};
-   town.userData.lawnLife=TOWN_DRESS.m.lawnLife({town,put:cput,roads,junctions:roadJunctions,areas:surfaceAreas,buildings,obstacles,assets,points:[...destinations,...signFeet],houses:(town.userData.comicFacades??[]) as {label:string;x?:number;z?:number}[],
+   town.userData.lawnLife=TOWN_DRESS.m.lawnLife({town,put:gput,roads,junctions:roadJunctions,areas:surfaceAreas,buildings,obstacles,assets,points:[...destinations,...signFeet],houses:(town.userData.comicFacades??[]) as {label:string;x?:number;z?:number}[],
     solid:(x,z,w,d)=>{obstacles.push({x,z,w,d});late(obstacles.length-1);},palm:(x,z,h,yaw)=>{const n=obstacles.length;palm(x,z,h,yaw,false);const g=town.children[town.children.length-1],trunk=g.children[0];g.position.y=groundLift(x,z);g.updateMatrixWorld(true);/* a palm leans: its box stands round the trunk at a player's height */const at=new T.Vector3(0,.8-trunk.position.y,0).applyMatrix4(trunk.matrixWorld);for(const o of obstacles.slice(n)){o.x=+at.x.toFixed(2);o.z=+at.z.toFixed(2);}late(n);},
     ground:(x,z)=>{if(trackNearest(x,z,3.4))return null;if(depth&&townDepthOn()&&x>depth.box.minX&&x<depth.box.maxX&&z>depth.box.minZ&&z<depth.box.maxZ){const t=depthGroundAt(x,z);if(t)return t.sort==='lawn'?t.y:null;}return (x<450?insidePolygon(INTERIOR_GRASS,x,z):insidePolygon(CAY_LAWN,x,z))?groundLift(x,z)-.112:null;}});town.userData.lawnSolids=obstacles.slice(before);town.updateMatrixWorld(true);
   }catch(error){console.error('Lawn life failed to build',error);}if(paceDue())yield;
@@ -2605,6 +2607,10 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     merged.setIndex(new T.BufferAttribute(maxIndex>=65535?scrI.slice(0,I):Uint16Array.from(scrI.subarray(0,I)),1));
     return merged;};if(paceDue())yield;
   const worldBox=(o:T.Mesh)=>{if(o.geometry.userData.imgFreed){/* image mode: arrays freed; this record's bounds are replaced from the bake ('final') */const fb=o.geometry.boundingBox;return fb?fb.clone().applyMatrix4(o.matrixWorld):new T.Box3();}const p=o.geometry.getAttribute('position'),b=new T.Box3(),v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);b.expandByPoint(v.set(Math.fround(v.x),Math.fround(v.y),Math.fround(v.z)));}return b;};// fround: the clone stored Float32
+  /** A guest's batch (gput; guests are batched last, so they find what is there): with the cell's casting dressing, else in its plain batch, else
+   *  in the nearest neighbour's. Only an island cell with nothing painted round it gets a batch for a guest. */
+  const guestKey=(own:string,paint:string,cast:boolean,x:number,z:number)=>{const cx=Math.floor(x/50),cz=Math.floor(z/50),near:[number,number,number][]=[[0,cx,cz],[x-cx*50,cx-1,cz],[cx*50+50-x,cx+1,cz],[z-cz*50,cx,cz-1],[cz*50+50-z,cx,cz+1]];
+    for(const [,i,j] of near.sort((a,b)=>a[0]-b[0])){const k=`${i}:${j}:${paint}:`;if(cast&&batches.has(k+'true:cd'))return k+'true:cd';if(batches.has(k+'true'))return k+cast;if(!cast&&batches.has(k+'false'))return k+'false';}return own;};
   const batchObject=(object:T.Object3D)=>{
     if(!(object instanceof T.Mesh)||object.userData.umbrellaAnimated||object.userData.ownDraw||object.parent===ferry||Array.isArray(object.material))return;
     // Heat trim 1 (comicHeatTrim.ts, comic look only): small comic dressing is painted and receives shadows but does not cast.
@@ -2619,7 +2625,8 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const fade=paint&&object.userData.farFade===true&&!stadiumPiece&&!object.userData.machineGlow&&!object.userData.swayRock?farFadeOf(paint):undefined;
     const material=fade??paint??object.material;
     // userData.batchCell (Nov 26 2026): a small piece that sits just over a cell border joins its neighbour's batch (no batch of its own)
-    const key=`${stadiumPiece&&paint?(object.userData.batchCell as string|undefined)??STADIUM_CELL/* round3-merge: a stadium piece may name its own cell (the s2 screen frames) */:(object.userData.batchCell as string|undefined)??`${Math.floor(position.x/50)}:${PLAZA_ROAD&&position.x>-141&&position.x<-50&&position.z>-77&&position.z<-30?-2/* stadium-plaza (lag_stadium2): the plaza on the z -53.5 axis straddles the z -50 cell line: its pieces join the -2 row's batches (no second batch per material) */:Math.floor(position.z/50)}`}:${material.uuid}:${object.castShadow}${trimShadow&&object.castShadow&&object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear?':cd':''}`;// :cd = comic dressing that casts (heat trim 3: shadow cut-off by distance)
+    const own=`${stadiumPiece&&paint?(object.userData.batchCell as string|undefined)??STADIUM_CELL/* round3-merge: a stadium piece may name its own cell (the s2 screen frames) */:(object.userData.batchCell as string|undefined)??`${Math.floor(position.x/50)}:${PLAZA_ROAD&&position.x>-141&&position.x<-50&&position.z>-77&&position.z<-30?-2/* stadium-plaza (lag_stadium2): the plaza on the z -53.5 axis straddles the z -50 cell line: its pieces join the -2 row's batches (no second batch per material) */:Math.floor(position.z/50)}`}:${material.uuid}:${object.castShadow}${trimShadow&&object.castShadow&&object.userData.comicDress===true&&!object.userData.lampFar&&!object.userData.lampNear?':cd':''}`;// :cd = comic dressing that casts (heat trim 3: shadow cut-off by distance)
+    const key=object.userData.guest===true?guestKey(own,material.uuid,object.castShadow,position.x,position.z):own;
     // Direct merge (vertexPack.ts, Nov 30 2026 memory lane C; `&mem_direct=0` = the clone-per-piece path): the piece is only described
     // here; the merge writes its transformed vertices straight into the chunk's final arrays (no clone, no filler, no merge copy).
     const d:Piece={object,matrix:directMerge?object.matrixWorld.clone():object.matrixWorld,paint,fade,material,stadiumPiece,px:position.x,pz:position.z};
@@ -2639,18 +2646,28 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
      if(rg)record.pieces.push({batch,index:size(batch)-1,sub:[0,rg[0]],gain:rg[1]},{batch,index:size(batch)-1,sub:[rg[0],-1]});else record.pieces.push({batch,index:size(batch)-1});}
   };if(paceDue())yield;
   const imgOrder=image?traversalMaterialOrder(town):null;// stable material keys (prebuiltMeta.ts): the shells still carry their materials here
-  {wBeacon('w:batch-objects');const all:T.Object3D[]=[];town.traverse(o=>{all.push(o);});
+  {wBeacon('w:batch-objects');const all:T.Object3D[]=[],guests:T.Object3D[]=[];town.traverse(o=>{(o.userData.guest===true?guests:all).push(o);});for(const o of guests)all.push(o);
    // prebuilt-4 (Dec 1 2026, `&pb_slice=0` off): in image mode the pieces' arrays are already freed, so a 500-object slice is a few ms;
    // its 43 yields each waited for an idle period, which Safari (no requestIdleCallback) makes a 60 ms timer: 2.8 s in WebKit. Image
    // mode yields by time instead (a slice of at most IMG_SLICE_MS). The device build keeps its 500-object slices.
    const timed=image&&imgSliceOn();let t0=performance.now();
    for(let i=0;i<all.length;i++){if(paceDue())yield;batchObject(all[i]);if(timed?(i&63)===63&&(performance.now()-t0>IMG_SLICE_MS||paceDue()):i%500===499){yield;t0=performance.now();}}}if(paceDue())yield;
-  // Far lamps (Leftovers A, Nov 26 night; lampPost.ts LAMP_LOD): a batch holding lamps is ordered [far twins | the rest | kerb piece |
-  // near lamps], so each frame draws ONE contiguous range: the near lamps (from the end of the twins) or the twins (up to the near
+  // One batch for one paint in one cell (Dec 29 2026, comicTrim fold): what does not cast stood in a batch of its own beside the casting batch
+  // of the same paint: two draws a frame for one paint. Its pieces now join that batch, behind everything that casts, and the shadow pass stops
+  // before them (lod 3, shadowCount below), as it always did before the kerb piece. Not a `:cd` batch: its shadow is cut off as a whole.
+  // The ready-made island was baked with the same rule (prebuiltIsland.ts prebuiltSlots knows it).
+  const foldOn=comicTrim('fold');if(foldOn){const plain=new Set<T.Material>(paintBatches.values()),into=new Map<Batch,{twin:Batch;at:number}>();
+   for(const [key,batch] of batches){if(paceDue())yield;if(batch.castShadow||!plain.has(batch.material)||!key.endsWith(':false')||batch.lod?.includes(1))continue;const twin=batches.get(key.slice(0,-5)+'true');if(!twin)continue;
+    const at=size(twin),n=size(batch);twin.lod??=new Array(at).fill(0);for(let i=0;i<n;i++)twin.lod.push(batch.lod?.[i]===2?2:3);for(const g of batch.geometries)twin.geometries.push(g);for(const d of batch.pieces)twin.pieces.push(d);for(const k of batch.kinds)twin.kinds.push(k);
+    if(batch.lamps){const L=twin.lamps??=[];for(let i=0;i<batch.lamps.length;i+=3){let seen=false;for(let j=0;j<L.length;j+=3)if(L[j]===batch.lamps[i]&&L[j+2]===batch.lamps[i+2]){seen=true;break;}if(!seen)L.push(batch.lamps[i],batch.lamps[i+1],batch.lamps[i+2]);}}
+    into.set(batch,{twin,at});batches.delete(key);}
+   if(into.size){const move=(list:{batch:Batch;index:number}[])=>{for(const p of list){const f=into.get(p.batch);if(f){p.batch=f.twin;p.index+=f.at;}}};for(const r of propRecords.values()){if(paceDue())yield;move(r.pieces);}for(const l of gashaponPieces.values()){if(paceDue())yield;move(l);}}}if(paceDue())yield;
+  // Far lamps (Leftovers A, Nov 26 night; lampPost.ts LAMP_LOD): a batch holding lamps is ordered [far twins | the rest | what does not cast
+  // (lod 3) | kerb piece | near lamps], so each frame draws ONE contiguous range: the near lamps (from the end of the twins) or the twins (up to the near
   // lamps). Every reference to a piece's index (prop records, gashapon pieces, kinds, the kerb piece) moves with it.
   {const moved=new Map<Batch,number[]>();
-   for(const batch of batches.values()){if(paceDue())yield;const lod=batch.lod;if(!lod||!lod.some(v=>v))continue;const n=size(batch),order:number[]=[];
-    for(let i=0;i<n;i++){if(paceDue())yield;if(lod[i]===1)order.push(i);}for(let i=0;i<n;i++){if(paceDue())yield;if(!lod[i]&&i!==batch.depthPiece)order.push(i);}if(batch.depthPiece!==undefined&&!lod[batch.depthPiece])order.push(batch.depthPiece);for(let i=0;i<n;i++){if(paceDue())yield;if(lod[i]===2)order.push(i);}
+   for(const batch of batches.values()){if(paceDue())yield;const n=size(batch),kerbLate=foldOn&&batch.depthPiece!==undefined&&batch.depthPiece!==n-1;/* guests came after the kerb piece: it goes last again (comic look only: the shipped look stays byte for byte) */if(kerbLate)batch.lod??=new Array(n).fill(0);const lod=batch.lod;if(!lod||!kerbLate&&!lod.some(v=>v))continue;const order:number[]=[];
+    for(let i=0;i<n;i++){if(paceDue())yield;if(lod[i]===1)order.push(i);}for(let i=0;i<n;i++){if(paceDue())yield;if(!lod[i]&&i!==batch.depthPiece)order.push(i);}for(let i=0;i<n;i++){if(paceDue())yield;if(lod[i]===3&&i!==batch.depthPiece)order.push(i);}if(batch.depthPiece!==undefined&&lod[batch.depthPiece]!==1&&lod[batch.depthPiece]!==2)order.push(batch.depthPiece);for(let i=0;i<n;i++){if(paceDue())yield;if(lod[i]===2)order.push(i);}
     const at=new Array(n);order.forEach((old,i)=>{at[old]=i;});if(batch.geometries.length)batch.geometries=order.map(i=>batch.geometries[i]);if(batch.pieces.length)batch.pieces=order.map(i=>batch.pieces[i]);batch.kinds=order.map(i=>batch.kinds[i]);batch.lod=order.map(i=>lod[i]);
     if(batch.depthPiece!==undefined)batch.depthPiece=at[batch.depthPiece];moved.set(batch,at);}
    if(moved.size){const fix=(list:{batch:Batch;index:number}[])=>{for(const p of list){const at=moved.get(p.batch);if(at)p.index=at[p.index];}};
@@ -2700,9 +2717,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     // Kerb depth (townDepth.ts): the chunk's kerb / contact-shade piece is the LAST piece of its paint batch and is left out of the
     // shadow pass (a 15 cm kerb or a pebble is below the shadow map's resolution; its shade is baked): drawRange for the depth
     // draw only (three's onBeforeShadow / onAfterShadow), and the phone's merged shadow proxies read userData.shadowCount.
-    const lod=batch.lod,icount=(i:number)=>icounts[i],farIdx=lod?lod.reduce((a,v,i)=>v===1?a+icount(i):a,0):0,nearIdx=lod?lod.reduce((a,v,i)=>v===2?a+icount(i):a,0):0;
+    const lod=batch.lod,icount=(i:number)=>icounts[i],farIdx=lod?lod.reduce((a,v,i)=>v===1?a+icount(i):a,0):0,nearIdx=lod?lod.reduce((a,v,i)=>v===2?a+icount(i):a,0):0,flatIdx=lod?lod.reduce((a,v,i)=>v===3&&i!==batch.depthPiece?a+icount(i):a,0):0;/* the folded pieces: drawn, not in the shadow pass */
     const depthIndices=batch.depthPiece!==undefined&&batch.depthPiece===counts.length-1-(lod?lod.filter(v=>v===2).length:0)&&merged?.index?icount(batch.depthPiece):0;
-    if(merged){merged.computeBoundingSphere();strayCutMerged(merged);/* SEO-REL-21: the AUDIT20-FIX 8 cut, as the pre-built path */const mesh=new T.Mesh(merged,material);batch.mesh=mesh;if(depthIndices||nearIdx){const count=merged.index!.count-depthIndices-nearIdx;mesh.userData.shadowCount=count;mesh.onBeforeShadow=()=>{merged.setDrawRange(0,count);};mesh.onAfterShadow=()=>{merged.setDrawRange(0,Infinity);};}
+    if(merged){merged.computeBoundingSphere();strayCutMerged(merged);/* SEO-REL-21: the AUDIT20-FIX 8 cut, as the pre-built path */const mesh=new T.Mesh(merged,material);batch.mesh=mesh;if(depthIndices||nearIdx||flatIdx){const count=merged.index!.count-depthIndices-nearIdx-flatIdx;mesh.userData.shadowCount=count;mesh.onBeforeShadow=()=>{merged.setDrawRange(0,count);};mesh.onAfterShadow=()=>{merged.setDrawRange(0,Infinity);};}
     // far lamps (lampPost.ts): near range [far twins' end, all] while a lamp of this chunk is within LAMP_LOD m, else [0, near lamps' start]
     if(nearIdx&&batch.lamps){const L=new Float32Array(batch.lamps),total=merged.index!.count,farEnd=total-nearIdx;mesh.userData.lampLod={farIdx,nearIdx,lamps:L.length/3};
      mesh.onBeforeRender=(_r,_s,camera)=>{const e=camera.matrixWorld.elements,r2=lampNear2();let near=false;for(let i=0;i<L.length;i+=3){const dx=L[i]-e[12],dy=L[i+1]-e[13],dz=L[i+2]-e[14];if(dx*dx+dy*dy+dz*dz<r2){near=true;break;}}

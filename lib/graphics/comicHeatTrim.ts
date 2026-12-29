@@ -5,11 +5,11 @@ import {comicOn,comicDevFlag,urlSearch} from './comicLook';
  * Comic look heat trims (Nov 29 2026, HEAT-TRIM-NOV29.md). Budget: comic / current frame cost <= 0.82 at every place. Each trim
  * acts ONLY under `?look=comic` and is invisible up close (no colour, tone, palette, grading or water change).
  * Dev A/B (dev server only, comicDevFlag): `&dev_trim=0` turns every trim off (the "before" page); `&dev_trim_<name>=0` one trim.
- * Names: shadow (small dressing out of the shadow pass), people (far people), tunnel (island hidden in the bore), night (halo cost).
+ * Names: shadow (small dressing out of the shadow pass), fold (what does not cast shares its casting batch's draw: world.ts), people (far people), tunnel (island hidden in the bore), night (halo cost).
  * Nov 29 shadow-cache job (SHADOW-CACHE-NOV29.md): cache (static shadow reuse, scrollingShadowCache.ts), farcast (people further than
  * FAR_PEOPLE_SHADOW m from the camera do not cast, npcShadowBatch.ts).
  */
-export function comicTrim(name:'shadow'|'people'|'tunnel'|'night'|'cache'|'farcast'):boolean{
+export function comicTrim(name:'shadow'|'people'|'tunnel'|'night'|'cache'|'farcast'|'fold'):boolean{
  if(!comicOn())return false;
  /* The static shadow cache (scrollingShadowCache.ts) cuts shadow triangles by 32-67 % but showed NO frame-time gain on the Mac and holds
     ~18 MB more on a phone: OFF by default until a real phone shows a gain (coordinator, Nov 29 2026). `&shcache=1` turns it on, on any

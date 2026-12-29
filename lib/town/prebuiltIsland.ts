@@ -260,7 +260,7 @@ export function prebuiltSlots(scene:T.Scene,materialByKey:ReadonlyMap<string,T.M
  // flipfix (verify B1): never throw without failing first: a throw that leaves the phase 'ready' made islandWarm rebuild into the same throw
  if(phase!=='ready'||!meta.length){fail('not-ready');throw new PrebuiltFallback('not-ready');}
  // A chunk whose batch did not form on the device (its pieces come only from a step image mode skips) takes its material by key.
- const have=new Set(meta.map(m=>m.key)),extra=[...materialByKey.keys()].filter(k=>!have.has(k)),mat=(m:ChunkMetaV1)=>materialByKey.get(m.key)??materialByMatKey.get(m.mat);
+ const have=new Set(meta.map(m=>m.key)),/* folded (world.ts, Dec 29 2026): the bake put this no-shadow batch behind its casting twin; here the twin did not form, so the batch kept its own key: nothing is missing */folded=(k:string)=>k.endsWith(':false')&&have.has(k.slice(0,-5)+'true'),extra=[...materialByKey.keys()].filter(k=>!have.has(k)&&!folded(k)),mat=(m:ChunkMetaV1)=>materialByKey.get(m.key)??materialByMatKey.get(m.mat);
  const missing=meta.filter(m=>!mat(m));
  if(missing.length||extra.length){try{console.warn('[prebuilt] keys: missing',missing.map(m=>m.key).slice(0,3),'extra',extra.slice(0,3));}catch{}beacon(`pb:keys missing${missing.length} extra${extra.length}`);fail('keys');throw new PrebuiltFallback('keys');}
  if(materialByKey.size!==meta.length)beacon(`pb:keys by-material ${meta.length-materialByKey.size}`);
