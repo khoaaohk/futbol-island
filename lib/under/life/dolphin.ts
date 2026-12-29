@@ -34,7 +34,7 @@ if(part<.5){float r=S.y/max(S.y+S.z,.001),z=P.z,w=.025*sin(z*9.+1.)+.03*sin(z*4.
 }else if(part>1.5&&part<2.5){a=lfEye(S.yz,.026,${col('#3a2a20')},${col('#2c3d52')});wet=1.;rim=0.;}
 else{a=mix(cape*1.12,cape*.8,S.z);if(part>3.5&&M.y<0.)a=mix(a,flank,.55*smoothstep(0.,.3,S.y));if(part>2.5&&part<3.5)a=mix(a,mix(flank,belly,.35),smoothstep(.1,-.4,M.y)*.6);}`;
 /** What the body of a dolphin can do (body.ts): 2.6 m, quick for its size, leans well into its turns. */
-const SWIMS:Swims={cruise:2.3,push:5,brake:2.6,turn:1.3,quick:2.8,climb:.7,nod:.95,lean:.42,most:.8,slip:.07,hold:2,bend:.9,bent:1.3,beat:15};
+const SWIMS:Swims={cruise:2.3,push:5,brake:2.6,turn:1.3,quick:2.8,climb:.7,nod:.95,lean:.42,most:.8,slip:.07,hold:2,bend:.9,bent:1.3,bow:0,beat:15};
 export function createDolphins(o:LifeOptions&{/** How far round its home it roams (m). */range?:number}):Life{
  const tier=o.tier??0,n=o.n??(tier>1?1:2),at=o.at??[0,-4,0],R=o.range??16,size=o.scale??1,floor=o.floor??(()=>-1e3),seed=o.seed??1;
  const h=herd({name:'dolphin',built:once('dolphin',dolphinModel),material:lifeMaterial(o.U,{name:'dolphin',pose:POSE,paint:PAINT,step:.008}),n,U:o.U,floor:o.floor,tier,r:1.4*size,from:12,to:18,swim:{...SWIMS,span:.46*size}});

@@ -74,7 +74,7 @@ if(uSkin<.5){vec3 back=${col('#3f5f78')},si=${col('#c3d3dd')},bel=${col('#f1ece4
  else{float r=abs(fract(S.z*8.)-.5)*2.;a=mix(back,mix(back,ink,.35),S.w);a=mix(a,side,.35*smoothstep(.55,1.,r)*(1.-S.w*.5));if(part>4.5)a=mix(side,back,S.z*.7);}}`;
 const HEAD='uniform float uSkin;';
 /** How they swim (body.ts). */
-const CUDA_SWIMS:Swims={cruise:1,push:8,brake:3.5,turn:3,quick:4,climb:.45,nod:1.2,lean:.1,most:.4,slip:.15,hold:3.6,bend:.24,bent:1.1,beat:18},SAIL_SWIMS:Swims={cruise:2.3,push:7,brake:4.5,turn:1.5,quick:2.6,climb:.5,nod:.9,lean:.45,most:.7,slip:.06,hold:2,bend:1.1,bent:1.4,beat:17},SUN_SWIMS:Swims={cruise:.52,push:.7,brake:.6,turn:.5,quick:1.5,climb:.35,nod:.4,lean:.35,most:.25,whirl:2.4,slip:.12,hold:1.5,bend:2.6,bent:1.2,beat:7};
+const CUDA_SWIMS:Swims={cruise:1,bow:.8,push:8,brake:3.5,turn:3,quick:4,climb:.45,nod:1.2,lean:.1,most:.4,slip:.15,hold:3.6,bend:.24,bent:1.1,beat:18},SAIL_SWIMS:Swims={cruise:2.3,bow:.9,push:7,brake:4.5,turn:1.5,quick:2.6,climb:.5,nod:.9,lean:.45,most:.7,slip:.06,hold:2,bend:1.1,bent:1.4,beat:17},SUN_SWIMS:Swims={cruise:.52,push:.7,brake:.6,turn:.5,quick:1.5,climb:.35,nod:.4,lean:.35,most:.25,whirl:2.4,slip:.12,hold:1.5,bend:2.6,bent:1.2,beat:7};
 const look=(o:LifeOptions,skin:number)=>lifeMaterial(o.U,{name:'blue',pose:POSE,paint:PAINT.replaceAll('iN','vA.w'),head:HEAD,uniforms:{uSkin:{value:skin}},step:.006,side:2});
 /** Barracuda: they hang in the water, all with the same heading; on one signal they turn and shoot off together, a wave through the school. */
 export function createBarracuda(o:LifeOptions&{range?:number}):Life{
