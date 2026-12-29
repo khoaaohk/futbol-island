@@ -9,20 +9,20 @@ import {VENUES} from './venues';import {fieldLightLayout} from './fieldLightLayo
  * Life on the lawns (Dec 28 2026, comic look only; owner: "Lawns: groups of palms, bushes, flowers; softer edges grass / path", "paths to
  * the doors"; Dec 29: no drills and nothing painted for football on a lawn or a roof). The houses stood on a bare green sheet. Now: groups of palms near the coast and of
  * leafy or blossoming trees inland, each with bushes and flowers at its foot; flower beds between them; stepping stones from the pavement
- * to every front door with a bed on each side; tufts and daisies along the paving.
+ * to every front door with a bed on each side.
  *
  * planLawns() is pure: it looks for free lawn between everything the island already has, so nothing new can stand on a road, a path, a
  * pitch, a doorstep or a prop. RULE for what is solid (a trunk, a bush): at least GAP m of free ground all round it, or it touches its own
- * neighbour. So no way through can close (tests/lawn-life.cjs). Cost: the island's own paint batches (0 draws, world.ts placeGuest); beds, stones and
- * tufts stay out of the shadow pass; tufts and single flowers are drawn near only (lampPost.ts LAMP_LOD). The trees are the island's street
+ * neighbour. So no way through can close (tests/lawn-life.cjs). Cost: the island's own paint batches (0 draws, world.ts placeGuest); beds and
+ * stones stay out of the shadow pass; single flowers are drawn near only (lampPost.ts LAMP_LOD). The trees are the island's street
  * trees (100 to 150 triangles, their own wind); HEROES of them, one a neighbourhood, are the crafted one (330 to 420). Made by the bake, never by a phone that gets the
  * ready-made island (townDress.ts).
  */
 export type Rect={x:number;z:number;w:number;d:number};
 export type House=Rect&{label:string;/** the ground storey is a shop: goods stand in front of it */shop:boolean};
 export type LawnWorld={/** grass here (not a path laid on it) */lawn:(x:number,z:number)=>boolean;/** roads, paths, squares, pitches */paved:readonly Rect[];/** walls, props, trees, landmarks: what a plant must stand clear of */taken:readonly Rect[];houses:readonly House[];/** never here (doors, meeting points, the train's bed) */keep:readonly Rect[];/** the middles of the crossings */corners:readonly {x:number;z:number}[]};
-export type LawnKind='palms'|'tree'|'bed'|'stones'|'door'|'edge';
-export type LawnItem={k:LawnKind;x:number;z:number;/** palms, tree: how many; stones: the way's points; edge: the tufts */pts?:readonly (readonly [number,number])[];n?:number;/** tree: the crafted one */hero?:boolean};
+export type LawnKind='palms'|'tree'|'bed'|'stones'|'door';
+export type LawnItem={k:LawnKind;x:number;z:number;/** palms, tree: how many; stones: the way's points */pts?:readonly (readonly [number,number])[];n?:number;/** tree: the crafted one */hero?:boolean};
 /** Free ground round everything solid (m): a bean on a bike is .8 wide. */
 export const GAP=1.3;
 /** Crafted trees: at most this many, on the lawns with the most room, HERO_APART m from each other. */
@@ -63,33 +63,25 @@ export function planLawns(w:LawnWorld):LawnItem[]{
   walk(0,1,0);walk(1,0,z0+1.5);walk(-1,0,z0+1.5);ways.sort((a,b)=>a.length-b.length);
   if(ways.length&&ways[0].length)out.push({k:'stones',x:door,z:z0+1.2,pts:ways[0]});
   for(const s of [-1,1]){const x=+(door+s*1.72).toFixed(2),z=+(z0+.52).toFixed(2);if(Math.abs(x-h.x)<h.w/2-.5&&on(x,z,.5)&&on(x+.6,z,.3)&&on(x-.6,z,.3)&&!(h.shop&&s*-1<0))add({k:'door',x,z},.7);}}
- // 4. the paving's edges: a tuft or a few daisies every two or three metres, half over the line
- const tufts:[number,number][]=[];for(const r of w.paved){if(Math.min(r.w,r.d)<1)continue;const P=2*(r.w+r.d);for(let s=spot(r.x,r.z,7)*2;s<P;s+=1.7+2.1*spot(r.x+s,r.z,8)){let x:number,z:number;const o=.16+.3*spot(r.x,r.z+s,9);
-   if(s<r.w){x=r.x-r.w/2+s;z=r.z-r.d/2-o;}else if(s<r.w+r.d){x=r.x+r.w/2+o;z=r.z-r.d/2+s-r.w;}else if(s<2*r.w+r.d){x=r.x-r.w/2+s-r.w-r.d;z=r.z+r.d/2+o;}else{x=r.x-r.w/2-o;z=r.z-r.d/2+s-2*r.w-r.d;}
-   if(!LAWN_AREAS.some(a=>x>a[0]&&x<a[1]&&z>a[2]&&z<a[3])||!w.lawn(x,z)||paved.at(x,z)<.1||taken.at(x,z)<.35||keep.at(x,z)<.2)continue;tufts.push([+x.toFixed(2),+z.toFixed(2)]);}}
- const tiles=new Map<string,[number,number][]>();for(const t of tufts){const k=Math.floor(t[0]/14)+','+Math.floor(t[1]/14),l=tiles.get(k);if(l)l.push(t);else tiles.set(k,[t]);}
- for(const l of tiles.values())out.push({k:'edge',x:+(l.reduce((n,t)=>n+t[0],0)/l.length).toFixed(2),z:+(l.reduce((n,t)=>n+t[1],0)/l.length).toFixed(2),pts:l});
  return out;}
 
 // ------------------------------------------------------------------------------------------------------------------------ the plants
-const BLOOM:readonly (readonly [string,string])[]=[['#f0628f','#ffd257'],['#fbc531','#f0628f'],['#a678e0','#ffd9e4'],['#ff8551','#ffe08a'],['#e5507c','#fdf6e3']],/* no leaf paint of a tree crown (wallArt.ts kitLeaves would shade a row of tufts as one crown) */BLADE=['#86ab3f','#98b94a','#749a3a'];
+const BLOOM:readonly (readonly [string,string])[]=[['#f0628f','#ffd257'],['#fbc531','#f0628f'],['#a678e0','#ffd9e4'],['#ff8551','#ffe08a'],['#e5507c','#fdf6e3']];
 type V=[number,number,number];
 /** A blossom: a shallow round cap, seen from above and from every side (5 triangles). Its light runs over it as over a ball, so a corner is one corner for every petal beside it (Dec 29 2026: a flower kept 27, now 11). */
 function bloom(g:PaintSoup,x:number,y:number,z:number,r:number,c:string,a:number,n=5){const top:V=[x,y+r*.42,z],R=Array.from({length:n},(_,k):V=>[x+Math.cos(a+k*6.2832/n)*r,y,z+Math.sin(a+k*6.2832/n)*r]),from=g.n.length;for(let k=0;k<n;k++)g.tri(top,R[k],R[(k+1)%n],c,[x,y-r,z]);
  for(let i=from;i<g.n.length;i+=3){const dx=g.p[i]-x,dy=g.p[i+1]-y+r*1.1,dz=g.p[i+2]-z,l=Math.hypot(dx,dy,dz);g.n[i]=dx/l;g.n[i+1]=dy/l;g.n[i+2]=dz/l;}}
 /** One flower: a round head of six petals and its heart (9 triangles). */
 function flower(g:PaintSoup,x:number,y:number,z:number,r:number,petal:string,heart:string,a:number){bloom(g,x,y,z,r,petal,a,6);bloom(g,x,y+r*.34,z,r*.42,heart,a+.5,3);}
-/** A tuft of grass: four narrow blades round one foot, the first tall and nearly upright, the others lower and leaning out (8 triangles, both faces). Two broad ones read as litter beside a path. */
-function tuft(g:PaintSoup,x:number,z:number,s:number,seed:number){for(let k=0;k<4;k++){const a=rnd(seed,0)*6.28+k*2.09+(rnd(seed,k+1)-.5)*.8,c=Math.cos(a),n=Math.sin(a),h=(k?.11+.1*rnd(seed,k+4):.22+.08*rnd(seed,4))*s,r=k?.045*s:0,o=(k?.13+.05*rnd(seed,k+12):.04)*s,w=.05*s;g.blade([x+c*r-n*w,-.01,z+n*r+c*w],[x+c*r+n*w,-.01,z+n*r-c*w],[x+c*o,h,z+n*o],BLADE[Math.floor(rnd(seed,k+8)*3)]);/* light shines through a blade: it has the light of the lawn it stands on, whichever way it turns (by its own two sides every other one stood nearly black in the sun), and both faces share three corners */const e=g.n.length;for(let i=0;i<18;i++)g.n[e-18+i]=i%3===1?1:0;}}
 const mounds=(seed:number,list:readonly (readonly [number,number,number,number])[]):Kit=>{const b=new KitBuilder();list.forEach(([x,z,r,sy],i)=>leafMound(b,x,r*sy*.62,z,r,sy,seed+i*3.7,-.02));return b.done();};
 export type LawnTools={put:(g:T.BufferGeometry,colour:string,x:number,y:number,z:number)=>T.Mesh;palm:(x:number,z:number,height:number,yaw:number)=>void;/** a street tree with its trunk's collider: its size (1 = the streets') and kind; returns its triangles */tree:(x:number,z:number,size:number,species:TreeSpecies)=>number;/** how high over the grass the crown of such a tree begins */crown:(x:number,z:number,size:number,species:TreeSpecies)=>number;/** a collider at the ground */solid:(x:number,z:number,w:number,d:number)=>void;/** the drawn height of the grass; null: no grass */ground:(x:number,z:number)=>number|null};
 /** Builds the plan. Returns the triangles by kind (near: drawn near only). */
-export function buildLawnLife(t:LawnTools,plan:readonly LawnItem[]){const n:Record<LawnKind,number>&{near:number;pieces:number}={palms:0,tree:0,bed:0,stones:0,door:0,edge:0,near:0,pieces:0};
+export function buildLawnLife(t:LawnTools,plan:readonly LawnItem[]){const n:Record<LawnKind,number>&{near:number;pieces:number}={palms:0,tree:0,bed:0,stones:0,door:0,near:0,pieces:0};
  const put=(k:Kit,it:LawnItem,o:{near?:boolean;cast?:boolean}={})=>{if(!k.triangles)return;const m=t.put(k.geometry,'#ffffff',it.x,t.ground(it.x,it.z)??-.112,it.z);m.userData.vertexTint=k.tint;m.userData.skipRoofObstacle=true;if(!o.cast)m.userData.comicFlush=true;if(o.near){m.userData.lampNear=[it.x,m.position.y+.4,it.z];n.near+=k.triangles;}if(k.noLand)m.userData.noLanding=k.noLand;n[it.k]+=k.triangles;n.pieces++;};
  for(const it of plan){const s=seedAt(it.x,it.z),[c1,c2]=pick(BLOOM,s,1),turn=rnd(s,2)*6.28,at=(a:number,r:number):[number,number]=>[Math.cos(turn+a)*r,Math.sin(turn+a)*r];
   /** Single flowers at the edge of the cushions `list`, on the outer side (Dec 29 2026: strewn wide and three-sided they read as orange scraps
-   *  from above): round, one a cushion, a hand's breadth from its leaves, every other one in a tuft. Near only; the colour that stays is the cushions'. */
-  const posies=(list:readonly (readonly [number,number,number])[])=>{const g=new PaintSoup();list.forEach(([x,z,r],i)=>{const a=(Math.hypot(x,z)<.1?rnd(s,20+i)*6.28:Math.atan2(z,x))+(rnd(s,50+i)-.5)*1.5,q=r+.08+.12*rnd(s,80+i),X=x+Math.cos(a)*q,Z=z+Math.sin(a)*q;flower(g,X,.09+.08*rnd(s,110+i),Z,.1+.03*rnd(s,140+i),i%2?c2:c1,i%2?c1:c2,a);if(i%2===0)tuft(g,X+Math.cos(a+1.6)*.1,Z+Math.sin(a+1.6)*.1,.9,s+i);});return g.done();};
+   *  from above): round, one a cushion, a hand's breadth from its leaves. Near only; the colour that stays is the cushions'. */
+  const posies=(list:readonly (readonly [number,number,number])[])=>{const g=new PaintSoup();list.forEach(([x,z,r],i)=>{const a=(Math.hypot(x,z)<.1?rnd(s,20+i)*6.28:Math.atan2(z,x))+(rnd(s,50+i)-.5)*1.5,q=r+.08+.12*rnd(s,80+i),X=x+Math.cos(a)*q,Z=z+Math.sin(a)*q;flower(g,X,.09+.08*rnd(s,110+i),Z,.1+.03*rnd(s,140+i),i%2?c2:c1,i%2?c1:c2,a);});return g.done();};
   /** Low flowering cushions: a mound of leaves with four round flowers, a patch of colour from the air (Dec 29 2026: were six five-sided caps
    *  half as wide as the mound, orange paper from close by). */
   const cushion=(list:readonly (readonly [number,number,number])[])=>{const g=new PaintSoup();for(const [i,[x,z,r]] of list.entries()){const own=i%3===2?c2:c1,other=i%3===2?c1:c2;for(let k=0;k<4;k++){const a=k*2.0944+i,q=k?r*.74:0,c=k===3?other:own;flower(g,x+Math.cos(a)*q,r*(k?.5-.1*(k%2):.84),z+Math.sin(a)*q,r*(k?.4:.46),c,c===own?other:own,a);}}return g.done();};
@@ -102,8 +94,7 @@ export function buildLawnLife(t:LawnTools,plan:readonly LawnItem[]){const n:Reco
   else if(it.k==='bed'){const big=((it.n??0)&1)>0,q=(it.n??0)&2?1.5:1,c:[number,number,number][]=[[...at(0,.75*q),.36*q],[...at(1.5,.7*q),.42*q],[...at(3,.8*q),.34*q],[...at(4.5,.72*q),.4*q]] as [number,number,number][],b=new PaintSoup();
    if(big){b.kit(mounds(s,[[0,0,.6*q,.95]]),0,0,0);t.solid(it.x,it.z,.8*q,.8*q);}else c.push([0,0,.44*q]);b.kit(mounds(s+9,c.map(([x,z,r])=>[x,z,r,.6] as const)),0,0,0);b.kit(cushion(c),0,0,0);put(b.done(),it);put(posies(c.slice(0,4)),it,{near:true});}
   else if(it.k==='door'){const c:[number,number,number][]=[[-.48,0,.27],[.02,.04,.33],[.5,-.02,.26]],b=new PaintSoup();b.kit(mounds(s+9,c.map(([x,z,r])=>[x,z,r,.75] as const)),0,0,0);b.kit(cushion(c),0,0,0);put(b.done(),it);}
-  else if(it.k==='stones'){const g=new PaintSoup();for(const [i,[x,z]] of (it.pts??[]).entries()){const r=.34+.07*rnd(s,i),a0=rnd(s,i+40)*6.28,dx=x-it.x+(rnd(s,i+60)-.5)*.12,dz=z-it.z+(rnd(s,i+70)-.5)*.12,c=['#cfd3da','#c3c8d1','#d8d9dc'][i%3],P=(k:number,q:number,y:number):V=>{const a=a0+k*1.047,e=r*(.9+.2*rnd(s,i*7+k%6));return [dx+Math.cos(a)*e*q,y,dz+Math.sin(a)*e*q];};for(let k=0;k<6;k++){g.quad(P(k,1.06,0),P(k+1,1.06,0),P(k+1,1,.05),P(k,1,.05),'#a9aeb8',[dx,0,dz]);g.tri([dx,.052,dz],P(k,1,.05),P(k+1,1,.05),c,[dx,-9,dz]);}}put(g.done(),it);}
-  else{const g=new PaintSoup();for(const [i,[x,z]] of (it.pts??[]).entries()){const q=s+i*2.3,X=x-it.x,Z=z-it.z;tuft(g,X,Z,1+.5*rnd(q,1),q);if(rnd(q,2)<.36){const c=rnd(q,3)<.6?'#fdfaf0':'#f6d56a';for(let k=0;k<2;k++)bloom(g,X+(rnd(q,k+5)-.5)*.4,.13+.08*rnd(q,k+7),Z+(rnd(q,k+9)-.5)*.4,.075,c,q+k,3);}}put(g.done(),it,{near:true});}}
+  else if(it.k==='stones'){const g=new PaintSoup();for(const [i,[x,z]] of (it.pts??[]).entries()){const r=.34+.07*rnd(s,i),a0=rnd(s,i+40)*6.28,dx=x-it.x+(rnd(s,i+60)-.5)*.12,dz=z-it.z+(rnd(s,i+70)-.5)*.12,c=['#cfd3da','#c3c8d1','#d8d9dc'][i%3],P=(k:number,q:number,y:number):V=>{const a=a0+k*1.047,e=r*(.9+.2*rnd(s,i*7+k%6));return [dx+Math.cos(a)*e*q,y,dz+Math.sin(a)*e*q];};for(let k=0;k<6;k++){g.quad(P(k,1.06,0),P(k+1,1.06,0),P(k+1,1,.05),P(k,1,.05),'#a9aeb8',[dx,0,dz]);g.tri([dx,.052,dz],P(k,1,.05),P(k+1,1,.05),c,[dx,-9,dz]);}}put(g.done(),it);}}
  return n;}
 
 type Rough=Partial<Rect>&{x:number;z:number;visualW?:number;visualD?:number;baseY?:number;floor?:number;width?:number;length?:number;kind?:string};
