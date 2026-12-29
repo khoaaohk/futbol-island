@@ -37,9 +37,11 @@ export const BELOW:readonly Quiet[]=[
  {id:'whales',name:'Whales',x:500,z:-540,glyph:'fM0 6.6C-.5 3.4-.9 1.5-4.2.1-6.4-.8-7.2-2.8-7-5c2.9-.3 5.7.6 7 3.2C1.3-4.4 4.1-5.3 7-5c.2 2.2-.6 4.2-2.8 5.1C.9 1.5.5 3.4 0 6.6z'}];
 /** The tones a quiet mark takes on water and on land, and the cream of its picture and name. */
 export const QUIET={sea:'#3d6a88',land:'#5a8470',cream:'#fdfaf0'} as const;
+/** A picture in one colour, what is cut out of it in the tone it lies on; a part of the other kind follows after `~~`. */
+export const picture=(glyph:string,ink:string,tone:string)=>glyph.split('~~').map(g=>{const [d,cut]=g.slice(1).split('~');
+  return `<path d="${d}" transform="scale(.9)" ${g[0]==='s'?`fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"`:`fill="${ink}"`}/>${cut?`<path d="${cut}" transform="scale(.9)" fill="${tone}"/>`:''}`;}).join('');
 /** One quiet mark round (0,0): a disc 9 units round and its picture (SVG text: React sets it as it is, the sea's page too). */
-export function quietMark(glyph:string,tone:string):string{const [d,cut]=glyph.slice(1).split('~'),c=QUIET.cream;
- return `<circle r="9" fill="${tone}"/><path d="${d}" transform="scale(.9)" ${glyph[0]==='s'?`fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"`:`fill="${c}"`}/>${cut?`<path d="${cut}" transform="scale(.9)" fill="${tone}"/>`:''}`;}
+export const quietMark=(glyph:string,tone:string)=>`<circle r="9" fill="${tone}"/>${picture(glyph,QUIET.cream,tone)}`;
 /** The legend's sign for them, 22 units round (0,0): the mark on a piece of its own ground (the key lies on the dark blue, where a disc that quiet would be lost). */
 export const onGround=(ground:string,mark:string)=>`<rect x="-11" y="-11" width="22" height="22" rx="7" fill="${ground}"/>${mark}`;
 /** The two worlds: what the legend calls the quiet marks, the button that turns the sheet over to them, and one sign for both. */
@@ -47,6 +49,13 @@ export const SIDES={sea:{key:'Under water',turn:'Sea map',glyph:'sM-6.2-4.3q3.1-
  land:{key:'On the island',turn:'Island map',glyph:'sM-.9 6.4C-.7 3 .1.5 1-1.8M1-1.9C-1.2-5.2-4.8-5-6.6-2.3M1-1.9C.6-5.4 3-7 6-6.2M1-1.9C3.8-3.2 6.2-1.8 6.8 1M1-1.9C-1.4-2-3.2-.3-3.4 2'}} as const;
 /** You are here, 28 units across: the same on both sides. */
 export const YOU_MARK='<circle r="14" fill="#7b4fd6" opacity=".28"/><circle r="9" fill="#7b4fd6" stroke="#fff7db" stroke-width="2.5"/><circle r="3.2" fill="#fff7db"/>';
+/** The count badge: none for one player, the number up to 9, then "9+". */
+export const playerBadge=(n:number):string|null=>n<=1?null:n>9?'9+':String(n);
+
+/** One dot round (0,0), 26 map units across, its count at its shoulder: one drawing for both sides of the map (SVG text). Nov 21 2026 (owner: "make the other players
+ *  indicator not a white color, more visible on the map"): violet stands apart from the teal sea, the sand and the green land. You are violet too, but larger, with a ring and a light middle, and drawn on top. */
+export function playerMark(n:number):string{const b=playerBadge(n),w=b&&b.length>1?15:11;
+ return '<circle r="13" fill="#7a4fe0" opacity=".3"/><circle r="6.5" fill="#7a4fe0" stroke="#ffffff" stroke-width="2"/>'+(b?`<g transform="translate(7 -7)"><rect x="${-w/2}" y="-5.5" width="${w}" height="11" rx="5.5" fill="#4b2a9e"/><text y="3.4" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="900" style="font-family:Arial,Helvetica,sans-serif">${b}</text></g>`:'');}
 /** The Current on the island's side, all round: its middle line in a few points, x, z (lib/under/currentLine.ts has the real one; the test holds this one to it). */
 export const RING:readonly number[]=[-258,-507,-116,-467,66,-357,252,-450,446,-454,813,-490,1170,-467,1189,-401,1206,-414,1207,455,1202,559,1131,648,980,661,91,663,-688,661,-745,637,-823,572,-829,416,-835,-174,-783,-330,-530,-336,-454,-370];
 /** Its name stands on that line, turned with it: where (metres), and by how many degrees. */
