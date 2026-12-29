@@ -27,7 +27,7 @@ const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1);
 const q1=new T.Quaternion(),q2=new T.Quaternion(),qp=new T.Quaternion(),qc=new T.Quaternion(),qi=new T.Quaternion(),qj=new T.Quaternion(),pel=new T.Vector3(),che=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3(),pole=new T.Vector3(),ex=new T.Vector3(),ey=new T.Vector3(),ez=new T.Vector3(),m=new T.Matrix4();
 
 export function createSurferPose(root:T.Object3D){
- const J=surferJoints(root),h=new Float64Array(N),t=new Float64Array(N);let started=false,sinceLand=9,clock=0,lean=0,leanV=0,squat=0,squatV=0,flew=0,lastTh=0,look=0;
+ const J=surferJoints(root),h=new Float64Array(N),t=new Float64Array(N);let started=false,sinceLand=9,clock=0,lean=0,leanV=0,squat=0,squatV=0,flew=0,lastTh=0,look=0,/** the weight: +1 over the front foot (speed), -1 over the back foot (brake, turn) */fwd=0,/** the turn that is meant, before the board makes it: head, shoulders and front arm go first */lead=0,/** the arms come a little after the body */swing=0,late=0,joyT=9,joyKind=0,joyWas=0;
  for(const o of [J.pelvis,J.lumbar,J.chest,J.head,...J.hip,...J.knee,...J.ankle,...J.shoulder,...J.elbow,...J.hand])o.rotation.reorder('XYZ');
  const foot=(i:number,x:number,y:number,z:number,yaw:number,pitch:number)=>{const o=i?F1:F0;t[o]=x;t[o+1]=y;t[o+2]=z;t[o+3]=yaw;t[o+4]=pitch;};
  const hand=(i:number,x:number,y:number,z:number)=>{const o=i?A1:A0;t[o]=x;t[o+1]=y;t[o+2]=z;};
@@ -46,18 +46,18 @@ export function createSurferPose(root:T.Object3D){
    hand(i,side*mix(.3,.45,stroke),mix(DECK+.05,.12+(sy>0?.3:.36)*sy,stroke),mix(.28,.38+.48*cz,stroke));}}
  function standing(s:State,dir:number,tall:number,dt:number){
   const wall=-dir,front=wall<0?1:0,rear=1-front,tube=s.tube,low=clamp(Math.max(tube*.85,s.stall*.7,s.phase==='ride'?.85*ease((.1-s.D)/.8):0),0,1),v=clamp((s.v-4)/6,0,1);
-  const y=tall-.13*low-.06*v-squat*.9;
-  body(wall*-.02,DECK+y,-.04-.05*low,0,wall*(1.02-.12*low),.3+.32*low+.1*v,0,.1+.12*low);
-  foot(front,wall*.02,DECK+ANKLE,.33+.03*low,wall*.72,0);foot(rear,wall*-.02,DECK+ANKLE,-.4-.05*low,wall*1.42,0);
-  // Arms balance: the front hand shows the way, the back hand floats; a turn throws them wide; a wobble windmills them.
+  const y=tall-.07-.14*low-.05*v-squat*1.1+.010*Math.sin(clock*5.3)*v-.028*tube*(.5+.5*Math.sin(clock*2.2)),up_=Math.max(0,lead),dn=Math.max(0,-lead);
+  body(wall*-.02,DECK+y,-.09+.09*fwd-.03*low,0,wall*(.94-.08*low),.52+.20*low+.1*v+.1*s.carve,0,.16+.12*low);t[TWIST]=wall*.42*lead*(1-.6*tube);
+  foot(front,wall*.02,DECK+ANKLE,.38+.03*low,wall*.68,0);foot(rear,wall*-.02,DECK+ANKLE,-.45-.04*low,wall*1.46,0);
+  // Arms hang loose and never at one height: the front hand shows the way and goes first, the back hand swings against it; a wobble windmills them.
   const w=s.wobble,mill=clock*13,sw=clamp(lean*1.1,-.5,.5);
-  hand(front,wall*(.2+.08*Math.sin(clock*1.7))+sw*.25,DECK+y+.32+.1*v+w*.3*Math.sin(mill),.66);
-  hand(rear,-wall*.1-sw*.35,DECK+y+.42-.1*v+w*.3*Math.cos(mill),-.62);
+  hand(front,wall*(.15+.05*Math.sin(clock*1.7)+.42*lead)+sw*.2,DECK+y+.16+.04*Math.sin(clock*1.3+1)-.12*up_-.06*dn+w*.3*Math.sin(mill),.58+.05*fwd-.06*dn+.04*up_/* up the wave it reaches low for the water of the wall: higher, it was a hand at the hat */);
+  hand(rear,-wall*(.20+.16*lead)-sw*.35-swing*.35,DECK+y+.44-.05*v+.05*Math.sin(clock*1.1)-.16*up_+.20*dn+w*.3*Math.cos(mill),-.50+.05*up_);
   if(low>.05){// the crouch in the tunnel: the front arm ahead and low, the other hand trails in the wall
    const k=ease(low*1.2),o=rear?A1:A0,p=front?A1:A0,yy=DECK+y;
-   t[o]=mix(t[o],wall*.62,k*tube);t[o+1]=mix(t[o+1],yy+.34+.03*Math.sin(clock*7),k*tube);t[o+2]=mix(t[o+2],-.3,k*tube);
-   t[p]=mix(t[p],-wall*.12,k);t[p+1]=mix(t[p+1],yy+.18,k);t[p+2]=mix(t[p+2],.7,k);}
-  t[HY]=-t[YAW]*.72+look*.4;t[HX]=-.3-.25*low;t[HZ]=0;
+   t[o]=mix(t[o],wall*.62,k*tube);t[o+1]=mix(t[o+1],yy+.31+.03*Math.sin(clock*7)+.05*Math.sin(clock*2.1),k*tube);t[o+2]=mix(t[o+2],-.3+.06*Math.sin(clock*1.3),k*tube);
+   t[p]=mix(t[p],-wall*.10+.05*Math.sin(clock*1.7),k);t[p+1]=mix(t[p+1],yy+.15+.05*Math.sin(clock*1.9+2),k);t[p+2]=mix(t[p+2],.64+.05*Math.sin(clock*1.1),k);}
+  /* eyes along the wave while the board swings under you, and already where you want to go */t[HY]=-t[YAW]*.72+wall*(-look*.8+.5*lead)*(1-.5*tube);t[HX]=-.44-.32*low-.06*v-.26*tube*Math.pow(Math.max(0,Math.sin(clock*1.7)),8);t[HZ]=0;
   const reach=(s as State&{arm?:number}).arm??0,kick=(s as State&{kick?:number}).kick??0,turned=(s as State&{look?:number}).look??0;
   if(turned>.01){t[HY]=mix(t[HY],wall*1.15,turned);t[TWIST]=wall*.5*turned;const o=rear?A1:A0;t[o]=mix(t[o],-wall*.42,turned);t[o+1]-=.16*turned;t[o+2]=mix(t[o+2],-.5,turned);}
   if(s.phase==='air'){// arms wide like wings; grab: one hand on the rail, the other one high; a flip or a turn pulls everything in, head and shoulders first; the ball: the front foot
@@ -74,13 +74,16 @@ export function createSurferPose(root:T.Object3D){
    if(A.bike>.01){const b=A.bike;t[f]=mix(t[f],wall*.1,b);t[f+1]=mix(t[f+1],.6,b);t[f+2]=mix(t[f+2],.76,b);t[f+4]=-.9*b;t[LEAN]-=.5*b;t[HX]+=.7*b;/* eyes on the ball */to(p,wall*.6,DECK+y+.32,.1,b);to(o,-wall*.5,DECK+y+.28,-.6,b);}}
   else if(reach>.02){const p=front?A1:A0;t[p]=mix(t[p],wall*.05,reach);t[p+1]=mix(t[p+1],DECK+y+.86,reach);t[p+2]=mix(t[p+2],.12+.06*Math.sin(clock*9),reach);}
   else if(sinceLand<.5&&s.phase==='ride'){const q=1-ease((sinceLand-.2)/.3);/* the landing: arms low and wide, chest over the knees */const to=(i:number,x:number,yy:number,z:number)=>{t[i]=mix(t[i],x,q);t[i+1]=mix(t[i+1],yy,q);t[i+2]=mix(t[i+2],z,q);};to(front?A1:A0,wall*.24,DECK+y+.3,.66);to(rear?A1:A0,-wall*.06,DECK+y+.4,-.7);t[LEAN]+=.34*q;t[PY]-=(.17+.07*s.slam)*ease(sinceLand/.07)*(1-ease((sinceLand-.14)/.36));}
-  else if(s.joy>.15&&!s.inTunnel&&s.phase==='ride'){/* both arms up, along the board: the body stands sideways */const up=clock*9;hand(front,wall*.12,DECK+y+.84+.05*Math.sin(up),.44);hand(rear,wall*.12,DECK+y+.84-.05*Math.sin(up),-.42);t[HX]=-.2;t[LEAN]*=.5;}
+  else if(s.joy>.15&&!s.inTunnel&&s.phase==='ride'){/* three ways to be happy, one after the other: both arms up along the board (the body stands sideways); a fist pulled down twice, then high; a look back at the tunnel with an arm that points at it, then both up */const up=clock*9,q=joyT,both=joyKind===0?1:joyKind===2?ease((q-.85)/.25):0;t[PY]+=.05*ease((q-.1)/.3);
+   if(joyKind===1){const beat=.5+.5*Math.cos(q*13.5),high=ease((q-.95)/.2);hand(front,wall*mix(.22,.06,high),DECK+y+mix(mix(.30,.70,beat),.94+.03*Math.sin(up),high),mix(.34,.26,high));t[LEAN]*=mix(.9,.5,high);t[HX]=-.25;}
+   else if(both<1){t[HY]=wall*1.15;t[TWIST]=wall*.5;hand(rear,-wall*.12,DECK+y+.58,-.72);hand(front,wall*.16,DECK+y+.3,.5);t[LEAN]*=.8;}
+   if(both>0){const to=(i:number,x:number,yy:number,z:number)=>{t[i]=mix(t[i],x,both);t[i+1]=mix(t[i+1],yy,both);t[i+2]=mix(t[i+2],z,both);};to(front?A1:A0,wall*.12,DECK+y+.84+.05*Math.sin(up),.44);to(rear?A1:A0,wall*.12,DECK+y+.84-.05*Math.sin(up),-.42);if(joyKind===2){t[HY]=mix(t[HY],-t[YAW]*.72,both);t[TWIST]*=1-both;}t[HX]=-.2;t[LEAN]*=mix(1,.5,both);}}
   if(kick>0){const f=Math.sin(Math.PI*kick),o=front?F1:F0;t[o+1]+=.17*f;t[o+2]+=.2*f;t[o+4]=-.5*f;}
   void dt;}
  function popping(s:State,dir:number){const u=s.pt/RIDE.popup,wall=-dir,front=wall<0?1:0,rear=1-front;
   if(u<.3){lying(0,1);t[PY]+=.24*ease(u/.3);t[TILT]=mix(1.2,1.0,u/.3);hand(0,-.27,DECK+.03,.26);hand(1,.27,DECK+.03,.26);t[HX]=-.9;}
   else{standing(s,dir,mix(.36,.52,ease((u-.45)/.55)),0);const k=ease((u-.3)/.4);
-   t[TILT]=.6*(1-k);t[LEAN]+=.35*(1-k);foot(front,wall*.02,DECK+ANKLE+.16*Math.sin(Math.PI*k),mix(-.7,.33,k),wall*.72,.5*(1-k));foot(rear,-wall*.02,DECK+ANKLE,mix(-1,-.4,k),wall*1.42,.8*(1-k));
+   t[TILT]=.6*(1-k);t[LEAN]+=.35*(1-k);foot(front,wall*.02,DECK+ANKLE+.16*Math.sin(Math.PI*k),mix(-.7,.38,k),wall*.68,.5*(1-k));foot(rear,-wall*.02,DECK+ANKLE,mix(-1,-.45,k),wall*1.46,.8*(1-k));
    if(k<.45){hand(0,-.27,DECK+.04,.22);hand(1,.27,DECK+.04,.22);}}}
  function rolling(s:State,dir:number,dt:number){const u=s.pt,m=clock*17;
   if(u<.4){// still on the board: arms like a windmill, knees giving way
@@ -100,7 +103,8 @@ export function createSurferPose(root:T.Object3D){
  const springs=(s:State,dt:number)=>{// the body follows the turn a little late, and sinks into it
   const want=clamp(-(s.thRate*.13+(s.th-lastTh)*0),-.8,.8);lastTh=s.th;if(s.phase==='air')flew=Math.max(flew,1+s.airTop*.35);else if(flew){if(s.phase==='ride')squatV+=2.3*Math.min(2,flew);flew=0;sinceLand=0;}else sinceLand+=dt;/* a landing goes through the knees, a high one deep */
   leanV+=((want-lean)*150-leanV*17)*dt;lean+=leanV*dt;
-  const press=clamp(Math.abs(s.thRate)*.035,0,.12);squatV+=((press-squat)*190-squatV*15)*dt;squat+=squatV*dt;look+=(clamp(s.th*.5,-.4,.4)-look)*(1-Math.exp(-dt*6));};
+  const press=clamp(Math.abs(s.thRate)*.035,0,.12);squatV+=((press-squat)*190-squatV*15)*dt;squat+=squatV*dt;look+=(clamp(s.th*.5,-.4,.4)-look)*(1-Math.exp(-dt*6));
+  const mean=s.climb||0,pump=s.pump||0,stall=s.stall||0,carve=s.carve||0;/* friends have no thumb */fwd+=(clamp(.2+.6*pump-.35*mean-stall-.45*carve,-1,1)-fwd)*(1-Math.exp(-dt*6));lead+=(clamp(.55*mean+s.thRate*.07,-1,1)-lead)*(1-Math.exp(-dt*13));late+=(lean-late)*(1-Math.exp(-dt*4));swing=lean-late;if(s.joy>joyWas+.2){joyT=0;joyKind=(joyKind+1)%3;}else joyT+=dt;joyWas=s.joy;};
 
  /** Leg or arm: from the joint at `from` to `to`, bending towards `pole`; parent rotation `qPar`. `knee` +1 bends back, -1 forward. */
  const limb=(top:T.Object3D,midJ:T.Object3D,from:T.Vector3,to:T.Vector3,l1:number,l2:number,qPar:T.Quaternion,knee:number)=>{
@@ -149,7 +153,7 @@ export function createSurferPose(root:T.Object3D){
     a.set(i?.108:-.108,0,0).applyQuaternion(qp).add(pel);b.set(h[o],h[o+1],h[o+2]);
     pole.set(0,0,1).applyQuaternion(qp);pole.x+=(i?1:-1)*.95*Math.cos(h[YAW]);pole.z+=(i?1:-1)*-.95*Math.sin(h[YAW]);pole.y+=.25;
     // Riding, the knees open along the board and up: bent forwards they would stick in the wall of the wave.
-    if(up>0)pole.lerp(d.set(dir*mix(.35,.95,steep),.45,(i===(dir>0?1:0)?1:-1)*.95),up*.92);
+    if(up>0){const front=i===(dir>0?1:0);/* the back knee tucks in and up, it does not hang out over the tail */pole.lerp(d.set(dir*mix(front?.35:.55,.95,steep),front?.6:.85,front?.95:-.35),up*.92);}
     const low=limb(J.hip[i],J.knee[i],a,b,THIGH,SHIN,qp,1);
     qi.copy(low).invert();q2.setFromAxisAngle(Y,h[o+3]).multiply(q1.setFromAxisAngle(X,h[o+4]));J.ankle[i].quaternion.copy(qi).multiply(q2);
     const c=i?A1:A0;a.set(i?.235:-.235,.385-CHEST_HEIGHT,0).applyQuaternion(qc).add(che);
