@@ -28,6 +28,8 @@ export const GAP=1.3;
 export const LAWN_AREAS:readonly (readonly [number,number,number,number])[]=[[-74,232,-190,206],[520,648,-204,-92]];
 /** Put up after the town: the passing wall of the coaches' ground. */
 const LATE:readonly Rect[]=[{x:138.5,z:-26.5,w:2.94,d:.2}];
+/** Two townspeople of Coral Cay stroll over this lawn (tests/town-bake.cjs: their ways stay as they were). */
+const STROLL:readonly Rect[]=[{x:563.5,z:-163,w:13,d:13}];
 const CAP=9;
 /** Distance to the nearest of many rectangles, up to CAP m. */
 export class Near{private cells=new Map<number,Rect[]>();
@@ -109,6 +111,6 @@ export function lawnWorld(s:LawnSource):LawnWorld{const grow=(r:Rect,m:number):R
   paved:[...s.roads.map(r=>grow(r,.5)),...s.junctions.map(j=>({x:j.x,z:j.z,w:12.6,d:12.6})),...s.areas.filter(a=>a.kind!=='garden'&&a.kind!=='grass'),...pitches.map(v=>({x:v.x,z:v.z,w:v.width+6,d:v.length+6}))],
   taken:[...LATE,...drawn(s.town),...s.buildings,...s.obstacles.filter(o=>!((o.floor??0)>2.2)).map(o=>({x:o.x,z:o.z,w:o.w??1,d:o.d??1})),...s.assets.filter(a=>!((a.baseY??0)>2.2)).map(a=>({x:a.x,z:a.z,w:Math.max(a.w??.4,(a.visualW??0)*.55),d:Math.max(a.d??.4,(a.visualD??0)*.55)})),...pitches.flatMap(v=>fieldLightLayout(v).posts.map(p=>({x:v.x+p.x,z:v.z+p.z,w:1,d:1})))],
   /* the run-off behind and beside a pitch stays open, a goal mouth most of all; so do meeting points and sign posts */
-  keep:[...pitches.map(v=>({x:v.x,z:v.z,w:v.width+11,d:v.length+15})),...s.points.map(p=>({x:p.x,z:p.z,w:3,d:3}))],
+  keep:[...STROLL,...pitches.map(v=>({x:v.x,z:v.z,w:v.width+11,d:v.length+15})),...s.points.map(p=>({x:p.x,z:p.z,w:3,d:3}))],
   houses:s.houses.flatMap(h=>{const def=COMIC_FACADES.get(h.label)?.def,b=s.buildings.find(q=>Math.abs(q.x-(h.x??1e9))<.6&&Math.abs(q.z-(h.z??1e9))<.6);return b&&def&&!def.entry?[{label:h.label,x:b.x,z:b.z,w:b.w,d:b.d,shop:def.shop.kind!=='none'}]:[];})};}
 export function lawnLife(s:LawnSource){const plan=planLawns(lawnWorld(s));return {plan,...buildLawnLife(s,plan)};}
