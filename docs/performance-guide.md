@@ -9044,3 +9044,7 @@ Four local commits, not released and not ready to join: the island's data packs 
 - The hand on the tunnel's wall (`rideHand.ts`) looks at 24 places instead of 26, up the wall instead of under the board: 9.8 against 9.5 microseconds.
 - `rideCamera.ts`: in a fall the lens starts softly, and from the side it stays ahead of the surfer instead of going through them.
 - No phone has measured any of it.
+
+### The classic ball's patches lie on the ball (Dec 29 2026, not deployed yet)
+
+`lib/graphics/ballAppearance.ts`: the six pentagons were flat plates of 5 triangles; their corners stood at radius .207 on a .19 ball and stuck out of its outline (seen by the owner). Each is now 5 x 4 triangles laid on radius .1915, with outward normals. Cost: +90 triangles per ball (630 -> 720), still one mesh, one material, one draw, no new texture. `tests/x4-ball-one-draw.cjs` holds that no corner stands more than 0.9 % outside the ball and that the ball never pokes through a patch.

@@ -60,17 +60,22 @@ t('one mesh, one material, no children: 1 draw (was 7); the shadow caster is the
  for(const f of ['components/StorePreviews.tsx','lib/konbini/konbiniScene.ts','lib/graphics/ballAppearance.ts'])assert.doesNotMatch(read(f),/addBallPatches\(/,f+': no child patches left');
  look.dispose();
 });
-t('geometry = the old sphere + the old six pentagons, same vertices (island .19, shop snapshot .58)',()=>{
- for(const r of [.19,.58]){const look=B.createBallAppearance(new T.MeshStandardMaterial(),r),g=look.geometry,pos=g.attributes.position,uv=g.attributes.uv;
-  const sphere=new T.SphereGeometry(r,CLASSIC_BALL.widthSegments,CLASSIC_BALL.heightSegments).toNonIndexed(),circle=new T.CircleGeometry(CLASSIC_BALL.patchRadius*r/.19,5).toNonIndexed(),sn=sphere.attributes.position.count,cn=circle.attributes.position.count;
-  assert.equal(pos.count,sn+6*cn);assert.equal(6*cn,90,'sn = count - 90 in createBallAppearance');
+const PATCH=60*6;// six pentagons of 5 x 4 triangles (Dec 29 2026: laid on the ball; as flat plates their corners stood 9 % out of its outline)
+t('geometry = the old sphere + six pentagons that lie on it: nothing sticks out, nothing pokes through (island .19, shop snapshot .58)',()=>{
+ for(const r of [.19,.58]){const look=B.createBallAppearance(new T.MeshStandardMaterial(),r),g=look.geometry,pos=g.attributes.position,uv=g.attributes.uv,nor=g.attributes.normal;
+  const sphere=new T.SphereGeometry(r,CLASSIC_BALL.widthSegments,CLASSIC_BALL.heightSegments).toNonIndexed(),sn=sphere.attributes.position.count;
+  assert.equal(pos.count,sn+PATCH);
   for(let i=0;i<sn;i++){assert.ok(close(pos.getX(i),sphere.attributes.position.getX(i))&&close(pos.getY(i),sphere.attributes.position.getY(i))&&close(pos.getZ(i),sphere.attributes.position.getZ(i)));
    assert.ok(close(uv.getX(i),sphere.attributes.uv.getX(i))&&close(uv.getY(i),sphere.attributes.uv.getY(i)),'the sphere keeps its own uv (the Kit Shop skin wraps as before)');}
-  const v=new T.Vector3();let o=sn;for(const m of oldPatchMatrices(r))for(let i=0;i<cn;i++,o++){v.fromBufferAttribute(circle.attributes.position,i).applyMatrix4(m);assert.ok(close(pos.getX(o),v.x)&&close(pos.getY(o),v.y)&&close(pos.getZ(o),v.z));}
-  look.dispose();}
+  const v=new T.Vector3(),n=new T.Vector3(),spread=Math.cos(Math.atan(CLASSIC_BALL.patchRadius/CLASSIC_BALL.patchOffset));let o=sn,edge=1;
+  for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const u=new T.Vector3(...d);for(let i=0;i<PATCH/6;i++,o++){v.fromBufferAttribute(pos,o);assert.ok(v.length()<r*1.009,'a corner outside the ball: '+v.length()/r);n.fromBufferAttribute(nor,o);v.normalize();assert.ok(n.dot(v)>.9999,'faces outwards');edge=Math.min(edge,v.dot(u));assert.ok(v.dot(u)>spread-1e-4,'no wider than the old pentagon');}}
+  assert.ok(Math.abs(edge-spread)<1e-4,'as wide as the old pentagon');
+  const ball=new T.Mesh(sphere),patch=new T.BufferGeometry();patch.setAttribute('position',new T.BufferAttribute(pos.array.slice(sn*3),3));const dark=new T.Mesh(patch),ray=new T.Raycaster();let seen=0;
+  for(let i=0;i<PATCH;i+=3)for(const w of [[.34,.33,.33],[.6,.2,.2],[.2,.6,.2],[.2,.2,.6],[.48,.48,.04],[.04,.48,.48],[.48,.04,.48]]){v.set(0,0,0);w.forEach((q,k)=>v.addScaledVector(n.fromBufferAttribute(patch.attributes.position,i+k),q));v.normalize();v.x+=3.1e-4;v.y+=1.7e-4;v.z-=2.3e-4;v.normalize();/* off the seams: a ray exactly on an edge hits neither triangle */ray.set(v.clone().multiplyScalar(r*3),v.clone().negate());const a=ray.intersectObject(dark)[0],b=ray.intersectObject(ball)[0];assert.ok(a&&b,'both are hit from outside');assert.ok(a.distance<b.distance,'the ball pokes through its patch');seen++;}
+  assert.equal(seen,PATCH/3*7);look.dispose();}
 });
 t('plain styles: vertex colours = the old material colour on the sphere, the old patch colour on the pentagons; finish unchanged',()=>{
- const mat=new T.MeshStandardMaterial(),look=B.createBallAppearance(mat),col=look.geometry.attributes.color,sn=col.count-90;
+ const mat=new T.MeshStandardMaterial(),look=B.createBallAppearance(mat),col=look.geometry.attributes.color,sn=col.count-PATCH;
  for(const s of PLAIN){look.setStyle(s);const want=new T.Color(BALL_COLORS[s]),dark=new T.Color(CLASSIC_BALL.patch);
   assert.equal(mat.map,null);assert.equal(mat.vertexColors,true);assert.equal(mat.color.getHex(),0xffffff);assert.equal(look.geometry.drawRange.count,Infinity);
   for(let i=0;i<sn;i++)assert.ok(close(col.getX(i),want.r)&&close(col.getY(i),want.g)&&close(col.getZ(i),want.b));
@@ -81,7 +86,7 @@ t('plain styles: vertex colours = the old material colour on the sphere, the old
  look.dispose();
 });
 t('patterned styles: skin rows untouched, patch block under it, sphere maps onto rows 0..H, pentagons onto the block',()=>{
- const mat=new T.MeshStandardMaterial(),look=B.createBallAppearance(mat),g=look.geometry,uv=g.attributes.uv,sn=uv.count-90;
+ const mat=new T.MeshStandardMaterial(),look=B.createBallAppearance(mat),g=look.geometry,uv=g.attributes.uv,sn=uv.count-PATCH;
  for(const s of PATTERNED){made.length=0;look.setStyle(s);const map=mat.map,cv=map.image,W=cv.width,H=cv.height*8/9;
   assert.equal(mat.vertexColors,false,'map program as before');assert.equal(mat.color.getHex(),0xffffff);assert.equal(map.name,'ball-skin-'+s);
   assert.equal(H,s==='telstar'?128:64,'skin height as before');assert.equal(W,s==='telstar'?256:128);
@@ -113,7 +118,7 @@ t('other skins: the same canvas ops as before X4 (the canvas is only taller)',()
  assert.doesNotMatch(read('lib/graphics/specialBallSkins.ts').replace(/c\.canvas\.width=256;c\.canvas\.height=144;/,''),/c\.canvas|canvas\.height/,'no other skin reads the canvas size');
 });
 t('Kit Shop ball: bare() = sphere only under the shop skin; leaving it restores the style',()=>{
- const mat=new T.MeshStandardMaterial(),look=B.createBallAppearance(mat),sn=look.geometry.attributes.position.count-90;
+ const mat=new T.MeshStandardMaterial(),look=B.createBallAppearance(mat),sn=look.geometry.attributes.position.count-PATCH;
  look.setStyle('classic');look.bare();assert.equal(look.geometry.drawRange.count,sn);assert.equal(mat.vertexColors,false);
  look.invalidate();look.setStyle('classic');assert.equal(look.geometry.drawRange.count,Infinity);assert.equal(mat.vertexColors,true);
  look.bare();look.invalidate();look.setStyle('frost');assert.equal(look.geometry.drawRange.count,Infinity);assert.equal(mat.vertexColors,false);assert.ok(mat.map);

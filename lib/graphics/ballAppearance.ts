@@ -12,6 +12,12 @@ export const CLASSIC_BALL={color:'#eee4c4',patch:'#344c43',roughness:.7,radius:.
 const PATCH_DIRECTIONS=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]] as const;
 function placePatch(o:T.Object3D,direction:readonly number[],k:number){const v=new T.Vector3(direction[0],direction[1],direction[2]);o.position.copy(v).multiplyScalar(CLASSIC_BALL.patchOffset*k);// just outside the low-poly sphere's vertices (radius .19): at .187 the facets poked through each patch as a hollow diamond (Sep 30 2026)
  o.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),v);}
+/** A pentagon of 5 x 4 triangles, flat, facing +z. createClassicBallGeometry lays every corner on the ball (Dec 29 2026: as one flat
+ * plate of 5 triangles its corners stood at .207 on a .19 ball and stuck out of its outline, seen by the owner). */
+const PATCH_VERTICES=60;
+function pentagon(r:number){const p:number[]=[],at=(i:number,q:number)=>{const a=i*Math.PI*2/5;return [Math.cos(a)*q,Math.sin(a)*q] as const;},mid=(a:readonly [number,number],b:readonly [number,number])=>[(a[0]+b[0])/2,(a[1]+b[1])/2] as const;
+ for(let i=0;i<5;i++){const c=[0,0] as const,a=at(i,r),b=at(i+1,r),ca=mid(c,a),cb=mid(c,b),ab=mid(a,b);for(const q of [c,ca,cb,ca,a,ab,ca,ab,cb,cb,ab,b])p.push(q[0],q[1],0);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));return g;}
 /** The classic island ball (cream sphere + the six dark pentagons of addBallPatches) as ONE vertex-coloured geometry, so
  * friends' balls (lib/graphics/remoteAvatars.ts) look like the standard island ball at one draw call each. Pair it with
  * createClassicBallMaterial(). The wire carries no ball skin, so every friend shows this classic ball. */
@@ -19,15 +25,15 @@ export function createClassicBallGeometry(radius:number=CLASSIC_BALL.radius){
  // uv (X4): the sphere's own, so a skin wraps as before; the pentagons' uv lands in the patch block createBallAppearance adds below
  // each style skin (through the skin's repeat / offset: 1/36 of the canvas from its bottom = -3/32 here), so a patterned ball keeps
  // its dark pentagons as geometry in the same single draw. Friends (no map) ignore it.
- const k=radius/CLASSIC_BALL.radius,sphere=new T.SphereGeometry(radius,CLASSIC_BALL.widthSegments,CLASSIC_BALL.heightSegments).toNonIndexed(),circle=new T.CircleGeometry(CLASSIC_BALL.patchRadius*k,5).toNonIndexed();
+ const k=radius/CLASSIC_BALL.radius,sphere=new T.SphereGeometry(radius,CLASSIC_BALL.widthSegments,CLASSIC_BALL.heightSegments).toNonIndexed(),circle=pentagon(CLASSIC_BALL.patchRadius*k);
  const base=new T.Color(CLASSIC_BALL.color),dark=new T.Color(CLASSIC_BALL.patch),dummy=new T.Object3D();
  const sn=sphere.attributes.position.count,cn=circle.attributes.position.count,total=sn+cn*PATCH_DIRECTIONS.length;
  const pos=new Float32Array(total*3),nor=new Float32Array(total*3),col=new Float32Array(total*3);
  pos.set(sphere.attributes.position.array as Float32Array,0);nor.set(sphere.attributes.normal.array as Float32Array,0);const uv=new Float32Array(total*2).fill(-3/32);uv.set(sphere.attributes.uv.array as Float32Array,0);
  for(let i=0;i<sn;i++)base.toArray(col,i*3);
- const v=new T.Vector3(),nm=new T.Matrix3();let o=sn;
- for(const direction of PATCH_DIRECTIONS){placePatch(dummy,direction,k);dummy.updateMatrix();nm.getNormalMatrix(dummy.matrix);
-  for(let i=0;i<cn;i++,o++){v.fromBufferAttribute(circle.attributes.position,i).applyMatrix4(dummy.matrix).toArray(pos,o*3);v.fromBufferAttribute(circle.attributes.normal,i).applyMatrix3(nm).normalize().toArray(nor,o*3);dark.toArray(col,o*3);}}
+ const v=new T.Vector3(),at=CLASSIC_BALL.patchOffset*k;let o=sn;
+ for(const direction of PATCH_DIRECTIONS){placePatch(dummy,direction,k);dummy.updateMatrix();
+  for(let i=0;i<cn;i++,o++){v.fromBufferAttribute(circle.attributes.position,i).applyMatrix4(dummy.matrix).normalize().toArray(nor,o*3);v.multiplyScalar(at).toArray(pos,o*3);dark.toArray(col,o*3);}}
  sphere.dispose();circle.dispose();
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.setAttribute('color',new T.BufferAttribute(col,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.computeBoundingSphere();g.name='classic-ball';return g;
 }
@@ -40,7 +46,7 @@ export function createClassicBallMaterial(){const m=new T.MeshStandardMaterial({
  * patterned styles = the skin + a patch block under it (vertexColors off: today's map program); a Kit Shop ball = bare(): the
  * sphere only (drawRange), its own skin. One draw in every case; repainted only on a style change, never per frame. */
 export function createBallAppearance(material:T.MeshStandardMaterial,radius:number=CLASSIC_BALL.radius){
- const textures=new Map<BallStyle,T.CanvasTexture>(),geometry=createClassicBallGeometry(radius),colour=geometry.attributes.color as T.BufferAttribute,sn=colour.count-90/* the six pentagons: 5 triangles each */,k=new T.Color();
+ const textures=new Map<BallStyle,T.CanvasTexture>(),geometry=createClassicBallGeometry(radius),colour=geometry.attributes.color as T.BufferAttribute,sn=colour.count-6*PATCH_VERTICES/* the six pentagons */,k=new T.Color();
  material.vertexColors=true;/* its colour stays white: vertex colours or the skin give the tones */
  function texture(style:BallStyle){
   const saved=textures.get(style);if(saved)return saved;

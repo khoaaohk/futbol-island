@@ -33,25 +33,15 @@ t('classic constants match the equipped classic skin and the island ball mesh',(
  // X4 (Dec 15 2026): the island ball IS this geometry now (ballAppearance owns it): one draw, as friends'.
  assert.match(town,/const ball=new T\.Mesh\(ballAppearance\.geometry,ballMaterial\)/,'island ball = createBallAppearance\'s classic geometry');assert.equal(CLASSIC_BALL.radius,.19);
 });
-t('friend geometry = island sphere (same radius + segments) + the six addBallPatches pentagons in the patch colour',()=>{
- const g=B.createClassicBallGeometry(.19),pos=g.attributes.position,col=g.attributes.color;
- const sphere=new T.SphereGeometry(.19,CLASSIC_BALL.widthSegments,CLASSIC_BALL.heightSegments).toNonIndexed(),circle=new T.CircleGeometry(CLASSIC_BALL.patchRadius,5).toNonIndexed();
- const sn=sphere.attributes.position.count,cn=circle.attributes.position.count;
- assert.equal(pos.count,sn+6*cn);
- for(let i=0;i<sn;i++){assert.ok(close(pos.getX(i),sphere.attributes.position.getX(i))&&close(pos.getY(i),sphere.attributes.position.getY(i))&&close(pos.getZ(i),sphere.attributes.position.getZ(i)));}
+t('friend geometry = the island ball itself: its sphere, then six dark pentagons lying on it (shape: tests/x4-ball-one-draw.cjs)',()=>{
+ const g=B.createClassicBallGeometry(.19),look=B.createBallAppearance(new T.MeshStandardMaterial()),pos=g.attributes.position,col=g.attributes.color;
+ const sphere=new T.SphereGeometry(.19,CLASSIC_BALL.widthSegments,CLASSIC_BALL.heightSegments).toNonIndexed(),sn=sphere.attributes.position.count;
+ assert.deepEqual(Array.from(pos.array),Array.from(look.geometry.attributes.position.array),'friends and the own ball have one shape');
+ for(let i=0;i<sn;i++)assert.ok(close(pos.getX(i),sphere.attributes.position.getX(i))&&close(pos.getY(i),sphere.attributes.position.getY(i))&&close(pos.getZ(i),sphere.attributes.position.getZ(i)));
  const base=new T.Color(CLASSIC_BALL.color),dark=new T.Color(CLASSIC_BALL.patch);
- assert.ok(close(col.getX(0),base.r)&&close(col.getY(0),base.g)&&close(col.getZ(0),base.b),'sphere is the classic cream');
- // the pre-X4 island ball's patches (addBallPatches, restated): CLASSIC_BALL.patchOffset along each axis, facing out
- const island=new T.Group();for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const p=new T.Mesh(circle,new T.MeshStandardMaterial({color:CLASSIC_BALL.patch})),u=new T.Vector3(...d);p.position.copy(u).multiplyScalar(CLASSIC_BALL.patchOffset);p.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),u);island.add(p);}const patches={dispose(){}};
- const v=new T.Vector3();let o=sn;
- for(const p of island.children){
-  assert.equal(p.material.color.getHex(),dark.getHex(),'island patch colour = CLASSIC_BALL.patch');p.updateMatrix();
-  for(let i=0;i<cn;i++,o++){v.fromBufferAttribute(circle.attributes.position,i).applyMatrix4(p.matrix);
-   assert.ok(close(pos.getX(o),v.x)&&close(pos.getY(o),v.y)&&close(pos.getZ(o),v.z),'pentagon vertex where the island ball has it');
-   assert.ok(close(col.getX(o),dark.r)&&close(col.getY(o),dark.g)&&close(col.getZ(o),dark.b));
-   const nx=new T.Vector3().fromBufferAttribute(g.attributes.normal,o);assert.ok(nx.dot(p.position.clone().normalize())>.99,'patch faces outwards');}
- }
- patches.dispose();g.dispose();sphere.dispose();circle.dispose();
+ assert.ok(close(col.getX(0),base.r)&&close(col.getY(0),base.g)&&close(col.getZ(0),base.b),'sphere is the classic cream');assert.ok(pos.count>sn);
+ const v=new T.Vector3();for(let o=sn;o<pos.count;o++){assert.ok(close(col.getX(o),dark.r)&&close(col.getY(o),dark.g)&&close(col.getZ(o),dark.b));v.fromBufferAttribute(pos,o);assert.ok(v.length()<.1917,'no corner stands out of the ball');}
+ g.dispose();look.dispose();sphere.dispose();
 });
 t('remote avatars (island + rooms) draw BALL_MAX meshes of the ONE classic geometry + material; no borrowed local skin',()=>{
  const src=read('lib/graphics/remoteAvatars.ts');
