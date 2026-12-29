@@ -17,6 +17,7 @@
  * Convention: metres, +x east, +z SOUTH.
  */
 import {SHUTTLE,shuttleAt,shuttleSide,shuttleSAtZ,SHUTTLE_ROAD,SHUTTLE_PLAZA_S,SHUTTLE_FOOT_N,SHUTTLE_FOOT_S} from './shuttleLine';
+import {groundPaint} from '../groundPaint';
 export type Pt=[number,number];
 /** A flat piece: `layer` asphalt / pave; `town` = laid at the town level (RL.TL); `y` = explicit heights (ramps) per vertex. */
 export type RLPiece={id:string;layer:'asphalt'|'pave';poly:Pt[];town?:boolean;y?:number[];skirt?:boolean[]};
@@ -133,7 +134,7 @@ export const RL_PIECES:readonly RLPiece[]=P;
  *  island's platforms are stepped onto, 0.55 m) in the 4.6 m gap between the shelter's back wall and the platform lamp (the shelter stands
  *  on the platform's centre line, so the path meets the platform beside it, where the footpath already arrives); `w` covers the 4.5 m ribbon
  *  and narrows to `wEnd` over the last `taper` m (the ribbon's own beach narrowing), the end tucked `tuck` m under the platform's edge. */
-export const RL_HALT_PATH={c:'#eddfbb',rim:'#cdbb93',lift:-.03,w:4.8,wEnd:3.6,taper:6,z0:RL.north.z-RL.town.half-RL.pave/* -165: the north pavement's outer edge */,platZ:-198.78,tuck:.3,x:-92.4,step:2} as const;
+export const RL_HALT_PATH={c:groundPaint('#eddfbb'),rim:groundPaint('#cdbb93'),lift:-.03,w:4.8,wEnd:3.6,taper:6,z0:RL.north.z-RL.town.half-RL.pave/* -165: the north pavement's outer edge */,platZ:-198.78,tuck:.3,x:-92.4,step:2} as const;
 export const RL_HALT_LINE:Pt[]=(()=>{const H=RL_HALT_PATH,c=SHUTTLE_FOOT_N,out:Pt[]=[];let t0=0;for(let i=0;i<=2000;i++){if(bz(c,i/2000)[1]<=H.z0){t0=i/2000;break;}}
  const e=bz(c,1),n=Math.ceil((e[1]-H.z0)/-H.step);for(let i=0;i<=n;i++)out.push(bz(c,t0+(1-t0)*i/n));out[0]=[out[0][0],H.z0];
  /* straight on to the platform: from the ribbon's end onto the gap's centre x (a gentle 0.1 m shift over 5.8 m) */out.push([H.x,H.platZ-H.tuck]);return out;})();

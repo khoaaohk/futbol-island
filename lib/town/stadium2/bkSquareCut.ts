@@ -12,10 +12,11 @@
 import * as T from 'three';
 import {TRAIN_CROSSINGS,trackAt,trackNearest} from '../trainTrack';
 import {SAND_COLOR} from '../../graphics/groundTint';
+import {groundPaint} from '../groundPaint';
 
 export const BK_RAIL_GAP=-.1,BK_FEATHER=1.2;
 /** world.ts beachKitchenSquare: the fade rows after the north edge + the paved line (a column holds BK_ROWS + 2 vertices). */
-const BK_ROWS=8,PATH_C='#eddfbb';
+const BK_ROWS=8,PATH_C=groundPaint('#eddfbb');
 
 /** Folds / re-tints the built square in place (no-op when it is missing or has another layout). Returns the columns changed. */
 export function s2BkSquareCut(town:T.Object3D):number{

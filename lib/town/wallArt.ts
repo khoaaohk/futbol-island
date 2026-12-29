@@ -14,7 +14,7 @@
  * This file imports nothing from comicFacades.ts (that file asks for this one): what it needs is handed in.
  */
 import * as T from 'three';
-import type {softPrism,Corners} from './buildingShapes';
+import type {softPrism,Corners} from './buildingShapes';import {paintName} from './groundPaint';
 import type {Fac,FacadeBuild,FacadePaint,FacadeRow,Soup} from './comicFacades';
 
 // ---- the marks -------------------------------------------------------------------------------------------------------------------
@@ -38,8 +38,10 @@ export const GLASS_PAINT={low:'#3d5160',sky:'#5d7787',dark:'#2c3e4c',streak:'#8e
 const SUN=[.6687,-.5851,-.4597] as const;
 
 // ---- the colours (found by trying: the paint that shows the wanted colour on a sunny wall by day, scripts/dev/beauty/lab.ts fit(); the gold light and the film curve lie between the two) ------
+/** Four families that stay apart in the golden sun and in the violet shade (Dec 28 2026, owner: "cream / coral / soft yellow / pale blue"; under the low sun all ten were one peach): cream (white, cream, linen),
+ *  soft yellow (sand, butter), coral (clay, blush), pale blue (mist, stone; sage leans to green). A house keeps its one tone and its one accent. */
 export const TONES:Partial<Record<string,string>>={
- white:'#fcfaf6',cream:'#fcf8dc',linen:'#f2dfdf',sand:'#e8cdbd',butter:'#ffefcd',clay:'#d4a6a4',blush:'#efaba3',mist:'#bcdaee',sage:'#b7dcd8',stone:'#c5d6e6'};
+ white:'#fcfaf6',cream:'#fdf3d6',linen:'#f6e6cc',sand:'#f7dd9e',butter:'#fbd485',clay:'#eb9b85',blush:'#f5a994',mist:'#98ccf4',stone:'#aecfef',sage:'#a4dccd'};
 
 /** The hand-over (walls.ts, walls.web.ts): m = this file or nothing (`?lag_walls=0`); g = the ground's noise tile and its on / off uniform, put there by groundTint.ts. */
 export type Walls={m:typeof import('./wallArt')|null;g?:readonly [()=>{value:T.Texture|null},{value:number}]};
@@ -52,7 +54,7 @@ export const LOOK={
  foot:[.72,.63,.60],footFall:.42,
  ledge:[.52,.51,.67],ledgeSun:.12,
  low:[1.07,1,.93],high:[.97,1,1.05],
- sunDay:[1,1.14,1.7]/* red stays */,shadeDay:[1.17,1.36,1.95]/* a cream wall's shade came out brown beige (178,144,124) */,/* what looks up (awnings, treads, sills) already has the sky's blue in its shade: this much less of it, or white cloth is lavender */shadeUp:.34,
+ sunDay:[1,1.14,1.7]/* red stays */,/** the low sun is gold: this much green and blue comes back on a painted wall, or a blue house is a beige one */sunDusk:[.05,.45],shadeDay:[1.17,1.36,1.95]/* a cream wall's shade came out brown beige (178,144,124) */,/* what looks up (awnings, treads, sills) already has the sky's blue in its shade: this much less of it, or white cloth is lavender */shadeUp:.34,
  /** The sea writes its colours straight to the screen; the land goes through the film curve (AgX), which greys what is bright. So a wall gets back, after the curve, some light where the sun is on it and some colour: [in the shade, in the sun]. */
  pop:[.97,1.26],rich:[1.05,1.16],
  /** Leaves: the vein, the lighter half, the brush dabs, the light that comes through a leaf seen against the sun; light and colour back after the curve; and the crown's own light, painted into its corner colours (round, not a heap of flat faces): [in its shade, in its sun], the heart of the crown, a blade's foot and tip. */
@@ -100,9 +102,9 @@ if(vWall.y>150.){
  reflectedLight.indirectDiffuse*=lf;
  wPop=mix(vec2(${f3(LOOK.leaf.pop[0])},${f3(LOOK.leaf.rich[0])}),vec2(${f3(LOOK.leaf.pop[1])},${f3(LOOK.leaf.rich[1])}),comicLit);
 }else if(vWall.y>-5.){
- float hNight=saturate(3.*(comicSun.b-comicSun.r)),hDay=saturate((comicSun.b-.8)*2.86)*(1.-hNight),dusk=1.-hDay-hNight,lit=comicLit;
+ float hNight=saturate(3.*(comicSun.b-comicSun.r)),hDay=saturate((comicSun.b-.8)*2.86)/* no blue sun is this strong: never day and night at once */,dusk=1.-hDay-hNight,lit=comicLit;
  bool matte=vWall.y<85.;
- if(matte){reflectedLight.directDiffuse.gb*=1.+hDay*vec2(${f3(LOOK.sunDay[1]-1)},${f3(LOOK.sunDay[2]-1)});reflectedLight.indirectDiffuse*=1.+hDay*${v3(less(LOOK.shadeDay))};}
+ if(matte){reflectedLight.directDiffuse.gb*=1.+hDay*vec2(${f3(LOOK.sunDay[1]-1)},${f3(LOOK.sunDay[2]-1)})+dusk*vec2(${f3(LOOK.sunDusk[0])},${f3(LOOK.sunDusk[1])});reflectedLight.indirectDiffuse*=1.+hDay*${v3(less(LOOK.shadeDay))};}
  if(matte&&vWall.y>55.){reflectedLight.directDiffuse*=1.+dusk*${v3(LOOK.dusk.rim)};reflectedLight.indirectDiffuse.b*=1.-${f3(LOOK.shadeUp)}*hDay*max(dot(geometryNormal,viewMatrix[1].xyz),0.);}
  else if(vWall.y<85.){
   float e=vWall.x,h=vWall.y,sn=1.;vec2 w=vec2(.5);vec3 P=(cameraPosition-vViewPosition*mat3(viewMatrix));
@@ -240,7 +242,7 @@ const tone=(v:string)=>TONES[v]??v;
 /** The wall paint a landmark's painted shades must match (its own box, retoned). */
 export const DRESS_WALL:Record<string,string>={'KONBINI':'#eee9d8','CORAL CAY KONBINI':'#f1ecdd','KIT SHOP':'#f4f2ed','HISTORY MUSEUM':'#f2efe8','HISTORY MUSEUM WEST WING':'#f2efe8','ROOFTOP KNOCKOUT':'sand','HALF-TIME CAFÉ':'clay','HALF-TIME CAFÉ NORTH WING':'clay'};
 /** The thatched huts' round walls (thatchHut.ts), Coral Cay and the Summit. */
-const HUT_PAINT=new Set(['d6b58a','e2c69a']),hexOf=(o:T.Mesh)=>(o.material as T.MeshStandardMaterial).color.getHexString();
+const HUT_PAINT=new Set(['d6b58a','e2c69a']),hexOf=(o:T.Mesh)=>paintName((o.material as T.MeshStandardMaterial).color.getHexString());
 const place=(x:number,z:number)=>PLACES.find(p=>Math.abs(x-p.x)<=p.w&&Math.abs(z-p.z)<=p.d);
 /** The marks of a piece nobody marked: tall pale walls, panes by their paint, pale trims. P, N: world positions and normals; t: the piece's own colours by corner (its paint times its tint). */
 /** I: the shape's own index. The chunk's writer marks a piece before it joins the index, so `geom` has none there (tests/mem-direct-merge.cjs). */

@@ -34,7 +34,7 @@ export type MuseumExteriorKit={
 
 /** Gallery palette (docs/museum-modern-style.md), tuned for the island's sunlight. */
 export const MUSEUM_EXTERIOR_COLORS={
- wall:'#f2efe8',roof:'#faf8f3',plinth:'#3b3f42',frame:'#2b2f33',steel:'#c9ccce',
+ wall:'#f2efe8',roof:'#d9956c'/* clay (Dec 28 2026): from the air it was the largest blank white on the south side */,plinth:'#3b3f42',frame:'#2b2f33',steel:'#c9ccce',
  glass:'#3e5f73',accent:'#2a5bd7',disc:'#f6f4ef',paving:'#e3dfd6',joint:'#d2cdc2',planter:'#cfc9be',green:'#739568',
 } as const;
 /** The accent plane and the canopy, for the hover outline (lib/graphics/buildingGlow.ts) and the tap bounds. */

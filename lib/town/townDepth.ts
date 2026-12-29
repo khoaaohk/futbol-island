@@ -12,6 +12,7 @@
 // Dev flag `?depth=1` (default OFF: depthLift is 0 after one comparison, nothing is built differently). Independent of `?elev`.
 // To ship: DEPTH_DEFAULT = true (one line); `?depth=0` then switches it off for a before / after.
 import {TRACK} from './trainTrack';
+import {groundPaint} from './groundPaint';
 import {INTERIOR_GRASS} from './shoreline';
 
 export const DEPTH_DEFAULT=true;// shipped ON (owner approval, Nov 26 2026); `?depth=0` switches it off
@@ -246,7 +247,7 @@ function isLawn(s:Streets,x:number,z:number){return !rectIn(s.solid.get(x,z),x,z
 const lin=(hex:string)=>{const n=parseInt(hex.slice(1),16),c=(v:number)=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);};return [c(n>>16&255),c(n>>8&255),c(n&255)] as const;};
 const mottle=(x:number,z:number)=>Math.sin(x*.31+Math.sin(z*.23)*1.3)*.4+Math.sin(z*.47-x*.29+1.7)*.3+Math.sin(x*.83+z*.71+.9)*.3;
 export type GroundSort='asphalt'|'pave'|'lawn';
-const BASE:Record<GroundSort,{c:readonly [number,number,number];amp:number}>={asphalt:{c:lin('#737c75'),amp:.06},pave:{c:lin('#eddfbb'),amp:.09},lawn:{c:lin('#608870'),amp:.12}};
+const BASE:Record<GroundSort,{c:readonly [number,number,number];amp:number}>={asphalt:{c:lin(groundPaint('#737c75')),amp:.06},pave:{c:lin(groundPaint('#eddfbb')),amp:.09},lawn:{c:lin('#608870'),amp:.12}};
 /** Calibration of a paint-batch colour against the tinted ground material beside it (measured in the page, NOTE.md). */
 export const GROUND_MATCH:Record<GroundSort,number>={asphalt:1,pave:1,lawn:.97};
 export function groundColor(sort:GroundSort,x:number,z:number,k=1,out:number[]=[]){const b=BASE[sort],n=mottle(x,z),w=n>0?n:0,f=(1+b.amp*n)*k*GROUND_MATCH[sort];
@@ -294,7 +295,7 @@ export function rowPoint(s:Seg,len:number,along:number,u:number,first:boolean,la
  *  The asphalt mesh itself starts KERB.channel inside the edge (asphaltBand), so nothing here lies on another surface. */
 export function kerbStrips(sink:Sink,low=false,comic=false){const s=S;if(!s)return;
  // The comic kerb is cooler than the paving, with enough warmth left for its lit edge to stay out of lilac in the blue night light.
- const PAVE_LIN=lin(comic?'#ddd5c7':'#eddfbb'),STONE=[PAVE_LIN[0]*.93,PAVE_LIN[1]*.945,PAVE_LIN[2]*.97] as const,STONE_EDGE=[Math.min(1,PAVE_LIN[0]*1.13),Math.min(1,PAVE_LIN[1]*1.135),Math.min(1,PAVE_LIN[2]*1.15)] as const,DUST=lin(comic?'#afa598':'#b9ac8c');
+ const PAVE_LIN=lin(comic?'#d3d9e4':'#eddfbb'),STONE=[PAVE_LIN[0]*.93,PAVE_LIN[1]*.945,PAVE_LIN[2]*.97] as const,STONE_EDGE=[Math.min(1,PAVE_LIN[0]*1.13),Math.min(1,PAVE_LIN[1]*1.135),Math.min(1,PAVE_LIN[2]*1.15)] as const,DUST=lin(comic?'#afa598':'#b9ac8c');
  const FACE=-KERB.bevel+.05,rows=low?[KERB.stone,.02,-KERB.bevel,-KERB.channel]:[KERB.stone,.02,FACE,-KERB.bevel,-KERB.channel];
  for(const seg of s.asphalt.segs){const extra=s.crossings.filter(k=>k.vertical===(seg.nx!==0)).flatMap(k=>{const c=seg.nx?k.z:k.x;return low?[c-KERB.dropHalf-KERB.dropTaper,c,c+KERB.dropHalf+KERB.dropTaper]:[c-KERB.dropHalf-KERB.dropTaper,c-KERB.dropHalf,c+KERB.dropHalf,c+KERB.dropHalf+KERB.dropTaper];});
   const {len,knots}=knotsOf(seg,low?14:10,extra);

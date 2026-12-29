@@ -27,6 +27,7 @@ import {stadiumOrchardTrees,orchardPlanOf,ORCHARD_LEGACY,type StadiumOrchardTree
 import {createPondWaterMaterial,createPondPadMaterial,createPondBedMaterial,createTrailMaterial,pondSeaDistance} from '../graphics/pondWater';
 
 import type {BenchFace} from './benchFacing';
+import {groundPaint} from './groundPaint';
 import {STADIUM,STADIUM2,STADIUM_GATE,PITCH_RING,STADIUM_PLAZA,PLAZA_ROAD,inShuttleCorridor,PLAZA_FLAG_X,PARK_POND,PARK_LAWNS,PARK_PATHS,PARK_TRAILS,PARK_GROVES,BOWL_RING,BOWL_APRON,POND_RIM,POND_Y,POND_SIGN,POND_BENCHES,POND_BENCH_BEARINGS,POND_DEPTH,POND_JETTY,POND_JETTY_AT,POND_STALL_BEARING,POND_SAND,POND_LOBE_MAX,POND_REED_BEARINGS,POND_WALK_BEARING,PLAZA_LABEL,PARK_SIGNS,TRAIL_WIDTH,
  inStadiumFootprint,parkPathLines,trailPoints,ringPoints,segDistance,trailBeachRun,onApron,inPond,onGrass,grassEdgeDistance,pondEdge,pondShape,pondInset,pondDepthForInset,onPondJetty,type P} from './westParkLayout';
 export {STADIUM,STADIUM_GATE,STADIUM_PLAZA,PARK_POND,PARK_LAWNS,PARK_PATHS,PARK_GROVES,BOWL_RING,inStadiumFootprint,parkPathLines};
@@ -50,7 +51,7 @@ export type WestParkStats={trees:number;palms:number;flags:number;hedges:number;
 export const PALM_EDGE_M=9;
 /** The plaza paving's east end: tucked 0.3 m under the street's west sidewalk (road x -45, 12 m wide). */
 export const PLAZA_PAVING_EAST=-50.7;
-const PATH_C='#eddfbb',RIM_C='#cdbb93';
+const PATH_C=groundPaint('#eddfbb'),RIM_C=groundPaint('#cdbb93');
 /** Lily pads on the pond (Nov 13 2026: 18 → 26 with the bigger pond, a flower on every 4th). */
 const POND_PADS=26;
 /** Trail paving that runs onto the beach: from the lawn's edge it eases to the sand's colour over BLEND m, narrows a little and

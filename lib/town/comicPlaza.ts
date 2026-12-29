@@ -36,7 +36,7 @@ export type PlazaProp={body:Kit;glow?:Kit;warm?:boolean;signs?:readonly SignQuad
 /** Club colour sets (ours): [main, second, dark]. */
 export const CLUB_SETS=[[K.teal,K.cream,K.tealD],[K.coral,K.cream,'#b85a44'],[K.navy,K.yellow,'#274c70'],[K.yellow,K.navy,'#d4a52c'],[K.sea,K.white,K.navy]] as const;
 export const PLAZA_PAINT={stone:'#d9cdb8',stoneD:'#b8a98f',stoneL:'#f3ead6',iron:'#3f4650',ink:'#2c2433',water:'#7fd0de',waterL:'#c9eef2',waterD:'#5fb0c4',gold:'#e8b23c',goldD:'#c08a2a',
- tileA:'#f6e9cd',tileB:'#e9d3ae',tileC:'#f0dcc0',band:'#d98a66',bandD:'#b96a4c',patch:'#bfae98',crack:'#a08a70',chalk:'#fbf6ea',chalkP:'#f7b9cc',chalkB:'#a9dcf2',chalkY:'#fde28a',line:'#fdfaf0'} as const;
+ tileA:'#e6e7ee',tileB:'#dcd0c4',tileC:'#d9dce6'/* cool stone with one warm slab in three (Dec 28 2026; all three were the sand's colour) */,band:'#d98a66',bandD:'#b96a4c',patch:'#b2b6c2',crack:'#8b8e9c',chalk:'#fbf6ea',chalkP:'#f7b9cc',chalkB:'#a9dcf2',chalkY:'#fde28a',line:'#fdfaf0'} as const;
 const C=PLAZA_PAINT;
 
 // ------------------------------------------------------------------------------------------------------------ flat helpers

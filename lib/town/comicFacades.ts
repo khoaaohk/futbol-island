@@ -43,7 +43,8 @@ export const WALL_TONES={white:K.white,cream:K.cream,linen:'#efe5d0',sand:'#e7d5
 export const ACCENTS={navy:K.navy,teal:K.tealD,brick:'#a4522f',olive:'#5d7d58',mustard:'#c2933a',slate:'#5c7288',rose:'#b5656a',plum:'#7d6490'} as const;
 /** Roof materials (neutral): [tiles, their dark step], and the flat deck under them. */
 export const ROOF_TONES={tile:['#c56d4b','#944b37'],slate:['#74828d','#5b6872'],zinc:['#a7b2b6','#87939a'],moss:['#8a9a84','#6f7f6c']} as const;
-const DECK={tile:'#dba182',slate:'#c3cac6',zinc:'#c3cac6',moss:'#cfd0bd'} as const,TRIM_PALE='#e9e2d2';
+/** Flat roofs are clay too (Dec 28 2026, owner: "clay roofs"): from the air they had the walls' own cream. Zinc stays a cool grey. */
+const DECK={tile:'#d58a62',slate:'#cc9c82',zinc:'#b9c6d0',moss:'#cc9c82'} as const,TRIM_PALE='#e9e2d2';
 export type WallTone=keyof typeof WALL_TONES;export type Accent=keyof typeof ACCENTS;export type RoofTone=keyof typeof ROOF_TONES;
 /** Every colour that is not a wall tone or an accent step: the shared neutrals. */
 export const NEUTRALS:readonly string[]=[K.white,K.cream,K.rope,K.stone,K.metal,K.wood,K.woodD,K.woodL,K.leaf,K.leafD,K.leafL,K.soil,K.chalk,TRIM_PALE,...Object.values(FACADE),...Object.values(ROOF_TONES).flat(),...Object.values(DECK)];

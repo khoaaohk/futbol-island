@@ -34,7 +34,7 @@ function setUnder(mode:string){const U=SEA_UNDER;U.mode=mode==='sunset'||mode===
 const sandGoal=new T.Vector3(1,1,1),lawnGoal=new T.Vector3(1,1,1);
 /** Day / sunset / night: eased over about three seconds, as the island's lamps are. The colours: seaTone.ts. */
 export function setSeaSurf(mode:string){setUnder(mode);seaColours(mode,goal);
- {const d=mode==='sunset'?DUSK_TONE.find(t=>t[0]===9):undefined;if(d)sandGoal.set(d[1],d[2],d[3]);else if(mode==='night')sandGoal.set(.50,.60,1)/* moonlit blue like the sea beside it, not beige */;else sandGoal.set(1.40,1.40,2.10)/* pale warm cream, not cardboard (owner, Dec 25 2026: "what do you think about the sand?") */;lawnGoal.fromArray(mode==='sunset'?GRASS_SUNSET:mode==='night'?GRASS_NIGHT:GRASS_DAY);}left=3;if(first){first=false;left=.001;}}
+ {const d=mode==='sunset'?DUSK_TONE.find(t=>t[0]===9):undefined;if(d)sandGoal.set(d[1]*1.42,d[2]*1.63,d[3]*1.99)/* the dry sand: paler than the wet strip the sea lays on it (owner, Dec 28 2026) */;else if(mode==='night')sandGoal.set(.56,.66,1.04)/* moonlit blue like the sea beside it, not beige */;else sandGoal.set(1.45,1.50,2.40)/* pale warm cream, not cardboard (owner, Dec 25 2026: "what do you think about the sand?") */;lawnGoal.fromArray(mode==='sunset'?GRASS_SUNSET:mode==='night'?GRASS_NIGHT:GRASS_DAY);}left=3;if(first){first=false;left=.001;}}
 export function stepSeaSurf(dt:number){if(left<=0||!(dt>0))return;left-=dt;const k=left<=0?1:1-Math.exp(-dt*4),u=SEA_SURF_UNIFORMS.uSf.value;for(let i=0;i<N;i++)u[i].lerp(goal[i],k);easeSandTone(sandGoal,k,lawnGoal);}
 
 /** The open sea's picture is read twice: [metres a tile, the way it runs (degrees from south towards east; the surf's waves run 28), metres a second, steepness]. */
