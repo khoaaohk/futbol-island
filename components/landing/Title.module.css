@@ -15,11 +15,13 @@
 
 /* ---- The one screen ---- */
 .screen{--gap:18px;--name:min(8vw,4.6svh);--name-top:calc(env(safe-area-inset-top,0px) + 78px);
- position:relative;isolation:isolate;overflow:hidden;height:100vh;height:100svh;min-height:560px;background:#3b2440;color:#fff}
+ position:relative;isolation:isolate;overflow:hidden;height:100vh;height:100svh;min-height:560px;background:#3b2440;color:#fff;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .scenes{position:absolute;inset:0;z-index:0;isolation:isolate;pointer-events:none;user-select:none;-webkit-user-select:none}
 .pic{position:absolute;inset:0;overflow:hidden;opacity:0;visibility:hidden}
 .pic[data-on],.pic[data-old]{opacity:1;visibility:visible}
-.pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 100%;transform-origin:50% var(--sun,33%)}
+.pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 35%;transform-origin:50% var(--sun,33%)}
+/* 35 %: in a browser with its bars the picture is cut above and below, so the sun stays under the words (Dec 29 2026: anchored to the foot it
+   stood behind the line on the owner's phone). */
 /* The one shade: behind the buttons and the links, in the scene's own dark (the sky in the pictures is deep enough for the name). */
 .pic::after{content:'';position:absolute;left:0;right:0;bottom:0;height:27%;background:linear-gradient(#32124b00,#32124b80 50%,#32124bb8)}
 .pic[data-tint=land]::after{background:linear-gradient(#17342a00,#17342a70 50%,#17342ab0)}
