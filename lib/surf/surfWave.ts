@@ -172,7 +172,7 @@ export function waveGeometry(tier: SurfTier, spec: Pick<WaveSpec, 'H' | 'tunnelL
 }
 
 const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}${SWELL_ROWS_GLSL}${EDGE_GLSL}
-uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm;uniform vec3 uLow;uniform mediump vec3 uIsle[8];varying mediump vec4 vAir;
+uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm,uTube;uniform vec3 uLow;uniform mediump vec3 uIsle[8];varying mediump vec4 vAir;
 varying vec3 vP,vN,vFl,vT,vBd;varying vec4 vFo,vI;uniform sampler2D uRipple;
 void main(){
  float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=0.,t=position.x/96.,sink=0.,tuck=0.,out_=0./* metres of open sea behind the wave */;int k=int(position.x+.01);bool net=position.z>0.;
@@ -218,6 +218,8 @@ void main(){
  if(!net){// the slow large noise that bends the relief of the wall: so slow that a place every column is enough
   vec2 o=vec2(z,flow+uRun.y)*w6;float u=o.y,c=uRun.x,s1=sin(5.*o.x+3.*u+1.2*sin(2.*o.x-3.*u+.1308997*c)),s2=sin(9.*o.x-4.*u+2.1+.9*sin(3.*o.x+5.*u-.0994838*c)),s3=sin(4.*o.x+5.*u+4.+1.1*sin(6.*o.x-2.*u+.1692969*c));vBd=vec3(.17*s1+.11*s2,.04*s3,.13*s2-.11*s3);/* the second number small: the strokes lie aslant, and with .14 the broad ones folded over themselves on 3 % of the wall, faint round edges as of a bubble (Dec 29 2026) *//* waves, not a picture: its points lay a metre apart, and from two metres away every one of them was a hard corner in the lines of light (Dec 28 2026) */}
 vI=vec4(t,b,q.y*H,H);// (w: the height the light of this place counts by: a swell has its own; flat water none of the wave's, else the whole sea near a small first wave changed its colour as a big one took its turn)
+ if(uTube>.004&&uCalm<.5){// by day the light comes through the roof of the tunnel in broad bands that wander slowly past you (owner's list, point 3): the water is thinner there. Low sun and night keep the light they have
+  float w=D*H,s=uRun.x;vI.z*=1.-.9*uTube*(1.-2.*uCalm)*smoothstep(.47,.58,t)*(1.5*smoothstep(-.1,.8,.62*sin(w*1.9+.7*sin(w*.53+.3141593*s)-flow*.16+1.0471976*s)+.38*sin(w*3.3-1.3*sin(w*.71-.2094395*s)+flow*.09+.6283185*s))-.5);}
  if(net)vI.w=mix(max(H,2.8),swell.w>0.?uSet[int(mod(swell.w-1.,8.)+.5)]:uSeaD.w,smoothstep(0.,.3,swell.x));
  else if(uForm[2].w>0.){// a swell a moment ago: it has just the light the open sea gave it, and grows into the wave's own by and by (its face went from rose to blue in one picture, Dec 27 2026)
   float s=clamp((4.8-D)/4.2,0.,1.),v=x<-.024?(x+.024)/-4.1:(x+.024)/(3.75*(1.-.8*s*s*(3.-2.*s))),cap=1.-smoothstep(.15,1.,v),y=uForm[2].w*smoothstep(0.,2.,D);

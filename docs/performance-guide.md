@@ -9002,6 +9002,7 @@ From a metre away the lines of light on the tunnel's wall had hard corners, as i
 ### Surf stance, tunnel light, track and falls, 29 December 2026
 
 - Tunnel light at sunset (`surfWave.ts`): one constant and one product with `uTube`. The three sines that bend the relief push far less along the strokes: the strokes lie aslant, and the broad ones lay folded over themselves on 3 % of the wall (faint round edges, as of a bubble). `tests/surf-mesh.cjs` works the fold out from the shader's own numbers. No texture read, draw call or triangle more or less.
+- Slow bands of light through the tunnel's roof by day (`surfWave.ts`): the water's thickness at the corners of the mesh changes by five sines, only with the lens inside (`uTube`) and only by day. The pixel shader is unchanged.
 - Track behind the board (`surfTrail.ts`): the foam's picture runs along real metres of water instead of six for every second. At speed it was drawn out to three times its length, combed white threads by day. One square root for each place of the track, the shader is unchanged.
 - Pose (`ridePose.ts`): every number of the body follows on a spring without overshoot instead of an exponential, a knee or an elbow remembers which way it bends, hands go round the trunk and stay beside the backpack. One pose costs about 3 instead of 1.6 microseconds in Node on this Mac.
 - The hand on the tunnel's wall (`rideHand.ts`) looks at 24 places instead of 26, up the wall instead of under the board: 9.8 against 9.5 microseconds.
