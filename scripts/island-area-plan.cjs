@@ -11,8 +11,9 @@
 //    stable-key order (a pack ends after a key whose fnv % CUT == 0, or at SPLIT decoded bytes).
 //  - TILES: every other chunk goes to the 100 m tile holding its 50 m CELL (the cell in its stable key `cx:cz:...` = where world.ts
 //    batched it; tile = floor(cell / 2)). Cell, not sphere centre: a moved bench changes its chunk's bytes, never its cell, so it can
-//    never hop to another tile. A tile whose decoded arrays exceed SPLIT (4 MB) is split into its four 50 m cells (`sub`), and a cell
-//    still over SPLIT by content-defined cuts (`part`). Within a pack chunks are in stable-key order.
+//    never hop to another tile. A tile whose decoded arrays exceed SPLIT (5 MB; 4 until Dec 29 2026: with the lawns and roofs that cut the
+//    town into 53 arrival files instead of 44) is split into its four 50 m cells (`sub`), and a cell still over SPLIT by content-defined
+//    cuts (`part`). Within a pack chunks are in stable-key order.
 //  - ORDER (today's client loads packs in manifest order before frame 0): global packs, then the packs holding a chunk of the default
 //    spawn's ARRIVAL set, then the rest; each group nearest the spawn first (nearest chunk sphere centre), ties by id.
 //
@@ -26,7 +27,7 @@
 // (decoded array bytes = GPU upload), arrival:true when in the default spawn's set; arrival:{<name>:{x,z,packs:[ids],bytes,raw,arr}}.
 'use strict';
 const path=require('node:path');
-const AREAS_V=1,TILE=100,CELL=50,GLOBAL_R=75,SPLIT=4*1048576,CUT=8,NEAR_R=150,FAR=500;
+const AREAS_V=1,TILE=100,CELL=50,GLOBAL_R=75,SPLIT=5*1048576,CUT=8,NEAR_R=150,FAR=500;
 /** Arrival points: the default spawn, the respawn / back-to-square point, the travel-map places, the train stations (tests/area-packs.cjs
  *  checks these against lib/town/mapLayout.ts MAP_PLACES / STATION_PINS and gameplay objects.squareArrival). */
 const ARRIVALS=[
