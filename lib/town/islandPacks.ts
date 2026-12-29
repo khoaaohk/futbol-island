@@ -704,7 +704,7 @@ export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null
  // packs. 2g / Save-Data = the phone's own build. A phone with little memory (iPhone / iPad, deviceMemory <= 4, a crash or death mark) keeps the
  // memory rule below. SPEED-1 (Dec 29 2026): Chrome's own estimate has no say any more, the pictures are not waited for and not counted, and the
  // answer is final (`sure`): it was given on the title from the same line, so only a line that has collapsed since turns it round.
- if(i.all&&!i.memory){const cf=Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof i.cpu==='number'&&i.cpu>0&&isFinite(i.cpu)?i.cpu:PB_ALL_CPU_MIN)),tag=` cpu ${cf.toFixed(1)} a${(afford/1000).toFixed(1)}`;
+ if(i.all&&!i.memory){const tag=` cpu ${(afford/PB_ALL_GAIN_MS).toFixed(1)} a${(afford/1000).toFixed(1)}`;
   if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
   if(!(line>0))return {packs:true,reason:'nodata'+tag,sure:true};
   const e=eta(line)+PB_SMALL_BYTES*8/(line*1000);return {packs:e<=afford*PB_TURN_X,reason:`eta ${(e/1000).toFixed(1)}s line ${line.toFixed(1)}`+tag,sure:true};}

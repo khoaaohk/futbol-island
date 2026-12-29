@@ -66,14 +66,14 @@ const GUESS={effectiveType:'3g',downlink:.7,rtt:400},WIFI={effectiveType:'4g',do
   map:Object.fromEntries(Object.entries(IDS).map(([id,a])=>[id,{a,uv:a===1?[0,0,.5,.5]:[0,0,1,1],size:a===1?[512,128]:[512,256],flags:F,...(a===1?{first:'ARCADE'}:{})}]))};
  const real=()=>{const lv=[[512,256],[256,128]].map(([w,h])=>({data:new Uint8Array(w*h),width:w,height:h})),t=new T.CompressedTexture(lv,512,256,T.RGBA_ASTC_4x4_Format,T.UnsignedByteType);return t;};
  /** The real module on a made-up line: `files[i]` answers when told to; `gate()` opens the packs' gate. */
- function pictures({first=true,wanted=true}={}){const said=[],asked=[],later=[],timers=[],sig=new WeakMap(),st={wanted};let open;const gate=new Promise(r=>{open=r;});
+ function pictures({first=true,wanted=true}={}){const said=[],asked=[],later=[],timers=[],sig=new WeakMap(),st={wanted},out={};let open;const gate=new Promise(r=>{open=r;});
   const R=(()=>{const m={exports:{}};new Function('exports','module','require','process',js('lib/graphics/releaseAfterUpload.ts'))(m.exports,m,req,{env:{}});return m.exports;})();
   const map={three:T,'../loadBeacon':{beacon:s=>said.push(s)},'../lagSwitches':{lagOn:()=>false},'../graphics/comicLook':{comicOn:()=>true,urlSearch:()=>''},'../graphics/releaseAfterUpload':R,'./texSigAs':{TEX_SIG_AS:sig},'./texSource':{setTexSource(){}},
    './snapLoad':{snapWanted:()=>st.wanted},'../prebuiltPath':{pbSwitchDefault:()=>st.wanted},'./dlArea':{packFirst:()=>first,dlAfterCritical:()=>first?gate:Promise.resolve(),dlTexWaitOk:(a,b,c)=>b-a<c,dlTexWait(){}},
-   './islandPacks':{resolveIslandBase:async()=>'/b/',loadManifest:async()=>({}),pruneIslandSideFiles:async()=>{},islandSideFile:url=>{asked.push(url);if(url==='/m')return Promise.resolve(new TextEncoder().encode(JSON.stringify(MAN)));return new Promise((r,x)=>later.push({url,ok:()=>r(new Uint8Array(4)),no:()=>x(new Error('net'))}));}},
+   './islandPacks':{resolveIslandBase:async()=>'/b/',loadManifest:async()=>({}),pruneIslandSideFiles:async()=>{},islandSideFile:(url,_b,_h,o)=>{asked.push(url);out.io=url==='/m'?null:{retries:o.retries,backoffMs:o.backoffMs};if(url==='/m')return Promise.resolve(new TextEncoder().encode(JSON.stringify(MAN)));return new Promise((r,x)=>later.push({url,ok:()=>r(new Uint8Array(4)),no:()=>x(new Error('net'))}));}},
    'three/examples/jsm/loaders/KTX2Loader.js':{KTX2Loader:class{setTranscoderPath(){return this;}setWorkerLimit(){return this;}detectSupport(){return this;}parse(b,done){st.made=(st.made??0)+1;done(real());}dispose(){st.gone=(st.gone??0)+1;}}}};
   const m={exports:{}};new Function('exports','module','require','process','setTimeout','document',js('lib/town/islandTextures.ts'))(m.exports,m,id=>{if(id in map)return map[id];throw new Error('import '+id);},{env:{}},(f,ms)=>{timers.push({f,ms});return timers.length;},{createElement:()=>({getContext:()=>({getExtension:()=>null})})});
-  return {X:m.exports,said,asked,later,timers,sig,st,open,R,go:()=>m.exports.startIslandTextures({manifest:{textures:{file:'/m',bytes:1,v:1}}})};}
+  return Object.assign(out,{X:m.exports,said,asked,later,timers,sig,st,open,R,go:()=>m.exports.startIslandTextures({manifest:{textures:{file:'/m',bytes:1,v:1}}})});}
  const tick=async()=>{for(let i=0;i<12;i++)await new Promise(r=>setImmediate(r));};
  await ok('pictures: their list at once, the pictures after the packs, what stands near the arrival square first; the build waits for the list only',async()=>{
   const p=pictures();p.go();assert.equal(p.X.texWaiting(0,100),true,'the list is on its way');assert.equal(p.X.texWaiting(0,p.X.LATE_LIST_MS),false,'bounded');await tick();
@@ -93,10 +93,11 @@ const GUESS={effectiveType:'3g',downlink:.7,rtt:400},WIFI={effectiveType:'4g',do
   assert.equal(t.mipmaps[0].data.length,512*256);t.onUpdate(t);assert.equal(t.mipmaps[0].data.length,0,'its CPU copy goes after the upload');
   const again=p.X.bakedTexture('tex:comic-facades:atlas');assert.notEqual(again,f);p.later.find(x=>x.url.endsWith('/2.ktx2')).ok();p.later.find(x=>x.url.endsWith('/1.ktx2')).ok();await tick();
   assert.equal(again.source,f.source,'two users of one atlas: one upload');assert.deepEqual([s.repeat.x,s.repeat.y],[.5,.5]);assert.ok(p.said.some(x=>/^tex:late 4 /.test(x)),p.said.join());});
- await ok('a lost picture somebody waits for is asked for again until it comes; the unpacker goes again after it; one nobody waits for is not',async()=>{
-  const p=pictures();p.go();await tick();const t=p.X.bakedTexture('tex:comic-plaza:atlas');p.open();await tick();for(const x of p.later.splice(0))if(x.url.endsWith('/3.ktx2')||x.url.endsWith('/2.ktx2'))x.ok();else x.no();await tick();for(const x of p.later.splice(0))x.ok();await tick();
-  const due=p.timers.filter(x=>x.ms===p.X.LATE_RETRY_MS);assert.equal(due.length,1,'the plaza only: nobody holds the signs');const made=p.asked.length;due[0].f();await tick();assert.equal(p.asked.length,made+1);p.later.splice(0).forEach(x=>x.no());await tick();
-  const two=p.timers.filter(x=>x.ms===2*p.X.LATE_RETRY_MS);assert.equal(two.length,1,'later the second time');two[0].f();await tick();p.later.splice(0).forEach(x=>x.ok());await tick();assert.equal(t.format,T.RGBA_ASTC_4x4_Format);assert.equal(p.st.gone,2,'the unpacker is not kept');});
+ await ok('a lost picture is asked for again for about a minute (the download\'s own retries), said when somebody still shows its flat colour; the unpacker goes at the end',async()=>{
+  const p=pictures();p.go();await tick();p.X.bakedTexture('tex:comic-plaza:atlas');p.open();await tick();assert.deepEqual(p.io,{retries:6,backoffMs:1000});let wait=0;for(let k=0;k<p.io.retries;k++)wait+=p.io.backoffMs*2**k;assert.equal(wait,63000);
+  for(let k=0;k<3;k++){for(const x of p.later.splice(0))if(/\/[23]\.ktx2$/.test(x.url))x.ok();else x.no();await tick();}
+  assert.deepEqual(p.said.filter(x=>/^tex:lost/.test(x)),['tex:lost atlas-plaza-comic-plaza'],'nobody holds the signs');assert.equal(p.st.gone,1);assert.equal(p.X.bakedTexture('tex:comic-plaza:atlas'),null,'who asks from now on draws it');
+  const o=pictures({first:false});o.go();await tick();assert.equal(o.io.retries,undefined,'&lag_packfirst=0: as before');});
  await ok('a line that dies: the phone builds the island itself and draws its pictures; none is downloaded any more',async()=>{
   const p=pictures();p.go();await tick();p.st.wanted=false;assert.equal(p.X.bakedTexture('tex:comic-plaza:atlas'),null);p.open();await tick();assert.deepEqual(p.asked,['/m']);assert.ok(p.said.includes('tex:fail device'));
   const q=pictures();q.go();await tick();q.open();await tick();const k=q.asked.length;q.st.wanted=false;for(const x of q.later.splice(0))x.ok();await tick();assert.equal(q.asked.length,k,'in the middle of them: no further one');});

@@ -29,7 +29,7 @@ const src = f => fs.readFileSync(path.join(base, f), 'utf8');
     try { assert.equal(D2.dlAreaMode(), 'off', '/privacy without the switch'); assert.deepEqual(bufs, []);
       loc.pathname = '/play'; loc.search = '?lag_dlarea=1'; assert.equal(D2.dlAreaMode(), 'on', 'client-side navigation into /play: the switch is read there');
       loc.search = ''; assert.equal(D2.dlAreaMode(), 'on', 'cached once read on /play');
-      assert.match(src('lib/town/dlArea.ts'), /if\(typeof window!=='undefined'&&typeof at==='string'&&\/\^\\\/play\(\\\/\|\$\)\/\.test\(at\)\)\{mode=m;if\(m!=='off'\)rtBuffer\(\);\}/);
+      assert.match(src('lib/town/dlArea.ts'), /play:\/\^\\\/play\(\\\/\|\$\)\/\.test\(String\(l\?\.pathname\?\?''\)\)/); assert.match(src('lib/town/dlArea.ts'), /if\(typeof window!=='undefined'&&play\)\{mode=m;if\(m!=='off'\)rtBuffer\(\);\}/);
     } finally { if (saved === undefined) delete globalThis.location; else globalThis.location = saved; } }
   // ---- off: nothing waits, nothing is said, the picture wait is the old rule ----
   D.__dlResetForTest('off');
@@ -37,15 +37,15 @@ const src = f => fs.readFileSync(path.join(base, f), 'utf8');
   D.dlMark('merge'); D.dlMark('phase1'); D.dlMark('f0'); D.dlTexWait(5000); assert.deepEqual(beacons, [], 'off: no dl: line');
   assert.equal(D.dlTexWaitOk(0, 1199, 1200), true); assert.equal(D.dlTexWaitOk(0, 1200, 1200), false);
   // ---- buckets + ledger ----
-  const B = D.dlBucket; assert.equal(B('/island/p/012c470336d190f6.bin'), 'p'); assert.equal(B('/island/p/114de7739fc1069a.ktx2'), 't'); assert.equal(B('/island/p/5849a89230e7a85a.rgbz'), 't');
+  const W = loadTs('lib/town/dlLedger.ts', { '../loadBeacon': { beacon: s => beacons.push(s) } }), B = W.dlBucket;/* its own file since Dec 29 2026: fetched only with the switch */ assert.match(src('lib/town/dlArea.ts'), /void import\('\.\/dlLedger'\)/); assert.doesNotMatch(src('lib/town/dlArea.ts'), /^import[^\n]*dlLedger/m); assert.equal(B('/island/p/012c470336d190f6.bin'), 'p'); assert.equal(B('/island/p/114de7739fc1069a.ktx2'), 't'); assert.equal(B('/island/p/5849a89230e7a85a.rgbz'), 't');
   assert.equal(B('/basis/r169/basis_transcoder.wasm'), 't'); assert.equal(B('/island/p/shore-field-d9b8ccb0b8de.bin.gz'), 's'); assert.equal(B('/island/p/leftovers-505339c11e67.bin'), 's');
   assert.equal(B('/island/comic-x/packs/manifest.json?x=1'), 's'); assert.equal(B('https://h/_next/static/chunks/88292-ab.js'), 'j'); assert.equal(B('/audio/welcome.m4a'), 'a'); assert.equal(B('/splash/cat.webp'), 'o');
   const es = [{ name: '/island/p/012c470336d190f6.bin', transferSize: 1048576, responseEnd: 100 }, { name: '/x.js', encodedBodySize: 0, transferSize: 0, responseEnd: 50 },
     { name: '/_next/static/chunks/a.js', encodedBodySize: 524288, responseEnd: 200 }, { name: '/m.mp3', transferSize: 2097152, responseEnd: 70000 }];
-  const l0 = D.dlLedger(es, 1000, 0, 1500); assert.equal(l0.n, 2); assert.equal(l0.b.p, 1048576); assert.equal(l0.b.j, 524288);
-  assert.equal(D.dlLedgerText('f0', l0), 'dl:f0 1.5MB 2 p1.0 t.0 j.5 s.0 o.0');
-  assert.equal(D.dlLedgerText('60', D.dlLedger(es, 1000, 1500, 61500)), 'dl:60 .0MB 0 p.0 t.0 j.0 s.0 a.0 o.0');
-  assert.equal(D.dlLedger(es, 1000, 1500, 71500).b.a, 2097152);
+  const l0 = W.dlLedger(es, 1000, 0, 1500); assert.equal(l0.n, 2); assert.equal(l0.b.p, 1048576); assert.equal(l0.b.j, 524288);
+  assert.equal(W.dlLedgerText('f0', l0), 'dl:f0 1.5MB 2 p1.0 t.0 j.5 s.0 o.0');
+  assert.equal(W.dlLedgerText('60', W.dlLedger(es, 1000, 1500, 61500)), 'dl:60 .0MB 0 p.0 t.0 j.0 s.0 a.0 o.0');
+  assert.equal(W.dlLedger(es, 1000, 1500, 71500).b.a, 2097152);
   // ---- on: the gate waits for the spawn packs, frame 0 or the cap ----
   D.__dlResetForTest('on'); beacons.length = 0;
   const order = []; const g = D.dlAfterCritical().then(() => order.push('gate')); await null; await null; assert.deepEqual(order, [], 'on: waits');

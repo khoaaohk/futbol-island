@@ -43,19 +43,17 @@ export const TEX_FORMAT='fi-island-textures';
  *  packs anyway, so up to 1.2 s of waiting still pays; past it each family draws (and later families take an atlas that arrives). */
 export const TEX_WAIT_MS=1200;
 /** Download / transcode order = the order the build asks for them (ripple and the sign plates come first in world.ts, the train last). */
-const ORDER=['ripple','signs','parking','kitshop','arcade','museum','facades','cafe','beach','plaza','park','harbour','matchday','station','rail-comic','wraps'];
-/** SPEED-1 (Dec 29 2026, `lag_packfirst`): the order of a first visit: what stands round the arrival square first, the far coasts last, and the
- *  pictures made after the build (vending fronts, job labels, coach tags) at the very end. */
-const ORDER_NEAR=['ripple','facades','signs','plaza','kitshop','arcade','museum','parking','station','park','matchday','cafe','rail-comic','wraps','beach','harbour'];
-const rank=(n:string)=>{const o=packFirst()?ORDER_NEAR:ORDER,i=o.findIndex(k=>n.includes(k));return i<0?o.length:i;};
+/* SPEED-1 (Dec 29 2026): what stands round the arrival square first, the far coasts last, the pictures made after the build at the very end. */
+const ORDER=['ripple','facades','signs','plaza','kitshop','arcade','museum','parking','station','park','matchday','cafe','rail-comic','wraps','beach','harbour'];
+const rank=(n:string)=>{const i=ORDER.findIndex(k=>n.includes(k));return i<0?ORDER.length:i;};
 /** SPEED-1: a picture that is asked for before its atlas is here is no longer drawn on the phone (and downloaded all the same): the builder gets
  *  the texture it will be, showing one flat colour, and the atlas moves into that same object when it lands (`fill`). Most of these pictures are
  *  cut out of their quads by their alpha (lettering, posters, dressing): nothing shows there until then. The solid ones take the average colour of
  *  their atlas; a sign plate the colour of its board. Without this one late atlas cost a slow line the whole snapshot (about 10 s of a slow
  *  phone's work: the builders ran after all). */
 const FLAT:Record<string,readonly [number,number,number,number]>={ripple:[0,0,0,255],'comic-facades':[130,128,120,255],parking:[150,152,140,255],sign:[121,132,107,255],'plaza-flags':[235,232,224,255],'station-board':[189,200,190,255],'rail-comic':[191,178,173,255]};
-/** A lost atlas somebody waits for is asked for again after this long, this often. */
-export const LATE_RETRY_MS=8000,LATE_TRIES=6;
+/** An atlas is asked for again over about a minute (1, 2, 4 .. 32 s): somebody shows its flat colour. */
+export const LATE_IO={retries:6,backoffMs:1000};
 /** A build waits this long for the LIST of the pictures (50 KB); the pictures themselves come when they come. */
 export const LATE_LIST_MS=6000;
 export const TRANSCODER_PATH='/basis/r169/';
@@ -137,8 +135,8 @@ async function lane(){
    try{const L=await loader();const buf=bytes!.byteOffset===0&&bytes!.byteLength===bytes!.buffer.byteLength?bytes!.buffer as ArrayBuffer:bytes!.slice().buffer as ArrayBuffer;
     e.tex=await new Promise<T.CompressedTexture>((ok,err)=>L.parse(buf,ok,err));e.tex.name='tex:'+e.atlas.name;
     if(e.tex.image.width!==e.atlas.w||e.tex.image.height!==e.atlas.h)throw new Error('size '+e.tex.image.width+'x'+e.tex.image.height);e.state='ready';}
-   catch(err){e.state='failed';e.why='transcode';e.tex=null;try{console.warn('pb_tex: '+e.atlas.name+' failed',err);}catch{/* */}}
-   fill(e);settle();if(!e.tex)askAgain(e);}
+   catch(err){e.tex=null;lost(e,'transcode');try{console.warn('pb_tex: '+e.atlas.name+' failed',err);}catch{/* */}}
+   fill(e);settle();}
    finally{claimed.delete(e);}}}
  finally{pumping--;}/* synchronous with the last check: a pump() right after sees the lane gone */
 }
@@ -150,10 +148,8 @@ function fill(e:Entry){const l=e.late,a=e.tex;if(!l||!a)return;e.late=undefined;
  for(const {t,min} of l){t.dispose();t.source=a.source;t.mipmaps=a.mipmaps;t.format=a.format;t.type=a.type;t.internalFormat=a.internalFormat;
   t.minFilter=((a.mipmaps?.length??0)>1?min:T.LinearFilter) as T.MinificationTextureFilter;arm(t,e);t.needsUpdate=true;}
  lateFilled+=l.length;if(lateFilled>=lateN)beacon(`tex:late ${lateN} ${Math.round(clock()-t0)}`);}
-/** Stand-ins whose atlas did not come: asked for again (they would stay flat for the whole visit). */
-const tries=new Map<Entry,number>();
-function askAgain(e:Entry){if(!e.late)return;const k=tries.get(e)??0;if(k>=LATE_TRIES){beacon(`tex:lost ${fam('tex:'+e.atlas.name)} ${e.why??''}`.slice(0,40));return;}tries.set(e,k+1);
- setTimeout(()=>{if(!texFetchOn())return;void islandSideFile(e.atlas.file,e.atlas.bytes,e.atlas.fnv,{}).then(b=>{pending.set(e,b);e.state='bytes';pump();},()=>askAgain(e));},LATE_RETRY_MS*(k+1));}
+/** An atlas that never came: said when somebody shows its flat colour. */
+function lost(e:Entry,why:string){e.state='failed';e.why=why;if(e.late)beacon(('tex:lost '+e.atlas.name).slice(0,40));}
 /** The CPU copy goes after the upload, and the entry knows (`spent`). */
 function arm(t:T.Texture,e:Entry){releaseAgain(t);const prev=t.onUpdate as unknown as ((x:T.Texture)=>void)|null;
  t.onUpdate=(function(this:unknown,x:T.Texture){if(prev)prev.call(this,x);if(!x.mipmaps?.length||(x.mipmaps[0] as {data?:ArrayBufferView}).data?.byteLength===0)e.spent=true;}) as unknown as T.Texture['onUpdate'];}
@@ -169,8 +165,7 @@ async function gunzip(b:Uint8Array):Promise<Uint8Array>{
 function settle(){
  doneN=entries.filter(e=>e.state==='ready'||e.state==='failed'||e.state==='off').length;
  if(man&&doneN===entries.length&&phase==='loading'){const ok=entries.filter(e=>e.state==='ready').length;phase=ok?'ready':'failed';if(!ok)failWhy='atlases';readyMs=clock()-t0;
-  beacon(ok?`tex:ready ${ok} ${Math.round(readyMs)} ${(netBytes/1048576).toFixed(1)}`:'tex:fail atlases');}
- if(man&&doneN===entries.length)disposeLoader();/* SPEED-1: after a late retry too */
+  beacon(ok?`tex:ready ${ok} ${Math.round(readyMs)} ${(netBytes/1048576).toFixed(1)}`:'tex:fail atlases');disposeLoader();}
 }
 
 /**
@@ -194,8 +189,8 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
   const wanted=()=>{if(packFirst()&&!texFetchOn())throw new Error('device');};/* a phone that ended up building the island itself draws its pictures */
   if(packFirst()){await dlAfterCritical();wanted();if(renderer)void loader().catch(()=>{});}
   let next=0;const lane=async()=>{for(;;){const k=next++;if(k>=order.length)return;wanted();const e=entries[order[k]];
-   try{const b=await islandSideFile(e.atlas.file,e.atlas.bytes,e.atlas.fnv,{signal:o.signal,onBytes:n=>{netBytes+=n;}});pending.set(e,b);e.state='bytes';void pump();}
-   catch{e.state='failed';e.why='fetch';settle();askAgain(e);}}};
+   try{const b=await islandSideFile(e.atlas.file,e.atlas.bytes,e.atlas.fnv,{signal:o.signal,onBytes:n=>{netBytes+=n;},...(packFirst()?LATE_IO:{})});pending.set(e,b);e.state='bytes';void pump();}
+   catch{lost(e,'fetch');settle();}}};
   await Promise.all([lane(),lane(),lane()]);settle();
  })().catch(e=>{phase='failed';failWhy=String((e as Error)?.message??e).slice(0,20);beacon(('tex:fail '+failWhy).slice(0,32));disposeLoader();});
  return startP;

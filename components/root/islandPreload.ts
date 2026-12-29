@@ -135,7 +135,8 @@ function prefetchPrebuiltPacks(){
   {const early=connSaysDevice()??(prebuiltWanted()?null:prebuiltSlowWhy()??'device');if(early){bootMark(('pb:prefetch-skip '+early).slice(0,60));window.removeEventListener('pagehide',leave);return;}}
   notePackPrefetch('requested');bootMark('pb:prefetch'+(typeof caches==='undefined'?' http':''));
   let texLater:(()=>void)|null=null;/* dl-area: the pictures after this prefetch (unsure choice) */
-  void import('@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await Promise.all([import('@/lib/town/areaResidency'),import('@/lib/town/lastSpot')]);/* area-load: registers the phase-1 manifest view first; lastspot: its decision hook */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
+  // webpackExports: what is not named there or imported by name elsewhere (the tests' helpers) stays out of the first download (SPEED-1)
+  void import(/* webpackExports: ["areaOn","resolveIslandBase","loadManifest","choosePackPath","cachedPackBytes","prefetchIsland"] */'@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await Promise.all([import('@/lib/town/areaResidency'),import('@/lib/town/lastSpot')]);/* area-load: registers the phase-1 manifest view first; lastspot: its decision hook */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
    try{const m=await P.loadManifest(base,{signal:ac.signal,keep:packFirst()});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full,all:pbAllActive(),cpu:pbAllActive()?cpuFactor():null,line:lineMbps()});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}
     // load2 a: a SURE packs choice (mostly cached, or a connection that affords them) starts the title warm now: its build's stream joins
@@ -146,7 +147,7 @@ function prefetchPrebuiltPacks(){
     // this prefetch's abort.
     // dl-area (`&lag_dlarea=1`, DARK): the pictures (4.5 MB) only serve the packs path; on an UNSURE choice they wait for this prefetch
     // to finish (a device choice aborts it: then none is downloaded; measured Pixel 9 Mbps: 4.5 MB of atlases fetched, then the device build)
-    if(!(/[?&]pb_tex=0(?:&|$)/.test(location.search)&&/[?&]pb_snap=0(?:&|$)/.test(location.search)))/* snap-next: snapshot mode takes its dresser pictures from the atlases */{const tex=()=>void import('@/lib/town/islandTextures').then(X=>X.startIslandTextures({manifest:m}),()=>{});
+    if(!(/[?&]pb_tex=0(?:&|$)/.test(location.search)&&/[?&]pb_snap=0(?:&|$)/.test(location.search)))/* snap-next: snapshot mode takes its dresser pictures from the atlases */{const tex=()=>void import(/* webpackExports: ["startIslandTextures"] */'@/lib/town/islandTextures').then(X=>X.startIslandTextures({manifest:m}),()=>{});
      if(!dlOn()||packFirst()/* SPEED-1: their list now, the pictures themselves after the packs (islandTextures.ts) */||c.packs&&c.sure)tex();else{texLater=tex;bootMark('dl:tex-after-prefetch');}}}catch{/* the prefetch reports its own failure */}
    const r=await P.prefetchIsland(base,{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);
    if(r.ok&&!ac.signal.aborted){dlMark('prefetch');/* dl-area (off: nothing) */const t=texLater;texLater=null;t?.();notePacksWarm();titlePacksReady();}},()=>{})
