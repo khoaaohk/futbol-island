@@ -158,12 +158,9 @@ export default function TitleActions(){
       renders BOTH the new-player and the returning buttons into the static HTML, and the pre-paint flag <html data-title-code>
       (TITLE_CODE_BOOT, Landing.tsx) shows the right one at first paint (Title.module.css). The same nodes stay when the state settles. */}
   {(state==='new'||state==='boot')&&<div className={styles.choices} data-enter="actions" data-boot-card="new">
-   {/* Nov 25 2026 (title-screen audit F2): say what this is, in plain view, for a new visitor (a returning player's card has no line).
-       aria-hidden: the page's screen-reader paragraph (Landing.tsx) already says it, so it is not announced twice. */}
-   <p className={styles.tagline} data-title-tagline aria-hidden="true">Free football game for kids · no sign-up</p>
-   {/* Nov 25 2026 (audit F2): the subtitle invites play; the save code is explained on the next step (the intro sheet). */}
+   {/* Dec 29 2026 (owner): Start stands alone; the line that says what this is stands under the name (Landing.tsx). */}
    <button type="button" className={styles.start} data-title-start data-track="st:start" disabled={busy} aria-busy={busy||undefined} onClick={e=>{warmIsland('create');void open('create',e.currentTarget);}}>
-    <span>Start</span><small>Make your island</small>
+    <span>Start</span>
    </button>
    <button type="button" className={styles.haveCode} data-title-restore data-track="st:have" disabled={busy} onClick={e=>{warmIsland('restore');void open('restore',e.currentTarget);}}>I have a save code</button>
   </div>}

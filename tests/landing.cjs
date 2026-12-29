@@ -116,23 +116,28 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  // Dec 1 2026 (owner: "remove parallax for all. we will redo this screen"): nothing moves the layers, no frame loop, no tilt.
  assert.match(scene,/if\(matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\)\{el\.dataset\.calm='';return;\}/,'reduced motion attaches nothing');
  assert(!/requestAnimationFrame|deviceorientation|DeviceOrientation|requestPermission|data-depth|dataset\.moving|\.style\.transform/.test(scene),'TitleScene: no parallax, no rAF, no tilt, no motion permission');
- assert(!/data-depth/.test(read(`${DIR}/TitleArt.tsx`)),'TitleArt: no parallax depth layers');
  assert(!/springStep|tiltTarget|pointerTarget/.test(Object.keys(M).join()),'motion.ts: no parallax maths');
  assert.match(scene,/if\(document\.hidden\)el\.dataset\.hidden=''/,'hidden tab: ambient loops pause');
  assert(!/setInterval/.test(scene+actions),'no polling');
  assert.doesNotMatch(scene,/className=\{styles\.tilt\}/,'no Tilt button on the title screen (user)');
- // Nov 30 2026 (owner: "remove the kids"): the title shows no characters; no trick cast, no sprite sheets, nothing preloaded for them.
- const art=read(`${DIR}/TitleArt.tsx`);
- assert(!/trick-(boy|girl)|cast\.json|\/splash\//.test(art),'TitleArt: no trick kids, no splash images');
- assert(!/trick-|spriteBox|castMember|\.boy\{|\.girl\{/.test(css),'Title CSS: no cast rules');
- assert(!/data-sprite|img\.decode/.test(scene),'TitleScene: no sprite-strip decoding');
+ // Dec 29 2026 (owner: "make version 1 live"): real pictures that change. One in the static HTML, the rest after the page has loaded, at most three
+ // mounted, no frame loop; it rests when hidden, under a sheet and after two rounds, and lets the unseen ones go on Play.
+ const pics=read(`${DIR}/TitleScenes.tsx`),P=(()=>{const out=ts.transpileModule(pics,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText,m={exports:{}};
+  vm.runInNewContext(out,{module:m,exports:m.exports,require:n=>n==='react'?{useState:v=>[v,()=>{}],useRef:v=>({current:v}),useEffect(){}}:n==='react/jsx-runtime'?{jsx:(t,p,k)=>({t,p,k}),jsxs:(t,p,k)=>({t,p,k})}:n.endsWith('.css')?{__esModule:true,default:{}}:{trackStart(){}},Infinity});return m.exports;})();
+ assert.equal(P.TITLE_SCENES.map(s=>s.id).join(),'beach,run,ride,fly,surf,dive');
+ let phone=0;for(const {id,alt} of P.TITLE_SCENES){assert(alt.length>20,`${id}: described`);for(const crop of ['tall','short','wide'])for(const type of ['avif','webp']){const n=fs.statSync(path.join(ROOT,`public/title/${id}-${crop}.${type}`)).size;assert(n<130e3,`${id}-${crop}.${type}: ${n} bytes`);if(crop==='tall'&&type==='avif')phone+=n;}}
+ for(const crop of ['tall','short','wide'])assert(fs.statSync(path.join(ROOT,`public/title/beach-${crop}.avif`)).size<40e3,'the first picture is small: it is what a visitor waits for');assert(phone<260e3,'all six on a phone: '+phone);
+ {const kids=P.default().p.children[0].filter(Boolean);assert.equal(kids.length,1,'the static HTML asks for one picture only');assert.equal(kids[0].p['data-scene'],'beach');}
+ assert.match(pics,/i!==now&&i!==old&&i!==next\?null:/,'at most three pictures mounted');
+ assert.match(pics,/document\.readyState==='complete'\)go\(\);else window\.addEventListener\('load',go/,'the others wait for the page');
+ assert.match(pics,/m\.decode\(\)\.then/,'shown only once decoded');assert(!/requestAnimationFrame|setInterval/.test(pics),'no frame loop');
+ assert.match(pics,/const resting=\(\)=>document\.hidden\|\|!el\.offsetParent\|\|s\.quiet>=REST_AFTER\|\|!!document\.querySelector\('\[data-save-sheet\]'\)/,'rests hidden, under a sheet, after two quiet rounds');
+ assert.match(pics,/matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\|\|net\?\.saveData/,'reduced motion or data saving: the first picture stays');
+ assert.match(pics,/if\(!launched\(\)\)return;clearTimeout\(s\.timer\);s\.next=null;s\.fading=false;setNext\(null\)/,'Play lets the unseen pictures go');
+ assert.equal([500,1500,4000,9000].map(P.firstPicBand).join(),'st:pic_1,st:pic_3,st:pic_6,st:pic_more');
+ assert.match(read('next.config.mjs'),/ASSET_DIRS = '[^']*\btitle\b/,'the pictures are kept by the browser');
+ assert(!/trick-|spriteBox|castMember|\.boy\{|\.girl\{|\.palm|\.isleBox/.test(css),'Title CSS: nothing left of the drawn island');
  assert(!JSON.parse(read('public/splash/cast.json'))['trick-boy'],'trick sprites are not shipped');
- // Ambient transforms run on <svg>/HTML boxes (compositor), not on elements inside an SVG (main-thread repaint every frame).
- assert(!/<(g|path)[^>]*className=\{[^}]*(palm|flag|glint)/.test(art),'no ambient class on SVG children');
- assert(!/srcset=|setTimeout\(\(\)=>frameStep/.test(scene),'no timed frame swaps');
- assert(!/hero-kick|'keeper'|hero-cheer/.test(art),'the title screen shows no splash cast');
- // Ambient loops pause when calm or hidden; reduced motion is static; will-change only while moving.
- assert.match(css,/\.screen:is\(\[data-calm\],\[data-hidden\]\) :is\(\.palm,\.palmB,\.flag,\.glint,\.ballA,\.ballB,\.sun\)\{animation-play-state:paused\}/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.page \*,\.page \*::before,\.page \*::after\{animation:none!important;transition:none!important\}\}/);
  assert(!/will-change|data-moving|\.tilt\b/.test(strip(css)),'no will-change, no parallax or tilt rules');
  for(const m of css.matchAll(/@keyframes \w+\{([\s\S]*?)\}\}/g))assert(!/(?:^|[{;])\s*(width|height|top|left|right|bottom|margin|padding)\s*:/.test(m[1]),`keyframes animate transform/opacity only: ${m[0].slice(0,40)}`);
@@ -328,6 +333,8 @@ assert.match(read('components/VisitTracker.tsx'),/if\(pathname!=='\/play'\|\|vie
  for(const f of code.filter(f=>!ANALYTICS_KEYS.includes(f)))assert(!/[`'"](https:\/\/futbolisland\.app)?\/start(?=[?#`'"\/])/.test(strip2(read(f))),`${f} links to /start`);
  assert.match(read('app/coffee/checkout/route.ts'),/'start'\?'\/play\?coffee=thanks'/,'the title screen\'s donation returns to /play?coffee=thanks');}
 // iPhone SE landscape (667x375, docs/LANDSCAPE_AUDIT_OCT23.md batch 1): tighter vertical gaps, so For grown-ups / Privacy show without scrolling.
-{const m=css.match(/@media\(max-height:400px\)\{([^@]*?)\}\}?/);assert(m,'SE landscape block');
- for(const re of [/\.copy\{padding-top:calc\(env\(safe-area-inset-top,0px\) \+ 2svh\)\}/,/\.title\{margin:6px 0 4px\}/,/\.card\{gap:6px;padding:10px 18px 8px\}/])assert.match(css,re);}
+{// a phone held sideways: the buttons stand in one row, and nothing makes the page scroll
+ const m=css.match(/@media\(max-height:500px\) and \(min-aspect-ratio:4\/3\)\{([\s\S]*?)\n\}/);assert(m,'sideways phone block');
+ for(const re of [/\.screen\{min-height:0;/,/\.actions\{[^}]*grid-auto-flow:column/,/\.choices\{grid-auto-flow:column/])assert.match(m[1],re);
+ assert.match(css,/@media\(max-height:400px\)\{\.card\{gap:6px;padding:10px 18px 8px\}\}/,'the saving-break card fits a 375 px high screen');}
 console.log('landing ok');

@@ -21,7 +21,9 @@ export const START_TITLE_IDS=['view','start','created','word','word_ok','saved',
  'ret_friends','ret_left','ret_t5','ret_t15','ret_t60','ret_tmore',
  // Nov 25 2026 (title-screen audit, M3): the title screen's exits that had no counter: the top-left Back (to the tour at /) and the
  // bottom-row Guides link (/learn/lessons). Tap totals only, like every id here (For grown-ups = sg:open, Privacy = sp:open).
- 'back','guides'] as const;
+ 'back','guides',
+ // Dec 29 2026 (new title screen): how long the first picture took to arrive, from the start of the visit, one band a visit (< 1 s, 1-3 s, 3-6 s, more).
+ 'pic_1','pic_3','pic_6','pic_more'] as const;
 /** The non-profits (components/DonationLinks.tsx NONPROFITS, slugged: lower case, non-letters → _) and the Stripe tiers. */
 export const START_NONPROFITS=['fc_yap','street_soccer_san_diego','ronin_futsal'] as const;
 export const START_AMOUNTS=[5,10,15,25] as const;

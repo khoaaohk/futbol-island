@@ -133,7 +133,7 @@ const mem=(init={})=>{const d={...init};return {getItem:k=>k in d?d[k]:null,setI
  assert.match(ta,/if\(state==='returning'\)\{trackStart\('st:ret_friends'\)/);assert.match(ta,/onClickCapture=\{endCard\}/);
  const pre=read('components/root/islandPreload.ts');assert.match(pre,/if\(\(intent==='create'\|\|intent==='returning'\|\|intent==='title'\)&&!prefetchAllowed\(\)\)return;/,'Save-Data / 2G respected (Start, the returning card and the fastload title warm: none builds without a tap on Save-Data / 2G)');
 }
-// 4. Title-screen audit fixes (Nov 25 2026): what it is in plain view, Start's subtitle, Join friends' slot from the first paint,
+// 4. Title-screen audit fixes (Nov 25 2026): what it is in plain view, Join friends' slot from the first paint,
 //    no entrance delay on the buttons, the grown-up lock known before paint, and the exits counted.
 {
  const TC=load('lib/boot/titleCode.ts'),ta=read('components/landing/TitleActions.tsx'),css=read('components/landing/Title.module.css'),
@@ -143,9 +143,10 @@ const mem=(init={})=>{const d={...init};return {getItem:k=>k in d?d[k]:null,setI
  assert.equal('data-title-nomp' in flags({[TC.MP_LOCK_KEY]:'off'}),true,'lock Off → no Join friends slot from the first frame');
  assert.equal('data-title-nomp' in flags({[TC.MP_LOCK_KEY]:'friends'}),false);assert.equal('data-title-nomp' in flags({}),false);
  assert.match(jcss,/:global\(html\[data-title-nomp\]\) \.stack\{display:none\}/);
- assert.match(ta,/<p className=\{styles\.tagline\} data-title-tagline aria-hidden="true">Free football game for kids · no sign-up<\/p>/,'the visible line, not announced twice');
+ // Dec 29 2026 (owner's new title page): one short line under the name says what you do here; Start stands alone; no "no download", no "make your island".
+ assert.match(land,/<p className=\{styles\.say\}>Play\. Explore\. Learn\.<\/p>/,'the visible line');assert.doesNotMatch(ta+land,/[Nn]o download|Make your island|tagline/);
  assert.match(land,/className=\{styles\.srOnly\}>Start your island[^<]*free football learning game for kids/,'the screen-reader copy stays');
- assert.match(ta,/<span>Start<\/span><small>Make your island<\/small>/,'a friendlier Start subtitle');assert.doesNotMatch(ta,/Get my save code<\/small>/);
+ assert.match(ta,/<span>Start<\/span>\s*<\/button>/,'Start stands alone');assert.doesNotMatch(ta,/Get my save code<\/small>/);
  assert.match(ta,/\(state==='new'\|\|state==='returning'\|\|state==='boot'\)&&<JoinFriends onOpen=\{openJoin\} ready=/,'Join friends is in the static HTML (boot), so Start never moves');
  assert.match(jf,/useState\(true\)/,'rendered on the server, not after an effect');assert.match(jf,/aria-disabled=\{!ready\|\|undefined\}/);
  assert.doesNotMatch(jf,/data-enter="actions-late"/);

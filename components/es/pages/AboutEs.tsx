@@ -52,7 +52,7 @@ const CONTACT=PRIVACY_CONTACT?`Preguntas y solicitudes sobre privacidad: ${PRIVA
 const FAQ:{q:string;a:string}[]=[
  {q:'¿Para qué edad es Futbol Island?',a:'Para niños de unos 7 a 12 años, y para los padres, cuidadores y entrenadores que los ayudan.'},
  {q:'¿Cuánto cuesta?',a:`Nada. ${G.free} No hay anuncios emergentes ni de rastreo, y las monedas de la isla se ganan jugando, nunca se compran. Las donaciones a organizaciones locales sin fines de lucro están detrás de un control para adultos.`},
- {q:'¿En qué dispositivos funciona?',a:'Se juega en el navegador web de teléfonos, tabletas y computadoras, sin descargar nada. Está hecho primero para teléfonos.'},
+ {q:'¿En qué dispositivos funciona?',a:'Se juega en el navegador web de teléfonos, tabletas y computadoras, sin instalar ninguna app. Está hecho primero para teléfonos.'},
  {q:'¿Es privado y seguro para los niños?',a:`${G.privacy} Los enlaces que salen del sitio están detrás de un control para adultos. La política de privacidad explica exactamente qué se guarda y por cuánto tiempo.`},
  {q:'¿Cómo me pongo en contacto con el equipo?',a:CONTACT},
 ];
@@ -98,7 +98,7 @@ export default function AboutEs(){
   <section className={styles.section} aria-labelledby="how"><h2 className={styles.h2} id="how">Cómo funciona</h2>
    <IconList two items={[
     {icon:'coin',title:G.free,text:G.freeWhy},
-    {icon:'phone',title:'Primero para el teléfono.',text:'Funciona en el navegador web de teléfonos, tabletas y computadoras. Sin descargas y sin registrarse.'},
+    {icon:'phone',title:'Primero para el teléfono.',text:'Funciona en el navegador web de teléfonos, tabletas y computadoras. Sin instalar apps y sin registrarse.'},
     {icon:'noads',title:'Sin anuncios emergentes ni de rastreo, sin chat abierto.',text:<>No hay chat de texto libre con otros jugadores ni publicidad emergente, en video o de rastreo. {SPONSOR_BOARDS_ES}</>},
     {icon:'key',title:'Códigos de guardado, no cuentas.',text:<>{G.privacy} El código no lleva datos personales.</>},
     {icon:'shield',title:'Para adultos.',text:<>La pantalla de inicio del juego tiene una página “For grown-ups” (para adultos) y la <a href="/privacy">política de privacidad</a> completa (en inglés).</>},

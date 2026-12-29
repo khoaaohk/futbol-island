@@ -9048,3 +9048,17 @@ Four local commits, not released and not ready to join: the island's data packs 
 ### The classic ball's patches lie on the ball (Dec 29 2026, not deployed yet)
 
 `lib/graphics/ballAppearance.ts`: the six pentagons were flat plates of 5 triangles; their corners stood at radius .207 on a .19 ball and stuck out of its outline (seen by the owner). Each is now 5 x 4 triangles laid on radius .1915, with outward normals. Cost: +90 triangles per ball (630 -> 720), still one mesh, one material, one draw, no new texture. `tests/x4-ball-one-draw.cjs` holds that no corner stands more than 0.9 % outside the ball and that the ball never pokes through a patch.
+
+## The title screen is six real pictures (Dec 29 2026)
+
+Owner: "make version 1 live". `components/landing/TitleScenes.tsx` + `Title.module.css` replace the drawn island (`TitleArt.tsx`, removed) and its
+endless CSS loops (palms, flag, glints, sun).
+
+- **Load:** one picture in the static HTML (beach: 17 KB short phone, 18 KB tall phone, 36 KB wide screen, AVIF; WebP behind it). The other five
+  (24 to 55 KB each on a phone) are asked for one at a time, only after the page's `load`, each while the one before it is seen, and shown once decoded.
+  Later pictures carry no `src` on the `<img>`: React makes the `<img>` before it stands in its `<picture>`, and Safari then fetched two files.
+- **Memory:** at most three pictures mounted; on Play / Start only the one that is seen stays, before the island is built.
+- **Heat:** opacity and scale only, no frame loop; one timer. It rests in a hidden tab, under an open sheet and after two rounds (about a minute)
+  without a touch. Reduced motion or data saving: the first picture stays and nothing else is fetched.
+- **Counted:** `st:pic_1 / pic_3 / pic_6 / pic_more` = how long the first picture took to arrive (one band a visit; admin, Start page).
+- Checked in Chrome and WebKit on this Mac at 390x844, 375x553, 375x667, 844x390, 820x1180 and 1440x900. No phone has measured it yet.

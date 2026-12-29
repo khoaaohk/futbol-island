@@ -70,6 +70,9 @@ export function buildStart(m:Pick<Merged,'counts'|'countSessions'|'start'|'dims'
   {id:'exits',title:'Left the title screen by a link',steps:[step('st:view','Saw the title screen')],
    side:[step('st:back','Pressed Back (top left, to the tour at /; from Nov 25 2026)'),step('st:guides','Pressed Guides (bottom row, to /learn/lessons; from Nov 25 2026)'),
     step('sg:open','Opened For grown-ups'),step('sp:open','Pressed Privacy (bottom row)')]},
+  // Dec 29 2026 (the title screen with pictures): how soon the first picture had arrived.
+  {id:'speed',title:'How fast the title screen showed its picture',steps:[step('st:view','Saw the title screen')],
+   side:[step('st:pic_1','Picture there in under 1 s (from Dec 29 2026)'),step('st:pic_3','… in 1–3 s'),step('st:pic_6','… in 3–6 s'),step('st:pic_more','… after more than 6 s')]},
  ];
  const report:StartReport={
   hasData:false,min:MIN_SESSIONS,hidden:0,
