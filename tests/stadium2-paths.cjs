@@ -110,7 +110,11 @@ function trees(w,T,E,xMin,xMax){const A=(w.world.assets||[]).filter(a=>/(^|-)tre
   const live=TA.filter(t=>t.gap>.02);if(live.length)console.log('     floats > 2 cm, identical on the live island (switch off): '+live.map(t=>`${t.kind} (${t.x.toFixed(1)},${t.z.toFixed(1)}) ${t.gap.toFixed(3)}`).join('; '));
   const g=TA.map(t=>t.gap).filter(isFinite).sort((a,b)=>a-b);console.log(`     ${TA.length} trees west of x -60 (${n} measured), gap min ${g[0].toFixed(3)} median ${g[g.length>>1].toFixed(3)} max ${g[g.length-1].toFixed(3)}`);
   if(list||bad.length)console.log('     '+bad.slice(0,40).join('\n     '));assert.deepEqual(bad,[]);});
- const TB=trees(off,off.T,E0,-60,1e4),TO=trees(on,T,E,-60,1e4);
+ /* The lawns' own trees and palms (lawnLife.ts, Dec 28 2026) look for free lawn in the island they are planted on, and the stadium brings roads the other
+    island does not have, so a few stand elsewhere: told by their colliders and counted apart. The town's own may not differ, as before. */
+ const own=w=>{let l=[];w.scene.traverse(o=>{if(o.userData?.lawnSolids)l=o.userData.lawnSolids;});assert.ok(l.length>60,'the lawns\' colliders');return t=>l.some(o=>Math.hypot(o.x-t.x,o.z-t.z)<(t.kind==='palm'?1.3/* it leans, its box stands round the trunk */:.3));};
+ const AB=trees(off,off.T,E0,-60,1e4),AO=trees(on,T,E,-60,1e4),lawnB=own(off),lawnO=own(on),TB=AB.filter(t=>!lawnB(t)),TO=AO.filter(t=>!lawnO(t));
+ await ok('the lawns\' own trees and palms are planted in both islands (their feet: tests/stadium2-grounding.cjs, grounding.cjs)',()=>{const n=[AO.length-TO.length,AB.length-TB.length];console.log('     '+n.join(' on / ')+' off');assert.ok(n.every(c=>c>=60),n.join(' / '));});
  await ok('the palms\' sink is the island\'s own (switch off, west of x -60: the same 0.3-0.4 m); no tree that stands in both worlds lost its ground',()=>{
   const pa=TW.filter(t=>t.kind==='palm'&&isFinite(t.gap)).map(t=>-t.gap).sort((a,b)=>a-b);console.log(`     switch off: ${pa.length} palms west of x -60 sunk ${pa[0].toFixed(3)}..${pa[pa.length-1].toFixed(3)} m`);
   const m=new Map(TW.map(t=>[t.kind+'|'+t.x.toFixed(2)+'|'+t.z.toFixed(2),t]));let both=0;const worse=[];for(const t of TA){const o=m.get(t.kind+'|'+t.x.toFixed(2)+'|'+t.z.toFixed(2));if(!o)continue;both++;if(t.gap>o.gap+.01&&t.gap>.02)worse.push(`${t.kind} (${t.x.toFixed(1)},${t.z.toFixed(1)}) ${o.gap.toFixed(3)} -> ${t.gap.toFixed(3)}`);}
