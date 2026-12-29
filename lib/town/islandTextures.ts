@@ -2,9 +2,9 @@ import * as T from 'three';
 import {beacon} from '../loadBeacon';
 import {lagOn} from '../lagSwitches';
 import {comicOn,urlSearch} from '../graphics/comicLook';
-import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
+import {releaseAfterUpload,releaseAgain} from '../graphics/releaseAfterUpload';
 import {resolveIslandBase,loadManifest,islandSideFile,pruneIslandSideFiles,type IslandManifest} from './islandPacks';
-import {TEX_SIG_AS} from './texSigAs';import {dlTexWaitOk} from './dlArea';import {setTexSource} from './texSource';import {snapWanted} from './snapLoad';import {pbSwitchDefault} from '../prebuiltPath';
+import {TEX_SIG_AS} from './texSigAs';import {dlTexWaitOk,packFirst,dlAfterCritical} from './dlArea';import {setTexSource} from './texSource';import {snapWanted} from './snapLoad';import {pbSwitchDefault} from '../prebuiltPath';
 /**
  * tex-load (P1b, Dec 1 2026, `pb_tex`; DEFAULT ON on the pre-built path since Dec 2 2026: on for everyone; owner tested everything-on on an iPhone XS on live; off with `&pb_tex=0`): the island's static pictures DOWNLOADED instead of drawn.
  * The bake (scripts/bake-textures.cjs, on a Mac: the pictures depend on its system fonts) draws the 99 static pictures with the game's
@@ -44,7 +44,20 @@ export const TEX_FORMAT='fi-island-textures';
 export const TEX_WAIT_MS=1200;
 /** Download / transcode order = the order the build asks for them (ripple and the sign plates come first in world.ts, the train last). */
 const ORDER=['ripple','signs','parking','kitshop','arcade','museum','facades','cafe','beach','plaza','park','harbour','matchday','station','rail-comic','wraps'];
-const rank=(n:string)=>{const i=ORDER.findIndex(k=>n.includes(k));return i<0?ORDER.length:i;};
+/** SPEED-1 (Dec 29 2026, `lag_packfirst`): the order of a first visit: what stands round the arrival square first, the far coasts last, and the
+ *  pictures made after the build (vending fronts, job labels, coach tags) at the very end. */
+const ORDER_NEAR=['ripple','facades','signs','plaza','kitshop','arcade','museum','parking','station','park','matchday','cafe','rail-comic','wraps','beach','harbour'];
+const rank=(n:string)=>{const o=packFirst()?ORDER_NEAR:ORDER,i=o.findIndex(k=>n.includes(k));return i<0?o.length:i;};
+/** SPEED-1: a picture that is asked for before its atlas is here is no longer drawn on the phone (and downloaded all the same): the builder gets
+ *  the texture it will be, showing one flat colour, and the atlas moves into that same object when it lands (`fill`). Most of these pictures are
+ *  cut out of their quads by their alpha (lettering, posters, dressing): nothing shows there until then. The solid ones take the average colour of
+ *  their atlas; a sign plate the colour of its board. Without this one late atlas cost a slow line the whole snapshot (about 10 s of a slow
+ *  phone's work: the builders ran after all). */
+const FLAT:Record<string,readonly [number,number,number,number]>={ripple:[0,0,0,255],'comic-facades':[130,128,120,255],parking:[150,152,140,255],sign:[121,132,107,255],'plaza-flags':[235,232,224,255],'station-board':[189,200,190,255],'rail-comic':[191,178,173,255]};
+/** A lost atlas somebody waits for is asked for again after this long, this often. */
+export const LATE_RETRY_MS=8000,LATE_TRIES=6;
+/** A build waits this long for the LIST of the pictures (50 KB); the pictures themselves come when they come. */
+export const LATE_LIST_MS=6000;
 export const TRANSCODER_PATH='/basis/r169/';
 
 let first:boolean|null|undefined;
@@ -75,7 +88,7 @@ let firstDark:boolean|undefined;
 export function texDarkOn():boolean{if(firstDark===undefined){let v=false;try{v=new URLSearchParams(urlSearch()).get('pb_texdark')==='1';}catch{/* */}if(typeof window!=='undefined')firstDark=v;return v;}return firstDark;}
 const isOff=(a:TexAtlas)=>(a.set===2&&!tex2On())||(!!a.dark&&!texDarkOn());
 export function texFetchOn():boolean{return texOn()||(comicOn()&&snapWanted());}
-type Entry={atlas:TexAtlas;state:'wait'|'bytes'|'ready'|'failed'|'off';tex:T.CompressedTexture|null;spent:boolean;why?:string;px?:Uint8Array|null};
+type Entry={atlas:TexAtlas;state:'wait'|'bytes'|'ready'|'failed'|'off';tex:T.CompressedTexture|null;spent:boolean;why?:string;px?:Uint8Array|null;/** stand-ins waiting for this atlas */late?:{t:T.CompressedTexture;min:number}[]};
 let man:TexManifest|null=null,entries:Entry[]=[],phase:'idle'|'loading'|'ready'|'failed'='idle',failWhy='',startP:Promise<void>|null=null;
 let t0=0,readyMs=-1,netBytes=0,doneN=0;
 const fallbacks=new Map<string,string>(),used=new Set<string>(),signCount=new Map<string,number>();
@@ -125,11 +138,29 @@ async function lane(){
     e.tex=await new Promise<T.CompressedTexture>((ok,err)=>L.parse(buf,ok,err));e.tex.name='tex:'+e.atlas.name;
     if(e.tex.image.width!==e.atlas.w||e.tex.image.height!==e.atlas.h)throw new Error('size '+e.tex.image.width+'x'+e.tex.image.height);e.state='ready';}
    catch(err){e.state='failed';e.why='transcode';e.tex=null;try{console.warn('pb_tex: '+e.atlas.name+' failed',err);}catch{/* */}}
-   settle();}
+   fill(e);settle();if(!e.tex)askAgain(e);}
    finally{claimed.delete(e);}}}
  finally{pumping--;}/* synchronous with the last check: a pump() right after sees the lane gone */
 }
 const pending=new Map<Entry,Uint8Array>();
+let lateN=0,lateFilled=0;
+/** The atlas of these stand-ins is here: each becomes its picture. The texture OBJECT stays, so every material, copy of a material and uniform that
+ *  holds it follows without being told, and no program changes. */
+function fill(e:Entry){const l=e.late,a=e.tex;if(!l||!a)return;e.late=undefined;
+ for(const {t,min} of l){t.dispose();t.source=a.source;t.mipmaps=a.mipmaps;t.format=a.format;t.type=a.type;t.internalFormat=a.internalFormat;
+  t.minFilter=((a.mipmaps?.length??0)>1?min:T.LinearFilter) as T.MinificationTextureFilter;arm(t,e);t.needsUpdate=true;}
+ lateFilled+=l.length;if(lateFilled>=lateN)beacon(`tex:late ${lateN} ${Math.round(clock()-t0)}`);}
+/** Stand-ins whose atlas did not come: asked for again (they would stay flat for the whole visit). */
+const tries=new Map<Entry,number>();
+function askAgain(e:Entry){if(!e.late)return;const k=tries.get(e)??0;if(k>=LATE_TRIES){beacon(`tex:lost ${fam('tex:'+e.atlas.name)} ${e.why??''}`.slice(0,40));return;}tries.set(e,k+1);
+ setTimeout(()=>{if(!texFetchOn())return;void islandSideFile(e.atlas.file,e.atlas.bytes,e.atlas.fnv,{}).then(b=>{pending.set(e,b);e.state='bytes';pump();},()=>askAgain(e));},LATE_RETRY_MS*(k+1));}
+/** The CPU copy goes after the upload, and the entry knows (`spent`). */
+function arm(t:T.Texture,e:Entry){releaseAgain(t);const prev=t.onUpdate as unknown as ((x:T.Texture)=>void)|null;
+ t.onUpdate=(function(this:unknown,x:T.Texture){if(prev)prev.call(this,x);if(!x.mipmaps?.length||(x.mipmaps[0] as {data?:ArrayBufferView}).data?.byteLength===0)e.spent=true;}) as unknown as T.Texture['onUpdate'];}
+/** One pixel of flat colour that already says the atlas' size (whoever reads `image.width` gets the same answer as later). */
+function flat(id:string,a:TexAtlas,colour?:string):T.CompressedTexture{const c=new T.Color(),px=new Uint8Array(FLAT[fam(id)]??[0,0,0,0]);
+ if(colour){c.setStyle(colour,T.LinearSRGBColorSpace);px.set([c.r*255,c.g*255,c.b*255,255]);}
+ return new T.CompressedTexture([{data:px,width:1,height:1}] as unknown as ImageData[],a.w,a.h,T.RGBAFormat as unknown as T.CompressedPixelFormat);}
 /** raw-gz atlases: the browser's own gzip (DecompressionStream: iOS 16.4+, Chrome 80+); missing = that atlas fails = drawn as before. */
 async function gunzip(b:Uint8Array):Promise<Uint8Array>{
  const DS=(globalThis as {DecompressionStream?:new(f:string)=>TransformStream<Uint8Array,Uint8Array>}).DecompressionStream;if(!DS)throw new Error('no DecompressionStream');
@@ -138,7 +169,8 @@ async function gunzip(b:Uint8Array):Promise<Uint8Array>{
 function settle(){
  doneN=entries.filter(e=>e.state==='ready'||e.state==='failed'||e.state==='off').length;
  if(man&&doneN===entries.length&&phase==='loading'){const ok=entries.filter(e=>e.state==='ready').length;phase=ok?'ready':'failed';if(!ok)failWhy='atlases';readyMs=clock()-t0;
-  beacon(ok?`tex:ready ${ok} ${Math.round(readyMs)} ${(netBytes/1048576).toFixed(1)}`:'tex:fail atlases');disposeLoader();}
+  beacon(ok?`tex:ready ${ok} ${Math.round(readyMs)} ${(netBytes/1048576).toFixed(1)}`:'tex:fail atlases');}
+ if(man&&doneN===entries.length)disposeLoader();/* SPEED-1: after a late retry too */
 }
 
 /**
@@ -158,9 +190,12 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
   void pruneIslandSideFiles(new Set([ent.file,...tm.atlases.map(a=>a.file)]));
   // 3 downloads at a time, in the manifest's order (the bake lists the atlases by area)
   const order=entries.map((_,i)=>i).filter(i=>entries[i].state==='wait').sort((a,b)=>rank(entries[a].atlas.name)-rank(entries[b].atlas.name));
-  let next=0;const lane=async()=>{for(;;){const k=next++;if(k>=order.length)return;const e=entries[order[k]];
+  // SPEED-1: the packs first (nothing stands without them), then the pictures: they arrive while the phone puts the island together
+  const wanted=()=>{if(packFirst()&&!texFetchOn())throw new Error('device');};/* a phone that ended up building the island itself draws its pictures */
+  if(packFirst()){await dlAfterCritical();wanted();if(renderer)void loader().catch(()=>{});}
+  let next=0;const lane=async()=>{for(;;){const k=next++;if(k>=order.length)return;wanted();const e=entries[order[k]];
    try{const b=await islandSideFile(e.atlas.file,e.atlas.bytes,e.atlas.fnv,{signal:o.signal,onBytes:n=>{netBytes+=n;}});pending.set(e,b);e.state='bytes';void pump();}
-   catch{e.state='failed';e.why='fetch';settle();}}};
+   catch{e.state='failed';e.why='fetch';settle();askAgain(e);}}};
   await Promise.all([lane(),lane(),lane()]);settle();
  })().catch(e=>{phase='failed';failWhy=String((e as Error)?.message??e).slice(0,20);beacon(('tex:fail '+failWhy).slice(0,32));disposeLoader();});
  return startP;
@@ -170,34 +205,33 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
 export function beginTexBuild(){signCount.clear();}
 /** True while the build should keep waiting (pictures in flight, under `TEX_WAIT_MS` since `since`). */
 /** dl-area (`&lag_dlarea=1`, DARK): a build started on the title waits longer (dlArea.ts dlTexWaitOk); off = now - since < TEX_WAIT_MS. */
-export function texWaiting(since:number,now=clock()):boolean{return texOn()&&phase==='loading'&&dlTexWaitOk(since,now,TEX_WAIT_MS)&&(!man||entries.some(e=>e.atlas.set!==2&&(e.state==='wait'||e.state==='bytes')));}
+export function texWaiting(since:number,now=clock()):boolean{if(packFirst())return texOn()&&phase==='loading'&&!man&&now-since<LATE_LIST_MS;return texOn()&&phase==='loading'&&dlTexWaitOk(since,now,TEX_WAIT_MS)&&(!man||entries.some(e=>e.atlas.set!==2&&(e.state==='wait'||e.state==='bytes')));}
 
 const fam=(id:string)=>id.split(':')[1]??'?';
 const missed:string[]=[];
 function miss(id:string,why:string):null{const f=fam(id);if(missed.length<24)missed.push(id+' '+why);if(!fallbacks.has(f)){fallbacks.set(f,why);beacon(('tex:fallback '+f+' '+why).slice(0,32));}return null;}
 /** The baked picture for `id`, or null (draw as today). Never throws. */
-export function bakedTexture(id:string):T.Texture|null{return texOn()?atlasPicture(id):null;}
+export function bakedTexture(id:string,colour?:string):T.Texture|null{return texOn()?atlasPicture(id,colour):null;}
 /** snap-next: snapshot mode's picture source (world.ts setSnapTextureSource): the baked picture whenever the atlases are downloaded
  *  (`pb_tex=1` or `pb_snap=1`), else null (snapshot mode then falls back to image mode for the load). */
-export function atlasTexture(id:string):T.Texture|null{return texFetchOn()?atlasPicture(id):null;}
+export function atlasTexture(id:string,colour?:string):T.Texture|null{return texFetchOn()?atlasPicture(id,colour):null;}
 /** The atlases are still coming (snapshot mode waits for them, bounded, before it decides). */
-export function atlasesLoading():boolean{return phase==='loading';}
+export function atlasesLoading():boolean{return phase==='loading'&&!(packFirst()&&man);}
 /** The picture's size in its atlas ([w, h] px), or null. */
 export function atlasPictureSize(id:string):[number,number]|null{const p=man?.map[id];return p?[p.size[0],p.size[1]]:null;}
-function atlasPicture(id:string):T.Texture|null{
+function atlasPicture(id:string,colour?:string):T.Texture|null{
  try{
   const p=man?.map[id];if(!man)return miss(id,phase==='failed'?'fail':'late');if(!p)return miss(id,'unknown');
-  const e=entries[p.a];if(e&&e.state==='off')return null;if(!e||e.state==='failed')return miss(id,'atlas');if(e.atlas.codec==='raw-gz')return miss(id,'codec');if(!e.tex)return miss(id,'late');if(e.spent)return miss(id,'spent');
-  const f=p.flags,t=e.tex.clone() as T.CompressedTexture;
+  const e=entries[p.a];if(e&&e.state==='off')return null;if(!e||e.state==='failed')return miss(id,'atlas');if(e.atlas.codec==='raw-gz')return miss(id,'codec');const late=!e.tex&&packFirst()&&e.atlas.set!==2;if(!e.tex&&!late)return miss(id,'late');if(e.spent)return miss(id,'spent');
+  const f=p.flags,t=late?flat(id,e.atlas,colour):e.tex!.clone() as T.CompressedTexture;
   t.name='';t.flipY=false;t.generateMipmaps=false;t.premultiplyAlpha=false;
   t.wrapS=f.wrapS as T.Wrapping;t.wrapT=f.wrapT as T.Wrapping;t.magFilter=f.magFilter as T.MagnificationTextureFilter;
-  t.minFilter=((e.tex.mipmaps?.length??0)>1?f.minFilter:T.LinearFilter) as T.MinificationTextureFilter;t.anisotropy=f.anisotropy;t.colorSpace=(f.colorSpace||T.NoColorSpace) as T.ColorSpace;
+  t.minFilter=((e.tex?.mipmaps?.length??0)>1?f.minFilter:T.LinearFilter) as T.MinificationTextureFilter;t.anisotropy=f.anisotropy;t.colorSpace=(f.colorSpace||T.NoColorSpace) as T.ColorSpace;
   const [u0,v0,u1,v1]=p.uv,full=u0===0&&v0===0&&u1===1&&v1===1;
   if(full){t.repeat.set(f.repeat[0],f.repeat[1]);t.offset.set(f.offset[0],f.offset[1]);}else{t.repeat.set(u1-u0,v1-v0);t.offset.set(u0,v0);}
   TEX_SIG_AS.set(t,{tex:'canvas',fmt:f.format,type:f.type,flipY:f.flipY,mips:f.generateMipmaps,pma:f.premultiplyAlpha,min:f.minFilter,rep:f.repeat,off:f.offset,ud:f.keepCanvas?{keepCanvas:true}:{}});
   t.userData.texId=id;Object.defineProperty(t.userData,'texId',{enumerable:false});// not part of the material fingerprint
-  releaseAfterUpload(t);const prev=t.onUpdate as unknown as ((x:T.Texture)=>void)|null;
-  t.onUpdate=(function(this:unknown,x:T.Texture){if(prev)prev.call(this,x);if(!x.mipmaps?.length||(x.mipmaps[0] as {data?:ArrayBufferView}).data?.byteLength===0)e.spent=true;}) as unknown as T.Texture['onUpdate'];
+  if(late){lateN++;(e.late??=[]).push({t,min:f.minFilter});}else arm(t,e);
   used.add(id);return t;
  }catch{return miss(id,'error');}
 }
@@ -211,9 +245,9 @@ function signIndex():Map<string,string[]>{if(signIdx&&signIdxOf===man)return sig
  return signIdx;}
 export function signTexId(text:string):string{const k=text?slug(text):'blank',n=(signCount.get(k)??0)+1;signCount.set(k,n);
  return signIndex().get(k)?.[n-1]??('tex:sign:'+k+(n>1?'~'+n:''));}
-export function bakedSign(text:string,w:number,h:number):T.Texture|null{
+export function bakedSign(text:string,w:number,h:number,colour?:string):T.Texture|null{
  if(!texOn())return null;const id=signTexId(text),p=man?.map[id];
- if(p&&(p.size[0]!==512||p.size[1]!==Math.round(512*h/w)))return miss(id,'size');return bakedTexture(id);
+ if(p&&(p.size[0]!==512||p.size[1]!==Math.round(512*h/w)))return miss(id,'size');return bakedTexture(id,colour);
 }
 /** tex-more: the exact RGBA bytes of a raw-gz picture (bean face, sky, FX mask, shirt digits), handed over ONCE (the loader drops its
  *  copy: the caller's texture owns it), or null = compute / draw as before. Rows as three uploads them for that texture (data

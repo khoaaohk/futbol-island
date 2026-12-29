@@ -31,8 +31,16 @@ let mode:DlMode|undefined;
  *  their own URL each call. */
 export function dlAreaMode():DlMode{if(mode!==undefined)return mode;let s='',at='';try{const l=(globalThis as unknown as {location?:{search?:string;pathname?:string}}).location;s=l?.search??'';at=l?.pathname??'';}catch{/* none */}
  const m=dlAreaModeOf(typeof s==='string'?s:'');if(typeof window!=='undefined'&&typeof at==='string'&&/^\/play(\/|$)/.test(at)){mode=m;if(m!=='off')rtBuffer();}return m;}
+/** SPEED-1 (Dec 29 2026, `lag_packfirst`, ON by default; `&lag_packfirst=0` or `&lag=0` = the order before): what a first visit downloads, in
+ *  which order (docs/performance-guide.md, "The first download in the order the island needs it"): the packs start when the game's code is in,
+ *  the small files before them, several packs at once, the pictures after them (each shows one flat colour until it lands), the shore field last. */
+export function packFirst():boolean{if(first!==undefined)return first;let s='',at='';try{const l=(globalThis as unknown as {location?:{search?:string;pathname?:string}}).location;s=l?.search??'';at=l?.pathname??'';}catch{/* none */}
+ let v=true;try{const q=new URLSearchParams(s);v=q.get('lag')!=='0'&&q.get('lag_packfirst')!=='0';}catch{/* on */}if(/^\/play(\/|$)/.test(at))first=v;return v;}
+let first:boolean|undefined;
 /** the behaviour changes (a, b, c) */
 export const dlOn=()=>dlAreaMode()==='on';
+/** the critical gate below is in use */
+const gated=()=>dlOn()||packFirst();
 /** the ledger lines */
 export const dlLog=()=>dlAreaMode()!=='off';
 export const DL_PACK_LANES=3;
@@ -56,11 +64,12 @@ const clock=()=>{try{return performance.now();}catch{return Date.now();}};
 function open(why:string){if(critical)return;critical=true;if(capTimer)clearTimeout(capTimer);capTimer=null;const w=waiters;waiters=[];if(dlLog())beacon(('dl:critical '+why).slice(0,72));for(const f of w){try{f();}catch{/* caller's */}}}
 /** Resolves when the critical set is in (at once when it is, or with the switch off). */
 export function dlAfterCritical():Promise<void>{
- if(critical||!dlOn())return Promise.resolve();
+ if(critical||!gated())return Promise.resolve();
  return new Promise(r=>{waiters.push(r);if(!capTimer&&typeof setTimeout==='function')capTimer=setTimeout(()=>open('cap'),DL_CRITICAL_CAP_MS);});
 }
 /** Load milestones: 'prefetch' (title pack prefetch done), 'merge' (the build reached chunk-merge), 'phase1' (spawn packs in), 'f0'. */
 export function dlMark(name:'prefetch'|'merge'|'phase1'|'f0'){
+ if(packFirst()&&(name==='prefetch'||name==='phase1'||name==='f0'))open(name);
  if(!dlLog())return;const t=clock();if(!marks.has(name))marks.set(name,t);
  if(name==='prefetch'||name==='phase1'||name==='f0')open(name);
  if(name==='phase1'){const m=marks.get('merge');if(m!==undefined&&t-m>DL_WAIT_REPORT_MS)beacon(`dl:wait packs ${Math.round(t-m)}ms`);}
@@ -108,4 +117,4 @@ function ledgerLine(tag:string,from:number,to:number){
   beacon(dlLedgerText(tag,dlLedger(es,P.timeOrigin,from,to===Infinity?P.timeOrigin+P.now():to)));}catch{/* no Resource Timing */}
 }
 /** Tests only. */
-export function __dlResetForTest(m?:DlMode){mode=m;critical=false;waiters=[];if(capTimer)clearTimeout(capTimer);capTimer=null;marks.clear();tapSeen=0;}
+export function __dlResetForTest(m?:DlMode,pf=false){mode=m;first=pf;critical=false;waiters=[];if(capTimer)clearTimeout(capTimer);capTimer=null;marks.clear();tapSeen=0;}

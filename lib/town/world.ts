@@ -198,8 +198,8 @@ export function drawArcadeNeonHalo(strokes:ReturnType<typeof arcadeNeonStrokes>)
 }
 const townPaint=(shared:T.Material)=>{patchMachineGlowPaint(patchIslandWind(shared));if(comicOn())patchClothWind(shared);};
 /** snap-load: the picture loader (tex-load `bakedTexture(atlasId)`), injected by its owner; null = snapshot mode's standalone drawers only. */
-let snapTexSource:((atlasId:string)=>T.Texture|null)|null=null;// snap-next: set to tex-load's atlasTexture below (tests may inject another)
-export function setSnapTextureSource(f:((atlasId:string)=>T.Texture|null)|null){snapTexSource=f;}
+let snapTexSource:((atlasId:string,colour?:string)=>T.Texture|null)|null=null;// snap-next: set to tex-load's atlasTexture below (tests may inject another)
+export function setSnapTextureSource(f:((atlasId:string,colour?:string)=>T.Texture|null)|null){snapTexSource=f;}
 setSnapTextureSource(atlasTexture);
 export function* buildTownSteps(scene:T.Scene):Generator<unknown,BuiltTown,unknown>{
   const ctx={image:false};const inner=buildTownStepsInner(scene,ctx);let send:unknown;
@@ -298,7 +298,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const line=(a:T.Vector3,b:T.Vector3,r:number,c:string,p=town)=>{if(propTag?.kind==='fence'&&p===town&&Math.abs(a.y-b.y)<.05)railAudit.rails.push([a.x,a.z,b.x,b.z,a.y]);const m=cylinder(r,a.distanceTo(b),c,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,p);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());if(p===town&&r<=.05&&propTag?.kind!=='fence'&&comicOn()){const L=a.distanceTo(b);if(L>2.5&&L<24&&!m.userData.lampFar)m.userData.lampNear=[(a.x+b.x)/2,m.position.y,(a.z+b.z)/2];}/* a wire or a thin rail is less than a pixel wide past 60 m, where it can only flicker: near only (lampPost.ts LAMP_LOD) */return m;};
   const sign=(text:string,w:number,h:number,x:number,y:number,z:number,bg='#244d49',ink='#fff0cf',rotation=0)=>{
     // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the plate's rect of the baked sign atlas, no canvas; null = drawn as before
-    const texture=bakedSign(text,w,h)??(function drawSignPlate(){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*h/w);const ctx=canvas.getContext('2d')!;
+    const texture=bakedSign(text,w,h,bg)??(function drawSignPlate(){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*h/w);const ctx=canvas.getContext('2d')!;
     ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle=ink;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.min(canvas.height*.54,canvas.width/(text.length*.64))}px monospace`;ctx.fillText(text,canvas.width/2,canvas.height/2);
     return new T.CanvasTexture(canvas);})();texture.colorSpace=T.SRGBColorSpace;textures.push(texture);
     // Keep the emissive-map shader present in every mode; mode changes only
@@ -2357,7 +2357,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
         // the baked atlases (tex-load's atlasTexture, injected): checked against the table's settings, swapped in after the check. Rule
         // (snap-next): a family with a standalone drawer (sign plates) keeps drawing unless pb_tex=1; the rest (the 8 dressers, parking,
         // kit shop, museum, ...) take the atlas; a missing / failed / late atlas = null = snap:fallback materials (today's image mode).
-        const baked=(texOn()||info.draw?.k!=='sign')&&info.atlas&&atlasOk(info)?snapTexSource!(info.atlas):null;
+        const baked=(texOn()||info.draw?.k!=='sign')&&info.atlas&&atlasOk(info)?snapTexSource!(info.atlas,info.draw?.bg):null;
         if(baked){const ph=holder(info);pending.set(id,{ph,real:baked});return ph;}
         // a plain sign plate: world.ts sign()'s drawing, standalone (what the bake recorded it painted)
         if(info.draw?.k==='sign'&&info.w&&info.h){const d=info.draw,canvas=document.createElement('canvas');canvas.width=info.w;canvas.height=info.h;const ctx=canvas.getContext('2d')!;

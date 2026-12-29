@@ -41,10 +41,10 @@ export const PACK_TIME_CAP=.6;
 /** Load the game's code (shared with RootSwitch, which renders it) and let the island warm-up finish (components/root/
  *  islandPreload.ts: Play starts it if Start had not already). Resolves when both are done, or after `timeoutMs` (RootSwitch then
  *  shows the island loader until the code arrives, and Town finishes any unbuilt slices itself). */
-export function waitForGame(timeoutMs=20000):Promise<void>{
+export function waitForGame(timeoutMs=PB_WAIT_CAP_MS/* SPEED-1 (Dec 29 2026): was 20 s for an island built on the phone: a slow one needs 30 to 45 s, and Town then did the rest in one go (a 17 to 22 s frozen page on a chip slowed four times) */):Promise<void>{
  // ?prebuilt=1: the warm build waits for the streamed packs; if the fill gave up, Town would take the island unfinished ('taken-early')
  // and the device would build the whole island AGAIN (a real iPhone 13 died that way, Nov 30). Keep the fill up until it is done.
- let pb=false;try{pb=prebuiltWanted();if(pb)timeoutMs=Math.max(timeoutMs,PB_WAIT_CAP_MS);}catch{}/* release-2: the resolver (lib/prebuiltPath.ts) */
+ let pb=false;try{pb=prebuiltWanted();}catch{}/* release-2: the resolver (lib/prebuiltPath.ts) */
  // flip-2 (verify W1): the cap reached while the packs still load = a COUNTED 'wait-cap' failure (not the ignored 'taken-early')
  let capped=false;
  return Promise.race([loadGame().then(()=>islandWarmSettled()),new Promise<void>(r=>setTimeout(()=>{capped=true;r();},timeoutMs))]).then(()=>{if(capped&&pb)prebuiltWaitCap();});

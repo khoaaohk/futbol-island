@@ -21,7 +21,7 @@ import {recordSnapFailure,snapFailedHere,pbSwitchDefault} from '../prebuiltPath'
  * (prebuiltPath.ts recordSnapFailure, reason `snap`; PB_FAIL_LIMIT failures in one build turn snapshot mode off for that build;
  * a snapshot failure never counts against the packs themselves). Success: `snap:ready <ms>`.
  */
-export const SNAP_WAIT_MS=10000;
+export const SNAP_WAIT_MS=20000;/* SPEED-1 (Dec 29 2026): was 10 s. They are asked for before the packs now, and without them a slow phone builds for about 10 s more, on every later visit too once this has failed twice: on a slow line waiting is the cheaper way */
 /** snap-next: after the snap files, the decision waits at most this long for the baked atlases still downloading (all 19 are ready
  *  ~0.4-0.6 s after the tap on the Mac profiles); later = snap:fallback materials (today's image mode for this load). */
 export const SNAP_TEX_WAIT_MS=3000;

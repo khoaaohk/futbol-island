@@ -1,12 +1,12 @@
 import {noBlockFor} from '../graphics/noBlockPrograms';import * as T from 'three';
-import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,notePacksWarm} from './prebuiltSignals';
+import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,lineMbps,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,prebuiltSlowWhy,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {lagOn} from '../lagSwitches';import {updateWatch} from '../buildUpdate';import {machineTris} from './machineTris';
 import {packWeld,packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,CALM_MS,areaPolicy,areaViewer,areaStats,packDistance,KEEP_R,FILL_R,type AreaSlotApi} from './areaResidency';/* stadium-fix1: not from './areaPacks' (keeps it concatenated into areaResidency) */
 import {chunkToGeometry} from './islandPacksThree';
-import {snapWanted,startSnapLoad} from './snapLoad';import {dlOn,dlAfterCritical,dlMark} from './dlArea';
+import {snapWanted,startSnapLoad} from './snapLoad';import {dlAfterCritical,dlMark} from './dlArea';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';import {townBakeCheck,townBakeOn,setTownBake,setShoreFieldFile} from './townBake';import {uploadOverride,releaseUploadOverride} from '../graphics/uploadBudget';
 import {beginStaticShadowBatches,planStaticShadowBatches} from '../graphics/staticShadowBatches';
@@ -130,7 +130,7 @@ function connInfo():ConnInfo|null{try{const c=(navigator as unknown as {connecti
 /** Step 1 (w:begin). */
 export function startPrebuiltManifest(){
  if(!prebuiltOn()||phase!=='idle')return;
- {const early=chooseOn()?connSaysDevice(!!memoryWhyNow()):null;if(early){beacon(('pb:choose device early '+early).slice(0,72));phase='off';why='slow';setPrebuiltPath('device');try{countStability('pb_choose_device');}catch{}holdPrefetch();abortPrefetch();return;}}
+ {const early=chooseOn()?connSaysDevice():null;if(early){beacon(('pb:choose device early '+early).slice(0,72));phase='off';why='slow';setPrebuiltPath('device');try{countStability('pb_choose_device');}catch{}holdPrefetch();abortPrefetch();return;}}
  phase='loading';
  {const sup=islandSupport();beacon('pb:support '+(sup.ok?'ok':sup.reason)+(typeof caches==='undefined'?' nocache':'')+(typeof isSecureContext!=='undefined'&&!isSecureContext?' insecure':''));}
  void (async()=>{
@@ -148,7 +148,7 @@ export function startPrebuiltManifest(){
    // build behind the title (its head start matters: measured Fast 4G, waiting for Play cost the device build 3.6 s). An answer that
    // rests on the title prefetch's measured throughput (Safari: no API) or on no data waits, idle, while that prefetch runs and Play
    // is not tapped (at most CHOOSE_WAIT_MS). No title (a resume): at once.
-   if(chooseOn()){const t0=Date.now(),conn=connInfo();let cached=0;const decide=async()=>{cached=await within(cachedPackBytes(m),3000,0);const all=pbAllActive();return choosePackPath({total:m.bytes,cached,conn,meter:prefetchMeter(),memory:memoryWhyNow(),area:!!m.full,all,cpu:all?cpuFactor():null});};
+   if(chooseOn()){const t0=Date.now(),conn=connInfo();let cached=0;const decide=async()=>{cached=await within(cachedPackBytes(m),3000,0);const all=pbAllActive();return choosePackPath({total:m.bytes,cached,conn,meter:prefetchMeter(),memory:memoryWhyNow(),area:!!m.full,all,cpu:all?cpuFactor():null,line:lineMbps()});};
     let c=await decide();
     while(!c.sure&&(phase as Phase)==='loading'&&!playTapped()&&packPrefetchState()==='requested'&&Date.now()-t0<CHOOSE_WAIT_MS){await new Promise(r=>setTimeout(r,500));c=await decide();}
     if((phase as Phase)!=='loading')return;
@@ -173,7 +173,7 @@ export function startPrebuiltManifest(){
     // dl-area (`&lag_dlarea=1`, DARK): the bake that reads this file runs after frame 0, so its 0.8 MB starts once the spawn packs are in
     // (lib/town/dlArea.ts dlAfterCritical: title prefetch done / phase 1 in / frame 0); the consumer awaits the promise (no fallback)
     if(e&&e.src&&e.src===ts?.sha1){const get=()=>fetchIslandFile(url(e.file),slow);
-     field=()=>{const t0=Date.now();setShoreFieldFile((dlOn()?dlAfterCritical().then(get):get())
+     field=()=>{const t0=Date.now();setShoreFieldFile(dlAfterCritical().then(get)
      .then(b=>gunzipExact(b,e.raw,e.file)).then(b=>{beacon(`shore:file in ${Date.now()-t0}ms`);return new Uint8Array(b);}));};}
     else if(e)beacon('shore:file src');}
    // The planes are only what the field is made from: while the field is on its way they stay where they are (170 KB gzip, 3.4 MB unzipped, of every first
@@ -423,7 +423,7 @@ function slotOf(key:string):Slot|undefined{if(!slotByKey||slotByKey.size!==slots
  *  tries + one PB_MANIFEST_MS cap) and cut by the stream's abort; null on any failure (the stream then falls back). */
 async function refreshManifest():Promise<IslandManifest|null>{const ac=new AbortController(),outer=streamAbort?.signal,stop=()=>ac.abort();
  if(outer?.aborted)return null;outer?.addEventListener('abort',stop,{once:true});const t=setTimeout(stop,PB_MANIFEST_MS);
- try{const io={...MANIFEST_IO,signal:ac.signal};return await loadManifest(await resolveIslandBase('comic',io),io);}catch{return null;}
+ try{const io={...MANIFEST_IO,signal:ac.signal,fresh:true};return await loadManifest(await resolveIslandBase('comic',io),io);}catch{return null;}
  finally{clearTimeout(t);outer?.removeEventListener('abort',stop);}}
 export const prebuiltStreamPromise=()=>streamDone;
 /** The stable-key → chunk mesh map (applyWorldData 'final'). */

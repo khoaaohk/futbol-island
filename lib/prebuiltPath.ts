@@ -22,7 +22,7 @@
  * the path is 'packs', so a device-built page (chosen, fallen back, killed) behaves like the live site.
  * Light module: no three, no React (the title screen imports it). Never throws.
  */
-import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath,registerStableHook,pageId,LOAD_LOCK,writePbLoading,dropPbStash} from './playSession';import {currentDeviceFamily,isIosFamily} from './analytics/deviceFamily';
+import {beacon} from './loadBeacon';import {PB_LOADING_KEY,crashLevel,crashBuildReset,DIED_KEY,registerLighterPath,registerStableHook,pageId,LOAD_LOCK,writePbLoading,dropPbStash} from './playSession';import {currentDeviceFamily,isIosFamily} from './analytics/deviceFamily';
 export {PB_LOADING_KEY};
 export const PB_FAIL_KEY='fi2-pb-fail-v1',PB_FAIL_LIMIT=2;
 /** Fallback reasons that are not this device's fault (never counted): the page left mid-stream, no bake in this deployment; flipfix
@@ -82,7 +82,7 @@ export function resolvePrebuilt(i:PbInputs):PbDecision{
   if(i.ios&&(ie==='1'||(ie!=='0'&&(i.iosOn??PREBUILT_IOS_ON))))return {on:true,why:'ios'};
   if((re==='1'||(re!=='0'&&(i.rescueOn??PREBUILT_RESCUE_ON)))&&(i.crashed||i.rescued))return {on:true,why:i.crashed?'rescue':'rescued'};
   return {on:false,why:'died'};}
- // P6: a first visit on a line too slow for the first-visit bytes (pbAllEarlyRule, measured Fast 4G / Slow 4G) = the device build from
+ // P6: a first visit on a line too slow for the first-visit bytes (Save-Data / 2g at boot, else the measured line: lineKnown) = the device build from
  // the start, exactly the dark device path (no manifest wait, no pre-built-only switches); never where the pre-built island is the
  // SAFER path (iPhone / iPad, deviceMemory <= 4, a crash mark / rescue): those keep the memory rule in choosePackPath.
  if(i.slow&&!i.ios&&!i.lowMem&&!i.crashed&&!i.rescued)return {on:false,why:'slow'};
@@ -121,7 +121,7 @@ const search=():string=>{try{if(typeof window==='undefined'||!window.location)re
 /** Same rule as lib/graphics/comicLook.ts comicOn (kept here so this module does not import three). */
 function classicLook(q:string):boolean{try{const look=new URLSearchParams(q).get('look');return !(look==='comic'||(LOOK_COMIC&&look!=='classic'));}catch{return true;}}
 
-let decided:PbDecision|null=null,lastInputs:PbInputs|null=null,pathByLoader=false,pbDiedBuild=false;
+let decided:PbDecision|null=null,lastInputs:PbInputs|null=null,pathByLoader=false,pbDiedBuild=false,open=false;
 /** flip-2 (verify S3 #2): a death read from a mark whose page still holds its Web Lock is not a death (a `window.open` duplicate while
  *  the opener loads). locks.query() is async and the decision is read at boot, so the death is counted first and given back here (as
  *  lib/playSession.ts CRASH_BOOT does): the mark is restored, the record un-counted, the decision re-made, 'fi2-crash-undo' fired so the
@@ -158,7 +158,7 @@ export function prebuiltDecision():PbDecision{
      packs come from Cache Storage, so the line's speed is moot. rc-22's gate (and rc-lag18's) took the device build on the desktop
      OFFLINE reload after a warm visit ('pb:off slow'): Chrome's Network Information estimate (effectiveType) flips on a busy machine.
      choosePackPath still prices a cold cache at the manifest (a stale flag from an older bake costs only that wait). */
-  if(!lowMem&&!packsWarmSeen()&&!/[?&]pb_choose=(0|speed)(&|$)/.test(q)){const c=n.connection??null;slow=c?.saveData?'savedata':c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType)?'ect-'+c.effectiveType:pbAllEarlyRule({all,warm:false,conn:c,cpu:cpuFactor()});}}catch{slow=null;}
+  if(!lowMem&&!packsWarmSeen()&&!/[?&]pb_choose=(0|speed)(&|$)/.test(q)){const c=n.connection??null;slow=c?.saveData?'savedata':c?.effectiveType&&/2g$/.test(c.effectiveType)?'ect-'+c.effectiveType:null;/* SPEED-1: every other line is measured (lineKnown): Chrome's own guess is not asked any more */open=!slow&&!lowMem;}}catch{slow=null;}
  lastInputs={search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,defaultOn:all,rescueEnv:RESCUE_ENV,crashed,rescued,ios,iosEnv:IOS_ENV,slow,lowMem};
  pbDiedBuild=!!(fail&&fail.b===BUILD&&fail.n>0);decided=resolvePrebuilt(lastInputs);
  if(!decided.on)path='device';
@@ -222,7 +222,7 @@ export function recordPrebuiltFailure(reason:string):PbFailRecord|null{
 /** Clear the "loading pre-built" mark (the game is stable, or the page is left on purpose / hidden). */
 export function clearPrebuiltLoading(l:Store|null=local()){try{l?.removeItem(PB_LOADING_KEY);}catch{}}
 /** Tests only. */
-export function _resetPrebuiltPath(){decided=null;lastInputs=null;pathByLoader=false;pbDiedBuild=false;path='undecided';}
+export function _resetPrebuiltPath(){open=false;decided=null;lastInputs=null;pathByLoader=false;pbDiedBuild=false;path='undecided';}
 
 /** P6 everyone (Dec 2 2026): a quick CPU probe for the packs-or-device choice (islandPacks.ts choosePackPath `all`). Counts how many
  *  iterations of a fixed float loop fit in CPU_PROBE_MS (bounded: never more than ~CPU_PROBE_MS of main thread, once per page) and
@@ -243,25 +243,43 @@ export function cpuFactor():number|null{
  return cpuF;}
 export const _cpuReset=()=>{cpuF=undefined;};
 
-/** P6 (`pb_all`): the island bytes before frame 0 on a first visit (arrival packs 5.6 MiB x PB_ALL_BYTES_X: pictures + snapshot ride
- *  along; islandPacks.ts prices the real manifest later) and the per-CPU-unit saving (islandPacks.ts PB_ALL_GAIN_MS). Kept here so the
- *  title bundle does not import the pack decoder; islandPacks.ts re-exports them. */
-export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8,PB_ALL_BYTES_X=2.05,PB_ALL_FIRST_BYTES=5.6*1048576*2.05;/* rc-lag2 re-measure: 11.47 MiB before frame 0 */
+/** SPEED-1 (Dec 29 2026, docs/performance-guide.md "Packs or the phone's own build: the line is measured"): the ready-made island is taken when
+ *  its first area comes in within the time it saves over building it on this chip. PB_ALL_GAIN_MS = that time per step of chip slowness
+ *  (cpuFactor; 1 = the reference desktop), from first visits through a real slow line. A phone counts as at least PB_PHONE_CPU_MIN steps slow:
+ *  the probe is 8 ms long, and a phone that is quick for 8 ms is slow after ten warm seconds. (islandPacks.ts holds the same numbers.) */
+export const PB_ALL_GAIN_MS=7000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8,PB_PHONE_CPU_MIN=2;
+/** What a first visit downloads before the first picture on top of the arrival packs: the world's data and the snapshot. The pictures (4.8 MB) and
+ *  the shore field come behind the packs and nobody waits for them (lib/town/dlArea.ts packFirst). */
+export const PB_SMALL_BYTES=.72*1048576,PB_ALL_FIRST_BYTES=4.35*1048576+PB_SMALL_BYTES;
+/** The line is trusted from this many bytes on; an answer is given at the latest after LINE_MAX_MS. */
+export const LINE_MIN_BYTES=400*1024,LINE_MAX_MS=15000;
+/** What the line has carried so far (Mbit/s): the bytes of every file of this page that came over the network, by the time at least one of them was
+ *  arriving. The game's own code (3.3 MB, needed whichever way is taken) is the sample. While files are still on their way it reads low (their
+ *  bytes are not counted yet), so it is a floor until all are in. Null: no Resource Timing sizes (old Safari), or the code came from the cache. */
+export function lineMbps(entries?:readonly {transferSize?:number;responseStart:number;responseEnd:number}[]):number|null{
+ try{const L=(entries??performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter(e=>(e.transferSize??0)>0&&e.responseStart>0).sort((a,b)=>a.responseStart-b.responseStart);
+  let bytes=0,ms=0,end=0;for(const e of L){bytes+=e.transferSize!;if(e.responseEnd>end){ms+=e.responseEnd-Math.max(end,e.responseStart);end=e.responseEnd;}}
+  return bytes>=LINE_MIN_BYTES&&ms>0?bytes*8/(ms*1000):null;}catch{return null;}}
+const touch=()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}};
+export const lineWins=(mbps:number,bytes=PB_ALL_FIRST_BYTES):boolean=>bytes*8/(mbps*1000)<=pbAllAfford(cpuFactor());
+/** The way is chosen once, on what the line really carried, before anything of the island is asked for and before its code runs (a phone that builds
+ *  the island itself gets the lighter stadium, and that is fixed when the code runs). Resolves at once when nothing is open: a forced way, Save-Data
+ *  or 2g, a browser that has the packs, an iPhone or a phone with little memory (they always take the packs: the build is what kills them).
+ *  Otherwise as soon as the floor is high enough for the packs, or when all of the code (`allIn`) has arrived. No measure = the packs; no code wave to
+ *  measure (`allIn` null: the game opened without its title) = left to the loader, which asks the same question later (islandPacks.ts choosePackPath). */
+export async function lineKnown(allIn:Promise<unknown>|null):Promise<void>{
+ if(!allIn||!prebuiltDecision().on||!open||path!=='undecided')return;
+ let all=false;const end=()=>{all=true;};void allIn.then(end,end);await null;const t0=performance.now();
+ for(;;){const r=lineMbps(),win=r===null||lineWins(r);
+  if(r!==null&&win||all||performance.now()-t0>LINE_MAX_MS){open=false;const say=`line ${r===null?'?':r.toFixed(1)} cpu ${(cpuFactor()??0).toFixed(1)}`;
+   if(win)beacon('pb:'+say);else if(lastInputs&&path==='undecided'){lastInputs={...lastInputs,slow:say};decided=resolvePrebuilt(lastInputs);if(!decided.on)path='device';}
+   return;}
+  await new Promise(r=>setTimeout(r,150));}
+}
 /** set once this browser has had every arrival pack in its cache (title prefetch done, or a pre-built load ready): the early "device"
  *  answer below is never given then (a warm cache wins on any line: the manifest is asked). Value = when. */
 export const PB_WARM_KEY='fi2-pb-warm-v1';
 /** `later` (lib/town/packsLater.ts, a phone on a slow line): 'b<build>', good for this build only, and it stays of that kind. */
 export const notePacksWarm=(later?:boolean)=>{try{const l=local();l?.setItem(PB_WARM_KEY,later||l.getItem(PB_WARM_KEY)?.[0]==='b'?'b'+BUILD:String(Date.now()));}catch{/* private mode: the manifest decides */}};
 export const packsWarmSeen=()=>{try{const v=local()?.getItem(PB_WARM_KEY);return !!v&&(v[0]!=='b'||v==='b'+BUILD);}catch{return false;}};
-export const pbAllAfford=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
-/** Chrome's answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps, rtt 100, '4g'; Dec 26 2026: in 1 start of 4 it says 1.75 Mbps, rtt 150 instead: taken for a slow line, the
- *  island was built on the device, 200 MB more and a long start). */
-export const noSampleEstimate=(c:{effectiveType?:string;downlink?:number;rtt?:number}|null|undefined)=>!!c&&c.effectiveType==='4g'&&typeof c.downlink==='number'&&(c.rtt===100?c.downlink>=1&&c.downlink<=2.5:c.rtt===150&&c.downlink>=1.7&&c.downlink<=1.8);
-/** P6 (measured Fast 4G, Pixel 4x: choosing the device build only after current.json + the manifest cost ~3-7 s against the dark
- *  device path): a first visit whose connection estimate (trusted: below Chrome's 10 Mbps cap, not the no-sample answer) cannot download
- *  the first-visit bytes within the CPU-scaled saving takes the device build AT ONCE, before any island request. Pure + page reader. */
-export function pbAllEarlyRule(i:{all:boolean;warm:boolean;conn:{effectiveType?:string;downlink?:number;rtt?:number}|null;cpu:number|null}):string|null{
- if(!i.all||i.warm||!i.conn||noSampleEstimate(i.conn))return null;
- const dl=i.conn.downlink;if(typeof dl!=='number'||!(dl>0)||dl>=10)return null;
- const eta=PB_ALL_FIRST_BYTES*8/(dl*1000),a=pbAllAfford(i.cpu);
- return eta>a?`est eta ${(eta/1000).toFixed(1)}s dl ${dl} a${(a/1000).toFixed(1)}`:null;}
+export const pbAllAfford=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(touch()?PB_PHONE_CPU_MIN:PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));

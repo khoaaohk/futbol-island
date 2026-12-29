@@ -7,6 +7,9 @@ const src=f=>fs.readFileSync(path.join(base,f),'utf8');
 function load(f,env={},c=null){if(c&&c[f])return c[f];const m={exports:{}};if(c)c[f]=m.exports;const code=ts.transpileModule(src(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const saved={...process.env};Object.assign(process.env,env);try{new Function('exports','module','require','process',code)(m.exports,m,id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts',env,c):req(id),process);}finally{for(const k of Object.keys(env))if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}return m.exports;}
 let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
+/** lib/town/prebuiltSignals.ts connSaysDevice on a made-up connection (SPEED-1, Dec 29 2026: Save-Data and 2g only; the rest is measured) */
+const connSays=(c,warm=false)=>{const sig=src('lib/town/prebuiltSignals.ts'),a=sig.indexOf('export function connSaysDevice'),z=sig.indexOf('catch{return null;}}',a);assert.ok(a>0&&z>a);
+ const t=sig.slice(a,z+'catch{return null;}}'.length).replace('export ','').replace(':string|null','').replace(/navigator as unknown as \{connection\?:\{[^}]*\}\}/,'navigator');return new Function('navigator','packsWarmSeen',t+';return connSaysDevice();')({connection:c},()=>warm);};
 const P=load('lib/prebuiltPath.ts');
 const R=(o)=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',fail:null,died:false,defaultOn:true,...o});
 
@@ -111,7 +114,7 @@ ok('wiring: every former ?prebuilt=1 check uses the resolver / the path; the out
 });
 ok('first visit (FIRST-VISIT-BYTES-DEC1 finding A): no pack byte before the game JS, a device choice aborts the prefetch mid-request, background prefetch only after interactive on a fast line',()=>{
  const pre=src('components/root/islandPreload.ts'),pi=src('lib/town/prebuiltIsland.ts'),ip=src('lib/town/islandPacks.ts'),gl=src('components/root/gameLoader.ts');
- assert.match(pre,/onGameModuleLoaded\(\(\)=>\{if\(ac\.signal\.aborted\)/);assert.match(pre,/if\(c\.sure&&!c\.packs\)\{bootMark\(\('pb:prefetch-skip '/);
+ assert.match(pre,/\(packFirst\(\)\?onIslandKnown:onGameModuleLoaded\)\(\(\)=>\{if\(ac\.signal\.aborted\)/);/* SPEED-1: once the code has ARRIVED (all its files in) and the way is chosen, not after a slow phone has evaluated it */assert.match(gl,/\{const all=chunksIn\(\);if\(all\)void Promise\.all\(\[math1,all\]\)\.then\(islandKnown,\(\)=>\{\}\);\}/);assert.match(gl,/export function onIslandKnown\(fn:\(\)=>void\)\{if\(loaded\|\|known\)fn\(\);else knownFns\.push\(fn\);\}/);assert.match(pre,/if\(c\.sure&&!c\.packs\)\{bootMark\(\('pb:prefetch-skip '/);
  assert.match(gl,/export function onGameModuleLoaded\(fn:\(\)=>void\)\{if\(loaded\)fn\(\);else loadedFns\.push\(fn\);\}/);assert.doesNotMatch(gl.slice(gl.indexOf('function onGameModuleLoaded'),gl.indexOf('function onGameModuleLoaded')+120),/import\(/);
  assert.match(pi,/holdPrefetch\(\);abortPrefetch\(\);/);assert.match(pi,/whenInteractive\(\(\)=>setTimeout\(/);
  assert.match(ip,/o=\{\.\.\.o,signal:own\.signal,stallMs:o\.stallMs\?\?15000\};/);assert.match(ip,/export function abortPrefetch\(\)\{pfAbort\?\.abort\(\);\}/);
@@ -122,22 +125,20 @@ ok('first visit (FIRST-VISIT-BYTES-DEC1 finding A): no pack byte before the game
  assert.equal(f({downlink:10},M0),true);assert.equal(f({downlink:5},M0),false);assert.equal(f({downlink:50,saveData:true},M0),false);assert.equal(f({downlink:50,effectiveType:'3g'},M0),false);
  assert.equal(f(null,M0),false,'no data = no');assert.equal(f(null,{bytes:1e6,ms:1000}),true,'8 Mbps measured');assert.equal(f(null,{bytes:1e6,ms:2000}),false,'4 Mbps measured');
 });
-ok('a connection that already says device: no island request at all (connSaysDevice, before current.json)',()=>{
- const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
- const f=(c,warm=false)=>new Function('navigator','packsWarmSeen',fnTxt+';return connSaysDevice();')({connection:c},()=>warm);
- assert.equal(f(undefined),null);assert.equal(f({downlink:1.45}),'downlink 1.45');assert.equal(f({downlink:7.7}),null);assert.equal(f({saveData:true,downlink:10}),'savedata');assert.equal(f({effectiveType:'3g',downlink:10}),'ect-3g');
- assert.match(src('lib/town/prebuiltIsland.ts'),/const early=chooseOn\(\)\?connSaysDevice\(!!memoryWhyNow\(\)\):null;if\(early\)\{beacon\(\('pb:choose device early '/);assert.match(src('components/root/islandPreload.ts'),/const early=connSaysDevice\(!!memoryWhyNow\(\)\);if\(early\)\{bootMark\(\('pb:prefetch-skip '/);
+ok('a connection that already says device: no island request at all (connSaysDevice, before current.json): Save-Data and 2g; Chrome\'s other guesses say nothing (SPEED-1)',()=>{
+ assert.equal(connSays(undefined),null);assert.equal(connSays({saveData:true,downlink:10}),'savedata');assert.equal(connSays({effectiveType:'2g',downlink:10}),'ect-2g');assert.equal(connSays({effectiveType:'slow-2g'}),'ect-slow-2g');
+ for(const c of [{downlink:1.45},{downlink:7.7},{effectiveType:'3g',downlink:10},{effectiveType:'3g',downlink:.7,rtt:400},{effectiveType:'4g',downlink:2.65,rtt:100}])assert.equal(connSays(c),null,JSON.stringify(c)+': the line is measured');
+ assert.match(src('lib/town/prebuiltIsland.ts'),/const early=chooseOn\(\)\?connSaysDevice\(\):null;if\(early\)\{beacon\(\('pb:choose device early '/);assert.match(src('components/root/islandPreload.ts'),/const early=connSaysDevice\(\)\?\?\(prebuiltWanted\(\)\?null:prebuiltSlowWhy\(\)\?\?'device'\);if\(early\)\{bootMark\(\('pb:prefetch-skip '/,'… nor when the measured line said device');
 });
 ok('rc-23: a WARM device skips the early speed rules (pb:off slow on a warm offline reload: Chrome said 3g on a busy Mac)',()=>{
  const E={NEXT_PUBLIC_PREBUILT_DEFAULT:'',NEXT_PUBLIC_PREBUILT_RESCUE:'0'},nav=Object.getOwnPropertyDescriptor(globalThis,'navigator');
  const setNav=v=>Object.defineProperty(globalThis,'navigator',{value:v,configurable:true,writable:true});
- try{setNav({connection:{effectiveType:'3g',downlink:10,rtt:400},userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/158.0.0.0',maxTouchPoints:0,deviceMemory:8});
-  let p=page('',{env:E,flipped:true});assert.equal(p.M.prebuiltDecision().why,'slow','cold + 3g: the device build (unchanged)');assert.equal(p.M.prebuiltSlowWhy(),'ect-3g');p.done();
-  const store=new Map([['fi2-pb-warm-v1','1']]);p=page('',{env:E,flipped:true,store});assert.equal(p.M.prebuiltDecision().why,'default','warm + 3g: the packs (from the cache)');p.done();}
+ try{setNav({connection:{effectiveType:'2g',downlink:10,rtt:1500},userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/158.0.0.0',maxTouchPoints:0,deviceMemory:8});
+  let p=page('',{env:E,flipped:true});assert.equal(p.M.prebuiltDecision().why,'slow','cold + 2g: the device build');assert.equal(p.M.prebuiltSlowWhy(),'ect-2g');p.done();
+  const store=new Map([['fi2-pb-warm-v1','1']]);p=page('',{env:E,flipped:true,store});assert.equal(p.M.prebuiltDecision().why,'default','warm + 2g: the packs (from the cache)');p.done();
+  setNav({connection:{effectiveType:'3g',downlink:.7,rtt:400},userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/158.0.0.0',maxTouchPoints:0,deviceMemory:8});p=page('',{env:E,flipped:true});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'default'},'cold + 3g: a guess; measured before anything of the island is asked for (lineKnown)');assert.equal(p.M.prebuiltSlowWhy(),null);assert.equal(p.M.prebuiltPath(),'undecided');p.done();}
  finally{if(nav)Object.defineProperty(globalThis,'navigator',nav);else delete globalThis.navigator;}
- const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
- const f=(c,warm)=>new Function('navigator','packsWarmSeen',fnTxt+';return connSaysDevice();')({connection:c},()=>warm);
- assert.equal(f({effectiveType:'3g',downlink:10},false),'ect-3g');assert.equal(f({effectiveType:'3g',downlink:10},true),null,'warm: ask the manifest');
+ assert.equal(connSays({effectiveType:'2g',downlink:10}),'ect-2g');assert.equal(connSays({effectiveType:'2g',downlink:10},true),null,'warm: ask the manifest');
 });
 ok('RESCUE switch (PREBUILT_RESCUE_ON, shipped true): pre-built only for a device that just failed on the device build',()=>{
  assert.equal(P.PREBUILT_RESCUE_ON,true,'rescue ON since Dec 1 (push 2)');assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_RESCUE_ON=true;$/m);
@@ -194,14 +195,12 @@ ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early s
  assert.equal(W({}),null);assert.equal(W({family:'iphone_61'}),'ios');assert.equal(W({family:'ipad_large'}),'ios');assert.equal(W({family:'android_phone',deviceMemory:4}),'mem4');
  assert.equal(W({family:'android_phone',deviceMemory:8}),null);assert.equal(W({crash:1}),'crash');assert.equal(W({died:true}),'died');
  assert.equal(W({family:'iphone_61',search:'?prebuilt=1&pb_choose=speed'}),null,'&pb_choose=speed = the old speed-only rule');
- const sig=src('lib/town/prebuiltSignals.ts');const body=sig.slice(sig.indexOf('export function connSaysDevice'));const fnTxt=body.slice(0,body.indexOf('return null;}catch{return null;}}')+'return null;}catch{return null;}}'.length).replace('export ','').replace(/:string\|null/,'').replace(/navigator as unknown as \{connection\?:\{effectiveType\?:string;downlink\?:number;saveData\?:boolean\}\}/,'navigator');
- const f=(c,mem,warm=false)=>new Function('navigator','packsWarmSeen',fnTxt+';return connSaysDevice('+mem+');')({connection:c},()=>warm);
- assert.equal(f({effectiveType:'3g',downlink:1},true),null,'memory: 3g asks the manifest');assert.equal(f({downlink:1.45},true),null);assert.equal(f({effectiveType:'2g'},true),'ect-2g');assert.equal(f({saveData:true},true),'savedata');
- assert.equal(f({effectiveType:'3g'},false),'ect-3g','others unchanged');
+ // SPEED-1 (Dec 29 2026): Save-Data and 2g for every phone alike; everything else asks the manifest on the measured line
+ assert.equal(connSays({effectiveType:'3g',downlink:1}),null);assert.equal(connSays({downlink:1.45}),null);assert.equal(connSays({effectiveType:'2g'}),'ect-2g');assert.equal(connSays({saveData:true}),'savedata');
  const pi=src('lib/town/prebuiltIsland.ts'),pre=src('components/root/islandPreload.ts');
- assert.match(pi,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pi,/choosePackPath\(\{total:m\.bytes,cached,conn,meter:prefetchMeter\(\),memory:memoryWhyNow\(\)(?:,area:!!m\.full)?(?:,all,cpu:all\?cpuFactor\(\):null)?\}\)/);
+ assert.match(pi,/connSaysDevice\(\)/);assert.match(pi,/choosePackPath\(\{total:m\.bytes,cached,conn,meter:prefetchMeter\(\),memory:memoryWhyNow\(\),area:!!m\.full,all,cpu:all\?cpuFactor\(\):null,line:lineMbps\(\)\}\)/);
  assert.match(pi,/beacon\(\('pb:choose device '\+\(c\.reason\.startsWith\('very-slow'\)\?'':'slow '\)\+c\.reason\)/);assert.match(pi,/notePackProgress\(progress\)/);
- assert.match(pre,/connSaysDevice\(!!memoryWhyNow\(\)\)/);assert.match(pre,/conn:connNow\(\),memory:memoryWhyNow\(\)(?:,area:!!m\.full)?(?:,all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null)?\}\)/);
+ assert.match(pre,/connSaysDevice\(\)/);assert.match(pre,/conn:connNow\(\),memory:memoryWhyNow\(\),area:!!m\.full,all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null,line:lineMbps\(\)\}\)/);
  // the fill: bytes keep the water moving on the pre-built path only (null = the live fill)
  assert.match(src('components/landing/waterLaunch.ts'),/const pk=pbFill&&prebuiltPath\(\)!=='device'\?packProgress\(\)\?\?0:null;/);
 });
@@ -270,68 +269,50 @@ ok('P6 page: Android / desktop with &pb_all=1 = wanted (default) and the P6 choo
   p=page('?pb_all=1',{store:new Map(),env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'default'},k+' pb_all=1');assert.equal(p.M.pbAllActive(),true);assert.equal(p.M.prebuiltPath(),'undecided');p.done();
   st=new Map([['fi2-pb-loading-v1','B1']]);p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'died'},k+' died: the device build once');p.done();
   p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:true,why:'default'},k+' then pre-built again (1 failure)');p.done();
-  {const nav=globalThis.navigator;nav.connection={effectiveType:'4g',downlink:3.6,rtt:150};
-   let q=page('?pb_all=1&pb_cpu=4',{store:new Map(),env:E});assert.deepEqual(q.M.prebuiltDecision(),{on:false,why:'slow'},k+' Fast 4G first visit: device from the start');assert.equal(q.M.prebuiltPath(),'device');q.done();
+  {const nav=globalThis.navigator;/* SPEED-1 (Dec 29 2026): at boot only Save-Data and 2g say device; every other line is measured on the game's own code first (tests/pack-first.cjs) */
+   for(const c of [{effectiveType:'4g',downlink:3.6,rtt:150},{effectiveType:'3g',downlink:1.35,rtt:550},{effectiveType:'4g',downlink:1.5,rtt:100},{effectiveType:'4g',downlink:2.65,rtt:100}]){nav.connection=c;
+    const q=page('?pb_all=1&pb_cpu=4',{store:new Map(),env:E});assert.deepEqual(q.M.prebuiltDecision(),{on:true,why:'default'},k+' '+JSON.stringify(c)+': a guess, not an answer');assert.equal(q.M.prebuiltPath(),'undecided');q.done();}
+   nav.connection={effectiveType:'2g',downlink:.2,rtt:1800};let q=page('?pb_all=1&pb_cpu=4',{store:new Map(),env:E});assert.deepEqual(q.M.prebuiltDecision(),{on:false,why:'slow'},k+' 2g first visit: device from the start');assert.equal(q.M.prebuiltPath(),'device');q.done();
    q=page('?pb_all=1&pb_cpu=4',{store:new Map([['fi2-pb-warm-v1','1']]),env:E});assert.deepEqual(q.M.prebuiltDecision(),{on:true,why:'default'},k+' warm cache: pre-built (the manifest prices the rest)');q.done();
-   nav.connection={effectiveType:'3g',downlink:1.35,rtt:550};q=page('?pb_all=1',{store:new Map(),env:E});assert.equal(q.M.prebuiltDecision().why,'slow',k+' 3g');q.done();
    nav.connection={saveData:true,downlink:10};q=page('?pb_all=1',{store:new Map(),env:E});assert.equal(q.M.prebuiltDecision().why,'slow',k+' Save-Data');q.done();
-   nav.connection={effectiveType:'4g',downlink:1.5,rtt:100};q=page('?pb_all=1',{store:new Map(),env:E});assert.equal(q.M.prebuiltDecision().why,'default',k+' no-sample answer: pre-built, the prefetch measures');q.done();
-   nav.deviceMemory=4;nav.connection={effectiveType:'3g',downlink:1.35,rtt:550};q=page('?pb_all=1',{store:new Map(),env:E});assert.equal(q.M.prebuiltDecision().why,'default',k+' 4 GB: memory rule, not slow');q.done();
+   nav.deviceMemory=4;nav.connection={effectiveType:'2g',downlink:.2,rtt:1800};q=page('?pb_all=1',{store:new Map(),env:E});assert.equal(q.M.prebuiltDecision().why,'default',k+' 4 GB: memory rule, not slow');q.done();
    delete nav.connection;delete nav.deviceMemory;}
   st.set('fi2-pb-fail-v1',JSON.stringify({b:'B1',n:2,r:'stall'}));p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'failed'},k+' 2 failures: device');p.done();});
 });
-ok('P6 chooser arithmetic (choosePackPath all): arrival bytes / downlink or the title prefetch meter vs PB_ALL_GAIN_MS x CPU factor',()=>{
- const L=load('lib/town/islandPacks.ts'),C=L.choosePackPath,A=5.6*1048576,G=L.PB_ALL_GAIN_MS,eta=mbps=>A*8/(mbps*1000);
+ok('P6 chooser arithmetic (choosePackPath all; SPEED-1 Dec 29 2026): what is still to come + the small files on the MEASURED line vs PB_ALL_GAIN_MS x CPU factor x PB_TURN_X',()=>{
+ const L=load('lib/town/islandPacks.ts'),C=L.choosePackPath,A=4.3*1048576,G=L.PB_ALL_GAIN_MS,X=L.PB_TURN_X,all=(mbps,bytes=A)=>(bytes+L.PB_SMALL_BYTES)*8/(mbps*1000);
  const c=(o)=>C({total:A,cached:0,all:true,area:true,...o});
  assert.equal(L.pbAllAffordMs(1),G);assert.equal(L.pbAllAffordMs(4),4*G);assert.equal(L.pbAllAffordMs(50),L.PB_ALL_CPU_MAX*G,'clamped high');assert.equal(L.pbAllAffordMs(0.3),G,'a faster CPU than the reference = the reference');assert.equal(L.pbAllAffordMs(null),G);assert.equal(L.pbAllAffordMs(NaN),G);
- const X=L.PB_ALL_BYTES_X;assert.ok(X>1.5&&X<2.5,'pictures + snapshot ride with the arrival packs');
- for(const [cpu,dl] of [[1,3.8],[1,9.9],[4,1.4],[4,3.8],[6,1.4],[2,3.8],[2,9.9],[8,9.9]]){const r=c({cpu,conn:{effectiveType:'4g',downlink:dl,rtt:150}});
-  const win=X*eta(dl)<=L.pbAllAffordMs(cpu);assert.equal(r.packs,win,`cpu ${cpu} dl ${dl}`);assert.equal(r.sure,true);assert.match(r.reason,/^eta [\d.]+s dl [\d.]+ cpu [\d.]+ a[\d.]+$/);}
- // measured table (P6-EVERYONE-DEC2.md): Fast 4G (dl ~4.1) at 2x / 4x CPU = device; Slow 4G (3g label) = device; desktop at the 10 cap = measured
- for(const cpu of [2,4])assert.equal(c({cpu,conn:{effectiveType:'4g',downlink:4.15,rtt:150}}).packs,false,'Fast 4G '+cpu+'x: device');
- assert.equal(c({cpu:4,conn:{effectiveType:'3g',downlink:1.35,rtt:550}}).packs,false,'Slow 4G: device');
- // Chrome's no-sample answer (headless: 1.5 Mbps, rtt 100, 4g) says nothing: the measured prefetch decides
- assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.5,rtt:100}),true);assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.75,rtt:100}),true,'Chrome noise (seen 1.75)');assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink:1.5,rtt:150}),false);assert.equal(L.noSampleEstimate({effectiveType:'3g',downlink:1.5,rtt:100}),false);
- // Dec 26 2026: 1 start of 4 says 1.75 Mbps, rtt 150: the same answer, the noise in the other number. Its neighbours are real answers.
- for(const [downlink,rtt,want] of [[1.75,150,true],[1.7,150,true],[1.8,150,true],[1.65,150,false],[1.85,150,false],[1.75,200,false],[1.75,50,false],[4.15,150,false]])assert.equal(L.noSampleEstimate({effectiveType:'4g',downlink,rtt}),want,downlink+' / '+rtt);
- assert.equal(L.noSampleEstimate({effectiveType:'3g',downlink:1.75,rtt:150}),false);{const n2={effectiveType:'4g',downlink:1.75,rtt:150},r=c({cpu:1,conn:n2});assert.deepEqual([r.packs,r.sure],[true,false]);assert.match(r.reason,/^nosample/);
-  assert.equal(c({cpu:1,conn:n2,meter:{bytes:1048576,ms:2000}}).packs,false,'a line that is slow is measured slow: device');}
- {const ns={effectiveType:'4g',downlink:1.45,rtt:100};const r=c({cpu:1,conn:ns});assert.deepEqual([r.packs,r.sure],[true,false]);assert.match(r.reason,/^nosample/);
-  assert.equal(c({cpu:1,conn:ns,meter:{bytes:4*1048576,ms:100}}).packs,true,'fast measured: packs');assert.equal(c({cpu:1,conn:ns,meter:{bytes:1048576,ms:2000}}).packs,false,'slow measured: device');}
- // the title prefetch's throughput when the API says nothing (Safari / Firefox: no conn; Chrome at its 10 Mbps cap)
- for(const conn of [null,{effectiveType:'4g',downlink:10}]){const fast=c({cpu:2,conn,meter:{bytes:2*1048576,ms:400}});assert.equal(fast.packs,true);assert.equal(fast.sure,false);assert.match(fast.reason,/measured 41\.9/);
-  const slow=c({cpu:2,conn,meter:{bytes:1048576,ms:4000}});assert.equal(slow.packs,L.PB_ALL_BYTES_X*eta(2.097152)<=2*G*L.PB_ALL_METER_X);
-  assert.equal(c({cpu:1,conn,cached:0.18*A,meter:{bytes:22.9e6/8,ms:1000}}).packs,true,'routing run: desktop localhost measured 22.9 Mbps, eta 3.2 s = packs (3.4 s vs 7.5 s measured)');assert.match(slow.reason,/measured 2\.1/);
-  assert.equal(c({cpu:2,conn,meter:{bytes:1000,ms:1}}).reason.startsWith('nodata'),true,'a tiny sample says nothing');}
- assert.deepEqual(c({conn:{saveData:true,downlink:10}}),{packs:false,reason:'savedata',sure:true});
- for(const t of ['2g','slow-2g'])assert.equal(c({conn:{effectiveType:t}}).packs,false);
- assert.deepEqual(c({conn:{effectiveType:'3g'}}),{packs:false,reason:'ect-3g',sure:true},'3g with nothing measured: device');
- assert.equal(c({cpu:1,conn:{effectiveType:'3g'},meter:{bytes:4*1048576,ms:500}}).packs,true,'3g label but a fast measured prefetch: packs');
- assert.equal(c({cached:0.81*A,conn:{effectiveType:'4g',downlink:0.5}}).packs,true,'mostly cached (warm): packs whatever the line');
- assert.equal(c({cached:0.5*A,cpu:1,conn:{downlink:9}}).packs,L.PB_ALL_BYTES_X*0.5*A*8/9000<=G,'Play after a while on the title: only the REMAINING bytes are priced');
- assert.equal(c({memory:'mem4',conn:{effectiveType:'4g',downlink:1.4}}).packs,true,'memory rule (deviceMemory <= 4, iPhone) wins: packs');
+ for(const [cpu,line] of [[1,1],[1,2.5],[1,3.2],[1,9.9],[2,1.2],[2,1.8],[4,.6],[4,.9],[4,3],[6,.5],[8,.2],[8,3]]){const r=c({cpu,line});
+  assert.equal(r.packs,all(line)<=X*L.pbAllAffordMs(cpu),`cpu ${cpu} line ${line}`);assert.equal(r.sure,true);assert.match(r.reason,/^eta [\d.]+s line [\d.]+ cpu [\d.]+ a[\d.]+$/);}
+ // Chrome's own answer decides nothing: one line, one chip = one answer under every label it has been seen to give
+ for(const conn of [null,{effectiveType:'4g',downlink:1.45,rtt:150},{effectiveType:'3g',downlink:.7,rtt:400},{effectiveType:'4g',downlink:2.65,rtt:100},{effectiveType:'4g',downlink:10,rtt:50}])
+  for(const [cpu,line] of [[1,1],[1,20],[4,3],[4,.5]])assert.deepEqual(c({cpu,line,conn}),c({cpu,line}),JSON.stringify(conn)+` ${cpu}x ${line}`);
+ // no page line (old Safari): the packs' own meter; nothing at all = the packs
+ assert.deepEqual(c({cpu:1,meter:{bytes:1048576,ms:4000}}),c({cpu:1,line:2.097152}));assert.equal(c({cpu:4,line:30,meter:{bytes:1048576,ms:40000}}).packs,true,'the page line counts, not the meter of a few packs beside the pictures');
+ for(const o of [{},{line:null},{meter:{bytes:1000,ms:1}},{conn:{effectiveType:'3g',downlink:.4}}]){const r=c({cpu:2,...o});assert.equal(r.packs,true);assert.match(r.reason,/^nodata/);assert.equal(r.sure,true);}
+ assert.deepEqual(c({line:30,conn:{saveData:true,downlink:10}}),{packs:false,reason:'savedata',sure:true});
+ for(const t of ['2g','slow-2g'])assert.deepEqual(c({line:30,conn:{effectiveType:t}}),{packs:false,reason:'ect-'+t,sure:true});
+ assert.equal(c({cached:0.81*A,line:.3}).packs,true,'mostly cached (warm): packs whatever the line');
+ assert.equal(c({cached:0.5*A,cpu:1,line:1.8}).packs,all(1.8,.5*A)<=X*G,'Play after a while on the title: only the REMAINING bytes are priced');assert.equal(c({cached:0.5*A,cpu:1,line:1.8}).packs,true);assert.equal(c({cpu:1,line:1.8}).packs,false);
+ // memory rule (deviceMemory <= 4, iPhone): packs up to PB_MEMORY_MAX_MS on the page's line; the packs' own meter reads a fifth of it beside the pictures
+ assert.equal(c({memory:'mem4',conn:{effectiveType:'4g',downlink:1.4}}).packs,true);assert.equal(c({memory:'ios',line:3,meter:{bytes:1048576,ms:14000}}).packs,true,'3 Mbit/s read as 0.6 by the meter: packs');
+ assert.equal(c({memory:'ios',meter:{bytes:1048576,ms:14000}}).packs,false,'really 0.6: too long');assert.equal(c({memory:'ios',line:.6}).packs,false);
  // off: exactly the area rule as before
- assert.equal(C({total:A,cached:0,area:true,conn:{downlink:3.6}}).packs,eta(3.6)<=L.PB_AREA_AFFORD_MS);assert.equal(C({total:A,cached:0,area:true,conn:{downlink:3.6},cpu:9}).reason.includes('cpu'),false);
+ assert.equal(C({total:A,cached:0,area:true,conn:{downlink:3.6}}).packs,A*8/3600<=L.PB_AREA_AFFORD_MS);assert.equal(C({total:A,cached:0,area:true,conn:{downlink:3.6},cpu:9}).reason.includes('cpu'),false);
  // the probe: a fixed loop counted against a clock; the factor = reference / counted; &pb_cpu pins it
  const S=load('lib/town/prebuiltSignals.ts');let t=0;const it=S.cpuProbeIters(8,()=>(t+=0.5));assert.ok(it>0&&it<1e9);
  assert.equal(S.CPU_PROBE_MS,8);assert.ok(S.CPU_PROBE_REF_ITERS>0);
  const g=globalThis.location;globalThis.location={search:'?pb_cpu=3.5'};try{S._cpuReset();assert.equal(S.cpuFactor(),3.5);}finally{if(g===undefined)delete globalThis.location;else globalThis.location=g;S._cpuReset();}
  const f=S.cpuFactor();assert.ok(f===null||(f>0&&isFinite(f)),'a real probe in Node: '+f);
- // the early rule (prebuiltSignals.ts, title bundle): same constants; a first visit whose trusted estimate cannot afford the first-visit bytes = device at once
- for(const k of ['PB_ALL_GAIN_MS','PB_ALL_CPU_MIN','PB_ALL_CPU_MAX','PB_ALL_BYTES_X'])assert.equal(S[k],L[k],k+' equal in both modules');
- const E=o=>S.pbAllEarlyRule({all:true,warm:false,cpu:4,...o});
- assert.match(E({conn:{effectiveType:'4g',downlink:3.65,rtt:150}})||'',/^est eta 2\d\.\ds dl 3\.65 a10\.4$/,'Fast 4G 4x: device early');
- assert.equal(E({conn:{effectiveType:'4g',downlink:3.65,rtt:150},warm:true}),null,'a warm cache: ask the manifest');
- assert.equal(E({conn:{effectiveType:'4g',downlink:1.5,rtt:100}}),null,'no-sample answer: measure');assert.equal(E({conn:{effectiveType:'4g',downlink:10,rtt:50}}),null,'at the cap: measure');
- assert.equal(E({conn:{effectiveType:'4g',downlink:1.75,rtt:150}}),null,'the no-sample answer with the noise in the other number (Dec 26 2026): measure');assert.match(E({conn:{effectiveType:'4g',downlink:1.5,rtt:150}})||'',/^est eta /,'1.5 / 150 is a real answer: device early');
- for(const ect of ['4g','3g'])for(let d=10;d<=60;d++)for(const rtt of [0,50,100,150,200]){const x={effectiveType:ect,downlink:d/20,rtt};assert.equal(S.noSampleEstimate(x),L.noSampleEstimate(x),'the same rule in both modules: '+JSON.stringify(x));}
- assert.equal(E({conn:null}),null,'Safari / Firefox: measure');assert.equal(E({all:false,conn:{effectiveType:'4g',downlink:3.65,rtt:150}}),null,'pb_all off: unchanged');
- assert.equal(E({cpu:8,conn:{effectiveType:'4g',downlink:9,rtt:50}}),null,'a slow CPU on a 9 Mbps line: packs possible');
- assert.match(src('lib/town/prebuiltSignals.ts'),/if\(memory\)return null;[^\n]*\n \{let e=null;try\{e=pbAllEarly\(c\);\}catch\{e=null;\}if\(e\)return e;\}/,'after Save-Data / 2g / 3g and the memory rule');
+ // the title's rule (lib/prebuiltPath.ts lineKnown) and the loader's hold the same numbers, and the loader never turns round a choice of the title on the same line
+ for(const k of ['PB_ALL_GAIN_MS','PB_ALL_CPU_MIN','PB_ALL_CPU_MAX','PB_SMALL_BYTES'])assert.equal(S[k],L[k],k+' equal in both modules');
+ assert.ok(P.PB_PHONE_CPU_MIN<=X*L.PB_ALL_CPU_MIN,'a phone counted slower than its probe: still inside the loader\'s margin');assert.ok(A<=P.PB_ALL_FIRST_BYTES-P.PB_SMALL_BYTES&&P.PB_ALL_FIRST_BYTES<=1.1*(A+P.PB_SMALL_BYTES),'the title prices the arrival packs of the bake');
+ for(const x of ['noSampleEstimate','pbAllEarlyRule','PB_ALL_BYTES_X'])for(const f2 of ['lib/prebuiltPath.ts','lib/town/islandPacks.ts','lib/town/prebuiltSignals.ts'])assert.ok(!src(f2).includes(x),x+' is gone from '+f2);
  assert.match(src('lib/town/prebuiltIsland.ts'),/notePacksWarm\(\)/);assert.match(src('components/root/islandPreload.ts'),/notePacksWarm\(\)/);
- // wiring: both choosers pass all + cpu only under pb_all; the area budget for a small-memory desktop
- assert.match(src('lib/town/prebuiltIsland.ts'),/const all=pbAllActive\(\);return choosePackPath\(\{[^}]*,all,cpu:all\?cpuFactor\(\):null\}\)/);
- assert.match(src('components/root/islandPreload.ts'),/all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null\}\)/);
+ // wiring: both choosers pass all + cpu only under pb_all, and the page's line; the area budget for a small-memory desktop
+ assert.match(src('lib/town/prebuiltIsland.ts'),/const all=pbAllActive\(\);return choosePackPath\(\{[^}]*,all,cpu:all\?cpuFactor\(\):null,line:lineMbps\(\)\}\)/);
+ assert.match(src('components/root/islandPreload.ts'),/all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null,line:lineMbps\(\)\}\)/);
  assert.match(src('lib/town/areaResidency.ts'),/dm>0&&dm<=4/);
 });
 ok('W1 (flip-2): the 120 s wait cap is a COUNTED failure (wait-cap), not the ignored taken-early',()=>{
