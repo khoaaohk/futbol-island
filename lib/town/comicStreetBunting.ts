@@ -32,6 +32,14 @@ const SHAPES:Record<BuntingShape,{w:number;h:number;pts:readonly (readonly [numb
  square:{w:.46,h:.82,pts:[[-1,0],[1,0],[1,1],[-1,1]]},swallow:{w:.44,h:1.1,pts:[[0,.66],[-1,1],[-1,0],[1,0],[1,1]]}};
 /** The cord's point at u (0..1) in the line's own space (origin = anchor a). */
 export const buntingPoint=(l:BuntingLine,u:number):P3=>[(l.b[0]-l.a[0])*u,(l.b[1]-l.a[1])*u-Math.sin(u*PI)*l.sag,(l.b[2]-l.a[2])*u];
+/**
+ * No-landing strips along a line (world.ts userData.noLanding: [dx, dz, w, d, floor, top] from anchor a). A cord is not a floor: a jetpack or
+ * parachute that came down on one fell through it to the street (tests/roof-landing.cjs with LOOK=comic, at -16.75, -15.9 over the Bakery Row
+ * lane); the landing is now moved beside it. A slanting line gets short boxes, so none is wide enough to be a floor itself. Floor =
+ * top = the street: a strip is no wall for someone who jumps from roof to roof. The last metre at a wall needs none (nobody lands that near).
+ */
+export function buntingStrips(l:BuntingLine):number[][]{const dx=l.b[0]-l.a[0],dz=l.b[2]-l.a[2],e=1/(Math.hypot(dx,dz)||1),k=1-2*e;if(k<=0)return [];const n=Math.max(1,Math.ceil(Math.min(Math.abs(dx),Math.abs(dz))*k/.5));
+ return Array.from({length:n},(_,i)=>{const u=e+k*(i+.5)/n;return [dx*u,dz*u,Math.abs(dx)*k/n+.06,Math.abs(dz)*k/n+.06,-l.a[1],-l.a[1]];});}
 /** Where the flags hang (u along the cord), irregular: seeded spacing, a missing flag now and then. */
 export function buntingSlots(l:BuntingLine):{u:number;shape:BuntingShape;scale:number;paint:string}[]{
  const len=Math.hypot(l.b[0]-l.a[0],l.b[1]-l.a[1],l.b[2]-l.a[2]),out:{u:number;shape:BuntingShape;scale:number;paint:string}[]=[];let s=l.gap*(.5+rnd(l.seed,1)*.4),i=0,last='';
@@ -118,7 +126,7 @@ export type StreetBuntingTools={put:(g:T.BufferGeometry,c:string,x:number,y:numb
 export type StreetBuntingStats={lines:number;flags:number;triangles:number};
 /** Hang every street's lines (world.ts, comic look only). */
 export function* dressStreetBunting__steps(t:StreetBuntingTools):Generator<unknown,StreetBuntingStats,unknown>{const s={lines:0,flags:0,triangles:0};if(paceDue())yield;
- for(const lines of Object.values(STREET_BUNTING))for(const l of lines){if(paceDue())yield;const k=buntingKit(l),m=t.put(k.geometry,'#ffffff',l.a[0],l.a[1],l.a[2]);m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;m.name='comic-street-bunting';
+ for(const lines of Object.values(STREET_BUNTING))for(const l of lines){if(paceDue())yield;const k=buntingKit(l),m=t.put(k.geometry,'#ffffff',l.a[0],l.a[1],l.a[2]);m.userData.vertexTint=k.tint;if(k.cloth)m.userData.cloth=k.cloth;m.userData.skipRoofObstacle=true;m.userData.noLanding=buntingStrips(l);m.name='comic-street-bunting';
   s.lines++;s.flags+=k.flags;s.triangles+=k.triangles;}if(paceDue())yield;
  return s;}
 /** title-smooth: the same build in one call (other callers, tests); the warm uses dressStreetBunting__steps. */
