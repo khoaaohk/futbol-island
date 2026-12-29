@@ -2330,7 +2330,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const roof=buildings.find(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2&&roofBounds.min.y>=b.height-.3&&roofBounds.max.y>b.height+.4);
     if(roof)roofObstacles.push({x,z,w,d,floor:roof.height,top:roofBounds.max.y,noLanding:x>=191&&x<=209&&z>=127&&z<=166});
   }}if(paceDue())yield;
-  const canopies=bakedData?[] as ReturnType<typeof canopyCollector.finish>:canopyCollector.finish();if(!bakedData)canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
+  let canopies:ReturnType<typeof canopyCollector.finish>=[];if(!bakedData)for(const g=canopyCollector.steps();;){const r=g.next();if(r.done){canopies=r.value;break;}if(paceDue())yield;}if(!bakedData)canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
   yield;
   return {ar,ferry,updateFerry,destinations,gardenPlantMaterials,coralCay,cafe,westPark,plazaFlags,stadium,stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth,signalHeads,squareArrival,arcadeDoor,windowSources,windowPaint,lampLens,lampSites,signStates,roofObstacles,bakedData,canopies};};
   type RegionOut=ReturnType<typeof staticRegion> extends Generator<unknown,infer R,unknown>?R:never;

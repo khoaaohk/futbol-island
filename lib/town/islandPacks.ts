@@ -689,7 +689,7 @@ export const PB_AREA_AFFORD_MS=15000;
  *  SPEED-1 (Dec 29 2026): measured again through real slow lines (docs/performance-guide.md "Packs or the phone's own build: the line is
  *  measured"); the page chooses before this module is here (lib/prebuiltPath.ts lineKnown), this is the same rule on the manifest's own bytes, for the
  *  loader. The same constants in both (this module stays import-free; tests/prebuilt-path.cjs pins them equal). */
-export const PB_ALL_GAIN_MS=7000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
+export const PB_ALL_GAIN_MS=10000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
 /** The small files a first visit needs besides the packs before its first picture (the world's data, the snapshot). */
 export const PB_SMALL_BYTES=.72*1048576;
 /** The way was chosen on the title from the same line: the loader turns it round only when the rest would take this much longer than it may. */

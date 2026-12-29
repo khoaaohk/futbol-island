@@ -307,7 +307,7 @@ ok('P6 chooser arithmetic (choosePackPath all; SPEED-1 Dec 29 2026): what is sti
  const f=S.cpuFactor();assert.ok(f===null||(f>0&&isFinite(f)),'a real probe in Node: '+f);
  // the title's rule (lib/prebuiltPath.ts lineKnown) and the loader's hold the same numbers, and the loader never turns round a choice of the title on the same line
  for(const k of ['PB_ALL_GAIN_MS','PB_ALL_CPU_MIN','PB_ALL_CPU_MAX','PB_SMALL_BYTES'])assert.equal(S[k],L[k],k+' equal in both modules');
- assert.ok(P.PB_PHONE_CPU_MIN<=X*L.PB_ALL_CPU_MIN,'a phone counted slower than its probe: still inside the loader\'s margin');assert.ok(A<=P.PB_ALL_FIRST_BYTES-P.PB_SMALL_BYTES&&P.PB_ALL_FIRST_BYTES<=1.1*(A+P.PB_SMALL_BYTES),'the title prices the arrival packs of the bake');
+ assert.ok(A<=P.PB_ALL_FIRST_BYTES-P.PB_SMALL_BYTES&&P.PB_ALL_FIRST_BYTES<=1.1*(A+P.PB_SMALL_BYTES),'the title prices the arrival packs of the bake');
  for(const x of ['noSampleEstimate','pbAllEarlyRule','PB_ALL_BYTES_X'])for(const f2 of ['lib/prebuiltPath.ts','lib/town/islandPacks.ts','lib/town/prebuiltSignals.ts'])assert.ok(!src(f2).includes(x),x+' is gone from '+f2);
  assert.match(src('lib/town/prebuiltIsland.ts'),/notePacksWarm\(\)/);assert.match(src('components/root/islandPreload.ts'),/notePacksWarm\(\)/);
  // wiring: both choosers pass all + cpu only under pb_all, and the page's line; the area budget for a small-memory desktop

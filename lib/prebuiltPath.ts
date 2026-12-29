@@ -245,9 +245,10 @@ export const _cpuReset=()=>{cpuF=undefined;};
 
 /** SPEED-1 (Dec 29 2026, docs/performance-guide.md "Packs or the phone's own build: the line is measured"): the ready-made island is taken when
  *  its first area comes in within the time it saves over building it on this chip. PB_ALL_GAIN_MS = that time per step of chip slowness
- *  (cpuFactor; 1 = the reference desktop), from first visits through a real slow line. A phone counts as at least PB_PHONE_CPU_MIN steps slow:
- *  the probe is 8 ms long, and a phone that is quick for 8 ms is slow after ten warm seconds. (islandPacks.ts holds the same numbers.) */
-export const PB_ALL_GAIN_MS=7000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8,PB_PHONE_CPU_MIN=2;
+ *  (cpuFactor; 1 = the reference desktop), from first visits through a real slow line: 8.5 s a step by the clock (7.7 s on a chip read as 1, 12 s at 1.3,
+ *  21 s at 2.5) and 1.5 s for what the clock does not show: the build freezes the page for 1.3 to 5 s in one piece and needs twice the memory.
+ *  (islandPacks.ts holds the same numbers.) */
+export const PB_ALL_GAIN_MS=10000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
 /** What a first visit downloads before the first picture on top of the arrival packs: the world's data and the snapshot. The pictures (4.8 MB) and
  *  the shore field come behind the packs and nobody waits for them (lib/town/dlArea.ts packFirst). */
 export const PB_SMALL_BYTES=.72*1048576,PB_ALL_FIRST_BYTES=4.35*1048576+PB_SMALL_BYTES;
@@ -262,7 +263,6 @@ export function lineMbps(entries?:readonly {transferSize?:number;responseStart:n
   const L=(entries??performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter(e=>(e.transferSize??0)>0&&e.responseStart>0).sort((a,b)=>a.responseStart-b.responseStart);
   let bytes=0,ms=0,end=0;for(const e of L){bytes+=e.transferSize!;if(e.responseEnd>end){ms+=e.responseEnd-Math.max(end,e.responseStart);end=e.responseEnd;}}
   return bytes>=LINE_MIN_BYTES&&ms>0?bytes*8/(ms*1000):null;}catch{return null;}}
-const touch=()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}};
 export const lineWins=(mbps:number,bytes=PB_ALL_FIRST_BYTES):boolean=>bytes*8/(mbps*1000)<=pbAllAfford(cpuFactor());
 /** The way is chosen once, on what the line really carried, before anything of the island is asked for and before its code runs (a phone that builds
  *  the island itself gets the lighter stadium, and that is fixed when the code runs). Resolves at once when nothing is open: a forced way, Save-Data
@@ -284,4 +284,4 @@ export const PB_WARM_KEY='fi2-pb-warm-v1';
 /** `later` (lib/town/packsLater.ts, a phone on a slow line): 'b<build>', good for this build only, and it stays of that kind. */
 export const notePacksWarm=(later?:boolean)=>{try{const l=local();l?.setItem(PB_WARM_KEY,later||l.getItem(PB_WARM_KEY)?.[0]==='b'?'b'+BUILD:String(Date.now()));}catch{/* private mode: the manifest decides */}};
 export const packsWarmSeen=()=>{try{const v=local()?.getItem(PB_WARM_KEY);return !!v&&(v[0]!=='b'||v==='b'+BUILD);}catch{return false;}};
-export const pbAllAfford=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(touch()?PB_PHONE_CPU_MIN:PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
+export const pbAllAfford=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));

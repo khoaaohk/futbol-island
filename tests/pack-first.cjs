@@ -43,10 +43,13 @@ const GUESS={effectiveType:'3g',downlink:.7,rtt:400},WIFI={effectiveType:'4g',do
   for(const [cpu,mbps,touch] of [[1,20,true],[1,5,true],[1,3.5,true],[1,2,true],[2,3.5,true],[2,2,true],[4,5,true],[4,3,true],[4,1.7,true],[4,1.2,true],[8,1,true],[1,20,false],[1,7,false],[1,5,false],[1,2,false]])for(const conn of [null,GUESS,WIFI]){
    const p=page('?pb_cpu='+cpu,{conn,touch,files:code(mbps)});try{
     assert.equal(p.M.prebuiltWanted(),true,'open until the line is known');await p.M.lineKnown(Promise.resolve());
-    const want=first/mbps<=p.M.PB_ALL_GAIN_MS*Math.min(8,Math.max(touch?p.M.PB_PHONE_CPU_MIN:1,cpu)),k=`${cpu}x ${mbps} Mbit/s ${touch?'phone':'desktop'} ${JSON.stringify(conn)}`;
+    const want=first/mbps<=p.M.PB_ALL_GAIN_MS*Math.min(8,Math.max(1,cpu)),k=`${cpu}x ${mbps} Mbit/s ${touch?'phone':'desktop'} ${JSON.stringify(conn)}`;
     assert.equal(p.M.prebuiltWanted(),want,k);assert.equal(p.M.prebuiltPath(),want?'undecided':'device',k);assert.equal(p.M.lineWins(mbps),want);
     if(want)assert.deepEqual(p.said,[`pb:line ${mbps.toFixed(1)} cpu ${cpu.toFixed(1)}`]);else{assert.equal(p.M.prebuiltDecision().why,'slow');assert.equal(p.M.prebuiltSlowWhy(),`line ${mbps.toFixed(1)} cpu ${cpu.toFixed(1)}`,'the reason behind pb:off slow');}
-   }finally{p.done();}}});
+   }finally{p.done();}}
+  // what won in the first visits of Dec 29 2026 (chip as the title read it, Mbit/s): the clock, and the build's freeze and memory where the clock is near even
+  for(const [cpu,mbps,packs] of [[.6,3,false],[.6,5,true],[.6,10,true],[1.3,1.5,false],[1.3,5,true],[1.3,10,true],[2.5,1.5,false],[2.5,3,true],[2.5,5,true],[2.5,10,true]]){
+   const p=page('?pb_cpu='+cpu,{files:code(mbps)});try{await p.M.lineKnown(Promise.resolve());assert.equal(p.M.prebuiltWanted(),packs,`measured: ${cpu}x ${mbps} Mbit/s`);}finally{p.done();}}});
  await ok('the bug of Dec 29: a phone on a good line that Chrome calls 3g (or 2.7 Mbit/s before any sample) takes the ready-made island',async()=>{
   for(const conn of [GUESS,WIFI,{effectiveType:'4g',downlink:1.75,rtt:150}]){const p=page('?pb_cpu=2',{conn,files:code(9)});try{await p.M.lineKnown(Promise.resolve());assert.equal(p.M.prebuiltWanted(),true,JSON.stringify(conn));}finally{p.done();}}});
  await ok('it waits only while the answer is open: a floor that is high enough ends it, all of the code ends it, 15 s end it',async()=>{
