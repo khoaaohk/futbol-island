@@ -50,6 +50,8 @@ const wrap=(a:number)=>a-TAU*Math.round(a/TAU),clamp=(v:number,a:number,b:number
 const fold=(A:Float64Array,j:number)=>{if(A[j+TURNED]!==0)A[j+ROLL]=wrap(A[j+ROLL]-A[j+SIDE]*A[j+TURNED]);A[j+TURNED]=A[j+OVER]=0;};
 /** It plays with you, or has only just gone off after it: if its side brushes past you then, that is no blow. */
 export const played=(K:Knock,k:number,t:number)=>{const j=k*AROW,m=K.act[j];return m>=LOOP||m===0&&K.act[j+SINCE]>0&&t-K.act[j+SINCE]<5;};
+/** It went off after playing with you, less than ten seconds ago, and is back on its own way. */
+export const leaving=(K:Knock,k:number,t:number)=>{const j=k*AROW;return K.trait?.t==='play'&&K.act[j]===0&&K.act[j+SINCE]>0&&t-K.act[j+SINCE]<10;};
 /** The k-th was touched. PUSHED 0..2 = which way it was pushed (unit), 3 when, 4 how hard 0..1, 5 so much later (its school answers one after the other), 6 by a ball: 1 + so many seconds it keeps it. */
 export function begin(K:Knock,k:number){const w=K.trait;if(!w)return;const t=W[3],hard=W[4],wait=W[5],j=k*AROW,A=K.act,on=A[j+MODE],times=t-A[j+LAST]<16&&A[j+TIMES]>0?A[j+TIMES]+1:1;if(wait>0&&(on>WAIT&&on<BACK||w.w==='own')||/* its own nose, not you */on===NUDGE)return;
  A[j+TIMES]=times;A[j+LAST]=t;A[j+HARD]=hard;A[j+DX]=W[0];A[j+DY]=W[1];A[j+DZ]=W[2];A[j+PASSED]=W[6];if(w.w==='own')return;K.live[k]=1;K.acts=true;const has=W[6]>1&&w.t!=='play'?W[6]-1:0;
