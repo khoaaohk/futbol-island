@@ -16,15 +16,19 @@ let failed=0;const ok=(n,f)=>{try{f();console.log('ok   '+n);}catch(e){failed++;
 const src=fs.readFileSync(path.join(__dirname,'traffic-junctions.cjs'),'utf8'),island=vm.runInNewContext(src.match(/const island=(\[[^\n]*?\}\]);/)[1]);
 const plain=new Map();function load(f){f=path.resolve(ROOT,f);if(plain.has(f))return plain.get(f);const m={exports:{}};plain.set(f,m.exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:1,target:7}}).outputText,{module:m,exports:m.exports,Math,require:id=>id.startsWith('.')?load(path.resolve(path.dirname(f),id+'.ts')):require(id)});return m.exports;}
 const LAND=load('lib/town/stadium2Land.ts'),RLT=load('lib/town/stadium2/roadLinkTraffic.ts'),R=load('lib/town/stadium2/roadLink.ts'),S=load('lib/town/stadium2/shuttleLine.ts'),D=load('lib/town/stadium2/roadLinkLanes.data.ts');
-function fixture(on,file='lib/graphics/streetTraffic.ts',lifted=false){const modules=new Map(),ctx=new Proxy({measureText:t=>({width:t.length*20}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+function fixture(on,file='lib/graphics/streetTraffic.ts',lifted=false,lengths=null){const modules=new Map(),ctx=new Proxy({measureText:t=>({width:t.length*20}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
  const G={Math};if(on)G.__fiStadium2Land=LAND;
  function ld(file){file=path.resolve(ROOT,file);if(modules.has(file))return modules.get(file);const m={exports:{}};modules.set(file,m.exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{...G,module:m,exports:m.exports,document:{createElement:()=>({getContext:()=>ctx})},require:id=>id.startsWith('.')?ld(path.resolve(path.dirname(file),id+'.ts')):require(id)});return m.exports;}
  /* release-rc (Dec 14): `lifted` registers the west terrace region (westElevation.ts, as the game does) so cars stand at the plaza's real height (~4.2 m) */
  if(lifted)fixture.lift=ld('lib/town/elevation.ts').groundLift,ld('lib/town/westElevation.ts');
+ if(lengths){const V=ld('lib/town/vehicleSizes.ts').VEHICLE_SIZE;for(const k in lengths)V[k].l=lengths[k];}
  return ld(file).createStreetTraffic(new T.Scene(),[],island);}
 const far={x:900,y:40,z:900},inter={vx:0,vz:0,reduced:true,onCrash(){}};
 const trace=(a,sec)=>{const h=crypto.createHash('sha256');h.update(JSON.stringify(a.nodes));for(let t=0;t<sec*60;t++){a.update(1/60,far,inter);if(t%60===0)for(const c of a.cars)h.update(c.from+':'+c.to+':'+c.group.position.x.toFixed(4)+','+c.group.position.z.toFixed(4)+';');}return h.digest('hex');};
 const GOLDEN_OFF='0d652cfcaa5c569b2733da828be64af3f3de14839a3b7a13ffc25b5d6ec6cd73';
+/** Dec 28 2026 (town-cars): the vehicles got lengths of their own, and cars keep their distance from the bodies, so the same routes are driven with other gaps.
+ *  The recorded trace is therefore checked with the lengths it was recorded with, and today's lengths have a trace of their own. */
+const LENGTHS_DEC14={hatch:3.6,sedan:3.6,taxi:3.6,wagon:3.6,van:3.6,jeep:3.6,pickup:4.5},GOLDEN_OFF_DEC28='4969421c33b73bb136f01d02ea741f4ef8ca25e0923756b90ae36762da9a5c93';
 if(process.argv[2]==='--golden'){console.log(trace(fixture(false,process.argv[3]),180));process.exit(0);}
 // 1. graph
 const a=fixture(true),nodes=a.nodes,at=(x,z)=>nodes.find(n=>Math.abs(n.x-x)<.6&&Math.abs(n.z-z)<.6);
@@ -35,7 +39,8 @@ ok('ON: connected both ways from the town square node (48,-37.5)',()=>{const sq=
  const r=reach(sq.id);for(const n of [cN,cS,cT])assert(r.has(n.id));for(const n of [cN,cS,cT])assert(reach(n.id).has(sq.id));});
 ok('lane data = the road geometry (generator --check)',()=>{const g=require(path.join(ROOT,'scripts/gen-road-link-lanes.cjs'));assert.equal(fs.readFileSync(g.OUT,'utf8'),g.src());});
 // 2. golden off
-ok('OFF: graph + every car route byte-for-byte today (3 min trace hash)',()=>{assert.equal(trace(fixture(false),180),GOLDEN_OFF);});
+ok('OFF: graph + every car route byte-for-byte the recorded one, with the vehicle lengths of the recording (3 min trace hash)',()=>{assert.equal(trace(fixture(false,undefined,false,LENGTHS_DEC14),180),GOLDEN_OFF);});
+ok('OFF: and with the lengths of lib/town/vehicleSizes.ts',()=>{assert.equal(trace(fixture(false),180),GOLDEN_OFF_DEC28);});
 // 3. lanes centred + seams
 const inPoly=(poly,x,z)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,zi]=poly[i],[xj,zj]=poly[j];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c;}return c;};
 const asph=R.RL_PIECES.filter(p=>p.layer==='asphalt');
@@ -49,7 +54,7 @@ ok('lanes centred: road lanes 1.50 m off the centre line (+-2 cm), links on thei
  assert(Math.abs(L['N>cN'][0][1]-(-159-2))<=.05&&Math.abs(L['cN>N'].at(-1)[1]-(-159+2))<=.05);assert(Math.abs(L['cT>S'][0][0]-(-45+2))<=.05&&Math.abs(L['S>cT'][0][0]-(-45-2))<=.05);});
 // 4 + 5. simulation
 /** Body corners (a pickup is 2.1 m wide in a 3 m lane: 0.45 m each side standing straight; its rear swings out ~0.35 m in the stub's r 5.5 turn) keep M m of
- *  asphalt; the lane CENTRES keep >= 0.3 m + half a car (checked on the lane data below). */
+ *  asphalt (Dec 28 2026: 4.7 m long, was 4.5; it keeps 0.11 m, was 0.14); the lane CENTRES keep >= 0.3 m + half a car (checked on the lane data below). */
 const M=.1;
 const onLoop=c=>loop.has(c.from)&&loop.has(c.to)&&!(c.from===N.id&&c.to===Sn.id);
 const sim=(a,minutes,hook)=>{const n=a.cars.length,idle=Array(n).fill(0),longest=Array(n).fill(0),travel=Array(n).fill(0),prev=a.cars.map(c=>c.group.position.clone()),prevYaw=a.cars.map(c=>c.group.rotation.y);

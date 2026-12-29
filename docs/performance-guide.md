@@ -3731,6 +3731,30 @@ How to read it, and the noise:
 
 Relevant code: `lib/graphics/player.ts`, `batchMeshes.ts`, `islandNpcs.ts`, `streetTraffic.ts`, `trafficVehicles.ts`, `trafficSignalLamps.ts`, `lib/town/trafficRouteSamples.ts`, `trafficDriving.ts`, `trafficSignals.ts`, `obstacleGrid.ts`, `components/Town.tsx`.
 
+### Street vehicles designed anew: near and light body in one mesh (Dec 28 2026, branch `town-cars`, local, not deployed, no phone test)
+
+Owner: "the cars shapes are very basic. we need to polish that up more and make sure proportions are good too." The section above still holds (one mesh, one material, two uniforms per vehicle, lamps and wheels in the shader); what changed:
+
+- **Two bodies in one buffer.** `lib/graphics/vehicleShapes.ts` builds each vehicle once with a designed body and a light one; `geometry.userData.near` / `.far` are the two draw ranges. `detailByDistance` (`trafficVehicles.ts`) picks one in `onBeforeRender`, by the distance to the camera that draws (light beyond 50 m, back to full within 44 m, so none flickers at the edge). Nothing runs for a vehicle out of view, no object is added, and draw calls are the ones from before: 11 bodies.
+- **The shadow is always the light body's** (`onBeforeShadow`). A shadow pass draws only the faces turned away from the sun, so the light body must be closed from below: it has a floor, lids over the wheels and inner wheel discs. `tests/vehicle-shapes.cjs` looks at every vehicle from 21 suns and allows 6 % of the outline to be open (about 2 % is; with the old vehicles 43-56 % was, seen as light streaks in their shadows).
+- **Caps** (`VEHICLE_TRIANGLES`, held by the tests): near 2,050 a car and 2,250 a pickup; light 400 and 530; parked in the garage 560 a car.
+- **Triangles** (all eleven vehicles; draw calls unchanged at 11):
+
+| | before | now |
+|---|---|---|
+| near body, all eleven | 4,446 | 20,691 (1,704-2,045 a car, 2,235 and 2,013 the pickups), only within 50 m |
+| light body, all eleven (beyond 50 m, and every shadow) | the same 4,446 | 4,419 |
+| the seven parked in the garage (baked) | 2,666 | 3,563; the garage 21,016 to 21,913 (budget 22,000) |
+
+- **Measured in two builds side by side** (1280x800, the same vehicles held at the same spots). What the vehicles draw, counted in the running games, is the same: 11 bodies, 11 shadow casters, one shader program, no textures, one ball on each pickup. The totals of 33 views (day, sunset, night) differ by the townsfolk's coming and going only (-10 to +9 draws, -0.3 on average). With eight vehicles near the camera about +11,000 triangles: +3 % from the pavement (398,000 to 408,000), +5 % from the air (200,000 to 211,000). These two builds and the pictures had the pickups at 4.9 m; at 4.7 m (the state of this branch, 72 triangles fewer in all) the bodies are proven by the tests, not yet by a build.
+- **Download:** the JavaScript before the first frame is 2,632 KB gzip (2,624 before; budget 2,642.85): eight for the shapes and the football.
+- **One table of sizes** (`lib/town/vehicleSizes.ts`) feeds the drawn bodies, the colliders, following distances, wheel spin and steering, the pickups' ground checks, ramp pose, landing outline and moving cover. Change a size there and run `vehicle-shapes`, `vehicles-round`, `traffic-signals`, `traffic-junctions`, `cay-traffic`, `stadium2-road-traffic`, `ground-ride`, `truck-collisions`, `truck-ramps`, `bean-vehicles`, `tag-train-cover`, `parking-garage`.
+- **A length has a limit on the road.** A pickup may be 4.7 m long: its rear corner then keeps 0.11 m from the kerb in the bend from the stadium road into town (the rule is 0.10; at 4.9 m it was 0.07). A new length also changes the gaps cars keep, so the recorded trace in `stadium2-road-traffic` moves: the old recording is checked with the lengths it was made with, and today's lengths have their own.
+- **The ball truck**: a coarse football (116 triangles) belongs to the pickup's body; the hunt's own ball (480, was 412: a white ball with dots) lies over it until it is taken. Same draws as before in both states. It turns slowly and leans with the truck (`streetTraffic.ballSeat`).
+- **Lamps**: head and tail glow only at night. Brake lamps and indicators still light by day, as signals.
+- **Paint** is chosen on the screen, not on the palette: by day the tone curve washes bright paints out and takes most of the blue. Photograph a swatch on the car before changing one.
+- **Tradeoffs:** more triangles for the vehicles within 50 m. Building all eleven at the start takes 23 ms the first time in Node on this Mac, was 8 (warm 5.4, was 1.7). Buffers hold both bodies: 1.6 MB for all eleven, was 0.7. No iPhone has drawn it yet: no claim about heat or load time on a phone.
+
 ## HUD, menus, previews and mobile input
 
 - Player position lives in `positionStore.ts`; `MovingIslandMap.tsx` subscribes separately from the large Town HUD. Position publishing is approximately every 150 ms; zone state changes only when crossing regions. Hidden/minimized map consumers unsubscribe and read the latest position on reopening.

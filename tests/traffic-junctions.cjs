@@ -1,5 +1,5 @@
 // Junction/corner jam regression: long simulated runs on the real island roads and a dense 3x3-node grid.
-// Asserts that no two vehicle bodies (real 1.9x3.6 car / 2.1x4.5 pickup footprints) interpenetrate and that every
+// Asserts that no two vehicle bodies (each vehicle's own footprint, lib/town/vehicleSizes.ts) interpenetrate and that every
 // car keeps moving: no stop longer than 20 s unless a walking visitor is standing in its lane.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript'),T=require('three');
 function fixture(roads){const modules=new Map(),ctx=new Proxy({measureText:t=>({width:t.length*20}),createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});function load(file){file=path.resolve(file);if(modules.has(file))return modules.get(file);const m={exports:{}};modules.set(file,m.exports);vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,Math,document:{createElement:()=>({getContext:()=>ctx})},require:id=>id.startsWith('.')?load(path.resolve(path.dirname(file),id+'.ts')):require(id)});return m.exports;}
@@ -10,7 +10,7 @@ const island=[{x:-16,z:-47,w:12,d:224,vertical:true},{x:48,z:-47,w:12,d:224,vert
 const dense=[{x:48,z:-46,w:12,d:68,vertical:true},{x:88,z:-46,w:12,d:68,vertical:true},{x:124,z:-46,w:12,d:68,vertical:true},{x:86,z:-80,w:76,d:12,vertical:false},{x:86,z:-46,w:76,d:12,vertical:false},{x:86,z:-12,w:76,d:12,vertical:false}];
 function run(name,roads,minutes,playerAt,setup){
  const {traffic:a,overlap}=fixture(roads),N=a.cars.length,idle=Array(N).fill(0),longest=Array(N).fill(0),travel=Array(N).fill(0),prev=a.cars.map(c=>c.group.position.clone());
- const body=c=>({x:c.group.position.x,z:c.group.position.z,yaw:c.group.rotation.y,width:(c.pickup?2.1:1.9)-.2,length:(c.pickup?4.5:3.6)-.2});// vehicleOverlap pads .1 per side
+ const body=c=>({x:c.group.position.x,z:c.group.position.z,yaw:c.group.rotation.y,width:c.size.w-.2,length:c.size.l-.2});// vehicleOverlap pads .1 per side
  const player={x:900,y:40,z:900},interaction={vx:0,vz:0,reduced:true,onCrash(){}};setup?.(a,player,interaction);let worst=0;
  for(let tick=0;tick<minutes*3600;tick++){const visitor=playerAt?.(tick,player,a);a.update(1/60,player,interaction);
   for(let i=0;i<N;i++){const c=a.cars[i],d=c.group.position.distanceTo(prev[i]);prev[i].copy(c.group.position);travel[i]+=d;idle[i]=d<1e-6&&!(visitor&&c.group.userData.waiting&&Math.hypot(player.x-c.group.position.x,player.z-c.group.position.z)<12)?idle[i]+1/60:0;longest[i]=Math.max(longest[i],idle[i]);
