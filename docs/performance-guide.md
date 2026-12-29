@@ -120,6 +120,16 @@ These changes are on the local `codex/dec27-preview` branch. The production site
 - **What the dive spots keep** (`lib/under/reefLife.ts`): clean-up, friend, sparkle and whale of one reef at a time, made when you are near, given back when you leave; same save as the old room.
 - **Beach corals:** `lib/under/beachReef.ts` (bake only, not shipped) holds the corals of `reefTropical.ts`; after a change of the coast or of that file: `scripts/dev/under-reef-dump.cjs`, `scripts/bake-under.cjs reef <dump>`, `scripts/bake-under.cjs all`.
 - **Not known:** heat, memory and frame times on an iPhone. All numbers are from a Mac and prove nothing about that.
+## Surf foam: one white water everywhere (Dec 29 2026, branch `surf-foam5`, local, not deployed, no phone test)
+
+- One function draws all thick white water: `whiteWater` in `lib/surf/foamShaders.ts`. The closing end of the tunnel (the `surf-roll` mesh) and the wave's own wall and floor (`surfWave.ts`) call it with the same place, turn and light, so there is no edge where they meet. Change the look there, never in one of the two alone.
+- Its volume is a 48 x 48 x 48 block of rounded cells (`foamSolid.ts`, about 0.5 MB of graphics memory, made on the phone in pieces of about 3 ms, no download), read in space: nothing is stretched over a sheet, so nothing smears or tears. Its streaks are the old foam picture drawn round the middle of the turn. Both turn with the wave (`turned`): small waves roll faster.
+- What it looks like depends on where the lens is (`vJ.z`): in the tunnel a wall in the wave's own shade, from outside a heap lit from above with a torn rim.
+- The extra mesh of single lumps is gone: one draw call less than before. Triangles of the sheet: 9120 / 7248 / 5152.
+- The hand in the wall throws a spray of at most 1.25 m, never more than 0.30 m off the water (`tests/surf-foam.cjs`). The long trail of before was the "line through the air" past the head.
+- Work on the look without a browser: `_recovery-nov20/dec29/surf5/` (`lab5.cjs` with `DUMP=1` writes a picture's draws down, `go5.sh` draws them again with the shaders of the worktree in 3 s, `cost5.sh` compares the time per mesh).
+- Cost, all surf meshes at a phone's real size, the same recorded moments drawn by a Mac's graphics chip, before / after: 2.08 / 1.95, 1.67 / 1.52 and 1.55 / 1.31 ms (tunnel). Processor slowed 4 times, one step of the ride: 2.5 / 2.6 and 4.6 / 4.5 ms in the middle. This is no statement about iPhone heat.
+
 ## Surf: the way out from The Point and back (Dec 24 2026, branch surf-paddle-out, not live)
 
 - Files: `lib/surf/paddleOut.ts` (sums), `paddleActor.ts` (pose, board, splash: 3 draws), `islandRoom.ts`. Lazy surf chunk only; no new download.
