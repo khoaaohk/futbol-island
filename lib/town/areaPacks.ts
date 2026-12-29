@@ -133,11 +133,11 @@ export const ARRIVAL_SNAP_M=60;
 /** packsByRule: box distance slack for the near ring (a chunk's bounding sphere reaches up to ~40 m past its box). */
 export const RULE_MARGIN=40;
 /** Residency distances (PREBUILT-AREAS-PLAN.md): fill request radius, release radius, the ring never released, the near budget.
- *  NEAR_BUDGET counts a pack's unpacked bytes (manifest `arr`), not what the phone holds. 94 MB since Dec 29 2026, 100 before: the street fronts, the
- *  lawns and the roof things now arrive with equal corners joined, so the same tile counts for less. What stays after the loader's weld is at most
- *  73 MB, 56 on average (68 and 53 before the lawns). A lower number hardly lowers the most, the middle of town needs it by itself, and loads more
- *  packs again on every way up and down a street; 94 loads no more than before. */
-export const FILL_R=220,RELEASE_R=260,KEEP_R=150,NEAR_BUDGET=94*1048576;
+ *  NEAR_BUDGET counts a pack's unpacked bytes (manifest `arr`), not what the phone holds. 90 MB since Dec 29 2026, 100 before: the street fronts, the
+ *  lawns and the roof things now arrive with equal corners joined, so the same tile counts for less, and 100 would have let a phone hold more than
+ *  before. Owner's rule: rather load a pack again than hold memory. Not lower: in fast flight pieces of the ring would be missing longer than before
+ *  (12 flights in all: 4.0 s before; 2.6 at 94, 3.7 at 90, 5.3 at 88, 6.5 at 86). The middle of town needs more than this by itself (95 MB counted). */
+export const FILL_R=220,RELEASE_R=260,KEEP_R=150,NEAR_BUDGET=90*1048576;
 /** Default spawn (Town.tsx INITIAL_SPAWN; the bake's `spawn` arrival point). */
 export const SPAWN_POINT={x:103,z:-20};
 /** Manifest pack entry -> the AreaPack the maths takes (tile = null for global packs). */

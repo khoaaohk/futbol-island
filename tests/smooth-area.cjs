@@ -45,7 +45,7 @@ ok('fake clock: 400 chunks (0.5-9 ms each, the 148 ms pack split by chunk) with 
  }
 });
 ok('releaseCap: airborne under 1.5 x budget = 0; over 1.5 x = the normal rule but the 1.2-2 x burst capped at 3; off = rc-on',()=>{
- const NB=100*1048576;
+ const NB=A.NEAR_BUDGET;
  assert.equal(R.releaseCap(true,.9*NB,1e9,true,true),0);assert.equal(R.releaseCap(true,1.4*NB,1e9,true,true),0);
  assert.equal(R.releaseCap(true,1.6*NB,1e9,true,true),3,'over 1.5x while flying: capped burst');assert.equal(R.releaseCap(true,2.1*NB,1e9,true,true),Infinity,'past 2x: free');
  assert.equal(R.releaseCap(true,.9*NB,1e9,true,false),3,'walking: as rc-on');assert.equal(R.releaseCap(true,1.3*NB,1e9,true,false),3,'walking over 1.2x: capped');
