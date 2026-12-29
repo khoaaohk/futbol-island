@@ -35,9 +35,10 @@ export const HUMAN_DEFENCE: Record<SimFormat, HumanDefence> = {
  *  plays better until his side scores about once a minute. Through its DEFENDERS (they win the ball off him, step into the lane), never
  *  through the keeper or a shot that misses: the mark in the goal keeps its word. Against a side three goals up they play harder still
  *  (`tight`), which is what holds a good player. Measured with the scripted children of scripts/easy-match-sim.cjs (goals a minute for a
- *  clumsy one before / after, 32 to 64 minutes each: 7v7 1.8 / 1.3, futsal 1.6 / 1.1, 9v9 1.5 / .9, sand 1.8 / 1.2; 11v11 .7, left alone). */
+ *  clumsy one before / after, 32 to 64 minutes each: 7v7 1.8 / 1.4, futsal 1.6 / 1.1, 9v9 1.5 / .9, sand 1.8 / 1.2; 11v11 .6, left alone).
+ *  A higher `read` also takes goals away, but then carriers let go of the ball before a good child gets there: 46 s without it. */
 export const EASY_DEFENCE: Record<SimFormat, HumanDefence> = {
-  "7v7": { ...HUMAN_DEFENCE["7v7"], keeper: 1, intercept: 1.8, lane: 1.2, read: 2.4, start: 0.8, ramp: 60, tight: 1.7 },
+  "7v7": { ...HUMAN_DEFENCE["7v7"], keeper: 1, intercept: 2, lane: 1.3, start: 0.8, ramp: 60, tight: 1.7 },
   futsal: { ...HUMAN_DEFENCE.futsal, keeper: 1, read: 2, tight: 1.8 },
   "9v9": { ...HUMAN_DEFENCE["9v9"], keeper: 1, start: 0.8, ramp: 60, tight: 1.6 },
   "11v11": { ...HUMAN_DEFENCE["11v11"], keeper: 1 },
