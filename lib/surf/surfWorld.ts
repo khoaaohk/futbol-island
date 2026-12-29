@@ -14,7 +14,7 @@
  */
 import * as T from 'three';
 import { readTimeOfDay, SET_TIME_EVENT } from '../town/fishing/timeOfDay';
-import { DEFAULT_WAVE, SET_PATTERN, peelZ, seaOf, setWaveForm, type Sea, waveSpeed, zOfD, type WaveSpec } from './waveShape';
+import { dOfZ, DEFAULT_WAVE, SET_PATTERN, peelZ, seaOf, setWaveForm, type Sea, waveSpeed, zOfD, type WaveSpec } from './waveShape';
 import { isleBank, SURF_LIGHT, setSurfLight, surfUniforms, tintLamps, type SurfSky } from './surfLight';
 import { paintSurf } from './surfPaint';
 import { SurfWave, WRAP, type SurfTier } from './surfWave';
@@ -154,7 +154,7 @@ export function createSurfWorld(canvas: HTMLCanvasElement, options: SurfOptions 
       { // the sea round the wave: the clock and the way over the ground may be the ride's own (it writes uRun)
         const t = U.uRun.value.x, dt = Math.min(.1, Math.max(0, t - clock)); clock = t; if (sea.lag > 0) sea.lag = Math.max(0, sea.lag - dt / 6); sea.clock = t; const ran = ((U.uRun.value.y - sea.run + WRAP * 2.5) % WRAP) - WRAP / 2; sea.run = U.uRun.value.y;
         U.uSea.value.set(sea.gap, sea.no, sea.lag, sea.run); U.uSeaD.value.set(sea.first, sea.each, t, sea.was ?? spec.H); for (let i = 0; i < 8; i++) U.uSet.value[i] = sea.heights[i];
-        U.uLens.value.set(camera.position.x, camera.position.z - peelZ(world.time, spec));/* no steps: surfWave.ts seaNet */
+        {const e=camera.position,q=(a:number,b:number,v:number)=>{const k=Math.min(1,Math.max(0,(v-a)/(b-a)));return k*k*(3-2*k);};U.uTube.value=q(.1,-.8,dOfZ(e.z,world.time,spec))*q(1.9,1.35,e.x/spec.H)*q(1.4,1,e.y/spec.H);}U.uLens.value.set(camera.position.x, camera.position.z - peelZ(world.time, spec));/* no steps: surfWave.ts seaNet */
         let live = 0; for (const r of U.uRip.value) { r.z += dt; r.x -= ran; /* a ring stays on its piece of sea */ if (r.z < 3.2) live = 8; else r.w = 0; } U.uRipN.value = live; }
       backdrop.mesh.position.set(camera.position.x, 0, camera.position.z);
       trail.update(time); camera.updateMatrixWorld(); dome.update(camera, d, renderer.domElement.width, renderer.domElement.height);

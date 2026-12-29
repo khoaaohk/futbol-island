@@ -65,6 +65,8 @@ export const surfUniforms = () => ({
   /** 1 = the floor close by is drawn as the island draws its bank round the deck: even sand, a soft net of light; it goes over into the surf's own while you wait out there (islandRoom.ts) */ uShelf: { value: 0 },
   uWaveTab: { value: null as T.Texture | null }, uWaveArc: { value: null as T.Texture | null },
   uLean: { value: 1 },
+  /** How far the lens stands inside the tunnel, 0 to 1. */
+  uTube: { value: 0 },
   /** the open sea (waveShape.ts Sea): gap, no, lag, run | first, each, clock, was | heights */ uSea: { value: new T.Vector4(40, 0, 0, 0) }, uSeaD: { value: new T.Vector4(40, 40, 0, 1) }, uSet: { value: [1, 1, 1, 1, 1, 1, 1, 1] },
   /** the lens in the wave's frame, x and z from the breaking point */ uLens: { value: new T.Vector2() },
   /** who lies on the water here: x, y, z, metres the water stands back from the board (surfWave.ts) */ uNear: { value: [0, 1, 2].map(() => new T.Vector4(0, -99, 0, 0)) },

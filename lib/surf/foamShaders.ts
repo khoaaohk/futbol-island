@@ -213,7 +213,7 @@ void main(){
  if(round_>.5){float y=v*2.-1.;d=1.-length(vec2(x,y))-.55*(1.-h)-.1*u;}
  else{// every burst has its own fingers: how high the water stands at this place of it
   float fing=textureLod(uFoamTex,vec2(x*.16*(1.+vI.y)+vI.x,vI.y),2.).b*.75+textureLod(uFoamTex,vec2(x*.42+vI.y,vI.x+u*.05),2.).b*.45;
-  float top=(.42+1.05*fing)*(1.-x*x*x*x)*(1.-.35*x*x);d=(top-v)*.9-.34*(1.-h)*(.25+v)-(.40*(1.-g.b)+.22)*u*(.4+v)-.17*(.6-g.a)*(.1+.5*v)+.05;d*=smoothstep(1.,.7,abs(x));}
+  float top=min((.42+1.05*fing)*(1.-x*x*x*x)*(1.-.35*x*x),.95)/* no finger reaches the end of its card */;d=(top-v)*.9-.34*(1.-h)*(.25+v)-(.40*(1.-g.b)+.22)*u*(.4+v)-.17*(.6-g.a)*(.1+.5*v)+.05;d*=smoothstep(1.,.7,abs(x));}
  float al=smoothstep(0.,mix(.34,.55,round_),d)*vI.w*(round_>.5?1.:smoothstep(.02,.40,v+.30*(1.-x*x)-.16)*.96);if(al<.012)discard;
  vec3 V=normalize(vZ),Y=normalize(cross(V,vX));vec2 b=vec2(x*.75,(round_>.5?v*2.-1.:v*1.1-.35)*.8)+(f.xy-.5)*.8+(g.xy-.5)*.4;vec3 N=normalize(vX*b.x+Y*b.y+V*.75);
  vec3 c=foamLight(N,V,h,(1.-smoothstep(0.,.35,d))*.35,0.);gl_FragColor=vec4(mix(c,mix(uLow,uBody,.45),haze(distance(cameraPosition,vP))),al*smoothstep(.65,.1,uForm[2].w));

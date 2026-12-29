@@ -8977,3 +8977,24 @@ When the player kicks a capsule machine, the prop reaction and the machine's hid
 - `islandPackWeld.ts` now keeps both object identities and the original start and count for each. Registering one object again does nothing. Late registrations remap only the new object. The boundary tables survive `prebuiltDone` for distant chunks. A weak reference to the identity of the gameplay data lets the loader detect a new island without holding the full gameplay file in memory. A new island or a discarded warm build clears the registrations.
 - `node tests/weld-loader.cjs` reads local bake IDs from the current manifests. The new check replays the spawn packs, registers reactions before hide/show, drops the data and fills distant chunks. The earlier implementation left 11 stale ranges on the main island and 7 on the alternate layout. All 32 matching ranges on each now agree. The existing checks also verified 3,150 ranges in 1,972 chunks across 199 packs. A synthetic case covers refilling, disposal and loading a second island.
 - The final client used 2,704,675 bytes gzip and 7,742,820 bytes raw before the first frame, leaving 1,600 compressed bytes. Title CSS used 54,953 bytes gzip. For a browser check, visit the distant capsule machines after leaving spawn, use one and kick it, then return and repeat. Verify that the machine reappears and nearby objects remain in place. This is a local change.
+
+### No jolts in the surf ride, 28 December 2026
+
+Every part of a ride has its own rules, and where one part ended the next asked for another speed at once: the board changed its speed by up to 19.8 m/s in one picture (the catch, the stand, the foot of a tall wave, a fall). The lens had places that hopped, up to 55 cm in one picture on the way into a tunnel and out of it.
+
+- `rideSim.ts` carries the speed you had into the next part (`FLOW`: at most 45 m/s2 while a part begins) and counts the length of the water under the board all the way down the face. `rideCamera.ts` still works out where the lens belongs; `even` shows a lens that goes exactly there while that place moves softly and glides when it does not (`follower`, off the water by at least 32 cm). While you wait it holds nothing: the waiting lens has a soft way of its own.
+- `node tests/surf-flow.cjs`, six minutes of rides, upright: the board 19.8 to 3.7 m/s from one picture to the next (a push off the lip 9.7 to 5.3); lens hops over 7 cm behind 81 to 4, side 26 to 0, close 85 to 1, own eyes 6 to 1; fast swings of the look 37 to 0; hard cuts 4 to 1. The limits in that test only ever go down.
+- Upright the whole board stays in the picture beside a small wave's tunnel (`surf-ride`, cut off in 1.43 % of the pictures before, about 1 % now).
+- Who dives while the foam lifts them goes down through it: board, head and lens dropped 1.2 m in one picture.
+- Script time of one picture (two steps and one lens) in Node on this Mac: 0.067 to 0.080 ms. No draw call, triangle, texture or shader changed. No phone has measured it.
+
+### The tunnel's wall without corners, 28 December 2026
+
+From a metre away the lines of light on the tunnel's wall had hard corners, as if it were folded paper. Two causes: every row of the mesh lies .43 m from the next on a tall wave, and the slow bend of the bands was read from a picture whose points lie a metre apart.
+
+- `waveParts` (surfWave.ts) gives the wall inside the tunnel half rows. They are paid for: where the wave is the same all along (deeper than 1.35 wave heights) one column does for two, and the half rows of the lip end where there is no lip. Triangles of wave and sea, weight 0: 16,896 to 16,672, weight 1: 14,189 to 14,181, weight 2 unchanged. `tests/surf-mesh.cjs` finds no slit at three weights and six tunnel lengths. The index has room for the longest tunnel; its unused end is zero and never drawn.
+- The bend is three waves in the vertex shader instead of two texture reads. Their clocks fit the hour at which `uRun.x` starts again.
+- With the lens in the tunnel (`uTube`) the middle strokes are a quarter weaker and the fine ones half as strong between one and three metres: they were a grey comb beside the surfer. Right beside the lens they stay. No new texture read, one more normal per point of the wall.
+- The spit runs along the walls, with 9 to 15 mists instead of 12 to 20. No finger of a thrown sheet reaches the end of its card any more.
+- The long track behind the board (`surfTrail.ts`) begins without an edge, is torn on both sides and is down to threads after two seconds. The same two reads and 142 triangles.
+- Same moment, live and new, real build, upright: 20 draws and 39,162 triangles to 20 and 38,684 in the tunnel. Chip time on this Mac in the lab could not be told apart (differences of -0.25 to +0.27 ms with a spread of over 1 ms, other work running). No phone has measured it.
