@@ -4,11 +4,11 @@
 
 export type HumanTeam='gold'|'blue';
 /** One frame of controls, as a client sends it (screen stick already turned into sim space by the caller). */
-export type HumanFrame={mx:number;my:number;pass?:boolean;/** Hold-to-charge pass, 0 = tap (normal pace) … 1 = full hold (PASS_POWER_MAX × pace). */passPower?:number;shoot?:boolean;shootPower?:number;through?:boolean;tackle?:boolean;jockey?:boolean;sprint?:boolean;call?:boolean;/** Keeper: dive / save (A). */save?:boolean;/** Pass held past LONG_BALL_MS: a lofted long ball, 0 = the ground pass … 1 = the longest (owner Nov 4 2026). */long?:number;/** Trick button (on the ball): a dribbling trick. */trick?:boolean;/** Press button (the other side has it): two NPC teammates press the carrier together. */press?:boolean;/** Shoot aimed at one of AIM_MARKS (owner Nov 4 2026): its x (-1..1 of the goal half, sim x) and height (0 low … 1 high); NaN / absent = the auto-aim. */aimX?:number;aimH?:number;/** My screen is narrow (an upright phone): Pass prefers a team-mate who fits beside me (EASY.near.side). Never sent to friends. */narrow?:boolean};
+export type HumanFrame={mx:number;my:number;pass?:boolean;/** Hold-to-charge pass, 0 = tap (normal pace) … 1 = full hold (PASS_POWER_MAX × pace). */passPower?:number;shoot?:boolean;shootPower?:number;through?:boolean;tackle?:boolean;jockey?:boolean;sprint?:boolean;call?:boolean;/** Keeper: dive / save (A). */save?:boolean;/** Pass held past LONG_BALL_MS: a lofted long ball, 0 = the ground pass … 1 = the longest (owner Nov 4 2026). */long?:number;/** Trick button (on the ball): a dribbling trick. */trick?:boolean;/** Press button (the other side has it): two NPC teammates press the carrier together. */press?:boolean;/** Shoot aimed at one of AIM_MARKS (owner Nov 4 2026): its x (-1..1 of the goal half, sim x) and height (0 low … 1 high); NaN / absent = the auto-aim. */aimX?:number;aimH?:number;/** My screen is narrow (an upright phone): Pass prefers a team-mate who fits beside me (EASY.near.side). Never sent to friends. */narrow?:boolean;/** Is this player in my picture? Pass prefers one who is (EASY.near.unseen). Like `narrow`: only on the phone that runs the match. */seen?:((id:string)=>boolean)|null};
 export type HumanInput={
   id:string;team:HumanTeam;
   moveX:number;moveY:number;mag:number;faceX:number;faceY:number;
-  sprint:boolean;jockey:boolean;/** On an upright phone (HumanFrame.narrow). */narrow?:boolean;
+  sprint:boolean;jockey:boolean;/** On an upright phone (HumanFrame.narrow); who is in his picture (HumanFrame.seen). */narrow?:boolean;seen?:((id:string)=>boolean)|null;
   /** One-shot actions stay armed for `INPUT_BUFFER` seconds so a press just before the ball arrives still fires. */
   pass:number;shoot:number;through:number;tackle:number;
   /** Keeper only (human keepers, Nov 4 2026): a dive / save press, buffered like the others so a press just before the strike still fires. */
@@ -151,7 +151,7 @@ export function createHumanInput(id:string,team:HumanTeam):HumanInput{
 export function writeHumanInput(h:HumanInput,f:HumanFrame){
   h.moveX=f.mx;h.moveY=f.my;h.mag=Math.min(1,Math.hypot(f.mx,f.my));
   if(h.mag>.05){h.faceX=f.mx;h.faceY=f.my;}
-  h.sprint=!!f.sprint;h.jockey=!!f.jockey;h.narrow=!!f.narrow;
+  h.sprint=!!f.sprint;h.jockey=!!f.jockey;h.narrow=!!f.narrow;h.seen=f.seen??null;
   if(f.pass){h.pass=INPUT_BUFFER;h.passPower=f.passPower??0;h.passLong=f.long??0;}
   if(f.shoot){h.shoot=INPUT_BUFFER;h.shootPower=f.shootPower??1;h.aimX=f.aimX??NaN;h.aimH=f.aimH??NaN;}
   if(f.through){h.through=INPUT_BUFFER;h.passPower=f.passPower??0;}

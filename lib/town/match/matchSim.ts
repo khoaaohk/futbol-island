@@ -1055,6 +1055,7 @@ export class MatchSim {
     c.offsideY = this.offsideLineY(from.team);
     c.near = this.easy ? EASY.near.m * 250 / this.goalVenue.width : undefined; // easy: rather a team-mate the child can see
     c.side = this.easy && h.narrow ? EASY.near.side * 250 / this.goalVenue.width : undefined; // … which on an upright phone means: beside me, not across the pitch
+    c.seen = this.easy && h.seen ? h.seen : undefined; // … and best of all one who really is in the picture
     return c;
   }
   /** Sim y a receiver must not be beyond (the second-last defender / ball / halfway, as isOffside), null if none. */

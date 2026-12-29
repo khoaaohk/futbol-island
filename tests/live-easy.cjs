@@ -138,6 +138,8 @@ t('what is said: one line at a time, short, above the buttons and off the goal; 
   // one element, not in the stack under the score bar (the goal stands there on an upright phone); a lesson is not pushed away by the next one, and waits while the ball is under it
   assert(hud.indexOf('data-join-line')>hud.indexOf('export function LiveJoinActions'));const line=/\n\.line\{([^}]*)\}/.exec(css)[1];assert(/bottom:/.test(line)&&!/top:/.test(line)&&/pointer-events:none/.test(line));assert.match(css,/max-aspect-ratio:4\/5\)\{\.line\{bottom:calc\(var\(--control-bottom/);
   assert.match(rt,/if\(play&&tipT>0&&!word\)return;/);assert.match(rt,/hide\(line,!\(joined&&tipT>0&&!lineHeld&&!replayShown\)\)/);assert.match(css,/\.replay\[data-easy\]\{top:auto;bottom:/,'Replay and Skip too');assert.match(rt,/quiet:!!play/,'no assist caption on the goal, no "Tackle coming!"');
+  // the teammate who gets my pass is off the picture: the cue at the edge points at him; the one for the ball comes first
+  assert.match(rt,/else if\(play&&view\.onBall&&Number\.isFinite\(view\.passX\)\)\{ballV\.set\(view\.passX/);assert.match(css,/\.ballCue\[data-mate\]\[data-show\]\{opacity:1\}/);
   // the card: which side, player or goalkeeper; the list of positions belongs to the older game
   for(const k of ['data-join-jobs','data-join-job={j}',"'Goalkeeper'"])assert(hud.includes(k),k);assert.match(rt,/hide\(el\('\[data-join-jobs\]'\),!play\);hide\(el\('\[data-join-position\]'\),!!play\);/);
   // the buttons: at least 44 px, bigger words, the key on each where there is a keyboard
@@ -150,6 +152,12 @@ t('the arrow over my head: white with a dark rim, big enough from far away, flie
   mk.jump();mk.arrowOver(10,0,0,cam,2,false);assert(a.position.x<1,'starts at the player I was');mk.arrowOver(10,0,0,cam,2.15,false);assert(a.position.x>4&&a.position.x<10);mk.arrowOver(10,0,0,cam,2.31,false);assert(Math.abs(a.position.x-10)<1e-6);
   mk.jump();mk.arrowOver(0,0,0,cam,3,true);assert.equal(a.position.x,0,'reduced motion: there at once');mk.hideArrow();assert.equal(a.visible,false);mk.arrowOver(0,0,0,cam,3.1,true);mk.hide();assert.equal(a.visible,false);
   const old=new T.Scene();load('lib/graphics/joinMarkers.ts').createJoinMarkers(old,false);assert(!old.getObjectByName('join-my-arrow'),'the game before it keeps its cone');mk.dispose();assert(!scene.getObjectByName('join-my-arrow'));
+});
+t('a pass prefers a teammate the child can see, but not at any price; only on the phone that runs the match',()=>{
+  const PA=load('lib/town/match/passAssist.ts'),P=(id,team,x,y)=>({id,team,isGK:false,x,y,vx:0,vy:0}),pl={me:P('me','gold',135,200),a:P('a','gold',150,150),b:P('b','gold',108,150),d:P('d','blue',250,20)},c={from:pl.me,aimX:0,aimY:-1,dirY:-1,ids:Object.keys(pl),players:pl,mode:'short',offsideY:null,near:60};
+  const first=PA.pickPassTarget(c),other=first==='a'?'b':'a';assert.equal(PA.pickPassTarget({...c,seen:id=>id===other}),other,'the one in the picture');assert.equal(PA.pickPassTarget({...c,seen:()=>false}),first,'nobody in the picture: as before');
+  pl.d.x=(pl.me.x+pl[other].x)/2;pl.d.y=175;assert.equal(PA.pickPassTarget({...c,seen:id=>id===other}),first,'never through a defender because he is in the picture');
+  const h=fs.readFileSync('lib/town/match/humanInputs.ts','utf8'),fr=fs.readFileSync('lib/town/fieldRuntime.ts','utf8'),rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8');assert.match(h,/h\.seen=f\.seen\?\?null;/);assert.match(fr,/frameIn\.seen=buttons\.seen\?\?null;/);assert.match(rt,/seen:upKey&&camCtl\.angle==='broadcast'&&!games\.isPuppet\(f\)\?seenNow:null/);
 });
 t('hidden numbers: a scripted child (slow, unsteady thumbs) on the small pitches has the ball, finds his team-mates, never plays an accidental long ball',()=>{
   const {run}=require('../scripts/easy-match-sim.cjs'),row=[];

@@ -582,7 +582,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
   const e=entryOf(format),hs=e?.humans.get(humanId);if(!e||!hs)return;if(!Number.isFinite(wx+wz))wx=wz=0;// one bad number never gets into the match
   const v=e.venue,c=Math.cos(v.yaw??0),s=Math.sin(v.yaw??0),sx=(wx*c-wz*s)*250/v.width,sy=(wx*s+wz*c)*380/v.length,l=Math.hypot(sx,sy),m=Math.min(1,Math.hypot(wx,wz));
   frameIn.mx=l>1e-6?sx/l*m:0;frameIn.my=l>1e-6?sy/l*m:0;
-  frameIn.pass=buttons.pass;frameIn.passPower=buttons.passPower;frameIn.shoot=buttons.shoot;frameIn.shootPower=buttons.shootPower;frameIn.through=buttons.through;frameIn.tackle=buttons.tackle;frameIn.jockey=buttons.jockey;frameIn.sprint=buttons.sprint;frameIn.call=buttons.call;frameIn.save=buttons.save;frameIn.long=buttons.long;frameIn.trick=buttons.trick;frameIn.press=buttons.press;frameIn.aimX=buttons.aimX;frameIn.aimH=buttons.aimH;frameIn.narrow=buttons.narrow;
+  frameIn.pass=buttons.pass;frameIn.passPower=buttons.passPower;frameIn.shoot=buttons.shoot;frameIn.shootPower=buttons.shootPower;frameIn.through=buttons.through;frameIn.tackle=buttons.tackle;frameIn.jockey=buttons.jockey;frameIn.sprint=buttons.sprint;frameIn.call=buttons.call;frameIn.save=buttons.save;frameIn.long=buttons.long;frameIn.trick=buttons.trick;frameIn.press=buttons.press;frameIn.aimX=buttons.aimX;frameIn.aimH=buttons.aimH;frameIn.narrow=buttons.narrow;frameIn.seen=buttons.seen??null;
   e.sim.humanInput(hs.slot,frameIn);
   if(e.puppet&&humanId===OWN)accumulateIn(netIn,frameIn);// a friend's match: my controls go to the owner (lib/multiplayer/matchLink.ts)
  }

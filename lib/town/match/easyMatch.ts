@@ -40,8 +40,9 @@ export const EASY={
   /** headedTo: at least this pace (sim units / s), within `t` sim s, no farther past me than `miss`. */
   headed:{pace:20,t:1.2,miss:14},
   /** Pass: a team-mate farther than `m` metres is off a phone's screen: `w` score points less per unit beyond it. An upright phone sees
-   *  far ahead and little to the sides: beyond `side` metres across, a unit counts `sideW` times. */
-  near:{m:18,w:.5,side:11,sideW:4},
+   *  far ahead and little to the sides: beyond `side` metres across, a unit counts `sideW` times. One who is not in the picture at all costs `unseen` more (half as much as a
+   *  defender in the lane): the child passes to somebody, not to an arrow. */
+  near:{m:18,w:.5,side:11,sideW:4,unseen:20},
   /** The relay lets 4 roster changes through at once, then one every 2 s, and drops the rest without a word (roomCore MATCH_JOIN_RATE).
    *  We hold ourselves to it: `gapMs` between two changes of player, `keep` always left for Leave, back to the old player after `waitMs`. */
   net:{burst:4,perS:.5,keep:1,gapMs:2000,waitMs:2500},

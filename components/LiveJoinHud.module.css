@@ -196,6 +196,13 @@
 .actions[data-easy] .a[data-hot]:not(:active){transform:scale(1.05)}.actions[data-easy] .b[data-hot]:not(:active){transform:scale(1.16)}
 .actions[data-easy] [data-hot]::after{border-width:4px;box-shadow:0 0 0 2px #294f43a6}
 @media(hover:hover) and (pointer:fine){.actions[data-easy]>button{align-content:center;row-gap:2px}.actions[data-easy] .key{display:block;min-width:19px;margin:0;padding:3px 5px;border:0;border-radius:5px;background:#fff3d9;color:#294f43;font:800 12px/1 var(--btn-font,Arial),Arial,sans-serif;letter-spacing:0;text-align:center}}
+/* The teammate who gets my pass is off the picture: his white ring with the dark rim at the edge, his shirt in it, an arrow on it toward him. */
+.ballCue[data-mate]{transition:none}.ballCue[data-mate][data-show]{opacity:1}
+.ballCue[data-mate] svg{display:none}
+.ballCue[data-mate]::after{content:'';position:absolute;inset:1px;box-sizing:border-box;border:5px solid #fff;border-radius:50%;background:var(--bib,#ffd23f);box-shadow:0 0 0 2px #12353d,inset 0 0 0 2px #12353d}
+.ballCue[data-mate] .cueArrow{inset:-19px}
+.ballCue[data-mate] .cueArrow::before{margin-top:-9px;border-width:9px 0 9px 18px;border-left-color:#12353d}
+.ballCue[data-mate] .cueArrow::after{content:'';position:absolute;right:5px;top:50%;margin-top:-5.5px;border:solid transparent;border-width:5.5px 0 5.5px 11px;border-left-color:#fff}
 /* The replay's word and Skip go where the thumbs were (the buttons are faded out then). */
 .replay[data-easy]{top:auto;bottom:calc(var(--control-bottom,28px) + 34px)}
 .replay[data-easy] .replayTag{font-size:16px;letter-spacing:0;text-transform:none}

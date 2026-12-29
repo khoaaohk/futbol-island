@@ -147,7 +147,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   const free=(id:string)=>!!format&&games.canBe(format,ME,id),may=()=>!mayChange||!format||!games.shared(format)||mayChange();
   const tickIn:EasyTick={now:0,me:'',view:view as EasyModeView,inRange:false,near:false,stick:0,side:0,simX:135,keeperX:NaN,ring:null,sx:1,sy:1,shots:0,shared:false,replay:false,free,may,seen:seenNow};
   // The off-screen ball cue (Nov 7 2026): its last written screen point / angle and whether it shows (written on change only).
-  const ballV=new T.Vector3();let cueX=-1,cueY=-1,cueDeg=999,cueShown=false;
+  const ballV=new T.Vector3();let cueX=-1,cueY=-1,cueDeg=999,cueShown=false,cueMate=false;
   // Goal replays (lib/town/goalReplay.ts; the field runtime draws it): a broadcast replay angle behind the scorer on the TV side
   // (liveJoinCamera replayCamFrame) framing the goal mouth + ball + shooter, easing in to goal + ball for the finish (repTight);
   // eased in / out by replayW; reduced motion: two held shots, cut (no easing). The REPLAY tag + Skip under the score bar, the
@@ -341,13 +341,13 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
         // The ball off screen (Nov 7 2026 audit: on 11v11 it is > 25 m from you ~11% of the time): a small ball + arrow at the screen
         // edge pointing at it, clear of the score bar and both thumbs; hidden while the ball is on screen or a replay plays. One
         // pooled element, transform + opacity only, written when its whole-pixel spot or whole-degree angle changes.
-        {const bl=fieldBall(format),cue=el('[data-join-ballcue]');let show=false;
+        // Easy: while I have the ball the same element points at the teammate who gets my pass, if he is off the picture (his ring is not to be seen then).
+        {const bl=fieldBall(format),cue=el('[data-join-ballcue]');let show=false,mate=false;
           if(bl&&cue&&!replaying){ballV.copy(bl.position).project(camera);const bh=ballV.z>1,nx=bh?-ballV.x:ballV.x,ny=bh?-ballV.y:ballV.y;show=bh||Math.abs(nx)>.97||Math.abs(ny)>.95;
             if(play&&tipT>0){const W=innerWidth,H=innerHeight,bx=Math.abs(nx)*W/2,by=(1-ny)*H/2,low=upright(W/H)?H-upIn.bottom:H-14;lineHeld=!bh&&bx<Math.min(W/2,200)&&by>low-66&&by<low+10;}// the line waits while the ball is under it
-            if(show){const W=innerWidth,H=innerHeight,dx=nx*W/2,dy=-ny*H/2,hx=W/2-30,up=H/2-100,down=Math.max(H*.18,H/2-250),k=Math.max(Math.abs(dx)/hx,dy<0?-dy/up:dy/down,1);
-              const px=Math.round(W/2+dx/k),py=Math.round(H/2+dy/k),deg=Math.round(Math.atan2(dy,dx)*180/Math.PI);
-              if(px!==cueX||py!==cueY){cueX=px;cueY=py;cue.style.transform='translate('+px+'px,'+py+'px)';}
-              if(deg!==cueDeg){cueDeg=deg;cue.style.setProperty('--cue-deg',deg+'deg');}}}
+            if(show)cueTo(cue,nx,ny);
+            else if(play&&view.onBall&&Number.isFinite(view.passX)){ballV.set(view.passX,y+1,view.passZ).project(camera);const mh=ballV.z>1,mx=mh?-ballV.x:ballV.x,my=mh?-ballV.y:ballV.y;show=mate=mh||Math.abs(mx)>.98||Math.abs(my)>.96;if(mate)cueTo(cue,mx,my);}}
+          if(mate!==cueMate){cueMate=mate;set(cue,'data-mate',mate?'':null);if(mate)cue?.style.setProperty('--bib',colour);}
           if(show!==cueShown){cueShown=show;set(cue,'data-show',show?'':null);}}
         // Quick phrases: bubbles over heads (pooled), the AI's answers, the assist caption and the tackle wind-up cue.
         phraseHud.frame(dt,!replaying,simOf(format) as never,format,games.slotOf(format,ME)??'',fv,y,camera,view.onBall,reduced||matchFxLevel()==='light');
@@ -587,6 +587,13 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   }
   function fieldBall(f:LiveFormat){const es=games.entries;for(let i=0;i<es.length;i++)if(es[i].venue.id===f)return es[i].ball;return null;}
   window.addEventListener('pointerdown',onTap,{capture:true,passive:true});
+  /** The cue at the edge of the screen, toward a point outside it (nx, ny = where it is, -1..1). */
+  function cueTo(cue:HTMLElement,nx:number,ny:number){
+    const W=innerWidth,H=innerHeight,dx=nx*W/2,dy=-ny*H/2,hx=W/2-30,up=H/2-100,down=play&&upright(W/H)&&upIn.bottom>0?H/2-upIn.bottom-64/* over the line, off the thumbs */:Math.max(H*.18,H/2-250),k=Math.max(Math.abs(dx)/hx,dy<0?-dy/up:dy/down,1);
+    const px=Math.round(W/2+dx/k),py=Math.round(H/2+dy/k),deg=Math.round(Math.atan2(dy,dx)*180/Math.PI);
+    if(px!==cueX||py!==cueY){cueX=px;cueY=py;cue.style.transform='translate('+px+'px,'+py+'px)';}
+    if(deg!==cueDeg){cueDeg=deg;cue.style.setProperty('--cue-deg',deg+'deg');}
+  }
   function popWord(w:string){if(play){if(tipT>0&&!word)return;/* a lesson stays up */tip=w;tipT=1.2;word=true;return;}const pop=el('[data-join-pop]');if(pop){text(pop,w);pop.removeAttribute('data-show');void pop.offsetWidth;pop.setAttribute('data-show','');}popT=.9;}
   /** The aim mark the stick (world direction mx, mz, length len) or a drag on Shoot points at, judged on SCREEN against
    *  where the five marks are drawn (so "left" is the left the kid sees, in every camera angle). Fills aimPts. */
@@ -640,7 +647,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     const o=p.tick(t,sim);let mx=stk.x,mz=stk.z;
     if(o.run){const b=fieldBall(f),car=Number.isFinite(view.carrierX),dx=(car?view.carrierX:b?b.position.x:view.x)-view.x,dz=(car?view.carrierZ:b?b.position.z:view.z)-view.z,d=Math.hypot(dx,dz);if(d>1e-3){mx=dx/d;mz=dz/d;}}
     games.humanInput(f,ME,mx,mz,{pass:o.pass,passPower:0,long:0,through:o.through,trick:o.trick,press:o.press,shoot:o.shoot,shootPower:o.shootPower,aimX:o.aimX,aimH:o.aimH,tackle:o.tackle,call:o.call,save:o.save,jockey:false,sprint:sprint||held.s||edgeSprint||o.sprint,
-      narrow:(upKey===1||upKey===2)&&camCtl.angle==='broadcast'&&!games.isPuppet(f)/* in a friend's match his phone picks who gets my pass: both must pick the same */});
+      narrow:(upKey===1||upKey===2)&&camCtl.angle==='broadcast'&&!games.isPuppet(f)/* in a friend's match his phone picks who gets my pass: both must pick the same */,seen:upKey&&camCtl.angle==='broadcast'&&!games.isPuppet(f)?seenNow:null});
     if(o.did==='pass'){passer=me;passAt=now;}
     if(o.did==='pass')showTip('tapPass');else if(o.did==='shoot')showTip(view.incoming&&sim.ball.lofted?'volley':'mark');else if(o.did==='switch'||o.did==='tackle'||o.did==='trick'||o.did==='call'||o.did==='save')showTip(o.did);
     else if(view.incoming&&!view.keeper)showTip('meet');

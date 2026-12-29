@@ -39,7 +39,7 @@ function run(fmt,skill,variant,seed,mins,opt={}){
  const goTo=id=>{if(!sim.switchHuman(me,id))return false;me=id;S.switches++;play.moved(t);if(opt.gated)opt.gated(t);return true;};
  // the upright view, stepped as the page does it (liveJoinRuntime.ts upStep)
  const up=variant.includes('up')?UPV.createUpView():null,ui=UPV.createUpInput(),lens={ex:0,ey:0,ez:0,lx:0,ly:0,lz:0},W0=(x,y)=>opt.blue?[2*v.x-VN.liveWorldX(v,x,y),2*v.z-VN.liveWorldZ(v,x,y)]:[VN.liveWorldX(v,x,y),VN.liveWorldZ(v,x,y)];
- if(up){Object.assign(ui,{cx:v.x,cz:v.z,hw:v.width/2,hl:v.length/2,ground:v.elevation??0,ax:-Math.sin(yaw),az:-Math.cos(yaw),goalW:v.goalWidth,goalH:v.goalHeight,format:fmt,range:C.shotRangeU(fmt)/380*v.length},opt.screen);const tall=UPV.upright(ui.w/ui.h);if(!tall)ui.near=opt.screen.near??43.6;if(opt.blue){ui.ax*=-1;ui.az*=-1;}UPV.aimView(ui,tall);T.seen=id=>up.sees(...W0(sim.players[id].x,sim.players[id].y));}
+ if(up){Object.assign(ui,{cx:v.x,cz:v.z,hw:v.width/2,hl:v.length/2,ground:v.elevation??0,ax:-Math.sin(yaw),az:-Math.cos(yaw),goalW:v.goalWidth,goalH:v.goalHeight,format:fmt,range:C.shotRangeU(fmt)/380*v.length},opt.screen);const tall=UPV.upright(ui.w/ui.h);if(!tall)ui.near=opt.screen.near??43.6;if(opt.blue){ui.ax*=-1;ui.az*=-1;}UPV.aimView(ui,tall);T.seen=id=>!tall||up.sees(...W0(sim.players[id].x,sim.players[id].y));/* as the page: a wide screen shows enough */}
  const look=still=>{const b=sim.ball,q=sim.players[me];[ui.mx,ui.mz]=W0(q.x,q.y);[ui.bx,ui.bz]=W0(b.x,b.y);ui.by=ui.ground+.2+b.height;const to=b.owner===me?sim.humanTarget(me,'short'):!b.owner&&b.target&&b.target!==me&&sim.players[b.target].team==='gold'?b.target:null;if(to)[ui.tx,ui.tz]=W0(sim.players[to].x,sim.players[to].y);else ui.tx=ui.tz=NaN;const nx=!b.owner&&b.target?sim.players[b.target]:null;if(nx)[ui.nx,ui.nz]=W0(nx.x,nx.y);else ui.nx=ui.nz=NaN;up.step(ui,still?0:DT,false,lens);if(opt.onView)opt.onView(lens,sim,me);};if(up)look(true);
  const N=Math.round(mins*60/DT);
  for(let i=0;i<N;i++){t+=DT;const p=sim.players[me],b=sim.ball,own=b.owner,gy=8;
@@ -83,7 +83,7 @@ function run(fmt,skill,variant,seed,mins,opt={}){
    const gk=sim.ids.find(id=>sim.players[id].team==='blue'&&sim.players[id].isGK),h=sim.humans.get(me);
    T.now=t;T.me=me;T.view=view;T.inRange=rangeL;T.near=nearL;T.stick=Math.hypot(mx,my);T.side=mx;T.simX=p.x;T.keeperX=gk?sim.players[gk].x:NaN;T.ring=sim.humanTarget(me);T.shots=h?h.shotSerial:0;
    const o=play.tick(T,sim);S.pressLost=(S.pressLost??0)+(press&&!o.did?1:0);
-   fr.pass=o.pass;fr.passPower=0;fr.shoot=o.shoot;fr.shootPower=o.shootPower;fr.aimX=o.aimX;fr.aimH=o.aimH;fr.tackle=o.tackle;fr.press=o.press;fr.through=o.through;fr.trick=o.trick;fr.call=o.call;fr.narrow=!!up&&ui.tall;if(o.sprint)fr.sprint=true;
+   fr.pass=o.pass;fr.passPower=0;fr.shoot=o.shoot;fr.shootPower=o.shootPower;fr.aimX=o.aimX;fr.aimH=o.aimH;fr.tackle=o.tackle;fr.press=o.press;fr.through=o.through;fr.trick=o.trick;fr.call=o.call;fr.narrow=!!up&&ui.tall;fr.seen=up?T.seen:null;if(o.sprint)fr.sprint=true;
    if(o.tackle&&nearL&&t-tackleT>.6){S.tack++;tackleT=t;}
    if(o.run){const l=Math.hypot(b.x-p.x,b.y-p.y)||1;fr.mx=(b.x-p.x)/l;fr.my=(b.y-p.y)/l;}
    sim.humanInput(me,fr);sent=true;if(o.did==='switch'&&o.to)S.swPress=(S.swPress??0)+1;if(o.to)goTo(o.to);
