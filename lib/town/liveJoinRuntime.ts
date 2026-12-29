@@ -68,7 +68,7 @@ type Mode=JoinMode;
 const TEAM_NAME={gold:'Yellow',blue:'Blue'} as const,TEAMS=['gold','blue'] as const;
 /** The side names follow the format's bibs (beanLooks LIVE_BIB_KITS): the 9v9 plays in orange / purple, not yellow / blue. */
 const TEAM_NAMES:Partial<Record<LiveFormat,{gold:string;blue:string}>>={'9v9':{gold:'Orange',blue:'Purple'},'11v11':{gold:'Cyan',blue:'Orange'},beach:{gold:'Orange',blue:'Blue'},stadium:{gold:'Red',blue:'Blue'}};// beach: BEACH_KITS' orange vs blue shirts
-const teamName=(f:LiveFormat|null,t:'gold'|'blue')=>(f&&TEAM_NAMES[f]||TEAM_NAME)[t];
+const teamName=(f:LiveFormat|null,t:'gold'|'blue')=>{const n=(f&&TEAM_NAMES[f]||TEAM_NAME)[t];return n==='Cyan'&&matchEasy()?'Light blue':n;};// easy: a word a seven year old knows
 const TIP_KEY='fi2-join-tips-v1';
 /** The camera angle (lib/town/liveJoinCamera.ts) is kept for the browser session and across joins: a player who likes
  *  Wide gets Wide again next match. sessionStorage, so a new visit starts on Broadcast. */
