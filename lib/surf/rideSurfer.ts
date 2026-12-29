@@ -71,7 +71,7 @@ const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_,at0,clear_;
 void main(){
  if(k.x>.25&&k.x<.75){// a sheet of torn water thrown out from the splash (the foam's own picture): fingers at its end, holes that open as it flies
   float u=1.-k.y,v=q.y*.5+.5,x=q.x/(.42+.58*sqrt(v));if(abs(x)>1.)discard;/* narrow where it leaves the water, wide at its torn end */vec2 o=vec2(at0*.377,at0*.619),at=vec2(x*.17,v*.30-u*.16)+o;vec4 f=texture2D(tex,at),g=texture2D(tex,at*2.7+o.yx);
-  float h=f.b*.6+g.b*.4,fing=textureLod(tex,vec2(x*.15+o.x,o.y),2.).b*.75+textureLod(tex,vec2(x*.44+o.y,o.x+u*.05),2.).b*.45,top=(.30+1.0*fing)*(1.-x*x*x*x);
+  float h=f.b*.6+g.b*.4,fing=textureLod(tex,vec2(x*.15+o.x,o.y),2.).b*.75+textureLod(tex,vec2(x*.44+o.y,o.x+u*.05),2.).b*.45,top=min((.30+1.0*fing)*(1.-x*x*x*x),.95)/* no finger reaches the end of its card */;
   float d=(top-v)*.9-.42*(1.-h)*(.3+v)-(.55*(1.-g.a)+.30)*u*(.5+v)-.24*(.65-g.a)*(.35+v);d*=smoothstep(1.,.6,abs(x));
   float a=smoothstep(0.,.26,d)*smoothstep(0.,.30,v+.16*(g.b-.5))*(1.-smoothstep(.5,1.,u));if(a<.015)discard;gl_FragColor=vec4(mix(mix(shade,foam,.30),foam,smoothstep(.28,.66,h+.18*v+(g.y-.5)*.5)),a);
   #include <colorspace_fragment>
@@ -126,9 +126,9 @@ export function createSurfer(rigRoot:T.Object3D,colours:BoardColours=DEFAULT_BOA
  /** The breath of the tunnel as it lets you go: mist and drops shot past you out of the mouth. `k` 0..1 = how long you were in. */
  const spit=(s:State,k:number)=>{const d=s.spec.dir,H=s.spec.H,run=s.v;
   for(let i=0;i<110+60*k;i++){const a=rnd()*6.28,q=(.35+.65*rnd())*H*.42;spray(H*.5+Math.cos(a)*q,H*.48+Math.sin(a)*q*.85,s.pos.z-d*(.6+rnd()*2.6),Math.cos(a)*(1+2*rnd()),Math.sin(a)*1.6+1.5*rnd(),d*(run+1.5+rnd()*(5+4*k)),.007+rnd()*rnd()*.022);}
-  for(let i=0;i<12+8*k;i++){const a=rnd()*6.28,q=(.4+.6*rnd())*H*.42;mist(H*.5+Math.cos(a)*q,H*.5+Math.sin(a)*q*.8,s.pos.z-d*(.8+rnd()*2.4),Math.cos(a)*1.1,Math.sin(a)*.7+.5,d*(run+.6+rnd()*(3+2*k)),.35+rnd()*.5,.9+rnd()*.7);}};
+  for(let i=0;i<9+6*k;i++){const a=rnd()*6.28,q=(.80+.30*rnd())*H*.42;mist(H*.5+Math.cos(a)*q,H*.5+Math.sin(a)*q*.8,s.pos.z-d*(.8+rnd()*2.4),Math.cos(a)*1.1,Math.sin(a)*.7+.5,d*(run+.6+rnd()*(3+2*k)),.22+rnd()*.34,.9+rnd()*.7);}};
  /** While you are in there: a small gust that carries drops and mist past you, out of the mouth. */
- const breathOut=(s:State)=>{const d=s.spec.dir,H=s.spec.H;for(let i=0;i<34;i++){const a=rnd()*6.28,q=(.4+.6*rnd())*H*.36;spray(H*.5+Math.cos(a)*q,H*.48+Math.sin(a)*q*.8,s.pos.z-d*(1.5+rnd()*2.5),Math.cos(a),Math.sin(a)+1.2*rnd(),d*(s.v+3+rnd()*4),.03);}for(let i=0;i<5;i++){const a=rnd()*6.28,q=(.6+.4*rnd())*H*.4;mist(H*.5+Math.cos(a)*q,H*.5+Math.sin(a)*q*.8,s.pos.z-d*(1+rnd()*2),0,.3,d*(s.v+2+rnd()*2),.35+rnd()*.3,1.1);}};
+ const breathOut=(s:State)=>{const d=s.spec.dir,H=s.spec.H;for(let i=0;i<34;i++){const a=rnd()*6.28,q=(.4+.6*rnd())*H*.36;spray(H*.5+Math.cos(a)*q,H*.48+Math.sin(a)*q*.8,s.pos.z-d*(1.5+rnd()*2.5),Math.cos(a),Math.sin(a)+1.2*rnd(),d*(s.v+3+rnd()*4),.03);}for(let i=0;i<5;i++){const a=rnd()*6.28,q=(.85+.25*rnd())*H*.4;mist(H*.5+Math.cos(a)*q,H*.5+Math.sin(a)*q*.8,s.pos.z-d*(1+rnd()*2),0,.3,d*(s.v+2+rnd()*2),.22+rnd()*.22,1.1);}};
  /** A fan of water thrown off the top or up by a landing. */
  const fan=(s:State,count:number,force:number)=>{for(let i=0;i<count*.6;i++){const u=rnd(),a=(u-.5)*2.6;spray(s.pos.x-s.nose.x*.6+(rnd()-.5)*.3,s.pos.y+.08,s.pos.z-s.nose.z*.6+(rnd()-.5)*.5,-Math.cos(a)*force*(.25+.4*rnd())+s.normal.x*force*.35,force*(.55+.6*rnd()),Math.sin(a)*force*.8+s.spec.dir*s.v*.45,.01+rnd()*rnd()*.045);if(i%3===0)mist(s.pos.x-s.nose.x*.7,s.pos.y+.25,s.pos.z-s.nose.z*.7,-.5-rnd(),force*(.3+.3*rnd()),(rnd()-.5)*force*.9+s.spec.dir*s.v*.45,.22+rnd()*.34,.8);}};
  /** The newest sheet is already open, full of holes: small ones near the lens must not look like cards. */

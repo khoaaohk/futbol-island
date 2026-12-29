@@ -8963,3 +8963,14 @@ Every part of a ride has its own rules, and where one part ended the next asked 
 - Upright the whole board stays in the picture beside a small wave's tunnel (`surf-ride`, cut off in 1.43 % of the pictures before, about 1 % now).
 - Who dives while the foam lifts them goes down through it: board, head and lens dropped 1.2 m in one picture.
 - Script time of one picture (two steps and one lens) in Node on this Mac: 0.067 to 0.080 ms. No draw call, triangle, texture or shader changed. No phone has measured it.
+
+### The tunnel's wall without corners, 28 December 2026
+
+From a metre away the lines of light on the tunnel's wall had hard corners, as if it were folded paper. Two causes: every row of the mesh lies .43 m from the next on a tall wave, and the slow bend of the bands was read from a picture whose points lie a metre apart.
+
+- `waveParts` (surfWave.ts) gives the wall inside the tunnel half rows. They are paid for: where the wave is the same all along (deeper than 1.35 wave heights) one column does for two, and the half rows of the lip end where there is no lip. Triangles of wave and sea, weight 0: 16,896 to 16,672, weight 1: 14,189 to 14,181, weight 2 unchanged. `tests/surf-mesh.cjs` finds no slit at three weights and six tunnel lengths. The index has room for the longest tunnel; its unused end is zero and never drawn.
+- The bend is three waves in the vertex shader instead of two texture reads. Their clocks fit the hour at which `uRun.x` starts again.
+- With the lens in the tunnel (`uTube`) the middle strokes are a quarter weaker and the fine ones half as strong between one and three metres: they were a grey comb beside the surfer. Right beside the lens they stay. No new texture read, one more normal per point of the wall.
+- The spit runs along the walls, with 9 to 15 mists instead of 12 to 20. No finger of a thrown sheet reaches the end of its card any more.
+- The long track behind the board (`surfTrail.ts`) begins without an edge, is torn on both sides and is down to threads after two seconds. The same two reads and 142 triangles.
+- Same moment, live and new, real build, upright: 20 draws and 39,162 triangles to 20 and 38,684 in the tunnel. Chip time on this Mac in the lab could not be told apart (differences of -0.25 to +0.27 ms with a spread of over 1 ms, other work running). No phone has measured it.
