@@ -73,27 +73,28 @@ vec3 lies(vec3 p,float n,vec2 m){return vec3(p.xy*n+m*p.z,n*p.z)/96.;}
 // E = where the tunnel begins to close (as rollQ has it), in H behind the falling lip
 float closes(float L,float hollow){return mix(.5,L+1.35,hollow);}
 float turns(float D,float E){return smoothstep(-E+.85,-E-.05,D)*smoothstep(-E-3.2,-E-1.9,D);}
-float spin(float H){return 3./sqrt(H);}/* rad/s: a big wave turns slower */
-vec3 wheel(vec3 p,float H,float t){float a=t*spin(H),c=cos(a),s=sin(a);vec2 o=p.xy-EYE*H;return vec3(c*o.x-s*o.y,s*o.x+c*o.y,p.z-t*.22);}
+float turned(float H,float t){return mod(t*3./sqrt(H),6.2831853);}/* how far round it is: a big wave turns slower */
+vec3 wheel(vec3 p,float H,float t){float a=turned(H,t),c=cos(a),s=sin(a);vec2 o=p.xy-EYE*H;return vec3(c*o.x-s*o.y,s*o.x+c*o.y,p.z-t*.22);}
 `;
-export const WHITE = `${WHITE_AT}vec3 back_(vec3 v,float H,float t){float a=t*spin(H),c=cos(a),s=sin(a);return vec3(c*v.x+s*v.y,c*v.y-s*v.x,v.z);}
+export const WHITE = `${WHITE_AT}vec3 back_(vec3 v,float H,float t){float a=turned(H,t),c=cos(a),s=sin(a);return vec3(c*v.x+s*v.y,c*v.y-s*v.x,v.z);}
 // lean (xyz) and height of the heaps; the big ones soft, the small ones on their crowns and bent aside by them: no even row of balls. px = the size of a point of the picture, metres
 vec4 heaps(vec3 p,float zs,float H,float e,float t,float px){vec2 n=blocks(H);float la=max(log2(max(px*.5*n.x,1e-4)),.4),lb=max(log2(max(px*.5*n.y,1e-4)),0.);vec4 f=vec4(0.),g=f;
  if(e<1.){vec3 q=vec3(p.x,p.y+t*1.3,zs);vec4 A=textureLod(uFoam3,lies(q,n.x,M1),la);A.rgb-=.5;vec4 B=textureLod(uFoam3,lies(q,n.y,M2)+.37+A.rgb*.16,lb);B.rgb-=.5;f=(1.-e)*vec4(A.xy,A.z+dot(A.xy,M1)/n.x,A.a);g=(1.-e)*vec4(B.xy,B.z+dot(B.xy,M2)/n.y,B.a);}
  if(e>0.){vec3 q=wheel(p,H,t);vec4 A=textureLod(uFoam3,q*n.x/96.,la);A.rgb-=.5;vec4 B=textureLod(uFoam3,q.yzx*n.y/96.+.37+A.rgb*.16,lb).brga;B.rgb-=.5;f+=e*vec4(back_(A.xyz,H,t),A.a);g+=e*vec4(back_(B.xyz,H,t),B.a);}
- float busy=mix(.4,1.,smoothstep(.30,.66,f.a));return vec4(f.xyz*3.2+g.xyz*2.4*busy,f.a*.6+mix(.45,g.a,busy)*(1.-.6));}
+ float busy=mix(.4,1.,smoothstep(.30,.66,f.a));return vec4(f.xyz*3.2+g.xyz*2.4*busy,f.a*.6+mix(.45,g.a,busy)*.4);}
 // the light: a lit crown, a half tone, a shade of the wave's own teal, and where it is thin or deep the turquoise water itself. N = the way the whole mass looks there, s, h = its heaps, p = where (in H). At the end of the
 // tunnel sheet, wall and floor look the same way: the light tells of heaps, not of who drew them
 vec3 milk_(float a){return mix(uBody,uFoam*vec3(.66,1.02,1.03),a);}
 vec3 whiteLight(vec3 N,vec3 s,float h,vec3 p,float e,float dir,float thin){vec3 N0=normalize(mix(N,vec3(.12,.42,.80*dir),.90*e));s-=dot(s,N0)*N0;vec3 S=normalize(uSun*vec3(.5,.4,.5)+vec3(.5,.80,.12*dir));float l=dot(normalize(N0+s),S),k=.34-.08*e+.42*l+.75*(h-.5)+e*.62*(.8*(p.y-.45)+.5*(p.x-.8));
  vec3 shade=mix(uShade,uBody,.5),c=mix(mix(uDeep,uBody,.62),shade,smoothstep(.0,.24,k*mix(.6,1.,smoothstep(.05,.62,h))));c=mix(c,mix(shade,uFoam,.62),smoothstep(.22,.44,k));c=mix(c,uFoam*mix(vec3(1.),uSunCol,.13),smoothstep(.50,.72,k));
  return mix(c,milk_(.34),thin);}
-// the whole of it: colour and how much it covers. k = how much foam there is here (0 none, 1 the mass). At the end of the tunnel streaks run through it that follow the turn of the wall: the foam's picture drawn out round the eye, faster than nothing in it, so it is seen to roll
-vec4 whiteWater(sampler2D pic,vec3 p,float zs,vec3 N,float k,float e,float H,float dir,float t,float px){vec4 q=heaps(p,zs,H,e,t,px);float h=q.w;vec3 s=q.xyz;
- if(e>0.){vec2 o=p.xy-EYE*H;float r=max(length(o),.02),v=(r+p.z*dir)/H+(q.w-.5)*.16+.05*sin(5.*atan(o.x,-o.y)+p.z*dir*3./H+t*.7),a=atan(o.x,-o.y)*.15915494+t*spin(H)*.15915494,lod=log2(max(px*230./H,1.))+1.3*smoothstep(.0035,.0012,px/H)/* close by its lines are drawn softer, or it looks like cut marble */;
-  vec4 A=textureLod(pic,vec2(a+v*.2,v*.85-a),lod),B=textureLod(pic,vec2(3.*a+v*.2*2.+.3,v*2.1-3.*a)+(A.xy-.5)*.10,lod+1.);float hh=A.b*.5+B.b*.5,lace=A.a*.45+B.a*.55,m=e*mix(.50,.95,smoothstep(1.02,.62,k))*mix(.30,1.,smoothstep(.12,.50,k))/* at the very edge curds, not arcs: thin arcs were scratches */*smoothstep(.06,.22,r/H);
-  h=mix(h,clamp(hh*1.15+(lace-.5)*.30-.06,0.,1.),m);vec3 er=vec3(o/r,dir);s=mix(s,er*((A.y-.5)*2.4+(B.y-.5)*1.8)+vec3(-er.y,er.x,0.)*(A.x-.5)*.6,m*.9);}
- if(k<1.&&e>0.){vec2 o=p.xy-EYE*H;/* its edge reaches out in arms, now here, now there */k+=(textureLod(pic,vec2(2.*(atan(o.x,-o.y)+t*spin(H))*.15915494,.21+t*.017),3.).b-.5)*.5*e*k*(1.-k)*4.;}
+// the whole of it: colour, and how much it covers. q = its heaps there (heaps()), k = how much foam there is (0 none, 1 the mass). At the end of the tunnel streaks run through it that follow the
+// turn of the wall (the foam's own picture, drawn out round the eye) and go round with it: they make it roll
+vec4 whiteWater(sampler2D pic,vec4 q,vec3 p,vec3 N,float k,float e,float H,float dir,float t,float px){float h=q.w;vec3 s=q.xyz;
+ if(e>0.){vec2 o=p.xy-EYE*H;float r=max(length(o),.02),at=atan(o.x,-o.y),a=fract((at+turned(H,t))*.15915494),v=(r+p.z*dir)/H+(h-.5)*.16+.05*sin(5.*at+p.z*dir*3./H+t*.7),lod=log2(max(px*230./H,1.))+1.3*smoothstep(.0035,.0012,px/H)/* close by its lines are drawn softer, or it looks like cut marble */;
+  vec4 A=textureLod(pic,vec2(a+v*.2,v*.85-a),lod),B=textureLod(pic,vec2(3.*a+v*.4+.3,v*2.1-3.*a)+(A.xy-.5)*.10,lod+1.);float m=e*mix(.50,.95,smoothstep(1.02,.62,k))*mix(.30,1.,smoothstep(.12,.50,k))/* at the very edge curds, not arcs: thin arcs were scratches */*smoothstep(.06,.22,r/H);
+  h=mix(h,clamp((A.b+B.b)*.575+(A.a*.45+B.a*.55-.5)*.30-.06,0.,1.),m);vec3 er=vec3(o/r,dir);s=mix(s,er*((A.y-.5)*2.4+(B.y-.5)*1.8)+vec3(-er.y,er.x,0.)*(A.x-.5)*.6,m*.9);
+  if(k<1.)k+=(textureLod(pic,vec2(2.*a,.21+t*.017),3.).b-.5)*2.*e*k*(1.-k);/* its edge reaches out in arms, now here, now there */}
  float d=k*1.8+(h-.55)*1.25-.84,al=smoothstep(-.04,mix(.34,.14,smoothstep(.1,.5,k)),d);return vec4(whiteLight(N,s,h,p/H,e,dir,(1.-smoothstep(.02,.34,d))*.75),al);}
 `;
 export const BODY_VERT = `${WAVE_GLSL}${ROLL_GLSL}${WHITE_AT}
@@ -121,7 +122,7 @@ void main(){float a=position.x,D=position.y,H=uWave.x,L=uWave.y,t=uRun.x*uPace;b
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export const BODY_FRAG = `precision highp float;precision highp sampler3D;uniform highp vec4 uForm[6];varying vec3 vP,vN;varying vec4 vL,vI,vJ;uniform vec4 uWave,uRun,uBig;uniform sampler2D uFoamTex;
 ${LIGHT}${WHITE}
-void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N0=normalize(vN);float in_=vJ.z;float px=length(fwidth(vP))*.7;vec4 q=heaps(vL.xyz,vL.w,uWave.x,vJ.x,uRun.x*uPace,px);float h=q.w;vec3 c=whiteWater(uFoamTex,vL.xyz,vL.w,N0,1.1,vJ.x,uWave.x,uWave.z,uRun.x*uPace,px).rgb;
+void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N0=normalize(vN);float in_=vJ.z;float px=length(fwidth(vP))*.7;vec4 q=heaps(vL.xyz,vL.w,uWave.x,vJ.x,uRun.x*uPace,px);float h=q.w;vec3 c=whiteWater(uFoamTex,q,vL.xyz,N0,1.1,vJ.x,uWave.x,uWave.z,uRun.x*uPace,px).rgb;
  // where it stops: round heaps against what is behind, round toes on the water; old white water opens, creases first
  vec3 s=q.xyz-dot(q.xyz,N0)*N0;float graze=max(dot(normalize(N0+s*.6),V),1.5*dot(N0,V)-.40),d=graze-.03+.34*(h-.62)+vJ.x/* in the tunnel its own kind is behind it */;
  float foot=vI.y+(vI.w>1.?.02:.03);d=min(d,foot*6.-(1.-h)*.55+vJ.x);
