@@ -22,10 +22,4 @@ export function playerDots(cells:readonly MapCell[],me:{x:number;z:number}|null,
  return out;
 }
 
-/** The count badge: none for one player, the number up to 9, then "9+". */
-export const playerBadge=(n:number):string|null=>n<=1?null:n>9?'9+':String(n);
-
-/** One dot round (0,0), 26 map units across, its count at its shoulder: one drawing for both sides of the map (SVG text). Nov 21 2026 (owner: "make the other players
- *  indicator not a white color, more visible on the map"): violet stands apart from the teal sea, the sand, the green land, your pink marker and the friends' gold dots. */
-export function playerMark(n:number):string{const b=playerBadge(n),w=b&&b.length>1?15:11;
- return '<circle r="13" fill="#7a4fe0" opacity=".3"/><circle r="6.5" fill="#7a4fe0" stroke="#ffffff" stroke-width="2"/>'+(b?`<g transform="translate(7 -7)"><rect x="${-w/2}" y="-5.5" width="${w}" height="11" rx="5.5" fill="#4b2a9e"/><text y="3.4" text-anchor="middle" fill="#ffffff" font-size="8.5" font-weight="900" style="font-family:Arial,Helvetica,sans-serif">${b}</text></g>`:'');}
+/* how a dot looks, with its count: one drawing for both sides of the map */export {playerBadge,playerMark} from './mapSheet';

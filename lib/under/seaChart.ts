@@ -10,8 +10,7 @@ import {FOLD_CSS,folds} from './fold';
 import {ABOVE} from './isleMarks';
 import {PLACE_PICTURE} from './placePictures';
 import type {Crowd} from './crowd';
-import {playerMark} from '../town/playerMarks';
-import {clearOf,mapLabelScale,markR,onGround,PAPER,picture,QUIET,QUIET_LINE,quietMark,QUIET_R,sheetScale,SHORT,SIDES,twoLines,YOU_MARK} from '../town/mapSheet';
+import {clearOf,mapLabelScale,markR,onGround,PAPER,picture,QUIET,QUIET_LINE,quietMark,QUIET_R,sheetScale,SHORT,SIDES,twoLines,YOU_MARK,playerMark} from '../town/mapSheet';
 /** The round map's pictures of the same file moved to seaShore.ts; whoever knew them here still finds them. */
 export {shoreOf,shoreSteps,paintLand,paintChart} from './seaShore';
 export type ChartPlace={id:string;name:string;x:number;z:number;/** You have been there. */seen:boolean;/** Its lost football is found. */ball:boolean;/** What its football teaches. */lesson?:string};
