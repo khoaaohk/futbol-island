@@ -11,7 +11,7 @@ import {MIN_SESSIONS,type Cell} from './learning';
 import {PRIVACY_SECTION_IDS,START_AMOUNTS} from './startIds';
 
 export type StartStep={id:string;label:string;sessions:Cell};
-export type StartFunnel={id:'new'|'restore'|'returning'|'break'|'home'|'exits';title:string;steps:StartStep[];side:StartStep[]};
+export type StartFunnel={id:'new'|'restore'|'returning'|'break'|'home'|'exits'|'speed';title:string;steps:StartStep[];side:StartStep[]};
 export type StartReport={
  hasData:boolean;min:number;hidden:number;
  /** visitors / sessions of the start-page subset (null when the storage update is missing, `partial` when some days lack it). */
