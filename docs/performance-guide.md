@@ -9108,3 +9108,53 @@ endless CSS loops (palms, flag, glints, sun).
 - Other players of the public island show on both sides with the same dots (`playerMark` in `lib/town/mapSheet.ts`; `components/PlayerMapDots.tsx` and `lib/under/crowd.ts`). Both read the relay's cells from `lib/multiplayer/mapDots.ts`. No message, no timer: the open side hears of a change, every 5 s at most; closed, or under the other side, it does not listen (`tests/map-everyone.cjs`). The dots of players and friends lie above the names on both sides: since the names stand on paper (27 December) they hid whoever stood under one on the island's side. On the sea's side a name takes the side of its sign without a dot, if it has the choice, and none goes because of one.
 - The small round maps, on land and in the sea, leave other players out: a cell is 25 m wide and changes every 5 s, on a map of what is right beside you. (Under water strangers themselves are drawn since the evening of the same day: "Everybody of the public island is there when you get to their dot", below.)
 - No phone has measured any of it.
+
+## Everybody of the public island is there when you get to their dot (Dec 29 2026, branch `sea-everyone`)
+
+Owner: "other players show as dots out at sea, but strangers aren't drawn underwater, so if you swim to a dot you won't see anyone there. You should be able to see anyone that's playing on the
+public game", except "the play with friends where it's your private invite". The relay had told it all since `Cap.Sea` (Dec 26): a world socket is offered it as a party is, and gets the true place and
+depth of every stranger within 160 m (level distance; depth does not count). Only the page left them out. Nothing of the relay or the protocol changed.
+
+| where they are | I am on land, on a boat, in the air, at the top | I am under water, however I travel, in a cave or wreck |
+|---|---|---|
+| on land, a boat, a ride of the island | drawn (as before) | not drawn: the sea has no picture of the land; the map shows them |
+| swimming at the top | drawn (as before) | drawn, from below too |
+| diving, 1.8 m down or more | their name over the spot and "Diving", no body (below) | drawn: mask, fins, their look, name, emotes |
+| submarine, manta, sailfish | the same | a stretched swimmer with a string of bubbles: the wire does not say what carries them |
+| in the Current | the same | from inside: whoever is in it with you; from outside: whoever is within sight |
+| surfing | on a board in the line-up off The Point, "Surfing" | not drawn |
+| in a room (Arcade, Museum ...) | not drawn; only who is in the same room | not drawn |
+| a private party | not drawn, and they do not see the public island: two different rooms of the relay | the same |
+
+Whoever surfs sees nobody else: the ride is a picture of its own with two islanders in it (what others would cost there: end of this section).
+
+- **Below** (`lib/under/pals.ts`; the party's friends were drawn by it since Dec 26): in a world everybody in it is a stranger and goes by the island's rules (`lib/graphics/remotePublic.ts`): the name the
+  relay made up, whatever else came along; the visit's Hide and Report list; six emotes a minute (already in `connection.ts`); 40 % solid within 1.2 m of you, 2.2 m of the lens, or
+  within 1.2 m of the line between the two (a swimmer lies: on land it is 1.2 and .7), as a grain in the one drawing (`palThin`), no blending. The nearest are drawn, the others keep their names (eight
+  names, 25 m).
+- **How many**: six bodies on a cool phone, as on land; three and one when the sea takes its load down; none with the Battery saver (computer 8, 4, 1). It was 3, 2, 1 while only friends were drawn. The sea
+  holds its own limit of draw calls and triangles, so more people cost a little far reef, not more drawing. A body is at most 330 KB; three spare ones are kept.
+- **Nobody is drawn inside you** (`apart`, friends too): whom the reports put into your place goes round it in one wave, 0.95 m from your middle (manta 1.5, sailfish 1.7, submarine 2.1), on one side, by a
+  spring without a swing: hardest push 14 m/s2, no more than a swimmer's own. Nobody is solid: you feel nothing of it, nor do they.
+- **Seen from the island** (`townBridge.ts adaptFriend`): the island's water is not see-through further down than about 1.8 m, so a swimmer at the top over somebody who is deep was a person who was not
+  there when you got to them. Now `sunk`: no body and no ring, their name over the spot with the line "Diving". As the water clears on your way down that goes and their own body shows; never both.
+- **Surfers** (`lib/surf/pointSurfers.ts`, in the deck people's chunk): of a surfer the relay knows only that they are busy, on the deck. They stood there in a green bubble; now they sit astride a
+  board in the line-up, six places beside and behind the spot where a ride begins, on the swell. A hook (`elsewhere`, roomParty.ts) rewrites the sampled pose; bodies, names, Hide and the caps stay
+  those of `remoteAvatars.ts`. One small mesh a board, made when the first of them is out there.
+- **Hide and Report below**: a tap on somebody (body, hands, fins or name; `hud.ts` `touch`, a still touch under 0.3 s on either side of the screen) opens the island's own card
+  (`components/party/PlayerCard.tsx`, hung over the sea's page). The Friends button's list works there too and starts at the nearest.
+- **Names from the island**: a swimmer's plate is as wide on the glass as one 34 m off (the lens hangs close behind a swimmer; two plates filled a phone), and the line over a name ("Surfing", "Diving", "Away")
+  never lies on the name: the plate shrinks with the distance, the line does not, so from 15 m on it is lifted. This holds for busy friends on land too.
+- **Loaded**: before the first picture 7,570 KB raw and 2,637 KB gzip, inside the limit by 419 bytes raw. The tap and the list of who is near are handed to the sea by Town (`SeaPorts.tap`, `.near`): imported
+  by the sea's room they were packed twice and the build was 896 bytes over. Nothing is fetched or drawn below while nobody is in the water within 160 m.
+- **Measured** (the real build, 390x844, Chrome with the chip slowed four times, 30 pictures a second; everything the page's thread did, per picture): nobody near 2.4 ms, 34 draws, 42k triangles; one 2.3 ms, 36 draws; three 2.4 ms, 39 draws, 47k; six people with three bodies 2.3 to 2.5 ms, 40 draws; six
+  with six bodies 2.6 to 3.0 ms, 41 draws (the sea's own limit), 57k. So a body is about a tenth of a millisecond a picture; what swims by moves the number by more (nobody near, a minute later: 4.3 ms). That is work, not heat: no real phone was measured.
+- **Tests**: `under-pals.cjs` (a stranger near you is drawn, a hidden one is not, a party sees no stranger and no stranger the party; each with a fault that must turn it red), `mp-public-draw.cjs` (divers from
+  the island), `surf-others.cjs`, `under-sub.cjs` (the touch). In the real build on a local relay: `_recovery-nov20/dec29/everyone1/` (`below`, `cross`, `card`, `two`, `point`, `cost`), looked at by day, at sunset and at night
+  at 390x844 and 1280x800. Two real pages drew each other 3 cm from where they were. The relay keeps whoever drops out for a while as "Away": give every run a fresh one.
+- **Football**: who is near you is what a player looks up for ("Good players look before they move"); the dots say where to look, and now somebody is there to wave to and to pass to.
+- **Known**: two people in one line of sight cover each other's names, as on land. A dot on the map is a square of 25 m, up to 5 s old, and does not say how deep. A world holds up to 30 players; there may be a second one, with its own dots. The relay hides two people from each
+  other for half a minute after one has followed the other within 4 m for 45 s over 30 m; two strangers who ride the Current side by side can run into that.
+- **Would need the relay or the owner's word** (nothing of it is built): which ride somebody uses below could go in the unused gait slot of the `Cap.Anim` tail (-1 for a swimmer today; old pages and today's
+  relay let 1 to 3 through unread), but it tells more about a person than now. Surfers who see each other ride need a true place and phase on the wire: a new mode and The Point's sea in the relay's bounds,
+  and in the ride people who duck and rise with its waves: about 9 more draws and three more bodies in the heaviest picture of the game.
