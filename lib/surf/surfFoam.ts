@@ -22,7 +22,7 @@ const SIZE = [
 ];
 /** The soft edge goes into the coverage only; the picture's own alpha stays 1. Otherwise the page behind the canvas (light blue) is added along every edge on iPhones: bright cyan hairlines. */
 const COVER = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor } as const;
-const TRY_ = [new T.Vector4(.20, .16, 3.2, 2.4), new T.Vector4(.6, .05, .62, .34), new T.Vector4(.50, .12, .42, .75), new T.Vector4(.34, 6, .02, 40)];
+const TRY_ = [new T.Vector4(.20, .14, 2.8, 1.7), new T.Vector4(.62, .10, .55, .34), new T.Vector4(.50, .12, .40, .80), new T.Vector4(.34, 6, .02, 28), new T.Vector4(2.9, .8, .4, 0), new T.Vector4(.16, .40, 0, .62)];
 /** Where the rows of the sheet stand along the crest (D), from the first splash back: close together where the end of the tunnel closes, for there its heaps stand against the light. */
 function rowsAt(along: number, L: number): number[] {
   const from = -1.36, to = from - L - 49, step = .02, wide = (D: number) => D > -L - 1 ? .12 : D > -L - 3.6 ? .08 : .16 + .06 * (-L - 3.6 - D), sum = [0]; for (let D = from; D > to; D -= step) sum.push(sum[sum.length - 1] + step / wide(D - step / 2));
@@ -34,7 +34,7 @@ export class SurfFoam {
   readonly group = new T.Group(); private long = 0; private body: Drawn<T.BufferGeometry>; private lumps: Drawn<T.InstancedBufferGeometry>; private spray: Drawn<T.InstancedBufferGeometry>; private beads: Drawn<T.InstancedBufferGeometry>; private picture = foamTexture(); private solid = foamSolid();
   constructor(U: SurfUniforms, private tier: SurfTier, spec: WaveSpec) {
     const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches, size = SIZE[tier], uniforms = { ...U, uFoamTex: { value: this.picture.texture }, uFoam3: { value: this.solid.texture }, uTry: { value: TRY_ }, uPace: { value: calm ? .5 : 1 } };
-    Object.assign(U, { uFoamTex: uniforms.uFoamTex }); // the wave draws the lying foam with the same picture (FOAM_FIELD)
+    Object.assign(U, { uFoamTex: uniforms.uFoamTex, uFoam3: uniforms.uFoam3, uTry: uniforms.uTry, uPace: uniforms.uPace }); // the wave draws the lying foam with the same picture (FOAM_FIELD)
     let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     const many = (pos: number[], idx: number[], seeds: number[][]) => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.setAttribute('aSeed', new T.InstancedBufferAttribute(new Float32Array(seeds.flat()), 4)); g.instanceCount = seeds.length; return g; };
     const put = <G extends T.BufferGeometry>(g: G, name: string, order: number, m: T.ShaderMaterialParameters) => { const mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms, ...m })); mesh.frustumCulled = false; mesh.name = name; mesh.renderOrder = order; this.group.add(mesh); return mesh; };
