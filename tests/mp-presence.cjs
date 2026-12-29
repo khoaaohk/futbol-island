@@ -66,12 +66,11 @@ t('resolvePresence: flag, each lock value, tutorial, stored choice, party wins, 
   eq({party:true,lock:'off'},'solo','locked-off');   // a grown-up's Off beats everything
 });
 
-t('store: holdout default when nothing is stored (on -> public, hold -> solo), a stored choice wins, flag off never makes a seed',()=>{
-  const seedFor=arm=>{const W=world();for(let i=0;;i++){const s=i.toString(16).padStart(32,'0');if(W.ho.holdoutArmFor(s)===arm)return s;}};
-  const on=seedFor('on'),hold=seedFor('hold');
+t('store: every device starts with other players when nothing is stored (the holdout ended Dec 29 2026), a stored choice wins, flag off never makes a seed',()=>{
+  const on='0'.repeat(32),seeds=Array.from({length:300},(_,i)=>i.toString(16).padStart(32,'0'));
   let W=world();W.local.setItem('fi2-holdout-v1',on);let s=W.pm.presence.get();assert.equal(s.choice,'public');assert.equal(s.defaulted,true);
-  W=world();W.local.setItem('fi2-holdout-v1',hold);s=W.pm.presence.get();assert.equal(s.choice,'solo');assert.equal(s.defaulted,true);
-  W=world();W.local.setItem('fi2-holdout-v1',hold);W.local.setItem('fi2-presence-mode-v1','others');s=W.pm.presence.get();assert.equal(s.choice,'public');assert.equal(s.defaulted,false);
+  {const H=world().ho;assert(seeds.every(x=>H.holdoutArmFor(x)==='on'),'no seed starts alone, the ones drawn before Dec 29 included');}
+  W=world();W.local.setItem('fi2-presence-mode-v1','others');s=W.pm.presence.get();assert.equal(s.choice,'public');assert.equal(s.defaulted,false);
   W=world();W.local.setItem('fi2-presence-mode-v1','solo');assert.equal(W.pm.presence.get().choice,'solo');
   W=world({NEXT_PUBLIC_MULTIPLAYER:'1'});s=W.pm.presence.get();assert.equal(s.mode,'solo');assert.equal(s.reason,'flag');assert.equal(W.local.getItem('fi2-holdout-v1'),null,'no seed without the flag');
   W=world();W.local.setItem('fi2-holdout-v1',on);const ev=[];W.pm.presence.onEvent(e=>ev.push(e));W.pm.presence.setChoice('solo');

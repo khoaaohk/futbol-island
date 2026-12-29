@@ -10,8 +10,10 @@
  * Clearing site data makes a new seed (and so a new draw), like every other device key.
  */
 export const HOLDOUT_KEY = 'fi2-holdout-v1';
-/** Share of devices in the holdout, in tenths of a percent (100 = 10%). */
-export const HOLDOUT_PER_MILLE = 100;
+/** Share of devices in the holdout, in tenths of a percent. ENDED on Dec 29 2026: 0 (it was 100 = 10% since Nov 12). Owner: "You should be able to
+ *  see anyone that's playing on the public game"; a device must not start alone without its player's choice. "Just me", the friends' invite and
+ *  the grown-up lock work as before; the seeds stay on the devices, unused. */
+export const HOLDOUT_PER_MILLE = 0;
 export type HoldoutArm = 'on' | 'hold';
 const SEED_RE = /^[0-9a-f]{32}$/;
 

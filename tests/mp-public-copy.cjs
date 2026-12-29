@@ -150,11 +150,11 @@ ok('helpers count with the flag on, once / capped per session, minutes from the 
 });
 
 // ---- 4. holdout ----------------------------------------------------------------------------------------------------------
-ok('holdout: stable per seed, about 10% over 10,000 seeds, only the default mode',()=>{
+ok('holdout: ended Dec 29 2026 (nobody starts alone without choosing it), stable per seed, only the default mode',()=>{
  const H=createLoader()('lib/multiplayer/holdout.ts');
  const seed='0123456789abcdef0123456789abcdef';for(let i=0;i<5;i++)assert.equal(H.holdoutArmFor(seed),H.holdoutArmFor(seed));
  let hold=0;for(let i=0;i<10000;i++)if(H.holdoutArmFor(crypto.randomBytes(16).toString('hex'))==='hold')hold++;
- assert(hold>850&&hold<1150,'share '+hold/100+'%');
+ assert.equal(hold,0,'owner: everybody on the public game can be seen');
  const mem=new Map(),st={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)};
  H.resetHoldout();const a=H.holdoutArm(st,()=>seed);assert.equal(mem.get('fi2-holdout-v1'),seed);
  H.resetHoldout();assert.equal(H.holdoutArm(st,()=>'ffffffffffffffffffffffffffffffff'),a,'the stored seed wins');
