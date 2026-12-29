@@ -8935,6 +8935,16 @@ Work on what comes after the start: memory that stays, pictures nobody needs, st
 - **Room between two of a family: not solved.** `apart()` in `lib/under/life/body.ts` measures with the true half length of each one and slips aside, level. Twelve seeds, drawn bodies: orcas 24.3 cm deep in 6.8 % of the near looks before, 25.2 cm in 3.8 % after (swimmer), 19.9 cm in 4.2 % before, 26.8 cm in 2.7 % after (manta). Dolphins 4.0 % before, 7.3 % after (swimmer). The shares rest on 4 to 18 looks each, so this shows no gain. A first run on a few seeds had looked much better. Judge a change here on seeds it was not tuned with.
 - These numbers come from the code in Node, not from a phone.
 
+### What the sea looks like close up, Dec 28 2026
+
+- **Sand.** The small ripples in the B channel of the sea's picture (`seaPainter(..., crests)` in `lib/under/paint.ts`) are long crests that fork, and the ground reads its small and its large ones in one direction. The duck dive keeps the old picture. Same size, same reads.
+- **Corals** have a skin of cups. It comes from `uCarpet`, which was bound already: one read in place of the one that showed nothing.
+- **Gold** (`pat` above .9 on a single large thing, `metal` in `lib/under/field.ts`) mirrors the water by its own angle, no picture and no draw more.
+- **A landmark past your sight is not drawn**, as the floor is not. A stack 100 m away stood in the blue as a flat dark cut-out. At the great cup that is one draw and about 1,000 triangles less.
+- **In the caves** you and the lens stay under the stone lips round the holes in the roof (`underLips` in `lib/under/seaPlaces.ts`). The middle of each hole stays free, it is the way out.
+- **Cost.** Seven places at day, sunset and night, both trees through the same lens: draws between 1.0 less and .4 more, triangles between 2.2 % less and 1.5 % more, which is the spread of one tree with itself. One first run at the boulders was 6.5 % higher. Three more on each tree were not. GPU time was not measured, and the coral branch does a little more arithmetic than before.
+- Seen in the lab (`_recovery-nov20/dec29/under/labturn.sh`, the sea without a build), not yet in a production build and on no phone.
+
 ### Board wake and fin bubbles, Dec 27, local trial on `codex/board-wake`
 
 The wake follows the board through a turn. `SurfTrail.pushBoard` projects the waterline near the centre fin onto the slope at the tail's own position along the crest. The trail moves with the water and fades on both sides of a jump. In the existing wash mesh the rail sheet builds with lean, tapers at the base and blends into patches of foam. Duck dives reuse the existing 44 bubble slots. Part of the emission comes from the three fin tips in the tilted board frame. The underwater barrel shot uses the same fin dimensions for its three trails.
