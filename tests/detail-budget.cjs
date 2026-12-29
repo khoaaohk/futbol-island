@@ -107,8 +107,8 @@ ok('rc-lag2: lag_px and lag_sharp share the device-class answer (pace-real READY
 ok('A3 inkfold (OFF by default; `&lag_inkfold=1`): phones aa=ink with the folded post smoother; `&aa=` wins; off = auto (today)',()=>{
  const c=read('lib/graphics/comicLook.ts');assert.match(c,/lagOn\('inkfold'\)\?\(inkFold=true,'ink'\)/);assert.match(c,/m=v;inkFold=false;/);
  assert.match(c,/fragmentShader:smooth\?\(comicInkFold\(\)\?COMIC_FOLD_FRAG:COMIC_SMOOTH_FRAG\):COMPOSITE_FRAG/);
- const vmL=(q,phone)=>{const C=load('lib/graphics/comicLook.ts',{three:require(path.join(ROOT,'node_modules/three')),'./heatTier':{},'./shadowKernel':{},'../loadBeacon':{beacon(){}},'../dev/debugHooks':{isProductionHost:()=>false},'../playSession':{graphicsCrashLevel:()=>0},'../lagSwitches':{lagOn:n=>L.lagOn(n,q)}},
-  {window:{location:{search:q},matchMedia:()=>({matches:phone}),devicePixelRatio:phone?3:1},process:{env:{NODE_ENV:'production'}}});return C;};
+ const vmL=(q,phone)=>{const G={window:{location:{search:q},matchMedia:()=>({matches:phone}),devicePixelRatio:phone?3:1},process:{env:{NODE_ENV:'production'}}},C=load('lib/graphics/comicLook.ts',{'./lookFlag':load('lib/graphics/lookFlag.ts',{},G),three:require(path.join(ROOT,'node_modules/three')),'./heatTier':{},'./shadowKernel':{},'../loadBeacon':{beacon(){}},'../dev/debugHooks':{isProductionHost:()=>false},'../playSession':{graphicsCrashLevel:()=>0},'../lagSwitches':{lagOn:n=>L.lagOn(n,q)}},
+  G);return C;};
  let C;try{C=vmL('?lag_inkfold=1',true);}catch(e){console.log('     (comicLook not loadable in vm: source checks only) '+String(e).slice(0,80));return;}
  if(typeof C.comicAaMode!=='function')return;
  assert.equal(C.comicAaMode(),'ink');assert.equal(C.comicInkFold(),true);

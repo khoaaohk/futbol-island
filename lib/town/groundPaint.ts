@@ -1,4 +1,4 @@
-import {comicOn} from '../graphics/comicLook';import {PITCH_GREEN} from './pitchPaint';
+import {comicOn} from '../graphics/lookFlag';import {PITCH_GREEN} from './pitchPaint';
 /** The island's ground paints (Dec 28 2026; owner: separate colours for walls, roofs, stone and sand, pitches that stand out from the lawns).
  *  The builders name a ground by the hex it has had since October; this is what it is painted with now, in ONE place for every builder, the
  *  ready-made island and its far stand-ins (world.ts mat()); the stadium's walks and the square's slab tiles hold theirs themselves (stadium2/landscape.ts LAND_C, comicPlaza.ts PLAZA_PAINT). Stone and roads went cool: under the golden sun they were the walls' and the sand's peach. */

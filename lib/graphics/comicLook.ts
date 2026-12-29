@@ -4,6 +4,7 @@ import {installShadowKernel} from './shadowKernel';import {beacon} from '../load
 import {isProductionHost} from '../dev/debugHooks';
 import {graphicsCrashLevel as crashLevel} from '../playSession';
 import {lagOn} from '../lagSwitches';
+import {comicOn,urlSearch} from './lookFlag';
 import {TargetSets,rtKey,rtSize,rtStable} from './rtSets';
 /** coldfreeze item 0: comic target size changes this page (all renderers); beacons capped (then every 25th). */
 let rtResizes=0;const RT_RESIZE_BEACONS=40;
@@ -30,20 +31,7 @@ export function comicRtResizes():number{return rtResizes;}
  *    Dropped first: heat tier >= 2 and Battery saver draw straight to the canvas (no target, no pass); bands stay.
  * 5. Palette: colour saturation +12 % (color_fragment), AgX tone curve; the sky / sea / light presets read comicOn().
  */
-/** The page's query string, or '' with no window / no location (Node test sandboxes with a stub window, server render).
- *  Every URL flag reader in the comic code goes through this, so a missing window, location or search reads as "off" and never throws. */
-export function urlSearch():string{try{if(typeof window==='undefined'||!window||!window.location)return '';const s=window.location.search;return typeof s==='string'?s:'';}catch{return '';}}
-/** The comic look is the DEFAULT for everyone (owner, Nov 29 2026: "i want the comic for everyone") where the build says so:
- *  NEXT_PUBLIC_LOOK_DEFAULT=comic (next.config sets it on Vercel builds; a local dev server / build passes it by hand). There,
- *  `?look=classic` shows the shipped look (the way back, and the before / after). Without it (Node tests, local runs) the look
- *  is on only with `?look=comic`, as before, so every pinned shipped-look test is untouched. */
-let COMIC_DEFAULT=false;try{COMIC_DEFAULT=process.env.NEXT_PUBLIC_LOOK_DEFAULT==='comic';}catch{/* a sandbox with no `process` (tests): off */}
-let cached:boolean|null=null;
-export function comicOn():boolean{
- if(typeof window==='undefined')return false;
- if(cached===null){try{const look=new URLSearchParams(urlSearch()).get('look');cached=look==='comic'||(COMIC_DEFAULT&&look!=='classic');}catch{cached=false;}}
- return cached;
-}
+export {urlSearch,comicOn};
 /**
  * COLOUR RESPONSE (owner, Nov 27 2026 21:40): the look on the preview is the PROTOTYPE's (070790d3: AgX, the banded light / tinted fill /
  * hatching below, its presets in islandLighting.ts), which he approved. The rollout's re-grade (Neutral tone map, soft-terminator bands,

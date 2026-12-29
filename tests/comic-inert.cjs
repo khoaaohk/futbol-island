@@ -43,7 +43,7 @@ for(const [label,win] of [['no window',undefined],['window without location',stu
  await ok('flag readers off, no throw: '+label,()=>{const C=sandbox(win)('lib/graphics/comicLook.ts');
   for(let k=0;k<2;k++){for(const f of READERS)if(typeof C[f]==='function'){const v=C[f]();assert.ok(v===false||v===null||v==='live',`${f}() = ${v}`);}
    assert.deepEqual([...C.islandSunOffset()],[-288,252,198],'the live sun');assert.equal(C.urlSearch(),'');assert.equal(C.comicDevFlag('x'),null);}});
-await ok('the shared reader is the only place comicLook.ts touches location.search',()=>{const src=fs.readFileSync(path.join(base,'lib/graphics/comicLook.ts'),'utf8');
+await ok('the shared reader (lookFlag.ts) is the only place the look touches location.search',()=>{const src=['lib/graphics/lookFlag.ts','lib/graphics/comicLook.ts'].map(f=>fs.readFileSync(path.join(base,f),'utf8')).join('\n');
  assert.equal((src.match(/window\.location\.search/g)||[]).length,1,'only urlSearch() reads window.location.search');});
 
 // ---- 2. The shipped island, look off -------------------------------------------------------------------------------------------
