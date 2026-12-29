@@ -680,7 +680,7 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
     if(e.hidden||!e.sel){hideEntry(e);continue;} // Hide (and a stranger over the room cap): no avatar, ring, label or emote bubble
     const pose=e.leaving?e.lp:poses.get(e.id);
     if(!pose||saverFade<=0){hideEntry(e);continue;}
-    if(e.st&&!e.leaving){const q=e.lp;q.x=pose.x;q.y=pose.y;q.z=pose.z;q.yaw=pose.yaw;q.speed=0;q.mode=pose.mode;q.zone=pose.zone;q.fade=pose.fade;q.flags=pose.flags??0;q.activity=pose.activity??0;q.seated=pose.seated;q.train=pose.train;q.roof=pose.roof;q.lean=pose.lean;}
+    if(e.st&&!e.leaving){const q=e.lp;q.x=pose.x;q.y=pose.y;q.z=pose.z;q.yaw=pose.yaw;q.speed=0;q.mode=pose.mode;q.zone=pose.zone;q.fade=pose.fade;q.flags=pose.flags??0;q.activity=pose.activity??0;q.seated=pose.seated;q.train=pose.train;q.roof=pose.roof;q.lean=pose.lean;q.sunk=pose.sunk;q.say=pose.say;q.sit=pose.sit;}
     // Presence: indoors = fade out at the door; busy / away = inside the green force field, still, with a status line.
     const pr=presenceOf(pose.mode,pose.zone,pose.flags??0),shield=shielded(pr);
     if(pose.zone===Zone.Indoors){e.door=reduced?0:Math.max(0,e.door-dt/DOOR_FADE);if(e.door<=0){e.field=0;hideEntry(e);continue;}}else e.door=1;

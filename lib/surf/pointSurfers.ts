@@ -5,7 +5,7 @@
  *                  before, they stood in a green bubble on the planks
  *  who draws them  the island's own layer (lib/graphics/remoteAvatars.ts), by all its rules: a stranger's made-up name, Hide and Report, how many bodies, the line "Surfing". Here are only the seat, by
  *                  the hook in roomParty.ts (`elsewhere`), and the boards: one drawing each, in the deck's own paint, made when the first of them is out there
- *  coming, going   they shrink away where they stood and grow where they are, as whoever jumps to another place on the island
+ *  coming, going   they shrink away where they stood and grow where they are, as whoever jumps to another place on the island; whoever leaves the game takes their board along
  * Part of the deck people's chunk (deckPeople.ts): fetched within 190 m of the deck, nothing of it is in the first download.
  */
 import * as T from 'three';
@@ -38,6 +38,6 @@ export function createPointSurfers(o:{place:T.Group;mat:T.Material;sway:Sway;now
   p.x=X;p.y=y-(BENCH.seatTop+.004)*SIT.size;p.z=Z;p.yaw=yaw;p.speed=0;p.mode=Mode.Idle;p.zone=0;p.flags=0;p.seated=true;p.sit=pose;p.say=SURFING;
   /* the board is in the deck's paint, and that sways with the deck: taken off again */const m=board(q.slot);m.rotation.set(.05+.025*Math.sin(w*1.1),yaw+Math.PI,.03*Math.sin(w*.9+1),'YXZ');m.position.set(X,y-.05-swayAt(o.sway,X,Z),Z);m.scale.setScalar(Math.max(.001,k));m.updateMatrix();m.updateMatrixWorld(true);m.visible=true;used[q.slot]=t;};
  elsewhere.f=(id,p)=>{const t=now();if(t-t0>250){t0=t;tidy();}sit(id,p as Seated);};
- /** Whoever left takes their board along; also when nobody is left to sample. */
- const tidy=()=>{const t=now();for(const [id,q] of out)if(t-q.seen>1500)out.delete(id);boards.forEach((m,i)=>{if(m&&t-used[i]>120)m.visible=false;});};
+ /** Whoever left takes their board along (their body goes in a second: remoteAvatars.ts SAVER_FADE_SECONDS); also when nobody is left to sample. */
+ const tidy=()=>{const t=now();for(const [id,q] of out)if(t-q.seen>1500)out.delete(id);boards.forEach((m,i)=>{if(!m?.visible)return;const k=1-(t-used[i]-80)/900;if(k<=.02)m.visible=false;else if(k<1){m.scale.setScalar(k);m.updateMatrix();m.updateMatrixWorld(true);}});};
  return{tidy,boards,out:out as ReadonlyMap<number,Out>,pose,dispose(){elsewhere.f=null;for(const m of boards)if(m){m.removeFromParent();m.geometry.dispose();}boards.length=0;out.clear();}};}

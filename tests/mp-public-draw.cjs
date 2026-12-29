@@ -5,9 +5,10 @@ const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'
 let canvases=0;const texts=[];
 const ctx2d={measureText:s=>({width:s.length*30}),fillText:s=>{texts.push(String(s));},strokeText(){},beginPath(){},roundRect(){},rect(){},fill(){},stroke(){},arc(){},clearRect(){},set font(_v){},set fillStyle(_v){},set strokeStyle(_v){},set lineWidth(_v){},set lineJoin(_v){},set textAlign(_v){},set textBaseline(_v){},set shadowColor(_v){},set shadowBlur(_v){},set shadowOffsetY(_v){}};
 const documentStub={createElement:()=>{canvases++;return {getContext:()=>ctx2d,width:0,height:0};}};
+const js=new Map();
 function load(file,over={},env={}){
  const m={exports:{}},full=path.join(root,file);
- const out=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+ /* each file is translated once (it was once for everybody who asks for it, some twenty times each: eight minutes) */let out=js.get(file);if(out===undefined)js.set(file,out=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText);
  vm.runInNewContext(out,{module:m,exports:m.exports,process:{env},document:documentStub,Date,Math,Number,Set,Map,WeakMap,Float64Array,Float32Array,Uint8Array,Promise,
   require:id=>{
    if(id==='three')return T;
@@ -193,6 +194,16 @@ ok('fade out: leaving / Just me fades everyone over ~1 s and frees the pools (ri
  h.step(25,.05,ME);assert.equal(h.labelGroup().children.filter(c=>c.name==='remote-name').length,1);
  h.avatars.dispose();
  source.pub=false;const p=harness();p.avatars.upsert(1,p.look,'A',{hex:'#0072B2'});p.put(1,0,-3);p.step(2);p.avatars.remove(1);assert.equal(p.avatars.fading,false,'party friends leave as today');p.avatars.dispose();source.pub=true;
+});
+
+ok('deep under the sea (townBridge.ts says so): no body and no ring at the top of the water over them, their name there and that they dive; it does not go under with them; a body goes to whoever is to be seen first',()=>{
+ const h=harness(),status=()=>h.labelGroup().children.filter(c=>c.name==='remote-status'&&c.visible).length,names=()=>h.labelGroup().children.filter(c=>c.name==='remote-name'&&c.visible);
+ source.pairs.set(1,[1,1]);h.avatars.upsert(1,h.look,'',{hex:'#0072B2'});h.put(1,0,-6);const p=h.poses.get(1);Object.assign(p,{y:-1.4,mode:P.Mode.Swim,zone:P.Zone.Sea});h.step(4,.05,ME);
+ assert.equal(h.state.drawn+h.state.ghostDrawn,1,'a swimmer is drawn');const rings=h.rings().count+h.near().count,y=names()[0].position.y;assert.equal(status(),0);
+ Object.assign(p,{mode:P.Mode.Dive,sunk:true,say:'\u{1F93F} Diving'});texts.length=0;h.step(4,.05,ME);assert.equal(h.state.drawn+h.state.ghostDrawn,0,'nobody lies at the top over a diver');assert.equal(h.rings().count+h.near().count,rings-1,'no ring either');assert.equal(names().length,1,'their name stays');assert.equal(status(),1,'with its line');assert(texts.some(t=>/Diving/.test(t)),'that says it');assert(Math.abs(names()[0].position.y-y)<1e-6);
+ /* just under the top they are still a swimmer; the name does not sink into the water */Object.assign(p,{sunk:false,say:'',y:-3});h.step(4,.05,ME);assert.equal(h.state.drawn+h.state.ghostDrawn,1);assert(Math.abs(names()[0].position.y-y)<1e-6,'the name stays over the water');assert.equal(status(),0,'and the line goes');
+ /* more people than bodies: who dives deep gives theirs to somebody further off */const cap=h.mod.remoteCap(0,true,false);p.sunk=true;for(let i=2;i<=cap+1;i++){source.pairs.set(i,[1,i]);h.avatars.upsert(i,h.look,'',{hex:'#0072B2'});h.put(i,i*1.6-6,-12);}h.step(40,.05,ME);assert.equal(h.state.drawn+h.state.ghostDrawn,cap,'every body is somebody you can see');
+ /* whoever leaves the game from down there does not come up for it */h.avatars.remove(1);h.poses.delete(1);let most=0;for(let i=0;i<10;i++){h.step(1,.05,ME);most=Math.max(most,h.state.drawn+h.state.ghostDrawn);}assert.equal(most,cap);h.avatars.dispose();
 });
 
 ok('far cut-off: a stranger fades over the last 10 m before 160 m',()=>{
