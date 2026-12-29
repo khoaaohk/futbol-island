@@ -108,16 +108,19 @@ function supportSource():unknown{
  return {isWebGPURenderer:false,extensions:{has:(n:string)=>has.get(n)===true}};
 }
 /** SPEED-1: can the unpacker work here? undefined = not asked yet, null = on its way, false = no (a blocked or lost file, no WebAssembly): then nobody gets a
- *  stand-in and the phone draws its pictures itself, as before. A start that failed is tried again (it used to fail once for all pictures). */
-let unpack:boolean|null|undefined;
-const asking=()=>{if(unpack===undefined)void loader().catch(()=>{});return unpack===null;};
+ *  stand-in and the phone draws its pictures itself, as before. A start that failed is tried again (it used to fail once for all pictures). The build asks
+ *  when it starts and waits only where it chooses (the snapshot), UNPACK_MS after the question at most: a file that is not there says so in one round trip. */
+let unpack:boolean|null|undefined,askedAt=0;
+export const UNPACK_MS=1500;
+const asking=()=>{if(unpack===undefined)void loader().catch(()=>{});return unpack===null&&clock()-askedAt<UNPACK_MS;};
 function loader():Promise<Ktx2>{
- return loaderP??=(async()=>{for(let k=0;;k++){unpack??=null;try{
+ if(!loaderP)askedAt=clock();
+ return loaderP??=(async()=>{for(let k=0;;k++){let L:Ktx2|undefined;unpack??=null;try{
   if(typeof WebAssembly==='undefined')throw new Error('no WebAssembly');
   const M=await import('three/examples/jsm/loaders/KTX2Loader.js');loaderMade++;
-  const L=new (M.KTX2Loader as unknown as new()=>Ktx2)();L.setTranscoderPath(TRANSCODER_PATH).setWorkerLimit(phone()&&!texParOn()?1:TEX_PAR_LANES);/* load-time lag_texpar: 2 workers on phones too */L.detectSupport(supportSource());
+  L=new (M.KTX2Loader as unknown as new()=>Ktx2)();L.setTranscoderPath(TRANSCODER_PATH).setWorkerLimit(phone()&&!texParOn()?1:TEX_PAR_LANES);/* load-time lag_texpar: 2 workers on phones too */L.detectSupport(supportSource());
   await L.init?.();unpack=true;return L;}
-  catch(e){unpack=false;if(!packFirst()||k>=LATE_IO.retries)throw e;await new Promise(r=>setTimeout(r,LATE_IO.backoffMs*2**k));}}})();
+  catch(e){unpack=false;try{L?.dispose();}catch{/* nothing started */}if(!packFirst()||k>=LATE_IO.retries)throw e;await new Promise(r=>setTimeout(r,LATE_IO.backoffMs*2**k));}}})();
 }
 function disposeLoader(){const p=loaderP;loaderP=null;if(p)void p.then(L=>{try{L.dispose();}catch{/* workers gone */}},()=>{});}
 
@@ -207,7 +210,7 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
 export function beginTexBuild(){signCount.clear();}
 /** True while the build should keep waiting (pictures in flight, under `TEX_WAIT_MS` since `since`). */
 /** dl-area (`&lag_dlarea=1`, DARK): a build started on the title waits longer (dlArea.ts dlTexWaitOk); off = now - since < TEX_WAIT_MS. */
-export function texWaiting(since:number,now=clock()):boolean{if(packFirst())return texOn()&&phase==='loading'&&(!man||asking())&&now-since<LATE_LIST_MS;return texOn()&&phase==='loading'&&dlTexWaitOk(since,now,TEX_WAIT_MS)&&(!man||entries.some(e=>e.atlas.set!==2&&(e.state==='wait'||e.state==='bytes')));}
+export function texWaiting(since:number,now=clock()):boolean{if(packFirst()){if(man&&texOn()&&phase==='loading')asking();return texOn()&&phase==='loading'&&!man&&now-since<LATE_LIST_MS;}return texOn()&&phase==='loading'&&dlTexWaitOk(since,now,TEX_WAIT_MS)&&(!man||entries.some(e=>e.atlas.set!==2&&(e.state==='wait'||e.state==='bytes')));}
 
 const fam=(id:string)=>id.split(':')[1]??'?';
 const missed:string[]=[];
