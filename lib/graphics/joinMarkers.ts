@@ -33,8 +33,10 @@ function dashGeometry(){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeBoundingSphere();return g;
 }
 function ringGeometry(inner:number,outer:number,segments:number){const g=new T.RingGeometry(inner,outer,segments);g.rotateX(-Math.PI/2);return g;}
+/** The mark's drawing on the screen, at least (CSS px; its ring is three quarters of it), and at most (m): from far away it was 24 px of thin line. */
+const MARK_PX=54,MARK_MAX=3.2;
 /** `easy` (Dec 29 2026, lib/town/match/easyMatch.ts): white means the ball and me. My ring is white, the team-mate who gets my pass wears ONE bigger
- *  white ring with a dotted line from me to him, and ONE bright mark in the goal shows where a shot goes. No halo, no arrow: one draw less. */
+ *  white ring with a dotted line from me to him, and ONE bright mark in the goal (a pale disc under an orange ring, never smaller than MARK_PX on the screen) shows where a shot goes. No halo, no arrow. */
 export function createJoinMarkers(scene:T.Scene,easy=false){
   // Comic look: the solid team-colour rings / chevrons stay; the three additive glows become drawn shapes from the effects atlas
   // (the Pass halo an open drawn ring, the aim marks inked targets, the call ping a drawn ring that pops off). Same meshes and draws.
@@ -60,6 +62,8 @@ export function createJoinMarkers(scene:T.Scene,easy=false){
   const aimM=new T.Matrix4(),aimP=new T.Vector3(),aimS=new T.Vector3(),aimC=new T.Color(),AIM_ON=new T.Color('#fff4cf'),AIM_OFF=new T.Color('#e9b94a').multiplyScalar(.7),AIM_EASY=new T.Color('#ff5a1f');
   for(let i=0;i<5;i++)aims.setColorAt(i,AIM_OFF);
   let aimSel=-2,jumpAt=-9,jumped=false;
+  const plate=easy&&fx?new T.Mesh(fxQuad('disc',.42),fxMaterial({color:'#fff6dc',depthTest:false,name:'comic-fx-join-mark'})):null;let viewH=844;
+  if(plate){plate.name='join-aim-plate';plate.visible=false;plate.renderOrder=5;plate.frustumCulled=false;scene.add(plate);}
   if(easy){material.color.set('#ffffff');material.opacity=1;passMat.color.set('#ffffff');haloMat.dispose();aimMat.depthTest=false;/* over players and net: always seen */aims.count=1;aims.renderOrder=6;aims.setColorAt(0,AIM_EASY);}
   // Teammates calling for the ball (Nov 5 2026, MatchSim.teamCallers): a soft ring pinging out round the caller's head (his arm is
   // up: choreo's `called` pose), up to two at once. One shared ring geometry, a material each (its own opacity); +1 draw call per
@@ -89,14 +93,15 @@ export function createJoinMarkers(scene:T.Scene,easy=false){
     /** Shoot held: the five aim marks on the goal mouth (`pts` = 5 world points, x y z each; null hides them), `sel` the
      *  picked one (-1 = auto-aim, all small). Billboards facing the camera; colours written only when the pick changes. */
     aim(pts:ArrayLike<number>|null,sel:number,camera:T.Camera,time:number,reduced:boolean,size=1.25){
-      aims.visible=!!pts;if(!pts)return;
-      if(easy){const k=size*(sel>0?1.18:reduced?1:1+.07*Math.sin(time*6));aimP.set(pts[0],pts[1],pts[2]);aimS.set(k,k,k);aimM.compose(aimP,camera.quaternion,aimS);aims.setMatrixAt(0,aimM);aims.instanceMatrix.needsUpdate=true;return;}/* one mark; `sel` 1 = pressed, the ball is on its way there */
+      if(pts&&!aims.visible&&typeof innerHeight==='number')viewH=innerHeight||viewH;aims.visible=!!pts;if(plate)plate.visible=!!pts;if(!pts)return;
+      if(easy){aimP.set(pts[0],pts[1],pts[2]);const px=MARK_PX*2*aimP.distanceTo(camera.position)/(viewH*(camera.projectionMatrix.elements[5]||1)),k=Math.max(size,Math.min(MARK_MAX,px||0))*(sel>0?1.18:reduced?1:1+.07*Math.sin(time*6));
+       aimS.set(k,k,k);aimM.compose(aimP,camera.quaternion,aimS);aims.setMatrixAt(0,aimM);aims.instanceMatrix.needsUpdate=true;if(plate){plate.position.copy(aimP);plate.quaternion.copy(camera.quaternion);plate.scale.copy(aimS);}return;}/* one mark; `sel` 1 = pressed, the ball is on its way there */
       for(let i=0;i<5;i++){const on=i===sel,k=on?1.25*(reduced?1:1+.08*Math.sin(time*7)):sel<0?.8:.66;aimP.set(pts[i*3],pts[i*3+1],pts[i*3+2]);aimS.set(k,k,k);aimM.compose(aimP,camera.quaternion,aimS);aims.setMatrixAt(i,aimM);}
       aims.instanceMatrix.needsUpdate=true;
       if(sel!==aimSel){aimSel=sel;for(let i=0;i<5;i++)aims.setColorAt(i,aimC.copy(i===sel?AIM_ON:AIM_OFF));if(aims.instanceColor)aims.instanceColor.needsUpdate=true;}
     },
     /** The Forward-pass runner (NaN hides it); chevron along his run toward the goal. */
     forwardTarget(x:number,y:number,z:number,yaw:number){forward.visible=Number.isFinite(x);if(!forward.visible)return;forward.position.set(x,y+.14,z);forward.rotation.y=yaw;},
-    dispose(){[compass,pass,halo,arrow,forward,aims,...pings].forEach(m=>m.removeFromParent());pingGeo.dispose();pings.forEach(m=>(m.material as T.Material).dispose());compassGeo.dispose();material.dispose();passGeo.dispose();haloGeo.dispose();arrowGeo.dispose();passMat.dispose();haloMat.dispose();aimGeo.dispose();aimMat.dispose();aimTex.dispose();aims.dispose();},
+    dispose(){[compass,pass,halo,arrow,forward,aims,...pings].forEach(m=>m.removeFromParent());if(plate){plate.removeFromParent();plate.geometry.dispose();(plate.material as T.Material).dispose();}pingGeo.dispose();pings.forEach(m=>(m.material as T.Material).dispose());compassGeo.dispose();material.dispose();passGeo.dispose();haloGeo.dispose();arrowGeo.dispose();passMat.dispose();haloMat.dispose();aimGeo.dispose();aimMat.dispose();aimTex.dispose();aims.dispose();},
   };
 }
