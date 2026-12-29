@@ -1,6 +1,6 @@
 // Bakes the under-water sea: node scripts/bake-under.cjs all [part/of]  or  i_j ...  or  list   ->  public/under/<i>_<j>.bin
 //   reef <dump.json>  writes lib/under/beachReef.ts: the corals a swimmer sees through the water at the beaches (reefTropical.ts), so that the same ones stand below; the dump comes from scripts/dev/under-reef-dump.cjs
-//   list  writes lib/under/seaPieces.ts (which pieces hold water) and public/under/sea.bin (the whole sea in 8 m steps, for the large map)
+//   list  writes lib/under/seaPieces.ts (which pieces hold water) and public/under/sea.bin (the whole sea in 8 m steps, for the round map; then node scripts/make-sea-shapes.cjs for the large one)
 // Same input, same bytes.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),loaded=new Map(),at=p=>fs.existsSync(p+'.ts')?p+'.ts':fs.existsSync(p+'.tsx')?p+'.tsx':p+'/index.ts';
