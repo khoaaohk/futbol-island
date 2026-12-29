@@ -1,5 +1,5 @@
 import {noBlockFor} from '../graphics/noBlockPrograms';import * as T from 'three';
-import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,lineMbps,notePacksWarm} from './prebuiltSignals';
+import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,pbAllAfford,lineMbps,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,prebuiltSlowWhy,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {lagOn} from '../lagSwitches';import {updateWatch} from '../buildUpdate';import {machineTris} from './machineTris';
@@ -135,13 +135,16 @@ export function startPrebuiltManifest(){
  {const sup=islandSupport();beacon('pb:support '+(sup.ok?'ok':sup.reason)+(typeof caches==='undefined'?' nocache':'')+(typeof isSecureContext!=='undefined'&&!isSecureContext?' insecure':''));}
  void (async()=>{
   try{
-   const ac=new AbortController();manifestAbort=ac;let spent=0;const io0={...MANIFEST_IO,signal:ac.signal};
+   const ac=new AbortController();manifestAbort=ac;let spent=0,cap=PB_MANIFEST_MS;const io0={...MANIFEST_IO,signal:ac.signal};
    /* flip-2: a function declaration (a generic arrow broke the tests' TS loaders: cafe-seat, comic-* ...) */
    async function io<V>(f:()=>Promise<V>):Promise<V>{const t0=Date.now();let timer:ReturnType<typeof setTimeout>|undefined;
     const fp=f();fp.catch(()=>{});/* fastload-2 fix (verify 7): the step that loses the race (aborted when the page leaves) never rejects unhandled */
-    try{return await Promise.race([fp,new Promise<never>((_,rej)=>{timer=setTimeout(()=>{ac.abort();rej(new PrebuiltUnavailable('fetch-failed',`manifest step over ${PB_MANIFEST_MS/1000}s`));},Math.max(0,PB_MANIFEST_MS-spent));})]);}
+    try{return await Promise.race([fp,new Promise<never>((_,rej)=>{timer=setTimeout(()=>{ac.abort();rej(new PrebuiltUnavailable('fetch-failed',`manifest step over ${cap/1000|0}s`));},Math.max(0,cap-spent));})]);}
     finally{clearTimeout(timer);spent+=Date.now()-t0;}}
    const base=await io(()=>resolveIslandBase('comic',io0));const m=await io(()=>loadManifest(base,io0));beacon('pb:manifest');
+   // SPEED-1: the server has answered: silence from now on is a line that broke (a lift, a tunnel). It is waited for as long as the ready-made island saves on
+   // this chip (a phone with little memory: as long as its download may take); the phone's own build after 12 s cost a slow one 15 s more
+   if(pbAllActive())cap=Math.max(cap,memoryWhyNow()?45000:pbAllAfford(cpuFactor()));
    // pb5 (Dec 1): a slow first visit builds on the device THIS time (the download would cost more than the packs save); the title
    // prefetch goes on in the background (low priority, download only: nothing is decoded) so the next visit reads the cache.
    // A clear answer (mostly cached, or the Network Information API: Save-Data / 2g / 3g / downlink) is taken at once, also by a warm
