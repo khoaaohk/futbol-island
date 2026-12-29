@@ -36,6 +36,7 @@ ok('water ring: gated to the moving-water path (Battery saver / low heat tiers /
  assert(/^\s*if\(uWaterDetail>\.5\)/.test(S.BOAT_RING_GLSL.trimStart())&&S.BOAT_RING_SLOTS===4);// 3 boats + the nearest buoy (polish Nov 27 2026)
  const w=src('lib/graphics/waterSurface.ts');assert(/\$\{rings\?BOAT_RING_GLSL:''\}/.test(w)&&/\(rings\?'-rings':''\)/.test(w));});
 ok('street vehicles: rounded and still under their caps (one mesh, one material each: unchanged)',()=>{
- for(const s of ['sedan','hatch','taxi','wagon','van','jeep']){const n=V.triangleCount(V.buildVehicleGeometry(s,'#bb6857'));assert(n<=V.ROUND_TRIANGLES.car&&n>V.OLD_TRIANGLES.car-120,s+' '+n);}
- for(const v of [0,1]){const n=V.triangleCount(V.buildVehicleGeometry('pickup','#bb6857',{variant:v}));assert(n<=V.ROUND_TRIANGLES.pickup,'pickup '+n);}});
+ // Dec 28 2026: new shapes (vehicleShapes.ts), a full body near by and a light one from afar in one geometry; the light one keeps the caps of the rounded ones before it (402 / 532)
+ for(const s of ['sedan','hatch','taxi','wagon','van','jeep']){const g=V.buildVehicleGeometry(s,'#bb6857'),n=g.userData.far[1]/3;assert(n<=402&&n>156,s+' '+n);assert(g.userData.near[1]/3<=V.VEHICLE_TRIANGLES.near.car);}
+ for(const v of [0,1]){const g=V.buildVehicleGeometry('pickup','#bb6857',{variant:v}),n=g.userData.far[1]/3;assert(n<=532,'pickup '+n);assert(g.userData.near[1]/3<=V.VEHICLE_TRIANGLES.near.pickup);}});
 if(failed){console.log(failed+' failed');process.exit(1);}console.log('vehicles-round: 5 checks passed');

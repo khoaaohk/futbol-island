@@ -1,4 +1,6 @@
 import type {RideRamp} from './rideRamps';
+/** Half the pickup's wheelbase: VEHICLE_SIZE.pickup.axle, written out because tests/truck-ramps.cjs runs this file on its own (tests/vehicle-shapes.cjs holds the two together). */
+export const TRUCK_AXLE=1.45;
 /** Two axle support, with ballistic release instead of snapping off the lip. */
 export function createTruckRampPose(ramps:RideRamp[]){
  const ground=ramps.filter(r=>!r.base);
@@ -9,7 +11,7 @@ export function createTruckRampPose(ramps:RideRamp[]){
   const sx=Math.sin(yaw),sz=Math.cos(yaw);
   // Sample both tire lanes, keeping the chassis above an oblique approach.
   const axle=(a:number)=>Math.max(surface(x+sx*a+sz*.83,z+sz*a-sx*.83),surface(x+sx*a-sz*.83,z+sz*a+sx*.83));
-  const front=axle(1.05),rear=axle(-1.05),support=(front+rear)/2,pitch=Math.atan2(rear-front,2.1);
+  const front=axle(TRUCK_AXLE),rear=axle(-TRUCK_AXLE),support=(front+rear)/2,pitch=Math.atan2(rear-front,2*TRUCK_AXLE);
   const previous=state.height;
   const predicted=state.height+state.velocity*dt-10*dt*dt;
   if((!state.airborne&&Math.abs(support-previous)<.001)||support>=predicted-.015){state.height=support;state.velocity=Math.max(-8,Math.min(8,(support-previous)/dt));state.pitch=pitch;state.airborne=false;}

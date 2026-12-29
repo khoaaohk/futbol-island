@@ -1,4 +1,6 @@
 import {createCoinEffects} from './coinEffects';
+import {footballGeometry} from './football';
+import {PICKUP_BED} from '../town/vehicleSizes';
 import type {Obstacle} from '../town/simulation';
 import * as T from 'three';
 import {COIN_QUEST,wallAxis,type CoinSpot} from '../town/coinQuest';
@@ -39,10 +41,10 @@ export function createCoinHunt(scene:T.Scene,onCollect:(coin:CoinSpot)=>void,onN
   parts.forEach(p=>p.removeFromParent());const empty:T.Object3D[]=[];parent.traverse(o=>{if(o!==parent&&o.children.length===0&&o instanceof T.Group)empty.push(o);});empty.forEach(o=>o.removeFromParent());
   const combined=new T.Mesh(geometry,packedMaterial);combined.castShadow=castShadow;combined.matrixAutoUpdate=false;parent.add(combined);return geometry;
  }
- const ballTemplate=new T.Group();mesh(disc,5,ballTemplate,0,0,0);
- const phi=(1+Math.sqrt(5))/2;
- for(const a of [-1,1])for(const b of [-1,1])for(const raw of [[0,a,b*phi],[a,b*phi,0],[a*phi,0,b]]){const n=new T.Vector3(...raw).normalize();const patch=mesh(targetDisc,6,ballTemplate,n.x*.339,n.y*.339,n.z*.339,.82,.82,.82);patch.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),n);}
- const ballGeometry=pack(ballTemplate)!;
+ // Dec 28 2026: a proper 32-panel football (it was a white ball with twelve dark dots stuck on it): 480 triangles, was 412; one draw as before.
+ const BALL=.34,ballGeometry=footballGeometry(BALL);packedGeometries.push(ballGeometry);
+ /** The pickups' balls are the truck's: seated in the ring in its bed over the ball that belongs to the truck, a hair larger, so nothing hovers. */
+ const SEATED=PICKUP_BED.ball.r*1.04/BALL;
  const entries=COIN_QUEST.map(original=>{const spot={...original};
   const group=new T.Group();group.name='coin-spot-'+spot.id;group.position.set(spot.x,spot.y,spot.z);root.add(group);
   const parcel=new T.Group();group.add(parcel);
@@ -88,8 +90,8 @@ export function createCoinHunt(scene:T.Scene,onCollect:(coin:CoinSpot)=>void,onN
    for(const x of [-.58,.58])mesh(box,1,parcel,x,.42,.61,.04,.75,.015);
    for(const yaw of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const face=new T.Group();face.rotation.y=yaw;parcel.add(face);mesh(ring,1,face,0,.45,.77,.64,.64,.64);mesh(targetDisc,4,face,0,.45,.785);}
   }
-  const loose=!!(spot.loose||spot.reveal),base=spot.coinY??(loose?.36:1.25);
-  const coin=new T.Group();group.add(coin);coin.position.set(0,base,spot.kind==='hidden'&&!spot.parachute&&!spot.ramp&&spot.truck===undefined&&!loose?-1.35:0);const ballMesh=new T.Mesh(ballGeometry,packedMaterial);ballMesh.matrixAutoUpdate=false;coin.add(ballMesh);pack(parcel,!spot.wall&&!spot.grass&&!spot.buoy&&!CORAL_CAY_IDS.has(spot.id));
+  const loose=!!(spot.loose||spot.reveal),base=spot.truck!==undefined?0:spot.coinY??(loose?.36:1.25);
+  const coin=new T.Group();group.add(coin);coin.position.set(0,base,spot.kind==='hidden'&&!spot.parachute&&!spot.ramp&&spot.truck===undefined&&!loose?-1.35:0);const ballMesh=new T.Mesh(ballGeometry,packedMaterial);ballMesh.matrixAutoUpdate=false;coin.add(ballMesh);if(spot.truck!==undefined)coin.scale.setScalar(SEATED);pack(parcel,!spot.wall&&!spot.grass&&!spot.buoy&&!CORAL_CAY_IDS.has(spot.id));
   const aerialHighlight=spot.parachute?new T.Mesh(aerialRingGeometry,aerialRingMaterial):null;
   if(aerialHighlight){aerialHighlight.name='parachute-ball-highlight';aerialHighlight.rotation.x=-Math.PI/2;aerialHighlight.position.y=1.25;aerialHighlight.visible=false;group.add(aerialHighlight);}
   return {spot,group,parcel,coin,aerialHighlight,base,loose,revealAge:99,dropArmed:false,cover:-1};
@@ -159,7 +161,7 @@ export function createCoinHunt(scene:T.Scene,onCollect:(coin:CoinSpot)=>void,onN
    e.revealAge+=dt;e.parcel.visible=!revealed||s.kind==='hidden'||!!s.grass&&e.revealAge<.6;if(s.grass){e.parcel.rotation.x=revealed?-Math.min(1,e.revealAge/.6)*1.5:0;if(Math.hypot(p.x-s.x,p.z-s.z)<6&&p.y>s.y+2)e.dropArmed=true;if(Math.hypot(p.x-s.x,p.z-s.z)>8)e.dropArmed=false;}
    if(s.manhole){const across=Math.hypot(p.x-s.x,p.z-s.z);if(flying&&across<RING_ENTER&&p.y>s.y+2.5)e.dropArmed=true;else if(across>12)e.dropArmed=false;
     if(!revealed){if(flying&&p.y>s.y+1&&(across<RING_ENTER||lock===e&&across<RING_KEEP)){lock=e;lingering=RING_LINGER;}}/* No glint: finding manholes from the air is part of the challenge (user, Sep 25). */covers.setGlint(e.cover,false);}
-   e.coin.visible=revealed;if(revealed&&distanceSquared<64*64){stats.animated++;e.coin.rotation.y=reduced?0:time*1.8;e.coin.position.y=e.base+(s.wall?.high&&!reduced?Math.max(0,1-e.revealAge/.6)*(s.wall.y-1.25):0)+(s.tree&&!reduced?Math.max(0,1-e.revealAge/.6)**2*(s.tree.top-s.y-e.base):0)+(s.reveal==='score'&&!reduced?-Math.max(0,1-e.revealAge/.6)*1.6:0)+(s.manhole&&!reduced?-((1-Math.min(1,e.revealAge/.6))**2)*1.55:0)+(s.buoy?(buoyHeave.get(s.id)??0)-BUOY_SINK:reduced?0:Math.sin(time*2+s.x)*.09);}// a buoy's ball rides its buoy (no hover of its own)
+   e.coin.visible=revealed;if(revealed&&distanceSquared<64*64){stats.animated++;e.coin.rotation.y=reduced?0:time*(s.truck!==undefined?.55:1.8);if(s.truck===undefined)e.coin.position.y=e.base+(s.wall?.high&&!reduced?Math.max(0,1-e.revealAge/.6)*(s.wall.y-1.25):0)+(s.tree&&!reduced?Math.max(0,1-e.revealAge/.6)**2*(s.tree.top-s.y-e.base):0)+(s.reveal==='score'&&!reduced?-Math.max(0,1-e.revealAge/.6)*1.6:0)+(s.manhole&&!reduced?-((1-Math.min(1,e.revealAge/.6))**2)*1.55:0)+(s.buoy?(buoyHeave.get(s.id)??0)-BUOY_SINK:reduced?0:Math.sin(time*2+s.x)*.09);}// a buoy's ball rides its buoy (no hover of its own)
    const d=Math.sqrt(distanceSquared),sameFloor=Math.abs(p.y-s.y)<(s.buoy?6:s.parachute?2.5:s.ramp||s.summit?2.5:.75);
    // Summit Isle: a gentle twinkle within a few metres (a hint for a ball tucked into a cave, hut or rocks). Scale only, no new draw.
    if(e.loose){const k=revealed&&d<8&&!reduced?1+.12*Math.max(0,Math.sin(time*4+s.z)):1;if(e.coin.scale.x!==k)e.coin.scale.setScalar(k);}if((sameFloor||!!s.manhole&&flying&&!revealed&&Math.hypot(p.x-s.x,p.z-s.z)<6)&&(s.kickFrom?Math.hypot(p.x-s.kickFrom.x,p.z-s.kickFrom.z):d)<nearest){nearest=s.kickFrom?Math.hypot(p.x-s.kickFrom.x,p.z-s.kickFrom.z):d;near=e;}const pickupDistance=s.kind==='hidden'&&!s.parachute&&!s.ramp&&s.truck===undefined&&!e.loose?Math.hypot(p.x-s.x,p.z-(s.z-1.35)):d;if(revealed&&(!s.parachute||parachuting||s.perch&&Math.abs(p.y-s.y)<.8)&&s.truck===undefined&&(!s.ramp||airRamp===s.ramp)&&sameFloor&&pickupDistance<(s.buoy?4.5:s.parachute?3:s.ramp?2:s.reveal==='score'?4:e.loose?1.1:s.kind==='hidden'?.7:1.3)&&e.revealAge>.6&&(!s.manhole||!collected.has(s.id)&&(covers.settle(e.cover,reduced),true))&&recordCoin(s.id,'collect')){stats.collections++;if(s.summit)countSummitBall();/* manhole: the cover settles back as a plain one, started before the save so the listener does not snap it */effects.collect(s);pendingLessons.push(s);onCollect(s);}
@@ -178,6 +180,7 @@ export function createCoinHunt(scene:T.Scene,onCollect:(coin:CoinSpot)=>void,onN
   // Wait for every overlapping collection to settle before pausing the island.
   if(pendingLessons.length&&effects.settled){for(const spot of pendingLessons)onCollectionFinished?.(spot);pendingLessons.length=0;}
  }
- function moveTruck(index:number,p:Point,riding:boolean){const e=entries.find(e=>e.spot.truck===index);if(!e)return;Object.assign(e.spot,p);if(!collected.has(e.spot.id))e.group.position.set(p.x,p.y,p.z);if(enabled&&riding&&!collected.has(e.spot.id)&&recordCoin(e.spot.id,'collect')){stats.collections++;effects.collect(e.spot);pendingLessons.push(e.spot);onCollect(e.spot);}}
+ /** `p`: the bed point, where you land (the hunt measures from it). `seat`: where the truck's ball sits and how the truck leans (streetTraffic.ballSeat). */
+ function moveTruck(index:number,p:Point,riding:boolean,seat?:{position:T.Vector3;quaternion:T.Quaternion}){const e=entries.find(e=>e.spot.truck===index);if(!e)return;Object.assign(e.spot,p);if(!collected.has(e.spot.id)){if(seat){e.group.position.copy(seat.position);e.group.quaternion.copy(seat.quaternion);}else e.group.position.set(p.x,p.y,p.z);}if(enabled&&riding&&!collected.has(e.spot.id)&&recordCoin(e.spot.id,'collect')){stats.collections++;effects.collect(e.spot,seat?.position);pendingLessons.push(e.spot);onCollect(e.spot);}}
  return{root,stats,covers,moveTruck,connectCollisions,hit,land,aim,update,treeHit,manholeTarget:()=>overManhole,buoySolid,buoyScenery,setSceneryVisible(visible:boolean){covers.root.visible=visible;buoyScenery.visible=visible;},dispose(){covers.dispose();buoyScenery.removeFromParent();aerialRingGeometry.dispose();aerialRingMaterial.dispose();effects.dispose();unsubscribe();root.removeFromParent();box.dispose();disc.dispose();ring.dispose();targetDisc.dispose();marker.geometry.dispose();labelGeo.dispose();labelMaterial.dispose();labelTexture.dispose();materials.forEach(m=>m.dispose());packedMaterial.dispose();packedGeometries.forEach(g=>g.dispose());}};
 }

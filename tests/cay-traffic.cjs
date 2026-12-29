@@ -24,7 +24,7 @@ for(let tick=0;tick<20*3600;tick++){a.update(1/60,player,inter);
  if(tick%10)continue;
  a.cars.forEach((c,i)=>{const {x,z}=c.group.position;if(x<228)return;samples++;
   // Body corners too: a car never reaches past the kerb (lamps at 6.65 m, rails at 6.2 m, arch piers at 7.4 m).
-  const yaw=c.group.rotation.y,fx=Math.sin(yaw),fz=Math.cos(yaw);for(const [f,s] of [[1.8,.95],[1.8,-.95],[-1.8,.95],[-1.8,-.95],[0,0]]){const px=x+fx*f+fz*s,pz=z+fz*f-fx*s;if(!onRoad(px,pz))offRoad++;}
+  const yaw=c.group.rotation.y,fx=Math.sin(yaw),fz=Math.cos(yaw);const hl=c.size.l/2,hw=c.size.w/2;for(const [f,s] of [[hl,hw],[hl,-hw],[-hl,hw],[-hl,-hw],[0,0]]){const px=x+fx*f+fz*s,pz=z+fz*f-fx*s;if(!onRoad(px,pz))offRoad++;}
   if(x>R.x-R.roadOuter)trips[i].east=true;if(trips[i].east&&x<232)trips[i].back=true;
   const r=Math.hypot(x-R.x,z-R.z);if(r<R.roadOuter&&r>R.roadInner&&Math.abs(z-R.z)>4){// circulating lane, away from the two arms (entries/exits cross radially)
   const ang=Math.atan2(z-R.z,x-R.x);if(angle[i]!==null){const d=Math.atan2(Math.sin(ang-angle[i]),Math.cos(ang-angle[i]));if(Math.abs(d)>1e-4){ringMoves++;if(d>0)wrongWay++;}}angle[i]=ang;}else angle[i]=null;});
