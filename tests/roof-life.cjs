@@ -3,8 +3,9 @@
 //  2. on the built island: every solid stands inside its own roof, on its floor, out of the roof ramps' run and the school's stair
 //     landings; it is in the roof list with the size that is drawn; no ground collider is added;
 //  3. every furnished level can still be landed on, and a landing never ends inside a solid;
-//  4. the mural stays on its wall, under the line of the steps, and says one short, correct thing.
-const assert=require('node:assert/strict'),path=require('node:path');const base=path.join(__dirname,'..');
+//  4. the mural stays on its wall, under the line of the steps, and says one short, correct thing;
+//  5. The Corner Flag's roof holds a corner kick; nobody lands on a string of flags over a street (they fell through it): the landing is beside it.
+const assert=require('node:assert/strict'),path=require('node:path');const base=path.join(__dirname,'..'),PI2=Math.PI*2;
 (async()=>{const {loadIslandWorld}=require('../scripts/island-world-load.cjs');const r=await loadIslandWorld(base,{search:'?look=comic'});const {world,scene,T:T3}=r,L=r.L??r.load;
  const R=L('lib/town/roofLife.ts');const rails=[],list=[];const cost=R.buildRoofLife({rails,put:(geometry,c,x,y,z)=>{const m={geometry,x,y,z,userData:{}};list.push(m);return m;}});
  // 1
@@ -32,5 +33,13 @@ const assert=require('node:assert/strict'),path=require('node:path');const base=
  const mural=list[list.length-1],P=mural.geometry.getAttribute('position');assert.equal(mural.z,181);for(let i=0;i<P.count;i++){const x=mural.x+P.getX(i),y=P.getY(i),z=P.getZ(i);assert.ok(z>=.02&&z<.12,'flat on the wall');assert.ok(x>=53&&x<=73&&y>=.4,'on the wall');
   const step=x<57?10.23:10.23*(41-Math.min(40,Math.floor((x-57)/.4)+1))/41;assert.ok(y<=step+.001,`under the steps at ${x.toFixed(2)}, ${y.toFixed(2)}`);}
  assert.equal(R.MURAL_WORDS,'LOOK UP, THEN PASS');
+ // 5
+ {const cafe=world.buildings.find(b=>(b.name??b.label)==='THE CORNER');assert.ok(cafe,'The Corner Flag café');const up=rails.filter(q=>Math.abs(q.x-cafe.x)<cafe.w/2&&Math.abs(q.z-cafe.z)<cafe.d/2&&q.floor>cafe.height+1),flags=up.filter(q=>q.w<.3&&q.d<.3&&q.top-q.floor>1.4);
+  assert.equal(flags.length,2,'a flag at each end of the goal line');assert.ok(Math.abs(flags[0].z-flags[1].z)>8&&Math.abs(flags[0].x-flags[1].x)<.01,'on one line');}
+ {const S=L('lib/town/comicStreetBunting.ts');let lines=0,points=0,beside=0,strips=0;for(const l of Object.values(S.STREET_BUNTING).flat()){lines++;const h=Math.hypot(l.b[0]-l.a[0],l.b[2]-l.a[2]),mine=S.buntingStrips(l);strips+=mine.length;
+   for(const n of mine){assert.ok(Math.min(n[2],n[3])<.9,'a strip is never a floor');const o=world.roofObstacles.find(o=>Math.abs(o.x-l.a[0]-n[0])<1e-6&&Math.abs(o.z-l.a[2]-n[1])<1e-6);assert.ok(o&&o.noLanding&&o.floor===0&&o.top===0,'in the roof list, no wall for a roof jump');}
+   for(let s=1.2;s<h-1.2;s+=.2){const p=S.buntingPoint(l,s/h),x=l.a[0]+p[0],z=l.a[2]+p[2];points++;assert.ok(!rt.canLand(x,z,Infinity),`a landing falls through the flags at ${x.toFixed(2)}, ${z.toFixed(2)}`);
+    let near=false;for(let r=1.2;r<=3&&!near;r+=.6)for(let k=0;k<16&&!near;k++)near=rt.canLand(x+Math.cos(k*PI2/16)*r,z+Math.sin(k*PI2/16)*r,Infinity);if(near)beside++;}}
+  assert.ok(lines>=20&&points>1000,`${lines} lines, ${points} points`);assert.ok(beside>.9*points,`a place to land within 3 m of ${beside} of ${points} points`);console.log(`flags over the streets: ${lines} lines, ${strips} strips, no landing at ${points} points along the cords, ${beside} with room within 3 m`);}
  console.log(`roof life passed: ${total} triangles (${near} near only), ${list.length} pieces, ${rails.length} solids on ${levels.size} roofs, ${JSON.stringify(cost)}`);
 })().catch(e=>{console.error(e);process.exit(1);});

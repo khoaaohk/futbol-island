@@ -5,9 +5,11 @@
 //  4. every front door keeps its step free, and the plants stand on the grass, not in the air.
 const assert=require('node:assert/strict'),path=require('node:path'),base=path.resolve(__dirname,'..');
 (async()=>{const r=await require('../scripts/island-world-load.cjs').loadIslandWorld(base,{search:'?look=comic&lag_stadium2=1'}),{scene,world}=r,L=r.L??r.load;let life,solids;scene.traverse(o=>{if(o.userData?.lawnLife){life=o.userData.lawnLife;solids=o.userData.lawnSolids;}});
- assert.ok(life,'the lawns are planted');const {VENUES}=L('lib/town/venues.ts'),{GAP}=L('lib/town/lawnLife.ts'),n={};for(const p of life.plan)n[p.k]=(n[p.k]??0)+1;
+ assert.ok(life,'the lawns are planted');const {VENUES}=L('lib/town/venues.ts'),{GAP}=L('lib/town/lawnLife.ts'),{HEROES,HERO_APART}=L('lib/town/lawnLife.ts'),n={};for(const p of life.plan)n[p.k]=(n[p.k]??0)+1;
  for(const [k,min,max] of [['palms',14,23],['tree',14,50],['bed',50,84],['stones',18,60],['door',25,120],['kickabout',1,2]])assert.ok(n[k]>=min&&n[k]<=max,`${k}: ${n[k]}`);
  const tris=['palms','tree','bed','stones','door','kickabout','edge'].reduce((s,k)=>s+life[k],0);assert.ok(tris<90000,`${tris} triangles (palms' own fronds and trunks apart)`);assert.ok(life.near>.15*tris,'tufts and strewn flowers are near only');
+ {const big=life.plan.filter(p=>p.hero);assert.ok(big.length>=5&&big.length<=HEROES,`${big.length} crafted trees`);for(const a of big){assert.equal(a.k,'tree');for(const b of big)assert.ok(a===b||Math.hypot(a.x-b.x,a.z-b.z)>=HERO_APART,'one a neighbourhood');}}
+ assert.ok(life.tree<330*n.tree+140*2*n.tree,`the other trees are the streets' own (${life.tree} triangles in ${n.tree} groups)`);
  // 2
  const dist=(o,x,z)=>Math.hypot(Math.max(0,Math.abs(x-o.x)-(o.w??0)/2),Math.max(0,Math.abs(z-o.z)-(o.d??0)/2)),paved=[...world.roads,...world.surfaceAreas.filter(a=>a.kind!=='garden'&&a.kind!=='grass')],pitches=VENUES.filter(v=>!((v.elevation??0)>0));
  for(const p of life.plan){const pts=p.k==='stones'||p.k==='edge'?p.pts:[[p.x,p.z]],m=p.k==='stones'?.2:p.k==='edge'?.05:p.k==='door'?.3:1.6;for(const [x,z] of pts){for(const a of paved)assert.ok(dist(a,x,z)>=m,`${p.k} at ${x},${z} stands on a ${a.kind??'road'}`);
