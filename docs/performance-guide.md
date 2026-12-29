@@ -8961,6 +8961,13 @@ Work on what comes after the start: memory that stays, pictures nobody needs, st
 - **Judge a change here on fresh seeds.** On the few it was tuned with it looked solved, on twelve it looked useless. Both were wrong.
 - These numbers come from the code in Node, not from a phone.
 
+### Who has a head and a tail swims round, Dec 29 2026 (branch `under-day29`, not deployed)
+
+- **What changed.** `Swims.bow` in `lib/under/life/body.ts` is the tightest bow of a body as a share of half its length (.5 if nothing is said; 0 for who hovers and for dolphin, orca and sea lion). `swimOn` turns no faster than its speed allows on that bow, `along` lets a place be that lies within one bow, `GOAL[12]` is the pace at which it may swim on while something lies before its nose, `RING[8]` how wide a ride is across the line of sight.
+- **Checked** by counting all 49 kinds in Node, 17 ways each, before and after, and on fresh seeds: turned on the spot after a bump barracuda 4239 to 4 degrees a meeting, stingray 1045 to 1, parrotfish 627 to 0, angelfish 418 to 0, grouper 288 to 0, manatee 180 to 9. The table and the kinds that may turn on the spot are in the hand-off of that day.
+- **Traded for it.** They need room to come about. Two near ones stand in each other in 1.2 % of the looks, as before, but tuna in 3.4 instead of 2.8 %. Followed without a pause, a fast one is caught more often in its bow.
+- **Cost.** Nothing more is drawn, loaded or allocated. Processor time of one picture of all 49 kinds in Node, least of four turns each: 111.6 before and 113.8 µs after, measured again 123.6 and 126.5: about 2 % more, less than single turns differ among themselves. No phone has measured it.
+
 ### What the sea looks like close up, Dec 28 2026
 
 - **Sand.** The small ripples in the B channel of the sea's picture (`seaPainter(..., crests)` in `lib/under/paint.ts`) are long crests that fork, and the ground reads its small and its large ones in one direction. The duck dive keeps the old picture. Same size, same reads.
