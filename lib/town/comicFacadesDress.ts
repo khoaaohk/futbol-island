@@ -166,6 +166,9 @@ export const FACADE_STREETS:readonly {id:string;name:string;defs:readonly Facade
  {id:'eleven-park',name:'Eleven Park school blocks',defs:ELEVEN_PARK},{id:'island-high',name:'Island High School',defs:ISLAND_HIGH},{id:'town-landmarks',name:'Town landmarks',defs:TOWN_LANDMARKS},{id:'coral-cay',name:'Coral Cay',defs:CORAL_CAY},
  {id:'cay-homes',name:'Coral Cay homes',defs:CAY_HOMES_DEFS},{id:'outposts',name:'Outposts (keeper\'s hut)',defs:OUTPOSTS}];
 export const ALL_FACADES:readonly FacadeDef[]=FACADE_STREETS.flatMap(s=>s.defs);
+/** Roofs that roofLife.ts furnishes (Dec 28 2026): their own small clutter would stand in the middle of the new courts and terraces. */
+const FURNISHED=new Set(['CAFÉ MARÉ','PALM HOUSE','SURF & SOLE','PROMENADE CAFÉ','COURTSIDE','FISH MARKET','RUA 90','THE CORNER','CASA ROSA','PARK VISITOR CENTRE','RUA NOVA','WEST END BOOKS','CASA DO SOL','MAKERS HOUSE','THE NURSERY','CEDAR HOUSE','GREEN TERRACE','CLUB KITCHEN','JUNIOR CLUB','THE GARDEN CAFÉ','CLASSROOMS','DINING HALL','SCHOOL OFFICES','LIBRARY','STUDENT CENTRE','MARÉ WORKSHOP','COAST APARTMENTS','BEACH KITCHEN','SURF & REPAIR','COMMUNITY WORKSHOP','COAST CAFÉ','PLAYER DEVELOPMENT','SURF SHOP','CAY GUESTHOUSE']);
+for(const d of ALL_FACADES)if(d.clutter===undefined&&FURNISHED.has(d.label))d.clutter='solid';
 export const COMIC_FACADES:ReadonlyMap<string,{def:FacadeDef;street:number;slot:number}>=new Map(FACADE_STREETS.flatMap((s,i)=>s.defs.map(def=>[def.label,{def,street:i,slot:ALL_FACADES.indexOf(def)}] as const)));
 
 // ONE lettering atlas for the town: 66 fascias (6 x 11), 48 chalk boards (16 x 3; only buildings with a board take a place), 6 murals / painted adverts, 8 rooftop signs.

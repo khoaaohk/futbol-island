@@ -184,7 +184,7 @@ export type FacadeDef={label:string;name:string;sub:string;/** the colour rule: 
  front?:'stand'|'garden'|'porch';
  /** storeys: given, or laid out from the shell's height in the `win` style */rows?:FacadeRow[];win?:'sash'|'shut'|'arch'|'bay'|'french';
  shape:{kind:ShapeKind;roof?:MassRoof;side?:-1|1;h?:number;h2?:number;axis?:'x'|'z'};/** extra masses beyond the shape's */masses?:FacadeMass[];
- /** roof pieces beyond the shape's own clutter (clutter:false: none of its own) */roof?:RoofItem[];clutter?:boolean;
+ /** roof pieces beyond the shape's own clutter (clutter:false: none of its own; 'solid': only its tank / stair house, roofLife.ts furnishes the rest) */roof?:RoofItem[];clutter?:boolean|'solid';
  /** side walls that face a street: full windows and shop windows there too */shopSides?:readonly ('left'|'right')[];
  /** occasional accents only */side?:{right?:'mural'|'ad';left?:'mural'|'ad'};/** climbing plants: wall, x0, x1 (wall frame), y0, y1 */ivy?:readonly (readonly [Side,number,number,number,number])[];/** a line strung from the right-hand wall across the gap to the next building: its length (m) and height */span?:{kind:'bunting'|'laundry';len:number;y:number};
  /** the front roof edge: a parapet, a rail, or a false front (pediment, stepped gable, arched) */parapet:'plain'|'rail'|'none'|'pediment'|'stepped'|'arched';quoins?:boolean;
@@ -552,7 +552,7 @@ function sideShop(f:Fac,def:FacadeDef,L:number,R:number,H:number,seed:number,spo
 export function comicFacade(def:FacadeDef,o:{w:number;d:number;h:number;radius:number;seed:number;slot?:number;/** tests: skip the flicker pass */standoff?:false}):FacadeBuild{
  const {w,d,h,seed}=o,P=facadePaint(def.wall,def.accent,def.roofTone),a=w/2,b=d/2,r=Math.max(o.radius,.12),seg=r>=1?3:1,cs:Corners=corners({r,seg}),f=new Fac(),spots:FacadeSpot[]=[];
  CP=P;CS=o.slot??0;CLUB=[P.accent,K.white,P.accent2,K.cream,P.accent,K.white];BLOOM=[K.white,P.accent2,K.cream];
- const rows=def.rows??autoRows(def,w,h,r,seed),plan=massing(def,w,d,r),massDefs=[...plan.masses,...(def.masses??[])],roofItems:RoofItem[]=[...(def.roof??[]),...(def.clutter===false?[]:autoClutter(plan,seed))];
+ const rows=def.rows??autoRows(def,w,h,r,seed),plan=massing(def,w,d,r),massDefs=[...plan.masses,...(def.masses??[])],roofItems:RoofItem[]=[...(def.roof??[]),...(def.clutter===false?[]:autoClutter(plan,seed).filter(it=>def.clutter!=='solid'||it[0]==='tank'||it[0]==='stairhead'))];
  const shell:{g:T.BufferGeometry;c:string}[]=[],H0=rows[0].h,roofY=h+.215;
  shell.push({g:softPrism(w,d,[{o:.09,y:.005},{o:.09,y:.3},{o:0,y:.42}],cs),c:P.trim},{g:softPrism(w,d,[{o:0,y:0},{o:0,y:h}],cs),c:P.wall});
  if(rows.length>1)shell.push({g:softPrism(w,d,[{o:SKIN,y:.3},{o:SKIN,y:H0}],cs),c:P.base});
