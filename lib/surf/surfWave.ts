@@ -6,7 +6,7 @@
 import * as T from 'three';
 import { TIP_T, TROUGH_T, SWELL_GLSL, SWELL_ROWS_GLSL, WAVE_BEND_GLSL, WAVE_GLSL, WAVE_ROWS, WAVE_STAGES, waveSpeed, waveTable, type WaveSpec } from './waveShape';
 import { REEF_TILE } from './surfPaint';
-import { EDGE_GLSL, FOAM_FIELD, WHITE } from './foamShaders'; // foam hook 1 of 3
+import { EDGE_GLSL, FOAM_FIELD, ROLL_GLSL, WHITE } from './foamShaders'; // foam hook 1 of 3
 import { SKY_GLSL, type SurfUniforms } from './surfLight';
 
 /** Metres after which every pattern repeats: tile sizes divide it, so the running water wraps without a jump and stays exact on phones. */
@@ -171,7 +171,7 @@ export function waveGeometry(tier: SurfTier, spec: Pick<WaveSpec, 'H' | 'tunnelL
   return geo;
 }
 
-const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}${SWELL_ROWS_GLSL}${EDGE_GLSL}
+const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}${SWELL_ROWS_GLSL}${EDGE_GLSL}${ROLL_GLSL}
 uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm,uTube;uniform vec3 uLow;uniform mediump vec3 uIsle[8];varying mediump vec4 vAir;
 varying vec3 vP,vN,vFl,vT,vBd;varying vec4 vFo,vI;uniform sampler2D uRipple;
 void main(){
@@ -214,6 +214,8 @@ void main(){
  float apron=(1.-back)*smoothstep(.74,.82,t)*(max(smoothstep(.75,1.4,-D)*.92*exp(-pow((x-2.15)/.55,2.))*smoothstep(1.5,1.75,x),smoothstep(1.0,1.9,-D)*1.05*exp(-pow(max(1.56-x,0.)/.24,2.))*smoothstep(2.05,1.7,x)*smoothstep(-L-5.,-L-2.,D))+rl*(1.-smoothstep(1.8,4.6,x))*.62)*smoothstep(-60.,-14.,D);
  float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*smoothstep(.18,.30,t)*smoothstep(.96,.90,t)*(1.-smoothstep(.60,.63,t)*smoothstep(3.9,3.5,b))/* none on the wall and the roof inside: drawn out along the water it was a bundle of pale scratches at the back of the tunnel (owner, Dec 29 2026); there WHITE goes over into the water */*mix(.22,.98,smoothstep(.3,.95,hi))*mix(1.,.55,smoothstep(-L-1.5,-L-9.,D)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
  vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*smoothstep(.49,.53,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(-.62,.75,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.34,.54,t));
+ if(!net&&t>.40&&t<.60&&D<-1.4&&D>-L-6.){// where the falling lip dips into the white water it bursts into foam itself: from outside a straight line lay there, one sheet cut into the other
+  vec4 r=rollAt(D,L,uRun.w);vec2 o=(P.xy/H-vec2(r.x,r.y-.12*r.w))/max(vec2(r.z,1.12*r.w),vec2(.02));vFo.x=max(vFo.x,.80*smoothstep(.32,.0,(length(o)-1.)*min(r.z,r.w)));}
  vFl=vec3(z,flow,tip);vBd=vec3(0.);
  if(!net){// the slow large noise that bends the relief of the wall: so slow that a place every column is enough
   vec2 o=vec2(z,flow+uRun.y)*w6;float u=o.y,c=uRun.x,s1=sin(5.*o.x+3.*u+1.2*sin(2.*o.x-3.*u+.1308997*c)),s2=sin(9.*o.x-4.*u+2.1+.9*sin(3.*o.x+5.*u-.0994838*c)),s3=sin(4.*o.x+5.*u+4.+1.1*sin(6.*o.x-2.*u+.1692969*c));vBd=vec3(.17*s1+.11*s2,.04*s3,.13*s2-.11*s3);/* the second number small: the strokes lie aslant, and with .14 the broad ones folded over themselves on 3 % of the wall, faint round edges as of a bubble (Dec 29 2026) *//* waves, not a picture: its points lay a metre apart, and from two metres away every one of them was a hard corner in the lines of light (Dec 28 2026) */}
@@ -397,7 +399,7 @@ void main(){
 #if PART!=4
  // where the tunnel closes the wall, the roof and the floor go over into the white water: first its breath, then heaps, crowns first
  float E=closes(uWave.y,uRun.w),px=length(fwidth(vP))*.7;if(t>.60&&(D<1.7-E||mist>.01)){float milk=smoothstep(.605,.64,t)*(1.-smoothstep(1.4,2.1,vP.x/H))*smoothstep(1.1-E,-1.2-E,D),k=max(milk*(1.-.62*smoothstep(.30,.95,flat_)),mist);vec3 p=vec3(vP.xy,D*H*dir);float t_=uRun.x*uPace;
-  if(max(k,milk)>.004){col=mix(col,milk_(.36),smoothstep(0.,.8,max(k,milk))*mix(.5,.85,flat_));/* milky first */if(k>.03){float e=turns(D,E);vec4 q=whiteWater(uFoamTex,heaps(p,vFl.x,H,e,t_,px),p,normalize(vN),k,e,H,dir,t_,px);col=mix(col,q.rgb,q.a);}}
+  if(max(k,milk)>.004){col=mix(col,milk_(.36),smoothstep(0.,.8,max(k,milk))*mix(.5,.85,flat_));/* milky first */if(k>.03){float e=turns(D,E);vec4 q=whiteWater(uFoamTex,heaps(p,vFl.x,H,e,t_,px),p,normalize(vN),k,e,1.,H,dir,t_,px);col=mix(col,q.rgb,q.a);}}
   // out of its foot foam runs flat over the floor towards you, drawn over to the wall, and thins out
   float out_=smoothstep(.0,.55,flat_)*smoothstep(1.7-E,-.4-E,D)*(1.-smoothstep(1.55,2.05,vP.x/H));out_=out_*smoothstep(.10,.42,out_);if(out_>.02){teal_=1.;col=foamField(col,vec2((p.z*dir-t_*1.3)*.55,vP.x+t_*1.1),out_*.80,vec3(0.,1.,0.),V,dist,t_,1.2);}}
 #endif
