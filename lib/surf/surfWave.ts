@@ -372,10 +372,10 @@ void main(){
  // the outside of the falling lip, seen from the air: the same foam, running down with the water
  
 #if PART==0
- float fall=!lip||t<.40?0.:Rb*smoothstep(1.7,2.9,b+(r.b-.5)*.9)*smoothstep(.40,.47,t)*(1.-smoothstep(.05*H,.17*H,vFl.z))*(1.-smoothstep(.57,.62,t));
+ float fall=!lip||t<.40?0.:Rb*smoothstep(1.7,2.9,b+(r.b-.5)*.9)*smoothstep(.40,.47,t)*(1.-smoothstep(.05*H,.17*H,vFl.z))*(1.-smoothstep(.57,.62,t));float dip=Rb*smoothstep(.06,.30,vFo.x)*smoothstep(.48,.52,t)*(1.-smoothstep(.57,.62,t));fall=max(fall,dip);/* and where it dips into the white water: the lip's own lines stood there as a row of teeth */
  // where the lip has landed the white water climbs up its inner side: heaps with a torn top that thin out into the wall, instead of an edge
  float climb=vFl.z>0.&&t<.72&&b>2.45&&hgt<.6?smoothstep(2.45,2.95,b)*(1.-smoothstep(3.5,3.9,b))*(1.-smoothstep(.02,.24+.34*smoothstep(-1.9,-4.4,D),hgt)):0.;
- {mist=climb*.9;float down=(min(vFo.x*.8,.45)*fall+(.10+.66*smoothstep(.40*H,.04*H,dt+vBd.z*.9*H+(r.b-.5)*.25*H))*fall);if(down>.04){col=foamField(col,vec2(vFl.x,vFl.z-run),down,N,V,dist,uRun.x,climb>.05||K>.75?1.:2.);dens*=(1.-fall)*(1.-climb);}}/* both run with the water of the lip: one look */
+ {mist=climb*.9;float down=(min(vFo.x*.8,.45+.3*dip)*fall+(.10+.66*smoothstep(.40*H,.04*H,dt+vBd.z*.9*H+(r.b-.5)*.25*H))*fall);if(down>.04){col=foamField(col,vec2(vFl.x,vFl.z-run),down,N,V,dist,uRun.x,1.);dens*=(1.-fall)*(1.-climb);}}/* both run with the water of the lip: one look, and one size, for a change of size half way down was a straight seam across the curtain */
 #else
  const float fall=0.;
 #endif

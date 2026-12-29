@@ -164,10 +164,10 @@ void main(){float H=uWave.x,L=uWave.y,dir=uWave.z,kind=aSeed.w,vp=uWave.w*sqrt(9
   vec3 p=vec3((c*vec2(1.,hi)-out_*exp(-at_*at_)*lipBack(zs,uBig.w,t,b)+lipLanding(b,g,ROW(uWaveArc,k).z))*H,dir*D*H);
   float puff=step(.70,aSeed.z),tuft=puff*step(.30,h4)/* small torn white water that sits on the edge */,thread=step(.65,aSeed.z)*(1.-puff),burst=1.-steady,small=1.-h3;
   vec3 v=(vec3(out_*mix(.15,1.5,h2)*(.5+burst),0.)+vec3(0.,mix(-.5+.5*h4,.3+1.7*h4,burst*step(.4,h2)),(h-.5)*1.8*(.4+burst)))*q*(1.-.7*steady*step(.5,h4));
-  if(puff>.5)v=(vec3(out_*.5,0.)*q+vec3(0.,.5+.5*h4,h-.5))*(1.-.45*tuft)-vec3(0.,.75*tuft,0.);p+=v*age;p.x-=puff>.5?0.:mix(.2,.9,small)*age*age;p.y-=mix(mix(1.2,2.6,burst),0.,puff)*age*age;
+  if(puff>.5)v=(vec3(out_*.5,0.)*q+vec3(0.,.5+.5*h4,h-.5))*(1.-.45*tuft)-vec3(0.,.75*tuft,0.);p+=v*age;p.x-=(puff>.5?.55*(1.-tuft):mix(.2,.9,small))*age*age;p.y-=mix(mix(1.2,2.6,burst),0.,puff)*age*age;
   float end=smoothstep(1.02,1.35,b)*smoothstep(3.05,2.75,b)*on*step(0.,age),span=T-.45,w=clamp(age/span,0.,1.);
   vec3 wc=(modelMatrix*vec4(p,1.)).xyz,V=cameraPosition-wc;float far=length(V);V/=far;float sunny=pow(max(dot(-V,uSun),0.),5.);
-  if(puff>.5){vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=cross(V,X);float R=mix(.07+.26*sqrt(w),.030+.055*sqrt(w),tuft)*(.6+.8*h2)*H;vec2 m=vec2(position.x,position.y*2.-1.)*R;vP=wc+X*m.x+Y*m.y+V*min(R*.9,far*.3)*tuft/* before the water it sits on, which would cut it off straight */;vI=vec4(h,h2,w,max(1.06*(.95*(1.+.35*tuft)*end*smoothstep(0.,.1,w)*(1.-w)*(1.-.4*w)*smoothstep(.5,1.6,far))-.06,0.)/* the last breath of a big soft card shows nothing and covered as many points as the whole */);vK=vec4(1.,m/mix(2.2,1.1,tuft),.35+.65*sunny);vX=X;vZ=V;gl_Position=vI.w<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);return;}
+  if(puff>.5){vec3 X=normalize(vec3(V.z,0.,-V.x)),Y=cross(V,X);float R=mix(.07+.26*sqrt(w),.030+.055*sqrt(w),tuft)*(.6+.8*h2)*H;vec3 w_=mix(v-vec3(1.1*age+.5,0.,0.),vec3(.25,-1.,.5*(h-.5)),tuft);vec2 m=vec2(position.x,position.y*2.-1.),g_=vec2(dot(w_,X),dot(w_,Y));float st=1.+mix(1.1,.45+.5*h3,tuft)*length(g_)/length(w_);g_=normalize(g_+1e-4);m*=R*vec2(st,1./st);/* the wind draws the mist out along its way, and shreds of white water fall with the lip: round puffs were balls of cotton */vP=wc+X*(g_.x*m.x-g_.y*m.y)+Y*(g_.y*m.x+g_.x*m.y)+V*min(R*.9,far*.3)*tuft/* before the water it sits on, which would cut it off straight */;vI=vec4(h,h2,w,max(1.06*(.95*(1.+.35*tuft)*end*smoothstep(0.,.1,w)*(1.-w)*(1.-.4*w)*smoothstep(.5,1.6,far))-.06,0.)/* the last breath of a big soft card shows nothing and covered as many points as the whole */);vK=vec4(1.-.5*tuft,m/mix(vec2(4.6,1.5),vec2(.95,.55),tuft),.35+.65*sunny);vX=X;vZ=V;gl_Position=vI.w<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(vP,1.);return;}
   vec4 e=viewMatrix*vec4(wc,1.);vec3 vv=(viewMatrix*vec4(v.x-age,v.y-1.-4.*age,v.z-dir*vp*.8,0.)).xyz;
   vv.xy+=e.xy*vv.z/max(-e.z,.6);/* a drop moving past the lens streaks out from the centre of the picture */
   vec2 ax=normalize(mix(vv.xy,vec2(.12*(h-.5),-1.),thread*.5)+1e-4);float clear_=smoothstep(.6,1.8,-e.z),r=mix(.007,.050,pow(h3,6.))*q*(1.+.5*burst*h4);
@@ -194,7 +194,7 @@ void main(){
  #include <colorspace_fragment>
  return;}
  {// mist and tufts at the lip: one look into the picture, no lighting of their own, they carry the light
-  vec2 p_=vec2(vU.x,vU.y*2.-1.);float r_=length(p_);if(r_>=1.)discard;vec4 f=texture2D(uFoamTex,vK.yz-vec2(0.,vI.z*.35)+vI.xy);float h_=f.b*.75+f.a*.25,a_=smoothstep(0.,.55,1.-r_-.55*(1.-h_)-.1*vI.z)*vI.w;if(a_<.012)discard;
+  vec2 p_=vec2(vU.x,vU.y*2.-1.);float r_=length(p_),veil=step(.75,vK.x);/* mist: thin, in strands along its way; a tuft: a torn shred, the picture gives its shape, not the disc */if(r_>=1.)discard;vec4 f=texture2D(uFoamTex,vK.yz-vI.z*mix(vec2(0.,.35),vec2(.25,0.),veil)+vI.xy);float h_=f.b*.75+f.a*.25,a_=mix(smoothstep(0.,.46,(1.8*h_-.42-.95*r_-.45*vI.z)*smoothstep(1.,.8,r_)),smoothstep(0.,1.,1.-r_-.85*(1.-h_)-.1*vI.z),veil)*vI.w;if(a_<.012)discard;
   gl_FragColor=vec4(mix(mix(uShade,uFoam,smoothstep(.2,.7,h_)),uFoam*.72+uSunCol*.42*vK.w,.70),a_*smoothstep(.65,.1,uForm[2].w));
   #include <colorspace_fragment>
  }
