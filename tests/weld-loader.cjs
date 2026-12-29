@@ -18,6 +18,7 @@ const loadTs=(file,stubs)=>loadSrc(fs.readFileSync(path.join(base,file),'utf8'),
 const L=loadTs('lib/town/islandPacks.ts');
 const OLD=loadSrc(execFileSync('git',['-C',base,'show','af402486e:lib/town/islandPacks.ts'],{encoding:'utf8',maxBuffer:1e8}),'old');
 const T=req('three');const MAXV=+/export const MAX_PROP_VERTICES=(\d+)/.exec(fs.readFileSync(path.join(base,'lib/graphics/propReactions.ts'),'utf8'))[1];
+const plain=require('./lib/pack-plain.cjs');
 let DATA=null,SLOTS=new Map();
 const loadWeld=()=>loadTs('lib/town/islandPackWeld.ts',{'./islandPacks':L,'./prebuiltIsland':{prebuiltWorldData:()=>DATA,prebuiltChunkMap:()=>SLOTS},'../graphics/propReactions':{MAX_PROP_VERTICES:MAXV}});
 let failed=0;const t=(name,fn)=>{try{fn();console.log('ok  ',name);}catch(e){failed++;console.log('FAIL',name,'\n ',e.message.split('\n').slice(0,6).join('\n  '));}};
@@ -123,7 +124,7 @@ else for(const which of want){const id=BAKES[which]??which,dir=path.join(SRC,'pu
  for(const p of packs){const gz=rd(path.join(SRC,'public',p.file)),ab=()=>gz.buffer.slice(gz.byteOffset,gz.byteOffset+gz.byteLength);
   // 2. off == base decoder, bit for bit
   L.packWeld.on=false;let t0=performance.now();const old=L.decodePack(ab(),p.id);const tOld=performance.now()-t0;
-  const base0=OLD.decodePack(ab(),p.id);
+  const pv=plain(gz),base0=OLD.decodePack(pv.buffer.slice(pv.byteOffset,pv.byteOffset+pv.byteLength),p.id);// Dec 29 2026: a v3 pack in the old form for the old decoder, the same whole numbers
   tq(`${which} ${p.id}: off = base decoder`,()=>{assert.equal(old.length,base0.length);old.forEach((c,k)=>{const b=base0[k];assert.equal(c.key,b.key);assert.ok(!c.w);
    for(const n in b.attributes)assert.deepEqual(bits(c.attributes[n].array),bits(b.attributes[n].array),c.key+' '+n);assert.deepEqual(c.index.array,b.index.array);});});
   L.packWeld.on=true;t0=performance.now();const lazy=L.decodePack(ab(),p.id);const tDec=performance.now()-t0;
