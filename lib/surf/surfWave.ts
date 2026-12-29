@@ -263,7 +263,7 @@ void main(){
 #define LAYER(i,off,amp,soft) texture2D(uSkin,vec2((o.x+amp*bend.x)*nx.i-m.i*o.y,(o.y+amp*bend.y*2.)*ny.i)/96.+off,soft)/* a plain read: the branch begins where its weight is 0, no edge of it is ever seen */
   mediump float by=uTube*smoothstep(1.,3.,dist);
   mediump vec4 s1=LAYER(x,vec2(0.),3.6,0.6*by),s2=LAYER(y,vec2(.37,-.11*uRun.x),1.9,0.4*by);
-  mediump float k2=(.25+.75*busy)*(1.-.25*by)/* the lens in the tunnel: the broad swellings carry the look, the finer ones ride on some of them (they were a grey comb beside you); right beside the lens all of them stay, else it was a pale blot */,k3=0.;broad=s1.rg-.5;sl=broad+(s2.rg-.5)*.85*k2;hb=.5+(s1.b-.5)*.95;h=hb+(s2.b-.5)*.6*k2;
+  mediump float k2=(.25+.75*busy)*(1.-.25*by*step(5.,H))/* the lens in the tunnel of a wave over 5 m (in a small one all of it is close to you: calmer, its roof lost a fifth of the sunset's amber, Dec 29 2026; ask the height, not uBig.z: the ride holds that at 2 for the whole visit, rideHost.ts): the broad swellings carry the look, the finer ones ride on some of them (they were a grey comb beside you); right beside the lens all of them stay, else it was a pale blot */,k3=0.;broad=s1.rg-.5;sl=broad+(s2.rg-.5)*.85*k2;hb=.5+(s1.b-.5)*.95;h=hb+(s2.b-.5)*.6*k2;
 #if TWO
   k3=(.35+.65*busy)*smoothstep(5.5,2.5,dist)*(1.-.5*by+.5*(uTube-by));if(k3>.03){mediump vec4 s3=LAYER(z,vec2(.71,-.33*uRun.x),.9,0.);sl+=(s3.rg-.5)*.6*k3;h+=(s3.b-.5)*.28*k3;}
 #endif
@@ -354,7 +354,7 @@ void main(){
  mir=mix(mir,mix(uMid,uZenith,.35),.6*min(uCalm*2.,1.)*(1.-face)*(1.-in1));
  col=col*(1.-.62*fr)+mir*fr*max(1.05-.55*col,0.);
  // under the roof the way out is the lamp: it runs along roof and wall in ribbons, amber low, rose high, sharp where a slope turns towards it. They are whole or not at all: half of it on teal would be mud
- float way=R.z*dir+.10*N.y+(mix(h,hb,.3*uTube)-.5)*.5;if(in1>.004&&way>.80){float near=smoothstep(-5.5,-.9,D),wd_=mix(.085,.03,smoothstep(2.,10.,dist))+.02*uTube/* close by the slope changes from point to point of the picture: a sharp border showed them as stairs */,li=1.12-.011*uTube-.10*near/* inside, the smooth wall mirrors less of the way out: this gives the amber back the room it has with the folded one (Dec 29 2026) */,k=(.92*smoothstep(li-wd_,li+wd_,way)+.08*smoothstep(.80,1.05,way))*smoothstep(.15,.7,gz)*(1.-.8*flat_)*mix(.18,1.,smoothstep(.18,.72,hgt))*smoothstep(.6,3.6,dist)*(1.+.1*uTube);/* the foot stays deep blue green */
+ float way=R.z*dir+.10*N.y+(mix(h,hb,.3*uTube*step(5.,H))-.5)*.5;if(in1>.004&&way>.80){float near=smoothstep(-5.5,-.9,D),wd_=mix(.085,.03,smoothstep(2.,10.,dist))+.02*uTube/* close by the slope changes from point to point of the picture: a sharp border showed them as stairs */,li=1.12-.011*uTube-.10*near/* inside, the smooth wall mirrors less of the way out: this gives the amber back the room it has with the folded one (Dec 29 2026) */,k=(.92*smoothstep(li-wd_,li+wd_,way)+.08*smoothstep(.80,1.05,way))*smoothstep(.15,.7,gz)*(1.-.8*flat_)*mix(.18,1.,smoothstep(.18,.72,hgt))*smoothstep(.6,3.6,dist)*(1.+.1*uTube);/* the foot stays deep blue green */
   col=mix(col,col*.10+.97*mix(uGold,uRose,smoothstep(-.10,.40,R.y+(r.b-.5)*.4))*(.66+.25*near+.28*h),in1*k*(.55+.42*near)*min(.55+uCalm,1.));}
  // small suns
  float rs=dot(R,uSun);if(rs>.55&&nl>-.06){if(uCalm>0.)col+=uSunCol*exp(14.*(rs-1.))*.55*uCalm*smoothstep(0.,.10,nl+.06)*(1.-smoothstep(0.,.3,in1))*(1.-.5*face)*(.55+.9*r.b);
