@@ -41,7 +41,10 @@ const base=path.resolve(__dirname,'..');
  const C=comic.stats,S=ship.stats,O=off.stats;
  for(const k of ['trees','bushes','pines','hedgeClumps']){assert.equal(C[k],O[k],k+': same count with and without the kit');assert.equal(C[k],S[k],k+': same count as the shipped island');}
  assert.ok(Object.keys(C.species).length>=5,'all five species grow on the island: '+JSON.stringify(C.species));
- assert.equal(JSON.stringify(comic.obstacles),JSON.stringify(off.obstacles),'every collider identical with the kit on and off');
+ // The lawns' own palms, trees and beds (lawnLife.ts, Dec 28 2026) look for free ground between everything that is drawn, so a bush of
+ // another shape may move one of them a step: tests/lawn-life.cjs checks those. Every other collider must be the same.
+ const ours=w=>{let own=[];w.scene.traverse(o=>{if(o.userData?.lawnSolids)own=o.userData.lawnSolids;});assert.ok(own.length>60&&own.every(o=>w.obstacles.includes(o)),'the lawns\' colliders are the world\'s own');const s=new Set(own);return JSON.stringify(w.obstacles.filter(o=>!s.has(o)));};
+ assert.equal(ours(comic),ours(off),'every collider identical with the kit on and off');
  const trees=w=>(w.world.assets||[]).filter(a=>/tree|planter|bush/.test(a.kind)).map(a=>[a.kind,a.x,a.z,a.w,a.d]);
  assert.equal(JSON.stringify(trees(comic)),JSON.stringify(trees(off)),'tree / planter assets: same place and collider size');
  {const key=a=>a.slice(0,5).join(','),only=w=>trees(w).filter(a=>a[0]==='tree'),comicSet=new Set(only(comic).map(key));let missing=0;for(const a of only(ship))if(!comicSet.has(key(a)))missing++;

@@ -2268,6 +2268,12 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
    train.addMoved(moved);}if(paceDue())yield;
   town.traverse(o=>{if(o instanceof T.Mesh&&o.geometry instanceof T.ConeGeometry&&o.geometry.parameters.radius>1.5&&o.geometry.parameters.height<=1){const b=buildings.find(b=>Math.abs(o.position.x-b.x)<b.w/2&&Math.abs(o.position.z-b.z)<b.d/2&&o.position.y>b.height);umbrellaReaction.register(o,b?.height??0,o.userData.umbrellaTargets??[]);}});
   town.updateMatrixWorld(true);
+  // Lawn life (Dec 28 2026, lawnLife.ts, comic look only): groups of palms and trees, flower beds, stepping stones to the doors and tufts along the paving, on the lawn that everything above leaves free. Paint batches only (0 draws); its colliders do not move the scatter passes.
+  if(comicOn()&&TOWN_DRESS.m)try{const before=obstacles.length,late=(from:number)=>{for(const o of obstacles.splice(from))obstacles.push(withScatterFootprint(o,null));};
+   town.userData.lawnLife=TOWN_DRESS.m.lawnLife({town,put:cput,roads,junctions:roadJunctions,areas:surfaceAreas,buildings,obstacles,assets,points:[...destinations,...signFeet],houses:(town.userData.comicFacades??[]) as {label:string;x?:number;z?:number}[],
+    solid:(x,z,w,d)=>{obstacles.push({x,z,w,d});late(obstacles.length-1);},palm:(x,z,h,yaw)=>{const n=obstacles.length;palm(x,z,h,yaw,false);const g=town.children[town.children.length-1],trunk=g.children[0];g.position.y=groundLift(x,z);g.updateMatrixWorld(true);/* a palm leans: its box stands round the trunk at a player's height */const at=new T.Vector3(0,.8-trunk.position.y,0).applyMatrix4(trunk.matrixWorld);for(const o of obstacles.slice(n)){o.x=+at.x.toFixed(2);o.z=+at.z.toFixed(2);}late(n);},
+    ground:(x,z)=>{if(trackNearest(x,z,3.4))return null;if(depth&&townDepthOn()&&x>depth.box.minX&&x<depth.box.maxX&&z>depth.box.minZ&&z<depth.box.maxZ){const t=depthGroundAt(x,z);if(t)return t.sort==='lawn'?t.y:null;}return (x<450?insidePolygon(INTERIOR_GRASS,x,z):insidePolygon(CAY_LAWN,x,z))?groundLift(x,z)-.112:null;}});town.userData.lawnSolids=obstacles.slice(before);town.updateMatrixWorld(true);
+  }catch(error){console.error('Lawn life failed to build',error);}if(paceDue())yield;
   // Grounding (?ground=0 off; lib/town/grounding.ts): one soft contact-shade mesh under every foot (1 draw) and small detail pieces
   // (skirting, sand drifts, tufts, root flares, machine pads) that join the chunk paint batches below (0 draws). After every move.
   if(groundingOn())try{
