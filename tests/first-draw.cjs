@@ -42,7 +42,7 @@ function recorder(){
  T=req('three');const src3=n=>import(url.pathToFileURL(path.join(base,'node_modules/three/src/renderers/webgl/'+n+'.js')).href);
  const [{WebGLState},{WebGLBindingStates},{WebGLAttributes},{WebGLUniforms}]=await Promise.all(['WebGLState','WebGLBindingStates','WebGLAttributes','WebGLUniforms'].map(src3));
  let nbDrawn=[];const pxClass=tsLoad('lib/graphics/pxClass.ts'),L=tsLoad('lib/lagSwitches.ts',{'./graphics/pxClass':pxClass});
- const FD=tsLoad('lib/graphics/firstDraw.ts',{'./noBlockPrograms':{noBlockFor:()=>({drawn:p=>nbDrawn.push(p)})},'../lagSwitches':L});
+ const FD=tsLoad('lib/graphics/firstDraw.ts',{'./noBlockPrograms':{noBlockFor:()=>({drawn:p=>nbDrawn.push(p)})},'../lagSwitches':L,'../rootViewState':tsLoad('lib/rootViewState.ts',{react:{}})});
 
  const LOC={position:0,normal:1,uv:2,color:3,instanceMatrix:4,instanceColor:8,skinIndex:9,skinWeight:10,aDrift:11};
  /** three's own state, attributes and bindings over the recording GL. */
@@ -214,8 +214,10 @@ function recorder(){
  ok('(4) without a helper (switch off) the load warm is the one from before; dispose takes the helper along',()=>{
   const r=warm({first:false});r.lw.first(()=>null);r.lw.watch(world(thing('a')),cam(),null);r.go('load',20);assert.equal(r.log.length,0);assert.equal(r.lw.stats.complete,1);const q=warm();let asked=0;q.lw.first(()=>{asked++;return null;});assert.equal(asked,0,'one helper: the title made it, Town asks in vain');q.lw.dispose();assert.equal(q.is('dispose').length,1);});
  ok('(5) no-block: a program whose pipeline is made is not held back',()=>{const nb=src('lib/graphics/noBlockPrograms.ts');assert.match(nb,/drawn\(p\)\{const S=states\.get\(p as Prog\);if\(S\)\{S\.drawn=true;held\.delete\(S\);\}\}/);});
+ ok('(6) not on a page that opens straight in the game: no title to make them on, and the card would wait for them',()=>{
+  for(const q of ['?from=resume','?from=arcade','?from=shop&x=1','?panel=shop'])assert.equal(FD.straightIn(q),true,q);for(const q of ['','?x=1','?from=flyer','?party=AB12'])assert.equal(FD.straightIn(q),false,q);});
  ok('(6) switch: on, off with &lag_firstdraw=0, &lag_calm=0 or lag=0; both renderers get it; nothing else asks for a stand-in draw',()=>{
-  assert.equal(L.lagOn('firstdraw',''),true);assert.equal(L.lagOn('firstdraw','?lag_firstdraw=0'),false);assert.equal(L.lagOn('firstdraw','?lag=0'),false);assert.match(src('lib/graphics/firstDraw.ts'),/lagOn\('calm'\)&&lagOn\('firstdraw'\)\?createFirstDraw\(renderer\):null/);
+  assert.equal(L.lagOn('firstdraw',''),true);assert.equal(L.lagOn('firstdraw','?lag_firstdraw=0'),false);assert.equal(L.lagOn('firstdraw','?lag=0'),false);assert.match(src('lib/graphics/firstDraw.ts'),/lagOn\('calm'\)&&lagOn\('firstdraw'\)&&!straightIn\(\)\?createFirstDraw\(renderer\):null/);
   assert.match(src('lib/town/islandWarm.ts'),/lw=installLoadWarm\(renderer\);[^\n]*lw\?\.first\(firstDraws\(renderer\)\);/);assert.match(src('components/Town.tsx'),/const lwH=installLoadWarm\(renderer\);[^\n]*lwH\?\.first\(firstDraws\(renderer\)\);/);
   assert.match(src('lib/town/islandWarm.ts'),/phase='taken';bootMark\('warm:taken'\);lw\?\.drive\(\);[^\n]*lw=null;/,'when Town takes the warm island, before it builds its own part');});
 })().then(()=>{ended=true;if(failed){console.log(failed+' FAILED');process.exit(1);}console.log('first-draw: all ok');}).catch(e=>{console.error(e);process.exit(1);});
