@@ -89,14 +89,14 @@ export class Shape{
  /** The same a little at a time, a step a picture: corners, light, colours. */
  *steps(g:T.BufferGeometry=new T.BufferGeometry()):Generator<void,T.BufferGeometry>{
   const u8=(a:number[])=>Uint8Array.from(a,x=>Math.max(0,Math.min(255,Math.round(x*255))));
-  g.setAttribute('position',new T.BufferAttribute(new Float32Array(this.pos),3));g.setIndex(new T.BufferAttribute(new Uint16Array(this.idx),1));g.computeVertexNormals();yield;
+  g.setAttribute('position',new T.BufferAttribute(new Float32Array(this.pos),3));g.setIndex(new T.BufferAttribute(new Uint16Array(this.idx),1));yield;g.computeVertexNormals();yield;
   const n=g.getAttribute('normal').array as Float32Array,q=new Int8Array(this.n*4),t=this.twin;
   // seams: the corners of a chain take one normal (twice along the chain, there and back)
   const meet=(a:number,b:number)=>{let x=n[a*3]+n[b*3],y=n[a*3+1]+n[b*3+1],z=n[a*3+2]+n[b*3+2];const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;n[a*3]=n[b*3]=x;n[a*3+1]=n[b*3+1]=y;n[a*3+2]=n[b*3+2]=z;};
-  for(let i=0;i<t.length;i+=2)meet(t[i],t[i+1]);for(let i=t.length-2;i>=0;i-=2)meet(t[i],t[i+1]);
+  for(let i=0;i<t.length;i+=2)meet(t[i],t[i+1]);for(let i=t.length-2;i>=0;i-=2)meet(t[i],t[i+1]);yield;
   for(const [a,b,cx,cy,cz,k] of this.round)for(let i=a;i<b;i++){let x=this.pos[i*3]-cx,y=this.pos[i*3+1]-cy,z=this.pos[i*3+2]-cz;const l=Math.hypot(x,y,z)||1;x=n[i*3]*(1-k)+x/l*k;y=n[i*3+1]*(1-k)+y/l*k;z=n[i*3+2]*(1-k)+z/l*k;const m=Math.hypot(x,y,z)||1;n[i*3]=x/m;n[i*3+1]=y/m;n[i*3+2]=z/m;}
   for(let i=0;i<this.n;i++)for(let k=0;k<3;k++)q[i*4+k]=Math.round(n[i*3+k]*127);
-  yield;g.setAttribute('normal',new T.BufferAttribute(q,4,true));g.setAttribute('color',new T.BufferAttribute(u8(this.col),3,true));g.setAttribute('aM',new T.BufferAttribute(u8(this.m),4,true));g.setAttribute('aP',new T.BufferAttribute(new Float32Array(this.p),3));
+  yield;g.setAttribute('normal',new T.BufferAttribute(q,4,true));g.setAttribute('color',new T.BufferAttribute(u8(this.col),3,true));yield;g.setAttribute('aM',new T.BufferAttribute(u8(this.m),4,true));g.setAttribute('aP',new T.BufferAttribute(new Float32Array(this.p),3));
   return g;}
 }
 /** The same work for a copy seen from afar only: fewer corners, the same shape. Other works go on between its steps. */

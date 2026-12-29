@@ -5,11 +5,11 @@ import {BOW,GOAL,STERN} from './stretch';
 const RED=rgb('#d4543c'),TEAL=rgb('#2a8f96'),TEAL2=rgb('#237a86'),CREAM=rgb('#f6e8c8'),DARK=rgb('#1d2f45'),DECK=rgb('#c79a62'),GOLD=rgb('#eab04a'),ORANGE=rgb('#ee7f3e'),WHITE=rgb('#fffaf0'),ROPE=rgb('#e6d3a6'),INSIDE=rgb('#6b4a37');
 type Hull={u0:number;u1:number;steps:number;/** Half width at the rail. */half(u:number):number;/** Height of the rail. */top(u:number):number;rake:number;/** true = this bit of plank is gone. */hole?(u:number,y:number,side:number):boolean};
 /** A round ship's body: the rail, wide painted planks, a cream line, a red belly, all in one smooth curve. */
-function hull(s:Shape,o:Hull){const from=s.n,bands:[number,number,V3,number][]=[[0,.42,TEAL,4],[.42,.50,CREAM,1],[.50,1,RED,4]];
+function* hull(s:Shape,o:Hull):Generator<void,void>{const from=s.n,bands:[number,number,V3,number][]=[[0,.42,TEAL,4],[.42,.50,CREAM,1],[.50,1,RED,4]];
  const at=(q:number,w:number,side:number):V3=>{const u=o.u0+(o.u1-o.u0)*q,H=o.half(u),y=o.top(u)*(1-w),round=Math.pow(Math.max(0,1-Math.pow(w,2.7)),.62);return[side*Math.max(.02,H*round*(1-.10*Math.sin(w*3.14)*Math.max(0,q*2-1))),y,u+o.rake*(1-w)*(1-w)*q*q*q];};
  for(const side of [-1,1])for(const [a,b,c,rows] of bands){const i0=s.idx.length;s.sheet(o.steps,rows,(q,v)=>at(q,a+(b-a)*v,side),{c,ao:[1,c===RED?.72:.95],pat:c===CREAM?0:-.8},(o.u1-o.u0)*.8,o.top(0)*(b-a));
-  if(o.hole){const keep:number[]=[];for(let i=i0;i<s.idx.length;i+=3){const t=[s.idx[i],s.idx[i+1],s.idx[i+2]],y=(s.pos[t[0]*3+1]+s.pos[t[1]*3+1]+s.pos[t[2]*3+1])/3,u=(s.pos[t[0]*3+2]+s.pos[t[1]*3+2]+s.pos[t[2]*3+2])/3;if(!o.hole(u,y,side))keep.push(...t);}s.idx.length=i0;for(const i of keep)s.idx.push(i);}}
- s.weld(from);
+  if(o.hole){const keep:number[]=[];for(let i=i0;i<s.idx.length;i+=3){const t=[s.idx[i],s.idx[i+1],s.idx[i+2]],y=(s.pos[t[0]*3+1]+s.pos[t[1]*3+1]+s.pos[t[2]*3+1])/3,u=(s.pos[t[0]*3+2]+s.pos[t[1]*3+2]+s.pos[t[2]*3+2])/3;if(!o.hole(u,y,side))keep.push(...t);}s.idx.length=i0;for(const i of keep)s.idx.push(i);}yield;}
+ s.weld(from);yield;
  // the rail: a thick rope of wood along the whole edge
  for(const side of [-1,1]){const n=o.steps,P:V3[]=[];for(let i=0;i<=n;i+=2){const p=at(i/n,0,side);P.push([p[0],p[1]+.05,p[2]]);}s.tube(P,P.map(()=>.12),6,{c:CREAM,tip:[.2,.2]});}}
 /** A round window: brass ring, dark glass with a glint. `n` = which way it looks. */
@@ -20,7 +20,7 @@ const HALF=(u:number)=>u<-4.6?2.5*Math.pow(Math.max(0,1-Math.pow((-4.6-u)/4.0,2.
 /** The ship, a part a step. */
 export function* sternSteps():Generator<void,Shape>{const s=new Shape();
  // the hole in her side (toward the reef), where the footballs rolled out
- hull(s,{u0:-8.4,u1:8.1,steps:30,half:HALF,top:TOP,rake:1.0,hole:(u,y,side)=>side>0&&Math.hypot((u-1.6)/1.75,(y-1.55)/.95)<1+.16*Math.sin(u*9)+.12*Math.sin(y*11)});
+ yield* hull(s,{u0:-8.4,u1:8.1,steps:30,half:HALF,top:TOP,rake:1.0,hole:(u,y,side)=>side>0&&Math.hypot((u-1.6)/1.75,(y-1.55)/.95)<1+.16*Math.sin(u*9)+.12*Math.sin(y*11)});
  yield;
  for(const [u,y,l,t] of [[.2,1.0,.9,.5],[3.0,2.1,.8,-.6],[.3,2.15,.7,-.3],[2.9,1.0,.9,.35]] as const)s.box([2.38,y,u],[.10,.24,l],{c:TEAL2,tip:[.1,.1]},.25*t,t*.5);
  // deck: planks from end to end, round hatch edge in the middle
@@ -54,7 +54,7 @@ export function* sternSteps():Generator<void,Shape>{const s=new Shape();
 export const sternShape=()=>whole(sternSteps());
 const BOW_HALF=(u:number)=>1.98*Math.pow(Math.max(0,1-Math.pow(Math.max(0,(u+1)/6.6),2.1)),.72)+.02,BOW_TOP=(u:number)=>2.75+.85*Math.pow(Math.max(0,u+1)/6.4,1.8);
 export function bowShape(){const s=new Shape(),half=BOW_HALF,top=BOW_TOP;
- hull(s,{u0:-4.6,u1:5.4,steps:22,half,top,rake:1.0,hole:(u,y)=>u<-3.2+.55*Math.sin(y*5.2)+.35*Math.sin(y*11+1)});
+ whole(hull(s,{u0:-4.6,u1:5.4,steps:22,half,top,rake:1.0,hole:(u,y)=>u<-3.2+.55*Math.sin(y*5.2)+.35*Math.sin(y*11+1)}));
  {const a=s.n;s.sheet(4,8,(q,v)=>{const u=-2.9+7.9*v,h=half(u)*.97;return[(q-.5)*2*h,top(u)-.30,u];},{c:DECK,pat:-.6});for(let i=a;i<s.n;i++){s.p[i*3]=s.pos[i*3+2];s.p[i*3+1]=s.pos[i*3];}}
  // the wall inside, so the broken end shows a hold and not two empty shells
  s.sheet(8,8,(q,v)=>{const w=v,H=half(-2.3)*Math.pow(Math.max(0,1-Math.pow(w,2.7)),.62)*.97;return[(q-.5)*2*H,(top(-2.3)-.32)*(1-w)+.03,-2.3];},{c:rgb('#9a6a45'),pat:-.7,ao:[.85,.55]},.01,3);s.pad([0,.95,-2.36],[.9,1.35,.10],{c:DARK},12,5);

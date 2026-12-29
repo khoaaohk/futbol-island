@@ -8932,7 +8932,8 @@ Work on what comes after the start: memory that stays, pictures nobody needs, st
 ### Animals on your way and beside each other, Dec 28 2026
 
 - **No dead stop at a dolphin or a sea lion.** On a ride the water in front of them takes your speed as it does before everybody else. Hardest stop of 27 rides each (manta, submarine, sailfish): dolphin 716 to 158 m/s², sea lion 449 to 164. For a swimmer the hardest one at a dolphin went from 263 to 309. `under-bump` has both on its list (limit 340).
-- **Room between two of a family: not solved.** `apart()` in `lib/under/life/body.ts` measures with the true half length of each one and slips aside, level. Twelve seeds, drawn bodies: orcas 24.3 cm deep in 6.8 % of the near looks before, 25.2 cm in 3.8 % after (swimmer), 19.9 cm in 4.2 % before, 26.8 cm in 2.7 % after (manta). Dolphins 4.0 % before, 7.3 % after (swimmer). The shares rest on 4 to 18 looks each, so this shows no gain. A first run on a few seeds had looked much better. Judge a change here on seeds it was not tuned with.
+- **Room between two of a family: better, not solved.** `apart()` in `lib/under/life/body.ts` measures with the true half length of each one and slips aside, level, at no more than about half its cruising speed. The orca calf passes on the far side of its mother (`act.ts`, BESIDE). Drawn bodies, 36 seeds nobody had tuned with (13 to 48), 22 s each, looks in which two stand in each other, before and after: orcas 32 to 18 when a swimmer bumps into them and 19 to 7 from the manta, dolphins 55 to 62 and 57 to 30, puffers 75 to 55 and 338 to 47. Deepest: orcas 57.7 to 40.5 and 28.6 to 17.5 cm, dolphins 21.0 to 21.9 and 19.5 to 17.3, puffers 27.1 to 24.7 and 24.3 to 22.8.
+- **Judge a change here on fresh seeds.** On the few it was tuned with it looked solved, on twelve it looked useless. Both were wrong.
 - These numbers come from the code in Node, not from a phone.
 
 ### What the sea looks like close up, Dec 28 2026
@@ -8942,8 +8943,14 @@ Work on what comes after the start: memory that stays, pictures nobody needs, st
 - **Gold** (`pat` above .9 on a single large thing, `metal` in `lib/under/field.ts`) mirrors the water by its own angle, no picture and no draw more.
 - **A landmark past your sight is not drawn**, as the floor is not. A stack 100 m away stood in the blue as a flat dark cut-out. At the great cup that is one draw and about 1,000 triangles less.
 - **In the caves** you and the lens stay under the stone lips round the holes in the roof (`underLips` in `lib/under/seaPlaces.ts`). The middle of each hole stays free, it is the way out.
-- **Cost.** Seven places at day, sunset and night, both trees through the same lens: draws between 1.0 less and .4 more, triangles between 2.2 % less and 1.5 % more, which is the spread of one tree with itself. One first run at the boulders was 6.5 % higher. Three more on each tree were not. GPU time was not measured, and the coral branch does a little more arithmetic than before.
-- Seen in the lab (`_recovery-nov20/dec29/under/labturn.sh`, the sea without a build), not yet in a production build and on no phone.
+- **Cost.** Two production builds, the live one and this, ten places at day, sunset and night in the same order, twice each: on average .3 draws and 1.2 % triangles more, at most 42 draws in a picture on both. One build differs from itself by up to 15 % at a place (which animals are around, what was planted before), so this says level and no more. Compare only runs in the same order: against an older run in another order the cup seemed to cost 34 % more. First download 2,624 KB gzip on both. GPU time was not measured, and the coral branch does a little more arithmetic than before. No phone has measured anything.
+
+### Longest stops on a way through several areas, Dec 28 2026
+
+- **In the game itself**, production build, its own loop, processor slowed four times, 60 s on the sailfish from the captain's wreck past the open blue and the kelp to the moon arch, twice each: the live build misses 4 of 3,599 pictures, this branch 5 of 3,597. None of them falls where a landmark is built. On this way there was no large stop to remove.
+- **Open:** a second after the start, beside the captain's wreck, the gap was 33 ms on the live build and 67 and 50 ms on this branch, with the script idle. The cause is not known. It may be the graphics side preparing the programs that changed. Look at it on a phone before this goes live.
+- **Smaller pieces.** The floating ball, the hull and the last step of every shape (`Shape.steps`) stop in between more often. The shapes are the same to the last corner (checksums of all 73 landmarks, near and far copies). Longest single piece of the trawler 6.0 and 6.2 ms before, 3.3 and 3.2 after, the floating ball 3.3 and 5.7 before, under 2.5 after. No picture is saved by it.
+- **Time the game, not the lab.** Stepped by hand, the sea builds a landmark in one go (`chew` in `lib/under/underWorld.ts` when no loop runs). The lab showed stops of 33 to 50 ms at the ball and at a ship that the game does not have.
 
 ### Board wake and fin bubbles, Dec 27, local trial on `codex/board-wake`
 
