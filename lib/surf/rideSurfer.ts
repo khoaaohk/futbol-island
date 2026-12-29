@@ -75,8 +75,8 @@ void main(){
  if(k.x>.25&&k.x<.75){// a sheet of torn water thrown out from the splash (the foam's own picture): fingers at its end, holes that open as it flies
   float u=1.-k.y,v=q.y*.5+.5,x=q.x/(.42+.58*sqrt(v));if(abs(x)>1.)discard;/* narrow where it leaves the water, wide at its torn end */vec2 o=vec2(at0*.377,at0*.619),at=vec2(x*.17,v*.30-u*.16)+o;vec4 f=texture2D(tex,at),g=texture2D(tex,at*2.7+o.yx);
   float h=f.b*.6+g.b*.4,fing=textureLod(tex,vec2(x*.15+o.x,o.y),2.).b*.75+textureLod(tex,vec2(x*.44+o.y,o.x+u*.05),2.).b*.45,top=min((.30+1.0*fing)*(1.-x*x*x*x),.95)/* no finger reaches the end of its card */;
-  float d=(top-v)*.9-.42*(1.-h)*(.3+v)-(.55*(1.-g.a)+.30)*u*(.5+v)-.24*(.65-g.a)*(.35+v);d*=smoothstep(1.,.6,abs(x));
-  float a=smoothstep(0.,.26,d)*smoothstep(0.,.30,v+.16*(g.b-.5))*(1.-smoothstep(.5,1.,u));if(a<.015)discard;gl_FragColor=vec4(mix(mix(shade,foam,.30),foam,smoothstep(.28,.66,h+.18*v+(g.y-.5)*.5)),a);
+  float d=(top-v)*.9-.42*(1.-h)*(.3+v)-(.55*(1.-g.a)+.30)*u*(.5+v)-.24*(.65-g.a)*(.35+v)-.80*smoothstep(.35,.95,u)*(1.15-g.b)/* it goes by tearing into flecks; made see-through instead it hung in the air like smoke */;d*=smoothstep(1.,.6,abs(x));
+  float a=smoothstep(0.,mix(.26,.10,smoothstep(.35,.8,u)),d)*smoothstep(0.,.30,v+.16*(g.b-.5))*(1.-smoothstep(.80,1.,u));if(a<.015)discard;gl_FragColor=vec4(mix(mix(shade,foam,.30),foam,smoothstep(.28,.66,h+.18*v+(g.y-.5)*.5)),a);
   #include <colorspace_fragment>
   return;}
  // a drop is a soft bead; one that flies fast is drawn out and thins towards both its ends, a little fuller in front (round in front and hair-thin behind it was a pin, round at both ends and hard-edged a pill)

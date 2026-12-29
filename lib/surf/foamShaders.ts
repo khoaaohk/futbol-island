@@ -124,7 +124,12 @@ void main(){float a=position.x,D=position.y,H=uWave.x,L=uWave.y,t=uRun.x*uPace;b
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 export const BODY_FRAG = `precision highp float;precision highp sampler3D;uniform highp vec4 uForm[6];varying vec3 vP,vN;varying vec4 vL,vI,vJ;uniform vec4 uWave,uRun,uBig;uniform sampler2D uFoamTex;
 ${LIGHT}${WHITE}
-void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N0=normalize(vN);float in_=vJ.x*vJ.z;float px=length(fwidth(vP))*.7;vec4 q=heaps(vL.xyz,vL.w,uWave.x,vJ.x,uRun.x*uPace,px);float h=q.w;vec3 c=whiteWater(uFoamTex,q,vL.xyz,N0,1.1,vJ.x,vJ.z,uWave.x,uWave.z,uRun.x*uPace,px).rgb;
+void main(){vec3 V=cameraPosition-vP;float dist=length(V);V/=dist;vec3 N0=normalize(vN);float in_=vJ.x*vJ.z;float px=length(fwidth(vP))*.7;vec4 q=heaps(vL.xyz,vL.w,uWave.x,vJ.x,uRun.x*uPace,px);
+ // from outside, near by: the foam's own picture on the heaps, drawn out down their front; it runs down with them, and at the closing end it goes round with the turn
+ float fine=(1.-in_)*smoothstep(42.,14.,dist)*smoothstep(0.,.5,abs(2.*vJ.x-1.))/* none where the one way goes over into the other */;if(fine>.01){float H=uWave.x,t=uRun.x*uPace;vec2 o=vL.xy-EYE*H;
+  vec2 u=vec2(vL.w*.625,vJ.x>.5?fract((atan(o.x,-o.y)+turned(H,t))*.15915494)*floor(1.7*H+.5):(vL.y+t*1.3-.6*vL.x)*.46)+q.xz*.10;float lf=max(log2(px*160.),0.)+.7;vec4 A=textureLod(uFoamTex,u,lf),B=textureLod(uFoamTex,u.yx*3.+.37+(A.xy-.5)*.12,lf+1.6);
+  q.w=clamp(q.w+fine*((A.b-.5)*.55+(B.b-.5)*.32+(A.a-.45)*.25),0.,1.);q.xyz+=fine*vec3(0.,(A.y-.5)*1.5+(B.x-.5)*1.1,(A.x-.5)*1.7+(B.y-.5)*1.1);}
+ float h=q.w;vec3 c=whiteWater(uFoamTex,q,vL.xyz,N0,1.1,vJ.x,vJ.z,uWave.x,uWave.z,uRun.x*uPace,px).rgb;
  // where it stops: round heaps against what is behind, round toes on the water; old white water opens, creases first
  vec3 s=q.xyz-dot(q.xyz,N0)*N0;float graze=max(dot(normalize(N0+s*.6),V),1.5*dot(N0,V)-.25),rim=in_<1.&&graze<.55?curds(vL.xyz,vL.w,uWave.x,vJ.x,uRun.x*uPace,px)-.45:0.,d=mix(graze*.80-.02+.30*(h-.58)+.36*rim*smoothstep(.55,.30,graze),1.,in_)/* in the tunnel its own kind is behind it */;
  float foot=vI.y+(vI.w>1.?.02:.03);d=min(d,foot*6.-(1.-h)*.55+in_);
