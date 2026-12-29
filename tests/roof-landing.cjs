@@ -54,6 +54,13 @@ function firstHit(x,z){let best=null;for(const e of cells.get(Math.floor(x/CELL)
  ray.set(new T.Vector3(x,e.maxY+1,z),down);ray.far=e.maxY-e.minY+2;const hits=[];e.m.raycast(ray,hits);for(const h of hits)if(!best||h.point.y>best.point.y)best={...h,e};}
  if(best&&best.face){nm.getNormalMatrix(best.e.m.matrixWorld);best.up=best.face.normal.clone().applyMatrix3(nm).normalize().y;}return best;}
 
+// Dec 29 2026: with benches and planters on the roofs (roofLife.ts) a landing aimed at one goes to a free place on the same roof first; it was 8 %
+// of the spots in the street, 5 % before the furniture, 4.2 % with this rule. One spot in three here (the whole count: dec29/town4/tools/land22.sh).
+await ok('a landing aimed at a roof stays on that roof',()=>{
+ let n=0,street=0,most=0;for(const b of world.buildings){if(!(b.w>2&&b.d>2))continue;for(let x=b.x-b.w/2+.5;x<b.x+b.w/2;x+=1.7)for(let z=b.z-b.d/2+.5;z<b.z+b.d/2;z+=1.7){
+  n++;const q=rt.findLanding(x,z,Infinity);assert(q,'a landing near '+x+','+z);most=Math.max(most,Math.hypot(q.x-x,q.z-z));if(!(Math.abs(q.x-b.x)<=b.w/2&&Math.abs(q.z-b.z)<=b.d/2))street++;}}
+ assert(n>3000,'spots '+n);assert(street/n<.055,'in the street: '+street+' of '+n);assert(most<=6.5,'moved '+most.toFixed(1)+' m');
+});
 await ok('the audit: no roof, canopy, awning or deck you can see from above lets a landing through it',()=>{
  let checked=0,pieces=0,excluded=0,pitched=0;const gaps=new Map();
  for(const e of all){const w=e.maxX-e.minX,d=e.maxZ-e.minZ,cx=(e.minX+e.maxX)/2,cz=(e.minZ+e.maxZ)/2;
