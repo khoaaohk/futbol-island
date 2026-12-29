@@ -68,7 +68,7 @@ void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;float own=0.,dash=1.;
   else{x=mix(.25*H,tip.x*.8,r);y=mix(.25,.72,r2)*H+.1*t;w=vec3(0.);s=.42*H*(.35+.4*way.y);life=sin(3.14159*p)*smoothstep(.1,-.5,D)*.55*(.4+.6*smoothstep(-1.8,-.5,D));}
   a=vec3(x,y,z);if(kind<2.5&&y<0.)life=0.;L=vec3(s*step(.01,life)*step(.02,cave.x),look.y,life*cave.x);if(distance(a,cameraPosition)<.4)L.x=0.;}
  vec4 p=viewMatrix*vec4(a,1.);/* the tunnel's breath hangs behind you, never over you */clear_=L.y>.95?smoothstep(.4,2.2,-p.z+(viewMatrix*vec4(me,1.)).z):1.;bool sheet=abs(L.y-.5)<.1;vec3 v=(viewMatrix*vec4(w,0.)).xyz;if(roof)v.xy+=p.xy*v.z/max(-p.z,.6);float soft=L.y,s=L.x*smoothstep(mix(roof?.9:2.,.35,soft),mix(roof?2.4:5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
- s=min(s,(sheet?.13:mix(roof?.0009+.0034*own*own*own:.006,.6,soft))*-p.z);float draw=mix(1.+(roof?min(l*.010/max(s,.0005),6.)*dash:min(l*.22,2.)),1.,soft);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw+(roof?1.-draw:0.))*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
+ s=min(s,(sheet?.13:mix(roof?.0009+.0034*own*own*own:.006,.6,soft))*-p.z);float draw=mix(1.+(roof?min(l*.010/max(s,.0005),6.)*dash:min(l*.15,1.1)*(.3+.7*fract(float(gl_InstanceID)*.618))/* a long one crossing a round one looked like a bird */),1.,soft);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw+(roof?1.-draw:0.))*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
  long_=draw;at0=float(gl_InstanceID%13);q=position.xy;k=vec2(soft,L.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
 const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_,at0,clear_;uniform vec3 foam,shade,sun;uniform sampler2D tex;
 void main(){
