@@ -54,18 +54,18 @@ vec2 dripEdge(float d){
  float rise=smoothstep(-.6,.5,d),fall=smoothstep(.5,1.7,d);
  return vec2(.26+.37*rise+fall*(1.38-.27*fall),.81+.19*rise-fall*(.91+.19*fall));
 }
-void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;
- if(roof){float H=cave.y,kind=way.x,g=5.5,span=H*3.6,T0=sqrt(2.*.85*H/g)*mix(.95,1.25,way.y),c=run.x/T0+way.z*7.,turn=floor(c),p=fract(c),r=fract(at.x+turn*.618),r2=fract(at.y+turn*.7549);
+void main(){vec3 a=at,w=way,L=look;bool roof=look.z>1.5;float own=0.,dash=1.;
+ if(roof){float H=cave.y,kind=way.x,g=5.5,span=H*3.6,T0=sqrt(2.*.85*H/g)*mix(.95,1.25,way.y),c=run.x/T0+way.z*7.,turn=floor(c),p=fract(c),r=fract(at.x+turn*.618),r2=fract(at.y+turn*.7549);own=fract(r*7.13+r2*3.31);dash=.55*max(fract(r*17.7+r2*5.9)*2.4-1.4,0.);/* every drop its own size, most of them round, a few drawn out: with one measure for all they were the same little pin all over the tunnel */
   float dz=mod(at.z*span-run.y+turn*.37*span,span)-span*.42,D=cave.w+dz/H,t=p*T0;vec2 tip=dripEdge(-D)*H;float z=cave.z+run.z*dz,s=(.006+.008*pow(way.y,5.))*sqrt(H/2.8),y,x,life=smoothstep(0.,.08,p);
   if(kind<.5){// the torn curtain at the lip: strings, then beads
    x=tip.x+(r-.5)*.09*H+.25*t;y=tip.y-.03*H-.5*g*t*t-.3*t;w=vec3(.25,-g*t-.3,-run.w*run.z);s*=1.25;life*=step(-1.75,D)*smoothstep(.12,-.15,D)*(.35+.65*smoothstep(-1.7,-.6,D));}
-  else if(kind<1.5){float u=mix(.12,.9,r);x=mix(.06*H,tip.x*.92,u);y=(.60+.24*(1.-pow(abs(2.*u-1.),2.)))*H-.5*g*t*t;w=vec3(0.,-g*t,-run.w*run.z);life*=smoothstep(-.1,-.5,D)*step(r2,.86);}
+  else if(kind<1.5){float u=mix(.12,.9,r);x=mix(.06*H,tip.x*.92,u);y=(.60+.24*(1.-pow(abs(2.*u-1.),2.)))*H-.5*g*t*t;w=vec3(0.,-g*t,-run.w*run.z);life*=smoothstep(-.1,-.5,D)*step(r2,.55);}
   else if(kind<2.5){// where they land: a tiny crown
    float u=fract(c*2.2),v=u*.32;x=mix(.3*H,tip.x*.9,r)+(way.y-.5)*1.6*v;y=.03+1.5*v-4.6*v*v;w=vec3((way.y-.5)*2.,1.5-9.2*v,-run.w*run.z);s*=.7;life=smoothstep(-.1,-.5,D)*(1.-u);}
   else{x=mix(.25*H,tip.x*.8,r);y=mix(.25,.72,r2)*H+.1*t;w=vec3(0.);s=.42*H*(.35+.4*way.y);life=sin(3.14159*p)*smoothstep(.1,-.5,D)*.55*(.4+.6*smoothstep(-1.8,-.5,D));}
   a=vec3(x,y,z);if(kind<2.5&&y<0.)life=0.;L=vec3(s*step(.01,life)*step(.02,cave.x),look.y,life*cave.x);if(distance(a,cameraPosition)<.4)L.x=0.;}
  vec4 p=viewMatrix*vec4(a,1.);/* the tunnel's breath hangs behind you, never over you */clear_=L.y>.95?smoothstep(.4,2.2,-p.z+(viewMatrix*vec4(me,1.)).z):1.;bool sheet=abs(L.y-.5)<.1;vec3 v=(viewMatrix*vec4(w,0.)).xyz;if(roof)v.xy+=p.xy*v.z/max(-p.z,.6);float soft=L.y,s=L.x*smoothstep(mix(roof?.9:2.,.35,soft),mix(roof?2.4:5.5,1.5,soft),-p.z),l=length(v.xy);vec2 ax=l>.3?v.xy/l:vec2(0.,1.);
- s=min(s,(sheet?.13:mix(roof?.0022:.006,.6,soft))*-p.z);float draw=mix(1.+(roof?min(l*.010/max(s,.0005),6.):min(l*.26,2.6)),1.,soft);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw+(roof?1.-draw:0.))*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
+ s=min(s,(sheet?.13:mix(roof?.0008+.0030*own*own*own:.006,.6,soft))*-p.z);float draw=mix(1.+(roof?min(l*.010/max(s,.0005),6.)*dash:min(l*.22,2.)),1.,soft);p.xy+=ax*(sheet?(position.y*.5+.5)*2.1:position.y*draw+(roof?1.-draw:0.))*s+vec2(ax.y,-ax.x)*position.x*s*mix(.8,1.,soft);
  long_=draw;at0=float(gl_InstanceID%13);q=position.xy;k=vec2(soft,L.z);n=ax.y*position.y-ax.x*position.x;gl_Position=projectionMatrix*p;}`;
 const DROP_FRAG=`varying vec2 q;varying vec2 k;varying float n,long_,at0,clear_;uniform vec3 foam,shade,sun;uniform sampler2D tex;
 void main(){
@@ -76,11 +76,11 @@ void main(){
   float a=smoothstep(0.,.26,d)*smoothstep(0.,.30,v+.16*(g.b-.5))*(1.-smoothstep(.5,1.,u));if(a<.015)discard;gl_FragColor=vec4(mix(mix(shade,foam,.30),foam,smoothstep(.28,.66,h+.18*v+(g.y-.5)*.5)),a);
   #include <colorspace_fragment>
   return;}
- // a drop is round in front and runs out thin behind, as long as its flight draws it (round at both ends and hard-edged it was a pill)
- float y_=q.y*long_-(long_-1.),back_=clamp(-y_/(2.*long_-1.),0.,1.);vec2 e=k.x>.5?q:vec2(q.x/max(.03,1.-pow(back_,.8)),max(0.,y_));float r=dot(e,e);if(r>1.)discard;float a;vec3 c;
+ // a drop is a soft bead; one that flies fast is drawn out and thins towards both its ends, a little fuller in front (round in front and hair-thin behind it was a pin, round at both ends and hard-edged a pill)
+ float fast=clamp(long_-1.,0.,1.);vec2 e=k.x>.5?q:vec2(q.x/(1.-.30*fast*(.5-.5*q.y)),q.y);float r=dot(e,e);if(r>1.)discard;float a;vec3 c;
  if(k.x>.5){float lump=.75+.25*sin(q.x*5.+k.y*40.)*sin(q.y*4.+k.y*70.);a=clear_*(1.-r)*(1.-r)*.24*lump*min(1.,k.y*2.2);c=mix(foam,sun,.35);}
  else{// a drop is a little lens: bright rim on top, the sea's colour inside
-  c=mix(shade,foam,smoothstep(-.55,.45,n+.25*r));c=mix(c,sun*1.15,.55*smoothstep(.25,.85,n));a=.92*smoothstep(1.,.30,r)*(1.-.80*back_)*smoothstep(0.,.22,k.y);}
+  c=mix(shade,foam,smoothstep(-.55,.45,n+.25*r));c=mix(c,sun*1.15,.55*smoothstep(.25,.85,n));a=mix(.92,.80,fast)*smoothstep(1.,mix(.30,.05,fast),r)*smoothstep(0.,.22,k.y);}
  gl_FragColor=vec4(c,a);
  #include <colorspace_fragment>
 }`;

@@ -212,7 +212,7 @@ void main(){
  float Db=D+xb*uWave.w;
  float trail=back*smoothstep(-1.5,-3.2,Db)*(.34+.5*exp(-xb*.5))*exp(-xb*H*.014)*smoothstep(-90.,-30.,Db*1.);
  float apron=(1.-back)*smoothstep(.74,.82,t)*(max(smoothstep(.75,1.4,-D)*.92*exp(-pow((x-2.15)/.55,2.))*smoothstep(1.5,1.75,x),smoothstep(1.0,1.9,-D)*1.05*exp(-pow(max(1.56-x,0.)/.24,2.))*smoothstep(2.05,1.7,x)*smoothstep(-L-5.,-L-2.,D))+rl*(1.-smoothstep(1.8,4.6,x))*.62)*smoothstep(-60.,-14.,D);
- float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*smoothstep(.18,.30,t)*smoothstep(.96,.90,t)*mix(.22,.98,smoothstep(.3,.95,hi))*mix(1.,.55,smoothstep(-L-1.5,-L-9.,D)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
+ float white=smoothstep(mix(1.9,3.08,uRun.w),mix(3.,3.4,uRun.w),b)*smoothstep(.18,.30,t)*smoothstep(.96,.90,t)*(1.-smoothstep(-.02,.06,tip/H)*smoothstep(.76,.72,t))/* none on the wall and the roof inside: drawn out along the water it was a bundle of pale scratches at the back of the tunnel (owner, Dec 29 2026); there the foam ends in mist */*mix(.22,.98,smoothstep(.3,.95,hi))*mix(1.,.55,smoothstep(-L-1.5,-L-9.,D)),feather=smoothstep(.75,1.5,b)*(1.-smoothstep(2.6,3.2,b))*exp(-pow((t-.47)/.045,2.))*.62;
  vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*smoothstep(.49,.53,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(-.62,.75,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.34,.54,t));
  vFl=vec3(z,flow,tip);vBd=vec3(0.);
  if(!net){// the slow large noise that bends the relief of the wall: so slow that a place every column is enough
@@ -248,7 +248,7 @@ void main(){
 #else
  const mediump float in1=PART==1?1.:0.;
 #endif
- mediump float far=smoothstep(12.,90.,dist);
+ mediump float far=smoothstep(12.,90.,dist),mist=0.;
  // the water's own coordinates: metres along the crest (o.x), metres along the way up (o.y). Seen by someone who rides along, water comes towards them AND climbs: the lines
  // are drawn out along that way (uLean = the two speeds' ratio), so they slide along themselves: they sweep out of the exit and over your head and never flicker, at 30 pictures a second too
  vec2 o=vec2(vFl.x,vFl.y+run),w=vec2(o.x-dir*uLean*o.y,o.y);
@@ -364,7 +364,7 @@ void main(){
  // most of the wall and the roof carry none: they stop here
 #if PART!=4
  if(vFo.x>.012||lip||PART==0&&t<.72&&vFl.z>0.&&b>2.45&&hgt<.6){
- mediump float fo=0.,dens=vFo.x*mix(.55,1.,smoothstep(.45,.85,vFo.x))+(.05*in1*smoothstep(.6,.9,r.a)+.02*face)*(1.-uTube*smoothstep(4.5,2.,dist))/* so near the lens the last thin flecks were pale darts */,web=a.g*.62+a2.g*.48,soft=.07+.09*(1.-smoothstep(.4,.9,vFo.x))+min(far*.4,.3);if(!lip)web=mix(web,a2.g*.80+a.g*.30,in1*clamp(uBig.z-1.,0.,1.));web=mix(web,.12+r.a*.50+r.b*.38,calm);/* on flat water foam lies in round flecks, not in lines */
+ mediump float fo=0.,dens=vFo.x*mix(.55,1.,smoothstep(.45,.85,vFo.x))+.02*face*(1.-in1),web=a.g*.62+a2.g*.48,soft=.07+.09*(1.-smoothstep(.4,.9,vFo.x))+min(far*.4,.3);if(!lip)web=mix(web,a2.g*.80+a.g*.30,in1*clamp(uBig.z-1.,0.,1.));web=mix(web,.12+r.a*.50+r.b*.38,calm);/* on flat water foam lies in round flecks, not in lines */
  // foam hook 2 and 3: foam that lies on the sea (behind the crest, in front of the broken wave) comes from foamShaders.ts; on the wall and the lip it is painted here; the two fade into each other
  float lies=max(1.-smoothstep(.40,.47,t),smoothstep(.76,.84,t)*(1.-in1*smoothstep(.62,.36,vFo.x)));lies=max(lies,smoothstep(3.25,3.6,b));float lay=vFo.x*lies;if(lay>.06)col=foamField(col,vec2(vFl.x,vP.x+run+max(1.02*H-vP.y,0.)*smoothstep(.46,.52,t)*smoothstep(.98,.90,t))/* down the front of the broken wave the picture runs with it, else it was drawn out into flat cream */,lay,N,V,dist,uRun.x,K>.75?1.:2.);dens*=1.-lies;
  // the outside of the falling lip, seen from the air: the same foam, running down with the water
@@ -373,7 +373,7 @@ void main(){
  float fall=!lip||t<.40?0.:Rb*smoothstep(1.7,2.9,b+(r.b-.5)*.9)*smoothstep(.40,.47,t)*(1.-smoothstep(.05*H,.17*H,vFl.z))*(1.-smoothstep(.57,.62,t));
  // where the lip has landed the white water climbs up its inner side: heaps with a torn top that thin out into the wall, instead of an edge
  float climb=vFl.z>0.&&t<.72&&b>2.45&&hgt<.6?smoothstep(2.45,2.95,b)*(1.-smoothstep(3.5,3.9,b))*(1.-smoothstep(.02,.24+.34*smoothstep(-1.9,-4.4,D),hgt)):0.;
- {float down=max(climb*1.05,min(vFo.x*.8,.45)*fall+(.10+.66*smoothstep(.40*H,.04*H,dt+vBd.z*.9*H+(r.b-.5)*.25*H))*fall);if(down>.04){col=foamField(col,vec2(vFl.x,vFl.z-run),down,N,V,dist,uRun.x,climb>.05||K>.75?1.:2.);dens*=(1.-fall)*(1.-climb);}}/* both run with the water of the lip: one look */
+ {mist=climb*.7*smoothstep(-uWave.y+.5,-uWave.y-1.5,D);float down=max(climb*(1.-mist)*.9,min(vFo.x*.8,.45)*fall+(.10+.66*smoothstep(.40*H,.04*H,dt+vBd.z*.9*H+(r.b-.5)*.25*H))*fall);if(down>.04){col=foamField(col,vec2(vFl.x,vFl.z-run),down,N,V,dist,uRun.x,climb>.05||K>.75?1.:2.);dens*=(1.-fall)*(1.-climb);}}/* both run with the water of the lip: one look */
 #else
  const float fall=0.;
 #endif
@@ -393,6 +393,9 @@ void main(){
  }
  // far away the sea becomes the sky's edge
  }
+#endif
+#if PART!=4
+ if(b>2.2){/* the breath of the white water that closes the tunnel lies on wall, roof and floor before it: it has no edge, it comes out of a haze */float k=max(in1,vFl.z>0.&&t<.74?smoothstep(2.7,3.1,b):0.)*smoothstep(-uWave.y-.9,-uWave.y-2.6,D+.9*(r.b-.5)+.6*(h-.5));k=max(k,mist);if(k>.004)col=mix(col,mix(uShade,uFoam,.72),k*.80);}
 #endif
  col=mix(col,vAir.rgb,vAir.a);
  // to the screen's own scale: three roots instead of three powers, never more than .007 off
