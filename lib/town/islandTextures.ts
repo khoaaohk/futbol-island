@@ -96,7 +96,7 @@ const clock=()=>{try{return performance.now();}catch{return Date.now();}};
 export function setIslandTexturesRenderer(r:T.WebGLRenderer|null){renderer=r;if(r)void pump();}
 
 // ---- the loader (dynamic import: none of this is in the bundle's first chunk, and nothing loads with the switch off) -------------
-type Ktx2={setTranscoderPath(p:string):Ktx2;setWorkerLimit(n:number):Ktx2;detectSupport(r:unknown):Ktx2;parse(b:ArrayBuffer,ok:(t:T.CompressedTexture)=>void,err:(e:unknown)=>void):void;dispose():void};
+type Ktx2={init?():Promise<unknown>;setTranscoderPath(p:string):Ktx2;setWorkerLimit(n:number):Ktx2;detectSupport(r:unknown):Ktx2;parse(b:ArrayBuffer,ok:(t:T.CompressedTexture)=>void,err:(e:unknown)=>void):void;dispose():void};
 let loaderP:Promise<Ktx2>|null=null,loaderMade=0;
 function phone():boolean{try{const n=navigator as Navigator&{userAgentData?:{mobile?:boolean}};return !!n.userAgentData?.mobile||/iPhone|iPad|iPod|Android/i.test(n.userAgent)||(n.maxTouchPoints>1&&/Macintosh/.test(n.userAgent));}catch{return false;}}
 /** detectSupport needs `extensions.has`: the island renderer's, or a throwaway WebGL2 context's (lost right after the read). */
@@ -107,10 +107,17 @@ function supportSource():unknown{
  for(const e of exts)has.set(e,!!gl.getExtension(e));try{gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{/* gone */}
  return {isWebGPURenderer:false,extensions:{has:(n:string)=>has.get(n)===true}};
 }
+/** SPEED-1: can the unpacker work here? undefined = not asked yet, null = on its way, false = no (a blocked or lost file, no WebAssembly): then nobody gets a
+ *  stand-in and the phone draws its pictures itself, as before. A start that failed is tried again (it used to fail once for all pictures). */
+let unpack:boolean|null|undefined;
+const asking=()=>{if(unpack===undefined)void loader().catch(()=>{});return unpack===null;};
 function loader():Promise<Ktx2>{
- if(!loaderP)loaderP=import('three/examples/jsm/loaders/KTX2Loader.js').then(M=>{loaderMade++;
-  const L=new (M.KTX2Loader as unknown as new()=>Ktx2)();L.setTranscoderPath(TRANSCODER_PATH).setWorkerLimit(phone()&&!texParOn()?1:TEX_PAR_LANES);/* load-time lag_texpar: 2 workers on phones too */L.detectSupport(supportSource());return L;});
- return loaderP;
+ return loaderP??=(async()=>{for(let k=0;;k++){unpack??=null;try{
+  if(typeof WebAssembly==='undefined')throw new Error('no WebAssembly');
+  const M=await import('three/examples/jsm/loaders/KTX2Loader.js');loaderMade++;
+  const L=new (M.KTX2Loader as unknown as new()=>Ktx2)();L.setTranscoderPath(TRANSCODER_PATH).setWorkerLimit(phone()&&!texParOn()?1:TEX_PAR_LANES);/* load-time lag_texpar: 2 workers on phones too */L.detectSupport(supportSource());
+  await L.init?.();unpack=true;return L;}
+  catch(e){unpack=false;if(!packFirst()||k>=LATE_IO.retries)throw e;await new Promise(r=>setTimeout(r,LATE_IO.backoffMs*2**k));}}})();
 }
 function disposeLoader(){const p=loaderP;loaderP=null;if(p)void p.then(L=>{try{L.dispose();}catch{/* workers gone */}},()=>{});}
 
@@ -187,7 +194,7 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
   const order=entries.map((_,i)=>i).filter(i=>entries[i].state==='wait').sort((a,b)=>rank(entries[a].atlas.name)-rank(entries[b].atlas.name));
   // SPEED-1: the packs first (nothing stands without them), then the pictures: they arrive while the phone puts the island together
   const wanted=()=>{if(packFirst()&&!texFetchOn())throw new Error('device');};/* a phone that ended up building the island itself draws its pictures */
-  if(packFirst()){await dlAfterCritical();wanted();if(renderer)void loader().catch(()=>{});}
+  if(packFirst()){await dlAfterCritical();wanted();if(renderer)await loader().catch(()=>{});/* 0.26 MB, alone on the line: the builder waits for this answer */}
   let next=0;const lane=async()=>{for(;;){const k=next++;if(k>=order.length)return;wanted();const e=entries[order[k]];
    try{const b=await islandSideFile(e.atlas.file,e.atlas.bytes,e.atlas.fnv,{signal:o.signal,onBytes:n=>{netBytes+=n;},...(packFirst()?LATE_IO:{})});pending.set(e,b);e.state='bytes';void pump();}
    catch{lost(e,'fetch');settle();}}};
@@ -200,7 +207,7 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
 export function beginTexBuild(){signCount.clear();}
 /** True while the build should keep waiting (pictures in flight, under `TEX_WAIT_MS` since `since`). */
 /** dl-area (`&lag_dlarea=1`, DARK): a build started on the title waits longer (dlArea.ts dlTexWaitOk); off = now - since < TEX_WAIT_MS. */
-export function texWaiting(since:number,now=clock()):boolean{if(packFirst())return texOn()&&phase==='loading'&&!man&&now-since<LATE_LIST_MS;return texOn()&&phase==='loading'&&dlTexWaitOk(since,now,TEX_WAIT_MS)&&(!man||entries.some(e=>e.atlas.set!==2&&(e.state==='wait'||e.state==='bytes')));}
+export function texWaiting(since:number,now=clock()):boolean{if(packFirst())return texOn()&&phase==='loading'&&(!man||asking())&&now-since<LATE_LIST_MS;return texOn()&&phase==='loading'&&dlTexWaitOk(since,now,TEX_WAIT_MS)&&(!man||entries.some(e=>e.atlas.set!==2&&(e.state==='wait'||e.state==='bytes')));}
 
 const fam=(id:string)=>id.split(':')[1]??'?';
 const missed:string[]=[];
@@ -211,13 +218,13 @@ export function bakedTexture(id:string,colour?:string):T.Texture|null{return tex
  *  (`pb_tex=1` or `pb_snap=1`), else null (snapshot mode then falls back to image mode for the load). */
 export function atlasTexture(id:string,colour?:string):T.Texture|null{return texFetchOn()?atlasPicture(id,colour):null;}
 /** The atlases are still coming (snapshot mode waits for them, bounded, before it decides). */
-export function atlasesLoading():boolean{return phase==='loading'&&!(packFirst()&&man);}
+export function atlasesLoading():boolean{return phase==='loading'&&(packFirst()?!man||asking():true);}
 /** The picture's size in its atlas ([w, h] px), or null. */
 export function atlasPictureSize(id:string):[number,number]|null{const p=man?.map[id];return p?[p.size[0],p.size[1]]:null;}
 function atlasPicture(id:string,colour?:string):T.Texture|null{
  try{
   const p=man?.map[id];if(!man)return miss(id,phase==='failed'?'fail':'late');if(!p)return miss(id,'unknown');
-  const e=entries[p.a];if(e&&e.state==='off')return null;if(!e||e.state==='failed')return miss(id,'atlas');if(e.atlas.codec==='raw-gz')return miss(id,'codec');const late=!e.tex&&packFirst()&&e.atlas.set!==2;if(!e.tex&&!late)return miss(id,'late');if(e.spent)return miss(id,'spent');
+  const e=entries[p.a];if(e&&e.state==='off')return null;if(!e||e.state==='failed')return miss(id,'atlas');if(e.atlas.codec==='raw-gz')return miss(id,'codec');const late=!e.tex&&packFirst()&&unpack!==false&&e.atlas.set!==2;if(!e.tex&&!late)return miss(id,'late');if(e.spent)return miss(id,'spent');
   const f=p.flags,t=late?flat(id,e.atlas,colour):e.tex!.clone() as T.CompressedTexture;
   t.name='';t.flipY=false;t.generateMipmaps=false;t.premultiplyAlpha=false;
   t.wrapS=f.wrapS as T.Wrapping;t.wrapT=f.wrapT as T.Wrapping;t.magFilter=f.magFilter as T.MagnificationTextureFilter;
@@ -271,7 +278,7 @@ export function islandTexturesState(){return {on:texOn(),phase,failWhy,atlases:e
  used:used.size,fallbacks:Object.fromEntries(fallbacks),missed:[...missed],netBytes,readyMs:Math.round(readyMs),loaders:loaderMade,loaderAlive:!!loaderP};}
 /** Tests only: a manifest + ready atlases without network or WebGL. `make(atlas)` returns the atlas texture (or null = failed). */
 export function __setIslandTexturesForTest(m:TexManifest|null,make?:(a:TexAtlas)=>T.CompressedTexture|Uint8Array|null,on?:boolean,on2?:boolean){
- man=m;missed.length=0;fallbacks.clear();used.clear();signCount.clear();startP=m?Promise.resolve():null;pending.clear();loaderP=null;netBytes=0;
+ man=m;missed.length=0;fallbacks.clear();used.clear();signCount.clear();startP=m?Promise.resolve():null;pending.clear();loaderP=null;unpack=undefined;netBytes=0;
  if(on!==undefined)first=on;if(on2!==undefined)first2=on2;
  entries=m?m.atlases.map(a=>{if(isOff(a))return {atlas:a,state:'off',tex:null,spent:false} as Entry;const t=make?make(a):null,raw=t instanceof Uint8Array;
   return {atlas:a,state:t?'ready':'failed',tex:raw?null:t,px:raw?t:null,spent:false,why:t?undefined:'test'} as Entry;}):[];
