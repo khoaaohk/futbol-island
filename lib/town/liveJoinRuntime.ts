@@ -306,17 +306,17 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     update(dt:number,time:number,x:number,z:number,canOffer:boolean,canJoin:boolean,camera:T.Camera,reduced:boolean,dressFor:(home:boolean,kits:MatchKits|undefined,keeper?:boolean)=>BeanDress,pin:(x:number,y:number,z:number,colour:string|null)=>void,forceLeave=false){
       let left:{x:number;z:number}|null=null;
       const v=state.phase==='joined'&&format?venues.find(u=>u.id===format)??null:venueAt(x,z,JOIN_PITCH_MARGIN);
-      if(!v&&state.phase==='idle'){pressed.play=false;if(pickFormat){pickFormat=null;hud(false,false);}return null;}
+      if(!v&&state.phase==='idle'){pressed.play=false;if(pickFormat){pickFormat=null;dressBall(null);hud(false,false);}return null;}
       lastX=x;lastZ=z;cam=camera;if(dt>0)stepDt=dt;
       const byUser=pressed.leave,on=venueAt(x,z,JOIN_PITCH_MARGIN),ev=stepJoin(state,{onPitch:!!on&&(state.phase!=='pick'||!pickFormat||on.id===pickFormat)/* a teleport onto another pitch with the picker open: cancel, never a stale side + slot list */,canOffer,canJoin,play:pressed.play,start:pressed.start,dismiss:pressed.dismiss,leave:pressed.leave||forceLeave});pressed.play=pressed.start=pressed.dismiss=pressed.leave=false;
       if(ev)api.lastEvent=ev+(ev==='cancel'?(venueAt(x,z,JOIN_PITCH_MARGIN)?':busy':':stepped-off'):'');
       if(ev==='pick'&&v)openPick(v);
       if(ev==='join'&&pickFormat){const f=pickFormat,pick={team:pickTeam,slot:pickId};pickFormat=null;
         // Start: the picker shrinks back into the bar's Play first (the Join with a code close), then the slot is taken and Town's arrival plays.
-        shrink(reduced,()=>{if(state.phase!=='joined')return;const slot=games.joinMatch(f,ME,x,z,dressFor,null,pick);if(!slot){api.lastEvent='join-failed';state.phase='idle';return;}format=f;dressBall(f);play?.joined(performance.now()/1000);ourBall=false;games.humanView(format,ME,view);team=view.team;colour=bibColour(format,team==='gold');markers.setColour(colour);keeperMarks.setColour(colour);if(view.keeper)bannerT=KEEPER_FX.banner;if(f==='beach'&&!view.keeper){tip=BEACH_JOIN_TIP;tipT=3.6;}/* no bibs on sand: the format's own lesson */else showTip(view.keeper?'keeper':'join',false);if(play)firstLine(f);
+        shrink(reduced,()=>{if(state.phase!=='joined')return;const slot=games.joinMatch(f,ME,x,z,dressFor,null,pick);if(!slot){dressBall(null);api.lastEvent='join-failed';state.phase='idle';return;}format=f;dressBall(f);play?.joined(performance.now()/1000);ourBall=false;games.humanView(format,ME,view);team=view.team;colour=bibColour(format,team==='gold');markers.setColour(colour);keeperMarks.setColour(colour);if(view.keeper)bannerT=KEEPER_FX.banner;if(f==='beach'&&!view.keeper){tip=BEACH_JOIN_TIP;tipT=3.6;}/* no bibs on sand: the format's own lesson */else showTip(view.keeper?'keeper':'join',false);if(play)firstLine(f);
           api.onMatch?.({type:'join',format:f,role:view.keeper?'gk':simOf(f)?.players[slot]?.role??null,others:othersOn(f),...slotsOn(f)});});}
       if(ev==='leave'){if(byUser)goodbye();stickLen=0;/* a thumb of the last match must not hold the next one's stick */lastTrick=-1;fxAge=-1;kickSeen=tackleSeen=-1;saveSeen=beatSeen=-1;bannerT=0;bannerOwed=false;keeperMarks.hide();if(format){api.onMatch?.({type:'leave',reason:byUser?'leave':'forced',others:othersOn(format)});left=games.leaveMatch(format,ME,{x:0,z:0});}format=null;dressBall(null);markers.hide();pin(0,0,0,null);held.a=held.b=held.s=false;aDownAt=bDownAt=0;bMode='';aPendAt=0;chase=edgeSprint=false;if(edgeShown){edgeShown=false;set(el('.touch-controls .joystick'),'data-sprint',null);}if(cueShown){cueShown=false;set(el('[data-join-ballcue]'),'data-show',null);}hotShown='x';lookX=lookZ=0;play?.release();phraseHud.frame(0,false,null,'','',null,0,camera,false,false);}
-      if(ev==='cancel'||ev==='dismiss'){pickFormat=null;shrink(reduced);}
+      if(ev==='cancel'||ev==='dismiss'){pickFormat=null;dressBall(null);shrink(reduced);}
       // Friends-ready: a side filling up while the picker is open (slice 2's remote humans) re-renders the pick.
       if(state.phase==='pick'&&pickFormat){const sim=simOf(pickFormat);if(sim&&(sim.humanOn.gold!==seenGold||sim.humanOn.blue!==seenBlue||friendsKey===''))renderPick();text(el('[data-join-start]'),state.startPending?'Landing…':'Start');}
       // ---- markers + HUD ----
@@ -595,7 +595,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   /** The cue at the edge of the screen, on the way from (ox, oy) to a point outside it (nx, ny): -1..1, 0 = the middle of the screen. */
   const spot={x:0,y:0,deg:0};
   function cueTo(cue:HTMLElement,nx:number,ny:number,ox=0,oy=0){
-    const W=innerWidth,H=innerHeight,tall=!!play&&upright(W/H)&&upIn.bottom>0,down=tall?H/2-upIn.bottom-64/* over the line, off the thumbs */:Math.max(H*.18,H/2-250);
+    const W=innerWidth,H=innerHeight,tall=!!play&&upright(W/H)&&upIn.bottom>0,down=tall?H/2-upIn.bottom-86/* over the line, off the thumbs */:Math.max(H*.18,H/2-250);
     edgeSpot(spot,W,H,H/2-100,down,tall?H/2-upIn.bottom-20:down,nx,ny,ox,oy,ox!==0||oy!==0);const px=spot.x,py=spot.y,deg=spot.deg;
     if(px!==cueX||py!==cueY){cueX=px;cueY=py;cue.style.transform='translate('+px+'px,'+py+'px)';}
     if(deg!==cueDeg){cueDeg=deg;cue.style.setProperty('--cue-deg',deg+'deg');}
@@ -685,7 +685,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   /** Play → the picker, with a one-tap default: the side with fewer humans (tie → the side you walked into) and the
    *  position of the nearest free player of that side. */
   function openPick(v:LiveVenue){
-    const sim=simOf(v.id);if(!sim)return;pickFormat=v.id;
+    const sim=simOf(v.id);if(!sim)return;pickFormat=v.id;dressBall(v.id);/* its small shader is made behind the card, not in the first second of play */
     const card=el('[data-join-card]');text(el('[data-join-venue]'),`${v.name} · ${v.id==='futsal'?'Futsal':v.id}`.toUpperCase());
     card?.style.setProperty('--bib-gold',bibColour(v.id,true));card?.style.setProperty('--bib-blue',bibColour(v.id,false));
     const at=liveFieldPoint(v,lastX,lastZ);

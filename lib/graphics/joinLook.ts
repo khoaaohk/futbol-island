@@ -8,8 +8,9 @@ import {shotMouthX} from '../town/shotPlacement';
 import {SHOT_AIM,aimAcross} from '../town/match/humanInputs';
 import {EASY} from '../town/match/easyMatch';
 
-/** `px`: the ball's width on the screen, at least (CSS px, rim included); `max`: never drawn more than this many times its size; `rim`: the dark edge (px). */
-export const BALL_LOOK={px:15,max:2.1,radius:.19,rim:1.5} as const;
+/** `px`: the ball's width on the screen, at least (CSS px, rim included); `max`: never drawn more than this many times its size; `rim`: the dark edge (px); `front`: it is drawn over whatever stands
+ *  less than this in front of it (m): I run up the screen, so my own legs would hide the ball at my feet. */
+export const BALL_LOOK={px:15,max:2.1,radius:.19,rim:1.5,front:1.9} as const;
 
 /** How much bigger the ball is drawn from `dist` m away (1 = as it is). `proj` = projectionMatrix.elements[5]. */
 export function joinBallScale(dist:number,viewH:number,proj:number){
@@ -22,7 +23,7 @@ export function createJoinBall(){
   const make=(map:T.Texture|null)=>{// unlit: white by day, at sunset and at night, like the rings; the cream of the texture brought up to white
     const m=new T.MeshBasicMaterial({map,transparent:true,depthWrite:true,toneMapped:false,fog:false});m.name='join-ball';m.color.setRGB(1,1.1,1.4,T.LinearSRGBColorSpace);
     m.onBeforeCompile=s=>{s.uniforms.uRim=rim;
-      s.vertexShader='varying vec3 vJn;varying vec3 vJv;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvJn=normalMatrix*normal;vJv=-mvPosition.xyz;');
+      s.vertexShader='varying vec3 vJn;varying vec3 vJv;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvJn=normalMatrix*normal;vJv=-mvPosition.xyz;{vec4 near=projectionMatrix*vec4(mvPosition.xyz*(1.-'+BALL_LOOK.front.toFixed(2)+'/length(mvPosition.xyz)),1.);gl_Position.z=near.z/near.w*gl_Position.w;}');
       s.fragmentShader='uniform float uRim;varying vec3 vJn;varying vec3 vJv;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nvec3 jn=normalize(vJn);diffuseColor.rgb=mix(vec3(.012,.045,.04),min(diffuseColor.rgb,vec3(1.))*(.74+.26*smoothstep(-.8,.35,jn.y)),smoothstep(uRim-.1,uRim+.05,dot(jn,normalize(vJv))));');};
     m.customProgramCacheKey=()=>'join-ball';return m;
   };
