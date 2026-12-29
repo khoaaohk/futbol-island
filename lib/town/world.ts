@@ -2316,19 +2316,20 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   imgFree('canopies',true);wBeacon('w:canopies');if(paceDue())yield;
   // Image mode: the roof obstacles and landable canopies come from the bake (this traverse reads every mesh's freed geometry).
   const bakedData=image?prebuiltWorldData():null;
-  if(!bakedData)town.traverse(object=>{
+  // SPEED-1 (Dec 29 2026): a loop, not a callback, so that the slices can cut it: every mesh of the island in one piece froze a phone that builds its own island for 3.9 s (chip slowed twice)
+  if(!bakedData){const all:T.Object3D[]=[];town.traverse(o=>{all.push(o);});for(const object of all){if(paceDue())yield;
     // userData.noLanding = strips [dx, dz, w, d, floor, top] (comic dressing whose top is not a floor: a tree crown, an arch's truss): a no-landing strip, so a parachute or jetpack landing is moved beside it instead of falling through what it shows. Narrow (< 0.9 m one way): never a landing surface itself.
     if(object instanceof T.Mesh&&object.userData.noLanding)for(const n of object.userData.noLanding as number[][])roofObstacles.push({x:object.position.x+n[0],z:object.position.z+n[1],w:n[2],d:n[3],floor:object.position.y+n[4],top:object.position.y+n[5],noLanding:true});
-    if(!(object instanceof T.Mesh)||object.userData.skipRoofObstacle)return;
+    if(!(object instanceof T.Mesh)||object.userData.skipRoofObstacle)continue;
     designedBox(object,roofBounds.setFromObject(object),true);
     if(object.parent!==ferry&&!object.userData.umbrellaAnimated)canopyCollector.consider(object,roofBounds);
     const w=roofBounds.max.x-roofBounds.min.x,d=roofBounds.max.z-roofBounds.min.z;
     if(object.geometry instanceof T.ConeGeometry&&object.geometry.parameters.radius>1.5&&object.geometry.parameters.height<=1){roofObstacles.push({x:(roofBounds.min.x+roofBounds.max.x)/2,z:(roofBounds.min.z+roofBounds.max.z)/2,w,d,floor:0,top:0,noLanding:true});}
-    if(w<.5||d<.5)return; // Low parapets can be stepped over at the roof edge.
+    if(w<.5||d<.5)continue; // Low parapets can be stepped over at the roof edge.
     const x=(roofBounds.min.x+roofBounds.max.x)/2,z=(roofBounds.min.z+roofBounds.max.z)/2;
     const roof=buildings.find(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2&&roofBounds.min.y>=b.height-.3&&roofBounds.max.y>b.height+.4);
     if(roof)roofObstacles.push({x,z,w,d,floor:roof.height,top:roofBounds.max.y,noLanding:x>=191&&x<=209&&z>=127&&z<=166});
-  });if(paceDue())yield;
+  }}if(paceDue())yield;
   const canopies=bakedData?[] as ReturnType<typeof canopyCollector.finish>:canopyCollector.finish();if(!bakedData)canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
   yield;
   return {ar,ferry,updateFerry,destinations,gardenPlantMaterials,coralCay,cafe,westPark,plazaFlags,stadium,stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth,signalHeads,squareArrival,arcadeDoor,windowSources,windowPaint,lampLens,lampSites,signStates,roofObstacles,bakedData,canopies};};
