@@ -295,7 +295,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const cylShared=geoMemOn('kit')?new Map<string,T.CylinderGeometry>():null;
   const cylinder=(r:number,h:number,c:string,x:number,y:number,z:number,p=town)=>{if(propTag?.kind==='fence'&&p===town&&h>=.5)railAudit.posts.push([x,z,y+h/2]);
     let g:T.CylinderGeometry|undefined;if(cylShared){const k=r+':'+h;g=cylShared.get(k);if(!g)cylShared.set(k,g=new T.CylinderGeometry(r,r,h,10));}return put(g??new T.CylinderGeometry(r,r,h,10),c,x,y,z,p);};if(paceDue())yield;
-  const line=(a:T.Vector3,b:T.Vector3,r:number,c:string,p=town)=>{if(propTag?.kind==='fence'&&p===town&&Math.abs(a.y-b.y)<.05)railAudit.rails.push([a.x,a.z,b.x,b.z,a.y]);const m=cylinder(r,a.distanceTo(b),c,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,p);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());return m;};
+  const line=(a:T.Vector3,b:T.Vector3,r:number,c:string,p=town)=>{if(propTag?.kind==='fence'&&p===town&&Math.abs(a.y-b.y)<.05)railAudit.rails.push([a.x,a.z,b.x,b.z,a.y]);const m=cylinder(r,a.distanceTo(b),c,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,p);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());if(p===town&&r<=.05&&propTag?.kind!=='fence'&&comicOn()){const L=a.distanceTo(b);if(L>2.5&&L<24&&!m.userData.lampFar)m.userData.lampNear=[(a.x+b.x)/2,m.position.y,(a.z+b.z)/2];}/* a wire or a thin rail is less than a pixel wide past 60 m, where it can only flicker: near only (lampPost.ts LAMP_LOD) */return m;};
   const sign=(text:string,w:number,h:number,x:number,y:number,z:number,bg='#244d49',ink='#fff0cf',rotation=0)=>{
     // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the plate's rect of the baked sign atlas, no canvas; null = drawn as before
     const texture=bakedSign(text,w,h)??(function drawSignPlate(){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*h/w);const ctx=canvas.getContext('2d')!;
@@ -2022,7 +2022,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const axes=(['x','z'] as const).filter(axis=>{const face=axis==='x'?-Math.sign(dx):-Math.sign(dz);return armAt(junction,axis,face)&&!shortStreetAt(junction,axis,face);});
     if(!axes.length)continue;
     signalPoints.push({x,z});assets.push({kind:'traffic-signal',x,z,w:.45,d:.45,visualW:8.5,visualD:8.5});
-    prop('signal',()=>{cylinder(.24,.25,'#384443',x,.125,z);cylinder(.11,7,'#384443',x,3.5,z);
+    prop('signal',()=>{const thin=comicOn()?.76:1;cylinder(.24,.25,'#384443',x,.125,z);cylinder(.11*thin,7,'#384443',x,3.5,z);
     // Suspend each head over its incoming lane on the far side of the crossing.
     // Roadside supports keep the pavement clear; lenses face approaching drivers.
     for(const axis of axes){
@@ -2030,7 +2030,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       const hx=axis==='z'?junction.x-Math.sign(dz)*2:x,hz=axis==='x'?junction.z+Math.sign(dx)*2:z;
       if(softOn()){// soft sweep (owner shot 158): a rounded cap on the pole, the arm sweeping down into the hanger through a curved elbow
        const R=.22,len=Math.hypot(hx-x,hz-z),ux=(hx-x)/len,uz=(hz-z)/len;
-       line(new T.Vector3(x,6.9,z),new T.Vector3(hx-ux*R,6.9,hz-uz*R),.1,'#384443');put(new T.SphereGeometry(.13,10,6),'#384443',x,7.0,z);
+       line(new T.Vector3(x,6.9,z),new T.Vector3(hx-ux*R,6.9,hz-uz*R),.1*thin,'#384443');put(new T.SphereGeometry(.13*thin,10,6),'#384443',x,7.0,z);
        const elbow=put(new T.TorusGeometry(R,.075,6,8,Math.PI/2),'#384443',hx-ux*R,6.9-R,hz-uz*R);
        const d=new T.Vector3(ux,0,uz),up=new T.Vector3(0,1,0);elbow.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(d,up,d.clone().cross(up)));
        cylinder(.06,6.9-R-6.6,'#384443',hx,(6.9-R+6.6)/2,hz);

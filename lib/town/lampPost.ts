@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {subscribeHeatTier,effectiveTier} from '../graphics/heatTier';
 import {puffLevel,roundCyl,domeCap,puffBall} from '../graphics/softBox';
+import {comicOn} from '../graphics/comicLook';import {groundPaint} from './groundPaint';
 
 // Promenade lamp (owner, Nov 26 2026, shot 145: "fix these light poles so they don't feel so generic and blocky"). Replaces the
 // black square stick on a puck under a flat slab: a stepped octagonal plinth SUNK 0.15 m into the ground (its grounding), a tapered
@@ -67,7 +68,8 @@ export function lampNear2(){const f=lampLodDebug.force??(lodQuery==='0'?'near':l
 /** Triangles in one far twin (tests). */
 export const FAR_LAMP_TRIANGLES=72;
 function farLamp(put:LampPut,x:number,z:number,base:number,style:LampStyle,at:[number,number,number]){
- const L=LOOK[style],H=L.height,g0=H+.06,far=(g:T.BufferGeometry,c:string,y:number)=>{const m=put(g,c,x,base+y,z);m.userData.lampFar=at;m.castShadow=true;return m;};
+ /* past the switch distance a post is a pixel or two wide: its paint goes a third of the way to the haze */const soft=(c:string)=>comicOn()&&c!==LAMP_LENS?'#'+new T.Color(groundPaint(c)).lerp(new T.Color('#cdd2da'),.34).getHexString():c;
+ const L=LOOK[style],H=L.height,g0=H+.06,far=(g:T.BufferGeometry,c:string,y:number)=>{const m=put(g,soft(c),x,base+y,z);m.userData.lampFar=at;m.castShadow=true;return m;};
  const noCaps=(g:T.CylinderGeometry,keep:'top'|'bottom'|'none')=>{const idx=g.index!,gr=g.groups,out:number[]=[];for(let k=0;k<gr.length;k++){const mi=gr[k].materialIndex;if(mi===1&&keep!=='top')continue;if(mi===2&&keep!=='bottom')continue;for(let i=gr[k].start;i<gr[k].start+gr[k].count;i++)out.push(idx.getX(i));}g.setIndex(out);g.clearGroups();return g;};
  // plinth: the foot's radius at the ground to the step's at its top (6 sides, top cap, no bottom: 18)
  far(noCaps(new T.CylinderGeometry(.13,.2,.57,6,1),'top'),style==='beach'?'#d9d3c4':L.trim,.135);

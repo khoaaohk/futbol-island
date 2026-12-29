@@ -20,7 +20,7 @@ import {softPrism,corners,type Corners} from './buildingShapes';
 import {WALLS} from './walls';import type {Note} from './wallArt';
 
 const K=COMIC_PAINT;
-export const FACADE={ink:'#2c2433',iron:'#3f4650',glass:'#3d5160',glassD:'#2c3e4c',lit:'#ffe9a8',lit2:'#ffd98a',/** the sky in a pane's upper half, its reflection streak */glassSky:'#5d7787',streak:'#8ea4b1'} as const;
+export const FACADE={ink:'#2c2433',iron:'#5f6a76',glass:'#3d5160',glassD:'#2c3e4c',lit:'#ffe9a8',lit2:'#ffd98a',/** the sky in a pane's upper half, its reflection streak */glassSky:'#5d7787',streak:'#8ea4b1'} as const;
 /** Window panes that light up go into the shipped buildings' window paint (world.ts windowPaint: '#ffd294' at 0.26 at Sunset, '#ffc176'
  *  at 1.3 at Night, nothing by Day), so new and old buildings glow alike (owner Nov 28: "i like the colors of the windows of the old
  *  one"). They are put with this source colour (one of world.ts windowSources) and a tint that cancels it back to the painted glass. */

@@ -355,7 +355,7 @@ export class PaintSoup{
   const cloth=this.cl.done(this.p.length/3);return {geometry,tint:new Float32Array(this.t),triangles:this.p.length/9,...(cloth?{cloth}:{})};}
 }
 const ps=()=>new PaintSoup();
-export const FURNITURE_INK='#2c2433',FURNITURE_IRON='#3f4650',FURNITURE_TIMBER='#5e4630',FURNITURE_TIMBER_L='#8b6d50';
+export const FURNITURE_INK='#2c2433',FURNITURE_IRON='#5f6a76',FURNITURE_TIMBER='#5e4630',FURNITURE_TIMBER_L='#8b6d50';
 
 export type BinKind='drum'|'slatted'|'dome';
 /** A litter bin. drum: a painted steel drum with a band and a lid (the first station bin); slatted: timber slats round a dark liner

@@ -47,7 +47,7 @@ function sheet(pts:readonly P3[]){const p:number[]=[],n:number[]=[],u=new T.Vect
   for(const q of [a,b,c]){p.push(q[0],q[1],q[2]);n.push(u.x,u.y,u.z);}for(const q of [a,c,b]){p.push(q[0],q[1],q[2]);n.push(-u.x,-u.y,-u.z);}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));return g;}
 /** One line as a Kit (origin = anchor a; place it there unrotated). Flat flags in the cord's own vertical plane, so the shadow at rest is plain. */
-export function buntingKit(l:BuntingLine):Kit&{flags:number}{const b=new KitBuilder(),dx=l.b[0]-l.a[0],dz=l.b[2]-l.a[2],h=Math.hypot(dx,dz)||1,ux=dx/h,uz=dz/h,len=Math.hypot(h,l.b[1]-l.a[1]),cord=l.cord??'#4a3a33';
+export function buntingKit(l:BuntingLine):Kit&{flags:number}{const b=new KitBuilder(),dx=l.b[0]-l.a[0],dz=l.b[2]-l.a[2],h=Math.hypot(dx,dz)||1,ux=dx/h,uz=dz/h,len=Math.hypot(h,l.b[1]-l.a[1]),cord=l.cord??'#a39488'/* a mid tone: the line is a hair wide */;
  const ride=Math.min(1,len/8),str=(x:number,z:number)=>Math.sin(PI*Math.max(0,Math.min(1,(x*dx+z*dz)/(h*h))))*ride,N=Math.max(8,Math.round(len/1.6));
  let p=buntingPoint(l,0);for(let i=1;i<=N;i++){const q=buntingPoint(l,i/N);b.beam(p,q,.03,.03,cord,4);p=q;}
  b.cloth(0,CLOTH_PENNANT,0,(x,_y,z)=>[0,pennantA(str(x,z))]);// the cord: no flutter of its own, it sways and its sag breathes

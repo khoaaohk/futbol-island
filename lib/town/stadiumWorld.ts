@@ -25,6 +25,7 @@ import {STADIUM_BASE} from './westElevation';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {stadiumComicOn,dressStadiumBowl,comicRoofTruss} from './stadiumComic';
 import {untaggedProp,type PropTagger} from '../graphics/propReactions';
+import {comicOn} from '../graphics/comicLook';
 import {STANDS,ROWS,ROW_DEPTH,CONCOURSE_HEIGHT as CONCOURSE_W,SEAT_DEPTH,SEAT_TOP,TREAD,TREAD_RISE,RAIL_TOP,standGeometry,standBack,standLocal,standRect,standSpans,standWorld,standYaw,boardColliders,stadiumSponsorLayout,MASTS,SCREEN as SCREEN_W,ROOF as ROOF_W,FRONT_FRAME,GATE_ARCH_X,rowHeight as rowHeightW,seatCount,spanSeats,SEAT_PITCH,ROOF_OVERHANG,FRAME_PROUD,roofBox,type Rail,type Surface,type StandDef} from './stadiumSeats';
 
 // Elevation (?elev=1): the BUILD below works in the stadium's own frame (heights above its ground: world.ts `put` stands every piece
@@ -94,7 +95,7 @@ export function screenPosts(){const z=STADIUM.z+SCREEN_W.z,top=SCREEN_W.y-SCREEN
  return [-1,1].map(sx=>({x:STADIUM.x+sx*(SCREEN.w/2-SCREEN_POST.inset),z,top}));}
 /** Height above a row of the low seat-back strip's top; the per-seat tops rise from there to 1.13 m. */
 const BACK_SPLIT=.92;
-const CONCRETE=['#d8cfbd','#cec4af'],TREAD_C='#c2b59c',CONCOURSE_C='#e3d9c3',RAIL_C='#315b50',STEEL='#e9e4d6';
+const CONCRETE=['#d8cfbd','#cec4af'],TREAD_C='#c2b59c',CONCOURSE_C='#e3d9c3',RAIL_C=comicOn()?'#315b51'/* not the town's lighter iron (groundPaint.ts): the stadium keeps its own paint */:'#315b50',STEEL='#e9e4d6';
 
 export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:StadiumStats;roofFade:RoofFade;roofCanopies:{x:number;z:number;w:number;d:number;height:number;overhead:true}[];gateSign:T.Material;goalNets:{nets:T.LineSegments|null;runs:{start:number;count:number;x:number;z:number}[]}},unknown>{
  const {put,cylinder,sign,obstacles,walkSurfaces,rails,surfaceAreas}=t,S=STADIUM,prop=t.prop??untaggedProp,mark=t.mark||Boolean/* lag_stadium2 marks; Boolean = a no-op */;let boxes=0,strips=0,surfaces=0;const rails0=rails.length;if(paceDue())yield;
