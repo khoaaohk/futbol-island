@@ -23,7 +23,7 @@ const marks=[];let comicScenes=null;
 const stub=n=>()=>{throw new Error('recipe factory not stubbed: '+n);};
 const P=tsLoad('lib/graphics/progWarm.ts',{'./safeCompileAsync':{},'./depthTwins':tsLoad('lib/graphics/depthTwins.ts'),'./player':{createPlayer:stub('player')},'./beanLook':{defaultBeanLookFor:()=>({}),DEFAULT_CASUAL_OUTFIT:{}},'./skyDome':{createSkyDome:stub('sky')},'./characterArrival':{createCharacterArrival:stub('arr')},
  './jetExhaust':{createJetExhaust:stub('jet')},'./rideTrail':{createRideTrail:stub('rt')},'./flightTrail':{createFlightTrail:stub('ft')},'./forceField':{createForceFields:stub('ff')},
- './manholeCovers':{createManholeCovers:stub('mh')},'../town/teachingGround':{createTeachingGround:stub('tg')},'./farFade':{bindFarFade:()=>{}},'./groundTint':{applyGroundTint:m=>m},'./trafficVehicles':{buildVehicleGeometry:stub('car'),createVehicleMaterial:stub('car'),CAR_STYLES:['sedan']},'./comicLook':{comicWarmScenes:()=>comicScenes},'@/lib/boot/perfMarks':{bootMark:s=>marks.push(s)}});
+ './manholeCovers':{createManholeCovers:stub('mh')},'../town/teachingGround':{createTeachingGround:stub('tg')},'./farFade':{bindFarFade:()=>{}},'./groundTint':{applyGroundTint:m=>m},'./trafficVehicles':{buildVehicleGeometry:stub('car'),createVehicleMaterial:stub('car'),CAR_STYLES:['sedan']},'./comicLook':{comicWarmScenes:()=>comicScenes,comicOn:()=>true},'./softLines':{softLineGeometry:()=>new T.BufferGeometry(),softLines:m=>m},'@/lib/boot/perfMarks':{bootMark:s=>marks.push(s)}});
 {const {depthKey,DEPTH_SIDE}=P;
  assert.equal(DEPTH_SIDE[T.FrontSide],T.BackSide);assert.equal(DEPTH_SIDE[T.DoubleSide],T.DoubleSide);
  const std=new T.MeshStandardMaterial();const k1=depthKey(new T.Mesh(new T.BoxGeometry(),std),std);

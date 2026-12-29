@@ -4,7 +4,7 @@ import {createCharacterArrival} from './characterArrival';import {createJetExhau
 import {createRideTrail} from './rideTrail';import {createFlightTrail} from './flightTrail';
 import {createForceFields} from './forceField';import {createManholeCovers} from './manholeCovers';
 import {createTeachingGround} from '../town/teachingGround';import {bindFarFade} from './farFade';import {applyGroundTint} from './groundTint';import {buildVehicleGeometry,createVehicleMaterial,CAR_STYLES} from './trafficVehicles';
-import {comicWarmScenes} from './comicLook';
+import {comicWarmScenes,comicOn} from './comicLook';import {softLineGeometry,softLines} from './softLines';
 import {bootMark} from '@/lib/boot/perfMarks';
 
 /**
@@ -47,16 +47,16 @@ export const PROG_RECIPES:readonly ProgRecipe[]=[
  {id:'flight-trail',make:()=>[createFlightTrail().root]},
  {id:'force-field',make:()=>[createForceFields(1).mesh]},// remote-force-fields (ShaderMaterial, instanced)
  {id:'teaching',make:()=>[createTeachingGround().mesh]},
- // lib/town/fields.ts: the pitch lines (cream), goal nets (transparent) and fieldRuntime's marker line; the continuous sandy shore
+ // lib/town/fields.ts: goal nets (transparent) and fieldRuntime's marker line; the continuous sandy shore
  {id:'field-lines',make:()=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0],3));
-  return [new T.LineSegments(g,new T.LineBasicMaterial({color:'#f5eed5'})),new T.LineSegments(g,new T.LineBasicMaterial({color:'#c6d4cc',transparent:true,opacity:.68})),new T.LineSegments(g,new T.LineBasicMaterial({color:'#e9c66d'}))];}},
+  return [new T.LineSegments(g,new T.LineBasicMaterial({color:'#c6d4cc',transparent:true,opacity:.68})),new T.LineSegments(g,new T.LineBasicMaterial({color:'#e9c66d'}))];}},
  {id:'sand',make:()=>[new T.Mesh(new T.BoxGeometry(),applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1,side:T.DoubleSide}),'beach'))]},
  {id:'manhole',make:()=>[createManholeCovers([{x:0,z:0}]).root]},
  // shadow casters of the frame-0 shadow pass that are not Town objects: the static shadow proxies (three's shared depth material) and
  // the far-fade batches (customDepthMaterial 'far-fade-depth'); only their depth twins are new (the main programs are the island's)
  {id:'casters',make:()=>{const g=new T.BoxGeometry(),a=new T.Mesh(g,new T.MeshStandardMaterial()),b=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true}));bindFarFade(b);a.castShadow=b.castShadow=true;return [a,b];}},
- // short card (Dec 27 2026): the last things the loading card waited for: asked for only when the island was built. The land base and the lawn (fields.ts), a street car and the signals' lamps (streetTraffic.ts)
- {id:'ground',make:()=>{const g=new T.BoxGeometry();g.setAttribute('aEdge',new T.BufferAttribute(new Float32Array(g.getAttribute('position').count*2),2));return [new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1}),'land')),new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#608870',roughness:.94}),'grass'))];},first:true},
+ // short card (Dec 27 2026): the last things the loading card waited for: asked for only when the island was built. The land base, the lawn and (Dec 29 2026: 1.06 s of card in five first visits of eight) the soft pitch lines (fields.ts), a street car and the signals' lamps (streetTraffic.ts)
+ {id:'ground',make:()=>{const g=new T.BoxGeometry();g.setAttribute('aEdge',new T.BufferAttribute(new Float32Array(g.getAttribute('position').count*2),2));return [new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1}),'land')),new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#608870',roughness:.94}),'grass')),...(comicOn()?[new T.Mesh(softLineGeometry([0,0,1,0],0,1),softLines(new T.MeshStandardMaterial({roughness:.94})))]:[])];},first:true},
  {id:'street',make:()=>{const car=new T.Mesh(buildVehicleGeometry(CAR_STYLES[0],'#bb6857'),createVehicleMaterial().material),lamps=new T.InstancedMesh(new T.CircleGeometry(.2,3),new T.MeshBasicMaterial({toneMapped:false,fog:false}),1);car.castShadow=car.receiveShadow=true;lamps.setColorAt(0,new T.Color());return [car,lamps];},first:true},
 ];
 export {DEPTH_SIDE,depthKey,depthTwins,applyDepthState} from './depthTwins';import {depthTwins,applyDepthState} from './depthTwins';
