@@ -124,16 +124,18 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  // mounted, no frame loop; it rests when hidden, under a sheet and after two rounds, and lets the unseen ones go on Play.
  const pics=read(`${DIR}/titleShow.ts`),stat=read(`${DIR}/TitleScenes.tsx`),P=(()=>{const out=ts.transpileModule(pics,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,m={exports:{}};
   vm.runInNewContext(out,{module:m,exports:m.exports,require:()=>({trackStart(){}}),Infinity});return m.exports;})();
- assert.equal(P.TITLE_SCENES.map(s=>s[0]).join(),'beach,run,ride,fly,surf,dive');
+ assert.equal(P.TITLE_SCENES.map(s=>s[0]).join(),'beach,run,ride,fly,tube,dive');
  let phone=0;for(const [id,,alt] of P.TITLE_SCENES){assert(alt.length>20,`${id}: described`);for(const crop of ['tall','short','wide'])for(const type of ['avif','webp']){const n=fs.statSync(path.join(ROOT,`public/title/${id}-${crop}.${type}`)).size;assert(n<130e3,`${id}-${crop}.${type}: ${n} bytes`);if(crop==='tall'&&type==='avif')phone+=n;}}
  for(const crop of ['tall','short','wide'])assert(fs.statSync(path.join(ROOT,`public/title/beach-${crop}.avif`)).size<40e3,'the first picture is small: it is what a visitor waits for');assert(phone<260e3,'all six on a phone: '+phone);
  assert.doesNotMatch(strip(stat),/'use client'|useEffect|titleShow/,'the first picture is static markup');assert.equal((stat.match(/<picture/g)||[]).length,1,'the static HTML asks for one picture only');assert.match(stat,/title\/beach-/);
  assert.match(scene,/void import\('\.\/titleShow'\)/,'the rest is its own file');assert.match(scene,/document\.readyState==='complete'\)go\(\);else window\.addEventListener\('load',go/,'asked for after the page has loaded');
- assert.match(pics,/old\?\.remove\(\);old=null;if\(!launched\(\)\)\{mount\(\);beat\(\);\}/,'the next one is mounted after the old one is gone: at most three');
+ assert.match(pics,/old\?\.remove\(\);old=null;if\(launched\(\)\)return;if\(again\|\|!still\)mount\(\);/,'the next one is mounted after the old one is gone: at most three');
  assert.match(pics,/m\.removeAttribute\('src'\)/,'Safari asks for one file a picture');
  assert.match(pics,/\.decode\(\)\.then/,'shown only once decoded');assert(!/requestAnimationFrame|setInterval/.test(pics),'no frame loop');
  assert.match(pics,/const resting=\(\)=>document\.hidden\|\|!box\.offsetParent\|\|quiet>=REST_AFTER\|\|!!document\.querySelector\('\[data-save-sheet\]'\)/,'rests hidden, under a sheet, after two quiet rounds');
- assert.match(pics,/matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\|\|net\?\.saveData/,'reduced motion or data saving: the first picture stays');
+ assert.match(pics,/matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\|\|!!net\?\.saveData/,'reduced motion or data saving: the first picture stays');
+ // Owner, Dec 29 2026: a tap anywhere beside the buttons fades to the next scene.
+ assert.match(pics,/screen\.addEventListener\('click',tap\)/,'a tap changes the scene');assert.match(pics,/closest\?\.\('a,button,input,label,form,\[role=dialog\]'\)\)return/,'never on a button, a link, a field or a sheet');assert.match(pics,/if\(launched\(\)\|\|busy\)return;/,'one change at a time');
  assert.match(pics,/if\(!launched\(\)\)return;clearTimeout\(timer\);next\?\.remove\(\);next=null/,'Play lets the unseen pictures go');
  assert.equal([500,1500,4000,9000].map(P.firstPicBand).join(),'st:pic_1,st:pic_3,st:pic_6,st:pic_more');
  assert.match(read('next.config.mjs'),/ASSET_DIRS = '[^']*\btitle\b/,'the pictures are kept by the browser');
