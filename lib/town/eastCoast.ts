@@ -30,11 +30,13 @@ export function seawallPier(put:(g:T.BufferGeometry,c:string,x:number,y:number,z
  for(const p of puffRun(run,{half:SEAWALL_PIER.half,lip:.12,capH:.22,dome:.05,belly:.03,capTint:tintFromTo('#bca987','#eddfbb'),ends:[true,true]}))put(p.geo,'#bca987',p.cx,0,p.cz).userData.vertexTint=p.tint;
  return true;
 }
+/** The promenade's planks: 160 m of deck over the grass's edge, in none of the island's lists of paving (lawnLife.ts asks). */
+export const EAST_DECK={x:224,z:110,w:28,d:160} as const;
 export function buildEastCoast({box,put,obstacles,prop=untaggedProp}:Tools){
  const pbox=(w:number,h:number,d:number,c:string,x:number,y:number,z:number,o:Parameters<typeof puffGeo>[3]={})=>{const g=puffGeo(w,h,d,o);return g?put(g,c,x,y,z):box(w,h,d,c,x,y,z);};
  // Continue the south pier north beneath the existing market stalls.
  // Same wood, plank spacing and ground level as the ferry dock; no new collisions.
- box(28,.2,160,'#b98f62',224,-.1,110);
+ box(EAST_DECK.w,.2,EAST_DECK.d,'#b98f62',EAST_DECK.x,-.1,EAST_DECK.z);
  for(let x=210.4;x<238;x+=.6)box(.025,.008,160,'#91704d',x,.004,110);
  // Retain the planted tubs beside the open promenade.
 

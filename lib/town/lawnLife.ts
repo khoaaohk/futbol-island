@@ -4,7 +4,7 @@ import {leafMound,shadeTree} from './comicPlants';
 import type {TreeSpecies} from './comicTrees';
 import {COMIC_FACADES} from './comicFacadesDress';
 import {VENUES} from './venues';import {fieldLightLayout} from './fieldLightLayout';
-import {stadium2On} from './stadium2Gate';import {RL_PIECES} from './stadium2/roadLink';
+import {EAST_DECK} from './eastCoast';import {stadium2On} from './stadium2Gate';import {RL_PIECES} from './stadium2/roadLink';
 
 /**
  * Life on the lawns (Dec 28 2026, comic look only; owner: "Lawns: groups of palms, bushes, flowers; softer edges grass / path", "paths to
@@ -107,7 +107,7 @@ function drawn(town:T.Object3D):Rect[]{const out:Rect[]=[],b=new T.Box3();for(co
 const links=():Rect[]=>stadium2On()?RL_PIECES.map(({poly})=>{const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]),x=Math.min(...xs),z=Math.min(...zs),w=Math.max(...xs)-x,d=Math.max(...zs)-z;return {x:x+w/2,z:z+d/2,w,d};}):[];
 export function lawnWorld(s:LawnSource):LawnWorld{const grow=(r:Rect,m:number):Rect=>({x:r.x,z:r.z,w:r.w+m,d:r.d+m}),pitches=VENUES.filter(v=>!((v.elevation??0)>0));
  return {lawn:(x,z)=>s.ground(x,z)!==null,corners:s.junctions,
-  paved:[...links(),...s.roads.map(r=>grow(r,.5)),...s.junctions.map(j=>({x:j.x,z:j.z,w:12.6,d:12.6})),...s.areas.filter(a=>a.kind!=='garden'&&a.kind!=='grass'),...pitches.map(v=>({x:v.x,z:v.z,w:v.width+6,d:v.length+6}))],
+  paved:[EAST_DECK,...links(),...s.roads.map(r=>grow(r,.5)),...s.junctions.map(j=>({x:j.x,z:j.z,w:12.6,d:12.6})),...s.areas.filter(a=>a.kind!=='garden'&&a.kind!=='grass'),...pitches.map(v=>({x:v.x,z:v.z,w:v.width+6,d:v.length+6}))],
   taken:[...LATE,...drawn(s.town),...s.buildings,...s.obstacles.filter(o=>!((o.floor??0)>2.2)).map(o=>({x:o.x,z:o.z,w:o.w??1,d:o.d??1})),...s.assets.filter(a=>!((a.baseY??0)>2.2)).map(a=>({x:a.x,z:a.z,w:Math.max(a.w??.4,(a.visualW??0)*.55),d:Math.max(a.d??.4,(a.visualD??0)*.55)})),...pitches.flatMap(v=>fieldLightLayout(v).posts.map(p=>({x:v.x+p.x,z:v.z+p.z,w:1,d:1})))],
   /* the run-off behind and beside a pitch stays open, a goal mouth most of all; so do meeting points and sign posts */
   keep:[...STROLL,...pitches.map(v=>({x:v.x,z:v.z,w:v.width+11,d:v.length+15})),...s.points.map(p=>({x:p.x,z:p.z,w:3,d:3}))],
