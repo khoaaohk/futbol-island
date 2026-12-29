@@ -142,8 +142,8 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   // Easy: this tick for `play` (reused), the stick after the camera turned it, who had the ball last (a friend's phone guesses a pass to me from
   // it), matchLink's say in a change of player (the relay's limit; null = no friends), and whether the Switch button is dimmed.
   const stk={x:0,z:0,len:0},hotIn:JoinModes={a:'',b:'',c:''};let ourBall=false,mayChange:(()=>boolean)|null=null,waitShown=false;
-  /** Is this player in the picture? (The upright view is narrow: who becomes me by himself is one the child can see.) */
-  const seenNow=(id:string)=>{const p=(upKey===1||upKey===2)&&camCtl.angle==='broadcast'&&format?simOf(format)?.players[id]:null,fv=p?venues.find(u=>u.id===format):null;return !p||!fv||up.sees(liveWorldX(fv,p.x,p.y),liveWorldZ(fv,p.x,p.y));};
+  /** Is this player in the picture? (Who becomes me by himself, and who gets my pass first, is one the child can see.) */
+  const seenNow=(id:string)=>{const p=upKey>0&&camCtl.angle==='broadcast'&&format?simOf(format)?.players[id]:null,fv=p?venues.find(u=>u.id===format):null;return !p||!fv||up.sees(liveWorldX(fv,p.x,p.y),liveWorldZ(fv,p.x,p.y));};
   const free=(id:string)=>!!format&&games.canBe(format,ME,id),may=()=>!mayChange||!format||!games.shared(format)||mayChange();
   const tickIn:EasyTick={now:0,me:'',view:view as EasyModeView,inRange:false,near:false,stick:0,side:0,simX:135,keeperX:NaN,ring:null,sx:1,sy:1,shots:0,shared:false,replay:false,free,may,seen:seenNow};
   // The off-screen ball cue (Nov 7 2026): its last written screen point / angle and whether it shows (written on change only).

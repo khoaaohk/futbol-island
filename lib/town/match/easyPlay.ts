@@ -17,7 +17,7 @@ export type EasyTick={
   /** Counts my shots: the mark lets go once the ball is struck. */shots:number;
   /** Friends play here too / a goal replay is on. */shared:boolean;replay:boolean;
   /** A computer team-mate I may become; may a change go out now (matchLink holds to the relay's limit)? */free(id:string):boolean;may():boolean;
-  /** Is he in the picture (an upright phone; absent = always)? */seen?(id:string):boolean;
+  /** Is he in the picture (absent = always)? */seen?(id:string):boolean;
 };
 export type EasyOut={
   pass:boolean;through:boolean;shoot:boolean;tackle:boolean;press:boolean;call:boolean;save:boolean;trick:boolean;sprint:boolean;

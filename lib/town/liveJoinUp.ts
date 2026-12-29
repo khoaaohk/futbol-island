@@ -18,7 +18,7 @@ export const UP={
   /** Upright: lens to player (m), never nearer; short pitches start nearer. (A wide screen starts at the island's own distance.) */
   near:{futsal:37,beach:38,'7v7':41,other:43} as Readonly<Record<string,number>>,
   /** Never farther (m): upright, wide (there also `times` its usual distance: a sideways phone is only 390 px high). A team-mate waiting for my pass draws it back to `mate` at most (wide: `mateWide` x the usual distance). */
-  far:92,farWide:72,times:2.7,mate:52,mateWide:1.35,
+  far:92,farWide:72,times:3.1,mate:60,mateWide:1.35,
   /** The goal joins the picture from `soon` m before Shoot can come up, fully `sure` m before it. */
   soon:12,sure:2,
   /** Upright: where I stand on the screen when nothing pulls (share of the free height from its top), how low the goal we attack may slide
