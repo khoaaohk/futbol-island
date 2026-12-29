@@ -172,7 +172,7 @@ export function waveGeometry(tier: SurfTier, spec: Pick<WaveSpec, 'H' | 'tunnelL
 }
 
 const VERT = `${WAVE_GLSL}${WAVE_BEND_GLSL}${SWELL_GLSL}${SWELL_ROWS_GLSL}${EDGE_GLSL}
-uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm;uniform vec3 uLow;uniform mediump vec3 uIsle[8];varying mediump vec4 vAir;
+uniform vec4 uNear[3];uniform highp sampler2D uWaveTab,uWaveArc;uniform vec4 uWave,uRun,uBig;uniform vec2 uLens;uniform float uCalm,uTube;uniform vec3 uLow;uniform mediump vec3 uIsle[8];varying mediump vec4 vAir;
 varying vec3 vP,vN,vFl,vT,vBd;varying vec4 vFo,vI;uniform sampler2D uRipple;
 void main(){
  float H=uWave.x,L=uWave.y,dir=uWave.z,D=position.y,e=0.,t=position.x/96.,sink=0.,tuck=0.,out_=0./* metres of open sea behind the wave */;int k=int(position.x+.01);bool net=position.z>0.;
@@ -216,8 +216,10 @@ void main(){
  vFo=vec4(max(max(trail,apron),max(white,feather)),smoothstep(1.55,2.5,b)*(1.-smoothstep(3.1,3.5,b))*smoothstep(.49,.53,t)*(1.-smoothstep(1.2,2.1,x)),back,smoothstep(-.62,.75,b)*(1.-smoothstep(3.3,4.,b))*smoothstep(.34,.54,t));
  vFl=vec3(z,flow,tip);vBd=vec3(0.);
  if(!net){// the slow large noise that bends the relief of the wall: so slow that a place every column is enough
-  vec2 o=vec2(z,flow+uRun.y)*w6;float u=o.y,c=uRun.x,s1=sin(5.*o.x+3.*u+1.2*sin(2.*o.x-3.*u+.1308997*c)),s2=sin(9.*o.x-4.*u+2.1+.9*sin(3.*o.x+5.*u-.0994838*c)),s3=sin(4.*o.x+8.*u+4.+1.1*sin(6.*o.x-2.*u+.1692969*c));vBd=vec3(.17*s1+.11*s2,.14*s3+.08*s2,.13*s2-.11*s3);/* waves, not a picture: its points lay a metre apart, and from two metres away every one of them was a hard corner in the lines of light (Dec 28 2026) */}
+  vec2 o=vec2(z,flow+uRun.y)*w6;float u=o.y,c=uRun.x,s1=sin(5.*o.x+3.*u+1.2*sin(2.*o.x-3.*u+.1308997*c)),s2=sin(9.*o.x-4.*u+2.1+.9*sin(3.*o.x+5.*u-.0994838*c)),s3=sin(4.*o.x+5.*u+4.+1.1*sin(6.*o.x-2.*u+.1692969*c));vBd=vec3(.17*s1+.11*s2,.04*s3,.13*s2-.11*s3);/* the second number small: the strokes lie aslant, and with .14 the broad ones folded over themselves on 3 % of the wall, faint round edges as of a bubble (Dec 29 2026) *//* waves, not a picture: its points lay a metre apart, and from two metres away every one of them was a hard corner in the lines of light (Dec 28 2026) */}
 vI=vec4(t,b,q.y*H,H);// (w: the height the light of this place counts by: a swell has its own; flat water none of the wave's, else the whole sea near a small first wave changed its colour as a big one took its turn)
+ if(uTube>.004&&uCalm<.5){// by day the light comes through the roof of the tunnel in broad bands that wander slowly past you (owner's list, point 3): the water is thinner there. Low sun and night keep the light they have
+  float w=D*H,s=uRun.x;vI.z*=1.-.9*uTube*(1.-2.*uCalm)*smoothstep(.47,.58,t)*(1.5*smoothstep(-.1,.8,.62*sin(w*1.9+.7*sin(w*.53+.3141593*s)-flow*.16+1.0471976*s)+.38*sin(w*3.3-1.3*sin(w*.71-.2094395*s)+flow*.09+.6283185*s))-.5);}
  if(net)vI.w=mix(max(H,2.8),swell.w>0.?uSet[int(mod(swell.w-1.,8.)+.5)]:uSeaD.w,smoothstep(0.,.3,swell.x));
  else if(uForm[2].w>0.){// a swell a moment ago: it has just the light the open sea gave it, and grows into the wave's own by and by (its face went from rose to blue in one picture, Dec 27 2026)
   float s=clamp((4.8-D)/4.2,0.,1.),v=x<-.024?(x+.024)/-4.1:(x+.024)/(3.75*(1.-.8*s*s*(3.-2.*s))),cap=1.-smoothstep(.15,1.,v),y=uForm[2].w*smoothstep(0.,2.,D);
@@ -261,7 +263,7 @@ void main(){
 #define LAYER(i,off,amp,soft) texture2D(uSkin,vec2((o.x+amp*bend.x)*nx.i-m.i*o.y,(o.y+amp*bend.y*2.)*ny.i)/96.+off,soft)/* a plain read: the branch begins where its weight is 0, no edge of it is ever seen */
   mediump float by=uTube*smoothstep(1.,3.,dist);
   mediump vec4 s1=LAYER(x,vec2(0.),3.6,0.6*by),s2=LAYER(y,vec2(.37,-.11*uRun.x),1.9,0.4*by);
-  mediump float k2=(.25+.75*busy)*(1.-.25*by)/* the lens in the tunnel: the broad swellings carry the look, the finer ones ride on some of them (they were a grey comb beside you); right beside the lens all of them stay, else it was a pale blot */,k3=0.;broad=s1.rg-.5;sl=broad+(s2.rg-.5)*.85*k2;hb=.5+(s1.b-.5)*.95;h=hb+(s2.b-.5)*.6*k2;
+  mediump float k2=(.25+.75*busy)*(1.-.25*by*step(5.,H))/* the lens in the tunnel of a wave over 5 m (in a small one all of it is close to you: calmer, its roof lost a fifth of the sunset's amber, Dec 29 2026; ask the height, not uBig.z: the ride holds that at 2 for the whole visit, rideHost.ts): the broad swellings carry the look, the finer ones ride on some of them (they were a grey comb beside you); right beside the lens all of them stay, else it was a pale blot */,k3=0.;broad=s1.rg-.5;sl=broad+(s2.rg-.5)*.85*k2;hb=.5+(s1.b-.5)*.95;h=hb+(s2.b-.5)*.6*k2;
 #if TWO
   k3=(.35+.65*busy)*smoothstep(5.5,2.5,dist)*(1.-.5*by+.5*(uTube-by));if(k3>.03){mediump vec4 s3=LAYER(z,vec2(.71,-.33*uRun.x),.9,0.);sl+=(s3.rg-.5)*.6*k3;h+=(s3.b-.5)*.28*k3;}
 #endif
@@ -352,7 +354,7 @@ void main(){
  mir=mix(mir,mix(uMid,uZenith,.35),.6*min(uCalm*2.,1.)*(1.-face)*(1.-in1));
  col=col*(1.-.62*fr)+mir*fr*max(1.05-.55*col,0.);
  // under the roof the way out is the lamp: it runs along roof and wall in ribbons, amber low, rose high, sharp where a slope turns towards it. They are whole or not at all: half of it on teal would be mud
- float way=R.z*dir+.10*N.y+(mix(h,hb,.3*uTube)-.5)*.5;if(in1>.004&&way>.80){float near=smoothstep(-5.5,-.9,D),wd_=mix(.085,.03,smoothstep(2.,10.,dist))+.02*uTube/* close by the slope changes from point to point of the picture: a sharp border showed them as stairs */,k=(.92*smoothstep(1.12-.10*near-wd_,1.12-.10*near+wd_,way)+.08*smoothstep(.80,1.05,way))*smoothstep(.15,.7,gz)*(1.-.8*flat_)*mix(.18,1.,smoothstep(.18,.72,hgt))*smoothstep(.6,3.6,dist)*(1.+.1*uTube);/* the foot stays deep blue green */
+ float way=R.z*dir+.10*N.y+(mix(h,hb,.3*uTube*step(5.,H))-.5)*.5;if(in1>.004&&way>.80){float near=smoothstep(-5.5,-.9,D),wd_=mix(.085,.03,smoothstep(2.,10.,dist))+.02*uTube/* close by the slope changes from point to point of the picture: a sharp border showed them as stairs */,li=1.12-.011*uTube-.10*near/* inside, the smooth wall mirrors less of the way out: this gives the amber back the room it has with the folded one (Dec 29 2026) */,k=(.92*smoothstep(li-wd_,li+wd_,way)+.08*smoothstep(.80,1.05,way))*smoothstep(.15,.7,gz)*(1.-.8*flat_)*mix(.18,1.,smoothstep(.18,.72,hgt))*smoothstep(.6,3.6,dist)*(1.+.1*uTube);/* the foot stays deep blue green */
   col=mix(col,col*.10+.97*mix(uGold,uRose,smoothstep(-.10,.40,R.y+(r.b-.5)*.4))*(.66+.25*near+.28*h),in1*k*(.55+.42*near)*min(.55+uCalm,1.));}
  // small suns
  float rs=dot(R,uSun);if(rs>.55&&nl>-.06){if(uCalm>0.)col+=uSunCol*exp(14.*(rs-1.))*.55*uCalm*smoothstep(0.,.10,nl+.06)*(1.-smoothstep(0.,.3,in1))*(1.-.5*face)*(.55+.9*r.b);

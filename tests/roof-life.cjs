@@ -3,10 +3,13 @@
 //  2. on the built island: every solid stands inside its own roof, on its floor, out of the roof ramps' run and the school's stair
 //     landings; it is in the roof list with the size that is drawn; no ground collider is added;
 //  3. every furnished level can still be landed on, and a landing never ends inside a solid;
-//  4. the mural stays on its wall, under the line of the steps, and says one short, correct thing.
+//  4. no painted wall and no football ground on a roof (owner, Dec 29 2026).
 const assert=require('node:assert/strict'),path=require('node:path');const base=path.join(__dirname,'..');
 (async()=>{const {loadIslandWorld}=require('../scripts/island-world-load.cjs');const r=await loadIslandWorld(base,{search:'?look=comic'});const {world,scene,T:T3}=r,L=r.L??r.load;
  const R=L('lib/town/roofLife.ts');const rails=[],list=[];const cost=R.buildRoofLife({rails,put:(geometry,c,x,y,z)=>{const m={geometry,x,y,z,userData:{}};list.push(m);return m;}});
+ // 0 (owner, Dec 29 2026): furniture only. No painted courts, pitches, drills, rings, squares or boards on any roof, and no goals or nets.
+ assert.deepEqual([...new Set(R.ROOF_ROWS.map(r=>r[0]))].filter(k=>!['terrace','garden','plant','store','drying','lights'].includes(k)),[],'street roofs hold furniture only');
+ {const src=require('node:fs').readFileSync(path.join(base,'lib/town/roofLife.ts'),'utf8');for(const w of ['court(','goal(','futnet','rondo','squares(','ladder(','arrow(','roundel','MURAL','lookUp'])assert.ok(!src.includes(w),'no football ground on the roofs: '+w);}
  // 1
  const total=Object.values(cost).reduce((a,b)=>a+b,0);assert.ok(total<20000,'the whole island\'s roofs stay under 20,000 triangles ('+total+')');let near=0;
  for(const m of list){const p=m.geometry.getAttribute('position'),n=m.geometry.getAttribute('normal');assert.equal(m.userData.vertexTint.length,p.count*3,'one tint a corner');for(const a of [p.array,n.array,m.userData.vertexTint])for(let i=0;i<a.length;i++)assert.ok(Number.isFinite(a[i]),'finite');if(m.userData.lampNear)near+=p.count/3;assert.ok(m.userData.skipRoofObstacle,'solids are listed one by one, never by a whole roof\'s box');}
@@ -28,9 +31,5 @@ const assert=require('node:assert/strict'),path=require('node:path');const base=
  for(const [k,{b,floors}] of levels){const free=new Map();for(let x=b.x-b.w/2+.25;x<b.x+b.w/2;x+=.5)for(let z=b.z-b.d/2+.25;z<b.z+b.d/2;z+=.5){if(!rt.canLand(x,z,Infinity))continue;const y=rt.surface(x,z,Infinity);for(const f of floors)if(Math.abs(y-f)<.45)free.set(f,(free.get(f)??0)+1);
    assert.ok(!rails.some(q=>Math.abs(x-q.x)<q.w/2&&Math.abs(z-q.z)<q.d/2&&y>q.floor-.4&&y<q.top-.05),k+': no landing inside a solid');}
   for(const f of floors)assert.ok((free.get(f)??0)>=12,`${k}: at least 3 m2 to land on at ${f} (${(free.get(f)??0)/4} m2)`);}
- // 4
- const mural=list[list.length-1],P=mural.geometry.getAttribute('position');assert.equal(mural.z,181);for(let i=0;i<P.count;i++){const x=mural.x+P.getX(i),y=P.getY(i),z=P.getZ(i);assert.ok(z>=.02&&z<.12,'flat on the wall');assert.ok(x>=53&&x<=73&&y>=.4,'on the wall');
-  const step=x<57?10.23:10.23*(41-Math.min(40,Math.floor((x-57)/.4)+1))/41;assert.ok(y<=step+.001,`under the steps at ${x.toFixed(2)}, ${y.toFixed(2)}`);}
- assert.equal(R.MURAL_WORDS,'LOOK UP, THEN PASS');
  console.log(`roof life passed: ${total} triangles (${near} near only), ${list.length} pieces, ${rails.length} solids on ${levels.size} roofs, ${JSON.stringify(cost)}`);
 })().catch(e=>{console.error(e);process.exit(1);});

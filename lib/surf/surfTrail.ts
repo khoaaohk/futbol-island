@@ -10,6 +10,8 @@ import { WRAP } from './surfWave';
 import { SKY_GLSL, type SurfUniforms } from './surfLight';
 
 const POINTS = 72;
+/** Metres of the foam's picture for a metre of track. It was six for every second, whatever the speed: a fast board drew the lace out to three times its length, combed white threads by day (Dec 29 2026). A little drawn out it stays: along the wall you look at it flat. */
+const ALONG = .75;
 export interface SurfTrailInput {
   /** The board is on the water at (D, t) of the wave now. `strength` 0..1: how hard it cuts (a turn 1, straight on .5). Once a frame (the last call of a frame counts); places closer than .05 H are joined. */
   push(D: number, t: number, strength?: number): void;
@@ -36,7 +38,7 @@ void main(){float s=vK.x,age=vK.y,k=vK.z,wide=(.11+.62*sqrt(max(age,0.)))*(uBig.
 export class SurfTrail implements SurfTrailInput {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   /** z, water place along the way up (wrapped), born, strength (0 = the line is broken here) */
-  private ring = new Float64Array(POINTS * 4); private head = 0; private count = 0; private broken = true;
+  private ring = new Float64Array(POINTS * 4); /** Metres of track up to each place, over the water: the foam's picture runs along them. */ private way = new Float64Array(POINTS); private head = 0; private count = 0; private broken = true;
   private pos: T.BufferAttribute; private wake: T.BufferAttribute; private P = wavePoint(); private t = 0; private atD = 0; private atT = 0; private down = 0; private hard = 0; private pushed = false;
   constructor(private U: SurfUniforms, private spec: WaveSpec) {
     const g = new T.BufferGeometry(), idx: number[] = []; this.pos = new T.BufferAttribute(new Float32Array(POINTS * 6), 3); this.wake = new T.BufferAttribute(new Float32Array(POINTS * 8), 4);
@@ -67,6 +69,7 @@ export class SurfTrail implements SurfTrailInput {
     const before = ((this.head + POINTS - 2) % POINTS) * 4, step = this.count > 1 ? Math.hypot(R[last] - R[before], ((R[last + 1] - R[before + 1] + WRAP * 1.5) % WRAP) - WRAP / 2) : 9e9;
     let o = last; if (this.broken || this.count < 2 || !R[last + 3] || (step > .05 * this.spec.H && far > .01)) { o = this.head * 4; this.head = (this.head + 1) % POINTS; this.count = Math.min(POINTS, this.count + 1); }
     R[o] = z; R[o + 1] = ((y % WRAP) + WRAP) % WRAP; R[o + 2] = this.t; R[o + 3] = this.broken ? 0 : Math.max(.2, Math.min(1, strength)); this.broken = false;
+    const i = o / 4, p = (i + POINTS - 1) % POINTS; this.way[i] = this.count > 1 ? this.way[p] + Math.min(4, Math.hypot(z - R[p * 4], ((y - R[p * 4 + 1] + WRAP * 1.5) % WRAP) - WRAP / 2)) : 0;
   }
   /** Once a frame, after the clock and the water have moved. */
   update(time: number) {
@@ -85,7 +88,7 @@ export class SurfTrail implements SurfTrailInput {
       // Fade both ends of a break so no triangle can draw a stripe across a jump.
       const stroke = i && !R[(o + 4) % R.length + 3] ? 0 : R[o + 3];
       const k = stroke * (a < top + .05 * H || b > 3.4 ? 0 : 1) * Math.min(1, (this.count - 1 - i) / 3), q = n * 8;
-      wk[q] = -1; wk[q + 4] = 1; wk[q + 1] = wk[q + 5] = age; wk[q + 2] = wk[q + 6] = k; wk[q + 3] = wk[q + 7] = R[o + 2] * 6;
+      wk[q] = -1; wk[q + 4] = 1; wk[q + 1] = wk[q + 5] = age; wk[q + 2] = wk[q + 6] = k; wk[q + 3] = wk[q + 7] = this.way[o / 4] * ALONG;
       px = x; py = y; pz = zz; n++;
     }
     this.mesh.geometry.setDrawRange(0, Math.max(0, n - 1) * 6); this.mesh.visible = n > 1; this.pos.needsUpdate = this.wake.needsUpdate = true;

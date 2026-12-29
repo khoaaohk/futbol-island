@@ -9033,3 +9033,14 @@ Four local commits, not released and not ready to join: the island's data packs 
 - Draw calls on an upright phone at sunset, release (one visit) to this branch (three visits): museum 276 to 282-288, gardens 124 to 129-133, street 100 to 100-105, school from the air 202 to 207-213, town from the air 228 to 233-236. The wall painting, one visit each: 350 to 383. The island has 1,035 batches instead of 993. A casting piece placed with `cput` gets a batch of its own (`:cd`, shadow only near): 30 new ones. `comicFlush` pieces made 12 new non-casting ones. Almost all of these cells already had the casting batch the pieces could have joined.
 - The far stand-in holds the new plants with fewer triangles, because every palm of the island keeps the lump of every second frond and low things under 5 m are left out: 51,298 to 50,743 for the new-stadium world, 57,839 to 56,858 for the old one (cap 60,000). Its file is 3 KB bigger.
 - No phone has measured any of this.
+
+### Surf stance, tunnel light, track and falls, 29 December 2026
+
+- Tunnel light at sunset (`surfWave.ts`): one constant and one product with `uTube`. The three sines that bend the relief push far less along the strokes: the strokes lie aslant, and the broad ones lay folded over themselves on 3 % of the wall (faint round edges, as of a bubble). `tests/surf-mesh.cjs` works the fold out from the shader's own numbers. No texture read, draw call or triangle more or less.
+- Sunset amber in the tunnel of waves under 5 m (`surfWave.ts`): the lens in the tunnel weakens the middle strokes and widens the broad heights only on waves over 5 m (two `step`s on the wave's height, no new texture read). The lab page draws the big patterns at size 1 on small waves, the ride keeps them at 2 for the whole visit: measure small waves with that size, or in the real build.
+- Slow bands of light through the tunnel's roof by day (`surfWave.ts`): the water's thickness at the corners of the mesh changes by five sines, only with the lens inside (`uTube`) and only by day. The pixel shader is unchanged.
+- Track behind the board (`surfTrail.ts`): the foam's picture runs along real metres of water instead of six for every second. At speed it was drawn out to three times its length, combed white threads by day. One square root for each place of the track, the shader is unchanged.
+- Pose (`ridePose.ts`): every number of the body follows on a spring without overshoot instead of an exponential, a knee or an elbow remembers which way it bends, hands go round the trunk and stay beside the backpack. One pose costs about 3 instead of 1.6 microseconds in Node on this Mac.
+- The hand on the tunnel's wall (`rideHand.ts`) looks at 24 places instead of 26, up the wall instead of under the board: 9.8 against 9.5 microseconds.
+- `rideCamera.ts`: in a fall the lens starts softly, and from the side it stays ahead of the surfer instead of going through them.
+- No phone has measured any of it.
