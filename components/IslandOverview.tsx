@@ -237,7 +237,7 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
   {/* QA Nov 14 2026: the V / F / J / gashapon marks are drawn after the place and field names, so at phone size they sat on top of
       them (5v5 under a V, BEACH SOCCER under V / F, HOSTEL under a dot). The names are drawn once more here, above every mark
       (pointer-transparent and hidden from screen readers: the tappable, named originals stay where they were). Full map only.
-      Polish Nov 14 2026: this layer is drawn above the player dots. Owner Dec 19 2026: the "You" marker is drawn LAST, above every name
+      Dec 29 2026 (owner: if there are more players they show on both maps): the players' and friends' dots are drawn above this layer; since the names stand on paper it hid whoever was there. Owner Dec 19 2026: the "You" marker is drawn LAST, above every name
       (it was hidden behind the stadium's title on phones); it ignores taps so the place under it stays tappable. */}
   {!localMap&&<g className="map-labels-top" aria-hidden="true" pointerEvents="none">
     {/* Map restyle (Nov 28 2026): every name is drawn ONCE, here, from the layout (lib/town/mapLayout.ts): a place has one label, and none
@@ -254,7 +254,7 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
      </g>;})}
    </g>}
  </>,[localMap,L,comic,INK,fit,pinR]);
- // Friends on the map (Oct 23 2026): the party's dots sit above every mark and below "You" (drawn after them; only the name layer above goes over it).
+ // Friends on the map (Oct 23 2026): the party's dots sit above every mark and name (Dec 29 2026) and below "You", as on the sea's side.
  // Other players (Nov 13 2026, PlayerMapDots): soft unnamed dots from the relay's S.Map, under the friend dots; public world only.
  const you=!localMap&&markerPosition?<g aria-label="Your position" data-map-you="" pointerEvents="none" transform={`translate(${markerPosition.x} ${markerPosition.z}) scale(${pinR/9.5})`} dangerouslySetInnerHTML={{__html:YOU_MARK}}/>:null;
  if(position)return <div className="island-overview local-overview" role="img" aria-label="Nearby streets and fields around your current position" data-look={comic?'comic':undefined} style={{position:'relative',overflow:'hidden',background:comic?COMIC_MAP.sea:'transparent'}}>
@@ -268,7 +268,7 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
   <svg className="minimap-player" viewBox={view} aria-hidden="true"><g aria-label="Your position"><circle cx={0} cy={0} r="4.5" fill="#314f43"/><circle cx={0} cy={0} r="3" fill="#fff0cf" stroke="#fff0cf" strokeWidth="1"/></g></svg>
  </div>;
  if(!mounted)return null;
- const map=<svg className="island-overview" data-look={comic?'comic':undefined} viewBox={view} style={{background:comic?COMIC_MAP.sea:'#83b5ac'}} role={position?'img':'group'} aria-label="Island map with vending machines, fishing spots, Rosa’s Market, Arcade, Coaches Centre, football fields and Coral Cay, and what waits under water round them">{terrain}{friends!==undefined&&<PlayerMapDots live={friends} me={markerPosition}/>}{friends!==undefined&&<TrainMapDots live={friends}/>}{friends!==undefined&&<FriendMapDots mode="full" live={friends} onTip={onFriendTip}/>}{labelsTop}{you}</svg>;
+ const map=<svg className="island-overview" data-look={comic?'comic':undefined} viewBox={view} style={{background:comic?COMIC_MAP.sea:'#83b5ac'}} role={position?'img':'group'} aria-label="Island map with vending machines, fishing spots, Rosa’s Market, Arcade, Coaches Centre, football fields and Coral Cay, and what waits under water round them">{terrain}{friends!==undefined&&<TrainMapDots live={friends}/>}{labelsTop}{friends!==undefined&&<PlayerMapDots live={friends} me={markerPosition}/>}{friends!==undefined&&<FriendMapDots mode="full" live={friends} onTip={onFriendTip}/>}{you}</svg>;
  return <MapLive.Provider value={live}>{map}</MapLive.Provider>;
 }
 

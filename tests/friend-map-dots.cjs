@@ -55,7 +55,8 @@ assert.equal(M.mapLegend(true)[6].tip,'friend');assert.match(M.legendTipText('fr
  assert.match(dots,/if\(!live\|\|!multiplayerEnabled\(\)\)\{setDots\(NONE\);return;\}/,'nothing subscribes when not live / multiplayer off');
  assert.match(dots,/const kick=\(\)=>\{if\(timer===undefined\)timer=setTimeout\(flush,everyMs\);\}/,'one timer per burst');
  assert.match(dots,/useFriendDots\(live,full\?\.5:1,full\?300:500\)/,'full map ~3 Hz, minimap 2 Hz and 1 m');
- assert.match(o,/\{terrain\}\{friends!==undefined&&<PlayerMapDots live=\{friends\} me=\{markerPosition\}\/>\}(\{friends!==undefined&&<TrainMapDots live=\{friends\}\/>\})?\{friends!==undefined&&<FriendMapDots mode="full" live=\{friends\}[^>]*\/>\}\{labelsTop\}\{you\}/,'other players, then friends above the marks, You on top');
+ // Dec 29 2026: above the names too. Since Dec 27 the names stand on opaque paper, and whoever was under one (in front of the Arcade, at the stadium) was not on the map at all.
+ assert.match(o,/\{terrain\}(\{friends!==undefined&&<TrainMapDots live=\{friends\}\/>\})?\{labelsTop\}\{friends!==undefined&&<PlayerMapDots live=\{friends\} me=\{markerPosition\}\/>\}\{friends!==undefined&&<FriendMapDots mode="full" live=\{friends\}[^>]*\/>\}\{you\}/,'other players, then friends above the marks and the names, You on top');
  assert.match(o,/<FriendMapDots mode="mini" live=\{active\}\/>/,'minimap dots sleep while the minimap is collapsed');
  assert.match(map,/friends=\{live\}/,'full map dots only while open and visible');
  assert.match(dots,/useContext\(MapLive\);\s*if\(!dots\.length\)return null;/,'the first friend appearing must not change the number of hooks');}
