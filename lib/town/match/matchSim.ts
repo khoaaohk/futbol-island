@@ -2328,7 +2328,7 @@ export class MatchSim {
     const aimx = aimed ? 135 + clamp(h.aimX, -1, 1) * GHALF * aimAcross(pw) : shotAim(clamp(raw, 135 - GHALF * 2, 135 + GHALF * 2), keeperX, GHALF);
     // ~20% over the original (1.25 + 0.55·pw) so the human's strike rips too; a full charge is the power shot (shotPace).
     // The compact courts snap like their AI strikes (doShot: futsal ×1.3, beach ×1.2).
-    this.launch(fromId, aimx, gy, P.shotSpeed * shotPace(pw) * (this.goalVenue.id === 'futsal' ? 1.3 : this.beach ? 1.2 : 1) * this.humanBallPace, 0.5 + 0.6 * pw, null);
+    this.launch(fromId, aimx, gy, P.shotSpeed * shotPace(pw) * (this.goalVenue.id === 'futsal' ? 1.3 : this.beach ? 1.2 : this.easy && simFormat(this.goalVenue.id) === '11v11' ? EASY.shot.big : 1) * this.humanBallPace, 0.5 + 0.6 * pw, null);
     this.lastKick.shotHeight = aimed ? (h.aimH >= 0.75 ? SHOT_AIM.high : h.aimH <= 0.25 ? SHOT_AIM.low : SHOT_AIM.mid) : .22+.74*pw;
     this.powerShot = pw >= POWER_SHOT.full; h.shotSerial++; h.shotPw = pw; h.shotAimed = aimed; h.aimX = h.aimH = NaN;
     this.saveRoll = this.rng();

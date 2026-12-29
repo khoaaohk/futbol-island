@@ -30,8 +30,9 @@ export const EASY={
   chase:{run:.9,steer:.3,every:.35},
   /** The one mark: how far across (AIM_MARKS x), how high, the strike's power. A keeper within `mid` units of the middle leaves both
    *  corners open: the far post. The stick's sideways part past `on` picks its side, under `off` gives the choice back to the keeper rule.
-   *  Once pressed the mark stands still until the ball is struck (at most `hold` s). */
-  shot:{x:1,h:.5,power:.85,mid:3,on:.6,off:.35,hold:3},
+   *  Once pressed the mark stands still until the ball is struck (at most `hold` s). `big` = × the strike's pace on the 11v11 and in the
+   *  stadium: from 12 to 20 m their keeper had the time to walk over to the mark (1 goal in 8 shots; now 1 in 3). */
+  shot:{x:1,h:.5,power:.85,mid:3,on:.6,off:.35,hold:3,big:1.25},
   /** Meeting a pass: the stick wins when it is pushed (`mag`) away from the run (cos under `pull`) and is a fresh push (let go under
    *  `idle`, or turned past `turn` since the ball set off); it is led again when let go or pointing back at the run (cos over `back`). */
   led:{mag:.5,pull:-.2,back:.3,idle:.25,turn:.77},

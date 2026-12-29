@@ -33,21 +33,23 @@ export const HUMAN_DEFENCE: Record<SimFormat, HumanDefence> = {
 
 /** Easy live matches (easyMatch.ts, owner Dec 29 2026). A child now follows the ball, so his side has it far more: the side against him
  *  plays better until his side scores about once a minute. Through its DEFENDERS (they win the ball off him, step into the lane), never
- *  through the keeper or a shot that misses. Measured with the scripted children of dec29/games2/tools/sim2.cjs. */
+ *  through the keeper or a shot that misses: the mark in the goal keeps its word. Against a side three goals up they play harder still
+ *  (`tight`), which is what holds a good player. Measured with the scripted children of scripts/easy-match-sim.cjs (goals a minute for a
+ *  clumsy one before / after, 32 to 64 minutes each: 7v7 1.8 / 1.3, futsal 1.6 / 1.1, 9v9 1.5 / .9, sand 1.8 / 1.2; 11v11 .7, left alone). */
 export const EASY_DEFENCE: Record<SimFormat, HumanDefence> = {
-  "7v7": { ...HUMAN_DEFENCE["7v7"], keeper: 1 },
-  futsal: { ...HUMAN_DEFENCE.futsal, keeper: 1 },
-  "9v9": { ...HUMAN_DEFENCE["9v9"], keeper: 1 },
+  "7v7": { ...HUMAN_DEFENCE["7v7"], keeper: 1, intercept: 1.8, lane: 1.2, read: 2.4, start: 0.8, ramp: 60, tight: 1.7 },
+  futsal: { ...HUMAN_DEFENCE.futsal, keeper: 1, read: 2, tight: 1.8 },
+  "9v9": { ...HUMAN_DEFENCE["9v9"], keeper: 1, start: 0.8, ramp: 60, tight: 1.6 },
   "11v11": { ...HUMAN_DEFENCE["11v11"], keeper: 1 },
-  beach: { ...HUMAN_DEFENCE.beach, keeper: 1 },
+  beach: { ...HUMAN_DEFENCE.beach, keeper: 1, tight: 1.8 },
 };
 /** What only easy matches have. `tackle` = an AI defender right on a human carrier wins the ball this often per REAL second (before it he
  *  practically never did: once in 129 possessions on the 7v7), still never in the .8 s after he got it (HUMAN_GUARD.receive) and only after the
  *  readable set (TACKLE_FX.aiWind); `box` = × within EASY_BOX units of the goal he attacks; `chase` = × the pace of the opponents after him. */
 export const EASY_BOX = 130;
 export const EASY_GUARD: Record<SimFormat, { tackle: number; box: number; chase: number }> = {
-  "7v7": { tackle: 0.6, box: 1, chase: 1 }, futsal: { tackle: 0.6, box: 1, chase: 1 }, "9v9": { tackle: 0.6, box: 1, chase: 1 },
-  "11v11": { tackle: 0.6, box: 1, chase: 1 }, beach: { tackle: 0.6, box: 1, chase: 1 },
+  "7v7": { tackle: 2.4, box: 2.5, chase: 1.12 }, futsal: { tackle: 1.5, box: 2, chase: 1.05 }, "9v9": { tackle: 1.8, box: 2, chase: 1.08 },
+  "11v11": { tackle: 0.6, box: 1, chase: 1 }, beach: { tackle: 1.4, box: 2, chase: 1 },
 };
 
 /** 0..~1.35: how much of each knob's (value - 1) applies. `since` = real s since the first human joined, `lead` = the human
