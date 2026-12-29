@@ -15,6 +15,17 @@ import {PASS_GLSL,PASSING} from './life/passing';
 import {PIECE} from './seaRegions';
 
 /** The one shader of plants, rocks, wood and wrecks. `one` = a single model with a matrix (wrecks), not copies. */
+/** The net of light falls down the sun's own way: on what stands upright its lines were drawn out into long streaks. There only its mean is left (and two reads fewer are paid). */
+const FLANK=(s:string)=>s.replace('w=smoothstep(8.,36.,distance(p,uCam));','w=max(smoothstep(8.,36.,distance(p,uCam)),1.-smoothstep(.28,.58,nl));').replace('gNet=(vDim.w<.99&&nl>-.25?mix(lightNet(p),.62,vDim.w):.62)*vDim.x;','{float f=max(vDim.w,1.-smoothstep(.28,.58,nl));gNet=(f<.99?mix(lightNet(p),.62,f):.62)*vDim.x;}');
+/** The skin of old stone (`old`): bare rock with grain and fine cracks, and on it, in patches, the place's two crusts, one of small polyps and one of lumps twice as large. Laid on from the three sides, the side it faces most wins and the higher lump covers the lower one:
+ *  one side chosen by a threshold stretched them to twice their length and left a hard seam (critic, Dec 28 2026). Most of a stone faces one side clearly: one read there, two along its edges. m = the patch it lies in. */
+const SKIN=/* glsl */`vec3 a=abs(n);float most=max(a.x,max(a.y,a.z));vec3 w=max(a-.76*most,0.);w/=w.x+w.y+w.z;float kind=smoothstep(.47,.53,m),S=kind>.5?.62:1.15;
+  vec4 k=vec4(.5,.5,.5,0.);vec3 lean=vec3(0.);{float best=-9.;if(w.y>0.){k=texture2D(uCarpet,vP.xz*S);best=k.a*.7+w.y;lean=vec3(k.r-.5,0.,k.g-.5);}
+   if(w.x>0.){vec4 e=texture2D(uCarpet,vP.zy*S+3.7);float h=e.a*.7+w.x,t=smoothstep(-.10,.10,h-best);k=mix(k,e,t);lean=mix(lean,vec3(0.,e.g-.5,e.r-.5),t);best=max(best,h);}
+   if(w.z>0.){vec4 e=texture2D(uCarpet,vP.xy*S+7.1);float h=e.a*.7+w.z,t=smoothstep(-.10,.10,h-best);k=mix(k,e,t);lean=mix(lean,vec3(e.r-.5,e.g-.5,0.),t);}}
+  vec2 q=a.y>max(a.x,a.z)?vP.xz:a.x>a.z?vP.zy:vP.xy;vec4 t=texture2D(uTex,q*.31+.13);/* close by one sees that every lump is made of smaller ones */float fine=.5;if(L<7.)fine=mix(texture2D(uCarpet,q*2.7+.4).a,.5,smoothstep(3.,7.,L));
+  float cap=smoothstep(.08,.24,n.y*.46+(k.a-.4)*.42+(m-.5)*1.5+(t.g-.5)*.9);vec3 co=mix(cA,cB,kind)*(.42+.80*k.a)*(.86+.28*k.b)*(.78+.44*fine);
+  alb=mix(alb*(.72+.55*t.a)*(1.-.26*smoothstep(.34,.80,t.r))*(.88+.24*fine),co,cap);n=normalize(n+lean*(cap*.8*close));`;
 export function thingMaterial(U:WaterUniforms,rays:number,o:{one?:boolean;/** A single model of grown stone: it wears the reef's living crust. */crust?:boolean;/** Sea fans: a round lace with holes. Its own shader, so that everything else stays solid (cheap on a phone). */lace?:boolean}={}){
  const lies=!o.one,m=new T.ShaderMaterial({uniforms:o.one?{...U,uA:{value:new T.Color('#fff')},uB:{value:new T.Color('#fff')}}:{...U,uPass:PASSING},side:T.DoubleSide,vertexShader:/* glsl */`
 attribute vec3 color,aP;attribute vec4 aM;
@@ -48,21 +59,20 @@ ${o.one?LIGHT_CORNER:plantCorner(rays)}void main(){
  /* the last: metres over the sand it stands on (stones; the floor leans as the plant does; none on the reef or on a steep wall) */vS=vec4(${lies?'m.y,m.z':'aM.y,aM.z'},aP.z,${o.one?`aM.w>0.?(1.-aM.w)*${FOOT.toFixed(1)}:9.`:'vP.y-I.y-.12*I.w+dot(fall,vP.xz-I.xz)+9.*max(grown,smoothstep(.12,.26,length(off)))'});vT=vec3(${lies?'pat':'aP.xy'}${o.one||o.lace?'':'*vec2(I.w,I.w*abs(iR.w))'},slot);
  ${o.one?'':'/* old reef and stones: their two crusts are the ones of the ground round them (looks.ts); the corals on a heap lend it theirs */if(slot<.25&&aP.z>.28&&aP.z<.32){vC=cA*.62+vec3(.06,.08,.12);vec3 e=cB*.62+vec3(.06,.08,.12);vT.xy=e.rb;vS.z=.285+.03*e.g;}'}
  ${o.one?'corner(vP,0.);':'corner(vP,1.);'}/* what stands close to the lens frames the picture (the duck dive) */gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-fragmentShader:WATER_GLSL(rays,o.one?true:'beam')+/* glsl */`
+fragmentShader:FLANK(WATER_GLSL(rays,o.one?true:'beam'))+/* glsl */`
 uniform sampler2D uCarpet;varying vec3 vP,vN,vC,vT;varying vec4 vS;
 uniform float uBio;${SAND_GLSL}${SOFT_TOP_GLSL}void main(){
  vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float L=distance(vP,uCam),close=1.-smoothstep(7.,20.,L);
  ${o.lace?`float rib=1.;if(vT.z>.2){vec2 q=vT.xy;q.x+=(texture2D(uTex,q*.9).g-.5)*.10;float v=q.y,lanes=v<.5?14.:28.;float r=abs(fract(q.x*lanes)-.5)*2.,row=v*15.+step(.5,fract(q.x*lanes*.5))*.5,x=abs(fract(row)-.5)*2.;
   float hole=(1.-smoothstep(.50,.62,r))*(1.-smoothstep(.58,.72,x));rib=1.-hole;if(hole>.5&&v>.10&&v<.965&&L<15.)discard;rib=mix(rib,1.,smoothstep(15.,30.,L));}`:''}
- ${o.one?'float metal=0.;':''}vec3 alb=vC${o.lace?'*(.42+.58*rib)':''};float patch_=.5;vec2 turn_=vec2(0.);
+ ${o.one?'float metal=0.;':''}vec3 alb=vC${o.lace?'*(.42+.58*rib)':''};float patch_=.5;
  if(vS.z>1.){/* brain coral: ridges that wind and fork like a maze (a gyroid cut by the surface: even width, no seam, no pole), narrow grooves between them, broad worn patches of tone */vec4 q=texture2D(uTex,vT.xy*.06+.4);float near=1.-smoothstep(5.,13.,L);vec3 h=vP*mix(46.,60.,fract(vS.z*7.))+1.6*sin(vP.yzx*7.3),a=sin(h),b=cos(h);float g=dot(a,b.yzx),m=abs(g);alb*=mix(vec3(1.10,1.,.86),vec3(.84,.90,.98),smoothstep(.36,.62,q.g));alb*=mix(.80,mix(.42,1.10,smoothstep(.06,.55,m)),near);
   /* and the ridges are round: the light runs over them */if(near>.01){vec3 e=(b*b.yzx-a*a.zxy)*sign(g);n=normalize(n-(e-n*dot(e,n))*near*.40*(1.-smoothstep(.15,.9,m)));}}
  else if(vS.z<-.01){float q=vT.y*3.,f=fract(q),w=fwidth(q),e=min(f,1.-f);alb*=1.+vS.z*.55*(1.-smoothstep(.02,.09+w,e))*close+vS.z*.16*(fract(sin(floor(q)*12.99)*437.)-.5);}
  else if(vS.z>.01&&(vS.z<.28||vS.z>.32)){${o.one?`if(vS.z>.9)metal=1.;else{float net=texture2D(uTex,vT.xy*.21).r;alb*=1.-vS.z*.42*smoothstep(.10,.5,net)*(.35+.65*close);}`:`vec4 k=texture2D(uCarpet,(vP.xz+vP.y*vec2(.6,.8))*.93);float e=min(1.,vS.z*2.4);alb*=mix(1.,(.50+.80*k.a)*(.90+.20*k.b),e*(.45+.55*close));n=normalize(n+vec3(k.r-.5,(k.a-.5)*.4,k.g-.5)*(e*.85*close));`}}
 ${o.one&&!o.crust?`{float moss=smoothstep(.50,.66,texture2D(uTex,vP.xz*.045+vP.y*.06).g+.10*n.y);alb=mix(alb,mix(alb,${glColor('#5fa596')},.75),moss*.55);}`:` bool old=vT.z<.2&&vS.z>.28&&vS.z<.32;vec3 cA=vC,cB=vec3(vT.x,(vS.z-.285)*33.333,vT.y);if(old)alb=mix(vec3(.21,.215,.36),cA,.30);/* the stone under the crust */${o.crust?` // grown stone: broad patches of tone, layers that run round it, small hollows; not one flat colour
- if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec4 g=texture2D(uTex,vP.xz*.045+vP.y*vec2(.033,-.027));patch_=g.g;turn_=(g.b-.5)*vec2(.9,.7);float lay=.5+.5*sin(vP.y*1.9+g.g*7.+g.b*3.);alb*=.70+.62*g.g+.20*lay;alb=mix(alb,alb*vec3(1.20,1.,.90),lay);}`:''} // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
- if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec3 a=abs(n);vec2 u=a.y+turn_.x>.62?vP.xz:a.x>a.z+turn_.y?vP.zy+3.7:vP.xy+7.1;vec4 k=texture2D(uCarpet,u*.52);float m=${o.crust?'patch_':'texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g'},cap=smoothstep(.10,.38,n.y*.50+k.a*.30+(m-.5)*1.5);
-  /* the place's own two, not every colour everywhere */vec3 co=mix(cA,cB,smoothstep(.46,.56,m+(k.b-.5)*.12));co*=.40+.80*k.a;alb=mix(alb*${o.crust?'(.79+.55*k.a)':'(.62+.85*k.a)'},co,cap);n=normalize(n+vec3(k.r-.5,(k.g-.5)*.5,k.g-.5)*${o.crust?'(.35+.65*cap)':'cap'}*.8*close);
+ if(vT.z<.2&&vS.z>.28&&vS.z<.32){vec4 g=texture2D(uTex,vP.xz*.045+vP.y*vec2(.033,-.027));patch_=g.g;float lay=.5+.5*sin(vP.y*1.9+g.g*7.+g.b*3.);alb*=.70+.62*g.g+.20*lay;alb=mix(alb,alb*vec3(1.20,1.,.90),lay);}`:''} // old reef: a living crust in two or three soft colours, thick on top, open rock below, so it belongs to the garden round it
+ if(old){float m=${o.crust?'patch_':'texture2D(uTex,vP.xz*.052+vP.y*.06+.2).g'};${SKIN}
   // sand has drifted against its foot: a torn soft edge instead of a line
   if(vS.w<.75){float f=(1.-smoothstep(.0,.42,vS.w+(k.a-.42)*.16+(m-.5)*.60))*smoothstep(-.35,.05,n.y);if(f>.01){alb=mix(alb,mix(vec3(.64,.57,.51),vec3(.63,.59,.54),smoothstep(3.,11.,-vP.y))*(.90+.20*k.b)*sandTone(-vP.y,smoothstep(.36,1.02,${o.one?'vFade.w':'vSun.g/(uKey.g*exp(vP.y*.027)*(.35+.65*vS.y))'})),f);n=normalize(n+vec3(0.,.7*f,0.));}}}${o.crust?`
  else if(vS.w<.55){vec4 k=texture2D(uTex,(vP.xz+vP.y*.7)*.21);float f=(1.-smoothstep(.0,.20,vS.w+(k.a-.5)*.12+(k.g-.5)*.6))*smoothstep(-.35,.05,n.y);alb=mix(alb,mix(vec3(.64,.57,.51),vec3(.63,.59,.54),smoothstep(3.,11.,-vP.y))*(.90+.20*k.a)*sandTone(-vP.y,smoothstep(.36,1.02,vFade.w)),f);n=normalize(n+vec3(0.,.7*f,0.));}`:''}`}

@@ -47,7 +47,7 @@ export function caveHill(x:number,z:number){if(Math.abs(x-233)>65||Math.abs(z-34
 /** The cut in the slope that leads from the deep bay to the main mouth, so you see it from far: 0..1. */
 export function caveCut(x:number,z:number){const ax=264,az=317.6,bx=290,bz=296,q=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2))),d=Math.hypot(x-ax-(bx-ax)*q,z-az-(bz-az)*q),v=Math.max(0,Math.min(1,(9.5-d)/4.5));return v*v*(3-2*v);}
 /** What stands in the big sea besides plants: built as you come near, taken away behind you (landmarks.ts). */
-export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor'|'drill'|/* the habitats' own (habitatMarks.ts) */'roots'|'boulders'|'vent'|'float'|'stars'|'pen'|'line'|'bommie';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number;/** Metres round its middle where the ground is levelled for it (0 = it stands on the ground as it is), and where no plant and no reef comes near. Not given = by its kind. */pad?:number;keep?:number};
+export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor'|'drill'|/* the habitats' own (habitatMarks.ts) */'roots'|'boulders'|'vent'|'float'|'stars'|'pen'|'line'|'bommie'|/* training dummies one behind the other down a slope (ROWS) */'row';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number;/** Metres round its middle where the ground is levelled for it (0 = it stands on the ground as it is), and where no plant and no reef comes near. Not given = by its kind. */pad?:number;keep?:number};
 export const MARKS:readonly Mark[]=[
  ...[0,1,2,3,4].map(n=>({id:'ground-'+n,kind:'ground' as const,x:446,z:372,yaw:.42,s:1,r:40,n})),
  {id:'cave-main',kind:'cave',x:233,z:348,yaw:0,s:1,r:44,n:0},{id:'cave-side',kind:'cave',x:246,z:368,yaw:0,s:1,r:26,n:1},
@@ -68,7 +68,14 @@ export const MARKS:readonly Mark[]=[
  {id:'ribs-4',kind:'ribs',x:330,z:-425,yaw:1.4,s:1,r:14,n:4},{id:'ribs-5',kind:'ribs',x:60,z:600,yaw:.6,s:1,r:14,n:5},{id:'ribs-6',kind:'ribs',x:-380,z:-330,yaw:2.5,s:1,r:14,n:6},
  {id:'anchor-4',kind:'anchor',x:-420,z:-250,yaw:1.7,s:1,r:7},{id:'anchor-5',kind:'anchor',x:-150,z:590,yaw:.4,s:1,r:7},
  ...HABITAT_MARKS,
+ // down the first slopes, where every dive begins (ROWS). Last in the list, no pad and no clearing: the ground and all that grows is as it was
+ {id:'row-1',kind:'row',x:350,z:281,yaw:0,s:1,r:20,pad:0,keep:0},{id:'row-2',kind:'row',x:268,z:189,yaw:0,s:1,r:14,pad:0,keep:0},
 ];
+/** The first slopes were 20 m of bare sand (critic, Dec 28 2026). Now a slalom of training dummies leads down over them to the next garden, with a lamp where it ends, and says once what it is good for. Island metres; `face`: they look up the slope, to whoever comes. */
+export const ROWS:Readonly<Record<string,{at:readonly (readonly [number,number])[];face:number;lamp:readonly [number,number];title:string;line:string}>>={
+ 'row-1':{at:[[353.6,264.6],[351.3,269.6],[352.6,274.4],[349.4,279.2],[350.8,284.4],[347.6,289.2],[349,294.4]],face:3.0,lamp:[345.4,293.8],title:'Slalom',line:'Small touches, head up. Slow into the turn, quick out of it.'},
+ 'row-2':{at:[[258.4,186.6],[263.2,189.4],[267.8,187.2],[272.4,190.2],[276.6,188.2]],face:-1.65,lamp:[279.4,190.6],title:'Warm up first',line:'Start slowly, then faster. Your legs like it before a match as much as before a dive.'},
+};
 /** Hidden places, on no map: a window in a fin of rock across a canyon, a roof of stone under a wall, a crown of leaning stones the light falls into. In each a lost football. */
 export type Nook={id:string;kind:'window'|'shelf'|'crown';x:number;z:number;/** window: along the canyon; shelf: out from the wall. */yaw:number;s:number;up:number;title:string;line:string};
 export const NOOKS:readonly Nook[]=[
