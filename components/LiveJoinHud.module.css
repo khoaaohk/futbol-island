@@ -8,6 +8,7 @@
 .pick{text-align:left}
 .pick>header h2{font-size:clamp(22px,6vw,30px);white-space:nowrap}
 .seg{--i:0;position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));padding:4px;border:3px solid #fff5dc;border-radius:999px;background:#dfd0ad;box-shadow:0 3px 0 #ad9870;isolation:isolate}
+.seg[hidden],.position[hidden]{display:none}.position{width:100%}
 .seg::before{content:'';position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px) / var(--n));border-radius:999px;background:#fff5dc;box-shadow:0 2px 4px #65583d26;transform:translateX(calc(var(--i) * 100%));transition:transform .24s cubic-bezier(.22,.7,.3,1);z-index:-1}
 .seg[data-index="1"]{--i:1}
 .seg button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:0 8px;border:0;border-radius:999px;background:transparent;color:#555747;font:700 16px/1.1 var(--btn-font,Arial),Arial,sans-serif;white-space:nowrap;touch-action:manipulation}
@@ -181,3 +182,19 @@
 @media(hover:hover) and (pointer:fine){
  .leave.leave:not(:disabled):not([aria-disabled=true]):hover,.replaySkip.replaySkip:not(:disabled):not([aria-disabled=true]):hover,.phrase.phrase:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
+
+/* ---- Easy matches (Dec 29 2026, lib/town/match/easyMatch.ts; data-easy is written by lib/town/liveJoinRuntime.ts) ----
+   One line for all that is said, just above the buttons: at the top of an upright phone stands the goal. On a wide screen it sits at the
+   bottom, between the stick and the buttons. Bigger words on the buttons, and each one's key where there is a keyboard. */
+.line{position:absolute;z-index:12;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));translate:-50% 0;box-sizing:border-box;width:max-content;max-width:min(440px,46vw);margin:0;padding:9px 16px;border-radius:14px;background:#294f43;color:#fff3d1;font-size:16px;font-weight:800;line-height:1.25;text-align:center;text-wrap:balance;pointer-events:none;animation:joinIn .2s ease-out both}
+.line[hidden]{display:none}
+@media(max-aspect-ratio:4/5){.line{bottom:calc(var(--control-bottom,28px) + 171px);max-width:calc(100vw - 20px)}}
+.key{display:none}
+.actions[data-easy] .a{font-size:19px}.actions[data-easy] .b{font-size:16px;letter-spacing:-.02em}.actions[data-easy] .t{font-size:14px}
+.actions[data-easy][data-focus]>button:not([data-hot]){opacity:.8}
+@media(hover:hover) and (pointer:fine){.actions[data-easy]>button{align-content:center;row-gap:2px}.actions[data-easy] .key{display:block;font:800 12px/1 var(--btn-font,Arial),Arial,sans-serif;letter-spacing:0;opacity:.8}}
+/* The replay's word and Skip go where the thumbs were (the buttons are faded out then). */
+.replay[data-easy]{top:auto;bottom:calc(var(--control-bottom,28px) + 34px)}
+.replay[data-easy] .replayTag{font-size:16px;letter-spacing:0;text-transform:none}
+.replay[data-easy] .replaySkip{font-size:16px}
+@media(prefers-reduced-motion:reduce){.line{animation:none}}

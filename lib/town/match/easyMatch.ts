@@ -55,13 +55,15 @@ export type EasyModeView=ModeView&{incoming:boolean};
 export function easyModes(v:EasyModeView,inRange:boolean,out:JoinModes):JoinModes{
   out.a=out.b=out.c='';
   if(v.restart&&!v.onBall)return out;
-  if(v.keeper){if(v.possession==='mine'){out.a=v.hands?'throw':'pass';out.b='kick';}else out.a=v.possession==='team'?'call':'save';return out;}
+  if(v.keeper){if(v.possession==='mine')out.a=v.hands?'throw':'pass';else out.a=v.possession==='team'?'call':'save';return out;}
   if(v.possession==='mine'){out.a='pass';out.b=inRange?'shoot':'';out.c='trick';}
   else if(v.incoming){out.a='pass';out.b=inRange?'shoot':'';}
   else if(v.possession==='team'){out.a='call';out.b='switch';}
   else{out.a='tackle';out.b='switch';}
   return out;
 }
+/** What the match says when I leave it: what my side of it was worth, or what to try next time. One line, 40 characters at most. */
+export const leaveLine=(passes:number,saves:number)=>saves>passes?`Good game! You made ${saves} save${saves>1?'s':''}.`:passes?`Good game! ${passes} pass${passes>1?'es':''} found a teammate.`:'Good game! Next time, look up and pass.';
 /** What a press on a button means: the word it shows, or '' while the word is too new (EASY.wordMs). A button that said nothing had
  *  no old word to mean. Times in seconds. */
 export function createEasyButtons(){

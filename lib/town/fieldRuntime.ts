@@ -23,7 +23,7 @@ import {classicShirtNumber} from '../graphics/shirtNumbers';
 import {fieldTokenDress,liveMatchKits,type BeanDress} from './beanLooks';
 import {joinableFormat,chooseJoinTeam,pickSlot,handBack,touchlineSpot,benchMargin,clearOfFlags,stepBench,cheerAge,CHEER_SECONDS,LIVE_JOIN_FORMATS,type BenchWalker,type SlotCandidate,type JoinPick} from './liveJoin';
 import {TRICK,PRESS,HUMAN_FEEL,POWER_SHOT,type HumanFrame,type TrickKind} from './match/humanInputs';
-import {inShotZone} from './liveControls';
+import {inShotZone,shotRangeU} from './liveControls';
 import {createBodyFx,createMoveView,fillMoveView,type HumanMoveView} from './liveBodyFx';// keeper feel + body moves (Nov 5 2026)
 import {createSnapBuffer,createInAccum,accumulateIn,encodeSnap,type SnapBuffer} from './match/matchNet';
 import {applyBodyEmote} from '../graphics/bodyEmotePose';
@@ -598,7 +598,8 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
   if(pass){const t=sim.players[pass];out.passX=liveWorldX(v,t.x,t.y);out.passZ=liveWorldZ(v,t.x,t.y);}else out.passX=out.passZ=NaN;
   if(fwd){const t=sim.players[fwd];out.forwardX=liveWorldX(v,t.x,t.y);out.forwardZ=liveWorldZ(v,t.x,t.y);}else out.forwardX=out.forwardZ=NaN;
   const gy=hs.team==='gold'?8:392;out.goalX=liveWorldX(v,135,gy);out.goalZ=liveWorldZ(v,135,gy);
-  out.inShotRange=inShotZone(v,p.x,p.y,gy,matchEasy());// per format (liveControls.SHOT_RANGE_U)
+  out.inShotRange=Math.abs(p.y-gy)<shotRangeU(v.id);// per format (liveControls.SHOT_RANGE_U)
+  if(out.inShotRange&&matchEasy())out.inShotRange=inShotZone(v,p.x,p.y,gy,true);// easy: not from far beside the goal (SHOT_SIDE_M)
   out.restart=e.puppet?e.puppet.restart:sim.isRestart;out.keeper=p.isGK;out.hands=out.onBall&&p.isGK&&(e.puppet?e.puppet.hands:sim.keeperHands);
   out.callOpen=sim.lastCall&&sim.lastCall.id===hs.slot&&sim.stats.time-sim.lastCall.time<1.5?sim.lastCall.open:null;
   const h=sim.humans.get(hs.slot);out.trickCd=h?h.trickCd/TRICK.cooldown:0;out.trickOn=!!h&&h.trick>0;out.pressCd=h?h.pressCd/PRESS.cooldown:0;out.pressOn=!!h&&h.pressT>0;out.trickSerial=h?h.trickSerial:0;out.trickKind=h?h.trickKind:'stepover';out.shotSerial=h?h.shotSerial:0;out.shotPw=h?h.shotPw:0;out.shotAimed=!!h&&h.shotAimed;out.slipSerial=h?h.slipSerial:0;

@@ -41,6 +41,13 @@ function dashGeometry(){
   for(let i=0;i<DASH.most;i++)for(const r of [RIM*.7,0]){const a=i*(DASH.len+DASH.gap)-r,b=a+DASH.len+r*2,w=DASH.half+r;pos.push(-w,0,a,-w,0,b,w,0,b, -w,0,a,w,0,b,w,0,a);for(let k=0;k<6;k++)r?col.push(ink.r,ink.g,ink.b):col.push(1,1,1);}
   const g=shapeGeometry(pos);g.setAttribute('color',new T.Float32BufferAttribute(col,3));return g;
 }
+/** Easy matches: the arrow over my own head, a flat white triangle that faces the lens, tip down, dark rim like the rings (the older cone in the
+ *  team's colour was pale on sand). At least ARROW_PX wide on the screen; when I become another player it flies over to him (`fly` s). */
+const ARROW={half:.44,high:.64,rim:.1,px:22,most:3.4,over:2.45,fly:.3,arc:1.3} as const;
+function arrowGeometry(){
+  const {half:w,high:h,rim}=ARROW,side=Math.hypot(w,h),r=w*2*h/(2*w+2*side),cy=h-r,tri=(k:number)=>[-w*k,cy+(h-cy)*k,0, 0,cy-cy*k,0, w*k,cy+(h-cy)*k,0];// grown about its inner circle: the same rim on all three sides
+  return rimmed(tri((r+rim)/r),tri(1));
+}
 function ringGeometry(inner:number,outer:number,segments:number){const g=new T.RingGeometry(inner,outer,segments);g.rotateX(-Math.PI/2);return g;}
 /** The mark's drawing on the screen, at least (CSS px; its ring is three quarters of it), and at most (m): from far away it was 24 px of thin line. */
 const MARK_PX=54,MARK_MAX=3.2;
@@ -74,13 +81,15 @@ export function createJoinMarkers(scene:T.Scene,easy=false){
   const plate=easy&&fx?new T.Mesh(fxQuad('disc',.42),fxMaterial({color:'#fff6dc',depthTest:false,name:'comic-fx-join-mark'})):null;let viewH=844;
   if(plate){plate.name='join-aim-plate';plate.visible=false;plate.renderOrder=5;plate.frustumCulled=false;scene.add(plate);}
   if(easy){material.color.set('#ffffff');material.opacity=1;passMat.color.set('#ffffff');material.vertexColors=passMat.vertexColors=true;material.toneMapped=false;haloMat.dispose();aimMat.depthTest=false;/* over players and net: always seen */aims.count=1;aims.renderOrder=6;aims.setColorAt(0,AIM_EASY);}
+  const mine=easy?new T.Mesh(arrowGeometry(),new T.MeshBasicMaterial({color:'#ffffff',vertexColors:true,transparent:true,depthTest:false/* teammates never hide it */,depthWrite:false,side:T.DoubleSide,toneMapped:false})):null,flyV=new T.Vector3();let flyAt=-9,flyDue=false;
+  if(mine){mine.name='join-my-arrow';mine.visible=false;mine.renderOrder=11;mine.frustumCulled=false;scene.add(mine);}
   // Teammates calling for the ball (Nov 5 2026, MatchSim.teamCallers): a soft ring pinging out round the caller's head (his arm is
   // up: choreo's `called` pose), up to two at once. One shared ring geometry, a material each (its own opacity); +1 draw call per
   // caller, only while one calls to the joined human. Transform / opacity only; reduced motion: a still ring.
   const pingGeo=fx?flat(fxQuad('ring',1.3)):ringGeometry(.8,1,32),pings=[0,1].map(i=>{const m=new T.Mesh(pingGeo,fx?fxMaterial({color:'#fff4cf',opacity:0,dash:.45,dashN:8,cut:.18,name:'comic-fx-join-ping'}):new T.MeshBasicMaterial({color:'#fff4cf',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false,blending:T.AdditiveBlending}));m.name='join-call-ping-'+i;m.visible=false;m.renderOrder=4;m.frustumCulled=false;scene.add(m);return m;});
   return {
     setColour(hex:string){if(easy){for(const m of pings)(m.material as T.MeshBasicMaterial).color.set(hex).lerp(AIM_ON,.45);return;}material.color.set(hex);passMat.color.set(hex).lerp(AIM_ON,.25);haloMat.color.set(hex);for(const m of pings)(m.material as T.MeshBasicMaterial).color.set(hex).lerp(AIM_ON,.45);},
-    hide(){compass.visible=pass.visible=halo.visible=arrow.visible=forward.visible=aims.visible=false;pings[0].visible=pings[1].visible=false;},
+    hide(){if(mine)mine.visible=false;compass.visible=pass.visible=halo.visible=arrow.visible=forward.visible=aims.visible=false;pings[0].visible=pings[1].visible=false;},
     /** Caller `i` (0 / 1) calling for the ball at world (x, y ground, z) with weight `w` 0..1 (NaN x or w 0 hides it): a ring at head
      *  height that pings out and fades, ~1.25 a second. */
     callPing(i:number,x:number,y:number,z:number,w:number,time:number,reduced:boolean){const m=pings[i];if(!m)return;m.visible=Number.isFinite(x)&&w>0;if(!m.visible)return;
@@ -88,7 +97,15 @@ export function createJoinMarkers(scene:T.Scene,easy=false){
     /** Your feet: ring + chevron toward the goal (world yaw of the attack direction). */
     you(x:number,y:number,z:number,attackYaw:number,time=0,reduced=false){if(jumped){jumped=false;jumpAt=time;}/* I am another player now: the ring closes in on him */const j=easy&&!reduced?Math.max(0,1-(time-jumpAt)/.28):0;compass.scale.setScalar(1+1.4*j*j);compass.visible=true;compass.position.set(x,y+.135,z);compass.rotation.y=attackYaw;},
     /** Easy: I became another player (the next `you` closes the ring in on him). */
-    jump(){jumped=true;},
+    jump(){jumped=flyDue=true;},
+    /** Easy: the arrow over my head (x, z; y = the ground under me). */
+    arrowOver(x:number,y:number,z:number,camera:T.Camera,time:number,reduced:boolean){
+      if(!mine)return;if(!mine.visible&&typeof innerHeight==='number')viewH=innerHeight||viewH;if(flyDue){flyDue=false;if(mine.visible&&!reduced){flyAt=time;flyV.copy(mine.position);}}
+      const px=ARROW.px*2*Math.hypot(camera.position.x-x,camera.position.y-y,camera.position.z-z)/(viewH*(camera.projectionMatrix.elements[5]||1)*ARROW.half*2),k=Math.max(1,Math.min(ARROW.most,px||1)),f=Math.min(1,Math.max(0,(time-flyAt)/ARROW.fly)),e=1-(1-f)**3;
+      mine.visible=true;mine.scale.setScalar(k);mine.quaternion.copy(camera.quaternion);mine.position.set(x,y+ARROW.over+(reduced?0:Math.sin(time*6)*.06*k),z);
+      if(f<1&&!reduced){mine.position.lerpVectors(flyV,mine.position,e);mine.position.y+=Math.sin(f*Math.PI)*ARROW.arc;}
+    },
+    hideArrow(){if(mine)mine.visible=false;},
     /** Hide only the compass (a goal replay with no shooter to ring). */
     hideYou(){compass.visible=false;},
     /** The assist's Pass target (NaN hides it); (fromX, fromZ) the passer: the receiver arrow points from him along the pass. */
@@ -111,6 +128,6 @@ export function createJoinMarkers(scene:T.Scene,easy=false){
     },
     /** The Forward-pass runner (NaN hides it); chevron along his run toward the goal. */
     forwardTarget(x:number,y:number,z:number,yaw:number){forward.visible=Number.isFinite(x);if(!forward.visible)return;forward.position.set(x,y+.14,z);forward.rotation.y=yaw;},
-    dispose(){[compass,pass,halo,arrow,forward,aims,...pings].forEach(m=>m.removeFromParent());if(plate){plate.removeFromParent();plate.geometry.dispose();(plate.material as T.Material).dispose();}pingGeo.dispose();pings.forEach(m=>(m.material as T.Material).dispose());compassGeo.dispose();material.dispose();passGeo.dispose();haloGeo.dispose();arrowGeo.dispose();passMat.dispose();haloMat.dispose();aimGeo.dispose();aimMat.dispose();aimTex.dispose();aims.dispose();},
+    dispose(){if(mine){mine.removeFromParent();mine.geometry.dispose();(mine.material as T.Material).dispose();}[compass,pass,halo,arrow,forward,aims,...pings].forEach(m=>m.removeFromParent());if(plate){plate.removeFromParent();plate.geometry.dispose();(plate.material as T.Material).dispose();}pingGeo.dispose();pings.forEach(m=>(m.material as T.Material).dispose());compassGeo.dispose();material.dispose();passGeo.dispose();haloGeo.dispose();arrowGeo.dispose();passMat.dispose();haloMat.dispose();aimGeo.dispose();aimMat.dispose();aimTex.dispose();aims.dispose();},
   };
 }

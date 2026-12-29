@@ -75,7 +75,11 @@ export function LiveJoinActions({onPress,onSlot}:{onPress:Press;onSlot:(slot:str
               <span className={styles.swatch} aria-hidden="true"/><span data-join-side-name={t}>{t==='gold'?'Yellow':'Blue'}</span><small className={styles.humans} data-join-humans={t} hidden/>
             </button>)}
           </div>
-          <SlotField onSlot={onSlot}/>
+          {/* Easy matches (lib/town/match/easyMatch.ts): Player or Goalkeeper, the same toggle as the sides; the runtime shows this one or the list of positions (the older game). */}
+          <div data-join-jobs data-index="0" className={styles.seg} style={{'--n':2} as React.CSSProperties} role="radiogroup" aria-label="Player or goalkeeper" hidden>
+            {(['player','keeper'] as const).map(j=><button key={j} type="button" role="radio" aria-checked="false" data-join-job={j} onClick={()=>onPress(j==='player'?'job-player':'job-keeper',true)}>{j==='player'?'Player':'Goalkeeper'}</button>)}
+          </div>
+          <div data-join-position className={styles.position}><SlotField onSlot={onSlot}/></div>
           <p data-join-pick-keeper className={styles.pickKeeper} hidden>Goalkeeper: you wear the gloves. Dive at shots, catch it and throw it out to a teammate.</p>
           <footer className={styles.foot}>
             <BackButton immediate aria-label="Back" title="Back · Esc" data-join-back onBack={()=>onPress('back',true)}/>
@@ -88,6 +92,8 @@ export function LiveJoinActions({onPress,onSlot}:{onPress:Press;onSlot:(slot:str
     {/* Slow motion (trick / shot, lib/town/slowMo.ts): a soft edge vignette; the runtime writes its opacity in 20 steps (no layout). */}
     <i data-join-vignette className={styles.vignette} aria-hidden="true"/>
     <p data-join-pop className={styles.pop} aria-live="polite"/>
+    {/* Easy matches: the ONE line for all that is said in a match (whose side I am on, a tip, "Slipped away!"), just above the buttons, off the goal and never on the ball. */}
+    <p data-join-line className={styles.line} role="status" hidden/>
     {/* Goalkeeper feel (Nov 5 2026): "You're the keeper" for ~2 s on joining in goal and at each kick-off after a goal. */}
     <div data-join-keeper className={styles.keeper} role="status" aria-live="polite">
       <Glove/>
@@ -108,11 +114,11 @@ export function LiveJoinActions({onPress,onSlot}:{onPress:Press;onSlot:(slot:str
     <p data-join-assist className={styles.assist} role="status"/>
     <div data-join-actions className={styles.actions} hidden>
       <button type="button" data-join-s className={styles.s} onPointerDown={down(onPress,'s')} onPointerUp={up(onPress,'s')} onPointerCancel={up(onPress,'s')} onLostPointerCapture={up(onPress,'s')}>Sprint</button>
-      <button type="button" data-join-b className={styles.b} onPointerDown={shootDown(onPress)} onPointerMove={shootMove} onPointerUp={shootUp(onPress)} onPointerCancel={shootUp(onPress)} onLostPointerCapture={shootUp(onPress)}><i className={styles.charge} aria-hidden="true"/><span data-join-b-label>Shoot</span></button>
+      <button type="button" data-join-b className={styles.b} onPointerDown={shootDown(onPress)} onPointerMove={shootMove} onPointerUp={shootUp(onPress)} onPointerCancel={shootUp(onPress)} onLostPointerCapture={shootUp(onPress)}><i className={styles.charge} aria-hidden="true"/><span data-join-b-label>Shoot</span><kbd className={styles.key} aria-hidden="true">J</kbd></button>
       {/* Easier controls (owner Nov 5 2026, lib/town/liveControls.ts): only what makes sense now. With the ball: Pass (big, corner),
           Shoot in range (Forward, the through ball, out of range), a small Trick. Defending: ONE big Tackle / Press (by distance) and a
           small Stay. Sprint only with "Push stick to sprint" off. The small Trick slot; its ring shows the cooldown. */}
-      <button type="button" data-join-t data-mode="trick" className={styles.t} onPointerDown={down(onPress,'t')} hidden><i className={styles.cool} aria-hidden="true"/><span data-join-t-label>Trick</span></button>
+      <button type="button" data-join-t data-mode="trick" className={styles.t} onPointerDown={down(onPress,'t')} hidden><i className={styles.cool} aria-hidden="true"/><span data-join-t-label>Trick</span><kbd className={styles.key} aria-hidden="true">L</kbd></button>
       {/* Quick phrases (Nov 7 2026, lib/town/livePhraseHud.ts): a small speech button over the cluster (it follows the flipped
           layout like every button here) opens a compact tray of eight fixed calls; no free text. Hidden with Quick phrases Off. */}
       <div data-join-phrases className={styles.phrases}>
@@ -125,7 +131,7 @@ export function LiveJoinActions({onPress,onSlot}:{onPress:Press;onSlot:(slot:str
       </div>
       {/* A tackle winding up on me (feature-detected from the sim): a short cue over the cluster. */}
       <p data-join-telegraph className={styles.telegraph} aria-live="polite">Tackle coming!</p>
-      <button type="button" data-join-a className={styles.a} onPointerDown={down(onPress,'a')} onPointerUp={up(onPress,'a')} onPointerCancel={up(onPress,'a')} onLostPointerCapture={up(onPress,'a')}><i className={styles.charge} aria-hidden="true"/><span data-join-a-label>Pass</span></button>
+      <button type="button" data-join-a className={styles.a} onPointerDown={down(onPress,'a')} onPointerUp={up(onPress,'a')} onPointerCancel={up(onPress,'a')} onLostPointerCapture={up(onPress,'a')}><i className={styles.charge} aria-hidden="true"/><span data-join-a-label>Pass</span><kbd className={styles.key} aria-hidden="true">Space</kbd></button>
     </div>
   </>;
 }

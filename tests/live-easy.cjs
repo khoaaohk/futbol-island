@@ -5,7 +5,7 @@
 // pick one of five). Here: the pure rules (easyMatch.ts), the hands the page uses (easyPlay.ts), the engine and the markers.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),ts=require('typescript');
 const cache=new Map();function load(file,loc){file=path.resolve(file);if(!loc&&cache.has(file))return cache.get(file);const m={exports:{}};if(!loc)cache.set(file,m.exports);
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,Math,Number,Set,Map,Infinity,NaN,console,Float64Array,Int32Array,URLSearchParams,location:loc,performance,
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,Math,Number,Set,Map,Infinity,NaN,console,Float64Array,Int32Array,URLSearchParams,location:loc,performance,innerHeight:844,document:{createElement:()=>({getContext:()=>null})},
   require:id=>{if(!id.startsWith('.'))return require(id);let f=path.resolve(path.dirname(file),id);for(const e of ['.ts','.tsx','/index.ts'])if(fs.existsSync(f+e))return load(f+e);return require(f);}});
  return m.exports;}
 const E=load('lib/town/match/easyMatch.ts'),{createEasyPlay}=load('lib/town/match/easyPlay.ts'),{MatchSim}=load('lib/town/match/matchSim.ts'),{EASY}=E;
@@ -24,7 +24,7 @@ t('buttons: two words that fit the moment, a press means the word the child saw'
   assert.equal(M('mine'),'pass|shoot|trick');assert.equal(M('mine',{inRange:false}),'pass||trick','too far: no Shoot, no other word in its place');
   assert.equal(M('loose',{incoming:true}),'pass|shoot|','the ball is on its way to me: Pass and Shoot already mean something (first time)');
   assert.equal(M('team'),'call|switch|');assert.equal(M('opp'),'tackle|switch|','the other team has it: Tackle and Switch, near or far');assert.equal(M('loose'),'tackle|switch|');
-  assert.equal(M('opp',{restart:true}),'||');assert.equal(M('opp',{keeper:true}),'save||');assert.equal(M('team',{keeper:true}),'call||');assert.equal(M('mine',{keeper:true,hands:true}),'throw|kick|');
+  assert.equal(M('opp',{restart:true}),'||');assert.equal(M('opp',{keeper:true}),'save||');assert.equal(M('team',{keeper:true}),'call||');assert.equal(M('mine',{keeper:true,hands:true}),'throw||','the keeper has one button: Save, then Throw');assert.equal(M('mine',{keeper:true}),'pass||');
   for(const p of ['mine','team','opp','loose'])for(const k of [false,true])for(const i of [false,true])for(const r of [false,true])assert(!/long|forward|press|go|stay/.test(M(p,{keeper:k,incoming:i,inRange:r})),'no hidden second meaning');
   const b=E.createEasyButtons();b.show({a:'tackle',b:'switch',c:''},1);assert.equal(b.press('a',1.01),'tackle','a button that said nothing before has no old word to mean');
   b.show({a:'pass',b:'shoot',c:''},2);assert.equal(b.press('b',2.1),'','Switch became Shoot 0.1 s ago: that thumb meant Switch, it must not shoot');assert.equal(b.press('b',2.26),'shoot');
@@ -127,6 +127,29 @@ t('the pages: one bad number cannot empty the picture, notes wait for the whistl
   assert.match(town,/if\(!Number\.isFinite\(camera\.position\.x\+camera\.position\.y\+camera\.position\.z\)&&Number\.isFinite\(camTarget\.x\+camTarget\.y\+camTarget\.z\)\)camera\.position\.copy\(camTarget\);\s*if\(!learningFormat\.current&&!roofCamOn\)\{camera\.position\.lerp\(camTarget/,'before the follow lerp');
   assert.match(jobs,/toastHeld=[^;]*\|\|inMatch;/,'the daily coins card waits for the end of the match');assert.match(rt,/liveJoinOn\.set\(state\.phase==='joined'&&format!==null\)/);assert.match(town,/const next=keepUpBusy\.current\|\|liveJoin\.joined[^?]*\?null:/,'no Talk button from the touchline in a match');
   assert.match(town,/partyLocal\(liveJoin\.bodyAt\(matchBody\)\?\?location/,'others see the player who wears my look');assert.match(css,/\.b\[data-mode="switch"\]\{background:/);
+});
+t('what is said: one line at a time, short, above the buttons and off the goal; the card asks two things',()=>{
+  const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8'),hud=fs.readFileSync('components/LiveJoinHud.tsx','utf8'),css=fs.readFileSync('components/LiveJoinHud.module.css','utf8');
+  const words=(name,end)=>Object.fromEntries([...rt.slice(rt.indexOf(name),rt.indexOf(end,rt.indexOf(name))).matchAll(/(\w+):(['"])((?:[^\\]|\\.)*?)\2/g)].map(m=>[m[1],m[3]]));
+  const old=words('JOIN_TIPS={','} as const;'),easy=words('EASY_TIPS:','};'),shown={...Object.fromEntries(['tapPass','meet','mark','switch','volley','save'].map(k=>[k,old[k]])),...easy};
+  assert(Object.keys(shown).length>=11);for(const [k,v] of Object.entries(shown)){assert(v&&v.length<=36,'one line on a small phone: '+k+' '+v);assert(!/hold|dive|catch|go!|stick/i.test(v),'only words that are on the screen: '+v);}
+  const keeper=/EASY_KEEPER_LINE="([^"]+)"/.exec(rt)[1],side=/=>`\$\{shirts\}([^`]+)`/.exec(rt)[1];assert(keeper.length<=36&&('Orange'+side).length<=36);
+  assert.equal(E.leaveLine(6,0),'Good game! 6 passes found a teammate.');assert.equal(E.leaveLine(1,0),'Good game! 1 pass found a teammate.');assert.equal(E.leaveLine(2,3),'Good game! You made 3 saves.');assert.equal(E.leaveLine(0,0),'Good game! Next time, look up and pass.');assert(E.leaveLine(99,0).length<=40);
+  // one element, not in the stack under the score bar (the goal stands there on an upright phone); a lesson is not pushed away by the next one, and waits while the ball is under it
+  assert(hud.indexOf('data-join-line')>hud.indexOf('export function LiveJoinActions'));const line=/\n\.line\{([^}]*)\}/.exec(css)[1];assert(/bottom:/.test(line)&&!/top:/.test(line)&&/pointer-events:none/.test(line));assert.match(css,/max-aspect-ratio:4\/5\)\{\.line\{bottom:calc\(var\(--control-bottom/);
+  assert.match(rt,/if\(play&&tipT>0&&!word\)return;/);assert.match(rt,/hide\(line,!\(joined&&tipT>0&&!lineHeld&&!replayShown\)\)/);assert.match(css,/\.replay\[data-easy\]\{top:auto;bottom:/,'Replay and Skip too');assert.match(rt,/quiet:!!play/,'no assist caption on the goal, no "Tackle coming!"');
+  // the card: which side, player or goalkeeper; the list of positions belongs to the older game
+  for(const k of ['data-join-jobs','data-join-job={j}',"'Goalkeeper'"])assert(hud.includes(k),k);assert.match(rt,/hide\(el\('\[data-join-jobs\]'\),!play\);hide\(el\('\[data-join-position\]'\),!!play\);/);
+  // the buttons: at least 44 px, bigger words, the key on each where there is a keyboard
+  for(const b of ['a','b','t'])assert(+new RegExp('\\n\\.'+b+'\\{[^}]*width:(\\d+)px').exec(css)[1]>=44,b);assert.equal((hud.match(/<kbd className=\{styles\.key\}/g)??[]).length,3);assert.match(css,/@media\(hover:hover\) and \(pointer:fine\)\{\.actions\[data-easy\]/);
+});
+t('the arrow over my head: white with a dark rim, big enough from far away, flies to the player I become, gone in a replay',()=>{
+  const T=require('three'),scene=new T.Scene(),mk=load('lib/graphics/joinMarkers.ts').createJoinMarkers(scene,true),a=scene.getObjectByName('join-my-arrow'),cam=new T.PerspectiveCamera(45,390/844,.1,500);assert(a&&!a.visible);
+  const px=()=>{a.updateMatrixWorld(true);const g=a.geometry.attributes.position,c=a.geometry.attributes.color,v=new T.Vector3(),x=[[],[]];for(let i=0;i<g.count;i++){v.fromBufferAttribute(g,i).applyMatrix4(a.matrixWorld).project(cam);x[c.getX(i)>.9?1:0].push((v.x+1)*195);}return x.map(k=>Math.max(...k)-Math.min(...k));};
+  for(const d of [30,55,92]){cam.position.set(0,d*.64,d*.77);cam.lookAt(0,0,0);cam.updateMatrixWorld(true);mk.arrowOver(0,0,0,cam,1,true);const [rim,white]=px();assert(a.visible&&white>=21&&white<34,d+' m: '+white.toFixed(1)+' px');assert(rim-white>=4,'a rim you can see: '+(rim-white).toFixed(1));}
+  mk.jump();mk.arrowOver(10,0,0,cam,2,false);assert(a.position.x<1,'starts at the player I was');mk.arrowOver(10,0,0,cam,2.15,false);assert(a.position.x>4&&a.position.x<10);mk.arrowOver(10,0,0,cam,2.31,false);assert(Math.abs(a.position.x-10)<1e-6);
+  mk.jump();mk.arrowOver(0,0,0,cam,3,true);assert.equal(a.position.x,0,'reduced motion: there at once');mk.hideArrow();assert.equal(a.visible,false);mk.arrowOver(0,0,0,cam,3.1,true);mk.hide();assert.equal(a.visible,false);
+  const old=new T.Scene();load('lib/graphics/joinMarkers.ts').createJoinMarkers(old,false);assert(!old.getObjectByName('join-my-arrow'),'the game before it keeps its cone');mk.dispose();assert(!scene.getObjectByName('join-my-arrow'));
 });
 t('hidden numbers: a scripted child (slow, unsteady thumbs) on the small pitches has the ball, finds his team-mates, never plays an accidental long ball',()=>{
   const {run}=require('../scripts/easy-match-sim.cjs'),row=[];
