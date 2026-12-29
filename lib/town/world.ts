@@ -2273,9 +2273,9 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Lawn life (Dec 28 2026, lawnLife.ts, comic look only): groups of palms and trees, flower beds, stepping stones to the doors and tufts along the paving, on the lawn that everything above leaves free. Paint batches only (0 draws); its colliders do not move the scatter passes.
   if(comicOn()&&TOWN_DRESS.m)try{const before=obstacles.length,late=(from:number)=>{for(const o of obstacles.splice(from))obstacles.push(withScatterFootprint(o,null));};
    town.userData.lawnLife=TOWN_DRESS.m.lawnLife({town,put:placeGuest,roads,junctions:roadJunctions,areas:surfaceAreas,buildings,obstacles,assets,points:[...destinations,...signFeet],houses:(town.userData.comicFacades??[]) as {label:string;x?:number;z?:number}[],
-    solid:(x,z,w,d)=>{obstacles.push({x,z,w,d,cornerRadius:Math.min(w,d)/2/* a bush and a trunk are round: a walker and a ride brush past, a box stopped them dead */});late(obstacles.length-1);},palm:(x,z,h,yaw)=>{const n=obstacles.length;palm(x,z,h,yaw,false);const g=town.children[town.children.length-1],trunk=g.children[0];g.position.y=groundLift(x,z);g.updateMatrixWorld(true);/* a palm leans: its box stands round the trunk at a player's height */const at=new T.Vector3(0,.8-trunk.position.y,0).applyMatrix4(trunk.matrixWorld);for(const o of obstacles.slice(n)){o.x=+at.x.toFixed(2);o.z=+at.z.toFixed(2);if(o.cornerRadius){/* its box is its trunk, like every other tree's (colliderFixes.ts TRUNK_BUILT - TRUNK_AIR; that one looks for a box at the foot, this one has moved) */o.w=o.d=+(o.w-.4).toFixed(2);o.cornerRadius=o.w/2;(o as {trunk?:boolean}).trunk=true;}}late(n);},
+    solid:(x,z,w,d)=>{obstacles.push({x,z,w,d,cornerRadius:Math.min(w,d)/2/* a bush and a trunk are round: a walker and a ride brush past, a box stopped them dead */});late(obstacles.length-1);},palm:(x,z,h,yaw)=>{const n=obstacles.length;palm(x,z,h,yaw,false);const g=town.children[town.children.length-1],trunk=g.children[0];g.traverse(o=>{o.userData.once=true;});g.position.y=groundLift(x,z);g.updateMatrixWorld(true);/* a palm leans: its box stands round the trunk at a player's height */const at=new T.Vector3(0,.8-trunk.position.y,0).applyMatrix4(trunk.matrixWorld);for(const o of obstacles.slice(n)){o.x=+at.x.toFixed(2);o.z=+at.z.toFixed(2);if(o.cornerRadius){/* its box is its trunk, like every other tree's (colliderFixes.ts TRUNK_BUILT - TRUNK_AIR; that one looks for a box at the foot, this one has moved) */o.w=o.d=+(o.w-.4).toFixed(2);o.cornerRadius=o.w/2;(o as {trunk?:boolean}).trunk=true;}}late(n);},
     crown:(x,z,s,species)=>{if(!broadleafTreesOn())return 9;const p=broadleafTree(x,z,s,{trunkFoot:.2,trunkTop:.13,sides:7,context:'street',species}).leaves.getAttribute('position');let low=9;for(let i=0;i<p.count;i++)if(Math.hypot(p.getX(i),p.getZ(i))>.5)low=Math.min(low,p.getY(i));return low;},
-    tree:(x,z,s,species)=>{const n=obstacles.length,k=town.children.length;let tris=0;prop('tree',()=>{tris=treeParts(x,z,s,species);});/* on the grass itself: the same step down as the lawn's sheet */for(const o of town.children.slice(k)){o.position.y+=groundLift(x,z)-.112;o.updateMatrixWorld(true);}late(n);return tris;},
+    tree:(x,z,s,species)=>{const n=obstacles.length,k=town.children.length;let tris=0;prop('tree',()=>{tris=treeParts(x,z,s,species);});/* on the grass itself: the same step down as the lawn's sheet */for(const o of town.children.slice(k)){o.position.y+=groundLift(x,z)-.112;o.updateMatrixWorld(true);o.userData.once=true;}late(n);return tris;},
     ground:(x,z)=>{if(trackNearest(x,z,3.4))return null;if(depth&&townDepthOn()&&x>depth.box.minX&&x<depth.box.maxX&&z>depth.box.minZ&&z<depth.box.maxZ){const t=depthGroundAt(x,z);if(t)return t.sort==='lawn'?t.y:null;}return (x<450?insidePolygon(INTERIOR_GRASS,x,z):insidePolygon(CAY_LAWN,x,z))?groundLift(x,z)-.112:null;}});town.userData.lawnSolids=obstacles.slice(before);town.updateMatrixWorld(true);
   }catch(error){console.error('Lawn life failed to build',error);}if(paceDue())yield;
   // Grounding (?ground=0 off; lib/town/grounding.ts): one soft contact-shade mesh under every foot (1 draw) and small detail pieces
@@ -2572,6 +2572,17 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Scratch for the attributes that are packed or copied at the end of each chunk (grown, reused: nothing per piece, nothing per chunk).
   let scrN=new Float32Array(0),scrC=new Float32Array(0),scrU=new Float32Array(0),scrI=new Uint32Array(0);
   const vA=new T.Vector3(),nM=new T.Matrix3();if(paceDue())yield;
+  /** The finished corners [v0, v0 + n) of a guest's piece (placeGuest: the roofs' things, the lawns' plants; Dec 29 2026): corners equal in every number are kept once, in the order they come. `onceAt` says where each went;
+   *  returns how many are left. Triangles, their order and what they look like stay; a phone holds and unpacks fewer numbers (areaPacks.ts NEAR_BUDGET counts them). */
+  let onceAt=new Uint32Array(0),onceTab=new Int32Array(0),pieceCorners:number[]=[];
+  const once=(v0:number,n:number,A:readonly (readonly [T.TypedArray,number])[]):number=>{let size=64;while(size<n*2)size*=2;if(onceTab.length<size)onceTab=new Int32Array(size);onceTab.fill(-1,0,size);if(onceAt.length<n)onceAt=new Uint32Array(n);
+    let w=0;for(let i=0;i<n;i++){let h=0;for(const [a,s] of A)for(let q=(v0+i)*s,e=q+s;q<e;q++)h=Math.imul(h^a[q]*8192,16777619);let k=(h^h>>>15)&size-1,j=onceTab[k];
+      for(;j>=0;k=k+1&size-1,j=onceTab[k]){let same=true;for(const [a,s] of A)for(let q=0;same&&q<s;q++)same=a[(v0+i)*s+q]===a[(v0+j)*s+q];if(same)break;}
+      if(j<0){onceTab[k]=j=w++;if(j<i)for(const [a,s] of A)for(let q=0;q<s;q++)a[(v0+j)*s+q]=a[(v0+i)*s+q];}onceAt[i]=j;}
+    return w;};
+  /** The same for a piece that is merged as a geometry of its own (`&mem_direct=0`). */
+  const onceOf=(g:T.BufferGeometry,u:Record<string,unknown>)=>{if(!u.guest&&!u.once)return g;g.userData.once=true;const A=Object.values(g.attributes) as T.BufferAttribute[],left=once(0,A[0].count,A.map(a=>[a.array,a.itemSize])),x=g.index!;for(let i=0;i<x.count;i++)x.setX(i,onceAt[x.getX(i)]);
+    for(const k in g.attributes){const a=g.attributes[k] as T.BufferAttribute;g.setAttribute(k,new T.BufferAttribute(a.array.slice(0,left*a.itemSize),a.itemSize,a.normalized));}return g;};
   /** One chunk's merged geometry, written directly: positions into their final Float32 array, normals / colours / uv into scratch then
    *  packed (vertexPack.packValues), the index into scratch then Uint16 / Uint32 by the same rule as mergeGeometries. */
   const mergeDirect=(pieces:readonly Piece[],material:T.Material,pack:boolean,uvPack:boolean,dropUv:boolean):T.BufferGeometry=>{
@@ -2583,11 +2594,11 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const copyExtras=(G:T.BufferGeometry,v:number,n:number)=>{for(const e of extras)e.out.set((G.attributes[e.k].array as T.TypedArray).subarray(0,n*e.item),v*e.item);};
     if(hasN&&scrN.length<V*3)scrN=new Float32Array(Math.ceil(V*3*1.25));if(cw&&scrC.length<V*cw)scrC=new Float32Array(Math.ceil(V*cw*1.25));
     if(scrU.length<V*2)scrU=new Float32Array(Math.ceil(V*2*1.25));if(scrI.length<I)scrI=new Uint32Array(Math.ceil(I*1.25));
-    let v0=0,i0=0,maxIndex=0;
+    let v0=0,i0=0,maxIndex=0;pieceCorners=[];const sets:[T.TypedArray,number][]=[[P,3],[scrU,2]];if(hasN)sets.push([scrN,3]);if(cw)sets.push([scrC,cw]);for(const e of extras)sets.push([e.out,e.item]);
     for(const d of pieces){const g=d.object.geometry,sp=g.attributes.position as T.BufferAttribute,n=sp.count,m=d.matrix;
       if(d.geom){const G=d.geom,A=(k:string)=>G.attributes[k].array as Float32Array;P.set(A('position'),v0*3);if(hasN)scrN.set(A('normal'),v0*3);scrU.set(A('uv'),v0*2);if(cw)scrC.set(A('color'),v0*cw);copyExtras(G,v0,n);
         if(d.wind){const view=new T.BufferGeometry();view.setAttribute('position',new T.BufferAttribute(P.subarray(v0*3,(v0+n)*3),3));view.setAttribute('uv',new T.BufferAttribute(scrU.subarray(v0*2,(v0+n)*2),2));markSway(view,d.wind[0],d.wind[1],d.wind[2]);}
-        const gi=G.index!;for(let j=0,c=gi.count;j<c;j++){const x=gi.getX(j)+v0;scrI[i0+j]=x;if(x>maxIndex)maxIndex=x;}i0+=gi.count;v0+=n;continue;}
+        const gi=G.index!;for(let j=0,c=gi.count;j<c;j++){const x=gi.getX(j)+v0;scrI[i0+j]=x;if(x>maxIndex)maxIndex=x;}i0+=gi.count;v0+=n;pieceCorners.push(n);continue;}
       copyExtras(g,v0,n);
       for(let i=0;i<n;i++){vA.fromBufferAttribute(sp,i).applyMatrix4(m);const o=(v0+i)*3;P[o]=vA.x;P[o+1]=vA.y;P[o+2]=vA.z;}
       const view=new T.BufferGeometry();view.setAttribute('position',new T.BufferAttribute(P.subarray(v0*3,(v0+n)*3),3));
@@ -2599,13 +2610,14 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
       if(cw){colors=scrC.subarray(v0*cw,(v0+n)*cw);if(d.paint)colors.fill(0);else colors.set((g.attributes.color.array as Float32Array).subarray(0,n*cw));view.setAttribute('color',new T.BufferAttribute(colors,cw));}
       finishPiece(view,d,true,d.paint?colors:undefined);
       if(d.wind)markSway(view,d.wind[0],d.wind[1],d.wind[2]);
-      const idx=g.index;if(idx){for(let j=0,c=idx.count;j<c;j++){const x=idx.getX(j)+v0;scrI[i0+j]=x;if(x>maxIndex)maxIndex=x;}i0+=idx.count;}else{for(let j=0;j<n;j++)scrI[i0+j]=v0+j;i0+=n;if(v0+n-1>maxIndex)maxIndex=v0+n-1;}
-      v0+=n;}
-    const merged=new T.BufferGeometry();merged.setAttribute('position',new T.BufferAttribute(P,3));
+      const idx=g.index;if(d.object.userData.guest||d.object.userData.once){const left=once(v0,n,sets),c=idx?idx.count:n;for(let j=0;j<c;j++)scrI[i0+j]=v0+onceAt[idx?idx.getX(j):j];i0+=c;v0+=left;maxIndex=v0-1;pieceCorners.push(left);continue;}
+      if(idx){for(let j=0,c=idx.count;j<c;j++){const x=idx.getX(j)+v0;scrI[i0+j]=x;if(x>maxIndex)maxIndex=x;}i0+=idx.count;}else{for(let j=0;j<n;j++)scrI[i0+j]=v0+j;i0+=n;if(v0+n-1>maxIndex)maxIndex=v0+n-1;}
+      v0+=n;pieceCorners.push(n);}
+    const less=v0<V;V=v0;const merged=new T.BufferGeometry();merged.setAttribute('position',new T.BufferAttribute(less?P.slice(0,V*3):P,3));
     if(hasN)merged.setAttribute('normal',packValues('normal',scrN.subarray(0,V*3),3,{pack,dropZeroUv:false})!);
     {const u=packValues('uv',scrU.subarray(0,V*2),2,{pack:uvPack,dropZeroUv:uvPack&&dropUv,material});if(u)merged.setAttribute('uv',u);}
     if(cw)merged.setAttribute('color',packValues('color',scrC.subarray(0,V*cw),cw,{pack,dropZeroUv:false})!);
-    for(const e of extras){const a=new T.BufferAttribute(e.out,e.item,e.src.normalized),gt=(e.src as T.BufferAttribute&{gpuType?:number}).gpuType;if(gt!==undefined)(a as T.BufferAttribute&{gpuType?:number}).gpuType=gt;merged.setAttribute(e.k,a);}
+    for(const e of extras){const a=new T.BufferAttribute(less?e.out.slice(0,V*e.item):e.out,e.item,e.src.normalized),gt=(e.src as T.BufferAttribute&{gpuType?:number}).gpuType;if(gt!==undefined)(a as T.BufferAttribute&{gpuType?:number}).gpuType=gt;merged.setAttribute(e.k,a);}
     merged.setIndex(new T.BufferAttribute(maxIndex>=65535?scrI.slice(0,I):Uint16Array.from(scrI.subarray(0,I)),1));
     return merged;};if(paceDue())yield;
   const worldBox=(o:T.Mesh)=>{if(o.geometry.userData.imgFreed){/* image mode: arrays freed; this record's bounds are replaced from the bake ('final') */const fb=o.geometry.boundingBox;return fb?fb.clone().applyMatrix4(o.matrixWorld):new T.Box3();}const p=o.geometry.getAttribute('position'),b=new T.Box3(),v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);b.expandByPoint(v.set(Math.fround(v.x),Math.fround(v.y),Math.fround(v.z)));}return b;};// fround: the clone stored Float32
@@ -2634,7 +2646,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const d:Piece={object,matrix:directMerge?object.matrixWorld.clone():object.matrixWorld,paint,fade,material,stadiumPiece,px:position.x,pz:position.z};
     // Cloth pieces are finished here, in traverse order, even in the direct merge: clothWind's ids and seeds are handed out island-wide in call order.
     const eager=directMerge&&!!(object.userData.cloth||object.userData.clothAt),built=directMerge&&!eager?null:object.geometry.clone().applyMatrix4(object.matrixWorld);
-    if(built)finishPiece(built,d,false);if(eager)d.geom=built!;const geom=eager?null:built;
+    if(built)finishPiece(built,d,false);if(eager)d.geom=built!;const geom=eager||!built?null:onceOf(built,object.userData);
     let batch=batches.get(key);if(!batch){batch={material,castShadow:object.castShadow,geometries:[],pieces:[],kinds:[]};batches.set(key,batch);}if(geom)batch.geometries.push(geom);else batch.pieces.push(d);batch.kinds.push((object.userData.propTag as PropTag|undefined)?.kind??'');original.push(object);if(object.userData.depthColors)batch.depthPiece=size(batch)-1;
     {const far=object.userData.lampFar as number[]|undefined,near=object.userData.lampNear as number[]|undefined,lod=far?1:near?2:0;if(lod||batch.lod){batch.lod??=new Array(size(batch)-1).fill(0);batch.lod.push(lod);}
      if(near){batch.lamps??=[];const L=batch.lamps;let seen=false;for(let i=0;i<L.length;i+=3)if(L[i]===near[0]&&L[i+2]===near[2]){seen=true;break;}if(!seen)L.push(near[0],near[1],near[2]);}}
@@ -2677,7 +2689,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Island wind (Nov 8 2026, lib/graphics/islandWind.ts): trees, palms and bushes in the plain-paint chunks get per-vertex sway
   // weights (UV slot, unused there) from their own height; no new material, mesh or draw call.
   {const shared=new Set<T.Material>(paintBatches.values());for(const [tag,record] of propRecords){if(paceDue())yield;const amp=tag.dress?0/* kick-react: the dressing's wind stays as it was */:WIND_SWAY_KINDS[tag.kind];if(!amp)continue;
-    const y0=record.bounds.min.y,h=record.bounds.max.y-y0;for(const piece of record.pieces){if(paceDue())yield;if(shared.has(piece.batch.material)){const g=piece.batch.geometries[piece.index];if(g)markSway(g,y0,h,amp);else piece.batch.pieces[piece.index].wind=[y0,h,amp];}}}}
+    const y0=record.bounds.min.y,h=record.bounds.max.y-y0;for(const piece of record.pieces){if(paceDue())yield;if(shared.has(piece.batch.material)){const g=piece.batch.geometries[piece.index];if(g){markSway(g,y0,h,amp);onceOf(g,g.userData);}else piece.batch.pieces[piece.index].wind=[y0,h,amp];}}}}
   yield;
   wBeacon('w:chunk-merge');dlMark('merge');/* dl-area ledger (off: nothing) */if(paceDue())yield;
   let merges=0;const packChunks=geoMemOn('pack'),packUv=geoMemOn('uv');
@@ -2706,14 +2718,14 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     // Direct merge: a batch whose pieces fit the direct writer (plain Float32 position / normal / uv / colour, one attribute set) is written
     // straight into its final arrays; any other batch is cloned and merged as before (same content either way).
     if(batch.pieces.length){const why=directWhy(batch.pieces);if(!why)packStats.direct++;else{packStats.fallback++;const r=packStats.why as Record<string,number>;r[why]=(r[why]??0)+1;}}
-    if(!baked&&batch.pieces.length&&!directFits(batch.pieces)){batch.geometries=batch.pieces.map(d=>{const g=d.geom??d.object.geometry.clone().applyMatrix4(d.matrix);if(!d.geom)finishPiece(g,d,false);if(d.wind)markSway(g,d.wind[0],d.wind[1],d.wind[2]);return g;});batch.pieces=[];}
+    if(!baked&&batch.pieces.length&&!directFits(batch.pieces)){batch.geometries=batch.pieces.map(d=>{const g=d.geom??d.object.geometry.clone().applyMatrix4(d.matrix);if(!d.geom)finishPiece(g,d,false);if(d.wind)markSway(g,d.wind[0],d.wind[1],d.wind[2]);return onceOf(g,d.object.userData);});batch.pieces=[];}
     const geometries=batch.geometries,direct=batch.pieces.length>0;
     const counts=direct?batch.pieces.map(d=>d.object.geometry.getAttribute('position').count):geometries.map(g=>g.getAttribute('position').count),icounts=direct?batch.pieces.map((d,i)=>d.object.geometry.index?d.object.geometry.index.count:counts[i]):geometries.map(g=>g.index!.count);
-    let vertex=0;batch.starts=counts.map(c=>{const start=vertex;vertex+=c;return start;});
     // Compact vertex formats (vertexPack.ts, Nov 30 2026 memory lane C): uv as exact half float or dropped when all zero (`&mem_uv=0` off);
     // normals Int16n + colours Uint16n only with `&mem_pack=1` (off by default until the fishing backdrop reads normalized attributes).
     const neon=material===arcadeNeonGlass/* its colours are rewritten as floats (applyArcadeNeon) */,dropUv=!fadeMaterials.has(material as T.Material)&&!samplesUv(material as T.Material);
     const merged=baked??(direct?mergeDirect(batch.pieces,material,packChunks&&!neon,packUv&&!neon,dropUv):(packChunks||packUv)&&!neon?mergePacked(geometries,mergeGeometries,{material,dropZeroUv:dropUv,nc:packChunks,uv:packUv}):mergeGeometries(geometries));
+    let vertex=0;batch.starts=(direct?pieceCorners:counts).map(c=>{const start=vertex;vertex+=c;return start;});
     // Fishing backdrop (lib/graphics/fishingBackdrop.ts): where each source piece starts in the merged buffer and its prop kind, so the
     // low-detail skyline can drop whole small props (every lamp, bench, sign) instead of half of one. Two small arrays per chunk.
     // Kerb depth (townDepth.ts): the chunk's kerb / contact-shade piece is the LAST piece of its paint batch and is left out of the

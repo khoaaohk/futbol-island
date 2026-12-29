@@ -206,7 +206,7 @@ const deferred:Deferred[]=[];
 export function placeComicFacade(t:FacadeTools,def:FacadeDef,slot:number,o:{x:number;z:number;w:number;d:number;h:number;radius:number}):FacadePlaced{
  const B=comicFacade(def,{w:o.w,d:o.d,h:o.h,radius:o.radius,seed:seedAt(o.x,o.z),slot});let lift=0,anchor=null as unknown as T.Mesh;
  B.shell.forEach((p,i)=>{const m=t.put(p.g,p.c,o.x,0,o.z);m.userData.skipRoofObstacle=true;if(!i){lift=m.position.y;anchor=m;}});
- const place=(k:Kit|null,x:number,y:number,z:number)=>{if(!k)return null;const m=t.put(k.geometry,'#ffffff',x,y,z);m.userData.vertexTint=k.tint;return m;};
+ const place=(k:Kit|null,x:number,y:number,z:number)=>{if(!k)return null;const m=t.put(k.geometry,'#ffffff',x,y,z);m.userData.vertexTint=k.tint;m.userData.once=true;/* equal corners once (world.ts mergeDirect): a front is mostly flat quads */return m;};
  const mid=place(B.mid,o.x,0,o.z);if(mid)mid.userData.skipRoofObstacle=true;
  // near-only detail: world.ts's batch keeps `lampNear` pieces in a tail range drawn within LAMP_LOD.near m of this point
  const fine=place(B.fine,o.x,0,o.z);if(fine)fine.userData.skipRoofObstacle=true;
