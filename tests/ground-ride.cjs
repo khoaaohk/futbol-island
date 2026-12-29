@@ -3,14 +3,16 @@
 // The game's own movement and traffic code on the real island. Before the fix (release a614fa8ca): FI_OLD=a614fa8ca node tests/ground-ride.cjs fails.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{groundWorld,base}=require('./lib/ground-world.cjs');
 let failed=0;const ok=(name,fn)=>{try{const m=fn();console.log('ok   '+name+(m?': '+m:''));}catch(e){failed++;console.log('FAIL '+name+'\n     '+String(e&&e.message||e).split('\n')[0]);}};
-// drawn outlines (m): [half width, back, front]; cars [half width, half length]
+// drawn outlines (m): [half width, back, front]
 const RIDE={walk:[.25,-.2,.2],scooter:[.29,-.52,.62],bike:[.29,-.85,.94],moped:[.29,-.77,.86]};
 const rect=(x,z,fx,fz,hw,b,f)=>[[hw,f],[-hw,f],[-hw,b],[hw,b]].map(([s,l])=>[x+fz*s+fx*l,z-fx*s+fz*l]);
 const seg=(p,a,b)=>{const ex=b[0]-a[0],ez=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*ex+(p[1]-a[1])*ez)/(ex*ex+ez*ez||1)));return Math.hypot(p[0]-a[0]-ex*t,p[1]-a[1]-ez*t);};
 const within=(p,q)=>{let s=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],c=(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);if(!s)s=Math.sign(c);else if(c&&Math.sign(c)!==s)return false;}return true;};
 const air=(A,B)=>{if(A.some(p=>within(p,B))||B.some(p=>within(p,A)))return 0;let d=1e9;for(const [P,Q] of [[A,B],[B,A]])for(const p of P)for(let i=0;i<4;i++)d=Math.min(d,seg(p,Q[i],Q[(i+1)%4]));return d;};
 (async()=>{const W=await groundWorld(),{traffic,travel:t,modes,V,S}=W,cars=traffic.cars,far={x:0,y:99,z:-900},idle=n=>{for(let i=0;i<n;i++)traffic.update(1/30,far);};idle(300);
- const body=c=>rect(c.group.position.x,c.group.position.z,Math.sin(c.group.rotation.y),Math.cos(c.group.rotation.y),c.pickup?1.12:.98,c.pickup?-2.31:-1.8,c.pickup?2.31:1.8);
+ // the drawn outline is measured on the vehicle's own model, mirrors and bumpers included (Dec 28 2026: each has its own length; until then .98 x 1.8 and 1.12 x 2.31 were written here)
+ const drawn=new Map(cars.map(c=>{const g=c.group.children.find(o=>o.name.endsWith('-body')).geometry;g.computeBoundingBox();const {min,max}=g.boundingBox;return [c,[Math.max(-min.x,max.x),min.z,max.z]];}));
+ const body=c=>rect(c.group.position.x,c.group.position.z,Math.sin(c.group.rotation.y),Math.cos(c.group.rotation.y),...drawn.get(c));
  // one meeting at 30 fps in the game's order: traffic, then two 60 Hz steps
  const meet=(mode,car,p,dir,secs)=>{const sp=modes[mode].maxSpeed,v={x:dir.x*sp,z:dir.z*sp},hist=[];t.reset(p.x,p.z);car.crashAge=99;if(S.groundBlocked(p.x,p.z,W.near(p.x,p.z),W.radius(mode)))return null;
   for(let f=0;f<secs*30;f++){const hit={x:v.x,z:v.z,radius:W.radius(mode),nose:W.nose(mode)};for(let k=0;k<2;k++)t.update(1/60,p,v,{x:dir.x,z:dir.z,sprint:false},mode);
