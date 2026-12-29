@@ -45,6 +45,8 @@ export function setMatchFriends(ids: ReadonlySet<MemberId>): void { matchIds = i
 /** The moment the big sea's picture and the island's are one (lib/under/isleRoom.ts: you go down or come up), 0..1: how clear the top of the water is. For the island a friend
  *  deep below is a swimmer over the spot (townBridge.ts admit); that one goes as the water clears, for then their own body shows through it: one friend, not two. */
 export const clearSea = { k: 0 };
+/** Whom the island draws in another place than the wire says: who surfs sits on a board in the water (lib/surf/pointSurfers.ts sets it; it rewrites the sampled pose). */
+export const elsewhere: { f: ((id: MemberId, p: RemotePose) => void) | null } = { f: null };
 /** Hide / Mute changed (the island's door hints recount). */
 export function onFriendFilters(fn: () => void): () => void { filterSubs.add(fn); return () => { filterSubs.delete(fn); }; }
 export function mutedFriends(): ReadonlySet<MemberId> { return mutedIds; }

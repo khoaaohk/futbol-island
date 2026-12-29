@@ -3,11 +3,11 @@
 // per-frame cost is one boolean check; inside, update() allocates nothing (scratch objects below).
 import type * as THREE from 'three';
 import {comicPlates, drawChip, plateFont} from '../graphics/comicPlates';
-import { Activity, BallState, Cap, Mode, PoseFlag, RoomCode, S, Zone, presenceOf, reefArea, roomOf, SEA_DEEP_Y, SEA_TOP_Y, shielded, type MemberId, type PoseBody } from '../../multiplayer/protocol';
+import { Activity, BallState, Cap, Mode, PoseFlag, RoomCode, S, Zone, presenceOf, reefArea, roomOf, SEA_DEEP_Y, SEA_TOP_Y, seaTop, shielded, type MemberId, type PoseBody } from '../../multiplayer/protocol';
 import { ballTouches, byteToDir, createKnockGate, dirToByte, fastBall, knockable } from '../town/ballKnock';
 import { arcadeDoorHintText } from '../town/arcadeDoorHint';
 import { bounceOffField, fieldHit, type FieldBall } from '../town/forceFieldBounce';
-import { NOT_BUSY, type LocalSeat, type LocalTrain, armEntryWarp, entryWarp, entryWarpDue, fillLocalBody, islandJump, localPoseState, roomActivity, roomText } from './presence';
+import { DIVING, NOT_BUSY, type LocalSeat, type LocalTrain, armEntryWarp, entryWarp, entryWarpDue, fillLocalBody, islandJump, localPoseState, roomActivity, roomText } from './presence';
 import { multiplayerEnabled } from './config';
 import { meRingOff } from './meRingFlag';
 import { POSE_EXT_LEN, encodeExt } from '../../multiplayer/protocol';
@@ -15,7 +15,7 @@ import { localAnimOf } from './localAnim';
 import type { RemotePose } from './interp';
 import type { LocalBump } from '../graphics/friendBump';
 import { beginSeatFrame, clearRemoteSeats, seatFriend } from '../town/stadiumSeatShare';
-import { clearSea, createFriendCore, SLEEP_SAMPLE_MS, hiddenFriends, memoPoses, mutedFriends, onFriendFilters } from './roomParty';
+import { clearSea, createFriendCore, elsewhere, SLEEP_SAMPLE_MS, hiddenFriends, mutedFriends, onFriendFilters } from './roomParty';
 import { displayName, partyStore } from './store';
 import { reefHintText } from './reefParty';
 import { reefCounts, reefFlagCount } from './reefCounts';
@@ -173,11 +173,9 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
   let ready = false; // the core's first sync runs inside createFriendCore (before `avatars` below exists)
   const core = createFriendCore({ scene: ctx.scene, phone: ctx.phone, onEmoteSeen: ctx.onEmoteSeen, onFriendEmote: ctx.onFriendEmote, groundAt: ctx.groundAt, landAt: ctx.landAt,
     admit(id, b) {
-      // A friend deep in the big sea is a swimmer over the spot for the island (its sea is not see-through that far down). A copy: other layers get
-      // the true depth. Here, before lastIsland, so a door pose below never gets a diver's depth (with Indoors it would read as a room).
-      if (b[6] === Zone.Sea && b[1] < SEA_DEEP_Y) { b = b.slice() as PoseBody; b[1] = SEA_TOP_Y; }
       const room = roomOf(b);
-      if (room < 0) { const k = lastIsland.get(id); if (k) for (let i = 0; i < 8; i++) k[i] = b[i]; else lastIsland.set(id, b.slice()); return b; }
+      // (at the top of the water: a door pose below never gets a diver's depth, with Indoors it would read as a room)
+      if (room < 0) { let k = lastIsland.get(id); if (!k) lastIsland.set(id, k = b.slice()); for (let i = 0; i < 8; i++) k[i] = b[i]; k[1] = seaTop(b[1], b[6]); return b; }
       const k = lastIsland.get(id);
       if (!k) return null;
       door[0] = k[0]; door[1] = k[1]; door[2] = k[2]; door[3] = k[3]; door[4] = roomActivity(room); door[5] = Mode.Busy; door[6] = Zone.Indoors; door[7] = b[7] & 2;
@@ -294,7 +292,9 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
   let drawnCb: ((id: MemberId, p: RemotePose) => void) | null = null, drawnHid: ReadonlySet<number> = hiddenFriends();
   let drawnWorld = false;
   // One sample adapter (no closure per frame): stadium seats first, then Island Line riders (drawn seated in their moving seat).
-  const adaptFriend = (id: MemberId, p: RemotePose) => { seatFriend(id, p); if (clearSea.k && p.zone === Zone.Sea && (memoPoses().get(id)?.[1] ?? 0) < SEA_DEEP_Y) p.fade *= 1 - clearSea.k; const code = p.train ?? -1; if (code >= 0) { const r = ctx.trainSeat?.(id, code, p) ?? 0; if (r === 1) { p.seated = true; p.fade = 1; } else if (r === 2 || r === 3) { p.seated = false; p.fade = 1; } else p.train = -1; p.roof = r === 3; } else p.roof = false; };
+  /** Somebody deep in the big sea (the relay tells the depth): the island's water is not see-through that far down, and a swimmer at the top was somebody who was not there when you swam to them (owner, Dec 29 2026).
+   *  So no body: their name stands over the spot and says that they dive; you see them when you dive. It goes as the water clears on your way down, for then their own body shows (lib/under/pals.ts). */
+  const adaptFriend = (id: MemberId, p: RemotePose) => { seatFriend(id, p); p.say = ''; p.sit = null; if ((p.sunk = p.zone === Zone.Sea && p.y < SEA_DEEP_Y / 10)) { p.y = SEA_TOP_Y / 10; p.mode = Mode.Dive; p.flags = 0; p.say = DIVING; p.fade *= 1 - clearSea.k; } else elsewhere.f?.(id, p); const code = p.train ?? -1; if (code >= 0) { const r = ctx.trainSeat?.(id, code, p) ?? 0; if (r === 1) { p.seated = true; p.fade = 1; } else if (r === 2 || r === 3) { p.seated = false; p.fade = 1; } else p.train = -1; p.roof = r === 3; } else p.roof = false; };
   const eachDrawnOne = (p: RemotePose, id: MemberId) => { if (drawnCb && p.zone !== Zone.Indoors && !drawnHid.has(id) && !(drawnWorld && isHiddenStranger(id))) drawnCb(id, p); };
 
   return {

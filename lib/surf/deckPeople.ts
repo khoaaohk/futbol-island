@@ -14,7 +14,9 @@ import {BOARD_SPOT,DECK_SPOTS} from './deckSpots';
 import {createBalance,stepBalance,DRILL_LINES,DRILL_REWARD_ID,HOLD,LEVELS,type Balance} from './deckBalance';
 import {boardPose,BOARD,drillView,PLANK,plankGeometry,placePlank} from './deckBoards';
 import {copyTrickPose,createTrickPose,type TrickPose} from '../graphics/trickPose';
+import {createPointSurfers} from './pointSurfers';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
+import {multiplayerEnabled} from '../multiplayer/config';
 import {comicTimeOverride} from '../graphics/comicLook';
 import {readTimeOfDay} from '../town/fishing/timeOfDay';
 import {EMOTE} from '../town/emoteReact';
@@ -37,6 +39,7 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
  const {ports,slot,sway,still}=o,npcs=ports.npcs!,hour=():Hour=>{const h=comicTimeOverride()??readTimeOfDay();return h==='night'||h==='sunset'?h:'day';};
  const talk=deckTalkers({now:()=>performance.now(),hour,floor:id=>{const s=DECK_SPOTS[id];return POINT.y+s.lift+(id===VASCO?PLANK.top:0)+swayAt(sway,POINT.x+s.x,POINT.z+s.z);},actions:{[VASCO]:[{label:'Try the balance board',go:()=>void start()}],'surf-keola':[{label:'Let’s go surfing',go:()=>void o.surf()}]}});
  type Entry=ReturnType<typeof npcs.add>;const queue=[...talk.npcs],made:Entry[]=[],by=new Map<string,Entry>(),rest=new Map<string,TrickPose>();
+ /** The other players who are out surfing (pointSurfers.ts). */const surfers=multiplayerEnabled()?createPointSurfers({place:o.place,mat:o.mat,sway}):null;
  // --- the two boards: one geometry each way of lying, the deck's own paint
  const planks=[0,1].map(i=>{const m=new T.Mesh(plankGeometry(i),o.mat);m.name='surf-board-'+i;m.castShadow=true;m.matrixAutoUpdate=false;o.place.add(m);return m;}),tilts=[0,BOARD.rest];
  const lay=()=>{placePlank(planks[0],DECK_SPOTS[VASCO],tilts[0]);placePlank(planks[1],BOARD_SPOT,tilts[1]);};lay();
@@ -92,11 +95,11 @@ export function createDeckPeople(o:{ports:SandPorts;slot:SandSlot;sway:Sway;plac
   const c=ports.camera;drillView(c.aspect,c.fov,view,fall);cam.position.copy(view.p);cam.lookAt(view.look);c.position.lerp(view.p,w);c.quaternion.slerp(cam.quaternion,w);sea.wake();}
  return {
   /** Every picture while you are near the deck (islandPlace.ts). `true` = you are on the board: no prompt now. */
-  tick(c:{x:number;z:number;distance:number}):boolean{const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;if(gone)return false;if(queue.length){make();return false;}t+=dt;if(cheer>0)cheer-=dt;light();
+  tick(c:{x:number;z:number;distance:number}):boolean{const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;if(gone)return false;surfers?.tidy();if(queue.length){make();return false;}t+=dt;if(cheer>0)cheer-=dt;light();
    const vx=c.x-POINT.x-DECK_SPOTS[VASCO].x,vz=c.z-POINT.z-DECK_SPOTS[VASCO].z;if(!hudCode&&vx*vx+vz*vz<CLOSE*CLOSE)void fetchHud();
    if(c.distance<ALIVE+12){live(dt,c);if(phase!=='off')drill(dt);lay();}return phase!=='off';},
-  start,/** the people and boards, for the pictures that must not show them */roots,get ready(){return queue.length===0;},get phase(){return phase;},hand,get board(){return {tilt,held:game?.held??0,level,wins};},
+  start,surfers,/** the people and boards, for the pictures that must not show them */roots,get ready(){return queue.length===0;},get phase(){return phase;},hand,get board(){return {tilt,held:game?.held??0,level,wins};},
   /** Back from the waves. */surfed(v:Visit|null){let first=false;if(v&&v.rides>0)try{first=!localStorage.getItem(SEEN_KEY);localStorage.setItem(SEEN_KEY,'1');}catch{/* private browsing */}talk.surfed(v,first);},
-  dispose(){gone=true;if(phase!=='off'&&phase!=='out')leave();phase='off';slot.t=undefined;for(const p of planks){p.removeFromParent();p.geometry.dispose();}}};
+  dispose(){gone=true;surfers?.dispose();if(phase!=='off'&&phase!=='out')leave();phase='off';slot.t=undefined;for(const p of planks){p.removeFromParent();p.geometry.dispose();}}};
 }
 export const DECK_IDS=DECK_CAST.map(c=>c.id);

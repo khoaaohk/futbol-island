@@ -22,6 +22,12 @@ export type RemotePose = { x: number; y: number; z: number; yaw: number; speed: 
   /** Pose v1.3 (Cap.Anim tail; multiplayer/protocol/anim.ts). anim: the sampled snapshots carried a tail; then pitch (rad), vx / vy / vz
    *  (m/s), gait (the sender's stride phase in rad, -1 = none / unknown), act (Act), actT (0..1), actF (Act flags) are set; else they are
    *  left at NaN / -1 / 0 and the receiver falls back to the speed-based rebuild. */
+  /** Dec 29 2026, set by the island runtime (townBridge.ts): deep under the sea, so there is no body at the top of the water over them, only their name and `say`. */
+  sunk?: boolean;
+  /** ... the line by their name, in place of the presence's own ('' = that one): they dive, they surf. */
+  say?: string;
+  /** ... how they sit there (a TrickPose; else the seat's own). */
+  sit?: import('../graphics/trickPose').TrickPose | null;
   anim?: boolean; pitch?: number; vx?: number; vy?: number; vz?: number; gait?: number; act?: number; actT?: number; actF?: number };
 export interface Interp {
   /** ext: the pose v1.3 tail (copied here; may be a reused buffer). ageMs: the relay's hold time for this snapshot (S.Live age). */

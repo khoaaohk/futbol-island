@@ -24,6 +24,8 @@ export interface PlayerCardOpen {
   /** Viewport px just above their head (desktop anchor); null = off screen (docked). */
   anchor: { x: number; y: number } | null;
   room: boolean;
+  /** Where it is hung (the big sea has a page of its own over the island's: lib/under/isleRoom.ts); undefined = where it stands. */
+  host?: HTMLElement;
 }
 type Ctx = { source: TapSource; canvas: HTMLElement; wave: () => boolean; room: boolean };
 
@@ -61,7 +63,7 @@ export const playerCard = {
 
 /** A tap (viewport px) on `canvas`: opens the card when it lands on a drawn remote player. True = handled (the caller stops there).
  *  `objectDepth` (Konbini only, Nov 12 2026): the camera-space depth of the shelf the same tap hits; the player must stand nearer. */
-export function tapPlayer(clientX: number, clientY: number, canvas: HTMLElement, source: TapSource | null | undefined, wave: () => boolean, room = false, objectDepth?: number): boolean {
+export function tapPlayer(clientX: number, clientY: number, canvas: HTMLElement, source: TapSource | null | undefined, wave: () => boolean, room = false, objectDepth?: number, host?: HTMLElement): boolean {
   if (!publicWorldEnabled() || !source) return false;
   const s = partyStore.get();
   if (s.kind === null || s.status !== 'live') return false;
@@ -80,7 +82,7 @@ export function tapPlayer(clientX: number, clientY: number, canvas: HTMLElement,
   if (toastLane.held) return false;
   const a = anchorFor(spots.find((p) => p.id === id)!, project);
   ctx = { source, canvas, wave, room };
-  open = { id, friend: s.kind !== 'world', kind: s.kind, anchor: a ? { x: a.x + r.left, y: a.y + r.top } : null, room };
+  open = { id, friend: s.kind !== 'world', kind: s.kind, anchor: a ? { x: a.x + r.left, y: a.y + r.top } : null, room, host };
   toastLane.hold(PLAYER_CARD_LANE, true);
   emit();
   return true;
