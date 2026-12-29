@@ -1,4 +1,4 @@
-import {comicOn,comicGrade2,islandSunOffset} from './comicLook';
+import {comicOn,comicGrade2,islandSunOffset,newAir,type Air} from './comicLook';
 import {Color,MathUtils,type HemisphereLight,type DirectionalLight,type Scene,type WebGLRenderer} from 'three';
 export type TimeOfDay='day'|'sunset'|'night';
 const presets={
@@ -36,11 +36,17 @@ const comicPresets:typeof presets={
  *  and richer colours instead (comicLook.ts OPAQUE_PRE). Only the island: shop and character pictures keep comicPresets.day. The lawn's share is groundTint.ts GRASS_DAY. */
 /** Third look the same day ("too bright overall", "need to be warmer, even the water", "it doesn't feel together"): at sunset and at night ONE light colours sky, clouds, sea and land; by day each had its own.
  *  So one golden sun for all: cream horizon (also in the haze, the clouds and what the water mirrors), a deeper sky, less exposure. */
-export const ISLAND_DAY={sky:'#dfe0c6',upper:'#eae0ca',lower:'#f8c674',sun:'#ffd498',hemi:1.08,direct:3.7,exposure:.95};
+export const ISLAND_DAY={sky:'#dfe0c6',upper:'#dedbe2',lower:'#f0c48c',sun:'#ffd498',hemi:1.12,direct:3.7,exposure:.95};
 /** The same pass for the other two hours (owner, Dec 25 2026: "make sure everything goes well with each other"). The approved sea and sky are the anchor and unchanged; only the light on the land moved:
  *  a rosier fill and a more golden sun at sunset, a blue moon at night (its fill was lavender over a brown bounce, so the land looked grey beside the blue sea). No bluer than this: the lit rows of far buildings must stay warm (camviews-core 26a). */
-export const ISLAND_SUNSET={sky:'#f3a774',upper:'#efb1cd',lower:'#e09a62',sun:'#ffae68',hemi:1.35,direct:3.45,exposure:1.03};
+export const ISLAND_SUNSET={sky:'#f3a774',upper:'#bfacc4',lower:'#cf9d9c',sun:'#ffcb80',hemi:1.78,direct:3.7,exposure:1.05};
 export const ISLAND_NIGHT={sky:'#232a5a',upper:'#8c92e8',lower:'#423e67',sun:'#a7b6f4',hemi:1.164,direct:.772,exposure:1};
+/** The town air of each hour (comicLook.ts TOWN AIR): uAir [haze, warmer towards the sun, colour after the film curve, softer shadow edge], uAirLit [the fill where the sun shines, how far it takes over], uAirShade [the veil in the shade]. */
+export const ISLAND_AIR:Record<TimeOfDay,Record<keyof Air,readonly [number,number,number,number]>>={
+ day:{uAir:[.42,.1,.04,.1],uAirLit:[.9,.86,.74,.7],uAirShade:[.012,.014,.03,0]},
+ sunset:{uAir:[.55,.2,.1,.1],uAirLit:[.95,.85,.61,.75],uAirShade:[.017,.015,.02,0]},
+ night:{uAir:[.34,.06,.04,.1],uAirLit:[.74,.77,1.32,0],uAirShade:[.006,.008,.022,0]},
+};
 /** Grade-2 proposal (`?look=comic&grade=2`, comicLook.ts comicGrade2): not on the preview without the flag. */
 const comicPresets2:typeof presets={
  // Rollout stage 1 (Nov 27 2026; tone mapping = Khronos Neutral, so these are near the colours on screen). `upper` IS the shade colour
@@ -62,7 +68,7 @@ export const ISLAND_SUN_POSITION=islandSunOffset();// [-288,252,198]; `?sun=low`
 export function createIslandLighting(scene:Scene,hemi:HemisphereLight,sun:DirectionalLight,renderer:WebGLRenderer){
  const presets=comicOn()?(comicGrade2()?comicPresets2:{...comicPresets,day:ISLAND_DAY,sunset:ISLAND_SUNSET,night:ISLAND_NIGHT}):ISLAND_LIGHT_PRESETS;
  const colors=Object.fromEntries(Object.entries(presets).map(([key,p])=>[key,{sky:new Color(p.sky),upper:new Color(p.upper),lower:new Color(p.lower),sun:new Color(p.sun)}])) as Record<TimeOfDay,{sky:Color;upper:Color;lower:Color;sun:Color}>;
- let lastMode:TimeOfDay|undefined,settled=false,transitionAge=0;
+ let lastMode:TimeOfDay|undefined,settled=false,transitionAge=0;const air:Air|null=comicOn()&&!comicGrade2()?newAir():null;if(air)scene.userData.air=air;
  return {update(mode:TimeOfDay,dt:number,immediate=false){
   if(mode===lastMode&&settled)return;
   if(mode!==lastMode){lastMode=mode;settled=false;transitionAge=0;}
@@ -74,5 +80,6 @@ export function createIslandLighting(scene:Scene,hemi:HemisphereLight,sun:Direct
   const t=settled?1:1-Math.exp(-dt*4);
   (scene.background as Color).lerp(c.sky,t);hemi.color.lerp(c.upper,t);hemi.groundColor.lerp(c.lower,t);sun.color.lerp(c.sun,t);
   hemi.intensity=MathUtils.lerp(hemi.intensity,p.hemi,t);sun.intensity=MathUtils.lerp(sun.intensity,p.direct,t);renderer.toneMappingExposure=MathUtils.lerp(renderer.toneMappingExposure,p.exposure,t);
+  if(air)for(const k of ['uAir','uAirLit','uAirShade'] as const)(['x','y','z','w'] as const).forEach((c,i)=>{air[k][c]=MathUtils.lerp(air[k][c],ISLAND_AIR[mode][k][i],t);});
  }};
 }

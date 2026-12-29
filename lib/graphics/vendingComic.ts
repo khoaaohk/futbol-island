@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicOn,comicChunks} from './comicLook';
+import {airOf,comicOn,comicChunks} from './comicLook';
 import {COMIC_LIGHT_PRESETS} from './islandLighting';
 import {VENDING_MACHINES,VENDING_SIZE,type VendingMachine} from '../town/vendingCatalog';
 
@@ -115,7 +115,7 @@ export function comicPreview(renderer:T.WebGLRenderer,scene:T.Scene){
  const table=T.ShaderChunk as unknown as Record<string,string>;
  return {hemi,sun,render(camera:T.Camera):boolean{
   const p=comicChunks(table),tone=renderer.toneMapping;if(!p){renderer.render(scene,camera);return false;}
-  const keep:Record<string,string>={};for(const k of Object.keys(p)){keep[k]=table[k];table[k]=(p as Record<string,string>)[k];}
+  airOf(scene);const keep:Record<string,string>={};for(const k of Object.keys(p)){keep[k]=table[k];table[k]=(p as Record<string,string>)[k];}
   renderer.toneMapping=T.AgXToneMapping;try{renderer.render(scene,camera);}finally{for(const k of Object.keys(keep))table[k]=keep[k];renderer.toneMapping=tone;}return true;}};
 }
 /** A ball's baked picture as a drawn ball: shade band (lower right, hard edge), a hard highlight and an ink line. The lit part of the

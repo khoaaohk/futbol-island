@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {comicOn,urlSearch,comicChunks,comicAaMode,COMIC_COMPOSITE_FRAG,COMIC_SMOOTH_FRAG,COMIC_GRAIN,COMIC_DEPTH} from './comicLook';
+import {comicOn,urlSearch,airOf,comicChunks,comicAaMode,COMIC_COMPOSITE_FRAG,COMIC_SMOOTH_FRAG,COMIC_GRAIN,COMIC_DEPTH} from './comicLook';
 import {COMIC_LIGHT_PRESETS} from './islandLighting';
 import {effectiveTier,subscribeHeatTier} from './heatTier';
 /**
@@ -104,7 +104,7 @@ export function installComicPreviewLook(renderer:T.WebGLRenderer,scene:T.Object3
   if(table.lights_fragment_begin.includes('#define COMIC_LIT'))return fn(...a);// nested: already inside a patched draw
   const p=patched();if(!p)return fn(...a);
   const keep:Partial<Chunks>={},tone=renderer.toneMapping,exposure=renderer.toneMappingExposure;
-  for(const k of Object.keys(p)){keep[k]=table[k];table[k]=p[k]!;}renderer.toneMapping=T.AgXToneMapping;renderer.toneMappingExposure=D.exposure;
+  airOf(a[0] as unknown as T.Object3D);for(const k of Object.keys(p)){keep[k]=table[k];table[k]=p[k]!;}renderer.toneMapping=T.AgXToneMapping;renderer.toneMappingExposure=D.exposure;
   try{return fn(...a);}finally{for(const k of Object.keys(keep))table[k]=keep[k]!;renderer.toneMapping=tone;renderer.toneMappingExposure=exposure;}
  };
  const ownRender=renderer.render,ownCompile=renderer.compile,inner=renderer.render.bind(renderer);

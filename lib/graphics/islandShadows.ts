@@ -3,18 +3,18 @@ import {SUMMIT_BOX,summitGridGround} from '../town/summitIsle';
 import {SHADOW_EDGE_FADE} from './shadowEdgeFade';
 import {comicOn,islandSunOffset} from './comicLook';
 
-/** The island sun's fixed offset from its target (Town: sun.position = target + SUN_OFFSET). */
-// Lower the island key light from 36 to 31 degrees, lengthening street shadows by 20%.
-// Keep the sky disc and its ocean reflection in place, and preserve the low-sun comparison.
-const sun=islandSunOffset();
-export const SUN_OFFSET:readonly [number,number,number]=comicOn()&&sun[1]===252?[sun[0],210,sun[2]]:sun;
-const SUN_DISTANCE=Math.hypot(...SUN_OFFSET);
+/** The island sun's offset from its target (Town: sun.position = target + SUN_OFFSET). Its height follows the hour (setSunHour); round the compass it never moves, so the sky's sun disc and its path on the sea stay where they are.
+ *  Dec 28 2026 (owner: "golden low light ... long soft shadows"): 23 degrees at sunset, a shadow 2.3 x its thing's height; 31 by day and for the moon (36 until Dec 27). `?sun=low` keeps the low one at every hour. */
+const sun=islandSunOffset(),low=sun[1]!==252,SUN_HEIGHT={day:210,sunset:150,night:210} as const;
+export const SUN_OFFSET:[number,number,number]=[sun[0],comicOn()&&!low?SUN_HEIGHT.day:sun[1],sun[2]];
+/** The hour's sun height. True when it moved: the shadow fits must start again (Town). Only when a player changes the hour, never frame by frame: the kept shadow maps are redrawn once. */
+export function setSunHour(mode:keyof typeof SUN_HEIGHT){const y=SUN_HEIGHT[mode];if(low||!comicOn()||y===SUN_OFFSET[1])return false;SUN_OFFSET[1]=y;return true;}
 /** Receivers stand up to this high above the ground under them (roofs, the lighthouse gallery, tree tops). */
 export const RECEIVER_HEADROOM=24;
 /** The camera ray also meets roofs this high before it reaches the ground behind them. */
 const ROOF_PLANE=20;
 /** Casters above the receivers (tall trees and towers up-sun, a flying player) stay in front of the near plane: light-space metres. */
-export const CASTER_DEPTH=60;
+export const CASTER_DEPTH=80;// 60 until Dec 28 2026: under the low sunset sun a 30 m tower stands 76 m up-sun of its shadow's end
 /** How far along a view ray the shadows reach: at least SHADOW_REACH m, or SHADOW_REACH_SCALE × the distance to the ground at the
  *  bottom of the view (so a high camera, whose whole view is small on screen, still gets shadows everywhere it sees). The walk view
  *  sees ≤ ~140 m on flat ground (ultrawide corners; phones ~110 m), so only downhill views from Summit Isle's top end inside the view (where they fade, never cut). */
@@ -90,12 +90,13 @@ export function viewShadowFootprint(view:T.PerspectiveCamera,groundAt:(x:number,
  * dot products. No extra draws.
  */
 export function createIslandShadowFit(light:T.DirectionalLight,groundAt:(x:number,z:number)=>number=islandGroundForShadows){
- const basis=sunBasis(),target=new T.Vector3(),last=new T.Vector3(),lastQuat=new T.Quaternion();
+ let basis=sunBasis(),sunDistance=Math.hypot(...SUN_OFFSET),sunY=SUN_OFFSET[1];const target=new T.Vector3(),last=new T.Vector3(),lastQuat=new T.Quaternion();
  let rel:ShadowFootprint|null=null,areaCap=Infinity,halfX=0,halfY=0,nearOff=0,farOff=0,lastAspect=0,lastFov=0,lastZoom=0,lastMap=0,stale=true;
  const stats={refits:0,resizes:0,capped:0};
  let hold=false;
  function update(view:T.PerspectiveCamera){
   view.updateMatrixWorld();
+  if(sunY!==SUN_OFFSET[1]){sunY=SUN_OFFSET[1];basis=sunBasis();sunDistance=Math.hypot(...SUN_OFFSET);stale=true;halfX=halfY=0;}/* another hour */
   if(stale||!rel||view.position.distanceToSquared(last)>REFIT_MOVE*REFIT_MOVE||view.quaternion.angleTo(lastQuat)>.01||view.aspect!==lastAspect||view.fov!==lastFov||view.zoom!==lastZoom){
    const f=viewShadowFootprint(view,groundAt,basis),cx=view.position.dot(basis.right),cy=view.position.dot(basis.up),cz=view.position.dot(basis.depth);
    // Stored relative to the camera, so the box follows the camera smoothly between refits (the drift stays inside MARGIN).
@@ -122,12 +123,12 @@ export function createIslandShadowFit(light:T.DirectionalLight,groundAt:(x:numbe
   const texelX=2*halfX/light.shadow.mapSize.x,texelY=2*halfY/light.shadow.mapSize.y;
   const tx=Math.round((minX+maxX)/2/texelX)*texelX,ty=Math.round((minY+maxY)/2/texelY)*texelY,tz=Math.round((minZ+maxZ)/2/DEPTH_STEP)*DEPTH_STEP;
   target.set(0,0,0).addScaledVector(basis.right,tx).addScaledVector(basis.up,ty).addScaledVector(basis.depth,tz);
-  light.target.position.copy(target);light.position.copy(target).addScaledVector(basis.depth,-SUN_DISTANCE);
+  light.target.position.copy(target);light.position.copy(target).addScaledVector(basis.depth,-sunDistance);
   // Near/far (distance from the light): receivers' depth range, casters up to CASTER_DEPTH in front; 8 m steps with slack.
   const needNear=minZ-tz-CASTER_DEPTH,needFar=maxZ-tz+4;
   if(needNear<nearOff||needNear>nearOff+3*DEPTH_STEP)nearOff=Math.floor(needNear/DEPTH_STEP)*DEPTH_STEP;
   if(needFar>farOff||needFar<farOff-3*DEPTH_STEP)farOff=Math.ceil(needFar/DEPTH_STEP)*DEPTH_STEP;
-  const near=Math.max(.5,SUN_DISTANCE+nearOff),far=SUN_DISTANCE+farOff;
+  const near=Math.max(.5,sunDistance+nearOff),far=sunDistance+farOff;
   if(shadowCamera.near!==near||shadowCamera.far!==far){shadowCamera.near=near;shadowCamera.far=far;dirty=true;}
   if(dirty)shadowCamera.updateProjectionMatrix();
  }

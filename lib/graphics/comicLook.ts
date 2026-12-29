@@ -72,6 +72,22 @@ export const COMIC_GROUND_MARK={value:1};
 export function comicKeepTargetAlpha<M extends T.Material>(m:M):M{m.blending=T.CustomBlending;m.blendEquation=T.AddEquation;m.blendSrc=T.SrcAlphaFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.blendSrcAlpha=T.ZeroFactor;m.blendDstAlpha=T.OneFactor;return m;}
 export const COMIC_GRAIN={old:.035,clean:.012,grade2:.012} as const;
 export const COMIC_SHADE=[.74,.77,1.32] as const;
+/** TOWN AIR (Dec 28 2026; the owner's first two town changes: a light warm haze with distance, golden light and cool violet shade, over the whole island).
+ *  Twelve numbers an hour (islandLighting.ts AIR eases them with the lamps), read by every lit program:
+ *  uAir = how much of the horizon's colour the far land takes, how much warmer the haze is towards the sun, colour given back after the film curve, a softer shadow edge;
+ *  uAirLit = the fill where the sun shines (rgb in COMIC_SHADE's unit) and how far it replaces the violet one; uAirShade = a thin violet veil in the shade, so that no shadow falls to black.
+ *  Plain objects: three copies a vector into each material's own uniforms, a plain object it hands on as it is, so one write reaches every material (tests/town-atmosphere.cjs).
+ *  All 0 = the light as it was. Only a scene that carries `userData.air` has any: the dive room, the surf, the shops and the rooms are drawn by the same renderer and keep theirs. */
+const vec4=()=>({x:0,y:0,z:0,w:0});
+export type Air=Record<'uAir'|'uAirLit'|'uAirShade',{x:number;y:number;z:number;w:number}>;
+const NO_AIR:Air={uAir:vec4(),uAirLit:vec4(),uAirShade:vec4()};
+export const newAir=():Air=>({uAir:vec4(),uAirLit:vec4(),uAirShade:vec4()});
+export const AIR_UNIFORMS={uAir:{value:vec4()},uAirLit:{value:vec4()},uAirShade:{value:vec4()}};
+for(const k of ['lambert','phong','toon','standard','physical'] as const)Object.assign(T.ShaderLib[k].uniforms,AIR_UNIFORMS);
+/** Before a scene is drawn: its own air, or none. */
+export function airOf(scene:T.Object3D){const a=(scene.userData.air as Air|undefined)??NO_AIR;for(const k of ['uAir','uAirLit','uAirShade'] as const)Object.assign(AIR_UNIFORMS[k].value,a[k]);}
+/** The haze by distance (m): clear up to `from`, then a soft bell that reaches nearly all of its strength 2 x `reach` further out; `thin` of it is gone at `high` m above the sea, so roofs, the stadium's rim, the Summit and the lighthouse stand out of it. */
+export const HAZE={from:70,reach:260,thin:.45,high:60} as const;
 const f=(v:number)=>{const s=String(+v.toFixed(4));return s.includes('.')?s:s+'.';};
 
 /** Facing term (CAM-W1): a face turned this far from the sun (cosine of the true face normal and the sun direction below -x) takes no sun. */
@@ -106,7 +122,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 		{float cNL=saturate(dot(geometryNormal,directLight.direction));
 		 float cSh=dot(directLight.color,vec3(1.))/max(dot(comicSun,vec3(1.)),1e-5);
 		 #ifndef COMIC_PAPER_OLD
-		 cSh=smoothstep(.35,.65,cSh);
+		 cSh=smoothstep(.35-uAir.w,.65+uAir.w,cSh);
 		 #endif
 		 #ifdef COMIC_GROUND_BAND
 		 float cL=cNL*cSh,cW=.05;
@@ -127,7 +143,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 			${HEMI_LINE}
 			#else
 			{vec3 cH=getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ),cM=(hemisphereLights[ i ].skyColor+hemisphereLights[ i ].groundColor)*.5;
-			 irradiance+=mix(cH,cM,.45)*vec3(${f(sr)},${f(sg)},${f(sb)})*1.18+comicBounce;comicBounce=vec3(0.);}
+			 irradiance+=mix(cH,cM,.45)*mix(vec3(${f(sr)},${f(sg)},${f(sb)}),uAirLit.rgb,comicLit*uAirLit.w)*1.18+comicBounce;comicBounce=vec3(0.);}
 			#endif`);
  return head+out;
 }
@@ -136,7 +152,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 // (day 1.2, sunset .75, night .65), so it eases with the lamps and needs no uniform.
 const OPAQUE_PRE=/* glsl */`
 #if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
-outgoingLight=max(mix(vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),outgoingLight,1.+.35*smoothstep(.8,1.15,comicSun.b)),0.);
+outgoingLight=max(mix(vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),outgoingLight,1.+.35*smoothstep(.8,1.15,comicSun.b)),0.)+uAirShade.rgb*(1.-comicLit);
 #endif
 #if defined( COMIC_LIT ) && !defined( COMIC_SKIP ) && defined( COMIC_PAPER_OLD )
 {float cS=abs(fract((gl_FragCoord.x+gl_FragCoord.y)*.125)-.5)*2.;
@@ -220,13 +236,18 @@ export function comicChunks(table:Chunks):Partial<Chunks>|null{return patched(ta
 function patched(table:Chunks):Partial<Chunks>|null{
  const g2=comicGrade2(),lights=(g2?comicLightsChunk2:comicLightsChunk)(table.lights_fragment_begin);if(!lights)return null;
  if(g2)return {common:'#define COMIC_LOOK\n#define COMIC_GRADE2\n'+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE2+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST2,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
- // Ease lit scenery into the existing sky colour before the far clip fade. Short indoor
- // views, the sky and open water keep their own falloff. No extra pass or depth sample.
- const fog=table.fog_fragment?.replace('float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );',`$&
+ // Town air: the horizon's own colour over the far land (Dec 28 2026; it was 18 % at most and nobody saw it), after the curve, where the sky is drawn too, so far roofs sink into the sky
+ // they stand against. In front of the far clip fade (three's fog, untouched). Short views (rooms, tunnels), the sky, open water and the scenes without air have none.
+ const fog=table.fog_fragment?.replace('#ifdef USE_FOG',`$&
  #if defined( COMIC_LIT ) && !defined( COMIC_SKIP ) && !defined( FI_OPEN_WATER )
- fogFactor+=(1.-fogFactor)*(.18*smoothstep(30.,245.,vFogDepth)*smoothstep(180.,400.,fogFar));
+ {vec3 aC=gl_FragColor.rgb,aH=fogColor;float aD=max(vFogDepth-${f(HAZE.from)},0.)*${(1/HAZE.reach).toFixed(6)},
+ aK=uAir.x*(1.-exp(-aD*aD))*(1.-${f(HAZE.thin)}*saturate((cameraPosition.y-dot(vViewPosition,viewMatrix[1].xyz))*${(1/HAZE.high).toFixed(6)}))*smoothstep(180.,400.,fogFar);
+ #if NUM_DIR_LIGHTS > 0
+ float aS=saturate(-dot(geometryViewDir,directionalLights[0].direction));aH+=vec3(1.,.72,.35)*(uAir.y*aS*aS*aS);
+ #endif
+ gl_FragColor.rgb=mix(max(mix(vec3(dot(aC,vec3(.2126,.7152,.0722))),aC,1.+uAir.z),0.),aH,aK);}
  #endif`);
- return {...(fog?{fog_fragment:fog}:{}),common:'#define COMIC_LOOK\n'+(comicPaperOld()?'#define COMIC_PAPER_OLD\n':'')+table.common,lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
+ return {...(fog?{fog_fragment:fog}:{}),common:'#define COMIC_LOOK\n'+(comicPaperOld()?'#define COMIC_PAPER_OLD\n':'')+table.common+'\nuniform vec4 uAir,uAirLit,uAirShade;\n',lights_fragment_begin:lights,opaque_fragment:OPAQUE_PRE+table.opaque_fragment,color_fragment:table.color_fragment+COLOR_POST,lights_physical_pars_fragment:table.lights_physical_pars_fragment+PHYSICAL_POST};
 }
 
 /** Depth softness (owner Nov 27 2026). Tier 1 (every device with the ink pass): from `from` to `to` metres the picture eases toward
@@ -469,7 +490,7 @@ export function installComicLook(renderer:T.WebGLRenderer):boolean{
    try{(window as unknown as {__fiRtResize?:number}).__fiRtResize=rtResizes;}catch{}}
   return rtCur;};
  const baseRender=renderer.render.bind(renderer);plainRenders.set(renderer,baseRender);// rooms R4: the shop studios draw on the island renderer without the look
- const render=(scene:T.Object3D,camera:T.Camera)=>{
+ const render=(scene:T.Object3D,camera:T.Camera)=>{airOf(scene);
   const cam=camera as T.PerspectiveCamera;
   if(!passOn||renderer.getRenderTarget()!==null||!cam.isPerspectiveCamera||!(scene as T.Scene).isScene||scene===quadScene){comicStats.pass=false;return baseRender(scene,camera);}
   // coldfreeze item 0 (rtSets.ts rtStable): the size comes from the CSS viewport x ratio (one rounding, = rtSize) with a 1 px hysteresis,

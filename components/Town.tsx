@@ -195,7 +195,7 @@ import {quizOutcomeStep,type FieldSession} from '@/lib/town/formatLessons';
 import { PASSER, DEFENDER, passingLane, LessonPhase } from '@/lib/town/learning';
 import { lessonFormat, newAttempts, recordAttempt, strokeStartsAtBall, PASSER_FACING, REPLAY_SPEED, LESSON_FORMAT_KEY, type AttemptState, type AttemptRecord, type LessonFormat, type LessonPrediction, type StrokePoint } from '@/lib/town/learningPassLite';import { loadLessonEngine, lessonEngine } from '@/lib/town/learningPassLazy';/* night-trim: the pass-lesson engine loads when a lesson starts */
 import type { PuzzleWorld, PuzzleState } from '@/lib/passPuzzle';
-import { createIslandShadowFit, fitShadowsToBox, shadowAreaCap, SUN_OFFSET } from '@/lib/graphics/islandShadows';
+import { createIslandShadowFit, fitShadowsToBox, setSunHour, shadowAreaCap, sunBasis, SUN_OFFSET } from '@/lib/graphics/islandShadows';
 import { createVehicle } from '@/lib/graphics/vehicle';
 import {createBackpack} from '@/lib/graphics/backpack';
 import {createCoachPractice} from '@/lib/town/coachPractice';
@@ -780,7 +780,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     disposers.add(()=>characterArrival.dispose());
     yield;const camera=new T.PerspectiveCamera(40,1,1,500);let swimFovOff=0,swimFovBase=40;/* Oct 27 2026: the Swim fast FOV ease (swimMotion.ts fovKick) */if(returningFromArcade)camera.position.set(initialSpawn.x+18,23+fieldSurfaceHeight(initialSpawn.x,initialSpawn.z),initialSpawn.z+30);
     const hemi=new T.HemisphereLight('#ffe0aa','#9b785c',2.0);scene.add(hemi);
-    const sun=new T.DirectionalLight('#ffc477',3.0);sun.position.set(...SUN_OFFSET);sun.castShadow=true;sun.shadow.mapSize.set(quality.shadowSize,quality.shadowSize);Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:1,far:100});sun.shadow.normalBias=.12*2048/quality.shadowSize;/* bias scales with the texel: 1024² phones would show acne stripes on flat roofs at .12 (heat pass 4) */sun.shadow.bias=-.0002;sun.shadow.radius=3;scene.add(sun);scene.add(sun.target);
+    const sun=new T.DirectionalLight('#ffc477',3.0);setSunHour(timeRef.current);sun.position.set(...SUN_OFFSET);sun.castShadow=true;sun.shadow.mapSize.set(quality.shadowSize,quality.shadowSize);Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:1,far:100});sun.shadow.normalBias=.12*2048/quality.shadowSize;/* bias scales with the texel: 1024² phones would show acne stripes on flat roofs at .12 (heat pass 4) */sun.shadow.bias=-.0002;sun.shadow.radius=3;scene.add(sun);scene.add(sun.target);
     try{const t=readTimeOfDay();/* owner Nov 27 2026: Day (midday) / Sunset (golden hour) / Night; a 'day' saved before that was the golden hour and becomes 'sunset' once (timeOfDay.ts) */timeRef.current=t;setTimeOfDay(t);}catch{}
     // `?look=comic&time=day|sunset|night` (review aid, comic look only): force a preset for a shot. Not saved.
     try{const forced=comicTimeOverride();if(forced){timeRef.current=forced;setTimeOfDay(forced);}}catch{}
@@ -1678,8 +1678,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
     let hopSquash=0,hopAge=9,hopPitch=0,camGroundY=NaN;
     const coarse=window.matchMedia("(pointer: coarse)").matches;
     const pitchVisibility=createPitchVisibility(),fieldCardExit=new Map<HTMLButtonElement,number>();
-    const shadowBasis=new T.Matrix4().lookAt(new T.Vector3(...SUN_OFFSET),new T.Vector3(),new T.Vector3(0,1,0));
-    const shadowRight=new T.Vector3().setFromMatrixColumn(shadowBasis,0),shadowUp=new T.Vector3().setFromMatrixColumn(shadowBasis,1);
+    let {right:shadowRight,up:shadowUp}=sunBasis();
     const islandShadowFit=createIslandShadowFit(sun);// the sun's shadow box follows the camera's view, terrain heights included (Summit Isle cut-off fix)
     let last=performance.now(),frame=0,elapsed=0,accumulator=0,disposed=false,lastDistrict:District='coast',lastHud=0,goalTimer=0,lastFieldCheck=-Infinity,cachedVisibleVenue:LiveFormat|null=null,lmVenue:LiveFormat|null=null;
     disposers.add(()=>{disposed=true;cancelAnimationFrame(frame);});
@@ -2493,7 +2492,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       world.plazaFlags.update(active&&!fieldMenu.current?dt:0,reduced);
       propReactions.update(active&&!fieldMenu.current?dt:0,reduced);
       ballReactions.update(active&&!fieldMenu.current?dt:0,camera,reduced,!fieldMenu.current&&!lessonRef.current);
-      lighting.update(timeRef.current,dt,reduced);if(signalMode!==timeRef.current){signalMode=timeRef.current;world.updateTrafficSignals(timeRef.current);streetTraffic.setTimeOfDay(timeRef.current);}
+      lighting.update(timeRef.current,dt,reduced);if(signalMode!==timeRef.current){signalMode=timeRef.current;if(setSunHour(timeRef.current)){({right:shadowRight,up:shadowUp}=sunBasis());shadowElevation=NaN;}/* the sun's height is the hour's: every shadow fit starts again */world.updateTrafficSignals(timeRef.current);streetTraffic.setTimeOfDay(timeRef.current);}
       streetTraffic.root.visible=!fieldMenu.current&&!lessonRef.current&&!s2In();/* stadium-S1b F1: no traffic drawn or updated inside the bowl */
       if(truckBoostRequested.current){truckBoostRequested.current=false;if(streetTraffic.rider.index>=0)streetTraffic.boost();}
       if(truckHonkRequested.current){truckHonkRequested.current=false;if(streetTraffic.rider.index>=0)sound.honk();}
