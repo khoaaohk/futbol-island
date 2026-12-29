@@ -24,9 +24,9 @@ import {HARBOUR_WORDS} from '@/lib/town/comicHarbourDress';
 import {COMIC_LANDMARKS,CLASSIC_MAP_NAMES,type MapNames} from '@/lib/town/mapLayout';
 import {PAPER,RING,RING_NAME,SHORE_RINGS,softRing,WAVES} from '@/lib/town/mapSheet';
 
-/** The comic map's palette (toned down Nov 29 2026, owner: "too vibrant"; muted toward the island's Sunset tones): the comic world's own colours (comicProps COMIC_PAINT, the sign ink, the sea and sand presets). */
-export const COMIC_MAP={ink:'#2c2433',/** the edge of a house, a pitch, the pier: its own ground a shade darker, not a line */edge:'#2c24332e',/** the lines the small pictures are drawn with */pen:'#7a6468',/** the dots of the tunnel */halo:'#43686a',/** round the names that stand on their ground without paper: grass, the futsal court */pitchDeep:'#4f8052',courtDeep:'#3a7096',sea:'#5b8fa8',seaMid:'#7fb2bd',shallows:'#b5d6cc',foam:'#fdfaf0',sand:'#ecd0a6',sandDeep:'#dfb98a',grass:'#8fae74',grass2:'#7a9d68',grove:'#5d8660',
- paving:'#ead6c0',road:'#8c8694',wood:'#bf9566',woodD:'#8f6845',pitch:'#6f9f63',pitchStripe:'#80ad70',line:'#fdfaf0',court:'#6394b0',cream:'#fdfaf0',pond:'#7fb2bd',coral:'#d17e63',yellow:'#e6c264',teal:'#4f8983',red:'#cf6460',navy:'#46688a',
+/** The comic map's palette (toned down Nov 29 2026, owner: "too vibrant"; muted toward the island's Sunset tones; Dec 28 2026: stone, roads, grass and pitches follow the town's new paints, groundPaint.ts, still muted): the comic world's own colours (comicProps COMIC_PAINT, the sign ink, the sea and sand presets). */
+export const COMIC_MAP={ink:'#2c2433',/** the edge of a house, a pitch, the pier: its own ground a shade darker, not a line */edge:'#2c24332e',/** the lines the small pictures are drawn with */pen:'#7a6468',/** the dots of the tunnel */halo:'#43686a',/** round the names that stand on their ground without paper: grass, the futsal court */pitchDeep:'#3f7a55',courtDeep:'#3c5f88',sea:'#5b8fa8',seaMid:'#7fb2bd',shallows:'#b5d6cc',foam:'#fdfaf0',sand:'#efd8b2',sandDeep:'#dfb98a',grass:'#8eb47c',grass2:'#78a26d',grove:'#5d8660',
+ paving:'#d9dde6',road:'#7e899d',wood:'#bf9566',woodD:'#8f6845',pitch:'#62ad79',pitchStripe:'#76ba89',line:'#fdfaf0',court:'#6485ac',cream:'#fdfaf0',pond:'#7fb2bd',coral:'#d17e63',yellow:'#e6c264',teal:'#4f8983',red:'#cf6460',navy:'#46688a',
  chip:'#fdfaf0',station:'#f7e3b0',market:'#f5d2c0'} as const;
 const C=COMIC_MAP;
 type Footprint={x:number;z:number;w:number;d:number;cornerRadius?:number;name?:string};

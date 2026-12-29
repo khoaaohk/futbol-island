@@ -6,7 +6,7 @@ export const STONE='#cfd6e4',ROAD='#667594',COURT='#5f7fa6';
 const PAINT:Record<string,string>={
  /* paving, kerbs and ramps, trail rims, the ring round the stadium's pitch */'#eddfbb':STONE,'#eddfbc':'#cfd6e5'/* the shuttle road's own pavement (shuttleBuild.ts RL_PAVE) */,'#d2bc94':'#c3cad8','#cdbb93':'#b7bfcd','#c9b892':'#bcc4d2','#c1b699':'#b0b8c7','#bfae87':'#b3bac7',
  /* the sea walls, the causeway's banks and the lighthouse jetty (with the caps' own tint the wall's top comes out as the paving's stone) */'#bca987':'#a4a2a6','#e2d5b5':'#c9d0dd',
- /* roads; grass pitches (the coaches' practice ground) */'#737c75':ROAD,'#7ba476':PITCH_GREEN};
+ /* roads; the konbini's car park (it came out olive brown under the golden sun); grass pitches (the coaches' practice ground) */'#737c75':ROAD,'#65716e':'#5b6a8a','#7ba476':PITCH_GREEN};
 export const groundPaint=(hex:string)=>comicOn()&&PAINT[hex]||hex;
 /** The builders' name of a paint (no #): what reads a piece by its colour (wallArt.ts RETONE) knows the names. */
 export const paintName=(hex:string)=>{for(const k in PAINT)if(PAINT[k].slice(1)===hex)return k.slice(1);return hex;};
