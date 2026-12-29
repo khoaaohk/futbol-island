@@ -4,7 +4,6 @@
 // The stored choice and the grown-up lock live in lib/multiplayerAllowed.ts (this folder never names browser storage).
 import { useSyncExternalStore } from 'react';
 import { publicWorldEnabled } from './publicFlag';
-import { holdoutDefaultMode } from './holdout';
 import { multiplayerLock, readPresenceChoice, writePresenceChoice, subscribeMultiplayerAllowed, type MultiplayerLock } from '../multiplayerAllowed';
 import { inSharedMatch, onSharedMatch } from './sharedMatch';
 
@@ -45,7 +44,7 @@ export function resolvePresence(i: PresenceInputs): { mode: PresenceMode; reason
 export interface PresenceState {
   /** The player's choice (what the switch shows as selected). */
   choice: PresenceChoice;
-  /** No stored choice: the choice is the holdout arm's default (90% public, 10% solo). */
+  /** No stored choice: the default, with other players (no device starts alone since Dec 29 2026). */
   defaulted: boolean;
   /** The effective mode, and why it differs from the choice. */
   mode: PresenceMode; reason: PresenceReason;
@@ -77,8 +76,7 @@ let offLock: (() => void) | null = null, offMatch: (() => void) | null = null;
 
 function compute(): PresenceState {
   const flag = publicWorldEnabled(), lock = multiplayerLock(), stored = readPresenceChoice();
-  // The holdout seed is made only when the feature exists in this build (flag on) and nothing was chosen yet.
-  const choice: PresenceChoice = stored ?? (flag ? holdoutDefaultMode() : 'solo');
+  const choice: PresenceChoice = stored ?? (flag ? 'public' : 'solo');
   const r = resolvePresence({ flag, lock, tutorialDone, relay, party, choice });
   return { choice, defaulted: stored === null, mode: r.mode, reason: r.reason, lock, flag, tutorialDone, relay, party, connected, count, sharedMatch: inSharedMatch() };
 }

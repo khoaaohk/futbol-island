@@ -17,7 +17,7 @@ export function publicWorldEnabled(): boolean {
 
 /**
  * Phase 2 (Nov 12 2026): the holdout READING (docs/multiplayer/PHASE2-VERIFY.md). The 10% holdout arm itself is wired with the
- * public flag (lib/multiplayer/holdout.ts); this second switch adds the per-arm outcome totals (island minutes and returning
+ * public flag (ended Dec 29 2026); this second switch adds the per-arm outcome totals (island minutes and returning
  * visits per arm, lib/analytics/publicEvents.ts) and the admin card that compares the arms (lib/analytics/holdoutReport.ts).
  * OFF until legal sign-off (lawyer question 5: is a holdout arm "profiling"?): set NEXT_PUBLIC_PUBLIC_HOLDOUT_READING=1 on top
  * of the two public flags. Counts only; no new personal data either way.

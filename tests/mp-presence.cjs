@@ -17,7 +17,7 @@ function world(env={NEXT_PUBLIC_MULTIPLAYER:'1',NEXT_PUBLIC_MULTIPLAYER_URL:'htt
     return mod.exports;}
   const L=p=>load(path.join(ROOT,p+'.ts'));
   return{L,local,session,env,P:L('multiplayer/protocol/index'),conn:L('lib/multiplayer/connection'),pm:L('lib/multiplayer/presenceMode'),pw:L('lib/multiplayer/publicWorld'),
-    st:L('lib/multiplayer/store'),sg:L('lib/multiplayer/strangers'),sm:L('lib/multiplayer/sharedMatch'),idx:L('lib/multiplayer/index'),al:L('lib/multiplayerAllowed'),ho:L('lib/multiplayer/holdout')};}
+    st:L('lib/multiplayer/store'),sg:L('lib/multiplayer/strangers'),sm:L('lib/multiplayer/sharedMatch'),idx:L('lib/multiplayer/index'),al:L('lib/multiplayerAllowed')};}
 
 function makeClock(){let now=1e6,seq=0;const timers=[],delays=[];
   return{now:()=>now,delays,setTimeout:(fn,ms)=>{const h={id:++seq,at:now+ms,fn};timers.push(h);delays.push(ms);return h.id;},
@@ -67,9 +67,9 @@ t('resolvePresence: flag, each lock value, tutorial, stored choice, party wins, 
 });
 
 t('store: every device starts with other players when nothing is stored (the holdout ended Dec 29 2026), a stored choice wins, flag off never makes a seed',()=>{
-  const on='0'.repeat(32),seeds=Array.from({length:300},(_,i)=>i.toString(16).padStart(32,'0'));
+  const on='0'.repeat(32);
   let W=world();W.local.setItem('fi2-holdout-v1',on);let s=W.pm.presence.get();assert.equal(s.choice,'public');assert.equal(s.defaulted,true);
-  {const H=world().ho;assert(seeds.every(x=>H.holdoutArmFor(x)==='on'),'no seed starts alone, the ones drawn before Dec 29 included');}
+  W=world();assert.equal(W.pm.presence.get().choice,'public');assert.equal(W.local.getItem('fi2-holdout-v1'),null,'no random seed is made on the device any more');
   W=world();W.local.setItem('fi2-presence-mode-v1','others');s=W.pm.presence.get();assert.equal(s.choice,'public');assert.equal(s.defaulted,false);
   W=world();W.local.setItem('fi2-presence-mode-v1','solo');assert.equal(W.pm.presence.get().choice,'solo');
   W=world({NEXT_PUBLIC_MULTIPLAYER:'1'});s=W.pm.presence.get();assert.equal(s.mode,'solo');assert.equal(s.reason,'flag');assert.equal(W.local.getItem('fi2-holdout-v1'),null,'no seed without the flag');

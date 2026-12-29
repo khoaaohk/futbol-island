@@ -26,7 +26,7 @@ function emit(id:string){
  sent.set(id,n+1);count(id);
 }
 
-/** The holdout arm this tab started with (lib/multiplayer/holdout.ts holdoutArm()), once per tab session. */
+/** The holdout arm this tab started with (always 'on' since Dec 29 2026: the holdout ended), once per tab session. */
 export function countPublicArm(arm:'on'|'hold',back=false){
  emit(arm==='hold'?'mp:pub_arm_hold':'mp:pub_arm_on');
  tabArm=arm;// phase 2: the arm the holdout reading files this tab's minutes under
