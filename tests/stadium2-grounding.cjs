@@ -21,7 +21,7 @@ const v=new T.Vector3();
 /** Bottom of a mesh: every vertex within 1 cm of its lowest (a flat piece: all) against groundLift. */
 function foot(o,E){const bb=new T.Box3().setFromObject(o),pos=o.geometry.getAttribute('position');if(!pos||bb.isEmpty())return null;const flat=bb.max.y-bb.min.y<.012;let dmin=1e9,dmax=-1e9,sx=0,sz=0,n=0;
  for(let k=0;k<pos.count;k++){v.fromBufferAttribute(pos,k).applyMatrix4(o.matrixWorld);if(!flat&&v.y>bb.min.y+.01)continue;const d=v.y-E.groundLift(v.x,v.z);if(d<dmin)dmin=d;if(d>dmax)dmax=d;sx+=v.x;sz+=v.z;n++;}
- return {fx:sx/n,fz:sz/n,x:(bb.min.x+bb.max.x)/2,z:(bb.min.z+bb.max.z)/2,fw:Math.max(bb.max.x-bb.min.x,bb.max.z-bb.min.z),h:bb.max.y-bb.min.y,minY:bb.min.y,flat,dmin,dmax,c:o.material&&o.material.color?o.material.color.getHexString():'',tag:o.userData.propTag&&o.userData.propTag.kind||'',tint:!!o.userData.vertexTint,leaf:!!(o.userData.leafShade&&!o.userData.propTag?.kind?.startsWith('tree')&&!o.userData.propTag?.kind?.startsWith('palm'))};}
+ return {fx:sx/n,fz:sz/n,x:(bb.min.x+bb.max.x)/2,z:(bb.min.z+bb.max.z)/2,fw:Math.max(bb.max.x-bb.min.x,bb.max.z-bb.min.z),h:bb.max.y-bb.min.y,minY:bb.min.y,flat,dmin,dmax,c:o.material&&o.material.color?o.material.color.getHexString():'',tag:o.userData.propTag&&o.userData.propTag.kind||'',lawn:o.userData.once===true/* planted by the lawns' own plan (lawnLife.ts) */,tint:!!o.userData.vertexTint,leaf:!!(o.userData.leafShade&&!o.userData.propTag?.kind?.startsWith('tree')&&!o.userData.propTag?.kind?.startsWith('palm'))};}
 const f3=n=>n.toFixed(3);
 (async()=>{
  const whole=process.argv.includes('--whole');
@@ -88,8 +88,13 @@ const f3=n=>n.toFixed(3);
   const IS=off.L('lib/graphics/islandShore.ts');assert.equal(IS.SHORE_GRID.MIN_X,-422);assert.equal(IS.SHORE_GRID.NX,1302);});
  await ok('switch ON vs OFF: every tree east of x -60 (and on the other isles) is the same: count, position, height',()=>{
   const key=f=>`${f.x.toFixed(2)},${f.z.toFixed(2)},${f.minY.toFixed(3)},${f.h.toFixed(3)}`;
-  const east=L=>L.filter(f=>(f.tag==='tree'||f.tag==='palm')&&f.x>-60&&Math.hypot(f.x,f.z)>4/* unplaced kit templates at the origin */).map(key).sort();const a=east(feetOn),b=east(feetOff);
+  const east=L=>L.filter(f=>(f.tag==='tree'||f.tag==='palm')&&!f.lawn&&f.x>-60&&Math.hypot(f.x,f.z)>4/* unplaced kit templates at the origin */).map(key).sort();const a=east(feetOn),b=east(feetOff);
   console.log(`     ${a.length} tree / palm pieces east of x -60`);assert.ok(a.length>100);assert.deepEqual(a,b);});
+ /* The lawns' own trees (Dec 28 2026) look for free lawn in the island they are planted on, and the stadium brings roads and walks the other
+    island does not have: a few stand elsewhere. So they are counted apart from the town's, which may not differ, and each has to stand on its ground. */
+ await ok('the lawns\' own trees: planted in both islands, every foot in the ground',()=>{
+  for(const [name,L] of [['ON',feetOn],['OFF',feetOff]]){const own=L.filter(f=>f.lawn&&f.tag==='tree'&&Math.hypot(f.x,f.z)>4/* a palm's pieces hang in a group that is taken apart later: tests/lawn-life.cjs and grounding.cjs look at those */),low=own.filter(f=>!f.flat&&f.dmin<1),bad=low.filter(f=>f.dmax>.03||f.dmin<-.35);
+   console.log(`     ${name}: ${own.length} pieces, ${low.length} of them trunks`);assert.ok(low.length>=20,name+': '+low.length+' trunks');assert.deepEqual(bad.map(f=>`${f.x.toFixed(1)},${f.z.toFixed(1)} ${f.tag} ${f3(f.dmin)}..${f3(f.dmax)}`),[],name);}});
  if(whole)for(const [name,L] of [['ON',feetOn],['OFF',feetOff]]){const bad=L.filter(f=>(f.tag==='tree'||f.tag==='palm')&&!f.flat&&(f.dmax>.03||f.dmin<-.25)&&f.dmax<.6);
   console.log(`     whole island ${name}: ${bad.length} tree / palm pieces with a foot > 3 cm over the ground`);for(const f of bad.slice(0,40))console.log(`       (${f.x.toFixed(1)},${f.z.toFixed(1)}) ${f.tag} ${f.c} foot ${f3(f.dmin)}..${f3(f.dmax)}`);}
  console.log(failed?`${failed} FAILED`:'all ok');process.exit(failed?1:0);
