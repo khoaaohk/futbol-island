@@ -19,13 +19,13 @@ export function drawAlone(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera
  /* (nothing drawn at all: the room holds its picture back) */return i.render.frame!==frame&&i.render.calls>calls;}
 export interface AheadOptions<M>{/** 0 = turned away, 1 = drawn, 2 = and with a program that was never drawn before. */draw(m:M):0|1|2;/** Its program was turned away before and is still not drawn: whoever wears the same need not ask as well (thirty kinds of plants have one program, and each question is a look through the whole scene). */barred(m:M):boolean;/** One bite of work just before a picture. */bite(f:()=>void):Promise<unknown>;/** It is still there: its shape was not thrown away meanwhile. */here(m:M):boolean;/** You are below, or all is over: nothing is drawn ahead any more, what is left comes when you meet it. */stop():boolean;/** The picture before this one came late: it gets nothing more to do. */behind?():boolean}
 /** So many pictures a thing is tried, and so many things with a known program are drawn in one picture. */
-export const TRIES=150,A_PICTURE=8,/** So many pictures the guard keeps free after a first drawing (noBlockPrograms.ts FIRST_DRAW_GAP). */REST=2,/** So many pictures behind late ones are left out in a row, no more: a phone that is always late gets there as well. */PATIENCE=3;
+export const TRIES=150,A_PICTURE=8,/** So many pictures the guard keeps free after a first drawing (noBlockPrograms.ts FIRST_DRAW_GAP). */REST=2,/** So many late pictures in a row are a hitch; more are how this phone draws, and it goes on as fast as any other. */PATIENCE=2;
 export function createAhead<M>(o:AheadOptions<M>){
- const late:[M,number][]=[];let on=false,rest=0,left_=0;
+ const late:[M,number][]=[];let on=false,rest=0,slow=0;
  return{
   /** Each of them once, as many a picture as fit; true = this one filled its picture. */*first(all:readonly M[]):Generator<boolean,void>{for(const m of all){const did=o.barred(m)?0:o.draw(m);if(!did)late.push([m,0]);yield did===2;}},
   /** What was turned away, until none is left. */async again(){if(on)return;on=true;
-   try{while(late.length&&!o.stop())await o.bite(()=>{if(rest>0){rest--;return;}if(o.behind?.()&&left_<PATIENCE){left_++;return;}left_=0;
+   try{while(late.length&&!o.stop())await o.bite(()=>{slow=o.behind?.()?slow+1:0;if(rest>0){rest--;return;}if(slow>0&&slow<=PATIENCE)return;
     for(let n=0;n<A_PICTURE&&late.length&&!o.stop();n++){const q=late[0],did=o.here(q[0])?o.draw(q[0]):1;if(!did&&++q[1]<TRIES)return;late.shift();if(did===2)rest=REST;if(did!==1)return;}});}finally{on=false;}},
   /** The smallest rank first; those of the same rank stay as they were. */sort(rank:(m:M)=>number){const l=late.map(q=>[rank(q[0]),q] as const).sort((a,b)=>a[0]-b[0]);for(let i=0;i<l.length;i++)late[i]=l[i][1];},
   /** How many still wait. */get left(){return late.length;}};}
