@@ -58,11 +58,13 @@
 .arrow[data-dir=left]{left:12px;top:72%;margin-top:-22px}/* not half way up: there stands the West station's name on a wide screen (Dec 25 2026: the sea goes on past it, so these two show there now) */
 .arrow[data-dir=right]{right:12px;top:72%;margin-top:-22px}
 
-/* Turns the sheet over (Dec 27 2026, lib/town/mapSheet.ts): on both sides at the same place (lib/under/seaChart.ts .ud-turn). */
-.turn{position:absolute;z-index:2;top:12px;left:12px;display:flex;align-items:center;gap:6px;box-sizing:border-box;height:44px;padding:0 13px 0 10px;border:var(--btn-rim-width) solid var(--btn-rim);border-radius:999px;background:var(--btn-gold) var(--btn-grain) center/128px 128px;background-blend-mode:soft-light;color:var(--btn-ink);box-shadow:var(--btn-shadow-gold);font:800 14px/1.1 var(--btn-font,Arial),sans-serif;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.turn svg{width:20px;height:20px}
-.turn:active{translate:0 var(--btn-press);box-shadow:var(--btn-shadow-gold-pressed)}
+/* Turns the sheet over (Dec 27 2026, lib/town/mapSheet.ts): on both sides at the same place, in the header across from Done, words only and in the
+   quieter mint, Done alone is gold (owner, Dec 29 2026; lib/under/seaChart.ts .ud-turn is the same button on the sea's side). */
+.dialog .panel>header{grid-template-columns:102px minmax(0,1fr) 102px}
+.dialog .panel>header>.turn.turn{grid-column:1;justify-self:start;display:block;box-sizing:border-box;width:auto;height:44px;padding:0 11px;border:var(--btn-rim-width) solid var(--btn-rim);border-radius:999px;background:var(--btn-mint);color:var(--btn-ink);box-shadow:0 5px 0 var(--btn-mint-edge);font:600 14px/1.1 var(--btn-font,Arial),sans-serif;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dialog .panel>header>.turn.turn:active{translate:0 var(--btn-press);box-shadow:0 2px 0 var(--btn-mint-edge)}
 .turn:focus-visible{outline:var(--btn-focus);outline-offset:var(--btn-focus-offset)}
+@media(max-width:389px){.dialog .panel>header h2{font-size:21px}}
 /* the sea's side lies over this one: once it is there, this one is not drawn (and Done does not show it again) */
 .dialog[data-side=sea] .panel{visibility:hidden;transition:visibility 0s .2s}
 /* laid over the sea's own map: one picture fades into the other, nothing moves */
@@ -84,17 +86,15 @@
 }
 /* very small phones: the title keeps its line, the key its margins (it ran off both edges), as on the sea's side */
 @media(max-width:350px){
- .dialog .panel>header{grid-template-columns:0 minmax(0,1fr) 76px}.dialog .panel>header>div{justify-content:start;text-align:left}
+ .dialog .panel>header{grid-template-columns:auto minmax(0,1fr) 76px}.dialog .panel>header h2{font-size:19px}.dialog .panel>header>.turn.turn{padding:0 8px;font-size:13px}
  .legend,.legend[data-legend-count="7"],.legend[data-legend-count="8"]{grid-template-columns:repeat(3,max-content);column-gap:9px;font-size:11px}
  .legend li,.legendTip{gap:4px}
- .turn{padding:0 11px;font-size:13px}.turn svg{display:none}
 }
 @media(max-height:500px){
  .dialog .panel>.body{padding:0 max(var(--phone-gutter),env(safe-area-inset-right,0px)) 10px max(var(--phone-gutter),env(safe-area-inset-left,0px))}
  .frame{border-width:4px;border-radius:24px 30px 22px 26px}
  /* a column at the right edge (Dec 27 2026): in the middle the lower one lay on the 11v11 pitch and the History Museum */
  .arrow[data-dir=up],.arrow[data-dir=down]{left:auto;right:12px;margin-left:0}.arrow[data-dir=up]{top:8px}.arrow[data-dir=down]{bottom:10px}.arrow[data-dir=left],.arrow[data-dir=right]{top:50%;bottom:auto;margin-top:-22px}
- @media(max-width:700px){.turn{padding:0 11px;font-size:13px}.turn svg{display:none}}
  /* Landscape phones (Oct 23 2026, landscape audit batch 3): the map is CONTAINED here (MAP_FIT_QUERY in IslandTravelMap.tsx), so the
     whole island and every pin (History Museum) show without panning. The key stays ONE row when it fits (6 or 7 entries; flex
     wrap keeps it balanced as 4 + 3 only when it cannot), and its V / F / J buttons are 44 px tall boxes, not 22 px + ::before. */
@@ -107,7 +107,7 @@
 
 /* Shared button hover (owner, Nov 23 2026; tokens in app/globals.css --btn-hover-*): mouse only, brighten + gold ring outline. Hover only. */
 @media(hover:hover) and (pointer:fine){
- .turn.turn:hover,.arrow.arrow:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
+ .dialog .panel>header>.turn.turn:hover,.arrow.arrow:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
 
 /* Comic look (`?look=comic`; map restyle, Nov 28 2026, owner: "fix the visual for the map to match more with the new comic style").

@@ -10,7 +10,7 @@
  * Kind to children: nobody is hurt or afraid for long, nobody hunts, nothing is lost. No three.js objects and nothing allocated while you swim: numbers lie in B, YOU and N.
  */
 import type {Object3D} from 'three';
-import {AROW,begin,HERE,PUSHED,pushed,SEA,TRAITS} from './life/act';
+import {AROW,begin,HERE,played,PUSHED,pushed,SEA,TRAITS} from './life/act';
 import {ROW,YOU_THERE,type Bumped,type Knock,type Shake} from './life/kit';
 import {MEET,type SwimState} from './swim';
 /** Half sizes of the core along its nose, its side and up; `r` = the round skin over it; its middle over and before the point it is placed by; `m` = how heavy, a swimmer is 1. `thin`: too small to feel: it makes way and answers, you swim on. */
@@ -114,7 +114,7 @@ export function createBumps(o:BumpHost){
  /** You ran into each other, at N[3..5], `away` = how fast you came together. */
  const strike=(j:number)=>{const b=j*ST,c=away[0],K=KN[j]!,r=B[b+21],R=K.row,again=time.value-R[r+6]<REST,w=B[b+22]?B[b+16]/(B[b+16]+Y[4]):0,/* how fast you came before the water in front of a great one slowed you: a part of it is still in the spring */came=B[b+16]>=CUSHION.m&&time.value-SPENT[0]<.5&&SPENT[1]>c?SPENT[1]:c;
   if(!o.calm&&w>0){const most=BOUNCE.most/(1+.12*(Y[4]-1))/* a heavy ride springs back less */*(came>c+.5?CUSHION.spring:1),k=Math.min(most,BOUNCE.least+(c+(came-c)*CUSHION.back)*BOUNCE.back)*w*(again?BOUNCE.again:1);/* handed over within a tenth of a second (meet): springy, and soft for the lens */KICK[0]+=N[3]*k;KICK[1]+=N[4]*k*(K.trait?.t==='play'?.25:came>c+.5?.4:.7);KICK[2]+=N[5]*k;const x=KICK[0]+S.kx,y=KICK[1]+S.ky,z=KICK[2]+S.kz,v=Math.sqrt(x*x+y*y+z*z);if(v>most){const m=most/v;KICK[0]=x*m-S.kx;KICK[1]=y*m-S.ky;KICK[2]=z*m-S.kz;}}
-  /* it plays round you while you hang there, and its side brushes past you: that is no blow, it only makes room */if(K.act[r/ROW*AROW]>=5&&K.trait?.t==='play'&&HERE[12]<.6&&c<4){R[r+3]+=N[7]*c*.3;R[r+4]+=N[8]*c*.2;R[r+5]+=N[9]*c*.3;return;}
+  /* it plays round you while you hang there, and its side brushes past you: that is no blow, it only makes room */if(K.trait?.t==='play'&&HERE[12]<.6&&c<4&&played(K,r/ROW,time.value)){R[r+3]+=N[7]*c*.3;R[r+4]+=N[8]*c*.2;R[r+5]+=N[9]*c*.3;return;}
   const g=Math.min(6.5,c*1.5+.5)*(1-w)*(again?.4:1)*(B[b+22]?1:.4);R[r+3]+=N[7]*g;R[r+4]+=N[8]*g*.7;R[r+5]+=N[9]*g;away[1]=Math.min(1,.22+(came-.25)/6.5);answer(j,'you');};
  /** Its group is turned or grown as a whole: the ways of its rows are not the sea's. */
  const turned=(e:One)=>{const G=e.root.matrix.elements;return G[0]!==1||G[5]!==1||G[10]!==1||G[12]!==0||G[13]!==0||G[14]!==0;};
