@@ -34,5 +34,5 @@ export function createBites(o:BitesOptions){
   share(lot:number,free=lot){fresh();if(pic!==beat)lot=free;ask();let dry=stirred?0:TURNS,did=false;
    /* `from`: what an await sets free runs between two of these turns; it is time of this beat too */let from=-1;
    const go=()=>{if(!o.alive())return;if(from>=0){spend(now()-from);from=-1;}if(used>=lot)return;soon(()=>{from=now();});const a=now();let n=0;while(used+now()-a<lot&&o.alive()&&(step(false)||also()))n++;done+=n;if(n){spend(now()-a);dry=0;did=true;}if(dry++<TURNS)soon(go);};go();return did;},
-  /** Something waits that can be done. */get waits(){return queue.length>0||asks.length>0||theirs();},get done(){return done;},clear(){queue.length=0;asks.length=0;}};}
+  /** Something waits that can be done. */get waits(){return queue.length>0||asks.length>0||theirs();},/** The same without what nobody waits for (underWorld.ts `late`). */get needs(){return asks.length>0||theirs()||queue.some(j=>j.n!=='late draw');},get done(){return done;},clear(){queue.length=0;asks.length=0;}};}
 export type Bites=ReturnType<typeof createBites>;

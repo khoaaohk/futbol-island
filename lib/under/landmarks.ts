@@ -6,7 +6,7 @@ import * as T from 'three';
 import {dice,FOOT,Shape,rgb,whole,type V3} from './shapes';
 import {bone,none,ROCK,ROCK2,rough,settle,standing,stone,type Built,type Floor,type Steps} from './stones';
 import {boxSolid,frame,goalShape,shipSteps,shipSolid} from './wrecks';
-import {NOOKS,type Nook,CAVES,MARKS,PITCH,wayAt,type Mark} from './seaPlaces';
+import {NOOKS,type Nook,CAVES,MARKS,PITCH,ROWS,wayAt,type Mark} from './seaPlaces';
 import {REEFS,type ReefSpot} from './seaFinds';
 import {chestAndClam} from './finds';
 import {bommie,boulders,float,line,pen,roots,stars,vent} from './habitatMarks';
@@ -109,13 +109,15 @@ function* cup(m:Mark,floor:Floor):Steps{const b=none(),x=m.x-ORIGIN.x,z=m.z-ORIG
  for(let i=0;i<12;i++){const a=i/12*6.2832;s.tube([[Math.sin(a)*1.35,5.6,Math.cos(a)*1.35],[Math.sin(a)*2.42,6.7,Math.cos(a)*2.42],[Math.sin(a)*2.98,8.1,Math.cos(a)*2.98]],[.10,.16,.05],6,{c:GOLD,pat:.95,tip:[.1,.3]});}
  for(const e of [-1,1]){const C=new T.CatmullRomCurve3([[3.1,9.6],[4.4,10.0],[5.2,9.2],[5.0,7.8],[3.9,6.7],[2.4,6.4]].map(([x,y])=>new T.Vector3(e*x,y,0))),n=14;s.tube(C.getPoints(n).map(v=>[v.x,v.y,v.z] as V3),Array.from({length:n+1},(_,i)=>.22+.13*Math.sin(Math.PI*(.12+.76*i/n))),9,{c:GOLD,pat:.95,tip:[0,.2]},{ball:true});}yield;
  s.add(new Shape().blob([0,0,0],[.62,.62,.62],{c:WHITE},{seg:14,rings:10}),[0,1.25,2.45]);b.shape.add(s,[x,y,z],m.yaw,1,m.pitch??0,m.roll??0);const v=new T.Vector3();for(const [h,r] of [[.8,2.4],[2.6,.9],[4.2,1],[6.4,1.9],[8,2.6],[9.6,2.9]]){v.set(0,h,0).applyMatrix4(M);b.round.push(v.x,v.y,v.z,r,0);}for(const e of [-1,1]){v.set(e*4.7,8.4,0).applyMatrix4(M);b.round.push(v.x,v.y,v.z,.9,0);}v.set(0,10.4,0).applyMatrix4(M);b.lights.push([v.x,v.y,v.z,'#ffcf6a']);return b;}
-/** What a team left behind on the deep sand: training dummies that show the lesson of the ball among them. 1 = two rows and the room between them, 2 = eleven behind the ball, one of them steps out, under a floodlight that still burns, 3 = a keeper and a goal. */
+/** What a team left behind on the deep sand: training dummies that show the lesson of the ball among them. 1 = two rows and the room between them, 2 = eleven behind the ball, one of them steps out, under a floodlight that still burns, 3 = a keeper and a goal. `row`: a slalom down a slope (seaPlaces.ts ROWS). */
 function* drill(m:Mark,floor:Floor):Steps{const b=none(),X=m.x-ORIGIN.x,Z=m.z-ORIGIN.z,c=Math.cos(m.yaw),n=Math.sin(m.yaw),d=dice((m.n??1)*5531),MATE=rgb('#ffd04a'),FOE=rgb('#ff5f45'),KEEP=rgb('#48e0c0'),at=(u:number,v:number):V3=>{const x=X+u*c+v*n,z=Z-u*n+v*c;return[x,floor(x,z),z];};
  const man=(u:number,v:number,C:V3,face=Math.PI,down=0)=>{const p=at(u,v),s=new Shape(),P={c:C,tip:[0,.22] as [number,number],ao:[.72,1] as [number,number]};s.pad([0,1.12,0],[.70,1.30,.22],P,12,3);s.pad([0,1.98,0],[.36,.42,.20],P,10,2.4);s.pad([0,1.30,0],[.73,.18,.25],{c:WHITE},12,3);for(const e of [-.2,.2])s.tube([[e,-.5,0],[e,.5,0]],[.05,.05],5,{c:STEEL});
   let y=p[1]-.42-d()*.24;const Y=m.yaw+face+(d()-.5)*.5,L=down+(d()-.5)*.16,R=(d()-.5)*.24,M=frame(p[0],0,p[2],Y,L,R),q=new T.Vector3();
   /* on a slope one side of it hung over the sand and its pegs showed: the whole foot of the body goes in, 6 cm at least */for(const i of [-1,0,1])for(const j of [-1,1]){q.set(i*.33,.47,j*.10).multiplyScalar(1.06).applyMatrix4(M);y=Math.min(y,floor(q.x,q.z)-.06-q.y);}
   b.shape.add(s,[p[0],y,p[2]],Y,1.06,L,R);for(const h of [.5,1.3])b.round.push(p[0],p[1]+h,p[2],.42,0);};
  const goal=(v:number)=>{const p=at(0,v),k=1.35;b.shape.add(goalShape(),[p[0],p[1]-.08,p[2]],m.yaw+Math.PI,k,0,.03);b.nets.push(new T.Matrix4().compose(new T.Vector3(p[0],p[1]-.08,p[2]),new T.Quaternion().setFromEuler(new T.Euler(0,m.yaw+Math.PI,.03,'YXZ')),new T.Vector3(k,k,k)));for(let q=-3;q<=3;q++)for(const h of Math.abs(q)===3?[.4,1.1,1.9,2.6]:[2.7])b.round.push(p[0]+q/3*2.1*k*c,p[1]+h,p[2]-q/3*2.1*k*n,.26,0);};
+ /* a slalom down a slope, and where it ends a lamp on a bowed pole: by night the first light one sees */if(m.kind==='row'){const r=ROWS[m.id],sx=Math.sin(r.face),sz=Math.cos(r.face);for(const [i,[x,z]] of r.at.entries()){man(x-m.x,z-m.z,i&1?MATE:FOE,r.face);if(i%3===2)yield;}
+  const q=at(r.lamp[0]-m.x,r.lamp[1]-m.z),o=new Shape(),g=(a:number,h:number):V3=>[q[0]+sx*a,q[1]+h,q[2]+sz*a];o.tube([g(0,-.7),g(.02,1.5),g(.16,2.8),g(.52,3.5),g(1,3.62)],[.13,.11,.09,.07,.05],7,{c:STEEL,ao:[.7,1]},{ball:true});o.blob(g(1.02,3.16),[.25,.30,.25],{c:rgb('#fff3c4'),tip:[1,1]},{seg:10,rings:6});o.lathe(g(1.02,3.42),[[.36,-.04],[.30,.06],[.10,.16],[0,.17]],10,{c:DARK});b.shape.add(o);const e=g(1.02,3.1);b.lights.push([e[0],e[1],e[2],'#ffe9a8']);for(const h of [.5,1.5,2.5])b.round.push(q[0],q[1]+h,q[2],.3,0);b.round.push(e[0],e[1]+.2,e[2],.5,0);return b;}
  if(m.n===1){for(const [v,face] of [[4.4,Math.PI],[-4.4,Math.PI]] as const)for(let i=0;i<4;i++)man((i-1.5)*3.3+(d()-.5)*.5,v+(d()-.5)*.7,FOE,face,i===2&&v<0?.42:0);yield;man(1.2,-9.6,MATE,0);const p=at(0,0);b.beams.push([p[0],p[1],p[2],1.8,15]);return b;}
  if(m.n===3){man(.4,9.4,KEEP);goal(11);const p=at(0,0);b.beams.push([p[0],p[1],p[2],1.7,15]);return b;}
  for(let i=0;i<5;i++)man((i-2)*2.7+(d()-.5)*.5,5.0+(d()-.5)*.6,FOE);yield;for(let i=0;i<4;i++)man((i-1.5)*2.9+(d()-.5)*.5,8.6+(d()-.5)*.5,FOE);yield;man(-2.6,2.7,FOE);man(.5,12.0,KEEP);goal(13.6);yield;
@@ -137,7 +139,7 @@ function* crown(m:Nook,floor:Floor):Steps{const b=none(),s=m.s,x=m.x-ORIGIN.x,z=
   bone(b,M,floor,[q(6.0,-1.6),q(5.7,h*.22),q(4.9,h*.52),q(3.7,h*.80),q(6*e,h)],[w*1.35,w*1.1,w*.95,w*.72,w*.36],12,i%2?ROCK:ROCK2,.42);yield;}
  b.beams.push([x,y,z,1.9*s,13]);return b;}
 const HIDDEN={window:pane,shelf,crown};
-const KIND={stack,ribs,anchor,cup,arch,gate,cave,ground,ship,columns,drill,roots,boulders,vent,float,stars,pen,line,bommie};
+const KIND={stack,ribs,anchor,cup,arch,gate,cave,ground,ship,columns,drill,row:drill,roots,boulders,vent,float,stars,pen,line,bommie};
 /** Sand drifts against everything that stands on the floor: how high over it each corner is (FOOT; field.ts paints the torn edge). */
 export function* drift(s:Shape,floor:Floor):Generator<void,void>{for(let i=0;i<s.n;i++){if(!s.m[i*4+3])s.m[i*4+3]=Math.max(0,Math.min(1,1-(s.pos[i*3+1]-floor(s.pos[i*3],s.pos[i*3+2]))/FOOT));if(i%1200===1199)yield;}}
 export const LANDMARKS:readonly Landmark[]=[...MARKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:m.r,steps:(f:Floor)=>KIND[m.kind](m,f),build:(f:Floor)=>whole(KIND[m.kind](m,f))})),...NOOKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:9,steps:(f:Floor)=>HIDDEN[m.kind](m,f),build:(f:Floor)=>whole(HIDDEN[m.kind](m,f))})),...REEFS.map(r=>({id:'reef-'+r.id,x:r.x,z:r.z,r:22,steps:(f:Floor)=>reef(r,f),build:(f:Floor)=>whole(reef(r,f))}))];
