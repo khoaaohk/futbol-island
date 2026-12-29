@@ -46,7 +46,7 @@ ok('on: no path costs more than the shipped one (static estimate, tests/water-tr
  const MOST={ocean:{far:644,nearPhone:1035,nearPhoneHot:970},shore:{nearPhone:435,nearPhoneHot:435,far:431}};for(const part in MOST)for(const k in MOST[part])assert(now[part][k].alu<=MOST[part][k],`${part}.${k} ${now[part][k].alu} > ${MOST[part][k]}`);});
 
 ok('the old strip text is a lazy file in the browser: only fetched with the switch off, before the island is built',()=>{
- assert(src('next.config.mjs').includes("NormalModuleReplacementPlugin(/[\\\\/](oldStrip|walls)$/"));assert.match(src('lib/graphics/oldStrip.web.ts'),/=\{make:null\};[\s\S]*import\('\.\/oldStripText'\)/);
+ {const m=/NormalModuleReplacementPlugin\(\/\[\\\\\/\]\(([\w|]+)\)\$\/, r => \{ r\.request = r\.request \+ '\.web'/g,C=src('next.config.mjs');assert([...C.matchAll(m)].some(q=>['oldStrip','walls'].every(n=>q[1].split('|').includes(n))),'the browser gets the .web twins of oldStrip and walls');}assert.match(src('lib/graphics/oldStrip.web.ts'),/=\{make:null\};[\s\S]*import\('\.\/oldStripText'\)/);
  assert(!/oldStripText/.test(src('lib/graphics/islandShore.ts').replace(/\/\*[\s\S]*?\*\//g,'')),'islandShore.ts never imports the text itself');assert.match(src('components/root/gameLoader.ts'),/lagOn\('islandsea'\)\?math1:[^\n]*loadOldStrip\(\)/);});
 
 ok('the waves: an endless, uneven rhythm; no slot is taken from a wave that still shows; the run-up stays on the strip',()=>{

@@ -30,7 +30,7 @@ const CONTACT=PRIVACY_CONTACT?`Privacy questions and requests: ${PRIVACY_CONTACT
 const FAQ:[string,string][]=[
  ['What age is Futbol Island for?','Kids aged about 7 to 12, and the parents, carers and coaches who help them.'],
  ['How much does it cost?',`Nothing. ${G.free} There are no pop-up or tracking ads, and the island’s coins are earned by playing, never bought. Donations to local non-profits sit behind a grown-up check.`],
- ['What devices does it work on?','It plays in the web browser on phones, tablets and computers, with nothing to download. It is made for phones first.'],
+ ['What devices does it work on?','It plays in the web browser on phones, tablets and computers, with no app to install. It is made for phones first.'],
  ['Is it private and safe for kids?',`${G.privacy} Links that leave the site are behind a grown-up check. The privacy policy explains exactly what is kept and for how long.`],
  ['How do we contact you?',CONTACT],
 ];
@@ -75,7 +75,7 @@ export default function About(){
   <section className={styles.section} aria-labelledby="how"><h2 className={styles.h2} id="how">How it works</h2>
    <IconList two items={[
     {icon:'coin',title:G.free,text:G.freeWhy},
-    {icon:'phone',title:'Phone first.',text:'It runs in the web browser on phones, tablets and computers. No download, no sign-up.'},
+    {icon:'phone',title:'Phone first.',text:'It runs in the web browser on phones, tablets and computers. No app to install, no sign-up.'},
     {icon:'noads',title:'No pop-up or tracking ads, no open chat.',text:<>There is no free-text chat with other players and no pop-up, video or tracking advertising. {SPONSOR_BOARDS_LINE}</>},
     {icon:'key',title:'Save codes, not accounts.',text:<>{G.privacy} The code carries no personal details.</>},
     {icon:'shield',title:'For grown-ups.',text:<>The title screen has a For grown-ups page and the full <a href="/privacy">privacy policy</a>.</>},

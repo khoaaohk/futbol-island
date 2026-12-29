@@ -60,7 +60,7 @@ export default function GamesHub(){
      <p>{BOARD_LINE}</p>
     </Section>}
     <IslandBand title="Futbol Island, the main game" note={GAMES_NAMES}
-     lines={['A free 3D island where you learn football by playing. Walk or fly around it, fish from the pier, design a kit and join a match on the beach.','Short lessons on real pitches teach the rules, the positions and how a team plays. It runs in the browser, with no download.']}/>
+     lines={['A free 3D island where you learn football by playing. Walk or fly around it, fish from the pier, design a kit and join a match on the beach.','Short lessons on real pitches teach the rules, the positions and how a team plays. It runs in the browser, with no app to install.']}/>
   <Section id="games" title={`The ${GAMES_WORD} soccer arcade games`}>{/* Nov 20 2026 (new layout SEO): "soccer arcade games" is a search */}
    <div className={`${gamesCss.arcadeIntro} ${gamesCss.bleed}`}>
     <div>{H.intro.map(x=><p key={x}>{x}</p>)}</div>
