@@ -6,7 +6,7 @@ const {createLoader}=require('./summit-harness.cjs');const load=createLoader();
 const V=load('lib/graphics/trafficVehicles.ts'),Z=load('lib/town/vehicleSizes.ts'),F=load('lib/graphics/football.ts');
 /** the island's streets, as the traffic tests have them */
 const island=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'traffic-junctions.cjs'),'utf8').match(/const island=(\[[^\n]*?\}\]);/)[1]);
-let failed=0;const ok=(name,fn)=>{try{fn();console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
+let failed=0,passed=0;const ok=(name,fn)=>{try{fn();passed++;console.log('ok   '+name);}catch(e){failed++;console.log('FAIL '+name+'\n  '+(e&&e.stack||e));}};
 const all=V.CAR_STYLES.map((style,i)=>({style,i,size:Z.VEHICLE_SIZE[style],g:V.buildVehicleGeometry(style,V.CAR_PAINTS[i],{bedY:.8,coolerSeat:true,variant:V.CAR_VARIANTS[i]}),parked:V.buildVehicleGeometry(style,V.CAR_PAINTS[i],{variant:V.CAR_VARIANTS[i],parked:true})}));
 /** the box round the corners a draw range uses, of the parts `keep` lets through */
 const box=(g,[start,count]=[0,g.index.count],keep=()=>true)=>{const p=g.getAttribute('position'),part=g.getAttribute('aPart'),b=new T.Box3(),v=new T.Vector3();b.makeEmpty();for(let k=start;k<start+count;k++){const i=g.index.getX(k);v.fromBufferAttribute(p,i);if(keep(v,part?part.getW(i):0))b.expandByPoint(v);}return b;};
@@ -24,7 +24,7 @@ ok('proportions: real ones, shortened a little; the cabin is narrower than the b
 });
 ok('one table of sizes: the drawn body is inside its collision box (mirrors may stand out 8 cm), the light one has the same outline',()=>{
  for(const {style,i,size,g} of all){const n=box(g,g.userData.near),f=box(g,g.userData.far),name=style+' '+i;
-  assert(n.max.x<=size.w/2+.08&&-n.min.x<=size.w/2+.08&&n.max.z<=size.l/2+.005&&-n.min.z<=size.l/2+.005&&n.min.y>=0,`${name}: ${JSON.stringify(n)}`);assert(n.max.z>size.l/2-.08&&-n.min.z>size.l/2-.08,`${name}: no air at the ends of the box`);
+  assert(n.max.x<=size.w/2+.08&&-n.min.x<=size.w/2+.08&&n.max.z<=size.l/2+.005&&-n.min.z<=size.l/2+.005&&n.min.y>=0&&f.min.y>=0,`${name}: ${JSON.stringify(n)}`);assert(n.max.z>size.l/2-.08&&-n.min.z>size.l/2-.08,`${name}: no air at the ends of the box`);
   assert(Math.abs(n.max.z-f.max.z)<.02&&Math.abs(n.min.z-f.min.z)<.04&&Math.abs(n.max.y-f.max.y)<.13,`${name}: near and far agree`);}
  const src=f=>fs.readFileSync(path.resolve(__dirname,'..',f),'utf8'),R=load('lib/town/truckRampPose.ts'),C=load('lib/town/movingCover.ts');
  assert.equal(R.TRUCK_AXLE,Z.VEHICLE_SIZE.pickup.axle,'the ramp pose stands on the drawn axles');assert.equal(C.COVER.cab,Z.PICKUP_CAB);
@@ -48,6 +48,15 @@ ok('detail: the full body close by, the light one from afar without flicker at t
  mesh.onBeforeShadow();assert.equal(mesh.geometry.drawRange.start,far[0]);assert.equal(at(5),'near','the picture after the shadow has its own body');
  const src=fs.readFileSync(path.resolve(__dirname,'../lib/graphics/streetTraffic.ts'),'utf8');assert(src.includes('detailByDistance(body)'));
 });
+ok('the shadow is whole: seen from the sun, the faces turned away from it (all that a shadow pass draws) fill the light body\'s outline',()=>{
+ const N=150,px=.05,all_=new Uint8Array(N*N),back=new Uint8Array(N*N),q=[[0,0],[0,0],[0,0]],w=new T.Vector3(),c=[new T.Vector3(),new T.Vector3(),new T.Vector3()],n=new T.Vector3(),e=new T.Vector3(),E=(a,b,x,y)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
+ for(const {style,i,g} of all){const p=g.getAttribute('position'),[start,count]=g.userData.far;
+  for(const el of [15,35,60])for(let az=10;az<360;az+=50){const a=az*Math.PI/180,l=el*Math.PI/180,sun=new T.Vector3(Math.cos(l)*Math.sin(a),Math.sin(l),Math.cos(l)*Math.cos(a)),u=new T.Vector3(Math.cos(a),0,-Math.sin(a)),v=w.clone().crossVectors(sun,u);all_.fill(0);back.fill(0);
+   for(let k=start;k<start+count;k+=3){for(let j=0;j<3;j++)c[j].fromBufferAttribute(p,g.index.getX(k+j));if(c.every(o=>o.y<.05))continue;/* the dark laid on the road casts nothing */
+    n.subVectors(c[1],c[0]).cross(e.subVectors(c[2],c[0]));const away=n.dot(sun)<0;for(let j=0;j<3;j++)q[j]=[c[j].dot(u)/px+N/2,(c[j].dot(v)-.8)/px+N/2];const X=q.map(o=>o[0]),Y=q.map(o=>o[1]);
+    for(let y=Math.max(0,Math.floor(Math.min(...Y)));y<=Math.min(N-1,Math.ceil(Math.max(...Y)));y++)for(let x=Math.max(0,Math.floor(Math.min(...X)));x<=Math.min(N-1,Math.ceil(Math.max(...X)));x++){const r=E(q[0],q[1],x+.503,y+.497),s=E(q[1],q[2],x+.503,y+.497),t=E(q[2],q[0],x+.503,y+.497);if(r>=0&&s>=0&&t>=0||r<=0&&s<=0&&t<=0){all_[y*N+x]=1;if(away)back[y*N+x]=1;}}}
+   let A=0,L=0;for(let k=0;k<N*N;k++)if(all_[k]){A++;if(!back[k])L++;}assert(A*px*px>2&&L/A<.06,`${style} ${i}: ${(100*L/A).toFixed(1)}% of the shadow is open, sun at ${az}, ${el} up`);}}
+});
 ok('the football: twelve dark pentagons, twenty white hexagons, round; the truck\'s own one is seated in the bed, clear of the cab and of the rider',()=>{
  const g=F.footballGeometry(1),p=g.getAttribute('position'),c=g.getAttribute('color'),I=g.index,v=new T.Vector3(),seen=new Map();
  for(let k=0;k<I.count;k+=3){const i=I.getX(k);const key=c.getX(i)<.1?'dark':c.getX(i)>.8?'white':'seam';seen.set(key,(seen.get(key)??0)+1);}assert.equal(seen.get('dark'),12*10,'pentagons of ten faces');assert.equal(seen.get('white'),20*12,'hexagons of twelve');assert(seen.get('seam')>0);assert(I.count/3<=490,'triangles '+I.count/3);
@@ -66,4 +75,4 @@ ok('the ball hunt\'s ball sits over the truck\'s and leans with it; lamps glow a
  const outer=F.footballGeometry(Z.PICKUP_BED.ball.r*1.04),q=outer.getAttribute('position'),I=outer.index,a=new T.Vector3(),d=new T.Vector3(),e=new T.Vector3(),n=new T.Vector3();let least=9;
  for(let k=0;k<I.count;k+=3){a.fromBufferAttribute(q,I.getX(k));d.fromBufferAttribute(q,I.getX(k+1));e.fromBufferAttribute(q,I.getX(k+2));n.copy(d).sub(a).cross(e.clone().sub(a)).normalize();least=Math.min(least,Math.abs(n.dot(a)));}assert(least>Z.PICKUP_BED.ball.r,`${least.toFixed(3)} m against ${Z.PICKUP_BED.ball.r}`);
 });
-if(failed){console.log(failed+' failed');process.exit(1);}console.log('vehicle-shapes: 6 checks passed');
+if(failed){console.log(failed+' failed');process.exit(1);}console.log('vehicle-shapes: '+passed+' checks passed');
