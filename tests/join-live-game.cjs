@@ -208,7 +208,7 @@ const outfield=(sim,team)=>sim.ids.filter(id=>sim.players[id].team===team&&!sim.
   assert.equal(rows[0].label,'Goalkeeper','keeper first');assert.equal(rows[0].disabled,!sim.humanKeepers);}
  const me=outfieldIds(sim,'blue')[0];sim.lockHuman(me);const rows=J.slotOptions(sim,'blue');assert.equal(rows.find(r=>r.value===me).disabled,true,'a human\'s slot is greyed');
  assert.notEqual(J.defaultSlot(sim,'blue',me,135,70),me,'…and never the default');sim.releaseHuman(me);
- const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8');assert.match(rt,/__fi2JoinSlots\?\?=/,'one store per page (a hot reload never empties the list)');
+ const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8');assert.match(fs.readFileSync('lib/town/liveJoinStores.ts','utf8'),/__fi2JoinSlots\?\?=/,'one store per page (a hot reload never empties the list)');// (moved there Dec 29 2026, the line itself unchanged)
  assert.match(rt,/publishSlots\(slotOptions\(sim,pickTeam(,friends)?(,pickFormat)?\),pickId\?\?''\)/,'fresh rows on every pick render');}
 
 // Sprint (owner, Nov 4 2026): a held button gives a stable, clearly faster run, eased in and out (no snap, no flicker)

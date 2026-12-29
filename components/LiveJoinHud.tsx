@@ -10,7 +10,7 @@ import {BackButton} from './BackButton';
 import party from './party/party.module.css';
 import {useSyncExternalStore} from 'react';
 import {IslandSelect} from './IslandSelect';
-import {joinSlots,joinAim} from '@/lib/town/liveJoinRuntime';
+import {joinSlots,joinAim} from '@/lib/town/liveJoinStores';
 import {PHRASES,BUBBLE} from '@/lib/town/quickPhrases';
 
 /** The position dropdown: the island's own IslandSelect (not the native popup), fed by the runtime's slot list (written on taps). */

@@ -134,4 +134,22 @@ t('hidden numbers: a scripted child (slow, unsteady thumbs) on the small pitches
     row.push(F+' on the ball '+on.toFixed(0)+' %, passes '+ok.toFixed(0)+' %');assert(on>=24,F+': on the ball '+on.toFixed(1)+' %');assert(ok>=78,F+': passes '+ok.toFixed(0)+' %');assert(fed>=85,F+': passes to me '+fed.toFixed(0)+' %');assert.equal(sum('long'),0);}
   console.log('     '+row.join(', '));
 });
-console.log('PASS live-easy: '+passed+' checks');
+// The join runtime comes after the first picture (lib/town/liveJoinLazy.ts): the page talks to a stand-in that becomes it.
+(async()=>{const src=ts.transpileModule(fs.readFileSync('lib/town/liveJoinLazy.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,beat=()=>new Promise(r=>setImmediate(r));
+  const world=fails=>{const o={made:0,said:[],waits:[],changed:0},m={exports:{}};
+    const runtime=()=>{o.made++;let phase='idle',friends=null,gate=null;const api={set friends(f){friends=f;},set gate(f){gate=f;},onMatch:null,ground:()=>{},lastEvent:'',get joined(){return phase==='joined';},get format(){return phase==='joined'?'7v7':null;},
+      press(){phase='joined';api.lastEvent='in';api.ground();api.onMatch?.('join');},say(x){o.said.push(x);},friendsChanged(){o.changed++;},ask:()=>[friends?.('7v7'),gate?.()],update(){},dispose(){}};return api;};
+    vm.runInNewContext(src,{module:m,exports:m.exports,Promise,Object,Math,setTimeout:(f,ms)=>{o.waits.push(ms);setImmediate(f);},require:()=>{if(fails-->0)throw new Error('no network');return {createLiveJoin:runtime};}});
+    o.face=m.exports.createLiveJoin(null,null,()=>null);return o;};
+  assert.match(fs.readFileSync('components/party/publicNear.ts','utf8'),/const w = Object\.create\(join\) as J;[\s\S]{0,80}w\.say = /,'the wrapper used with strangers is still built like the one below');
+  const o=world(0),f=o.face,log=[],w=Object.create(f);w.say=x=>f.say('* '+x);w.friendsChanged=()=>f.friendsChanged();
+  assert.equal(f.joined,false);assert.equal(f.format,null);assert.equal(f.bodyAt({}),null);f.update();f.press('play',true);assert.equal(f.joined,false,'nothing to join before it is here');
+  f.onMatch=e=>log.push(e);const lm=f.onMatch;f.onMatch=e=>{lm(e);log.push('two');};f.ground=()=>log.push('down');w.friends=x=>'friends of '+x;w.gate=()=>true;w.say('early');
+  for(let i=0;i<4;i++)await beat();
+  assert.equal(o.made,1);assert.equal(JSON.stringify(f.ask()),'["friends of 7v7",true]','what was set before is kept, also through the wrapper');f.press('start',true);assert.equal(JSON.stringify(log),'["down","join","two"]');
+  assert.equal(f.joined,true);assert.equal(w.joined,true);assert.equal(w.format,'7v7');assert.equal(f.lastEvent,'in');w.say('late');w.friendsChanged();assert.equal(JSON.stringify(o.said),'["* late"]','the wrapper speaks in front of ours, once');assert.equal(o.changed,1);
+  w.gate=null;assert.equal(f.ask()[1],undefined,'and can be taken off again');
+  const gone=world(0);gone.face.dispose();for(let i=0;i<4;i++)await beat();assert.equal(gone.made,0,'a page that closed first never makes one');
+  const off=world(2);for(let i=0;i<12;i++)await beat();assert.equal(off.made,1);assert.equal(off.waits.join(),'2000,4000','no network: it asks again, later each time');
+  passed++;console.log('  ok the join runtime comes after the first picture and nothing set before that is lost');
+  console.log('PASS live-easy: '+passed+' checks');})().catch(e=>{console.error(e);process.exit(1);});

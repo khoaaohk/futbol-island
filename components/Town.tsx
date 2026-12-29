@@ -251,7 +251,7 @@ import {NPC_SWIM} from '@/lib/town/npcSwim';
 import {createPondLife} from '@/lib/town/parkPond';import {createRemotePond} from '@/lib/town/pondRemote';import {POND_NET,pondNetAllowed,netPondDragonfly,netCafeButterfly} from '@/lib/town/pondBugs';import {POND_Y,PARK_POND,pondQ,onPondJetty,pondDepthAt,nearPond} from '@/lib/town/westParkLayout';import {pondSkipEvents,type BallPond} from '@/lib/town/pondSkip';import {travelArrival,type ArrivalFrom} from '@/lib/town/travelArrival';import {createFlagKick} from '@/lib/town/flagKick';import {createStadiumOrchard} from '@/lib/graphics/stadiumOrchardFruit';// Stadium Park pond life: koi, dragonflies, wading splashes (Nov 13 2026)
 import { createPlayer, profileFor, type PlayerMotion } from '@/lib/graphics/player';
 import { sideGameDress, mainPlayerDress, matchPlayerDress, ownKitLook, DEFAULT_MATCH_KITS } from '@/lib/town/beanLooks';
-import {createLiveJoin} from '@/lib/town/liveJoinRuntime';import {createMatchFocus,MATCH_FOCUS_LIVE} from '@/lib/town/matchFocus';
+import {createLiveJoin} from '@/lib/town/liveJoinLazy';import {createMatchFocus,MATCH_FOCUS_LIVE} from '@/lib/town/matchFocus';
 import {createMatchLink} from '@/lib/multiplayer/matchLink';import {setMatchFriends} from '@/lib/multiplayer/roomParty';import {partyStore} from '@/lib/multiplayer/store';import {wireToLook} from '@/lib/multiplayer/look';
 import {LiveJoinStack,LiveJoinActions,KnockoutLeave} from '@/components/LiveJoinHud';
 import {KNOCKOUT_EXIT} from '@/lib/games/rooftopKnockout';

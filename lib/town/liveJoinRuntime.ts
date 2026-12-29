@@ -24,6 +24,7 @@ import {wrongOrientationQuery,portraitCardShown} from '../orientationMode';
 import {joinModes,tackleNear,stickSprint,stickSprintEnabled,runEffort,RANGE_SETTLE,bufferedA,graceA,hotButton,OPEN_CALL_W,hapticTick,HAPTIC,PRESS_BUFFER,type JoinMode,type JoinModes} from './liveControls';
 import {createPhraseHud} from './livePhraseHud';
 import {liveJoinOn} from './liveJoinOn';
+import {joinAim,publishSlots} from './liveJoinStores';
 import {createJoinCamera,createJoinCamFrame,joinCamFrame,replayCamFrame,createReplayCamShot,nextJoinCamAngle,isJoinCamAngle,turnStick,JOIN_CAM_LABEL,ballLookTarget,BALL_LOOK,type JoinCamPitch} from './liveJoinCamera';
 
 export const ME='me';
@@ -82,18 +83,6 @@ export const KEEPER_FX={banner:2.1,pause:.11,slow:{scale:.35,hold:.32,ease:.22,z
 const TRICK_FX={scale:.3,hold:.55,ease:.18,zoom:.36,zoomIn:.12} as const;
 /** One slow-motion moment (the shared hook: `liveJoin.slowMo`, used by the Trick; a shot cinematic can call it too). */
 export type JoinSlowMo={scale:number;hold:number;ease:number;zoom:number;zoomIn:number};
-
-/** The picker's position list for the HUD's IslandSelect (components/LiveJoinHud.tsx SlotField); written only on taps. */
-// One store per page on globalThis (not per module copy): after a dev hot reload Town's live runtime and the re-rendered HUD
-// can hold different copies of this module, and a module-level store left the dropdown empty ("Choose", no rows).
-type SlotStore={view:{options:SlotOption[];value:string};subs:Set<()=>void>};
-/** Tap-and-drag on Shoot (owner Nov 4 2026): the HUD writes the drag (px from where the press started, y down) while the
- *  button holds the pointer; the runtime reads it to pick the corner. One store per page (dev hot reload, as below). */
-type AimDrag={x:number;y:number;on:boolean};
-export const joinAim:AimDrag=((globalThis as {__fi2JoinAim?:AimDrag}).__fi2JoinAim??={x:0,y:0,on:false});
-const slotStore:SlotStore=((globalThis as {__fi2JoinSlots?:SlotStore}).__fi2JoinSlots??={view:{options:[],value:''},subs:new Set()});
-export const joinSlots={get:()=>slotStore.view,subscribe(f:()=>void){slotStore.subs.add(f);return ()=>{slotStore.subs.delete(f);};}};
-const publishSlots=(options:SlotOption[],value:string)=>{slotStore.view={options,value};slotStore.subs.forEach(f=>f());};
 
 export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|null){
   // Easy matches (owner Dec 29 2026; rules lib/town/match/easyMatch.ts, hands easyPlay.ts; ?match_easy=0 = null = the game before them).
