@@ -24,11 +24,11 @@ const VERT = `attribute vec4 aWake;varying vec4 vK;varying vec3 vP;void main(){v
 const FRAG = `precision highp float;varying vec4 vK;varying vec3 vP;uniform sampler2D uFoamTex;uniform vec3 uFoam,uShade,uLow,uBody,uShallow;uniform vec4 uBig;${SKY_GLSL.replace('uniform vec3 uSun,uSunCol,uLow,uMid,uZenith,uGlow;', 'uniform vec3 uSun,uSunCol,uMid,uZenith,uGlow;')}
 void main(){float s=vK.x,age=vK.y,k=vK.z,wide=(.11+.62*sqrt(max(age,0.)))*(uBig.z>1.5?1.5:1.);vec2 p=vec2(s*wide,vK.w);/* clumps of about a metre say where foam stays longest, lace a hand wide is what it is made of */vec4 f=texture2D(uFoamTex,p/4.6+vec2(.2,.5)),g=texture2D(uFoamTex,vec2(p.x*.9-p.y*.5,p.x*.5+p.y*.9)*.62+(f.xy-.5)*.16);
  // boiling behind the tail; then it thins out: the middle opens first, the rest parts into islands that shrink, at last single threads. Under it the stirred water stays pale for a while. Never a closed strip: it looked like paper
- float side=1.-abs(s),old=smoothstep(.02,.45,age),torn=side+(.30+.35*old)*(f.b-.55)+.28*(g.b-.5);
- float thick=k*mix(1.15,.10,smoothstep(0.,.62,age))*mix(smoothstep(-.02,.42,torn),smoothstep(.02,.22,torn)*(.55+.6*(1.-smoothstep(.30,.75,side))),old)+old*(f.b-.56)*1.15*smoothstep(0.,.2,torn);
- float web=g.a*.62+g.b*.26+f.a*.12,T_=1.02-1.1*thick,foam=smoothstep(T_-.13,T_+.15,web)*smoothstep(.03,.14,thick)*(1.-smoothstep(.6,1.,age))*smoothstep(0.,.10,side);
- foam*=min(1.,k*3.);
- float milk=.42*k*(1.-smoothstep(.02,.50,age))*smoothstep(0.,.5,torn)*smoothstep(0.,.12,side),A=foam*mix(.95,.78,old);A+=milk*(1.-A);if(A<.02)discard;
+ float side=1.-abs(s),old=smoothstep(.02,.45,age),torn=side+.66*(f.b-.55)+.46*(g.b-.5)-.12*(1.-old)/* the edges are torn from the start: straight ones made a ribbon of it */;
+ float thick=k*mix(.95,.10,smoothstep(0.,.36,age))/* two seconds, then only threads are left */*mix(smoothstep(-.02,.42,torn),smoothstep(.02,.22,torn)*(.55+.6*(1.-smoothstep(.30,.75,side))),old)+old*(f.b-.56)*1.15*smoothstep(0.,.2,torn);
+ float web=g.a*.62+g.b*.26+f.a*.12,T_=1.02-1.1*thick,foam=smoothstep(T_-.13,T_+.15,web)*smoothstep(.03,.14,thick)*(1.-smoothstep(.6,1.,age))*smoothstep(0.,.24,side);
+ {float from=min(1.,k*3.)*smoothstep(0.,.012,age);/* it begins under the tail, without an edge */foam*=from;torn*=from;}
+ float milk=.42*k*(1.-smoothstep(.02,.50,age))*smoothstep(0.,.5,torn)*smoothstep(0.,.30,side),A=foam*mix(.95,.78,old);A+=milk*(1.-A);if(A<.02)discard;
  float l=.42+1.1*(g.b*.6+f.b*.4-.5)+.55*((f.x-.5)+(g.y-.5));vec3 w=mix(mix(uShade,uBody,.25),mix(uShade,uFoam,.6+.4*smoothstep(.35,.85,l)),smoothstep(.0,.42,l));gl_FragColor=vec4(mix(mix(uBody,uShallow,.75),w,clamp(foam/A,0.,1.)),A);
  #include <colorspace_fragment>
 }`;
