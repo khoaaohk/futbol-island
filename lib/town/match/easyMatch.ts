@@ -42,7 +42,7 @@ export const EASY={
   /** Pass: a team-mate farther than `m` metres is off a phone's screen: `w` score points less per unit beyond it. An upright phone sees
    *  far ahead and little to the sides: beyond `side` metres across, a unit counts `sideW` times. One who is not in the picture at all costs `unseen` more (half as much as a
    *  defender in the lane): the child passes to somebody, not to an arrow. */
-  near:{m:18,w:.5,side:11,sideW:4,unseen:20},
+  near:{m:18,w:.5,side:8,sideW:8,unseen:20},
   /** The relay lets 4 roster changes through at once, then one every 2 s, and drops the rest without a word (roomCore MATCH_JOIN_RATE).
    *  We hold ourselves to it: `gapMs` between two changes of player, `keep` always left for Leave, back to the old player after `waitMs`. */
   net:{burst:4,perS:.5,keep:1,gapMs:2000,waitMs:2500},
@@ -64,7 +64,7 @@ export function easyModes(v:EasyModeView,inRange:boolean,out:JoinModes):JoinMode
   return out;
 }
 /** What the match says when I leave it: what my side of it was worth, or what to try next time. One line, 40 characters at most. */
-export const leaveLine=(passes:number,saves:number)=>saves>passes?`Good game! You made ${saves} save${saves>1?'s':''}.`:passes?`Good game! ${passes} pass${passes>1?'es':''} found a teammate.`:'Good game! Next time, look up and pass.';
+export const leaveLine=(passes:number,saves:number,keeper=false)=>saves>passes?`Good game! You made ${saves} save${saves>1?'s':''}.`:passes?`Good game! ${passes} pass${passes>1?'es':''} found a teammate.`:keeper?'Good game! Next time, stand in line with the ball.':'Good game! Next time, look up and pass.';
 /** What a press on a button means: the word it shows, or '' while the word is too new (EASY.wordMs). A button that said nothing had
  *  no old word to mean. Times in seconds. */
 export function createEasyButtons(){

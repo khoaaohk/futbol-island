@@ -16,19 +16,23 @@ export const UP={
    *  from the lens to our own goal line passes over the stadium's end stand. */
   pitch:40*D2R,
   /** Upright: lens to player (m), never nearer; short pitches start nearer. (A wide screen starts at the island's own distance.) */
-  near:{futsal:37,beach:38,'7v7':41,other:43} as Readonly<Record<string,number>>,
+  near:{futsal:37,beach:38,'7v7':39,other:36} as Readonly<Record<string,number>>,
   /** Never farther (m): upright, wide (there also `times` its usual distance: a sideways phone is only 390 px high). A team-mate waiting for my pass draws it back to `mate` at most (wide: `mateWide` x the usual distance). */
-  far:92,farWide:72,times:3.1,mate:60,mateWide:1.35,
+  far:92,farWide:72,times:3.1,mate:42,mateWide:1.35,
   /** The goal joins the picture from `soon` m before Shoot can come up, fully `sure` m before it. */
-  soon:12,sure:2,
+  soon:20,sure:4,
   /** Upright: where I stand on the screen when nothing pulls (share of the free height from its top), how low the goal we attack may slide
    *  and how high our own goal line may climb (px from the free part's top / bottom): there the view stops and I run on through the picture. */
-  me:.78,goalLow:80,ownHigh:24,
+  me:.78,goalLow:80,goalLowNear:180,ownHigh:24,
+  /** Upright, close to the goal we attack: the lens comes this much nearer than `near` (share), so the goal, the mark and I are bigger when I shoot. */
+  closer:.2,
+  /** … and the team-mate with the ring counts this much less there (share): the shot comes first, a cue at the edge points at him when he is off the picture. */
+  mateNear:.9,
   /** Metres of grass shown past a touchline before the view stops sideways. */
   side:2.5,
   /** Glide (1/s, critically damped: soft start, no overshoot), top speed (its own distance a second, so it looks the same from near and
    *  far), backing off and coming closer (1/s). */
-  glide:5,top:.55,out:5,in:.7,
+  glide:5,top:.65,out:5,in:1.6,inNear:3,
   /** The team-mate's ring hops from one to the next: the picture follows it at this rate (1/s). */
   hop:2.5,
   /** Where the ball will be this soon (s) has to be in the picture too: the glide needs that long. Its pace is read off its path (1/s);
@@ -115,22 +119,25 @@ export function createUpView(){
         turnTo(clamp(x+s.px*UP.lead,-i.hw-2,i.hw+2),clamp(a+s.py*UP.lead,-i.hl-2,i.hl+2));reach(0,mr,mf,far);add(q.r,q.f,0);
         if(Number.isFinite(i.nx+i.nz)){turnTo((i.nx-i.cx)*px+(i.nz-i.cz)*pz,(i.nx-i.cx)*i.ax+(i.nz-i.cz)*i.az);reach(0,mr,mf,far);add(q.r,q.f,0);}
         turnTo(x,a);reach(y,mr,mf,far);br=q.r;add(q.r,q.f,0);if(y>.5)add(q.r,q.f,y);}
-      const g=smooth(clamp(1-(i.hl-ym-i.range-UP.sure)/(UP.soon-UP.sure),0,1));
-      if(g>0){const h=i.goalW/2+.35;for(let k=-1;k<=1;k+=2){turnTo(xm+(k*h-xm)*g,ym+(i.hl-ym)*g);add(q.r,q.f,0);add(q.r,q.f,(i.goalH+.25)*g);}}
+      // the goal: when I am near it, or when the ball is on its way to one of us who will be (he can shoot at once, a picture cannot jump)
+      const ahead=(y:number)=>smooth(clamp(1-(i.hl-y-i.range-UP.sure)/(UP.soon-UP.sure),0,1));let g=ahead(ym);
+      if(i.nx===i.tx&&i.nz===i.tz)g=Math.max(g,ahead((i.nx-i.cx)*i.ax+(i.nz-i.cz)*i.az));
+      if(g>0){const h=i.goalW/2+.35,top=(i.goalH+.25)*g;for(let k=-1;k<=1;k+=2){for(let e=0;e<=1;e++){turnTo(xm+(k*h-xm)*g,ym+(i.hl-ym)*g);reach(e*top,mr,mf,far);add(q.r,q.f,e*top);}}}
       const all=wm-fit();
       // the team-mate with the ring: only as far as `mate`
       const tOn=Number.isFinite(i.tx+i.tz),hop=!s.on?1:1-Math.exp(-dt*UP.hop);
       if(tOn){turnTo((i.tx-i.cx)*px+(i.tz-i.cz)*pz,(i.tx-i.cx)*i.ax+(i.tz-i.cz)*i.az);const r=q.r-mr,f=q.f-mf;if(s.tw<=.01){s.tr=r;s.tf=f;}else{s.tr+=(r-s.tr)*hop;s.tf+=(f-s.tf)*hop;}}
       s.tw+=((tOn?1:0)-s.tw)*hop;
-      if(s.tw>.01){q.r=mr+s.tr*s.tw;q.f=mf+s.tf*s.tw;reach(0,mr,mf,Math.max(i.tall?UP.mate:i.near*UP.mateWide,Math.min(far,all)));add(q.r,q.f,0);}
+      const tw=s.tw*(i.tall?1-UP.mateNear*g:1);
+      if(tw>.01){q.r=mr+s.tr*tw;q.f=mf+s.tf*tw;reach(0,mr,mf,Math.max(i.tall?UP.mate:i.near*UP.mateWide,Math.min(far,all)));add(q.r,q.f,0);}
       // 2. how far back
-      const want=clamp(wm-fit(),i.near,far);
-      s.dist=!s.on?want:s.dist+(want-s.dist)*(1-Math.exp(-dt*(want>s.dist?UP.out:UP.in)));
+      const want=clamp(wm-fit(),i.tall?i.near*(1-UP.closer*g):i.near,far);
+      s.dist=!s.on?want:s.dist+(want-s.dist)*(1-Math.exp(-dt*(want>s.dist?UP.out:UP.in+UP.inNear*g)));
       const w=wm-s.dist;let v=mf*n,r=mr;// (wide: I stand in the middle, as everywhere on the island)
       if(i.tall){
         // 3. up and down the picture: I stand low in it; at either end of the pitch the view stops
         v+=(i.top+(i.h-i.top-i.bottom)*UP.me-i.h/2)/F*s.dist;
-        const gv=i.hl*n+i.goalH*c,gw=i.hl*c-i.goalH*n,hi=gv-(i.h/2-i.top-UP.goalLow)/F*(gw-w),lo=-i.hl*n+(i.h/2-i.bottom-UP.ownHigh)/F*(-i.hl*c-w);
+        const gv=i.hl*n+i.goalH*c,gw=i.hl*c-i.goalH*n,hi=gv-(i.h/2-i.top-UP.goalLow-(UP.goalLowNear-UP.goalLow)*g)/F*(gw-w),lo=-i.hl*n+(i.h/2-i.bottom-UP.ownHigh)/F*(-i.hl*c-w);
         v=lo>hi?(lo+hi)/2:clamp(v,lo,hi);
         // 4. sideways: between me and the ball, and no farther out than the touchline
         const half=(tl+tr)/2*s.dist,lim=Math.max(0,i.hw+UP.side-half);r=clamp((mr+br)/2,-lim,lim);

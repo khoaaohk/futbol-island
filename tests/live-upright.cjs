@@ -13,7 +13,7 @@ const frame=()=>({ex:0,ey:0,ez:0,lx:0,ly:0,lz:0});
 function px(o,i,x,y,z){let fx=o.lx-o.ex,fy=o.ly-o.ey,fz=o.lz-o.ez;const l=Math.hypot(fx,fy,fz);fx/=l;fy/=l;fz/=l;const h=Math.hypot(fx,fz),rx=-fz/h,rz=fx/h,F=i.h/2/i.tanV;
  const dx=x-o.ex,dy=y-o.ey,dz=z-o.ez,d=dx*fx+dy*fy+dz*fz;return {x:i.w/2+(dx*rx+dz*rz)/d*F,y:i.h/2-(dx*-rz*fy+dy*h+dz*rx*fy)/d*F,d};}
 const free=(p,i,e=.6)=>p.d>1&&p.x>=i.left-e&&p.x<=i.w-i.right+e&&p.y>=i.top-e&&p.y<=i.h-i.bottom+e;
-let sd=5;const rnd=()=>{sd=(sd*1103515245+12345)%4294967296;return sd/4294967296;};
+const marks=[];let sd=5;const rnd=()=>{sd=(sd*1103515245+12345)%4294967296;return sd/4294967296;};
 
 // ---- 1. up the screen is the way we attack, for both sides on every pitch, and it stays so ----
 for(const fmt of FORMATS)for(const team of ['gold','blue']){const i=input(fmt,team),u=U.createUpView(),o=frame();let first=null;
@@ -29,6 +29,18 @@ for(const fmt of FORMATS)for(const [w,h,bottom] of [[390,844,176],[375,667,172],
   assert(free(px(o,i,i.mx,i.ground,i.mz),i)&&free(px(o,i,i.mx,i.ground+2.2,i.mz),i),`${fmt} ${w}: me, head to foot`);n++;
   let all=true;for(const side of [-1,1])for(const y of [0,i.goalH]){const [x,z]=at(i,side*i.goalW/2,i.hl);if(!free(px(o,i,x,i.ground+y,z),i))all=false;}if(all)goals++;}
  assert(goals/n>.97,`${fmt} ${w}x${h}: the whole goal in the free part when Shoot can come up (${goals}/${n})`);}
+
+// ---- 2b. the mark lies inside the goal mouth (never on a post, the bar or the line), from every place Shoot can come up and on every screen, and it can be found ----
+const T=require('three'),JL=load('lib/graphics/joinLook.ts');
+for(const fmt of FORMATS)for(const team of ['gold','blue'])for(const [w,h] of [[390,844],[375,667],[844,390],[1440,900]]){const i=input(fmt,team,w,h),v=V.LIVE_VENUES.find(x=>x.id===fmt),spot=new Float32Array(3),mouth=new Float32Array(12),cam=new T.PerspectiveCamera(Math.atan(i.tanV)*2*R2D,w/h,.1,900);let small=1e9;
+ for(let k=0;k<60;k++){const u=U.createUpView(),o=frame(),mr=(rnd()*2-1)*(i.goalW/2+C.SHOT_SIDE_M)*.98,ms=i.hl-2-rnd()*(i.range-2);[i.mx,i.mz]=at(i,Math.max(-i.hw,Math.min(i.hw,mr)),ms);[i.bx,i.bz]=[i.mx,i.mz];i.by=i.ground+.2;u.step(i,0,false,o);
+  cam.position.set(o.ex,o.ey,o.ez);cam.lookAt(o.lx,o.ly,o.lz);cam.updateMatrixWorld();
+  for(const side of [-1,1])for(const on of [false,true])for(const time of [.26,.8]){JL.markSpot(v,team==='gold',side,spot,mouth);const room=JL.markRoom(cam,spot,mouth),px=(x,y,z)=>new T.Vector3(x,y,z).applyMatrix4(cam.matrixWorldInverse).z*-i.tanV/(h/2),low=8*px(...spot)/JL.MARK_R,r=JL.markSize(3,room,on,time,false,low)*JL.MARK_R,c=new T.Vector3().fromArray(spot),R=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,0),Y=new T.Vector3().setFromMatrixColumn(cam.matrixWorld,1);
+   const q=[0,3,6,9].map(j=>{const p=new T.Vector3().fromArray(mouth,j).project(cam);return [p.x*w/2,p.y*h/2];});
+   for(let a=0;a<12;a++){const p=c.clone().addScaledVector(R,Math.cos(a*Math.PI/6)*r).addScaledVector(Y,Math.sin(a*Math.PI/6)*r).project(cam),x=p.x*w/2,y=p.y*h/2;let sign=0;
+    for(let e=0;e<4;e++){const [ax,ay]=q[e],[bx,by]=q[(e+1)%4],z=(bx-ax)*(y-ay)-(by-ay)*(x-ax);assert(z*(sign||z)>0||w>h&&r<=low*JL.MARK_R+1e-9,`${fmt} ${team} ${w}x${h}: the edge of the mark is inside the goal`);sign=Math.sign(z);}}
+   const m=c.clone().project(cam),e=c.clone().addScaledVector(R,r).project(cam);small=Math.min(small,(e.x-m.x)*w);}}
+ assert(small>15.9,`${fmt} ${team} ${w}x${h}: the mark is ${small.toFixed(0)} px across at least`);if(team==='gold')marks.push(`${fmt} ${w}: ${small.toFixed(0)}`);}
 
 // ---- 3. calm: a top speed, no jump when I become another player, and I stay in the picture ----
 for(const fmt of ['7v7','11v11']){const i=input(fmt),u=U.createUpView(),o=frame();let q=null,worst=0;let mr=0,ms=0;[i.bx,i.bz]=at(i,2,2);i.by=i.ground+.2;

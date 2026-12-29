@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {comicFx,fxMaterial,fxQuad,fxInst} from './comicFx';
+import {markSize} from './joinLook';
 // Join a live game (slice 1, Nov 4 2026): the on-pitch markers for the player who joined.
 // - Compass ring at your feet in your bib colour with ONE chevron pointing at the goal you attack (who am I + which way).
 // - The pass assist marker: a thin ring at the teammate a Pass reaches, and the compass shape (smaller) at the runner a
@@ -50,9 +51,9 @@ function arrowGeometry(){
 }
 function ringGeometry(inner:number,outer:number,segments:number){const g=new T.RingGeometry(inner,outer,segments);g.rotateX(-Math.PI/2);return g;}
 /** The mark's drawing on the screen, at least (CSS px; its ring is three quarters of it), and at most (m): from far away it was 24 px of thin line. */
-const MARK_PX=54,MARK_MAX=3.2;
+const MARK_PX=54,MARK_MAX=3.2,MARK_LOW=.4;/* … and never under this share of it: 16 px across */
 /** `easy` (Dec 29 2026, lib/town/match/easyMatch.ts): white means the ball and me. My ring is white, the team-mate who gets my pass wears ONE bigger
- *  white ring with a dotted line from me to him, and ONE bright mark in the goal (a pale disc under an orange ring, never smaller than MARK_PX on the screen) shows where a shot goes. No halo, no arrow. */
+ *  white ring with a dotted line from me to him, and ONE bright mark in the goal (a pale disc under an orange ring, MARK_PX on the screen where the goal has the room: joinLook.markRoom) shows where a shot goes. No halo, no arrow. */
 export function createJoinMarkers(scene:T.Scene,easy=false){
   // Comic look: the solid team-colour rings / chevrons stay; the three additive glows become drawn shapes from the effects atlas
   // (the Pass halo an open drawn ring, the aim marks inked targets, the call ping a drawn ring that pops off). Same meshes and draws.
@@ -118,9 +119,9 @@ export function createJoinMarkers(scene:T.Scene,easy=false){
       const w=reduced?0:Math.sin(time*4.2);pass.scale.setScalar(1+.06*w);halo.scale.setScalar(1+.12*w);haloMat.opacity=reduced?.3:.24+.14*(w*.5+.5);},
     /** Shoot held: the five aim marks on the goal mouth (`pts` = 5 world points, x y z each; null hides them), `sel` the
      *  picked one (-1 = auto-aim, all small). Billboards facing the camera; colours written only when the pick changes. */
-    aim(pts:ArrayLike<number>|null,sel:number,camera:T.Camera,time:number,reduced:boolean,size=1.25){
+    aim(pts:ArrayLike<number>|null,sel:number,camera:T.Camera,time:number,reduced:boolean,size=1.25,room=0){
       if(pts&&!aims.visible&&typeof innerHeight==='number')viewH=innerHeight||viewH;aims.visible=!!pts;if(plate)plate.visible=!!pts;if(!pts)return;
-      if(easy){aimP.set(pts[0],pts[1],pts[2]);const px=MARK_PX*2*aimP.distanceTo(camera.position)/(viewH*(camera.projectionMatrix.elements[5]||1)),k=Math.max(size,Math.min(MARK_MAX,px||0))*(sel>0?1.18:reduced?1:1+.07*Math.sin(time*6));
+      if(easy){aimP.set(pts[0],pts[1],pts[2]);const px=MARK_PX*2*aimP.distanceTo(camera.position)/(viewH*(camera.projectionMatrix.elements[5]||1)),k=markSize(Math.max(size,Math.min(MARK_MAX,px||0)),room,sel>0,time,reduced,(px||0)*MARK_LOW);
        aimS.set(k,k,k);aimM.compose(aimP,camera.quaternion,aimS);aims.setMatrixAt(0,aimM);aims.instanceMatrix.needsUpdate=true;if(plate){plate.position.copy(aimP);plate.quaternion.copy(camera.quaternion);plate.scale.copy(aimS);}return;}/* one mark; `sel` 1 = pressed, the ball is on its way there */
       for(let i=0;i<5;i++){const on=i===sel,k=on?1.25*(reduced?1:1+.08*Math.sin(time*7)):sel<0?.8:.66;aimP.set(pts[i*3],pts[i*3+1],pts[i*3+2]);aimS.set(k,k,k);aimM.compose(aimP,camera.quaternion,aimS);aims.setMatrixAt(i,aimM);}
       aims.instanceMatrix.needsUpdate=true;

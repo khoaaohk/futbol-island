@@ -13,8 +13,9 @@ import {LIVE_VENUES,liveFieldPoint,liveHalfX,liveHalfZ,liveWorldYaw,liveWorldX,l
 import {bibColour,type BeanDress,type MatchKits} from './beanLooks';
 import {createHumanView,type createFieldRuntime} from './fieldRuntime';
 import {createJoinMarkers} from '../graphics/joinMarkers';
+import {createJoinBall,markRoom,markSpot} from '../graphics/joinLook';
 import {createKeeperMarkers} from '../graphics/keeperMarkers';
-import {LONG_BALL,AIM_MARKS,SHOT_AIM,SHOT_FX,POWER_SHOT,pickAimMark,aimAcross} from './match/humanInputs';
+import {LONG_BALL,AIM_MARKS,SHOT_AIM,SHOT_FX,POWER_SHOT,pickAimMark} from './match/humanInputs';
 import {EASY,matchEasy,headedTo,leaveLine,type EasyModeView} from './match/easyMatch';
 import {createEasyPlay,type EasyTick} from './match/easyPlay';
 import {BEACH_HUMAN_NOTES} from './match/matchSim';
@@ -123,7 +124,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   // Shooting (owner Nov 4 2026): the corner picked while Shoot is held (-1 = auto-aim), the aim marks' world points, the
   // power-shot ring state, and the shot's slow motion + low camera (its own track; Town's one timeScale is the min of both).
   let aimSel=-1,aiming=false,fullB=false,lastShot=-1,lastSlip=-1,shotAge=-1,shotSkip=false,shotW=0,shotFromX=0,shotFromZ=0,shotGoalX=0,shotGoalZ=0,shotGround=0;
-  const aimPts=new Float32Array(15),pa=new T.Vector3(),pb=new T.Vector3(),pc=new T.Vector3(),camFwd=new T.Vector3();
+  const aimPts=new Float32Array(15),mouth=new Float32Array(12),ballLook=play?createJoinBall():null,pa=new T.Vector3(),pb=new T.Vector3(),pc=new T.Vector3(),camFwd=new T.Vector3();
   let coolT=-1,longA=false,lastTrick=-1,fxAge=-1,popT=0,timeScale=1,zoomW=0;const fx:JoinSlowMo={...TRICK_FX};
   // Kick effects (Nov 5 2026, lib/town/kickFx.ts + slowMo.ts): a clean tackle of mine nearly stops the match for a beat (solo), a hard
   // shot of mine punches the camera in with a tiny shake; the slow-motion vignette (CSS opacity, quantised steps). Local only.
@@ -312,9 +313,9 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
       if(ev==='pick'&&v)openPick(v);
       if(ev==='join'&&pickFormat){const f=pickFormat,pick={team:pickTeam,slot:pickId};pickFormat=null;
         // Start: the picker shrinks back into the bar's Play first (the Join with a code close), then the slot is taken and Town's arrival plays.
-        shrink(reduced,()=>{if(state.phase!=='joined')return;const slot=games.joinMatch(f,ME,x,z,dressFor,null,pick);if(!slot){api.lastEvent='join-failed';state.phase='idle';return;}format=f;play?.joined(performance.now()/1000);ourBall=false;games.humanView(format,ME,view);team=view.team;colour=bibColour(format,team==='gold');markers.setColour(colour);keeperMarks.setColour(colour);if(view.keeper)bannerT=KEEPER_FX.banner;if(f==='beach'&&!view.keeper){tip=BEACH_JOIN_TIP;tipT=3.6;}/* no bibs on sand: the format's own lesson */else showTip(view.keeper?'keeper':'join',false);if(play)firstLine(f);
+        shrink(reduced,()=>{if(state.phase!=='joined')return;const slot=games.joinMatch(f,ME,x,z,dressFor,null,pick);if(!slot){api.lastEvent='join-failed';state.phase='idle';return;}format=f;dressBall(f);play?.joined(performance.now()/1000);ourBall=false;games.humanView(format,ME,view);team=view.team;colour=bibColour(format,team==='gold');markers.setColour(colour);keeperMarks.setColour(colour);if(view.keeper)bannerT=KEEPER_FX.banner;if(f==='beach'&&!view.keeper){tip=BEACH_JOIN_TIP;tipT=3.6;}/* no bibs on sand: the format's own lesson */else showTip(view.keeper?'keeper':'join',false);if(play)firstLine(f);
           api.onMatch?.({type:'join',format:f,role:view.keeper?'gk':simOf(f)?.players[slot]?.role??null,others:othersOn(f),...slotsOn(f)});});}
-      if(ev==='leave'){if(byUser)goodbye();stickLen=0;/* a thumb of the last match must not hold the next one's stick */lastTrick=-1;fxAge=-1;kickSeen=tackleSeen=-1;saveSeen=beatSeen=-1;bannerT=0;bannerOwed=false;keeperMarks.hide();if(format){api.onMatch?.({type:'leave',reason:byUser?'leave':'forced',others:othersOn(format)});left=games.leaveMatch(format,ME,{x:0,z:0});}format=null;markers.hide();pin(0,0,0,null);held.a=held.b=held.s=false;aDownAt=bDownAt=0;bMode='';aPendAt=0;chase=edgeSprint=false;if(edgeShown){edgeShown=false;set(el('.touch-controls .joystick'),'data-sprint',null);}if(cueShown){cueShown=false;set(el('[data-join-ballcue]'),'data-show',null);}hotShown='x';lookX=lookZ=0;play?.release();phraseHud.frame(0,false,null,'','',null,0,camera,false,false);}
+      if(ev==='leave'){if(byUser)goodbye();stickLen=0;/* a thumb of the last match must not hold the next one's stick */lastTrick=-1;fxAge=-1;kickSeen=tackleSeen=-1;saveSeen=beatSeen=-1;bannerT=0;bannerOwed=false;keeperMarks.hide();if(format){api.onMatch?.({type:'leave',reason:byUser?'leave':'forced',others:othersOn(format)});left=games.leaveMatch(format,ME,{x:0,z:0});}format=null;dressBall(null);markers.hide();pin(0,0,0,null);held.a=held.b=held.s=false;aDownAt=bDownAt=0;bMode='';aPendAt=0;chase=edgeSprint=false;if(edgeShown){edgeShown=false;set(el('.touch-controls .joystick'),'data-sprint',null);}if(cueShown){cueShown=false;set(el('[data-join-ballcue]'),'data-show',null);}hotShown='x';lookX=lookZ=0;play?.release();phraseHud.frame(0,false,null,'','',null,0,camera,false,false);}
       if(ev==='cancel'||ev==='dismiss'){pickFormat=null;shrink(reduced);}
       // Friends-ready: a side filling up while the picker is open (slice 2's remote humans) re-renders the pick.
       if(state.phase==='pick'&&pickFormat){const sim=simOf(pickFormat);if(sim&&(sim.humanOn.gold!==seenGold||sim.humanOn.blue!==seenBlue||friendsKey===''))renderPick();text(el('[data-join-start]'),state.startPending?'Landing…':'Start');}
@@ -346,7 +347,9 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
           if(bl&&cue&&!replaying){ballV.copy(bl.position).project(camera);const bh=ballV.z>1,nx=bh?-ballV.x:ballV.x,ny=bh?-ballV.y:ballV.y;show=bh||Math.abs(nx)>.97||Math.abs(ny)>.95;
             if(play&&tipT>0){const W=innerWidth,H=innerHeight,bx=Math.abs(nx)*W/2,by=(1-ny)*H/2,low=upright(W/H)?H-upIn.bottom:H-14;lineHeld=!bh&&bx<Math.min(W/2,200)&&by>low-66&&by<low+10;}// the line waits while the ball is under it
             if(show)cueTo(cue,nx,ny);
-            else if(play&&view.onBall&&Number.isFinite(view.passX)){ballV.set(view.passX,y+1,view.passZ).project(camera);const mh=ballV.z>1,mx=mh?-ballV.x:ballV.x,my=mh?-ballV.y:ballV.y;show=mate=mh||Math.abs(mx)>.98||Math.abs(my)>.96;if(mate)cueTo(cue,mx,my);}}
+            else if(play&&view.onBall&&Number.isFinite(view.passX)){// off the screen, under the score or under the thumbs: the cue sits where the line of dots leaves the picture
+              const W=innerWidth,H=innerHeight;ballV.set(view.x,y+.1,view.z).project(camera);const ox=ballV.x,oy=ballV.y;ballV.set(view.passX,y+.1,view.passZ).project(camera);const mh=ballV.z>1,mx=mh?-ballV.x:ballV.x,my=mh?-ballV.y:ballV.y;
+              show=mate=mh||Math.abs(mx)>1.03||my>1-2*upIn.top/H&&(W<H||Math.abs(mx)*W<230)||my<2*upIn.bottom/H-1;if(mate)cueTo(cue,mh?mx*40:mx,mh?my*40:my,ox,oy);}}
           if(mate!==cueMate){cueMate=mate;set(cue,'data-mate',mate?'':null);if(mate)cue?.style.setProperty('--bib',colour);}
           if(show!==cueShown){cueShown=show;set(cue,'data-show',show?'':null);}}
         // Quick phrases: bubbles over heads (pooled), the AI's answers, the assist caption and the tackle wind-up cue.
@@ -370,7 +373,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
           if(kickSeen>=0&&kf.kickSerial!==kickSeen&&kf.kickBy===mine&&kf.kickShot&&kf.kickPower>=.55&&!reduced){punchAge=0;shakeT=SLOW_MO.shakeT;shakeAmp=SLOW_MO.shake*kf.kickPower;}
           if(tackleSeen>=0&&kf.tackleSerial!==tackleSeen&&!reduced&&(kf.tackleBy===mine||kf.tackleFrom===mine)){if(kf.tackleClean){pauseT=SLOW_MO.hitPause;shakeT=SLOW_MO.shakeT;shakeAmp=SLOW_MO.shake*.7;}else{shakeT=SLOW_MO.shakeT*.6;shakeAmp=SLOW_MO.shake*.35;}}
           kickSeen=kf.kickSerial;tackleSeen=kf.tackleSerial;}}
-        if(play){const on=!replaying&&play.aiming(view,rangeL);if(on)placeMark(fv,play.side);markers.aim(on?aimPts:null,play.armed?1:0,camera,time,reduced,Math.max(1.25,Math.min(1.8,fv.goalWidth*.27)));}
+        if(play){const on=!replaying&&play.aiming(view,rangeL);if(on)placeMark(fv,play.side);markers.aim(on?aimPts:null,play.armed?1:0,camera,time,reduced,Math.max(1.25,Math.min(1.8,fv.goalWidth*.27)),on?markRoom(camera,aimPts,mouth):0);}
         else markers.aim(aiming&&view.onBall&&!replaying?aimPts:null,aimSel,camera,time,reduced);
         if(view.callOpen!==lastCallOpen){lastCallOpen=view.callOpen;if(view.callOpen===false){tip=play?EASY_TIPS.notOpen!:JOIN_TIPS.notOpen;tipT=2.6;word=false;}}
         // Beach: the sim's restart toasts for my slot, and full time. A level game ends in a shoot-out the sim plays at once
@@ -392,7 +395,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
       if(shotAge>=0&&state.phase==='joined'&&format&&!reduced){shotAge+=dt;const sim=simOf(format);
         if(shotAge<SHOT_FX.hold&&(shotSkip||shotAge>.15&&sim&&(sim.ball.owner!==null||sim.goalHold>0)))shotAge=SHOT_FX.hold;shotSkip=false;
         const out=shotAge-SHOT_FX.hold,e=out<=0?0:Math.min(1,out/SHOT_FX.ease),s=e*e*(3-2*e),wi=Math.min(1,shotAge/SHOT_FX.in);
-        timeScale=Math.min(timeScale,slowMoScale(shotAge,SHOT_FX.scale,SHOT_FX.hold,SLOW_MO.out,SLOW_MO.freeze));shotW=wi*wi*(3-2*wi)*(1-s);if(e>=1){shotAge=-1;shotW=0;}}
+        timeScale=Math.min(timeScale,slowMoScale(shotAge,SHOT_FX.scale,SHOT_FX.hold,SLOW_MO.out,SLOW_MO.freeze));shotW=play?0/* easy: slow motion, but the picture stays (the low camera hid the goal behind the players and whipped in and out in half a second when a shot was blocked) */:wi*wi*(3-2*wi)*(1-s);if(e>=1){shotAge=-1;shotW=0;}}
       else{shotAge=-1;shotW=0;}
       // A clean tackle of mine: the hit pause; a hard shot: the camera punch + shake (cameraFx); the vignette follows the slow motion.
       const fxOn=state.phase==='joined'&&!reduced;if(!fxOn){pauseT=shakeT=0;punchAge=-1;}
@@ -473,7 +476,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     /** Let go of every held button without firing it (QA round 2, Nov 6 2026: a tab switch / phone call / page hide while Sprint, Pass
      *  or Shoot was held never delivered the release, so sprint or the Stay jockey stayed on after resume). Town's keys are cleared by its own blur. */
     release(){play?.release();held.a=held.b=held.s=false;pressed.a=pressed.b=pressed.t=false;aDownAt=bDownAt=0;aMode=bMode='';aPendAt=0;chase=false;aiming=false;joinAim.on=false;joinAim.x=joinAim.y=0;forwardKey=trickKey=pressKey=false;},
-    dispose(){markers.dispose();keeperMarks.dispose();liveJoinOn.set(false);window.removeEventListener('keydown',onKey,true);window.removeEventListener('pointerdown',onTap,true);window.removeEventListener('blur',api.release);window.removeEventListener('pagehide',api.release);document.removeEventListener('visibilitychange',onHidden);},
+    dispose(){markers.dispose();dressBall(null);ballLook?.dispose();keeperMarks.dispose();liveJoinOn.set(false);window.removeEventListener('keydown',onKey,true);window.removeEventListener('pointerdown',onTap,true);window.removeEventListener('blur',api.release);window.removeEventListener('pagehide',api.release);document.removeEventListener('visibilitychange',onHidden);},
   };
   // Keyboard: Enter on a joinable pitch = Play; in the picker Enter / Space = Start, Esc = back to the bar. A capture
   // listener so the walk's Space shot never fires behind the picker; a focused button keeps its own Enter / Space.
@@ -585,14 +588,24 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     if(lookT.x===0&&lookT.z===0&&Math.abs(lookX)+Math.abs(lookZ)<.02){lookX=lookZ=0;return;}
     const p=camera.position;if(!camSaved){camBase.x=p.x;camBase.y=p.y;camBase.z=p.z;camSaved=true;}p.x+=lookX;p.z+=lookZ;
   }
+  /** My match draws its ball big and white with a dark rim; every other field keeps its plain ball. */
+  function dressBall(f:LiveFormat|null){if(ballLook)for(const e of games.entries)e.dress=e.venue.id===f?ballLook.dress:undefined;}
   function fieldBall(f:LiveFormat){const es=games.entries;for(let i=0;i<es.length;i++)if(es[i].venue.id===f)return es[i].ball;return null;}
   window.addEventListener('pointerdown',onTap,{capture:true,passive:true});
-  /** The cue at the edge of the screen, toward a point outside it (nx, ny = where it is, -1..1). */
-  function cueTo(cue:HTMLElement,nx:number,ny:number){
-    const W=innerWidth,H=innerHeight,dx=nx*W/2,dy=-ny*H/2,hx=W/2-30,up=H/2-100,down=play&&upright(W/H)&&upIn.bottom>0?H/2-upIn.bottom-64/* over the line, off the thumbs */:Math.max(H*.18,H/2-250),k=Math.max(Math.abs(dx)/hx,dy<0?-dy/up:dy/down,1);
-    const px=Math.round(W/2+dx/k),py=Math.round(H/2+dy/k),deg=Math.round(Math.atan2(dy,dx)*180/Math.PI);
+  /** The cue at the edge of the screen, on the way from (ox, oy) to a point outside it (nx, ny): -1..1, 0 = the middle of the screen. */
+  function cueTo(cue:HTMLElement,nx:number,ny:number,ox=0,oy=0){
+    const W=innerWidth,H=innerHeight,hx=W/2-30,up=H/2-100,down=play&&upright(W/H)&&upIn.bottom>0?H/2-upIn.bottom-64/* over the line, off the thumbs */:Math.max(H*.18,H/2-250),sx=Math.max(1-hx,Math.min(hx-1,ox*W/2)),sy=Math.max(1-up,Math.min(down-1,-oy*H/2)),dx=nx*W/2-sx,dy=-ny*H/2-sy,k=Math.max(dx<0?-dx/(hx+sx):dx/(hx-sx),dy<0?-dy/(up+sy):dy/(down-sy),1);
+    const px=Math.round(W/2+sx+dx/k),py=Math.round(H/2+sy+dy/k),deg=Math.round(Math.atan2(dy,dx)*180/Math.PI);
     if(px!==cueX||py!==cueY){cueX=px;cueY=py;cue.style.transform='translate('+px+'px,'+py+'px)';}
     if(deg!==cueDeg){cueDeg=deg;cue.style.setProperty('--cue-deg',deg+'deg');}
+  }
+  /** Easy: the lesson of the moment. It comes WITH its button (or with the pass that is on its way), so the line says what to do now, not what was
+   *  just done; once per device, one at a time, 3 s apart (the one for Shoot does not wait). Over when its moment is, but it stands 2.2 s to be read. */
+  let lessonK:Tip|''='',lessonEnd=-9e9;
+  function lesson(m:JoinModes,now:number){
+    const k:Tip|''=view.restart||replayShown||bannerT>0?'':m.b==='shoot'?(view.incoming?'volley':'mark'):view.incoming&&!view.keeper?'meet':m.a==='pass'?(m.c==='trick'&&seen.has('tapPass')?'trick':'tapPass'):m.a==='tackle'?(nearL?'tackle':''):m.a==='call'||m.a==='save'||m.a==='throw'?m.a:'';
+    if(tipT>0){if(lessonK&&tip!==(EASY_TIPS[lessonK]||JOIN_TIPS[lessonK]))lessonK='';if(lessonK&&k!==lessonK&&tipT<1.4)tipT=0;lessonEnd=now;return;}
+    lessonK='';if(k&&!seen.has(k)&&(k==='mark'||now-lessonEnd>3000)){showTip(k);lessonK=k;}
   }
   function popWord(w:string){if(play){if(tipT>0&&!word)return;/* a lesson stays up */tip=w;tipT=1.2;word=true;return;}const pop=el('[data-join-pop]');if(pop){text(pop,w);pop.removeAttribute('data-show');void pop.offsetWidth;pop.setAttribute('data-show','');}popT=.9;}
   /** The aim mark the stick (world direction mx, mz, length len) or a drag on Shoot points at, judged on SCREEN against
@@ -636,7 +649,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   /** Leaving: one friendly line where the island's own messages are, under the coins (the match's line is where the ride buttons come back). */
   function goodbye(){
     if(!play)return;const e=el('[data-join-tip]'),news=tipT>0&&tip===said/* why the match let me go ("… just took that spot") */;tipT=0;if(!e||!news&&performance.now()-joinedAt<15000&&!found)return;
-    text(e,news?tip:leaveLine(found,view.keeper?saves:0));hide(e,false);window.clearTimeout(byeT);byeT=window.setTimeout(()=>{byeT=undefined;hide(e,true);},4000);
+    text(e,news?tip:leaveLine(found,view.keeper?saves:0,view.keeper));hide(e,false);window.clearTimeout(byeT);byeT=window.setTimeout(()=>{byeT=undefined;hide(e,true);},4000);
   }
   function steerEasy(p:NonNullable<typeof play>,f:LiveFormat,ix:number,iz:number,sprint:boolean,stickRaw:number){
     const sim=simOf(f),me=games.slotOf(f,ME),fv=venues.find(u=>u.id===f);if(!sim||!me||!fv)return;
@@ -649,8 +662,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     games.humanInput(f,ME,mx,mz,{pass:o.pass,passPower:0,long:0,through:o.through,trick:o.trick,press:o.press,shoot:o.shoot,shootPower:o.shootPower,aimX:o.aimX,aimH:o.aimH,tackle:o.tackle,call:o.call,save:o.save,jockey:false,sprint:sprint||held.s||edgeSprint||o.sprint,
       narrow:(upKey===1||upKey===2)&&camCtl.angle==='broadcast'&&!games.isPuppet(f)/* in a friend's match his phone picks who gets my pass: both must pick the same */,seen:upKey&&camCtl.angle==='broadcast'&&!games.isPuppet(f)?seenNow:null});
     if(o.did==='pass'){passer=me;passAt=now;}
-    if(o.did==='pass')showTip('tapPass');else if(o.did==='shoot')showTip(view.incoming&&sim.ball.lofted?'volley':'mark');else if(o.did==='switch'||o.did==='tackle'||o.did==='trick'||o.did==='call'||o.did==='save')showTip(o.did);
-    else if(view.incoming&&!view.keeper)showTip('meet');
+    if(o.did==='switch')showTip('switch');// (the other lessons come with their button: `lesson`)
     if(o.to&&games.switchSlot(f,ME,o.to))becameOther(now);// this tick's controls went to the player I was
   }
   /** I steer another player now: nothing he did before counts as mine (no late "Got past!"), the ring closes in on him. */
@@ -660,10 +672,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     rangeL=view.inShotRange;rangeT=0;nearL=tackleNear(false,view.carrierD);
   }
   /** The mark sits where the shot goes: the same share of the goal as the strike (aimAcross) and the same height, drawn where shotPlacement draws the ball crossing. */
-  function placeMark(fv:LiveVenue,side:-1|1){
-    const gy=team==='gold'?10:390,x=135+shotMouthX(135+side*EASY.shot.x*SHOT_AIM.goalHalf*aimAcross(EASY.shot.power),fv.goalWidth)/fv.width*250;
-    aimPts[0]=liveWorldX(fv,x,gy);aimPts[1]=(fv.elevation??0)+.295+(fv.goalHeight-.545)*SHOT_AIM.mid;aimPts[2]=liveWorldZ(fv,x,gy);
-  }
+  const placeMark=(fv:LiveVenue,side:-1|1)=>markSpot(fv,team==='gold',side,aimPts,mouth);
   /** The stick's part along the goal line as it looks on the SCREEN (-1..1, + = toward sim x +), so left is the left the child sees in every camera angle. */
   function alongGoal(fv:LiveVenue,mx:number,mz:number,len:number){
     if(!cam||len<.05)return 0;const gy=team==='gold'?10:390,y0=fv.elevation??0,asp=(cam as T.PerspectiveCamera).aspect||1;
@@ -765,7 +774,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
         if(lastG>=0&&(g>lastG||b>lastB)){api.onMatch?.({type:'goal',mine:(g>lastG?'gold':'blue')===team});phraseHud.goal();if(play&&feeder&&(g>lastG?'gold':'blue')===team){tip='Your pass made the goal!';tipT=2.4;word=false;feeder='';}}// analytics: a transition, once per goal
         lastG=g;lastB=b;}
       
-      const m=modes(),a=el('[data-join-a]'),b=el('[data-join-b]'),now=performance.now();
+      const m=modes(),a=el('[data-join-a]'),b=el('[data-join-b]'),now=performance.now();if(play)lesson(m,now);
       // In goal: Dive, or Catch when the shot comes at his body (the same press: the sim decides catch / parry by where it meets him).
       if(play){if(m.a)text(el('[data-join-a-label]'),m.a==='save'?'Save':LABEL[m.a]);/* a restart that is not mine: the button dims, its word stays */}
       else text(el('[data-join-a-label]'),m.a==='save'&&view.catchable?'Catch':LABEL[m.a]||'Wait');set(a,'data-catch',m.a==='save'&&view.catchable?'':null);set(a,'aria-disabled',m.a?null:'true');set(a,'title',m.a?`${LABEL[m.a]} · ${KEY_HINT[m.a]}`:'Get ready for the restart');set(a,'data-mode',m.a||'wait');
