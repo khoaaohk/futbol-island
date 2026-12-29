@@ -108,6 +108,8 @@ export type SnapBuffer={
   /** The current draw delay behind the owner's clock (ms): INTERP_MS on a steady link, more under jitter. */
   readonly delay:number;
   clear():void;
+  /** Another human plays slot `idx` from now on (easy matches): its next popup value is only remembered, whatever that phone counted before. */
+  forget(idx:number):void;
 };
 export function createSnapBuffer():SnapBuffer{
   const R=JITTER.ring,ring:Frame[]=Array.from({length:R},()=>({t:-1,len:0,v:new Float64Array(128)}));
@@ -201,6 +203,7 @@ export function createSnapBuffer():SnapBuffer{
     },
     get frames(){return count;},get restart(){return restart;},get hands(){return hands;},get ballH(){return ballH;},get lastAt(){return lastAt;},get delay(){return delay;},
     clear(){head=-1;count=0;lastSeq=-1;u=0;off=0;lateMax=0;delay=INTERP_MS;lastNow=-1;restart=false;hands=true;ballH=0;lastAt=-1;evAt=-1;resetSeen=-1;beachAt=-1;bPeriod=-1;bRestart=false;evSeen.fill(-1);bodySeen.fill(-1);trickAt.fill(-1);for(const f of ring){f.t=-1;f.len=0;}},
+    forget(idx){if(idx>=0&&idx<64)evSeen[idx]=bodySeen[idx]=-1;},
   };
   return api;
 }
