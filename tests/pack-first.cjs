@@ -102,6 +102,15 @@ const GUESS={effectiveType:'3g',downlink:.7,rtt:400},WIFI={effectiveType:'4g',do
   const p=pictures();p.go();await tick();p.st.wanted=false;assert.equal(p.X.bakedTexture('tex:comic-plaza:atlas'),null);p.open();await tick();assert.deepEqual(p.asked,['/m']);assert.ok(p.said.includes('tex:fail device'));
   const q=pictures();q.go();await tick();q.open();await tick();const k=q.asked.length;q.st.wanted=false;for(const x of q.later.splice(0))x.ok();await tick();assert.equal(q.asked.length,k,'in the middle of them: no further one');});
 
+ await ok('nothing the early download loads reads the town\'s tables: the coast, the rails and the terraces take the surf\'s, the walls\' and the stadium\'s numbers when they are evaluated, and those are handed over later',()=>{
+  const res=(from,id)=>{const p=id.startsWith('@/')?path.join(base,id.slice(2)):id.startsWith('.')?path.resolve(path.dirname(from),id):null;if(p)for(const e of ['.ts','.tsx'])if(fs.existsSync(p+e))return p+e;return null;};
+  const all=root=>{const seen=new Set([path.join(base,root)]);for(const f of seen){const sf=ts.createSourceFile(f,fs.readFileSync(f,'utf8'),ts.ScriptTarget.ES2020,true);
+   for(const x of sf.statements)if((ts.isImportDeclaration(x)||ts.isExportDeclaration(x))&&x.moduleSpecifier&&!x.importClause?.isTypeOnly&&!x.isTypeOnly){const r=res(f,x.moduleSpecifier.text);if(r)seen.add(r);}}return [...seen].map(f=>path.relative(base,f));};
+  const tables=/lib\/town\/(shoreline|townDepth|trainTrack|elevation|westParkLayout|coralCayElevation|world|stadiumWorld)\.ts$|lib\/surf\//,pre=src('components/root/islandPreload.ts'),early=pre.slice(pre.indexOf('(packFirst()?onIslandKnown:onGameModuleLoaded)('),pre.indexOf('const r=await P.prefetchIsland('));
+  const loads=[...early.matchAll(/import\((?:\/\*[^*]*\*\/)?'@\/([^']+)'\)/g)].map(m=>m[1]+'.ts');assert.deepEqual(loads,['lib/town/islandPacks.ts','lib/town/areaResidency.ts','lib/town/lastSpot.ts','lib/town/islandTextures.ts']);
+  for(const f of loads.slice(0,3))assert.deepEqual(all(f).filter(x=>tables.test(x)),[],f);
+  assert.ok(all(loads[3]).some(x=>tables.test(x)),'the pictures\' module does …');assert.match(early,/if\(packFirst\(\)\)onGameModuleLoaded\(tex\);/,'… so it waits for the game\'s code');});
+
  // ---- the switch + the gate
  await ok('the switch: on by default, &lag_packfirst=0 or &lag=0 = the order before; the gate opens at the packs, the first area, the first picture or the cap',async()=>{
   const D=()=>{const m={exports:{}},timers=[];new Function('exports','module','require','setTimeout','clearTimeout',js('lib/town/dlArea.ts'))(m.exports,m,id=>({'../loadBeacon':{beacon(){}},'./prebuiltSignals':{playTapped:()=>false}})[id],(f,ms)=>{timers.push({f,ms});return 1;},()=>{});return {...m.exports,timers};};

@@ -306,6 +306,7 @@ function takeAhead(url:string){const p=ahead.get(url);if(p)ahead.delete(url);ret
 /** The small files a build needs before it can place one pack (the list, the world's data, the snapshot: 0.7 MB), asked for while a slow phone still
  *  evaluates the code. Never rejects: whoever needs a file that failed asks for it himself. */
 async function smallFilesAhead(m:IslandManifest,o:LoadOptions):Promise<void>{
+ const x=m.textures;if(x&&typeof x.file==='string')void islandSideFile(x.file,x.bytes,x.fnv??'',o).catch(()=>{});/* the list of the pictures */
  try{const u=joinUrl(m.base,'world-index.json'),io:LoadOptions={...o,retries:2,timeoutMs:30000,stallMs:8000,backoffMs:400},b=await fetchBytes(u,io);setAhead(u,Promise.resolve(b));
   const f=(JSON.parse(new TextDecoder().decode(b)) as {files?:Record<string,{file?:string;gzip?:number}>}).files??{};
   await Promise.all(['gameplay','chunks-meta','town',...(areaQ('pb_snap')==='0'?[]:['materials','handles','leftovers'])].map(k=>{const e=f[k];if(!e||typeof e.file!=='string')return null;

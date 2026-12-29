@@ -148,7 +148,9 @@ function prefetchPrebuiltPacks(){
     // dl-area (`&lag_dlarea=1`, DARK): the pictures (4.5 MB) only serve the packs path; on an UNSURE choice they wait for this prefetch
     // to finish (a device choice aborts it: then none is downloaded; measured Pixel 9 Mbps: 4.5 MB of atlases fetched, then the device build)
     if(!(/[?&]pb_tex=0(?:&|$)/.test(location.search)&&/[?&]pb_snap=0(?:&|$)/.test(location.search)))/* snap-next: snapshot mode takes its dresser pictures from the atlases */{const tex=()=>void import(/* webpackExports: ["startIslandTextures"] */'@/lib/town/islandTextures').then(X=>X.startIslandTextures({manifest:m}),()=>{});
-     if(!dlOn()||packFirst()/* SPEED-1: their list now, the pictures themselves after the packs (islandTextures.ts) */||c.packs&&c.sure)tex();else{texLater=tex;bootMark('dl:tex-after-prefetch');}}}catch{/* the prefetch reports its own failure */}
+     // SPEED-1: that module reads the coast, the rails and the terraces when it is evaluated: never before the game's code (gameLoader.ts hands the
+     // surf's, the walls' and the stadium's numbers over first). The pictures come after the packs anyway; their list is asked for with the small files.
+     if(packFirst())onGameModuleLoaded(tex);else if(!dlOn()||c.packs&&c.sure)tex();else{texLater=tex;bootMark('dl:tex-after-prefetch');}}}catch{/* the prefetch reports its own failure */}
    const r=await P.prefetchIsland(base,{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);
    if(r.ok&&!ac.signal.aborted){dlMark('prefetch');/* dl-area (off: nothing) */const t=texLater;texLater=null;t?.();notePacksWarm();titlePacksReady();}},()=>{})
    .finally(()=>{notePackPrefetch('done');window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;})
