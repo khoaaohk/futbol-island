@@ -126,7 +126,7 @@ function build(m:Mesher,style:VehicleStyle,paint:string,o:VehicleOptions,level:n
  /** a pair of round headlamps in their rims */
  const lamps=(x:number,y:number,q:number,rim:RGB)=>both(side=>{const X=x*side,z=end(x,corner(1,y-q,y+q)),n=fine?12:level?9:6,p=(a:number,h:number,t:number):V3=>[X+Math.cos(t)*a,y+Math.sin(t)*a,z+h],I:V3=[X,y,z-1],glow=[0,0,0,PART.head];
   if(!level){m.with(glow,()=>m.face(Array.from({length:n},(_,i)=>p(q,.012,i/n*Math.PI*2)),head,I));return;}
-  m.lathe(fine?[[q*1.24,-.12],[q*1.24,.012],[q,.022]]:[[q*1.2,-.12],[q*1.2,.014]],n,p,[rim,rim],I);m.with(glow,()=>m.lathe([[fine?q:q*1.2,.016],[0,.034]],n,p,[head],I));});
+  if(fine||!tall)m.lathe(fine?[[q*1.24,-.12],[q*1.24,.012],[q,.022]]:[[q*1.2,-.12],[q*1.2,.014]],n,p,[rim,rim],I);/* (a jeep's nose is flat: parked, it does without the rim's edge) */m.with(glow,()=>m.lathe([[fine?q:q*1.2,.016],[0,.034]],n,p,[head],I));});
  const plate=(y:number,dir:number,off:number)=>{if(!level)return;const z=(dir>0?s.nose:s.tail)+dir*off,I:V3=[0,y,z-dir],q=(x:number,w:number,a:number,b:number,c:RGB,d:number)=>m.face([[x-w,a,z+dir*d],[x+w,a,z+dir*d],[x+w,b,z+dir*d],[x-w,b,z+dir*d]],c,I);q(0,.19,y,y+.1,white,0);if(fine)for(const [x,w] of [[-.1,.035],[.015,.025],[.11,.022]])q(x,w,y+.032,y+.068,ink,.004);};
  /** the football badge: a white disc, a dark pentagon, its five seams and the tips of the next panels; `a`, `b`: the disc's axes */
  const badge=(o:V3,a:V3,b:V3,q:number,inside:V3,rim?:RGB)=>{const l=Math.hypot(o[0]-inside[0],o[1]-inside[1],o[2]-inside[2]),p=(t:number,k:number,h=.004/l):V3=>{const u=Math.sin(t)*q*k,v=Math.cos(t)*q*k;return [0,1,2].map(i=>o[i]+a[i]*u+b[i]*v+(o[i]-inside[i])*h) as unknown as V3;},A=Math.PI*2/5;
@@ -146,7 +146,7 @@ function build(m:Mesher,style:VehicleStyle,paint:string,o:VehicleOptions,level:n
  both(side=>{for(const z of [axle,-axle]){const hw=tall?.125:.105,x=side*(W-.02-hw),n=fine?14:level?10:8,p=(a:number,h:number,t:number):V3=>[x+side*h,hub+Math.cos(t)*a,z+Math.sin(t)*a],I:V3=[x-side*.3,hub,z];
   const rim=tall?shade(chrome,.9):hatch||van?cream:taxi?ink:chrome,cap=tall?body:taxi||hatch||van?chrome:shade(chrome,.94),wall=wagon||taxi?cream:tyre,disc=(q:number,h:number,c:RGB,k=n,from=I)=>m.face(Array.from({length:k},(_,j)=>p(q,h,(k<n?j+.5:j)/k*Math.PI*2)),c,from);
   m.with([x,hub,z,z>0?PART.frontWheel:PART.rearWheel],()=>{
-   if(fine?tall:!level)disc(r*(fine?1.082:1.15),fine?-hw*.7:-hw,tyre,fine?8:4,[x+side,hub,z]);/* its inner side: seen under the high bodies, and in every shadow */
+   if(tall||!level)disc(r*(level?1.082:1.15),fine?-hw*.7:-hw,tyre,level?8:4,[x+side,hub,z]);/* its inner side: seen under the high bodies, and in every shadow */
    if(!fine){m.lathe([[r,-hw],[r,hw]],n,p,[tyre],I);disc(r,hw,tyre);disc(r*.62,hw+.01,rim,level?n:6);if(level)disc(r*.26,hw+.022,cap,6);return;}
    m.lathe([[r,-hw*.7],[r,hw*.55],[r*.88,hw],[r*.66,hw],[r*.58,hw*.7],[r*.26,hw*.8],[0,hw*1.14]],n,p,[tyre,tyre,wall,shade(rim,.8),rim,cap],I,[0,0,1,2,3,4]);
    for(let j=0;j<5;j++){const a=j/5*Math.PI*2,w=tall?.36:.22;m.face([p(r*.34,hw*.82,a-w*.8),p(r*.34,hw*.82,a+w*.8),p(r*.54,hw*.82,a+w),p(r*.54,hw*.82,a-w)],well,I);}});}});
@@ -195,7 +195,7 @@ function build(m:Mesher,style:VehicleStyle,paint:string,o:VehicleOptions,level:n
    if(!second)both(side=>{const at0=(z:number,v:number,off:number):V3=>{const p=on(side,0,v,off);return [p[0],p[1],z];},a=at0(0,.1,0),b=at0(0,.9,0),l=Math.hypot(b[0]-a[0],b[1]-a[1]),o=at0(-.86,.5,.008);badge(o,[0,0,1],[(b[0]-a[0])/l,(b[1]-a[1])/l,0],.29,[0,o[1],o[2]],shade(body,.8));
     for(const [z0,z1] of [[-.42,.12],[-1.72,-1.3]])for(const v of [.43,.57])m.face([at0(z0,v-.018,.007),at0(z1,v-.018,.007),at0(z1,v+.018,.007),at0(z0,v+.018,.007)],body,[0,Y(v),z0]);});
    patch([-.35,.35],.62,.635,1,deep,.006);patch([-.006,.006],.42,.98,-1,deep,.006);patch([-.14,-.04],.72,.75,-1,chrome,.02);m.box(0,C.crown-.015,-.75,.5,.5,.06,white,{w1:.42,d1:.42});}
-  bars(.46,.4,.47,1,trim);
+  bars(.46,.4,.47,1,trim);if(fine)badge([0,.6,s.nose+.012],[1,0,0],[0,1,0],.1,[0,.6,s.nose-2]);// where a make's emblem would sit
   lamps(.6,.585,.12,white);lens(.42,.68,.4,.45,1,amber,'turn');lens(.66,.8,.62,.86,-1,tail,PART.brake);lens(.66,.8,.52,.61,-1,amber,'turn');
   bumpers(.24,.385,.05);plate(.265,1,.056);plate(.44,-1,.012);break;
  case 'jeep':
