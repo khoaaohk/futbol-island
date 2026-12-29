@@ -30,8 +30,9 @@ import {ORIGIN} from './stretch';
 import type {Travel} from './drive';
 import {SWIM,type SwimState} from './swim';
 import type {waterUniforms} from './water';
-/** Bodies at once, nearest first, by how hard the sea is on this device (its `tier`); the others keep their name. Battery saver: names only, as on land. */
-export const PAL_CAP={phone:[3,2,1],desk:[5,3,1]} as const;
+/** Bodies at once, nearest first, by how hard the sea is on this device (its `tier`); the others keep their name. Battery saver: names only, as on land. Six on a cool phone, as many as on land (it was three while
+ *  only friends were drawn): the sea holds its draw calls and triangles anyway, and a body is about a tenth of a millisecond a picture on a chip four times slower than this Mac's. */
+export const PAL_CAP={phone:[6,3,1],desk:[8,4,1]} as const;
 export const palCap=(tier:number,phone:boolean,saver:boolean)=>saver?0:PAL_CAP[phone?'phone':'desk'][Math.max(0,Math.min(2,tier))];
 /** So far from the middle of you nobody else is drawn (m): an arm's length, and round what carries you its own size. */
 export const ROOM={swim:.95,manta:1.5,sub:2.1,sailfish:1.7} as const satisfies Record<Travel,number>;
@@ -78,7 +79,7 @@ export function createPals(at:PalsPlace){
  const order:Pal[]=[],dist=(e:Pal)=>e.d-(e.want?3:0),nearer=(a:Pal,b:Pal)=>dist(a)-dist(b);
  /** For measuring only: so many bodies, whatever the rule says (0 = the rule). */const lab={cap:0};
  const choose=(sight:number)=>{const cap=lab.cap||palCap(at.tier(),at.phone,batterySaverOn());order.length=0;for(const e of list)if(e.here&&e.eye<sight+14)order.push(e);order.sort(nearer);for(const e of list)e.want=false;for(let i=0;i<order.length&&i<cap;i++)order[i].want=true;
-  /* as many again are kept for a while: with six friends swimming round you on a phone one was made anew every four seconds, the nearest three change so often */let spare=0;for(const e of list)if(e.body&&!e.want&&(e.unused>KEEP||e.veil>=1&&++spare>cap&&e.unused>1))undress(e);for(const e of order)if(e.tag&&nameOf(e)!==e.called)paint(e);if(!making)for(const e of order)if(e.want&&(!e.body||e.stale)&&e.bad<2){void build(e);break;}};
+  /* as many again (three at most) are kept for a while: with six friends swimming round you on a phone one was made anew every four seconds, the nearest three change so often */let spare=0;for(const e of list)if(e.body&&!e.want&&(e.unused>KEEP||e.veil>=1&&++spare>Math.min(cap,3)&&e.unused>1))undress(e);for(const e of order)if(e.tag&&nameOf(e)!==e.called)paint(e);if(!making)for(const e of order)if(e.want&&(!e.body||e.stale)&&e.bad<2){void build(e);break;}};
  /** Nobody is in your place, however close the reports put them (you feel nothing of it, nor do they): who swims through you is drawn going round you on the side they come from, who hangs in you beside
   *  you. The way round is a wave: from `long` before you to `long` behind you, the wider the nearer; a spring without a swing follows it. */
  const apart=(e:Pal,dt:number)=>{const s=e.o.s,R=at.room(),x=s.x-S.x,y=s.y-S.y,z=s.z-S.z,vx=s.vx-S.vx,vy=s.vy-S.vy,vz=s.vz-S.vz,v=Math.hypot(vx,vy,vz),long=R*1.6+Math.min(24,v)*.35;let X=0,Y=0,Z=0;
