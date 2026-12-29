@@ -415,7 +415,7 @@ export function createRemoteAvatars(scene:T.Scene,opts:{phone:boolean;maxFor:(ti
   // The status line ("Taking a lesson", "Away") is THE information about a busy friend: shown to STATUS_RANGE (only busy friends have one),
   // sitting above the name label at a constant screen size (sizeAttenuation off), so it reads from the usual walking camera (~40 m).
   if(e.status){const show=!!e.statusKey&&d2<STATUS_RANGE*STATUS_RANGE&&!underNpc;e.status.visible=show;
-   if(show){e.status.position.set(pose.x,py+(LABEL_Y-(drawnSeated(pose,e.shield)?SEATED_LABEL_DROP:0))*k+(pose.zone===Zone.Sea?.62*Math.min(1,label.scale.x/LABEL_WORLD_W):.62),pose.z);(e.status.material as T.SpriteMaterial).opacity=k;}}
+   if(show){/* clear of the name: the plate shrinks with the distance, the line does not (half the one, half the other, a little air) */const s=label.scale.x/LABEL_WORLD_W,up=py+LABEL_Y-camPos.y,over=.395*s+.0151*Math.sqrt(d2+up*up);e.status.position.set(pose.x,py+(LABEL_Y-(drawnSeated(pose,e.shield)?SEATED_LABEL_DROP:0))*k+(pose.zone===Zone.Sea?over:Math.max(.62,over)),pose.z);(e.status.material as T.SpriteMaterial).opacity=k;}}
   if(e.emote>=0&&!cov){
    if(bubble.userData.icon!==e.emote){bubble.userData.icon=e.emote;const m=bubble.material as T.SpriteMaterial;m.map=iconTexture(e.emote);m.needsUpdate=true;}
    const fs=e.rig?flourishForWire(e.emote,e.emMode):undefined;
