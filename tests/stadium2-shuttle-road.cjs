@@ -28,7 +28,8 @@ const {loadIslandWorld}=require(path.join(ROOT,'scripts/island-world-load.cjs'))
  const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),from=new T.Vector3();
  const topHit=(x,z)=>{ray.set(from.set(x,60,z),down);const h=ray.intersectObjects(line,false).filter(i=>i.face&&i.face.normal.clone().transformDirection(i.object.matrixWorld).y>.8);return h.length?h[0]:null;};
  const colOf=i=>{const c=i.object.geometry.getAttribute('color');if(!c)return null;return [c.getX(i.face.a),c.getY(i.face.a),c.getZ(i.face.a)];};
- const isRoad=c=>!!c&&((Math.abs(c[0]-c[1])<.09&&Math.abs(c[1]-c[2])<.09&&Math.max(...c)<.7)||Math.min(...c)>.8||(c[0]>.75&&c[1]>.55&&c[2]<.45));
+ const ROAD=[.133,.178,.296];/* groundPaint.ts ROAD #667594, linear: the cool asphalt of Dec 28 2026 */
+ const isRoad=c=>!!c&&(ROAD.every((q,i)=>Math.abs(c[i]-q)<.045)||(Math.abs(c[0]-c[1])<.09&&Math.abs(c[1]-c[2])<.09&&Math.max(...c)<.7)||Math.min(...c)>.8||(c[0]>.75&&c[1]>.55&&c[2]<.45));
  /* ROUND4-Q10: with the bus service off (S.S2_SHUTTLE_ON false) the road runs corner to corner (roadLink.ts RL_S): the stubs past them are gone */
  const RLk=L('lib/town/stadium2/roadLink.ts'),SA=S.S2_SHUTTLE_ON?.5:RLk.RL_S.n+.5,SB=S.S2_SHUTTLE_ON?S.SHUTTLE.length-.5:RLk.RL_S.s-.5,L0=S.SHUTTLE.length,bad=[],mm={off:[],plaza:[]};
  for(let s=SA;s<SB;s+=1){const p=S.shuttleAt(s),plaza=s>S.SHUTTLE_PLAZA_S.s0+.5&&s<S.SHUTTLE_PLAZA_S.s1-.5;
