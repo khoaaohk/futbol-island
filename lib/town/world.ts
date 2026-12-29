@@ -95,6 +95,8 @@ import {broadleafTreesOn,broadleafTree,broadleafBush,putClump,spotHash,treeSize,
 /** stadium-merge2: the new stadium's lazy chunk (lib/town/stadium2/mount.ts), handed over by stadium2Land.s2Enter BEFORE the game chunk (or by Node tools via stadium2Lazy.setStadium2Mod); undefined with the switch off. Read inline: no runtime import. */
 const S2L=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime;S2_WEST_REGION_MIN_X:number}|null}).__fiStadium2Land,S2RT=S2L&&S2L.S2RT,S2M=()=>S2RT?S2RT.mod:null;
 /* the bowl's chunk, fetched once the game's modules evaluate (switch on only; Node tools hand it in first) */
+/** SPEED-1: so long a build waits for a builder that is a file of its own; on a line that died the browser only gives up after 120 s. */
+const LAZY_WAIT_MS=2e4;
 if(S2RT&&!S2RT.mod&&typeof window!=='undefined')S2RT.wait=import('./stadium2/mount').then(m=>{S2RT.mod=m;},()=>{/* no bowl */}).finally(()=>{S2RT.wait=null;});
 
 
@@ -1828,7 +1830,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Street bunting by data (comicStreetBunting.ts, comic look only): more lines up Stadium Road, every flag in the cloth wind.
   if(comicOn()&&comicDevFlag('bunting')!=='0')try{town.userData.comicStreetBunting=(yield* dressStreetBunting__steps({put:cput}));}catch(error){console.error('Comic street bunting failed to build',error);}if(paceDue())yield;
   // Roof life (Dec 28 2026, roofLife.ts, comic look only): furniture and planters on the bare roofs (no painted courts or drills: owner, Dec 29 2026). Paint batch only (0 draws); what stands up is in the roof list.
-  if(comicOn()&&!oneGo){TOWN_DRESS.enter();while(TOWN_DRESS.wait&&!oneGo)yield;}/* a device that builds the island itself fetches these builders now; the ready-made island holds what they made */
+  if(comicOn()&&!oneGo){TOWN_DRESS.enter();const t0=performance.now();while(TOWN_DRESS.wait&&!oneGo&&performance.now()-t0<LAZY_WAIT_MS)yield;}/* a device that builds the island itself fetches these builders now; the ready-made island holds what they made */
   if(comicOn()&&TOWN_DRESS.m)try{const dress=TOWN_DRESS.m;town.userData.roofLife=unlifted(()=>dress.buildRoofLife({put:placeGuest,rails:museumRails}));/* roof heights are final heights: Coral Cay's hill is in them already */}catch(error){console.error('Roof life failed to build',error);}if(paceDue())yield;
   if(comicOn())try{town.userData.comicPlazas=(yield* dressPlazasComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools}));}catch(error){console.error('Comic plaza dressing failed to build',error);}
   // Comic look: the stadium approach dressed by data (comicMatchdayDress.ts: club arch, matchday stalls, the Wall of Legends, the stadium wall's mural and ticket windows...). The plaza's own props stay.
@@ -1853,7 +1855,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // stadium-S1 (`&lag_stadium2=1`, DARK; lib/town/stadium2Lazy.ts): a sliced build waits here for the new stadium's chunk; with it the old
   // bowl below is built and then taken out again (not drawn, no colliders) and the new one is mounted after the batch pass. Off: no change.
   // stadium-S1b: the old builder's PITCH-LEVEL pieces are kept (stadium2/mount.ts s2Cut: the counts below and at each mark; S1c moved it there).
-  while(S2RT&&S2RT.wait&&!oneGo)yield;/* a sliced build waits for the bowl's chunk */const s2m0=S2M(),s2c=s2m0?s2m0.s2Begin(town,[obstacles,walkSurfaces,surfaceAreas]):void 0;/* stadium-merge2: the counts are kept in the lazy chunk */
+  {const t0=performance.now();while(S2RT&&S2RT.wait&&!oneGo&&performance.now()-t0<LAZY_WAIT_MS)yield;}/* a sliced build waits for the bowl's chunk */const s2m0=S2M(),s2c=s2m0?s2m0.s2Begin(town,[obstacles,walkSurfaces,surfaceAreas]):void 0;/* stadium-merge2: the counts are kept in the lazy chunk */
   const stadiumRails:(Obstacle&{floor:number;top:number})[]=[],stadiumSurface0=walkSurfaces.length;const {stats:stadium,roofFade:stadiumRoofs,roofCanopies:stadiumRoofCanopies,gateSign:stadiumGateSign,goalNets:stadiumGoalNets}=(yield* buildStadium__steps({box,put,cylinder,sign,obstacles,walkSurfaces,rails:stadiumRails,surfaceAreas,mark:s2c&&s2c.mark,add:o=>{if(STADIUM_BASE){o.position.y+=STADIUM_BASE;o.userData.ownHeight=true;if(!o.matrixAutoUpdate)o.updateMatrix();}town.add(o);},materials,prop}));
   // Elevation (?elev=1): the bowl stands on the west terrace (westElevation.ts STADIUM_BASE; `put` lifted its pieces): its walk
   // surfaces, rails and landable roofs carry absolute heights, so they rise with it. Then the terrace's retaining wall and stairs.
