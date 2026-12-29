@@ -191,8 +191,11 @@
 @media(max-aspect-ratio:4/5){.line{bottom:calc(var(--control-bottom,28px) + 171px);max-width:calc(100vw - 20px)}}
 .key{display:none}
 .actions[data-easy] .a{font-size:19px}.actions[data-easy] .b{font-size:16px;letter-spacing:-.02em}.actions[data-easy] .t{font-size:14px}
-.actions[data-easy][data-focus]>button:not([data-hot]){opacity:.8}
-@media(hover:hover) and (pointer:fine){.actions[data-easy]>button{align-content:center;row-gap:2px}.actions[data-easy] .key{display:block;font:800 12px/1 var(--btn-font,Arial),Arial,sans-serif;letter-spacing:0;opacity:.8}}
+/* The good idea of the moment stands out by size and a ring with a dark edge (cream alone is lost on sand). The others keep their full colour: a pale button means one thing here, "not now". */
+.actions[data-easy][data-focus]>button:not([data-hot]):not([aria-disabled]){opacity:1}
+.actions[data-easy] .a[data-hot]:not(:active){transform:scale(1.05)}.actions[data-easy] .b[data-hot]:not(:active){transform:scale(1.16)}
+.actions[data-easy] [data-hot]::after{border-width:4px;box-shadow:0 0 0 2px #294f43a6}
+@media(hover:hover) and (pointer:fine){.actions[data-easy]>button{align-content:center;row-gap:2px}.actions[data-easy] .key{display:block;min-width:19px;margin:0;padding:3px 5px;border:0;border-radius:5px;background:#fff3d9;color:#294f43;font:800 12px/1 var(--btn-font,Arial),Arial,sans-serif;letter-spacing:0;text-align:center}}
 /* The replay's word and Skip go where the thumbs were (the buttons are faded out then). */
 .replay[data-easy]{top:auto;bottom:calc(var(--control-bottom,28px) + 34px)}
 .replay[data-easy] .replayTag{font-size:16px;letter-spacing:0;text-transform:none}
