@@ -32,7 +32,7 @@ export function createFxRings(){
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.setColorAt(0,new T.Color(0,0,0));mesh.instanceColor!.setUsage(T.DynamicDrawUsage);
  const slots:Slot[]=Array.from({length:RING_CAP},()=>({live:false,age:0,life:1,x:0,y:0,z:0,r0:0,r1:1,peak:1,r:1,g:1,b:1}));
  /** The landing mark of a lofted ball (its own slot state, drawn with the pool): position, colour, 0..1 strength. */
- const land={on:false,x:0,y:0,z:0,w:0,r:1,g:1,b:1,clock:0};
+ const land={on:false,x:0,y:0,z:0,w:0,r:1,g:1,b:1,clock:0,size:1};
  const stats={spawned:0,live:0,maxLive:0,dropped:0};
  let cursor=0;
  /** Start a ring at (x,y,z) (the match root's space) in `color`, `scale` × its style's size. Reuses the oldest slot when full. */
@@ -41,8 +41,8 @@ export function createFxRings(){
   for(let i=0;i<RING_CAP;i++){const c=slots[(cursor+i)%RING_CAP];if(!c.live){s=c;cursor=(cursor+i+1)%RING_CAP;break;}if(i===RING_CAP-1){stats.dropped++;cursor=(cursor+1)%RING_CAP;}}
   s.live=true;s.age=0;s.life=st.life;s.x=x;s.y=y;s.z=z;s.r0=st.r0*scale;s.r1=st.r1*scale;s.peak=st.peak;s.r=color.r;s.g=color.g;s.b=color.b;stats.spawned++;
  }
- /** The landing mark (call every frame while a lofted ball flies; on = false fades it out). */
- function landing(on:boolean,x:number,y:number,z:number,color:T.Color|null){land.on=on;if(on){land.x=x;land.y=y;land.z=z;if(color){land.r=color.r;land.g=color.g;land.b=color.b;}}}
+ /** The landing mark (call every frame while a lofted ball flies; on = false fades it out). `size` 1 = .62 m. */
+ function landing(on:boolean,x:number,y:number,z:number,color:T.Color|null,size=1){land.on=on;if(on){land.size=size;land.x=x;land.y=y;land.z=z;if(color){land.r=color.r;land.g=color.g;land.b=color.b;}}}
  const m=mesh.instanceMatrix.array as Float32Array;
  const put=(n:number,x:number,y:number,z:number,s:number,r:number,g:number,b:number,f=1)=>{const o=n*16;
   // Flat on the grass: the ring's XY plane turned onto XZ (x → x, y → -z), uniform scale s.
@@ -57,7 +57,7 @@ export function createFxRings(){
    const tq=fx?Math.min(1,(fxStep(s.age)+1/24)/s.life):t,e=1-(1-tq)*(1-tq)*(1-tq),rad=s.r0+(s.r1-s.r0)*e,a=s.peak*(t<.12?t/.12:1-(t-.12)/.88);
    if(fx)put(n++,s.x,s.y,s.z,rad,s.r,s.g,s.b,t<.12?1:a);else put(n++,s.x,s.y,s.z,rad,s.r*a,s.g*a,s.b*a);}
   land.w=Math.max(0,Math.min(1,land.w+(land.on?dt/.18:-dt/.2)));land.clock+=dt;
-  if(land.w>0){const wave=still?0:Math.sin(land.clock*9),pulse=.85+.15*wave,a=.55*land.w;if(fx)put(n++,land.x,land.y,land.z,(.62+.08*wave)*(still?1:1.4-.4*land.w),land.r,land.g,land.b,land.w>.5?1:.3);else put(n++,land.x,land.y,land.z,(.62+.08*wave)*(still?1:1.4-.4*land.w),land.r*a*pulse,land.g*a*pulse,land.b*a*pulse);}
+  if(land.w>0){const wave=still?0:Math.sin(land.clock*9),pulse=.85+.15*wave,a=.55*land.w;if(fx)put(n++,land.x,land.y,land.z,land.size*(.62+.08*wave)*(still?1:1.4-.4*land.w),land.r,land.g,land.b,land.w>.5?1:.3);else put(n++,land.x,land.y,land.z,land.size*(.62+.08*wave)*(still?1:1.4-.4*land.w),land.r*a*pulse,land.g*a*pulse,land.b*a*pulse);}
   stats.live=n;stats.maxLive=Math.max(stats.maxLive,n);mesh.count=n;mesh.visible=n>0;
   if(n){mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor!.needsUpdate=true;}
  }

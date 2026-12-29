@@ -43,6 +43,7 @@ import {stadiumWatched} from './stadiumLag';
  *  radius + LAG_PREBUILD_M of the player pre-builds hidden rigs too (1 per frame: 22 rigs in ~0.7 s, ~22 m at train speed), so a field
  *  approached off screen is complete before it wakes. */
 export const LAG_RIGS_PER_FRAME=2,LAG_PREBUILD_PER_FRAME=1,LAG_CLEAR_VIEW_M=45,LAG_PREBUILD_M=120;
+import {matchEasy} from './match/easyMatch';// easy matches (?match_easy=0 = the game before them), applied at the first join
 import {elevenMode} from './match/matchModeSetting';// 11v11 kid / adult (Island settings), applied at the first join
 // Movement and ball share a per-format clock; the compact futsal court needs a brisker pace.
 export const LIVE_GAME_SPEED=.32;
@@ -68,11 +69,11 @@ export const profileSeed=(venue:string,id:string)=>{let h=2166136261;for(const c
 export function assignRigProfile(rig:PlayerRig,venue:string,id:string,role:'gk'|'def'|'mid'|'fwd'){if(rig.root.userData.profileRole===role||rig.root.userData.profileLocked)return false;rig.setProfile(profileFor(role,profileSeed(venue,id)));rig.root.userData.profileRole=role;return true;}
 export const teachingPoseAdvances=(session:FieldSession,outcomeStep:number|null|undefined)=>outcomeStep!==undefined&&outcomeStep!==null?!session.outcomePaused&&(session.outcomeProgress??0)<1:session.playing;
 /** A human on a live field (join a live game): his slot, team, look, and the NPC he replaced sitting out on the touchline. */
-type HumanSlot={shotSeen?:number;slipSeen?:number;humanId:string;slot:string;team:'gold'|'blue';dress:BeanDress;bench:BenchWalker;benchRig:PlayerRig;benchMotion:PlayerMotion;goals:number;base?:{x:number;y:number;z:number};/** The last dribbling trick the view played (HumanInput.trickSerial). */trickSeen?:number};
+type HumanSlot={shotSeen?:number;slipSeen?:number;humanId:string;/** The player he steers now. */slot:string;/** The player he joined as: his look, his backpack and the NPC on the touchline stay with it when he switches (easy matches). */look:string;team:'gold'|'blue';dress:BeanDress;bench:BenchWalker;benchRig:PlayerRig;benchMotion:PlayerMotion;goals:number;base?:{x:number;y:number;z:number};/** The last dribbling trick the view played (HumanInput.trickSerial). */trickSeen?:number};
 /** What Town reads about a joined human each frame (one reused object, no allocation). */
-export type HumanView={x:number;z:number;yaw:number;team:'gold'|'blue';onBall:boolean;/** 'mine' on the ball, 'team' a teammate has it, 'opp' the other team, 'loose' nobody. */possession:'mine'|'team'|'opp'|'loose';passX:number;passZ:number;forwardX:number;forwardZ:number;goalX:number;goalZ:number;restart:boolean;callOpen:boolean|null;inShotRange:boolean;/** In goal (human keeper, Nov 4 2026) and, on the ball, holding it in his hands. */keeper:boolean;hands:boolean;/** Trick / Press buttons (owner Nov 4 2026): cooldown left 0..1 (1 = just used) and whether the trick window / the press is on. */trickCd:number;trickOn:boolean;pressCd:number;pressOn:boolean;/** Bumps on every trick (the HUD's popup word, slow motion and zoom); the move played. */trickSerial:number;trickKind:TrickKind;/** Bumps on every shot of his (slow motion), its charge 0..1 and whether a corner was picked; bumps on every AI tackle he slips away from. */shotSerial:number;shotPw:number;shotAimed:boolean;slipSerial:number;/** Easier controls (Nov 5 2026): the carrier's distance from me (sim units, NaN when nobody else has it) and world point; my sim x and the sim x of the keeper I shoot at (NaN: none), for the tap shot's corner. */carrierD:number;carrierX:number;carrierZ:number;simX:number;keeperX:number;/** Teammates calling for the ball (MatchSim.teamCallers, Nov 5 2026), up to two: world point + weight 0..1 (NaN / 0: none). */callAX:number;callAZ:number;callAW:number;callBX:number;callBZ:number;callBW:number}&HumanMoveView;
-export const createHumanView=():HumanView=>({x:0,z:0,yaw:0,team:'gold',onBall:false,possession:'loose',passX:NaN,passZ:NaN,forwardX:NaN,forwardZ:NaN,goalX:0,goalZ:0,restart:false,callOpen:null,inShotRange:false,keeper:false,hands:false,trickCd:0,trickOn:false,pressCd:0,pressOn:false,trickSerial:0,trickKind:'stepover',shotSerial:0,shotPw:0,shotAimed:false,slipSerial:0,carrierD:NaN,carrierX:NaN,carrierZ:NaN,simX:135,keeperX:NaN,callAX:NaN,callAZ:NaN,callAW:0,callBX:NaN,callBZ:NaN,callBW:0,...createMoveView()});
-type Entry={/** lag_matchidle: last frame's idle state. */idle?:boolean;/** Multiplayer slice 2: a friend's phone runs this match; the sim is a puppet fed by snapshots (null = this phone runs it). */puppet?:SnapBuffer|null;/** No snapshot sampled yet since the puppet began (its first score is the shared match's, not a goal). */puppetFresh?:boolean;/** Kick effects on a puppet: its touch ring written from the snapshots (lib/town/match/puppetTouches.ts); a rig's position lookup. */puppetTouch?:ReturnType<typeof createPuppetTouches>;at?:(id:string,out:T.Vector3)=>boolean;/** The rendered ball height last frame (m): the owner's snapshot carries it. */lastBallH?:number;/** Friends on this field: slot -> name (their name tag). */names?:Map<string,string>;humans:Map<string,HumanSlot>;slotDress:Map<string,BeanDress>;benchPool:PlayerRig[];dormant?:boolean;synced?:boolean;choreo:ReturnType<typeof createChoreo>;comboView:ReturnType<typeof createComboView>;liveFrame:ReturnType<typeof createLiveFieldFrame>;clock:ReturnType<typeof createMatchUpdateClock>;venue:LiveVenue;sim:MatchSim;root:T.Group;rigs:Map<string,PlayerRig>;ball:T.Mesh;label:Map<string,T.Sprite>;lastLesson:string;effects:ReturnType<typeof createMatchEffects>;ballPhysics:ReturnType<typeof createLiveBallPhysics>;ballSound:ReturnType<typeof createLiveBallSound>;/** Quick goal reset view (human matches): fade in the net, arrival on the centre spot. */ballReset:ReturnType<typeof createBallReset>;/** Goal replays (lib/town/goalReplay.ts): made the first time I join this field. */replay?:GoalReplay};
+export type HumanView={x:number;z:number;yaw:number;team:'gold'|'blue';onBall:boolean;/** 'mine' on the ball, 'team' a teammate has it, 'opp' the other team, 'loose' nobody. */possession:'mine'|'team'|'opp'|'loose';/** The ball is on its way to him from his own side (a friend's match cannot say: false). */incoming:boolean;passX:number;passZ:number;forwardX:number;forwardZ:number;goalX:number;goalZ:number;restart:boolean;callOpen:boolean|null;inShotRange:boolean;/** In goal (human keeper, Nov 4 2026) and, on the ball, holding it in his hands. */keeper:boolean;hands:boolean;/** Trick / Press buttons (owner Nov 4 2026): cooldown left 0..1 (1 = just used) and whether the trick window / the press is on. */trickCd:number;trickOn:boolean;pressCd:number;pressOn:boolean;/** Bumps on every trick (the HUD's popup word, slow motion and zoom); the move played. */trickSerial:number;trickKind:TrickKind;/** Bumps on every shot of his (slow motion), its charge 0..1 and whether a corner was picked; bumps on every AI tackle he slips away from. */shotSerial:number;shotPw:number;shotAimed:boolean;slipSerial:number;/** Easier controls (Nov 5 2026): the carrier's distance from me (sim units, NaN when nobody else has it) and world point; my sim x and the sim x of the keeper I shoot at (NaN: none), for the tap shot's corner. */carrierD:number;carrierX:number;carrierZ:number;simX:number;keeperX:number;/** Teammates calling for the ball (MatchSim.teamCallers, Nov 5 2026), up to two: world point + weight 0..1 (NaN / 0: none). */callAX:number;callAZ:number;callAW:number;callBX:number;callBZ:number;callBW:number}&HumanMoveView;
+export const createHumanView=():HumanView=>({x:0,z:0,yaw:0,team:'gold',onBall:false,possession:'loose',incoming:false,passX:NaN,passZ:NaN,forwardX:NaN,forwardZ:NaN,goalX:0,goalZ:0,restart:false,callOpen:null,inShotRange:false,keeper:false,hands:false,trickCd:0,trickOn:false,pressCd:0,pressOn:false,trickSerial:0,trickKind:'stepover',shotSerial:0,shotPw:0,shotAimed:false,slipSerial:0,carrierD:NaN,carrierX:NaN,carrierZ:NaN,simX:135,keeperX:NaN,callAX:NaN,callAZ:NaN,callAW:0,callBX:NaN,callBZ:NaN,callBW:0,...createMoveView()});
+type Entry={/** lag_matchidle: last frame's idle state. */idle?:boolean;/** Multiplayer slice 2: a friend's phone runs this match; the sim is a puppet fed by snapshots (null = this phone runs it). */puppet?:SnapBuffer|null;/** No snapshot sampled yet since the puppet began (its first score is the shared match's, not a goal). */puppetFresh?:boolean;/** Kick effects on a puppet: its touch ring written from the snapshots (lib/town/match/puppetTouches.ts); a rig's position lookup. */puppetTouch?:ReturnType<typeof createPuppetTouches>;at?:(id:string,out:T.Vector3)=>boolean;/** The rendered ball height last frame (m): the owner's snapshot carries it. */lastBallH?:number;/** Friends on this field: the slot they steer -> their name tag. */names?:Map<string,{id:string;name:string}>;humans:Map<string,HumanSlot>;slotDress:Map<string,BeanDress>;benchPool:PlayerRig[];dormant?:boolean;synced?:boolean;choreo:ReturnType<typeof createChoreo>;comboView:ReturnType<typeof createComboView>;liveFrame:ReturnType<typeof createLiveFieldFrame>;clock:ReturnType<typeof createMatchUpdateClock>;venue:LiveVenue;sim:MatchSim;root:T.Group;rigs:Map<string,PlayerRig>;ball:T.Mesh;label:Map<string,T.Sprite>;lastLesson:string;effects:ReturnType<typeof createMatchEffects>;ballPhysics:ReturnType<typeof createLiveBallPhysics>;ballSound:ReturnType<typeof createLiveBallSound>;/** Quick goal reset view (human matches): fade in the net, arrival on the centre spot. */ballReset:ReturnType<typeof createBallReset>;/** Goal replays (lib/town/goalReplay.ts): made the first time I join this field. */replay?:GoalReplay};
 export type LiveMatchView={events:MatchEvent[];players:{id:string;x:number;y:number;home:boolean}[];ball:{x:number;y:number};score:{gold:number;blue:number};/** Beach only: period 1–3, 4 extra time, 5 full time. */period?:number};
 /** The local human's id (liveJoinRuntime ME). */
 const OWN='me';
@@ -366,16 +367,16 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  playerView.center.set(px+1.5,(v.elevation??0)+1.5,pz-1);playerView.radius=7+Math.max(0,v.elevation??0)*2;
  // Live-match cost part 2 (matchcast): the exact test replaces the generous sphere: drawn when the body or its shadow can be in
  // the view; casts only when the shadow can (castsVisible); the feed's own players are posed for the feed (lod.on: far body only).
- let mainIn=true,casts=true,feedIn=false;
- const exact=lod.cast&&playerCulling&&!teaching&&!e.slotDress.has(token.id);
+ let mainIn=true,casts=true,feedIn=false;const worn=e.slotDress.has(token.id);
+ const exact=lod.cast&&playerCulling&&!teaching&&!worn;
  if(exact){const ground=v.elevation??0;body.center.set(px,ground+PLAYER_BODY.y,pz);body.radius=PLAYER_BODY.r;const bodyIn=frustum.intersectsSphere(body);
   feedIn=!!broadcastView.frustum?.intersectsSphere(body);const c=castsVisible(px,ground,pz,!!broadcastView.frustum);
   casts=c===null?frustum.intersectsSphere(playerView)||!!broadcastView.frustum?.intersectsSphere(playerView):c;
   mainIn=bodyIn||casts||!lod.on&&feedIn;}
- else if(lod.on&&playerCulling&&!teaching&&!e.slotDress.has(token.id)){mainIn=frustum.intersectsSphere(playerView);feedIn=!!broadcastView.frustum?.intersectsSphere(playerView);}
- const inView=!playerCulling||!!teaching||e.slotDress.has(token.id)||(exact||lod.on?mainIn||feedIn:frustum.intersectsSphere(playerView)||!!broadcastView.frustum?.intersectsSphere(playerView));
+ else if(lod.on&&playerCulling&&!teaching&&!worn){mainIn=frustum.intersectsSphere(playerView);feedIn=!!broadcastView.frustum?.intersectsSphere(playerView);}
+ const inView=!playerCulling||!!teaching||worn&&e.sim.humans.has(token.id)||((exact||lod.on)&&!worn?mainIn||feedIn:frustum.intersectsSphere(playerView)||!!broadcastView.frustum?.intersectsSphere(playerView));
  if(!inView&&!stunned&&!protesting&&!reception&&!motion.kick&&!motion.dribbling){
-   rig.root.position.set(px,(v.elevation??0)+.105,pz);rig.root.userData.poseSkipped=true;stats.skippedPoses++;stats.culledPlayers++;continue;
+   rig.root.position.set(px,(v.elevation??0)+.105,pz);rig.root.userData.poseSkipped=true;stats.skippedPoses++;stats.culledPlayers++;if(worn)rig.root.visible=false;continue;
  }
  motion.resumePose=!!rig.root.userData.poseSkipped;rig.root.userData.poseSkipped=false;
  // Ball attention is selective: receivers/carriers, or focused teaching actors.
@@ -385,7 +386,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  const poseClock=protesting?time:teaching?(outcomeStep!==undefined&&outcomeStep!==null?teaching.outcomeProgress??0:teaching.step+(teaching.progress??0)):e.sim.stats.time;
  const holdLivePose=!teaching&&!stunned&&!protesting&&rig.root.userData.liveMotion&&(!active||isPaused(v.id));
  if(!holdLivePose)rig.update(px,pz,active&&!stunned&&(teaching?teachingPoseAdvances(teaching,outcomeStep):(!isPaused(v.id)||protesting&&!paused.has(v.id)&&!hoverPaused.has(v.id)))?dt:0,poseClock,reduced,motion);
- if(e.names?.size&&!teaching){const nm=e.names.get(token.id);if(nm){const s=label(e,'f:'+token.id,nm,token.home);s.position.set(rig.root.position.x,2.55,rig.root.position.z);s.visible=inView;}}// a friend's name tag (party nickname only)
+ if(e.names?.size&&!teaching){const nm=e.names.get(token.id);if(nm){const s=label(e,'f:'+nm.id,nm.name,token.home);/* one tag per friend: it goes along when he switches players */s.position.set(rig.root.position.x,2.55,rig.root.position.z);s.visible=inView;}}// a friend's name tag (party nickname only)
  rig.root.userData.posed=true;rig.root.userData.poseClock=poseClock;rig.root.userData.contactSide=motion.kickSide??1;rig.root.userData.teachingMotion=teaching?motion:undefined;rig.root.userData.liveMotion=!teaching?motion:undefined;rig.root.position.y=(v.elevation??0)+.105;if(!teaching)reactions?.apply(hitId,rig.root,false);
  if(protesting)applyTruckProtest(rig.root,time,reduced);else if(!stunned)rig.root.rotation.z=0;
  // Main-character bump (lib/town/fieldCollision): render-only sidestep + lean; the sim position is untouched.
@@ -396,7 +397,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  // body + sunset-shadow volume; teaching always keeps every participant.
  // A joined human's rig draws like the walking avatar (own meshes in the scene, the avatar itself is hidden: net zero draw calls), so a
  // costume onesie's own material and hood show; the batch would group it under the plain body material (Nov 4 2026, zebra bug).
- if(e.slotDress.has(token.id)){if(rig.root.parent!==scene)scene.add(rig.root);rig.root.visible=inView;if(inView){if(idleStadium)stats.idlePlayers++;else stats.visiblePlayers++;}else stats.culledPlayers++;}
+ if(worn){if(rig.root.parent!==scene)scene.add(rig.root);rig.root.visible=inView;if(inView){if(idleStadium)stats.idlePlayers++;else stats.visiblePlayers++;}else stats.culledPlayers++;}
  else if(inView){queue(rig.root,casts,mainIn||!lod.on,feedIn,!!teaching);if(idleStadium)stats.idlePlayers++;else stats.visiblePlayers++;}else stats.culledPlayers++;// drawn in flush() (section order)
  if(teaching){const s=label(e,token.id,token.label,token.home);s.position.set(px,2.65,pz);s.visible=teaching.quiz&&teaching.answer===null&&Boolean(question&&new RegExp('\\b'+token.label+'\\b').test(question.q));
  if(s.visible&&camera instanceof T.PerspectiveCamera){const center=s.getWorldPosition(new T.Vector3()),up=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion),a=center.clone().project(camera),b=center.add(up).project(camera),unit=Math.abs(b.y-a.y)*viewportHeight/2;if(unit>.001){s.scale.set(Math.min(96,Math.max(32,token.label.length*6+14))/unit,18/unit,1);s.position.addScaledVector(up,14/unit);}}
@@ -500,22 +501,51 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
   // MatchSim.humanKeepers); else the nearest free player in the role, else the nearest.
   const want=pick?.slot&&sim.players[pick.slot]?.team===team&&!sim.humans.has(pick.slot)&&(!sim.players[pick.slot].isGK||sim.humanKeepers)?pick.slot:null;
   const slot=want??pickSlot(Object.values(sim.players) as SlotCandidate[],team,at.x,at.y,new Set(sim.humans.keys()),avoid,pick?.role);if(!slot)return null;
-  const p=sim.players[slot];
+  const p=sim.players[slot];relook(e,slot);
   // The NPC he replaces walks off from where he is now (no pop): a pooled bench rig in his own look takes over.
-  const token=e.liveFrame.tokens.find(t=>t.id===slot)??{id:slot,home:team==='gold'};
-  const kits=liveMatchKits(v.id,!!v.sand,joinableFormat(v.id)),shirt=classicShirtNumber(v.id,slot),npcDress=fieldTokenDress(v.id,token,shirt,false,kits);
-  const benchRig=e.benchPool.pop()??createPlayer('bench-'+v.id+'-'+e.humans.size,team==='gold'?'home':'away',false);
-  benchRig.setShirtNumber(shirt);benchRig.setBeanLook(npcDress.look,npcDress.outfit);benchRig.root.userData.npcId=slot;assignRigProfile(benchRig,v.id,slot,p.role);benchRig.root.userData.profileRole=undefined;
+  const kits=liveMatchKits(v.id,!!v.sand,joinableFormat(v.id));
+  const benchRig=e.benchPool.pop()??createPlayer('bench-'+v.id+'-'+e.humans.size,team==='gold'?'home':'away',false);dressBench(e,benchRig,slot,team);
   touchlineSpot(p.x,p.y,e.humans.size,benchPoint,benchMargin(v.width));if(v.sand)benchPoint.y=clearOfFlags(benchPoint.y,BEACH_TOUCHLINE_FLAGS_Y);/* beach: clear of the touchline flags */// the same ~1.4 m off the line on every pitch (the rooftop futsal court is 18.5 m wide)
   const bench:BenchWalker={id:slot,phase:'off',x:p.x,y:p.y,tx:benchPoint.x,ty:benchPoint.y,age:0};
   benchRig.update(liveWorldX(v,p.x,p.y),liveWorldZ(v,p.x,p.y),0,0,reduced,{});
   const dress=dressFor(team==='gold',kits,p.isGK);// in goal: the keeper kit + gloves (matchPlayerDress keeper)
-  e.humans.set(humanId,{humanId,slot,team,dress,bench,benchRig,benchMotion:{},goals:sim.score.gold+sim.score.blue});
+  e.humans.set(humanId,{humanId,slot,look:slot,team,dress,bench,benchRig,benchMotion:{},goals:sim.score.gold+sim.score.blue});
   e.slotDress.set(slot,dress);{const r=e.rigs.get(slot);if(r)dressJoinedRig(r,dress);}
-  if(!sim.humans.size)sim.setElevenMode(elevenMode());// 11v11 kid / adult (this device runs the sim: the owner's mode for everyone on it)
+  if(!sim.humans.size){sim.setElevenMode(elevenMode());sim.setEasy(matchEasy());}// 11v11 kid / adult and the easy rules (this device runs the sim: the owner's mode for everyone on it)
   sim.lockHuman(slot);if(!pick?.role&&!want)sim.placePlayer(slot,Math.max(10,Math.min(260,at.x)),Math.max(10,Math.min(390,at.y)));// a picked position starts where that player stands (you take his place in the shape); otherwise where you walked on
+  e.puppet?.forget(sim.ids.indexOf(slot));syncSeen(e,e.humans.get(humanId)!);
   e.dormant=false;e.synced=false;
   return slot;
+ }
+ /** The touchline rig in the look of the player who sits out for a human (slot `id`). */
+ function dressBench(e:Entry,rig:PlayerRig,id:string,team:'gold'|'blue'){
+  const v=e.venue,token=e.liveFrame.tokens.find(t=>t.id===id)??{id,home:team==='gold'},shirt=classicShirtNumber(v.id,id),npc=fieldTokenDress(v.id,token,shirt,false,liveMatchKits(v.id,!!v.sand,joinableFormat(v.id)));
+  rig.setShirtNumber(shirt);rig.setBeanLook(npc.look,npc.outfit);rig.root.userData.npcId=id;assignRigProfile(rig,v.id,id,e.sim.players[id].role);rig.root.userData.profileRole=undefined;
+ }
+ // ---- Switching players (easy matches, owner Dec 29 2026: "easy to switch players"; lib/town/match/easyMatch.ts) ----
+ // Only WHO HE STEERS changes. His look, backpack and the NPC on the touchline stay with the player he joined as (`look`): nobody changes
+ // clothes in the middle of a match and friends still find him. A rig keeps its own batch or scene place: no draw is added.
+ /** His move, shot and body serials start from now: nothing the slot did before he took it is played. */
+ function syncSeen(e:Entry,hs:HumanSlot){const h=e.sim.humans.get(hs.slot);if(!h)return;hs.trickSeen=h.trickSerial;hs.shotSeen=h.shotSerial;hs.slipSeen=h.slipSerial;bodyFxOf(e).sync(hs.slot,h);}
+ /** May this human become player `id` now: a computer player of his side, not the keeper, and not the one a friend is dressed as. */
+ function canBe(format:LiveFormat,humanId:string,id:string){
+  const e=entryOf(format),hs=e?.humans.get(humanId),p=e?.sim.players[id];if(!hs||!p||p.team!==hs.team||p.isGK||e!.sim.humans.has(id)||e!.sim.players[hs.slot].isGK)return false;
+  for(const o of e!.humans.values())if(o!==hs&&o.look===id)return false;return true;
+ }
+ /** The human steers `to` from now on. Alone, with friends (matchLink asks the relay) and for a friend's own change. */
+ function switchSlot(format:LiveFormat,humanId:string,to:string){
+  const e=entryOf(format),hs=e?.humans.get(humanId);if(!e||!hs)return false;if(hs.slot===to)return true;
+  const from=hs.slot;if(!e.sim.switchHuman(from,to))return false;
+  const nm=e.names?.get(from);if(nm){e.names!.delete(from);e.names!.set(to,nm);}
+  hs.slot=to;e.puppet?.forget(e.sim.ids.indexOf(to));syncSeen(e,hs);return true;
+ }
+ /** Someone joins as the very player another human is dressed as (he steers a team-mate at the moment): that look moves on to the one he steers. */
+ function relook(e:Entry,id:string){
+  for(const hs of e.humans.values())if(hs.look===id&&hs.slot!==id){
+   const r=e.rigs.get(id);if(r){if(hs.base)r.root.scale.set(hs.base.x,hs.base.y,hs.base.z);r.root.removeFromParent();undressJoinedRig(r);}hs.base=undefined;
+   e.slotDress.delete(id);hs.look=hs.slot;e.slotDress.set(hs.slot,hs.dress);const q=e.rigs.get(hs.slot);if(q)dressJoinedRig(q,hs.dress);
+   dressBench(e,hs.benchRig,hs.slot,hs.team);hs.bench.id=hs.slot;
+  }
  }
  /** The human leaves: the NPC comes back on from his touchline spot (the AI walks him into position) and the slot rig
   *  gets the NPC's look back. Returns the world point where the human was (his avatar appears there). */
@@ -526,27 +556,30 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
   out.x=liveWorldX(v,p.x,p.y);out.z=liveWorldZ(v,p.x,p.y);
   // Me leaving: the ball stays on the grass where I left it and the NPC comes back on from his touchline spot. A FRIEND leaving
   // (inPlace, Nov 5 2026 bot fill): the bot takes the slot where it stands, ball and all (handBack: no teleport, no dropped ball).
-  handBack(sim,hs.slot,inPlace?null:hs.bench);
-  e.slotDress.delete(hs.slot);e.humans.delete(humanId);
-  const token=e.liveFrame.tokens.find(t=>t.id===hs.slot)??{id:hs.slot,home:hs.team==='gold'};
-  const shirt=classicShirtNumber(v.id,hs.slot),npc=fieldTokenDress(v.id,token,shirt,false,liveMatchKits(v.id,!!v.sand,joinableFormat(v.id)));
-  const rig=e.rigs.get(hs.slot);if(rig){if(hs.base)rig.root.scale.set(hs.base.x,hs.base.y,hs.base.z);rig.root.removeFromParent();undressJoinedRig(rig);rig.setBeanLook(npc.look,npc.outfit);if(!inPlace)rig.root.position.set(liveWorldX(v,hs.bench.x,hs.bench.y),rig.root.position.y,liveWorldZ(v,hs.bench.x,hs.bench.y));}
+  // Easy matches: I may be steering another player than the one I joined as. The bot goes on with him where he stands, and the NPC comes
+  // back on as the player I was dressed as (unless a friend steers him just now: then only the clothes change).
+  const same=hs.slot===hs.look,held=!same&&sim.humans.has(hs.look),back=inPlace||held?null:hs.bench;
+  handBack(sim,hs.slot,same?back:null);if(!same&&back){if(sim.ball.owner===hs.look){sim.ball.owner=null;sim.ball.vx=sim.ball.vy=0;}sim.placePlayer(hs.look,back.x,back.y);}
+  e.slotDress.delete(hs.look);e.humans.delete(humanId);
+  const token=e.liveFrame.tokens.find(t=>t.id===hs.look)??{id:hs.look,home:hs.team==='gold'};
+  const shirt=classicShirtNumber(v.id,hs.look),npc=fieldTokenDress(v.id,token,shirt,false,liveMatchKits(v.id,!!v.sand,joinableFormat(v.id)));
+  const rig=e.rigs.get(hs.look);if(rig){if(hs.base)rig.root.scale.set(hs.base.x,hs.base.y,hs.base.z);rig.root.removeFromParent();undressJoinedRig(rig);rig.setBeanLook(npc.look,npc.outfit);if(back)rig.root.position.set(liveWorldX(v,hs.bench.x,hs.bench.y),rig.root.position.y,liveWorldZ(v,hs.bench.x,hs.bench.y));}
   hs.benchRig.root.visible=false;e.benchPool.push(hs.benchRig);e.synced=false;
   return out;
  }
  /** Uniform-change pop (Town's characterArrival scale, ~0.12 → 1) on the joined human's slot rig. Absolute (base × s),
   *  so it never compounds; the base is captured once per join (no per-frame allocation) and restored on leave. */
- /** The joined human's slot rig root (Town re-parents the worn backpack to it while joined); null when not there yet. */
- function humanRoot(format:LiveFormat,humanId:string){const e=entryOf(format),hs=e?.humans.get(humanId);return hs?e!.rigs.get(hs.slot)?.root??null:null;}
+ /** The root of the rig that wears the joined human's look (Town re-parents the worn backpack to it while joined); null when not there yet. */
+ function humanRoot(format:LiveFormat,humanId:string){const e=entryOf(format),hs=e?.humans.get(humanId);return hs?e!.rigs.get(hs.look)?.root??null:null;}
  function humanPop(format:LiveFormat,humanId:string,s:number){
-  const e=entryOf(format),hs=e?.humans.get(humanId),rig=hs?e!.rigs.get(hs.slot):undefined;if(!hs||!rig)return;
+  const e=entryOf(format),hs=e?.humans.get(humanId),rig=hs?e!.rigs.get(hs.look):undefined;if(!hs||!rig)return;
   if(!hs.base){if(s>=1)return;hs.base={x:rig.root.scale.x,y:rig.root.scale.y,z:rig.root.scale.z};}
   rig.root.scale.set(hs.base.x*s,hs.base.y*s,hs.base.z*s);
  }
  /** One frame of controls for a joined human (world stick → sim space here, so callers stay in world terms). */
  const frameIn:HumanFrame={mx:0,my:0};
  function humanInput(format:LiveFormat,humanId:string,wx:number,wz:number,buttons:Omit<HumanFrame,'mx'|'my'>){
-  const e=entryOf(format),hs=e?.humans.get(humanId);if(!e||!hs)return;
+  const e=entryOf(format),hs=e?.humans.get(humanId);if(!e||!hs)return;if(!Number.isFinite(wx+wz))wx=wz=0;// one bad number never gets into the match
   const v=e.venue,c=Math.cos(v.yaw??0),s=Math.sin(v.yaw??0),sx=(wx*c-wz*s)*250/v.width,sy=(wx*s+wz*c)*380/v.length,l=Math.hypot(sx,sy),m=Math.min(1,Math.hypot(wx,wz));
   frameIn.mx=l>1e-6?sx/l*m:0;frameIn.my=l>1e-6?sy/l*m:0;
   frameIn.pass=buttons.pass;frameIn.passPower=buttons.passPower;frameIn.shoot=buttons.shoot;frameIn.shootPower=buttons.shootPower;frameIn.through=buttons.through;frameIn.tackle=buttons.tackle;frameIn.jockey=buttons.jockey;frameIn.sprint=buttons.sprint;frameIn.call=buttons.call;frameIn.save=buttons.save;frameIn.long=buttons.long;frameIn.trick=buttons.trick;frameIn.press=buttons.press;frameIn.aimX=buttons.aimX;frameIn.aimH=buttons.aimH;
@@ -560,6 +593,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
   out.x=rig?.root.visible?rig.root.position.x:liveWorldX(v,p.x,p.y);out.z=rig?.root.visible?rig.root.position.z:liveWorldZ(v,p.x,p.y);out.yaw=rig?.root.rotation.y??0;
   out.team=hs.team;const owner=sim.ball.owner;out.onBall=owner===hs.slot;
   out.possession=out.onBall?'mine':owner?(sim.players[owner].team===hs.team?'team':'opp'):'loose';
+  out.incoming=!owner&&!e.puppet&&sim.ball.target===hs.slot&&!sim.isRestart;// (a puppet does not know the target: liveJoinRuntime remembers my own pass)
   const pass=sim.humanTarget(hs.slot,'short'),fwd=sim.humanTarget(hs.slot,'forward');
   if(pass){const t=sim.players[pass];out.passX=liveWorldX(v,t.x,t.y);out.passZ=liveWorldZ(v,t.x,t.y);}else out.passX=out.passZ=NaN;
   if(fwd){const t=sim.players[fwd];out.forwardX=liveWorldX(v,t.x,t.y);out.forwardZ=liveWorldZ(v,t.x,t.y);}else out.forwardX=out.forwardZ=NaN;
@@ -594,13 +628,13 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  /** A party friend takes `slot` on `team` (the relay's roster): the same path as a local join, dressed in their own look + the bib. */
  function addFriend(format:LiveFormat,humanId:string,team:'gold'|'blue',slot:string,name:string,dressFor:Parameters<typeof joinMatch>[4]){
   const e=entryOf(format);if(!e)return null;const got=joinMatch(format,humanId,e.venue.x,e.venue.z,dressFor,team,{team,slot});
-  if(got){(e.names??=new Map()).set(got,name);}return got;
+  if(got){(e.names??=new Map()).set(got,{id:humanId,name});}return got;
  }
  function dropFriend(format:LiveFormat,humanId:string){const e=entryOf(format),hs=e?.humans.get(humanId);if(!e||!hs)return;e.names?.delete(hs.slot);leaveMatch(format,humanId,netOut,true);}
  /** On: a friend runs this match (stop the AI, draw their snapshots). Off: this phone runs it again from the last snapshot. */
  function setPuppet(format:LiveFormat,on:boolean){const e=entryOf(format);if(!e||!!e.puppet===on)return;
   if(on){e.puppet=createSnapBuffer();e.puppetFresh=true;e.puppetTouch=createPuppetTouches();e.sim.enterPuppet();}else{e.puppet=null;e.puppetTouch=undefined;e.sim.leavePuppet();}e.synced=false;}
- return {entries,stats,update,joinMatch,leaveMatch,humanPop,humanRoot,humanInput,humanView,addFriend,dropFriend,setPuppet,
+ return {entries,stats,update,joinMatch,leaveMatch,humanPop,humanRoot,humanInput,humanView,addFriend,dropFriend,setPuppet,switchSlot,canBe,
   isPuppet:(format:LiveFormat)=>!!entryOf(format)?.puppet,
   /** Kick effects (lib/town/kickFx.ts): the field's event serials (kick / tackle / receive) for the camera and HUD. */
   fx:(format:LiveFormat)=>entryOf(format)?.effects.kick.view??null,

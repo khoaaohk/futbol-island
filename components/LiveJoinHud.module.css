@@ -52,6 +52,7 @@
 .a[data-mode="save"]{background:#9fdcb8}.a[data-catch]{background:#fff1d3;transform:scale(1.05)}.a[data-mode="throw"]{background:#c6e6a0}
 .b{--x:102px;--y:84px;width:68px;height:68px;background:#f2a28c;font-size:14px;letter-spacing:-.01em;box-shadow:0 4px 0 #173e3459}
 .b[data-mode="forward"]{background:#c9b6e2;font-size:12px}
+.b[data-mode="switch"]{background:#a9cfee}.b[data-wait]>span{opacity:.45}/* easy matches, where Shoot sits; with friends it rests 2 s between two changes */
 .b[data-mode="stay"]{--x:125px;--y:7px;width:52px;height:52px;background:#a9cfee;font-size:12px}/* defence: the small secondary */
 .s{--x:28px;--y:134px;width:58px;height:58px;background:#9fd8c6;font-size:12px;box-shadow:0 4px 0 #173e3459}.s[hidden]{display:none}
 .t{--x:125px;--y:7px;width:52px;height:52px;background:#8fcdee;font-size:12px;box-shadow:0 4px 0 #173e3459}.t[hidden]{display:none}

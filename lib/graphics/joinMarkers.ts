@@ -26,8 +26,16 @@ function compassGeometry(inner:number,outer:number,segments:number){
 function chevronGeometry(half:number,len:number,notch:number){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-half,0,0,0,0,len,0,0,notch, 0,0,notch,0,0,len,half,0,0],3));g.computeBoundingSphere();return g;
 }
+/** Easy matches: the dotted line from me to the team-mate who gets the ball, one strip along local +z; `setDrawRange` shows as much as fits. */
+const DASH={len:.44,gap:.36,half:.09,most:60} as const;
+function dashGeometry(){
+  const pos:number[]=[];for(let i=0;i<DASH.most;i++){const a=i*(DASH.len+DASH.gap),b=a+DASH.len,w=DASH.half;pos.push(-w,0,a,-w,0,b,w,0,b, -w,0,a,w,0,b,w,0,a);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeBoundingSphere();return g;
+}
 function ringGeometry(inner:number,outer:number,segments:number){const g=new T.RingGeometry(inner,outer,segments);g.rotateX(-Math.PI/2);return g;}
-export function createJoinMarkers(scene:T.Scene){
+/** `easy` (Dec 29 2026, lib/town/match/easyMatch.ts): white means the ball and me. My ring is white, the team-mate who gets my pass wears ONE bigger
+ *  white ring with a dotted line from me to him, and ONE bright mark in the goal shows where a shot goes. No halo, no arrow: one draw less. */
+export function createJoinMarkers(scene:T.Scene,easy=false){
   // Comic look: the solid team-colour rings / chevrons stay; the three additive glows become drawn shapes from the effects atlas
   // (the Pass halo an open drawn ring, the aim marks inked targets, the call ping a drawn ring that pops off). Same meshes and draws.
   const fx=comicFx(),flat=(g:T.BufferGeometry)=>{g.rotateX(-Math.PI/2);return g;};
@@ -37,11 +45,11 @@ export function createJoinMarkers(scene:T.Scene){
   const compass=make(compassGeo,'join-compass'),forward=make(compassGeo,'join-forward-target');forward.scale.setScalar(.7);
   const passMat=new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:1,depthWrite:false,side:T.DoubleSide,toneMapped:false});
   const haloMat=fx?fxMaterial({color:'#ffd23f',opacity:.3,cut:.05,name:'comic-fx-join-halo'}):new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide,toneMapped:false,blending:T.AdditiveBlending});
-  const passGeo=ringGeometry(.6,.86,40),haloGeo=fx?flat(fxQuad('ripple',1.62)):ringGeometry(.86,1.32,40);
+  const passGeo=easy?ringGeometry(.92,1.2,44):ringGeometry(.6,.86,40),haloGeo=fx?flat(fxQuad('ripple',1.62)):ringGeometry(.86,1.32,40);
   const pass=new T.Mesh(passGeo,passMat),halo=new T.Mesh(haloGeo,haloMat);pass.name='join-pass-target';halo.name='join-pass-halo';
   // Receiver arrow (Nov 7 2026): a chevron just short of the Pass ring pointing along the pass (you → him), so the kid sees WHO
   // the pass goes to even in a crowd. Shares the ring's material; +1 draw call only while the ring shows. Static (no pulse).
-  const arrowGeo=chevronGeometry(.42,.62,.3),arrow=new T.Mesh(arrowGeo,passMat);arrow.name='join-pass-arrow';
+  const arrowGeo=easy?dashGeometry():chevronGeometry(.42,.62,.3),arrow=new T.Mesh(arrowGeo,passMat);arrow.name='join-pass-arrow';
   for(const m of [pass,halo,arrow]){m.visible=false;m.renderOrder=3;m.frustumCulled=false;scene.add(m);}
   // Aim marks: a soft glow + ring drawn once into a 64 px canvas; five billboards in one instanced draw.
   const cv=document.createElement('canvas');cv.width=cv.height=64;const cx=cv.getContext('2d');
@@ -49,33 +57,40 @@ export function createJoinMarkers(scene:T.Scene){
   const aimTex=new T.CanvasTexture(cv);aimTex.colorSpace=T.SRGBColorSpace;
   const aimGeo:T.BufferGeometry=fx?fxQuad('target',.5):new T.PlaneGeometry(1,1),aimMat=fx?fxMaterial({color:'#ffffff',name:'comic-fx-join-aim'}):new T.MeshBasicMaterial({map:aimTex,transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending});
   const aims=fxInst(new T.InstancedMesh(aimGeo,aimMat,5));aims.name='join-aim-marks';aims.visible=false;aims.renderOrder=4;aims.frustumCulled=false;scene.add(aims);
-  const aimM=new T.Matrix4(),aimP=new T.Vector3(),aimS=new T.Vector3(),aimC=new T.Color(),AIM_ON=new T.Color('#fff4cf'),AIM_OFF=new T.Color('#e9b94a').multiplyScalar(.7);
+  const aimM=new T.Matrix4(),aimP=new T.Vector3(),aimS=new T.Vector3(),aimC=new T.Color(),AIM_ON=new T.Color('#fff4cf'),AIM_OFF=new T.Color('#e9b94a').multiplyScalar(.7),AIM_EASY=new T.Color('#ff5a1f');
   for(let i=0;i<5;i++)aims.setColorAt(i,AIM_OFF);
-  let aimSel=-2;
+  let aimSel=-2,jumpAt=-9,jumped=false;
+  if(easy){material.color.set('#ffffff');material.opacity=1;passMat.color.set('#ffffff');haloMat.dispose();aimMat.depthTest=false;/* over players and net: always seen */aims.count=1;aims.renderOrder=6;aims.setColorAt(0,AIM_EASY);}
   // Teammates calling for the ball (Nov 5 2026, MatchSim.teamCallers): a soft ring pinging out round the caller's head (his arm is
   // up: choreo's `called` pose), up to two at once. One shared ring geometry, a material each (its own opacity); +1 draw call per
   // caller, only while one calls to the joined human. Transform / opacity only; reduced motion: a still ring.
   const pingGeo=fx?flat(fxQuad('ring',1.3)):ringGeometry(.8,1,32),pings=[0,1].map(i=>{const m=new T.Mesh(pingGeo,fx?fxMaterial({color:'#fff4cf',opacity:0,dash:.45,dashN:8,cut:.18,name:'comic-fx-join-ping'}):new T.MeshBasicMaterial({color:'#fff4cf',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,toneMapped:false,blending:T.AdditiveBlending}));m.name='join-call-ping-'+i;m.visible=false;m.renderOrder=4;m.frustumCulled=false;scene.add(m);return m;});
   return {
-    setColour(hex:string){material.color.set(hex);passMat.color.set(hex).lerp(AIM_ON,.25);haloMat.color.set(hex);for(const m of pings)(m.material as T.MeshBasicMaterial).color.set(hex).lerp(AIM_ON,.45);},
+    setColour(hex:string){if(easy){for(const m of pings)(m.material as T.MeshBasicMaterial).color.set(hex).lerp(AIM_ON,.45);return;}material.color.set(hex);passMat.color.set(hex).lerp(AIM_ON,.25);haloMat.color.set(hex);for(const m of pings)(m.material as T.MeshBasicMaterial).color.set(hex).lerp(AIM_ON,.45);},
     hide(){compass.visible=pass.visible=halo.visible=arrow.visible=forward.visible=aims.visible=false;pings[0].visible=pings[1].visible=false;},
     /** Caller `i` (0 / 1) calling for the ball at world (x, y ground, z) with weight `w` 0..1 (NaN x or w 0 hides it): a ring at head
      *  height that pings out and fades, ~1.25 a second. */
     callPing(i:number,x:number,y:number,z:number,w:number,time:number,reduced:boolean){const m=pings[i];if(!m)return;m.visible=Number.isFinite(x)&&w>0;if(!m.visible)return;
       const f=reduced?.5:(time*1.25+i*.4)%1,mat=m.material as T.MeshBasicMaterial;m.position.set(x,y+2.2,z);m.scale.setScalar(.32+.42*f);mat.opacity=w*(reduced?.75:.95*(1-f*f));},
     /** Your feet: ring + chevron toward the goal (world yaw of the attack direction). */
-    you(x:number,y:number,z:number,attackYaw:number){compass.visible=true;compass.position.set(x,y+.135,z);compass.rotation.y=attackYaw;},
+    you(x:number,y:number,z:number,attackYaw:number,time=0,reduced=false){if(jumped){jumped=false;jumpAt=time;}/* I am another player now: the ring closes in on him */const j=easy&&!reduced?Math.max(0,1-(time-jumpAt)/.28):0;compass.scale.setScalar(1+1.4*j*j);compass.visible=true;compass.position.set(x,y+.135,z);compass.rotation.y=attackYaw;},
+    /** Easy: I became another player (the next `you` closes the ring in on him). */
+    jump(){jumped=true;},
     /** Hide only the compass (a goal replay with no shooter to ring). */
     hideYou(){compass.visible=false;},
     /** The assist's Pass target (NaN hides it); (fromX, fromZ) the passer: the receiver arrow points from him along the pass. */
-    passTarget(x:number,y:number,z:number,time:number,reduced:boolean,fromX=NaN,fromZ=NaN){pass.visible=halo.visible=Number.isFinite(x);
+    passTarget(x:number,y:number,z:number,time:number,reduced:boolean,fromX=NaN,fromZ=NaN){pass.visible=Number.isFinite(x);halo.visible=pass.visible&&!easy;
+      if(easy){const dx=x-fromX,dz=z-fromZ,d=Math.hypot(dx,dz),n=pass.visible&&d>3?Math.min(DASH.most,Math.floor((d-2.6+DASH.gap)/(DASH.len+DASH.gap))):0;arrow.visible=n>0;
+        if(n>0){arrowGeo.setDrawRange(0,n*6);arrow.position.set(fromX+dx/d*1.35,y+.13,fromZ+dz/d*1.35);arrow.rotation.y=Math.atan2(dx,dz);}
+        if(pass.visible){pass.position.set(x,y+.14,z);pass.scale.setScalar(reduced?1:1+.07*Math.sin(time*4.2));}return;}
       {const dx=x-fromX,dz=z-fromZ,d=Math.hypot(dx,dz);arrow.visible=pass.visible&&d>3;if(arrow.visible){arrow.position.set(x-dx/d*1.95,y+.14,z-dz/d*1.95);arrow.rotation.y=Math.atan2(dx,dz);}}
       if(!pass.visible)return;pass.position.set(x,y+.14,z);halo.position.set(x,y+.13,z);
       const w=reduced?0:Math.sin(time*4.2);pass.scale.setScalar(1+.06*w);halo.scale.setScalar(1+.12*w);haloMat.opacity=reduced?.3:.24+.14*(w*.5+.5);},
     /** Shoot held: the five aim marks on the goal mouth (`pts` = 5 world points, x y z each; null hides them), `sel` the
      *  picked one (-1 = auto-aim, all small). Billboards facing the camera; colours written only when the pick changes. */
-    aim(pts:ArrayLike<number>|null,sel:number,camera:T.Camera,time:number,reduced:boolean){
+    aim(pts:ArrayLike<number>|null,sel:number,camera:T.Camera,time:number,reduced:boolean,size=1.25){
       aims.visible=!!pts;if(!pts)return;
+      if(easy){const k=size*(sel>0?1.18:reduced?1:1+.07*Math.sin(time*6));aimP.set(pts[0],pts[1],pts[2]);aimS.set(k,k,k);aimM.compose(aimP,camera.quaternion,aimS);aims.setMatrixAt(0,aimM);aims.instanceMatrix.needsUpdate=true;return;}/* one mark; `sel` 1 = pressed, the ball is on its way there */
       for(let i=0;i<5;i++){const on=i===sel,k=on?1.25*(reduced?1:1+.08*Math.sin(time*7)):sel<0?.8:.66;aimP.set(pts[i*3],pts[i*3+1],pts[i*3+2]);aimS.set(k,k,k);aimM.compose(aimP,camera.quaternion,aimS);aims.setMatrixAt(i,aimM);}
       aims.instanceMatrix.needsUpdate=true;
       if(sel!==aimSel){aimSel=sel;for(let i=0;i<5;i++)aims.setColorAt(i,aimC.copy(i===sel?AIM_ON:AIM_OFF));if(aims.instanceColor)aims.instanceColor.needsUpdate=true;}

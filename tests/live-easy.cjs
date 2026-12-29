@@ -1,0 +1,137 @@
+// Easy live matches (owner, Dec 29 2026: "Keep it simple, and make the controls way easier to use. For example easy to switch players, easy to
+// shoot and know where to shoot on goals. Easier to pass and receive."). Four rules that replace older ones (join-live-game.cjs keeps testing
+// those for `?match_easy=0`): I become the player I pass to and Switch picks the nearest one (before: "your slot is always you"); Pass plays
+// when the thumb goes down (before: hold for power / a long ball); a pass to me is met by my player; one mark, tap to shoot (before: hold and
+// pick one of five). Here: the pure rules (easyMatch.ts), the hands the page uses (easyPlay.ts), the engine and the markers.
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),ts=require('typescript');
+const cache=new Map();function load(file,loc){file=path.resolve(file);if(!loc&&cache.has(file))return cache.get(file);const m={exports:{}};if(!loc)cache.set(file,m.exports);
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,Math,Number,Set,Map,Infinity,NaN,console,Float64Array,Int32Array,URLSearchParams,location:loc,performance,
+  require:id=>{if(!id.startsWith('.'))return require(id);let f=path.resolve(path.dirname(file),id);for(const e of ['.ts','.tsx','/index.ts'])if(fs.existsSync(f+e))return load(f+e);return require(f);}});
+ return m.exports;}
+const E=load('lib/town/match/easyMatch.ts'),{createEasyPlay}=load('lib/town/match/easyPlay.ts'),{MatchSim}=load('lib/town/match/matchSim.ts'),{EASY}=E;
+const DT=1/30,FORMATS=['7v7','futsal','9v9','11v11','beach'],speed=f=>f==='futsal'||f==='beach'?.48:.32;
+const outf=(sim,team)=>sim.ids.filter(id=>sim.players[id].team===team&&!sim.players[id].isGK);
+let passed=0;const t=(name,fn)=>{fn();passed++;console.log('  ok '+name);};
+
+t('one switch: the easy game is the default, ?match_easy=0 plays the game before it',()=>{
+  const flag=search=>load('lib/town/match/easyMatch.ts',{search}).matchEasy();
+  assert.equal(flag(''),true);assert.equal(flag('?x=1'),true);assert.equal(flag('?match_easy=0'),false);assert.equal(flag('?match_easy=1'),true);
+  const sim=new MatchSim(3,'7v7');assert.equal(sim.easy,false,'the engine itself is the old one until the page says so');
+});
+
+t('buttons: two words that fit the moment, a press means the word the child saw',()=>{
+  const out={a:'',b:'',c:''},M=(possession,o={})=>{const r=E.easyModes({possession,keeper:false,hands:false,restart:false,onBall:possession==='mine',incoming:false,...o},o.inRange??true,out);return [r.a,r.b,r.c].join('|');};
+  assert.equal(M('mine'),'pass|shoot|trick');assert.equal(M('mine',{inRange:false}),'pass||trick','too far: no Shoot, no other word in its place');
+  assert.equal(M('loose',{incoming:true}),'pass|shoot|','the ball is on its way to me: Pass and Shoot already mean something (first time)');
+  assert.equal(M('team'),'call|switch|');assert.equal(M('opp'),'tackle|switch|','the other team has it: Tackle and Switch, near or far');assert.equal(M('loose'),'tackle|switch|');
+  assert.equal(M('opp',{restart:true}),'||');assert.equal(M('opp',{keeper:true}),'save||');assert.equal(M('team',{keeper:true}),'call||');assert.equal(M('mine',{keeper:true,hands:true}),'throw|kick|');
+  for(const p of ['mine','team','opp','loose'])for(const k of [false,true])for(const i of [false,true])for(const r of [false,true])assert(!/long|forward|press|go|stay/.test(M(p,{keeper:k,incoming:i,inRange:r})),'no hidden second meaning');
+  const b=E.createEasyButtons();b.show({a:'tackle',b:'switch',c:''},1);assert.equal(b.press('a',1.01),'tackle','a button that said nothing before has no old word to mean');
+  b.show({a:'pass',b:'shoot',c:''},2);assert.equal(b.press('b',2.1),'','Switch became Shoot 0.1 s ago: that thumb meant Switch, it must not shoot');assert.equal(b.press('b',2.26),'shoot');
+  b.show({a:'pass',b:'',c:''},3);assert.equal(b.press('b',3.01),'','an empty button does nothing');b.moved(4);assert.equal(b.press('a',4.2),'','just became another player');assert.equal(b.press('a',4.26),'pass');
+});
+
+t('switching: I follow my side\'s ball; in defence only the Switch button; never a friend\'s player, a keeper, or at a restart',()=>{
+  const f=E.createFollow(),free=id=>id!=='gk'&&id!=='friend',V=o=>({me:'a',owner:null,target:null,restart:false,keeper:false,shared:false,free,...o});
+  f.joined(0);assert.equal(f.next(V({owner:'b'}),1),null,'the first 1.5 s I stay who I picked');assert.equal(f.next(V({owner:'b'}),2),'b','a team-mate has the ball: he is me now');
+  f.moved(2);assert.equal(f.next(V({me:'b',owner:'c'}),2.2),null,'never twice within .35 s');assert.equal(f.next(V({me:'b',target:'c'}),2.4),'c','…or is about to get it');
+  assert.equal(f.next(V({owner:'gk'}),9),null,'not the keeper');assert.equal(f.next(V({owner:'friend'}),9),null,'not a friend\'s player');assert.equal(f.next(V({owner:'b',restart:true}),9),null);assert.equal(f.next(V({owner:'b',keeper:true}),9),null,'a keeper stays a keeper');
+  for(let k=0;k<200;k++)assert.equal(f.next(V({}),9+k*.1),null,'in defence nothing happens by itself');
+  // with friends: only my own pass (a friend's pass to somebody must not take me along; the relay counts every change)
+  const g=E.createFollow(),S=o=>V({shared:true,...o});g.joined(0);assert.equal(g.next(S({owner:'b'}),5),null,'with friends a team-mate\'s ball is not mine');
+  g.passed(5,'c');assert.equal(g.next(S({owner:'a'}),5.05),null,'the ball is still at my foot');assert.equal(g.next(S({target:'c'}),5.2),'c','my pass left: I am the receiver');
+  g.moved(5.2);assert.equal(g.next(S({me:'c',owner:'b'}),6),null);
+  g.passed(7,'c');g.next(S({}),7.1);assert.equal(g.next(S({owner:'foe'}),7.6),null,'they cut it out: I stay');assert.equal(g.next(S({}),7.7),null);
+  g.passed(8,'c');g.drop();assert.equal(g.next(S({}),8.2),null,'I shot after all');g.passed(9,null);g.ring('b',9.3);assert.equal(g.next(S({}),9.5),'b','Pass pressed before the ball came: whoever wears the ring then');
+  // Switch
+  const P={a:{x:0,y:0},b:{x:10,y:0},c:{x:20,y:0},gk:{x:1,y:0},friend:{x:2,y:0}},ids=Object.keys(P),ball={x:3,y:0},h=E.createFollow();
+  assert.equal(h.press(ids,P,'a',ball,1,1,free,1),'b','the free one nearest the ball');assert.equal(h.press(ids,P,'b',ball,1,1,free,2),'c','pressed again: the next, not back');
+  assert.equal(h.press(ids,P,'c',ball,1,1,free,3),'a','…then round again');assert.equal(h.press(ids,P,'a',ball,1,1,free,9),'b','later: the nearest again');h.fresh();assert.equal(h.press(ids,P,'b',ball,1,1,free,9.5),'a','the ball changed sides: the nearest');
+  assert.equal(E.createFollow().press(['a','gk','friend'],P,'a',ball,1,1,free,1),null,'nobody free');
+  assert.equal(E.createFollow().press(['a','b','c'],{a:P.a,b:{x:10,y:0},c:{x:0,y:12}},'a',{x:0,y:0},1.5,1,free,1),'c','nearest in METRES (a pitch\'s units are wider than long)');
+});
+
+t('the mark: the corner away from the keeper, the stick moves it over, it does not hop, and stands still once Shoot is pressed',()=>{
+  const m=E.createShotMark();assert.equal(m.update(150,145,0),-1,'keeper on the right: left');assert.equal(m.update(150,125,0),1);assert.equal(m.update(150,136,0),1,'keeper near the middle: it stays');
+  assert.equal(m.update(150,125,-.7),-1,'the stick picks');assert.equal(m.update(150,125,-.4),-1,'…held');assert.equal(m.update(150,125,-.3),1,'let go: away from the keeper again');
+  const n=E.createShotMark();assert.equal(n.update(160,135,0),-1,'nobody has moved: the far post');assert.equal(E.createShotMark().update(110,NaN,0),1,'no keeper');
+  // through the hands: pressed → the same corner until the ball is struck, whatever the stick does; a tap is a full, aimed shot
+  const sim=new MatchSim(5,'7v7'),me=outf(sim,'gold')[1];sim.lockHuman(me);const play=createEasyPlay(),view={possession:'mine',keeper:false,hands:false,restart:false,onBall:true,incoming:false};
+  const T={now:0,me,view,inRange:true,near:false,stick:0,side:0,simX:150,keeperX:145,ring:null,sx:.2,sy:.15,shots:0,shared:false,replay:false,free:()=>false,may:()=>true};
+  sim.ball.owner=me;play.joined(.01);const tick=o=>{Object.assign(T,o);play.show(view,true,T.now);return play.tick(T,sim);};
+  tick({now:2});assert.equal(play.side,-1);assert.equal(play.aiming(view,true),true);play.press('b',2.3);const o=tick({now:2.31});assert.equal(o.shoot,true);assert.equal(o.did,'shoot');assert.equal(o.aimX,-EASY.shot.x);assert.equal(o.aimH,EASY.shot.h);assert.equal(o.shootPower,EASY.shot.power);
+  tick({now:2.4,side:1,keeperX:120});assert.equal(play.side,-1,'the stick after the press no longer moves it');assert.equal(play.armed,true);tick({now:2.6,shots:1});assert.equal(play.armed,false,'struck');assert.equal(play.side,1);
+  assert(EASY.shot.power>=.8,'a tap is a proper shot');
+});
+
+t('Tackle far from the ball: he runs there by himself and tackles once; a pushed stick still steers; the thumb is not needed',()=>{
+  const sim=new MatchSim(5,'7v7'),me=outf(sim,'gold')[1],foe=outf(sim,'blue')[1];sim.lockHuman(me);sim.ball.owner=foe;const play=createEasyPlay(),view={possession:'opp',keeper:false,hands:false,restart:false,onBall:false,incoming:false};
+  const T={now:0,me,view,inRange:false,near:false,stick:0,side:0,simX:135,keeperX:NaN,ring:null,sx:.2,sy:.15,shots:0,shared:false,replay:false,free:()=>false,may:()=>true};play.joined(.01);
+  const tick=o=>{Object.assign(T,o);play.show(view,false,T.now);return play.tick(T,sim);};tick({now:2});play.press('a',2.1);play.lift();let o=tick({now:2.1});assert.equal(o.tackle,true);assert.equal(o.run,true);assert.equal(o.sprint,true);
+  o=tick({now:2.4});assert.equal(o.run,true);assert.equal(o.tackle,false);assert.equal(tick({now:2.5,stick:.6}).run,false,'my stick steers');o=tick({now:2.6,stick:0,near:true});assert.equal(o.tackle,true,'there: he tackles');assert.equal(tick({now:2.7}).tackle,false,'once');assert.equal(tick({now:2.8}).run,false);
+});
+
+t('switching in the engine: the match never stands without me, every counter of a slot goes on (friends\' screens read the differences), the player I leave plays on',()=>{
+  for(const F of FORMATS){const sim=new MatchSim(77,F);sim.windupScale=speed(F);sim.setEasy(true);for(let i=0;i<60;i++)sim.step(DT*speed(F));const [a,b,c]=outf(sim,'gold'),foe=outf(sim,'blue')[0],gk=sim.ids.find(id=>sim.players[id].team==='gold'&&sim.players[id].isGK);
+    sim.lockHuman(a);sim.lockHuman(foe);sim.humanInput(a,{mx:.6,my:-.8,sprint:true});sim.step(DT*speed(F));const since=sim.humanSince,ha=sim.humans.get(a);ha.shotSerial=5;ha.trickSerial=3;
+    assert.equal(sim.switchHuman(a,gk),false,'never the keeper');assert.equal(sim.switchHuman(a,foe),false,'never the other side');assert.equal(sim.switchHuman(a,a),false);
+    assert.equal(sim.switchHuman(a,b),true);assert(sim.humans.has(b)&&!sim.humans.has(a));assert.equal(sim.humans.size,2);assert.equal([...sim.humans.keys()][0],b,'the first human stays the first');assert.equal(sim.humanSince,since,'the score since the join is kept');
+    const hb=sim.humans.get(b);assert(Math.hypot(hb.moveX-.6,hb.moveY+.8)<.02&&hb.sprint,'the stick goes along');assert.equal(hb.shotSerial,0);
+    assert.equal(sim.switchHuman(b,foe),false);sim.lockHuman(c);assert.equal(sim.switchHuman(b,c),false,'never a friend\'s player');sim.releaseHuman(c);
+    for(let i=0;i<30;i++){sim.humanInput(b,{mx:0,my:0});sim.step(DT*speed(F));}
+    assert.equal(sim.switchHuman(b,a),true);assert.equal(sim.humans.get(a).shotSerial,5,F+': a slot goes on counting');assert.equal(sim.humans.get(a).trickSerial,3);
+    const p=sim.players[b],x=p.x,y=p.y;for(let i=0;i<120;i++){sim.humanInput(a,{mx:0,my:0});sim.step(DT*speed(F));}assert(Math.hypot(sim.players[b].x-x,sim.players[b].y-y)>1,F+': the computer plays the one I left');}
+});
+
+// A pass from a team-mate to me: `stick(i,h)` gives the stick each tick.
+function feed(F,seed,stick,o={}){const from=o.from??290,sp=speed(F),sim=new MatchSim(seed,F);sim.windupScale=sp;if(o.easy!==false)sim.setEasy(true);for(let i=0;i<30;i++)sim.step(DT*sp);const [mate,me]=outf(sim,'gold').slice(1);sim.lockHuman(me);
+  outf(sim,'blue').forEach((id,i)=>sim.placePlayer(id,20+i*20,380));outf(sim,'gold').forEach((id,i)=>{if(id!==me&&id!==mate)sim.placePlayer(id,20+i*30,300);});
+  sim.restart=null;sim.windup=null;sim.goalHold=0;sim.placePlayer(mate,135,from);sim.placePlayer(me,120,o.y??200);sim.possession='gold';Object.assign(sim.ball,{owner:mate,target:null,intBy:null,x:135,y:from,vx:0,vy:0,height:0,lofted:false});
+  if(o.before)for(let i=0;i<8;i++){sim.humanInput(me,o.before);sim.ball.owner=mate;sim.step(DT*sp);}
+  sim.launch(mate,(o.tx??sim.players[me].x),(o.ty??sim.players[me].y),o.speed??170,0,me,o.loft??0);
+  const y0=sim.players[me].y;let got=-1,led=0;const log=[];
+  for(let i=0;i<150;i++){const h=sim.humans.get(me);sim.humanInput(me,stick(i,sim,me));sim.step(DT*sp);if(h.led)led++;const p=sim.players[me];log.push({led:h.led,vx:p.vx,vy:p.vy,x:p.x,y:p.y});if(sim.ball.owner===me){got=i;break;}if(sim.ball.owner||(o.until&&i>=o.until))break;}
+  return {sim,me,got,led,log,met:y0-sim.players[me].y};}
+t('receiving: a pass to me is met, stick idle or held as it was; pulling away wins on the very next step',()=>{
+  const row=[];for(const F of FORMATS){
+    const idle=feed(F,11,()=>({mx:0,my:0}));assert(idle.got>=0,F+': met with the stick at rest');assert(idle.met<-3,F+': he comes TO the ball ('+idle.met.toFixed(1)+')');assert(idle.led>=idle.got-1);
+    // running up the pitch since before the pass (where the goal is): still led, the child does not have to turn round to receive
+    const held=feed(F,11,()=>({mx:0,my:-1}),{before:{mx:0,my:-1}});assert(held.got>=0,F+': met while the stick is still pushed upfield');
+    // pulled away (a fresh push, away from the ball): his own legs again on that step
+    const k=6,away=feed(F,11,i=>i<k?{mx:0,my:0}:{mx:0,my:-1},{until:24});assert.equal(away.log[k-1].led,true);assert.equal(away.log[k].led,false,F+': the stick wins at once');
+    assert(away.log.slice(k).every(q=>!q.led),F+': …and stays mine');const v0=away.log[k-1].vy,turn=away.log.findIndex((q,i)=>i>=k&&q.vy<-10);assert(turn>0&&(turn-k)*DT<=.3,F+': he runs my way within .3 s ('+((turn-k)*DT).toFixed(2)+' s, from '+v0.toFixed(0)+')');row.push(F+' '+((turn-k+1)*DT*1000).toFixed(0)+' ms');
+    // let go again: led again
+    const again=feed(F,11,i=>i<4?{mx:0,my:0}:i<7?{mx:0,my:-1}:{mx:0,my:0},{until:12});assert.equal(again.log[5].led,false);assert.equal(again.log[8].led,true,F+': let go: led again');
+  }
+  console.log('     stick pulled away -> he runs my way after: '+row.join(', '));
+  assert.equal(feed('7v7',11,()=>({mx:0,my:-1}),{easy:false,before:{mx:0,my:-1}}).led,0,'the game before it never leads');
+});
+t('receiving: the first touch is sure and Pass / Shoot pressed while the ball is still coming are played when it arrives',()=>{
+  for(const F of FORMATS){let ok=0,slip=0;for(let s=1;s<=12;s++){const r=feed(F,s,()=>({mx:0,my:0}));if(r.got>=0){ok++;for(let i=0;i<12;i++){r.sim.humanInput(r.me,{mx:0,my:0});r.sim.step(DT*speed(F));}if(r.sim.ball.owner!==r.me)slip++;}}assert(ok>=11&&slip===0,F+': '+ok+'/12 received, '+slip+' lost again');
+    const p=feed(F,3,i=>({mx:0,my:0,pass:i===0}));let left=false;for(let i=0;i<40&&!left;i++){p.sim.humanInput(p.me,{mx:0,my:0});p.sim.step(DT*speed(F));left=p.sim.lastFrom===p.me;}assert(left,F+': one early tap on Pass plays it on');
+    const near={y:100,from:180},h0=feed(F,3,()=>({mx:0,my:0}),near);assert(h0.got>=0);const q=feed(F,3,i=>({mx:0,my:0,shoot:i===0,shootPower:.85,aimX:1,aimH:.5}),near);let n=q.sim.humans.get(q.me).shotSerial;for(let i=0;i<40&&!n;i++){q.sim.humanInput(q.me,{mx:0,my:0});q.sim.step(DT*speed(F));n=q.sim.humans.get(q.me).shotSerial;}assert(n>=1,F+': …and on Shoot shoots it');}
+});
+t('a volley is my own choice: no press, he brings the high ball down; Shoot pressed while it comes, he strikes it in the air at the mark',()=>{
+  const row=[];for(const F of FORMATS){let brought=0,hit=0,air=0,N=10;for(let s=1;s<=N;s++){
+    const lob={y:100,from:180,loft:3,speed:110},a=feed(F,s,()=>({mx:0,my:0}),lob);if(a.got>=0&&a.sim.humans.get(a.me).shotSerial===0)brought++;
+    let high=0;const b=feed(F,s,(i,sim,me)=>{if(!sim.humans.get(me).shotSerial)high=sim.ball.height;return {mx:0,my:0,shoot:i===2,shootPower:.85,aimX:-1,aimH:.5};},lob);
+    const n=b.sim.humans.get(b.me).shotSerial;if(n>0){hit++;if(high>1)air++;}}
+    assert(brought>=N-1,F+': without a press never a shot of its own ('+brought+'/'+N+')');assert(hit>=N-1&&air>=N-1,F+': chosen: struck before it lands ('+hit+'/'+N+', '+air+' in the air)');row.push(F+' '+air+'/'+N);}
+  console.log('     struck above 1 m: '+row.join(', '));
+});
+t('AI-only matches do not know about any of it',()=>{const Sm=require('./fixtures/live-match-summary.cjs'),expected=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/live-match-summary.json'),'utf8'));
+  class Easy extends MatchSim{constructor(...a){super(...a);this.setEasy(true);}}
+  for(const e of expected)assert.deepEqual(Sm.summary(Easy,e.format,e.seed),e,e.format+': the same match with the easy rules set and no human');});
+t('the pages: one bad number cannot empty the picture, notes wait for the whistle, the look stays where it was',()=>{
+  const town=fs.readFileSync('components/Town.tsx','utf8'),rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8'),jobs=fs.readFileSync('components/IslandJobs.tsx','utf8'),css=fs.readFileSync('components/LiveJoinHud.module.css','utf8');
+  assert.match(town,/if\(!Number\.isFinite\(camera\.position\.x\+camera\.position\.y\+camera\.position\.z\)&&Number\.isFinite\(camTarget\.x\+camTarget\.y\+camTarget\.z\)\)camera\.position\.copy\(camTarget\);\s*if\(!learningFormat\.current&&!roofCamOn\)\{camera\.position\.lerp\(camTarget/,'before the follow lerp');
+  assert.match(jobs,/toastHeld=[^;]*\|\|inMatch;/,'the daily coins card waits for the end of the match');assert.match(rt,/liveJoinOn\.set\(state\.phase==='joined'&&format!==null\)/);
+  assert.match(town,/partyLocal\(liveJoin\.bodyAt\(matchBody\)\?\?location/,'others see the player who wears my look');assert.match(css,/\.b\[data-mode="switch"\]\{background:/);
+});
+t('hidden numbers: a scripted child (slow, unsteady thumbs) on the small pitches has the ball, finds his team-mates, never plays an accidental long ball',()=>{
+  const {run}=require('../scripts/easy-match-sim.cjs'),row=[];
+  for(const F of ['7v7','futsal','beach']){const all=[1,2,3].map(s=>run(F,'clumsy','easy',s,2)),sum=k=>all.reduce((a,x)=>a+(x[k]??0),0),on=100*sum('on')/sum('live'),ok=100*sum('passOk')/Math.max(1,sum('pass')),fed=100*sum('fedOk')/Math.max(1,sum('fed'));
+    row.push(F+' on the ball '+on.toFixed(0)+' %, passes '+ok.toFixed(0)+' %');assert(on>=24,F+': on the ball '+on.toFixed(1)+' %');assert(ok>=78,F+': passes '+ok.toFixed(0)+' %');assert(fed>=85,F+': passes to me '+fed.toFixed(0)+' %');assert.equal(sum('long'),0);}
+  console.log('     '+row.join(', '));
+});
+console.log('PASS live-easy: '+passed+' checks');
