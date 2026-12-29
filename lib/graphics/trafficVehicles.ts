@@ -8,7 +8,7 @@ export {PART,VEHICLE_TRIANGLES,buildVehicleGeometry} from './vehicleShapes';
 export type {VehicleStyle};
 /** The street's vehicles by traffic index: style and paint (7 and 8 are the pickups the ball hunt names by colour, coinQuest.ts; the last two live on Coral Cay). */
 export const CAR_STYLES:readonly VehicleStyle[]=['sedan','hatch','taxi','wagon','van','hatch','jeep','pickup','pickup','van','wagon'];
-export const CAR_PAINTS:readonly string[]=['#e0573e','#3f93c4','#f6b92f','#7fc6a4','#a58bd6','#f0a5a0','#93ad57','#1fa08f','#f0a93a','#5fb0d9','#d97b93'];
+export const CAR_PAINTS:readonly string[]=['#d8452f','#3a72d6','#ffd30c','#7fc6a4','#a58bd6','#f0a5a0','#93ad57','#0f92b2','#d4aa00','#5fb0d9','#d97b93'];
 /** Of two of a kind, which one: 1 = the second (stripes, the minibus, kit bags on the roof, the gold pickup). */
 export const CAR_VARIANTS:readonly number[]=[0,0,0,0,0,1,0,0,1,1,1];
 /** From how far away a vehicle draws its light body (m), and how near it must come to get the full one back (apart, so none flickers at the edge). */

@@ -184,7 +184,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   seatBox(car,car.group.position.x,car.group.position.z,Math.sin(yaw),Math.cos(yaw));
   // Wheels turn and steer while driven too; the tail lamps brighten when the truck is held still.
   let turned=yaw-car.yaw;if(turned>Math.PI)turned-=TAU;else if(turned<-Math.PI)turned+=TAU;car.yaw=yaw;car.dirX=Math.sin(yaw);car.dirZ=Math.cos(yaw);car.v=0;car.held=false;
-  if(dt>0){car.spin=(car.spin+distance/car.size.r)%TAU;const steer=T.MathUtils.clamp(turned/dt*2*car.size.axle/Math.max(Math.abs(car.driveSpeed),1.5),-.5,.5);car.steer+=(steer-car.steer)*Math.min(1,dt*10);car.look.wheel.set(Math.cos(car.spin),Math.sin(car.spin),0,car.steer);car.look.lamp.set(glow.head,car.driveSpeed===0?1.7:glow.tail,0,0);}
+  if(dt>0){car.spin=(car.spin+distance/car.size.r)%TAU;const steer=T.MathUtils.clamp(turned/dt*2*car.size.axle/Math.max(Math.abs(car.driveSpeed),1.5),-.5,.5);car.steer+=(steer-car.steer)*Math.min(1,dt*10);car.look.wheel.set(Math.cos(car.spin),Math.sin(car.spin),0,car.steer);car.look.lamp.set(glow.head,car.driveSpeed===0?2.2:glow.tail,0,0);}
   car.speech.visible=false;car.group.userData.controlled=car.index===rider.index;car.group.userData.waiting=car.driveSpeed===0;
  }
  function resumeRoaming(car:typeof cars[number],dt:number,reduced:boolean){
@@ -296,7 +296,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
    const steer=yawRate*2*car.size.axle/(car.v>1.5?car.v:1.5);car.steer+=((steer>.5?.5:steer<-.5?-.5:steer)-car.steer)*Math.min(1,step*10);car.spin=(car.spin+moved/car.size.r)%TAU;
    car.look.wheel.set(Math.cos(car.spin),Math.sin(car.spin),0,car.steer);
    const blink=remaining<24&&(car.outAngle>.5||car.outAngle<-.5)?car.outAngle:car.distance<car.turnLength&&(car.turnAngle>.5||car.turnAngle<-.5)?car.turnAngle:0;
-   car.look.lamp.set(glow.head,car.accel<-1||car.v<.05?1.7:glow.tail,blink>0?blinkOn:blink<0?-blinkOn:0,0);
+   car.look.lamp.set(glow.head,car.accel<-1||car.v<.05?2.2:glow.tail,blink>0?blinkOn:blink<0?-blinkOn:0,0);
   }else if(car.pitch!==0||car.roll!==0)car.pitch=car.pitchV=car.roll=0;
   rotation.x=car.look.wheel.z=car.pitch;rotation.z=car.look.lamp.w=car.roll+wobble;position.y=lift;
   // Elevation (lib/town/elevation.ts; 0 after one comparison with the flag off): the vehicle stands on the raised road and tips to its grade.
@@ -304,7 +304,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   car.speech.visible=car.crashAge<4.5;const data=car.group.userData;data.controlled=false;data.waiting=car.v<.05||visitor||junctionWaiting;data.roadFrom=car.from;data.roadTo=car.to;
  }}
  /** Day, sunset or night (Town calls it beside world.updateTrafficSignals): headlamps and tail lamps come on. Emissive only. */
- function setTimeOfDay(mode0:string){const mode=lightMode(mode0);/* owner Dec 9 2026: car lamps follow Day at Sunset (sunsetLights.ts) */glow.head=mode==='night'?1.5:mode==='sunset'?.7:0;glow.tail=mode==='night'?.55:mode==='sunset'?.3:0;for(const car of cars){car.look.lamp.x=glow.head;car.look.lamp.y=glow.tail;}lamps?.setNight(mode==='night');}
+ function setTimeOfDay(mode0:string){const mode=lightMode(mode0);/* owner Dec 9 2026: car lamps follow Day at Sunset (sunsetLights.ts) */glow.head=mode==='night'?1.5:mode==='sunset'?.7:0;glow.tail=mode==='night'?.75:mode==='sunset'?.4:0;for(const car of cars){car.look.lamp.x=glow.head;car.look.lamp.y=glow.tail;}lamps?.setNight(mode==='night');}
  paintLamps(0,0);update(0,{x:0,y:99,z:0});
  return {barriers,stats,root,cars,nodes,cayTraffic,rider,boost,bedAt,bedPoint,ballSeat,overTruck,landingTruckAt,touchdown,updateLandingIndicator,update,setTimeOfDay,
   /** The lights: heads, which node each belongs to (-1: flashing yellow), per-node cycle offsets (-1: none), the lamp mesh, the clock. */
