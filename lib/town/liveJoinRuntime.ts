@@ -551,6 +551,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
       if(!tall)i.near=Math.max(14,Math.min(46,(p.y-g)/Math.sin(i.pitch)));// Town's own distance (a sideways phone stands nearer)
       insets();i.mx=view.x;i.mz=view.z;if(b){i.bx=b.position.x;i.by=b.position.y;i.bz=b.position.z;}else i.bx=i.bz=NaN;
       i.nx=to?liveWorldX(fv,to.x,to.y):NaN;i.nz=to?liveWorldZ(fv,to.x,to.y):NaN;
+      if(!to){noteBall(format!);if(view.incoming){i.nx=i.mx;i.nz=i.mz;}}// (a friend's match does not say who the ball is for)
       if(view.onBall){i.tx=view.passX;i.tz=view.passZ;}else if(to&&to.team===team&&to.id!==games.slotOf(format!,ME)){i.tx=i.nx;i.tz=i.nz;}else i.tx=i.tz=NaN;
       up.step(i,dt,reduced,upOut);x=view.x;y=g+1;z=view.z;delta=tall?ay-JOIN_CAM_BASE_YAW:back?Math.PI:0;delta=Math.atan2(Math.sin(delta),Math.cos(delta));
     }

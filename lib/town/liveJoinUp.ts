@@ -21,6 +21,8 @@ export const UP={
   far:92,farWide:72,times:3.1,mate:42,mateWide:1.35,
   /** The goal joins the picture from `soon` m before Shoot can come up, fully `sure` m before it. */
   soon:20,sure:4,
+  /** … but not while the game is elsewhere: a ball more than `away` m from me (fully `gone` m) that is neither near that goal nor on its way to me. */
+  away:24,gone:38,
   /** Upright: where I stand on the screen when nothing pulls (share of the free height from its top), how low the goal we attack may slide
    *  and how high our own goal line may climb (px from the free part's top / bottom): there the view stops and I run on through the picture. */
   me:.78,goalLow:80,goalLowNear:250,ownHigh:24,
@@ -121,6 +123,7 @@ export function createUpView(){
         turnTo(x,a);reach(y,mr,mf,far);br=q.r;add(q.r,q.f,0);if(y>.5)add(q.r,q.f,y);}
       // the goal: when I am near it, or when the ball is on its way to one of us who will be (he can shoot at once, a picture cannot jump)
       const ahead=(y:number)=>smooth(clamp(1-(i.hl-y-i.range-UP.sure)/(UP.soon-UP.sure),0,1));let g=ahead(ym);
+      if(g>0&&Number.isFinite(s.bx)&&!(Math.hypot(i.nx-i.mx,i.nz-i.mz)<.5))g*=Math.max(ahead(s.by),1-smooth(clamp((Math.hypot(s.bx-xm,s.by-ym)-UP.away)/(UP.gone-UP.away),0,1)));
       if(i.nx===i.tx&&i.nz===i.tz)g=Math.max(g,ahead((i.nx-i.cx)*i.ax+(i.nz-i.cz)*i.az));
       if(g>0){const h=i.goalW/2+.35,top=(i.goalH+.25)*g;for(let k=-1;k<=1;k+=2){for(let e=0;e<=1;e++){turnTo(xm+(k*h-xm)*g,ym+(i.hl-ym)*g);reach(e*top,mr,mf,far);add(q.r,q.f,e*top);}}}
       const all=wm-fit();

@@ -51,6 +51,12 @@ for(const [w,h,bottom] of [[390,844,176],[375,667,172]]){const o={x:0,y:0,deg:0}
  assert(n>500);}
 
 // ---- 3. calm: a top speed, no jump when I become another player, and I stay in the picture ----
+// 2d. The game has gone elsewhere: I am still near the goal we attack, the ball is 39 to 47 m away. It is in the picture, the goal need not be. A
+// ball on its way to me brings the goal back (I can shoot at once).
+for(const fmt of ['11v11','stadium','9v9'])for(const [w,h] of [[390,844],[375,667]]){let seen=0,n=0,goal=0,gn=0;for(let k=0;k<240;k++){const i=input(fmt,k&1?'gold':'blue',w,h),u=U.createUpView(),o=frame(),mr=(rnd()*2-1)*12,ms=i.hl-2-rnd()*(i.range-2),a=rnd()*6.283,d=39+rnd()*8,br=mr+Math.cos(a)*d,bs=ms-Math.abs(Math.sin(a))*d;
+  if(Math.abs(br)>i.hw||Math.abs(br-mr)>21/* all that an upright picture is wide there at its farthest */||i.hl-bs<i.range+U.UP.soon)continue;[i.mx,i.mz]=at(i,mr,ms);[i.bx,i.bz]=at(i,br,bs);i.by=i.ground+.2;u.step(i,0,false,o);n++;seen+=free(px(o,i,i.bx,i.ground+.2,i.bz),i,12);
+  i.nx=i.mx;i.nz=i.mz;for(let f=0;f<36;f++)u.step(i,1/30,false,o);gn++;goal+=[-1,1].every(s=>{const [x,z]=at(i,s*i.goalW/2,i.hl);return free(px(o,i,x,i.ground,z),i,2);});}
+ assert(n>20&&seen===n,fmt+' '+w+': the ball is off the picture '+(n-seen)+' of '+n);assert(goal/gn>.85,fmt+' '+w+': the goal comes back '+goal+' of '+gn);}
 for(const fmt of ['7v7','11v11']){const i=input(fmt),u=U.createUpView(),o=frame();let q=null,worst=0;let mr=0,ms=0;[i.bx,i.bz]=at(i,2,2);i.by=i.ground+.2;
  for(let k=0;k<900;k++){if(k%150===149){mr=(rnd()*2-1)*12;ms=(rnd()*2-1)*20;}else ms+=5/30*(k%300<150?1:-1);[i.mx,i.mz]=at(i,mr,ms);u.step(i,1/30,false,o);
   if(q)worst=Math.max(worst,Math.hypot(o.ex-q[0],o.ey-q[1],o.ez-q[2])*30/u.dist);q=[o.ex,o.ey,o.ez];
