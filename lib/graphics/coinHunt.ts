@@ -41,7 +41,7 @@ export function createCoinHunt(scene:T.Scene,onCollect:(coin:CoinSpot)=>void,onN
   parts.forEach(p=>p.removeFromParent());const empty:T.Object3D[]=[];parent.traverse(o=>{if(o!==parent&&o.children.length===0&&o instanceof T.Group)empty.push(o);});empty.forEach(o=>o.removeFromParent());
   const combined=new T.Mesh(geometry,packedMaterial);combined.castShadow=castShadow;combined.matrixAutoUpdate=false;parent.add(combined);return geometry;
  }
- // Dec 28 2026: a proper 32-panel football (it was a white ball with twelve dark dots stuck on it), 420 triangles as before.
+ // Dec 28 2026: a proper 32-panel football (it was a white ball with twelve dark dots stuck on it): 480 triangles, was 412; one draw as before.
  const BALL=.34,ballGeometry=footballGeometry(BALL);packedGeometries.push(ballGeometry);
  /** The pickups' balls are the truck's: seated in the ring in its bed over the ball that belongs to the truck, a hair larger, so nothing hovers. */
  const SEATED=PICKUP_BED.ball.r*1.04/BALL;

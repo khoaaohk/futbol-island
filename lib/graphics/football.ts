@@ -2,7 +2,7 @@
 // with the seams between the hexagons. One geometry, vertex colours, smooth. Used by the island's ball hunt (coinHunt.ts) and the match-day pickups.
 import {createMesher,mix,rgb,type Mesher,type RGB,type V3} from './paintedMesh';
 const G=(1+Math.sqrt(5))/2,WHITE='#fbf8f0',INK='#2d3644',SEAM='#8d97a6';
-/** `fine`: every rim bends once more between its corners and has seams (420 triangles, for a ball seen close by); else flat panels (116). */
+/** `fine`: every rim bends once more between its corners and has seams (480 triangles, for a ball seen close by); else flat panels (116). */
 export function addFootball(m:Mesher,x:number,y:number,z:number,R:number,fine:boolean,white:RGB=rgb(WHITE),dark:RGB=rgb(INK)){
  // tipped a little, so no panel looks straight up or out
  const c=Math.cos(.4),s=Math.sin(.4),ico:V3[]=[];
