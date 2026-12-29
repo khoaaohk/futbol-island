@@ -22,7 +22,7 @@ const SIZE = [
 ];
 /** The soft edge goes into the coverage only; the picture's own alpha stays 1. Otherwise the page behind the canvas (light blue) is added along every edge on iPhones: bright cyan hairlines. */
 const COVER = { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor } as const;
-const TRY_ = [new T.Vector4(.20, .14, 2.8, 1.7), new T.Vector4(.62, .10, .55, .34), new T.Vector4(.50, .12, .40, .80), new T.Vector4(.34, 6, .02, 28), new T.Vector4(2.9, .8, .4, 0), new T.Vector4(.16, .40, 0, .62)];
+const TRY_ = [new T.Vector4(.20, .14, 2.8, 1.5), new T.Vector4(.64, .10, .55, .34), new T.Vector4(.50, .12, .40, .80), new T.Vector4(.34, 6, .02, 21), new T.Vector4(3.3, 1.8, .4, 0), new T.Vector4(.16, .40, .08, .62), new T.Vector4(.5, .2, .48, .85), new T.Vector4(2.4, 1.8, 0, .5)];
 /** Where the rows of the sheet stand along the crest (D), from the first splash back: close together where the end of the tunnel closes, for there its heaps stand against the light. */
 function rowsAt(along: number, L: number): number[] {
   const from = -1.36, to = from - L - 49, step = .02, wide = (D: number) => D > -L - 1 ? .12 : D > -L - 3.6 ? .08 : .16 + .06 * (-L - 3.6 - D), sum = [0]; for (let D = from; D > to; D -= step) sum.push(sum[sum.length - 1] + step / wide(D - step / 2));

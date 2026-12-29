@@ -39,8 +39,9 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
    c=mix(mix(shade,foam,.25),foam,smoothstep(.30,.62,hh+(B.y-.5)*.5+.12*d));on=1.;}
   else{float age=fract(q.z),k=floor(q.z)*.01,w=.07+.07*age,a0=atan(q.y,q.x),e=r+.03*sin(a0*3.+time)+.02*sin(a0*5.-time*1.7);white=k*(.75*(1.-smoothstep(0.,w,abs(e-.26)))+.6*(1.-age)*smoothstep(0.,.2,age)*(1.-smoothstep(0.,w,abs(e-.3-.6*age))));}
  }else if(u>1.5){// the hand: a white line cut in the wall (q.y across), and the thin sheet that peels off it (u = 3 .. 4)
-  float back=q.x,sheet=step(2.5,u),l=streak(vec2(back*5.+run*1.4+floor(sheet)*3.,(sheet>.5?(u-3.)*5.-time*3.:q.y*4.)));on=hand;
-  white=sheet>.5?l*smoothstep(0.,.22,u-3.)*(1.-smoothstep(.25,.95,u-3.+.35*(l-.5)))*(1.-smoothstep(.15,.75,back))*smoothstep(0.,.10,back)*.85:mix(l,1.,smoothstep(.3,.0,back)*(1.-abs(q.y)))*(1.-smoothstep(.3,1.,abs(q.y)))*(1.-smoothstep(.2,.8,back));c=mix(foam,sun,.25*sheet);}
+  float back=q.x,sheet=step(2.5,u),y_=sheet>.5?u-3.:abs(q.y);vec4 A=texture2D(tex,vec2(back*.34-run*.5,(sheet>.5?.4+.30*y_:.12*q.y))+.31),B=texture2D(tex,vec2(back*.9-run*1.3,(sheet>.5?.7+.6*y_-time*.3:.3*q.y))+(A.xy-.5)*.1);on=hand;
+  /* torn spray at the wall where the hand cuts it, gone an arm's length behind: as a long thin line it hung in the air past the head (owner, Dec 29 2026) */
+  float d=(1.-back*1.1)*.95+(A.b-.5)*.9+(B.b-.5)*.8+(B.a-.45)*.4-y_*(sheet>.5?1.05:.85)-.22;white=smoothstep(-.02,.30,d)*(1.-smoothstep(.55,.95,back))*(1.-smoothstep(.70,1.,y_))*smoothstep(0.,.06,back+.03)*.92;c=mix(mix(shade,foam,.5),foam,smoothstep(.35,.7,A.b*.5+B.b*.5));}
  else if(u<.001){// lying on the water: the wake. Nothing at the nose; it begins where the rail goes in, thickens towards the tail, boils behind the fins and runs out in threads and islands. The rail that bites throws most of it
   float b=max(0.,-.90-a),k=clamp((.50-a)/1.40,0.,1.),go=smoothstep(.04,.3,speed),load=clamp(.42+.58*s*side*max(carve,0.)+.40*s*bank,0.,1.);vec2 p=vec2(a+run,out_);/* it stays on the water it was made of */
   vec4 A=texture2D(tex,p*vec2(.62,.95)+.13),B=texture2D(tex,vec2(p.x*1.55-p.y*1.35,p.x*1.35+p.y*1.75)+(A.xy-.5)*.14);float hh=A.b*.55+B.b*.45,web=A.a*.5+B.a*.5;
@@ -105,8 +106,8 @@ export function createWash(water:Water,tex:T.Texture/** the foam's picture */){
     for(let i=0;i<RAIL.length;i++){const a=RAIL[i],along=clamp((.7-a)/1.1,0,1),h=tall*(.12+along)*(a<-.95?.7+.9*U.stall.value:1);d.set(sg*outline(Math.max(a,-L/2+.02))*.98,DECK-.05+rocker(clamp(a,-L/2,L/2)),Math.max(a,-L/2)).applyMatrix4(mount.matrixWorld);
      for(let m=0;m<UP;m++){const u=m/(UP-1),j=(FLOOR+e*SHEET+i*UP+m)*3,out=sg*h*(.95*u+.25*u*u),y=h*(1.15*u-.42*u*u)*.95-.02,back=-h*1.1*u;pos[j]=d.x+r.x*out+n0.x*y+f.x*back;pos[j+1]=d.y+r.y*out+n0.y*y+f.y*back;pos[j+2]=d.z+r.z*out+n0.z*y+f.z*back;}}}
    // the hand's line runs back along the wall and up with its water; the sheet stands on it
-   const up_=hand.t<s.t?-1:1;for(let i=0;i<LINE;i++){const m=i/(LINE-1),D=hand.D-m*(1.5+.5*U.stall.value)/H;for(let h=0;h<5;h++){const j=(HAND+i*5+h)*3;if(hand.on<=0){pos[j]=pos[j+1]=pos[j+2]=0;continue;}
-     const sheet=h>2,w=(.004+.016*m)*(1+.6*U.stall.value)/H;waveAt(D,clamp(hand.t+(up_*m*.03+(sheet?0:(h-1)*w*.3)),0,1),W,spec,p);const y=sheet&&h===4?(.07+.13*U.stall.value)*big*Math.sin(Math.PI*Math.min(1,.18+m*.9)):.012;pos[j]=p.pos.x+p.normal.x*y;pos[j+1]=p.pos.y+p.normal.y*y-(h===4?.1*m:0);pos[j+2]=p.pos.z+p.normal.z*y;}}
+   const up_=hand.t<s.t?-1:1;for(let i=0;i<LINE;i++){const m=i/(LINE-1),D=hand.D-m*(.62+.40*U.stall.value)/H;for(let h=0;h<5;h++){const j=(HAND+i*5+h)*3;if(hand.on<=0){pos[j]=pos[j+1]=pos[j+2]=0;continue;}
+     const sheet=h>2,w=(.018+.085*m)*(1+.4*U.stall.value)/H;waveAt(D,clamp(hand.t+(up_*m*.022+(sheet?0:(h-1)*w*.3)),0,1),W,spec,p);const y=sheet&&h===4?(.07+.13*U.stall.value)*big*Math.sin(Math.PI*Math.min(1,.22+m*.78)):.012;pos[j]=p.pos.x+p.normal.x*y;pos[j+1]=p.pos.y+p.normal.y*y-(h===4?.1*m:0);pos[j+2]=p.pos.z+p.normal.z*y;}}
    at.needsUpdate=true;},
   relight(w:Water,deep:string){uniforms.foam.value.copy(w.foam);uniforms.shade.value.copy(w.shade);uniforms.sun.value.copy(w.sun);uniforms.deep.value.set(deep);},
   dispose(){mesh.removeFromParent();g.dispose();mesh.material.dispose();},
