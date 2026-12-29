@@ -24,7 +24,7 @@
 .pic::after{content:'';position:absolute;left:0;right:0;bottom:0;height:27%;background:linear-gradient(#32124b00,#32124b80 50%,#32124bb8)}
 .pic[data-tint=land]::after{background:linear-gradient(#17342a00,#17342a70 50%,#17342ab0)}
 .pic[data-tint=sea]::after{background:linear-gradient(#0a2e4400,#0a2e4480 50%,#0a2e44bf)}
-.flare{position:absolute;z-index:9;left:50%;top:var(--sun,33%);width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;border-radius:50%;opacity:0;
+.scenes [data-flare]{position:absolute;z-index:9;left:50%;top:var(--sun,33%);width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;border-radius:50%;opacity:0;
  background:radial-gradient(closest-side,#fffbe9 0,#fff6dcd9 9%,#fff1cf80 24%,#ffeec433 50%,#ffeec400)}
 
 /* ---- Type ---- */
@@ -142,8 +142,8 @@ button.playHero.playHero.playHero.playHero[data-closing=true]{width:56px!importa
  .pic{transition:opacity 1.5s cubic-bezier(.45,.05,.35,1)}
  .pic[data-first] img{animation:walkUp 7s cubic-bezier(.2,.7,.2,1) both}
  .word{animation:nameIn .7s cubic-bezier(.2,.9,.25,1) both}.word+.word{animation-delay:.09s}
- .flare{animation:shine 1.7s ease-in-out both}
- .screen[data-hidden] :is(.pic img,.flare){animation-play-state:paused}
+ .scenes [data-flare]{animation:shine 1.7s ease-in-out both}
+ .screen[data-hidden] :is(.pic img,[data-flare]){animation-play-state:paused}
  /* Play: the camera walks on into the picture while the island is built; the words make room. The buttons themselves have no entrance (Nov 25 2026, F4). */
  .screen[data-launch] .pic img{scale:1.34;transition:scale 3.2s cubic-bezier(.45,0,.35,1)}
  .screen[data-launch] :is(.title,.say){opacity:0;transition:opacity .4s}

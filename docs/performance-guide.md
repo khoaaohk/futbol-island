@@ -9051,7 +9051,8 @@ Four local commits, not released and not ready to join: the island's data packs 
 
 ## The title screen is six real pictures (Dec 29 2026)
 
-Owner: "make version 1 live". `components/landing/TitleScenes.tsx` + `Title.module.css` replace the drawn island (`TitleArt.tsx`, removed) and its
+Owner: "make version 1 live". `components/landing/TitleScenes.tsx` (the first picture, static markup), `titleShow.ts` (the changing, its own file after `load`:
+in the title's script it put the raw script before the first frame at 7,573 KB, limit 7,570) and `Title.module.css` replace the drawn island (`TitleArt.tsx`, removed) and its
 endless CSS loops (palms, flag, glints, sun).
 
 - **Load:** one picture in the static HTML (beach: 17 KB short phone, 18 KB tall phone, 36 KB wide screen, AVIF; WebP behind it). The other five

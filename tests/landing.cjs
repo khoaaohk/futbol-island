@@ -122,18 +122,19 @@ const actions=read(`${DIR}/TitleActions.tsx`),scene=read(`${DIR}/TitleScene.tsx`
  assert.doesNotMatch(scene,/className=\{styles\.tilt\}/,'no Tilt button on the title screen (user)');
  // Dec 29 2026 (owner: "make version 1 live"): real pictures that change. One in the static HTML, the rest after the page has loaded, at most three
  // mounted, no frame loop; it rests when hidden, under a sheet and after two rounds, and lets the unseen ones go on Play.
- const pics=read(`${DIR}/TitleScenes.tsx`),P=(()=>{const out=ts.transpileModule(pics,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX}}).outputText,m={exports:{}};
-  vm.runInNewContext(out,{module:m,exports:m.exports,require:n=>n==='react'?{useState:v=>[v,()=>{}],useRef:v=>({current:v}),useEffect(){}}:n==='react/jsx-runtime'?{jsx:(t,p,k)=>({t,p,k}),jsxs:(t,p,k)=>({t,p,k})}:n.endsWith('.css')?{__esModule:true,default:{}}:{trackStart(){}},Infinity});return m.exports;})();
- assert.equal(P.TITLE_SCENES.map(s=>s.id).join(),'beach,run,ride,fly,surf,dive');
- let phone=0;for(const {id,alt} of P.TITLE_SCENES){assert(alt.length>20,`${id}: described`);for(const crop of ['tall','short','wide'])for(const type of ['avif','webp']){const n=fs.statSync(path.join(ROOT,`public/title/${id}-${crop}.${type}`)).size;assert(n<130e3,`${id}-${crop}.${type}: ${n} bytes`);if(crop==='tall'&&type==='avif')phone+=n;}}
+ const pics=read(`${DIR}/titleShow.ts`),stat=read(`${DIR}/TitleScenes.tsx`),P=(()=>{const out=ts.transpileModule(pics,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,m={exports:{}};
+  vm.runInNewContext(out,{module:m,exports:m.exports,require:()=>({trackStart(){}}),Infinity});return m.exports;})();
+ assert.equal(P.TITLE_SCENES.map(s=>s[0]).join(),'beach,run,ride,fly,surf,dive');
+ let phone=0;for(const [id,,alt] of P.TITLE_SCENES){assert(alt.length>20,`${id}: described`);for(const crop of ['tall','short','wide'])for(const type of ['avif','webp']){const n=fs.statSync(path.join(ROOT,`public/title/${id}-${crop}.${type}`)).size;assert(n<130e3,`${id}-${crop}.${type}: ${n} bytes`);if(crop==='tall'&&type==='avif')phone+=n;}}
  for(const crop of ['tall','short','wide'])assert(fs.statSync(path.join(ROOT,`public/title/beach-${crop}.avif`)).size<40e3,'the first picture is small: it is what a visitor waits for');assert(phone<260e3,'all six on a phone: '+phone);
- {const kids=P.default().p.children[0].filter(Boolean);assert.equal(kids.length,1,'the static HTML asks for one picture only');assert.equal(kids[0].p['data-scene'],'beach');}
- assert.match(pics,/i!==now&&i!==old&&i!==next\?null:/,'at most three pictures mounted');
- assert.match(pics,/document\.readyState==='complete'\)go\(\);else window\.addEventListener\('load',go/,'the others wait for the page');
- assert.match(pics,/m\.decode\(\)\.then/,'shown only once decoded');assert(!/requestAnimationFrame|setInterval/.test(pics),'no frame loop');
- assert.match(pics,/const resting=\(\)=>document\.hidden\|\|!el\.offsetParent\|\|s\.quiet>=REST_AFTER\|\|!!document\.querySelector\('\[data-save-sheet\]'\)/,'rests hidden, under a sheet, after two quiet rounds');
+ assert.doesNotMatch(strip(stat),/'use client'|useEffect|titleShow/,'the first picture is static markup');assert.equal((stat.match(/<picture/g)||[]).length,1,'the static HTML asks for one picture only');assert.match(stat,/title\/beach-/);
+ assert.match(scene,/void import\('\.\/titleShow'\)/,'the rest is its own file');assert.match(scene,/document\.readyState==='complete'\)go\(\);else window\.addEventListener\('load',go/,'asked for after the page has loaded');
+ assert.match(pics,/old\?\.remove\(\);old=null;if\(!launched\(\)\)\{mount\(\);beat\(\);\}/,'the next one is mounted after the old one is gone: at most three');
+ assert.match(pics,/m\.removeAttribute\('src'\)/,'Safari asks for one file a picture');
+ assert.match(pics,/\.decode\(\)\.then/,'shown only once decoded');assert(!/requestAnimationFrame|setInterval/.test(pics),'no frame loop');
+ assert.match(pics,/const resting=\(\)=>document\.hidden\|\|!box\.offsetParent\|\|quiet>=REST_AFTER\|\|!!document\.querySelector\('\[data-save-sheet\]'\)/,'rests hidden, under a sheet, after two quiet rounds');
  assert.match(pics,/matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches\|\|net\?\.saveData/,'reduced motion or data saving: the first picture stays');
- assert.match(pics,/if\(!launched\(\)\)return;clearTimeout\(s\.timer\);s\.next=null;s\.fading=false;setNext\(null\)/,'Play lets the unseen pictures go');
+ assert.match(pics,/if\(!launched\(\)\)return;clearTimeout\(timer\);next\?\.remove\(\);next=null/,'Play lets the unseen pictures go');
  assert.equal([500,1500,4000,9000].map(P.firstPicBand).join(),'st:pic_1,st:pic_3,st:pic_6,st:pic_more');
  assert.match(read('next.config.mjs'),/ASSET_DIRS = '[^']*\btitle\b/,'the pictures are kept by the browser');
  assert(!/trick-|spriteBox|castMember|\.boy\{|\.girl\{|\.palm|\.isleBox/.test(css),'Title CSS: nothing left of the drawn island');

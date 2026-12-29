@@ -8,10 +8,18 @@ import {CALM_MS} from './motion';
  * No parallax (owner, Dec 1 2026: "remove parallax for all. we will redo this screen"): the layers never move with the pointer,
  * a drag, the scroll position or device tilt; no orientation listener, no motion permission prompt, no frame loop, and nothing
  * marks the title as moving (islandPreload readers of the old moving attribute always see "not moving" here).
- * prefers-reduced-motion: nothing is attached; the CSS shows the finished, still scene.
+ *  - fetches the changing pictures after the page has loaded.
+ * prefers-reduced-motion: nothing is attached; the first picture stays.
  */
 export default function TitleScene({children,className}:{children:ReactNode;className?:string}){
  const root=useRef<HTMLElement>(null);
+ // The changing pictures (titleShow.ts): their own small file, asked for once the page has loaded.
+ useEffect(()=>{
+  let gone=false,stop:(()=>void)|undefined;
+  const go=()=>{void import('./titleShow').then(m=>{const el=root.current,box=el?.querySelector<HTMLElement>('[data-title-scenes]');if(!gone&&el&&box)stop=m.runTitleShow(el,box);},()=>{});};
+  if(document.readyState==='complete')go();else window.addEventListener('load',go,{once:true});
+  return()=>{gone=true;window.removeEventListener('load',go);stop?.();};
+ },[]);
  useEffect(()=>{
   const el=root.current;if(!el)return;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){el.dataset.calm='';return;}
