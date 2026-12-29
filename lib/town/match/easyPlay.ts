@@ -2,6 +2,8 @@
 // One object per page. liveJoinRuntime feeds it every tick; the tests and the offline match tool feed the same object against a real
 // MatchSim, so what is measured is what is played. Pure, no three.js, no allocation per call.
 import type {JoinMode,JoinModes} from '../liveControls';
+import {pickSlot,type SlotCandidate} from '../liveJoin';
+import type {HumanTeam} from './humanInputs';
 import {EASY,createEasyButtons,createFollow,createShotMark,easyModes,type EasyModeView,type FollowView,type SlotPlayer} from './easyMatch';
 
 /** What the hands read from the match (MatchSim, or a friend's puppet of it). */
@@ -27,6 +29,10 @@ export type EasyOut={
   /** The player I should become after this tick's controls went out. */to:string|null;
 };
 
+/** Start as "Player": the free one nearest to the ball, never the one who has it, so the first second already shows where the game is. */
+export function startSlot(s:EasyMatch,team:HumanTeam,taken:Iterable<string>):string|null{
+  return pickSlot(Object.values(s.players) as SlotCandidate[],team,s.ball.x,s.ball.y,new Set(taken),s.ball.owner?new Set([s.ball.owner]):undefined);
+}
 export function createEasyPlay(){
   const S=EASY.shot,C=EASY.chase,btn=createEasyButtons(),fol=createFollow(),mark=createShotMark(),modes:JoinModes={a:'',b:'',c:''};
   const out:EasyOut={pass:false,through:false,shoot:false,tackle:false,press:false,call:false,save:false,trick:false,sprint:false,shootPower:S.power,aimX:NaN,aimH:NaN,run:false,did:'',to:null};

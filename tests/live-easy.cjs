@@ -31,6 +31,16 @@ t('buttons: two words that fit the moment, a press means the word the child saw'
   b.show({a:'pass',b:'',c:''},3);assert.equal(b.press('b',3.01),'','an empty button does nothing');b.moved(4);assert.equal(b.press('a',4.2),'','just became another player');assert.equal(b.press('a',4.26),'pass');
 });
 
+t('Start as a player: beside the ball, never as the one who has it, never a friend or the keeper',()=>{
+  const {startSlot}=load('lib/town/match/easyPlay.ts');let n=0,had=0;
+  for(const f of FORMATS)for(const team of ['gold','blue']){const sim=new MatchSim(5,f);sim.easy=true;
+    for(let i=0;i<40;i++){for(let k=0;k<45;k++)sim.step(DT);const b=sim.ball,D=id=>Math.hypot(sim.players[id].x-b.x,sim.players[id].y-b.y),friend=outf(sim,team).sort((p,q)=>D(p)-D(q))[0],id=startSlot(sim,team,[friend]);
+      assert(id&&sim.players[id].team===team&&!sim.players[id].isGK&&id!==b.owner&&id!==friend,f+' '+id);n++;had+=!!b.owner;
+      for(const o of outf(sim,team))assert(o===friend||o===b.owner||D(o)>=D(id),f+': '+o+' is nearer than '+id);}}
+  assert(n===400&&had>100);
+  const src=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8');assert(src.includes("if(s)pick.slot=startSlot(s,pickTeam,[...s.humans.keys(),...(friendsOf?.(f)?.keys()??[])])??pick.slot;"),'at Start, not when the card opens: the ball has moved since');
+});
+
 t('switching: I follow my side\'s ball; in defence only the Switch button; never a friend\'s player, a keeper, or at a restart',()=>{
   const f=E.createFollow(),free=id=>id!=='gk'&&id!=='friend',V=o=>({me:'a',owner:null,target:null,restart:false,keeper:false,shared:false,free,...o});
   f.joined(0);assert.equal(f.next(V({owner:'b'}),1),null,'the first 1.5 s I stay who I picked');assert.equal(f.next(V({owner:'b'}),2),'b','a team-mate has the ball: he is me now');

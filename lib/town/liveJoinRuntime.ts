@@ -17,7 +17,7 @@ import {createJoinBall,markRoom,markSpot} from '../graphics/joinLook';
 import {createKeeperMarkers} from '../graphics/keeperMarkers';
 import {LONG_BALL,AIM_MARKS,SHOT_AIM,SHOT_FX,POWER_SHOT,pickAimMark} from './match/humanInputs';
 import {EASY,matchEasy,headedTo,leaveLine,type EasyModeView} from './match/easyMatch';
-import {createEasyPlay,type EasyTick} from './match/easyPlay';
+import {createEasyPlay,startSlot,type EasyTick} from './match/easyPlay';
 import {BEACH_HUMAN_NOTES} from './match/matchSim';
 import {shotMouthX} from './shotPlacement';
 import {SLOW_MO,slowMoScale,punchWeight} from './slowMo';
@@ -313,7 +313,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
       if(ev==='pick'&&v)openPick(v);
       if(ev==='join'&&pickFormat){const f=pickFormat,pick={team:pickTeam,slot:pickId};pickFormat=null;
         // Start: the picker shrinks back into the bar's Play first (the Join with a code close), then the slot is taken and Town's arrival plays.
-        shrink(reduced,()=>{if(state.phase!=='joined')return;const slot=games.joinMatch(f,ME,x,z,dressFor,null,pick);if(!slot){dressBall(null);api.lastEvent='join-failed';state.phase='idle';return;}format=f;dressBall(f);play?.joined(performance.now()/1000);ourBall=false;games.humanView(format,ME,view);team=view.team;colour=bibColour(format,team==='gold');markers.setColour(colour);keeperMarks.setColour(colour);if(view.keeper)bannerT=KEEPER_FX.banner;if(f==='beach'&&!view.keeper){tip=BEACH_JOIN_TIP;tipT=3.6;}/* no bibs on sand: the format's own lesson */else showTip(view.keeper?'keeper':'join',false);if(play)firstLine(f);
+        shrink(reduced,()=>{if(state.phase!=='joined')return;const s=play&&job==='player'?simOf(f):null;if(s)pick.slot=startSlot(s,pickTeam,[...s.humans.keys(),...(friendsOf?.(f)?.keys()??[])])??pick.slot;const slot=games.joinMatch(f,ME,x,z,dressFor,null,pick);if(!slot){dressBall(null);api.lastEvent='join-failed';state.phase='idle';return;}format=f;dressBall(f);play?.joined(performance.now()/1000);ourBall=false;games.humanView(format,ME,view);team=view.team;colour=bibColour(format,team==='gold');markers.setColour(colour);keeperMarks.setColour(colour);if(view.keeper)bannerT=KEEPER_FX.banner;if(f==='beach'&&!view.keeper){tip=BEACH_JOIN_TIP;tipT=3.6;}/* no bibs on sand: the format's own lesson */else showTip(view.keeper?'keeper':'join',false);if(play)firstLine(f);
           api.onMatch?.({type:'join',format:f,role:view.keeper?'gk':simOf(f)?.players[slot]?.role??null,others:othersOn(f),...slotsOn(f)});});}
       if(ev==='leave'){if(byUser)goodbye();stickLen=0;/* a thumb of the last match must not hold the next one's stick */lastTrick=-1;fxAge=-1;kickSeen=tackleSeen=-1;saveSeen=beatSeen=-1;bannerT=0;bannerOwed=false;keeperMarks.hide();if(format){api.onMatch?.({type:'leave',reason:byUser?'leave':'forced',others:othersOn(format)});left=games.leaveMatch(format,ME,{x:0,z:0});}format=null;dressBall(null);markers.hide();pin(0,0,0,null);held.a=held.b=held.s=false;aDownAt=bDownAt=0;bMode='';aPendAt=0;chase=edgeSprint=false;if(edgeShown){edgeShown=false;set(el('.touch-controls .joystick'),'data-sprint',null);}if(cueShown){cueShown=false;set(el('[data-join-ballcue]'),'data-show',null);}hotShown='x';lookX=lookZ=0;play?.release();phraseHud.frame(0,false,null,'','',null,0,camera,false,false);}
       if(ev==='cancel'||ev==='dismiss'){pickFormat=null;dressBall(null);shrink(reduced);}
@@ -738,7 +738,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     pickId=defaultSlot(sim,pickTeam,pickId,f.x,f.y,friends);optionsKey=pickTeam;
     publishSlots(slotOptions(sim,pickTeam,friends,pickFormat),pickId??'');
     set(el('[data-join-sides]'),'data-index',pickTeam==='gold'?'0':'1');
-    // Easy matches: "Player" (the free one nearest to me; the ball decides the rest) or "Goalkeeper". The list of positions ("Right Ala") is the older game's.
+    // Easy matches: "Player" (the free one nearest to the ball when I press Start; the ball decides the rest) or "Goalkeeper". The list of positions ("Right Ala") is the older game's.
     hide(el('[data-join-jobs]'),!play);hide(el('[data-join-position]'),!!play);for(const q of ['[data-join-actions]','[data-join-replay]'])set(el(q),'data-easy',play?'':null);
     if(play){
       const gk=sim.ids.find(id=>sim.players[id].isGK&&sim.players[id].team===pickTeam),open=!!gk&&sim.humanKeepers&&!sim.humans.has(gk)&&!friends?.has(gk);if(!open)job='player';
