@@ -4,7 +4,7 @@ import {effectiveTier,subscribeHeatTier} from './heatTier';
 import {comicOn,comicDevFlag,COMIC_GROUND_MARK} from './comicLook';
 import {comicGroundTile,comicTileUv,comicGrassToneGlsl,comicFlatGlsl,COMIC_GRASS,COMIC_TRAIL,comicTileBias} from './comicGround';
 import {gfxFlag} from './gfxFlags';
-import {WALLS} from '../town/walls';
+import {WALLS} from '../town/walls';import {groundPaint} from '../town/groundPaint';
 import {sunHighlightGlsl,ggxA2} from './sunHighlight';
 import {STADIUM,STADIUM_OLD,STADIUM_PLAZA} from '../town/westParkLayout';
 import {surfOn,EDGE as LAWN_EDGE,WEAR,WEAR_BASE} from '../town/surfaceEdges';
@@ -58,7 +58,7 @@ export const GROUND_TIME={value:0};
 /** How the dry sand is toned at this hour: 1 by day and night, calmer at sunset (owner, Dec 24 2026: "tone down the sand at sunset too"). seaSurfText.ts eases it with the water; the lawn's sandy rim takes it as well. */
 export const SAND_TONE={value:new T.Vector3(1,1,1)};
 /** The lawn by day: a fresher green (owner, Dec 25 2026); 1 at sunset and at night. Eased with the sand. */
-export const GRASS_DAY=[1.22,1.27,.66] as const,/* fresh in the low sun, not grey green */GRASS_SUNSET=[1.10,1.24,.62] as const,GRASS_NIGHT=[.85,.95,1.1] as const,GRASS_TONE={value:new T.Vector3(1,1,1)};
+export const GRASS_DAY=[1.04,1.26,.68] as const,/* fresh in the low sun, not grey green; a meadow's warm green beside the pitches' cool one (Dec 28 2026) */GRASS_SUNSET=[.96,1.24,.60] as const,GRASS_NIGHT=[.85,.95,1.1] as const,GRASS_TONE={value:new T.Vector3(1,1,1)};
 export const GROUND_TIME_WRAP=Math.PI*2/.02;
 let groundTimeAcc=0;
 export function stepGroundTime(dt:number,still:boolean){if(still||!(dt>0))return;groundTimeAcc+=Math.min(dt,.1);if(groundTimeAcc<.1)return;GROUND_TIME.value=(GROUND_TIME.value+groundTimeAcc)%GROUND_TIME_WRAP;groundTimeAcc=0;}
@@ -176,7 +176,7 @@ if(vEdge.x>.004){float eu=vEdge.y,ew=vEdge.z;vec3 gc=gt.rgb-.5;
  diffuseColor.rgb=mix(diffuseColor.rgb*(1.-${f(E.damp)}*clamp(et*${f(1/E.from)},0.,1.)),bare,ek);}
 #endif
 `;}
-const SAND_HEX='#f1d6a1',PAVE_HEX='#eddfbb';
+const SAND_HEX='#f1d6a1',PAVE_HEX=groundPaint('#eddfbb');
 /** The sand beyond the lawn's rim, toned with the hour (setSandTone); one ready colour, so the lawn's pixel costs what it did. */
 const SAND_RIM={value:new T.Vector3()},RIM=new T.Color(SAND_HEX);SAND_RIM.value.set(RIM.r,RIM.g,RIM.b);
 const toned=()=>lagOn('islandsea'),rimSand=()=>toned()?'uSandRim':lin(SAND_HEX);
@@ -214,7 +214,7 @@ const SAND_KINDS:Partial<Record<GroundKind,boolean>>={sand:true,beach:true,land:
 export const ISLAND_SEA_RIPPLE=1.6;
 export function comicSandGlsl(){const S=COMIC_SAND,K=lagOn('islandsea')?ISLAND_SEA_RIPPLE:1;return `${toned()?'diffuseColor.rgb*=uSandTone;':''}{float dry=clamp(n*5.-.5,0.,1.),damp=clamp(-n*4.5-.36,0.,1.);
  diffuseColor.rgb*=1.+vec3(${S.dry.map(f).join(',')})*dry-vec3(${S.damp.map(f).join(',')})*damp-vec3(${S.lee.map(v=>f((1-v)*S.leeMix*4)).join(',')})*(dry*(1.-dry));
- ${toned()?'/* by day a fine grain, and calmer wind lines: they lay there as one sheet of big stripes (Dec 25 2026) */float sg=clamp(uSandTone.z*3.-3.,0.,1.);diffuseColor.rgb*=1.+.20*sg*(gt.r+gt.b-1.);float rr=(gt.g*2.-1.)*(1.-.18*sg);':'float rr=gt.g*2.-1.;'}diffuseColor.rgb*=1.-clamp(abs(rr)*4.-2.,0.,1.)*clamp(n*2.+.6,0.,1.)*(rr>0.?${f(S.ripple*K)}:${f(-S.rippleLight*K)});}`;}
+ ${toned()?'/* by day a fine grain, and calmer wind lines: they lay there as one sheet of big stripes (Dec 25 2026) */float sg=clamp(uSandTone.z*3.-5.,0.,1.);diffuseColor.rgb*=1.+.20*sg*(gt.r+gt.b-1.);float rr=(gt.g*2.-1.)*(1.-.18*sg);':'float rr=gt.g*2.-1.;'}diffuseColor.rgb*=1.-clamp(abs(rr)*4.-2.,0.,1.)*clamp(n*2.+.6,0.,1.)*(rr>0.?${f(S.ripple*K)}:${f(-S.rippleLight*K)});}`;}
 export function applyGroundTint<M extends T.MeshStandardMaterial>(material:M,kind:GroundKind):M{
  ensureSubscribed();
  const {amp,grain,wet}=GROUND_TINT[kind],[mr,mg,mb]=GROUND_DETAIL_MIX[kind];
@@ -254,7 +254,7 @@ ${beach?`gWet=1.-smoothstep(${f(B.from)},${f(B.to)},vShore+(gt.a-.5)*${f(B.noise
 ${trail?`
 #if defined( COMIC_LOOK ) && ${cuv?1:0}
 {float ed=vVerge.y>.01?vVerge.y-abs(vVerge.x):9.,er=(ed+(gt.a-.5)*${f(CT.noise)}-${f(CT.from)})*${f(CT.sharp)};
- diffuseColor.rgb=mix(diffuseColor.rgb*(1.+${f(CT.worn)}*clamp(ed-.3,0.,1.)),${lin(LAWN_COLOR)}*cg*(1.-${f(COMIC_GRASS.lip)}*clamp(er+1.5,0.,1.)),(1.-clamp(er,0.,1.))*vVerge.z);}
+ diffuseColor.rgb=mix(diffuseColor.rgb*(1.+${f(CT.worn)}*clamp(ed-.3,0.,1.)),${lin(LAWN_COLOR)}*cg*${toned()?'uGrassTone*':''}(1.-${f(COMIC_GRASS.lip)}*clamp(er+1.5,0.,1.)),(1.-clamp(er,0.,1.))*vVerge.z);}
 #else
 {float ed=vVerge.y>.01?vVerge.y-abs(vVerge.x):9.;if(ed<1.){float ek=smoothstep(.02,${f(E.blend)},ed+(gt.a-.5)*${f(E.noise)}+(gt.r-.5)*.2);
  diffuseColor.rgb*=1.-${f(E.lineDark)}*(1.-smoothstep(0.,${f(E.lineWidth)},abs(ed-${f(E.line)})))*ek;

@@ -12,10 +12,10 @@ import * as T from 'three';
  * chosen so the 6-yard (5.5 m) and 18-yard (16.5 m) box edges land on band edges, as a groundskeeper would mark it out.
  */
 
-/** Linear multipliers for the light and dark bands (about ±3% displayed luminance: reads on a phone, never loud). */
-export const STRIPE_LIGHT=1.06,STRIPE_DARK=.94;
+/** Linear multipliers for the light and dark bands. Dec 28 2026 (owner: the pitches must clearly stand out from the lawns, with mowing stripes): ±15 % from ±6 %, which nobody saw under the low sun. */
+export const STRIPE_LIGHT=1.15,STRIPE_DARK=.86;
 /** Cross-mowing (Eleven Park): a fainter second pass along the length makes the stadium chequerboard. */
-export const CROSS_LIGHT=1.02,CROSS_DARK=.98;
+export const CROSS_LIGHT=1.03,CROSS_DARK=.97;
 
 export type StripePlan={
  /** Whole bands between the two goal lines (always even, so halfway sits on a band edge). */
@@ -53,7 +53,7 @@ export const bandAt=(along:number,bandLength:number)=>((Math.floor(along/bandLen
 /** Comic look (`?look=comic`, Nov 28 2026): worn goalmouths, in the same vertex colours (nothing per pixel, no new draw): the top face
  *  gets a few more cuts in front of each goal and the cells there take a dry, trodden tint in two flat steps (painted patches, not a
  *  gradient), with a ragged outline from a per-cell hash. `depth` m out from the goal line, `tint` = full wear multiplier (linear). */
-export const GOAL_WEAR={depth:5.2,side:.8,tint:[1.34,1.1,.72],steps:[.38,1]} as const;
+export const GOAL_WEAR={depth:5.2,side:.8,tint:[2.3,1.12,.8],steps:[.38,1]} as const;
 const wearHash=(i:number,j:number)=>{const v=Math.sin(i*12.9898+j*78.233)*43758.5453;return v-Math.floor(v);};
 export function stripedSlabGeometry(width:number,height:number,length:number,plan:StripePlan,pitchWidth=width,pitchLength=length,wear?:{goalWidth:number}){
  const pos:number[]=[],nor:number[]=[],col:number[]=[],idx:number[]=[];
@@ -103,6 +103,16 @@ export function stripedPlaneGeometry(width:number,length:number,bands:number,alo
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
  g.setIndex([...idx[0],...idx[1]]);g.addGroup(0,idx[0].length,0);g.addGroup(idx[0].length,idx[1].length,1);g.computeBoundingSphere();
  return g;
+}
+
+/** White lines as flat strips `width` m wide (Dec 28 2026; they were one-pixel lines, broken up from the air and thin on a phone). `segs`: [ax, az, bx, bz] by four; corners are filled, the short pieces of a
+ *  circle overlap a little. One mesh in place of the line mesh, lit and shaded with the grass it lies on. */
+export function lineStripGeometry(segs:readonly number[],y:number,width:number){
+ const n=segs.length/4,pos=new Float32Array(n*12),nor=new Float32Array(n*12),idx:number[]=[];
+ for(let i=0;i<n;i++){const [ax,az,bx,bz]=[0,1,2,3].map(k=>segs[i*4+k]),l=Math.hypot(bx-ax,bz-az)||1,ux=(bx-ax)/l,uz=(bz-az)/l,h=width/2,e=l>2?h:h*.35,sx=-uz*h,sz=ux*h;
+  [[ax-ux*e+sx,az-uz*e+sz],[bx+ux*e+sx,bz+uz*e+sz],[bx+ux*e-sx,bz+uz*e-sz],[ax-ux*e-sx,az-uz*e-sz]].forEach(([x,z],k)=>{pos.set([x,y,z],(i*4+k)*3);nor[(i*4+k)*3+1]=1;});
+  const v=i*4;idx.push(v,v+1,v+2,v,v+2,v+3);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3));g.setIndex(idx);g.computeBoundingSphere();return g;
 }
 
 /** A hex colour shaded by a linear factor (for palette boxes that batch into vertex colours, e.g. the rooftop turf). */

@@ -19,7 +19,7 @@ import {trunkCollider,bushCollider,type Obstacle} from './simulation';
 import {INTERIOR_GRASS_COLOR} from './shoreline';
 import {surfOn} from './surfaceEdges';
 import {applyGroundTint} from '../graphics/groundTint';import {fruitTrunk} from './comicProps';import {comicOn,comicDevFlag} from '../graphics/comicLook';import {palmFrond} from './comicPlants';import {installComicTrees} from './comicTrees';import {summitHillMaterial,summitHillPaint,summitHillRibbons,summitDomeCrown,summitDomeLobe,summitShrubSoup,dressSummitHill} from './comicSummit';installComicTrees();
-import {stripePlan,stripedSlabGeometry} from '../graphics/pitchStripes';
+import {stripePlan,stripedSlabGeometry} from '../graphics/pitchStripes';import {PITCH_GREEN} from './pitchPaint';
 import {untaggedProp,type PropTagger} from '../graphics/propReactions';
 import {ORCHARD_OFF,planOrchard,orchardParts,orchardRig,roundTreeRig,palmRig,type TreeRig,type OrchardForm} from './summitOrchard';
 import type {FruitKind} from './summitForage';
@@ -353,11 +353,11 @@ function* buildSummitIsleNow__steps(t:SummitTools){
  // runs east–west, so the striped slab (built along z) is turned a quarter turn.
  {const top=new Piece(SUMMIT_PITCH.x,SUMMIT_PITCH.z),H=PITCH_HEIGHT;
   const PI=SUMMIT_PITCH,plan=stripePlan(PI.length),slab=stripedSlabGeometry(PI.width+PI.runoff*2,.14,PI.length+PI.runoff*2,plan,PI.width,PI.length);
-  const sp=slab.getAttribute('position'),sn=slab.getAttribute('normal'),sc=slab.getAttribute('color'),base=top.pos.length/3,turf=col('#7ba476');
+  const sp=slab.getAttribute('position'),sn=slab.getAttribute('normal'),sc=slab.getAttribute('color'),base=top.pos.length/3,turf=col(PITCH_GREEN);
   for(let i=0;i<sp.count;i++)top.vertex(PI.x+sp.getZ(i),H-DROP+.055+sp.getY(i),PI.z-sp.getX(i),turf.clone().multiplyScalar(sc.getX(i)),[sn.getZ(i),sn.getY(i),-sn.getX(i)]);
   const si=slab.index!;for(let i=0;i<si.count;i++)top.idx.push(base+si.getX(i));slab.dispose();
-  // White lines (10 cm), 6 mm over the turf: touchlines, goal lines, halfway, centre circle and spot, small-sided areas.
-  const ly=H-DROP+.055+.07+.006,w=.1;
+  // White lines (20 cm, as on the island's other pitches: 10 cm vanished from the lookout), 12 mm over the turf: touchlines, goal lines, halfway, centre circle and spot, small-sided areas.
+  const ly=H-DROP+.055+.07+.012,w=.2;
   const seg=(x0:number,z0:number,x1:number,z1:number)=>{const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2;const a=top.vertex(x0+nx,ly,z0+nz,LINE),b=top.vertex(x0-nx,ly,z0-nz,LINE),c=top.vertex(x1+nx,ly,z1+nz,LINE),d=top.vertex(x1-nx,ly,z1-nz,LINE);
    top.idx.push(a,c,b,b,c,d);};
   const arc=(cx:number,cz:number,r:number,a0:number,a1:number,n:number)=>{for(let i=0;i<n;i++){const p=a0+(a1-a0)*i/n,q=a0+(a1-a0)*(i+1)/n;seg(cx+Math.cos(p)*r,cz+Math.sin(p)*r,cx+Math.cos(q)*r,cz+Math.sin(q)*r);}};

@@ -11,9 +11,9 @@ import {GOAL_DEPTH,goalPostRadius} from './goalCollisions';
 import type {PropSpec} from '../graphics/propReactions';
 import {westLawnPatch,mergeLawnPatch} from './westTerrain';
 import {depthLawn,depthLowTier,depthStats} from './townDepth';
-import {surfOn,mainLawnEdges} from './surfaceEdges';
+import {surfOn,mainLawnEdges} from './surfaceEdges';import {COURT} from './groundPaint';
 import {comicOn} from '../graphics/comicLook';import {comicTrim2,comicTiles,TILE_CELL} from '../graphics/comicHeatTrim';
-import {stripePlan,stripedSlabGeometry,type StripePlan} from '../graphics/pitchStripes';
+import {stripePlan,stripedSlabGeometry,lineStripGeometry,type StripePlan} from '../graphics/pitchStripes';
 import {buildLessonSurround,lessonShadowMaterial} from './lessonSurround';
 /** Mowing pattern per ground: about 5 m bands goal to goal, sized so the penalty-area edge sits as close to a band edge as it can
  * (exactly on Eleven Park, whose 5.5 m and 16.5 m box edges both land on band edges). Eleven Park also gets a fainter cross-mown pass (the stadium chequerboard). Futsal (hard court) has none. */
@@ -50,6 +50,8 @@ export function goalGeometry(v:Pick<Venue,'goalWidth'|'goalHeight'|'length'>&{id
  const net=new T.BufferGeometry();net.setAttribute('position',new T.Float32BufferAttribute(goalPts,3));
  return {frame,net};
 }
+/** Width of the grass pitches' lines (m; the laws allow 12 cm): 24 cm reads from the air and on a phone. */
+export const LINE_WIDTH=.24;
 /** Triangles the west side's raised ground added to the main lawn (0 with elevation off): the heat notes read it. */
 export let westLawnTriangles=0;
 /** Grounding (lib/town/grounding.ts): sand drifted against the beach's walls and platforms joins the sand ribbon (its own material,
@@ -64,15 +66,15 @@ function withSandDrifts(g:T.BufferGeometry){const d=takeSandDrifts();if(!d.lengt
  g.dispose();return out;}
 export function buildFormatFields(scene:T.Scene,lawnCell:2|4=2){
  const roots=new Map<string,T.Group>(),goalSpecs:PropSpec[]=[];const surfaces=new Map<string,T.MeshStandardMaterial>();const owned:(T.Material|T.BufferGeometry)[]=[];
- const cream=new T.LineBasicMaterial({color:'#f5eed5'});owned.push(cream);
+ const cream=new T.MeshStandardMaterial({color:new T.Color(1.1,1.25,1.8)/* white under the golden sun, not peach */,roughness:.94});owned.push(cream);/* the pitch lines: the futsal court's own program */
  const frameMaterial=new T.MeshStandardMaterial({color:'#fff6df',roughness:.48});
  const netMaterial=new T.LineBasicMaterial({color:'#c6d4cc',transparent:true,opacity:.68});owned.push(frameMaterial,netMaterial);
  for(const v of VENUES){const root=new T.Group();root.name='venue-'+v.id;root.position.set(v.x,v.elevation??0,v.z);scene.add(root);roots.set(v.id,root);
  // Grass grounds carry mowing stripes in vertex colours (pitchStripes.ts): same one draw, and the vertex-colour program the
  // batched island paint already compiled. The rooftop futsal court is hard court: no stripes, unchanged material.
  const plan=pitchStripePlan(v);
- const material=new T.MeshStandardMaterial({color:v.surface,roughness:.94,vertexColors:Boolean(plan)});const geom=plan?stripedSlabGeometry(v.width+6,.14,v.length+6,plan,v.width,v.length,comicOn()?{goalWidth:v.goalWidth}:undefined):new T.BoxGeometry(v.width+6,.14,v.length+6);owned.push(material,geom);surfaces.set(v.id,material);const surface=new T.Mesh(geom,material);surface.name='pitch-surface';surface.position.y=FIELD_SURFACE_Y-.07;surface.receiveShadow=true;root.add(surface);
- const pts:number[]=[];const seg=(a:number,b:number,c:number,d:number)=>pts.push(a,.115,b,c,.115,d);const w=v.width/2,l=v.length/2;
+ const material=new T.MeshStandardMaterial({color:v.id==='futsal'?COURT:v.surface,roughness:.94,vertexColors:Boolean(plan)});const geom=plan?stripedSlabGeometry(v.width+6,.14,v.length+6,plan,v.width,v.length,comicOn()?{goalWidth:v.goalWidth}:undefined):new T.BoxGeometry(v.width+6,.14,v.length+6);owned.push(material,geom);surfaces.set(v.id,material);const surface=new T.Mesh(geom,material);surface.name='pitch-surface';surface.position.y=FIELD_SURFACE_Y-.07;surface.receiveShadow=true;root.add(surface);
+ const pts:number[]=[];const seg=(a:number,b:number,c:number,d:number)=>pts.push(a,b,c,d);const w=v.width/2,l=v.length/2;
  const rect=(x:number,z:number,width:number,length:number)=>{seg(x-width/2,z-length/2,x+width/2,z-length/2);seg(x+width/2,z-length/2,x+width/2,z+length/2);seg(x+width/2,z+length/2,x-width/2,z+length/2);seg(x-width/2,z+length/2,x-width/2,z-length/2);};
  const arc=(x:number,z:number,r:number,start=0,end=Math.PI*2)=>{for(let i=0;i<48;i++){const a=start+(end-start)*i/48,b=start+(end-start)*(i+1)/48;seg(x+Math.cos(a)*r,z+Math.sin(a)*r,x+Math.cos(b)*r,z+Math.sin(b)*r);}};
  rect(0,0,v.width,v.length);seg(-w,0,w,0);arc(0,0,v.id==='futsal'?3:v.id==='11v11'?9.15:Math.min(7,v.width*.15));
@@ -92,7 +94,7 @@ export function buildFormatFields(scene:T.Scene,lawnCell:2|4=2){
  {frameGeo.computeBoundingBox();netGeo.computeBoundingBox();const b=frameGeo.boundingBox!.clone().union(netGeo.boundingBox!),o=root.position,frameAttr=frameGeo.getAttribute('position') as T.BufferAttribute,netAttr=netGeo.getAttribute('position') as T.BufferAttribute;
   goalSpecs.push({kind:'goal',offset:{x:o.x,y:o.y,z:o.z},min:{x:b.min.x+o.x,y:b.min.y+o.y,z:b.min.z+o.z},max:{x:b.max.x+o.x,y:b.max.y+o.y,z:b.max.z+o.z},parts:[{attribute:frameAttr,start:0,count:frameAttr.count,gain:.12},{attribute:netAttr,start:0,count:netAttr.count}]});}}
 
- const lineGeo=new T.BufferGeometry();lineGeo.setAttribute('position',new T.Float32BufferAttribute(pts,3));owned.push(lineGeo);root.add(new T.LineSegments(lineGeo,cream));
+ const lineGeo=lineStripGeometry(pts,FIELD_SURFACE_Y+.016,v.id==='futsal'?.14:LINE_WIDTH),lines=new T.Mesh(lineGeo,cream);lines.name='pitch-lines';lines.receiveShadow=true;owned.push(lineGeo);root.add(lines);
  }
  const outline=new T.Shape();ISLAND_SHORE.forEach((p,i)=>i?outline.lineTo(p.x,-p.z):outline.moveTo(p.x,-p.z));outline.closePath();
  const landMat=applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1}/* the sand colour: the land base is the inner beach band (user Oct 17 2026) */),'land'),landGeo=new T.ExtrudeGeometry(outline,{depth:.64,bevelEnabled:false,steps:1});owned.push(landMat,landGeo);const land=new T.Mesh(landGeo,landMat);land.name='curved-island-foundation';land.rotation.x=-Math.PI/2;land.position.y=-.82;land.receiveShadow=true;scene.add(land);

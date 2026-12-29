@@ -11,7 +11,7 @@ const src=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8');
 const S=load('lib/graphics/pitchStripes.ts'),{VENUES,BEACH_VENUE}=load('lib/town/venues.ts');
 
 // 1. Subtle contrast: a few % either side of the pitch colour; the cross-mown pass is fainter still.
-assert(S.STRIPE_LIGHT>1&&S.STRIPE_LIGHT<=1.08&&S.STRIPE_DARK<1&&S.STRIPE_DARK>=.92,'stripes are subtle');
+assert(S.STRIPE_LIGHT>=1.12&&S.STRIPE_LIGHT<=1.18&&S.STRIPE_DARK<=.9&&S.STRIPE_DARK>=.84,'mowing stripes one can see, and not a chess board (owner, Dec 28 2026: "mowing stripes, clean thicker lines"; they were held at 6 % and vanished under the low sun)');
 assert(S.CROSS_LIGHT-1<S.STRIPE_LIGHT-1,'cross-mowing is fainter than the main bands');
 
 // 2. Island pitches: one slab mesh, one material, same scene mesh count as before (BoxGeometry slab), stripes on grass only.

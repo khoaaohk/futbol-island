@@ -33,7 +33,7 @@ ok('the kept pitch-level pieces lie inside the bowl opening (turf + run-off, the
  for(const d of N.DUGOUTS)inside(rect(d.x,d.z,d.w,d.d),'dugout');
  for(const a of N.TECH_AREAS)inside({minX:Math.min(a.x0,a.x1),maxX:Math.max(a.x0,a.x1),minZ:Math.min(a.z0,a.z1),maxZ:Math.max(a.z0,a.z1)},'technical area');});
 ok('no second pitch: the new bowl\'s parts have no turf / stripe / line colour and no ground-level piece on the playing area',()=>{
- const {parts}=PT.s2Parts({platform:false}),TURF=['#7ba476','#83b07e','#f4f1e6'],S=W.STADIUM,pitch=rect(S.x,S.z,S.pitchW+8,S.pitchL+8);
+ const {parts}=PT.s2Parts({platform:false}),TURF=['#7ba476','#83b07e','#5cb47a','#62c082','#56a872'/* the pitch green since Dec 28 2026 (pitchPaint.ts) and its stripes */,'#f4f1e6'],S=W.STADIUM,pitch=rect(S.x,S.z,S.pitchW+8,S.pitchL+8);
  for(const p of parts){if(p.kind!=='box')continue;const b=p.box,r=rect(b.x,b.z,b.w,b.d);
   assert.ok(!TURF.includes(p.c.toLowerCase())||b.y0>P.baseY+1,'a pitch-coloured ground piece '+p.c+' '+JSON.stringify(b));
   const over=r.maxX>pitch.minX+1e-6&&r.minX<pitch.maxX-1e-6&&r.maxZ>pitch.minZ+1e-6&&r.minZ<pitch.maxZ-1e-6;

@@ -32,7 +32,7 @@ const MAST_HEAD={y:30.5,w:6,h:3.4,front:.25} as const;
  * (heat audit pass 2), so only entering and leaving night switch shader variants. */
 /** How far past the stadium bowl's walls (m) the four pooled floodlights move to the stadium, and how far before they let go. */
 export const STADIUM_POOL_RANGE={enter:60,leave:75} as const;
-export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surfaces:Map<string,T.MeshStandardMaterial>,goal:T.MeshStandardMaterial,markings:T.LineBasicMaterial){
+export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surfaces:Map<string,T.MeshStandardMaterial>,goal:T.MeshStandardMaterial,markings:T.MeshStandardMaterial){
  const dayMarkings=markings.color.clone(),nightMarkings=new T.Color().setRGB(2,2,2);
  const steel=new T.MeshStandardMaterial({color:'#596269',roughness:.72});
  const lenses=new T.MeshStandardMaterial({color:'#f5eed5',emissive:'#fff0cf',emissiveIntensity:0,roughness:.45});
@@ -72,7 +72,7 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
    min:{x:b.min.x+o.x,y:b.min.y+o.y,z:b.min.z+o.z},max:{x:b.max.x+o.x,y:b.max.y+o.y,z:b.max.z+o.z},
    parts:[{attribute:bodyMesh.geometry.getAttribute('position') as T.BufferAttribute,start:bodyStarts[b0],count:bodyStarts[b1]-bodyStarts[b0]},{attribute:glassMesh.geometry.getAttribute('position') as T.BufferAttribute,start:glassStarts[g0],count:glassStarts[g1]-glassStarts[g0]}]});});
   const surface=surfaces.get(v.id);if(surface){surface.emissive.copy(surface.color);surface.emissiveIntensity=0;}
-  const dayColor=surface?.color.clone()??new T.Color(v.surface),nightColor=dayColor.clone(),nightEmission=v.id==='futsal'?dayColor.clone():new T.Color('#d0ccb7');
+  const dayColor=surface?.color.clone()??new T.Color(v.surface),nightColor=dayColor.clone(),nightEmission=v.id==='futsal'?dayColor.clone():new T.Color('#b9d8b0');
   entries.push({venue:v,root,surface,height,side,reach:{x:v.id==='knockout'?v.width/2:side-.7,z:v.length/2+(v.id==='knockout'?1.5:2.3)},dayColor,nightColor,nightEmission});
  }
  // West Stadium (Nov 13 2026): its masts are stadiumWorld.ts paint; here they get 4 × 12 lit lenses (the shared lens material, one

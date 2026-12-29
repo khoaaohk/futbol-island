@@ -6,7 +6,7 @@ import {SIGN_POST_SET} from './signPosts';
 import {createUmbrellaReaction} from '../graphics/umbrellaReaction';
 import type {PropReactionCue,PropReactionKind,PropSpec,PropTagger} from '../graphics/propReactions';
 import {ARENA_BLOCKS,ARENA_QUEUES,KNOCKOUT_ROOF,KNOCKOUT_STAIR_RAILS} from '../games/rooftopKnockout';
-import {shadeHex,STRIPE_LIGHT,STRIPE_DARK} from '../graphics/pitchStripes';
+import {shadeHex,STRIPE_LIGHT,STRIPE_DARK} from '../graphics/pitchStripes';import {groundPaint} from './groundPaint';import {PITCH_GREEN} from './pitchPaint';
 import {ISLAND_SUN_POSITION} from '../graphics/islandLighting';
 import {FERRY_RAMP,FERRY_DECK,FERRY_CABIN,FERRY_RAILS} from './ferryBoarding';
 import {buildFerryGeometry,FERRY_SHAPE} from './ferryModel';
@@ -273,7 +273,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const signFeet:{x:number;z:number}[]=[];if(paceDue())yield;
   const palette = new Map<string,T.MeshStandardMaterial>();
   const nightSigns:T.MeshStandardMaterial[]=[];
-  const mat = (color: string) => { if (!palette.has(color)) {const m=new T.MeshStandardMaterial({color,roughness:.85});palette.set(color,m);materials.push(m);}return palette.get(color)!;};
+  const mat = (color: string) => { if (!palette.has(color)) {const m=new T.MeshStandardMaterial({color:groundPaint(color),roughness:.85});palette.set(color,m);materials.push(m);}return palette.get(color)!;};
   const put = (g:T.BufferGeometry,color:string,x:number,y:number,z:number,parent:T.Group=town) => {const lift=parent===town?buildLift(x,z):0;if(parent===town&&g instanceof T.BoxGeometry&&y<.2&&['#7a9e67','#8b9e6b'].includes(color))surfaceAreas.push({kind:'garden',x,z,w:g.parameters.width,d:g.parameters.depth});const m=new T.Mesh(g,mat(color));if(propTag)m.userData[propTag.dress?'dressTag':'propTag']=propTag;m.position.set(x,y+lift,z);if(elevBuild.active&&parent===town)elevBuild.pieces.push({mesh:m,lift,anchored:elevBuild.anchor!==null,group:elevBuild.group});m.castShadow=!(g instanceof T.BoxGeometry&&g.parameters.height<=.2&&y<.2);m.receiveShadow=true;parent.add(m);return m;};if(paceDue())yield;
   // Elevation (?elev=1; lib/town/elevation.ts): from here to the batching pass every piece `put` / `sign` places stands on the raised
   // ground at its own spot (0 outside the regions), whole props at one height (anchored), and drapePieces lays the flat layers after.
@@ -552,7 +552,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   function beachKitchenSquare(){
     for(const s of squareSurfaces())surfaceAreas.push(s);
     const trail=createTrailMaterial();materials.push(trail);
-    const pathC=new T.Color('#eddfbb'),sandC=new T.Color(SAND_COLOR),c=new T.Color(),pos:number[]=[],col:number[]=[],idx:number[]=[];
+    const pathC=new T.Color(groundPaint('#eddfbb')),sandC=new T.Color(SAND_COLOR),c=new T.Color(),pos:number[]=[],col:number[]=[],idx:number[]=[];
     const rows=8,cx=(BK_SQUARE.minX+BK_SQUARE.maxX)/2,cz=BK_SQUARE.northZ+10;let n=0;
     for(let x:number=BK_SQUARE.minX;x<=BK_SQUARE.maxX+1e-6;x+=BK_SQUARE.step,n++){
       const e=squareEdge(x),zs=[BK_SQUARE.northZ,e.paved];for(let r=1;r<=rows;r++)zs.push(e.paved+BK_SQUARE.blend*r/rows);
@@ -1203,7 +1203,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const arenaRails:(Obstacle&{floor:number;top:number})[]=[],ar=KNOCKOUT_ROOF;
   // Rooftop turf in eight 5.5 m mown bands (pitchStripes.ts). Two palette shades of the old turf colour: both batch into the
   // same vertex-colour chunk draw as before, so the stripes add no draw call, material or shader.
-  {const light=shadeHex('#6e9b67',STRIPE_LIGHT),dark=shadeHex('#6e9b67',STRIPE_DARK);for(let i=0;i<8;i++){if(paceDue())yield;box(24,.035,5.5,i%2?light:dark,ar.x,ar.height+.02,ar.z-22+(i+.5)*5.5);}}if(paceDue())yield;
+  {const light=shadeHex(PITCH_GREEN,STRIPE_LIGHT),dark=shadeHex(PITCH_GREEN,STRIPE_DARK);for(let i=0;i<8;i++){if(paceDue())yield;box(24,.035,5.5,i%2?light:dark,ar.x,ar.height+.02,ar.z-22+(i+.5)*5.5);}}if(paceDue())yield;
   for(const side of [-1,1]){if(paceDue())yield;box(.09,.04,44,'#f8edc9',ar.x+side*12,ar.height+.05,ar.z);box(24,.04,.09,'#f8edc9',ar.x,ar.height+.05,ar.z+side*22);}
   box(24,.04,.09,'#f8edc9',ar.x,ar.height+.05,ar.z);
   for(const side of [-1,1]){if(paceDue())yield;

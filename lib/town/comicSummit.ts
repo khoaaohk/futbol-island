@@ -64,7 +64,9 @@ const GOAT_SPOTS:readonly (readonly [number,'bench'|'shrine'])[]=[[3,'bench'],[5
  *  island's own lawn green (INTERIOR_GRASS_COLOR '#608870', the same cool green under the main island's brush strokes), no more
  *  yellow-olive: the sunlit shoulder a lighter lawn, the dry top a lighter, slightly warmer lawn, the folds a deeper, cooler lawn. */
 export const SUMMIT_LAWN='#608870';
-const TONE={sun:lin('#76a07f'),dry:lin('#7fa384'),cool:lin('#4c7866'),deep:lin('#3e6758'),lawn:lin(SUMMIT_LAWN),scree:lin('#a8a397'),screeD:lin('#878b7e'),earth:lin('#b5a680'),worn:lin('#c4c39c')};
+/** The island's lawn wears a tone of the hour in its shader (groundTint.ts GRASS_TONE); the hill's paint is baked, its far stand-in too, so it holds the sunlit one itself (Dec 28 2026: beside the fresh lawns the hill was a dull olive). */
+const HILL_TONE=[1,1.25,.64],green=(hex:string):[number,number,number]=>{const c=lin(hex);return [c[0]*HILL_TONE[0],c[1]*HILL_TONE[1],c[2]*HILL_TONE[2]];};
+const TONE={sun:green('#76a07f'),dry:green('#7fa384'),cool:green('#4c7866'),deep:green('#3e6758'),lawn:green(SUMMIT_LAWN),scree:lin('#a8a397'),screeD:lin('#878b7e'),earth:lin('#b5a680'),worn:lin('#c4c39c')};
 const STONE=['#aaa395','#9b9488','#b6ae9f','#8d8679'],COPING='#c4bcab',TIMBER='#9d805b',RAIL='#eddfbb';
 const FLOWER=[['#f08fb4','#f6c3d2'],['#f4cc4c','#f4cc7c'],['#fdfaf0','#f6efe0']] as const;
 
@@ -105,7 +107,7 @@ const g3=(hex:string)=>{const v=lin(hex);return `vec3(${v.map(n=>n.toFixed(4)).j
 export function summitHillMaterial():T.MeshStandardMaterial{const m=applyGroundTint(new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.95}),'mixed');m.name='summit-isle-hill';
  const oc=m.onBeforeCompile,ck=m.customProgramCacheKey;m.customProgramCacheKey=()=>ck.call(m)+'-hill2';
  const F=SUMMIT_GRASS_FADE,E=SUMMIT_TRAIL_EDGE,tile=comicGroundTile('grass');
- m.onBeforeCompile=(sh,r)=>{oc.call(m,sh,r);sh.fragmentShader=sh.fragmentShader.replace('gl_FragColor.a=uComicMark;','gl_FragColor.a=uComicMark+.25*(1.-uComicMark);');
+ m.onBeforeCompile=(sh,r)=>{oc.call(m,sh,r);const hour=sh.fragmentShader.includes('uGrassTone');sh.fragmentShader=sh.fragmentShader.replace('gl_FragColor.a=uComicMark;','gl_FragColor.a=uComicMark+.25*(1.-uComicMark);');
   if(!tile)return;
   // the island's painted grass tile in place of the shared detail tile, read at the lawn's own UV (one read, as before)
   sh.uniforms.uGroundTile=tile;
@@ -116,13 +118,13 @@ export function summitHillMaterial():T.MeshStandardMaterial{const m=applyGroundT
 {gt=mix(vec4(.5),gt,smoothstep(${g1(F.steep[0])},${g1(F.steep[1])},abs(dot(normalize(vNormal),vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])))));
  ${comicGrassToneGlsl()}
  float nk=1.-smoothstep(${g1(F.full)},${g1(F.gone)},distance(vGT,cameraPosition)*(1.+${g1(F.wobble)}*n)+(gt.a-.5)*${g1(F.tuft)});
- vec3 lawn=${g3(SUMMIT_LAWN)}*cg;
+ vec3 lawn=${g3(SUMMIT_LAWN)}*cg${hour?'*uGrassTone':''};
  if(vTrail.y>.01){float hw=clamp(vTrail.y,.5,1.),ed=vTrail.y-abs(vTrail.x),er=(ed+((gt.a-.5)*${g1(E.noise)}-${g1(E.from)})*hw)*${g1(E.sharp)},dn=step(0.,vTrail.x);
   vec3 path=diffuseColor.rgb*(1.+${g1(E.worn)}*clamp(ed-.35,0.,1.)*nk)*(1.+${g1(E.stroke)}*gs*nk);
   float tsh=1.-${g1(E.lip)}*clamp(er+1.5,0.,1.)-${g1(E.shadow)}*dn*clamp(1.+er/(${g1(E.sharp*E.shadowW)}),0.,1.);
   diffuseColor.rgb=mix(path,lawn*tsh,(1.-clamp(er,0.,1.))*nk);}
  else{vec3 vc=vColor.rgb;float gw=smoothstep(.02,.12,(vc.g-vc.r)/(vc.r+vc.g+vc.b+1e-4)),k=clamp(dot(vc,vec3(.2126,.7152,.0722))/${g1(LAWN_LUM)},.7,1.35);
-  diffuseColor.rgb=mix(diffuseColor.rgb,lawn*mix(1.,k,${g1(F.shift)}),nk*gw);}}
+  diffuseColor.rgb=mix(diffuseColor.rgb${hour?`*mix(vec3(1.),uGrassTone*vec3(${HILL_TONE.map(v=>g1(1/v)).join()}),gw)`:''},lawn*mix(1.,k,${g1(F.shift)}),nk*gw);}}
 #endif
 if(uGroundGrain>0.){`);};return m;}
 
@@ -131,7 +133,7 @@ let screeSpots:{x:number;z:number;r:number;k:number}[]|null=null;
 const spots=()=>screeSpots??=[...SCREE.map(([a,h,r,k])=>({...at(a,h),r,k})),...HILL_OUTCROPS.filter(o=>o[1]>=30).map(([a,h,,s])=>({...at(a,h-2),r:4.5*s,k:0}))];
 /** The painted light: low from the south-west (the side the train, the station and the main island look from). */
 const LX=-.78,LZ=.62;
-const lum=(r:number,g:number,b:number)=>.2126*r+.7152*g+.0722*b,LAWN_LUM=lum(...TONE.lawn);
+const lum=(r:number,g:number,b:number)=>.2126*r+.7152*g+.0722*b,LAWN_LUM=lum(...TONE.lawn),PLAIN_LUM=lum(...lin(SUMMIT_LAWN));
 /**
  * The hill-scale layer on one terrain vertex colour `c` (already the shipped slope colour): x, z, height h, slope, fold shade
  * (ridgeShade: 0.5 neutral, low in the gullies), the ring's index (rings are contours).
@@ -140,7 +142,7 @@ export function summitHillPaint(c:T.Color,x:number,z:number,h:number,slope:numbe
  const e=1.2,gx=(summitGround(x+e,z)-summitGround(x-e,z))/(2*e),gz=(summitGround(x,z+e)-summitGround(x,z-e))/(2*e),gl=Math.hypot(gx,gz,1);
  const facing=-(gx*LX+gz*LZ)/gl,n1=vnoise(x,z,26,1),n2=vnoise(x,z,9,2);
  // the shipped slope colour (light meadow, scrub, yellow-green crests) takes the lawn's hue and keeps most of its lightness
- {const L=lum(c.r,c.g,c.b)/LAWN_LUM,[lr,lg,lb]=TONE.lawn,k=Math.max(.7,Math.min(1.3,L));c.lerp(new T.Color(lr*k,lg*k,lb*k),.85);}
+ {const L=lum(c.r,c.g,c.b)/PLAIN_LUM,[lr,lg,lb]=TONE.lawn,k=Math.max(.7,Math.min(1.3,L));c.lerp(new T.Color(lr*k,lg*k,lb*k),.85);}
  // three bands with soft painted edges: the fold shade leads, the painted light and a broad wander move the edges
  const t=.5+(shade-.5)*2.1+facing*.42+(n1-.5)*.62+(n2-.5)*.12,sun=sm(.63,.71,t),cool=1-sm(.3,.38,t),deep=1-sm(.08,.17,t);
  const k=new T.Color();
