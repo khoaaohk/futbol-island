@@ -27,7 +27,7 @@ const SPECS:Record<VehicleStyle,Spec>={
  wagon:{nose:2.07,tail:-2.07,w:1.76,sill:.19,waist:.735,belt:.88,front:.77,back:.9,round:.46,roundT:.3,lip:.14,lipT:.14,arch:.385,cab:{f0:.84,r0:-2.03,f1:.2,r1:-1.74,top:1.36,crown:1.44,lean:.16,bow:.11,r:.18}},
  van:{nose:2.08,tail:-2.09,w:1.86,sill:.23,waist:.785,belt:1.02,front:.9,back:1.04,round:.46,roundT:.3,lip:.18,lipT:.18,arch:.41,cab:{f0:1.62,r0:-2.06,f1:.92,r1:-1.94,top:1.78,crown:1.92,lean:.15,bow:.14,r:.24}},
  jeep:{nose:1.82,tail:-1.7,w:1.76,sill:.4,waist:.88,belt:1.06,front:1.02,back:1.06,round:.26,roundT:.18,lip:.08,lipT:.08,arch:.47,cab:{f0:.66,r0:-1.67,f1:.42,r1:-1.6,top:1.64,crown:1.74,lean:.08,bow:.05,r:.12}},
- pickup:{nose:2.34,tail:-2.36,w:1.94,sill:.4,waist:.9,belt:1.12,front:1.04,back:1.12,round:.42,roundT:.13,lip:.13,lipT:.03,arch:.475,cab:{f0:1.14,r0:-.25,f1:.56,r1:-.2,top:1.7,crown:1.79,lean:.13,bow:.09,r:.16}}};
+ pickup:{nose:2.24,tail:-2.26,w:1.94,sill:.4,waist:.9,belt:1.12,front:1.04,back:1.12,round:.32,roundT:.13,lip:.13,lipT:.03,arch:.475,cab:{f0:1.14,r0:-.21,f1:.56,r1:-.16,top:1.7,crown:1.79,lean:.13,bow:.09,r:.16}}};
 
 /** The body's surface as functions of where you are on it, so that lamps, lines and stripes can lie on it. */
 function surface(s:Spec,axle:number,hub:number){
@@ -63,7 +63,7 @@ function build(m:Mesher,style:VehicleStyle,paint:string,o:VehicleOptions,level:n
  const steps=fine?7:level?4:3,arcs:number[]=[],free=[S.cowl,truck?PICKUP_BED.front:S.boot,s.nose-s.round,s.tail+s.roundT];
  for(const e of fine?[0,.025,.09,.2]:[0])free.push(s.nose-e,s.tail+e*s.roundT/s.round);
  for(const a of [axle,-axle]){for(let k=0;k<=steps;k++)arcs.push(a+Math.cos(Math.PI*k/steps)*s.arch*.9995);arcs.push(a+s.arch*1.03,a-s.arch*1.03);if(fine)free.push(a+s.arch*1.25,a-s.arch*1.25);}
- const stations=(keep:number[])=>[...keep,...free.filter(z=>!keep.some(q=>Math.abs(q-z)<.03))].sort((p,q)=>q-p),few=stations([axle,-axle].flatMap(a=>fine?[a+s.arch*1.03,a,a-s.arch*1.03]:[a+s.arch*1.03,a-s.arch*1.03])),all=stations(arcs);
+ const stations=(keep:number[])=>[...keep,...free.filter((z,i)=>!keep.some(q=>Math.abs(q-z)<.03)&&!free.some((q,j)=>j<i&&Math.abs(q-z)<.006))].sort((p,q)=>q-p),few=stations([axle,-axle].flatMap(a=>fine?[a+s.arch*1.03,a,a-s.arch*1.03]:[a+s.arch*1.03,a-s.arch*1.03])),all=stations(arcs);
  /** the section: 0 the sill (or arch), 1 the waist, 2 the belt, 3 and 4 the fold over into the deck */
  const at=(z:number,k:number,side:number):V3=>{const w=S.width(z),f=S.flare(z),y=S.belt(z);return k===0?[side*w*mix(.95,1,f),S.foot(z),z]:k===1?[side*(w+.022*f),S.waist(z),z]:k===2?[side*w*.982,y,z]:k===3?[side*w*.95,y+.034,z]:[side*w*.885,y+.052,z];};
  /** the waist on the straight lines between the upper skin's stations, so the two skins share an edge */
@@ -220,7 +220,7 @@ function build(m:Mesher,style:VehicleStyle,paint:string,o:VehicleOptions,level:n
   if(o.coolerSeat){const z=point.z-.3,h=point.y+.31-floor;const lid=level?.07:0;m.box(0,floor,z,.64,.42,h-lid,rgb(RED),{w1:.66,d1:.44,faces:'fblr'});if(level)m.box(0,floor+h-lid,z,.7,.48,lid,white,{w1:.66,d1:.44});else m.face([[-.33,floor+h,z-.22],[.33,floor+h,z-.22],[.33,floor+h,z+.22],[-.33,floor+h,z+.22]],white,[0,floor,z]);if(fine)m.face([[-.3,floor+.12,z+.217],[.3,floor+.12,z+.217],[.3,floor+.18,z+.219],[-.3,floor+.18,z+.219]],white,[0,floor,z]);}
   both(side=>{const x=side*(x1+.035),z=back+.09,y=rail-.02,h=.86,c=rgb(second?'#d9483c':'#ffc83d'),flag:V3[]=[[x,y+h,z],[x,y+h-.24,z],[x,y+h-.12,z-.28]];if(level)m.box(x,y,z,.032,.032,h,white,{faces:'fblr'});else for(const k of [1,-1])m.face([[x-.02,y,z-.02],[x+.02,y,z+.02],[x+.02,y+h,z+.02],[x-.02,y+h,z-.02]],white,[x-k,y,z+k]);m.face(flag,c,[x-1,y,z]);m.face(flag,c,[x+1,y,z]);});
   panes([[.62,-.04]],.1,.9);
-  if(fine){seam(.82,-.2);handles(chrome,-.06);mirrors(.68,trim,1);both(side=>badge(flat(side,.32,.78,.012),[0,0,1],[0,1,0],.2,[0,.78,.32]));strip(axle-s.arch-.02,.56,()=>.72,()=>.84,cream,.007);strip(.08,-axle+s.arch+.02,()=>.72,()=>.84,cream,.007);sills();
+  if(fine){seam(.82,-.16);handles(chrome,-.03);mirrors(.68,trim,1);both(side=>badge(flat(side,.32,.78,.012),[0,0,1],[0,1,0],.2,[0,.78,.32]));strip(axle-s.arch-.02,.56,()=>.72,()=>.84,cream,.007);strip(.08,-axle+s.arch+.02,()=>.72,()=>.84,cream,.007);sills();
    bars(.6,.735,.765,1,second?chrome:body,.016);patch([-.16,.16],1.035,1.065,-1,trim,.012);badge([0,.84,s.tail-.012],[1,0,0],[0,1,0],.17,[0,.84,0]);lens(.62,.9,.63,.85,1,chrome,0,.012);}
   bars(.62,.62,.86,1,trim);
   lens(.64,.8,.65,.83,1,head,PART.head,.022);lens(.815,.89,.65,.83,1,amber,'turn',.022);lens(.72,.9,.76,1.04,-1,tail,PART.brake);if(level)lens(.72,.9,.66,.75,-1,amber,'turn');
