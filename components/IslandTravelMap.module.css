@@ -81,14 +81,19 @@
  /* Phones: the side arrows moved from mid-height (they covered the futsal and COACHES labels) to the bottom corners, beside Down. */
  .arrow[data-dir=left],.arrow[data-dir=right]{top:auto;bottom:16px;margin-top:0}
  .legend{display:grid;grid-template-columns:repeat(3,max-content);justify-content:center;gap:0 14px;font-size:12px}
- /* 7 entries (Gashapon joined the key, Nov 9 2026): 4 + 3; with a live party 8 (+ Friends): 4 + 4. */
- .legend[data-legend-count="7"],.legend[data-legend-count="8"]{grid-template-columns:repeat(4,max-content);column-gap:10px}
+ /* 7 entries (friends or other players there): 4 + 3, each row in the middle; in four columns the key ran off both edges below 390 points (Dec 29 2026) */
+ .legend[data-legend-count="7"],.legend[data-legend-count="8"]{display:flex;column-gap:10px}
  .dialog .panel>.body{padding:0 var(--phone-gutter) calc(10px + env(safe-area-inset-bottom,0px))}
  .frame{border-width:4px;border-radius:26px 34px 24px 28px}
 }
+/* small phones, with a seventh entry */
+@media(max-width:374px){
+ .legend[data-legend-count="7"],.legend[data-legend-count="8"]{column-gap:8px}
+ .legend[data-legend-count="7"] li,.legend[data-legend-count="7"] .legendTip{gap:4px}
+}
 /* very small phones: the key keeps its margins (it ran off both edges), as on the sea's side */
 @media(max-width:350px){
- .legend,.legend[data-legend-count="7"],.legend[data-legend-count="8"]{grid-template-columns:repeat(3,max-content);column-gap:9px;font-size:11px}
+ .legend,.legend[data-legend-count="7"],.legend[data-legend-count="8"]{display:grid;grid-template-columns:repeat(3,max-content);column-gap:9px;font-size:11px}
  .legend li,.legendTip{gap:4px}
 }
 @media(max-height:500px){
@@ -103,6 +108,10 @@
  .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:0 12px;font-size:12px}
  .legend li{min-height:44px}
  .legendTip{min-height:44px}.legendTip::before{inset:0 -5px}
+}
+@media(max-height:500px) and (max-width:700px){
+ .legend[data-legend-count="7"],.legend[data-legend-count="8"]{column-gap:8px;font-size:11px}
+ .legend[data-legend-count="7"] li,.legend[data-legend-count="7"] .legendTip{gap:4px}
 }
 @media(prefers-reduced-motion:reduce){.entering,.leaving,.tip{animation:none}.stage[data-eased],.arrow{transition:none}}
 
