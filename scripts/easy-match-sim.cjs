@@ -1,7 +1,7 @@
 // How a live match plays for a child, without a browser: the match engine (matchSim.ts) and the page's own hands (easyPlay.ts), or the buttons of
 // the game before it, with a scripted child who sees everything a moment late and steers unsteadily.
 //   node scripts/easy-match-sim.cjs 7v7,futsal,9v9,11v11,beach clumsy,decent now,easy 3 4     (3 matches x 4 minutes a cell, one JSON line each)
-// `easy` = the game as it is, `now` = ?match_easy=0. ballPct = share of the live time on the ball, passOk = passes that reach a team-mate (%),
+// `easy` = the game as it is (`easy+up` = on an upright phone, its view in the loop: opt.onView gets the lens), `now` = ?match_easy=0. ballPct = share of the live time on the ball, passOk = passes that reach a team-mate (%),
 // longShare = passes that became a long ball by accident (%), fedOk = passes to me that I got (%), gf / ga = goals a minute for / against,
 // longestGap = the longest time without the ball (s). Balance knobs: EASY_DEFENCE / EASY_GUARD (humanDefence.ts); run(…,{tune:sim=>…}).
 const WT=process.env.WT||require('path').join(__dirname,'..')+'/';
@@ -9,7 +9,7 @@ const fs=require('fs'),vm=require('vm'),path=require('path'),ts=require(WT+'node
 const cache=new Map();function load(file){file=path.resolve(WT,file);if(cache.has(file))return cache.get(file);const m={exports:{}};cache.set(file,m.exports);
  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,Math,Number,Set,Map,Infinity,NaN,console,Float64Array,Int32Array,performance,require:id=>{if(!id.startsWith('.'))return require(WT+'node_modules/'+id);let f=path.resolve(path.dirname(file),id);for(const e of ['.ts','.tsx','/index.ts'])if(fs.existsSync(f+e)){f+=e;break;}return load(f);}});
  return m.exports;}
-const {MatchSim}=load('lib/town/match/matchSim.ts'),{settlePace}=load('lib/town/match/matchMotion.ts'),C=load('lib/town/liveControls.ts'),H=load('lib/town/match/humanInputs.ts'),{LIVE_VENUES}=load('lib/town/venues.ts'),{pickSlot}=load('lib/town/liveJoin.ts');EP=load('lib/town/match/easyPlay.ts');
+const {MatchSim}=load('lib/town/match/matchSim.ts'),{settlePace}=load('lib/town/match/matchMotion.ts'),C=load('lib/town/liveControls.ts'),H=load('lib/town/match/humanInputs.ts'),{LIVE_VENUES}=load('lib/town/venues.ts'),{pickSlot}=load('lib/town/liveJoin.ts');EP=load('lib/town/match/easyPlay.ts'),UPV=load('lib/town/liveJoinUp.ts'),VN=load('lib/town/venues.ts');
 const DT=1/30,speed=f=>f==='futsal'||f==='beach'?.48:.32;
 const SK={clumsy:{react:.52,reactJ:.26,aim:.75,tap:[.13,.36],idleP:.05,passP:.3,shootP:.45,tackleP:.45,call:.012,go:.035,think:.9,gap:.9,raw:.86,hold:false,sw:.35},
           decent:{react:.26,reactJ:.09,aim:.26,tap:[.07,.14],idleP:0,passP:.5,shootP:.85,tackleP:.85,call:.03,go:.08,think:.45,gap:.5,raw:.97,hold:true,sw:.8}};
@@ -37,11 +37,15 @@ function run(fmt,skill,variant,seed,mins,opt={}){
  const play=easy?EP.createEasyPlay():null;play?.joined(.001);const T={now:0,me:'',view:null,inRange:false,near:false,stick:0,side:0,simX:135,keeperX:NaN,ring:null,sx:W,sy:L,shots:0,shared:!!opt.shared,replay:false,free:id=>free(id),may:()=>!opt.gate||opt.gate(t)};
  const free=id=>{const z=sim.players[id];return !!z&&z.team==='gold'&&!z.isGK&&!sim.isHuman(id);};
  const goTo=id=>{if(!sim.switchHuman(me,id))return false;me=id;S.switches++;play.moved(t);if(opt.gated)opt.gated(t);return true;};
+ // the upright view, stepped as the page does it (liveJoinRuntime.ts upStep)
+ const up=variant.includes('up')?UPV.createUpView():null,ui=UPV.createUpInput(),lens={ex:0,ey:0,ez:0,lx:0,ly:0,lz:0},W0=(x,y)=>opt.blue?[2*v.x-VN.liveWorldX(v,x,y),2*v.z-VN.liveWorldZ(v,x,y)]:[VN.liveWorldX(v,x,y),VN.liveWorldZ(v,x,y)];
+ if(up){Object.assign(ui,{cx:v.x,cz:v.z,hw:v.width/2,hl:v.length/2,ground:v.elevation??0,ax:-Math.sin(yaw),az:-Math.cos(yaw),goalW:v.goalWidth,goalH:v.goalHeight,format:fmt,range:C.shotRangeU(fmt)/380*v.length},opt.screen);const tall=UPV.upright(ui.w/ui.h);if(!tall)ui.near=opt.screen.near??43.6;if(opt.blue){ui.ax*=-1;ui.az*=-1;}UPV.aimView(ui,tall);T.seen=id=>up.sees(...W0(sim.players[id].x,sim.players[id].y));}
+ const look=still=>{const b=sim.ball,q=sim.players[me];[ui.mx,ui.mz]=W0(q.x,q.y);[ui.bx,ui.bz]=W0(b.x,b.y);ui.by=ui.ground+.2+b.height;const to=b.owner===me?sim.humanTarget(me,'short'):!b.owner&&b.target&&b.target!==me&&sim.players[b.target].team==='gold'?b.target:null;if(to)[ui.tx,ui.tz]=W0(sim.players[to].x,sim.players[to].y);else ui.tx=ui.tz=NaN;const nx=!b.owner&&b.target?sim.players[b.target]:null;if(nx)[ui.nx,ui.nz]=W0(nx.x,nx.y);else ui.nx=ui.nz=NaN;up.step(ui,still?0:DT,false,lens);if(opt.onView)opt.onView(lens,sim,me);};if(up)look(true);
  const N=Math.round(mins*60/DT);
  for(let i=0;i<N;i++){t+=DT;const p=sim.players[me],b=sim.ball,own=b.owner,gy=8;
   const pos=own===me?'mine':own?(sim.players[own].team==='gold'?'team':'opp'):'loose',rs=!!sim.restart||sim.goalHold>0;
   // ---- the HUD's own rules ----
-  const inR=Math.abs(p.y-gy)<C.shotRangeU(fmt);if(inR!==rangeL){rangeT+=DT;if(rangeT>=C.RANGE_SETTLE){rangeL=inR;rangeT=0;}}else rangeT=0;
+  const inR=C.inShotZone(v,p.x,p.y,gy,easy);if(inR!==rangeL){rangeT+=DT;if(rangeT>=C.RANGE_SETTLE){rangeL=inR;rangeT=0;}}else rangeT=0;
   const cd=own&&own!==me?Math.hypot(sim.players[own].x-p.x,sim.players[own].y-p.y):NaN;nearL=C.tackleNear(nearL,cd);
   const view={possession:pos,keeper:p.isGK,hands:false,restart:rs,onBall:own===me,incoming:!own&&b.target===me&&sim.players[me].team===sim.possession};
   const m=easy?play.show(view,rangeL,t):C.joinModes(view,rangeL,nearL,modeOut);if(m.a!==curA){prevA=curA;curA=m.a;chA=t;}
@@ -79,7 +83,7 @@ function run(fmt,skill,variant,seed,mins,opt={}){
    const gk=sim.ids.find(id=>sim.players[id].team==='blue'&&sim.players[id].isGK),h=sim.humans.get(me);
    T.now=t;T.me=me;T.view=view;T.inRange=rangeL;T.near=nearL;T.stick=Math.hypot(mx,my);T.side=mx;T.simX=p.x;T.keeperX=gk?sim.players[gk].x:NaN;T.ring=sim.humanTarget(me);T.shots=h?h.shotSerial:0;
    const o=play.tick(T,sim);S.pressLost=(S.pressLost??0)+(press&&!o.did?1:0);
-   fr.pass=o.pass;fr.passPower=0;fr.shoot=o.shoot;fr.shootPower=o.shootPower;fr.aimX=o.aimX;fr.aimH=o.aimH;fr.tackle=o.tackle;fr.press=o.press;fr.through=o.through;fr.trick=o.trick;fr.call=o.call;if(o.sprint)fr.sprint=true;
+   fr.pass=o.pass;fr.passPower=0;fr.shoot=o.shoot;fr.shootPower=o.shootPower;fr.aimX=o.aimX;fr.aimH=o.aimH;fr.tackle=o.tackle;fr.press=o.press;fr.through=o.through;fr.trick=o.trick;fr.call=o.call;fr.narrow=!!up&&ui.tall;if(o.sprint)fr.sprint=true;
    if(o.tackle&&nearL&&t-tackleT>.6){S.tack++;tackleT=t;}
    if(o.run){const l=Math.hypot(b.x-p.x,b.y-p.y)||1;fr.mx=(b.x-p.x)/l;fr.my=(b.y-p.y)/l;}
    sim.humanInput(me,fr);sent=true;if(o.did==='switch'&&o.to)S.swPress=(S.swPress??0)+1;if(o.to)goTo(o.to);
@@ -99,7 +103,7 @@ function run(fmt,skill,variant,seed,mins,opt={}){
     else if(bMode==='forward')fr.through=true;bDown=-1;bMode='';}
   if(!sent)sim.humanInput(me,fr);
   const g0=sim.score.gold,g1=sim.score.blue,tk=pos==='opp'&&t-tackleT<1.3;
-  sim.step(DT*SP);
+  sim.step(DT*SP);if(up)look(false);
   if(opt.onTick)opt.onTick(sim,me,v,t,rangeL);
   // ---- counting ----
   if(!sim.ball.owner&&sim.ball.lofted){if(fedP)fedP.lift=true;if(pend)pend.lift=true;}if(autoP){if(sim.score.gold>autoP.g){S.autoG++;autoP=null;}else if(t-autoP.t>2.5)autoP=null;}

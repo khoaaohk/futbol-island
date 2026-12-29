@@ -22,8 +22,9 @@ export const EASY={
   /** A press this soon (ms) after its button changed its word, or after I became another player, was meant for the word before: it does not count. */
   wordMs:250,
   /** Following the ball (real s): never twice within `gap`, nor in the first `join` s; my own pass may leave the foot up to `pass` s
-   *  after the press, and with friends (the relay's limit) the change may come up to `late` s after that, one by Switch up to `wait` s. */
-  follow:{gap:.35,join:1.5,pass:.9,late:2.5,wait:.9},
+   *  after the press, and with friends (the relay's limit) the change may come up to `late` s after that, one by Switch up to `wait` s.
+   *  A player outside the picture becomes me when he is in it (the ball takes the picture there), or after `see` s. */
+  follow:{gap:.35,join:1.5,pass:.9,late:2.5,wait:.9,see:.9},
   /** Switch pressed again within this (real s) goes on to the NEXT nearest player instead of back and forth. */
   nextWithin:2.5,
   /** Tackle pressed far from the ball: he runs at it for `run` real s (or as long as it is held); a stick pushed past `steer` still steers. */
@@ -38,8 +39,9 @@ export const EASY={
   led:{mag:.5,pull:-.2,back:.3,idle:.25,turn:.77},
   /** headedTo: at least this pace (sim units / s), within `t` sim s, no farther past me than `miss`. */
   headed:{pace:20,t:1.2,miss:14},
-  /** Pass: a team-mate farther than `m` metres is off a phone's screen: `w` score points less per unit beyond it. */
-  near:{m:18,w:.5},
+  /** Pass: a team-mate farther than `m` metres is off a phone's screen: `w` score points less per unit beyond it. An upright phone sees
+   *  far ahead and little to the sides: beyond `side` metres across, a unit counts `sideW` times. */
+  near:{m:18,w:.5,side:11,sideW:4},
   /** The relay lets 4 roster changes through at once, then one every 2 s, and drops the rest without a word (roomCore MATCH_JOIN_RATE).
    *  We hold ourselves to it: `gapMs` between two changes of player, `keep` always left for Leave, back to the old player after `waitMs`. */
   net:{burst:4,perS:.5,keep:1,gapMs:2000,waitMs:2500},

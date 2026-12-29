@@ -21,11 +21,12 @@ import {shotMouthX} from './shotPlacement';
 import {SLOW_MO,slowMoScale,punchWeight} from './slowMo';
 import {matchFxLevel} from './matchFxSetting';
 import {wrongOrientationQuery,portraitCardShown} from '../orientationMode';
-import {joinModes,tackleNear,stickSprint,stickSprintEnabled,runEffort,RANGE_SETTLE,bufferedA,graceA,hotButton,OPEN_CALL_W,hapticTick,HAPTIC,PRESS_BUFFER,type JoinMode,type JoinModes} from './liveControls';
+import {joinModes,tackleNear,stickSprint,stickSprintEnabled,runEffort,RANGE_SETTLE,bufferedA,graceA,hotButton,OPEN_CALL_W,hapticTick,HAPTIC,PRESS_BUFFER,shotRangeU,type JoinMode,type JoinModes} from './liveControls';
 import {createPhraseHud} from './livePhraseHud';
 import {liveJoinOn} from './liveJoinOn';
 import {joinAim,publishSlots} from './liveJoinStores';
-import {createJoinCamera,createJoinCamFrame,joinCamFrame,replayCamFrame,createReplayCamShot,nextJoinCamAngle,isJoinCamAngle,turnStick,JOIN_CAM_LABEL,ballLookTarget,BALL_LOOK,type JoinCamPitch} from './liveJoinCamera';
+import {aimView,createUpInput,createUpTurn,createUpView,upClose,upright} from './liveJoinUp';
+import {createJoinCamera,createJoinCamFrame,joinCamFrame,replayCamFrame,createReplayCamShot,nextJoinCamAngle,isJoinCamAngle,turnStick,JOIN_CAM_LABEL,JOIN_CAM_BASE_YAW,ballLookTarget,BALL_LOOK,type JoinCamPitch} from './liveJoinCamera';
 
 export const ME='me';
 type Games=ReturnType<typeof createFieldRuntime>;
@@ -124,11 +125,16 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   const camPitch:JoinCamPitch={x:0,z:0,width:1,length:1,yaw:0,ground:0};let camSaved=false,camDelta=0,stickLen=0,stepDt=1/60;
   // Broadcast ball lookahead (liveJoinCamera BALL_LOOK, 9v9 / 11v11): the eased offset now and its target (reused object).
   let lookX=0,lookZ=0;const lookT={x:0,z:0};
+  // The view of an easy match (Dec 29 2026, liveJoinUp.ts). `upKey`: 1 / 2 = an upright phone, the goal we attack at the top (gold / blue);
+  // 3 / 4 = a wide screen, Town's diagonal / the same from the other side for who attacks toward the lens; 0 = Town's own view. `drawn` = the lens as it was last drawn (a turn starts there), `repCut` = this replay is a cut (it looks the other way).
+  const up=createUpView(),upIn=createUpInput(),upTurn=createUpTurn(),upOut=createJoinCamFrame(),drawn=createJoinCamFrame();let upKey=0,repCut=false;
   // Easy: this tick for `play` (reused), the stick after the camera turned it, who had the ball last (a friend's phone guesses a pass to me from
   // it), matchLink's say in a change of player (the relay's limit; null = no friends), and whether the Switch button is dimmed.
   const stk={x:0,z:0,len:0},hotIn:JoinModes={a:'',b:'',c:''};let ourBall=false,mayChange:(()=>boolean)|null=null,waitShown=false;
+  /** Is this player in the picture? (The upright view is narrow: who becomes me by himself is one the child can see.) */
+  const seenNow=(id:string)=>{const p=(upKey===1||upKey===2)&&camCtl.angle==='broadcast'&&format?simOf(format)?.players[id]:null,fv=p?venues.find(u=>u.id===format):null;return !p||!fv||up.sees(liveWorldX(fv,p.x,p.y),liveWorldZ(fv,p.x,p.y));};
   const free=(id:string)=>!!format&&games.canBe(format,ME,id),may=()=>!mayChange||!format||!games.shared(format)||mayChange();
-  const tickIn:EasyTick={now:0,me:'',view:view as EasyModeView,inRange:false,near:false,stick:0,side:0,simX:135,keeperX:NaN,ring:null,sx:1,sy:1,shots:0,shared:false,replay:false,free,may};
+  const tickIn:EasyTick={now:0,me:'',view:view as EasyModeView,inRange:false,near:false,stick:0,side:0,simX:135,keeperX:NaN,ring:null,sx:1,sy:1,shots:0,shared:false,replay:false,free,may,seen:seenNow};
   // The off-screen ball cue (Nov 7 2026): its last written screen point / angle and whether it shows (written on change only).
   const ballV=new T.Vector3();let cueX=-1,cueY=-1,cueDeg=999,cueShown=false;
   // Goal replays (lib/town/goalReplay.ts; the field runtime draws it): a broadcast replay angle behind the scorer on the TV side
@@ -432,21 +438,24 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
       if(shakeT>0&&!reduced){const a=shakeAmp*shakeT/SLOW_MO.shakeT,t=performance.now()*.001;p.x+=Math.sin(t*73)*a;p.y+=Math.sin(t*59+1)*a*.6;p.z+=Math.cos(t*67)*a;}// tiny, decaying
     },
     cameraAngleApply(camera:T.PerspectiveCamera,dt:number,reduced:boolean){
-      let goal=null;
+      const way=upView(camera,dt,reduced);let goal=null;
       if(state.phase==='joined'&&format&&(camCtl.angle!=='broadcast'||camCtl.w>0)){
         const fv=venues.find(u=>u.id===format);
         if(fv&&games.humanView(format,ME,view)){
           const ay=liveWorldYaw(fv,0,team==='gold'?-1:1),ax=Math.sin(ay),az=Math.cos(ay),g=fv.elevation??0;
           camPitch.x=fv.x;camPitch.z=fv.z;camPitch.width=fv.width;camPitch.length=fv.length;camPitch.yaw=fv.yaw??0;camPitch.ground=g;
           const p=camera.position,base=Math.hypot(p.x-view.x,p.y-g,p.z-view.z);
-          if(joinCamFrame(camCtl.shown,view.x,view.z,ax,az,camPitch,camera.aspect,base,camGoal))goal=camGoal;
+          if(way!==null&&upKey<3&&camCtl.shown==='close'){upClose(view.x,view.z,ax,az,g,camGoal);goal=camGoal;}
+          else if(joinCamFrame(camCtl.shown,view.x,view.z,ax,az,camPitch,camera.aspect,base,camGoal)){goal=camGoal;if(upKey===4&&camCtl.shown==='close'){goal.ex=2*goal.lx-goal.ex;goal.ez=2*goal.lz-goal.ez;}}
         }
       }
+      if(way!==null&&!goal&&camCtl.w<=0){camDelta=way;return;}// the easy match's own view (upView)
       if(!goal&&camCtl.w<=0){camDelta=0;lookAhead(camera,dt,reduced);return;}// Broadcast at rest (or not joined): only the big pitches' ball lookahead
       camCtl.step(dt,reduced,goal);
-      if(camCtl.w<=0){camDelta=0;return;}
-      const p=camera.position;camBase.x=p.x;camBase.y=p.y;camBase.z=p.z;camSaved=true;
-      camDelta=camCtl.blend(p.x,p.y,p.z,camOut);p.set(camOut.ex,camOut.ey,camOut.ez);camera.lookAt(camOut.lx,camOut.ly,camOut.lz);
+      if(camCtl.w<=0){camDelta=way??0;return;}
+      const p=camera.position;keepBase(p);
+      camDelta=way===null?camCtl.blend(p.x,p.y,p.z,camOut):camCtl.blend(p.x,p.y,p.z,camOut,upOut.lx,upOut.ly,upOut.lz);p.set(camOut.ex,camOut.ey,camOut.ez);camera.lookAt(camOut.lx,camOut.ly,camOut.lz);
+      noteLens(p,camOut);
     },
     /** Let go of every held button without firing it (QA round 2, Nov 6 2026: a tab switch / phone call / page hide while Sprint, Pass
      *  or Shoot was held never delivered the release, so sprint or the Stay jockey stayed on after resume). Town's keys are cleared by its own blur. */
@@ -473,7 +482,8 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   /** The goal replay's camera (after the angle / trick / shot ones): the side view of the replayed ball. No allocation. */
   function replayCam(camera:T.PerspectiveCamera,dt:number,reduced:boolean){
     const rep=state.phase==='joined'&&format?games.replay(format):null,on=!!rep?.active,cut=reduced||!!rep?.calm;
-    replayW=on?(cut?1:Math.min(1,replayW+dt/.35)):(cut?0:Math.max(0,replayW-dt/.35));
+    if(on&&rep&&replayW<=0)repCut=upKey!==0&&rep.scorer!==team;// upright: their goal is seen from the other end; no swing of half a turn, a cut there and back
+    const hard=cut||repCut;replayW=on?(hard?1:Math.min(1,replayW+dt/.35)):(hard?0:Math.max(0,replayW-dt/.35));
     if(replayW<=0||!rep||!format)return;
     const fv=venues.find(u=>u.id===format),ball=fieldBall(format);if(!fv||!ball)return;
     if(on){const fresh=rep.serial!==replaySeen;replaySeen=rep.serial;
@@ -506,6 +516,51 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   /** My goal for the keeper markers (one reused object). */
   const kGoal={x:0,z:0,yaw:0,width:0};
   function keeperGoal(v:typeof view){kGoal.x=v.ownGoalX;kGoal.z=v.ownGoalZ;kGoal.yaw=v.outYaw;kGoal.width=v.goalWidth;return kGoal;}
+  function keepBase(p:T.Vector3){if(!camSaved){camBase.x=p.x;camBase.y=p.y;camBase.z=p.z;camSaved=true;}}
+  /** The upright view (liveJoinUp.ts) onto Town's lens, the turn into and out of it included. Returns how far the thumb's "up" is turned from
+   *  Town's (the direction we attack; the final one from the first moment of a turn), or null when Town's own view is drawn. */
+  function upView(camera:T.PerspectiveCamera,dt:number,reduced:boolean):number|null{
+    const fv=play&&state.phase==='joined'&&format?venues.find(u=>u.id===format):null,on=!!fv&&games.humanView(format!,ME,view),ay=fv?liveWorldYaw(fv,0,team==='gold'?-1:1):0;
+    const tall=upright(camera.aspect),back=Math.sin(ay)*16+Math.cos(ay)*33>18,key=!on?0:tall?(team==='gold'?1:2):back?4:3;
+    if(!key&&!upKey&&!upTurn.on)return null;
+    const p=camera.position;keepBase(p);camFwd.set(0,0,-1).applyQuaternion(camera.quaternion);
+    // Town's lens, and me: while I play my player, after that the point Town looks at
+    const T0=Math.hypot(16,23,33);upOut.ex=p.x;upOut.ey=p.y;upOut.ez=p.z;upOut.lx=p.x+camFwd.x*T0;upOut.ly=p.y+camFwd.y*T0;upOut.lz=p.z+camFwd.z*T0;
+    if(!upKey&&!upTurn.on)Object.assign(drawn,upOut);
+    let x=upOut.lx,y=upOut.ly,z=upOut.lz,delta=0;
+    if(key&&fv){
+      const g=fv.elevation??0,i=upIn,b=fieldBall(format!),sim=simOf(format!),to=sim&&!sim.ball.owner&&sim.ball.target?sim.players[sim.ball.target]:null;
+      if(key!==upKey||replayShown)up.reset();// (a replay moves the players about: the view waits for them where they really are)
+      if(key!==upKey){i.cx=fv.x;i.cz=fv.z;i.hw=fv.width/2;i.hl=fv.length/2;i.ground=g;i.ax=Math.sin(ay);i.az=Math.cos(ay);i.goalW=fv.goalWidth;i.goalH=fv.goalHeight;i.format=fv.id;i.range=shotRangeU(fv.id)/380*fv.length;aimView(i,tall);insetDirty=true;}
+      if(!tall)i.near=Math.max(14,Math.min(46,(p.y-g)/Math.sin(i.pitch)));// Town's own distance (a sideways phone stands nearer)
+      insets();i.mx=view.x;i.mz=view.z;if(b){i.bx=b.position.x;i.by=b.position.y;i.bz=b.position.z;}else i.bx=i.bz=NaN;
+      i.nx=to?liveWorldX(fv,to.x,to.y):NaN;i.nz=to?liveWorldZ(fv,to.x,to.y):NaN;
+      if(view.onBall){i.tx=view.passX;i.tz=view.passZ;}else if(to&&to.team===team&&to.id!==games.slotOf(format!,ME)){i.tx=i.nx;i.tz=i.nz;}else i.tx=i.tz=NaN;
+      up.step(i,dt,reduced,upOut);x=view.x;y=g+1;z=view.z;delta=tall?ay-JOIN_CAM_BASE_YAW:back?Math.PI:0;delta=Math.atan2(Math.sin(delta),Math.cos(delta));
+    }
+    if(key!==upKey){upKey=key;if(!key)camCtl.w=camCtl.u=0;/* (the turn starts from what was drawn, whatever angle it was) */camCtl.grip(stickLen);if(reduced)upTurn.on=false;else upTurn.start(drawn,upOut,x,y,z);}
+    const turning=upTurn.step(dt,upOut,x,y,z,upOut);
+    if(key||turning){p.set(upOut.ex,upOut.ey,upOut.ez);camera.lookAt(upOut.lx,upOut.ly,upOut.lz);if(key>2)clearStand(p,key===3?1:-1);noteLens(p,upOut);}
+    return key?delta:turning?0:null;
+  }
+  /** The lens as it is drawn now: `o`, moved to `p`. */
+  function noteLens(p:T.Vector3,o:typeof drawn){const x=p.x-o.ex,y=p.y-o.ey,z=p.z-o.ez;drawn.ex=p.x;drawn.ey=p.y;drawn.ez=p.z;drawn.lx=o.lx+x;drawn.ly=o.ly+y;drawn.lz=o.lz+z;}
+  /** The stadium on a wide screen: Town's lens is 30 m behind me, so near a goal line it stood behind the end stand. It stops 21 m behind the
+   *  line (over the seats, the sight free) and I walk down the picture. `s` = the side the lens is on (1 south, -1 north). */
+  function clearStand(p:T.Vector3,s:1|-1){
+    const fv=format==='stadium'?venues.find(u=>u.id===format):null;if(!fv)return;
+    const over=(p.z-fv.z)*s-(fv.length/2+17);if(over<=0)return;p.z=fv.z+s*(fv.length/2+17+4*(1-Math.exp(-over/4)));
+  }
+  /** What the score, the stick and the buttons cover (px from the edges), measured now and then: the picture's free part is between them. */
+  let insetT=0,insetDirty=true;
+  function insets(){
+    if(!insetDirty&&(insetT-=stepDt)>0&&upIn.w===innerWidth&&upIn.h===innerHeight)return;insetDirty=false;insetT=1.5;
+    const W=upIn.w=innerWidth,H=upIn.h=innerHeight,box=(q:string)=>{const r=el(q)?.getBoundingClientRect();return r&&r.height>0?r:null;},chip=box('[data-join-chip]'),joy=box('.touch-controls .joystick'),a=box('[data-join-a]'),b=box('[data-join-b]');
+    upIn.top=Math.min(H*.2,(chip?chip.bottom:58)+(W<H?14:8));
+    if(upright(W/H)){upIn.bottom=Math.min(H*.34,Math.max(joy?H-joy.top:0,a?H-a.top:0,b?H-b.top:0,60)+8);upIn.left=upIn.right=Math.max(10,W*.035);return;}
+    // wide: the stick and the buttons stand beside the picture (either hand's side)
+    const mid=W/2;let l=14,r=14;for(let k=0;k<3;k++){const q=k===0?joy:k===1?a:b;if(!q)continue;if(q.left+q.right<W)l=Math.max(l,q.right+8);else r=Math.max(r,W-q.left+8);}upIn.left=Math.min(l,mid*.6);upIn.right=Math.min(r,mid*.6);upIn.bottom=14;
+  }
   /** The drawn ball of a live field (an index walk: no closure per frame). */
   /** Broadcast at rest: on 9v9 / 11v11 / in the stadium slide Town's follow camera toward the ball (liveJoinCamera BALL_LOOK), eased; translation
    *  only, restored by cameraRestore. `view` is this frame's (update ran first). No work on the small pitches once eased to 0. */
@@ -558,7 +613,8 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     t.sx=fv.width/250;t.sy=fv.length/380;t.shots=view.shotSerial;t.shared=games.shared(f);t.replay=replayShown;
     const o=p.tick(t,sim);let mx=stk.x,mz=stk.z;
     if(o.run){const b=fieldBall(f),car=Number.isFinite(view.carrierX),dx=(car?view.carrierX:b?b.position.x:view.x)-view.x,dz=(car?view.carrierZ:b?b.position.z:view.z)-view.z,d=Math.hypot(dx,dz);if(d>1e-3){mx=dx/d;mz=dz/d;}}
-    games.humanInput(f,ME,mx,mz,{pass:o.pass,passPower:0,long:0,through:o.through,trick:o.trick,press:o.press,shoot:o.shoot,shootPower:o.shootPower,aimX:o.aimX,aimH:o.aimH,tackle:o.tackle,call:o.call,save:o.save,jockey:false,sprint:sprint||held.s||edgeSprint||o.sprint});
+    games.humanInput(f,ME,mx,mz,{pass:o.pass,passPower:0,long:0,through:o.through,trick:o.trick,press:o.press,shoot:o.shoot,shootPower:o.shootPower,aimX:o.aimX,aimH:o.aimH,tackle:o.tackle,call:o.call,save:o.save,jockey:false,sprint:sprint||held.s||edgeSprint||o.sprint,
+      narrow:(upKey===1||upKey===2)&&camCtl.angle==='broadcast'&&!games.isPuppet(f)/* in a friend's match his phone picks who gets my pass: both must pick the same */});
     if(o.did==='pass')showTip('tapPass');else if(o.did==='shoot')showTip(view.incoming&&sim.ball.lofted?'volley':'mark');else if(o.did==='switch'||o.did==='tackle'||o.did==='trick'||o.did==='call'||o.did==='save')showTip(o.did);
     else if(view.incoming&&!view.keeper)showTip('meet');
     if(o.to&&games.switchSlot(f,ME,o.to))becameOther(now);// this tick's controls went to the player I was

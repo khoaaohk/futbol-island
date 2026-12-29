@@ -135,10 +135,12 @@ export function createJoinCamera(){
       if(reduced)s.u=want;else s.u=want?Math.min(1,s.u+dt/JOIN_CAM_BLEND_S):Math.max(0,s.u-dt/JOIN_CAM_BLEND_S);
       s.w=smooth(s.u);
     },
-    /** Blend onto Town's eye (bx, by, bz; its look point is eye − JOIN_CAM_VIEW). Writes the final eye and look into out;
+    /** The view is about to turn: a thumb that is pushing keeps its direction until it lets go (as with `set`). */
+    grip(stickLen:number){if(stickLen>.2){s.hold=true;s.holdT=0;}},
+    /** Blend onto the eye underneath (bx, by, bz; its look point: Town's eye − JOIN_CAM_VIEW, or the upright view's own). Writes the final eye and look into out;
      *  returns the final camera's ground yaw delta from broadcast (0 when the weight is 0). */
-    blend(bx:number,by:number,bz:number,out:JoinCamFrame){
-      const w=s.w,lx=bx-JOIN_CAM_VIEW.x,ly=by-JOIN_CAM_VIEW.y,lz=bz-JOIN_CAM_VIEW.z;
+    blend(bx:number,by:number,bz:number,out:JoinCamFrame,lx=bx-JOIN_CAM_VIEW.x,ly=by-JOIN_CAM_VIEW.y,lz=bz-JOIN_CAM_VIEW.z){
+      const w=s.w;
       out.ex=bx+(s.eye.x-bx)*w;out.ey=by+(s.eye.y-by)*w;out.ez=bz+(s.eye.z-bz)*w;
       out.lx=lx+(s.look.x-lx)*w;out.ly=ly+(s.look.y-ly)*w;out.lz=lz+(s.look.z-lz)*w;
       if(w<=0)return 0;

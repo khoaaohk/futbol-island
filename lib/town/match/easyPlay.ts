@@ -17,6 +17,7 @@ export type EasyTick={
   /** Counts my shots: the mark lets go once the ball is struck. */shots:number;
   /** Friends play here too / a goal replay is on. */shared:boolean;replay:boolean;
   /** A computer team-mate I may become; may a change go out now (matchLink holds to the relay's limit)? */free(id:string):boolean;may():boolean;
+  /** Is he in the picture (an upright phone; absent = always)? */seen?(id:string):boolean;
 };
 export type EasyOut={
   pass:boolean;through:boolean;shoot:boolean;tackle:boolean;press:boolean;call:boolean;save:boolean;trick:boolean;sprint:boolean;
@@ -30,7 +31,7 @@ export function createEasyPlay(){
   const S=EASY.shot,C=EASY.chase,btn=createEasyButtons(),fol=createFollow(),mark=createShotMark(),modes:JoinModes={a:'',b:'',c:''};
   const out:EasyOut={pass:false,through:false,shoot:false,tackle:false,press:false,call:false,save:false,trick:false,sprint:false,shootPower:S.power,aimX:NaN,aimH:NaN,run:false,did:'',to:null};
   const fv:FollowView={me:'',owner:null,target:null,restart:false,keeper:false,shared:false,free:()=>false};
-  let todoA:JoinMode='',todoB:JoinMode='',todoT=false,holdA=false,chase=-9,fired=-9,wantAt=-9,armAt=-9,armSide:-1|1=1,armShots=-1,theirs=false;
+  let todoA:JoinMode='',todoB:JoinMode='',todoT=false,holdA=false,chase=-9,fired=-9,wantAt=-9,armAt=-9,armSide:-1|1=1,armShots=-1,theirs=false,lookFor='',lookAt=-9;
   const nobody=()=>{todoA=todoB='';todoT=false;chase=wantAt=armAt=-9;mark.reset();};
   function next(i:EasyTick,m:EasyMatch){const to=fol.press(m.ids,m.players,i.me,m.ball,i.sx,i.sy,i.free,i.now);if(to)out.to=to;}
   function act(what:JoinMode,i:EasyTick,m:EasyMatch){
@@ -73,7 +74,8 @@ export function createEasyPlay(){
       else chase=-9;
       if(o.shoot){o.shootPower=S.power;o.aimX=armSide*S.x;o.aimH=S.h;}else o.aimX=o.aimH=NaN;
       if(!o.to&&!i.replay){fv.me=i.me;fv.owner=m.ball.owner;fv.target=m.ball.target;fv.restart=v.restart;fv.keeper=v.keeper;fv.shared=i.shared;fv.free=i.free;
-        const to=fol.next(fv,now);if(to&&i.may())o.to=to;}
+        const to=fol.next(fv,now);if(to!==lookFor){lookFor=to??'';lookAt=now;}
+        if(to&&i.may()&&(!i.seen||i.seen(to)||now-lookAt>EASY.follow.see))o.to=to;}
       return o;
     },
     /** Is the bright mark up: I have the ball (or it is on its way to me) and the goal is close enough. */

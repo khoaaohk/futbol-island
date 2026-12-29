@@ -91,6 +91,8 @@ export type PassContext={
   coneCos?:number;
   /** Easy matches (easyMatch.ts EASY.near): farther than this (units) a team-mate is off a phone's screen and costs EASY.near.w a unit. */
   near?:number;
+  /** The same sideways (units), on an upright phone: the picture is long and narrow. */
+  side?:number;
 };
 const lead={x:0,y:0};
 /** Score one candidate (higher is better), or -Infinity when he cannot be the target. Pure. */
@@ -117,7 +119,7 @@ export function scorePassTarget(c:PassContext,id:string):number{
   if(lane<PASS_ASSIST.laneBlock)s-=PASS_ASSIST.wBlocked*(1-lane/PASS_ASSIST.laneBlock*.5);
   if(forward&&c.runners?.has(id))s+=PASS_ASSIST.wRunner;
   if(c.callers?.has(id))s+=PASS_ASSIST.wCall;
-  if(c.near!==undefined&&d>c.near)s-=(d-c.near)*EASY.near.w;
+  if(c.near!==undefined){const far=Math.max(d-c.near,c.side===undefined?0:(Math.abs(dx)-c.side)*EASY.near.sideW);if(far>0)s-=far*EASY.near.w;}
   return s;
 }
 /** Best target for the context: aimed → the best in the cone; no stick → the most open teammate ahead. `out.score` is

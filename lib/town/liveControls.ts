@@ -38,6 +38,13 @@ export function tackleNear(prev:boolean,d:number){return Number.isFinite(d)&&(pr
  *  (9v9 ~23 m, 7v7 ~17 m, futsal / beach ~12 m). The stadium's pitch is an 11v11 one: the same 85 u (Dec 29 2026; it had 120 u = ~32 m). */
 export const SHOT_RANGE_U={'11v11':85,other:120} as const;
 export function shotRangeU(format:string):number{return format==='11v11'||format==='stadium'?SHOT_RANGE_U['11v11']:SHOT_RANGE_U.other;}
+/** Easy matches (Dec 29 2026): Shoot comes up in front of the goal, at most this far (m) outside a post. From the touchline of a big pitch
+ *  there is hardly any goal to hit and an upright phone cannot show it together with the player: out there the good idea is a pass inside. */
+export const SHOT_SIDE_M=13;
+/** Is a player at (x, y) close enough to shoot at the goal on line `gy` (sim units; `width`, `goalWidth` in metres)? */
+export function inShotZone(v:{id:string;width:number;goalWidth:number},x:number,y:number,gy:number,easy:boolean):boolean{
+  return Math.abs(y-gy)<shotRangeU(v.id)&&(!easy||Math.abs(x-135)/250*v.width<v.goalWidth/2+SHOT_SIDE_M);
+}
 
 /** Shoot vs Forward: the shooting zone must hold (or be gone) for `settle` real s before the button changes. */
 export const RANGE_SETTLE=.2;
