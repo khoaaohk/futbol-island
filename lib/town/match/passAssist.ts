@@ -5,6 +5,8 @@
 // Teaching captions name the idea: "Look for the open player", "Pass into space".
 // Units are sim field units (270 x 400, goal lines at y 8 / 392), velocities in units per sim second.
 
+import {EASY} from './easyMatch';
+
 /** Every tunable number of the assist in one place. */
 export const PASS_ASSIST={
   /** Cone half-angle (cosine) round the aim: teammates outside it are never picked when the stick points somewhere. */
@@ -87,6 +89,8 @@ export type PassContext={
   callers?:ReadonlySet<string>;
   /** Override of PASS_ASSIST.coneCos (the sim's wide fallback cone for a sloppy stick, PASS_HELP.looseCone). */
   coneCos?:number;
+  /** Easy matches (easyMatch.ts EASY.near): farther than this (units) a team-mate is off a phone's screen and costs EASY.near.w a unit. */
+  near?:number;
 };
 const lead={x:0,y:0};
 /** Score one candidate (higher is better), or -Infinity when he cannot be the target. Pure. */
@@ -113,6 +117,7 @@ export function scorePassTarget(c:PassContext,id:string):number{
   if(lane<PASS_ASSIST.laneBlock)s-=PASS_ASSIST.wBlocked*(1-lane/PASS_ASSIST.laneBlock*.5);
   if(forward&&c.runners?.has(id))s+=PASS_ASSIST.wRunner;
   if(c.callers?.has(id))s+=PASS_ASSIST.wCall;
+  if(c.near!==undefined&&d>c.near)s-=(d-c.near)*EASY.near.w;
   return s;
 }
 /** Best target for the context: aimed → the best in the cone; no stick → the most open teammate ahead. `out.score` is

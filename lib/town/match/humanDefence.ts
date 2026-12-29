@@ -15,9 +15,8 @@
 //    pressured pass), instead of waiting to be tackled: the AI side keeps the ball against a human who hunts it;
 //  - tackle: × HUMAN_GUARD.tackleMul, an AI defender right on a human carrier (adults may be dispossessed a little more).
 //  - attack: × an AI carrier's shooting instinct in range of a goal a human defends (the AI side still gets shots off);
-//  - keeper: × the AI keeper's reach against a human's AIMED shot (a picked corner is never wide). NB the live HUD's 1-tap
-//    shot is aimed too (liveJoinRuntime sends tapShotCorner's AIM_MARK), so it IS scaled; only a shot sent with no aim mark
-//    (NaN aimX / aimH: the sim's own auto-aim) keeps the plain keeper.
+//  - keeper: × the AI keeper's reach against a human's AIMED shot (Shoot held, a corner picked: it is never wide) in the game before
+//    the easy one; a 1-tap shot sends no mark and meets the plain keeper. Easy matches never read it: every keeper there is the plain one.
 // The tackle-assist constants (TACKLE_ASSIST), human speeds and pose limits are not touched here.
 // Measured (scripted idle / kid / average / skilled humans, 20 seeds x 3 real min per format): docs/join-live-game-design.md.
 import type { SimFormat } from "../venues";
@@ -30,6 +29,25 @@ export const HUMAN_DEFENCE: Record<SimFormat, HumanDefence> = {
   "9v9": { intercept: 1.4, lane: 1.15, read: 1.2, tackle: 1, attack: 1.2, keeper: 1.3, ramp: 120, start: 0.5, margin: 3, sag: 0.5, tight: 1.25 },
   "11v11": { intercept: 1.8, lane: 1.4, read: 1.2, tackle: 1.1, attack: 1.1, keeper: 1.15, ramp: 120, start: 0.5, margin: 3, sag: 0.5, tight: 1.25 }, // Tier 2: eased toward the 9v9 shape (was 2.4 / 1.8 / 1.7 / 1.2 / 1.5, ramp 30 from .8, no band)
   beach: { intercept: 1.6, lane: 1.2, read: 1.6, tackle: 1, attack: 1.4, keeper: 1.3, ramp: 120, start: 0.6, margin: 3, sag: 0.5, tight: 1.25 },
+};
+
+/** Easy live matches (easyMatch.ts, owner Dec 29 2026). A child now follows the ball, so his side has it far more: the side against him
+ *  plays better until his side scores about once a minute. Through its DEFENDERS (they win the ball off him, step into the lane), never
+ *  through the keeper or a shot that misses. Measured with the scripted children of dec29/games2/tools/sim2.cjs. */
+export const EASY_DEFENCE: Record<SimFormat, HumanDefence> = {
+  "7v7": { ...HUMAN_DEFENCE["7v7"], keeper: 1 },
+  futsal: { ...HUMAN_DEFENCE.futsal, keeper: 1 },
+  "9v9": { ...HUMAN_DEFENCE["9v9"], keeper: 1 },
+  "11v11": { ...HUMAN_DEFENCE["11v11"], keeper: 1 },
+  beach: { ...HUMAN_DEFENCE.beach, keeper: 1 },
+};
+/** What only easy matches have. `tackle` = an AI defender right on a human carrier wins the ball this often per REAL second (before it he
+ *  practically never did: once in 129 possessions on the 7v7), still never in the .8 s after he got it (HUMAN_GUARD.receive) and only after the
+ *  readable set (TACKLE_FX.aiWind); `box` = × within EASY_BOX units of the goal he attacks; `chase` = × the pace of the opponents after him. */
+export const EASY_BOX = 130;
+export const EASY_GUARD: Record<SimFormat, { tackle: number; box: number; chase: number }> = {
+  "7v7": { tackle: 0.6, box: 1, chase: 1 }, futsal: { tackle: 0.6, box: 1, chase: 1 }, "9v9": { tackle: 0.6, box: 1, chase: 1 },
+  "11v11": { tackle: 0.6, box: 1, chase: 1 }, beach: { tackle: 0.6, box: 1, chase: 1 },
 };
 
 /** 0..~1.35: how much of each knob's (value - 1) applies. `since` = real s since the first human joined, `lead` = the human
