@@ -71,9 +71,9 @@ function farLamp(put:LampPut,x:number,z:number,base:number,style:LampStyle,at:[n
  /* past the switch distance a post is a pixel or two wide: its paint goes a third of the way to the haze */const soft=(c:string)=>comicOn()&&c!==LAMP_LENS?'#'+new T.Color(groundPaint(c)).lerp(new T.Color('#cdd2da'),.34).getHexString():c;
  const L=LOOK[style],H=L.height,g0=H+.06,far=(g:T.BufferGeometry,c:string,y:number)=>{const m=put(g,soft(c),x,base+y,z);m.userData.lampFar=at;m.castShadow=true;return m;};
  const noCaps=(g:T.CylinderGeometry,keep:'top'|'bottom'|'none')=>{const idx=g.index!,gr=g.groups,out:number[]=[];for(let k=0;k<gr.length;k++){const mi=gr[k].materialIndex;if(mi===1&&keep!=='top')continue;if(mi===2&&keep!=='bottom')continue;for(let i=gr[k].start;i<gr[k].start+gr[k].count;i++)out.push(idx.getX(i));}g.setIndex(out);g.clearGroups();return g;};
- // plinth: the foot's radius at the ground to the step's at its top (6 sides, top cap, no bottom: 18)
- far(noCaps(new T.CylinderGeometry(.13,.2,.57,6,1),'top'),style==='beach'?'#d9d3c4':L.trim,.135);
- far(new T.CylinderGeometry(.052,.068,H-.42,6,1,true),L.post,.42+(H-.42)/2);// post (12)
+ // plinth: the foot's radius at the ground to the step's at its top (6 sides, top cap, no bottom: 18); 2 cm under the near lamp's top, whose paint it no longer shares
+ far(noCaps(new T.CylinderGeometry(.13,.2,.55,6,1),'top'),style==='beach'?'#d9d3c4':L.trim,.125);
+ far(new T.CylinderGeometry(.052,.068,H-.4,6,1,true),L.post,.4+(H-.4)/2);// post (12)
  far(new T.CylinderGeometry(.13,.07,.12,6,1,true),L.trim,H);// seat (12)
  // the three frame bars as thin 3-sided prisms leaning out with the glass (18): without them the far glass read paler than the near
  for(let k=0;k<3;k++){const a=k/3*Math.PI*2,g=new T.CylinderGeometry(.017,.017,.38,3,1,true);g.rotateZ(-.125);g.rotateY(-a);const m=put(g,L.trim,x+Math.cos(a)*.142,base+g0+.18,z+Math.sin(a)*.142);m.userData.lampFar=at;m.castShadow=true;}
