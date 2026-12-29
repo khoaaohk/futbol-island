@@ -2544,7 +2544,7 @@ const coinHunt=createCoinHunt(scene,()=>sound.ui('click'),(text:string)=>{coinHi
       }
       truckReactions.update(active&&!fieldMenu.current?dt:0,reduced,!fieldMenu.current&&!lessonRef.current);
       if(streetTraffic.rider.index>=0&&rideRef.current!=='jetpack'){const bed=streetTraffic.bedPoint(streetTraffic.rider.index);location.x=bed.x;location.z=bed.z;rooftop.reset(bed.x,bed.z,bed.y);}
-      for(const index of [7,8])coinHunt.moveTruck(index,streetTraffic.bedPoint(index),streetTraffic.rider.index===index);
+      for(const index of [7,8])coinHunt.moveTruck(index,streetTraffic.bedPoint(index),streetTraffic.rider.index===index,streetTraffic.ballSeat(index));
       if(settingsRef.current!==wasSettingsOpen){resetInputs();wasSettingsOpen=settingsRef.current;}
       // Keep the approved resolution steady; reduce repeated work instead of lowering graphics.
       if(lessonCommand.current&&rideRef.current!=='jetpack'){

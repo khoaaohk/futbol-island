@@ -20,11 +20,12 @@ export function createCoinEffects(ballGeometry:T.BufferGeometry){
  function breakBox(s:CoinSpot,reduced:boolean){if(reduced)return;activeFor=Math.max(activeFor,1.1);const wall=!!s.wall,w=wall?3.75:1.5,h=wall?1.25:.9,depth=wall?.4:1.2;
   for(let i=0;i<12;i++){const p=pieces[cursor++%pieces.length],face=Math.floor(i/3),a=face*Math.PI/2,u=(i%3-1)/3;p.age=0;p.life=1.1;const f=s.wall?.facing,sideways=f==='east'||f==='west',flip=f==='west'||f==='north'?-1:1,localX=(Math.sin(a)*w*.42+Math.cos(a)*u*w)*flip,localZ=(Math.cos(a)*depth*.42-Math.sin(a)*u*depth)*flip;p.x=(s.wall?.x??s.x)+(sideways?localZ:localX);p.z=(s.wall?.z??s.z)+(sideways?-localX:localZ);p.y=s.y+(s.wall?.y??.45)+(i%3-1)*h*.18;p.vx=Math.sin(a)*(2.2+i%3*.5);p.vz=Math.cos(a)*(2.2+i%3*.5);p.vy=2.7+i%3*.45;p.rx=0;p.ry=a;p.sx=w*.3;p.sy=h*.4;p.sz=.12;p.color=i%4===0?1:0;}
  }
- function collect(s:CoinSpot){
+ /** `from`: where the ball was, if not 1.25 m over the spot (a pickup's ball). */
+ function collect(s:CoinSpot,from?:{x:number;y:number;z:number}){const X=from?.x??s.x,Y=from?.y??s.y+1.25,Z=from?.z??s.z;
   activeFor=1.6;
   sparksActive=true;
-  for(let i=0;i<24;i++){const spark=sparks[sparkCursor++%sparks.length],angle=i*2.399,radius=.18+(i%3)*.09,speed=1.4+(i%4)*.35;spark.x=s.x+Math.cos(angle)*radius;spark.y=s.y+1.25+(i%3)*.1;spark.z=s.z+Math.sin(angle)*radius;spark.vx=Math.cos(angle)*speed;spark.vy=2.6+(i%5)*.5;spark.vz=Math.sin(angle)*speed;spark.age=-i*.004;spark.life=1.05+(i%3)*.12;spark.size=.075+(i%3)*.022;spark.color=i%3;}
-  const p=rewards[rewardIndex++%rewards.length];p.age=0;p.x=s.x;p.y=s.y+1.25;p.z=s.z;p.ball.position.set(p.x,p.y,p.z);p.glow.position.set(p.x,s.y+.18,p.z);}
+  for(let i=0;i<24;i++){const spark=sparks[sparkCursor++%sparks.length],angle=i*2.399,radius=.18+(i%3)*.09,speed=1.4+(i%4)*.35;spark.x=X+Math.cos(angle)*radius;spark.y=Y+(i%3)*.1;spark.z=Z+Math.sin(angle)*radius;spark.vx=Math.cos(angle)*speed;spark.vy=2.6+(i%5)*.5;spark.vz=Math.sin(angle)*speed;spark.age=-i*.004;spark.life=1.05+(i%3)*.12;spark.size=.075+(i%3)*.022;spark.color=i%3;}
+  const p=rewards[rewardIndex++%rewards.length];p.age=0;p.x=X;p.y=Y;p.z=Z;p.ball.position.set(p.x,p.y,p.z);p.glow.position.set(p.x,s.y+.18,p.z);}
  function update(dt:number,reduced:boolean){if(activeFor<=0)return;activeFor=Math.max(0,activeFor-dt);let count=0;
   for(const p of pieces){p.age+=dt;if(p.age>=p.life||reduced)continue;p.vy-=dt*8;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.rx+=dt*4;p.ry+=dt*3;const shrink=1-T.MathUtils.smoothstep(p.age,.7,p.life);dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.rx,p.ry,0);dummy.scale.set(p.sx*shrink,p.sy*shrink,p.sz*shrink);dummy.updateMatrix();fragments.setMatrixAt(count,dummy.matrix);fragments.setColorAt(count++,colors[p.color]);}
   fragments.count=count;fragments.visible=count>0;if(count){fragments.instanceMatrix.needsUpdate=true;if(fragments.instanceColor)fragments.instanceColor.needsUpdate=true;}
