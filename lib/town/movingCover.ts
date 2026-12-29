@@ -1,11 +1,12 @@
 // In rowSlide.ts's chunk (not in the first load): the tags reach it through npcTagFocus.ts tagCover.
 import {segmentHitsSolid,type TagSolid} from './tagOcclusion';
+import {PICKUP_CAB} from './vehicleSizes';
 // ---- Moving things that hide a person hide their tag too (owner, Dec 23 2026: "the text for the npc is showing through the train").
 // tagOcclusion.ts knows what stands still; a train and a pickup are asked here, where they are now. The line goes from the person's
 // HEAD to the camera (not from the tag over it): a person seen over the roof keeps the tag, one behind the car loses it (the windows
 // do not count). A box holding the head or the lens is skipped: riders keep theirs, and so does the view from inside the car.
 /** the drawn car (trainCarModel.ts HALF_W, ROOF_TOP; trainSchedule.ts CAR_LENGTH / 2 + half the gangway), the pickup's cab; the head (m over the feet); ms a set of boxes is good for */
-export const COVER={hw:1.4,hd:6.2,y0:.3,y1:3.75,cab:{hw:.95,hd:.8,y1:1.95,at:.35},head:1.5,fresh:40,reach:60} as const;
+export const COVER={hw:1.4,hd:6.2,y0:.3,y1:3.75,cab:PICKUP_CAB,head:1.5,fresh:40,reach:60} as const;
 type V={x:number;y:number;z:number};
 type Trains={states:readonly {s:number}[];carMatrixOf(k:number,c:number,out:never):{elements:ArrayLike<number>}};
 type Car={pickup:boolean;group:{visible:boolean;position:{x:number;y:number;z:number};rotation:{y:number}}};

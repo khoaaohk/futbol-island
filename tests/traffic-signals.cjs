@@ -124,20 +124,21 @@ ok('6. townsfolk: a vehicle stops for one standing in the lane, ignores one on t
 });
 
 // ---------------------------------------------------------------- 4. the vehicles' heat arithmetic
-ok('7. vehicles: one mesh, one material, one shadow caster each; every style under the old triangle count; lamps are one draw',()=>{
- const {traffic:a,V,heads}=fixture(island);let triangles=0,meshes=0,casters=0;const materials=new Set();
- for(const car of a.cars){const parts=[];car.group.traverse(o=>{if(o.isMesh&&o.name.endsWith('-body'))parts.push(o);});assert.equal(parts.length,1,'one body mesh');const mesh=parts[0],n=V.triangleCount(mesh.geometry);
-  assert(n<=(car.pickup?V.ROUND_TRIANGLES.pickup:V.ROUND_TRIANGLES.car),`${mesh.name} ${car.index}: ${n} triangles`);triangles+=n;meshes++;if(mesh.castShadow)casters++;materials.add(mesh.material);
+ok('7. vehicles: one mesh, one material, one shadow caster each; the light body from afar under the old triangle count; lamps are one draw',()=>{
+ const {traffic:a,V,heads}=fixture(island);let triangles=0,full=0,meshes=0,casters=0;const materials=new Set();
+ for(const car of a.cars){const parts=[];car.group.traverse(o=>{if(o.isMesh&&o.name.endsWith('-body'))parts.push(o);});assert.equal(parts.length,1,'one body mesh');const mesh=parts[0],{near,far:light}=mesh.geometry.userData,kind=car.pickup?'pickup':'car',n=light[1]/3;
+  // Dec 28 2026: two bodies in one geometry, the full one within 50 m of the camera, the light one beyond it and in the shadow (tests/vehicle-shapes.cjs)
+  assert(n<=V.VEHICLE_TRIANGLES.far[kind]&&near[1]/3<=V.VEHICLE_TRIANGLES.near[kind],`${mesh.name} ${car.index}: ${n} triangles afar, ${near[1]/3} near`);triangles+=n;full+=near[1]/3;meshes++;if(mesh.castShadow)casters++;materials.add(mesh.material);
   assert(mesh.geometry.getAttribute('aPart')&&mesh.geometry.getAttribute('color'),'vertex colours and part tags');assert(mesh.material.vertexColors&&!mesh.material.map,'no texture');
-  const box=mesh.geometry.boundingBox;assert(box.max.x<=(car.pickup?1.13:1.03)&&box.max.z<=(car.pickup?2.36:1.82)&&box.min.z>=-(car.pickup?2.32:1.82)&&box.min.y>=0,'inside its footprint, on the ground');
+  const box=mesh.geometry.boundingBox,{hw,hl}=car.obstacle.turn;assert(box.max.x<=hw+.08&&box.max.z<=hl+.02&&box.min.z>=-hl-.02&&box.min.y>=0,'inside its footprint, on the ground');/* the same margins as before, over the size the vehicle now has (cars 3.7-4.3 m long, were 3.6; pickups 4.9, were 4.5) */
   const tags=new Set(mesh.geometry.getAttribute('aPart').array.filter((_,k)=>k%4===3));for(const [nm,part] of Object.entries(V.PART))if(nm!=='strap'&&nm!=='panto')assert(tags.has(part),'has part '+part);}/* strap: the Island Line cars only */
- console.log('     ',JSON.stringify({vehicles:meshes,triangles,was:9*V.OLD_TRIANGLES.car+2*V.OLD_TRIANGLES.pickup+48,shadowCasters:casters,materials:materials.size,lampInstances:heads.length*3}));
- assert.equal(meshes,11);assert.equal(casters,11,'was 44');assert(triangles<=4500/* soft sweep Nov 27 2026: 14-sided wheels + rounded pickup bed, measured 4,446 (was 3,580 cap, ~3,474 rounded) */,'rounded bodies (Nov 26 2026: was <= 3,580 x .75 for the plain merged bodies, 2,577) still under the 3,580 of the Nov 17 box cars');
- const styles=new Set(V.CAR_STYLES);assert(styles.size>=6,'six looks');const counts=[...styles].map(s=>V.triangleCount(V.buildVehicleGeometry(s,'#bb6857')));assert(new Set(counts).size>=5,'the styles are different shapes');
+ console.log('     ',JSON.stringify({vehicles:meshes,triangles,full,shadowCasters:casters,materials:materials.size,lampInstances:heads.length*3}));
+ assert.equal(meshes,11);assert.equal(casters,11,'was 44');assert(triangles<=4500/* soft sweep Nov 27 2026: 14-sided wheels + rounded pickup bed, measured 4,446 (was 3,580 cap, ~3,474 rounded) */,'all eleven from afar (and in the shadow pass) stay under the count of the bodies before them');
+ const styles=new Set(V.CAR_STYLES);assert(styles.size>=6,'six looks');const counts=[...styles].map(s=>V.buildVehicleGeometry(s,'#bb6857').userData.far[1]/3);assert(new Set(counts).size>=5,'the styles are different shapes');
  const lamp=a.signals.lamps.mesh;assert(lamp.isInstancedMesh&&!lamp.castShadow&&lamp.material.type==='MeshBasicMaterial','unlit, no shadow');assert(V.triangleCount(lamp.geometry.toNonIndexed())<=14,'a lamp is a 14-triangle round disc (soft sweep, Nov 27 2026; was a 4-triangle hexagon, before that a 40-triangle cylinder)');
  // The wheel and lamp uniforms move; nothing else is uploaded per frame.
  const car=a.cars[0],spin0=car.look.wheel.x;for(let i=0;i<200;i++)a.update(1/60,{x:car.group.position.x+30,y:40,z:car.group.position.z},{vx:0,vz:0,reduced:false,onCrash(){}});assert.notEqual(car.look.wheel.x,spin0,'wheels turn');
- a.setTimeOfDay('night');assert(a.cars.every(c=>c.look.lamp.x>1),'headlamps on at night');a.setTimeOfDay('day');assert(a.cars.every(c=>c.look.lamp.x<.3));a.dispose();
+ a.setTimeOfDay('night');assert(a.cars.every(c=>c.look.lamp.x>1),'headlamps on at night');a.setTimeOfDay('day');assert(a.cars.every(c=>c.look.lamp.x===0),'off by day (Dec 28 2026: was a faint .12)');a.dispose();
  const src=fs.readFileSync('lib/town/world.ts','utf8');assert(!/signalLenses|signalColors/.test(src)&&/signalHeads\.push\(/.test(src),'world.ts no longer builds lens cylinders; it reports the heads');
  const town=fs.readFileSync('components/Town.tsx','utf8');assert(town.includes('createStreetTraffic(scene,world.obstacles,world.roads,rideRamps,world.signalHeads)')&&town.includes('streetTraffic.setTimeOfDay(timeRef.current)')&&town.includes('people:islandNpcs.entries'),'Town wiring');
 });

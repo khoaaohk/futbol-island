@@ -10,6 +10,7 @@ import * as T from 'three';import {bakedTexture} from './islandTextures';
 import {releaseAfterUpload} from '../graphics/releaseAfterUpload';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {buildVehicleGeometry,type VehicleStyle} from '../graphics/trafficVehicles';
+import {VEHICLE_SIZE} from './vehicleSizes';
 
 /** Inside faces of the frame (the timber posts stand on x -3 / 25 and z -10 / 46). */
 export const GARAGE={minX:-2.65,maxX:24.65,minZ:-9.65,maxZ:45.65,floorY:.07,ceilingY:5.62};
@@ -107,7 +108,8 @@ export function buildParkingGarage(o:{doc:Document;textures:T.Texture[];material
   for(const y of [.32,.72])parts.push(rounded(.68,.17,.68,.06,BLACK,c.x,y,c.z,1));
 }
  // Wheel stops at the nose of every bay
- for(const b of GARAGE_BAYS){const r=ROWS[b.row],d=r.nose<0?r.d0+.75:r.d1-.75;parts.push(r.along==='z'?rounded(.26,.15,1.5,.06,b.n%2?YELLOW:CONCRETE_DARK,d,G.floorY+.075,b.z,1):rounded(1.5,.15,.26,.06,b.n%2?YELLOW:CONCRETE_DARK,b.x,G.floorY+.075,d,1));}
+ const STOP={at:.75,d:.26,h:.15};
+ for(const b of GARAGE_BAYS){const r=ROWS[b.row],d=r.nose<0?r.d0+STOP.at:r.d1-STOP.at,y=G.floorY+STOP.h/2;parts.push(r.along==='z'?rounded(STOP.d,STOP.h,1.5,.06,b.n%2?YELLOW:CONCRETE_DARK,d,y,b.z,1):rounded(1.5,STOP.h,STOP.d,.06,b.n%2?YELLOW:CONCRETE_DARK,b.x,y,d,1));}
  // Booth: cream walls, a glass band, a green roof with a soft overhang
  const B=GARAGE_BOOTH;
  parts.push(rounded(B.w,1.15,B.d,.18,CREAM,B.x,G.floorY+.58,B.z,2),rounded(B.w-.06,.85,B.d-.06,.08,GLASS,B.x,G.floorY+1.58,B.z,1),rounded(.16,.85,.16,.06,CREAM,B.x+B.w/2-.1,G.floorY+1.58,B.z+B.d/2-.1,1),
@@ -129,10 +131,10 @@ export function buildParkingGarage(o:{doc:Document;textures:T.Texture[];material
  const strips:T.BufferGeometry[]=[];
  for(const x of [5.9,21.9])for(let z=-7.5;z<=43.5;z+=4.25){const s=softBox(.7,.05,2.4,1,.03);/* leftovers A2: wider lit panels (were .26 x 1.8 strips) */s.translate(x,G.ceilingY-.06,z);strips.push(s.toNonIndexed());}// over the two aisles
  for(const [x,z] of [[21.9,44.2],[GARAGE_ENTRANCE.x,41.61]])for(const dx of [-.55,.55])parts.push(rounded(.05,.62,.05,.02,BLACK,x+dx,G.ceilingY-.3,z,1));// EXIT sign hangers
- // Cars (the street kit as-is, vertex colours; the wheel / lamp tags are dropped: these never move)
+ // Cars (the street kit's light body, without the wheel / lamp tags: these never move), rolled up until the front tyres touch the wheel stop
  const cars:T.BufferGeometry[]=[];
- for(const [n,style,paintHex] of CARS){const b=GARAGE_BAYS[n-1],g=buildVehicleGeometry(style,paintHex);g.deleteAttribute('aPart');for(const k of Object.keys(g.attributes))if(!['position','normal','color'].includes(k))g.deleteAttribute(k);
-  const along=ROWS[b.row].along;g.rotateY(along==='z'?b.nose*Math.PI/2:b.nose>0?0:Math.PI);g.translate(b.x+(along==='z'?b.nose*.25:0),G.floorY,b.z+(along==='x'?b.nose*.25:0));cars.push(g);}
+ for(const [n,style,paintHex] of CARS){const b=GARAGE_BAYS[n-1],g=buildVehicleGeometry(style,paintHex,{parked:true}).toNonIndexed();
+  const {along,d0,d1}=ROWS[b.row],{axle,r}=VEHICLE_SIZE[style],up=(d1-d0)/2-STOP.at-STOP.d/2-Math.sqrt(r*r-(r-STOP.h)**2)-axle-.01;g.rotateY(along==='z'?b.nose*Math.PI/2:b.nose>0?0:Math.PI);g.translate(b.x+(along==='z'?b.nose*up:0),G.floorY,b.z+(along==='x'?b.nose*up:0));cars.push(g);}
  const body=mergeGeometries([...parts.map(paint),...cars],false)!;
  const bodyMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.85});o.materials.push(bodyMat);
  const mesh=new T.Mesh(body,bodyMat);mesh.name='parking-garage-body';mesh.receiveShadow=true;root.add(mesh);

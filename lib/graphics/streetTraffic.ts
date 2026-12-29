@@ -20,7 +20,8 @@ import {findTruckRoadRoute,truckRoadRouteSearch} from '../town/truckNavigation';
 import {extendRoadNetworkWithCay} from '../town/cayTraffic';
 import {DRIVE,stopSpeed,stepSpeed,turnSpeed,personStopGap,personInLane} from '../town/trafficDriving';
 import {signalLight,signalStop,signalledNodes,type SignalHead,type SignalAxis} from '../town/trafficSignals';
-import {buildVehicleGeometry,createVehicleMaterial,CAR_STYLES,WHEEL_RADIUS} from './trafficVehicles';
+import {buildVehicleGeometry,createVehicleMaterial,detailByDistance,CAR_PAINTS,CAR_STYLES,CAR_VARIANTS} from './trafficVehicles';
+import {PICKUP_BED,TRUCK_PROBES,TRUCK_PROBE_R,VEHICLE_SIZE} from '../town/vehicleSizes';
 import {createTrafficSignalLamps} from './trafficSignalLamps';
 import {elevationOn,groundLift} from '../town/elevation';
 import {townDepthOn} from '../town/townDepth';
@@ -94,18 +95,18 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
  // the stadium or the far beaches the whole town's lamps would otherwise be one more draw that the old per-chunk lenses never cost.
  const lampSites=signalHeads.filter((h,i)=>signalHeads.findIndex(o=>o.jx===h.jx&&o.jz===h.jz)===i).map(h=>({x:h.jx,z:h.jz}));
  const paintLamps=(x:number,z:number)=>{if(!lamps)return;let near=false;for(const site of lampSites){const dx=site.x-x,dz=site.z-z;if(dx*dx+dz*dz<LAMP_RANGE*LAMP_RANGE){near=true;break;}}lamps.mesh.visible=near;if(!near)return;let changed=false;for(let i=0;i<signalHeads.length;i++){const node=headNode[i];if(lamps.set(i,node>=0?signalLight(clock,signalOffset[node],signalHeads[i].axis):-1))changed=true;}if(changed)lamps.commit();};
- const glow={head:.12,tail:.06};
- const cars=['#bb6857','#638d9c','#d9b563','#7eaa81','#ab8eaf','#e1b796','#6a919e','#319c8c','#efad45',...(cayTraffic?['#6fa7c9','#c77d9d']:[])].map((color,i)=>{const group=new T.Group();group.name='street-car-'+i;group.rotation.order='YXZ';root.add(group);
+ const glow={head:0,tail:0};// by day a lamp is only its glass (Dec 28 2026: lamps glow at night)
+ const cars=CAR_PAINTS.slice(0,cayTraffic?11:9).map((color,i)=>{const style=CAR_STYLES[i],size=VEHICLE_SIZE[style],group=new T.Group();group.name='street-car-'+i;group.rotation.order='YXZ';root.add(group);
   const pickup=i===7||i===8;if(pickup)group.name='matchday-pickup-'+(i-7);
   // Bean riders (lane F, docs/bean-characters/CONTRACT.md): the rig sits with its hips .44 m above the bed point
   // and its soles .12 m below it. The bean's round bottom is .31 m up, so it gets a cooler to sit on ('pickup-cooler-seat'), and the bed
   // floor drops .12 m so the boots rest on it instead of inside it. The bed point (rider, coins, landing) is unchanged.
   const beanBed=characterStyle()==='bean';
-  const shape=buildVehicleGeometry(CAR_STYLES[i],color,{bedY:beanBed?.8:.92,coolerSeat:beanBed,variant:i-7}),look=createVehicleMaterial();geometry.push(shape);materials.push(look.material);
-  const body=new T.Mesh(shape,look.material);body.name=pickup?'pickup-body':'car-body';body.castShadow=body.receiveShadow=true;body.matrixAutoUpdate=false;group.add(body);look.lamp.set(glow.head,glow.tail,0,0);
+  const shape=buildVehicleGeometry(style,color,{bedY:beanBed?.8:.92,coolerSeat:beanBed,variant:CAR_VARIANTS[i]}),look=createVehicleMaterial();geometry.push(shape);materials.push(look.material);
+  const body=new T.Mesh(shape,look.material);body.name=pickup?'pickup-body':'car-body';body.castShadow=body.receiveShadow=true;body.matrixAutoUpdate=false;detailByDistance(body);group.add(body);look.lamp.set(glow.head,glow.tail,0,0);
   const lazyFx=memOn('lazyfx');let canvas:HTMLCanvasElement|null=null,texture:T.Texture;if(lazyFx){texture=fxPlaceholder();}else{canvas=makeSpeechCanvas();texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;speechTextures.push(texture);}const speechMaterial=new T.SpriteMaterial({map:texture,depthTest:true,depthWrite:false,toneMapped:!comicPlates()});materials.push(speechMaterial);const speech=new T.Sprite(speechMaterial);speech.name='driver-reaction';speech.position.set(0,3.8,0);speech.scale.set(9,2.25,1);speech.visible=false;group.add(speech);
-  const obstacle={dynamic:true,x:0,z:0,w:pickup?2.1:1.9,d:pickup?4.5:3.6,turn:{hw:pickup?1.05:.95,hl:pickup?2.25:1.8,x:0,z:1}};obstacles.push(obstacle);const from=nodes.filter(n=>n.links.length&&!usedStarts.has(n.id)).sort((a,b)=>Math.hypot(a.x-starts[i][0],a.z-starts[i][1])-Math.hypot(b.x-starts[i][0],b.z-starts[i][1]))[0];usedStarts.add(from.id);const startLinks=from.links.filter(id=>!forbidden.has(from.id+':'+id)),to=nodes[(startLinks.length?startLinks:from.links)[i%(startLinks.length||from.links.length)]],first=segment(from,to),path=first.curve;
-  return{rampPose:createTruckRampPose(ramps),pickup,index:i,group,obstacle,speech,canvas,texture,look,halfLength:pickup?2.25:1.8,freeDriven:false,driveSpeed:0,rejoin:null as ReturnType<typeof findTruckRoadRoute>,rejoinAttempted:false,rejoinSearch:null as ReturnType<typeof truckRoadRouteSearch>|null,crashAge:99,crashes:0,from:from.id,to:to.id,next:-1,path,routeSamples:createTrafficRouteSamples(path),decisionAge:0,trafficWaiting:false,length:path.getLength(),distance:0,visits:new Map<string,number>(),speed:pickup?4.2:5.8+i*.25,
+  const obstacle={dynamic:true,x:0,z:0,w:size.w,d:size.l,turn:{hw:size.w/2,hl:size.l/2,x:0,z:1}};obstacles.push(obstacle);const from=nodes.filter(n=>n.links.length&&!usedStarts.has(n.id)).sort((a,b)=>Math.hypot(a.x-starts[i][0],a.z-starts[i][1])-Math.hypot(b.x-starts[i][0],b.z-starts[i][1]))[0];usedStarts.add(from.id);const startLinks=from.links.filter(id=>!forbidden.has(from.id+':'+id)),to=nodes[(startLinks.length?startLinks:from.links)[i%(startLinks.length||from.links.length)]],first=segment(from,to),path=first.curve;
+  return{rampPose:createTruckRampPose(ramps),pickup,index:i,size,group,obstacle,speech,canvas,texture,look,halfLength:size.l/2,freeDriven:false,driveSpeed:0,rejoin:null as ReturnType<typeof findTruckRoadRoute>,rejoinAttempted:false,rejoinSearch:null as ReturnType<typeof truckRoadRouteSearch>|null,crashAge:99,crashes:0,from:from.id,to:to.id,next:-1,path,routeSamples:createTrafficRouteSamples(path),decisionAge:0,trafficWaiting:false,length:path.getLength(),distance:0,visits:new Map<string,number>(),speed:pickup?4.2:5.8+i*.25,
    /** Current speed along the route, m/s. */v:0,/** Unit heading on the ground. */dirX:0,dirZ:1,
    /** The join at the start of this route: its length and the speed to take it at; the speed to leave this route at. */turnLength:0,turnSpeed:99,turnAngle:0,outSpeed:99,outAngle:0,
    /** How far along this route the vehicle is still "leaving the box" of the node behind it. */leaveZone:STOP_ZONE,axis:'z' as SignalAxis,signalNode:-1,
@@ -142,12 +143,14 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
  const rider={index:-1,landingAge:99,waitForNeutral:false,boostTime:0,boostCooldown:0};
  const boost=()=>{if(rider.index>=0&&rider.boostCooldown<=0){rider.boostTime=1.4;rider.boostCooldown=2.2;rider.waitForNeutral=false;}};
  const touchdown=(index:number)=>{recordExploreActivity('truck');rider.index=index;rider.landingAge=0;rider.waitForNeutral=true;cars[index].group.userData.landings=(cars[index].group.userData.landings??0)+1;};
- const overTruck=(x:number,z:number)=>cars.find(c=>{if(!c.pickup)return false;const dx=x-c.group.position.x,dz=z-c.group.position.z,yaw=c.group.rotation.y;return Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<1.15&&Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<2.35;});
+ const overTruck=(x:number,z:number)=>cars.find(c=>{if(!c.pickup)return false;const dx=x-c.group.position.x,dz=z-c.group.position.z,yaw=c.group.rotation.y;return Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<c.size.w/2+.1&&Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<c.size.l/2+.1;});
  // A generous local footprint works on turns too; select the closest eligible pickup.
  const pickupNear=(x:number,z:number,halfWidth:number,halfLength:number)=>{let selected:typeof cars[number]|undefined,best=Infinity;for(const c of cars){if(!c.pickup)continue;const dx=x-c.group.position.x,dz=z-c.group.position.z,yaw=c.group.rotation.y,side=dx*Math.cos(yaw)-dz*Math.sin(yaw),along=dx*Math.sin(yaw)+dz*Math.cos(yaw),distance=dx*dx+dz*dz;if(Math.abs(side)<halfWidth&&Math.abs(along)<halfLength&&distance<best){selected=c;best=distance;}}return selected;};
  const landingTruckAt=(x:number,z:number)=>{const c=pickupNear(x,z,8,8);return c&&Math.hypot(x-c.group.position.x,z-c.group.position.z)<=8?c:undefined;};
  const bedOffset=new T.Vector3();
- const bedPoint=(index:number)=>{const c=cars[index];bedOffset.set(0,.98,-.95).applyEuler(c.group.rotation).add(c.group.position);return{x:bedOffset.x,y:bedOffset.y,z:bedOffset.z};};
+ const bedPoint=(index:number)=>{const c=cars[index];bedOffset.set(0,PICKUP_BED.point.y,PICKUP_BED.point.z).applyEuler(c.group.rotation).add(c.group.position);return{x:bedOffset.x,y:bedOffset.y,z:bedOffset.z};};
+ /** Where a pickup's football sits, with the truck's lean: the ball hunt lays its ball over it (coinHunt.moveTruck). One object, filled anew by each call. */
+ const seat={position:new T.Vector3(),quaternion:new T.Quaternion()},ballSeat=(index:number)=>{const g=cars[index].group;seat.position.set(0,PICKUP_BED.ball.y,PICKUP_BED.ball.z).applyEuler(g.rotation).add(g.position);seat.quaternion.copy(g.quaternion);return seat;};
  const bedAt=(x:number,z:number)=>cars.find(c=>{if(!c.pickup)return false;const p=bedPoint(c.index),dx=x-p.x,dz=z-p.z,yaw=c.group.rotation.y;return Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.65&&Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<.85;});
  function updateLandingIndicator(x:number,z:number,visible:boolean,time:number,reduced:boolean,landingIndex:number|null=null){
   const ready=visible?landingTruckAt(x,z):undefined;
@@ -158,13 +161,13 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
  const drivingGrid=createObstacleGrid(obstacles);
  const trafficObstacles=new Set(cars.map(c=>c.obstacle));
  const currentFootprint:VehicleFootprint={x:0,z:0,yaw:0,width:0,length:0},nextFootprint={...currentFootprint},otherFootprint={...currentFootprint};
- const footprint=(car:typeof cars[number],out:VehicleFootprint)=>{out.x=car.group.position.x;out.z=car.group.position.z;out.yaw=car.group.rotation.y;out.width=car.pickup?2.1:1.9;out.length=car.pickup?4.5:3.6;};
+ const footprint=(car:typeof cars[number],out:VehicleFootprint)=>{out.x=car.group.position.x;out.z=car.group.position.z;out.yaw=car.group.rotation.y;out.width=car.size.w;out.length=car.size.l;};
  const trafficClear=(car:typeof cars[number],x:number,z:number,yaw:number)=>{
   footprint(car,currentFootprint);nextFootprint.x=x;nextFootprint.z=z;nextFootprint.yaw=yaw;nextFootprint.width=currentFootprint.width;nextFootprint.length=currentFootprint.length;
   for(const other of cars){if(other===car)continue;if(Math.abs(other.group.position.x-x)>7||Math.abs(other.group.position.z-z)>7)continue;footprint(other,otherFootprint);if(!canSeparateVehicle(currentFootprint,nextFootprint,otherFootprint))return false;}return true;
  };
  const overlapsCar=(car:typeof cars[number],other:typeof cars[number])=>{footprint(car,currentFootprint);footprint(other,otherFootprint);return vehicleOverlap(currentFootprint,otherFootprint)>0;};
- const canDrive=(car:typeof cars[number],x:number,z:number,yaw:number)=>{if(!truckGoalClear(x,z,yaw))return false;const nearby=drivingGrid.query(x,z,4).filter(o=>!trafficObstacles.has(o as typeof car.obstacle));for(const offset of [-1.15,0,1.15])if(blocked(x+Math.sin(yaw)*offset,z+Math.cos(yaw)*offset,nearby,1.05))return false;return trafficClear(car,x,z,yaw);};
+ const canDrive=(car:typeof cars[number],x:number,z:number,yaw:number)=>{if(!truckGoalClear(x,z,yaw))return false;const nearby=drivingGrid.query(x,z,4).filter(o=>!trafficObstacles.has(o as typeof car.obstacle));for(const offset of TRUCK_PROBES)if(blocked(x+Math.sin(yaw)*offset,z+Math.cos(yaw)*offset,nearby,TRUCK_PROBE_R))return false;return trafficClear(car,x,z,yaw);};
  function freeDrive(car:typeof cars[number],dt:number,drive:{x:number;z:number}|undefined,amount:number,reduced:boolean){
   car.freeDriven=true;
   let yaw=car.group.rotation.y;
@@ -181,7 +184,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   seatBox(car,car.group.position.x,car.group.position.z,Math.sin(yaw),Math.cos(yaw));
   // Wheels turn and steer while driven too; the tail lamps brighten when the truck is held still.
   let turned=yaw-car.yaw;if(turned>Math.PI)turned-=TAU;else if(turned<-Math.PI)turned+=TAU;car.yaw=yaw;car.dirX=Math.sin(yaw);car.dirZ=Math.cos(yaw);car.v=0;car.held=false;
-  if(dt>0){car.spin=(car.spin+distance/WHEEL_RADIUS)%TAU;const steer=T.MathUtils.clamp(turned/dt*2.1/Math.max(Math.abs(car.driveSpeed),1.5),-.5,.5);car.steer+=(steer-car.steer)*Math.min(1,dt*10);car.look.wheel.set(Math.cos(car.spin),Math.sin(car.spin),0,car.steer);car.look.lamp.set(glow.head,car.driveSpeed===0?1.7:glow.tail,0,0);}
+  if(dt>0){car.spin=(car.spin+distance/car.size.r)%TAU;const steer=T.MathUtils.clamp(turned/dt*2*car.size.axle/Math.max(Math.abs(car.driveSpeed),1.5),-.5,.5);car.steer+=(steer-car.steer)*Math.min(1,dt*10);car.look.wheel.set(Math.cos(car.spin),Math.sin(car.spin),0,car.steer);car.look.lamp.set(glow.head,car.driveSpeed===0?1.7:glow.tail,0,0);}
   car.speech.visible=false;car.group.userData.controlled=car.index===rider.index;car.group.userData.waiting=car.driveSpeed===0;
  }
  function resumeRoaming(car:typeof cars[number],dt:number,reduced:boolean){
@@ -290,7 +293,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
    car.accel+=((car.v-before)/step-car.accel)*Math.min(1,step*8);
    if(reduced)car.pitch=car.pitchV=car.roll=0;
    else{const pitch=car.accel*-.008;car.pitchV+=(((pitch>.028?.028:pitch<-.028?-.028:pitch)-car.pitch)*70-car.pitchV*9)*step;car.pitch+=car.pitchV*step;const roll=yawRate*car.v*.012;car.roll+=((roll>.045?.045:roll<-.045?-.045:roll)-car.roll)*Math.min(1,step*7);}
-   const steer=yawRate*2.1/(car.v>1.5?car.v:1.5);car.steer+=((steer>.5?.5:steer<-.5?-.5:steer)-car.steer)*Math.min(1,step*10);car.spin=(car.spin+moved/WHEEL_RADIUS)%TAU;
+   const steer=yawRate*2*car.size.axle/(car.v>1.5?car.v:1.5);car.steer+=((steer>.5?.5:steer<-.5?-.5:steer)-car.steer)*Math.min(1,step*10);car.spin=(car.spin+moved/car.size.r)%TAU;
    car.look.wheel.set(Math.cos(car.spin),Math.sin(car.spin),0,car.steer);
    const blink=remaining<24&&(car.outAngle>.5||car.outAngle<-.5)?car.outAngle:car.distance<car.turnLength&&(car.turnAngle>.5||car.turnAngle<-.5)?car.turnAngle:0;
    car.look.lamp.set(glow.head,car.accel<-1||car.v<.05?1.7:glow.tail,blink>0?blinkOn:blink<0?-blinkOn:0,0);
@@ -301,9 +304,9 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   car.speech.visible=car.crashAge<4.5;const data=car.group.userData;data.controlled=false;data.waiting=car.v<.05||visitor||junctionWaiting;data.roadFrom=car.from;data.roadTo=car.to;
  }}
  /** Day, sunset or night (Town calls it beside world.updateTrafficSignals): headlamps and tail lamps come on. Emissive only. */
- function setTimeOfDay(mode0:string){const mode=lightMode(mode0);/* owner Dec 9 2026: car lamps follow Day at Sunset (sunsetLights.ts) */glow.head=mode==='night'?1.5:mode==='sunset'?.7:.12;glow.tail=mode==='night'?.55:mode==='sunset'?.3:.06;for(const car of cars){car.look.lamp.x=glow.head;car.look.lamp.y=glow.tail;}lamps?.setNight(mode==='night');}
+ function setTimeOfDay(mode0:string){const mode=lightMode(mode0);/* owner Dec 9 2026: car lamps follow Day at Sunset (sunsetLights.ts) */glow.head=mode==='night'?1.5:mode==='sunset'?.7:0;glow.tail=mode==='night'?.55:mode==='sunset'?.3:0;for(const car of cars){car.look.lamp.x=glow.head;car.look.lamp.y=glow.tail;}lamps?.setNight(mode==='night');}
  paintLamps(0,0);update(0,{x:0,y:99,z:0});
- return {barriers,stats,root,cars,nodes,cayTraffic,rider,boost,bedAt,bedPoint,overTruck,landingTruckAt,touchdown,updateLandingIndicator,update,setTimeOfDay,
+ return {barriers,stats,root,cars,nodes,cayTraffic,rider,boost,bedAt,bedPoint,ballSeat,overTruck,landingTruckAt,touchdown,updateLandingIndicator,update,setTimeOfDay,
   /** The lights: heads, which node each belongs to (-1: flashing yellow), per-node cycle offsets (-1: none), the lamp mesh, the clock. */
   signals:{stopZone:STOP_ZONE,heads:signalHeads,headNode,offset:signalOffset,lamps,get clock(){return clock;}},
   dispose(){pickupMarkers.forEach(p=>p.glow.dispose());landingGlowAssets.dispose();lamps?.dispose();for(const car of cars){const index=obstacles.indexOf(car.obstacle);if(index>=0)obstacles.splice(index,1);}root.removeFromParent();speechTextures.forEach(t=>t.dispose());geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}};
