@@ -128,6 +128,14 @@ const SETS={
  store(p:RoofPen,w:number,d:number,c:string,s:number){const l=d/2-.7;p.boards(-w/2+.4,w/2-.4,-l-.2,-l+3.4).cage(-.3,-l+.35,c,s).cage(.2,-l+1.7,K.wood,s+4);p.air(0,l-.1);for(let i=0;i<4;i++)p.f.cyl(w*.22,-l+3+i*.02,.17,.05,i*.09,.3+i*.09,6,i%2?K.white:K.orange,K.orange);},
  drying(p:RoofPen,w:number,d:number,c:string,s:number){for(let i=0;i<Math.max(1,Math.floor(d/4.6));i++)p.wash(0,-d/2+1.6+i*2.3,w-1.1,i%2?[K.cream,c,K.cream]:[c,K.white,c],s+i);p.hatch(0,d/2-1.1,c);},
  lights(p:RoofPen,w:number,d:number){const n=Math.max(1,Math.floor(d/3.4));for(let i=0;i<n;i++)p.light(0,(i-(n-1)/2)*3,Math.min(1.7,w-1.3),1.2);},
+ /** A corner kick: a goal line with its flag at each end, the ball on the arc, its curve in to the far post. */
+ corner(p:RoofPen,w:number,d:number,c:string,s:number){const a=w/2-.35,b=Math.min(d/2-.6,4.6),x=-a+.62,g='#5f9d5c',h=1.15,m=1.05,f=p.f;p.flat(-a-.12,a+.12,-b-.42,b+.42,step(c,-.08),Y1-.012).flat(-a,a,-b-.3,b+.3,g);for(let i=1;i<8;i+=2)p.flat(-a,a,-b-.3+i*(2*b+.6)/8,-b-.3+(i+1)*(2*b+.6)/8,step(g,.14),Y1+.008);
+  p.line(x,-b-.05,x,b+.05,.1,M.line).line(x,-1.9,x+1.05,-1.9,.09,M.line).line(x,1.9,x+1.05,1.9,.09,M.line).line(x+1.05,-1.95,x+1.05,1.95,.09,M.line);
+  for(const e of [-1,1]){p.line(x,e*b,a,e*b,.1,M.line).ring(x,e*b,.82,.92,M.line,Y2+.006,8,e>0?-PI/2:0,e>0?0:PI/2);// the flag: chequered, both ways
+   f.beam([x,0,e*b],[x,1.62,e*b],.032,K.white);for(let i=0;i<4;i++){const u=x+.03+(i%2)*.3,v=1.58-(i>>1)*.22;f.q2([u,v-.22,e*b],[u+.3,v-.22,e*b],[u+.3,v,e*b],[u,v,e*b],i===0||i===3?K.yellow:K.coral);}p.solid(x,e*b,.2,.2,1.62);
+   f.beam([x,0,e*m],[x,h,e*m],.055,K.white).beam([x,h,e*m],[x-.55,.05,e*m],.032,M.metal);p.solid(x-.28,e*m,.56,.14,h);}
+  f.beam([x,h,-m-.05],[x,h,m+.05],.055,K.white).beam([x-.55,.05,-m],[x-.55,.05,m],.032,M.metal);p.solid(x-.55,0,.14,2*m,.6);f.L('fine');for(let i=1;i<6;i++){const z=-m+2*m*i/6;f.beam([x,h,z],[x-.55,.06,z],.011,K.white);}for(let i=1;i<4;i++){const u=i/4;f.beam([x-.55*u,h*(1-u)+.05*u,-m],[x-.55*u,h*(1-u)+.05*u,m],.011,K.white);}f.L('mid');
+  p.play(x+.6,b-.62,s).arrow([[x+.86,b-1],[x+1.62,b*.52],[x+1.7,b*.2],[x+1.2,-.3],[x+.3,-m+.12]],.13,K.yellow,true,Y3);},
  /** The run between two roof ramps: chevrons along the lane (paint only: riders come through here at full speed). */
  lane(p:RoofPen,w:number,d:number,c:string){for(let i=0;i<4;i++){const z=d/2-1.4-i*(d-3)/3.4;for(const e of [-1,1])p.poly([[0,z-.9],[0,z-.35],[e*w*.36,z+.55],[e*w*.36,z]],c);}},
 } as const;
@@ -138,7 +146,7 @@ export const ROOF_ROWS:readonly Row[]=[
  ['ball',-30,-26.1,12.91,7.2,7.2,'teal'],['terrace',-27.9,-6,11.23,5,6.6,'navy'],['plant',-30.9,-11.5,13.61,7.4,2.4,'navy'],['futnet',-33,12.9,9.73,4,10.6,'teal'],['plant',-27.9,12.9,12.11,4,9,'teal'],
  ['terrace',-27.7,55.5,10.73,7.8,3.4,'brick'],['rondo',-27.7,50.4,13.11,7,4.9,'teal'],['pitch',62,4.8,12.41,8.6,8.4,'navy'],['lane',-3.2,-20.4,9.73,10,4,'mustard'],['lane',13.6,-20.4,11.23,10,4,'mustard'],['lights',29.7,-26.9,12.61,4.6,2.4,'olive'],
  // Stadium Road
- ['garden',-26.5,-112.3,10.23,3.4,7,'olive'],['squares',-31.1,-106.3,10.23,4.6,4.2,'brick'],['plant',-31,-112.5,12.61,3.8,6,'olive'],['ladder',-26.5,-73.1,9.23,3.4,11,'navy'],['drying',-31,-73.3,11.61,3.8,10.2,'navy'],
+ ['garden',-26.5,-112.3,10.23,3.4,7,'olive'],['squares',-31.1,-106.3,10.23,4.6,4.2,'brick'],['plant',-31,-112.5,12.61,3.8,6,'olive'],['ladder',-26.5,-73.1,9.23,3.4,11,'navy'],['corner',-31,-73.3,11.61,3.8,10.2,'mustard']/* The Corner Flag café */,
  ['lights',-29,-92.2,14.91,3,5.6,'rose'],['rings',-1,-134.5,17.41,9.6,7.7,'olive'],['plant',15,-138.8,12.61,10,1.8,'brick'],['pitch',30.3,-132.2,13.23,6.4,7.9,'teal'],['plant',33,-138.4,15.61,11,2.4,'teal'],['drying',38.9,-132.6,15.61,3.2,7,'teal'],
  ['garden',-64.1,-91.1,11.23,5.6,5.1,'teal'],['plant',-64,-95.4,13.61,9,1.8,'teal'],['futnet',-64.1,-69.4,9.23,12.4,4.3,'olive'],['lights',-64,-109.3,15.41,3.8,3.2,'rose'],
  // the garden blocks
