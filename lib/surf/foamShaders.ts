@@ -90,7 +90,7 @@ vec3 whiteLight(vec3 N,vec3 s,float h,vec3 p,float e,float dir,float thin){vec3 
  return mix(c,milk_(.34),thin);}
 // the whole of it: colour and how much it covers. k = how much foam there is here (0 none, 1 the mass). At the end of the tunnel streaks run through it that follow the turn of the wall: the foam's picture drawn out round the eye, faster than nothing in it, so it is seen to roll
 vec4 whiteWater(sampler2D pic,vec3 p,float zs,vec3 N,float k,float e,float H,float dir,float t,float px){vec4 q=heaps(p,zs,H,e,t,px);float h=q.w;vec3 s=q.xyz;
- if(e>0.){vec2 o=p.xy-EYE*H;float r=max(length(o),.02),v=(r+p.z*dir)/H+(q.w-.5)*.16+.05*sin(5.*atan(o.x,-o.y)+p.z*dir*3./H+t*.7),a=atan(o.x,-o.y)*.15915494+t*spin(H)*.15915494,lod=log2(max(px*230./H,1.));
+ if(e>0.){vec2 o=p.xy-EYE*H;float r=max(length(o),.02),v=(r+p.z*dir)/H+(q.w-.5)*.16+.05*sin(5.*atan(o.x,-o.y)+p.z*dir*3./H+t*.7),a=atan(o.x,-o.y)*.15915494+t*spin(H)*.15915494,lod=log2(max(px*230./H,1.))+1.3*smoothstep(.0035,.0012,px/H)/* close by its lines are drawn softer, or it looks like cut marble */;
   vec4 A=textureLod(pic,vec2(a+v*.2,v*.85-a),lod),B=textureLod(pic,vec2(3.*a+v*.2*2.+.3,v*2.1-3.*a)+(A.xy-.5)*.10,lod+1.);float hh=A.b*.5+B.b*.5,lace=A.a*.45+B.a*.55,m=e*mix(.50,.95,smoothstep(1.02,.62,k))*mix(.30,1.,smoothstep(.12,.50,k))/* at the very edge curds, not arcs: thin arcs were scratches */*smoothstep(.06,.22,r/H);
   h=mix(h,clamp(hh*1.15+(lace-.5)*.30-.06,0.,1.),m);vec3 er=vec3(o/r,dir);s=mix(s,er*((A.y-.5)*2.4+(B.y-.5)*1.8)+vec3(-er.y,er.x,0.)*(A.x-.5)*.6,m*.9);}
  if(k<1.&&e>0.){vec2 o=p.xy-EYE*H;/* its edge reaches out in arms, now here, now there */k+=(textureLod(pic,vec2(2.*(atan(o.x,-o.y)+t*spin(H))*.15915494,.21+t*.017),3.).b-.5)*.5*e*k*(1.-k)*4.;}

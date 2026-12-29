@@ -396,10 +396,10 @@ void main(){
 #endif
 #if PART!=4
  // where the tunnel closes the wall, the roof and the floor go over into the white water: first its breath, then heaps, crowns first
- float E=closes(uWave.y,uRun.w),px=length(fwidth(vP))*.7;if(t>.60&&(D<2.4-E||mist>.01)){float milk=smoothstep(.605,.64,t)*(1.-smoothstep(1.4,2.1,vP.x/H))*smoothstep(1.1-E,-1.2-E,D),k=max(milk*(1.-.62*smoothstep(.30,.95,flat_)),mist);vec3 p=vec3(vP.xy,D*H*dir);float t_=uRun.x*uPace;
+ float E=closes(uWave.y,uRun.w),px=length(fwidth(vP))*.7;if(t>.60&&(D<1.7-E||mist>.01)){float milk=smoothstep(.605,.64,t)*(1.-smoothstep(1.4,2.1,vP.x/H))*smoothstep(1.1-E,-1.2-E,D),k=max(milk*(1.-.62*smoothstep(.30,.95,flat_)),mist);vec3 p=vec3(vP.xy,D*H*dir);float t_=uRun.x*uPace;
   if(max(k,milk)>.004){col=mix(col,milk_(.36),smoothstep(0.,.8,max(k,milk))*mix(.5,.85,flat_));/* milky first */if(k>.03){vec4 q=whiteWater(uFoamTex,p,vFl.x,normalize(vN),k,turns(D,E),H,dir,t_,px);col=mix(col,q.rgb,q.a);}}
   // out of its foot foam runs flat over the floor towards you, drawn over to the wall, and thins out
-  float out_=smoothstep(.0,.55,flat_)*smoothstep(2.4-E,-.2-E,D)*(1.-smoothstep(1.55,2.05,vP.x/H));out_=out_*smoothstep(.06,.34,out_);if(out_>.02){teal_=1.;col=foamField(col,vec2((p.z*dir-t_*1.3)*.55,vP.x+t_*1.1),out_*.80,vec3(0.,1.,0.),V,dist,t_,1.2);}}
+  float out_=smoothstep(.0,.55,flat_)*smoothstep(1.7-E,-.4-E,D)*(1.-smoothstep(1.55,2.05,vP.x/H));out_=out_*smoothstep(.10,.42,out_);if(out_>.02){teal_=1.;col=foamField(col,vec2((p.z*dir-t_*1.3)*.55,vP.x+t_*1.1),out_*.80,vec3(0.,1.,0.),V,dist,t_,1.2);}}
 #endif
  col=mix(col,vAir.rgb,vAir.a);
  // to the screen's own scale: three roots instead of three powers, never more than .007 off
