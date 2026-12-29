@@ -40,7 +40,7 @@ async function get(u){const r=await fetch(u,{cache:'no-store',headers:{'user-age
  const m=JSON.parse(mb.toString('utf8'));
  ok(m.bakeId===id&&Array.isArray(m.packs)&&m.packs.length>0,`manifest: ${m.packs.length} packs, ${(m.bytes/1048576).toFixed(1)} MB gzip, ${(m.raw/1048576).toFixed(1)} MB raw`);
  if(info)ok(m.packs.length===info.packs&&m.raw===info.raw,'manifest agrees with current.json info');
- const v3=m.v===3;console.log(`note manifest v${m.v}${v3?` (${m.layout}, ${m.content})`:''}`);
+ const v3=m.v>=3;console.log(`note manifest v${m.v}${v3?` (${m.layout}, ${m.content})`:''}`);
  if(v3){const keys=m.packs.flatMap(p=>p.chunks);ok(m.content==='sha256-raw'&&m.packs.every(p=>/^\/island\/p\/[0-9a-f]{16}\.bin$/.test(p.file)),'v3: every pack is content-addressed under /island/p/');
   ok(!!m.ch&&keys.every(k=>typeof m.ch[k]==='string')&&new Set(keys).size===keys.length,`v3: ${keys.length} chunks, each with a content hash, no duplicates`);}
  let lm=null;try{lm=JSON.parse(fs.readFileSync(path.join(localRoot,id,'packs','manifest.json'),'utf8'));}catch{}

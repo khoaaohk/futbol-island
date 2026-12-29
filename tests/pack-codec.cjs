@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Island pack v2 codec (scripts/island-pack-codec.cjs + bake-island-packs.cjs filter 'q1'; device decoder lib/town/islandPacks.ts),
 // Nov 30 2026, lane pb-size. Checks: synthetic round trip (every kind, escapes, dedupe, raw fallbacks), the device (TS) decoder
-// gives bit-identical arrays to the Node reference, error bounds (position <= 2^-10 m, normal angle, palette exact, index exact),
+// gives bit-identical arrays to the Node reference, the own dedupe of pack v3 changes no value, error bounds (position <= 2^-10 m, normal angle, palette exact, index exact),
 // unknown pack / manifest versions are refused cleanly (version-mismatch), corrupt sections are 'integrity'. With a real bake
 // (--dir=<packs dir of a v1 or v2 bake>, default public/island/current.json) it also re-encodes N packs and reports the max errors.
 // usage: node tests/pack-codec.cjs [--dir=...] [--packs=6]
@@ -9,7 +9,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json');
 const P=require(path.join(base,'scripts/bake-island-packs.cjs')),C=require(path.join(base,'scripts/island-pack-codec.cjs'));
 function loadTs(file){const code=ts.transpileModule(fs.readFileSync(path.join(base,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- const mod={exports:{}};new Function('exports','module','require',code)(mod.exports,mod,id=>req(id));return mod.exports;}
+ const mod={exports:{}};new Function('exports','module','require',code)(mod.exports,mod,id=>id==='./islandPacks'?L:req(id));return mod.exports;}
 const L=loadTs('lib/town/islandPacks.ts');
 const args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};
 const f32=a=>new Float32Array(a.bytes.buffer.slice(a.bytes.byteOffset,a.bytes.byteOffset+a.bytes.length));
@@ -55,15 +55,33 @@ L.decodePackSliced(ab(buf),'syn',0).then(sl=>{assert.equal(sl.length,dec.length)
 // v1 packs still decode exactly
 {const b1=P.encodePack(syn,{filter:'index-delta'}),d1=L.decodePack(ab(b1),'v1');const e=compare(syn,d1);assert.ok(e.pos===0&&e.color===0&&e.uv===0&&e.nrmDeg<0.05,'v1 exact '+JSON.stringify(e));}
 // unknown versions: refused cleanly
-{const bad=Buffer.from(buf);const j=JSON.stringify({...head,v:3});const h=Buffer.alloc(buf.readUInt32LE(4),0x20);h.write(j);
- if(j.length<=h.length){h.copy(bad,8);assert.throws(()=>L.decodePack(ab(bad),'v3'),e=>e.reason==='version-mismatch');}}
+{const bad=Buffer.from(buf);const j=JSON.stringify({...head,v:4});const h=Buffer.alloc(buf.readUInt32LE(4),0x20);h.write(j);
+ assert.ok(j.length<=h.length);h.copy(bad,8);assert.throws(()=>L.decodePack(ab(bad),'v4'),e=>e.reason==='version-mismatch');}
+// own dedupe (pack v3, Dec 29 2026): the same values as without it, bit for bit, as floats and in the compact form; v2 packs (no own dedupe) still
+// decode; a damaged section is refused, never a wrong island
+{assert.equal(head.v,3);assert.equal(P.PACK_V,3);
+ const withHead=(b,edit)=>{const h=JSON.parse(b.subarray(8,8+b.readUInt32LE(4)));edit(h);const j=Buffer.from(JSON.stringify(h)),n=(j.length+3)&~3,pre=Buffer.alloc(8);pre.writeUInt32LE(P.MAGIC,0);pre.writeUInt32LE(n,4);return Buffer.concat([pre,j,Buffer.alloc(n-j.length,0x20),b.subarray(8+b.readUInt32LE(4))]);};
+ const {decodeSmall}=loadTs('lib/town/islandPackSmall.ts'),bytes=a=>Buffer.from(a.array.buffer,a.array.byteOffset,a.array.byteLength);
+ const n=4000,flat={position:new Float32Array(n*3),normal:new Float32Array(n*3),color:new Float32Array(n*3)};// a flat-shaded sheet: every corner its own vertex, places, directions and colours repeat
+ for(let i=0;i<n;i++){const f=Math.floor(i/3),q=(i%3)+f%50;flat.position.set([q*.5,Math.floor(f/50)*.25,(q*q)%7],i*3);flat.normal.set([[0,1,0],[.6,.8,0],[0,.6,.8]][f%3],i*3);flat.color.set([(f%11)/11,(f%5)/5,.25],i*3);}
+ const rows=[...syn,{key:'flat',count:n,attributes:Object.fromEntries(Object.entries(flat).map(([k,a])=>[k,sec(a,'f32',3)])),index:null,sphere:[0,0,0,1],box:[0,0,0,1,1,1]}];
+ const plain=withHead(P.encodePack(rows,{filter:'q1',codec:{own:0}}),h=>{h.v=2;assert.ok(!JSON.stringify(h.chunks).includes('"u":')||h.chunks.every(c=>Object.values(c.a).every(a=>!a.q||!a.q.r)));}),own=P.encodePack(rows,{filter:'q1'});
+ const oh=JSON.parse(own.subarray(8,8+own.readUInt32LE(4))),used=oh.chunks.flatMap(c=>Object.keys(c.a).filter(k=>c.a[k].q&&c.a[k].q.r));for(const k of ['position','normal','color'])assert.ok(used.includes(k),'own dedupe used for '+k);
+ {const one=o=>P.encodePack(rows.slice(-1),{filter:'q1',codec:o}).length,b=one({own:0}),c=one({});assert.ok(c<b*.8,'a flat-shaded chunk gets smaller: '+b+' -> '+c);}
+ for(const compact of [false,true]){L.packWeld.v=compact?decodeSmall:undefined;const a=L.decodePack(ab(plain),'v2'),b=L.decodePack(ab(own),'v3');assert.equal(a.length,b.length);
+  a.forEach((c,i)=>{for(const k in c.attributes){assert.equal(b[i].attributes[k].type,c.attributes[k].type);assert.ok(bytes(c.attributes[k]).equals(bytes(b[i].attributes[k])),`${c.key} ${k} the same ${compact?'compact':'floats'}`);}assert.deepEqual(b[i].index&&Array.from(b[i].index.array),c.index&&Array.from(c.index.array));});
+  if(compact)assert.ok(Object.values(b[b.length-1].attributes).some(x=>x.type==='i8')&&Object.values(b[b.length-1].attributes).some(x=>x.type==='f16'),'the compact form is really used');}
+ const at=oh.chunks.findIndex(c=>c.key==='flat'),refused=(edit,what)=>{for(const compact of [false,true]){L.packWeld.v=compact?decodeSmall:undefined;assert.throws(()=>L.decodePack(ab(withHead(own,h=>edit(h.chunks[at].a))),what),e=>e.reason==='integrity',what);}};
+ for(const k of ['position','normal','color']){refused(a=>{a[k].q.r.u-=1;},k+': one item too few');refused(a=>{a[k].q.r.u+=1;},k+': one item too many');refused(a=>{a[k].q.r.u=1e9;},k+': more items than vertices');refused(a=>{a[k].q.r.o=1e9;},k+': section outside');}
+ L.packWeld.v=undefined;console.log(`own dedupe: ${used.length} attributes, ${plain.length} -> ${own.length} B raw, the same values bit for bit (floats + compact), 12 damaged packs refused`);}
 {const h2=JSON.parse(JSON.stringify(head));h2.chunks[0].a.position.q.k='z';const j=Buffer.from(JSON.stringify(h2));const pre=Buffer.alloc(8);pre.writeUInt32LE(P.MAGIC,0);pre.writeUInt32LE((j.length+3)&~3,4);
  const pad=Buffer.alloc(((j.length+3)&~3)-j.length,0x20);const b=Buffer.concat([pre,j,pad,buf.subarray(8+buf.readUInt32LE(4))]);assert.throws(()=>L.decodePack(ab(b),'kz'),e=>e.reason==='version-mismatch');}
 {const bad=Buffer.from(buf.subarray(0,buf.length-200));assert.throws(()=>L.decodePack(ab(bad),'short'),e=>e.reason==='integrity');}
 const mf=v=>({ok:true,status:200,arrayBuffer:async()=>ab(Buffer.from(JSON.stringify({format:'fi-island-packs',v,packs:[]})))});
 const manifestChecks=Promise.all([
- L.loadManifest('/x/',{fetchImpl:async()=>mf(4),retries:0}).then(()=>assert.fail('v4 accepted'),e=>assert.equal(e.reason,'version-mismatch')),
- L.loadManifest('/x/',{fetchImpl:async()=>mf(3),retries:0}).then(m=>assert.equal(m.v,3)),/* packs-stable: manifest v3 (pack headers stay v1 / v2) */
+ L.loadManifest('/x/',{fetchImpl:async()=>mf(5),retries:0}).then(()=>assert.fail('v5 accepted'),e=>assert.equal(e.reason,'version-mismatch')),
+ L.loadManifest('/x/',{fetchImpl:async()=>mf(3),retries:0}).then(m=>assert.equal(m.v,3)),/* packs-stable: manifest v3 (pack headers v1 / v2) */
+ L.loadManifest('/x/',{fetchImpl:async()=>mf(4),retries:0}).then(m=>assert.equal(m.v,4)),/* the same with pack headers v3 */
  L.loadManifest('/x/',{fetchImpl:async()=>mf(2),retries:0}).then(m=>assert.equal(m.v,2)),
  L.loadManifest('/x/',{fetchImpl:async()=>mf(1),retries:0}).then(m=>assert.equal(m.v,1))]);
 console.log(`synthetic: ${syn.length} chunks, kinds ${[...kinds].join(' ')}, raw ${buf.length} B; max error pos ${(e1.pos*1000).toFixed(3)} mm, normal ${e1.nrmDeg.toFixed(4)} deg, uv ${e1.uv.toExponential(2)}, colour ${e1.color}`);

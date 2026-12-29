@@ -17,16 +17,16 @@
 //    the chunks it still needs are byte-identical in the new one).
 // Pack bytes themselves were already per-chunk (codec 'q1': dedupe, quantisation (2^-e grid per chunk), palettes all per chunk
 // attribute; gzip header mtime 0 in Node's zlib): checked by tests/packs-stable.cjs (two bakes -> identical files).
-// Manifest v3: {format, v:3, layout:'rings', content:'sha256-raw', bakeId, look, spawn, filter, encoding, raw, bytes, packs:[{id, file:
+// Manifest v3 (v4: the same fields, packs with header v3): {format, v:3, layout:'rings', content:'sha256-raw', bakeId, look, spawn, filter, encoding, raw, bytes, packs:[{id, file:
 // '/island/p/<hash>.bin', bytes, raw, hash, rsha, chunks:[stable keys], bounds, dist}], ch:{key: hash}}. Loader: lib/town/islandPacks.ts.
 // usage: node scripts/bake-island-stable.cjs [--dir=public/island/<bakeId>/packs]   (in place)
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto');
 const P=require('./bake-island-packs.cjs');
-const VERSION=3,CUT=16,MAX_RAW=6*1048576,PDIR='p';
+const VERSION=4/* Dec 29 2026: pack headers v3 inside (own dedupe); a page that is older refuses the manifest at once and builds the island itself, as with any bake that does not fit it */,CUT=16,MAX_RAW=6*1048576,PDIR='p';
 const align4=n=>(n+3)&~3;
 const sha=(b,n=16)=>crypto.createHash('sha256').update(b).digest('hex').slice(0,n);
-function offsets(c){const o=[];for(const k in c.a){o.push(c.a[k].o);if(c.a[k].q&&c.a[k].q.pl)o.push(c.a[k].q.pl.o);}if(c.r)o.push(c.r.o);if(c.x)o.push(c.x.o);return o;}
-function rebase(c,d){const e=JSON.parse(JSON.stringify(c));for(const k in e.a){e.a[k].o+=d;if(e.a[k].q&&e.a[k].q.pl)e.a[k].q.pl.o+=d;}if(e.r)e.r.o+=d;if(e.x)e.x.o+=d;return e;}
+function offsets(c){const o=[];for(const k in c.a){o.push(c.a[k].o);const q=c.a[k].q;if(q&&q.pl)o.push(q.pl.o);if(q&&q.r)o.push(q.r.o);}if(c.r)o.push(c.r.o);if(c.x)o.push(c.x.o);return o;}
+function rebase(c,d){const e=JSON.parse(JSON.stringify(c));for(const k in e.a){e.a[k].o+=d;const q=e.a[k].q;if(q&&q.pl)q.pl.o+=d;if(q&&q.r)q.r.o+=d;}if(e.r)e.r.o+=d;if(e.x)e.x.o+=d;return e;}
 /** Every chunk of a pack folder (v1 / v2 / v3; packs found by the manifest's `file`, relative to `dir` or under the island root). */
 function readChunks(dir,root=path.resolve(dir,'../..')){
  const m=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8')),out=[];

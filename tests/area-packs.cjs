@@ -42,7 +42,7 @@ function sameChunk(k,a,b){
  return bytesOf(Object.values(a.attributes)[0].array).length;
 }
 const A=decodeAll(dir),m=A.m;
-assert.equal(m.v,3);assert.equal(m.layout,'areas');assert.ok(m.areas&&m.arrival&&m.arrival.spawn,'area metadata');
+assert.equal(m.v,4);assert.equal(m.layout,'areas');assert.ok(m.areas&&m.arrival&&m.arrival.spawn,'area metadata');
 // ---- (a) identity with the ring bake
 const ringDir=arg('ring',path.join(root,'_ringsref'));
 if(fs.existsSync(path.join(ringDir,'manifest.json'))){const R=decodeAll(ringDir);assert.equal(A.chunks.size,R.chunks.size,'chunk count');let arr=0;

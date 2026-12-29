@@ -43,7 +43,7 @@ const serve=(root,dir,{gone=()=>false,manifest=null}={})=>{const calls=[];return
  else if(url.startsWith('/island/p/'))f=path.join(root,'p',url.slice(10));else f=path.join(dir,url.split('/').pop());
  if(gone(url)||!fs.existsSync(f))return new Response('',{status:404});return new Response(fs.readFileSync(f));}};};
 const meta=JSON.parse(fs.readFileSync(path.join(A.dir,'chunks-meta.json'),'utf8')).chunks,keyOf=new Map(meta.map(c=>[String(c.i),c.key]));
-{const m3=await L.loadManifest('/island/comic-x/packs/',{fetchImpl:serve(A.root,A.dir).fetch});assert.equal(m3.v,3);assert.equal(m3.content,'sha256-raw');
+{const m3=await L.loadManifest('/island/comic-x/packs/',{fetchImpl:serve(A.root,A.dir).fetch});assert.equal(m3.v,4);assert.equal(m3.content,'sha256-raw');
  const m2=JSON.parse(fs.readFileSync(path.join(src,'manifest.json'),'utf8'));
  const dec=(f,id)=>{const raw=zlib.gunzipSync(fs.readFileSync(f));return L.decodePack(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length),id);};
  const v2=new Map();for(const p of m2.packs)for(const c of dec(path.join(src,p.file),p.id))v2.set(keyOf.get(c.key),c);
