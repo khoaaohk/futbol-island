@@ -35,7 +35,8 @@ const GUESS={effectiveType:'3g',downlink:.7,rtt:400},WIFI={effectiveType:'4g',do
    assert.equal(L([file(0,1000,500000),file(500,1500,500000)]),1e6*8/1500e3);assert.equal(L([file(500,1500,500000),file(0,1000,500000)]),1e6*8/1500e3,'any order');
    assert.equal(L([file(0,1000,500000),file(5000,6000,500000)]),4,'a pause is not a slow line');assert.equal(L([file(0,1000,500000),file(200,300,500000)]),8,'one inside the other');
    assert.equal(L([file(0,1000,500000),{transferSize:0,responseStart:0,responseEnd:9000},{responseStart:5,responseEnd:9000},{transferSize:9e6,responseStart:0,responseEnd:9000}]),4,'cache, no size, no times');
-   assert.ok(Math.abs(L(code(5))-5)<.01);}finally{p.done();}});
+   assert.ok(Math.abs(L(code(5))-5)<.01);}finally{p.done();}
+  const q=page('?pb_line=.4',{files:code(20)});try{assert.equal(q.M.lineMbps(),.4,'&pb_line= pins it');assert.ok(q.M.lineMbps(code(20))>19);}finally{q.done();}});
  await ok('who takes which way: the measured line and the chip decide, whatever Chrome guesses',async()=>{
   // [chip, Mbit/s, phone, the ready-made island?]
   const G=page('').M,first=G.PB_ALL_FIRST_BYTES*8/1000;/* ms at 1 Mbit/s */

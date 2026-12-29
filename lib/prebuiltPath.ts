@@ -255,9 +255,11 @@ export const PB_SMALL_BYTES=.72*1048576,PB_ALL_FIRST_BYTES=4.35*1048576+PB_SMALL
 export const LINE_MIN_BYTES=400*1024,LINE_MAX_MS=15000;
 /** What the line has carried so far (Mbit/s): the bytes of every file of this page that came over the network, by the time at least one of them was
  *  arriving. The game's own code (3.3 MB, needed whichever way is taken) is the sample. While files are still on their way it reads low (their
- *  bytes are not counted yet), so it is a floor until all are in. Null: no Resource Timing sizes (old Safari), or the code came from the cache. */
+ *  bytes are not counted yet), so it is a floor until all are in. Null: no Resource Timing sizes (old Safari), or the code came from the cache.
+ *  `&pb_line=<Mbit/s>` pins it (tests), as `&pb_cpu=` pins the chip. */
 export function lineMbps(entries?:readonly {transferSize?:number;responseStart:number;responseEnd:number}[]):number|null{
- try{const L=(entries??performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter(e=>(e.transferSize??0)>0&&e.responseStart>0).sort((a,b)=>a.responseStart-b.responseStart);
+ try{const pin=entries?0:Number(new URLSearchParams(search()).get('pb_line'));if(pin>0)return pin;
+  const L=(entries??performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter(e=>(e.transferSize??0)>0&&e.responseStart>0).sort((a,b)=>a.responseStart-b.responseStart);
   let bytes=0,ms=0,end=0;for(const e of L){bytes+=e.transferSize!;if(e.responseEnd>end){ms+=e.responseEnd-Math.max(end,e.responseStart);end=e.responseEnd;}}
   return bytes>=LINE_MIN_BYTES&&ms>0?bytes*8/(ms*1000):null;}catch{return null;}}
 const touch=()=>{try{return matchMedia('(pointer:coarse)').matches;}catch{return false;}};
