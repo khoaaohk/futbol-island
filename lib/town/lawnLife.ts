@@ -4,6 +4,7 @@ import {leafMound,shadeTree} from './comicPlants';
 import type {TreeSpecies} from './comicTrees';
 import {COMIC_FACADES} from './comicFacadesDress';
 import {VENUES} from './venues';import {fieldLightLayout} from './fieldLightLayout';
+import {stadium2On} from './stadium2Gate';import {RL_PIECES} from './stadium2/roadLink';
 
 /**
  * Life on the lawns (Dec 28 2026, comic look only; owner: "Lawns: groups of palms, bushes, flowers; softer edges grass / path", "paths to
@@ -102,9 +103,11 @@ type Rough=Partial<Rect>&{x:number;z:number;visualW?:number;visualD?:number;base
 export type LawnSource=LawnTools&{roads:readonly Rect[];junctions:readonly {x:number;z:number}[];areas:readonly (Rect&{kind:string})[];buildings:readonly (Rect&{label?:string;name?:string})[];obstacles:readonly Rough[];assets:readonly Rough[];points:readonly {x:number;z:number}[];houses:readonly {label:string;x?:number;z?:number}[];/** the built town: what lies or stands on the grass without being in any of these lists (a painted practice ground, a picnic cloth) */town:T.Object3D};
 /** Every low thing drawn on or just over the ground, by its box. */
 function drawn(town:T.Object3D):Rect[]{const out:Rect[]=[],b=new T.Box3();for(const c of town.children)c.traverse(o=>{const m=o as T.Mesh;if(!m.isMesh||!m.geometry)return;b.setFromObject(m);const w=b.max.x-b.min.x,d=b.max.z-b.min.z,h=b.max.y-b.min.y;if(b.min.y>2.2||b.max.y<-.2||w>34||d>34||(h>.4?w>9||d>9:w*d>700))return;out.push({x:(b.min.x+b.max.x)/2,z:(b.min.z+b.max.z)/2,w,d});});return out;}
+/** The stadium's two link roads and their pavements, where they meet the town's streets: built after the lawns and in none of world.ts's lists (Dec 29 2026: three palms and a flower bed stood in the north one). */
+const links=():Rect[]=>stadium2On()?RL_PIECES.map(({poly})=>{const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]),x=Math.min(...xs),z=Math.min(...zs),w=Math.max(...xs)-x,d=Math.max(...zs)-z;return {x:x+w/2,z:z+d/2,w,d};}):[];
 export function lawnWorld(s:LawnSource):LawnWorld{const grow=(r:Rect,m:number):Rect=>({x:r.x,z:r.z,w:r.w+m,d:r.d+m}),pitches=VENUES.filter(v=>!((v.elevation??0)>0));
  return {lawn:(x,z)=>s.ground(x,z)!==null,corners:s.junctions,
-  paved:[...s.roads.map(r=>grow(r,.5)),...s.junctions.map(j=>({x:j.x,z:j.z,w:12.6,d:12.6})),...s.areas.filter(a=>a.kind!=='garden'&&a.kind!=='grass'),...pitches.map(v=>({x:v.x,z:v.z,w:v.width+6,d:v.length+6}))],
+  paved:[...links(),...s.roads.map(r=>grow(r,.5)),...s.junctions.map(j=>({x:j.x,z:j.z,w:12.6,d:12.6})),...s.areas.filter(a=>a.kind!=='garden'&&a.kind!=='grass'),...pitches.map(v=>({x:v.x,z:v.z,w:v.width+6,d:v.length+6}))],
   taken:[...LATE,...drawn(s.town),...s.buildings,...s.obstacles.filter(o=>!((o.floor??0)>2.2)).map(o=>({x:o.x,z:o.z,w:o.w??1,d:o.d??1})),...s.assets.filter(a=>!((a.baseY??0)>2.2)).map(a=>({x:a.x,z:a.z,w:Math.max(a.w??.4,(a.visualW??0)*.55),d:Math.max(a.d??.4,(a.visualD??0)*.55)})),...pitches.flatMap(v=>fieldLightLayout(v).posts.map(p=>({x:v.x+p.x,z:v.z+p.z,w:1,d:1})))],
   /* the run-off behind and beside a pitch stays open, a goal mouth most of all; so do meeting points and sign posts */
   keep:[...STROLL,...pitches.map(v=>({x:v.x,z:v.z,w:v.width+11,d:v.length+15})),...s.points.map(p=>({x:p.x,z:p.z,w:3,d:3}))],
