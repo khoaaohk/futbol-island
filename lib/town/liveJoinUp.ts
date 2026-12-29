@@ -23,7 +23,7 @@ export const UP={
   soon:20,sure:4,
   /** Upright: where I stand on the screen when nothing pulls (share of the free height from its top), how low the goal we attack may slide
    *  and how high our own goal line may climb (px from the free part's top / bottom): there the view stops and I run on through the picture. */
-  me:.78,goalLow:80,goalLowNear:180,ownHigh:24,
+  me:.78,goalLow:80,goalLowNear:250,ownHigh:24,
   /** Upright, close to the goal we attack: the lens comes this much nearer than `near` (share), so the goal, the mark and I are bigger when I shoot. */
   closer:.2,
   /** … and the team-mate with the ring counts this much less there (share): the shot comes first, a cue at the edge points at him when he is off the picture. */
