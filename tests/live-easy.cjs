@@ -125,7 +125,7 @@ t('AI-only matches do not know about any of it',()=>{const Sm=require('./fixture
 t('the pages: one bad number cannot empty the picture, notes wait for the whistle, the look stays where it was',()=>{
   const town=fs.readFileSync('components/Town.tsx','utf8'),rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8'),jobs=fs.readFileSync('components/IslandJobs.tsx','utf8'),css=fs.readFileSync('components/LiveJoinHud.module.css','utf8');
   assert.match(town,/if\(!Number\.isFinite\(camera\.position\.x\+camera\.position\.y\+camera\.position\.z\)&&Number\.isFinite\(camTarget\.x\+camTarget\.y\+camTarget\.z\)\)camera\.position\.copy\(camTarget\);\s*if\(!learningFormat\.current&&!roofCamOn\)\{camera\.position\.lerp\(camTarget/,'before the follow lerp');
-  assert.match(jobs,/toastHeld=[^;]*\|\|inMatch;/,'the daily coins card waits for the end of the match');assert.match(rt,/liveJoinOn\.set\(state\.phase==='joined'&&format!==null\)/);
+  assert.match(jobs,/toastHeld=[^;]*\|\|inMatch;/,'the daily coins card waits for the end of the match');assert.match(rt,/liveJoinOn\.set\(state\.phase==='joined'&&format!==null\)/);assert.match(town,/const next=keepUpBusy\.current\|\|liveJoin\.joined[^?]*\?null:/,'no Talk button from the touchline in a match');
   assert.match(town,/partyLocal\(liveJoin\.bodyAt\(matchBody\)\?\?location/,'others see the player who wears my look');assert.match(css,/\.b\[data-mode="switch"\]\{background:/);
 });
 t('hidden numbers: a scripted child (slow, unsteady thumbs) on the small pitches has the ball, finds his team-mates, never plays an accidental long ball',()=>{

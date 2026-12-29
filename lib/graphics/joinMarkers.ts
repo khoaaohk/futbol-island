@@ -10,17 +10,25 @@ import {comicFx,fxMaterial,fxQuad,fxInst} from './comicFx';
 // Shoot is held the goal mouth shows five soft glowing aim marks (one InstancedMesh, +1 draw call, only while aiming):
 // the picked one large and bright, the others small. Transform / opacity only; reduced motion: no pulse. The head chevron is the existing hidden-
 // player pin (lib/graphics/hiddenPlayerMarker.ts pinAt).
-function compassGeometry(inner:number,outer:number,segments:number){
-  const pos:number[]=[];
+function compassShape(inner:number,outer:number,segments:number,rim=0,pointer=true){
+  const pos:number[]=[];inner-=rim;outer+=rim;
   for(let i=0;i<segments;i++){
     const a0=i/segments*Math.PI*2,a1=(i+1)/segments*Math.PI*2;
     const p=(r:number,a:number)=>[Math.sin(a)*r,0,Math.cos(a)*r];
     pos.push(...p(inner,a0),...p(outer,a0),...p(outer,a1),...p(inner,a0),...p(outer,a1),...p(inner,a1));
   }
   // chevron beyond the ring along +z (local "forward")
-  const base=outer+.08,tip=outer+.55,half=.36,notch=outer+.3;
-  pos.push(-half,0,base,0,0,tip,0,0,notch, 0,0,notch,0,0,tip,half,0,base);
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeBoundingSphere();return g;
+  if(pointer){const o=outer-rim,base=o+.08-rim,tip=o+.55+rim*2,half=.36+rim*1.5,notch=o+.3-rim;pos.push(-half,0,base,0,0,tip,0,0,notch, 0,0,notch,0,0,tip,half,0,base);}
+  return pos;
+}
+function shapeGeometry(pos:number[]){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeBoundingSphere();return g;}
+const compassGeometry=(inner:number,outer:number,segments:number)=>shapeGeometry(compassShape(inner,outer,segments));
+/** Easy matches: white shapes with a thin dark rim (m), or they are lost on sand and among the lines of a pitch. The rim is the same shape a
+ *  little larger, in front of it in the same geometry (nothing writes depth, so the later triangles lie on top): still one draw. */
+const RIM=.08;
+function rimmed(dark:number[],white:number[]){
+  const pos=[...dark,...white],col=new Float32Array(pos.length).fill(1),ink=new T.Color('#12353d');for(let i=0;i<dark.length;i+=3){col[i]=ink.r;col[i+1]=ink.g;col[i+2]=ink.b;}
+  const g=shapeGeometry(pos);g.setAttribute('color',new T.Float32BufferAttribute(col,3));return g;
 }
 /** A flat chevron pointing along local +z (the receiver arrow), built once. */
 function chevronGeometry(half:number,len:number,notch:number){
@@ -29,8 +37,9 @@ function chevronGeometry(half:number,len:number,notch:number){
 /** Easy matches: the dotted line from me to the team-mate who gets the ball, one strip along local +z; `setDrawRange` shows as much as fits. */
 const DASH={len:.44,gap:.36,half:.09,most:60} as const;
 function dashGeometry(){
-  const pos:number[]=[];for(let i=0;i<DASH.most;i++){const a=i*(DASH.len+DASH.gap),b=a+DASH.len,w=DASH.half;pos.push(-w,0,a,-w,0,b,w,0,b, -w,0,a,w,0,b,w,0,a);}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeBoundingSphere();return g;
+  const pos:number[]=[],col:number[]=[],ink=new T.Color('#12353d');
+  for(let i=0;i<DASH.most;i++)for(const r of [RIM*.7,0]){const a=i*(DASH.len+DASH.gap)-r,b=a+DASH.len+r*2,w=DASH.half+r;pos.push(-w,0,a,-w,0,b,w,0,b, -w,0,a,w,0,b,w,0,a);for(let k=0;k<6;k++)r?col.push(ink.r,ink.g,ink.b):col.push(1,1,1);}
+  const g=shapeGeometry(pos);g.setAttribute('color',new T.Float32BufferAttribute(col,3));return g;
 }
 function ringGeometry(inner:number,outer:number,segments:number){const g=new T.RingGeometry(inner,outer,segments);g.rotateX(-Math.PI/2);return g;}
 /** The mark's drawing on the screen, at least (CSS px; its ring is three quarters of it), and at most (m): from far away it was 24 px of thin line. */
@@ -42,12 +51,12 @@ export function createJoinMarkers(scene:T.Scene,easy=false){
   // (the Pass halo an open drawn ring, the aim marks inked targets, the call ping a drawn ring that pops off). Same meshes and draws.
   const fx=comicFx(),flat=(g:T.BufferGeometry)=>{g.rotateX(-Math.PI/2);return g;};
   const material=new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:.92,depthWrite:false,side:T.DoubleSide});
-  const compassGeo=compassGeometry(.72,.9,40);
+  const compassGeo=easy?rimmed(compassShape(.72,.92,40,RIM),compassShape(.72,.92,40)):compassGeometry(.72,.9,40);
   const make=(g:T.BufferGeometry,name:string)=>{const m=new T.Mesh(g,material);m.name=name;m.visible=false;m.renderOrder=3;m.frustumCulled=false;scene.add(m);return m;};
   const compass=make(compassGeo,'join-compass'),forward=make(compassGeo,'join-forward-target');forward.scale.setScalar(.7);
   const passMat=new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:1,depthWrite:false,side:T.DoubleSide,toneMapped:false});
   const haloMat=fx?fxMaterial({color:'#ffd23f',opacity:.3,cut:.05,name:'comic-fx-join-halo'}):new T.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide,toneMapped:false,blending:T.AdditiveBlending});
-  const passGeo=easy?ringGeometry(.92,1.2,44):ringGeometry(.6,.86,40),haloGeo=fx?flat(fxQuad('ripple',1.62)):ringGeometry(.86,1.32,40);
+  const passGeo=easy?rimmed(compassShape(.92,1.2,44,RIM,false),compassShape(.92,1.2,44,0,false)):ringGeometry(.6,.86,40),haloGeo=fx?flat(fxQuad('ripple',1.62)):ringGeometry(.86,1.32,40);
   const pass=new T.Mesh(passGeo,passMat),halo=new T.Mesh(haloGeo,haloMat);pass.name='join-pass-target';halo.name='join-pass-halo';
   // Receiver arrow (Nov 7 2026): a chevron just short of the Pass ring pointing along the pass (you → him), so the kid sees WHO
   // the pass goes to even in a crowd. Shares the ring's material; +1 draw call only while the ring shows. Static (no pulse).
@@ -64,7 +73,7 @@ export function createJoinMarkers(scene:T.Scene,easy=false){
   let aimSel=-2,jumpAt=-9,jumped=false;
   const plate=easy&&fx?new T.Mesh(fxQuad('disc',.42),fxMaterial({color:'#fff6dc',depthTest:false,name:'comic-fx-join-mark'})):null;let viewH=844;
   if(plate){plate.name='join-aim-plate';plate.visible=false;plate.renderOrder=5;plate.frustumCulled=false;scene.add(plate);}
-  if(easy){material.color.set('#ffffff');material.opacity=1;passMat.color.set('#ffffff');haloMat.dispose();aimMat.depthTest=false;/* over players and net: always seen */aims.count=1;aims.renderOrder=6;aims.setColorAt(0,AIM_EASY);}
+  if(easy){material.color.set('#ffffff');material.opacity=1;passMat.color.set('#ffffff');material.vertexColors=passMat.vertexColors=true;material.toneMapped=false;haloMat.dispose();aimMat.depthTest=false;/* over players and net: always seen */aims.count=1;aims.renderOrder=6;aims.setColorAt(0,AIM_EASY);}
   // Teammates calling for the ball (Nov 5 2026, MatchSim.teamCallers): a soft ring pinging out round the caller's head (his arm is
   // up: choreo's `called` pose), up to two at once. One shared ring geometry, a material each (its own opacity); +1 draw call per
   // caller, only while one calls to the joined human. Transform / opacity only; reduced motion: a still ring.
@@ -85,7 +94,7 @@ export function createJoinMarkers(scene:T.Scene,easy=false){
     /** The assist's Pass target (NaN hides it); (fromX, fromZ) the passer: the receiver arrow points from him along the pass. */
     passTarget(x:number,y:number,z:number,time:number,reduced:boolean,fromX=NaN,fromZ=NaN){pass.visible=Number.isFinite(x);halo.visible=pass.visible&&!easy;
       if(easy){const dx=x-fromX,dz=z-fromZ,d=Math.hypot(dx,dz),n=pass.visible&&d>3?Math.min(DASH.most,Math.floor((d-2.6+DASH.gap)/(DASH.len+DASH.gap))):0;arrow.visible=n>0;
-        if(n>0){arrowGeo.setDrawRange(0,n*6);arrow.position.set(fromX+dx/d*1.35,y+.13,fromZ+dz/d*1.35);arrow.rotation.y=Math.atan2(dx,dz);}
+        if(n>0){arrowGeo.setDrawRange(0,n*12);arrow.position.set(fromX+dx/d*1.35,y+.13,fromZ+dz/d*1.35);arrow.rotation.y=Math.atan2(dx,dz);}
         if(pass.visible){pass.position.set(x,y+.14,z);pass.scale.setScalar(reduced?1:1+.07*Math.sin(time*4.2));}return;}
       {const dx=x-fromX,dz=z-fromZ,d=Math.hypot(dx,dz);arrow.visible=pass.visible&&d>3;if(arrow.visible){arrow.position.set(x-dx/d*1.95,y+.14,z-dz/d*1.95);arrow.rotation.y=Math.atan2(dx,dz);}}
       if(!pass.visible)return;pass.position.set(x,y+.14,z);halo.position.set(x,y+.13,z);
