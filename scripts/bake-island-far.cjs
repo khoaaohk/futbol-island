@@ -32,7 +32,7 @@ const SKIP_RECIPE=/applyGroundTint|createTrailMaterial|groundingMaterial|Pond|su
 const SKIP_ROLE=/windowPaint/;
 /** a textured material's colour stands for its picture's average (no picture decode in Node): a warm light grey */
 const TEX_AVG=[.72,.68,.62];
-const SMALL=2,FLAT=.6;
+const SMALL=2,FLAT=.6,LOW=1.1,LOW_SIZE=5;
 /** pieces of at most EXACT triangles (wall boxes, gable roofs, canopies) keep their own triangles; the rest are clustered */
 const EXACT=24;
 
@@ -248,17 +248,19 @@ function buildTile(src,grid,H,extra){
   const [x0,y0,z0,x1,y1,z1]=s.box;
   const size=Math.max(x1-x0,y1-y0,z1-z0);
   const albedo=i=>{const m=mat.c;return mat.vc&&col?[m[0]*col[i*3],m[1]*col[i*3+1],m[2]*col[i*3+2]]:m;};
+  /* a palm's fronds are a piece each and their lumps overlap round the hub: every second one, a little bigger, is the same crown (Dec 29 2026: 32 triangles less a palm, for the lawns' own palms) */
+  const frond=kind==='palm'&&y0>2.2;if(frond&&s.odd)continue;const wide=frond?1.12:.9;
   if(TREES.has(kind)){// the canopy: vertices in the top 45 % of the piece
    const cut=y0+(y1-y0)*(kind==='bush'?0:.55);let a=[0,0,0],n=0,cx0=Infinity,cz0=Infinity,cx1=-Infinity,cz1=-Infinity,cy0=Infinity;
    for(let v=s.v0;v<s.v1;v++){const y=pos[v*3+1];if(y<cut)continue;const x=pos[v*3],z=pos[v*3+2];if(x<cx0)cx0=x;if(x>cx1)cx1=x;if(z<cz0)cz0=z;if(z>cz1)cz1=z;if(y<cy0)cy0=y;const c=albedo(v);a[0]+=c[0];a[1]+=c[1];a[2]+=c[2];n++;}
-   if(n&&size>=1.5)lumps.push({x:(cx0+cx1)/2,y:(cy0+y1)/2,z:(cz0+cz1)/2,rx:Math.max(.8,(cx1-cx0)/2*.9),ry:Math.max(.8,(y1-cy0)/2*.95),rz:Math.max(.8,(cz1-cz0)/2*.9),c:a.map(v=>v/n),bottom:y0});
+   if(n&&size>=1.5)lumps.push({x:(cx0+cx1)/2,y:(cy0+y1)/2,z:(cz0+cz1)/2,rx:Math.max(.8,(cx1-cx0)/2*wide),ry:Math.max(.8,(y1-cy0)/2*.95),rz:Math.max(.8,(cz1-cz0)/2*wide),c:a.map(v=>v/n),bottom:y0});
    continue;}
   /* POP-1: a deck / pier surface over the sea (no ground under it): its up faces, exact (the far land does not carry it) */
   if(s.deck){if((t-i0)/3<=600)for(let i=i0;i<t;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];const f=face([pos[a*3],pos[a*3+1],pos[a*3+2]],[pos[b*3],pos[b*3+1],pos[b*3+2]],[pos[c*3],pos[c*3+1],pos[c*3+2]],albedo(a),null);if(f&&f.n[1]>.5){f.col=[0,1,2].map(k=>(albedo(a)[k]+albedo(b)[k]+albedo(c)[k])/3);faces.push(f);}}continue;}
   /* POP-1 (F2): a landmark's piece: its own triangles when simple, else its hull; never dropped by the size / flat / sliver rules */
   if(s.lm){if((t-i0)/3<=EXACT){if(size<.3)continue;}else{nHull+=hullFaces(s,albedo,faces);continue;}}
   else{
-  if(!kind&&size<SMALL)continue;
+  if(!kind&&(size<SMALL||size<LOW_SIZE&&y1-y0<LOW))continue;/* + beds of flowers, planters: low and small, under a pixel or two out there */
   if(Math.max(x1-x0,z1-z0)>120)continue;// long thin runs (rails, wires, sea-wall rails): not a skyline shape
   if(y1-y0<FLAT)continue;// ground overlays / decks: the far land carries the ground
   /* POP-1 (F2): a small complex piece (a round tower tier, a mast, a giant ball, a chimney) keeps its silhouette as a hull, unless it is the
@@ -330,7 +332,7 @@ function farChunks(root,bakeId,L,o={}){
       if(tr<=4){st.trestle++;if(!TREES.has(kind))trSrc.push({box:bx,mat,col,v0,v1,pos,idx,i0,i1:t});continue;}if(!ln){st.wet++;continue;}}
      if(!lm&&y1-y0<FLAT&&y0>-.6&&G.deck(bx)){deck=true;st.deck++;}}
     let q=byTile.get(tile);if(!q){q=[];byTile.set(tile,q);}
-    const rec={pos,col,idx,mat,v0,v1,i0,i1:t,kind,box:[x0,y0,z0,x1,y1,z1],mk:m.mat,ck:c.key,lm,deck};q.push(rec);if(o.all)o.all.push(rec);if(o.collect&&!TREES.has(kind)&&y1-y0>=FLAT&&(kind||Math.max(x1-x0,y1-y0,z1-z0)>=SMALL))o.collect.push(rec);}}}
+    const rec={pos,col,idx,mat,v0,v1,i0,i1:t,kind,odd:p&1,box:[x0,y0,z0,x1,y1,z1],mk:m.mat,ck:c.key,lm,deck};q.push(rec);if(o.all)o.all.push(rec);if(o.collect&&!TREES.has(kind)&&y1-y0>=FLAT&&(kind||Math.max(x1-x0,y1-y0,z1-z0)>=SMALL))o.collect.push(rec);}}}
  const out=[];let tris=0;const H=winHash(wins);const extra=G?trestleFaces(G,trSrc):new Map();for(const k of extra.keys())if(!byTile.has(k)&&(!want||want.has(k)))byTile.set(k,[]);
  for(const [tile,src] of [...byTile].sort((a,b)=>a[0]<b[0]?-1:1)){let g=o.grid||FAR_GRID,r=buildTile(src,g,H,extra.get(tile));while(r.tris>TILE_CAP&&g<12){g+=1;r=buildTile(src,g,H,extra.get(tile));}
   if(!r.tris)continue;tris+=r.tris;out.push({tile,r});}

@@ -7,7 +7,7 @@
 //   header = {v, filter, chunks:[{key, count, a:{name:{t,s,n?,o,l}}, x:{t,o,l,f?}|null, draw?, groups?, sphere, box, m?}]}
 //   t = 'f32'|'f16'|'u16'|'u32'|'i16'|'u8'|'i8'|'i32', s = itemSize, n = normalized, o = byte offset from the binary start,
 //   l = element count. Offsets are 4-aligned and the binary start is 4-aligned, so a typed-array VIEW sits directly on the pack.
-//   filter 'q1' (DEFAULT since Nov 30 2026, pack v2, lane pb-size): index sections as below, plus vertex dedupe and quantised float
+//   filter 'q1' (DEFAULT since Nov 30 2026, pack v2, v3 since Dec 29 2026, lane pb-size): index sections as below, plus vertex dedupe and quantised float
 //   attributes (scripts/island-pack-codec.cjs; 20.97 -> 9.30 MB gzip on the comic bake; scripts/pack-size-report.cjs). Loader accepts v1 + v2.
 //   filter 'index-delta' (v1) = every INDEX section (x.f='d') is stored delta-coded (value minus the previous one, mod 2^bits)
 //   and then byte-planar (byte 0 of every element, then byte 1, ...): measured on the comic bake, index 5.62 MB gzip -> 0.11 MB.
@@ -21,7 +21,7 @@
 //   --measure prints gzip-9 / brotli-9 totals for the filters instead of choosing one.
 // From another script: const {writePacks}=require('./bake-island-packs.cjs'); writePacks(chunks,{outDir,bakeId,look}).
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto');
-const FORMAT='fi-island-packs',VERSION=2,SPAWN={x:103,z:-20},MAGIC=0x31504946;// 'FIP1' little-endian
+const FORMAT='fi-island-packs',VERSION=2,PACK_V=3/* the pack HEADER of filter 'q1': 3 since Dec 29 2026 (own dedupe of an attribute, island-pack-codec.cjs) */,SPAWN={x:103,z:-20},MAGIC=0x31504946;// 'FIP1' little-endian
 const C=require('./island-pack-codec.cjs');
 const ELEM={f32:4,u32:4,i32:4,f16:2,u16:2,i16:2,u8:1,i8:1};
 const align4=n=>(n+3)&~3;
@@ -63,10 +63,10 @@ function encodePack(chunks,{filter='q1',codec={}}={}){
    if(d){const src=bytes,nb=Buffer.alloc(d.u*s*k);for(let j=0;j<d.u;j++)src.copy(nb,j*s*k,d.first[j]*s*k,(d.first[j]+1)*s*k);bytes=nb;len=d.u*s;}
    let enc=null;if(q1&&at.t==='f32')enc=C.encodeAttr(name,new Float32Array(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)),s,codec);
    const e={t:at.t,s,...(at.normalized?{n:1}:{})};
-   if(enc){const q=enc.q;if(enc.pal)q.pl.o=raw(enc.pal);a[name]={...e,o:raw(enc.main),l:len,q};}else a[name]={...e,o:raw(bytes),l:len};}
+   if(enc){const q=enc.q;if(enc.pal)q.pl.o=raw(enc.pal);if(enc.own)q.r.o=raw(enc.own);a[name]={...e,o:raw(enc.main),l:len,q};}else a[name]={...e,o:raw(bytes),l:len};}
   const x=c.index?{t:c.index.t,o:put(c.index,true),l:c.index.length,...(idxDelta?{f:'d'}:{})}:null;
   head.push({key:c.key,count:c.count,a,...(r?{r}:{}),x,...(c.draw?{draw:c.draw}:{}),...(c.groups?{groups:c.groups}:{}),sphere:c.sphere,box:c.box,...(c.meta?{m:c.meta}:{})});}
- let json=Buffer.from(JSON.stringify({v:q1?2:1,filter,chunks:head}),'utf8');const padded=align4(json.length);if(padded>json.length)json=Buffer.concat([json,Buffer.alloc(padded-json.length,0x20)]);
+ let json=Buffer.from(JSON.stringify({v:q1?PACK_V:1,filter,chunks:head}),'utf8');const padded=align4(json.length);if(padded>json.length)json=Buffer.concat([json,Buffer.alloc(padded-json.length,0x20)]);
  const pre=Buffer.alloc(8);pre.writeUInt32LE(MAGIC,0);pre.writeUInt32LE(json.length,4);
  return Buffer.concat([pre,json,...sections]);
 }
@@ -90,7 +90,7 @@ function chunksFromSpikeBake(dir){
  return {manifest:m,chunks:m.chunks.map(c=>{const attributes={};for(const k in c.attrs){const a=c.attrs[k];attributes[k]={...sec(a),itemSize:a.s,normalized:!!a.n};}
   return {key:String(c.i),count:c.count,attributes,index:c.index?sec(c.index):null,draw:c.draw,groups:c.groups,sphere:c.sphere,box:c.box,meta:{i:c.i,tag:c.tag,mat:c.mat,cast:c.cast}};})};
 }
-module.exports={FORMAT,VERSION,SPAWN,MAGIC,ELEM,fnv1a,shuffle,delta,planPacks,encodePack,writePacks,chunksFromSpikeBake};
+module.exports={FORMAT,VERSION,PACK_V,SPAWN,MAGIC,ELEM,fnv1a,shuffle,delta,planPacks,encodePack,writePacks,chunksFromSpikeBake};
 
 if(require.main===module){
  const args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};

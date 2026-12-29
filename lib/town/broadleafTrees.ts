@@ -57,7 +57,7 @@ const up=new T.Vector3(0,1,0);
 /** Comic look (lib/town/comicTrees.ts installComicTrees): one kit builds every tree, bush, pine and hedge swell in place of the
  *  builders below, returning the same data. null (the shipped look, always) = this file as it was. No import: tests load it alone. */
 export type TreeContext='street'|'park'|'summit'|'orchard';
-type TreeOptions={trunkTop?:number;trunkFoot?:number;sides?:number;low?:boolean;context?:TreeContext};
+type TreeOptions={trunkTop?:number;trunkFoot?:number;sides?:number;low?:boolean;context?:TreeContext;/** comic look only: this kind, not the spot's own */species?:'shade'|'tall'|'blossom'|'fruit'|'street'};
 type BushOptions={soft?:boolean;low?:boolean;lobes?:Lobe[];stretch?:readonly [number,number,number];/** the ground's (or the soil's) height in the bush's own space: a comic bush runs down into it */foot?:number};
 type BushData={leaves:T.BufferGeometry;shade:Float32Array;triangles:number;paint?:string};
 type PineData={leaves:T.BufferGeometry;shade:Float32Array;triangles:number;top:number;paint?:string};

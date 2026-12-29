@@ -40,7 +40,7 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
   const {createRooftopTravel}=L('lib/town/rooftopTravel.ts');
   const t=createRooftopTravel([...world.buildings,...world.walkSurfaces],obstacles,{x:0,z:0},world.roofObstacles,()=>0,world.landingExclusions,world.canopies);
   const RS=sources?null:L('lib/town/rowSlide.ts');if(RS)RS.installRowSlide();
-  return {L,S:L(SIM),V:L('lib/town/venues.ts'),FC:L('lib/town/fieldCollision.ts'),RS,t,obstacles};};
+  return {L,S:L(SIM),V:L('lib/town/venues.ts'),FC:L('lib/town/fieldCollision.ts'),RS,t,obstacles,scene:r.scene};};
  const NEW=await make(),OLD=await make({[SIM]:liveSrc});
  assert.equal(NEW.obstacles.length,OLD.obstacles.length,'same colliders both runs');
  let s=SEED>>>0;const rnd=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};
@@ -51,7 +51,9 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
  const is=(o,x,z,w)=>Math.abs(o.x-x)<.01&&Math.abs(o.z-z)<.01&&Math.abs(o.w-w)<.01;
  // SURF-ISLE (Dec 23 2026): bug round B took away a tree, three posts and two pocket bridges and moved a lamp and a post by 2 m, which again swapped all 2,000 walks. The walks are
  // drawn from the list as it was in 21cfbfa0d (same boxes, same order). The 22 walks flagged before this end on that release at the same spot and height to 1 cm.
- const was=obs.filter(o=>!is(o,-24.1,-215.3,.6)&&!is(o,131,-105.875,.38));assert.equal(was.length,obs.length-2,'the two moved boxes');
+ // LAWNS (Dec 29 2026, lib/town/lawnLife.ts): the palms, trees and bushes on the lawns are left out of the draws too; the walks meet them like everything else.
+ const lawn=new Set();NEW.scene.traverse(o=>{for(const q of o.userData?.lawnSolids??[])lawn.add(q);});assert.ok(lawn.size>60&&[...lawn].every(q=>obs.includes(q)),'the lawns\' boxes');
+ const was=obs.filter(o=>!lawn.has(o)&&!is(o,-24.1,-215.3,.6)&&!is(o,131,-105.875,.38));assert.equal(was.length,obs.length-lawn.size-2,'the two moved boxes');
  for(const [i,o] of [[51,{x:-8,z:-48,w:.56,d:.56,cornerRadius:.28,trunk:true}],[1665,{x:-22.5,z:-215.2,w:.6,d:.6}],[1865,{x:229.2,z:190.5,w:.4000000000000001,d:.4000000000000001}],[2214,{x:-131.6,z:49.2,w:.5,d:.5}],
   [3828,{x:131,z:-103.875,w:.38,d:.38}],[4003,{x:131.496,z:-103.934,w:.672,d:.263,pocket:true}],[4106,{x:229.2,z:190.962,w:.4,d:.584,pocket:true}]])was.splice(i,0,o);
  const boards=NEW.L('lib/town/jobs/jobCatalog.ts').JOBS.map(j=>j.board),draw=was.filter(o=>!is(o,116,-226.2,.24)&&!(Math.max(o.w,o.d)>2.9&&boards.some(b=>is(o,b.x,b.z,o.w))));

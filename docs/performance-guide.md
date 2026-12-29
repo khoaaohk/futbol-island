@@ -9023,6 +9023,17 @@ From a metre away the lines of light on the tunnel's wall had hard corners, as i
 - The long track behind the board (`surfTrail.ts`) begins without an edge, is torn on both sides and is down to threads after two seconds. The same two reads and 142 triangles.
 - Same moment, live and new, real build, upright: 20 draws and 39,162 triangles to 20 and 38,684 in the tunnel. Chip time on this Mac in the lab could not be told apart (differences of -0.25 to +0.27 ms with a spread of over 1 ms, other work running). No phone has measured it.
 
+### Town roofs, windows, thin things and lawns, 29 December 2026
+
+Four local commits, not released and not ready to join: the island's data packs grow by 1.75 MB served and the draw calls go up.
+
+- `roofLife.ts` furnishes the bare roofs and paints one wall by the Rooftop Knockout stairs (17,521 triangles). `lawnLife.ts` plants the grass that everything else leaves free: `planLawns` decides where, `buildLawnLife` what (about 81,000 triangles and some 50 rib-less palms, a fifth of it drawn near only). Both run in the bake. The client build swaps `townDress.ts` for `townDress.web.ts`, so the builders are a separate download for a device that builds the island itself. JavaScript before the first frame: 2,634 KB gzip, limit 2,642.85.
+- About a third of the window panes mirror the sky. The amount sits in `uv.x` of the pane, the wall shader costs what it did (`tests/walls.cjs`). Pitch lines work out how much of a pixel they cover (`softLines.ts`), one shader program more.
+- Data packs of the new-stadium world, measured by finding every new piece in the baked packs and writing the packs again without it: lawns +1,520 KB served, roofs +161, windows +23. A phone's first area: +1,272 KB in all. Colours per triangle cost 545 KB, flat normals 312. Working out the normals of flat pieces on the device could save up to 2.1 MB over the whole island (upper bound, smooth pieces counted too).
+- Draw calls on an upright phone at sunset, release (one visit) to this branch (three visits): museum 276 to 282-288, gardens 124 to 129-133, street 100 to 100-105, school from the air 202 to 207-213, town from the air 228 to 233-236. The wall painting, one visit each: 350 to 383. The island has 1,035 batches instead of 993. A casting piece placed with `cput` gets a batch of its own (`:cd`, shadow only near): 30 new ones. `comicFlush` pieces made 12 new non-casting ones. Almost all of these cells already had the casting batch the pieces could have joined.
+- The far stand-in holds the new plants with fewer triangles, because every palm of the island keeps the lump of every second frond and low things under 5 m are left out: 51,298 to 50,743 for the new-stadium world, 57,839 to 56,858 for the old one (cap 60,000). Its file is 3 KB bigger.
+- No phone has measured any of this.
+
 ### Surf stance, tunnel light, track and falls, 29 December 2026
 
 - Tunnel light at sunset (`surfWave.ts`): one constant and one product with `uTube`. The three sines that bend the relief push far less along the strokes: the strokes lie aslant, and the broad ones lay folded over themselves on 3 % of the wall (faint round edges, as of a bubble). `tests/surf-mesh.cjs` works the fold out from the shader's own numbers. No texture read, draw call or triangle more or less.

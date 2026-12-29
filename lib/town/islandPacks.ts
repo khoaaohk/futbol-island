@@ -15,9 +15,9 @@ type ArrivalSet={x:number;z:number;packs:string[];bytes:number;raw:number;arr?:n
 export const ISLAND_FORMAT='fi-island-packs',ISLAND_VERSION=2;
 /** Pack versions this loader decodes: 1 = plain attributes, 2 = filter 'q1' quantised attributes (pb-size, Nov 30 2026). Any other
  *  version is 'version-mismatch' -> the device builds the island as before. */
-export const ISLAND_VERSIONS:readonly number[]=[1,2,3];// packs-stable: 3 = MANIFEST v3 (stable keys, content-addressed /island/p/ files; scripts/bake-island-stable.cjs); pack headers stay v2
-/** flip-2: the PACK header versions this decoder reads (a manifest v3 still ships v2 packs; a v3 pack header is unknown = refused). */
-export const PACK_VERSIONS:readonly number[]=[1,2];
+export const ISLAND_VERSIONS:readonly number[]=[1,2,3,4];// packs-stable: 3 = MANIFEST v3 (stable keys, content-addressed /island/p/ files; scripts/bake-island-stable.cjs); 4 = the same, its packs have header v3
+/** flip-2: the PACK header versions this decoder reads. 3 (Dec 29 2026) = an attribute may have a dedupe of its own (`r`, `spread` below). */
+export const PACK_VERSIONS:readonly number[]=[1,2,3];
 const MAGIC=0x31504946;// 'FIP1'
 
 export type UnavailableReason='no-manifest'|'version-mismatch'|'fetch-failed'|'decode-unsupported'|'integrity'|'aborted'|'stale-bake';
@@ -99,7 +99,7 @@ function unfilterIndex(u8:Uint8Array,off:number,n:number,k:number,out:Uint16Arra
 // ---- v2 'q1' codec (pb-size, Nov 30 2026): mirror of scripts/island-pack-codec.cjs decodeAttr / expand (tests/pack-codec.cjs checks
 // both, bit for bit). A section holds `ncomp` streams of u16 codes, byte-planar, 0xFFFF = escape to the next u32 of the exception
 // list after the streams; signed streams are zig-zag deltas. Decodes to the same Float32 attributes as v1 (see the codec file).
-export type AttrCodec={k:'g';e:number;b:number[];x:number}|{k:'o';bits:number;x:number}|{k:'p';x:number;pl:{o:number;l:number}};
+export type AttrCodec=({k:'g';e:number;b:number[];x:number}|{k:'o';bits:number;x:number}|{k:'p';x:number;pl:{o:number;l:number}})&{/** pack v3: the streams hold only the `u` different items; `spread` puts them back */r?:{o:number;x:number;u:number}};
 export type Streams={u8:Uint8Array;o:number;e:number;end:number;n:number};
 export const streams=(u8:Uint8Array,off:number,ncomp:number,n:number,x:number,id:string):Streams=>{
  const end=off+ncomp*n*2+x*4;if(!Number.isInteger(n)||n<0||off<0||end>u8.length)throw new PrebuiltUnavailable('integrity',id+' q1 section');
@@ -113,9 +113,18 @@ export function readStream(st:Streams,signed:boolean,out:Float64Array|Int32Array
   if(signed){p+=(z>>>1)^-(z&1);out[i]=p;}else out[i]=z;}
  st.e=e;st.o=o+2*n;
 }
+/** Pack v3, an attribute's own dedupe: the different items wait in order of first use at the END of `w` (`s` words each, n vertices); each vertex
+ *  takes the next one (0) or the item used d vertices before it. In place: a write can never pass an item that still waits. */
+export function spread(u8:Uint8Array,start:number,r:{o:number;x:number;u:number},w:Uint32Array,s:number,n:number,id:string){
+ const st=streams(u8,start+r.o,1,n,r.x,id),t=intLane(n);let j=n-r.u;readStream(st,false,t,id);
+ for(let i=0,o=0;i<n;i++){const d=t[i],f=d?i-d:j++;if(f<0||f>=n)throw new PrebuiltUnavailable('integrity',id+' own dedupe');for(let k=0,q=f*s;k<s;k++)w[o++]=w[q++];}
+ if(j!==n)throw new PrebuiltUnavailable('integrity',id+' own dedupe count');
+}
+/** How many items the streams of an attribute hold (n vertices): all of them, or the different ones. */
+export function itemsOf(q:AttrCodec,n:number,id:string):number{const u=q.r?q.r.u:n;if(!(u>=0&&u<=n))throw new PrebuiltUnavailable('integrity',id+' own dedupe size');return u;}
 /** Pure: one 'q1' attribute section -> a new Float32Array (`l` floats). Throws PrebuiltUnavailable('integrity') on bad sections. */
 export function decodeQ1Attr(u8:Uint8Array,start:number,a:{s:number;o:number;l:number;q:AttrCodec},id='?'):Float32Array{
- const q=a.q,s=a.s,n=a.l/s,out=new Float32Array(a.l),tmp=n>LANE?new Float64Array(n):borrow().f;
+ const q=a.q,s=a.s,all=a.l/s,n=itemsOf(q,all,id),raw=new Float32Array(a.l),out=n<all?raw.subarray((all-n)*s):raw,tmp=n>LANE?new Float64Array(n):borrow().f;
  if(q.k==='g'){const st=streams(u8,start+a.o,s,n,q.x,id),sc=2**-q.e;
   for(let c=0;c<s;c++){readStream(st,true,tmp,id);const b=q.b[c];for(let i=0;i<n;i++)out[i*s+c]=(b+tmp[i])*sc;}}
  else if(q.k==='o'){if(s!==3)throw new PrebuiltUnavailable('integrity',id+' oct');const st=streams(u8,start+a.o,2,n,q.x,id),t2=n>LANE/2?new Float64Array(n):borrow().second;readStream(st,true,tmp,id);readStream(st,true,t2,id);
@@ -127,7 +136,8 @@ export function decodeQ1Attr(u8:Uint8Array,start:number,a:{s:number;o:number;l:n
   const pal=new Float32Array(u8.buffer,u8.byteOffset+start+q.pl.o,q.pl.l),np=q.pl.l/s;readStream(st,true,tmp,id);
   for(let i=0;i<n;i++){const v=tmp[i];if(!(v>=0&&v<np))throw new PrebuiltUnavailable('integrity',id+' palette index');for(let k=0;k<s;k++)out[i*s+k]=pal[v*s+k];}}
  else throw new PrebuiltUnavailable('version-mismatch',id+' codec '+(q as {k:string}).k);
- return out;
+ if(q.r)spread(u8,start,q.r,new Uint32Array(raw.buffer),s,all,id);
+ return raw;
 }
 /** Vertex dedupe (chunk `r`): rebuilds `count` vertices of itemSize s from `u` stored ones, in the original order. */
 function expandRemap(src:ViewArray,s:number,map:Int32Array,u:number,id:string):ViewArray{
