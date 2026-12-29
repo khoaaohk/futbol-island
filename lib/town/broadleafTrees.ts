@@ -57,15 +57,15 @@ const up=new T.Vector3(0,1,0);
 /** Comic look (lib/town/comicTrees.ts installComicTrees): one kit builds every tree, bush, pine and hedge swell in place of the
  *  builders below, returning the same data. null (the shipped look, always) = this file as it was. No import: tests load it alone. */
 export type TreeContext='street'|'park'|'summit'|'orchard';
-type TreeOptions={trunkTop?:number;trunkFoot?:number;sides?:number;low?:boolean;context?:TreeContext;/** comic look only: this kind, not the spot's own */species?:'shade'|'tall'|'blossom'|'fruit'|'street'};
+type TreeOptions={/** TREE_STATS: a lawn's own tree is counted apart, one that is only measured not at all */count?:'lawn'|'none';trunkTop?:number;trunkFoot?:number;sides?:number;low?:boolean;context?:TreeContext;/** comic look only: this kind, not the spot's own */species?:'shade'|'tall'|'blossom'|'fruit'|'street'};
 type BushOptions={soft?:boolean;low?:boolean;lobes?:Lobe[];stretch?:readonly [number,number,number];/** the ground's (or the soil's) height in the bush's own space: a comic bush runs down into it */foot?:number};
 type BushData={leaves:T.BufferGeometry;shade:Float32Array;triangles:number;paint?:string};
 type PineData={leaves:T.BufferGeometry;shade:Float32Array;triangles:number;top:number;paint?:string};
 export type ComicTreeKit={tree:(x:number,z:number,s:number,o:TreeOptions)=>BroadleafTree;bush:(x:number,z:number,r:number,o:BushOptions)=>BushData;pine:(x:number,z:number,s:number,o:{low?:boolean;base?:number})=>PineData;hedgeClump:(seed:number)=>T.BufferGeometry;lobe:(r:number,seed:number,sides?:number)=>T.BufferGeometry;clump:(rx:number,ry:number,rz:number,seed:number,foot:number,flower?:string)=>T.BufferGeometry};
 let comicKit:ComicTreeKit|null=null;
 /** What the builders in this file have made since load (either look): tests/comic-trees.cjs compares the island's tree triangles. */
-export const TREE_STATS={trees:0,treeTriangles:0,bushes:0,bushTriangles:0,pines:0,pineTriangles:0,hedgeClumps:0,hedgeTriangles:0,species:{} as Record<string,number>};
-const tally=<D extends {triangles:number}>(kind:'trees'|'bushes'|'pines',d:D,shape?:string):D=>{TREE_STATS[kind]++;TREE_STATS[kind==='trees'?'treeTriangles':kind==='bushes'?'bushTriangles':'pineTriangles']+=d.triangles;if(shape)TREE_STATS.species[shape]=(TREE_STATS.species[shape]??0)+1;return d;};
+export const TREE_STATS={trees:0,treeTriangles:0,/** the lawns' own trees (lawnLife.ts, comic look only), counted apart */lawnTrees:0,lawnTreeTriangles:0,bushes:0,bushTriangles:0,pines:0,pineTriangles:0,hedgeClumps:0,hedgeTriangles:0,species:{} as Record<string,number>};
+const tally=<D extends {triangles:number}>(kind:'trees'|'bushes'|'pines',d:D,shape?:string,count?:TreeOptions['count']):D=>{if(count==='none')return d;if(count==='lawn'){TREE_STATS.lawnTrees++;TREE_STATS.lawnTreeTriangles+=d.triangles;return d;}TREE_STATS[kind]++;TREE_STATS[kind==='trees'?'treeTriangles':kind==='bushes'?'bushTriangles':'pineTriangles']+=d.triangles;if(shape)TREE_STATS.species[shape]=(TREE_STATS.species[shape]??0)+1;return d;};
 export function setComicTreeKit(k:ComicTreeKit|null){comicKit=k;}
 export const comicTreeKit=()=>comicKit;
 /** A small shrub or a clump of flowers at (x, y, z), radii r: the comic look's leafy mound standing on `foot` (the soil, from y), else `plain()`
@@ -89,7 +89,7 @@ export function treeSize(x:number,z:number,o:{hero?:number;range?:number}={}):{h
  return {height,crown:.88+.26*spotHash(x,z,94)};
 }
 export function broadleafTree(x:number,z:number,s:number,o:TreeOptions={}):BroadleafTree{
- if(comicKit){const t=comicKit.tree(x,z,s,o);return tally('trees',t,t.shape);}
+ if(comicKit){const t=comicKit.tree(x,z,s,o);return tally('trees',t,t.shape,o.count);}
  const h=(k:number)=>spotHash(x,z,k),shape=BROADLEAF_SHAPES[Math.floor(h(1)*BROADLEAF_SHAPES.length)%BROADLEAF_SHAPES.length];
  // The tree's own pose: a yaw, a squash (wider or taller), a lean of up to ~4 degrees, all applied to clumps, branches and trunk alike.
  const size=treeSize(x,z);s*=size.height;
@@ -131,7 +131,7 @@ export function broadleafTree(x:number,z:number,s:number,o:TreeOptions={}):Broad
    b.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(up,dir.normalize())));b.translate(forkAt.x,forkAt.y-.05*s,forkAt.z);bark.push(b);}}
  const barkGeo=mergeGeometries(bark)!;bark.forEach(g=>g.dispose());
  const tri=(g:T.BufferGeometry)=>(g.index?g.index.count:g.getAttribute('position').count)/3;
- return tally('trees',{leaves,shade,bark:barkGeo,shape:shape.name,triangles:tri(leaves)+tri(barkGeo),top:bb.max.y,reach:rad,lobes:lobeMats,crown:{min:bb.min.clone(),max:bb.max.clone()}},shape.name);
+ return tally('trees',{leaves,shade,bark:barkGeo,shape:shape.name,triangles:tri(leaves)+tri(barkGeo),top:bb.max.y,reach:rad,lobes:lobeMats,crown:{min:bb.min.clone(),max:bb.max.clone()}},shape.name,o.count);
 }
 
 /** A round bush / planter shrub: 3 overlapping clumps in place of one ball (radius r, centre height y0 above its foot).

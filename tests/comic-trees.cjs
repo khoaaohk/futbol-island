@@ -40,20 +40,23 @@ const base=path.resolve(__dirname,'..');
  assert.ok(!Object.keys(ship.stats.species).some(k=>k.startsWith('comic-')),'shipped look: shipped shapes only');
  const C=comic.stats,S=ship.stats,O=off.stats;
  for(const k of ['trees','bushes','pines','hedgeClumps']){assert.equal(C[k],O[k],k+': same count with and without the kit');assert.equal(C[k],S[k],k+': same count as the shipped island');}
+ // the lawns' own trees stand in the comic look only and are counted apart: as many with the kit as without, none in the shipped look, and none dearer than a shipped tree
+ assert.ok(C.lawnTrees>=20&&C.lawnTrees===O.lawnTrees&&!S.lawnTrees,`the lawns' trees: ${C.lawnTrees} with the kit, ${O.lawnTrees} without, ${S.lawnTrees} in the shipped look`);assert.ok(C.lawnTreeTriangles/C.lawnTrees<=S.treeTriangles/S.trees,'a lawn tree costs no more than a shipped one');
  assert.ok(Object.keys(C.species).length>=5,'all five species grow on the island: '+JSON.stringify(C.species));
  // The lawns' own palms, trees and beds (lawnLife.ts, Dec 28 2026) look for free ground between everything that is drawn, so a bush of
  // another shape may move one of them a step: tests/lawn-life.cjs checks those. Every other collider must be the same.
- const ours=w=>{let own=[];w.scene.traverse(o=>{if(o.userData?.lawnSolids)own=o.userData.lawnSolids;});assert.ok(own.length>60&&own.every(o=>w.obstacles.includes(o)),'the lawns\' colliders are the world\'s own');const s=new Set(own);return JSON.stringify(w.obstacles.filter(o=>!s.has(o)));};
+ const lawnOwn=w=>{let own=[];w.scene.traverse(o=>{if(o.userData?.lawnSolids)own=o.userData.lawnSolids;});return own;},ours=w=>{const own=lawnOwn(w);assert.ok(own.length>60&&own.every(o=>w.obstacles.includes(o)),'the lawns\' colliders are the world\'s own');const s=new Set(own);return JSON.stringify(w.obstacles.filter(o=>!s.has(o)));};
  assert.equal(ours(comic),ours(off),'every collider identical with the kit on and off');
- const trees=w=>(w.world.assets||[]).filter(a=>/tree|planter|bush/.test(a.kind)).map(a=>[a.kind,a.x,a.z,a.w,a.d]);
+ const planted=(w,kind)=>{const own=new Set(lawnOwn(w).map(o=>o.x+','+o.z));return (w.world.assets||[]).filter(a=>kind.test(a.kind)&&!own.has(a.x+','+a.z));}/* without the lawns' own, see above */,trees=w=>planted(w,/tree|planter|bush/).map(a=>[a.kind,a.x,a.z,a.w,a.d]);
+ assert.ok(planted(comic,/tree|planter|bush/).length>=planted(ship,/tree|planter|bush/).length-24,'only the lawns\' own trees are left out');
  assert.equal(JSON.stringify(trees(comic)),JSON.stringify(trees(off)),'tree / planter assets: same place and collider size');
  {const key=a=>a.slice(0,5).join(','),only=w=>trees(w).filter(a=>a[0]==='tree'),comicSet=new Set(only(comic).map(key));let missing=0;for(const a of only(ship))if(!comicSet.has(key(a)))missing++;
   assert.ok(missing<=24,`the shipped trees keep their place and collider size in the comic look (${missing} differ: the comic dressers, kit on or off, replace about twenty with their own kits)`);}
- {const a=(w)=>(w.world.assets||[]).filter(a=>a.kind==='tree'),ca=a(comic),oa=a(off);let dh=0;for(let i=0;i<ca.length;i++)if(Number.isFinite(ca[i].canopyHeight)&&Number.isFinite(oa[i].canopyHeight))dh=Math.max(dh,Math.abs(ca[i].canopyHeight-oa[i].canopyHeight)/Math.max(1,oa[i].canopyHeight));assert.ok(dh<.5,`height class kept (largest canopy height change ${(dh*100).toFixed(0)} %)`);}
+ {const a=w=>planted(w,/^tree$/),ca=a(comic),oa=a(off);let dh=0;for(let i=0;i<ca.length;i++)if(Number.isFinite(ca[i].canopyHeight)&&Number.isFinite(oa[i].canopyHeight))dh=Math.max(dh,Math.abs(ca[i].canopyHeight-oa[i].canopyHeight)/Math.max(1,oa[i].canopyHeight));assert.ok(dh<.5,`height class kept (largest canopy height change ${(dh*100).toFixed(0)} %)`);}
  const avg=s=>s.treeTriangles/s.trees,total=s=>s.treeTriangles+s.bushTriangles+s.pineTriangles+s.hedgeTriangles;
  assert.ok(avg(C)<=avg(S),`a tree costs no more on average: ${avg(C).toFixed(0)} vs ${avg(S).toFixed(0)}`);assert.ok(C.bushTriangles<=S.bushTriangles&&C.pineTriangles<=S.pineTriangles&&C.hedgeTriangles<=S.hedgeTriangles);assert.ok(total(C)<=total(S));
  console.log('comic trees: ok\n '+table.join('\n '));
  console.log(` island (builders in broadleafTrees.ts): trees ${S.trees} x ${avg(S).toFixed(0)} = ${S.treeTriangles} -> ${avg(C).toFixed(0)} = ${C.treeTriangles}; bushes ${S.bushes}: ${S.bushTriangles} -> ${C.bushTriangles}; pines ${S.pines}: ${S.pineTriangles} -> ${C.pineTriangles}; hedge swells ${S.hedgeTriangles} -> ${C.hedgeTriangles}; total ${total(S)} -> ${total(C)}`);
- console.log(' species on the island: '+JSON.stringify(C.species));
+ console.log(` the lawns' own trees: ${C.lawnTrees} x ${(C.lawnTreeTriangles/C.lawnTrees).toFixed(0)}`);console.log(' species on the island: '+JSON.stringify(C.species));
  process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});
