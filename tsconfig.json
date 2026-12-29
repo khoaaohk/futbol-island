@@ -42,7 +42,8 @@
     ".next-stadium2/types/**/*.ts",
     ".next-noblock/types/**/*.ts",
     ".next-stadium2land/types/**/*.ts",
-    ".next-y2/types/**/*.ts"
+    ".next-y2/types/**/*.ts",
+    ".next-join28b/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

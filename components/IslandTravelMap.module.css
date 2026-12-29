@@ -21,9 +21,9 @@
 /* V / F / J key entries are buttons (tap = the tooltip); an invisible ::before grows the tap target to 44 px tall. */
 .legendTip{position:relative;display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .legendTip::before{content:'';position:absolute;inset:0 -5px}
-/* Tap targets (Oct 26 2026, owner): every key row and V / F / J button is a real 40 px tall box (was 22 px + an overlapping ::before
+/* Tap targets (Oct 26 2026, owner): every key row and V / F / J button is a real 44 px tall box, the same on the sea's side (40 until Dec 28 2026) (was 22 px + an overlapping ::before
    that the next row covered), so a thumb hits the chip it aims at; rows sit flush (no row gap) to keep the key compact. */
-.legend li,.legendTip{min-height:40px}
+.legend li,.legendTip{min-height:44px}
 .legendTip:focus-visible{outline:var(--btn-focus);outline-offset:4px;border-radius:999px}
 
 .frame{position:relative;flex:1;min-width:0;min-height:0;display:flex;border:6px solid #fff1d3;border-radius:36px 55px 32px 40px;box-shadow:0 8px 0 #183b3438;background:#83b5ac;overflow:hidden}

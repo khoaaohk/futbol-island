@@ -213,7 +213,7 @@ async function game(b, v) {
     await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^Get off/.test(x.textContent.trim())); b?.click(); }); await p.waitForTimeout(2500);
   }
   // ---- under water (Dec 27 2026): the sea's map, a place of it with its bubble, the sheet turned over to the island; then up again
-  await tryState('sea-map', async () => { await p.evaluate(() => { window.__fi2.selectRide('walk'); window.__fi2.teleport(349, 238, Math.PI); });
+  await tryState('sea-map', async () => { await p.evaluate(() => { window.__fi2.trainRide?.getOff?.(true);/* still in the seat after the train's screens: the dive never came (Dec 28 2026) */ }); await p.waitForTimeout(1500); await p.evaluate(() => { window.__fi2.selectRide('walk'); window.__fi2.teleport(349, 238, Math.PI); });
     await p.waitForFunction(() => { const r = window.__underIsle?.room; return r?.phase === 'ready' && r.world.ready && r.stats.all; }, null, { timeout: 90000 }); await p.waitForTimeout(800);
     await p.evaluate(() => [...document.querySelectorAll('button')].find((e) => /^Dive: a quick/.test(e.getAttribute('aria-label') || '') && e.getBoundingClientRect().width)?.click()); await p.waitForTimeout(3500);
     return await seaButton('[data-under-host]', '.ud-map') && await seaMap('[data-under-host]'); }, '[data-under-host]');

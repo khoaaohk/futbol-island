@@ -9,7 +9,8 @@ export const GAME_QUERY_KEYS=['from','panel'] as const;
 /** Oct 15 2026: only the game's own return trips open the game with `?from=`; any other value (a printed link's tag, e.g. the QR
  *  card's ?from=flyer, read once by the visit counter) shows the title screen like a bare `/`. Same list as next.config.mjs (GAME_FROM: old `/?from=` links redirect to /play). */
 export const GAME_FROM=['arcade','konbini','museum','shop','e2e','resume'] as const;// 'resume' = straight back in after an unplanned reload (lib/playSession.ts, Nov 30 2026)// 'e2e' = the Playwright suite's straight-into-the-game link (tests/e2e/helpers.ts), Oct 16 2026
-const gameQuery=(q:URLSearchParams)=>q.has('panel')||(GAME_FROM as readonly string[]).includes(q.get('from')||'');
+/** The page opens straight in the game, with no title in front of it (a room's leave, a resume, ?panel=). */
+export const gameQuery=(q:URLSearchParams)=>q.has('panel')||(GAME_FROM as readonly string[]).includes(q.get('from')||'');
 export type RootView='landing'|'game';
 
 /** Set when sessionStorage is unavailable (private modes that throw), so the switch still holds for this page's life. */

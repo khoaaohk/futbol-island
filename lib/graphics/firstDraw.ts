@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {noBlockFor} from './noBlockPrograms';import {lagOn} from '../lagSwitches';
+import {noBlockFor} from './noBlockPrograms';import {lagOn} from '../lagSwitches';import {gameQuery} from '../rootViewState';
 /**
  * first-draw (Dec 26 2026; `&lag_firstdraw=0` = as before; _recovery-nov20/calm/FIRST-DRAW-HANDOFF.md): THE FIRST DRAW OF A PROGRAM, WHERE NOBODY SEES IT.
  * A finished program is not all the driver needs: at the first DRAW it makes a pipeline (the program for this vertex layout, blending, colour mask, picture format), 20 to 130 ms in one go, and the picture stands
@@ -33,8 +33,11 @@ export type FirstDraw={
  *  until an answer tells. An answer over FD_WAITED_MS stood behind them. */
 export const FD_FACTOR=1.5,FD_FACTOR_MAX=3,FD_WAITED_MS=3;
 export const pipeCost=(m:T.Material)=>/^bean-(?!depth)/.test(m.name)?90:m.name==='sea-swell'?130:/^(?:sea-creature|zone-life)/.test(m.customProgramCacheKey())?100:/Standard|Physical|Lambert/.test(m.type)?40:17;
-/** For the load warm (LoadWarm.first): the title's renderer, or Town's own when there was no title. */
-export const firstDraws=(renderer:T.WebGLRenderer)=>()=>lagOn('calm')&&lagOn('firstdraw')?createFirstDraw(renderer):null;
+/** Straight back into the game (`/play?from=resume`, a room's leave): there is no title to make them on, so all of them stood behind the card. Dec 28 2026, M4, WebKit, programs new to the driver: 8.0 s to control
+ *  against 7.0 s without, and no stop in the first 6 s of play either way. With a title: 2.15 s both ways, stops over 50 ms in 1 start of 5 against 4 of 5 without. */
+export const straightIn=(search?:string):boolean=>{try{return gameQuery(new URLSearchParams(search??window.location.search));}catch{return false;}};
+/** For the load warm (LoadWarm.first): the title's renderer, or Town's own when the title made none; null when the page opens straight in the game. */
+export const firstDraws=(renderer:T.WebGLRenderer)=>()=>lagOn('calm')&&lagOn('firstdraw')&&!straightIn()?createFirstDraw(renderer):null;
 const safari=()=>{try{const u=navigator.userAgent;return /AppleWebKit/.test(u)&&!/Chrom(e|ium)\//.test(u);}catch{return false;}};
 /** WebGLAttributes.createBuffer: the type of the numbers. */
 const typeOf=(a:unknown,half?:boolean):[number,number]=>a instanceof Float32Array?[5126,4]:a instanceof Uint16Array?[half?5131:5123,2]:a instanceof Int16Array?[5122,2]:a instanceof Uint32Array?[5125,4]:a instanceof Int32Array?[5124,4]:a instanceof Int8Array?[5120,1]:a instanceof Uint8Array||a instanceof Uint8ClampedArray?[5121,1]:[0,0];
