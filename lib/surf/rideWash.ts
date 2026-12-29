@@ -11,7 +11,7 @@ import * as T from 'three';
 import type {HandTouch} from './rideHand';
 import {BOARD,DECK} from './ridePose';
 import type {RideSim} from './rideSim';
-import {waveAt,wavePoint,type WaveSpec} from './waveShape';
+import {waterSpeedAt,waveAt,wavePoint,type WaveSpec} from './waveShape';
 
 const clamp=(v:number,a:number,b:number)=>v<a?a:v>b?b:v;
 /** Metres forward of the middle, nose to far behind the tail; and out from the rail (negative = under the board). */
@@ -22,7 +22,7 @@ const L=BOARD.length,outline=(a:number)=>{const u=clamp(a/L+.5,.02,1);return Mat
 const rocker=(a:number)=>{const u=a/L+.5;return .17*Math.pow(clamp((u-.55)/.45,0,1),2.2)+.05*Math.pow(clamp((.25-u)/.25,0,1),2);};
 
 const VERT=`attribute vec3 k;attribute float up;varying vec3 q;varying float u;void main(){q=k;u=up;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;/* the wake lies on the true surface, the drawn water is a coarser net: behind the tail its depth comes a little nearer, or the net cuts holes into it */if(abs(up)<.001&&k.x<-.9){v.z+=min(.45*smoothstep(-.9,-1.3,k.x),-v.z*.15);vec4 n=projectionMatrix*v;gl_Position.z=n.z/n.w*gl_Position.w;}}`;
-const FRAG=`varying vec3 q;varying float u;uniform vec3 foam,shade,sun,deep;uniform sampler2D tex;uniform float narrow,run,time,speed,carve,still,side,stall,show,hand,afloat;
+const FRAG=`varying vec3 q;varying float u;uniform vec3 foam,shade,sun,deep;uniform sampler2D tex;uniform float narrow,run,time,speed,carve,still,side,stall,show,hand,afloat,bank;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 h2(vec2 p){return vec2(h(p),h(p+17.3));}
 /** Froth: round holes of three sizes, from the foam's own picture (cells worked out here had straight sides: paving stones close by). The thicker, the fewer holes. */
@@ -39,21 +39,19 @@ void main(){float a=q.x,out_=q.y,sd=abs(q.y)-abs(q.z),s=sign(out_),white=0.,dark
    c=mix(mix(shade,foam,.25),foam,smoothstep(.30,.62,hh+(B.y-.5)*.5+.12*d));on=1.;}
   else{float age=fract(q.z),k=floor(q.z)*.01,w=.07+.07*age,a0=atan(q.y,q.x),e=r+.03*sin(a0*3.+time)+.02*sin(a0*5.-time*1.7);white=k*(.75*(1.-smoothstep(0.,w,abs(e-.26)))+.6*(1.-age)*smoothstep(0.,.2,age)*(1.-smoothstep(0.,w,abs(e-.3-.6*age))));}
  }else if(u>1.5){// the hand: a white line cut in the wall (q.y across), and the thin sheet that peels off it (u = 3 .. 4)
-  float back=q.x,sheet=step(2.5,u),l=streak(vec2(back*5.+run*1.4+floor(sheet)*3.,(sheet>.5?(u-3.)*5.-time*3.:q.y*4.)));on=hand;
-  white=sheet>.5?l*smoothstep(0.,.22,u-3.)*(1.-smoothstep(.25,.95,u-3.+.35*(l-.5)))*(1.-smoothstep(.15,.75,back))*smoothstep(0.,.10,back)*.85:mix(l,1.,smoothstep(.3,.0,back)*(1.-abs(q.y)))*(1.-smoothstep(.3,1.,abs(q.y)))*(1.-smoothstep(.2,.8,back));c=mix(foam,sun,.25*sheet);}
- else if(u<.001){// lying on the water
-  float behind=smoothstep(.75,-1.,a),tail=smoothstep(-.8,-1.1,a),turn=max(0.,s*side)*carve,wide=(.035+.13*speed)*(.35+behind)+turn*.34*behind+tail*(.05+.1*speed+.1*stall+.05*(-1.-a))*narrow;
-  float far=smoothstep(-2.5,-1.4,a)/* the long track (surfTrail.ts) takes over */,d=mix(max(0.,sd),max(0.,abs(out_)-.16),tail);vec2 p=vec2(a*5.2+run*2.3,out_*7.4+.5*sin(a*2.3+run)+.3*sin(a*7.1-run*1.3));
-  float near_=1.-smoothstep(wide*.25,wide*(.7+.6*vn(vec2(a*3.+run*1.9,s*4.))),d),l=lace(p+.6*vec2(sin(p.y*.7+run),sin(p.x*.9)),.05+.3*near_*near_)*(.45+.55*lace(p*vec2(1.9,2.3)+5.,.34)),torn=streak(vec2(a*3.4+run*1.6,out_*6.2)+.8*l),f=near_*mix(mix(l*(.35+.65*vn(p*.31+run*.2)),torn,.34),1.,smoothstep(.8,1.,near_)*.45*(1.-tail*.8));
-  f*=smoothstep(.95,.55,a)*far*smoothstep(.04,.3,speed);
-  // the bow wave: a thin curl that leaves the front third and runs back along the rails
-  float bow=abs(sd-.05-.2*clamp(.62-a,0.,1.)*(.5+speed)),b=(1.-smoothstep(.012,.05+.03*speed,bow))*smoothstep(.98,.55,a+.25*(vn(vec2(a*7.+run*1.9,s*5.))-.5))*smoothstep(-.7,.4,a)*speed*(.45+.55*lace(p*1.3,.3));
+  float back=q.x,sheet=step(2.5,u),y_=sheet>.5?u-3.:abs(q.y);vec4 A=texture2D(tex,vec2(back*.34-run*.5,(sheet>.5?.4+.30*y_:.12*q.y))+.31),B=texture2D(tex,vec2(back*.9-run*1.3,(sheet>.5?.7+.6*y_-time*.3:.3*q.y))+(A.xy-.5)*.1);on=hand;
+  /* torn spray at the wall where the hand cuts it, gone an arm's length behind: as a long thin line it hung in the air past the head (owner, Dec 29 2026) */
+  float d=(1.-back*1.1)*.95+(A.b-.5)*.9+(B.b-.5)*.8+(B.a-.45)*.4-y_*(sheet>.5?1.05:.85)-.22;white=smoothstep(-.02,.30,d)*(1.-smoothstep(.55,.95,back))*(1.-smoothstep(.70,1.,y_))*smoothstep(0.,.06,back+.03)*.92;c=mix(mix(shade,foam,.5),foam,smoothstep(.35,.7,A.b*.5+B.b*.5));}
+ else if(u<.001){// lying on the water: the wake. Nothing at the nose; it begins where the rail goes in, thickens towards the tail, boils behind the fins and runs out in threads and islands. The rail that bites throws most of it
+  float b=max(0.,-.90-a),k=clamp((.50-a)/1.40,0.,1.),go=smoothstep(.04,.3,speed),load=clamp(.42+.58*s*side*max(carve,0.)+.40*s*bank,0.,1.);vec2 p=vec2(a+run,out_);/* it stays on the water it was made of */
+  vec4 A=texture2D(tex,p*vec2(.62,.95)+.13),B=texture2D(tex,vec2(p.x*1.55-p.y*1.35,p.x*1.35+p.y*1.75)+(A.xy-.5)*.14);float hh=A.b*.55+B.b*.45,web=A.a*.5+B.a*.5;
+  float wide=(.015+.20*k*k*(.45+.55*speed))*mix(.35,1.35,load)*(.55+.9*A.b),rail=(1.-smoothstep(wide*.25,wide+.02,abs(sd)))*smoothstep(.02,.30,k)*mix(.55,1.05,k)*smoothstep(-1.15,-.95,a);
+  float o=abs(out_),half_=(.17+.24*sqrt(b)+.10*stall)*narrow,tail=smoothstep(-.74,-1.0,a)*(1.-smoothstep(half_*.45,half_*1.25,o))*mix(1.05,.10,smoothstep(.15,2.1,b)),arm=smoothstep(-.80,-1.05,a)*(1.-smoothstep(.02,.10+.05*b,abs(o-.20-.20*b*narrow)))*mix(.85,.0,smoothstep(.2,2.0,b))*mix(.5,1.,load);
+  float dens=max(rail,max(tail,arm))*go,d=dens*1.22+(hh-.5)*mix(1.05,.70,dens)+(web-.45)*.42-.56,film=.30*smoothstep(-.34,.10,d)*smoothstep(.02,.25,dens);white=max(film,smoothstep(-.02,.15+.12*min(b,1.),d)*smoothstep(.02,.12,dens));
   // sitting: quiet rings
-  float ring=smoothstep(.75,1.,sin(max(0.,sd)*24.-time*3.2))*exp(-max(0.,sd)*3.4)*still*.3*smoothstep(-1.2,-.7,a)*smoothstep(1.2,.6,a);
-  float edge=(1.-smoothstep(.0,.035,abs(sd-.012)))*(.35+.5*speed)*smoothstep(-1.06,-.80,a)*smoothstep(.95,.45,a+.30*(vn(vec2(a*9.+run*1.9,s*3.))-.5));
-  white=clamp(max(max(f,b),max(ring,edge)),0.,1.);
-  dark=.5*exp(-length(vec2(max(0.,sd),max(0.,-.96-a)*.8+max(0.,a-.9)))*mix(7.5,5.5,afloat))*smoothstep(1.1,.45,a)*smoothstep(-1.75,-1.1,a);/* round behind the tail too: a strip as wide as the tail had two straight sides */{/* waiting and paddling the deck is dry: nothing is drawn where the board lies */float in_=1.-afloat*(1.-smoothstep(-.03,.015,sd))*smoothstep(-1.10,-1.02,a)*smoothstep(1.10,1.02,a);dark*=in_;white*=in_;}
-  c=mix(shade,foam,.55+.45*smoothstep(.2,1.,near_*.6+.5*l));
+  float ring=smoothstep(.75,1.,sin(max(0.,sd)*24.-time*3.2))*exp(-max(0.,sd)*3.4)*still*.3*smoothstep(-1.2,-.7,a)*smoothstep(1.2,.6,a);white=clamp(max(white*.96,ring),0.,1.);
+  dark=mix(.30,.5,afloat)*exp(-length(vec2(max(0.,sd),max(0.,-.96-a)*.8+max(0.,a-.9)))*mix(15.,5.5,afloat))*smoothstep(1.1,.45,a)*smoothstep(-1.75,-1.1,a);/* round behind the tail too: a strip as wide as the tail had two straight sides */{/* waiting and paddling the deck is dry: nothing is drawn where the board lies */float in_=1.-afloat*(1.-smoothstep(-.03,.015,sd))*smoothstep(-1.10,-1.02,a)*smoothstep(1.10,1.02,a);dark*=in_;white*=in_;}
+  float l=.10+1.05*hh+.55*((A.x-.5)-(A.y-.5))+.35*((B.x-.5)-(B.y-.5))+.10*smoothstep(0.,.5,d);c=mix(mix(shade,deep,.22),mix(shade,foam,.52),smoothstep(.26,.52,l));c=mix(c,foam,smoothstep(.46,.78,l));
  }else{// a sheet of water standing on the rail, torn at its top
   float t=u;vec4 A=texture2D(tex,vec2(a*.42+run*.12,t*.16-time*.05)),B=texture2D(tex,vec2(a*1.15+run*.33,t*.42-time*.12)+(A.xy-.5)*.1);float hh=A.b*.5+B.b*.5,web=A.a*.45+B.a*.55;
   // whole at the rail, torn into fingers above it, and gone before the tail: there the sheet would end in one flat corner
@@ -71,10 +69,10 @@ export function createWash(water:Water,tex:T.Texture/** the foam's picture */){
  for(let r=0;r<LINE;r++)for(let h=0;h<5;h++){const v=HAND+r*5+h,i=v*3;k[i]=r/(LINE-1);k[i+1]=h<3?h-1:h-3;up[v]=h<3?2:h;if(r&&h&&h!==3)index.push(v-6,v-1,v-5,v-5,v-1,v);}
  for(let b=0;b<BLOBS;b++){const v=FLAT+b*4;for(let c=0;c<4;c++){const i=(v+c)*3;k[i]=c===1||c===2?1:-1;k[i+1]=c>1?1:-1;up[v+c]=b<SHADES?-1:b<SHADES+RINGS?-2:-3;}index.push(v,v+1,v+2,v,v+2,v+3);}
  const g=new T.BufferGeometry(),at=new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage);g.setAttribute('position',at);const kA=new T.BufferAttribute(k,3).setUsage(T.DynamicDrawUsage);g.setAttribute('k',kA);g.setAttribute('up',new T.BufferAttribute(up,1));g.setIndex(index);
- const n=(value:number)=>({value}),uniforms={tex:{value:tex},foam:{value:water.foam.clone()},shade:{value:water.shade.clone()},sun:{value:water.sun.clone()},deep:{value:new T.Color('#0b3a4c')},run:n(0),time:n(0),speed:n(0),carve:n(0),still:n(0),side:n(0),stall:n(0),show:n(0),hand:n(0),afloat:n(0),narrow:n(1)};
+ const n=(value:number)=>({value}),uniforms={tex:{value:tex},foam:{value:water.foam.clone()},shade:{value:water.shade.clone()},sun:{value:water.sun.clone()},deep:{value:new T.Color('#0b3a4c')},run:n(0),time:n(0),speed:n(0),carve:n(0),still:n(0),side:n(0),stall:n(0),show:n(0),hand:n(0),afloat:n(0),narrow:n(1),/** which rail lies in the wall (+ right, - left), 0 on flat water */bank:n(0)};
  const mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms,vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));mesh.name='surf-wash';mesh.frustumCulled=false;mesh.renderOrder=16;mesh.visible=false;
  const o=wavePoint(),p=wavePoint(),f=new T.Vector3(),r=new T.Vector3(),n0=new T.Vector3(),b=new T.Vector3(),q=new T.Vector3(),d=new T.Vector3(),eT=new T.Vector3(),eD=new T.Vector3();
- let boardX=0,boardZ=0,spread=0,show=0,calm=0,turn=0,lean=0,wasFlat=false,born=1;/** On open water it comes up by and by. */const fresh=(flat:boolean,dt:number)=>{if(flat&&!wasFlat)born=0;wasFlat=flat;born=Math.min(1,born+dt/.9);return flat?born*born*(3-2*born):1;};
+ let flow=0,boardX=0,boardZ=0,spread=0,show=0,calm=0,turn=0,lean=0,wasFlat=false,born=1;/** On open water it comes up by and by. */const fresh=(flat:boolean,dt:number)=>{if(flat&&!wasFlat)born=0;wasFlat=flat;born=Math.min(1,born+dt/.9);return flat?born*born*(3-2*born):1;};
  /** A flat piece on the water: middle, half length along (fx, fz), half width, what the shader gets as z. */
  const flat_=(b:number,x:number,y:number,z:number,fx:number,fz:number,long:number,wide:number,v:number,n:{x:number;y:number;z:number})=>{/* one flat piece on water that bends: where the slope changes the drawn water stood over its corners and cut it off along its triangles (dark ones with hard edges) *//* only away from the board: near it the raised piece would lie over the deck */const up_=.10*T.MathUtils.smoothstep(Math.hypot(n.x,n.z)/n.y,.006,.045)*Math.min(1,long);for(let c=0;c<4;c++){const j=(FLAT+b*4+c)*3,s=v>0?1:0,a=k[j+1]*long*s,o=k[j]*wide*s;const dx=fx*a+fz*o,dz=fz*a-fx*o;pos[j]=x+dx;pos[j+1]=y+.012+up_*T.MathUtils.smoothstep(Math.hypot(x+dx-boardX,z+dz-boardZ),1.5,2.3)-(n.x*dx+n.z*dz)/n.y;pos[j+2]=z+dz;k[j+2]=v;}};
  return{mesh,
@@ -96,7 +94,8 @@ export function createWash(water:Water,tex:T.Texture/** the foam's picture */){
    // the two ways to go on the surface, per t and per D: any step in metres is solved in them
    let a11=0,a12=0,a22=0,det=1;if(!flat){waveAt(s.D,s.t,W,spec,o);const h=s.t>.97?-.012:.012;waveAt(s.D,s.t+h,W,spec,p);eT.set(p.pos.x-o.pos.x,p.pos.y-o.pos.y,p.pos.z-o.pos.z).multiplyScalar(1/h);waveAt(s.D+.03,s.t,W,spec,p);eD.set(p.pos.x-o.pos.x,p.pos.y-o.pos.y,p.pos.z-o.pos.z).multiplyScalar(1/.03);a11=eT.dot(eT);a12=eT.dot(eD);a22=eD.dot(eD);det=a11*a22-a12*a12||1;}
    mount.updateWorldMatrix(true,false);const big=Math.sqrt(H/2.8);
-   for(let i=0;i<FLOOR;i++){const j=i*3,a=k[j],c=k[j+1],sd=Math.abs(c)-k[j+2];q.set(0,0,0).addScaledVector(f,a).addScaledVector(r,c);
+   /* what the board leaves goes with the water: behind it and up the face, as the long track does outside the tunnel */{let to=0;if(!flat&&!quiet){const l=eT.length()||1,w=-waterSpeedAt(s.pos.y,H)/l,vz=-s.spec.dir*spec.peelSpeed*s.rush;d.set(eT.x*w,eT.y*w,eT.z*w+vz);const back=-d.dot(f);to=back>.5?clamp(d.dot(r)/back,-.5,.5):0;}flow+=(to-flow)*(1-Math.exp(-dt*6));U.bank.value+=((flat?0:-s.spec.dir*clamp((1-n0.y)*1.6,0,1))-U.bank.value)*(1-Math.exp(-dt*6));}
+   for(let i=0;i<FLOOR;i++){const j=i*3,a=k[j],c=k[j+1],sd=Math.abs(c)-k[j+2],away=Math.max(0,-.95-a);q.set(0,0,0).addScaledVector(f,a).addScaledVector(r,c+flow*away*away/(away+.5));
     if(flat){b.set(s.pos.x+q.x,s.pos.y,s.pos.z+q.z);q.set(0,1,0);}
     else{const x=q.dot(eT),y=q.dot(eD),t=clamp(s.t+(x*a22-y*a12)/det,0,1),D=s.D+(y*a11-x*a12)/det;waveAt(D,t,W,spec,p);b.set(p.pos.x,p.pos.y,p.pos.z);q.set(p.normal.x,p.normal.y,p.normal.z);}
     // up to the board where it hangs over a hollow; a swelling beside it where it presses
@@ -106,9 +105,9 @@ export function createWash(water:Water,tex:T.Texture/** the foam's picture */){
    for(let e=0;e<2;e++){const sg=e?1:-1,wall=sg===-s.spec.dir?1:0,on=Math.max(0,sg*lean)*turn,tall=quiet?0:(.05+.13*wall)*U.speed.value+.62*on*big+.2*U.stall.value;
     for(let i=0;i<RAIL.length;i++){const a=RAIL[i],along=clamp((.7-a)/1.1,0,1),h=tall*(.12+along)*(a<-.95?.7+.9*U.stall.value:1);d.set(sg*outline(Math.max(a,-L/2+.02))*.98,DECK-.05+rocker(clamp(a,-L/2,L/2)),Math.max(a,-L/2)).applyMatrix4(mount.matrixWorld);
      for(let m=0;m<UP;m++){const u=m/(UP-1),j=(FLOOR+e*SHEET+i*UP+m)*3,out=sg*h*(.95*u+.25*u*u),y=h*(1.15*u-.42*u*u)*.95-.02,back=-h*1.1*u;pos[j]=d.x+r.x*out+n0.x*y+f.x*back;pos[j+1]=d.y+r.y*out+n0.y*y+f.y*back;pos[j+2]=d.z+r.z*out+n0.z*y+f.z*back;}}}
-   // the hand's line runs back along the wall and up with its water; the sheet stands on it
-   const up_=hand.t<s.t?-1:1;for(let i=0;i<LINE;i++){const m=i/(LINE-1),D=hand.D-m*(1.5+.5*U.stall.value)/H;for(let h=0;h<5;h++){const j=(HAND+i*5+h)*3;if(hand.on<=0){pos[j]=pos[j+1]=pos[j+2]=0;continue;}
-     const sheet=h>2,w=(.004+.016*m)*(1+.6*U.stall.value)/H;waveAt(D,clamp(hand.t+(up_*m*.03+(sheet?0:(h-1)*w*.3)),0,1),W,spec,p);const y=sheet&&h===4?(.07+.13*U.stall.value)*big*Math.sin(Math.PI*Math.min(1,.18+m*.9)):.012;pos[j]=p.pos.x+p.normal.x*y;pos[j+1]=p.pos.y+p.normal.y*y-(h===4?.1*m:0);pos[j+2]=p.pos.z+p.normal.z*y;}}
+   // the hand's spray runs back along the wall and up with its water, an arm's length and no more; the sheet stands on it
+   const up_=hand.t<s.t?-1:1;for(let i=0;i<LINE;i++){const m=i/(LINE-1),D=hand.D-m*(.60+.14*U.stall.value)/H;for(let h=0;h<5;h++){const j=(HAND+i*5+h)*3;if(hand.on<=0){pos[j]=pos[j+1]=pos[j+2]=0;continue;}
+     const sheet=h>2,w=(.018+.062*m)*(1+.2*U.stall.value)/H;waveAt(D,clamp(hand.t+(up_*m*.010+(sheet?0:(h-1)*w*.3)),0,1),W,spec,p);const y=sheet&&h===4?(.07+.13*U.stall.value)*big*Math.sin(Math.PI*Math.min(1,.22+m*.78)):.012;pos[j]=p.pos.x+p.normal.x*y;pos[j+1]=p.pos.y+p.normal.y*y-(h===4?.1*m:0);pos[j+2]=p.pos.z+p.normal.z*y;}}
    at.needsUpdate=true;},
   relight(w:Water,deep:string){uniforms.foam.value.copy(w.foam);uniforms.shade.value.copy(w.shade);uniforms.sun.value.copy(w.sun);uniforms.deep.value.set(deep);},
   dispose(){mesh.removeFromParent();g.dispose();mesh.material.dispose();},

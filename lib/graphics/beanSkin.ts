@@ -889,15 +889,23 @@ function addAnchored(b:HeadBuilder,u:number,a:number,l:T.Vector3,n:T.Vector3,sty
  const o=restHead(1,u,a,l,new T.Vector3());b.pos.push(o.x,o.y,o.z);b.nrm.push(0,1,0);b.anchor.push(u,a,1,style);b.local.push(l.x,l.y,l.z);b.localN.push(n.x,n.y,n.z);b.paint.push(paint);
  return b.pos.length/3-1;
 }
+/** Heights of a hair shell's rows, from the hairline to the top: even steps of (how far the head's outline has turned + how far the neck's bend has come), so
+ *  they gather where the head is round and where it bends. Even steps in height, as before, left a flat cone at the crown, and the head stood up to 13 mm
+ *  through it on every style: a spot of body colour on top of the hair. The outline is the rounded oval of beanRadius. */
+function hairRows(uh:number,n:number){
+ const height=(x:number)=>.5+.5*Math.pow(Math.sin(x),1/1.15),come=(x:number,u:number)=>x+.6*beanNeckWeight(REST_SHAPE,Y0+u*(REST_SHAPE.H-Y0)),x0=Math.asin(Math.pow(2*uh-1,1.15)),from=come(x0,uh),to=Math.PI/2+.6,out=[uh];
+ for(let i=1;i<n;i++){const want=from+(to-from)*i/n;let lo=x0,hi=Math.PI/2;for(let k=0;k<12;k++){const x=(lo+hi)/2;if(come(x,height(x))<want)lo=x;else hi=x;}out.push(height((lo+hi)/2));}
+ out.push(1);return out;
+}
 /** A hair shell hugging the crown from a hairline u(a) to the top, with a lip closing its edge onto the bean. */
 function hairShell(b:HeadBuilder,style:number,hairline:(a:number)=>number,thick:number,bumpy=0,aRange?:[number,number],uTop=1){
- const SEGA=aRange?10:20,NU=5,a0=aRange?aRange[0]:0,a1=aRange?aRange[1]:Math.PI*2;
+ const SEGA=aRange?10:20,NU=uTop<1?5:6,a0=aRange?aRange[0]:0,a1=aRange?aRange[1]:Math.PI*2;
  const cols=SEGA+1,rows=NU+2,start=b.pos.length/3,l=new T.Vector3(),n=new T.Vector3(0,0,1);
- for(let j=0;j<cols;j++){const a=a0+(a1-a0)*j/SEGA,uh=hairline(a);
+ for(let j=0;j<cols;j++){const a=a0+(a1-a0)*j/SEGA,uh=hairline(a),up=uTop<1?null:hairRows(uh,NU);
   for(let i=0;i<rows;i++){
-   const lip=i===0,uu=lip?uh:uh+(uTop-uh)*((i-1)/NU);
+   const lip=i===0,uu=lip?uh:up?up[i-1]:uh+(uTop-uh)*((i-1)/NU);
    const wob=bumpy?bumpy*Math.sin(a*9+uu*23)*Math.sin(a*5-uu*17):0;
-   l.set(0,0,lip?.004:thick*(1-.25*((i-1)/NU))+wob);addAnchored(b,uu,a,l,n,style,0);
+   l.set(0,0,lip?.004:thick*(up?1:1-.25*((i-1)/NU))+wob);addAnchored(b,uu,a,l,n,style,0);
   }}
  for(let j=0;j<SEGA;j++)for(let i=0;i<rows-1;i++){const a=start+j*rows+i,c=a+rows;b.idx.push(a,c,a+1,a+1,c,c+1);}
  if(aRange){/* open side edges on partial shells are hidden against the body */}
