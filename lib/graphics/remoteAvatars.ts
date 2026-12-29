@@ -722,7 +722,7 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
       const land=sw&&!!opts.landAt&&opts.landAt(pose.x,pose.z),g=(jp||land)&&opts.groundAt?opts.groundAt(pose.x,pose.z):NaN,dr=drawnAs(mode,pose.zone,shield,land,pose.y-g);
       e.wet=dr.wet;e.jet=dr.jet;e.lift=land&&g>pose.y?g-pose.y:0;}
      motion.facing=pose.yaw;motion.resumePose=e.needResume;motion.travelMode=shield&&mode!==Mode.Jetpack||mode===Mode.Jetpack&&!e.jet?undefined:travelFor(mode);/* an away friend keeps the jetpack backpack (and the blue downwash while hovering); rides are not drawn inside the field, so they stand */
-     motion.parachute=!shield&&(mode===Mode.Parachute||mode===Mode.Zipline);motion.trick=sat?pose.sit??((pose.train??-1)>=0?TRAIN_POSES[(pose.lean??1)>0?1:0]:SEAT_POSE):undefined;if(sat)motion.travelMode=undefined;/* seated in the stands: the bench pose, on the seat */
+     motion.parachute=!shield&&(mode===Mode.Parachute||mode===Mode.Zipline);motion.trick=sat?((pose.train??-1)>=0?TRAIN_POSES[(pose.lean??1)>0?1:0]:SEAT_POSE):undefined;if(sat){motion.travelMode=undefined;if(pose.sit)motion.trick=pose.sit;}/* seated in the stands: the bench pose, on the seat */
      else if(pose.roof&&!shield&&(pose.train??-1)>=0){surfPose(SURF_POSE,moving,9,reduced);motion.trick=SURF_POSE;}/* on a train roof: the arms-out surfer stance (the gait shows while they walk it) */
      motion.dribbling=!shield&&!sat&&onFoot(mode)&&balls?.get(e.id)?.state===BallState.Feet&&pose.zone!==Zone.Indoors;/* only with a ball at their feet */
      motion.called=0;motion.jump=undefined;motion.skill=e.hf>=0&&!reduced&&highFiveSkill(HF_SKILL,e.hf,0,e.emoteAge)?HF_SKILL as SkillMotion:undefined;
