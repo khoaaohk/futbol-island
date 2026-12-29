@@ -10,3 +10,9 @@ for(const tier of [0,1,2])for(const L of [0,1.6,2.4,3.2,3.8,5]){const {index}=M.
  assert.equal(open,0,`tier ${tier}, tunnel ${L}: ${open} open edges inside the mesh`);assert(inner>1000);}
 say('no slit in the mesh of the wave and the sea, three weights, six tunnels');
 {const n=[0,1,2].map(t=>M.waveParts(t,3.8).index.length/3);assert(n[0]<19500&&n[1]<15000&&n[2]<7600,'triangles '+n);say('triangles of wave and sea',n.join(' '));}
+// The slow waves that bend the relief of the wall never fold it over itself: a fold is a faint round edge in the water, as of a bubble (3 % of the wall had it, Dec 29 2026). Worked out from the shader's own numbers.
+{const T=require('fs').readFileSync(require('path').join(__dirname,'../lib/surf/surfWave.ts'),'utf8'),m=T.match(/,(s1=sin\([^;]*);vBd=vec3\(([^;]*)\);/),amp=+T.match(/LAYER\(x,vec2\(0\.\),([\d.]+)/)[1];assert(m&&amp>0,'the bend is not where this test looks for it');
+ const bend=new Function('o','u','c','const sin=Math.sin,'+m[1]+';return['+m[2]+'];'),w=2*Math.PI/96,at=(z,y,c)=>bend({x:z*w,y:y*w},y*w,c),n=13;let least=9;
+ for(const dir of [1,-1])for(const lean of [.5,1,1.5]){const k=dir*(Math.floor(lean*n+.5)-1)/n;for(let c=0;c<240;c+=30)for(let z=0;z<96;z+=1.5)for(let y=0;y<96;y+=1.5){const e=.05,a=at(z+e,y,c),b=at(z-e,y,c),p=at(z,y+e,c),q=at(z,y-e,c),g=(u,v)=>(u-v)*amp/(2*e);
+  least=Math.min(least,(1+g(a[0],b[0]))*(1+2*g(p[1],q[1]))-(g(p[0],q[0])-k)*2*g(a[1],b[1]));}}
+ assert(least>.08,'the relief folds over itself: '+least.toFixed(2));console.log('ok the relief of the wall never folds over itself, narrowest place '+least.toFixed(2));}

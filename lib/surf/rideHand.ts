@@ -1,5 +1,5 @@
 /** The hand in the wall of the tunnel. Pure (tested in node), nothing allocated: where on the real surface an arm of this length can reach. */
-import {tOfHeight,waveAt,wavePoint,type Vec3Like} from './waveShape';
+import {waveAt,wavePoint,type Vec3Like} from './waveShape';
 import type {RideSim} from './rideSim';
 const p=wavePoint();
 /** `on` 0..1, the point under the surface, the way out of the water there, and how far the body has to lean to get there (m). */
@@ -8,14 +8,17 @@ export type HandTouch=ReturnType<typeof handTouch>;
 /** Shoulder to the middle of the hand, a little bent. */
 export const REACH=.5;
 export function reachWall(s:RideSim['state'],shoulder:Vec3Like,dt:number,o:HandTouch){
- const want=s.phase==='ride'&&s.inTunnel&&s.tube>.2&&s.t>=0?1:0;o.on+=((want?1:0)-o.on)*(1-Math.exp(-dt*(want?11:16)));if(o.on<.004){o.on=0;o.lean=0;return;}
- if(!want)return;
- // a little behind the shoulder, up the wall from the board: the first place the arm can reach, else the nearest there is
- const D=s.D-.16/s.spec.H,up=tOfHeight(.5,s.stage)<s.t?-1:1;let best=1e9,far=0,bt=s.t;
- for(let i=0;i<26;i++){const t=s.t+up*i*.011;if(t<0||t>1)break;waveAt(D,t,s.waveTime,s.spec,p);const d=Math.hypot(p.pos.x-shoulder.x,p.pos.y-shoulder.y,p.pos.z-shoulder.z),below=p.pos.y<shoulder.y-.3?.25:0,k=Math.abs(d-REACH*.93)+below;if(k<best){best=k;far=d;bt=t;}}
- o.t+=(bt-o.t)*(o.on<.1?1:1-Math.exp(-dt*14));o.D=D;waveAt(D,o.t,s.waveTime,s.spec,p);
+ let want=s.phase==='ride'&&s.inTunnel&&s.tube>.2&&s.t>=0;if(!want&&!o.on)return;
+ // a little behind the shoulder
+ const D=s.D-.16/s.spec.H;let far=0,bt=s.t;if(want){let best=1e9;
+ // up the wall from the board (t falls) or a little down it, never the water under the board itself: standing off a wall that is upright the hand went through the legs to the deck
+ for(let i=-8;i<19;i++){const t=s.t-i*.011;if(i>-2&&i<2||t<0||t>1)continue;waveAt(D,t,s.waveTime,s.spec,p);const d=Math.hypot(p.pos.x-shoulder.x,p.pos.y-shoulder.y,p.pos.z-shoulder.z),below=p.pos.y<shoulder.y-.3?.25:0,k=Math.abs(d-REACH*.93)+below;if(k<best){best=k;far=d;bt=t;}}
+  // a new place takes hold at once while the hand is still away; when the nearest place leaps the hand lets go first and reaches again: it swept through the air towards points 3 to 11 m off (Dec 29 2026)
+  if(far>REACH+(o.on<.02?.2:.4)-o.lean)want=false;/* out of reach even with the hips: the arm is only held out to it */else if(o.on<.02)o.t=bt;else if(Math.abs(bt-o.t)>.07)want=false;else o.t+=(bt-o.t)*(1-Math.exp(-dt*14));}
+ const near=want?1-Math.max(0,Math.min(1,(far-REACH*1.12)/.12)):0;/* the hand is in the water only where the arm really gets to it */o.on+=(near-o.on)*(1-Math.exp(-dt*(near>o.on?9:14)));if(!want&&o.on<.02){o.on=0;o.lean=0;return;}
+ o.D=D;waveAt(D,o.t,s.waveTime,s.spec,p);
  const deep=.035+.03*s.stall+.012*Math.sin(s.time*23)*Math.sin(s.time*7.3);o.nx=p.normal.x;o.ny=p.normal.y;o.nz=p.normal.z;o.x=p.pos.x-p.normal.x*deep;o.y=p.pos.y-p.normal.y*deep;o.z=p.pos.z-p.normal.z*deep;
- const d=Math.max(0,Math.min(.3,o.lean+far-REACH*.97));o.lean+=(d-o.lean)*(1-Math.exp(-dt*8));
+ if(!want)return;const d=Math.max(0,Math.min(.3,o.lean+far-REACH*.97));o.lean+=(d-o.lean)*(1-Math.exp(-dt*(d<o.lean?14:9)));
 }
 
 const o=wavePoint(),w=wavePoint(),FEET=[.36,-.42,.78,-.86] as const;

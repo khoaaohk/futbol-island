@@ -9022,3 +9022,14 @@ From a metre away the lines of light on the tunnel's wall had hard corners, as i
 - The spit runs along the walls, with 9 to 15 mists instead of 12 to 20. No finger of a thrown sheet reaches the end of its card any more.
 - The long track behind the board (`surfTrail.ts`) begins without an edge, is torn on both sides and is down to threads after two seconds. The same two reads and 142 triangles.
 - Same moment, live and new, real build, upright: 20 draws and 39,162 triangles to 20 and 38,684 in the tunnel. Chip time on this Mac in the lab could not be told apart (differences of -0.25 to +0.27 ms with a spread of over 1 ms, other work running). No phone has measured it.
+
+### Surf stance, tunnel light, track and falls, 29 December 2026
+
+- Tunnel light at sunset (`surfWave.ts`): one constant and one product with `uTube`. The three sines that bend the relief push far less along the strokes: the strokes lie aslant, and the broad ones lay folded over themselves on 3 % of the wall (faint round edges, as of a bubble). `tests/surf-mesh.cjs` works the fold out from the shader's own numbers. No texture read, draw call or triangle more or less.
+- Sunset amber in the tunnel of waves under 5 m (`surfWave.ts`): the lens in the tunnel weakens the middle strokes and widens the broad heights only on waves over 5 m (two `step`s on the wave's height, no new texture read). The lab page draws the big patterns at size 1 on small waves, the ride keeps them at 2 for the whole visit: measure small waves with that size, or in the real build.
+- Slow bands of light through the tunnel's roof by day (`surfWave.ts`): the water's thickness at the corners of the mesh changes by five sines, only with the lens inside (`uTube`) and only by day. The pixel shader is unchanged.
+- Track behind the board (`surfTrail.ts`): the foam's picture runs along real metres of water instead of six for every second. At speed it was drawn out to three times its length, combed white threads by day. One square root for each place of the track, the shader is unchanged.
+- Pose (`ridePose.ts`): every number of the body follows on a spring without overshoot instead of an exponential, a knee or an elbow remembers which way it bends, hands go round the trunk and stay beside the backpack. One pose costs about 3 instead of 1.6 microseconds in Node on this Mac.
+- The hand on the tunnel's wall (`rideHand.ts`) looks at 24 places instead of 26, up the wall instead of under the board: 9.8 against 9.5 microseconds.
+- `rideCamera.ts`: in a fall the lens starts softly, and from the side it stays ahead of the surfer instead of going through them.
+- No phone has measured any of it.
