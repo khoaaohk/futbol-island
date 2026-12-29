@@ -18,7 +18,7 @@
 //   OWN DEDUPE (`r:{o,x,u}` on a 'g' or 'o' attribute; pack v3, Dec 29 2026; lossless): positions, normals and colours repeat far more often
 //   on their own than whole vertices do (a flat-shaded corner shares its place with five others, a face its colour and normal). The
 //   streams then hold only the `u` different items, in the order of first use, and the section at `r.o` says per vertex how many vertices
-//   back the same item was used last (0 = the next new item). Same values out, bit for bit; the island's packs 9.33 -> 7.05 MB.
+//   back the same item was used last (0 = the next new item). Same values out, bit for bit; the release's packs, written again: 9,328 -> 6,990 KB served.
 // VERTEX DEDUPE (chunk header `r:{o,x,u}`, lossless): vertices whose bytes are identical in EVERY attribute are stored once
 //   (`u` unique vertices, in first-occurrence order) and a remap stream rebuilds the original vertex order exactly: per vertex
 //   0 = "the next new vertex", k > 0 = "the unique vertex k places before the next new one" (unsigned, no delta). The index
