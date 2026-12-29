@@ -2,7 +2,7 @@
 .panel{box-sizing:border-box;width:min(480px,100%);height:100%;overflow:auto;overscroll-behavior:contain;background:#f2e7c5;padding:calc(26px + env(safe-area-inset-top,0px)) calc(24px + env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) 24px;box-shadow:-10px 0 40px #142e2926}
 /* The panel slide lives in DrawerSlide.module.css (shared with the island pocket); only the backdrop blur is local. */
 .entering::backdrop{animation:blurIn .14s ease-out both}@keyframes blurIn{from{background:#16352a00;backdrop-filter:blur(0)}to{background:#16352a70;backdrop-filter:blur(3px)}}
-.header{display:flex;justify-content:space-between;gap:14px}.header p{font:700 10px/1.4 monospace;letter-spacing:1.7px;margin:0 0 12px}.header h2{font-size:29px;margin:0 0 8px;letter-spacing:-.6px}.header>div>span{font-size:13px;color:#61705b}.close{flex:0 0 44px;height:44px;border-radius:50%;border:1px solid #96a182;background:#e4d8b3;color:#294a3e;font-size:28px;cursor:pointer}.panel button:focus-visible{outline:var(--btn-focus);outline-offset:var(--btn-focus-offset)}
+.header{display:flex;justify-content:space-between;gap:14px}.header p{font:800 11px/1.4 var(--btn-font);letter-spacing:.3px;margin:0 0 12px}.header h2{font-size:29px;margin:0 0 8px;letter-spacing:-.6px}.header>div>span{font-size:13px;color:#61705b}.close{flex:0 0 44px;height:44px;border-radius:50%;border:1px solid #96a182;background:#e4d8b3;color:#294a3e;font-size:28px;cursor:pointer}.panel button:focus-visible{outline:var(--btn-focus);outline-offset:var(--btn-focus-offset)}
 /* The fixed shell header stays above one scrolling conversation. */
 .body{display:flex;flex-direction:column;gap:20px}
 .body>*{flex-shrink:0;margin-top:0;margin-bottom:0}

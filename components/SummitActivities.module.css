@@ -4,7 +4,7 @@
 .back{position:absolute;left:calc(24px + env(safe-area-inset-left,0px));top:calc(20px + env(safe-area-inset-top,0px));pointer-events:auto}
 .board{position:absolute;top:calc(80px + env(safe-area-inset-top,0px));left:50%;translate:-50% 0;display:flex;gap:14px;align-items:center;padding:8px 16px;border:2px solid #fff2cd;border-radius:18px;background:#294f43ee;color:#fff0cc;box-shadow:0 4px 0 #172d2a66;font:700 14px var(--font-body,Arial),sans-serif;white-space:nowrap}
 .board strong{font:26px Impact,Arial Narrow,sans-serif;color:#ffd27a;letter-spacing:.5px}
-.board small{display:block;font:700 9px monospace;letter-spacing:1px;color:#efc477}
+.board small{display:block;font:800 11px var(--btn-font);letter-spacing:.3px;color:#efc477}
 .balls{display:flex;gap:4px}
 .balls i{width:11px;height:11px;border-radius:50%;background:#fff3df;border:1px solid #f4e2b0}
 .balls i[data-used]{background:transparent;opacity:.45}
@@ -14,7 +14,7 @@
 .card{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));translate:-50% 0;width:min(420px,calc(100% - 32px));max-height:calc(100% - 120px);overflow:auto;padding:20px 20px 16px;border:2px solid #517461;border-radius:12px;background:#f0e4c1;color:#244b40;box-shadow:5px 6px 0 #152b2455;pointer-events:auto;font:14px/1.5 var(--font-body,Arial),sans-serif}
 .card h2{margin:2px 0 8px;font:30px Impact,Arial Narrow,sans-serif;letter-spacing:.4px;color:#244b40}
 .card p{margin:6px 0}
-.eyebrow{font:700 9px monospace;letter-spacing:1.6px;color:#9c633d;text-transform:uppercase}
+.eyebrow{font:800 11px var(--btn-font);letter-spacing:.3px;color:#9c633d;text-transform:uppercase}
 .steps{margin:10px 0 12px;padding-left:20px}
 .steps li{margin:5px 0}
 .learn{border-left:3px solid #718656;padding:4px 10px;margin:10px 0;font-size:13px}
@@ -27,7 +27,7 @@
 .score{display:grid;grid-template-columns:1fr auto;gap:2px 14px;margin:10px 0;font-size:14px}
 .score b{text-align:right}
 .total{font:34px Impact,Arial Narrow,sans-serif;color:#244b40}
-.best{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--btn-gold-bright);color:var(--btn-ink);font:700 11px monospace;letter-spacing:.8px}
+.best{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--btn-gold-bright);color:var(--btn-ink);font:700 11px var(--btn-font);letter-spacing:.3px}
 .sunset{font-size:12px;opacity:.8}
 .party{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .party i{position:absolute;top:-12px;width:10px;height:14px;border-radius:2px;animation:fall 1.8s ease-in forwards}
