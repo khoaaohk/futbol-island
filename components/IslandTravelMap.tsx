@@ -79,7 +79,7 @@ export default function IslandTravelMap({position:stands,open,onOpenChange,roads
  const friendTip=useCallback((dot:FriendDot,text:string,el:Element|null)=>{if(!el){setTip(t=>t?.friend?.id===dot.id?null:t);return;}
   const r=el.getBoundingClientRect(),d=dialog.current?.getBoundingClientRect();tipAnchor.current=el as HTMLElement;
   setTip(t=>t?.friend?.id===dot.id&&t.friend.text===text?t:{kind:'friend',x:r.left+r.width/2-(d?.left??0),top:r.top-(d?.top??0),bottom:r.bottom-(d?.top??0),friend:{id:dot.id,name:dot.name,text}});},[]);
- const live=open&&!over,legend=mapLegend(usePartyHasFriends(live),usePlayersOnMap(live));// "Players": public world, other players on the map (Nov 13 2026)
+ const live=open&&!over,legend=mapLegend(usePartyHasFriends(live),usePlayersOnMap(live,position));// "Players": public world, other players on the map (Nov 13 2026)
  const needsCenter=useRef(true),drag=useRef<{id:number;sx:number;sy:number;x:number;y:number;last:{x:number;y:number};moved:boolean}|null>(null),swallowClick=useRef(false);
  useEffect(()=>{if(open)return;const d=drag.current;drag.current=null;swallowClick.current=false;stage.current?.removeAttribute('data-dragging');if(d&&view.current?.hasPointerCapture(d.id))view.current.releasePointerCapture(d.id);},[open]);
  const scale=size.w&&size.h?sheetScale(size.w,size.h,size.fit):0,stageW=MAP_W*scale,stageH=MAP_H*scale;

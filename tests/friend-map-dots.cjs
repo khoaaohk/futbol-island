@@ -48,7 +48,7 @@ eq(Array.from(M.mapLegend(false),i=>i.label),['Vending','Fishing','Jobs','Gashap
 eq(Array.from(M.mapLegend(true),i=>i.label),['Vending','Fishing','Jobs','Gashapon','Under water','You','Friends']);
 assert.equal(M.mapLegend(true)[6].tip,'friend');assert.match(M.legendTipText('friend'),/^Friends: /);
 {const map=read('components/IslandTravelMap.tsx'),css=read('components/IslandTravelMap.module.css'),dots=read('components/FriendMapDots.tsx'),o=read('components/IslandOverview.tsx');
- assert.match(map,/live=open&&!over,legend=mapLegend\(usePartyHasFriends\(live\),usePlayersOnMap\(live\)\)/,'the key asks for Friends only while the map is open with a party');
+ assert.match(map,/live=open&&!over,legend=mapLegend\(usePartyHasFriends\(live\),usePlayersOnMap\(live,position\)\)/,'the key asks for Friends (and for other players, with your own spot: your own cell has no dot) only while the map is open');
  assert.match(css,/\.legend\[data-legend-count="7"\],\.legend\[data-legend-count="8"\]\{grid-template-columns:repeat\(4,max-content\)/,'phones: 4 + 3 with Friends');
  // 5. Heat: no loop, no interval, no network; listeners only while live; You drawn after the friends (stays on top).
  assert(!/requestAnimationFrame|setInterval|sendPose|send\(/.test(dots),'no loop, no polling, no messages');
