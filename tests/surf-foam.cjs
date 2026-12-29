@@ -17,5 +17,14 @@ await ok('the same sheet for a new wave as for a moved one, dense where the tunn
   const rows=[...new Set([...Array(b.length/3)].filter((_,i)=>b[i*3+2]<.5).map((_,i)=>b[i*3+1]))].sort((x,y)=>y-x),L=long.tunnelLen;let wide=0;for(let i=1;i<rows.length;i++)if(rows[i]<-L-1.2&&rows[i]>-L-3.4)wide=Math.max(wide,rows[i-1]-rows[i]);assert(wide<[.11,.12,.15][tier],'rows too far apart where the heaps stand against the light: '+wide.toFixed(3));
   let tri=0,draws=0;fresh.group.traverse(o=>{if(!o.isMesh||!/roll|puffs/.test(o.name))return;draws++;tri+=o.geometry.index.count/3*(o.geometry.instanceCount&&o.geometry.isInstancedBufferGeometry?o.geometry.instanceCount:1);});assert(tri<=BEFORE[tier],tri+' triangles, before '+BEFORE[tier]);assert(draws<=2);out.push({tier,tri,draws,widest:+wide.toFixed(3)});moved.dispose();fresh.dispose();}
  return out;});
+await ok('the hand in the wall throws a short spray on the water, no line through the air',async()=>{
+ const {waveAt,wavePoint}=load('lib/surf/waveShape.ts'),c=new T.Color(),wash=createWash({foam:c,shade:c,sun:c},new T.Texture()),g=wash.mesh.geometry,up=g.attributes.up.array,pos=g.attributes.position.array,p=wavePoint(),out=[];
+ for(const stall of [0,1])for(const name of ['green','wall']){const spec={...WAVE_PRESETS[name]},D=-1.1,t=.82,ht=.76,mount=new T.Object3D();waveAt(D,t,3,spec,p);const at={x:p.pos.x,y:p.pos.y,z:p.pos.z},nn={...p.normal};mount.position.set(at.x,at.y,at.z);mount.updateMatrixWorld();
+  const S={pos:at,nose:{x:0,y:0,z:spec.dir},normal:nn,phase:'ride',pt:1,t,D,v:7,carve:0,stall,thRate:0,tube:1,spec,waveTime:3,rush:1,paddling:0};waveAt(D,ht,3,spec,p);const hand={on:1,x:p.pos.x,y:p.pos.y,z:p.pos.z,nx:p.normal.x,ny:p.normal.y,nz:p.normal.z,t:ht,D,lean:0};
+  for(let i=0;i<30;i++)wash.update(S,1/60,mount,hand);
+  let far=0,off=0;for(let i=0;i<up.length;i++){if(up[i]<1.5)continue;const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];far=Math.max(far,Math.hypot(x-hand.x,y-hand.y,z-hand.z));let near=9;for(let a=-14;a<=6;a++)for(let b=-14;b<=14;b++){waveAt(D+a*.05/spec.H,ht+b*.006,3,spec,p);near=Math.min(near,Math.hypot(x-p.pos.x,y-p.pos.y,z-p.pos.z));}off=Math.max(off,near);}
+  assert(far<1.25,'a line '+far.toFixed(2)+' m long');assert(off<.30,'spray '+off.toFixed(2)+' m off the wall');out.push({name,stall,long:+far.toFixed(2),off:+off.toFixed(2)});}
+ wash.dispose();return out;});
+await ok('the sheet, the sprays and the beads: three draws',async()=>{const f=new SurfFoam(surfUniforms(),0,{...WAVE_PRESETS.green}),names=[];f.group.traverse(o=>o.isMesh&&names.push(o.name));assert.deepEqual(names.sort(),['surf-beads','surf-drops','surf-roll'],'one draw less than before Dec 29 2026');f.dispose();return names;});
 console.log(n+' surf foam checks passed');
 })().catch(e=>{console.error(e);process.exit(1);});

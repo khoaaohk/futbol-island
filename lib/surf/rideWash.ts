@@ -105,9 +105,9 @@ export function createWash(water:Water,tex:T.Texture/** the foam's picture */){
    for(let e=0;e<2;e++){const sg=e?1:-1,wall=sg===-s.spec.dir?1:0,on=Math.max(0,sg*lean)*turn,tall=quiet?0:(.05+.13*wall)*U.speed.value+.62*on*big+.2*U.stall.value;
     for(let i=0;i<RAIL.length;i++){const a=RAIL[i],along=clamp((.7-a)/1.1,0,1),h=tall*(.12+along)*(a<-.95?.7+.9*U.stall.value:1);d.set(sg*outline(Math.max(a,-L/2+.02))*.98,DECK-.05+rocker(clamp(a,-L/2,L/2)),Math.max(a,-L/2)).applyMatrix4(mount.matrixWorld);
      for(let m=0;m<UP;m++){const u=m/(UP-1),j=(FLOOR+e*SHEET+i*UP+m)*3,out=sg*h*(.95*u+.25*u*u),y=h*(1.15*u-.42*u*u)*.95-.02,back=-h*1.1*u;pos[j]=d.x+r.x*out+n0.x*y+f.x*back;pos[j+1]=d.y+r.y*out+n0.y*y+f.y*back;pos[j+2]=d.z+r.z*out+n0.z*y+f.z*back;}}}
-   // the hand's line runs back along the wall and up with its water; the sheet stands on it
-   const up_=hand.t<s.t?-1:1;for(let i=0;i<LINE;i++){const m=i/(LINE-1),D=hand.D-m*(.62+.40*U.stall.value)/H;for(let h=0;h<5;h++){const j=(HAND+i*5+h)*3;if(hand.on<=0){pos[j]=pos[j+1]=pos[j+2]=0;continue;}
-     const sheet=h>2,w=(.018+.085*m)*(1+.4*U.stall.value)/H;waveAt(D,clamp(hand.t+(up_*m*.022+(sheet?0:(h-1)*w*.3)),0,1),W,spec,p);const y=sheet&&h===4?(.07+.13*U.stall.value)*big*Math.sin(Math.PI*Math.min(1,.22+m*.78)):.012;pos[j]=p.pos.x+p.normal.x*y;pos[j+1]=p.pos.y+p.normal.y*y-(h===4?.1*m:0);pos[j+2]=p.pos.z+p.normal.z*y;}}
+   // the hand's spray runs back along the wall and up with its water, an arm's length and no more; the sheet stands on it
+   const up_=hand.t<s.t?-1:1;for(let i=0;i<LINE;i++){const m=i/(LINE-1),D=hand.D-m*(.60+.25*U.stall.value)/H;for(let h=0;h<5;h++){const j=(HAND+i*5+h)*3;if(hand.on<=0){pos[j]=pos[j+1]=pos[j+2]=0;continue;}
+     const sheet=h>2,w=(.018+.062*m)*(1+.2*U.stall.value)/H;waveAt(D,clamp(hand.t+(up_*m*.010+(sheet?0:(h-1)*w*.3)),0,1),W,spec,p);const y=sheet&&h===4?(.07+.13*U.stall.value)*big*Math.sin(Math.PI*Math.min(1,.22+m*.78)):.012;pos[j]=p.pos.x+p.normal.x*y;pos[j+1]=p.pos.y+p.normal.y*y-(h===4?.1*m:0);pos[j+2]=p.pos.z+p.normal.z*y;}}
    at.needsUpdate=true;},
   relight(w:Water,deep:string){uniforms.foam.value.copy(w.foam);uniforms.shade.value.copy(w.shade);uniforms.sun.value.copy(w.sun);uniforms.deep.value.set(deep);},
   dispose(){mesh.removeFromParent();g.dispose();mesh.material.dispose();},
