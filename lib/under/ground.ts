@@ -20,7 +20,7 @@ varying vec3 vP,vN,vG;/* the look of the place (looks.ts dye): sand and lawn; th
 uniform sampler2D uCarpet;uniform vec4 uShade;uniform float uBio;
 uniform sampler2D uReefTop;
 ${SAND_GLSL}${SOFT_TOP_GLSL}${own?.head??''}void main(){
- vec2 q=vP.xz;vec4 a=texture2D(uTex,q*.043),b=texture2D(uTex,mat2(.8,.6,-.6,.8)*q*.13),c=vec4(.5);${near(`vec3 way=uCam-vP;float off=clamp((dot(way,way)-340.)*.0015,0.,1.);/* the grain of the sand and of its torn edges: not in the middle of a reef or a rock, where nothing of it shows */if(off<.98&&max(vG.r,vG.g)<.86)c=mix(texture2D(uTex,q*.37),c,off);`)}
+ vec2 q=vP.xz;vec4 a=texture2D(uTex,q*.043),b=texture2D(uTex,mat2(.8,.6,-.6,.8)*q*.13),c=vec4(.5);${near(`vec3 way=uCam-vP;float off=clamp((dot(way,way)-340.)*.0015,0.,1.);/* the grain of the sand and of its torn edges: not in the middle of a reef or a rock, where nothing of it shows */if(off<.98&&max(vG.r,vG.g)<.86)c=mix(texture2D(uTex,${own?'q':'mat2(.8,.6,-.6,.8)*q'}*.37),c,off);`)}
  float grain=c.a,rip=b.b*.45+c.b*.55,cloud=a.g,deep=-vP.y;vec3 n=normalize(vN);
  // the duck dive's floor (lib/surf/duckWorld.ts): pale warm sand in soft ridges, the painted reef lying on it in patches with soft edges, open lanes of sand between them
  float thin=1.-smoothstep(.45,.88,dot(n,uSunDir)/uSunDir.y),calm=smoothstep(.36,.58,cloud)*(1.-smoothstep(.1,.4,max(vG.r,vG.g)))*(1.-smoothstep(.12,.34,1.-n.y))*vD.a*3.${near('*(1.-off)','*0.')};

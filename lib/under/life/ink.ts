@@ -45,7 +45,7 @@ if(uSkin<.5){vec3 cream=${col('#d9b3a8')},rose=${col('#c26a8a')},wine=${col('#5a
   if(part<.5){a=mix(cream*.96,a,up);a=mix(a,wine*.8,smoothstep(.010,.003,abs(z-.092+.5*x*x))*up*.55);a=mix(a,mix(rose,wine,.35),smoothstep(.13,.20,z)*up*.55);}
   else if(part<3.5){a=mix(a,wine,.25*step(.5,fract(S.y*30.)));a=mix(a,cyan,smoothstep(.20,.05,S.z)*.75);a=mix(a,cream,smoothstep(.72,.95,S.z)*.75);add+=cyan*smoothstep(.22,.04,S.z)*(.10+.22*k);}
   else{float bn=smoothstep(.22,.46,abs(fract(S.y*3.4-uTime*sp*.25)-.5));a=mix(mix(rose,cream,.30),wine,bn*.42+.30*(1.-S.y));a=mix(a,cream,smoothstep(.25,.05,abs(S.z-.5))*.65);a=mix(a,cyan,k*.25*(1.-bn));}
-  a=mix(a,vec3(1.,.98,.95),clamp(vB.z,0.,1.)*.85);}
+  a=mix(a,mix(cream,vec3(1.),.42)*(.66+.34*g+.22*(1.-band)+.10*f),clamp(vB.z,0.,1.)*.80);}
 }else{vec3 pearl=${col('#e8dccf')},rust=${col('#bf3a29')},deep=${col('#741b28')},peach=${col('#eea585')},skin=${col('#dc8d72')};
  if(part>1.5&&part<2.5){vec3 q=P-vec3(sd*.080,-.128,.108);a=lfEye(q.zy,.0305,${col('#ffd9a0')},${col('#b5523f')});wet=1.;rim=0.;}
  else if(part>30.5)a=mix(deep,rust,.3);

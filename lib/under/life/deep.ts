@@ -48,7 +48,7 @@ vec3 pose(vec3 p,vec4 s){float A=iA.y,w=iA.w*20.,sx=sign(p.x);
   if(s.x>3.5&&s.x<4.5){float i=floor(s.y*.5),u=s.w,o=iB.y;vec2 h=vec2(p.y-.150,p.z-2.40);float a=(i-2.6)*.13*o*u+(.10+.05*o)*u*sin(uTime*1.3+i*.7+w)-.20*(1.-o)*u,c=cos(a),n=sin(a);h=vec2(h.x*c-h.y*n,h.x*n+h.y*c);p.y=.150+h.x;p.z=2.40+h.y;p.x+=u*u*(.10*sin(uTime*1.1+i*.9+w)+(i-3.)*.055*o);}
   else if(s.x>4.5&&s.x<5.5){float u=s.w;p.x+=sx*u*u*(.10+.42*iB.y+.07*sin(uTime*.9+w+sx));p.y+=u*u*.10*sin(uTime*.7+sx+w);p.z+=u*u*.42*iB.y;}
   float t=clamp((2.4-p.z)/5.6,0.,1.);if(s.x>2.5&&s.x<3.5)p.x+=s.w*(.050+.030*A)*sin(uTime*5.2+p.z*7.6+w);
-  p.x+=(.05+.25*t)*t*1.6*A*sin(iA.x+p.z*1.25)+iB.x*.5*t*t+iA.z*.10*smoothstep(1.9,2.6,p.z);p.y+=.10*t*A*sin(iA.x*.6+p.z*.8+1.);
+  p.x+=(.30+.14*t)*smoothstep(0.,.42,t)*A*sin(iA.x+p.z*1.9)+iB.x*.5*t*t+iA.z*.10*smoothstep(1.9,2.6,p.z);p.y+=.21*t*A*sin(iA.x*.6+p.z*.8+1.);
  }
  return p;}`;
 const PAINT=/* glsl */`
