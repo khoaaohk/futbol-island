@@ -55,9 +55,9 @@ export function markRoom(camera:T.Camera,at:ArrayLike<number>,mouth:ArrayLike<nu
   for(let i=0;i<12;i+=3){seen(camera,mouth,i);const dx=vx-ax,dy=vy-ay,l=Math.hypot(dx,dy);if(l>1e-6)best=Math.min(best,Math.abs(dx*(ay-y)-(ax-x)*dy)/l);ax=vx;ay=vy;}
   return best<Infinity?best*deep:0;
 }
-/** The mark's size when its room is the limit: it breathes inside the room and fills it when the shot is on its way. MARK_R = the ring's outer edge at size 1; MARK_POST = half a post and a hair (m).
+/** The mark's size when its room is the limit: it breathes inside the room and fills it when the shot is on its way. MARK_R = the ring's outer edge at size 1; MARK_POST = the post and a finger of air (m).
  *  `low`: the size it always has, for a goal seen almost from the side. */
-export const MARK_R=.37,MARK_POST=.1;
+export const MARK_R=.37,MARK_POST=.17;
 export function markSize(want:number,room:number,armed:boolean,time:number,reduced:boolean,low=0){
   const cap=room>0?Math.max(.2,(room-MARK_POST)/MARK_R):Infinity;
   return Math.max(low,Math.min(want*(armed?1.18:reduced?1:1+.07*Math.sin(time*6)),cap*(armed?1:reduced?.92:.9+.05*Math.sin(time*6))));

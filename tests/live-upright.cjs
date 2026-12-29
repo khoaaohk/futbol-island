@@ -42,6 +42,14 @@ for(const fmt of FORMATS)for(const team of ['gold','blue'])for(const [w,h] of [[
    const m=c.clone().project(cam),e=c.clone().addScaledVector(R,r).project(cam);small=Math.min(small,(e.x-m.x)*w);}}
  assert(small>15.9,`${fmt} ${team} ${w}x${h}: the mark is ${small.toFixed(0)} px across at least`);if(team==='gold')marks.push(`${fmt} ${w}: ${small.toFixed(0)}`);}
 
+// ---- 2c. the pointer to a teammate who is off the picture: on the screen, off the thumbs, never on me or on my ball ----
+for(const [w,h,bottom] of [[390,844,176],[375,667,172]]){const o={x:0,y:0,deg:0};let n=0;
+ for(let mx=20;mx<=w-20;mx+=25)for(let my=80;my<=h-bottom;my+=25)for(let a=0;a<6.28;a+=.35)for(const r of [260,700,4000]){const tx=mx+Math.cos(a)*r,ty=my+Math.sin(a)*r;if(tx>-6&&tx<w+6&&ty>72&&ty<h-bottom)continue;n++;
+  U.edgeSpot(o,w,h,h/2-100,h/2-bottom-64,h/2-bottom-20,tx/w*2-1,1-ty/h*2,mx/w*2-1,1-my/h*2,true);
+  assert(o.x>=26&&o.x<=w-26&&o.y>=60&&o.y<=h-bottom-18,`on the screen, off the thumbs: ${o.x},${o.y} (me ${mx},${my}, he ${tx.toFixed(0)},${ty.toFixed(0)})`);
+  assert(Math.hypot(o.x-mx,o.y-my)>=52,`not on me: ${o.x},${o.y} (me ${mx},${my}, he ${tx.toFixed(0)},${ty.toFixed(0)})`);}
+ assert(n>500);}
+
 // ---- 3. calm: a top speed, no jump when I become another player, and I stay in the picture ----
 for(const fmt of ['7v7','11v11']){const i=input(fmt),u=U.createUpView(),o=frame();let q=null,worst=0;let mr=0,ms=0;[i.bx,i.bz]=at(i,2,2);i.by=i.ground+.2;
  for(let k=0;k<900;k++){if(k%150===149){mr=(rnd()*2-1)*12;ms=(rnd()*2-1)*20;}else ms+=5/30*(k%300<150?1:-1);[i.mx,i.mz]=at(i,mr,ms);u.step(i,1/30,false,o);

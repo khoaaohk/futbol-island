@@ -27,7 +27,7 @@ import {joinModes,tackleNear,stickSprint,stickSprintEnabled,runEffort,RANGE_SETT
 import {createPhraseHud} from './livePhraseHud';
 import {liveJoinOn} from './liveJoinOn';
 import {joinAim,publishSlots} from './liveJoinStores';
-import {aimView,createUpInput,createUpTurn,createUpView,upClose,upright} from './liveJoinUp';
+import {aimView,createUpInput,createUpTurn,createUpView,edgeSpot,upClose,upright} from './liveJoinUp';
 import {createJoinCamera,createJoinCamFrame,joinCamFrame,replayCamFrame,createReplayCamShot,nextJoinCamAngle,isJoinCamAngle,turnStick,JOIN_CAM_LABEL,JOIN_CAM_BASE_YAW,ballLookTarget,BALL_LOOK,type JoinCamPitch} from './liveJoinCamera';
 
 export const ME='me';
@@ -593,9 +593,10 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   function fieldBall(f:LiveFormat){const es=games.entries;for(let i=0;i<es.length;i++)if(es[i].venue.id===f)return es[i].ball;return null;}
   window.addEventListener('pointerdown',onTap,{capture:true,passive:true});
   /** The cue at the edge of the screen, on the way from (ox, oy) to a point outside it (nx, ny): -1..1, 0 = the middle of the screen. */
+  const spot={x:0,y:0,deg:0};
   function cueTo(cue:HTMLElement,nx:number,ny:number,ox=0,oy=0){
-    const W=innerWidth,H=innerHeight,hx=W/2-30,up=H/2-100,down=play&&upright(W/H)&&upIn.bottom>0?H/2-upIn.bottom-64/* over the line, off the thumbs */:Math.max(H*.18,H/2-250),sx=Math.max(1-hx,Math.min(hx-1,ox*W/2)),sy=Math.max(1-up,Math.min(down-1,-oy*H/2)),dx=nx*W/2-sx,dy=-ny*H/2-sy,k=Math.max(dx<0?-dx/(hx+sx):dx/(hx-sx),dy<0?-dy/(up+sy):dy/(down-sy),1);
-    const px=Math.round(W/2+sx+dx/k),py=Math.round(H/2+sy+dy/k),deg=Math.round(Math.atan2(dy,dx)*180/Math.PI);
+    const W=innerWidth,H=innerHeight,tall=!!play&&upright(W/H)&&upIn.bottom>0,down=tall?H/2-upIn.bottom-64/* over the line, off the thumbs */:Math.max(H*.18,H/2-250);
+    edgeSpot(spot,W,H,H/2-100,down,tall?H/2-upIn.bottom-20:down,nx,ny,ox,oy,ox!==0||oy!==0);const px=spot.x,py=spot.y,deg=spot.deg;
     if(px!==cueX||py!==cueY){cueX=px;cueY=py;cue.style.transform='translate('+px+'px,'+py+'px)';}
     if(deg!==cueDeg){cueDeg=deg;cue.style.setProperty('--cue-deg',deg+'deg');}
   }

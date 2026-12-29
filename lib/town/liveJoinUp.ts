@@ -12,9 +12,9 @@ import type {JoinCamFrame} from './liveJoinCamera';
 
 const D2R=Math.PI/180;
 export const UP={
-  /** Upright: how steeply it looks down. 40°: players stay as tall as in the diagonal view, the length of the pitch opens up, and the line
-   *  from the lens to our own goal line passes over the stadium's end stand. */
-  pitch:40*D2R,
+  /** Upright: how steeply it looks down (the diagonal view: 32°). 36°: players stand up, the length of the pitch still opens up, and the line
+   *  from the lens to our own goal line passes over the stadium's end stand (34° does not: tests/live-upright.cjs). */
+  pitch:36*D2R,
   /** Upright: lens to player (m), never nearer; short pitches start nearer. (A wide screen starts at the island's own distance.) */
   near:{futsal:37,beach:38,'7v7':39,other:36} as Readonly<Record<string,number>>,
   /** Never farther (m): upright, wide (there also `times` its usual distance: a sideways phone is only 390 px high). A team-mate waiting for my pass draws it back to `mate` at most (wide: `mateWide` x the usual distance). */
@@ -199,4 +199,14 @@ export function createUpTurn(){
     },
   };
   return s;
+}
+
+/** Where the pointer at the edge of the screen sits for someone at (nx, ny), seen from (ox, oy) (-1..1, y up): on the line to him, where it leaves the free part of the
+ *  screen (`up` / `down` px over and under the middle). From me (`mine`) it keeps 66 px away, down to `low`, or steps aside, so it never lies on me or on my ball. */
+export function edgeSpot(o:{x:number;y:number;deg:number},W:number,H:number,up:number,down:number,low:number,nx:number,ny:number,ox=0,oy=0,mine=false){
+  const hx=W/2-30,mx=ox*W/2,my=-oy*H/2,sx=clamp(mx,1-hx,hx-1),sy=clamp(my,1-up,down-1),dx=nx*W/2-sx,dy=-ny*H/2-sy,k=Math.max(dx<0?-dx/(hx+sx):dx/(hx-sx),dy<0?-dy/(up+sy):dy/(down-sy),1);
+  let x=sx+dx/k,y=sy+dy/k;
+  if(mine&&Math.hypot(x-mx,y-my)<66){const q=66/(Math.hypot(dx,dy)||1);x=clamp(mx+dx*q,-hx,hx);y=clamp(my+dy*q,-up,low);
+    if(Math.hypot(x-mx,y-my)<56){if(Math.abs(dx)>Math.abs(dy))y=my+62<=low?my+62:my-100;else x=mx<0?mx+62:mx-62;}}
+  o.x=Math.round(W/2+x);o.y=Math.round(H/2+y);o.deg=Math.round(Math.atan2(dy,dx)*180/Math.PI);
 }
