@@ -115,7 +115,7 @@ export function startPlayBeacons(renderer:T.WebGLRenderer,scene:T.Object3D,isFre
   r.render=function(this:unknown,sc:T.Object3D,cam:T.Camera){if(frame>=1&&frame<=PASS_FRAMES){try{const t=renderer.getRenderTarget();beacon(`p:${frame} ${t?t.width+'x'+t.height:'screen'} ${(sc.name||sc.type).slice(0,14)}`);}catch{}}return orig.call(this,sc,cam);};
   restore.push(()=>{if(r.render!==orig)r.render=orig;});}catch{}
  const t0=performance.now();
- const end=()=>{stop=true;cancelAnimationFrame(raf);for(const f of restore.reverse())try{f();}catch{}restore.length=0;};
+ const end=()=>{stop=true;walk=null;/* its `seen` held every list the page had let go since: 10 MB for the whole session (heap picture, Dec 29 2026) */cancelAnimationFrame(raf);for(const f of restore.reverse())try{f();}catch{}restore.length=0;};
  try{raf=requestAnimationFrame(tick);}catch{}
  return end;
 }
