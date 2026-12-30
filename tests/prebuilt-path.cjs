@@ -198,9 +198,9 @@ ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early s
  // SPEED-1 (Dec 29 2026): Save-Data and 2g for every phone alike; everything else asks the manifest on the measured line
  assert.equal(connSays({effectiveType:'3g',downlink:1}),null);assert.equal(connSays({downlink:1.45}),null);assert.equal(connSays({effectiveType:'2g'}),'ect-2g');assert.equal(connSays({saveData:true}),'savedata');
  const pi=src('lib/town/prebuiltIsland.ts'),pre=src('components/root/islandPreload.ts');
- assert.match(pi,/connSaysDevice\(\)/);assert.match(pi,/choosePackPath\(\{total:m\.bytes,cached,conn,meter:prefetchMeter\(\),memory:memoryWhyNow\(\),area:!!m\.full,all,cpu:all\?cpuFactor\(\):null,line:lineMbps\(\)\}\)/);
+ assert.match(pi,/connSaysDevice\(\)/);assert.match(pi,/choosePackPath\(\{total:m\.bytes,cached,conn,meter:prefetchMeter\(\),memory:memoryWhyNow\(\),area:!!m\.full,all,cpu:all\?cpuFactor\(\):null,line:lineMbps\(\),turn:lineTurn\(\)\}\)/);
  assert.match(pi,/beacon\(\('pb:choose device '\+\(c\.reason\.startsWith\('very-slow'\)\?'':'slow '\)\+c\.reason\)/);assert.match(pi,/notePackProgress\(progress\)/);
- assert.match(pre,/connSaysDevice\(\)/);assert.match(pre,/conn:connNow\(\),memory:memoryWhyNow\(\),area:!!m\.full,all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null,line:lineMbps\(\)\}\)/);
+ assert.match(pre,/connSaysDevice\(\)/);assert.match(pre,/conn:connNow\(\),memory:memoryWhyNow\(\),area:!!m\.full,all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null,line:lineMbps\(\),turn:lineTurn\(\)\}\)/);
  // the fill: bytes keep the water moving on the pre-built path only (null = the live fill)
  assert.match(src('components/landing/waterLaunch.ts'),/const pk=pbFill&&prebuiltPath\(\)!=='device'\?packProgress\(\)\?\?0:null;/);
 });
@@ -280,11 +280,12 @@ ok('P6 page: Android / desktop with &pb_all=1 = wanted (default) and the P6 choo
   st.set('fi2-pb-fail-v1',JSON.stringify({b:'B1',n:2,r:'stall'}));p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'failed'},k+' 2 failures: device');p.done();});
 });
 ok('P6 chooser arithmetic (choosePackPath all; SPEED-1 Dec 29 2026): what is still to come + the small files on the MEASURED line vs PB_ALL_GAIN_MS x CPU factor x PB_TURN_X',()=>{
- const L=load('lib/town/islandPacks.ts'),C=L.choosePackPath,A=4.3*1048576,G=L.PB_ALL_GAIN_MS,X=L.PB_TURN_X,all=(mbps,bytes=A)=>(bytes+L.PB_SMALL_BYTES)*8/(mbps*1000);
- const c=(o)=>C({total:A,cached:0,all:true,area:true,...o});
+ const L=load('lib/town/islandPacks.ts'),C=L.choosePackPath,A=4.3*1048576,G=L.PB_ALL_GAIN_MS,X=P.PB_TURN_X,all=(mbps,bytes=A)=>(bytes+L.PB_SMALL_BYTES)*8/(mbps*1000);
+ const c=(o)=>C({total:A,cached:0,all:true,area:true,turn:X,...o});assert.equal(X,2);
  assert.equal(L.pbAllAffordMs(1),G);assert.equal(L.pbAllAffordMs(4),4*G);assert.equal(L.pbAllAffordMs(50),L.PB_ALL_CPU_MAX*G,'clamped high');assert.equal(L.pbAllAffordMs(0.3),G,'a faster CPU than the reference = the reference');assert.equal(L.pbAllAffordMs(null),G);assert.equal(L.pbAllAffordMs(NaN),G);
  for(const [cpu,line] of [[1,1],[1,2.5],[1,3.2],[1,9.9],[2,1.2],[2,1.8],[4,.6],[4,.9],[4,3],[6,.5],[8,.2],[8,3]]){const r=c({cpu,line});
-  assert.equal(r.packs,all(line)<=X*L.pbAllAffordMs(cpu),`cpu ${cpu} line ${line}`);assert.equal(r.sure,true);assert.match(r.reason,/^eta [\d.]+s line [\d.]+ cpu [\d.]+ a[\d.]+$/);}
+  assert.equal(r.packs,all(line)<=X*L.pbAllAffordMs(cpu),`cpu ${cpu} line ${line}`);assert.equal(r.sure,true);assert.match(r.reason,/^eta [\d.]+s line [\d.]+ cpu [\d.]+ a[\d.]+$/);
+  for(const turn of [1,undefined])assert.equal(c({cpu,line,turn}).packs,all(line)<=L.pbAllAffordMs(cpu),`cpu ${cpu} line ${line}: nobody has asked before (lineTurn 1): the title\'s own limit`);}
  // Chrome's own answer decides nothing: one line, one chip = one answer under every label it has been seen to give
  for(const conn of [null,{effectiveType:'4g',downlink:1.45,rtt:150},{effectiveType:'3g',downlink:.7,rtt:400},{effectiveType:'4g',downlink:2.65,rtt:100},{effectiveType:'4g',downlink:10,rtt:50}])
   for(const [cpu,line] of [[1,1],[1,20],[4,3],[4,.5]])assert.deepEqual(c({cpu,line,conn}),c({cpu,line}),JSON.stringify(conn)+` ${cpu}x ${line}`);
@@ -311,8 +312,8 @@ ok('P6 chooser arithmetic (choosePackPath all; SPEED-1 Dec 29 2026): what is sti
  for(const x of ['noSampleEstimate','pbAllEarlyRule','PB_ALL_BYTES_X'])for(const f2 of ['lib/prebuiltPath.ts','lib/town/islandPacks.ts','lib/town/prebuiltSignals.ts'])assert.ok(!src(f2).includes(x),x+' is gone from '+f2);
  assert.match(src('lib/town/prebuiltIsland.ts'),/notePacksWarm\(\)/);assert.match(src('components/root/islandPreload.ts'),/notePacksWarm\(\)/);
  // wiring: both choosers pass all + cpu only under pb_all, and the page's line; the area budget for a small-memory desktop
- assert.match(src('lib/town/prebuiltIsland.ts'),/const all=pbAllActive\(\);return choosePackPath\(\{[^}]*,all,cpu:all\?cpuFactor\(\):null,line:lineMbps\(\)\}\)/);
- assert.match(src('components/root/islandPreload.ts'),/all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null,line:lineMbps\(\)\}\)/);
+ assert.match(src('lib/town/prebuiltIsland.ts'),/const all=pbAllActive\(\);return choosePackPath\(\{[^}]*,all,cpu:all\?cpuFactor\(\):null,line:lineMbps\(\),turn:lineTurn\(\)\}\)/);
+ assert.match(src('components/root/islandPreload.ts'),/all:pbAllActive\(\),cpu:pbAllActive\(\)\?cpuFactor\(\):null,line:lineMbps\(\),turn:lineTurn\(\)\}\)/);
  assert.match(src('lib/town/areaResidency.ts'),/dm>0&&dm<=4/);
 });
 ok('W1 (flip-2): the 120 s wait cap is a COUNTED failure (wait-cap), not the ignored taken-early',()=>{

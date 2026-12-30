@@ -692,10 +692,8 @@ export const PB_AREA_AFFORD_MS=15000;
 export const PB_ALL_GAIN_MS=10000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
 /** The small files a first visit needs besides the packs before its first picture (the world's data, the snapshot). */
 export const PB_SMALL_BYTES=.72*1048576;
-/** The way was chosen on the title from the same line: the loader turns it round only when the rest would take this much longer than it may. */
-export const PB_TURN_X=2;
 export const pbAllAffordMs=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
-export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean;all?:boolean;cpu?:number|null;/** what the line carries (Mbit/s, lib/prebuiltPath.ts lineMbps) */line?:number|null}):{packs:boolean;reason:string;sure:boolean}{
+export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean;all?:boolean;cpu?:number|null;/** what the line carries (Mbit/s, lib/prebuiltPath.ts lineMbps) */line?:number|null;/** how much longer than `affordMs` the rest may take (lineTurn) */turn?:number}):{packs:boolean;reason:string;sure:boolean}{
  const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??(i.all?pbAllAffordMs(i.cpu):i.area?PB_AREA_AFFORD_MS:PB_AFFORD_MS),c=i.conn??null;
  if(!i.total||i.cached/i.total>=PB_MOSTLY_CACHED)return {packs:true,reason:'cached',sure:true};
  if(c?.saveData)return {packs:false,reason:'savedata',sure:true};
@@ -708,7 +706,7 @@ export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null
  // answer is final (`sure`): it was given on the title from the same line, so only a line that has collapsed since turns it round.
  if(i.all&&!i.memory){const tag=` cpu ${(afford/PB_ALL_GAIN_MS).toFixed(1)} a${(afford/1000).toFixed(1)}`;
   if(!(line>0))return {packs:true,reason:'nodata'+tag,sure:true};
-  const e=eta(line)+PB_SMALL_BYTES*8/(line*1000);return {packs:e<=afford*PB_TURN_X,reason:`eta ${(e/1000).toFixed(1)}s line ${line.toFixed(1)}`+tag,sure:true};}
+  const e=eta(line)+PB_SMALL_BYTES*8/(line*1000);return {packs:e<=afford*(i.turn??1),reason:`eta ${(e/1000).toFixed(1)}s line ${line.toFixed(1)}`+tag,sure:true};}
  // MEMORY rule (release-2, Dec 1): the device build is what kills a 4 GB iPhone, so the packs win unless 2g / slow-2g or very slow
  if(i.memory){const why='memory '+i.memory;
   if(line>0){const e=eta(line),r=`eta ${(e/1000).toFixed(1)}s measured ${line.toFixed(1)}`;/* SPEED-1: the whole page's line when it is known: the packs' own meter read a fifth of it while the pictures ran beside them, and sent iPhones on 3 to 5 Mbit/s to the build that kills them */

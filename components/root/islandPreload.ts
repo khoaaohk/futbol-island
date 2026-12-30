@@ -1,5 +1,5 @@
 'use client';
-import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive,lineMbps,prebuiltSlowWhy} from '@/lib/prebuiltPath';import {load2On} from '@/lib/graphics/load2';
+import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive,lineMbps,lineTurn,prebuiltSlowWhy} from '@/lib/prebuiltPath';import {load2On} from '@/lib/graphics/load2';
 import {loadGameModule,onGameModuleLoaded,onIslandKnown,type GameModule} from './gameLoader';
 import {onUnload} from '@/lib/memUnload';import {dlMark,dlOn,packFirst} from '@/lib/town/dlArea';
 import {bootMark,warmError} from '@/lib/boot/perfMarks';import {armLastSpot} from '@/lib/town/lastSpotArm';import {preloadGameChunks} from './chunkWave';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
@@ -137,7 +137,7 @@ function prefetchPrebuiltPacks(){
   let texLater:(()=>void)|null=null;/* dl-area: the pictures after this prefetch (unsure choice) */
   // webpackExports: what is not named there or imported by name elsewhere (the tests' helpers) stays out of the first download (SPEED-1)
   void import(/* webpackExports: ["areaOn","resolveIslandBase","loadManifest","choosePackPath","cachedPackBytes","prefetchIsland"] */'@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await Promise.all([import('@/lib/town/areaResidency'),import('@/lib/town/lastSpot')]);/* area-load: registers the phase-1 manifest view first; lastspot: its decision hook */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
-   try{const m=await P.loadManifest(base,{signal:ac.signal,keep:packFirst()});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full,all:pbAllActive(),cpu:pbAllActive()?cpuFactor():null,line:lineMbps()});
+   try{const m=await P.loadManifest(base,{signal:ac.signal,keep:packFirst()});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full,all:pbAllActive(),cpu:pbAllActive()?cpuFactor():null,line:lineMbps(),turn:lineTurn()});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}
     // load2 a: a SURE packs choice (mostly cached, or a connection that affords them) starts the title warm now: its build's stream joins
     // this prefetch's requests (islandPacks.ts in-flight map), so the shader warm no longer waits for the whole download

@@ -1,5 +1,5 @@
 import {noBlockFor} from '../graphics/noBlockPrograms';import * as T from 'three';
-import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,pbAllAfford,lineMbps,notePacksWarm} from './prebuiltSignals';
+import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packPrefetchState,whenInteractive,connSaysDevice,memoryWhyNow,notePackProgress,cpuFactor,pbAllAfford,lineMbps,lineTurn,notePacksWarm} from './prebuiltSignals';
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,prebuiltSlowWhy,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {lagOn} from '../lagSwitches';import {updateWatch} from '../buildUpdate';import {machineTris} from './machineTris';
@@ -151,7 +151,7 @@ export function startPrebuiltManifest(){
    // build behind the title (its head start matters: measured Fast 4G, waiting for Play cost the device build 3.6 s). An answer that
    // rests on the title prefetch's measured throughput (Safari: no API) or on no data waits, idle, while that prefetch runs and Play
    // is not tapped (at most CHOOSE_WAIT_MS). No title (a resume): at once.
-   if(chooseOn()){const t0=Date.now(),conn=connInfo();let cached=0;const decide=async()=>{cached=await within(cachedPackBytes(m),3000,0);const all=pbAllActive();return choosePackPath({total:m.bytes,cached,conn,meter:prefetchMeter(),memory:memoryWhyNow(),area:!!m.full,all,cpu:all?cpuFactor():null,line:lineMbps()});};
+   if(chooseOn()){const t0=Date.now(),conn=connInfo();let cached=0;const decide=async()=>{cached=await within(cachedPackBytes(m),3000,0);const all=pbAllActive();return choosePackPath({total:m.bytes,cached,conn,meter:prefetchMeter(),memory:memoryWhyNow(),area:!!m.full,all,cpu:all?cpuFactor():null,line:lineMbps(),turn:lineTurn()});};
     let c=await decide();
     while(!c.sure&&(phase as Phase)==='loading'&&!playTapped()&&packPrefetchState()==='requested'&&Date.now()-t0<CHOOSE_WAIT_MS){await new Promise(r=>setTimeout(r,500));c=await decide();}
     if((phase as Phase)!=='loading')return;

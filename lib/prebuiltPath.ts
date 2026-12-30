@@ -121,7 +121,7 @@ const search=():string=>{try{if(typeof window==='undefined'||!window.location)re
 /** Same rule as lib/graphics/comicLook.ts comicOn (kept here so this module does not import three). */
 function classicLook(q:string):boolean{try{const look=new URLSearchParams(q).get('look');return !(look==='comic'||(LOOK_COMIC&&look!=='classic'));}catch{return true;}}
 
-let decided:PbDecision|null=null,lastInputs:PbInputs|null=null,pathByLoader=false,pbDiedBuild=false,open=false;
+let decided:PbDecision|null=null,lastInputs:PbInputs|null=null,pathByLoader=false,pbDiedBuild=false,open:boolean|null=false;
 /** flip-2 (verify S3 #2): a death read from a mark whose page still holds its Web Lock is not a death (a `window.open` duplicate while
  *  the opener loads). locks.query() is async and the decision is read at boot, so the death is counted first and given back here (as
  *  lib/playSession.ts CRASH_BOOT does): the mark is restored, the record un-counted, the decision re-made, 'fi2-crash-undo' fired so the
@@ -273,6 +273,9 @@ export function lineMbps(entries?:readonly {transferSize?:number;responseStart:n
   const L=(entries??performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter(e=>(e.transferSize??0)>0&&e.responseStart>0).sort((a,b)=>a.responseStart-b.responseStart);
   let bytes=0,ms=0,end=0;for(const e of L){bytes+=e.transferSize!;if(e.responseEnd>end){ms+=e.responseEnd-Math.max(end,e.responseStart);end=e.responseEnd;}}
   return bytes>=LINE_MIN_BYTES&&ms>0?bytes*8/(ms*1000):null;}catch{return null;}}
+/** The way was chosen on the title from the same line: the loader turns it round only when the rest would take this much longer than it may. Where
+ *  nobody has asked (the packs of an older island in the cache, /play?panel=..., a restored save, the arcade opened first) its question is the first. */
+export const PB_TURN_X=2,lineTurn=()=>open===null?PB_TURN_X:1;
 export const lineWins=(mbps:number,bytes=PB_ALL_FIRST_BYTES):boolean=>bytes*8/(mbps*1000)<=pbAllAfford(cpuFactor());
 /** The way is chosen once, on what the line really carried, before anything of the island is asked for and before its code runs (a phone that builds
  *  the island itself gets the lighter stadium, and that is fixed when the code runs). Resolves at once when nothing is open: a forced way, Save-Data
@@ -283,7 +286,7 @@ export async function lineKnown(allIn:Promise<unknown>|null):Promise<void>{
  if(!allIn||!prebuiltDecision().on||!open||path!=='undecided')return;
  let all=false;const end=()=>{all=true;};void allIn.then(end,end);await null;const t0=performance.now();
  for(;;){const r=lineMbps(),win=r===null||lineWins(r);
-  if(r!==null&&win||all||performance.now()-t0>LINE_MAX_MS){open=false;const say=`line ${r===null?'?':r.toFixed(1)} cpu ${(cpuFactor()??0).toFixed(1)}`;
+  if(r!==null&&win||all||performance.now()-t0>LINE_MAX_MS){open=null;const say=`line ${r===null?'?':r.toFixed(1)} cpu ${(cpuFactor()??0).toFixed(1)}`;
    if(win)beacon('pb:'+say);else if(lastInputs&&path==='undecided'){lastInputs={...lastInputs,slow:say};decided=resolvePrebuilt(lastInputs);if(!decided.on)path='device';try{local()!.setItem(PB_LINE_KEY,lineTag()+say);}catch{/* private mode */}}
    return;}
   await new Promise(r=>setTimeout(r,150));}

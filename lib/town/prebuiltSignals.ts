@@ -39,4 +39,4 @@ let interactive=false;const onI:(()=>void)[]=[];
 export const noteInteractive=()=>{if(interactive)return;interactive=true;for(const f of onI.splice(0))try{f();}catch{}};
 export const whenInteractive=(f:()=>void)=>{if(interactive)f();else onI.push(f);};
 /** P6: the CPU probe, the line measure and the warm marker live in lib/prebuiltPath.ts (the resolver uses them); re-exported here. */
-export {CPU_PROBE_MS,CPU_PROBE_REF_ITERS,cpuProbeIters,cpuFactor,_cpuReset,PB_ALL_GAIN_MS,PB_ALL_CPU_MIN,PB_ALL_CPU_MAX,PB_ALL_FIRST_BYTES,PB_SMALL_BYTES,PB_WARM_KEY,notePacksWarm,pbAllAfford,lineMbps} from '../prebuiltPath';
+export {CPU_PROBE_MS,CPU_PROBE_REF_ITERS,cpuProbeIters,cpuFactor,_cpuReset,PB_ALL_GAIN_MS,PB_ALL_CPU_MIN,PB_ALL_CPU_MAX,PB_ALL_FIRST_BYTES,PB_SMALL_BYTES,PB_WARM_KEY,notePacksWarm,pbAllAfford,lineMbps,lineTurn} from '../prebuiltPath';
