@@ -9179,6 +9179,8 @@ Whoever surfs sees nobody else: the ride is a picture of its own with two island
 | the west (x under -100), all near / all far | 207,933 / 199,533 | 223,393 / 198,443 |
 | corners kept in all chunks | 3,440,075 | 3,467,210 (+0.8 %) |
 | triangles on screen, eight views (lab page, day) | 211,863 to 673,906 | -0.7 % to +4.1 % (the most: Coral Cay from the air) |
+| phone, sunset: Coral Cay close / from the air / West Beach | 177,783 / 185,336 / 99,705 | 192,664 / 195,637 / 107,213 (+8.4 / +5.6 / +7.5 %: over the +5 % aimed at) |
+| ready-made packs (new stadium), raw / gzip | 51.50 / 8.20 MB | 52.89 / 8.92 MB (+9 % to download) |
 
 **The wind** (`lib/graphics/islandWind.ts`). Before: every corner moved by its height, so a crown moved as one lump. Now, in the same vertex shader and the same uv slot:
 - gust fronts 63 m apart travel along the wind at 11 m/s (a neighbour 10 m on moves 0.6 s later); a trunk leans slowly and stays rooted;
@@ -9188,4 +9190,5 @@ Whoever surfs sees nobody else: the ride is a picture of its own with two island
 - A crown of painted leaves (`CROWN_UV`) follows the movement up and down as well now, for the same price a pixel.
 
 **Checks.** `node tests/palm-art.cjs` (cost, shape, marks, sines), `palm-crown`, `island-life`, `walls`, `town-batches`, `west-stadium` (the classic look's cap: 115,253 of 115,300).
-**A new bake is needed:** palms sit in the packs, and the bough marks travel in their uv.
+**A new bake is needed:** palms sit in the packs, and the bough marks travel in their uv. Today's packs are refused by this code (the device then builds the island: 9.7 s instead of 4.1 s on a desktop). A private bake took 139 s and was not committed.
+**Open.** The packs grow because no two palms repeat (rounding places, normals and tints in `shape()` is the first thing to try), and the near crowns cost a phone more than planned (13 leaflets a side; 10 is the first thing to try). Neither has been tried.
