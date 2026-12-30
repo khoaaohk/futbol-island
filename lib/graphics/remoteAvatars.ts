@@ -408,19 +408,19 @@ export function createRemoteAvatars(scene:T.Scene,opts:{phone:boolean;maxFor:(ti
  const nearNpcTag=(p:RemotePose)=>{if(!npcTag.on)return false;const dx=p.x-npcTag.x,dz=p.z-npcTag.z;return dx*dx+dz*dz<NPC_TAG_CLEAR*NPC_TAG_CLEAR&&Math.abs(p.y-npcTag.y)<2.5;};
  /** Label + emote bubble placement. Both are only CANDIDATES here: the nearest LABEL_MAX labels (within LABEL_RANGE) and BUBBLE_MAX bubbles are made visible by pickVisible after the pass. */
  function placeLabel(e:Entry,pose:RemotePose,k:number,reduced:boolean){
-  const label=e.label!,bubble=e.bubble!,d2=e.d2,ld2=e.ld2;
+  const label=e.label!,bubble=e.bubble!,d2=e.d2,ld2=e.ld2,py=pose.zone===Zone.Sea?Math.max(pose.y,-1.4):pose.y;/* a name does not go under with who dives */
   label.visible=false;bubble.visible=false;
   const cov=!!tagCover.f?.(pose.x,pose.y,pose.z,camPos.x,camPos.y,camPos.z)/* behind a train (movingCover.ts) */,underNpc=cov||nearNpcTag(pose);
-  if(ld2<LABEL_RANGE*LABEL_RANGE&&!underNpc){const ly=LABEL_Y-(drawnSeated(pose,e.shield)?SEATED_LABEL_DROP:0);label.position.set(pose.x,pose.y+ly*k,pose.z);/* a far camera (the desktop island view sits higher than the phone's) grows the label up to LABEL_FAR_GROW so it never shrinks below the phone size on screen */const cy=pose.y+LABEL_Y-camPos.y,ls=LABEL_WORLD_W*Math.min(LABEL_FAR_GROW,Math.max(opts.closeLabels?LABEL_CLOSE_MIN:1,Math.sqrt(d2+cy*cy)/LABEL_NEAR_M));label.scale.set(ls,ls*LABEL_H/LABEL_W,1);(label.material as T.SpriteMaterial).opacity=k*e.ps;candL.push(e);}
+  if(ld2<LABEL_RANGE*LABEL_RANGE&&!underNpc){const ly=LABEL_Y-(drawnSeated(pose,e.shield)?SEATED_LABEL_DROP:0);label.position.set(pose.x,py+ly*k,pose.z);/* a far camera (the desktop island view sits higher than the phone's) grows the label up to LABEL_FAR_GROW so it never shrinks below the phone size on screen */const cy=pose.y+LABEL_Y-camPos.y,ls=LABEL_WORLD_W*Math.min(LABEL_FAR_GROW,Math.max(opts.closeLabels||pose.zone===Zone.Sea/* the lens is close behind a swimmer: plates half a phone wide lay over each other */?LABEL_CLOSE_MIN:1,Math.sqrt(d2+cy*cy)/LABEL_NEAR_M));label.scale.set(ls,ls*LABEL_H/LABEL_W,1);(label.material as T.SpriteMaterial).opacity=k*e.ps;candL.push(e);}
   // The status line ("Taking a lesson", "Away") is THE information about a busy friend: shown to STATUS_RANGE (only busy friends have one),
   // sitting above the name label at a constant screen size (sizeAttenuation off), so it reads from the usual walking camera (~40 m).
   if(e.status){const show=!!e.statusKey&&d2<STATUS_RANGE*STATUS_RANGE&&!underNpc;e.status.visible=show;
-   if(show){e.status.position.set(pose.x,pose.y+(LABEL_Y-(drawnSeated(pose,e.shield)?SEATED_LABEL_DROP:0))*k+.62,pose.z);(e.status.material as T.SpriteMaterial).opacity=k;}}
+   if(show){/* clear of the name: the plate shrinks with the distance, the line does not (half the one, half the other, a little air) */const s=label.scale.x/LABEL_WORLD_W,up=py+LABEL_Y-camPos.y,over=.395*s+.0151*Math.sqrt(d2+up*up);e.status.position.set(pose.x,py+(LABEL_Y-(drawnSeated(pose,e.shield)?SEATED_LABEL_DROP:0))*k+(pose.zone===Zone.Sea?over:Math.max(.62,over)),pose.z);(e.status.material as T.SpriteMaterial).opacity=k;}}
   if(e.emote>=0&&!cov){
    if(bubble.userData.icon!==e.emote){bubble.userData.icon=e.emote;const m=bubble.material as T.SpriteMaterial;m.map=iconTexture(e.emote);m.needsUpdate=true;}
    const fs=e.rig?flourishForWire(e.emote,e.emMode):undefined;
    const dur=e.mv>=0?e.mvDur:fs?fs.seconds:e.hf>=0?HIGH_FIVES[e.hf].duration:emoteSeconds(e.emote),f=cycleFrame(e.emoteAge,dur,reduced,BF);// pops in, floats up with a sway, dissipates; repeats through the emote
-   if(f.visible){bubble.position.set(pose.x+f.dx,pose.y+(3.3-(drawnSeated(pose,e.shield)?SEATED_LABEL_DROP:0))*k+f.dy,pose.z);bubble.scale.setScalar(.72*f.scale);(bubble.material as T.SpriteMaterial).opacity=f.opacity;candB.push(e);}
+   if(f.visible){bubble.position.set(pose.x+f.dx,py+(3.3-(drawnSeated(pose,e.shield)?SEATED_LABEL_DROP:0))*k+f.dy,pose.z);bubble.scale.setScalar(.72*f.scale);(bubble.material as T.SpriteMaterial).opacity=f.opacity;candB.push(e);}
   }
  }
  /** Shows only the nearest `max` candidates (insertion sort by squared distance; no allocation). Label candidates drive `label`, bubble candidates `bubble`. */
@@ -502,7 +502,7 @@ export function createRemoteAvatars(scene:T.Scene,opts:{phone:boolean;maxFor:(ti
  function recheckCaps(dt:number,reduced:boolean,poses:Map<MemberId,RemotePose>,local:LocalRing|null|undefined){
   const cap=stepCapGate(gate,tierCap(),dt),ox=local?local.x:camPos.x,oz=local?local.z:camPos.z;
   syncPublic(true);
-  for(let i=0;i<list.length;i++){const e=list[i],p=poses.get(e.id);e.pd2=e.leaving||!p||e.hidden||p.zone===Zone.Indoors?Infinity:rigPriority((p.x-ox)*(p.x-ox)+(p.z-oz)*(p.z-oz),((p.flags??0)&PoseFlag.Hidden)!==0,pub);}
+  for(let i=0;i<list.length;i++){const e=list[i],p=poses.get(e.id);e.pd2=e.leaving||!p||e.hidden||p.zone===Zone.Indoors?Infinity:rigPriority((p.x-ox)*(p.x-ox)+(p.z-oz)*(p.z-oz),((p.flags??0)&PoseFlag.Hidden)!==0,pub)+(p.sunk?1e4:0);}/* (deep in the sea: no body is drawn, so a rig is theirs only while nobody else wants it) */
   // Public island, a room: only the nearest ROOM_CAP strangers are drawn at all (hysteresis ROOM_HYST_M), and only they may hold a rig.
   if(pub&&inRoom){if(planNearest(list,order,isSel,ROOM_CAP,Infinity,ROOM_HYST_M)>0)for(let i=0;i<list.length;i++){const e=list[i];if(e.plan<0)e.sel=false;else if(e.plan>0)e.sel=true;}
    for(let i=0;i<list.length;i++)if(!list[i].sel)list[i].pd2=Infinity;}
@@ -680,13 +680,13 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
     if(e.hidden||!e.sel){hideEntry(e);continue;} // Hide (and a stranger over the room cap): no avatar, ring, label or emote bubble
     const pose=e.leaving?e.lp:poses.get(e.id);
     if(!pose||saverFade<=0){hideEntry(e);continue;}
-    if(e.st&&!e.leaving){const q=e.lp;q.x=pose.x;q.y=pose.y;q.z=pose.z;q.yaw=pose.yaw;q.speed=0;q.mode=pose.mode;q.zone=pose.zone;q.fade=pose.fade;q.flags=pose.flags??0;q.activity=pose.activity??0;q.seated=pose.seated;q.train=pose.train;q.roof=pose.roof;q.lean=pose.lean;}
+    if(e.st&&!e.leaving){const q=e.lp;q.x=pose.x;q.y=pose.y;q.z=pose.z;q.yaw=pose.yaw;q.speed=0;q.mode=pose.mode;q.zone=pose.zone;q.fade=pose.fade;q.flags=pose.flags??0;q.activity=pose.activity??0;q.seated=pose.seated;q.train=pose.train;q.roof=pose.roof;q.lean=pose.lean;q.sunk=pose.sunk;q.say=pose.say;q.sit=pose.sit;}
     // Presence: indoors = fade out at the door; busy / away = inside the green force field, still, with a status line.
     const pr=presenceOf(pose.mode,pose.zone,pose.flags??0),shield=shielded(pr);
     if(pose.zone===Zone.Indoors){e.door=reduced?0:Math.max(0,e.door-dt/DOOR_FADE);if(e.door<=0){e.field=0;hideEntry(e);continue;}}else e.door=1;
     if(shield!==e.shield){e.shield=shield;if(shield&&e.emote>=0){e.emote=-1;e.hf=-1;}rig?.setExpression(shield&&pr==='busy'?'focused':'neutral');}
     const act=pose.activity??0;if(pr!==e.prWas||act!==e.actWas){e.prWas=pr;e.actWas=act;e.lineWas=pr==='active'?'':presenceIconAt(pr,act,pose.x,pose.z)+' '+presenceTextAt(pr,act,pose.x,pose.z);}
-    const line=e.lineWas;
+    const line=pose.say||e.lineWas;
     if(line!==e.statusKey&&e.status){e.statusKey=line;if(line){const m=e.status.material as T.SpriteMaterial;m.map=statusTexture(line);m.needsUpdate=true;}}
     e.field=reduced?(shield?1:0):shield?Math.min(1,e.field+dt/FIELD_FADE):Math.max(0,e.field-dt/FIELD_FADE);
     e.shake=Math.max(0,e.shake-dt/SHAKE_SECONDS);e.ripple=Math.min(1,e.ripple+dt/RIPPLE_SECONDS);
@@ -701,9 +701,9 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
     if(pose.mode===Mode.Jetpack&&e.jet&&e.door>=1&&d2<JET_RANGE*JET_RANGE&&candJet.length<MAX_REMOTE&&!e.leaving)candJet.push(e);
     // The dome: grows in as they go busy, pops (swells and fades) as they come back; the ball's shake is skipped under reduced motion.
     if(e.field>.002)fields.add(pose.x,pose.y,pose.z,e.field*k,FS*(shield?.86+.14*e.field:1+(1-e.field)*.28),reduced?0:e.shake*e.shake,reduced?1:e.ripple,e.hx,e.hy,e.hz,e.slot);
-    if(!rig||shown>=BATCH_CAPACITY){ // beyond the rig cap (or a full batch): colour ring + label (+ emote bubble) only, no body
+    if(!rig||pose.sunk||shown>=BATCH_CAPACITY){ // beyond the rig cap (or a full batch): colour ring + label (+ emote bubble) only, no body
      e.shown=false;e.needResume=true;
-     if(d2<=RING_ONLY_RANGE*RING_ONLY_RANGE)ringAdd(pose.x,pose.y,pose.z,Math.sqrt(d2),e.colour,ringSizeFor(pose.mode),k,friendRingPitch(e,pose,dt),pose.yaw,e.ps);
+     if(!pose.sunk&&d2<=RING_ONLY_RANGE*RING_ONLY_RANGE)ringAdd(pose.x,pose.y,pose.z,Math.sqrt(d2),e.colour,ringSizeFor(pose.mode),k,friendRingPitch(e,pose,dt),pose.yaw,e.ps);
      placeLabel(e,pose,k,reduced);continue;
     }
     // Far friends solve their pose at 10 Hz (> 20 m) / 5 Hz (> 60 m); the root still follows every frame.
@@ -722,7 +722,7 @@ shield:false,field:0,door:1,shake:0,ripple:1,hx:0,hy:1,hz:0,status:null,statusKe
       const land=sw&&!!opts.landAt&&opts.landAt(pose.x,pose.z),g=(jp||land)&&opts.groundAt?opts.groundAt(pose.x,pose.z):NaN,dr=drawnAs(mode,pose.zone,shield,land,pose.y-g);
       e.wet=dr.wet;e.jet=dr.jet;e.lift=land&&g>pose.y?g-pose.y:0;}
      motion.facing=pose.yaw;motion.resumePose=e.needResume;motion.travelMode=shield&&mode!==Mode.Jetpack||mode===Mode.Jetpack&&!e.jet?undefined:travelFor(mode);/* an away friend keeps the jetpack backpack (and the blue downwash while hovering); rides are not drawn inside the field, so they stand */
-     motion.parachute=!shield&&(mode===Mode.Parachute||mode===Mode.Zipline);motion.trick=sat?((pose.train??-1)>=0?TRAIN_POSES[(pose.lean??1)>0?1:0]:SEAT_POSE):undefined;if(sat)motion.travelMode=undefined;/* seated in the stands: the bench pose, on the seat */
+     motion.parachute=!shield&&(mode===Mode.Parachute||mode===Mode.Zipline);motion.trick=sat?((pose.train??-1)>=0?TRAIN_POSES[(pose.lean??1)>0?1:0]:SEAT_POSE):undefined;if(sat){motion.travelMode=undefined;if(pose.sit)motion.trick=pose.sit;}/* seated in the stands: the bench pose, on the seat */
      else if(pose.roof&&!shield&&(pose.train??-1)>=0){surfPose(SURF_POSE,moving,9,reduced);motion.trick=SURF_POSE;}/* on a train roof: the arms-out surfer stance (the gait shows while they walk it) */
      motion.dribbling=!shield&&!sat&&onFoot(mode)&&balls?.get(e.id)?.state===BallState.Feet&&pose.zone!==Zone.Indoors;/* only with a ball at their feet */
      motion.called=0;motion.jump=undefined;motion.skill=e.hf>=0&&!reduced&&highFiveSkill(HF_SKILL,e.hf,0,e.emoteAge)?HF_SKILL as SkillMotion:undefined;

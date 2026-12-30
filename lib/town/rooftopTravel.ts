@@ -12,6 +12,8 @@ import {LIGHTHOUSE,lighthouseFloor,lighthouseLanding,lighthouseConstrain,nearLig
 import {createLadder} from './lighthouseLadder';
 import {createSlopeHop} from './slopeHop';
 import {SUMMIT_HUTS,HUT_CONE_RADIUS,HUT_LAND_RADIUS,hutRoofSteps} from './summitBalls';
+/** So far (m) a landing is moved on the roof it was aimed at before the street beside it is a choice. */
+const ROOF_KEEP=6;
 /** Landing search bounds (findLanding): the arc aimed at the nearest land is ±LANDING_ARC m wide and LANDING_AIM_DEPTH rings
  *  deep; no ring ever does more than LANDING_RING_CAP canLand checks. */
 export const LANDING_ARC=48,LANDING_AIM_DEPTH=40,LANDING_RING_CAP=64;
@@ -235,6 +237,10 @@ export function createRooftopTravel(roofs:Roof[],obstacles:Obstacle[],start:{x:n
   if(canLand(x,z,from))return {x,z};
   // Over a Summit hut's roof: its apex (a steep straw cone, so the ring search below would only find the grass beside it).
   for(const h of SUMMIT_HUTS)if(Math.abs(x-h.x)<=HUT_CONE_RADIUS&&Math.abs(z-h.z)<=HUT_CONE_RADIUS&&Math.hypot(x-h.x,z-h.z)<=HUT_CONE_RADIUS&&canLand(h.x,h.z,from))return {x:h.x,z:h.z};
+  // Over a roof with a bench or a planter where one aims (roofLife.ts): the nearest free place on that same roof, up to ROOF_KEEP m away, before
+  // any place beside it. (Dec 29 2026: 8 % of the spots over the roofs ended down in the street, the furniture kept too much of them.)
+  const own=roofAt(x,z,from);if(own&&!own.l&&!own.hut&&!own.overhead&&own.w>2&&own.d>2)for(let r=.6;r<=ROOF_KEEP;r+=.6){const n=Math.ceil(r*2*Math.PI/.9);
+   for(let i=0;i<n;i++){const a=i/n*Math.PI*2,nx=x+Math.cos(a)*r,nz=z+Math.sin(a)*r;if(insideObstacle(nx,nz,own,0)&&Math.abs(surface(nx,nz,from)-own.height)<.1&&canLand(nx,nz,from))return {x:nx,z:nz};}}
   // distanceToLand covers both islands, the causeway, the sandbars and the registered decks (0 on land).
   const d=distanceToLand(x,z),startRadius=Math.max(0,Math.floor(d)-1),maxRadius=Math.max(780,FLIGHT_WATER_MARGIN+20);/* the open sea of Dec 25 2026: 727 m from land at most; the search begins at the shore, so a longer reach costs nothing */
   // Heat (code review Sep 29 2026, finding 2): full rings ≤3 m apart cost ~630 canLand checks per ring at 300 m. Far from land,

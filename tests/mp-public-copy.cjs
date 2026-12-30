@@ -149,19 +149,10 @@ ok('helpers count with the flag on, once / capped per session, minutes from the 
  const src=read('lib/analytics/publicEvents.ts');assert(!/fetch\(|setInterval|setTimeout|requestAnimationFrame|localStorage/.test(src.replace(/\/\*[\s\S]*?\*\//g,'')),'no request, timer or storage');
 });
 
-// ---- 4. holdout ----------------------------------------------------------------------------------------------------------
-ok('holdout: stable per seed, about 10% over 10,000 seeds, only the default mode',()=>{
- const H=createLoader()('lib/multiplayer/holdout.ts');
- const seed='0123456789abcdef0123456789abcdef';for(let i=0;i<5;i++)assert.equal(H.holdoutArmFor(seed),H.holdoutArmFor(seed));
- let hold=0;for(let i=0;i<10000;i++)if(H.holdoutArmFor(crypto.randomBytes(16).toString('hex'))==='hold')hold++;
- assert(hold>850&&hold<1150,'share '+hold/100+'%');
- const mem=new Map(),st={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)};
- H.resetHoldout();const a=H.holdoutArm(st,()=>seed);assert.equal(mem.get('fi2-holdout-v1'),seed);
- H.resetHoldout();assert.equal(H.holdoutArm(st,()=>'ffffffffffffffffffffffffffffffff'),a,'the stored seed wins');
- H.resetHoldout();assert.equal(H.holdoutArm(null),'on','no storage: today\'s default');
- H.resetHoldout();assert.equal(H.holdoutArm({getItem:()=>{throw new Error('blocked');},setItem(){}}),'on');
- assert.equal(H.holdoutDefaultMode('hold'),'solo');assert.equal(H.holdoutDefaultMode('on'),'public');
- const src=read('lib/multiplayer/holdout.ts');assert(!/fetch\(|lib\/analytics|lib\/saves|fi2-install-v1|sendBeacon/.test(src.replace(/\/\*[\s\S]*?\*\//g,'')),'the seed never leaves the device');
+// ---- 4. the holdout ended Dec 29 2026 (owner: everybody on the public game can be seen) -------------------------------------
+ok('no device starts alone without its player choosing it, and no random seed is made',()=>{
+ assert(!fs.existsSync(path.join(__dirname,'..','lib/multiplayer/holdout.ts')));
+ for(const f of ['presenceMode','publicWorld'])assert(!/holdoutArm|fi2-holdout/.test(read(`lib/multiplayer/${f}.ts`)),f);
 });
 ok('holdout and presence keys are device-only, never synced',()=>{
  const S=createLoader()('lib/saves/snapshot.ts');

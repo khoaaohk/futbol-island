@@ -5,7 +5,7 @@ import styles from './Title.module.css';
  * client code: the five other scenes and the changing are in titleShow.ts, which TitleScene fetches after the page has loaded.
  * Real pictures of the game (public/title, three crops: tall phone, short phone, wide screen; AVIF with WebP behind it; a device loads one).
  */
-const WIDE='(min-width:600px) and (min-aspect-ratio:1/1)',SHORT='(max-height:740px),(min-width:600px)',P='/title/beach-';
+const WIDE='(min-width:600px) and (min-aspect-ratio:1/1)',SHORT='(max-height:800px),(min-width:600px)',P='/title/beach-';
 export default function TitleScenes(){
  return <div className={styles.scenes} data-title-scenes>
   <picture className={styles.pic} data-scene="beach" data-on="" data-first="">

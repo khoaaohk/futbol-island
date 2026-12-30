@@ -50,9 +50,11 @@ const FRAGMENT=`float palPane=0.;{int palK=int(vPal+.5);
 #endif
  pl=inWater(${rgb(GLASS.color)}*RECIPROCAL_PI*pl+${rgb(GLASS.emissive,GLASS.emissiveIntensity)},cameraPosition-vViewPosition*mat3(viewMatrix));
  gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(pl,1.)).rgb,palPane*(1.-smoothstep(0.,.7,palVeil)));}`,
- /** Coming and going: into the colour of the water that lies behind them, and at the end grain by grain (they may be in front of a reef, not of open water). deepLight.ts brings waterTint. */
+ /** A grain of the screen, 0 .. 1, as evenly spread as can be. */GRAIN='float palGrain(){return fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));}',
+ /** Coming and going: into the colour of the water that lies behind them, and at the end grain by grain (they may be in front of a reef, not of open water). deepLight.ts brings waterTint.
+  *  `palThin`: that share of the grains is left out of a stranger who is in your way (pals.ts), so you see through them. */
  VEIL=`if(palVeil>0.){vec3 pt=waterTint(normalize(-vViewPosition*mat3(viewMatrix)));gl_FragColor.rgb=mix(gl_FragColor.rgb,pt*(1.+pt*.12)/(1.+pt*.30),smoothstep(0.,.7,palVeil));
- if(fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<1.01*smoothstep(.35,1.,palVeil))discard;}`;
+ if(palGrain()<1.01*smoothstep(.35,1.,palVeil))discard;}if(palThin>0.&&palGrain()<palThin)discard;`;
 /** The mask of each build and a fin: worked out once (as large a step as any here), used by every shape. */
 const masks=new Map<Build,T.BufferGeometry>();let blade:T.BufferGeometry|null=null;
 /** Everything of one figure in one geometry, the smallest that holds it: only the hair and the hat this friend wears. A part a step: put together in one go it would be a missed picture on a phone. */
@@ -68,13 +70,13 @@ export function* palSteps(build:Build,hair:number,hat:number,far:boolean):Genera
  const g=new T.BufferGeometry(),join=(k:0|1|2|3,size:number)=>{const o=new Float32Array(all*size);let at=0;for(const q of parts){o.set(q[k],at);at+=q[k].length;}return new T.BufferAttribute(o,size);};g.setAttribute('position',join(0,3));g.setAttribute('normal',join(1,3));g.setAttribute('palA',join(2,4));g.setAttribute('palC',join(3,3));
  const ix=new Uint16Array(parts.reduce((a,q)=>a+q[4].length,0));let at=0;for(const q of parts){ix.set(q[4],at);at+=q[4].length;}g.setIndex(new T.BufferAttribute(ix,1));g.name=far?'pal-far':'pal';
  /* standing, stretched out, arms up, fins on: all within this, from the middle of the body */g.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),1.55);return g;}
-export type PalUniforms={palTorso:{value:T.Matrix4};palGear:{value:number};palVeil:{value:number}};
+export type PalUniforms={palTorso:{value:T.Matrix4};palGear:{value:number};palVeil:{value:number};palThin:{value:number}};
 /** Their own numbers, one shader for all of them. It is only ever drawn as its twin in the water's light (deepLight.ts createDeepSkin). `row` = beanSkinOf(rig).data. */
-export function palMaterial(row:Float32Array){const base=new BeanMaterial('body',row),own:PalUniforms={palTorso:{value:new T.Matrix4()},palGear:{value:1},palVeil:{value:1}},m=new T.MeshStandardMaterial({roughness:.58,metalness:0});m.name='pal';
+export function palMaterial(row:Float32Array){const base=new BeanMaterial('body',row),own:PalUniforms={palTorso:{value:new T.Matrix4()},palGear:{value:1},palVeil:{value:1},palThin:{value:0}},m=new T.MeshStandardMaterial({roughness:.58,metalness:0});m.name='pal';
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,base.beanUniforms,own);
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+VERTEX()).replace('#include <beginnormal_vertex>','beanShape();vec3 objectNormal=beanN;').replace('#include <begin_vertex>','vec3 transformed=beanP;')
    .replace('#include <project_vertex>',`#include <project_vertex>
 if(palC.z<.5)vBeanPx=beanPxPerMetre(gl_Position);else if(beanCollapse||palC.z<1.5&&beanDetail>.5&&beanPxPerMetre(gl_Position)*1.7<34.)gl_Position=vec4(0.,0.,2.,1.);`);
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+G.FRAG_COMMON+G.BODY_FRAG_PARS+'\nflat varying float vBeanPaint;varying vec3 vBeanS;flat varying float vPal;uniform float palGear,palVeil;').replace('#include <color_fragment>',FRAGMENT).replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+VEIL).replace('#include <colorspace_fragment>','#include <colorspace_fragment>\n'+PANE);};
- m.customProgramCacheKey=()=>'pal-v2';
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+G.FRAG_COMMON+G.BODY_FRAG_PARS+'\nflat varying float vBeanPaint;varying vec3 vBeanS;flat varying float vPal;uniform float palGear,palVeil,palThin;'+GRAIN).replace('#include <color_fragment>',FRAGMENT).replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+VEIL).replace('#include <colorspace_fragment>','#include <colorspace_fragment>\n'+PANE);};
+ m.customProgramCacheKey=()=>'pal-v3';
  return{material:m,uniforms:own,dispose(){base.dispose();m.dispose();}};}

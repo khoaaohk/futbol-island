@@ -254,7 +254,7 @@ t('wiring: the layer is made on the way under and ended on the way up; the dive 
   assert.ok(!/from '[^']*analytics/.test(read('lib/multiplayer/reefParty.ts')));  // names up close (the dive camera is a few metres back): only the reef layer opts in; the island's labels keep their 3.4 m floor
   const ra = read('lib/graphics/remoteAvatars.ts');
   assert.ok(/closeLabels: true/.test(read('lib/multiplayer/reefParty.ts')), 'the reef layer asks for close labels');
-  assert.ok(/Math\.max\(opts\.closeLabels\?LABEL_CLOSE_MIN:1,/.test(ra), 'below LABEL_NEAR_M a reef name shrinks with the distance (constant screen size)');
+  assert.ok(/Math\.max\(opts\.closeLabels\|\|pose\.zone===Zone\.Sea\/\*[^*?]*\*\/\?LABEL_CLOSE_MIN:1,/.test(ra), 'below LABEL_NEAR_M a reef name shrinks with the distance (constant screen size), and since Dec 29 a swimmer\'s name does too');
   assert.ok(!/closeLabels/.test(read('lib/multiplayer/townBridge.ts')), 'the island layer never passes closeLabels');
 });
 

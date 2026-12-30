@@ -27,7 +27,7 @@ const BASE_LEGEND:readonly LegendItem[]=[
  {mark:'V',fill:SIGN_FILL.v,label:'Vending',tip:'vending'},{mark:'F',fill:SIGN_FILL.f,label:'Fishing',tip:'fishing'},{mark:'J',fill:SIGN_FILL.j,label:'Jobs',tip:'job'},{mark:'gasha',fill:SIGN_FILL.g,label:'Gashapon',tip:'gashapon'},{mark:'',fill:'',label:'Under water'/* mapSheet.ts SIDES.sea.key; nothing is imported here */,quiet:true,tip:'under'},
  {mark:'',fill:'#7b4fd6',label:'You',ring:true}];
 const FRIEND_LEGEND:readonly LegendItem[]=[...BASE_LEGEND,{mark:'',fill:'#D62828',label:'Friends',friend:true,tip:'friend'}];
-const PLAYERS_LEGEND:readonly LegendItem[]=[...BASE_LEGEND,{mark:'',fill:'#7a4fe0'/* as their dots on the map (Nov 21 2026) */,label:'Players',players:true,tip:'players'}];
+const PLAYERS_LEGEND:readonly LegendItem[]=[...BASE_LEGEND,{mark:'',fill:'#e23d86'/* as their dots on the map (Nov 21 2026) */,label:'Players',players:true,tip:'players'}];
 /** The travel map's key (G-13): "Friends" is listed ONLY while a party is live with someone in it (no party = the key as before).
  *  Phones lay 6 entries out 3 + 3, as the sea's side does, and 7 as 4 + 3. */
 /** `players`: "Players" joins only in a public world while the map has other players' dots (a party and a world never overlap). */

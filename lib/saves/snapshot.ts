@@ -87,7 +87,7 @@ export const DEVICE_KEYS:readonly string[]=['fi-game-end-v1'/* the match clock p
  // in (lib/multiplayer/connection.ts SESSION_KEY). Cleared when the party ends / is left, 12 h cap; never the first name; never synced.
  'fi2-party-session-v1',
  // Public island (Nov 11 2026, phase 1, behind NEXT_PUBLIC_PUBLIC_WORLD; docs/multiplayer-public-island-plan-2026-11-11.md): the people
- // button's last choice, the one-time "other kids are here" card, and the holdout seed (lib/multiplayer/holdout.ts: random bytes made
+ // button's last choice, the one-time "other kids are here" card, and the holdout seed (ended Dec 29 2026, only left on older devices: random bytes made
  // once on this device that pick the 1-in-10 "Just me by default" arm; never sent anywhere, never synced).
  'fi2-presence-mode-v1','fi2-public-hint-v1','fi2-holdout-v1',
  // ...and the tab's world slot {shard, resume token, time} (sessionStorage, per tab: connection.ts WORLD_SESSION_KEY; never synced).

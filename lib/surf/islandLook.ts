@@ -33,7 +33,7 @@ export class Parts{
  done(){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.P,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.N,3));g.setAttribute('color',new T.Float32BufferAttribute(this.C,3));g.setAttribute('aWave',new T.Float32BufferAttribute(this.W,1));g.computeBoundingSphere();return g;}
 }
 /** A surfboard lying flat, nose to -z: an outline `L` long, `k` = its width at a share of the length. */
-function boardShape(L:number,W:number,thick=.09,n=12){const P:number[]=[],half=(u:number)=>W/2*Math.pow(Math.sin(Math.PI*Math.min(1,u*.93+.035)),.62)*(u<.5?1:.94),at=(i:number):[number,number]=>[half(i/n),(.5-i/n)*-L];
+export function boardShape(L:number,W:number,thick=.09,n=12){const P:number[]=[],half=(u:number)=>W/2*Math.pow(Math.sin(Math.PI*Math.min(1,u*.93+.035)),.62)*(u<.5?1:.94),at=(i:number):[number,number]=>[half(i/n),(.5-i/n)*-L];
  const tri=(...a:[number,number,number][])=>{for(const p of a)P.push(...p);},rise=(z:number)=>.16*Math.pow(Math.max(0,-z/L*2-.35),2);
  for(let i=0;i<n;i++){const [a,z0]=at(i),[b,z1]=at(i+1),r0=rise(z0),r1=rise(z1),t=thick/2;for(const s of [1,-1]){const A:[number,number,number]=[s*a,r0,z0],B:[number,number,number]=[s*b,r1,z1],T0:[number,number,number]=[0,r0+t,z0],T1:[number,number,number]=[0,r1+t,z1],U0:[number,number,number]=[0,r0-t,z0],U1:[number,number,number]=[0,r1-t,z1];
    if(s>0){tri(T0,T1,A);tri(A,T1,B);tri(U0,A,U1);tri(A,B,U1);}else{tri(T0,A,T1);tri(A,B,T1);tri(U0,U1,A);tri(A,U1,B);}}}

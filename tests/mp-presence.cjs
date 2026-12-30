@@ -17,7 +17,7 @@ function world(env={NEXT_PUBLIC_MULTIPLAYER:'1',NEXT_PUBLIC_MULTIPLAYER_URL:'htt
     return mod.exports;}
   const L=p=>load(path.join(ROOT,p+'.ts'));
   return{L,local,session,env,P:L('multiplayer/protocol/index'),conn:L('lib/multiplayer/connection'),pm:L('lib/multiplayer/presenceMode'),pw:L('lib/multiplayer/publicWorld'),
-    st:L('lib/multiplayer/store'),sg:L('lib/multiplayer/strangers'),sm:L('lib/multiplayer/sharedMatch'),idx:L('lib/multiplayer/index'),al:L('lib/multiplayerAllowed'),ho:L('lib/multiplayer/holdout')};}
+    st:L('lib/multiplayer/store'),sg:L('lib/multiplayer/strangers'),sm:L('lib/multiplayer/sharedMatch'),idx:L('lib/multiplayer/index'),al:L('lib/multiplayerAllowed')};}
 
 function makeClock(){let now=1e6,seq=0;const timers=[],delays=[];
   return{now:()=>now,delays,setTimeout:(fn,ms)=>{const h={id:++seq,at:now+ms,fn};timers.push(h);delays.push(ms);return h.id;},
@@ -66,12 +66,11 @@ t('resolvePresence: flag, each lock value, tutorial, stored choice, party wins, 
   eq({party:true,lock:'off'},'solo','locked-off');   // a grown-up's Off beats everything
 });
 
-t('store: holdout default when nothing is stored (on -> public, hold -> solo), a stored choice wins, flag off never makes a seed',()=>{
-  const seedFor=arm=>{const W=world();for(let i=0;;i++){const s=i.toString(16).padStart(32,'0');if(W.ho.holdoutArmFor(s)===arm)return s;}};
-  const on=seedFor('on'),hold=seedFor('hold');
+t('store: every device starts with other players when nothing is stored (the holdout ended Dec 29 2026), a stored choice wins, flag off never makes a seed',()=>{
+  const on='0'.repeat(32);
   let W=world();W.local.setItem('fi2-holdout-v1',on);let s=W.pm.presence.get();assert.equal(s.choice,'public');assert.equal(s.defaulted,true);
-  W=world();W.local.setItem('fi2-holdout-v1',hold);s=W.pm.presence.get();assert.equal(s.choice,'solo');assert.equal(s.defaulted,true);
-  W=world();W.local.setItem('fi2-holdout-v1',hold);W.local.setItem('fi2-presence-mode-v1','others');s=W.pm.presence.get();assert.equal(s.choice,'public');assert.equal(s.defaulted,false);
+  W=world();assert.equal(W.pm.presence.get().choice,'public');assert.equal(W.local.getItem('fi2-holdout-v1'),null,'no random seed is made on the device any more');
+  W=world();W.local.setItem('fi2-presence-mode-v1','others');s=W.pm.presence.get();assert.equal(s.choice,'public');assert.equal(s.defaulted,false);
   W=world();W.local.setItem('fi2-presence-mode-v1','solo');assert.equal(W.pm.presence.get().choice,'solo');
   W=world({NEXT_PUBLIC_MULTIPLAYER:'1'});s=W.pm.presence.get();assert.equal(s.mode,'solo');assert.equal(s.reason,'flag');assert.equal(W.local.getItem('fi2-holdout-v1'),null,'no seed without the flag');
   W=world();W.local.setItem('fi2-holdout-v1',on);const ev=[];W.pm.presence.onEvent(e=>ev.push(e));W.pm.presence.setChoice('solo');

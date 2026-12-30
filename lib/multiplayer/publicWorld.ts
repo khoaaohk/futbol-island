@@ -12,7 +12,6 @@ import { inSharedMatch, onSharedMatch } from './sharedMatch';
 import { hasPendingParty } from './invite';
 import { partyStore } from './store';
 import { publicWorldEnabled } from './publicFlag';
-import { holdoutArm, holdoutReturning } from './holdout';
 
 /** First input -> this long -> an idle callback -> connect. */
 export const LAZY_CONNECT_MS = 3000;
@@ -102,7 +101,7 @@ export function createPublicWorld(deps: {
   // interactive (still only in public mode). Once: a later fallback goes back to the normal rules.
   let back = typeof c.hasWorldSession === 'function' && c.kind === null && c.hasWorldSession();
 
-  if (publicWorldEnabled() && !armed) { armed = true; const arm = holdoutArm(); emitPresenceEvent({ type: 'arm', arm, back: holdoutReturning() }); }
+  if (publicWorldEnabled() && !armed) { armed = true; emitPresenceEvent({ type: 'arm', arm: 'on', back: false }); } // the 1-in-10 'hold' arm ended Dec 29 2026 (owner: everybody on the public game can be seen)
 
   const partyNow = () => c.kind === 'party' || (c.storedParty() !== null && !c.lapsed) || c.tab === 'elsewhere' || pending();
   const cancelGate = () => { if (gateTimer !== null) { ct(gateTimer); gateTimer = null; } };

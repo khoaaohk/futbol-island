@@ -6,6 +6,7 @@
 // docked above the thumb controls, never under a thumb. Closes on a tap elsewhere, Escape, Done, when they are > 35 m away, leave,
 // are hidden, or the mode changes; and when `blocked` (a lesson, quiz, match or menu) turns on. Rechecks once a second while open only.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { usePartyState, displayName } from '@/lib/multiplayer/store';
 import { hideMember } from '@/lib/multiplayer/publicWorld';
 import { isHiddenStranger, onHiddenStrangers } from '@/lib/multiplayer/strangers';
@@ -93,7 +94,7 @@ export default function PlayerCard({ blocked = false, onHideFriend }: { blocked?
   const wave = () => { if (waved) return; if (playerCard.wave()) setWaved(true); };
   const done = () => playerCard.close();
 
-  return (
+  const out = (
     <section ref={box} className={card.card} role="dialog" aria-modal="false" aria-label={label} data-player-card={m.id} data-player-card-kind={friend ? 'friend' : 'stranger'}
       data-docked={docked ? '1' : undefined} data-room={at.room ? '1' : undefined} style={pos ? { left: pos.left, top: pos.top } : undefined}>
       <header className={card.head}>
@@ -115,4 +116,5 @@ export default function PlayerCard({ blocked = false, onHideFriend }: { blocked?
       <span className={styles.srOnly} role="status" aria-live="polite">{waved ? PUBLIC_PLAYER_CARD.waved : ''}</span>
     </section>
   );
+  return at.host ? createPortal(out, at.host) : out;
 }

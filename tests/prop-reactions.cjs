@@ -153,7 +153,15 @@ function merged(){
  // Chrome's Math while the island builds, as the bake does (scripts/crMath.cjs): the same island the packs hold
  const unMath=require(base+'/scripts/crMath.cjs').install(Math);
  const load2=await require(base+'/scripts/bake-island-data.cjs').sandbox('?look=comic'),R2=load2('lib/graphics/propReactions.ts');
- let world;try{world=load2('lib/town/world.ts').buildTown(new T.Scene());}finally{unMath();}const specs=world.propSpecs;
+ const scene2=new T.Scene();let world;try{world=load2('lib/town/world.ts').buildTown(scene2);}finally{unMath();}const all=world.propSpecs;
+ // The lawns' own trees (lib/town/lawnLife.ts, Dec 29 2026) sway as the island's do. They are counted apart: one row for each trunk among the lawns' own
+ // colliders, all in one run of rows, no dress flag, no cue of their own. Everything else is counted and ordered exactly as without them.
+ let solids=[];scene2.traverse(o=>{if(o.userData?.lawnSolids)solids=o.userData.lawnSolids;});const trunks=solids.filter(o=>o.trunk);
+ const lawn=new Set(trunks.map(o=>{let at=-1,near=1.3;/* a palm leans, its crown stands beside its foot */all.forEach((s,i)=>{const d=Math.hypot((s.min.x+s.max.x)/2-o.x,(s.min.z+s.max.z)/2-o.z);if((s.kind==='palm'||s.kind==='tree')&&d<near){near=d;at=i;}});return at;}));
+ assert(trunks.length>60&&lawn.size===trunks.length&&!lawn.has(-1),'each of the lawns\' own trees is one row: '+lawn.size+' / '+trunks.length);
+ {const at=[...lawn].sort((a,b)=>a-b);assert.equal(at[at.length-1]-at[0]+1,at.length,'the lawns\' own trees are one run of rows');}
+ for(const i of lawn){const s=all[i];assert(!s.dress&&!s.cue&&s.parts.reduce((n,p)=>n+p.count,0)<=R2.MAX_PROP_VERTICES,'a tree of the lawns is an island row that can animate');}
+ const specs=all.filter((s,i)=>!lawn.has(i));
  const ISLAND=896;// the comic island's own props (897 until bug round B, Dec 23 2026, took the tree at (16,-203) away), unchanged and first
  const DRESS={bench:46,bike:12,bollard:29,bush:16,crate:40,fence:10,flag:8,lamp:52,lifebuoy:8,net:11,planter:39,pole:17,post:18,sign:50,stall:6,table:6,tree:16};// 386 (Chrome Math, as the bake)
  const isl={},dress={};specs.forEach((s,i)=>{const o=i<ISLAND?isl:dress;o[s.kind]=(o[s.kind]??0)+1;});
@@ -167,11 +175,11 @@ function merged(){
    for(let v=p.start;v<p.start+p.count;v++){const x=p.attribute.getX(v),y=p.attribute.getY(v),z=p.attribute.getZ(v);
     assert(x>=s.min.x-1e-3&&x<=s.max.x+1e-3&&y>=s.min.y-1e-3&&y<=s.max.y+1e-3&&z>=s.min.z-1e-3&&z<=s.max.z+1e-3,s.kind+' dress vertex outside its prop (merge offset wrong)');}}}
  // the vertex runs never overlap (two props never own the same vertex)
- {const own=new Map();for(const s of specs)for(const p of s.parts){let l=own.get(p.attribute);if(!l)own.set(p.attribute,l=[]);l.push([p.start,p.start+p.count]);}
+ {const own=new Map();for(const s of all)for(const p of s.parts){let l=own.get(p.attribute);if(!l)own.set(p.attribute,l=[]);l.push([p.start,p.start+p.count]);}
   for(const l of own.values()){l.sort((a,b)=>a[0]-b[0]);for(let i=1;i<l.length;i++)assert(l[i][0]>=l[i-1][1],'prop runs overlap');}}
  assert.deepEqual(dress,DRESS,'dress props per kind: '+JSON.stringify(dress));
  assert.equal(soundOnly,0,'every dress prop can animate (largest '+biggest+' vertices)');
- const r=R2.createPropReactions(specs);
+ const r=R2.createPropReactions(all);
  // one of every new kind: hit it, only its own runs change, it moves, then it is back bit for bit
  const seen=new Set();
  for(const s of specs.slice(ISLAND)){if(seen.has(s.kind))continue;seen.add(s.kind);
@@ -189,11 +197,11 @@ function merged(){
  // idle: one counter check, nothing written
  {const i0=r.stats.idleUpdates,a0=r.stats.activeUpdates,w0=r.stats.vertexWrites;for(let i=0;i<300;i++)r.update(1/60,false);
   assert.equal(r.stats.idleUpdates-i0,300);assert.equal(r.stats.activeUpdates,a0);assert.equal(r.stats.vertexWrites,w0);}
- console.log('PASS comic island: '+ISLAND+' island props + '+(specs.length-ISLAND)+' dress props '+JSON.stringify(dress)+'; largest '+biggest+' vertices; '+quadRuns+' lettering-size runs; every new kind reacts + restores; cap '+R2.MAX_ACTIVE+'; idle 0 writes');
+ console.log('PASS comic island: '+ISLAND+' island props + '+lawn.size+' trees of the lawns + '+(specs.length-ISLAND)+' dress props '+JSON.stringify(dress)+'; largest '+biggest+' vertices; '+quadRuns+' lettering-size runs; every new kind reacts + restores; cap '+R2.MAX_ACTIVE+'; idle 0 writes');
  // ---- Part 4 (kick-react2, Dec 6 2026; the independent audit _recovery-nov20/kick-audit/AUDIT.md). EVERY dress prop, one full-strength
  // hit (39 m/s, as the audit's low drive), read against its rest copy at the audit's 13 moments: top travel (largest move of any vertex),
  // base slide / lift (vertices within 3 cm of its foot), the frame of a rack / cage, the first-frame snap, and bit-for-bit rest after.
- {const r4=R2.createPropReactions(specs),AGES=[0,.03,.06,.09,.13,.18,.24,.32,.42,.55,.7,.85,1.2],sum={},fails=[];
+ {const r4=R2.createPropReactions(all),AGES=[0,.03,.06,.09,.13,.18,.24,.32,.42,.55,.7,.85,1.2],sum={},fails=[];
   const STRICT=new Set(['bench','table','crate','bike','bollard','flag']),NOSLIDE=new Set(['bench','table','bike','bollard','flag']);
   r4.specs().forEach((s,i)=>{if(!s.dress)return;const H=s.max.y-s.min.y,W=Math.max(s.max.x-s.min.x,s.max.z-s.min.z),st=R2.dressStyle(s.kind,H,W,s.cue);
    const cx=(s.min.x+s.max.x)/2,cz=(s.min.z+s.max.z)/2,cy=s.min.y+Math.min(.6,H/2);if(r4.find(cx,cy,cz)!==i){(sum[s.kind]??={n:0,skip:0}).skip=(sum[s.kind]?.skip??0)+1;return;}
@@ -227,7 +235,7 @@ function merged(){
   {const D=load2('lib/town/dressReact.ts'),lamps=specs.filter(s=>s.dress&&s.kind==='lamp').slice(0,3),geo=new T.PlaneGeometry(1,1),mesh=new T.InstancedMesh(geo,new T.MeshBasicMaterial(),1+4*lamps.length),M=new T.Matrix4(),Q=new T.Quaternion();
    mesh.setMatrixAt(0,M.makeScale(5,1,5));lamps.forEach((s,k)=>{const x=(s.min.x+s.max.x)/2,y=s.max.y-.3,z=(s.min.z+s.max.z)/2;for(let j=0;j<4;j++){Q.setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2);mesh.setMatrixAt(1+k*4+j,M.compose(new T.Vector3(x,y,z),Q,new T.Vector3(.3,1,.3)));}});
    mesh.count=1;// by day only the first instance draws: the halos must still be found
-   const r5=R2.createPropReactions(specs);let finds=0;const nf=D.followLampHalos(r5,()=>{finds++;return [mesh];});assert.equal(nf,specs.filter(s=>s.dress&&(s.kind==='lamp'||s.kind==='pole')).length,'a follower per dress lamp / pole');assert.equal(finds,0,'no lookup before a hit');
+   const r5=R2.createPropReactions(all);let finds=0;const nf=D.followLampHalos(r5,()=>{finds++;return [mesh];});assert.equal(nf,specs.filter(s=>s.dress&&(s.kind==='lamp'||s.kind==='pole')).length,'a follower per dress lamp / pole');assert.equal(finds,0,'no lookup before a hit');
    const before=Float32Array.from(mesh.instanceMatrix.array),s=lamps[0],cx=(s.min.x+s.max.x)/2,cz=(s.min.z+s.max.z)/2;
    assert(r5.hit(cx,s.min.y+.6,cz,-38.6,5.6));r5.update(.09,false);const a=mesh.instanceMatrix.array;
    const moved=Math.hypot(a[16+12]-before[16+12],a[16+14]-before[16+14]);assert(moved>.05,'the halo moved with the head ('+moved.toFixed(3)+' m)');assert.equal(a[12],before[12],'the ground pool stays');
@@ -235,7 +243,7 @@ function merged(){
    console.log('PASS lamp halos: '+lamps.length+' follow their lamp (moved '+moved.toFixed(3)+' m at 0.09 s), back exactly at rest');}
   console.log('PASS dress limits: every dress prop measured at 13 moments, top <= min(8% h, 0.5 m) (+ crate slide), feet planted, no snap, benches / racks / bollards / flags never slide, rack frames stiff, >= 4 px at the game camera or a puff, small signs uncapped, rest bit for bit');
   // ---- kick-react3: an occupied seat (a townsperson on it: pose bench / sit / lie) never slides, leans planted and at most SEAT_TILT
-  {const r6=R2.createPropReactions(specs),benches=specs.map((s,i)=>[s,i]).filter(([s])=>s.kind==='bench').slice(0,40);
+  {const r6=R2.createPropReactions(all),benches=all.map((s,i)=>[s,i]).filter(([s])=>s.kind==='bench').slice(0,40);
    const marked=r6.occupy(benches.map(([s])=>({x:(s.min.x+s.max.x)/2,z:(s.min.z+s.max.z)/2+.05})));assert.equal(marked.length,benches.length,'every seat point finds its bench');
    let worst=0,worstSlide=0,worstLift=0,n=0;
    for(const [s,i] of benches){const st=r6.specs()[i].style;assert(st.planted&&st.jolt===0&&st.tilt<=R2.SEAT_TILT&&st.puff,'seated style');
@@ -251,14 +259,14 @@ function merged(){
   {const gpuMem=new Map(),freedSet=new Set();let reads=0,writes=0;
    const dressSpecs=specs.filter(s=>s.dress);for(const s of dressSpecs)for(const p of s.parts)if(!gpuMem.has(p.attribute)){gpuMem.set(p.attribute,Float32Array.from(p.attribute.array));freedSet.add(p.attribute);}
    const gpu={read(a,first,dst,off,n){const m=gpuMem.get(a);if(!m)return false;reads++;dst.set(m.subarray(first,first+n),off);return true;},write(a,first,src,off,n){const m=gpuMem.get(a);if(!m)return false;writes++;m.set(src.subarray(off,off+n),first);return true;},freed:a=>freedSet.has(a)};
-   const shared=new Set(specs.filter(s=>!s.dress).flatMap(s=>s.parts.map(p=>p.attribute)));
-   const r7=R2.createPropReactions(specs,{gpu});const cpuBefore=new Map([...gpuMem.keys()].map(a=>[a,Float32Array.from(a.array)]));
+   const shared=new Set(all.filter(s=>!s.dress).flatMap(s=>s.parts.map(p=>p.attribute)));
+   const r7=R2.createPropReactions(all,{gpu});const cpuBefore=new Map([...gpuMem.keys()].map(a=>[a,Float32Array.from(a.array)]));
    // play-snags (Dec 7 2026): warmGpu = one 3-float read-back + the same 3 floats written back, once; the GPU data is unchanged
    {const snap=new Map([...gpuMem].map(([a,m])=>[a,Float32Array.from(m)]));const r0=reads,w0=writes;
     assert.equal(r7.warmGpu(),true,'warmGpu finds a GPU-path dress buffer');assert.equal(reads-r0,1,'one read-back');assert.equal(writes-w0,1,'one write-back');
     for(const [a,m] of gpuMem)assert.deepEqual(m,snap.get(a),'warmGpu leaves the GPU data bit for bit');
     assert.equal(r7.warmGpu(),true);assert.equal(reads-r0,1,'warmGpu runs once');
-    assert.equal(R2.createPropReactions(specs,{}).warmGpu(),false,'no GPU access: nothing to warm');}
+    assert.equal(R2.createPropReactions(all,{}).warmGpu(),false,'no GPU access: nothing to warm');}
    let n=0,maxMove=0;const picks=['bench','table','crate','bike','bollard','planter','lamp','sign','net'];
    for(const kind of picks){const i=r7.specs().findIndex(s=>s.dress&&s.kind===kind&&!s.parts.some(p=>shared.has(p.attribute)));if(i<0)continue;const s=r7.specs()[i];
     const cx=(s.min.x+s.max.x)/2,cz=(s.min.z+s.max.z)/2,cy=s.min.y+Math.min(.6,(s.max.y-s.min.y)/2);if(r7.find(cx,cy,cz)!==i)continue;
