@@ -189,8 +189,9 @@ export const prebuiltPathPacks=():boolean=>path==='packs';
 export function pbSwitchDefault():boolean{try{return prebuiltWanted()&&path!=='device';}catch{return false;}}
 /** prebuiltIsland.ts at its decision points. 'packs' marks this browser "loading pre-built" until the game is stable or the page is
  *  left (lib/playSession.ts clears it with the load flag); 'device' clears that mark (a death now is a device-build death). */
-export function setPrebuiltPath(p:'packs'|'device'){
- path=p;pathByLoader=true;const l=local();
+/** `slow`: sent to its own build by the loader because of the line, not by a failure: the packs come quietly behind it, as on the early answer (notePrebuiltStable). */
+export function setPrebuiltPath(p:'packs'|'device',slow?:boolean){
+ path=p;pathByLoader=true;if(slow&&decided)decided={...decided,why:'slow'};const l=local();
  try{if(p==='packs'){const t=tabId();writePbLoading(t?`${BUILD}|${t}|${Date.now()}|${pageId()}`:BUILD,l);watchHidden();}else{dropPbStash();clearOwnMark(l);}}catch{/* private mode: no mark */}/* fastload-2 fix: stashed while the title warm is idle (no Play) or the page is hidden (lib/playSession.ts writePbLoading) */
 }
 /** Removes the mark only when this tab wrote it (another tab's load keeps its own). */

@@ -155,7 +155,7 @@ export function startPrebuiltManifest(){
     let c=await decide();
     while(!c.sure&&(phase as Phase)==='loading'&&!playTapped()&&packPrefetchState()==='requested'&&Date.now()-t0<CHOOSE_WAIT_MS){await new Promise(r=>setTimeout(r,500));c=await decide();}
     if((phase as Phase)!=='loading')return;
-    if(!c.packs){beacon(('pb:choose device '+(c.reason.startsWith('very-slow')?'':'slow ')+c.reason).slice(0,72));phase='off';why='slow';setPrebuiltPath('device');try{countStability('pb_choose_device');}catch{}
+    if(!c.packs){beacon(('pb:choose device '+(c.reason.startsWith('very-slow')?'':'slow ')+c.reason).slice(0,72));phase='off';why='slow';setPrebuiltPath('device',true);try{countStability('pb_choose_device');}catch{}
      // the prefetch (running or not) waits until the device build is done (prebuiltDone + BG_PREFETCH_DELAY_MS): no shared bandwidth
      holdPrefetch();abortPrefetch();/* release-2: the request in flight too, at once (FIRST-VISIT-BYTES-DEC1 finding A) */
      bgBase=bgPrefetchAllowed(conn)?base:null;if(!bgBase)beacon('pb:bg-prefetch off');return;}
