@@ -18,7 +18,7 @@ const F=new Float32Array(1),I=new Uint32Array(F.buffer);
 export function halfOf(v:number):number{F[0]=v;const x=I[0];return x<0x38800000?Math.round(F[0]*16777216):((x>>>13)-0x1c000)+((x>>>12)&1);}
 /** The half floats of the first GRID steps of a colour grid (steps of 2^-e; the baked light ends at 1.74 = 14,254 steps of 2^-13): a look-up instead of a conversion for each corner. */
 const GRID=16384,grids=new Map<number,Uint16Array>();
-function gridHalves(e:number):Uint16Array{let h=grids.get(e);if(!h){h=new Uint16Array(GRID);const sc=2**-e;for(let i=0;i<GRID;i++)h[i]=halfOf(i*sc);grids.set(e,h);}return h;}
+export function gridHalves(e:number):Uint16Array{let h=grids.get(e);if(!h){h=new Uint16Array(GRID);const sc=2**-e;for(let i=0;i<GRID;i++)h[i]=halfOf(i*sc);grids.set(e,h);}return h;}
 /** The number behind 16 half float bits (positive ones: what halfOf makes). */
 export const ofHalf=(h:number):number=>{const e=h>>>10;return e?(1024+(h&1023))*2**(e-25):(h&1023)*2**-24;};
 /** packWeld.v: a normal / colour section in its compact form, or null (decodeQ1Attr then makes floats): another attribute, another
