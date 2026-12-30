@@ -18,7 +18,7 @@ const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire
 
 /** The finished shore field on a grid of 1/1024 (metres; the 0-to-1 values too), Dec 26 2026: at most half a millimetre off, which no
  *  picture and no step can show, and the low bytes of its numbers are then mostly 0: a phone downloads 481 KB instead of 801, with the same
- *  decoder. What the phone makes from other parts follows them: a vertex that lies `lift` over the water, and the texture's first channel. */
+ *  decoder (300 since the file writes them as whole numbers: shoreFieldCodec.ts v3). What the phone makes from other parts follows them: a vertex that lies `lift` over the water, and the texture's first channel. */
 const SHORE_STEP=1/1024;
 function roundShore(f,water){
  const round=a=>{for(let i=0;i<a.length;i++)a[i]=Math.round(a[i]/SHORE_STEP)*SHORE_STEP+0;};// +0: no minus zero
@@ -97,7 +97,7 @@ function bakeTown(r,gameplaySha){
 }
 /** Writes town-<sha1>.json.gz + town-shore-<sha1>.bin.gz next to gameplay and lists them in world-index.json (`wi` updated in place). */
 function writeTownFiles(t,out,wi){
- const put=(name,raw,ext)=>{const gz=zlib.gzipSync(raw,{level:9}),sha1=crypto.createHash('sha1').update(raw).digest('hex').slice(0,12),file=`${name}-${sha1}.${ext}.gz`;fs.writeFileSync(path.join(out,file),gz);wi.files[name]={file,raw:raw.length,gzip:gz.length,sha1};return {raw:raw.length,gzip:gz.length};};
+ const put=(name,raw,ext)=>{const gz=require('./island-gzip.cjs').gzipIsland(raw),sha1=crypto.createHash('sha1').update(raw).digest('hex').slice(0,12),file=`${name}-${require('./island-gzip.cjs').nameOf(gz)}.${ext}.gz`;fs.writeFileSync(path.join(out,file),gz);wi.files[name]={file,raw:raw.length,gzip:gz.length,sha1};return {raw:raw.length,gzip:gz.length};};
  const a=put('town',Buffer.from(JSON.stringify(t.block)),'json'),b=put('town-shore',Buffer.from(t.shore.planes.buffer,t.shore.planes.byteOffset,t.shore.planes.length),'bin');
  let c=null;if(t.shoreField){c=put('shore-field',Buffer.from(t.shoreField.bytes.buffer,t.shoreField.bytes.byteOffset,t.shoreField.bytes.length),'bin');wi.files['shore-field'].src=t.shoreField.src;wi.files['shore-field'].sum=t.shoreField.sum;}
  fs.writeFileSync(path.join(out,'world-index.json'),JSON.stringify(wi,null,1));

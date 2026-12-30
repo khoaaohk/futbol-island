@@ -13,7 +13,7 @@ for(const name of ['current.json','current-s2.json']){
  const planes=new Uint8Array(zlib.gunzipSync(fs.readFileSync(path.join(base,'public',e.file))));let done=false;
  for(const s2 of [false,true]){const load=createLoader();globalThis.__fiStadium2Land=s2?load('lib/town/stadium2Land.ts'):undefined;const S=load('lib/graphics/islandShore.ts'),C=load('lib/graphics/shoreFieldCodec.ts');
   if(S.SHORE_GRID.NX*S.SHORE_GRID.NZ*4!==planes.length)continue;let f=null,q=null;S.runShoreSync(S.shoreStepsFromPlanes(planes,(a,b)=>{f=a;q=b;},{quads:true}));roundShore(f,S.SHORE_LEVELS.water);
-  const src=crypto.createHash('sha1').update(planes).digest('hex').slice(0,12),raw=Buffer.from(C.encodeShoreField(f,q,S.SHORE_GRID,S.SHORE_LEVELS,src)),gz=zlib.gzipSync(raw,{level:9}),sha1=crypto.createHash('sha1').update(raw).digest('hex').slice(0,12),file=`shore-field-${sha1}.bin.gz`;done=true;
+  const src=crypto.createHash('sha1').update(planes).digest('hex').slice(0,12),raw=Buffer.from(C.encodeShoreField(f,q,S.SHORE_GRID,S.SHORE_LEVELS,src)),gz=require('../island-gzip.cjs').gzipIsland(raw),sha1=crypto.createHash('sha1').update(raw).digest('hex').slice(0,12),file=`shore-field-${require('../island-gzip.cjs').nameOf(gz)}.bin.gz`;done=true;
   console.log(`${id}: ${path.basename(was.file)} ${(was.gzip/1024).toFixed(0)} KB -> ${file} ${(gz.length/1024).toFixed(0)} KB, ${f.tiles.length} tiles`+(sha1===was.sha1?' (the same)':dry?' (dry)':''));
   if(!dry&&sha1!==was.sha1){fs.writeFileSync(path.join(dir,'p',file),gz);wi.files['shore-field']={file:'/island/p/'+file,raw:raw.length,gzip:gz.length,sha1,src,sum:C.shoreFieldSum(f)};fs.writeFileSync(wp,JSON.stringify(wi,null,1));}
   break;}
