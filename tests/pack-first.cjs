@@ -152,6 +152,13 @@ const GUESS={effectiveType:'3g',downlink:.7,rtt:400},WIFI={effectiveType:'4g',do
   assert.ok(all(loads[3]).some(x=>tables.test(x)),'the pictures\' module does …');assert.match(early,/if\(packFirst\(\)\)onGameModuleLoaded\(tex\);/,'… so it waits for the game\'s code');});
 
  // ---- the switch + the gate
+ await ok('the size the title counts with fits the baked islands: the arrival area within a tenth, the small files not over it',()=>{
+  const p=page('');try{const M=p.M,zip=require('node:zlib'),dir=path.join(base,'public/island');
+   for(const cur of ['current.json','current-s2.json']){const id=JSON.parse(fs.readFileSync(path.join(dir,cur),'utf8')).comic,d=path.join(dir,id,'packs'),m=JSON.parse(fs.readFileSync(path.join(d,'manifest.json'),'utf8')),first=new Set(m.arrival.spawn.packs);
+    const bytes=m.packs.filter(x=>first.has(x.id)||x.area==='global').reduce((a,x)=>a+x.bytes,0),counted=M.PB_ALL_FIRST_BYTES-M.PB_SMALL_BYTES,mb=(bytes/1048576).toFixed(2);
+    assert.ok(Math.abs(bytes/counted-1)<=.1,`${id}: the first area is ${mb} MB, the rule counts ${(counted/1048576).toFixed(2)}: set PB_ALL_FIRST_BYTES (lib/prebuiltPath.ts) to it`);
+    const small=fs.readdirSync(d).filter(f=>f.endsWith('.json')).reduce((a,f)=>a+zip.gzipSync(fs.readFileSync(path.join(d,f))).length,0);assert.ok(small<=M.PB_SMALL_BYTES,`${id}: small files ${(small/1048576).toFixed(2)} MB`);}
+  }finally{p.done();}});
  await ok('the switch: on by default, &lag_packfirst=0 or &lag=0 = the order before; the gate opens at the packs, the first area, the first picture or the cap',async()=>{
   const D=()=>{const m={exports:{}},timers=[];new Function('exports','module','require','setTimeout','clearTimeout',js('lib/town/dlArea.ts'))(m.exports,m,id=>({'../loadBeacon':{beacon(){}},'./prebuiltSignals':{playTapped:()=>false}})[id],(f,ms)=>{timers.push({f,ms});return 1;},()=>{});return {...m.exports,timers};};
   const at=(search,pathname='/play')=>{const g=Object.getOwnPropertyDescriptor(globalThis,'location');Object.defineProperty(globalThis,'location',{value:{search,pathname},configurable:true,writable:true});try{const d=D();return [d.packFirst(),d];}finally{if(g)Object.defineProperty(globalThis,'location',g);else delete globalThis.location;}};
