@@ -71,6 +71,7 @@ t('a capsule machine can use the same vertices for a prop reaction and its hide/
 });
 
 // ---- real bakes ---------------------------------------------------------------------------------------------------------------------
+require('../scripts/pack-decoder.cjs').addV4(L);// pack v4: the part the worker brings on the page (not one of the weld's hooks)
 const SRC=path.resolve(arg('src',fs.existsSync(path.join(base,'public/island/current.json'))?base:path.join(base,'../camp0-wt')));
 const rd=f=>{let b=fs.readFileSync(f);if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return b;};
 const current=suffix=>{const f=path.join(SRC,'public/island/current'+suffix+'.json');return fs.existsSync(f)?JSON.parse(rd(f)).comic:null;};
@@ -124,9 +125,9 @@ else for(const which of want){const id=BAKES[which]??which,dir=path.join(SRC,'pu
  for(const p of packs){const gz=rd(path.join(SRC,'public',p.file)),ab=()=>gz.buffer.slice(gz.byteOffset,gz.byteOffset+gz.byteLength);
   // 2. off == base decoder, bit for bit
   L.packWeld.on=false;let t0=performance.now();const old=L.decodePack(ab(),p.id);const tOld=performance.now()-t0;
-  const pv=plain(gz),base0=OLD.decodePack(pv.buffer.slice(pv.byteOffset,pv.byteOffset+pv.byteLength),p.id);// Dec 29 2026: a v3 pack in the old form for the old decoder, the same whole numbers
+  if(gz[13]!==52){/* `{"v":4`: the old decoder cannot read a v4 pack; the bake compares each with what went in (scripts/pack-v4-check.cjs, tests/pack-v4.cjs) */const pv=plain(gz),base0=OLD.decodePack(pv.buffer.slice(pv.byteOffset,pv.byteOffset+pv.byteLength),p.id);// Dec 29 2026: a v3 pack in the old form for the old decoder, the same whole numbers
   tq(`${which} ${p.id}: off = base decoder`,()=>{assert.equal(old.length,base0.length);old.forEach((c,k)=>{const b=base0[k];assert.equal(c.key,b.key);assert.ok(!c.w);
-   for(const n in b.attributes)assert.deepEqual(bits(c.attributes[n].array),bits(b.attributes[n].array),c.key+' '+n);assert.deepEqual(c.index.array,b.index.array);});});
+   for(const n in b.attributes)assert.deepEqual(bits(c.attributes[n].array),bits(b.attributes[n].array),c.key+' '+n);assert.deepEqual(c.index.array,b.index.array);});});}
   L.packWeld.on=true;t0=performance.now();const lazy=L.decodePack(ab(),p.id);const tDec=performance.now()-t0;
   const fin=[];t0=performance.now();for(const c of lazy)fin.push(c.w?Wd.finishChunk(c,meta.get(c.key),null):c);const tFin=performance.now()-t0;
   tot.msOld+=tOld;tot.msNew+=tDec+tFin;tot.msFinish+=tFin;tot.packs++;perPack.push([p.id,+tOld.toFixed(1),+(tDec+tFin).toFixed(1)]);

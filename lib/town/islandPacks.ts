@@ -15,8 +15,9 @@ type ArrivalSet={x:number;z:number;packs:string[];bytes:number;raw:number;arr?:n
 export const ISLAND_FORMAT='fi-island-packs',ISLAND_VERSION=2;
 /** Pack versions this loader decodes: 1 = plain attributes, 2 = filter 'q1' quantised attributes (pb-size, Nov 30 2026). Any other
  *  version is 'version-mismatch' -> the device builds the island as before. */
-export const ISLAND_VERSIONS:readonly number[]=[1,2,3,4];// packs-stable: 3 = MANIFEST v3 (stable keys, content-addressed /island/p/ files; scripts/bake-island-stable.cjs); 4 = the same, its packs have header v3
-/** flip-2: the PACK header versions this decoder reads. 3 (Dec 29 2026) = an attribute may have a dedupe of its own (`r`, `spread` below). */
+export const ISLAND_VERSIONS:readonly number[]=[1,2,3,4,5];// packs-stable: 3 = MANIFEST v3 (stable keys, content-addressed /island/p/ files; scripts/bake-island-stable.cjs); 4 / 5 = the same, its packs have header v3 / v4
+/** flip-2: the PACK header versions this decoder reads. 3 (Dec 29 2026) = an attribute may have a dedupe of its own (`r`, `spread` below).
+ *  4 (Dec 29 2026) = the same numbers in lanes: islandPackV4.ts reads it (packWeld.d4). */
 export const PACK_VERSIONS:readonly number[]=[1,2,3];
 const MAGIC=0x31504946;// 'FIP1'
 
@@ -45,7 +46,7 @@ export type PackChunk={key:string;packId:string;count:number;attributes:Record<s
  /** WELD-1 (lag_weld): the remap of a chunk left unexpanded (attributes = its stored vertices); chunkToGeometry finishes it */w?:Int32Array|null|false};
 /** WELD-1 (lag_weld, DARK; _recovery-nov20/WELD-1.md): islandPackWeld.ts sets `on` (a remapped chunk is then left unexpanded), `f`
  *  (finish one: weld or expand) and `r` (prebuiltData hands it each prop / gashapon vertex run to re-point). Empty = today. */
-export const packWeld:{on?:boolean;release?:()=>void;f?:(c:PackChunk,meta?:unknown)=>PackChunk;r?:(run:{start:number;count:number},ref:unknown)=>void;/** lag_vfmt (islandPackSmall.ts): decodes a normal / colour section straight to its compact form (null = decode as floats); u undoes it for a reader of floats */v?:(u8:Uint8Array,start:number,name:string,a:SmallSection,id:string)=>ChunkAttribute|null;u?:(c:PackChunk)=>PackChunk}={};
+export const packWeld:{on?:boolean;release?:()=>void;f?:(c:PackChunk,meta?:unknown)=>PackChunk;r?:(run:{start:number;count:number},ref:unknown)=>void;/** lag_vfmt (islandPackSmall.ts): decodes a normal / colour section straight to its compact form (null = decode as floats); u undoes it for a reader of floats */v?:(u8:Uint8Array,start:number,name:string,a:SmallSection,id:string)=>ChunkAttribute|null;u?:(c:PackChunk)=>PackChunk;/** pack v4 (islandPackV4.ts decodeV4) */d4?:(buffer:ArrayBuffer,head:{v:number;z?:number[];chunks:unknown[]},start:number,len:number,id:string)=>Iterable<PackChunk|null>}={};
 export type SmallSection={s:number;o:number;l:number;q:AttrCodec};
 export type Pack={id:string;bytes:number;raw:number;chunks:PackChunk[];/** area-load pool: call once nothing views the decode buffer any more */done?:()=>void};
 export type FetchLike=(url:string,init?:RequestInit)=>Promise<Response>;
@@ -140,7 +141,7 @@ export function decodeQ1Attr(u8:Uint8Array,start:number,a:{s:number;o:number;l:n
  return raw;
 }
 /** Vertex dedupe (chunk `r`): rebuilds `count` vertices of itemSize s from `u` stored ones, in the original order. */
-function expandRemap(src:ViewArray,s:number,map:Int32Array,u:number,id:string):ViewArray{
+export function expandRemap(src:ViewArray,s:number,map:Int32Array,u:number,id:string):ViewArray{
  const n=map.length,out=new (src.constructor as {new(n:number):ViewArray})(n*s);if(src.length!==u*s)throw new PrebuiltUnavailable('integrity',id+' remap size');
  if(s===3){for(let i=0;i<n;i++){const f=map[i]*3,o=i*3;out[o]=src[f];out[o+1]=src[f+1];out[o+2]=src[f+2];}}
  else for(let i=0;i<n;i++){const f=map[i]*s;for(let j=0;j<s;j++)out[i*s+j]=src[f+j];}
@@ -158,7 +159,7 @@ type HeadChunk={key:string;count:number;a:Record<string,{t:ElemType;s:number;n?:
  *  attributes, and every attribute of a deduped chunk; the index stays a view). Throws PrebuiltUnavailable('integrity' /
  *  'version-mismatch'). */
 export function decodePack(buffer:ArrayBuffer,id='?'):PackChunk[]{
- const out:PackChunk[]=[];for(const step of decodePackSteps(buffer,id))out.push(step);return out;
+ const out:PackChunk[]=[];for(const step of decodePackSteps(buffer,id))if(step)out.push(step);return out;
 }
 /** decodePack, yielding to the event loop every ~6 ms of decode work (pb-size: v2 decode runs on the main thread inside the stream). */
 /** prebuilt-5 (Dec 1 2026): yield to the event loop with a MessageChannel task (setTimeout(0) is clamped to >= 4 ms once nested, on
@@ -170,20 +171,22 @@ export function yieldTask():Promise<void>{
 }
 let MC_ON:boolean|null=null;
 export async function decodePackSliced(buffer:ArrayBuffer,id='?',budgetMs=6,len=buffer.byteLength):Promise<PackChunk[]>{
+ if(!packWeld.d4&&len>13&&new Uint8Array(buffer,13,1)[0]===52)packWeld.d4=(await import('./islandPackV4')).decodeV4;/* `{"v":4`, and no worker module on this page (a switch, or no Worker) */
  const out:PackChunk[]=[],now=()=>(typeof performance!=='undefined'?performance.now():Date.now());let t=now(),busy=0;
- for(const step of decodePackSteps(buffer,id,len)){out.push(step);if(now()-t>budgetMs){busy+=now()-t;await yieldTask();t=now();}}
+ for(const step of decodePackSteps(buffer,id,len)){if(step)out.push(step);if(now()-t>budgetMs){busy+=now()-t;await yieldTask();t=now();}}
  busy+=now()-t;packSteps.decode+=busy;
  return out;
 }
 /** pack-place (Dec 3 2026): main-thread ms per placement step, summed over the stream (diagnostics: the `pb:steps` beacon line). */
 export const packSteps:Record<string,number>={gunzip:0,decode:0,geom:0,shadow:0,machine:0,upload:0,unview:0,wait:0,worker:0};
 /** `len`: the pack's bytes at the start of `buffer` (area-load pool: a pooled buffer may be longer). */
-function* decodePackSteps(buffer:ArrayBuffer,id:string,len:number=buffer.byteLength):Generator<PackChunk>{
+function* decodePackSteps(buffer:ArrayBuffer,id:string,len:number=buffer.byteLength):Generator<PackChunk|null>{
  if(len<8)throw new PrebuiltUnavailable('integrity',id+' short');
  const dv=new DataView(buffer);if(dv.getUint32(0,true)!==MAGIC)throw new PrebuiltUnavailable('integrity',id+' magic');
  const hl=dv.getUint32(4,true),start=8+hl;if(start>len||start%4)throw new PrebuiltUnavailable('integrity',id+' header');
  let head:{v:number;chunks:HeadChunk[]};
  try{head=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,hl)));}catch{throw new PrebuiltUnavailable('integrity',id+' header json');}
+ if(head.v===4&&packWeld.d4){yield* packWeld.d4(buffer,head,start,len,id);return;}
  if(!PACK_VERSIONS.includes(head.v))throw new PrebuiltUnavailable('version-mismatch',id+' v'+head.v);
  const u8=new Uint8Array(buffer,0,len);
  const check=(o:number,l:number,t:ElemType)=>{if(o%4||start+o+l*ELEM[t]>len)throw new PrebuiltUnavailable('integrity',id+' section');};

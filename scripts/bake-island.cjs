@@ -77,7 +77,7 @@ const chunksIn=items.map(({m,g,tag})=>{const attributes={};for(const k in g.attr
   sphere:[...g.boundingSphere.center.toArray(),g.boundingSphere.radius],box:[...bb.min.toArray(),...bb.max.toArray()],meta:{i:m.userData.mergeIndex,tag,mat:m.material.name||m.material.type,cast:m.castShadow}};});
 hash.update('pack-v2-q1');// pb-size: the pack codec is part of the bake identity
 // packs-stable (Dec 1 2026): stable keys + content-defined grouping + content-addressed files (scripts/bake-island-stable.cjs); FI_PACK_STABLE=0 = old
-const stableOn=process.env.FI_PACK_STABLE!=='0';if(stableOn)hash.update('stable-v3');
+const stableOn=process.env.FI_PACK_STABLE!=='0';if(stableOn)hash.update('stable-v3');if(stableOn&&(process.env.FI_PACK_V||'4')==='4')hash.update('pack-v4');hash.update('gzip-'+require('./island-gzip.cjs').GZIP_ISLAND);// the packs as the page gets them (scripts/island-pack-v4.cjs)
 const areasOn=stableOn&&(process.env.FI_PACK_LAYOUT||'areas')==='areas';if(areasOn)hash.update('areas-v1');// area-packs: packs by 100 m tile (scripts/island-area-plan.cjs); FI_PACK_LAYOUT=rings = before
 const bakeId=look+(S2BAKE?'s2':'')+'-'+hash.digest('hex').slice(0,10),root=S2BAKE&&process.env.FI_BAKE_ROOT?path.resolve(base,process.env.FI_BAKE_ROOT):path.join(base,'public/island'),dir=path.join(root,bakeId),out=path.join(dir,'packs');
 fs.rmSync(path.join(root,'_tmp'),{recursive:true,force:true});

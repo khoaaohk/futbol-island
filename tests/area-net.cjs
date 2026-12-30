@@ -94,7 +94,7 @@ const until = async (s, max, f) => { const t0 = s.T(); while (s.T() - t0 < max) 
 
   await ok('14 a cached pack that is broken inside is thrown away and fetched fresh (it stayed for good: every try and every later visit read the same bytes)', async () => {
     const p = [...B.raw.packs].sort((a, b) => a.bytes - b.bytes)[0], file = path.join(S.base, 'public', p.file.replace(/^\//, '')); if (!fs.existsSync(file)) return 'skipped: no pack files here';
-    const good = fs.readFileSync(file), L = S.load('lib/town/islandPacks.ts'), store = new Map(), gone = [], keys = []; globalThis.location = { search: '' };
+    const good = fs.readFileSync(file), L = require('../scripts/pack-decoder.cjs').addV4(S.load('lib/town/islandPacks.ts')), store = new Map(), gone = [], keys = []; globalThis.location = { search: '' };
     const cache = { match: async u => { keys.push(u); const b = store.get(u) ?? new Uint8Array(p.bytes).fill(7); return new Response(b); }, put: async (u, r) => { store.set(u, new Uint8Array(await r.arrayBuffer())); }, delete: async u => { gone.push(u); store.set(u, good); return true; } };
     const m = { ...B.raw, base: '/island/' + B.id + '/packs/' }, o = { caches: { open: async () => cache, keys: async () => [], delete: async () => true }, fetchImpl: async () => new Response(good) };
     await assert.rejects(L.fetchAreaPack(m, p.id, o)); assert.equal(gone.length, 1, 'deleted from Cache Storage'); assert.equal(gone[0], keys[0]); assert.deepEqual((await L.fetchAreaPack(m, p.id, o)).chunks.map(c => c.key).sort(), [...p.chunks].sort()); });
@@ -108,7 +108,7 @@ const until = async (s, max, f) => { const t0 = s.T(); while (s.T() - t0 < max) 
       const L = S.load('lib/town/islandPacks.ts', {}, {
         globalThis: { location: { search: pool ? '' : '?pb_area_pool=0' } },
         DecompressionStream: class extends DecompressionStream { constructor(format) { super(format); inflates++; } },
-      });
+      }); require('../scripts/pack-decoder.cjs').addV4(L);
       const closed = new AbortController();
       const cache = {
         match: async () => {

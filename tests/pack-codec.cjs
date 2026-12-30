@@ -79,7 +79,7 @@ L.decodePackSliced(ab(buf),'syn',0).then(sl=>{assert.equal(sl.length,dec.length)
 {const bad=Buffer.from(buf.subarray(0,buf.length-200));assert.throws(()=>L.decodePack(ab(bad),'short'),e=>e.reason==='integrity');}
 const mf=v=>({ok:true,status:200,arrayBuffer:async()=>ab(Buffer.from(JSON.stringify({format:'fi-island-packs',v,packs:[]})))});
 const manifestChecks=Promise.all([
- L.loadManifest('/x/',{fetchImpl:async()=>mf(5),retries:0}).then(()=>assert.fail('v5 accepted'),e=>assert.equal(e.reason,'version-mismatch')),
+ L.loadManifest('/x/',{fetchImpl:async()=>mf(6),retries:0}).then(()=>assert.fail('v6 accepted'),e=>assert.equal(e.reason,'version-mismatch')),
  L.loadManifest('/x/',{fetchImpl:async()=>mf(3),retries:0}).then(m=>assert.equal(m.v,3)),/* packs-stable: manifest v3 (pack headers v1 / v2) */
  L.loadManifest('/x/',{fetchImpl:async()=>mf(4),retries:0}).then(m=>assert.equal(m.v,4)),/* the same with pack headers v3 */
  L.loadManifest('/x/',{fetchImpl:async()=>mf(2),retries:0}).then(m=>assert.equal(m.v,2)),

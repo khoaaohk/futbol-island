@@ -4,12 +4,13 @@
  * `import.meta` below). `decodeOffThread` resolves the chunks, rejects with PrebuiltUnavailable for a bad pack (the stream's integrity
  * handling as before), or resolves null when no worker can run here (the caller decodes on the main thread).
  */
-import {PrebuiltUnavailable,packWeld,type PackChunk,type UnavailableReason} from './islandPacks';import {decodeSmall,plainChunk} from './islandPackSmall';
+import {PrebuiltUnavailable,packWeld,type PackChunk,type UnavailableReason} from './islandPacks';import {decodeSmall,plainChunk} from './islandPackSmall';import {decodeV4} from './islandPackV4';
 import {lagOn} from '../lagSwitches';import {installPackWeld} from './islandPackWeld';
 /** WELD-1 (lag_weld, DARK; _recovery-nov20/WELD-1.md): with the switch on the weld comes on here, before this module's first decode
  *  (the main stream's first pack), on this thread and in the workers (`w` in each job: a remapped chunk comes back unexpanded). */
 const WELD=lagOn('weld');if(WELD)installPackWeld();
 /** lag_vfmt (islandPackSmall.ts): on from this module's first decode too, here (a page without the worker) and in the worker. */
+packWeld.d4=decodeV4;/* pack v4: here (the packs of a flight) and in the worker */
 const SMALL=lagOn('vfmt');if(SMALL){packWeld.v=decodeSmall;packWeld.u=plainChunk;}
 
 type Job={res:(c:PackChunk[]|null)=>void;rej:(e:unknown)=>void;w:Worker};

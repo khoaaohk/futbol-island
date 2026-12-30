@@ -13,7 +13,7 @@ const mods={};
 function loadTs(file,map){const code=ts.transpileModule(fs.readFileSync(path.join(base,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const mod={exports:{}};new Function('exports','module','require',code)(mod.exports,mod,id=>map[id]??req(id));return mod.exports;}
 const A=mods.A=loadTs('lib/town/areaPacks.ts',{});
-const L=mods.L=loadTs('lib/town/islandPacks.ts',{});
+const L=mods.L=require('../scripts/pack-decoder.cjs').addV4(loadTs('lib/town/islandPacks.ts',{}));// pack v4: the part the worker brings on the page
 const pub=path.join(base,'public');const cur=JSON.parse(fs.readFileSync(path.join(pub,'island/current.json'),'utf8')).comic;
 const BASE=`/island/${cur}/packs/`;
 const fetchImpl=async u=>{const f=path.join(pub,u.split('?')[0]);if(!fs.existsSync(f))return new Response('nf',{status:404});return new Response(fs.readFileSync(f));};

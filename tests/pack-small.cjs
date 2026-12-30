@@ -9,7 +9,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
 const base=path.resolve(__dirname,'..'),HOME=base,root=base,req=require('node:module').createRequire(HOME+'/package.json'),ts=req('typescript'),T=req('three');
 const loadTs=(f,stubs={})=>{const js=ts.transpileModule(fs.readFileSync(path.join(root,f),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,m={exports:{}};new Function('exports','module','require',js)(m.exports,m,id=>id in stubs?stubs[id]:req(id));return m.exports;};
-const L=loadTs('lib/town/islandPacks.ts'),S=loadTs('lib/town/islandPackSmall.ts',{'./islandPacks':L}),G=loadTs('lib/town/islandPacksThree.ts',{'./islandPacks':L}),MAXV=8000;
+const L=require('../scripts/pack-decoder.cjs').addV4(loadTs('lib/town/islandPacks.ts')),S=loadTs('lib/town/islandPackSmall.ts',{'./islandPacks':L}),G=loadTs('lib/town/islandPacksThree.ts',{'./islandPacks':L}),MAXV=8000;
 let failed=0;const t=(n,f)=>{try{const r=f();console.log('ok  ',n,r||'');}catch(e){failed++;console.log('FAIL',n,'\n ',e.message.split('\n').slice(0,5).join('\n  '));}};
 t('half floats: the same number as three.js within a rounding step, the bound, no clamp above 1',()=>{let worst=0;for(let i=0;i<=400000;i++){const v=i/200000,h=S.halfOf(v),b=S.ofHalf(h);assert.equal(b,T.DataUtils.fromHalfFloat(h));const e=v?Math.abs(b-v)/v:0;if(v>1e-3&&e>worst)worst=e;if(v<=1e-3)assert.ok(Math.abs(b-v)<=2**-21,'small '+v);}
  assert.ok(worst<=2**-11,'worst '+worst);assert.equal(S.ofHalf(S.halfOf(1)),1);assert.equal(S.ofHalf(S.halfOf(0)),0);assert.ok(S.ofHalf(S.halfOf(1.743))>1.742);return 'worst 1 in '+Math.round(1/worst);});

@@ -18,7 +18,7 @@ const copy=(name)=>{const root=path.join(tmp,name),d=path.join(root,'comic-x','p
 const files=root=>new Map(fs.readdirSync(path.join(root,'p')).map(f=>[f,fs.readFileSync(path.join(root,'p',f))]));
 (async()=>{try{
 // ---- 1. deterministic
-const A=copy('a'),B=copy('b');const mA=S.restable(A.dir,{root:A.root}),mB=S.restable(B.dir,{root:B.root});
+const A=copy('a'),B=copy('b');const mA=S.restable(A.dir,{root:A.root,pack:3}),mB=S.restable(B.dir,{root:B.root,pack:3});// the packs as they come from the ring bake; pack v4 (rounded normals, colours): tests/pack-v4.cjs
 {const fa=files(A.root),fb=files(B.root);assert.equal(fa.size,fb.size);for(const [f,b] of fa)assert.ok(fb.get(f)?.equals(b),'file '+f+' differs between two runs');
  assert.deepEqual(mA.packs,mB.packs);assert.deepEqual(mA.ch,mB.ch);
  console.log(`1. two runs: ${fa.size} identical files (${mA.packs.length} packs, ${(mA.bytes/1048576).toFixed(2)} MB): ok`);}
@@ -54,7 +54,7 @@ const meta=JSON.parse(fs.readFileSync(path.join(A.dir,'chunks-meta.json'),'utf8'
 // ---- 4. a release mid-load: packs of the old manifest 404 -> refresh -> continue / stale-bake
 {// the "new release": the same chunks grouped differently (every pack file differs, every chunk identical)
  const C=copy('c');
- const mC=S.restable(C.dir,{root:C.root,prune:false,cut:7,layout:'rings'});// area-packs: A / B are area bakes now; the ring layout regroups everything
+ const mC=S.restable(C.dir,{root:C.root,prune:false,cut:7,layout:'rings',pack:3});// area-packs: A / B are area bakes now; the ring layout regroups everything
  // one server root holding both releases' files; the OLD release's packs disappear after 3 have been fetched
  const both=path.join(tmp,'both');fs.mkdirSync(path.join(both,'p'),{recursive:true});for(const r of [A.root,C.root])for(const f of fs.readdirSync(path.join(r,'p')))fs.copyFileSync(path.join(r,'p',f),path.join(both,'p',f));
  const oldOnly=new Set(mA.packs.map(p=>p.file).filter(f=>!mC.packs.some(q=>q.file===f)));

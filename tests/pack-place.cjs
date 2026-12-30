@@ -36,7 +36,7 @@ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
  assert.ok(kept>100,'the test keeps triangles');console.log('machine tris: ok ('+kept+' kept)');}
 // ---- 3. the worker ----
 (async()=>{
- const P=load('lib/town/islandPacks.ts');const posted=[];const self={postMessage:(m,t)=>posted.push({m,t})};
+ const P=require('../scripts/pack-decoder.cjs').addV4(load('lib/town/islandPacks.ts'));const posted=[];const self={postMessage:(m,t)=>posted.push({m,t})};
  load('lib/town/islandPackWorker.ts',{self});assert.equal(typeof self.onmessage,'function');
  const dir=path.join(base,'public/island');const cur=JSON.parse(fs.readFileSync(path.join(dir,'current.json'),'utf8'));
  const m=JSON.parse(fs.readFileSync(path.join(dir,cur.comic,'packs/manifest.json'),'utf8'));

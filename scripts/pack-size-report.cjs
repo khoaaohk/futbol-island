@@ -13,10 +13,15 @@ function defaultDir(){const cur=JSON.parse(fs.readFileSync(path.join(base,'publi
 const MB=b=>(b/1048576).toFixed(2).padStart(7);
 const gz=b=>zlib.gzipSync(b,{level:9}).length,br=b=>args.includes('--no-br')?0:zlib.brotliCompressSync(b,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:Number(arg('brq','9')),[zlib.constants.BROTLI_PARAM_LGWIN]:22,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:b.length}}).length;
 
+/** A v4 pack (island-pack-v4.cjs) through the page's own decoder: the same chunk input. */
+const bytesOf=a=>new Uint8Array(a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength));let D4=null;
+const chunksV4=b=>{D4??=require('./pack-decoder.cjs').loadDecoder();return D4.decodePack(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),'v4').map(c=>({key:c.key,count:c.count,
+ attributes:Object.fromEntries(Object.entries(c.attributes).map(([k,a])=>[k,{t:a.type,itemSize:a.itemSize,normalized:!!a.normalized,length:a.array.length,bytes:bytesOf(a.array)}])),
+ index:c.index?{t:c.index.type,length:c.index.array.length,bytes:Buffer.from(bytesOf(c.index.array))}:null,draw:c.drawRange?[c.drawRange.start,c.drawRange.count]:undefined,groups:c.groups,sphere:c.sphere,box:c.box,meta:c.meta}));};
 /** Decoded packs -> writer chunk input (exact v1 / v2 round trip). */
 function readPacks(dir){
  const m=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));const packs=[];
- for(const p of m.packs){const b=zlib.gunzipSync(fs.readFileSync(p.file.startsWith('/island/')?path.resolve(dir,'../..',p.file.slice(8)):path.join(dir,p.file))/* flip-2: v3 files live in <island root>/p/ */);const hl=b.readUInt32LE(4),start=8+hl,h=JSON.parse(b.subarray(8,start));
+ for(const p of m.packs){const b=zlib.gunzipSync(fs.readFileSync(p.file.startsWith('/island/')?path.resolve(dir,'../..',p.file.slice(8)):path.join(dir,p.file))/* flip-2: v3 files live in <island root>/p/ */);const hl=b.readUInt32LE(4),start=8+hl,h=JSON.parse(b.subarray(8,start));if(h.v===4){packs.push({entry:p,chunks:chunksV4(b)});continue;}
   const u8=new Uint8Array(b.buffer,b.byteOffset,b.length),chunks=[];
   for(const c of h.chunks){const attributes={};
    for(const name in c.a){const a=c.a[name];let bytes;

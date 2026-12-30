@@ -9,7 +9,7 @@ const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire
 const W=require(path.join(base,'scripts/bake-island-packs.cjs'));
 function loadTs(file){const code=ts.transpileModule(fs.readFileSync(path.join(base,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const mod={exports:{}};new Function('exports','module','require',code)(mod.exports,mod,id=>id==='three'?T:id==='./islandPacks'?L:req(id));return mod.exports;}
-const L=loadTs('lib/town/islandPacks.ts'),A=loadTs('lib/town/islandPacksThree.ts');
+const L=require('../scripts/pack-decoder.cjs').addV4(loadTs('lib/town/islandPacks.ts')),A=loadTs('lib/town/islandPacksThree.ts');
 const MB=b=>(b/1048576).toFixed(2);
 // fake fetch over a folder served at /island/x/packs/
 function server(dir,{fail=()=>false,mangle=null}={}){const s={calls:[],inflight:0,peakInflight:0};

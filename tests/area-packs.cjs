@@ -17,7 +17,7 @@ const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire
 const S=require(path.join(base,'scripts/bake-island-stable.cjs')),AP=require(path.join(base,'scripts/island-area-plan.cjs')),AN=require(path.join(base,'scripts/area-node.cjs'));
 function loadTs(file){const code=ts.transpileModule(fs.readFileSync(path.join(base,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const mod={exports:{}};new Function('exports','module','require',code)(mod.exports,mod,req);return mod.exports;}
-const L=loadTs('lib/town/islandPacks.ts');
+const L=require('../scripts/pack-decoder.cjs').addV4(loadTs('lib/town/islandPacks.ts'));// pack v4: the part the worker brings on the page
 const args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};
 const root=path.join(base,'public/island');
 if(!fs.existsSync(path.join(root,'current.json'))){console.log('area-packs: SKIPPED (no bake: node --expose-gc scripts/bake-island.cjs)');process.exit(0);}
@@ -42,7 +42,7 @@ function sameChunk(k,a,b){
  return bytesOf(Object.values(a.attributes)[0].array).length;
 }
 const A=decodeAll(dir),m=A.m;
-assert.equal(m.v,4);assert.equal(m.layout,'areas');assert.ok(m.areas&&m.arrival&&m.arrival.spawn,'area metadata');
+assert.equal(m.v,5);assert.equal(m.layout,'areas');assert.ok(m.areas&&m.arrival&&m.arrival.spawn,'area metadata');
 // ---- (a) identity with the ring bake
 const ringDir=arg('ring',path.join(root,'_ringsref'));
 if(fs.existsSync(path.join(ringDir,'manifest.json'))){const R=decodeAll(ringDir);assert.equal(A.chunks.size,R.chunks.size,'chunk count');let arr=0;
