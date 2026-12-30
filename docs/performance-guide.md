@@ -9158,3 +9158,25 @@ Whoever surfs sees nobody else: the ride is a picture of its own with two island
 - **Would need the relay or the owner's word** (nothing of it is built): which ride somebody uses below could go in the unused gait slot of the `Cap.Anim` tail (-1 for a swimmer today; old pages and today's
   relay let 1 to 3 through unread), but it tells more about a person than now. Surfers who see each other ride need a true place and phase on the wire: a new mode and The Point's sea in the relay's bounds,
   and in the ride people who duck and rise with its waves: about 9 more draws and three more bodies in the heaviest picture of the game.
+
+### SHORE-1: where the sea meets the sand (Dec 29 2026, branch `shore-1`, not on the public site)
+
+The owner asked for the water, the foam and the way the waves move as he saw them in another game; ours is our own code and pictures. By day only; the approved sunset sea keeps its words.
+
+- **One number of the hour** (`uSf[25].x`, `lib/graphics/seaTone.ts`): 1 by day = the new way of running up, 0 at sunset and at night = the sea of Dec 25 2026 word for word. On the way over (three
+  seconds) the wash comes to rest, changes and rises again. `?shore_dusk=1` shows the new way at sunset and at night too: a trial for the owner, off by itself.
+- **The wave** (`seaShoreWave.ts`, `seaPeaks.ts`, `seaCrest.ts`; all lazy): a soft swell from 15 m out that stands up, leans and breaks where `wavePeak` says (another run of places for each wave, about 8 to 20 m long); the
+  sheet out there, the froth it leaves on the sea and the strip on the sand read the same clock, places and seeds. On the sand a wave of 5.4 s runs up for .44 of it, rests until .50 and has drained by .86, the sides before the middle.
+- **Froth is laid, it does not ride**: every wave has its own piece of the froth picture and it stays where the front left it. Then only the backwash moves it: it is dragged down, stretches, opens and thins. Two waves are known at each
+  corner of the strip, the newest even and the newest odd one (a wave gets its slot at birth, `islandSea.ts`), and a place changes its wave only under the next front, so nothing jumps when the wave repeats. Trap: choose one
+  wave or the other for a pixel, never a mix; half of two fronts is a front that is nowhere (a dotted line ran along the sand).
+- **The froth picture** (`seaSurfPaint.ts`, same size, same reads) is an open net now, thick at its knots, with as much white as before in every step of a froth's life, so sunset has the same amount of foam in a finer shape.
+- **Clearer shallows by day**: rows 24 to 27 of `uSf` say how fast the sand leaves the water's colour, how much depth the water shows, and how fine and sharp the light net on the floor is (`reefTropical.ts`; the shelf of a dive spot
+  reads the same rows: where the two meet it must be the bed itself).
+- **The sand** (`sandPicture.ts`, lazy): the beaches' own ground picture in place of the 64 x 64 tile all grounds share: 256 x 256, 10 m, the same single read, painted in 16 slices (longest about 10 ms on this Mac) behind the title; short wind strokes, small
+  ripples, grit. One sum holds the damp band, its soft edge and a faint tide line.
+- **Runners at the south sandcastle** (`lib/sand/sandDress.ts`): the vine mats were nineteen stems side by side. Six plants now, a quarter of the leaves, no two ways alike, and a small line of weed, shells and one piece of driftwood.
+- **Cost** (instructions / picture reads, `tests/glsl-program-cost.cjs`, only the path that runs): sea by the shore, day 1340/4 -> 1378/4, sunset 1337/4 -> 1340/4, night 1314/4 -> 1317/4 (limit 1417/4); far sea unchanged; the strip by day 1246/1 -> about 1290/1; the
+  wave's sheet 394/3 -> 465/3 with both ways counted; sea bed 313/4 -> 311/4, over the reef 362/6 -> 360/6; beach sand 435/17 -> 437/17. No pass, no target, no draw call, nothing on the processor a frame.
+- **First download**: 2,496 characters of notes inside `waterSurface.ts`'s shader text went to every player; they stand above the text now (the programs are the same word for word, `tests/sea-surf.cjs` and `tests/island-sea.cjs` compare without notes). Rule: no notes inside
+  a shader string in a file of the first download.
