@@ -283,11 +283,11 @@ export const lineWins=(mbps:number,bytes=PB_ALL_FIRST_BYTES):boolean=>bytes*8/(m
  *  Otherwise as soon as the floor is high enough for the packs, or when all of the code (`allIn`) has arrived. No measure = the packs; no code wave to
  *  measure (`allIn` null: the game opened without its title) = left to the loader, which asks the same question later (islandPacks.ts choosePackPath). */
 export async function lineKnown(allIn:Promise<unknown>|null):Promise<void>{
- if(!allIn||!prebuiltDecision().on||!open||path!=='undecided')return;
+ if(!allIn||prebuiltDecision().why!=='default'||!open||path!=='undecided')return;
  let all=false;const end=()=>{all=true;};void allIn.then(end,end);await null;const t0=performance.now();
  for(;;){const r=lineMbps(),win=r===null||lineWins(r);
   if(r!==null&&win||all||performance.now()-t0>LINE_MAX_MS){open=null;const say=`line ${r===null?'?':r.toFixed(1)} cpu ${(cpuFactor()??0).toFixed(1)}`;
-   if(win)beacon('pb:'+say);else if(lastInputs&&path==='undecided'){lastInputs={...lastInputs,slow:say};decided=resolvePrebuilt(lastInputs);if(!decided.on)path='device';try{local()!.setItem(PB_LINE_KEY,lineTag()+say);}catch{/* private mode */}}
+   if(win)beacon('pb:'+say);else if(lastInputs&&path==='undecided'){lastInputs={...lastInputs,slow:say};decided=resolvePrebuilt(lastInputs);if(!decided.on){path='device';try{local()!.setItem(PB_LINE_KEY,lineTag()+say);}catch{/* private mode */}}}
    return;}
   await new Promise(r=>setTimeout(r,150));}
 }
