@@ -68,10 +68,10 @@ const predBend=(q:ArrayLike<number>,i:number,w:number)=>{const x=i%w,p=pred2(q,i
 /** Whole numbers on a grid: 'i' the plane's guess, 'j' with the bend, whichever leaves less. */
 function gridIntEnc(a:Float32Array,w:number,e:number):['i'|'j',[Uint8Array,number]]{const q=Float64Array.from(a,v=>v*2**e),r=new Float64Array(a.length),s=new Float64Array(a.length);let R=0,S=0;
  for(let i=0;i<a.length;i++){r[i]=zz(q[i]-pred2(q,i,w));s[i]=zz(q[i]-predBend(q,i,w));R+=Math.log2(1+r[i]);S+=Math.log2(1+s[i]);}return S<R?['j',planesN(s)]:['i',planesN(r)];}
-function gridIntDecSteps(src:Uint8Array,n:number,w:number,s:Sec,set:(a:Float32Array)=>void):Step[]{const k=s[4]??0,f=2**-(s[3]??0),guess=s[2]==='j'?predBend:pred2;let a:Float32Array,q:Int32Array|null;if(!(k>=1&&k<=4)||src.length!==n*k)return [()=>{throw new Error('whole size');}];
+function gridIntDecSteps(src:Uint8Array,n:number,w:number,s:Sec,set:(a:Float32Array)=>void):Step[]{const k=s[4]||0,f=2**-(s[3]||0),guess=s[2]==='j'?predBend:pred2;let a:Float32Array,q:Int32Array|null;if(!k||src.length!==n*k)return [()=>{throw new Error('whole size');}];
  return [()=>{const A=a=new Float32Array(n),Q=q=new Int32Array(n);return {n:Math.ceil(n/w),run:(r0,r1)=>{for(let i=r0*w,e=Math.min(n,r1*w);i<e;i++)A[i]=(Q[i]=guess(Q,i,w)+unzz(atN(src,n,i,k)))*f;}};},()=>{q=null;set(a);}];}
 /** Rows of the 2 m exposure (texel centres at 2i+1 m), bilinear from its lattice; `put` gets the number as a 32 bit float would hold it. One code for the build and the file. */
-export function exposureRows(lat:ShoreLattice,tw:number,a:number,b:number,put:(i:number,v:number)=>void){const {v:L,w:gw,h:gh,cell}=lat,v=(i:number,j:number)=>{const q=L[j*gw+i];return Number.isNaN(q)?.6:q;};
+export function exposureRows(lat:ShoreLattice,tw:number,a:number,b:number,put:(i:number,v:number)=>void){const {v:L,w:gw,h:gh,cell}=lat,v=(i:number,j:number)=>{const q=L[j*gw+i];return q===q?q:.6/* NaN: no point there */;};
  for(let y=a;y<b;y++)for(let x=0;x<tw;x++){const fx=(2*x+1)/cell,fz=(2*y+1)/cell,ix=Math.min(gw-2,Math.floor(fx)),iz=Math.min(gh-2,Math.floor(fz)),tx=fx-ix,ty=fz-iz;
   put(y*tw+x,Math.fround((v(ix,iz)*(1-tx)+v(ix+1,iz)*tx)*(1-ty)+(v(ix,iz+1)*(1-tx)+v(ix+1,iz+1)*tx)*ty));}}
 
@@ -121,7 +121,7 @@ function decodeSteps(b:Uint8Array,g:ShoreGrid,lv:ShoreLevels,set:(f:ShoreFilePar
  const S=(k:string)=>{const s=head.sec[k];if(!s||base+s[0]+s[1]>b.length)throw new Error('section '+k);return b.subarray(base+s[0],base+s[0]+s[1]);};
  let expo:Uint16Array,coarse:Float32Array,high2:Float32Array;
  type Acc={x0:number;z0:number;look:Int32Array;ks:number[];idx:number[]};let accs:Acc[]=[],tiles:ShoreTileData[]=[];
- const hs=shoreHashInit(),TL=g.TILE,W=TL+2,grid=(k:string,n:number,w:number,to:(a:Float32Array)=>void)=>head.sec[k]?.[2]?gridIntDecSteps(S(k),n,w,head.sec[k],to):gridF32DecSteps(S(k),n,w,to);
+ const hs=shoreHashInit(),TL=g.TILE,W=TL+2,NAMES=['lift','shore','vis','beach'] as const,grid=(k:string,n:number,w:number,to:(a:Float32Array)=>void)=>{const s=S(k),h=head.sec[k];return h[2]?gridIntDecSteps(s,n,w,h,to):gridF32DecSteps(s,n,w,to);};
  const LT=head.lat!;let lat:ShoreLattice;/* none or a wrong one: the size or the sum below refuses the file */
  return [
   ...gridF32DecSteps(S('lat'),LT[0]*LT[1],LT[0],a=>{lat={v:a,w:LT[0],h:LT[1],cell:LT[2]};}),()=>{const E=expo=new Uint16Array(n2);return {n:g.TZ,run:(a:number,c:number)=>exposureRows(lat,g.TX,a,c,(i,v)=>{E[i]=lv.half(v);})};},
@@ -138,13 +138,11 @@ function decodeSteps(b:Uint8Array,g:ShoreGrid,lv:ShoreLevels,set:(f:ShoreFilePar
   ()=>{if(accs.length!==head.tiles.length)throw new Error('tiles '+accs.length+'/'+head.tiles.length);let off=0;
    const offs=accs.map((A,i)=>{if(A.ks.length!==head.tiles[i][0]||A.idx.length!==head.tiles[i][1])throw new Error('tile '+i);const o=off;off+=A.ks.length;return o;});
    if(off!==verts)throw new Error('verts');tiles=new Array(accs.length);
-   const R={lift:S('lift'),shore:S('shore'),vis:S('vis'),beach:S('beach')},ym=S('ymode'),yr=S('yraw'),op=S('open');
-   for(const k in R)if(R[k as keyof typeof R].length!==verts*(head.sec[k][4]??4))throw new Error('stream '+k);if(ym.length!==verts||yr.length%4)throw new Error('ymode');
+   const ym=S('ymode'),yr=S('yraw'),op=S('open');for(const k of NAMES)if(S(k).length!==verts*(head.sec[k][4]||4))throw new Error('stream '+k);if(ym.length!==verts||yr.length%4)throw new Error('ymode');
    const yraw=new Float32Array(yr.slice().buffer);let yi=0;
    return {n:accs.length,run:(a,c)=>{for(let t=a;t<c;t++){const A=accs[t],m=A.ks.length,o=offs[t],pos=new Float32Array(m*3),opens=new Float32Array(m);
     const idxOf=(k:number)=>{const kx=k%g.NX,kz=(k-kx)/g.NX,lx=kx-A.x0,lz=kz-A.z0;return lx<0||lz<0||lx>=W||lz>=W?-1:A.look[lz*W+lx];};
-    const out:Record<'lift'|'shore'|'vis'|'beach',Float32Array>={lift:new Float32Array(m),shore:new Float32Array(m),vis:new Float32Array(m),beach:new Float32Array(m)};
-    for(const name of ['lift','shore','vis','beach'] as const){const arr=out[name],src=R[name],w=head.sec[name];if(w[2]==='i'){const q=new Int32Array(m),k=w[4]!,f=2**-w[3]!;for(let i=0;i<m;i++)arr[i]=(q[i]=vpred(q,0,i,A.ks[i],g.NX,idxOf)+unzz(atN(src,verts,o+i,k)))*f;}else for(let i=0;i<m;i++)arr[i]=fromBits((bitsOf(vpred(arr,0,i,A.ks[i],g.NX,idxOf))+unzz(at4(src,verts,o+i)))|0);}
+    const out={} as Record<typeof NAMES[number],Float32Array>;for(const name of NAMES){const arr=out[name]=new Float32Array(m),src=S(name),w=head.sec[name];if(w[2]==='i'){const q=new Int32Array(m),k=w[4]!,f=2**-w[3]!;for(let i=0;i<m;i++)arr[i]=(q[i]=vpred(q,0,i,A.ks[i],g.NX,idxOf)+unzz(atN(src,verts,o+i,k)))*f;}else for(let i=0;i<m;i++)arr[i]=fromBits((bitsOf(vpred(arr,0,i,A.ks[i],g.NX,idxOf))+unzz(at4(src,verts,o+i)))|0);}
     for(let i=0;i<m;i++){const k=A.ks[i],kx=k%g.NX,kz=(k-kx)/g.NX,j=o+i,md=ym[j];pos[i*3]=g.MIN_X+kx+.5;pos[i*3+1]=md===0?lv.strip:md===1?lv.water+out.lift[i]+.02:yraw[yi++];pos[i*3+2]=g.MIN_Z+kz+.5;opens[i]=op[j>>3]&(1<<(j&7))?1:0;}
     const idx=A.idx;let big=false;for(let i=idx.length-1;i>=0;--i)if(idx[i]>=65535){big=true;break;}
     tiles[t]={positions:pos,lifts:out.lift,shores:out.shore,viss:out.vis,opens,beaches:out.beach,indices:big?Uint32Array.from(idx):Uint16Array.from(idx)};

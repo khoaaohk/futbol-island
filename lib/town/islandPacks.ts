@@ -307,7 +307,7 @@ export function fetchIslandFile(url:string,o:LoadOptions={}):Promise<Uint8Array>
 export const MANIFEST_FILE='manifest5.json',INDEX_FILE='world-index5.json';
 const orOld=(get:(u:string)=>Promise<Uint8Array>,u:string)=>get(u).catch(e=>{if(!is404(e))throw e;return get(u.replace('5.json','.json'));});
 /** The list of the data files of a bake (`base` = its packs folder). */
-export const fetchIslandIndex=(base:string,o:LoadOptions={})=>orOld(u=>fetchIslandFile(u,o),base+INDEX_FILE);
+export const fetchIslandIndex=(base:string,o?:LoadOptions)=>orOld(u=>fetchIslandFile(u,o),base+INDEX_FILE);
 /** SPEED-1 (Dec 29 2026, `lag_packfirst`): files the title asks for ahead of whoever needs them. The next request for the same address takes the answer,
  *  or the download on its way, instead of asking again (the manifest was fetched three times a first visit, one after the other). */
 const ahead=new Map<string,Promise<Uint8Array>>();
@@ -347,7 +347,7 @@ type StartHook={armed:()=>boolean;note:(bake:string)=>void;decide:(bake:string,u
 export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<IslandManifest>{
  let m:IslandManifest;
  const mu=joinUrl(baseUrl,MANIFEST_FILE);
- try{const raw=await(takeAhead(mu)?.catch(()=>null))??await orOld(u=>fetchBytes(u,o),mu);if(o.keep)setAhead(mu,Promise.resolve(raw));m=JSON.parse(new TextDecoder().decode(raw));}
+ try{const raw=await takeAhead(mu)?.catch(()=>null)||await orOld(u=>fetchBytes(u,o),mu);if(o.keep)setAhead(mu,Promise.resolve(raw));m=JSON.parse(new TextDecoder().decode(raw));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest',String((e as Error)?.message??e));}
  if(!m||m.format!==ISLAND_FORMAT||!ISLAND_VERSIONS.includes(m.v)||!Array.isArray(m.packs))throw new PrebuiltUnavailable('version-mismatch',`${m?.format} v${m?.v}`);
  m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';
