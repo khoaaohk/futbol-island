@@ -106,8 +106,8 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
  const rectBox=(r:{x:number;z:number;w:number;d:number},y0:number,y1:number,c:string)=>box(r.w,y1-y0,r.d,c,r.x,(y0+y1)/2,r.z);
  // Comic look (stadiumComic.ts; `&stadium=0` = as shipped): the seats and the bowl's dressing are two painted kits in the stadium's
  // own paint batches (no draw of their own); small dressing, so out of the shadow pass. Nothing a walker or a sitter touches moves.
- const comicBowl=stadiumComicOn()?dressStadiumBowl():null;if(paceDue())yield;
- if(comicBowl)for(const [k,name] of [[comicBowl.seats,'seats'],[comicBowl.dress,'dress']] as const){if(paceDue())yield;const m=skip(put(k.geometry,'#ffffff',S.x,0,S.z));m.userData.vertexTint=k.tint;m.userData.comicDress=true;m.userData.comicBowl=name;m.castShadow=false;m.userData.paintNoShadow=true;}if(paceDue())yield;
+ const kits=stadiumComicOn()?dressStadiumBowl():null,comicBowl=!!kits;/* no function below may name `kits`: the roof's own would keep 4 MB of them for good */if(paceDue())yield;
+ if(kits)for(const [k,name] of [[kits.seats,'seats'],[kits.dress,'dress']] as const){if(paceDue())yield;const m=skip(put(k.geometry,'#ffffff',S.x,0,S.z));m.userData.vertexTint=k.tint;m.userData.comicDress=true;m.userData.comicBowl=name;m.castShadow=false;m.userData.paintNoShadow=true;}if(paceDue())yield;
 
  for(const s of STANDS){if(paceDue())yield;
   const g=standGeometry(s,0);

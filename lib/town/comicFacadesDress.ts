@@ -307,6 +307,9 @@ export function placeComicWalls(t:FacadeTools,dress:WallDress,o:{x:number;z:numb
  if(mid&&dress.front){const a=mid;HI_SHAPES.set(dress.label,()=>facadeParts({x:a.position.x,y:a.position.y,z:a.position.z,w:o.w,d:o.d,h:o.h,radius:0},[]));}
  if(mid)deferred.push({anchor:mid,ox:o.x,oz:o.z,lift:mid.position.y,fine,near:[o.x,mid.position.y+o.h*.5,o.z],signs:[],spots:[],rec:null});
  return B;}
+/** The town stands: houses made after finishComicFacades (or in a build that never comes to it: the finished island) are no longer waited for. Their kits (26 with 5 MB of
+ *  lists on the live island) were kept for the whole session, and the next build would have hung their signs a second time. */
+export function dropWaitingFacades(){deferred.length=0;}
 /** After every house is built: ONE signs mesh for the town (one atlas, one material, 1 draw call). Returns what was placed (stats, tests). */
 export function* finishComicFacades__steps(t:FacadeTools):Generator<unknown,FacadePlaced[],unknown>{
  const pending:FacadeSign[]=[],placed:FacadePlaced[]=[];if(paceDue())yield;
