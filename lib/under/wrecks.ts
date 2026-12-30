@@ -72,12 +72,14 @@ export function goalNet(){const s=new Shape(),w=2.05;s.sheet(8,6,(u,v)=>{const x
 
 /** What nobody can pass, in a wreck's own frame: the hull as it is drawn (rails count as its edge), boxes (middle, half sizes), posts (from, to, how thick: masts, a yard, a pennant). */
 type HullSide={u0:number;u1:number;half(u:number):number;top(u:number):number;/** Rail over the edge: from, to, how high. */rail:readonly [number,number,number]};
-export type Solid={inv:T.Matrix4;mat:T.Matrix4;/** Further than this from its middle (across, along) nothing is asked; 8, 14 when not given. */reach?:readonly [number,number];boxes:readonly (readonly [number,number,number,number,number,number])[];hull?:HullSide;posts?:readonly (readonly [number,number,number,number,number,number,number])[]};
+export type Solid={inv:T.Matrix4;mat:T.Matrix4;/** Further than this from its middle (across, along) nothing is asked; 8, 14 when not given. */reach?:readonly [number,number];/** The same for something that stands upright, in the sea's own directions: further off along x or z than this nobody need be turned into its frame (the railway has 59 of them). */far?:number;boxes:readonly (readonly [number,number,number,number,number,number])[];hull?:HullSide;posts?:readonly (readonly [number,number,number,number,number,number,number])[]};
 /** A whole ship in other paint: 1 the night boat of the trench, 2 the captain's, 3 the trawler of the kelp. */
 export const shipShape=(n=0)=>whole(shipSteps(n));
 export function* shipSteps(n=0):Generator<void,Shape>{const s=yield* sternSteps();yield;const to=[null,['#24476e','#1e3c60','#d8a53c','#3f5f86'],['#8a2f3c','#742733','#2f5f7d','#d8a53c'],['#e0a13a','#cf8f2c','#2f7f6a','#d4543c']][n];if(!to)return s;const from=[TEAL,TEAL2,RED,ORANGE],near=(k:number,c:V3)=>Math.abs(s.col[k]-c[0])+Math.abs(s.col[k+1]-c[1])+Math.abs(s.col[k+2]-c[2])<.004,C=to.map(rgb);for(let i=0;i<s.col.length;i+=3)for(let q=0;q<4;q++)if(near(i,from[q])){s.col[i]=C[q][0];s.col[i+1]=C[q][1];s.col[i+2]=C[q][2];break;}return s;}
 export const frame=(x:number,y:number,z:number,yaw:number,pitch:number,roll:number)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'YXZ')),new T.Vector3(1,1,1));
-const S=(mat:T.Matrix4,boxes:Solid['boxes'],o:Partial<Solid>={}):Solid=>({mat,inv:mat.clone().invert(),boxes,...o});
+const S=(mat:T.Matrix4,boxes:Solid['boxes'],o:Partial<Solid>={}):Solid=>({mat,inv:mat.clone().invert(),boxes,far:o.reach&&Math.abs(mat.elements[5]-1)<1e-9?Math.hypot(...o.reach):undefined,...o});
+/** Is the way from a to b (or a place: b = a) certainly out of its reach? */
+export const beyond=(s:Solid,ax:number,az:number,bx=ax,bz=az)=>{if(!s.far)return false;const e=s.mat.elements,x=e[12],z=e[14],R=s.far;return Math.min(ax,bx)>x+R||Math.max(ax,bx)<x-R||Math.min(az,bz)>z+R||Math.max(az,bz)<z-R;};
 export const boxSolid=S;
 export const shipSolid=(m:T.Matrix4)=>S(m,[[0,4.1,-3.9,1.65,1.4,1.7],[0,5.9,-3.5,1.1,.7,1.05],[0,6.2,-5.4,.62,1.3,.6],[0,1.2,-8.7,.4,1.2,.6]],{hull:{u0:-8.4,u1:8.1,half:HALF,top:TOP,rail:[4.6,8.4,.75]},posts:[[0,2.6,4.1,0,9.1,3.85,.16],[-1.35,7.35,3.92,1.35,7.35,3.92,.08],[.1,8,3.86,1.75,7.75,3.86,.3]]});
 export function wreckFrames(floor:(x:number,z:number)=>number){

@@ -24,7 +24,7 @@ export const TRESTLE={near:19,most:14,pile:.10,out:.14,rake:.26,/** Room between
 const WOOD=rgb('#8a6b4e'),SHADE=rgb('#5f5646'),BARE=rgb('#8a7459'),LOW=rgb('#75634f'),DEEP=rgb('#5f5347'),TIE=rgb('#776550'),BEAM=rgb('#7a5f49'),FOOT_=rgb('#75635a'),CAP=rgb('#a79f92'),
  WEED=rgb('#5f6a42');
 /** So much is grown over at a height: nothing at the water line, most of it by the foot. */
-const grown=(y:number,g:number)=>Math.max(0,Math.min(1,y>-2.8?-y/2.8*.34:.34+.66*(-2.8-y)/Math.max(.6,-2.8-g)));
+const grown=(y:number,g:number)=>{const k=Math.max(0,Math.min(1,-y/Math.max(.6,-g)));return .66*k*k+.34*Math.max(0,Math.min(1,-y/2.8));};
 export type Post={x:number;z:number;/** The floor: metres under the water line, and how it falls along the track and across it. */d:number;du:number;dv:number;/** Metres across from the middle of the track. */v:number};
 export type Standing={k:number;p:TrainPier;/** Underside of the cap, metres over the water line. */top:number;/** Half width of its two posts. */half:number;posts:[Post,Post]};
 /** Every bent of the line, as the sea needs it. */

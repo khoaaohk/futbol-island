@@ -23,7 +23,7 @@ import {offStream} from './currentLine';
 import type {CastKind} from './castList';
 import {SPRINGS} from './habitats';
 import {createHalos,createMotes} from './motes';
-import {bowShape,goalNet,goalShape,sternSteps,wreckFrames,wreckPush,wreckSight,type Solid} from './wrecks';
+import {bowShape,goalNet,goalShape,sternSteps,wreckFrames,wreckPush,wreckSight,beyond,type Solid} from './wrecks';
 import {clamAt,clamLid,findBalls,findsShape,RELIC_AT} from './finds';
 import {createBalls,createLost} from './balls';
 import {drift,LANDMARKS,type Landmark} from './landmarks';
@@ -138,11 +138,11 @@ export async function createUnderWorld(canvas:HTMLCanvasElement,o:UnderOptions={
  /** A steep wall of the reef pushes you out sideways, as a rock does: nobody is lifted up along it. */
  const bank=(p:{x:number;y:number;z:number},r:number)=>{if(!here(p.x,p.z))return;const f=floor(p.x,p.z);if(p.y-f>r*2.4)return;const nx=floor(p.x-.6,p.z)-floor(p.x+.6,p.z),nz=floor(p.x,p.z-.6)-floor(p.x,p.z+.6),g=Math.hypot(nx,nz)/1.2;if(g<.75)return;const l=Math.sqrt(1+g*g),lack=r+.12-(p.y-f)/l;if(lack<=0)return;const k=lack/l;p.x+=nx/1.2*k;p.z+=nz/1.2*k;p.y+=k;};
  const push=(p:{x:number;y:number;z:number},r:number,eye=false,firm=false,loose=false)=>{if(!eye)bank(p,r);for(let i=0,e=nearN*5;i<e;i+=5){const soft=firm?0:near[i+4];if(eye&&soft||loose&&near[i+4])continue;const dx=p.x-near[i],dy=p.y-near[i+1],dz=p.z-near[i+2],R=near[i+3]+(eye?r*1.7+bulge(near[i+3]):r),d2=dx*dx+dy*dy+dz*dz;if(d2<R*R&&d2>1e-6){const d=Math.sqrt(d2),k=1+(R/d-1)*(soft?.30:.65);p.x=near[i]+dx*k;p.y=near[i+1]+dy*k;p.z=near[i+2]+dz*k;}}
-  for(const s of boxes){q.set(p.x,p.y,p.z).applyMatrix4(s.inv);if(Math.abs(q.x)>(s.reach?.[0]??8)||Math.abs(q.z)>(s.reach?.[1]??14))continue;if(wreckPush(s,q,r)){q.applyMatrix4(s.mat);p.x=q.x;p.y=q.y;p.z=q.z;}}};
+  for(const s of boxes){if(beyond(s,p.x,p.z))continue;q.set(p.x,p.y,p.z).applyMatrix4(s.inv);if(Math.abs(q.x)>(s.reach?.[0]??8)||Math.abs(q.z)>(s.reach?.[1]??14))continue;if(wreckPush(s,q,r)){q.applyMatrix4(s.mat);p.x=q.x;p.y=q.y;p.z=q.z;}}};
  /** How far you see from a toward b (0..1) before a rock, a wreck or anything else hard is in the way. */
  /** The floor between two points counts too: a canyon's wall comes before the lens, not into it. */
  const bedAt=(x:number,z:number)=>here(x,z)?floor(x,z):-1e4;
- const sight=(a:T.Vector3,b:T.Vector3,r:number,wide:number)=>{let m=overFloor(a,b,r+.12,bedAt);const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,L=dx*dx+dy*dy+dz*dz;if(L<1e-6)return 1;for(let i=0,e=nearN*5;i<e;i+=5){if(near[i+4])continue;const x=near[i]-a.x,y=near[i+1]-a.y,z=near[i+2]-a.z,t=(x*dx+y*dy+z*dz)/L,R=near[i+3]+r+wide*Math.max(0,1-Math.max(0,t))+bulge(near[i+3])*Math.min(1,Math.max(0,t));if(t<=0)continue;const d2=x*x+y*y+z*z-t*t*L;if(d2>=R*R)continue;const k=grazed(Math.max(0,t-Math.sqrt((R*R-d2)/L)),R-Math.sqrt(d2));if(k<m)m=k;}for(const s of boxes)m=Math.min(m,wreckSight(s,a,b,r,wide));return m;};
+ const sight=(a:T.Vector3,b:T.Vector3,r:number,wide:number)=>{let m=overFloor(a,b,r+.12,bedAt);const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,L=dx*dx+dy*dy+dz*dz;if(L<1e-6)return 1;for(let i=0,e=nearN*5;i<e;i+=5){if(near[i+4])continue;const x=near[i]-a.x,y=near[i+1]-a.y,z=near[i+2]-a.z,t=(x*dx+y*dy+z*dz)/L,R=near[i+3]+r+wide*Math.max(0,1-Math.max(0,t))+bulge(near[i+3])*Math.min(1,Math.max(0,t));if(t<=0)continue;const d2=x*x+y*y+z*z-t*t*L;if(d2>=R*R)continue;const k=grazed(Math.max(0,t-Math.sqrt((R*R-d2)/L)),R-Math.sqrt(d2));if(k<m)m=k;}for(const s of boxes)if(!beyond(s,a.x,a.z,b.x,b.z))m=Math.min(m,wreckSight(s,a,b,r,wide));return m;};
  /** In the caves you stay under the roof (the round stones it is made of let you wedge between them); over the caves nothing holds you. `low`: a hull stays that much lower. */
  let caved=false,ceiling=99;const beneath=(p:{x:number;y:number;z:number},low=0)=>{const X=p.x+ORIGIN.x,Z=p.z+ORIGIN.z,h=headroom(X,Z);const f=floor(p.x,p.z),y=f+Math.min(h+.55,underLips(X,Z,p.y-f))-low;if(y>f+50){caved=false;ceiling=99;return;}if(!caved){if(p.y>y+1.2)return;caved=true;}ceiling=y;if(p.y>y)p.y+=(y-p.y)*.35;};
  /** Joined to the island: vehicles run under the bright ceiling, with their lens in the water; over a shallow floor as high as they must. */
