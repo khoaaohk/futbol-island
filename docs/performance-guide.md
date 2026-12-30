@@ -9157,7 +9157,7 @@ for 5.6 MB when it came back from the arcade in its first minutes (9 s on the re
 | Back button with the page still alive in the browser | nothing is loaded | nothing to choose |
 | The arcade opened first, then the island | the code comes while it chooses | packs wanted, the loader asks before the first pack (limit once) |
 | Back after a release with the packs of an older island | marked "has the packs": the title does not ask | the loader asks about the rest that is missing (limit once) |
-| `/play?panel=about` (3 links), the reload after a save code was typed in: no title, no return page | the code, over the net or stored | **the rule has no say**: Town has no prepared island there and builds it in one go (`buildTown`), which cannot wait for the packs. On live too; see "Not repaired" |
+| `/play?panel=about` (3 links), the reload after a save code was typed in: no title, no return page | the code, over the net or stored | prepared as after Play since release-8 (before: built in one go by `buildTown`); see "Repaired in release-8" |
 | Service worker | only `/scan` and `/coach` have one, each for its own pages | never answers for the island |
 | iPhone, 4 GB or less, a phone that crashed | not asked | packs, up to 45 s of download |
 | Save-Data, "2g" | not asked | own build |
@@ -9165,9 +9165,15 @@ for 5.6 MB when it came back from the arcade in its first minutes (9 s on the re
 Not remembered: a line that was good on the title and collapsed afterwards, and packs given up after a cut line: the next page tries the packs again (what has arrived counts). Another
 Wi-Fi of the same release: the old answer once more, then the packs come. No storage (private mode): each page for itself, unmeasured = packs.
 
-**Not repaired: a save code typed on a new phone, and the About links.** Measured with a code (one visit each): 4.6 s of frozen page on a fast chip, 18.6 s on one slowed four times on the
-release; 4.5 and 17.6 s with this branch. The About link itself is not measured. `RootSwitch` would have to prepare the island as Play does (`warmIsland('play')`, then `waitForGame()`,
-about three lines); `tests/island-preload.cjs` forbids it since Oct 9 ("an in-game tab never warms"), from the time when every build was one go. The owner of that rule decides.
+**Repaired in release-8 (Dec 30 2026, the owner approved replacing the rule "an in-game tab never warms"): a save code typed on a new phone, and the About links.** `RootSwitch` now prepares the island there as Play does (`warmIsland('play')`, then `waitForGame()`), once, and only when no title has done it (`islandCovered()`). Held by `tests/no-title-island.cjs` and `tests/island-preload.cjs`. Measured by turns against release-7, two visits each, simulated phone on the Mac, not a real iPhone:
+
+| After typing the code | release-7 | release-8 |
+|---|---|---|
+| Fast chip, 10 Mbit: ready / longest stop | 7.4 to 7.6 s / 4.6 to 4.7 s | 4.3 s / 0.2 s |
+| Chip slowed four times, 5 Mbit: ready / longest stop | 24.1 to 25 s / 17.2 to 17.8 s | 13.4 to 13.5 s / 0.8 s |
+| Downloaded in that load (fast / slow) | 0.9 to 1.0 / 0.7 to 0.8 MB | 2.4 to 2.5 / 5.5 to 5.8 MB |
+
+On `/play?panel=about` the longest stop falls from 4.6 to 0.3 s (slowed four times: 16.9 to 1.0 s); that page downloads 14.9 instead of 8.8 to 9.2 MB. The runner has no ready time for it, on either build.
 
 ### The first download in the order the island needs it
 - `packFirst` (`lib/town/dlArea.ts`, ON; `&lag_packfirst=0` or `&lag=0` = the order before): the code; the list, the index and the small files beside the first
