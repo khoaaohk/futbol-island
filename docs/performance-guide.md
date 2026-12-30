@@ -9124,6 +9124,12 @@ work). Tests: `tests/pack-first.cjs`, `tests/warm-error.cjs`, `tests/dl-area.cjs
   average colour; signs: the board's colour). The atlas moves into the SAME texture object, so materials and shaders do not change and the snapshot always holds.
 - Only where the unpacker (0.26 MB) works: the build asks when it starts and waits for the answer at the snapshot (`SNAP_TEX_WAIT_MS`, 3 s at most). A blocked file or no
   WebAssembly = no stand-ins, the phone draws as before. A failed start or picture is asked for again for about a minute (`tex:late`, `tex:lost`).
+- **Lateness never throws the snapshot away, a known failure does.** A picture that is not here, or an unpacker without an answer after those 3 s, gets a stand-in (`atlasPicture`, `late`).
+  `snap:fallback materials snap: no texture` is left for: the unpacker said no (blocked or lost file, no WebAssembly), the list of the pictures (6.5 kB) is lost, a picture was already
+  lost or not unpackable when the build chose. Then the phone draws its pictures itself, on purpose: a stand-in would stay flat for the whole visit. The price is the other way round: an
+  unpacker that fails for good only AFTER the choice leaves flat pictures for that visit (`tex:lost`). In 41 browser visits the snapshot held, 20 of them with 102 late pictures.
+- `tests/title-smooth.cjs` forces it (mode `snapshot`): the pictures first, the unpacker's answer in the middle of the snapshot, no answer at all: the same island. A build that fell back
+  fails the test by name; before, it compared fallbacks with each other, because Node cannot unpack the pictures.
 - The pictures' module is never loaded before the game's code: it reads the coast, the rails and the terraces, which take the surf's and the stadium's numbers.
 
 ### No silent end, no long freeze
