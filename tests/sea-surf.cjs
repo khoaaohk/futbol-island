@@ -9,10 +9,10 @@ function programs(on){const had=globalThis.window;globalThis.window={location:{s
  try{const load=createLoader();if(on)load('lib/graphics/seaSurf.ts').SEA_SURF.m=load('lib/graphics/seaSurfText.ts');const W=load('lib/graphics/waterSurface.ts'),S=load('lib/graphics/islandShore.ts');
   const run=(m,lib)=>{const s={uniforms:{},vertexShader:T.ShaderLib[lib].vertexShader,fragmentShader:T.ShaderLib[lib].fragmentShader};m.onBeforeCompile(s);return {v:s.vertexShader,f:s.fragmentShader,key:m.customProgramCacheKey(),u:s.uniforms};};
   const o=new T.MeshStandardMaterial({map:new T.Texture()});W.patchOceanMaterial(o);return {ocean:run(o,'physical'),strip:run(S.shoreWaterMaterial(null),'lambert'),load,W};}finally{globalThis.window=had;}}
-const off=programs(false),on=programs(true),sum=p=>hash(p.v+p.f+p.key);
+const off=programs(false),on=programs(true),/* words only: notes and empty lines left out (Dec 29 2026) */bare=s=>s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/[ \t]*\n\s*/g,'\n'),sum=p=>hash(bare(p.v+p.f)+p.key);
 if(process.argv.includes('--print')){console.log(sum(off.ocean),sum(off.strip));process.exit(0);}
 ok('off: byte for byte the shipped programs; nothing of it in the first download but the hand-over',()=>{
- assert.equal(sum(off.ocean),'da38a2e1e971');assert.equal(sum(off.strip),'d959f706191d');
+ assert.equal(sum(off.ocean),'b386d393a7fd');assert.equal(sum(off.strip),'2eab798b3534');
  const h=src('lib/graphics/seaSurf.ts');assert(h.length<1200&&/import\('\.\/seaSurfText'\)/.test(h));for(const f of ['waterSurface','islandShore','islandSea'])assert(!/seaSurfText/.test(src(`lib/graphics/${f}.ts`)),f);
  const {seaSurfWanted:w}=off.load('lib/graphics/seaSurf.ts');assert(w('')&&w('?surf=1&sea_surf=1')&&!w('?sea_surf=0')&&!w('?lag=0')&&!w('?a=1&lag_islandsea=0'));});
 ok('on: every splice hits; no lamp, no tone mapping, no shadow in the ocean any more',()=>{const {f,v,key,u}=on.ocean;for(const s of [f,v]){let b=0;for(const c of s)b+=c==='{'?1:c==='}'?-1:0;assert.equal(b,0,'braces');}
@@ -92,7 +92,7 @@ ok('the light on the water by the hour: single ripples lead to the sun and the m
  {const m=f.slice(f.indexOf('void main()'));assert.equal(m.split('clearWinD(vWaterXZ').length,2);assert(m.includes('if(wm>0.){cd=clearWinD(vWaterXZ,d);'));assert(!m.includes('seaN=')&&m.split('seaNoise(vWaterXZ)').length===3);const q=s.slice(s.indexOf('void main()'));assert(!/clearWin(Mask|D|W)\(/.test(q)&&q.includes('uClearWin.z*(1.-smoothstep('));}
  // close by no swell leans every ripple into the light (pink marble at sunset)
  assert(f.includes('sfW*=min(1.,(.04+.008*sfL)/max(length(sfW),.001));'));
- for(const x of ['float sh=min(uSf[12].z,1.)*wet*vSw2.x','mix(.45,2.*fo.a,min(uSf[12].z,1.))'])assert.equal(s.split(x).length,2,x);X.setSeaSurf('day');for(let i=0;i<9;i++)X.stepSeaSurf(.5);});
+ for(const x of ['float sh=min(uSf[12].z,1.)*wet*vSw2.x','mix(.45,2.*fo.a*(1.-.5*uSf[25].y),min(uSf[12].z,1.))'])assert.equal(s.split(x).length,2,x);X.setSeaSurf('day');for(let i=0;i<9;i++)X.stepSeaSurf(.5);});
 // Dec 26 2026: from the jetpack by day one looks almost straight into the sun's mirror point (it stands at 46 degrees); smooth waves threw back whole patches there: white smears a metre and more long. The numbers come out of the
 // program's own text: the fine ripple's height, and the width of the slope that still shines. A wave that turns slowly through the needed slope is the worst case.
 ok('the sun seen from above by day is small glints, not smears; from the beach, and at night, the path is as before',()=>{

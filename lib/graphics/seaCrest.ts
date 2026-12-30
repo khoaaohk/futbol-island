@@ -9,6 +9,7 @@
 import * as T from 'three';
 import {ROLL} from './islandSea';
 import {comicKeepTargetAlpha} from './comicLook';
+import {BREAKS,PEAK_GLSL,PEAK_SEED} from './seaPeaks';
 type U=Record<string,{value:unknown}>;
 export type CrestField={distance(x:number,z:number):number;lift(x:number,z:number):number};
 export type CrestSource={/** the island's distance field on the CPU */field:CrestField;/** the shore strip's tiles (its height over the sand and `vis`) */tiles:readonly {positions:ArrayLike<number>}[];water:U;sea:U;surf:U;foam:{value:T.Texture}};
@@ -62,9 +63,10 @@ export function stripHeight(tiles:CrestSource['tiles']):(x:number,z:number)=>num
 export const CREST_LAG='float seaLag(vec2 xz,vec2 gb){return 2.7*gb.x+.35*gb.y+1.4+1.4*sin(xz.x*.031+xz.y*.023);}';
 const VERT=/* glsl */`
 attribute vec3 aRow;attribute vec4 aHill,aLip,aBank,p0,p1,p2,q0,q1,q2;
-uniform vec4 uFront[${FRONTS}],uIsleBox;uniform sampler2D uIsleTex;uniform float uWaterTime,uReach;
+uniform vec3 uSf[26];uniform vec4 uFront[${FRONTS}],uIsleBox;uniform sampler2D uIsleTex;uniform float uWaterTime,uReach;
 varying vec4 vA,vB;varying vec3 vN,vW;varying vec2 vC;
 ${CREST_LAG}
+${PEAK_GLSL}
 vec4 a0,a1,a2;
 vec2 at(float D){return a0.xy*((D-5.)*(D-15.)/75.)-a0.zw*(D*(D-15.)/50.)+a1.xy*(D*(D-5.)/150.);}
 vec4 isle(vec2 xz){return texture2D(uIsleTex,clamp((xz-uIsleBox.xy)/uIsleBox.zw,0.,1.));}
@@ -76,7 +78,9 @@ void main(){a0=mix(p0,q0,aRow.x);a1=mix(p1,q1,aRow.x);a2=mix(p2,q2,aRow.x);vec4 
  // each wave has its own peaks along the coast: there it is higher and breaks further out, between them it stays a low swell and only spills at the beach
  float pk=.5+.5*sin(s*.16+w*4.1+1.9*sin(s*.061+w*2.3)),pf=.5+.5*sin(s*.47+w*7.3+1.5*sin(s*.23-w)),big=(.45+.6*F.y)*(.42+.62*pk+.20*pf)*(.62+.5*n.a),db=1.2+5.6*pk*min(big,1.15)+1.1*pf,
  br=db-D,lip=smoothstep(-2.4,-.1,br),bank=smoothstep(.35,1.7,br),/* pieces along the coast that rise and fade, never a ring round an island (the owner, Dec 24: "too contrasting, they need to look together") */live=smoothstep(12.,5.5,D-3.*pk)*smoothstep(-1.1,-.5,D)*smoothstep(0.,.35,a1.z)*mix(1.,smoothstep(.12,.62,pk*.8+pf*.2),smoothstep(-.4,2.2,D));
- float hgt=.56*big*mix(1.,a1.z,.6)*mix(.16,1.,smoothstep(12.5,0.,D-db))*mix(1.,.72,bank)*mix(1.,.6,smoothstep(2.5,6.,br))*mix(.22,1.,smoothstep(-.7,2.4,D))*live;
+ /* by day (SHORE-1, Dec 29 2026; seaShoreWave.ts): a soft, wide swell from 15 m out that stands up, leans and breaks where wavePeak says, and runs in as a low roller; on the way to the other sea it lies down */
+ bool sd=uSf[25].x>.5;if(sd){pk=wavePeak(at(D),F.y*${PEAK_SEED}.);db=${BREAKS};br=db-D;lip=smoothstep(-3.2,-.2,br);bank=smoothstep(.2,2.2,br);big=(.55+.5*F.y)*(.80+.75*pk)*(.62+.5*n.a);live=smoothstep(15.,9.5,D)*smoothstep(-1.1,-.3,D)*smoothstep(0.,.35,a1.z);}
+ float hgt=abs(2.*uSf[25].x-1.)*.56*big*mix(1.,a1.z,.6)*mix(sd?.34:.16,1.,smoothstep(12.5,0.,D-db))*mix(1.,.72,bank)*mix(1.,.6,smoothstep(2.5,6.,br))*mix(.22,1.,smoothstep(-.7,2.4,D))*live;
  vec4 o=mix(mix(aHill,aLip,lip),aBank,bank);
  float lump=sin(s*1.9+w*3.+uWaterTime*2.1)*.5+sin(s*3.3-uWaterTime*2.9+w)*.5,wide=mix(1.75,1.,smoothstep(-5.,-.5,br))*mix(.75,1.15,min(hgt*2.2,1.));
  vec2 k=vec2(wide*(o.x>0.?mix(.55+hgt,1.,.4):1.),hgt*(1.+.14*bank*lump*o.y));
@@ -85,10 +89,10 @@ void main(){a0=mix(p0,q0,aRow.x);a1=mix(p1,q1,aRow.x);a2=mix(p2,q2,aRow.x);vec4 
  vec3 pos=vec3(xz.x,ground(dv)+.012+o.y*k.y,xz.y);vec4 mv=viewMatrix*vec4(pos,1.);/* in depth only: as far forward as the strip is (waterSurface.ts shorePull) and a little more far away, or the two, 1 cm apart, flicker through each other where a phone's depth is coarse (the owner's iPhone, Dec 24) */float far=length(mv.xyz);gl_Position=projectionMatrix*vec4(mv.xyz*(1.-min((.34+.010*far)/max(far,1.),.3)),1.);
  vW=pos;vN=N;vA=vec4(o.y,x,br,hgt);vB=vec4(lip,bank,live*smoothstep(uReach,uReach*.72,distance(cameraPosition,pos)),smoothstep(-.9,1.2,D));vC=vec2(s,-dv);}`;
 const FRAG=/* glsl */`
-uniform vec3 uSf[23];uniform sampler2D uSeaFoam;uniform float uWaterTime;varying vec4 vA,vB;varying vec3 vN,vW;varying vec2 vC;
+uniform vec3 uSf[26];uniform sampler2D uSeaFoam;uniform float uWaterTime;varying vec4 vA,vB;varying vec3 vN,vW;varying vec2 vC;
 void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004||h<.004)discard;
  vec3 V=normalize(cameraPosition-vW),N=normalize(vN);float front=smoothstep(-.12,.12,x);
- vec4 fo=texture2D(uSeaFoam,vC*${(1/LACE_M).toFixed(5)}),f2=texture2D(uSeaFoam,vec2(vC.y,-vC.x)*.73+.37),st=texture2D(uSeaFoam,vec2(vC.x*.13+vC.y*.06,vC.y*.03+.3));
+ /* by day the froth on it is the sea's own, laid where it is (seaShoreWave.ts WAVE_LAID): what the wave leaves behind goes on without a seam */bool sd=uSf[25].x>.5;vec4 fo=texture2D(uSeaFoam,(sd?vW.xz+vN.xz*(y*h*1.6)/* up the wave as well, or its steep front is a row of threads */:vC)*${(1/LACE_M).toFixed(5)}),f2=texture2D(uSeaFoam,vec2(vC.y,-vC.x)*.73+.37),st=texture2D(uSeaFoam,vec2(vC.x*.13+vC.y*.06,vC.y*.03+.3));
  N=normalize(N+vec3(st.g-.5,0.,fo.g-.5)*.35);if(dot(N,V)<0.)N=normalize(N-V*dot(N,V)*1.02);
  float fl=1.-max(dot(N,V),0.),sun=max(dot(N,uSf[11]),0.),steep=max(lip,.35*smoothstep(-5.,-1.,br)),up=y+.45*(st.r-.5);
  // clear water: the body's colour, deep only in the hollow of a wave that stands, the light through its thin top; long strokes drawn up the face
@@ -99,6 +103,8 @@ void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004|
  // froth: a torn thread on the lip as it goes over, pours down the face in tongues, then the whole bank is closed froth; behind it stays on the water, opens and thins
  float reachd=clamp((br+.55+1.1*(st.g-.5))*.85,0.,1.),pour=smoothstep(1.04-1.3*reachd,1.14-1.3*reachd,y+.30*(fo.g-.5))*lip,old=smoothstep(2.,7.,br),
  back=(1.-front)*bank*exp(min(x,0.)*mix(.45,.8,old)),life=clamp(max(max(front*max(pour,bank*(1.-.30*old)),back*(.98-.25*old))*(.35+.65*vB.w),.86*lip*smoothstep(.84,1.,y)*step(-.7,br)),0.,1.);
+ if(sd){float dv=-vC.y,db=br+x+dv,laid=.92*exp(min(x,0.)*${(.30/ROLL).toFixed(4)})*smoothstep(db+1.2,db-.8,dv+1.6*(fo.g-.5));
+  life=mix(laid,max(smoothstep(-.2,1.6,br+2.4*(st.g-.5))*(.42+.40*smoothstep(.10,.75,y)+.5*(f2.g-.5)),.62*lip*smoothstep(.80,1.,y+.3*(f2.g-.5))*smoothstep(-1.2,.4,br+2.*(st.g-.5))),front)*(.35+.65*vB.w);}else
  /* heaps and gaps along the coast, never closed froth from end to end: from above it was one hard white stripe (owner, Dec 24 2026) */life=min(life*(.42+.72*smoothstep(.30,.68,.65*st.r+.35*f2.g)),.9);
  float foam=smoothstep(1.-life,1.25-life,fo.r*.80+.20*f2.r)*smoothstep(.02,.2,life);
  // light on the froth: heaps on heaps, the sun's side of the bank, the blue shade under its brow and at its foot

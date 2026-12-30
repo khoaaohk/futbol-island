@@ -162,24 +162,24 @@ export function setShore(texture:T.Texture|null,box:T.Vector4|null,strength:numb
 }
 
 /** GLSL shared by the ocean and the shoreline strip. `shoreSample(xz)` returns (signed distance m, noise, noise, beach 1 / hard edge 0). */
+/* In the shader text below (kept out of it: such notes went to every player):
+ * - 0 outside the box, rising to 1 a little inside it (no hard edge where the box ends).
+ * - The whole-island field: (signed distance m, noise, noise, beach). Outside its rect (or before the bake) it reads as open sea.
+ * - The field the ocean uses: the island's, with the sharper fishing field blended in over its box while fishing.
+ * - Swell phase at signed distance d: crests where fract == 0, travelling toward the shore (d decreasing) once per wave (uSwashClock). Nov 11 2026 sea state: plus swellSkew(xz), so each coast's crests arrive at its own angle and peel along the beach.
+ * - Wave ci's size factor: 1, or up to 1+setBoost for the two waves of a set every ~setEvery waves (the set's start drifts). */
 export const SHORE_GLSL=/* glsl */`
 uniform float uWaterTime,uSwashClock,uWaterDetail,uShore,uIsle;uniform vec3 uWaterNight;uniform sampler2D uShoreTex,uIsleTex;uniform vec4 uShoreBox,uIsleBox;uniform vec3 uSunDir;
 const float SWASH_P=${SWASH_PERIOD.toFixed(2)},SWELL_L=${SWELL_LENGTH.toFixed(2)};const vec2 SWELL_SKEW_V=vec2(${SEA_STATE.skewV.map(v=>v.toFixed(5)).join(',')});
 float seaSandW(float d){return exp(d*${(-1/SEA_SHALLOWS.sandFall).toFixed(4)})*${SEA_SHALLOWS.sandMix.toFixed(2)};}// no clamp: d < 0 is land (the plane is hidden there), within a metre of it the weight is under 1.1
 vec4 shoreSample(vec2 xz){return texture2D(uShoreTex,clamp((xz-uShoreBox.xy)/uShoreBox.zw,0.,1.));}
-/** 0 outside the box, rising to 1 a little inside it (no hard edge where the box ends). */
 float shoreEdge(vec2 xz){vec2 uv=(xz-uShoreBox.xy)/uShoreBox.zw;return smoothstep(0.,.14,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));}
 float waterHash(float n){return fract(sin(n*127.1)*43758.5453);}
-/** The whole-island field: (signed distance m, noise, noise, beach). Outside its rect (or before the bake) it reads as open sea. */
 vec4 isleSample(vec2 xz){vec2 uv=(xz-uIsleBox.xy)/uIsleBox.zw;vec4 s=texture2D(uIsleTex,clamp(uv,0.,1.));
  float inside=uIsle*smoothstep(0.,.03,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));return mix(vec4(40.,.5,.5,1.),s,inside);}
-/** The field the ocean uses: the island's, with the sharper fishing field blended in over its box while fishing. */
 vec4 waterField(vec2 xz){vec4 s=isleSample(xz);if(uShore>0.){float k=uShore*shoreEdge(xz);if(k>0.)s=mix(s,shoreSample(xz),k);}return s;}
-/** Swell phase at signed distance d: crests where fract == 0, travelling toward the shore (d decreasing) once per wave (uSwashClock).
- *  Nov 11 2026 sea state: plus swellSkew(xz), so each coast's crests arrive at its own angle and peel along the beach. */
 float swellSkew(vec2 xz){return dot(xz,SWELL_SKEW_V);}
 float swellPhase(float d,float alongNoise,vec2 xz){return fract(d/SWELL_L+uSwashClock+alongNoise*.35+swellSkew(xz));}
-/** Wave ci's size factor: 1, or up to 1+setBoost for the two waves of a set every ~setEvery waves (the set's start drifts). */
 float waveSet(float ci){float s=fract(ci/${SWASH_WARP.setEvery.toFixed(1)}+.31*waterHash(floor(ci/${SWASH_WARP.setEvery.toFixed(1)})));return 1.+${SWASH_WARP.setBoost.toFixed(2)}*smoothstep(.6,.76,s)*(1.-smoothstep(.9,1.,s));}
 `;
 
@@ -285,14 +285,15 @@ export function clearWinNoise(x:number,z:number,s1=.07,s2=.045,o=31){
  const n=w(x*s1,z*s1)*.62+w(x*s2+o,z*s2+o*.55)*.38;return Math.min(1,Math.max(0,(n-.5)*1.9+.5));}
 export const clearWinK=(x:number,z:number)=>.85+.35*clearWinNoise(x,z);
 export const CLEAR_WIN_UNIFORMS={uClearWin:{value:new T.Vector4(0,0,0,0)}};
+/* In the shader text below (kept out of it: such notes went to every player):
+ * - The shore distance as the window sees it: scaled by the low-frequency noise so the band's edge meanders (bays and hugging stretches).
+ * - 1 - how see-through the window is here (d = drawn-waterline distance, + at sea). */
 export const CLEAR_WIN_GLSL=/* glsl */`
 uniform vec4 uClearWin;
 float clearWinW(vec2 p,float s1,float s2,float o){vec2 a=p*s1,b=p*s2+vec2(o,o*.55);
  float n1=.5+.5*sin(a.x+1.7*sin(a.y*.8))*sin(a.y*1.2+1.7*sin(a.x*.7)),n2=.5+.5*sin(b.x+1.7*sin(b.y*.8))*sin(b.y*1.2+1.7*sin(b.x*.7));
  return clamp((n1*.62+n2*.38-.5)*1.9+.5,0.,1.);}
-/** The shore distance as the window sees it: scaled by the low-frequency noise so the band's edge meanders (bays and hugging stretches). */
 float clearWinD(vec2 xz,float d){float n=clearWinW(xz,.07,.045,31.);return d>0.?d*(.85+.35*n):d;}
-/** 1 - how see-through the window is here (d = drawn-waterline distance, + at sea). */
 float clearWinMask(vec2 xz,float d0){if(uClearWin.z<=0.)return 0.;float r=distance(xz,uClearWin.xy),d=clearWinD(xz,d0);
  return uClearWin.z*(1.-smoothstep(uClearWin.w*${(1-CLEAR_WIN.fade).toFixed(2)},uClearWin.w,r))*(1.-smoothstep(${CLEAR_WIN.band[0].toFixed(1)},${CLEAR_WIN.band[1].toFixed(1)},d))*smoothstep(-.6,.4,d0);}
 float clearWinAlpha(float m,float d){return mix(1.,mix(${CLEAR_WIN.alpha[0].toFixed(2)},${CLEAR_WIN.alpha[1].toFixed(2)},smoothstep(1.,${CLEAR_WIN.band[0].toFixed(1)},d)),m);}
@@ -310,18 +311,17 @@ float clearWinAlpha(float m,float d){return mix(1.,mix(${CLEAR_WIN.alpha[0].toFi
  *   before the cells get small, so no aliasing), coloured by the sun light (directionalLights[0] = colour x intensity from
  *   islandLighting's time of day): warm white by day, honey at sunset, moon-pale and ~a quarter as bright at night.
  */
+/* In the shader text below (kept out of it: such notes went to every player):
+ * - Two hashes for the price of ~one (tropical water, Oct 26 2026: the net's cells used two glimHash calls each, 18 per layer).
+ * - Sun-reflection weight, a wide lobe for a steep (jetpack) camera so it never vanishes.
+ * - One layer of the caustic net (q: world, turned; sc: size): a sparse web of thin pale lines round ~6 m cells (x sc), like sunlight on a pool floor: the edges of a drifting Voronoi net (9 hashes, ALU only), bent by a slow warp and the field / sea noise n. Lines ~0.27 m wide (never under ~1.5 px: they widen and fade with the pixel footprint), each stretch breathing in and out on its own, so most of the water stays clear and the coral / sand read through.
+ * - Sun glitter (tropical water, Oct 26 2026, owner: "more light on the water showing sparkles", docs/TROPICAL_WATER_OCT26.md). Replaces the blinking specks removed on Oct 20 ("remove those blinking glimmer"): each speck now swells in and out on a smooth cosine (0.3-0.65 Hz, far under the 3 Hz flash limit; nothing pops); none on the still path (reduced motion, heat tiers 3-4). One cell layer (~0.55 m cells, ONE hash, ALU only), denser and brighter toward the sun's reflection (lobe), in drifting clumps, coloured by the sun light. Only called inside the light net's near-camera branch, on a uniform gate (uSunGlitter: off at heat tier >= 2 / Battery saver), and it fades out before a speck's core gets under ~1.5 px (pxm: pixel footprint, m), so far away it costs nothing and on a low-res screen one compare. */
 export const WATER_GLIMMER_GLSL=/* glsl */`
 uniform float uSunGlitter;
 float glimHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-/** Two hashes for the price of ~one (tropical water, Oct 26 2026: the net's cells used two glimHash calls each, 18 per layer). */
 vec2 glimHash2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
-/** Sun-reflection weight, a wide lobe for a steep (jetpack) camera so it never vanishes. */
 float waterSunLobe(vec2 xz){vec3 v=normalize(vec3(xz.x,-.43,xz.y)-cameraPosition);float r=max(dot(vec3(v.x,-v.y,v.z),uSunDir),0.);
  return mix(.35+.65*r*r*r,.7+.3*r,smoothstep(.7,.95,-v.y));}
-/** One layer of the caustic net (q: world, turned; sc: size): a sparse web of thin pale lines round ~6 m cells (x sc), like
- *  sunlight on a pool floor: the edges of a drifting Voronoi net (9 hashes, ALU only), bent by a slow warp and the field / sea
- *  noise n. Lines ~0.27 m wide (never under ~1.5 px: they widen and fade with the pixel footprint), each stretch breathing in
- *  and out on its own, so most of the water stays clear and the coral / sand read through. */
 float waterRibbon(vec2 q,float n,float t,float sc,float pxm){
  // Oct 19 2026 (user, "Tide Bound" caustic reference; the warped-sine net read as thick parallel stripes from the jetpack).
  float cs=sc*2.1;vec2 p=q/cs;p+=.18*vec2(sin(p.y*2.1+t*.6+n*3.),sin(p.x*1.9-t*.5-n*3.));
@@ -332,13 +332,6 @@ float waterRibbon(vec2 q,float n,float t,float sc,float pxm){
   vec2 r=o+f+.38*sin(ta+h*tb);float e=dot(r,r);if(e<d1){d2=d1;d1=e;}else d2=min(d2,e);}
  float w=.034+1.5*pxm/cs;// pxm: the pixel footprint (m), taken outside any branch
  return (1.-smoothstep(0.,w,sqrt(d2)-sqrt(d1)))*min(1.,.045/w*1.6)*(.3+.7*smoothstep(-.4,.9,sin(t*.7+p.x*2.3-p.y*1.7+n*4.)));}
-/** Sun glitter (tropical water, Oct 26 2026, owner: "more light on the water showing sparkles", docs/TROPICAL_WATER_OCT26.md).
- *  Replaces the blinking specks removed on Oct 20 ("remove those blinking glimmer"): each speck now swells in and out on a smooth
- *  cosine (0.3-0.65 Hz, far under the 3 Hz flash limit; nothing pops); none on the still path (reduced motion, heat tiers
- *  3-4). One cell layer (~0.55 m cells, ONE hash, ALU only), denser and brighter toward the sun's reflection (lobe), in drifting
- *  clumps, coloured by the sun light. Only called inside the light net's near-camera branch, on a uniform gate (uSunGlitter: off
- *  at heat tier >= 2 / Battery saver), and it fades out before a speck's core gets under ~1.5 px (pxm: pixel footprint, m), so
- *  far away it costs nothing and on a low-res screen one compare. */
 vec3 waterGlitter(vec2 xz,float pxm,float lobe,float clump){
  #if NUM_DIR_LIGHTS>0
  if(uWaterDetail<.5)return vec3(0.);// the still path (reduced motion, heat tiers 3-4, governor slow): no glitter

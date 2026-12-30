@@ -13,8 +13,9 @@ function programs(search){const had=globalThis.window;globalThis.window={locatio
   return {ground,ocean:run(ocean,'physical'),strip:run(S.shoreWaterMaterial(null),'lambert'),W,load};}finally{globalThis.window=had;}}
 const Q={comic:'?look=comic',classic:'?look=classic'};
 // recorded with this script's own `programs` on commit aeba97fb1 (before the switch): vertex + fragment + cache key
-const WAS=JSON.parse('{"comic":{"ocean":"ac7154bb96ce","strip":"38fe68624c79","ground":"b1a8c5bb3fb0"},"classic":{"ocean":"236ae76c0ef7","strip":"38fe68624c79","ground":"a0583524407b"}}');
-const sums=q=>{const p=programs(q);return {ocean:hash(p.ocean.v+p.ocean.f+p.ocean.key),strip:hash(p.strip.v+p.strip.f+p.strip.key),ground:hash(p.ground)};};
+/* ground: again on Dec 29 2026 (SHORE-1: the beaches' own picture and tide line; they do not hang on this switch) */const WAS=JSON.parse('{"comic":{"ocean":"fe607cab92b8","strip":"4afc75e056aa","ground":"e78738b9348c"},"classic":{"ocean":"83fcd8725fe5","strip":"4afc75e056aa","ground":"10adfd020465"}}');
+/* a program's words, its notes and empty lines left out (Dec 29 2026: the notes moved out of the shader text, they went to every player) */const bare=s=>s.replace(/\/\*[\s\S]*?\*\//g,'').replace(/[ \t]*\n\s*/g,'\n');
+const sums=q=>{const p=programs(q);return {ocean:hash(bare(p.ocean.v+p.ocean.f)+p.ocean.key),strip:hash(bare(p.strip.v+p.strip.f)+p.strip.key),ground:hash(bare(p.ground))};};
 if(process.argv.includes('--print')){console.log(JSON.stringify(Object.fromEntries(Object.entries(Q).map(([k,q])=>[k,sums(q+'&lag_islandsea=0')]))));process.exit(0);}
 
 ok('off: the programs are byte for byte the ones before the switch; the switch is on by default',()=>{

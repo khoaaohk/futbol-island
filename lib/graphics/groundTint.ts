@@ -210,11 +210,15 @@ export const COMIC_GROUND:Partial<Record<GroundKind,readonly [number,number,numb
  *  shipped one (tests/comic-look.cjs prints both). Numbers are multipliers on the surface colour: no palette change. */
 export const COMIC_SAND={dry:[.05,.045,.02],damp:[.07,.075,.06],lee:[.9,.87,.93],leeMix:.8,ripple:.085,rippleLight:.045,wet:[.24,.2,.13],wetFrom:-.03,wetTo:-.16,dampBand:2.6} as const;
 const SAND_KINDS:Partial<Record<GroundKind,boolean>>={sand:true,beach:true,land:true};
+/** the sand kinds' picture: the shared tile until sandPicture.ts (lazy) puts the beaches' own in its place */
+export const SAND_TILE:{value:T.Texture|null}={value:null};
+const sandTile=()=>(SAND_TILE.value??=groundTile().value,SAND_TILE);
 /** lag_islandsea: the wind lines as strong as the castle view shows them on the same sand (numbers only: the same program cost). */
 export const ISLAND_SEA_RIPPLE=1.6;
+/** By day (uSandTone.z tells) a fine grain, and calmer wind lines: they lay there as one sheet of big stripes (Dec 25 2026). */
 export function comicSandGlsl(){const S=COMIC_SAND,K=lagOn('islandsea')?ISLAND_SEA_RIPPLE:1;return `${toned()?'diffuseColor.rgb*=uSandTone;':''}{float dry=clamp(n*5.-.5,0.,1.),damp=clamp(-n*4.5-.36,0.,1.);
  diffuseColor.rgb*=1.+vec3(${S.dry.map(f).join(',')})*dry-vec3(${S.damp.map(f).join(',')})*damp-vec3(${S.lee.map(v=>f((1-v)*S.leeMix*4)).join(',')})*(dry*(1.-dry));
- ${toned()?'/* by day a fine grain, and calmer wind lines: they lay there as one sheet of big stripes (Dec 25 2026) */float sg=clamp(uSandTone.z*3.-6.,0.,1.);diffuseColor.rgb*=1.+.20*sg*(gt.r+gt.b-1.);float rr=(gt.g*2.-1.)*(1.-.18*sg);':'float rr=gt.g*2.-1.;'}diffuseColor.rgb*=1.-clamp(abs(rr)*4.-2.,0.,1.)*clamp(n*2.+.6,0.,1.)*(rr>0.?${f(S.ripple*K)}:${f(-S.rippleLight*K)});}`;}
+ ${toned()?'float sg=clamp(uSandTone.z*3.-6.,0.,1.);diffuseColor.rgb*=1.+.20*sg*(gt.r+gt.b-1.);float rr=(gt.g*2.-1.)*(1.-.18*sg);':'float rr=gt.g*2.-1.;'}diffuseColor.rgb*=1.-clamp(abs(rr)*4.-2.,0.,1.)*clamp(n*2.+.6,0.,1.)*(rr>0.?${f(S.ripple*K)}:${f(-S.rippleLight*K)});}`;}
 export function applyGroundTint<M extends T.MeshStandardMaterial>(material:M,kind:GroundKind):M{
  ensureSubscribed();
  const {amp,grain,wet}=GROUND_TINT[kind],[mr,mg,mb]=GROUND_DETAIL_MIX[kind];
@@ -227,7 +231,7 @@ export function applyGroundTint<M extends T.MeshStandardMaterial>(material:M,kin
  // Surface craft (?surf=1): the trail's verge breaks into the lawn over twice the width, more unevenly (numbers only: same program cost).
  const B=BEACH_WET,E=surfOn()?TRAIL_EDGE_SOFT:TRAIL_EDGE,S=GROUND_SLAB,cuv=comicTileUv(kind),painted=SAND_KINDS[kind]||!!cuv,CT=COMIC_TRAIL;
  material.onBeforeCompile=sh=>{
-  sh.uniforms.uGroundGrain=GROUND_GRAIN;sh.uniforms.uGroundTime=GROUND_TIME;if(toned()){sh.uniforms.uSandTone=SAND_TONE;sh.uniforms.uSandRim=SAND_RIM;sh.uniforms.uGrassTone=GRASS_TONE;}sh.uniforms.uGroundDetail=GROUND_DETAIL;sh.uniforms.uGroundTile=comicGroundTile(kind)??groundTile();sh.uniforms.uComicMark=COMIC_GROUND_MARK;
+  sh.uniforms.uGroundGrain=GROUND_GRAIN;sh.uniforms.uGroundTime=GROUND_TIME;if(toned()){sh.uniforms.uSandTone=SAND_TONE;sh.uniforms.uSandRim=SAND_RIM;sh.uniforms.uGrassTone=GRASS_TONE;}sh.uniforms.uGroundDetail=GROUND_DETAIL;sh.uniforms.uGroundTile=comicGroundTile(kind)??(SAND_KINDS[kind]?sandTile():groundTile());sh.uniforms.uComicMark=COMIC_GROUND_MARK;
   if(!pbr){sh.uniforms.uGroundA2={value:ggxA2(material.roughness)};sh.vertexShader=T.ShaderLib.lambert.vertexShader;
    sh.fragmentShader=T.ShaderLib.lambert.fragmentShader.replace('#include <common>','#include <common>\nuniform float uGroundA2;')
     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>'+(beach?'\n#ifndef COMIC_LIT\n'+sunHighlightGlsl(`mix(uGroundA2,${f(B.a2)},gWet)`,`mix(.04,${f(B.f0)},gWet)`)+'#endif\n':GROUND_SUN_GLSL));}
@@ -241,14 +245,15 @@ float gWet=0.;
 {${kind==='asphalt'?'\n#ifdef COMIC_LOOK\nfloat n=0.,w=0.;\n#else\n':''}float n=groundMottle(vGT.xz),w=max(n,0.);${kind==='asphalt'?'\n#endif\n':''}${painted?'\n#ifndef COMIC_LOOK\n':''}diffuseColor.rgb*=(1.+${f(amp)}*n)*vec3(1.+${f(amp*.5)}*w,1.,1.-${f(amp*.8)}*w);
 ${kind==='grass'?'diffuseColor.rgb*=mix(vec3(.94,.99,1.03),vec3(1.07,1.05,.9),.5+.5*n);':''}${painted?'\n#endif\n':''}
 vec4 gt=vec4(.5);
-if(uGroundDetail>0.){gt=texture2D(uGroundTile,${cuv?`\n#ifdef COMIC_LOOK\n${cuv}\n#else\n`:''}mat2(.83,.56,-.56,.83)*vGT.xz*${(1/GROUND_TILE.metres).toFixed(5)}+n*.11${cuv?`\n#endif\n#ifdef COMIC_LOOK\n,${f(comicTileBias())}\n#endif\n`:''});
+if(uGroundDetail>0.){gt=texture2D(uGroundTile,${cuv?`\n#ifdef COMIC_LOOK\n${cuv}\n#else\n`:''}mat2(.83,.56,-.56,.83)*vGT.xz*${painted&&!cuv?.1:(1/GROUND_TILE.metres).toFixed(5)}+n*.11${cuv?`\n#endif\n#ifdef COMIC_LOOK\n,${f(comicTileBias())}\n#endif\n`:''});
  ${kind==='grass'?`\n#ifndef COMIC_LOOK\nfloat gd=${detail};diffuseColor.rgb*=vec3(1.+gd*.8,1.+gd,1.+gd*.45);\n#endif\n`:SAND_KINDS[kind]||cuv?`\n#ifndef COMIC_LOOK\ndiffuseColor.rgb*=1.+${detail};\n#endif\n`:`\n#ifdef COMIC_LOOK\ndiffuseColor.rgb*=1.+${f(grain*mr*.45)}*(gt.r-.5);\n#else\ndiffuseColor.rgb*=1.+${detail};\n#endif\n`}}
 ${cuv?`\n#ifdef COMIC_LOOK\n${kind==='grass'?comicGrassToneGlsl()+(toned()?'diffuseColor.rgb*=cg*uGrassTone;':'diffuseColor.rgb*=cg;'):trail?comicGrassToneGlsl()+`diffuseColor.rgb*=(1.+${f(amp)}*n)*(1.+${f(COMIC_TRAIL.stroke)}*gs);`:comicFlatGlsl(kind==='asphalt'?'road':'paving',amp)}\n#endif\n`:''}
 ${SAND_KINDS[kind]?`\n#ifdef COMIC_LOOK\n${comicSandGlsl()}\n#endif\n`:''}
 ${COMIC_GROUND[kind]?`\n#ifdef COMIC_GRADE2\ndiffuseColor.rgb*=vec3(${COMIC_GROUND[kind]!.join(',')});\n#endif\n`:''}${wet?`\n#ifdef COMIC_LOOK\n{float wt=clamp((${f(COMIC_SAND.wetFrom)}-vGT.y-(gt.a-.5)*.05)*${f(1/(COMIC_SAND.wetFrom-COMIC_SAND.wetTo))},0.,1.);diffuseColor.rgb*=1.-vec3(${COMIC_SAND.wet.map(f).join(',')})*wt;}\n#else\nfloat wt=smoothstep(-.11,-.30,vGT.y);diffuseColor.rgb*=vec3(1.-.14*wt,1.-.12*wt,1.-.08*wt);\n#endif\n`:''}
-${beach?`gWet=1.-smoothstep(${f(B.from)},${f(B.to)},vShore+(gt.a-.5)*${f(B.noise)}+(gt.r-.5)*.3);diffuseColor.rgb*=vec3(1.-${f(B.dark[0])}*gWet,1.-${f(B.dark[1])}*gWet,1.-${f(B.dark[2])}*gWet);
+${beach?`float sh=vShore+(gt.a-.5)*${f(B.noise)};gWet=1.-smoothstep(${f(B.from)},${f(B.to)},sh);diffuseColor.rgb*=1.-vec3(${B.dark.map(f).join(',')})*gWet;
 #ifdef COMIC_LOOK
-{float gD=clamp((${f(B.to+COMIC_SAND.dampBand)}-vShore-(gt.a-.5)*${f(B.noise*1.6)})*${f(1/COMIC_SAND.dampBand)},0.,1.);diffuseColor.rgb*=1.-vec3(.085,.08,.05)*gD;}
+diffuseColor.rgb*=1.-vec3(.085,.08,.05)*clamp((${f(B.to+COMIC_SAND.dampBand)}-sh)*${f(1/COMIC_SAND.dampBand)},0.,1.);
+diffuseColor.rgb*=1.+clamp((gt.b-.5)*clamp(5.-abs(sh-3.9)*7.,0.,4.),-.4,.16);
 #endif
 `:''}
 ${trail?`
