@@ -9170,7 +9170,7 @@ The owner asked for the water, the foam and the way the waves move as he saw the
 - **Froth is laid, it does not ride**: every wave has its own piece of the froth picture and it stays where the front left it. Then only the backwash moves it: it is dragged down, stretches, opens and thins. Two waves are known at each
   corner of the strip, the newest even and the newest odd one (a wave gets its slot at birth, `islandSea.ts`), and a place changes its wave only under the next front, so nothing jumps when the wave repeats. Trap: choose one
   wave or the other for a pixel, never a mix; half of two fronts is a front that is nowhere (a dotted line ran along the sand).
-- **The froth picture** (`seaSurfPaint.ts`, same size, same reads) is an open net now, thick at its knots, with as much white as before in every step of a froth's life, so sunset has the same amount of foam in a finer shape.
+- **The froth picture** (`seaSurfPaint.ts`, same size, same reads) is an open net now, thick at its knots, its lines made of small bubbles (smooth lines were white veins to a camera low over the water), with as much white as before in every step of a froth's life, so sunset has the same amount of foam in a finer shape.
 - **Clearer shallows by day**: rows 24 to 27 of `uSf` say how fast the sand leaves the water's colour, how much depth the water shows, and how fine and sharp the light net on the floor is (`reefTropical.ts`; the shelf of a dive spot
   reads the same rows: where the two meet it must be the bed itself).
 - **The sand** (`sandPicture.ts`, lazy): the beaches' own ground picture in place of the 64 x 64 tile all grounds share: 256 x 256, 10 m, the same single read, painted in 16 slices (longest about 10 ms on this Mac) behind the title; short wind strokes, small
@@ -9180,3 +9180,8 @@ The owner asked for the water, the foam and the way the waves move as he saw the
   wave's sheet 394/3 -> 465/3 with both ways counted; sea bed 313/4 -> 311/4, over the reef 362/6 -> 360/6; beach sand 435/17 -> 437/17. No pass, no target, no draw call, nothing on the processor a frame.
 - **First download**: 2,496 characters of notes inside `waterSurface.ts`'s shader text went to every player; they stand above the text now (the programs are the same word for word, `tests/sea-surf.cjs` and `tests/island-sea.cjs` compare without notes). Rule: no notes inside
   a shader string in a file of the first download.
+- **First download, measured** (production build of commit b1c9afbf7): 2,698,808 bytes gzip and 7,748,748 raw, before 2,700,088 and 7,751,294 (limit 7,751,680 raw). What came after it changes only a lazy file.
+- **Validation**: type check clean; 111 tests that name the sea, the shore, foam, surf, sand, ground, dive and swimming. New: `tests/shore-wave.cjs` (the beat, the approved words behind the number, the trial off by itself, one wave for sheet, froth and strip, slots
+  that never change, sand picture with a mean of one half). `tests/ground-audit.cjs` is red over one zipline prop at 564,-118, which this work does not touch. Looked at in the real build at five places by day, at sunset and at night, phone and desktop, and as rows of nine
+  pictures over a wave: `_recovery-nov20/dec29/shore1/`.
+- **Trade-offs**: by day the sea by the shore costs 38 instructions a pixel more, the strip about 45, the wave's sheet about 70, for no more picture reads; the beaches' ground picture takes 340 KB on the graphics chip. Desktop counts, not heat: no real phone was measured. Not deployed.
