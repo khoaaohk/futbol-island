@@ -1,6 +1,6 @@
 /**
  * Island pack v4 (Dec 29 2026, lane SLIM): decoder of what scripts/island-pack-v4.cjs writes (the format is described there): the same lists as v3,
- * bit for bit, three tenths less to download and a third less to unpack. No three import: the pack worker uses it. Loaded with the worker module (islandPackDecode.ts) or on the first v4 pack (islandPacks.ts decodePackSliced): not first-load code.
+ * bit for bit (places in a picture within 2^-15 of it), three tenths less to download and a third less to unpack. No three import: the pack worker uses it. Loaded with the worker module (islandPackDecode.ts) or on the first v4 pack (islandPacks.ts decodePackSliced): not first-load code.
  * Nothing it returns looks into the pack's buffer: that goes (back to the pool) as soon as the pack is decoded. Tests: tests/pack-v4.cjs.
  * The loops are small functions of their own, not closures of the generator: a phone's engine makes those fast within the first pack.
  */

@@ -28,7 +28,7 @@ const root = path.join(__dirname, '..'), { pathToRegexp } = require('next/dist/c
   // made by the bake, so not in a fresh checkout
   for (const u of ['/island/p/shore-field-7ab108abda27.bin.gz', '/island/p/town-shore-9171f76abe4d.bin.gz', '/island/p/leftovers-364026929d34.bin', '/island/far/aaf8490a072638d0.bin', '/island/p/fbcee43928e5fe18.ktx2'])
     assert.match(cache(u), /immutable/, u);
-  for (const u of ['/island/current.json', '/island/current-s2.json', '/island/far/current.json', '/island/comics2-f163d1e528/packs/manifest.json']) assert.equal(cache(u), 'no-cache', u);
+  for (const u of ['/island/current.json', '/island/current-s2.json', '/island/far/current.json', '/island/far/current2.json', '/island/comics2-f163d1e528/packs/manifest.json', '/island/comics2-f163d1e528/packs/manifest5.json', '/island/comics2-f163d1e528/packs/world-index5.json']) assert.equal(cache(u), 'no-cache', u);
 
   // plain names: a day, so that a changed picture still gets through; pages keep their own header
   for (const u of ['/books/spreads/baggio/best.webp', '/games/clips/airhockey.mp4', '/games/shots/airhockey-1.webp', '/games/airhockey-og.jpg', '/moves/step-over/card.webp', '/audio/stadium/applause.m4a', '/tools/soccer-beep-test.png', '/stadium/mlsgo/band.webp', '/learn/home/fuel_konbini.webp'])
