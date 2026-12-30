@@ -29,13 +29,11 @@ if(arg('check')){
   assert.ok(rec['current.json'],'record has current.json');});
  await ok('the default bake folder named by current.json exists with its manifest and every pack it names',()=>{
   const id=JSON.parse(fs.readFileSync(path.join(ISL,'current.json'),'utf8')).comic;assert.match(id,/^comic-/);
-  const m=JSON.parse(fs.readFileSync(path.join(ISL,id,'packs/manifest.json'),'utf8'));
-  for(const p of m.packs)assert.ok(fs.existsSync(path.join(ISL,p.file.startsWith('/island/')?p.file.slice(8):path.join(id,'packs',p.file))),'pack '+p.file);});
+  for(const list of ['manifest5.json','manifest.json'/* pages from before Dec 30 2026 */])for(const p of JSON.parse(fs.readFileSync(path.join(ISL,id,'packs',list),'utf8')).packs)assert.ok(fs.existsSync(path.join(ISL,p.file.startsWith('/island/')?p.file.slice(8):path.join(id,'packs',p.file))),'pack '+p.file);});
  if(!args.includes('--no-s2'))await ok('current-s2.json present; its bake folder + every pack exist; it is NOT the default id',()=>{
   const s2=JSON.parse(fs.readFileSync(path.join(ISL,'current-s2.json'),'utf8')).comic,d=JSON.parse(fs.readFileSync(path.join(ISL,'current.json'),'utf8')).comic;
   assert.match(s2,/^comics2-/);assert.notEqual(s2,d);
-  const m=JSON.parse(fs.readFileSync(path.join(ISL,s2,'packs/manifest.json'),'utf8'));
-  for(const p of m.packs)assert.ok(fs.existsSync(path.join(ISL,p.file.startsWith('/island/')?p.file.slice(8):path.join(s2,'packs',p.file))),'pack '+p.file);});
+  for(const list of ['manifest5.json','manifest.json'/* pages from before Dec 30 2026 */])for(const p of JSON.parse(fs.readFileSync(path.join(ISL,s2,'packs',list),'utf8')).packs)assert.ok(fs.existsSync(path.join(ISL,p.file.startsWith('/island/')?p.file.slice(8):path.join(s2,'packs',p.file))),'pack '+p.file);});
  console.log(failed?`\n${failed} FAILED`:'\nbake safety (live): all ok');process.exit(failed?1:0);})();
 }else(async()=>{
  await ok('jail: the switch-on bake cannot delete / rename / overwrite the default bake, current.json or an existing shared pack',()=>{

@@ -301,6 +301,13 @@ async function fetchBytes(url:string,o:LoadOptions,init:RequestInit={}):Promise<
 /** flipfix (Dec 1, verify B2): one small bake file (world-index / chunks-meta / gameplay) with the same bounded tries as the manifest:
  *  every try has a timeout that covers the body and a stall guard. Throws PrebuiltUnavailable('fetch-failed' | 'aborted'). */
 export function fetchIslandFile(url:string,o:LoadOptions={}):Promise<Uint8Array>{const own=()=>fetchBytes(url,{retries:1,timeoutMs:8000,stallMs:5000,backoffMs:300,...o}),a=takeAhead(url);return a?a.catch(own):own();}
+/** Dec 30 2026: the two lists of a baked island are named by the form they list. A page that was open when the lanes came out (manifest v5) still asks for
+ *  `manifest.json` and `world-index.json` and finds the form it can read there (scripts/island-lists.cjs); this one has names of its own, and takes the old
+ *  ones where it finds no others (the site went back to the release before). */
+export const MANIFEST_FILE='manifest5.json',INDEX_FILE='world-index5.json';
+const orOld=(get:(u:string)=>Promise<Uint8Array>,u:string)=>get(u).catch(e=>{if(!is404(e))throw e;return get(u.replace('5.json','.json'));});
+/** The list of the data files of a bake (`base` = its packs folder). */
+export const fetchIslandIndex=(base:string,o:LoadOptions={})=>orOld(u=>fetchIslandFile(u,o),base+INDEX_FILE);
 /** SPEED-1 (Dec 29 2026, `lag_packfirst`): files the title asks for ahead of whoever needs them. The next request for the same address takes the answer,
  *  or the download on its way, instead of asking again (the manifest was fetched three times a first visit, one after the other). */
 const ahead=new Map<string,Promise<Uint8Array>>();
@@ -310,7 +317,7 @@ function takeAhead(url:string){const p=ahead.get(url);if(p)ahead.delete(url);ret
  *  evaluates the code. Never rejects: whoever needs a file that failed asks for it himself. */
 async function smallFilesAhead(m:IslandManifest,o:LoadOptions):Promise<void>{
  const x=m.textures;if(x&&typeof x.file==='string')void islandSideFile(x.file,x.bytes,x.fnv??'',o).catch(()=>{});/* the list of the pictures */
- try{const u=joinUrl(m.base,'world-index.json'),io:LoadOptions={...o,retries:2,timeoutMs:30000,stallMs:8000,backoffMs:400},b=await fetchBytes(u,io);setAhead(u,Promise.resolve(b));
+ try{const u=joinUrl(m.base,INDEX_FILE),io:LoadOptions={...o,retries:2,timeoutMs:30000,stallMs:8000,backoffMs:400},b=await fetchBytes(u,io);setAhead(u,Promise.resolve(b));
   const f=(JSON.parse(new TextDecoder().decode(b)) as {files?:Record<string,{file?:string;gzip?:number}>}).files??{};
   await Promise.all(['gameplay','chunks-meta','town',...(areaQ('pb_snap')==='0'?[]:['materials','handles','leftovers'])].map(k=>{const e=f[k];if(!e||typeof e.file!=='string')return null;
    const url=joinUrl(m.base,e.file),p=k==='gameplay'||k==='chunks-meta'||k==='town'||e.gzip===undefined?fetchBytes(url,io):throughCache(url,e.gzip,io);setAhead(url,p);return p.catch(()=>null);}));
@@ -339,8 +346,8 @@ type StartHook={armed:()=>boolean;note:(bake:string)=>void;decide:(bake:string,u
 /** Fetches and checks the manifest. Throws PrebuiltUnavailable no-manifest / version-mismatch / aborted. */
 export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<IslandManifest>{
  let m:IslandManifest;
- const mu=joinUrl(baseUrl,'manifest.json');
- try{const raw=await(takeAhead(mu)?.catch(()=>null))??await fetchBytes(mu,o);if(o.keep)setAhead(mu,Promise.resolve(raw));m=JSON.parse(new TextDecoder().decode(raw));}
+ const mu=joinUrl(baseUrl,MANIFEST_FILE);
+ try{const raw=await(takeAhead(mu)?.catch(()=>null))??await orOld(u=>fetchBytes(u,o),mu);if(o.keep)setAhead(mu,Promise.resolve(raw));m=JSON.parse(new TextDecoder().decode(raw));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest',String((e as Error)?.message??e));}
  if(!m||m.format!==ISLAND_FORMAT||!ISLAND_VERSIONS.includes(m.v)||!Array.isArray(m.packs))throw new PrebuiltUnavailable('version-mismatch',`${m?.format} v${m?.v}`);
  m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';

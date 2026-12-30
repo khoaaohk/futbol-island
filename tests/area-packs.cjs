@@ -25,7 +25,7 @@ const dir=path.resolve(arg('dir',path.join(root,JSON.parse(fs.readFileSync(path.
 const MB=b=>(b/1048576).toFixed(2);
 /** Decode packs of a bake folder with the device decoder: Map stable key -> PackChunk. `only` = pack ids. */
 function decodeAll(d,only=null){
- const m=JSON.parse(fs.readFileSync(path.join(d,'manifest.json'),'utf8')),meta=JSON.parse(fs.readFileSync(path.join(d,'chunks-meta.json'),'utf8')).chunks;
+ const m=JSON.parse(fs.readFileSync(fs.existsSync(path.join(d,'manifest5.json'))?path.join(d,'manifest5.json'):path.join(d,'manifest.json')/* the ring reference */,'utf8')),meta=JSON.parse(fs.readFileSync(path.join(d,'chunks-meta.json'),'utf8')).chunks;
  const keyOf=new Map(meta.map(c=>[String(c.i),c.key])),stable=new Set(meta.map(c=>c.key)),out=new Map(),rootD=path.resolve(d,'../..');
  for(const p of m.packs){if(only&&!only.has(p.id))continue;const f=p.file.startsWith('/island/')?path.join(rootD,p.file.slice(8)):path.join(d,p.file);
   const raw=zlib.gunzipSync(fs.readFileSync(f)),ab=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);

@@ -39,7 +39,7 @@ const diff=(a,b)=>{const sa=new Set(a),sb=new Set(b);return {added:b.filter(h=>!
  console.log('2. locality (packs new / gone): '+rows.join(', ')+': ok');}
 // ---- 3. v3 loads; decodes byte-identical to v2 (stable keys)
 const serve=(root,dir,{gone=()=>false,manifest=null}={})=>{const calls=[];return {calls,fetch:async url=>{calls.push(url);let f;
- if(url.endsWith('manifest.json')){const m=manifest?manifest():null;if(m)return new Response(JSON.stringify(m));f=path.join(dir,'manifest.json');}
+ if(/manifest5?\.json$/.test(url)){const m=manifest?manifest():null;if(m)return new Response(JSON.stringify(m));f=path.join(dir,'manifest.json');}
  else if(url.startsWith('/island/p/'))f=path.join(root,'p',url.slice(10));else f=path.join(dir,url.split('/').pop());
  if(gone(url)||!fs.existsSync(f))return new Response('',{status:404});return new Response(fs.readFileSync(f));}};};
 const meta=JSON.parse(fs.readFileSync(path.join(A.dir,'chunks-meta.json'),'utf8')).chunks,keyOf=new Map(meta.map(c=>[String(c.i),c.key]));

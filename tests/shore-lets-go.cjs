@@ -39,7 +39,7 @@ const {createLoader}=require('./summit-harness.cjs'),load=createLoader();
   assert.equal(TB.townShoreReady(),false);assert.equal(TB.shoreFieldFile(),null);assert.equal(TB.townShore(NX,NZ),null);for(let i=0;i<60&&weak.deref();i++){await wait(100);gc();}assert.equal(weak.deref(),undefined,'the planes are gone, the shore stands');shore.dispose();
  }
  {// the unpack buffers of the area packs (lib/town/islandPacks.ts): used again while packs come in, gone 20 s after the last
-  const dir=path.join(base,'public/island'),cur=(()=>{try{return JSON.parse(fs.readFileSync(path.join(dir,'current.json'),'utf8')).comic;}catch{return null;}})(),mf=cur&&path.join(dir,cur,'packs/manifest.json');
+  const dir=path.join(base,'public/island'),cur=(()=>{try{return JSON.parse(fs.readFileSync(path.join(dir,'current.json'),'utf8')).comic;}catch{return null;}})(),mf=cur&&path.join(dir,cur,'packs/manifest5.json');
   if(!mf||!fs.existsSync(mf))console.log('  (no baked island here: the unpack buffers are not looked at)');
   else{const L=createLoader()('lib/town/islandPacks.ts'),raw=JSON.parse(fs.readFileSync(mf,'utf8')),p=[...raw.packs].sort((a,b)=>a.bytes-b.bytes)[0],file=path.join(base,'public',p.file.replace(/^\//,'')),real=global.setTimeout,later=[];
    if(fs.existsSync(file)){const bytes=fs.readFileSync(file),get=()=>L.fetchAreaPack({...raw,base:'/island/'+cur+'/packs/'},p.id,{caches:null,fetchImpl:async()=>new Response(bytes)}),made0=L.areaPoolStats.made;

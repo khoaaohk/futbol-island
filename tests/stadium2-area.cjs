@@ -9,7 +9,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),pub=path.join(base,'public/island');
 let cur,cur2;try{cur=JSON.parse(fs.readFileSync(path.join(pub,'current.json'),'utf8')).comic;cur2=JSON.parse(fs.readFileSync(path.join(pub,'current-s2.json'),'utf8')).comic;}catch{console.log('stadium2-area: SKIPPED (needs both bakes: FI_BAKE_S2=1 npm run prebuild)');process.exit(0);}
-const man=id=>JSON.parse(fs.readFileSync(path.join(pub,id,'packs/manifest.json'),'utf8')),metaOf=id=>JSON.parse(fs.readFileSync(path.join(pub,id,'packs/chunks-meta.json'),'utf8')).chunks;
+const man=id=>JSON.parse(fs.readFileSync(path.join(pub,id,'packs/manifest5.json'),'utf8')),metaOf=id=>JSON.parse(fs.readFileSync(path.join(pub,id,'packs/chunks-meta.json'),'utf8')).chunks;
 const D=man(cur),raw=man(cur2),meta=metaOf(cur2);
 const tsLoad=(file,map,extra={})=>{const code=ts.transpileModule(fs.readFileSync(path.join(base,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const names=Object.keys(extra),mod={exports:{}};new Function('exports','module','require',...names,code)(mod.exports,mod,id=>map[id]??req(id),...names.map(k=>extra[k]));return mod.exports;};

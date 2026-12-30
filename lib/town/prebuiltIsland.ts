@@ -3,7 +3,7 @@ import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packP
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,prebuiltSlowWhy,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {lagOn} from '../lagSwitches';import {updateWatch} from '../buildUpdate';import {machineTris} from './machineTris';
-import {packWeld,packSteps,yieldTask,fetchIslandFile,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
+import {packWeld,packSteps,yieldTask,fetchIslandFile,fetchIslandIndex,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,CALM_MS,areaPolicy,areaViewer,areaStats,packDistance,KEEP_R,FILL_R,type AreaSlotApi} from './areaResidency';/* stadium-fix1: not from './areaPacks' (keeps it concatenated into areaResidency) */
 import {chunkToGeometry} from './islandPacksThree';
 import {snapWanted,startSnapLoad} from './snapLoad';import {dlAfterCritical,dlMark} from './dlArea';
@@ -16,7 +16,7 @@ import {freeUploadedNow,isFreed,keepCpu as keepCpuAttr,earlyKeptTris,gpuReadback
 /**
  * Pre-built island, STREAMED (Nov 30 2026, integration lane 2; `?prebuilt=1`, comic only, default off; PREBUILT-ISLAND-PLAN.md §4, §5).
  *
- *  1. w:begin  `startPrebuiltManifest()`: current.json → packs/manifest.json + world-index.json → chunks-meta + gameplay (gzip, small),
+ *  1. w:begin  `startPrebuiltManifest()`: current.json → packs/manifest5.json + world-index5.json → chunks-meta + gameplay (gzip, small),
  *     then `streamPacks(m, {maxAlive: 3})` is opened: at most 3 decoded packs (~3 MB each) wait while the builders run.
  *  2. world.ts runs the builders in IMAGE MODE (merged pieces' arrays freed at each step boundary; the geometry-only steps skipped).
  *  3. chunk-merge: `prebuiltSlots(scene, materialByKey)` makes every chunk mesh from its metadata (material by stable key, bounds,
@@ -160,7 +160,7 @@ export function startPrebuiltManifest(){
      holdPrefetch();abortPrefetch();/* release-2: the request in flight too, at once (FIRST-VISIT-BYTES-DEC1 finding A) */
      bgBase=bgPrefetchAllowed(conn)?base:null;if(!bgBase)beacon('pb:bg-prefetch off');return;}
     beacon(('pb:choose packs '+c.reason+' c'+Math.round(100*cached/Math.max(1,m.bytes))).slice(0,72));}
-   const idx=await io(async()=>{let b:Uint8Array;try{b=await fetchIslandFile(m.base+'world-index.json',io0);}catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest','world-index');}
+   const idx=await io(async()=>{let b:Uint8Array;try{b=await fetchIslandIndex(m.base,io0);}catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest','world-index');}
     return JSON.parse(new TextDecoder().decode(b)) as {files:Record<string,{file:string;raw:number}>};});
    if(!idx||!idx.files)throw new PrebuiltUnavailable('version-mismatch','world-index');
    // snap-load (P2b, `&pb_snap=1`, default off): the snapshot files start beside chunks-meta / gameplay (snapLoad.ts; world.ts waits

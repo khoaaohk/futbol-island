@@ -39,7 +39,7 @@ let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
  const P=require('../scripts/pack-decoder.cjs').addV4(load('lib/town/islandPacks.ts'));const posted=[];const self={postMessage:(m,t)=>posted.push({m,t})};
  load('lib/town/islandPackWorker.ts',{self});assert.equal(typeof self.onmessage,'function');
  const dir=path.join(base,'public/island');const cur=JSON.parse(fs.readFileSync(path.join(dir,'current.json'),'utf8'));
- const m=JSON.parse(fs.readFileSync(path.join(dir,cur.comic,'packs/manifest.json'),'utf8'));
+ const m=JSON.parse(fs.readFileSync(path.join(dir,cur.comic,'packs/manifest5.json'),'utf8'));
  const list=m.packs.slice(0,Number(process.env.PP_PACKS||12));let chunks=0;
  for(const [k,p] of list.entries()){const gz=fs.readFileSync(path.join(base,'public',p.file));const u=zlib.gunzipSync(gz),ref=P.decodePack(u.buffer.slice(u.byteOffset,u.byteOffset+u.length),p.id);
   const ab=gz.buffer.slice(gz.byteOffset,gz.byteOffset+gz.length);await self.onmessage({data:{id:k,gz:ab,raw:p.raw,pack:p.id}});const {m:out,t}=posted.pop();

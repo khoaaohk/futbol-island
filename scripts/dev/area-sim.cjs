@@ -17,7 +17,7 @@ const pub = path.join(base, 'public/island');
 /** The bake the live world uses: current-s2.json (the new stadium's world, ON for everyone) else current.json; null = none on this checkout. */
 function bake(which = 's2') {
   let id = null; try { id = JSON.parse(fs.readFileSync(path.join(pub, which === 's2' ? 'current-s2.json' : 'current.json'), 'utf8')).comic; } catch { return null; }
-  const B = path.join(pub, id, 'packs'); const raw = JSON.parse(fs.readFileSync(path.join(B, 'manifest.json'), 'utf8')), meta = JSON.parse(fs.readFileSync(path.join(B, 'chunks-meta.json'), 'utf8')).chunks;
+  const B = path.join(pub, id, 'packs'); const raw = JSON.parse(fs.readFileSync(path.join(B, 'manifest5.json'), 'utf8')), meta = JSON.parse(fs.readFileSync(path.join(B, 'chunks-meta.json'), 'utf8')).chunks;
   return { id, raw, meta, spheres: new Map(meta.map(c => [c.key, c.sphere])), packOf: new Map(raw.packs.flatMap(p => p.chunks.map(k => [k, p.id]))), pack: new Map(raw.packs.map(p => [p.id, p])) };
 }
 let land = null;

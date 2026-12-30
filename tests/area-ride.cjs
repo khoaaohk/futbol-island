@@ -9,7 +9,7 @@ const base = path.resolve(__dirname, '..'), req = require('node:module').createR
 const pub = path.join(base, 'public'); let cur;
 try { cur = JSON.parse(fs.readFileSync(path.join(pub, 'island/current.json'), 'utf8')).comic; } catch { console.log('area-ride: SKIPPED (no bake: node --expose-gc scripts/bake-island.cjs)'); process.exit(0); }
 const BASE = path.join(pub, 'island', cur, 'packs');
-const raw = JSON.parse(fs.readFileSync(path.join(BASE, 'manifest.json'), 'utf8')), meta = JSON.parse(fs.readFileSync(path.join(BASE, 'chunks-meta.json'), 'utf8')).chunks;
+const raw = JSON.parse(fs.readFileSync(path.join(BASE, 'manifest5.json'), 'utf8')), meta = JSON.parse(fs.readFileSync(path.join(BASE, 'chunks-meta.json'), 'utf8')).chunks;
 function run(query, lat = 10) {
   let T = 0; const perf = { now: () => T }, timers = [], fakeTimeout = (f, ms) => { timers.push({ at: T + (ms || 0), f }); return timers.length; };
   const loadTs = (file, map) => { const code = ts.transpileModule(fs.readFileSync(path.join(base, file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;

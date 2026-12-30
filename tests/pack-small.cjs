@@ -15,7 +15,7 @@ t('half floats: the same number as three.js within a rounding step, the bound, n
  assert.ok(worst<=2**-11,'worst '+worst);assert.equal(S.ofHalf(S.halfOf(1)),1);assert.equal(S.ofHalf(S.halfOf(0)),0);assert.ok(S.ofHalf(S.halfOf(1.743))>1.742);return 'worst 1 in '+Math.round(1/worst);});
 const isl=path.join(HOME,'public/island');let cur=null;try{cur=JSON.parse(fs.readFileSync(path.join(isl,'current.json'),'utf8')).comic;}catch{}
 if(!cur){console.log('SKIPPED the real packs: no public/island (npm run prebuild)');process.exit(failed?1:0);}
-const dir=path.join(isl,cur,'packs'),man=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8')),wi=JSON.parse(fs.readFileSync(path.join(dir,'world-index.json'),'utf8')),file=f=>f.startsWith('/')?path.join(HOME,'public',f):path.join(dir,f);
+const dir=path.join(isl,cur,'packs'),man=JSON.parse(fs.readFileSync(path.join(dir,'manifest5.json'),'utf8')),wi=JSON.parse(fs.readFileSync(path.join(dir,'world-index5.json'),'utf8')),file=f=>f.startsWith('/')?path.join(HOME,'public',f):path.join(dir,f);
 const raw=f=>{let b=fs.readFileSync(file(f));if(b[0]===0x1f&&b[1]===0x8b)b=zlib.gunzipSync(b);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};const packs=man.packs.map(p=>[p.id,raw(p.file)]);
 const same=(a,b)=>a.length===b.length&&Buffer.compare(Buffer.from(a.buffer,a.byteOffset,a.byteLength),Buffer.from(b.buffer,b.byteOffset,b.byteLength))===0;
 const dec=(on,buf,id)=>{L.packWeld.on=true;L.packWeld.v=on?S.decodeSmall:undefined;try{return L.decodePack(buf.slice(0),id);}finally{L.packWeld.v=undefined;L.packWeld.on=undefined;}};

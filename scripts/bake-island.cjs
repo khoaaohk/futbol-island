@@ -2,8 +2,8 @@
 // Prebuilt island SPIKE (Nov 30 2026): bakes the island's FINAL merged chunk geometries (lib/town/world.ts chunk-merge, comic look,
 // default switches) in Node with the same vm loader the tests use (tests/mem-direct-merge.cjs), so a phone can fetch them instead
 // of merging them itself (?prebuilt=1, lib/town/prebuiltIsland.ts).
-// Output: public/island/<bakeId>/packs/ = manifest.json + p<k>-<sha>.bin (gzipped streaming packs, bake-island-packs.cjs) + gameplay /
-// chunks-meta (.json.gz) + world-index.json (bake-island-data.cjs); public/island/current.json last. No raw bins. In `npm run build`: bake-island-build.cjs.
+// Output: public/island/<bakeId>/packs/ = manifest5.json + world-index5.json (and the same island for pages of before: island-lists.cjs); made from p<k>-<sha>.bin (gzipped streaming packs, bake-island-packs.cjs) + gameplay /
+// chunks-meta (.json.gz, bake-island-data.cjs); public/island/current.json last. No raw bins. In `npm run build`: bake-island-build.cjs.
 // usage: node --expose-gc scripts/bake-island.cjs [--look=comic] [--mem]   (--mem: retained-memory table per load beacon)
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),zlib=require('node:zlib'),crypto=require('node:crypto'),ts=require('typescript');
 const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three');

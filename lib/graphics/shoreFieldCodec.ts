@@ -54,10 +54,11 @@ function gridF32Enc(a:Float32Array,w:number):Uint8Array{const r=new Uint32Array(
 function gridF32DecSteps(src:Uint8Array,n:number,w:number,set:(a:Float32Array)=>void):Step[]{let a:Float32Array;if(src.length!==n*4)return [()=>{throw new Error('f32 size');}];
  return [()=>{const A=a=new Float32Array(n);return {n:Math.ceil(n/w),run:(r0,r1)=>{for(let i=r0*w,e=Math.min(n,r1*w);i<e;i++)A[i]=fromBits((bitsOf(pred2(A,i,w))+unzz(at4(src,n,i)))|0);}};},()=>{set(a);}];}
 const bitsEnc=(a:ArrayLike<number>)=>{const out=new Uint8Array(Math.ceil(a.length/8));for(let i=0;i<a.length;i++)if(a[i])out[i>>3]|=1<<(i&7);return out;};
+function gridU16Enc(a:Uint16Array,w:number):Uint8Array{const n=a.length,o=new Uint8Array(n*2);for(let i=0;i<n;i++){const d=(a[i]-pred2(a,i,w))&0xffff;o[i]=d&255;o[n+i]=d>>>8;}return o;}
 // ---- whole numbers ----
 const MODES=[8,10,12];
 /** The coarsest step 2^-e all numbers sit on, or 0. */
-const stepOf=(lists:readonly Float32Array[]):number=>MODES.find(e=>lists.every(a=>{for(let i=0;i<a.length;i++){const q=a[i]*2**e;if(q!==Math.round(q)||!(Math.abs(q)<2**28)||Object.is(q,-0))return false;}return true;}))??0;
+const wholeStep=(lists:readonly Float32Array[]):number=>MODES.find(e=>lists.every(a=>{for(let i=0;i<a.length;i++){const q=a[i]*2**e;if(q!==Math.round(q)||!(Math.abs(q)<2**28)||Object.is(q,-0))return false;}return true;}))??0;
 /** Residuals -> as many byte planes as the largest needs. */
 function planesN(r:ArrayLike<number>):[Uint8Array,number]{const n=r.length;let m=0;for(let i=0;i<n;i++)if(r[i]>m)m=r[i];const k=m<256?1:m<65536?2:m<2**24?3:4,o=new Uint8Array(n*k);for(let i=0;i<n;i++)for(let j=0;j<k;j++)o[j*n+i]=Math.floor(r[i]/2**(8*j))&255;return [o,k];}
 const atN=(s:Uint8Array,n:number,i:number,k:number)=>(s[i]|(k>1?s[n+i]<<8:0)|(k>2?s[2*n+i]<<16:0)|(k>3?s[3*n+i]<<24:0))>>>0;
@@ -80,25 +81,26 @@ function vpred(v:ArrayLike<number>,o:number,i:number,k:number,nx:number,idxOf:(k
  if(L&&U&&UL)return v[o+l]+v[o+u]-v[o+ul];if(L)return v[o+l];if(U)return v[o+u];return i?v[o+i-1]:0;}
 
 /** Node (the bake): the file bytes for `f` (+ `quads`, the strip's replay key from islandShore.ts shoreStepsFromPlanes({quads:true})). */
-export function encodeShoreField(f:ShoreFieldData,quads:Uint8Array,g:ShoreGrid,lv:ShoreLevels,src=''):Uint8Array{
+/** `old`: the file as v2 wrote it (32 bit floats, the exposure itself), for pages from before v3 (scripts/island-lists.cjs). */
+export function encodeShoreField(f:ShoreFieldData,quads:Uint8Array,g:ShoreGrid,lv:ShoreLevels,src='',old=false):Uint8Array{
  const n2=g.TX*g.TZ,expo=new Uint16Array(n2);for(let i=0;i<n2;i++)expo[i]=f.tex[i*4+3];
  const verts=f.tiles.reduce((s,t)=>s+t.lifts.length,0),res:Record<string,Uint32Array>={lift:new Uint32Array(verts),shore:new Uint32Array(verts),vis:new Uint32Array(verts),beach:new Uint32Array(verts)};
  const ymode=new Uint8Array(verts),yraw:number[]=[],opens=new Uint8Array(verts);let o=0;
- const step={lift:stepOf(f.tiles.map(t=>t.lifts)),shore:stepOf(f.tiles.map(t=>t.shores)),vis:stepOf(f.tiles.map(t=>t.viss)),beach:stepOf(f.tiles.map(t=>t.beaches))};
+ const stepOf=old?()=>0:wholeStep,step={lift:stepOf(f.tiles.map(t=>t.lifts)),shore:stepOf(f.tiles.map(t=>t.shores)),vis:stepOf(f.tiles.map(t=>t.viss)),beach:stepOf(f.tiles.map(t=>t.beaches))};
  for(const t of f.tiles){const m=t.lifts.length,ks=new Int32Array(m),look=new Map<number,number>();
   for(let i=0;i<m;i++){const k=Math.round(t.positions[i*3+2]-.5-g.MIN_Z)*g.NX+Math.round(t.positions[i*3]-.5-g.MIN_X);ks[i]=k;look.set(k,i);}
   const idxOf=(k:number)=>look.get(k)??-1;
   for(const [name,arr] of [['lift',t.lifts],['shore',t.shores],['vis',t.viss],['beach',t.beaches]] as const){const e=step[name];if(e){const q=Float64Array.from(arr,v=>v*2**e);for(let i=0;i<m;i++)res[name][o+i]=zz(q[i]-vpred(q,0,i,ks[i],g.NX,idxOf));}else for(let i=0;i<m;i++)res[name][o+i]=zz((bitsOf(arr[i])-bitsOf(vpred(arr,0,i,ks[i],g.NX,idxOf)))|0);}
   for(let i=0;i<m;i++){const y=t.positions[i*3+1];opens[o+i]=t.opens[i];ymode[o+i]=y===Math.fround(lv.strip)?0:y===Math.fround(lv.water+t.lifts[i]+.02)?1:(yraw.push(y),2);}
   o+=m;}
- const lat=f.lat;if(!lat)throw new Error('shore: no points of the exposure');exposureRows(lat,g.TX,0,g.TZ,(i,v)=>{if(lv.half(v)!==expo[i])throw new Error('shore: the exposure is not its points');});
+ const lat=f.lat;if(!lat)throw new Error('shore: no points of the exposure');if(!old)exposureRows(lat,g.TX,0,g.TZ,(i,v)=>{if(lv.half(v)!==expo[i])throw new Error('shore: the exposure is not its points');});
  const how:Record<string,['i'|'j',number,number]>={},secs:[string,Uint8Array][]=[];const put=(k:string,mode:'i'|'j',e:number,[b,n]:[Uint8Array,number])=>{how[k]=[mode,e,n];secs.push([k,b]);};
- secs.push(['lat',gridF32Enc(Float32Array.from(lat.v,v=>Number.isNaN(v)?.6:v),lat.w)]);
+ secs.push(old?['expo',gridU16Enc(expo,g.TX)]:['lat',gridF32Enc(Float32Array.from(lat.v,v=>Number.isNaN(v)?.6:v),lat.w)]);
  for(const [k,a] of [['coarse',f.coarse],['high2',f.high2]] as const){const e=stepOf([a]);if(e){const [m,b]=gridIntEnc(a,g.TX,e);put(k,m,e,b);}else secs.push([k,gridF32Enc(a,g.TX)]);}
  secs.push(['quads',bitsEnc(quads)]);for(const k of ['lift','shore','vis','beach'] as const)if(step[k])put(k,'i',step[k],planesN(res[k]));else secs.push([k,planes4(res[k])]);
  secs.push(['ymode',ymode],['yraw',new Uint8Array(Float32Array.from(yraw).buffer)],['open',bitsEnc(opens)]);
  const sec:Record<string,Sec>={};let off=0;for(const [k,b] of secs){sec[k]=[off,b.length,...(how[k]??[])] as Sec;off+=Math.ceil(b.length/4)*4;}
- const head:Header={v:SHORE_FILE_V,grid:[g.MIN_X,g.MIN_Z,g.NX,g.NZ,g.TX,g.TZ,g.STEP,g.TILE],tiles:f.tiles.map(t=>[t.lifts.length,t.indices.length]),sec,sum:shoreFieldSum({expo,coarse:f.coarse,high2:f.high2,tiles:f.tiles}),src,lat:[lat.w,lat.h,lat.cell]};
+ const head:Header={v:old?2:SHORE_FILE_V,grid:[g.MIN_X,g.MIN_Z,g.NX,g.NZ,g.TX,g.TZ,g.STEP,g.TILE],tiles:f.tiles.map(t=>[t.lifts.length,t.indices.length]),sec,sum:shoreFieldSum({expo,coarse:f.coarse,high2:f.high2,tiles:f.tiles}),src,...(old?{}:{lat:[lat.w,lat.h,lat.cell]})};
  const hj=new TextEncoder().encode(JSON.stringify(head)),hp=Math.ceil(hj.length/4)*4,out=new Uint8Array(8+hp+off),dv=new DataView(out.buffer);
  dv.setUint32(0,MAGIC,true);dv.setUint32(4,hj.length,true);out.set(hj,8);for(const [k,b] of secs)out.set(b,8+hp+sec[k][0]);
  return out;

@@ -14,7 +14,7 @@
 //     file names may differ between machines (zlib builds): that is fine, the decoded bytes are what the device uses.
 // A different bake id / meta hash on the deployment means Vercel's Linux bake differs from this machine's: the device then checks the
 // keys itself and, on a mismatch, quietly builds on the device (`pb:fallback keys`, ks:pb_fallback). Exit 1 on any failure.
-const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto');
+const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto'),LISTS=require('./island-lists.cjs');
 const args=process.argv.slice(2),baseUrl=(args.find(a=>!a.startsWith('--'))||'').replace(/\/+$/,'');
 const opt=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};
 const look=opt('look','comic'),localRoot=path.resolve(__dirname,'..',opt('local','public/island'));
@@ -36,14 +36,15 @@ async function get(u){const r=await fetch(u,{cache:'no-store',headers:{'user-age
   if(info)for(const k of ['chunks','packs','raw','layout','meta','data'])ok(info[k]===li[k],`${k}: live ${info[k]} = local ${li[k]}`);}
  else console.log('note no local bake with identity info at '+localRoot+' (run the bake / build of the same commit to compare)');
  const pb=`${baseUrl}/island/${id}/packs/`;
- const {r:mr,b:mb}=await get(pb+'manifest.json');if(!ok(mr.ok,`manifest.json ${mr.status} (${mr.headers.get('cache-control')})`))return;
+ const {r:mr,b:mb}=await get(pb+LISTS.MANIFEST);if(!ok(mr.ok,`${LISTS.MANIFEST} ${mr.status} (${mr.headers.get('cache-control')})`))return;
  const m=JSON.parse(mb.toString('utf8'));
  ok(m.bakeId===id&&Array.isArray(m.packs)&&m.packs.length>0,`manifest: ${m.packs.length} packs, ${(m.bytes/1048576).toFixed(1)} MB gzip, ${(m.raw/1048576).toFixed(1)} MB raw`);
  if(info)ok(m.packs.length===info.packs&&m.raw===info.raw,'manifest agrees with current.json info');
  const v3=m.v>=3;console.log(`note manifest v${m.v}${v3?` (${m.layout}, ${m.content})`:''}`);
  if(v3){const keys=m.packs.flatMap(p=>p.chunks);ok(m.content==='sha256-raw'&&m.packs.every(p=>/^\/island\/p\/[0-9a-f]{16}\.bin$/.test(p.file)),'v3: every pack is content-addressed under /island/p/');
   ok(!!m.ch&&keys.every(k=>typeof m.ch[k]==='string')&&new Set(keys).size===keys.length,`v3: ${keys.length} chunks, each with a content hash, no duplicates`);}
- let lm=null;try{lm=JSON.parse(fs.readFileSync(path.join(localRoot,id,'packs','manifest.json'),'utf8'));}catch{}
+ /* pages that were open before the lanes came out ask for the lists under the old names (island-lists.cjs) */{const {r,b}=await get(pb+LISTS.MANIFEST_OLD);let o=null;try{o=JSON.parse(b.toString('utf8'));}catch{}if(ok(r.ok&&o?.v===4,`${LISTS.MANIFEST_OLD} ${r.status}, v${o?.v} for older pages`)){const p=o.packs[0],{r:pr,b:pb0}=await get(fileUrl(pb,p.file));ok(pr.ok&&pb0.length===p.bytes,`its first pack ${pr.status}, ${pb0.length} = ${p.bytes}`);}}
+ let lm=null;try{lm=JSON.parse(fs.readFileSync(path.join(localRoot,id,'packs',LISTS.MANIFEST),'utf8'));}catch{}
  for(const p of [m.packs[0],m.packs[m.packs.length-1]]){
   const {r,b}=await get(fileUrl(pb,p.file));const cc=r.headers.get('cache-control')||'',ct=r.headers.get('content-type')||'',cl=Number(r.headers.get('content-length')||b.length);
   ok(r.ok,`${p.file} ${r.status}`);ok(b.length===p.bytes&&cl===p.bytes,`${p.id} size ${b.length} = manifest ${p.bytes}`);
@@ -55,8 +56,8 @@ async function get(u){const r=await fetch(u,{cache:'no-store',headers:{'user-age
   if(raw){ok(raw.length===p.raw,`${p.id} raw ${raw.length} = manifest ${p.raw}`);if(p.rsha)ok(sha(v3?'sha256':'sha1',raw).slice(0,12)===p.rsha,`${p.id} decoded ${v3?'sha256':'sha1'} = manifest rsha ${p.rsha}`);
    const lp=lm?.packs?.find(x=>x.id===p.id);if(lp?.rsha)ok(lp.rsha===p.rsha,`${p.id} decoded bytes = the local bake's`);}
  }
- const {r:wr,b:wb}=await get(pb+'world-index.json');
- if(ok(wr.ok,`world-index.json ${wr.status}`)){const wi=JSON.parse(wb.toString('utf8'));
+ const {r:wr,b:wb}=await get(pb+LISTS.INDEX);
+ if(ok(wr.ok,`${LISTS.INDEX} ${wr.status}`)){const wi=JSON.parse(wb.toString('utf8'));
   for(const name of ['chunks-meta','gameplay']){const f=wi.files?.[name];if(!ok(!!f,`world-index lists ${name}`))continue;
    const {r,b}=await get(fileUrl(pb,f.file));if(!ok(r.ok,`${f.file} ${r.status}`))continue;
    ok(/immutable/.test(r.headers.get('cache-control')||''),`${name} cache-control: ${r.headers.get('cache-control')}`);

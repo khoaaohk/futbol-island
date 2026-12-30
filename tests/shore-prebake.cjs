@@ -109,7 +109,7 @@ test('(c) wiring: lag_shore=0 = one synchronous task; default = made ahead, bake
  const town=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');assert.match(town,/shoreIn=\(how:string\)=>\{beacon\('shore:baked '\+how\)/,'Town beacons shore:baked when the field is in');assert.match(town,/world\.islandShore\.bake\(renderer,scene,shoreIn,areaShoreHold\)/);assert.match(town,/if\(world\.islandShore\.stats\.baked\)\{shoreIn\('early'\);return;\}/,'also when it was made on the title');
  const pb=fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8');assert.match(pb,/if\(town&&lagOn\('shore'\)\)/);assert.match(pb,/e\.src===ts/,'only for the planes it was made from');
  assert(!/await[^;]*shore-field/.test(pb),'never awaited in the manifest step');
- const bt=fs.readFileSync(path.join(base,'scripts/bake-town.cjs'),'utf8');assert.match(bt,/put\('shore-field'/,'the island bake writes it');
+ const bt=fs.readFileSync(path.join(base,'scripts/bake-town.cjs'),'utf8');assert.match(bt,/one\('shore-field',F\.bytes\)/,'the island bake writes it');
  console.log('  ok   lag_shore=0: bake() is one synchronous task; default: made ahead (planes or file), bake applies; broken file -> planes; early: once, as soon as it is decoded');});
 
 test('(d) real island (when a baked town-shore file is on disk)',async()=>{

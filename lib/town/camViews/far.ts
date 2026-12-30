@@ -2,7 +2,7 @@
  * FAR-1 (Dec 17 2026, owner 209 / 210: flying off the coast and looking back, the town between the waterfront and the stadium was bare
  * ground): the island's FAR LAYER. One baked low-detail mesh per 100 m area tile (scripts/bake-island-far.cjs: the bake's own building /
  * structure pieces simplified by vertex clustering + one green lump per tree; no lamps / signs / props / ground overlays), ONE add-on
- * file per bake (/island/far/<sha16>.bin, pointer /island/far/current.json), loaded once after the camera views are in use, in idle
+ * file per bake (/island/far/<sha16>.bin, pointer /island/far/current2.json; current.json = file v1, for pages from before Dec 30 2026), loaded once after the camera views are in use, in idle
  * time, and kept resident (whole island ~0.3-0.45 MB gzip, ~1.1-1.6 MB GPU).
  *
  * Runtime rule (lag_far, only inside the camera views' low views; Original / Close never draw it):
@@ -168,7 +168,7 @@ export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch;/** FAR-
   const K=AttrK;if(!K)return;jobs=[...tiles];paint=t=>{const arr=nightColours(t.col,t.gw,glowNow,ls?FAR.nightK:gain,t.cn&&t.cn.array.length===t.col.length?t.cn.array:undefined/* freed after its upload (geometryCopies.ts): a new one */,t.nrm,lf,sat);if(t.cn)t.cn.array=arr;
    if(!t.cn){t.cn=new K(arr,3,false) as T['cn'];S.nightGpu+=t.col.length*2;}else (t.cn as unknown as {needsUpdate:boolean}).needsUpdate=true;};}
  async function load(sc:Obj,world:string){S.state='loading';S.world=world;const t0=performance.now();
-  try{const f=o.fetchImpl??fetch;const pr=await f('/island/far/current.json',{cache:'no-cache'});if(!pr.ok)throw new Error('no pointer');const ptr=await pr.json() as Ptr;
+  try{const f=o.fetchImpl??fetch;const ask=(n:string)=>f('/island/far/'+n,{cache:'no-cache'});let pr=await ask('current2.json');if(!pr.ok)pr=await ask('current.json')/* the site went back to the release before: file v1 */;if(!pr.ok)throw new Error('no pointer');const ptr=await pr.json() as Ptr;
    const e=(ptr[world]??ptr.comic) as {file:string;bytes:number;raw:number;gpu:number;tris:number}|undefined;if(!e||typeof e.file!=='string')throw new Error('no far for '+world);
    const r=await f(e.file);if(!r.ok||!r.body)throw new Error('fetch '+r.status);const ds=new (globalThis as unknown as {DecompressionStream:new(f:string)=>TransformStream})['DecompressionStream']('gzip');
    const buf=await new Response(r.body.pipeThrough(ds)).arrayBuffer();/* a v2 file: a super tile a turn, so that a slow phone draws in between */const hl=new DataView(buf).getUint32(4,true),h2=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,hl))) as FarHead&{v:number};let list:FarTile[]=[];

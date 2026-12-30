@@ -127,10 +127,10 @@ for(const [k,v] of Object.entries(B.handles)){const d=diff(v,S.handles[k]);check
 check(JSON.stringify(B.modes)===JSON.stringify(S.modes),`(5) night / sunset / day: every chunk material's emissive, intensity, opacity, colour equal${JSON.stringify(B.modes)===JSON.stringify(S.modes)?'':' '+JSON.stringify(B.modes)+' vs '+JSON.stringify(S.modes)}`);
 // (6) fallbacks
 if(process.env.SNAP_FALLBACKS!=='0'){
- const cases=[['index entry missing',(u,b)=>{if(u.endsWith('world-index.json')){const w=JSON.parse(b);delete w.files.handles;return Buffer.from(JSON.stringify(w));}}],
+ const cases=[['index entry missing',(u,b)=>{if(u.endsWith('world-index5.json')){const w=JSON.parse(b);delete w.files.handles;return Buffer.from(JSON.stringify(w));}}],
   ['leftovers 404',u=>/leftovers-/.test(u)?404:null],
   ['version mismatch',(()=>{let gz=null,raw=0;return (u,b)=>{if(/materials-/.test(u)){const t=JSON.parse(zlib.gunzipSync(b));t.v=2;const r=Buffer.from(JSON.stringify(t));raw=r.length;gz=zlib.gzipSync(r);return gz;}
-    if(u.endsWith('world-index.json')){const w=JSON.parse(b),f=path.join(base,'public',w.files.materials.file);const t=JSON.parse(zlib.gunzipSync(fs.readFileSync(f)));t.v=2;const r=Buffer.from(JSON.stringify(t));w.files.materials.raw=r.length;w.files.materials.gzip=zlib.gzipSync(r).length;return Buffer.from(JSON.stringify(w));}};})()],
+    if(u.endsWith('world-index5.json')){const w=JSON.parse(b),f=path.join(base,'public',w.files.materials.file);const t=JSON.parse(zlib.gunzipSync(fs.readFileSync(f)));t.v=2;const r=Buffer.from(JSON.stringify(t));w.files.materials.raw=r.length;w.files.materials.gzip=zlib.gzipSync(r).length;return Buffer.from(JSON.stringify(w));}};})()],
   ['corrupt (size)',(u,b)=>/handles-/.test(u)?Buffer.concat([b,Buffer.from([0])]):null],
   ['no atlases (picture loader absent)',null,{noAtlas:true}],['one dresser atlas failed',null,{atlasFail:[MAN.atlases.find(x=>/facade/.test(x.name))?.name??MAN.atlases[0].name]}]];
  for(const [name,hook,o] of cases){let F=await world('?look=comic&prebuilt=1&pb_snap=1&pb_tex=0',false,{fetchHook:hook||undefined,...(o||{})});const s=summary(F);F=null;global.gc&&global.gc();

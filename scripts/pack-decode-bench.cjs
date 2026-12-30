@@ -14,7 +14,7 @@ const src=ts.transpileModule(fs.readFileSync(path.join(base,'lib/town/islandPack
   await page.evaluate(code=>{const m={exports:{}};new Function('exports','module',code)(m.exports,m);window.__L=m.exports;},src);
   const cdp=await page.context().newCDPSession(page);
   for(const bake of bakes){
-   const bytes=await page.evaluate(async b=>{const base=`/island/${b}/packs/`;const m=await (await fetch(base+'manifest.json')).json();
+   const bytes=await page.evaluate(async b=>{const base=`/island/${b}/packs/`;const m=await (await fetch(base+'manifest5.json')).json();
     window.__packs=[];for(const p of m.packs){window.__packs.push({p,gz:new Uint8Array(await (await fetch(base+p.file)).arrayBuffer())});}
     return {v:m.v,bytes:m.bytes,raw:m.raw,n:m.packs.length};},bake);
    await cdp.send('Emulation.setCPUThrottlingRate',{rate});const res=[];

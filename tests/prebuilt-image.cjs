@@ -67,7 +67,7 @@ const kind=a=>a.array.constructor.name+(a.normalized?'n':'')+(a.isFloat16BufferA
 let views=0;
 // pack v2 'q1' (pb-size, Nov 30 2026): render attributes are quantised, so B equals A within the codec's bounds (scripts/island-pack-codec.cjs
 // DEFAULT_OPTS: position <= 2^-10 m, normal <= 0.3 deg, colour <= 2^-13, uv <= 2^-15, other <= 2^-17); index, userData, gameplay data stay exact.
-const packV=(()=>{try{const cur=JSON.parse(fs.readFileSync(path.join(base,'public/island/current.json'),'utf8'));return JSON.parse(fs.readFileSync(path.join(base,'public/island',cur.comic,'packs/manifest.json'),'utf8')).v;}catch{return 1;}})();
+const packV=(()=>{try{const cur=JSON.parse(fs.readFileSync(path.join(base,'public/island/current.json'),'utf8'));return JSON.parse(fs.readFileSync(path.join(base,'public/island',cur.comic,'packs/manifest5.json'),'utf8')).v;}catch{return 1;}})();
 const qErr={position:0,normal:0,color:0,uv:0,other:0};
 function within(a,b,k,tag){const x=a.array,y=b.array;assert.equal(x.length,y.length,tag+' '+k);const g=k==='position'||k==='normal'||k==='color'||k==='uv'?k:'other';
  const lim={position:2**-10+1e-6,color:2**-13+1e-9,uv:2**-15+1e-9,other:2**-17+1e-9}[g];

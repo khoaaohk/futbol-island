@@ -20,7 +20,7 @@ const chunksV4=b=>{D4??=require('./pack-decoder.cjs').loadDecoder();return D4.de
  index:c.index?{t:c.index.type,length:c.index.array.length,bytes:Buffer.from(bytesOf(c.index.array))}:null,draw:c.drawRange?[c.drawRange.start,c.drawRange.count]:undefined,groups:c.groups,sphere:c.sphere,box:c.box,meta:c.meta}));};
 /** Decoded packs -> writer chunk input (exact v1 / v2 round trip). */
 function readPacks(dir){
- const m=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));const packs=[];
+ const m=JSON.parse(fs.readFileSync(require('./island-lists.cjs').manifestFile(dir),'utf8'));const packs=[];
  for(const p of m.packs){const b=zlib.gunzipSync(fs.readFileSync(p.file.startsWith('/island/')?path.resolve(dir,'../..',p.file.slice(8)):path.join(dir,p.file))/* flip-2: v3 files live in <island root>/p/ */);const hl=b.readUInt32LE(4),start=8+hl,h=JSON.parse(b.subarray(8,start));if(h.v===4){packs.push({entry:p,chunks:chunksV4(b)});continue;}
   const u8=new Uint8Array(b.buffer,b.byteOffset,b.length),chunks=[];
   for(const c of h.chunks){const attributes={};

@@ -6,7 +6,7 @@
  * the cache is not asked for again). Only when all of it is there is this browser marked, for this build: after a new release the rule asks again, so
  * a phone never starts a pre-built load it would have to give up (it would then build the new stadium itself).
  */
-import {prefetchIsland,loadManifest,islandSideFile,fetchIslandFile} from './islandPacks';import {notePacksWarm} from '../prebuiltPath';import {bootMark} from '../boot/perfMarks';
+import {prefetchIsland,loadManifest,islandSideFile,fetchIslandFile,fetchIslandIndex} from './islandPacks';import {notePacksWarm} from '../prebuiltPath';import {bootMark} from '../boot/perfMarks';
 export type LaterPorts={phone:()=>boolean;saveData:()=>boolean;hidden:()=>boolean;/** resolves when the tab is seen again */seen:()=>Promise<void>;/** an aborter that fires when the tab hides or the page goes */watch:()=>{signal:AbortSignal;off:()=>void};/** fetches one group; false or a throw = not all of it */steps:readonly ((s:AbortSignal)=>Promise<boolean>)[];mark:()=>void;note:(s:string)=>void;pause:(ms:number)=>Promise<void>};
 const TRIES=3;
 /** True when everything is in the cache and the browser is marked. */
@@ -27,6 +27,6 @@ export function packsLater():void{
   watch(){const a=new AbortController(),f=()=>{if(document.hidden)a.abort();},g=()=>a.abort();document.addEventListener('visibilitychange',f);window.addEventListener('pagehide',g);return {signal:a.signal,off(){document.removeEventListener('visibilitychange',f);window.removeEventListener('pagehide',g);}};},
   steps:[async s=>{/* the new island's own bake: this page runs on the old one (resolveIslandBase would name that) */const r=await fetch('/island/current-s2.json',{cache:'no-cache',signal:s});if(!r.ok)return false;const c=((await r.json()) as {comic?:string}).comic;if(!c)return false;base='/island/'+c+'/packs/';await import('./areaResidency');/* the arrival set, not the whole island */return true;},
    async s=>(await prefetchIsland(base,q(s))).ok,
-   async s=>{const w=JSON.parse(new TextDecoder().decode(await fetchIslandFile(base+'world-index.json',q(s)))) as {files:Record<string,{file:string}>};for(const k in w.files)if(k!=='leftovers')await get(w.files[k].file,s);return true;},
+   async s=>{const w=JSON.parse(new TextDecoder().decode(await fetchIslandIndex(base,q(s)))) as {files:Record<string,{file:string}>};for(const k in w.files)if(k!=='leftovers')await get(w.files[k].file,s);return true;},
    async s=>{const t=(await loadManifest(base,q(s))).textures as {file:string;bytes:number;fnv?:string}|undefined;if(!t)return true;const m=JSON.parse(new TextDecoder().decode(await islandSideFile(t.file,t.bytes,t.fnv??'',q(s)))) as {atlases:{file:string;bytes:number;fnv:string}[]};for(const a of m.atlases)await islandSideFile(a.file,a.bytes,a.fnv,q(s));return true;}],
   mark:()=>notePacksWarm(true),note:s=>bootMark(s),pause:ms=>new Promise(r=>setTimeout(r,ms))});}

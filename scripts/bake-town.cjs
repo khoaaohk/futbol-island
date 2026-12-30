@@ -14,7 +14,7 @@
 // before using it (NPC definitions, the obstacle set the ramps saw, the raster size); any mismatch = today's computation.
 // usage: node --expose-gc scripts/bake-town.cjs [--out=<dir>]   (standalone: bakes the world first; in bake-island.cjs: bakeTown(r))
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto');
-const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three');
+const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire(base+'/package.json'),T=req('three'),{OLD_SHORE}=require('./island-lists.cjs');
 
 /** The finished shore field on a grid of 1/1024 (metres; the 0-to-1 values too), Dec 26 2026: at most half a millimetre off, which no
  *  picture and no step can show, and the low bytes of its numbers are then mostly 0: a phone downloads 481 KB instead of 801, with the same
@@ -89,7 +89,7 @@ function bakeTown(r,gameplaySha){
   if(process.env.FI_SHORE_FIELD!=='0')try{const t3=Date.now(),IS=c.L('lib/graphics/islandShore.ts'),FC=c.L('lib/graphics/shoreFieldCodec.ts');let field=null,quads=null;
    IS.runShoreSync(IS.shoreStepsFromPlanes(shore.planes,(f,q)=>{field=roundShore(f,IS.SHORE_LEVELS.water);quads=q;},{quads:true}));
    const src=crypto.createHash('sha1').update(Buffer.from(shore.planes.buffer,shore.planes.byteOffset,shore.planes.length)).digest('hex').slice(0,12);
-   shoreField={bytes:FC.encodeShoreField(field,quads,IS.SHORE_GRID,IS.SHORE_LEVELS,src),src,sum:FC.shoreFieldSum(field)};fieldMs=Date.now()-t3;}
+   shoreField={bytes:FC.encodeShoreField(field,quads,IS.SHORE_GRID,IS.SHORE_LEVELS,src),old:FC.encodeShoreField(field,quads,IS.SHORE_GRID,IS.SHORE_LEVELS,src,true)/* island-lists.cjs */,src,sum:FC.shoreFieldSum(field)};fieldMs=Date.now()-t3;}
   catch(e){console.warn('[town-bake] shore field skipped: '+(e&&e.message));}
   const block={v:TB.TOWN_BAKE_V,gameplay:gameplaySha,npcSig:TB.npcSig(D.NPC_DIALOGUES),npc:codes,ramps:c.ramps,rampSig:{obstacles:c.obstaclesAtRamps,roads:c.world.roads.length,paths:c.paths.length,buildings:c.world.buildings.length},shore:{w:shore.w,h:shore.h,raw:shore.planes.length}};
   return {block,shore,shoreField,entries:npcs.entries,ctx:c,stats:{npc:D.NPC_DIALOGUES.length,ramps:c.ramps.length,npcMs,shoreMs,fieldMs,ms:Date.now()-t0,tris:shore.tris,objects:shore.objects,top:shore.top,skyAtlasGzip:(()=>{try{return zlib.gzipSync(Buffer.from(c.L('lib/graphics/comicSky.ts').comicSkyAtlas()),{level:9}).length;}catch{return -1;}})()}};
@@ -97,21 +97,21 @@ function bakeTown(r,gameplaySha){
 }
 /** Writes town-<sha1>.json.gz + town-shore-<sha1>.bin.gz next to gameplay and lists them in world-index.json (`wi` updated in place). */
 function writeTownFiles(t,out,wi){
- const put=(name,raw,ext)=>{const gz=require('./island-gzip.cjs').gzipIsland(raw),sha1=crypto.createHash('sha1').update(raw).digest('hex').slice(0,12),file=`${name}-${require('./island-gzip.cjs').nameOf(gz)}.${ext}.gz`;fs.writeFileSync(path.join(out,file),gz);wi.files[name]={file,raw:raw.length,gzip:gz.length,sha1};return {raw:raw.length,gzip:gz.length};};
+ const put=(name,raw,ext,as=name)=>{const gz=as===name?require('./island-gzip.cjs').gzipIsland(raw):zlib.gzipSync(raw,{level:9}),sha1=crypto.createHash('sha1').update(raw).digest('hex').slice(0,12),file=`${as}-${require('./island-gzip.cjs').nameOf(gz)}.${ext}.gz`;fs.writeFileSync(path.join(out,file),gz);wi.files[name]={file,raw:raw.length,gzip:gz.length,sha1};return {raw:raw.length,gzip:gz.length};};
  const a=put('town',Buffer.from(JSON.stringify(t.block)),'json'),b=put('town-shore',Buffer.from(t.shore.planes.buffer,t.shore.planes.byteOffset,t.shore.planes.length),'bin');
- let c=null;if(t.shoreField){c=put('shore-field',Buffer.from(t.shoreField.bytes.buffer,t.shoreField.bytes.byteOffset,t.shoreField.bytes.length),'bin');wi.files['shore-field'].src=t.shoreField.src;wi.files['shore-field'].sum=t.shoreField.sum;}
+ let c=null;if(t.shoreField){const F=t.shoreField,one=(key,b)=>{const r=put(key,Buffer.from(b.buffer,b.byteOffset,b.length),'bin','shore-field');wi.files[key].src=F.src;wi.files[key].sum=F.sum;return r;};c=one('shore-field',F.bytes);one(OLD_SHORE,F.old);}
  fs.writeFileSync(path.join(out,'world-index.json'),JSON.stringify(wi,null,1));
  console.log(`town: raw ${a.raw} B, gzip ${a.gzip} B; town-shore: raw ${(b.raw/1024).toFixed(0)} KB, gzip ${(b.gzip/1024).toFixed(0)} KB`+(c?`; shore-field: raw ${(c.raw/1024).toFixed(0)} KB, gzip ${(c.gzip/1024).toFixed(0)} KB`:''));return {town:a,shore:b,field:c};}
 module.exports={townContext,shoreRaster,bakeTown,writeTownFiles,roundShore};
 if(require.main===module)(async()=>{
  const D=require('./bake-island-data.cjs'),args=process.argv.slice(2);let out=(args.find(a=>a.startsWith('--out='))||'').slice(6);
  if(!out){const cur=path.join(base,'public/island/current.json');const id=fs.existsSync(cur)?JSON.parse(fs.readFileSync(cur,'utf8')).comic:null;out=id?path.join(base,'public/island',id,'packs'):path.join(base,'public/island/_data-comic');}
- const wiPath=path.join(out,'world-index.json');if(!fs.existsSync(wiPath))throw new Error('no world-index.json in '+out+' (run scripts/bake-island.cjs first)');
+ const wiPath=require('./island-lists.cjs').indexFile(out);if(!fs.existsSync(wiPath))throw new Error('no world-index.json in '+out+' (run scripts/bake-island.cjs first)');
  const wi=JSON.parse(fs.readFileSync(wiPath,'utf8')),r=await D.bakeWorld('?look=comic');
  const sha=crypto.createHash('sha1').update(JSON.stringify(r.data)).digest('hex').slice(0,12);if(wi.files.gameplay&&wi.files.gameplay.sha1!==sha)console.warn(`gameplay sha1 ${sha} != world-index ${wi.files.gameplay.sha1}: the folder is from another bake`);
  const t=bakeTown(r,wi.files.gameplay?wi.files.gameplay.sha1:sha);const w=writeTownFiles(t,out,wi);
  // moved to /island/p/ like the other data files (packs-stable)
- for(const name of ['town','town-shore','shore-field']){const e=wi.files[name];if(!e)continue;const pd=path.join(base,'public/island/p');if(fs.existsSync(pd)){fs.copyFileSync(path.join(out,e.file),path.join(pd,e.file));fs.rmSync(path.join(out,e.file));e.file='/island/p/'+e.file;}}
- fs.writeFileSync(wiPath,JSON.stringify(wi,null,1));
+ for(const name of ['town','town-shore','shore-field',OLD_SHORE]){const e=wi.files[name];if(!e)continue;const pd=path.join(base,'public/island/p');if(fs.existsSync(pd)){fs.copyFileSync(path.join(out,e.file),path.join(pd,e.file));fs.rmSync(path.join(out,e.file));e.file='/island/p/'+e.file;}}
+ require('./island-lists.cjs').writeIndex(out,wi);
  console.log('town-bake '+JSON.stringify(t.stats)+' '+JSON.stringify(w));
 })().catch(e=>{console.error(e);process.exit(1);});

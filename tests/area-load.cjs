@@ -17,7 +17,7 @@ const L=mods.L=require('../scripts/pack-decoder.cjs').addV4(loadTs('lib/town/isl
 const pub=path.join(base,'public');const cur=JSON.parse(fs.readFileSync(path.join(pub,'island/current.json'),'utf8')).comic;
 const BASE=`/island/${cur}/packs/`;
 const fetchImpl=async u=>{const f=path.join(pub,u.split('?')[0]);if(!fs.existsSync(f))return new Response('nf',{status:404});return new Response(fs.readFileSync(f));};
-const raw=JSON.parse(fs.readFileSync(path.join(pub,BASE,'manifest.json'),'utf8'));
+const raw=JSON.parse(fs.readFileSync(path.join(pub,BASE,'manifest5.json'),'utf8'));
 const meta=JSON.parse(fs.readFileSync(path.join(pub,BASE,'chunks-meta.json'),'utf8')).chunks;
 const setSearch=s=>{globalThis.location={search:s};};
 (async()=>{

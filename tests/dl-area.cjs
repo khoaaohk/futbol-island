@@ -94,12 +94,12 @@ const src = f => fs.readFileSync(path.join(base, f), 'utf8');
   { const d = await pf('?pb_area=1', -1, 8), name = u => path.basename(u).replace(/-[0-9a-f]{12}\..*$/, ''), isPack = u => /\/p\/[0-9a-f]{16}\.bin$/.test(u);
     assert.ok(d.r.ok); assert.deepEqual([...d.packs].sort(), [...a.packs].sort(), 'the same packs'); assert.equal(d.packs[0], a.packs[0], 'nearest first'); assert.equal(d.r.cached, a.r.cached);
     const order = d.s.calls.map(u => isPack(u) ? 'pack' : name(u)), small = ['gameplay', 'chunks-meta', 'town', 'materials', 'handles', 'leftovers'];
-    assert.equal(order[0], 'manifest.json'); assert.ok(order.indexOf('world-index.json') <= 2); for (const k of small) assert.ok(order.includes(k) && order.indexOf(k) < order.indexOf('pack', order.indexOf('pack') + 1) + small.length, k + ' comes with the first pack: ' + order.slice(0, 12));
+    assert.equal(order[0], 'manifest5.json'); assert.ok(order.indexOf('world-index5.json') <= 2); for (const k of small) assert.ok(order.includes(k) && order.indexOf(k) < order.indexOf('pack', order.indexOf('pack') + 1) + small.length, k + ' comes with the first pack: ' + order.slice(0, 12));
     assert.ok(order.slice(0, 9).filter(k => k === 'pack').length <= 2, 'one pack at a time until the small files are in: ' + order.slice(0, 12)); assert.equal(new Set(d.s.calls).size, d.s.calls.length, 'no file twice');
     const tail = d.s.calls.slice(order.lastIndexOf('leftovers') + 3); assert.ok(tail.every(isPack)); assert.ok(d.s.peak >= L.PACK_LANES && d.s.peak <= small.length + 2, `${L.PACK_LANES} at once (${d.s.peak})`); assert.ok(d.wall < a.wall * (8 / 3) * .6, `faster than one at a time (${d.wall} ms)`);
     // the loader takes what is here: list, index, data, snapshot: no request at all; the next page load of the same file asks again
     const again = server(), io = { fetchImpl: again.fetch, caches: cacheStub() }, m = await L.loadManifest(BASE, io); assert.equal(m.packs.length, a.packs.length);
-    const idx = JSON.parse(new TextDecoder().decode(await L.fetchIslandFile(BASE + 'world-index.json', io))).files, u = k => idx[k].file.startsWith('/') ? idx[k].file : BASE + idx[k].file;
+    const idx = JSON.parse(new TextDecoder().decode(await L.fetchIslandIndex(BASE, io))).files, u = k => idx[k].file.startsWith('/') ? idx[k].file : BASE + idx[k].file;
     for (const k of ['gameplay', 'chunks-meta', 'town']) assert.equal((await L.fetchIslandFile(u(k), io)).length, idx[k].gzip, k);
     for (const k of ['materials', 'handles', 'leftovers']) assert.equal((await L.cachedIslandFile(u(k), idx[k].gzip, io)).length, idx[k].gzip, k);
     assert.deepEqual(again.calls, [], 'nothing is asked for twice'); await L.fetchIslandFile(u('gameplay'), io); assert.equal(again.calls.length, 1, 'taken once');

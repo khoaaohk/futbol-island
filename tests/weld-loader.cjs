@@ -78,7 +78,7 @@ const current=suffix=>{const f=path.join(SRC,'public/island/current'+suffix+'.js
 const BAKES={comic:current(''),s2:current('-s2')},want=arg('bake',BAKES.s2?'comic,s2':'comic').split(','),maxPacks=+arg('packs','0');
 if(!BAKES.comic&&!arg('bake','')){console.log('SKIP real bakes: no',path.join(SRC,'public/island'),'(--src=<worktree whose prebuild ran>)');}
 else for(const which of want){const id=BAKES[which]??which,dir=path.join(SRC,'public/island',id,'packs');
- const man=JSON.parse(rd(dir+'/manifest.json')),cm=JSON.parse(rd(dir+'/chunks-meta.json')),gd=JSON.parse(rd(dir+'/gameplay.json'));
+ const man=JSON.parse(rd(dir+'/manifest5.json')),cm=JSON.parse(rd(dir+'/chunks-meta.json')),gd=JSON.parse(rd(dir+'/gameplay.json'));
  const meta=new Map(cm.chunks.map(c=>[c.key,c]));DATA=gd;SLOTS=new Map();
  L.packWeld.on=undefined;delete L.packWeld.f;delete L.packWeld.r;const Wd=loadWeld();Wd.installPackWeld();assert.equal(L.packWeld.on,true);
  // run objects as prebuiltData makes them: half registered before any weld, half after (both orders happen on the device)

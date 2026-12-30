@@ -607,7 +607,7 @@ ok('25e POP-1 far night rows: the lit-window boost is per unit of light received
  const std=(em,k)=>{const m=new T.MeshStandardMaterial({vertexColors:true});m.emissive.set(em);m.emissiveIntensity=k;return m;};
  const isle=m=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(9),3));const q=new T.Mesh(g,m);q.name='island-chunk-0:0:x';return q;};
  const rig=async()=>{const sc=new T.Scene(),plain=isle(std('#000000',1)),win=std('#ffa34d',0);sc.add(plain,isle(win),new T.Group(),new T.AmbientLight('#334466',1));
-  const L=F.createFarLayer({phone:true,comic:true,fetchImpl:async u=>u.endsWith('current.json')?new Response(JSON.stringify({comic:{file:'/f.bin',bytes:1,raw:1,gpu:1,tris:3}})):new Response(file)});
+  const L=F.createFarLayer({phone:true,comic:true,fetchImpl:async u=>u.endsWith('/current2.json')?new Response(JSON.stringify({comic:{file:'/f.bin',bytes:1,raw:1,gpu:1,tris:3}})):new Response(file)});
   L.tick(sc,'comic',99);L.tick(sc,'comic',99);for(let i=0;i<400&&!/ready|failed/.test(L.S.state);i++)await new Promise(r=>setTimeout(r,10));assert.equal(L.S.state,'ready',L.S.why);return {sc,win,L,root:sc.getObjectByName('island-far')};};
  const runs=root=>root.children.map(m=>({m,c:m.geometry.attributes.color,k:m.material.color.r}));
  /** what the shader multiplies: the vertex colour (a normalized byte or a plain 16-bit number) x the material's colour */

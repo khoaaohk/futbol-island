@@ -11,7 +11,7 @@
 //  - no lamps, poles, signs, benches, fences ... (the fishing backdrop's DROPPED_KINDS), no ground overlays (flat pieces, ground / path /
 //    trail / pond / sign materials).
 // The output is ONE small add-on file per bake ('FIF1', encodeFar below: the camera views' chunk reads it without the pack decoder),
-// written as public/island/far/<sha16>.bin with the pointer public/island/far/current.json. NOTHING of the bakes is
+// written as public/island/far/<sha16>.bin with the pointer public/island/far/current2.json (current.json = file v1: island-lists.cjs). NOTHING of the bakes is
 // read-modified: the default + s2 bake folders, their packs and ids are untouched (the far step runs after both, and only writes under
 // public/island/far/). Runtime: lib/town/camViews/far.ts (lag_far, the camera views' own chunk).
 //
@@ -302,7 +302,7 @@ function panes(c,R,out){const pa=c.attributes.position,ca=c.attributes.color;if(
 
 /** Reads one bake and returns the far chunks (writer input for encodePack). */
 function farChunks(root,bakeId,L,o={}){
- const dir=path.join(root,bakeId,'packs'),man=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8')),meta=JSON.parse(fs.readFileSync(path.join(dir,'chunks-meta.json'),'utf8')),
+ const dir=path.join(root,bakeId,'packs'),man=JSON.parse(fs.readFileSync(require('./island-lists.cjs').manifestFile(dir),'utf8')),meta=JSON.parse(fs.readFileSync(path.join(dir,'chunks-meta.json'),'utf8')),
   mats=JSON.parse(fs.readFileSync(path.join(dir,'materials.json'),'utf8'));
  const metaBy=new Map(meta.chunks.map(c=>[c.key,c])),recBy=new Map(mats.recipes.map(r=>[r.mat,r]));
  let G=null;if(o.geo!==false)try{G=loadGeo(/^comics2-/.test(bakeId)?'s2':'comic');}catch(e){console.warn('[bake-island-far] POP-1 land / trestle / landmark rules OFF (could not load the world modules): '+(e&&e.message||e));}const st={wet:0,trestle:0,deck:0,landmark:0},trSrc=[];const s2=/^comics2-/.test(bakeId),want=o.tiles?new Set(o.tiles):null,byTile=new Map(),wins=[];let srcTris=0;
@@ -377,9 +377,9 @@ function farLanes(v1){const {recent,idsOf}=require('./island-pack-v4.cjs'),hl=v1
  if(A.length!==B.length)throw new Error('far: v2 tiles');A.forEach((a,i)=>{const b=B[i];if(JSON.stringify([a.k,a.n,a.c,a.h,a.r,a.m])!==JSON.stringify([b.k,b.n,b.c,b.h,b.r,b.m])||!['pos','nrm','col','gw'].every(q=>eq(a[q],b[q])))throw new Error('far: v2 is not what went in: '+a.k);});
  return {buf,cuts};}
 
-function bakeFar(root,bakeId,L,o={}){const t=Date.now(),r=farChunks(root,bakeId,L,o),e=encodeFar(r.out),lanes=farLanes(e.buf),gz=require('./island-gzip.cjs').gzipIsland(lanes.buf,{cuts:lanes.cuts});e.buf=lanes.buf;const mem=e.head.flatMap(h=>h.m);
- const sha=crypto.createHash('sha256').update(e.buf).digest('hex').slice(0,16),file='/island/far/'+sha+'.bin';
- return {bakeId,file,gz,raw:e.buf.length,bytes:gz.length,hash:P.fnv1a(gz),tiles:mem.length,supers:e.head.length,tris:r.tris,srcTris:Math.round(r.srcTris),ms:Date.now()-t,gpu:e.gpu,pop1:r.pop1,hulls:r.out.reduce((n,q)=>n+(q.r.nHull||0),0),
+function bakeFar(root,bakeId,L,o={}){const t=Date.now(),r=farChunks(root,bakeId,L,o),e=encodeFar(r.out),v1=e.buf,lanes=farLanes(v1),gz=require('./island-gzip.cjs').gzipIsland(lanes.buf,{cuts:lanes.cuts});e.buf=lanes.buf;const mem=e.head.flatMap(h=>h.m);
+ const file=(buf,gz)=>({file:'/island/far/'+crypto.createHash('sha256').update(buf).digest('hex').slice(0,16)+'.bin',gz,raw:buf.length,bytes:gz.length,hash:P.fnv1a(gz)});
+ return {bakeId,...file(e.buf,gz),old:file(v1,zlib.gzipSync(v1,{level:9}))/* v1, for older pages: island-lists.cjs */,tiles:mem.length,supers:e.head.length,tris:r.tris,srcTris:Math.round(r.srcTris),ms:Date.now()-t,gpu:e.gpu,pop1:r.pop1,hulls:r.out.reduce((n,q)=>n+(q.r.nHull||0),0),
   list:mem.map(h=>({k:h.k,t:h.t,g:h.g,b:h.b}))};}
 
 module.exports={SKIP_RECIPE,S2_BOWL,FAR_V,FAR_MAGIC,SUPER,TILE,FAR_GRID,TILE_CAP,TOTAL_CAP,HULL_MAX,HULL_MIN_H,EXACT,DROP,TREES,buildTile,farChunks,encodeFar,farLanes,bakeFar,tileOf,loadGeo,loadDecoder};
@@ -387,15 +387,14 @@ module.exports={SKIP_RECIPE,S2_BOWL,FAR_V,FAR_MAGIC,SUPER,TILE,FAR_GRID,TILE_CAP
 if(require.main===module){
  const args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};
  const root=path.resolve(base,arg('root','public/island')),only=arg('only',''),tiles=arg('tiles','')?arg('tiles','').split(','):null,grid=Number(arg('grid','0'))||undefined;
- const L=loadDecoder(),ptr={},farDir=path.join(root,'far');const W={comic:'current.json',s2:'current-s2.json'};let fail=0;
+ const L=loadDecoder(),ptr={},was={},farDir=path.join(root,'far');const W={comic:'current.json',s2:'current-s2.json'};let fail=0;
  for(const [k,f] of Object.entries(W)){if(only&&only!==k)continue;const pf=path.join(root,f);if(!fs.existsSync(pf))continue;
   try{const bakeId=JSON.parse(fs.readFileSync(pf,'utf8')).comic;const b=bakeFar(root,bakeId,L,{tiles,grid});
-   if(args.includes('--report')){console.log(JSON.stringify({...b,gz:undefined,list:b.list}));continue;}
-   fs.mkdirSync(farDir,{recursive:true});fs.writeFileSync(path.join(farDir,path.basename(b.file)),b.gz);
-   ptr[k]={bakeId,file:b.file,bytes:b.bytes,raw:b.raw,hash:b.hash,tiles:b.tiles,supers:b.supers,tris:b.tris,gpu:b.gpu};
+   if(args.includes('--report')){console.log(JSON.stringify({...b,gz:undefined,old:undefined,list:b.list}));continue;}
+   fs.mkdirSync(farDir,{recursive:true});for(const [to,f] of [[ptr,b],[was,b.old]]){fs.writeFileSync(path.join(farDir,path.basename(f.file)),f.gz);to[k]={bakeId,file:f.file,bytes:f.bytes,raw:f.raw,hash:f.hash,tiles:b.tiles,supers:b.supers,tris:b.tris,gpu:b.gpu};}
    console.log(`[bake-island-far] ${k} ${bakeId}: ${b.tiles} tiles in ${b.supers} draws, ${b.tris} triangles (source ${b.srcTris}), ${(b.bytes/1024).toFixed(0)} KB gzip, ${(b.raw/1024).toFixed(0)} KB raw, GPU ${(b.gpu/1048576).toFixed(2)} MB, ${b.ms} ms`);
    if(b.tris>TOTAL_CAP){console.warn(`[bake-island-far] ${k}: ${b.tris} triangles over the cap ${TOTAL_CAP}`);}}
   catch(e){fail++;console.warn('[bake-island-far] '+k+' FAILED: '+(e&&e.stack||e));}}
- if(!args.includes('--report')&&Object.keys(ptr).length){fs.writeFileSync(path.join(farDir,'current.json'),JSON.stringify({format:'fi-island-far',v:FAR_V,...ptr}));}
+ if(!args.includes('--report')&&Object.keys(ptr).length)for(const [f,v,p] of [['current2.json',FAR_V,ptr],['current.json',1,was]])fs.writeFileSync(path.join(farDir,f),JSON.stringify({format:'fi-island-far',v,...p}));
  process.exit(0);// never fails the site build: no pointer = no far layer (the camera views work as before)
 }

@@ -102,7 +102,7 @@ async function cacheResumeSet(a:{x:number;z:number}){if(resumeDone)return;resume
  try{if(typeof caches==='undefined')return;if(await resumeSetCached(a)){arrivalOk=true;return;}
   const ptr=await (await fetch('/island/current-s2.json',{cache:'no-cache'})).json() as {comic?:string}|null,id=ptr&&ptr.comic;if(!id)return;
   type M={content?:string;bakeId:string;packs:{id:string;file:string;bytes:number;area?:string}[];arrival?:Record<string,{x:number;z:number;packs:string[]}>};
-  const m=await (await fetch('/island/'+id+'/packs/manifest.json')).json() as M,rs=rsHook(),urls=rs?.[0](a);let want:Set<string>;
+  const m=await (await fetch('/island/'+id+'/packs/manifest5.json'/* islandPacks.ts MANIFEST_FILE */)).json() as M,rs=rsHook(),urls=rs?.[0](a);let want:Set<string>;
   if(urls&&urls.length)want=new Set(urls.map(u=>u.replace(/^https?:\/\/[^/]+/,'')));/* x1: the title's own list (absolute or root paths) */
   else{let best:{packs:string[]}|null=null,bd=1e9;for(const v of Object.values(m.arrival??{})){const d=Math.hypot(v.x-a.x,v.z-a.z);if(d<bd){bd=d;best=v;}}if(!best||bd>60)return;/* areaPacks ARRIVAL_SNAP_M */
    want=new Set();for(const p of m.packs)if(best.packs.includes(p.id)||p.area==='global')want.add(p.file);}
