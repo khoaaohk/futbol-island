@@ -117,13 +117,15 @@ const FADE='exp(p.y*vec3(.037,.027,.015))',NET_AT='(.86+.14/(fade.x*fade.y*fade.
 const LAMPS=(l:string)=>`if(uLampCol.b>.004){vec3 g=p-uLampAt.xyz;${l}+=uLampCol*exp(-dot(g,g)*uLampAt.w)*(.8+.2*sin(uTime*1.3+p.x*.4))*ao;}
  if(uPoolCol.g>.004){vec3 g=p-uPool.xyz;${l}+=uPoolCol*exp(-dot(g,g)*uPool.w)*ao;}
  if(uPingCol.g>.004){float e=distance(p,uPing.xyz)-uPing.w;${l}+=uPingCol*(exp(-e*e*2.2)+.30*step(e,0.)*exp(e*.45));}`;
+/** `field(place)` and `broad(place on the floor)`: how much of the sun gets through the waves there. */
+export const SHADES=`${NET_GLSL.slice(NET_GLSL.indexOf('float field('))}
+// the wide shade of the swell and of the clouds over it (40 to 70 m): the light lies in pools, not in one even net to the horizon
+float broad(vec2 q){return smoothstep(-.55,.60,sin(q.x*.105+1.6*sin(q.y*.071)+uTime*.05)*cos(q.y*.087-uTime*.04)+.35*sin(q.x*.041-q.y*.053));}
+`;
 const cornerOf=(beam:boolean,rays=2)=>/* glsl */`${LIGHT_VARY(beam)}uniform vec3 uCam,uSunDir,uAhead,uUp,uDown,uGlow,uSide,uFog,uOutCol,uKey${beam?',uAbove,uBelow,uFill,uLampCol,uPoolCol,uPingCol;uniform vec4 uLampAt,uPool,uPing':''};uniform vec2 uSlant,uOutDir;uniform float uFloor,uSight,uRay;
 ${TINT}
 ${RAY_WAY}${beam?'uniform sampler2D uTex;'+LAYERS(rays,true):''}
-${NET_GLSL.slice(NET_GLSL.indexOf('float field('))}
-// the wide shade of the swell and of the clouds over it (40 to 70 m): the light lies in pools, not in one even net to the horizon
-float broad(vec2 q){return smoothstep(-.55,.60,sin(q.x*.105+1.6*sin(q.y*.071)+uTime*.05)*cos(q.y*.087-uTime*.04)+.35*sin(q.x*.041-q.y*.053));}
-void corner(vec3 p,float dark){vec3 fade=${FADE},v=p-uCam;float L=max(length(v),.01);${WET}
+${SHADES}void corner(vec3 p,float dark){vec3 fade=${FADE},v=p-uCam;float L=max(length(v),.01);${WET}
  vKeep=${KEEP};vBlue=waterTint(v/L)*(1.-vKeep);vKeep*=mix(1.,mix(.50,1.,smoothstep(1.2,4.6,L)),dark);vec2 q=p.xz-uSlant*p.y;float b=broad(q),sun=field(p)*(.60+.60*b);${beam?'':'vFade=vec4(uKey*fade*sun,sun);'}float net=exp(p.y*.085)*${NET_AT}*(.58+.86*b),near=exp(-L*.055)*(1.-fade.r);
  ${beam?`/* a plant has written which way it faces (vN) and its shade (vS.y) before */float ao=vS.y,y=normalize(vN).y,s=.35+.65*ao;vSun=vec4(uKey*fade*(sun*s),1.97*net);vAmb=(mix(uBelow,uAbove,.3536)+vec3(.66,.47,.43)*(.38+.62*uFill)*(near*(.78+.22*y)))*ao+uKey*fade*vec3(.52,.40,.24)*(max(0.,.35-y)*${BOUNCE}*s);
  ${LAMPS('vAmb')}`:`vNetQ=vec4(q,vec2(sin(q.y*.9+uTime*.9),cos(q.x*.8-uTime*.8))*.10);vDim=vec4(net,${BOUNCE}/sun,near,smoothstep(8.,36.,L));`}vec3 e=rayWay(v,L),k=L>4.?rayWeights(v,e,L):vec3(0.);${beam?'vBeam=vec2(L>4.?layers(e.xy/e.z,k):0.,exp(p.y*.06));/* the second: how much light still comes through thin things so deep */':'vRay=vec4(k,e.z);'}}

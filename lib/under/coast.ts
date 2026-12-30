@@ -6,6 +6,9 @@
 import * as T from 'three';
 import {FINISH,type WaterUniforms} from './water';
 import {GRID,PIECE,PIECE_X0,PIECE_Z0} from './seaRegions';
+import {trainLayout} from '../town/trainLayout';
+import {trackAt} from '../town/trainTrack';
+import {stretches} from './railLine';
 import {whole} from './shapes';
 import {ORIGIN} from './stretch';
 /** m from land: from here on they may leap. */
@@ -29,6 +32,11 @@ export function* coastSteps(L:Land):Generator<void,{p:Float32Array;c:Uint8Array}
  for(let j=1;j<m;j++){if(j%3===2)yield;for(let i=1;i<n;i++){if(!inner(i,j)||inner(i-1,j)&&inner(i+1,j)&&inner(i,j-1)&&inner(i,j+1)&&hash(i,j*5)>.20)continue;const x=X(i)+(hash(i,j*7)-.5)*12,z=Z(j)+(hash(i*7,j)-.5)*12,f=Math.max(1,hill(x,z)),r=hash(i*11,j*3),far=f>6;
   if(!far&&r>.66){const W=3.5+hash(i,j*13)*4,D=3+hash(i*13,j)*3,H=f+3.5+hash(i*5,j*11)*hash(i,j*19)*10,k=WALL[Math.floor(hash(i*2,j*9)*4)],p=[[x-W,z-D],[x+W,z-D],[x+W,z+D],[x-W,z+D]];for(let e=0;e<4;e++){const a=p[e],b=p[(e+1)%4],s=e%2?DARK:1;tri([a[0],0,a[1]],[a[0],H,a[1]],[b[0],H,b[1]],k,s);tri([a[0],0,a[1]],[b[0],H,b[1]],[b[0],0,b[1]],k,s);tri([a[0]*1.0,H,a[1]],[x,H+1.5,z],[b[0],H,b[1]],ROOF,s);}}
   else for(let t=0;t<(far?2:3);t++){const X1=x+(hash(i+t,j*17)-.5)*15,Z1=z+(hash(i*17,j+t)-.5)*15,g=Math.max(1,hill(X1,Z1)),H=g+(far?4:6)+hash(i*t+1,j)*4,R=2.4+hash(i,j+t)*2,k=TREE[(i+j+t)%3];/* a round crown on its stem */const ring=(e:number,r:number,y:number)=>[X1+Math.cos(e*1.2566)*R*r,g+(H-g)*y,Z1+Math.sin(e*1.2566)*R*r];for(let e=0;e<5;e++){const s=.80+.20*Math.cos(e*1.2566),A=ring(e,1,.52),B=ring(e+1,1,.52),A1=ring(e,.72,.86),B1=ring(e+1,.72,.86),A0=ring(e,.6,.30),B0=ring(e+1,.6,.30),top=[X1,H,Z1];tri(A1,top,B1,k,s*1.1);tri(A,A1,B1,k,s);tri(A,B1,B,k,s);tri(A0,A,B,k,s*.78);tri(A0,B,B0,k,s*.78);}{const q=[.45,.40,.34];tri([X1-.35,0,Z1],[X1,g+(H-g)*.5,Z1],[X1+.35,0,Z1],q);tri([X1,0,Z1-.35],[X1,g+(H-g)*.5,Z1],[X1,0,Z1+.35],q);}}}}
+ yield;
+ // the Island Line on its trestles from shore to shore (owner, Dec 29 2026: the tracks are there wherever you look from): the deck's side and its top, and every post
+ {const W=col(0x7d6048),TOP=col(0x9b8468),lay=trainLayout(),t={x:0,z:0,tx:1,tz:0};for(const e of stretches()){const row=[{...trackAt(e.from,t),bed:lay.piers[e.a].bed},...lay.piers.slice(e.a,e.b+1),{...trackAt(e.to,t),bed:lay.piers[e.b].bed}].map(q=>({x:q.x,z:q.z,tx:q.tx,tz:q.tz,bed:q.bed}));
+  for(let i=0;i+1<row.length;i++){const a=row[i],b=row[i+1],at=(q:typeof a,v:number,y:number)=>[q.x+q.tz*v,q.bed+y,q.z-q.tx*v];for(const v of [-1.3,1.3]){tri(at(a,v,-.45),at(b,v,-.45),at(b,v,.12),W);tri(at(a,v,-.45),at(b,v,.12),at(a,v,.12),W);}tri(at(a,-1.3,.12),at(b,-1.3,.12),at(b,1.3,.12),TOP);tri(at(a,-1.3,.12),at(b,1.3,.12),at(a,1.3,.12),TOP);}
+  for(let k=e.a;k<=e.b;k++){const p=lay.piers[k],h=p.main?.42:.24;for(const v of [-1.1,1.1])for(const [du,dv] of [[h,0],[0,h]]){const at=(s:number,y:number)=>[p.x+p.tx*du*s+p.tz*(v+dv*s),y,p.z+p.tz*du*s-p.tx*(v+dv*s)];tri(at(-1,-1.2),at(1,-1.2),at(1,p.bed-.4),W,du?.82:1);tri(at(-1,-1.2),at(1,p.bed-.4),at(-1,p.bed-.4),W,du?.82:1);}}}}
  yield;return{p:P.slice(0,N),c:C.slice(0,N)};}
 export function createCoast(U:WaterUniforms,uTop:{value:T.Vector3[]},s:{p:Float32Array;c:Uint8Array}){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(s.p,3));g.setAttribute('tone',new T.BufferAttribute(s.c,3,true));
  const m=new T.ShaderMaterial({uniforms:{uTop,uKey:U.uKey,uFill:U.uFill,uCam:U.uCam},side:T.DoubleSide,vertexShader:'attribute vec3 tone;varying vec3 vC,vP;void main(){vC=tone*tone;vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
