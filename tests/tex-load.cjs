@@ -85,15 +85,17 @@ for(let i=0;i<A.chunks.length;i++){const a=A.chunks[i].geometry,b=B.chunks[i].ge
  for(const k in a.attributes){const x=a.attributes[k].array,y=b.attributes[k].array;assert.ok(Buffer.from(x.buffer,x.byteOffset,x.byteLength).equals(Buffer.from(y.buffer,y.byteOffset,y.byteLength)),'chunk '+i+' '+k);}
  assert.equal(B.keys[i],A.keys[i],'chunk key '+i+' (material fingerprint)');}
 ok(`switch on: ${B.chunks.length} chunks bit-identical, every chunk key (material fingerprint) unchanged: the pre-built island's keys still match`);
-const ids=new Set(Object.keys(MAN.map).filter(id=>MAN.atlases[MAN.map[id].a].set!==2));assert.equal(B.state.used,ids.size,'every baked picture of the build taken once: '+B.state.used+' / '+ids.size);
+// Dec 30 2026: the owner had these two boards taken away; their pictures stay in the shared sheets until the sheets are baked again
+const RETIRED=['tex:sign:beach-soccer-play-barefoot', 'tex:sign:kick-in-or-throw-in-your-choice'];for(const id of RETIRED)assert.ok(MAN.map[id]&&!B.canvases.some(c=>String(c).includes(id)),id+': still on the sheets, drawn by nobody');
+const ids=new Set(Object.keys(MAN.map).filter(id=>MAN.atlases[MAN.map[id].a].set!==2&&!RETIRED.includes(id)));assert.equal(B.state.used,ids.size,'every baked picture of the build taken once: '+B.state.used+' / '+ids.size);
 // canvases: the baked families make none (the café keeps its 512x384 chalkboard canvas instead of the atlas canvas)
 const famOf=s=>/world\.ts:\d+:\d+\)? \| .*sign|drawSignPlate/.test(s)?'sign':null;void famOf;
-const BAKED=99,drop=A.canvases.length-B.canvases.length;
+const BAKED=97,/* 99 less the two retired boards */drop=A.canvases.length-B.canvases.length;
 console.log(`     canvases at build: off ${A.canvases.length}, on ${B.canvases.length} (-${drop}); compressed textures bound ${B.compressed.size}`);
-assert.equal(drop,BAKED-1,'canvases: the 99 baked pictures make none; the café adds back its small chalkboard canvas (98 fewer)');
+assert.equal(drop,BAKED-1,'canvases: the 97 baked pictures make none; the café adds back its small chalkboard canvas (96 fewer)');
 const rest=B.canvases.map(c=>c.stack).filter(s=>/drawSignPlate|drawArcadeHalo|paintRipples|parkingFloorTexture|parkingSignTexture|drawKitShopLettering|drawMuseumLettering|drawPlazaFlagAtlas|drawComicAtlas|stationAtlas|drawArt|trainWraps\.ts/.test(s));
 assert.deepEqual(rest,[],'a baked family still made a canvas');
-ok('switch on: no canvas for any baked family (98 fewer at build; the café keeps only its 512x384 chalkboard)');
+ok('switch on: no canvas for any baked family (96 fewer at build; the café keeps only its 512x384 chalkboard)');
 // the café split: baked static art + the live board quad (ownDraw, not merged)
 {let board=null,signs=null;B.scene.traverse(o=>{if(o.name==='half-time-cafe-board')board=o;if(o.name==='half-time-cafe-signs')signs=o;});
  assert.ok(board&&board.userData.ownDraw,'café board quad');assert.ok(!board.material.map.isCompressedTexture&&board.material.map.image.width===512&&board.material.map.image.height===384,'live board canvas 512x384');
@@ -137,10 +139,10 @@ function extras(W){const L=W.load,c0=W.canvases.length,s0=W.steps.length,out={};
  ok(`tex-more switch on: bean face / digits / FX / sky from the lossless download, badge / knockout / labels / coach / fishing / vending art baked; canvases made: ${E.canvases.join(' ')||'none'} (the vending coin readout only)`);}
 {const E2=extras(A);assert.ok(E2.canvases.length>=8,'switch off draws them: '+E2.canvases);assert.ok(!E2.badge.isCompressedTexture&&!E2.vend.map.isCompressedTexture&&E2.vend.customProgramCacheKey().startsWith('vending-printed-face-v1|'),'switch off: today');
  ok(`switch off: they draw as today (${E2.canvases.length} canvases: ${[...new Set(E2.canvases)].join(' ')})`);}
-// &pb_tex2=0: the build's 99 stay baked, this job's families draw, and their atlases are not fetched / not counted
-{const P=await world('?look=comic&pb_tex=1&pb_tex2=0',{on2:false});const E=extras(P);assert.equal(P.state.used,99);assert.ok(!E.badge.isCompressedTexture,'pb_tex2=0: badge drawn');assert.ok(E.face.image.data?.[1]!==((31+1120)&255),'pb_tex2=0: face drawn');
+// &pb_tex2=0: the build's 97 stay baked, this job's families draw, and their atlases are not fetched / not counted
+{const P=await world('?look=comic&pb_tex=1&pb_tex2=0',{on2:false});const E=extras(P);assert.equal(P.state.used,97);assert.ok(!E.badge.isCompressedTexture,'pb_tex2=0: badge drawn');assert.ok(E.face.image.data?.[1]!==((31+1120)&255),'pb_tex2=0: face drawn');
  assert.ok(E.canvases.length>=8,'pb_tex2=0: tex-more families draw');assert.deepEqual(E.state.fallbacks,{},'pb_tex2=0 is not a fallback (no beacon)');assert.ok(!E.steps.some(s=>s.startsWith('tex:fallback')));
- ok(`&pb_tex2=0: the build's 99 pictures stay baked, the tex-more families draw (${E.canvases.length} canvases), no fallback beacon`);}
+ ok(`&pb_tex2=0: the build's 97 pictures stay baked, the tex-more families draw (${E.canvases.length} canvases), no fallback beacon`);}
 // default: the 4 lossless families are shipped DARK (the title warm-up makes them before any download lands): drawn, not fetched, no beacon
 {const D=await world('?look=comic&pb_tex=1',{});const E=extras(D);
  {const X=D.X;X.__setIslandTexturesForTest(null);assert.equal(X.bakedPixels('tex:bean-face:atlas'),null);assert.deepEqual(X.islandTexturesState().fallbacks,{},'dark + no manifest yet: no late beacon');X.__setIslandTexturesForTest(MAN,a=>a.codec==='raw-gz'?fakeRaw(a):fakeAtlas(a));}
