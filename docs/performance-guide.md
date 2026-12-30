@@ -9405,22 +9405,52 @@ Local commits on `live-games`, not released. Owner: "easy to switch players, eas
 - Cost at one place on one build (upright phone, 60 frames a second in both): 11v11 74 or 75 draws against 75 to 78 with `?match_easy=0`, sand 50 to 57 against 57 or 58; the picture reaches further, so sand has more triangles (180 to 200 thousand against 160), the 11v11 the same (212 thousand).
 - No phone has played it yet.
 
-## Smaller island files and less kept in memory (Dec 30 2026, lane SLIM, branch `slim-1`; built, NOT verified: `_recovery-nov20/dec29/SLIM-HANDOFF.md`)
+## Smaller island files and less kept in memory (Dec 30 2026, lanes SLIM-1 and SLIM-2, branch `slim-1`; not deployed, no phone test)
 
-Measured first, on live (3cc1c1ecc, new stadium): the title page fetches 14.83 MB (packs 4.76, pictures 4.76, scripts 3.43, island json .74, shore field .49, picture decoder .26, images .26), the first minute in town 5.14 MB more (packs 4.02, scripts .44, far layer .39, sound .22).
+The same island in fewer bytes. The new stadium's line comes first: that is today's island.
 
-| file, bytes on the wire | live | `slim-1` |
+| file, bytes on the wire | release-7 | `slim-1` |
 |---|---|---|
-| packs, new stadium (raw) | 8,919,222 (52.9 MB) | 6,125,776 (36.2 MB) |
-| packs, old stadium (raw) | 8,810,999 (53.8 MB) | 6,067,377 (36.6 MB) |
-| shore field | 492,567 | 302,914 |
-| far layer | 389,608 | 193,041 |
-| gameplay, chunks-meta, handles, town-shore, leftovers, materials | 877,140 | 829,317 |
+| packs, new stadium (unpacked) | 8,919,222 (52.9 MB) | 6,127,435 (35.7 MB) |
+| its first area, what a first visit waits for | 4,761,280 | 3,251,097 |
+| packs, old stadium (unpacked) | 8,810,999 (53.8 MB) | 6,039,440 (36.1 MB) |
+| its first area | 4,889,345 | 3,321,445 |
+| shore field | 492,567 | 305,734 |
+| far layer | 389,608 | 193,184 |
+| gameplay, chunks-meta, handles, town-shore, leftovers, materials, town | 877,928 | 830,118 |
 
-- **Packs v4** (`scripts/island-pack-v4.cjs` writes, `lib/town/islandPackV4.ts` reads, in the worker): one kind of byte of all pieces lies together (28 lanes), a corner that comes again is named by how long ago it was used, normals are octahedral with 9 bits or follow from their first triangle, colours are a brightness and two hues. Places, triangles, picture places, remaps and bounds come back bit for bit. Against live a normal is the same (two of three) or one 8 bit step off; as floats at most 1.2 degrees in a sample of 593,422 corners, 8.4 % over .3. Colours at most .24 of one of 255 steps. The bake reads every pack back with the page's decoder and stops on a difference. `FI_PACK_V=3` writes the old packs.
+- **Packs v4** (`scripts/island-pack-v4.cjs` writes and describes the format, `lib/town/islandPackV4.ts` reads, in the worker): one kind of byte of all pieces lies together (31 lanes), a corner that comes again is named by how long ago it was used. Places, triangles, normals, colours, remaps and bounds are the bits release-7 has; the places in the pictures (uv) lie on steps of 2^-14, so two lists in five are up to 2^-15 of a picture off, the limit the packs have always had. The bake reads every pack back with the page's decoder and stops on a difference (`scripts/pack-v4-check.cjs`). `FI_PACK_V=3` bakes the packs of before.
+- **Why the normals and colours are exact:** `prebuilt-image` allows a normal .3 degrees and a colour 2^-13 against the built island, and the old rounding already takes .234 degrees and the whole 2^-13. A second rounding (the first v4 had 9 bit normals and square root colours) goes over. **Why that costs nothing:** a normal is guessed from the triangles around its corner (their area-weighted sum in 32 bit floats, the same number on every device) and only the small step from there is written; a colour is guessed from one of the last 32 hues, its green and the light the bake painted in by the normal (world.ts `bakePiece`: tops 1.03, undersides .62, warm and cool side). Whoever changes that light changes it in both files too: the packs stay right, they only grow.
+- **Pages that are open while this comes out** (`scripts/island-lists.cjs`, `tests/old-pages.cjs`): their code knows manifest v4 and would refuse v5 and build the island itself. So the new lists have new names (`manifest5.json`, `world-index5.json`, `far/current2.json`) and under the old names stands the same island in the old form, with the very pack files release-7 has. It costs 18.0 MB on the server and nobody a download. Drop it with the next release. Earlier: release 6 (3 -> 4) sent open pages to their own build; a new bake of the same form never did. The other way round (the site goes back to release-7) a page of this release finds no new names and takes the old ones.
+- **Names:** a small file is named by its packed bytes (`nameOf` in `scripts/island-gzip.cjs`), not by its content: the page checks the packed length, and a returning visitor still holds the file of before under the old name.
 - **Shore field v3**: whole numbers on the 1/1024 m grid they already sit on, and the exposure as its 8 m points. **Far layer v2**: ids and palettes in lanes. Both give the same bits as before.
-- **`scripts/island-gzip.cjs`**: an ordinary gzip file, cut where the content changes and packed part by part. Name such a file by its packed bytes (`nameOf`), not by its content: the page checks the packed length, and a returning visitor still holds the old file under the old name.
-- **Memory** (heap picture on live, not measured again yet): the load diary kept its last walk (10.3 MB), the rest places of things that react 4.6 -> 2.3 MB, the stadium's kits 4.2 MB and 26 house fronts waiting for their dress 5.2 MB are let go.
-- **Memory on live**, MB, js heap / typed arrays, then the page's and the graphics process: title 59 / 105, 417, 299; town after a minute 139 / 90, 670, 567; after a flight round 170 / 92, 760, 655; ashore after a dive 184 / 100, 877, 678; surf 188 / 96, 887, 692.
-- **Reading a pack on the Mac** (every sixth pack): warm 25 -> 35 ms, longest step 1.42 -> .88 ms; cold 35 -> 59 ms, longest 3.69 -> 4.86 ms. A phone has to confirm this.
-- **Looked at and left:** triangles that lie twice 5.2 % (front and back of leaflets), faces that look down 4.2 % (they close the shadows), no area .35 %; harder zstd for the pictures .5 %; byte planes for `handles` (worse); rounding `gameplay.json` (100 KB, but it is the ground you walk on); 4 byte colours on the chip (about 11 MB, every paint program would change); the shore picture's source 1.67 MB, which the sea floor painter replaces before the upload; the palms' .7 MB come back through the format, their 1,046 shapes are all different.
+- **`scripts/island-gzip.cjs`**: an ordinary gzip file, cut where the content changes and packed part by part, each part in the way that suits it.
+- **The bake needs its files on the server:** every new script it loads has to be in `.vercelignore` (`tests/vercelignore-scripts.cjs`). Without that line the site would have been built without the ready-made island.
+- **Packs or the phone's own build:** the rule counts 3.11 MB for the first area (`PB_ALL_FIRST_BYTES`, was 4.55), so the packs win on slower lines than before: on the reference chip from 3.2 Mbit/s (was 4.4), on one four times slower from .8 (was 1.1).
+- **Memory:** the load diary kept its last walk (10.3 MB), the rest places of things that react 4.6 -> 2.3 MB, the stadium's kits 4.2 MB and 26 house fronts waiting for their dress 5.2 MB are let go.
+
+**Measured** (Mac, headless Chrome, release-7 and `slim-1` by turns, built with the same public settings; no phone yet):
+
+| | release-7 | `slim-1` |
+|---|---|---|
+| first visit, chip slowed 4 times, 5 Mbit/s: Play to control (3 each, middle one) | 17.0 s | 16.4 s |
+| the same at 20 Mbit/s (2 each) | 8.2, 8.4 s | 8.0, 8.1 s |
+| chip as it is, 5 Mbit/s (2 each) | 13.7, 13.8 s | 11.1, 11.1 s |
+| reload, chip slowed 4 times (5 each) | 4.1 to 4.4 s | 4.2 to 4.3 s |
+| longest stop in the first visit, 5 / 20 Mbit/s | .33 / .49 s | .34 / .49 s |
+| downloaded on the title / in the first minute after it | 14,480 / 5,393 KB | 12,779 / 3,949 KB |
+| lists in the page's memory (js + arrays) on the title / in town / after a flight, two rounds | 165, 164 / 233, 232 / 244, 255 MB | 155, 155 / 218, 218 / 242, 241 MB |
+| the page's process on the title / in town | 420 / 503 MB | 403 / 491 MB |
+| a flight over the whole island, chip slowed 4 times (2 each): pictures later than 50 ms, the longest | 6 and 6, 117 ms | 5 and 4, 83 ms |
+| downloaded in that flight | 4.16 MB | 2.88 MB |
+| the first area on a fresh page, unpack + read: WebKit | 36 + 100 ms | 30 + 92 ms |
+| the same in Chrome, chip slowed 4 times (in the worker) | 129 + 220 ms | 119 + 502 ms |
+| the longest single piece of reading, Chrome, chip slowed 4 times | 5.9 to 10.2 ms | 5.3 to 6.7 ms |
+
+- **The reading costs Chrome more:** .27 s of the worker's time for the first area on a chip slowed four times. It does not show in the first visit (the worker is not what the page waits for), a reload or a flight. In WebKit, the iPhone's engine, it costs nothing.
+- **The rule at its edge:** chip slowed four times, 1.5 Mbit/s: the ready-made island and the own build both take 38 s (two visits each), but the build stops the page for 1.06 s in one piece against .33. The rule now takes the packs there (`tests/pack-first.cjs`).
+- **Three packs at once:** in a flight three packs are read at the same time and each gives way in the middle of a chunk. The scratch lists of the reader are good for ONE list only; what a later list needs belongs to the pack (`K` in islandPackV4.ts). A first version mixed this up: packs were refused now and then, colours could have been false. `tests/pack-v4.cjs` 3b and 5 read three at once.
+- **Pictures:** 13 views at three hours, phone and desktop, beside release-7 and release-7 beside itself: nothing on the island differs, what differs moves by itself (the visitor's own bean, speech bubbles, walkers, bunting, a camera that settles a point higher or lower).
+- **Memory after a flight:** compare it at the same spot. The chip holds 73 MB of pictures in one place and 83 MB at the start spot, on release-7 and here alike (same spots: 83.1 against 81.6 MB, 74.4 against 72.9).
+- **Looked at and left:** triangles that lie twice 5.2 % (front and back of leaflets), faces that look down 4.2 % (they close the shadows), no area .35 %; exact places in the pictures (about +235 KB an island as plain floats, calculated, for a sixteenth of a point of a 2,048 point picture at most); harder zstd for the pictures .5 %; byte planes for `handles` (worse); rounding `gameplay.json` (100 KB, but it is the ground you walk on); 4 byte colours on the chip (about 11 MB, every paint program would change); the shore picture's source 1.67 MB, which the sea floor painter replaces before the upload; the palms' .7 MB come back through the format, their 1,046 shapes are all different; cutting the lanes into halves for gzip (.05 % for three times the time).
+- **Where it started** (SLIM-1). Measured first, on live (3cc1c1ecc, new stadium): the title page fetches 14.83 MB (packs 4.76, pictures 4.76, scripts 3.43, island json .74, shore field .49, picture decoder .26, images .26), the first minute in town 5.14 MB more (packs 4.02, scripts .44, far layer .39, sound .22).
