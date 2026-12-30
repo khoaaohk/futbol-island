@@ -98,6 +98,8 @@ const S2L=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Run
 /** SPEED-1: so long a phone's own build waits for the comic dress (roofLife, lawnLife: files of their own, asked for in the middle of the build); on a line
  *  that died the browser only gives up after 120 s. The bowl's file is asked for with the town's code: no limit, as before. */
 const LAZY_WAIT_MS=2e4;
+/** Station boards are mostly white: at the signs' usual night strength (.75) they shone out of the dark (owner, Dec 30 2026). Low enough to sit in the night, bright enough to read. */
+const STATION_SIGN_NIGHT=.3;
 if(S2RT&&!S2RT.mod&&typeof window!=='undefined')S2RT.wait=import('./stadium2/mount').then(m=>{S2RT.mod=m;},()=>{/* no bowl */}).finally(()=>{S2RT.wait=null;});
 
 
@@ -1886,7 +1888,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // A/B switch for heat measurements (localStorage 'fi-no-train' = '1': the island without the line; never set by the game).
   const noTrain=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-train')==='1';}catch{return false;}})();if(paceDue())yield;
   imgFree('train-rail');wBeacon('w:train-rail');if(!noTrain)try{train=(yield* buildTrainWorld__steps({put,lit,town,obstacles,walkSurfaces,boardMaterial:(draw,texId)=>{/* tex-load: the baked board / station art, else drawn */const texture=bakedTexture(texId)??new T.CanvasTexture(draw());texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);
-    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}}));}catch(error){console.error('Island Line failed to build',error);}
+    const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});material.userData.nightGlow=STATION_SIGN_NIGHT;materials.push(material);nightSigns.push(material);return material;}}));}catch(error){console.error('Island Line failed to build',error);}
   if(memSlices)yield;// mem_scratch (Nov 30 2026, audit/MEMLOAD-NOV30.md): a task boundary after a big builder, so the engine can collect its garbage
   imgFree('easel-etc');wBeacon('w:easel-etc');if(paceDue())yield;
   // Summit Isle painting easel (lib/town/paintEaselWorld.ts, Oct 14 2026): easel, stool and paint table, static and batched.
@@ -2397,7 +2399,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     const noTrain=(()=>{try{return typeof localStorage!=='undefined'&&localStorage.getItem('fi-no-train')==='1';}catch{return false;}})();
     // snap-next: the MINIMAL Island Line (liveOnly: tube + plug + catenary, update / boreDepth; no track, station, portal or board)
     if(!noTrain)try{train=(yield* buildTrainWorld__steps({put,lit,town,obstacles,walkSurfaces,liveOnly:true,boardMaterial:(draw,texId)=>{/* not called with liveOnly */const texture=bakedTexture(texId)??new T.CanvasTexture(draw());texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;textures.push(texture);releaseAfterUpload(texture);boards.push(texture);
-      const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});materials.push(material);nightSigns.push(material);return material;}}));}catch(error){console.error('Island Line failed to build',error);}
+      const material=new T.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:'#ffe1aa',emissiveIntensity:0,roughness:.9});material.userData.nightGlow=STATION_SIGN_NIGHT;materials.push(material);nightSigns.push(material);return material;}}));}catch(error){console.error('Island Line failed to build',error);}
     if(train)train.addMoved(h.trainMoved-train.movedProps());tl.push(performance.now());if(paceDue())yield;
     // what the LIVE constructors made that is static (it is in the chunks / leftovers): out of the scene, never batched
     const liveByName=new Map<string,T.Object3D>();
