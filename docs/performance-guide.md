@@ -9158,3 +9158,10 @@ Whoever surfs sees nobody else: the ride is a picture of its own with two island
 - **Would need the relay or the owner's word** (nothing of it is built): which ride somebody uses below could go in the unused gait slot of the `Cap.Anim` tail (-1 for a swimmer today; old pages and today's
   relay let 1 to 3 through unread), but it tells more about a person than now. Surfers who see each other ride need a true place and phase on the wire: a new mode and The Point's sea in the relay's bounds,
   and in the ride people who duck and rise with its waves: about 9 more draws and three more bodies in the heaviest picture of the game.
+
+### Shade colours on the land, 29 December 2026 (branch shade-1, not deployed, no phone test)
+
+- Shade kept 44 / 56 / 87 % of a sunny road's red / green / blue, so it read as navy. Now about 70 / 77 / 95 % by day; softer violet at sunset; night unchanged.
+- One number, `uAirShade.w` (`islandLighting.ts` ISLAND_AIR), lifts the shade fill in the existing light chunk (`comicLook.ts`): one multiply-add in the lit shader. No pass, texture, draw call or uniform more.
+- Only scenes with `userData.air` have it: the sea, the surf, the dive and the rooms keep their light. Off switch: set the fourth number to 0.
+- Judge a shade change on a WHOLE street in shade (47,-133 looking 2.0), not only on a thin shadow: a thin one hid a blue cast at sunset.
