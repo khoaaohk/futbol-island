@@ -21,7 +21,7 @@ import type {Upright} from './postImage';
 /** Metres: full model up to here; bents in a model at most; the raked piles before the posts: their half width, how far out they start and how far they lean over the height the island shows. */
 export const TRESTLE={near:19,most:14,pile:.10,out:.14,rake:.26,/** Room between two ties. */panel:3.9} as const;
 /** Old wood in the sea (owner, Dec 30 2026: no stripes; bare weathered wood, and what grows on it close to its own tone): dark and wet in the deck's shade, pale brown where the light is, darker again at the foot. */
-const WOOD=rgb('#8a6b4e'),SHADE=rgb('#5f5646'),BARE=rgb('#8a7459'),LOW=rgb('#75634f'),DEEP=rgb('#5f5347'),TIE=rgb('#776550'),BEAM=rgb('#7a5f49'),FOOT_=rgb('#75635a'),CAP=rgb('#a79f92'),
+const WOOD=rgb('#8a6b4e'),SHADE=rgb('#5f5646'),BARE=rgb('#8a7459'),LOW=rgb('#75634f'),DEEP=rgb('#5f5347'),TIE=rgb('#776550'),BEAM=rgb('#7a5f49'),FOOT_=rgb('#75635a'),CAP=rgb('#4a4336'),
  WEED=rgb('#5f6a42');
 /** So much is grown over at a height: nothing at the water line, most of it by the foot. */
 const grown=(y:number,g:number)=>{const k=Math.max(0,Math.min(1,-y/Math.max(.6,-g)));return .66*k*k+.34*Math.max(0,Math.min(1,-y/2.8));};
@@ -33,8 +33,8 @@ export function bents():Standing[]{const L=trainLayout();return L.piers.map((p,k
 export const pileAt=(b:Standing,y:number)=>b.half+TRESTLE.out+TRESTLE.rake*Math.max(0,(b.top+.38-y)/(b.top+1.65));
 export function pileFoot(b:Standing,q:Post){let y=-q.d;for(let i=0;i<4;i++)y=-(q.d+q.dv*Math.sign(q.v)*pileAt(b,y));return y;}
 /** What of each bent comes through the water line: its two posts and the raked pile before each. The ceiling shows them going on (postImage.ts). */
-export const uprights=():Upright[][]=>bents().map(b=>b.posts.flatMap(q=>{const yaw=Math.atan2(b.p.tx,b.p.tz),l:Upright[]=[{x:q.x,z:q.z,half:b.half,deep:q.d,yaw}];
- if(!b.p.main){const s=Math.sign(q.v),v=pileAt(b,0)*s,r=TRESTLE.rake/(b.top+1.65)*s;l.push({x:q.x+b.p.tz*v,z:q.z-b.p.tx*v,half:TRESTLE.pile,deep:-pileFoot(b,q),yaw,lean:r});}return l;}));
+export const uprights=():Upright[][]=>bents().map(b=>b.posts.flatMap(q=>{const yaw=Math.atan2(b.p.tx,b.p.tz),l:Upright[]=[{x:q.x,z:q.z,half:b.half,deep:q.d,yaw,deck:b.p.bed+.03}];
+ if(!b.p.main){const s=Math.sign(q.v),v=pileAt(b,0)*s,r=TRESTLE.rake/(b.top+1.65)*s;l.push({x:q.x+b.p.tz*v,z:q.z-b.p.tx*v,half:TRESTLE.pile,deep:-pileFoot(b,q),yaw,deck:b.p.bed+.03,lean:r});}return l;}));
 /** A squared timber that stands: rows from the top down, each with its middle, half width, colour and shade; the grain runs along it. */
 function pole(o:Shape,rows:readonly {x:number;y:number;z:number;h:number;c:V3;ao:number;/** How much grows there. */on?:number}[],tx:number,tz:number,pat:number){
  for(let f=0;f<4;f++){const a=f*Math.PI/2,n0=Math.round(Math.cos(a)),n1=Math.round(Math.sin(a)),s0=-n1,s1=n0,b=o.n;/* the way it faces (along, across), and the way along that face */
@@ -58,7 +58,7 @@ function bent(o:Shape,b:Standing,far:boolean){const {p,top,half}=b,{tx,tz}=p,at=
    for(let j=0;j<2;j++)for(let i=0;i<4;i++){const e=(i+1)%4;o.idx.push(n+j*4+i,n+j*4+4+e,n+j*4+4+i,n+j*4+i,n+j*4+e,n+j*4+4+e);}
    growth(o,b,q,b.k*977+(q.v>0?13:0));}
   if(!p.main){const s=Math.sign(q.v),f=pileFoot(b,q),r=(y:number,c:V3,ao=1)=>{const v=pileAt(b,y)*s,c0=[q.x+tz*v,q.z-tx*v];return{x:c0[0],y,z:c0[1],h:TRESTLE.pile,c,ao};},l=[r(top+.38,SHADE,.5)];if(!far&&f<-1.6){l.push(r(0,SHADE,.5));if(f<-4)l.push(r(-2.8,BARE,.95));}l.push(r(f-.5,DEEP,.7));if(far)beam(o,[l[0].x,l[0].y,l[0].z],[l[1].x,l[1].y,l[1].z],.1,.1,[tx,0,tz],TIE,true);else pole(o,l,tx,tz,-.3);}}
- /* the cap the deck lies on */{const w=p.main?1.75:1.55,l=p.main?.6:.35;if(far)beam(o,at(0,-w,top+.2),at(0,w,top+.2),l,.2,[tx,0,tz],CAP,true);else beam(o,at(0,-w,top+.2),at(0,w,top+.2),l,.2,[tx,0,tz],CAP);}
+ /* the cap the deck lies on, in its shade like the tops of the posts: where the deck is low it hangs in the water. Just over the water line it is left out: a trough of the swell would show a stub of it */if(top<0||top>.3){const w=p.main?1.75:1.55,l=p.main?.6:.35;if(far)beam(o,at(0,-w,top+.2),at(0,w,top+.2),l,.2,[tx,0,tz],CAP,true);else beam(o,at(0,-w,top+.2),at(0,w,top+.2),l,.2,[tx,0,tz],CAP);}
  for(const [y0,y1] of panels(b)){const e=PIER_COLUMN_OFFSET+half+.16,c=TIE;beam(o,at(half+.05,-e,y0),at(half+.05,e,y0),.07,.10,[tx,0,tz],c,far);if(y1<y0){for(const s of [-1,1])beam(o,at(s*(half+.03),-PIER_COLUMN_OFFSET*s,y0-.1),at(s*(half+.03),PIER_COLUMN_OFFSET*s,y1+.1),.05,.085,[tx,0,tz],c,far);}}}
 /** Ties and the braces between them: [height of a tie, of the next one under it (the same: the last)]. Only where a bent is tall. */
 export function panels(b:Standing):[number,number][]{const g=-Math.min(b.posts[0].d,b.posts[1].d),y0=-.8,y1=g+1.0,H=y0-y1;if(H<1.9)return[];const n=Math.max(1,Math.round(H/TRESTLE.panel)),o:[number,number][]=[];for(let i=0;i<=n;i++)o.push([y0-H*i/n,i<n?y0-H*(i+1)/n:y0-H*i/n]);return o;}
