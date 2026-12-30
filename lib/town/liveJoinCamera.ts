@@ -43,18 +43,19 @@ export const createJoinCamFrame=():JoinCamFrame=>({ex:0,ey:0,ez:0,lx:0,ly:0,lz:0
 
 /** How far the side view stands off: the whole width of the pitch in the picture, and enough of its length. */
 function sideDist(pitch:JoinCamPitch,aspect:number){
-  const tb=Math.tan(SIDE_PITCH+17*Math.PI/180),dv=tb*(pitch.width/2+1)/(tb*Math.cos(SIDE_PITCH)-Math.sin(SIDE_PITCH)),dh=(aspect<.8?12:18)/(TAN_HALF_FOV*Math.max(.3,aspect));
+  const tb=Math.tan(SIDE_PITCH+17*Math.PI/180),dv=tb*(pitch.width/2+1)/(tb*Math.cos(SIDE_PITCH)-Math.sin(SIDE_PITCH)),dh=(aspect<.8?pitch.length>60?13.3/* from where Shoot comes up, the goal is in the picture */:12:18)/(TAN_HALF_FOV*Math.max(.3,aspect));
   return Math.min(90,Math.max(26,Math.max(dv,dh)));
 }
 /** The view a live match starts with (owner, Dec 29 2026: "by default have it start with this view"). The button goes on from here. */
 export const JOIN_CAM_START:JoinCamAngle='side';
 /** The side view looks this far ahead of me (metres along the attack; `me`, `ball` = places on that axis, 0 = the middle of the pitch): as far as it
- *  takes to have the ball in the picture, and the goal I attack while I am on the ball and it is near enough. I always stay in the picture. Pure. */
+ *  takes to have the ball in the picture, and the goal I attack while I can shoot and it is near enough (`onBall`). I always stay in the picture. Pure. */
 export function sideLead(me:number,ball:number,onBall:boolean,pitch:JoinCamPitch,aspect:number){
-  const half=TAN_HALF_FOV*aspect*sideDist(pitch,aspect),edge=half*.92-1,end=pitch.length/2,cap=half*.7;let c=me;
+  const half=TAN_HALF_FOV*aspect*sideDist(pitch,aspect),edge=half*.92-1,end=pitch.length/2,cap=half*.7,far=half*.85;let c=me;
   if(Number.isFinite(ball)){if(ball-c>edge)c=ball-edge;else if(c-ball>edge)c=ball+edge;}
-  if(onBall&&end-me<cap+edge)c=Math.max(c,end-edge);
-  return Number.isFinite(c)?Math.max(-cap,Math.min(cap,c-me)):0;
+  c=Math.max(me-cap,Math.min(me+cap,c));
+  if(onBall&&end-me<far+edge)c=Math.max(c,Math.min(me+far,end-edge));
+  return Number.isFinite(c)?c-me:0;
 }
 /** Is the ground at (x, y, z) in the picture of lens `o` (a little inside its edges)? */
 export function lensSees(o:JoinCamFrame,aspect:number,x:number,y:number,z:number){
