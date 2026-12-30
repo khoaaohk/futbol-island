@@ -172,7 +172,8 @@ export function buildDiveTells(spot:DiveSpot){
  geo.setAttribute('color',new T.Float32BufferAttribute(C,3));geo.setAttribute('aTell',new T.Float32BufferAttribute(A,4));
  geo.boundingSphere=new T.Sphere(new T.Vector3(spot.x,WATER_Y,spot.z),spot.radius*1.5);return geo;
 }
-function tellMaterial(){
+/** Also what the ships' masts and sails over the water wear (diveWreckTop.ts): sheets, seen from both sides, and no shader more to make. */
+export function tellMaterial(){
  const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});m.name='dive-tells';
  m.onBeforeCompile=sh=>{sh.uniforms.uWaterTime=WATER_UNIFORMS.uWaterTime;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uWaterTime;attribute vec4 aTell;')

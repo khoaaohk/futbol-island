@@ -4,6 +4,7 @@ import {DIVE_SPOTS,DIVE_SURFACE_Y,diveWreckIslandScale,type DiveSpot} from '../t
 import {diveLayout} from '../town/water/diveLayout';
 import {WATER_Y} from './waterTokens';
 import {comicOn} from './comicLook';
+import {tellMaterial} from './divePreview';
 import {REEF_ON} from '../town/water/reefSwitch';
 import * as CR from '../town/comicReef';
 
@@ -57,7 +58,9 @@ function cutTop(spot:DiveSpot,S:Merge){
 
 export function createDiveWreckTops(scene:T.Object3D,spots:readonly DiveSpot[]=DIVE_SPOTS){
  const wrecks=spots.filter(s=>s.theme.wreck||diveLayout(s).arches.length);
- const material=new T.MeshLambertMaterial({vertexColors:true});material.name='dive-wreck-top';
+ const material=tellMaterial();/* a plain Lambert, two-sided (sails), the program of the footballs afloat: `aTell` 0 = it lies still */material.name='dive-wreck-top';
+ /** One that comes in sight from far off rises out of the sea in about a second (its masts are 5 m high: they jumped into the picture). */
+ const rise=(m:T.Mesh,k:number)=>{m.userData.up=k;m.scale.y=k;m.position.y=WATER_Y*(1-k);m.updateMatrix();};
  const built=new Map<string,T.Mesh>();let shown=true;
  const drop=(id:string)=>{const m=built.get(id);if(!m)return;m.removeFromParent();m.geometry.dispose();built.delete(id);};
  return {built,
@@ -66,9 +69,9 @@ export function createDiveWreckTops(scene:T.Object3D,spots:readonly DiveSpot[]=D
    const show=tier<3;if(show!==shown){shown=show;for(const m of built.values())m.visible=show;}
    const near=wrecks.map(s=>({s,d:Math.hypot(s.x-x,s.z-z)})).filter(o=>o.d<WRECK_TOP.showM).sort((a,b)=>a.d-b.d).slice(0,WRECK_TOP.keep);
    for(const id of [...built.keys()]){const s=wrecks.find(w=>w.id===id)!;if(Math.hypot(s.x-x,s.z-z)>WRECK_TOP.showM+60||(built.size>WRECK_TOP.keep&&!near.some(o=>o.s.id===id)))drop(id);}
-   if(!show)return;
-   for(const {s} of near)if(!built.has(s.id)&&built.size<WRECK_TOP.keep){const g=diveTopGeometry(s);if(!g)continue;
-    const m=new T.Mesh(g,material);m.name='dive-wreck-top-'+s.id;m.castShadow=m.receiveShadow=false;m.matrixAutoUpdate=false;m.raycast=()=>{};scene.add(m);built.set(s.id,m);}
+   if(!show)return;for(const m of built.values())if(m.userData.up<1)rise(m,Math.min(1,m.userData.up+.17));
+   for(const {s,d} of near)if(!built.has(s.id)&&built.size<WRECK_TOP.keep){const g=diveTopGeometry(s);if(!g)continue;
+    const m=new T.Mesh(g,material);m.name='dive-wreck-top-'+s.id;m.castShadow=m.receiveShadow=false;m.matrixAutoUpdate=false;m.raycast=()=>{};g.setAttribute('aTell',new T.BufferAttribute(new Float32Array(g.getAttribute('position').count),1));rise(m,d>120?.05:1);scene.add(m);built.set(s.id,m);}
   },
   triangles(){let t=0;for(const m of built.values())t+=m.geometry.getAttribute('position').count/3;return t;},
   dispose(){for(const id of [...built.keys()])drop(id);material.dispose();},
