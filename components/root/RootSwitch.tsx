@@ -3,6 +3,8 @@ import {useEffect,useLayoutEffect,useState,type ReactNode} from 'react';
 import {flushSync} from 'react-dom';
 import {continueLoaderFrom,ISLAND_COVER_DONE,islandCovered} from '@/components/islandLoadingBoot';
 import {loadGame,loadedGame} from './gameLoader';
+import {warmIsland} from './islandPreload';
+import {waitForGame} from '@/components/landing/waterLaunch';
 import {useRootView} from './useRootView';
 import {listenForInstallPrompt} from '@/lib/pwa/homeScreen';
 import {requestIslandOrientation} from '@/lib/orientationMode';
@@ -43,7 +45,7 @@ export default function RootSwitch({landing,loader}:{landing:ReactNode;loader:Re
   if(view==='game'&&was==='landing')window.scrollTo(0,0);setThemeColor(view==='game'?GAME_TINT:TITLE_TINT);},[view]);
  useEffect(()=>{
   if(view!=='game'||Loaded)return;let live=true;
-  void loadGame().then(G=>{if(!live)return;if(!G){setFailed(true);return;}
+  void (islandCovered()?loadGame():(warmIsland('play'),waitForGame().then(loadGame))).then(G=>{if(!live)return;if(!G){setFailed(true);return;}
    continueLoaderFrom(placeholderStart());flushSync(()=>setGame(()=>G));});
   return()=>{live=false;};
  },[view,Loaded]);
