@@ -382,7 +382,7 @@ export const TERM_PAGES:readonly TermPage[]=([
   lessonIds:['def_7_goalside','learn9_cover','trn_11_recover'],related:['red-card','free-kick-wall','tackle','marking']},
 
  {slug:'red-card',kinds:{title:'Straight red card or two yellows?',rows:[['Straight red card','Shown at once, with no yellow first, for a sending-off offense such as serious foul play, violent conduct or a handball that stops a goal.'],['Two yellow cards','Two cautions in the same game. The referee shows the second yellow card, then the red card.'],['After either one','The player leaves the field and the bench area, the team plays one short, and the league decides how many games the player misses.']]},
-  name:'Red Card',also:'sending-off',/* SEO Dec 21 2026 (CTR + football-wording pilot; review Jan 11). Before: 'Red Card in Soccer: What It Means and What Happens Next' */title:'Red Card in Soccer (Football): What It Means, Games Missed',
+  name:'Red Card',also:'sending-off',/* back Dec 29 2026: the Dec 21 title pilot (Football wording, Games Missed) took it from place 8.2 to 12.3 */title:'Red Card in Soccer: What It Means and What Happens Next',
   short:'Shown to a player who is sent off. The player leaves for the rest of the game, and the team plays one player short.',
   desc:'A red card in soccer sends a player off, and the team plays one short. The 7 sending-off offenses, two yellows, the next game, and a quiz for kids.',
   answer:'A red card in soccer (football) means the referee has sent a player off, for a serious offense or for a second yellow card in the same game. The player leaves the field for the rest of the game, and the team plays one player short, because no one can replace them.',

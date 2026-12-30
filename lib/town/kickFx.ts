@@ -20,7 +20,7 @@ import {matchFxLevel} from './matchFxSetting';
  * rest) and the ribbon replaces the trail line (same draw count); no allocation per frame (pending events in a fixed ring).
  */
 export const KICK_FX={/** sim units / s → 0..1 power */speed0:60,speedSpan:440,/** a puppet's shot: at least this fast and on target */shotLike:220,
- ribbonPass:[.035,.05],ribbonShot:[.07,.13],ghostsPass:[2,4],ghostsShot:[6,14],/** above the pitch lines (the join markers sit at +.13) */groundY:.15,gravity:13,ballY:.295} as const;
+ ribbonPass:[.035,.05],ribbonShot:[.07,.13],ghostsPass:[2,4],ghostsShot:[6,14],/** above the pitch lines (the join markers sit at +.13) */groundY:.15,gravity:13,ballY:.295,/** easy matches: the landing ring's size (x .62 m) and, on a friend's phone, how close to it a human must be (m) */landingEasy:1.85,landingNear:5} as const;
 export type KickFxLevel='full'|'light'|'calm';
 type Pending={kind:TouchKind;id:string;other:string|null;speed:number;team:'gold'|'blue';lofted:boolean;loose:boolean};
 const clamp01=(v:number)=>v<0?0:v>1?1:v;
@@ -63,6 +63,13 @@ export function createKickFx(root:T.Group,venue:LiveVenue,trail:ReturnType<typeo
  }
  /** Shot flight for the trail: the owner's flag, or (a friend's puppet) the shot latched at the kick. */
  const isShot=(sim:MatchSim)=>!!sim.shotActive||!off&&kickShot&&!sim.ball.owner;
+ /** Easy matches (lib/town/match/easyMatch.ts): the landing ring is a promise to a child ("stand here"), so it shows only for a high ball that comes
+  *  to a human. A friend's phone does not know whom the ball is for: a human close to the spot. */
+ function comesToHuman(sim:MatchSim,at:((id:string,out:T.Vector3)=>boolean)|null){
+  if(sim.ball.target)return sim.humans.has(sim.ball.target);
+  if(at)for(const id of sim.humans.keys())if(at(id,b)&&Math.hypot(b.x-landAt.x,b.z-landAt.z)<KICK_FX.landingNear)return true;
+  return false;
+ }
  /** After the ball mesh is placed (matchEffects.trail): spawn the queued rings, size the trail, advance the pool. */
  function draw(sim:MatchSim,ball:T.Vector3,dt:number,flying:boolean,at:((id:string,out:T.Vector3)=>boolean)|null){
   const full=level==='full'&&!off,calm=level==='calm',power=kickPower(Math.hypot(sim.ball.vx,sim.ball.vy)),shot=isShot(sim);
@@ -85,7 +92,8 @@ export function createKickFx(root:T.Group,venue:LiveVenue,trail:ReturnType<typeo
   const lofted=!off&&flying&&!!sim.ball.lofted&&!sim.ball.owner,h=ball.y-KICK_FX.ballY;
   if(lofted&&h>.25&&dt>0){const g=KICK_FX.gravity,t=(vel.y+Math.sqrt(Math.max(0,vel.y*vel.y+2*g*h)))/g;
    a.set(ball.x+vel.x*t,KICK_FX.groundY,ball.z+vel.z*t);if(!landSeeded){landAt.copy(a);landSeeded=true;}else landAt.lerp(a,.25);
-   rings.landing(true,landAt.x,KICK_FX.groundY,landAt.z,purple);stats.landing++;}
+   const forMe=!sim.easy||!sim.humans.size?1:comesToHuman(sim,at)?KICK_FX.landingEasy:0;
+   rings.landing(forMe>0,landAt.x,KICK_FX.groundY,landAt.z,purple,forMe);if(forMe)stats.landing++;}
   else{rings.landing(false,0,0,0,null);if(!lofted)landSeeded=false;}
   rings.update(dt,true,calm);
  }

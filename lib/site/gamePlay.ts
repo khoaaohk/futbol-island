@@ -27,7 +27,7 @@ export const GAME_CONTROLS:Record<GameId,readonly [string,string]>={
  flickit:['swipe up through the ball','aim with the arrow keys'],
  footgolf:['drag back like a catapult and let go','drag back with the mouse'],
 };
-export const PLAY_NOW='Play now — free, no download';
+export const PLAY_NOW='Play now, it’s free';
 export const PLAY_WORKS='Works on phone and computer. No ads, no sign-up.';
 export const howToPlay=(g:GamePage)=>{const [p,c]=GAME_CONTROLS[g.id];return `How to play: ${p} on a phone, or ${c} on a computer.`;};
 const PLAY_DIR='/games/play';

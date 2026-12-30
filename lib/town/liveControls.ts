@@ -1,11 +1,12 @@
 // Easier controls for live matches (owner, Nov 5 2026: kids first; docs/join-live-game-design.md "Easier controls").
 // Pure, allocation-free helpers the live HUD runtime (lib/town/liveJoinRuntime.ts) uses, so the tests can load them:
 // which buttons show in each state, the big defence button's Tackle / Press choice by distance, push-the-stick-to-sprint
-// and the tap shot's corner. Your slot is always you: nothing here switches players.
+// and the tap shot's corner. Who you are is not decided here: since Dec 29 2026 (owner: "easy to switch players") the easy matches move
+// you to another player (lib/town/match/easyMatch.ts, `easyModes` there); joinModes below is the game before them (?match_easy=0).
 import {STICK_DEAD_ZONE,STICK_WALK_FLOOR} from './walkControl';
 import {TACKLE_ASSIST} from './match/humanInputs';
 
-export type JoinMode='pass'|'shoot'|'forward'|'call'|'tackle'|'stay'|'go'|'save'|'throw'|'kick'|'trick'|'press'|'';
+export type JoinMode='pass'|'shoot'|'forward'|'call'|'tackle'|'stay'|'go'|'save'|'throw'|'kick'|'trick'|'press'|'switch'|'';
 /** a = the big corner button, b = the second (Shoot / Forward / Kick; on defence the small Stay), c = the small Trick. */
 export type JoinModes={a:JoinMode;b:JoinMode;c:JoinMode};
 export type ModeView={possession:'mine'|'team'|'opp'|'loose';keeper:boolean;hands:boolean;restart:boolean;onBall:boolean};
@@ -34,9 +35,16 @@ export function tackleNear(prev:boolean,d:number){return Number.isFinite(d)&&(pr
 /** The shooting zone (Shoot shows instead of Forward): within this many sim units of the goal line (the sim pitch is 400
  *  long on every format, so a unit is ~0.28 m on 11v11 but ~0.1 m on futsal). Nov 7 2026 audit: the old fixed 120 u showed
  *  Shoot from ~33 m on 11v11 and kids took hopeless shots, so 11v11 is 85 u (~23 m); the smaller pitches keep 120 u
- *  (9v9 ~23 m, 7v7 ~17 m, futsal / beach ~12 m). */
+ *  (9v9 ~23 m, 7v7 ~17 m, futsal / beach ~12 m). The stadium's pitch is an 11v11 one: the same 85 u (Dec 29 2026; it had 120 u = ~32 m). */
 export const SHOT_RANGE_U={'11v11':85,other:120} as const;
-export function shotRangeU(format:string):number{return format==='11v11'?SHOT_RANGE_U['11v11']:SHOT_RANGE_U.other;}
+export function shotRangeU(format:string):number{return format==='11v11'||format==='stadium'?SHOT_RANGE_U['11v11']:SHOT_RANGE_U.other;}
+/** Easy matches (Dec 29 2026): Shoot comes up in front of the goal, at most this far (m) outside a post. From the touchline of a big pitch
+ *  there is hardly any goal to hit and an upright phone cannot show it together with the player: out there the good idea is a pass inside. */
+export const SHOT_SIDE_M=13;
+/** Is a player at (x, y) close enough to shoot at the goal on line `gy` (sim units; `width`, `goalWidth` in metres)? */
+export function inShotZone(v:{id:string;width:number;goalWidth:number},x:number,y:number,gy:number,easy:boolean):boolean{
+  return Math.abs(y-gy)<shotRangeU(v.id)&&(!easy||Math.abs(x-135)/250*v.width<v.goalWidth/2+SHOT_SIDE_M);
+}
 
 /** Shoot vs Forward: the shooting zone must hold (or be gone) for `settle` real s before the button changes. */
 export const RANGE_SETTLE=.2;

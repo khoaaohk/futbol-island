@@ -208,7 +208,7 @@ const outfield=(sim,team)=>sim.ids.filter(id=>sim.players[id].team===team&&!sim.
   assert.equal(rows[0].label,'Goalkeeper','keeper first');assert.equal(rows[0].disabled,!sim.humanKeepers);}
  const me=outfieldIds(sim,'blue')[0];sim.lockHuman(me);const rows=J.slotOptions(sim,'blue');assert.equal(rows.find(r=>r.value===me).disabled,true,'a human\'s slot is greyed');
  assert.notEqual(J.defaultSlot(sim,'blue',me,135,70),me,'…and never the default');sim.releaseHuman(me);
- const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8');assert.match(rt,/__fi2JoinSlots\?\?=/,'one store per page (a hot reload never empties the list)');
+ const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8');assert.match(fs.readFileSync('lib/town/liveJoinStores.ts','utf8'),/__fi2JoinSlots\?\?=/,'one store per page (a hot reload never empties the list)');// (moved there Dec 29 2026, the line itself unchanged)
  assert.match(rt,/publishSlots\(slotOptions\(sim,pickTeam(,friends)?(,pickFormat)?\),pickId\?\?''\)/,'fresh rows on every pick render');}
 
 // Sprint (owner, Nov 4 2026): a held button gives a stable, clearly faster run, eased in and out (no snap, no flicker)
@@ -236,7 +236,8 @@ const outfield=(sim,team)=>sim.ids.filter(id=>sim.players[id].team===team&&!sim.
 {const src=fs.readFileSync('lib/town/match/matchSim.ts','utf8');
  assert.match(src,/if \(this\.humans\.size\) \{\n\s*const owner = this\.ball\.owner, h = owner \? this\.humans\.get\(owner\) : undefined;/,'pass assist only with humans');
  assert.match(src,/if \(this\.humans\.size\) this\.applyHumanTargets\(\);/);
- assert(!/updateUserPlayer|dirSwitchTarget/.test(src),'no FIFA-style auto-switching left');}
+ // Dec 29 2026: the owner asked for easy switching. The page asks for it (easyPlay.ts), the engine never does it by itself: tests/live-easy.cjs.
+ assert(!/updateUserPlayer|dirSwitchTarget/.test(src),'the engine never switches players by itself');}
 
 // ---- 9b. Human keeper (owner, Nov 4 2026: "you can even play as goalie now") ----
 // Gold's keeper 'gk' defends y 392. A scripted shot from the edge of the box: a corner beats a keeper who stays put,
@@ -361,6 +362,14 @@ const outfield=(sim,team)=>sim.ids.filter(id=>sim.players[id].team===team&&!sim.
   const right=C.turnStick(.857,-.515,c.control(1/60,d,1),{x:0,z:0});assert(right.x*a.x+right.z*a.z>.98,'side: stick right = toward the goal you attack');
   const h=C.createJoinCamera();h.control(1/60,0,1);h.set('side',1);assert.equal(h.control(1/60,d,1),0,'switching INTO Side with the stick pushed holds the old direction');assert.equal(h.control(1/60,d,0),d,'until released');
   h.set('broadcast',1);assert.equal(h.control(1/60,0,1),d,'and OUT of Side too');}
+ // Dec 29 2026 (owner: "by default have it start with this view"): Side is where a live match starts; it looks ahead so that the ball, and near it the goal, are in the picture and I always am
+ {const L=load('lib/town/liveControls.ts');assert.equal(C.JOIN_CAM_START,'side');const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8');assert(/camCtl\.angle=isJoinCamAngle\(a\)\?a:JOIN_CAM_START/.test(rt),'the chosen view is kept, the first one is Side');
+  for(const id of ['futsal','7v7','9v9','11v11','stadium','beach']){const w=V.liveVenueById(id);if(!w)continue;const P={x:0,z:0,width:w.width,length:w.length,yaw:0,ground:0},end=w.length/2;
+   for(const asp of [.46,.56,1.6,2.16])for(let me=-end+1;me<end;me+=2)for(const gap of [0,6,12,-12,40]){const ball=Math.max(-end,Math.min(end,me+gap)),on=gap===0||gap===6,lead=C.sideLead(me,ball,on,P,asp);assert(Number.isFinite(lead));
+    C.joinCamFrame('side',0,me+lead,0,1,P,asp,43,f);assert(C.lensSees(f,asp,0,0,me),`${id} ${asp}: I am in the picture at ${me} (ball ${ball}, lead ${lead.toFixed(1)})`);
+    if(Math.abs(gap)<=12)assert(C.lensSees(f,asp,0,0,ball),`${id} ${asp}: so is a ball ${gap} m away at ${me}`);
+    const half=Math.hypot(f.lx-f.ex,f.ly-f.ey)*Math.tan(20*Math.PI/180)*asp;const range=L.shotRangeU(id)/380*w.length;if(on&&end-me<=range)assert(C.lensSees(f,asp,0,0,end),`${id} ${asp}: on the ball ${(end-me).toFixed(0)} m from the goal, where Shoot is up, I see it`);}}
+  assert.equal(C.sideLead(0,NaN,false,{width:40,length:60},.46),0);assert.equal(C.lensSees({ex:0,ey:20,ez:0,lx:0,ly:0,lz:30},.46,0,0,-30),false,'behind the lens');}
  // The controller: eased weight (no cuts), reduced motion instant, Broadcast = Town's camera exactly
  {const c=C.createJoinCamera(),out=C.createJoinCamFrame(),g=C.createJoinCamFrame();C.joinCamFrame('behind',v.x,v.z,0,-1,pitch,1.6,43,g);
   c.step(1/60,false,g);assert.equal(c.w,0,'Broadcast: weight 0');assert.equal(c.blend(10,20,30,out),0,'no turn on Broadcast');assert.deepEqual([out.ex,out.ey,out.ez,out.lx,out.ly,out.lz],[10,20,30,-6,-3,-3],'Broadcast writes Town\'s own eye and look');
@@ -464,7 +473,8 @@ const outfield=(sim,team)=>sim.ids.filter(id=>sim.players[id].team===team&&!sim.
   assert(t>0&&t<before*.8,'the human reaches his pace sooner');assert.equal(HUMAN_FEEL.accel,18);assert(HUMAN_FEEL.looseMul<.45&&HUMAN_FEEL.dribbleTau<.05&&HUMAN_FEEL.trapTau<.11);}
  // HUD: Trick only with the ball, Press only on defense, one slot, keys L / P, the cooldown ring, the toast word, slow motion off in reduced motion
  {const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8'),hud=fs.readFileSync('components/LiveJoinHud.tsx','utf8'),css=fs.readFileSync('components/LiveJoinHud.module.css','utf8'),town=fs.readFileSync('components/Town.tsx','utf8');
-  assert.match(rt,/function modes\(\):JoinModes\{return joinModes\(view,rangeL,nearL,modeOut\);\}/,'the buttons come from liveControls.joinModes (tested per state below)');
+  // Dec 29 2026 (owner: "easy to switch players, easy to shoot, easier to pass and receive"): the easy match has its own two words (tests/live-easy.cjs); ?match_easy=0 keeps these.
+  assert.match(rt,/function modes\(\):JoinModes\{return play\?play\.show\(view,rangeL,performance\.now\(\)\/1000\):joinModes\(view,rangeL,nearL,modeOut\);\}/,'the buttons come from liveControls.joinModes (tested per state below), in an easy match from easyPlay');
   assert.match(rt,/hide\(t,!m\.c\)/,'the small button only shows with a mode');
   assert.match(rt,/trick:'L',press:'P'/);assert.match(rt,/kl=keys\.has\('l'\),kp=keys\.has\('p'\)/);
   assert.match(rt,/press:'Press together: two defenders win the ball back\.'/);assert.match(rt,/long:'Hold Pass for a long ball over the defenders\.'/);assert.match(rt,/trick:'Fake out the defender/);
@@ -513,7 +523,8 @@ const outfield=(sim,team)=>sim.ids.filter(id=>sim.players[id].team===team&&!sim.
   assert.match(fs.readFileSync('lib/town/fieldRuntime.ts','utf8'),/h\.shotPw>=POWER_SHOT\.full\)\{if\(hear\)\{ballSoundPlay\?\.\('kick',1\)/,'a louder strike layered on the kick');}
  // Shot slow motion: only from a human's shot (serial), only in the zone, power or aimed, never with reduced motion; skippable
  {const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8');
-  assert.match(rt,/if\(!reduced&&view\.inShotRange&&\(view\.shotAimed\|\|view\.shotPw>=SHOT_FX\.minCharge\)\)\{shotAge=0/,'human shot from the zone, power or aimed; reduced motion skips it');
+  // Dec 29 2026: every easy shot is aimed, so the close-up came with each one; on an upright phone a back filled the picture in 3 of 6 (audit): not there.
+  assert.match(rt,/if\(!reduced&&view\.inShotRange&&!\(play&&\(camera as T\.PerspectiveCamera\)\.aspect<1\)[^&]*&&\(view\.shotAimed\|\|view\.shotPw>=SHOT_FX\.minCharge\)\)\{shotAge=0/,'human shot from the zone, power or aimed; reduced motion and an upright screen skip it');
   assert.match(rt,/shotSkip\|\|shotAge>\.15&&sim&&\(sim\.ball\.owner!==null\|\|sim\.goalHold>0\)/,'a tap, a save or a goal ends it');assert.match(rt,/function onTap\(\)\{if\(shotAge>\.12\)shotSkip=true;/);
   assert.match(rt,/timeScale=Math\.min\(timeScale,slowMoScale\(shotAge,SHOT_FX\.scale/,'one Town timeScale: the min of the trick and the shot (eased curves, Nov 5 2026)');
   assert(SHOT_FX.scale<=.35&&SHOT_FX.hold>=1&&SHOT_FX.hold<=1.4,'~0.3x for ~1.2 s');
@@ -1012,7 +1023,9 @@ console.log('PASS join-live-game (goal replays): ring fills, a goal replays on a
 assert.match(fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8'),/pe\?\.style\.setProperty\('--tip-top',Math\.round\(wr\.bottom-\(pe\.offsetParent\?\.getBoundingClientRect\(\)\.top\?\?0\)\+14\)\+'px'\)/,'the pop sits under the score bar');
 
 // ---- Easier controls (owner Nov 5 2026: kids first; lib/town/liveControls.ts): contextual buttons, the big defence button,
-// push the stick to sprint, tap to shoot. Auto-switching players on defence was REJECTED: your slot is always you. ----
+// push the stick to sprint, tap to shoot. Auto-switching players on defence was REJECTED: your slot is always you.
+// Dec 29 2026: the owner changed that rule ("easy to switch players"): tests/live-easy.cjs has the easy match, where still nothing switches by itself
+// in defence. What follows is the game before it, which ?match_easy=0 plays. ----
 {const LC=load('lib/town/liveControls.ts'),W=load('lib/town/walkControl.ts'),{AIM_MARKS,SHOT_AIM,TACKLE_ASSIST:TA,TACKLE}=H,NET=load('lib/town/match/matchNet.ts');
  const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8'),hud=fs.readFileSync('components/LiveJoinHud.tsx','utf8'),css=fs.readFileSync('components/LiveJoinHud.module.css','utf8'),g=fs.readFileSync('app/globals.css','utf8'),town=fs.readFileSync('components/Town.tsx','utf8'),set=fs.readFileSync('components/IslandSettings.tsx','utf8');
  const FORMATS=['7v7','futsal','9v9','11v11','beach'],out={a:'',b:'',c:''};
@@ -1446,7 +1459,8 @@ assert.match(fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8'),/pe\?\.style\
  assert(on.s<=off.s*1.6+4,'7v7 at the join: no spike ('+off.s+' -> '+on.s+' of 200)');
  const ms=fs.readFileSync('lib/town/match/matchSim.ts','utf8');
  assert.match(ms,/this\.humans\.size > 0 && !!nf && this\.humans\.has\(nf\.p\.id\) && pressure < P\.pressDist \* this\.humanDefenceMul\("read"/,'an AI carrier reads a closing human (humans only)');
- assert.match(ms,/const keeperMul = shooter && shooter\.shotAimed \?/,'the keeper knob only meets an aimed human shot (the kids\' 1-tap shot is unchanged)');
+ // Dec 29 2026: every easy shot is aimed (one tap, one mark), so the longer reach against an aimed one would meet every shot: the easy match has the plain keeper.
+ assert.match(ms,/const keeperMul = shooter && shooter\.shotAimed && !this\.easy \?/,'the keeper knob only meets an aimed human shot of the game before the easy one');
  assert.match(ms,/const humanTeam = assisted \? from\.team : null;/,'the lane knobs only read a human\'s own assisted pass');
  const Sm=require('./fixtures/live-match-summary.cjs'),expected=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/live-match-summary.json'),'utf8'));
  for(const e of expected)assert.deepEqual(Sm.summary(MatchSim,e.format,e.seed),e,'AI-only '+e.format+' unchanged');
