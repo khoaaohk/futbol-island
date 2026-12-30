@@ -208,7 +208,7 @@ varying vec3 vP,vC,vN;varying vec4 vK;varying vec2 vD;
 void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59),col=vec3(0.);float h=max(RY-vP.y,0.),g=net(vP.xz)*smoothstep(.1,1.,h),on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333))))),w=vK.w*(1.-on);
  if(w<1.){float c=mix(.16*smoothstep(.1,1.,h),g*.72,smoothstep(75.,28.,distance(cameraPosition,vP)))/* from far off the net repeated like fish scales */;vec3 sand=sandAt(h)*.90;
   // what is painted keeps its own colour, a little rosier (a yellow or a green under water reads olive), and a stone its lit and its dark side
-  vec3 n=normalize(vN+vec3(0.,.001,0.));/* round, as below: every facet had its own light, and a coral was a cut stone */n*=dot(n,cameraPosition-vP)<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
+  vec3 n=normalize(vN+vec3(0.,.001,0.));/* round, as below: every facet had its own light, and a coral was a cut stone */vec3 e=cross(dFdx(vP),dFdy(vP));/* the back of a sheet, by the facet itself: by the round normal the far edge of every stone went dark; leaves and lace (y=1) keep the light from above */if(vN.y<.99&&dot(n,e)*dot(e,cameraPosition-vP)<0.)n=-n;vec3 own=vC*vec3(1.12,.92,1.08);
   col=under(lamp(mix(sand*min(r,vec3(1.25)),own,on),normalize(mix(vec3(0.,1.,0.),n,on*.8)),c*(1.-.45*on),1.),vP,h);
   col=mix(col,uSf[2],(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-.45*on)*min(h,1.));}
  if(w>0.){float c=g*vD.x;vec4 f=vK;h=min(h,${DEEP(floor)});
