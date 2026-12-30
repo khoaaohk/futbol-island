@@ -49,7 +49,9 @@ function chunkUrl(id:string|number):string|null{
  try{if(typeof __webpack_require__==='undefined'||typeof __webpack_require__.u!=='function')return null;
   return new URL(__webpack_require__.p+__webpack_require__.u(id),location.href).href;}catch{return null;}
 }
-let started=false;
+let started=false,allIn:Promise<void>|null=null;
+/** SPEED-1: resolves when every file of the game's code has arrived (or failed); null while nobody asked for them this way. */
+export const chunksIn=()=>allIn;
 /** P: request every game chunk now (lag_chunkwave on, the default since Dec 5 2026). Returns how many preloads were started. */
 export function preloadGameChunks():number{
  if(started)return 0;
@@ -62,14 +64,15 @@ export function preloadGameChunks():number{
  try{for(const e of performance.getEntriesByType('resource'))have.add(e.name);for(const s of document.querySelectorAll<HTMLScriptElement>('script[src]'))have.add(s.src);for(const l of document.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="script"]'))have.add(l.href);}catch{/* best effort */}
  const queue:{url:string;high:boolean;id:string|number}[]=[];
  waves.forEach((w,i)=>{for(const id of w){const url=chunkUrl(id);if(url&&!have.has(url)){have.add(url);queue.push({url,high:i<CW_HIGH_WAVES,id});}}});
- if(!queue.length){bootMark('cw:none');return 0;}
+ if(!queue.length){bootMark('cw:none');allIn=Promise.resolve();return 0;}
+ let fin=()=>{};allIn=new Promise(r=>{fin=r;});
  let inFlight=0,next=0;const t0=performance.now(),cap=concurrency();
  const pump=()=>{
   while(inFlight<cap&&next<queue.length){
    const {url,high,id}=queue[next++];inFlight++;
    const l=document.createElement('link') as HTMLLinkElement&{fetchPriority?:string};
    l.rel='preload';l.as='script';if(high)l.fetchPriority='high';l.href=url;l.dataset.cw=String(id);/* tests/chunk-wave.cjs: preloaded vs loaded chunk ids */
-   const done=()=>{inFlight--;if(next>=queue.length&&inFlight===0)bootMark(`cw:preloaded ${queue.length} ${Math.round(performance.now()-t0)}ms`);pump();};
+   const done=()=>{inFlight--;if(next>=queue.length&&inFlight===0){bootMark(`cw:preloaded ${queue.length} ${Math.round(performance.now()-t0)}ms`);fin();}pump();};
    l.onload=done;l.onerror=done;document.head.appendChild(l);
   }
  };

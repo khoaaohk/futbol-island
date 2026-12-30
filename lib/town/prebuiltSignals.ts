@@ -1,6 +1,6 @@
 /** pb5 (Dec 1 2026): tiny title -> loader signals for the packs-or-device choice (prebuiltIsland.ts). Kept apart from islandPacks.ts so
  *  the title bundle (components/root/islandPreload.ts) does not import the pack decoder. */
-import {currentDeviceFamily,isIosFamily} from '../analytics/deviceFamily';import {crashLevel,DIED_KEY} from '../playSession';import {parseFailRecord,PB_FAIL_KEY,pbAllActive,cpuFactor,pbAllEarlyRule,packsWarmSeen} from '../prebuiltPath';
+import {currentDeviceFamily,isIosFamily} from '../analytics/deviceFamily';import {crashLevel,DIED_KEY} from '../playSession';import {parseFailRecord,PB_FAIL_KEY,packsWarmSeen} from '../prebuiltPath';
 let playAt=0,pf:'none'|'requested'|'done'='none';
 /** the Play pill was tapped (warmIsland 'play'). */
 export const notePlayTap=()=>{if(!playAt)playAt=Date.now();};
@@ -8,17 +8,7 @@ export const playTapped=()=>playAt>0;
 /** the title's pack prefetch: requested (starting / running) or done (finished, failed or cancelled). */
 export const notePackPrefetch=(s:'requested'|'done')=>{pf=s;};
 export const packPrefetchState=()=>pf;
-/** release-2: a connection that says "device build" on its own, before any island request (Save-Data, 2g / 3g, a Network Information
- *  downlink under 6 Mbps: the same rules as islandPacks.ts choosePackPath, which would reject the packs anyway; below 6 Mbps nothing
- *  is ever prefetched, so the cache cannot be warm). Measured Slow 4G: waiting for current.json + manifest cost the device build ~4 s.
- *  Returns the reason, or null (no clear answer: ask the manifest). Never throws. */
-export function connSaysDevice(memory=false):string|null{try{const c=(navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;saveData?:boolean}}).connection;if(!c)return null;
- if(packsWarmSeen())return null;/* rc-23: a warm device asks the manifest (choosePackPath: 'cached' = the packs from Cache Storage, whatever the line says) */
- if(c.saveData)return 'savedata';if(c.effectiveType&&(memory?/^(slow-2g|2g)$/:/^(slow-2g|2g|3g)$/).test(c.effectiveType))return 'ect-'+c.effectiveType;
- if(memory)return null;/* a memory-constrained device takes the packs on 3g / a slow downlink too (memoryWhy below) */
- {let e=null;try{e=pbAllEarly(c);}catch{e=null;}if(e)return e;}
- if(typeof location!=='undefined'&&!/[?&]pb_area=0(&|$)/.test(location.search))return null;/* area-load (`pb_area`, on by default since Dec 2 2026; off with `&pb_area=0`): the downlink alone says nothing; choosePackPath prices the ARRIVAL bytes */
- if(typeof c.downlink==='number'&&c.downlink>0&&c.downlink<6)return 'downlink '+c.downlink;return null;}catch{return null;}}
+export {connSaysDevice} from '../prebuiltPath';
 /** release-2 (Dec 1, a real iPhone XS on home Wi-Fi chose the device build as "too slow" and was then killed for memory): the pre-built
  *  path exists for MEMORY. A memory-constrained device takes the packs even when the download is slower than the speed rule affords
  *  (islandPacks.ts choosePackPath `memory`), unless Save-Data / 2g / slow-2g or a measured ETA over PB_MEMORY_MAX_MS. Memory-constrained =
@@ -48,8 +38,5 @@ export const packProgress=()=>packFrac;
 let interactive=false;const onI:(()=>void)[]=[];
 export const noteInteractive=()=>{if(interactive)return;interactive=true;for(const f of onI.splice(0))try{f();}catch{}};
 export const whenInteractive=(f:()=>void)=>{if(interactive)f();else onI.push(f);};
-/** P6: the CPU probe, the early rule and the warm marker live in lib/prebuiltPath.ts (the resolver uses them); re-exported here. */
-export {CPU_PROBE_MS,CPU_PROBE_REF_ITERS,cpuProbeIters,cpuFactor,_cpuReset,PB_ALL_GAIN_MS,PB_ALL_CPU_MIN,PB_ALL_CPU_MAX,PB_ALL_BYTES_X,PB_ALL_FIRST_BYTES,PB_WARM_KEY,notePacksWarm,pbAllAfford,noSampleEstimate,pbAllEarlyRule} from '../prebuiltPath';
-function pbAllEarly(c:{effectiveType?:string;downlink?:number;rtt?:number}):string|null{
- try{if(typeof location!=='undefined'&&/[?&]pb_choose=(0|speed)(&|$)/.test(location.search))return null;const all=pbAllActive();if(!all)return null;
-  return pbAllEarlyRule({all,warm:packsWarmSeen(),conn:c,cpu:cpuFactor()});}catch{return null;}}
+/** P6: the CPU probe, the line measure and the warm marker live in lib/prebuiltPath.ts (the resolver uses them); re-exported here. */
+export {CPU_PROBE_MS,CPU_PROBE_REF_ITERS,cpuProbeIters,cpuFactor,_cpuReset,PB_ALL_GAIN_MS,PB_ALL_CPU_MIN,PB_ALL_CPU_MAX,PB_ALL_FIRST_BYTES,PB_SMALL_BYTES,PB_WARM_KEY,notePacksWarm,pbAllAfford,lineMbps,lineTurn} from '../prebuiltPath';

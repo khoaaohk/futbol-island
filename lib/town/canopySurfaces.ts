@@ -68,7 +68,9 @@ export function createCanopyCollector(buildings:readonly Building[]){
    candidates.push(e);
   },
   /** The canopies (and pitched roofs to slide off), once every mesh has been considered. */
-  finish():Canopy[]{
+  finish():Canopy[]{const g=this.steps();for(;;){const r=g.next();if(r.done)return r.value;}},
+  /** The same, and the caller may stop after every row of spots (SPEED-1: one ray a spot; in one piece it froze a phone that builds its own island for 4.8 s, chip slowed four times). */
+  *steps():Generator<undefined,Canopy[],unknown>{
    const out:Canopy[]=[];
    for(const c of candidates){
     const w=c.maxX-c.minX,d=c.maxZ-c.minZ,step=Math.max(CANOPY_CELL,Math.sqrt(w*d/CANOPY_MAX_CELLS)),nx=Math.max(1,Math.round(w/step)),nz=Math.max(1,Math.round(d/step)),sx=w/nx,sz=d/nz;
@@ -80,12 +82,12 @@ export function createCanopyCollector(buildings:readonly Building[]){
     const pitchable=/Cone|Box|Extrude|Cylinder|Shape/.test(c.mesh.geometry.type);
     // Per cell: its height, and 1 a floor / 2 a pitched face to slide off / 0 nothing seen from above.
     const heights=new Float64Array(nx*nz),kinds=new Uint8Array(nx*nz);
-    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=c.minX+(i+.5)*sx,z=c.minZ+(j+.5)*sz;
+    for(let j=0;j<nz;j++){yield;for(let i=0;i<nx;i++){const x=c.minX+(i+.5)*sx,z=c.minZ+(j+.5)*sz;
      const t=plain?{y:c.maxY,up:1}:top(c.mesh,x,z,c.maxY,c.minY);if(!t||t.up<CANOPY_STEEP_UP||t.y-fieldSurfaceHeight(x,z)<CANOPY_MIN_LIFT)continue;
      // Anything else higher straight above this spot hides it: not a surface you can see from above.
      let hidden=false;for(const o of cells.get(Math.floor(x/GRID)+','+Math.floor(z/GRID))??[]){if(o===c||o.maxY<=t.y+.05||x<=o.minX||x>=o.maxX||z<=o.minZ||z>=o.maxZ)continue;
       if(o.minY>t.y+.05){hidden=true;break;}const h=top(o.mesh,x,z,o.maxY,o.minY);if(h&&h.y>t.y+.05){hidden=true;break;}}
-     if(!hidden&&(t.up>=CANOPY_FLAT_UP||pitchable)){heights[j*nx+i]=t.y;kinds[j*nx+i]=t.up>=CANOPY_FLAT_UP?1:2;}}
+     if(!hidden&&(t.up>=CANOPY_FLAT_UP||pitchable)){heights[j*nx+i]=t.y;kinds[j*nx+i]=t.up>=CANOPY_FLAT_UP?1:2;}}}
     // Runs along x of one kind (and, for floors, one height), then equal runs on successive rows, become rectangles.
     type Run={i0:number;i1:number;j0:number;h:number;k:number};let rows:Run[]=[];
     const flush=(r:Run,j1:number)=>out.push({x:c.minX+(r.i0+r.i1+1)/2*sx,z:c.minZ+(r.j0+j1+1)/2*sz,w:(r.i1-r.i0+1)*sx,d:(j1-r.j0+1)*sz,height:r.h,overhead:true,...(r.k===2?{steep:true as const}:{})});

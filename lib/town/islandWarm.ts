@@ -11,11 +11,11 @@ import {graphicsQuality} from '@/lib/graphics/quality';
 import {heatOptions} from '@/lib/graphics/heatTier';
 import {applyLambertScenery} from '@/lib/graphics/lambertScenery';
 import {applyGfxDevSwitches} from '@/lib/graphics/gfxDevSwitches';
-import {bootMark} from '@/lib/boot/perfMarks';import {flOn,flFast,paceIdle} from '@/lib/fastload';import {PACE_PHONE,PACE_DESKTOP,paceSliceBytes,runPaced,webglFence} from '@/lib/graphics/paceBudget';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from '@/lib/graphics/beanLook';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
+import {bootMark,warmError} from '@/lib/boot/perfMarks';import {flOn,flFast,paceIdle} from '@/lib/fastload';import {PACE_PHONE,PACE_DESKTOP,paceSliceBytes,runPaced,webglFence} from '@/lib/graphics/paceBudget';import {prebuiltPathPacks} from '@/lib/prebuiltPath';import {createPlayer} from '@/lib/graphics/player';import {defaultBeanLookFor,DEFAULT_CASUAL_OUTFIT} from '@/lib/graphics/beanLook';import {createSkyDome} from '@/lib/graphics/skyDome';import {readTimeOfDay} from './fishing/timeOfDay';
 import {createUploadGate,uploadOverride} from '@/lib/graphics/uploadBudget';import {WARM_MISS_RECIPES} from '@/lib/graphics/warmMiss';import {createBackpack,wornBackpackKind} from '@/lib/graphics/backpack';import {essReadyMode} from '@/lib/graphics/coldFreeze';import {fv3On} from '@/lib/graphics/firstVisit3';import {fv3DiveRecipe} from './fv3Recipes';import {createProgWarm,PROG_RECIPES,type ProgWarm} from '@/lib/graphics/progWarm';import {installLoadWarm,loadWarmFor,type LoadWarm} from '@/lib/graphics/loadWarm';import {installShaderSalt} from '@/lib/graphics/shaderSalt';import {setIslandTexturesRenderer} from './islandTextures';
 import {memOn} from '@/lib/memSwitches';
 import {comicFx,fxMaterial,fxQuad,fxStrokeMaterial} from '@/lib/graphics/comicFx';
-import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail,prebuiltReleaseWarm} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
+import {comicOn} from '@/lib/graphics/comicLook';import {PrebuiltFallback,setPrebuiltRenderer,prebuiltFail,prebuiltOn,prebuiltReleaseWarm} from './prebuiltIsland';import {freeupEnabled,prepareBackdropForFree,freeChunksAfterUpload} from '@/lib/graphics/freeAtUpload';
 
 /**
  * The warm island (preload pass, Oct 9 2026; user: "the tan screen takes a while … can we load while they are on the main page?").
@@ -140,8 +140,8 @@ export function* warmIslandSteps():Generator<void|Promise<unknown>,boolean,unkno
  setPrebuiltRenderer(renderer);setIslandTexturesRenderer(renderer);build=buildTownSteps(scene);
  // ?prebuilt=1 (lib/town/prebuiltIsland.ts): the build may yield the pack stream's promise (it waits for the last pack); any prebuilt
  // failure throws PrebuiltFallback: the half-built scene is disposed and the island is built on the device as before.
- for(;;){if(currentPhase()!=='building')return false;let r:IteratorResult<unknown,TownWorld>;
-  try{r=build.next() as IteratorResult<unknown,TownWorld>;}catch(e){if(!(e instanceof PrebuiltFallback))throw e;bootMark('warm:pb-fallback');disposeSceneOnly(scene!);scene=new T.Scene();scene.background=new T.Color('#e8b98b');attachHorizonHaze(scene);build=buildTownSteps(scene);slices++;yield;continue;}
+ for(let again=0;;){if(currentPhase()!=='building')return false;let r:IteratorResult<unknown,TownWorld>;
+  try{r=build.next() as IteratorResult<unknown,TownWorld>;}catch(e){if(e instanceof PrebuiltFallback)bootMark('warm:pb-fallback');else{/* SPEED-1: any other error: said, and the build starts once more here, in slices (it ended the preparation without a word, and Town built it all in one go) */if(again++)throw e;warmError(e);if(prebuiltOn())prebuiltFail('warm');}disposeSceneOnly(scene!);scene=new T.Scene();scene.background=new T.Color('#e8b98b');attachHorizonHaze(scene);build=buildTownSteps(scene);slices++;yield;continue;}
   slices++;if(r.done){world=r.value;break;}progStep();yield r.value instanceof Promise?r.value:undefined;}
  setPrebuiltRenderer(null);setIslandTexturesRenderer(null);
  build=null;

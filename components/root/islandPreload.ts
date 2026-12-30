@@ -1,8 +1,8 @@
 'use client';
-import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive} from '@/lib/prebuiltPath';import {load2On} from '@/lib/graphics/load2';
-import {loadGameModule,onGameModuleLoaded,type GameModule} from './gameLoader';
-import {onUnload} from '@/lib/memUnload';import {dlMark,dlOn} from '@/lib/town/dlArea';
-import {bootMark} from '@/lib/boot/perfMarks';import {armLastSpot} from '@/lib/town/lastSpotArm';import {preloadGameChunks} from './chunkWave';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
+import {prebuiltWanted,prebuiltFailedThisBuild,pbAllActive,lineMbps,lineTurn,prebuiltSlowWhy} from '@/lib/prebuiltPath';import {load2On} from '@/lib/graphics/load2';
+import {loadGameModule,onGameModuleLoaded,onIslandKnown,type GameModule} from './gameLoader';
+import {onUnload} from '@/lib/memUnload';import {dlMark,dlOn,packFirst} from '@/lib/town/dlArea';
+import {bootMark,warmError} from '@/lib/boot/perfMarks';import {armLastSpot} from '@/lib/town/lastSpotArm';import {preloadGameChunks} from './chunkWave';import {notePlayTap,notePackPrefetch,connSaysDevice,memoryWhyNow,cpuFactor,notePacksWarm} from '@/lib/town/prebuiltSignals';
 import {clearLoading,crashMarked,markLoadStart,parkLoading,markIdleLoad,markTitleWarmStart,markTitleWarmDone,clearTitleWarm,judgeTitleWarm} from '@/lib/playSession';import {flOn,flFast,FAST_SLICE_MS,paceSlice,flNoteTitle,idlePaceMs,PACE_MS,paceWasCut,eagerPaceMs} from '@/lib/fastload';import {lagOn} from '@/lib/lagSwitches';import {loadSwitchOff} from '@/lib/loadSwitches';import {memOn,memPhone} from '@/lib/memSwitches';
 
 /**
@@ -130,12 +130,14 @@ function prefetchPrebuiltPacks(){
  // release-2 (FIRST-VISIT-BYTES-DEC1 finding A): no pack byte before the game JS has arrived (they shared the line: Slow 4G JS +6 s),
  // and none at all when the connection already says "device build" (Save-Data, 2g / 3g, a downlink too slow for the rest: the same
  // choosePackPath the loader uses, on the manifest + what is cached). A device choice made later by the loader aborts it mid-request.
- onGameModuleLoaded(()=>{if(ac.signal.aborted){window.removeEventListener('pagehide',leave);return;}
-  {const early=connSaysDevice(!!memoryWhyNow());if(early){bootMark(('pb:prefetch-skip '+early).slice(0,60));window.removeEventListener('pagehide',leave);return;}}
+ // SPEED-1 (lag_packfirst): when the code has ARRIVED and the way is chosen (gameLoader.ts onIslandKnown), not after its evaluation.
+ (packFirst()?onIslandKnown:onGameModuleLoaded)(()=>{if(ac.signal.aborted){window.removeEventListener('pagehide',leave);return;}
+  {const early=connSaysDevice()??(prebuiltWanted()?null:prebuiltSlowWhy()??'device');if(early){bootMark(('pb:prefetch-skip '+early).slice(0,60));window.removeEventListener('pagehide',leave);return;}}
   notePackPrefetch('requested');bootMark('pb:prefetch'+(typeof caches==='undefined'?' http':''));
   let texLater:(()=>void)|null=null;/* dl-area: the pictures after this prefetch (unsure choice) */
-  void import('@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await Promise.all([import('@/lib/town/areaResidency'),import('@/lib/town/lastSpot')]);/* area-load: registers the phase-1 manifest view first; lastspot: its decision hook */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
-   try{const m=await P.loadManifest(base,{signal:ac.signal});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full,all:pbAllActive(),cpu:pbAllActive()?cpuFactor():null});
+  // webpackExports: what is not named there or imported by name elsewhere (the tests' helpers) stays out of the first download (SPEED-1)
+  void import(/* webpackExports: ["areaOn","resolveIslandBase","loadManifest","choosePackPath","cachedPackBytes","prefetchIsland"] */'@/lib/town/islandPacks').then(async P=>{if(P.areaOn())await Promise.all([import('@/lib/town/areaResidency'),import('@/lib/town/lastSpot')]);/* area-load: registers the phase-1 manifest view first; lastspot: its decision hook */const base=await P.resolveIslandBase('comic',{signal:ac.signal});
+   try{const m=await P.loadManifest(base,{signal:ac.signal,keep:packFirst()});const c=P.choosePackPath({total:m.bytes,cached:await P.cachedPackBytes(m),conn:connNow(),memory:memoryWhyNow(),area:!!m.full,all:pbAllActive(),cpu:pbAllActive()?cpuFactor():null,line:lineMbps(),turn:lineTurn()});
     if(c.sure&&!c.packs){bootMark(('pb:prefetch-skip '+c.reason).slice(0,60));return;}
     // load2 a: a SURE packs choice (mostly cached, or a connection that affords them) starts the title warm now: its build's stream joins
     // this prefetch's requests (islandPacks.ts in-flight map), so the shader warm no longer waits for the whole download
@@ -145,8 +147,10 @@ function prefetchPrebuiltPacks(){
     // this prefetch's abort.
     // dl-area (`&lag_dlarea=1`, DARK): the pictures (4.5 MB) only serve the packs path; on an UNSURE choice they wait for this prefetch
     // to finish (a device choice aborts it: then none is downloaded; measured Pixel 9 Mbps: 4.5 MB of atlases fetched, then the device build)
-    if(!(/[?&]pb_tex=0(?:&|$)/.test(location.search)&&/[?&]pb_snap=0(?:&|$)/.test(location.search)))/* snap-next: snapshot mode takes its dresser pictures from the atlases */{const tex=()=>void import('@/lib/town/islandTextures').then(X=>X.startIslandTextures({manifest:m}),()=>{});
-     if(!dlOn()||c.packs&&c.sure)tex();else{texLater=tex;bootMark('dl:tex-after-prefetch');}}}catch{/* the prefetch reports its own failure */}
+    if(!(/[?&]pb_tex=0(?:&|$)/.test(location.search)&&/[?&]pb_snap=0(?:&|$)/.test(location.search)))/* snap-next: snapshot mode takes its dresser pictures from the atlases */{const tex=()=>void import(/* webpackExports: ["startIslandTextures"] */'@/lib/town/islandTextures').then(X=>X.startIslandTextures({manifest:m}),()=>{});
+     // SPEED-1: that module reads the coast, the rails and the terraces when it is evaluated: never before the game's code (gameLoader.ts hands the
+     // surf's, the walls' and the stadium's numbers over first). The pictures come after the packs anyway; their list is asked for with the small files.
+     if(packFirst())onGameModuleLoaded(tex);else if(!dlOn()||c.packs&&c.sure)tex();else{texLater=tex;bootMark('dl:tex-after-prefetch');}}}catch{/* the prefetch reports its own failure */}
    const r=await P.prefetchIsland(base,{signal:ac.signal});bootMark(`pb:prefetch-${r.ok?'done':ac.signal.aborted?'cancel':'fail'} ${(r.cached/1048576).toFixed(1)}MB`);
    if(r.ok&&!ac.signal.aborted){dlMark('prefetch');/* dl-area (off: nothing) */const t=texLater;texLater=null;t?.();notePacksWarm();titlePacksReady();}},()=>{})
    .finally(()=>{notePackPrefetch('done');window.removeEventListener('pagehide',leave);if(packAbort===ac)packAbort=null;})
@@ -214,9 +218,10 @@ const eagerPaceOn=():boolean=>{try{return lagOn('eagerpace');}catch{return false
 const eagerGapOn=():boolean=>{try{return lagOn('eagergap');}catch{return false;}};
 async function run(w:Warm):Promise<boolean>{
  game=await loadGameModule(w.mode==='idle');/* title-smooth: an idle warm never promotes a staged load (Play's own loadGame does) */
+ if(!game&&warm===w){if(w.title)clearTitleWarm();warm=null;}/* SPEED-1: the code did not come (gameLoader.ts said so, after its retries): the next Play prepares anew; it used to join this dead one, and Town then built everything in one go */
  if(!game||w.cancelled)return false;
  const steps=game.warmIslandSteps();
- let cutLast=false;let sliceAt=-1e9;
+ let cutLast=false,sliceAt=-1e9,bad=0;
  for(;;){
   const fast=flFast()&&w.mode==='eager';/* title-smooth: idle slices are paced on the fast path too */
   if(!(fast&&performance.now()-sliceAt<FAST_SLICE_MS)){if(cutLast)await nextTask();else await gate(w);if(w.hold){const h=w.hold;w.hold=null;await h;}sliceAt=performance.now();}if(w.cancelled)return false;
@@ -224,7 +229,7 @@ async function run(w:Warm):Promise<boolean>{
   // fastload-2: an idle (title) slice cuts itself every PACE_MS at the build's statement boundaries (lib/fastload.ts paceDue)
   const ep=w.mode==='eager'&&!fast&&eagerPaceOn();/* load-time lag_eagerpace (DARK): eager slices are paced too, and a cut one resumes in the next task (no idle gate) */
   paceSlice(w.mode==='idle'||ep,w.mode==='idle'?idlePaceMs():ep?eagerPaceMs():PACE_MS,w.mode==='idle');/* title-smooth: short idle slices */// fastload-2 fix (verify 5): the desktop fast path's idle slices are paced like the phone's (they ran unsplit: 0.6-1 s blocks)
-  try{r=steps.next();}catch{paceSlice(false);return false;}
+  try{r=steps.next();}catch(e){paceSlice(false);warmError(e);return false;}/* SPEED-1: said; Town takes what is built or builds it itself */
   cutLast=ep&&paceWasCut();paceSlice(false);
   if(r.done){
    // fastload-2: built behind the title and still waiting for Play: no load is running, so the page holds no load mark (a second tab,
@@ -232,7 +237,8 @@ async function run(w:Warm):Promise<boolean>{
    // Play re-marks it (warmIsland above), Town marks its own load (markLoading).
    if(w.mode==='idle'&&warm===w&&!w.cancelled){w.parked=true;parkLoading();if(w.title)flNoteTitle('r');bootMark('warm:parked');}
    return true;}
-  if(r.value)await r.value;
+  // SPEED-1: a wait that fails is said and the next slice decides (it rejected `done`, and the water waits for that)
+  if(r.value)try{await r.value;}catch(e){warmError(e);if(++bad>2)return false;}
  }
 }
 /** fastload-2 fix (verify B1): the warm island lives as long as the page (visible or hidden: an iOS kill of a hidden tab is not counted),
@@ -275,7 +281,7 @@ function titleBusy():boolean{try{return performance.now()-lastInput<TITLE_INPUT_
 let titleArming=false,titlePacksSeen=false;
 function titleForced():boolean{try{return new URLSearchParams(location.search).get('fl_title')==='1';}catch{return false;}}
 function armTitleWarm(){
- if(titleWanted||titleArming||!flOn('title')||loadSwitchOff('warm')||!prefetchAllowed()||connSaysDevice(!!memoryWhyNow()))return;
+ if(titleWanted||titleArming||!flOn('title')||loadSwitchOff('warm')||!prefetchAllowed()||connSaysDevice())return;
  const force=titleForced();
  if(!force){if(crashMarked()){bootMark('fl:title-off crash');return;}if(prebuiltFailedThisBuild()){bootMark('fl:title-off pb');return;}}
  titleArming=true;
