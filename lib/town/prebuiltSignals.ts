@@ -8,11 +8,7 @@ export const playTapped=()=>playAt>0;
 /** the title's pack prefetch: requested (starting / running) or done (finished, failed or cancelled). */
 export const notePackPrefetch=(s:'requested'|'done')=>{pf=s;};
 export const packPrefetchState=()=>pf;
-/** A connection that says "build it on the phone" on its own, before anything of the island is asked for: Save-Data and 2g. SPEED-1 (Dec 29 2026):
- *  nothing else any more. Chrome's "3g" and its Mbit/s are guesses (on Wi-Fi it answers 2.7 before it has measured anything) that sent phones on good
- *  lines the slow way; the line is measured instead (lib/prebuiltPath.ts lineKnown). Returns the reason, or null. Never throws. */
-export function connSaysDevice():string|null{try{const c=(navigator as unknown as {connection?:{effectiveType?:string;saveData?:boolean}}).connection;if(!c||packsWarmSeen())return null;/* rc-23: a warm device takes the packs from Cache Storage, whatever the line says */
- return c.saveData?'savedata':c.effectiveType&&/2g$/.test(c.effectiveType)?'ect-'+c.effectiveType:null;}catch{return null;}}
+export {connSaysDevice} from '../prebuiltPath';
 /** release-2 (Dec 1, a real iPhone XS on home Wi-Fi chose the device build as "too slow" and was then killed for memory): the pre-built
  *  path exists for MEMORY. A memory-constrained device takes the packs even when the download is slower than the speed rule affords
  *  (islandPacks.ts choosePackPath `memory`), unless Save-Data / 2g / slow-2g or a measured ETA over PB_MEMORY_MAX_MS. Memory-constrained =

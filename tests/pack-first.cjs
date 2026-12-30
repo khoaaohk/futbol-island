@@ -14,15 +14,15 @@ const js=f=>ts.transpileModule(src(f),{compilerOptions:{module:ts.ModuleKind.Com
 let n=0;const ok=async(name,fn)=>{await fn();n++;console.log('ok   '+name);};
 const MIN=400*1024,file=(s,e,bytes)=>({transferSize:bytes,responseStart:s+1,responseEnd:e+1});/* + 1: a start of 0 means 'not measured' */
 /** A page: the real rule on a made-up browser. `files` = its Resource Timing list (live: push to it). */
-function page(search,{conn=null,touch=true,files=[],store=new Map(),ua='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',mem=8}={}){
+function page(search,{conn=null,touch=true,files=[],store=new Map(),build='B1',ua='Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',mem=8}={}){
  const g={},said=[],set=(k,v)=>{g[k]=Object.getOwnPropertyDescriptor(globalThis,k);Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true});};
  const ls={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};let now=1000;
  set('navigator',{userAgent:ua,maxTouchPoints:touch?5:0,platform:'',connection:conn??undefined,deviceMemory:mem});set('matchMedia',()=>({matches:touch}));
- set('screen',touch?{width:412,height:915}:{width:1440,height:900});set('location',{search,hostname:'localhost'});set('window',{location:{search,hostname:'localhost'},localStorage:ls,sessionStorage:ls});
+ set('screen',touch?{width:412,height:915}:{width:1440,height:900});set('location',{search,hostname:'localhost'});set('window',{location:{search,hostname:'localhost'},get localStorage(){if(!store)throw new Error('denied');return ls;},get sessionStorage(){if(!store)throw new Error('denied');return ls;}});
  const perf={now:()=>now,getEntriesByType:t=>t==='resource'?files:[],getEntriesByName:()=>[],mark(){}};
  const cache={},load=f=>{if(cache[f])return cache[f];const m={exports:{}};cache[f]=m.exports;
   if(f==='lib/loadBeacon.ts')return cache[f]=m.exports={beacon:s=>said.push(s)};
-  new Function('exports','module','require','process','performance','setTimeout',js(f))(m.exports,m,id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts'):req(id),{env:{NEXT_PUBLIC_BUILD_ID:'B1',NEXT_PUBLIC_LOOK_DEFAULT:'comic',NEXT_PUBLIC_PREBUILT_DEFAULT:''}},perf,(fn,ms)=>setTimeout(()=>{now+=ms;fn();},1));return m.exports;};
+  new Function('exports','module','require','process','performance','setTimeout',js(f))(m.exports,m,id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts'):req(id),{env:{NEXT_PUBLIC_BUILD_ID:build,NEXT_PUBLIC_LOOK_DEFAULT:'comic',NEXT_PUBLIC_PREBUILT_DEFAULT:''}},perf,(fn,ms)=>setTimeout(()=>{now+=ms;fn();},1));return m.exports;};
  return {M:load('lib/prebuiltPath.ts'),load,said,files,done(){for(const k of Object.keys(g))if(g[k])Object.defineProperty(globalThis,k,g[k]);else delete globalThis[k];}};}
 /** the game's code (3.3 MB) at so many Mbit/s, in 20 files side by side */
 const code=mbps=>{const total=3.3*1048576,ms=total*8/(mbps*1000);return Array.from({length:20},(_,i)=>file(500+ms*i/20,500+ms*(i+1)/20,total/20));};
@@ -62,6 +62,32 @@ const GUESS={effectiveType:'3g',downlink:.7,rtt:400},WIFI={effectiveType:'4g',do
   for(const [k,o,q=''] of [['no wave',{none:1}],['forced',{},'&prebuilt=1'],['has the packs',{store:new Map([['fi2-pb-warm-v1','1']])}],['4 GB',{mem:4}],['iPhone',{ua:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',mem:undefined}]]){
    p=page('?pb_cpu=1'+q,{...o,files:code(1)});try{await p.M.lineKnown(o.none?null:Promise.resolve());assert.equal(p.M.prebuiltWanted(),true,k);assert.equal(p.M.prebuiltPath(),'undecided',k);}finally{p.done();}}
   p=page('?pb_cpu=8',{conn:{saveData:true},files:code(20)});try{assert.equal(p.M.prebuiltDecision().why,'slow','Save-Data: the smaller download, at once');await p.M.lineKnown(new Promise(()=>{}));assert.equal(p.M.prebuiltSlowWhy(),'savedata');}finally{p.done();}});
+
+ await ok('the way back (/play?from=...), a reload, a second tab: the code is stored and nothing can be measured: the answer this build has measured counts, until the packs are in the cache',async()=>{
+  const IOS='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',SAYS='line 1.5 cpu 1.0',wifi={type:'wifi',effectiveType:'4g',downlink:1.45},store=new Map();
+  let p=page('?pb_cpu=1',{conn:wifi,files:code(1.5),store});try{await p.M.lineKnown(Promise.resolve());assert.equal(p.M.prebuiltWanted(),false);}finally{p.done();}
+  assert.equal(store.get('fi2-pb-line-v1'),'B1|wifi|'+SAYS);
+  /** the return page: it asks synchronously, before anything is loaded, and measures nothing (components/root/s2Return.ts) */
+  const back=(more=[],o={},q='')=>{const b=page('?from=arcade&pb_cpu=1'+q,{conn:wifi,store:new Map([...store,...more]),...o});try{return [b.M.prebuiltWanted(),b.M.prebuiltDecision().why,b.M.prebuiltSlowWhy(),b.M.prebuiltPath()];}finally{b.done();}};
+  assert.deepEqual(back(),[false,'slow',SAYS,'device'],'the same way as before, at once; why: slow = the packs come later (packsLater)');
+  // the title again (a reload, a second tab): no waiting, and one that has files to measure does not change its mind in the middle
+  p=page('?pb_cpu=1',{conn:wifi,files:[],store:new Map(store)});try{await p.M.lineKnown(new Promise(()=>{}));assert.equal(p.M.prebuiltWanted(),false);assert.deepEqual(p.said,[]);}finally{p.done();}
+  const PACKS=[true,'default',null,'undecided'];
+  assert.deepEqual(back([['fi2-pb-warm-v1','bB1']]),PACKS,'the packs came in the meantime');assert.deepEqual(back([['fi2-pb-warm-v1','1735000000000']]),PACKS,'... or were there before');
+  assert.deepEqual(back([],{build:'B2'}),PACKS,'a new release: not known yet');assert.deepEqual(back([],{conn:{type:'cellular'}}),PACKS,'another connection: not known');assert.deepEqual(back([],{conn:null}),PACKS);
+  for(const [k,o,q] of [['iPhone',{ua:IOS,mem:undefined}],['4 GB',{mem:4}],['&pb_choose=0',{},'&pb_choose=0'],['&prebuilt=1',{},'&prebuilt=1']])assert.equal(back([],o,q)[0],true,k+': the packs, as on the first visit');
+  assert.equal(back([['fi2-crash-v1','1'],['fi2-crash-build-v1','B1']])[0],true,'a phone that crashed is not sent back to the build that kills it');
+  assert.equal(back([],{conn:{type:'wifi',saveData:true}})[2],'savedata');assert.equal(back([],{conn:{type:'wifi',effectiveType:'2g'}})[2],'ect-2g');
+  // a new release: its code is downloaded, the line is measured again and the old answer is overwritten or stays unread
+  p=page('?pb_cpu=1',{conn:wifi,files:code(20),store,build:'B2'});try{await p.M.lineKnown(Promise.resolve());assert.equal(p.M.prebuiltWanted(),true);}finally{p.done();}
+  assert.equal(store.get('fi2-pb-line-v1'),'B1|wifi|'+SAYS,'a phone that takes the packs stores nothing');
+  p=page('?pb_cpu=1',{conn:wifi,files:code(1),store,build:'B2'});try{await p.M.lineKnown(Promise.resolve());}finally{p.done();}assert.equal(store.get('fi2-pb-line-v1'),'B2|wifi|line 1.0 cpu 1.0');
+  // a store that is blocked (null) or full (private mode of old Safaris): no error, the answer holds for this page, the next page does not know it
+  const full=new Map();full.set=()=>{throw new Error('quota');};
+  for(const shut of [null,full]){p=page('?pb_cpu=1',{files:code(1),store:shut});try{await p.M.lineKnown(Promise.resolve());assert.equal(p.M.prebuiltWanted(),false);assert.equal(p.M.prebuiltSlowWhy(),'line 1.0 cpu 1.0');}finally{p.done();}
+   p=page('?from=arcade&pb_cpu=1',{store:shut});try{assert.equal(p.M.prebuiltWanted(),true);}finally{p.done();}}
+  // connections without a kind (a computer, Firefox): one answer for all of them
+  const plain=new Map();p=page('?pb_cpu=1',{files:code(1),store:plain});try{await p.M.lineKnown(Promise.resolve());}finally{p.done();}p=page('?from=shop&pb_cpu=1',{store:plain});try{assert.equal(p.M.prebuiltWanted(),false);}finally{p.done();}});
 
  // ---- the pictures
  const IDS={'tex:comic-plaza:atlas':0,'tex:sign:arcade':1,'tex:comic-facades:atlas':2,'tex:vending:atlas':3},F={wrapS:1001,wrapT:1001,magFilter:1006,minFilter:1008,colorSpace:'srgb',anisotropy:4,generateMipmaps:true,premultiplyAlpha:false,format:1023,type:1009,flipY:true,repeat:[1,1],offset:[0,0],keepCanvas:false};

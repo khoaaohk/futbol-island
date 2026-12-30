@@ -699,6 +699,7 @@ export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null
  const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??(i.all?pbAllAffordMs(i.cpu):i.area?PB_AREA_AFFORD_MS:PB_AFFORD_MS),c=i.conn??null;
  if(!i.total||i.cached/i.total>=PB_MOSTLY_CACHED)return {packs:true,reason:'cached',sure:true};
  if(c?.saveData)return {packs:false,reason:'savedata',sure:true};
+ const g=c?.effectiveType??'';if(/2g$/.test(g)||g==='3g'&&!i.all&&!i.memory)return {packs:false,reason:'ect-'+g,sure:true};
  const eta=(mbps:number)=>rem*8/(mbps*1000);// ms
  const mt0=i.meter,line=i.line??(mt0&&mt0.bytes>=PB_MIN_SAMPLE_BYTES&&mt0.ms>0?mt0.bytes*8/(mt0.ms*1000):0);
  // `pb_all`: the packs still to come + the small files, on what the line carries, against the time they save on this chip. Nothing measured = the
@@ -706,21 +707,17 @@ export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null
  // memory rule below. SPEED-1 (Dec 29 2026): Chrome's own estimate has no say any more, the pictures are not waited for and not counted, and the
  // answer is final (`sure`): it was given on the title from the same line, so only a line that has collapsed since turns it round.
  if(i.all&&!i.memory){const tag=` cpu ${(afford/PB_ALL_GAIN_MS).toFixed(1)} a${(afford/1000).toFixed(1)}`;
-  if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
   if(!(line>0))return {packs:true,reason:'nodata'+tag,sure:true};
   const e=eta(line)+PB_SMALL_BYTES*8/(line*1000);return {packs:e<=afford*PB_TURN_X,reason:`eta ${(e/1000).toFixed(1)}s line ${line.toFixed(1)}`+tag,sure:true};}
  // MEMORY rule (release-2, Dec 1): the device build is what kills a 4 GB iPhone, so the packs win unless 2g / slow-2g or very slow
  if(i.memory){const why='memory '+i.memory;
-  if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
-  if(line>0){const mbps=line,e=eta(mbps),r=`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`;/* SPEED-1: the whole page's line when it is known: the packs' own meter read a fifth of it while the pictures ran beside them, and sent iPhones on 3 to 5 Mbit/s to the build that kills them */
+  if(line>0){const e=eta(line),r=`eta ${(e/1000).toFixed(1)}s measured ${line.toFixed(1)}`;/* SPEED-1: the whole page's line when it is known: the packs' own meter read a fifth of it while the pictures ran beside them, and sent iPhones on 3 to 5 Mbit/s to the build that kills them */
    return e>PB_MEMORY_MAX_MS?{packs:false,reason:'very-slow '+r,sure:false}:{packs:true,reason:why+' '+r,sure:true};}
   const dl=c&&typeof c.downlink==='number'&&c.downlink>0?c.downlink:0;
   if(dl){const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return e>PB_MEMORY_MAX_MS?{packs:false,reason:'very-slow '+r,sure:true}:{packs:true,reason:why+' '+r,sure:true};}
   return {packs:true,reason:why,sure:true};}
- if(c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
  const dl=c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
  if(dl){if(dl<PB_SLOW_DOWNLINK_MBPS&&!i.area)return {packs:false,reason:`downlink ${dl}`,sure:true};const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return {packs:e<=afford,reason:r,sure:true};}
- const mt=i.meter;
- if(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps);const r=`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`;return {packs:e<=afford,reason:r,sure:false};}
+ if(line>0){const e=eta(line);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s measured ${line.toFixed(1)}`,sure:false};}
  return {packs:true,reason:'nodata',sure:false};
 }

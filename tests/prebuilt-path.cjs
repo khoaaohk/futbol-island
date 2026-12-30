@@ -7,8 +7,8 @@ const src=f=>fs.readFileSync(path.join(base,f),'utf8');
 function load(f,env={},c=null){if(c&&c[f])return c[f];const m={exports:{}};if(c)c[f]=m.exports;const code=ts.transpileModule(src(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  const saved={...process.env};Object.assign(process.env,env);try{new Function('exports','module','require','process',code)(m.exports,m,id=>id.startsWith('.')?load(path.join(path.dirname(f),id)+'.ts',env,c):req(id),process);}finally{for(const k of Object.keys(env))if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];}return m.exports;}
 let n=0;const ok=(name,fn)=>{fn();n++;console.log('ok   '+name);};
-/** lib/town/prebuiltSignals.ts connSaysDevice on a made-up connection (SPEED-1, Dec 29 2026: Save-Data and 2g only; the rest is measured) */
-const connSays=(c,warm=false)=>{const sig=src('lib/town/prebuiltSignals.ts'),a=sig.indexOf('export function connSaysDevice'),z=sig.indexOf('catch{return null;}}',a);assert.ok(a>0&&z>a);
+/** lib/prebuiltPath.ts connSaysDevice on a made-up connection (SPEED-1, Dec 29 2026: Save-Data and 2g only; the rest is measured) */
+const connSays=(c,warm=false)=>{const sig=src('lib/prebuiltPath.ts'),a=sig.indexOf('export function connSaysDevice'),z=sig.indexOf('catch{return null;}}',a);assert.ok(a>0&&z>a);
  const t=sig.slice(a,z+'catch{return null;}}'.length).replace('export ','').replace(':string|null','').replace(/navigator as unknown as \{connection\?:\{[^}]*\}\}/,'navigator');return new Function('navigator','packsWarmSeen',t+';return connSaysDevice();')({connection:c},()=>warm);};
 const P=load('lib/prebuiltPath.ts');
 const R=(o)=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',fail:null,died:false,defaultOn:true,...o});

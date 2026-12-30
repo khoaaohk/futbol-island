@@ -153,12 +153,12 @@ export function prebuiltDecision():PbDecision{
  let rescued=false;try{const r=l?.getItem(PB_RESCUED_KEY);if(r!==null&&r!==undefined){const keep=r===BUILD&&!(fail&&fail.b===BUILD&&fail.n>=PB_FAIL_LIMIT)&&!/[?&]prebuilt=0(&|$)/.test(q);if(keep)rescued=true;else l?.removeItem(PB_RESCUED_KEY);}}catch{rescued=false;}
  let ios=false;try{ios=isIosFamily(currentDeviceFamily().family);}catch{ios=false;}
  const all=pbAllFor(q);let slow:string|null=null,lowMem=false;
- if(all&&!ios)try{const n=navigator as unknown as {connection?:{effectiveType?:string;downlink?:number;rtt?:number;saveData?:boolean};deviceMemory?:number};const dm=n.deviceMemory;lowMem=typeof dm==='number'&&dm>0&&dm<=4;
+ if(all&&!ios)try{const dm=(navigator as unknown as {deviceMemory?:number}).deviceMemory;lowMem=typeof dm==='number'&&dm>0&&dm<=4;
   /* rc-23: a WARM device (this browser has had the packs: notePacksWarm) skips every early speed rule, not only the downlink one: the
      packs come from Cache Storage, so the line's speed is moot. rc-22's gate (and rc-lag18's) took the device build on the desktop
      OFFLINE reload after a warm visit ('pb:off slow'): Chrome's Network Information estimate (effectiveType) flips on a busy machine.
      choosePackPath still prices a cold cache at the manifest (a stale flag from an older bake costs only that wait). */
-  if(!lowMem&&!packsWarmSeen()&&!/[?&]pb_choose=(0|speed)(&|$)/.test(q)){const c=n.connection??null;slow=c?.saveData?'savedata':c?.effectiveType&&/2g$/.test(c.effectiveType)?'ect-'+c.effectiveType:null;/* SPEED-1: every other line is measured (lineKnown): Chrome's own guess is not asked any more */open=!slow&&!lowMem;}}catch{slow=null;}
+  if(!lowMem&&!packsWarmSeen()&&!/[?&]pb_choose=(0|speed)(&|$)/.test(q)){slow=connSaysDevice()??((l&&l.getItem(PB_LINE_KEY)||'').split(lineTag())[1]||null);/* SPEED-1: every other line is measured (lineKnown), or was, by this build: Chrome's own guess is not asked any more */open=!slow;}}catch{slow=null;}
  lastInputs={search:q,env:ENV,classic:classicLook(q),build:BUILD,fail,died,defaultOn:all,rescueEnv:RESCUE_ENV,crashed,rescued,ios,iosEnv:IOS_ENV,slow,lowMem};
  pbDiedBuild=!!(fail&&fail.b===BUILD&&fail.n>0);decided=resolvePrebuilt(lastInputs);
  if(!decided.on)path='device';
@@ -252,6 +252,16 @@ export const PB_ALL_GAIN_MS=10000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
 /** What a first visit downloads before the first picture on top of the arrival packs: the world's data and the snapshot. The pictures (4.8 MB) and
  *  the shore field come behind the packs and nobody waits for them (lib/town/dlArea.ts packFirst). */
 export const PB_SMALL_BYTES=.72*1048576,PB_ALL_FIRST_BYTES=4.35*1048576+PB_SMALL_BYTES;
+/** The answer 'line <Mbit/s> cpu <x>' of a phone that builds the island itself, kept for this build and this kind of connection (Android tells wifi from
+ *  cellular). The way back to the island (/play?from=...), a reload and a second visit have the code in the browser's cache: nothing to measure there, and
+ *  "nothing measured" = the packs, 5.6 MB on that same slow line (1.5 Mbit/s: 35 s instead of 9). They take this answer until the packs are in the cache
+ *  (packsLater); a new build downloads its code and measures again. */
+const PB_LINE_KEY='fi2-pb-line-v1',lineTag=()=>BUILD+'|'+(navigator as unknown as {connection?:{type?:string}}).connection?.type+'|';
+/** A connection that says "build it on the phone" on its own, before anything of the island is asked for: Save-Data and 2g. SPEED-1 (Dec 29 2026):
+ *  nothing else any more. Chrome's "3g" and its Mbit/s are guesses (on Wi-Fi it answers 2.7 before it has measured anything) that sent phones on good
+ *  lines the slow way; the line is measured instead (lineKnown). Returns the reason, or null. Never throws. */
+export function connSaysDevice():string|null{try{const c=(navigator as unknown as {connection?:{effectiveType?:string;saveData?:boolean}}).connection;if(!c||packsWarmSeen())return null;/* rc-23: a warm device takes the packs from Cache Storage, whatever the line says */
+ return c.saveData?'savedata':c.effectiveType&&/2g$/.test(c.effectiveType)?'ect-'+c.effectiveType:null;}catch{return null;}}
 /** The line is trusted from this many bytes on; an answer is given at the latest after LINE_MAX_MS. */
 export const LINE_MIN_BYTES=400*1024,LINE_MAX_MS=15000;
 /** What the line has carried so far (Mbit/s): the bytes of every file of this page that came over the network, by the time at least one of them was
@@ -274,7 +284,7 @@ export async function lineKnown(allIn:Promise<unknown>|null):Promise<void>{
  let all=false;const end=()=>{all=true;};void allIn.then(end,end);await null;const t0=performance.now();
  for(;;){const r=lineMbps(),win=r===null||lineWins(r);
   if(r!==null&&win||all||performance.now()-t0>LINE_MAX_MS){open=false;const say=`line ${r===null?'?':r.toFixed(1)} cpu ${(cpuFactor()??0).toFixed(1)}`;
-   if(win)beacon('pb:'+say);else if(lastInputs&&path==='undecided'){lastInputs={...lastInputs,slow:say};decided=resolvePrebuilt(lastInputs);if(!decided.on)path='device';}
+   if(win)beacon('pb:'+say);else if(lastInputs&&path==='undecided'){lastInputs={...lastInputs,slow:say};decided=resolvePrebuilt(lastInputs);if(!decided.on)path='device';try{local()!.setItem(PB_LINE_KEY,lineTag()+say);}catch{/* private mode */}}
    return;}
   await new Promise(r=>setTimeout(r,150));}
 }

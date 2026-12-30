@@ -186,7 +186,7 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
  startP=(async()=>{
   const m=o.manifest??await loadManifest(await resolveIslandBase('comic',{signal:o.signal}),{signal:o.signal,retries:1,timeoutMs:8000,stallMs:5000});
   const ent=m.textures;if(!ent||ent.v!==1||typeof ent.file!=='string')throw new Error('no-entry');
-  const raw=await islandSideFile(ent.file,ent.bytes,ent.fnv??'',{signal:o.signal,onBytes:n=>{netBytes+=n;}});
+  const io={signal:o.signal,onBytes:(n:number)=>{netBytes+=n;}},raw=await islandSideFile(ent.file,ent.bytes,ent.fnv??'',io);
   const tm=JSON.parse(new TextDecoder().decode(raw)) as TexManifest;
   if(!tm||tm.format!==TEX_FORMAT||tm.v!==1||!Array.isArray(tm.atlases)||!tm.map)throw new Error('version');
   man=tm;entries=tm.atlases.map(a=>({atlas:a,state:isOff(a)?'off':'wait',tex:null,spent:false}));
@@ -197,7 +197,7 @@ export function startIslandTextures(o:{manifest?:IslandManifest|null;signal?:Abo
   const wanted=()=>{if(packFirst()&&!texFetchOn())throw new Error('device');};/* a phone that ended up building the island itself draws its pictures */
   if(packFirst()){await dlAfterCritical();wanted();if(renderer)await loader().catch(()=>{});/* 0.26 MB, alone on the line: the builder waits for this answer */}
   let next=0;const lane=async()=>{for(;;){const k=next++;if(k>=order.length)return;wanted();const e=entries[order[k]];
-   try{const b=await islandSideFile(e.atlas.file,e.atlas.bytes,e.atlas.fnv,{signal:o.signal,onBytes:n=>{netBytes+=n;},...(packFirst()?LATE_IO:{})});pending.set(e,b);e.state='bytes';void pump();}
+   try{const b=await islandSideFile(e.atlas.file,e.atlas.bytes,e.atlas.fnv,{...io,...(packFirst()?LATE_IO:{})});pending.set(e,b);e.state='bytes';void pump();}
    catch{lost(e,'fetch');settle();}}};
   await Promise.all([lane(),lane(),lane()]);settle();
  })().catch(e=>{phase='failed';failWhy=String((e as Error)?.message??e).slice(0,20);beacon(('tex:fail '+failWhy).slice(0,32));disposeLoader();});
