@@ -29,27 +29,32 @@ ok('a warm renderer taken mid-compile: dispose and context loss wait for the com
 });
 
 /** SPEED-1 (Dec 29 2026): the return page itself on a made-up clock. `steps(c)` is the island's build: c.work(ms) is work on the main thread, c.wait(ms) a
- *  wait (yield it). Gives when Town mounted, how many steps had ended by then, what was said and whether the packs' failure was counted. */
+ *  wait (yield it), c.due() the build's question whether it should stop here (lib/fastload.ts paceDue, the real one). Gives when Town mounted, how many steps
+ *  had ended by then, the longest piece of work without a turn for the page, what was said and whether the packs' failure was counted. */
 async function comeBack({wanted=false,steps}){
- const ts=require('typescript'),m={exports:{}},said=[],timers=[],tasks=[];let now=0,id=0,effect=null,mounted=null,capped=0,ended=0;
+ const ts=require('typescript'),m={exports:{}},said=[],timers=[],tasks=[];let now=0,id=0,effect=null,mounted=null,capped=0,ended=0,longest=0;
  const c={work:ms=>{now+=ms;},wait:ms=>new Promise(r=>{timers.push({id:++id,at:now+ms,f:r});}),end:()=>{ended++;}};
  const map={'./root/s2Return':{},'./root/seaReturn':{},'./Town':{default:'Town'},'./IslandReturnLoading':{default:'Loading'},'react/jsx-runtime':{jsx:(t,p)=>({t,p})},
   react:{useState:v=>[v,()=>{mounted={at:now,ended};}],useEffect:f=>{effect=f;}},'@/lib/prebuiltPath':{prebuiltWanted:()=>wanted,prebuiltWaitCap:()=>{capped++;},PB_WAIT_CAP_MS:120_000},
   '@/lib/town/islandWarm':{warmIslandSteps:()=>steps(c),disposeWarmIsland(){}},'@/lib/boot/perfMarks':{bootMark(){},warmError:e=>said.push(String(e&&e.message||e))}};
  const g={performance:{now:()=>now},document:{hidden:false,documentElement:{dataset:{}},addEventListener(){},removeEventListener(){}},window:{location:{search:''}},
-  setTimeout:(f,ms)=>{timers.push({id:++id,at:now+ms,f});return id;},clearTimeout:i=>{const k=timers.findIndex(t=>t.id===i);if(k>=0)timers.splice(k,1);},
+  location:{search:''},setTimeout:(f,ms)=>{timers.push({id:++id,at:now+ms,f});return id;},clearTimeout:i=>{const k=timers.findIndex(t=>t.id===i);if(k>=0)timers.splice(k,1);},
   MessageChannel:class{constructor(){const a=this.port1={close(){},onmessage:null};this.port2={postMessage(){tasks.push(()=>a.onmessage&&a.onmessage());}};}}};
- new Function('exports','module','require',...Object.keys(g),ts.transpileModule(read('components/IslandReturnWarm.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(m.exports,m,i=>{if(i in map)return {__esModule:true,...map[i]};throw new Error('import '+i);},...Object.values(g));
- m.exports.default();effect();
+ const load=(f,x)=>{const o={exports:{}};new Function('exports','module','require',...Object.keys(g),ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText)(o.exports,o,i=>{if(i in x)return {__esModule:true,...x[i]};throw new Error('import '+i+' in '+f);},...Object.values(g));return o.exports;};
+ const pace=load('lib/fastload.ts',new Proxy({},{has:()=>true,get:(_,k)=>typeof k==='string'?new Proxy({},{get:()=>()=>false}):undefined}));c.due=pace.paceDue;map['@/lib/fastload']=pace;
+ const page=load('components/IslandReturnWarm.tsx',map);page.default();effect();
  // a browser's loop: a timer whose time has come, else the next task, else the clock goes on to the next timer
- for(let k=0;k<200_000&&!mounted;k++){for(let i=0;i<6;i++)await null;timers.sort((a,b)=>a.at-b.at);if(timers.length&&timers[0].at<=now)timers.shift().f();else if(tasks.length)tasks.shift()();else if(timers.length)now=timers[0].at;else break;}
- return {...mounted,said,capped};
+ for(let k=0;k<200_000&&!mounted;k++){const at=now;for(let i=0;i<6;i++)await null;timers.sort((a,b)=>a.at-b.at);if(timers.length&&timers[0].at<=now)timers.shift().f();else if(tasks.length)tasks.shift()();else if(timers.length){now=timers[0].at;continue;}else break;for(let i=0;i<6;i++)await null;longest=Math.max(longest,now-at);}
+ assert.equal(c.due(),false,'the pace ends with the page\'s own slices: Town\'s build is not cut');
+ return {...mounted,said,capped,longest};
 }
 (async()=>{
  const aok=async(name,fn)=>{await fn();console.log('ok  ',name);};
  const slices=(n,ms)=>function*(c){for(let i=0;i<n;i++){c.work(ms);c.end();yield;}return true;};
  await aok('an island the phone builds itself is never cut off while it gets on: 35 s in slices, Town comes after the last one',async()=>{
   const r=await comeBack({steps:slices(70,500)});assert.equal(r.ended,70,`Town took the island after ${r.ended} of 70 slices (${r.at} ms): it would build the rest in one go`);assert.ok(r.at>=35_000&&r.at<35_100,r.at);assert.equal(r.capped,0);assert.deepEqual(r.said,[]);});
+ await aok('a long step of the build (the roofs: 1.6 s) is cut where it asks: the page gets a turn every few hundredths of a second',async()=>{
+  const r=await comeBack({steps:function*(c){for(let i=0;i<400;i++){c.work(4);if(c.due())yield;}c.end();return true;}});assert.equal(r.ended,1);assert.ok(r.longest<=40,`${r.longest} ms in one piece`);});
  await aok('a wait that hangs: Town comes 8 s after the last slice that ended',async()=>{
   const r=await comeBack({steps:function*(c){for(let i=0;i<10;i++){c.work(500);c.end();yield;}yield new Promise(()=>{});return true;}});assert.equal(r.at,13_000);});
  await aok('a build that never ends: two minutes and the 8 s, not longer',async()=>{

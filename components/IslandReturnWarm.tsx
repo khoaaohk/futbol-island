@@ -7,6 +7,7 @@ import Town from './Town';
 import IslandReturnLoading from './IslandReturnLoading';
 import {disposeWarmIsland,warmIslandSteps} from '@/lib/town/islandWarm';
 import {bootMark,warmError} from '@/lib/boot/perfMarks';
+import {paceSlice} from '@/lib/fastload';
 /**
  * The room-trip return (/play?from=arcade|konbini|museum|shop → /island-return; Nov 10 2026 heat pass, docs/performance-guide.md
  * "Room trips: warm return"). Before, Town mounted at once with no warm island, so it built the whole world in one main-thread task
@@ -18,7 +19,7 @@ import {bootMark,warmError} from '@/lib/boot/perfMarks';
  * `?returnWarm=0` keeps the old path (A/B measurements).
  */
 // SPEED-1 (Dec 29 2026): counted from the last slice that ended. It was 8 s for the whole build: an island built on the phone needs longer, and
-// Town then did all that was left in one go (a frozen page, 2 to 3 s on a fast chip).
+// Town then did all that was left in one go.
 export const RETURN_WARM_MAX_MS=8000;
 /** Main-thread budget per task: slices run back to back until it is spent, then the page gets a turn (the loading screen animates). */
 export const RETURN_SLICE_MS=24;
@@ -47,7 +48,10 @@ export default function IslandReturnWarm(){
     await nextSlice();if(cancelled||taken)return;
     if(!pb&&performance.now()-began<PB_WAIT_CAP_MS){clearTimeout(timer);timer=cap();}/* the phone builds and gets on: its time starts again */
     const t0=performance.now();let r:IteratorResult<void|Promise<unknown>,boolean>|null=null;
-    try{do{r=steps.next();}while(!r.done&&!r.value&&performance.now()-t0<RETURN_SLICE_MS);}catch(e){warmError(e);break;}
+    // SPEED-1: paced as behind the title (islandPreload.ts): the build stops in the middle of a long step only when a pace is set (paceDue). Without it the
+    // roofs of an island the phone builds itself were one piece of 1.6 s on a fast chip
+    paceSlice(true,RETURN_SLICE_MS,false);
+    try{do{r=steps.next();}while(!r.done&&!r.value&&performance.now()-t0<RETURN_SLICE_MS);}catch(e){warmError(e);break;}finally{paceSlice(false);}
     if(r.done)break;
     // a wait that fails is said and the next slice decides (islandPreload.ts does the same behind the title); it ended the preparation without a word
     if(r.value)try{await r.value;}catch(e){warmError(e);if(++bad>2)break;}
