@@ -109,12 +109,10 @@ function supportSource():unknown{
 }
 /** SPEED-1: can the unpacker work here? undefined = not asked yet, null = on its way, false = no (a blocked or lost file, no WebAssembly): then nobody gets a
  *  stand-in and the phone draws its pictures itself, as before. A start that failed is tried again (it used to fail once for all pictures). The build asks
- *  when it starts and waits only where it chooses (the snapshot), UNPACK_MS after the question at most: a file that is not there says so in one round trip. */
-let unpack:boolean|null|undefined,askedAt=0;
-export const UNPACK_MS=1500;
-const asking=()=>{if(unpack===undefined)void loader().catch(()=>{});return unpack===null&&clock()-askedAt<UNPACK_MS;};
+ *  when it starts and waits only where it chooses (world.ts: the snapshot, SNAP_TEX_WAIT_MS there at most; the packs are still coming meanwhile). */
+let unpack:boolean|null|undefined;
+const asking=()=>{if(unpack===undefined)void loader().catch(()=>{});return unpack===null;};
 function loader():Promise<Ktx2>{
- if(!loaderP)askedAt=clock();
  return loaderP??=(async()=>{for(let k=0;;k++){let L:Ktx2|undefined;unpack??=null;try{
   if(typeof WebAssembly==='undefined')throw new Error('no WebAssembly');
   const M=await import('three/examples/jsm/loaders/KTX2Loader.js');loaderMade++;

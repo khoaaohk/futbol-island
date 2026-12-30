@@ -61,7 +61,7 @@ const between=(r)=>(scene,fl)=>{const x=r();// what can run on the title between
  else if(x<.6){void (fakeInfo.memory.geometries+fakeInfo.render.calls+fakeInfo.programs.length);}// renderer.info read
  else{let n=0;scene.traverse(()=>{n++;});}};// a walk over the scene so far (the compile slice's object list)
 const modes=(process.env.MODES||'device,image').split(','),quick=process.env.TS_QUICK==='1',seeds=quick?1:+(process.env.SEEDS||5),fails=[];
-for(const mode of modes){const search=mode==='image'?'?look=comic&prebuilt=1':'?look=comic&prebuilt=0'/* SPEED-1 (Dec 29 2026): the phone's own build is asked for by name. Without it the paced run took the ready-made island at once (nothing measured = the packs; it used to wait for a better answer) and was compared with a build */;
+for(const mode of modes){const search=mode==='image'?'?look=comic&prebuilt=1':'?look=comic&prebuilt=0'/* SPEED-1 (Dec 29 2026): the phone's own build is asked for by name: since the packs are the default this mode built from them too, the same as MODES=image, and no test compared the own build in slices */;
  if(mode==='image')assert.ok(fs.existsSync(path.join(base,'public/island/current.json')),'run scripts/bake-island.cjs first');
  const runs=[];const go=async(name,plan)=>{const t=Date.now(),R=await world(search,false,plan);runs.push({name,...digest(R),paused:R.paused,slices:R.slices});
   console.log(`${mode} ${name.padEnd(9)} ${R.chunks.length} chunks, ${R.data.sceneObjects} objects, ${R.slices} slices, ${R.paused} pauses taken, ${((Date.now()-t)/1000).toFixed(0)} s`);};
