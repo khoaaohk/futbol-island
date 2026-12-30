@@ -173,7 +173,7 @@ function buildCrossing(ci:number,obstacles:Obstacle[]|null){const XSOFT=softOn()
   g.box(pv[0],pv[1],u0-.35,.07,.09,.25,COL.metal,PART.rearWheel,pv);}// counterweight
   if(comicOn()){// comic: a crossbuck over the lamps (two crossed boards with red tips, read from both sides of the line) and a bell on the post's head
    const yc=barY+.5,r=.46,w=.06,q=Math.SQRT1_2;for(const sx of [-1,1])for(const dy of [-1,1]){const P=(t:number,o:number):V=>{const h=q*t+q*o,a=sx*.08;return [v+a*cX-h*sX,yc+q*t*dy-q*o*dy,u0+a*sX+h*cX];},ins:V=[v,yc,u0];/* Y5: flush on the mast (8 cm), facing along the (skewed) path */
-    g.quad(P(-r,-w),P(-r,w),P(r,w),P(r,-w),'#f6f1e4',ins);for(const e of [-1,1])g.quad(P(e*r,-w),P(e*r,w),P(e*(r-.13),w),P(e*(r-.13),-w),'#d6453d',[v-sx*.5*cX,yc,u0-sx*.5*sX]);}
+    const wr=r-.13;g.quad(P(-wr,-w),P(-wr,w),P(wr,w),P(wr,-w),'#f6f1e4',ins);/* the white ends where the red begins: never two colours in one plane (owner, Dec 30 2026: the red flickered) */for(const e of [-1,1])g.quad(P(e*r,-w),P(e*r,w),P(e*(r-.13),w),P(e*(r-.13),-w),'#d6453d',[v-sx*.5*cX,yc,u0-sx*.5*sX]);}
    g.box(v,barY+.98,u0,.07,.05,.07,COL.metal);g.box(v,barY+1.06,u0,.045,.035,.045,COL.yellow);}
   if(obstacles&&L.profile.kind[i]!==TrackKind.Sea)obstacles.push({x:a.x+a.tz*v+a.tx*(M?-u0:u0),z:a.z-a.tx*v+a.tz*(M?-u0:u0),w:.3,d:.3,train:true} as Obstacle);}
  const look=createVehicleMaterial(),mesh=new T.Mesh(g0.build(),look.material);mesh.name='train-crossing-'+c.id;if(CM){const m2=new T.Mesh(g2.build(),look.material);m2.matrix.makeScale(1,1,-1);m2.matrixAutoUpdate=false;mesh.add(m2);}mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;
