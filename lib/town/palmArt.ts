@@ -44,13 +44,13 @@ function leaflets(out:Corner[],at:(t:number)=>number[],n:number,t0:number,age:nu
 export function palmPieces(o:Palm){
  const {height:h,full,put}=o,seed=rnd(o.x*.37+o.z*.71,3)*997,size=o.size??1,D=o.lean??h*(.045+.09*rnd(seed,1)),pow=1.7+.6*rnd(seed,2);
  const axis=(y:number)=>{const k=Math.max(0,y/h);if(o.lean===undefined)return D*Math.pow(k,pow);const b=Math.max(0,(y-2.5)/(h-2.5));return D*k+.32*h*b*b*(1-b);};
- const n=full?7:6,rad=(y:number)=>.125+.085*Math.pow(1-Math.max(0,y)/h,1.3)+.13*Math.exp(-Math.max(0,y)*4.5);
+ const n=full?7:6,rad=(y:number)=>.14+.1*Math.pow(1-Math.max(0,y)/h,1.3)+.13*Math.exp(-Math.max(0,y)*4.5);
  const ring=(y:number,r:number,t:Tint,k:number)=>Array.from({length:n},(_,i)=>{const a=i/n*6.2832+seed;return corner(axis(y)+Math.cos(a)*r,y,Math.sin(a)*r,Math.cos(a),0,Math.sin(a),t,k);});
  // the trunk: a bent tube in steps, each darker at its foot; wide where it goes into the ground, with a few roots
  const t:Corner[]=[],rows=full?[-.35,.16,.24*h,.5*h,.75*h,h]:[-.35,.18,.36*h,.7*h,h];let top:Corner[]=[];
  for(let j=0;j+1<rows.length;j++){const a=ring(rows[j],rad(rows[j]),PALM_TINT.bark,j?.88+.07*rnd(seed,30+j):.72),b=top=ring(rows[j+1],rad(rows[j+1]),PALM_TINT.bark,1.06+.1*rnd(seed,40+j));for(let i=0;i<n;i++){const k=(i+1)%n;t.push(a[i],b[i],b[k],a[i],b[k],a[k]);}}
- const roots=full?8:5;for(let i=0;i<roots;i++){const a=seed+(i+.6*rnd(seed,50+i))*6.2832/roots,c=Math.cos(a),s=Math.sin(a),big=rnd(seed,60+i),far=.33+.3*big*big,up=.1+.24*rnd(seed,70+i),W=.07+.05*big,e=corner(c*far-s*.06,-.05,s*far+c*.06,c,.7,s,PALM_TINT.bark,.78),q=corner(c*.19,up,s*.19,c,.7,s,PALM_TINT.bark,.98);
-  for(const w of [-1,1]){const l=corner(c*.2-s*W*w,-.06,s*.2+c*W*w,-s*w+c*.6,.3,c*w+s*.6,PALM_TINT.bark,.74);if(w>0)t.push(q,l,e);else t.push(q,e,l);}}
+ const roots=full?8:5;for(let i=0;i<roots;i++){const a=seed+(i+.6*rnd(seed,50+i))*6.2832/roots,c=Math.cos(a),s=Math.sin(a),big=rnd(seed,60+i),far=.33+.3*big*big,up=.1+.24*rnd(seed,70+i),W=.07+.05*big,e=corner(c*far-s*.06,-.05,s*far+c*.06,c,.7,s,PALM_TINT.bark,.78),q=corner(c*.215,up,s*.215,c,.7,s,PALM_TINT.bark,.98);
+  for(const w of [-1,1]){const l=corner(c*.23-s*W*w,-.06,s*.23+c*W*w,-s*w+c*.6,.3,c*w+s*.6,PALM_TINT.bark,.74);if(w>0)t.push(q,l,e);else t.push(q,e,l);}}
  {const {g,tint}=shape(t,'PalmTube');put(g,'#9d805b',0,0,0,{tint});}
  const X=axis(h);if(o.knob!==false){const g=new T.OctahedronGeometry(full?.21:.17,0);put(g,'#7f6547',X,h,0,{tint:new Float32Array(g.getAttribute('position').count*3).fill(1)});}
  const plain:Corner[]=[],fine:Corner[]=[],P:Bough[]=[],Q:Bough[]=[],scars:Corner[]=[];
@@ -65,7 +65,8 @@ export function palmPieces(o:Palm){
    {const [,,,c,w,C,S]=at(0),[x,y,z]=at(.17),l=corner(-w*.13,0,c*.13,-c*S,C,-w*S,PALM_TINT.foot,1),r=corner(w*.13,0,-c*.13,-c*S,C,-w*S,PALM_TINT.foot,1),e=corner(x,y,z,-c*S,C,-w*S,PALM_TINT.stalk,.8);fine.push(l,r,e,l,e,r);}
    Q.push([0,0,0,az,fine.length-b]);}
   // from near: the scars of the fronds it has dropped, dark and uneven round the trunk
-  for(let j=0,m=full?7:6;j<m;j++){const y=h*(.08+.9*(j+.5*rnd(seed,100+j))/m),r=rad(y)+.012,A=ring(y,r,PALM_TINT.scar,1);for(let i=0;i<n;i++){const a=(i+.3+.4*rnd(seed,170+j*7+i))/n*6.2832+seed,b=y-.05-.08*rnd(seed,110+j*7+i),c=corner(axis(b)+Math.cos(a)*r,b,Math.sin(a)*r,Math.cos(a),0,Math.sin(a),PALM_TINT.scar,1.15);scars.push(A[i],A[(i+1)%n],c);}}}
+  for(let j=0,m=full?8:6;j<m;j++){const y=h*(.07+.9*(j+.8*rnd(seed,100+j))/m),tilt=(rnd(seed,120+j)-.5)*.14,at=(k:number,down:number)=>{const a=k/n*6.2832+seed,b=y+tilt*Math.cos(a)-down,r=rad(b)+.01;return corner(axis(b)+Math.cos(a)*r,b,Math.sin(a)*r,Math.cos(a),0,Math.sin(a),PALM_TINT.scar,1+down);};
+   for(let i=0;i<n;i++)if(rnd(seed,170+j*7+i)>.3)scars.push(at(i,0),at(i+1,0),at(i+.25+.5*rnd(seed,240+j*7+i),.03+.07*rnd(seed,310+j*7+i)));}}
  for(const [f,b,lod] of [[plain,P,1],[fine,Q,2]] as const){const {g,tint}=shape(f,'PalmFrondPlane');put(g,'#7a9e67',X,h,0,{tint,boughs:b,lod});}
  {const {g,tint}=shape(scars,'PalmTube');put(g,'#9d805b',0,0,0,{tint,lod:2});}
  return {top:top.reduce((m,c)=>[m[0]+c[0]/n,m[1]+c[1]/n,m[2]+c[2]/n],[0,0,0]),hub:[X,h,0]};
