@@ -9185,3 +9185,9 @@ The owner asked for the water, the foam and the way the waves move as he saw the
   that never change, sand picture with a mean of one half). `tests/ground-audit.cjs` is red over one zipline prop at 564,-118, which this work does not touch. Looked at in the real build at five places by day, at sunset and at night, phone and desktop, and as rows of nine
   pictures over a wave: `_recovery-nov20/dec29/shore1/`.
 - **Trade-offs**: by day the sea by the shore costs 38 instructions a pixel more, the strip 45, the wave's sheet about 70, for no more picture reads; the beaches' ground picture takes 340 KB on the graphics chip. Desktop counts, not heat: no real phone was measured. Not deployed.
+### Shade colours on the land, 29 December 2026 (branch shade-1, not deployed, no phone test)
+
+- Shade kept 44 / 56 / 87 % of a sunny road's red / green / blue, so it read as navy. Now about 70 / 77 / 95 % by day; softer violet at sunset; night unchanged.
+- One number, `uAirShade.w` (`islandLighting.ts` ISLAND_AIR), lifts the shade fill in the existing light chunk (`comicLook.ts`): one multiply-add in the lit shader. No pass, texture, draw call or uniform more.
+- Only scenes with `userData.air` have it: the sea, the surf, the dive and the rooms keep their light. Off switch: set the fourth number to 0.
+- Judge a shade change on a WHOLE street in shade (47,-133 looking 2.0), not only on a thin shadow: a thin one hid a blue cast at sunset.
