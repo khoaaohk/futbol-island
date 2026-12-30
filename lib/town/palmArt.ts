@@ -18,7 +18,7 @@ export type Palm={x:number;z:number;/** ground to the trunk's tip */height:numbe
 /** A corner: place, normal, tint, leaf mark (-1 and 1 at a leaflet's foot, 0 at its tip). */
 type Corner=number[];type Tint=readonly number[];
 /** Tints on the base paint #7a9e67 by age (young, full, old, dry): a leaflet at the rib and at its tip; the bare stalk and its brown foot. On the trunk's #9d805b: bark, scar. */
-export const PALM_TINT={rib:[[2,1.75,.42],[1.62,1.62,.44],[1,1.24,.62],[2.3,1.3,.6]],tip:[[1.36,1.5,.36],[.66,1.12,.42],[.36,.76,.62],[1.75,.95,.45]],stalk:[2.1,1.7,.62],foot:[1.9,.5,.42],bark:[1,.94,1.04],scar:[.56,.48,.56]} as const;
+export const PALM_TINT={rib:[[2,1.75,.42],[1.62,1.62,.44],[1,1.24,.62],[2.3,1.3,.6]],tip:[[1.36,1.5,.36],[.66,1.12,.42],[.36,.76,.62],[1.75,.95,.45]],stalk:[2.1,1.7,.62],foot:[1.9,.5,.42],bark:[.92,.96,1.16],scar:[.5,.46,.58]} as const;
 const rnd=(s:number,k:number)=>{const v=Math.sin(s*12.9898+k*78.233)*43758.5453;return v-Math.floor(v);},mix=(a:number,b:number,t:number)=>a+(b-a)*t,K=10;
 const corner=(x:number,y:number,z:number,a:number,b:number,c:number,t:Tint,k:number,mark=1):Corner=>{const l=Math.hypot(a,b,c)||1;return [x,y,z,a/l,b/l,c/l,t[0]*k,t[1]*k,t[2]*k,mark];};
 /** By age: young to full to old. */
@@ -55,17 +55,17 @@ export function palmPieces(o:Palm){
  const X=axis(h);if(o.knob!==false){const g=new T.OctahedronGeometry(full?.21:.17,0);put(g,'#7f6547',X,h,0,{tint:new Float32Array(g.getAttribute('position').count*3).fill(1)});}
  const plain:Corner[]=[],fine:Corner[]=[],P:Bough[]=[],Q:Bough[]=[],scars:Corner[]=[];
  if(o.bare){const c=corner(0,0,0,0,1,0,PALM_TINT.bark,1);for(const l of [plain,fine,scars])l.push(c,c,c);}else{
-  const N=full?12:8,length=Math.min(3.55,Math.max(2.7,h*.58))*size,dry=full&&rnd(seed,5)<.4,turn=seed*1.7;
-  for(let i=0;i<N;i++){const age=i/(N-1),az=turn+i*2.39996+(rnd(seed,80+i)-.5)*.5,s=seed+i*17.3,at=rib(az,age,length,s),d=dry&&i===N-1,a=plain.length,b=fine.length;
-   leaflets(plain,at,full?5:4,.02,age,length,s,d);P.push([0,0,0,az,plain.length-a]);
+  const N=full?12:8,length=Math.min(3.55,Math.max(1.9,(h-2.1)*1.02))*size,dry=full&&rnd(seed,5)<.4,turn=seed*1.7;
+  for(let i=0;i<=N;i++){const more=i===N/* one more frond from near, inside the crown */,age=more?.36:i/(N-1),az=turn+i*2.39996+(rnd(seed,80+i)-.5)*.5,s=seed+i*17.3,at=rib(az,age,length,s),d=dry&&i===N-1,a=plain.length,b=fine.length;
+   if(!more){leaflets(plain,at,full?5:4,.02,age,length,s,d);P.push([0,0,0,az,plain.length-a]);}
    leaflets(fine,at,full?13:9,.11,age,length,s,d);
    // from near: the bare stalk with its brown foot, the pale rib
-   const E:Corner[][]=[];for(let j=0;j<5;j++){const [x,y,z,c,w,C,S]=at(.1+.2*j),r=.038-.007*j,f=.014;E.push([-1,1].map(q=>corner(x-w*r*q-c*S*f,y+C*f,z+c*r*q-w*S*f,-c*S,C,-w*S,d?PALM_TINT.rib[3]:PALM_TINT.stalk,1-.07*j,q)));}
-   for(let j=0;j<4;j++){const [p,q]=E[j],[v,w]=E[j+1];fine.push(p,q,w,p,w,v);}
+   const E:Corner[][]=[];for(let j=0;j<4;j++){const [x,y,z,c,w,C,S]=at(.1+.26*j),r=.038-.009*j,f=.014;E.push([-1,1].map(q=>corner(x-w*r*q-c*S*f,y+C*f,z+c*r*q-w*S*f,-c*S,C,-w*S,d?PALM_TINT.rib[3]:PALM_TINT.stalk,1-.07*j,q)));}
+   for(let j=0;j<3;j++){const [p,q]=E[j],[v,w]=E[j+1];fine.push(p,q,w,p,w,v);}
    {const [,,,c,w,C,S]=at(0),[x,y,z]=at(.17),l=corner(-w*.13,0,c*.13,-c*S,C,-w*S,PALM_TINT.foot,1),r=corner(w*.13,0,-c*.13,-c*S,C,-w*S,PALM_TINT.foot,1),e=corner(x,y,z,-c*S,C,-w*S,PALM_TINT.stalk,.8);fine.push(l,r,e,l,e,r);}
    Q.push([0,0,0,az,fine.length-b]);}
   // from near: the scars of the fronds it has dropped, dark and uneven round the trunk
-  for(let j=0,m=full?8:6;j<m;j++){const y=h*(.08+.9*(j+.5*rnd(seed,100+j))/m),r=rad(y)+.012,A=ring(y,r,PALM_TINT.scar,1);for(let i=0;i<n;i++){const a=(i+.3+.4*rnd(seed,170+j*7+i))/n*6.2832+seed,b=y-.05-.08*rnd(seed,110+j*7+i),c=corner(axis(b)+Math.cos(a)*r,b,Math.sin(a)*r,Math.cos(a),0,Math.sin(a),PALM_TINT.scar,1.15);scars.push(A[i],A[(i+1)%n],c);}}}
+  for(let j=0,m=full?7:6;j<m;j++){const y=h*(.08+.9*(j+.5*rnd(seed,100+j))/m),r=rad(y)+.012,A=ring(y,r,PALM_TINT.scar,1);for(let i=0;i<n;i++){const a=(i+.3+.4*rnd(seed,170+j*7+i))/n*6.2832+seed,b=y-.05-.08*rnd(seed,110+j*7+i),c=corner(axis(b)+Math.cos(a)*r,b,Math.sin(a)*r,Math.cos(a),0,Math.sin(a),PALM_TINT.scar,1.15);scars.push(A[i],A[(i+1)%n],c);}}}
  for(const [f,b,lod] of [[plain,P,1],[fine,Q,2]] as const){const {g,tint}=shape(f,'PalmFrondPlane');put(g,'#7a9e67',X,h,0,{tint,boughs:b,lod});}
  {const {g,tint}=shape(scars,'PalmTube');put(g,'#9d805b',0,0,0,{tint,lod:2});}
  return {top:top.reduce((m,c)=>[m[0]+c[0]/n,m[1]+c[1]/n,m[2]+c[2]/n],[0,0,0]),hub:[X,h,0]};

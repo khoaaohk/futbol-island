@@ -70,7 +70,7 @@ const hour=(k:'sky'|'edge')=>`(${v3(LOOK.dusk[k])}+hDay*${v3(less(LOOK.day[k],LO
 const CROWN=()=>/* glsl */`
 float wLeaf=1.;
 if(vWall.y>450.&&uWallGrain>0.){
- vec3 V=vViewPosition*mat3(viewMatrix),g=abs(cross(dFdx(V),dFdy(V)))/* from the camera: small numbers, or their rounding speckles a face that looks half way between two sides; 1.1 breaks the tie of a regular ball */,P=cameraPosition-V-vec3(vWall.x,(vWall.y-500.)*.025,vWall.x*.675)/* the leaves stay on a crown that sways */;
+ vec3 V=vViewPosition*mat3(viewMatrix),g=abs(cross(dFdx(V),dFdy(V)))/* from the camera: small numbers, or their rounding speckles a face that looks half way between two sides; 1.1 breaks the tie of a regular ball */,P=cameraPosition-V-vWall.xyx*vec3(1.,1.,.675)/* the leaves stay on a crown that sways, up and down too (the mark's 500 only shifts the pattern) */;
  vec2 q=(g.y>max(g.x,g.z)*1.3?P.xz:g.x*1.1>g.z?P.zy:P.xy)*vec2(${f3(LOOK.leaf.size[0])},${f3(LOOK.leaf.size[1])});
  float nr=1.-smoothstep(.2,.55,max(fwidth(q.x),fwidth(q.y)));
  if(nr>0.){
@@ -145,7 +145,7 @@ export function patchWalls<M extends T.Material>(m:M,summit?:1):M{
  const previous=m.onBeforeCompile,previousKey=m.customProgramCacheKey.bind(m);
  m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);const g=own.w?.g;/* `?`: a way in that forgot to hand WALLS over loses the grain, never the island (Dec 26 2026: /play?from=... did) *//* the ground's own noise tile and its switch (lib/graphics/groundTint.ts): no texture of its own */s.uniforms.uWallTile=g?g[0]():{value:null};s.uniforms.uWallGrain=g?g[1]:{value:0};
   // two numbers a corner: how far under a ledge (a crown: how far the wind has moved it), and what it is. The place itself comes from the pixel's own view position: every number a corner sends is written to memory on a phone.
-  const wind=s.vertexShader.includes('vec3 islandWind(')?'if(vWall.y>450.){vec3 k=islandWind((modelMatrix*vec4(position,1.)).xyz,uv);vWall=vec2(k.x,500.+k.y*40.);}':'';
+  const wind=s.vertexShader.includes('vec3 islandWind(')?'if(vWall.y>450.){vec3 k=islandWind((modelMatrix*vec4(position,1.)).xyz,uv);vWall=vec2(k.x,500.+k.y);}':'';
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;')
    .replace('#include <begin_vertex>',summit?'#include <begin_vertex>\nvWall=vec2(0.,fract(aTree)>.3?340.:fract(aTree)>.1?500.:-99.);':`#include <begin_vertex>\nvWall=vec2(uv.y>500.?(uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?0.:9.):uv.y<${f3(CROWN_UV+50)}?0.:uv.x,uv.x>1e5?-99.:uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(WALL_OWN_UV-5)}&&uv.y<${f3(WALL_OWN_UV+90)}?uv.y-${f3(WALL_OWN_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:uv.y<${f3(CROWN_UV+50)}?uv.y+${f3(300-LEAF_UV)}:-99.);${wind}`);
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;uniform sampler2D uWallTile;uniform float uWallGrain;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+CROWN()).replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+FRAG())
