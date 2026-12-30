@@ -9251,3 +9251,23 @@ Local commits on `live-games`, not released. Owner: "easy to switch players, eas
 - The mark in the goal takes its size from the goal mouth as the camera sees it (`markRoom`: the four corners through the lens, only while the mark shows), so it never lies on a post, the bar or the line; 16 px across at least (23 to 42 px on an upright phone).
 - Cost at one place on one build (upright phone, 60 frames a second in both): 11v11 74 or 75 draws against 75 to 78 with `?match_easy=0`, sand 50 to 57 against 57 or 58; the picture reaches further, so sand has more triangles (180 to 200 thousand against 160), the 11v11 the same (212 thousand).
 - No phone has played it yet.
+
+## Smaller island files and less kept in memory (Dec 30 2026, lane SLIM, branch `slim-1`; built, NOT verified: `_recovery-nov20/dec29/SLIM-HANDOFF.md`)
+
+Measured first, on live (3cc1c1ecc, new stadium): the title page fetches 14.83 MB (packs 4.76, pictures 4.76, scripts 3.43, island json .74, shore field .49, picture decoder .26, images .26), the first minute in town 5.14 MB more (packs 4.02, scripts .44, far layer .39, sound .22).
+
+| file, bytes on the wire | live | `slim-1` |
+|---|---|---|
+| packs, new stadium (raw) | 8,919,222 (52.9 MB) | 6,125,776 (36.2 MB) |
+| packs, old stadium (raw) | 8,810,999 (53.8 MB) | 6,067,377 (36.6 MB) |
+| shore field | 492,567 | 302,914 |
+| far layer | 389,608 | 193,041 |
+| gameplay, chunks-meta, handles, town-shore, leftovers, materials | 877,140 | 829,317 |
+
+- **Packs v4** (`scripts/island-pack-v4.cjs` writes, `lib/town/islandPackV4.ts` reads, in the worker): one kind of byte of all pieces lies together (28 lanes), a corner that comes again is named by how long ago it was used, normals are octahedral with 9 bits or follow from their first triangle, colours are a brightness and two hues. Places, triangles, picture places, remaps and bounds come back bit for bit. Against live a normal is the same (two of three) or one 8 bit step off; as floats at most 1.2 degrees in a sample of 593,422 corners, 8.4 % over .3. Colours at most .24 of one of 255 steps. The bake reads every pack back with the page's decoder and stops on a difference. `FI_PACK_V=3` writes the old packs.
+- **Shore field v3**: whole numbers on the 1/1024 m grid they already sit on, and the exposure as its 8 m points. **Far layer v2**: ids and palettes in lanes. Both give the same bits as before.
+- **`scripts/island-gzip.cjs`**: an ordinary gzip file, cut where the content changes and packed part by part. Name such a file by its packed bytes (`nameOf`), not by its content: the page checks the packed length, and a returning visitor still holds the old file under the old name.
+- **Memory** (heap picture on live, not measured again yet): the load diary kept its last walk (10.3 MB), the rest places of things that react 4.6 -> 2.3 MB, the stadium's kits 4.2 MB and 26 house fronts waiting for their dress 5.2 MB are let go.
+- **Memory on live**, MB, js heap / typed arrays, then the page's and the graphics process: title 59 / 105, 417, 299; town after a minute 139 / 90, 670, 567; after a flight round 170 / 92, 760, 655; ashore after a dive 184 / 100, 877, 678; surf 188 / 96, 887, 692.
+- **Reading a pack on the Mac** (every sixth pack): warm 25 -> 35 ms, longest step 1.42 -> .88 ms; cold 35 -> 59 ms, longest 3.69 -> 4.86 ms. A phone has to confirm this.
+- **Looked at and left:** triangles that lie twice 5.2 % (front and back of leaflets), faces that look down 4.2 % (they close the shadows), no area .35 %; harder zstd for the pictures .5 %; byte planes for `handles` (worse); rounding `gameplay.json` (100 KB, but it is the ground you walk on); 4 byte colours on the chip (about 11 MB, every paint program would change); the shore picture's source 1.67 MB, which the sea floor painter replaces before the upload; the palms' .7 MB come back through the format, their 1,046 shapes are all different.
