@@ -431,7 +431,7 @@ function* buildSummitIsleNow__steps(t:SummitTools){
  function palm(x:number,z:number,h:number,i:number){const y=yAt(x,z),lean=.12+jitter(i,4)*.12,yaw=jitter(i,6)*Math.PI*2,piece=propsAt(x,z),tid=SUMMIT_TREE_SITES.length+1;piece.tid=tid;
   // Owner shot 212 (Nov 27): the crown hangs from the trunk's REAL tip (its own matrix), not the small-angle estimate (~9 cm low).
   const TM=at(x+Math.cos(yaw)*lean*h/2,y+h/2,z+Math.sin(yaw)*lean*h/2,Math.sin(yaw)*lean,0,-Math.cos(yaw)*lean),TIP=new T.Vector3(0,h/2,0).applyMatrix4(TM);
-  const tx=TIP.x,tz=TIP.z,ty=TIP.y,art=WALLS.m;PALM_CROWNS.push({x,z,where:'summit',gap:0});
+  const tx=TIP.x,tz=TIP.z,ty=TIP.y,art=comicOn()?WALLS.m:null;PALM_CROWNS.push({x,z,where:'summit',gap:0});
   // Comic look: the island's palm (palmArt.ts), its crown at 2.6 m; no near and far here, so the plain crown stays
   if(art)art.palmPieces({x,z,height:ty-y,full:false,size:.8,lean:Math.hypot(tx-x,tz-z),knob:false,put:(g,c,px,py,pz,o)=>{if(o.lod!==2)bakeShaded(piece,g,c,o.tint,at(x+Math.cos(yaw)*px,y+py,z+Math.sin(yaw)*px,0,-yaw,0));}});
   else{bake(piece,new T.CylinderGeometry(.11,.21,h,6),'#9d805b',TM);for(let k=0;k<6;k++){const a=k/6*Math.PI*2+i;bakeBox(piece,2.6,.06,.5,k%2?'#5b895e':'#3f7a4f',tx+Math.cos(a)*1.15,ty-.25,tz+Math.sin(a)*1.15,0,-a,-.42);}}

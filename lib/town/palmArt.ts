@@ -18,7 +18,7 @@ export type Palm={x:number;z:number;/** ground to the trunk's tip */height:numbe
 /** A corner: place, normal, tint, leaf mark (-1 and 1 at a leaflet's foot, 0 at its tip). */
 type Corner=number[];type Tint=readonly number[];
 /** Tints on the base paint #7a9e67 by age (young, full, old, dry): a leaflet at the rib and at its tip; the bare stalk and its brown foot. On the trunk's #9d805b: bark, scar. */
-export const PALM_TINT={rib:[[2,1.75,.42],[1.62,1.62,.44],[1,1.24,.62],[2.3,1.3,.6]],tip:[[1.36,1.5,.36],[.66,1.12,.42],[.36,.76,.62],[1.75,.95,.45]],stalk:[2.1,1.7,.62],foot:[1.9,.5,.42],bark:[.92,.96,1.16],scar:[.5,.46,.58]} as const;
+export const PALM_TINT={rib:[[2,1.75,.42],[1.62,1.62,.44],[1,1.24,.62],[2.3,1.3,.6]],tip:[[1.36,1.5,.36],[.66,1.12,.42],[.36,.76,.62],[1.75,.95,.45]],stalk:[2.1,1.7,.62],foot:[1.9,.5,.42],bark:[.84,.92,1.5],scar:[.46,.44,.76]} as const;
 const rnd=(s:number,k:number)=>{const v=Math.sin(s*12.9898+k*78.233)*43758.5453;return v-Math.floor(v);},mix=(a:number,b:number,t:number)=>a+(b-a)*t,K=10;
 const corner=(x:number,y:number,z:number,a:number,b:number,c:number,t:Tint,k:number,mark=1):Corner=>{const l=Math.hypot(a,b,c)||1;return [x,y,z,a/l,b/l,c/l,t[0]*k,t[1]*k,t[2]*k,mark];};
 /** By age: young to full to old. */
@@ -47,8 +47,8 @@ export function palmPieces(o:Palm){
  const n=full?7:6,rad=(y:number)=>.14+.1*Math.pow(1-Math.max(0,y)/h,1.3)+.13*Math.exp(-Math.max(0,y)*4.5);
  const ring=(y:number,r:number,t:Tint,k:number)=>Array.from({length:n},(_,i)=>{const a=i/n*6.2832+seed;return corner(axis(y)+Math.cos(a)*r,y,Math.sin(a)*r,Math.cos(a),0,Math.sin(a),t,k);});
  // the trunk: a bent tube in steps, each darker at its foot; wide where it goes into the ground, with a few roots
- const t:Corner[]=[],rows=full?[-.35,.16,.24*h,.5*h,.75*h,h]:[-.35,.18,.36*h,.7*h,h];let top:Corner[]=[];
- for(let j=0;j+1<rows.length;j++){const a=ring(rows[j],rad(rows[j]),PALM_TINT.bark,j?.88+.07*rnd(seed,30+j):.72),b=top=ring(rows[j+1],rad(rows[j+1]),PALM_TINT.bark,1.06+.1*rnd(seed,40+j));for(let i=0;i<n;i++){const k=(i+1)%n;t.push(a[i],b[i],b[k],a[i],b[k],a[k]);}}
+ const t:Corner[]=[],rows=full?[-.35,.16,.24*h,.5*h,.75*h,h]:[-.35,o.lean===undefined?.18:.3,.36*h,.7*h,h];let top:Corner[]=[];
+ for(let j=0;j+1<rows.length;j++){const u=j===1&&o.lean!==undefined?.012:0/* Summit Isle settles its sectors thing by thing (settleThings.ts): the leaning part must be a thing of its own that does not touch the ground, or it passes for a boulder and its lower half is pulled down */,a=ring(rows[j]-u,rad(rows[j])-u/3,PALM_TINT.bark,j?.88+.07*rnd(seed,30+j):.72),b=top=ring(rows[j+1],rad(rows[j+1]),PALM_TINT.bark,1.06+.1*rnd(seed,40+j));for(let i=0;i<n;i++){const k=(i+1)%n;t.push(a[i],b[i],b[k],a[i],b[k],a[k]);}}
  const roots=full?8:5;for(let i=0;i<roots;i++){const a=seed+(i+.6*rnd(seed,50+i))*6.2832/roots,c=Math.cos(a),s=Math.sin(a),big=rnd(seed,60+i),far=.33+.3*big*big,up=.1+.24*rnd(seed,70+i),W=.07+.05*big,e=corner(c*far-s*.06,-.05,s*far+c*.06,c,.7,s,PALM_TINT.bark,.78),q=corner(c*.215,up,s*.215,c,.7,s,PALM_TINT.bark,.98);
   for(const w of [-1,1]){const l=corner(c*.23-s*W*w,-.06,s*.23+c*W*w,-s*w+c*.6,.3,c*w+s*.6,PALM_TINT.bark,.74);if(w>0)t.push(q,l,e);else t.push(q,e,l);}}
  {const {g,tint}=shape(t,'PalmTube');put(g,'#9d805b',0,0,0,{tint});}

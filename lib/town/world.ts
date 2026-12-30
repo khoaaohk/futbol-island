@@ -395,7 +395,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
     assets.push({kind:'palm',x,z,w:.45,d:.45,visualW:6.5,visualD:6.5,canopyHeight:height});
     const group=new T.Group();group.position.set(x,0,z);group.rotation.y=yaw;town.add(group);
     // PALMS-1 (Dec 29 2026): the comic look's palm is palmArt.ts palmPieces (in the walls' file, WALLS.m); what follows is the classic look's, and the way out when that file did not come.
-    {const art=WALLS.m;if(art){const near=[x,height*.7,z],made=art.palmPieces({x,z,height,full:ribs,knob:ribs||x>=-100,bare:image,put:(g,c,px,py,pz,o)=>{const m=put(g,c,px,py,pz,group),u=m.userData;u.once=true;u.vertexTint=o.tint;if(o.boughs)u.boughs=o.boughs;if(o.lod)u[o.lod>1?'lampNear':'lampFar']=near;return m;}});
+    {const art=WALLS.m;if(art){const near=[x,height*.7,z],foot=Math.sin(.07)*(.975-height/2)/* it stands where the leaning trunk stood at a player's height: its box is there (colliderFixes.ts) */,made=art.palmPieces({x,z,height,full:ribs,knob:ribs||x>=-100,bare:image,put:(g,c,px,py,pz,o)=>{const m=put(g,c,px+foot,py,pz,group),u=m.userData;u.once=true;u.vertexTint=o.tint;if(o.boughs)u.boughs=o.boughs;if(o.lod)u[o.lod>1?'lampNear':'lampFar']=near;return m;}});
       PALM_CROWNS.push({x,z,where:'world',gap:Math.hypot(...made.hub.map((v,q)=>v-made.top[q]))});obstacles.push(trunkCollider(x,z,.22));return;}}
     // Grounding 2 (owner, Nov 26: "palm trees and poles ... not look like it's floating"; ?ground=0 keeps the old trunk): the trunk
     // carries on 0.35 m into the sand (no flat cut on top of it), its foot swells into a 9-sided flare with a growth-ring scar
