@@ -100,10 +100,12 @@ export function buildSeaShoal(spot:DiveSpot,bedAt:((x:number,z:number)=>number)|
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('color',new T.BufferAttribute(Uint8Array.from(C,v=>Math.max(0,Math.min(255,Math.round(v*255)))),3,true));const N=smooth(P,.2);for(let i=0;i<thin.length;i+=2)for(let q=thin[i];q<thin[i+1];q++){N[q*3]*=.3;N[q*3+1]=1;N[q*3+2]*=.3;}
  geo.setAttribute('normal',new T.BufferAttribute(Int8Array.from(N,v=>Math.round(v*127)),3,true));geo.setAttribute('aSink',new T.Float32BufferAttribute(S,1));geo.computeBoundingSphere();return geo;
 }
+/** The island's warm sun turns the arch's violet rock brown; below, the water keeps it violet. This gives the crown the arch's colour back. */
+const VIOLET:V=[.80,.90,1.35];
 /** What of the spot's wreck or arch stands out of the water (diveWreckTop.ts); null = nothing does. Its foot is dark where the swell wets it. */
 export function seaShoalTop(spot:DiveSpot):T.BufferGeometry|null{
- const parts=SHOAL_PLAN[spot.id]?partsOf(spot.id):[];if(!dry(parts))return null;const P:number[]=[],C:number[]=[];
- for(const {t,c} of cutParts(parts).over)for(let i=0;i<9;i+=3){const y=t[i+1],k=.62+.38*sm(.10,.55,y);P.push(t[i]+spot.x,y+WATER_Y,t[i+2]+spot.z);C.push(c[0]*k,c[1]*k,c[2]*k);}
+ const parts=SHOAL_PLAN[spot.id]?partsOf(spot.id):[];if(!dry(parts))return null;const P:number[]=[],C:number[]=[],tint=spot.id==='moon-arch'?VIOLET:[1,1,1];
+ for(const {t,c} of cutParts(parts).over)for(let i=0;i<9;i+=3){const y=t[i+1],k=.62+.38*sm(.10,.55,y);P.push(t[i]+spot.x,y+WATER_Y,t[i+2]+spot.z);C.push(c[0]*k*tint[0],c[1]*k*tint[1],c[2]*k*tint[2]);}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
 /** The far decal's tone at the blob's fraction t and angle a: the turquoise it had, leaning to the ground that lies there. false = no plan. */
