@@ -168,7 +168,13 @@ export type PropPart={attribute:T.BufferAttribute;start:number;count:number;
  /** Motion scale for this part (a goal's net billows, its frame barely shivers). Default 1. */
  gain?:number;
  /** This run's own corners at rest, once its piece's array has left the page (thin). */
- rest?:Float32Array};
+ rest?:RestRun|Float32Array};
+/** A run's own corners at rest in 6 bytes each instead of 12 (Dec 29 2026, lane SLIM: 1,821 runs, 4.6 MB): whole steps of 1/1024 m, the packs' own grid, from
+ *  the run's first corner. The same corners back, bit for bit; a run off the grid or with a corner over 32 m from the first stays as it is. */
+export type RestRun={m:readonly number[];d:Int16Array};
+export function packRest(a:Float32Array,from:number,to:number):RestRun|Float32Array{const r=a.slice(from,to),m=[0,1,2].map(k=>r[k]*1024),d=new Int16Array(r.length);
+ for(let i=0;i<r.length;i++){const q=r[i]*1024-m[i%3];d[i]=q;if(d[i]!==q||Object.is(r[i],-0))return r;}return {m,d};}
+export function readRest(r:RestRun|Float32Array,out:Float32Array,at:number){if(r instanceof Float32Array)out.set(r,at);else for(let i=0;i<r.d.length;i++)out[at+i]=(r.m[i%3]+r.d[i])/1024;}
 export type PropSpec={
  kind:PropReactionKind;parts:PropPart[];
  /** A comic dressing kit (lib/town/dressReact.ts, Dec 6 2026); its row comes after the island's own. It plays dressStyle(). */
@@ -265,7 +271,7 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
    if(active>0&&slots.some(s=>s.prop>=0&&props[s.prop].parts.some(q=>q.attribute===a)))continue;
    if(gpu.freed(a)){bytes+=gpu.drop(a);continue;}
    const all=a.array as Float32Array,n=gpu.drop(a);if(!n)continue;
-   bytes+=n;stats.thinned++;for(const q of owners.get(a)??[]){q.rest=all.slice(q.start*3,(q.start+q.count)*3);stats.ownBytes+=q.rest.byteLength;}}
+   bytes+=n;stats.thinned++;for(const q of owners.get(a)??[]){q.rest=packRest(all,q.start*3,(q.start+q.count)*3);stats.ownBytes+=(q.rest instanceof Float32Array?q.rest:q.rest.d).byteLength;}}
   stats.thinnedBytes+=bytes;return bytes;}
 
  /** Which prop (index) a ball at (x,y,z) is touching, or -1: inside its padded bounds, nearest base wins. */
@@ -332,7 +338,7 @@ export function createPropReactions(specs:readonly PropSpec[],opts:{gpu?:PropGpu
    s.orig??=new Float32Array(capacity*3);
    const t0=g?performance.now():0,r0=stats.readbacks;
    for(let k=0;k<p.parts.length;k++){const part=p.parts[k],n=part.count*3;
-    if(part.rest)s.orig.set(part.rest,o);
+    if(part.rest)readRest(part.rest,s.orig,o);
     else if(s.gpu[k]){// kick-react3: the rest copy comes back from the GPU buffer (once per hit), straight into the slot's buffer
      if(!gpu!.read(part.attribute,part.start*3,s.orig,o,n)){stats.gpuMissing++;stats.dropped++;return style.cue;}stats.readbacks++;}// no live buffer: the sound only
     else s.orig.set((part.attribute.array as Float32Array).subarray(part.start*3,part.start*3+n),o);

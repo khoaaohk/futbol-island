@@ -50,6 +50,9 @@ const kicks=[[0,1,0,18,4],[6,1.4,.2,-22,7],[12,.6,0,14,-9]];
  assert.match(src,/if\(swapKeys&&!swapKeys\.has\(s\.meta\.key\)\)g\.userData\.ownRuns=true;/,'not the pieces with a capsule machine');
  assert.match(src,/if\(upload\(meshes\)\)\{freeUploadedNow\([^;]*\);freeGpuOnly\(meshes\);ownRuns\?\.\(ownRunsOf\(meshes\)\);\}/,'an arriving piece: after its upload');
  assert.match(fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8'),/disposers\.add\(onOwnRuns\(scene,propReactions\.thin\)\)/);}
+{// Dec 29 2026: corners on the packs' grid (1/1024 m) are kept in 6 bytes, others as they are; what comes back is the same, bit for bit
+ const bits=x=>Buffer.from(x.buffer,x.byteOffset,x.byteLength),grid=Float32Array.from({length:900},(_,i)=>Math.round(Math.sin(i*1.7)*16000+(i%3)*300000)/1024);const r=R.packRest(grid,90,690),out=new Float32Array(700);assert.ok(r.d.constructor.name==='Int16Array'&&r.d.byteLength===1200);R.readRest(r,out,30);assert.ok(bits(out.subarray(30,630)).equals(bits(grid.subarray(90,690))));
+ for(const odd of [grid.map((v,i)=>i===100?v+1/4096:v),grid.map((v,i)=>i===101?-0:v),grid.map((v,i)=>i===102?v+70:v)]){const q=R.packRest(odd,90,690),o2=new Float32Array(600);assert.ok(q instanceof Float32Array,'off the grid, a minus zero or too wide: as it is');R.readRest(q,o2,0);assert.ok(bits(o2).equals(bits(odd.subarray(90,690))));}}
 console.log('PASS kicked things keep only their own corners: same pictures, same rest, nothing read back, pieces that go and come');
 const isl=path.join(base,'public/island');let cur=null;try{cur=JSON.parse(fs.readFileSync(path.join(isl,'current.json'),'utf8')).comic;}catch{}
 if(!cur){console.log('SKIPPED the real island: no public/island (npm run prebuild)');process.exit(0);}
