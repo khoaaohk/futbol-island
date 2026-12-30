@@ -9165,16 +9165,18 @@ Whoever surfs sees nobody else: the ride is a picture of its own with two island
 
 **Why it costs little.**
 - Two crowns on the same ribs: a plain one (12 fronds of 5 leaflets a side, West Beach 8 of 4) drawn beyond `LAMP_LOD.near` (60 m; 32 m from heat tier 2 on) and always in the shadow pass; a fine one (13 leaflets a side, 9 there) drawn from near only and never in the shadow pass. The ordinary `lampFar` / `lampNear` ranges of the chunk do it: no draw call, material, texture or per-frame work of its own.
-- A leaflet is one triangle drawn from both sides with the SAME three corners, and neighbours share their feet on the rib. With `userData.once` a corner is stored once: 1,026 corners a palm (590 on West Beach) carry 2 to 3 times the leaflets.
-- The builder lives in the walls' file, not in the game chunk: the first load's code is about 1 KB raw smaller than before.
+- A leaflet is one triangle drawn from both sides with the SAME three corners, and neighbours share their feet on the rib. With `userData.once` a corner is stored once: 1,020 corners a palm (578 on West Beach) carry 2 to 3 times the leaflets.
+- The builder lives in the walls' file, not in the game chunk: the first load's code is about 1 KB raw smaller than before, the walls' file (loaded before the island, not in that count) about 5.9 KB raw / 2.9 KB gzip bigger.
+- Summit Isle has no near and far ranges: its 16 palms always show the plain crown (at 2.6 m), and their trunk is two things for `settleThings.ts`, a foot and a leaning part that does not touch the ground (one leaning tube passed for a boulder, and its lower half was pulled into the ground).
 - With the ready-made island the packs bring the crowns: the builder makes a one-triangle stand-in (`bare`), so the load does less work than before.
 
 | | before | after |
 |---|---|---|
 | a palm from far, and in the shadows (triangles) | 358 / 198-206 | at most 332 / 194 |
-| a palm from near | 358 / 198-206 | about 890 / 490 |
-| island chunks: shadow pass | 1,047,855 | 1,043,473 |
-| island chunks: drawn near / drawn far only | 249,263 / 10,296 | 377,194 / 47,976 |
+| a palm from near | 358 / 198-206 | about 890 / 475 |
+| island chunks: shadow pass | 1,047,855 | 1,043,345 |
+| island chunks: drawn from near only / from far only | 249,263 / 10,296 | 374,892 / 47,976 |
+| the west (x under -100), all near / all far | 207,933 / 199,533 | 223,393 / 198,443 |
 | corners kept in all chunks | 3,440,075 | 3,467,210 (+0.8 %) |
 | triangles on screen, eight views (lab page, day) | 211,863 to 673,906 | -0.7 % to +4.1 % (the most: Coral Cay from the air) |
 
