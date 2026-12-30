@@ -43,8 +43,8 @@ export const ISLAND_SUNSET={sky:'#f3a774',upper:'#bfacc4',lower:'#cf9d9c',sun:'#
 export const ISLAND_NIGHT={sky:'#232a5a',upper:'#8c92e8',lower:'#423e67',sun:'#a7b6f4',hemi:1.164,direct:.772,exposure:1};
 /** The town air of each hour (comicLook.ts TOWN AIR): uAir [haze, warmer towards the sun, colour after the film curve, softer shadow edge], uAirLit [the fill where the sun shines, how far it takes over], uAirShade [the veil in the shade]. */
 export const ISLAND_AIR:Record<TimeOfDay,Record<keyof Air,readonly [number,number,number,number]>>={
- day:{uAir:[.42,.1,.04,.1],uAirLit:[.9,.86,.74,.7],uAirShade:[.012,.014,.03,0]},
- sunset:{uAir:[.55,.2,.1,.1],uAirLit:[.95,.85,.61,.75],uAirShade:[.017,.015,.02,0]},
+ day:{uAir:[.42,.1,.04,.1],uAirLit:[.9,.86,.74,.7],uAirShade:[.034,.031,.022,.5]},
+ sunset:{uAir:[.55,.2,.1,.1],uAirLit:[.95,.85,.61,.75],uAirShade:[.026,.022,.019,.33]},
  night:{uAir:[.34,.06,.04,.1],uAirLit:[.74,.77,1.32,0],uAirShade:[.006,.008,.022,0]},
 };
 /** Grade-2 proposal (`?look=comic&grade=2`, comicLook.ts comicGrade2): not on the preview without the flag. */

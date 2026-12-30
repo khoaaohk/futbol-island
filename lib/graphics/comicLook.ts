@@ -64,6 +64,7 @@ export const COMIC_SHADE=[.74,.77,1.32] as const;
  *  Twelve numbers an hour (islandLighting.ts AIR eases them with the lamps), read by every lit program:
  *  uAir = how much of the horizon's colour the far land takes, how much warmer the haze is towards the sun, colour given back after the film curve, a softer shadow edge;
  *  uAirLit = the fill where the sun shines (rgb in COMIC_SHADE's unit) and how far it replaces the violet one; uAirShade = a thin violet veil in the shade, so that no shadow falls to black.
+ *  uAirShade.w (Dec 29 2026) = how much lighter the shade is, in all three colours: shade kept 44 / 56 / 87 % of a sunny road's red / green / blue, so it read as navy; now about 70 / 77 / 96 %.
  *  Plain objects: three copies a vector into each material's own uniforms, a plain object it hands on as it is, so one write reaches every material (tests/town-atmosphere.cjs).
  *  All 0 = the light as it was. Only a scene that carries `userData.air` has any: the dive room, the surf, the shops and the rooms are drawn by the same renderer and keep theirs. */
 const vec4=()=>({x:0,y:0,z:0,w:0});
@@ -131,7 +132,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.);
 			${HEMI_LINE}
 			#else
 			{vec3 cH=getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ),cM=(hemisphereLights[ i ].skyColor+hemisphereLights[ i ].groundColor)*.5;
-			 irradiance+=mix(cH,cM,.45)*mix(vec3(${f(sr)},${f(sg)},${f(sb)}),uAirLit.rgb,comicLit*uAirLit.w)*1.18+comicBounce;comicBounce=vec3(0.);}
+			 irradiance+=mix(cH,cM,.45)*mix(vec3(${f(sr)},${f(sg)},${f(sb)})+uAirShade.w*vec3(.9,1.,1.2),uAirLit.rgb,comicLit*uAirLit.w)*1.18+comicBounce;comicBounce=vec3(0.);}
 			#endif`);
  return head+out;
 }
