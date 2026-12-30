@@ -204,7 +204,7 @@ ok('MEMORY rule (release-2 Dec 1): who counts as memory-constrained; the early s
  // the fill: bytes keep the water moving on the pre-built path only (null = the live fill)
  assert.match(src('components/landing/waterLaunch.ts'),/const pk=pbFill&&prebuiltPath\(\)!=='device'\?packProgress\(\)\?\?0:null;/);
 });
-ok('bake: world JSON named by content and cached immutable',()=>{assert.match(src('scripts/bake-island-data.cjs'),/file=`\$\{name\}-\$\{sha1\}\.json\.gz`/);assert.match(src('next.config.mjs'),/\(\?:gameplay\|chunks-meta\)-\[0-9a-f\]\{12\}\\\\\.json\\\\\.gz\)', headers: \[\{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' \}/);});
+ok('bake: world JSON named by content and cached immutable',()=>{assert.match(src('scripts/bake-island-data.cjs'),/file=`\$\{name\}-\$\{require\('\.\/island-gzip\.cjs'\)\.nameOf\(gz\)\}\.json\.gz`/);assert.match(src('next.config.mjs'),/\(\?:gameplay\|chunks-meta\)-\[0-9a-f\]\{12\}\\\\\.json\\\\\.gz\)', headers: \[\{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' \}/);});
 ok('iOS DEFAULT (flip-2, owner Dec 1 "all iphones"): PREBUILT_IOS_ON=true, PREBUILT_DEFAULT_ON stays false; iPhone / iPad = wanted (why ios), Android / desktop = dark; every override wins',()=>{
  assert.equal(P.PREBUILT_DEFAULT_ON,true/* rc-lag2 flip; the iOS rule below = the dark (pb_all=0) rules */);assert.equal(P.PREBUILT_IOS_ON,true);assert.match(src('lib/prebuiltPath.ts'),/^export const PREBUILT_IOS_ON=true;$/m);
  const D=o=>P.resolvePrebuilt({search:'',env:'',classic:false,build:'B1',defaultOn:false,...o}),F2={b:'B1',n:2,r:'stall'};
@@ -280,7 +280,7 @@ ok('P6 page: Android / desktop with &pb_all=1 = wanted (default) and the P6 choo
   st.set('fi2-pb-fail-v1',JSON.stringify({b:'B1',n:2,r:'stall'}));p=page('?pb_all=1',{store:st,env:E});assert.deepEqual(p.M.prebuiltDecision(),{on:false,why:'failed'},k+' 2 failures: device');p.done();});
 });
 ok('P6 chooser arithmetic (choosePackPath all; SPEED-1 Dec 29 2026): what is still to come + the small files on the MEASURED line vs PB_ALL_GAIN_MS x CPU factor x PB_TURN_X',()=>{
- const L=load('lib/town/islandPacks.ts'),C=L.choosePackPath,A=4.3*1048576,G=L.PB_ALL_GAIN_MS,X=P.PB_TURN_X,all=(mbps,bytes=A)=>(bytes+L.PB_SMALL_BYTES)*8/(mbps*1000);
+ const L=load('lib/town/islandPacks.ts'),C=L.choosePackPath,A=3.1*1048576,G=L.PB_ALL_GAIN_MS,X=P.PB_TURN_X,all=(mbps,bytes=A)=>(bytes+L.PB_SMALL_BYTES)*8/(mbps*1000);
  const c=(o)=>C({total:A,cached:0,all:true,area:true,turn:X,...o});assert.equal(X,2);
  assert.equal(L.pbAllAffordMs(1),G);assert.equal(L.pbAllAffordMs(4),4*G);assert.equal(L.pbAllAffordMs(50),L.PB_ALL_CPU_MAX*G,'clamped high');assert.equal(L.pbAllAffordMs(0.3),G,'a faster CPU than the reference = the reference');assert.equal(L.pbAllAffordMs(null),G);assert.equal(L.pbAllAffordMs(NaN),G);
  for(const [cpu,line] of [[1,1],[1,2.5],[1,3.2],[1,9.9],[2,1.2],[2,1.8],[4,.6],[4,.9],[4,3],[6,.5],[8,.2],[8,3]]){const r=c({cpu,line});
@@ -295,10 +295,10 @@ ok('P6 chooser arithmetic (choosePackPath all; SPEED-1 Dec 29 2026): what is sti
  assert.deepEqual(c({line:30,conn:{saveData:true,downlink:10}}),{packs:false,reason:'savedata',sure:true});
  for(const t of ['2g','slow-2g'])assert.deepEqual(c({line:30,conn:{effectiveType:t}}),{packs:false,reason:'ect-'+t,sure:true});
  assert.equal(c({cached:0.81*A,line:.3}).packs,true,'mostly cached (warm): packs whatever the line');
- assert.equal(c({cached:0.5*A,cpu:1,line:1.8}).packs,all(1.8,.5*A)<=X*G,'Play after a while on the title: only the REMAINING bytes are priced');assert.equal(c({cached:0.5*A,cpu:1,line:1.8}).packs,true);assert.equal(c({cpu:1,line:1.8}).packs,false);
+ assert.equal(c({cached:0.5*A,cpu:1,line:1.5}).packs,all(1.5,.5*A)<=X*G,'Play after a while on the title: only the REMAINING bytes are priced');assert.equal(c({cached:0.5*A,cpu:1,line:1.5}).packs,true);assert.equal(c({cpu:1,line:1.5}).packs,false);
  // memory rule (deviceMemory <= 4, iPhone): packs up to PB_MEMORY_MAX_MS on the page's line; the packs' own meter reads a fifth of it beside the pictures
  assert.equal(c({memory:'mem4',conn:{effectiveType:'4g',downlink:1.4}}).packs,true);assert.equal(c({memory:'ios',line:3,meter:{bytes:1048576,ms:14000}}).packs,true,'3 Mbit/s read as 0.6 by the meter: packs');
- assert.equal(c({memory:'ios',meter:{bytes:1048576,ms:14000}}).packs,false,'really 0.6: too long');assert.equal(c({memory:'ios',line:.6}).packs,false);
+ assert.equal(c({memory:'ios',meter:{bytes:1048576,ms:16800}}).packs,false,'really 0.5: too long');assert.equal(c({memory:'ios',line:.5}).packs,false);
  // off: exactly the area rule as before
  assert.equal(C({total:A,cached:0,area:true,conn:{downlink:3.6}}).packs,A*8/3600<=L.PB_AREA_AFFORD_MS);assert.equal(C({total:A,cached:0,area:true,conn:{downlink:3.6},cpu:9}).reason.includes('cpu'),false);
  // the probe: a fixed loop counted against a clock; the factor = reference / counted; &pb_cpu pins it
