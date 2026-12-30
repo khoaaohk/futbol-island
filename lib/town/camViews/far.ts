@@ -66,10 +66,25 @@ export function farTileOn(was:boolean,edge:number,near:number,out=Infinity,cover
 export type FarMember={k:string;s:number;n:number;b:[number,number,number,number];t:number};
 /** One draw unit: a SUPER tile (3 x 3 area tiles) with its member 100 m tiles as contiguous vertex runs. */
 export type FarTile={k:string;n:number;c:[number,number,number];h:[number,number,number];r:number;pos:Int16Array;nrm:Int8Array;col:Uint8Array;/** FAR-2: lit-window fraction per vertex (0-255), null in a file without it */gw:Uint8Array|null;m:FarMember[]};
+type FarHead={z:number[];tiles:{k:string;n:number;c:[number,number,number];h:[number,number,number];r:number;f?:1;g?:1;m:FarMember[]}[]};
+/** A v2 file (scripts/bake-island-far.cjs farLanes), a super tile at a time (2 ms each on a Mac, 20 for all): the lists of v1, bit for bit, on their own memory. */
+export function* farSteps(buf:ArrayBuffer,head:FarHead,o0:number):Generator<FarTile>{
+ const B=new Uint8Array(buf),at:number[]=[],end:number[]=[];let o=o0;for(const n of head.z){at.push(o);o+=n;end.push(o);}if(head.z.length!==15||o!==B.length)throw new Error('far: lanes');
+ const list=new Int32Array(251);/** 0 the next new one, 1..250 one of the last 250 used, 255 further back; `fresh(id)` reads a new one */
+ const ids=(n:number,lane:number,fresh:()=>void)=>{const out=new Int32Array(n);let a=at[lane],len=0,nx=0;for(let i=0;i<n;i++){const c=B[a++];let v:number,k:number;
+   if(c&&c<255){if(c>len)throw new Error('far: id');v=list[c-1];k=c-1;}else{if(c){v=nx-(B[at[1]++]|B[at[2]++]<<8|B[at[3]++]<<16);if(!(v>=0&&v<nx))throw new Error('far: id');}else{v=nx++;fresh();}k=Math.min(len,249);if(len<250)len++;}
+   for(;k>0;k--)list[k]=list[k-1];list[0]=v;out[i]=v;}at[lane]=a;return out;};
+ for(const t of head.tiles){const n=t.n,p:number[]=[],q:number[]=[],w:number[]=[],l=[0,0,0];let s=0;for(const m of t.m){if(m.s!==s)throw new Error('far: members '+t.k);s+=m.n;}if(s!==n)throw new Error('far: members '+t.k);
+  const P=ids(n,0,()=>{for(let d=0;d<3;d++){const z=B[at[4+d*2]++]|B[at[5+d*2]++]<<8;l[d]=(l[d]+((z>>>1)^-(z&1)))<<16>>16;p.push(l[d]);}}),N=ids(t.f?n/3:n,10,()=>{for(let d=0;d<3;d++)q.push(B[at[11]++]);}),C=ids(n,12,()=>{for(let d=0;d<3;d++)w.push(B[at[13]++]);});
+  const pos=new Int16Array(n*3),nrm=new Int8Array(n*3),col=new Uint8Array(n*3);for(let i=0,j=0;i<n;i++)for(let d=0;d<3;d++,j++){pos[j]=p[P[i]*3+d];nrm[j]=q[N[t.f?Math.floor(i/3):i]*3+d];col[j]=w[C[i]*3+d];}
+  yield {k:t.k,n,c:t.c,h:t.h,r:t.r,m:t.m,pos,nrm,col,gw:t.g?B.slice(at[14],at[14]+=n):null};}
+ for(let i=0;i<15;i++)if(at[i]!==end[i])throw new Error('far: lane '+i);
+}
 /** Pure (tests 24b): the far file (after gunzip) -> super tiles with typed-array VIEWS on `buf` (no copies). Throws on a bad file. */
 export function parseFar(buf:ArrayBuffer):FarTile[]{
  const dv=new DataView(buf);if(buf.byteLength<8||dv.getUint32(0,true)!==FAR_MAGIC)throw new Error('far: magic');const hl=dv.getUint32(4,true),o0=8+hl;
  const head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,hl))) as {v:number;tiles:{k:string;n:number;c:[number,number,number];h:[number,number,number];r:number;p:number;nr:number;cl:number;gw?:number;m:FarMember[]}[]};
+ if(head.v===2){const out:FarTile[]=[];for(const t of farSteps(buf,head as unknown as FarHead,o0))out.push(t);return out;}
  if(head.v!==1)throw new Error('far: version '+head.v);
  return head.tiles.map(t=>{const end=Math.max(o0+t.cl+t.n*3,t.gw!==undefined?o0+t.gw+t.n:0);if(end>buf.byteLength||(o0+t.p)%2)throw new Error('far: bounds '+t.k);let s=0;for(const m of t.m){if(m.s!==s)throw new Error('far: members '+t.k);s+=m.n;}if(s!==t.n)throw new Error('far: members '+t.k);
   return {k:t.k,n:t.n,c:t.c,h:t.h,r:t.r,m:t.m,pos:new Int16Array(buf,o0+t.p,t.n*3),nrm:new Int8Array(buf,o0+t.nr,t.n*3),col:new Uint8Array(buf,o0+t.cl,t.n*3),gw:t.gw!==undefined?new Uint8Array(buf,o0+t.gw,t.n):null};});}
@@ -156,7 +171,8 @@ export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch;/** FAR-
   try{const f=o.fetchImpl??fetch;const pr=await f('/island/far/current.json',{cache:'no-cache'});if(!pr.ok)throw new Error('no pointer');const ptr=await pr.json() as Ptr;
    const e=(ptr[world]??ptr.comic) as {file:string;bytes:number;raw:number;gpu:number;tris:number}|undefined;if(!e||typeof e.file!=='string')throw new Error('no far for '+world);
    const r=await f(e.file);if(!r.ok||!r.body)throw new Error('fetch '+r.status);const ds=new (globalThis as unknown as {DecompressionStream:new(f:string)=>TransformStream})['DecompressionStream']('gzip');
-   const buf=await new Response(r.body.pipeThrough(ds)).arrayBuffer();const list=parseFar(buf);/* FAR-LAND: own copies: the file's buffer goes, and the positions' CPU copy with the first upload (geometryCopies.ts) */for(const t of list){t.pos=t.pos.slice();t.nrm=t.nrm.slice();t.col=t.col.slice();t.gw=t.gw&&t.gw.slice();}
+   const buf=await new Response(r.body.pipeThrough(ds)).arrayBuffer();/* a v2 file: a super tile a turn, so that a slow phone draws in between */const hl=new DataView(buf).getUint32(4,true),h2=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,hl))) as FarHead&{v:number};let list:FarTile[]=[];
+   if(h2.v===2)for(const t of farSteps(buf,h2,8+hl)){list.push(t);await new Promise<void>(go=>setTimeout(go,0));}else{list=parseFar(buf);/* FAR-LAND: own copies: the file's buffer goes, and the positions' CPU copy with the first upload (geometryCopies.ts) */for(const t of list){t.pos=t.pos.slice();t.nrm=t.nrm.slice();t.col=t.col.slice();t.gw=t.gw&&t.gw.slice();}}
    // constructors from the scene's own objects (this chunk imports no three)
    let proto:Obj|null=null,pmat:{constructor:new(p?:Record<string,unknown>)=>unknown;type?:string}|null=null,grpC:(new()=>Obj)|null=null;
    const walk=(n:Obj)=>{if((n as unknown as {type?:string}).type==='Group'&&!grpC)grpC=(n as unknown as {constructor:new()=>Obj}).constructor;if(proto&&pmat&&grpC)return;if(n.isMesh&&n.name.startsWith('island-chunk')&&n.geometry?.attributes?.position){if(!proto)proto=n;const m=n.material as {type?:string}|undefined;if(!pmat&&m&&!Array.isArray(m)&&m.type==='MeshStandardMaterial')pmat=m as never;}for(const c of n.children)walk(c);};walk(sc);

@@ -19,7 +19,7 @@
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),crypto=require('node:crypto');
 const base=path.resolve(__dirname,'..');
 const P=require('./bake-island-packs.cjs');
-const FAR_V=1,TILE=100,CELL=50;
+const FAR_V=2,TILE=100,CELL=50;
 /** grid (m) of the vertex clustering; raised per tile when a tile is over TILE_CAP triangles */
 const FAR_GRID=3,TILE_CAP=6000,TOTAL_CAP=60000;
 /** fishingBackdrop.ts DROPPED_KINDS + the goals / nets (thin) */
@@ -36,10 +36,7 @@ const SMALL=2,FLAT=.6,LOW=1.1,LOW_SIZE=5;
 /** pieces of at most EXACT triangles (wall boxes, gable roofs, canopies) keep their own triangles; the rest are clustered */
 const EXACT=24;
 
-function loadDecoder(){
- const ts=require('node:module').createRequire(path.join(base,'package.json'))('typescript');
- const src=ts.transpileModule(fs.readFileSync(path.join(base,'lib/town/islandPacks.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
- const m={exports:{}};new Function('exports','module','require',src)(m.exports,m,require);return m.exports;}
+const loadDecoder=()=>require('./pack-decoder.cjs').loadDecoder();
 /** POP-1 (Dec 18 2026, AUDIT-R2 F1 / F2): the island's own land + structure tests, read from the game's TS sources (vm, no three):
  *  - `wet(box)`: no point of a piece's footprint (5 x 5 samples) is land (landmass.ts onLand: the island, the cays, Summit Isle, the
  *    ferry boarding, the landable decks: the East Jetty spiral, the cafe deck) -> the piece floats over open sea;
@@ -357,15 +354,35 @@ function encodeFar(out){const parts=[],head=[];let off=0;const put=u8=>{const o=
   for(const {r} of mem)for(let i=0;i<r.pos.length;i++,o3++){const j=i%3;P[o3]=Math.max(-32767,Math.min(32767,Math.round((r.pos[i]-c[j])/h[j]*32767)));N[o3]=Math.max(-127,Math.min(127,Math.round(r.nrm[i]*127)));C[o3]=Math.max(0,Math.min(255,Math.round(Math.max(0,r.col[i])*255)));}
   const po=put(new Uint8Array(P.buffer)),no=put(new Uint8Array(N.buffer)),co=put(C),go=put(G);gpu+=n*12;/* the glow bytes go to the GPU only at night (far.ts) */
   head.push({k,n,c:c.map(v=>+v.toFixed(3)),h:h.map(v=>+v.toFixed(3)),r:+Math.hypot(h[0],h[1],h[2]).toFixed(2),p:po,nr:no,cl:co,gw:go,m:ms});}
- let json=Buffer.from(JSON.stringify({v:FAR_V,tiles:head}),'utf8');const pad=(4-json.length%4)%4;if(pad)json=Buffer.concat([json,Buffer.alloc(pad,0x20)]);
+ let json=Buffer.from(JSON.stringify({v:1,tiles:head}),'utf8');const pad=(4-json.length%4)%4;if(pad)json=Buffer.concat([json,Buffer.alloc(pad,0x20)]);
  const pre=Buffer.alloc(8);pre.writeUInt32LE(FAR_MAGIC,0);pre.writeUInt32LE(json.length,4);return {buf:Buffer.concat([pre,json,...parts]),head,gpu};}
 
-function bakeFar(root,bakeId,L,o={}){const t=Date.now(),r=farChunks(root,bakeId,L,o),e=encodeFar(r.out),gz=zlib.gzipSync(e.buf,{level:9}),mem=e.head.flatMap(h=>h.m);
+/** The far file as it is served (v2, Dec 29 2026, lane SLIM): the same numbers in fewer bytes. A place, a normal, a colour that came before is named, not
+ *  repeated: ids in the order of first use, a byte each (island-pack-v4.cjs recent(): 0 the next new one, 1..250 one of the last 250 used, 255 = how
+ *  far back, 3 bytes in the lanes x0..x2), a normal once a triangle (`f`: all faces flat). The different places as steps from the one before, an axis and a
+ *  byte apart. A lane holds one kind of byte for all super tiles, one after the other; header `z` = their lengths. The page: far.ts farSteps. */
+const LANES=['rm','x0','x1','x2','xl','xh','yl','yh','zl','zh','nc','nv','cc','cv','gw'];
+function farLanes(v1){const {recent,idsOf}=require('./island-pack-v4.cjs'),hl=v1.readUInt32LE(4),head=JSON.parse(v1.subarray(8,8+hl).toString('utf8')),at=8+hl,L={};for(const k of LANES)L[k]=[];
+ const far={push:v=>{if(!(v>0&&v<2**24))throw new Error('far: step '+v);L.x0.push(v&255);L.x1.push(v>>8&255);L.x2.push(v>>16);}};
+ const tiles=head.tiles.map(t=>{const n=t.n,P=[0,1,2].map(d=>Int32Array.from({length:n},(_,i)=>v1.readInt16LE(at+t.p+(i*3+d)*2))),three=(o,i)=>[v1[o+i*3],v1[o+i*3+1],v1[o+i*3+2]],cols=(o,m,k)=>[0,1,2].map(d=>Int32Array.from({length:m},(_,i)=>v1[o+i*k*3+d]));
+  const last=[0,0,0];for(const i of recent(idsOf(P,n),n,L.rm,far))for(let d=0;d<3;d++){const s=((P[d][i]-last[d])<<16)>>16,z=((s<<1)^(s>>31))&0xffff;L['xyz'[d]+'l'].push(z&255);L['xyz'[d]+'h'].push(z>>8);last[d]=P[d][i];}
+  let f=n%3===0?1:0;for(let i=0;f&&i<n;i++)if(three(at+t.nr,i).join()!==three(at+t.nr,i-i%3).join())f=0;
+  const N=cols(at+t.nr,f?n/3:n,f?3:1);for(const i of recent(idsOf(N,N[0].length),N[0].length,L.nc,far))L.nv.push(N[0][i],N[1][i],N[2][i]);
+  const C=cols(at+t.cl,n,1);for(const i of recent(idsOf(C,n),n,L.cc,far))L.cv.push(C[0][i],C[1][i],C[2][i]);
+  if(t.gw!==undefined)for(let i=0;i<n;i++)L.gw.push(v1[at+t.gw+i]);return {k:t.k,n,c:t.c,h:t.h,r:t.r,...(f?{f}:{}),...(t.gw!==undefined?{g:1}:{}),m:t.m};});
+ const json=Buffer.from(JSON.stringify({v:FAR_V,z:LANES.map(k=>L[k].length),tiles}),'utf8'),pre=Buffer.alloc(8);pre.writeUInt32LE(FAR_MAGIC,0);pre.writeUInt32LE(json.length,4);
+ const buf=Buffer.concat([pre,json,...LANES.map(k=>Buffer.from(L[k]))]);let o=8+json.length;const cuts=[o,...LANES.map(k=>o+=L[k].length)];
+ // the page's own reader gets out of it what it got out of v1, or there is no far file
+ const F=require('./pack-decoder.cjs').loadTs('lib/town/camViews/far.ts'),ab=b=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length),A=F.parseFar(ab(v1)),B=F.parseFar(ab(buf)),eq=(a,b)=>a===b||!!a&&!!b&&Buffer.from(a.buffer,a.byteOffset,a.byteLength).equals(Buffer.from(b.buffer,b.byteOffset,b.byteLength));
+ if(A.length!==B.length)throw new Error('far: v2 tiles');A.forEach((a,i)=>{const b=B[i];if(JSON.stringify([a.k,a.n,a.c,a.h,a.r,a.m])!==JSON.stringify([b.k,b.n,b.c,b.h,b.r,b.m])||!['pos','nrm','col','gw'].every(q=>eq(a[q],b[q])))throw new Error('far: v2 is not what went in: '+a.k);});
+ return {buf,cuts};}
+
+function bakeFar(root,bakeId,L,o={}){const t=Date.now(),r=farChunks(root,bakeId,L,o),e=encodeFar(r.out),lanes=farLanes(e.buf),gz=require('./island-gzip.cjs').gzipIsland(lanes.buf,{cuts:lanes.cuts});e.buf=lanes.buf;const mem=e.head.flatMap(h=>h.m);
  const sha=crypto.createHash('sha256').update(e.buf).digest('hex').slice(0,16),file='/island/far/'+sha+'.bin';
  return {bakeId,file,gz,raw:e.buf.length,bytes:gz.length,hash:P.fnv1a(gz),tiles:mem.length,supers:e.head.length,tris:r.tris,srcTris:Math.round(r.srcTris),ms:Date.now()-t,gpu:e.gpu,pop1:r.pop1,hulls:r.out.reduce((n,q)=>n+(q.r.nHull||0),0),
   list:mem.map(h=>({k:h.k,t:h.t,g:h.g,b:h.b}))};}
 
-module.exports={SKIP_RECIPE,S2_BOWL,FAR_V,FAR_MAGIC,SUPER,TILE,FAR_GRID,TILE_CAP,TOTAL_CAP,HULL_MAX,HULL_MIN_H,EXACT,DROP,TREES,buildTile,farChunks,encodeFar,bakeFar,tileOf,loadGeo,loadDecoder};
+module.exports={SKIP_RECIPE,S2_BOWL,FAR_V,FAR_MAGIC,SUPER,TILE,FAR_GRID,TILE_CAP,TOTAL_CAP,HULL_MAX,HULL_MIN_H,EXACT,DROP,TREES,buildTile,farChunks,encodeFar,farLanes,bakeFar,tileOf,loadGeo,loadDecoder};
 
 if(require.main===module){
  const args=process.argv.slice(2),arg=(k,d)=>{const a=args.find(x=>x.startsWith('--'+k+'='));return a?a.slice(k.length+3):d;};

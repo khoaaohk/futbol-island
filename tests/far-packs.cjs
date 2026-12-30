@@ -19,7 +19,7 @@ const ptrF=path.join(root,'far/current.json');
 if(!fs.existsSync(ptrF)){console.log('FAIL no far pointer '+path.relative(base,ptrF));process.exit(1);}
 const ptr=JSON.parse(fs.readFileSync(ptrF,'utf8'));
 const cur=w=>{const f=path.join(root,w==='s2'?'current-s2.json':'current.json');return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')).comic:null;};
-ok('1 the pointer names the current bakes',()=>{assert.equal(ptr.format,'fi-island-far');assert.equal(ptr.v,1);assert.equal(ptr.comic?.bakeId,cur('comic'),'default');
+ok('1 the pointer names the current bakes',()=>{assert.equal(ptr.format,'fi-island-far');assert.equal(ptr.v,2);assert.equal(ptr.comic?.bakeId,cur('comic'),'default');
  if(cur('s2'))assert.equal(ptr.s2?.bakeId,cur('s2'),'s2');});
 for(const w of ['comic','s2']){const e=ptr[w];if(!e)continue;
  ok(`2 ${w}: file present, size + hash as the pointer, decodes, tiles add up`,()=>{const f=path.join(root,e.file.replace(/^\/island\//,''));const gz=fs.readFileSync(f);
