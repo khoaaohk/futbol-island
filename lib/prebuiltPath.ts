@@ -252,7 +252,7 @@ export const _cpuReset=()=>{cpuF=undefined;};
 export const PB_ALL_GAIN_MS=10000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
 /** What a first visit downloads before the first picture on top of the arrival packs: the world's data and the snapshot. The pictures (4.8 MB) and
  *  the shore field come behind the packs and nobody waits for them (lib/town/dlArea.ts packFirst). */
-export const PB_SMALL_BYTES=.72*1048576,PB_ALL_FIRST_BYTES=4.35*1048576+PB_SMALL_BYTES;
+export const PB_SMALL_BYTES=.72*1048576,PB_ALL_FIRST_BYTES=4.55*1048576+PB_SMALL_BYTES;
 /** The answer 'line <Mbit/s> cpu <x>' of a phone that builds the island itself, kept for this build and this kind of connection (Android tells wifi from
  *  cellular). The way back to the island (/play?from=...), a reload and a second visit have the code in the browser's cache: nothing to measure there, and
  *  "nothing measured" = the packs, 5.6 MB on that same slow line (1.5 Mbit/s: 35 s instead of 9). They take this answer until the packs are in the cache
