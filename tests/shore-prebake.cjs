@@ -48,6 +48,7 @@ test('(b) the file round-trips exactly; deterministic; bad files are refused',as
  const sha=b=>crypto.createHash('sha1').update(b).digest('hex');assert.equal(sha(bin),sha(bin2),'two bakes -> the same bytes');
  assert.equal(C.shoreFileHeader(bin).src,'src1');
  let dec=null;await sliced(S,S.shoreFileSteps(bin,f=>{dec=f;}));assert.equal(C.shoreFieldSum(dec),C.shoreFieldSum(field),'decoded == computed');
+ assert(C.shoreFileHeader(bin).lat&&!C.shoreFileHeader(bin).sec.expo,'the exposure goes as its 8 m points');for(const v of [0,1e-7,.25,.7312,1,65504])assert.equal(S.SHORE_LEVELS.half(v),T.DataUtils.toHalfFloat(v),'half of '+v);
  for(const t of dec.tiles)assert.equal(t.indices.constructor,field.tiles[dec.tiles.indexOf(t)].indices.constructor,'index type as three would pick');
  const refuse=async(b,why)=>{await assert.rejects(sliced(S,S.shoreFileSteps(b,()=>{})),undefined,why);};
  const flip=bin.slice();flip[flip.length-9]^=0x40;await refuse(flip,'a flipped byte (checksum)');

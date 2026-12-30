@@ -28,6 +28,7 @@ function check(p,name){
  field.tiles.forEach((t,k)=>{const e=exact.field.tiles[k];for(const a of ['lifts','shores','viss','beaches'])near(t[a],e[a],a);near(t.positions,e.positions,'vertices');assert.deepEqual(t.indices,e.indices);assert.deepEqual(t.opens,e.opens);});
  const half=T.DataUtils.fromHalfFloat;for(let i=0;i<field.tex.length;i++)if(i%4)assert.equal(field.tex[i],exact.field.tex[i]);else if(field.tex[i]!==exact.field.tex[i])assert(Math.abs(half(field.tex[i])-half(exact.field.tex[i]))<=1/1024+Math.abs(half(exact.field.tex[i]))/1024,'texture');
  let out=null;S.runShoreSync(S.shoreFileSteps(after,f=>{out=f;}));assert.equal(C.shoreFieldSum(out),C.shoreFieldSum(field),'the phone gets out what went in');
+ const how=C.shoreFileHeader(after);for(const k of ['coarse','high2','lift','shore','vis','beach'])assert.ok(how.sec[k][2]&&how.sec[k][3]<=10,k+' is written in whole steps');assert.ok(how.lat);
  const raw=b=>C.shoreFileHeader(b).sec.yraw[1];assert.equal(raw(after),raw(before),'every vertex over the water still follows from its lift');
  const [a,b]=[gz(before),gz(after)];assert(b<a*.8,`${name}: ${a} -> ${b} bytes`);console.log(`  ${name}: ${Math.round(a/1024)} -> ${Math.round(b/1024)} KB, at most half a millimetre off`);
 }

@@ -12,7 +12,7 @@ import {beacon} from '../loadBeacon';
 import {OLD_STRIP} from './oldStrip';
 import {SEA_SURF} from './seaSurf';
 import {ISLAND_SEA_UNIFORMS,ISLAND_SEA_VERT,islandSeaFoam,islandSeaOn,islandSeaStrip,seaClear} from './islandSea';
-import {decodeShoreSteps,shoreFieldSum,type ShoreFileParts} from './shoreFieldCodec';
+import {decodeShoreSteps,exposureRows,shoreFieldSum,type ShoreFileParts,type ShoreLattice} from './shoreFieldCodec';
 
 // Self-contained (the fishing shoreline in lib/town/fishing/shoreWater.ts has its own copies and its own owner).
 const WATER_Y=-.42,STRIP_Y=-.403;
@@ -263,7 +263,7 @@ function smooth121Steps(field:()=>Float32Array,w:number,h:number,passes:number):
  * lattice. About 6k lattice points × 16 rays × ~8 steps on the island: a few ms, once.
  */
 export function seaExposure(sdf:Float32Array,w:number,h:number,tw:number,tz:number,cell=8){let r=new Float32Array(0);runShoreSync(seaExposureSteps(()=>sdf,w,h,tw,tz,cell,o=>{r=o;}));return r;}
-function seaExposureSteps(field:()=>Float32Array,w:number,h:number,tw:number,tz:number,cell:number,set:(out:Float32Array)=>void):ShoreStep[]{
+function seaExposureSteps(field:()=>Float32Array,w:number,h:number,tw:number,tz:number,cell:number,set:(out:Float32Array,lat:ShoreLattice)=>void):ShoreStep[]{
  const gw=Math.ceil(w/cell)+1,gh=Math.ceil(h/cell)+1,R=16,MAX=200;let lat:Float32Array,sdf:Float32Array,out:Float32Array;
  const at=(x:number,z:number)=>{const ix=Math.round(x),iz=Math.round(z);return ix<0||iz<0||ix>=w||iz>=h?1e3:sdf[iz*w+ix];};
  const sx=SEA_STATE.swell[0],sz=SEA_STATE.swell[1];
@@ -272,7 +272,6 @@ function seaExposureSteps(field:()=>Float32Array,w:number,h:number,tw:number,tz:
    for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=gw||jj>=gh)continue;const v=lat[jj*gw+ii];if(!Number.isNaN(v)){s+=v;n++;}}
    if(n)next[k]=s/n;}
   lat.set(next);};
- const v=(i:number,j:number)=>{const q=lat[j*gw+i];return Number.isNaN(q)?.6:q;};
  return [
   ()=>{sdf=field();lat=new Float32Array(gw*gh).fill(NaN);return job(gh,(a,b)=>{for(let j=a;j<b;j++)for(let i=0;i<gw;i++){const x=i*cell,z=j*cell,sd=at(x,z);if(sd<1)continue;if(sd>90){lat[j*gw+i]=1;continue;}
    let sum=0,wsum=0;
@@ -282,9 +281,8 @@ function seaExposureSteps(field:()=>Float32Array,w:number,h:number,tw:number,tz:
    const e=Math.min(1,Math.max(0,(sum/wsum-.18)/.55));lat[j*gw+i]=e+(1-e)*Math.min(1,Math.max(0,(sd-40)/50));}});},
   // Land and near-land lattice points: the mean of their sea neighbours (a few passes), else a middling .6.
   pass,pass,pass,pass,
-  ()=>{const o=out=new Float32Array(tw*tz);return job(tz,(a,b)=>{for(let y=a;y<b;y++)for(let x=0;x<tw;x++){const fx=(2*x+1)/cell,fz=(2*y+1)/cell,ix=Math.min(gw-2,Math.floor(fx)),iz=Math.min(gh-2,Math.floor(fz)),tx=fx-ix,ty=fz-iz;
-   o[y*tw+x]=(v(ix,iz)*(1-tx)+v(ix+1,iz)*tx)*(1-ty)+(v(ix,iz+1)*(1-tx)+v(ix+1,iz+1)*tx)*ty;}});},
-  ()=>{set(out);}];
+  ()=>{const o=out=new Float32Array(tw*tz),l={v:lat,w:gw,h:gh,cell};return job(tz,(a,b)=>exposureRows(l,tw,a,b,(i,v)=>{o[i]=v;}));},
+  ()=>{set(out,{v:lat,w:gw,h:gh,cell});}];
 }
 /** valueNoise as steps; only the first `rows` rows of the n×n grid are filled (each row depends on the lattice alone). */
 function valueNoiseSteps(n:number,cell:number,seed:number,rows:number,set:(out:Float32Array)=>void):ShoreStep[]{
@@ -296,9 +294,9 @@ function valueNoiseSteps(n:number,cell:number,seed:number,rows:number,set:(out:F
 }
 /** What the GPU objects are made from (the sync bake, the sliced bake and the pre-baked file all give exactly these arrays). */
 export type ShoreTile={positions:Float32Array;lifts:Float32Array;shores:Float32Array;viss:Float32Array;opens:Float32Array;beaches:Float32Array;indices:Uint16Array|Uint32Array};
-export type ShoreField={tex:Uint16Array;coarse:Float32Array;high2:Float32Array;tiles:ShoreTile[]};
+export type ShoreField={tex:Uint16Array;coarse:Float32Array;high2:Float32Array;tiles:ShoreTile[];lat?:ShoreLattice};
 export const SHORE_GRID={MIN_X,MIN_Z,NX,NZ,TX,TZ,STEP,TILE} as const;
-type FieldParts={lift:Float32Array;sdf:Float32Array;sdfSmooth:Float32Array;vis:Float32Array;beach:Float32Array;tex:Uint16Array;coarse:Float32Array;high2:Float32Array};
+type FieldParts={lift:Float32Array;sdf:Float32Array;sdfSmooth:Float32Array;vis:Float32Array;beach:Float32Array;tex:Uint16Array;coarse:Float32Array;high2:Float32Array;lat:ShoreLattice};
 /**
  * The field: 1 m signed distances + lift (CPU, for the strip) and the 2 m texture data (GPU, for the shaders).
  * Two waterlines (beach waves, Oct 12 2026: "the waves don't look good here"): `sdf` is the true one (where the ocean plane meets
@@ -309,7 +307,7 @@ type FieldParts={lift:Float32Array;sdf:Float32Array;sdfSmooth:Float32Array;vis:F
  */
 function fieldSteps(getLift:()=>Float32Array,set:(p:FieldParts)=>void):ShoreStep[]{
  const n=NX*NZ;let lift:Float32Array,land:Uint8Array|null,sdf:Float32Array,toWater:Float32Array|null,visLand:Uint8Array|null,vis:Float32Array,tight:Uint8Array|null,open:Float32Array|null,hard:Uint8Array|null,toHard:Float32Array|null;
- const none=new Float32Array(0);let coarse:Float32Array,beach:Float32Array,expo=none,blur:Float32Array,big=none,small=none,data:Uint16Array,sdfSmooth:Float32Array,high2:Float32Array;
+ const none=new Float32Array(0);let coarse:Float32Array,beach:Float32Array,expo=none,blur:Float32Array,big=none,small=none,data:Uint16Array,sdfSmooth:Float32Array,high2:Float32Array,lat:ShoreLattice;
  return [
   ()=>{lift=getLift();const L=land=new Uint8Array(n);return job(NZ,(a,b)=>{for(let i=a*NX;i<b*NX;i++)L[i]=lift[i]>SHORE_LAND_LIFT?1:0;});},
   ...signedSteps(()=>land!,(s,t)=>{sdf=s;toWater=t;land=null;}),
@@ -336,7 +334,7 @@ function fieldSteps(getLift:()=>Float32Array,set:(p:FieldParts)=>void):ShoreStep
   ()=>{toHard=null;},
   // Nov 11 2026 sea state: the texture's A is the exposure to the open sea (seaExposure); the beach flag went to the strip's own
   // vertex attribute (`beach`, the same 2 m values sampled per vertex), the only place it was read.
-  ...seaExposureSteps(()=>sdf,NX,NZ,TX,TZ,8,o=>{expo=o;}),
+  ...seaExposureSteps(()=>sdf,NX,NZ,TX,TZ,8,(o,l)=>{expo=o;lat=l;}),
   ()=>{const next=blur=new Float32Array(TX*TZ),c=coarse;return job(TZ,(a,b)=>{for(let y=a;y<b;y++)for(let x=0;x<TX;x++){let sum=0,w=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=TX||yy>=TZ)continue;const k=dx||dy?1:2;sum+=c[yy*TX+xx]*k;w+=k;}next[y*TX+x]=sum/w;}});},
   ()=>{coarse=blur;},
   // Noise: ~14 m sets of waves along the shore (G) and ~5 m detail (B); A: exposure (0 sheltered .. 1 open sea).
@@ -348,7 +346,7 @@ function fieldSteps(getLift:()=>Float32Array,set:(p:FieldParts)=>void):ShoreStep
   // The CPU copy of what the shaders read (Oct 19 2026, clear water window, lib/town/water/clearWindow.ts): the 2 m drawn-waterline
   // distance (the texture's R) and the highest ground in each 2 m cell (decks, rocks, sandbars). Two small arrays (~0.6 MB each).
   ()=>{const H=high2=new Float32Array(TX*TZ);return job(TZ,(a0,b0)=>{for(let y=a0;y<b0;y++)for(let x=0;x<TX;x++){const a=(2*y)*NX+2*x,b=a+NX;H[y*TX+x]=Math.max(lift[a],lift[a+1],lift[b],lift[b+1]);}});},
-  ()=>{set({lift,sdf,sdfSmooth,vis,beach,tex:data,coarse,high2});}];
+  ()=>{set({lift,sdf,sdfSmooth,vis,beach,tex:data,coarse,high2,lat});}];
 }
 /** The CPU lift from the 4 baked byte planes (pb_town) or the GPU readback, in row steps: bakedPixels + liftFrom, the same arithmetic. */
 function planeLiftSteps(planes:Uint8Array,set:(lift:Float32Array)=>void,interleaved=false):ShoreStep[]{
@@ -473,11 +471,11 @@ export function shoreStepsFromPlanes(planes:Uint8Array,set:(f:ShoreField,quads:U
 }
 function shoreStepsLift(head:ShoreStep[],lift:()=>Float32Array,set:(f:ShoreField,quads:Uint8Array|null)=>void,wantQuads:boolean):ShoreStep[]{
  let parts:FieldParts;
- return [...head,...fieldSteps(lift,p=>{parts=p;}),...stripSteps(()=>parts,(tiles,quads)=>set({tex:parts.tex,coarse:parts.coarse,high2:parts.high2,tiles},quads),wantQuads)];
+ return [...head,...fieldSteps(lift,p=>{parts=p;}),...stripSteps(()=>parts,(tiles,quads)=>set({tex:parts.tex,coarse:parts.coarse,high2:parts.high2,tiles,lat:parts.lat},quads),wantQuads)];
 }
 
 /** The strip's two levels, for the file codec (y is stored as which one, when it is one of them). */
-export const SHORE_LEVELS={water:WATER_Y,strip:STRIP_Y} as const;
+export const SHORE_LEVELS={water:WATER_Y,strip:STRIP_Y,half:T.DataUtils.toHalfFloat} as const;
 /** The pre-baked file (lib/graphics/shoreFieldCodec.ts) -> the field, in steps: decode, then the texture rebuilt as the bake builds it
  *  (R = h16(coarse), G / B the two value noises, A from the file). */
 export function shoreFileSteps(bytes:Uint8Array,set:(f:ShoreField)=>void):ShoreStep[]{
