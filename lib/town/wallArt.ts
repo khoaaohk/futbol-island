@@ -14,7 +14,8 @@
  * This file imports nothing from comicFacades.ts (that file asks for this one): what it needs is handed in.
  */
 import * as T from 'three';
-import type {softPrism,Corners} from './buildingShapes';import {paintName} from './groundPaint';
+import type {softPrism,Corners} from './buildingShapes';import {SWAY_FLAG} from '../graphics/islandWind';import type {Bough} from './palmArt';
+export {palmPieces} from './palmArt';import {paintName} from './groundPaint';
 import type {Fac,FacadeBuild,FacadePaint,FacadeRow,Soup} from './comicFacades';
 
 // ---- the marks -------------------------------------------------------------------------------------------------------------------
@@ -69,7 +70,7 @@ const hour=(k:'sky'|'edge')=>`(${v3(LOOK.dusk[k])}+hDay*${v3(less(LOOK.day[k],LO
 const CROWN=()=>/* glsl */`
 float wLeaf=1.;
 if(vWall.y>450.&&uWallGrain>0.){
- vec3 V=vViewPosition*mat3(viewMatrix),g=abs(cross(dFdx(V),dFdy(V)))/* from the camera: small numbers, or their rounding speckles a face that looks half way between two sides; 1.1 breaks the tie of a regular ball */,P=cameraPosition-V-vWall.x*vec3(1.,0.,.675)/* the leaves stay on a crown that sways */;
+ vec3 V=vViewPosition*mat3(viewMatrix),g=abs(cross(dFdx(V),dFdy(V)))/* from the camera: small numbers, or their rounding speckles a face that looks half way between two sides; 1.1 breaks the tie of a regular ball */,P=cameraPosition-V-vWall.xyx*vec3(1.,1.,.675)/* the leaves stay on a crown that sways, up and down too (the mark's 500 only shifts the pattern) */;
  vec2 q=(g.y>max(g.x,g.z)*1.3?P.xz:g.x*1.1>g.z?P.zy:P.xy)*vec2(${f3(LOOK.leaf.size[0])},${f3(LOOK.leaf.size[1])});
  float nr=1.-smoothstep(.2,.55,max(fwidth(q.x),fwidth(q.y)));
  if(nr>0.){
@@ -144,7 +145,7 @@ export function patchWalls<M extends T.Material>(m:M,summit?:1):M{
  const previous=m.onBeforeCompile,previousKey=m.customProgramCacheKey.bind(m);
  m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);const g=own.w?.g;/* `?`: a way in that forgot to hand WALLS over loses the grain, never the island (Dec 26 2026: /play?from=... did) *//* the ground's own noise tile and its switch (lib/graphics/groundTint.ts): no texture of its own */s.uniforms.uWallTile=g?g[0]():{value:null};s.uniforms.uWallGrain=g?g[1]:{value:0};
   // two numbers a corner: how far under a ledge (a crown: how far the wind has moved it), and what it is. The place itself comes from the pixel's own view position: every number a corner sends is written to memory on a phone.
-  const wind=s.vertexShader.includes('vec3 islandWind(')?'if(vWall.y>450.)vWall.x=islandWind((modelMatrix*vec4(position,1.)).xyz,uv.x).x;':'';
+  const wind=s.vertexShader.includes('vec3 islandWind(')?'if(vWall.y>450.){vec3 k=islandWind((modelMatrix*vec4(position,1.)).xyz,uv);vWall=vec2(k.x,500.+k.y);}':'';
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;')
    .replace('#include <begin_vertex>',summit?'#include <begin_vertex>\nvWall=vec2(0.,fract(aTree)>.3?340.:fract(aTree)>.1?500.:-99.);':`#include <begin_vertex>\nvWall=vec2(uv.y>500.?(uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?0.:9.):uv.y<${f3(CROWN_UV+50)}?0.:uv.x,uv.x>1e5?-99.:uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(WALL_OWN_UV-5)}&&uv.y<${f3(WALL_OWN_UV+90)}?uv.y-${f3(WALL_OWN_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:uv.y<${f3(CROWN_UV+50)}?uv.y+${f3(300-LEAF_UV)}:-99.);${wind}`);
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;uniform sampler2D uWallTile;uniform float uWallGrain;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+CROWN()).replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+FRAG())
@@ -287,9 +288,9 @@ export const LEAF_SHAPES:ReadonlySet<string>=new Set(['BroadleafIcosahedronClump
 const SHRUBS:ReadonlySet<string>=new Set(['739568','477c6a','5b8c5c','5b895e','8baa69','7a9e67','4c7550','4f7f55','6f9a62','547b50','3f7a4f','5f9a5a','f08fb4','f07aa0','e4505a','c2458f']);
 /** Leaves painted as ONE round thing: the sunny side warm and light, the far side deep and cool, the heart dark. C: linear corner colours, N: corner normals, three corners a face (no index).
  *  hub (a palm's frond, by itself): the crown's middle; every leaflet darker at its foot than at its tip, its vein marked. Otherwise a crown of clusters: every cluster gets round normals and the dark where it meets its neighbour. */
-export function paintLeaves(P:Float32Array,C:Float32Array,N:Float32Array|null,U:Float32Array|null,hub?:readonly [number,number],pull=true){
+export function paintLeaves(P:Float32Array,C:Float32Array,N:Float32Array|null,U:Float32Array|null,hub?:readonly [number,number,number],pull=true){
  const n=P.length/3,L=LOOK.leaf,box=(a:number,b:number)=>{const m=[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(let i=a;i<b;i++)for(let q=0;q<3;q++){const v=P[i*3+q];if(v<m[q])m[q]=v;if(v>m[q+3])m[q+3]=v;}return m;},m=box(0,n),half=(q:number)=>Math.max(.05,(m[q+3]-m[q])/2);
- const cx=hub?hub[0]:(m[0]+m[3])/2,cy=hub?m[4]-.9:m[1]+(m[4]-m[1])*.42,cz=hub?hub[1]:(m[2]+m[5])/2,hx=hub?2.8:half(0),hy=hub?1.5:Math.max(.05,m[4]-cy),hz=hub?2.8:half(2);
+ const cx=hub?hub[0]:(m[0]+m[3])/2,cy=hub?hub[2]-.4:m[1]+(m[4]-m[1])*.42,cz=hub?hub[1]:(m[2]+m[5])/2,hx=hub?2.6:half(0),hy=hub?2:Math.max(.05,m[4]-cy),hz=hub?2.6:half(2);
  // the clusters: the builders (comicTrees.ts) draw four faces a step and begin each with the cluster's own top corner
  const G:number[][]=[];if(!hub){let a=0;for(let i=12;i<=n;i+=12)if(i>=n||Math.abs(P[i*3]-P[a*3])+Math.abs(P[i*3+1]-P[a*3+1])+Math.abs(P[i*3+2]-P[a*3+2])>1e-3){const b=box(a,i);G.push([a,i,(b[0]+b[3])/2,b[1]+(b[4]-b[1])*.4,(b[2]+b[5])/2,Math.max(.05,(b[3]-b[0]+b[5]-b[2])/4),Math.max(.05,(b[4]-b[1])*.6)]);a=i;}
   if(G.length>n/36){/* closed masses (comicSummit.ts dome): every mass is one connected run */G.length=0;let a=0;const close=(i:number)=>{const b=box(a,i);G.push([a,i,(b[0]+b[3])/2,b[1]+(b[4]-b[1])*.4,(b[2]+b[5])/2,Math.max(.05,(b[3]-b[0]+b[5]-b[2])/4),Math.max(.05,(b[4]-b[1])*.6)]);a=i;};
@@ -300,21 +301,21 @@ export function paintLeaves(P:Float32Array,C:Float32Array,N:Float32Array|null,U:
  const M=G.map(g=>{const c=[0,0,0];for(let i=g[0];i<g[1];i++)for(let q=0;q<3;q++)c[q]+=C[i*3+q]/(g[1]-g[0]);return c;}),step=(v:number,k:number)=>Math.round(v*k)/k;
  // the crown's one colour: its blossom and its green each by themselves, or pink and green make grey
  const one=[[0,0,0,0],[0,0,0,0]],pink=(c:number[])=>one[c[0]>c[1]?1:0];M.forEach((c,i)=>{const o=pink(c),w=G[i][1]-G[i][0];o[3]+=w;for(let q=0;q<3;q++)o[q]+=c[q]*w;});
- let g=0;for(let t=0;t+2<n;t+=3){while(g+1<G.length&&t>=G[g][1])g++;const K=G[g],B=M[g],k=hub?(P[t*3+1]<=P[t*3+4]&&P[t*3+1]<=P[t*3+7]?0:P[t*3+4]<=P[t*3+7]?1:2):3;
+ let g=0;for(let t=0;t+2<n;t+=3){while(g+1<G.length&&t>=G[g][1])g++;const K=G[g],B=M[g];
   for(let j=0;j<3;j++){const i=t+j,x=P[i*3],y=P[i*3+1],z=P[i*3+2],dx=(x-cx)/hx,dy=(y-cy)/hy,dz=(z-cz)/hz,r=Math.hypot(dx,dy,dz)||1;let nx=dx/r,ny=dy/r,nz=dz/r,f=1;
    if(K){const ex=(x-K[2])/K[5],ey=(y-K[3])/K[6],ez=(z-K[4])/K[5],e=Math.hypot(ex,ey,ez)||1;const w=hx>4.5||hz>4.5?0:.45;nx=nx*w+ex/e*(1-w);ny=ny*w+ey/e*(1-w);nz=nz*w+ez/e*(1-w);const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
     for(const O of G)if(O!==K){const d=Math.hypot((x-O[2])/O[5],(y-O[3])/O[6],(z-O[4])/O[5]);if(d<1)f*=.66+.34*d*d;}
     if(N){let a=0;for(let q=0;q<3;q++){const w=q?q>1?nz:ny:nx;N[i*3+q]=w;a+=w*w;}a=Math.sqrt(a)||1;for(let q=0;q<3;q++)N[i*3+q]/=a;}
     if(e>1&&pull){const q=(1+(e-1)*.15)/e;P[i*3]=K[2]+(x-K[2])*q;P[i*3+1]=K[3]+(y-K[3])*q;P[i*3+2]=K[4]+(z-K[4])*q;}
-   }else f=j===k?L.blade[1]:L.blade[0];
+   }
    const s=.5-.5*(nx*SUN[0]+ny*SUN[1]+nz*SUN[2]),e=step(s*s*(3-2*s),16),h=Math.min(1,Math.max(0,(r-.2)/.7));f=step(f*(L.heart+(1-L.heart)*h*h*(3-2*h)),24);
     const own=K&&C[i*3]>C[i*3+1]!==B[0]>B[1],mean=K?pink(B):null;
    for(let q=0;q<3;q++){const b=own||!K?C[i*3+q]:B[q],c=mean&&!own?b+(mean[q]/mean[3]-b)*L.even:b,d=(K&&B[0]>B[1]!==own?L.petalShade:L.shade)[q];C[i*3+q]=c*f*(d+(L.sun[q]-d)*e);}
-   if(U){U[i*2]=0;U[i*2+1]=K?CROWN_UV:LEAF_UV+(j===k?0:j===(k+1)%3?100:-100);}}}
+   if(U){U[i*2]=0;U[i*2+1]=K?CROWN_UV:LEAF_UV+100*U[i*2+1];}}}
 }
 /** Summit Isle merges its own props (summitIsleWorld.ts bakeShaded): a crown or a palm's frond is painted before it goes in; what is added to its tree number marks its leaves for the shader (.25 a crown, .4 a frond, without its veins; the sway compares tree numbers to the half). */
-export function summitLeaves(g:T.BufferGeometry,shade:Float32Array):number{const p=g.getAttribute('position'),frond=!g.index&&g.type==='BufferGeometry'&&p.count===54;if(g.index||!frond&&!LEAF_SHAPES.has(g.type))return 0;
- paintLeaves(p.array as Float32Array,shade,g.getAttribute('normal').array as Float32Array,null,frond?[0,0]:undefined,false);return frond?.4:.25;}
+export function summitLeaves(g:T.BufferGeometry,shade:Float32Array):number{const p=g.getAttribute('position'),frond=g.type==='PalmFrondPlane';if(g.index||!LEAF_SHAPES.has(g.type))return 0;
+ paintLeaves(p.array as Float32Array,shade,g.getAttribute('normal').array as Float32Array,null,frond?[0,0,0]:undefined,false);return frond?.4:.25;}
 /** Trees and shrubs inside a kit (comicPlants.ts shadeTree, leafMound: one geometry with its tints): their faces are found by the leaf paints, whatever their brightness. */
 const hue=(r:number,g:number,b:number)=>Math.round(r/g*40)*1000+Math.round(b/g*40),HUES=new Set<number>();
 function kitLeaves(P:Float32Array,C:Float32Array,N:Float32Array,U:Float32Array,tint:Float32Array){
@@ -322,9 +323,18 @@ function kitLeaves(P:Float32Array,C:Float32Array,N:Float32Array,U:Float32Array,t
  const I:number[]=[];for(let i=0;i+2<tint.length/3;i+=3)if(tint[i*3+1]>.1&&HUES.has(hue(tint[i*3],tint[i*3+1],tint[i*3+2])))I.push(i,i+1,i+2);if(I.length<36)return;
  const cut=(A:Float32Array,w:number)=>{const o=new Float32Array(I.length*w);I.forEach((i,k)=>{for(let q=0;q<w;q++)o[k*w+q]=A[i*w+q];});return o;},p=cut(P,3),c=cut(C,3),n=cut(N,3),u=cut(U,2);
  paintLeaves(p,c,n,u,undefined,false);I.forEach((i,k)=>{for(let q=0;q<3;q++){C[i*3+q]=c[k*3+q];N[i*3+q]=n[k*3+q];}U[i*2]=u[k*2];U[i*2+1]=u[k*2+1];});}
+/**
+ * Boughs for the wind (islandWind.ts): a piece's `userData.boughs` = [hub x, y, z, azimuth, corners] in the piece's own frame, one entry for every run of corners in a row that moves as one (a palm's frond, a tree's leaf mass).
+ * The run turns about its hub, up and down along its azimuth, in its own time. In the uv slot: x = the hub in quarter metres inside a box of 16 m (8 m high), + .5; y = the leaf mark + (1 to 31)/32, the azimuth.
+ * markSway adds how far the hub leans. A corner may be at most 8 m beside its hub and 4 m above or below it. Same numbers on every corner of a run, so the packs store them in next to nothing.
+ */
+export function windBoughs(g:T.BufferGeometry,e:ArrayLike<number>,B:readonly Bough[]){const u=g.getAttribute('uv'),mod=(v:number,k:number)=>((Math.round(v*4)%k)+k)%k;let i=0;
+ for(const [x,y,z,a,n] of B){const at=(q:number)=>e[q]*x+e[q+4]*y+e[q+8]*z+e[q+12],c=Math.cos(a),s=Math.sin(a),X=e[0]*c+e[8]*s,Z=e[2]*c+e[10]*s,l=Math.abs(X)+Math.abs(Z)||1,q=Z>=0?1-X/l:3+X/l,hub=mod(at(0),64)+64*mod(at(2),64)+4096*mod(at(1),32)+.5,way=(1+Math.round(q*7.75)%31)/32;
+  for(const end=i+n;i<end;i++)u.setXY(i,hub,Math.min(Math.floor(u.getY(i)),SWAY_FLAG)+way);}}
 /** The last step of a painted piece (world.ts finishPiece): its marks go into the uv slot, and the old foot-to-4-m ramp in its corner colours comes out again (the shader's foot is the wall's foot now). */
-export function finishWall(geom:T.BufferGeometry,colors:Float32Array,object:T.Mesh,home?:string){const v=(a:T.BufferAttribute|T.InterleavedBufferAttribute)=>{const f=a.array as Float32Array;return f.length===a.count*3?f:f.subarray(0,a.count*3);};
- if(LEAF_SHAPES.has(object.geometry.type)||object.geometry.type==='IcosahedronGeometry'&&SHRUBS.has(hexOf(object))&&(geom.computeBoundingBox(),geom.boundingBox!.max.x-geom.boundingBox!.min.x>.6)/* a bush, not a fruit */){const p=geom.getAttribute('position'),u=geom.getAttribute('uv'),e=object.matrixWorld.elements;if(!object.geometry.index&&p.count%3===0){paintLeaves(v(p),colors,v(geom.getAttribute('normal')),u.array as Float32Array,object.geometry.type==='PalmFrondPlane'?[e[12],e[14]]:undefined);}return;}
+export function finishWall(geom:T.BufferGeometry,colors:Float32Array,object:T.Mesh,home?:string){marks(geom,colors,object,home);const b=object.userData.boughs as Bough[]|undefined;if(b)windBoughs(geom,object.matrixWorld.elements,b);}
+function marks(geom:T.BufferGeometry,colors:Float32Array,object:T.Mesh,home?:string){const v=(a:T.BufferAttribute|T.InterleavedBufferAttribute)=>{const f=a.array as Float32Array;return f.length===a.count*3?f:f.subarray(0,a.count*3);};
+ if(LEAF_SHAPES.has(object.geometry.type)||object.geometry.type==='IcosahedronGeometry'&&SHRUBS.has(hexOf(object))&&(geom.computeBoundingBox(),geom.boundingBox!.max.x-geom.boundingBox!.min.x>.6)/* a bush, not a fruit */){const p=geom.getAttribute('position'),u=geom.getAttribute('uv'),e=object.matrixWorld.elements;if(!object.geometry.index&&p.count%3===0){paintLeaves(v(p),colors,v(geom.getAttribute('normal')),u.array as Float32Array,object.geometry.type==='PalmFrondPlane'?[e[12],e[14],e[13]]:undefined);}return;}
  const tn=object.userData.vertexTint as Float32Array|undefined;if(tn&&!home&&!object.geometry.index&&tn.length>=108&&!object.userData.machineGlow)kitLeaves(v(geom.getAttribute('position')),colors,v(geom.getAttribute('normal')),geom.getAttribute('uv').array as Float32Array,tn);
  let W=object.geometry.userData.wall as Float32Array|null|undefined;
  const uv=geom.getAttribute('uv'),P=geom.getAttribute('position');geom.computeBoundingBox();const b=geom.boundingBox!,gy=b.min.y;

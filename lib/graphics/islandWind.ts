@@ -5,9 +5,10 @@
  * patches materials that already exist, and per-vertex sway weights ride in the plain-paint chunks' UV slot (those materials have
  * no map, so the UVs were unused), flagged with SWAY_FLAG so nothing else moves.
  *
- * Motion (world space, so it needs no per-tree data): a slow two-sine sway with a phase from each vertex's position, a broad gust
- * wave rolling across the island, and a small quick leaf flutter near the tips; weight 0 at the base rising to 1 at the top, so
- * trunks bend and canopies never come apart. Amplitude ≤ ~0.2 m at the top of a 6 m palm.
+ * Motion (PALMS-1, Dec 29 2026; world space): a trunk leans slowly and stays rooted (weight 0 at its base, 1 at its top, ≤ ~0.2 m on a
+ * 6 m palm); gust fronts 63 m apart travel over the island along the wind at 11 m/s, so neighbours move one after the other; a corner
+ * on a BOUGH (a palm's frond, a tree's leaf mass) also turns about its bough's hub, each bough in its own time, the end after the
+ * foot, more in a gust; the leaflets' tips flutter. How a builder marks a bough: wallArt.ts windBoughs (`userData.boughs`).
  *
  * Heat: one sin-heavy branch per patched vertex (a few hundred thousand vertices at most, only of chunks the view gate draws); the
  * clock advances from world.updateWater (the frames that already render), and the amplitude eases to 0 and the clock stops under
@@ -22,7 +23,7 @@ export const WIND_SWAY_KINDS:Readonly<Record<string,number>>={palm:1,tree:.6,bus
 /** Shared uniforms: clock (s, wrapped) and the eased amplitude (m). */
 export const ISLAND_WIND={uWindT:{value:0},uWindAmp:{value:0}};
 export const WIND_AMP=.16,WIND_WRAP=628.3185307;
-const KEY='island-wind-v1';
+const KEY='island-wind-v2';
 
 /** Advance the wind (world.updateWater, every rendered frame). `still`: reduced motion / static ambience / slow governor. */
 export function stepIslandWind(dt:number,still:boolean){
@@ -31,36 +32,41 @@ export function stepIslandWind(dt:number,still:boolean){
  if(a.value>0)ISLAND_WIND.uWindT.value=(ISLAND_WIND.uWindT.value+d)%WIND_WRAP;
 }
 
-/** Mark one prop piece (a world-space geometry with a uv attribute) as swaying: weight ((y - base) / height)² × amp per vertex. */
+/** Mark one prop piece (a world-space geometry with a uv attribute) as swaying: weight ((y - base) / height)² × amp per vertex.
+ *  A corner on a bough (its uv.y has a fraction: wallArt.ts windBoughs) leans with its bough's hub instead, so a crown and its trunk never part: that weight goes in as 255ths under the bough's number. */
 export function markSway(g:T.BufferGeometry,baseY:number,height:number,amp:number){
  const p=g.getAttribute('position'),uv=g.getAttribute('uv');if(!p||!uv)return;const h=Math.max(.5,height);
- for(let i=0;i<p.count;i++){const k=Math.max(0,Math.min(1,(p.getY(i)-baseY)/h));uv.setXY(i,k*k*amp,Math.min(uv.getY(i),SWAY_FLAG));}/* a leaf keeps its own mark below the flag (lib/town/wallArt.ts LEAF_UV) */
+ for(let i=0;i<p.count;i++){const u=uv.getY(i),b=u<SWAY_FLAG/2&&u%1!==0;let y=p.getY(i);if(b)y-=((y-Math.floor(uv.getX(i)/4096)/4+4)%8+8)%8-4;const k=Math.max(0,Math.min(1,(y-baseY)/h));
+  if(b)uv.setY(i,u+Math.round(k*k*amp*255)/8192);else uv.setXY(i,k*k*amp,Math.min(u,SWAY_FLAG));}/* a leaf keeps its own mark below the flag (lib/town/wallArt.ts LEAF_UV) */
  uv.needsUpdate=true;
 }
 
+// m = the uv slot. No fraction in m.y: m.x = the weight (a trunk, a bush, a tuft). With one: a corner on a bough (n = 1 to 31: which way it points, and its own time), the rest of the fraction = how far its hub leans,
+// m.x = where its hub is, in steps of a quarter metre in a box of 16 m (8 m high): r = from the hub to this corner. Four sines a corner on a bough, three on any other.
 const GLSL=`uniform float uWindT;uniform float uWindAmp;
-vec3 islandWind(vec3 p,float w){float t=uWindT;
- float g=.55+.45*sin(dot(p.xz,vec2(.045,.03))-t*.55);g*=g;
- float ph=p.x*.21+p.z*.17;float s=sin(t*1.25+ph)*.7+sin(t*2.3+ph*1.7)*.3;
- float fl=sin(t*7.3+p.x*2.1+p.y*3.3+p.z*1.7)*.18*w;
- float a=uWindAmp*w*(s*.55+g*.75+fl);return vec3(.83*a,-abs(a)*.12,.56*a);}`;
-function project(weight:string){return `vec4 mvPosition=vec4(transformed,1.0);
+vec3 islandWind(vec3 p,vec2 m){float t=uWindT,f=fract(m.y)*32.,n=floor(f),w=m.x,l=.18*w;vec3 d=vec3(0.);
+ float s=sin(t*.8+p.x*.05-p.z*.07),g=.5+.5*sin(t*1.1-p.x*.083-p.z*.056+s*.6);g*=g;
+ if(n>0.){w=f-n;float c=floor(m.x),a=(n-1.)*.129032;vec3 h=vec3(8.,4.,8.),r=mod(p-vec3(mod(c,64.),floor(c/4096.),mod(floor(c/64.),64.))*.25+h,h+h)-h;
+ vec2 u=normalize(vec2(abs(a-2.)-1.,1.-abs(a-1.)+2.*max(a-3.,0.)));float R=dot(r.xz,u),b=sin(t*(1.6+.02*n)+n*2.4+(p.x-r.x)*1.7+(p.z-r.z)*1.3-R*.5);
+ d=vec3(-r.y*u.x,R,-r.y*u.y)*b*(.15+.4*g)*(.4+w)+vec3(.83,0.,.56)*(abs(R)+abs(r.y))*g*.28;l=max(0.,1.-abs(floor(m.y)+1300.)*.01)*.2*(.35+g);}
+ return uWindAmp*(d+vec3(.83,0.,.56)*w*(s*.35+g*1.1)+vec3(.5,-.6,.4)*l*sin(t*7.3+p.x*2.1+p.y*3.3+p.z*1.7));}`;
+function project(mark:string){return `vec4 mvPosition=vec4(transformed,1.0);
 #ifdef USE_BATCHING
 mvPosition=batchingMatrix*mvPosition;
 #endif
 #ifdef USE_INSTANCING
 mvPosition=instanceMatrix*mvPosition;
 #endif
-{float iwW=${weight};if(iwW>0.&&uWindAmp>0.)mvPosition.xyz+=islandWind((modelMatrix*mvPosition).xyz,iwW);}
+{vec2 iwM=${mark};if(iwM.x>0.&&uWindAmp>0.)mvPosition.xyz+=islandWind((modelMatrix*mvPosition).xyz,iwM);}
 mvPosition=modelViewMatrix*mvPosition;
 gl_Position=projectionMatrix*mvPosition;`;}
-function patch(m:T.Material,weight:string,key:string){
+function patch(m:T.Material,mark:string,key:string){
  if(m.userData.islandWind)return m;m.userData.islandWind=true;
  m.onBeforeCompile=s=>{s.uniforms.uWindT=ISLAND_WIND.uWindT;s.uniforms.uWindAmp=ISLAND_WIND.uWindAmp;
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+GLSL).replace('#include <project_vertex>',project(weight));};
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+GLSL).replace('#include <project_vertex>',project(mark));};
  m.customProgramCacheKey=()=>key;return m;
 }
 /** The merged chunks' plain-paint material (world.ts): only SWAY_FLAG-marked vertices move. Chunks sit at the origin unrotated. */
-export const patchIslandWind=(m:T.Material)=>patch(m,`uv.y<${SWAY_FLAG/2}.?uv.x:0.`,KEY+'-paint');
+export const patchIslandWind=(m:T.Material)=>patch(m,`uv.y<${SWAY_FLAG/2}.?uv:vec2(0.)`,KEY+'-paint');
 /** Grass tufts (groundDecals.ts): blade tips (model y = 1) move, roots stay; a little less than the trees. */
-export const patchTuftWind=(m:T.Material)=>patch(m,'position.y*.45',KEY+'-tuft');
+export const patchTuftWind=(m:T.Material)=>patch(m,'vec2(position.y*.45,0.)',KEY+'-tuft');

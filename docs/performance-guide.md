@@ -9191,3 +9191,36 @@ The owner asked for the water, the foam and the way the waves move as he saw the
 - One number, `uAirShade.w` (`islandLighting.ts` ISLAND_AIR), lifts the shade fill in the existing light chunk (`comicLook.ts`): one multiply-add in the lit shader. No pass, texture, draw call or uniform more.
 - Only scenes with `userData.air` have it: the sea, the surf, the dive and the rooms keep their light. Off switch: set the fourth number to 0.
 - Judge a shade change on a WHOLE street in shade (47,-133 looking 2.0), not only on a thin shadow: a thin one hid a blue cast at sunset.
+## Palms with hanging leaflets, and plants that move bough by bough (Dec 29 2026, branch `palms-1`, not deployed, no phone test)
+
+**What.** All palms of the comic island (148 in the town and on the beaches, 73 more round the new stadium and on the lawns, 16 on Summit Isle) come from one builder, `lib/town/palmArt.ts` `palmPieces`: a bent trunk in rings with roots, and a spiral of fronds from upright (young) to hanging (old). The classic look, and a page whose walls' file did not load, keep the plain strips of `world.ts` `palmParts`.
+
+**Why it costs little.**
+- Two crowns on the same ribs: a plain one (12 fronds of 5 leaflets a side, West Beach 8 of 4) drawn beyond `LAMP_LOD.near` (60 m; 32 m from heat tier 2 on) and always in the shadow pass; a fine one (13 leaflets a side, 9 there) drawn from near only and never in the shadow pass. The ordinary `lampFar` / `lampNear` ranges of the chunk do it: no draw call, material, texture or per-frame work of its own.
+- A leaflet is one triangle drawn from both sides with the SAME three corners, and neighbours share their feet on the rib. With `userData.once` a corner is stored once: 1,020 corners a palm (578 on West Beach) carry 2 to 3 times the leaflets.
+- The builder lives in the walls' file, not in the game chunk: the first load's code is about 1 KB raw smaller than before, the walls' file (loaded before the island, not in that count) about 5.9 KB raw / 2.9 KB gzip bigger.
+- Summit Isle has no near and far ranges: its 16 palms always show the plain crown (at 2.6 m), and their trunk is two things for `settleThings.ts`, a foot and a leaning part that does not touch the ground (one leaning tube passed for a boulder, and its lower half was pulled into the ground).
+- With the ready-made island the packs bring the crowns: the builder makes a one-triangle stand-in (`bare`), so the load does less work than before.
+
+| | before | after |
+|---|---|---|
+| a palm from far, and in the shadows (triangles) | 358 / 198-206 | at most 332 / 194 |
+| a palm from near | 358 / 198-206 | about 890 / 475 |
+| island chunks: shadow pass | 1,047,855 | 1,043,345 |
+| island chunks: drawn from near only / from far only | 249,263 / 10,296 | 374,892 / 47,976 |
+| the west (x under -100), all near / all far | 207,933 / 199,533 | 223,393 / 198,443 |
+| corners kept in all chunks | 3,440,075 | 3,467,210 (+0.8 %) |
+| triangles on screen, eight views (lab page, day) | 211,863 to 673,906 | -0.7 % to +4.1 % (the most: Coral Cay from the air) |
+| phone, sunset: Coral Cay close / from the air / West Beach | 177,783 / 185,336 / 99,705 | 192,664 / 195,637 / 107,213 (+8.4 / +5.6 / +7.5 %: over the +5 % aimed at) |
+| ready-made packs (new stadium), raw / gzip | 51.50 / 8.20 MB | 52.89 / 8.92 MB (+9 % to download) |
+
+**The wind** (`lib/graphics/islandWind.ts`). Before: every corner moved by its height, so a crown moved as one lump. Now, in the same vertex shader and the same uv slot:
+- gust fronts 63 m apart travel along the wind at 11 m/s (a neighbour 10 m on moves 0.6 s later); a trunk leans slowly and stays rooted;
+- a corner on a BOUGH also turns about its bough's hub, every bough in its own time, the end after the foot, more in a gust; leaflet tips flutter;
+- four sines a corner on a bough, three on any other corner (before: four on every one). Nothing on the processor but the two shared numbers. Reduced motion, still ambience and the slow governor stop it as before.
+- How a builder marks a bough: `mesh.userData.boughs=[[x,y,z,azimuth,corners],...]` in the mesh's own frame (hub, which way it points, how many corners in a row are on it). `wallArt.ts` `windBoughs` writes the marks when the piece is painted; `markSway` adds how far the hub leans, so a crown and its trunk never part. A corner may be at most 8 m beside its hub and 4 m above or below it. Every corner of a bough carries the same two numbers, which the packs store in next to nothing.
+- A crown of painted leaves (`CROWN_UV`) follows the movement up and down as well now, for the same price a pixel.
+
+**Checks.** `node tests/palm-art.cjs` (cost, shape, marks, sines), `palm-crown`, `island-life`, `walls`, `town-batches`, `west-stadium` (the classic look's cap: 115,253 of 115,300).
+**A new bake is needed:** palms sit in the packs, and the bough marks travel in their uv. Today's packs are refused by this code (the device then builds the island: 9.7 s instead of 4.1 s on a desktop). A private bake took 139 s and was not committed.
+**Open.** The packs grow because no two palms repeat (rounding places, normals and tints in `shape()` is the first thing to try), and the near crowns cost a phone more than planned (13 leaflets a side; 10 is the first thing to try). Neither has been tried.
