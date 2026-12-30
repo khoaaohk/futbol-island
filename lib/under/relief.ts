@@ -23,7 +23,7 @@
  *
  * Metres of water over the bare floor, before the sand waves, the reefs and the named places (seaFloor.ts). Pure: the same answer every time. Only the bake and the tests ask.
  */
-import {MARKS,NOOKS} from './seaPlaces';
+import {NOOKS,PLANNED} from './seaPlaces';
 import {CHIMNEYS,HABITATS,PILES,RIFT,STANDS,TREES} from './habitats';
 import {reefInside} from './reefShape';
 
@@ -126,7 +126,7 @@ const DEPTH:Record<AreaId,(x:number,z:number,d:number)=>number>={
  towers(x,z){let y=37+4*hills(x,z,82,541)+1.7*hills(x,z,29,542);for(const [a,b,t,w,f] of SPIRES)y-=over(y,t,3)*stand(x,z,a,b,w,f,a);return y;}
 };
 /** The ground a landmark or a hidden place stands on is level: metres round its middle that stay so. */
-const PADS=[...MARKS.filter(m=>m.kind!=='cave'&&m.pad!==0).map(m=>({x:m.x,z:m.z,r:m.pad??(m.kind==='ribs'||m.kind==='drill'||m.kind==='ship'?13:m.kind==='stack'?6*(m.s??1):m.kind==='anchor'?5:m.kind==='columns'||m.kind==='cup'?12:m.kind==='gate'?15:16)})),...NOOKS.map(n=>({x:n.x,z:n.z,r:n.kind==='crown'?7:9}))] as {x:number;z:number;r:number}[];
+const PADS=[...PLANNED.filter(m=>m.kind!=='cave'&&m.pad!==0).map(m=>({x:m.x,z:m.z,r:m.pad??(m.kind==='ribs'||m.kind==='drill'||m.kind==='ship'?13:m.kind==='stack'?6*(m.s??1):m.kind==='anchor'?5:m.kind==='columns'||m.kind==='cup'?12:m.kind==='gate'?15:16)})),...NOOKS.map(n=>({x:n.x,z:n.z,r:n.kind==='crown'?7:9}))] as {x:number;z:number;r:number}[];
 /** Clearings between the reefs, with ground of their own: the Eel Garden, the Nursery's hill, the Sand Waves, the garden set by hand (seaFinds.ts, place.ts), and a slope east of the Nursery. Each was a level disc in a skirt of 13 m, a
  *  table with a hard edge (Dec 25 2026). Now it is a low hill with a wandering foot that runs out into the land round it over 30 m, and takes the walls there down with it. `y` = water over its middle, `fall` = how much deeper it is at its foot, `lean` = how it slopes, metres a metre (x, z). */
 const RISES:readonly {x:number;z:number;r:number;y:number;fall:number;lean?:readonly [number,number]}[]=[{x:386,z:444,r:15,y:10.8,fall:.6},{x:-46,z:348,r:22,y:10.6,fall:3.2},{x:186,z:-300,r:22,y:12,fall:.8},{x:126,z:380,r:18,y:9.6,fall:.7},{x:56,z:340,r:4,y:9.2,fall:0,lean:[-.24,-.03]}],SKIRT=30;

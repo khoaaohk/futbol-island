@@ -7,7 +7,9 @@ import {frame,type Solid} from './wrecks';
 import type {Mark} from './seaPlaces';
 import {ORIGIN} from './stretch';
 export type Floor=(x:number,z:number)=>number;
-export type Built={shape:Shape;solids:Solid[];/** Round solid things: x, y, z, r, 0. */round:number[];/** Lamps: x, y, z, colour. */lights:[number,number,number,string][];/** Goals with a net. */nets:T.Matrix4[];/** Sunlight through a hole (shafts.ts): x, y of the sand, z, radius, height. */beams:[number,number,number,number,number][];/** A lamp's round light on the sand: x, y, z; its colour and how fast it falls off (none given = a floodlight's: warm white, four metres). */pool?:V3;poolLight?:readonly [number,number,number,number];/** Mouths that smoke (motes.ts). */smoke?:V3[]};
+/** One bent of a trestle (trestle.ts): where it stands, and which corners of the model it is in full and plain [from, to]. */
+export type Bent={x:number;z:number;near:[number,number];far:[number,number]};
+export type Built={shape:Shape;/** A row of bents: each is drawn in full, plain or not at all by how far off it is (its sand is in it already). */bents?:Bent[];solids:Solid[];/** Round solid things: x, y, z, r, 0. */round:number[];/** Lamps: x, y, z, colour. */lights:[number,number,number,string][];/** Goals with a net. */nets:T.Matrix4[];/** Sunlight through a hole (shafts.ts): x, y of the sand, z, radius, height. */beams:[number,number,number,number,number][];/** A lamp's round light on the sand: x, y, z; its colour and how fast it falls off (none given = a floodlight's: warm white, four metres). */pool?:V3;poolLight?:readonly [number,number,number,number];/** Mouths that smoke (motes.ts). */smoke?:V3[]};
 export type Steps=Generator<void,Built>;
 export const ROCK=rgb('#7b7fa8'),ROCK2=rgb('#8f8bb0');
 export const wave=(x:number,y:number,z:number)=>Math.sin(x*.9+z*.4)*.45+Math.sin(y*1.1+x*.5+1.3)*.35+Math.sin(z*1.3-y*.7+2.1)*.35;

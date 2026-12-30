@@ -21,7 +21,7 @@ import {Vector3} from 'three';
 import {dice,whole} from './shapes';
 import {wreckFrames} from './wrecks';
 import {BEACH_KINDS,BEACH_REEF} from './beachReef';
-import {BIG_PLACES,caveAt,caveHill,MARKS,nookAt,onPitch,PITCH,pitchPoint} from './seaPlaces';
+import {BIG_PLACES,caveAt,caveHill,MARKS,nookAt,onPitch,PLANNED,PITCH,pitchPoint} from './seaPlaces';
 import {BOW,GLOW,GOAL,LOST,ORIGIN,REEF_FINDS,START,STERN,VENTS} from './stretch';
 
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -45,9 +45,15 @@ const deep_=(d:number,G:Garden)=>d>13?H.violet:G.ca;
 const ownGarden=(l:Look,n:number):Garden=>{const [k,q,e]=l.kinds,[m,s,o]=l.hues,c=(id:KindId,h:number)=>id==='glow'?l.lamp||H.glow:h;return[{hero:'heap',ha:m,hb:o,a:k,ca:c(k,m),b:q,cb:c(q,s)},{hero:'bouquet',ha:s,hb:m,a:k,ca:c(k,s),b:e,cb:c(e,o)},{hero:'heap',ha:o,hb:s,a:q,ca:c(q,m),b:k,cb:c(k,m)}][n%3] as Garden;};
 type P2={x:number;z:number;r:number};
 const KELP=SEA_PLACES.find(p=>p.id==='kelp-forest')!,CANYONS=SEA_PLACES.filter(p=>p.kind==='canyon'),DUNES=SEA_PLACES.find(p=>p.kind==='dunes')!,CLEARING=BIG_PLACES.find(p=>p.id==='kelp-forest')!.ball;
+/** Paul's old pitch, the lines one sees from the air (diveLayout.ts): metres of the spot's own plan to island metres. */
+const GROTTO=DIVE_SPOTS.find(q=>q.id==='pauls-grotto')!,OLD=diveLayout(GROTTO).pitch!,OLD_K=diveWreckIslandScale(GROTTO);
+/** The arch stands 6 m behind its flag since Dec 29 2026; the plan of the plants keeps the room it had (PLANNED, last()). */
+const ARCH=MARKS.find(q=>q.id==='moon-arch')!;
+/** On a line of Paul's old pitch: nothing else grows there (what stands between them has taken the pitch over). */
+const onOld=(x:number,z:number)=>{const u=(x-GROTTO.x)/OLD_K,v=(z-GROTTO.z)/OLD_K,w=.36/OLD_K;if(Math.abs(u-OLD.cx)>OLD.half+w||v<OLD.z0-w||v>OLD.z1+w)return false;return Math.abs(Math.hypot(u-OLD.cx,v-OLD.cz)-OLD.circle)<w||OLD.lines.some(([a,b])=>{const X=b.x-a.x,Z=b.z-a.z,t=Math.max(0,Math.min(1,((u-a.x)*X+(v-a.z)*Z)/(X*X+Z*Z)));return Math.hypot(u-a.x-X*t,v-a.z-Z*t)<w;});};
 /** Free of the paths, the wrecks, the goal: `gap` metres round a thing. Local metres. */
 function clear(lx:number,lz:number,gap:number){
- for(const m of MARKS){const X=lx+ORIGIN.x-m.x,Z=lz+ORIGIN.z-m.z,c=Math.cos(m.yaw),s=Math.sin(m.yaw);if(m.kind==='ship'&&Math.abs(X*s+Z*c)<9.4+gap&&Math.abs(X*c-Z*s)<4.2+gap)return false;if(m.kind==='columns'&&Math.hypot(X,Z)<10.5+gap)return false;if(m.kind==='cup'&&Math.hypot(X,Z)<7+gap)return false;if(m.kind==='stack'&&Math.hypot(X,Z)<4.6*m.s+gap)return false;if(m.kind==='anchor'&&Math.hypot(X,Z)<3.4+gap)return false;if(m.kind==='drill'&&Math.abs(X*c-Z*s)<7.5+gap&&X*s+Z*c>-11-gap&&X*s+Z*c<(m.n===1?6:15)+gap)return false;if(m.kind==='ribs'&&Math.abs(X*s+Z*c)<12+gap&&Math.abs(X*c-Z*s)<4.6+gap)return false;if((m.kind==='arch'||m.kind==='gate')&&Math.abs(X*s+Z*c)<3*m.s+gap&&Math.abs(X*c-Z*s)<(m.kind==='arch'?18:10)*m.s+gap)return false;}
+ for(const m of PLANNED){const X=lx+ORIGIN.x-m.x,Z=lz+ORIGIN.z-m.z,c=Math.cos(m.yaw),s=Math.sin(m.yaw);if(m.kind==='ship'&&Math.abs(X*s+Z*c)<9.4+gap&&Math.abs(X*c-Z*s)<4.2+gap)return false;if(m.kind==='columns'&&Math.hypot(X,Z)<10.5+gap)return false;if(m.kind==='cup'&&Math.hypot(X,Z)<7+gap)return false;if(m.kind==='stack'&&Math.hypot(X,Z)<4.6*m.s+gap)return false;if(m.kind==='anchor'&&Math.hypot(X,Z)<3.4+gap)return false;if(m.kind==='drill'&&Math.abs(X*c-Z*s)<7.5+gap&&X*s+Z*c>-11-gap&&X*s+Z*c<(m.n===1?6:15)+gap)return false;if(m.kind==='ribs'&&Math.abs(X*s+Z*c)<12+gap&&Math.abs(X*c-Z*s)<4.6+gap)return false;if((m.kind==='arch'||m.kind==='gate')&&Math.abs(X*s+Z*c)<3*m.s+gap&&Math.abs(X*c-Z*s)<(m.kind==='arch'?18:10)*m.s+gap)return false;}
  for(const [X,Z,s] of PILES)if(Math.hypot(lx+ORIGIN.x-X,lz+ORIGIN.z-Z)<3.4*s+gap)return false;for(const [X,Z] of CHIMNEYS)if(Math.hypot(lx+ORIGIN.x-X,lz+ORIGIN.z-Z)<1.8+gap)return false;for(const q of SPRINGS)if(Math.hypot(lx+ORIGIN.x-q.x,lz+ORIGIN.z-q.z)<1.3+gap)return false;
  for(const p of BIG_PLACES)if(Math.hypot(lx+ORIGIN.x-p.ball.x,lz+ORIGIN.z-p.ball.z)<1.2+gap)return false;
  const box=(o:{x:number;z:number;yaw:number},hu:number,hv:number)=>{const c=Math.cos(o.yaw),s=Math.sin(o.yaw),dx=lx-o.x,dz=lz-o.z;return Math.abs(dx*s+dz*c)<hu+gap&&Math.abs(dx*c-dz*s)<hv+gap;};
@@ -59,7 +65,7 @@ function clear(lx:number,lz:number,gap:number){
 /** A piece that throws its dice once more: here the first throw put so much beside the Kelp Forest's lane that a weak phone had no triangles left for the near stems (tests/under-morph.cjs). */
 const AGAIN:Readonly<Record<string,number>>={'10_-4':7};
 /** Everything in the piece (i, j), in piece metres. */
-export function placeThings(i:number,j:number):Thing[]{
+export function placeThings(i:number,j:number,pitch=false):Thing[]{
  const x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,r=dice(((i+50)*7919+(j+50)*104729+(AGAIN[i+'_'+j]??0))>>>0),out:Thing[]=[],big:P2[]=[],nor:[number,number,number]=[0,1,0];
  const inside=(x:number,z:number)=>x>=x0&&x<x0+PIECE&&z>=z0&&z<z0+PIECE;
  /** Whose look a thing here has, by dice; the garden number n of the open sea, or the place's own; one of a list, or the place's own colours. */
@@ -181,6 +187,9 @@ export function placeThings(i:number,j:number):Thing[]{
  plantHabitats({x0,z0,inside,put,free,apart,depth:seaDepthAt,steep(x,z){floorNormalAt(x,z,nor);return 1-nor[1];},dice});
  // 9. A garden by hand, beside the meadow at 120, 380: colour behind the green. Last of all, and what stood there makes room: the rest of the piece stays as it is.
  for(const [x,z,seed,look] of BY_HAND){const n=out.length;islet(x,z,seed,look);if(out.length>n){const own=out.pop()!;for(let k=out.length-1;k>=0;k--)if(out[k].kind!==GARDEN&&Math.hypot(out[k].x+x0-x,out[k].z+z0-z)<REACH)out.splice(k,1);out.push(own);}}
+ // Paul's old pitch: small pale corals have grown along its lines (as on the Old Ground), sand between them. Seen from the air it had lines, and down here there was not one (owner, Dec 29 2026)
+ if(pitch){const R=dice(1961),k=OLD_K,dot=(u:number,v:number)=>{if(R()>.08)put('buds',GROTTO.x+u*k+(R()-.5)*.08,GROTTO.z+v*k+(R()-.5)*.08,.40+R()*.16,H.cream,H.cream,{yaw:R()*6.283});},row=(u0:number,v0:number,u1:number,v1:number)=>{const n=Math.max(1,Math.round(Math.hypot(u1-u0,v1-v0)*k/.36));for(let q=0;q<=n;q++)dot(u0+(u1-u0)*q/n,v0+(v1-v0)*q/n);};
+  for(const [a,b] of OLD.lines)row(a.x,a.z,b.x,b.z);for(let q=0,n=Math.round(OLD.circle*k*6.283/.36);q<n;q++){const a=q/n*6.283;dot(OLD.cx+Math.cos(a)*OLD.circle,OLD.cz+Math.sin(a)*OLD.circle);}}
  return out;}
 
 export type Baked={bytes:ArrayBuffer;things:number};
@@ -231,7 +240,13 @@ const lit=once((i,j):Piece=>{const P=settled(i,j),n=P.n,h=P.h.slice(),one=(a:num
   /* the neighbour's slope across the side, in our steps */const s=slideOf(n,c),out=(q:number)=>{if(q===0||q===c){const [x,z]=end(q);if(!one(x,z))return P.step*lean(x,z,k);}return(N.h[rowIn(k^1,c,1,q)]-N.h[rowIn(k^1,c,-1,q)])/2*c/n;};for(let t=1;t<n;t++)h[rowIn(k,n,-1,t)]=Math.max(0,Math.round(h[rowIn(k,n,1,t)]+2*between(s[t]*c/n,c,out)));});
  return{...P,h};});
 /** What the file puts into a piece. It was placed on the true floor: where the drawn one was moved to meet a neighbour, it moves along. */
-const things=once((i,j)=>{const P=lit(i,j);/* on the floor as it is drawn: over an edge the straight lines between two corners lie a hand under the real one, and a coral would hang in the water. By a side that lies on a coarser neighbour's line nothing sits deeper or higher than elsewhere */const side=(x:number,z:number)=>P.near.some((c,k)=>c>0&&(k===0?x:k===1?PIECE-x:k===2?z:PIECE-z)<8.2);return placeThings(i,j).map(t=>{if(t.kind===GARDEN)return t;const f=depthIn(P,P.x0+t.x,P.z0+t.z),d=seaDepthAt(P.x0+t.x,P.z0+t.z);let y=t.y-Math.max(-.9,Math.min(.9,f-d));if(side(t.x,t.z)&&Math.abs(y+f)<1.2)y=-f+Math.max(-.6,Math.min(.17,y+f));return{...t,y};});});
+const onFloor=(i:number,j:number,l:Thing[]):Thing[]=>{const P=lit(i,j);/* on the floor as it is drawn: over an edge the straight lines between two corners lie a hand under the real one, and a coral would hang in the water. By a side that lies on a coarser neighbour's line nothing sits deeper or higher than elsewhere */const side=(x:number,z:number)=>P.near.some((c,k)=>c>0&&(k===0?x:k===1?PIECE-x:k===2?z:PIECE-z)<8.2);return l.map(t=>{if(t.kind===GARDEN)return t;const f=depthIn(P,P.x0+t.x,P.z0+t.z),d=seaDepthAt(P.x0+t.x,P.z0+t.z);let y=t.y-Math.max(-.9,Math.min(.9,f-d));if(side(t.x,t.z)&&Math.abs(y+f)<1.2)y=-f+Math.max(-.6,Math.min(.17,y+f));return{...t,y};});};
+const things=once((i,j)=>onFloor(i,j,placeThings(i,j)));
+/** What is written into a piece. Two dive spots were changed after the sea was planned (Dec 29 2026): the arch stands elsewhere, and corals mark the lines of Paul's old pitch. That is cut out of the finished piece, and added to it, here at the end.
+ *  All plants of a piece draw from one row of dice, and what stands in one piece makes room and shade in the next: when one coral was refused while they were placed, every later one moved, and the sand of the pieces around with them. */
+const last=(i:number,j:number):Thing[]=>{const {x0,z0}=lit(i,j),T0=things(i,j),by=(q:{x:number;z:number})=>Math.abs(x0+40-q.x)<60&&Math.abs(z0+40-q.z)<60,lines=by(GROTTO);if(!lines&&!by(ARCH))return T0;
+ const c=Math.cos(ARCH.yaw),n=Math.sin(ARCH.yaw),l=T0.filter(t=>{const x=x0+t.x,z=z0+t.z,X=x-ARCH.x,Z=z-ARCH.z,gap=t.kind===GARDEN?REACH*.75:.3;return!(Math.abs(X*n+Z*c)<3*ARCH.s+gap&&Math.abs(X*c-Z*n)<18*ARCH.s+gap)&&!(lines&&onOld(x,z));});
+ return lines?l.concat(onFloor(i,j,placeThings(i,j,true)).slice(T0.length)):l;};
 type Shade={x:number;z:number;r:number;w:number};
 /** What will stand in a piece when it is read, the gardens as they grow there, and how it shades the ground under it. (The same of a piece next door: what grows there shades the ground on this side of the border too. Each piece knew only its own, and the living crust round a garden ended in a straight cut, Dec 25 2026.) */
 const standing=once((i,j):Shade[]=>{if(!hasPiece(i,j))return[];const P=lit(i,j),T0=things(i,j),lines:Line[]=T0.filter(t=>t.kind===GARDEN).map(t=>({x:t.x,z:t.z,look:t.a,seed:Math.round(t.yaw/6.283185*256)&255}));
@@ -246,6 +261,6 @@ const paint=once((i,j)=>{const P=lit(i,j),{share}=floorOf(i,j),{x0,z0,step:st,n}
   g[k*3]=Math.round(rock*8)/8*255;shade[k]=Math.max(shade[k],nookAt(x,z).shade);g[k*3+2]=shade[k]*255;const C=caveAt(x,z);if(C.k<3){const in_=sm(1.25,.62,C.k)*(1-C.hole);g[k*3+2]=Math.max(shade[k],in_)*255;g[k*3]=Math.max(rock,sm(.34,1.12,C.k)*(1-sm(1.3,2.9,C.k)))*255;}}
  return g;});
 const painted=once((i,j)=>inCorners(paint(i,j).slice(),i,j,paint,[0,2]));
-export function bakePiece(i:number,j:number):Baked{const P=lit(i,j),n=P.n,g=painted(i,j).slice(),T0=things(i,j);
+export function bakePiece(i:number,j:number):Baked{const P=lit(i,j),n=P.n,g=painted(i,j).slice(),T0=last(i,j);
  /* the paint on a side runs on into the coarser neighbour's as well */P.near.forEach((c,k)=>{if(!c)return;const N=painted(i+SIDES[k][0],j+SIDES[k][1]),s=slideOf(n,c);for(let t=0;t<=n;t++)for(const e of [0,2])g[onSide(k,n,t)+e]=Math.round(between(s[t]*c/n,c,q=>N[onSide(k^1,c,q)+e]));});
  return{bytes:encodePiece(n,P.h,g,T0,P.near),things:T0.length};}

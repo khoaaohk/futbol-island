@@ -179,7 +179,10 @@ function loadPreload(env,game){
   assert.match(actions,/useEffect\(\(\)=>prefetchIslandWhenSettled\(\),\[\]\);/,'the title schedules the idle prefetch');
   assert.doesNotMatch(fs.readFileSync('components/root/islandPreload.ts','utf8'),/^import .*(mediaUrl|vendingBallAtlas|three|islandWarm)/m,'the title bundle stays small (no media helper, atlas or game code)');
   assert.match(fs.readFileSync('components/root/gamePrefetch.ts','utf8'),/import\(\/\* webpackPrefetch: true \*\/ '\.\/Game'\)/);
-  assert.doesNotMatch(fs.readFileSync('components/root/RootSwitch.tsx','utf8'),/islandPreload|warmIsland/,'an in-game tab never warms');}
+  // Owner, Dec 30 2026 (replaces "an in-game tab never warms", Oct 9): a page that skips the title prepares the island once, in slices; after Play never a second time (tests/no-title-island.cjs).
+  const root=fs.readFileSync('components/root/RootSwitch.tsx','utf8');
+  assert.equal((root.match(/warmIsland\(/g)||[]).length,1,'one place prepares the island');
+  assert.match(root,/islandCovered\(\)\?loadGame\(\):\(warmIsland\('play'\),waitForGame\(\)\.then\(loadGame\)\)/,'only a page without the title prepares, and the game waits for it');}
 
  // 6. No wait cue on the tan sheet (user, Oct 10 2026: "remove the soccer ball when loading from the tan to the island").
  {assert.doesNotMatch(fs.readFileSync('components/IslandLoading.module.css','utf8'),/tanCue/);assert(!fs.existsSync('components/LoadingTanCue.tsx'));}

@@ -17,8 +17,21 @@ function port(s:Shape,at:V3,yaw:number,r=.26){const o=new Shape(),k=14;o.lathe([
  for(let i=0;i<o.n;i++){const y=o.pos[i*3+1],z=o.pos[i*3+2];o.pos[i*3+1]=-z;o.pos[i*3+2]=y;}s.add(o,at,yaw);}
 const ring=(s:Shape,at:V3,R:number,r:number,yaw:number,a:V3,b:V3)=>{for(let k=0;k<4;k++){const P:V3[]=[];for(let i=0;i<=4;i++){const t=(k+i/4)*1.5708+.4;P.push([at[0]+Math.cos(t)*R*Math.cos(yaw),at[1]+Math.sin(t)*R,at[2]-Math.cos(t)*R*Math.sin(yaw)]);}s.tube(P,P.map(()=>r),7,{c:k%2?a:b,tip:[.15,.15]});}};
 const HALF=(u:number)=>u<-4.6?2.5*Math.pow(Math.max(0,1-Math.pow((-4.6-u)/4.0,2.4)),.5)+.02:u<1?2.5:2.5*Math.pow(Math.max(0,1-Math.pow((u-1)/7.2,2.1)),.80)+.02,TOP=(u:number)=>3.0+1.35*Math.pow(Math.max(0,u)/8,1.9)+.55*Math.pow(Math.max(0,-u-2)/6,2);
+export const CANVAS=rgb('#f4e7c6'),BAND=rgb('#d8705a');
+/** The captain's is a sailing ship, as the island's sign and words say (Dec 29 2026: a steamer lay there): a mast where the funnel was, a sail on each, a jib to the bowsprit, and one that
+ *  came down and hangs over the side into the water, where one swims in. Old canvas with a red cloth in it, torn at the foot. Nothing solid but what stood there before. */
+function* rig(s:Shape):Generator<void,void>{const W:Paint={c:DECK,tip:[0,.3]},to=(a:V3,b:V3,k:number):V3=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k],cloths=[[0,.36,CANVAS],[.36,.62,BAND],[.62,1,CANVAS]] as const;
+ s.tube([[0,5.2,-5.35],[0,7.6,-5.45],[0,9.7,-5.6]],[.15,.12,.07],8,W,{ball:true});s.tube([[0,3.9,6.8],[0,4.95,8.9],[0,5.5,10.6]],[.14,.11,.06],7,W,{ball:true});
+ for(const [a,b,r] of [[[0,3.70,3.95],[.10,3.84,-1.35],.09],[[0,7.55,3.85],[.30,8.95,.10],.08],[[0,5.93,-5.6],[.05,6.08,-8.9],.07],[[0,8.45,-5.65],[.2,9.35,-7.7],.06]] as [V3,V3,number][])s.tube([a,b],[r,r*.8],6,W);yield;
+ /** Between four corners (fore foot, aft foot, aft head, fore head), the wind in it. */
+ const sail=(A:V3,B:V3,C:V3,D:V3,full:number,tear:number)=>{for(const [v0,v1,c] of cloths)s.sheet(6,2,(u,w)=>{const v=v0+(v1-v0)*w,q=to(to(A,B,u),to(D,C,u),v);return[q[0]+full*Math.sin(3.14*(.05+u*.92))*Math.sin(3.14*(.12+v*.80)),q[1]+(v?0:tear*(.5+.5*Math.sin(u*19+1))*(u>.02&&u<.98?1:0)),q[2]];},{c,tip:[0,.10]},2.6,1);};
+ sail([0,3.82,3.75],[.10,3.96,-1.15],[.30,8.85,.25],[0,7.5,3.72],.55,.24);sail([0,6.03,-5.75],[.05,6.18,-8.7],[.2,9.25,-7.6],[0,8.4,-5.8],.34,.16);yield;
+ s.sheet(5,5,(u,v)=>{const q=to(to([0,5.42,10.1],[.32,4.62,4.75],u),[0,7.95,4.2],v);return[q[0]+.42*Math.sin(3.14*u)*Math.sin(3.14*Math.min(1,v+.1)),q[1],q[2]];},{c:CANVAS,tip:[0,.10]},2.2,1);
+ // the fallen one: its spar lies on the rail, the cloth hangs straight down (the ship leans)
+ s.tube([[-2.46,3.30,-1.2],[-2.52,3.42,1.2],[-2.50,3.62,3.7]],[.09,.10,.07],6,W,{ball:true});
+ for(const [v0,v1,c] of cloths)s.sheet(8,2,(u,w)=>{const v=v0+(v1-v0)*w,d=v*(2.6+.30*Math.sin(u*5+.5))-(v>.99?.24*(.5+.5*Math.sin(u*23)):0);return[-2.64+.218*d-.14*Math.sin(u*11+v*2.2)*v,3.34+.24*u-.976*d,-1.0+4.4*u+.10*Math.sin(v*6)];},{c,tip:[.10,0]},2.6,1);}
 /** The ship, a part a step. */
-export function* sternSteps():Generator<void,Shape>{const s=new Shape();
+export function* sternSteps(sails=false):Generator<void,Shape>{const s=new Shape();
  // the hole in her side (toward the reef), where the footballs rolled out
  yield* hull(s,{u0:-8.4,u1:8.1,steps:30,half:HALF,top:TOP,rake:1.0,hole:(u,y,side)=>side>0&&Math.hypot((u-1.6)/1.75,(y-1.55)/.95)<1+.16*Math.sin(u*9)+.12*Math.sin(y*11)});
  yield;
@@ -36,11 +49,11 @@ export function* sternSteps():Generator<void,Shape>{const s=new Shape();
  yield;
  for(const u of [-5.4,-1.2,4.4])for(const side of [-1,1])port(s,[side*(HALF(u)-.02),TOP(u)-.80,u],side*1.5708,.22);
  yield;
- s.lathe([0,5.2,-5.3],[[.60,0],[.56,.9],[.56,1.0]],16,{c:RED},{lean:[.03,-.14]});s.lathe([.03,6.2,-5.44],[[.575,0],[.57,.62]],16,{c:WHITE},{lean:[.03,-.14]});s.lathe([.05,6.82,-5.53],[[.57,0],[.60,.42],[.66,.52],[.50,.55],[.42,.2],[0,.1]],16,{c:RED,tip:[0,.2]},{lean:[.03,-.14]});
+ if(!sails){s.lathe([0,5.2,-5.3],[[.60,0],[.56,.9],[.56,1.0]],16,{c:RED},{lean:[.03,-.14]});s.lathe([.03,6.2,-5.44],[[.575,0],[.57,.62]],16,{c:WHITE},{lean:[.03,-.14]});s.lathe([.05,6.82,-5.53],[[.57,0],[.60,.42],[.66,.52],[.50,.55],[.42,.2],[0,.1]],16,{c:RED,tip:[0,.2]},{lean:[.03,-.14]});}
  // the mast, its yard, ropes to both ends, a lantern
  yield;
  s.tube([[0,2.6,4.1],[0,6.2,4.0],[0,8.9,3.85]],[.17,.13,.08],8,{c:DECK,tip:[0,.3]},{ball:true});s.tube([[-1.35,7.35,3.92],[1.35,7.35,3.92]],[.07,.07],6,{c:DECK});s.blob([0,9.05,3.85],[.20,.22,.20],{c:GOLD,tip:[.4,.6]},{seg:10,rings:6});
- for(const e of [[0,4.45,8.7],[0,6.5,-3.3],[1.9,3.0,1.6],[-1.9,3.0,1.6]] as V3[]){const P:V3[]=[];for(let i=0;i<=5;i++){const t=i/5;P.push([e[0]*t,8.5+(e[1]-8.5)*t-.7*Math.sin(3.14*t)*(Math.abs(e[0])>1?.2:1),3.86+(e[2]-3.86)*t]);}s.tube(P,P.map(()=>.032),4,{c:ROPE});}
+ for(const e of [sails?[0,5.45,10.5]:[0,4.45,8.7],sails?[0,9.6,-5.6]:[0,6.5,-3.3],[1.9,3.0,1.6],[-1.9,3.0,1.6]] as V3[]){const P:V3[]=[];for(let i=0;i<=5;i++){const t=i/5;P.push([e[0]*t,8.5+(e[1]-8.5)*t-.7*Math.sin(3.14*t)*(Math.abs(e[0])>1?.2:1),3.86+(e[2]-3.86)*t]);}s.tube(P,P.map(()=>.032),4,{c:ROPE});}
  // a pennant, a lifebuoy, the anchor, a rail round the bow, the screw and the rudder
  yield;
  s.sheet(8,3,(u,v)=>[.10+1.7*u,8.35-.75*v*(1-u*.55)-.10*u-.12*u*v,3.86+.16*Math.sin(u*6)],{c:RED,tip:[0,.2],sway:[0,0]});
@@ -50,6 +63,7 @@ export function* sternSteps():Generator<void,Shape>{const s=new Shape();
   const a=6.3,x=side*(HALF(a)+.02);s.tube([[x,TOP(a)-.55,a+.5],[x+side*.08,TOP(a)-1.65,a+.4]],[.07,.07],6,{c:DARK});s.tube([[x+side*.10,TOP(a)-1.30,a-.12],[x+side*.12,TOP(a)-1.70,a+.12],[x+side*.12,TOP(a)-1.78,a+.4],[x+side*.12,TOP(a)-1.70,a+.68],[x+side*.10,TOP(a)-1.30,a+.92]],[.03,.075,.09,.075,.03],6,{c:DARK});}
  yield;
  s.pad([0,1.2,-8.75],[.18,2.0,.95],{c:RED},8,6);for(let i=0;i<4;i++){const a=i*1.571+.5;s.sheet(3,4,(u,v)=>{const w=(u-.5)*.62*Math.sin(.5+2.3*v),R=.10+.85*v;return[Math.cos(a)*R-Math.sin(a)*w,1.0+Math.sin(a)*R+Math.cos(a)*w,-8.35+w*.5];},{c:GOLD,tip:[0,.4]});}s.blob([0,1.0,-8.40],[.18,.18,.26],{c:GOLD,tip:[.3,.3]},{seg:10,rings:6});
+ if(sails){yield;yield* rig(s);}
  return s.ground(2.2,.62);}
 export const sternShape=()=>whole(sternSteps());
 const BOW_HALF=(u:number)=>1.98*Math.pow(Math.max(0,1-Math.pow(Math.max(0,(u+1)/6.6),2.1)),.72)+.02,BOW_TOP=(u:number)=>2.75+.85*Math.pow(Math.max(0,u+1)/6.4,1.8);
@@ -72,12 +86,14 @@ export function goalNet(){const s=new Shape(),w=2.05;s.sheet(8,6,(u,v)=>{const x
 
 /** What nobody can pass, in a wreck's own frame: the hull as it is drawn (rails count as its edge), boxes (middle, half sizes), posts (from, to, how thick: masts, a yard, a pennant). */
 type HullSide={u0:number;u1:number;half(u:number):number;top(u:number):number;/** Rail over the edge: from, to, how high. */rail:readonly [number,number,number]};
-export type Solid={inv:T.Matrix4;mat:T.Matrix4;/** Further than this from its middle (across, along) nothing is asked; 8, 14 when not given. */reach?:readonly [number,number];boxes:readonly (readonly [number,number,number,number,number,number])[];hull?:HullSide;posts?:readonly (readonly [number,number,number,number,number,number,number])[]};
-/** A whole ship in other paint: 1 the night boat of the trench, 2 the captain's, 3 the trawler of the kelp. */
+export type Solid={inv:T.Matrix4;mat:T.Matrix4;/** Further than this from its middle (across, along) nothing is asked; 8, 14 when not given. */reach?:readonly [number,number];/** The same for something that stands upright, in the sea's own directions: further off along x or z than this nobody need be turned into its frame (the railway has 59 of them). */far?:number;boxes:readonly (readonly [number,number,number,number,number,number])[];hull?:HullSide;posts?:readonly (readonly [number,number,number,number,number,number,number])[]};
+/** A whole ship in other paint: 1 the night boat of the trench, 2 the captain's (she has sails), 3 the trawler of the kelp. */
 export const shipShape=(n=0)=>whole(shipSteps(n));
-export function* shipSteps(n=0):Generator<void,Shape>{const s=yield* sternSteps();yield;const to=[null,['#24476e','#1e3c60','#d8a53c','#3f5f86'],['#8a2f3c','#742733','#2f5f7d','#d8a53c'],['#e0a13a','#cf8f2c','#2f7f6a','#d4543c']][n];if(!to)return s;const from=[TEAL,TEAL2,RED,ORANGE],near=(k:number,c:V3)=>Math.abs(s.col[k]-c[0])+Math.abs(s.col[k+1]-c[1])+Math.abs(s.col[k+2]-c[2])<.004,C=to.map(rgb);for(let i=0;i<s.col.length;i+=3)for(let q=0;q<4;q++)if(near(i,from[q])){s.col[i]=C[q][0];s.col[i+1]=C[q][1];s.col[i+2]=C[q][2];break;}return s;}
+export function* shipSteps(n=0):Generator<void,Shape>{const s=yield* sternSteps(n===2);yield;const to=[null,['#24476e','#1e3c60','#d8a53c','#3f5f86'],['#8a2f3c','#742733','#2f5f7d','#d8a53c'],['#e0a13a','#cf8f2c','#2f7f6a','#d4543c']][n];if(!to)return s;const from=[TEAL,TEAL2,RED,ORANGE],near=(k:number,c:V3)=>Math.abs(s.col[k]-c[0])+Math.abs(s.col[k+1]-c[1])+Math.abs(s.col[k+2]-c[2])<.004,C=to.map(rgb);for(let i=0;i<s.col.length;i+=3)for(let q=0;q<4;q++)if(near(i,from[q])){s.col[i]=C[q][0];s.col[i+1]=C[q][1];s.col[i+2]=C[q][2];break;}return s;}
 export const frame=(x:number,y:number,z:number,yaw:number,pitch:number,roll:number)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'YXZ')),new T.Vector3(1,1,1));
-const S=(mat:T.Matrix4,boxes:Solid['boxes'],o:Partial<Solid>={}):Solid=>({mat,inv:mat.clone().invert(),boxes,...o});
+const S=(mat:T.Matrix4,boxes:Solid['boxes'],o:Partial<Solid>={}):Solid=>({mat,inv:mat.clone().invert(),boxes,far:o.reach&&Math.abs(mat.elements[5]-1)<1e-9?Math.hypot(...o.reach):undefined,...o});
+/** Is the way from a to b (or a place: b = a) certainly out of its reach? */
+export const beyond=(s:Solid,ax:number,az:number,bx=ax,bz=az)=>{if(!s.far)return false;const e=s.mat.elements,x=e[12],z=e[14],R=s.far;return Math.min(ax,bx)>x+R||Math.max(ax,bx)<x-R||Math.min(az,bz)>z+R||Math.max(az,bz)<z-R;};
 export const boxSolid=S;
 export const shipSolid=(m:T.Matrix4)=>S(m,[[0,4.1,-3.9,1.65,1.4,1.7],[0,5.9,-3.5,1.1,.7,1.05],[0,6.2,-5.4,.62,1.3,.6],[0,1.2,-8.7,.4,1.2,.6]],{hull:{u0:-8.4,u1:8.1,half:HALF,top:TOP,rail:[4.6,8.4,.75]},posts:[[0,2.6,4.1,0,9.1,3.85,.16],[-1.35,7.35,3.92,1.35,7.35,3.92,.08],[.1,8,3.86,1.75,7.75,3.86,.3]]});
 export function wreckFrames(floor:(x:number,z:number)=>number){

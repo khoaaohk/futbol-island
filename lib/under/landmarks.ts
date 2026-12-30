@@ -7,12 +7,15 @@ import {dice,FOOT,Shape,rgb,whole,type V3} from './shapes';
 import {bone,none,ROCK,ROCK2,rough,settle,standing,stone,type Built,type Floor,type Steps} from './stones';
 import {boxSolid,frame,goalShape,shipSteps,shipSolid} from './wrecks';
 import {NOOKS,type Nook,CAVES,MARKS,PITCH,ROWS,wayAt,type Mark} from './seaPlaces';
+import {buoy} from './spotMarks';
 import {REEFS,type ReefSpot} from './seaFinds';
 import {chestAndClam} from './finds';
 import {bommie,boulders,float,line,pen,roots,stars,vent} from './habitatMarks';
 import {ORIGIN} from './stretch';
+import {BANKS,RAILS} from './trestle';
+import {AFLOAT} from './afloat';
 export type {Built} from './stones';
-export type Landmark={id:string;x:number;z:number;r:number;/** One part after the other, so that no picture waits for a whole ship or cave. */steps(floor:Floor):Steps;/** All of it at once (tests, the bake). */build(floor:Floor):Built};
+export type Landmark={id:string;x:number;z:number;r:number;/** It knows the floor it stands on beforehand (the railway's trestles): built without waiting for its pieces. */sure?:true;/** One part after the other, so that no picture waits for a whole ship or cave. */steps(floor:Floor):Steps;/** All of it at once (tests, the bake). */build(floor:Floor):Built};
 const STONE=rgb('#d8cdb4'),SEAT=[rgb('#e8604c'),rgb('#f4e6c4'),rgb('#2f86a8')],STEEL=rgb('#5b7f92'),WHITE=rgb('#fffaf0'),WOOD2=rgb('#7d5230'),GOLD=rgb('#f0b64a'),DARK=rgb('#1d2f45'),RED=rgb('#d4543c'),WOOD=rgb('#b57a45');
 function* arch(m:Mark,floor:Floor):Steps{const b=none(),s=m.s,M=standing(m,floor),P:V3[]=[],R:number[]=[],slim=s<.6;/* the Moon Arch: a slim round bow with a clear gate, the same from both sides */
  for(let i=0;i<=14;i++){const t=i/14*Math.PI;P.push(slim?[-12.5*s*Math.cos(t),-1.6+(1.6/s+12.2)*s*Math.pow(Math.sin(t),.8),.7*s*Math.sin(t*2)]:[-15.5*s*Math.cos(t),(-3.5+13.5*Math.sin(t)+.9*Math.sin(t*3+m.x))*s,1.6*s*Math.sin(t*2+m.z)]);R.push(slim?.66+1.0*Math.pow(1-Math.sin(t),1.4)+.10*Math.sin(t*6):(3.5-1.5*Math.sin(t)+.35*Math.sin(t*5))*s);}
@@ -139,7 +142,7 @@ function* crown(m:Nook,floor:Floor):Steps{const b=none(),s=m.s,x=m.x-ORIGIN.x,z=
   bone(b,M,floor,[q(6.0,-1.6),q(5.7,h*.22),q(4.9,h*.52),q(3.7,h*.80),q(6*e,h)],[w*1.35,w*1.1,w*.95,w*.72,w*.36],12,i%2?ROCK:ROCK2,.42);yield;}
  b.beams.push([x,y,z,1.9*s,13]);return b;}
 const HIDDEN={window:pane,shelf,crown};
-const KIND={stack,ribs,anchor,cup,arch,gate,cave,ground,ship,columns,drill,row:drill,roots,boulders,vent,float,stars,pen,line,bommie};
+const KIND={stack,ribs,anchor,cup,arch,gate,cave,ground,ship,columns,drill,row:drill,roots,boulders,vent,float,stars,pen,line,bommie,buoy};
 /** Sand drifts against everything that stands on the floor: how high over it each corner is (FOOT; field.ts paints the torn edge). */
 export function* drift(s:Shape,floor:Floor):Generator<void,void>{for(let i=0;i<s.n;i++){if(!s.m[i*4+3])s.m[i*4+3]=Math.max(0,Math.min(1,1-(s.pos[i*3+1]-floor(s.pos[i*3],s.pos[i*3+2]))/FOOT));if(i%1200===1199)yield;}}
-export const LANDMARKS:readonly Landmark[]=[...MARKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:m.r,steps:(f:Floor)=>KIND[m.kind](m,f),build:(f:Floor)=>whole(KIND[m.kind](m,f))})),...NOOKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:9,steps:(f:Floor)=>HIDDEN[m.kind](m,f),build:(f:Floor)=>whole(HIDDEN[m.kind](m,f))})),...REEFS.map(r=>({id:'reef-'+r.id,x:r.x,z:r.z,r:22,steps:(f:Floor)=>reef(r,f),build:(f:Floor)=>whole(reef(r,f))}))];
+export const LANDMARKS:readonly Landmark[]=[...MARKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:m.r,steps:(f:Floor)=>KIND[m.kind](m,f),build:(f:Floor)=>whole(KIND[m.kind](m,f))})),...NOOKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:9,steps:(f:Floor)=>HIDDEN[m.kind](m,f),build:(f:Floor)=>whole(HIDDEN[m.kind](m,f))})),...REEFS.map(r=>({id:'reef-'+r.id,x:r.x,z:r.z,r:22,steps:(f:Floor)=>reef(r,f),build:(f:Floor)=>whole(reef(r,f))})),/* the Island Line's trestles, every one that stands in the sea */...RAILS,...BANKS,/* and what floats up there */...AFLOAT];
