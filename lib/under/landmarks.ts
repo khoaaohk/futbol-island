@@ -13,7 +13,7 @@ import {chestAndClam} from './finds';
 import {bommie,boulders,float,line,pen,roots,stars,vent} from './habitatMarks';
 import {ORIGIN} from './stretch';
 import {BANKS,RAILS} from './trestle';
-import {AFLOAT,buoy} from './afloat';
+import {AFLOAT} from './afloat';
 export type {Built} from './stones';
 export type Landmark={id:string;x:number;z:number;r:number;/** It knows the floor it stands on beforehand (the railway's trestles): built without waiting for its pieces. */sure?:true;/** One part after the other, so that no picture waits for a whole ship or cave. */steps(floor:Floor):Steps;/** All of it at once (tests, the bake). */build(floor:Floor):Built};
 const STONE=rgb('#d8cdb4'),SEAT=[rgb('#e8604c'),rgb('#f4e6c4'),rgb('#2f86a8')],STEEL=rgb('#5b7f92'),WHITE=rgb('#fffaf0'),WOOD2=rgb('#7d5230'),GOLD=rgb('#f0b64a'),DARK=rgb('#1d2f45'),RED=rgb('#d4543c'),WOOD=rgb('#b57a45');
@@ -105,7 +105,7 @@ function relic(id:string){const s=new Shape();s.lathe([0,0,0],[[.75,-.3],[.72,.1
  else if(id==='moon-arch'){s.pad([.1,.42,0],[1.05,.30,.40],{c:rgb('#6a3f2a'),tip:[0,.25]},16,3);s.pad([-.28,.75,0],[.40,.72,.40],{c:rgb('#6a3f2a'),tip:[0,.25]},14,3.4);for(const x of [-.3,0,.3,.5])s.pad([x,.25,0],[.10,.14,.34],{c:DARK},8,4);for(const x of [0,.14,.28])s.tube([[x,.60,-.14],[x+.02,.64,.14]],[.02,.02],5,{c:WHITE});}
  else{s.lathe([0,.55,0],[[.42,-.22],[.45,-.18],[.45,.18],[.42,.22],[.38,.18],[.38,-.18],[.42,-.22]],24,{c:rgb('#f2b844'),tip:[0,.2]});s.pad([0,.55,.44],[.20,.26,.06],{c:DARK},10,5);}
  return s;}
-function* reef(r:ReefSpot,floor:Floor):Steps{const b=none();/* the buoy that marks it on the island */buoy(b.shape,r.x,r.z,floor);yield;chestAndClam(b.shape,floor,r.clam,r.chest,true);yield;b.shape.add(relic(r.id),[r.relic.x,floor(r.relic.x,r.relic.z),r.relic.z],.5,1.15);b.round.push(r.clam.x,floor(r.clam.x,r.clam.z)+.45,r.clam.z,1,0,r.chest.x,floor(r.chest.x,r.chest.z)+.35,r.chest.z,.72,0,r.relic.x,floor(r.relic.x,r.relic.z)+.4,r.relic.z,.72,0);b.lights.push([r.relic.x,floor(r.relic.x,r.relic.z)+.9,r.relic.z,'#ffd070']);return b;}
+function* reef(r:ReefSpot,floor:Floor):Steps{const b=none();chestAndClam(b.shape,floor,r.clam,r.chest,true);yield;b.shape.add(relic(r.id),[r.relic.x,floor(r.relic.x,r.relic.z),r.relic.z],.5,1.15);b.round.push(r.clam.x,floor(r.clam.x,r.clam.z)+.45,r.clam.z,1,0,r.chest.x,floor(r.chest.x,r.chest.z)+.35,r.chest.z,.72,0,r.relic.x,floor(r.relic.x,r.relic.z)+.4,r.relic.z,.72,0);b.lights.push([r.relic.x,floor(r.relic.x,r.relic.z)+.9,r.relic.z,'#ffd070']);return b;}
 /** The giant cup of the dunes: who lost it, nobody knows. */
 function* cup(m:Mark,floor:Floor):Steps{const b=none(),x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,y=floor(x,z)+(m.up??0),M=frame(x,y,z,m.yaw,m.pitch??0,m.roll??0),s=new Shape(),P={c:rgb('#ffc030'),pat:.95,tip:[0,.16] as [number,number],ao:[.75,1] as [number,number]};
  s.lathe([0,0,0],[[2.7,0],[2.7,.5],[2.35,.8],[2.3,1.6],[1.5,2.0],[.85,2.7],[.62,3.7],[.95,4.0],[.95,4.35],[.62,4.7],[1.2,5.5],[2.35,6.7],[2.95,8.3],[3.15,10],[3.35,10.25],[3.2,10.45],[2.95,10.2],[2.75,8.6],[2.0,6.9],[0,6.1]],36,P);yield;

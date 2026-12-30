@@ -1,7 +1,6 @@
 /** What today's Ball Crate Reef hides, in the new sea: the match-ball crate by the bow, the treasure chest with the stitched ball, the clam. */
 import {Shape,rgb,type V3} from './shapes';
 import {REEF_FINDS} from './stretch';
-import {buoy} from './afloat';
 const WOOD=rgb('#b57a45'),DARKW=rgb('#6d452a'),GOLD=rgb('#f0b64a'),SHELL=rgb('#7f8fc8'),LIP=rgb('#f3b7d0'),PEARL=rgb('#fff6e6'),INNER=rgb('#3a2a3a');
 const here=(id:string)=>REEF_FINDS.find(f=>f.id===id)!;
 /** Half a clam: a fan with deep soft folds. `up` 1 = the lid, -1 = the bowl. */
@@ -20,7 +19,7 @@ export function chestAndClam(s:Shape,floor:(x:number,z:number)=>number,clam:{x:n
   o.add(lid,[0,h,-d/2],0,1,-1.05);s.add(o,[f.x,floor(f.x,f.z)-.06,f.z],.55,1.1,.05,.06);}
  if(lid)s.add(valve(1),[clam.x,floor(clam.x,clam.z)+.44,clam.z],2.6,1.15,-.8);}
 /** Everything that stands still, in one model. `y` = the floor under each. */
-export function findsShape(floor:(x:number,z:number)=>number){const at=here,s=new Shape();chestAndClam(s,floor,at('clam'),at('hidden-ball'));/* the buoy that marks the reef on the island */buoy(s,0,0,floor);
+export function findsShape(floor:(x:number,z:number)=>number){const at=here,s=new Shape();chestAndClam(s,floor,at('clam'),at('hidden-ball'));
  {const f=at('relic'),o=new Shape(),w=.95;for(const [x,y,z,a,b,c] of [[0,.06,0,w,.12,w],[0,.26,w/2,w,.20,.08],[0,.52,w/2,w,.16,.08],[0,.26,-w/2,w,.20,.08],[0,.52,-w/2,w,.16,.08],[w/2,.26,0,.08,.20,w],[w/2,.52,0,.08,.16,w],[-w/2,.26,0,.08,.20,w],[-w/2,.52,0,.08,.16,w]] as const)o.box([x,y,z],[a,b,c],{c:WOOD,ao:[.7,1],tip:[0,.1]});for(const x of [-1,1])for(const z of [-1,1])o.box([x*w/2,.31,z*w/2],[.12,.66,.12],{c:GOLD,ao:[.7,1]});o.box([0,.30,0],[w-.08,.03,w-.08],{c:rgb('#e9d08a')});s.add(o,RELIC(floor),.5,1,.04,-.05);}
  return s;}
 /** The relic's crate stands on the bow's lee side, on the sand, in plain sight (the bow itself is solid). */

@@ -1,6 +1,6 @@
 /**
  * What floats on the sea of the island, seen from below (owner, Dec 29 2026, after the railway's posts: whatever stands or floats up there goes on down here): the bottoms of the two deep-sea boats, of
- * the ferry and of the cafe's rowboat, the barrels of the surf deck, the dive buoys on their ropes. The places and the outlines are the island's own (deepSeaBoatData.ts, ferryModel.ts, seasideCafe.ts,
+ * the ferry and of the cafe's rowboat, the barrels of the surf deck (the dive buoys: spotMarks.ts). The places and the outlines are the island's own (deepSeaBoatData.ts, ferryModel.ts, seasideCafe.ts,
  * islandArea.tsx, diveBuoys.ts).
  * Local metres; everything reaches a little over the water line, which hides it (surface.ts: the ceiling only rises).
  */
@@ -44,8 +44,6 @@ function* deck(floor:Floor):Steps{const b=none(),o=b.shape,x=SURF_DECK.x-ORIGIN.
   for(const s of [-1,1]){const e=(w>1?w:d)/2-.08,p=(k:number,y:number):V3=>[x+X+out[0]*k+(out[0]?0:s*e),y,z+Z+out[1]*k+(out[0]?s*e:0)];o.tube([p(.3,Y-.40),p(3.4,Y-2.36)],[.09,.09],4,{c:CREAM,ao:[.85,.85]},{own:true});}}yield;
  for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const a:V3=[x+sx*(W/2-.6),.1,z+sz*(D/2-.6)],X=x+sx*(W/2+5.5),Z=z+sz*(D/2+5);rope(o,a,[X,floor(X,Z)+.25,Z],1.1,floor,.055,IRON);const g=floor(X,Z),n=o.n;o.box([X,g+.25,Z],[1.3,.95,1.3],{c:STONE,ao:[.6,1]},.4*sx);for(let i=n;i<o.n;i++)o.m[i*4+3]=Math.max(.004,1-Math.max(0,o.pos[i*3+1]-floor(o.pos[i*3],o.pos[i*3+2]))/FOOT);b.round.push(X,g+.25,Z,.8,0);}
  b.solids.push(boxSolid(frame(x,0,z,0,0,0),[[0,.35,0,W/2-.25,.92,D/2-.25]],{reach:[W/2+2,D/2+2]}));return b;}
-/** A dive buoy at `x`, `z` (local): the fat orange drum as deep in the water as on the island, and its rope down to a stone. Part of the reef it marks (landmarks.ts), so it costs no draw. */
-export function buoy(o:Shape,x:number,z:number,floor:Floor){const y=-.25;o.lathe([x,0,z],[[0,y-.02],[.46,y],[.62,y+.18],[.62,y+.36],[.62,y+.52],[.28,y+.70]],10,{c:rgb('#f08a2a'),ao:[.8,1]});const g=floor(x,z);if(g<-.9)rope(o,[x,y,z],[x+.35,g+.15,z+.2],.12,floor,.03,g<-3?WEEDY:ROPE);}
 const at=(id:string,x:number,z:number,r:number,make:(f:Floor)=>Steps)=>({id:'afloat-'+id,x:x-ORIGIN.x,z:z-ORIGIN.z,r,steps:make,build:(f:Floor)=>whole(make(f))});
 export const AFLOAT=[...DEEP_SEA_BOATS.map(q=>at(q.look.key,q.mooring.x,q.mooring.z,9,f=>boat(q,f))),at('point',SURF_DECK.x,SURF_DECK.z,18,deck),at('rowboat',CAFE_BOAT.x,CAFE_BOAT.z,2.4,rowboat),at('ferry',FERRY.x,FERRY.z,11,ferry)];
 /** Round what floats next to you the swell lies down: its line of water is the ceiling's own then, as on the island (the crests stand up to two metres over it: a boat hung in the water under them). `out` = x, z, how far round it, how much
