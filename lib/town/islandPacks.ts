@@ -234,6 +234,9 @@ export function keepIslandUrls(urls:readonly string[]){for(const u of urls)keptU
 /** snap-load: one small immutable bake file through the shared Cache Storage (by reachability, like the packs): a hit of the right
  *  size is used, anything else is fetched with fetchIslandFile's bounded tries and stored. Never throws for the cache itself. */
 export async function cachedIslandFile(url:string,bytes:number,o:LoadOptions={},cs?:CachesLike|null):Promise<Uint8Array>{
+ const a=takeAhead(url);if(a)try{const b=await a;if(b.length===bytes)return b;}catch{/* its own request below */}
+ return throughCache(url,bytes,o,cs);}
+async function throughCache(url:string,bytes:number,o:LoadOptions={},cs?:CachesLike|null):Promise<Uint8Array>{
  let cache:CacheLike|null=null;try{const c=cs===undefined?(typeof caches!=='undefined'?(caches as unknown as CachesLike):null):cs;cache=c?await c.open(SHARED_CACHE):null;}catch{cache=null;}
  if(cache){try{const hit=await cache.match(url);if(hit){const b=new Uint8Array(await hit.arrayBuffer());if(b.length===bytes)return b;await cache.delete(url);}}catch{/* cache broken: network */}}
  const b=await fetchIslandFile(url,o);if(b.length!==bytes)throw new PrebuiltUnavailable('integrity',`${url}: ${b.length} bytes`);
@@ -257,7 +260,8 @@ export async function pruneIslandCaches(which:string|IslandManifest,cs?:CachesLi
 export type LoadOptions={fetchImpl?:FetchLike;signal?:AbortSignal;retries?:number;timeoutMs?:number;backoffMs?:number;
  /** abort a try (then retry) when no bytes arrive for this long while the main thread runs (a blocked thread's time is not counted) */stallMs?:number;
  /** called before each retry with the try number and the error */onRetry?:(k:number,err:string)=>void;
- /** pb5 (Dec 1): called for every body chunk read (0 when the headers arrive) */onBytes?:(n:number)=>void};
+ /** pb5 (Dec 1): called for every body chunk read (0 when the headers arrive) */onBytes?:(n:number)=>void;
+ /** SPEED-1: loadManifest leaves the file it read for the next caller */keep?:boolean;/** resolveIslandBase asks the server, not this page's memory (after a release) */fresh?:boolean};
 
 /** Dec 3 2026: navigator.onLine === false is not trusted alone: resilientPacks' offline give-up waits this long with no bytes first. */
 export const PACKS_OFFLINE_GRACE_MS=3000;
@@ -293,7 +297,21 @@ async function fetchBytes(url:string,o:LoadOptions,init:RequestInit={}):Promise<
 
 /** flipfix (Dec 1, verify B2): one small bake file (world-index / chunks-meta / gameplay) with the same bounded tries as the manifest:
  *  every try has a timeout that covers the body and a stall guard. Throws PrebuiltUnavailable('fetch-failed' | 'aborted'). */
-export function fetchIslandFile(url:string,o:LoadOptions={}):Promise<Uint8Array>{return fetchBytes(url,{retries:1,timeoutMs:8000,stallMs:5000,backoffMs:300,...o});}
+export function fetchIslandFile(url:string,o:LoadOptions={}):Promise<Uint8Array>{const own=()=>fetchBytes(url,{retries:1,timeoutMs:8000,stallMs:5000,backoffMs:300,...o}),a=takeAhead(url);return a?a.catch(own):own();}
+/** SPEED-1 (Dec 29 2026, `lag_packfirst`): files the title asks for ahead of whoever needs them. The next request for the same address takes the answer,
+ *  or the download on its way, instead of asking again (the manifest was fetched three times a first visit, one after the other). */
+const ahead=new Map<string,Promise<Uint8Array>>();
+const setAhead=(url:string,p:Promise<Uint8Array>)=>{p.catch(()=>{});ahead.set(url,p);};
+function takeAhead(url:string){const p=ahead.get(url);if(p)ahead.delete(url);return p;}
+/** The small files a build needs before it can place one pack (the list, the world's data, the snapshot: 0.7 MB), asked for while a slow phone still
+ *  evaluates the code. Never rejects: whoever needs a file that failed asks for it himself. */
+async function smallFilesAhead(m:IslandManifest,o:LoadOptions):Promise<void>{
+ const x=m.textures;if(x&&typeof x.file==='string')void islandSideFile(x.file,x.bytes,x.fnv??'',o).catch(()=>{});/* the list of the pictures */
+ try{const u=joinUrl(m.base,'world-index.json'),io:LoadOptions={...o,retries:2,timeoutMs:30000,stallMs:8000,backoffMs:400},b=await fetchBytes(u,io);setAhead(u,Promise.resolve(b));
+  const f=(JSON.parse(new TextDecoder().decode(b)) as {files?:Record<string,{file?:string;gzip?:number}>}).files??{};
+  await Promise.all(['gameplay','chunks-meta','town',...(areaQ('pb_snap')==='0'?[]:['materials','handles','leftovers'])].map(k=>{const e=f[k];if(!e||typeof e.file!=='string')return null;
+   const url=joinUrl(m.base,e.file),p=k==='gameplay'||k==='chunks-meta'||k==='town'||e.gzip===undefined?fetchBytes(url,io):throughCache(url,e.gzip,io);setAhead(url,p);return p.catch(()=>null);}));
+ }catch{/* the loader asks itself */}}
 
 /**
  * `/island/current.json` -> the folder of the current bake's packs for a look, e.g. `/island/comic-cfd82a5e55/packs/`.
@@ -304,9 +322,10 @@ export async function resolveIslandBase(look:string,o:LoadOptions&{root?:string}
  /* stadium2-land (Dec 10 2026): with lag_stadium2 the switch-on island's own bake (scripts/bake-island.cjs FI_STADIUM2=1: pointer current-s2.json, packs shared in /island/p/); none there = PrebuiltUnavailable = the device build, as for any missing bake */
  /* s2t: lag_stadium2 asked for and the west numbers NOT handed over yet (title prefetch; = stadium2Gate stadium2On()). A missing switch-on
   * pointer / bake then gets the same answer as the loader's stadium2BakeGate: the switch is ignored, the default bake is the right one. */
- const G=globalThis as {__fiStadium2Land?:unknown;__fiStadium2Off?:boolean};let s2t=false;try{const q=location.search;s2t=!G.__fiStadium2Land&&!G.__fiStadium2Off&&!/[?&](lag_stadium2|lag)=0(&|$)/.test(q);}catch{/* no page */}
+ const G=globalThis as {__fiStadium2Land?:unknown;__fiStadium2Off?:boolean;__fiS2Ptr?:Promise<{ok:boolean;j:Record<string,string>|null}|null>};let s2t=false;try{const q=location.search;s2t=!G.__fiStadium2Land&&!G.__fiStadium2Off&&!/[?&](lag_stadium2|lag)=0(&|$)/.test(q);}catch{/* no page */}
  const ptr=G.__fiStadium2Land||s2t?'current-s2.json':'current.json',off=()=>{G.__fiStadium2Off=true;return resolveIslandBase(look,o);};
- try{cur=JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(root,ptr),{...o,retries:o.retries??1},{cache:'no-cache'})));}
+ /* SPEED-1: the pointer the page has read already (stadium2Land.s2Pointer) */const known=ptr==='current-s2.json'&&!o.fresh&&!o.root?await (G.__fiS2Ptr?.catch(()=>null)):null;
+ try{cur=known?.ok&&known.j&&typeof known.j[look]==='string'?known.j:JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(root,ptr),{...o,retries:o.retries??1},{cache:'no-cache'})));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;if(s2t)return off();throw new PrebuiltUnavailable('no-manifest','current.json');}
  if(!cur||typeof cur[look]!=='string'){if(s2t)return off();throw new PrebuiltUnavailable('no-manifest','no bake for '+look);}
  return joinUrl(root,cur[look]+'/packs/');
@@ -317,7 +336,8 @@ type StartHook={armed:()=>boolean;note:(bake:string)=>void;decide:(bake:string,u
 /** Fetches and checks the manifest. Throws PrebuiltUnavailable no-manifest / version-mismatch / aborted. */
 export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<IslandManifest>{
  let m:IslandManifest;
- try{m=JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(baseUrl,'manifest.json'),o)));}
+ const mu=joinUrl(baseUrl,'manifest.json');
+ try{const raw=await(takeAhead(mu)?.catch(()=>null))??await fetchBytes(mu,o);if(o.keep)setAhead(mu,Promise.resolve(raw));m=JSON.parse(new TextDecoder().decode(raw));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;throw new PrebuiltUnavailable('no-manifest',String((e as Error)?.message??e));}
  if(!m||m.format!==ISLAND_FORMAT||!ISLAND_VERSIONS.includes(m.v)||!Array.isArray(m.packs))throw new PrebuiltUnavailable('version-mismatch',`${m?.format} v${m?.v}`);
  m.base=baseUrl.endsWith('/')?baseUrl:baseUrl+'/';
@@ -337,7 +357,11 @@ export async function loadManifest(baseUrl:string,o:LoadOptions={}):Promise<Isla
 // so the title prefetch, choosePackPath, the water fill and the stream all price / fetch only the arrival set; `full` keeps the rest.
 const areaQ=(k:string)=>{try{return new URLSearchParams((globalThis as unknown as {location?:{search?:string}}).location?.search??'').get(k);}catch{return null;}};
 /** dl-area (`&lag_dlarea=1`, DARK, lib/town/dlArea.ts DL_PACK_LANES; read here: this module stays import-free): title prefetch lanes. */
-export const dlPackLanes=()=>areaQ('lag')!=='0'&&areaQ('lag_dlarea')==='1'?3:1;
+export const dlPackLanes=()=>areaQ('lag')==='0'?1:packsFirst()?PACK_LANES:areaQ('lag_dlarea')==='1'?3:1;
+/** SPEED-1 (`lag_packfirst`, on; = dlArea.ts packFirst): so many packs at once. One at a time used less than half of a 5 Mbit/s line (every request
+ *  waits for the line's delay, then for a slow phone to put the file away). */
+export const PACK_LANES=5;
+const packsFirst=()=>areaQ('lag')!=='0'&&areaQ('lag_packfirst')!=='0';
 export const areaOn=()=>{const l=(globalThis as unknown as {location?:{search?:unknown}}).location;if(!l||typeof l.search!=='string')return false;/* no page (server / Node sandboxes without a location): off */return areaQ('pb_area')!=='0';};
 let areaStartAt:{x:number;z:number}|null=null;
 /** Where the player will appear (tests / a caller that knows better); null = the default rule (areaStartPoint). */
@@ -592,7 +616,8 @@ export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:Cache
  // pb5: the same 15 s no-bytes guard as the stream (a stalled pack used to hold the prefetch, and a stream joining it, for 30 s)
  o={...o,signal:own.signal,stallMs:o.stallMs??15000};
  pfMeter.running=true;
- try{const m=await loadManifest(baseUrl,o);total=m.bytes;const cache=await openCache(cacheKey(m),o.caches);
+ try{const m=await loadManifest(baseUrl,{...o,keep:packsFirst()});total=m.bytes;const cache=await openCache(cacheKey(m),o.caches);
+  const small=packsFirst()?smallFilesAhead(m,o):null;
   // No Cache Storage (a plain-http LAN address, private mode): the body is still read whole, so the immutable pack lands in the
   // HTTP cache and the stream's fetch at Play is served from it (prebuilt-2, Nov 30).
   // dl-area (`&lag_dlarea=1`, DARK; lib/town/dlArea.ts): DL_PACK_LANES requests at once in the manifest's (nearest-first) order; the
@@ -613,7 +638,7 @@ export async function prefetchIsland(baseUrl:string,o:LoadOptions&{caches?:Cache
     if(!hit){pfMeter.bytes+=p.bytes;pfMeter.ms+=clock()-t;}}}
    cached+=p.bytes;};
   if(lanes<=1)for(const p of m.packs)await one(p);
-  else{let next=0;const lane=async()=>{try{for(;;){const k=next++;if(k>=m.packs.length)return;await one(m.packs[k]);}}catch(e){own.abort();/* the other lanes stop too */throw e;}};await Promise.all(Array.from({length:lanes},lane));}
+  else{let next=0;const lane=async(_:unknown,n:number)=>{if(n)await small;/* the first lane keeps the line full meanwhile */try{for(;;){const k=next++;if(k>=m.packs.length)return;await one(m.packs[k]);}}catch(e){own.abort();/* the other lanes stop too */throw e;}};await Promise.all(Array.from({length:lanes},lane));}
   void pruneIslandCaches(m,o.caches);return {cached,total,ok:true};
  }catch{return {cached,total,ok:false};}
  finally{pfMeter.running=false;outer?.removeEventListener('abort',fwd);if(pfAbort===own)pfAbort=null;}
@@ -660,56 +685,37 @@ export const PB_MEMORY_MAX_MS=45000;
  *  packs win while the arrival bytes download within this long (Dec 1, Chrome Pixel 4x CPU: Fast 4G arrival 5.4 MiB ~12.6 s of download
  *  -> control 41.9 s vs device 45.7 s; Slow 4G ~32 s -> 75.0 vs 44.1 s: break-even ~16 s of download, 15 s taken). */
 export const PB_AREA_AFFORD_MS=15000;
-/** P6 everyone (`pb_all`, lib/prebuiltPath.ts pbAllActive): what the pre-built path saves over the device build, at CPU factor 1 (this
- *  project's reference desktop, prebuiltSignals.ts cpuFactor), in ms of arrival-set download it can afford. Both builds scale with the
- *  CPU, so the affordable download is PB_ALL_GAIN_MS x the factor (clamped to PB_ALL_CPU_MIN..MAX). Calibrated from the P6 table
- *  (P6-EVERYONE-DEC2.md): see the constant's comment there. */
-// Calibration (P6 table, Dec 2, 3 runs each, forced packs vs device, Chrome): packs cold = packs warm + k x pure download (k 1.3-1.5:
-// many requests + latency); break-even download = (device - packs warm) / k: desktop 1x (7.5 - 3.0) / 1.4 = 3.2 s; Pixel 4x Wi-Fi
-// (24.7 - 10.0) / 1.45 = 10.1 s; Fast 4G 2x (23.6 - 8.0) / 1.27 = 12.3 s. Per CPU unit the lowest is ~2.6 s: at the edge the packs come
-// in within ~5 % of the device build (the "never > 10 % slower" rule).
-// (the same constants live in prebuiltSignals.ts for the title's early rule: this module stays import-free; tests/prebuilt-path.cjs pins them equal)
-export const PB_ALL_GAIN_MS=2600,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
-/** P6: the island bytes before frame 0 per byte of arrival packs (the baked pictures + snapshot files come with them): measured Dec 2,
- *  comic-c80f9c5be8, pb_tex + pb_snap + pb_area on: 10.8 MiB of /island/ before frame 0 for 5.6 MiB of arrival packs. */
-export const PB_ALL_BYTES_X=2.05;/* rc-lag2: re-measured on this bake (comic-c80f9c5be8 + tex-more pictures): 11.47 MiB of /island/ before frame 0 for 5.6 MiB of arrival packs */
-/** P6: a throughput MEASURED by the title prefetch (real requests: overhead included) affords this much more than a pure estimate. */
-export const PB_ALL_METER_X=1.4;
-/** Chrome's Network Information answer before it has any sample of its own (measured: headless Chrome on every line, 1.45-1.75 Mbps
- *  (Chrome adds noise), rtt 100, '4g'; in 1 start of 4 1.75 Mbps, rtt 150): it says nothing about the line, so the title prefetch measures instead. */
-export const noSampleEstimate=(c:ConnInfo|null|undefined)=>!!c&&c.effectiveType==='4g'&&typeof c.downlink==='number'&&(c.rtt===100?c.downlink>=1&&c.downlink<=2.5:c.rtt===150&&c.downlink>=1.7&&c.downlink<=1.8);
+/** P6 everyone (`pb_all`): what the ready-made island saves over building it on this chip, per step of chip slowness: the download it can afford.
+ *  SPEED-1 (Dec 29 2026): measured again through real slow lines (docs/performance-guide.md "Packs or the phone's own build: the line is
+ *  measured"); the page chooses before this module is here (lib/prebuiltPath.ts lineKnown), this is the same rule on the manifest's own bytes, for the
+ *  loader. The same constants in both (this module stays import-free; tests/prebuilt-path.cjs pins them equal). */
+export const PB_ALL_GAIN_MS=10000,PB_ALL_CPU_MIN=1,PB_ALL_CPU_MAX=8;
+/** The small files a first visit needs besides the packs before its first picture (the world's data, the snapshot). */
+export const PB_SMALL_BYTES=.72*1048576;
 export const pbAllAffordMs=(cpu:number|null|undefined)=>PB_ALL_GAIN_MS*Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof cpu==='number'&&cpu>0&&isFinite(cpu)?cpu:PB_ALL_CPU_MIN));
-export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean;all?:boolean;cpu?:number|null}):{packs:boolean;reason:string;sure:boolean}{
+export function choosePackPath(i:{total:number;cached:number;conn?:ConnInfo|null;meter?:{bytes:number;ms:number}|null;affordMs?:number;memory?:string|null;area?:boolean;all?:boolean;cpu?:number|null;/** what the line carries (Mbit/s, lib/prebuiltPath.ts lineMbps) */line?:number|null;/** how much longer than `affordMs` the rest may take (lineTurn) */turn?:number}):{packs:boolean;reason:string;sure:boolean}{
  const rem=Math.max(0,i.total-i.cached),afford=i.affordMs??(i.all?pbAllAffordMs(i.cpu):i.area?PB_AREA_AFFORD_MS:PB_AFFORD_MS),c=i.conn??null;
  if(!i.total||i.cached/i.total>=PB_MOSTLY_CACHED)return {packs:true,reason:'cached',sure:true};
  if(c?.saveData)return {packs:false,reason:'savedata',sure:true};
+ const g=c?.effectiveType??'';if(/2g$/.test(g)||g==='3g'&&!i.all&&!i.memory)return {packs:false,reason:'ect-'+g,sure:true};
  const eta=(mbps:number)=>rem*8/(mbps*1000);// ms
- // P6 (`pb_all`): the ARRIVAL bytes (or all of them on an old bake) against the CPU-scaled saving; the measured title prefetch when
- // the Network Information API says nothing (Safari, Firefox, Chrome at its 10 Mbps cap); 2g / Save-Data = the device build as today.
- // A memory-constrained device keeps the memory rule below (iPhone / iPad, deviceMemory <= 4, a crash or death mark).
- if(i.all&&!i.memory){const cf=Math.min(PB_ALL_CPU_MAX,Math.max(PB_ALL_CPU_MIN,typeof i.cpu==='number'&&i.cpu>0&&isFinite(i.cpu)?i.cpu:PB_ALL_CPU_MIN)),tag=` cpu ${cf.toFixed(1)} a${(afford/1000).toFixed(1)}`;
-  if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
-  const etaX=(mbps:number)=>PB_ALL_BYTES_X*eta(mbps);// the pictures + snapshot files ride with the arrival packs
-  const ns=noSampleEstimate(c),dl=!ns&&c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
-  const mt=i.meter,mtOk=!!(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0);
-  if(dl){const e=etaX(dl);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s dl ${dl}`+tag,sure:true};}
-  // the measured prefetch already includes the per-request overhead the k factor of PB_ALL_GAIN_MS prices (k ~1.4): no double count
-  if(mt&&mtOk){const mbps=mt.bytes*8/(mt.ms*1000),e=etaX(mbps);return {packs:e<=afford*PB_ALL_METER_X,reason:`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`+tag,sure:false};}
-  if(c?.effectiveType==='3g')return {packs:false,reason:'ect-3g',sure:true};
-  return {packs:true,reason:(ns?'nosample':'nodata')+tag,sure:false};}
+ const mt0=i.meter,line=i.line??(mt0&&mt0.bytes>=PB_MIN_SAMPLE_BYTES&&mt0.ms>0?mt0.bytes*8/(mt0.ms*1000):0);
+ // `pb_all`: the packs still to come + the small files, on what the line carries, against the time they save on this chip. Nothing measured = the
+ // packs. 2g / Save-Data = the phone's own build. A phone with little memory (iPhone / iPad, deviceMemory <= 4, a crash or death mark) keeps the
+ // memory rule below. SPEED-1 (Dec 29 2026): Chrome's own estimate has no say any more, the pictures are not waited for and not counted, and the
+ // answer is final (`sure`): it was given on the title from the same line, so only a line that has collapsed since turns it round.
+ if(i.all&&!i.memory){const tag=` cpu ${(afford/PB_ALL_GAIN_MS).toFixed(1)} a${(afford/1000).toFixed(1)}`;
+  if(!(line>0))return {packs:true,reason:'nodata'+tag,sure:true};
+  const e=eta(line)+PB_SMALL_BYTES*8/(line*1000);return {packs:e<=afford*(i.turn??1),reason:`eta ${(e/1000).toFixed(1)}s line ${line.toFixed(1)}`+tag,sure:true};}
  // MEMORY rule (release-2, Dec 1): the device build is what kills a 4 GB iPhone, so the packs win unless 2g / slow-2g or very slow
  if(i.memory){const why='memory '+i.memory;
-  if(c?.effectiveType&&/^(slow-2g|2g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
-  const mt=i.meter;
-  if(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps),r=`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`;
+  if(line>0){const e=eta(line),r=`eta ${(e/1000).toFixed(1)}s measured ${line.toFixed(1)}`;/* SPEED-1: the whole page's line when it is known: the packs' own meter read a fifth of it while the pictures ran beside them, and sent iPhones on 3 to 5 Mbit/s to the build that kills them */
    return e>PB_MEMORY_MAX_MS?{packs:false,reason:'very-slow '+r,sure:false}:{packs:true,reason:why+' '+r,sure:true};}
   const dl=c&&typeof c.downlink==='number'&&c.downlink>0?c.downlink:0;
   if(dl){const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return e>PB_MEMORY_MAX_MS?{packs:false,reason:'very-slow '+r,sure:true}:{packs:true,reason:why+' '+r,sure:true};}
   return {packs:true,reason:why,sure:true};}
- if(c?.effectiveType&&/^(slow-2g|2g|3g)$/.test(c.effectiveType))return {packs:false,reason:'ect-'+c.effectiveType,sure:true};
  const dl=c&&typeof c.downlink==='number'&&c.downlink>0&&c.downlink<PB_DOWNLINK_CAP_MBPS?c.downlink:0;
  if(dl){if(dl<PB_SLOW_DOWNLINK_MBPS&&!i.area)return {packs:false,reason:`downlink ${dl}`,sure:true};const e=eta(dl),r=`eta ${(e/1000).toFixed(1)}s dl ${dl}`;return {packs:e<=afford,reason:r,sure:true};}
- const mt=i.meter;
- if(mt&&mt.bytes>=PB_MIN_SAMPLE_BYTES&&mt.ms>0){const mbps=mt.bytes*8/(mt.ms*1000),e=eta(mbps);const r=`eta ${(e/1000).toFixed(1)}s measured ${mbps.toFixed(1)}`;return {packs:e<=afford,reason:r,sure:false};}
+ if(line>0){const e=eta(line);return {packs:e<=afford,reason:`eta ${(e/1000).toFixed(1)}s measured ${line.toFixed(1)}`,sure:false};}
  return {packs:true,reason:'nodata',sure:false};
 }

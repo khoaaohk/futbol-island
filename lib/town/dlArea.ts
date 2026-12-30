@@ -29,10 +29,17 @@ let mode:DlMode|undefined;
 /** night-fixes (Dec 6 2026, real XS: arriving on /play by client-side navigation from /privacy ignored the switch): the root island
  *  preload imports this module on any page, so the mode is cached only once read ON /play (the URL at /play time); other pages read
  *  their own URL each call. */
-export function dlAreaMode():DlMode{if(mode!==undefined)return mode;let s='',at='';try{const l=(globalThis as unknown as {location?:{search?:string;pathname?:string}}).location;s=l?.search??'';at=l?.pathname??'';}catch{/* none */}
- const m=dlAreaModeOf(typeof s==='string'?s:'');if(typeof window!=='undefined'&&typeof at==='string'&&/^\/play(\/|$)/.test(at)){mode=m;if(m!=='off')rtBuffer();}return m;}
+const here=()=>{try{const l=(globalThis as unknown as {location?:{search?:string;pathname?:string}}).location;return {q:String(l?.search??''),play:/^\/play(\/|$)/.test(String(l?.pathname??''))};}catch{return {q:'',play:false};}};
+export function dlAreaMode():DlMode{if(mode!==undefined)return mode;const {q,play}=here(),m=dlAreaModeOf(q);if(typeof window!=='undefined'&&play){mode=m;if(m!=='off')rtBuffer();}return m;}
+/** SPEED-1 (Dec 29 2026, `lag_packfirst`, ON by default; `&lag_packfirst=0` or `&lag=0` = the order before): what a first visit downloads, in
+ *  which order (docs/performance-guide.md, "The first download in the order the island needs it"): the packs start when the game's code is in,
+ *  the small files before them, several packs at once, the pictures after them (each shows one flat colour until it lands), the shore field last. */
+export function packFirst():boolean{if(first!==undefined)return first;const {q,play}=here(),v=!/[?&]lag(_packfirst)?=0(&|$)/.test(q);if(play)first=v;return v;}
+let first:boolean|undefined;
 /** the behaviour changes (a, b, c) */
 export const dlOn=()=>dlAreaMode()==='on';
+/** the critical gate below is in use */
+const gated=()=>dlOn()||packFirst();
 /** the ledger lines */
 export const dlLog=()=>dlAreaMode()!=='off';
 export const DL_PACK_LANES=3;
@@ -56,15 +63,16 @@ const clock=()=>{try{return performance.now();}catch{return Date.now();}};
 function open(why:string){if(critical)return;critical=true;if(capTimer)clearTimeout(capTimer);capTimer=null;const w=waiters;waiters=[];if(dlLog())beacon(('dl:critical '+why).slice(0,72));for(const f of w){try{f();}catch{/* caller's */}}}
 /** Resolves when the critical set is in (at once when it is, or with the switch off). */
 export function dlAfterCritical():Promise<void>{
- if(critical||!dlOn())return Promise.resolve();
+ if(critical||!gated())return Promise.resolve();
  return new Promise(r=>{waiters.push(r);if(!capTimer&&typeof setTimeout==='function')capTimer=setTimeout(()=>open('cap'),DL_CRITICAL_CAP_MS);});
 }
 /** Load milestones: 'prefetch' (title pack prefetch done), 'merge' (the build reached chunk-merge), 'phase1' (spawn packs in), 'f0'. */
 export function dlMark(name:'prefetch'|'merge'|'phase1'|'f0'){
+ if(packFirst()&&(name==='prefetch'||name==='phase1'||name==='f0'))open(name);
  if(!dlLog())return;const t=clock();if(!marks.has(name))marks.set(name,t);
  if(name==='prefetch'||name==='phase1'||name==='f0')open(name);
  if(name==='phase1'){const m=marks.get('merge');if(m!==undefined&&t-m>DL_WAIT_REPORT_MS)beacon(`dl:wait packs ${Math.round(t-m)}ms`);}
- if(name==='f0'){ledgerLine('f0',0,Infinity);if(typeof setTimeout==='function'){const f0=performance.timeOrigin+t;setTimeout(()=>ledgerLine('60',f0,f0+60000),60500);}}
+ if(name==='f0')void import('./dlLedger').then(L=>{const f0=performance.timeOrigin+t;L.ledgerLine('f0',0,f0);setTimeout(()=>L.ledgerLine('60',f0,f0+60000),60500);},()=>{});/* the ledger is its own file, fetched only with the switch */
 }
 /** The build's picture wait ended after `ms` (world.ts). */
 export function dlTexWait(ms:number){if(dlLog()&&ms>DL_WAIT_REPORT_MS)beacon(`dl:wait tex ${Math.round(ms)}ms`);}
@@ -79,33 +87,5 @@ export function dlTexWaitOk(since:number,now:number,base:number):boolean{
  return now-since<DL_TITLE_TEX_MS&&now-tapSeen<base;
 }
 
-// ---- the ledger (Resource Timing) -------------------------------------------------------------------------------------------------
-export type DlBucket='p'|'t'|'j'|'s'|'a'|'o';
-/** The ledger bucket of a URL: p = island packs, t = pictures (KTX2 / raw atlases / the basis transcoder), j = JS, s = other island files
- *  (manifest, side files, snapshot leftovers, shore field), a = audio, o = the rest (HTML, CSS, fonts, images, API). Pure. */
-export function dlBucket(url:string):DlBucket{
- const u=String(url).split('?')[0];
- if(/\/island\/p\/[0-9a-f]{16}\.bin$/.test(u))return 'p';
- if(/\.(ktx2|rgbz)$/.test(u)||/\/basis\//.test(u))return 't';
- if(/\/island\//.test(u))return 's';
- if(/\/_next\/static\/.*\.js$/.test(u))return 'j';
- if(/\.(mp3|m4a|aac|ogg|wav|opus)$/.test(u))return 'a';
- return 'o';
-}
-/** One ledger line from entries {name, transferSize, encodedBodySize, responseEnd (page clock)}: bytes that ended in (from, to] (epoch ms). Pure. */
-export function dlLedger(entries:readonly {name:string;transferSize?:number;encodedBodySize?:number;responseEnd:number}[],origin:number,from:number,to:number){
- const b:Record<DlBucket,number>={p:0,t:0,j:0,s:0,a:0,o:0};let n=0,all=0;
- for(const e of entries){const end=origin+e.responseEnd;if(!(end>from&&end<=to))continue;const by=e.transferSize||e.encodedBodySize||0;if(!by)continue;
-  b[dlBucket(e.name)]+=by;all+=by;n++;}
- return {all,n,b};
-}
-const mb=(x:number)=>(x/1048576).toFixed(x>=1048576*10?0:1).replace(/^0\./,'.');
-export function dlLedgerText(tag:string,l:ReturnType<typeof dlLedger>):string{
- return `dl:${tag} ${mb(l.all)}MB ${l.n} p${mb(l.b.p)} t${mb(l.b.t)} j${mb(l.b.j)} s${mb(l.b.s)}${tag==='f0'?'':' a'+mb(l.b.a)} o${mb(l.b.o)}`;
-}
-function ledgerLine(tag:string,from:number,to:number){
- try{const P=performance;const es=P.getEntriesByType('resource') as PerformanceResourceTiming[];
-  beacon(dlLedgerText(tag,dlLedger(es,P.timeOrigin,from,to===Infinity?P.timeOrigin+P.now():to)));}catch{/* no Resource Timing */}
-}
 /** Tests only. */
-export function __dlResetForTest(m?:DlMode){mode=m;critical=false;waiters=[];if(capTimer)clearTimeout(capTimer);capTimer=null;marks.clear();tapSeen=0;}
+export function __dlResetForTest(m?:DlMode,pf=false){mode=m;first=pf;critical=false;waiters=[];if(capTimer)clearTimeout(capTimer);capTimer=null;marks.clear();tapSeen=0;}

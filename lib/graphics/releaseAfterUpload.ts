@@ -82,3 +82,6 @@ export function releaseAfterUpload<X extends T.Texture>(texture:X):X{
  texture.onUpdate=(function(this:unknown,tex:T.Texture){if(prev)prev.call(this,tex);releaseSource(texture);}) as unknown as T.Texture['onUpdate'];
  return texture;
 }
+/** A texture that gets a NEW source after its first one was released (lib/town/islandTextures.ts: a stand-in becomes its picture): the
+ *  release is armed again for the new one, and only for it. */
+export function releaseAgain<X extends T.Texture>(texture:X):X{released.delete(texture);texture.onUpdate=null as unknown as T.Texture['onUpdate'];return releaseAfterUpload(texture);}
