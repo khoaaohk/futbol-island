@@ -461,8 +461,8 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
           const ay=liveWorldYaw(fv,0,team==='gold'?-1:1),ax=Math.sin(ay),az=Math.cos(ay),g=fv.elevation??0;
           camPitch.x=fv.x;camPitch.z=fv.z;camPitch.width=fv.width;camPitch.length=fv.length;camPitch.yaw=fv.yaw??0;camPitch.ground=g;
           const p=camera.position,base=Math.hypot(p.x-view.x,p.y-g,p.z-view.z);
-          let look=0;if(camCtl.shown==='side'&&!replayShown){const b=fieldBall(format),t=sideLead((view.x-fv.x)*ax+(view.z-fv.z)*az,b?(b.position.x-fv.x)*ax+(b.position.z-fv.z)*az:NaN,view.onBall,camPitch,camera.aspect);
-            look=sideAt=reduced||camCtl.w<=0||!Number.isFinite(sideAt)?t:sideAt+(t-sideAt)*(1-Math.exp(-dt*2));}
+          let look=0;if(camCtl.shown==='side'&&!replayShown){const b=fieldBall(format),t=sideLead((view.x-fv.x)*ax+(view.z-fv.z)*az,b?(b.position.x-fv.x)*ax+(b.position.z-fv.z)*az:NaN,view.onBall||view.incoming||view.inShotRange&&view.possession!=='opp'/* Shoot may be up: the goal too */,camPitch,camera.aspect);
+            look=sideAt=reduced||camCtl.w<=0||!Number.isFinite(sideAt)?t:sideAt+(t-sideAt)*(1-Math.exp(-dt*(t>sideAt&&view.inShotRange?5:2)));}
           if(way!==null&&upKey<3&&camCtl.shown==='close'){upClose(view.x,view.z,ax,az,g,camGoal);goal=camGoal;}
           else if(joinCamFrame(camCtl.shown,view.x+ax*look,view.z+az*look,ax,az,camPitch,camera.aspect,base,camGoal)){goal=camGoal;if(upKey===4&&camCtl.shown==='close'){goal.ex=2*goal.lx-goal.ex;goal.ez=2*goal.lz-goal.ez;}}
         }
