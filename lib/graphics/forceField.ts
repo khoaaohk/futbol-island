@@ -9,8 +9,8 @@ import { FIELD_CENTER_Y, FIELD_RADIUS } from '../town/forceFieldBounce';
 export const FIELD_GREEN = '#5fe39a';
 
 const VERT = /* glsl */`
-attribute vec4 aField; // alpha, shake (0..1), ripple progress (0..1, >= 1 none), seed
-attribute vec3 aHit;   // impact direction (unit, dome space)
+attribute vec4 aField; 
+attribute vec3 aHit;   
 uniform float uTime;
 varying vec3 vN; varying vec3 vView; varying float vAlpha; varying float vRipple; varying float vBand;
 void main(){

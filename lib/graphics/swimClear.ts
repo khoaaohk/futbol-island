@@ -88,7 +88,7 @@ export function createSwimClear(scene:T.Scene,opts:{hole?:boolean}={}){
    {float d=isleSample(vBedXZ).r;
     diffuseColor.rgb=mix(diffuseColor.rgb*.95,${seaBlue(SEA_GLSL.shallow)},(1.-smoothstep(${SEA_SHALLOWS.from.toFixed(1)},${SEA_SHALLOWS.reach.toFixed(1)},d))*${SEA_SHALLOWS.mix.toFixed(2)})*${SWIM_BED.deep.toFixed(2)};
     diffuseColor.rgb=mix(diffuseColor.rgb,${SEA_GLSL.shoreSand},seaSandW(d));
-    // Out past the shallows the floor sinks into the dark sea (no pale patch): darker and bluer with the shore distance.
+    
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.1,.4,.46),smoothstep(10.,30.,d)*.6);
     float e=length(vBedP/vec2(${SWIM_BED.shadowR[0].toFixed(2)},${SWIM_BED.shadowR[1].toFixed(2)}));diffuseColor.rgb*=1.-uSwimShadow*(1.-smoothstep(.35,1.,e));}`);
  };

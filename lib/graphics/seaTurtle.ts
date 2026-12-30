@@ -206,17 +206,17 @@ void stPose(inout vec3 p,inout vec3 n,float t,float ph,float k){
  float sd=p.z<0.?-1.:1.,w=aTw.y;
  float cyc=fract(t*.25+ph),th=clamp(cyc/.6,0.,1.)*6.28318;
  float gl=smoothstep(.56,.68,cyc)*(1.-smoothstep(.9,1.,cyc)),st=1.-gl;
- if(part>1.5&&part<2.5){// front flipper: figure-8 stroke, bending and feathering along the blade; swept back in the glide
+ if(part>1.5&&part<2.5){
   vec3 pv=vec3(-.17,-.02,.19*sd),q=p-pv,sp=normalize(vec3(.35,0.,.94*sd));
   float el=mix(-.06,mix(.58*cos(th)-.04,-.1,gl),k),sw=mix(.12,mix(.28*sin(th)+.12*sin(2.*th),.55,gl),k);
   float bend=k*w*w*mix(-.5*sin(th+.7),.1,gl),tw=k*w*st*.45*sin(th);
   q=stRot(q,sp,tw*sd);n=stRot(n,sp,tw*sd);
   float a=-sd*(el+bend);q=stRot(q,vec3(1.,0.,0.),a);n=stRot(n,vec3(1.,0.,0.),a);
   float b=sd*sw;q=stRot(q,vec3(0.,1.,0.),b);n=stRot(n,vec3(0.,1.,0.),b);p=pv+q;}
- else if(part>2.5&&part<3.5){// hind flippers: a gentle trim, steering in the glide
+ else if(part>2.5&&part<3.5){
   vec3 pv=vec3(.22,-.035,.1*sd),q=p-pv;float el=k*(st*.16*sin(th+1.2)+gl*.06),sw=k*.1*sin(t*.5+ph*6.28);
   float a=-sd*el*(.4+.6*w);q=stRot(q,vec3(1.,0.,0.),a);n=stRot(n,vec3(1.,0.,0.),a);q=stRot(q,vec3(0.,1.,0.),sw*sd);n=stRot(n,vec3(0.,1.,0.),sw*sd);p=pv+q;}
- else if(part>3.5&&part<4.5){// head: bob against the stroke, the neck stretching out and back slowly
+ else if(part>3.5&&part<4.5){
   p.x-=w*k*.02*(.5+.5*sin(t*.39+ph*6.28));vec3 pv=vec3(-.25,0.,0.),q=p-pv;float a=w*k*(.07*sin(th+1.6)*st+.03*sin(t*.6+ph*3.));
   q=stRot(q,vec3(0.,0.,1.),a);n=stRot(n,vec3(0.,0.,1.),a);p=pv+q;}
  else if(part>4.5){float a=w*k*.15*sin(t*1.3+ph*6.28);p.z+=a*(p.x-.29)*.8;}

@@ -2828,7 +2828,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   if(comicPool){poolMaterial.onBeforeCompile=sh=>{
     sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',poolBias).replace('#include <common>','#include <common>\nvarying float vBeam;').replace('#include <color_vertex>','#include <color_vertex>\nvBeam=0.;\n#ifdef USE_INSTANCING_COLOR\nvBeam=step(6.,instanceColor.r)+step(14.,instanceColor.r);vColor.r-=8.*vBeam;\n#endif');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vBeam;').replace('#include <map_fragment>',`vec4 sampledDiffuseColor=texture2D(map,vMapUv);
-if(vBeam>1.5){vec2 fp=vMapUv*2.-1.;fp*=fp;float ff=clamp(1.-dot(fp,fp),0.,1.);sampledDiffuseColor=vec4(1.,.76,.44,ff*ff*(3.-2.*ff));}// a floodlit pitch (lighting 2): one even warm-white field, flat over the pitch, easing to nothing past the touchlines (a rounded rectangle; no core, no ring)
+if(vBeam>1.5){vec2 fp=vMapUv*2.-1.;fp*=fp;float ff=clamp(1.-dot(fp,fp),0.,1.);sampledDiffuseColor=vec4(1.,.76,.44,ff*ff*(3.-2.*ff));}
 else if(vBeam>.5){float bt=1.-vMapUv.y,bw=.34+.66*bt,bx=(vMapUv.x-.5)*2./bw,be=max(0.,1.-bx*bx),bf=1.-bt;sampledDiffuseColor=vec4(1.,.6,.26,be*be*smoothstep(0.,.07,bt)*bf*sqrt(sqrt(bf))*(.3+.1/bw));}
 diffuseColor*=sampledDiffuseColor;`);};poolMaterial.customProgramCacheKey=()=>'night-pool-comic-v5';}if(paceDue())yield;
   trainRun?.useNightPool(poolMaterial);// POLISH 3: the trains' night glow shares this material (trainNightGlow.ts)

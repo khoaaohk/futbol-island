@@ -188,7 +188,7 @@ float comicLit=1.;vec3 comicSun=vec3(0.),comicBounce=vec3(0.),comicFill=vec3(0.)
 		 cSh=smoothstep(${f(.5-B.shadowEdge)},${f(.5+B.shadowEdge)},cSh);
 		 float cB=(${f(B.halfTone)}*smoothstep(${f(B.shade-.03)},${f(B.shade+.03)},cNL)+${f(1-B.halfTone)}*smoothstep(${f(B.half-B.soft)},${f(B.half+B.soft)},cNL))*cSh;
 		 comicLit=min(comicLit,cB);
-${''/* warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour */}		 float cUp=dot(geometryNormal,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));// world up in view space (no matrix multiply)
+${''/* warm bounce: a shaded upright face (a wall foot, a ramp side) catches a little of the sunlit ground's colour */}		 float cUp=dot(geometryNormal,vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));
 		 comicBounce+=comicSun*vec3(1.,.7,.42)*(${f(B.bounce)}*(1.-cB)*saturate(1.-abs(cUp)*1.4));
 		 directLight.color=comicSun*cB/max(cNL,.05);}
 		#endif
@@ -200,7 +200,7 @@ ${''/* warm bounce: a shaded upright face (a wall foot, a ramp side) catches a l
 			${HEMI_LINE}
 			#else
 			{vec3 cS=hemisphereLights[ i ].skyColor,cH=mix(getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ),cS,.7);
-			 comicFill=cH;irradiance+=mix(cH,max(cH,vec3(dot(cS,vec3(.3333)))*vec3(1.05,1.,.9)),comicLit)+comicBounce;comicBounce=vec3(0.);}// lit fill >= the shade fill in every channel
+			 comicFill=cH;irradiance+=mix(cH,max(cH,vec3(dot(cS,vec3(.3333)))*vec3(1.05,1.,.9)),comicLit)+comicBounce;comicBounce=vec3(0.);}
 			#endif`);
  return head+out;
 }
@@ -317,7 +317,7 @@ const PX_LINE='vec4 px=texture2D(tColor,vUv);gl_FragColor=vec4(px.rgb,1.);';
 const COMPOSITE_FRAG=/* glsl */`
 uniform sampler2D tColor,tDepth;uniform vec2 uTexel,uLin;uniform float uW,uGrain,uSoft,uDof,uOld;uniform vec3 uInk,uHaze;uniform vec4 uRange,uUw;
 varying vec2 vUv;varying float vUwRow;
-float lin(float d){return uLin.x-d*uLin.y;}// 1 / view depth = (far - d (far - near)) / (near far), its two constants worked out on the CPU (15 ALU less over the five reads: pays for the under-water test)
+float lin(float d){return uLin.x-d*uLin.y;}
 float iz(vec2 uv){return lin(texture2D(tDepth,uv).r);}
 void main(){
 ${''/* Depth softness (owner Nov 27: "further away things should be a little blur for depth"), tier 1, in this same pass (no extra read): far rises from COMIC_DEPTH.from to .to metres; far ink is thinner and fades sooner, far colour eases toward the horizon colour and loses a little saturation. uSoft 0 (lessons) = the look as before. */} float d0=texture2D(tDepth,vUv).r,c=lin(d0),far=smoothstep(uRange.x,uRange.y,1./c)*uSoft;
@@ -338,8 +338,8 @@ ${''/* tier 2 (dof=1, default on desktops): a small far-only blur, eight more re
   gl_FragColor.rgb=b/12.;}
  {float lum=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(lum),uHaze,${COMIC_DEPTH.haze.toFixed(2)}),fw*uUw.w);}
  gl_FragColor.rgb=mix(gl_FragColor.rgb,uInk,e*.88);
- vec2 g=floor(gl_FragCoord.xy/uW);float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);// even white grain, one cell per ink width
- gl_FragColor.rgb*=1.+(h-.5)*uGrain*(1.-sky);// paper grain on the world, never on the sky (a clean gradient)
+ vec2 g=floor(gl_FragCoord.xy/uW);float h=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);
+ gl_FragColor.rgb*=1.+(h-.5)*uGrain*(1.-sky);
 }`;
 export const COMIC_COMPOSITE_FRAG=COMPOSITE_FRAG;
 /** aa=ink / moveink only: the same composite with the smoother after the centre colour read (the default program is untouched). */

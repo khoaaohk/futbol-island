@@ -273,7 +273,7 @@ ${kind==='path'?`{vec2 sa=abs(vGT.xz-vec2(${f(S.rects[0][0])},${f(S.rects[0][1])
 #ifndef COMIC_LOOK
   vec2 sp=vGT.xz*${(1/S.size).toFixed(5)},sc=floor(sp),sf=abs(fract(sp)-.5);
   // joint: distance to the nearest slab edge (m), widened to the pixel's footprint on the ground and faded as it goes under a pixel
-  // per-slab tone: a low-discrepancy sequence of the slab index (no sin hash), ±2.5 %
+  
 
   float px=.0011/gl_FragCoord.w,dj=(.5-max(sf.x,sf.y))*${f(S.size)},jl=(1.-smoothstep(0.,max(px,${f(S.joint)})*1.5,dj))*min(1.,${f(S.joint*2)}/px);
   diffuseColor.rgb*=(1.+.05*(fract(dot(sc,vec2(.754877,.569840)))-.5))*(1.-.16*jl);

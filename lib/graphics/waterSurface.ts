@@ -171,7 +171,7 @@ export function setShore(texture:T.Texture|null,box:T.Vector4|null,strength:numb
 export const SHORE_GLSL=/* glsl */`
 uniform float uWaterTime,uSwashClock,uWaterDetail,uShore,uIsle;uniform vec3 uWaterNight;uniform sampler2D uShoreTex,uIsleTex;uniform vec4 uShoreBox,uIsleBox;uniform vec3 uSunDir;
 const float SWASH_P=${SWASH_PERIOD.toFixed(2)},SWELL_L=${SWELL_LENGTH.toFixed(2)};const vec2 SWELL_SKEW_V=vec2(${SEA_STATE.skewV.map(v=>v.toFixed(5)).join(',')});
-float seaSandW(float d){return exp(d*${(-1/SEA_SHALLOWS.sandFall).toFixed(4)})*${SEA_SHALLOWS.sandMix.toFixed(2)};}// no clamp: d < 0 is land (the plane is hidden there), within a metre of it the weight is under 1.1
+float seaSandW(float d){return exp(d*${(-1/SEA_SHALLOWS.sandFall).toFixed(4)})*${SEA_SHALLOWS.sandMix.toFixed(2)};}
 vec4 shoreSample(vec2 xz){return texture2D(uShoreTex,clamp((xz-uShoreBox.xy)/uShoreBox.zw,0.,1.));}
 float shoreEdge(vec2 xz){vec2 uv=(xz-uShoreBox.xy)/uShoreBox.zw;return smoothstep(0.,.14,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));}
 float waterHash(float n){return fract(sin(n*127.1)*43758.5453);}
@@ -330,11 +330,11 @@ float waterRibbon(vec2 q,float n,float t,float sc,float pxm){
  vec2 c=floor(p),f=.5-(p-c);float d1=8.,d2=8.,ta=.3*t,tb=ta+6.2832;
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),h=glimHash2(c+o);
   vec2 r=o+f+.38*sin(ta+h*tb);float e=dot(r,r);if(e<d1){d2=d1;d1=e;}else d2=min(d2,e);}
- float w=.034+1.5*pxm/cs;// pxm: the pixel footprint (m), taken outside any branch
+ float w=.034+1.5*pxm/cs;
  return (1.-smoothstep(0.,w,sqrt(d2)-sqrt(d1)))*min(1.,.045/w*1.6)*(.3+.7*smoothstep(-.4,.9,sin(t*.7+p.x*2.3-p.y*1.7+n*4.)));}
 vec3 waterGlitter(vec2 xz,float pxm,float lobe,float clump){
  #if NUM_DIR_LIGHTS>0
- if(uWaterDetail<.5)return vec3(0.);// the still path (reduced motion, heat tiers 3-4, governor slow): no glitter
+ if(uWaterDetail<.5)return vec3(0.);
  float k=uSunGlitter*(1.-smoothstep(.055,.11,pxm));if(k<=0.)return vec3(0.);
  vec2 p=xz*1.8+uWaterTime*vec2(.05,.021),c=floor(p),f=p-c;float h=glimHash(c);if(h>(.008+.3*lobe*lobe)*smoothstep(.3,.75,clump)*1.5)return vec3(0.);
  float h2=fract(h*61.7+.13),h3=fract(h*23.3+.37),tw=.5-.5*cos(6.2832*(uWaterTime*(.3+.35*h2)+h3)),r=min(max(.6,12.*pxm),.95);
@@ -385,7 +385,7 @@ const SKY_SEA_ALBEDO=/* glsl */`
      {float fr=smoothstep(40.,150.,distance(vWaterXZ,cameraPosition.xz))*(1.-nearK);
       if(fr>0.){vec2 q=vWaterXZ;float pn=sin(q.x*.0071+1.3*sin(q.y*.0053))*sin(q.y*.0064+1.1*sin(q.x*.0047+uWaterTime*.004));
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.2,.3),fr*smoothstep(.15,.85,pn)*.5);// deep blue-green patches
-       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.1,.46,.52),fr*smoothstep(.5,.95,-pn)*.28);// lighter shoal streaks
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.1,.46,.52),fr*smoothstep(.5,.95,-pn)*.28);
        float sb=sin(dot(q,vec2(.096,.128))+1.4*sin(q.x*.011+q.y*.006)-uWaterTime*.5);
        diffuseColor.rgb*=1.+fr*.1*sb*(1.-smoothstep(1.2,4.,pxS));}}`;
 const SKY_SEA_FAR=/* glsl */`
@@ -621,7 +621,7 @@ export function patchOceanMaterial(material:T.MeshStandardMaterial){
     // chop's heading changes across the sea from the same single fetch.
     float chopF=clamp(seaN+s.b-.5,0.,1.);vec4 rippleA=texture2D(map,rUv+uWaterTime*vec2(.014,.006));float rp=mix(rippleA.r,rippleA.g,chopF);
     if(uWaterDetail>1.5){vec4 rippleB=texture2D(map,vec2(rUv.y,-rUv.x)*1.37+uWaterTime*vec2(-.008,.012));rp=max(rp,mix(rippleB.g,rippleB.r,chopF));}
-    ripple=vec4(mix(${SEA_GLSL.rippleTint},vec3(1.),rp),1.);// the old #eef5ff-to-white tile tint
+    ripple=vec4(mix(${SEA_GLSL.rippleTint},vec3(1.),rp),1.);
     // The tile repeats every 32 m: patches of it fade out on the 14 m noise, so its strokes never line up into long streaks; glassy
     // lanes keep only a quarter of the chop.
     diffuseColor.rgb*=mix(vec3(.95),ripple.rgb,(.3+.7*smoothstep(.3,.7,s.g*.45+s.b*.4+seaN*.5-.15))*rough);
@@ -668,7 +668,7 @@ export function patchOceanMaterial(material:T.MeshStandardMaterial){
      #ifdef USE_MAP
      // Light streaks (WATER_GLIMMER_GLSL notes): soft ribbons, ALU only (no texture read), one layer on phones / the still path,
      // two on desktop; each fades to its mean sheen before its bands get thinner than ~2 px (no moire out at sea).
-     float H=vSeaCam.z,lr=distance(vWaterXZ,vSeaCam.xy),cr=distance(vWaterXZ,cameraPosition.xz);// vSeaCam: per vertex (look point, height)
+     float H=vSeaCam.z,lr=distance(vWaterXZ,vSeaCam.xy),cr=distance(vWaterXZ,cameraPosition.xz);
      float reachS=smoothstep(.1,6.,dd)*(1.-smoothstep(.5*H+15.,1.5*H+50.,lr))*(.5+.5*smoothstep(3.,.8*H+8.,cr));
      if(reachS>0.){float t=uWaterTime,nS=seaN+s.g-.5;waterLobe=waterSunLobe(vWaterXZ);// (Nov 11 2026: lobe + noise only where used)
       float k1=1.-smoothstep(.25,.6,pxS),st=k1*waterRibbon(mat2(.86,.51,-.51,.86)*vWaterXZ,nS,t,1.,pxS)+.04*(1.-k1);
@@ -677,7 +677,7 @@ export function patchOceanMaterial(material:T.MeshStandardMaterial){
       // A low camera (the fishing view, ~5 m up; Oct 19 2026 one shore) sees the ribbons big and near: they read as a white fog
       // over the clear window, so they fade to a hint below ~18 m of camera height (the walking / flying views are unchanged).
       // A high (jetpack) camera sees many cells at once: the net eases to ~60% above ~20 m so it never becomes a sheet.
-      waterStreak=st*reachS*(.75+.25*waterLobe)*(.12+1.38*nearS)*vSeaCam.w*(uWaterDetail<.5?.55:1.);// vSeaCam.w: the camera-height factor, per vertex
+      waterStreak=st*reachS*(.75+.25*waterLobe)*(.12+1.38*nearS)*vSeaCam.w*(uWaterDetail<.5?.55:1.);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.86,.9),min(waterStreak*.17,.27));
       // Sun glitter (waterGlitter): near the camera only (this branch), off the strip's swash (dd), on a uniform gate.
       if(uSunGlitter>0.)waterGlim=waterGlitter(vWaterXZ,pxS,waterLobe,nS+.5*ripple.r)*smoothstep(1.,3.5,dd);}

@@ -71,7 +71,7 @@ export const COMIC_HUMPBACK=`
  vec2 kq=vec2(p.x,p.z)/.42,kid=floor(kq),kf=fract(kq)-.5;
  col=mix(col,${lin(P.humpBack)}*1.8,csDisc(kf,.13)*step(.45,wsHash(kid))*step(4.2,p.x)*step(.3,p.y));
  vec2 e=vec2(p.x-4.65,p.y+.05);col=abs(p.z)>1.?csEye(col,e,.17):col;
- // Flippers (|z| > 1.25 under the body): white, the leading edge kept white, the trailing half a soft blue-grey; flukes dark above.
+ 
  float flip=step(1.25,abs(p.z))*step(p.y,-.4)*step(-.8,p.x);
  float lead=dot(vec2(p.x-3.7,abs(p.z)-1.2),normalize(vec2(3.5,4.1)));
  vec3 fl=mix(${lin(P.humpBelly)},${lin(P.humpGroove)},smoothstep(.28,.4,lead)*.8);
