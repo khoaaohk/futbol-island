@@ -18,11 +18,12 @@ type Ints=Int32Array;
 type Rd={b:Uint8Array;c:Ints;x:Uint32Array;i:number;id:string};
 const bad=(r:{id:string},what:string):never=>{throw new PrebuiltUnavailable('integrity',r.id+' v4 '+what);};
 
-/** Room for the numbers of one chunk, used between two yields only; gone 20 s after the last pack. */
-type Pad={n:number;ids:Ints;list:Ints;a:Ints;b:Ints;g:Ints;k:Ints;f:Float32Array};
+/** Room for the numbers of one LIST of one chunk: packs are read at the same time (three lanes in a flight), so nothing in here is good any more after a
+ *  `yield`. What a later list needs (K) belongs to the pack being read. Gone 20 s after the last pack. */
+type Pad={n:number;ids:Ints;list:Ints;a:Ints;b:Ints;g:Ints;f:Float32Array};
 let pad:Pad|null=null,timer:ReturnType<typeof setTimeout>|undefined;
 function room(n:number):Pad{
- if(!pad||pad.n<n){const m=Math.max(n,24576);pad={n:m,ids:new Int32Array(m),list:new Int32Array(3*m+3),a:new Int32Array(m),b:new Int32Array(m),g:new Int32Array(m),k:new Int32Array(m),f:new Float32Array(3*m)};}
+ if(!pad||pad.n<n){const m=Math.max(n,24576);pad={n:m,ids:new Int32Array(m),list:new Int32Array(3*m+3),a:new Int32Array(m),b:new Int32Array(m),g:new Int32Array(m),f:new Float32Array(3*m)};}
  return pad;}
 function letGo(){if(typeof setTimeout!=='function'||typeof clearTimeout!=='function')return;clearTimeout(timer);timer=setTimeout(()=>{pad=null;},20000);(timer as unknown as {unref?:()=>void}).unref?.();}
 
@@ -117,8 +118,9 @@ export function* decodeV4(buffer:ArrayBuffer,head:{v:number;z?:number[];chunks:u
  for(let i=0;i<LANES;i++){at[i]=end;if(!(z[i]>=0))bad(r,'lane');end+=z[i];}at[LANES]=end;if(end!==len||z[RAW]%8||z[X]%8||z[BOX]%8)bad(r,'length');
  r.c=at.slice();r.x=new Uint32Array(buffer,at[X],z[X]>>2);const bf=new Float32Array(buffer,at[BOX],z[BOX]>>2),bd=new Float64Array(buffer,at[BOX],z[BOX]>>3),raw=at[RAW];let bi=0,most=0;
  for(const c of chunks)most=Math.max(most,c.n,c.x?c.x[0]:0,...Object.values(c.a).map(a=>Array.isArray(a)?a[0]:0));
+ const K=new Int32Array(most);/* the steps of a chunk's normals, for its colours */
  for(const c of chunks){
-  const n=c.n,nv=c.u??n,attributes:Record<string,ChunkAttribute>={},{ids,list,a:A,b:B,g:G,k:K,f:F}=room(most);let map:Ints|null=null,index:PackChunk['index']=null,P:Float32Array|null=null,seen=false;
+  const n=c.n,nv=c.u??n,attributes:Record<string,ChunkAttribute>={},{ids,list,a:A,b:B,g:G,f:F}=room(most);let map:Ints|null=null,index:PackChunk['index']=null,P:Float32Array|null=null,seen=false;
   if(c.u!==undefined){map=new Int32Array(n);if(recent(r,RM,n,map,list)!==nv)bad(r,'vertices');}
   if(c.x){const m=c.x[0],out=c.x[1]?new Uint32Array(m):new Uint16Array(m);indexOf(r,m,n,out,list);index={array:out,type:c.x[1]?Q:U};}
   const W=packWeld.on&&map,small=!!packWeld.v;

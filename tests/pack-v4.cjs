@@ -21,17 +21,25 @@ function ground(key,w,far=0){const pos=[],nrm=[],col=[],uv=[],idx=[];for(let z=0
  return chunk(key,pos,nrm,col,uv,idx,{uvh:sec(Uint16Array.from({length:w*w*2},(_,i)=>i%700),'f16',2)});}
 const nan=ground('nan',9);{const p=new Float32Array(nan.attributes.position.bytes.buffer);p[4]=NaN;}nan.box=[0,-1,0,14,1,14];
 const one=chunk('one',[3,4,5],[0,0,1],[.5,.5,.5],[.25,.75],[0,0,0]),bare=chunk('bare',[0,0,0,1,0,0,0,1,0,1,0,0,0,1,0,1,1,0],null,null,null,null);
-const src=[boxes('boxes',60),ground('ground',40),ground('far',30,612.345),boxes('again',60,40),nan,one,bare,ground('big',265)];
+/** Boxes and slopes in the light the bake paints in (world.ts bakePiece): the colours that go into the lanes. */
+function lit(key,count){const c=boxes(key,count),f=a=>new Float32Array(a.bytes.buffer.slice(0)),n=f(c.attributes.normal),k=f(c.attributes.color),l=Math.hypot(288,198);for(let i=0;i<c.count;i++){if(i%24===0)for(let j=0;j<24;j++){const a=rnd()*6.28;if(j%8<4){n[(i+j)*3]=Math.cos(a)*.8;n[(i+j)*3+1]=.6;n[(i+j)*3+2]=Math.sin(a)*.8;}}
+  const s=(-288*n[i*3]+198*n[i*3+2])/l,y=n[i*3+1],F=y<-.5?.62:y>.7?1.03:1;k[i*3]*=F*(s>0?1+.12*s:1);k[i*3+1]*=F;k[i*3+2]*=F*(s>0?1-.12*s:1-.06*s);}
+ return {...c,attributes:{...c.attributes,normal:sec(n,'f32',3),color:sec(k,'f32',3)}};}
+const src=[boxes('boxes',60),lit('lit',120),lit('lit too',90),ground('ground',40),ground('far',30,612.345),boxes('again',60,40),nan,one,bare,ground('big',265)];
 const v3=P.encodePack(src,{filter:'q1'}),split=S.splitPack(v3),v4=V.encodeV4(split.chunks).buf,wrong=(a,b,id)=>{const r=compareV4(a,b,id);assert.deepEqual(r.wrong,[],id);return r;};
 {const r=wrong(v3,v4,'made up'),z=b=>zlib.gzipSync(b,{level:9}).length;assert.ok(z(v4)<z(v3)*.95,'smaller: '+z(v3)+' -> '+z(v4));console.log(`1. ${src.length} shapes, ${src.reduce((n,c)=>n+c.count,0)} corners: ${z(v3)} -> ${z(v4)} bytes; the same bits, picture places to ${r.uv}: ok`);
  for(const c of split.chunks)wrong(S.buildPack([c],3,'q1'),V.encodeV4([c]).buf,'alone '+c.key);}
 {assert.ok(V.encodeV4(S.splitPack(v3).chunks).buf.equals(v4),'the same bytes twice');const head=JSON.parse(v4.subarray(8,8+v4.readUInt32LE(4)));L.packWeld.on=true;const dec=L.decodePack(ab(v4),'o'),out=V.outline(v4,head);
  assert.deepEqual(out.map(c=>[c.key,c.head.count,c.sphere,c.box.map(Math.fround)]),dec.map(c=>[c.key,c.count,c.sphere,c.box.map(Math.fround)]));assert.deepEqual(S.splitPack(v4).chunks.map(c=>c.key),src.map(c=>c.key));console.log('2. writer: the same bytes twice; the outline says what a decode says: ok');}
-const lists=c=>[...Object.values(c.attributes).map(a=>a.array),...(c.index?[c.index.array]:[]),...(c.w?[c.w]:[])];
+const SMALL=D.loadTs('lib/town/islandPackSmall.ts',{'./islandPacks':L}),lists=c=>[...Object.values(c.attributes).map(a=>a.array),...(c.index?[c.index.array]:[]),...(c.w?[c.w]:[])];
 (async()=>{
  {const buf=ab(v4),a=L.decodePack(buf,'s'),long=new ArrayBuffer(v4.length+70000);new Uint8Array(long).fill(7);new Uint8Array(long).set(v4);const b=await L.decodePackSliced(long,'s',2,v4.length);
   for(const c of a)for(const l of lists(c))assert.notEqual(l.buffer,buf);assert.equal(b.length,a.length);a.forEach((c,k)=>{const x=lists(c),y=lists(b[k]);assert.equal(x.length,y.length);x.forEach((l,i)=>assert.ok(Buffer.from(l.buffer,l.byteOffset,l.byteLength).equals(Buffer.from(y[i].buffer,y[i].byteOffset,y[i].byteLength)),c.key));});
   console.log('3. nothing looks into the pack; in slices out of a longer buffer = in one go: ok');}
+/** Packs read at the same time (the packs of a flight: three at once, each gives way in the middle of a chunk) = one after the other. */
+async function atOnce(bufs,what){for(const phone of [true,false]){L.packWeld.on=phone;L.packWeld.v=phone?SMALL.decodeSmall:undefined;const alone=bufs.map(b=>L.decodePack(ab(b),'a')),all=await Promise.all(bufs.map((b,i)=>L.decodePackSliced(ab(b),'p'+i,-1/* gives way at every place it can */)));
+ alone.forEach((A,p)=>A.forEach((c,i)=>{const d=all[p][i];assert.equal(c.key,d.key);const x=lists(c),y=lists(d);assert.equal(x.length,y.length);x.forEach((l,k)=>assert.ok(Buffer.from(l.buffer,l.byteOffset,l.byteLength).equals(Buffer.from(y[k].buffer,y[k].byteOffset,y[k].byteLength)),`${what} ${c.key}: list ${k} is another one when packs are read at the same time`));}));}L.packWeld.on=true;L.packWeld.v=undefined;}
+{const c=split.chunks;await atOnce([v4,V.encodeV4([...c].reverse()).buf,V.encodeV4([c[2],c[0],c[9],c[1],c[3]]).buf],'made up');console.log('3b. three packs read at the same time = one after the other: ok');}
  {const hl=v4.readUInt32LE(4),head=()=>JSON.parse(v4.subarray(8,8+hl)),wh=h=>{const j=Buffer.from(JSON.stringify(h)),p=Buffer.alloc(((j.length+3)&~3)-j.length,32),l=Buffer.alloc(8);l.writeUInt32LE(P.MAGIC,0);l.writeUInt32LE(j.length+p.length,4);return Buffer.concat([l,j,p,v4.subarray(8+hl)]);};
   const refused=(b,why,d=L)=>assert.throws(()=>d.decodePack(ab(b),'x'),e=>e.reason==='integrity',why);let n=0;
   refused(v4.subarray(0,v4.length-200),'cut short');for(let i=0;i<V.LANES.length;i++)for(const d of [-1,1]){const h=head();h.z[i]+=d;refused(wh(h),'lane '+V.LANES[i]+(d>0?' longer':' shorter'));n++;}
@@ -42,6 +50,7 @@ const lists=c=>[...Object.values(c.attributes).map(a=>a.array),...(c.index?[c.in
  const root=path.join(base,'public/island');let real=0;for(const ptr of ['current.json','current-s2.json']){if(!fs.existsSync(path.join(root,ptr)))continue;const dir=path.join(root,JSON.parse(fs.readFileSync(path.join(root,ptr),'utf8')).comic,'packs'),m=JSON.parse(fs.readFileSync(path.join(dir,'manifest5.json'),'utf8'));let corners=0,n=0;
   for(let i=real%2;i<m.packs.length;i+=EVERY){const p=m.packs[i],raw=zlib.gunzipSync(fs.readFileSync(path.join(root,p.file.slice(8))));n++;let b=raw;if(m.v<5){const q=S.splitPack(raw);b=V.encodeV4(q.chunks).buf;wrong(raw,b,p.id);}
    L.packWeld.on=true;const dec=L.decodePack(ab(b),p.id);assert.deepEqual(dec.map(c=>c.key),p.chunks);for(const c of dec){corners+=c.count;const pos=c.attributes.position.array,nv=pos.length/3;for(const v of c.w??c.index.array)if(v>=nv)assert.fail(c.key+' corner '+v+' of '+nv);for(let v=0;v<pos.length;v++)if(pos[v]<c.box[v%3]-.002||pos[v]>c.box[v%3+3]+.002)assert.fail(c.key+' out of its box');}}
+  if(m.v>=5){const some=m.packs.filter((_,i)=>i%7===real).map(p=>zlib.gunzipSync(fs.readFileSync(path.join(root,p.file.slice(8)))));for(let i=0;i<some.length;i+=3)await atOnce(some.slice(i,i+3),ptr);}
   real++;console.log(`5. ${ptr}: ${n} packs of manifest v${m.v}, ${corners} corners${m.v<5?', written as v4 and compared':' hold together'}: ok`);}
  if(!real)console.log('5. SKIPPED (no bake here)');console.log('pack-v4: ok');
 })().catch(e=>{console.error(e);process.exit(1);});
