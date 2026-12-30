@@ -7,6 +7,7 @@ import {BELOW} from '../town/mapSheet';
 const there=(id:string)=>BELOW.find(b=>b.id===id)!.glyph;
 const P={
  /** A coral. */coral:'sM0 6.6V-.6C0-3-1.6-3.8-1.4-6.4M0 4.4C-3.6 3.8-4.8 2-4.8-.8M-4.8.6C-6.4-.4-6.8-1.8-6.6-3.6M0 2.4C3 1.8 4 .2 4-2.6M4-1.2C5.6-2.2 6.2-3.4 6-5.2',
+ /** A crate with a football in it (a football alone means here: found). */crate:there('ball-crate'),
  ship:there('captains-cup'),
  /** The octopus of the old pitch. */octopus:'fM-4.8-2.4a4.8 4.6 0 0 1 9.6 0C4.8-.4 3.8.6 3.4 2H-3.4C-3.8.6-4.8-.4-4.8-2.4z~M-2.8-2a1.05 1.05 0 1 0 2.1 0 1.05 1.05 0 1 0-2.1 0M.7-2a1.05 1.05 0 1 0 2.1 0 1.05 1.05 0 1 0-2.1 0~~sM-2.7 2C-3 4.4-4.8 5-6.6 3.8M-.9 2.4C-1 4.8-1.6 6-3 6.6M.9 2.4C1 4.8 1.6 6 3 6.6M2.7 2C3 4.4 4.8 5 6.6 3.8',
  ray:there('ray-meadow'),
@@ -27,4 +28,4 @@ const P={
  /** Garden eels. */eel:'sM-6 6.2H6M-2.6 6V.4C-2.6-2.4-5.6-1.2-5.6-3.6M2.6 6V-2C2.6-5.2 5.6-4 5.6-6.4',
 };
 /** By the id of the place (chartPlaces.ts); tests/sea-shapes.cjs: every place has one. */
-export const PLACE_PICTURE:Record<string,string>={'ball-crate':P.coral,'captains-cup':P.ship,'pauls-grotto':P.octopus,'kelp-trawler':P.ship,'ray-meadow':P.ray,'moon-arch':P.arch,'turtle-pool':P.turtle,'old-ground':P.goal,'lantern-caves':P.arch,'long-canyon':P.canyon,trench:P.canyon,'kelp-forest':P.kelp,dunes:P.sand,'quiet-canyon':P.canyon,'mangrove-roots':P.roots,'drop-off':P.drop,'starfish-flats':P.star,'lobster-rocks':P.claw,'open-blue':P.shoal,'night-garden':P.jelly,'deep-vents':P.vent,'cleaning-station':P.fish,'eel-garden':P.eel,nursery:P.shoal,'sand-waves':P.sand};
+export const PLACE_PICTURE:Record<string,string>={'ball-crate':P.crate,'captains-cup':P.ship,'pauls-grotto':P.octopus,'kelp-trawler':P.ship,'ray-meadow':P.ray,'moon-arch':P.arch,'turtle-pool':P.turtle,'old-ground':P.goal,'lantern-caves':P.arch,'long-canyon':P.canyon,trench:P.canyon,'kelp-forest':P.kelp,dunes:P.sand,'quiet-canyon':P.canyon,'mangrove-roots':P.roots,'drop-off':P.drop,'starfish-flats':P.star,'lobster-rocks':P.claw,'open-blue':P.shoal,'night-garden':P.jelly,'deep-vents':P.vent,'cleaning-station':P.fish,'eel-garden':P.eel,nursery:P.shoal,'sand-waves':P.sand};
