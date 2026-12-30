@@ -191,7 +191,7 @@ export function buildShoalDecals(spots:readonly DiveSpot[]){
  spots.forEach((spot,zi)=>{const L:DiveLayout=diveLayout(spot),V:[number,number,number,number,number,number,number][][]=[];
   for(let r=0;r<=DIVE_DECAL.rings;r++){const row:typeof V[number]=[],t=r/DIVE_DECAL.rings*DIVE_DECAL.reach;
    for(let s=0;s<(r?DIVE_DECAL.segs:1);s++){const a=s/DIVE_DECAL.segs*Math.PI*2,R=diveBlobR(spot,a)*t,x=spot.x+Math.cos(a)*R,z=spot.z+Math.sin(a)*R,cv=diveLayoutCover(L,(x-spot.x)/L.scale,(z-spot.z)/L.scale);
-    c.copy(heart).lerp(lane,cv.lane*.5).lerp(patch,Math.max(cv.coral*.7,cv.kelp*.6)).lerp(grass,cv.grass*.5);
+    if(!REEF_ON.m?.seaShoalTone?.(spot,t,a,c.copy(heart)))c.copy(heart).lerp(lane,cv.lane*.5).lerp(patch,Math.max(cv.coral*.7,cv.kelp*.6)).lerp(grass,cv.grass*.5);
     row.push([x,WATER_Y+DIVE_DECAL.lift,z,c.r,c.g,c.b,SHOAL_DECAL.alpha*(1-sm(.5,DIVE_DECAL.reach,t))]);}
    V.push(row);}
   const v=(p:typeof V[number][number])=>{P.push(p[0],p[1],p[2]);C.push(p[3],p[4],p[5],p[6]);Z.push(zi);};
@@ -210,7 +210,7 @@ export function createDivePreview(scene:T.Scene,bedAt?:(x:number,z:number)=>numb
  for(let i=0;i<DIVE_SLOTS;i++){const m=quiet(new T.Mesh(new T.BufferGeometry(),mat));m.name='dive-preview-'+i;meshes.push(m);k.push(0);cur.push(null);made.push(true);
   const t=quiet(new T.Mesh(new T.BufferGeometry(),tMat));t.name='dive-tells-'+i;tellMeshes.push(t);}
  const empty=meshes[0].geometry,emptyT=tellMeshes[0].geometry;
- const geoOf=(s:DiveSpot)=>{let g=cache.get(s.id);if(!g){g={geo:buildDivePreview(s,bedAt),tells:buildDiveTells(s)};cache.set(s.id,g);}return g;};
+ const geoOf=(s:DiveSpot)=>{let g=cache.get(s.id);if(!g){g={geo:REEF_ON.m?.buildSeaShoal?.(s,bedAt,previewDepth,smoothNormals)??buildDivePreview(s,bedAt)/* the plan of the sea below (seaShoal.ts); without it the old rooms' */,tells:buildDiveTells(s)};cache.set(s.id,g);}return g;};
  const asked=new Set<string>(),inSight=new Set<string>();let gone=false;
  /** The spot's shoal, or null while it waits for its turn (one that is in sight comes first; it fades in when it is there). */
  const soonGeo=(s:DiveSpot)=>{if(!turns||cache.has(s.id))return geoOf(s);

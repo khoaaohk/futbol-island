@@ -4,6 +4,7 @@
  * The seven reefs come from the island's own list (diveSpots.ts): names, finds and words stay theirs. The eight habitats (habitats.ts) follow after the seven first places.
  */
 import {HABITATS,HABITAT_MARKS} from './habitats';
+import {DIVE_SPOTS} from '../town/water/diveSpots';
 export type Mood=readonly [number,number,number];
 export type BigPlace={id:string;name:string;x:number;z:number;/** From this far you are there. */r:number;/** The water's light here, times the usual one. */mood?:Mood;/** The water between walls, where little light comes: its own shine, how thick it is, how strong the rays stand in it, times the usual. */shade?:Mood;/** Said once, as you arrive. */line:string;/** The lost ball and its lesson. */ball:{x:number;z:number;up:number;title:string;line:string}};
 export const FIRST_PLACES:readonly BigPlace[]=[
@@ -47,7 +48,7 @@ export function caveHill(x:number,z:number){if(Math.abs(x-233)>65||Math.abs(z-34
 /** The cut in the slope that leads from the deep bay to the main mouth, so you see it from far: 0..1. */
 export function caveCut(x:number,z:number){const ax=264,az=317.6,bx=290,bz=296,q=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2))),d=Math.hypot(x-ax-(bx-ax)*q,z-az-(bz-az)*q),v=Math.max(0,Math.min(1,(9.5-d)/4.5));return v*v*(3-2*v);}
 /** What stands in the big sea besides plants: built as you come near, taken away behind you (landmarks.ts). */
-export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor'|'drill'|/* the habitats' own (habitatMarks.ts) */'roots'|'boulders'|'vent'|'float'|'stars'|'pen'|'line'|'bommie'|/* training dummies one behind the other down a slope (ROWS) */'row';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number;/** Metres round its middle where the ground is levelled for it (0 = it stands on the ground as it is), and where no plant and no reef comes near. Not given = by its kind. */pad?:number;keep?:number};
+export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor'|'drill'|/* the habitats' own (habitatMarks.ts) */'roots'|'boulders'|'vent'|'float'|'stars'|'pen'|'line'|'bommie'|/* under the flag of a dive spot (spotMarks.ts) */'buoy'|/* training dummies one behind the other down a slope (ROWS) */'row';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number;/** Metres round its middle where the ground is levelled for it (0 = it stands on the ground as it is), and where no plant and no reef comes near. Not given = by its kind. */pad?:number;keep?:number};
 export const MARKS:readonly Mark[]=[
  ...[0,1,2,3,4].map(n=>({id:'ground-'+n,kind:'ground' as const,x:446,z:372,yaw:.42,s:1,r:40,n})),
  {id:'cave-main',kind:'cave',x:233,z:348,yaw:0,s:1,r:44,n:0},{id:'cave-side',kind:'cave',x:246,z:368,yaw:0,s:1,r:26,n:1},
@@ -56,7 +57,7 @@ export const MARKS:readonly Mark[]=[
  {id:'cup-ship',kind:'ship',x:306,z:-303,yaw:1.81,s:1,r:16,roll:-.22,pitch:-.10,n:2},{id:'trawler',kind:'ship',x:814,z:-266,yaw:1.39,s:1,r:16,roll:.20,pitch:-.12,n:3},
  {id:'kelp-stones',kind:'columns',x:858,z:-228,yaw:.3,s:1,r:20},
  {id:'dune-cup',kind:'cup',x:556,z:430,yaw:.6,s:1,r:16,up:-2.2,roll:.30,pitch:.16},
- {id:'quiet-gate',kind:'gate',x:913,z:119,yaw:-.26,s:1.3,r:26},{id:'moon-arch',kind:'arch',x:835,z:-14,yaw:.9,s:.42,r:14},
+ {id:'quiet-gate',kind:'gate',x:913,z:119,yaw:-.26,s:1.3,r:26},/* where one sees it from the island and where its old boot lies (diveLayout.ts, seaFinds.ts): it stood 6 m off, in the line of the buoy, with its crown out of the water round the float (owner, Dec 29 2026: "the dive spots don't match with what's underwater") */{id:'moon-arch',kind:'arch',x:829.6,z:-17,yaw:.9,s:.42,r:14,up:-.8},
  // on the ways between the places: something tall in the blue that calls you on
  {id:'stack-1',kind:'stack',x:404,z:318,yaw:.4,s:1,r:9,n:1},{id:'stack-2',kind:'stack',x:505,z:340,yaw:1.6,s:1.1,r:10,n:2},{id:'stack-3',kind:'stack',x:736,z:356,yaw:2.8,s:1.25,r:11,n:3},{id:'stack-4',kind:'stack',x:640,z:432,yaw:.9,s:1,r:9,n:4},{id:'stack-5',kind:'stack',x:872,z:300,yaw:2.1,s:1.1,r:10,n:5},{id:'stack-6',kind:'stack',x:912,z:-96,yaw:.2,s:1,r:9,n:6},{id:'stack-7',kind:'stack',x:330,z:404,yaw:1.2,s:1,r:9,n:7},{id:'stack-8',kind:'stack',x:894,z:182,yaw:3,s:1,r:9,n:8},
  {id:'ribs-1',kind:'ribs',x:390,z:276,yaw:.75,s:1,r:14,n:1},{id:'ribs-2',kind:'ribs',x:706,z:404,yaw:2.2,s:1,r:14,n:2},{id:'ribs-3',kind:'ribs',x:900,z:-170,yaw:.3,s:1,r:14,n:3},
@@ -70,6 +71,8 @@ export const MARKS:readonly Mark[]=[
  ...HABITAT_MARKS,
  // down the first slopes, where every dive begins (ROWS). Last in the list, no pad and no clearing: the ground and all that grows is as it was
  {id:'row-1',kind:'row',x:350,z:281,yaw:0,s:1,r:20,pad:0,keep:0},{id:'row-2',kind:'row',x:268,z:189,yaw:0,s:1,r:14,pad:0,keep:0},
+ // the wet half of the seven flags, at the same place
+ ...DIVE_SPOTS.map(d=>({id:'buoy-'+d.id,kind:'buoy' as const,x:d.x,z:d.z,yaw:0,s:1,r:3,pad:0,keep:0})),
 ];
 /** The first slopes were 20 m of bare sand (critic, Dec 28 2026). Now a slalom of training dummies leads down over them to the next garden, with a lamp where it ends, and says once what it is good for. Island metres; `face`: they look up the slope, to whoever comes. */
 export const ROWS:Readonly<Record<string,{at:readonly (readonly [number,number])[];face:number;lamp:readonly [number,number];title:string;line:string}>>={

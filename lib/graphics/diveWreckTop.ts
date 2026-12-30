@@ -4,6 +4,7 @@ import {DIVE_SPOTS,DIVE_SURFACE_Y,diveWreckIslandScale,type DiveSpot} from '../t
 import {diveLayout} from '../town/water/diveLayout';
 import {WATER_Y} from './waterTokens';
 import {comicOn} from './comicLook';
+import {REEF_ON} from '../town/water/reefSwitch';
 import * as CR from '../town/comicReef';
 
 /**
@@ -35,6 +36,7 @@ export function wreckTopGeometry(spot:DiveSpot){
 }
 /** The above-water piece of any zone: its wreck's top, or its arch's crown (Moon Arch), or null. */
 export function diveTopGeometry(spot:DiveSpot){
+ const real=REEF_ON.m?.seaShoalTop?.(spot);if(real!==undefined)return real&&comicOn()?CR.smoothInPlace(real,.5):real;// the ship or the arch of the sea below (seaShoal.ts), where it lies; without it the old rooms' wreck
  if(spot.theme.wreck)return wreckTopGeometry(spot);
  const a=diveLayout(spot).arches[0];if(!a)return null;
  const S=new Merge();addDiveArch(S,spot,a,null);return cutTop(spot,S);

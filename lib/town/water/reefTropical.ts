@@ -200,14 +200,15 @@ void main(){DK=dusk();vec3 n=normalize(vN);float h=max(RY-vP.y,0.);
  *  material, grey with a net of cracks beside the turquoise sea (Dec 24): now the same sand, sun, light net and water as the bed round it. */
 /** Where the shelf lies on the sea bed it is the bed: the same sand, light and veil (w = 1 at the crossing, 0 from a metre above it). It had a dark painted rim that ended in a hard edge, a stain on the
  *  floor beside every spot one swims to (Dec 26 2026). vK: metres offshore even and uneven, the sand's patchy tone, w. */
-const SHOAL_V=(floor:number)=>REEF_WIN_GLSL+ISLE+/* glsl */`varying vec3 vC;varying vec4 vK;
-void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;vP=p;vC=color;vec4 f=isle(p.xz);vK=vec4(f.r,clearWinD(p.xz,f.r),.81+.16*f.g+.12*f.b,1.-smoothstep(.1,1.1,${DEEP(floor)}-RYV+p.y));${VEIL}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace(/RYV/g,`(${UW_SURFACE.toFixed(3)})`);
+/** `aSink` (seaShoal.ts): how much deeper a corner truly lies than it is drawn from the air. As the lens comes down to the water the floor and all that stands on it goes there, before the sea's own picture comes in over it: the same things in the same places. */
+const SHOAL_V=(floor:number)=>REEF_WIN_GLSL+ISLE+/* glsl */`attribute float aSink;varying vec3 vC,vN;varying vec4 vK;
+void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;vC=color;vN=normal;vec4 f=isle(p.xz);vK=vec4(f.r,clearWinD(p.xz,f.r),.81+.16*f.g+.12*f.b,1.-smoothstep(.1,1.1,${DEEP(floor)}-RYV+p.y));p.y-=aSink*(1.-smoothstep(1.4,8.,cameraPosition.y-RYV));vP=p;${VEIL}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`.replace(/RYV/g,`(${UW_SURFACE.toFixed(3)})`);
 const SHOAL_F=(floor:number)=>LIGHT+/* glsl */`
-varying vec3 vP,vC;varying vec4 vK;varying vec2 vD;
+varying vec3 vP,vC,vN;varying vec4 vK;varying vec2 vD;
 void main(){DK=dusk();vec3 r=vC/vec3(.79,.75,.59),col=vec3(0.);float h=max(RY-vP.y,0.),g=net(vP.xz)*smoothstep(.1,1.,h),on=smoothstep(.18,.40,length(r-vec3(dot(r,vec3(.3333))))),w=vK.w*(1.-on);
  if(w<1.){float c=mix(.16*smoothstep(.1,1.,h),g*.72,smoothstep(75.,28.,distance(cameraPosition,vP)))/* from far off the net repeated like fish scales */;vec3 sand=sandAt(h)*.90;
   // what is painted keeps its own colour, a little rosier (a yellow or a green under water reads olive), and a stone its lit and its dark side
-  vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));n*=n.y<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
+  vec3 n=normalize(vN+vec3(0.,.001,0.));/* round, as below: every facet had its own light, and a coral was a cut stone */n*=dot(n,cameraPosition-vP)<0.?-1.:1.;vec3 own=vC*vec3(1.12,.92,1.08);
   col=under(lamp(mix(sand*min(r,vec3(1.25)),own,on),normalize(mix(vec3(0.,1.,0.),n,on*.8)),c*(1.-.45*on),1.),vP,h);
   col=mix(col,uSf[2],(.84-.34*c)*min(uSf[12].x*2.,1.)*(1.-.45*on)*min(h,1.));}
  if(w>0.){float c=g*vD.x;vec4 f=vK;h=min(h,${DEEP(floor)});
@@ -229,7 +230,7 @@ export function createTropicalReef(H:ReefHost){
  const share={uSf:S.uSf,uFroth:froth(),uWaterTime:W.uWaterTime,uWaterDetail:W.uWaterDetail,uClearWin:CLEAR_WIN_UNIFORMS.uClearWin,uShore:W.uShore,uShoreBox:W.uShoreBox},uReefAt={value:new T.Vector2()},uSkin={value:reefSkin()};
  const bed=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle,uReefMap:{value:map},uReefAt,uSkin},vertexShader:BED_V(REEF.floor),fragmentShader:BED_F(REEF.floor)});bed.name='reef-bed';
  const grown={value:0},coral=new T.ShaderMaterial({uniforms:{...share,uGrow:grown,uSkin,uSwimXZ:{get value(){return swimmer?.uSwimXZ.value??NOBODY;}},uSwimClear:{get value(){return swimmer?.uSwimClear?.value??0;}}},vertexShader:CORAL_V,fragmentShader:CORAL_F,vertexColors:true,side:T.DoubleSide});coral.name='reef-coral';
- const shoal=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle},vertexShader:SHOAL_V(REEF.floor),fragmentShader:SHOAL_F(REEF.floor),vertexColors:true});shoal.name='reef-shoal';
+ const shoal=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle},vertexShader:SHOAL_V(REEF.floor),fragmentShader:SHOAL_F(REEF.floor),vertexColors:true,side:T.DoubleSide/* a sea fan, a sail, a hull are sheets */});shoal.name='reef-shoal';
  const meshes={} as Record<ReefKind,T.InstancedMesh>,tris={} as Record<ReefKind,number>,tall={} as Record<ReefKind,number>;
  for(const k of REEF_KINDS){const g=MAKE[k]().geometry(),m=new T.InstancedMesh(g,coral,REEF.maxPieces);g.computeBoundingBox();tall[k]=g.boundingBox!.max.y;tris[k]=g.index!.count/3;g.setAttribute('aB',new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*4),4));
   m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(REEF.maxPieces*3),3);m.name='clear-window-reef-'+k;m.count=0;m.castShadow=m.receiveShadow=false;m.raycast=()=>{};m.matrixAutoUpdate=false;meshes[k]=m;H.group.add(m);}
@@ -292,3 +293,5 @@ export function createTropicalReef(H:ReefHost){
   dispose(){shoal.dispose();map.dispose();uSkin.value.dispose();bed.dispose();coral.dispose();for(const k of REEF_KINDS){meshes[k].geometry.dispose();meshes[k].dispose();}}};
 }
 export type TropicalReef=ReturnType<typeof createTropicalReef>;
+/** The seven dive spots from above, out of the sea's own plan: they come with this module (divePreview.ts, diveWreckTop.ts ask for them). */
+export {buildSeaShoal,seaShoalTop,seaShoalTone} from '../../graphics/seaShoal';

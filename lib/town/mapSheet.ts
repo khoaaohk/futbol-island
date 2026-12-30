@@ -29,7 +29,7 @@ export type Quiet={id:string;name:string;x:number;z:number;/** One-colour pictur
 export const BELOW:readonly Quiet[]=[
  {id:'captains-cup',name:'Captain’s Cup Wreck',x:309,z:-291,glyph:'fM-7.2 1.9 6.8-.8 4.8 4.6-4.2 6.2zM-1.3-.4-2.7-7.7 5.4-2z'},
  {id:'ray-meadow',name:'Ray Meadow',x:761,z:-62,glyph:'fM0-5.6C2.8-3.6 5.8-2.2 7.4 1.1 4.8.7 2.6 1.7.8 3.7L0 7.6-.8 3.7C-2.6 1.7-4.8.7-7.4 1.1-5.8-2.2-2.8-3.6 0-5.6z'},
- {id:'ball-crate',name:'Ball Crate Reef',x:349,z:222,glyph:'fM0-6.3A6.3 6.3 0 1 0 .01-6.3z~M0-3.2 3-1 1.9 2.6H-1.9L-3-1z'},
+ {id:'ball-crate',name:'Ball Crate Reef',x:349,z:222,glyph:'fM-6 .6H6V6.2H-6zM-4.4-.5a4.4 4.4 0 0 1 8.8 0z~M-6 2.2H6V3H-6zM-6 4H6V4.8H-6zM0-3.7 1.8-2.4 1.1-.5H-1.1L-1.8-2.4z'},
  {id:'old-ground',name:'The Old Ground',x:446,z:372,glyph:'sM-6.2 5V-4.6H6.2V5M-1.3 3.7a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 1 0-2.6 0'},
  {id:'lantern-caves',name:'Lantern Caves',x:231,z:352,glyph:'fM-6.6 5.6V-.2a6.6 6.2 0 0 1 13.2 0V5.6H3.1V.7a3.1 3.1 0 0 0-6.2 0V5.6z'},
  {id:'mangrove-roots',name:'Mangrove Roots',x:-12,z:166,glyph:'sM0-6.6V-1.6C-3.8-1.2-6.2 1.6-6.4 6M0-1.6C3.8-1.2 6.2 1.6 6.4 6M0-1.6C-1.7.4-2.3 3-2.3 6.2M0-1.6C1.7.4 2.3 3 2.3 6.2'},
