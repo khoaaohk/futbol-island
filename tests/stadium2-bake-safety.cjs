@@ -115,7 +115,7 @@ if(arg('check')){
  });
  await ok('loader: the numbers are fetched only after the gate says on; a beacon line names the decision',()=>{
   const s=read('components/root/gameLoader.ts');
-  assert.match(s,/!\/\[\?&\]\(lag_stadium2\|lag\)=0\(&\|\$\)\/\.test\(location\.search\)\?\(math0\?\?Promise\.resolve\(\)\)\.then\(\(\)=>import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>m\.s2Enter\(m,beacon,prebuiltWanted\)\)/);
+  assert.match(s,/!\/\[\?&\]\(lag_stadium2\|lag\)=0\(&\|\$\)\/\.test\(location\.search\)\?\(math0\?\?Promise\.resolve\(\)\)\.then\(\(\)=>import\('@\/lib\/town\/stadium2Land'\)\)\.then\(m=>lineKnown\(chunksIn\(\)\)\.then\(\(\)=>m\.s2Enter\(m,beacon,prebuiltWanted\)\)\)/);
   /* stadium-trim (Dec 11 2026): the decision moved from the loader into the lazy land chunk (stadium2Land.s2Enter, stadium-merge2). Same
    * property: the island's modules see the switch-on numbers (the handed-over global) ONLY when the bake gate says on; a page whose
    * switch-on bake is missing (__fiStadium2Off) never asks the gate and beacons 's2:off no bake'; the beacon names on / off + why (<= 32). */

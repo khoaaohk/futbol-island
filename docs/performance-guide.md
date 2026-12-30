@@ -79,7 +79,7 @@ These changes are on the local `codex/dec27-preview` branch. The production site
 - **One thing at a time for the driver too** (`lib/graphics/driverQueue.ts`): the driver has one queue for compiling and drawing, so a first draw waits behind every program still on its way. A turn that is going to make a first draw says so (`draws:()=>true`): it is passed over while anybody's program is unfinished (2 s at most), no background program is handed over meanwhile (`warmFlight`, load warm state 3), and a new thing in view waits 250 ms at most for the programs already on their way. What the player walks up to is never held back by it.
 - **The first pictures belong behind the card** (`lib/graphics/cardSettle.ts`): the first ones after it run code for the first time (70 to 150 ms each on the slowed Mac). The card goes after three pictures in time that nothing in view waited in (on a slow driver only for its first draw, `wanted(true)`: its programs take too long), when the driver is done with the first of them (`fence`); 350 ms later at most; only while the driver is still behind the first picture longer: 350 ms after it has caught up, 2 s after the first draw at most. `&settle_ms=0` = at once, `&settle_ms=<n>` = another limit.
 - **When every program is ready early, the first draws all come in one picture.** The pictures behind the card are drawn in slices only while the card still waits for programs (`l2:prime1..3` in the beacons). After a longer stay on the title it does not wait, and the driver needs the same time (about 2 s on the test Mac) after frame 0: that was the 500 to 700 ms freeze in 2 runs of 35. Look for a run without `l2:prime1` before you call a slow run noise.
-- **Look at the page's own word on how it got the island** before you compare runs: `pb:choose packs` = pre-built, `pb:off` = built on the device (a run of another kind). Chrome's default line estimate (1.75 Mbit / 150 ms in one start of four) no longer counts as a slow line (`noSampleEstimate`); for a desktop pair add `&prebuilt=1&pb_all=1` to both arms.
+- **Look at the page's own word on how it got the island** before you compare runs: `pb:choose packs` = pre-built, `pb:off` = built on the device (a run of another kind). Since Dec 29 2026 the line is measured on the game's own code (`pb:line <Mbit/s> cpu <x>`; see "Packs or the phone's own build: the line is measured"); for a desktop pair add `&prebuilt=1&pb_all=1` to both arms.
 - **What opens at once is opened in parts** (`lib/town/water/clearWindow.ts`): the seabed, the corals and the sea's see-through part were three first draws in one picture (117 ms on a Mac's driver); the first time they come three pictures apart under the closed sea. The same trick fits everything that is hidden behind something else until its last part is there.
 - **The HUD is made in slices** (`startTransition` 120 ms before its time, at once 200 ms after it). A panel that is always mounted must not read the layout while it is closed; when several values are needed, read all of them first and write afterwards (three forced layouts in one picture before).
 - **Rooms:** `lib/rooms/roomPieces.ts` draws a prepared room in pieces before its whole warm draw (400 to 520 ms in one picture before, for every player about 16 s after control); `roomEnd.ts` runs a broken-off build to its end in turns; no room is begun for a door somebody flies past (looked at again every 100 ms meanwhile, so that it begins as soon as they brake).
@@ -9108,6 +9108,159 @@ endless CSS loops (palms, flag, glints, sun).
 - Other players of the public island show on both sides with the same dots (`playerMark` in `lib/town/mapSheet.ts`; `components/PlayerMapDots.tsx` and `lib/under/crowd.ts`). Both read the relay's cells from `lib/multiplayer/mapDots.ts`. No message, no timer: the open side hears of a change, every 5 s at most; closed, or under the other side, it does not listen (`tests/map-everyone.cjs`). The dots of players and friends lie above the names on both sides: since the names stand on paper (27 December) they hid whoever stood under one on the island's side. On the sea's side a name takes the side of its sign without a dot, if it has the choice, and none goes because of one.
 - The small round maps, on land and in the sea, leave other players out: a cell is 25 m wide and changes every 5 s, on a map of what is right beside you. (Under water strangers themselves are drawn since the evening of the same day: "Everybody of the public island is there when you get to their dot", below.)
 - No phone has measured any of it.
+
+## First visit: the line is measured, the packs come first, the pictures late (Dec 29 2026, branch `load-fast`, not deployed, no phone test)
+
+A phone gets its island in one of two ways: ready-made (38 packs round the arrival square, 4.3 MB) or built by itself from the code (no download, much
+work). Tests: `tests/pack-first.cjs`, `tests/warm-error.cjs`, `tests/dl-area.cjs`, `tests/prebuilt-path.cjs`; the ways back: `tests/return-warm.cjs`, `tests/return-s2.cjs`. Tools: `_recovery-nov20/dec29/speed1/`
+(`proxy.cjs` = a real slow line: HTTP/2, one bucket for all bytes, workers included, plus the delay; `visit.cjs` = one first visit; `ways.cjs` = a first visit and then the ways back; `batch.cjs` = many, by turns; `ways-table.py` = the tables).
+
+### What was wrong
+- **The line was guessed.** Chrome's `navigator.connection` decided at boot. It answers from defaults until it has samples (Wi-Fi 2.7 Mbit/s, 4G 1.7), and
+  its "3g" only means a long delay. The second guess, the packs' own meter, timed one pack at a time beside the pictures: it read 5 on a line of 20 Mbit/s.
+- **The pictures came first and still too late.** 4.8 MB of pictures shared the line, the packs came one by one, and one late picture cost the whole
+  snapshot: every builder ran on the phone after all.
+- **The phone's own build froze the page** for 1.2, 2.5 and 4.7 to 10 s in one piece (chip slowed 1, 2, 4 times).
+
+### Packs or the phone's own build: the line is measured
+- `lineMbps` (`lib/prebuiltPath.ts`): bytes of the game's own code (3.3 MB that every visit needs) by the time something was arriving, from Resource Timing.
+  It read 1.5 / 2.9 to 3.1 / 5.2 / 10.1 to 10.7 / 22 on lines of 1.5 / 3 / 5 / 10 / 20 Mbit/s.
+- `lineKnown` chooses once, before the island's modules run (the lighter stadium of a phone that builds itself is fixed there) and before any island file is
+  asked for. The packs win when the first area and its small files (5.3 MB) come in within `PB_ALL_GAIN_MS` = 10 s x the chip's reading (`cpuFactor`, 1 to 8): from
+  about 4.4 Mbit/s at reading 1, 3.4 at 1.3, 1.8 at 2.5 (measured with the island before: 5.1 MB, 4.3 / 3.3 / 1.7). The clock alone says 8.5 s a step; 1.5 s are added for the freezes and twice the memory of the own build.
+- Said as `pb:line 5.2 cpu 2.4` (packs) or `pb:off slow line 1.5 cpu 2.3` (own build). Nothing measured = the packs. Save-Data and "2g" are still believed unmeasured.
+- iPhones, phones with 4 GB or less and phones that crashed always take the packs, up to 45 s of download, now on the page's line and not on the packs' meter.
+- `&pb_line=<Mbit/s>` pins the line, `&pb_cpu=<n>` the chip.
+
+### Where nothing can be measured: the ways back
+The code is the sample. Whoever has it in the browser's cache gives none, and "nothing measured" means the packs: a phone on 1.5 Mbit/s that had built its own island waited 35 s
+for 5.6 MB when it came back from the arcade in its first minutes (9 s on the release). So:
+- **The answer is kept** (`fi2-pb-line-v1` = `<build>|<kind of connection>|line 1.5 cpu 1.0`, this device only), and only when the phone really builds its own island. It counts for this
+  release, until the packs are here (`packsLater` fetches them a minute after arrival; mark `b<build>`). After a release 660 to 1,370 KB of the code are new (six builds compared):
+  enough to measure again.
+- **Back once the packs are here** (`components/root/s2Return.ts`): the tab still said "no new stadium" from its own build, and asked for the default bake: 3.9 of its 4.7 MB round the
+  square came again. The mark `b<build>` now means the new island.
+- **The loader's limit counts once where the title has not asked** (`lineTurn`: 1, after the title's question 2).
+- **An own build that the loader chose fetches the packs behind it too** (`setPrebuiltPath('device',true)`): it did not, so a phone that came back after a release on a slow line built the
+  new stadium itself on every visit.
+- **The return page builds as the title does** (`components/IslandReturnWarm.tsx`). A build stops in the middle of a long step only when its caller sets a pace (`paceSlice`, `paceDue`);
+  the title path does, the return page never did: the roofs of an island the phone builds itself were one frozen piece on every way back (1.6 s, and 6.3 to 6.9 s on a chip slowed four times). And it gave the whole build 8 s, then
+  Town did what was left in one go: the 8 s now start again with every slice that ends (a wait that hangs still ends after 8 s, everything after two minutes, as behind the title). A wait
+  that fails or a step that throws says `warm:error`.
+
+| Way into the island | What the page can know | What the rule does |
+|---|---|---|
+| First visit; first visit after a release | the code comes over the net | measured, chosen on the title |
+| Same release again: reload, second tab, next day, the app on the Home Screen | the code is stored: nothing | packs if they are here, else the kept answer, else packs |
+| `/play?from=arcade, shop, konbini, museum` | its own page, chooses before anything is loaded | the same three steps |
+| `from=resume`: the browser threw the tab away (after a minute of play), the back button, the reload after a release | the same page | the same three steps; after a release the loader asks on the new code |
+| Back button with the page still alive in the browser | nothing is loaded | nothing to choose |
+| The arcade opened first, then the island | the code comes while it chooses | packs wanted, the loader asks before the first pack (limit once) |
+| Back after a release with the packs of an older island | marked "has the packs": the title does not ask | the loader asks about the rest that is missing (limit once) |
+| `/play?panel=about` (3 links), the reload after a save code was typed in: no title, no return page | the code, over the net or stored | **the rule has no say**: Town has no prepared island there and builds it in one go (`buildTown`), which cannot wait for the packs. On live too; see "Not repaired" |
+| Service worker | only `/scan` and `/coach` have one, each for its own pages | never answers for the island |
+| iPhone, 4 GB or less, a phone that crashed | not asked | packs, up to 45 s of download |
+| Save-Data, "2g" | not asked | own build |
+
+Not remembered: a line that was good on the title and collapsed afterwards, and packs given up after a cut line: the next page tries the packs again (what has arrived counts). Another
+Wi-Fi of the same release: the old answer once more, then the packs come. No storage (private mode): each page for itself, unmeasured = packs.
+
+**Not repaired: a save code typed on a new phone, and the About links.** Measured with a code (one visit each): 4.6 s of frozen page on a fast chip, 18.6 s on one slowed four times on the
+release; 4.5 and 17.6 s with this branch. The About link itself is not measured. `RootSwitch` would have to prepare the island as Play does (`warmIsland('play')`, then `waitForGame()`,
+about three lines); `tests/island-preload.cjs` forbids it since Oct 9 ("an in-game tab never warms"), from the time when every build was one go. The owner of that rule decides.
+
+### The first download in the order the island needs it
+- `packFirst` (`lib/town/dlArea.ts`, ON; `&lag_packfirst=0` or `&lag=0` = the order before): the code; the list, the index and the small files beside the first
+  pack, while a slow phone still evaluates the code; five packs at once; the pictures, those round the arrival square first; the shore field last.
+- **A late picture moves in later** (`lib/town/islandTextures.ts`): the builder gets the texture it will be, with one flat pixel (cut-out pictures: nothing; walls: their
+  average colour; signs: the board's colour). The atlas moves into the SAME texture object, so materials and shaders do not change and the snapshot always holds.
+- Only where the unpacker (0.26 MB) works: the build asks when it starts and waits for the answer at the snapshot (`SNAP_TEX_WAIT_MS`, 3 s at most). A blocked file or no
+  WebAssembly = no stand-ins, the phone draws as before. A failed start or picture is asked for again for about a minute (`tex:late`, `tex:lost`).
+- **Lateness never throws the snapshot away, a known failure does.** A picture that is not here, or an unpacker without an answer after those 3 s, gets a stand-in (`atlasPicture`, `late`).
+  `snap:fallback materials snap: no texture` is left for: the unpacker said no (blocked or lost file, no WebAssembly), the list of the pictures (6.5 kB) is lost, a picture was already
+  lost or not unpackable when the build chose. Then the phone draws its pictures itself, on purpose: a stand-in would stay flat for the whole visit. The price is the other way round: an
+  unpacker that fails for good only AFTER the choice leaves flat pictures for that visit (`tex:lost`). In 41 browser visits the snapshot held, 20 of them with 102 late pictures.
+- `tests/title-smooth.cjs` forces it (mode `snapshot`): the pictures first, the unpacker's answer in the middle of the snapshot, no answer at all: the same island. A build that fell back
+  fails the test by name; before, it compared fallbacks with each other, because Node cannot unpack the pictures.
+- The pictures' module is never loaded before the game's code: it reads the coast, the rails and the terraces, which take the surf's and the stadium's numbers.
+
+### No silent end, no long freeze
+- Every error of the preparation says `warm:error <name> <words>` (no address, 60 characters). A code file that does not come is asked for again (0.6, 2.5, 6 s, or
+  when the line is back); an error in the build starts it once more in slices; a preparation that died is not joined by the next Play.
+- The one silent visit of 96 (40 s, one stop of 11 s) fits a lost code file followed by a build in one go. **That is a guess: it was never seen again.**
+- The water waits 120 s for a phone's own build (20 s before), and the roof pass (`world.ts`, `canopySurfaces.ts` `steps()`) comes in rows.
+- A line that breaks after the island's list has arrived is waited for as long as the packs save on this chip (12 s before).
+
+### Measured
+First visits in Chrome on this Mac with the phone profile, chip slowed before the title opens, through the slow line (delay 150 / 100 / 100 / 80 / 60 ms), Mac quiet
+(load 2 to 6). "Today" = release 23540e929. Medians; Play to control includes 1 to 2 s after the first picture.
+
+| Chip slowed | Line Mbit/s | Today: Play to control | Now: Play to control | Today: longest stop | Now: longest stop | Today: way | Now: way | visits |
+|---|---|---|---|---|---|---|---|---|
+| 1x | 1.5 | 20.0 s | 20.2 s | 1.2 s | 0.3 s | device | device | 2 + 2 |
+| 1x | 3 | 15.3 s | 15.3 s | 1.3 s | 0.3 s | device | device/packs | 2 + 3 |
+| 1x | 5 | 11.3 s | 13.4 s | 1.2 s | 0.1 s | device | packs | 2 + 3 |
+| 1x | 10 | 10.8 s | 6.2 s | 0.1 s | 0.1 s | packs | packs | 2 + 2 |
+| 1x | 20 | 9.9 s | 3.0 s | 1.2 s | 0.1 s | device | packs | 2 + 2 |
+| 2x | 1.5 | 24.6 s | 25.9 s | 2.5 s | 0.6 s | device | device | 2 + 2 |
+| 2x | 3 | 21.2 s | 20.9 s | 2.5 s | 0.6 s | device | device/packs | 2 + 3 |
+| 2x | 5 | 17.1 s | 14.4 s | 2.4 s | 0.2 s | device | packs | 2 + 3 |
+| 2x | 10 | 11.9 s | 7.8 s | 0.2 s | 0.2 s | packs | packs | 2 + 2 |
+| 2x | 20 | 15.5 s | 4.0 s | 2.5 s | 0.3 s | device | packs | 2 + 2 |
+| 4x | 1.5 | 35.4 s | 38.2 s | 10.1 s | 1.0 s | device | device | 2 + 3 |
+| 4x | 3 | 30.9 s | 25.4 s | 4.7 s | 0.3 s | device | packs | 2 + 3 |
+| 4x | 5 | 27.8 s | 16.9 s | 4.8 s | 0.3 s | device | packs | 2 + 2 |
+| 4x | 10 | 15.7 s | 11.6 s | 0.5 s | 0.4 s | packs | packs | 2 + 2 |
+| 4x | 20 | 27.5 s | 7.5 s | 5.0 s | 0.5 s | device | packs | 2 + 2 |
+
+- Memory (highest of the page's process): packs 0.5 to 0.85 GB, own build 1.0 to 1.3 GB.
+- Chrome says 3g on a line of 10 Mbit/s (4x): 26.7 s before, 10.7 s now. Chrome's Wi-Fi default on the same line: 26.8 s before, 11.8 s now.
+- Chip slowed only after the title: takes the packs, 17.3 s. Data saver (4x, 5 Mbit/s): own build, 33 s. 4 GB phone at 2 Mbit/s (4x): packs, 35.6 s.
+- The iPhone's engine (WebKit, chip not slowed, 5 Mbit/s): 23.3 s before, 13.3 s now, one visit each.
+- **Slower than before:** 1x at 5 Mbit/s by 2 s, 4x at 1.5 Mbit/s by 3 s, 2x at 1.5 Mbit/s by 1 s; each with much shorter stops.
+- **A line that breaks** 3 s after Play (4x, 5 Mbit/s, one visit each; "before" on a busier Mac). For 20 s: 58 s with one stop of 29 s before, 48 s with 1.1 s now. For good:
+  53 s with one stop of 26 s before, **141 s** with 16 s on the measured build: the phone's own build waited for a file of its own (`roofLife`) until the browser gave up after
+  120 s. `LAZY_WAIT_MS` (`world.ts`) ends that wait after 20 s; not measured again.
+
+**The ways back** (commit 2c7a62d58; a first visit, then each way in the same browser, slow line with Chrome's estimate set; time, longest stop, visits). Everybody builds the island here:
+
+| 1.5 Mbit/s | 1x before | 1x now | 4x before | 4x now |
+|---|---|---|---|---|
+| first visit | 19.5 s, 1.2 s (3) | 21.1 s, 0.3 s (3) | 35.5 s, 10.2 s (2) | 38.5 s, 1.1 s (3) |
+| back from the arcade | 8.0 s, 1.6 s (3) | 8.6 s, 0.3 s (2) | 26.6 s, 6.3 s (1) | 26.9 s, 1.1 s (3) |
+| back from the shop | 8.1 s, 1.6 s (3) | 8.4 s, 0.3 s (2) | - | - |
+| browser's back button | 8.0 s, 1.6 s (3) | 8.4 s, 0.3 s (3) | 25.2 s, 6.9 s (3) | 27.4 s, 1.1 s (3) |
+| tab thrown away after 80 s | 7.9 s, 1.6 s (3) | 8.2 s, 0.3 s (3) | - | - |
+| reload, from Play | 7.9 s, 1.1 s (3) | 7.9 s, 0.3 s (3) | 24.9 s, 4.9 s (1) | 25.9 s, 1.1 s (3) |
+| second tab, from Play | 8.2 s, 1.2 s (3) | 8.2 s, 0.3 s (2) | - | - |
+
+The ways back take up to 0.6 s (1x) and 2.2 s (4x) longer than before: the price of the slices. Three chains and 8 single visits that ran beside other programs are left out.
+
+| 10 Mbit/s, 1x, all packs | before | now (commit 93b500347, before the return page had its pace) |
+|---|---|---|
+| first visit | 11.2 s, 0.4 s, 14.2 MB (3) | 6.2 s, 0.2 s, 11.0 MB (3) |
+| back from the arcade / the shop | 7.0 / 6.7 s, 0.4 / 0.3 s (2 + 2) | 5.7 / 5.4 s, 0.3 s (2 + 2) |
+| back button / tab thrown away | 6.3 / 6.7 s, 0.3 s (2 + 2) | 5.8 / 5.2 s, 0.3 s (2 + 2) |
+| reload / second tab, from Play | 1.1 / 1.3 s, 0.1 / 0.2 s (3 + 2) | 1.3 / 1.4 s, 0.2 s (3 + 2) |
+
+- Chrome without an estimate of its own (1.5 Mbit/s, 1x, 3 visits each): the packs and 72 s before, own build and 23 s now.
+- Back after a release with the packs of an older island (only the new code measured): own build 21 s against 42 s with the packs (1.5 Mbit/s, 1x), 15 against 22 (3 Mbit/s, 1x), 39 (one
+  visit) against 46 (1.5 Mbit/s, 4x).
+
+### Off switches
+- Order of the files and late pictures: `&lag_packfirst=0` or `&lag=0` for one visit. For everybody: `packFirst()` in `dlArea.ts` and `packsFirst()` in `islandPacks.ts` (same rule, both).
+- The measured line: `&pb_line=0.05` = own build, `&prebuilt=1&pb_choose=0` = packs, for one visit. No switch back to Chrome's guess. `PB_ALL_GAIN_MS` (two files, a test keeps them
+  equal) is the dial: smaller = more phones build themselves.
+- No switch, only the line in the code: 120 s in `waitForGame` (`waterLaunch.ts`, before 20 s), `cap=` in `prebuiltIsland.ts` (before 12 s), `RETRY_MS` in `gameLoader.ts`; the kept answer:
+  take `l.getItem(PB_LINE_KEY)` out of `prebuiltDecision`; the paced return page: take the `paceSlice(true,...)` line out of `IslandReturnWarm.tsx`.
+
+### Not measured
+- The first-visit table is from commit 342d8388d. After it came the unpacker's wait at the snapshot, the 20 s limit above and the ways back.
+- With the last code: the ways back on a fast line, back after a release. At all: the ways back on a computer, the arcade opened first, the About link, and the way back once the packs
+  came quietly, after its repair.
+- Read from the code, not visited: `from=konbini`, `museum`, the back button with the page still alive, the app on the Home Screen, private mode.
+- No real phone has run it. The Mac slows only the page's own thread, not the graphics chip, the memory or the workers.
+- The chip's reading is noisy (0.6 to 1.5 for the same chip): near the crossing a phone may take the slower way (one visit: 22 s instead of 15).
 
 ## Everybody of the public island is there when you get to their dot (Dec 29 2026, branch `sea-everyone`)
 

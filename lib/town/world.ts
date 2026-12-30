@@ -95,6 +95,9 @@ import {broadleafTreesOn,broadleafTree,broadleafBush,putClump,spotHash,treeSize,
 /** stadium-merge2: the new stadium's lazy chunk (lib/town/stadium2/mount.ts), handed over by stadium2Land.s2Enter BEFORE the game chunk (or by Node tools via stadium2Lazy.setStadium2Mod); undefined with the switch off. Read inline: no runtime import. */
 const S2L=(globalThis as {__fiStadium2Land?:{S2RT:import('./stadium2Land').S2Runtime;S2_WEST_REGION_MIN_X:number}|null}).__fiStadium2Land,S2RT=S2L&&S2L.S2RT,S2M=()=>S2RT?S2RT.mod:null;
 /* the bowl's chunk, fetched once the game's modules evaluate (switch on only; Node tools hand it in first) */
+/** SPEED-1: so long a phone's own build waits for the comic dress (roofLife, lawnLife: files of their own, asked for in the middle of the build); on a line
+ *  that died the browser only gives up after 120 s. The bowl's file is asked for with the town's code: no limit, as before. */
+const LAZY_WAIT_MS=2e4;
 if(S2RT&&!S2RT.mod&&typeof window!=='undefined')S2RT.wait=import('./stadium2/mount').then(m=>{S2RT.mod=m;},()=>{/* no bowl */}).finally(()=>{S2RT.wait=null;});
 
 
@@ -198,8 +201,8 @@ export function drawArcadeNeonHalo(strokes:ReturnType<typeof arcadeNeonStrokes>)
 }
 const townPaint=(shared:T.Material)=>{patchMachineGlowPaint(patchIslandWind(shared));if(comicOn())patchClothWind(shared);};
 /** snap-load: the picture loader (tex-load `bakedTexture(atlasId)`), injected by its owner; null = snapshot mode's standalone drawers only. */
-let snapTexSource:((atlasId:string)=>T.Texture|null)|null=null;// snap-next: set to tex-load's atlasTexture below (tests may inject another)
-export function setSnapTextureSource(f:((atlasId:string)=>T.Texture|null)|null){snapTexSource=f;}
+let snapTexSource:((atlasId:string,colour?:string)=>T.Texture|null)|null=null;// snap-next: set to tex-load's atlasTexture below (tests may inject another)
+export function setSnapTextureSource(f:((atlasId:string,colour?:string)=>T.Texture|null)|null){snapTexSource=f;}
 setSnapTextureSource(atlasTexture);
 export function* buildTownSteps(scene:T.Scene):Generator<unknown,BuiltTown,unknown>{
   const ctx={image:false};const inner=buildTownStepsInner(scene,ctx);let send:unknown;
@@ -298,7 +301,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   const line=(a:T.Vector3,b:T.Vector3,r:number,c:string,p=town)=>{if(propTag?.kind==='fence'&&p===town&&Math.abs(a.y-b.y)<.05)railAudit.rails.push([a.x,a.z,b.x,b.z,a.y]);const m=cylinder(r,a.distanceTo(b),c,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,p);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());if(p===town&&r<=.05&&propTag?.kind!=='fence'&&comicOn()){const L=a.distanceTo(b);if(L>2.5&&L<24&&!m.userData.lampFar)m.userData.lampNear=[(a.x+b.x)/2,m.position.y,(a.z+b.z)/2];}/* a wire or a thin rail is less than a pixel wide past 60 m, where it can only flicker: near only (lampPost.ts LAMP_LOD) */return m;};
   const sign=(text:string,w:number,h:number,x:number,y:number,z:number,bg='#244d49',ink='#fff0cf',rotation=0)=>{
     // tex-load (`&pb_tex=1`, lib/town/islandTextures.ts): the plate's rect of the baked sign atlas, no canvas; null = drawn as before
-    const texture=bakedSign(text,w,h)??(function drawSignPlate(){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*h/w);const ctx=canvas.getContext('2d')!;
+    const texture=bakedSign(text,w,h,bg)??(function drawSignPlate(){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=Math.round(512*h/w);const ctx=canvas.getContext('2d')!;
     ctx.fillStyle=bg;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle=ink;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${Math.min(canvas.height*.54,canvas.width/(text.length*.64))}px monospace`;ctx.fillText(text,canvas.width/2,canvas.height/2);
     return new T.CanvasTexture(canvas);})();texture.colorSpace=T.SRGBColorSpace;textures.push(texture);
     // Keep the emissive-map shader present in every mode; mode changes only
@@ -1829,7 +1832,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   // Street bunting by data (comicStreetBunting.ts, comic look only): more lines up Stadium Road, every flag in the cloth wind.
   if(comicOn()&&comicDevFlag('bunting')!=='0')try{town.userData.comicStreetBunting=(yield* dressStreetBunting__steps({put:cput}));}catch(error){console.error('Comic street bunting failed to build',error);}if(paceDue())yield;
   // Roof life (Dec 28 2026, roofLife.ts, comic look only): furniture and planters on the bare roofs (no painted courts or drills: owner, Dec 29 2026). Paint batch only (0 draws); what stands up is in the roof list.
-  if(comicOn()&&!oneGo){TOWN_DRESS.enter();while(TOWN_DRESS.wait&&!oneGo)yield;}/* a device that builds the island itself fetches these builders now; the ready-made island holds what they made */
+  if(comicOn()&&!oneGo){TOWN_DRESS.enter();const t0=performance.now();while(TOWN_DRESS.wait&&!oneGo&&performance.now()-t0<LAZY_WAIT_MS)yield;}/* a device that builds the island itself fetches these builders now; the ready-made island holds what they made */
   if(comicOn()&&TOWN_DRESS.m)try{const dress=TOWN_DRESS.m;town.userData.roofLife=unlifted(()=>dress.buildRoofLife({put:placeGuest,rails:museumRails}));/* roof heights are final heights: Coral Cay's hill is in them already */}catch(error){console.error('Roof life failed to build',error);}if(paceDue())yield;
   if(comicOn())try{town.userData.comicPlazas=(yield* dressPlazasComic__steps({put:cput,lit,obstacles,town,textures,materials,nightSigns,...dressTools}));}catch(error){console.error('Comic plaza dressing failed to build',error);}
   // Comic look: the stadium approach dressed by data (comicMatchdayDress.ts: club arch, matchday stalls, the Wall of Legends, the stadium wall's mural and ticket windows...). The plaza's own props stay.
@@ -2317,20 +2320,21 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
   imgFree('canopies',true);wBeacon('w:canopies');if(paceDue())yield;
   // Image mode: the roof obstacles and landable canopies come from the bake (this traverse reads every mesh's freed geometry).
   const bakedData=image?prebuiltWorldData():null;
-  if(!bakedData)town.traverse(object=>{
+  // SPEED-1 (Dec 29 2026): a loop, not a callback, so that the slices can cut it: every mesh of the island in one piece froze a phone that builds its own island for 3.9 s (chip slowed twice)
+  if(!bakedData){const all:T.Object3D[]=[];town.traverse(o=>{all.push(o);});for(const object of all){if(paceDue())yield;
     // userData.noLanding = strips [dx, dz, w, d, floor, top] (comic dressing whose top is not a floor: a tree crown, an arch's truss): a no-landing strip, so a parachute or jetpack landing is moved beside it instead of falling through what it shows. Narrow (< 0.9 m one way): never a landing surface itself.
     if(object instanceof T.Mesh&&object.userData.noLanding)for(const n of object.userData.noLanding as number[][])roofObstacles.push({x:object.position.x+n[0],z:object.position.z+n[1],w:n[2],d:n[3],floor:object.position.y+n[4],top:object.position.y+n[5],noLanding:true});
-    if(!(object instanceof T.Mesh)||object.userData.skipRoofObstacle)return;
+    if(!(object instanceof T.Mesh)||object.userData.skipRoofObstacle)continue;
     designedBox(object,roofBounds.setFromObject(object),true);
     if(object.parent!==ferry&&!object.userData.umbrellaAnimated)canopyCollector.consider(object,roofBounds);
     const w=roofBounds.max.x-roofBounds.min.x,d=roofBounds.max.z-roofBounds.min.z;
     if(object.geometry instanceof T.ConeGeometry&&object.geometry.parameters.radius>1.5&&object.geometry.parameters.height<=1){roofObstacles.push({x:(roofBounds.min.x+roofBounds.max.x)/2,z:(roofBounds.min.z+roofBounds.max.z)/2,w,d,floor:0,top:0,noLanding:true});}
-    if(w<.5||d<.5)return; // Low parapets can be stepped over at the roof edge.
+    if(w<.5||d<.5)continue; // Low parapets can be stepped over at the roof edge.
     const x=(roofBounds.min.x+roofBounds.max.x)/2,z=(roofBounds.min.z+roofBounds.max.z)/2;
     const roof=buildings.find(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2&&roofBounds.min.y>=b.height-.3&&roofBounds.max.y>b.height+.4);
     if(roof)roofObstacles.push({x,z,w,d,floor:roof.height,top:roofBounds.max.y,noLanding:x>=191&&x<=209&&z>=127&&z<=166});
-  });if(paceDue())yield;
-  const canopies=bakedData?[] as ReturnType<typeof canopyCollector.finish>:canopyCollector.finish();if(!bakedData)canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
+  }}if(paceDue())yield;
+  let canopies:ReturnType<typeof canopyCollector.finish>=[];if(!bakedData)for(const g=canopyCollector.steps();;){const r=g.next();if(r.done){canopies=r.value;break;}if(paceDue())yield;}if(!bakedData)canopies.push(...stadiumRoofCanopies);// the stadium roofs (own meshes, stadiumWorld.ts): landable slabs
   yield;
   return {ar,ferry,updateFerry,destinations,gardenPlantMaterials,coralCay,cafe,westPark,plazaFlags,stadium,stadiumRoofs,stadiumGateSign,stadiumGoalNets,stadiumLights,train,roadJunctions,registerDepth,depth,signalHeads,squareArrival,arcadeDoor,windowSources,windowPaint,lampLens,lampSites,signStates,roofObstacles,bakedData,canopies};};
   type RegionOut=ReturnType<typeof staticRegion> extends Generator<unknown,infer R,unknown>?R:never;
@@ -2358,7 +2362,7 @@ function* buildTownStepsInner(scene: T.Scene,ctx:{image:boolean}={image:false}) 
         // the baked atlases (tex-load's atlasTexture, injected): checked against the table's settings, swapped in after the check. Rule
         // (snap-next): a family with a standalone drawer (sign plates) keeps drawing unless pb_tex=1; the rest (the 8 dressers, parking,
         // kit shop, museum, ...) take the atlas; a missing / failed / late atlas = null = snap:fallback materials (today's image mode).
-        const baked=(texOn()||info.draw?.k!=='sign')&&info.atlas&&atlasOk(info)?snapTexSource!(info.atlas):null;
+        const baked=(texOn()||info.draw?.k!=='sign')&&info.atlas&&atlasOk(info)?snapTexSource!(info.atlas,info.draw?.bg):null;
         if(baked){const ph=holder(info);pending.set(id,{ph,real:baked});return ph;}
         // a plain sign plate: world.ts sign()'s drawing, standalone (what the bake recorded it painted)
         if(info.draw?.k==='sign'&&info.w&&info.h){const d=info.draw,canvas=document.createElement('canvas');canvas.width=info.w;canvas.height=info.h;const ctx=canvas.getContext('2d')!;
