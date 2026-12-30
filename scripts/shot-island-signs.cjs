@@ -21,7 +21,7 @@ const VIEWS = [
     boards.filter(t).sort((a, c) => near(a) - near(c)).slice(0, 2).map((b, i) => ({ name: `${n}-${i ? 'b' : 'a'}`, b }))),
   ...[['district-arch', 'NORTH BEACH'], ['beach-volleyball', 'BEACH VOLLEYBALL'], ['lily-pond', 'LILY POND'], ['zipline-launch', 'ZIPLINE TO CORAL CAY'],
     ['zipline-landing', 'ZIPLINE FROM SUMMIT ISLE'], ['jetty-challenge', 'JETTY SHOOTING CHALLENGE'], ['summit-5s', 'SUMMIT 5s'], ['sandbar-post-sign', 'STARFISH SANDBAR'],
-    ['teaching-board', 'BEACH SOCCER'], ['ferry-dock', 'FERRY DOCK'], ['post-match-tables', 'POST-MATCH TABLES'], ['community-garden', 'COMMUNITY GARDEN'],
+    ['teaching-board', 'KICK-IN OR THROW-IN'], ['ferry-dock', 'FERRY DOCK'], ['post-match-tables', 'POST-MATCH TABLES'], ['community-garden', 'COMMUNITY GARDEN'],
     ['shuttle-stop', 'ISLAND SHUTTLE'], ['school-name', 'ISLAND HIGH SCHOOL'], ['konbini-match-day', 'MATCH DAY'], ['coaches-now-open', 'NOW OPEN'], ['shop-surf', 'SURF SHOP']]
     .map(([n, t]) => pick(n, byText(t))),
 ].filter(Boolean);

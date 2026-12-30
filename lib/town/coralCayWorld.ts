@@ -393,7 +393,7 @@ export function* buildCoralCay__steps(t:CayTools){
  }if(paceDue())yield;
  sandbar(SANDBARS[0],0);if(paceDue())yield;sandbar(SANDBARS[1],1);if(paceDue())yield;
  // Starfish Sandbar: the barefoot stop (lifeguard lookout). Turtle Sandbar: restarts (kick-in or throw-in).
- {const s=SANDBARS[0],far=-s.side;{const p=onBar(s,6,far*6,1.5);lifeguardChair(p.x,p.z);}{const p=onBar(s,-7,-far*3.5,4);teachingBoard('BEACH SOCCER · PLAY BAREFOOT',p.x,p.z);}postSign('STARFISH SANDBAR',s.spur.x,s.spur.roadZ+s.side*(CAUSEWAY.railHalf+.5));}if(paceDue())yield;
+ {const s=SANDBARS[0],far=-s.side;{const p=onBar(s,6,far*6,1.5);lifeguardChair(p.x,p.z);}postSign('STARFISH SANDBAR',s.spur.x,s.spur.roadZ+s.side*(CAUSEWAY.railHalf+.5));}if(paceDue())yield;
  {const s=SANDBARS[1],far=-s.side;{const p=onBar(s,4,-far*6,4.5);teachingBoard('KICK-IN OR THROW-IN: YOUR CHOICE',p.x,p.z,8.4);}
   // A small practice goal on the sand for kick-ins toward a teammate.
   const g=onBar(s,-9,-far*4,2),gx=g.x,gz=g.z;for(const dx of [-1,1])box(.09,1.2,.09,'#fff1d3',gx+dx*1.2,.6,gz);box(2.5,.09,.09,'#fff1d3',gx,1.2,gz);for(let dx=-1.1;dx<=1.11;dx+=.275)box(.02,1.15,.02,'#c3d1b9',gx+dx,.6,gz-.6).castShadow=false;for(const dx of [-1.2,1.2]){if(paceDue())yield;for(let y=.3;y<1.2;y+=.3)box(.02,.02,.6,'#c3d1b9',gx+dx,y,gz-.3).castShadow=false;box(.02,1.15,.02,'#c3d1b9',gx+dx,.6,gz-.3).castShadow=false;}obstacles.push({x:gx,z:gz-.3,w:2.6,d:.8});
