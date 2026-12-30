@@ -9,7 +9,7 @@
 // Run: npm run check:ui-align -- --port=9189 | --url=https://futbolisland.app [--only=site|game] [--vp=phone|desktop] [--json=<file>] [--shots=<dir>] [--report]
 //      [--paths=/marketing,/marketing/overview]: measure only these site pages (no discovery, no game rooms; use with --only=site).
 //      [--states=map]: only the game's screens whose name matches (a look while fixing; the whole list before a release; use with --only=game).
-//      --report: print and exit 0 even with offenders. ONE headless Chrome (--mute-audio), closed at the end.
+//      --offline: no address but this machine's (a production build carries the live relay's).   --report: print and exit 0 even with offenders. ONE headless Chrome (--mute-audio), closed at the end.
 const { chromium } = require('playwright');
 const { approachTrain, seekTrain } = require('./dev/release/train-platform.cjs');
 const fs = require('fs'), path = require('path');
@@ -230,19 +230,21 @@ async function game(b, v) {
   await tryState('sea-map-place', async () => { if (!(await seaButton('[data-under-host]', '.ud-spot[data-id]'))) return false; await p.waitForTimeout(600); return true; }, '[data-under-host]');
   await tryState('sea-map-turned', async () => { if (!(await seaButton('[data-under-host]', '.ud-turn'))) return false; await p.waitForSelector('dialog[open] svg.island-overview', { timeout: 9000 }); await p.waitForTimeout(700); return true; });
   for (let i = 0; i < 4; i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(900); } await p.waitForTimeout(2500);
-  // ---- a live game (join the first running venue; last: it leaves the island state changed)
+  // ---- a live game (Dec 29 2026: the pitch bar's Play, the join card, the match; last: it leaves the island state changed)
+  await tryState('live-join-card', async () => {
+    const ok = await p.waitForFunction(() => window.__fi2.games && window.__fi2.liveJoin && window.__fi2.games.entries.length > 0, null, { timeout: 60000 }).then(() => true).catch(() => false); if (!ok) return false;
+    await p.evaluate(() => { const f = window.__fi2, u = f.games.entries.find((e) => e.venue.id === '7v7').venue, off = u.width / 2 - 1.5, x = u.x + (u.yaw ? 4 : off), z = u.z + (u.yaw ? off : 4); f.rideRef.current = 'walk'; f.flight.height = 0; if (f.teleport) f.teleport(x, z); else { f.location.x = x; f.location.z = z; } });
+    for (let i = 0; i < 16 && !(await p.evaluate(() => window.__fi2.liveJoin.picking)); i++) { await p.evaluate(() => { const e = document.querySelector('.field-learn-card:not([hidden]) [data-join-play]'); if (e && e.getBoundingClientRect().width) e.click(); }); await p.waitForTimeout(700); }
+    await p.waitForTimeout(700); return await p.evaluate(() => window.__fi2.liveJoin.picking); });
   await tryState('live-game-hud', async () => {
-    const ok = await p.waitForFunction(() => window.__fi2.games && window.__fi2.games.entries.length > 0, null, { timeout: 60000 }).then(() => true).catch(() => false); if (!ok) return false;
-    const vn = await p.evaluate(() => { const e = window.__fi2.games.entries[0]; return { x: e.venue.x, z: e.venue.z, w: e.venue.width, yaw: e.venue.yaw ?? 0 }; });
-    await p.evaluate(({ x, z, w, yaw }) => { const f = window.__fi2; f.rideRef.current = 'walk'; f.flight.height = 0; const off = w / 2 + 2; f.location.x = x + (yaw ? 0 : off); f.location.z = z + (yaw ? off : 0); }, vn); await p.waitForTimeout(2500);
-    for (let i = 0; i < 3 && !(await p.evaluate(() => !!window.__fi2.liveJoin?.joined)); i++) { const j = await p.$('[data-live-join]:visible, button:visible:has-text("Join")'); if (j) await j.click().catch(() => {}); else await p.keyboard.press('Enter'); await p.waitForTimeout(1800); }
-    await p.waitForTimeout(1500); return await p.evaluate(() => !!window.__fi2.liveJoin?.joined); });
+    await p.evaluate(() => document.querySelector('[data-join-start]')?.click());
+    const ok = await p.waitForFunction(() => window.__fi2.liveJoin?.joined, null, { timeout: 15000 }).then(() => true).catch(() => false); await p.waitForTimeout(2500); return ok; });
   if (errs.length) console.log(`  page errors (${v.name}): ${errs.slice(0, 3).join(' | ')}`);
   await ctx.close();
 }
 
 (async () => {
-  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+  const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...(has('offline') ? ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost'] : [])] });// --offline: a build with the live relay's address stays on this machine
   try { for (const v of VIEWPORTS) { if (only !== 'game') await site(b, v).catch((e) => missed.push(`site/${v.name}: ${e.message.slice(0, 80)}`)); if (only !== 'site') await game(b, v).catch((e) => missed.push(`game/${v.name}: ${e.message.slice(0, 80)}`)); } }
   finally { await b.close(); }
   const rows = [...found.values()].sort((a, b) => (!!a.allowed - !!b.allowed) || (Math.abs(b.dy) + Math.abs(b.dx)) - (Math.abs(a.dy) + Math.abs(a.dx)));

@@ -7,6 +7,7 @@
 import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {pushToast,toastDuration,type HudToast} from '@/lib/ui/hudStack';
 import {toastLane,useToastLaneBusy} from '@/lib/ui/toastLane';
+import {liveJoinOn} from '@/lib/town/liveJoinOn';
 import HudSlot from './HudStack';
 import {useVending} from '@/lib/town/vendingWallet';
 import {getJobRuntime,subscribeJobRuntime,emptyJobView,type JobView} from '@/lib/town/jobs/jobScene';
@@ -120,7 +121,7 @@ export default function IslandJobs({blocked,holdToasts=false,offerAllowed=true,c
  const setToast=(next:HudToast|null)=>setToastQueue(q=>next?pushToast(q,next):q.slice(1));
  const busyNote=()=>setToast(BUSY_NOTE);
  // Notes also wait (timer paused) while a job card is open: the card holds the child's attention and the stack's top.
- const laneBusy=useToastLaneBusy('jobs'),[cardUp,setCardUp]=useState(false),toastHeld=blocked||holdToasts||laneBusy||!!intro||!!payday||cardUp;
+ const laneBusy=useToastLaneBusy('jobs'),[cardUp,setCardUp]=useState(false),inMatch=useSyncExternalStore(liveJoinOn.subscribe,liveJoinOn.get,()=>false)/* playing a live match: every note waits for the end of it (the daily coins card covered the goal) */,toastHeld=blocked||holdToasts||laneBusy||!!intro||!!payday||cardUp||inMatch;
  // The shared toast lane: while one of ours shows, the costume / ride unlock notes wait (and the other way round).
  useEffect(()=>{if(toast&&!toastHeld)toastLane.request('jobs');else toastLane.release('jobs');},[toast,toastHeld]);
  useEffect(()=>()=>toastLane.release('jobs'),[]);

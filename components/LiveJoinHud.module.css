@@ -8,6 +8,7 @@
 .pick{text-align:left}
 .pick>header h2{font-size:clamp(22px,6vw,30px);white-space:nowrap}
 .seg{--i:0;position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));padding:4px;border:3px solid #fff5dc;border-radius:999px;background:#dfd0ad;box-shadow:0 3px 0 #ad9870;isolation:isolate}
+.seg[hidden],.position[hidden]{display:none}.position{width:100%}
 .seg::before{content:'';position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px) / var(--n));border-radius:999px;background:#fff5dc;box-shadow:0 2px 4px #65583d26;transform:translateX(calc(var(--i) * 100%));transition:transform .24s cubic-bezier(.22,.7,.3,1);z-index:-1}
 .seg[data-index="1"]{--i:1}
 .seg button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:0 8px;border:0;border-radius:999px;background:transparent;color:#555747;font:700 16px/1.1 var(--btn-font,Arial),Arial,sans-serif;white-space:nowrap;touch-action:manipulation}
@@ -52,6 +53,7 @@
 .a[data-mode="save"]{background:#9fdcb8}.a[data-catch]{background:#fff1d3;transform:scale(1.05)}.a[data-mode="throw"]{background:#c6e6a0}
 .b{--x:102px;--y:84px;width:68px;height:68px;background:#f2a28c;font-size:14px;letter-spacing:-.01em;box-shadow:0 4px 0 #173e3459}
 .b[data-mode="forward"]{background:#c9b6e2;font-size:12px}
+.b[data-mode="switch"]{background:#a9cfee}.b[data-wait]>span{opacity:.45}/* easy matches, where Shoot sits; with friends it rests 2 s between two changes */
 .b[data-mode="stay"]{--x:125px;--y:7px;width:52px;height:52px;background:#a9cfee;font-size:12px}/* defence: the small secondary */
 .s{--x:28px;--y:134px;width:58px;height:58px;background:#9fd8c6;font-size:12px;box-shadow:0 4px 0 #173e3459}.s[hidden]{display:none}
 .t{--x:125px;--y:7px;width:52px;height:52px;background:#8fcdee;font-size:12px;box-shadow:0 4px 0 #173e3459}.t[hidden]{display:none}
@@ -180,3 +182,29 @@
 @media(hover:hover) and (pointer:fine){
  .leave.leave:not(:disabled):not([aria-disabled=true]):hover,.replaySkip.replaySkip:not(:disabled):not([aria-disabled=true]):hover,.phrase.phrase:not(:disabled):not([aria-disabled=true]):hover{filter:var(--btn-hover-filter);outline:var(--btn-hover-ring);outline-offset:var(--btn-hover-ring-offset)}
 }
+
+/* ---- Easy matches (Dec 29 2026, lib/town/match/easyMatch.ts; data-easy is written by lib/town/liveJoinRuntime.ts) ----
+   One line for all that is said, just above the buttons: at the top of an upright phone stands the goal. On a wide screen it sits at the
+   bottom, between the stick and the buttons. Bigger words on the buttons, and each one's key where there is a keyboard. */
+.line{position:absolute;z-index:12;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));translate:-50% 0;box-sizing:border-box;width:max-content;max-width:min(440px,46vw);margin:0;padding:9px 16px;border-radius:14px;background:#294f43;color:#fff3d1;font-size:16px;font-weight:800;line-height:1.25;text-align:center;text-wrap:balance;pointer-events:none;animation:joinIn .2s ease-out both}
+.line[hidden]{display:none}
+@media(max-aspect-ratio:4/5){.line{bottom:calc(var(--control-bottom,28px) + 171px);max-width:calc(100vw - 20px)}}
+.key{display:none}
+.actions[data-easy] .a{font-size:19px}.actions[data-easy] .b{font-size:16px;letter-spacing:-.02em}.actions[data-easy] .t{font-size:14px}
+/* The good idea of the moment stands out by size and a ring with a dark edge (cream alone is lost on sand). The others keep their full colour: a pale button means one thing here, "not now". */
+.actions[data-easy][data-focus]>button:not([data-hot]):not([aria-disabled]){opacity:1}
+.actions[data-easy] .a[data-hot]:not(:active){transform:scale(1.05)}.actions[data-easy] .b[data-hot]:not(:active){transform:scale(1.16)}
+.actions[data-easy] [data-hot]::after{border-width:4px;box-shadow:0 0 0 2px #294f43a6}
+@media(hover:hover) and (pointer:fine){.actions[data-easy]>button{align-content:center;row-gap:2px}.actions[data-easy] .key{display:block;min-width:19px;margin:0;padding:3px 5px;border:0;border-radius:5px;background:#fff3d9;color:#294f43;font:800 12px/1 var(--btn-font,Arial),Arial,sans-serif;letter-spacing:0;text-align:center}}
+/* The teammate who gets my pass is off the picture: his white ring with the dark rim at the edge, his shirt in it, an arrow on it toward him. */
+.ballCue[data-mate]{transition:none}.ballCue[data-mate][data-show]{opacity:1}
+.ballCue[data-mate] svg{display:none}
+.ballCue[data-mate]::after{content:'';position:absolute;inset:1px;box-sizing:border-box;border:5px solid #fff;border-radius:50%;background:var(--bib,#ffd23f);box-shadow:0 0 0 2px #12353d,inset 0 0 0 2px #12353d}
+.ballCue[data-mate] .cueArrow{inset:-19px}
+.ballCue[data-mate] .cueArrow::before{margin-top:-9px;border-width:9px 0 9px 18px;border-left-color:#12353d}
+.ballCue[data-mate] .cueArrow::after{content:'';position:absolute;right:5px;top:50%;margin-top:-5.5px;border:solid transparent;border-width:5.5px 0 5.5px 11px;border-left-color:#fff}
+/* The replay's word and Skip go where the thumbs were (the buttons are faded out then). */
+.replay[data-easy]{top:auto;bottom:calc(var(--control-bottom,28px) + 34px)}
+.replay[data-easy] .replayTag{font-size:16px;letter-spacing:0;text-transform:none}
+.replay[data-easy] .replaySkip{font-size:16px}
+@media(prefers-reduced-motion:reduce){.line{animation:none}}

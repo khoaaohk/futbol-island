@@ -474,7 +474,7 @@ function world2(F,seed,{jit=0,loss=0}={}){
   const {r,clock}=room();const T={t:0};const clients=[];let rs=seed>>>0||1;const rnd=()=>((rs=(Math.imul(rs,1103515245)+12345)>>>0)%1000003)/1000003;
   const ws=F==='futsal'||F==='beach'?.48:.32,field=MATCH_FIELDS.indexOf(F),sizes={max:0,maxNums:0,frames:0};
   const lossy=(m,code)=>m[0]===code&&(m[1]===MatchKind.Snap||m[1]===MatchKind.In)&&rnd()<loss;
-  function client(name,hostKey=null){
+  function client(name,hostKey=null,old=false){
     let p=peer();r.connect(p);r.message(p,j([C.Hello,PROTOCOL_VERSION,LOOK,null,hostKey,null,name]));const me=p.of(S.Welcome)[0][2],token=p.of(S.Welcome)[0][3];
     const subs=new Set(),up=[],down=[];let upAt=0,downAt=0;
     const c={name,me,p,hidden:false,stallUntil:-1,snapIn:-1,awake:true,reAt:-1,closes:0};
@@ -486,12 +486,14 @@ function world2(F,seed,{jit=0,loss=0}={}){
     const games={simOf:()=>sim,slotOf:(f,h)=>humans.get(h)??null,
       addFriend(f,h,team,slot,nm){if([...humans.values()].includes(slot)||sim.players[slot].team!==team)return null;sim.lockHuman(slot);humans.set(h,slot);return slot;},
       dropFriend(f,h){const s=humans.get(h);if(s){J.handBack(sim,s,null);humans.delete(h);}},
+      ...(old?{}:{switchSlot(f,h,to){const s=humans.get(h),a=sim.players[s],b=sim.players[to];if(!a||!b||s===to||a.team!==b.team||a.isGK||b.isGK||[...humans.values()].includes(to))return false;puppet?.forget(sim.ids.indexOf(to));if(!sim.switchHuman(s,to))return false;humans.set(h,to);return true;}}),
       setPuppet(f,on){if(on){puppet=N.createSnapBuffer();sim.enterPuppet();}else{puppet=null;sim.leavePuppet();}log.push(['puppet',on,T.t]);},
       isPuppet:()=>!!puppet,pushSnap:(f,d,from,tm)=>{c.snapIn=T.t;return !!puppet&&puppet.push(d,from,tm);},resetSnaps:()=>puppet?.clear(),encodeSnap:(f,fd,seq,out)=>N.encodeSnap(sim,fd,seq,0,out),
       friendInput:(f,h,fr)=>{const s=humans.get(h);if(s)sim.humanInput(s,fr);},netInput:()=>acc,awake:()=>c.awake!==false};
-    const said=[];const join={joined:false,format:null,friends:null,friendsChanged(){},say(x,sec){said.push([x,T.t]);},press(b){if(b==='leave')c.leaveMe();}};
+    if(!old)sim.setEasy(true);let puts=0;const said=[];const join={joined:false,format:null,friends:null,slotChanged(){puts++;},friendsChanged(){},say(x,sec){said.push([x,T.t]);},press(b){if(b==='leave')c.leaveMe();}};
     const link=L.createMatchLink({conn,games,join,me:()=>me,nameOf:(id)=>clients.find(q=>q.me===id)?.name??'Friend',dressOf:()=>()=>({}),now:()=>T.t});
-    Object.defineProperty(c,'puppet',{get:()=>puppet});Object.assign(c,{conn,sim,humans,log,said,join,link,
+    Object.defineProperty(c,'puppet',{get:()=>puppet});Object.defineProperty(c,'puts',{get:()=>puts});Object.assign(c,{conn,sim,humans,log,said,join,link,
+      acc,/** The Switch button (easyPlay): the relay's limit first, then the player. */trySwitch(to){return (!join.gate||join.gate())&&games.switchSlot('x','me',to);},
       joinMe(slot){if(sim.humans.has(slot))slot=sim.ids.find(id=>sim.players[id].team===sim.players[slot].team&&!sim.humans.has(id));if(!slot)return;/* fieldRuntime.joinMatch never takes a slot held on my sim: the next free one */sim.lockHuman(slot);humans.set('me',slot);join.joined=true;join.format=F;},
       leaveMe(){const s=humans.get('me');if(s){sim.releaseHuman(s);humans.delete('me');}join.joined=false;join.format=null;},
       flushUp(){while(up.length&&up[0].at<=T.t&&p.closed===null)r.message(p,up.shift().raw);
@@ -634,9 +636,56 @@ t('QA2 chaos find: left and joined another slot before the link ran (one frame):
   B.leaveMe();B.joinMe(g[3]);w.run(10);
   assert.equal(j([...w.relayField().slots.values()].map(v=>A.sim.ids[v[1]])),j([g[0],g[3]]),'the relay has Ben on his new slot');assert.ok(A.sim.humans.has(g[3])&&!A.sim.humans.has(g[2]),'…and so does the owner\'s sim');
 });
-t('QA2 chaos: 5 formats x 200 s of random joins / leaves / slot swaps / owner leaves / backgrounds / stalls, jitter 0-300 ms, 5 % Snap / In loss: one owner, no doubled slot, one stepping sim, monotonic shared score, frames <= 512 B / 120 numbers, no friend frozen past the hint, watchers never joined',()=>{
-  const line=[];
-  for(const [F,seed] of [['7v7',3301],['futsal',4409],['9v9',5521],['11v11',6637],['beach',7741]]){
+// ---- Easy matches (Dec 29 2026, owner: "easy to switch players"): a player changes hands with friends on the field, and the relay did not change ----
+const seats=(w,sim)=>j([...w.relayField().slots].map(([id,v])=>[w.clients.find(c=>c.me===id).name,sim.ids[v[1]]]));
+t('easy switch: a friend and the owner change players: no Leave, the owner keeps the match, every phone has everybody on the new slot, nobody waits',()=>{
+  for(const F of LIVE_FORMATS){const w=world2(F,71,{jit:120}),A=w.client('Ana',w.r.hostKey),B=w.client('Ben'),Cy=w.client('Cy'),g=outfield(A.sim,'gold'),bl=outfield(A.sim,'blue');A.joinMe(g[0]);w.run(6);B.joinMe(g[1]);w.run(6);Cy.joinMe(bl[0]);w.run(60);
+    assert.equal(A.link.state.owner,true);const leaves=c=>c.conn.sent.filter(k=>k===MatchKind.Leave).length,l0=[A,B,Cy].map(leaves);
+    assert.equal(B.trySwitch(g[2]),true,F);w.run(24);assert.equal(seats(w,A.sim),j([['Ana',g[0]],['Ben',g[2]],['Cy',bl[0]]]),F+': the relay moved Ben');
+    for(const c of [A,Cy])assert.ok(c.sim.humans.has(g[2])&&!c.sim.humans.has(g[1]),F+': '+c.name+' has Ben on the new player');assert.equal(B.humans.get('me'),g[2]);
+    // the owner: he keeps the match
+    assert.equal(A.trySwitch(g[1]),true,'the player Ben left');let gap=0,last=w.T.t;w.run(60,1/30,()=>{if(B.snapIn>last)last=B.snapIn;gap=Math.max(gap,w.T.t-last);});
+    assert.equal(w.relayField().owner,A.me,F+': Ana still runs it');assert.equal(seats(w,A.sim),j([['Ana',g[1]],['Ben',g[2]],['Cy',bl[0]]]));assert.ok(gap<500,F+': Ben sees no pause ('+gap.toFixed(0)+' ms)');
+    for(const c of [B,Cy])assert.ok(c.sim.humans.has(g[1])&&!c.sim.humans.has(g[0]),F+': '+c.name+' has Ana on the new player');
+    assert.deepEqual([A,B,Cy].map(leaves),l0,F+': no Leave at all');assert.equal(w.clients.filter(c=>c.link.state.owner).length,1);assert.deepEqual(B.sim.score,A.sim.score);
+    // his stick moves the new player on the owner's sim
+    B.link&&w.run(1);const p=A.sim.players[g[2]];for(const id of A.sim.ids)if(id!==g[2]&&!A.sim.humans.has(id))A.sim.placePlayer(id,A.sim.players[id].x<135?30:240,A.sim.players[id].y);A.sim.restart=null;A.sim.goalHold=0;A.sim.placePlayer(g[2],135,200);const x0=p.x;for(let i=0;i<30;i++){N.accumulateIn(B.acc,{mx:1,my:0});w.run(1);}assert.ok(p.x-x0>4,F+': Ben steers his new player on Ana\'s phone ('+(p.x-x0).toFixed(1)+')');}
+});
+t('easy switch: hammering the button never goes over the relay\'s limit, and Leave always gets out at once',()=>{
+  const w=world2('7v7',72,{jit:80}),A=w.client('Ana',w.r.hostKey),B=w.client('Ben'),g=outfield(A.sim,'gold');A.joinMe(g[0]);w.run(6);B.joinMe(g[1]);w.run(60);
+  const joins=()=>B.conn.sent.filter(k=>k===MatchKind.Join).length,j0=joins();let took=0,turned=0;
+  w.run(30*30,1/30,i=>{const free=g.find(id=>id!==B.humans.get('me')&&!B.sim.humans.has(id));if(i%3===0&&B.trySwitch(free))took++;});
+  const n=joins()-j0;assert.ok(took>=10&&took<=16,'about one change in 2 s ('+took+' in 30 s)');assert.equal(n,took,'one Join each, none lost: '+n);w.run(20);turned=B.puts;assert.equal(turned,0,'the relay took every one of them');
+  assert.equal(seats(w,A.sim),j([['Ana',g[0]],['Ben',B.humans.get('me')]]));
+  const free=g.find(id=>!B.sim.humans.has(id));w.run(40);assert.equal(B.trySwitch(free),true);w.run(2);B.leaveMe();w.run(8);assert.equal(w.relayField().slots.size,1,'Leave right behind a change is heard');
+});
+t('easy switch: two take the same player: one gets him, the other is back on the one he had; a lost frame too; and never a friend\'s player',()=>{
+  const w=world2('futsal',73,{jit:60}),A=w.client('Ana',w.r.hostKey),B=w.client('Ben'),g=outfield(A.sim,'gold');A.joinMe(g[0]);w.run(6);B.joinMe(g[1]);w.run(60);
+  assert.equal(B.trySwitch(g[0]),false,'Ana\'s player');assert.equal(A.trySwitch(g[2]),true);assert.equal(B.trySwitch(g[2]),true,'at the same moment, before the roster came');w.run(30);
+  const s=[...w.relayField().slots.values()].map(v=>v[1]);assert.equal(new Set(s).size,2);assert.equal(A.puts+B.puts,1,'one of the two was put back');
+  for(const c of [A,B]){const v=w.relayField().slots.get(c.me);assert.equal(c.humans.get('me'),A.sim.ids[v[1]],c.name+' steers who the relay says');assert.equal(new Set(c.humans.values()).size,2);}
+  // the frame never arrives (the relay drops what is over its limit without a word): back after EASY.net.waitMs
+  w.run(90);const at=B.humans.get('me'),free=g.find(id=>!B.sim.humans.has(id)),send=B.conn.sendMatch;B.conn.sendMatch=function(m){if(m[1]===MatchKind.Join)return true;return send.call(this,m);};
+  const p0=B.puts;assert.equal(B.trySwitch(free),true);w.run(60);assert.equal(B.humans.get('me'),free);w.run(40);assert.equal(B.humans.get('me'),at,'put back');assert.equal(B.puts,p0+1);B.conn.sendMatch=send;w.run(90);
+  assert.equal(B.trySwitch(free),true);w.run(20);assert.ok(A.sim.humans.has(free),'and the next change works');
+});
+t('easy switch: alone (nobody watching) I change freely and the relay hears nothing; a friend who joins sees me where I am, or gets the very player I moved to',()=>{
+  for(const clash of [false,true]){const w=world2('7v7',74),A=w.client('Ana',w.r.hostKey),g=outfield(A.sim,'gold');A.joinMe(g[0]);w.run(30);const n=A.conn.sent.length;
+    for(let k=1;k<12;k++){assert.equal(A.trySwitch(g[k%5]),true);w.run(6);}const at=A.humans.get('me');assert.equal(at,g[1]);assert.equal(A.conn.sent.slice(n).filter(k=>k!==MatchKind.Snap).length,0,'no frame for a change while alone');
+    const B=w.client('Ben');B.joinMe(clash?at:g[3]);w.run(60);const v=id=>A.sim.ids[w.relayField().slots.get(id)[1]];
+    if(clash){assert.equal(v(B.me),at,'Ben has him');assert.equal(v(A.me),g[0]);assert.equal(A.humans.get('me'),g[0],'Ana is back on the player the relay has for her');assert.equal(A.puts,1);}
+    else{assert.equal(v(A.me),at,'the relay hears it as soon as somebody is there');assert.ok(B.sim.humans.has(at)&&!B.sim.humans.has(g[0]));}
+    assert.equal(A.link.state.owner,true);assert.equal(new Set(A.humans.values()).size,2);assert.equal(new Set(B.humans.values()).size,2);}
+});
+t('easy switch: a phone with the game before it in the same match: he sees the change as left and joined again, his own match goes on',()=>{
+  for(const oldOwns of [false,true]){const w=world2('7v7',75,{jit:80}),A=w.client('Ana',w.r.hostKey,oldOwns),B=w.client('Ben',null,!oldOwns),O=oldOwns?A:B,Y=oldOwns?B:A,g=outfield(A.sim,'gold');A.joinMe(g[0]);w.run(6);B.joinMe(g[1]);w.run(60);
+    assert.equal(O.trySwitch.length,1);const said=O.said.length;
+    for(const to of [g[2],g[3],g[2]]){assert.equal(Y.trySwitch(to),true);w.run(75);assert.ok(O.sim.humans.has(to),'he has '+Y.name+' on the new player');assert.equal(O.sim.humans.size,2,'and nobody twice');assert.equal(new Set(O.humans.values()).size,2);}
+    assert.equal(w.relayField().owner,A.me);assert.deepEqual(A.sim.score,B.sim.score);assert.equal(O.link.stalled,false);assert.ok(!O.said.slice(said).some(x=>/left the match/.test(x[0])),'no "left the match" line '+j(O.said.slice(said)));}
+});
+function chaos2(title,list,switching){t(title,()=>{
+  const line=[];let switches=0,puts=0;
+  for(const [F,seed] of list){
     const w=world2(F,seed,{jit:300,loss:.05}),names=['Ana','Ben','Cy','Dee','Eli'],cs=names.map((n,i)=>w.client(n,i===0?w.r.hostKey:null)),Wt=w.client('Wat');
     const rnd=w.rnd,pick=a=>a[Math.floor(rnd()*a.length)%a.length];let lastEv=0,events=0,settles=0,hints=0,maxGap=0,migr=0,refused=0;const counts={};const deliberate=new Map();
     const track=new Map();// client -> {g,b,period} of the shared match it shows
@@ -687,15 +736,18 @@ t('QA2 chaos: 5 formats x 200 s of random joins / leaves / slot swaps / owner le
       {const O=ownerC(),sc=O?O.sim.score.gold+'-'+O.sim.score.blue:'';if(sc!==lastSc){lastSc=sc;scoreAt=T;}}
       // no client runs the field as owner for long while the relay says another does
       for(const c of w.clients){const wrong=c.link.state.owner&&c.link.state.joined&&w.relayField()?.owner!==c.me&&!c.hidden&&c.stallUntil<T-1500&&c.conn.status==='live';const at=ownerWrong.get(c);if(!wrong)ownerWrong.delete(c);else if(at===undefined)ownerWrong.set(c,T);else assert.ok(T-at<1500,F+': '+c.name+' thinks it owns the field '+(T-at).toFixed(0)+' ms after the relay moved it');}
-      if(T>=nextEv){if(T-lastEv>=2500&&!w.clients.some(c=>c.hidden||c.busy||c.stallUntil>T-1500||c.conn.status!=='live'||c.reAt>T-1500)&&!timers.length)settle();ev();nextEv=T+1000+rnd()*3000;
+      if(switching&&T-lastEv<900&&rnd()<.12){const c=pick(cs);if(c.join.joined&&!c.hidden){const me=c.humans.get('me'),to=pick(outfield(c.sim,c.sim.players[me].team));if(c.trySwitch(to))switches++;}}
+      if(T>=nextEv){if(T-lastEv>=(switching?3500:2500)&&!w.clients.some(c=>c.hidden||c.busy||c.stallUntil>T-1500||c.conn.status!=='live'||c.reAt>T-1500)&&!timers.length)settle();ev();nextEv=T+1000+rnd()*(switching?4500:3000);
         if(!cs.some(c=>c.join.joined)&&rnd()<.7)pick(cs.filter(c=>!c.hidden)).joinMe(outfield(cs[0].sim,'blue')[1]);}
       refused=w.clients.reduce((n,c)=>n+c.said.filter(x=>/just took that spot/.test(x[0])).length,0);
     }
     // settle at the end: everyone back on screen, no stalls
     for(const c of w.clients){c.hidden=false;c.busy=false;c.stallUntil=-1;}timers.length=0;w.run(30*4);settle();
     assert.ok(settles>=15,F+': settled checks '+settles);
-    line.push(F+': '+events+' events '+JSON.stringify(counts)+', '+settles+' settles, '+migr+' hand-offs, '+refused+' refused, hint '+hints+' frames, friend gap <= '+maxGap.toFixed(0)+' ms, frames <= '+w.sizes.max+' B / '+w.sizes.maxNums+' numbers, '+w.clients.reduce((n,c)=>n+c.closes,0)+' flood closes, '+w.promo.n+' silent-owner promotions');
+    line.push(F+': '+events+' events '+JSON.stringify(counts)+', '+settles+' settles, '+migr+' hand-offs, '+refused+' refused, hint '+hints+' frames, friend gap <= '+maxGap.toFixed(0)+' ms, frames <= '+w.sizes.max+' B / '+w.sizes.maxNums+' numbers, '+w.clients.reduce((n,c)=>n+c.closes,0)+' flood closes, '+w.promo.n+' silent-owner promotions');puts+=w.clients.reduce((n,c)=>n+c.puts,0);
   }
-  console.log('  chaos #2:\n    '+line.join('\n    '));
-});
+  console.log('  '+(switching?'chaos with switching ('+switches+' changes, '+puts+' put back)':'chaos #2')+':\n    '+line.join('\n    '));if(switching)assert.ok(switches>100,'players change all the time ('+switches+')');
+});}
+chaos2('QA2 chaos: 5 formats x 200 s of random joins / leaves / slot swaps / owner leaves / backgrounds / stalls, jitter 0-300 ms, 5 % Snap / In loss: one owner, no doubled slot, one stepping sim, monotonic shared score, frames <= 512 B / 120 numbers, no friend frozen past the hint, watchers never joined',[['7v7',3301],['futsal',4409],['9v9',5521],['11v11',6637],['beach',7741]],false);
+chaos2('easy switch chaos: the same storm while everybody keeps changing players (owner and friends, jitter 0-300 ms, 5 % loss): the same promises hold',[['7v7',8101],['futsal',8202],['beach',8303]],true);
 console.log('join-live-mp: '+passed+' checks passed');

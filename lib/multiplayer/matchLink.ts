@@ -9,6 +9,12 @@
 //    snapshots and my controls go to the owner. A friend leaving: their slot goes back to the AI. The owner leaving: the relay hands
 //    the field to the earliest remaining joiner, whose phone plays on from the last snapshot (a dropped ball).
 //  - No relay (solo), an old relay (no Cap.Match) or a lost connection: nothing is sent and every kid plays their own local match.
+//  - Easy matches (Dec 29 2026, lib/town/match/easyMatch.ts): a player changes hands without leaving. The relay already moves a member who
+//    Joins again on his field (roomCore matchMsg: the owner and the order stay), so a change is one more Join with the new slot. The relay
+//    takes 4 roster frames at once, then one every 2 s, and drops the rest without a word: createSlotBudget holds us under that and always
+//    leaves one for Leave. The roster is the truth: a slot a friend holds is refused, and I am put back on the player I had. On friends'
+//    screens only who I steer changes; my look stays with the player they first saw me as. An older game on a friend's phone still works:
+//    there my look jumps to the player I steer now, as if I had left and joined again.
 // Kids first: no scores, coins or stats are counted for anyone; friends only ever see party nicknames.
 // Heat: idle (no party, or not on a shared field) this costs one caps check per frame. No timers: Town calls update() per frame.
 import { Cap, C, S, MatchKind, MATCH_FIELDS, type ServerMsg } from '../../multiplayer/protocol';
@@ -16,6 +22,7 @@ import { setSharedMatch } from './sharedMatch';
 import { SNAP_GAP_MS, IN_GAP_MS, SNAP_MAX_LEN, SNAP_MAX_BYTES, encodeIn, decodeIn, type InAccum } from '../town/match/matchNet';
 import { PHRASE_WIRE, packInPhrase, readInPhrase, packSnapPhrase, readSnapPhrase, appendSnapPhrase, type PhraseBus } from '../town/quickPhrases';
 import type { HumanFrame, HumanTeam } from '../town/match/humanInputs';
+import { EASY, createSlotBudget } from '../town/match/easyMatch';
 import type { FriendSlots } from '../town/liveJoin';
 import type { BeanDress, MatchKits } from '../town/beanLooks';
 import type { LiveFormat } from '../town/venues';
@@ -38,6 +45,8 @@ export interface MatchGames {
   netInput(): InAccum;
   /** The field is awake (on screen or near me; fieldRuntime's dormant test). Watching a friends' match only while it is (absent: always). */
   awake?(f: LiveFormat): boolean;
+  /** Easy matches: the human steers another player of his side from now on; his look stays where it is. False: not possible (absent: never). */
+  switchSlot?(f: LiveFormat, humanId: string, slot: string): boolean;
   /** Forget the snapshots buffered so far (QA round 1, Nov 5 2026): a new owner's stream has its own seq and serials. */
   resetSnaps?(f: LiveFormat): void;
 }
@@ -48,6 +57,9 @@ export interface MatchJoin {
   friendsChanged(): void; say(text: string, seconds?: number): void; press(b: 'leave', down: boolean): void;
   /** Quick phrases (lib/town/quickPhrases.ts, Nov 7 2026): my latest phrase out, friends' phrases in. Absent: no phrases on the wire. */
   readonly phrases?: PhraseBus | null;
+  /** Easy matches: installed here, asked before I become another player with friends on the field; told when the relay put me back. */
+  gate?: (() => boolean) | null;
+  slotChanged?(): void;
 }
 export interface MatchConn { readonly caps: number; readonly status: string; sendMatch(msg: number[]): boolean; onMessage(fn: (m: ServerMsg) => void): () => void }
 export type MatchLinkDeps = {
@@ -86,7 +98,12 @@ export function createMatchLink(d: MatchLinkDeps) {
   /** Friends added to my games on my field: member id -> slot. */
   const applied = new Map<number, string>();
   const frame: HumanFrame = { mx: 0, my: 0 }, snapOut: number[] = [], inOut: number[] = [], joinOut = [C.Match, MatchKind.Join, 0, 0, 0], leaveOut = [C.Match, MatchKind.Leave];
-  let mine: { format: LiveFormat; field: number; idx: number; sentAt: number; confirmed: boolean } | null = null;
+  /** `idx`: the slot the relay has for me. `change`: a Join with another slot is out and not answered yet. */
+  let mine: { format: LiveFormat; field: number; idx: number; sentAt: number; confirmed: boolean; change: { idx: number; at: number } | null } | null = null;
+  const budget = createSlotBudget();
+  /** A Join, Leave or Watch frame: they share the relay's small allowance. */
+  const roster = (msg: number[], t: number, change = false) => { if (!d.conn.sendMatch(msg)) return false; budget.spend(t, change); return true; };
+  const joinMsg = (sim: SimLike, m: { field: number }, idx: number) => { joinOut[2] = m.field; joinOut[3] = sim.players[sim.ids[idx]]?.team === 'blue' ? 1 : 0; joinOut[4] = idx; return joinOut; };
   let owner = false, seq = 0, inSeq = 0, lastSnap = -1e12, lastIn = -1e12, dirtyFriends = true;
   /** Friend: when the owner's last snapshot arrived (or the stream began); the stall line, built once per owner. Owner: I handed my
    *  field on (going to the background) and should hear who runs it when I am back. */
@@ -137,7 +154,8 @@ export function createMatchLink(d: MatchLinkDeps) {
     else if (a[1] === MatchKind.Snap && !owner && a[2] === mine.field) {
       snapAt = now(); d.games.pushSnap(mine.format, a, 3, now());
       const p = readSnapPhrase(a, phraseIn);
-      if (p && p.slot !== mine.idx) { const k = p.id | (p.serial << 3); if (snapPhraseSeen[p.slot] !== k) { snapPhraseSeen[p.slot] = k; d.join.phrases?.show(p.slot, p.id); } }
+      const said = d.join.phrases?.out, own = !!p && !!said && said.serial > 0 && now() - said.at < 4000 && p.id === said.id && p.serial === (said.serial & 7); // mine, said as the player I was a moment ago
+      if (p && !own && p.slot !== mine.idx) { const k = p.id | (p.serial << 3); if (snapPhraseSeen[p.slot] !== k) { snapPhraseSeen[p.slot] = k; d.join.phrases?.show(p.slot, p.id); } }
     }
   });
 
@@ -146,6 +164,7 @@ export function createMatchLink(d: MatchLinkDeps) {
   if (typeof document !== 'undefined' && typeof window !== 'undefined') { document.addEventListener('visibilitychange', onVis); window.addEventListener('pagehide', onHide); }
   const offVis = () => { if (typeof document !== 'undefined' && typeof window !== 'undefined') { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', onHide); } };
 
+  d.join.gate = () => !mine || !active() || (mine.confirmed && !mine.change && budget.can(now()));
   d.join.friends = (f) => {
     if (!active()) return null;
     const r = rosters.get(fieldOf(f)), sim = d.games.simOf(f);
@@ -193,6 +212,7 @@ export function createMatchLink(d: MatchLinkDeps) {
       const r = rosters.get(watch.field), sim = d.games.simOf(watch.format), f = watch.format;
       watch.dirty = false;
       if (r && sim) {
+        moveFriends(f, r, sim, watchApplied);
         watchApplied.forEach((slot, id) => { const v = r.slots.get(id); if (v && sim.ids[v.idx] === slot) return; d.games.dropFriend(f, friendKey(id)); watchApplied.delete(id); });
         r.slots.forEach((v, id) => {
           if (id === me || watchApplied.has(id)) return;
@@ -209,7 +229,33 @@ export function createMatchLink(d: MatchLinkDeps) {
     const want = watch ? watch.field : joined !== null && watchSent >= 0 && MATCH_FIELDS[watchSent] === joined ? watchSent : -1;
     if (want === watchSent) { stopAt = -1; return; }
     if (want < 0) { if (stopAt < 0) stopAt = t; if (t - stopAt < WATCH_STOP_MS) return; }
-    watchOut[2] = want; if (d.conn.sendMatch(watchOut)) { watchSent = want; stopAt = -1; }
+    watchOut[2] = want; if (roster(watchOut, t)) { watchSent = want; stopAt = -1; }
+  }
+  /** Friends who steer another player now: no leaving, no new clothes. A few rounds, because one may take the player another just left; what is
+   *  left over (the other side, the keeper, two who swapped) leaves and joins again below. */
+  function moveFriends(f: LiveFormat, r: Roster, sim: SimLike, at: Map<number, string>) {
+    if (!d.games.switchSlot) return;
+    for (let k = 0, again = true; again && k < 4; k++) {
+      again = false;
+      at.forEach((slot, id) => { const v = r.slots.get(id), to = v && sim.ids[v.idx]; if (to && to !== slot && d.games.switchSlot!(f, friendKey(id), to)) { at.set(id, to); again = true; } });
+    }
+  }
+  /** Easy matches, my own change of player (confirmed on the field): tell the relay when its limit allows, believe the roster. */
+  function mySlot(sim: SimLike, r: Roster, t: number) {
+    const m = mine!, slot = d.games.slotOf(m.format, ME), at = r.slots.get(d.me())!.idx, held = (idx: number) => { let by = false; r.slots.forEach((v, id) => { if (v.idx === idx && id !== d.me()) by = true; }); return by; };
+    const back = () => { const to = sim.ids[at]; if (to && to !== slot && d.games.switchSlot?.(m.format, ME, to)) d.join.slotChanged?.(); };
+    if (m.change) {
+      if (at === m.change.idx) m.change = null; // the relay moved me
+      else if (held(m.change.idx) || t - m.change.at > EASY.net.waitMs) { m.change = null; m.idx = at; back(); return; } // a friend was first, or the frame was dropped
+      else return;
+    }
+    m.idx = at;
+    const idx = slot ? sim.ids.indexOf(slot) : -1;
+    if (idx < 0 || idx === at) return;
+    if (held(idx)) { back(); return; } // alone I switched freely: a friend may have joined on that very player
+    // Alone, with nobody watching, the relay is told nothing: a friend who joins later first sees me as the player who wears my look.
+    if (r.slots.size < 2 && !((watchers.get(m.field) ?? 0) > 0)) return;
+    if (budget.can(t) && roster(joinMsg(sim, m, idx), t, true)) m.change = { idx, at: t };
   }
   /** Back to my own local match: friends' slots to the AI, my sim runs again. */
   function teardown(format: LiveFormat | null, why: string | null) {
@@ -234,19 +280,22 @@ export function createMatchLink(d: MatchLinkDeps) {
         watchers.clear();
         return;
       }
-      // Left, or (QA round 2 chaos) left and joined another slot before this ran: the relay must hear the old slot go first.
-      if (mine && (joined !== mine.format || d.games.slotOf(mine.format, ME) !== d.games.simOf(mine.format)?.ids[mine.idx])) { d.conn.sendMatch(leaveOut); teardown(mine.format, null); mine = null; }
+      // Left the field. (Another slot on the same field, by a switch or by leaving and joining again before this ran, is no Leave: a Join moves me,
+      // and an owner keeps the match. Until Dec 29 2026 it was sent as Leave + Join, which hands the field to a friend.)
+      if (mine && joined !== mine.format) { roster(leaveOut, t); teardown(mine.format, null); mine = null; }
       watchUpdate(t, joined);
       if (joined && !mine) {
         const slot = d.games.slotOf(joined, ME), sim = d.games.simOf(joined), field = fieldOf(joined);
         if (!slot || !sim || field < 0) return;
-        mine = { format: joined, field, idx: sim.ids.indexOf(slot), sentAt: -1e12, confirmed: false };
+        mine = { format: joined, field, idx: sim.ids.indexOf(slot), sentAt: -1e12, confirmed: false, change: null };
       }
       if (!mine) return;
       const sim = d.games.simOf(mine.format);
       if (!sim) return;
       const me = d.me(), r = rosters.get(mine.field), inRoster = !!r && r.slots.has(me);
       if (!mine.confirmed) {
+        mine.change = null;
+        if (!inRoster) { const s = d.games.slotOf(mine.format, ME), i = s ? sim.ids.indexOf(s) : -1; if (i >= 0 && i !== mine.idx && budget.can(t)) { mine.idx = i; mine.sentAt = -1e12; } } // not on the field yet: ask for the player I steer now
         if (inRoster) { mine.confirmed = true; dirtyFriends = true; welcomeBack = handedOff; handedOff = false; }
         else {
           // Handed on (handOff): no Join while the page is hidden (a hidden phone must never be made the owner again when the others
@@ -260,9 +309,7 @@ export function createMatchLink(d: MatchLinkDeps) {
             teardown(mine.format, null); mine = null; d.join.press('leave', true); return;
           }
           if (t - mine.sentAt >= JOIN_RETRY_MS) {
-            const myTeam = sim.players[sim.ids[mine.idx]]?.team === 'blue' ? 1 : 0;
-            joinOut[2] = mine.field; joinOut[3] = myTeam; joinOut[4] = mine.idx;
-            if (d.conn.sendMatch(joinOut)) mine.sentAt = t;
+            if (roster(joinMsg(sim, mine, mine.idx), t)) mine.sentAt = t;
           }
           return;
         }
@@ -272,6 +319,7 @@ export function createMatchLink(d: MatchLinkDeps) {
         if (owner) handedOff = away = true;
         mine.confirmed = false; mine.sentAt = -1e12; return;
       }
+      mySlot(sim, r!, t);
       // ---- confirmed: owner or puppet, friends on their slots ----
       const isOwner = r!.owner === me, format = mine.format;
       if (isOwner !== owner || d.games.isPuppet(format) === isOwner) {
@@ -285,6 +333,7 @@ export function createMatchLink(d: MatchLinkDeps) {
       welcomeBack = false;
       if (dirtyFriends) {
         dirtyFriends = false;
+        moveFriends(format, r!, sim, applied);
         applied.forEach((slot, id) => {
           const v = r!.slots.get(id);
           if (v && sim.ids[v.idx] === slot) return;
@@ -340,7 +389,7 @@ export function createMatchLink(d: MatchLinkDeps) {
       const r = rosters.get(mine.field), v = r?.slots.get(d.me());
       if (!r || !v || r.slots.size < 2) return false;
       const out = d.games.encodeSnap(mine.format, mine.field, seq++, snapOut); if (out) d.conn.sendMatch(out);
-      if (!d.conn.sendMatch(leaveOut)) return false;
+      if (!roster(leaveOut, now())) return false;
       r.slots.delete(d.me()); // my copy of the roster as the relay will have it (a stale copy would confirm me again on my return)
       mine.confirmed = false; mine.sentAt = now(); handedOff = away = true;
       return true;
@@ -349,7 +398,7 @@ export function createMatchLink(d: MatchLinkDeps) {
     get state() { return { joined: !!mine?.confirmed, owner, friends: applied.size, field: mine?.field ?? -1, watching: watch ? watch.field : -1, watched: watchApplied.size }; },
     /** Headless checks: the "Waiting for …" line is up (a friend, no snapshot for STALL_HINT_MS). */
     get stalled() { return stalled && !owner && !!mine?.confirmed; },
-    dispose() { off(); offVis(); unwatch(); if (mine) teardown(mine.format, null); mine = null; setSharedMatch(false); d.join.friends = null; rosters.clear(); },
+    dispose() { off(); offVis(); unwatch(); if (mine) teardown(mine.format, null); mine = null; setSharedMatch(false); d.join.friends = null; d.join.gate = null; rosters.clear(); },
   };
   return api;
 }

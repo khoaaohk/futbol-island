@@ -4,11 +4,11 @@
 
 export type HumanTeam='gold'|'blue';
 /** One frame of controls, as a client sends it (screen stick already turned into sim space by the caller). */
-export type HumanFrame={mx:number;my:number;pass?:boolean;/** Hold-to-charge pass, 0 = tap (normal pace) … 1 = full hold (PASS_POWER_MAX × pace). */passPower?:number;shoot?:boolean;shootPower?:number;through?:boolean;tackle?:boolean;jockey?:boolean;sprint?:boolean;call?:boolean;/** Keeper: dive / save (A). */save?:boolean;/** Pass held past LONG_BALL_MS: a lofted long ball, 0 = the ground pass … 1 = the longest (owner Nov 4 2026). */long?:number;/** Trick button (on the ball): a dribbling trick. */trick?:boolean;/** Press button (the other side has it): two NPC teammates press the carrier together. */press?:boolean;/** Shoot aimed at one of AIM_MARKS (owner Nov 4 2026): its x (-1..1 of the goal half, sim x) and height (0 low … 1 high); NaN / absent = the auto-aim. */aimX?:number;aimH?:number};
+export type HumanFrame={mx:number;my:number;pass?:boolean;/** Hold-to-charge pass, 0 = tap (normal pace) … 1 = full hold (PASS_POWER_MAX × pace). */passPower?:number;shoot?:boolean;shootPower?:number;through?:boolean;tackle?:boolean;jockey?:boolean;sprint?:boolean;call?:boolean;/** Keeper: dive / save (A). */save?:boolean;/** Pass held past LONG_BALL_MS: a lofted long ball, 0 = the ground pass … 1 = the longest (owner Nov 4 2026). */long?:number;/** Trick button (on the ball): a dribbling trick. */trick?:boolean;/** Press button (the other side has it): two NPC teammates press the carrier together. */press?:boolean;/** Shoot aimed at one of AIM_MARKS (owner Nov 4 2026): its x (-1..1 of the goal half, sim x) and height (0 low … 1 high); NaN / absent = the auto-aim. */aimX?:number;aimH?:number;/** My screen is narrow (an upright phone): Pass prefers a team-mate who fits beside me (EASY.near.side). Never sent to friends. */narrow?:boolean;/** Is this player in my picture? Pass prefers one who is (EASY.near.unseen). Like `narrow`: only on the phone that runs the match. */seen?:((id:string)=>boolean)|null};
 export type HumanInput={
   id:string;team:HumanTeam;
   moveX:number;moveY:number;mag:number;faceX:number;faceY:number;
-  sprint:boolean;jockey:boolean;
+  sprint:boolean;jockey:boolean;/** On an upright phone (HumanFrame.narrow); who is in his picture (HumanFrame.seen). */narrow?:boolean;seen?:((id:string)=>boolean)|null;
   /** One-shot actions stay armed for `INPUT_BUFFER` seconds so a press just before the ball arrives still fires. */
   pass:number;shoot:number;through:number;tackle:number;
   /** Keeper only (human keepers, Nov 4 2026): a dive / save press, buffered like the others so a press just before the strike still fires. */
@@ -37,6 +37,8 @@ export type HumanInput={
   /** Tackle assist (owner Nov 5 2026): seconds left of the assisted lunge at the carrier (real s), and the "get it back"
    *  window after an AI tackle took the ball off him (real s), when his next tackle is almost sure to win it. */
   lunge:number;backT:number;
+  /** Easy matches (easyMatch.ts EASY.led): this step he runs to meet a pass at full pace, whatever the stick's push. */
+  led:boolean;
   /** Human keeper (dive + save feel, Nov 5 2026): bumps on every dive (side +1 = toward sim +x) and every save he makes
    *  (kind 0 catch, 1 parry, 2 tipped over; big = made at full stretch). The view's pose, rings, sound and hit pause read them. */
   diveSerial:number;diveSide:-1|1;saveSerial:number;saveKind:0|1|2;saveBig:boolean;
@@ -102,6 +104,9 @@ export const AIM_MARKS=[{x:-1,h:1},{x:1,h:1},{x:-1,h:0},{x:1,h:0},{x:0,h:.5}] as
  *  are shotPlacement's shotHeight (1 = just under the bar). `minHoldMs`: a shorter press is the 1-tap auto-aimed shot
  *  (little kids), and the marks only show after it. `dead` = stick / drag length below which the auto-aim stays. */
 export const SHOT_AIM={inLow:.6,inFull:.8,high:.92,low:.16,mid:.5,minHoldMs:180,dead:.35,centre:.38,highAt:.3,dragPx:14,goalHalf:19} as const;
+/** How far across the goal (0..1 of its half-width) a picked corner is struck at charge `pw`: the shot (matchSim doUserShot) and the mark that
+ *  shows it before the press (liveJoinRuntime) both use this. */
+export const aimAcross=(pw:number)=>SHOT_AIM.inLow+(SHOT_AIM.inFull-SHOT_AIM.inLow)*pw;
 /** Power shot: a charge at or above `full` is the power shot (flame trail, louder kick, a little more pace). */
 export const POWER_SHOT={full:.95,pace:1.08} as const;
 /** Shot slow motion (human shots only, local, off with reduced motion): a power or aimed shot from the shooting zone runs
@@ -140,13 +145,13 @@ export function stepSprint(h:HumanInput,dt:number,on:boolean){
 }
 
 export function createHumanInput(id:string,team:HumanTeam):HumanInput{
-  return {id,team,moveX:0,moveY:0,mag:0,faceX:0,faceY:team==='gold'?-1:1,sprint:false,jockey:false,pass:0,shoot:0,through:0,tackle:0,save:0,shootPower:1,passPower:0,sprintE:0,call:0,passLong:0,tackleRec:0,trickReq:0,trick:0,trickCd:0,trickBoost:0,trickKind:'stepover',trickSide:1,trickSerial:0,pressReq:0,pressT:0,pressCd:0,pressA:null,pressB:null,pressSerial:0,aimX:NaN,aimH:NaN,shotSerial:0,shotPw:0,shotAimed:false,guard:0,hadBall:false,slipSerial:0,slipCd:0,lunge:0,backT:0,diveSerial:0,diveSide:1,saveSerial:0,saveKind:0,saveBig:false,trickBeat:null,shield:false,shoulderSerial:0,shoulderCd:0,shoulderOn:null,cut:0,lastVx:0,lastVy:0};
+  return {id,team,moveX:0,moveY:0,mag:0,faceX:0,faceY:team==='gold'?-1:1,sprint:false,jockey:false,pass:0,shoot:0,through:0,tackle:0,save:0,shootPower:1,passPower:0,sprintE:0,call:0,passLong:0,tackleRec:0,trickReq:0,trick:0,trickCd:0,trickBoost:0,trickKind:'stepover',trickSide:1,trickSerial:0,pressReq:0,pressT:0,pressCd:0,pressA:null,pressB:null,pressSerial:0,aimX:NaN,aimH:NaN,shotSerial:0,shotPw:0,shotAimed:false,guard:0,hadBall:false,slipSerial:0,slipCd:0,lunge:0,backT:0,led:false,diveSerial:0,diveSide:1,saveSerial:0,saveKind:0,saveBig:false,trickBeat:null,shield:false,shoulderSerial:0,shoulderCd:0,shoulderOn:null,cut:0,lastVx:0,lastVy:0};
 }
 /** Write one frame of controls (no allocation). */
 export function writeHumanInput(h:HumanInput,f:HumanFrame){
   h.moveX=f.mx;h.moveY=f.my;h.mag=Math.min(1,Math.hypot(f.mx,f.my));
   if(h.mag>.05){h.faceX=f.mx;h.faceY=f.my;}
-  h.sprint=!!f.sprint;h.jockey=!!f.jockey;
+  h.sprint=!!f.sprint;h.jockey=!!f.jockey;h.narrow=!!f.narrow;h.seen=f.seen??null;
   if(f.pass){h.pass=INPUT_BUFFER;h.passPower=f.passPower??0;h.passLong=f.long??0;}
   if(f.shoot){h.shoot=INPUT_BUFFER;h.shootPower=f.shootPower??1;h.aimX=f.aimX??NaN;h.aimH=f.aimH??NaN;}
   if(f.through){h.through=INPUT_BUFFER;h.passPower=f.passPower??0;}
