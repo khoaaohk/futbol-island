@@ -28,7 +28,7 @@ import {createPhraseHud} from './livePhraseHud';
 import {liveJoinOn} from './liveJoinOn';
 import {joinAim,publishSlots} from './liveJoinStores';
 import {aimView,createUpInput,createUpTurn,createUpView,edgeSpot,upClose,upright} from './liveJoinUp';
-import {createJoinCamera,createJoinCamFrame,joinCamFrame,replayCamFrame,createReplayCamShot,nextJoinCamAngle,isJoinCamAngle,turnStick,JOIN_CAM_LABEL,JOIN_CAM_BASE_YAW,ballLookTarget,BALL_LOOK,type JoinCamPitch} from './liveJoinCamera';
+import {createJoinCamera,JOIN_CAM_START,sideLead,lensSees,createJoinCamFrame,joinCamFrame,replayCamFrame,createReplayCamShot,nextJoinCamAngle,isJoinCamAngle,turnStick,JOIN_CAM_LABEL,JOIN_CAM_BASE_YAW,ballLookTarget,BALL_LOOK,type JoinCamPitch} from './liveJoinCamera';
 
 export const ME='me';
 type Games=ReturnType<typeof createFieldRuntime>;
@@ -144,7 +144,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   // it), matchLink's say in a change of player (the relay's limit; null = no friends), and whether the Switch button is dimmed.
   const stk={x:0,z:0,len:0},hotIn:JoinModes={a:'',b:'',c:''};let ourBall=false,mayChange:(()=>boolean)|null=null,waitShown=false;
   /** Is this player in the picture? (Who becomes me by himself, and who gets my pass first, is one the child can see.) */
-  const seenNow=(id:string)=>{const p=upKey>0&&camCtl.angle==='broadcast'&&format?simOf(format)?.players[id]:null,fv=p?venues.find(u=>u.id===format):null;return !p||!fv||up.sees(liveWorldX(fv,p.x,p.y),liveWorldZ(fv,p.x,p.y));};
+  const seenNow=(id:string)=>{const side=camCtl.angle==='side',p=upKey>0&&(side||camCtl.angle==='broadcast')&&format?simOf(format)?.players[id]:null,fv=p?venues.find(u=>u.id===format):null;if(!p||!fv)return true;const x=liveWorldX(fv,p.x,p.y),z=liveWorldZ(fv,p.x,p.y);return side?lensSees(drawn,innerWidth/innerHeight,x,fv.elevation??0,z):up.sees(x,z);};
   const free=(id:string)=>!!format&&games.canBe(format,ME,id),may=()=>!mayChange||!format||!games.shared(format)||mayChange();
   const tickIn:EasyTick={now:0,me:'',view:view as EasyModeView,inRange:false,near:false,stick:0,side:0,simX:135,keeperX:NaN,ring:null,sx:1,sy:1,shots:0,shared:false,replay:false,free,may,seen:seenNow};
   // The off-screen ball cue (Nov 7 2026): its last written screen point / angle and whether it shows (written on change only).
@@ -154,7 +154,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   // eased in / out by replayW; reduced motion: two held shots, cut (no easing). The REPLAY tag + Skip under the score bar, the
   // ball ring + scorer ring on the existing markers, the live GOAL! card, pop, tip and goal badge hidden and the controls faded while it plays.
   const repGoal=createJoinCamFrame(),repShot=createReplayCamShot(),repEye={x:0,y:0,z:0},repLook={x:0,y:0,z:0};let replayW=0,replaySeen=-1,replayShown=false,repTight=0,repCutTight=-1;
-  try{const a=sessionStorage.getItem(CAM_KEY);if(isJoinCamAngle(a)&&a!=='broadcast'){camCtl.angle=a;camCtl.shown=a;}}catch{}
+  try{const a=sessionStorage.getItem(CAM_KEY);camCtl.angle=isJoinCamAngle(a)?a:JOIN_CAM_START;}catch{camCtl.angle=JOIN_CAM_START;}if(camCtl.angle!=='broadcast')camCtl.shown=camCtl.angle;let sideAt=0;/* how far the side view looks ahead of me now (sideLead, eased) */
   // The wrong-orientation card's own query (lib/orientationMode.ts; the island is always the portrait mode). A live MediaQueryList: .matches is a property read.
   const sideways=typeof matchMedia==='function'?matchMedia(wrongOrientationQuery('portrait')):null;
   const dom:Record<string,HTMLElement|null>={};
@@ -461,8 +461,10 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
           const ay=liveWorldYaw(fv,0,team==='gold'?-1:1),ax=Math.sin(ay),az=Math.cos(ay),g=fv.elevation??0;
           camPitch.x=fv.x;camPitch.z=fv.z;camPitch.width=fv.width;camPitch.length=fv.length;camPitch.yaw=fv.yaw??0;camPitch.ground=g;
           const p=camera.position,base=Math.hypot(p.x-view.x,p.y-g,p.z-view.z);
+          let look=0;if(camCtl.shown==='side'&&!replayShown){const b=fieldBall(format),t=sideLead((view.x-fv.x)*ax+(view.z-fv.z)*az,b?(b.position.x-fv.x)*ax+(b.position.z-fv.z)*az:NaN,view.onBall,camPitch,camera.aspect);
+            look=sideAt=reduced||camCtl.w<=0||!Number.isFinite(sideAt)?t:sideAt+(t-sideAt)*(1-Math.exp(-dt*2));}
           if(way!==null&&upKey<3&&camCtl.shown==='close'){upClose(view.x,view.z,ax,az,g,camGoal);goal=camGoal;}
-          else if(joinCamFrame(camCtl.shown,view.x,view.z,ax,az,camPitch,camera.aspect,base,camGoal)){goal=camGoal;if(upKey===4&&camCtl.shown==='close'){goal.ex=2*goal.lx-goal.ex;goal.ez=2*goal.lz-goal.ez;}}
+          else if(joinCamFrame(camCtl.shown,view.x+ax*look,view.z+az*look,ax,az,camPitch,camera.aspect,base,camGoal)){goal=camGoal;if(upKey===4&&camCtl.shown==='close'){goal.ex=2*goal.lx-goal.ex;goal.ez=2*goal.lz-goal.ez;}}
         }
       }
       if(way!==null&&!goal&&camCtl.w<=0){camDelta=way;return;}// the easy match's own view (upView)
@@ -662,7 +664,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     const o=p.tick(t,sim);let mx=stk.x,mz=stk.z;
     if(o.run){const b=fieldBall(f),car=Number.isFinite(view.carrierX),dx=(car?view.carrierX:b?b.position.x:view.x)-view.x,dz=(car?view.carrierZ:b?b.position.z:view.z)-view.z,d=Math.hypot(dx,dz);if(d>1e-3){mx=dx/d;mz=dz/d;}}
     games.humanInput(f,ME,mx,mz,{pass:o.pass,passPower:0,long:0,through:o.through,trick:o.trick,press:o.press,shoot:o.shoot,shootPower:o.shootPower,aimX:o.aimX,aimH:o.aimH,tackle:o.tackle,call:o.call,save:o.save,jockey:false,sprint:sprint||held.s||edgeSprint||o.sprint,
-      narrow:(upKey===1||upKey===2)&&camCtl.angle==='broadcast'&&!games.isPuppet(f)/* in a friend's match his phone picks who gets my pass: both must pick the same */,seen:upKey&&camCtl.angle==='broadcast'&&!games.isPuppet(f)?seenNow:null});
+      narrow:(upKey===1||upKey===2)&&camCtl.angle==='broadcast'&&!games.isPuppet(f)/* in a friend's match his phone picks who gets my pass: both must pick the same */,seen:upKey&&(camCtl.angle==='broadcast'||camCtl.angle==='side')&&!games.isPuppet(f)?seenNow:null});
     if(o.did==='pass'){passer=me;passAt=now;}
     if(o.did==='switch')showTip('switch');// (the other lessons come with their button: `lesson`)
     if(o.to&&games.switchSlot(f,ME,o.to))becameOther(now);// this tick's controls went to the player I was

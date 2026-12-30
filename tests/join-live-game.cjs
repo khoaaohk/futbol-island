@@ -362,6 +362,14 @@ const outfield=(sim,team)=>sim.ids.filter(id=>sim.players[id].team===team&&!sim.
   const right=C.turnStick(.857,-.515,c.control(1/60,d,1),{x:0,z:0});assert(right.x*a.x+right.z*a.z>.98,'side: stick right = toward the goal you attack');
   const h=C.createJoinCamera();h.control(1/60,0,1);h.set('side',1);assert.equal(h.control(1/60,d,1),0,'switching INTO Side with the stick pushed holds the old direction');assert.equal(h.control(1/60,d,0),d,'until released');
   h.set('broadcast',1);assert.equal(h.control(1/60,0,1),d,'and OUT of Side too');}
+ // Dec 29 2026 (owner: "by default have it start with this view"): Side is where a live match starts; it looks ahead so that the ball, and near it the goal, are in the picture and I always am
+ {assert.equal(C.JOIN_CAM_START,'side');const rt=fs.readFileSync('lib/town/liveJoinRuntime.ts','utf8');assert(/camCtl\.angle=isJoinCamAngle\(a\)\?a:JOIN_CAM_START/.test(rt),'the chosen view is kept, the first one is Side');
+  for(const id of ['futsal','7v7','9v9','11v11','stadium','beach']){const w=V.liveVenueById(id);if(!w)continue;const P={x:0,z:0,width:w.width,length:w.length,yaw:0,ground:0},end=w.length/2;
+   for(const asp of [.46,.56,1.6,2.16])for(let me=-end+1;me<end;me+=2)for(const gap of [0,6,12,-12,40]){const ball=Math.max(-end,Math.min(end,me+gap)),on=gap===0,lead=C.sideLead(me,ball,on,P,asp);assert(Number.isFinite(lead));
+    C.joinCamFrame('side',0,me+lead,0,1,P,asp,43,f);assert(C.lensSees(f,asp,0,0,me),`${id} ${asp}: I am in the picture at ${me} (ball ${ball}, lead ${lead.toFixed(1)})`);
+    if(Math.abs(gap)<=12)assert(C.lensSees(f,asp,0,0,ball),`${id} ${asp}: so is a ball ${gap} m away at ${me}`);
+    const half=Math.hypot(f.lx-f.ex,f.ly-f.ey)*Math.tan(20*Math.PI/180)*asp;if(on&&end-me<half*1.5)assert(C.lensSees(f,asp,0,0,end),`${id} ${asp}: on the ball ${(end-me).toFixed(0)} m from the goal I see it`);}}
+  assert.equal(C.sideLead(0,NaN,false,{width:40,length:60},.46),0);assert.equal(C.lensSees({ex:0,ey:20,ez:0,lx:0,ly:0,lz:30},.46,0,0,-30),false,'behind the lens');}
  // The controller: eased weight (no cuts), reduced motion instant, Broadcast = Town's camera exactly
  {const c=C.createJoinCamera(),out=C.createJoinCamFrame(),g=C.createJoinCamFrame();C.joinCamFrame('behind',v.x,v.z,0,-1,pitch,1.6,43,g);
   c.step(1/60,false,g);assert.equal(c.w,0,'Broadcast: weight 0');assert.equal(c.blend(10,20,30,out),0,'no turn on Broadcast');assert.deepEqual([out.ex,out.ey,out.ez,out.lx,out.ly,out.lz],[10,20,30,-6,-3,-3],'Broadcast writes Town\'s own eye and look');

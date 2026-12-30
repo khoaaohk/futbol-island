@@ -54,7 +54,7 @@ export function LiveJoinActions({onPress,onSlot}:{onPress:Press;onSlot:(slot:str
 
     {/* Camera angle (owner, Nov 4 2026): top-left, opposite Leave, in the paths / friends buttons' place (hidden mid-match).
         Each tap cycles Broadcast → Side → Behind you → Wide → Close (lib/town/liveJoinCamera.ts); the runtime shows the name. */}
-    <button type="button" data-join-cam data-angle="broadcast" className={styles.cam} onClick={()=>onPress('camera',true)} title="Change camera · C" aria-label="Camera angle" hidden>
+    <button type="button" data-join-cam data-angle="side" className={styles.cam} onClick={()=>onPress('camera',true)} title="Change camera · C" aria-label="Camera angle" hidden>
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="m15.5 11 6-3.2v8.4l-6-3.2"/></svg>
     </button>
     <button type="button" data-join-leave className={styles.leave} onClick={()=>onPress('leave',true)} title="Leave match · Esc" aria-label="Leave match" hidden>Leave</button>

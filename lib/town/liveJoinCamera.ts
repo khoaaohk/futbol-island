@@ -41,6 +41,28 @@ export type JoinCamPitch={x:number;z:number;width:number;length:number;yaw?:numb
 export type JoinCamFrame={ex:number;ey:number;ez:number;lx:number;ly:number;lz:number};
 export const createJoinCamFrame=():JoinCamFrame=>({ex:0,ey:0,ez:0,lx:0,ly:0,lz:0});
 
+/** How far the side view stands off: the whole width of the pitch in the picture, and enough of its length. */
+function sideDist(pitch:JoinCamPitch,aspect:number){
+  const tb=Math.tan(SIDE_PITCH+17*Math.PI/180),dv=tb*(pitch.width/2+1)/(tb*Math.cos(SIDE_PITCH)-Math.sin(SIDE_PITCH)),dh=(aspect<.8?12:18)/(TAN_HALF_FOV*Math.max(.3,aspect));
+  return Math.min(90,Math.max(26,Math.max(dv,dh)));
+}
+/** The view a live match starts with (owner, Dec 29 2026: "by default have it start with this view"). The button goes on from here. */
+export const JOIN_CAM_START:JoinCamAngle='side';
+/** The side view looks this far ahead of me (metres along the attack; `me`, `ball` = places on that axis, 0 = the middle of the pitch): as far as it
+ *  takes to have the ball in the picture, and the goal I attack while I am on the ball and it is near enough. I always stay in the picture. Pure. */
+export function sideLead(me:number,ball:number,onBall:boolean,pitch:JoinCamPitch,aspect:number){
+  const half=TAN_HALF_FOV*aspect*sideDist(pitch,aspect),edge=half*.92-1,end=pitch.length/2,cap=half*.7;let c=me;
+  if(Number.isFinite(ball)){if(ball-c>edge)c=ball-edge;else if(c-ball>edge)c=ball+edge;}
+  if(onBall&&end-me<cap+edge)c=Math.max(c,end-edge);
+  return Number.isFinite(c)?Math.max(-cap,Math.min(cap,c-me)):0;
+}
+/** Is the ground at (x, y, z) in the picture of lens `o` (a little inside its edges)? */
+export function lensSees(o:JoinCamFrame,aspect:number,x:number,y:number,z:number){
+  let fx=o.lx-o.ex,fy=o.ly-o.ey,fz=o.lz-o.ez;const l=Math.hypot(fx,fy,fz),r=Math.hypot(fx,fz);if(!(l>1e-3&&r>1e-3))return false;fx/=l;fy/=l;fz/=l;
+  const rx=-fz*l/r,rz=fx*l/r,dx=x-o.ex,dy=y-o.ey,dz=z-o.ez,d=dx*fx+dy*fy+dz*fz;
+  return d>1&&Math.abs(dx*rx+dz*rz)<=TAN_HALF_FOV*aspect*.94*d&&Math.abs(dy*(rz*fx-rx*fz)+dx*-rz*fy+dz*rx*fy)<=TAN_HALF_FOV*.9*d;
+}
+
 /** The goal (eye + look point) of a non-broadcast angle. (px, pz): you; (ax, az): unit attack direction on the ground;
  *  baseDist: the follow camera's current eye-to-you distance (close dollies relative to it, so a landscape phone's
  *  dolly is kept); aspect: width / height. Returns false for broadcast (Town's camera is used as it is). */
@@ -55,9 +77,7 @@ export function joinCamFrame(angle:JoinCamAngle,px:number,pz:number,ax:number,az
       // Looking along f = (az, −ax): three.js screen-right is (−fz, fx) = the attack direction, so you attack left → right.
       const yaw=pitch.yaw??0,lx=Math.sin(yaw),lz=Math.cos(yaw),dx=px-pitch.x,dz=pz-pitch.z;
       // Fit: the NEAR touchline (the tight one) inside the lower edge of the 40° fov, 1 m spare; the far one then fits too.
-      const tb=Math.tan(SIDE_PITCH+17*Math.PI/180),span=portrait?24:36;
-      const dv=tb*(pitch.width/2+1)/(tb*Math.cos(SIDE_PITCH)-Math.sin(SIDE_PITCH)),dh=span/2/(TAN_HALF_FOV*Math.max(.3,aspect));
-      const d=Math.min(90,Math.max(26,Math.max(dv,dh))),lim=Math.max(0,pitch.length/2-span*.3);
+      const span=portrait?24:36,d=sideDist(pitch,aspect),lim=Math.max(0,pitch.length/2-span*.3);
       const along=Math.max(-lim,Math.min(lim,dx*lx+dz*lz)),fx=pitch.x+lx*along,fz=pitch.z+lz*along;// across: the pitch's middle (the whole width is in frame)
       const h=Math.cos(SIDE_PITCH)*d;out.lx=fx;out.ly=g;out.lz=fz;out.ex=fx-az*h;out.ey=g+Math.sin(SIDE_PITCH)*d;out.ez=fz+ax*h;return true;}
     case 'wide':{
