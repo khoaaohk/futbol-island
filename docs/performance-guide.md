@@ -9439,7 +9439,7 @@ Local commits on `live-games`, not released. Owner: "easy to switch players, eas
 - **Held by a test.** `tests/under-rail.cjs` goes over all 59 piers from three distances and eight directions: two draws and 1,468 triangles at most (limit 2,650), and nothing before the lens left out; the ceiling with its strips 3,664 at most (limit 4,000; 3,168 without); every post and pile within sight has its whole image.
 - **Measured** (sea lab, phone profile, desktop Chrome, release-7's sea against this one by turns, two rounds, Dec 30 2026): beside the bridge 46,443 to 48,289 triangles at sunset and 52,323 to 54,169 by day, one draw more; under the bridge the same; north of Summit Isle 1 % fewer and at Coral Cay 3 % more, two draws more each; far from the line nothing. The strips lost triangles once more after that run: counted from the code, not drawn again, it is 47,929 (+3.2 %), 53,809 (+2.8 %) and at the cay +2.3 %. A step of the sea took 0 to 0.1 ms longer near the line on average, which is less than two runs of the same sea differ (up to 0.7 ms); the reading under the bridge was odd and is left out. No phone was measured, and nothing of this is deployed.
 
-## Smaller island files and less kept in memory (Dec 30 2026, lanes SLIM-1 and SLIM-2, branch `slim-1`; not deployed, no phone test)
+## Smaller island files and less kept in memory (Dec 30 2026, lanes SLIM-1 and SLIM-2, branch `slim-1`; shipped in release-9, no phone test)
 
 The same island in fewer bytes. The new stadium's line comes first: that is today's island.
 
@@ -9488,3 +9488,18 @@ The same island in fewer bytes. The new stadium's line comes first: that is toda
 - **Memory after a flight:** compare it at the same spot. The chip holds 73 MB of pictures in one place and 83 MB at the start spot, on release-7 and here alike (same spots: 83.1 against 81.6 MB, 74.4 against 72.9).
 - **Looked at and left:** triangles that lie twice 5.2 % (front and back of leaflets), faces that look down 4.2 % (they close the shadows), no area .35 %; exact places in the pictures (about +235 KB an island as plain floats, calculated, for a sixteenth of a point of a 2,048 point picture at most); harder zstd for the pictures .5 %; byte planes for `handles` (worse); rounding `gameplay.json` (100 KB, but it is the ground you walk on); 4 byte colours on the chip (about 11 MB, every paint program would change); the shore picture's source 1.67 MB, which the sea floor painter replaces before the upload; the palms' .7 MB come back through the format, their 1,046 shapes are all different; cutting the lanes into halves for gzip (.05 % for three times the time).
 - **Where it started** (SLIM-1). Measured first, on live (3cc1c1ecc, new stadium): the title page fetches 14.83 MB (packs 4.76, pictures 4.76, scripts 3.43, island json .74, shore field .49, picture decoder .26, images .26), the first minute in town 5.14 MB more (packs 4.02, scripts .44, far layer .39, sound .22).
+
+### Release-9 against release-8, measured by turns (Dec 30 2026, desktop Chrome, phone profile, chip slowed 4x where said)
+
+| | release-8 | release-9 |
+|---|---|---|
+| Loading a visit from the browser's own store, slowed chip | 8.2 s | 8.2 s |
+| Memory after loading | 305 MB | 290 MB |
+| Back in with a save code, 10 Mbit, normal chip | 4.3 s | 4.3 to 4.4 s |
+| The same, 5 Mbit, slowed chip | 13.8 s | 13.1 s |
+| Longest pause while loading | 500 ms | 500 ms |
+
+The first download is unchanged for the script (2,625 KB gzip). Returning visitors fetch their area's files once again, because their form changed. The old lists stay on the server for one release.
+**Signs at night:** a board's white paint takes the night's own light, so turning its glow down alone hardly shows. `userData.nightShade` (world.ts, `setNight`) takes the paint down as well: one colour value set when the hour changes, nothing per frame.
+**Crossing signs:** two quads in one plane (white bar and red tip) fought for the same pixels while moving; the white bar now ends where the tip begins. Look for shared planes before blaming the depth range.
+Not measured: heat, a real iPhone.
